@@ -25,6 +25,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameReduceMax = "ReduceMax";
 class ReduceMax : public Reduce {
  public:
@@ -33,6 +34,7 @@ class ReduceMax : public Reduce {
   MS_DECLARE_PARENT(ReduceMax, Reduce);
   void Init() {}
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_REDUCE_MAX_H_

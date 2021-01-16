@@ -25,6 +25,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameFusedBatchNorm = "FusedBatchNorm";
 class FusedBatchNorm : public PrimitiveC {
  public:
@@ -42,6 +43,7 @@ class FusedBatchNorm : public PrimitiveC {
   float get_epsilon() const;
   float get_momentum() const;
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_FUSED_BATCH_NORM_H_

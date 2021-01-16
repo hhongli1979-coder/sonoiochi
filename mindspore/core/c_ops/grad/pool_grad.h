@@ -25,6 +25,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNamePoolGrad = "PoolGrad";
 class PoolGrad : public PrimitiveC {
  public:
@@ -45,6 +46,7 @@ class PoolGrad : public PrimitiveC {
   std::vector<int64_t> _grad_check_vector(const std::string arg_name, const std::vector<int64_t> arg_val,
                                           const std::string op_name);
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_POOL_GRAD_H_

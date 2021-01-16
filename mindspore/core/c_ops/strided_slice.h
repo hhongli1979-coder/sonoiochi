@@ -25,6 +25,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameStridedSlice = "StridedSlice";
 class StridedSlice : public PrimitiveC {
  public:
@@ -50,6 +51,7 @@ class StridedSlice : public PrimitiveC {
 AbstractBasePtr StridedSliceInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                   const std::vector<AbstractBasePtr> &input_args);
 using PrimStridedSlicePtr = std::shared_ptr<StridedSlice>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_STRIDED_SLICE_H_

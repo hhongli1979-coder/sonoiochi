@@ -25,6 +25,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameAdam = "Adam";
 class Adam : public PrimitiveC {
  public:
@@ -40,6 +41,7 @@ class Adam : public PrimitiveC {
 AbstractBasePtr AdamInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args);
 using PrimAdamPtr = std::shared_ptr<Adam>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_ADAM_H_

@@ -22,6 +22,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 void Broadcast::Init(const int64_t root_rank, const std::string &group) {
   this->set_root_rank(root_rank);
   this->set_group(group);
@@ -65,4 +66,5 @@ AbstractBasePtr BroadcastInfer(const abstract::AnalysisEnginePtr &, const Primit
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(Broadcast, prim::kPrimBroadcast, BroadcastInfer);
 REGISTER_PRIMITIVE_C(kNameBroadcast, Broadcast);
+}  // namespace cops
 }  // namespace mindspore

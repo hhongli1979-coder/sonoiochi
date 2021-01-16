@@ -24,6 +24,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameScatterNd = "ScatterNd";
 class ScatterNd : public PrimitiveC {
  public:
@@ -35,6 +36,7 @@ class ScatterNd : public PrimitiveC {
 AbstractBasePtr ScatterNdInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                const std::vector<AbstractBasePtr> &input_args);
 using PrimScatterNdPtr = std::shared_ptr<ScatterNd>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_SCATTER_ND_H_

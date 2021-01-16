@@ -25,6 +25,7 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
+namespace cops {
 namespace {
 abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
@@ -93,4 +94,5 @@ AbstractBasePtr LocalResponseNormalizationInfer(const abstract::AnalysisEnginePt
 REGISTER_PRIMITIVE_EVAL_IMPL(LocalResponseNormalization, prim::kPrimLocalResponseNormalization,
                              LocalResponseNormalizationInfer);
 REGISTER_PRIMITIVE_C(kNameLocalResponseNormalization, LocalResponseNormalization);
+}  // namespace cops
 }  // namespace mindspore

@@ -23,6 +23,7 @@
 #include "utils/tensor_construct_utils.h"
 
 namespace mindspore {
+namespace cops {
 
 class TestWhere : public UT::Common {
  public:
@@ -91,4 +92,5 @@ TEST_F(TestWhere, test_cops_where2) {
   EXPECT_EQ(data_type->type_id(), kNumberTypeInt64);
 }
 
+}  // namespace cops
 }  // namespace mindspore

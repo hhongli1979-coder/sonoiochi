@@ -19,6 +19,7 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
+namespace cops {
 void FullConnection::set_has_bias(const bool has_bias) { this->AddAttr(kHasBias, MakeValue(has_bias)); }
 bool FullConnection::get_has_bias() const {
   auto value_ptr = GetAttr(kHasBias);
@@ -111,4 +112,5 @@ AbstractBasePtr FullConnectionInfer(const abstract::AnalysisEnginePtr &, const P
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(FullConnection, prim::kPrimFullConnection, FullConnectionInfer);
 REGISTER_PRIMITIVE_C(kNameFullConnection, FullConnection);
+}  // namespace cops
 }  // namespace mindspore

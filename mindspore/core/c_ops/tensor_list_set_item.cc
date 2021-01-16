@@ -19,6 +19,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 void TensorListSetItem::Init(const int64_t element_dtype) { this->set_element_dtype(element_dtype); }
 
 void TensorListSetItem::set_element_dtype(const int64_t element_dtype) {
@@ -31,4 +32,5 @@ int64_t TensorListSetItem::get_element_dtype() const {
 }
 
 REGISTER_PRIMITIVE_C(kNameTensorListSetItem, TensorListSetItem);
+}  // namespace cops
 }  // namespace mindspore

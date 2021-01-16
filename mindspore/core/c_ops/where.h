@@ -24,6 +24,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameWhere = "Where";
 class Where : public PrimitiveC {
  public:
@@ -38,6 +39,7 @@ class Where : public PrimitiveC {
 AbstractBasePtr WhereInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                            const std::vector<AbstractBasePtr> &input_args);
 using PrimWherePtr = std::shared_ptr<Where>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_WHERE_H_

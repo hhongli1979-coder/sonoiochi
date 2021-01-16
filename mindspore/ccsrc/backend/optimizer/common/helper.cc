@@ -26,6 +26,7 @@
 #include "base/base_ref.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "base/core_ops.h"
+#include "backend/optimizer/pass/const_input_to_attr_registry.h"
 #include "backend/kernel_compiler/tbe/tbe_dynaminc_shape_util.h"
 #include "frontend/operator/ops.h"
 #include "utils/ms_utils.h"
@@ -558,6 +559,8 @@ void ConstInputToAttr(const CNodePtr &cnode, const std::unordered_set<size_t> &i
     // Update cnode's input_names attr
     primitive->set_attr(kAttrInputNames, MakeValue(new_input_names));
   }
+  AnfAlgo::SetNodeAttr("ori_inputs_num", MakeValue(inputs.size() - 1), cnode);
+  AnfAlgo::SetNodeAttr("ori_inputs_names", MakeValue(input_names_vec), cnode);
 }
 
 bool AnfEqual(const BaseRef &a, const BaseRef &b) {
@@ -814,6 +817,106 @@ void TransferDepend(const CNodePtr &old_node, const FuncGraphPtr &graph, const C
       MS_EXCEPTION_IF_NULL(depend);
       depend->set_input(index, new_node);
     }
+  }
+}
+
+void DealInputToAttr(const CNodePtr &cnode, const std::string &op_name, std::unordered_set<size_t> *input_attrs_idx,
+                     size_t *input_size, bool *is_dynamic) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  MS_EXCEPTION_IF_NULL(is_dynamic);
+  if (AnfAlgo::IsNodeDynamicShape(cnode) &&
+      DynamicShapeConstInputToAttr.find(op_name) != DynamicShapeConstInputToAttr.end()) {
+    // for input to attr
+    *is_dynamic = true;
+    if (AnfAlgo::HasNodeAttr("ori_inputs_num", cnode)) {
+      *input_size = AnfAlgo::GetNodeAttr<size_t>(cnode, "ori_inputs_num");
+      if (*input_size == 0) {
+        MS_LOG(EXCEPTION) << "The node " << op_name << " is a input_to_attr node, the origin input nums can not be 0 .";
+      }
+      ConstInputToAttrInfoRegister reg;
+      if (ConstInputToAttrInfoRegistry::Instance().GetRegisterByOpName(op_name, &reg)) {
+        *input_attrs_idx = reg.GetConstInputAttrInfo();
+      }
+    }
+  }
+}
+
+void DealTupleToDynamic(const std::string &op_name, bool *is_tuple_to_dynamic) {
+  MS_EXCEPTION_IF_NULL(is_tuple_to_dynamic);
+  if (TupleInputToDynamicInput.find(op_name) != TupleInputToDynamicInput.end()) {
+    *is_tuple_to_dynamic = true;
+  }
+}
+
+void CreateAbstractBasePtrList(const CNodePtr &cnode, const std::map<uint32_t, tensor::TensorPtr> &depend_tensor_map,
+                               AbstractBasePtrList *res) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  MS_EXCEPTION_IF_NULL(res);
+  auto input_size = AnfAlgo::GetInputTensorNum(cnode);
+  const std::string op_name = AnfAlgo::GetCNodeName(cnode);
+  std::vector<ValuePtr> args_spec_list;
+  AbstractBasePtrList res_list;
+  std::unordered_set<size_t> input_attrs_idx;
+  bool is_input_to_attr = false;
+  bool is_tuple_to_dynamic = false;
+  DealInputToAttr(cnode, op_name, &input_attrs_idx, &input_size, &is_input_to_attr);
+  DealTupleToDynamic(op_name, &is_tuple_to_dynamic);
+  size_t j = 0;
+  for (size_t i = 0; i < input_size; ++i) {
+    if (!input_attrs_idx.empty() && input_attrs_idx.find(i) != input_attrs_idx.end()) {
+      j += 1;
+      // fake data
+      auto ori_input_names = AnfAlgo::GetNodeAttr<std::vector<std::string>>(cnode, "ori_inputs_names");
+      auto value = AnfAlgo::GetNodeAttr<ValuePtr>(cnode, ori_input_names[i]);
+      args_spec_list.emplace_back(value);
+      res_list.emplace_back(value->ToAbstract());
+      continue;
+    }
+
+    auto input_with_index = AnfAlgo::GetPrevNodeOutput(cnode, i - j);
+    auto real_input = input_with_index.first;
+    MS_EXCEPTION_IF_NULL(real_input);
+
+    if (!depend_tensor_map.empty()) {
+      auto ret = depend_tensor_map.find(i - j);
+      if (ret != depend_tensor_map.end()) {
+        auto tensor_ptr = ret->second;
+        MS_EXCEPTION_IF_NULL(tensor_ptr);
+        // sync data from device to host
+        tensor_ptr->data_sync();
+        real_input->abstract()->set_value(tensor_ptr);
+      }
+    }
+    auto cnode_input = cnode->input(i - j + 1);
+    MS_EXCEPTION_IF_NULL(cnode_input);
+    if (AnfAlgo::CheckPrimitiveType(cnode_input, prim::kPrimTupleGetItem)) {
+      auto base_shape = real_input->Shape();
+      if (!base_shape->isa<abstract::TupleShape>()) {
+        MS_LOG(EXCEPTION) << "Node:" << cnode->fullname_with_scope()
+                          << " input is a tuple_get_item but real input node shape is not a TupleShape";
+      }
+      auto tuple_ptr = base_shape->cast<abstract::TupleShapePtr>();
+      MS_EXCEPTION_IF_NULL(tuple_ptr);
+      auto tuple_get_item_index = AnfAlgo::GetTupleGetItemOutIndex(cnode_input->cast<CNodePtr>());
+      auto real_shape = tuple_ptr->shape().at(tuple_get_item_index);
+      auto abstract_tensor = cnode_input->abstract()->cast<abstract::AbstractTensorPtr>();
+      MS_EXCEPTION_IF_NULL(abstract_tensor);
+      auto abs = std::make_shared<abstract::AbstractTensor>(abstract_tensor->element(), real_shape);
+      args_spec_list.emplace_back(abs->GetValueTrack());
+      res_list.emplace_back(abs);
+    } else if (cnode_input->isa<CNode>() && AnfAlgo::GetCNodeName(cnode_input) == prim::kPrimReshape->name()) {
+      args_spec_list.emplace_back(cnode_input->abstract()->GetValueTrack());
+      res_list.emplace_back(cnode_input->abstract());
+    } else {
+      args_spec_list.emplace_back(real_input->abstract()->GetValueTrack());
+      res_list.emplace_back(real_input->abstract());
+    }
+  }
+  if (is_tuple_to_dynamic) {
+    auto tuple_value = std::make_shared<ValueTuple>(args_spec_list);
+    res->emplace_back(tuple_value->ToAbstract());
+  } else {
+    *res = res_list;
   }
 }
 }  // namespace opt

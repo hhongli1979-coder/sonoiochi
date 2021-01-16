@@ -20,5 +20,7 @@
 #include "c_ops/greater_equal.h"
 
 namespace mindspore {
+namespace cops {
 REGISTER_PRIMITIVE_C(kNameGreaterEqual, GreaterEqual);
+}  // namespace cops
 }  // namespace mindspore

@@ -17,6 +17,7 @@
 #include "c_ops/squeeze.h"
 
 namespace mindspore {
+namespace cops {
 void Squeeze::Init(const std::vector<int64_t> &axis) { set_axis(axis); }
 void Squeeze::set_axis(const std::vector<int64_t> &axis) { AddAttr(kAxis, MakeValue(axis)); }
 std::vector<int64_t> Squeeze::get_axis() const {
@@ -72,4 +73,5 @@ AbstractBasePtr SqueezeInfer(const abstract::AnalysisEnginePtr &, const Primitiv
 
 REGISTER_PRIMITIVE_EVAL_IMPL(Squeeze, prim::kPrimSqueeze, SqueezeInfer);
 REGISTER_PRIMITIVE_C(kNameSqueeze, Squeeze);
+}  // namespace cops
 }  // namespace mindspore

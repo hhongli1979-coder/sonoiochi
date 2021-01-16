@@ -21,6 +21,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameMulFusion = "MulFusion";
 class MulFusion : public Mul {
  public:
@@ -31,6 +32,7 @@ class MulFusion : public Mul {
   void set_activation_type(const ActivationType &activation_type);
   ActivationType get_activation_type() const;
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_MUL_FUSION_H_

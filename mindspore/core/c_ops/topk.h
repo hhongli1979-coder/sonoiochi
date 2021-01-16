@@ -24,6 +24,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameTopK = "TopK";
 class TopK : public PrimitiveC {
  public:
@@ -39,6 +40,7 @@ class TopK : public PrimitiveC {
 AbstractBasePtr TopKInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args);
 using PrimTopKPtr = std::shared_ptr<TopK>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_TOPK_H_

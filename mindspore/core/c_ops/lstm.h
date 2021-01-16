@@ -29,6 +29,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameLSTM = "LSTM";
 class LSTM : public PrimitiveC {
  public:
@@ -56,6 +57,7 @@ class LSTM : public PrimitiveC {
 AbstractBasePtr LstmInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args);
 using PrimLstmPtr = std::shared_ptr<LSTM>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_LSTM_H_

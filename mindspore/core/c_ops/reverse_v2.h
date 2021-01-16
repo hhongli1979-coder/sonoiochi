@@ -25,6 +25,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameReverseV2 = "ReverseV2";
 class ReverseV2 : public PrimitiveC {
  public:
@@ -39,6 +40,7 @@ class ReverseV2 : public PrimitiveC {
 AbstractBasePtr ReverseV2Infer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                const std::vector<AbstractBasePtr> &input_args);
 using PrimReverseV2Ptr = std::shared_ptr<ReverseV2>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_REVERSE_V2_H_

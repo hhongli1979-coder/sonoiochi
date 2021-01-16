@@ -23,6 +23,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNamePReLUFusion = "PReLUFusion";
 class PReLUFusion : public PReLU {
  public:
@@ -35,6 +36,7 @@ class PReLUFusion : public PReLU {
   bool get_channel_shared() const;
   std::vector<float> get_slope() const;
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_PRELU_FUSION_H_

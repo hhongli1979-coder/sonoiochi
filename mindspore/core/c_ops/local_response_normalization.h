@@ -25,6 +25,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameLocalResponseNormalization = "LocalResponseNormalization";
 class LocalResponseNormalization : public PrimitiveC {
  public:
@@ -46,6 +47,7 @@ class LocalResponseNormalization : public PrimitiveC {
 AbstractBasePtr LocalResponseNormalizationInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                                 const std::vector<AbstractBasePtr> &input_args);
 using PrimLocalResponseNormalizationPtr = std::shared_ptr<LocalResponseNormalization>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_LOCAL_RESPONSE_NORMALIZATION_H_

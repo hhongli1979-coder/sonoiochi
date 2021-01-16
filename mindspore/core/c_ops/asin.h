@@ -24,6 +24,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameAsin = "Asin";
 class Asin : public PrimitiveC {
  public:
@@ -35,6 +36,7 @@ class Asin : public PrimitiveC {
 AbstractBasePtr ASinInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args);
 using PrimAsinPtr = std::shared_ptr<Asin>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_ASIN_H_

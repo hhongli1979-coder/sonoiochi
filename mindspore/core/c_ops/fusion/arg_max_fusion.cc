@@ -17,6 +17,7 @@
 #include "c_ops/fusion/arg_max_fusion.h"
 
 namespace mindspore {
+namespace cops {
 void ArgMaxFusion::Init(const bool keep_dims, const bool out_max_value, const int64_t top_k, const int64_t axis) {
   set_axis(axis);
   set_keep_dims(keep_dims);
@@ -33,4 +34,5 @@ bool ArgMaxFusion::get_out_max_value() const { return GetValue<bool>(GetAttr(kOu
 int64_t ArgMaxFusion::get_top_k() const { return GetValue<int64_t>(GetAttr(kTopK)); }
 
 REGISTER_PRIMITIVE_C(kNameArgMaxFusion, ArgMaxFusion);
+}  // namespace cops
 }  // namespace mindspore

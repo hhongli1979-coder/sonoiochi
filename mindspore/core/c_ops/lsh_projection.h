@@ -25,6 +25,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameLshProjection = "LshProjection";
 class LshProjection : public PrimitiveC {
  public:
@@ -39,6 +40,7 @@ class LshProjection : public PrimitiveC {
 AbstractBasePtr LshProjectionInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                    const std::vector<AbstractBasePtr> &input_args);
 using PrimLshProjectionPtr = std::shared_ptr<LshProjection>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_LSH_PROJECTION_H_

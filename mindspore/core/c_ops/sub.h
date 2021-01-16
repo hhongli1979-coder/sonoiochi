@@ -25,6 +25,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameSub = "Sub";
 class Sub : public PrimitiveC {
  public:
@@ -38,6 +39,7 @@ class Sub : public PrimitiveC {
 AbstractBasePtr SubInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                          const std::vector<AbstractBasePtr> &input_args);
 using PrimSubPtr = std::shared_ptr<Sub>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_SUB_H_

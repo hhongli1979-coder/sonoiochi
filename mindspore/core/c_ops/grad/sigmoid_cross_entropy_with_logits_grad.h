@@ -25,6 +25,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameSigmoidCrossEntropyWithLogitsGrad = "SigmoidCrossEntropyWithLogitsGrad";
 class SigmoidCrossEntropyWithLogitsGrad : public PrimitiveC {
  public:
@@ -39,6 +40,7 @@ AbstractBasePtr SigmoidCrossEntropyWithLogitsGradInfer(const abstract::AnalysisE
                                                        const PrimitivePtr &primitive,
                                                        const std::vector<AbstractBasePtr> &input_args);
 using PrimSigmoidCrossEntropyWithLogitsGradPtr = std::shared_ptr<SigmoidCrossEntropyWithLogitsGrad>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_SIGMOID_CROSS_ENTROPY_WITH_LOGITS_GRAD_H_

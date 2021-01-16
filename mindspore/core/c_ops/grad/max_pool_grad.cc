@@ -18,6 +18,7 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
+namespace cops {
 void MaxPoolGrad::Init(const std::vector<int64_t> &ksize, const std::vector<int64_t> &strides, const PadMode &pad_mode,
                     const Format &data_format) {
   this->set_data_format(data_format);
@@ -28,11 +29,11 @@ void MaxPoolGrad::Init(const std::vector<int64_t> &ksize, const std::vector<int6
 
 void MaxPoolGrad::set_data_format(const Format &data_format) {
   int64_t swi = data_format;
-  this->AddAttr(kDataFormat, MakeValue(swi));
+  this->AddAttr(kFormat, MakeValue(swi));
 }
 
 Format MaxPoolGrad::get_data_format() const {
-  auto value_ptr = GetAttr(kDataFormat);
+  auto value_ptr = GetAttr(kFormat);
   return Format(GetValue<int64_t>(value_ptr));
 }
 
@@ -63,4 +64,5 @@ AbstractBasePtr MaxPoolGradInfer(const abstract::AnalysisEnginePtr &, const Prim
 
 REGISTER_PRIMITIVE_EVAL_IMPL(MaxPoolGrad, prim::kPrimMaxPoolGrad, MaxPoolGradInfer);
 REGISTER_PRIMITIVE_C(kNameMaxPoolGrad, MaxPoolGrad);
+}  // namespace cops
 }  // namespace mindspore

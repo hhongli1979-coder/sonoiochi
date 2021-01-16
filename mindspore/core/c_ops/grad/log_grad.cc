@@ -25,5 +25,7 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
+namespace cops {
 REGISTER_PRIMITIVE_C(kNameLogGrad, LogGrad);
-}
+}  // namespace cops
+}  // namespace mindspore

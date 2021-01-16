@@ -739,6 +739,47 @@ AnfNodePtr PynativeExecutor::MakeCNode(const OpExecInfoPtr &op_exec_info, std::v
   return cnode;
 }
 
+abstract::AbstractBasePtrList DealInputToAttr(const PrimitivePtr &prim, const abstract::AbstractBasePtrList &args) {
+  MS_EXCEPTION_IF_NULL(prim);
+  AbstractBasePtrList args_spec_list;
+  std::unordered_set<size_t> input_attrs_idx;
+  const auto op_name = prim->name();
+  if (prim->HasAttr("ori_inputs_num")) {
+    auto ori_input_num = GetValue<size_t>(prim->GetAttr("ori_inputs_num"));
+    if (ori_input_num <= 0) {
+      MS_LOG(EXCEPTION) << "The node " << op_name << " is a input_to_attr node, the origin input nums can not be 0 .";
+    }
+    opt::ConstInputToAttrInfoRegister reg;
+    if (opt::ConstInputToAttrInfoRegistry::Instance().GetRegisterByOpName(op_name, &reg)) {
+      input_attrs_idx = reg.GetConstInputAttrInfo();
+    }
+    size_t j = 0;
+    for (size_t i = 0; i < ori_input_num; ++i) {
+      if (input_attrs_idx.find(i) != input_attrs_idx.end()) {
+        j += 1;
+        auto ori_input_names = GetValue<std::vector<std::string>>(prim->GetAttr("ori_inputs_names"));
+        auto value = GetValue<ValuePtr>(prim->GetAttr(ori_input_names[i]));
+        args_spec_list.emplace_back(value->ToAbstract());
+        continue;
+      }
+      args_spec_list.emplace_back(args[i - j]);
+    }
+  }
+  return args_spec_list;
+}
+
+abstract::AbstractBasePtrList DealTupleInputToDynamicInput(const std::string &op_name,
+                                                           const abstract::AbstractBasePtrList &args) {
+  std::vector<ValuePtr> args_spec_list;
+  AbstractBasePtrList res_list;
+  for (size_t i = 0; i < args.size(); ++i) {
+    args_spec_list.emplace_back(args[i]->GetValueTrack());
+  }
+  auto tuple_value = std::make_shared<ValueTuple>(args_spec_list);
+  res_list.emplace_back(tuple_value->ToAbstract());
+  return res_list;
+}
+
 void PynativeExecutor::GetOpOutputAbstract(const OpExecInfoPtr &op_exec_info,
                                            const abstract::AbstractBasePtrList &args_spec_list, bool *is_find) {
   MS_EXCEPTION_IF_NULL(is_find);
@@ -769,8 +810,17 @@ void PynativeExecutor::GetOpOutputAbstract(const OpExecInfoPtr &op_exec_info,
   auto py_shape = py_abstract->BuildShape();
   MS_EXCEPTION_IF_NULL(py_shape);
   auto py_shape_info = py_shape->ToString();
+  AbstractBasePtr c_abstract = nullptr;
   if (py_shape_info.find("-1") != string::npos) {
-    auto c_abstract = abstract::CppInferShape(prim, args_spec_list);
+    if (DynamicShapeConstInputToAttr.find(op_name) != DynamicShapeConstInputToAttr.end()) {
+      auto new_args_spec_list = DealInputToAttr(prim, args_spec_list);
+      c_abstract = abstract::CppInferShape(prim, new_args_spec_list);
+    } else if (TupleInputToDynamicInput.find(op_name) != TupleInputToDynamicInput.end()) {
+      auto new_args_spec_list = DealTupleInputToDynamicInput(op_name, args_spec_list);
+      c_abstract = abstract::CppInferShape(prim, new_args_spec_list);
+    } else {
+      c_abstract = abstract::CppInferShape(prim, args_spec_list);
+    }
     MS_EXCEPTION_IF_NULL(c_abstract);
     auto c_shape = c_abstract->BuildShape();
     MS_EXCEPTION_IF_NULL(c_shape);

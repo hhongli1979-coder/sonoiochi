@@ -25,6 +25,7 @@
 #include "ir/dtype/ref.h"
 
 namespace mindspore {
+namespace cops {
 namespace {
 TypePtr AssignInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(prim);
@@ -59,4 +60,5 @@ AbstractBasePtr AssignInfer(const abstract::AnalysisEnginePtr &, const Primitive
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(Assign, prim::kPrimAssign, AssignInfer);
 REGISTER_PRIMITIVE_C(kNameAssign, Assign);
+}  // namespace cops
 }  // namespace mindspore

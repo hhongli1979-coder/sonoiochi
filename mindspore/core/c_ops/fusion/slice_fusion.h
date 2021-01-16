@@ -25,6 +25,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameSliceFusion = "SliceFusion";
 class SliceFusion : public PrimitiveC {
  public:
@@ -38,6 +39,7 @@ class SliceFusion : public PrimitiveC {
 AbstractBasePtr SliceFusionInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                  const std::vector<AbstractBasePtr> &input_args);
 using PrimSliceFusionPtr = std::shared_ptr<SliceFusion>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_SLICE_FUSION_H_

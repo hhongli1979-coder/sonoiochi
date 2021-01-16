@@ -24,6 +24,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameReLU6 = "ReLU6";
 class ReLU6 : public PrimitiveC {
  public:
@@ -36,5 +37,6 @@ class ReLU6 : public PrimitiveC {
 AbstractBasePtr ReLU6Infer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                            const std::vector<AbstractBasePtr> &input_args);
 using PrimReLU6Ptr = std::shared_ptr<ReLU6>;
+}  // namespace cops
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_C_OPS_RELU6_H_

@@ -20,6 +20,7 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
+namespace cops {
 void Unsqueeze::Init(const std::vector<int64_t> axis) { this->set_axis(axis); }
 
 void Unsqueeze::set_axis(std::vector<int64_t> axis) { this->AddAttr(kAxis, MakeValue(axis)); }
@@ -70,4 +71,5 @@ AbstractBasePtr UnsqueezeInfer(const abstract::AnalysisEnginePtr &, const Primit
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(Unsqueeze, prim::kPrimUnsqueeze, UnsqueezeInfer);
 REGISTER_PRIMITIVE_C(kNameUnsqueeze, Unsqueeze);
+}  // namespace cops
 }  // namespace mindspore

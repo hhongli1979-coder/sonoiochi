@@ -20,6 +20,7 @@
 #include "c_ops/reverse_v2.h"
 
 namespace mindspore {
+namespace cops {
 namespace {
 abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
@@ -67,4 +68,5 @@ AbstractBasePtr ReverseV2Infer(const abstract::AnalysisEnginePtr &, const Primit
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(ReverseV2, prim::kPrimReverseV2, ReverseV2Infer);
 REGISTER_PRIMITIVE_C(kNameReverseV2, ReverseV2);
+}  // namespace cops
 }  // namespace mindspore

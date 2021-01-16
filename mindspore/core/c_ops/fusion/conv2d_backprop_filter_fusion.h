@@ -24,6 +24,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameConv2DBackpropFilterFusion = "Conv2DBackpropFilterFusion";
 class Conv2DBackpropFilterFusion : public Conv2DBackpropFilter {
  public:
@@ -43,6 +44,7 @@ class Conv2DBackpropFilterFusion : public Conv2DBackpropFilter {
   ActivationType get_activation_type() const;
   int64_t get_in_channel() const;
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_CONV2D_BACKPROP_FILTER_FUSION_H_

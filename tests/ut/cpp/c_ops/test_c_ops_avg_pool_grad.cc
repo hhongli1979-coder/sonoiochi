@@ -23,7 +23,7 @@
 #include "utils/tensor_construct_utils.h"
 
 namespace mindspore {
-
+namespace cops{
 class TestAvgPoolGrad : public UT::Common {
  public:
   TestAvgPoolGrad() {}
@@ -60,5 +60,5 @@ TEST_F(TestAvgPoolGrad, test_cops_avg_pool_grad1) {
   MS_EXCEPTION_IF_NULL(data_type);
   EXPECT_EQ(data_type->type_id(), kNumberTypeFloat32);
 }
-
+}  // namespace cops
 }  // namespace mindspore

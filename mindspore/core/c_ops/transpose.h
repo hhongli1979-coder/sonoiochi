@@ -21,6 +21,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameTranspose = "Transpose";
 class Transpose : public PrimitiveC {
  public:
@@ -29,6 +30,7 @@ class Transpose : public PrimitiveC {
   MS_DECLARE_PARENT(Transpose, PrimitiveC);
   void Init() {}
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_TRANSPOSE_H_

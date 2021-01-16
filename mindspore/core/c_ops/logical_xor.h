@@ -21,6 +21,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameLogicalXor = "LogicalXor";
 class LogicalXor : public PrimitiveC {
  public:
@@ -29,6 +30,7 @@ class LogicalXor : public PrimitiveC {
   MS_DECLARE_PARENT(LogicalXor, PrimitiveC);
   void Init() {}
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_LOGICAL_XOR_H_

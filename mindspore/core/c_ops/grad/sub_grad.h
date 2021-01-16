@@ -22,6 +22,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameSubGrad = "SubGrad";
 class SubGrad : public PrimitiveC {
  public:
@@ -32,6 +33,7 @@ class SubGrad : public PrimitiveC {
 };
 
 using PrimSubGradPtr = std::shared_ptr<SubGrad>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_SUB_GRAD_H_

@@ -22,6 +22,7 @@
 #include "abstract/dshape.h"
 #include "utils/tensor_construct_utils.h"
 namespace mindspore {
+namespace cops {
 class TestBatchNorm : public UT::Common {
  public:
   TestBatchNorm() {}
@@ -90,4 +91,5 @@ TEST_F(TestBatchNorm, test_batch_norm) {
   MS_EXCEPTION_IF_NULL(data_type5);
   EXPECT_EQ(data_type5->type_id(), kNumberTypeFloat16);
 }
+}  // namespace cops
 }  // namespace mindspore

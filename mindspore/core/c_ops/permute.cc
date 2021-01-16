@@ -24,6 +24,7 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
+namespace cops {
 
 void Permute::set_order(const std::vector<int64_t> &order) { this->AddAttr(kOrder, MakeValue(order)); }
 
@@ -34,4 +35,5 @@ std::vector<int64_t> Permute::get_order() const {
 
 void Permute::Init(const std::vector<int64_t> &order) { this->set_order(order); }
 REGISTER_PRIMITIVE_C(kNamePermute, Permute);
+}  // namespace cops
 }  // namespace mindspore

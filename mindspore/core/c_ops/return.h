@@ -23,6 +23,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameReturn = "Return";
 class Return : public PrimitiveC {
  public:
@@ -33,6 +34,7 @@ class Return : public PrimitiveC {
 };
 
 using PrimReturnPtr = std::shared_ptr<Return>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_RETURN_H_

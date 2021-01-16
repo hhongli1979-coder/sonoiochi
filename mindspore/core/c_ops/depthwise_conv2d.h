@@ -25,6 +25,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameDepthWiseConv2D = "DepthwiseConv2dNative";
 class DepthWiseConv2D : public PrimitiveC {
  public:
@@ -60,6 +61,7 @@ class DepthWiseConv2D : public PrimitiveC {
 AbstractBasePtr DepthWiseConv2DInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                      const std::vector<AbstractBasePtr> &input_args);
 using PrimDepthWiseConv2DPtr = std::shared_ptr<DepthWiseConv2D>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_DEPTHWISE_CONV2D_H

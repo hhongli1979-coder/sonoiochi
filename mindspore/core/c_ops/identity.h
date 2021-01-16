@@ -23,6 +23,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameIdentity = "Identity";
 class Identity : public PrimitiveC {
  public:
@@ -34,6 +35,7 @@ class Identity : public PrimitiveC {
 AbstractBasePtr IdentityInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                               const std::vector<AbstractBasePtr> &input_args);
 using PrimIdentityPtr = std::shared_ptr<Identity>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_IDENTITY_H_

@@ -23,6 +23,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameLoop = "Loop";
 class Loop : public PrimitiveC {
  public:
@@ -35,6 +36,7 @@ class Loop : public PrimitiveC {
 };
 
 using PrimLoopPtr = std::shared_ptr<Loop>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_LOOP_H_

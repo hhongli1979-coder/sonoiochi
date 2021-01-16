@@ -19,6 +19,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 void All::Init(const int64_t keep_dims) { this->set_keep_dims(keep_dims); }
 
 void All::set_keep_dims(const int64_t keep_dims) { this->AddAttr(kKeepDims, MakeValue(keep_dims)); }
@@ -28,4 +29,5 @@ int64_t All::get_keep_dims() const {
   return GetValue<int64_t>(value_ptr);
 }
 REGISTER_PRIMITIVE_C(kNameAll, All);
+}  // namespace cops
 }  // namespace mindspore

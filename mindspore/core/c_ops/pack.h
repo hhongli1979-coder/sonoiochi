@@ -29,6 +29,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNamePack = "Pack";
 class Pack : public PrimitiveC {
  public:
@@ -42,5 +43,6 @@ class Pack : public PrimitiveC {
 AbstractBasePtr PackInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                            const std::vector<AbstractBasePtr> &input_args);
 using PrimPackPtr = std::shared_ptr<Pack>;
+}  // namespace cops
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_C_OPS_PACK_H_

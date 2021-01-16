@@ -23,6 +23,7 @@
 #include "c_ops/primitive_c.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameMaximum = "Maximum";
 class Maximum : public PrimitiveC {
  public:
@@ -34,5 +35,6 @@ class Maximum : public PrimitiveC {
 AbstractBasePtr MaximumInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                              const std::vector<AbstractBasePtr> &input_args);
 using PrimMaximumPtr = std::shared_ptr<Maximum>;
+}  // namespace cops
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_C_OPS_MAXIMUM_H_

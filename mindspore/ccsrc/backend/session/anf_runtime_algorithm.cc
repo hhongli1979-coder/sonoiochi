@@ -1610,32 +1610,8 @@ void AnfRuntimeAlgorithm::InferShape(const CNodePtr &node) {
   }
   AbstractBasePtrList args_spec_list;
   auto primitive = GetValueNode<PrimitivePtr>(inputs[0]);
-  auto input_size = AnfAlgo::GetInputTensorNum(node);
-  for (size_t i = 0; i < input_size; ++i) {
-    auto input_with_index = AnfAlgo::GetPrevNodeOutput(node, i);
-    auto real_input = input_with_index.first;
-    MS_EXCEPTION_IF_NULL(real_input);
-    auto cnode_input = node->input(i + 1);
-    MS_EXCEPTION_IF_NULL(cnode_input);
-    if (AnfAlgo::CheckPrimitiveType(cnode_input, prim::kPrimTupleGetItem)) {
-      auto base_shape = real_input->Shape();
-      if (!base_shape->isa<abstract::TupleShape>()) {
-        MS_LOG(EXCEPTION) << "Node:" << node->DebugString()
-                          << " input is a tuple_get_item but real input node shape is not a TupleShape";
-      }
-      auto tuple_ptr = base_shape->cast<abstract::TupleShapePtr>();
-      MS_EXCEPTION_IF_NULL(tuple_ptr);
-      auto tuple_get_item_index = AnfAlgo::GetTupleGetItemOutIndex(cnode_input->cast<CNodePtr>());
-      auto real_shape = tuple_ptr->shape().at(tuple_get_item_index);
-      auto abstract_tensor = cnode_input->abstract()->cast<abstract::AbstractTensorPtr>();
-      MS_EXCEPTION_IF_NULL(abstract_tensor);
-      args_spec_list.emplace_back(std::make_shared<abstract::AbstractTensor>(abstract_tensor->element(), real_shape));
-    } else if (cnode_input->isa<CNode>() && AnfAlgo::GetCNodeName(cnode_input) == prim::kPrimReshape->name()) {
-      args_spec_list.emplace_back(cnode_input->abstract());
-    } else {
-      args_spec_list.emplace_back(real_input->abstract());
-    }
-  }
+  std::map<uint32_t, tensor::TensorPtr> depend_tensor_map;
+  opt::CreateAbstractBasePtrList(node, depend_tensor_map, &args_spec_list);
   auto &prim_eval_implement_map = abstract::GetPrimitiveToEvalImplMap();
   auto ret = prim_eval_implement_map.find(primitive);
   if (ret == prim_eval_implement_map.end()) {

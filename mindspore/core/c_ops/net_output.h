@@ -25,6 +25,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameNetOutput = "NetOutput";
 class NetOutput : public PrimitiveC {
  public:
@@ -33,6 +34,7 @@ class NetOutput : public PrimitiveC {
   MS_DECLARE_PARENT(NetOutput, PrimitiveC);
   void Init() {}
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_NET_OUTPUT_H_

@@ -26,6 +26,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameAdderFusion = "AdderFusion";
 class AdderFusion : public Adder {
  public:
@@ -39,6 +40,7 @@ class AdderFusion : public Adder {
 
   ActivationType get_activation_type() const;
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_ADDER_FUSION_H_

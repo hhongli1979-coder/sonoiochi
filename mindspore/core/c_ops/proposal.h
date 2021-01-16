@@ -23,6 +23,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameProposal = "Proposal";
 class Proposal : public PrimitiveC {
  public:
@@ -51,6 +52,7 @@ class Proposal : public PrimitiveC {
   float get_nms_thresh() const;
 };
 
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_PROPOSAL_H_

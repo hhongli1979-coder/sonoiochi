@@ -18,6 +18,7 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
+namespace cops {
 void PoolingGrad::Init(const PoolMode &pool_mode, const std::vector<int64_t> &window,
                        const std::vector<int64_t> &stride, const PadMode &pad_mode,
                        const std::vector<int64_t> &pad_list, const RoundMode &round_mode, const Format &format,
@@ -100,4 +101,5 @@ bool PoolingGrad::get_global() const {
   return GetValue<bool>(value_ptr);
 }
 REGISTER_PRIMITIVE_C(kNamePoolingGrad, PoolingGrad);
+}  // namespace cops
 }  // namespace mindspore

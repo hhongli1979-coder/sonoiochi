@@ -20,6 +20,7 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
+namespace cops {
 void Custom::Init(const std::vector<int64_t> &custom) { this->set_custom(custom); }
 
 void Custom::set_custom(const std::vector<int64_t> &custom) { this->AddAttr(kCustom, MakeValue(custom)); }
@@ -29,4 +30,5 @@ std::vector<int64_t> Custom::get_custom() const {
   return GetValue<std::vector<int64_t>>(value_ptr);
 }
 REGISTER_PRIMITIVE_C(kNameCustom, Custom);
+}  // namespace cops
 }  // namespace mindspore

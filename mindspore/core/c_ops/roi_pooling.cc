@@ -24,6 +24,7 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
+namespace cops {
 void ROIPooling::set_pooled_h(const int64_t pooled_h) { this->AddAttr(kPooledH, MakeValue(pooled_h)); }
 
 int64_t ROIPooling::get_pooled_h() const {
@@ -79,4 +80,5 @@ AbstractBasePtr ROIPoolingInfer(const abstract::AnalysisEnginePtr &, const Primi
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(ROIPooling, prim::kPrimROIPooling, ROIPoolingInfer);
 REGISTER_PRIMITIVE_C(kNameROIPooling, ROIPooling);
+}  // namespace cops
 }  // namespace mindspore

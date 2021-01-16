@@ -21,6 +21,7 @@
 #include "abstract/dshape.h"
 #include "utils/tensor_construct_utils.h"
 namespace mindspore {
+namespace cops {
 class TestRfft : public UT::Common {
  public:
   TestRfft() {}
@@ -58,4 +59,5 @@ TEST_F(TestRfft, test_cops_rfft) {
   EXPECT_EQ(rfft->get_fft_length(), 2);
 }
 
+}  // namespace cops
 }  // namespace mindspore

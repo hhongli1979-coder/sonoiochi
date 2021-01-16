@@ -21,6 +21,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameDivFusion = "DivFusion";
 class DivFusion : public Div {
  public:
@@ -30,6 +31,7 @@ class DivFusion : public Div {
   void set_activation_type(const ActivationType &activation_type);
   ActivationType get_activation_type() const;
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_DIV_FUSION_H_

@@ -18,6 +18,7 @@
 #include "c_ops/prelu.h"
 
 namespace mindspore {
+namespace cops {
 namespace {
 abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
@@ -61,4 +62,5 @@ AbstractBasePtr PReLUInfer(const abstract::AnalysisEnginePtr &, const PrimitiveP
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(PReLU, prim::kPrimPRelu, PReLUInfer);
 REGISTER_PRIMITIVE_C(kNamePReLU, PReLU);
+}  // namespace cops
 }  // namespace mindspore

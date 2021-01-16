@@ -14,9 +14,10 @@
  * limitations under the License.
  */
 
-#include "c_ops/quantd_type_cast.h"
+#include "c_ops/quant_dtype_cast.h"
 
 namespace mindspore {
+namespace cops {
 void QuantDTypeCast::set_src_t(const int64_t src_t) { AddAttr(kSrcT, MakeValue(src_t)); }
 int64_t QuantDTypeCast::get_src_t() const {
   auto value_ptr = this->GetAttr(kSrcT);
@@ -48,4 +49,5 @@ AbstractBasePtr QuantDTypeCastInfer(const abstract::AnalysisEnginePtr &, const P
 
 REGISTER_PRIMITIVE_EVAL_IMPL(QuantDTypeCast, prim::kPrimQuantDTypeCast, QuantDTypeCastInfer);
 REGISTER_PRIMITIVE_C(kNameQuantDTypeCast, QuantDTypeCast);
+}  // namespace cops
 }  // namespace mindspore

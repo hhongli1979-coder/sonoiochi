@@ -23,6 +23,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 void BatchNorm::Init(const bool is_training, const float epsilon, const Format &format) {
   set_is_training(is_training);
   set_epsilon(epsilon);
@@ -116,4 +117,5 @@ AbstractBasePtr BatchNormInfer(const abstract::AnalysisEnginePtr &, const Primit
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(BatchNorm, prim::kPrimBatchNorm, BatchNormInfer);
 REGISTER_PRIMITIVE_C(kNameBatchNorm, BatchNorm);
+}  // namespace cops
 }  // namespace mindspore

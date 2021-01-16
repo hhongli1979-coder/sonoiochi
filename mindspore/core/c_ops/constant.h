@@ -23,6 +23,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameConstant = "Constant";
 class Constant : public PrimitiveC {
  public:
@@ -35,6 +36,7 @@ class Constant : public PrimitiveC {
 AbstractBasePtr ConstantInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                               const std::vector<AbstractBasePtr> &input_args);
 using PrimConstantPtr = std::shared_ptr<Constant>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_CONSTANT_H_

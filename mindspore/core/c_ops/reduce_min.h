@@ -25,6 +25,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameReduceMin = "ReduceMin";
 class ReduceMin : public Reduce {
  public:
@@ -32,6 +33,7 @@ class ReduceMin : public Reduce {
   ~ReduceMin() = default;
   MS_DECLARE_PARENT(ReduceMin, Reduce);
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_REDUCE_MIN_H_

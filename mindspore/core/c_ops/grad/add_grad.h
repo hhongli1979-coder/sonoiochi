@@ -25,6 +25,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameAddGrad = "AddGrad";
 class AddGrad : public PrimitiveC {
  public:
@@ -33,6 +34,7 @@ class AddGrad : public PrimitiveC {
   MS_DECLARE_PARENT(AddGrad, PrimitiveC);
   void Init() {}
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_ADD_GRAD_H_

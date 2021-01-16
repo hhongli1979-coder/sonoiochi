@@ -20,6 +20,7 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
+namespace cops {
 void FusedBatchNorm::Init(const int64_t mode, const float epsilon, const float momentum) {
   this->set_mode(mode);
   this->set_epsilon(epsilon);
@@ -47,4 +48,5 @@ float FusedBatchNorm::get_momentum() const {
   return GetValue<float>(value_ptr);
 }
 REGISTER_PRIMITIVE_C(kNameFusedBatchNorm, FusedBatchNorm);
+}  // namespace cops
 }  // namespace mindspore

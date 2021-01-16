@@ -22,6 +22,7 @@
 #include "c_ops/arg_max.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameArgMaxFusion = "ArgMaxFusion";
 class ArgMaxFusion : public ArgMax {
  public:
@@ -38,6 +39,7 @@ class ArgMaxFusion : public ArgMax {
 AbstractBasePtr ArgMaxFusionInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                   const std::vector<AbstractBasePtr> &input_args);
 using PrimArgMaxFusion = std::shared_ptr<ArgMaxFusion>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_ARGMAX_FUSION_H_

@@ -24,6 +24,7 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
+namespace cops {
 
 AbstractBasePtr MergeInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                            const std::vector<AbstractBasePtr> &input_args) {
@@ -54,4 +55,5 @@ AbstractBasePtr MergeInfer(const abstract::AnalysisEnginePtr &, const PrimitiveP
 
 REGISTER_PRIMITIVE_EVAL_IMPL(Merge, prim::kPrimMerge, MergeInfer);
 REGISTER_PRIMITIVE_C(kNameMerge, Merge);
+}  // namespace cops
 }  // namespace mindspore

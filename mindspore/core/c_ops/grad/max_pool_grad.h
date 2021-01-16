@@ -26,6 +26,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameMaxPoolGrad = "MaxPoolGrad";
 class MaxPoolGrad : public PoolGrad {
  public:
@@ -39,9 +40,11 @@ class MaxPoolGrad : public PoolGrad {
   void set_data_format(const Format &data_format);
   Format get_data_format() const;
 };
+
 AbstractBasePtr MaxPoolGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                    const std::vector<AbstractBasePtr> &input_args);
 using PrimMaxPoolGradPtr = std::shared_ptr<MaxPoolGrad>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_MAX_POOL_GRAD_H_

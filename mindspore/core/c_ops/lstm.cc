@@ -17,6 +17,7 @@
 #include "c_ops/lstm.h"
 
 namespace mindspore {
+namespace cops {
 namespace {
 AbstractBasePtr LstmInfer(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   // infer shape
@@ -173,4 +174,5 @@ AbstractBasePtr LstmInfer(const abstract::AnalysisEnginePtr &, const PrimitivePt
 
 REGISTER_PRIMITIVE_EVAL_IMPL(LSTM, prim::kPrimLstm, LstmInfer);
 REGISTER_PRIMITIVE_C(kNameLSTM, LSTM);
+}  // namespace cops
 }  // namespace mindspore

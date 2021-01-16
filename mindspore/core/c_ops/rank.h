@@ -25,6 +25,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameRank = "Rank";
 class Rank : public PrimitiveC {
  public:
@@ -36,5 +37,6 @@ class Rank : public PrimitiveC {
 AbstractBasePtr RankInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args);
 using PrimRankPtr = std::shared_ptr<Rank>;
+}  // namespace cops
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_C_OPS_RANK_H_

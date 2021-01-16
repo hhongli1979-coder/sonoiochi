@@ -26,6 +26,7 @@
 #include "c_ops/control_depend.h"
 
 namespace mindspore {
+namespace cops {
 namespace {
 abstract::ShapePtr Conv2dInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
@@ -225,4 +226,5 @@ AbstractBasePtr Conv2dInfer(const abstract::AnalysisEnginePtr &, const Primitive
 
 REGISTER_PRIMITIVE_EVAL_IMPL(Conv2D, prim::kPrimConv2D, Conv2dInfer);
 REGISTER_PRIMITIVE_C(kNameConv2D, Conv2D);
+}  // namespace cops
 }  // namespace mindspore

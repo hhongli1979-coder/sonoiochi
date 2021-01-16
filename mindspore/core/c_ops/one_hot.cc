@@ -21,6 +21,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 void OneHot::Init(const int64_t axis) { this->set_axis(axis); }
 void OneHot::set_axis(const int64_t axis) { this->AddAttr(kAxis, MakeValue(axis)); }
 
@@ -73,4 +74,5 @@ AbstractBasePtr OneHotInfer(const abstract::AnalysisEnginePtr &, const Primitive
 
 REGISTER_PRIMITIVE_EVAL_IMPL(OneHot, prim::kPrimOneHot, OneHotInfer);
 REGISTER_PRIMITIVE_C(kNameOneHot, OneHot);
+}  // namespace cops
 }  // namespace mindspore

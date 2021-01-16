@@ -22,6 +22,7 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
+namespace cops {
 void MulFusion::set_activation_type(const ActivationType &activation_type) {
   int64_t swi;
   swi = activation_type;
@@ -33,4 +34,5 @@ ActivationType MulFusion::get_activation_type() const {
 }
 void MulFusion::Init(const ActivationType &activation_type) { this->set_activation_type(activation_type); }
 REGISTER_PRIMITIVE_C(kNameMulFusion, MulFusion);
+}  // namespace cops
 }  // namespace mindspore

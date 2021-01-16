@@ -25,6 +25,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameInstanceNorm = "InstanceNorm";
 class InstanceNorm : public PrimitiveC {
  public:
@@ -35,6 +36,7 @@ class InstanceNorm : public PrimitiveC {
   void set_epsilon(const float epsilon);
   float get_epsilon() const;
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_INSTANCE_NORM_H_

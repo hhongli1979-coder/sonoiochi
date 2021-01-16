@@ -23,6 +23,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameTensorListStack = "TensorListStack";
 class TensorListStack : public PrimitiveC {
  public:
@@ -39,6 +40,7 @@ class TensorListStack : public PrimitiveC {
 AbstractBasePtr TensorListStackInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                      const std::vector<AbstractBasePtr> &input_args);
 using PrimTensorListStackPtr = std::shared_ptr<TensorListStack>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_TENSOR_LIST_STACK_H_

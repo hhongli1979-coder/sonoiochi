@@ -24,6 +24,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameFlatten = "Flatten";
 class Flatten : public PrimitiveC {
  public:
@@ -35,6 +36,7 @@ class Flatten : public PrimitiveC {
 AbstractBasePtr FlattenInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                              const std::vector<AbstractBasePtr> &input_args);
 using PrimFlattenPtr = std::shared_ptr<Flatten>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_FLATTEN_H_

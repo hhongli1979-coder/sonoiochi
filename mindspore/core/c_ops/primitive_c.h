@@ -24,6 +24,7 @@
 #include "abstract/primitive_infer_map.h"
 #include "ir/value.h"
 namespace mindspore {
+namespace cops {
 class PrimitiveC : public Primitive {
  public:
   explicit PrimitiveC(const std::string &name) : Primitive(name) {}
@@ -62,5 +63,6 @@ class OpPrimCRegisterHelper {
     return out;                                          \
   }                                                      \
   OpPrimCRegisterHelper primc_gen_##kname(kname, GetDefaultPrimC##primc);
+}  // namespace cops
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_C_OPS_PRIMITIVE_C_H_

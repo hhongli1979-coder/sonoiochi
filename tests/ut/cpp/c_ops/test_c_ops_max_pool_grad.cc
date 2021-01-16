@@ -23,7 +23,7 @@
 #include "utils/tensor_construct_utils.h"
 
 namespace mindspore {
-
+namespace cops {
 class TestMaxPoolGrad : public UT::Common {
  public:
   TestMaxPoolGrad() {}
@@ -62,5 +62,5 @@ TEST_F(TestMaxPoolGrad, test_cops_max_pool_grad1) {
   MS_EXCEPTION_IF_NULL(data_type);
   EXPECT_EQ(data_type->type_id(), kNumberTypeFloat32);
 }
-
+}  // namespace cops
 }  // namespace mindspore

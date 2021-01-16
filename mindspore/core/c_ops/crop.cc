@@ -21,6 +21,7 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
+namespace cops {
 void Crop::Init(const int64_t axis, const std::vector<int64_t> &offsets) {
   this->set_axis(axis);
   this->set_offsets(offsets);
@@ -57,4 +58,5 @@ AbstractBasePtr CropInfer(const abstract::AnalysisEnginePtr &, const PrimitivePt
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(Crop, prim::kPrimCrop, CropInfer);
 REGISTER_PRIMITIVE_C(kNameCrop, Crop);
+}  // namespace cops
 }  // namespace mindspore

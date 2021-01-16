@@ -29,6 +29,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameNonMaxSuppression = "NonMaxSuppression";
 class NonMaxSuppression : public PrimitiveC {
  public:
@@ -42,6 +43,7 @@ class NonMaxSuppression : public PrimitiveC {
 AbstractBasePtr NonMaxSuppressionInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                        const std::vector<AbstractBasePtr> &input_args);
 using PrimNonMaxSuppressionPtr = std::shared_ptr<NonMaxSuppression>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_NON_MAX_SUPPRESSION_H_

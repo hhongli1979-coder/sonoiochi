@@ -27,6 +27,7 @@
 #include "utils/log_adapter.h"
 
 namespace mindspore {
+namespace cops {
 AbstractBasePtr ExpandDimsInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                 const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
@@ -56,4 +57,5 @@ AbstractBasePtr ExpandDimsInfer(const abstract::AnalysisEnginePtr &, const Primi
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(ExpandDims, prim::kPrimExpandDims, ExpandDimsInfer);
 REGISTER_PRIMITIVE_C(kNameExpandDims, ExpandDims);
+}  // namespace cops
 }  // namespace mindspore

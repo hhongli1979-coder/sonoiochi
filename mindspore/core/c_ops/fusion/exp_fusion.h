@@ -21,6 +21,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameExpFusion = "ExpFusion";
 class ExpFusion : public Exp {
  public:
@@ -35,6 +36,7 @@ class ExpFusion : public Exp {
   float get_scale() const;
   float get_shift() const;
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_EXP_FUSION_H_

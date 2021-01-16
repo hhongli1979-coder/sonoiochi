@@ -25,6 +25,7 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
+namespace cops {
 
 void ActivationGrad::Init(const ActivationType &type, const float alpha) {
   this->set_type(type);
@@ -48,4 +49,5 @@ float ActivationGrad::get_alpha() const {
   return GetValue<float>(value_ptr);
 }
 REGISTER_PRIMITIVE_C(kNameActivationGrad, ActivationGrad);
+}  // namespace cops
 }  // namespace mindspore

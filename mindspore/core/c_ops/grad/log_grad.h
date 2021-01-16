@@ -25,6 +25,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameLogGrad = "LogGrad";
 class LogGrad : public PrimitiveC {
  public:
@@ -33,6 +34,7 @@ class LogGrad : public PrimitiveC {
   MS_DECLARE_PARENT(LogGrad, PrimitiveC);
   void Init() {}
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_LOG_GRAD_H_

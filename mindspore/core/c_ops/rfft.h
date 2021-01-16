@@ -23,6 +23,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameRfft = "Rfft";
 class Rfft : public PrimitiveC {
  public:
@@ -36,6 +37,7 @@ class Rfft : public PrimitiveC {
 AbstractBasePtr RfftInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args);
 using PrimRfftPtr = std::shared_ptr<Rfft>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_RFFT_H_

@@ -25,6 +25,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameTupleGetItem = "TupleGetItem";
 class TupleGetItem : public PrimitiveC {
  public:
@@ -33,6 +34,7 @@ class TupleGetItem : public PrimitiveC {
   MS_DECLARE_PARENT(TupleGetItem, PrimitiveC);
   void Init() {}
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_TUPLE_GET_ITEM_H_

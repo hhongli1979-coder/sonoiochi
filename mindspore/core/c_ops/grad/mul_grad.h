@@ -22,6 +22,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameMulGrad = "MulGrad";
 class MulGrad : public PrimitiveC {
  public:
@@ -32,6 +33,7 @@ class MulGrad : public PrimitiveC {
 };
 
 using PrimMulGradPtr = std::shared_ptr<MulGrad>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_MUL_GRAD_H_

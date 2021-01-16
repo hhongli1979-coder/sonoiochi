@@ -23,6 +23,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameMfcc = "Mfcc";
 class Mfcc : public PrimitiveC {
  public:
@@ -43,6 +44,7 @@ class Mfcc : public PrimitiveC {
 AbstractBasePtr MfccInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args);
 using PrimMfccPtr = std::shared_ptr<Mfcc>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_MFCC_H_

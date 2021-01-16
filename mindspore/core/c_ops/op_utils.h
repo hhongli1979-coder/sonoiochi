@@ -25,6 +25,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kAlpha = "alpha";
 constexpr auto kActivationType = "activation_type";
 constexpr auto kAddress = "address";
@@ -162,7 +163,7 @@ constexpr auto kShift = "shift";
 constexpr auto kShrinkAxisMask = "shrink_axis_mask";
 constexpr auto kSize = "size";
 constexpr auto kSorted = "sorted";
-constexpr auto kSrcT = "srcT";
+constexpr auto kSrcT = "dst_t";
 constexpr auto kStart = "start";
 constexpr auto kStepH = "step_h";
 constexpr auto kStepW = "step_w";
@@ -214,7 +215,6 @@ constexpr auto kNearestMode = "nearest_mode";
 constexpr auto kReduceToEnd = "reduce_to_end";
 constexpr auto kCoeff = "coeff";
 constexpr auto isDepthWise = "isDepthWise";
-constexpr auto kDataFormat = "data_format";
 constexpr auto kKsize = "ksize";
 
 const std::set<TypeId> common_valid_types = {
@@ -228,5 +228,6 @@ const std::set<TypeId> all_types = {
 };
 
 abstract::ShapePtr BroadCastInferShape(const std::string &op_name, const std::vector<AbstractBasePtr> &input_args);
+}  // namespace cops
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_C_OPS_OP_UTILS_H

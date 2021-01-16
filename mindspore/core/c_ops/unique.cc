@@ -17,5 +17,7 @@
 #include "c_ops/unique.h"
 
 namespace mindspore {
+namespace cops {
 REGISTER_PRIMITIVE_C(kNameUnique, Unique);
+}  // namespace cops
 }  // namespace mindspore

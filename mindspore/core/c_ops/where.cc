@@ -21,6 +21,7 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
+namespace cops {
 void Where::Init(const std::vector<bool> &condition) { this->set_condition(condition); }
 
 void Where::set_condition(const std::vector<bool> &condition) { this->AddAttr(kCondition, MakeValue(condition)); }
@@ -87,4 +88,5 @@ std::vector<bool> Where::get_condition() const {
 //
 // REGISTER_PRIMITIVE_EVAL_IMPL(Where, prim::kPrimWhere, WhereInfer);
 REGISTER_PRIMITIVE_C(kNameWhere, Where);
+}  // namespace cops
 }  // namespace mindspore

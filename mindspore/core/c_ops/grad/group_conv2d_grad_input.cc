@@ -19,6 +19,7 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
+namespace cops {
 void GroupConv2DGradInput::Init(const int64_t &in_channel, const int64_t &out_channel,
                                 const std::vector<int64_t> &kernel_size, const PadMode &pad_mode,
                                 const std::vector<int64_t> &pad_list, const std::vector<int64_t> &stride,
@@ -162,4 +163,5 @@ AbstractBasePtr GroupConv2DGradInputInfer(const abstract::AnalysisEnginePtr &, c
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(GroupConv2DGradInput, prim::kPrimGroupConv2DGradInput, GroupConv2DGradInputInfer);
 REGISTER_PRIMITIVE_C(kNameGroupConv2DGradInput, GroupConv2DGradInput);
+}  // namespace cops
 }  // namespace mindspore

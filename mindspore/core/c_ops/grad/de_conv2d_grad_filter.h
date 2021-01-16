@@ -23,6 +23,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameDeConv2DGradFilter = "DeConv2DGradFilter";
 class DeConv2DGradFilter : public PrimitiveC {
  public:
@@ -60,6 +61,7 @@ class DeConv2DGradFilter : public PrimitiveC {
   ActivationType get_activation_type() const;
   bool get_has_bias() const;
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_DE_CONV2D_GRAD_FILTER_H_

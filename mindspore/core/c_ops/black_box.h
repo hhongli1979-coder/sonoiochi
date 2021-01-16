@@ -24,6 +24,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameBlackBox = "BlackBox";
 class BlackBox : public PrimitiveC {
  public:
@@ -40,6 +41,7 @@ class BlackBox : public PrimitiveC {
 };
 
 using PrimBlackBoxPtr = std::shared_ptr<BlackBox>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_BLACK_BOX_H_

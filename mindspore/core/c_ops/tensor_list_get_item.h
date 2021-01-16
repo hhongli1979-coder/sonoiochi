@@ -22,6 +22,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameTensorListGetItem = "TensorListGetItem";
 class TensorListGetItem : public PrimitiveC {
  public:
@@ -32,6 +33,7 @@ class TensorListGetItem : public PrimitiveC {
   void set_element_dtype(const int64_t element_dtype);
   int64_t get_element_dtype() const;
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_TENSOR_LIST_GET_ITEM_H_

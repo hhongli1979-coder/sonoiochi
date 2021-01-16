@@ -21,6 +21,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameNotEqual = "NotEqual";
 class NotEqual : public PrimitiveC {
  public:
@@ -29,6 +30,7 @@ class NotEqual : public PrimitiveC {
   MS_DECLARE_PARENT(NotEqual, PrimitiveC);
   void Init() {}
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_NOT_EQUAL_H_

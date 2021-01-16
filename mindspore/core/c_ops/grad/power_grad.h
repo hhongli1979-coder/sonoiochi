@@ -25,6 +25,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNamePowerGrad = "PowerGrad";
 class PowerGrad : public PrimitiveC {
  public:
@@ -39,6 +40,7 @@ class PowerGrad : public PrimitiveC {
   float get_scale() const;
   float get_shift() const;
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_POWER_GRAD_H_

@@ -18,6 +18,7 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
+namespace cops {
 void Adder::Init(const int64_t in_channel, const int64_t out_channel, const std::vector<int64_t> &kernel_size,
                  const PadMode &pad_mode, const std::vector<int64_t> &stride, const std::vector<int64_t> &pad_list,
                  const std::vector<int64_t> &dilation, const int64_t group, const Format &format) {
@@ -103,4 +104,5 @@ Format Adder::get_format() const {
   return Format(GetValue<int64_t>(value_ptr));
 }
 REGISTER_PRIMITIVE_C(kNameAdder, Adder);
+}  // namespace cops
 }  // namespace mindspore

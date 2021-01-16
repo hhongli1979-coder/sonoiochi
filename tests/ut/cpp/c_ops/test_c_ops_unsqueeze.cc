@@ -23,6 +23,7 @@
 #include "utils/tensor_construct_utils.h"
 
 namespace mindspore {
+namespace cops {
 class TestUnsqueeze : public UT::Common {
  public:
   TestUnsqueeze() {}
@@ -107,4 +108,5 @@ TEST_F(TestUnsqueeze, test_unsqueeze_2) {
   MS_EXCEPTION_IF_NULL(data_type);
   EXPECT_EQ(data_type->type_id(), kNumberTypeFloat32);
 }
+}  // namespace cops
 }  // namespace mindspore

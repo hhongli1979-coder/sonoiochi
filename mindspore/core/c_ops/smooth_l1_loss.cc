@@ -24,6 +24,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 void SmoothL1Loss::Init(const float beta) { this->set_beta(beta); }
 void SmoothL1Loss::set_beta(const float beta) { this->AddAttr(kBeta, MakeValue(beta)); }
 
@@ -57,4 +58,5 @@ AbstractBasePtr SmoothL1LossInfer(const abstract::AnalysisEnginePtr &, const Pri
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(SmoothL1Loss, prim::kPrimSmoothL1Loss, SmoothL1LossInfer);
 REGISTER_PRIMITIVE_C(kNameSmoothL1Loss, SmoothL1Loss);
+}  // namespace cops
 }  // namespace mindspore

@@ -19,6 +19,7 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
+namespace cops {
 void EmbeddingLookupFusion::set_max_norm(const float max_norm) { this->AddAttr(kMaxNorm, MakeValue(max_norm)); }
 float EmbeddingLookupFusion::get_max_norm() const {
   auto value_ptr = GetAttr(kMaxNorm);
@@ -26,4 +27,5 @@ float EmbeddingLookupFusion::get_max_norm() const {
 }
 void EmbeddingLookupFusion::Init(const float max_norm) { this->set_max_norm(max_norm); }
 REGISTER_PRIMITIVE_C(kNameEmbeddingLookupFusion, EmbeddingLookupFusion);
+}  // namespace cops
 }  // namespace mindspore

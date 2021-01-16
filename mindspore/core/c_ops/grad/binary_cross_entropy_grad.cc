@@ -21,6 +21,7 @@
 #include "c_ops/grad/binary_cross_entropy_grad.h"
 
 namespace mindspore {
+namespace cops {
 namespace {
 abstract::ShapePtr BinaryCrossEntroyGradInferShape(const PrimitivePtr &primitive,
                                                    const std::vector<AbstractBasePtr> &input_args) {
@@ -28,25 +29,18 @@ abstract::ShapePtr BinaryCrossEntroyGradInferShape(const PrimitivePtr &primitive
   auto binary_cross_entropy_grad_prim = primitive->cast<PrimBinaryCrossEntropyGradPtr>();
   MS_EXCEPTION_IF_NULL(binary_cross_entropy_grad_prim);
   auto prim_name = binary_cross_entropy_grad_prim->name();
-  CheckAndConvertUtils::CheckInteger("binary_cross_entropy_infer", input_args.size(), kEqual, 3, prim_name);
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShape("x_shape", input_args[0]->BuildShape(), prim_name);
   auto y_shape = CheckAndConvertUtils::ConvertShapePtrToShape("y_shape", input_args[1]->BuildShape(), prim_name);
   auto weight_shape =
     CheckAndConvertUtils::ConvertShapePtrToShape("weight_shape", input_args[2]->BuildShape(), prim_name);
   CheckAndConvertUtils::Check("x shape", x_shape, kEqual, "y shape", y_shape, prim_name);
-  std::vector<int64_t> infer_shape;
   if (weight_shape.size() < 1) {
-    CheckAndConvertUtils::Check("x shape", y_shape, kEqual, "weight shape", weight_shape, prim_name);
+    CheckAndConvertUtils::Check("y shape", y_shape, kEqual, "weight shape", weight_shape, prim_name);
   }
-  if (binary_cross_entropy_grad_prim->get_reduction() != REDUCTION_SUM &&
-      binary_cross_entropy_grad_prim->get_reduction() != MEAN) {
-    infer_shape = {x_shape.begin(), infer_shape.end()};
-  }
-  return std::make_shared<abstract::Shape>(infer_shape);
+  return std::make_shared<abstract::Shape>(x_shape);
 }
 
 TypePtr BinaryCrossEntroyGradInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
-  CheckAndConvertUtils::CheckInteger("binary_cross_entropy_infer", input_args.size(), kEqual, 3, prim->name());
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
@@ -82,4 +76,5 @@ AbstractBasePtr BinaryCrossEntropyGradInfer(const abstract::AnalysisEnginePtr &,
 
 REGISTER_PRIMITIVE_EVAL_IMPL(BinaryCrossEntropyGrad, prim::kPrimBinaryCrossEntropyGrad, BinaryCrossEntropyGradInfer);
 REGISTER_PRIMITIVE_C(kNameBinaryCrossEntropyGrad, BinaryCrossEntropyGrad);
+}  // namespace cops
 }  // namespace mindspore

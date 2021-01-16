@@ -23,6 +23,7 @@
 #include "utils/tensor_construct_utils.h"
 
 namespace mindspore {
+namespace cops {
 
 class TestReverseV2 : public UT::Common {
  public:
@@ -59,4 +60,5 @@ TEST_F(TestReverseV2, test_cops_reverse_v2_1) {
   EXPECT_EQ(data_type->type_id(), kNumberTypeInt32);
 }
 
+}  // namespace cops
 }  // namespace mindspore

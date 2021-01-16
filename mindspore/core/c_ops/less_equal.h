@@ -24,6 +24,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameLessEqual = "LessEqual";
 class LessEqual : public PrimitiveC {
  public:
@@ -36,6 +37,7 @@ class LessEqual : public PrimitiveC {
 AbstractBasePtr LessEqualInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                const std::vector<AbstractBasePtr> &input_args);
 using PrimLessEqualPtr = std::shared_ptr<LessEqual>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_LESS_EQUAL_H_

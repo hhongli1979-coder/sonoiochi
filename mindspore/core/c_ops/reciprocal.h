@@ -23,6 +23,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameReciprocal = "Reciprocal";
 class Reciprocal : public PrimitiveC {
  public:
@@ -35,6 +36,7 @@ class Reciprocal : public PrimitiveC {
 AbstractBasePtr ReciprocalInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                 const std::vector<AbstractBasePtr> &input_args);
 using PrimReciprocalPtr = std::shared_ptr<Reciprocal>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_RECIPROCAL_H_

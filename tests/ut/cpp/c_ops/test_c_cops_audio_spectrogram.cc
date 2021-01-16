@@ -23,6 +23,7 @@
 #include "utils/tensor_construct_utils.h"
 
 namespace mindspore {
+namespace cops {
 
 class TestAudioSpectrogram : public UT::Common {
  public:
@@ -64,4 +65,5 @@ TEST_F(TestAudioSpectrogram, test_cops_audio_spectrogram1) {
   EXPECT_EQ(data_type->type_id(), kNumberTypeInt32);
 }
 
+}  // namespace cops
 }  // namespace mindspore

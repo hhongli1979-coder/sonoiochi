@@ -21,6 +21,7 @@
 #include "abstract/dshape.h"
 #include "utils/tensor_construct_utils.h"
 namespace mindspore {
+namespace cops {
 class TestDiv : public UT::Common {
  public:
   TestDiv() {}
@@ -58,4 +59,5 @@ TEST_F(TestDiv, test_cops_div) {
   EXPECT_EQ(shape_vec[3], 5);
 }
 
+}  // namespace cops
 }  // namespace mindspore

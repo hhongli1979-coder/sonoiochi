@@ -25,6 +25,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameMatrixDiag = "MatrixDiag";
 class MatrixDiag : public PrimitiveC {
  public:
@@ -36,6 +37,7 @@ class MatrixDiag : public PrimitiveC {
 AbstractBasePtr MatrixDiagInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                 const std::vector<AbstractBasePtr> &input_args);
 using PrimMatrixDiagPtr = std::shared_ptr<MatrixDiag>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_MATRIX_DIAG_H_

@@ -20,13 +20,14 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
+namespace cops {
 void BatchNormGrad::Init(const bool is_training, const float epsilon) {
   this->set_is_training(is_training);
   this->set_epsilon(epsilon);
 }
 
 void BatchNormGrad::set_epsilon(const float epsilon) {
-//  CheckAndConvertUtils::CheckInRange(kEpsilon, epsilon, kIncludeRight, {0, 1}, this->name());
+  //  CheckAndConvertUtils::CheckInRange(kEpsilon, epsilon, kIncludeRight, {0, 1}, this->name());
   this->AddAttr(kEpsilon, MakeValue(epsilon));
 }
 
@@ -43,7 +44,7 @@ bool BatchNormGrad::get_is_training() const {
 }
 
 AbstractBasePtr BatchNormGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                            const std::vector<AbstractBasePtr> &input_args) {
+                                   const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto BatchNormGrad_prim = primitive->cast<PrimBatchNormGradPtr>();
   MS_EXCEPTION_IF_NULL(BatchNormGrad_prim);
@@ -51,12 +52,10 @@ AbstractBasePtr BatchNormGradInfer(const abstract::AnalysisEnginePtr &, const Pr
   MS_EXCEPTION_IF_NULL(input_args[1]);
   MS_EXCEPTION_IF_NULL(input_args[2]);
   MS_EXCEPTION_IF_NULL(input_args[3]);
-  auto y_backprop_shape = CheckAndConvertUtils::ConvertShapePtrToShape("y_backprop_shape",
-                                                                       input_args[0]->BuildShape(), op_name);
-  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShape("x_shape",
-                                                                       input_args[1]->BuildShape(), op_name);
-  CheckAndConvertUtils::Check("BatchNorm y_backprop_shape", y_backprop_shape, kEqual,
-                              "BatchNorm x_shape", x_shape);
+  auto y_backprop_shape =
+    CheckAndConvertUtils::ConvertShapePtrToShape("y_backprop_shape", input_args[0]->BuildShape(), op_name);
+  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShape("x_shape", input_args[1]->BuildShape(), op_name);
+  CheckAndConvertUtils::Check("BatchNorm y_backprop_shape", y_backprop_shape, kEqual, "BatchNorm x_shape", x_shape);
 
   auto dx = input_args[1]->Broaden();
   auto dscale = input_args[2]->Broaden();
@@ -65,9 +64,9 @@ AbstractBasePtr BatchNormGradInfer(const abstract::AnalysisEnginePtr &, const Pr
 
   AbstractBasePtrList rets = {dx, dscale, dscale, reserve_1, reserve_2};
   return std::make_shared<abstract::AbstractTuple>(rets);
-  
 }
 
 REGISTER_PRIMITIVE_EVAL_IMPL(BatchNormGrad, prim::kPrimBatchNormGrad, BatchNormGradInfer);
 REGISTER_PRIMITIVE_C(kNameBatchNormGrad, BatchNormGrad);
+}  // namespace cops
 }  // namespace mindspore

@@ -19,6 +19,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 namespace {
 abstract::ShapePtr TensorListFromTensorInferShape(const PrimitivePtr &primitive,
                                                   const std::vector<AbstractBasePtr> &input_args) {
@@ -86,4 +87,5 @@ AbstractBasePtr TensorListFromTensorInfer(const abstract::AnalysisEnginePtr &, c
 
 REGISTER_PRIMITIVE_EVAL_IMPL(TensorListFromTensor, prim::kPrimTensorListFromTensor, TensorListFromTensorInfer);
 REGISTER_PRIMITIVE_C(kNameTensorListFromTensor, TensorListFromTensor);
+}  // namespace cops
 }  // namespace mindspore

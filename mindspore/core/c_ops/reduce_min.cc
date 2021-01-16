@@ -18,5 +18,7 @@
 #include <memory>
 
 namespace mindspore {
+namespace cops {
 REGISTER_PRIMITIVE_C(kNameReduceMin, ReduceMin);
+}  // namespace cops
 }  // namespace mindspore

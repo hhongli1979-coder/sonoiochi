@@ -21,6 +21,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameMod = "Mod";
 class Mod : public PrimitiveC {
  public:
@@ -29,6 +30,7 @@ class Mod : public PrimitiveC {
   MS_DECLARE_PARENT(Mod, PrimitiveC);
   void Init() {}
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_MOD_H_

@@ -21,6 +21,7 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
+namespace cops {
 void PriorBox::set_min_sizes(const std::vector<int64_t> &min_sizes) { this->AddAttr(kMinSizes, MakeValue(min_sizes)); }
 
 std::vector<int64_t> PriorBox::get_min_sizes() const {
@@ -147,4 +148,5 @@ AbstractBasePtr PriorBoxInfer(const abstract::AnalysisEnginePtr &, const Primiti
 
 REGISTER_PRIMITIVE_EVAL_IMPL(PriorBox, prim::kPrimPriorBox, PriorBoxInfer);
 REGISTER_PRIMITIVE_C(kNamePriorBox, PriorBox);
+}  // namespace cops
 }  // namespace mindspore

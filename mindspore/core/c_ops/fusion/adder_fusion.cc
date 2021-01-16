@@ -18,6 +18,7 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
+namespace cops {
 void AdderFusion::Init(const int64_t in_channel, const int64_t out_channel, const std::vector<int64_t> &kernel_size,
                        const PadMode &pad_mode, const std::vector<int64_t> &stride,
                        const std::vector<int64_t> &pad_list, const std::vector<int64_t> &dilation, const int64_t group,
@@ -45,4 +46,5 @@ ActivationType AdderFusion::get_activation_type() const {
 }
 
 REGISTER_PRIMITIVE_C(kNameAdderFusion, AdderFusion);
+}  // namespace cops
 }  // namespace mindspore

@@ -25,6 +25,7 @@
 #include "abstract/abstract_value.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameBatchNorm = "BatchNorm";
 class BatchNorm : public PrimitiveC {
  public:
@@ -47,6 +48,7 @@ AbstractBasePtr BatchNormInfer(const abstract::AnalysisEnginePtr &, const Primit
                                const std::vector<AbstractBasePtr> &input_args);
 using PrimBatchNormPtr = std::shared_ptr<BatchNorm>;
 
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_BatchNorm_H_

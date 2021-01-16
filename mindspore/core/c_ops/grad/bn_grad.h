@@ -22,6 +22,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameBNGrad = "BNGrad";
 class BNGrad : public PrimitiveC {
  public:
@@ -34,6 +35,7 @@ class BNGrad : public PrimitiveC {
   float get_eps() const;
   float get_momentum() const;
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_BN_GRAD_H_

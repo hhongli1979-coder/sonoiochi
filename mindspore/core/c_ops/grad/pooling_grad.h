@@ -25,6 +25,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNamePoolingGrad = "PoolingGrad";
 class PoolingGrad : public PrimitiveC {
  public:
@@ -55,6 +56,7 @@ class PoolingGrad : public PrimitiveC {
   Format get_format() const;
   bool get_global() const;
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_POOLING_GRAD_H_

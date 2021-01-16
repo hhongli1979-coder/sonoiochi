@@ -17,6 +17,7 @@
 #include "c_ops/pack.h"
 
 namespace mindspore {
+namespace cops {
 namespace {
 std::vector<int64_t> _get_pack_shape(std::vector<BaseShapePtr> x_shapes, std::vector<TypePtr> x_types, int64_t axis,
                                      std::string name) {
@@ -70,4 +71,5 @@ AbstractBasePtr PackInfer(const abstract::AnalysisEnginePtr &, const PrimitivePt
 
 REGISTER_PRIMITIVE_EVAL_IMPL(Pack, prim::kPrimPack, PackInfer);
 REGISTER_PRIMITIVE_C(kNamePack, Pack);
+}  // namespace cops
 }  // namespace mindspore

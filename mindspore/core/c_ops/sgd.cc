@@ -17,6 +17,7 @@
 #include "c_ops/sgd.h"
 
 namespace mindspore {
+namespace cops {
 void SGD::Init(const float dampening, const float weight_decay, const bool nesterov) {
   set_nesterov(nesterov);
   set_dampening(dampening);
@@ -47,4 +48,5 @@ bool SGD::get_nesterov() const {
   return GetValue<bool>(value_ptr);
 }
 REGISTER_PRIMITIVE_C(kNameSGD, SGD);
+}  // namespace cops
 }  // namespace mindspore

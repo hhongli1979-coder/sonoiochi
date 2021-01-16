@@ -27,6 +27,7 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameBiasAdd = "BiasAdd";
 class BiasAdd : public PrimitiveC {
  public:
@@ -44,6 +45,7 @@ AbstractBasePtr BiasAddInfer(const abstract::AnalysisEnginePtr &, const Primitiv
                              const std::vector<AbstractBasePtr> &input_args);
 using PrimBiasAddPtr = std::shared_ptr<BiasAdd>;
 
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_BIAS_ADD_H_

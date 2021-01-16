@@ -24,6 +24,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameAssignAdd = "AssignAdd";
 class AssignAdd : public PrimitiveC {
  public:
@@ -35,6 +36,7 @@ class AssignAdd : public PrimitiveC {
 AbstractBasePtr AssignAddInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                const std::vector<AbstractBasePtr> &input_args);
 using PrimAssignAddPtr = std::shared_ptr<AssignAdd>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_ASSIGN_ADD_H_

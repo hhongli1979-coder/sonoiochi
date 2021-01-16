@@ -25,6 +25,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameAddFold = "AddFold";
 class AddFold : public PrimitiveC {
  public:
@@ -33,6 +34,7 @@ class AddFold : public PrimitiveC {
   MS_DECLARE_PARENT(AddFold, PrimitiveC);
   void Init() {}
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_ADD_FOLD_H_

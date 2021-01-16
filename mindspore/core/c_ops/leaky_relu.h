@@ -26,6 +26,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameLeakyRelu = "LeakyRelu";
 class LeakyRelu : public PrimitiveC {
  public:
@@ -40,6 +41,7 @@ class LeakyRelu : public PrimitiveC {
 AbstractBasePtr LeakyReluInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                const std::vector<AbstractBasePtr> &input_args);
 using PrimLeakyReluPtr = std::shared_ptr<LeakyRelu>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_LEAKY_RELU_H_

@@ -24,6 +24,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameBatchToSpace = "BatchToSpace";
 class BatchToSpace : public PrimitiveC {
  public:
@@ -40,6 +41,7 @@ class BatchToSpace : public PrimitiveC {
 AbstractBasePtr BatchToSpaceInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                   const std::vector<AbstractBasePtr> &input_args);
 using PrimBatchToSpacePtr = std::shared_ptr<BatchToSpace>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_BATCH_TO_SPACE_H_

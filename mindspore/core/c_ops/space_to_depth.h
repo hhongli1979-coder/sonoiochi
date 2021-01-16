@@ -25,6 +25,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameSpaceToDepth = "SpaceToDepth";
 class SpaceToDepth : public PrimitiveC {
  public:
@@ -40,5 +41,6 @@ class SpaceToDepth : public PrimitiveC {
 AbstractBasePtr SpaceToDepthInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                   const std::vector<AbstractBasePtr> &input_args);
 using PrimSpaceToDepthPtr = std::shared_ptr<SpaceToDepth>;
+}  // namespace cops
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_C_OPS_SpaceToDepth_H_

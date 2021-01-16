@@ -25,6 +25,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameUnsqueeze = "Unsqueeze";
 class Unsqueeze : public PrimitiveC {
  public:
@@ -38,6 +39,7 @@ class Unsqueeze : public PrimitiveC {
 AbstractBasePtr UnsqueezeInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                const std::vector<AbstractBasePtr> &input_args);
 using PrimUnsqueezePtr = std::shared_ptr<Unsqueeze>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_UNSQUEEZE_H_

@@ -19,6 +19,7 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
+namespace cops {
 void TopKFusion::Init(const bool sorted, const int64_t axis, const int64_t largest) {
   this->set_axis(axis);
   this->set_largest(largest);
@@ -40,4 +41,5 @@ int64_t TopKFusion::get_largest() const {
 }
 
 REGISTER_PRIMITIVE_C(kNameTopKFusion, TopKFusion);
+}  // namespace cops
 }  // namespace mindspore

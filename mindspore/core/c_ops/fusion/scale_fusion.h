@@ -21,6 +21,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameScaleFusion = "ScaleFusion";
 class ScaleFusion : public Scale {
  public:
@@ -30,6 +31,7 @@ class ScaleFusion : public Scale {
   void set_activation_type(const ActivationType &activation_type);
   ActivationType get_activation_type() const;
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_SCALE_FUSION_H_

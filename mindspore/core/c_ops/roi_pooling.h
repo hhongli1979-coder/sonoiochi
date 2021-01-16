@@ -25,6 +25,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameROIPooling = "ROIPooling";
 class ROIPooling : public PrimitiveC {
  public:
@@ -42,6 +43,7 @@ class ROIPooling : public PrimitiveC {
 AbstractBasePtr ROIPoolingInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                 const std::vector<AbstractBasePtr> &input_args);
 using PrimROIPoolingPtr = std::shared_ptr<ROIPooling>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_ROI_POOLING_H_

@@ -17,6 +17,7 @@
 #include "c_ops/arg_max.h"
 
 namespace mindspore {
+namespace cops {
 namespace {
 abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
@@ -68,4 +69,5 @@ AbstractBasePtr ArgMaxInfer(const abstract::AnalysisEnginePtr &, const Primitive
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(ArgMax, prim::kPrimArgMax, ArgMaxInfer);
 REGISTER_PRIMITIVE_C(kNameArgMax, ArgMax);
+}  // namespace cops
 }  // namespace mindspore

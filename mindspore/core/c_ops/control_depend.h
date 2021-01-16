@@ -25,6 +25,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameControlDepend = "ControlDepend";
 class ControlDepend : public PrimitiveC {
  public:
@@ -36,5 +37,6 @@ class ControlDepend : public PrimitiveC {
   int64_t get_depend_mode() const;
 };
 using PrimControlDepend = std::shared_ptr<ControlDepend>;
+}  // namespace cops
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_C_OPS_CONTROl_DEPEND_H_

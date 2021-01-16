@@ -21,6 +21,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameEltwise = "Eltwise";
 class Eltwise : public PrimitiveC {
  public:
@@ -31,6 +32,7 @@ class Eltwise : public PrimitiveC {
   void set_mode(const EltwiseMode &mode);
   EltwiseMode get_mode() const;
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_ELTWISE_H_

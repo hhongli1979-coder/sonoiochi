@@ -17,6 +17,7 @@
 #include "c_ops/fusion/layer_norm_fusion.h"
 
 namespace mindspore {
+namespace cops {
 void LayerNormFusion::Init(const int64_t begin_norm_axis, const int64_t begin_params_axis, const float epsilon,
                            const bool elementwise_affine) {
   this->set_begin_norm_axis(begin_norm_axis);
@@ -33,4 +34,5 @@ bool LayerNormFusion::get_elementwise_affine() const {
   auto value_ptr = GetAttr(kElementwiseAffine);
   return GetValue<bool>(value_ptr);
 }
+}  // namespace cops
 }  // namespace mindspore

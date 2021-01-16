@@ -22,6 +22,7 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
+namespace cops {
 void Proposal::set_feat_stride(const float feat_stride) { this->AddAttr(kFeatStride, MakeValue(feat_stride)); }
 
 float Proposal::get_feat_stride() const {
@@ -91,4 +92,5 @@ void Proposal::Init(const float feat_stride, const float base_size, const float 
   this->set_nms_thresh(nms_thresh);
 }
 REGISTER_PRIMITIVE_C(kNameProposal, Proposal);
+}  // namespace cops
 }  // namespace mindspore

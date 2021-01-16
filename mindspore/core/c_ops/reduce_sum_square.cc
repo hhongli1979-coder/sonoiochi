@@ -20,5 +20,7 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
+namespace cops {
 REGISTER_PRIMITIVE_C(kNameReduceSumSquare, ReduceSumSquare);
+}  // namespace cops
 }  // namespace mindspore

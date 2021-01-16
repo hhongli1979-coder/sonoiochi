@@ -16,13 +16,14 @@
 #include <vector>
 #include <memory>
 #include "common/common_test.h"
-#include "c_ops/quantd_type_cast.h"
+#include "c_ops/quant_dtype_cast.h"
 #include "ir/dtype/type.h"
 #include "ir/value.h"
 #include "abstract/dshape.h"
 #include "utils/tensor_construct_utils.h"
 
 namespace mindspore {
+namespace cops {
 
 class TestQuantDTypeCast : public UT::Common {
  public:
@@ -60,4 +61,6 @@ TEST_F(TestQuantDTypeCast, test_cops_quantd_type_cast1) {
   EXPECT_EQ(data_type->type_id(), kNumberTypeInt64);
 }
 
+}  // namespace cops
 }  // namespace mindspore
+

@@ -24,6 +24,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameZerosLike = "ZerosLike";
 class ZerosLike : public PrimitiveC {
  public:
@@ -35,6 +36,7 @@ class ZerosLike : public PrimitiveC {
 AbstractBasePtr ZerosLikeInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                const std::vector<AbstractBasePtr> &input_args);
 using PrimZerosLike = std::shared_ptr<ZerosLike>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_ZEROSLIKE_H_

@@ -21,6 +21,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameSigmoid = "Sigmoid";
 class Sigmoid : public PrimitiveC {
  public:
@@ -29,6 +30,7 @@ class Sigmoid : public PrimitiveC {
   MS_DECLARE_PARENT(Sigmoid, PrimitiveC);
   void Init() {}
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_SIGMOID_H_

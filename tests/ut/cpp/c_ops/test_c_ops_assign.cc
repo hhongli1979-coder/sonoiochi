@@ -23,6 +23,7 @@
 #include "utils/tensor_construct_utils.h"
 
 namespace mindspore {
+namespace cops {
 
 class TestAssign : public UT::Common {
  public:
@@ -58,4 +59,5 @@ TEST_F(TestAssign, test_cops_assign1) {
   EXPECT_EQ(data_type->type_id(), kNumberTypeFloat32);
 }
 
+}  // namespace cops
 }  // namespace mindspore

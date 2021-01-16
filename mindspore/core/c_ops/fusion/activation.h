@@ -21,6 +21,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameActivation = "Activation";
 class Activation : public PrimitiveC {
  public:
@@ -38,6 +39,7 @@ class Activation : public PrimitiveC {
   float get_max_val() const;
   ActivationType get_activation_type() const;
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_ACTIVATION_H_

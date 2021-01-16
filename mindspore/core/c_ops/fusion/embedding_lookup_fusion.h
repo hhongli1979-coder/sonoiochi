@@ -25,6 +25,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameEmbeddingLookupFusion = "EmbeddingLookupFusion";
 class EmbeddingLookupFusion : public PrimitiveC {
  public:
@@ -37,6 +38,7 @@ class EmbeddingLookupFusion : public PrimitiveC {
   void set_max_norm(const float max_norm);
   float get_max_norm() const;
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_EMBEDDING_LOOKUP_FUSION_H_

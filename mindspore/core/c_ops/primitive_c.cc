@@ -20,6 +20,7 @@
 #include "c_ops/primitive_c.h"
 #include "utils/check_convert_utils.h"
 namespace mindspore {
+namespace cops {
 void PrimitiveC::InitIOName(const std::vector<std::string> &inputs_name, const std::vector<std::string> &outputs_name) {
   this->AddAttr("input_names", MakeValue(inputs_name));
   this->AddAttr("output_names", MakeValue(outputs_name));
@@ -43,4 +44,5 @@ OpPrimCRegister &OpPrimCRegister::GetInstance() {
 std::map<std::string, OpPrimCDefineFunc> OpPrimCRegister::GetPrimCMap() { return op_primc_fns_; }
 void OpPrimCRegister::SetPrimCMap(const std::string &kname, const OpPrimCDefineFunc &fn) { op_primc_fns_[kname] = fn; }
 
+}  // namespace cops
 }  // namespace mindspore

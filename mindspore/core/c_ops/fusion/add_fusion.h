@@ -24,6 +24,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameAddFusion = "AddFusion";
 class AddFusion : public Add {
  public:
@@ -38,6 +39,7 @@ class AddFusion : public Add {
 AbstractBasePtr AddFusionInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                const std::vector<AbstractBasePtr> &input_args);
 using PrimAddFusionPtr = std::shared_ptr<AddFusion>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_ADD_FUSION_H_

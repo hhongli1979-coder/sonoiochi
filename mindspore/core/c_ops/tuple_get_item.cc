@@ -17,5 +17,7 @@
 #include "c_ops/tuple_get_item.h"
 
 namespace mindspore {
+namespace cops {
 REGISTER_PRIMITIVE_C(kNameTupleGetItem, TupleGetItem);
+}  // namespace cops
 }  // namespace mindspore

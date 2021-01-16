@@ -23,6 +23,7 @@
 #include "utils/tensor_construct_utils.h"
 
 namespace mindspore {
+namespace cops {
 class TestLocalResponseNormalization : public UT::Common {
  public:
   TestLocalResponseNormalization() {}
@@ -57,4 +58,5 @@ TEST_F(TestLocalResponseNormalization, test_cops_local_response_norm1) {
   EXPECT_EQ(shape_vec[2], 4);
   EXPECT_EQ(shape_vec[3], 5);
 }
+}  // namespace cops
 }  // namespace mindspore

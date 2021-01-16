@@ -23,6 +23,7 @@
 #include "utils/tensor_construct_utils.h"
 
 namespace mindspore {
+namespace cops {
 class TestL2Normalize : public UT::Common {
  public:
   TestL2Normalize() {}
@@ -58,4 +59,5 @@ TEST_F(TestL2Normalize, test_cops_l2_normalize1) {
   EXPECT_EQ(shape_vec[2], 4);
   EXPECT_EQ(shape_vec[3], 5);
 }
+}  // namespace cops
 }  // namespace mindspore

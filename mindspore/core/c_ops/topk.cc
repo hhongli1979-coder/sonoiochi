@@ -20,6 +20,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 void TopK::Init(const bool sorted) { this->set_sorted(sorted); }
 void TopK::set_sorted(const bool sorted) { this->AddAttr(kSorted, MakeValue(sorted)); }
 
@@ -54,4 +55,5 @@ AbstractBasePtr TopKInfer(const abstract::AnalysisEnginePtr &, const PrimitivePt
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(TopK, prim::kPrimTopK, TopKInfer);
 REGISTER_PRIMITIVE_C(kNameTopK, TopK);
+}  // namespace cops
 }  // namespace mindspore

@@ -22,6 +22,7 @@
 #include "c_ops/grad/conv2d_backprop_input.h"
 
 namespace mindspore {
+namespace cops {
 void Conv2DBackpropInput::Init(int64_t out_channel, const std::vector<int64_t> &kernel_size, int64_t mode,
                                const PadMode &pad_mode, const std::vector<int64_t> &pad,
                                const std::vector<int64_t> &stride, const std::vector<int64_t> &dilation, int64_t group,
@@ -140,4 +141,5 @@ std::vector<int64_t> Conv2DBackpropInput::get_pad_list() const {
   return GetValue<std::vector<int64_t>>(value_ptr);
 }
 REGISTER_PRIMITIVE_C(kNameConv2DBackpropInput, Conv2DBackpropInput);
+}  // namespace cops
 }  // namespace mindspore

@@ -24,6 +24,7 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
+namespace cops {
 namespace {
 
 void reduce_one_axis(const int64_t one_axis, const int64_t dim, std::set<int64_t> axis_reduce) {
@@ -109,4 +110,5 @@ AbstractBasePtr ReduceInfer(const abstract::AnalysisEnginePtr &, const Primitive
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(Reduce, prim::kPrimReduce, ReduceInfer);
 REGISTER_PRIMITIVE_C(kNameReduce, Reduce);
+}  // namespace cops
 }  // namespace mindspore

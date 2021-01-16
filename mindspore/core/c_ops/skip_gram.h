@@ -29,6 +29,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameSkipGram = "SkipGram";
 class SkipGram : public PrimitiveC {
  public:
@@ -46,6 +47,7 @@ class SkipGram : public PrimitiveC {
 AbstractBasePtr SkipGramInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                               const std::vector<AbstractBasePtr> &input_args);
 using PrimSkipGramPtr = std::shared_ptr<SkipGram>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_SKIP_GRAM_H_

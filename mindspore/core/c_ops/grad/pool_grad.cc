@@ -18,6 +18,7 @@
 #include "c_ops/op_utils.h"
 
 namespace mindspore {
+namespace cops {
 
 std::vector<int64_t> PoolGrad::_grad_check_vector(std::string arg_name, std::vector<int64_t> arg_val,
                                                   std::string op_name) {
@@ -81,4 +82,5 @@ PadMode PoolGrad::get_pad_mode() const {
 }
 
 REGISTER_PRIMITIVE_C(kNamePoolGrad, PoolGrad);
+}  // namespace cops
 }  // namespace mindspore

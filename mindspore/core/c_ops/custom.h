@@ -24,6 +24,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameCustom = "Custom";
 class Custom : public PrimitiveC {
  public:
@@ -36,6 +37,7 @@ class Custom : public PrimitiveC {
 };
 
 using PrimCustomPtr = std::shared_ptr<Custom>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_CUSTOM_H_

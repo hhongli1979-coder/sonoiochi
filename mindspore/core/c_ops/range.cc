@@ -24,6 +24,7 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
+namespace cops {
 void Range::set_d_type(const int64_t d_type) { this->AddAttr(kDType, MakeValue(d_type)); }
 
 int64_t Range::get_d_type() const {
@@ -108,4 +109,5 @@ AbstractBasePtr RangeInfer(const abstract::AnalysisEnginePtr &, const PrimitiveP
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(Range, prim::kPrimRange, RangeInfer);
 REGISTER_PRIMITIVE_C(kNameRange, Range);
+}  // namespace cops
 }  // namespace mindspore

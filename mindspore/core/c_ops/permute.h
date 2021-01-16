@@ -25,6 +25,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNamePermute = "Permute";
 class Permute : public PrimitiveC {
  public:
@@ -36,6 +37,7 @@ class Permute : public PrimitiveC {
   void set_order(const std::vector<int64_t> &order);
   std::vector<int64_t> get_order() const;
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_PERMUTE_H_

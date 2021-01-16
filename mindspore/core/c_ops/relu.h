@@ -21,6 +21,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameReLU = "ReLU";
 class ReLU : public PrimitiveC {
  public:
@@ -29,6 +30,7 @@ class ReLU : public PrimitiveC {
   MS_DECLARE_PARENT(ReLU, PrimitiveC);
   void Init() {}
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_RELU_H_

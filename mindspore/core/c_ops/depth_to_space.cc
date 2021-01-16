@@ -24,6 +24,7 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
+namespace cops {
 void DepthToSpace::set_block_size(const int64_t block_size) {
   CheckAndConvertUtils::Check(kBlockSize, block_size, kGreaterEqual, "", 2, this->name());
   this->AddAttr(kBlockSize, MakeValue(block_size));
@@ -77,4 +78,5 @@ AbstractBasePtr DepthToSpaceInfer(const abstract::AnalysisEnginePtr &, const Pri
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(DepthToSpace, prim::kPrimDepthToSpace, DepthToSpaceInfer);
 REGISTER_PRIMITIVE_C(kNameDepthToSpace, DepthToSpace);
+}  // namespace cops
 }  // namespace mindspore

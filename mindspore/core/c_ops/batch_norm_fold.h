@@ -23,6 +23,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameBatchNormFold = "BatchNormFold";
 class BatchNormFold : public PrimitiveC {
  public:
@@ -47,6 +48,7 @@ class BatchNormFold : public PrimitiveC {
 AbstractBasePtr BatchNormFoldInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                    const std::vector<AbstractBasePtr> &input_args);
 using PrimBatchNormFoldPtr = std::shared_ptr<BatchNormFold>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_BATCH_NORM_FOLD_H_
