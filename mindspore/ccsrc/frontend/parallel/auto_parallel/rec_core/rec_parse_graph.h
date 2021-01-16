@@ -26,6 +26,7 @@
 
 #include "frontend/parallel/auto_parallel/rec_core/rec_graph.h"
 #include "frontend/parallel/ops_info/operator_info.h"
+#include "base/core_ops.h"
 
 namespace mindspore {
 namespace parallel {
@@ -70,7 +71,7 @@ const std::map<std::string, OperatorType> DictOpType{
   {SIGMOID, OperatorType::kRecReLU},
   {SIGMOID_CROSS_ENTROPY_WITH_LOGITS, OperatorType::kRecReLU},
   {"HSigmoid", OperatorType::kRecReLU},
-  {GELU, OperatorType::kRecReLU},
+  {prim::kGeLU, OperatorType::kRecReLU},
   {TANH, OperatorType::kRecReLU},
   {SOFTPLUS, OperatorType::kRecReLU},
   {SOFTSIGN, OperatorType::kRecReLU},
