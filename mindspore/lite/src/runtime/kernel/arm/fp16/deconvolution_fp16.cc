@@ -220,13 +220,15 @@ kernel::LiteKernel *CpuDeConvFp16KernelCreator(const std::vector<lite::Tensor *>
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_Conv2dTransposeFusion);
 
-  auto *weight_tensor = inputs.at(kWeightIndex);
-  int group = reinterpret_cast<ConvParameter *>(opParameter)->group_;
-  if (group == inputs[0]->Channel() && group == outputs[0]->Channel()) {
+  auto conv_param = reinterpret_cast<ConvParameter *>(opParameter);
+  int group = conv_param->group_;
+
+  if (group == conv_param->input_channel_ && group == conv_param->output_channel_) {
     return CpuDeconvDwFp16KernelCreator(inputs, outputs, opParameter, ctx, desc);
   }
   MS_ASSERT(group == 1);
 
+  auto *weight_tensor = inputs.at(kWeightIndex);
   auto *restore_data = weight_tensor->data_c();
   auto restore_type = weight_tensor->data_type();
   auto dequant_flag =
@@ -243,7 +245,6 @@ kernel::LiteKernel *CpuDeConvFp16KernelCreator(const std::vector<lite::Tensor *>
   }
 
   kernel::LiteKernel *kernel;
-  auto conv_param = reinterpret_cast<ConvParameter *>(opParameter);
   if ((conv_param->stride_h_ != 1 || conv_param->stride_w_ != 1) &&
       (conv_param->dilation_w_ == 1 && conv_param->dilation_h_ == 1)) {
     kernel = new (std::nothrow) kernel::DeConvWinogradFp16CPUKernel(opParameter, inputs, outputs, ctx);

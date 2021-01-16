@@ -408,11 +408,11 @@ kernel::LiteKernel *CpuConvFp16KernelCreator(const std::vector<lite::Tensor *> &
 
   auto conv_param = reinterpret_cast<ConvParameter *>(opParameter);
   int group = conv_param->group_;
-  auto *weight_tensor = inputs.at(kWeightIndex);
-  if (group == weight_tensor->Channel() && group == weight_tensor->Batch()) {
+  if (group == conv_param->input_channel_ && group == conv_param->output_channel_) {
     return CpuConvDwFp16KernelCreator(inputs, outputs, opParameter, ctx, desc);
   }
 
+  auto *weight_tensor = inputs.at(kWeightIndex);
   auto *restore_data = weight_tensor->data_c();
   auto restore_type = weight_tensor->data_type();
   bool dequant_flag =
