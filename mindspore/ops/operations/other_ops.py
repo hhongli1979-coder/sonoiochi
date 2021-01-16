@@ -417,9 +417,6 @@ class Depend(Primitive):
     """
     Depend is used for processing side-effect operations.
 
-    Note:
-        Internal API, not for public use.
-
     Inputs:
         - **value** (Tensor) - the real value to return for depend operator.
         - **expr** (Expression) - the expression to execute with no outputs.
@@ -567,7 +564,7 @@ class PopulationCount(PrimitiveWithInfer):
         - **input** (Tensor) -  The data type must be int16 or uint16.
 
     Outputs:
-        Tensor, with the sam  shape as the input.
+        Tensor, with the same shape as the input.
 
     Supported Platforms:
         ``Ascend``

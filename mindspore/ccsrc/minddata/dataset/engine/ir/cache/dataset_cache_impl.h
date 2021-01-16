@@ -58,6 +58,10 @@ class DatasetCacheImpl : public DatasetCache {
 
   Status ValidateParams() override { return Status::OK(); }
 
+  ~DatasetCacheImpl() = default;
+
+  Status to_json(nlohmann::json *out_json) override;
+
  private:
   std::shared_ptr<CacheClient> cache_client_;
   session_id_type session_id_;

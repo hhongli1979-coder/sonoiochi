@@ -47,6 +47,7 @@
 #include "tools/optimizer/graph/infershape_pass.h"
 #include "tools/optimizer/graph/slice_prepose_pass.h"
 #include "tools/optimizer/graph/while_pass.h"
+#include "tools/optimizer/graph/if_pass.h"
 #include "tools/converter/quantizer/post_training_quantizer.h"
 #include "tools/converter/quantizer/quant_cast.h"
 #include "tools/converter/quantizer/weight_quantizer.h"
@@ -99,9 +100,10 @@ FuncGraphPtr AnfTransform::TransformSingleFuncGraph(const FuncGraphPtr &old_grap
     }
   }
 
-  if (config->fmk == lite::converter::FmkType_TFLITE || config->fmk == lite::converter::FmkType_TF) {
-    auto while_pass = std::make_shared<opt::WhilePass>();
-    graph_pm->AddPass(while_pass);
+  if (config->fmk == lite::converter::FmkType_TFLITE || config->fmk == lite::converter::FmkType_TF ||
+      config->fmk == lite::converter::FmkType_ONNX) {
+    graph_pm->AddPass(std::make_shared<opt::WhilePass>());
+    graph_pm->AddPass(std::make_shared<opt::IfPass>());
   }
 
   // for now - training is not supporting fuse operations
@@ -109,8 +111,12 @@ FuncGraphPtr AnfTransform::TransformSingleFuncGraph(const FuncGraphPtr &old_grap
     // remove quantdtype when awaretraining
     fusion_pm->AddPass(std::make_shared<opt::RemoveIdentityOpPass>());
     fusion_pm->AddPass(std::make_shared<opt::ConvBiasaddFusion>());
-    fusion_pm->AddPass(std::make_shared<opt::ConvBatchNormFusion>());
-    fusion_pm->AddPass(std::make_shared<opt::ConvScaleFusion>());
+    auto conv_bn_pass = std::make_shared<opt::ConvBatchNormFusion>();
+    conv_bn_pass->SetFmkType(config->fmk);
+    fusion_pm->AddPass(conv_bn_pass);
+    auto conv_scale_pass = std::make_shared<opt::ConvScaleFusion>();
+    conv_scale_pass->SetFmkType(config->fmk);
+    fusion_pm->AddPass(conv_scale_pass);
     fusion_pm->AddPass(std::make_shared<opt::LayerNormFusion>());
     fusion_pm->AddPass(std::make_shared<opt::BatchMatMulFusion>());
     fusion_pm->AddPass(std::make_shared<opt::SigmoidMulFusion>());
@@ -160,7 +166,9 @@ FuncGraphPtr AnfTransform::TransformSingleFuncGraph(const FuncGraphPtr &old_grap
     inne_context_ptr->Init();
     const_fold_pm->AddPass(std::make_shared<opt::ConstFoldPass>(inne_context_ptr));
   }
-  const_fold_pm->AddPass(std::make_shared<opt::UpdateConv2DParamPass>());
+  auto update_conv2d_param_pass = std::make_shared<opt::UpdateConv2DParamPass>();
+  update_conv2d_param_pass->SetFmkType(config->fmk);
+  const_fold_pm->AddPass(update_conv2d_param_pass);
   fusion_pm->AddPass(std::make_shared<opt::ConvConvFusion>());
   convert_pm->AddPass(std::make_shared<opt::ClipConvertActivationPass>());
   if (config->fmk == lite::converter::FmkType_TFLITE) {
@@ -196,7 +204,7 @@ FuncGraphPtr AnfTransform::TransformSingleFuncGraph(const FuncGraphPtr &old_grap
       ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
       return nullptr;
     }
-    this->mQuantizer = std::make_unique<quant::WeightQuantizer>(new_graph, config->quantWeightSize,
+    this->mQuantizer = std::make_unique<quant::WeightQuantizer>(new_graph, config->configFile, config->quantWeightSize,
                                                                 config->quantWeightChannel, config->bitNum);
     if (mQuantizer == nullptr) {
       MS_LOG(ERROR) << "New WeightQuantizer failed";

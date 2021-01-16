@@ -34,8 +34,12 @@ void StridedSlice(const std::vector<size_t> &input_shape, const std::vector<int>
                   const std::vector<int> &strides, const std::vector<size_t> &output_shape, const T *input, T *output,
                   cudaStream_t cuda_stream);
 template <typename T>
-void StridedSliceGrad(const std::vector<size_t> &dy_shape, const std::vector<int> &begin,
-                      const std::vector<int> &strides, const std::vector<size_t> &dx_shape, const T *dy, T *dx,
+void StridedSlice(const std::vector<size_t> &input_shape, const std::vector<int64_t> &begin,
+                  const std::vector<int64_t> &strides, const std::vector<size_t> &output_shape, const T *input,
+                  T *output, cudaStream_t cuda_stream);
+template <typename T>
+void StridedSliceGrad(const std::vector<size_t> &dy_shape, const std::vector<int64_t> &begin,
+                      const std::vector<int64_t> &strides, const std::vector<size_t> &dx_shape, const T *dy, T *dx,
                       cudaStream_t cuda_stream);
 template <typename T>
 void FillDeviceArray(const size_t input_size, T *addr, const float value, cudaStream_t cuda_stream);

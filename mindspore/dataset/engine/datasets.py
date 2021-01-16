@@ -18,11 +18,13 @@ MNIST, Cifar10/100, Manifest, MindRecord, and more. This module loads data with
 high performance and parses data precisely. Some of the operations that are
 provided to users to preprocess data include shuffle, batch, repeat, map, and zip.
 """
+import atexit
 import glob
 import json
 import math
 import os
 import signal
+import time
 import uuid
 import multiprocessing
 import queue
@@ -200,6 +202,18 @@ class Dataset:
         args = dict()
         args["num_parallel_workers"] = self.num_parallel_workers
         return args
+
+    def to_json(self, filename=""):
+        """
+        Serialize a pipeline into JSON string and dump into file if filename is provided.
+
+        Args:
+            filename (str): filename of json file to be saved as
+
+        Returns:
+            Str, JSON string of the pipeline.
+        """
+        return json.loads(self.parse_tree().to_json(filename))
 
     @check_bucket_batch_by_length
     def bucket_batch_by_length(self, column_names, bucket_boundaries, bucket_batch_sizes,
@@ -1965,6 +1979,7 @@ class BatchDataset(Dataset):
             # Wrap per_batch_map into _PythonCallable
             self.per_batch_map = _PythonCallable(self.per_batch_map, idx, self.process_pool)
             self.hook = _ExceptHookHandler()
+            atexit.register(_mp_pool_exit_preprocess)
 
     def __del__(self):
         if hasattr(self, 'process_pool') and self.process_pool is not None:
@@ -2213,7 +2228,7 @@ class _PythonCallable:
         self.idx = idx
 
     def __call__(self, *args):
-        if self.pool is not None and self.pool._state == 0: # pylint: disable=W0212
+        if self.pool is not None and self.pool._state == 0 and check_iterator_cleanup() is False:  # pylint: disable=W0212
             # This call will send the tensors along with Python callable index to the process pool.
             # Block, yield GIL. Current thread will reacquire GIL once result is returned.
             result = self.pool.apply_async(_pyfunc_worker_exec, [self.idx, *args])
@@ -2233,13 +2248,22 @@ class _PythonCallable:
         return self.py_callable(*args)
 
 
+def _mp_pool_exit_preprocess():
+    if check_iterator_cleanup() is False:
+        logger.info("Execution preprocessing process before map exit.")
+        # Set the iterator_cleanup flag to True before exiting, and wait 3s for all apply_async
+        # applied to the multiprocessing task to prevent multiprocessing from hang when exiting
+        _set_iterator_cleanup()
+        time.sleep(3)
+
+
 class _ExceptHookHandler:
     def __init__(self):
         sys.excepthook = self.__handler_exception
 
     def __handler_exception(self, type, value, tb):
         logger.error("Uncaught exception: ", exc_info=(type, value, tb))
-        _set_iterator_cleanup()
+        _mp_pool_exit_preprocess()
 
 
 class MapDataset(Dataset):
@@ -2320,10 +2344,16 @@ class MapDataset(Dataset):
 
     def parse(self, children=None):
         column_order = replace_none(self.column_order, [])
+        operations = []
+        for op in self.operations:
+            if op and getattr(op, 'parse', None):
+                operations.append(op.parse())
+            else:
+                operations.append(op)
 
         cc = self.cache.cache_client if self.cache else None
         callbacks = [cb.create_runtime_obj() for cb in self.callbacks] if self.callbacks else []
-        return cde.MapNode(children[0], self.operations, self.input_columns, self.output_columns, column_order, cc,
+        return cde.MapNode(children[0], operations, self.input_columns, self.output_columns, column_order, cc,
                            callbacks).SetNumWorkers(self.num_parallel_workers)
 
     def get_args(self):
@@ -2400,11 +2430,13 @@ class MapDataset(Dataset):
                         iter_specific_operations.append(op)
                 self.operations = iter_specific_operations
                 self.hook = _ExceptHookHandler()
+                atexit.register(_mp_pool_exit_preprocess)
 
     def __del__(self):
         if hasattr(self, 'process_pool') and self.process_pool is not None:
             logger.info("Map process pool is being terminated.")
             self.process_pool.close()
+            self.process_pool.join()
 
 
 class FilterDataset(Dataset):
@@ -2631,7 +2663,7 @@ class ConcatDataset(Dataset):
 
                 tem_sampler = copy.deepcopy(sampler)
                 tem_sampler.set_offset(cumulative_samples_nums)
-                child.sampler = tem_sampler
+                child.use_sampler(tem_sampler)
 
             cumulative_samples_nums += self.children_sizes_[index]
             cumulative_samples_nums %= sampler.num_shards
@@ -3766,6 +3798,20 @@ class GeneratorDataset(MappableDataset):
             self.schema = schema
             if not isinstance(schema, Schema):
                 self.schema = Schema(schema)
+        # Move get dataset_size by len from parse to here, because self.source will
+        # lose attribution of '__len__' after deepcopy.
+        self.dataset_size = None
+        if hasattr(self.source, "__len__"):
+            if not self.num_shards:
+                self.dataset_size = len(self.source)
+            else:
+                self.dataset_size = math.ceil(len(self.source) / self.num_shards)
+
+            rows_from_sampler = self._get_sampler_dataset_size()
+            if self.num_samples is not None and self.num_samples < rows_from_sampler:
+                rows_from_sampler = self.num_samples
+            if rows_from_sampler is not None and rows_from_sampler < self.dataset_size:
+                self.dataset_size = rows_from_sampler
 
     def __deepcopy__(self, memodict):
         if id(self) in memodict:
@@ -3824,24 +3870,16 @@ class GeneratorDataset(MappableDataset):
         return self.sampler.is_sharded()
 
     def parse(self, children=None):
-        dataset_size = -1
-        if hasattr(self.source, "__len__"):
-            if not self.num_shards:
-                dataset_size = len(self.source)
-            else:
-                dataset_size = math.ceil(len(self.source) / self.num_shards)
-
-            rows_from_sampler = self._get_sampler_dataset_size()
-            if rows_from_sampler is not None and rows_from_sampler < dataset_size:
-                dataset_size = rows_from_sampler
+        if self.dataset_size is None:
+            self.dataset_size = -1
         if self.schema is None:
             return cde.GeneratorNode(self.source, self.column_names, self.column_types).SetGeneratorDatasetSize(
-                dataset_size) \
+                self.dataset_size) \
                 .SetNumWorkers(self.num_parallel_workers)
         schema = self.schema
         if isinstance(schema, Schema):
             schema = self.schema.cpp_schema
-        return cde.GeneratorNode(self.source, schema).SetGeneratorDatasetSize(dataset_size).SetNumWorkers(
+        return cde.GeneratorNode(self.source, schema).SetGeneratorDatasetSize(self.dataset_size).SetNumWorkers(
             self.num_parallel_workers)
 
 
