@@ -37,7 +37,7 @@ class BatchNormGrad : public PrimitiveC {
 };
 
 AbstractBasePtr BatchNormGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                            const std::vector<AbstractBasePtr> &input_args);
+                                   const std::vector<AbstractBasePtr> &input_args);
 using PrimBatchNormGradPtr = std::shared_ptr<BatchNormGrad>;
 }  // namespace cops
 }  // namespace mindspore

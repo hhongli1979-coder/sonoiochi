@@ -32,7 +32,8 @@ abstract::ShapePtr CustomNormalizeInferShape(const PrimitivePtr &primitive,
   auto input_shape =
     CheckAndConvertUtils::ConvertShapePtrToShape("input_shape", input_args[0]->BuildShape(), prim_name);
   if (input_args[0]->BuildValue()->cast<tensor::TensorPtr>()->data_c() == nullptr) {
-    MS_LOG(ERROR) << "Do infer shape in runtime."; }
+    MS_LOG(ERROR) << "Do infer shape in runtime.";
+  }
   std::vector<int64_t> infer_shape;
   auto string_num = reinterpret_cast<int64_t *>(input_args[0]->BuildValue()->cast<tensor::TensorPtr>()->data_c());
   if (*string_num == 0) {

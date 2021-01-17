@@ -36,7 +36,7 @@ class Power : public PrimitiveC {
   void Init();
 };
 AbstractBasePtr PowerInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                         const std::vector<AbstractBasePtr> &input_args);
+                           const std::vector<AbstractBasePtr> &input_args);
 using PrimPowerPtr = std::shared_ptr<Power>;
 }  // namespace cops
 }  // namespace mindspore

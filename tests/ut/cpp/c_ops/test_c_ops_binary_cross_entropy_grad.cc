@@ -23,7 +23,7 @@
 #include "utils/tensor_construct_utils.h"
 
 namespace mindspore {
-namespace cops{
+namespace cops {
 class TestBinaryCrossEntropyGrad : public UT::Common {
  public:
   TestBinaryCrossEntropyGrad() {}
@@ -41,7 +41,8 @@ TEST_F(TestBinaryCrossEntropyGrad, test_cops_binary_cross_entropy_grad1) {
   auto input2 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat16, std::vector<int64_t>{1, 2, 3, 4, 5});
   auto input3 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat16, std::vector<int64_t>{1, 2, 3, 4, 5});
   auto input4 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat16, std::vector<int64_t>{1, 2, 3, 4, 5});
-  auto abstract = binary_cross_entropy_grad->Infer({input1->ToAbstract(), input2->ToAbstract(), input3->ToAbstract(), input4->ToAbstract()});
+  auto abstract = binary_cross_entropy_grad->Infer(
+    {input1->ToAbstract(), input2->ToAbstract(), input3->ToAbstract(), input4->ToAbstract()});
   MS_EXCEPTION_IF_NULL(abstract);
   EXPECT_EQ(abstract->isa<abstract::AbstractTensor>(), true);
   auto shape_ptr = abstract->BuildShape();
@@ -72,7 +73,8 @@ TEST_F(TestBinaryCrossEntropyGrad, test_cops_binary_cross_entropy_grad2) {
   auto input2 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{1, 2, 3, 4, 5});
   auto input3 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{1, 2, 3, 4, 5});
   auto input4 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{1, 2, 3, 4, 5});
-  auto abstract = binary_cross_entropy_grad->Infer({input1->ToAbstract(), input2->ToAbstract(), input3->ToAbstract(), input4->ToAbstract()});
+  auto abstract = binary_cross_entropy_grad->Infer(
+    {input1->ToAbstract(), input2->ToAbstract(), input3->ToAbstract(), input4->ToAbstract()});
   MS_EXCEPTION_IF_NULL(abstract);
   EXPECT_EQ(abstract->isa<abstract::AbstractTensor>(), true);
   auto shape_ptr = abstract->BuildShape();

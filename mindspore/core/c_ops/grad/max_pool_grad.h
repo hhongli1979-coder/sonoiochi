@@ -42,7 +42,7 @@ class MaxPoolGrad : public PoolGrad {
 };
 
 AbstractBasePtr MaxPoolGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                   const std::vector<AbstractBasePtr> &input_args);
+                                 const std::vector<AbstractBasePtr> &input_args);
 using PrimMaxPoolGradPtr = std::shared_ptr<MaxPoolGrad>;
 }  // namespace cops
 }  // namespace mindspore

@@ -24,7 +24,7 @@
 #include "utils/tensor_construct_utils.h"
 
 namespace mindspore {
-namespace cops{
+namespace cops {
 class TestBatchNormGrad : public UT::Common {
  public:
   TestBatchNormGrad() {}
@@ -82,7 +82,7 @@ TEST_F(TestBatchNormGrad, test_cops_batch_norm_grad1) {
   MS_EXCEPTION_IF_NULL(data_type1);
   EXPECT_EQ(data_type1->type_id(), kNumberTypeFloat32);
   MS_EXCEPTION_IF_NULL(type_vec[2]);
-  auto data_type2= type_vec[2]->cast<TensorTypePtr>()->element();
+  auto data_type2 = type_vec[2]->cast<TensorTypePtr>()->element();
   MS_EXCEPTION_IF_NULL(data_type2);
   EXPECT_EQ(data_type2->type_id(), kNumberTypeFloat32);
   MS_EXCEPTION_IF_NULL(type_vec[3]);
@@ -93,7 +93,6 @@ TEST_F(TestBatchNormGrad, test_cops_batch_norm_grad1) {
   auto data_type4 = type_vec[4]->cast<TensorTypePtr>()->element();
   MS_EXCEPTION_IF_NULL(data_type4);
   EXPECT_EQ(data_type4->type_id(), kNumberTypeFloat32);
-
 }
 }  // namespace cops
 }  // namespace mindspore

@@ -43,8 +43,8 @@ TEST_F(TestFakeQuantWithMinMaxVarsPerChannel, test_cops_fake_quant_with_min_max_
   MS_EXCEPTION_IF_NULL(input0);
   MS_EXCEPTION_IF_NULL(input1);
   MS_EXCEPTION_IF_NULL(input2);
-  auto abstract = fake_quant_with_min_max_vars_per_channel->Infer({input0->ToAbstract(), input1->ToAbstract(),
-                                                                   input2->ToAbstract()});
+  auto abstract =
+    fake_quant_with_min_max_vars_per_channel->Infer({input0->ToAbstract(), input1->ToAbstract(), input2->ToAbstract()});
   MS_EXCEPTION_IF_NULL(abstract);
   EXPECT_EQ(abstract->isa<abstract::AbstractTensor>(), true);
   auto shape_ptr = abstract->BuildShape();

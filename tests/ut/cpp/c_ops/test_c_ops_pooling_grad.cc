@@ -36,10 +36,10 @@ TEST_F(TestPoolingGrad, test_cops_pooling_grad1) {
   pooling_grad->Init(MAX_POOLING, std::vector<int64_t>{1, 1}, std::vector<int64_t>{1, 1}, VALID,
                      std::vector<int64_t>{1, 1, 1, 1}, FLOOR, NCHW, false);
   EXPECT_EQ(pooling_grad->get_pool_mode(), MAX_POOLING);
-//  EXPECT_EQ(pooling_grad->get_window(), std::vector<int64_t>{1, 1});
+  //  EXPECT_EQ(pooling_grad->get_window(), std::vector<int64_t>{1, 1});
   EXPECT_EQ(pooling_grad->get_pad_mode(), VALID);
-//  EXPECT_EQ(pooling_grad->get_stride(), std::vector<int64_t>{1, 1});
-//  EXPECT_EQ(pooling_grad->get_pad_list(), std::vector<int64_t>{1, 1, 1, 1});
+  //  EXPECT_EQ(pooling_grad->get_stride(), std::vector<int64_t>{1, 1});
+  //  EXPECT_EQ(pooling_grad->get_pad_list(), std::vector<int64_t>{1, 1, 1, 1});
   EXPECT_EQ(pooling_grad->get_round_mode(), FLOOR);
   EXPECT_EQ(pooling_grad->get_format(), NCHW);
   EXPECT_EQ(pooling_grad->get_global(), false);

@@ -63,4 +63,3 @@ TEST_F(TestQuantDTypeCast, test_cops_quantd_type_cast1) {
 
 }  // namespace cops
 }  // namespace mindspore
-

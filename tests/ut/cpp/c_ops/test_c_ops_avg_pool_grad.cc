@@ -23,7 +23,7 @@
 #include "utils/tensor_construct_utils.h"
 
 namespace mindspore {
-namespace cops{
+namespace cops {
 class TestAvgPoolGrad : public UT::Common {
  public:
   TestAvgPoolGrad() {}
