@@ -52,7 +52,7 @@ std::vector<int> FillInputDataUtil(const mindspore::session::TrainLoopCallBackDa
     int label = 0;
     char *data = nullptr;
     std::tie(data, label) = dataset[idx];
-    std::memcpy(input_data + i * data_size, data, data_size);
+    std::copy(data, data + data_size, input_data + i * data_size);
     labels[i * num_of_classes + label] = 1.0;  // Model expects labels in onehot representation
     labels_vec.push_back(label);
   }
