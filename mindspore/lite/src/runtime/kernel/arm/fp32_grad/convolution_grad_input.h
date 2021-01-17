@@ -36,6 +36,7 @@ class ConvolutionGradInputCPUKernel : public LiteKernel {
 
  private:
   size_t ws_size_ = 0;
+  size_t mat_alloc_ = 0;
 #ifdef ENABLE_ARM32
   const int chunk_ = C4NUM;
 #else
