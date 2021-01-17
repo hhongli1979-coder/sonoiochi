@@ -19,10 +19,10 @@
 
 namespace mindspore {
 namespace cops {
-void MaxPoolGrad::Init(const std::vector<int64_t> &ksize, const std::vector<int64_t> &strides, const PadMode &pad_mode,
+void MaxPoolGrad::Init(const std::vector<int64_t> &kernel_size, const std::vector<int64_t> &strides, const PadMode &pad_mode,
                     const Format &data_format) {
   this->set_data_format(data_format);
-  this->set_ksize(ksize);
+  this->set_kernel_size(kernel_size);
   this->set_strides(strides);
   this->set_pad_mode(pad_mode);
 }
@@ -37,11 +37,11 @@ Format MaxPoolGrad::get_data_format() const {
   return Format(GetValue<int64_t>(value_ptr));
 }
 
-void MaxPoolGrad::set_ksize(const std::vector<int64_t> &ksize) {
-  std::vector<int64_t> k_size = _grad_check_vector(kKsize, ksize, this->name());
+void MaxPoolGrad::set_kernel_size(const std::vector<int64_t> &kernel_size) {
+  std::vector<int64_t> k_size = _grad_check_vector(kSize, kernel_size, this->name());
   k_size = this->get_data_format() == NCHW ? k_size : std::vector<int64_t>{k_size[0], k_size[2], k_size[3],
                                                                            k_size[1]};
-  this->AddAttr(kKsize, MakeValue(k_size));}
+  this->AddAttr(kSize, MakeValue(k_size));}
 
 void MaxPoolGrad::set_strides(const std::vector<int64_t> &strides) {
   std::vector<int64_t> stride_ = _grad_check_vector(kStrides, strides, this->name());
