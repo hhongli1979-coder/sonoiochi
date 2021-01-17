@@ -32,7 +32,7 @@ mindspore::PrimitiveC *TFWhileParser::Parse(const tensorflow::NodeDef &tf_op,
     return nullptr;
   }
 
-  *output_size = 1;
+  *output_size = tf_op.input_size();
   for (int i = 0; i < tf_op.input_size(); ++i) {
     if (AddOpInput(tf_op, i, inputs) != RET_OK) {
       MS_LOG(ERROR) << "add op input failed";

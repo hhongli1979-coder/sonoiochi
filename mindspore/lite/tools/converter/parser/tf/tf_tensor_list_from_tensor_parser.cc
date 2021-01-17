@@ -33,7 +33,7 @@ mindspore::PrimitiveC *TFTensorListFromTensorParser::Parse(
   }
 
   tensorflow::AttrValue attr_value;
-  if (!TensorFlowUtils::FindAttrValue(tf_op, "element_type", &attr_value)) {
+  if (!TensorFlowUtils::FindAttrValue(tf_op, "element_dtype", &attr_value)) {
     MS_LOG(ERROR) << "The element_dtype attr should be specified";
     return nullptr;
   }
