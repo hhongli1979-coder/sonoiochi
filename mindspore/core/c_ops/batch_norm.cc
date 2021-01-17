@@ -67,6 +67,9 @@ AbstractBasePtr BatchNormInfer(const abstract::AnalysisEnginePtr &, const Primit
   CheckAndConvertUtils::CheckInteger("batch_norm_infer", input_args.size(), kEqual, 5, prim_name);
 
   auto input_x = CheckAndConvertUtils::ConvertShapePtrToShape("input_x", input_args[0]->BuildShape(), prim_name);
+  if (batch_prim->get_format() == NHWC) {
+    input_x = {input_x[0], input_x[3], input_x[1], input_x[2]};
+  }
   auto scale = CheckAndConvertUtils::ConvertShapePtrToShape("scale", input_args[1]->BuildShape(), prim_name);
   auto bias = CheckAndConvertUtils::ConvertShapePtrToShape("bias", input_args[2]->BuildShape(), prim_name);
   auto mean = CheckAndConvertUtils::ConvertShapePtrToShape("mean", input_args[3]->BuildShape(), prim_name);
@@ -112,6 +115,11 @@ AbstractBasePtr BatchNormInfer(const abstract::AnalysisEnginePtr &, const Primit
   auto output1 = std::make_shared<abstract::AbstractTensor>(scale_type, scale);
   auto output2 = std::make_shared<abstract::AbstractTensor>(bias_type, scale);
   auto output3 = std::make_shared<abstract::AbstractTensor>(input_x_type, scale);
+  if (batch_prim->get_format() == NHWC) {
+    output2 = std::make_shared<abstract::AbstractTensor>(scale_type, scale);
+    output3 = std::make_shared<abstract::AbstractTensor>(bias_type, scale);
+    output1 = std::make_shared<abstract::AbstractTensor>(input_x_type, scale);
+  }
   AbstractBasePtrList output = {output0, output1, output2, output3, output3};
   return std::make_shared<abstract::AbstractTuple>(output);
 }

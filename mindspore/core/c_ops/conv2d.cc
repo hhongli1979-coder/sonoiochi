@@ -36,6 +36,10 @@ abstract::ShapePtr Conv2dInferShape(const PrimitivePtr &primitive, const std::ve
   CheckAndConvertUtils::CheckInRange<size_t>("conv2d_infer", input_args.size(), kIncludeBoth, {2, 3}, prim_name);
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShape("x_shape", input_args[0]->BuildShape(), prim_name);
   auto w_shape = CheckAndConvertUtils::ConvertShapePtrToShape("w_shape", input_args[1]->BuildShape(), prim_name);
+  if (conv_prim->get_format() == NHWC) {
+    x_shape = {x_shape[0], x_shape[3], x_shape[1], x_shape[2]};
+    w_shape = {w_shape[0], w_shape[3], w_shape[1], w_shape[2]};
+  }
 
   CheckAndConvertUtils::CheckInteger("weight rank", w_shape.size(), kEqual, 4, prim_name);
   CheckAndConvertUtils::CheckInteger("x rank", x_shape.size(), kEqual, 4, prim_name);
@@ -90,6 +94,10 @@ abstract::ShapePtr Conv2dInferShape(const PrimitivePtr &primitive, const std::ve
   }
   conv_prim->set_pad(pad_list);
   std::vector<int64_t> out_shape = {x_shape[0], out_channel, h_out, w_out};
+  if (conv_prim->get_format() == NHWC) {
+    out_shape = {x_shape[0], h_out, w_out, out_channel};
+  }
+
   return std::make_shared<abstract::Shape>(out_shape);
 }
 

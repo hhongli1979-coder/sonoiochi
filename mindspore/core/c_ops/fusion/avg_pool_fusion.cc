@@ -57,6 +57,9 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   MS_EXCEPTION_IF_NULL(pool_prim);
   auto op_name = pool_prim->name();
   auto in_shape = CheckAndConvertUtils::ConvertShapePtrToShape("x_shape", input_args[0]->GetShapeTrack(), op_name);
+  if (pool_prim->get_format() == NHWC) {
+    in_shape = {in_shape[0], in_shape[3], in_shape[1], in_shape[2]};
+  }
   CheckAndConvertUtils::CheckInteger("x_rank", in_shape.size(), kEqual, 4, op_name);
   auto kernel_size = pool_prim->get_kernel_size();
   auto pad_mode = pool_prim->get_pad_mode();
@@ -80,6 +83,9 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
     out_w = ceil(in_w / stride_w);
   }
   std::vector<int64_t> out_shape = {batch, channel, out_h, out_w};
+  if (pool_prim->get_format() == NHWC) {
+    out_shape = {batch, out_h, out_w, channel};
+  }
   if (std::any_of(out_shape.begin(), out_shape.end(), [](int64_t a) { return a <= 0; })) {
     MS_LOG(EXCEPTION) << "Kernel size is not valid.";
   }

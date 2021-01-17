@@ -63,6 +63,9 @@ AbstractBasePtr DepthToSpaceInfer(const abstract::AnalysisEnginePtr &, const Pri
   MS_EXCEPTION_IF_NULL(input_x);
 
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShape("x_shape", input_args[0]->BuildShape(), prim_name);
+  if (prim->get_format() == NHWC) {
+    x_shape = {x_shape[0], x_shape[3], x_shape[1], x_shape[2]};
+  }
   CheckAndConvertUtils::CheckInteger("x rank", x_shape.size(), kEqual, 4, prim_name);
   int64_t block_size = prim->get_block_size();
   CheckAndConvertUtils::CheckInteger("x_shape[1] % (block_size*block_size)", x_shape[1] % (block_size * block_size),
@@ -71,7 +74,9 @@ AbstractBasePtr DepthToSpaceInfer(const abstract::AnalysisEnginePtr &, const Pri
   out_shape[1] /= block_size * block_size;
   out_shape[2] *= block_size;
   out_shape[3] *= block_size;
-
+  if (prim->get_format() == NHWC) {
+    out_shape = {out_shape[0], out_shape[2], out_shape[3], out_shape[1]};
+  }
   auto ret = input_x->Broaden();
   ret->set_shape(std::make_shared<abstract::Shape>(out_shape));
   return ret;

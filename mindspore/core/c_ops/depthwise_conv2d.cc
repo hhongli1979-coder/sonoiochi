@@ -140,7 +140,10 @@ abstract::ShapePtr DepthWiseConv2DInferShape(const PrimitivePtr &primitive,
   CheckAndConvertUtils::CheckInRange<size_t>("conv2d_Infer", input_args.size(), kIncludeBoth, {2, 3}, prim_name);
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShape("x_shape", input_args[0]->GetShapeTrack(), prim_name);
   auto w_shape = CheckAndConvertUtils::ConvertShapePtrToShape("w_shape", input_args[1]->GetShapeTrack(), prim_name);
-
+  if (conv_prim->get_format() == NHWC) {
+    x_shape = {x_shape[0], x_shape[3], x_shape[1], x_shape[2]};
+    w_shape = {w_shape[0], w_shape[3], w_shape[1], w_shape[2]};
+  }
   CheckAndConvertUtils::CheckInteger("weight_rank", w_shape.size(), kEqual, 4, prim_name);
   CheckAndConvertUtils::CheckInteger("x_rank", x_shape.size(), kEqual, 4, prim_name);
   CheckAndConvertUtils::Check("x_shape[1]", x_shape[1], kEqual, "w_shape[1]", w_shape[1], conv_prim->name());
@@ -197,6 +200,9 @@ abstract::ShapePtr DepthWiseConv2DInferShape(const PrimitivePtr &primitive,
   }
   conv_prim->set_pads(pad_list);
   std::vector<int64_t> out_shape = {x_shape[0], out_channel * x_shape[1], h_out, w_out};
+  if (conv_prim->get_format() == NHWC) {
+    out_shape = {x_shape[0], h_out, w_out, out_channel * x_shape[1]};
+  }
   return std::make_shared<abstract::Shape>(out_shape);
 }
 

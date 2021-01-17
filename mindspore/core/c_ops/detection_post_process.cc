@@ -135,6 +135,11 @@ AbstractBasePtr DetectionPostProcessInfer(const abstract::AnalysisEnginePtr &, c
   auto boxes_shape = CheckAndConvertUtils::ConvertShapePtrToShape("boxes_shape", boxes->BuildShape(), prim_name);
   auto scores_shape = CheckAndConvertUtils::ConvertShapePtrToShape("scores_shape", scores->BuildShape(), prim_name);
   auto anchors_shape = CheckAndConvertUtils::ConvertShapePtrToShape("anchors_shape", anchors->BuildShape(), prim_name);
+  if (detection_prim->get_format() == NHWC) {
+    boxes_shape = {boxes_shape[0], boxes_shape[3], boxes_shape[1], boxes_shape[2]};
+    scores_shape = {scores_shape[0], scores_shape[3], scores_shape[1], scores_shape[2]};
+    anchors_shape = {anchors_shape[0], anchors_shape[3], anchors_shape[1], anchors_shape[2]};
+  }
   auto num_classes = detection_prim->get_num_classes();
   CheckAndConvertUtils::CheckInRange("scores_shape[2]", scores_shape[2], kIncludeBoth, {num_classes, num_classes + 1},
                                      prim_name);
@@ -158,6 +163,9 @@ AbstractBasePtr DetectionPostProcessInfer(const abstract::AnalysisEnginePtr &, c
   auto output1 = std::make_shared<abstract::AbstractTensor>(output_type, output_class_shape);
   auto output2 = std::make_shared<abstract::AbstractTensor>(output_type, output_num_shape);
   AbstractBasePtrList output = {output0, output1, output1, output2};
+  if (detection_prim->get_format() == NHWC) {
+    output = {output0, output1, output2, output1};
+  }
   return std::make_shared<abstract::AbstractTuple>(output);
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(DetectionPostProcess, prim::kPrimDetectionPostProcess, DetectionPostProcessInfer);
