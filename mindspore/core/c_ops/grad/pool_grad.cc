@@ -46,15 +46,15 @@ std::vector<int64_t> PoolGrad::_grad_check_vector(std::string arg_name, std::vec
    return ret;
 }
 
-void PoolGrad::Init(const std::vector<int64_t> &ksize, const std::vector<int64_t> &strides, const PadMode &pad_mode) {
-  this->set_ksize(ksize);
+void PoolGrad::Init(const std::vector<int64_t> &kernel_size, const std::vector<int64_t> &strides, const PadMode &pad_mode) {
+  this->set_kernel_size(kernel_size);
   this->set_strides(strides);
   this->set_pad_mode(pad_mode);
 }
 
-void PoolGrad::set_ksize(const std::vector<int64_t> &ksize) {
-  std::vector<int64_t> k_size = _grad_check_vector(kKsize, ksize, this->name());
-  this->AddAttr(kKsize, MakeValue(k_size));
+void PoolGrad::set_kernel_size(const std::vector<int64_t> &kernel_size) {
+  std::vector<int64_t> k_size = _grad_check_vector(kSize, kernel_size, this->name());
+  this->AddAttr(kSize, MakeValue(k_size));
 }
 
 void PoolGrad::set_strides(const std::vector<int64_t> &strides) {
@@ -66,8 +66,8 @@ void PoolGrad::set_pad_mode(const PadMode &pad_mode) {
   this->AddAttr(kPadMode, MakeValue(swi));
 }
 
-std::vector<int64_t> PoolGrad::get_ksize() const {
-  auto value_ptr = GetAttr(kKsize);
+std::vector<int64_t> PoolGrad::get_kernel_size() const {
+  auto value_ptr = GetAttr(kSize);
   return GetValue<std::vector<int64_t>>(value_ptr);
 }
 
