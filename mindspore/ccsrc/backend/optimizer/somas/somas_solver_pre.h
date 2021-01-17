@@ -178,9 +178,9 @@ class SomasSolverPre {
   Status Solving(const session::KernelGraph *graph, std::unordered_map<size_t, SomasSolverTensorDescPtr> *tensors,
                  const std::vector<DynamicBitSet> *pConstraints, const vector<vector<size_t>> &continuous_v,
                  bool bVerifySolution,  // true -> Check continuous and non overlapping constraints solution
-                 bool ball = true,      // true -> run full set of heuristics, false -> run single heuristic specified
-                 SortingType sorting = kGreaterSizeSmallerIndex, FittingType fitting = kBest,
-                 AlgorithmType algorithm = kManyObjects);
+                 bool ball = false,      // true -> run full set of heuristics, false -> run single heuristic specified
+                 SortingType sorting = kGreaterSizeSmallerIndex, FittingType fitting = kSmallest,
+                 AlgorithmType algorithm = kSingleObject);
 
   void Log(const session::KernelGraph *graph, const unordered_map<size_t, SomasSolverTensorDescPtr> &tensors,
            const std::vector<DynamicBitSet> *pConstraints_v, const vector<vector<size_t>> &continuous_v);
