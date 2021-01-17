@@ -59,11 +59,11 @@ int ConvolutionTrainCPUKernel::ReSize() {
   set_workspace_size((ws_size_ + mat_alloc) * sizeof(float));
 
   do_img2col_ = (conv_param_->kernel_h_ == 1) && (conv_param_->kernel_w_ == 1) && (conv_param_->pad_d_ == 0) &&
-                   (conv_param_->pad_u_ == 0) && (conv_param_->pad_l_ == 0) && (conv_param_->pad_r_ == 0) &&
-                   (conv_param_->dilation_h_ == 1) && (conv_param_->dilation_w_ == 1) &&
-                   (conv_param_->stride_h_ == 1) && (conv_param_->stride_w_ == 1) && (conv_param_->group_ == 1)
-                 ? false
-                 : true;
+                    (conv_param_->pad_u_ == 0) && (conv_param_->pad_l_ == 0) && (conv_param_->pad_r_ == 0) &&
+                    (conv_param_->dilation_h_ == 1) && (conv_param_->dilation_w_ == 1) &&
+                    (conv_param_->stride_h_ == 1) && (conv_param_->stride_w_ == 1) && (conv_param_->group_ == 1)
+                  ? false
+                  : true;
 
   return RET_OK;
 }

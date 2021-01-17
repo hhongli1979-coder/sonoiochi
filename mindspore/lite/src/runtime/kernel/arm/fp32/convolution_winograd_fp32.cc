@@ -232,7 +232,7 @@ int ConvolutionWinogradCPUKernel::Run() {
   return ret;
 }
 
-int ConvolutionWinogradCPUKernel::Eval()  {
+int ConvolutionWinogradCPUKernel::Eval() {
   LiteKernel::Eval();
   InitWeightBias();
   return RET_OK;

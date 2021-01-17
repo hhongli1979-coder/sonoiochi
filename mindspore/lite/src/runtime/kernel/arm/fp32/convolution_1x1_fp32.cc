@@ -265,7 +265,7 @@ int Convolution1x1CPUKernel::Run() {
   return RET_OK;
 }
 
-void Convolution1x1CPUKernel::PackWeight()  {
+void Convolution1x1CPUKernel::PackWeight() {
   auto filter_tensor = in_tensors_.at(kWeightIndex);
   auto input_channel = filter_tensor->Channel();
   auto output_channel = filter_tensor->Batch();
@@ -299,7 +299,7 @@ void Convolution1x1CPUKernel::PackWeight()  {
 #endif
 }
 
-int Convolution1x1CPUKernel::Eval()  {
+int Convolution1x1CPUKernel::Eval() {
   LiteKernel::Eval();
   PackWeight();
   return RET_OK;

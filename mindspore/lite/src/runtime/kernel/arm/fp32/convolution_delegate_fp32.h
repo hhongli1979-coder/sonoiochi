@@ -47,7 +47,7 @@ class ConvolutionDelegateCPUKernel : public LiteKernel {
   static float *CopyData(lite::Tensor *tensor);
   void FreeCopiedData();
 
-  int Eval() override  {
+  int Eval() override {
     LiteKernel::Eval();
     return conv_kernel_->Eval();
   }
