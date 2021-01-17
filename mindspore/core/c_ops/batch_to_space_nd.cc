@@ -78,7 +78,7 @@ void BatchToSpaceND::set_crops(std::vector<std::vector<int64_t>> crops) {
       CheckAndConvertUtils::CheckInteger(kCrops, crops[i][j], kGreaterEqual, 0, this->name());
     }
   }
-  crops.insert(crops.begin(), {0, 0});
+  //  crops.insert(crops.begin(), {0, 0});  // NOTE
   this->AddAttr(kCrops, MakeValue(crops));
 }
 
@@ -91,7 +91,7 @@ void BatchToSpaceND::set_block_shape(std::vector<int64_t> block_shape) {
   for (int64_t i = 0; i < (int64_t)block_shape.size(); i++) {
     CheckAndConvertUtils::CheckInteger(kBlockShape, block_shape[i], kGreaterEqual, 1, this->name());
   }
-  block_shape.insert(block_shape.begin(), 1);
+  //  block_shape.insert(block_shape.begin(), 1);  // NOTE
   this->AddAttr(kBlockShape, MakeValue(block_shape));
 }
 

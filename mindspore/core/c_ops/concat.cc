@@ -29,7 +29,9 @@ int64_t Concat::get_axis() const {
 }
 
 void Concat::set_axis(const int64_t axis) {
-  this->AddAttr(kAxis, MakeValue(CheckAndConvertUtils::CheckInteger(kAxis, axis, kGreaterEqual, 0, this->name())));
+  // NOTE: axis < 0 is rational
+  //  this->AddAttr(kAxis, MakeValue(CheckAndConvertUtils::CheckInteger(kAxis, axis, kGreaterEqual, 0, this->name())));
+  this->AddAttr(kAxis, MakeValue(axis));
 }
 
 AbstractBasePtr ConcatInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
