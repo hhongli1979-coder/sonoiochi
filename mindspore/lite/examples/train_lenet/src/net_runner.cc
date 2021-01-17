@@ -30,6 +30,9 @@
 #include "src/data_loader.h"
 #include "src/accuracy_monitor.h"
 
+using mindspore::session::TrainLoopCallBack;
+using mindspore::session::TrainLoopCallBackData;
+
 static unsigned int seed = time(NULL);
 
 // Definition of callback function after forwarding operator.
@@ -89,7 +92,7 @@ void NetRunner::InitAndFigureInputs() {
 
 float NetRunner::CalculateAccuracy(int max_tests) {
   AccuracyMonitor test_am(&ds_, 1, max_tests);
-  test_am.EpochEnd(mindspore::session::TrainLoopCallBackData(true, 0, session_, loop_));
+  test_am.EpochEnd(TrainLoopCallBackData(true, 0, session_, loop_));
   return 0.0;
 }
 
@@ -115,7 +118,7 @@ int NetRunner::TrainLoop() {
   AccuracyMonitor test_am(&ds_, 500, 10);
   DataLoader dl(&ds_);
 
-  loop_->Train(cycles_, std::vector<mindspore::session::TrainLoopCallBack *>{&dl, &lm, &test_am, &cs, &step_lr_sched});
+  loop_->Train(cycles_, std::vector<TrainLoopCallBack *>{&dl, &lm, &test_am, &cs, &step_lr_sched});
   return 0;
 }
 

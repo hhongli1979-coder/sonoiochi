@@ -16,6 +16,7 @@
  */
 
 #include "src/runtime/kernel/arm/fp32_grad/sgd.h"
+#include <algorithm>
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
@@ -48,7 +49,7 @@ int SgdCPUKernel::Execute(int task_id) {
 
   if (stat[task_id] > 0) {
     stat[task_id] = 0;  // Haim Please approve this
-    memcpy(&(accumulate[start]), &(gradient[start]), count * sizeof(float));
+    std::copy(&(gradient[start]), &(gradient[end]), &(accumulate[start]));
     if (sgd_param_->use_nesterov_) {
       for (size_t i = start; i < end; ++i) {
         weight[i] -= (accumulate[i] * moment + gradient[i]) * learning_rate;
