@@ -15,16 +15,12 @@
  */
 
 #include "src/runtime/kernel/arm/fp32/convolution_fp32.h"
-#include "src/runtime/kernel/arm/fp32/convolution_1x1_fp32.h"
-#include "src/runtime/kernel/arm/fp32/convolution_winograd_fp32.h"
-#include "src/runtime/kernel/arm/fp32/group_convolution_fp32.h"
-#include "nnacl/fp32/conv_fp32.h"
-#include "nnacl/common_func.h"
+#include "include/errorcode.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "include/errorcode.h"
 #include "src/runtime/runtime_api.h"
-#include "src/runtime/kernel/arm/base/dequant.h"
+#include "nnacl/fp32/conv_fp32.h"
+#include "nnacl/fp32/matmul_fp32.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -52,7 +48,6 @@ int ConvolutionCPUKernel::InitWeightBias() {
   int oc_block_num = UP_ROUND(out_channel, oc_block);
   int pack_weight_size = oc_block_num * in_channel * kernel_plane;
 
-  auto origin_weight = reinterpret_cast<float *>(filter_tensor->data_c());
   packed_weight_ = reinterpret_cast<float *>(malloc(pack_weight_size * sizeof(float)));
   if (packed_weight_ == nullptr) {
     MS_LOG(ERROR) << "malloc packed weight failed.";
@@ -60,11 +55,11 @@ int ConvolutionCPUKernel::InitWeightBias() {
   }
   memset(packed_weight_, 0, pack_weight_size * sizeof(float));
 #ifdef ENABLE_AVX
-  RowMajor2Col16Major(origin_weight, packed_weight_, out_channel, in_channel * kernel_plane);
+  RowMajor2Col16Major(origin_weight_, packed_weight_, out_channel, in_channel * kernel_plane);
 #elif ENABLE_ARM32
-  RowMajor2Col4Major(origin_weight, packed_weight_, out_channel, in_channel * kernel_plane);
+  RowMajor2Col4Major(origin_weight_, packed_weight_, out_channel, in_channel * kernel_plane);
 #else
-  RowMajor2Col8Major(origin_weight, packed_weight_, out_channel, in_channel * kernel_plane);
+  RowMajor2Col8Major(origin_weight_, packed_weight_, out_channel, in_channel * kernel_plane);
 #endif
 
   bias_data_ = reinterpret_cast<float *>(malloc(oc_block_num * sizeof(float)));
@@ -75,8 +70,7 @@ int ConvolutionCPUKernel::InitWeightBias() {
   memset(bias_data_, 0, oc_block_num * sizeof(float));
 
   if (in_tensors_.size() == kInputSize2) {
-    auto ori_bias = reinterpret_cast<float *>(in_tensors_.at(kBiasIndex)->data_c());
-    memcpy(bias_data_, ori_bias, out_channel * sizeof(float));
+    memcpy(bias_data_, origin_bias_, out_channel * sizeof(float));
   } else {
     MS_ASSERT(in_tensors_.size() == kInputSize1);
   }
@@ -114,10 +108,7 @@ int ConvolutionCPUKernel::Init() {
     MS_LOG(ERROR) << "Init weight bias failed.";
     return RET_ERROR;
   }
-  if (!InferShapeDone()) {
-    return RET_OK;
-  }
-  return ReSize();
+  return RET_OK;
 }
 
 int ConvolutionCPUKernel::ReSize() {
@@ -126,11 +117,10 @@ int ConvolutionCPUKernel::ReSize() {
     MS_LOG(ERROR) << "Resize is invalid.";
     return ret;
   }
-
   ret = ConvolutionBaseCPUKernel::Init();
   if (ret != RET_OK) {
-    MS_LOG(ERROR) << "ConvolutionBase init failed.";
-    return RET_ERROR;
+    MS_LOG(ERROR) << "conv base init failed.";
+    return ret;
   }
   return RET_OK;
 }
@@ -171,6 +161,7 @@ int ConvolutionCPUKernel::Run() {
   FreeTmpBuffer();
   return ret;
 }
+<<<<<<< HEAD
 
 void ConvolutionCPUKernel::PackWeight()  {
   auto filter_tensor = in_tensors_.at(kWeightIndex);
@@ -504,4 +495,6 @@ kernel::LiteKernel *CpuConvFp32KernelCreator(const std::vector<lite::Tensor *> &
 }
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Conv2D, CpuConvFp32KernelCreator)
+=======
+>>>>>>> 8008843562afd720b1b8ab7c048d62a520c5ef0c
 }  // namespace mindspore::kernel

@@ -267,6 +267,9 @@ union PrimitiveType {
     GeLU,
     Gru,
     NonZero,
+    InvertPermutation,
+    Size,
+    RandomStandardNormal,
 }
 
 enum QuantType: int {

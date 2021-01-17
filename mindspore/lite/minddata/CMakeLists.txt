@@ -149,6 +149,10 @@ if (BUILD_MINDDATA STREQUAL "full")
             )
 
     list(REMOVE_ITEM MINDDATA_ENGINE_OPT_POST_SRC_FILES
+            "${MINDDATA_DIR}/engine/opt/post/generator_node_pass.cc"
+            )
+
+    list(REMOVE_ITEM MINDDATA_ENGINE_OPT_POST_SRC_FILES
             "${MINDDATA_DIR}/engine/opt/post/repeat_pass.cc"
             )
 
@@ -249,6 +253,10 @@ if (BUILD_MINDDATA STREQUAL "full")
 
     list(REMOVE_ITEM MINDDATA_KERNELS_DATA_SRC_FILES
             "${MINDDATA_DIR}/kernels/data/unique_op.cc"
+            )
+
+    list(REMOVE_ITEM MINDDATA_UTIL_SRC_FILES
+            "${MINDDATA_DIR}/util/numa_interface.cc"
             )
     include_directories("${CMAKE_BINARY_DIR}/minddata/dataset/engine/cache")
 
