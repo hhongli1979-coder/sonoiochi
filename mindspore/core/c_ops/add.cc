@@ -23,13 +23,14 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
+namespace cops {
 namespace {
 abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto add_prim = primitive->cast<PrimAddPtr>();
   MS_EXCEPTION_IF_NULL(add_prim);
-  auto op_name = add_prim->name();
-  return BroadCastInferShape(op_name, input_args);
+  auto prim_name = add_prim->name();
+  return BroadCastInferShape(prim_name, input_args);
 }
 
 TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
@@ -49,6 +50,7 @@ AbstractBasePtr AddInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr
   return std::make_shared<abstract::AbstractTensor>(InferType(primitive, input_args),
                                                     InferShape(primitive, input_args)->shape());
 }
-REGISTER_PRIMITIVE_EVAL_IMPL(Add, prim::kPrimTensorAdd, AddInfer);
+REGISTER_PRIMITIVE_EVAL_IMPL(Add, prim::kPrimAdd, AddInfer);
 REGISTER_PRIMITIVE_C(kNameAdd, Add);
+}  // namespace cops
 }  // namespace mindspore

@@ -20,7 +20,8 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
-void BlackBox::Init(const std::string &id, int64_t size, const std::vector<int64_t> &address) {
+namespace cops {
+void BlackBox::Init(const std::string &id, const int64_t size, const std::vector<int64_t> &address) {
   this->set_id(id);
   this->set_size(size);
   this->set_address(address);
@@ -33,7 +34,7 @@ std::string BlackBox::get_id() const {
   return GetValue<std::string>(value_ptr);
 }
 
-void BlackBox::set_size(int64_t size) { this->AddAttr(kSize, MakeValue(size)); }
+void BlackBox::set_size(const int64_t size) { this->AddAttr(kSize, MakeValue(size)); }
 
 int64_t BlackBox::get_size() const {
   auto value_ptr = this->GetAttr(kSize);
@@ -47,4 +48,5 @@ std::vector<int64_t> BlackBox::get_address() const {
   return GetValue<std::vector<int64_t>>(value_ptr);
 }
 REGISTER_PRIMITIVE_C(kNameBlackBox, BlackBox);
+}  // namespace cops
 }  // namespace mindspore

@@ -25,18 +25,20 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameConcat = "Concat";
 class Concat : public PrimitiveC {
  public:
   Concat() : PrimitiveC(kNameConcat) {}
   ~Concat() = default;
   MS_DECLARE_PARENT(Concat, PrimitiveC);
-  void Init(int64_t axis = 0);
-  void set_axis(int64_t axis);
+  void Init(const int64_t axis = 0);
+  void set_axis(const int64_t axis);
   int64_t get_axis() const;
 };
 AbstractBasePtr ConcatInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                             const std::vector<AbstractBasePtr> &input_args);
 using PrimConcatPtr = std::shared_ptr<Concat>;
+}  // namespace cops
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_C_OPS_CONCAT_H_

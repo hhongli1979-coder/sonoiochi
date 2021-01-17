@@ -25,14 +25,15 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
-void AvgPool::set_padding(const std::string &padding) {
-  CheckAndConvertUtils::CheckString(kPadding, padding, {kValid, kSame}, this->name());
-  this->AddAttr(kPadding, MakeValue(padding));
+namespace cops {
+void AvgPool::set_pad_mode(const PadMode &pad_mode) {
+  int64_t swi = pad_mode;
+  this->AddAttr(kPadMode, MakeValue(swi));
 }
 
-std::string AvgPool::get_padding() const {
-  auto value_ptr = GetAttr(kPadding);
-  return GetValue<std::string>(value_ptr);
+PadMode AvgPool::get_pad_mode() const {
+  auto value_ptr = GetAttr(kPadMode);
+  return PadMode(GetValue<int64_t>(value_ptr));
 }
 void AvgPool::set_kernel_size(const std::vector<int64_t> &kernel_size) {
   this->AddAttr(kKernelSize, MakeValue(CheckAndConvertUtils::CheckPositiveVector(kKernelSize, kernel_size, this->name(),
@@ -44,12 +45,12 @@ std::vector<int64_t> AvgPool::get_kernel_size() const {
   return GetValue<std::vector<int64_t>>(value_ptr);
 }
 void AvgPool::set_strides(const std::vector<int64_t> &strides) {
-  this->AddAttr(kStride,
-                MakeValue(CheckAndConvertUtils::CheckPositiveVector(kStride, strides, this->name(), false, true)));
+  this->AddAttr(kStrides,
+                MakeValue(CheckAndConvertUtils::CheckPositiveVector(kStrides, strides, this->name(), false, true)));
 }
 
 std::vector<int64_t> AvgPool::get_strides() const {
-  auto value_ptr = GetAttr(kStride);
+  auto value_ptr = GetAttr(kStrides);
   return GetValue<std::vector<int64_t>>(value_ptr);
 }
 
@@ -70,20 +71,19 @@ std::vector<int64_t> AvgPool::get_pad() const {
   return GetValue<std::vector<int64_t>>(value_ptr);
 }
 
-void AvgPool::set_round_mode(const int64_t &round_mode) {
-  CheckAndConvertUtils::CheckInRange(kRoundMode, round_mode, kIncludeBoth, {0, 1}, this->name());
-  this->AddAttr(kRoundMode, MakeValue(round_mode));
+void AvgPool::set_round_mode(const RoundMode &round_mode) {
+  int64_t swi = round_mode;
+  this->AddAttr(kRoundMode, MakeValue(swi));
 }
 
-int64_t AvgPool::get_round_mode() const {
+RoundMode AvgPool::get_round_mode() const {
   auto value_ptr = GetAttr(kRoundMode);
-  return GetValue<int64_t>(value_ptr);
+  return RoundMode(GetValue<int64_t>(value_ptr));
 }
 
-void AvgPool::Init(const std::vector<int64_t> &kernel_size, const std::vector<int64_t> &stride,
-                   const std::string &padding, const Format &format, const std::vector<int64_t> &pad,
-                   const int64_t &round_mode) {
-  this->set_padding(padding);
+void AvgPool::Init(const std::vector<int64_t> &kernel_size, const std::vector<int64_t> &stride, const PadMode &pad_mode,
+                   const Format &format, const std::vector<int64_t> &pad, const RoundMode &round_mode) {
+  this->set_pad_mode(pad_mode);
   this->set_kernel_size(kernel_size);
   this->set_strides(stride);
   this->set_format(format);
@@ -100,7 +100,7 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   auto in_shape = CheckAndConvertUtils::ConvertShapePtrToShape("x_shape", input_args[0]->GetShapeTrack(), op_name);
   CheckAndConvertUtils::CheckInteger("x_rank", in_shape.size(), kEqual, 4, op_name);
   auto kernel_size = pool_prim->get_kernel_size();
-  auto pad_mode = pool_prim->get_padding();
+  auto pad_mode = pool_prim->get_pad_mode();
   auto batch = in_shape[0];
   auto channel = in_shape[1];
   auto in_h = in_shape[2];
@@ -113,10 +113,10 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   auto stride_w = strides[3];
   int64_t out_h = -1;
   int64_t out_w = -1;
-  if (pad_mode == "valid") {
+  if (pad_mode == VALID) {
     out_h = ceil((in_h - (kernel_h - 1)) / stride_h);
     out_w = ceil((in_w - (kernel_w - 1)) / stride_w);
-  } else if (pad_mode == "same") {
+  } else if (pad_mode == SAME) {
     out_h = ceil(in_h / stride_h);
     out_w = ceil(in_w / stride_w);
   }
@@ -142,4 +142,5 @@ AbstractBasePtr AvgPoolInfer(const abstract::AnalysisEnginePtr &, const Primitiv
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(AvgPool, prim::kPrimAvgPool, AvgPoolInfer);
 REGISTER_PRIMITIVE_C(kNameAvgPool, AvgPool);
+}  // namespace cops
 }  // namespace mindspore

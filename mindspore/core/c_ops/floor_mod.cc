@@ -16,5 +16,7 @@
 #include "c_ops/floor_mod.h"
 
 namespace mindspore {
+namespace cops {
 REGISTER_PRIMITIVE_C(kNameFloorMod, FloorMod);
+}  // namespace cops
 }  // namespace mindspore

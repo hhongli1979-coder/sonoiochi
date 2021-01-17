@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_EMBEDDINGLOOKUP_H_
-#define MINDSPORE_CORE_C_OPS_EMBEDDINGLOOKUP_H_
+#ifndef MINDSPORE_CORE_C_OPS_EMBEDDING_LOOKUP_H_
+#define MINDSPORE_CORE_C_OPS_EMBEDDING_LOOKUP_H_
 #include <map>
 #include <vector>
 #include <string>
@@ -25,16 +25,21 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameEmbeddingLookup = "EmbeddingLookup";
 class EmbeddingLookup : public PrimitiveC {
  public:
-  EmbeddingLookup() : PrimitiveC(kNameEmbeddingLookup) { InitIOName({"params", "indices"}, {"offset"}); }
+  EmbeddingLookup() : PrimitiveC(kNameEmbeddingLookup) { InitIOName({"params", "indices", "offset"}, {"output"}); }
   ~EmbeddingLookup() = default;
   MS_DECLARE_PARENT(EmbeddingLookup, PrimitiveC);
-  void set_setattr_flag(const bool &setattr_flag = true);
+  void Init(const bool setattr_flag = true);
+  void set_setattr_flag(const bool setattr_flag);
   bool get_setattr_flag() const;
-  //  void Init() {}
 };
+AbstractBasePtr EmbeddingLookupInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                     const std::vector<AbstractBasePtr> &input_args);
+using PrimEmbeddingLookupPtr = std::shared_ptr<EmbeddingLookup>;
+}  // namespace cops
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_EMBEDDINGLOOKUP_H_
+#endif  // MINDSPORE_CORE_C_OPS_EMBEDDING_LOOKUP_H_

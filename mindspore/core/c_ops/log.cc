@@ -15,7 +15,32 @@
  */
 
 #include "c_ops/log.h"
+#include "c_ops/op_utils.h"
+#include "utils/check_convert_utils.h"
+#include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
-REGISTER_PRIMITIVE_C(kNameLog, Log);
+namespace cops {
+namespace {
+abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShape("x_shape", input_args[0]->BuildShape(), "Log");
+  return std::make_shared<abstract::Shape>(x_shape);
 }
+
+TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+  auto infer_type = input_args[0]->BuildType()->cast<TensorTypePtr>()->element();
+  const std::set<TypePtr> valid_types = {TypeIdToType(kObjectTypeTensorType)};
+  CheckAndConvertUtils::CheckSubClass("infer type", input_args[0]->BuildType(), valid_types, prim->name());
+  return infer_type;
+}
+}  // namespace
+
+AbstractBasePtr LogInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                         const std::vector<AbstractBasePtr> &input_args) {
+  return std::make_shared<abstract::AbstractTensor>(InferType(primitive, input_args),
+                                                    InferShape(primitive, input_args)->shape());
+}
+REGISTER_PRIMITIVE_EVAL_IMPL(Log, prim::kPrimLog, LogInfer);
+REGISTER_PRIMITIVE_C(kNameLog, Log);
+}  // namespace cops
+}  // namespace mindspore

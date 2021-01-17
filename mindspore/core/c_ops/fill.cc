@@ -15,8 +15,33 @@
  */
 
 #include "c_ops/fill.h"
+#include "c_ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
+AbstractBasePtr FillInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                          const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto prim_name = primitive->name();
+  CheckAndConvertUtils::CheckInteger("input number", input_args.size(), kEqual, 3, prim_name);
+  for (const auto &item : input_args) {
+    MS_EXCEPTION_IF_NULL(item);
+  }
+  // auto input_shape = input_args[1]->cast<abstract::AbstractTuplePtr>();
+  auto input_dtype = input_args[0]->cast<abstract::AbstractTypePtr>();
+  MS_EXCEPTION_IF_NULL(input_dtype);
+  auto dtype_value = input_dtype->BuildValue();
+  MS_EXCEPTION_IF_NULL(dtype_value);
+  auto dtype = dtype_value->cast<TypePtr>();
+  MS_EXCEPTION_IF_NULL(dtype);
+  auto valid_types = common_valid_types;
+  valid_types.insert(kNumberTypeBool);
+  CheckAndConvertUtils::CheckTypeSame("output datatype", dtype, valid_types, prim_name);
+  auto out_shape = GetValue<std::vector<int64_t>>(input_args[1]->BuildValue());
+  return std::make_shared<abstract::AbstractTensor>(dtype, std::make_shared<abstract::Shape>(out_shape));
+}
+REGISTER_PRIMITIVE_EVAL_IMPL(Fill, prim::kPrimFill, FillInfer);
 REGISTER_PRIMITIVE_C(kNameFill, Fill);
+}  // namespace cops
 }  // namespace mindspore

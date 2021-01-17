@@ -24,9 +24,11 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
-void DepthWiseConv2D::Init(int64_t channel_multiplier, const std::vector<int64_t> &kernel_size, int64_t mode,
-                           const std::string &pad_mode, const std::vector<int64_t> &pad,
-                           const std::vector<int64_t> &stride, const std::vector<int64_t> &dilation, int64_t group) {
+namespace cops {
+void DepthWiseConv2D::Init(const int64_t channel_multiplier, const std::vector<int64_t> &kernel_size,
+                           const int64_t mode, const PadMode &pad_mode, const std::vector<int64_t> &pad,
+                           const std::vector<int64_t> &stride, const std::vector<int64_t> &dilation,
+                           const int64_t group) {
   auto prim_name = this->name();
   this->set_format(NCHW);
   this->AddAttr("offset_a", MakeValue(0));
@@ -45,10 +47,10 @@ void DepthWiseConv2D::Init(int64_t channel_multiplier, const std::vector<int64_t
                              << ", width " << dilations[1];
   }
   this->set_dilation(dilations);
-  this->set_pad_mode(CheckAndConvertUtils::CheckString(kPadMode, pad_mode, {"valid", "same", "pad"}, prim_name));
+  this->set_pad_mode(pad_mode);
 
   CheckAndConvertUtils::CheckInteger("pad_size", pad.size(), kEqual, 4, prim_name);
-  if (pad_mode == "pad") {
+  if (pad_mode == PAD) {
     for (auto item : pad) {
       CheckAndConvertUtils::Check("pad_item", item, kGreaterEqual, "zeros_list", 0, prim_name);
     }
@@ -74,9 +76,9 @@ std::vector<int64_t> DepthWiseConv2D::get_dilation() const {
   auto value_ptr = GetAttr(kDilation);
   return GetValue<std::vector<int64_t>>(value_ptr);
 }
-std::string DepthWiseConv2D::get_pad_mode() const {
+PadMode DepthWiseConv2D::get_pad_mode() const {
   auto value_ptr = this->GetAttr(kPadMode);
-  return GetValue<string>(value_ptr);
+  return PadMode(GetValue<int64_t>(value_ptr));
 }
 std::vector<int64_t> DepthWiseConv2D::get_pad() const {
   auto value_ptr = this->GetAttr(kPad);
@@ -110,11 +112,14 @@ void DepthWiseConv2D::set_stride(const std::vector<int64_t> &stride) { this->Add
 void DepthWiseConv2D::set_dilation(const std::vector<int64_t> &dilation) {
   this->AddAttr(kDilation, MakeValue(dilation));
 }
-void DepthWiseConv2D::set_pad_mode(const std::string &pad_mode) { this->AddAttr(kPadMode, MakeValue(pad_mode)); }
+void DepthWiseConv2D::set_pad_mode(const PadMode &pad_mode) {
+  int64_t swi = pad_mode;
+  this->AddAttr(kPadMode, MakeValue(swi));
+}
 void DepthWiseConv2D::set_pad(const std::vector<int64_t> &pad) { this->AddAttr(kPad, MakeValue(pad)); }
-void DepthWiseConv2D::set_mode(int64_t mode) { this->AddAttr(kMode, MakeValue(mode)); }
-void DepthWiseConv2D::set_group(int64_t group) { this->AddAttr(kGroup, MakeValue(group)); }
-void DepthWiseConv2D::set_out_channel(int64_t out_channel) { this->AddAttr(kOutChannel, MakeValue(out_channel)); }
+void DepthWiseConv2D::set_mode(const int64_t mode) { this->AddAttr(kMode, MakeValue(mode)); }
+void DepthWiseConv2D::set_group(const int64_t group) { this->AddAttr(kGroup, MakeValue(group)); }
+void DepthWiseConv2D::set_out_channel(const int64_t out_channel) { this->AddAttr(kOutChannel, MakeValue(out_channel)); }
 void DepthWiseConv2D::set_pads(const std::vector<int64_t> &pad_list) { this->AddAttr(kPads, MakeValue(pad_list)); }
 void DepthWiseConv2D::set_format(const Format &format) {
   int64_t f = format;
@@ -132,7 +137,7 @@ abstract::ShapePtr DepthWiseConv2DInferShape(const PrimitivePtr &primitive,
   auto conv_prim = primitive->cast<PrimDepthWiseConv2DPtr>();
   MS_EXCEPTION_IF_NULL(conv_prim);
   auto prim_name = conv_prim->name();
-  CheckAndConvertUtils::CheckInRange("conv2d_Infer", input_args.size(), kIncludeBoth, {2, 3}, prim_name);
+  CheckAndConvertUtils::CheckInRange<size_t>("conv2d_Infer", input_args.size(), kIncludeBoth, {2, 3}, prim_name);
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShape("x_shape", input_args[0]->GetShapeTrack(), prim_name);
   auto w_shape = CheckAndConvertUtils::ConvertShapePtrToShape("w_shape", input_args[1]->GetShapeTrack(), prim_name);
 
@@ -162,10 +167,10 @@ abstract::ShapePtr DepthWiseConv2DInferShape(const PrimitivePtr &primitive,
   int64_t w_out = -1;
   std::vector<int64_t> pad_list(4, 0);
   auto pad_mode = conv_prim->get_pad_mode();
-  if (pad_mode == "valid") {
+  if (pad_mode == VALID) {
     h_out = ceil((x_shape[2] - dilation_h * (kernel_size_h - 1)) / stride_h);
     w_out = ceil((x_shape[3] - dilation_w * (kernel_size_w - 1)) / stride_w);
-  } else if (pad_mode == "same") {
+  } else if (pad_mode == SAME) {
     h_out = ceil(x_shape[2] / stride_h);
     w_out = ceil(x_shape[3] / stride_w);
 
@@ -178,7 +183,7 @@ abstract::ShapePtr DepthWiseConv2DInferShape(const PrimitivePtr &primitive,
     auto pad_left = floor(pad_needed_w / 2);
     pad_list.emplace_back(pad_left);
     pad_list.emplace_back(pad_needed_h - pad_left);
-  } else if (pad_mode == "pad") {
+  } else if (pad_mode == PAD) {
     std::copy(conv_prim->get_pad().begin(), conv_prim->get_pad().end(), std::back_inserter(pad_list));
     auto pad_top = conv_prim->get_pad()[0];
     auto pad_bottom = conv_prim->get_pad()[1];
@@ -196,7 +201,7 @@ abstract::ShapePtr DepthWiseConv2DInferShape(const PrimitivePtr &primitive,
 }
 
 TypePtr DepthWiseConv2DInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
-  CheckAndConvertUtils::CheckInRange("", input_args.size(), kIncludeBoth, {2, 3}, prim->name());
+  CheckAndConvertUtils::CheckInRange<size_t>("", input_args.size(), kIncludeBoth, {2, 3}, prim->name());
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
@@ -217,4 +222,5 @@ AbstractBasePtr DepthWiseConv2DInfer(const abstract::AnalysisEnginePtr &, const 
                                                     DepthWiseConv2DInferShape(primitive, input_args)->shape());
 }
 REGISTER_PRIMITIVE_C(kNameDepthWiseConv2D, DepthWiseConv2D);
+}  // namespace cops
 }  // namespace mindspore

@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_CONSTANTOFSHAPE_H_
-#define MINDSPORE_CORE_C_OPS_CONSTANTOFSHAPE_H_
+#ifndef MINDSPORE_CORE_C_OPS_CONSTANT_OF_SHAPE_H_
+#define MINDSPORE_CORE_C_OPS_CONSTANT_OF_SHAPE_H_
 #include <memory>
 #include <vector>
 #include "c_ops/primitive_c.h"
@@ -23,6 +23,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameConstantOfShape = "ConstantOfShape";
 class ConstantOfShape : public PrimitiveC {
  public:
@@ -36,7 +37,10 @@ class ConstantOfShape : public PrimitiveC {
   std::vector<float> get_value() const;
 };
 
+AbstractBasePtr ConstantOfShapeInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                     const std::vector<AbstractBasePtr> &input_args);
 using PrimConstantOfShapePtr = std::shared_ptr<ConstantOfShape>;
+}  // namespace cops
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_CONSTANTOFSHAPE_H_
+#endif  // MINDSPORE_CORE_C_OPS_CONSTANT_OF_SHAPE_H_

@@ -16,11 +16,15 @@
 
 #ifndef MINDSPORE_CORE_C_OPS_ASSIGN_H_
 #define MINDSPORE_CORE_C_OPS_ASSIGN_H_
+#include <memory>
+#include <vector>
+
 #include "c_ops/primitive_c.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameAssign = "Assign";
 class Assign : public PrimitiveC {
  public:
@@ -29,6 +33,11 @@ class Assign : public PrimitiveC {
   MS_DECLARE_PARENT(Assign, PrimitiveC);
   void Init() {}
 };
+
+AbstractBasePtr AssignInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                            const std::vector<AbstractBasePtr> &input_args);
+using PrimAssignPtr = std::shared_ptr<Assign>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_ASSIGN_H_

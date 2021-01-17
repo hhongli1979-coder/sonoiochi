@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_BROADCAST_H_
-#define MINDSPORE_CORE_C_OPS_BROADCAST_H_
+#ifndef MINDSPORE_CORE_C_OPS_BROADCAST_TO_H_
+#define MINDSPORE_CORE_C_OPS_BROADCAST_TO_H_
 #include <map>
 #include <vector>
 #include <string>
@@ -26,6 +26,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameBroadcastTo = "BroadcastTo";
 class BroadcastTo : public PrimitiveC {
  public:
@@ -41,6 +42,7 @@ AbstractBasePtr BroadcastToInfer(const abstract::AnalysisEnginePtr &, const Prim
                                  const std::vector<AbstractBasePtr> &input_args);
 using PrimBroadcastToPtr = std::shared_ptr<BroadcastTo>;
 
+}  // namespace cops
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_BROADCAST_H_
+#endif  // MINDSPORE_CORE_C_OPS_BROADCAST_TO_H_

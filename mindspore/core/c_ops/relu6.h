@@ -24,17 +24,19 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
-constexpr auto kNameRelu6 = "Relu6";
-class Relu6 : public PrimitiveC {
+namespace cops {
+constexpr auto kNameReLU6 = "ReLU6";
+class ReLU6 : public PrimitiveC {
  public:
-  Relu6() : PrimitiveC(kNameRelu6) { InitIOName({"x"}, {"output"}); }
-  ~Relu6() = default;
-  MS_DECLARE_PARENT(Relu6, PrimitiveC);
+  ReLU6() : PrimitiveC(kNameReLU6) { InitIOName({"x"}, {"output"}); }
+  ~ReLU6() = default;
+  MS_DECLARE_PARENT(ReLU6, PrimitiveC);
   void Init() {}
 };
 
-AbstractBasePtr Relu6Infer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+AbstractBasePtr ReLU6Infer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                            const std::vector<AbstractBasePtr> &input_args);
-using PrimRelu6Ptr = std::shared_ptr<Relu6>;
+using PrimReLU6Ptr = std::shared_ptr<ReLU6>;
+}  // namespace cops
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_C_OPS_RELU6_H_

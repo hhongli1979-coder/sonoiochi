@@ -29,29 +29,35 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameLSTM = "LSTM";
 class LSTM : public PrimitiveC {
  public:
   LSTM() : PrimitiveC(kNameLSTM) {}
   ~LSTM() = default;
   MS_DECLARE_PARENT(LSTM, PrimitiveC);
-  void Init(const int64_t &input_size, const int64_t &hidden_size, const int64_t &num_layers, const bool &has_bias,
-            const float &dropout, const bool &bidirectional = false);
-  void set_input_size(const int64_t &input_size);
+  void Init(const int64_t input_size, const int64_t hidden_size, const int64_t num_layers, const bool has_bias,
+            const float dropout, const bool bidirectional = false);
+  void set_input_size(const int64_t input_size);
   int64_t get_input_size() const;
-  void set_hidden_size(const int64_t &hidden_size);
+  void set_hidden_size(const int64_t hidden_size);
   int64_t get_hidden_size() const;
-  void set_num_layers(const int64_t &num_layers);
+  void set_num_layers(const int64_t num_layers);
   int64_t get_num_layers() const;
-  void set_has_bias(const bool &has_bias);
+  void set_has_bias(const bool has_bias);
   bool get_has_bias() const;
-  void set_dropout(const float &dropout);
+  void set_dropout(const float dropout);
   float get_dropout() const;
-  void set_bidirectional(const bool &bidirectional);
+  void set_bidirectional(const bool bidirectional);
   bool get_bidirectional() const;
-  void set_num_directions(const int64_t &num_directions);
+  void set_num_directions(const int64_t num_directions);
   int64_t get_num_directions() const;
+  int64_t get_good_ld(const int64_t dim, const int64_t type_size);
 };
+AbstractBasePtr LstmInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                          const std::vector<AbstractBasePtr> &input_args);
+using PrimLstmPtr = std::shared_ptr<LSTM>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_LSTM_H_

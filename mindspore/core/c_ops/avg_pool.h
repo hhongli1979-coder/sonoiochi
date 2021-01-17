@@ -26,33 +26,36 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameAvgPool = "AvgPool";
 class AvgPool : public PrimitiveC {
  public:
   AvgPool() : PrimitiveC(kNameAvgPool) { InitIOName({"x"}, {"output"}); }
+  explicit AvgPool(const std::string k_name) : PrimitiveC(k_name) { InitIOName({"x"}, {"output"}); }
   ~AvgPool() = default;
   MS_DECLARE_PARENT(AvgPool, PrimitiveC);
   void Init(const std::vector<int64_t> &kernel_size = {1}, const std::vector<int64_t> &stride = {1},
-            const std::string &padding = "valid", const Format &format = NCHW,
-            const std::vector<int64_t> &pad = {0, 0, 0, 0}, const int64_t &round_mode = 0);
-  void set_padding(const std::string &padding);
+            const PadMode &pad_mode = VALID, const Format &format = NCHW,
+            const std::vector<int64_t> &pad = {0, 0, 0, 0}, const RoundMode &round_mode = FLOOR);
+  void set_pad_mode(const PadMode &pad_mode);
   void set_kernel_size(const std::vector<int64_t> &kernel_size);
   void set_strides(const std::vector<int64_t> &strides);
   void set_format(const Format &format);
   void set_pad(const std::vector<int64_t> &pad);
-  void set_round_mode(const int64_t &round_mode);
+  void set_round_mode(const RoundMode &round_mode);
 
   std::vector<int64_t> get_kernel_size() const;
   std::vector<int64_t> get_strides() const;
-  std::string get_padding() const;
+  PadMode get_pad_mode() const;
   Format get_format() const;
   std::vector<int64_t> get_pad() const;
-  int64_t get_round_mode() const;
+  RoundMode get_round_mode() const;
 };
 
 AbstractBasePtr AvgPoolInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                              const std::vector<AbstractBasePtr> &input_args);
 using PrimAvgPoolPtr = std::shared_ptr<AvgPool>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_AVG_POOL_H_

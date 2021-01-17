@@ -14,16 +14,17 @@
  * limitations under the License.
  */
 
-#include "c_ops/relu6.h"
 #include <string>
 #include <algorithm>
 #include <memory>
 #include <set>
 #include <vector>
+#include "c_ops/relu6.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
+namespace cops {
 namespace {
 abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
@@ -44,11 +45,12 @@ TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &
   return TypeIdToType(infer_type);
 }
 }  // namespace
-AbstractBasePtr Relu6Infer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+AbstractBasePtr ReLU6Infer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                            const std::vector<AbstractBasePtr> &input_args) {
   return std::make_shared<abstract::AbstractTensor>(InferType(primitive, input_args),
                                                     InferShape(primitive, input_args)->shape());
 }
-REGISTER_PRIMITIVE_EVAL_IMPL(Relu6, prim::kPrimRelu6, Relu6Infer);
-REGISTER_PRIMITIVE_C(kNameRelu6, Relu6);
+REGISTER_PRIMITIVE_EVAL_IMPL(ReLU6, prim::kPrimRelu6, ReLU6Infer);
+REGISTER_PRIMITIVE_C(kNameReLU6, ReLU6);
+}  // namespace cops
 }  // namespace mindspore

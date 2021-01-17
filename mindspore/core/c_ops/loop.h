@@ -23,18 +23,20 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameLoop = "Loop";
 class Loop : public PrimitiveC {
  public:
   Loop() : PrimitiveC(kNameLoop) {}
   ~Loop() = default;
   MS_DECLARE_PARENT(Loop, PrimitiveC);
-  void Init(int64_t sub_graph_index);
-  void set_sub_graph_index(int64_t sub_graph_index);
+  void Init(const int64_t sub_graph_index);
+  void set_sub_graph_index(const int64_t sub_graph_index);
   int64_t get_sub_graph_index() const;
 };
 
 using PrimLoopPtr = std::shared_ptr<Loop>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_LOOP_H_

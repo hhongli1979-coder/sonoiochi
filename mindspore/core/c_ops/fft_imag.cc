@@ -16,7 +16,36 @@
 
 #include "c_ops/fft_imag.h"
 #include <memory>
+#include "utils/check_convert_utils.h"
+#include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
-REGISTER_PRIMITIVE_C(kNameFftImag, FftImag);
+namespace cops {
+namespace {
+abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto FftImag_prim = primitive->cast<PrimFftImagPtr>();
+  MS_EXCEPTION_IF_NULL(FftImag_prim);
+  auto prim_name = FftImag_prim->name();
+  auto in_shape = CheckAndConvertUtils::ConvertShapePtrToShape("in_shape", input_args[0]->BuildShape(), prim_name);
+  in_shape.pop_back();
+  return std::make_shared<abstract::Shape>(in_shape);
 }
+
+TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+  for (const auto &item : input_args) {
+    MS_EXCEPTION_IF_NULL(item);
+  }
+  return TypeIdToType(kNumberTypeFloat32);
+}
+}  // namespace
+
+AbstractBasePtr FftImagInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                             const std::vector<AbstractBasePtr> &input_args) {
+  return std::make_shared<abstract::AbstractTensor>(InferType(primitive, input_args),
+                                                    InferShape(primitive, input_args)->shape());
+}
+REGISTER_PRIMITIVE_EVAL_IMPL(FftImag, prim::kPrimFftImag, FftImagInfer);
+REGISTER_PRIMITIVE_C(kNameFftImag, FftImag);
+}  // namespace cops
+}  // namespace mindspore

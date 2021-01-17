@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_GREATEREQUAL_H_
-#define MINDSPORE_CORE_C_OPS_GREATEREQUAL_H_
+#ifndef MINDSPORE_CORE_C_OPS_GREATER_EQUAL_H_
+#define MINDSPORE_CORE_C_OPS_GREATER_EQUAL_H_
 #include <vector>
 #include <memory>
 
@@ -24,6 +24,7 @@
 #include "abstract/abstract_value.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameGreaterEqual = "GreaterEqual";
 class GreaterEqual : public PrimitiveC {
  public:
@@ -34,5 +35,6 @@ class GreaterEqual : public PrimitiveC {
 AbstractBasePtr GreaterEqualInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                   const std::vector<AbstractBasePtr> &input_args);
 using PrimGreaterEqual = std::shared_ptr<GreaterEqual>;
+}  // namespace cops
 }  // namespace mindspore
-#endif  // MINDSPORE_CORE_C_OPS_GREATEREQUAL_H_
+#endif  // MINDSPORE_CORE_C_OPS_GREATER_EQUAL_H_
