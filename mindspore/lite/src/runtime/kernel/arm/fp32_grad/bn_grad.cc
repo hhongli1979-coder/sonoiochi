@@ -34,7 +34,11 @@ namespace mindspore::kernel {
 int BNGradCPUKernel::ReSize() {
   auto *input_x = in_tensors_.at(1);
   int channels = input_x->shape().at(kNHWC_C);
-  set_workspace_size(2 * channels * sizeof(float));
+  int ws_size = 2 * thread_num_ * channels;  // dxhat and dxhathat;
+  if (thread_num_ > 1) {
+    ws_size += 2 * (thread_num_ - 1) * channels;  // dbias_tmp, dscale_tmp;
+  }
+  set_workspace_size(ws_size * sizeof(float));
   return RET_OK;
 }
 
@@ -46,6 +50,7 @@ int BNGradCPUKernel::Execute(int task_id) {
   auto *input_scale = in_tensors_.at(2);
   auto *input_mean = in_tensors_.at(3);
   auto *input_var = in_tensors_.at(4);
+  auto bn_param = reinterpret_cast<BNGradParameter *>(op_parameter_);
 
   float *save_mean = reinterpret_cast<float *>(input_mean->MutableData());
   float *save_var = reinterpret_cast<float *>(input_var->MutableData());
@@ -58,26 +63,57 @@ int BNGradCPUKernel::Execute(int task_id) {
   int32_t spatial = input_x->Height() * input_x->Width();
 
   float *workspace_temp = static_cast<float *>(workspace());
-  std::fill(workspace_temp, workspace_temp + workspace_size() / sizeof(*workspace_temp), 0.f);
   float *dxhat_sum = workspace_temp;
-  float *dxhathat_sum = dxhat_sum + channels;
-
+  float *dxhathat_sum = dxhat_sum + thread_num_ * channels;
+  float *dbias_tmp = nullptr;
+  float *dscale_tmp = nullptr;
+  if (thread_num_ > 1) {
+    dbias_tmp = dxhat_sum + (thread_num_ - 1) * channels;
+    dscale_tmp = dbias_tmp + (thread_num_ - 1) * channels;
+  }
   float *x = reinterpret_cast<float *>(input_x->MutableData());
   float *yt = reinterpret_cast<float *>(input_yt->MutableData());
   float *scale = reinterpret_cast<float *>(input_scale->MutableData());
   float *dx = reinterpret_cast<float *>(output_dx->MutableData());
   float *dbias = reinterpret_cast<float *>(output_bias->MutableData());
   float *dscale = reinterpret_cast<float *>(output_scale->MutableData());
-  std::fill(dbias, dbias + channels, 0.f);
-  std::fill(dscale, dscale + channels, 0.f);
-  backwardAll(x, yt, save_mean, save_var, scale, batch * spatial, channels, dxhat_sum, dxhathat_sum, dbias, dscale, dx);
+
+  int total = spatial * batch;
+  int stride = UP_DIV(total, thread_num_);
+  int count = MSMIN(stride, total - stride * task_id);
+  switch (stage_) {
+    case 0:
+      var2Invar(save_var, input_var->ElementsNum(), bn_param->epsilon_);
+      std::fill(workspace_temp, workspace_temp + workspace_size() / sizeof(*workspace_temp), 0.f);
+      std::fill(dbias, dbias + channels, 0.f);
+      std::fill(dscale, dscale + channels, 0.f);
+      if (thread_num_ == 1) {
+        backwardAll(x, yt, save_mean, save_var, scale, count, channels, dxhat_sum, dxhathat_sum, dbias, dscale, dx);
+      }
+      break;
+    case 1: {
+      float *dbias_used = (task_id == 0) ? dbias : dbias_tmp + (task_id - 1) * channels;
+      float *dscale_used = (task_id == 0) ? dscale : dscale_tmp + (task_id - 1) * channels;
+
+      backwardP1(x + task_id * stride, yt + task_id * stride, save_mean, save_var, scale, count, channels,
+                 dxhat_sum + task_id * channels, dxhathat_sum + task_id * channels, dbias_used, dscale_used);
+      break;
+    }
+    case 2:
+      Accumulate(dscale, dbias, dscale_tmp, dbias_tmp, dxhat_sum, dxhathat_sum, channels, thread_num_);
+      break;
+    case 3:
+      backwardP2(x + task_id * stride, yt + task_id * stride, save_mean, save_var, scale, count, channels, dxhat_sum,
+                 dxhathat_sum, dx);
+      break;
+  }
+
   return RET_OK;
 }
 
 int BNGradRun(void *cdata, int task_id) {
   MS_ASSERT(cdata != nullptr);
   auto bn_kernel = reinterpret_cast<BNGradCPUKernel *>(cdata);
-
   auto error_code = bn_kernel->Execute(task_id);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "BNGradRun error task_id[" << task_id << "] error_code[" << error_code << "]";
@@ -87,15 +123,23 @@ int BNGradRun(void *cdata, int task_id) {
 }
 
 int BNGradCPUKernel::Run() {
-  auto *input_var = in_tensors_.at(4);
-  float *save_var = reinterpret_cast<float *>(input_var->MutableData());
-  auto bn_param = reinterpret_cast<BNGradParameter *>(op_parameter_);
-  float eps = bn_param->epsilon_;
-  var2Invar(save_var, input_var->ElementsNum(), eps);
-  int error_code = ParallelLaunch(this->context_->thread_pool_, BNGradRun, this, 1);
-  if (error_code != RET_OK) {
-    MS_LOG(ERROR) << "BN function error error_code[" << error_code << "]";
-    return RET_ERROR;
+  thread_num_ = context_->thread_num_;
+  stage_ = 0;
+  if (thread_num_ == 1) {
+    int error_code = ParallelLaunch(this->context_->thread_pool_, BNGradRun, this, thread_num_);
+    if (error_code != RET_OK) {
+      MS_LOG(ERROR) << "BN function error error_code[" << error_code << "]";
+      return RET_ERROR;
+    }
+  } else {
+    for (stage_ = 0; stage_ < 4; stage_++) {
+      int threads = (stage_ == 0) ? 1 : thread_num_;
+      int error_code = ParallelLaunch(this->context_->thread_pool_, BNGradRun, this, threads);
+      if (error_code != RET_OK) {
+        MS_LOG(ERROR) << "BN function error error_code[" << error_code << "]";
+        return RET_ERROR;
+      }
+    }
   }
   return RET_OK;
 }
