@@ -40,6 +40,8 @@ namespace mindspore {
 namespace somas {
 constexpr auto kGapSize = 512;
 constexpr auto kParallelComputeSizeThreshold = 2000;
+constexpr auto kSmallTensorSizeThreshold = 1 * 1024 * 1024;
+constexpr auto kLargeNetworkTensorNumThreshold = 150 * 1000 * 1000;
 std::map<TensorType, std::string> tensor_type_name_map = {{kCommon, "Common"},
                                                           {kOutputOnly, "OutputOnly"},
                                                           {kWorkspace, "Workspace"},
@@ -78,6 +80,7 @@ bool Somas::InitSomasTensors(const session::KernelGraph *graph) {
   UnReuseNodeProcess(graph);
   GenContiguousList(graph);
   GetNextOutputProcess(graph);
+  LargeNetworkSmallTensorsProcess(graph);
 
   if (tensors_list_.empty()) {
     MS_LOG(INFO) << "No Tensor from graph " << graph->graph_id();
@@ -397,6 +400,23 @@ void Somas::GetNextOutputProcess(const session::KernelGraph *graph) {
     }
   }
   MS_LOG(INFO) << "Special Tensor total size: GetNext Output " << total_size;
+}
+
+void Somas::LargeNetworkSmallTensorsProcess(const session::KernelGraph *graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  if (tensors_list_.size() > kLargeNetworkTensorNumThreshold) {
+    size_t total_small_tensor_size = 0;
+    size_t total_small_tensor_num = 0;
+    for (auto &tensor : tensors_list_) {
+      if (tensor->aligned_size_ < kSmallTensorSizeThreshold) {
+        tensor->lifelong_value_ = kLifeLongGraphAll;
+        total_small_tensor_num++;
+        total_small_tensor_size += tensor->aligned_size_;
+      }
+    }
+    MS_LOG(WARNING) << "Graph tensor num" << tensors_list_.size()
+                    << " Total small tensor num:" << total_small_tensor_num << " size:" << total_small_tensor_size;
+  }
 }
 
 void Somas::IndependentNodeOutputProcess(const session::KernelGraph *graph) {

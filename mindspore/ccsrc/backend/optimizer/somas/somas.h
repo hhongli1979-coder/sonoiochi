@@ -136,6 +136,7 @@ class Somas {
                                    const std::vector<SomasTensorPtr> &all_tensors_list,
                                    const vector<DynamicBitSet> &nodes_dependency,
                                    std::vector<DynamicBitSet> *tensor_relation) const;
+  void LargeNetworkSmallTensorsProcess(const session::KernelGraph *graph);
 };
 
 using SomasPtr = std::shared_ptr<Somas>;
