@@ -36,12 +36,12 @@ class Pack : public PrimitiveC {
   Pack() : PrimitiveC(kNamePack) {}
   ~Pack() = default;
   MS_DECLARE_PARENT(Pack, PrimitiveC);
-  void Init(const int64_t &axis=0);
+  void Init(const int64_t &axis = 0);
   void set_axis(const int64_t &axis);
   int64_t get_axis() const;
 };
 AbstractBasePtr PackInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                           const std::vector<AbstractBasePtr> &input_args);
+                          const std::vector<AbstractBasePtr> &input_args);
 using PrimPackPtr = std::shared_ptr<Pack>;
 }  // namespace cops
 }  // namespace mindspore

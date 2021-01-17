@@ -23,8 +23,9 @@ namespace cops {
 std::vector<int64_t> PoolGrad::_grad_check_vector(std::string arg_name, std::vector<int64_t> arg_val,
                                                   std::string op_name) {
   std::vector<int64_t> ret;
-  std::string error_msg = "For '" + op_name + "'" + " the '" + arg_name + "' should be a vector of one or two or four "
-                                                                          "positive int number, but got error arg_val";
+  std::string error_msg = "For '" + op_name + "'" + " the '" + arg_name +
+                          "' should be a vector of one or two or four "
+                          "positive int number, but got error arg_val";
   switch ((int64_t)arg_val.size()) {
     case 1:
       ret = {1, 1, arg_val[0], arg_val[0]};
@@ -38,15 +39,16 @@ std::vector<int64_t> PoolGrad::_grad_check_vector(std::string arg_name, std::vec
     default:
       MS_LOG(EXCEPTION) << error_msg;
   }
-   for (auto it : arg_val) {
-     if (it <= 0) {
-       MS_LOG(EXCEPTION) << error_msg;
-     }
-   }
-   return ret;
+  for (auto it : arg_val) {
+    if (it <= 0) {
+      MS_LOG(EXCEPTION) << error_msg;
+    }
+  }
+  return ret;
 }
 
-void PoolGrad::Init(const std::vector<int64_t> &kernel_size, const std::vector<int64_t> &strides, const PadMode &pad_mode) {
+void PoolGrad::Init(const std::vector<int64_t> &kernel_size, const std::vector<int64_t> &strides,
+                    const PadMode &pad_mode) {
   this->set_kernel_size(kernel_size);
   this->set_strides(strides);
   this->set_pad_mode(pad_mode);
@@ -59,7 +61,8 @@ void PoolGrad::set_kernel_size(const std::vector<int64_t> &kernel_size) {
 
 void PoolGrad::set_strides(const std::vector<int64_t> &strides) {
   std::vector<int64_t> strides_ = _grad_check_vector(kStrides, strides, this->name());
-  this->AddAttr(kStrides, MakeValue(strides_)); }
+  this->AddAttr(kStrides, MakeValue(strides_));
+}
 
 void PoolGrad::set_pad_mode(const PadMode &pad_mode) {
   int64_t swi = pad_mode;

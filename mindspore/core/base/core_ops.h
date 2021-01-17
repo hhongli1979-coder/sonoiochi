@@ -349,10 +349,8 @@ inline const PrimitivePtr kPrimLinSpace = std::make_shared<Primitive>("LinSpace"
 inline const PrimitivePtr kPrimLogicalNot = std::make_shared<Primitive>("LogicalNot");
 inline const PrimitivePtr kPrimNonMaxSuppression = std::make_shared<Primitive>("NonMaxSuppression");
 inline const PrimitivePtr kPrimSign = std::make_shared<Primitive>("Sign");
-inline const PrimitivePtr kPrimFloorDiv = std::make_shared<Primitive>("FloorDiv");
 inline const PrimitivePtr kPrimFloorMod = std::make_shared<Primitive>("FloorMod");
 inline const PrimitivePtr kPrimWhere = std::make_shared<Primitive>("Where");
-inline const PrimitivePtr kPrimSquaredDifference = std::make_shared<Primitive>("SquaredDifference");
 
 // Statements
 inline const PrimitivePtr kPrimReturn = std::make_shared<Primitive>("return");
@@ -445,7 +443,6 @@ inline const PrimitivePtr kPrimMakeDict = std::make_shared<Primitive>("make_dict
 // Only used in lite
 inline const PrimitivePtr kPrimLeakyRelu = std::make_shared<Primitive>("LeakyRelu");
 inline const PrimitivePtr kPrimConstant = std::make_shared<Primitive>("Constant");
-inline const PrimitivePtr kPrimRange = std::make_shared<Primitive>("Range");
 inline const PrimitivePtr kPrimLocalResponseNormalization = std::make_shared<Primitive>("LocalResponseNormalization");
 inline const PrimitivePtr kPrimFftReal = std::make_shared<Primitive>("FftReal");
 inline const PrimitivePtr kPrimMfcc = std::make_shared<Primitive>("Mfcc");

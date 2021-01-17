@@ -20,7 +20,7 @@
 namespace mindspore {
 namespace cops {
 AbstractBasePtr AvgPoolGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                const std::vector<AbstractBasePtr> &input_args) {
+                                 const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto AvgPoolGrad_prim = primitive->cast<PrimAvgPoolGradPtr>();
   MS_EXCEPTION_IF_NULL(AvgPoolGrad_prim);

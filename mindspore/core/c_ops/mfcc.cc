@@ -27,9 +27,9 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   auto mfcc_prim = primitive->cast<PrimMfccPtr>();
   MS_EXCEPTION_IF_NULL(mfcc_prim);
   auto prim_name = mfcc_prim->name();
-  auto first_input_shape = 
+  auto first_input_shape =
     CheckAndConvertUtils::ConvertShapePtrToShape("first_input_shape", input_args[0]->BuildShape(), prim_name);
-  auto second_input_shape = 
+  auto second_input_shape =
     CheckAndConvertUtils::ConvertShapePtrToShape("second_input_shape", input_args[1]->BuildShape(), prim_name);
   CheckAndConvertUtils::CheckInteger("first input rank", first_input_shape.size(), kEqual, 3, prim_name);
   CheckAndConvertUtils::CheckInteger("second input rank", second_input_shape.size(), kEqual, 1, prim_name);

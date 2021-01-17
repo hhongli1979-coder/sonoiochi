@@ -19,8 +19,8 @@
 
 namespace mindspore {
 namespace cops {
-void MaxPoolGrad::Init(const std::vector<int64_t> &kernel_size, const std::vector<int64_t> &strides, const PadMode &pad_mode,
-                    const Format &data_format) {
+void MaxPoolGrad::Init(const std::vector<int64_t> &kernel_size, const std::vector<int64_t> &strides,
+                       const PadMode &pad_mode, const Format &data_format) {
   this->set_data_format(data_format);
   this->set_kernel_size(kernel_size);
   this->set_strides(strides);
@@ -39,18 +39,19 @@ Format MaxPoolGrad::get_data_format() const {
 
 void MaxPoolGrad::set_kernel_size(const std::vector<int64_t> &kernel_size) {
   std::vector<int64_t> k_size = _grad_check_vector(kSize, kernel_size, this->name());
-  k_size = this->get_data_format() == NCHW ? k_size : std::vector<int64_t>{k_size[0], k_size[2], k_size[3],
-                                                                           k_size[1]};
-  this->AddAttr(kSize, MakeValue(k_size));}
+  k_size = this->get_data_format() == NCHW ? k_size : std::vector<int64_t>{k_size[0], k_size[2], k_size[3], k_size[1]};
+  this->AddAttr(kSize, MakeValue(k_size));
+}
 
 void MaxPoolGrad::set_strides(const std::vector<int64_t> &strides) {
   std::vector<int64_t> stride_ = _grad_check_vector(kStrides, strides, this->name());
-  stride_ = this->get_data_format() == NCHW ? stride_ : std::vector<int64_t>{stride_[0], stride_[2], stride_[3],
-                                                                             stride_[1]};
-  this->AddAttr(kStrides, MakeValue(stride_));}
+  stride_ =
+    this->get_data_format() == NCHW ? stride_ : std::vector<int64_t>{stride_[0], stride_[2], stride_[3], stride_[1]};
+  this->AddAttr(kStrides, MakeValue(stride_));
+}
 
 AbstractBasePtr MaxPoolGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                const std::vector<AbstractBasePtr> &input_args) {
+                                 const std::vector<AbstractBasePtr> &input_args) {
   auto MaxPoolGrad_prim = primitive->cast<PrimMaxPoolGradPtr>();
   MS_EXCEPTION_IF_NULL(MaxPoolGrad_prim);
   auto op_name = MaxPoolGrad_prim->name();

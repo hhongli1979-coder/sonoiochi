@@ -37,7 +37,7 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
     CheckAndConvertUtils::ConvertShapePtrToShape("assist_shape", input_args[1]->BuildShape(), prim_name);
 
   CheckAndConvertUtils::CheckInteger("assist rank", (int64_t)assist_shape.size(), kGreaterEqual, 2, prim_name);
-  CheckAndConvertUtils::Check("x_shape rank", (int64_t)x_shape.size()+1, kLessEqual, "assist rank",
+  CheckAndConvertUtils::Check("x_shape rank", (int64_t)x_shape.size() + 1, kLessEqual, "assist rank",
                               (int64_t)assist_shape.size(), prim_name);
   CheckAndConvertUtils::Check("assist's penultimate dimension", assist_shape[(int64_t)assist_shape.size() - 2], kEqual,
                               "assist's last dimension", assist_shape[(int64_t)assist_shape.size() - 1], prim_name);

@@ -34,7 +34,7 @@ class TestAudioSpectrogram : public UT::Common {
 
 TEST_F(TestAudioSpectrogram, test_cops_audio_spectrogram1) {
   auto audio_spectrogram = std::make_shared<AudioSpectrogram>();
-  audio_spectrogram->Init( 3, 2, false);
+  audio_spectrogram->Init(3, 2, false);
   EXPECT_EQ(audio_spectrogram->get_window_size(), 3);
   EXPECT_EQ(audio_spectrogram->get_stride(), 2);
   EXPECT_EQ(audio_spectrogram->get_mag_square(), false);

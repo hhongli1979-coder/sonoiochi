@@ -30,8 +30,9 @@ constexpr auto kNamePoolGrad = "PoolGrad";
 class PoolGrad : public PrimitiveC {
  public:
   PoolGrad() : PrimitiveC(kNamePoolGrad) { InitIOName({"x_origin", "out_origin", "grad"}, {"output"}); }
-  explicit PoolGrad(const std::string k_name) : PrimitiveC(k_name) { InitIOName({"x_origin", "out_origin", "grad"},
-                                                                                {"output"}); }
+  explicit PoolGrad(const std::string k_name) : PrimitiveC(k_name) {
+    InitIOName({"x_origin", "out_origin", "grad"}, {"output"});
+  }
   ~PoolGrad() = default;
   MS_DECLARE_PARENT(PoolGrad, PrimitiveC);
   virtual void Init(const std::vector<int64_t> &kernel_size = {1}, const std::vector<int64_t> &strides = {1},

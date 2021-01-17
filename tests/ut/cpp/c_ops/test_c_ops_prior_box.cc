@@ -41,11 +41,11 @@ TEST_F(TestPriorBox, test_cops_prior_box1) {
   EXPECT_EQ(prior_box->get_variances(), std::vector<float>{0.1});
   EXPECT_EQ(prior_box->get_image_size_w(), 1);
   EXPECT_EQ(prior_box->get_image_size_h(), 1);
-  EXPECT_EQ((int64_t)(prior_box->get_step_w()-0.1), 0);
-  EXPECT_EQ((int64_t)(prior_box->get_step_h()-0.1), 0);
+  EXPECT_EQ((int64_t)(prior_box->get_step_w() - 0.1), 0);
+  EXPECT_EQ((int64_t)(prior_box->get_step_h() - 0.1), 0);
   EXPECT_EQ(prior_box->get_clip(), false);
   EXPECT_EQ(prior_box->get_flip(), false);
-  EXPECT_EQ((int64_t)(prior_box->get_offset()-0.1), 0);
+  EXPECT_EQ((int64_t)(prior_box->get_offset() - 0.1), 0);
   auto input0 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{1, 1});
   MS_EXCEPTION_IF_NULL(input0);
   auto abstract = prior_box->Infer({input0->ToAbstract()});
