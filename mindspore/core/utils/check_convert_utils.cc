@@ -25,6 +25,139 @@
 #include "ir/dtype.h"
 
 namespace mindspore {
+typedef std::pair<std::map<std::string, int64_t>, std::map<int64_t, std::string>> type_convert_pair;
+
+static std::map<std::string, int64_t> data_format_to_int_map = {
+  {"NCHW", Format::NCHW},
+  {"NHWC", Format::NHWC},
+  {"NHWC4", Format::NHWC4},
+  {"HWKC", Format::HWKC},
+  {"HWCK", Format::HWCK},
+  {"KCHW", Format::KCHW},
+  {"CKHW", Format::CKHW},
+  {"KHWC", Format::KHWC},
+  {"CHWK", Format::CHWK},
+  {"HW", Format::HW},
+  {"HW4", Format::HW4},
+  {"NC", Format::NC},
+  {"NC4", Format::NC4},
+  {"NC4HW4", Format::NC4HW4},
+  {"NUM_OF_FORMAT", Format::NUM_OF_FORMAT},
+};
+
+static std::map<int64_t, std::string> data_format_to_str_map = {
+  {Format::NCHW, "NCHW"},
+  {Format::NHWC, "NHWC"},
+  {Format::NHWC4, "NHWC4"},
+  {Format::HWKC, "HWKC"},
+  {Format::HWCK, "HWCK"},
+  {Format::KCHW, "KCHW"},
+  {Format::CKHW, "CKHW"},
+  {Format::KHWC, "KHWC"},
+  {Format::CHWK, "CHWK"},
+  {Format::HW, "HW"},
+  {Format::HW4, "HW4"},
+  {Format::NC, "NC"},
+  {Format::NC4, "NC4"},
+  {Format::NC4HW4, "NC4HW4"},
+  {Format::NUM_OF_FORMAT, "NUM_OF_FORMAT"},
+};
+
+static std::map<std::string, int64_t> reduction_to_int_map = {
+  {"REDUCTION_SUM", Reduction::REDUCTION_SUM},
+  {"MEAN", Reduction::MEAN},
+  {"NONE", Reduction::NONE},
+};
+
+static std::map<int64_t, std::string> reduction_to_str_map = {
+  {Reduction::REDUCTION_SUM, "REDUCTION_SUM"},
+  {Reduction::MEAN, "MEAN"},
+  {Reduction::NONE, "NONE"},
+};
+
+static std::map<std::string, int64_t> pad_mode_to_int_map = {
+  {"pad", PadMode::PAD},
+  {"same", PadMode::SAME},
+  {"valid", PadMode::VALID},
+};
+
+static std::map<int64_t, std::string> pad_mode_to_str_map = {
+  {PadMode::PAD, "pad"},
+  {PadMode::SAME, "same"},
+  {PadMode::VALID, "valid"},
+};
+
+static std::map<std::string, int64_t> pad_mode_to_int_upper_map = {
+  {"PAD", PadMode::PAD},
+  {"SAME", PadMode::SAME},
+  {"VALID", PadMode::VALID},
+};
+
+static std::map<int64_t, std::string> pad_mode_to_str_upper_map = {
+  {PadMode::PAD, "PAD"},
+  {PadMode::SAME, "SAME"},
+  {PadMode::VALID, "VALID"},
+};
+
+type_convert_pair data_format_converter(data_format_to_int_map, data_format_to_str_map);
+type_convert_pair pad_mode_converter(pad_mode_to_int_map, pad_mode_to_str_map);
+type_convert_pair pad_mode_upper_converter(pad_mode_to_int_map, pad_mode_to_str_map);
+type_convert_pair reduction_converter(reduction_to_int_map, reduction_to_str_map);
+
+static std::map<std::string, type_convert_pair> conv2d_attr_map = {
+{"data_format", data_format_converter},
+{"pad_mode", pad_mode_converter},
+};
+
+static std::map<std::string, type_convert_pair> pooling_attr_map = {
+{"data_format", data_format_converter},
+{"pad_mode", pad_mode_upper_converter},
+};
+
+static std::map<std::string, std::map<std::string, type_convert_pair>> attr_convert_map = {
+  {"Conv2D", conv2d_attr_map},
+  {"Conv2DGradFilter", conv2d_attr_map},
+  {"Conv2DGradInput", conv2d_attr_map},
+  {"DeConv2D", conv2d_attr_map},
+  {"DepthwiseConv2D", conv2d_attr_map},
+  {"Pooling", pooling_attr_map},
+  {"PoolingGrad", pooling_attr_map}, //no data format?
+  {"BatchNorm", {{"data_format", data_format_converter},}},
+  {"BiasAdd", {{"data_format", data_format_converter},}},
+  {"BinaryCrossEntropyGrad", {{"reduction", reduction_converter},}},
+  {"BiasAdd", {{"reduction", reduction_converter},}},
+};
+
+bool CheckAndConvertUtils::ConvertStringImmToInt(const std::string &op_type, const std::string &attr_name,
+                                                 ValuePtr *const converted_value) {
+  if (attr_convert_map.find(op_type) == attr_convert_map.end()) {
+    return true;
+  }
+  auto op_map = attr_convert_map[op_type];
+  if (op_map.find(attr_name) == op_map.end()) {
+    return true;
+  }
+  auto attr_map = op_map[attr_name];
+  std::string real_value = std::dynamic_pointer_cast<StringImm>(*converted_value)->value();
+  *converted_value = MakeValue<int64_t>(attr_map.first[real_value]);
+  return true;
+}
+
+bool CheckAndConvertUtils::ConvertIntImmToString(const std::string &op_type, const std::string &attr_name,
+                                                 ValuePtr *const converted_value) {
+  if (attr_convert_map.find(op_type) == attr_convert_map.end()) {
+    return true;
+  }
+  auto op_map = attr_convert_map[op_type];
+  if (op_map.find(attr_name) == op_map.end()) {
+    return true;
+  }
+  auto attr_map = op_map[attr_name];
+  auto real_value = std::dynamic_pointer_cast<Int64Imm>(*converted_value)->value();
+  *converted_value = MakeValue<std::string>(attr_map.second[real_value]);
+  return true;
+}
+
 bool CheckAndConvertUtils::IsEqualVector(const std::vector<int64_t> &vec_1, const std::vector<int64_t> &vec_2) {
   if (vec_1.size() != vec_2.size()) {
     return false;
