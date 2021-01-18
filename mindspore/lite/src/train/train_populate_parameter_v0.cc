@@ -43,25 +43,46 @@ OpParameter *DefaultPopulateParameter(const void *primitive) {
     return nullptr;
   }
   auto type = prim->value_type();
-  if (type == schema::v0::PrimitiveType_Depend) {
-    param->type_ = schema::PrimitiveType_Depend;
-  } else if (type == schema::v0::PrimitiveType_Assign) {
-    param->type_ = schema::PrimitiveType_Assign;
-  } else if (type == schema::v0::PrimitiveType_AssignAdd) {
-    param->type_ = schema::PrimitiveType_AssignAdd;
-  } else if (type == schema::v0::PrimitiveType_OnesLike) {
-    param->type_ = schema::PrimitiveType_OnesLike;
-  } else if (type == schema::v0::PrimitiveType_UnsortedSegmentSum) {
-    param->type_ = schema::PrimitiveType_UnsortedSegmentSum;
-  } else if (type == schema::v0::PrimitiveType_SigmoidCrossEntropyWithLogits) {
-    param->type_ = schema::PrimitiveType_SigmoidCrossEntropyWithLogits;
-  } else if (type == schema::v0::PrimitiveType_SigmoidCrossEntropyWithLogitsGrad) {
-    param->type_ = schema::PrimitiveType_SigmoidCrossEntropyWithLogitsGrad;
-  } else {
-    MS_LOG(ERROR) << "unsupport type: " << schema::v0::EnumNamePrimitiveType(type);
-    free(param);
-    return nullptr;
+  switch (prim->value_type()) {
+    case schema::v0::PrimitiveType_Depend:
+      param->type_ = schema::PrimitiveType_Depend;
+      break;
+    case schema::v0::PrimitiveType_Assign:
+      param->type_ = schema::PrimitiveType_Assign;
+      break;
+    case schema::v0::PrimitiveType_AssignAdd:
+      param->type_ = schema::PrimitiveType_AssignAdd;
+      break;
+    case schema::v0::PrimitiveType_OnesLike:
+      param->type_ = schema::PrimitiveType_OnesLike;
+      break;
+    case schema::v0::PrimitiveType_UnsortedSegmentSum:
+      param->type_ = schema::PrimitiveType_UnsortedSegmentSum;
+      break;
+    case schema::v0::PrimitiveType_SigmoidCrossEntropyWithLogits:
+      param->type_ = schema::PrimitiveType_SigmoidCrossEntropyWithLogits;
+      break;
+    case schema::v0::PrimitiveType_SigmoidCrossEntropyWithLogitsGrad:
+      param->type_ = schema::PrimitiveType_SigmoidCrossEntropyWithLogitsGrad;
+      break;
+    case schema::v0::PrimitiveType_AddGrad:
+      param->type_ = schema::PrimitiveType_AddGrad;
+      break;
+    case schema::v0::PrimitiveType_SubGrad:
+      param->type_ = schema::PrimitiveType_SubGrad;
+      break;
+    case schema::v0::PrimitiveType_MulGrad:
+      param->type_ = schema::PrimitiveType_MulGrad;
+      break;
+    case schema::v0::PrimitiveType_DivGrad:
+      param->type_ = schema::PrimitiveType_DivGrad;
+      break;
+    default:
+      MS_LOG(ERROR) << "unsupport type: " << schema::v0::EnumNamePrimitiveType(type);
+      free(param);
+      return nullptr;
   }
+
   return param;
 }
 
@@ -543,6 +564,14 @@ OpParameter *PopulateArithmeticGradParameter(const void *primitive) {
 void PopulateTrainV0Parameters() {
   lite::Registry g_applyMomentumV0ParameterRegistry(schema::v0::PrimitiveType_ApplyMomentum,
                                                     PopulateApplyMomentumParameter, mindspore::lite::SCHEMA_V0);
+  lite::Registry g_addGradV0ParameterRegistry(schema::v0::PrimitiveType_AddGrad, DefaultPopulateParameter,
+                                              mindspore::lite::SCHEMA_V0);
+  lite::Registry g_subGradV0ParameterRegistry(schema::v0::PrimitiveType_SubGrad, DefaultPopulateParameter,
+                                              mindspore::lite::SCHEMA_V0);
+  lite::Registry g_mulGradV0ParameterRegistry(schema::v0::PrimitiveType_MulGrad, DefaultPopulateParameter,
+                                              mindspore::lite::SCHEMA_V0);
+  lite::Registry g_divGradV0ParameterRegistry(schema::v0::PrimitiveType_DivGrad, DefaultPopulateParameter,
+                                              mindspore::lite::SCHEMA_V0);
   lite::Registry g_biasGradV0ParameterRegistry(schema::v0::PrimitiveType_BiasGrad, PopulateBiasGradParameter,
                                                mindspore::lite::SCHEMA_V0);
   lite::Registry g_softmaxCrossEntropyV0ParameterRegistry(

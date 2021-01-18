@@ -42,5 +42,6 @@ OpParameter *PopulateLocalResponseNormParameter(const void *prim) {
 
 Registry g_localResponseNormalizationV0ParameterRegistry(schema::v0::PrimitiveType_LocalResponseNormalization,
                                                          PopulateLocalResponseNormParameter, SCHEMA_V0);
+Registry g_lrnV0ParameterRegistry(schema::v0::PrimitiveType_Lrn, PopulateLocalResponseNormParameter, SCHEMA_V0);
 }  // namespace lite
 }  // namespace mindspore
