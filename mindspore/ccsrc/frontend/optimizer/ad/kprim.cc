@@ -107,6 +107,29 @@ MetaFuncGraphPtr KPrim::KMetaFuncGraph(const PrimitivePtr &prim) {
   MS_LOG(EXCEPTION) << "Fail to find bprop function for " << prim->name() << ".";
 }
 
+// Append U or/and IO monad to output of Bprop funcgraph.
+static void AdjustForAutoMonad(const PrimitivePtr &prim, const FuncGraphPtr &bprop_fg) {
+  const auto &output = bprop_fg->output();
+  auto output_cnode = output->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(output_cnode);
+  // output_cnode must has form like (make_tuple, x, y);
+  auto effect_info = GetPrimEffectInfo(prim);
+  auto has_memory_effect = effect_info.memory;
+  auto has_io_effect = effect_info.io;
+  if (has_memory_effect) {
+    MS_LOG(DEBUG) << "Append U monad for Bprop FuncGraph of Primitive " << prim->ToString();
+    auto u = NewValueNode(kUMonad);
+    u->set_abstract(kUMonad->ToAbstract());
+    output_cnode->add_input(u);
+  }
+  if (has_io_effect) {
+    MS_LOG(DEBUG) << "Append IO monad for Bprop FuncGraph of Primitive " << prim->ToString();
+    auto io = NewValueNode(kIOMonad);
+    io->set_abstract(kIOMonad->ToAbstract());
+    output_cnode->add_input(io);
+  }
+}
+
 FuncGraphPtr KPrim::KPrimitive(const CNodePtr &cnode, const ValueNodePtr &value_node,
                                const pipeline::ResourceBasePtr &resources) {
   if (!IsValueNode<Primitive>(value_node)) {
@@ -146,7 +169,7 @@ FuncGraphPtr KPrim::KPrimitive(const CNodePtr &cnode, const ValueNodePtr &value_
       }
     }
   }
-
+  AdjustForAutoMonad(prim, bprop_fg);
   auto expanded_fg = BpropToK(prim, bprop_fg, nullptr, cnode);
   if (expanded_fg == nullptr) {
     MS_LOG(EXCEPTION) << "Failed convert " << prim->name()
@@ -205,10 +228,8 @@ AnfNodePtr KPrim::BuildOutput(const FuncGraphPtr &bprop_fg, const FuncGraphPtr &
   return NewCNode({tuple_add_ops, tuple_env, bprop_fg->output()}, bprop_fg);
 }
 
-void KPrim::TransformArgs(const FuncGraphManagerPtr &mng, const FuncGraphPtr &bprop_fg,
-                          const FuncGraphPtr &current_primal_fg, const FuncGraphPtr &outer,
-                          std::vector<AnfNodePtr> *const transf_args) {
-  MS_EXCEPTION_IF_NULL(mng);
+static void TransformNormalArgs(const FuncGraphManagerPtr &mng, const FuncGraphPtr &bprop_fg, const FuncGraphPtr &outer,
+                                std::vector<AnfNodePtr> *const transf_args) {
   // bprop_fg has been checked in caller
   // transform except the last 2 parameters: out, dout.
   auto bprop_fg_param_size = bprop_fg->parameters().size() - 2;
@@ -222,20 +243,47 @@ void KPrim::TransformArgs(const FuncGraphManagerPtr &mng, const FuncGraphPtr &bp
     (void)mng->Replace(p, transf_p);
     transf_args->push_back(transf_p);
   }
+}
+void KPrim::TransformArgsForPrimitive(const FuncGraphManagerPtr &mng, const FuncGraphPtr &bprop_fg,
+                                      const PrimitivePtr &primitive, const FuncGraphPtr &outer,
+                                      std::vector<AnfNodePtr> *const transf_args) {
+  MS_EXCEPTION_IF_NULL(mng);
+  TransformNormalArgs(mng, bprop_fg, outer, transf_args);
+  // Fprop_fg for Primitive with side effect should append extra U or IO monad parameter.
+  auto effect_info = GetPrimEffectInfo(primitive);
+  auto has_memory_effect = effect_info.memory;
+  auto has_io_effect = effect_info.io;
+  if (has_memory_effect) {
+    MS_LOG(DEBUG) << "Append U monad to Fprop FuncGraph for Primitive " << primitive->ToString();
+    auto transf_p = outer->add_parameter();
+    transf_args->push_back(transf_p);
+  }
+  if (has_io_effect) {
+    MS_LOG(DEBUG) << "Append IO monad to Fprop FuncGraph for Primitive " << primitive->ToString();
+    auto transf_p = outer->add_parameter();
+    transf_args->push_back(transf_p);
+  }
+}
+
+template <typename T>
+void KPrim::TransformArgsForFuncGraph(const FuncGraphManagerPtr &mng, const FuncGraphPtr &bprop_fg,
+                                      const T &current_primal_fg, const FuncGraphPtr &outer,
+                                      std::vector<AnfNodePtr> *const transf_args) {
+  MS_EXCEPTION_IF_NULL(mng);
+  TransformNormalArgs(mng, bprop_fg, outer, transf_args);
+  auto bprop_fg_param_size = bprop_fg->parameters().size() - 2;
   // current_primal_fg may have extra parameters after AutoMonad
-  if (current_primal_fg != nullptr) {
-    const auto &current_primal_fg_params = current_primal_fg->parameters();
-    if (bprop_fg_param_size < current_primal_fg_params.size()) {
-      for (auto i = bprop_fg_param_size; i < current_primal_fg_params.size(); ++i) {
-        auto p = current_primal_fg_params[i];
-        MS_EXCEPTION_IF_NULL(p);
+  const auto &current_primal_fg_params = current_primal_fg->parameters();
+  if (bprop_fg_param_size < current_primal_fg_params.size()) {
+    for (auto i = bprop_fg_param_size; i < current_primal_fg_params.size(); ++i) {
+      auto p = current_primal_fg_params[i];
+      MS_EXCEPTION_IF_NULL(p);
 
-        TraceGuard trace_guard(std::make_shared<TraceGradFprop>(p->debug_info()));
-        auto transf_p = outer->add_parameter();
+      TraceGuard trace_guard(std::make_shared<TraceGradFprop>(p->debug_info()));
+      auto transf_p = outer->add_parameter();
 
-        (void)mng->Replace(p, transf_p);
-        transf_args->push_back(transf_p);
-      }
+      (void)mng->Replace(p, transf_p);
+      transf_args->push_back(transf_p);
     }
   }
 }
