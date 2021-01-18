@@ -84,7 +84,7 @@ bool RemoveUnusedTransposeOpPass::Run(const FuncGraphPtr &func_graph) {
       }
     } else if (CheckPrimitiveType(node, prim::kPrimConv2DFusion)) {
       auto conv_node = node->cast<CNodePtr>();
-      if (CheckPrimitiveType(conv_node->input(kTransposeInput), prim::kPrimTranspose)) {
+      if (!CheckPrimitiveType(conv_node->input(kTransposeInput), prim::kPrimTranspose)) {
         continue;
       }
       auto transpose_cnode = conv_node->input(kTransposeInput)->cast<CNodePtr>();
