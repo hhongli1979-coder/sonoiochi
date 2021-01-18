@@ -17,54 +17,27 @@ include "ops_types.fbs";
 
 namespace mindspore.schema;
 
-table PadFusion {
-    paddings: Vec2D;
-    padding_mode: PaddingMode;
-    constant_value: float;
-}
-
-table Maximum {
-}
-
-table Minimum {
-}
-
-table Flatten {
-}
-table FlattenGrad {
-}
-table Concat {
-    axis: int;
-}
-
-table Softmax {
-    axis: [long];
+table Abs {
 }
 
 table Activation {
     activation_type: ActivationType = 0;
-    alpha: float = 0.2;
-    min_val: float = -1.0;
-    max_val: float = 1.0;
+    alpha: float;
+    min_val: float;
+    max_val: float;
 }
 
 table ActivationGrad {
-    type: ActivationType = 0;
-    alpha: float = 0.2;
+    type: ActivationType;
+    alpha: float;
 }
 
-table Conv2DFusion {
-    format: Format = 0;
-    kernel_size: [long];
-    stride: [long];
-    dilation: [long];
-    pad_mode: PadMode;
-    pad: [long];
-    pad_list: [long];
-    mode: long;
-    group: long;
-    in_channel: long;
-    out_channel: long;
+table Adam {
+    use_locking: bool;
+    use_nesteroy: bool;
+}
+
+table AddFusion {
     activation_type: ActivationType = 0;
 }
 
@@ -79,6 +52,127 @@ table AdderFusion {
     in_channel: long;
     out_channel: long;
     activation_type: ActivationType = 0;
+}
+
+table AddGrad {
+}
+
+table AddN {
+}
+
+table All {
+    keep_dims: long;
+}
+
+table ApplyMomentum {
+    use_nesterov: bool;
+    use_locking: bool;
+    gradient_scale: float;
+}
+
+table ArgMaxFusion {
+    axis: long;
+    top_k: long = 1;
+    keep_dims: bool;
+    out_max_value: bool;
+}
+
+table ArgMinFusion {
+    axis: long;
+    top_k: long;
+    keep_dims: bool;
+    out_max_value: bool;
+}
+
+table Asin {
+}
+
+table Assert {
+    summarize: long;
+}
+
+table Assign {
+}
+
+table AssignAdd {
+}
+
+table Atan {
+}
+
+table AudioSpectrogram {
+    window_size: long;
+    stride: long;
+    mag_square: bool;
+}
+
+table AvgPoolFusion {
+    kernel_size: [long];
+    strides: [long];
+    pad: [long];
+    pad_mode: PadMode;
+    round_mode: RoundMode;
+    format: Format;
+    global: bool;
+    activation_type: ActivationType = 0;
+}
+
+table BatchNorm {
+    epsilon: float;
+    format: Format;
+    is_training: bool;
+}
+
+table BatchToSpace {
+    block_size: [long];
+    crops: Vec2D;
+}
+
+table BatchToSpaceND {
+    block_shape: [long];
+    crops: Vec2D;
+}
+
+table BiasAdd {
+    format: Format;
+}
+
+table BinaryCrossEntropy {
+    reduction: Reduction;
+}
+
+table BinaryCrossEntropyGrad {
+    reduction: Reduction = 1;
+}
+
+table BiasGrad {
+}
+
+table BNGrad {
+    eps: float;
+}
+
+table BroadcastTo {
+    shape: [long];
+}
+
+table Cast {
+}
+
+table Ceil {
+}
+
+table Clip {
+    max: float;
+    min: float;
+}
+
+table Concat {
+    axis: long;
+}
+
+table ControlDepend {
+    depend_mode: long;
 }
 
 table Conv2DBackpropFilterFusion {
@@ -110,122 +204,18 @@ table Conv2DBackpropInputFusion {
     activation_type: ActivationType = 0;
 }
 
-table FusedBatchNorm {
-    epsilon: float = 0.00001;   // eg. epsilon=0.001
-    momentum: float = 0.9;
-    mode: long;
-}
-
-table BatchNorm {
-    epsilon: float = 0.00001;   // eg. epsilon=0.001
-    format: Format;
-    is_training: bool;
-}
-
-table BiasGrad {
-}
-
-table SoftmaxCrossEntropy {
-}
-
-table SoftmaxCrossEntropyWithLogits {
-}
-
-table SparseSoftmaxCrossEntropy {
-    grad: bool;
-}
-
-table PoolingGrad {
+table Conv2DFusion {
     format: Format = 0;
-    pool_mode: PoolMode;
-    global: bool = false;
-    window: [long];
+    kernel_size: [long];
     stride: [long];
+    dilation: [long];
     pad_mode: PadMode;
+    pad: [long];
     pad_list: [long];
-    round_mode: RoundMode;
-}
-table Shape {
-}
-
-table ConstantOfShape{
-    data_type: long;
-    value: [float];
-}
-
-table FakeQuantWithMinMaxVars {
-    num_bits: long;
-    narrow_range: bool;
-}
-
-table FakeQuantWithMinMaxVarsPerChannel {
-    num_bits: long;
-    narrow_range: bool;
-}
-
-table BiasAdd {
-    format: Format;
-}
-
-table ROIPooling {
-    pooled_h: long;
-    pooled_w: long;
-    scale: float;
-}
-
-table AvgPoolFusion {
-    kernel_size: [long];
-    strides: [long];
-    pad: [long];
-    pad_mode: PadMode;
-    round_mode: RoundMode;
-    format: Format;
-    global: bool;
-    activation_type: ActivationType;
-}
-
-table MaxPoolFusion {
-    kernel_size: [long];
-    strides: [long];
-    pad: [long];
-    pad_mode: PadMode;
-    round_mode: RoundMode;
-    format: Format;
-    global: bool;
-    activation_type: ActivationType;
-}
-
-table Resize {
-    format: Format = 0;
-    method: ResizeMethod;
-    new_height: long;
-    new_width: long;
-    preserve_aspect_ratio: bool = false;
-    coordinate_transform_mode: CoordinateTransformMode;
-    cubic_coeff: float;
-    exclude_outside: long;
-    extrapolation_value: float;
-    nearest_mode: NearestMode;
-}
-
-table DetectionPostProcess {
-    format: Format = 0;
-    input_size: long;
-    scale: [float];
-    nms_iou_threshold: float;
-    nms_score_threshold: float;
-    max_detections: float;
-    detections_per_class: float;
-    max_classes_per_detection: float;
-    num_classes: long;
-    use_regular_nms: bool;
-    out_quantized: bool;
-}
-
-table FullConnection {
-    has_bias: bool;
-    use_axis: bool;
-    axis: long;
+    mode: long;
+    group: long;
+    in_channel: long;
+    out_channel: long;
     activation_type: ActivationType = 0;
 }
 
@@ -244,6 +234,313 @@ table Conv2dTransposeFusion {
     activation_type: ActivationType = 0;
 }
 
+table Cos {
+}
+
+table Constant {
+}
+
+table ConstantOfShape {
+    data_type: long;
+    value: [float];
+}
+
+table Crop {
+    axis: long;
+    offsets: [long];
+}
+
+table CustomExtractFeatures {
+}
+
+table CustomNormalize {
+}
+
+table CustomPredict {
+    output_num: long;
+    weight_threshold: float;
+}
+
+table Depend {
+}
+
+table DepthToSpace {
+    block_size: long;
+    format: Format = 0;
+}
+
+table DetectionPostProcess {
+    format: Format = 0;
+    input_size: long;
+    scale: [float];
+    nms_iou_threshold: float;
+    nms_score_threshold: float;
+    max_detections: long;
+    detections_per_class: long;
+    max_classes_per_detection: long;
+    num_classes: long;
+    use_regular_nms: bool;
+    out_quantized: bool;
+}
+
+table DivFusion {
+    activation_type: ActivationType = 0;
+}
+
+table DivGrad {
+}
+
+table Dropout {
+    ratio: float = 0.5;
+}
+
+table DropoutGrad {
+    ratio: float;
+}
+
+table Elu {
+    alpha: float;
+}
+
+table Eltwise {
+    mode: EltwiseMode;
+}
+
+table Equal {
+}
+
+table EmbeddingLookupFusion {
+    max_norm: float;
+}
+
+table ExpFusion {
+    base: float;
+    scale: float;
+    shift: float;
+}
+
+table ExpandDims {
+}
+
+table FakeQuantWithMinMaxVars {
+    num_bits: long;
+    narrow_range: bool;
+}
+
+table FakeQuantWithMinMaxVarsPerChannel {
+    num_bits: long;
+    narrow_range: bool;
+}
+
+table FftReal {
+}
+
+table FftImag {
+}
+
+table Flatten {
+}
+
+table FlattenGrad {
+}
+
+table Floor {
+}
+
+table FloorDiv {
+}
+
+table FloorMod {
+}
+
+table Fill {
+}
+
+table FullConnection {
+    has_bias: bool;
+    use_axis: bool;
+    axis: long;
+    activation_type: ActivationType = 0;
+}
+
+table FusedBatchNorm {
+    epsilon: float = 0.0001;
+    momentum: float = 0.9;
+    mode: long;
+}
+
+table Gather {
+}
+
+table GatherNd {
+}
+
+table Greater {
+}
+
+table GreaterEqual {
+}
+
+table HashtableLookup {
+}
+
+table Identity {
+}
+
+table InstanceNorm {
+    epsilon: float;
+}
+
+table LayerNormFusion {
+    begin_norm_axis: long;
+    epsilon: float = 0.00001;
+    elementwise_affine: bool;
+    begin_params_axis: long;
+}
+
+table LeakyRelu {
+    negative_slope: float;
+}
+
+table Less {
+}
+
+table LessEqual {
+}
+
+table Log {
+}
+
+table LogGrad {
+}
+
+table LogicalAnd {
+}
+
+table LogicalNot {
+}
+
+table LogicalOr {
+}
+
+table LogicalXor {
+}
+
+table LpNormalization {
+    axis: long;
+    p: long;
+}
+
+table Lrn {
+    depth_radius: long;
+    bias: float;
+    alpha: float;
+    beta: float;
+    norm_region: string;
+}
+
+table LshProjection {
+    type: LshProjectionType;
+}
+
+table LSTM {
+    bidirectional: bool;
+    has_bias: bool;
+    input_size: long;
+    hidden_size: long;
+    num_layers: long;
+    num_directions: long;
+    dropout: float;
+}
+
+table L2NormalizeFusion {
+    axis: [long];
+    epsilon: float;
+    activation_type: ActivationType = 0;
+}
+
+table MatMul {
+    transpose_a: bool = false;
+    transpose_b: bool = false;
+}
+
+table Maximum {
+}
+
+table MaximumGrad {
+    grad_x: bool;
+    grad_y: bool;
+}
+
+table MaxPoolFusion {
+    kernel_size: [long];
+    strides: [long];
+    pad: [long];
+    pad_mode: PadMode;
+    round_mode: RoundMode;
+    format: Format;
+    global: bool;
+    activation_type: ActivationType = 0;
+}
+
+table Merge {
+}
+
+table Mfcc {
+    freq_upper_limit: float;
+    freq_lower_limit: float;
+    filter_bank_channel_num: long;
+    dct_coeff_num: long;
+}
+
+table Minimum {
+}
+
+table MinimumGrad {
+    grad_x: bool;
+    grad_y: bool;
+}
+
+table Mod {
+}
+
+table MulFusion {
+    activation_type: ActivationType = 0;
+}
+
+table MulGrad {
+}
+
+table Neg {
+}
+
+table NegGrad {
+}
+
+table NotEqual {
+}
+
+table NonMaxSuppression {
+    center_point_box: long;
+}
+
+table OneHot {
+    axis: long;
+}
+
+table OnesLike {
+}
+
+table PadFusion {
+    paddings: Vec2D;
+    padding_mode: PaddingMode;
+    constant_value: float;
+}
+
+table PartialFusion {
+    sub_graph_index: long;
+}
+
 table DeConv2DGradFilter {
     in_channel: long;
     out_channel: long;
@@ -255,126 +552,18 @@ table DeConv2DGradFilter {
     group: long;
     format: Format;
     activation_type: ActivationType;
-    has_bias: bool;  // DEPRECATED
+    has_bias: bool;
 }
 
-table BNGrad {
-    eps: float;
-}
-
-table ScaleFusion {
-    axis: long;
-    activation_type: ActivationType = 0;
-}
-
-table Eltwise {
-    mode: EltwiseMode;
-}
-
-table AddFusion {
-    activation_type: ActivationType = 0;
-}
-
-table SubFusion {
-    activation_type: ActivationType = 0;
-}
-
-table MulFusion {
-    activation_type: ActivationType = 0;
-}
-
-table DivFusion {
-    activation_type: ActivationType = 0;
-}
-
-table AddGrad {
-}
-
-table SubGrad {
-}
-
-table MulGrad {
-}
-
-table DivGrad {
-}
-table RealDiv {
-}
-
-table Rsqrt {
-}
-
-table Equal {
-}
-
-table Less {
-}
-
-table Greater {
-}
-
-table NotEqual {
-}
-
-table LessEqual {
-}
-
-table GreaterEqual {
-}
-
-table SliceFusion {
-    axes: [long];
-}
-
-table Floor {
-}
-
-table Abs {
-}
-
-table Neg {
-}
-
-table NegGrad {
-}
-
-table ExpFusion {
-    base : float = -1.0;
-    scale : float = 1.0;
-    shift : float = 0.0;
-}
-
-table Cos {
-}
-
-table Sin {
-}
-
-table Sqrt {
-}
-
-table Square {
-}
-
-table Ceil {
-}
-
-table Log {
-}
-
-table LogGrad {
-}
-
-table Tan {
-}
-
-table Atan {
-}
-
-table Asin {
-}
-
-table Reshape {
+table PoolingGrad {
+    format: Format = 0;
+    pool_mode: PoolMode;
+    global: bool;
+    window: [long];
+    stride: [long];
+    pad_mode: PadMode;
+    pad_list: [long];
+    round_mode: RoundMode;
 }
 
 table Power {
@@ -382,290 +571,11 @@ table Power {
     scale: float;
     shift: float;
 }
+
 table PowerGrad {
     power: float;
     scale: float;
     shift: float;
-}
-
-table ArgMaxFusion {
-    axis: int;
-    top_k: int = 1;
-    keep_dims: bool;
-    out_max_value: bool;
-}
-
-table ArgMinFusion {
-    axis: int;
-    top_k: int = 1;
-    keep_dims: bool;
-    out_max_value: bool;
-}
-
-table MatMul {
-    transpose_a : bool = false;
-    transpose_b : bool = false;
-}
-
-table PReLUFusion {
-    channel_shared : bool = false;
-    slope: [float];
-}
-
-table LeakyRelu {
-    negative_slope: float;
-}
-
-table StridedSlice {
-    begin_mask: long;
-    end_mask: long;
-    ellipsis_mask: long;
-    new_axis_mask: long;
-    shrink_axis_mask: long;
-}
-
-table Stack {
-    axis: [long];
-}
-
-table Range {
-    d_type: long;
-    start: long;
-    limit: long;
-    delta: long = 1;
-}
-
-table ExpandDims {
-}
-
-table TileFusion {
-    dims: [long];
-}
-
-table Cast {
-}
-
-table QuantDTypeCast {
-    src_t: long;
-    dst_t: long;
-}
-
-table Split {
-    output_num: long;
-    size_splits: [long];
-    axis: long;
-}
-
-table Crop {
-    axis : long;
-    offsets : [long];
-}
-
-table Clip {
-    max: float;
-    min: float;
-}
-
-table Constant {
-}
-
-
-table Elu {
-    alpha: float = 1.0;
-}
-
-table BroadcastTo {
-    shape: [long];
-}
-
-table Lrn {
-    depth_radius: long;
-    bias: float;
-    alpha: float;
-    beta: float;
-    norm_region: string;
-}
-
-table ReduceFusion {
-    keep_dims: bool;
-    mode: ReduceMode;
-    reduce_to_end: bool = false;
-    coeff: float = 1.0;
-}
-
-table Transpose {
-}
-
-table Squeeze {
-    axis: [long];
-}
-
-table Unsqueeze {
-    axis: [long];
-}
-
-table Dropout {
-    ratio : float = 0.5;
-}
-
-table ZerosLike {
-}
-
-table TopKFusion {
-    sorted : bool = true;
-    axis: long;
-    largest: long;
-}
-
-table SpaceToDepth {
-    block_size: long;
-    format: Format;
-}
-
-table SpaceToBatch {
-    block_size : [long];
-    paddings : Vec2D;
-}
-
-table SparseToDense {
-}
-
-table ReverseSequence {
-    seq_dim: long;
-    batch_dim: long;
-}
-
-table Rank {
-}
-
-
-table Gather {
-}
-
-table GatherNd {
-}
-
-table Fill {
-}
-
-table DepthToSpace {
-    block_size: long;
-    format: Format = 0;
-}
-
-table BatchToSpace {
-    block_size: [long];
-    crops: Vec2D;
-}
-
-table BatchToSpaceND {
-    block_shape: [long];
-    crops: Vec2D;
-}
-
-table AddN {
-}
-
-table EmbeddingLookupFusion {
-    max_norm: float = 0.0;
-}
-
-table FloorDiv {
-}
-
-table FloorMod {
-}
-
-table Mod {
-}
-
-table L2NormalizeFusion {
-    axis: [long];
-    epsilon: float;
-    activation_type: ActivationType = 0;
-}
-
-table LogicalAnd {
-}
-
-table LogicalOr {
-}
-
-table LogicalXor {
-}
-
-table LogicalNot {
-}
-
-table Select {
-}
-
-table ReverseV2 {
-    axis: [long];
-}
-
-table Round {
-}
-
-table ScatterNd {
-}
-
-table Unique {
-}
-
-table Unpack {
-    axis: long;
-}
-
-table FakeQuantWithMinMaxPerChannel {
-}
-
-table SquaredDifference {
-}
-
-table ApplyMomentum {
-    use_nesterov: bool;
-    use_locking: bool;
-    gradient_scale: float;
-}
-
-table SGD {
-    nesterov: bool;
-    dampening: float;
-    weight_decay: float;
-}
-
-// table Adam {
-//     useNesterov: bool;
-// }
-
-table Adam {
-    use_locking: bool;
-    use_nesteroy: bool;
-}
-
-table Assign {
-}
-
-table AssignAdd {
-}
-
-table Where{
-    condition: [bool];
-}
-
-table OneHot {
-    axis: int;
-}
-
-table LSTM {
-    bidirectional: bool = false;
-    has_bias: bool;
-    input_size: long;
-    hidden_size: long;
-    num_layers: long;
-    num_directions: long;
-    dropout: float;
 }
 
 table PriorBox {
@@ -677,9 +587,141 @@ table PriorBox {
     image_size_h: long;
     step_w: float;
     step_h: float;
-    clip: bool = true;
-    flip: bool = true;
+    clip: bool;
+    flip: bool;
     offset: float;
+}
+
+table PReLUFusion {
+    channel_shared: bool;
+}
+
+table Rank {
+}
+
+table Range {
+    d_type: long;
+    start: long;
+    limit: long;
+    delta: long = 1;
+}
+
+table Reciprocal {
+}
+
+table RealDiv {
+}
+
+table ReduceFusion {
+    keep_dims: bool;
+    mode: ReduceMode;
+    reduce_to_end: bool;
+    coeff: float;
+}
+
+table Reshape {
+}
+
+table Resize {
+    format: Format = 0;
+    method: ResizeMethod;
+    new_height: long;
+    new_width: long;
+    preserve_aspect_ratio: bool = false;
+    coordinate_transform_mode: CoordinateTransformMode;
+    cubic_coeff: float;
+    exclude_outside: long;
+    extrapolation_value: float;
+    nearest_mode: NearestMode;
+}
+
+table ReverseSequence {
+    seq_dim: long;
+    batch_dim: long;
+}
+
+table ReverseV2 {
+    axis: [long];
+}
+
+table Rfft {
+    fft_length: long;
+}
+
+table ROIPooling {
+    pooled_h: long;
+    pooled_w: long;
+    scale: float;
+}
+
+table Round {
+}
+
+table Rsqrt {
+}
+
+table QuantDTypeCast {
+    src_t: long;
+    dst_t: long;
+}
+
+table ScaleFusion {
+    axis: long;
+    activation_type: ActivationType = 0;
+}
+
+table ScatterNd {
+}
+
+table Select {
+}
+
+table SGD {
+    nesterov: bool;
+    dampening: float;
+    weight_decay: float;
+}
+
+table Shape {
+}
+
+table SigmoidCrossEntropyWithLogits {
+}
+
+table SigmoidCrossEntropyWithLogitsGrad {
+}
+
+table Sin {
+}
+
+table SkipGram {
+    include_all_grams: bool;
+    max_skip_size: long;
+    ngram_size: long;
+}
+
+table SliceFusion {
+    axes: [long];
+}
+
+table SmoothL1Loss {
+    beta: float;
+}
+
+table SmoothL1LossGrad {
+    beta: float;
+}
+
+table Softmax {
+    axis: [long];
+}
+
+table SoftmaxCrossEntropyWithLogits {
+}
+
+table SpaceToBatch {
+    block_size: [long];
+    paddings: Vec2D;
 }
 
 table SpaceToBatchND {
@@ -687,105 +729,110 @@ table SpaceToBatchND {
     paddings: Vec2D;
 }
 
-table Depend {
+table SpaceToDepth {
+    block_size: long;
+    format: Format;
 }
 
-table ControlDepend {
-    depend_mode: long;
+table SparseSoftmaxCrossEntropy {
+    grad: bool;
 }
 
-table Custom {
-    custom : [ubyte];
+table SparseToDense {
 }
 
-
-table BlackBox {
-    id : string;
-    size : int;
-    address : [ubyte];
+table Split {
+    output_num: long;
+    size_splits: [long];
+    axis: long;
 }
 
-table LshProjection {
-    type : LshProjectionType;
+table Sqrt {
 }
 
-table HashtableLookup {
+table Squeeze {
+    axis: [long];
 }
 
-table SkipGram {
-    include_all_grams : bool;
-    max_skip_size : long;
-    ngram_size : long;
+table Square {
 }
 
-table CustomPredict {
-    output_num : long;
-    weight_threshold : float;
+table SquaredDifference {
 }
 
-table CustomNormalize {
+table Stack {
+    axis: [long];
 }
 
-table CustomExtractFeatures {
+table StridedSlice {
+    begin_mask: long;
+    end_mask: long;
+    ellipsis_mask: long;
+    new_axis_mask: long;
+    shrink_axis_mask: long;
 }
 
-table AudioSpectrogram {
-    window_size: long;
-    stride: long;
-    mag_square: bool;
+table SubFusion {
+    activation_type: ActivationType = 0;
 }
 
-table Mfcc {
-    freq_upper_limit: float;
-    freq_lower_limit: float;
-    filter_bank_channel_num: long;
-    dct_coeff_num: long;
+table SubGrad {
 }
 
-table Rfft {
-    fft_length : long;
+table Switch {
 }
 
-table FftReal {
+table Tan {
 }
 
-table FftImag {
+table TensorListFromTensor {
+    element_dtype: long;
+    shape_type: long;
 }
 
-table DropoutGrad {
-    ratio : float = 0.5;
+table TensorListGetItem {
+    element_dtype: long;
 }
 
-table MaximumGrad {
-    grad_x: bool;
-    grad_y: bool;
+table TensorListReserve {
+    element_dtype: long;
+    shape_type: long;
 }
 
-table MinimumGrad {
-    grad_x: bool;
-    grad_y: bool;
+table TensorListSetItem {
+    element_dtype: long;
 }
 
-table NonMaxSuppression {
-    center_point_box : long = 0;
+table TensorListStack {
+    num_elements: long;
+    element_dtype: long;
 }
 
-table InstanceNorm {
-    epsilon : float = 0.00001;
+table TileFusion {
+    dims: [long];
 }
 
-table Loop {
-    subGraphIndex : int;
+table TopKFusion {
+    sorted: bool = true;
+    axis: long;
+    largest: long;
 }
 
-table Identity {
+table Transpose {
 }
 
-table LayerNormFusion {
-    begin_norm_axis: long;
-    epsilon : float = 0.00001;
-    elementwise_affine : bool;
-    begin_params_axis: long;
+table Unique {
+}
+
+table Unpack {
+    axis: long = 0;
+}
+
+table UnsortedSegmentSum {
+}
+
+table Unsqueeze {
+    axis: [long];
 }
 
 table While {
@@ -793,86 +840,10 @@ table While {
     body_subgraph_index: long;
 }
 
-table UnsortedSegmentSum {
+table Where {
+    condition: [bool];
 }
 
-table OnesLike {
-
+table ZerosLike {
 }
 
-table BinaryCrossEntropy {
-  reduction : Reduction = 1;
-}
-
-table BinaryCrossEntropyGrad {
-  reduction : Reduction = 1;
-}
-
-table LpNormalization {
-    axis : int;
-    p : int;
-}
-
-table Switch {
-}
-
-table PartialFusion {
-    sub_graph_index: long;
-}
-
-table TensorListFromTensor {
-   element_dtype : long;
-   shape_type : long;
-}
-
-table TensorListStack {
-    num_elements : long;
-    element_dtype : long;
-}
-
-table TensorListGetItem {
-    element_dtype : long;
-}
-
-table TensorListSetItem {
-    element_dtype : long;
-}
-
-table TensorListReserve {
-   element_dtype : long;
-   shape_type : long;
-}
-
-table All {
-    keep_dims : long;
-}
-
-table Assert {
-    summarize : long;
-}
-
-table SmoothL1Loss {
-    beta : float;
-}
-
-table SmoothL1LossGrad {
-    beta : float;
-}
-
-table SigmoidCrossEntropyWithLogits {
-    beta : float;
-}
-//table SigmoidCrossEntropyWithLogits {
-//}
-
-table SigmoidCrossEntropyWithLogitsGrad {
-    beta : float;
-}
-//table SigmoidCrossEntropyWithLogitsGrad {
-//}
-
-table Reciprocal {
-}
-
-table Merge {
-}
