@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2020 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -61,6 +61,7 @@
 #include "debug/anf_ir_dump.h"
 #include "debug/dump_proto.h"
 #include "toolchain/adx_datadump_server.h"
+#include "debug/rdr/running_data_recorder.h"
 #if ENABLE_CPU && ENABLE_D
 #include "ps/util.h"
 #include "ps/ps_cache/ps_cache_manager.h"
@@ -1121,6 +1122,9 @@ void AscendSession::Execute(const std::shared_ptr<KernelGraph> &kernel_graph, bo
   bool ret_ok = runtime_instance->Run(kernel_graph.get(), is_task_sink);
   Dump(kernel_graph);
   if (!ret_ok) {
+#ifdef ENABLE_DUMP_IR
+  mindspore::RDR::Export();
+#endif
     MS_LOG(EXCEPTION) << "run task error!";
   }
   MS_LOG(INFO) << "Finish!";
@@ -1252,6 +1256,11 @@ void AscendSession::MergeGraphExecOrder() {
   MS_EXCEPTION_IF_NULL(final_graph);
   DumpGraphExeOrder(final_exec_order);
   final_graph->set_execution_order(final_exec_order);
+#ifdef ENABLE_DUMP_IR
+  SubModuleId module = SubModuleId::SM_SESSION;
+  std::string tag = "final_exec_order";
+  mindspore::RDR::RecordGraphExecOrder(module, tag, std::move(final_exec_order));
+#endif
 }
 
 const std::vector<GraphId> &AscendSession::GetGraphOrder(GraphId final_graph_id) const {
