@@ -29,7 +29,7 @@ OpParameter *PopulatePowerParameter(const void *prim) {
   auto primitive = static_cast<const schema::Primitive *>(prim);
   power_param->op_parameter_.type_ = primitive->value_type();
   auto power_prim = primitive->value_as_Power();
-  power_param->power_ = power_prim->power();
+  power_param->power_ = 1.0f;  // default 1.0
   power_param->scale_ = power_prim->scale();
   power_param->shift_ = power_prim->shift();
   return reinterpret_cast<OpParameter *>(power_param);
