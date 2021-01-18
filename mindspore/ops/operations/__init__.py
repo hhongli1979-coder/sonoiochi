@@ -18,6 +18,7 @@ Primitive operator classes.
 
 A collection of operators to build neural networks or to compute functions.
 """
+from mindspore.ops import _constants as C
 
 from .image_ops import (CropAndResize)
 from .array_ops import (Argmax, Argmin, Cast, Concat, Pack, Unpack,
@@ -101,7 +102,7 @@ __all__ = [
     'Sort',
     'EditDistance',
     'CropAndResize',
-    'TensorAdd',
+    C.kTensorAdd,
     'Argmax',
     'Argmin',
     'ArgMaxWithValue',

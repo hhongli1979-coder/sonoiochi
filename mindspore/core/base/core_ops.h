@@ -25,6 +25,7 @@
 
 namespace mindspore {
 namespace prim {
+constexpr auto kTensorAdd = "TensorAdd"
 // Here list all primitives used in backend or some special primitives used by core.
 // Arithmetic
 inline const PrimitivePtr kPrimScalarAdd = std::make_shared<Primitive>("scalar_add");

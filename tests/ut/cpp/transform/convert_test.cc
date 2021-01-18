@@ -32,6 +32,7 @@
 #include "transform/graph_ir/convert.h"
 #include "securec/include/securec.h"
 #include "utils/utils.h"
+#include "base/core_ops.h"
 using std::cout;
 using std::endl;
 using std::string;
@@ -680,7 +681,7 @@ TEST_F(TestConvert, TestNPUClearFloatStatusOps) {
 #endif
 
 TEST_F(TestConvert, TestAddOps) {
-  auto prim = std::make_shared<Primitive>("TensorAdd");
+  auto prim = std::make_shared<Primitive>(prim::kTensorAdd);
   auto func_graph = MakeFuncGraph(prim, 2);
   ASSERT_TRUE(nullptr != func_graph);
 

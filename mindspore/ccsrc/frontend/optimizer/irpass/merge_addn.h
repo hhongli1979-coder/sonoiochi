@@ -16,6 +16,7 @@
 
 #ifndef MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_IRPASS_MERGE_ADDN_H_
 #define MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_IRPASS_MERGE_ADDN_H_
+#include "base/core_ops.h"
 
 #include <vector>
 #include <algorithm>
@@ -25,6 +26,7 @@
 #include "frontend/optimizer/optimizer.h"
 #include "frontend/optimizer/anf_visitor.h"
 #include "frontend/operator/ops.h"
+#include "base/core_ops.h"
 
 namespace mindspore {
 namespace opt {
@@ -272,7 +274,7 @@ class AddNEliminater : public AnfVisitor {
       if (tuple_inputs.size() == 3) {
         // case2: inputs size = 2, -> TensorAdd(Tensor, Tensor)
         MS_LOG(DEBUG) << "Replace AddN with two inputs with TensorAdd. " << cnode->DebugString(2);
-        ValuePtr prim_tensoradd = prim::GetPythonOps("TensorAdd", "mindspore.ops.operations");
+        ValuePtr prim_tensoradd = prim::GetPythonOps(prim::kTensorAdd, "mindspore.ops.operations");
         std::vector<AnfNodePtr> new_xs{func_graph->NewCNode({NewValueNode(prim_tensoradd)}), tuple_inputs[1],
                                        tuple_inputs[2]};
         mng->Replace(node, func_graph->NewCNode(new_xs));
@@ -299,7 +301,7 @@ class AddNEliminater : public AnfVisitor {
         ValuePtr prim_addn = prim::GetPythonOps("AddN", "mindspore.ops.operations");
         auto new_addn = func_graph->NewCNode(
           {func_graph->NewCNode({NewValueNode(prim_addn)}), func_graph->NewCNode(make_tuple_new_xs)});
-        ValuePtr prim_tensoradd = prim::GetPythonOps("TensorAdd", "mindspore.ops.operations");
+        ValuePtr prim_tensoradd = prim::GetPythonOps(prim::kTensorAdd, "mindspore.ops.operations");
         auto new_add =
           func_graph->NewCNode({func_graph->NewCNode({NewValueNode(prim_tensoradd)}), *first_valuenode, new_addn});
         (void)mng->Replace(node, new_add);

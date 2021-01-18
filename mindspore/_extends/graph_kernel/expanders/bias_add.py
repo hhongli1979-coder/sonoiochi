@@ -14,6 +14,7 @@
 # ===========================================================================
 """generate json desc for bias_add"""
 from mindspore._extends.graph_kernel.model import model_builder as builder
+from mindspore.ops import _constants as C
 
 
 def expand_biasadd(expand_info):
@@ -36,24 +37,24 @@ def expand_biasadd(expand_info):
                 'ExpandDims', [input_y], attrs={'axis': 1})
             input_y_expand = graph_builder.emit(
                 'ExpandDims', [input_y_expand], attrs={'axis': 2})
-            result = graph_builder.emit('TensorAdd', [input_x, input_y_expand])
+            result = graph_builder.emit(C.kTensorAdd, [input_x, input_y_expand])
         elif input_x.data_format == "DefaultFormat":
             if len(input_x.shape) == 2:
-                result = graph_builder.emit('TensorAdd', [input_x, input_y])
+                result = graph_builder.emit(C.kTensorAdd, [input_x, input_y])
             elif len(input_x.shape) == 3:
                 input_y_expand = graph_builder.emit(
                     'ExpandDims', [input_y], attrs={'axis': 1})
                 result = graph_builder.emit(
-                    'TensorAdd', [input_x, input_y_expand])
+                    C.kTensorAdd, [input_x, input_y_expand])
             else:
                 input_y_expand = graph_builder.emit(
                     'ExpandDims', [input_y], attrs={'axis': 1})
                 input_y_expand = graph_builder.emit(
                     'ExpandDims', [input_y_expand], attrs={'axis': 2})
                 result = graph_builder.emit(
-                    'TensorAdd', [input_x, input_y_expand])
+                    C.kTensorAdd, [input_x, input_y_expand])
         else:
-            result = graph_builder.emit('TensorAdd', [input_x, input_y])
+            result = graph_builder.emit(C.kTensorAdd, [input_x, input_y])
 
         # set graph output.
         graph_scope.set_output(result)

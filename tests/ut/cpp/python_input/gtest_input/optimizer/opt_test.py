@@ -19,6 +19,7 @@ from mindspore import Tensor
 from mindspore.ops import Primitive
 from mindspore.ops import operations as P
 from mindspore.ops.operations import _grad_ops as G
+from mindspore.ops import _core_ops as C 
 
 # pylint: disable=unused-variable
 
@@ -920,7 +921,7 @@ def test_convert_switch_ops(tag):
     fns = FnDict()
     ge_switch = Primitive('GeSwitch')
     merge = Primitive('Merge')
-    add = Primitive('TensorAdd')
+    add = Primitive(c.kTensorAdd)
     neg = Primitive('Neg')
     tuple_getitem = Primitive('tuple_getitem')
     make_tuple = Primitive('make_tuple')

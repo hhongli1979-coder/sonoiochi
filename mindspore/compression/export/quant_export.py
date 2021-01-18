@@ -28,6 +28,7 @@ from ...ops import operations as P
 from ...ops.operations import _inner_ops as inner
 from ..quant import quant_utils
 from ..quant.qat import QuantizationAwareTraining, _AddFakeQuantInput, _AddFakeQuantAfterSubCell
+from mindspore.ops import _constants as C
 
 
 __all__ = ["ExportToQuantInferNetwork", "ExportManualQuantNetwork"]
@@ -46,7 +47,7 @@ class ExportToQuantInferNetwork:
     Returns:
         Cell, Infer network.
     """
-    __quant_op_name__ = ["TensorAdd", "Sub", "Mul", "RealDiv"]
+    __quant_op_name__ = [C.kTensorAdd, "Sub", "Mul", "RealDiv"]
 
     def __init__(self, network, mean, std_dev, *inputs, is_mindir=False):
         network = Validator.check_isinstance('network', network, (nn.Cell,))
@@ -225,7 +226,7 @@ class ExportManualQuantNetwork(ExportToQuantInferNetwork):
         Returns:
             Cell, Infer network.
         """
-    __quant_op_name__ = ["TensorAdd", "Sub", "Mul", "RealDiv"]
+    __quant_op_name__ = [C.kTensorAdd, "Sub", "Mul", "RealDiv"]
 
     def __init__(self, network, mean, std_dev, *inputs, is_mindir=False):
         super(ExportManualQuantNetwork, self).__init__(network, mean, std_dev, *inputs, is_mindir)
