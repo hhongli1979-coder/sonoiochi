@@ -39,7 +39,12 @@ int Deconv2dInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC
   int32_t output_n = GetBatch(input);
   int32_t output_h = 0;
   int32_t output_w = 0;
-  int32_t output_c = GetChannel(weight);
+  int32_t output_c;
+  if (param->group_ == GetChannel(input)) {
+    output_c = GetChannel(input);
+  } else {
+    output_c = GetChannel(weight);
+  }
 
   int kernel_w = param->kernel_w_;
   int kernel_h = param->kernel_h_;
