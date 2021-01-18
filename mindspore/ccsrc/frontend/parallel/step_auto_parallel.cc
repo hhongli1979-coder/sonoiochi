@@ -48,6 +48,7 @@
 #include "ir/tensor.h"
 #if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
 #include "ps/util.h"
+#include "base/core_ops.h"
 #endif
 
 namespace mindspore {
@@ -122,7 +123,7 @@ bool StepAutoParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &) {
 
 bool IsElementWiseOperator(const std::string &op_name) {
   // clang-format off
-  static const std::set<std::string> elementwise_op = {ACTIVATION, GELU,         TANH,
+  static const std::set<std::string> elementwise_op = {ACTIVATION, prim::kGeLU,         TANH,
                                                        SOFTMAX,    LOG_SOFTMAX,  RELU,
                                                        SQRT,       CAST,         POW,
                                                        EXP,        LOG,          COS,
@@ -150,7 +151,7 @@ bool IsElementWiseOperator(const std::string &op_name) {
 bool IsSplittableOperator(const std::string &op_name) {
   // clang-format off
   static const std::set<std::string> splittable_op =
-    {MATMUL, TRANSPOSE, GELU, TANH, SOFTMAX, SUB, MUL, DIV, RESHAPE, GREATER, LOG_SOFTMAX, ACTIVATION, PRELU,
+    {MATMUL, TRANSPOSE, prim::kGeLU, TANH, SOFTMAX, SUB, MUL, DIV, RESHAPE, GREATER, LOG_SOFTMAX, ACTIVATION, PRELU,
      FLOORDIV, L2_NORMALIZE, TENSOR_ADD, MAXPOOL, MAXPOOLV2, VIRTUAL_DATA_SET, RELU, ONEHOT, DROPOUT_DO_MASK,
      REDUCE_MAX, REDUCE_MIN, ARGMAXWITHVALUE, ARGMINWITHVALUE, REDUCE_SUM, CONV2D, FUSE_BATCH_NORM, POOLING,
      MAX_POOL_WITH_ARGMAX, SIMPLE_MEAN, FLATTEN, BATCH_NORM, LAYER_NORM, BIAS_ADD, ASSIGN_SUB, COS, ACOS, EXP, PACK,
