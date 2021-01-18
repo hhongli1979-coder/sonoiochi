@@ -69,46 +69,45 @@ int GetSideEffectPropagate(const ClassTypePtr &class_type) {
   return 0;
 }
 
-// Return parameter if it is ref type.
-ParameterPtr GetRefParameter(const AnfNodePtr &node) {
-  auto para = dyn_cast<Parameter>(node);
-  if (para == nullptr) {
-    return nullptr;
+// Return true if the node has Ref abstract.
+bool HasAbstractRef(const AnfNodePtr &node) {
+  if (node == nullptr) {
+    return false;
   }
-  if (auto abs = para->abstract(); (abs != nullptr) && abs->isa<abstract::AbstractRef>()) {
-    return para;
-  }
-  return nullptr;
+  auto &abs = node->abstract();
+  return (abs != nullptr) && abs->isa<abstract::AbstractRef>();
 }
 
-// Return first ref parameter and its input index.
-std::pair<ParameterPtr, size_t> GetFirstRefParameter(const CNodePtr &cnode) {
+// Return first ref input and its index.
+std::pair<AnfNodePtr, size_t> GetFirstRefInput(const CNodePtr &cnode) {
   if (cnode == nullptr || cnode->inputs().empty()) {
     return {nullptr, 0};
   }
   auto &inputs = cnode->inputs();
   for (size_t i = 1; i < inputs.size(); ++i) {
-    auto para = GetRefParameter(inputs.at(i));
-    if (para != nullptr) {
-      return {para, i};
+    auto &input = inputs.at(i);
+    if (HasAbstractRef(input)) {
+      return {input, i};
     }
   }
   return {nullptr, 0};
 }
 
-// Return true if cnode has ref parameter input.
-bool HasRefParameter(const CNodePtr &cnode) {
-  // keep Ref as Ref for some primitives: RefToEmbed;
-  if (IsPrimitiveCNode(cnode, prim::kPrimRefToEmbed)) {
-    return false;
-  }
+// Return true if cnode has ref input.
+bool HasRefInput(const CNodePtr &cnode) {
   if (cnode == nullptr || cnode->inputs().empty()) {
     return false;
   }
   auto &inputs = cnode->inputs();
-  // Return true if any of arguments is ref parameter.
-  return std::any_of(inputs.begin() + 1, inputs.end(),
-                     [](const auto &input) { return GetRefParameter(input) != nullptr; });
+  // Return true if any of arguments is ref.
+  return std::any_of(inputs.begin() + 1, inputs.end(), [](const auto &input) { return HasAbstractRef(input); });
+}
+
+// Return true if we don't need Load for the given primitive.
+// i.e. keep Ref as Ref for some primitives.
+bool IsKeepRef(const PrimitivePtr &prim) {
+  return IsPrimitiveEquals(prim, prim::kPrimDepend) || IsPrimitiveEquals(prim, prim::kPrimIdentity) ||
+         IsPrimitiveEquals(prim, prim::kPrimRefToEmbed);
 }
 
 // Gets primitive if the node is a primitive value node.
@@ -766,10 +765,10 @@ class SideEffectFinder {
         return GetCallEffectInfo(cnode);
       }
       auto info = GetPrimEffectInfo(prim);
-      if (!info.memory) {
+      if (!info.memory && !IsKeepRef(prim)) {
         // For primitive calls, if no memory effects but
         // Ref parameter used, we will insert 'load' before them.
-        info.load = HasRefParameter(cnode);
+        info.load = HasRefInput(cnode);
       }
       return info;
     }
@@ -1131,21 +1130,21 @@ class AutoMonadConverter {
   //
   void InsertLoad(const CNodePtr &cnode, bool update_state) {
     // Find first ref parameter.
-    auto [para, index] = GetFirstRefParameter(cnode);
-    if (para == nullptr) {
-      MS_LOG(WARNING) << "Ref parameter not found for load insertion";
+    auto [ref, index] = GetFirstRefInput(cnode);
+    if (ref == nullptr) {
+      MS_LOG(WARNING) << "Ref input not found for load insertion";
       return;
     }
     // Create Load cnode.
     auto u = GetUniverse();
     auto load = NewValueNode(prim::kPrimLoad);
-    auto load_cnode = func_graph_->NewCNode({load, para, u});
+    auto load_cnode = func_graph_->NewCNode({load, ref, u});
     // Set device target for Load CNode.
     std::string target = GetCNodeTarget(cnode);
     const std::string primitive_target = "primitive_target";
     load_cnode->set_user_data(primitive_target, std::make_shared<std::string>(target));
     // Load from Ref[Tensor] to Tensor.
-    auto ref_abs = dyn_cast<abstract::AbstractRef>(para->abstract());
+    auto ref_abs = dyn_cast<abstract::AbstractRef>(ref->abstract());
     MS_EXCEPTION_IF_NULL(ref_abs);
     load_cnode->set_abstract(ref_abs->CloneAsTensor());
     // Replace input with the load cnode.
