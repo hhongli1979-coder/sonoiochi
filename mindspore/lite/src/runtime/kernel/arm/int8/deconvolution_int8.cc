@@ -284,8 +284,9 @@ kernel::LiteKernel *CpuDeConvInt8KernelCreator(const std::vector<lite::Tensor *>
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_Conv2dTransposeFusion);
 
-  int group = reinterpret_cast<ConvParameter *>(opParameter)->group_;
-  if (group == inputs[0]->Channel() && group == outputs[0]->Channel()) {
+  auto conv_param = reinterpret_cast<ConvParameter *>(opParameter);
+  int group = conv_param->group_;
+  if (group == conv_param->input_channel_ && group == conv_param->output_channel_) {
     return CpuDeconvDwInt8KernelCreator(inputs, outputs, opParameter, ctx, desc);
   }
   MS_ASSERT(group == 1);

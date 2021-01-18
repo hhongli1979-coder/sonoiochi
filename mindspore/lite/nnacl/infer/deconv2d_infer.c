@@ -81,9 +81,15 @@ int Deconv2dInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC
     param->pad_u_ = 0;
     param->pad_l_ = 0;
   }
-  //} else if (pad_mode == PadMode_CAFFE || pad_mode == PadMode_NOTSET) {
-  //} else {
-  //    return NNACL_ERR;
-  //}
+
+  const int *in_shape = input->shape_;
+  param->input_batch_ = in_shape[0];
+  param->input_h_ = in_shape[1];
+  param->input_w_ = in_shape[2];
+  param->input_channel_ = in_shape[3];
+  param->output_batch_ = output_n;
+  param->output_h_ = output_h;
+  param->output_w_ = output_w;
+  param->output_channel_ = output_c;
   return NNACL_OK;
 }
