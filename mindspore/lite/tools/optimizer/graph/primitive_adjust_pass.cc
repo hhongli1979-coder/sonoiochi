@@ -19,7 +19,11 @@
 #include <memory>
 #include <set>
 #include <string>
+#include "c_ops/abs.h"
+#include "c_ops/batch_norm.h"
+#include "c_ops/elu.h"
 #include "c_ops/depthwise_conv2d.h"
+#include "c_ops/fused_batch_norm.h"
 #include "c_ops/fusion/activation.h"
 #include "c_ops/fusion/add_fusion.h"
 #include "c_ops/fusion/adder_fusion.h"
@@ -43,26 +47,40 @@
 #include "c_ops/fusion/sub_fusion.h"
 #include "c_ops/fusion/tile_fusion.h"
 #include "c_ops/fusion/topk_fusion.h"
+#include "c_ops/gelu.h"
+#include "c_ops/leaky_relu.h"
+#include "c_ops/reduce_all.h"
+#include "c_ops/reduce_asum.h"
+#include "c_ops/reduce_max.h"
+#include "c_ops/reduce_mean.h"
+#include "c_ops/reduce_min.h"
+#include "c_ops/reduce_prod.h"
+#include "c_ops/reduce_sum.h"
+#include "c_ops/reduce_sum_square.h"
+#include "c_ops/relu.h"
+#include "c_ops/relu6.h"
+#include "c_ops/sigmoid.h"
+#include "c_ops/tanh.h"
 
 namespace mindspore {
 namespace opt {
 namespace {
 std::map<std::string, mindspore::ActivationType> activation_map = {
-  {"Abs", mindspore::ABS},         {"Elu", mindspore::ELU},
-  {"GeLU", mindspore::GELU},       {"LeakyRelu", mindspore::LEAKY_RELU},
-  {"ReLU", mindspore::RELU},       {"Relu6", mindspore::RELU6},
-  {"Sigmoid", mindspore::SIGMOID}, {"Tanh", mindspore::TANH}};
+  {kNameAbs, mindspore::ABS},         {kNameElu, mindspore::ELU},
+  {kNameGeLU, mindspore::GELU},       {kNameLeakyRelu, mindspore::LEAKY_RELU},
+  {kNameReLU, mindspore::RELU},       {kNameReLU6, mindspore::RELU6},
+  {kNameSigmoid, mindspore::SIGMOID}, {kNameTanh, mindspore::TANH}};
 
 std::map<std::string, mindspore::ReduceMode> reduce_map = {
-  {"ReduceAll", mindspore::Reduce_All}, {"ReduceASum", mindspore::Reduce_ASum},
-  {"ReduceMax", mindspore::Reduce_Max}, {"ReduceMean", mindspore::Reduce_Mean},
-  {"ReduceMin", mindspore::Reduce_Min}, {"ReduceProd", mindspore::Reduce_Prod},
-  {"ReduceSum", mindspore::Reduce_Sum}, {"ReduceSumSquare", mindspore::Reduce_Sum_Square}};
+  {kNameReduceAll, mindspore::Reduce_All}, {kNameReduceASum, mindspore::Reduce_ASum},
+  {kNameReduceMax, mindspore::Reduce_Max}, {kNameReduceMean, mindspore::Reduce_Mean},
+  {kNameReduceMin, mindspore::Reduce_Min}, {kNameReduceProd, mindspore::Reduce_Prod},
+  {kNameReduceSum, mindspore::Reduce_Sum}, {kNameReduceSumSquare, mindspore::Reduce_Sum_Square}};
 
 template <typename T>
 int MoveAttrMapCommon(const ValueNodePtr &value_node) {
   MS_ASSERT(value_node != nullptr);
-  auto src_prim = GetValueNode<PrimitiveCPtr>(value_node);
+  auto src_prim = GetValueNode<PrimitivePtr>(value_node);
   if (src_prim == nullptr) {
     MS_LOG(ERROR) << "value node is invalid.";
     return lite::RET_ERROR;
@@ -76,7 +94,7 @@ int MoveAttrMapCommon(const ValueNodePtr &value_node) {
 
 int MoveAttrMapActivation(const ValueNodePtr &value_node) {
   MS_ASSERT(value_node != nullptr);
-  auto src_prim = GetValueNode<PrimitiveCPtr>(value_node);
+  auto src_prim = GetValueNode<PrimitivePtr>(value_node);
   if (src_prim == nullptr) {
     MS_LOG(ERROR) << "value node is invalid.";
     return lite::RET_ERROR;
@@ -96,7 +114,7 @@ int MoveAttrMapActivation(const ValueNodePtr &value_node) {
 
 int MoveAttrMapReduce(const ValueNodePtr &value_node) {
   MS_ASSERT(value_node != nullptr);
-  auto src_prim = GetValueNode<PrimitiveCPtr>(value_node);
+  auto src_prim = GetValueNode<PrimitivePtr>(value_node);
   if (src_prim == nullptr) {
     MS_LOG(ERROR) << "value node is invalid.";
     return lite::RET_ERROR;
@@ -110,6 +128,38 @@ int MoveAttrMapReduce(const ValueNodePtr &value_node) {
     return lite::RET_ERROR;
   }
   dst_prim->set_mode(iter->second);
+  value_node->set_value(dst_prim);
+  return lite::RET_OK;
+}
+
+int MoveAttrMapConv2D(const ValueNodePtr &value_node) {
+  MS_ASSERT(value_node != nullptr);
+  auto src_prim = GetValueNode<PrimitivePtr>(value_node);
+  if (src_prim == nullptr) {
+    MS_LOG(ERROR) << "value node is invalid.";
+    return lite::RET_ERROR;
+  }
+  auto dst_prim = std::make_shared<mindspore::Conv2DFusion>();
+  MS_ASSERT(dst_prim != nullptr);
+  dst_prim->SetAttrs(src_prim->attrs());
+  if (dst_prim->GetAttr(kStride) != nullptr) {
+    auto stride = dst_prim->get_stride();
+    std::vector<int64_t> new_stride = {stride[2], stride[3]};
+    dst_prim->set_stride(new_stride);
+  }
+  if (dst_prim->GetAttr(kDilation) != nullptr) {
+    auto dilation = dst_prim->get_dilation();
+    std::vector<int64_t> new_dilation = {dilation[2], dilation[3]};
+    dst_prim->set_dilation(new_dilation);
+  }
+  int64_t group = 1;
+  if (dst_prim->GetAttr(kGroup) != nullptr) {
+    group = dst_prim->get_group();
+  }
+  if (group > 1) {
+    dst_prim->AddAttr(kIsDepthWise, MakeValue<bool>(true));
+  }
+  dst_prim->set_group(group);
   value_node->set_value(dst_prim);
   return lite::RET_OK;
 }
@@ -134,62 +184,15 @@ bool PrimitiveAdjustPass::Run(const FuncGraphPtr &func_graph) {
       MS_LOG(ERROR) << "cnode first input is invalid.";
       return false;
     }
-    auto prim = GetValueNode<PrimitiveCPtr>(cnode->input(0));
+    auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
     MS_ASSERT(prim != nullptr);
     auto name = prim->name();
-    if (name == kNameAdd) {
-      status = MoveAttrMapCommon<mindspore::AddFusion>(value_node);
-    } else if (name == kNameAdder) {
-      status = MoveAttrMapCommon<mindspore::AdderFusion>(value_node);
-    } else if (name == kNameArgMax) {
-      status = MoveAttrMapCommon<mindspore::ArgMaxFusion>(value_node);
-    } else if (name == kNameArgMin) {
-      status = MoveAttrMapCommon<mindspore::ArgMinFusion>(value_node);
-    } else if (name == kNameAvgPool) {
-      status = MoveAttrMapCommon<mindspore::AvgPoolFusion>(value_node);
-    } else if (name == kNameConv2DBackpropFilter) {
-      status = MoveAttrMapCommon<mindspore::Conv2DBackpropFilterFusion>(value_node);
-    } else if (name == kNameConv2DBackpropInput) {
-      status = MoveAttrMapCommon<mindspore::Conv2DBackpropInputFusion>(value_node);
-    } else if (name == kNameConv2D) {
-      status = MoveAttrMapCommon<mindspore::Conv2DFusion>(value_node);
-    } else if (name == kNameDepthWiseConv2D) {
-      status = MoveAttrMapCommon<mindspore::Conv2DFusion>(value_node);
-      prim = GetValueNode<PrimitiveCPtr>(value_node);
-      prim->AddAttr(kIsDepthWise, MakeValue<bool>(true));
-    } else if (name == kNameConv2dTranspose) {
-      status = MoveAttrMapCommon<mindspore::Conv2dTransposeFusion>(value_node);
-    } else if (name == kNameDiv) {
-      status = MoveAttrMapCommon<mindspore::DivFusion>(value_node);
-    } else if (name == kNameExp) {
-      status = MoveAttrMapCommon<mindspore::ExpFusion>(value_node);
-    } else if (name == kNameL2Normalize) {
-      status = MoveAttrMapCommon<mindspore::L2NormalizeFusion>(value_node);  // need to edit: espilon according to fmk
-    } else if (name == kNameLayerNorm) {
-      status =
-        MoveAttrMapCommon<mindspore::LayerNormFusion>(value_node);  // need to edit: espilon and elementwise_affine
-    } else if (name == kNameMaxPool) {
-      status = MoveAttrMapCommon<mindspore::MaxPoolFusion>(value_node);
-    } else if (name == kNameMul) {
-      status = MoveAttrMapCommon<mindspore::MulFusion>(value_node);
-    } else if (name == kNamePad) {
-      status = MoveAttrMapCommon<mindspore::PadFusion>(value_node);
-    } else if (name == kNamePReLU) {
-      status = MoveAttrMapCommon<mindspore::PReLUFusion>(value_node);
-    } else if (name == kNameScale) {
-      status = MoveAttrMapCommon<mindspore::ScaleFusion>(value_node);
-    } else if (name == kNameSub) {
-      status = MoveAttrMapCommon<mindspore::SubFusion>(value_node);
-    } else if (name == kNameTile) {
-      status = MoveAttrMapCommon<mindspore::TileFusion>(value_node);
-    } else if (name == kNameTopK) {
-      status = MoveAttrMapCommon<mindspore::TopKFusion>(value_node);
-    } else if (activation_map.find(name) != activation_map.end()) {
-      status = MoveAttrMapActivation(value_node);
-    } else if (reduce_map.find(name) != reduce_map.end()) {
-      status = MoveAttrMapReduce(value_node);
+    auto adjust_func = PrimitiveAdjustRegistry::GetInstance()->GetPrimitiveCreator(name);
+    if (adjust_func == nullptr) {
+      MS_LOG(DEBUG) << "dont't need to adjust.";
+      continue;
     }
-
+    status = adjust_func(value_node);
     if (status != lite::RET_OK) {
       MS_LOG(ERROR) << "convert primitive failed.";
       return false;
@@ -197,5 +200,46 @@ bool PrimitiveAdjustPass::Run(const FuncGraphPtr &func_graph) {
   }
   return true;
 }
+
+REGIST_PRIMITIVE_ADJUST(kNameAbs, MoveAttrMapActivation)
+REGIST_PRIMITIVE_ADJUST(kNameAdd, MoveAttrMapCommon<mindspore::AddFusion>)
+REGIST_PRIMITIVE_ADJUST(kNameAdder, MoveAttrMapCommon<mindspore::AdderFusion>)
+REGIST_PRIMITIVE_ADJUST(kNameArgMax, MoveAttrMapCommon<mindspore::ArgMaxFusion>)
+REGIST_PRIMITIVE_ADJUST(kNameArgMin, MoveAttrMapCommon<mindspore::ArgMinFusion>)
+REGIST_PRIMITIVE_ADJUST(kNameAvgPool, MoveAttrMapCommon<mindspore::AvgPoolFusion>)
+REGIST_PRIMITIVE_ADJUST(kNameBatchNorm, MoveAttrMapCommon<mindspore::FusedBatchNorm>)
+REGIST_PRIMITIVE_ADJUST(kNameConv2DBackpropFilter, MoveAttrMapCommon<mindspore::Conv2DBackpropFilterFusion>)
+REGIST_PRIMITIVE_ADJUST(kNameConv2DBackpropInput, MoveAttrMapCommon<mindspore::Conv2DBackpropInputFusion>)
+REGIST_PRIMITIVE_ADJUST(kNameConv2D, MoveAttrMapConv2D)
+REGIST_PRIMITIVE_ADJUST(kNameDepthWiseConv2D, MoveAttrMapConv2D)
+REGIST_PRIMITIVE_ADJUST(kNameConv2dTranspose, MoveAttrMapCommon<mindspore::Conv2dTransposeFusion>)
+REGIST_PRIMITIVE_ADJUST(kNameDiv, MoveAttrMapCommon<mindspore::DivFusion>)
+REGIST_PRIMITIVE_ADJUST(kNameElu, MoveAttrMapActivation)
+REGIST_PRIMITIVE_ADJUST(kNameExp, MoveAttrMapCommon<mindspore::ExpFusion>)
+REGIST_PRIMITIVE_ADJUST(kNameGeLU, MoveAttrMapActivation)
+REGIST_PRIMITIVE_ADJUST(kNameL2Normalize, MoveAttrMapCommon<mindspore::L2NormalizeFusion>)
+REGIST_PRIMITIVE_ADJUST(kNameLayerNorm, MoveAttrMapCommon<mindspore::LayerNormFusion>)
+REGIST_PRIMITIVE_ADJUST(kNameLeakyRelu, MoveAttrMapActivation)
+REGIST_PRIMITIVE_ADJUST(kNameMaxPool, MoveAttrMapCommon<mindspore::MaxPoolFusion>)
+REGIST_PRIMITIVE_ADJUST(kNameMul, MoveAttrMapCommon<mindspore::MulFusion>)
+REGIST_PRIMITIVE_ADJUST(kNamePad, MoveAttrMapCommon<mindspore::PadFusion>)
+REGIST_PRIMITIVE_ADJUST(kNameReduceAll, MoveAttrMapReduce)
+REGIST_PRIMITIVE_ADJUST(kNameReduceASum, MoveAttrMapReduce)
+REGIST_PRIMITIVE_ADJUST(kNameReduceMax, MoveAttrMapReduce)
+REGIST_PRIMITIVE_ADJUST(kNameReduceMean, MoveAttrMapReduce)
+REGIST_PRIMITIVE_ADJUST(kNameReduceMin, MoveAttrMapReduce)
+REGIST_PRIMITIVE_ADJUST(kNameReduceProd, MoveAttrMapReduce)
+REGIST_PRIMITIVE_ADJUST(kNameReduceSum, MoveAttrMapReduce)
+REGIST_PRIMITIVE_ADJUST(kNameReduceSumSquare, MoveAttrMapReduce)
+REGIST_PRIMITIVE_ADJUST(kNameReLU, MoveAttrMapActivation)
+REGIST_PRIMITIVE_ADJUST(kNameReLU6, MoveAttrMapActivation)
+REGIST_PRIMITIVE_ADJUST(kNamePReLU, MoveAttrMapCommon<mindspore::PReLUFusion>)
+REGIST_PRIMITIVE_ADJUST(kNameScale, MoveAttrMapCommon<mindspore::ScaleFusion>)
+REGIST_PRIMITIVE_ADJUST(kNameSigmoid, MoveAttrMapActivation)
+REGIST_PRIMITIVE_ADJUST(kNameSub, MoveAttrMapCommon<mindspore::SubFusion>)
+REGIST_PRIMITIVE_ADJUST(kNameTanh, MoveAttrMapActivation)
+REGIST_PRIMITIVE_ADJUST(kNameTile, MoveAttrMapCommon<mindspore::TileFusion>)
+REGIST_PRIMITIVE_ADJUST(kNameTopK, MoveAttrMapCommon<mindspore::TopKFusion>)
+
 }  // namespace opt
 }  // namespace mindspore

@@ -17,6 +17,9 @@
 #ifndef MINDSPORE_LITE_TOOLS_OPTIMIZER_GRAPH_PRIMITIVE_ADJUST_PASS_H
 #define MINDSPORE_LITE_TOOLS_OPTIMIZER_GRAPH_PRIMITIVE_ADJUST_PASS_H
 
+#include <map>
+#include <string>
+#include <vector>
 #include "backend/optimizer/common/pass.h"
 #include "tools/converter/converter_flags.h"
 #include "tools/optimizer/common/gllo_utils.h"
@@ -24,6 +27,41 @@
 using mindspore::lite::converter::FmkType;
 namespace mindspore {
 namespace opt {
+typedef int (*PrimitiveAdjustCreator)(const ValueNodePtr &value_node);
+class PrimitiveAdjustRegistry {
+ public:
+  static PrimitiveAdjustRegistry *GetInstance() {
+    static PrimitiveAdjustRegistry registry;
+    return &registry;
+  }
+
+  void InsertPrimitiveAdjustMap(const std::string &key, PrimitiveAdjustCreator creator) {
+    primitive_adjust_creators_[key] = creator;
+  }
+
+  PrimitiveAdjustCreator GetPrimitiveCreator(const std::string &key) {
+    if (primitive_adjust_creators_.find(key) != primitive_adjust_creators_.end()) {
+      return primitive_adjust_creators_[key];
+    } else {
+      MS_LOG(DEBUG) << "Unsupported primitive type : " << key;
+      return nullptr;
+    }
+  }
+
+ protected:
+  std::map<std::string, PrimitiveAdjustCreator> primitive_adjust_creators_;
+};
+
+class RegistryPrimitiveAdjust {
+ public:
+  RegistryPrimitiveAdjust(const std::string &key, PrimitiveAdjustCreator creator) {
+    PrimitiveAdjustRegistry::GetInstance()->InsertPrimitiveAdjustMap(key, creator);
+  }
+};
+
+#define REGIST_PRIMITIVE_ADJUST(type, primitive_adjust_func) \
+  RegistryPrimitiveAdjust g_##type##_primitive_adjust(type, primitive_adjust_func);
+
 class PrimitiveAdjustPass : public Pass {
  public:
   void SetFmkType(FmkType fmk_type) { fmk_type_ = fmk_type; }
