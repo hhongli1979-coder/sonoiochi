@@ -18,7 +18,7 @@
 #include "utils/log_adapter.h"
 #include "external/ge/ge_api_types.h"
 
-namespace mindspore::api {
+namespace mindspore {
 static std::string ParseOption(const std::map<std::string, std::string> &options, const std::string &key) {
   auto iter = options.find(key);
   if (iter != options.end()) {
@@ -69,4 +69,4 @@ std::tuple<std::map<std::string, std::string>, std::map<std::string, std::string
   }
   return {init_options, build_options};
 }
-}  // namespace mindspore::api
+}  // namespace mindspore

@@ -74,10 +74,12 @@ class MnistNode : public MappableSourceNode {
   const std::string &Usage() const { return usage_; }
   const std::shared_ptr<SamplerObj> &Sampler() const { return sampler_; }
 
+#ifndef ENABLE_ANDROID
   /// \brief Get the arguments of node
   /// \param[out] out_json JSON string of all attributes
   /// \return Status of the function
   Status to_json(nlohmann::json *out_json) override;
+#endif
 
  private:
   std::string dataset_dir_;

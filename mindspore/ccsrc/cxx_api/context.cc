@@ -16,7 +16,7 @@
 #include "include/api/context.h"
 #include "utils/log_adapter.h"
 
-namespace mindspore::api {
+namespace mindspore {
 class Context::ContextImpl {
  public:
   ContextImpl() : device_target_("NotSet"), device_id_(0) {}
@@ -61,4 +61,4 @@ Context &Context::SetDeviceID(uint32_t device_id) {
 Context::Context() : impl_(std::make_shared<Context::ContextImpl>()) { MS_EXCEPTION_IF_NULL(impl_); }
 
 Context::~Context() {}
-}  // namespace mindspore::api
+}  // namespace mindspore

@@ -22,9 +22,6 @@
 #include <string>
 #include <utility>
 #include <vector>
-#include "minddata/dataset/include/constants.h"
-#include "minddata/dataset/include/transforms.h"
-#include "minddata/dataset/include/status.h"
 
 namespace mindspore {
 namespace dataset {

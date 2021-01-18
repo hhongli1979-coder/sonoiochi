@@ -21,7 +21,6 @@
 #include "include/api/types.h"
 
 namespace mindspore {
-namespace api {
 class MS_API Context {
  public:
   static Context &Instance();
@@ -36,6 +35,5 @@ class MS_API Context {
   class ContextImpl;
   std::shared_ptr<ContextImpl> impl_;
 };
-}  // namespace api
 }  // namespace mindspore
 #endif  // MINDSPORE_INCLUDE_API_CONTEXT_H

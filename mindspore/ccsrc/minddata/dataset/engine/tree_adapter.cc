@@ -69,7 +69,9 @@ Status TreeAdapter::Optimize(std::shared_ptr<DatasetNode> ir) {
   // Vector of optimizations
   std::vector<std::unique_ptr<IRNodePass>> optimizations;
   MS_LOG(INFO) << "Running optimization pass loops";
+#ifndef ENABLE_ANDROID
   optimizations.emplace_back(std::make_unique<TensorOpFusionPass>());
+#endif
   // Apply optimization pass actions
   for (auto i = 0; i < optimizations.size(); i++) {
     bool modified = false;

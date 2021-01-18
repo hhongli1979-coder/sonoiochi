@@ -64,7 +64,9 @@ class SamplerObj : public std::enable_shared_from_this<SamplerObj> {
   /// \return the Status code returned
   Status AddChild(std::shared_ptr<SamplerObj> child);
 
+#ifndef ENABLE_ANDROID
   virtual Status to_json(nlohmann::json *out_json) { return Status::OK(); }
+#endif
 
 #ifndef ENABLE_ANDROID
   /// \brief Virtual function to convert a SamplerObj class into a runtime mindrecord sampler object,
@@ -230,7 +232,9 @@ class PreBuiltSamplerObj : public SamplerObj {
 
   Status ValidateParams() override;
 
+#ifndef ENABLE_ANDROID
   Status to_json(nlohmann::json *out_json) override;
+#endif
 
  private:
   std::shared_ptr<SamplerRT> sp_;

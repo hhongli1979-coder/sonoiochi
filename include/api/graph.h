@@ -24,21 +24,21 @@
 #include "include/api/types.h"
 
 namespace mindspore {
-namespace api {
 class MS_API Graph {
  public:
   class GraphData;
   explicit Graph(const std::shared_ptr<GraphData> &graph_data);
   explicit Graph(std::shared_ptr<GraphData> &&graph_data);
+  explicit Graph(nullptr_t);
   ~Graph();
 
   enum ModelType ModelType() const;
+  bool operator==(nullptr_t) const;
 
  private:
   friend class GraphCell;
   friend class ModelImpl;
   std::shared_ptr<GraphData> graph_data_;
 };
-}  // namespace api
 }  // namespace mindspore
 #endif  // MINDSPORE_INCLUDE_API_GRAPH_H

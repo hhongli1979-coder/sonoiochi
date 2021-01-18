@@ -27,8 +27,6 @@
 #include "minddata/dataset/include/vision.h"
 
 namespace mindspore {
-namespace api {
-
 // class to run tensor operations in eager mode
 class MindDataEager {
  public:
@@ -46,17 +44,15 @@ class MindDataEager {
   /// \param[inout] image_dir Target directory which contains images
   /// \param[output] images Vector of image Tensor
   /// \return Status The status code returned
-  static Status LoadImageFromDir(const std::string &image_dir, std::vector<std::shared_ptr<Tensor>> *images);
+  static Status LoadImageFromDir(const std::string &image_dir, std::vector<std::shared_ptr<MSTensor>> *images);
 
   /// \brief Callable function to execute the TensorOperation in eager mode
   /// \param[inout] input Tensor to be transformed
   /// \return Output tensor, nullptr if Compute fails
-  std::shared_ptr<Tensor> operator()(std::shared_ptr<Tensor> input);
+  std::shared_ptr<MSTensor> operator()(std::shared_ptr<MSTensor> input);
 
  private:
   std::vector<std::shared_ptr<dataset::TensorOperation>> ops_;
 };
-
-}  // namespace api
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_MINDDATA_DATASET_INCLUDE_MINDDATA_EAGER_H_
