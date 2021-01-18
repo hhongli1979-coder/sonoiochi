@@ -15,19 +15,20 @@
  */
 
 #include "src/ops/populate/populate_register.h"
-#include "src/ops/populate/arithmetic_populate.h"
+#include "src/ops/populate/v0/arithmetic_populate_v0.h"
 
 namespace mindspore {
 namespace lite {
 namespace {
 OpParameter *PopulateEltwiseParameter(const void *prim) {
   auto *primitive = static_cast<const schema::v0::Primitive *>(prim);
-  ArithmeticParameter *param = PopulateArithmeticCommonPara(primitive);
+  ArithmeticParameter *param = PopulateArithmeticV0CommonPara(primitive);
   if (param == nullptr) {
-    MS_LOG(ERROR) << "PopulateArithmeticCommonPara failed.";
+    MS_LOG(ERROR) << "PopulateArithmeticV0CommonPara failed.";
     return nullptr;
   }
   param->eltwise_mode_ = primitive->value_as_Eltwise()->mode();
+  param->op_parameter_.type_ = schema::PrimitiveType_Eltwise;
   return reinterpret_cast<OpParameter *>(param);
 }
 }  // namespace
