@@ -16,7 +16,6 @@
 
 #ifndef MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_IRPASS_MERGE_ADDN_H_
 #define MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_IRPASS_MERGE_ADDN_H_
-#include "base/core_ops.h"
 
 #include <vector>
 #include <algorithm>
