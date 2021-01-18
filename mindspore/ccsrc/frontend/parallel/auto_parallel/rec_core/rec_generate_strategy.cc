@@ -26,6 +26,7 @@
 #include "frontend/parallel/ops_info/operator_info.h"
 #include "frontend/parallel/strategy.h"
 #include "frontend/parallel/step_parallel.h"
+#include "base/core_ops.h"
 
 namespace mindspore {
 namespace parallel {
@@ -830,7 +831,7 @@ Strategys GenerateStrategiesFromStrategy(const std::vector<std::shared_ptr<Opera
   if (ops[iter_ops]->type() == L2_NORMALIZE) {
     return PrepareL2Normalize(ops, iter_ops, basic_stra);
   }
-  if (ops[iter_ops]->type() == TENSOR_ADD || ops[iter_ops]->type() == SUB || ops[iter_ops]->type() == MUL ||
+  if (ops[iter_ops]->type() == prim::kTensorAdd || ops[iter_ops]->type() == SUB || ops[iter_ops]->type() == MUL ||
       ops[iter_ops]->type() == DIV) {
     return CheckBroadcast(ops, iter_ops, basic_stra);
   }
