@@ -36,7 +36,7 @@ from ....mindspore_test_framework.pipeline.forward.compile_forward \
 from ....mindspore_test_framework.pipeline.gradient.compile_gradient \
     import pipeline_for_compile_grad_ge_graph_for_case_by_case_config
 from ....ops_common import convert
-from mindspore.ops import _constants as S 
+from mindspore.ops import _constants as S
 
 grad_all_with_sens = C.GradOperation(get_all=True, sens_param=True)
 

@@ -18,4 +18,4 @@
 """ Define constants"""
 
 	# Arithmetic
-	kTensorAdd = "TensorAdd"
+kTensorAdd = "TensorAdd"

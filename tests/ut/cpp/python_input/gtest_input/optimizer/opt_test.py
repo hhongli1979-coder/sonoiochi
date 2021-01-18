@@ -19,7 +19,7 @@ from mindspore import Tensor
 from mindspore.ops import Primitive
 from mindspore.ops import operations as P
 from mindspore.ops.operations import _grad_ops as G
-from mindspore.ops import _constants as C 
+from mindspore.ops import _constants as C
 
 # pylint: disable=unused-variable
 
