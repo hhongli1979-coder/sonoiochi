@@ -23,9 +23,6 @@
 #include "src/lite_kernel.h"
 #include "src/runtime/kernel/arm/base/resize_base.h"
 
-using mindspore::schema::PrimitiveType_Resize;
-using mindspore::schema::ResizeMethod;
-
 namespace mindspore::kernel {
 class ResizeCPUKernel : public ResizeBaseCPUKernel {
  public:
