@@ -399,8 +399,8 @@ def get_bprop_avg_pool_grad(self):
 def get_bprop_dropout_gen_mask(self):
     """Grad definition for `DropoutGenMask` operation."""
 
-    def bprop(shape, keep_prob, u, out, dout):
-        return (zeros_like(shape), zeros_like(keep_prob), u)
+    def bprop(shape, keep_prob, out, dout):
+        return (zeros_like(shape), zeros_like(keep_prob))
 
     return bprop
 

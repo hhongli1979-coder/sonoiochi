@@ -160,9 +160,13 @@ class KPrim {
   FuncGraphPtr BpropToK(const T &primal, const FuncGraphPtr &bprop_g, const FuncGraphPtr &current_primal_fg,
                         const CNodePtr &cnode);
   AnfNodePtr BuildOutput(const FuncGraphPtr &bprop_fg, const FuncGraphPtr &current_primal_fg);
-  void TransformArgs(const FuncGraphManagerPtr &mng, const FuncGraphPtr &bprop_fg,
-                     const FuncGraphPtr &current_primal_fg, const FuncGraphPtr &outer,
-                     std::vector<AnfNodePtr> *const transf_args);
+  void TransformArgsForPrimitive(const FuncGraphManagerPtr &mng, const FuncGraphPtr &bprop_fg,
+                                 const PrimitivePtr &primitive, const FuncGraphPtr &outer,
+                                 std::vector<AnfNodePtr> *const transf_args);
+  template <typename T>
+  void TransformArgsForFuncGraph(const FuncGraphManagerPtr &mng, const FuncGraphPtr &bprop_fg,
+                                 const T &current_primal_fg, const FuncGraphPtr &outer,
+                                 std::vector<AnfNodePtr> *const transf_args);
   void CheckBprop(const FuncGraphPtr &bprop_fg, const string &prim_to_check);
 
   Registry bprop_registry_;
@@ -211,46 +215,14 @@ FuncGraphPtr KPrim::BpropToK(const T &primal, const FuncGraphPtr &bprop_fg, cons
   param_num--;
   auto out_param = cloned_bprop_fg->parameters()[param_num];
 
-  // Remove the Memory/IO monad parameter for side-effect primitive.
-  if constexpr (std::is_same<T, PrimitivePtr>::value) {
-    auto effect_info = GetPrimEffectInfo(primal);
-    auto has_memory_effect = effect_info.memory;
-    auto has_io_effect = effect_info.io;
-    if (has_memory_effect && has_io_effect && param_size < 4) {
-      MS_LOG(EXCEPTION) << "The parameter number should be more than 4 in bprop() of " << primal->ToString()
-                        << ", size: " << param_size;
-    } else if ((has_memory_effect || has_io_effect) && param_size < 3) {
-      MS_LOG(EXCEPTION) << "The parameter number should be more than 3 in bprop() of " << primal->ToString()
-                        << ", size: " << param_size;
-    }
-
-    // In bprop() function, we must put Memory monad parameter U in front of IO monad praramter.
-    // Memory monad.
-    if (has_memory_effect) {
-      // Replace U monad.
-      param_num--;
-      auto u_param = cloned_bprop_fg->parameters()[param_num];
-      auto u = NewValueNode(kUMonad);
-      u->set_abstract(kUMonad->ToAbstract());
-      (void)mng->Replace(u_param, u);
-    }
-    // IO monad
-    if (has_io_effect) {
-      // Replace IO monad.
-      param_num--;
-      auto io_param = cloned_bprop_fg->parameters()[param_num];
-      auto io = NewValueNode(kIOMonad);
-      io->set_abstract(kIOMonad->ToAbstract());
-      (void)mng->Replace(io_param, io);
-    }
-  }
-
   std::vector<AnfNodePtr> transf_args;
-  TransformArgs(mng, cloned_bprop_fg, current_primal_fg, outer, &transf_args);
 
   if constexpr (std::is_same<T, PrimitivePtr>::value) {
+    PrimitivePtr primitive = primal;
+    TransformArgsForPrimitive(mng, cloned_bprop_fg, primal, outer, &transf_args);
     (void)transf_args.insert(transf_args.begin(), NewValueNode(primal));
   } else {
+    TransformArgsForFuncGraph(mng, cloned_bprop_fg, current_primal_fg, outer, &transf_args);
     (void)transf_args.insert(transf_args.begin(), NewValueNode(current_primal_fg));
   }
   CNodePtr out_value = nullptr;

@@ -25,8 +25,8 @@ from .grad_base import bprop_getters
 @bprop_getters.register(P.Assign)
 def get_bprop_assign(self):
     """Generate bprop for Assign"""
-    def bprop(x, y, u_monad, out, dout):
-        return (dout, zeros_like(y), u_monad)
+    def bprop(x, y, out, dout):
+        return (dout, zeros_like(y))
     return bprop
 
 
