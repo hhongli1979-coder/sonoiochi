@@ -17,7 +17,7 @@
 
 namespace mindspore {
 namespace lite {
-
+namespace {
 OpParameter *PopulateWhereParameter(const void *prim) {
   OpParameter *where_parameter = reinterpret_cast<OpParameter *>(malloc(sizeof(OpParameter)));
   if (where_parameter == nullptr) {
@@ -29,6 +29,7 @@ OpParameter *PopulateWhereParameter(const void *prim) {
   where_parameter->type_ = primitive->value_type();
   return reinterpret_cast<OpParameter *>(where_parameter);
 }
-Registry WhereParameterRegistry(schema::PrimitiveType_Where, PopulateWhereParameter, SCHEMA_CUR);
+}  // namespace
+Registry g_whereParameterRegistry(schema::PrimitiveType_Where, PopulateWhereParameter, SCHEMA_CUR);
 }  // namespace lite
 }  // namespace mindspore
