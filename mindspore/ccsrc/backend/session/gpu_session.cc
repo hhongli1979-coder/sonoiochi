@@ -334,6 +334,8 @@ GraphId GPUSession::CompileGraphImpl(const AnfNodePtrList &lst, const AnfNodePtr
 #endif
   // Assign CUDA streams
   AssignStream(graph);
+
+  DumpIR("after_assign_stream.ir", graph);
   // Dump .pb graph before remove nop nodes
   if (save_graphs) {
     DumpIRProto(graph, "before_removeNop_" + std::to_string(graph_id));

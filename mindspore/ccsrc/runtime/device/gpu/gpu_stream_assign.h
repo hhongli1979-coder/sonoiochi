@@ -67,6 +67,7 @@ bool GenSendRecvCNodesForAllReduce(const std::shared_ptr<session::KernelGraph> &
                                    const CNodePtr &mock_send_node, const CNodePtr &mock_recv_node, CNodePtr *send_node,
                                    CNodePtr *recv_node);
 CNodePtr CreateStreamSwitchNode(const std::shared_ptr<session::KernelGraph> &kernel_graph, const std::string &name);
+void InsertSendForLastAllReduce(const KernelGraphPtr &kernel_graph);
 }  // namespace gpu
 }  // namespace device
 }  // namespace mindspore

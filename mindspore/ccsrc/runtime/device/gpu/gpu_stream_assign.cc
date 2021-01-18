@@ -56,6 +56,34 @@ void AssignGpuStream(const std::shared_ptr<session::KernelGraph> &kernel_graph) 
       return;
     }
   }
+  InsertSendForLastAllReduce(kernel_graph);
+  kernel_graph->PrintGraphExecuteOrder();
+}
+
+void InsertSendForLastAllReduce(const KernelGraphPtr &kernel_graph) {
+  auto execution_nodes = kernel_graph->execution_order();
+  auto size = execution_nodes.size();
+  std::vector<std::pair<CNodePtr, size_t>> send_nodes_pos;
+  for (size_t i = 0; i < size; ++i) {
+    if (AnfAlgo::GetCNodeName(execution_nodes[i]) == prim::kPrimAllReduce->name()) {
+      // if AllReduce-send not found
+      if (i == size - 1 || AnfAlgo::GetCNodeName(execution_nodes[i + 1]) != kSendOpName) {
+        auto send_node = CreateStreamSwitchNode(kernel_graph, kSendOpName);
+        cudaEvent_t event = nullptr;
+        CHECK_CUDA_RET_WITH_EXCEPT(send_node, cudaEventCreate(&event, cudaEventDisableTiming),
+                                   "Creating cuda event failed.");
+        AnfAlgo::SetNodeAttr(kAttrRecordEvent, MakeValue(reinterpret_cast<uintptr_t>(event)), send_node);
+        AnfAlgo::SetNodeAttr(kAttrRecordEvent, MakeValue(reinterpret_cast<uintptr_t>(event)), execution_nodes[i]);
+        auto stream_id = AnfAlgo::GetNodeAttr<uintptr_t>(execution_nodes[i], kAttrStreamId);
+        AnfAlgo::SetNodeAttr(kAttrRecordEventStream, MakeValue(stream_id), send_node);
+        send_nodes_pos.emplace_back(send_node, i+1);
+      }
+    }
+  }
+  for (auto iter = send_nodes_pos.rbegin(); iter != send_nodes_pos.rend(); ++iter) {
+    execution_nodes.insert(execution_nodes.begin() + iter->second, iter->first);
+  }
+  kernel_graph->set_execution_order(execution_nodes);
 }
 
 bool FindAllReduceStreamSwitchPos(const std::shared_ptr<session::KernelGraph> &kernel_graph,
@@ -86,7 +114,8 @@ bool FindAllReduceStreamSwitchPos(const std::shared_ptr<session::KernelGraph> &k
         // Each AllReduce must have its corresponding node which takes AllReduce as a input to synchronize stream,
         // otherwise consider FindAllReduceStreamSwitchPos as failed.
         MS_LOG(INFO) << "Can't find recv node place after AllReduce node.";
-        return false;
+        // return false;
+        continue;
       } else if (AnfAlgo::GetCNodeName(*mock_recv_node_iter) != kAllReduceOpName) {
         SendRecvPair pair2 = {kAllReduceStreamSwitch, *iter, *mock_recv_node_iter, IntToSize(iter - iter_begin + 1),
                               IntToSize(mock_recv_node_iter - iter_begin)};
