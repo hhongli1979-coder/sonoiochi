@@ -263,7 +263,7 @@ const AnfNodePtr ConstFoldPass::Process(const FuncGraphPtr &func_graph, const An
       lite::PopulateRegistry::GetInstance()->GetParameterCreator(prim->value_type(), lite::SCHEMA_CUR);
     if (parameter_gen == nullptr) {
       fbb.Clear();
-      MS_LOG(ERROR) << "PopulateParameter return nullptr, type: " << lite::PrimitiveTypeName(prim->value_type());
+      MS_LOG(ERROR) << "PopulateParameter return nullptr, type: " << schema::EnumNamePrimitiveType(prim->value_type());
       return nullptr;
     }
     auto parameter = parameter_gen(prim);

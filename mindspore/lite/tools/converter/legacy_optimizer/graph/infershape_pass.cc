@@ -171,7 +171,6 @@ STATUS InferShapePass::Run(MetaGraphT *graph) {
       return RET_INFER_ERR;
     }
 
-    // auto ret = primitiveC->InferShape(input_tensors, output_tensors);
     bool infer_shape_interrupt = false;
     bool infer_valid = std::all_of(input_tensors.begin(), input_tensors.end(), [](const Tensor *tensor) {
       auto shape = tensor->shape();
@@ -190,7 +189,7 @@ STATUS InferShapePass::Run(MetaGraphT *graph) {
     auto parameter_gen = lite::PopulateRegistry::GetInstance()->GetParameterCreator(prim->value_type(), SCHEMA_CUR);
     if (parameter_gen == nullptr) {
       fbb.Clear();
-      MS_LOG(ERROR) << "PopulateParameter return nullptr, type: " << lite::PrimitiveTypeName(prim->value_type());
+      MS_LOG(ERROR) << "PopulateParameter return nullptr, type: " << schema::EnumNamePrimitiveType(prim->value_type());
       return RET_ERROR;
     }
     auto parameter = parameter_gen(prim);

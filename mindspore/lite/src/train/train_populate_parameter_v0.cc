@@ -42,7 +42,26 @@ OpParameter *DefaultPopulateParameter(const void *primitive) {
     MS_LOG(ERROR) << "malloc Param for primitive failed.";
     return nullptr;
   }
-  param->type_ = prim->value_type();
+  auto type = prim->value_type();
+  if (type == schema::v0::PrimitiveType_Depend) {
+    param->type_ = schema::PrimitiveType_Depend;
+  } else if (type == schema::v0::PrimitiveType_Assign) {
+    param->type_ = schema::PrimitiveType_Assign;
+  } else if (type == schema::v0::PrimitiveType_AssignAdd) {
+    param->type_ = schema::PrimitiveType_AssignAdd;
+  } else if (type == schema::v0::PrimitiveType_OnesLike) {
+    param->type_ = schema::PrimitiveType_OnesLike;
+  } else if (type == schema::v0::PrimitiveType_UnsortedSegmentSum) {
+    param->type_ = schema::PrimitiveType_UnsortedSegmentSum;
+  } else if (type == schema::v0::PrimitiveType_SigmoidCrossEntropyWithLogits) {
+    param->type_ = schema::PrimitiveType_SigmoidCrossEntropyWithLogits;
+  } else if (type == schema::v0::PrimitiveType_SigmoidCrossEntropyWithLogitsGrad) {
+    param->type_ = schema::PrimitiveType_SigmoidCrossEntropyWithLogitsGrad;
+  } else {
+    MS_LOG(ERROR) << "unsupport type: " << schema::v0::EnumNamePrimitiveType(type);
+    free(param);
+    return nullptr;
+  }
   return param;
 }
 
@@ -57,7 +76,7 @@ OpParameter *PopulateSmoothL1LossParameter(const void *primitive) {
     MS_LOG(ERROR) << "malloc SmoothL1LossParameter failed.";
     return nullptr;
   }
-  p->op_parameter_.type_ = prim->value_type();
+  p->op_parameter_.type_ = schema::PrimitiveType_SmoothL1Loss;
 
   auto smoothL1Loss_prim = prim->value_as_SmoothL1Loss();
 
@@ -76,7 +95,7 @@ OpParameter *PopulateSmoothL1LossGradParameter(const void *primitive) {
     MS_LOG(ERROR) << "malloc SmoothL1LossParameter failed.";
     return nullptr;
   }
-  p->op_parameter_.type_ = prim->value_type();
+  p->op_parameter_.type_ = schema::PrimitiveType_SmoothL1LossGrad;
 
   auto smoothL1LossGrad_prim = prim->value_as_SmoothL1LossGrad();
 
@@ -95,7 +114,7 @@ OpParameter *PopulateApplyMomentumParameter(const void *primitive) {
     MS_LOG(ERROR) << "malloc ApplyMomentumParameter failed.";
     return nullptr;
   }
-  p->op_parameter_.type_ = prim->value_type();
+  p->op_parameter_.type_ = schema::PrimitiveType_ApplyMomentum;
 
   auto applyMomentum_prim = prim->value_as_ApplyMomentum();
 
@@ -141,7 +160,7 @@ OpParameter *PopulateAdamParameter(const void *primitive) {
     MS_LOG(ERROR) << "new AdamParameter failed.";
     return nullptr;
   }
-  p->op_parameter_.type_ = prim->value_type();
+  p->op_parameter_.type_ = schema::PrimitiveType_Adam;
 
   auto adam_prim = prim->value_as_Adam();
 
@@ -160,7 +179,7 @@ OpParameter *PopulateSgdParameter(const void *primitive) {
     MS_LOG(ERROR) << "malloc SgdParameter failed.";
     return nullptr;
   }
-  p->op_parameter_.type_ = prim->value_type();
+  p->op_parameter_.type_ = schema::PrimitiveType_SGD;
 
   auto sgd_prim = prim->value_as_Sgd();
 
@@ -187,7 +206,7 @@ OpParameter *PopulateSparseSoftmaxCrossEntropyParameter(const void *primitive) {
 
   sce_param->is_grad = sparseSoftmaxCrossEntropy_prim->isGrad();
 
-  sce_param->op_parameter_.type_ = prim->value_type();
+  sce_param->op_parameter_.type_ = schema::PrimitiveType_SparseSoftmaxCrossEntropy;
   return reinterpret_cast<OpParameter *>(sce_param);
 }
 
@@ -196,7 +215,6 @@ OpParameter *PopulateSoftmaxCrossEntropyParameter(const void *primitive) {
     MS_LOG(ERROR) << "Primitive is nullptr when populating parameter for op.";
     return nullptr;
   }
-  auto *prim = static_cast<const schema::v0::Primitive *>(primitive);
   SoftmaxCrossEntropyParameter *sce_param =
     reinterpret_cast<SoftmaxCrossEntropyParameter *>(malloc(sizeof(SoftmaxCrossEntropyParameter)));
   if (sce_param == nullptr) {
@@ -204,7 +222,7 @@ OpParameter *PopulateSoftmaxCrossEntropyParameter(const void *primitive) {
     return nullptr;
   }
   sce_param->is_grad = 0;
-  sce_param->op_parameter_.type_ = prim->value_type();
+  sce_param->op_parameter_.type_ = schema::PrimitiveType_SoftmaxCrossEntropy;
   return reinterpret_cast<OpParameter *>(sce_param);
 }
 
@@ -219,7 +237,7 @@ OpParameter *PopulatePoolingGradParameter(const void *primitive) {
     MS_LOG(ERROR) << "malloc PoolingParameter failed.";
     return nullptr;
   }
-  pooling_param->op_parameter_.type_ = prim->value_type();
+  pooling_param->op_parameter_.type_ = schema::PrimitiveType_PoolingGrad;
   auto poolingGrad_prim = prim->value_as_PoolingGrad();
 
   pooling_param->global_ = poolingGrad_prim->global();
@@ -272,7 +290,7 @@ OpParameter *PopulateActivationGradParameter(const void *primitive) {
     MS_LOG(ERROR) << "malloc ActivationParameter failed.";
     return nullptr;
   }
-  act_param->op_parameter_.type_ = prim->value_type();
+  act_param->op_parameter_.type_ = schema::PrimitiveType_ActivationGrad;
   auto activationGrad_prim = prim->value_as_ActivationGrad();
 
   act_param->type_ = static_cast<int>(activationGrad_prim->type());
@@ -292,7 +310,7 @@ OpParameter *PopulateConvolutionGradFilterParameter(const void *primitive) {
     MS_LOG(ERROR) << "malloc Param for conv grad filter failed.";
     return nullptr;
   }
-  param->op_parameter_.type_ = prim->value_type();
+  param->op_parameter_.type_ = schema::PrimitiveType_Conv2DBackpropFilterFusion;
 
   auto convolutionGradFilter_prim = prim->value_as_Conv2DGradFilter();
   param->kernel_h_ = convolutionGradFilter_prim->kernelH();
@@ -333,7 +351,7 @@ OpParameter *PopulateConvolutionGradInputParameter(const void *primitive) {
     MS_LOG(ERROR) << "malloc Param for conv grad filter failed.";
     return nullptr;
   }
-  param->op_parameter_.type_ = prim->value_type();
+  param->op_parameter_.type_ = schema::PrimitiveType_Conv2DBackpropInputFusion;
 
   auto convolutionGradInput_prim = prim->value_as_Conv2DGradInput();
 
@@ -375,7 +393,7 @@ OpParameter *PopulateGroupConvolutionGradInputParameter(const void *primitive) {
     MS_LOG(ERROR) << "new Param for conv grad filter failed.";
     return nullptr;
   }
-  param->op_parameter_.type_ = prim->value_type();
+  param->op_parameter_.type_ = schema::PrimitiveType_Conv2DBackpropInputFusion;
 
   auto groupConvolutionGradInput_prim = prim->value_as_GroupConv2DGradInput();
 
@@ -417,7 +435,7 @@ OpParameter *PopulatePowerGradParameter(const void *primitive) {
     MS_LOG(ERROR) << "malloc PowerParameter failed.";
     return nullptr;
   }
-  power_param->op_parameter_.type_ = prim->value_type();
+  power_param->op_parameter_.type_ = schema::PrimitiveType_PowerGrad;
   auto powerGrad_prim = prim->value_as_PowerGrad();
 
   power_param->power_ = powerGrad_prim->power();
@@ -431,14 +449,13 @@ OpParameter *PopulateBiasGradParameter(const void *primitive) {
     MS_LOG(ERROR) << "Primitive is nullptr when populating parameter for op.";
     return nullptr;
   }
-  auto *prim = static_cast<const schema::v0::Primitive *>(primitive);
 
   ArithmeticParameter *arithmetic_param = reinterpret_cast<ArithmeticParameter *>(malloc(sizeof(ArithmeticParameter)));
   if (arithmetic_param == nullptr) {
     MS_LOG(ERROR) << "malloc ArithmeticParameter failed.";
     return nullptr;
   }
-  arithmetic_param->op_parameter_.type_ = prim->value_type();
+  arithmetic_param->op_parameter_.type_ = schema::PrimitiveType_BiasGrad;
   return reinterpret_cast<OpParameter *>(arithmetic_param);
 }
 
@@ -454,7 +471,7 @@ OpParameter *PopulateBNGradParameter(const void *primitive) {
     MS_LOG(ERROR) << "malloc BNGradParameter failed.";
     return nullptr;
   }
-  bnGrad_param->op_parameter_.type_ = prim->value_type();
+  bnGrad_param->op_parameter_.type_ = schema::PrimitiveType_BNGrad;
   auto bNGrad_prim = prim->value_as_BNGrad();
 
   bnGrad_param->epsilon_ = bNGrad_prim->eps();
@@ -469,7 +486,7 @@ OpParameter *PopulateDropoutParameter(const void *primitive) {
     return nullptr;
   }
   memset(dropout_parameter, 0, sizeof(DropoutParameter));
-  dropout_parameter->op_parameter_.type_ = prim->value_type();
+  dropout_parameter->op_parameter_.type_ = schema::PrimitiveType_Dropout;
   auto dropout_prim = prim->value_as_Dropout();
 
   dropout_parameter->ratio_ = dropout_prim->ratio();
@@ -489,7 +506,7 @@ OpParameter *PopulateDropoutGradParameter(const void *primitive) {
     return nullptr;
   }
   memset(dropoutGrad_parameter, 0, sizeof(DropoutParameter));
-  dropoutGrad_parameter->op_parameter_.type_ = prim->value_type();
+  dropoutGrad_parameter->op_parameter_.type_ = schema::PrimitiveType_DropoutGrad;
   auto dropoutGrad_prim = prim->value_as_DropoutGrad();
 
   dropoutGrad_parameter->ratio_ = dropoutGrad_prim->ratio();
@@ -509,7 +526,15 @@ OpParameter *PopulateArithmeticGradParameter(const void *primitive) {
   }
   memset(arithmetic_param, 0, sizeof(ArithmeticParameter));
   auto *prim = static_cast<const schema::v0::Primitive *>(primitive);
-  arithmetic_param->op_parameter_.type_ = prim->value_type();
+  if (prim->value_type() == schema::v0::PrimitiveType_MaximumGrad) {
+    arithmetic_param->op_parameter_.type_ = schema::PrimitiveType_MaximumGrad;
+  } else if (prim->value_type() == schema::v0::PrimitiveType_MinimumGrad) {
+    arithmetic_param->op_parameter_.type_ = schema::PrimitiveType_MinimumGrad;
+  } else {
+    MS_LOG(ERROR) << "unsupport type: " << schema::v0::EnumNamePrimitiveType(prim->value_type());
+    free(arithmetic_param);
+    return nullptr;
+  }
   return reinterpret_cast<OpParameter *>(arithmetic_param);
 }
 

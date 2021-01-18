@@ -306,27 +306,6 @@ int MindirAdjustPass::ComputeQuantParams(std::shared_ptr<AnfNode> anf_node) {
     MS_LOG(ERROR) << "compute quant param failed.";
     return lite::RET_ERROR;
   }
-  //  if (!CheckPrimitiveType(anf_node, prim::kPrimReturn) && !CheckPrimitiveType(anf_node, prim::kPrimMakeTuple)) {
-  //    auto primitive_c = PrimitiveC::Create(*primitive, inputs, quant_type_);
-  //    if (primitive_c == nullptr) {
-  //      MS_LOG(ERROR) << "fail to create a primitive_c: " << cnode->fullname_with_scope();
-  //      lite::NoSupportOp::GetInstance()->InsertOp(primitive->name());
-  //      return lite::RET_NOT_FIND_OP;
-  //    }
-  //    if (primitive->GetAttr("quant_params") != nullptr) {
-  //      primitive_c->AddAttr("quant_params", primitive->GetAttr("quant_params"));
-  //    }
-  //    value_node->set_value(primitive_c);
-  //  } else {
-  //    auto primitiveT = std::make_unique<schema::PrimitiveT>();
-  //    primitiveT->value.type = (CheckPrimitiveType(anf_node, prim::kPrimReturn) ? schema::PrimitiveType_Return
-  //                                                                              : schema::PrimitiveType_MakeTuple);
-  //    auto primitive_c = std::make_shared<PrimitiveC>(primitiveT.release());
-  //    if (primitive->GetAttr("quant_params") != nullptr) {
-  //      primitive_c->AddAttr("quant_params", primitive->GetAttr("quant_params"));
-  //    }
-  //    value_node->set_value(primitive_c);
-  //  }
   return lite::RET_OK;
 }
 

@@ -332,7 +332,7 @@ CNodePtr SlicePreposePass::CreateReshapeCNode(const FuncGraphPtr &graph, const s
   std::vector<int> shape;
   std::transform(shape_vector.begin(), shape_vector.end(), std::back_inserter(shape),
                  [](int64_t val) { return static_cast<int>(val); });
-  auto shape_node = BuildIntVectorParameterNode(
+  auto shape_node = BuildIntVecParameterNode(
     graph, shape, preceed_cnode->fullname_with_scope() + "_shape_" + std::to_string(node_name_index));
   node_name_index++;
   if (shape_node == nullptr) {
@@ -520,7 +520,7 @@ bool SlicePreposePass::PreposeWithNormalReshape(const FuncGraphPtr &graph, const
   std::vector<int> new_shape_out_copy;
   std::transform(shape_out_copy.begin(), shape_out_copy.end(), std::back_inserter(new_shape_out_copy),
                  [](int64_t val) { return static_cast<int>(val); });
-  auto shape_node = BuildIntVectorParameterNode(
+  auto shape_node = BuildIntVecParameterNode(
     graph, new_shape_out_copy, reshape_cnode->fullname_with_scope() + "_shape_" + std::to_string(node_name_index));
   node_name_index++;
   if (shape_node == nullptr) {
@@ -530,9 +530,9 @@ bool SlicePreposePass::PreposeWithNormalReshape(const FuncGraphPtr &graph, const
   reshape_cnode->set_inputs({reshape_cnode->input(0), reshape_cnode->input(1), shape_node});
 
   slice_node->set_axes(new_axes);
-  auto new_begin_parameter = BuildIntVectorParameterNode(
+  auto new_begin_parameter = BuildIntVecParameterNode(
     graph, new_begin, slice_cnode->input(SliceBeginIndex)->cast<ParameterPtr>()->fullname_with_scope());
-  auto new_size_parameter = BuildIntVectorParameterNode(
+  auto new_size_parameter = BuildIntVecParameterNode(
     graph, new_size, slice_cnode->input(SliceSizeIndex)->cast<ParameterPtr>()->fullname_with_scope());
   slice_cnode->set_input(SliceBeginIndex, new_begin_parameter);
   slice_cnode->set_input(SliceSizeIndex, new_size_parameter);
@@ -567,10 +567,10 @@ CNodePtr SlicePreposePass::CreateSlice1ForReshapePrepose(const FuncGraphPtr &gra
     MS_LOG(ERROR) << "CreateSliceValueNode failed";
     return nullptr;
   }
-  auto begin_parameter = BuildIntVectorParameterNode(
+  auto begin_parameter = BuildIntVecParameterNode(
     graph, new_begin1, slice_cnode->fullname_with_scope() + "_begin_" + std::to_string(node_name_index));
   node_name_index += 1;
-  auto size_parameter = BuildIntVectorParameterNode(
+  auto size_parameter = BuildIntVecParameterNode(
     graph, new_size1, slice_cnode->fullname_with_scope() + "_size_" + std::to_string(node_name_index));
   node_name_index += 1;
   auto new_slice1_cnode = graph->NewCNode({new_slice1, matmul_cnode, begin_parameter, size_parameter});
@@ -609,10 +609,10 @@ CNodePtr SlicePreposePass::CreateSlice2ForReshapePrepose(const FuncGraphPtr &gra
     MS_LOG(ERROR) << "CreateSliceValueNode failed";
     return nullptr;
   }
-  auto begin_parameter = BuildIntVectorParameterNode(
+  auto begin_parameter = BuildIntVecParameterNode(
     graph, new_begin2, slice_cnode->fullname_with_scope() + "_begin_" + std::to_string(node_name_index));
   node_name_index += 1;
-  auto size_parameter = BuildIntVectorParameterNode(
+  auto size_parameter = BuildIntVecParameterNode(
     graph, new_size2, slice_cnode->fullname_with_scope() + "_size_" + std::to_string(node_name_index));
   node_name_index += 1;
   auto new_slice2_cnode = graph->NewCNode({new_slice2, new_reshape1_cnode, begin_parameter, size_parameter});
@@ -926,10 +926,10 @@ bool SlicePreposePass::PreposeWithMatmul(const FuncGraphPtr &graph, const CNodeP
       }
     }
     auto left_slice_vnode = CreateSliceValueNode(graph, left_axes);
-    auto begin_parameter = BuildIntVectorParameterNode(
+    auto begin_parameter = BuildIntVecParameterNode(
       graph, left_begin, slice_cnode->fullname_with_scope() + "_begin_" + std::to_string(node_name_index));
     node_name_index += 1;
-    auto size_parameter = BuildIntVectorParameterNode(
+    auto size_parameter = BuildIntVecParameterNode(
       graph, left_size, slice_cnode->fullname_with_scope() + "_size_" + std::to_string(node_name_index));
     node_name_index += 1;
     if (left_slice_vnode == nullptr) {
@@ -952,10 +952,10 @@ bool SlicePreposePass::PreposeWithMatmul(const FuncGraphPtr &graph, const CNodeP
         right_size[i] = -1;
       }
     }
-    auto begin_parameter = BuildIntVectorParameterNode(
+    auto begin_parameter = BuildIntVecParameterNode(
       graph, right_begin, slice_cnode->fullname_with_scope() + "_begin_" + std::to_string(node_name_index));
     node_name_index += 1;
-    auto size_parameter = BuildIntVectorParameterNode(
+    auto size_parameter = BuildIntVecParameterNode(
       graph, right_size, slice_cnode->fullname_with_scope() + "_size_" + std::to_string(node_name_index));
     node_name_index += 1;
     auto right_slice_vnode = CreateSliceValueNode(graph, right_axes);
@@ -1054,10 +1054,10 @@ bool SlicePreposePass::PreposeWithFullConnection(const FuncGraphPtr &graph, cons
     MS_LOG(ERROR) << "create FuncGraphTransaction failed";
     return false;
   }
-  auto begin_parameter = BuildIntVectorParameterNode(
+  auto begin_parameter = BuildIntVecParameterNode(
     graph, new_begin, slice_cnode->fullname_with_scope() + "_begin_" + std::to_string(node_name_index));
   node_name_index += 1;
-  auto size_parameter = BuildIntVectorParameterNode(
+  auto size_parameter = BuildIntVecParameterNode(
     graph, new_size, slice_cnode->fullname_with_scope() + "_size_" + std::to_string(node_name_index));
   node_name_index += 1;
   const std::vector<AnfNodePtr> inputs = {new_slice_vnode, fc_cnode->input(1), begin_parameter, size_parameter};
@@ -1117,10 +1117,10 @@ bool SlicePreposePass::PreposeWithTranspose(const FuncGraphPtr &graph, const CNo
       }
     }
   }
-  auto begin_parameter = BuildIntVectorParameterNode(
+  auto begin_parameter = BuildIntVecParameterNode(
     graph, slice_begin, slice_cnode->fullname_with_scope() + "_begin_" + std::to_string(node_name_index));
   node_name_index += 1;
-  auto size_parameter = BuildIntVectorParameterNode(
+  auto size_parameter = BuildIntVecParameterNode(
     graph, slice_size, slice_cnode->fullname_with_scope() + "_size_" + std::to_string(node_name_index));
   node_name_index += 1;
   slice_cnode->set_input(SliceBeginIndex, begin_parameter);
@@ -1205,10 +1205,10 @@ bool SlicePreposePass::PreposeWithArithmetic(const FuncGraphPtr &graph, const CN
           changed = false;
           break;
         }
-        auto begin_parameter = BuildIntVectorParameterNode(
+        auto begin_parameter = BuildIntVecParameterNode(
           graph, new_begin, slice_cnode->fullname_with_scope() + "_begin_" + std::to_string(node_name_index));
         node_name_index += 1;
-        auto size_parameter = BuildIntVectorParameterNode(
+        auto size_parameter = BuildIntVecParameterNode(
           graph, new_size, slice_cnode->fullname_with_scope() + "_size_" + std::to_string(node_name_index));
         node_name_index += 1;
         std::vector<AnfNodePtr> slice_inputs = {new_slice_vnode, arithmetic_cnode->input(i), begin_parameter,
@@ -1298,10 +1298,10 @@ bool SlicePreposePass::MergeSequentialSlice(const FuncGraphPtr &graph, const CNo
     }
   }
   slice2_node->set_axes(axes_new);
-  auto begin_parameter = BuildIntVectorParameterNode(
+  auto begin_parameter = BuildIntVecParameterNode(
     graph, begin_new, slice2_cnode->fullname_with_scope() + "_begin_" + std::to_string(node_name_index));
   node_name_index += 1;
-  auto size_parameter = BuildIntVectorParameterNode(
+  auto size_parameter = BuildIntVecParameterNode(
     graph, size_new, slice2_cnode->fullname_with_scope() + "_size_" + std::to_string(node_name_index));
   node_name_index += 1;
   slice2_cnode->set_input(SliceBeginIndex, begin_parameter);
