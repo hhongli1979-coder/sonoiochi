@@ -35,13 +35,11 @@ int PadInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **ou
   if (size > MAX_PAD_SIZE) {
     return NNACL_PARAM_INVALID;
   }
-  for (int i = 0; i < MAX_PAD_SIZE - size; ++i) {
-    param->paddings_[i] = 0;
-  }
+
+  param->padding_length = size;
   for (int i = 0; i < size; ++i) {
-    param->paddings_[MAX_PAD_SIZE - size + i] = ((int *)paddings->data_)[i];
+    param->paddings_[i] = ((int *)paddings->data_)[i];
   }
-  param->padding_length = MAX_PAD_SIZE;
 
   int output_shape[MAX_SHAPE_SIZE];
   size_t output_shape_size = 0;
