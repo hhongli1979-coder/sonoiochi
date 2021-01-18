@@ -222,7 +222,7 @@ kernel::LiteKernel *CpuDeConvFp16KernelCreator(const std::vector<lite::Tensor *>
 
   auto *weight_tensor = inputs.at(kWeightIndex);
   int group = reinterpret_cast<ConvParameter *>(opParameter)->group_;
-  if (group == weight_tensor->Channel() && group == weight_tensor->Batch()) {
+  if (group == inputs[0]->Channel() && group == outputs[0]->Channel()) {
     return CpuDeconvDwFp16KernelCreator(inputs, outputs, opParameter, ctx, desc);
   }
   MS_ASSERT(group == 1);
