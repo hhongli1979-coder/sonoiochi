@@ -28,12 +28,10 @@ namespace cops {
 constexpr auto kNameWhere = "Where";
 class Where : public PrimitiveC {
  public:
-  Where() : PrimitiveC(kNameWhere) {}
+  Where() : PrimitiveC(kNameWhere) { InitIOName({"condition"}, {"output"}); }
   ~Where() = default;
   MS_DECLARE_PARENT(Where, PrimitiveC);
-  void Init(const std::vector<bool> &condition);
-  void set_condition(const std::vector<bool> &condition);
-  std::vector<bool> get_condition() const;
+  void Init() {}
 };
 
 AbstractBasePtr WhereInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,

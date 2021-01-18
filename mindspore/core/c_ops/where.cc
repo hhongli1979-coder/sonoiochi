@@ -22,14 +22,7 @@
 
 namespace mindspore {
 namespace cops {
-void Where::Init(const std::vector<bool> &condition) { this->set_condition(condition); }
 
-void Where::set_condition(const std::vector<bool> &condition) { this->AddAttr(kCondition, MakeValue(condition)); }
-
-std::vector<bool> Where::get_condition() const {
-  auto value_ptr = this->GetAttr(kCondition);
-  return GetValue<std::vector<bool>>(value_ptr);
-}
 // AbstractBasePtr WhereInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
 //                           const std::vector<AbstractBasePtr> &input_args) {
 //  MS_EXCEPTION_IF_NULL(primitive);
