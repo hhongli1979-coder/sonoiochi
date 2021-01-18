@@ -141,8 +141,8 @@ STATUS InferShapePass::Run(MetaGraphT *graph) {
   for (auto idx : graph->inputIndex) {
     auto input_tensor = graph->allTensors[idx].get();
     if (input_tensor->dims.empty()) {
-      MS_LOG(DEBUG) << "Input's shape is null, so inferShape is uncessary";
-      return RET_OK;
+      MS_LOG(DEBUG) << "Input's shape is null, so inferShape is unnecessary";
+      return RET_INFER_INVALID;
     }
   }
 

@@ -30,20 +30,6 @@ mindspore::PrimitiveC *TfliteWhereParser::Parse(const std::unique_ptr<tflite::Op
     return nullptr;
   }
 
-  MS_ASSERT(tflite_op != nullptr);
-  MS_ASSERT(tflite_model != nullptr);
-  const auto &tflite_subgraph = tflite_model->subgraphs.front();
-  if (tflite_subgraph == nullptr) {
-    MS_LOG(ERROR) << "tflite_subgraph is nullptr";
-    return nullptr;
-  }
-  std::vector<bool> condition;
-  if (GetTfliteData(tflite_op->inputs[0], tflite_subgraph->tensors, tflite_model->buffers, condition)) {
-    MS_LOG(ERROR) << "get where -> condition failed";
-    return nullptr;
-  }
-  prim->set_condition(condition);
-
   return prim;
 }
 
