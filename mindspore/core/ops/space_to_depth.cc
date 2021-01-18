@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "c_ops/space_to_depth.h"
+#include "ops/space_to_depth.h"
 
 namespace mindspore {
 namespace ops {

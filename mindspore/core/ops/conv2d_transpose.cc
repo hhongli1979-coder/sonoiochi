@@ -20,7 +20,7 @@
 #include <memory>
 #include <set>
 
-#include "c_ops/conv2d_transpose.h"
+#include "ops/conv2d_transpose.h"
 
 namespace mindspore {
 namespace ops {

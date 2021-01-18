@@ -16,7 +16,7 @@
 #include <vector>
 #include <memory>
 #include "common/common_test.h"
-#include "c_ops/one_hot.h"
+#include "ops/one_hot.h"
 #include "ir/dtype/type.h"
 #include "ir/value.h"
 #include "abstract/dshape.h"

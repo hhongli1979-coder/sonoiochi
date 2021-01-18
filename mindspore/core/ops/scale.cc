@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "c_ops/scale.h"
+#include "ops/scale.h"
 
 namespace mindspore {
 namespace ops {

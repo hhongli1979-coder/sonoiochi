@@ -21,8 +21,8 @@
 #include <vector>
 #include <map>
 
-#include "c_ops/binary_cross_entropy.h"
-#include "c_ops/op_utils.h"
+#include "ops/binary_cross_entropy.h"
+#include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
 

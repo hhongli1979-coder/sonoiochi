@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "c_ops/floor.h"
+#include "ops/floor.h"
 #include <string>
 #include <algorithm>
 #include <memory>

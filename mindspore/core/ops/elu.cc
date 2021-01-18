@@ -20,9 +20,9 @@
 #include <map>
 #include <set>
 #include <vector>
-#include "c_ops/elu.h"
+#include "ops/elu.h"
 
-#include "c_ops/op_utils.h"
+#include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
 

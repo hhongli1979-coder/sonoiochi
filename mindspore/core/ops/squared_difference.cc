@@ -17,8 +17,8 @@
 #include <set>
 #include <map>
 #include <string>
-#include "c_ops/squared_difference.h"
-#include "c_ops/op_utils.h"
+#include "ops/squared_difference.h"
+#include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
 

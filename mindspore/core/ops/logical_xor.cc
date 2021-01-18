@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "c_ops/logical_xor.h"
+#include "ops/logical_xor.h"
 
 namespace mindspore {
 namespace ops {

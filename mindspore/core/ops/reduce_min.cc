@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "c_ops/reduce_min.h"
+#include "ops/reduce_min.h"
 #include <memory>
 
 namespace mindspore {

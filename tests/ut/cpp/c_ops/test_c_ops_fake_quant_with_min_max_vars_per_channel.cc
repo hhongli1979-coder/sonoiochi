@@ -16,7 +16,7 @@
 #include <vector>
 #include <memory>
 #include "common/common_test.h"
-#include "c_ops/fake_quant_with_min_max_vars_per_channel.h"
+#include "ops/fake_quant_with_min_max_vars_per_channel.h"
 #include "ir/dtype/type.h"
 #include "ir/value.h"
 #include "abstract/dshape.h"

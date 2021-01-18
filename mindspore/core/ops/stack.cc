@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "c_ops/stack.h"
+#include "ops/stack.h"
 
 namespace mindspore {
 namespace ops {

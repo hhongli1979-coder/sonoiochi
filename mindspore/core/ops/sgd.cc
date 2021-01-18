@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "c_ops/sgd.h"
+#include "ops/sgd.h"
 
 namespace mindspore {
 namespace ops {

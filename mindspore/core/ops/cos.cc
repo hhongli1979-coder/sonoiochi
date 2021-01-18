@@ -17,7 +17,7 @@
 #include <set>
 #include <map>
 #include <string>
-#include "c_ops/cos.h"
+#include "ops/cos.h"
 
 namespace mindspore {
 namespace ops {

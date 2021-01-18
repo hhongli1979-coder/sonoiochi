@@ -21,7 +21,7 @@
 #include <vector>
 #include <numeric>
 #include <functional>
-#include "c_ops/reshape.h"
+#include "ops/reshape.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
 

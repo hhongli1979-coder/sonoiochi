@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "c_ops/control_depend.h"
+#include "ops/control_depend.h"
 
 namespace mindspore {
 namespace ops {

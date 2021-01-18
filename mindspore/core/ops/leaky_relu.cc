@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "c_ops/leaky_relu.h"
+#include "ops/leaky_relu.h"
 
 namespace mindspore {
 namespace ops {

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "c_ops/squeeze.h"
+#include "ops/squeeze.h"
 
 namespace mindspore {
 namespace ops {

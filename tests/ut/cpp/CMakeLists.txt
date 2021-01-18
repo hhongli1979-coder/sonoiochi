@@ -39,7 +39,7 @@ if (ENABLE_MINDDATA)
             ./abstract/*.cc
             ./base/*.cc
             ./dataset/*.cc
-            ./c_ops/*.cc
+            ./ops/*.cc
             ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/kernels/image/lite_cv/*.cc
             ./debug/*.cc
             ./device/*.cc

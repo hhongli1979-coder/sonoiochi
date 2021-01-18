@@ -19,8 +19,8 @@
 #include <vector>
 #include <memory>
 
-#include "c_ops/primitive_c.h"
-#include "c_ops/op_utils.h"
+#include "ops/primitive_c.h"
+#include "ops/op_utils.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
 

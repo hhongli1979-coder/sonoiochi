@@ -16,7 +16,7 @@
 
 #include <vector>
 
-#include "c_ops/hashtable_lookup.h"
+#include "ops/hashtable_lookup.h"
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {

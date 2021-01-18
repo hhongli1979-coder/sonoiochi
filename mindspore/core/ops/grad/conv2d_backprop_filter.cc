@@ -18,8 +18,8 @@
 #include <map>
 #include <memory>
 
-#include "c_ops/grad/conv2d_backprop_filter.h"
-#include "c_ops/op_utils.h"
+#include "ops/grad/conv2d_backprop_filter.h"
+#include "ops/op_utils.h"
 
 namespace mindspore {
 namespace ops {

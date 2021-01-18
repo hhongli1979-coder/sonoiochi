@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 
-#include "c_ops/bias_add.h"
+#include "ops/bias_add.h"
 #include <memory>
-#include "c_ops/op_utils.h"
+#include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 // Add
 #include "abstract/primitive_infer_map.h"

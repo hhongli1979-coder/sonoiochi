@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "c_ops/arg_max.h"
+#include "ops/arg_max.h"
 
 namespace mindspore {
 namespace ops {

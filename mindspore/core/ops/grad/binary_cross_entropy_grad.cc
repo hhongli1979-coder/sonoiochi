@@ -18,7 +18,7 @@
 #include <map>
 #include <string>
 
-#include "c_ops/grad/binary_cross_entropy_grad.h"
+#include "ops/grad/binary_cross_entropy_grad.h"
 
 namespace mindspore {
 namespace ops {

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "c_ops/cast.h"
+#include "ops/cast.h"
 
 namespace mindspore {
 namespace ops {

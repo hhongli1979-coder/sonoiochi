@@ -18,7 +18,7 @@
 #include <vector>
 #include <memory>
 
-#include "c_ops/asin.h"
+#include "ops/asin.h"
 
 namespace mindspore {
 namespace ops {

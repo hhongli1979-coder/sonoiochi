@@ -14,12 +14,12 @@
  * limitations under the License.
  */
 
-#include "c_ops/depthwise_conv2d.h"
+#include "ops/depthwise_conv2d.h"
 #include <string>
 #include <memory>
 #include <vector>
 #include <algorithm>
-#include "c_ops/op_utils.h"
+#include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
 

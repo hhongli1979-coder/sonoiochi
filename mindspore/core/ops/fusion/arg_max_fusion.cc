@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "c_ops/fusion/arg_max_fusion.h"
+#include "ops/fusion/arg_max_fusion.h"
 
 namespace mindspore {
 namespace ops {

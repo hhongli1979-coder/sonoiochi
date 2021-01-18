@@ -19,8 +19,8 @@
 #include <vector>
 #include <memory>
 
-#include "c_ops/max_pool.h"
-#include "c_ops/op_utils.h"
+#include "ops/max_pool.h"
+#include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {

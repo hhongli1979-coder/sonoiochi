@@ -14,10 +14,10 @@
  * limitations under the License.
  */
 
-#include "c_ops/grad/bn_grad.h"
+#include "ops/grad/bn_grad.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
-#include "c_ops/op_utils.h"
+#include "ops/op_utils.h"
 
 namespace mindspore {
 namespace ops {

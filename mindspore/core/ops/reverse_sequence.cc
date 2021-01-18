@@ -17,8 +17,8 @@
 #include <set>
 #include <vector>
 #include <memory>
-#include "c_ops/reverse_sequence.h"
-#include "c_ops/op_utils.h"
+#include "ops/reverse_sequence.h"
+#include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {

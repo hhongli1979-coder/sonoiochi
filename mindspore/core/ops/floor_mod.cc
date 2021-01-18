@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "c_ops/floor_mod.h"
+#include "ops/floor_mod.h"
 
 namespace mindspore {
 namespace ops {

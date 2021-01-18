@@ -18,7 +18,7 @@
 #define MINDSPORE_CORE_C_OPS_PRELU_FUSION_H_
 #include <vector>
 
-#include "c_ops/prelu.h"
+#include "ops/prelu.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
 

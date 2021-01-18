@@ -13,13 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "c_ops/depth_to_space.h"
+#include "ops/depth_to_space.h"
 #include <string>
 #include <algorithm>
 #include <memory>
 #include <set>
 #include <vector>
-#include "c_ops/op_utils.h"
+#include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
 

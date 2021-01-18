@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "c_ops/skip_gram.h"
+#include "ops/skip_gram.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
 

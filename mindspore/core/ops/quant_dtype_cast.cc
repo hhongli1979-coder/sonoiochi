@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "c_ops/quant_dtype_cast.h"
+#include "ops/quant_dtype_cast.h"
 
 namespace mindspore {
 namespace ops {

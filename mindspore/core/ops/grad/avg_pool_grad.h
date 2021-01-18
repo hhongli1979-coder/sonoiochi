@@ -20,8 +20,8 @@
 #include <vector>
 #include <string>
 #include <memory>
-#include "c_ops/grad/pool_grad.h"
-#include "c_ops/primitive_c.h"
+#include "ops/grad/pool_grad.h"
+#include "ops/primitive_c.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
 

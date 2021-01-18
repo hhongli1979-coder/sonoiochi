@@ -16,8 +16,8 @@
 
 #include <set>
 
-#include "c_ops/logical_not.h"
-#include "c_ops/op_utils.h"
+#include "ops/logical_not.h"
+#include "ops/op_utils.h"
 
 namespace mindspore {
 namespace ops {

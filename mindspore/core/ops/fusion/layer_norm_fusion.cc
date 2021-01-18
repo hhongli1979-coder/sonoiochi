@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "c_ops/fusion/layer_norm_fusion.h"
+#include "ops/fusion/layer_norm_fusion.h"
 
 namespace mindspore {
 namespace ops {

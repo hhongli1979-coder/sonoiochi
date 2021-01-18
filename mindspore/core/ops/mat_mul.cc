@@ -17,7 +17,7 @@
 #include <set>
 #include <map>
 #include <string>
-#include "c_ops/mat_mul.h"
+#include "ops/mat_mul.h"
 
 namespace mindspore {
 namespace ops {

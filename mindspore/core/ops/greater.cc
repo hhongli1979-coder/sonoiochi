@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "c_ops/greater.h"
+#include "ops/greater.h"
 #include <memory>
 
 namespace mindspore {

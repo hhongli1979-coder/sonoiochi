@@ -19,7 +19,7 @@
 #include <memory>
 #include <set>
 #include <vector>
-#include "c_ops/relu6.h"
+#include "ops/relu6.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
 

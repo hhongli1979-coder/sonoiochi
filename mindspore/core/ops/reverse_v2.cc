@@ -16,8 +16,8 @@
 
 #include <set>
 
-#include "c_ops/op_utils.h"
-#include "c_ops/reverse_v2.h"
+#include "ops/op_utils.h"
+#include "ops/reverse_v2.h"
 
 namespace mindspore {
 namespace ops {

@@ -20,8 +20,8 @@
 #include <vector>
 #include <memory>
 
-#include "c_ops/logical_or.h"
-#include "c_ops/op_utils.h"
+#include "ops/logical_or.h"
+#include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {

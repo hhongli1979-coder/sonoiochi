@@ -15,7 +15,7 @@
  */
 
 #include <set>
-#include "c_ops/broadcast_to.h"
+#include "ops/broadcast_to.h"
 
 namespace mindspore {
 namespace ops {

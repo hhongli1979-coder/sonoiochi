@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "c_ops/grad/neg_grad.h"
+#include "ops/grad/neg_grad.h"
 
 namespace mindspore {
 namespace ops {

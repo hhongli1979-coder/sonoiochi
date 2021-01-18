@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#include "c_ops/detection_post_process.h"
-#include "c_ops/op_utils.h"
+#include "ops/detection_post_process.h"
+#include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {

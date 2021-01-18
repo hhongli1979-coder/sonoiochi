@@ -16,7 +16,7 @@
 
 #include <set>
 
-#include "c_ops/non_max_suppression.h"
+#include "ops/non_max_suppression.h"
 
 namespace mindspore {
 namespace ops {

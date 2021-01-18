@@ -16,8 +16,8 @@
 
 #include <memory>
 
-#include "c_ops/fused_batch_norm.h"
-#include "c_ops/op_utils.h"
+#include "ops/fused_batch_norm.h"
+#include "ops/op_utils.h"
 
 namespace mindspore {
 namespace ops {

@@ -19,8 +19,8 @@
 #include <vector>
 #include <algorithm>
 #include <memory>
-#include "c_ops/equal.h"
-#include "c_ops/op_utils.h"
+#include "ops/equal.h"
+#include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
 

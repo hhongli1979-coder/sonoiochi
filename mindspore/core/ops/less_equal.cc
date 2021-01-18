@@ -18,8 +18,8 @@
 #include <algorithm>
 #include <memory>
 #include <vector>
-#include "c_ops/less_equal.h"
-#include "c_ops/op_utils.h"
+#include "ops/less_equal.h"
+#include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
 

@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#include "c_ops/fusion/partial_fusion.h"
-#include "c_ops/op_utils.h"
+#include "ops/fusion/partial_fusion.h"
+#include "ops/op_utils.h"
 
 namespace mindspore {
 namespace ops {

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "c_ops/pack.h"
+#include "ops/pack.h"
 
 namespace mindspore {
 namespace ops {

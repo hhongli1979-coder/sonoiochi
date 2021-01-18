@@ -16,7 +16,7 @@
 
 #ifndef MINDSPORE_CORE_C_OPS_MUL_FUSION_H_
 #define MINDSPORE_CORE_C_OPS_MUL_FUSION_H_
-#include "c_ops/mul.h"
+#include "ops/mul.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
 

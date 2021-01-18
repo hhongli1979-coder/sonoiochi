@@ -14,12 +14,12 @@
  * limitations under the License.
  */
 
-#include "c_ops/fusion/activation.h"
+#include "ops/fusion/activation.h"
 #include <string>
 #include <algorithm>
 #include <memory>
 #include <vector>
-#include "c_ops/op_utils.h"
+#include "ops/op_utils.h"
 
 namespace mindspore {
 namespace ops {

@@ -18,8 +18,8 @@
 #include <set>
 #include <map>
 #include <string>
-#include "c_ops/grad/smooth_l1_loss_grad.h"
-#include "c_ops/op_utils.h"
+#include "ops/grad/smooth_l1_loss_grad.h"
+#include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {

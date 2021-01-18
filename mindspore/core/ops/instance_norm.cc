@@ -14,13 +14,13 @@
  * limitations under the License.
  */
 
-#include "c_ops/instance_norm.h"
+#include "ops/instance_norm.h"
 #include <string>
 #include <algorithm>
 #include <memory>
 #include <set>
 #include <vector>
-#include "c_ops/op_utils.h"
+#include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
 

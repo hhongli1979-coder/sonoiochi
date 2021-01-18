@@ -15,8 +15,8 @@
  */
 
 #include <set>
-#include "c_ops/pad.h"
-#include "c_ops/op_utils.h"
+#include "ops/pad.h"
+#include "ops/op_utils.h"
 
 namespace mindspore {
 namespace ops {

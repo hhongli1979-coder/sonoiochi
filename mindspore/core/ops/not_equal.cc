@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "c_ops/not_equal.h"
+#include "ops/not_equal.h"
 
 namespace mindspore {
 namespace ops {

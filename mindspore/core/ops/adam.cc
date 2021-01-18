@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#include "c_ops/adam.h"
-#include "c_ops/op_utils.h"
+#include "ops/adam.h"
+#include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {

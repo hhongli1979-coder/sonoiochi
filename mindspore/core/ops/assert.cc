@@ -20,8 +20,8 @@
 #include <vector>
 #include <memory>
 
-#include "c_ops/assert.h"
-#include "c_ops/op_utils.h"
+#include "ops/assert.h"
+#include "ops/op_utils.h"
 
 namespace mindspore {
 namespace ops {

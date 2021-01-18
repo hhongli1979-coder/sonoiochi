@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "c_ops/grad/flatten_grad.h"
+#include "ops/grad/flatten_grad.h"
 
 namespace mindspore {
 namespace ops {

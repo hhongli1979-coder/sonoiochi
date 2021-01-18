@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 
-#include "c_ops/fusion/full_connection.h"
+#include "ops/fusion/full_connection.h"
 #include <string>
-#include "c_ops/op_utils.h"
+#include "ops/op_utils.h"
 
 namespace mindspore {
 namespace ops {

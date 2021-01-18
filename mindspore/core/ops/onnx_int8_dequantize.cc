@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "c_ops/onnx_int8_dequantize.h"
+#include "ops/onnx_int8_dequantize.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
 

@@ -16,7 +16,7 @@
 
 #include <set>
 
-#include "c_ops/l2_normalize.h"
+#include "ops/l2_normalize.h"
 
 namespace mindspore {
 namespace ops {

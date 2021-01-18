@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#include "c_ops/grad/dropout_grad.h"
-#include "c_ops/op_utils.h"
+#include "ops/grad/dropout_grad.h"
+#include "ops/op_utils.h"
 
 namespace mindspore {
 namespace ops {

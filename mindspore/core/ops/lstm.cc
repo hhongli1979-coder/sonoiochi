@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "c_ops/lstm.h"
+#include "ops/lstm.h"
 
 namespace mindspore {
 namespace ops {

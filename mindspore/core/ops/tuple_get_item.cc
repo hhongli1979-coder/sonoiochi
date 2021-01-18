@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "c_ops/tuple_get_item.h"
+#include "ops/tuple_get_item.h"
 
 namespace mindspore {
 namespace ops {

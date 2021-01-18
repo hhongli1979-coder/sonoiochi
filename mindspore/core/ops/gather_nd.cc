@@ -19,7 +19,7 @@
 #include <string>
 #include <vector>
 #include <memory>
-#include "c_ops/gather_nd.h"
+#include "ops/gather_nd.h"
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {

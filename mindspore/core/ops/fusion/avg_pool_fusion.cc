@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "c_ops/fusion/avg_pool_fusion.h"
+#include "ops/fusion/avg_pool_fusion.h"
 
 namespace mindspore {
 namespace ops {

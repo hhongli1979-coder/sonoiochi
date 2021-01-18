@@ -19,7 +19,7 @@
 #include <vector>
 #include <memory>
 
-#include "c_ops/add.h"
+#include "ops/add.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
 

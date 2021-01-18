@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "c_ops/add_fold.h"
+#include "ops/add_fold.h"
 
 namespace mindspore {
 namespace ops {

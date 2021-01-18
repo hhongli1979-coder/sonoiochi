@@ -19,7 +19,7 @@
 #include <vector>
 #include <memory>
 
-#include "c_ops/grad/conv2d_backprop_filter.h"
+#include "ops/grad/conv2d_backprop_filter.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
 

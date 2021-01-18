@@ -15,8 +15,8 @@
  */
 
 #include <memory>
-#include "c_ops/grad/group_conv2d_grad_input.h"
-#include "c_ops/op_utils.h"
+#include "ops/grad/group_conv2d_grad_input.h"
+#include "ops/op_utils.h"
 
 namespace mindspore {
 namespace ops {

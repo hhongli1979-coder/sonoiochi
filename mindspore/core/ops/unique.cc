@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "c_ops/unique.h"
+#include "ops/unique.h"
 
 namespace mindspore {
 namespace ops {

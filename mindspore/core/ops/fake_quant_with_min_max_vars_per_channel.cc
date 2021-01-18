@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#include "c_ops/fake_quant_with_min_max_vars_per_channel.h"
-#include "c_ops/op_utils.h"
+#include "ops/fake_quant_with_min_max_vars_per_channel.h"
+#include "ops/op_utils.h"
 
 namespace mindspore {
 namespace ops {

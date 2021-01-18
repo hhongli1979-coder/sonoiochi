@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "c_ops/rank.h"
+#include "ops/rank.h"
 
 namespace mindspore {
 namespace ops {

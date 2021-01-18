@@ -18,7 +18,7 @@
 #define MINDSPORE_CORE_C_OPS_DE_CONV2D_GRAD_FILTER_H_
 #include <vector>
 
-#include "c_ops/primitive_c.h"
+#include "ops/primitive_c.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
 

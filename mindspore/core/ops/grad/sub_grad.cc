@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "c_ops/grad/sub_grad.h"
+#include "ops/grad/sub_grad.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
 

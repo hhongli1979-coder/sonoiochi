@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "c_ops/conv2d.h"
+#include "ops/conv2d.h"
 #include <string>
 #include <algorithm>
 #include <memory>
@@ -23,7 +23,7 @@
 #include "ir/dtype/tensor_type.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
-#include "c_ops/control_depend.h"
+#include "ops/control_depend.h"
 
 namespace mindspore {
 namespace ops {

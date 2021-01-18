@@ -20,8 +20,8 @@
 #include <string>
 #include <memory>
 
-#include "c_ops/zeros_like.h"
-#include "c_ops/op_utils.h"
+#include "ops/zeros_like.h"
+#include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
 

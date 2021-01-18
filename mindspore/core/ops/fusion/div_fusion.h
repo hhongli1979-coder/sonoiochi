@@ -16,8 +16,8 @@
 
 #ifndef MINDSPORE_CORE_C_OPS_DIV_FUSION_H_
 #define MINDSPORE_CORE_C_OPS_DIV_FUSION_H_
-#include "c_ops/div.h"
-#include "c_ops/op_utils.h"
+#include "ops/div.h"
+#include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {

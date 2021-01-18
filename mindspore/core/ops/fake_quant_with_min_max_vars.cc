@@ -18,8 +18,8 @@
 #include <map>
 #include <string>
 #include <vector>
-#include "c_ops/fake_quant_with_min_max_vars.h"
-#include "c_ops/op_utils.h"
+#include "ops/fake_quant_with_min_max_vars.h"
+#include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
 

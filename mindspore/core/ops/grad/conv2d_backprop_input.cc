@@ -19,7 +19,7 @@
 #include <string>
 #include <memory>
 
-#include "c_ops/grad/conv2d_backprop_input.h"
+#include "ops/grad/conv2d_backprop_input.h"
 
 namespace mindspore {
 namespace ops {

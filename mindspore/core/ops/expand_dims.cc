@@ -20,10 +20,10 @@
 #include <memory>
 #include <set>
 #include <vector>
-#include "c_ops/expand_dims.h"
+#include "ops/expand_dims.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
-#include "c_ops/control_depend.h"
+#include "ops/control_depend.h"
 #include "utils/log_adapter.h"
 
 namespace mindspore {

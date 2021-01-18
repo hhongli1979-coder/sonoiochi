@@ -20,7 +20,7 @@
 #include <unordered_map>
 #include <utility>
 
-#include "c_ops/primitive_c.h"
+#include "ops/primitive_c.h"
 #include "ir/manager.h"
 #include "abstract/utils.h"
 #include "backend/kernel_compiler/common_utils.h"

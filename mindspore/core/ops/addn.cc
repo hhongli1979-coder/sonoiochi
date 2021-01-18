@@ -19,8 +19,8 @@
 #include <vector>
 #include <map>
 #include <memory>
-#include "c_ops/addn.h"
-#include "c_ops/op_utils.h"
+#include "ops/addn.h"
+#include "ops/op_utils.h"
 
 namespace mindspore {
 namespace ops {

@@ -16,7 +16,7 @@
 
 #include <set>
 
-#include "c_ops/atan.h"
+#include "ops/atan.h"
 
 namespace mindspore {
 namespace ops {

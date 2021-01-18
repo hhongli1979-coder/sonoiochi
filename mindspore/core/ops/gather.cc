@@ -16,7 +16,7 @@
 
 #include <set>
 #include <memory>
-#include "c_ops/gather.h"
+#include "ops/gather.h"
 
 namespace mindspore {
 namespace ops {

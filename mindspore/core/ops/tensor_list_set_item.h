@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_CORE_C_OPS_TENSOR_LIST_SET_ITEM_H_
 #define MINDSPORE_CORE_C_OPS_TENSOR_LIST_SET_ITEM_H_
 #include <memory>
-#include "c_ops/primitive_c.h"
+#include "ops/primitive_c.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
 

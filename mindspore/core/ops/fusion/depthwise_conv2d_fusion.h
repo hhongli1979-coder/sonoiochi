@@ -18,8 +18,8 @@
 #define MINDSPORE_CORE_C_OPS_DEPTHWISE_CONV2D_FUSION_H_
 #include <vector>
 
-#include "c_ops/depthwise_conv2d.h"
-#include "c_ops/op_utils.h"
+#include "ops/depthwise_conv2d.h"
+#include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {

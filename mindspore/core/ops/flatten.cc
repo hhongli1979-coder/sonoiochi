@@ -15,7 +15,7 @@
  */
 
 #include <set>
-#include "c_ops/flatten.h"
+#include "ops/flatten.h"
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {

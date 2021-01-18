@@ -18,7 +18,7 @@
 #define MINDSPORE_CORE_C_OPS_TENSOR_LIST_STACK_H_
 #include <memory>
 #include <vector>
-#include "c_ops/primitive_c.h"
+#include "ops/primitive_c.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
 

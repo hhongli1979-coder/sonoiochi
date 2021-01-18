@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "c_ops/fft_imag.h"
+#include "ops/fft_imag.h"
 #include <memory>
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"

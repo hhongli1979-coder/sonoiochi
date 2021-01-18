@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "c_ops/return.h"
+#include "ops/return.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
 

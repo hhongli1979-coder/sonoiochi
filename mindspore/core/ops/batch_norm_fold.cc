@@ -17,8 +17,8 @@
 #include <vector>
 #include <map>
 #include <string>
-#include "c_ops/batch_norm_fold.h"
-#include "c_ops/op_utils.h"
+#include "ops/batch_norm_fold.h"
+#include "ops/op_utils.h"
 
 namespace mindspore {
 namespace ops {

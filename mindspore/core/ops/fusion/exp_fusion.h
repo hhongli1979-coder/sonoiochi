@@ -16,7 +16,7 @@
 
 #ifndef MINDSPORE_CORE_C_OPS_EXP_FUSION_H_
 #define MINDSPORE_CORE_C_OPS_EXP_FUSION_H_
-#include "c_ops/exp.h"
+#include "ops/exp.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
 

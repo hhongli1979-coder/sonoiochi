@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "c_ops/select.h"
+#include "ops/select.h"
 
 namespace mindspore {
 namespace ops {

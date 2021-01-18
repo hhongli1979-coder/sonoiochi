@@ -14,14 +14,14 @@
  * limitations under the License.
  */
 
-#include "c_ops/strided_slice.h"
+#include "ops/strided_slice.h"
 #include <string>
 #include <algorithm>
 #include <memory>
 #include <set>
 #include <vector>
 #include <bitset>
-#include "c_ops/op_utils.h"
+#include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
 

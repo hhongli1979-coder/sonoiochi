@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#include "c_ops/adder.h"
-#include "c_ops/op_utils.h"
+#include "ops/adder.h"
+#include "ops/op_utils.h"
 
 namespace mindspore {
 namespace ops {

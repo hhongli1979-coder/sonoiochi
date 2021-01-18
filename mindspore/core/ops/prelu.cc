@@ -15,7 +15,7 @@
  */
 
 #include <set>
-#include "c_ops/prelu.h"
+#include "ops/prelu.h"
 
 namespace mindspore {
 namespace ops {

@@ -25,7 +25,7 @@
 #include <utility>
 #include "ir/tensor.h"
 #include "ir/param_info.h"
-#include "c_ops/primitive_c.h"
+#include "ops/primitive_c.h"
 #include "abstract/abstract_value.h"
 #include "utils/log_adapter.h"
 #include "utils/shape_utils.h"
