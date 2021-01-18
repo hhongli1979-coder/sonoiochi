@@ -30,6 +30,8 @@ namespace {
 // monad = UpdateState(input, attach)
 constexpr size_t kInputIndex = 1;
 constexpr size_t kAttachIndex = 2;
+constexpr size_t kMakeTupleSize = 3;
+constexpr size_t kMinDependSize = 3;
 
 FuncGraphManagerPtr GetManager(const AnfNodePtr &node) {
   auto fg = node->func_graph();
@@ -109,7 +111,7 @@ AnfNodePtr EliminateUpdateStateForPureNode(const CNodePtr &update_state, const A
 //    out = x_user(x)
 //    u2 = u_user(u)
 AnfNodePtr EliminateUpdateStateWithDepend(const CNodePtr &update_state, const CNodePtr &depend) {
-  auto input_monad = depend->inputs().at(kAttachIndex);
+  auto input_monad = depend->inputs().back();
   if (!HasAbstractMonad(input_monad)) {
     // Skip if Depend attach input is not a monad.
     return nullptr;
@@ -134,8 +136,17 @@ AnfNodePtr EliminateUpdateStateWithDepend(const CNodePtr &update_state, const CN
     return nullptr;
   }
   // Replace Depend with its input.
-  auto depend_input = depend->inputs().at(kInputIndex);
-  mgr->Replace(depend, depend_input);
+  if (depend->size() == kMinDependSize) {
+    auto depend_input = depend->inputs().at(kInputIndex);
+    mgr->Replace(depend, depend_input);
+  } else {
+    auto inputs = depend->inputs();
+    inputs.pop_back();
+    auto fg = depend->func_graph();
+    auto new_depend = fg->NewCNode(inputs);
+    new_depend->set_abstract(depend->abstract());
+    mgr->Replace(depend, new_depend);
+  }
   // Replace UpdateState node with the input monad of Depend.
   return input_monad;
 }
@@ -147,7 +158,6 @@ AnfNodePtr EliminateUpdateStateWithDepend(const CNodePtr &update_state, const CN
 // To:
 //   u = UpdateState(u, input)
 AnfNodePtr EliminateMakeTupleWithDeadNode(const CNodePtr &update_state, const CNodePtr &make_tuple) {
-  constexpr size_t kMakeTupleSize = 3;
   if (make_tuple->size() != kMakeTupleSize) {
     return nullptr;
   }
@@ -191,7 +201,6 @@ bool OnlyMakeTupleUseFunc(const CNodePtr &make_tuple, const AnfNodePtr &func_nod
 //   t = make_tuple(input, Function) or t = make_tuple(Function, input)
 //   u2 = u1
 AnfNodePtr EliminateMakeTupleWithFunc(const CNodePtr &update_state, const CNodePtr &make_tuple) {
-  constexpr size_t kMakeTupleSize = 3;
   if (make_tuple->size() != kMakeTupleSize) {
     return nullptr;
   }
