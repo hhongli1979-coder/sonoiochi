@@ -23,7 +23,7 @@
 #include "utils/tensor_construct_utils.h"
 
 namespace mindspore {
-namespace cops {
+namespace ops {
 
 class TestDropoutGrad : public UT::Common {
  public:
@@ -59,5 +59,5 @@ TEST_F(TestDropoutGrad, test_cops_dropout_grad1) {
   EXPECT_EQ(data_type->type_id(), kNumberTypeFloat32);
 }
 
-}  // namespace cops
+}  // namespace ops
 }  // namespace mindspore

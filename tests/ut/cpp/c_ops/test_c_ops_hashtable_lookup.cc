@@ -23,7 +23,7 @@
 #include "utils/tensor_construct_utils.h"
 
 namespace mindspore {
-namespace cops {
+namespace ops {
 
 class TestHashtableLookup : public UT::Common {
  public:
@@ -71,5 +71,5 @@ TEST_F(TestHashtableLookup, test_cops_hashtable_lookup1) {
   EXPECT_EQ(data1_type->type_id(), kNumberTypeInt8);
 }
 
-}  // namespace cops
+}  // namespace ops
 }  // namespace mindspore

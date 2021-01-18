@@ -23,7 +23,7 @@
 #include "utils/tensor_construct_utils.h"
 
 namespace mindspore {
-namespace cops {
+namespace ops {
 class TestReshape : public UT::Common {
  public:
   TestReshape() {}
@@ -86,5 +86,5 @@ TEST_F(TestReshape, test_cops_reshape2) {
   EXPECT_EQ(shape_vec[1], 2);
   EXPECT_EQ(shape_vec[2], 10);
 }
-}  // namespace cops
+}  // namespace ops
 }  // namespace mindspore

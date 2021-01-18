@@ -23,7 +23,7 @@
 #include "utils/tensor_construct_utils.h"
 
 namespace mindspore {
-namespace cops {
+namespace ops {
 class TestMatMul : public UT::Common {
  public:
   TestMatMul() {}
@@ -130,5 +130,5 @@ TEST_F(TestMatMul, test_cops_matmul3) {
   EXPECT_EQ(matmul->get_transpose_b(), true);
 }
 
-}  // namespace cops
+}  // namespace ops
 }  // namespace mindspore

@@ -23,7 +23,7 @@
 #include "utils/tensor_construct_utils.h"
 
 namespace mindspore {
-namespace cops {
+namespace ops {
 class TestGreaterEqual : public UT::Common {
  public:
   TestGreaterEqual() {}
@@ -60,5 +60,5 @@ TEST_F(TestGreaterEqual, test_cops_greater_equal1) {
   EXPECT_EQ(shape_vec[2], 4);
   EXPECT_EQ(shape_vec[3], 5);
 }
-}  // namespace cops
+}  // namespace ops
 }  // namespace mindspore

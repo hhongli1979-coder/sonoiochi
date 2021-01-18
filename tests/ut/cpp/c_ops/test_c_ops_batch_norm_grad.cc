@@ -24,7 +24,7 @@
 #include "utils/tensor_construct_utils.h"
 
 namespace mindspore {
-namespace cops {
+namespace ops {
 class TestBatchNormGrad : public UT::Common {
  public:
   TestBatchNormGrad() {}
@@ -94,5 +94,5 @@ TEST_F(TestBatchNormGrad, test_cops_batch_norm_grad1) {
   MS_EXCEPTION_IF_NULL(data_type4);
   EXPECT_EQ(data_type4->type_id(), kNumberTypeFloat32);
 }
-}  // namespace cops
+}  // namespace ops
 }  // namespace mindspore

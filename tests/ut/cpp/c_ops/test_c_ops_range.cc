@@ -23,7 +23,7 @@
 #include "utils/tensor_construct_utils.h"
 
 namespace mindspore {
-namespace cops {
+namespace ops {
 class TestRange : public UT::Common {
  public:
   TestRange() {}
@@ -120,5 +120,5 @@ TEST_F(TestRange, test_cops_range2) {
   EXPECT_EQ(range->get_limit(), 1);
   EXPECT_EQ(range->get_delta(), 1);
 }
-}  // namespace cops
+}  // namespace ops
 }  // namespace mindspore

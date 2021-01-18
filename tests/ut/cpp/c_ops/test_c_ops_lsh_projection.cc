@@ -23,7 +23,7 @@
 #include "utils/tensor_construct_utils.h"
 
 namespace mindspore {
-namespace cops {
+namespace ops {
 
 class TestLshProjection : public UT::Common {
  public:
@@ -121,5 +121,5 @@ TEST_F(TestLshProjection, test_cops_lsh_projection3) {
   EXPECT_EQ(data_type->type_id(), kNumberTypeInt32);
 }
 
-}  // namespace cops
+}  // namespace ops
 }  // namespace mindspore

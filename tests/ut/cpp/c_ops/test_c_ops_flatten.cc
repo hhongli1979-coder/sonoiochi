@@ -21,7 +21,7 @@
 #include "abstract/dshape.h"
 #include "utils/tensor_construct_utils.h"
 namespace mindspore {
-namespace cops {
+namespace ops {
 class TestFlatten : public UT::Common {
  public:
   TestFlatten() {}
@@ -56,5 +56,5 @@ TEST_F(TestFlatten, test_cops_flatten) {
   EXPECT_EQ(shape_vec[1], 24);
 }
 
-}  // namespace cops
+}  // namespace ops
 }  // namespace mindspore

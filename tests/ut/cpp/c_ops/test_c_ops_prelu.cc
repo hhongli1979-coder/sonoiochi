@@ -23,7 +23,7 @@
 #include "utils/tensor_construct_utils.h"
 
 namespace mindspore {
-namespace cops {
+namespace ops {
 class TestPReLU : public UT::Common {
  public:
   TestPReLU() {}
@@ -89,5 +89,5 @@ TEST_F(TestPReLU, test_cops_prelu2) {
   EXPECT_EQ(shape_vec[2], 7);
   EXPECT_EQ(shape_vec[3], 8);
 }
-}  // namespace cops
+}  // namespace ops
 }  // namespace mindspore

@@ -9,7 +9,7 @@ message("************ build core ***************")
 file(GLOB_RECURSE CORE_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "abstract/*.cc"
         "base/*.cc"
-        "c_ops/*.cc"
+        "ops/*.cc"
         "ir/*.cc"
         "utils/*.cc"
         "load_mindir/*.cc"

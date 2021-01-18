@@ -23,7 +23,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
-namespace cops {
+namespace ops {
 class TestBiasAdd : public UT::Common {
  public:
   TestBiasAdd() {}
@@ -118,5 +118,5 @@ TEST_F(TestBiasAdd, test_cops_biasadd3) {
   EXPECT_EQ(shape_vec[3], 5);
 }
 
-}  // namespace cops
+}  // namespace ops
 }  // namespace mindspore

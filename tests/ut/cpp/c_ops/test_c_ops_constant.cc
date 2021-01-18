@@ -23,7 +23,7 @@
 #include "utils/tensor_construct_utils.h"
 
 namespace mindspore {
-namespace cops {
+namespace ops {
 class TestConstant : public UT::Common {
  public:
   TestConstant() {}
@@ -58,5 +58,5 @@ TEST_F(TestConstant, test_cops_constant1) {
   EXPECT_EQ(shape_vec[2], 4);
   EXPECT_EQ(shape_vec[3], 5);
 }
-}  // namespace cops
+}  // namespace ops
 }  // namespace mindspore

@@ -23,7 +23,7 @@
 #include "utils/tensor_construct_utils.h"
 
 namespace mindspore {
-namespace cops {
+namespace ops {
 class TestPoolingGrad : public UT::Common {
  public:
   TestPoolingGrad() {}
@@ -70,5 +70,5 @@ TEST_F(TestPoolingGrad, test_cops_pooling_grad1) {
   MS_EXCEPTION_IF_NULL(data_type);
   EXPECT_EQ(data_type->type_id(), kNumberTypeFloat32);
 }
-}  // namespace cops
+}  // namespace ops
 }  // namespace mindspore

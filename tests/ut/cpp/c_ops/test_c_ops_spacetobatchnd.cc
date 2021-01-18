@@ -23,7 +23,7 @@
 #include "utils/tensor_construct_utils.h"
 
 namespace mindspore {
-namespace cops {
+namespace ops {
 class TestSpaceToBatchND : public UT::Common {
  public:
   TestSpaceToBatchND() {}
@@ -64,5 +64,5 @@ TEST_F(TestSpaceToBatchND, test_cops_spacetobatchnd) {
   // EXPECT_EQ(spacetobatchnd->get_block_shape(), {2, 2});
   // EXPECT_EQ(spacetobatchnd->get_paddings(), {{0, 0}, {0, 0}});
 }
-}  // namespace cops
+}  // namespace ops
 }  // namespace mindspore

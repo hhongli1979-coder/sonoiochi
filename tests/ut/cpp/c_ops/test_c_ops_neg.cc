@@ -23,7 +23,7 @@
 #include "utils/tensor_construct_utils.h"
 
 namespace mindspore {
-namespace cops {
+namespace ops {
 class TestNeg : public UT::Common {
  public:
   TestNeg() {}
@@ -58,5 +58,5 @@ TEST_F(TestNeg, test_cops_neg1) {
   EXPECT_EQ(shape_vec[2], 4);
   EXPECT_EQ(shape_vec[3], 5);
 }
-}  // namespace cops
+}  // namespace ops
 }  // namespace mindspore

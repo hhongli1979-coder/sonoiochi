@@ -23,7 +23,7 @@
 #include "utils/tensor_construct_utils.h"
 
 namespace mindspore {
-namespace cops {
+namespace ops {
 
 class TestUnpack : public UT::Common {
  public:
@@ -69,5 +69,5 @@ TEST_F(TestUnpack, test_cops_unpack1) {
   EXPECT_EQ(data1_type->type_id(), kNumberTypeInt32);
 }
 
-}  // namespace cops
+}  // namespace ops
 }  // namespace mindspore

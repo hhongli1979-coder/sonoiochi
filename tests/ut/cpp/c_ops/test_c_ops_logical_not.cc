@@ -23,7 +23,7 @@
 #include "utils/tensor_construct_utils.h"
 
 namespace mindspore {
-namespace cops {
+namespace ops {
 
 namespace {
 template <typename T>
@@ -73,5 +73,5 @@ TEST_F(TestLogicalNot, test_cops_logical_not1) {
   EXPECT_EQ(shape_vec[0], 3);
 }
 
-}  // namespace cops
+}  // namespace ops
 }  // namespace mindspore

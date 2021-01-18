@@ -23,7 +23,7 @@
 #include "utils/tensor_construct_utils.h"
 
 namespace mindspore {
-namespace cops {
+namespace ops {
 class TestDepthToSpace : public UT::Common {
  public:
   TestDepthToSpace() {}
@@ -59,5 +59,5 @@ TEST_F(TestDepthToSpace, test_cops_depth_to_space1) {
   EXPECT_EQ(shape_vec[2], 8);
   EXPECT_EQ(shape_vec[3], 10);
 }
-}  // namespace cops
+}  // namespace ops
 }  // namespace mindspore

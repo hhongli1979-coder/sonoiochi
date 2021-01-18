@@ -21,7 +21,7 @@
 #include "abstract/dshape.h"
 #include "utils/tensor_construct_utils.h"
 namespace mindspore {
-namespace cops {
+namespace ops {
 class TestPower : public UT::Common {
  public:
   TestPower() {}
@@ -59,5 +59,5 @@ TEST_F(TestPower, test_cops_power) {
   EXPECT_EQ(shape_vec[3], 5);
 }
 
-}  // namespace cops
+}  // namespace ops
 }  // namespace mindspore

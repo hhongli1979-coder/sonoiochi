@@ -23,7 +23,7 @@
 #include "utils/tensor_construct_utils.h"
 
 namespace mindspore {
-namespace cops {
+namespace ops {
 
 class TestMerge : public UT::Common {
  public:
@@ -70,5 +70,5 @@ TEST_F(TestMerge, test_cops_merge1) {
   EXPECT_EQ(data_type2->type_id(), kNumberTypeInt32);
 }
 
-}  // namespace cops
+}  // namespace ops
 }  // namespace mindspore

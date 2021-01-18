@@ -23,7 +23,7 @@
 #include "utils/tensor_construct_utils.h"
 
 namespace mindspore {
-namespace cops {
+namespace ops {
 
 class TestMatrixDiag : public UT::Common {
  public:
@@ -61,5 +61,5 @@ TEST_F(TestMatrixDiag, test_cops_matrix_diag1) {
   EXPECT_EQ(data_type->type_id(), kNumberTypeFloat32);
 }
 
-}  // namespace cops
+}  // namespace ops
 }  // namespace mindspore

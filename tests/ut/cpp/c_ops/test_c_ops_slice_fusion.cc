@@ -23,7 +23,7 @@
 #include "utils/tensor_construct_utils.h"
 
 namespace mindspore {
-namespace cops {
+namespace ops {
 
 class TestSliceFusion : public UT::Common {
  public:
@@ -65,5 +65,5 @@ TEST_F(TestSliceFusion, test_cops_slice_fusion1) {
   EXPECT_EQ(data_type->type_id(), kNumberTypeInt32);
 }
 
-}  // namespace cops
+}  // namespace ops
 }  // namespace mindspore

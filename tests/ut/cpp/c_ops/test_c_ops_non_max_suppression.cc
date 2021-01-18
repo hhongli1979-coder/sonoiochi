@@ -23,7 +23,7 @@
 #include "utils/tensor_construct_utils.h"
 
 namespace mindspore {
-namespace cops {
+namespace ops {
 
 class TestNonMaxSuppression : public UT::Common {
  public:
@@ -58,5 +58,5 @@ TEST_F(TestNonMaxSuppression, test_cops_non_max_suppression1) {
   EXPECT_EQ(data_type->type_id(), kNumberTypeInt32);
 }
 
-}  // namespace cops
+}  // namespace ops
 }  // namespace mindspore

@@ -23,7 +23,7 @@
 #include "utils/tensor_construct_utils.h"
 
 namespace mindspore {
-namespace cops {
+namespace ops {
 
 class TestRank : public UT::Common {
  public:
@@ -58,5 +58,5 @@ TEST_F(TestRank, test_cops_rank1) {
   EXPECT_EQ(data_type->type_id(), kMetaTypeNone);
 }
 
-}  // namespace cops
+}  // namespace ops
 }  // namespace mindspore

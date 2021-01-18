@@ -23,7 +23,7 @@
 #include "utils/tensor_construct_utils.h"
 
 namespace mindspore {
-namespace cops {
+namespace ops {
 
 class TestCustomNormalize : public UT::Common {
  public:
@@ -84,5 +84,5 @@ TEST_F(TestCustomNormalize, test_cops_custom_normalize2) {
   EXPECT_EQ(data_type->type_id(), kNumberTypeInt32);
 }
 
-}  // namespace cops
+}  // namespace ops
 }  // namespace mindspore

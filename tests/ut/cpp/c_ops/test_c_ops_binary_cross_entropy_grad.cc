@@ -23,7 +23,7 @@
 #include "utils/tensor_construct_utils.h"
 
 namespace mindspore {
-namespace cops {
+namespace ops {
 class TestBinaryCrossEntropyGrad : public UT::Common {
  public:
   TestBinaryCrossEntropyGrad() {}
@@ -94,5 +94,5 @@ TEST_F(TestBinaryCrossEntropyGrad, test_cops_binary_cross_entropy_grad2) {
   EXPECT_EQ(shape_vec.size(), 5);
   EXPECT_EQ(shape_vec[0], 1);
 }
-}  // namespace cops
+}  // namespace ops
 }  // namespace mindspore

@@ -23,7 +23,7 @@
 #include "utils/tensor_construct_utils.h"
 
 namespace mindspore {
-namespace cops {
+namespace ops {
 class TestSoftMax : public UT::Common {
  public:
   TestSoftMax() {}
@@ -120,5 +120,5 @@ TEST_F(TestSoftMax, test_cops_softmax3) {
   EXPECT_EQ(shape_vec.size(), 5);
   EXPECT_EQ(shape_vec[0], 1);
 }
-}  // namespace cops
+}  // namespace ops
 }  // namespace mindspore

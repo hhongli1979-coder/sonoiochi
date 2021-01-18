@@ -23,7 +23,7 @@
 #include "utils/tensor_construct_utils.h"
 
 namespace mindspore {
-namespace cops {
+namespace ops {
 
 class TestOneHot : public UT::Common {
  public:
@@ -66,5 +66,5 @@ TEST_F(TestOneHot, test_cops_one_hot1) {
   EXPECT_EQ(shape_vec[0], 3);
 }
 
-}  // namespace cops
+}  // namespace ops
 }  // namespace mindspore

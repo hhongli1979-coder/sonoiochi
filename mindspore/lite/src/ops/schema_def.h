@@ -32,7 +32,7 @@
 #elif PRIMITIVE_WRITEABLE
 #define OP_SCHEMA_DEF(OP)                                                   \
   namespace mindspore::lite::ops {                                          \
-  mindspore::schema::OP##T *PrimitiveOp2SchemaOp(const mindspore::cops::OP *op) { \
+  mindspore::schema::OP##T *PrimitiveOp2SchemaOp(const mindspore::ops::OP *op) { \
     mindspore::schema::OP##T *result_op = new (std::nothrow) mindspore::schema::OP##T();
 #else
 #define OP_SCHEMA_DEF(OP)

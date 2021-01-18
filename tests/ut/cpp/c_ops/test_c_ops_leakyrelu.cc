@@ -23,7 +23,7 @@
 #include "utils/tensor_construct_utils.h"
 
 namespace mindspore {
-namespace cops {
+namespace ops {
 class TestLeakyRelu : public UT::Common {
  public:
   TestLeakyRelu() {}
@@ -57,5 +57,5 @@ TEST_F(TestLeakyRelu, test_cops_leakyrelu1) {
   EXPECT_EQ(shape_vec[1], 4);
   EXPECT_EQ(shape_vec[2], 5);
 }
-}  // namespace cops
+}  // namespace ops
 }  // namespace mindspore
