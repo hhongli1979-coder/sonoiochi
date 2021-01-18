@@ -42,14 +42,10 @@ class PopulateRegistry {
     ParameterGen param_creator = nullptr;
     auto iter = parameters_.find(GenPrimVersionKey(type, version));
     if (iter == parameters_.end()) {
-      iter = parameters_.find(GenPrimVersionKey(type, SCHEMA_CUR));
-    }
-    if (iter != parameters_.end()) {
-      param_creator = iter->second;
-    }
-    if (param_creator == nullptr) {
       MS_LOG(ERROR) << "Unsupported parameter type in Create : " << type;
+      return nullptr;
     }
+    param_creator = iter->second;
     return param_creator;
   }
 
