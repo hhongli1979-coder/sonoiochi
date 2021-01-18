@@ -26,18 +26,24 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameDepthToSpace = "DepthToSpace";
 class DepthToSpace : public PrimitiveC {
  public:
   DepthToSpace() : PrimitiveC(kNameDepthToSpace) { InitIOName({"x"}, {"y"}); }
   ~DepthToSpace() = default;
   MS_DECLARE_PARENT(DepthToSpace, PrimitiveC);
-  void Init(const int64_t &block_size, const Format &format = NCHW);
-  void set_block_size(const int64_t &block_size);
+  void Init(const int64_t block_size, const Format &format = NCHW);
+  void set_block_size(const int64_t block_size);
   int64_t get_block_size() const;
   void set_format(const Format &format);
   Format get_format() const;
 };
+
+AbstractBasePtr DepthToSpaceInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                  const std::vector<AbstractBasePtr> &input_args);
+using PrimDepthToSpacePtr = std::shared_ptr<DepthToSpace>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_DEPTH_TO_SPACE_H_

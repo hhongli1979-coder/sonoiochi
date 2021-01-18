@@ -19,13 +19,17 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
-void Loop::Init(int64_t sub_graph_index) { this->set_sub_graph_index(sub_graph_index); }
+namespace cops {
+void Loop::Init(const int64_t sub_graph_index) { this->set_sub_graph_index(sub_graph_index); }
 
-void Loop::set_sub_graph_index(int64_t sub_graph_index) { this->AddAttr(kSubGraphIndex, MakeValue(sub_graph_index)); }
+void Loop::set_sub_graph_index(const int64_t sub_graph_index) {
+  this->AddAttr(kSubGraphIndex, MakeValue(sub_graph_index));
+}
 
 int64_t Loop::get_sub_graph_index() const {
   auto value_ptr = this->GetAttr(kSubGraphIndex);
   return GetValue<int64_t>(value_ptr);
 }
 REGISTER_PRIMITIVE_C(kNameLoop, Loop);
+}  // namespace cops
 }  // namespace mindspore

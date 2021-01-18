@@ -25,18 +25,19 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameLrn = "Lrn";
 class Lrn : public PrimitiveC {
  public:
   Lrn() : PrimitiveC(kNameLrn) { InitIOName({"x"}, {"y"}); }
   ~Lrn() = default;
   MS_DECLARE_PARENT(Lrn, PrimitiveC);
-  void Init(const int64_t &depth_radius = 5, const float &bias = 1.0, const float &alpha = 1.0, const float &beta = 0.5,
+  void Init(const int64_t depth_radius = 5, const float bias = 1.0, const float alpha = 1.0, const float beta = 0.5,
             const std::string &norm_region = "ACROSS_CHANNELS");
-  void set_depth_radius(const int64_t &depth_radius);
-  void set_bias(const float &bias);
-  void set_alpha(const float &alpha);
-  void set_beta(const float &beta);
+  void set_depth_radius(const int64_t depth_radius);
+  void set_bias(const float bias);
+  void set_alpha(const float alpha);
+  void set_beta(const float beta);
   void set_norm_region(const std::string &norm_region);
   int64_t get_depth_radius() const;
   float get_bias() const;
@@ -44,6 +45,9 @@ class Lrn : public PrimitiveC {
   float get_beta() const;
   std::string get_norm_region() const;
 };
+AbstractBasePtr LrnInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                         const std::vector<AbstractBasePtr> &input_args);
+using PrimLrn = std::shared_ptr<Lrn>;
+}  // namespace cops
 }  // namespace mindspore
-
 #endif  // MINDSPORE_CORE_C_OPS_LRN_H_

@@ -25,40 +25,43 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameDepthWiseConv2D = "DepthwiseConv2dNative";
 class DepthWiseConv2D : public PrimitiveC {
  public:
   DepthWiseConv2D() : PrimitiveC(kNameDepthWiseConv2D) { InitIOName({"x", "w"}, {"output"}); }
+  explicit DepthWiseConv2D(const std::string k_name) : PrimitiveC(k_name) { InitIOName({"x", "w"}, {"output"}); }
   ~DepthWiseConv2D() = default;
   MS_DECLARE_PARENT(DepthWiseConv2D, PrimitiveC);
-  void Init(int64_t out_channel, const std::vector<int64_t> &kernel_size, int64_t mode = 1,
-            const std::string &pad_mode = "valid", const std::vector<int64_t> &pad = {0, 0, 0, 0},
+  void Init(const int64_t out_channel, const std::vector<int64_t> &kernel_size, const int64_t mode = 1,
+            const PadMode &pad_mode = VALID, const std::vector<int64_t> &pad = {0, 0, 0, 0},
             const std::vector<int64_t> &stride = {1, 1, 1, 1}, const std::vector<int64_t> &dilation = {1, 1, 1, 1},
-            int64_t group = 1);
+            const int64_t group = 1);
+  void set_kernel_size(const std::vector<int64_t> &kernel_size);
+  void set_stride(const std::vector<int64_t> &stride);
+  void set_dilation(const std::vector<int64_t> &dilation);
+  void set_pad_mode(const PadMode &pad_mode);
+  void set_pad(const std::vector<int64_t> &pad);
+  void set_mode(const int64_t mode);
+  void set_group(const int64_t group);
+  void set_out_channel(const int64_t out_channel);
+  void set_pads(const std::vector<int64_t> &pad_list);
+  void set_format(const Format &format);
   std::vector<int64_t> get_kernel_size() const;
   std::vector<int64_t> get_stride() const;
   std::vector<int64_t> get_dilation() const;
-  std::string get_pad_mode() const;
+  PadMode get_pad_mode() const;
   std::vector<int64_t> get_pad() const;
   std::vector<int64_t> get_pads() const;
   int64_t get_mode() const;
   int64_t get_group() const;
   int64_t get_out_channel() const;
-  void set_kernel_size(const std::vector<int64_t> &kernel_size);
-  void set_stride(const std::vector<int64_t> &stride);
-  void set_dilation(const std::vector<int64_t> &dilation);
-  void set_pad_mode(const std::string &pad_mode);
-  void set_pad(const std::vector<int64_t> &pad);
-  void set_mode(int64_t mode);
-  void set_group(int64_t group);
-  void set_out_channel(int64_t out_channel);
-  void set_pads(const std::vector<int64_t> &pad_list);
-  void set_format(const Format &format);
   Format get_format() const;
 };
 AbstractBasePtr DepthWiseConv2DInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                      const std::vector<AbstractBasePtr> &input_args);
 using PrimDepthWiseConv2DPtr = std::shared_ptr<DepthWiseConv2D>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_DEPTHWISE_CONV2D_H

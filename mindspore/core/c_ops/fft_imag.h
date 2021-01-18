@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_FFTIMAG_H_
-#define MINDSPORE_CORE_C_OPS_FFTIMAG_H_
+#ifndef MINDSPORE_CORE_C_OPS_FFT_IMAG_H_
+#define MINDSPORE_CORE_C_OPS_FFT_IMAG_H_
 #include <map>
 #include <vector>
 #include <string>
@@ -25,6 +25,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameFftImag = "FftImag";
 class FftImag : public PrimitiveC {
  public:
@@ -33,6 +34,10 @@ class FftImag : public PrimitiveC {
   MS_DECLARE_PARENT(FftImag, PrimitiveC);
   void Init() {}
 };
+AbstractBasePtr FftImagInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                             const std::vector<AbstractBasePtr> &input_args);
+using PrimFftImagPtr = std::shared_ptr<FftImag>;
+}  // namespace cops
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_FFTIMAG_H_
+#endif  // MINDSPORE_CORE_C_OPS_FFT_IMAG_H_

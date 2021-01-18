@@ -16,11 +16,15 @@
 
 #ifndef MINDSPORE_CORE_C_OPS_ABS_H_
 #define MINDSPORE_CORE_C_OPS_ABS_H_
+#include <vector>
+#include <memory>
+
 #include "c_ops/primitive_c.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameAbs = "Abs";
 class Abs : public PrimitiveC {
  public:
@@ -29,6 +33,10 @@ class Abs : public PrimitiveC {
   MS_DECLARE_PARENT(Abs, PrimitiveC);
   void Init() {}
 };
+AbstractBasePtr AbsInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                         const std::vector<AbstractBasePtr> &input_args);
+using PrimAbsPtr = std::shared_ptr<Abs>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_ABS_H_

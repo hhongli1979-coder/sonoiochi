@@ -25,6 +25,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameLogicalAnd = "LogicalAnd";
 class LogicalAnd : public PrimitiveC {
  public:
@@ -33,6 +34,10 @@ class LogicalAnd : public PrimitiveC {
   MS_DECLARE_PARENT(LogicalAnd, PrimitiveC);
   void Init() {}
 };
+AbstractBasePtr LogicalAndInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                const std::vector<AbstractBasePtr> &input_args);
+using PrimLogicalAndPtr = std::shared_ptr<LogicalAnd>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_LOGICAL_AND_H_

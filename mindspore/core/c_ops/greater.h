@@ -25,6 +25,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameGreater = "Greater";
 class Greater : public PrimitiveC {
  public:
@@ -33,6 +34,7 @@ class Greater : public PrimitiveC {
   MS_DECLARE_PARENT(Greater, PrimitiveC);
   void Init() {}
 };
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_GREATER_H_

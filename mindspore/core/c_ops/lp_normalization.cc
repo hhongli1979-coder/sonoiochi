@@ -19,23 +19,25 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
-void LpNormalization::Init(int64_t axis, int64_t p) {
+namespace cops {
+void LpNormalization::Init(const int64_t axis, const int64_t p) {
   this->set_axis(axis);
   this->set_p(p);
 }
 
-void LpNormalization::set_axis(int64_t axis) { this->AddAttr(kAxis, MakeValue(axis)); }
+void LpNormalization::set_axis(const int64_t axis) { this->AddAttr(kAxis, MakeValue(axis)); }
 
 int64_t LpNormalization::get_axis() const {
   auto value_ptr = this->GetAttr(kAxis);
   return GetValue<int64_t>(value_ptr);
 }
 
-void LpNormalization::set_p(int64_t p) { this->AddAttr(kP, MakeValue(p)); }
+void LpNormalization::set_p(const int64_t p) { this->AddAttr(kP, MakeValue(p)); }
 
 int64_t LpNormalization::get_p() const {
   auto value_ptr = this->GetAttr(kP);
   return GetValue<int64_t>(value_ptr);
 }
 REGISTER_PRIMITIVE_C(kNameLpNormalization, LpNormalization);
+}  // namespace cops
 }  // namespace mindspore

@@ -25,6 +25,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameCast = "Cast";
 class Cast : public PrimitiveC {
  public:
@@ -35,5 +36,6 @@ class Cast : public PrimitiveC {
 AbstractBasePtr CastInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args);
 using PrimCast = std::shared_ptr<Cast>;
+}  // namespace cops
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_C_OPS_CAST_H_

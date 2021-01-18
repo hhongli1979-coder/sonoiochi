@@ -25,18 +25,18 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameControlDepend = "ControlDepend";
 class ControlDepend : public PrimitiveC {
  public:
   ControlDepend() : PrimitiveC(kNameControlDepend) {}
   ~ControlDepend() = default;
   MS_DECLARE_PARENT(ControlDepend, PrimitiveC);
-  void Init(int64_t depend_mode);
-  void set_depend_mode(int64_t depend_mode);
-  int64_t get_depend_mode();
+  void Init(const int64_t depend_mode);
+  void set_depend_mode(const int64_t depend_mode = 0);
+  int64_t get_depend_mode() const;
 };
-AbstractBasePtr ControlDependInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                   const std::vector<AbstractBasePtr> &input_args);
 using PrimControlDepend = std::shared_ptr<ControlDepend>;
+}  // namespace cops
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_C_OPS_CONTROl_DEPEND_H_

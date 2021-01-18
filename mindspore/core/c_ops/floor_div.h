@@ -14,13 +14,14 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_FLOORDIV_H_
-#define MINDSPORE_CORE_C_OPS_FLOORDIV_H_
+#ifndef MINDSPORE_CORE_C_OPS_FLOOR_DIV_H_
+#define MINDSPORE_CORE_C_OPS_FLOOR_DIV_H_
 #include "c_ops/primitive_c.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameFloorDiv = "FloorDiv";
 class FloorDiv : public PrimitiveC {
  public:
@@ -29,6 +30,7 @@ class FloorDiv : public PrimitiveC {
   MS_DECLARE_PARENT(FloorDiv, PrimitiveC);
   void Init() {}
 };
+}  // namespace cops
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_FLOORDIV_H_
+#endif  // MINDSPORE_CORE_C_OPS_FLOOR_DIV_H_

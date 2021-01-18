@@ -25,6 +25,7 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameFloor = "Floor";
 class Floor : public PrimitiveC {
  public:
@@ -33,6 +34,10 @@ class Floor : public PrimitiveC {
   MS_DECLARE_PARENT(Floor, PrimitiveC);
   void Init() {}
 };
+AbstractBasePtr FloorInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                           const std::vector<AbstractBasePtr> &input_args);
+using PrimFLoorPtr = std::shared_ptr<Floor>;
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_FLOOR_H_

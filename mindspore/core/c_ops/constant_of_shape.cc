@@ -20,6 +20,24 @@
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
+namespace cops {
+namespace {
+abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+  CheckAndConvertUtils::CheckInteger("input args size", input_args.size(), kEqual, 1, "ConstantOfShape");
+  auto input_shape =
+    CheckAndConvertUtils::ConvertShapePtrToShape("x_shape", input_args[0]->BuildShape(), "ConstantOfShape");
+  return std::make_shared<abstract::Shape>(input_shape);
+}
+
+TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto constant_prim = primitive->cast<PrimConstantOfShapePtr>();
+  MS_EXCEPTION_IF_NULL(constant_prim);
+  auto data_type = TypeId(constant_prim->get_data_type());
+  return TypeIdToType(data_type);
+}
+}  // namespace
+
 void ConstantOfShape::Init(int64_t data_type, const std::vector<float> &value) {
   this->set_data_type(data_type);
   this->set_value(value);
@@ -38,5 +56,12 @@ std::vector<float> ConstantOfShape::get_value() const {
   auto value_ptr = this->GetAttr(kValue);
   return GetValue<std::vector<float>>(value_ptr);
 }
+AbstractBasePtr ConstantOfShapeInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                     const std::vector<AbstractBasePtr> &input_args) {
+  return std::make_shared<abstract::AbstractTensor>(InferType(primitive, input_args),
+                                                    InferShape(primitive, input_args)->shape());
+}
+REGISTER_PRIMITIVE_EVAL_IMPL(ConstantOfShape, prim::kPrimConstantOfShape, ConstantOfShapeInfer);
 REGISTER_PRIMITIVE_C(kNameConstantOfShape, ConstantOfShape);
+}  // namespace cops
 }  // namespace mindspore

@@ -14,13 +14,16 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_EXPANDDIMS_H_
-#define MINDSPORE_CORE_C_OPS_EXPANDDIMS_H_
+#ifndef MINDSPORE_CORE_C_OPS_EXPAND_DIMS_H_
+#define MINDSPORE_CORE_C_OPS_EXPAND_DIMS_H_
+#include <vector>
+#include <memory>
 #include "c_ops/primitive_c.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameExpandDims = "ExpandDims";
 class ExpandDims : public PrimitiveC {
  public:
@@ -29,6 +32,10 @@ class ExpandDims : public PrimitiveC {
   MS_DECLARE_PARENT(ExpandDims, PrimitiveC);
   void Init() {}
 };
+AbstractBasePtr ExpandDimsInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                const std::vector<AbstractBasePtr> &input_args);
+using PrimExpandDims = std::shared_ptr<ExpandDims>;
+}  // namespace cops
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_EXPANDDIMS_H_
+#endif  // MINDSPORE_CORE_C_OPS_EXPAND_DIMS_H_

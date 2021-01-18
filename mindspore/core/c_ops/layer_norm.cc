@@ -19,30 +19,32 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
-void LayerNorm::Init(int64_t begin_norm_axis, int64_t begin_params_axis, float epsilon) {
+namespace cops {
+void LayerNorm::Init(const int64_t begin_norm_axis, const int64_t begin_params_axis, const float epsilon) {
   this->set_begin_norm_axis(begin_norm_axis);
   this->set_begin_params_axis(begin_params_axis);
   this->set_epsilon(epsilon);
 }
-void LayerNorm::set_begin_norm_axis(int64_t begin_norm_axis) {
+void LayerNorm::set_begin_norm_axis(const int64_t begin_norm_axis) {
   this->AddAttr(kBeginNormAxis, MakeValue(begin_norm_axis));
 }
-void LayerNorm::set_begin_params_axis(int64_t begin_params_axis) {
+void LayerNorm::set_begin_params_axis(const int64_t begin_params_axis) {
   this->AddAttr(kBeginParamsAxis, MakeValue(begin_params_axis));
 }
-void LayerNorm::set_epsilon(float epsilon) { this->AddAttr(kEpsilon, MakeValue(epsilon)); }
+void LayerNorm::set_epsilon(const float epsilon) { this->AddAttr(kEpsilon, MakeValue(epsilon)); }
 
-int64_t LayerNorm::get_begin_norm_axis() {
+int64_t LayerNorm::get_begin_norm_axis() const {
   auto value_ptr = this->GetAttr(kBeginNormAxis);
   return GetValue<int64_t>(value_ptr);
 }
-int64_t LayerNorm::get_begin_params_axis() {
+int64_t LayerNorm::get_begin_params_axis() const {
   auto value_ptr = this->GetAttr(kBeginParamsAxis);
   return GetValue<int64_t>(value_ptr);
 }
-float LayerNorm::get_epsilon() {
+float LayerNorm::get_epsilon() const {
   auto value_ptr = this->GetAttr(kEpsilon);
   return GetValue<float>(value_ptr);
 }
 REGISTER_PRIMITIVE_C(kNameLayerNorm, LayerNorm);
+}  // namespace cops
 }  // namespace mindspore

@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_INSTANCENORM_H_
-#define MINDSPORE_CORE_C_OPS_INSTANCENORM_H_
+#ifndef MINDSPORE_CORE_C_OPS_INSTANCE_NORM_H_
+#define MINDSPORE_CORE_C_OPS_INSTANCE_NORM_H_
 #include <map>
 #include <vector>
 #include <string>
@@ -25,16 +25,18 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameInstanceNorm = "InstanceNorm";
 class InstanceNorm : public PrimitiveC {
  public:
   InstanceNorm() : PrimitiveC(kNameInstanceNorm) {}
   ~InstanceNorm() = default;
   MS_DECLARE_PARENT(InstanceNorm, PrimitiveC);
-  void Init(const float &epsilon = 0.00001);
-  void set_epsilon(const float &epsilon);
+  void Init(const float epsilon = 0.00001);
+  void set_epsilon(const float epsilon);
   float get_epsilon() const;
 };
+}  // namespace cops
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_INSTANCENORM_H_
+#endif  // MINDSPORE_CORE_C_OPS_INSTANCE_NORM_H_

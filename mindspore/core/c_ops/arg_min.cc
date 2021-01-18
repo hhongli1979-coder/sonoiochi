@@ -14,25 +14,58 @@
  * limitations under the License.
  */
 
+#include <set>
 #include "c_ops/arg_min.h"
 
 namespace mindspore {
-void ArgMin::Init(bool keep_dims, int64_t axis) {
-  set_axis(axis);
+namespace cops {
+void ArgMin::Init(const bool keep_dims, const int64_t axis) {
   set_keep_dims(keep_dims);
+  set_axis(axis);
 }
+void ArgMin::set_keep_dims(const bool keep_dims) { this->AddAttr(kOutputType, MakeValue(keep_dims)); }
+void ArgMin::set_axis(const int64_t axis) { this->AddAttr(kAxis, MakeValue(axis)); }
 
-void ArgMin::set_axis(int64_t axis) { this->AddAttr(kAxis, MakeValue(axis)); }
-void ArgMin::set_keep_dims(bool keep_dims) { this->AddAttr(kOutputType, MakeValue(keep_dims)); }
-
-int64_t ArgMin::get_axis() {
-  auto value_ptr = GetAttr(kAxis);
-  return GetValue<int64_t>(value_ptr);
-}
-
-bool ArgMin::get_keep_dims() {
+bool ArgMin::get_keep_dims() const {
   auto value_ptr = GetAttr(kKeepDims);
   return GetValue<bool>(value_ptr);
 }
+
+int64_t ArgMin::get_axis() const {
+  auto value_ptr = GetAttr(kAxis);
+  return GetValue<int64_t>(value_ptr);
+}
+AbstractBasePtr ArgMinInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                            const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto argmin_prim = primitive->cast<PrimArgMin>();
+  MS_EXCEPTION_IF_NULL(argmin_prim);
+  auto prim_name = argmin_prim->name();
+  CheckAndConvertUtils::CheckInteger("arg_min_infer", input_args.size(), kEqual, 1, prim_name);
+
+  // Infer shape
+  auto axis = argmin_prim->get_axis();
+  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShape("x_shape", input_args[0]->BuildShape(), prim_name);
+  auto x_rank = SizeToLong(x_shape.size());
+  CheckAndConvertUtils::CheckInRange<int64_t>("axis", axis, kIncludeLeft, {-x_rank, x_rank}, prim_name);
+  if (axis < 0) {
+    axis += x_rank;
+  }
+  std::vector<int64_t> out_shape;
+  for (int64_t i = 0; i < x_rank; i++) {
+    if (i != axis) {
+      out_shape.push_back(x_shape[i]);
+    }
+  }
+
+  // Infer type
+  auto x_dtype = input_args[0]->BuildType()->cast<TensorTypePtr>()->element();
+  std::set<TypePtr> template_types = {TypeIdToType(kObjectTypeTensorType)};
+  CheckAndConvertUtils::CheckSubClass("x_dtype", x_dtype, template_types, prim_name);
+
+  return std::make_shared<abstract::AbstractTensor>(x_dtype, std::make_shared<abstract::Shape>(out_shape));
+}
+REGISTER_PRIMITIVE_EVAL_IMPL(ArgMin, prim::kPrimArgMin, ArgMinInfer);
 REGISTER_PRIMITIVE_C(kNameArgMin, ArgMin);
+}  // namespace cops
 }  // namespace mindspore

@@ -14,26 +14,52 @@
  * limitations under the License.
  */
 
+#include <set>
+
 #include "c_ops/l2_normalize.h"
 
 namespace mindspore {
-void L2Normalize::Init(int64_t axis, float epsilon) {
+namespace cops {
+void L2Normalize::Init(const std::vector<int64_t> &axis, const float epsilon) {
   this->set_axis(axis);
   this->set_epsilon(epsilon);
 }
 
-void L2Normalize::set_axis(int64_t axis) { AddAttr(kAxis, MakeValue(axis)); }
+void L2Normalize::set_axis(const std::vector<int64_t> &axis) { AddAttr(kAxis, MakeValue(axis)); }
 
-void L2Normalize::set_epsilon(float epsilon) { AddAttr(kEpsilon, MakeValue(epsilon)); }
+void L2Normalize::set_epsilon(const float epsilon) { AddAttr(kEpsilon, MakeValue(epsilon)); }
 
-int64_t L2Normalize::get_axis() {
+std::vector<int64_t> L2Normalize::get_axis() const {
   auto value_ptr = GetAttr(kAxis);
-  return GetValue<int64_t>(value_ptr);
+  return GetValue<std::vector<int64_t>>(value_ptr);
 }
 
-float L2Normalize::get_epsilon() {
+float L2Normalize::get_epsilon() const {
   auto value_ptr = GetAttr(kEpsilon);
   return GetValue<float>(value_ptr);
 }
+
+AbstractBasePtr L2NormalizeInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                 const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto prim = primitive->cast<PrimL2NormalizePtr>();
+  MS_EXCEPTION_IF_NULL(prim);
+  auto prim_name = prim->name();
+  CheckAndConvertUtils::CheckInteger("input number", input_args.size(), kEqual, 1, prim_name);
+  for (const auto &item : input_args) {
+    MS_EXCEPTION_IF_NULL(item);
+  }
+  const std::set<TypeId> valid_types = {kNumberTypeFloat16, kNumberTypeFloat32};
+  CheckAndConvertUtils::CheckTensorTypeValid("input_x", input_args[0]->BuildType(), valid_types, prim_name);
+  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShape("x_shape", input_args[0]->BuildShape(), prim_name);
+  auto x_rank = SizeToLong(x_shape.size());
+  auto axiss = prim->get_axis();
+  for (auto &axis : axiss) {
+    CheckAndConvertUtils::CheckInRange<int64_t>("axis", axis, kIncludeLeft, {-x_rank, x_rank}, prim_name);
+  }
+  return input_args[0]->Broaden();
+}
+REGISTER_PRIMITIVE_EVAL_IMPL(L2Normalize, prim::kPrimL2Normalize, L2NormalizeInfer);
 REGISTER_PRIMITIVE_C(kNameL2Normalize, L2Normalize);
+}  // namespace cops
 }  // namespace mindspore

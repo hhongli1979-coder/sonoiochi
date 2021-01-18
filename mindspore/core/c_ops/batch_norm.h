@@ -25,6 +25,7 @@
 #include "abstract/abstract_value.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameBatchNorm = "BatchNorm";
 class BatchNorm : public PrimitiveC {
  public:
@@ -34,12 +35,12 @@ class BatchNorm : public PrimitiveC {
   }
   ~BatchNorm() = default;
   MS_DECLARE_PARENT(BatchNorm, PrimitiveC);
-  void Init(bool is_training = false, float epsilon = 1e-5, const Format &format = NCHW);
-  void set_is_training(bool is_training);
-  void set_epsilon(float epsilon);
+  void Init(const bool is_training = false, const float epsilon = 1e-5, const Format &format = NCHW);
+  void set_is_training(const bool is_training);
+  void set_epsilon(const float epsilon);
   void set_format(const Format &format);
-  bool get_is_trainging();
-  float get_epsilon();
+  bool get_is_training() const;
+  float get_epsilon() const;
   Format get_format() const;
 };
 
@@ -47,6 +48,7 @@ AbstractBasePtr BatchNormInfer(const abstract::AnalysisEnginePtr &, const Primit
                                const std::vector<AbstractBasePtr> &input_args);
 using PrimBatchNormPtr = std::shared_ptr<BatchNorm>;
 
+}  // namespace cops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_C_OPS_BatchNorm_H_

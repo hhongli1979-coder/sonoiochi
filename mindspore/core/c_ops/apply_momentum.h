@@ -14,13 +14,17 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_APPLYMOMENTUM_H_
-#define MINDSPORE_CORE_C_OPS_APPLYMOMENTUM_H_
+#ifndef MINDSPORE_CORE_C_OPS_APPLY_MOMENTUM_H_
+#define MINDSPORE_CORE_C_OPS_APPLY_MOMENTUM_H_
+#include <vector>
+#include <memory>
+
 #include "c_ops/primitive_c.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameApplyMomentum = "ApplyMomentum";
 class ApplyMomentum : public PrimitiveC {
  public:
@@ -29,14 +33,18 @@ class ApplyMomentum : public PrimitiveC {
   }
   ~ApplyMomentum() = default;
   MS_DECLARE_PARENT(ApplyMomentum, PrimitiveC);
-  void Init(bool use_nesterov, bool use_locking, float gradient_scale);
-  void set_use_nesterov(bool use_nesterov);
-  void set_use_locking(bool use_locking);
-  void set_gradient_scale(float gradient_scale);
+  void Init(const bool use_nesterov = false, const bool use_locking = false, const float gradient_scale = 1.0);
+  void set_use_nesterov(const bool use_nesterov);
+  void set_use_locking(const bool use_locking);
+  void set_gradient_scale(const float gradient_scale);
   bool get_use_nesterov() const;
   bool get_use_locking() const;
-  float get_gradient_scale();
+  float get_gradient_scale() const;
 };
+AbstractBasePtr ApplyMomentumInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                   const std::vector<AbstractBasePtr> &input_args);
+using PrimApplyMomentumPtr = std::shared_ptr<ApplyMomentum>;
+}  // namespace cops
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_APPLYMOMENTUM_H_
+#endif  // MINDSPORE_CORE_C_OPS_APPLY_MOMENTUM_H_

@@ -24,16 +24,19 @@
 #include "abstract/abstract_value.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameCeil = "Ceil";
 class Ceil : public PrimitiveC {
  public:
   Ceil() : PrimitiveC(kNameCeil) { InitIOName({"x"}, {"y"}); }
   ~Ceil() = default;
   MS_DECLARE_PARENT(Ceil, PrimitiveC);
+  void init() {}
 };
 
 AbstractBasePtr CeilInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args);
-using PrimCeil = std::shared_ptr<Ceil>;
+using PrimCeilPtr = std::shared_ptr<Ceil>;
+}  // namespace cops
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_C_OPS_CEIL_H_

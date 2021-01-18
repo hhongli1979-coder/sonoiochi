@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_AUDIOSPECTROGRAM_H_
-#define MINDSPORE_CORE_C_OPS_AUDIOSPECTROGRAM_H_
+#ifndef MINDSPORE_CORE_C_OPS_AUDIO_SPECTROGRAM_H_
+#define MINDSPORE_CORE_C_OPS_AUDIO_SPECTROGRAM_H_
 #include <map>
 #include <vector>
 #include <string>
@@ -25,20 +25,27 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
+namespace cops {
 constexpr auto kNameAudioSpectrogram = "AudioSpectrogram";
 class AudioSpectrogram : public PrimitiveC {
  public:
   AudioSpectrogram() : PrimitiveC(kNameAudioSpectrogram) {}
   ~AudioSpectrogram() = default;
   MS_DECLARE_PARENT(AudioSpectrogram, PrimitiveC);
-  void Init(const int64_t &window_size, const int64_t &stride, const bool &mag_square);
-  void set_window_size(const int64_t &window_size);
-  void set_stride(const int64_t &stride);
-  void set_mag_square(const bool &mag_square);
+  void Init(const int64_t window_size, const int64_t stride, const bool mag_square);
+  void set_window_size(const int64_t window_size);
+  void set_stride(const int64_t stride);
+  void set_mag_square(const bool mag_square);
   int64_t get_window_size() const;
   int64_t get_stride() const;
   bool get_mag_square() const;
+  int64_t Log2Ceil(int64_t length);
+  int64_t GetFftLength(int64_t length);
 };
+AbstractBasePtr AudioSpectrogramInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                      const std::vector<AbstractBasePtr> &input_args);
+using PrimAudioSpectrogramPtr = std::shared_ptr<AudioSpectrogram>;
+}  // namespace cops
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_AUDIOSPECTROGRAM_H_
+#endif  // MINDSPORE_CORE_C_OPS_AUDIO_SPECTROGRAM_H_
