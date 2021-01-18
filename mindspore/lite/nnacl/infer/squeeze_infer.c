@@ -40,7 +40,7 @@ int SqueezeInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC 
   } else {
     size_t axisIdx = 0;
     for (size_t i = 0; i < input->shape_size_; i++) {
-      if (axisIdx < param->axis_size_ && param->axises_[axisIdx] == (int)(i)) {
+      if (axisIdx < param->axis_size_ && param->axis_[axisIdx] == (int)(i)) {
         if (input->shape_[i] != 1) return NNACL_PARAM_INVALID;
         axisIdx++;
         continue;

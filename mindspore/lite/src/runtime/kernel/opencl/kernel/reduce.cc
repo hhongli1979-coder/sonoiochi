@@ -90,7 +90,7 @@ int ReduceOpenCLKernel::CheckSpecs() {
     MS_LOG(ERROR) << "in Reduce: axes tensor's ndim should be 1.";
     return RET_ERROR;
   } else {
-    num_axes = axes_tensor->shape().size();
+    num_axes = axes_tensor->shape().front();
   }
   // check axes tensor
   if (CheckParamLikeTensor("Reduce", "axes", axes_tensor, kNumberTypeInt32, {num_axes}) != RET_OK) {
