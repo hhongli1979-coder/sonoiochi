@@ -109,6 +109,12 @@ class WaitEvent : public ExceptionListener {
   mutable std::condition_variable cond_var_;
 };
 
+struct StreamEvent {
+  uintptr_t stream = 0;
+  uintptr_t event = 0;
+  bool recved = false;
+};
+
 // Tensor entity class
 class Tensor : public MetaTensor {
  public:
@@ -326,6 +332,8 @@ class Tensor : public MetaTensor {
 
   bool IsGraphOutput() { return graph_output_; }
   void SetIsGraphOutput() { graph_output_ = true; }
+  void set_stream_event(const std::shared_ptr<StreamEvent> &stream_event) { stream_event_ = stream_event; }
+  std::shared_ptr<StreamEvent> &stream_event() { return stream_event_; }
 
  private:
   bool init_flag_{false};
@@ -337,6 +345,7 @@ class Tensor : public MetaTensor {
   DeviceSyncPtr device_sync_{nullptr};
   std::vector<Axis> padding_type_;
   TypePtr cast_dtype_{nullptr};
+  std::shared_ptr<StreamEvent> stream_event_{nullptr};
 };
 using TensorPtr = std::shared_ptr<Tensor>;
 using TensorPtrList = std::vector<std::shared_ptr<Tensor>>;

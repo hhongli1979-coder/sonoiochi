@@ -67,6 +67,7 @@
 #include "utils/ms_utils.h"
 #include "utils/config_manager.h"
 #include "utils/ms_context.h"
+#include "runtime/device/gpu/gpu_device_manager.h"
 #if ENABLE_CPU && ENABLE_GPU
 #include "ps/util.h"
 #include "ps/ps_cache/ps_cache_manager.h"
@@ -378,10 +379,37 @@ GraphId GPUSession::CompileGraphImpl(const AnfNodePtrList &lst, const AnfNodePtr
   return graph_id;
 }
 
+void PassEventToOutputTensor(const KernelGraphPtr &kernel_graph,
+                             const std::map<session::KernelWithIndex, tensor::TensorPtr> &node_to_tensor) {
+  for (auto &node : kernel_graph->execution_order()) {
+    if (AnfAlgo::GetCNodeName(node) == prim::kPrimAllReduce->name()) {
+      auto stream_event = std::make_shared<tensor::StreamEvent>();
+      stream_event->stream =AnfAlgo::GetNodeAttr<uintptr_t>(node, kAttrStreamId);
+      stream_event->event = AnfAlgo::GetNodeAttr<uintptr_t>(node, kAttrRecordEvent);
+      stream_event->recved = false;
+      auto output_size = AnfAlgo::GetOutputTensorNum(node);
+      for (size_t i = 0; i < output_size; ++i) {
+        auto ret = node_to_tensor.find({node, i});
+        if (ret == node_to_tensor.end()) {
+          MS_EXCEPTION_IF_NULL(node);
+          MS_LOG(EXCEPTION) << "Tenosr not found by node:" << node->fullname_with_scope() << " index:" << i;
+        }
+        MS_EXCEPTION_IF_NULL(ret->second);
+        ret->second->set_stream_event(stream_event);
+        MS_LOG(INFO) << "Debug pass event:" << stream_event->event << " to tensor:" << ret->second->id();
+      }
+    }
+  }
+}
+
 void GPUSession::RunGraphImpl(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs,
+                              const std::map<session::KernelWithIndex, tensor::TensorPtr> &node_to_tensor,
                               VectorRef *outputs) {
   auto &kernel_graph = graphs_[graph_id];
   MS_LOG(INFO) << "RunGraph graph_id: " << graph_id;
+
+  PassEventToOutputTensor(kernel_graph, node_to_tensor);
+
   // In pynative mode, device addresses of tensors in value nodes change.
   SyncValueNodeDeviceAddr(kernel_graph);
   // Load input data from user input
@@ -446,6 +474,27 @@ void GPUSession::RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_info,
   // run op
   auto kernel_graph = run_op_graphs_[graph_info];
   MS_EXCEPTION_IF_NULL(kernel_graph);
+
+  for (auto &input_tensor : *input_tensors) {
+    auto &stream_event = input_tensor->stream_event();
+    if (stream_event == nullptr) {
+      MS_LOG(INFO) << "Debug tensor:" << input_tensor->id() << " have no stream_event";
+      continue;
+    }
+    if (!stream_event->recved) {
+      auto event_id = stream_event->event;
+      auto cnode = kernel_graph->execution_order().front();
+      void *stream = device::gpu::GPUDeviceManager::GetInstance().default_stream();
+      auto ret = cudaStreamWaitEvent(reinterpret_cast<cudaStream_t>(stream),
+                                     reinterpret_cast<cudaEvent_t>(event_id), 0);
+      if (ret != cudaSuccess) {
+        MS_LOG(EXCEPTION) << "Launch wait event:" << event_id << " failed";
+      }
+      MS_LOG(INFO) << "Launch wait event:" << event_id << " finished";
+      stream_event->recved = true;
+    }
+  }
+
   // Remove NopOp from execution graph
   opt::RemoveNopNode(kernel_graph.get());
   RunOpAllocateMemory(*input_tensors, kernel_graph.get());

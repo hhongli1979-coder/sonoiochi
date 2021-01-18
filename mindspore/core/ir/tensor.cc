@@ -449,7 +449,8 @@ Tensor::Tensor(const Tensor &tensor)
       event_(tensor.event_),
       sync_status_(tensor.sync_status_),
       device_sync_(tensor.device_sync_),
-      padding_type_(tensor.padding_type()) {}
+      padding_type_(tensor.padding_type()),
+      stream_event_(tensor.stream_event_) {}
 
 Tensor::Tensor(const Tensor &tensor, TypeId data_type)
     : MetaTensor(data_type, tensor.shape_),
@@ -459,7 +460,8 @@ Tensor::Tensor(const Tensor &tensor, TypeId data_type)
       event_(tensor.event_),
       sync_status_(tensor.sync_status_),
       device_sync_(tensor.device_sync_),
-      padding_type_(tensor.padding_type()) {}
+      padding_type_(tensor.padding_type()),
+      stream_event_(tensor.stream_event_) {}
 
 Tensor::Tensor(TypeId data_type, const ShapeVector &shape, TensorDataPtr data)
     : MetaTensor(data_type, shape), data_(std::move(data)), id_(MakeId()) {}
@@ -521,6 +523,7 @@ Tensor &Tensor::AssignValue(const Tensor &tensor) {
     event_ = tensor.event_;
     sync_status_ = tensor.sync_status_;
     padding_type_ = tensor.padding_type_;
+    stream_event_ = tensor.stream_event_;
   }
   return *this;
 }

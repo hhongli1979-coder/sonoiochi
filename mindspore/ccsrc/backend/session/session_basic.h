@@ -145,7 +145,8 @@ class SessionBasic : public std::enable_shared_from_this<SessionBasic> {
   virtual bool IsSupportSummary() { return true; }
   virtual void CreateOutputTensors(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &input_tensors,
                                    VectorRef *outputs,
-                                   std::map<tensor::TensorPtr, session::KernelWithIndex> *tensor_to_node);
+                                   std::map<tensor::TensorPtr, session::KernelWithIndex> *tensor_to_node,
+                                   std::map<session::KernelWithIndex, tensor::TensorPtr> *node_to_tensor);
   virtual void UnifyMindIR(const KernelGraphPtr &graph) = 0;
   virtual GraphId CompileGraphImpl(const AnfNodePtrList &lst, const AnfNodePtrList &outputs) = 0;
   virtual GraphId CompileGraphImpl(NotNull<FuncGraphPtr> func_graph) { return kInvalidGraphId; }
@@ -154,6 +155,7 @@ class SessionBasic : public std::enable_shared_from_this<SessionBasic> {
   }
   virtual void BuildGraphImpl(GraphId) {}
   virtual void RunGraphImpl(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs,
+                            const std::map<session::KernelWithIndex, tensor::TensorPtr> &node_to_tensor,
                             VectorRef *outputs) = 0;
   virtual void BuildOpImpl(const OpRunInfo &op_run_info, const GraphInfo &graph_info,
                            const std::vector<tensor::TensorPtr> &input_tensors,
