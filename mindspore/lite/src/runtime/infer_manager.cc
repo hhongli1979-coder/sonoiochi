@@ -433,8 +433,8 @@ static RegistryInferShape g_SquareInferShape(mindspore::schema::PrimitiveType_Sq
 
 static RegistryInferShape g_LshProjectionInferShape(mindspore::schema::PrimitiveType_LshProjection,
                                                     LshProjectionInferShape);
-static RegistryInferShape g_SoftmaxCrossEntropyInferShape(mindspore::schema::PrimitiveType_SoftmaxCrossEntropy,
-                                                          SoftmaxCrossEntropyInferShape);
+static RegistryInferShape g_SoftmaxCrossEntropyInferShape(
+  mindspore::schema::PrimitiveType_SoftmaxCrossEntropyWithLogits, SoftmaxCrossEntropyInferShape);
 static RegistryInferShape g_LogInferShape(mindspore::schema::PrimitiveType_Log, CommonInferShape);
 
 // static RegistryInferShape g_ArithmeticCompareInferShape(mindspore::schema::PrimitiveType_ArithmeticCompare,

@@ -243,7 +243,7 @@ OpParameter *PopulateSoftmaxCrossEntropyParameter(const void *primitive) {
     return nullptr;
   }
   sce_param->is_grad = 0;
-  sce_param->op_parameter_.type_ = schema::PrimitiveType_SoftmaxCrossEntropy;
+  sce_param->op_parameter_.type_ = schema::PrimitiveType_SoftmaxCrossEntropyWithLogits;
   return reinterpret_cast<OpParameter *>(sce_param);
 }
 

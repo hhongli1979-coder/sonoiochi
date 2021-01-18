@@ -126,11 +126,11 @@ TEST_F(NetworkTest, tuning_layer) {
     node->inputIndex = {5, 6};
     node->outputIndex = {14, 7};
     node->primitive = std::make_unique<schema::PrimitiveT>();
-    node->primitive->value.type = schema::PrimitiveType_SoftmaxCrossEntropy;
-    auto primitive = new schema::SoftmaxCrossEntropyT;
+    node->primitive->value.type = schema::PrimitiveType_SoftmaxCrossEntropyWithLogits;
+    auto primitive = new schema::SoftmaxCrossEntropyWithLogitsT;
     ASSERT_NE(primitive, nullptr);
     node->primitive->value.value = primitive;
-    node->name = "SoftmaxCrossEntropy";
+    node->name = "SoftmaxCrossEntropyWithLogits";
     meta_graph->nodes.emplace_back(std::move(node));
   }
   {
@@ -392,7 +392,7 @@ TEST_F(NetworkTest, tuning_layer) {
 
   auto ret = session->RunGraph();
   ASSERT_EQ(lite::RET_OK, ret);
-  auto outputs = session->GetOutputsByNodeName("SoftmaxCrossEntropy");
+  auto outputs = session->GetOutputsByNodeName("SoftmaxCrossEntropyWithLogits");
   ASSERT_EQ(outputs.size(), 1);
   auto outTensor = (outputs.at(0));
   ASSERT_NE(nullptr, outTensor);
