@@ -266,6 +266,41 @@ class AssignSub(PrimitiveWithInfer):
         validator.check_scalar_or_tensor_types_same(args, mstype.number_type, self.name)
         return value
 
+class Sin(PrimitiveWithInfer):
+
+    @prim_attr_register
+    def __init__(self):
+       """Initialize Sin"""
+       self.init_prim_io_names(inputs=['x'], output=['output'])
+
+    def check_dtype(self, x_type):
+        validator.check_tensor_type_same({"x":x_type}, mstype.number_type, self.name)
+
+    def infer_value(self, x):
+        if x is not None:
+            x = x.asnumpy()
+            out = np.sin(x)
+            out = np.array(out, x.dtype)
+            return Tensor(out)
+         return None
+
+class Cos(PrimitiveWithInfer):
+     
+     @prim_attr_register
+     def __init__(self):
+        """Initialize Cos"""
+        self.init_prim_io_names(inputs=['x'], output=['output'])
+
+     def check_dtype(self, x_type):
+         validator.check_tensor_type_same({"x":x_type}, mstype.number_type, self.name)
+
+     def infer_value(self, x):
+         if x is not None: 
+             x = x.asnumpy()
+             out = np.cos(x)
+             out = np.array(out, x.dtype)
+             return Tensor(out)
+          return None 
 
 class _Reduce(PrimitiveWithInfer):
     """

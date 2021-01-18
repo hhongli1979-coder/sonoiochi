@@ -76,6 +76,20 @@ void Reciprocal(const T *in, T *out, size_t start, size_t end) {
     out[i] = static_cast<T>(1.0 / in[i]);
   }
 }
+
+template <typename T>
+void Sin(const T *in, T *out, size_t start, size_t end) {
+  for (size_t i = start; i < end; i++) {
+    out[i] = sin(in[i]);
+  } 
+}
+
+template <typename T>
+void Cos(const T *in, T *out, size_t start, size_t end) {
+  for (size_t i = start; i < end; i++) {
+    out[i] = cos(in[i]);
+  }
+}
 }  // namespace
 
 void ArithmeticSelfCPUKernel::InitKernel(const CNodePtr &kernel_node) {
@@ -95,6 +109,10 @@ void ArithmeticSelfCPUKernel::InitKernel(const CNodePtr &kernel_node) {
     operate_type_ = FLOOR;
   } else if (kernel_name == prim::kPrimReciprocal->name()) {
     operate_type_ = RECIPROCAL;
+  } else if (kernel_name == prim::kPrimdSin->name()) {
+    operate_type_ = SIN;
+  } else if (kernel_name == prim::kPrimdCos->name()) {
+    operate_type_ = COS;
   }
   dtype_ = AnfAlgo::GetPrevNodeOutputInferDataType(kernel_node, 0);
 }
@@ -150,6 +168,10 @@ void ArithmeticSelfCPUKernel::LaunchKernel(const std::vector<AddressPtr> &inputs
       threads.emplace_back(std::thread(Floor<T>, input, output, start, end));
     } else if (operate_type_ == RECIPROCAL) {
       threads.emplace_back(std::thread(Reciprocal<T>, input, output, start, end));
+    } else if (operate_type_ == SIN) {
+      threads.emplace_back(std::thread(Sin<T>, input, output, start, end));
+    } else if (operate_type_ == COS) {
+      threads.emplace_back(std::thread(Cos<T>, input, output, start, end));    
     }
     start += once_compute_size;
   }

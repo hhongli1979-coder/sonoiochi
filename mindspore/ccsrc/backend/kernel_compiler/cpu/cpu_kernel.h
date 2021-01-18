@@ -65,6 +65,8 @@ enum OperateType {
   DIV,
   SQUARE,
   SQRT,
+  SIN,
+  COS,
   POW,
   REALDIV,
   FLOORDIV,
