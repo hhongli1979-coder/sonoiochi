@@ -14,31 +14,29 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_C_OPS_POWER_H_
-#define MINDSPORE_CORE_C_OPS_POWER_H_
-#include <map>
-#include <vector>
-#include <string>
-#include <memory>
-#include "c_ops/primitive_c.h"
-#include "c_ops/op_utils.h"
+#ifndef MINDSPORE_CORE_C_OPS_POW_FUSION_H_
+#define MINDSPORE_CORE_C_OPS_POW_FUSION_H_
+#include "c_ops/pow.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
 namespace cops {
-constexpr auto kNamePower = "Power";
-class Power : public PrimitiveC {
+constexpr auto kNamePowFusion = "PowFusion";
+class PowFusion : public Pow {
  public:
-  Power() : PrimitiveC(kNamePower) { InitIOName({"x", "y"}, {"output"}); }
-  ~Power() = default;
-  MS_DECLARE_PARENT(Power, PrimitiveC);
-  void Init();
+  PowFusion() : Pow(kNamePowFusion) { InitIOName({"x"}, {"y"}); }
+  ~PowFusion() = default;
+  MS_DECLARE_PARENT(PowFusion, Pow);
+  void Init(const float power, const float scale, const float shift);
+  void set_power(const float power);
+  void set_scale(const float scale);
+  void set_shift(const float shift);
+  float get_power() const;
+  float get_scale() const;
+  float get_shift() const;
 };
-AbstractBasePtr PowerInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                           const std::vector<AbstractBasePtr> &input_args);
-using PrimPowerPtr = std::shared_ptr<Power>;
 }  // namespace cops
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_C_OPS_POWER_H_
+#endif  // MINDSPORE_CORE_C_OPS_POW_FUSION_H_

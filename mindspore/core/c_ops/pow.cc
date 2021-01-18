@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "c_ops/power.h"
+#include "c_ops/pow.h"
 #include "c_ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
@@ -24,9 +24,9 @@ namespace cops {
 namespace {
 abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  auto power_prim = primitive->cast<PrimPowerPtr>();
-  MS_EXCEPTION_IF_NULL(power_prim);
-  auto op_name = power_prim->name();
+  auto Pow_prim = primitive->cast<PrimPowPtr>();
+  MS_EXCEPTION_IF_NULL(Pow_prim);
+  auto op_name = Pow_prim->name();
   return BroadCastInferShape(op_name, input_args);
 }
 
@@ -42,12 +42,12 @@ TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &
 }
 }  // namespace
 
-AbstractBasePtr PowerInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                           const std::vector<AbstractBasePtr> &input_args) {
+AbstractBasePtr PowInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                         const std::vector<AbstractBasePtr> &input_args) {
   return std::make_shared<abstract::AbstractTensor>(InferType(primitive, input_args),
                                                     InferShape(primitive, input_args)->shape());
 }
-REGISTER_PRIMITIVE_EVAL_IMPL(Power, prim::kPrimPower, PowerInfer);
-REGISTER_PRIMITIVE_C(kNamePower, Power);
+REGISTER_PRIMITIVE_EVAL_IMPL(Pow, prim::kPrimPow, PowInfer);
+REGISTER_PRIMITIVE_C(kNamePow, Pow);
 }  // namespace cops
 }  // namespace mindspore
