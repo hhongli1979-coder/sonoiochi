@@ -13,7 +13,7 @@
 # limitations under the License.
 # ===========================================================================
 """GraphKernel cost model"""
-from mindspore.ops import _constants
+from mindspore.ops import _constants as C
 
 class Utils:
     """Model utils"""

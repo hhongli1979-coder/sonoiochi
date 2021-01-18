@@ -28,7 +28,7 @@ from ...ops import operations as P
 from ...ops.operations import _inner_ops as inner
 from ..quant import quant_utils
 from ..quant.qat import QuantizationAwareTraining, _AddFakeQuantInput, _AddFakeQuantAfterSubCell
-from mindspore.ops import _constants as C
+from ...ops import _constants as C
 
 
 __all__ = ["ExportToQuantInferNetwork", "ExportManualQuantNetwork"]

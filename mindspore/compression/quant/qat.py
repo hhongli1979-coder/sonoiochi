@@ -31,7 +31,7 @@ from ...nn.layer import quant
 from ...ops import functional as F
 from ..common import QuantDtype
 from .quantizer import Quantizer, OptimizeOption
-from mindspore.ops import _constants as C
+from ...ops import _constants as C
 
 __all__ = ["QuantizationAwareTraining", "create_quant_config"]
 

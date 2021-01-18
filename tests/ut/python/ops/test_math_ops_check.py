@@ -25,7 +25,7 @@ from ....mindspore_test_framework.mindspore_test import mindspore_test
 from ....mindspore_test_framework.pipeline.forward.compile_forward \
     import pipeline_for_compile_forward_ge_graph_for_case_by_case_config_exception, \
     pipeline_for_compile_forward_ge_graph_for_case_by_case_config
-from mindspore.ops import _core_ops as C 
+from mindspore.ops import _constants as C 
 
 
 class AssignAddNet(nn.Cell):

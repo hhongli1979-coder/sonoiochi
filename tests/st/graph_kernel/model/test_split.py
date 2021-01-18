@@ -103,7 +103,7 @@ def graph_4():
         c = gb.emit("Abs", b, 'c')
         d = gb.emit("Abs", a1, 'd')
         e = gb.emit("Abs", d, 'e')
-        f = gb.emit(C,kTensorAdd, [c, e], 'f')
+        f = gb.emit(C.kTensorAdd, [c, e], 'f')
         gb.emit('Abs', f, 'g')
         h = gb.emit("Abs", d, 'h')
         i = gb.emit(C.kTensorAdd, [c, h], 'i')
