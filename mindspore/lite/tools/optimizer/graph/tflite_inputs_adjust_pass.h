@@ -13,20 +13,25 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef LITE_TFLITE_INPUTS_ORDER_EXCHANGE_PASS_H
-#define LITE_TFLITE_INPUTS_ORDER_EXCHANGE_PASS_H
+#ifndef LITE_TFLITE_INPUTS_ADJUST_PASS_H
+#define LITE_TFLITE_INPUTS_ADJUST_PASS_H
 
 #include <string>
 #include "tools/converter/converter_flags.h"
 #include "backend/optimizer/common/pass.h"
 #include "src/param_value_lite.h"
+#include "tools/optimizer/common/gllo_utils.h"
 
 namespace mindspore::opt {
-class TfliteInputsOrderExchangePass : public Pass {
+class TfliteInputsAdjustPass : public Pass {
  public:
-  TfliteInputsOrderExchangePass() : Pass("tflite_inputs_order_exchange_pass") {}
-  ~TfliteInputsOrderExchangePass() override = default;
+  TfliteInputsAdjustPass() : Pass("tflite_inputs_adjust_pass") {}
+  ~TfliteInputsAdjustPass() override = default;
+
   bool Run(const FuncGraphPtr &graph) override;
+
+  STATUS ReplaceInt64ParameterNode(const FuncGraphPtr &func_graph, const ParameterPtr &param_node);
+  STATUS AdjustSlice(const AnfNodePtr &node, const FuncGraphPtr &func_graph);
 };
 }  // namespace mindspore::opt
-#endif  // LITE_TFLITE_INPUTS_ORDER_EXCHANGE_PASS_H
+#endif  // LITE_TFLITE_INPUTS_ADJUST_PASS_H
