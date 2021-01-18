@@ -127,7 +127,6 @@ class Load(PrimitiveWithCheck):
     @prim_attr_register
     def __init__(self):
         self.init_prim_io_names(inputs=['ref', 'u'], outputs=['output'])
-        self.add_prim_attr('side_effect_mem', True)
 
     def check_dtype(self, variable):
         if variable != mstype.type_refkey:
