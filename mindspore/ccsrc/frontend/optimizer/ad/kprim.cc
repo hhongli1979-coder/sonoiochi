@@ -107,26 +107,35 @@ MetaFuncGraphPtr KPrim::KMetaFuncGraph(const PrimitivePtr &prim) {
   MS_LOG(EXCEPTION) << "Fail to find bprop function for " << prim->name() << ".";
 }
 
+static void AppendMonadOutput(const FuncGraphPtr &bprop_fg, const AnfNodePtr &monad) {
+  const auto &output = bprop_fg->output();
+  MS_EXCEPTION_IF_NULL(output);
+  auto output_cnode = output->cast<CNodePtr>();
+  if (output_cnode != nullptr) {
+    // If output_cnode has the form like (make_tuple, x, y).
+    output_cnode->add_input(monad);
+    return;
+  }
+  // If output is an empty tuple, create a (make_tuple, monad) as the new output.
+  auto make_tuple = NewValueNode(prim::kPrimMakeTuple);
+  output_cnode = bprop_fg->NewCNode({make_tuple, monad});
+  bprop_fg->set_output(output_cnode);
+}
+
 // Append U or/and IO monad to output of Bprop funcgraph.
 static void AdjustForAutoMonad(const PrimitivePtr &prim, const FuncGraphPtr &bprop_fg) {
-  const auto &output = bprop_fg->output();
-  auto output_cnode = output->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(output_cnode);
-  // output_cnode must has form like (make_tuple, x, y);
   auto effect_info = GetPrimEffectInfo(prim);
-  auto has_memory_effect = effect_info.memory;
-  auto has_io_effect = effect_info.io;
-  if (has_memory_effect) {
+  if (effect_info.memory) {
     MS_LOG(DEBUG) << "Append U monad for Bprop FuncGraph of Primitive " << prim->ToString();
     auto u = NewValueNode(kUMonad);
     u->set_abstract(kUMonad->ToAbstract());
-    output_cnode->add_input(u);
+    AppendMonadOutput(bprop_fg, u);
   }
-  if (has_io_effect) {
+  if (effect_info.io) {
     MS_LOG(DEBUG) << "Append IO monad for Bprop FuncGraph of Primitive " << prim->ToString();
     auto io = NewValueNode(kIOMonad);
     io->set_abstract(kIOMonad->ToAbstract());
-    output_cnode->add_input(io);
+    AppendMonadOutput(bprop_fg, io);
   }
 }
 
