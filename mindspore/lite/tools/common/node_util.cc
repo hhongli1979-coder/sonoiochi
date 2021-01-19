@@ -113,7 +113,7 @@ static const std::vector<schema::PrimitiveType> int8OpList = {schema::PrimitiveT
                                                               schema::PrimitiveType_SpaceToBatch,
                                                               schema::PrimitiveType_SpaceToBatchND,
                                                               schema::PrimitiveType_DepthToSpace,
-                                                              schema::PrimitiveType_Power,
+                                                              schema::PrimitiveType_PowFusion,
                                                               schema::PrimitiveType_GatherNd,
                                                               schema::PrimitiveType_LeakyRelu,
                                                               schema::PrimitiveType_Gather,
@@ -133,12 +133,12 @@ static const std::vector<schema::PrimitiveType> int8OpList = {schema::PrimitiveT
 static const std::vector<schema::PrimitiveType> needInsertOpList = {
 #ifdef SUPPORT_TRAIN
   schema::PrimitiveType_Eltwise,     schema::PrimitiveType_Activation,   schema::PrimitiveType_Concat,
-  schema::PrimitiveType_Power,       schema::PrimitiveType_StridedSlice, schema::PrimitiveType_Split,
+  schema::PrimitiveType_PowFusion,   schema::PrimitiveType_StridedSlice, schema::PrimitiveType_Split,
   schema::PrimitiveType_SliceFusion, schema::PrimitiveType_Crop,         schema::PrimitiveType_MulFusion,
   schema::PrimitiveType_AddFusion
 #else
   schema::PrimitiveType_Eltwise,   schema::PrimitiveType_Activation,   schema::PrimitiveType_Concat,
-  schema::PrimitiveType_Power,     schema::PrimitiveType_StridedSlice, schema::PrimitiveType_AddFusion,
+  schema::PrimitiveType_PowFusion, schema::PrimitiveType_StridedSlice, schema::PrimitiveType_AddFusion,
   schema::PrimitiveType_Split,     schema::PrimitiveType_SliceFusion,  schema::PrimitiveType_Crop,
   schema::PrimitiveType_MulFusion, schema::PrimitiveType_Maximum
 #endif

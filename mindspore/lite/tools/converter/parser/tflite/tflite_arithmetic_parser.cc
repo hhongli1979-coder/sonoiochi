@@ -24,7 +24,7 @@
 #include "c_ops/fusion/div_fusion.h"
 #include "c_ops/fusion/sub_fusion.h"
 #include "c_ops/fusion/exp_fusion.h"
-#include "c_ops/power.h"
+#include "c_ops/fusion/pow_fusion.h"
 #include "c_ops/squared_difference.h"
 #include "c_ops/square.h"
 #include "c_ops/sqrt.h"
@@ -146,11 +146,11 @@ mindspore::PrimitiveC *TfliteFloorModParser::Parse(const std::unique_ptr<tflite:
   return prim;
 }
 
-mindspore::PrimitiveC *TflitePowerParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::Power();
+mindspore::PrimitiveC *TflitePowParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                              const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) mindspore::PowFusion();
   if (prim == nullptr) {
-    MS_LOG(ERROR) << "new Power failed";
+    MS_LOG(ERROR) << "new Pow failed";
     return nullptr;
   }
 
@@ -402,7 +402,7 @@ TfliteNodeRegister g_TfliteMulParser(tflite::BuiltinOperator_MUL, new TfliteMulP
 TfliteNodeRegister g_TfliteDivParser(tflite::BuiltinOperator_DIV, new TfliteDivParser());
 TfliteNodeRegister g_tfliteFloorDivParser(tflite::BuiltinOperator_FLOOR_DIV, new TfliteFloorDivParser());
 TfliteNodeRegister g_tfliteFloorModParser(tflite::BuiltinOperator_FLOOR_MOD, new TfliteFloorModParser());
-TfliteNodeRegister g_TflitePowParser(tflite::BuiltinOperator_POW, new TflitePowerParser());
+TfliteNodeRegister g_TflitePowParser(tflite::BuiltinOperator_POW, new TflitePowParser());
 TfliteNodeRegister g_tfliteSquaredDifferenceParser(tflite::BuiltinOperator_SQUARED_DIFFERENCE,
                                                    new TfliteSquaredDifferenceParser());
 TfliteNodeRegister g_TfliteMaximumParser(tflite::BuiltinOperator_MAXIMUM, new TfliteMaximumParser());

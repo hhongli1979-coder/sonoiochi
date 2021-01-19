@@ -566,13 +566,13 @@ table PoolingGrad {
     round_mode: RoundMode;
 }
 
-table Power {
+table PowerGrad {
     power: float;
     scale: float;
     shift: float;
 }
 
-table PowerGrad {
+table PowFusion {
     power: float;
     scale: float;
     shift: float;

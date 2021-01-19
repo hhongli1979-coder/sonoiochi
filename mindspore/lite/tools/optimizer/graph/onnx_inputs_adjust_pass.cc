@@ -21,7 +21,7 @@
 #include <algorithm>
 #include "c_ops/fusion/conv2d_fusion.h"
 #include "c_ops/fusion/conv2d_transpose_fusion.h"
-#include "c_ops/power.h"
+#include "c_ops/fusion/pow_fusion.h"
 #include "include/errorcode.h"
 
 namespace mindspore::opt {
@@ -133,15 +133,15 @@ STATUS OnnxInputAdjustOpPass::AdjustPower(const CNodePtr &cnode) {
     MS_LOG(ERROR) << "power's attr pow can't be obtained.";
     return lite::RET_INVALID_OP_ATTR;
   }
-  auto primitive_c = GetValueNode<std::shared_ptr<mindspore::Power>>(cnode->input(0));
+  auto primitive_c = GetValueNode<std::shared_ptr<mindspore::PowFusion>>(cnode->input(0));
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "get primitive_c failed.";
     return lite::RET_NULL_PTR;
   }
   primitive_c->set_power(*reinterpret_cast<float *>(pow_default->tensor_addr()));
-  auto inputs = cnode->inputs();
-  inputs.pop_back();
-  cnode->set_inputs(inputs);
+  //  auto inputs = cnode->inputs();
+  //  inputs.pop_back();
+  //  cnode->set_inputs(inputs);
   return lite::RET_OK;
 }
 

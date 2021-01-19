@@ -23,6 +23,7 @@
 #include "c_ops/fusion/div_fusion.h"
 #include "c_ops/fusion/sub_fusion.h"
 #include "c_ops/fusion/exp_fusion.h"
+#include "c_ops/fusion/pow_fusion.h"
 #include "c_ops/equal.h"
 #include "c_ops/less.h"
 #include "c_ops/greater.h"
@@ -40,7 +41,6 @@
 #include "c_ops/round.h"
 #include "c_ops/tan.h"
 #include "c_ops/sqrt.h"
-#include "c_ops/power.h"
 #include "c_ops/minimum.h"
 #include "c_ops/maximum.h"
 #include "c_ops/eltwise.h"
@@ -284,7 +284,7 @@ mindspore::PrimitiveC *OnnxSqrtParser::Parse(const onnx::GraphProto &onnx_graph,
 }
 
 mindspore::PrimitiveC *OnnxPowParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
-  auto primitive_c = new (std::nothrow) mindspore::Power;
+  auto primitive_c = new (std::nothrow) mindspore::PowFusion;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new Power failed";
     return nullptr;
@@ -292,7 +292,6 @@ mindspore::PrimitiveC *OnnxPowParser::Parse(const onnx::GraphProto &onnx_graph, 
 
   primitive_c->set_scale(1.0);
   primitive_c->set_shift(0.0);
-  //   primitive_c->set_power()?
 
   return primitive_c;
 }

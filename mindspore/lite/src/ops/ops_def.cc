@@ -581,11 +581,11 @@ OP_ATTR(pad_list, [long])
 OP_ATTR_ENUM(round_mode, RoundMode)
 OP_SCHEMA_DEF_END(PoolingGrad)
 
-OP_SCHEMA_DEF(Power)
-OP_ATTR(power, float)
+OP_SCHEMA_DEF(PowFusion)
+OP_ATTR(power, float)  // DEPRECATED
 OP_ATTR(scale, float)
 OP_ATTR(shift, float)
-OP_SCHEMA_DEF_END(Power)
+OP_SCHEMA_DEF_END(PowFusion)
 
 OP_SCHEMA_DEF(PowerGrad)
 OP_ATTR(power, float)

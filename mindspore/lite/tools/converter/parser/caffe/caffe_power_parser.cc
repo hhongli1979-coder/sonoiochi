@@ -16,13 +16,13 @@
 
 #include "tools/converter/parser/caffe/caffe_power_parser.h"
 #include <vector>
-#include "c_ops/power.h"
+#include "c_ops/fusion/pow_fusion.h"
 
 namespace mindspore {
 namespace lite {
 mindspore::PrimitiveC *CaffePowerParser::Parse(const caffe::LayerParameter &proto,
                                                const caffe::LayerParameter &weight) {
-  auto primitive_c = new (std::nothrow) mindspore::Power();
+  auto primitive_c = new (std::nothrow) mindspore::PowFusion();
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new Power failed";
     return nullptr;
@@ -43,6 +43,7 @@ mindspore::PrimitiveC *CaffePowerParser::Parse(const caffe::LayerParameter &prot
       shift = powerParam.shift();
     }
   }
+  primitive_c->AddAttr("power_delete", MakeValue(power));
   primitive_c->set_power(power);
   primitive_c->set_scale(scale);
   primitive_c->set_shift(shift);

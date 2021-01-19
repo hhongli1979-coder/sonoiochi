@@ -133,12 +133,12 @@ TEST_F(TestTfliteParserPow, OpType) {
   ASSERT_NE(meta_graph, nullptr);
   ASSERT_GT(meta_graph->nodes.size(), 0);
   ASSERT_NE(meta_graph->nodes.front()->primitive.get(), nullptr);
-  ASSERT_EQ(meta_graph->nodes.front()->primitive->value.type, schema::PrimitiveType_Power) << "wrong Op Type";
+  ASSERT_EQ(meta_graph->nodes.front()->primitive->value.type, schema::PrimitiveType_PowFusion) << "wrong Op Type";
 }
 
 TEST_F(TestTfliteParserPow, AttrValue) {
-  ASSERT_NE(meta_graph->nodes.front()->primitive->value.AsPower(), nullptr);
-  auto val = meta_graph->nodes.front()->primitive->value.AsPower();
+  ASSERT_NE(meta_graph->nodes.front()->primitive->value.AsPowFusion(), nullptr);
+  auto val = meta_graph->nodes.front()->primitive->value.AsPowFusion();
   ASSERT_EQ(val->scale, 1.0);
   ASSERT_EQ(val->shift, 0.0);
 }
