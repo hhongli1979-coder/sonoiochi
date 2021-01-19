@@ -26,8 +26,7 @@ enum ResizeMethod: byte {
 enum CoordinateTransformMode: byte {
     ASYMMETRIC = 0,
     ALIGN_CORNERS = 1,
-    HALF_PIXEL = 2,
-    CROP_AND_RESIZE = 3
+    HALF_PIXEL = 2
 }
 
 enum NearestMode : byte {
