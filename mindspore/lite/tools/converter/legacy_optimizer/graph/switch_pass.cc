@@ -252,6 +252,7 @@ STATUS SingleSwitchPass::InsertMerge() {
     }
   }
 
+  // test
   // insert merge node before the cond graph
   std::map<int, int> cond_input_update_map{};
   for (size_t i = 0; i < first_partial_node_->inputIndex.size(); i++) {
