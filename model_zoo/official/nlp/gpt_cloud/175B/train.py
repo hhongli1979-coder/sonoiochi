@@ -40,6 +40,7 @@ from dataset import create_dataset
 from gpt import GPT, GPTWithLoss, CrossEntropyLoss
 from gpt_wrapcell import GPTTrainOneStepWithLossScaleCell, VirtualDatasetOneInputCell
 from utils import GPTConfig, LearningRate
+from model_gpt import Model_GPT
 
 def read_rank_table(load_rank_table_path):
     with open(load_rank_table_path) as f:
@@ -295,7 +296,8 @@ def run_train():
             gradients_mean=True,
             device_num=device_num,
             full_batch=True,
-            enable_parallel_optimizer=True)
+            enable_parallel_optimizer=True,
+            grad_accumulation_step=1)
         set_algo_parameters(elementwise_op_strategy_follow=True)
         _set_multi_subgraphs()
 
@@ -388,9 +390,20 @@ def run_train():
 
     gpt_with_grads = GPTTrainOneStepWithLossScaleCell(
         gpt_with_loss, optimizer=optimizer, scale_update_cell=update_cell)
-
-    model = Model(gpt_with_grads)
     print("=====dataset size: ", ds.get_dataset_size(), flush=True)
+    if context.get_auto_parallel_context("grad_accumulation_step") > 1:
+        model = Model_GPT(gpt_with_grads)
+        model.train(actual_epoch_num,
+                    ds,
+                    callbacks=callback,
+                    dataset_sink_mode=True)
+    else:
+        model = Model(gpt_with_grads)
+        model.train(actual_epoch_num,
+                    ds,
+                    callbacks=callback,
+                    sink_size=callback_size,
+                    dataset_sink_mode=True)
     ######################################
     #count = 0
     #for item in ds.create_dict_iterator(output_numpy=True):
@@ -399,11 +412,6 @@ def run_train():
     #  if count == 100:
     #    break
     ######################################
-    model.train(actual_epoch_num,
-                ds,
-                callbacks=callback,
-                sink_size=callback_size,
-                dataset_sink_mode=True)
 
 
 if __name__ == "__main__":
