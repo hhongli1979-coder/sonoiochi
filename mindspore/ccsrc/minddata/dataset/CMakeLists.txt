@@ -144,6 +144,33 @@ set(submodules
         $<TARGET_OBJECTS:text>
         $<TARGET_OBJECTS:text-kernels>
         )
+################### Create _c_dataengine Library ######################
+set(submodules2
+        $<TARGET_OBJECTS:core>
+        $<TARGET_OBJECTS:callback>
+        $<TARGET_OBJECTS:utils>
+        $<TARGET_OBJECTS:kernels>
+        $<TARGET_OBJECTS:kernels-image>
+        $<TARGET_OBJECTS:lite-cv>
+        $<TARGET_OBJECTS:kernels-data>
+        $<TARGET_OBJECTS:cpp-API>
+        $<TARGET_OBJECTS:engine-ir-datasetops>
+        $<TARGET_OBJECTS:engine-ir-datasetops-source>
+        $<TARGET_OBJECTS:engine-ir-cache>
+        $<TARGET_OBJECTS:kernels-soft-dvpp-image>
+        $<TARGET_OBJECTS:soft-dvpp-utils>
+        $<TARGET_OBJECTS:engine-datasetops-source>
+        $<TARGET_OBJECTS:engine-datasetops-source-sampler>
+        $<TARGET_OBJECTS:engine-datasetops-mapop>
+        $<TARGET_OBJECTS:engine-gnn>
+        $<TARGET_OBJECTS:engine-perf>
+        $<TARGET_OBJECTS:engine-datasetops>
+        $<TARGET_OBJECTS:engine-opt>
+        $<TARGET_OBJECTS:engine-cache-client>
+        $<TARGET_OBJECTS:engine>
+        $<TARGET_OBJECTS:text>
+        $<TARGET_OBJECTS:text-kernels>
+        )
 
 if(ENABLE_ACL)
     set(submodules
@@ -164,8 +191,14 @@ else()
     add_library(_c_dataengine SHARED ${submodules})
 endif()
 
+add_library(_c_dbg_services SHARED ${submodules2})
+
 if(ENABLE_PYTHON)
 set_target_properties(_c_dataengine PROPERTIES
+    PREFIX "${PYTHON_MODULE_PREFIX}"
+    SUFFIX "${PYTHON_MODULE_EXTENSION}"
+    )
+set_target_properties(_c_dbg_services PROPERTIES
     PREFIX "${PYTHON_MODULE_PREFIX}"
     SUFFIX "${PYTHON_MODULE_EXTENSION}"
     )
@@ -175,14 +208,17 @@ endif()
 
 ################# Link with external libraries ########################
 target_link_libraries(_c_dataengine PRIVATE mindspore mindspore_gvar)
+target_link_libraries(_c_dbg_services PRIVATE mindspore mindspore_gvar)
 
 if(CMAKE_SYSTEM_NAME MATCHES "Darwin")
     set(CMAKE_MACOSX_RPATH 1)
     set(CMAKE_INSTALL_RPATH "@loader_path/lib;@loader_path")
     set_target_properties(_c_dataengine PROPERTIES INSTALL_RPATH "${CMAKE_INSTALL_RPATH}")
+    set_target_properties(_c_dbg_services PROPERTIES INSTALL_RPATH "${CMAKE_INSTALL_RPATH}")
 endif()
 
 set(targetso $<TARGET_FILE:_c_dataengine>)
+set(targetso $<TARGET_FILE:_c_dbg_services>)
 set(target_tiny "libtinyxml")
 set(target_icuuc "libicuuc")
 set(target_icudata "libicudata")
@@ -240,24 +276,36 @@ endif()
 if(${CMAKE_SYSTEM_NAME} MATCHES "Windows")
     if(ENABLE_PYTHON)
         target_link_libraries(_c_dataengine PRIVATE mindspore::pybind11_module ${PYTHON_LIBRARIES} ${SECUREC_LIBRARY})
+        target_link_libraries(_c_dbg_services PRIVATE mindspore::pybind11_module ${PYTHON_LIBRARIES} ${SECUREC_LIBRARY})
     else()
         target_link_libraries(_c_dataengine PRIVATE ${SECUREC_LIBRARY})
+        target_link_libraries(_c_dbg_services PRIVATE ${SECUREC_LIBRARY})
     endif()
 else()
     set(ICU_LIB mindspore::icuuc mindspore::icudata mindspore::icui18n)
     if(ENABLE_PYTHON)
         target_link_libraries(_c_dataengine PRIVATE mindspore::pybind11_module -ldl ${SECUREC_LIBRARY})
+        target_link_libraries(_c_dbg_services PRIVATE mindspore::pybind11_module -ldl ${SECUREC_LIBRARY})
     else()
         target_link_libraries(_c_dataengine PRIVATE -ldl ${SECUREC_LIBRARY})
+        target_link_libraries(_c_dbg_services PRIVATE -ldl ${SECUREC_LIBRARY})
     endif()
     target_link_libraries(_c_dataengine PUBLIC mindspore::sentencepiece)
+    target_link_libraries(_c_dbg_services PUBLIC mindspore::sentencepiece)
 endif()
 
 target_link_libraries(_c_dataengine PUBLIC mindspore::jpeg_turbo mindspore::turbojpeg mindspore::opencv_core
                                           mindspore::opencv_imgcodecs mindspore::opencv_imgproc mindspore::tinyxml2
                                           mindspore::sentencepiece_train ${ICU_LIB})
+target_link_libraries(_c_dbg_services PUBLIC mindspore::jpeg_turbo mindspore::turbojpeg mindspore::opencv_core
+				          mindspore::opencv_imgcodecs mindspore::opencv_imgproc mindspore::tinyxml2
+				          mindspore::sentencepiece_train ${ICU_LIB})
 if(ENABLE_GPUQUE)
     target_link_libraries(_c_dataengine PRIVATE gpu_queue
+                          ${CUDNN_LIBRARY_PATH}
+                          ${CUDA_PATH}/lib64/libcudart.so
+                          ${CUDA_PATH}/lib64/stubs/libcuda.so)
+    target_link_libraries(_c_dbg_services PRIVATE gpu_queue
                           ${CUDNN_LIBRARY_PATH}
                           ${CUDA_PATH}/lib64/libcudart.so
                           ${CUDA_PATH}/lib64/stubs/libcuda.so)
@@ -265,15 +313,17 @@ endif()
 
 if(ENABLE_TDTQUE)
     target_link_libraries(_c_dataengine PRIVATE ${TSDCLIENT})
+    target_link_libraries(_c_dbg_services PRIVATE ${TSDCLIENT})
 endif()
 
-add_dependencies(_c_dataengine _c_mindrecord)
+add_dependencies(_c_dataengine _c_mindrecord _c_dbg_services)
 if(${CMAKE_SYSTEM_NAME} MATCHES "Windows")
     set(MINDRECORD_LINK_OBJECT
         ${CMAKE_BINARY_DIR}/mindspore/ccsrc/minddata/mindrecord/CMakeFiles/_c_mindrecord.dir/objects.a)
     target_link_libraries(_c_dataengine PRIVATE _c_mindrecord ${MINDRECORD_LINK_OBJECT} mindspore::sqlite)
 else()
     target_link_libraries(_c_dataengine PRIVATE _c_mindrecord)
+    target_link_libraries(_c_dbg_services PRIVATE _c_mindrecord)
     if(ENABLE_CPU AND (ENABLE_D OR ENABLE_GPU))
         target_link_libraries(_c_dataengine PRIVATE mindspore::pslite ${zeromq_DIRPATH}/zmq_install/lib/libzmq.a)
         if(${ENABLE_IBVERBS} STREQUAL "ON")
@@ -283,7 +333,7 @@ else()
     endif()
 endif()
 
-add_dependencies(_c_dataengine mindspore_shared_lib)
+add_dependencies(_c_dataengine mindspore_shared_lib _c_dbg_services)
 if(${CMAKE_SYSTEM_NAME} MATCHES "Windows")
     set(MINDSPORE_LINK_OBJECT ${CMAKE_BINARY_DIR}/mindspore/ccsrc/cxx_api/CMakeFiles/mindspore_shared_lib.dir/objects.a)
     target_link_libraries(_c_dataengine PRIVATE mindspore_shared_lib ${MINDSPORE_LINK_OBJECT})
@@ -308,3 +358,4 @@ if(MS_BUILD_GRPC)
 endif()
 
 set_target_properties(_c_dataengine PROPERTIES INSTALL_RPATH ${MINDSPORE_RPATH})
+set_target_properties(_c_dbg_services PROPERTIES INSTALL_RPATH ${MINDSPORE_RPATH})

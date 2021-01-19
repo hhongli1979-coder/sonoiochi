@@ -1,0 +1,80 @@
+# Copyright 2021 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ==============================================================================
+"""Validators for Offline Debugger APIs.
+"""
+from functools import wraps
+from ..core.validator_helpers import parse_user_args, type_check, check_dir
+def check_init(method):
+    """Wrapper method to check the parameters of DbgServices Initialize."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [dump_file_path], _ = parse_user_args(method, *args, **kwargs)
+
+        type_check(dump_file_path, (str,), "dump_file_path")
+        check_dir(dump_file_path)
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+def check_add_watchpoint(method):
+    """Wrapper method to check the parameters of DbgServices AddWatchpoint."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [id, watch_condition, check_node_list, parameter_list, device_id_list], _ = parse_user_args(method, *args, **kwargs)
+
+        type_check(id, (int,), "id")
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+def check_remove_watchpoint(method):
+    """Wrapper method to check the parameters of DbgServices RemoveWatchpoint."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [id], _ = parse_user_args(method, *args, **kwargs)
+
+        type_check(id, (int,), "id")
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+def check_check_watchpoints(method):
+    """Wrapper method to check the parameters of DbgServices CheckWatchpoint."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [iteration], _ = parse_user_args(method, *args, **kwargs)
+
+        type_check(iteration, (int,), "iteration")
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+def check_read_tensors(method):
+    """Wrapper method to check the parameters of DbgServices ReadTensors."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+
+        return method(self, *args, **kwargs)
+
+    return new_method
