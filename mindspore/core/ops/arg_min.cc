@@ -19,22 +19,24 @@
 
 namespace mindspore {
 namespace ops {
-void ArgMin::Init(const bool keep_dims, const int64_t axis) {
-  set_keep_dims(keep_dims);
+void ArgMin::Init(const int64_t axis, const TypeId output_type) {
   set_axis(axis);
+  set_output_type(output_type);
 }
-void ArgMin::set_keep_dims(const bool keep_dims) { this->AddAttr(kOutputType, MakeValue(keep_dims)); }
-void ArgMin::set_axis(const int64_t axis) { this->AddAttr(kAxis, MakeValue(axis)); }
 
-bool ArgMin::get_keep_dims() const {
-  auto value_ptr = GetAttr(kKeepDims);
-  return GetValue<bool>(value_ptr);
-}
+void ArgMin::set_axis(const int64_t axis) { this->AddAttr(kAxis, MakeValue(axis)); }
+void ArgMin::set_output_type(const TypeId output_type) { this->AddAttr(kOutputType, TypeIdToType(output_type)); }
 
 int64_t ArgMin::get_axis() const {
   auto value_ptr = GetAttr(kAxis);
   return GetValue<int64_t>(value_ptr);
 }
+
+TypeId ArgMin::get_output_type() const {
+  auto type_ptr = GetAttr(kOutputType)->cast<TensorTypePtr>()->element();
+  return type_ptr->type_id();
+}
+
 AbstractBasePtr ArgMinInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                             const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);

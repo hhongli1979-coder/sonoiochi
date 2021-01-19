@@ -29,13 +29,10 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   auto x_rank = SizeToLong(x_shape.size());
   CheckAndConvertUtils::CheckInRange<int64_t>("argmax axis", axis, kIncludeLeft, {-x_rank, x_rank}, prim_name);
   axis = axis < 0 ? axis + x_rank : axis;
-  auto keep_dims = prim->get_keep_dims();
   std::vector<int64_t> out_shape;
   for (size_t i = 0; i < x_shape.size(); ++i) {
     if (SizeToLong(i) != axis) {
       out_shape.emplace_back(x_shape[i]);
-    } else if (keep_dims) {
-      out_shape.emplace_back(1);
     }
   }
   return std::make_shared<abstract::Shape>(out_shape);
@@ -51,16 +48,19 @@ TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &
 }
 }  // namespace
 
-void ArgMax::Init(const bool keep_dims, const int64_t axis) {
+void ArgMax::Init(const int64_t axis, const TypeId output_type) {
   set_axis(axis);
-  set_keep_dims(keep_dims);
+  set_output_type(output_type);
 }
 
 void ArgMax::set_axis(const int64_t axis) { this->AddAttr(kAxis, MakeValue(axis)); }
-void ArgMax::set_keep_dims(const bool keep_dims) { this->AddAttr(kKeepDims, MakeValue(keep_dims)); }
+void ArgMax::set_output_type(const TypeId output_type) { this->AddAttr(kOutputType, TypeIdToType(output_type)); }
 
 int64_t ArgMax::get_axis() const { return GetValue<int64_t>(GetAttr(kAxis)); }
-bool ArgMax::get_keep_dims() const { return GetValue<bool>(GetAttr(kKeepDims)); }
+TypeId ArgMax::get_output_type() const {
+  auto type_ptr = GetAttr(kOutputType)->cast<TensorTypePtr>()->element();
+  return type_ptr->type_id();
+}
 
 AbstractBasePtr ArgMaxInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                             const std::vector<AbstractBasePtr> &input_args) {

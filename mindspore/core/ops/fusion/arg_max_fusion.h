@@ -30,9 +30,12 @@ class ArgMaxFusion : public ArgMax {
   ~ArgMaxFusion() = default;
   MS_DECLARE_PARENT(ArgMaxFusion, ArgMax);
   void Init(const bool keep_dims, const bool out_max_value, const int64_t top_k, const int64_t axis = -1);
+
+  void set_keep_dims(const bool keep_dims);
   void set_out_max_value(const bool out_max_value);
   void set_top_k(const int64_t top_k);
 
+  bool get_keep_dims() const;
   bool get_out_max_value() const;
   int64_t get_top_k() const;
 };

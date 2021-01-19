@@ -33,7 +33,7 @@ class TestArgMax : public UT::Common {
 
 TEST_F(TestArgMax, test_ops_argmax1) {
   auto argmax = std::make_shared<ArgMax>();
-  argmax->Init(true, 2);
+  argmax->Init(2, kNumberTypeInt32);
   auto tensor_x = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{2, 3, 4, 5});
   MS_EXCEPTION_IF_NULL(tensor_x);
   auto abstract = argmax->Infer({tensor_x->ToAbstract()});
@@ -53,16 +53,15 @@ TEST_F(TestArgMax, test_ops_argmax1) {
   auto data_type = tensor_type->element();
   MS_EXCEPTION_IF_NULL(data_type);
   EXPECT_EQ(data_type->type_id(), kNumberTypeInt32);
-  EXPECT_EQ(shape_vec.size(), 4);
+  EXPECT_EQ(shape_vec.size(), 3);
   EXPECT_EQ(shape_vec[0], 2);
   EXPECT_EQ(shape_vec[1], 3);
-  EXPECT_EQ(shape_vec[2], 1);
-  EXPECT_EQ(shape_vec[3], 5);
+  EXPECT_EQ(shape_vec[2], 5);
 }
 
 TEST_F(TestArgMax, test_ops_argmax2) {
   auto argmax = std::make_shared<ArgMax>();
-  argmax->Init(false, 1);
+  argmax->Init(1, kNumberTypeInt32);
   auto tensor_x = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat16, std::vector<int64_t>{2, 3, 4});
   MS_EXCEPTION_IF_NULL(tensor_x);
   auto abstract = argmax->Infer({tensor_x->ToAbstract()});

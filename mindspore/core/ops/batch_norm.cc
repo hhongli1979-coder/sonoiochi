@@ -24,10 +24,11 @@
 
 namespace mindspore {
 namespace ops {
-void BatchNorm::Init(const bool is_training, const float epsilon, const Format &format) {
+void BatchNorm::Init(const bool is_training, const float epsilon, const float momentum, const Format &format) {
   set_is_training(is_training);
   set_epsilon(epsilon);
   set_format(format);
+  set_momentum(momentum);
 }
 
 void BatchNorm::set_is_training(const bool is_training) { this->AddAttr(kIsTraining, MakeValue(is_training)); }
@@ -40,6 +41,16 @@ void BatchNorm::set_epsilon(const float epsilon) {
 void BatchNorm::set_format(const Format &format) {
   int64_t f = format;
   this->AddAttr(kFormat, MakeValue(f));
+}
+
+void BatchNorm::set_momentum(const float momentun) {
+  CheckAndConvertUtils::CheckInRange<int64_t>(kMomentum, momentun, kIncludeBoth, {0.0, 1.0}, this->name());
+  this->AddAttr(kMomentum, MakeValue(momentun));
+}
+
+float BatchNorm::get_momentum() const {
+  auto value_ptr = GetAttr(kMomentum);
+  return GetValue<float>(value_ptr);
 }
 
 bool BatchNorm::get_is_training() const {
@@ -56,6 +67,7 @@ Format BatchNorm::get_format() const {
   auto value_ptr = GetAttr(kFormat);
   return Format(GetValue<int64_t>(value_ptr));
 }
+
 
 AbstractBasePtr BatchNormInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                const std::vector<AbstractBasePtr> &input_args) {
