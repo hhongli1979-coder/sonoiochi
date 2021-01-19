@@ -34,7 +34,7 @@ class TestWhere : public UT::Common {
 
 TEST_F(TestWhere, test_cops_where1) {
   auto where = std::make_shared<Where>();
-  where->Init(std::vector<bool>{true});
+  where->Init();
   auto inputs0 = TensorConstructUtils::CreateOnesTensor(kNumberTypeInt64, std::vector<int64_t>{2, 3});
   auto inputs1 = TensorConstructUtils::CreateOnesTensor(kNumberTypeInt64, std::vector<int64_t>{2, 3});
   MS_EXCEPTION_IF_NULL(inputs0);
@@ -63,8 +63,7 @@ TEST_F(TestWhere, test_cops_where1) {
 
 TEST_F(TestWhere, test_cops_where2) {
   auto where = std::make_shared<Where>();
-  where->Init(std::vector<bool>{true});
-  EXPECT_EQ(where->get_condition(), std::vector<bool>{true});
+  where->Init();
   auto inputs0 = TensorConstructUtils::CreateOnesTensor(kNumberTypeInt64, std::vector<int64_t>{1});
   auto inputs1 = TensorConstructUtils::CreateOnesTensor(kNumberTypeInt64, std::vector<int64_t>{4});
   auto inputs2 = TensorConstructUtils::CreateOnesTensor(kNumberTypeInt64, std::vector<int64_t>{1});

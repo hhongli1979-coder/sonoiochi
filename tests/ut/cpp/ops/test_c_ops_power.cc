@@ -30,7 +30,7 @@ class TestPower : public UT::Common {
 };
 
 TEST_F(TestPower, test_cops_power) {
-  auto power = std::make_shared<Power>();
+  auto power = std::make_shared<Pow>();
   // power->Init();
   auto tensor_x = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{1, 3, 4, 5});
   auto tensor_y = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{1, 3, 4, 5});
