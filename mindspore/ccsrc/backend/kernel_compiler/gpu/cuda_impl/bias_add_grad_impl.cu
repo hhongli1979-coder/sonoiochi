@@ -20,7 +20,6 @@
 #include "backend/kernel_compiler/gpu/cuda_impl/util.cuh"
 #include "runtime/device/gpu/cuda_common.h"
 #include "backend/kernel_compiler/gpu/cuda_impl/bias_add_grad_impl.cuh"
-#include <iostream>
 
 const int kWarpSize = 32;
 
