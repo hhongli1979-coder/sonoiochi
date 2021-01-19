@@ -24,9 +24,9 @@ namespace ops {
 namespace {
 abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  auto Pow_prim = primitive->cast<PrimPowPtr>();
-  MS_EXCEPTION_IF_NULL(Pow_prim);
-  auto op_name = Pow_prim->name();
+  auto pow_prim = primitive->cast<PrimPowPtr>();
+  MS_EXCEPTION_IF_NULL(pow_prim);
+  auto op_name = pow_prim->name();
   return BroadCastInferShape(op_name, input_args);
 }
 

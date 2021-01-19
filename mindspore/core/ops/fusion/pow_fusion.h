@@ -25,14 +25,12 @@ namespace ops {
 constexpr auto kNamePowFusion = "PowFusion";
 class PowFusion : public Pow {
  public:
-  PowFusion() : Pow(kNamePowFusion) { InitIOName({"x"}, {"y"}); }
+  PowFusion() : Pow(kNamePowFusion) {}
   ~PowFusion() = default;
   MS_DECLARE_PARENT(PowFusion, Pow);
-  void Init(const float power, const float scale, const float shift);
-  void set_power(const float power);
-  void set_scale(const float scale);
-  void set_shift(const float shift);
-  float get_power() const;
+  void Init(const float &scale, const float &shift);
+  void set_scale(const float &scale);
+  void set_shift(const float &shift);
   float get_scale() const;
   float get_shift() const;
 };

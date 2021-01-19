@@ -15,41 +15,51 @@
  */
 
 #include <string>
-#include <algorithm>
 #include <memory>
 #include <vector>
-#include "ops/op_utils.h"
 #include "ops/fusion/pow_fusion.h"
+#include "ops/op_utils.h"
 
 namespace mindspore {
 namespace ops {
-void PowFusion::Init(const float power, const float scale, const float shift) {
-  this->set_power(power);
+void PowFusion::Init(const float &scale, const float &shift) {
   this->set_scale(scale);
   this->set_shift(shift);
 }
 
-void PowFusion::set_power(const float power) { this->AddAttr(kConstantValue, MakeValue(power)); }
+void PowFusion::set_scale(const float &scale) { this->AddAttr(kScale, MakeValue(scale)); }
+void PowFusion::set_shift(const float &shift) { this->AddAttr(kShift, MakeValue(shift)); }
 
-void PowFusion::set_scale(const float scale) { this->AddAttr(kConstantValue, MakeValue(scale)); }
+float PowFusion::get_scale() const { return GetValue<float>(GetAttr(kScale)); }
+float PowFusion::get_shift() const { return GetValue<float>(GetAttr(kShift)); }
 
-void PowFusion::set_shift(const float shift) { this->AddAttr(kConstantValue, MakeValue(shift)); }
-
-float PowFusion::get_power() const {
-  auto value_ptr = GetAttr(kPower);
-  return GetValue<float>(value_ptr);
+namespace {
+abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto pow_prim = primitive->cast<PrimPowPtr>();
+  MS_EXCEPTION_IF_NULL(pow_prim);
+  auto op_name = pow_prim->name();
+  return BroadCastInferShape(op_name, input_args);
 }
 
-float PowFusion::get_scale() const {
-  auto value_ptr = GetAttr(kScale);
-  return GetValue<float>(value_ptr);
+TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+  for (const auto &item : input_args) {
+    MS_EXCEPTION_IF_NULL(item);
+  }
+  std::map<std::string, TypePtr> types;
+  types.emplace("x", input_args[0]->BuildType());
+  types.emplace("y", input_args[1]->BuildType());
+  auto infer_type = CheckAndConvertUtils::CheckTensorTypeSame(types, common_valid_types, prim->name());
+  return TypeIdToType(infer_type);
 }
+}  // namespace
 
-float PowFusion::get_shift() const {
-  auto value_ptr = GetAttr(kShift);
-  return GetValue<float>(value_ptr);
+AbstractBasePtr PowFusionInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                         const std::vector<AbstractBasePtr> &input_args) {
+  return std::make_shared<abstract::AbstractTensor>(InferType(primitive, input_args),
+                                                    InferShape(primitive, input_args)->shape());
 }
-
+REGISTER_PRIMITIVE_EVAL_IMPL(PowFusion, prim::kPrimPowFusion, PowFusionInfer);
 REGISTER_PRIMITIVE_C(kNamePowFusion, PowFusion);
 }  // namespace ops
 }  // namespace mindspore

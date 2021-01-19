@@ -30,8 +30,7 @@ namespace ops {
 constexpr auto kNamePow = "Pow";
 class Pow : public PrimitiveC {
  public:
-  Pow() : PrimitiveC(kNamePow) { InitIOName({"x", "y"}, {"output"}); }
-  explicit Pow(const std::string k_name) : PrimitiveC(k_name) { InitIOName({"x"}, {"y"}); }
+  explicit Pow(const std::string &k_name = kNamePow) : PrimitiveC(k_name) { InitIOName({"x", "y"}, {"output"}); }
   ~Pow() = default;
   MS_DECLARE_PARENT(Pow, PrimitiveC);
   void Init();
