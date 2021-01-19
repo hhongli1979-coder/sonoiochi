@@ -260,14 +260,12 @@ void KPrim::TransformArgsForPrimitive(const FuncGraphManagerPtr &mng, const Func
   TransformNormalArgs(mng, bprop_fg, outer, transf_args);
   // Fprop_fg for Primitive with side effect should append extra U or IO monad parameter.
   auto effect_info = GetPrimEffectInfo(primitive);
-  auto has_memory_effect = effect_info.memory;
-  auto has_io_effect = effect_info.io;
-  if (has_memory_effect) {
+  if (effect_info.memory) {
     MS_LOG(DEBUG) << "Append U monad to Fprop FuncGraph for Primitive " << primitive->ToString();
     auto transf_p = outer->add_parameter();
     transf_args->push_back(transf_p);
   }
-  if (has_io_effect) {
+  if (effect_info.io) {
     MS_LOG(DEBUG) << "Append IO monad to Fprop FuncGraph for Primitive " << primitive->ToString();
     auto transf_p = outer->add_parameter();
     transf_args->push_back(transf_p);
@@ -392,6 +390,20 @@ FuncGraphPtr KPrim::FakeBprop(const ValueNodePtr &value_node, const pipeline::Re
     MS_LOG(EXCEPTION) << "Fail to find user for " << prim->ToString();
   }
   auto inputs_num = cnode->first->cast<CNodePtr>()->inputs().size() - 1;
+  auto effect_info = GetPrimEffectInfo(prim);
+  // Dont't add U or IO monad parameters as it will be added later.
+  size_t monad_params_size = 0;
+  if (effect_info.memory) {
+    monad_params_size++;
+  }
+  if (effect_info.io) {
+    monad_params_size++;
+  }
+  if (inputs_num < monad_params_size) {
+    MS_LOG(EXCEPTION) << "Arguments number should be greater than or equal to " << monad_params_size
+                      << ", but the CNode is: " << cnode->first->DebugString();
+  }
+  inputs_num -= monad_params_size;
 
   auto func_graph = std::make_shared<FuncGraph>();
   std::vector<AnfNodePtr> outputs;
