@@ -43,12 +43,6 @@ int BNGradCPUKernel::ReSize() {
   return RET_OK;
 }
 
-void print_vector(std::string label, float *v, int size) {
-  std::cout << label << ":";
-  for (int i = 0; i < size; i++) std::cout << v[i] << " ";
-  std::cout << "\n";
-}
-
 int BNGradCPUKernel::Init() { return ReSize(); }
 
 int BNGradCPUKernel::Execute(int task_id) {
@@ -96,7 +90,6 @@ int BNGradCPUKernel::Execute(int task_id) {
       std::fill(dscale, dscale + channels, 0.f);
       if (thread_num_ == 1) {
         backwardAll(x, yt, save_mean, save_var, scale, total, channels, dxhat_sum, dxhathat_sum, dbias, dscale, dx);
-        print_vector("dbias", dbias, 5);
       }
       break;
     }
@@ -104,20 +97,17 @@ int BNGradCPUKernel::Execute(int task_id) {
       float *dbias_used = (task_id == 0) ? dbias : dbias_tmp + (task_id - 1) * channels;
       float *dscale_used = (task_id == 0) ? dscale : dscale_tmp + (task_id - 1) * channels;
 
-      backwardP1(x + task_id * stride, yt + task_id * stride, save_mean, save_var, scale, count, channels,
-                 dxhat_sum + task_id * channels, dxhathat_sum + task_id * channels, dbias_used, dscale_used);
-      print_vector("dbiast", dbias_used,5);
+      backwardP1(x + task_id * stride * channels, yt + task_id * stride * channels, save_mean, save_var, scale, count,
+                 channels, dxhat_sum + task_id * channels, dxhathat_sum + task_id * channels, dbias_used, dscale_used);
       break;
     }
     case 2: {
       Accumulate(dscale, dbias, dscale_tmp, dbias_tmp, dxhat_sum, dxhathat_sum, channels, thread_num_);
-      print_vector("dbias", dbias, 5);
       break;
     }
     case 3: {
-      backwardP2(x + task_id * stride, yt + task_id * stride, save_mean, save_var, scale, count, channels, dxhat_sum,
-                 dxhathat_sum, dx + task_id * stride);
-
+      backwardP2(x + task_id * stride * channels, yt + task_id * stride * channels, save_mean, save_var, scale, count,
+                 total, channels, dxhat_sum, dxhathat_sum, dx + task_id * stride * channels);
       break;
     }
   }
