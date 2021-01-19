@@ -18,8 +18,6 @@
 import os
 import argparse
 import ast
-import time
-import numpy as np
 import mindspore.nn as nn
 from mindspore import context, Tensor
 from mindspore.communication.management import init, get_rank
@@ -29,11 +27,11 @@ from mindspore.context import ParallelMode
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
 from mindspore.common import set_seed
 from src.retinanet import  retinanetWithLossCell, TrainingWrapper, retinanet50, resnet50
-from src.config import config
+from src.config import config, dtype
 from src.dataset import create_retinanet_dataset, data_to_mindrecord_byte_image, voc_data_to_mindrecord
 from src.lr_schedule import get_lr
 from src.init_params import init_net_param, filter_checkpoint_parameter
-import mindspore.common.dtype as mstype
+
 
 set_seed(1)
 class Monitor(Callback):
@@ -156,7 +154,7 @@ def main():
         backbone = resnet50(config.num_classes)
         retinanet = retinanet50(backbone, config)
         net = retinanetWithLossCell(retinanet, config)
-        net.to_float(mstype.float16)
+        net.to_float(dtype.float16)
         init_net_param(net)
 
         if args_opt.pre_trained:
