@@ -141,7 +141,6 @@ TEST_F(TestTfliteParserPow, AttrValue) {
   auto val = meta_graph->nodes.front()->primitive->value.AsPower();
   ASSERT_EQ(val->scale, 1.0);
   ASSERT_EQ(val->shift, 0.0);
-  ASSERT_EQ(val->power, 0.0);
 }
 
 class TestTfliteParserMaximum : public TestTfliteParser {

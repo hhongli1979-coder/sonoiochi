@@ -856,7 +856,6 @@ OP_ATTR(body_subgraph_index, long)
 OP_SCHEMA_DEF_END(While)
 
 OP_SCHEMA_DEF(Where)
-OP_ATTR(condition, [bool])
 OP_SCHEMA_DEF_END(Where)
 
 OP_SCHEMA_DEF(ZerosLike)
