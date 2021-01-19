@@ -30,6 +30,9 @@ int Deconv2dInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC
   output->data_type_ = input->data_type_;
 
   ConvParameter *param = (ConvParameter *)parameter;
+  if (param->group_ == 0) {
+    param->group_ = weight->shape_[0];
+  }
   if (!parameter->infer_flag_) {
     return NNACL_INFER_INVALID;
   }
