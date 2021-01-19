@@ -33,10 +33,10 @@ AbstractBasePtr IdentityInfer(const abstract::AnalysisEnginePtr &, const Primiti
   // Infer type
   auto x_type = input_args[0]->BuildType()->cast<TensorTypePtr>()->element();
   std::set<TypePtr> valid_x_type = {TypeIdToType(kObjectTypeTensorType)};
-  CheckAndConvertUtils::CheckSubClass("x_type", x_type, valid_x_type, prim_name);
+  CheckAndConvertUtils::CheckSubClass("x_type", input_args[0]->BuildType(), valid_x_type, prim_name);
   std::set<TypeId> common_valid_types_ = common_valid_types;
   common_valid_types_.insert({kNumberTypeBool});
-  CheckAndConvertUtils::CheckTensorTypeValid("x_type", x_type, common_valid_types_, prim_name);
+  CheckAndConvertUtils::CheckTensorTypeValid("x_type", input_args[0]->BuildType(), common_valid_types_, prim_name);
 
   // Infer shape
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShape("x_shape", input_args[0]->BuildShape(), prim_name);
