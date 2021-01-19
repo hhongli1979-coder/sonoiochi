@@ -54,6 +54,8 @@ python train.py  \
 --dataset=$DATASET \
 --device_num=1  \
 --device_id=$DEVICE_ID  \
+--pre_trained=$PRE_TRAINED  \
+--pre_trained_epoch_size=$PRE_TRAINED_EPOCH_SIZE  \
 --epoch_size=$EPOCH_SIZE > log.txt 2>&1 &
 cd ../
 
