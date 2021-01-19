@@ -47,15 +47,12 @@ class Monitor(Callback):
     Examples:
         >>> Monitor(100,lr_init=Tensor([0.05]*100).asnumpy())
     """
-    def epoch_end(self, run_context):
-        cb_params = run_context.original_args()
-    def step_end(self, run_context):
-        cb_params = run_context.original_args()
     def __init__(self, lr_init=None):
         super(Monitor, self).__init__()
         self.lr_init = lr_init
         self.lr_init_len = len(lr_init)
-
+    def step_end(self, run_context):
+        cb_params = run_context.original_args()
         print("lr:[{:8.6f}]".format(self.lr_init[cb_params.cur_step_num-1]), flush=True)
 
 def main():
