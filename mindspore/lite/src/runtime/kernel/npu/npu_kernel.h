@@ -49,17 +49,18 @@ class NPUKernel : public LiteKernel {
 };
 template <class T>
 kernel::LiteKernel *NPUKernelCreator(const std::vector<lite::Tensor *> &inputs,
-                                     const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
+                                     const std::vector<lite::Tensor *> &outputs, OpParameter *op_parameter,
                                      const lite::InnerContext *ctx, const kernel::KernelKey &desc) {
-  auto *kernel = new (std::nothrow) T(opParameter, inputs, outputs, ctx);
+  auto *kernel = new (std::nothrow) T(op_parameter, inputs, outputs, ctx);
   if (kernel == nullptr) {
-    MS_LOG(ERROR) << "kernel " << opParameter->name_ << "is nullptr.";
-    free(opParameter);
+    MS_LOG(ERROR) << "kernel " << op_parameter->name_ << "is nullptr.";
+    free(op_parameter);
     return nullptr;
   }
 
-  auto ret = kernel->IsSupport(inputs, outputs, opParameter);
+  auto ret = kernel->IsSupport(inputs, outputs, op_parameter);
   if (ret != RET_OK) {
+    delete kernel;
     return nullptr;
   }
   return kernel;

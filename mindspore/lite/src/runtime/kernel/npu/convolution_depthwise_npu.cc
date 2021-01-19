@@ -96,6 +96,4 @@ ConvolutionDepthwiseNPUKernel::~ConvolutionDepthwiseNPUKernel() {
     conv_dw_ = nullptr;
   }
 }
-
-// REG_KERNEL(kNPU, kNumberTypeFloat32, PrimitiveType_DepthwiseConv2D, NPUKernelCreator<ConvolutionDepthwiseNPUKernel>)
 }  // namespace mindspore::kernel

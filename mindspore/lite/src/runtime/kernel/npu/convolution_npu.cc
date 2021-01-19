@@ -16,6 +16,7 @@
 
 #include "src/runtime/kernel/npu/convolution_npu.h"
 #include "src/runtime/agent/npu/npu_converter_utils.h"
+#include "src/runtime/kernel/npu/convolution_depthwise_npu.h"
 
 using mindspore::kernel::KERNEL_ARCH::kNPU;
 using mindspore::lite::KernelRegistrar;
@@ -101,5 +102,36 @@ ConvolutionNPUKernel::~ConvolutionNPUKernel() {
   }
 }
 
-REG_KERNEL(kNPU, kNumberTypeFloat32, PrimitiveType_Conv2DFusion, NPUKernelCreator<ConvolutionNPUKernel>)
+kernel::LiteKernel *NpuConvKernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                         const std::vector<lite::Tensor *> &outputs, OpParameter *op_parameter,
+                                         const lite::InnerContext *ctx, const kernel::KernelKey &desc) {
+  MS_ASSERT(op_parameter != nullptr);
+  MS_ASSERT(desc.type == schema::PrimitiveType_Conv2dTransposeFusion);
+
+  auto conv_param = reinterpret_cast<ConvParameter *>(op_parameter);
+  kernel::NPUKernel *kernel = nullptr;
+
+  if (conv_param->group_ == 1) {
+    kernel = new (std::nothrow) kernel::ConvolutionNPUKernel(op_parameter, inputs, outputs, ctx);
+  } else if (conv_param->group_ == conv_param->input_channel_ && conv_param->group_ == conv_param->output_channel_) {
+    kernel = new (std::nothrow) kernel::ConvolutionDepthwiseNPUKernel(op_parameter, inputs, outputs, ctx);
+  } else {
+    MS_LOG(ERROR) << "npu do not support group conv!";
+    kernel = nullptr;
+  }
+  if (kernel == nullptr) {
+    MS_LOG(ERROR) << "kernel " << op_parameter->name_ << "is nullptr.";
+    free(op_parameter);
+    return nullptr;
+  }
+
+  auto ret = kernel->IsSupport(inputs, outputs, op_parameter);
+  if (ret != RET_OK) {
+    delete kernel;
+    return nullptr;
+  }
+  return kernel;
+}
+
+REG_KERNEL(kNPU, kNumberTypeFloat32, PrimitiveType_Conv2DFusion, NpuConvKernelCreator)
 }  // namespace mindspore::kernel
