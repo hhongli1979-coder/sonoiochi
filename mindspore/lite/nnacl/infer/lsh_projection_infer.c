@@ -24,25 +24,9 @@ int LshProjectionInferShape(const TensorC *const *inputs, size_t inputs_size, Te
   }
 
   const TensorC *in_hash = inputs[0];
-  if (in_hash->shape_size_ != 2) {
+  if (in_hash->shape_size_ != 2 || GetDimensionSize(in_hash, 1) > 32) {
     return NNACL_ERR;
   }
-  if (GetDimensionSize(in_hash, 1) > 32) {
-    return NNACL_ERR;
-  }
-  if (inputs[1]->shape_size_ < 1) {
-    return NNACL_ERR;
-  }
-
-  if (inputs_size == 3) {
-    if (inputs[2]->shape_size_ != 1) {
-      return NNACL_ERR;
-    }
-    if (GetDimensionSize(inputs[2], 0) != GetDimensionSize(inputs[1], 0)) {
-      return NNACL_ERR;
-    }
-  }
-
   TensorC *out_tensor = outputs[0];
   out_tensor->data_type_ = kNumberTypeInt32;
   out_tensor->format_ = Format_NHWC;
