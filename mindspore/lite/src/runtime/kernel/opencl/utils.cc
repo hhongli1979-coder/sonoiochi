@@ -396,8 +396,22 @@ int CheckParamLikeTensor(const std::string &kernel_name, const std::string &tens
     MS_LOG(ERROR) << "in " << kernel_name << ": tensor's data_type must be " << expect_data_type;
     return RET_ERROR;
   }
-  if (tensor->shape() == expect_shape) {
-    MS_LOG(ERROR) << "in " << kernel_name << ": tensor's shape is error.";
+  if (tensor->shape() != expect_shape) {
+    std::string expect_shape_str = "(";
+    for (auto i : expect_shape) {
+      expect_shape_str += std::to_string(i) + ",";
+    }
+    expect_shape_str += ")";
+
+    std::string tensor_shape_str = "(";
+    for (auto i : tensor->shape()) {
+      tensor_shape_str += std::to_string(i) + ",";
+    }
+    tensor_shape_str += ")";
+
+    MS_LOG(ERROR) << "in " << kernel_name
+                  << ": tensor's shape is error. expect_shape: " + expect_shape_str +
+                       " tensor->shape(): " + tensor_shape_str;
     return RET_ERROR;
   }
   return RET_OK;

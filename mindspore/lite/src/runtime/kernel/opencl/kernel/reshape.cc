@@ -31,7 +31,8 @@ using mindspore::schema::PrimitiveType_Squeeze;
 namespace mindspore::kernel {
 
 int ReshapeOpenCLKernel::CheckSpecs() {
-  if (in_tensors_.size() != 2 || out_tensors_.size() != 1) {
+  int input_num = Type() == PrimitiveType_Squeeze ? 1 : 2;
+  if (in_tensors_.size() != input_num || out_tensors_.size() != 1) {
     MS_LOG(ERROR) << "Reshape input output size unsupported.";
     return RET_ERROR;
   }

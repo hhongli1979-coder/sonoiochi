@@ -24,7 +24,8 @@
 typedef struct SqueezeParameter {
   // primitive parameter
   OpParameter op_parameter_;
-  int64_t axis_;
+  int axis_[8];
+  size_t axis_size_;
 
   // shape correlative
   const int *in_shape_;
@@ -35,10 +36,6 @@ typedef struct SqueezeParameter {
   int input_dim_;
   // other parameter
   SqueezeQuantArg quant_arg;
-  int thread_count_;
-  int thread_id_;
-  int axises_[8];
-  size_t axis_size_;
 } SqueezeParameter;
 
 #endif  // MINDSPORE_LITE_NNACL_SQUEEZE_PARAMETER_H_

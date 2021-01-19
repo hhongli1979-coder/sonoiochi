@@ -69,7 +69,7 @@ TEST_F(SqueezeInferTest, SqueezeInferTest1) {
   SqueezeParameter *parameter = new SqueezeParameter;
   parameter->op_parameter_.infer_flag_ = true;
   parameter->axis_size_ = 1;
-  parameter->axises_[0] = 1;
+  parameter->axis_[0] = 1;
   int ret = SqueezeInferShape((const TensorC **)inputs.data(), inputs.size(), outputs.data(), outputs.size(),
                               reinterpret_cast<OpParameter *>(parameter));
   ASSERT_EQ(ret, NNACL_OK);
@@ -102,8 +102,8 @@ TEST_F(SqueezeInferTest, SqueezeInferTest2) {
   SqueezeParameter *parameter = new SqueezeParameter;
   parameter->op_parameter_.infer_flag_ = true;
   parameter->axis_size_ = 2;
-  parameter->axises_[0] = 1;
-  parameter->axises_[1] = 3;
+  parameter->axis_[0] = 1;
+  parameter->axis_[1] = 3;
   int ret = SqueezeInferShape((const TensorC **)inputs.data(), inputs.size(), outputs.data(), outputs.size(),
                               reinterpret_cast<OpParameter *>(parameter));
   ASSERT_EQ(ret, NNACL_OK);
@@ -135,7 +135,7 @@ TEST_F(SqueezeInferTest, SqueezeInferTest3) {
   SqueezeParameter *parameter = new SqueezeParameter;
   parameter->op_parameter_.infer_flag_ = true;
   parameter->axis_size_ = 1;
-  parameter->axises_[0] = 0;
+  parameter->axis_[0] = 0;
   int ret = SqueezeInferShape((const TensorC **)inputs.data(), inputs.size(), outputs.data(), outputs.size(),
                               reinterpret_cast<OpParameter *>(parameter));
   ASSERT_EQ(ret, NNACL_PARAM_INVALID);

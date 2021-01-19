@@ -57,9 +57,10 @@ int ArithmeticOpenCLKernel::CheckSpecs() {
   }
   if (Type() == schema::PrimitiveType_Eltwise) {
     auto mode = param->eltwise_mode_;
-    if (mode != EltwiseMode_PROD && mode != EltwiseMode_SUM && mode != EltwiseMode_MAXIMUM)
+    if (mode != EltwiseMode_PROD && mode != EltwiseMode_SUM && mode != EltwiseMode_MAXIMUM) {
       MS_LOG(ERROR) << "Eltwise mode not support, mode:" << mode;
-    return RET_ERROR;
+      return RET_ERROR;
+    }
   }
   if (!(param->activation_type_ == ActivationType_NO_ACTIVATION || param->activation_type_ == ActivationType_RELU ||
         param->activation_type_ == ActivationType_RELU6)) {
@@ -194,12 +195,16 @@ int ArithmeticOpenCLKernel::Prepare() {
   switch (Type()) {
     case PrimitiveType_MulFusion:
       kernel_name_ += "Mul";
+      break;
     case PrimitiveType_AddFusion:
       kernel_name_ += "Add";
+      break;
     case PrimitiveType_SubFusion:
       kernel_name_ += "Sub";
+      break;
     case PrimitiveType_DivFusion:
       kernel_name_ += "Div";
+      break;
     case PrimitiveType_Eltwise: {
       auto mode = param->eltwise_mode_;
       if (mode == EltwiseMode_PROD) {
@@ -209,6 +214,7 @@ int ArithmeticOpenCLKernel::Prepare() {
       } else if (mode == EltwiseMode_MAXIMUM) {
         kernel_name_ += "Maximum";
       }
+      break;
     }
     default:
       kernel_name_ += schema::EnumNamePrimitiveType(Type());

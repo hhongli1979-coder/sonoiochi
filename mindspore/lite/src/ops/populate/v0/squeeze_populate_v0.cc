@@ -33,7 +33,7 @@ OpParameter *PopulateSqueezeParameter(const void *prim) {
 
   squeeze_param->axis_size_ = squeeze_prim->axis()->size();
   for (size_t i = 0; i < squeeze_param->axis_size_; i++) {
-    squeeze_param->axises_[i] = *(squeeze_prim->axis()->begin() + i);
+    squeeze_param->axis_[i] = *(squeeze_prim->axis()->begin() + i);
   }
 
   return reinterpret_cast<OpParameter *>(squeeze_param);
