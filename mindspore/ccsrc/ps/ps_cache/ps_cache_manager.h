@@ -40,7 +40,7 @@ namespace mindspore {
 namespace ps {
 constexpr size_t kHostCacheScaleFactor = 10;
 constexpr size_t kMaxThreadNum = 16;
-constexpr size_t kMinIdsPerThread = 10000;
+constexpr size_t kMinIdsPerThread = 3000;
 using mindspore::kernel::Address;
 
 struct HashTableInfo {
@@ -149,7 +149,8 @@ class PsCacheManager {
   bool ProcessData();
   bool ParseData(const int *batch_ids, const size_t batch_ids_len, int *hash_index);
   bool WaitGraphRun();
-  bool ParseDeviceData(size_t id, bool *need_swap_device_to_host, bool *need_swap_host_to_device, int *hash_index);
+  bool ParseDeviceData(size_t id, bool *need_swap_device_to_host, bool *need_swap_host_to_device, int *hash_index,
+                       size_t *check_step);
   bool ParseHostDataHostToDevice(size_t id);
   bool ParseHostDataDeviceToHost();
   bool HashSwapDeviceOut(int *swap_out_index, ::ps::SArray<float> *swap_out_data, const HashTableInfo &hash_info);
@@ -160,6 +161,8 @@ class PsCacheManager {
   bool HashSwapServerToHost(size_t key, const HashTableInfo &hash_info);
   bool InsertHostHashTable(size_t embedding_size, size_t insert_indices_size, int *insert_indices, float *insert_data,
                            float *hash_table_addr);
+  void InsertHashTableTask(size_t insert_indices_size, size_t outer_dim_size, size_t first_dim_size,
+                           int *insert_indices, float *insert_data, float *hash_table_addr);
   bool LookUpHostHashTable(size_t embedding_size, size_t indices_lens, const float *hash_table_addr,
                            const int *indices_addr, float *output_addr);
   bool UpdataEmbeddingTable(const ::ps::SArray<float> &swap_out_data, int *swap_out_ids, size_t key);
@@ -173,6 +176,8 @@ class PsCacheManager {
   bool CheckIDInDeviceTask(const int *batch_ids, const size_t batch_ids_len, int *hash_index, bool *in_device,
                            size_t *hash_hit_count);
   bool CheckIDInDevice(const int *batch_ids, const size_t batch_ids_len, int *hash_index, bool *in_device);
+  bool HashSwapParallel(bool (PsCacheManager::*function)(size_t, size_t));
+  bool HashSwapTask(size_t task_offset, size_t task_num);
   bool initialized_ps_cache_{false};
   std::string channel_name_;
   std::mutex channel_mutex_;
@@ -198,6 +203,9 @@ class PsCacheManager {
   std::atomic_bool finish_init_parameter_server_{false};
   std::atomic_bool running_{false};
   bool finish_embedding_table_sync_{false};
+  std::mutex device_copy_mutex_;
+  std::mutex worker_copy_mutex_;
+  bool device_need_wait_graph_{false};
 };
 
 static PsCacheManager &ps_cache_instance = PsCacheManager::GetInstance();

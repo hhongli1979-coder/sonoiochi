@@ -41,7 +41,8 @@ struct HashMapElement {
 // Hash table is held in device, HashMap is used to manage hash table in host.
 class EmbeddingHashMap {
  public:
-  EmbeddingHashMap(size_t hash_count, size_t hash_capacity) : hash_count_(hash_count), hash_capacity_(hash_capacity) {
+  EmbeddingHashMap(size_t hash_count, size_t hash_capacity)
+      : hash_count_(hash_count), hash_capacity_(hash_capacity), current_site_(0), current_batch_start_site_(0) {
     hash_map_elements_.resize(hash_capacity);
   }
   virtual ~EmbeddingHashMap() = default;
@@ -52,12 +53,15 @@ class EmbeddingHashMap {
   const std::unordered_map<int, int> &hash_id_to_index() const { return hash_id_to_index_; }
   size_t hash_capacity() const { return hash_capacity_; }
   void DumpHashMap();
+  void ResetStartSite() { current_batch_start_site_ = current_site_; }
 
  private:
   int Hash(const int id) { return static_cast<int>((0.6180339 * id - std::floor(0.6180339 * id)) * hash_capacity_); }
   bool NeedSwap() const { return hash_count_ > FloatToSize(hash_capacity_ * 0.9); }
   size_t hash_count_;
   size_t hash_capacity_;
+  size_t current_site_;
+  size_t current_batch_start_site_;
   std::vector<HashMapElement> hash_map_elements_;
   std::unordered_map<int, int> hash_id_to_index_;
 };
