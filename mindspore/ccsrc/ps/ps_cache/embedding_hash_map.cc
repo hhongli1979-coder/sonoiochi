@@ -23,18 +23,16 @@ int EmbeddingHashMap::ParseData(const int id, int *swap_out_index, int *swap_out
   MS_EXCEPTION_IF_NULL(swap_out_index);
   MS_EXCEPTION_IF_NULL(swap_out_ids);
   MS_EXCEPTION_IF_NULL(swap_out_size);
-  auto hash_index = Hash(id);
+  auto hash_index = current_site_;
   auto need_swap = NeedSwap();
-  size_t loop = 0;
+
   while (true) {
-    if (loop++ == hash_capacity_) {
-      return INVALID_INDEX_VALUE;
-    }
     if (hash_map_elements_[hash_index].IsEmpty()) {
       hash_count_++;
       (void)hash_id_to_index_.emplace(id, hash_index);
       hash_map_elements_[hash_index].set_id(id);
       hash_map_elements_[hash_index].set_step(data_step);
+      current_site_ = (hash_index + 1) % hash_capacity_;
       return hash_index;
     } else if (need_swap && hash_map_elements_[hash_index].IsExpired(graph_running_step)) {
       // Need swap out from the hash table.
@@ -45,9 +43,15 @@ int EmbeddingHashMap::ParseData(const int id, int *swap_out_index, int *swap_out
       (void)hash_id_to_index_.emplace(id, hash_index);
       hash_map_elements_[hash_index].set_id(id);
       hash_map_elements_[hash_index].set_step(data_step);
+      current_site_ = (hash_index + 1) % hash_capacity_;
       return hash_index;
     }
     hash_index = (hash_index + 1) % hash_capacity_;
+    /* not find a site*/
+    if (hash_index == current_batch_start_site_) {
+      current_site_ = current_batch_start_site_;
+      return INVALID_INDEX_VALUE;
+    }
   }
 }
 
