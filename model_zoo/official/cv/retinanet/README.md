@@ -98,9 +98,9 @@ MSCOCO2017
 "lr_init": 1e-6,                                                                                # 初始学习率
 "lr_end_rate": 5e-3,                                                                            # 最终学习率与最大学习率的比值
 "warmup_epochs1": 2,                                                                            # 第一阶段warmup的周期数
-"warmup_epochs2": 5,                                                                           # 第二阶段warmup的周期数
+"warmup_epochs2": 5,                                                                            # 第二阶段warmup的周期数
 "warmup_epochs3": 23,                                                                           # 第三阶段warmup的周期数
-"warmup_epochs4": 60,                                                                          # 第四阶段warmup的周期数
+"warmup_epochs4": 60,                                                                           # 第四阶段warmup的周期数
 "warmup_epochs5": 160,                                                                          # 第五阶段warmup的周期数
 "momentum": 0.9,                                                                                # momentum
 "weight_decay": 1.5e-4,                                                                         # 权重衰减率
