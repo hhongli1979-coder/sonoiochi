@@ -44,21 +44,21 @@ class TFModelParser : public ModelParser {
                                 const QuantType &quantType = QuantType_QUANT_NONE) override;
 
  private:
-  static STATUS ConvertConstVariant(const tensorflow::TensorProto &tensor_proto, const ParamValueLitePtr &param_value);
-  static STATUS ConvertConstTensor(const tensorflow::AttrValue &attr_value, const TypeId &type,
-                                   const ParameterPtr &parameter, std::vector<int64_t> *shape_vector);
+  STATUS ConvertConstVariant(const tensorflow::TensorProto &tensor_proto, const ParamValueLitePtr &param_value);
+  STATUS ConvertConstTensor(const tensorflow::NodeDef &node_def, const tensorflow::AttrValue &attr_value,
+                            const TypeId &type, const ParameterPtr &parameter, std::vector<int64_t> *shape_vector);
   STATUS ConvertParameter(const tensorflow::NodeDef &node, const ParameterPtr &parameter,
                           std::unordered_map<std::string, AnfNodePtr> *anf_node_map);
   STATUS ConvertGraphInputsAndConsts(const std::map<std::string, const tensorflow::NodeDef *> &tf_graph_nodes,
                                      const FuncGraphPtr &anf_graph,
                                      std::unordered_map<std::string, AnfNodePtr> *anf_node_map);
-  static STATUS ConvertInputNodes(const tensorflow::NodeDef &node_def, const std::vector<std::string> &input_names,
-                                  const std::map<std::string, const tensorflow::NodeDef *> &tf_node_map,
-                                  const std::unordered_map<std::string, AnfNodePtr> &anf_node_map,
-                                  std::vector<AnfNodePtr> *inputs);
-  static STATUS ConvertOutputTensor(const tensorflow::NodeDef &op, const CNodePtr &anf_node,
-                                    std::unordered_map<std::string, AnfNodePtr> *anf_node_map,
-                                    const FuncGraphPtr &anf_graph, int output_size);
+  STATUS ConvertInputNodes(const tensorflow::NodeDef &node_def, const std::vector<std::string> &input_names,
+                           const std::map<std::string, const tensorflow::NodeDef *> &tf_node_map,
+                           const std::unordered_map<std::string, AnfNodePtr> &anf_node_map,
+                           std::vector<AnfNodePtr> *inputs);
+  STATUS ConvertOutputTensor(const tensorflow::NodeDef &op, const CNodePtr &anf_node,
+                             std::unordered_map<std::string, AnfNodePtr> *anf_node_map, const FuncGraphPtr &anf_graph,
+                             int output_size);
   STATUS ConvertOps(const tensorflow::NodeDef &node_def,
                     const std::map<std::string, const tensorflow::NodeDef *> &tf_node_map,
                     const FuncGraphPtr &func_graph_ptr, std::unordered_map<std::string, AnfNodePtr> *anf_node_map);
@@ -66,8 +66,8 @@ class TFModelParser : public ModelParser {
 
   STATUS ConvertSubgraph();
 
-  STATUS WhileNodePostProcess(const std::map<CNodePtr, FuncGraphPtr> &while_cond_map,
-                              const std::map<CNodePtr, FuncGraphPtr> &while_body_map);
+  STATUS ControlFlowNodePostProcess(const std::map<CNodePtr, FuncGraphPtr> &first_func_map,
+                                    const std::map<CNodePtr, FuncGraphPtr> &second_func_map);
 
   static STATUS MakeAnfGraphOutputs(std::vector<AnfNodePtr> *output_nodes, const FuncGraphPtr &anf_graph);
 
@@ -78,6 +78,7 @@ class TFModelParser : public ModelParser {
   std::vector<std::string> graph_input_names_;
   std::vector<std::string> graph_output_names_;
   std::map<std::string, AnfNodePtr> function_while_map_;  // tf function name->while_node_name
+  std::map<std::string, AnfNodePtr> function_if_map_;     // tf function name->if_node
 };
 }  // namespace lite
 }  // namespace mindspore

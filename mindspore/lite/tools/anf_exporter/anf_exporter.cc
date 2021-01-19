@@ -290,11 +290,13 @@ int AnfExporter::ExportSubgraph(const FuncGraphPtr &func_graph, const std::uniqu
   auto cnodes = func_graph->GetOrderedCnodes();
   for (const auto &cnode : cnodes) {
     auto prim = GetValueNode<std::shared_ptr<Primitive>>(cnode->input(0));
+    schema::PrimitiveT *primT = nullptr;
     if (prim == nullptr) {
       auto fg = GetValueNode<FuncGraphPtr>(cnode->input(0));
       if (fg != nullptr) {
         auto partial_cnode = CreatePartialCnode(fg, cnode);
-        auto primT = GetPrimitiveT(partial_cnode->input(0));
+        prim = GetValueNode<std::shared_ptr<Primitive>>(partial_cnode->input(0));
+        primT = GetPrimitiveT(partial_cnode->input(0));
         auto pos = fg_subgraph_map.find(fg);
         if (pos != fg_subgraph_map.end()) {
           primT->value.AsPartialFusion()->sub_graph_index = fg_subgraph_map.at(fg);
@@ -347,7 +349,9 @@ int AnfExporter::ExportSubgraph(const FuncGraphPtr &func_graph, const std::uniqu
       }
       continue;
     }
-    auto primT = GetPrimitiveT(cnode->input(0));
+    if (primT == nullptr) {
+      primT = GetPrimitiveT(cnode->input(0));
+    }
     node->nodeType = schema::NodeType_CNode;
     node->name = cnode->fullname_with_scope();
     if (copy_primitive) {
@@ -369,15 +373,6 @@ int AnfExporter::ExportSubgraph(const FuncGraphPtr &func_graph, const std::uniqu
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "ConvertQuantParam failed";
       break;
-    }
-    if (!keep_graph) {
-      MS_ASSERT(cnode->input(0) != nullptr);
-      auto value_node = cnode->input(0)->cast<ValueNodePtr>();
-      if (value_node == nullptr) {
-        MS_LOG(ERROR) << "cnode first input is nullptr.";
-        return RET_NULL_PTR;
-      }
-      value_node->set_value(nullptr);
     }
     meta_graphT->nodes.push_back(std::move(node));
     meta_graphT->subGraph.at(subgraph_index)->nodeIndices.push_back(node_idx++);
