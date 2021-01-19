@@ -29,21 +29,6 @@ class NetElu(nn.Cell):
     def construct(self, x):
         return self.elu(x)
 
-
-@pytest.mark.level0
-@pytest.mark.platform_x86_cpu
-@pytest.mark.env_onecard
-def test_elu_fp16():
-    x = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]).astype(np.float16))
-    expect = np.array([[-0.632, 4.0, -0.999], [2.0, -0.993, 9.0]]).astype(np.float16)
-    error = np.ones(shape=[2, 3]) * 1.0e-6
-
-    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
-    elu = NetElu()
-    output = elu(x)
-    diff = output.asnumpy() - expect
-    assert np.all(diff < error)
-
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
