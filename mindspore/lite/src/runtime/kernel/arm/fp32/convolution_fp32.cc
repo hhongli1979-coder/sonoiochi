@@ -19,6 +19,8 @@
 #include "src/runtime/kernel/arm/fp32/convolution_winograd_fp32.h"
 #include "src/runtime/kernel/arm/fp32/group_convolution_fp32.h"
 #include "src/runtime/kernel/arm/fp32/convolution_depthwise_fp32.h"
+#include "src/runtime/kernel/arm/fp32/convolution_depthwise_slidewindow_fp32.h"
+#include "src/runtime/kernel/arm/fp32/convolution_depthwise_indirect_fp32.h"
 #include "nnacl/fp32/conv_fp32.h"
 #include "nnacl/common_func.h"
 #include "schema/model_generated.h"
@@ -387,30 +389,33 @@ kernel::LiteKernel *CpuGroupConvFp32KernelCreator(const std::vector<lite::Tensor
   return new (std::nothrow) GroupConvolutionCPUKernel(op_parameter, inputs, outputs, ctx, group_convs, group);
 }
 
+kernel::LiteKernel *CpuConvDwFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                               const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
+                                               const InnerContext *ctx, const kernel::KernelKey &desc) {
+  auto conv_param = reinterpret_cast<ConvParameter *>(opParameter);
+  kernel::LiteKernel *kernel = nullptr;
+  if (opParameter != nullptr && opParameter->infer_flag_) {
+#if defined(ENABLE_ARM64) || defined(ENABLE_AVX)
+    if (CheckConvDwUseIndirectBuffer(conv_param)) {
+      kernel = new (std::nothrow) kernel::ConvolutionDepthwiseIndirectCPUKernel(opParameter, inputs, outputs, ctx);
+    }
+#endif
+    if (kernel == nullptr && conv_param->input_channel_ < 32) {
+      kernel = new (std::nothrow) kernel::ConvolutionDepthwiseSWCPUKernel(opParameter, inputs, outputs, ctx);
+    }
+  }
+  if (kernel == nullptr) {
+    kernel = new (std::nothrow) kernel::ConvolutionDepthwiseCPUKernel(opParameter, inputs, outputs, ctx);
+  }
+  return kernel;
+}
+
 kernel::LiteKernel *CpuConvFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
                                              const std::vector<lite::Tensor *> &outputs, OpParameter *op_parameter,
                                              const InnerContext *ctx, const kernel::KernelKey &desc) {
   MS_ASSERT(op_parameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_Conv2DFusion);
   MS_ASSERT(desc.data_type == kNumberTypeFloat32);
-
-  auto conv_param = reinterpret_cast<ConvParameter *>(op_parameter);
-  int group = conv_param->group_;
-  bool use_winograd = false;
-  int out_unit;
-  if (op_parameter != nullptr && op_parameter->infer_flag_) {
-    conv_param->input_h_ = inputs.front()->Height();
-    conv_param->input_w_ = inputs.front()->Width();
-    conv_param->input_channel_ = inputs.front()->Channel();
-    conv_param->output_h_ = outputs.front()->Height();
-    conv_param->output_w_ = outputs.front()->Width();
-    conv_param->output_channel_ = outputs.front()->Channel();
-    conv_param->op_parameter_.thread_num_ = ctx->thread_num_;
-    CheckIfUseWinograd(&use_winograd, &out_unit, conv_param);
-  }
-  if (group == conv_param->input_channel_ && group == conv_param->output_channel_) {
-    return CpuConvDwFp32KernelCreator(inputs, outputs, op_parameter, ctx, desc);
-  }
 
   auto *weight_tensor = inputs.at(kWeightIndex);
   auto *restore_data = weight_tensor->data_c();
@@ -427,11 +432,21 @@ kernel::LiteKernel *CpuConvFp32KernelCreator(const std::vector<lite::Tensor *> &
     weight_tensor->set_data(dequant_weight);
   }
 
+  auto conv_param = reinterpret_cast<ConvParameter *>(op_parameter);
+  bool use_winograd = false;
+  int out_unit;
+  if (op_parameter != nullptr && op_parameter->infer_flag_) {
+    conv_param->op_parameter_.thread_num_ = ctx->thread_num_;
+    CheckIfUseWinograd(&use_winograd, &out_unit, conv_param);
+  }
+
   kernel::LiteKernel *kernel;
-  if (group == 1) {
+  if (conv_param->group_ == 1) {
     kernel = CpuConvFp32KernelSelect(inputs, outputs, op_parameter, ctx, use_winograd, out_unit);
+  } else if (conv_param->group_ == conv_param->input_channel_ && conv_param->group_ == conv_param->output_channel_) {
+    kernel = CpuConvDwFp32KernelCreator(inputs, outputs, op_parameter, ctx, desc);
   } else {
-    kernel = CpuGroupConvFp32KernelCreator(inputs, outputs, op_parameter, ctx, group);
+    kernel = CpuGroupConvFp32KernelCreator(inputs, outputs, op_parameter, ctx, conv_param->group_);
   }
 
   if (kernel == nullptr) {

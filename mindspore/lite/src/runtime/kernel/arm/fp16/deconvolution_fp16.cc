@@ -220,14 +220,6 @@ kernel::LiteKernel *CpuDeConvFp16KernelCreator(const std::vector<lite::Tensor *>
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_Conv2dTransposeFusion);
 
-  auto conv_param = reinterpret_cast<ConvParameter *>(opParameter);
-  int group = conv_param->group_;
-
-  if (group == conv_param->input_channel_ && group == conv_param->output_channel_) {
-    return CpuDeconvDwFp16KernelCreator(inputs, outputs, opParameter, ctx, desc);
-  }
-  MS_ASSERT(group == 1);
-
   auto *weight_tensor = inputs.at(kWeightIndex);
   auto *restore_data = weight_tensor->data_c();
   auto restore_type = weight_tensor->data_type();
@@ -244,12 +236,21 @@ kernel::LiteKernel *CpuDeConvFp16KernelCreator(const std::vector<lite::Tensor *>
     weight_tensor->set_data(dequant_weight);
   }
 
-  kernel::LiteKernel *kernel;
-  if ((conv_param->stride_h_ != 1 || conv_param->stride_w_ != 1) &&
-      (conv_param->dilation_w_ == 1 && conv_param->dilation_h_ == 1)) {
-    kernel = new (std::nothrow) kernel::DeConvWinogradFp16CPUKernel(opParameter, inputs, outputs, ctx);
+  kernel::LiteKernel *kernel = nullptr;
+  auto conv_param = reinterpret_cast<ConvParameter *>(opParameter);
+
+  if (conv_param->group_ == 1) {
+    if ((conv_param->stride_h_ != 1 || conv_param->stride_w_ != 1) &&
+        (conv_param->dilation_w_ == 1 && conv_param->dilation_h_ == 1)) {
+      kernel = new (std::nothrow) kernel::DeConvWinogradFp16CPUKernel(opParameter, inputs, outputs, ctx);
+    } else {
+      kernel = new (std::nothrow) kernel::DeConvolutionFp16CPUKernel(opParameter, inputs, outputs, ctx);
+    }
+  } else if (conv_param->group_ == conv_param->input_channel_ && conv_param->group_ == conv_param->output_channel_) {
+    kernel = new (std::nothrow) DeconvolutionDepthwiseFp16CPUKernel(opParameter, inputs, outputs, ctx);
   } else {
-    kernel = new (std::nothrow) kernel::DeConvolutionFp16CPUKernel(opParameter, inputs, outputs, ctx);
+    MS_LOG(ERROR) << "deconv do not support group deconv!";
+    kernel = nullptr;
   }
 
   if (kernel == nullptr) {
