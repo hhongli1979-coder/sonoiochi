@@ -84,7 +84,10 @@ Graph Serialization::LoadModel(const std::string &file, ModelType model_type) {
     return Graph(std::make_shared<Graph::GraphData>(anf_graph, kMindIR));
   } else if (model_type == kOM) {
     return Graph(std::make_shared<Graph::GraphData>(data, kOM));
+  } else if (model_type == kONNX) {
+    return Graph(std::make_shared<Graph::GraphData>(data, kONNX));
   }
+
   MS_LOG(EXCEPTION) << "Unsupported ModelType " << model_type;
 }
 

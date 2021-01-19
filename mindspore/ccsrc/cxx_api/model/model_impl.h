@@ -24,6 +24,7 @@
 #include "include/api/model.h"
 #include "include/api/graph.h"
 #include "cxx_api/graph/graph_data.h"
+#include "cxx_api/graph/graph_utils.h"
 #include "utils/utils.h"
 #include "ir/func_graph.h"
 
@@ -59,6 +60,8 @@ class ModelImpl {
     MS_EXCEPTION_IF_NULL(graph_data);
     return graph_data->GetFuncGraph();
   }
+
+  const std::shared_ptr<Graph::GraphData> GetGraphData() { return graph_->graph_data_; }
 
   std::shared_ptr<Graph> graph_;
 
