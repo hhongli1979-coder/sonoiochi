@@ -687,3 +687,94 @@ def test_auto_mixed_precision_controlflow_auto_1():
         cast_num = 73
     use_build_train_network_controlflow_check_cast_num(net, "auto", input_x,
                                                        label, cast_num)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_updatestate_between_assigns():
+    class UpdateState_Assigns(Cell):
+        def __init__(self):
+            super().__init__()
+            self.para1 = Parameter(Tensor(1, dtype=ms.int32), name='para1')
+            self.para2 = Parameter(Tensor(3, dtype=ms.int32), name='para2')
+
+        def construct(self, value1, value2):
+            self.para1 = value1
+            self.para2 = value2
+            return self.para2
+
+    context.set_context(mode=context.GRAPH_MODE, save_graphs=True)
+    input_x = Tensor(10, dtype=ms.int32)
+    input_y = Tensor(30, dtype=ms.int32)
+    expect = Tensor(30, dtype=ms.int32)
+    net = UpdateState_Assigns()
+    out = net(input_x, input_y)
+    np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
+    if ms.context.get_context('mode') == 0:
+        content = read_file()
+        updatestate_num = re.findall('UpdateState', content)
+        assert len(updatestate_num) == 1
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_updatestate_between_maketuple_assign():
+    class UpdateState_MakeTuple_Assign(Cell):
+        def __init__(self):
+            super().__init__()
+            self.para1 = Parameter(Tensor(1, dtype=ms.int32), name='para1')
+            self.para2 = Parameter(Tensor(3, dtype=ms.int32), name='para2')
+            self.para3 = Parameter(Tensor(5, dtype=ms.int32), name='para3')
+
+        def construct(self, value1, value2, value3):
+            (self.para1, self.para2) = (value1, value2)
+            self.para3 = value3
+            return self.para3
+
+    context.set_context(mode=context.GRAPH_MODE, save_graphs=True)
+    input_x = Tensor(10, dtype=ms.int32)
+    input_y = Tensor(30, dtype=ms.int32)
+    input_z = Tensor(50, dtype=ms.int32)
+    expect = Tensor(50, dtype=ms.int32)
+    net = UpdateState_MakeTuple_Assign()
+    out = net(input_x, input_y, input_z)
+    np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
+    if ms.context.get_context('mode') == 0:
+        content = read_file()
+        updatestate_num = re.findall('UpdateState', content)
+        assert len(updatestate_num) == 1
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_updatestate_between_assign_maketuple():
+    class UpdateState_Assign_MakeTuple(Cell):
+        def __init__(self):
+            super().__init__()
+            self.para1 = Parameter(Tensor(1, dtype=ms.int32), name='para1')
+            self.para2 = Parameter(Tensor(3, dtype=ms.int32), name='para2')
+            self.para3 = Parameter(Tensor(5, dtype=ms.int32), name='para3')
+
+        def construct(self, value1, value2, value3):
+            self.para1 = value1
+            (self.para2, self.para3) = (value2, value3)
+            return self.para3
+
+    context.set_context(mode=context.GRAPH_MODE, save_graphs=True)
+    input_x = Tensor(10, dtype=ms.int32)
+    input_y = Tensor(30, dtype=ms.int32)
+    input_z = Tensor(50, dtype=ms.int32)
+    expect = Tensor(50, dtype=ms.int32)
+    net = UpdateState_Assign_MakeTuple()
+    out = net(input_x, input_y, input_z)
+    np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
+    if ms.context.get_context('mode') == 0:
+        content = read_file()
+        updatestate_num = re.findall('UpdateState', content)
+        assert len(updatestate_num) == 1
