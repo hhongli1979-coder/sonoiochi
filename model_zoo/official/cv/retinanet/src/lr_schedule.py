@@ -19,7 +19,8 @@ import math
 import numpy as np
 
 
-def get_lr(global_step, lr_init, lr_end, lr_max, warmup_epochs1,warmup_epochs2,warmup_epochs3,warmup_epochs4,warmup_epochs5, total_epochs, steps_per_epoch):
+def get_lr(global_step, lr_init, lr_end, lr_max, warmup_epochs1, warmup_epochs2, 
+warmup_epochs3, warmup_epochs4, warmup_epochs5, total_epochs, steps_per_epoch):
     """
     generate learning rate array
 
@@ -44,15 +45,20 @@ def get_lr(global_step, lr_init, lr_end, lr_max, warmup_epochs1,warmup_epochs2,w
     warmup_steps5 = warmup_steps4 + steps_per_epoch * warmup_epochs5
     for i in range(total_steps):
         if i < warmup_steps1:
-            lr = lr_init*(warmup_steps1-i) / (warmup_steps1)  + (lr_max*1e-4) * i / (warmup_steps1*3)
+            lr = lr_init*(warmup_steps1-i) / (warmup_steps1) + \
+            (lr_max*1e-4) * i / (warmup_steps1*3)
         elif warmup_steps1 <= i < warmup_steps2:
-            lr = 1e-5*(warmup_steps2-i) / (warmup_steps2 - warmup_steps1) + (lr_max*1e-3) * (i-warmup_steps1) / (warmup_steps2 - warmup_steps1)
+            lr = 1e-5*(warmup_steps2-i) / (warmup_steps2 - warmup_steps1) + \
+            (lr_max*1e-3) * (i-warmup_steps1) / (warmup_steps2 - warmup_steps1)
         elif warmup_steps2 <= i < warmup_steps3:
-            lr = 1e-4*(warmup_steps3-i) / (warmup_steps3 - warmup_steps2) + (lr_max*1e-2) * (i-warmup_steps2) / (warmup_steps3 - warmup_steps2)
+            lr = 1e-4*(warmup_steps3-i) / (warmup_steps3 - warmup_steps2) + \
+            (lr_max*1e-2) * (i-warmup_steps2) / (warmup_steps3 - warmup_steps2)
         elif warmup_steps3 <= i < warmup_steps4:
-            lr = 1e-3*(warmup_steps4-i) / (warmup_steps4 - warmup_steps3) + (lr_max*1e-1) * (i-warmup_steps3) / (warmup_steps4 - warmup_steps3)
+            lr = 1e-3*(warmup_steps4-i) / (warmup_steps4 - warmup_steps3) + \
+            (lr_max*1e-1) * (i-warmup_steps3) / (warmup_steps4 - warmup_steps3)
         elif warmup_steps4 <= i < warmup_steps5:
-            lr = 1e-2*(warmup_steps5-i) / (warmup_steps5 - warmup_steps4) + lr_max  * (i-warmup_steps4) / (warmup_steps5 - warmup_steps4)    
+            lr = 1e-2*(warmup_steps5-i) / (warmup_steps5 - warmup_steps4) + \
+            lr_max  * (i-warmup_steps4) / (warmup_steps5 - warmup_steps4)    
         else:
             lr = lr_end + \
                  (lr_max - lr_end) * \
