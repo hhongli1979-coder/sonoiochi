@@ -370,6 +370,13 @@ constexpr char CREATINSTANCE[] = "create_instance";
 constexpr char REF_TO_EMBED[] = "RefToEmbed";
 constexpr char STOP_GRADIENT[] = "stop_gradient";
 
+// PipelineSplit and micro batch
+constexpr char MICRO[] = "micro";
+constexpr char PARAMETER[] = "parameter";
+constexpr char REVERSE[] = "reverse";
+constexpr char DEST_RANK[] = "dest_rank";
+constexpr char SRC_RANK[] = "src_rank";
+
 // Batch parallel black list
 constexpr char TENSOR_SCATTER_UPDATE[] = "TensorScatterUpdate";
 constexpr char MIN_MAX_UPDATE_PER_LAYER[] = "MinMaxUpdatePerLayer";

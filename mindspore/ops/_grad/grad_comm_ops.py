@@ -82,10 +82,17 @@ def get_bprop_all_reduce(self):
 @bprop_getters.register(Send)
 def get_bprop_send(self):
     """Generate bprop for Send."""
+
     shape = self.get_attr_dict()["shape"]
-    dtype = self.get_attr_dict()["dtype"]
+    dtype = self.get_attr_dict()["DType"]
+    micro = self.get_attr_dict()["micro"]
     send_grad = Receive(self.sr_tag, self.rank, shape, dtype, self.group)
     send_grad.add_prim_attr("backward", True)
+    send_grad.add_prim_attr("micro", micro)
+    if "end" in self.get_attr_dict():
+        send_grad.add_prim_attr("start", micro)
+    if "parameter" in self.get_attr_dict():
+        send_grad.add_prim_attr("parameter", micro)
 
     def bprop(x, out, dout):
         dx = send_grad()
@@ -96,8 +103,15 @@ def get_bprop_send(self):
 @bprop_getters.register(Receive)
 def get_bprop_receive(self):
     """Generate bprop for Receive."""
+
+    micro = self.get_attr_dict()["micro"]
     receive_grad = Send(self.tag, self.rank, self.group)
     receive_grad.add_prim_attr("backward", True)
+    receive_grad.add_prim_attr("micro", micro)
+    if "start" in self.get_attr_dict():
+        receive_grad.add_prim_attr("end", micro)
+    if "parameter" in self.get_attr_dict():
+        receive_grad.add_prim_attr("parameter", micro)
     depend = P.Depend()
     cast = P.Cast()
 

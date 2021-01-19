@@ -133,6 +133,8 @@ StrategyPtr GenerateBatchParallelStrategy(const OperatorInfoPtr operator_, const
 
 bool IsLastStage();
 
+bool CompFunc(const AnfNodePtr &node1, const AnfNodePtr &node2);
+
 // Add node for whole graph
 void ParallelCommunication(const FuncGraphPtr &root, const std::vector<AnfNodePtr> &all_nodes,
                            const FuncGraphManagerPtr &manager);
