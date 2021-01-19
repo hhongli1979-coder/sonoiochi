@@ -28,11 +28,11 @@ void PowFusion::Init(const float power, const float scale, const float shift) {
   this->set_shift(shift);
 }
 
-void PowFusion::set_power(const float power) { this->AddAttr(kConstantValue, MakeValue(power)); }
+void PowFusion::set_power(const float power) { this->AddAttr(kPower, MakeValue(power)); }
 
-void PowFusion::set_scale(const float scale) { this->AddAttr(kConstantValue, MakeValue(scale)); }
+void PowFusion::set_scale(const float scale) { this->AddAttr(kScale, MakeValue(scale)); }
 
-void PowFusion::set_shift(const float shift) { this->AddAttr(kConstantValue, MakeValue(shift)); }
+void PowFusion::set_shift(const float shift) { this->AddAttr(kShift, MakeValue(shift)); }
 
 float PowFusion::get_power() const {
   auto value_ptr = GetAttr(kPower);
