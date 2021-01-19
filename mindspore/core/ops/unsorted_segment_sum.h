@@ -37,6 +37,10 @@ class UnsortedSegmentSum : public PrimitiveC {
   MS_DECLARE_PARENT(UnsortedSegmentSum, PrimitiveC);
   void Init() {}
 };
+
+AbstractBasePtr UnsortedSegmentSumInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                        const std::vector<AbstractBasePtr> &input_args);
+using PrimUnsortedSegmentSumPtr = std::shared_ptr<UnsortedSegmentSum>;
 }  // namespace ops
 }  // namespace mindspore
 
