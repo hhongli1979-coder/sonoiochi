@@ -18,6 +18,7 @@
 #include <math.h>
 #include <algorithm>
 #include <vector>
+#include <thread>
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "nnacl/fp32_grad/batch_norm.h"
@@ -34,12 +35,18 @@ namespace mindspore::kernel {
 int BNGradCPUKernel::ReSize() {
   auto *input_x = in_tensors_.at(1);
   int channels = input_x->shape().at(kNHWC_C);
-  int ws_size = 2 * thread_num_ * channels;  // dxhat and dxhathat;
+  ws_size_ = 2 * thread_num_ * channels;  // dxhat and dxhathat;
   if (thread_num_ > 1) {
-    ws_size += 2 * (thread_num_ - 1) * channels;  // dbias_tmp, dscale_tmp;
+    ws_size_ += 2 * (thread_num_ - 1) * channels;  // dbias_tmp, dscale_tmp;
   }
-  set_workspace_size(ws_size * sizeof(float));
+  set_workspace_size(ws_size_ * sizeof(float));
   return RET_OK;
+}
+
+void print_vector(std::string label, float *v, int size) {
+  std::cout << label << ":";
+  for (int i = 0; i < size; i++) std::cout << v[i] << " ";
+  std::cout << "\n";
 }
 
 int BNGradCPUKernel::Init() { return ReSize(); }
@@ -51,7 +58,7 @@ int BNGradCPUKernel::Execute(int task_id) {
   auto *input_mean = in_tensors_.at(3);
   auto *input_var = in_tensors_.at(4);
   auto bn_param = reinterpret_cast<BNGradParameter *>(op_parameter_);
-
+  int stage = stage_;
   float *save_mean = reinterpret_cast<float *>(input_mean->MutableData());
   float *save_var = reinterpret_cast<float *>(input_var->MutableData());
 
@@ -68,7 +75,7 @@ int BNGradCPUKernel::Execute(int task_id) {
   float *dbias_tmp = nullptr;
   float *dscale_tmp = nullptr;
   if (thread_num_ > 1) {
-    dbias_tmp = dxhat_sum + (thread_num_ - 1) * channels;
+    dbias_tmp = dxhathat_sum + thread_num_ * channels;
     dscale_tmp = dbias_tmp + (thread_num_ - 1) * channels;
   }
   float *x = reinterpret_cast<float *>(input_x->MutableData());
@@ -81,31 +88,38 @@ int BNGradCPUKernel::Execute(int task_id) {
   int total = spatial * batch;
   int stride = UP_DIV(total, thread_num_);
   int count = MSMIN(stride, total - stride * task_id);
-  switch (stage_) {
-    case 0:
+  switch (stage) {
+    case 0: {
       var2Invar(save_var, input_var->ElementsNum(), bn_param->epsilon_);
-      std::fill(workspace_temp, workspace_temp + workspace_size() / sizeof(*workspace_temp), 0.f);
+      std::fill(workspace_temp, workspace_temp + ws_size_, 0.f);
       std::fill(dbias, dbias + channels, 0.f);
       std::fill(dscale, dscale + channels, 0.f);
       if (thread_num_ == 1) {
-        backwardAll(x, yt, save_mean, save_var, scale, count, channels, dxhat_sum, dxhathat_sum, dbias, dscale, dx);
+        backwardAll(x, yt, save_mean, save_var, scale, total, channels, dxhat_sum, dxhathat_sum, dbias, dscale, dx);
+        print_vector("dbias", dbias, 5);
       }
       break;
+    }
     case 1: {
       float *dbias_used = (task_id == 0) ? dbias : dbias_tmp + (task_id - 1) * channels;
       float *dscale_used = (task_id == 0) ? dscale : dscale_tmp + (task_id - 1) * channels;
 
       backwardP1(x + task_id * stride, yt + task_id * stride, save_mean, save_var, scale, count, channels,
                  dxhat_sum + task_id * channels, dxhathat_sum + task_id * channels, dbias_used, dscale_used);
+      print_vector("dbiast", dbias_used,5);
       break;
     }
-    case 2:
+    case 2: {
       Accumulate(dscale, dbias, dscale_tmp, dbias_tmp, dxhat_sum, dxhathat_sum, channels, thread_num_);
+      print_vector("dbias", dbias, 5);
       break;
-    case 3:
+    }
+    case 3: {
       backwardP2(x + task_id * stride, yt + task_id * stride, save_mean, save_var, scale, count, channels, dxhat_sum,
-                 dxhathat_sum, dx);
+                 dxhathat_sum, dx + task_id * stride);
+
       break;
+    }
   }
 
   return RET_OK;
@@ -132,9 +146,10 @@ int BNGradCPUKernel::Run() {
       return RET_ERROR;
     }
   } else {
-    for (stage_ = 0; stage_ < 4; stage_++) {
-      int threads = (stage_ == 0) ? 1 : thread_num_;
-      int error_code = ParallelLaunch(this->context_->thread_pool_, BNGradRun, this, threads);
+    const int threads[] = {1, thread_num_, 1, thread_num_};
+    for (int stage = 0; stage < 4; stage++) {
+      stage_ = stage;
+      int error_code = ParallelLaunch(this->context_->thread_pool_, BNGradRun, this, threads[stage]);
       if (error_code != RET_OK) {
         MS_LOG(ERROR) << "BN function error error_code[" << error_code << "]";
         return RET_ERROR;
