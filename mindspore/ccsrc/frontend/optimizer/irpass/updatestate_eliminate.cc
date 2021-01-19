@@ -389,11 +389,11 @@ AnfNodePtr EliminateUpdateStateBetweenAssigns(const CNodePtr &update_state, cons
 // Eliminate UpdateStates between MakeTuple and Assign.
 // Covert:
 // a1 = Assign(para1, value1, u1)
-// a2 = Assign(para2, value2, u2)  // u2 = u1
+// a2 = Assign(para2, value2, u2)  # u2 = u1
 // t = MakeTuple(a1, a2)
 // u3 = UpdateState(u1, t)
-// a3 = Assign(para3, value3, u3)  // para3 != para1, para3 != para2, value3 != para1, value3 != para2
-                                   // value1 != para3, value2 != para3
+// a3 = Assign(para3, value3, u3)  # para3 != para1, para3 != para2, value3 != para1, value3 != para2
+//                                 # value1 != para3, value2 != para3
 // u4 = UpdateState(u3, a3)
 // To:
 // a1 = Assign(para1, value1, u1)
@@ -433,10 +433,10 @@ AnfNodePtr EliminateUpdateStateBetweenMakeTupleAssign(const CNodePtr &update_sta
         bool replace_judge = (u1 == u2) && (para1 != para3) && (para1 != value3) && (para2 != para3) &&
                              (para2 != value3) && (value1 != para3) && (value2 != para3);
         if (replace_judge) {
-          auto u1 = a1->cast<CNodePtr>()->input(kAssignMonadInputIndex);
           auto fg = update_state->func_graph();
           MS_EXCEPTION_IF_NULL(fg);
           auto mgr = fg->manager();
+          MS_EXCEPTION_IF_NULL(mgr);
           mgr->Replace(u3, u1);
           auto make_tuple_inputs = make_tuple_cnode->inputs();
           make_tuple_inputs.emplace_back(assign);
@@ -454,12 +454,12 @@ AnfNodePtr EliminateUpdateStateBetweenMakeTupleAssign(const CNodePtr &update_sta
 // Eliminate UpdateStates between Assign and MakeTuple.
 // Covert:
 // a1 = Assign(para1, value1, u1)
-// u2 = UpdateState(u1_1, a1)      // u1_1 == u1
+// u2 = UpdateState(u1_1, a1)      # u1_1 == u1
 // a2 = Assign(para2, value2, u2)
-// a3 = Assign(para3, value3, u3)  // u2 == u3
+// a3 = Assign(para3, value3, u3)  # u2 == u3
 // t = MakeTuple(a2, a3)
-// u4 = UpdateState(u3, t)         // para3 != para1, para3 != para2, value3 != para1, value3 != para2
-                                   // value1 != para3, value1 != para3
+// u4 = UpdateState(u3, t)         # para3 != para1, para3 != para2, value3 != para1, value3 != para2
+//                                 # value1 != para3, value1 != para3
 // To:
 // a1 = Assign(para1, value1, u1)
 // a2 = Assign(para2, value2, u1)
