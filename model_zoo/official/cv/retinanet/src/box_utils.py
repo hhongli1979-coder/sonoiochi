@@ -50,7 +50,7 @@ class GeneratDefaultBoxes():
 
             for i, j in it.product(range(feature_size), repeat=2):
                 for h, w in all_sizes:
-                    cx, cy =  (j+0.5) / fk[idex], (i+0.5) / fk[idex]
+                    cx, cy =  (j + 0.5) / fk[idex], (i + 0.5) / fk[idex]
                     self.default_boxes.append([cy, cx, h, w])
 
         def to_ltrb(cy, cx, h, w):
@@ -123,7 +123,7 @@ def retinanet_bboxes_encode(boxes):
     bboxes_t = bboxes[index]
     default_boxes_t = default_boxes[index]
     bboxes_t[:, :2] = (bboxes_t[:, :2] - default_boxes_t[:, :2]) / (default_boxes_t[:, 2:] * config.prior_scaling[0])
-    tmp = np.maximum(bboxes_t[:,2:4] / default_boxes_t[:,2:4], 0.000001)
+    tmp = np.maximum(bboxes_t[:, 2:4] / default_boxes_t[:, 2:4], 0.000001)
     bboxes_t[:, 2:4] = np.log(tmp) / config.prior_scaling[1]
     bboxes[index] = bboxes_t
 
