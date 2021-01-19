@@ -41,9 +41,9 @@ config = ed({
     "num_default": [9, 9, 9, 9, 9],
     "extras_out_channels": [256, 256, 256, 256, 256],
     "feature_size": [75, 38, 19, 10, 5],
-    "aspect_ratios": [(0.5,1.0,2.0), (0.5,1.0,2.0), (0.5,1.0,2.0), (0.5,1.0,2.0), (0.5,1.0,2.0)],
-    "steps": ( 8, 16, 32, 64, 128),
-    "anchor_size":(32, 64, 128, 256, 512),
+    "aspect_ratios": [(0.5, 1.0, 2.0), (0.5, 1.0, 2.0), (0.5, 1.0, 2.0), (0.5, 1.0, 2.0), (0.5, 1.0, 2.0)],
+    "steps": (8, 16, 32, 64, 128),
+    "anchor_size": (32, 64, 128, 256, 512),
     "prior_scaling": (0.1, 0.2),
     "gamma": 2.0,
     "alpha": 0.75,
@@ -79,8 +79,8 @@ config = ed({
     "anno_path": "",
     "save_checkpoint": True,
     "save_checkpoint_epochs": 1,
-    "keep_checkpoint_max":1,
+    "keep_checkpoint_max": 1,
     "save_checkpoint_path": "./model",
-    "finish_epoch":0,
-    "checkpoint_path":"/home/hitwh1/1.0/ckpt_0/retinanet-500_458_59.ckpt"
+    "finish_epoch": 0,
+    "checkpoint_path": "/home/hitwh1/1.0/ckpt_0/retinanet-500_458_59.ckpt"
 })
