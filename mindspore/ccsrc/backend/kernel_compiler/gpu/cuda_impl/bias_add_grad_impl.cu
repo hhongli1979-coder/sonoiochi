@@ -30,12 +30,6 @@ __global__ void BiasAddGradNHWC(const size_t size, const int bias_size,
   for (int pos = blockIdx.x * blockDim.x + threadIdx.x; pos < (size); pos += blockDim.x * gridDim.x) {
     int bias_offset = pos % bias_size;
     MsAtomicAdd(db + bias_offset, dy[pos]);
-    if(__hisnan(dy[pos])||(__hisinf(dy[pos]) != 0)){
-      printf("dy %f \n", float(dy[pos]));
-    }
-    if(__hisnan(db[bias_offset])||(__hisinf(db[bias_offset]) != 0)){
-      printf("db %f %f\n",float(db[bias_offset]), float(dy[pos]));
-    }
   }
   return;
 }
@@ -83,13 +77,11 @@ __global__ void BiasAddGradNCHW_shared(const size_t size, const int batch, const
     s_data[index] = float(0);
   }
   __syncthreads();
-
   int image_size = height * width;
   int bias_index = blockIdx.x % bias_size;
   int group_index = blockIdx.x / bias_size;
   int total_count = batch * image_size;
-  float sum(0);
-
+  float sum(0.);
   for (int index = group_index * blockDim.x + threadIdx.x;
        index < total_count; index += blockDim.x * group_size) {
     int image_offset = index % image_size;
@@ -97,11 +89,9 @@ __global__ void BiasAddGradNCHW_shared(const size_t size, const int batch, const
     T val = *(dy + (batch * bias_size + bias_index) * image_size + image_offset);
     sum += float(val);
   }
-
   int bias_offset = threadIdx.x % 32;
   MsAtomicAdd(s_data + bias_offset, sum);
   __syncthreads();
-
   int thread_index = threadIdx.x;
   if (thread_index < 32) {
     float data = s_data[thread_index];
@@ -123,13 +113,10 @@ __global__ void FillDb(T *db, const size_t bias_size) {
   return;
 }
 
-
 template <typename T>
 void CalBiasAddGradNCHW(const size_t size, const size_t bias_size, const int height, const int width,
                         const T*  dy, T*  db,  cudaStream_t cuda_stream) {
-  std::cout << "NCHW SHARED. .." << std::endl;
   int batch_size = size / bias_size / height / width;
-  std::cout << "batch_size. .." << batch_size << std::endl;
   int block_num = GET_BLOCKS(size);
   int thread_num = GET_THREADS;
   int group_size = (block_num + bias_size - 1) / bias_size;
@@ -145,7 +132,6 @@ void CalBiasAddGradNCHW(const size_t size, const size_t bias_size, const int hei
 template <typename T>
 void CalBiasAddGradNHWC(const size_t size, const size_t bias_size,
                         const T*  dy, T*  db,  cudaStream_t cuda_stream) {
-  std::cout << "NHWC. .." << std::endl;
   FillDb<<<GET_BLOCKS(bias_size), GET_THREADS, 0, cuda_stream>>>(db, bias_size);
   // BiasAddGradNHWC<<<GET_BLOCKS(size), GET_THREADS, 0, cuda_stream>>>(size, bias_size, dy, db);
   size_t shared_memory_size = bias_size * sizeof(float);

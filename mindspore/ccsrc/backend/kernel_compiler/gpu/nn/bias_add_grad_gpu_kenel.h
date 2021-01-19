@@ -36,7 +36,6 @@ class BiasAddGradGpuKernel : public GpuKernel {
   BiasAddGradGpuKernel()
       : same_dims_(true),
         use_cudnn_(false),
-        // use_cudnn_(true),
         dy_num_(1),
         db_num_(1),
         bias_size_(0),
@@ -80,10 +79,7 @@ class BiasAddGradGpuKernel : public GpuKernel {
           cudnnReduceTensor(cudnn_handle_, op_desc_, indices_addr, workspace_size_list_[0], workspace_addr,
                             workspace_size_list_[1], &alpha, dy_desc_, dy_addr, &beta, db_desc_, db_addr),
           "cudnnReduceTensor failed");
-          std::cout << "cudnnReduceTensor: " << std::endl;
       } else {  //use own implementation which is more efficient but cannot process num_dim > 4 
-        
-        std::cout << "use_shared_: " << std::endl;
         if(data_format_ == kOpFormat_NCHW) {
           CalBiasAddGradNCHW(dy_num_, bias_size_,  SizeToInt(dy_shape_[2]), SizeToInt(dy_shape_[3]), dy_addr, 
                              db_addr, reinterpret_cast<cudaStream_t>(stream_ptr));
@@ -93,13 +89,6 @@ class BiasAddGradGpuKernel : public GpuKernel {
         }
       }
     }
-
-    cudaEventRecord(stop1,  reinterpret_cast<cudaStream_t>(stream_ptr));  
-    cudaEventSynchronize(stop1);  
-    float msecTotal1 = 0.0f;  
-    cudaEventElapsedTime(&msecTotal1, start1, stop1);
-    std::cout << "CalBiasAddGrad time(ms) :" << msecTotal1 << std::endl;
-    
     return true;
   }
   bool Init(const CNodePtr &kernel_node) override {
@@ -109,21 +98,16 @@ class BiasAddGradGpuKernel : public GpuKernel {
     if (num_dims_ < 2) {
       MS_LOG(EXCEPTION) << "input dims must be at least 2, but got " << num_dims_;
     }
-    //own implementation can process num_dims_ <= 4
+    //own implementation can only process num_dims_ <= 4
     if (num_dims_ > 4) {
       use_cudnn_ = true;
     }
-
     std::string format = GetAttr<std::string>(kernel_node, "data_format");
     string::size_type pos = format.find("C");
     if (pos == std::string::npos || pos >= num_dims_) {
       MS_LOG(EXCEPTION) << "format '" << format << "' invalid";
-    }
-    std::cout << "pos: " << pos << std::endl;
-    std::cout << "biasaddgrad format: " << format << std::endl;
-    
+    }    
     bias_size_ = dy_shape[pos];
-
     auto num_dims_fix = std::max(num_dims_, 4UL);
     for (size_t i = 0; i < num_dims_fix; i++) {
       dy_shape_.push_back( (i < num_dims_) ? dy_shape[i] : 1);
@@ -132,29 +116,22 @@ class BiasAddGradGpuKernel : public GpuKernel {
         same_dims_ = false;
       }
     }
-    dy_num_ = 1;
-    db_num_ = 1;
     for(size_t i = 0; i < dy_shape_.size(); i++){
       dy_num_ *= dy_shape_[i];
     }
     for(size_t i = 0; i < db_shape_.size(); i++){
       db_num_ *= db_shape_[i];
     }
-
     data_format_ = AnfAlgo::GetInputFormat(kernel_node, 0);
-    std::cout << "biasaddgrad dformat: " << data_format_ << std::endl;
-
     if(data_format_ == kOpFormat_NHWC){
       size_t required_sharedmem_size = bias_size_ * sizeof(float);
       if (required_sharedmem_size > SHARED_MEM_PER_BLOCK) {
         use_cudnn_ = true;
-        MS_LOG(INFO) << "CUDA shared memory not enough, do bias_add_grad with cudnn...";
+        MS_LOG(INFO) << "CUDA shared memory not enough, do bias_add_grad with cudnn";
       }
     }
-
     InitResource();
     InitSizeLists();
-    
     return true;
   }
 
@@ -215,8 +192,6 @@ class BiasAddGradGpuKernel : public GpuKernel {
                                   "cudnnGetTensorSizeInBytes failed");
       input_size_list_.push_back(dy_size);
       output_size_list_.push_back(db_size);
-      std::cout << "cudnn dy_size:" << dy_size << std::endl;
-      std::cout << "cudnn db_size:" << db_size << std::endl;
       size_t indices_size, workspace_size;
       CHECK_CUDNN_RET_WITH_EXCEPT(
         kernel_node_, cudnnGetReductionIndicesSize(cudnn_handle_, op_desc_, dy_desc_, db_desc_, &indices_size),
