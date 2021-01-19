@@ -42,13 +42,13 @@ int BNGradCPUKernel::ReSize() {
   set_workspace_size(ws_size_ * sizeof(float));
   return RET_OK;
 }
-
+#if 0
 void print_vector(std::string label, float *v, int size) {
   std::cout << label << ":";
   for (int i = 0; i < size; i++) std::cout << v[i] << " ";
   std::cout << "\n";
 }
-
+#endif
 int BNGradCPUKernel::Init() { return ReSize(); }
 
 int BNGradCPUKernel::Execute(int task_id) {
@@ -59,6 +59,7 @@ int BNGradCPUKernel::Execute(int task_id) {
   auto *input_var = in_tensors_.at(4);
   auto bn_param = reinterpret_cast<BNGradParameter *>(op_parameter_);
   int stage = stage_;
+  int thread_num = thread_num_;
   float *save_mean = reinterpret_cast<float *>(input_mean->MutableData());
   float *save_var = reinterpret_cast<float *>(input_var->MutableData());
 
@@ -74,7 +75,7 @@ int BNGradCPUKernel::Execute(int task_id) {
   float *dxhathat_sum = dxhat_sum + thread_num_ * channels;
   float *dbias_tmp = nullptr;
   float *dscale_tmp = nullptr;
-  if (thread_num_ > 1) {
+  if (thread_num > 1) {
     dbias_tmp = dxhathat_sum + thread_num_ * channels;
     dscale_tmp = dbias_tmp + (thread_num_ - 1) * channels;
   }
@@ -90,14 +91,26 @@ int BNGradCPUKernel::Execute(int task_id) {
   int count = MSMIN(stride, total - stride * task_id);
   switch (stage) {
     case 0: {
-      var2Invar(save_var, input_var->ElementsNum(), bn_param->epsilon_);
-      std::fill(workspace_temp, workspace_temp + ws_size_, 0.f);
-      std::fill(dbias, dbias + channels, 0.f);
-      std::fill(dscale, dscale + channels, 0.f);
-      if (thread_num_ == 1) {
-        backwardAll(x, yt, save_mean, save_var, scale, total, channels, dxhat_sum, dxhathat_sum, dbias, dscale, dx);
-        print_vector("dbias", dbias, 5);
-      }
+      for (int job = task_id; job < 4; job += thread_num) {
+        switch (job) {
+          case 0:
+            var2Invar(save_var, input_var->ElementsNum(), bn_param->epsilon_);
+            break;
+          case 1:
+            std::fill(workspace_temp, workspace_temp + ws_size_, 0.f);
+            break;
+          case 2:
+            std::fill(dbias, dbias + channels, 0.f);
+            break;
+          case 3:
+            std::fill(dscale, dscale + channels, 0.f);
+            break;
+        }
+        if (thread_num_ == 1) {
+          backwardAll(x, yt, save_mean, save_var, scale, total, channels, dxhat_sum, dxhathat_sum, dbias, dscale, dx);
+          //      print_vector("dbias", dbias, 5);
+        }
+      }  // for
       break;
     }
     case 1: {
@@ -106,12 +119,26 @@ int BNGradCPUKernel::Execute(int task_id) {
 
       backwardP1(x + task_id * stride, yt + task_id * stride, save_mean, save_var, scale, count, channels,
                  dxhat_sum + task_id * channels, dxhathat_sum + task_id * channels, dbias_used, dscale_used);
-      print_vector("dbiast", dbias_used,5);
+      //     print_vector("dbiast", dbias_used,5);
       break;
     }
     case 2: {
-      Accumulate(dscale, dbias, dscale_tmp, dbias_tmp, dxhat_sum, dxhathat_sum, channels, thread_num_);
-      print_vector("dbias", dbias, 5);
+      for (int job = task_id; job < 4; job += thread_num) {
+        switch (job) {
+          case 0:
+            Accumulate(dbias, dbias_tmp, channels, thread_num);
+            break;
+          case 1:
+            Accumulate(dscale, dscale_tmp, channels, thread_num);
+            break;
+          case 2:
+            Accumulate(dxhat_sum, dxhat_sum + channels, channels, thread_num);
+            break;
+          case 3:
+            Accumulate(dxhathat_sum, dxhathat_sum + channels, channels, thread_num);
+            break;
+        }
+      }
       break;
     }
     case 3: {
@@ -146,10 +173,9 @@ int BNGradCPUKernel::Run() {
       return RET_ERROR;
     }
   } else {
-    const int threads[] = {1, thread_num_, 1, thread_num_};
     for (int stage = 0; stage < 4; stage++) {
       stage_ = stage;
-      int error_code = ParallelLaunch(this->context_->thread_pool_, BNGradRun, this, threads[stage]);
+      int error_code = ParallelLaunch(this->context_->thread_pool_, BNGradRun, this, thread_num_);
       if (error_code != RET_OK) {
         MS_LOG(ERROR) << "BN function error error_code[" << error_code << "]";
         return RET_ERROR;

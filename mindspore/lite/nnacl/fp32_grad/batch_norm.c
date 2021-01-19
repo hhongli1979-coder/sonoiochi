@@ -84,14 +84,10 @@ void backwardP2(const float *restrict in, const float *restrict yt, const float 
   }
 }
 
-void Accumulate(float *dscale, float *dbias, const float *dscale_tmp, const float *dbias_tmp, float *dxhat_sum,
-                float *dxhathat_sum, int ch, int thread_num) {
-  for (int i = 1; i < thread_num; i++) {
-    for (int c = 0; c < ch; c++) {
-      dscale[c] += dscale_tmp[(i - 1) * ch + c];
-      dbias[c] += dbias_tmp[(i - 1) * ch + c];
-      dxhat_sum[c] += dxhat_sum[i * ch + c];
-      dxhathat_sum[c] += dxhathat_sum[i * ch + c];
-    }
-  }
+void Accumulate(float *dst, const float *src, int channels, int threads) { 
+  for (int i = 0; i < threads; i++) {
+    for (int c = 0; c < channels; c++) dst[c] += src[i*channels +c];
+ }
 }
+
+
