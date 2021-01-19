@@ -29,12 +29,34 @@
 #endif
 
 #ifdef GEN_SCHEMA_DEF
+#define OP_TYPE_DEF_BEGIN(type)        \
+  namespace mindspore::lite::ops {     \
+  std::string Gen##type() {            \
+    std::string prims_type = "union "; \
+    prims_type.append(#type).append(" {\n");
+
+#define OP_TYPE(OP) prims_type.append("    ").append(#OP).append(",\n");
+
+#define OP_TYPE_DEF_END(type)                   \
+  prims_type.append("}\n\n");                   \
+  return prims_type;                            \
+  }                                             \
+  PrimitiveTypeRegister g_gen##type(Gen##type); \
+  }  // namespace mindspore::lite::ops
+#else
+#define OP_TYPE_DEF_BEGIN(type)
+#define OP_TYPE(OP)
+#define OP_TYPE_DEF_END(type)
+#endif
+
+#ifdef GEN_SCHEMA_DEF
 #define OP_SCHEMA_DEF(OP)          \
   namespace mindspore::lite::ops { \
   std::string Gen##OP##Def() {     \
     std::string op_def = "table "; \
     op_def.append(#OP);            \
     op_def.append(" {\n");
+
 #elif PRIMITIVE_WRITEABLE
 #define OP_SCHEMA_DEF(OP)                                                 \
   namespace mindspore::lite::ops {                                        \
