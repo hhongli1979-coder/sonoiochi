@@ -174,6 +174,45 @@ bool CommunicationOpFusion::GetSplitSegments(const CommunicationOpInfo &communic
 
 // Hard coded Load(%paraxxx, cnode()) to Load(%paraxxx, U) to prevent
 // cycle after AllReduce fused. It's a workaround.
+// case 1:
+// cnode_load = Load(%para2, cnode_u)
+// %100 = UpdateState(cnode_u, cnode_load)
+// ...
+// %109 = AssignAdd(%para485, Tensor(34), %100)
+// %110 = UpdateState(%100, xxx)
+// will convert to:
+// cnode_load = Load(%para2, U)
+// ...
+// %109 = AssignAdd(%para485, Tensor(34), cnode_u)
+// %110 = UpdateState(cnode_u, xxx)
+//
+// case 2:
+// cnode_load = Load(%para2, cnode_u)
+// %99 = make_tuple(yyy, ..., cnode_load, ...)
+// %100 = UpdateState(cnode_u, %99)
+// ...
+// %109 = AssignAdd(%para485, Tensor(34), %100)
+// %110 = UpdateState(%100, xxx)
+// will convert to:
+// cnode_load = Load(%para2, U)
+// %99 = make_tuple(yyy, ...)
+// %100 = UpdateState(cnode_u, %99)
+// ...
+// %109 = AssignAdd(%para485, Tensor(34), %100)
+// %110 = UpdateState(%100, xxx)
+//
+// case 3:
+// cnode_load = Load(%para2, cnode_u)
+// %99 = make_tuple(cnode_load)
+// %100 = UpdateState(cnode_u, %99)
+// ...
+// %109 = AssignAdd(%para485, Tensor(34), %100)
+// %110 = UpdateState(%100, xxx)
+// will convert to:
+// cnode_load = Load(%para2, U)
+// ...
+// %109 = AssignAdd(%para485, Tensor(34), cnode_u)
+// %110 = UpdateState(cnode_u, xxx)
 static void AdjustAllReduceInputWithLoad(const CNodePtr &cnode) {
   auto cnode_load = BroadFirstSearchFirstOf({cnode}, [](const CNodePtr &search_cnode) {
     if (!IsPrimitiveCNode(search_cnode, prim::kPrimLoad)) {
@@ -193,8 +232,8 @@ static void AdjustAllReduceInputWithLoad(const CNodePtr &cnode) {
     auto manager = cnode->func_graph()->manager();
     manager->SetEdge(cnode_load, 2, const_u_monad);
     // Update the u_monad input of UpdateState from CNode U same as Load to constant U.
-    // UpdateState(cnode_u, cnode_load) or UpdateState(cnode_u, make_tuple(cnode_load))
     CNodePtr cnode_update_state = nullptr;
+    CNodePtr cnode_make_tuple = nullptr;
     const auto &cnode_load_users = manager->node_users()[cnode_load];
     for (auto &load_user : cnode_load_users) {
       if (IsPrimitiveCNode(load_user.first, prim::kPrimMakeTuple)) {
@@ -204,6 +243,7 @@ static void AdjustAllReduceInputWithLoad(const CNodePtr &cnode) {
             const auto &cnode_user = make_tuple_user.first->cast<CNodePtr>();
             if (cnode_user->input(1) == cnode_u) {
               cnode_update_state = cnode_user;
+              cnode_make_tuple = load_user.first->cast<CNodePtr>();
               break;
             }
           }
@@ -221,9 +261,24 @@ static void AdjustAllReduceInputWithLoad(const CNodePtr &cnode) {
       }
     }
     if (cnode_update_state != nullptr) {
-      MS_LOG(DEBUG) << "Replace UpdateState with CNode U to constant U for cnode: "
-                    << cnode_update_state->DebugString();
-      cnode->func_graph()->manager()->SetEdge(cnode_update_state, 1, const_u_monad);
+      if (cnode_make_tuple == nullptr || cnode_make_tuple->inputs().size() == 2) {
+        // case 1 and case 3: Replace cnode_update_state to cnode_u;
+        MS_LOG(DEBUG) << "Replace UpdateState with CNode U: " << cnode_update_state->DebugString()
+                      << " ::TO:: " << cnode_u->DebugString();
+        manager->Replace(cnode_update_state, cnode_u);
+      } else if (cnode_make_tuple->inputs().size() > 2) {
+        // case 2: remove cnode_load from cnode_make_tuple;
+        MS_LOG(DEBUG) << "Drop " << cnode_load->DebugString() << " from " << cnode_make_tuple->DebugString();
+        const auto &make_tuple_inputs = cnode_make_tuple->inputs();
+        AnfNodePtrList new_tuple_inputs(make_tuple_inputs.size() - 1);
+        std::copy_if(make_tuple_inputs.cbegin(), make_tuple_inputs.cend(), new_tuple_inputs.begin(),
+                     [cnode_load](const auto &inp) { return inp != cnode_load; });
+        auto new_cnode_make_tuple = cnode_make_tuple->func_graph()->NewCNode(new_tuple_inputs);
+        manager->Replace(cnode_make_tuple, new_cnode_make_tuple);
+      } else {
+        MS_LOG(EXCEPTION) << "Cannot replace UpdateState with CNode U: " << cnode_update_state->DebugString()
+                          << " as make_tuple CNode cannot match " << cnode_make_tuple->DebugString();
+      }
     }
   }
 }
