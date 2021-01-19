@@ -115,18 +115,20 @@ KernelRegistry::~KernelRegistry() {
   }
 }
 
-kernel::LiteKernel *KernelRegistry::GetKernel(const std::vector<Tensor *> &in_tensors,
-                                              const std::vector<Tensor *> &out_tensors, const InnerContext *ctx,
-                                              const kernel::KernelKey &key, OpParameter *parameter) {
+int KernelRegistry::GetKernel(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
+                              const InnerContext *ctx, const kernel::KernelKey &key, OpParameter *parameter,
+                              kernel::LiteKernel **kernel) {
   MS_ASSERT(ctx != nullptr);
+  MS_ASSERT(kernel != nullptr);
   auto creator = GetCreator(key);
   if (creator != nullptr) {
-    auto kernel = creator(in_tensors, out_tensors, parameter, ctx, key);
-    if (kernel != nullptr) {
-      kernel->set_desc(key);
+    *kernel = creator(in_tensors, out_tensors, parameter, ctx, key);
+    if (*kernel != nullptr) {
+      (*kernel)->set_desc(key);
+      return RET_OK;
     }
-    return kernel;
+    return RET_ERROR;
   }
-  return nullptr;
+  return RET_NOT_SUPPORT;
 }
 }  // namespace mindspore::lite
