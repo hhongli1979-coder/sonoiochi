@@ -21,7 +21,7 @@ import time
 import numpy as np
 from mindspore import context, Tensor
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
-from src.retinanet import  retinanet50,resnet50
+from src.retinanet import  retinanet50, resnet50
 from src.dataset import create_retinanet_dataset, data_to_mindrecord_byte_image, voc_data_to_mindrecord
 from src.config import config
 from src.coco_eval import metrics
@@ -31,7 +31,7 @@ def retinanet_eval(dataset_path, ckpt_path):
     batch_size = 1
     ds = create_retinanet_dataset(dataset_path, batch_size=batch_size, repeat_num=1, is_training=False)
     backbone = resnet50(config.num_classes)
-    net = retinanet50(backbone,config)
+    net = retinanet50(backbone, config)
     print("Load Checkpoint!")
     param_dict = load_checkpoint(ckpt_path)
     net.init_parameters_data()
