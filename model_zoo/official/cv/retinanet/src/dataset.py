@@ -105,7 +105,6 @@ def random_sample_crop(image, boxes):
 def preprocess_fn(img_id, image, box, is_training):
     """Preprocess function for dataset."""
     cv2.setNumThreads(2)
-    
     def _infer_data(image, input_shape):
         img_h, img_w, _ = image.shape
         input_h, input_w = input_shape
@@ -389,8 +388,7 @@ def data_to_mindrecord_byte_image(dataset="coco", is_training=True, prefix="reti
     writer.commit()
 
 
-def create_retinanet_dataset(mindrecord_file, batch_size, repeat_num, device_num=1, rank=0,
-                       is_training=True, num_parallel_workers=64):
+def create_retinanet_dataset(mindrecord_file, batch_size, repeat_num, device_num=1, rank=0, is_training=True, num_parallel_workers=64):
     """Creatr retinanet dataset with MindDataset."""
     ds = de.MindDataset(mindrecord_file, columns_list=["img_id", "image", "annotation"], num_shards=device_num,
                         shard_id=rank, num_parallel_workers=num_parallel_workers, shuffle=is_training)
