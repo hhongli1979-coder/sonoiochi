@@ -48,9 +48,7 @@ mindspore::PrimitiveC *OnnxResizeParser::Parse(const onnx::GraphProto &onnx_grap
         {"half_pixel", mindspore::CoordinateTransformMode::HALF_PIXEL},
         {"pytorch_half_pixel", mindspore::CoordinateTransformMode::HALF_PIXEL},
         {"align_corners", mindspore::CoordinateTransformMode::ALIGN_CORNERS},
-        {"asymmetric", mindspore::CoordinateTransformMode::ASYMMETRIC},
-        {"tf_crop_and_resize", mindspore::CoordinateTransformMode::CROP_AND_RESIZE},
-      };
+        {"asymmetric", mindspore::CoordinateTransformMode::ASYMMETRIC}};
       if (transform_map.find(onnx_node_attr.s()) != transform_map.end()) {
         primitive_c->set_coordinate_transform_mode(transform_map[onnx_node_attr.s()]);
       } else {
