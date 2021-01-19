@@ -30,9 +30,11 @@ class ArgMinFusion : public ArgMin {
   ~ArgMinFusion() = default;
   MS_DECLARE_PARENT(ArgMinFusion, ArgMin);
   void Init(bool keep_dims, bool out_max_value, int64_t top_k, int64_t axis = -1);
+  void set_keep_dims(const bool keep_dims);
   void set_out_max_value(bool out_max_value);
   void set_top_k(int64_t top_k);
 
+  bool get_keep_dims() const;
   bool get_out_max_value() const;
   int64_t get_top_k() const;
 };

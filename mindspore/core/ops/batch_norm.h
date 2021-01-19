@@ -35,13 +35,15 @@ class BatchNorm : public PrimitiveC {
   }
   ~BatchNorm() = default;
   MS_DECLARE_PARENT(BatchNorm, PrimitiveC);
-  void Init(const bool is_training = false, const float epsilon = 1e-5, const Format &format = NCHW);
+  void Init(const bool is_training = false, const float epsilon = 1e-5, const float momentun = 0.1, const Format &format = NCHW);
   void set_is_training(const bool is_training);
   void set_epsilon(const float epsilon);
   void set_format(const Format &format);
+  void set_momentum(const float momentum);
   bool get_is_training() const;
   float get_epsilon() const;
   Format get_format() const;
+  float get_momentum() const;
 };
 
 AbstractBasePtr BatchNormInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
