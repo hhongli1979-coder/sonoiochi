@@ -35,6 +35,7 @@
 #ifdef MEM_REUSE_DEBUG
 #include "backend/optimizer/mem_reuse/mem_reuse_checker.h"
 #endif
+#define ENABLE_PROFILE
 
 namespace mindspore {
 namespace device {

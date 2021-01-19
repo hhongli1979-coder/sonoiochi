@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
+#ifdef ENABLE_X86_SSE
 #include <string>
 #include <vector>
 #include <algorithm>
@@ -192,3 +192,4 @@ void ReduceCPUKernel::Transpose(const int size, const float *input, const std::v
 }
 }  // namespace kernel
 }  // namespace mindspore
+#endif

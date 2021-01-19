@@ -6,6 +6,8 @@ file(GLOB_RECURSE _SESSION_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
     "executor.cc"
     "executor_manager.cc"
     "anf_runtime_algorithm.cc"
+    "session_context.cc"
+    "runtime_api.cc"
 )
 
 if (CMAKE_SYSTEM_NAME MATCHES "Darwin")
@@ -20,6 +22,8 @@ endif ()
 if (ENABLE_CPU)
     file(GLOB_RECURSE _CPU_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "cpu_session.cc")
     list(APPEND _SESSION_SRC_LIST ${_CPU_SRC_LIST})
+    file(GLOB_RECURSE _CPU_C_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "*.c")
+    list(APPEND _SESSION_SRC_LIST ${_CPU_C_SRC_LIST})
 endif ()
 
 if (ENABLE_D)
