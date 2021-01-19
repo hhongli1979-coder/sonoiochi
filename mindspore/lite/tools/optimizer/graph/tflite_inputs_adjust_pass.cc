@@ -17,10 +17,28 @@
 #include <vector>
 #include <memory>
 #include "c_ops/fusion/pad_fusion.h"
+#include "c_ops/op_utils.h"
+#include "c_ops/resize.h"
 #include "tools/converter/quant_param_holder.h"
 #include "tools/converter/quantizer/quant_cast.h"
 
 namespace mindspore::opt {
+namespace {
+bool CheckResize(const CNodePtr &c_node) {
+  if (!CheckPrimitiveType(c_node, prim::kPrimResize)) {
+    return false;
+  }
+  auto prim_resize = GetValueNode<std::shared_ptr<mindspore::Resize>>(c_node->input(0));
+  if (prim_resize == nullptr || prim_resize->GetAttr(kNewHeight) == nullptr ||
+      prim_resize->GetAttr(kNewWidth) == nullptr) {
+    return false;
+  }
+  int64_t new_height = prim_resize->get_new_height();
+  int64_t new_width = prim_resize->get_new_width();
+  return new_height != 0 && new_width != 0;
+}
+}  // namespace
+
 STATUS TfliteInputsAdjustPass::ReplaceInt64ParameterNode(const FuncGraphPtr &func_graph,
                                                          const ParameterPtr &param_node) {
   MS_ASSERT(func_graph != nullptr);
@@ -138,10 +156,7 @@ bool TfliteInputsAdjustPass::Run(const FuncGraphPtr &graph) {
         CheckPrimitiveType(node, prim::kPrimSpaceToBatch) || CheckPrimitiveType(node, prim::kPrimBatchToSpace) ||
         CheckPrimitiveType(node, prim::kPrimSpaceToBatchND) || CheckPrimitiveType(node, prim::kPrimBatchToSpaceND) ||
         CheckPrimitiveType(node, prim::kPrimSpaceToDepth) ||
-        CheckPrimitiveType(node, prim::kPrimResize)) {  // need to edit
-      //         primitive_c->primitiveT()->value.AsResize() != nullptr &&
-      //         primitive_c->primitiveT()->value.AsResize()->newHeight != 0 &&
-      //         primitive_c->primitiveT()->value.AsResize()->newWidth != 0)) {
+        (CheckPrimitiveType(node, prim::kPrimResize) && CheckResize(cnode))) {
       std::vector<AnfNodePtr> new_inputs;
       new_inputs.emplace_back(cnode->input(0));
       new_inputs.emplace_back(cnode->input(1));

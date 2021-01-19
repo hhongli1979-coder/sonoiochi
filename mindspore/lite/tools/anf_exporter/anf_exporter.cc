@@ -747,8 +747,7 @@ void AnfExporter::SetOpOutputNode(const CNodePtr &cnode, const std::unique_ptr<s
       std::string name = cnode_name + "_o:" + std::to_string(i);
       node_id_map_[name] = meta_graphT->allTensors.size();
       meta_graphT->allTensors.emplace_back(msTensor);
-      if (opt::CheckPrimitiveType(cnode, prim::kPrimConv2DFusion) ||
-          opt::CheckPrimitiveType(cnode, prim::kPrimAdam))  // need to edit
+      if (opt::CheckPrimitiveType(cnode, prim::kPrimConv2DFusion) || opt::CheckPrimitiveType(cnode, prim::kPrimAdam))
         break;
 #else
       if (elements.size() == 1) {

@@ -44,8 +44,8 @@ lite::STATUS WeightFormatTransformPass::ConvWeightFormatTrans(const FuncGraphPtr
     }
     if (!CheckPrimitiveType(node, prim::kPrimConv2DFusion) &&
 #ifdef SUPPORT_TRAIN
-        // type != schema::PrimitiveType_Conv2DGradInput &&  // need to edit
-        CheckPrimitiveType(node, prim::kPrimGroupConv2DGradInput) &&
+        !CheckPrimitiveType(node, prim::kPrimConv2DBackpropInput) &&
+        !CheckPrimitiveType(node, prim::kPrimGroupConv2DGradInput) &&
 #endif
         !CheckPrimitiveType(node, prim::kPrimConv2dTransposeFusion)) {
       continue;

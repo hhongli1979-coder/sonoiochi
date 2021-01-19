@@ -134,14 +134,7 @@ lite::STATUS WeightFormatHardCodePass::HardCodeMS(const CNodePtr &conv_node,
     case QuantType_QUANT_NONE: {
       // sum up from current ms quant models
       if (CheckPrimitiveType(conv_node, prim::kPrimConv2DFusion)) {
-        if (!is_depth_wise) {
-          param_value->set_format(schema::Format::Format_KCHW);
-        } else {
-          // the format should be set to KCHW while the weight is output of constfolding .
-          if (weight_node->fullname_with_scope().find("constfold") == weight_node->fullname_with_scope().npos) {
-            param_value->set_format(schema::Format::Format_CKHW);
-          }
-        }
+        param_value->set_format(schema::Format::Format_KCHW);
       } else if (CheckPrimitiveType(conv_node, prim::kPrimConv2dTransposeFusion)) {
         if (is_depth_wise) {
           param_value->set_format(schema::Format::Format_CKHW);

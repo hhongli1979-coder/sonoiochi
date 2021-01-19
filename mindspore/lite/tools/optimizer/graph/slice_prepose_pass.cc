@@ -113,7 +113,7 @@ bool IsScalarNode(const AnfNodePtr &nodePtr) {
   return false;
 }
 
-std::shared_ptr<mindspore::SliceFusion> GetSlice(const CNodePtr &cnode) {  // need to edit
+std::shared_ptr<mindspore::SliceFusion> GetSlice(const CNodePtr &cnode) {
   if (cnode == nullptr) {
     return nullptr;
   }

@@ -485,7 +485,7 @@ bool IsParamNode(const BaseRef &n) {
   return tensor->tensor_addr() != nullptr;
 }
 
-bool IsConvNode(const BaseRef &n) {  // need to edit
+bool IsConvNode(const BaseRef &n) {
   if (utils::isa<AnfNodePtr>(n)) {
     auto anf_node = utils::cast<AnfNodePtr>(n);
     return CheckPrimitiveType(anf_node, prim::kPrimConv2DFusion);
@@ -502,7 +502,7 @@ bool IsPoolingNode(const BaseRef &n) {
   return false;
 }
 
-bool IsActivationNode(const BaseRef &n) {  // need to edit
+bool IsActivationNode(const BaseRef &n) {
   if (utils::isa<AnfNodePtr>(n)) {
     return CheckPrimitiveType(utils::cast<AnfNodePtr>(n), prim::kPrimActivation);
   }

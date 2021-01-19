@@ -38,7 +38,13 @@ bool IsCommonConvNode(const BaseRef &n) {
     if (!CheckPrimitiveType(anf_node, prim::kPrimConv2DFusion)) {
       return false;
     }
-    auto conv = GetValueNode<std::shared_ptr<mindspore::Conv2DFusion>>(anf_node);
+    std::shared_ptr<mindspore::Conv2DFusion> conv = nullptr;
+    if (utils::isa<CNodePtr>(anf_node)) {
+      auto c_node = anf_node->cast<CNodePtr>();
+      conv = GetValueNode<std::shared_ptr<mindspore::Conv2DFusion>>(c_node->input(0));
+    } else if (utils::isa<ValueNodePtr>(anf_node)) {
+      conv = GetValueNode<std::shared_ptr<mindspore::Conv2DFusion>>(anf_node);
+    }
     if (conv == nullptr) {
       return false;
     }
