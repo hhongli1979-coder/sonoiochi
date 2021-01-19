@@ -402,22 +402,22 @@ kernel::LiteKernel *CpuGroupConvFp16KernelCreator(const std::vector<lite::Tensor
 }
 
 kernel::LiteKernel *CpuConvDwFp16KernelCreator(const std::vector<lite::Tensor *> &inputs,
-                                               const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
+                                               const std::vector<lite::Tensor *> &outputs, OpParameter *op_parameter,
                                                const InnerContext *ctx, const kernel::KernelKey &desc) {
-  auto conv_param = reinterpret_cast<ConvParameter *>(opParameter);
+  auto conv_param = reinterpret_cast<ConvParameter *>(op_parameter);
   kernel::LiteKernel *kernel;
   if (conv_param->input_channel_ < 32) {
-    kernel = new (std::nothrow) kernel::ConvolutionDepthwiseSWFp16CPUKernel(opParameter, inputs, outputs, ctx);
+    kernel = new (std::nothrow) kernel::ConvolutionDepthwiseSWFp16CPUKernel(op_parameter, inputs, outputs, ctx);
   } else {
-    kernel = new (std::nothrow) kernel::ConvolutionDepthwiseFp16CPUKernel(opParameter, inputs, outputs, ctx);
+    kernel = new (std::nothrow) kernel::ConvolutionDepthwiseFp16CPUKernel(op_parameter, inputs, outputs, ctx);
   }
   return kernel;
 }
 
 kernel::LiteKernel *CpuConvFp16KernelCreator(const std::vector<lite::Tensor *> &inputs,
-                                             const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
+                                             const std::vector<lite::Tensor *> &outputs, OpParameter *op_parameter,
                                              const InnerContext *ctx, const kernel::KernelKey &desc) {
-  MS_ASSERT(opParameter != nullptr);
+  MS_ASSERT(op_parameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_Conv2DFusion);
 
   auto *weight_tensor = inputs.at(kWeightIndex);
@@ -429,28 +429,28 @@ kernel::LiteKernel *CpuConvFp16KernelCreator(const std::vector<lite::Tensor *> &
     auto *dequant_weight = kernel::DequantUtil::DequantWeight(weight_tensor);
     if (dequant_weight == nullptr) {
       MS_LOG(ERROR) << "dequant data is nullptr.";
-      free(opParameter);
+      free(op_parameter);
       return nullptr;
     }
     weight_tensor->set_data_type(kNumberTypeFloat32);
     weight_tensor->set_data(dequant_weight);
   }
 
-  auto conv_param = reinterpret_cast<ConvParameter *>(opParameter);
+  auto conv_param = reinterpret_cast<ConvParameter *>(op_parameter);
   bool use_winograd = false;
   int out_unit;
-  if (opParameter != nullptr && opParameter->infer_flag_) {
+  if (op_parameter != nullptr && op_parameter->infer_flag_) {
     conv_param->op_parameter_.thread_num_ = ctx->thread_num_;
     CheckIfUseWinogradFp16(&use_winograd, &out_unit, conv_param);
   }
 
   kernel::LiteKernel *kernel = nullptr;
   if (conv_param->group_ == 1) {
-    kernel = CpuConvFp16KernelSelect(inputs, outputs, opParameter, ctx, use_winograd, out_unit);
+    kernel = CpuConvFp16KernelSelect(inputs, outputs, op_parameter, ctx, use_winograd, out_unit);
   } else if (conv_param->group_ == conv_param->input_channel_ && conv_param->group_ == conv_param->output_channel_) {
-    kernel = CpuConvDwFp16KernelCreator(inputs, outputs, opParameter, ctx, desc);
+    kernel = CpuConvDwFp16KernelCreator(inputs, outputs, op_parameter, ctx, desc);
   } else {
-    kernel = CpuGroupConvFp16KernelCreator(inputs, outputs, opParameter, ctx, conv_param->group_);
+    kernel = CpuGroupConvFp16KernelCreator(inputs, outputs, op_parameter, ctx, conv_param->group_);
   }
 
   if (kernel == nullptr) {
@@ -460,13 +460,13 @@ kernel::LiteKernel *CpuConvFp16KernelCreator(const std::vector<lite::Tensor *> &
       weight_tensor->set_data(restore_data);
       weight_tensor->set_data_type(restore_type);
     }
-    free(opParameter);
+    free(op_parameter);
     return nullptr;
   }
   auto ret = kernel->Init();
   if (ret != RET_OK) {
-    MS_LOG(INFO) << "Init fp16 kernel failed, name: " << opParameter->name_
-                 << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
+    MS_LOG(INFO) << "Init fp16 kernel failed, name: " << op_parameter->name_ << ", type: "
+                 << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(op_parameter->type_));
     if (dequant_flag) {
       weight_tensor->FreeData();
       weight_tensor->set_data(restore_data);
