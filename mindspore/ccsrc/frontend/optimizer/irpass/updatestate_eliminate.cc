@@ -32,6 +32,8 @@ constexpr size_t kInputIndex = 1;
 constexpr size_t kAttachIndex = 2;
 constexpr size_t kMakeTupleSize = 3;
 constexpr size_t kMinDependSize = 3;
+constexpr size_t kAssignSize = 4;
+constexpr size_t kAssignMonadInputIndex = 3;
 
 FuncGraphManagerPtr GetManager(const AnfNodePtr &node) {
   auto fg = node->func_graph();
@@ -200,7 +202,7 @@ bool OnlyMakeTupleUseFunc(const CNodePtr &make_tuple, const AnfNodePtr &func_nod
 // To:
 //   t = make_tuple(input, Function) or t = make_tuple(Function, input)
 //   u2 = u1
-AnfNodePtr EliminateMakeTupleWithFunc(const CNodePtr &update_state, const CNodePtr &make_tuple) {
+AnfNodePtr EliminateUpdateStateWithMakeTupleFunc(const CNodePtr &update_state, const CNodePtr &make_tuple) {
   if (make_tuple->size() != kMakeTupleSize) {
     return nullptr;
   }
@@ -341,6 +343,185 @@ AnfNodePtr EliminateUpdateStateForLoads(const CNodePtr &old_update_state, const 
   return new_update_state;
 }
 
+// Eliminate UpdateStates between Assign nodes.
+// Covert:
+// a1 = Assign(para1, value1, u1)
+// u2 = UpdateState(u1, a1)
+// a2 = Assign(para2, value2, u2)  // para1 != para2, para1 != value2, para2 != value1
+// u3 = UpdateState(u2, a2)
+// To:
+// a1 = Assign(para1, value1, u1)
+// a2 = Assign(para2, value2, u1)
+// t = MakeTuple(a1, a2)
+// u3 = UpdateState(u1, t)
+AnfNodePtr EliminateUpdateStateBetweenAssigns(const CNodePtr &update_state, const AnfNodePtr &assign) {
+  auto a2_cnode = assign->cast<CNodePtr>();
+  if (a2_cnode->size() != kAssignSize) {
+    return nullptr;
+  }
+  auto para2 = a2_cnode->input(kInputIndex);
+  auto value2 = a2_cnode->input(kAttachIndex);
+  auto u2 = a2_cnode->input(kAssignMonadInputIndex);
+  if (IsPrimitiveCNode(u2, prim::kPrimUpdateState)) {
+    auto a1 = u2->cast<CNodePtr>()->input(kAttachIndex);
+    if (IsPrimitiveCNode(a1, prim::kPrimAssign)) {
+      auto a1_cnode = a1->cast<CNodePtr>();
+      if (a1_cnode->size() != kAssignSize) {
+        return nullptr;
+      }
+      auto para1 = a1_cnode->input(kInputIndex);
+      auto value1 = a1_cnode->input(kAttachIndex);
+      auto u1 = a1_cnode->input(kAssignMonadInputIndex);
+      if (para1 != para2 && para1 != value2 && para2 != value1) {
+        auto fg = update_state->func_graph();
+        MS_EXCEPTION_IF_NULL(fg);
+        auto mgr = fg->manager();
+        mgr->Replace(u2, u1);
+        auto make_tuple = fg->NewCNode({NewValueNode(prim::kPrimMakeTuple), a1, assign});
+        auto new_update_statue = fg->NewCNode({NewValueNode(prim::kPrimUpdateState), u1, make_tuple});
+        return new_update_statue;
+      }
+    }
+  }
+  return nullptr;
+}
+
+// Eliminate UpdateStates between MakeTuple and Assign.
+// Covert:
+// a1 = Assign(para1, value1, u1)
+// a2 = Assign(para2, value2, u2)  // u2 = u1
+// t = MakeTuple(a1, a2)
+// u3 = UpdateState(u1, t)
+// a3 = Assign(para3, value3, u3)  // para3 != para1, para3 != para2, value3 != para1, value3 != para2
+                                   // value1 != para3, value2 != para3
+// u4 = UpdateState(u3, a3)
+// To:
+// a1 = Assign(para1, value1, u1)
+// a2 = Assign(para2, value2, u1)
+// a3 = Assign(para3, value3, u1)
+// t = MakeTuple(a1, a2, a3)
+// u4 = UpdateState(u1, t)
+AnfNodePtr EliminateUpdateStateBetweenMakeTupleAssign(const CNodePtr &update_state, const AnfNodePtr &assign) {
+  auto a3_cnode = assign->cast<CNodePtr>();
+  if (a3_cnode->size() != kAssignSize) {
+    return nullptr;
+  }
+  auto para3 = a3_cnode->input(kInputIndex);
+  auto value3 = a3_cnode->input(kAttachIndex);
+  auto u3 = a3_cnode->input(kAssignMonadInputIndex);
+  if (IsPrimitiveCNode(u3, prim::kPrimUpdateState)) {
+    auto make_tuple = u3->cast<CNodePtr>()->input(kAttachIndex);
+    if (IsPrimitiveCNode(make_tuple, prim::kPrimMakeTuple)) {
+      auto make_tuple_cnode = make_tuple->cast<CNodePtr>();
+      if (make_tuple_cnode->size() != kMakeTupleSize) {
+        return nullptr;
+      }
+      auto a1 = make_tuple_cnode->input(kInputIndex);
+      auto a2 = make_tuple_cnode->input(kAttachIndex);
+      if (IsPrimitiveCNode(a1, prim::kPrimAssign) && IsPrimitiveCNode(a2, prim::kPrimAssign)) {
+        auto a1_cnode = a1->cast<CNodePtr>();
+        auto a2_cnode = a2->cast<CNodePtr>();
+        if (a1_cnode->size() != kAssignSize || a2_cnode->size() != kAssignSize) {
+          return nullptr;
+        }
+        auto para1 = a1_cnode->input(kInputIndex);
+        auto value1 = a1_cnode->input(kAttachIndex);
+        auto u1 = a1_cnode->input(kAssignMonadInputIndex);
+        auto para2 = a2_cnode->input(kInputIndex);
+        auto value2 = a2_cnode->input(kAttachIndex);
+        auto u2 = a2_cnode->input(kAssignMonadInputIndex);
+        bool replace_judge = (u1 == u2) && (para1 != para3) && (para1 != value3) && (para2 != para3) &&
+                             (para2 != value3) && (value1 != para3) && (value2 != para3);
+        if (replace_judge) {
+          auto u1 = a1->cast<CNodePtr>()->input(kAssignMonadInputIndex);
+          auto fg = update_state->func_graph();
+          MS_EXCEPTION_IF_NULL(fg);
+          auto mgr = fg->manager();
+          mgr->Replace(u3, u1);
+          auto make_tuple_inputs = make_tuple_cnode->inputs();
+          make_tuple_inputs.emplace_back(assign);
+          auto new_make_tuple = fg->NewCNode(make_tuple_inputs);
+          mgr->Replace(make_tuple, new_make_tuple);
+          auto new_update_statue = fg->NewCNode({NewValueNode(prim::kPrimUpdateState), u1, new_make_tuple});
+          return new_update_statue;
+        }
+      }
+    }
+  }
+  return nullptr;
+}
+
+// Eliminate UpdateStates between Assign and MakeTuple.
+// Covert:
+// a1 = Assign(para1, value1, u1)
+// u2 = UpdateState(u1_1, a1)      // u1_1 == u1
+// a2 = Assign(para2, value2, u2)
+// a3 = Assign(para3, value3, u3)  // u2 == u3
+// t = MakeTuple(a2, a3)
+// u4 = UpdateState(u3, t)         // para3 != para1, para3 != para2, value3 != para1, value3 != para2
+                                   // value1 != para3, value1 != para3
+// To:
+// a1 = Assign(para1, value1, u1)
+// a2 = Assign(para2, value2, u1)
+// a3 = Assign(para3, value3, u1)
+// t = MakeTuple(a1, a2, a3)
+// u4 = UpdateState(u1, t)
+AnfNodePtr EliminateUpdateStateBetweenAssignMakeTuple(const CNodePtr &update_state, const AnfNodePtr &make_tuple) {
+  auto make_tuple_cnode = make_tuple->cast<CNodePtr>();
+  if (make_tuple_cnode->size() != kMakeTupleSize) {
+    return nullptr;
+  }
+  auto a2 = make_tuple_cnode->input(kInputIndex);
+  auto a3 = make_tuple_cnode->input(kAttachIndex);
+  if (IsPrimitiveCNode(a2, prim::kPrimAssign) && IsPrimitiveCNode(a3, prim::kPrimAssign)) {
+    auto a2_cnode = a2->cast<CNodePtr>();
+    auto a3_cnode = a3->cast<CNodePtr>();
+    if (a2_cnode->size() != kAssignSize || a3_cnode->size() != kAssignSize) {
+      return nullptr;
+    }
+    auto para2 = a2_cnode->input(kInputIndex);
+    auto value2 = a2_cnode->input(kAttachIndex);
+    auto u2 = a2_cnode->input(kAssignMonadInputIndex);
+    if (u2->isa<ValueNode>()) {
+      return nullptr;
+    }
+    auto para3 = a3_cnode->input(kInputIndex);
+    auto value3 = a3_cnode->input(kAttachIndex);
+    auto u3 = a3_cnode->input(kAssignMonadInputIndex);
+    if (u2 == u3) {
+      auto u2_cnode = u2->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(u2_cnode);
+      auto u1 = u2_cnode->input(kInputIndex);
+      auto a1 = u2_cnode->input(kAttachIndex);
+      if (IsPrimitiveCNode(a1, prim::kPrimAssign)) {
+        auto a1_cnode = a1->cast<CNodePtr>();
+        MS_EXCEPTION_IF_NULL(a1_cnode);
+        if (a1_cnode->size() != kAssignSize) {
+          return nullptr;
+        }
+        auto para1 = a1_cnode->input(kInputIndex);
+        auto value1 = a1_cnode->input(kAttachIndex);
+        auto u1_1 = a1_cnode->input(kAssignMonadInputIndex);
+        bool replace_judge = (u1 == u1_1) && (para1 != para2) && (para1 != para3) && (para1 != value2) &&
+                             (para1 != value3) && (para2 != value1) && (para3 != value1);
+        if (replace_judge) {
+          auto fg = update_state->func_graph();
+          MS_EXCEPTION_IF_NULL(fg);
+          auto mgr = fg->manager();
+          mgr->Replace(u2, u1);
+          auto make_tuple_inputs = make_tuple->cast<CNodePtr>()->inputs();
+          make_tuple_inputs.emplace_back(a1);
+          auto new_make_tuple = fg->NewCNode(make_tuple_inputs);
+          mgr->Replace(make_tuple, new_make_tuple);
+          auto new_update_statue = fg->NewCNode({NewValueNode(prim::kPrimUpdateState), u1, new_make_tuple});
+          return new_update_statue;
+        }
+      }
+    }
+  }
+  return nullptr;
+}
+
 }  // namespace
 
 AnfNodePtr UpdatestateEliminater::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
@@ -365,6 +546,19 @@ AnfNodePtr UpdatestateEliminater::operator()(const OptimizerPtr &, const AnfNode
     // We should continue check when useless Load not found,
     // since GetLoadsFromUpdateState() also need to check Load.
   }
+
+  const bool attach_is_assign = IsPrimitiveCNode(attach, prim::kPrimAssign);
+  if (attach_is_assign) {
+    auto new_node = EliminateUpdateStateBetweenAssigns(update_state_node, attach);
+    if (new_node != nullptr) {
+      return new_node;
+    }
+    new_node = EliminateUpdateStateBetweenMakeTupleAssign(update_state_node, attach);
+    if (new_node != nullptr) {
+      return new_node;
+    }
+  }
+
   const bool attach_is_tuple = IsPrimitiveCNode(attach, prim::kPrimMakeTuple);
   if (attach_is_tuple) {
     auto new_node = EliminateMakeTupleWithDeadNode(update_state_node, attach->cast<CNodePtr>());
@@ -374,7 +568,12 @@ AnfNodePtr UpdatestateEliminater::operator()(const OptimizerPtr &, const AnfNode
     // We should continue check when MakeTuple with "Dead Node" not found,
     // since GetLoadsFromUpdateState() also need to check MakeTuple.
 
-    new_node = EliminateMakeTupleWithFunc(update_state_node, attach->cast<CNodePtr>());
+    new_node = EliminateUpdateStateWithMakeTupleFunc(update_state_node, attach->cast<CNodePtr>());
+    if (new_node != nullptr) {
+      return new_node;
+    }
+
+    new_node = EliminateUpdateStateBetweenAssignMakeTuple(update_state_node, attach->cast<CNodePtr>());
     if (new_node != nullptr) {
       return new_node;
     }
