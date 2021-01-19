@@ -52,7 +52,7 @@ class ConvBNReLU(nn.Cell):
         super(ConvBNReLU, self).__init__()
         padding = 0
         conv = nn.Conv2d(in_planes, out_planes, kernel_size, stride, pad_mode='same',
-             padding=padding)
+                         padding=padding)
         layers = [conv, _bn(out_planes), nn.ReLU()]
         self.features = nn.SequentialCell(layers)
 
@@ -142,8 +142,7 @@ class FlattenConcat(nn.Cell):
         res = self.concat(output)
         return F.reshape(res, (batch_size, self.num_retinanet_boxes, -1))
 
-def ClassificationModel(in_channel, num_anchors, kernel_size=3, stride=1,
- pad_mod='same', num_classes=81, feature_size = 256):
+def ClassificationModel(in_channel, num_anchors, kernel_size=3, stride=1,pad_mod='same', num_classes=81, feature_size=256):
     conv1 = nn.Conv2d(in_channel, feature_size, kernel_size=3, pad_mode='same')
     conv2 = nn.Conv2d(feature_size, feature_size, kernel_size=3, pad_mode='same')
     conv3 = nn.Conv2d(feature_size, feature_size, kernel_size=3, pad_mode='same')
@@ -152,9 +151,9 @@ def ClassificationModel(in_channel, num_anchors, kernel_size=3, stride=1,
     return nn.SequentialCell([conv1, nn.ReLU(), conv2, nn.ReLU(), conv3, nn.ReLU(), conv4, nn.ReLU(), conv5])
 
 
-def RegressionModel(in_channel, num_anchors, kernel_size=3, stride=1, pad_mod='same', feature_size = 256):
+def RegressionModel(in_channel, num_anchors, kernel_size=3, stride=1, pad_mod='same', feature_size=256):
     conv1 = nn.Conv2d(in_channel, feature_size, kernel_size=3, pad_mode='same')
-    conv2 = nn.Conv2d(feature_size, feature_size, kernel_size=3, pad_mode='same') 
+    conv2 = nn.Conv2d(feature_size, feature_size, kernel_size=3, pad_mode='same')
     conv3 = nn.Conv2d(feature_size, feature_size, kernel_size=3, pad_mode='same')
     conv4 = nn.Conv2d(feature_size, feature_size, kernel_size=3, pad_mode='same')
     conv5 = nn.Conv2d(feature_size, num_anchors * 4, kernel_size=3, pad_mode='same')
@@ -180,8 +179,8 @@ class MultiBox(nn.Cell):
         loc_layers = []
         cls_layers = []
         for k, out_channel in enumerate(out_channels):
-            loc_layers += [RegressionModel(in_channel=out_channel, num_anchors=num_default[k])]        
-            cls_layers += [ClassificationModel(in_channel=out_channel,num_anchors=num_default[k])]    
+            loc_layers += [RegressionModel(in_channel=out_channel, num_anchors=num_default[k])]
+            cls_layers += [ClassificationModel(in_channel=out_channel, num_anchors=num_default[k])]
 
         self.multi_loc_layers = nn.layer.CellList(loc_layers)
         self.multi_cls_layers = nn.layer.CellList(cls_layers)
@@ -447,9 +446,9 @@ class retinanet50(nn.Cell):
         self.backbone = backbone
         feature_size = config.feature_size
         self.P5_1 = nn.Conv2d(2048, 256, kernel_size=1, stride=1, pad_mode='same')
-        self.P_upsample1 = P.ResizeNearestNeighbor((feature_size[1],feature_size[1]))
+        self.P_upsample1 = P.ResizeNearestNeighbor((feature_size[1], feature_size[1]))
         self.P5_2 = nn.Conv2d(256, 256, kernel_size=3, stride=1, pad_mode='same')
-        
+
         self.P4_1 = nn.Conv2d(1024, 256, kernel_size=1, stride=1, pad_mode='same')
         self.P_upsample2 = P.ResizeNearestNeighbor((feature_size[0], feature_size[0]))
         self.P4_2 = nn.Conv2d(256, 256, kernel_size=3, stride=1, pad_mode='same')
@@ -460,20 +459,20 @@ class retinanet50(nn.Cell):
         self.P6_0 = nn.Conv2d(2048, 256, kernel_size=3, stride=2, pad_mode='same')
 
         self.P7_1 = nn.ReLU()
-        self.P7_2 = nn.Conv2d(256, 256, kernel_size=3, stride=2, pad_mode='same')        
+        self.P7_2 = nn.Conv2d(256, 256, kernel_size=3, stride=2, pad_mode='same')
         self.multi_box = MultiBox(config)
         self.is_training = is_training
         if not is_training:
             self.activation = P.Sigmoid()
 
 
-    def construct(self,x):
-        C3, C4, C5 =self.backbone(x)
+    def construct(self, x):
+        C3, C4, C5 = self.backbone(x)
 
         P5 = self.P5_1(C5)
         P5_upsampled = self.P_upsample1(P5)
         P5 = self.P5_2(P5)
-    
+
         P4 = self.P4_1(C4)
         P4 = P5_upsampled +P4
         P4_upsampled = self.P_upsample2(P4)
@@ -482,7 +481,7 @@ class retinanet50(nn.Cell):
         P3 = self.P3_1(C3)
         P3 = P4_upsampled + P3
         P3 = self.P3_2(P3)
-        
+
         P6 = self.P6_0(C5)
 
         P7 = self.P7_1(P6)
@@ -491,7 +490,3 @@ class retinanet50(nn.Cell):
         pred_loc, pred_label = self.multi_box(multi_feature)
 
         return pred_loc, pred_label
-
-
-
-
