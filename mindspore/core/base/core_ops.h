@@ -463,6 +463,7 @@ inline const PrimitivePtr kPrimArgMinFusion = std::make_shared<Primitive>("ArgMi
 inline const PrimitivePtr kPrimArgMaxFusion = std::make_shared<Primitive>("ArgMaxFusion");
 inline const PrimitivePtr kPrimSpaceToDepth = std::make_shared<Primitive>("SpaceToDepth");
 inline const PrimitivePtr kPrimPadFusion = std::make_shared<Primitive>("PadFusion");
+inline const PrimitivePtr kPrimPowFusion = std::make_shared<Primitive>("PowFusion");
 inline const PrimitivePtr kPrimResize = std::make_shared<Primitive>("Resize");
 inline const PrimitivePtr kPrimConv2dTranspose = std::make_shared<Primitive>("Conv2dTranspose");
 inline const PrimitivePtr kPrimArgMinWithValue = std::make_shared<Primitive>("ArgMinWithValue");
