@@ -31,7 +31,7 @@ class TestFloorDiv : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestFloorDiv, test_cops_floor_div1) {
+TEST_F(TestFloorDiv, test_ops_floor_div1) {
   auto floor_div = std::make_shared<FloorDiv>();
   auto tensor_x1 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{2, 3, 4, 5});
   auto tensor_x2 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{3, 4, 5});

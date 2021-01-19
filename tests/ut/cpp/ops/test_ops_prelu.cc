@@ -31,7 +31,7 @@ class TestPReLU : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestPReLU, test_cops_prelu1) {
+TEST_F(TestPReLU, test_ops_prelu1) {
   auto prelu = std::make_shared<PReLU>();
   auto tensor_x = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{2, 3, 4});
   auto tensor_w = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{3});
@@ -60,7 +60,7 @@ TEST_F(TestPReLU, test_cops_prelu1) {
   EXPECT_EQ(shape_vec[2], 4);
 }
 
-TEST_F(TestPReLU, test_cops_prelu2) {
+TEST_F(TestPReLU, test_ops_prelu2) {
   auto prelu = std::make_shared<PReLU>();
   auto tensor_x = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat16, std::vector<int64_t>{5, 6, 7, 8});
   auto tensor_w = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat16, std::vector<int64_t>{1});

@@ -29,7 +29,7 @@ class TestSqrt : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestSqrt, test_cops_sqrt) {
+TEST_F(TestSqrt, test_ops_sqrt) {
   auto sqrt = std::make_shared<Sqrt>();
   sqrt->Init();
   auto tensor_x = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{1, 4});

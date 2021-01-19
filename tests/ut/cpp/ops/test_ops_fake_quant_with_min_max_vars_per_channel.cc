@@ -32,7 +32,7 @@ class TestFakeQuantWithMinMaxVarsPerChannel : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestFakeQuantWithMinMaxVarsPerChannel, test_cops_fake_quant_with_min_max_vars_per_channel1) {
+TEST_F(TestFakeQuantWithMinMaxVarsPerChannel, test_ops_fake_quant_with_min_max_vars_per_channel1) {
   auto fake_quant_with_min_max_vars_per_channel = std::make_shared<FakeQuantWithMinMaxVarsPerChannel>();
   fake_quant_with_min_max_vars_per_channel->Init();
   EXPECT_EQ(fake_quant_with_min_max_vars_per_channel->get_num_bits(), 8);

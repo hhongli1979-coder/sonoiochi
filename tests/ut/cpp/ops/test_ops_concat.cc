@@ -31,7 +31,7 @@ class TestConcat : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestConcat, test_cops_concat1) {
+TEST_F(TestConcat, test_ops_concat1) {
   auto concat = std::make_shared<Concat>();
   concat->Init(1);
   auto tensor_x1 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{3, 2, 7, 7});
@@ -65,7 +65,7 @@ TEST_F(TestConcat, test_cops_concat1) {
   EXPECT_EQ(shape_vec[3], 7);
 }
 
-TEST_F(TestConcat, test_cops_concat2) {
+TEST_F(TestConcat, test_ops_concat2) {
   auto concat = std::make_shared<Concat>();
   concat->Init(2);
   auto tensor_x1 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat16, std::vector<int64_t>{3, 4, 5});

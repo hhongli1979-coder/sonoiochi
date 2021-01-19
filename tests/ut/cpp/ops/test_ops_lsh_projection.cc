@@ -32,7 +32,7 @@ class TestLshProjection : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestLshProjection, test_cops_lsh_projection1) {
+TEST_F(TestLshProjection, test_ops_lsh_projection1) {
   auto lsh_projection = std::make_shared<LshProjection>();
   lsh_projection->Init(SPARSE);
   EXPECT_EQ(lsh_projection->get_type(), SPARSE);
@@ -61,7 +61,7 @@ TEST_F(TestLshProjection, test_cops_lsh_projection1) {
   EXPECT_EQ(data_type->type_id(), kNumberTypeInt32);
 }
 
-TEST_F(TestLshProjection, test_cops_lsh_projection2) {
+TEST_F(TestLshProjection, test_ops_lsh_projection2) {
   auto lsh_projection = std::make_shared<LshProjection>();
   lsh_projection->Init(DENSE);
   EXPECT_EQ(lsh_projection->get_type(), DENSE);
@@ -90,7 +90,7 @@ TEST_F(TestLshProjection, test_cops_lsh_projection2) {
   EXPECT_EQ(data_type->type_id(), kNumberTypeInt32);
 }
 
-TEST_F(TestLshProjection, test_cops_lsh_projection3) {
+TEST_F(TestLshProjection, test_ops_lsh_projection3) {
   auto lsh_projection = std::make_shared<LshProjection>();
   lsh_projection->Init(DENSE);
   EXPECT_EQ(lsh_projection->get_type(), DENSE);

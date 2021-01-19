@@ -31,7 +31,7 @@ class TestAddN : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestAddN, test_cops_addn1) {
+TEST_F(TestAddN, test_ops_addn1) {
   auto addn = std::make_shared<AddN>();
   auto tensor_x1 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{3, 2, 7, 7});
   auto tensor_x2 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{3, 2, 7, 7});
@@ -62,7 +62,7 @@ TEST_F(TestAddN, test_cops_addn1) {
   EXPECT_EQ(shape_vec[3], 7);
 }
 
-TEST_F(TestAddN, test_cops_addn2) {
+TEST_F(TestAddN, test_ops_addn2) {
   auto addn = std::make_shared<AddN>();
   auto tensor_x1 = TensorConstructUtils::CreateOnesTensor(kNumberTypeBool, std::vector<int64_t>{3, 4, 5});
   auto tensor_x2 = TensorConstructUtils::CreateOnesTensor(kNumberTypeBool, std::vector<int64_t>{3, 4, 5});

@@ -29,7 +29,7 @@ class TestRfft : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestRfft, test_cops_rfft) {
+TEST_F(TestRfft, test_ops_rfft) {
   auto rfft = std::make_shared<Rfft>();
   rfft->Init(2);
   EXPECT_EQ(rfft->get_fft_length(), 2);

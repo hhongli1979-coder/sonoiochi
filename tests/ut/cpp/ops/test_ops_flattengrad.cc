@@ -31,7 +31,7 @@ class TestFlattenGrad : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestFlattenGrad, test_cops_flatten_grad1) {
+TEST_F(TestFlattenGrad, test_ops_flatten_grad1) {
   auto flatten_grad = std::make_shared<FlattenGrad>();
   auto tensor_x = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat16, std::vector<int64_t>{120});
   auto in_shape = MakeValue(std::vector<int64_t>{2, 3, 4, 5});

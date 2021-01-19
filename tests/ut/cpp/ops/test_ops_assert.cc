@@ -45,7 +45,7 @@ class TestAssert : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestAssert, test_cops_assert1) {
+TEST_F(TestAssert, test_ops_assert1) {
   auto assert = std::make_shared<Assert>();
   assert->Init(3);
   EXPECT_EQ(assert->get_summarize(), 3);
@@ -73,7 +73,7 @@ TEST_F(TestAssert, test_cops_assert1) {
   EXPECT_EQ(data_type->type_id(), kNumberTypeInt32);
 }
 
-TEST_F(TestAssert, test_cops_assert2) {
+TEST_F(TestAssert, test_ops_assert2) {
   auto assert = std::make_shared<Assert>();
   assert->Init(3);
   EXPECT_EQ(assert->get_summarize(), 3);

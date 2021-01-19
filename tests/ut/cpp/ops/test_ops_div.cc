@@ -29,7 +29,7 @@ class TestDiv : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestDiv, test_cops_div) {
+TEST_F(TestDiv, test_ops_div) {
   auto div = std::make_shared<Div>();
   div->Init();
   auto tensor_x = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{1, 3, 4, 5});

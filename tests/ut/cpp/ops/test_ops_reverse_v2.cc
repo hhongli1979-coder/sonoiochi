@@ -32,7 +32,7 @@ class TestReverseV2 : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestReverseV2, test_cops_reverse_v2_1) {
+TEST_F(TestReverseV2, test_ops_reverse_v2_1) {
   auto reverse_v2 = std::make_shared<ReverseV2>();
   reverse_v2->Init(std::vector<int64_t>{2});
   EXPECT_EQ(reverse_v2->get_axis(), std::vector<int64_t>{2});

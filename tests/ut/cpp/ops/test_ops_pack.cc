@@ -32,7 +32,7 @@ class TestPack : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestPack, test_cops_pack1) {
+TEST_F(TestPack, test_ops_pack1) {
   auto pack = std::make_shared<Pack>();
   pack->Init();
   EXPECT_EQ(pack->get_axis(), 0);

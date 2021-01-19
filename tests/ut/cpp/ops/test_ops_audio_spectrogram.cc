@@ -32,7 +32,7 @@ class TestAudioSpectrogram : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestAudioSpectrogram, test_cops_audio_spectrogram1) {
+TEST_F(TestAudioSpectrogram, test_ops_audio_spectrogram1) {
   auto audio_spectrogram = std::make_shared<AudioSpectrogram>();
   audio_spectrogram->Init(3, 2, false);
   EXPECT_EQ(audio_spectrogram->get_window_size(), 3);

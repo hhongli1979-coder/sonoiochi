@@ -29,7 +29,7 @@ class TestSub : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestSub, test_cops_sub) {
+TEST_F(TestSub, test_ops_sub) {
   auto sub = std::make_shared<Sub>();
   sub->Init();
   auto tensor_x = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{1, 3});

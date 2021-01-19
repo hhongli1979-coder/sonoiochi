@@ -32,7 +32,7 @@ class TestBatchNormGrad : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestBatchNormGrad, test_cops_batch_norm_grad1) {
+TEST_F(TestBatchNormGrad, test_ops_batch_norm_grad1) {
   auto batch_norm_grad = std::make_shared<BatchNormGrad>();
   batch_norm_grad->Init();
   EXPECT_EQ(batch_norm_grad->get_is_training(), false);

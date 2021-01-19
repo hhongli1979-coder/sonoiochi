@@ -31,7 +31,7 @@ class TestReshape : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestReshape, test_cops_reshape1) {
+TEST_F(TestReshape, test_ops_reshape1) {
   auto reshape = std::make_shared<Reshape>();
   auto tensor_x = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{2, 3, 4, 5});
   auto input_shape = MakeValue(std::vector<int64_t>{6, 2, 10});
@@ -59,7 +59,7 @@ TEST_F(TestReshape, test_cops_reshape1) {
   EXPECT_EQ(shape_vec[2], 10);
 }
 
-TEST_F(TestReshape, test_cops_reshape2) {
+TEST_F(TestReshape, test_ops_reshape2) {
   auto reshape = std::make_shared<Reshape>();
   auto tensor_x = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat16, std::vector<int64_t>{2, 3, 4, 5});
   auto input_shape = MakeValue(std::vector<int64_t>{6, 2, -1});

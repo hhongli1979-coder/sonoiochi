@@ -32,7 +32,7 @@ class TestMerge : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestMerge, test_cops_merge1) {
+TEST_F(TestMerge, test_ops_merge1) {
   auto merge = std::make_shared<Merge>();
   merge->Init();
   auto input_x = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{2, 4});

@@ -31,7 +31,7 @@ class TestSoftMax : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestSoftMax, test_cops_softmax1) {
+TEST_F(TestSoftMax, test_ops_softmax1) {
   auto softmax = std::make_shared<Softmax>();
   std::vector<std::int64_t> init_data = {-1};
   softmax->Init(-1);
@@ -61,7 +61,7 @@ TEST_F(TestSoftMax, test_cops_softmax1) {
   EXPECT_EQ(shape_vec[0], 1);
 }
 
-TEST_F(TestSoftMax, test_cops_softmax2) {
+TEST_F(TestSoftMax, test_ops_softmax2) {
   auto softmax = std::make_shared<Softmax>();
   std::vector<std::int64_t> init_data = {-1};
   softmax->Init(-1);
@@ -91,7 +91,7 @@ TEST_F(TestSoftMax, test_cops_softmax2) {
   EXPECT_EQ(shape_vec[0], 1);
 }
 
-TEST_F(TestSoftMax, test_cops_softmax3) {
+TEST_F(TestSoftMax, test_ops_softmax3) {
   auto softmax = std::make_shared<Softmax>();
   std::vector<std::int64_t> init_data = {-1};
   softmax->Init(-1);

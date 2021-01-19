@@ -29,7 +29,7 @@ class TestConv2d : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestConv2d, test_cops_conv2d) {
+TEST_F(TestConv2d, test_ops_conv2d) {
   auto conv_2d = std::make_shared<Conv2D>();
   conv_2d->Init(64, {7, 7});
   auto tensor_x = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{32, 3, 224, 224});

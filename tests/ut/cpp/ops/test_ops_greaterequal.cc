@@ -31,7 +31,7 @@ class TestGreaterEqual : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestGreaterEqual, test_cops_greater_equal1) {
+TEST_F(TestGreaterEqual, test_ops_greater_equal1) {
   auto greater_equal = std::make_shared<GreaterEqual>();
   auto tensor_x1 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{2, 3, 4, 5});
   auto tensor_x2 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{3, 4, 5});

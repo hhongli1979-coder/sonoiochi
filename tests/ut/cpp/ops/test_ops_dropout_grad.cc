@@ -32,7 +32,7 @@ class TestDropoutGrad : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestDropoutGrad, test_cops_dropout_grad1) {
+TEST_F(TestDropoutGrad, test_ops_dropout_grad1) {
   auto dropout_grad = std::make_shared<DropoutGrad>();
   dropout_grad->Init(0.5);
   EXPECT_EQ((int64_t)(dropout_grad->get_ratio() - 0.5), 0);

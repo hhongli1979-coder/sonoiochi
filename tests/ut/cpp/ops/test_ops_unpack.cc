@@ -32,7 +32,7 @@ class TestUnpack : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestUnpack, test_cops_unpack1) {
+TEST_F(TestUnpack, test_ops_unpack1) {
   auto unpack = std::make_shared<Unpack>();
   unpack->Init();
   EXPECT_EQ(unpack->get_axis(), 0);

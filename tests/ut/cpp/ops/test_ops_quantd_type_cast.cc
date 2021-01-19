@@ -32,7 +32,7 @@ class TestQuantDTypeCast : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestQuantDTypeCast, test_cops_quantd_type_cast1) {
+TEST_F(TestQuantDTypeCast, test_ops_quantd_type_cast1) {
   auto quantd_type_cast = std::make_shared<QuantDTypeCast>();
   quantd_type_cast->Init(1, 35);
   EXPECT_EQ(quantd_type_cast->get_src_t(), 1);

@@ -31,7 +31,7 @@ class TestBinaryCrossEntropyGrad : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestBinaryCrossEntropyGrad, test_cops_binary_cross_entropy_grad1) {
+TEST_F(TestBinaryCrossEntropyGrad, test_ops_binary_cross_entropy_grad1) {
   auto binary_cross_entropy_grad = std::make_shared<BinaryCrossEntropyGrad>();
   binary_cross_entropy_grad->Init(MEAN);
   EXPECT_EQ(binary_cross_entropy_grad->get_reduction(), MEAN);
@@ -63,7 +63,7 @@ TEST_F(TestBinaryCrossEntropyGrad, test_cops_binary_cross_entropy_grad1) {
   EXPECT_EQ(shape_vec[0], 1);
 }
 
-TEST_F(TestBinaryCrossEntropyGrad, test_cops_binary_cross_entropy_grad2) {
+TEST_F(TestBinaryCrossEntropyGrad, test_ops_binary_cross_entropy_grad2) {
   auto binary_cross_entropy_grad = std::make_shared<BinaryCrossEntropyGrad>();
   binary_cross_entropy_grad->Init(MEAN);
   EXPECT_EQ(binary_cross_entropy_grad->get_reduction(), MEAN);

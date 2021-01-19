@@ -31,7 +31,7 @@ class TestBiasAdd : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestBiasAdd, test_cops_biasadd1) {
+TEST_F(TestBiasAdd, test_ops_biasadd1) {
   auto biasadd = std::make_shared<BiasAdd>();
   biasadd->Init(NCHW);
   auto tensor_x = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{1, 3});
@@ -59,7 +59,7 @@ TEST_F(TestBiasAdd, test_cops_biasadd1) {
   EXPECT_EQ(shape_vec[1], 3);
 }
 
-TEST_F(TestBiasAdd, test_cops_biasadd2) {
+TEST_F(TestBiasAdd, test_ops_biasadd2) {
   auto biasadd = std::make_shared<BiasAdd>();
   biasadd->Init(NCHW);
   auto tensor_x = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{1, 3, 4});
@@ -88,7 +88,7 @@ TEST_F(TestBiasAdd, test_cops_biasadd2) {
   EXPECT_EQ(shape_vec[2], 4);
 }
 
-TEST_F(TestBiasAdd, test_cops_biasadd3) {
+TEST_F(TestBiasAdd, test_ops_biasadd3) {
   auto biasadd = std::make_shared<BiasAdd>();
   biasadd->Init(NCHW);
   auto tensor_x = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{1, 3, 4, 5});

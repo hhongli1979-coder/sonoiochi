@@ -31,7 +31,7 @@ class TestFftReal : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestFftReal, test_cops_fft_real1) {
+TEST_F(TestFftReal, test_ops_fft_real1) {
   auto fft_real = std::make_shared<FftReal>();
   auto tensor_x = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{2, 3, 4, 5});
   MS_EXCEPTION_IF_NULL(tensor_x);

@@ -32,7 +32,7 @@ class TestCustomNormalize : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestCustomNormalize, test_cops_custom_normalize1) {
+TEST_F(TestCustomNormalize, test_ops_custom_normalize1) {
   auto custom_normalize = std::make_shared<CustomNormalize>();
   custom_normalize->Init();
   auto input0 = TensorConstructUtils::CreateOnesTensor(kNumberTypeInt32, std::vector<int64_t>{1});
@@ -58,7 +58,7 @@ TEST_F(TestCustomNormalize, test_cops_custom_normalize1) {
   EXPECT_EQ(data_type->type_id(), kNumberTypeInt32);
 }
 
-TEST_F(TestCustomNormalize, test_cops_custom_normalize2) {
+TEST_F(TestCustomNormalize, test_ops_custom_normalize2) {
   auto custom_normalize = std::make_shared<CustomNormalize>();
   custom_normalize->Init();
   auto input0 = TensorConstructUtils::CreateZerosTensor(kNumberTypeInt32, std::vector<int64_t>{1});

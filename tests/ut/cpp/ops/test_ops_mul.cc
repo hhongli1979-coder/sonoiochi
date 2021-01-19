@@ -29,7 +29,7 @@ class TestMul : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestMul, test_cops_mul) {
+TEST_F(TestMul, test_ops_mul) {
   auto mul = std::make_shared<Mul>();
   mul->Init();
   auto tensor_x = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{1, 3});

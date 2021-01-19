@@ -31,7 +31,7 @@ class TestBatchToSpace : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestBatchToSpace, test_cops_batch_to_space1) {
+TEST_F(TestBatchToSpace, test_ops_batch_to_space1) {
   auto batch_to_space = std::make_shared<BatchToSpace>();
   auto block = std::vector<int64_t>{2, 2};
   auto crop = std::vector<int64_t>{2, 3};

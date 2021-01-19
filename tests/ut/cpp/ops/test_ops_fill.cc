@@ -31,7 +31,7 @@ class TestFill : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestFill, test_cops_fill1) {
+TEST_F(TestFill, test_ops_fill1) {
   auto fill = std::make_shared<Fill>();
   auto dtype = kFloat32;
   auto dims = MakeValue(std::vector<int64_t>{2, 3, 4, 5});

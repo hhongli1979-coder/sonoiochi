@@ -32,7 +32,7 @@ class TestCeil : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestCeil, test_cops_ceil1) {
+TEST_F(TestCeil, test_ops_ceil1) {
   auto ceil = std::make_shared<Ceil>();
   auto input0 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{3});
   MS_EXCEPTION_IF_NULL(input0);

@@ -32,7 +32,7 @@ class TestLess : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestLess, test_cops_less1) {
+TEST_F(TestLess, test_ops_less1) {
   auto less = std::make_shared<Less>();
   auto input0 = TensorConstructUtils::CreateOnesTensor(kNumberTypeInt32, std::vector<int64_t>{3});
   auto input1 = TensorConstructUtils::CreateOnesTensor(kNumberTypeInt32, std::vector<int64_t>{3});

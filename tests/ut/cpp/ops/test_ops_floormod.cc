@@ -31,7 +31,7 @@ class TestFloorMod : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestFloorMod, test_cops_floor_mod1) {
+TEST_F(TestFloorMod, test_ops_floor_mod1) {
   auto floor_mod = std::make_shared<FloorMod>();
   auto tensor_x1 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat16, std::vector<int64_t>{2, 3, 4, 5});
   auto tensor_x2 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat16, std::vector<int64_t>{4, 5});

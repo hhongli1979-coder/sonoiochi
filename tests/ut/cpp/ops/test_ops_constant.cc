@@ -31,7 +31,7 @@ class TestConstant : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestConstant, test_cops_constant1) {
+TEST_F(TestConstant, test_ops_constant1) {
   auto constant = std::make_shared<Constant>();
   auto tensor_x = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{2, 3, 4, 5});
   MS_EXCEPTION_IF_NULL(tensor_x);

@@ -31,7 +31,7 @@ class TestAvgPoolGrad : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestAvgPoolGrad, test_cops_avg_pool_grad1) {
+TEST_F(TestAvgPoolGrad, test_ops_avg_pool_grad1) {
   auto avg_pool_grad = std::make_shared<AvgPoolGrad>();
   avg_pool_grad->Init();
   EXPECT_EQ(avg_pool_grad->get_pad_mode(), VALID);

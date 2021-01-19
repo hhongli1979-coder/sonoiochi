@@ -31,7 +31,7 @@ class TestRange : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestRange, test_cops_range1) {
+TEST_F(TestRange, test_ops_range1) {
   auto range = std::make_shared<Range>();
   range->Init(1, 3, 34, 4);
   EXPECT_EQ(range->get_d_type(), 1);
@@ -67,7 +67,7 @@ TEST_F(TestRange, test_cops_range1) {
   EXPECT_EQ(range->get_delta(), 4);
 }
 
-TEST_F(TestRange, test_cops_range2) {
+TEST_F(TestRange, test_ops_range2) {
   auto range = std::make_shared<Range>();
   range->Init(1, 1, 1, 1);
   EXPECT_EQ(range->get_d_type(), 1);

@@ -29,7 +29,7 @@ class TestPower : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestPower, test_cops_power) {
+TEST_F(TestPower, test_ops_power) {
   auto power = std::make_shared<Pow>();
   // power->Init();
   auto tensor_x = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{1, 3, 4, 5});

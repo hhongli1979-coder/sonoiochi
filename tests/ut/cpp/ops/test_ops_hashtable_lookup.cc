@@ -32,7 +32,7 @@ class TestHashtableLookup : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestHashtableLookup, test_cops_hashtable_lookup1) {
+TEST_F(TestHashtableLookup, test_ops_hashtable_lookup1) {
   auto hashtable_lookup = std::make_shared<HashtableLookup>();
   hashtable_lookup->Init();
   auto inputs0 = TensorConstructUtils::CreateOnesTensor(kNumberTypeInt32, std::vector<int64_t>{4, 3});

@@ -32,7 +32,7 @@ class TestOneHot : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestOneHot, test_cops_one_hot1) {
+TEST_F(TestOneHot, test_ops_one_hot1) {
   auto one_hot = std::make_shared<OneHot>();
   one_hot->Init(-1);
   EXPECT_EQ(one_hot->get_axis(), -1);

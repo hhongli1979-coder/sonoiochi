@@ -29,7 +29,7 @@ class TestMfcc : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestMfcc, test_cops_mfcc) {
+TEST_F(TestMfcc, test_ops_mfcc) {
   auto mfcc = std::make_shared<Mfcc>();
   mfcc->Init(0, 0, 0, 0);
   mfcc->set_dct_coeff_num(4);

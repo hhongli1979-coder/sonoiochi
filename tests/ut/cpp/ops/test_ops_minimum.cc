@@ -31,7 +31,7 @@ class TestMinimum : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestMinimum, test_cops_minimum1) {
+TEST_F(TestMinimum, test_ops_minimum1) {
   auto minimum = std::make_shared<Minimum>();
   auto tensor_x1 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat16, std::vector<int64_t>{2, 3, 4, 5});
   auto tensor_x2 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat16, std::vector<int64_t>{4, 5});

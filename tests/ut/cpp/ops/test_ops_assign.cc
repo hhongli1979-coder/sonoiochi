@@ -32,7 +32,7 @@ class TestAssign : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestAssign, test_cops_assign1) {
+TEST_F(TestAssign, test_ops_assign1) {
   auto assign = std::make_shared<Assign>();
   assign->Init();
   auto y = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{1});

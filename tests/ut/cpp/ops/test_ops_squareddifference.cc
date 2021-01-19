@@ -29,7 +29,7 @@ class TestSquaredDifference : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestSquaredDifference, test_cops_squareddifference) {
+TEST_F(TestSquaredDifference, test_ops_squareddifference) {
   auto squareddifference = std::make_shared<SquaredDifference>();
   squareddifference->Init();
   auto tensor_x = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{1, 3});

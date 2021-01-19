@@ -29,7 +29,7 @@ class TestLog : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestLog, test_cops_log) {
+TEST_F(TestLog, test_ops_log) {
   auto log = std::make_shared<Log>();
   // log->Init();
   auto tensor_x = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{1, 3});

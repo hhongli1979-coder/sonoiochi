@@ -32,7 +32,7 @@ class TestRank : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestRank, test_cops_rank1) {
+TEST_F(TestRank, test_ops_rank1) {
   auto rank = std::make_shared<Rank>();
   rank->Init();
   auto x = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{2, 2});

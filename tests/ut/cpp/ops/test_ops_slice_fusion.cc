@@ -32,7 +32,7 @@ class TestSliceFusion : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestSliceFusion, test_cops_slice_fusion1) {
+TEST_F(TestSliceFusion, test_ops_slice_fusion1) {
   auto slice_fusion = std::make_shared<SliceFusion>();
   slice_fusion->Init(std::vector<int64_t>{1});
   EXPECT_EQ(slice_fusion->get_axes(), std::vector<int64_t>{1});

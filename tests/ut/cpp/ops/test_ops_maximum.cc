@@ -29,7 +29,7 @@ class TestMaximum : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestMaximum, test_cops_maximum) {
+TEST_F(TestMaximum, test_ops_maximum) {
   auto maximum = std::make_shared<Maximum>();
   maximum->Init();
   auto tensor_x = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{1, 3});

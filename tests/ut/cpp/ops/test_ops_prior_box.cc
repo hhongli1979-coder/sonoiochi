@@ -32,7 +32,7 @@ class TestPriorBox : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestPriorBox, test_cops_prior_box1) {
+TEST_F(TestPriorBox, test_ops_prior_box1) {
   auto prior_box = std::make_shared<PriorBox>();
   prior_box->Init({1}, {2}, {0.1}, {0.1}, 1, 1, 0.1, 0.1, false, false, 0.1);
   EXPECT_EQ(prior_box->get_min_sizes(), std::vector<int64_t>{1});

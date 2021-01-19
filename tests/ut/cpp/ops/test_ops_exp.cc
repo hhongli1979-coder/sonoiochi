@@ -31,7 +31,7 @@ class TestExp : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestExp, test_cops_exp1) {
+TEST_F(TestExp, test_ops_exp1) {
   auto exp = std::make_shared<Exp>();
   auto tensor_x = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat16, std::vector<int64_t>{2, 3, 4, 5});
   MS_EXCEPTION_IF_NULL(tensor_x);

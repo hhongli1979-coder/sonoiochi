@@ -32,7 +32,7 @@ class TestMatrixDiag : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestMatrixDiag, test_cops_matrix_diag1) {
+TEST_F(TestMatrixDiag, test_ops_matrix_diag1) {
   auto matrix_diag = std::make_shared<MatrixDiag>();
   auto input0 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{2});
   auto input1 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{3, 2, 2});

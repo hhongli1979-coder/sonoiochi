@@ -31,7 +31,7 @@ class TestGelu : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestGelu, test_cops_gelu1) {
+TEST_F(TestGelu, test_ops_gelu1) {
   auto gelu = std::make_shared<Gelu>();
   auto input1 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat16, std::vector<int64_t>{1, 2});
   MS_EXCEPTION_IF_NULL(input1);
@@ -56,7 +56,7 @@ TEST_F(TestGelu, test_cops_gelu1) {
   EXPECT_EQ(shape_vec[0], 1);
 }
 
-TEST_F(TestGelu, test_cops_gelu2) {
+TEST_F(TestGelu, test_ops_gelu2) {
   auto gelu = std::make_shared<Gelu>();
   auto input1 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{1, 2});
   MS_EXCEPTION_IF_NULL(input1);

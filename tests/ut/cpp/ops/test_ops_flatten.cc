@@ -29,7 +29,7 @@ class TestFlatten : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestFlatten, test_cops_flatten) {
+TEST_F(TestFlatten, test_ops_flatten) {
   auto flatten = std::make_shared<Flatten>();
   flatten->Init();
   auto tensor_x = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{1, 2, 3, 4});

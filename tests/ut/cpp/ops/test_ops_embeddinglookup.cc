@@ -31,7 +31,7 @@ class TestEmbeddingLookup : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestEmbeddingLookup, test_cops_embedding_lookup1) {
+TEST_F(TestEmbeddingLookup, test_ops_embedding_lookup1) {
   auto embedding_lookup = std::make_shared<EmbeddingLookup>();
   embedding_lookup->Init(true);
   auto tensor_param = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{5, 3});

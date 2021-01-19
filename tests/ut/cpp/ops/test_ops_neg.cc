@@ -31,7 +31,7 @@ class TestNeg : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestNeg, test_cops_neg1) {
+TEST_F(TestNeg, test_ops_neg1) {
   auto neg = std::make_shared<Neg>();
   auto tensor_x = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{2, 3, 4, 5});
   MS_EXCEPTION_IF_NULL(tensor_x);

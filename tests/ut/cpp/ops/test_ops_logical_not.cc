@@ -45,7 +45,7 @@ class TestLogicalNot : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestLogicalNot, test_cops_logical_not1) {
+TEST_F(TestLogicalNot, test_ops_logical_not1) {
   auto logical_not = std::make_shared<LogicalNot>();
   logical_not->Init();
   auto tensor = std::make_shared<tensor::Tensor>(kNumberTypeBool, std::vector<int64_t>{3});

@@ -32,7 +32,7 @@ class TestCustomPredict : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestCustomPredict, test_cops_custom_predict1) {
+TEST_F(TestCustomPredict, test_ops_custom_predict1) {
   auto custom_predict = std::make_shared<CustomPredict>();
   custom_predict->Init(5, 0.1);
   EXPECT_EQ(custom_predict->get_output_num(), 5);

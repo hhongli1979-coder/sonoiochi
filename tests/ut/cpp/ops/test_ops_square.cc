@@ -31,7 +31,7 @@ class TestSquare : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestSquare, test_cops_square1) {
+TEST_F(TestSquare, test_ops_square1) {
   auto square = std::make_shared<Square>();
   square->Init();
   auto input0 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{3});

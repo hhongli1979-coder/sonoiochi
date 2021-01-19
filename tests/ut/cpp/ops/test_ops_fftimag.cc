@@ -29,7 +29,7 @@ class TestFftImag : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestFftImag, test_cops_fftimag) {
+TEST_F(TestFftImag, test_ops_fftimag) {
   auto fftimag = std::make_shared<FftImag>();
   fftimag->Init();
   auto tensor_x = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{1, 3, 4});

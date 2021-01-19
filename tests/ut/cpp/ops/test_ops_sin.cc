@@ -29,7 +29,7 @@ class TestSin : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestSin, test_cops_sin) {
+TEST_F(TestSin, test_ops_sin) {
   auto sin = std::make_shared<Sin>();
   sin->Init();
   auto tensor_x = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{1, 4});

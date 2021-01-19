@@ -31,7 +31,7 @@ class TestArgMax : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestArgMax, test_cops_argmax1) {
+TEST_F(TestArgMax, test_ops_argmax1) {
   auto argmax = std::make_shared<ArgMax>();
   argmax->Init(true, 2);
   auto tensor_x = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{2, 3, 4, 5});
@@ -60,7 +60,7 @@ TEST_F(TestArgMax, test_cops_argmax1) {
   EXPECT_EQ(shape_vec[3], 5);
 }
 
-TEST_F(TestArgMax, test_cops_argmax2) {
+TEST_F(TestArgMax, test_ops_argmax2) {
   auto argmax = std::make_shared<ArgMax>();
   argmax->Init(false, 1);
   auto tensor_x = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat16, std::vector<int64_t>{2, 3, 4});

@@ -32,7 +32,7 @@ class TestWhere : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestWhere, test_cops_where1) {
+TEST_F(TestWhere, test_ops_where1) {
   auto where = std::make_shared<Where>();
   where->Init();
   auto inputs0 = TensorConstructUtils::CreateOnesTensor(kNumberTypeInt64, std::vector<int64_t>{2, 3});
@@ -61,7 +61,7 @@ TEST_F(TestWhere, test_cops_where1) {
   EXPECT_EQ(data_type->type_id(), kNumberTypeInt64);
 }
 
-TEST_F(TestWhere, test_cops_where2) {
+TEST_F(TestWhere, test_ops_where2) {
   auto where = std::make_shared<Where>();
   where->Init();
   auto inputs0 = TensorConstructUtils::CreateOnesTensor(kNumberTypeInt64, std::vector<int64_t>{1});

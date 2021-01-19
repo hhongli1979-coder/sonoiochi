@@ -32,7 +32,7 @@ class TestNonMaxSuppression : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestNonMaxSuppression, test_cops_non_max_suppression1) {
+TEST_F(TestNonMaxSuppression, test_ops_non_max_suppression1) {
   auto non_max_suppression = std::make_shared<NonMaxSuppression>();
   non_max_suppression->Init();
   EXPECT_EQ(non_max_suppression->get_center_point_box(), 0);

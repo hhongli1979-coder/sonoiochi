@@ -31,7 +31,7 @@ class TestDepthToSpace : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestDepthToSpace, test_cops_depth_to_space1) {
+TEST_F(TestDepthToSpace, test_ops_depth_to_space1) {
   auto depth_to_space = std::make_shared<DepthToSpace>();
   depth_to_space->Init(2, NCHW);
   auto tensor_x = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{3, 12, 4, 5});

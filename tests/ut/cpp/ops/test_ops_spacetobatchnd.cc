@@ -31,7 +31,7 @@ class TestSpaceToBatchND : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestSpaceToBatchND, test_cops_spacetobatchnd) {
+TEST_F(TestSpaceToBatchND, test_ops_spacetobatchnd) {
   auto spacetobatchnd = std::make_shared<SpaceToBatchND>();
   spacetobatchnd->Init({2, 2}, {{0, 0}, {0, 0}});
   spacetobatchnd->set_block_shape({2, 2});

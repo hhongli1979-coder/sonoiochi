@@ -31,7 +31,7 @@ class TestLocalResponseNormalization : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestLocalResponseNormalization, test_cops_local_response_norm1) {
+TEST_F(TestLocalResponseNormalization, test_ops_local_response_norm1) {
   auto local_response_norm = std::make_shared<LocalResponseNormalization>();
   auto tensor_x = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat16, std::vector<int64_t>{2, 3, 4, 5});
   MS_EXCEPTION_IF_NULL(tensor_x);

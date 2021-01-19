@@ -31,7 +31,7 @@ class TestMatMul : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestMatMul, test_cops_matmul1) {
+TEST_F(TestMatMul, test_ops_matmul1) {
   auto matmul = std::make_shared<MatMul>();
   matmul->Init();
   EXPECT_EQ(matmul->get_transpose_a(), false);
@@ -64,7 +64,7 @@ TEST_F(TestMatMul, test_cops_matmul1) {
   EXPECT_EQ(matmul->get_transpose_b(), false);
 }
 
-TEST_F(TestMatMul, test_cops_matmul2) {
+TEST_F(TestMatMul, test_ops_matmul2) {
   auto matmul = std::make_shared<MatMul>();
   matmul->Init(true, false);
   EXPECT_EQ(matmul->get_transpose_a(), true);
@@ -97,7 +97,7 @@ TEST_F(TestMatMul, test_cops_matmul2) {
   EXPECT_EQ(matmul->get_transpose_b(), false);
 }
 
-TEST_F(TestMatMul, test_cops_matmul3) {
+TEST_F(TestMatMul, test_ops_matmul3) {
   auto matmul = std::make_shared<MatMul>();
   matmul->Init(false, true);
   EXPECT_EQ(matmul->get_transpose_a(), false);

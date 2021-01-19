@@ -31,7 +31,7 @@ class TestL2Normalize : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestL2Normalize, test_cops_l2_normalize1) {
+TEST_F(TestL2Normalize, test_ops_l2_normalize1) {
   auto l2_normalize = std::make_shared<L2Normalize>();
   l2_normalize->Init(std::vector<int64_t>{0, 1, 2});
   auto tensor_x = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{2, 3, 4, 5});

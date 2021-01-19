@@ -32,7 +32,7 @@ class TestRound : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestRound, test_cops_round1) {
+TEST_F(TestRound, test_ops_round1) {
   auto round = std::make_shared<Round>();
   auto input0 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{5});
   MS_EXCEPTION_IF_NULL(input0);

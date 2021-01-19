@@ -31,7 +31,7 @@ class TestRealDiv : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestRealDiv, test_cops_realdiv1) {
+TEST_F(TestRealDiv, test_ops_realdiv1) {
   auto realdiv = std::make_shared<RealDiv>();
   auto tensor_x1 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{2, 3, 4, 5});
   auto tensor_x2 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{2, 3, 4, 5});

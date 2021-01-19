@@ -31,7 +31,7 @@ class TestPoolingGrad : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestPoolingGrad, test_cops_pooling_grad1) {
+TEST_F(TestPoolingGrad, test_ops_pooling_grad1) {
   auto pooling_grad = std::make_shared<PoolingGrad>();
   pooling_grad->Init(MAX_POOLING, std::vector<int64_t>{1, 1}, std::vector<int64_t>{1, 1}, VALID,
                      std::vector<int64_t>{1, 1, 1, 1}, FLOOR, NCHW, false);

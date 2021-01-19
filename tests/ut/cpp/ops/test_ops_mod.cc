@@ -32,7 +32,7 @@ class TestMod : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestMod, test_cops_mod1) {
+TEST_F(TestMod, test_ops_mod1) {
   auto mod = std::make_shared<Mod>();
   mod->Init();
   auto input0 = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{1});
