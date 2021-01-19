@@ -337,11 +337,12 @@ std::tuple<FuncGraphPtr, AnfNodePtrList, AnfNodePtrList> MixedNodesTransToGraph(
   }
 
   // Inline origin graphkernel
-  auto cnodes = fg->GetOrderedCnodes();
-  for (const auto &n : cnodes) {
-    if (!AnfAlgo::IsGraphKernel(n)) {
+  auto cnodes = TopoSort(fg->get_return());
+  for (const auto &nod : cnodes) {
+    if (!AnfAlgo::IsGraphKernel(nod)) {
       continue;
     }
+    auto n = nod->cast<CNodePtr>();
     auto graph_kernel_g = GetValueNode<FuncGraphPtr>(n->input(0));
     AnfNodePtrList ins;
     ins.insert(ins.end(), n->inputs().begin() + 1, n->inputs().end());
@@ -702,8 +703,15 @@ FuncGraphPtr JsonDescToAnf(const std::string &json_desc, const std::vector<AnfNo
 
 std::unordered_set<PrimitivePtr> GetExpandOps() {
   std::unordered_set<PrimitivePtr> expand_ops = {
+    prim::kPrimSquare,
+    prim::kPrimGeluGrad,
 #if ENABLE_D
     prim::kPrimLayerNorm,
+    prim::kPrimTile,
+    prim::kPrimSqrtGrad,
+    prim::kPrimClipByNormNoDivSum,
+    prim::kPrimAdamApplyOneWithDecay,
+    prim::kPrimAdamApplyOne,
 #elif ENABLE_GPU
     prim::kPrimBiasAdd,
     prim::kPrimBiasAddGrad,

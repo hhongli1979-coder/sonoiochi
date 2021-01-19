@@ -286,14 +286,35 @@ bool RepalceOutputByParameter(const FuncGraphPtr &func_graph) {
   return changed;
 }
 
+bool HasDataUserInGraphKernel(const AnfNodeIndexSet &users, const FuncGraphManagerPtr &mng) {
+  MS_EXCEPTION_IF_NULL(mng);
+  for (auto user : users) {
+    if (IsPrimitiveCNode(user.first, prim::kPrimReturn)) continue;
+    if ((IsPrimitiveCNode(user.first, prim::kPrimDepend) && user.second == kDependAttachNodeIndex) ||
+        IsPrimitiveCNode(user.first, prim::kPrimControlDepend)) {
+      continue;
+    }
+    if ((IsPrimitiveCNode(user.first, prim::kPrimMakeTuple) || IsPrimitiveCNode(user.first, prim::kPrimTupleGetItem) ||
+         IsPrimitiveCNode(user.first, prim::kPrimDepend)) &&
+        !HasDataUserInGraphKernel(mng->node_users()[user.first], mng)) {
+      continue;
+    }
+    return true;
+  }
+  return false;
+}
+
 bool ReplaceAssignByInplaceAssignInGraphkernel(const FuncGraphPtr &func_graph) {
   auto mng = func_graph->manager();
   MS_EXCEPTION_IF_NULL(mng);
   auto todos = TopoSort(func_graph->get_return());
-  std::reverse(todos.begin(), todos.end());
   bool changed = false;
   for (const auto &n : todos) {
     if (!AnfAlgo::CheckPrimitiveType(n, prim::kPrimAssign)) continue;
+
+    // Exclude fake_out is used, this should removed after enabling auto monadization
+    if (HasDataUserInGraphKernel(mng->node_users()[n], mng)) continue;
+
     changed = true;
     auto cnode = n->cast<CNodePtr>();
 
