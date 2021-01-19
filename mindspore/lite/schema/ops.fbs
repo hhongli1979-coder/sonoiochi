@@ -84,9 +84,6 @@ table ArgMinFusion {
     out_max_value: bool;
 }
 
-table Asin {
-}
-
 table Assert {
     summarize: long;
 }
@@ -95,9 +92,6 @@ table Assign {
 }
 
 table AssignAdd {
-}
-
-table Atan {
 }
 
 table AudioSpectrogram {
@@ -423,9 +417,6 @@ table LogicalNot {
 table LogicalOr {
 }
 
-table LogicalXor {
-}
-
 table LpNormalization {
     axis: long;
     p: long;
@@ -673,9 +664,6 @@ table ScaleFusion {
 table ScatterNd {
 }
 
-table Select {
-}
-
 table SGD {
     nesterov: bool;
     dampening: float;
@@ -780,9 +768,6 @@ table SubGrad {
 }
 
 table Switch {
-}
-
-table Tan {
 }
 
 table TensorListFromTensor {

@@ -83,9 +83,6 @@ OP_ATTR(keep_dims, bool)
 OP_ATTR(out_max_value, bool)
 OP_SCHEMA_DEF_END(ArgMinFusion)
 
-OP_SCHEMA_DEF(Asin)
-OP_SCHEMA_DEF_END(Asin)
-
 OP_SCHEMA_DEF(Assert)
 OP_ATTR(summarize, long)
 OP_SCHEMA_DEF_END(Assert)
@@ -95,9 +92,6 @@ OP_SCHEMA_DEF_END(Assign)
 
 OP_SCHEMA_DEF(AssignAdd)
 OP_SCHEMA_DEF_END(AssignAdd)
-
-OP_SCHEMA_DEF(Atan)
-OP_SCHEMA_DEF_END(Atan)
 
 OP_SCHEMA_DEF(AudioSpectrogram)
 OP_ATTR(window_size, long)
@@ -438,9 +432,6 @@ OP_SCHEMA_DEF_END(LogicalNot)
 OP_SCHEMA_DEF(LogicalOr)
 OP_SCHEMA_DEF_END(LogicalOr)
 
-OP_SCHEMA_DEF(LogicalXor)
-OP_SCHEMA_DEF_END(LogicalXor)
-
 OP_SCHEMA_DEF(LpNormalization)
 OP_ATTR(axis, long)
 OP_ATTR(p, long)
@@ -688,9 +679,6 @@ OP_SCHEMA_DEF_END(ScaleFusion)
 OP_SCHEMA_DEF(ScatterNd)
 OP_SCHEMA_DEF_END(ScatterNd)
 
-OP_SCHEMA_DEF(Select)
-OP_SCHEMA_DEF_END(Select)
-
 OP_SCHEMA_DEF(SGD)
 OP_ATTR(nesterov, bool)
 OP_ATTR(dampening, float)
@@ -796,9 +784,6 @@ OP_SCHEMA_DEF_END(SubGrad)
 
 OP_SCHEMA_DEF(Switch)
 OP_SCHEMA_DEF_END(Switch)
-
-OP_SCHEMA_DEF(Tan)
-OP_SCHEMA_DEF_END(Tan)
 
 OP_SCHEMA_DEF(TensorListFromTensor)
 OP_ATTR(element_dtype, long)

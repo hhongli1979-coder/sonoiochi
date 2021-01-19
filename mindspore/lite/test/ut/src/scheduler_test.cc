@@ -63,7 +63,7 @@ TEST_F(SchedulerTest, TestConstructSubGraphsTwoBranch) {
   cons1->outputIndex = {4};
   cons1->primitive = std::make_unique<mindspore::schema::PrimitiveT>();
   cons1->primitive->value.type = mindspore::schema::PrimitiveType_Cos;
-  auto cons1_primitive = new mindspore::schema::AsinT;
+  auto cons1_primitive = new mindspore::schema::CosT;
   cons1->primitive->value.value = cons1_primitive;
   cons1->name = "cpu1";
 
@@ -81,7 +81,7 @@ TEST_F(SchedulerTest, TestConstructSubGraphsTwoBranch) {
   cons2->outputIndex = {6};
   cons2->primitive = std::make_unique<mindspore::schema::PrimitiveT>();
   cons2->primitive->value.type = mindspore::schema::PrimitiveType_Cos;
-  auto cons2_primitive = new mindspore::schema::AsinT;
+  auto cons2_primitive = new mindspore::schema::CosT;
   cons2->primitive->value.value = cons2_primitive;
   cons2->name = "cpu2";
 
@@ -215,7 +215,7 @@ TEST_F(SchedulerTest, TestConstructSubGraphsThreeBranch) {
   cons1->outputIndex = {6};
   cons1->primitive = std::make_unique<mindspore::schema::PrimitiveT>();
   cons1->primitive->value.type = mindspore::schema::PrimitiveType_Cos;
-  auto cons1_primitive = new mindspore::schema::AsinT;
+  auto cons1_primitive = new mindspore::schema::CosT;
   cons1->primitive->value.value = cons1_primitive;
   cons1->name = "cpu1";
 
@@ -242,7 +242,7 @@ TEST_F(SchedulerTest, TestConstructSubGraphsThreeBranch) {
   cons2->outputIndex = {9};
   cons2->primitive = std::make_unique<mindspore::schema::PrimitiveT>();
   cons2->primitive->value.type = mindspore::schema::PrimitiveType_Cos;
-  auto cons2_primitive = new mindspore::schema::AsinT;
+  auto cons2_primitive = new mindspore::schema::CosT;
   cons2->primitive->value.value = cons2_primitive;
   cons2->name = "cpu2";
 
