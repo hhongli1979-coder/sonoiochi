@@ -142,7 +142,8 @@ class FlattenConcat(nn.Cell):
         res = self.concat(output)
         return F.reshape(res, (batch_size, self.num_retinanet_boxes, -1))
 
-def ClassificationModel(in_channel, num_anchors, kernel_size=3, stride=1,pad_mod='same', num_classes=81, feature_size=256):
+def ClassificationModel(in_channel, num_anchors, kernel_size=3, 
+                        stride=1, pad_mod='same', num_classes=81, feature_size=256):
     conv1 = nn.Conv2d(in_channel, feature_size, kernel_size=3, pad_mode='same')
     conv2 = nn.Conv2d(feature_size, feature_size, kernel_size=3, pad_mode='same')
     conv3 = nn.Conv2d(feature_size, feature_size, kernel_size=3, pad_mode='same')
@@ -311,18 +312,6 @@ class TrainingWrapper(nn.Cell):
             grads = self.grad_reducer(grads)
         return F.depend(loss, self.optimizer(grads))
 
-    def construct(self, *args):
-        weights = self.weights
-        loss = self.network(*args)
-        sens = P.Fill()(P.DType()(loss), P.Shape()(loss), self.sens)
-        grads = self.grad(self.network, weights)(*args, sens)
-        if self.reducer_flag:
-            # apply grad reducer on grads
-            grads = self.grad_reducer(grads)
-        return F.depend(loss, self.optimizer(grads))
-
-
-
 class resnet(nn.Cell):
     """
     ResNet architecture.
@@ -488,5 +477,4 @@ class retinanet50(nn.Cell):
         P7 = self.P7_2(P7)
         multi_feature = (P3, P4, P5, P6, P7)
         pred_loc, pred_label = self.multi_box(multi_feature)
-
         return pred_loc, pred_label
