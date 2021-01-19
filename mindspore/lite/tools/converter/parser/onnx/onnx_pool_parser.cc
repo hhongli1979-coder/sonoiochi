@@ -140,7 +140,6 @@ mindspore::PrimitiveC *OnnxMaxPoolParser::Parse(const onnx::GraphProto &onnx_gra
         pads.push_back(onnx_node_attr.ints(2));
         pads.push_back(onnx_node_attr.ints(1));
         pads.push_back(onnx_node_attr.ints(3));
-        primitive_c->set_pad(pads);
       }
     }
     if (attribute_name == "ceil_mode") {
@@ -157,17 +156,18 @@ mindspore::PrimitiveC *OnnxMaxPoolParser::Parse(const onnx::GraphProto &onnx_gra
   }
   primitive_c->set_round_mode(roundMode);
 
+  if (pads.empty()) {
+    pads = {0, 0, 0, 0};
+  }
+  primitive_c->set_pad(pads);
+
   if (strides.empty()) {
     strides.push_back(1);
     strides.push_back(1);
   }
   primitive_c->set_strides(strides);
 
-  if (onnx_node.op_type() == "GlobalMaxPool") {
-    primitive_c->set_global(true);
-  } else {
-    primitive_c->set_global(false);
-  }
+  primitive_c->set_global(onnx_node.op_type() == "GlobalMaxPool");
 
   return primitive_c;
 }
