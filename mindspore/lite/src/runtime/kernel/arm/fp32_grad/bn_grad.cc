@@ -87,7 +87,7 @@ int BNGradCPUKernel::Execute(int task_id) {
   float *dscale = reinterpret_cast<float *>(output_scale->MutableData());
 
   int total = spatial * batch;
-  int stride = UP_DIV(total, thread_num_);
+  int stride = UP_DIV(total, thread_num);
   int count = MSMIN(stride, total - stride * task_id);
   switch (stage) {
     case 0: {
@@ -95,18 +95,22 @@ int BNGradCPUKernel::Execute(int task_id) {
         switch (job) {
           case 0:
             var2Invar(save_var, input_var->ElementsNum(), bn_param->epsilon_);
+            std::cout << "var2Invar\n";
             break;
           case 1:
             std::fill(workspace_temp, workspace_temp + ws_size_, 0.f);
+            std::cout << "workspace\n";
             break;
           case 2:
             std::fill(dbias, dbias + channels, 0.f);
+            std::cout << "dbias\n";
             break;
           case 3:
             std::fill(dscale, dscale + channels, 0.f);
+            std::cout << "dscale\n";
             break;
         }
-        if (thread_num_ == 1) {
+        if (thread_num == 1) {
           backwardAll(x, yt, save_mean, save_var, scale, total, channels, dxhat_sum, dxhathat_sum, dbias, dscale, dx);
           //      print_vector("dbias", dbias, 5);
         }
@@ -117,12 +121,14 @@ int BNGradCPUKernel::Execute(int task_id) {
       float *dbias_used = (task_id == 0) ? dbias : dbias_tmp + (task_id - 1) * channels;
       float *dscale_used = (task_id == 0) ? dscale : dscale_tmp + (task_id - 1) * channels;
 
-      backwardP1(x + task_id * stride, yt + task_id * stride, save_mean, save_var, scale, count, channels,
+      backwardP1(x + task_id * stride*channels, yt + task_id * stride*channels, save_mean, save_var, scale, count, channels,
                  dxhat_sum + task_id * channels, dxhathat_sum + task_id * channels, dbias_used, dscale_used);
+      assert(false);
       //     print_vector("dbiast", dbias_used,5);
       break;
     }
     case 2: {
+      assert(false);
       for (int job = task_id; job < 4; job += thread_num) {
         switch (job) {
           case 0:
@@ -142,8 +148,9 @@ int BNGradCPUKernel::Execute(int task_id) {
       break;
     }
     case 3: {
-      backwardP2(x + task_id * stride, yt + task_id * stride, save_mean, save_var, scale, count, channels, dxhat_sum,
-                 dxhathat_sum, dx + task_id * stride);
+      assert(false);
+      backwardP2(x + task_id * stride * channels, yt + task_id * stride *channels, save_mean, save_var, scale, count, channels, dxhat_sum,
+                 dxhathat_sum, dx + task_id * stride*channels);
 
       break;
     }
