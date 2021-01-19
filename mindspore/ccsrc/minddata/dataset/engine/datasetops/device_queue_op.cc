@@ -134,7 +134,7 @@ Status DeviceQueueOp::operator()() {
 Status DeviceQueueOp::SendDataToAscend() {
   MS_LOG(INFO) << "Device queue, sending data to Ascend.";
   int64_t send_batch = 0;
-  double batch_start_time, end_time;
+  uint64_t batch_start_time, end_time;
   int32_t batch_cost, tdt_cost;
   int32_t connector_size = 0;
   int32_t connector_capacity;
@@ -182,15 +182,15 @@ Status DeviceQueueOp::SendDataToAscend() {
         if (isProfilingEnable) {
           end_time = ProfilingTime::GetCurMilliSecond();
           // record push tdt time
-          profiling_node->Record(TIME, TDT_PUSH_TIME, send_batch + 1, tdt_cost);
+          profiling_node->Record(TIME, TDT_PUSH_TIME, send_batch + 1, tdt_cost, end_time);
           batch_cost = (int32_t)(end_time - batch_start_time);
           // record batch time
-          profiling_node->Record(TIME, BATCH_TIME, send_batch + 1, batch_cost);
+          profiling_node->Record(TIME, BATCH_TIME, send_batch + 1, batch_cost, end_time);
           // record pipeline time
-          profiling_node->Record(TIME, PIPELINE_TIME, send_batch + 1, batch_cost - tdt_cost);
+          profiling_node->Record(TIME, PIPELINE_TIME, send_batch + 1, batch_cost - tdt_cost, end_time);
           batch_start_time = end_time;
           // record connector depth
-          profiling_node->Record(CONNECTOR_DEPTH, connector_capacity, send_batch + 1, connector_size);
+          profiling_node->Record(CONNECTOR_DEPTH, connector_capacity, send_batch + 1, connector_size, end_time);
         }
         send_batch++;
 
@@ -273,9 +273,11 @@ Status DeviceQueueOp::LaunchParallelCopyThread() {
   receive_queues_.Init(num_workers_, queue_capacity_);
   RETURN_IF_NOT_OK(receive_queues_.Register(tree_->AllTasks()));
   RETURN_IF_NOT_OK(
-    tree_->LaunchWorkers(num_workers_, std::bind(&DeviceQueueOp::WorkerEntry, this, std::placeholders::_1)));
+    tree_->LaunchWorkers(num_workers_, std::bind(&DeviceQueueOp::WorkerEntry, this, std::placeholders::_1),
+                         "", id()));
   RETURN_IF_NOT_OK(
-    tree_->AllTasks()->CreateAsyncTask("Push data to GPU queue", std::bind(&DeviceQueueOp::PushDataToGPU, this)));
+    tree_->AllTasks()->CreateAsyncTask("Push data to GPU queue", std::bind(&DeviceQueueOp::PushDataToGPU, this),
+                                       nullptr, id()));
 
   return Status::OK();
 }
@@ -285,8 +287,8 @@ Status DeviceQueueOp::PushDataToGPU() {
   // and will overload in distribute scenario, so don't remove this line
   cudaSetDevice(rank_id_);
   TaskManager::FindMe()->Post();
-  double batch_start_time = 0.0;
-  double end_time = 0.0;
+  uint64_t batch_start_time = 0.0;
+  uint64_t end_time = 0.0;
   int32_t batch_cost = 0;
   int32_t push_cost = 0;
   int32_t connector_size = 0;
@@ -345,15 +347,15 @@ Status DeviceQueueOp::PushDataToGPU() {
     if (isProfilingEnable) {
       end_time = ProfilingTime::GetCurMilliSecond();
       // record push data time
-      profiling_node->Record(TIME, TDT_PUSH_TIME, send_batch, push_cost);
+      profiling_node->Record(TIME, TDT_PUSH_TIME, send_batch, push_cost, end_time);
       batch_cost = (int32_t)(end_time - batch_start_time);
       // record batch time
-      profiling_node->Record(TIME, BATCH_TIME, send_batch, batch_cost);
+      profiling_node->Record(TIME, BATCH_TIME, send_batch, batch_cost, end_time);
       // record pipeline time
-      profiling_node->Record(TIME, PIPELINE_TIME, send_batch, batch_cost - push_cost);
+      profiling_node->Record(TIME, PIPELINE_TIME, send_batch, batch_cost - push_cost, end_time);
       batch_start_time = end_time;
       // record connector depth
-      profiling_node->Record(CONNECTOR_DEPTH, connector_capacity, send_batch, connector_size);
+      profiling_node->Record(CONNECTOR_DEPTH, connector_capacity, send_batch, connector_size, end_time);
       connector_size = gpu_item_connector_->size();
       connector_capacity = gpu_item_connector_->capacity();
     }
