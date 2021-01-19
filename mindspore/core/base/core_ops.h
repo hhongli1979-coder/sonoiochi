@@ -205,6 +205,8 @@ inline const PrimitivePtr kPrimFusedAdamWeightDecay = std::make_shared<Primitive
 inline const PrimitivePtr kPrimSGD = std::make_shared<Primitive>("SGD");
 inline const PrimitivePtr kPrimClipByNormNoDivSum = std::make_shared<Primitive>("ClipByNormNoDivSum");
 inline const PrimitivePtr kPrimTensorMove = std::make_shared<Primitive>("TensorMove");
+inline const PrimitivePtr kPrimAdamApplyOneWithDecay = std::make_shared<Primitive>("AdamApplyOneWithDecay");
+inline const PrimitivePtr kPrimAdamApplyOne = std::make_shared<Primitive>("AdamApplyOne");
 
 // Comm ops
 inline const PrimitivePtr kPrimMirror = std::make_shared<Primitive>("_MirrorOperator");
