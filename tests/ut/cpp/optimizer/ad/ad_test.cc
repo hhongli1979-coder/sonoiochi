@@ -40,13 +40,13 @@ class TestAD : public UT::Common {
   pipeline::ResourceBasePtr resourcePtr = std::make_shared<pipeline::ResourceBase>();
 
  protected:
-  void AssertExpect(const std::string& testCase) {
+  void AssertExpect(const std::string &testCase) {
     FuncGraphPtr g = getPyFun(testCase);
     FuncGraphPtr dg = Grad(g, resourcePtr);
     AssertExpect(testCase, dg);
   }
 
-  void AssertExpect(const std::string& testCase, const FuncGraphPtr& dg) { ASSERT_TRUE(dg != nullptr); }
+  void AssertExpect(const std::string &testCase, const FuncGraphPtr &dg) { ASSERT_TRUE(dg != nullptr); }
 };
 
 TEST_F(TestAD, test_null) { AssertExpect("test_null"); }

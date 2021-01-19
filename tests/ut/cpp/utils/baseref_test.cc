@@ -46,9 +46,9 @@ TEST_F(TestBaseRef, TestScalar) {
   ASSERT_EQ(a == c, true);
 }
 
-void func(const BaseRef& sexp) {
+void func(const BaseRef &sexp) {
   if (isa<VectorRef>(sexp)) {
-    const VectorRef& a = cast<VectorRef>(sexp);
+    const VectorRef &a = cast<VectorRef>(sexp);
     for (size_t i = 0; i < a.size(); i++) {
       BaseRef v = a[i];
       MS_LOG(INFO) << "for is i:" << i << ", " << v.ToString() << "\n";

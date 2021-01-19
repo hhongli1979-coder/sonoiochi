@@ -22,9 +22,9 @@
 #include "utils/log_adapter.h"
 
 using namespace mindspore::dataset;
-using mindspore::MsLogLevel::INFO;
-using mindspore::ExceptionType::NoExceptionType;
 using mindspore::LogStream;
+using mindspore::ExceptionType::NoExceptionType;
+using mindspore::MsLogLevel::INFO;
 
 class MindDataTestRgbaToBgrOp : public UT::CVOP::CVOpCommon {
  protected:
@@ -41,7 +41,7 @@ TEST_F(MindDataTestRgbaToBgrOp, TestOp1) {
   cv::Mat rgba_image;
   // First create the image with alpha channel
   cv::cvtColor(raw_cv_image_, rgba_image, cv::COLOR_BGR2RGBA);
-  std::vector<cv::Mat>channels(4);
+  std::vector<cv::Mat> channels(4);
   cv::split(rgba_image, channels);
   channels[3] = cv::Mat::zeros(rgba_image.rows, rgba_image.cols, CV_8UC1);
   cv::merge(channels, rgba_image);
@@ -59,4 +59,3 @@ TEST_F(MindDataTestRgbaToBgrOp, TestOp1) {
   EXPECT_EQ(actual, input_tensor_->shape()[0] * input_tensor_->shape()[1] * 3);
   EXPECT_EQ(s, Status::OK());
 }
-

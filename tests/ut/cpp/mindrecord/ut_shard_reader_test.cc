@@ -167,7 +167,7 @@ TEST_F(TestShardReader, TestShardReaderColumnNotInIndex) {
   std::string file_name = "./imagenet.shard01";
   auto column_list = std::vector<std::string>{"label"};
   ShardReader dataset;
-  MSRStatus ret = dataset.Open({file_name}, true,  4, column_list);
+  MSRStatus ret = dataset.Open({file_name}, true, 4, column_list);
   ASSERT_EQ(ret, SUCCESS);
   dataset.Launch();
 
@@ -196,7 +196,7 @@ TEST_F(TestShardReader, TestShardVersion) {
   MS_LOG(INFO) << FormatInfo("Test shard version");
   std::string file_name = "./imagenet.shard01";
   ShardReader dataset;
-  MSRStatus ret = dataset.Open({file_name}, true,  4);
+  MSRStatus ret = dataset.Open({file_name}, true, 4);
   ASSERT_EQ(ret, SUCCESS);
   dataset.Launch();
 
@@ -219,7 +219,7 @@ TEST_F(TestShardReader, TestShardReaderDir) {
   auto column_list = std::vector<std::string>{"file_name"};
 
   ShardReader dataset;
-  MSRStatus ret = dataset.Open({file_name}, true,  4, column_list);
+  MSRStatus ret = dataset.Open({file_name}, true, 4, column_list);
   ASSERT_EQ(ret, FAILED);
 }
 
@@ -229,7 +229,7 @@ TEST_F(TestShardReader, TestShardReaderConsumer) {
   auto column_list = std::vector<std::string>{"file_name"};
 
   ShardReader dataset;
-  dataset.Open({file_name}, true,  -481565535, column_list);
+  dataset.Open({file_name}, true, -481565535, column_list);
   dataset.Launch();
 
   while (true) {

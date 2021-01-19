@@ -27,7 +27,7 @@ namespace pipeline {
 
 using MethodMap = std::unordered_map<int64_t, std::unordered_map<std::string, Any>>;
 
-extern MethodMap& GetMethodMap();
+extern MethodMap &GetMethodMap();
 
 class TestResource : public UT::Common {
  public:
@@ -54,9 +54,9 @@ TEST_F(TestResource, test_built_in_type_map) {
   ASSERT_TRUE(true == Resource::IsTypeInBuiltInMap(kObjectTypeList));
   ASSERT_TRUE(true == Resource::IsTypeInBuiltInMap(kObjectTypeTensorType));
 
-  MethodMap& map = GetMethodMap();
-  for (auto& iter : map) {
-    for (auto& iter_map : iter.second) {
+  MethodMap &map = GetMethodMap();
+  for (auto &iter : map) {
+    for (auto &iter_map : iter.second) {
       Any value = iter_map.second;
       ASSERT_TRUE(value.is<std::string>() || value.is<PrimitivePtr>());
     }

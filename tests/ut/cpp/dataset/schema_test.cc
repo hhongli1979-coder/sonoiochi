@@ -31,9 +31,9 @@
 namespace common = mindspore::common;
 
 using namespace mindspore::dataset;
-using mindspore::MsLogLevel::ERROR;
-using mindspore::ExceptionType::NoExceptionType;
 using mindspore::LogStream;
+using mindspore::ExceptionType::NoExceptionType;
+using mindspore::MsLogLevel::ERROR;
 
 class MindDataTestSchema : public UT::DatasetOpTesting {
  protected:
@@ -65,4 +65,3 @@ TEST_F(MindDataTestSchema, TestAlbumSchema) {
     EXPECT_TRUE(num_cols == 8);
   }
 }
-

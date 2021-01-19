@@ -22,7 +22,7 @@ using namespace mindspore::dataset;
 
 class MindDataTestStatus : public UT::Common {
  public:
-    MindDataTestStatus() {}
+  MindDataTestStatus() {}
 };
 
 // This function returns Status
@@ -33,9 +33,7 @@ Status f1() {
   return Status::OK();
 }
 
-Status f3() {
-  RETURN_STATUS_UNEXPECTED("Testing macro3");
-}
+Status f3() { RETURN_STATUS_UNEXPECTED("Testing macro3"); }
 
 TEST_F(MindDataTestStatus, Test1) {
   // Test default constructor which should be OK

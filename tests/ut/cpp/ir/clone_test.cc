@@ -35,7 +35,7 @@ class TestCloner : public UT::Common {
   }
 
   FuncGraphPtr GraphForInline() { return nullptr; }
-  void SuccessfulInlining(const std::shared_ptr<Cloner> cl, FuncGraphPtr orig, const std::vector<AnfNodePtr>& params,
+  void SuccessfulInlining(const std::shared_ptr<Cloner> cl, FuncGraphPtr orig, const std::vector<AnfNodePtr> &params,
                           FuncGraphPtr target);
 
  public:
@@ -47,7 +47,7 @@ class TestCloner : public UT::Common {
 };
 
 void TestCloner::SuccessfulInlining(const std::shared_ptr<Cloner> cl, FuncGraphPtr orig,
-                                    const std::vector<AnfNodePtr>& params, FuncGraphPtr target) {
+                                    const std::vector<AnfNodePtr> &params, FuncGraphPtr target) {
   auto g = (*cl)[orig];
   ASSERT_TRUE(g != target);
   ASSERT_TRUE(g == orig);
@@ -58,11 +58,11 @@ void TestCloner::SuccessfulInlining(const std::shared_ptr<Cloner> cl, FuncGraphP
   AnfNodeSet orig_nodes = AnfNodeSet(DeepLinkedGraphSearch(orig->output()));
   AnfNodeSet new_nodes = AnfNodeSet(DeepLinkedGraphSearch(new_root));
 
-  for (auto& p : params) {
+  for (auto &p : params) {
     ASSERT_TRUE(new_nodes.contains(p));
   }
 
-  for (auto& node : orig_nodes) {
+  for (auto &node : orig_nodes) {
     if (node->func_graph() == orig) {
       ASSERT_TRUE((*cl)[node]);
     }
@@ -92,7 +92,7 @@ TEST_F(TestCloner, test_clone_simple) {
   std::vector<Primitive> results = {Primitive("scalar_add"), Primitive("scalar_mul"), Primitive("return")};
   AnfNodeSet d3 = AnfNodeSet(DeepScopedGraphSearch(g3->get_return()));
   common = d1 & d3;
-  for (auto& x : common) {
+  for (auto &x : common) {
     ASSERT_TRUE(x->isa<ValueNode>());
     ASSERT_TRUE(find(results.begin(), results.end(), *x->cast<ValueNodePtr>()->value()->cast<PrimitivePtr>()) !=
                 results.end());

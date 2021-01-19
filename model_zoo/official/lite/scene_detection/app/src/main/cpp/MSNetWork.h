@@ -33,26 +33,26 @@
 #include <utility>
 
 struct ImgDims {
-    int channel = 0;
-    int width = 0;
-    int height = 0;
+  int channel = 0;
+  int width = 0;
+  int height = 0;
 };
 
 class MSNetWork {
  public:
-    MSNetWork();
+  MSNetWork();
 
-    ~MSNetWork();
+  ~MSNetWork();
 
-    void CreateSessionMS(char *modelBuffer, size_t bufferLen, mindspore::lite::Context *ctx);
+  void CreateSessionMS(char *modelBuffer, size_t bufferLen, mindspore::lite::Context *ctx);
 
-    void ReleaseNets(void);
+  void ReleaseNets(void);
 
-    mindspore::session::LiteSession *session() const { return session_; }
+  mindspore::session::LiteSession *session() const { return session_; }
 
  private:
-    mindspore::session::LiteSession *session_;
-    mindspore::lite::Model *model_;
+  mindspore::session::LiteSession *session_;
+  mindspore::lite::Model *model_;
 };
 
 #endif

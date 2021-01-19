@@ -25,9 +25,8 @@ using namespace mindspore::dataset;
 
 class MindDataTestDatatype : public UT::Common {
  public:
-    MindDataTestDatatype() = default;
+  MindDataTestDatatype() = default;
 };
-
 
 TEST_F(MindDataTestDatatype, TestSizes) {
   uint8_t x = DataType::kTypeInfo[DataType::DE_BOOL].sizeInBytes_;
@@ -150,8 +149,6 @@ TEST_F(MindDataTestDatatype, TestCompatible) {
   ASSERT_TRUE(DataType(DataType::DE_UINT32).IsLooselyCompatible<uint64_t>());
   ASSERT_TRUE(DataType(DataType::DE_UINT16).IsLooselyCompatible<uint64_t>());
   ASSERT_TRUE(DataType(DataType::DE_UINT8).IsLooselyCompatible<uint64_t>());
-
-
 }
 
 TEST_F(MindDataTestDatatype, TestCVTypes) {

@@ -22,9 +22,9 @@
 #include "minddata/dataset/core/global_context.h"
 
 using namespace mindspore::dataset;
-using mindspore::MsLogLevel::INFO;
-using mindspore::ExceptionType::NoExceptionType;
 using mindspore::LogStream;
+using mindspore::ExceptionType::NoExceptionType;
+using mindspore::MsLogLevel::INFO;
 
 class MindDataTestRandomSharpness : public UT::CVOP::CVOpCommon {
  public:

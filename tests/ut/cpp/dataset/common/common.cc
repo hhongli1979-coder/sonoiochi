@@ -22,7 +22,6 @@ extern "C" {
 #endif
 #endif
 
-
 void DatasetOpTesting::SetUp() {
   std::string install_home = "data/dataset";
   datasets_root_path_ = install_home;
@@ -35,5 +34,3 @@ void DatasetOpTesting::SetUp() {
 #endif
 #endif
 }  // namespace UT
-
-

@@ -69,7 +69,6 @@ TEST_F(TestHWOptimizeDependence, test_optimize_dependence_with_make_tuple) {
   EXPECT_TRUE(CheckEqualGraph(g_after, new_graph));
 }
 
-
 TEST_F(TestHWOptimizeDependence, test_optimize_control_dependence_with_make_tuple) {
   /*
    * def before(x, y, a, b):
@@ -89,7 +88,6 @@ TEST_F(TestHWOptimizeDependence, test_optimize_control_dependence_with_make_tupl
   FuncGraphPtr g_after = get_py_fun_.CallAndParseRet("test_optimize_control_dependence_with_make_tuple", "after");
   EXPECT_TRUE(CheckEqualGraph(g_after, new_graph));
 }
-
 
 TEST_F(TestHWOptimizeDependence, test_optimize_control_dependence) {
   /*

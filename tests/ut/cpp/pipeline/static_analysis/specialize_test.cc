@@ -162,7 +162,7 @@ class MetaScalarAdd : public MetaFuncGraph {
   /*
    * Generate a Graph for the given abstract arguments.
    */
-  FuncGraphPtr GenerateFromTypes(const TypePtrList& types) override {
+  FuncGraphPtr GenerateFromTypes(const TypePtrList &types) override {
     FuncGraphPtr graph_g = std::make_shared<FuncGraph>();
     ParameterPtr x = graph_g->add_parameter();
     ParameterPtr y = graph_g->add_parameter();

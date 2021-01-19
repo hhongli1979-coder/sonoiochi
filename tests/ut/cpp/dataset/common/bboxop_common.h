@@ -25,10 +25,7 @@ namespace BBOXOP {
 
 class BBoxOpCommon : public CVOpCommon {
  public:
-  enum FileType {
-    kExpected,
-    kActual
-  };
+  enum FileType { kExpected, kActual };
 
   BBoxOpCommon();
 

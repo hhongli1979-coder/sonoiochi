@@ -51,7 +51,7 @@ TEST_F(TestTensorAdd, InferMindIR) {
   // print
   for (auto &buffer : outputs) {
     const float *p = reinterpret_cast<const float *>(buffer.Data());
-    for (size_t i = 0; i <  buffer.DataSize() / sizeof(float); ++i) {
+    for (size_t i = 0; i < buffer.DataSize() / sizeof(float); ++i) {
       ASSERT_LE(std::abs(p[i] - (input_data_1[i] + input_data_2[i])), 1e-4);
     }
   }

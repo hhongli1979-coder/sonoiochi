@@ -29,7 +29,8 @@ namespace parallel {
 
 class TestPartition : public UT::Common {
  public:
-  void Create(std::shared_ptr<Graph> graph, int node_num, std::vector<int64_t> edge_head, std::vector<int64_t> edge_tail);
+  void Create(std::shared_ptr<Graph> graph, int node_num, std::vector<int64_t> edge_head,
+              std::vector<int64_t> edge_tail);
   void InitEdge(std::shared_ptr<Graph> graph, int vHead, int vTail);
   void InitNode(std::shared_ptr<Graph> graph, int num_node);
   TensorParam *MakeTensor(int n, int c, int h, int w);

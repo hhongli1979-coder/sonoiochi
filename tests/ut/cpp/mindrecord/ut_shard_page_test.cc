@@ -30,9 +30,9 @@ using std::pair;
 using std::string;
 using std::vector;
 
-using mindspore::MsLogLevel::INFO;
-using mindspore::ExceptionType::NoExceptionType;
 using mindspore::LogStream;
+using mindspore::ExceptionType::NoExceptionType;
+using mindspore::MsLogLevel::INFO;
 
 namespace mindspore {
 namespace mindrecord {
@@ -55,8 +55,8 @@ TEST_F(TestShardPage, TestBasic) {
   const uint64_t kGoldenSize = 100;
   const uint64_t kOffset = 6;
 
-  Page page =
-    Page(kGoldenPageId, kGoldenShardId, kGoldenType, kGoldenTypeId, kGoldenStart, kGoldenEnd, golden_row_group, kGoldenSize);
+  Page page = Page(kGoldenPageId, kGoldenShardId, kGoldenType, kGoldenTypeId, kGoldenStart, kGoldenEnd,
+                   golden_row_group, kGoldenSize);
   EXPECT_EQ(kGoldenPageId, page.GetPageID());
   EXPECT_EQ(kGoldenShardId, page.GetShardID());
   EXPECT_EQ(kGoldenTypeId, page.GetPageTypeID());
@@ -84,8 +84,8 @@ TEST_F(TestShardPage, TestSetter) {
   const uint64_t kOffset2 = 3000;
   const uint64_t kOffset3 = 200;
 
-  Page page =
-    Page(kGoldenPageId, kGoldenShardId, kGoldenType, kGoldenTypeId, kGoldenStart, kGoldenEnd, golden_row_group, kGoldenSize);
+  Page page = Page(kGoldenPageId, kGoldenShardId, kGoldenType, kGoldenTypeId, kGoldenStart, kGoldenEnd,
+                   golden_row_group, kGoldenSize);
   EXPECT_EQ(kGoldenPageId, page.GetPageID());
   EXPECT_EQ(kGoldenShardId, page.GetShardID());
   EXPECT_EQ(kGoldenTypeId, page.GetPageTypeID());
@@ -138,8 +138,8 @@ TEST_F(TestShardPage, TestJson) {
   std::vector<std::pair<int, uint64_t>> golden_row_group = {{1, 2}, {2, 4}, {4, 6}};
   const uint64_t kGoldenSize = 100;
 
-  Page page =
-    Page(kGoldenPageId, kGoldenShardId, kGoldenType, kGoldenTypeId, kGoldenStart, kGoldenEnd, golden_row_group, kGoldenSize);
+  Page page = Page(kGoldenPageId, kGoldenShardId, kGoldenType, kGoldenTypeId, kGoldenStart, kGoldenEnd,
+                   golden_row_group, kGoldenSize);
 
   json json_page = page.GetPage();
   EXPECT_EQ(kGoldenPageId, json_page["page_id"]);

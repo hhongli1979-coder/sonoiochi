@@ -23,7 +23,7 @@ using namespace mindspore::dataset;
 
 class MindDataTestPath : public UT::Common {
  public:
-    MindDataTestPath() {}
+  MindDataTestPath() {}
 };
 
 TEST_F(MindDataTestPath, Test1) {

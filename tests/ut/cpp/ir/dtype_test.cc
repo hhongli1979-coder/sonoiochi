@@ -55,7 +55,7 @@ void TestDType::TearDown() {
 TEST_F(TestDType, TestNumber) {
   try {
     Float f = Float(32);
-  } catch (std::range_error& e) {
+  } catch (std::range_error &e) {
     MS_LOG(ERROR) << "build float 32 failed!!! error:" << e.what();
     ASSERT_TRUE(0);
     return;

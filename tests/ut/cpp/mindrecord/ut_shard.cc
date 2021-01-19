@@ -30,9 +30,9 @@
 #include "securec.h"
 #include "ut_common.h"
 
-using mindspore::MsLogLevel::INFO;
-using mindspore::ExceptionType::NoExceptionType;
 using mindspore::LogStream;
+using mindspore::ExceptionType::NoExceptionType;
+using mindspore::MsLogLevel::INFO;
 
 namespace mindspore {
 namespace mindrecord {
@@ -52,8 +52,8 @@ TEST_F(TestShard, TestShardSchemaPart) {
 
   std::shared_ptr<Schema> schema = Schema::Build(desc, j);
   ASSERT_TRUE(schema != nullptr);
-  MS_LOG(INFO) << "schema description: " << schema->GetDesc() << ", schema:  " <<
-    common::SafeCStr(schema->GetSchema().dump());
+  MS_LOG(INFO) << "schema description: " << schema->GetDesc()
+               << ", schema:  " << common::SafeCStr(schema->GetSchema().dump());
   for (int i = 1; i <= 4; i++) {
     string filename = std::string("./imagenet.shard0") + std::to_string(i);
     string db_name = std::string("./imagenet.shard0") + std::to_string(i) + ".db";

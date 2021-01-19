@@ -182,13 +182,14 @@ TEST_F(TestTensorAddInfo, CheckStrategy4) {
 TEST_F(TestTensorAddInfo, GenerateStrategies) {
   ASSERT_EQ(tensor_add->GenerateStrategies(0), Status::SUCCESS);
   std::vector<std::shared_ptr<StrategyWithCost>> sc = tensor_add->GetStrategyCost();
-  for (auto& swc : sc) {
+  for (auto &swc : sc) {
     StrategyPtr sp = swc->strategy_ptr;
     Cost cost = *(swc->cost_list[0]);
     tensor_add->InitForCostModel(sp);
     std::vector<TensorInfo> inputs_info = tensor_add->inputs_tensor_info();
     std::vector<TensorInfo> outputs_info = tensor_add->outputs_tensor_info();
-    double memory_cost0 = tensor_add->operator_cost()->GetComputationCost(inputs_info, outputs_info, sp->GetInputStage());
+    double memory_cost0 =
+      tensor_add->operator_cost()->GetComputationCost(inputs_info, outputs_info, sp->GetInputStage());
     double memory_cost1 = cost.computation_cost_;
     bool memory = memory_cost0 - memory_cost1 <= 1.0;
 
@@ -204,13 +205,14 @@ TEST_F(TestTensorAddInfo, GenerateStrategies) {
 TEST_F(TestTensorAddInfo, GenerateStrategies1) {
   ASSERT_EQ(tensor_add1->GenerateStrategies(0), Status::SUCCESS);
   std::vector<std::shared_ptr<StrategyWithCost>> sc = tensor_add1->GetStrategyCost();
-  for (auto& swc : sc) {
+  for (auto &swc : sc) {
     StrategyPtr sp = swc->strategy_ptr;
     Cost cost = *(swc->cost_list[0]);
     tensor_add1->InitForCostModel(sp);
     std::vector<TensorInfo> inputs_info = tensor_add1->inputs_tensor_info();
     std::vector<TensorInfo> outputs_info = tensor_add1->outputs_tensor_info();
-    double memory_cost0 = tensor_add1->operator_cost()->GetComputationCost(inputs_info, outputs_info, sp->GetInputStage());
+    double memory_cost0 =
+      tensor_add1->operator_cost()->GetComputationCost(inputs_info, outputs_info, sp->GetInputStage());
     double memory_cost1 = cost.computation_cost_;
     bool memory = memory_cost0 - memory_cost1 <= 1.0;
 

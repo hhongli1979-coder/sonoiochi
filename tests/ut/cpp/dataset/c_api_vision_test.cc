@@ -946,8 +946,8 @@ TEST_F(MindDataTestPipeline, TestNormalizePad) {
   EXPECT_NE(ds, nullptr);
 
   // Create objects for the tensor ops
-  std::shared_ptr<TensorOperation> normalizepad = vision::NormalizePad({121.0, 115.0, 100.0}, {70.0, 68.0, 71.0},
-                                                                       "float32");
+  std::shared_ptr<TensorOperation> normalizepad =
+    vision::NormalizePad({121.0, 115.0, 100.0}, {70.0, 68.0, 71.0}, "float32");
   EXPECT_NE(normalizepad, nullptr);
 
   // Create a Map operation on ds

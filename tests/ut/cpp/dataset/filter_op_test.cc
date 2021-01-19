@@ -22,14 +22,11 @@
 using namespace mindspore::dataset;
 namespace de = mindspore::dataset;
 
-using mindspore::MsLogLevel::INFO;
-using mindspore::ExceptionType::NoExceptionType;
 using mindspore::LogStream;
+using mindspore::ExceptionType::NoExceptionType;
+using mindspore::MsLogLevel::INFO;
 
-class MindDataTestfilter_op : public UT::DatasetOpTesting {
-
-};
-
+class MindDataTestfilter_op : public UT::DatasetOpTesting {};
 
 std::shared_ptr<de::FilterOp> Filter() {
   Status rc;

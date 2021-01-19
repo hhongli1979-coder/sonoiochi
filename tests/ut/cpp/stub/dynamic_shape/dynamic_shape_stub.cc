@@ -54,8 +54,8 @@ bool HcclExecutorManager::Finalize() { return true; }
 
 void OpTilingCalculater::Init() {}
 void OpTilingCalculater::CalculateTiling(const NotNull<CNodePtr> &cnode, const optiling::OpCompileInfo &op_compile_info,
-                     const std::map<uint32_t, tensor::TensorPtr> &depend_tensor_map,
-                     NotNull<optiling::OpRunInfo *> op_run_info) {}
+                                         const std::map<uint32_t, tensor::TensorPtr> &depend_tensor_map,
+                                         NotNull<optiling::OpRunInfo *> op_run_info) {}
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore

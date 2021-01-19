@@ -72,7 +72,7 @@ TEST_F(TestNode, test_dyn_cast) {
   auto b_null = dyn_cast<ChildB>(n);
   ASSERT_TRUE(b_null == nullptr);
 
-  ChildA* pa = cast<ChildA>(n.get());
+  ChildA *pa = cast<ChildA>(n.get());
   ASSERT_TRUE(pa != nullptr);
   MS_LOG(INFO) << "a ptr_name: " << pa->name();
   MS_LOG(INFO) << "a type_name: " << pa->type_name();

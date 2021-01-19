@@ -50,7 +50,7 @@ class TestHWInsertTransOp : public BackendCommon {
     KernelBuildInfoBuilder builder;
     builder.SetInputsFormat({format, format});
     builder.SetInputsDeviceType({kFloat16->type_id(), kFloat16->type_id()});
-    builder.SetInputsReshapeType({{},{}});
+    builder.SetInputsReshapeType({{}, {}});
     builder.SetOutputsReshapeType({});
     builder.SetOutputsFormat({format});
     builder.SetOutputsDeviceType({kFloat16->type_id()});
@@ -73,7 +73,7 @@ class TestHWInsertTransOp : public BackendCommon {
     auto max_pool = ret->input(1)->cast<CNodePtr>()->input(1)->cast<CNodePtr>()->input(1);
     KernelBuildInfoBuilder builder;
     builder.SetInputsReshapeType({{}});
-    builder.SetOutputsReshapeType({{},{}});
+    builder.SetOutputsReshapeType({{}, {}});
     builder.SetInputsFormat({kOpFormat_DEFAULT});
     builder.SetInputsDeviceType({kFloat16->type_id()});
     builder.SetOutputsFormat({format, format});

@@ -23,8 +23,8 @@
 #include "minddata/dataset/include/datasets.h"
 #include "minddata/dataset/include/status.h"
 
-using mindspore::dataset::Tensor;
 using mindspore::dataset::Status;
+using mindspore::dataset::Tensor;
 using mindspore::dataset::Vocab;
 
 class MindDataTestVocab : public UT::DatasetOpTesting {

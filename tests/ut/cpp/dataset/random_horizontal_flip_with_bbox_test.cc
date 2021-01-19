@@ -18,9 +18,9 @@
 #include "utils/log_adapter.h"
 
 using namespace mindspore::dataset;
-using mindspore::MsLogLevel::INFO;
-using mindspore::ExceptionType::NoExceptionType;
 using mindspore::LogStream;
+using mindspore::ExceptionType::NoExceptionType;
+using mindspore::MsLogLevel::INFO;
 
 const bool kSaveExpected = false;
 const char kOpName[] = "random_horizontal_flip_with_bbox_c";
@@ -34,7 +34,7 @@ TEST_F(MindDataTestRandomHorizontalFlipWithBBoxOp, TestOp) {
   MS_LOG(INFO) << "Doing testRandomHorizontalFlipWithBBox.";
   TensorTable results;
   std::unique_ptr<RandomHorizontalFlipWithBBoxOp> op(new RandomHorizontalFlipWithBBoxOp(1));
-  for (const auto &row: images_and_annotations_) {
+  for (const auto &row : images_and_annotations_) {
     TensorRow output_row;
     Status s = op->Compute(row, &output_row);
     EXPECT_TRUE(s.IsOk());
@@ -43,7 +43,7 @@ TEST_F(MindDataTestRandomHorizontalFlipWithBBoxOp, TestOp) {
   if (kSaveExpected) {
     SaveImagesWithAnnotations(FileType::kExpected, std::string(kOpName), results);
   }
-  SaveImagesWithAnnotations(FileType::kActual , std::string(kOpName), results);
+  SaveImagesWithAnnotations(FileType::kActual, std::string(kOpName), results);
   if (!kSaveExpected) {
     CompareActualAndExpected(std::string(kOpName));
   }

@@ -24,15 +24,13 @@
 #include "utils/log_adapter.h"
 
 using namespace mindspore::dataset;
-using mindspore::MsLogLevel::INFO;
-using mindspore::ExceptionType::NoExceptionType;
 using mindspore::LogStream;
+using mindspore::ExceptionType::NoExceptionType;
+using mindspore::MsLogLevel::INFO;
 
 class MindDataTestExecutionTree : public UT::DatasetOpTesting {
  public:
-
 };
-
 
 // Construct some tree nodes and play with them
 TEST_F(MindDataTestExecutionTree, TestExecutionTree1) {
@@ -44,19 +42,15 @@ TEST_F(MindDataTestExecutionTree, TestExecutionTree1) {
   uint32_t shuffle_size = 32;
   uint32_t connector_size = 8;
 
-
-  std::shared_ptr<ShuffleOp> leaf_op1 =
-      std::make_shared<ShuffleOp>(shuffle_size, 0, connector_size, false, 32);
+  std::shared_ptr<ShuffleOp> leaf_op1 = std::make_shared<ShuffleOp>(shuffle_size, 0, connector_size, false, 32);
   ASSERT_NE(leaf_op1, nullptr);
   my_tree->AssociateNode(leaf_op1);
   shuffle_size = 16;
-  std::shared_ptr<ShuffleOp> leaf_op2 =
-      std::make_shared<ShuffleOp>(shuffle_size, 0,  connector_size, false, 32);
+  std::shared_ptr<ShuffleOp> leaf_op2 = std::make_shared<ShuffleOp>(shuffle_size, 0, connector_size, false, 32);
   ASSERT_NE(leaf_op2, nullptr);
   my_tree->AssociateNode(leaf_op2);
   shuffle_size = 8;
-  std::shared_ptr<ShuffleOp> parent_op =
-      std::make_shared<ShuffleOp>(shuffle_size, 0, connector_size, false, 32);
+  std::shared_ptr<ShuffleOp> parent_op = std::make_shared<ShuffleOp>(shuffle_size, 0, connector_size, false, 32);
   ASSERT_NE(parent_op, nullptr);
   my_tree->AssociateNode(parent_op);
 
@@ -68,8 +62,7 @@ TEST_F(MindDataTestExecutionTree, TestExecutionTree1) {
   parent_op->AddChild(std::move(leaf_op1));
   parent_op->AddChild(std::move(leaf_op2));
   shuffle_size = 4;
-  std::shared_ptr<DatasetOp> root_op =
-      std::make_shared<ShuffleOp>(shuffle_size, 0, connector_size, false, 32);
+  std::shared_ptr<DatasetOp> root_op = std::make_shared<ShuffleOp>(shuffle_size, 0, connector_size, false, 32);
   my_tree->AssignRoot(root_op);
   root_op->AddChild(parent_op);
   ASSERT_NE(root_op, nullptr);
@@ -105,11 +98,11 @@ TEST_F(MindDataTestExecutionTree, TestExecutionTree2) {
   std::string dataset_path = datasets_root_path_ + "/testDataset1/testDataset1.data";
   std::shared_ptr<TFReaderOp> my_tfreader_op;
   TFReaderOp::Builder()
-      .SetDatasetFilesList({dataset_path})
-      .SetRowsPerBuffer(2)
-      .SetWorkerConnectorSize(2)
-      .SetNumWorkers(2)
-      .Build(&my_tfreader_op);
+    .SetDatasetFilesList({dataset_path})
+    .SetRowsPerBuffer(2)
+    .SetWorkerConnectorSize(2)
+    .SetNumWorkers(2)
+    .Build(&my_tfreader_op);
 
   my_tree->AssociateNode(my_tfreader_op);
   my_tree->AssignRoot(my_tfreader_op);
@@ -139,6 +132,4 @@ TEST_F(MindDataTestExecutionTree, TestExecutionTree2) {
 }
 
 // Construct some tree nodes and play with them
-TEST_F(MindDataTestExecutionTree, TestExecutionTree3) {
-  MS_LOG(INFO) << "Doing MindDataTestExecutionTree3.";
-}
+TEST_F(MindDataTestExecutionTree, TestExecutionTree3) { MS_LOG(INFO) << "Doing MindDataTestExecutionTree3."; }

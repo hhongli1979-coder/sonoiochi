@@ -19,9 +19,9 @@
 #include "utils/log_adapter.h"
 
 using namespace mindspore::dataset;
-using mindspore::MsLogLevel::INFO;
-using mindspore::ExceptionType::NoExceptionType;
 using mindspore::LogStream;
+using mindspore::ExceptionType::NoExceptionType;
+using mindspore::MsLogLevel::INFO;
 
 class MindDataTestCropOp : public UT::CVOP::CVOpCommon {
  protected:
@@ -53,8 +53,7 @@ TEST_F(MindDataTestCropOp, TestOp2) {
   unsigned int crop_height = 10;
   unsigned int crop_width = 10;
 
-  std::unique_ptr<CropOp> op(
-    new CropOp(-10, -10, crop_height, crop_width));
+  std::unique_ptr<CropOp> op(new CropOp(-10, -10, crop_height, crop_width));
   EXPECT_TRUE(op->OneToOne());
   Status s = op->Compute(input_tensor_, &output_tensor_);
   EXPECT_EQ(false, s.IsOk());
@@ -67,11 +66,9 @@ TEST_F(MindDataTestCropOp, TestOp3) {
   unsigned int crop_height = 1200000;
   unsigned int crop_width = 1200000;
 
-  std::unique_ptr<CropOp> op(
-    new CropOp(0, 0, crop_height, crop_width));
+  std::unique_ptr<CropOp> op(new CropOp(0, 0, crop_height, crop_width));
   EXPECT_TRUE(op->OneToOne());
   Status s = op->Compute(input_tensor_, &output_tensor_);
   EXPECT_EQ(false, s.IsOk());
   MS_LOG(INFO) << "testCrop size exception end.";
 }
-

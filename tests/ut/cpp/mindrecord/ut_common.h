@@ -46,7 +46,6 @@ class Common : public testing::Test {
   virtual void SetUp();
 
   virtual void TearDown();
-
 };
 }  // namespace UT
 
@@ -57,7 +56,6 @@ class Common : public testing::Test {
 ///
 /// return the formatted string
 const std::string FormatInfo(const std::string &message, uint32_t message_total_length = 128);
-
 
 void LoadData(const std::string &directory, std::vector<json> &json_buffer, const int max_num);
 

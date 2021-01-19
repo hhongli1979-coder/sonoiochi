@@ -52,7 +52,7 @@ class PyFuncGraphFetcher {
         mindspore::parse::ResolveAll(manager);
       }
       return func_graph;
-    } catch (py::error_already_set& e) {
+    } catch (py::error_already_set &e) {
       MS_LOG(ERROR) << "Call and parse fn failed!!! error:" << e.what();
       return nullptr;
     } catch (...) {
@@ -76,7 +76,7 @@ class PyFuncGraphFetcher {
         mindspore::parse::ResolveAll(manager);
       }
       return func_graph;
-    } catch (py::error_already_set& e) {
+    } catch (py::error_already_set &e) {
       MS_LOG(ERROR) << "get fn failed!!! error:" << e.what();
       return nullptr;
     } catch (...) {

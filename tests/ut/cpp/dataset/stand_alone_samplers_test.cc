@@ -39,7 +39,7 @@ class MindDataTestStandAloneSampler : public UT::DatasetOpTesting {
  protected:
   class MockStorageOp : public RandomAccessOp {
    public:
-    MockStorageOp(int64_t val){
+    MockStorageOp(int64_t val) {
       // row count is in base class as protected member
       // GetNumRowsInDataset does not need an override, the default from base class is fine.
       num_rows_ = val;
@@ -67,7 +67,7 @@ TEST_F(MindDataTestStandAloneSampler, TestDistributedSampler) {
     sampler->GetNextSample(&db);
     db->GetTensor(&tensor, 0, 0);
     MS_LOG(DEBUG) << (*tensor);
-    if(i < 3) {  // This is added due to std::shuffle()
+    if (i < 3) {  // This is added due to std::shuffle()
       EXPECT_TRUE((*tensor) == (*row[i]));
     }
   }

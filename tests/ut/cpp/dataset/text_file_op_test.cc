@@ -28,13 +28,11 @@
 namespace common = mindspore::common;
 
 using namespace mindspore::dataset;
-using mindspore::MsLogLevel::INFO;
-using mindspore::ExceptionType::NoExceptionType;
 using mindspore::LogStream;
+using mindspore::ExceptionType::NoExceptionType;
+using mindspore::MsLogLevel::INFO;
 
-class MindDataTestTextFileOp : public UT::DatasetOpTesting {
-
-};
+class MindDataTestTextFileOp : public UT::DatasetOpTesting {};
 
 TEST_F(MindDataTestTextFileOp, TestTextFileBasic) {
   // Start with an empty execution tree
@@ -45,10 +43,7 @@ TEST_F(MindDataTestTextFileOp, TestTextFileBasic) {
 
   std::shared_ptr<TextFileOp> op;
   TextFileOp::Builder builder;
-  builder.SetTextFilesList({dataset_path})
-      .SetRowsPerBuffer(16)
-      .SetNumWorkers(16)
-      .SetOpConnectorSize(2);
+  builder.SetTextFilesList({dataset_path}).SetRowsPerBuffer(16).SetNumWorkers(16).SetOpConnectorSize(2);
 
   Status rc = builder.Build(&op);
   ASSERT_TRUE(rc.IsOk());
@@ -97,10 +92,7 @@ TEST_F(MindDataTestTextFileOp, TestTextFileFileNotExist) {
 
   std::shared_ptr<TextFileOp> op;
   TextFileOp::Builder builder;
-  builder.SetTextFilesList({dataset_path})
-      .SetRowsPerBuffer(16)
-      .SetNumWorkers(16)
-      .SetOpConnectorSize(2);
+  builder.SetTextFilesList({dataset_path}).SetRowsPerBuffer(16).SetNumWorkers(16).SetOpConnectorSize(2);
 
   Status rc = builder.Build(&op);
   ASSERT_TRUE(rc.IsOk());
@@ -136,5 +128,3 @@ TEST_F(MindDataTestTextFileOp, TestTotalRowsFileNotExist) {
   TextFileOp::CountAllFileRows(files, &total_rows);
   ASSERT_EQ(total_rows, 0);
 }
-
-

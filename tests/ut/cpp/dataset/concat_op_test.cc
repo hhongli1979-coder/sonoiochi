@@ -26,22 +26,21 @@
 namespace common = mindspore::common;
 
 using namespace mindspore::dataset;
-using mindspore::MsLogLevel::INFO;
-using mindspore::ExceptionType::NoExceptionType;
 using mindspore::LogStream;
+using mindspore::ExceptionType::NoExceptionType;
+using mindspore::MsLogLevel::INFO;
 
 class MindDataTestConcatOp : public UT::DatasetOpTesting {};
 
-
 TEST_F(MindDataTestConcatOp, TestConcatProject) {
-/* Tree:
- *
- *            OpId(2) ConcatOp
- *            /               \
- *     OpId(0) TFReaderOp    OpId(1) TFReaderOp
- *
- * Start with an empty execution tree
-*/
+  /* Tree:
+   *
+   *            OpId(2) ConcatOp
+   *            /               \
+   *     OpId(0) TFReaderOp    OpId(1) TFReaderOp
+   *
+   * Start with an empty execution tree
+   */
   MS_LOG(INFO) << "UT test TestConcatProject.";
   auto my_tree = std::make_shared<ExecutionTree>();
 
@@ -51,10 +50,7 @@ TEST_F(MindDataTestConcatOp, TestConcatProject) {
   // TFReaderOp1
   std::shared_ptr<TFReaderOp> my_tfreader_op1;
   TFReaderOp::Builder builder1;
-  builder1.SetDatasetFilesList({dataset_path})
-    .SetRowsPerBuffer(16)
-    .SetWorkerConnectorSize(16)
-    .SetNumWorkers(16);
+  builder1.SetDatasetFilesList({dataset_path}).SetRowsPerBuffer(16).SetWorkerConnectorSize(16).SetNumWorkers(16);
   std::unique_ptr<DataSchema> schema1 = std::make_unique<DataSchema>();
   schema1->LoadSchemaFile(datasets_root_path_ + "/testTFTestAllTypes/datasetSchema.json", {});
   builder1.SetDataSchema(std::move(schema1));
@@ -66,10 +62,7 @@ TEST_F(MindDataTestConcatOp, TestConcatProject) {
   // TFReaderOp2
   std::shared_ptr<TFReaderOp> my_tfreader_op2;
   TFReaderOp::Builder builder2;
-  builder2.SetDatasetFilesList({dataset_path})
-    .SetRowsPerBuffer(16)
-    .SetWorkerConnectorSize(16)
-    .SetNumWorkers(16);
+  builder2.SetDatasetFilesList({dataset_path}).SetRowsPerBuffer(16).SetWorkerConnectorSize(16).SetNumWorkers(16);
   std::unique_ptr<DataSchema> schema2 = std::make_unique<DataSchema>();
   schema2->LoadSchemaFile(datasets_root_path_ + "/testTFTestAllTypes/datasetSchema.json", {});
   builder2.SetDataSchema(std::move(schema2));
@@ -121,5 +114,5 @@ TEST_F(MindDataTestConcatOp, TestConcatProject) {
     EXPECT_TRUE(rc.IsOk());
     row_count++;
   }
-  ASSERT_EQ(row_count, 24); // Should be 24 rows fetched
+  ASSERT_EQ(row_count, 24);  // Should be 24 rows fetched
 }
