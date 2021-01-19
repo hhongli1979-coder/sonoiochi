@@ -55,29 +55,7 @@ class Monitor(Callback):
         self.lr_init = lr_init
         self.lr_init_len = len(lr_init)
 
-    def epoch_begin(self, run_context):
-        self.losses = []
-        self.epoch_time = time.time()
-
-    def epoch_end(self, run_context):
-        cb_params = run_context.original_args()
-
-        epoch_mseconds = (time.time() - self.epoch_time) * 1000
-    def step_begin(self, run_context):
-        self.step_time = time.time()
-
-    def step_end(self, run_context):
-        cb_params = run_context.original_args()
-        step_loss = cb_params.net_outputs
-
-        if isinstance(step_loss, (tuple, list)) and isinstance(step_loss[0], Tensor):
-            step_loss = step_loss[0]
-        if isinstance(step_loss, Tensor):
-            step_loss = np.mean(step_loss.asnumpy())
-
-        self.losses.append(step_loss)
-
-        print("lr:[{:8.6f}]".format(self.lr_init[cb_params.cur_step_num-1]), flush = True)
+        print("lr:[{:8.6f}]".format(self.lr_init[cb_params.cur_step_num-1]), flush=True)
 
 def main():
     parser = argparse.ArgumentParser(description="retinanet training")
@@ -105,7 +83,7 @@ def main():
     if args_opt.run_platform == "Ascend":
         context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
         if args_opt.distribute:
-            if os.getenv("DEVICE_ID","not_set"). isdigit():
+            if os.getenv("DEVICE_ID", "not_set").isdigit():
                 context.set_context(device_id=int(os.getenv("DEVICE_ID")))
             init()
             device_num = args_opt.device_num
@@ -169,7 +147,7 @@ def main():
 
         # When create MindDataset, using the fitst mindrecord file, such as retinanet.mindrecord0.
         dataset = create_retinanet_dataset(mindrecord_file, repeat_num=1,
-             batch_size=args_opt.batch_size, device_num=device_num, rank=rank)
+                                           batch_size=args_opt.batch_size, device_num=device_num, rank=rank)
 
         dataset_size = dataset.get_dataset_size()
         print("Create dataset done!")
@@ -180,10 +158,6 @@ def main():
         net = retinanetWithLossCell(retinanet, config)
         net.to_float(mstype.float16)
         init_net_param(net)
-
-        # checkpoint
-        ckpt_config = CheckpointConfig(save_checkpoint_steps=dataset_size * args_opt.save_checkpoint_epochs)
-        save_ckpt_path = './ckpt_' + str(rank) + '/'
 
         if args_opt.pre_trained:
             if args_opt.pre_trained_epoch_size <= 0:
@@ -207,7 +181,7 @@ def main():
         cb = [TimeMonitor(), LossMonitor()]
         cb += [Monitor(lr_init=lr.asnumpy())]
         config_ck = CheckpointConfig(save_checkpoint_steps=dataset_size * args_opt.save_checkpoint_epochs,
-                         keep_checkpoint_max=config.keep_checkpoint_max)
+                                     keep_checkpoint_max=config.keep_checkpoint_max)
         ckpt_cb = ModelCheckpoint(prefix="retinanet", directory=config.save_checkpoint_path, config=config_ck)
         if args_opt.distribute:
             if rank == 0:
@@ -215,7 +189,7 @@ def main():
             model.train(args_opt.epoch_size, dataset, callbacks=cb, dataset_sink_mode=True)
         else:
             cb += [ckpt_cb]
-            model.train(args_opt.epoch_size, dataset, callbacks=cb, dataset_sink_mode=True)  
+            model.train(args_opt.epoch_size, dataset, callbacks=cb, dataset_sink_mode=True)
 
 if __name__ == '__main__':
     main()
