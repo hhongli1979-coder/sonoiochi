@@ -149,7 +149,9 @@ bool FuseBasicOps(const FuncGraphPtr &kernel_graph, const std::vector<AnfNodePtr
     }
 
     auto fuse_nodes = FindFuseCNodes(node, depend_prior);
-    if (fuse_nodes.empty()) continue;
+    if (fuse_nodes.empty()) {
+      continue;
+    }
 
     if (fuse_nodes.size() == 1) {
       // Do not fuse a single GraphKernel again.
