@@ -50,7 +50,7 @@ class GeneratDefaultBoxes():
 
             for i, j in it.product(range(feature_size), repeat=2):
                 for h, w in all_sizes:
-                    cx, cy =  (j + 0.5) / fk[idex], (i + 0.5) / fk[idex]
+                    cx, cy = (j + 0.5) / fk[idex], (i + 0.5) / fk[idex]
                     self.default_boxes.append([cy, cx, h, w])
 
         def to_ltrb(cy, cx, h, w):
