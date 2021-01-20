@@ -16,7 +16,7 @@
 
 #include "tools/converter/parser/caffe/caffe_scale_parser.h"
 #include <memory>
-#include "c_ops/fusion/scale_fusion.h"
+#include "ops/fusion/scale_fusion.h"
 
 namespace mindspore {
 namespace lite {
@@ -34,9 +34,8 @@ STATUS CaffeScaleParser::GetAxisIndex(const int32_t &axis, uint32_t *axis_index)
   return RET_OK;
 }
 
-mindspore::PrimitiveC *CaffeScaleParser::Parse(const caffe::LayerParameter &proto,
-                                               const caffe::LayerParameter &weight) {
-  auto primitive_c = new (std::nothrow) mindspore::ScaleFusion();
+ops::PrimitiveC *CaffeScaleParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
+  auto primitive_c = new (std::nothrow) ops::ScaleFusion();
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new ScaleFusion failed";
     return nullptr;

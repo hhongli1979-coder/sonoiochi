@@ -16,12 +16,12 @@
 
 #include "tools/converter/parser/caffe/caffe_crop_parser.h"
 #include <memory>
-#include "c_ops/crop.h"
+#include "ops/crop.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *CaffeCropParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
-  auto primitive_c = new (std::nothrow) mindspore::Crop();
+ops::PrimitiveC *CaffeCropParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
+  auto primitive_c = new (std::nothrow) ops::Crop();
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new Crop failed";
     return nullptr;

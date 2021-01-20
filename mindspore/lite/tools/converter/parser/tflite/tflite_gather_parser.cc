@@ -17,13 +17,13 @@
 #include "tools/converter/parser/tflite/tflite_gather_parser.h"
 #include <vector>
 #include <memory>
-#include "c_ops/gather.h"
+#include "ops/gather.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TfliteGatherParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                 const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::Gather();
+ops::PrimitiveC *TfliteGatherParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                           const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::Gather();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new Gather failed";
     return nullptr;

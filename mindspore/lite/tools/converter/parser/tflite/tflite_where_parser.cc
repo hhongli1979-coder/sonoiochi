@@ -18,13 +18,13 @@
 #include "tools/converter/parser/tflite/tflite_where_parser.h"
 #include <vector>
 #include <memory>
-#include "c_ops/where.h"
+#include "ops/where.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TfliteWhereParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::Where();
+ops::PrimitiveC *TfliteWhereParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                          const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::Where();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new Where failed";
     return nullptr;

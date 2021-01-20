@@ -27,7 +27,7 @@ class OnnxReluParser : public OnnxNodeParser {
   OnnxReluParser() : OnnxNodeParser("Relu") {}
   ~OnnxReluParser() override = default;
 
-  mindspore::PrimitiveC *Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) override;
+  ops::PrimitiveC *Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) override;
 };
 
 class OnnxLeakyReluParser : public OnnxNodeParser {
@@ -35,7 +35,7 @@ class OnnxLeakyReluParser : public OnnxNodeParser {
   OnnxLeakyReluParser() : OnnxNodeParser("LeakyRelu") {}
   ~OnnxLeakyReluParser() override = default;
 
-  mindspore::PrimitiveC *Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) override;
+  ops::PrimitiveC *Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) override;
 };
 
 class OnnxPReluParser : public OnnxNodeParser {
@@ -43,7 +43,7 @@ class OnnxPReluParser : public OnnxNodeParser {
   OnnxPReluParser() : OnnxNodeParser("Prelu") {}
   ~OnnxPReluParser() override = default;
 
-  mindspore::PrimitiveC *Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) override;
+  ops::PrimitiveC *Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) override;
 };
 
 class OnnxEluParser : public OnnxNodeParser {
@@ -51,7 +51,7 @@ class OnnxEluParser : public OnnxNodeParser {
   OnnxEluParser() : OnnxNodeParser("Elu") {}
   ~OnnxEluParser() override = default;
 
-  mindspore::PrimitiveC *Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) override;
+  ops::PrimitiveC *Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) override;
 };
 
 class OnnxTanhParser : public OnnxNodeParser {
@@ -59,7 +59,7 @@ class OnnxTanhParser : public OnnxNodeParser {
   OnnxTanhParser() : OnnxNodeParser("Tanh") {}
   ~OnnxTanhParser() override = default;
 
-  mindspore::PrimitiveC *Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) override;
+  ops::PrimitiveC *Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) override;
 };
 
 class OnnxSigmoidParser : public OnnxNodeParser {
@@ -67,7 +67,7 @@ class OnnxSigmoidParser : public OnnxNodeParser {
   OnnxSigmoidParser() : OnnxNodeParser("Sigmoid") {}
   ~OnnxSigmoidParser() override = default;
 
-  mindspore::PrimitiveC *Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) override;
+  ops::PrimitiveC *Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) override;
 };
 
 }  // namespace lite

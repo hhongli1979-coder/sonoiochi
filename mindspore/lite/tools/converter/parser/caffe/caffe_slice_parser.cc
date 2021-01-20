@@ -16,13 +16,12 @@
 
 #include "tools/converter/parser/caffe/caffe_slice_parser.h"
 #include <memory>
-#include "c_ops/split.h"
+#include "ops/split.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *CaffeSliceParser::Parse(const caffe::LayerParameter &proto,
-                                               const caffe::LayerParameter &weight) {
-  auto primitive_c = new (std::nothrow) mindspore::Split();
+ops::PrimitiveC *CaffeSliceParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
+  auto primitive_c = new (std::nothrow) ops::Split();
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new Split failed";
     return nullptr;

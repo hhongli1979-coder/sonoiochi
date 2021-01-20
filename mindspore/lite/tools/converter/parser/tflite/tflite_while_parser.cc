@@ -18,13 +18,13 @@
 #include "tools/converter/parser/tflite/tflite_while_parser.h"
 #include <vector>
 #include <memory>
-#include "c_ops/while.h"
+#include "ops/while.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TfliteWhileParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::While();
+ops::PrimitiveC *TfliteWhileParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                          const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::While();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new While failed";
     return nullptr;

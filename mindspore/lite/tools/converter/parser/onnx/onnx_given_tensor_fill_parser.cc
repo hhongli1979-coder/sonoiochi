@@ -20,12 +20,12 @@
 #include <vector>
 #include <algorithm>
 #include "src/param_value_lite.h"
-#include "c_ops/constant.h"
+#include "ops/constant.h"
 
 namespace mindspore {
 namespace lite {
 STATUS OnnxGivenTensorFillParser::ParseInt8GivenIntTensorFill(const onnx::NodeProto &onnx_node,
-                                                              mindspore::PrimitiveC *primitive_c,
+                                                              ops::PrimitiveC *primitive_c,
                                                               const std::vector<int> &shape) {
   ParamValueLitePtr param_value = std::make_shared<ParamValueLite>();
   if (param_value == nullptr) {
@@ -62,7 +62,7 @@ STATUS OnnxGivenTensorFillParser::ParseInt8GivenIntTensorFill(const onnx::NodePr
 }
 
 STATUS OnnxGivenTensorFillParser::ParseInt8GivenTensorFill(const onnx::NodeProto &onnx_node,
-                                                           mindspore::PrimitiveC *primitive_c,
+                                                           ops::PrimitiveC *primitive_c,
                                                            const std::vector<int> &shape) {
   ParamValueLitePtr param_value = std::make_shared<ParamValueLite>();
   if (param_value == nullptr) {
@@ -92,9 +92,9 @@ STATUS OnnxGivenTensorFillParser::ParseInt8GivenTensorFill(const onnx::NodeProto
   primitive_c->set_attr("const_data", param_value);
   return RET_OK;
 }
-mindspore::PrimitiveC *OnnxGivenTensorFillParser::Parse(const onnx::GraphProto &onnx_graph,
-                                                        const onnx::NodeProto &onnx_node) {
-  auto primitive_c = new (std::nothrow) mindspore::Constant;
+ops::PrimitiveC *OnnxGivenTensorFillParser::Parse(const onnx::GraphProto &onnx_graph,
+                                                  const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) ops::Constant;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new Constant failed";
     return nullptr;

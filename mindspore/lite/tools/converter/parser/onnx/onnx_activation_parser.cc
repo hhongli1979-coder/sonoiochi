@@ -18,14 +18,14 @@
 #include <memory>
 #include <vector>
 #include "securec/include/securec.h"
-#include "c_ops/fusion/prelu_fusion.h"
-#include "c_ops/elu.h"
-#include "c_ops/fusion/activation.h"
+#include "ops/fusion/prelu_fusion.h"
+#include "ops/elu.h"
+#include "ops/fusion/activation.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *OnnxReluParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
-  auto primitive_c = new (std::nothrow) mindspore::Activation;
+ops::PrimitiveC *OnnxReluParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) ops::Activation;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new ReLU failed";
     return nullptr;
@@ -36,9 +36,8 @@ mindspore::PrimitiveC *OnnxReluParser::Parse(const onnx::GraphProto &onnx_graph,
   return primitive_c;
 }
 
-mindspore::PrimitiveC *OnnxLeakyReluParser::Parse(const onnx::GraphProto &onnx_graph,
-                                                  const onnx::NodeProto &onnx_node) {
-  auto primitive_c = new (std::nothrow) mindspore::Activation;
+ops::PrimitiveC *OnnxLeakyReluParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) ops::Activation;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new LeakyRelu failed";
     return nullptr;
@@ -56,8 +55,8 @@ mindspore::PrimitiveC *OnnxLeakyReluParser::Parse(const onnx::GraphProto &onnx_g
   return primitive_c;
 }
 
-mindspore::PrimitiveC *OnnxPReluParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
-  auto primitive_c = new (std::nothrow) mindspore::PReLUFusion;
+ops::PrimitiveC *OnnxPReluParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) ops::PReLUFusion;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new PReLU failed";
     return nullptr;
@@ -103,8 +102,8 @@ mindspore::PrimitiveC *OnnxPReluParser::Parse(const onnx::GraphProto &onnx_graph
   return primitive_c;
 }
 
-mindspore::PrimitiveC *OnnxEluParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
-  auto primitive_c = new (std::nothrow) mindspore::Elu;
+ops::PrimitiveC *OnnxEluParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) ops::Elu;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new Elu failed";
     return nullptr;
@@ -120,8 +119,8 @@ mindspore::PrimitiveC *OnnxEluParser::Parse(const onnx::GraphProto &onnx_graph, 
   return primitive_c;
 }
 
-mindspore::PrimitiveC *OnnxTanhParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
-  auto primitive_c = new (std::nothrow) mindspore::Activation;
+ops::PrimitiveC *OnnxTanhParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) ops::Activation;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new Tanh failed";
     return nullptr;
@@ -132,8 +131,8 @@ mindspore::PrimitiveC *OnnxTanhParser::Parse(const onnx::GraphProto &onnx_graph,
   return primitive_c;
 }
 
-mindspore::PrimitiveC *OnnxSigmoidParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
-  auto primitive_c = new (std::nothrow) mindspore::Activation;
+ops::PrimitiveC *OnnxSigmoidParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) ops::Activation;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new Sigmoid failed";
     return nullptr;

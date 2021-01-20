@@ -17,13 +17,13 @@
 #include "tools/converter/parser/tflite/tflite_range_parser.h"
 #include <vector>
 #include <memory>
-#include "c_ops/range.h"
+#include "ops/range.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TfliteRangeParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::Range();
+ops::PrimitiveC *TfliteRangeParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                          const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::Range();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new Range failed";
     return nullptr;

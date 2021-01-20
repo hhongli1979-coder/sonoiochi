@@ -19,15 +19,15 @@
 #include <string>
 #include <vector>
 #include "tools/converter/parser/tf/tf_node_parser_registry.h"
-#include "c_ops/logical_and.h"
+#include "ops/logical_and.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TFLogicalParser::Parse(const tensorflow::NodeDef &tf_op,
-                                              const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
-                                              std::vector<std::string> *inputs, int *output_size) {
+ops::PrimitiveC *TFLogicalParser::Parse(const tensorflow::NodeDef &tf_op,
+                                        const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
+                                        std::vector<std::string> *inputs, int *output_size) {
   if (tf_op.op() == "LogicalAnd") {
-    auto primitive_c = new (std::nothrow) mindspore::LogicalAnd;
+    auto primitive_c = new (std::nothrow) ops::LogicalAnd;
     if (primitive_c == nullptr) {
       MS_LOG(ERROR) << "new LogicalAnd failed";
       return nullptr;

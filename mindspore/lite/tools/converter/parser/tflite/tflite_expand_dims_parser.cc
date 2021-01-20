@@ -17,13 +17,13 @@
 #include "tools/converter/parser/tflite/tflite_expand_dims_parser.h"
 #include <vector>
 #include <memory>
-#include "c_ops/expand_dims.h"
+#include "ops/expand_dims.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TfliteExpandDimsParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                     const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::ExpandDims();
+ops::PrimitiveC *TfliteExpandDimsParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                               const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::ExpandDims();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new ExpandDims failed";
     return nullptr;

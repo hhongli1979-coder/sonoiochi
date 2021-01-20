@@ -19,24 +19,24 @@
 #include <map>
 #include <vector>
 #include "tools/converter/parser/tf/tf_node_parser_registry.h"
-#include "c_ops/fusion/add_fusion.h"
-#include "c_ops/fusion/div_fusion.h"
-#include "c_ops/greater.h"
-#include "c_ops/greater_equal.h"
-#include "c_ops/less.h"
-#include "c_ops/less_equal.h"
-#include "c_ops/equal.h"
-#include "c_ops/maximum.h"
-#include "c_ops/minimum.h"
-#include "c_ops/fusion/mul_fusion.h"
-#include "c_ops/not_equal.h"
-#include "c_ops/fusion/sub_fusion.h"
+#include "ops/fusion/add_fusion.h"
+#include "ops/fusion/div_fusion.h"
+#include "ops/greater.h"
+#include "ops/greater_equal.h"
+#include "ops/less.h"
+#include "ops/less_equal.h"
+#include "ops/equal.h"
+#include "ops/maximum.h"
+#include "ops/minimum.h"
+#include "ops/fusion/mul_fusion.h"
+#include "ops/not_equal.h"
+#include "ops/fusion/sub_fusion.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TFArithmeticParser::Parse(const tensorflow::NodeDef &tf_op,
-                                                 const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
-                                                 std::vector<std::string> *inputs, int *output_size) {
+ops::PrimitiveC *TFArithmeticParser::Parse(const tensorflow::NodeDef &tf_op,
+                                           const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
+                                           std::vector<std::string> *inputs, int *output_size) {
   *output_size = 1;
   if (AddOpInput(tf_op, 0, inputs) != RET_OK || AddOpInput(tf_op, 1, inputs) != RET_OK) {
     MS_LOG(ERROR) << "add op input failed";
@@ -44,84 +44,84 @@ mindspore::PrimitiveC *TFArithmeticParser::Parse(const tensorflow::NodeDef &tf_o
   }
 
   if (tf_op.op() == "Add" || tf_op.op() == "AddV2") {
-    auto primitive_c = new (std::nothrow) mindspore::AddFusion;
+    auto primitive_c = new (std::nothrow) ops::AddFusion;
     if (primitive_c == nullptr) {
       MS_LOG(ERROR) << "new AddFusion failed";
       return nullptr;
     }
     return primitive_c;
   } else if (tf_op.op() == "Sub") {
-    auto primitive_c = new (std::nothrow) mindspore::SubFusion;
+    auto primitive_c = new (std::nothrow) ops::SubFusion;
     if (primitive_c == nullptr) {
       MS_LOG(ERROR) << "new SubFusion failed";
       return nullptr;
     }
     return primitive_c;
   } else if (tf_op.op() == "Mul") {
-    auto primitive_c = new (std::nothrow) mindspore::MulFusion;
+    auto primitive_c = new (std::nothrow) ops::MulFusion;
     if (primitive_c == nullptr) {
       MS_LOG(ERROR) << "new MulFusion failed";
       return nullptr;
     }
     return primitive_c;
   } else if (tf_op.op() == "Div" || tf_op.op() == "RealDiv") {
-    auto primitive_c = new (std::nothrow) mindspore::DivFusion;
+    auto primitive_c = new (std::nothrow) ops::DivFusion;
     if (primitive_c == nullptr) {
       MS_LOG(ERROR) << "new DivFusion failed";
       return nullptr;
     }
     return primitive_c;
   } else if (tf_op.op() == "Maximum") {
-    auto primitive_c = new (std::nothrow) mindspore::Maximum;
+    auto primitive_c = new (std::nothrow) ops::Maximum;
     if (primitive_c == nullptr) {
       MS_LOG(ERROR) << "new Maximum failed";
       return nullptr;
     }
     return primitive_c;
   } else if (tf_op.op() == "Minimum") {
-    auto primitive_c = new (std::nothrow) mindspore::Minimum;
+    auto primitive_c = new (std::nothrow) ops::Minimum;
     if (primitive_c == nullptr) {
       MS_LOG(ERROR) << "new Minimum failed";
       return nullptr;
     }
     return primitive_c;
   } else if (tf_op.op() == "Greater") {
-    auto primitive_c = new (std::nothrow) mindspore::Greater;
+    auto primitive_c = new (std::nothrow) ops::Greater;
     if (primitive_c == nullptr) {
       MS_LOG(ERROR) << "new Greater failed";
       return nullptr;
     }
     return primitive_c;
   } else if (tf_op.op() == "GreaterEqual") {
-    auto primitive_c = new (std::nothrow) mindspore::GreaterEqual;
+    auto primitive_c = new (std::nothrow) ops::GreaterEqual;
     if (primitive_c == nullptr) {
       MS_LOG(ERROR) << "new GreaterEqual failed";
       return nullptr;
     }
     return primitive_c;
   } else if (tf_op.op() == "Less") {
-    auto primitive_c = new (std::nothrow) mindspore::Less;
+    auto primitive_c = new (std::nothrow) ops::Less;
     if (primitive_c == nullptr) {
       MS_LOG(ERROR) << "new Less failed";
       return nullptr;
     }
     return primitive_c;
   } else if (tf_op.op() == "LessEqual") {
-    auto primitive_c = new (std::nothrow) mindspore::LessEqual;
+    auto primitive_c = new (std::nothrow) ops::LessEqual;
     if (primitive_c == nullptr) {
       MS_LOG(ERROR) << "new LessEqual failed";
       return nullptr;
     }
     return primitive_c;
   } else if (tf_op.op() == "Equal") {
-    auto primitive_c = new (std::nothrow) mindspore::Equal;
+    auto primitive_c = new (std::nothrow) ops::Equal;
     if (primitive_c == nullptr) {
       MS_LOG(ERROR) << "new Equal failed";
       return nullptr;
     }
     return primitive_c;
   } else if (tf_op.op() == "NotEqual") {
-    auto primitive_c = new (std::nothrow) mindspore::NotEqual;
+    auto primitive_c = new (std::nothrow) ops::NotEqual;
     if (primitive_c == nullptr) {
       MS_LOG(ERROR) << "new NotEqual failed";
       return nullptr;

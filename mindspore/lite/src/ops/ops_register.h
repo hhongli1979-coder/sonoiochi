@@ -18,7 +18,7 @@
 #define LITE_MINDSPORE_LITE_C_OPS_OP_REGISTER_H
 
 #include <map>
-#include "c_ops/primitive_c.h"
+#include "ops/primitive_c.h"
 
 namespace mindspore {
 namespace lite {

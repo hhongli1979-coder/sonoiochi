@@ -18,13 +18,13 @@
 #include <vector>
 #include <memory>
 #include <map>
-#include "c_ops/split.h"
+#include "ops/split.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TfliteSplitVParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                 const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::Split();
+ops::PrimitiveC *TfliteSplitVParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                           const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::Split();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new Split failed";
     return nullptr;

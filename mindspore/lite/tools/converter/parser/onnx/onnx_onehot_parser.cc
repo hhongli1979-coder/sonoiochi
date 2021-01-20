@@ -16,12 +16,12 @@
 
 #include "tools/converter/parser/onnx/onnx_onehot_parser.h"
 #include <memory>
-#include "c_ops/one_hot.h"
+#include "ops/one_hot.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *OnnxOneHotParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
-  auto primitive_c = new (std::nothrow) mindspore::OneHot;
+ops::PrimitiveC *OnnxOneHotParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) ops::OneHot;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new OneHot failed";
     return nullptr;

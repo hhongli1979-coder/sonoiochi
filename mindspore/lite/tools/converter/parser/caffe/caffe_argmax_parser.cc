@@ -16,13 +16,12 @@
 
 #include "tools/converter/parser/caffe/caffe_argmax_parser.h"
 #include <memory>
-#include "c_ops/fusion/arg_max_fusion.h"
+#include "ops/fusion/arg_max_fusion.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *CaffeArgMaxParser::Parse(const caffe::LayerParameter &proto,
-                                                const caffe::LayerParameter &weight) {
-  auto primitive_c = new (std::nothrow) mindspore::ArgMaxFusion();
+ops::PrimitiveC *CaffeArgMaxParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
+  auto primitive_c = new (std::nothrow) ops::ArgMaxFusion();
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new ArgMaxFusion failed";
     return nullptr;

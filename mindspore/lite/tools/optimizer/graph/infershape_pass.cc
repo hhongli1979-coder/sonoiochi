@@ -372,7 +372,7 @@ bool InferShapePass::Run(const FuncGraphPtr &func_graph) {
       continue;
     }
     auto cnode = node->cast<CNodePtr>();
-    auto origin_primc = GetValueNode<std::shared_ptr<mindspore::PrimitiveC>>(cnode->input(0));
+    auto origin_primc = GetValueNode<PrimitiveCPtr>(cnode->input(0));
     if (origin_primc == nullptr) {
       auto sub_func_graph = GetValueNode<FuncGraphPtr>(cnode->input(0));
       if (sub_func_graph == nullptr) {

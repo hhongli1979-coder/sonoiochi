@@ -16,12 +16,12 @@
 
 #include "tools/converter/parser/onnx/onnx_argmax_parser.h"
 #include <memory>
-#include "c_ops/fusion/arg_max_fusion.h"
+#include "ops/fusion/arg_max_fusion.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *OnnxArgMaxParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
-  auto primitive_c = new (std::nothrow) mindspore::ArgMaxFusion;
+ops::PrimitiveC *OnnxArgMaxParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) ops::ArgMaxFusion;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new ArgMax failed";
     return nullptr;

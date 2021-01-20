@@ -19,12 +19,12 @@
 #include <memory>
 #include <vector>
 #include <string>
-#include "c_ops/fusion/conv2d_fusion.h"
-#include "c_ops/fusion/depthwise_conv2d_fusion.h"
+#include "ops/fusion/conv2d_fusion.h"
+#include "ops/fusion/depthwise_conv2d_fusion.h"
 
 namespace mindspore::lite {
-mindspore::PrimitiveC *OnnxConvParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
-  auto primitive_c = new (std::nothrow) mindspore::Conv2DFusion;
+ops::PrimitiveC *OnnxConvParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) ops::Conv2DFusion;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new Conv2DFusion failed";
     return nullptr;
@@ -169,7 +169,7 @@ mindspore::PrimitiveC *OnnxConvParser::Parse(const onnx::GraphProto &onnx_graph,
     primitive_c->set_activation_type(mindspore::ActivationType::NO_ACTIVATION);
   }
   if (group == channelIn && channelIn == channelOut) {
-    primitive_c->AddAttr(kIsDepthWise, MakeValue<bool>(true));
+    primitive_c->AddAttr(ops::kIsDepthWise, MakeValue<bool>(true));
   }
 
   return primitive_c;

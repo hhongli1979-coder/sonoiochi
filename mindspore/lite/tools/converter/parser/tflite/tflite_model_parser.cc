@@ -21,10 +21,10 @@
 #include <utility>
 #include "src/param_value_lite.h"
 #include "src/common/file_utils.h"
-#include "c_ops/return.h"
-#include "c_ops/make_tuple.h"
-#include "c_ops/tuple_get_item.h"
-#include "c_ops/primitive_c.h"
+#include "ops/return.h"
+#include "ops/make_tuple.h"
+#include "ops/tuple_get_item.h"
+#include "ops/primitive_c.h"
 
 namespace mindspore {
 namespace lite {
@@ -110,7 +110,7 @@ STATUS TfliteModelParser::ConvertOps() {
     std::vector<AnfNodePtr> op_inputs;
     auto ms_primc = node_parser->Parse(op, tflite_model_);
     if (ms_primc != nullptr) {
-      op_inputs = {NewValueNode(std::shared_ptr<mindspore::PrimitiveC>(ms_primc))};
+      op_inputs = {NewValueNode(std::shared_ptr<ops::PrimitiveC>(ms_primc))};
     } else {
       MS_LOG(ERROR) << "parse failed for node: " << op_name;
       return RET_ERROR;
@@ -235,7 +235,7 @@ STATUS TfliteModelParser::SetTensorQuantParam(const tflite::TensorT *tflite_tens
   return RET_OK;
 }
 
-STATUS TfliteModelParser::ConvertOpQuantParams(const tflite::OperatorT *op, mindspore::PrimitiveC *primitive_c) {
+STATUS TfliteModelParser::ConvertOpQuantParams(const tflite::OperatorT *op, ops::PrimitiveC *primitive_c) {
   if (op == nullptr) {
     MS_LOG(ERROR) << "tflite op is null, get quant params failed.";
     return RET_NULL_PTR;
@@ -306,7 +306,7 @@ STATUS TfliteModelParser::ConvertGraphOutputs() {
   const auto &tflite_subgraph = tflite_model_->subgraphs.front();
   if (tflite_subgraph->outputs.size() > 1) {
     std::vector<AnfNodePtr> make_tuple_inputs;
-    auto make_tuple_prim_ptr = std::make_shared<mindspore::MakeTuple>();
+    auto make_tuple_prim_ptr = std::make_shared<ops::MakeTuple>();
     if (make_tuple_prim_ptr == nullptr) {
       MS_LOG(ERROR) << "new return nullptr";
       return RET_NULL_PTR;
@@ -326,7 +326,7 @@ STATUS TfliteModelParser::ConvertGraphOutputs() {
     make_tuple_cnode->set_fullname_with_scope("return tuple");
 
     std::vector<AnfNodePtr> op_inputs;
-    auto return_prim_ptr = std::make_shared<mindspore::Return>();
+    auto return_prim_ptr = std::make_shared<ops::Return>();
     if (return_prim_ptr == nullptr) {
       MS_LOG(ERROR) << "new return nullptr";
       return RET_NULL_PTR;
@@ -338,7 +338,7 @@ STATUS TfliteModelParser::ConvertGraphOutputs() {
     cnode->set_fullname_with_scope("return");
     func_graph_->set_return(cnode);
   } else {
-    auto returnPrim = std::make_shared<mindspore::Return>();
+    auto returnPrim = std::make_shared<ops::Return>();
     if (returnPrim == nullptr) {
       MS_LOG(ERROR) << "new return nullptr";
       return RET_NULL_PTR;
@@ -436,7 +436,7 @@ STATUS TfliteModelParser::ConvertOutputTensor(const tflite::OperatorT *op, const
                            [](const int32_t &value) { return static_cast<int64_t>(value); });
       auto type_ptr = TypeIdToType(GetTfliteDataType(tensor->type));
       abstract_list.emplace_back(std::make_shared<abstract::AbstractTensor>(type_ptr, shape_vector));
-      auto tuple_get_item_prim_ptr = std::make_shared<mindspore::TupleGetItem>();
+      auto tuple_get_item_prim_ptr = std::make_shared<ops::TupleGetItem>();
       if (tuple_get_item_prim_ptr == nullptr) {
         MS_LOG(ERROR) << "GetTupleGetItemPrim return nullptr";
         return RET_NULL_PTR;

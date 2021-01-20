@@ -16,12 +16,12 @@
 
 #include "tools/converter/parser/onnx/onnx_matmul_parser.h"
 #include <memory>
-#include "c_ops/mat_mul.h"
+#include "ops/mat_mul.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *OnnxMatmulParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
-  auto primitive_c = new (std::nothrow) mindspore::MatMul;
+ops::PrimitiveC *OnnxMatmulParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) ops::MatMul;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new MatMul failed";
     return nullptr;

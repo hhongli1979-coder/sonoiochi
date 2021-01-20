@@ -17,13 +17,13 @@
 #include "tools/converter/parser/onnx/onnx_cast_parser.h"
 #include "tools/converter/parser/onnx/onnx_model_parser.h"
 #include <memory>
-#include "c_ops/cast.h"
+#include "ops/cast.h"
 
 namespace mindspore {
 namespace lite {
 
-mindspore::PrimitiveC *OnnxCastParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
-  auto primitive_c = new (std::nothrow) mindspore::Cast;
+ops::PrimitiveC *OnnxCastParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) ops::Cast;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new Cast failed";
     return nullptr;

@@ -19,14 +19,14 @@
 #include <map>
 #include <vector>
 #include "tools/converter/parser/tf/tf_node_parser_registry.h"
-#include "c_ops/gather.h"
+#include "ops/gather.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TFGatherParser::Parse(const tensorflow::NodeDef &tf_op,
-                                             const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
-                                             std::vector<std::string> *inputs, int *output_size) {
-  auto primitive_c = new (std::nothrow) mindspore::Gather;
+ops::PrimitiveC *TFGatherParser::Parse(const tensorflow::NodeDef &tf_op,
+                                       const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
+                                       std::vector<std::string> *inputs, int *output_size) {
+  auto primitive_c = new (std::nothrow) ops::Gather;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new Gather failed";
     return nullptr;

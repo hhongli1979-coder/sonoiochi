@@ -17,11 +17,12 @@
 #include "tools/converter/parser/onnx/onnx_resize_parser.h"
 #include <string>
 #include <vector>
-#include "c_ops/resize.h"
+#include <map>
+#include "ops/resize.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *OnnxResizeParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+ops::PrimitiveC *OnnxResizeParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto &attribute_name = onnx_node_attr.name();
     if (attribute_name == "mode") {
@@ -33,7 +34,7 @@ mindspore::PrimitiveC *OnnxResizeParser::Parse(const onnx::GraphProto &onnx_grap
   }
 
   // use bilinear method
-  auto primitive_c = new (std::nothrow) mindspore::Resize;
+  auto primitive_c = new (std::nothrow) ops::Resize;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new Resize failed";
     return nullptr;

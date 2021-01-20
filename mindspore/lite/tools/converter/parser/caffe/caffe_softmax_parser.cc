@@ -16,13 +16,12 @@
 
 #include "tools/converter/parser/caffe/caffe_softmax_parser.h"
 #include <memory>
-#include "c_ops/softmax.h"
+#include "ops/softmax.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *CaffeSoftmaxParser::Parse(const caffe::LayerParameter &proto,
-                                                 const caffe::LayerParameter &weight) {
-  auto primitive_c = new (std::nothrow) mindspore::Softmax();
+ops::PrimitiveC *CaffeSoftmaxParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
+  auto primitive_c = new (std::nothrow) ops::Softmax();
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new Softmax failed";
     return nullptr;

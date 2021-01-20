@@ -18,13 +18,13 @@
 #include "tools/converter/parser/tflite/tflite_broadcast_to_parser.h"
 #include <vector>
 #include <memory>
-#include "c_ops/broadcast_to.h"
+#include "ops/broadcast_to.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TfliteBroadcastToParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                      const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::BroadcastTo();
+ops::PrimitiveC *TfliteBroadcastToParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::BroadcastTo();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new BroadcastTo failed";
     return nullptr;

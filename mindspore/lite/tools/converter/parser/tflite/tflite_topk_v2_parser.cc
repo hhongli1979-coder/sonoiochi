@@ -18,13 +18,13 @@
 #include "tools/converter/parser/tflite/tflite_topk_v2_parser.h"
 #include <vector>
 #include <memory>
-#include "c_ops/fusion/topk_fusion.h"
+#include "ops/fusion/topk_fusion.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TfliteTopKV2Parser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                 const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::TopKFusion();
+ops::PrimitiveC *TfliteTopKV2Parser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                           const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::TopKFusion();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new TopKFusion failed";
     return nullptr;

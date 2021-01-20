@@ -29,7 +29,7 @@
 #include "ir/dtype/type_id.h"
 #include "include/errorcode.h"
 #include "tools/converter/parser/tflite/tflite_util.h"
-#include "c_ops/primitive_c.h"
+#include "ops/primitive_c.h"
 
 namespace mindspore {
 namespace lite {
@@ -39,8 +39,8 @@ class TfliteNodeParser {
 
   virtual ~TfliteNodeParser() = default;
 
-  virtual mindspore::PrimitiveC *Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                       const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  virtual ops::PrimitiveC *Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                 const std::unique_ptr<tflite::ModelT> &tflite_model) {
     return nullptr;
   }
 

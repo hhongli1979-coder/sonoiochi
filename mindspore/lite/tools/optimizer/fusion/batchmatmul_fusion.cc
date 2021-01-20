@@ -17,7 +17,7 @@
 #include <memory>
 #include <vector>
 #include <algorithm>
-#include "c_ops/mat_mul.h"
+#include "ops/mat_mul.h"
 #include "schema/inner/model_generated.h"
 #include "src/param_value_lite.h"
 #include "utils/utils.h"
@@ -141,7 +141,7 @@ const AnfNodePtr BatchMatMulFusion::Process(const FuncGraphPtr &func_graph, cons
   auto left_matmul_input = left_slice_cnode->input(1);
   auto right_reshape_node = fullconnect_cnode->input(2);
 
-  auto matmul_cvalue = new (std::nothrow) mindspore::MatMul();
+  auto matmul_cvalue = new (std::nothrow) mindspore::ops::MatMul();
   if (matmul_cvalue == nullptr) {
     MS_LOG(ERROR) << "new MatMul failed";
     return nullptr;
@@ -184,7 +184,7 @@ const AnfNodePtr BatchMatMulFusion::Process(const FuncGraphPtr &func_graph, cons
   rmatmul_quant_params.emplace_back(jointed_quant_params);
   quant_params_holder->set_input_quant_params(rmatmul_quant_params);
   matmul_cvalue->AddAttr("quant_params", quant_params_holder);
-  auto matmul_value_node = NewValueNode(std::shared_ptr<PrimitiveC>(matmul_cvalue));
+  auto matmul_value_node = NewValueNode(std::shared_ptr<ops::PrimitiveC>(matmul_cvalue));
   std::vector<AnfNodePtr> matmul_inputs = {matmul_value_node, left_matmul_input};
 
   // batchmatmul right node may be const
@@ -196,7 +196,7 @@ const AnfNodePtr BatchMatMulFusion::Process(const FuncGraphPtr &func_graph, cons
     }
     auto prim = GetValueNode<PrimitiveCPtr>(matmul_value_node);
     MS_ASSERT(prim != nullptr);
-    auto prim_matmul = prim->cast<std::shared_ptr<mindspore::MatMul>>();
+    auto prim_matmul = prim->cast<std::shared_ptr<mindspore::ops::MatMul>>();
     MS_ASSERT(prim_matmul != nullptr);
     prim_matmul->set_transpose_b(true);
     matmul_inputs.push_back(rmatmul_paramter);

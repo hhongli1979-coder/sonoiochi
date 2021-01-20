@@ -28,7 +28,7 @@ class CaffeArgMaxParser : public CaffeNodeParser {
   CaffeArgMaxParser() : CaffeNodeParser("argmax") {}
   ~CaffeArgMaxParser() override = default;
 
-  mindspore::PrimitiveC *Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) override;
+  ops::PrimitiveC *Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) override;
 };
 }  // namespace lite
 }  // namespace mindspore

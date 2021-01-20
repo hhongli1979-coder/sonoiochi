@@ -16,7 +16,7 @@
 #include "tools/optimizer/graph/while_pass.h"
 #include <vector>
 #include <memory>
-#include "c_ops/switch.h"
+#include "ops/switch.h"
 #include "include/errorcode.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "src/common/log_adapter.h"
@@ -24,7 +24,7 @@
 namespace mindspore::opt {
 
 ValueNodePtr WhilePass::GetSwitchAnfPrim() {
-  auto switch_prim = std::make_shared<mindspore::Switch>();
+  auto switch_prim = std::make_shared<mindspore::ops::Switch>();
   ValueNodePtr partial_anf_prim = NewValueNode(switch_prim);
   return partial_anf_prim;
 }

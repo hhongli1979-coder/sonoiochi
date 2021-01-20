@@ -16,13 +16,12 @@
 
 #include "tools/converter/parser/caffe/caffe_permute_parser.h"
 #include <memory>
-#include "c_ops/transpose.h"
+#include "ops/transpose.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *CaffePermuteParser::Parse(const caffe::LayerParameter &proto,
-                                                 const caffe::LayerParameter &weight) {
-  auto primitive_c = new (std::nothrow) mindspore::Transpose();
+ops::PrimitiveC *CaffePermuteParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
+  auto primitive_c = new (std::nothrow) ops::Transpose();
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new Transpose failed";
     return nullptr;

@@ -23,7 +23,7 @@
 #include <memory>
 #include "tools/converter/parser/tf/tf_util.h"
 #include "proto/graph.pb.h"
-#include "c_ops/primitive_c.h"
+#include "ops/primitive_c.h"
 #include "mindspore/core/utils/check_convert_utils.h"
 
 namespace mindspore {
@@ -34,9 +34,9 @@ class TFNodeParser {
 
   virtual ~TFNodeParser() = default;
 
-  virtual mindspore::PrimitiveC *Parse(const tensorflow::NodeDef &tf_op,
-                                       const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
-                                       std::vector<std::string> *inputs, int *output_size) {
+  virtual ops::PrimitiveC *Parse(const tensorflow::NodeDef &tf_op,
+                                 const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
+                                 std::vector<std::string> *inputs, int *output_size) {
     return nullptr;
   }
 

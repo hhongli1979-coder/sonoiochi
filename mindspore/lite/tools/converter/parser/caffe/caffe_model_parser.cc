@@ -23,9 +23,9 @@
 #include "tools/common/graph_util.h"
 #include "tools/common/protobuf_utils.h"
 #include "src/param_value_lite.h"
-#include "c_ops/return.h"
-#include "c_ops/make_tuple.h"
-#include "c_ops/tuple_get_item.h"
+#include "ops/return.h"
+#include "ops/make_tuple.h"
+#include "ops/tuple_get_item.h"
 
 namespace mindspore::lite {
 CaffeModelParser::CaffeModelParser() = default;
@@ -117,7 +117,7 @@ STATUS CaffeModelParser::ConvertLayers() {
     }
 
     // build cnode
-    std::vector<AnfNodePtr> op_inputs = {NewValueNode(std::shared_ptr<mindspore::PrimitiveC>(primitive_c))};
+    std::vector<AnfNodePtr> op_inputs = {NewValueNode(std::shared_ptr<ops::PrimitiveC>(primitive_c))};
     op_inputs.insert(op_inputs.end(), input_nodes.begin(), input_nodes.end());
     op_inputs.insert(op_inputs.end(), const_parameters.begin(), const_parameters.end());
     auto new_cnode = func_graph_ptr_->NewCNode(op_inputs);
@@ -236,7 +236,7 @@ STATUS CaffeModelParser::ConvertGraphOutputs() {
   caffeInspector.InspectModel(caffe_model_);
   if (caffeInspector.GetGraphOutput().size() > 1) {
     std::vector<AnfNodePtr> make_tuple_inputs;
-    auto make_tuple_prim_ptr = std::make_shared<mindspore::MakeTuple>();
+    auto make_tuple_prim_ptr = std::make_shared<ops::MakeTuple>();
     if (make_tuple_prim_ptr == nullptr) {
       MS_LOG(ERROR) << "GetMakeTuplePrim return nullptr";
       return RET_NULL_PTR;
@@ -255,7 +255,7 @@ STATUS CaffeModelParser::ConvertGraphOutputs() {
     make_tuple_cnode->set_fullname_with_scope("return tuple");
 
     std::vector<AnfNodePtr> op_inputs;
-    auto return_prim_ptr = std::make_shared<mindspore::Return>();
+    auto return_prim_ptr = std::make_shared<ops::Return>();
     if (return_prim_ptr == nullptr) {
       MS_LOG(ERROR) << "new return nullptr";
       return RET_NULL_PTR;
@@ -267,7 +267,7 @@ STATUS CaffeModelParser::ConvertGraphOutputs() {
     cnode->set_fullname_with_scope("return");
     func_graph_ptr_->set_return(cnode);
   } else {
-    auto returnPrim = std::make_shared<mindspore::Return>();
+    auto returnPrim = std::make_shared<ops::Return>();
     if (returnPrim == nullptr) {
       MS_LOG(ERROR) << "new return nullptr";
       return RET_NULL_PTR;
@@ -292,8 +292,7 @@ STATUS CaffeModelParser::ConvertGraphOutputs() {
 }
 
 STATUS CaffeModelParser::ConvertLayerQuantParams(const caffe::LayerParameter &layer,
-                                                 const caffe::LayerParameter &weight,
-                                                 mindspore::PrimitiveC *primitive_c) {
+                                                 const caffe::LayerParameter &weight, ops::PrimitiveC *primitive_c) {
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "primitive_c is null, get quant params failed.";
     return RET_NULL_PTR;
@@ -405,7 +404,7 @@ STATUS CaffeModelParser::ConvertTop(const caffe::LayerParameter &layer, const CN
   AbstractBasePtrList abstract_list;
   for (int i = 0; i < layer.top_size(); i++) {
     abstract_list.emplace_back(std::make_shared<abstract::AbstractTensor>(type_ptr, shape_vector));
-    auto tuple_get_item_prim_ptr = std::make_shared<mindspore::TupleGetItem>();
+    auto tuple_get_item_prim_ptr = std::make_shared<ops::TupleGetItem>();
     if (tuple_get_item_prim_ptr == nullptr) {
       MS_LOG(ERROR) << "GetTupleGetItemPrim return nullptr";
       return RET_NULL_PTR;

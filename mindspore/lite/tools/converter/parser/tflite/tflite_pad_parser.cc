@@ -18,13 +18,13 @@
 #include <vector>
 #include <memory>
 #include <string>
-#include "c_ops/fusion/pad_fusion.h"
+#include "ops/fusion/pad_fusion.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TflitePadParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                              const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::PadFusion();
+ops::PrimitiveC *TflitePadParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                        const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::PadFusion();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new PadFusion failed";
     return nullptr;

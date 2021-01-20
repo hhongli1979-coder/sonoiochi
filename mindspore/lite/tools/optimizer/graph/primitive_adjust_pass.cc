@@ -19,63 +19,63 @@
 #include <memory>
 #include <set>
 #include <string>
-#include "c_ops/abs.h"
-#include "c_ops/batch_norm.h"
-#include "c_ops/elu.h"
-#include "c_ops/depthwise_conv2d.h"
-#include "c_ops/fused_batch_norm.h"
-#include "c_ops/fusion/activation.h"
-#include "c_ops/fusion/add_fusion.h"
-#include "c_ops/fusion/adder_fusion.h"
-#include "c_ops/fusion/arg_max_fusion.h"
-#include "c_ops/fusion/arg_min_fusion.h"
-#include "c_ops/fusion/avg_pool_fusion.h"
-#include "c_ops/fusion/conv2d_backprop_filter_fusion.h"
-#include "c_ops/fusion/conv2d_backprop_input_fusion.h"
-#include "c_ops/fusion/conv2d_fusion.h"
-#include "c_ops/fusion/conv2d_transpose_fusion.h"
-#include "c_ops/fusion/div_fusion.h"
-#include "c_ops/fusion/exp_fusion.h"
-#include "c_ops/fusion/l2_normalize_fusion.h"
-#include "c_ops/fusion/layer_norm_fusion.h"
-#include "c_ops/fusion/max_pool_fusion.h"
-#include "c_ops/fusion/mul_fusion.h"
-#include "c_ops/fusion/pad_fusion.h"
-#include "c_ops/fusion/prelu_fusion.h"
-#include "c_ops/fusion/reduce_fusion.h"
-#include "c_ops/fusion/scale_fusion.h"
-#include "c_ops/fusion/sub_fusion.h"
-#include "c_ops/fusion/tile_fusion.h"
-#include "c_ops/fusion/topk_fusion.h"
-#include "c_ops/gelu.h"
-#include "c_ops/leaky_relu.h"
-#include "c_ops/reduce_all.h"
-#include "c_ops/reduce_asum.h"
-#include "c_ops/reduce_max.h"
-#include "c_ops/reduce_mean.h"
-#include "c_ops/reduce_min.h"
-#include "c_ops/reduce_prod.h"
-#include "c_ops/reduce_sum.h"
-#include "c_ops/reduce_sum_square.h"
-#include "c_ops/relu.h"
-#include "c_ops/relu6.h"
-#include "c_ops/sigmoid.h"
-#include "c_ops/tanh.h"
+#include "ops/abs.h"
+#include "ops/batch_norm.h"
+#include "ops/elu.h"
+#include "ops/depthwise_conv2d.h"
+#include "ops/fused_batch_norm.h"
+#include "ops/fusion/activation.h"
+#include "ops/fusion/add_fusion.h"
+#include "ops/fusion/adder_fusion.h"
+#include "ops/fusion/arg_max_fusion.h"
+#include "ops/fusion/arg_min_fusion.h"
+#include "ops/fusion/avg_pool_fusion.h"
+#include "ops/fusion/conv2d_backprop_filter_fusion.h"
+#include "ops/fusion/conv2d_backprop_input_fusion.h"
+#include "ops/fusion/conv2d_fusion.h"
+#include "ops/fusion/conv2d_transpose_fusion.h"
+#include "ops/fusion/div_fusion.h"
+#include "ops/fusion/exp_fusion.h"
+#include "ops/fusion/l2_normalize_fusion.h"
+#include "ops/fusion/layer_norm_fusion.h"
+#include "ops/fusion/max_pool_fusion.h"
+#include "ops/fusion/mul_fusion.h"
+#include "ops/fusion/pad_fusion.h"
+#include "ops/fusion/prelu_fusion.h"
+#include "ops/fusion/reduce_fusion.h"
+#include "ops/fusion/scale_fusion.h"
+#include "ops/fusion/sub_fusion.h"
+#include "ops/fusion/tile_fusion.h"
+#include "ops/fusion/topk_fusion.h"
+#include "ops/gelu.h"
+#include "ops/leaky_relu.h"
+#include "ops/reduce_all.h"
+#include "ops/reduce_asum.h"
+#include "ops/reduce_max.h"
+#include "ops/reduce_mean.h"
+#include "ops/reduce_min.h"
+#include "ops/reduce_prod.h"
+#include "ops/reduce_sum.h"
+#include "ops/reduce_sum_square.h"
+#include "ops/relu.h"
+#include "ops/relu6.h"
+#include "ops/sigmoid.h"
+#include "ops/tanh.h"
 
 namespace mindspore {
 namespace opt {
 namespace {
 std::map<std::string, mindspore::ActivationType> activation_map = {
-  {kNameAbs, mindspore::ABS},         {kNameElu, mindspore::ELU},
-  {kNameGeLU, mindspore::GELU},       {kNameLeakyRelu, mindspore::LEAKY_RELU},
-  {kNameReLU, mindspore::RELU},       {kNameReLU6, mindspore::RELU6},
-  {kNameSigmoid, mindspore::SIGMOID}, {kNameTanh, mindspore::TANH}};
+  {ops::kNameAbs, mindspore::ABS},         {ops::kNameElu, mindspore::ELU},
+  {ops::kNameGelu, mindspore::GELU},       {ops::kNameLeakyRelu, mindspore::LEAKY_RELU},
+  {ops::kNameReLU, mindspore::RELU},       {ops::kNameReLU6, mindspore::RELU6},
+  {ops::kNameSigmoid, mindspore::SIGMOID}, {ops::kNameTanh, mindspore::TANH}};
 
 std::map<std::string, mindspore::ReduceMode> reduce_map = {
-  {kNameReduceAll, mindspore::Reduce_All}, {kNameReduceASum, mindspore::Reduce_ASum},
-  {kNameReduceMax, mindspore::Reduce_Max}, {kNameReduceMean, mindspore::Reduce_Mean},
-  {kNameReduceMin, mindspore::Reduce_Min}, {kNameReduceProd, mindspore::Reduce_Prod},
-  {kNameReduceSum, mindspore::Reduce_Sum}, {kNameReduceSumSquare, mindspore::Reduce_Sum_Square}};
+  {ops::kNameReduceAll, mindspore::Reduce_All}, {ops::kNameReduceASum, mindspore::Reduce_ASum},
+  {ops::kNameReduceMax, mindspore::Reduce_Max}, {ops::kNameReduceMean, mindspore::Reduce_Mean},
+  {ops::kNameReduceMin, mindspore::Reduce_Min}, {ops::kNameReduceProd, mindspore::Reduce_Prod},
+  {ops::kNameReduceSum, mindspore::Reduce_Sum}, {ops::kNameReduceSumSquare, mindspore::Reduce_Sum_Square}};
 
 template <typename T>
 int MoveAttrMapCommon(const ValueNodePtr &value_node) {
@@ -99,7 +99,7 @@ int MoveAttrMapActivation(const ValueNodePtr &value_node) {
     MS_LOG(ERROR) << "value node is invalid.";
     return lite::RET_ERROR;
   }
-  auto dst_prim = std::make_shared<mindspore::Activation>();
+  auto dst_prim = std::make_shared<ops::Activation>();
   MS_ASSERT(dst_prim != nullptr);
   dst_prim->SetAttrs(src_prim->attrs());
   auto iter = activation_map.find(src_prim->name());
@@ -119,7 +119,7 @@ int MoveAttrMapReduce(const ValueNodePtr &value_node) {
     MS_LOG(ERROR) << "value node is invalid.";
     return lite::RET_ERROR;
   }
-  auto dst_prim = std::make_shared<mindspore::ReduceFusion>();
+  auto dst_prim = std::make_shared<ops::ReduceFusion>();
   MS_ASSERT(dst_prim != nullptr);
   dst_prim->SetAttrs(src_prim->attrs());
   auto iter = reduce_map.find(src_prim->name());
@@ -139,25 +139,25 @@ int MoveAttrMapConv2D(const ValueNodePtr &value_node) {
     MS_LOG(ERROR) << "value node is invalid.";
     return lite::RET_ERROR;
   }
-  auto dst_prim = std::make_shared<mindspore::Conv2DFusion>();
+  auto dst_prim = std::make_shared<ops::Conv2DFusion>();
   MS_ASSERT(dst_prim != nullptr);
   dst_prim->SetAttrs(src_prim->attrs());
-  if (dst_prim->GetAttr(kStride) != nullptr) {
+  if (dst_prim->GetAttr(ops::kStride) != nullptr) {
     auto stride = dst_prim->get_stride();
     std::vector<int64_t> new_stride = {stride[2], stride[3]};
     dst_prim->set_stride(new_stride);
   }
-  if (dst_prim->GetAttr(kDilation) != nullptr) {
+  if (dst_prim->GetAttr(ops::kDilation) != nullptr) {
     auto dilation = dst_prim->get_dilation();
     std::vector<int64_t> new_dilation = {dilation[2], dilation[3]};
     dst_prim->set_dilation(new_dilation);
   }
   int64_t group = 1;
-  if (dst_prim->GetAttr(kGroup) != nullptr) {
+  if (dst_prim->GetAttr(ops::kGroup) != nullptr) {
     group = dst_prim->get_group();
   }
   if (group > 1) {
-    dst_prim->AddAttr(kIsDepthWise, MakeValue<bool>(true));
+    dst_prim->AddAttr(ops::kIsDepthWise, MakeValue<bool>(true));
   }
   dst_prim->set_group(group);
   value_node->set_value(dst_prim);
@@ -201,28 +201,67 @@ bool PrimitiveAdjustPass::Run(const FuncGraphPtr &func_graph) {
   return true;
 }
 
+using ops::kNameAbs;
+using ops::kNameAdd;
+using ops::kNameAdder;
+using ops::kNameArgMax;
+using ops::kNameArgMin;
+using ops::kNameAvgPool;
+using ops::kNameBatchNorm;
+using ops::kNameConv2D;
+using ops::kNameConv2DBackpropFilter;
+using ops::kNameConv2DBackpropInput;
+using ops::kNameConv2dTranspose;
+using ops::kNameDepthWiseConv2D;
+using ops::kNameDiv;
+using ops::kNameElu;
+using ops::kNameExp;
+using ops::kNameGelu;
+using ops::kNameL2Normalize;
+using ops::kNameLayerNorm;
+using ops::kNameLeakyRelu;
+using ops::kNameMaxPool;
+using ops::kNameMul;
+using ops::kNamePad;
+using ops::kNamePReLU;
+using ops::kNameReduceAll;
+using ops::kNameReduceASum;
+using ops::kNameReduceMax;
+using ops::kNameReduceMean;
+using ops::kNameReduceMin;
+using ops::kNameReduceProd;
+using ops::kNameReduceSum;
+using ops::kNameReduceSumSquare;
+using ops::kNameReLU;
+using ops::kNameReLU6;
+using ops::kNameScale;
+using ops::kNameSigmoid;
+using ops::kNameSub;
+using ops::kNameTanh;
+using ops::kNameTile;
+using ops::kNameTopK;
 REGIST_PRIMITIVE_ADJUST(kNameAbs, MoveAttrMapActivation)
-REGIST_PRIMITIVE_ADJUST(kNameAdd, MoveAttrMapCommon<mindspore::AddFusion>)
-REGIST_PRIMITIVE_ADJUST(kNameAdder, MoveAttrMapCommon<mindspore::AdderFusion>)
-REGIST_PRIMITIVE_ADJUST(kNameArgMax, MoveAttrMapCommon<mindspore::ArgMaxFusion>)
-REGIST_PRIMITIVE_ADJUST(kNameArgMin, MoveAttrMapCommon<mindspore::ArgMinFusion>)
-REGIST_PRIMITIVE_ADJUST(kNameAvgPool, MoveAttrMapCommon<mindspore::AvgPoolFusion>)
-REGIST_PRIMITIVE_ADJUST(kNameBatchNorm, MoveAttrMapCommon<mindspore::FusedBatchNorm>)
-REGIST_PRIMITIVE_ADJUST(kNameConv2DBackpropFilter, MoveAttrMapCommon<mindspore::Conv2DBackpropFilterFusion>)
-REGIST_PRIMITIVE_ADJUST(kNameConv2DBackpropInput, MoveAttrMapCommon<mindspore::Conv2DBackpropInputFusion>)
+REGIST_PRIMITIVE_ADJUST(kNameAdd, MoveAttrMapCommon<ops::AddFusion>)
+REGIST_PRIMITIVE_ADJUST(kNameAdder, MoveAttrMapCommon<ops::AdderFusion>)
+REGIST_PRIMITIVE_ADJUST(kNameArgMax, MoveAttrMapCommon<ops::ArgMaxFusion>)
+REGIST_PRIMITIVE_ADJUST(kNameArgMin, MoveAttrMapCommon<ops::ArgMinFusion>)
+REGIST_PRIMITIVE_ADJUST(kNameAvgPool, MoveAttrMapCommon<ops::AvgPoolFusion>)
+REGIST_PRIMITIVE_ADJUST(kNameBatchNorm, MoveAttrMapCommon<ops::FusedBatchNorm>)
+REGIST_PRIMITIVE_ADJUST(kNameConv2DBackpropFilter, MoveAttrMapCommon<ops::Conv2DBackpropFilterFusion>)
+REGIST_PRIMITIVE_ADJUST(kNameConv2DBackpropInput, MoveAttrMapCommon<ops::Conv2DBackpropInputFusion>)
 REGIST_PRIMITIVE_ADJUST(kNameConv2D, MoveAttrMapConv2D)
 REGIST_PRIMITIVE_ADJUST(kNameDepthWiseConv2D, MoveAttrMapConv2D)
-REGIST_PRIMITIVE_ADJUST(kNameConv2dTranspose, MoveAttrMapCommon<mindspore::Conv2dTransposeFusion>)
-REGIST_PRIMITIVE_ADJUST(kNameDiv, MoveAttrMapCommon<mindspore::DivFusion>)
+REGIST_PRIMITIVE_ADJUST(kNameConv2dTranspose, MoveAttrMapCommon<ops::Conv2dTransposeFusion>)
+REGIST_PRIMITIVE_ADJUST(kNameDiv, MoveAttrMapCommon<ops::DivFusion>)
 REGIST_PRIMITIVE_ADJUST(kNameElu, MoveAttrMapActivation)
-REGIST_PRIMITIVE_ADJUST(kNameExp, MoveAttrMapCommon<mindspore::ExpFusion>)
-REGIST_PRIMITIVE_ADJUST(kNameGeLU, MoveAttrMapActivation)
-REGIST_PRIMITIVE_ADJUST(kNameL2Normalize, MoveAttrMapCommon<mindspore::L2NormalizeFusion>)
-REGIST_PRIMITIVE_ADJUST(kNameLayerNorm, MoveAttrMapCommon<mindspore::LayerNormFusion>)
+REGIST_PRIMITIVE_ADJUST(kNameExp, MoveAttrMapCommon<ops::ExpFusion>)
+REGIST_PRIMITIVE_ADJUST(kNameGelu, MoveAttrMapActivation)
+REGIST_PRIMITIVE_ADJUST(kNameL2Normalize, MoveAttrMapCommon<ops::L2NormalizeFusion>)
+REGIST_PRIMITIVE_ADJUST(kNameLayerNorm, MoveAttrMapCommon<ops::LayerNormFusion>)
 REGIST_PRIMITIVE_ADJUST(kNameLeakyRelu, MoveAttrMapActivation)
-REGIST_PRIMITIVE_ADJUST(kNameMaxPool, MoveAttrMapCommon<mindspore::MaxPoolFusion>)
-REGIST_PRIMITIVE_ADJUST(kNameMul, MoveAttrMapCommon<mindspore::MulFusion>)
-REGIST_PRIMITIVE_ADJUST(kNamePad, MoveAttrMapCommon<mindspore::PadFusion>)
+REGIST_PRIMITIVE_ADJUST(kNameMaxPool, MoveAttrMapCommon<ops::MaxPoolFusion>)
+REGIST_PRIMITIVE_ADJUST(kNameMul, MoveAttrMapCommon<ops::MulFusion>)
+REGIST_PRIMITIVE_ADJUST(kNamePad, MoveAttrMapCommon<ops::PadFusion>)
 REGIST_PRIMITIVE_ADJUST(kNameReduceAll, MoveAttrMapReduce)
 REGIST_PRIMITIVE_ADJUST(kNameReduceASum, MoveAttrMapReduce)
 REGIST_PRIMITIVE_ADJUST(kNameReduceMax, MoveAttrMapReduce)
@@ -233,13 +272,13 @@ REGIST_PRIMITIVE_ADJUST(kNameReduceSum, MoveAttrMapReduce)
 REGIST_PRIMITIVE_ADJUST(kNameReduceSumSquare, MoveAttrMapReduce)
 REGIST_PRIMITIVE_ADJUST(kNameReLU, MoveAttrMapActivation)
 REGIST_PRIMITIVE_ADJUST(kNameReLU6, MoveAttrMapActivation)
-REGIST_PRIMITIVE_ADJUST(kNamePReLU, MoveAttrMapCommon<mindspore::PReLUFusion>)
-REGIST_PRIMITIVE_ADJUST(kNameScale, MoveAttrMapCommon<mindspore::ScaleFusion>)
+REGIST_PRIMITIVE_ADJUST(kNamePReLU, MoveAttrMapCommon<ops::PReLUFusion>)
+REGIST_PRIMITIVE_ADJUST(kNameScale, MoveAttrMapCommon<ops::ScaleFusion>)
 REGIST_PRIMITIVE_ADJUST(kNameSigmoid, MoveAttrMapActivation)
-REGIST_PRIMITIVE_ADJUST(kNameSub, MoveAttrMapCommon<mindspore::SubFusion>)
+REGIST_PRIMITIVE_ADJUST(kNameSub, MoveAttrMapCommon<ops::SubFusion>)
 REGIST_PRIMITIVE_ADJUST(kNameTanh, MoveAttrMapActivation)
-REGIST_PRIMITIVE_ADJUST(kNameTile, MoveAttrMapCommon<mindspore::TileFusion>)
-REGIST_PRIMITIVE_ADJUST(kNameTopK, MoveAttrMapCommon<mindspore::TopKFusion>)
+REGIST_PRIMITIVE_ADJUST(kNameTile, MoveAttrMapCommon<ops::TileFusion>)
+REGIST_PRIMITIVE_ADJUST(kNameTopK, MoveAttrMapCommon<ops::TopKFusion>)
 
 }  // namespace opt
 }  // namespace mindspore

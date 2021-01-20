@@ -17,13 +17,13 @@
 #include "tools/converter/parser/tflite/tflite_transpose_parser.h"
 #include <vector>
 #include <memory>
-#include "c_ops/transpose.h"
+#include "ops/transpose.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TfliteTransposeParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                    const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::Transpose();
+ops::PrimitiveC *TfliteTransposeParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                              const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::Transpose();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new Transpose failed";
     return nullptr;

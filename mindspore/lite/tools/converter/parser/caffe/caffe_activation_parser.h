@@ -28,7 +28,7 @@ class CaffeReluParser : public CaffeNodeParser {
   CaffeReluParser() : CaffeNodeParser("relu") {}
   ~CaffeReluParser() override = default;
 
-  mindspore::PrimitiveC *Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) override;
+  ops::PrimitiveC *Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) override;
 };
 
 class CaffeRelu6Parser : public CaffeNodeParser {
@@ -36,7 +36,7 @@ class CaffeRelu6Parser : public CaffeNodeParser {
   CaffeRelu6Parser() : CaffeNodeParser("relu6") {}
   ~CaffeRelu6Parser() override = default;
 
-  mindspore::PrimitiveC *Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) override;
+  ops::PrimitiveC *Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) override;
 };
 
 class CaffeSigmoidParser : public CaffeNodeParser {
@@ -44,7 +44,7 @@ class CaffeSigmoidParser : public CaffeNodeParser {
   CaffeSigmoidParser() : CaffeNodeParser("sigmoid") {}
   ~CaffeSigmoidParser() override = default;
 
-  mindspore::PrimitiveC *Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) override;
+  ops::PrimitiveC *Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) override;
 };
 
 class CaffeTanhParser : public CaffeNodeParser {
@@ -52,7 +52,7 @@ class CaffeTanhParser : public CaffeNodeParser {
   CaffeTanhParser() : CaffeNodeParser("tanh") {}
   ~CaffeTanhParser() override = default;
 
-  mindspore::PrimitiveC *Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) override;
+  ops::PrimitiveC *Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) override;
 };
 }  // namespace lite
 }  // namespace mindspore

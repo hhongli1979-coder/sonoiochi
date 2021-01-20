@@ -33,7 +33,7 @@ OP_SCHEMA_DEF_END(ActivationGrad)
 
 OP_SCHEMA_DEF(Adam)
 OP_ATTR(use_locking, bool)
-OP_ATTR(use_nesteroy, bool)
+OP_ATTR(use_nesterov, bool)
 OP_SCHEMA_DEF_END(Adam)
 
 OP_SCHEMA_DEF(AddFusion)
@@ -573,7 +573,6 @@ OP_ATTR_ENUM(round_mode, RoundMode)
 OP_SCHEMA_DEF_END(PoolingGrad)
 
 OP_SCHEMA_DEF(PowFusion)
-OP_ATTR(power, float)  // DEPRECATED
 OP_ATTR(scale, float)
 OP_ATTR(shift, float)
 OP_SCHEMA_DEF_END(PowFusion)

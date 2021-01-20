@@ -17,13 +17,13 @@
 #include "tools/converter/parser/tflite/tflite_slice_parser.h"
 #include <vector>
 #include <memory>
-#include "c_ops/fusion/slice_fusion.h"
+#include "ops/fusion/slice_fusion.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TfliteSliceParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::SliceFusion();
+ops::PrimitiveC *TfliteSliceParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                          const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::SliceFusion();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new SliceFusion failed";
     return nullptr;

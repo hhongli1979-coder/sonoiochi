@@ -22,7 +22,7 @@
 #include <vector>
 #include <memory>
 #include "schema/inner/model_generated.h"
-#include "c_ops/primitive_c.h"
+#include "ops/primitive_c.h"
 #include "ir/func_graph.h"
 #include "tools/converter/converter_context.h"
 

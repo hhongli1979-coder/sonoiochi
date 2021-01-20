@@ -20,21 +20,21 @@
 #include <vector>
 #include "flatbuffers/flexbuffers.h"
 
-#include "c_ops/audio_spectrogram.h"
-#include "c_ops/custom_extract_features.h"
-#include "c_ops/custom_normalize.h"
-#include "c_ops/custom_predict.h"
-#include "c_ops/detection_post_process.h"
-#include "c_ops/identity.h"
-#include "c_ops/fft_real.h"
-#include "c_ops/fft_imag.h"
-#include "c_ops/mfcc.h"
-#include "c_ops/rfft.h"
+#include "ops/audio_spectrogram.h"
+#include "ops/custom_extract_features.h"
+#include "ops/custom_normalize.h"
+#include "ops/custom_predict.h"
+#include "ops/detection_post_process.h"
+#include "ops/identity.h"
+#include "ops/fft_real.h"
+#include "ops/fft_imag.h"
+#include "ops/mfcc.h"
+#include "ops/rfft.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TfliteCustomParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                 const std::unique_ptr<tflite::ModelT> &tflite_model) {
+ops::PrimitiveC *TfliteCustomParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                           const std::unique_ptr<tflite::ModelT> &tflite_model) {
   MS_ASSERT(tflite_op != nullptr);
   MS_ASSERT(tflite_model != nullptr);
   const auto &custom_attr = tflite_op->custom_options;
@@ -68,9 +68,9 @@ mindspore::PrimitiveC *TfliteCustomParser::Parse(const std::unique_ptr<tflite::O
   }
 }
 
-mindspore::PrimitiveC *TfliteCustomParser::DetectPostProcess(const std::vector<uint8_t> &custom_attr,
-                                                             const std::unique_ptr<tflite::OperatorT> &tflite_op) {
-  auto prim = new (std::nothrow) mindspore::DetectionPostProcess();
+ops::PrimitiveC *TfliteCustomParser::DetectPostProcess(const std::vector<uint8_t> &custom_attr,
+                                                       const std::unique_ptr<tflite::OperatorT> &tflite_op) {
+  auto prim = new (std::nothrow) ops::DetectionPostProcess();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new DetectionPostProcess failed";
     return nullptr;
@@ -106,8 +106,8 @@ mindspore::PrimitiveC *TfliteCustomParser::DetectPostProcess(const std::vector<u
   return prim;
 }
 
-mindspore::PrimitiveC *TfliteCustomParser::AudioSpectrogram(const std::vector<uint8_t> &custom_attr) {
-  auto prim = new (std::nothrow) mindspore::AudioSpectrogram();
+ops::PrimitiveC *TfliteCustomParser::AudioSpectrogram(const std::vector<uint8_t> &custom_attr) {
+  auto prim = new (std::nothrow) ops::AudioSpectrogram();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new AudioSpectrogram failed";
     return nullptr;
@@ -121,8 +121,8 @@ mindspore::PrimitiveC *TfliteCustomParser::AudioSpectrogram(const std::vector<ui
   return prim;
 }
 
-mindspore::PrimitiveC *TfliteCustomParser::Mfcc(const std::vector<uint8_t> &custom_attr) {
-  auto prim = new (std::nothrow) mindspore::Mfcc();
+ops::PrimitiveC *TfliteCustomParser::Mfcc(const std::vector<uint8_t> &custom_attr) {
+  auto prim = new (std::nothrow) ops::Mfcc();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new Mfcc failed";
     return nullptr;
@@ -137,8 +137,8 @@ mindspore::PrimitiveC *TfliteCustomParser::Mfcc(const std::vector<uint8_t> &cust
   return prim;
 }
 
-mindspore::PrimitiveC *TfliteCustomParser::Predict(const std::vector<uint8_t> &custom_attr) {
-  auto prim = new (std::nothrow) mindspore::CustomPredict();
+ops::PrimitiveC *TfliteCustomParser::Predict(const std::vector<uint8_t> &custom_attr) {
+  auto prim = new (std::nothrow) ops::CustomPredict();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new CustomPredict failed";
     return nullptr;
@@ -150,8 +150,8 @@ mindspore::PrimitiveC *TfliteCustomParser::Predict(const std::vector<uint8_t> &c
   return prim;
 }
 
-mindspore::PrimitiveC *TfliteCustomParser::Normalize() {
-  auto prim = new (std::nothrow) mindspore::CustomNormalize();
+ops::PrimitiveC *TfliteCustomParser::Normalize() {
+  auto prim = new (std::nothrow) ops::CustomNormalize();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new CustomNormalize failed";
     return nullptr;
@@ -160,8 +160,8 @@ mindspore::PrimitiveC *TfliteCustomParser::Normalize() {
   return prim;
 }
 
-mindspore::PrimitiveC *TfliteCustomParser::ExtractFeatures() {
-  auto prim = new (std::nothrow) mindspore::CustomExtractFeatures();
+ops::PrimitiveC *TfliteCustomParser::ExtractFeatures() {
+  auto prim = new (std::nothrow) ops::CustomExtractFeatures();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new CustomExtractFeatures failed";
     return nullptr;
@@ -170,10 +170,10 @@ mindspore::PrimitiveC *TfliteCustomParser::ExtractFeatures() {
   return prim;
 }
 
-mindspore::PrimitiveC *TfliteCustomParser::Rfft(const std::vector<uint8_t> &custom_attr,
-                                                const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::Rfft();
+ops::PrimitiveC *TfliteCustomParser::Rfft(const std::vector<uint8_t> &custom_attr,
+                                          const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                          const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::Rfft();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new Rfft failed";
     return nullptr;
@@ -196,8 +196,8 @@ mindspore::PrimitiveC *TfliteCustomParser::Rfft(const std::vector<uint8_t> &cust
   return prim;
 }
 
-mindspore::PrimitiveC *TfliteCustomParser::FftReal() {
-  auto prim = new (std::nothrow) mindspore::FftReal();
+ops::PrimitiveC *TfliteCustomParser::FftReal() {
+  auto prim = new (std::nothrow) ops::FftReal();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new FftReal failed";
     return nullptr;
@@ -206,8 +206,8 @@ mindspore::PrimitiveC *TfliteCustomParser::FftReal() {
   return prim;
 }
 
-mindspore::PrimitiveC *TfliteCustomParser::FftImag() {
-  auto prim = new (std::nothrow) mindspore::FftImag();
+ops::PrimitiveC *TfliteCustomParser::FftImag() {
+  auto prim = new (std::nothrow) ops::FftImag();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new FftImag failed";
     return nullptr;
@@ -216,8 +216,8 @@ mindspore::PrimitiveC *TfliteCustomParser::FftImag() {
   return prim;
 }
 
-mindspore::PrimitiveC *TfliteCustomParser::Identity() {
-  auto prim = new (std::nothrow) mindspore::Identity();
+ops::PrimitiveC *TfliteCustomParser::Identity() {
+  auto prim = new (std::nothrow) ops::Identity();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new Identity failed";
     return nullptr;

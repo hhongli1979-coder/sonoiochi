@@ -19,14 +19,14 @@
 #include <map>
 #include <vector>
 #include "tools/converter/parser/tf/tf_node_parser_registry.h"
-#include "c_ops/mat_mul.h"
+#include "ops/mat_mul.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TFMatMulParser::Parse(const tensorflow::NodeDef &tf_op,
-                                             const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
-                                             std::vector<std::string> *inputs, int *output_size) {
-  auto primitive_c = new (std::nothrow) mindspore::MatMul;
+ops::PrimitiveC *TFMatMulParser::Parse(const tensorflow::NodeDef &tf_op,
+                                       const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
+                                       std::vector<std::string> *inputs, int *output_size) {
+  auto primitive_c = new (std::nothrow) ops::MatMul;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new MatMul failed";
     return nullptr;

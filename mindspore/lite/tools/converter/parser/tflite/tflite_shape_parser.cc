@@ -17,13 +17,13 @@
 #include "tools/converter/parser/tflite/tflite_shape_parser.h"
 #include <vector>
 #include <memory>
-#include "c_ops/shape.h"
+#include "ops/shape.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TfliteShapeParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::Shape();
+ops::PrimitiveC *TfliteShapeParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                          const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::Shape();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new Shape failed";
     return nullptr;

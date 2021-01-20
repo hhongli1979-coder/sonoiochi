@@ -18,12 +18,12 @@
 #include <memory>
 #include <vector>
 #include <algorithm>
-#include "c_ops/split.h"
+#include "ops/split.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *OnnxSplitParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
-  auto primitive_c = new (std::nothrow) mindspore::Split;
+ops::PrimitiveC *OnnxSplitParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) ops::Split;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new Split failed";
     return nullptr;

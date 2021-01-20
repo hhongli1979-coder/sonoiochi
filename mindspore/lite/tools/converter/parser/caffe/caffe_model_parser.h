@@ -23,7 +23,7 @@
 #include <unordered_map>
 #include "tools/converter/model_parser.h"
 #include "proto/caffe.pb.h"
-#include "c_ops/primitive_c.h"
+#include "ops/primitive_c.h"
 
 namespace mindspore::lite {
 class CaffeModelParser : public ModelParser {
@@ -48,7 +48,7 @@ class CaffeModelParser : public ModelParser {
   STATUS ConvertLayers();
 
   static STATUS ConvertLayerQuantParams(const caffe::LayerParameter &layer, const caffe::LayerParameter &weight,
-                                        mindspore::PrimitiveC *primitive_c);
+                                        ops::PrimitiveC *primitive_c);
 
   STATUS ConvertBlobs(const caffe::LayerParameter &layer, std::vector<ParameterPtr> *const_parameters);
 

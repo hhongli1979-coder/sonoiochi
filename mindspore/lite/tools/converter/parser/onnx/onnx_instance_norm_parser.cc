@@ -16,13 +16,12 @@
 
 #include "tools/converter/parser/onnx/onnx_instance_norm_parser.h"
 #include <memory>
-#include "c_ops/fusion/layer_norm_fusion.h"
+#include "ops/fusion/layer_norm_fusion.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *OnnxInstanceNormParser::Parse(const onnx::GraphProto &onnx_graph,
-                                                     const onnx::NodeProto &onnx_node) {
-  auto primitive_c = new (std::nothrow) mindspore::LayerNormFusion;
+ops::PrimitiveC *OnnxInstanceNormParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) ops::LayerNormFusion;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new LayerNormFusion failed";
     return nullptr;

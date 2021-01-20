@@ -15,8 +15,8 @@
  */
 #include "tools/optimizer/fusion/sigmoid_mul_fusion.h"
 #include <memory>
-#include "c_ops/fusion/activation.h"
-#include "c_ops/op_utils.h"
+#include "ops/fusion/activation.h"
+#include "ops/op_utils.h"
 #include "src/param_value_lite.h"
 #include "schema/inner/model_generated.h"
 #include "utils/utils.h"
@@ -49,8 +49,8 @@ const AnfNodePtr SigmoidMulFusion::Process(const FuncGraphPtr &func_graph, const
   auto activation_cnode = mul_cnode->input(2)->cast<CNodePtr>();
   MS_ASSERT(activation_cnode != nullptr);
   // activation must sigmoid
-  auto activation_prim = GetValueNode<std::shared_ptr<mindspore::Activation>>(activation_cnode->input(0));
-  if (activation_prim == nullptr || (activation_prim->GetAttr(kActivationType) != nullptr &&
+  auto activation_prim = GetValueNode<std::shared_ptr<mindspore::ops::Activation>>(activation_cnode->input(0));
+  if (activation_prim == nullptr || (activation_prim->GetAttr(ops::kActivationType) != nullptr &&
                                      activation_prim->get_activation_type() != mindspore::SIGMOID)) {
     return nullptr;
   }

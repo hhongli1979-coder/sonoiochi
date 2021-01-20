@@ -16,12 +16,12 @@
 
 #include "tools/converter/parser/onnx/onnx_lrn_parser.h"
 #include <memory>
-#include "c_ops/lrn.h"
+#include "ops/lrn.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *OnnxLrnParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
-  auto primitive_c = new (std::nothrow) mindspore::Lrn;
+ops::PrimitiveC *OnnxLrnParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) ops::Lrn;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new LRN failed";
     return nullptr;

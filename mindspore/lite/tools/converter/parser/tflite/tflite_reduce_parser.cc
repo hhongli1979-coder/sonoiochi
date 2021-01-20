@@ -17,13 +17,13 @@
 #include "tools/converter/parser/tflite/tflite_reduce_parser.h"
 #include <vector>
 #include <memory>
-#include "c_ops/fusion/reduce_fusion.h"
+#include "ops/fusion/reduce_fusion.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TfliteReduceParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                 const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::ReduceFusion();
+ops::PrimitiveC *TfliteReduceParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                           const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::ReduceFusion();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new ReduceFusion failed";
     return nullptr;

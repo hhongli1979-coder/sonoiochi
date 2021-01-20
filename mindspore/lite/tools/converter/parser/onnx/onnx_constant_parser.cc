@@ -19,12 +19,11 @@
 #include <memory>
 #include <algorithm>
 #include "tools/converter/parser/onnx/onnx_model_parser.h"
-#include "c_ops/constant.h"
+#include "ops/constant.h"
 
 namespace mindspore {
 namespace lite {
-STATUS OnnxConstantParser::AddDataInfoAttr(const onnx::TensorProto &onnx_const_tensor,
-                                           mindspore::PrimitiveC *primitive_c) {
+STATUS OnnxConstantParser::AddDataInfoAttr(const onnx::TensorProto &onnx_const_tensor, ops::PrimitiveC *primitive_c) {
   ParamValueLitePtr param_value = std::make_shared<ParamValueLite>();
   if (param_value == nullptr) {
     MS_LOG(ERROR) << "new a paramValueLite failed.";
@@ -52,8 +51,8 @@ STATUS OnnxConstantParser::AddDataInfoAttr(const onnx::TensorProto &onnx_const_t
   return RET_OK;
 }
 
-mindspore::PrimitiveC *OnnxConstantParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
-  auto primitive_c = new (std::nothrow) mindspore::Constant;
+ops::PrimitiveC *OnnxConstantParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) ops::Constant;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new Constant failed";
     return nullptr;

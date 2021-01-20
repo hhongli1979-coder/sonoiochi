@@ -17,12 +17,12 @@
 #include "tools/converter/parser/onnx/onnx_pad_parser.h"
 #include <memory>
 #include <vector>
-#include "c_ops/fusion/pad_fusion.h"
+#include "ops/fusion/pad_fusion.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *OnnxPadParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
-  auto primitive_c = new (std::nothrow) mindspore::PadFusion;
+ops::PrimitiveC *OnnxPadParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) ops::PadFusion;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new PadFusion failed";
     return nullptr;

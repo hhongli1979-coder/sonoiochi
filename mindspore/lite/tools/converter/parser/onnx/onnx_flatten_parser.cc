@@ -16,12 +16,12 @@
 
 #include "tools/converter/parser/onnx/onnx_flatten_parser.h"
 #include <memory>
-#include "c_ops/flatten.h"
+#include "ops/flatten.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *OnnxFlattenParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
-  auto primitive_c = new (std::nothrow) mindspore::Flatten;
+ops::PrimitiveC *OnnxFlattenParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) ops::Flatten;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new Flatten failed";
     return nullptr;

@@ -15,12 +15,12 @@
  */
 #include "tools/optimizer/fusion/layer_norm_fusion.h"
 #include <memory>
-#include "c_ops/fusion/add_fusion.h"
-#include "c_ops/fusion/layer_norm_fusion.h"
-#include "c_ops/fusion/mul_fusion.h"
-#include "c_ops/fusion/reduce_fusion.h"
-#include "c_ops/fusion/sub_fusion.h"
-#include "c_ops/rsqrt.h"
+#include "ops/fusion/add_fusion.h"
+#include "ops/fusion/layer_norm_fusion.h"
+#include "ops/fusion/mul_fusion.h"
+#include "ops/fusion/reduce_fusion.h"
+#include "ops/fusion/sub_fusion.h"
+#include "ops/rsqrt.h"
 #include "src/param_value_lite.h"
 #include "utils/utils.h"
 #include "tools/optimizer/common/gllo_utils.h"
@@ -125,7 +125,7 @@ const BaseRef LayerNormFusion::DefinePattern() const {
 CNodePtr LayerNormFusion::CreateLayerNormNode(const FuncGraphPtr &func_graph, const EquivPtr &equiv,
                                               const std::vector<int> &shape, const float epsilon) const {
   MS_EXCEPTION_IF_NULL(func_graph);
-  auto layer_norm_cvalue = std::make_shared<mindspore::LayerNormFusion>();
+  auto layer_norm_cvalue = std::make_shared<mindspore::ops::LayerNormFusion>();
   layer_norm_cvalue->set_begin_norm_axis(0 - shape.size());
   layer_norm_cvalue->set_epsilon(epsilon);
   layer_norm_cvalue->set_elementwise_affine(true);
@@ -160,8 +160,8 @@ const AnfNodePtr LayerNormFusion::Process(const FuncGraphPtr &func_graph, const 
     return nullptr;
   }
   auto add2_primitivec = GetValueNode<PrimitiveCPtr>(add2_cnode->input(0));
-  MS_ASSERT(utils::isa<std::shared_ptr<mindspore::AddFusion>>(add2_primitivec));
-  auto add2_op = utils::cast<std::shared_ptr<mindspore::AddFusion>>(add2_primitivec);
+  MS_ASSERT(utils::isa<std::shared_ptr<mindspore::ops::AddFusion>>(add2_primitivec));
+  auto add2_op = utils::cast<std::shared_ptr<mindspore::ops::AddFusion>>(add2_primitivec);
   MS_ASSERT(add2_op != nullptr);
   AnfNodePtr sub1_node = add2_cnode->input(2);
   if (CheckIfAnfNodeIsNull(sub1_node) != lite::RET_OK) {
@@ -174,8 +174,8 @@ const AnfNodePtr LayerNormFusion::Process(const FuncGraphPtr &func_graph, const 
     return nullptr;
   }
   auto sub1_primitivec = GetValueNode<PrimitiveCPtr>(sub1_cnode->input(0));
-  MS_ASSERT(utils::isa<std::shared_ptr<mindspore::SubFusion>>(sub1_primitivec));
-  auto sub1_op = utils::cast<std::shared_ptr<mindspore::SubFusion>>(sub1_primitivec);
+  MS_ASSERT(utils::isa<std::shared_ptr<mindspore::ops::SubFusion>>(sub1_primitivec));
+  auto sub1_op = utils::cast<std::shared_ptr<mindspore::ops::SubFusion>>(sub1_primitivec);
   MS_ASSERT(sub1_op != nullptr);
   AnfNodePtr beta_node = sub1_cnode->input(1);
   AnfNodePtr mul3_node = sub1_cnode->input(2);
@@ -197,8 +197,8 @@ const AnfNodePtr LayerNormFusion::Process(const FuncGraphPtr &func_graph, const 
     return nullptr;
   }
   auto mul3_primitivec = GetValueNode<PrimitiveCPtr>(mul3_cnode->input(0));
-  MS_ASSERT(utils::isa<std::shared_ptr<mindspore::MulFusion>>(mul3_primitivec));
-  auto mul3_op = utils::cast<std::shared_ptr<mindspore::MulFusion>>(mul3_primitivec);
+  MS_ASSERT(utils::isa<std::shared_ptr<mindspore::ops::MulFusion>>(mul3_primitivec));
+  auto mul3_op = utils::cast<std::shared_ptr<mindspore::ops::MulFusion>>(mul3_primitivec);
   MS_ASSERT(mul3_op != nullptr);
   AnfNodePtr mean1_node = mul3_cnode->input(1);
   AnfNodePtr mul2_node = mul3_cnode->input(2);
@@ -212,8 +212,8 @@ const AnfNodePtr LayerNormFusion::Process(const FuncGraphPtr &func_graph, const 
     return nullptr;
   }
   auto mul2_primitivec = GetValueNode<PrimitiveCPtr>(mul2_cnode->input(0));
-  MS_ASSERT(utils::isa<std::shared_ptr<mindspore::MulFusion>>(mul2_primitivec));
-  auto mul2_op = utils::cast<std::shared_ptr<mindspore::MulFusion>>(mul2_primitivec);
+  MS_ASSERT(utils::isa<std::shared_ptr<mindspore::ops::MulFusion>>(mul2_primitivec));
+  auto mul2_op = utils::cast<std::shared_ptr<mindspore::ops::MulFusion>>(mul2_primitivec);
   MS_ASSERT(mul2_op != nullptr);
   AnfNodePtr rsqrt_node = mul2_cnode->input(1);
   AnfNodePtr gamma_node = mul2_cnode->input(2);
@@ -236,8 +236,8 @@ const AnfNodePtr LayerNormFusion::Process(const FuncGraphPtr &func_graph, const 
     return nullptr;
   }
   auto rsqrt_primitivec = GetValueNode<PrimitiveCPtr>(rsqrt_cnode->input(0));
-  MS_ASSERT(utils::isa<std::shared_ptr<mindspore::Rsqrt>>(rsqrt_primitivec));
-  auto rsqrt_op = utils::cast<std::shared_ptr<mindspore::Rsqrt>>(rsqrt_primitivec);
+  MS_ASSERT(utils::isa<std::shared_ptr<mindspore::ops::Rsqrt>>(rsqrt_primitivec));
+  auto rsqrt_op = utils::cast<std::shared_ptr<mindspore::ops::Rsqrt>>(rsqrt_primitivec);
   MS_ASSERT(rsqrt_op != nullptr);
   AnfNodePtr add1_node = rsqrt_cnode->input(1);
   if (CheckIfAnfNodeIsNull(add1_node) != lite::RET_OK) {
@@ -250,8 +250,8 @@ const AnfNodePtr LayerNormFusion::Process(const FuncGraphPtr &func_graph, const 
     return nullptr;
   }
   auto add1_primitivec = GetValueNode<PrimitiveCPtr>(add1_cnode->input(0));
-  MS_ASSERT(utils::isa<std::shared_ptr<mindspore::AddFusion>>(add1_primitivec));
-  auto add1_op = utils::cast<std::shared_ptr<mindspore::AddFusion>>(add1_primitivec);
+  MS_ASSERT(utils::isa<std::shared_ptr<mindspore::ops::AddFusion>>(add1_primitivec));
+  auto add1_op = utils::cast<std::shared_ptr<mindspore::ops::AddFusion>>(add1_primitivec);
   MS_ASSERT(add1_op != nullptr);
   AnfNodePtr mean2_node = add1_cnode->input(1);
   AnfNodePtr epsilon_node = add1_cnode->input(2);
@@ -276,10 +276,10 @@ const AnfNodePtr LayerNormFusion::Process(const FuncGraphPtr &func_graph, const 
     return nullptr;
   }
   auto mean2_primitivec = GetValueNode<PrimitiveCPtr>(mean2_cnode->input(0));
-  MS_ASSERT(utils::isa<std::shared_ptr<mindspore::ReduceFusion>>(mean2_primitivec));
-  auto mean2_op = utils::cast<std::shared_ptr<mindspore::ReduceFusion>>(mean2_primitivec);
+  MS_ASSERT(utils::isa<std::shared_ptr<mindspore::ops::ReduceFusion>>(mean2_primitivec));
+  auto mean2_op = utils::cast<std::shared_ptr<mindspore::ops::ReduceFusion>>(mean2_primitivec);
   MS_ASSERT(mean2_op != nullptr);
-  if (mean2_op->GetAttr(kMode) != nullptr && mean2_op->get_mode() != mindspore::Reduce_Mean) {
+  if (mean2_op->GetAttr(ops::kMode) != nullptr && mean2_op->get_mode() != mindspore::Reduce_Mean) {
     return nullptr;
   }
   auto mean2_axes = GetReduceAxes(mean2_cnode);
@@ -298,10 +298,10 @@ const AnfNodePtr LayerNormFusion::Process(const FuncGraphPtr &func_graph, const 
     return nullptr;
   }
   auto mean1_primitivec = GetValueNode<PrimitiveCPtr>(mean1_cnode->input(0));
-  MS_ASSERT(utils::isa<std::shared_ptr<mindspore::ReduceFusion>>(mean1_primitivec));
-  auto mean1_op = utils::cast<std::shared_ptr<mindspore::ReduceFusion>>(mean1_primitivec);
+  MS_ASSERT(utils::isa<std::shared_ptr<mindspore::ops::ReduceFusion>>(mean1_primitivec));
+  auto mean1_op = utils::cast<std::shared_ptr<mindspore::ops::ReduceFusion>>(mean1_primitivec);
   MS_ASSERT(mean1_op != nullptr);
-  if (mean1_op->GetAttr(kMode) != nullptr && mean1_op->get_mode() != mindspore::Reduce_Mean) {
+  if (mean1_op->GetAttr(ops::kMode) != nullptr && mean1_op->get_mode() != mindspore::Reduce_Mean) {
     return nullptr;
   }
   AnfNodePtr input3_node = mean1_cnode->input(1);

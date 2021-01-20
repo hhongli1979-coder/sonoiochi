@@ -16,12 +16,12 @@
 
 #include "tools/converter/parser/onnx/onnx_concat_parser.h"
 #include <memory>
-#include "c_ops/concat.h"
+#include "ops/concat.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *OnnxConcatParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
-  auto primitive_c = new (std::nothrow) mindspore::Concat;
+ops::PrimitiveC *OnnxConcatParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) ops::Concat;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new Concat failed";
     return nullptr;

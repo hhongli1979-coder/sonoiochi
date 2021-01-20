@@ -18,14 +18,14 @@
 #include <vector>
 #include <memory>
 #include <string>
-#include "c_ops/fusion/avg_pool_fusion.h"
-#include "c_ops/fusion/max_pool_fusion.h"
+#include "ops/fusion/avg_pool_fusion.h"
+#include "ops/fusion/max_pool_fusion.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TfliteAvgPoolParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                  const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::AvgPoolFusion();
+ops::PrimitiveC *TfliteAvgPoolParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                            const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::AvgPoolFusion();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new AvgPoolFusion failed";
     return nullptr;
@@ -68,9 +68,9 @@ mindspore::PrimitiveC *TfliteAvgPoolParser::Parse(const std::unique_ptr<tflite::
   return prim;
 }
 
-mindspore::PrimitiveC *TfliteMaxPoolParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                  const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::MaxPoolFusion();
+ops::PrimitiveC *TfliteMaxPoolParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                            const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::MaxPoolFusion();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new MaxPoolFusion failed";
     return nullptr;

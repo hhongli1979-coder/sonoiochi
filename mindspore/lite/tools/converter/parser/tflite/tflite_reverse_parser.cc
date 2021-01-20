@@ -17,13 +17,13 @@
 #include "tools/converter/parser/tflite/tflite_reverse_parser.h"
 #include <vector>
 #include <memory>
-#include "c_ops/reverse_v2.h"
+#include "ops/reverse_v2.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TfliteReverseParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                  const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::ReverseV2();
+ops::PrimitiveC *TfliteReverseParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                            const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::ReverseV2();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new ReverseV2 failed";
     return nullptr;

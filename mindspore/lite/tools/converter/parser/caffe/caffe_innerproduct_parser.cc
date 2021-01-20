@@ -16,13 +16,13 @@
 
 #include "tools/converter/parser/caffe/caffe_innerproduct_parser.h"
 #include <memory>
-#include "c_ops/fusion/full_connection.h"
+#include "ops/fusion/full_connection.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *CaffeInnerProductParser::Parse(const caffe::LayerParameter &proto,
-                                                      const caffe::LayerParameter &weight) {
-  auto primitive_c = new (std::nothrow) mindspore::FullConnection();
+ops::PrimitiveC *CaffeInnerProductParser::Parse(const caffe::LayerParameter &proto,
+                                                const caffe::LayerParameter &weight) {
+  auto primitive_c = new (std::nothrow) ops::FullConnection();
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new FullConnection failed";
     return nullptr;

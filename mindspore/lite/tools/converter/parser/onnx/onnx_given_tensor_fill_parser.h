@@ -28,11 +28,11 @@ class OnnxGivenTensorFillParser : public OnnxNodeParser {
   OnnxGivenTensorFillParser() : OnnxNodeParser("GivenTensorFill") {}
   ~OnnxGivenTensorFillParser() override = default;
 
-  mindspore::PrimitiveC *Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) override;
+  ops::PrimitiveC *Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) override;
 
-  STATUS ParseInt8GivenIntTensorFill(const onnx::NodeProto &onnx_node, mindspore::PrimitiveC *primitive_c,
+  STATUS ParseInt8GivenIntTensorFill(const onnx::NodeProto &onnx_node, ops::PrimitiveC *primitive_c,
                                      const std::vector<int> &shape);
-  STATUS ParseInt8GivenTensorFill(const onnx::NodeProto &onnx_node, mindspore::PrimitiveC *primitive_c,
+  STATUS ParseInt8GivenTensorFill(const onnx::NodeProto &onnx_node, ops::PrimitiveC *primitive_c,
                                   const std::vector<int> &shape);
 };
 }  // namespace lite

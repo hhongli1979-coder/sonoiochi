@@ -18,21 +18,21 @@
 #include <memory>
 #include <map>
 #include <vector>
-#include "c_ops/reverse_sequence.h"
+#include "ops/reverse_sequence.h"
 #include "tools/converter/parser/tf/tf_node_parser_registry.h"
 
 namespace mindspore {
 namespace lite {
 
-mindspore::PrimitiveC *TFReverseSequenceParser::Parse(const tensorflow::NodeDef &tf_op,
-                                                      const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
-                                                      std::vector<std::string> *inputs, int *output_size) {
+ops::PrimitiveC *TFReverseSequenceParser::Parse(const tensorflow::NodeDef &tf_op,
+                                                const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
+                                                std::vector<std::string> *inputs, int *output_size) {
   MS_LOG(INFO) << "TF ReverseSequenceParser";
   if (output_size == nullptr) {
     MS_LOG(ERROR) << "primitiveC is nullptr";
     return nullptr;
   }
-  auto primitive = new (std::nothrow) mindspore::ReverseSequence;
+  auto primitive = new (std::nothrow) ops::ReverseSequence;
   if (primitive == nullptr) {
     MS_LOG(ERROR) << "New ReverseSequenceParser failed";
     return nullptr;

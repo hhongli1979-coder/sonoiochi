@@ -16,12 +16,12 @@
 
 #include "tools/converter/parser/onnx/onnx_adder_parser.h"
 #include <memory>
-#include "c_ops/fusion/adder_fusion.h"
+#include "ops/fusion/adder_fusion.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *OnnxAdderParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
-  auto primitive_c = new (std::nothrow) mindspore::AdderFusion;
+ops::PrimitiveC *OnnxAdderParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) ops::AdderFusion;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new AdderFusion failed";
     return nullptr;

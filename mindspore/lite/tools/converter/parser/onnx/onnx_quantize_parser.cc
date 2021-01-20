@@ -16,12 +16,12 @@
 
 #include "tools/converter/parser/onnx/onnx_quantize_parser.h"
 #include <memory>
-#include "c_ops/quantd_type_cast.h"
+#include "ops/quant_dtype_cast.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *OnnxQuantizeParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
-  auto primitive_c = new (std::nothrow) mindspore::QuantDTypeCast;
+ops::PrimitiveC *OnnxQuantizeParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) ops::QuantDTypeCast;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new QuantDTypeCast failed";
     return nullptr;

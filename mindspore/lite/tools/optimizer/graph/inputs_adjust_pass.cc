@@ -18,7 +18,7 @@
 #include <string>
 #include <memory>
 #include <functional>
-#include "c_ops/primitive_c.h"
+#include "ops/primitive_c.h"
 
 namespace mindspore::opt {
 STATUS InputAdjustPass::AddAttrToInput(const FuncGraphPtr &func_graph, const CNodePtr &cnode, int input_num,
@@ -28,7 +28,7 @@ STATUS InputAdjustPass::AddAttrToInput(const FuncGraphPtr &func_graph, const CNo
     MS_LOG(ERROR) << "input is invalid.";
     return lite::RET_INPUT_TENSOR_ERROR;
   }
-  auto primitive_c = GetValueNode<std::shared_ptr<mindspore::PrimitiveC>>(cnode->input(0));
+  auto primitive_c = GetValueNode<PrimitiveCPtr>(cnode->input(0));
   MS_LOG(INFO) << "supplement " << attr_name << " attr to input";
   auto value_ptr = primitive_c->GetAttr(attr_name);
   auto inputs = cnode->inputs();

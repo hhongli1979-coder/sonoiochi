@@ -17,13 +17,12 @@
 #include "tools/converter/parser/caffe/caffe_eltwise_parser.h"
 #include <cmath>
 #include <memory>
-#include "c_ops/eltwise.h"
+#include "ops/eltwise.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *CaffeEltwiseParser::Parse(const caffe::LayerParameter &proto,
-                                                 const caffe::LayerParameter &weight) {
-  auto primitive_c = new (std::nothrow) mindspore::Eltwise();
+ops::PrimitiveC *CaffeEltwiseParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
+  auto primitive_c = new (std::nothrow) ops::Eltwise();
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new Eltwise failed";
     return nullptr;

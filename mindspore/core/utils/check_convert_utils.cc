@@ -25,6 +25,196 @@
 #include "ir/dtype.h"
 
 namespace mindspore {
+
+namespace {
+typedef std::pair<std::map<std::string, int64_t>, std::map<int64_t, std::string>> AttrConverterPair;
+
+static std::map<std::string, int64_t> DataFormatToEnumMap = {
+  {"NCHW", Format::NCHW}, {"NHWC", Format::NHWC},     {"NHWC4", Format::NHWC4},
+  {"HWKC", Format::HWKC}, {"HWCK", Format::HWCK},     {"KCHW", Format::KCHW},
+  {"CKHW", Format::CKHW}, {"KHWC", Format::KHWC},     {"CHWK", Format::CHWK},
+  {"HW", Format::HW},     {"HW4", Format::HW4},       {"NC", Format::NC},
+  {"NC4", Format::NC4},   {"NC4HW4", Format::NC4HW4}, {"NUM_OF_FORMAT", Format::NUM_OF_FORMAT},
+};
+
+static std::map<int64_t, std::string> DataFormatToStrMap = {
+  {Format::NCHW, "NCHW"}, {Format::NHWC, "NHWC"},     {Format::NHWC4, "NHWC4"},
+  {Format::HWKC, "HWKC"}, {Format::HWCK, "HWCK"},     {Format::KCHW, "KCHW"},
+  {Format::CKHW, "CKHW"}, {Format::KHWC, "KHWC"},     {Format::CHWK, "CHWK"},
+  {Format::HW, "HW"},     {Format::HW4, "HW4"},       {Format::NC, "NC"},
+  {Format::NC4, "NC4"},   {Format::NC4HW4, "NC4HW4"}, {Format::NUM_OF_FORMAT, "NUM_OF_FORMAT"},
+};
+
+static std::map<std::string, int64_t> ReductionToEnumMap = {
+  {"REDUCTION_SUM", Reduction::REDUCTION_SUM},
+  {"MEAN", Reduction::MEAN},
+  {"NONE", Reduction::NONE},
+};
+
+static std::map<int64_t, std::string> ReductionToStrMap = {
+  {Reduction::REDUCTION_SUM, "REDUCTION_SUM"},
+  {Reduction::MEAN, "MEAN"},
+  {Reduction::NONE, "NONE"},
+};
+
+static std::map<std::string, int64_t> PadModToEnumMap = {
+  {"PAD", PadMode::PAD},
+  {"SAME", PadMode::SAME},
+  {"VALID", PadMode::VALID},
+};
+
+static std::map<int64_t, std::string> PadModToStrMap = {
+  {PadMode::PAD, "PAD"},
+  {PadMode::SAME, "SAME"},
+  {PadMode::VALID, "VALID"},
+};
+
+AttrConverterPair DataFormatConverter(DataFormatToEnumMap, DataFormatToStrMap);
+AttrConverterPair PadModeConverter(PadModToEnumMap, PadModToStrMap);
+AttrConverterPair ReductionConverter(ReductionToEnumMap, ReductionToStrMap);
+
+static std::map<std::string, AttrConverterPair> ConvAttrMap = {
+  {"format", DataFormatConverter},
+  {"pad_mode", PadModeConverter},
+};
+
+static std::map<std::string, AttrConverterPair> PoolingAttrMap = {
+  {"format", DataFormatConverter},
+  {"pad_mode", PadModeConverter},
+};
+
+static std::map<std::string, AttrConverterPair> DataFormatMap = {
+  {"format", DataFormatConverter},
+};
+
+static std::map<std::string, AttrConverterPair> ReductionMap = {
+  {"reduction", ReductionConverter},
+};
+
+static std::map<std::string, std::map<std::string, AttrConverterPair>> PrimAttrConvertMap = {
+  {"Conv2D", ConvAttrMap},
+  {"Conv2DGradFilter", ConvAttrMap},
+  {"Conv2DGradInput", ConvAttrMap},
+  {"Conv2DBackpropInput", ConvAttrMap},
+  {"Conv2DBackpropFilter", ConvAttrMap},
+  {"Conv3D", ConvAttrMap},
+  {"Conv3DBackpropInput", ConvAttrMap},
+  {"Conv3DBackpropFilter", ConvAttrMap},
+  {"Conv3DTranspose", DataFormatMap},
+  {"DeConv2D", ConvAttrMap},
+  {"DepthwiseConv2D", ConvAttrMap},
+  {"DepthwiseConv2dNative", ConvAttrMap},
+  {"DepthwiseConv2dNativeBackpropInput", ConvAttrMap},
+  {"DepthwiseConv2dNativeBackpropFilter", ConvAttrMap},
+  {"AvgPool", PoolingAttrMap},
+  {"MaxPool", PoolingAttrMap},
+  {"MaxPoolWithArgmax", PoolingAttrMap},
+  {"AvgPoolGrad", PoolingAttrMap},
+  {"AvgPoolGradVm", PoolingAttrMap},
+  {"AvgPoolGradGpu", PoolingAttrMap},
+  {"AvgPoolGradCpu", PoolingAttrMap},
+  {"MaxPoolGrad", PoolingAttrMap},
+  {"MaxPoolGradGrad", PoolingAttrMap},
+  {"MaxPoolGradWithArgmax", PoolingAttrMap},
+  {"MaxPoolGradGradWithArgmax", PoolingAttrMap},
+  {"BatchNorm", DataFormatMap},
+  {"BatchNormGrad", DataFormatMap},
+  {"FusedBatchNormEx", DataFormatMap},
+  {"FusedBatchNormGradEx", DataFormatMap},
+  {"BiasAdd", DataFormatMap},
+  {"BiasAddGrad", DataFormatMap},
+  {"BinaryCrossEntropy", ReductionMap},
+  {"BinaryCrossEntropyGrad", ReductionMap},
+  {"NLLLoss", ReductionMap},
+  {"KLDivLoss", ReductionMap},
+};
+
+const std::map<CompareEnum, std::function<bool(int, int)>> kCompareMap = {
+  {kEqual, [](int num1, int num2) -> bool { return num1 == num2; }},
+  {kNotEqual, [](int num1, int num2) -> bool { return num1 != num2; }},
+  {kLessThan, [](int num1, int num2) -> bool { return num1 < num2; }},
+  {kLessEqual, [](int num1, int num2) -> bool { return num1 <= num2; }},
+  {kGreaterThan, [](int num1, int num2) -> bool { return num1 > num2; }},
+  {kGreaterEqual, [](int num1, int num2) -> bool { return num1 >= num2; }}};
+
+const std::map<CompareRange, std::function<bool(int, std::pair<int, int>)>> kCompareRangeMap = {
+  {kIncludeNeither,
+   [](int num1, std::pair<int, int> range) -> bool { return num1 > range.first && num1 < range.second; }},
+  {kIncludeLeft,
+   [](int num1, std::pair<int, int> range) -> bool { return num1 >= range.first && num1 < range.second; }},
+  {kIncludeRight,
+   [](int num1, std::pair<int, int> range) -> bool { return num1 > range.first && num1 <= range.second; }},
+  {kIncludeBoth,
+   [](int num1, std::pair<int, int> range) -> bool { return num1 >= range.first && num1 <= range.second; }}};
+
+const std::map<CompareEnum, std::string> kCompareToString = {
+  {kEqual, "equal "},          {kNotEqual, "not equal "},       {kLessThan, "less than "},
+  {kLessEqual, "less equal "}, {kGreaterThan, "greater than "}, {kGreaterEqual, "greater equal "}};
+
+const std::map<CompareRange, std::pair<std::string, std::string>> kCompareRangeToString = {
+  {kIncludeNeither, {"in (", ")"}},
+  {kIncludeLeft, {" in [", ")"}},
+  {kIncludeRight, {"in (", "]"}},
+  {kIncludeBoth, {"in [", "]"}}};
+}  // namespace
+
+bool CheckAndConvertUtils::ConvertStringImmToInt(const std::string &op_type, const std::string &attr_name,
+                                                 ValuePtr *const value) {
+  if (value == nullptr) {
+    MS_LOG(ERROR) << "value is nullptr";
+    return false;
+  }
+  if (op_type.empty() || attr_name.empty() || !(*value)->isa<StringImm>()) {
+    return false;
+  }
+  if (PrimAttrConvertMap.find(op_type) == PrimAttrConvertMap.end()) {
+    return false;
+  }
+  auto op_map = PrimAttrConvertMap[op_type];
+  if (op_map.find(attr_name) == op_map.end()) {
+    return false;
+  }
+  auto attr_map = op_map[attr_name];
+
+  std::string real_value = std::dynamic_pointer_cast<StringImm>(*value)->value();
+  transform(real_value.begin(), real_value.end(), real_value.begin(), ::toupper);
+  if (attr_map.first.find(real_value) == attr_map.first.end()) {
+    MS_LOG(WARNING) << "Can not convert value of " << op_type << " " << attr_name << ": " << real_value;
+    return false;
+  }
+  *value = MakeValue<int64_t>(attr_map.first[real_value]);
+  MS_LOG(DEBUG) << "convert str to int, name: " << op_type << ", attr: " << attr_name;
+  return true;
+}
+
+bool CheckAndConvertUtils::ConvertIntImmToString(const std::string &op_type, const std::string &attr_name,
+                                                 ValuePtr *const value) {
+  if (value == nullptr) {
+    MS_LOG(ERROR) << "value is nullptr";
+    return false;
+  }
+  if (op_type.empty() || attr_name.empty() || !(*value)->isa<Int64Imm>()) {
+    return false;
+  }
+  if (PrimAttrConvertMap.find(op_type) == PrimAttrConvertMap.end()) {
+    return false;
+  }
+  auto op_map = PrimAttrConvertMap[op_type];
+  if (op_map.find(attr_name) == op_map.end()) {
+    return false;
+  }
+  auto attr_map = op_map[attr_name];
+
+  int64_t real_value = std::dynamic_pointer_cast<Int64Imm>(*value)->value();
+  if (attr_map.second.find(real_value) == attr_map.second.end()) {
+    MS_LOG(WARNING) << "Can not convert value of " << op_type << " " << attr_name << ": " << real_value;
+    return false;
+  }
+  *value = MakeValue<std::string>(attr_map.second[real_value]);
+  MS_LOG(DEBUG) << "convert int to str, name: " << op_type << ", attr: " << attr_name;
+  return true;
+}
+
 bool CheckAndConvertUtils::IsEqualVector(const std::vector<int64_t> &vec_1, const std::vector<int64_t> &vec_2) {
   if (vec_1.size() != vec_2.size()) {
     return false;
@@ -94,8 +284,8 @@ std::string CheckAndConvertUtils::CheckString(const std::string &arg_name, const
 
 int64_t CheckAndConvertUtils::CheckInteger(const std::string &arg_name, int64_t arg_value, CompareEnum compare_operator,
                                            int64_t match_value, const std::string &prim_name) {
-  auto iter = kCompareMap<float>.find(compare_operator);
-  if (iter == kCompareMap<float>.end()) {
+  auto iter = mindspore::kCompareMap<float>.find(compare_operator);
+  if (iter == mindspore::kCompareMap<float>.end()) {
     MS_EXCEPTION(NotExistsError) << "compare_operator " << compare_operator << " cannot find in the compare map";
   }
   if (iter->second(arg_value, match_value)) {
@@ -108,8 +298,8 @@ int64_t CheckAndConvertUtils::CheckInteger(const std::string &arg_name, int64_t 
     buffer << "For " << prim_name << " the ";
   }
   buffer << arg_name << " must ";
-  auto iter_to_string = kCompareToString.find(compare_operator);
-  if (iter_to_string == kCompareToString.end()) {
+  auto iter_to_string = mindspore::kCompareToString.find(compare_operator);
+  if (iter_to_string == mindspore::kCompareToString.end()) {
     MS_EXCEPTION(NotExistsError) << "compare_operator " << compare_operator << " cannot find in the compare string map";
   }
   buffer << iter_to_string->second << match_value << " , but got " << arg_value;
@@ -132,8 +322,8 @@ std::vector<int64_t> CheckAndConvertUtils::ConvertShapePtrToShape(const std::str
 void CheckAndConvertUtils::Check(const string &arg_name, int64_t arg_value, CompareEnum compare_type,
                                  const string &value_name, int64_t value, const string &prim_name,
                                  ExceptionType exception_type) {
-  auto iter = kCompareMap<float>.find(compare_type);
-  if (iter == kCompareMap<float>.end()) {
+  auto iter = mindspore::kCompareMap<float>.find(compare_type);
+  if (iter == mindspore::kCompareMap<float>.end()) {
     MS_EXCEPTION(NotExistsError) << "the compare type :" << compare_type << " is not in the compare map";
   }
   if (iter->second(arg_value, value)) {
@@ -145,8 +335,8 @@ void CheckAndConvertUtils::Check(const string &arg_name, int64_t arg_value, Comp
   } else {
     buffer << "For " << prim_name << " the ";
   }
-  auto iter_to_string = kCompareToString.find(compare_type);
-  if (iter_to_string == kCompareToString.end()) {
+  auto iter_to_string = mindspore::kCompareToString.find(compare_type);
+  if (iter_to_string == mindspore::kCompareToString.end()) {
     MS_EXCEPTION(NotExistsError) << "compare_operator " << compare_type << " cannot find in the compare string map";
   }
   MS_EXCEPTION(exception_type) << buffer.str() << arg_name << " should be " << iter_to_string->second << value

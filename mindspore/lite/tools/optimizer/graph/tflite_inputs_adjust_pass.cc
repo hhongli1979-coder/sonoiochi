@@ -16,9 +16,9 @@
 #include "tools/optimizer/graph/tflite_inputs_adjust_pass.h"
 #include <vector>
 #include <memory>
-#include "c_ops/fusion/pad_fusion.h"
-#include "c_ops/op_utils.h"
-#include "c_ops/resize.h"
+#include "ops/fusion/pad_fusion.h"
+#include "ops/op_utils.h"
+#include "ops/resize.h"
 #include "tools/converter/quant_param_holder.h"
 #include "tools/converter/quantizer/quant_cast.h"
 
@@ -28,9 +28,9 @@ bool CheckResize(const CNodePtr &c_node) {
   if (!CheckPrimitiveType(c_node, prim::kPrimResize)) {
     return false;
   }
-  auto prim_resize = GetValueNode<std::shared_ptr<mindspore::Resize>>(c_node->input(0));
-  if (prim_resize == nullptr || prim_resize->GetAttr(kNewHeight) == nullptr ||
-      prim_resize->GetAttr(kNewWidth) == nullptr) {
+  auto prim_resize = GetValueNode<std::shared_ptr<ops::Resize>>(c_node->input(0));
+  if (prim_resize == nullptr || prim_resize->GetAttr(ops::kNewHeight) == nullptr ||
+      prim_resize->GetAttr(ops::kNewWidth) == nullptr) {
     return false;
   }
   int64_t new_height = prim_resize->get_new_height();
@@ -107,7 +107,7 @@ bool TfliteInputsAdjustPass::Run(const FuncGraphPtr &graph) {
       continue;
     }
     auto cnode = node->cast<CNodePtr>();
-    auto primitive_c = GetValueNode<std::shared_ptr<PrimitiveC>>(cnode->input(0));
+    auto primitive_c = GetValueNode<PrimitiveCPtr>(cnode->input(0));
     if (CheckPrimitiveType(node, prim::kPrimConv2dTransposeFusion)) {
       cnode->set_input(1, cnode->input(3));
       auto inputs = cnode->inputs();

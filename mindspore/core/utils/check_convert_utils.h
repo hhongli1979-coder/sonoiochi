@@ -277,6 +277,8 @@ class CheckAndConvertUtils {
                                            bool allow_mix = false);
   static TypeId CheckTypeSame(const std::string &arg_name, const TypePtr arg_type, const std::set<TypeId> &valid_type,
                               const std::string &prim_name);
+  static bool ConvertStringImmToInt(const std::string &op_type, const std::string &attr_name, ValuePtr *const value);
+  static bool ConvertIntImmToString(const std::string &op_type, const std::string &attr_name, ValuePtr *const value);
 
  private:
   static bool IsEqualVector(const std::vector<int64_t> &vec_1, const std::vector<int64_t> &vec_2);

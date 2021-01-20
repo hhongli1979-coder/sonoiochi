@@ -18,13 +18,13 @@
 #include <memory>
 #include <vector>
 #include "tools/converter/parser/onnx/onnx_model_parser.h"
-#include "c_ops/constant_of_shape.h"
+#include "ops/constant_of_shape.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *OnnxConstantOfShapeParser::Parse(const onnx::GraphProto &onnx_graph,
-                                                        const onnx::NodeProto &onnx_node) {
-  auto primitive_c = new (std::nothrow) mindspore::ConstantOfShape;
+ops::PrimitiveC *OnnxConstantOfShapeParser::Parse(const onnx::GraphProto &onnx_graph,
+                                                  const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) ops::ConstantOfShape;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new ConstantOfShape failed";
     return nullptr;

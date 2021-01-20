@@ -18,13 +18,13 @@
 #include <string>
 #include <vector>
 #include <memory>
-#include "c_ops/resize.h"
+#include "ops/resize.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *OnnxUpsampleParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+ops::PrimitiveC *OnnxUpsampleParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
   // use bilinear method
-  auto primitive_c = new (std::nothrow) mindspore::Resize;
+  auto primitive_c = new (std::nothrow) ops::Resize;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new Resize failed";
     return nullptr;

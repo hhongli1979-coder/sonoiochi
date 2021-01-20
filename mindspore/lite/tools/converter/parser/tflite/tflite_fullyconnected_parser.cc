@@ -17,13 +17,13 @@
 #include "tools/converter/parser/tflite/tflite_fullyconnected_parser.h"
 #include <vector>
 #include <memory>
-#include "c_ops/fusion/full_connection.h"
+#include "ops/fusion/full_connection.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TfliteFullyConnectedParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                         const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::FullConnection();
+ops::PrimitiveC *TfliteFullyConnectedParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                   const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::FullConnection();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new FullConnection failed";
     return nullptr;

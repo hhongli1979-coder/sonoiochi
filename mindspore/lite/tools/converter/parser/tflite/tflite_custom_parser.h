@@ -29,31 +29,30 @@ class TfliteCustomParser : public TfliteNodeParser {
  public:
   TfliteCustomParser() : TfliteNodeParser("Custom") {}
 
-  mindspore::PrimitiveC *Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                               const std::unique_ptr<tflite::ModelT> &tflite_model) override;
+  ops::PrimitiveC *Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                         const std::unique_ptr<tflite::ModelT> &tflite_model) override;
 
-  static mindspore::PrimitiveC *DetectPostProcess(const std::vector<uint8_t> &custom_attr,
-                                                  const std::unique_ptr<tflite::OperatorT> &tflite_op);
+  static ops::PrimitiveC *DetectPostProcess(const std::vector<uint8_t> &custom_attr,
+                                            const std::unique_ptr<tflite::OperatorT> &tflite_op);
 
-  static mindspore::PrimitiveC *AudioSpectrogram(const std::vector<uint8_t> &custom_attr);
+  static ops::PrimitiveC *AudioSpectrogram(const std::vector<uint8_t> &custom_attr);
 
-  static mindspore::PrimitiveC *Mfcc(const std::vector<uint8_t> &custom_attr);
+  static ops::PrimitiveC *Mfcc(const std::vector<uint8_t> &custom_attr);
 
-  static mindspore::PrimitiveC *Predict(const std::vector<uint8_t> &custom_attr);
+  static ops::PrimitiveC *Predict(const std::vector<uint8_t> &custom_attr);
 
-  static mindspore::PrimitiveC *Normalize();
+  static ops::PrimitiveC *Normalize();
 
-  static mindspore::PrimitiveC *ExtractFeatures();
+  static ops::PrimitiveC *ExtractFeatures();
 
-  mindspore::PrimitiveC *Rfft(const std::vector<uint8_t> &custom_attr,
-                              const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                              const std::unique_ptr<tflite::ModelT> &tflite_model);
+  ops::PrimitiveC *Rfft(const std::vector<uint8_t> &custom_attr, const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                        const std::unique_ptr<tflite::ModelT> &tflite_model);
 
-  static mindspore::PrimitiveC *FftReal();
+  static ops::PrimitiveC *FftReal();
 
-  static mindspore::PrimitiveC *FftImag();
+  static ops::PrimitiveC *FftImag();
 
-  static mindspore::PrimitiveC *Identity();
+  static ops::PrimitiveC *Identity();
 };
 }  // namespace lite
 }  // namespace mindspore

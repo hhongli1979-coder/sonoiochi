@@ -27,7 +27,7 @@ class OnnxArgMaxParser : public OnnxNodeParser {
   OnnxArgMaxParser() : OnnxNodeParser("ArgMax") {}
   ~OnnxArgMaxParser() override = default;
 
-  mindspore::PrimitiveC *Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) override;
+  ops::PrimitiveC *Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) override;
 };
 }  // namespace lite
 }  // namespace mindspore

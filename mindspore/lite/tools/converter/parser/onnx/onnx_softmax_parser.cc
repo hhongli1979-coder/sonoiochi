@@ -16,12 +16,12 @@
 
 #include "tools/converter/parser/onnx/onnx_softmax_parser.h"
 #include <memory>
-#include "c_ops/softmax.h"
+#include "ops/softmax.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *OnnxSoftMaxParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
-  auto primitive_c = new (std::nothrow) mindspore::Softmax;
+ops::PrimitiveC *OnnxSoftMaxParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) ops::Softmax;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new SoftMax failed";
     return nullptr;

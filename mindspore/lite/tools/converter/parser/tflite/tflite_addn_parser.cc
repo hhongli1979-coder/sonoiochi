@@ -18,13 +18,13 @@
 #include "tools/converter/parser/tflite/tflite_addn_parser.h"
 #include <vector>
 #include <memory>
-#include "c_ops/addn.h"
+#include "ops/addn.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TfliteAddNParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                               const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::AddN();
+ops::PrimitiveC *TfliteAddNParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                         const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::AddN();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new AddN failed";
     return nullptr;

@@ -17,12 +17,12 @@
 #include "tools/converter/parser/caffe/caffe_tile_parser.h"
 #include <memory>
 #include <vector>
-#include "c_ops/fusion/tile_fusion.h"
+#include "ops/fusion/tile_fusion.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *CaffeTileParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
-  auto primitive_c = new (std::nothrow) mindspore::TileFusion();
+ops::PrimitiveC *CaffeTileParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
+  auto primitive_c = new (std::nothrow) ops::TileFusion();
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new TileFusion failed";
     return nullptr;

@@ -27,7 +27,7 @@ class CaffeFlattenParser : public CaffeNodeParser {
   CaffeFlattenParser() : CaffeNodeParser("flatten") {}
   ~CaffeFlattenParser() override = default;
 
-  mindspore::PrimitiveC *Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) override;
+  ops::PrimitiveC *Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) override;
 };
 }  // namespace mindspore::lite
 

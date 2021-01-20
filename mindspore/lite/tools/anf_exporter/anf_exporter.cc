@@ -22,12 +22,12 @@
 #include <vector>
 #include <algorithm>
 #include "abstract/abstract_value.h"
-#include "c_ops/fusion/partial_fusion.h"
-#include "c_ops/control_depend.h"
-#include "c_ops/depend.h"
-#include "c_ops/make_tuple.h"
-#include "c_ops/quantd_type_cast.h"
-#include "c_ops/tuple_get_item.h"
+#include "ops/fusion/partial_fusion.h"
+#include "ops/control_depend.h"
+#include "ops/depend.h"
+#include "ops/make_tuple.h"
+#include "ops/quant_dtype_cast.h"
+#include "ops/tuple_get_item.h"
 #include "tools/converter/quant_param_holder.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "ir/primitive.h"
@@ -159,7 +159,7 @@ int AnfExporter::ConvertQuantParam(const std::unique_ptr<schema::MetaGraphT> &me
   }
   // output
   if (output_quant_params.empty()) {
-    if (primitive->name() != kNameQuantDTypeCast) {
+    if (primitive->name() != mindspore::ops::kNameQuantDTypeCast) {
       MS_LOG(DEBUG) << "node: " << dst_node->name << " output quant params is empty";
     }
   } else {
@@ -188,10 +188,10 @@ int AnfExporter::ConvertQuantParam(const std::unique_ptr<schema::MetaGraphT> &me
   auto first_output_index = dst_node->outputIndex[0];
   auto first_tensor_output = meta_graph->allTensors[first_output_index].get();
   if (dst_node->quantType == schema::QuantType_PostTraining) {
-    if (primitive->name() != kNameQuantDTypeCast) {
+    if (primitive->name() != mindspore::ops::kNameQuantDTypeCast) {
       first_tensor_output->dataType = kNumberTypeInt8;
     } else {
-      if (primitive->cast<std::shared_ptr<mindspore::QuantDTypeCast>>()->get_dst_t() != kNumberTypeFloat32) {
+      if (primitive->cast<std::shared_ptr<mindspore::ops::QuantDTypeCast>>()->get_dst_t() != kNumberTypeFloat32) {
         first_tensor_output->dataType = kNumberTypeInt8;
       }
     }
@@ -322,11 +322,11 @@ int AnfExporter::ExportSubgraph(const FuncGraphPtr &func_graph, const std::uniqu
     RemoveIfDepend(cnode);
 #endif
 
-    if ((prim->name() == kNameTupleGetItem) ||
+    if ((prim->name() == mindspore::ops::kNameTupleGetItem) ||
 #ifdef SUPPORT_TRAIN
-        (prim->name() == kNameDepend) || (prim->name() == kNameControlDepend) ||
+        (prim->name() == mindspore::ops::kNameDepend) || (prim->name() == mindspore::ops::kNameControlDepend) ||
 #endif
-        (prim->name() == kNameMakeTuple)) {
+        (prim->name() == mindspore::ops::kNameMakeTuple)) {
       continue;
     }
 #ifndef SUPPORT_TRAIN
@@ -341,7 +341,7 @@ int AnfExporter::ExportSubgraph(const FuncGraphPtr &func_graph, const std::uniqu
     }
 
     if (opt::CheckPrimitiveType(cnode, prim::kPrimReturn)) {
-      node->name = kNameReturn;
+      node->name = mindspore::ops::kNameReturn;
       ret = SetGraphoutputIndex(cnode, subgraph_index, meta_graphT, sub_graphT, node.get());
       if (ret != RET_OK) {
         MS_LOG(ERROR) << "SetOpOutputN failed";
@@ -814,7 +814,7 @@ bool AnfExporter::HasPrimitiveCNode(const AnfNodePtr &node) {
 }
 
 ValueNodePtr AnfExporter::GetPartialAnfPrim() {
-  auto partial_prim = std::make_shared<mindspore::PartialFusion>();
+  auto partial_prim = std::make_shared<mindspore::ops::PartialFusion>();
   ValueNodePtr partial_anf_prim = NewValueNode(partial_prim);
   return partial_anf_prim;
 }

@@ -60,7 +60,7 @@ class RegistryPrimitiveAdjust {
 };
 
 #define REGIST_PRIMITIVE_ADJUST(type, primitive_adjust_func) \
-  RegistryPrimitiveAdjust g_##type##_primitive_adjust(type, primitive_adjust_func);
+  RegistryPrimitiveAdjust g_##type##_primitive_adjust(type, primitive_adjust_func);  // todo
 
 class PrimitiveAdjustPass : public Pass {
  public:

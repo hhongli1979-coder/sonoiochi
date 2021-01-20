@@ -26,7 +26,7 @@
 #include "src/common/log_adapter.h"
 #include "schema/inner/model_generated.h"
 #include "ir/dtype/type_id.h"
-#include "c_ops/primitive_c.h"
+#include "ops/primitive_c.h"
 #include "mindspore/core/utils/check_convert_utils.h"
 
 namespace mindspore {
@@ -37,7 +37,7 @@ class OnnxNodeParser {
 
   virtual ~OnnxNodeParser() = default;
 
-  virtual mindspore::PrimitiveC *Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  virtual ops::PrimitiveC *Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
     return nullptr;
   }
 

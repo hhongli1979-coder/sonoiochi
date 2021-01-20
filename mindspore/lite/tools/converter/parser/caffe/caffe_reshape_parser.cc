@@ -16,13 +16,12 @@
 
 #include "tools/converter/parser/caffe/caffe_reshape_parser.h"
 #include <memory>
-#include "c_ops/reshape.h"
+#include "ops/reshape.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *CaffeReshapeParser::Parse(const caffe::LayerParameter &proto,
-                                                 const caffe::LayerParameter &weight) {
-  auto primitive_c = new (std::nothrow) mindspore::Reshape();
+ops::PrimitiveC *CaffeReshapeParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
+  auto primitive_c = new (std::nothrow) ops::Reshape();
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new Reshape failed";
     return nullptr;

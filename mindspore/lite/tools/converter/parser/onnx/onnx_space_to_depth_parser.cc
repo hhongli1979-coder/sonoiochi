@@ -16,13 +16,12 @@
 
 #include "tools/converter/parser/onnx/onnx_space_to_depth_parser.h"
 #include <memory>
-#include "c_ops/space_to_depth.h"
+#include "ops/space_to_depth.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *OnnxSpaceToDepthParser::Parse(const onnx::GraphProto &onnx_graph,
-                                                     const onnx::NodeProto &onnx_node) {
-  auto primitive_c = new (std::nothrow) mindspore::SpaceToDepth;
+ops::PrimitiveC *OnnxSpaceToDepthParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) ops::SpaceToDepth;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new SpaceToDepth failed";
     return nullptr;

@@ -25,10 +25,11 @@
 #include <utility>
 #include "ir/tensor.h"
 #include "ir/param_info.h"
-#include "c_ops/primitive_c.h"
+#include "ops/primitive_c.h"
 #include "abstract/abstract_value.h"
 #include "utils/log_adapter.h"
 #include "utils/shape_utils.h"
+#include "utils/check_convert_utils.h"
 
 using std::string;
 
@@ -494,7 +495,9 @@ bool MSANFModelParser::GetAttrValueForCNode(const PrimitivePtr &prim, const mind
     case FORM_PARSE_SCALAR: {
       std::size_t value_pos(0);
       if ((value_pos = ref_attr_name.find("value0")) != std::string::npos) {
-        auto res = ObtainCNodeAttrInSingleScalarForm(attr_proto);
+        ValuePtr res = ObtainCNodeAttrInSingleScalarForm(attr_proto);
+        const std::string &op_type = prim->name();
+        CheckAndConvertUtils::ConvertStringImmToInt(op_type, attr_name, &res);
         prim->AddAttr(attr_name, res);
         break;
       }
@@ -676,7 +679,7 @@ CNodePtr MSANFModelParser::BuildCNodeForFuncGraph(const FuncGraphPtr &outputFunc
   const std::string &node_type = node_proto.op_type();
 
   std::shared_ptr<Primitive> prim;
-  auto op_primc_fns = OpPrimCRegister::GetInstance().GetPrimCMap();
+  auto op_primc_fns = ops::OpPrimCRegister::GetInstance().GetPrimCMap();
   if (op_primc_fns.find(node_type) != op_primc_fns.end()) {
     prim = op_primc_fns[node_type]();
   } else {

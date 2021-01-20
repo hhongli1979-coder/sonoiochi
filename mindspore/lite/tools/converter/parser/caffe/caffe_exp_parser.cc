@@ -17,12 +17,12 @@
 #include "tools/converter/parser/caffe/caffe_exp_parser.h"
 #include <memory>
 #include <vector>
-#include "c_ops/fusion/exp_fusion.h"
+#include "ops/fusion/exp_fusion.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *CaffeExpParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
-  auto primitive_c = new (std::nothrow) mindspore::ExpFusion();
+ops::PrimitiveC *CaffeExpParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
+  auto primitive_c = new (std::nothrow) ops::ExpFusion();
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new ExpFusion failed";
     return nullptr;
