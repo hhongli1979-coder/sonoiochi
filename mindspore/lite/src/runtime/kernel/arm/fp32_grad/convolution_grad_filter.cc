@@ -60,17 +60,16 @@ int ConvolutionGradFilterCPUKernel::ReSize() {
   set_workspace_size((ws_size_ + mat_alloc_ + (k * n)) * thread_num * sizeof(float));
 
   do_img2col_ = (conv_param->kernel_h_ == 1) && (conv_param->kernel_w_ == 1) && (conv_param->pad_d_ == 0) &&
-                   (conv_param->pad_u_ == 0) && (conv_param->pad_l_ == 0) && (conv_param->pad_r_ == 0) &&
-                   (conv_param->dilation_h_ == 1) && (conv_param->dilation_w_ == 1) && (conv_param->stride_h_ == 1) &&
-                   (conv_param->stride_w_ == 1) && (conv_param->group_ == 1)
-                 ? false
-                 : true;
+                    (conv_param->pad_u_ == 0) && (conv_param->pad_l_ == 0) && (conv_param->pad_r_ == 0) &&
+                    (conv_param->dilation_h_ == 1) && (conv_param->dilation_w_ == 1) && (conv_param->stride_h_ == 1) &&
+                    (conv_param->stride_w_ == 1) && (conv_param->group_ == 1)
+                  ? false
+                  : true;
 
   return RET_OK;
 }
 
 int ConvolutionGradFilterCPUKernel::Init() { return ReSize(); }
-
 
 int ConvolutionGradFilterCPUKernel::Execute(int task_id) {
   auto conv_param = reinterpret_cast<ConvParameter *>(op_parameter_);
@@ -99,7 +98,7 @@ int ConvolutionGradFilterCPUKernel::Execute(int task_id) {
   int k = out_ch / groups;
   int thread_num = context_->thread_num_;
   float *workspace_temp = reinterpret_cast<float *>(workspace());
-  float *mat_workspace = workspace_temp + ws_size_ * thread_num + task_id * (mat_alloc_ + k *n);
+  float *mat_workspace = workspace_temp + ws_size_ * thread_num + task_id * (mat_alloc_ + k * n);
   float *mat_tmp = mat_workspace + mat_alloc_;
   int stride = UP_DIV(batch, thread_num);
   int count = MSMIN(stride, batch - stride * task_id);
@@ -107,9 +106,9 @@ int ConvolutionGradFilterCPUKernel::Execute(int task_id) {
   int end = start + count;
 
   if (do_img2col_) {
-    for (int i = start ; i < end; ++i) {
-      for (int ci = 0; ci < m; ci += chunk_) {
-        for (int j = 0; j < groups; ++j) {
+    for (int i = start; i < end; ++i) {
+      for (int j = 0; j < groups; ++j) {
+        for (int ci = 0; ci < m; ci += chunk_) {
           int real_chunk = MSMIN(m - ci, chunk_);
           float *mat_a = dy_addr + (i * groups) * m * k + j * (out_ch / groups) + ci * out_ch;
           float *mat_b = workspace_temp + task_id * ws_size_;

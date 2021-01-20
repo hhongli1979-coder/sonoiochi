@@ -21,10 +21,11 @@
 #include <string>
 #include <vector>
 
-#include "minddata/dataset/util/status.h"
+#include "minddata/dataset/include/status.h"
 #ifndef ENABLE_ANDROID
 #include "minddata/mindrecord/include/shard_column.h"
 #include "minddata/mindrecord/include/shard_error.h"
+#include "minddata/mindrecord/include/shard_operator.h"
 #include "minddata/mindrecord/include/shard_reader.h"
 #endif
 
@@ -62,6 +63,8 @@ class SamplerObj : public std::enable_shared_from_this<SamplerObj> {
   /// \param[in] child The sampler to be added as child
   /// \return the Status code returned
   Status AddChild(std::shared_ptr<SamplerObj> child);
+
+  virtual Status to_json(nlohmann::json *out_json) { return Status::OK(); }
 
 #ifndef ENABLE_ANDROID
   /// \brief Virtual function to convert a SamplerObj class into a runtime mindrecord sampler object,
@@ -226,6 +229,8 @@ class PreBuiltSamplerObj : public SamplerObj {
   std::shared_ptr<SamplerObj> Copy() override;
 
   Status ValidateParams() override;
+
+  Status to_json(nlohmann::json *out_json) override;
 
  private:
   std::shared_ptr<SamplerRT> sp_;
