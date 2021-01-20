@@ -31,12 +31,13 @@ cfg_unet = {
     'resume_ckpt': './',
 }
 
+
 # cfg_unet = {
 #     'lr': 0.0001,
 #     'epochs': 400,
 #     'distribute_epochs': 1600,
-#     'batchsize': 12,
-#     # 'batchsize': 3,
+#     'batchsize': 12,   #for standalone gpu
+#     # 'batchsize': 3,  #for distribute gpu
 #     'cross_valid_ind': 1,
 #     'num_classes': 2,
 #     'num_channels': 1,

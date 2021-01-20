@@ -266,9 +266,9 @@ Parameters for both training and evaluation can be set in config.py
 | Parameters                 | Ascend                                                       | GPU                                                          |
 | -------------------------- | ------------------------------------------------------------ | :----------------------------------------------------------- |
 | Model Version              | Unet                                                         | Unet                                                         |
-| Resource                   | Ascend 910 ;CPU 2.60GHz,192cores; Memory,755G                | NV SMX3 V100-32G                                             |
-| uploaded Date              | 09/15/2020 (month/day/year)                                  | 10/28/2020 (month/day/year)                                  |
-| MindSpore Version          | 1.0.0                                                        | 1.0.0                                                        |
+| Resource                   | Ascend 910 ;CPU 2.60GHz,192cores; Memory,755G                | NV SMX2 V100-32G                                             |
+| uploaded Date              | 09/15/2020 (month/day/year)                                  | 01/20/2021 (month/day/year)                                  |
+| MindSpore Version          | 1.0.0                                                        | 1.1.0                                                        |
 | Dataset                    | ISBI                                                         | ISBI                                                         |
 | Training Parameters        | 1pc: epoch=400, total steps=600, batch_size = 16, lr=0.0001  | 1pc: epoch=400, total steps=800, batch_size = 12, lr=0.0001  |
 |                            | 8pc: epoch=1600, total steps=300, batch_size = 16, lr=0.0001 | 8pc: epoch=1600, total steps=1600, batch_size = 3, lr=0.0001 |
@@ -276,8 +276,8 @@ Parameters for both training and evaluation can be set in config.py
 | Loss Function              | Softmax Cross Entropy                                        | Softmax Cross Entropy                                        |
 | outputs                    | probability                                                  | probability                                                  |
 | Loss                       | 0.22070312                                                   | 0.21425568                                                   |
-| Speed                      | 1pc: 267 ms/step; 8pc: 280 ms/step;                          | 1pc: 526 ms/step; 8pc: 144 ms/step;                          |
-| Total time                 | 1pc: 2.67 mins;   8pc: 1.40 mins；                           | 1pc: 7.01 mins；8pc: 3.84 mins；                             |
+| Speed                      | 1pc: 267 ms/step; 8pc: 280 ms/step;                          | 1pc: 396 ms/step; 8pc: 121 ms/step;                          |
+| Total time                 | 1pc: 2.67 mins;   8pc: 1.40 mins；                           | 1pc: 5.28 mins；8pc: 3.22 mins；                             |
 | Parameters (M)             | 93M                                                          | 93M                                                          |
 | Checkpoint for Fine tuning | 355.11M (.ckpt file)                                         | 355.11M (.ckpt file)                                         |
 | Scripts                    | [unet script](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/unet) | [unet script](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/unet) |
@@ -388,7 +388,7 @@ If you need to use the trained model to perform inference on multiple hardware p
   criterion = CrossEntropyWithLogits()
   loss_scale_manager = mindspore.train.loss_scale_manager.FixedLossScaleManager(cfg['FixedLossScaleManager'], False)
   
-  model = Model(net, loss_fn=criterion, loss_scale_manager=loss_scale_manager, optimizer=optimizer, amp_level="O2")
+  model = Model(net, loss_fn=criterion, loss_scale_manager=loss_scale_manager, optimizer=optimizer, amp_level="O3")
 
   
   # Set callbacks 

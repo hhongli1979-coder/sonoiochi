@@ -268,7 +268,7 @@ bash scripts/run_distribute_train_gpu.sh [RANKSIZE] [DATASET]
 | 参数                 | Ascend     | GPU |
 | -------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------ |
 | 模型版本 | U-Net | U-Net |
-| 资源 | Ascend 910；CPU：2.60GHz，192核；内存：755 GB | NV SMX3 V100，内存：32G |
+| 资源 | Ascend 910；CPU：2.60GHz，192核；内存：755 GB | NV SMX2 V100，内存：32G |
 | 上传日期 | 2020-9-15 | 2020-12-29 |
 | MindSpore版本 | 1.0.0 | 1.1.0 |
 | 数据集             | ISBI                                                         | ISBI                                                     |
@@ -278,8 +278,8 @@ bash scripts/run_distribute_train_gpu.sh [RANKSIZE] [DATASET]
 | 损失函数              | Softmax交叉熵                                         | Softmax交叉熵                               |
 | 输出 | 概率 | 概率 |
 | 损失 | 0.22070312                                                   | 0.21425568                                         |
-| 速度 | 1卡：267毫秒/步；8卡：280毫秒/步 | 1卡：526毫秒/步；8卡：144 毫秒/步; |
-| 总时长 | 1卡：2.67分钟；8卡：1.40分钟 | 1卡：7.01分钟；8卡：3.84分钟 |
+| 速度 | 1卡：267毫秒/步；8卡：280毫秒/步 | 1卡：396毫秒/步；8卡：121毫秒/步 |
+| 总时长 | 1卡：2.67分钟；8卡：1.40分钟 | 1卡：5.28分钟；8卡：3.22分钟 |
 | 参数(M)  | 93M                                                       | 93M                                                    |
 | 微调检查点 | 355.11M (.ckpt文件)                                         | 355.11M (.ckpt文件)                        |
 | 脚本                    | [U-Net脚本](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/unet) | [U-Net脚本](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/unet) |
@@ -375,7 +375,7 @@ bash scripts/run_distribute_train_gpu.sh [RANKSIZE] [DATASET]
   criterion = CrossEntropyWithLogits()
   loss_scale_manager = mindspore.train.loss_scale_manager.FixedLossScaleManager(cfg['FixedLossScaleManager'], False)
   
-  model = Model(net, loss_fn=criterion, loss_scale_manager=loss_scale_manager, optimizer=optimizer, amp_level="O2")
+  model = Model(net, loss_fn=criterion, loss_scale_manager=loss_scale_manager, optimizer=optimizer, amp_level="O3")
   ```
 
   
