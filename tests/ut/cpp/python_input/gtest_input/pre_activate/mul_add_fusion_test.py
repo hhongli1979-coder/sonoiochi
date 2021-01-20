@@ -14,11 +14,12 @@
 # ============================================================================
 from mindspore.ops import Primitive
 from mindspore.ops import operations as P
+from mindspore.ops import _constants
 
 add = P.TensorAdd()
 mul = P.Mul()
 fused_mul_add = Primitive('FusedMulAdd')
-make_tuple = Primitive('make_tuple')
+make_tuple = Primitive(_constants.kMakeTuple)
 tuple_getitem = Primitive('tuple_getitem')
 
 

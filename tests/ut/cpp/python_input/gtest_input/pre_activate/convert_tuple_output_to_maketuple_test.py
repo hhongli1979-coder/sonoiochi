@@ -14,8 +14,9 @@
 # ============================================================================
 from mindspore.ops import Primitive
 from mindspore.ops import operations as P
+from mindspore.ops import _constants
 
-make_tuple = Primitive('make_tuple')
+make_tuple = Primitive(_constants.kMakeTuple)
 tuple_get_item = Primitive("tuple_getitem")
 LSTM = P.LSTM(input_size=10, hidden_size=2, num_layers=1, has_bias=True, bidirectional=False, dropout=0.0)
 add = P.TensorAdd()

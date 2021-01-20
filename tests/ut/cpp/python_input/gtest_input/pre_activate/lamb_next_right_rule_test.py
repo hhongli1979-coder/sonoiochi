@@ -14,12 +14,13 @@
 # ============================================================================
 from mindspore.ops import Primitive
 from mindspore.ops import operations as P
+from mindspore.ops import _constants
 
 Add = P.TensorAdd()
 Mul = P.Mul()
 Sqrt = P.Sqrt()
 Square = P.Square()
-make_tuple = Primitive('make_tuple')
+make_tuple = Primitive(_constants.kMakeTuple)
 tuple_getitem = Primitive('tuple_getitem')
 LambNextRight = Primitive('LambNextRight')
 

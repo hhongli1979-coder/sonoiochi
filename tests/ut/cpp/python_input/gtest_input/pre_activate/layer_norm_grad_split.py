@@ -15,8 +15,9 @@
 
 from mindspore.ops import Primitive
 from mindspore.ops.operations import _grad_ops as G
+from mindspore.ops import _constants
 
-make_tuple = Primitive('make_tuple')
+make_tuple = Primitive(_constants.kMakeTuple)
 tuple_getitem = Primitive('tuple_getitem')
 layer_norm_grad = G.LayerNormGrad()
 layer_norm_x_backprop = Primitive('LayerNormXBackprop')

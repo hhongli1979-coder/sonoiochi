@@ -14,6 +14,7 @@
 # ============================================================================
 from mindspore.ops import Primitive
 from mindspore.ops import operations as P
+from mindspore.ops import _constants
 
 tuple_getitem = Primitive('tuple_getitem')
 depend = P.Depend()
@@ -22,7 +23,7 @@ add = P.TensorAdd()
 sub = P.Sub()
 mul = P.Mul()
 max_pool = P.MaxPoolWithArgmax(pad_mode="same", kernel_size=3, strides=2)
-make_tuple = Primitive('make_tuple')
+make_tuple = Primitive(_constants.kMakeTuple)
 cast = Primitive('Cast')
 
 

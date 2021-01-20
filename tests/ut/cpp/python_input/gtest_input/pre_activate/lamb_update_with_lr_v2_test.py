@@ -14,13 +14,14 @@
 # ============================================================================
 from mindspore.ops import Primitive
 from mindspore.ops import operations as P
+from mindspore.ops import _constants
 
 Sub = P.Sub()
 Mul = P.Mul()
 RealDiv = P.RealDiv()
 Select = P.Select()
 Greater = P.Greater()
-make_tuple = Primitive('make_tuple')
+make_tuple = Primitive(_constants.kMakeTuple)
 tuple_getitem = Primitive('tuple_getitem')
 LambUpdateWithLrV2 = Primitive('LambUpdateWithLrV2')
 

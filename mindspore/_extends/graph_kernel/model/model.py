@@ -13,7 +13,7 @@
 # limitations under the License.
 # ===========================================================================
 """GraphKernel cost model"""
-
+from mindspore.ops import _constants
 
 class Utils:
     """Model utils"""
@@ -159,7 +159,7 @@ class PrimLib:
         'ReduceSum': Prim(REDUCE),
         'ReduceMax': Prim(REDUCE),
         'ReduceMin': Prim(REDUCE),
-        'make_tuple': Prim(CONTROL),
+        _constants.kMakeTuple: Prim(CONTROL),
         'ControlDepend': Prim(CONTROL),
         'Assign': Prim(ELEMWISE),
         'Tanh': Prim(ELEMWISE),

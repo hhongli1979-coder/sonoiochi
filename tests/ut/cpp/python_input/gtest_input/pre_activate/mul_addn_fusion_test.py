@@ -16,11 +16,12 @@ import mindspore.common.dtype as mstype
 from mindspore.common.tensor import Tensor
 from mindspore.ops import Primitive
 from mindspore.ops import operations as P
+from mindspore.ops import _constants
 
 addn = P.AddN()
 mul = P.Mul()
 fused_mul_addn = Primitive('FusedMulAddN')
-make_tuple = Primitive('make_tuple')
+make_tuple = Primitive(_constants.kMakeTuple)
 tuple_getitem = Primitive('tuple_getitem')
 scalar = Tensor(1.0, mstype.float32)
 
