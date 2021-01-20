@@ -67,9 +67,9 @@ class Stage {
 
   ~Stage() {}
 
-  std::map<std::string, std::string>& subs() { return subs_; }
+  std::map<std::string, std::string> &subs() { return subs_; }
 
-  void set_subs(const std::map<std::string, std::string>& subs) { subs_ = subs; }
+  void set_subs(const std::map<std::string, std::string> &subs) { subs_ = subs; }
 
  private:
   std::string ToFullString(std::string s) {
@@ -90,7 +90,7 @@ class Stage {
 
 class NestingSpecs {
  public:
-  NestingSpecs(Stage* stage, std::string specs) : stage_(stage) { ParseSpecs(specs); }
+  NestingSpecs(Stage *stage, std::string specs) : stage_(stage) { ParseSpecs(specs); }
 
   ~NestingSpecs() {}
 
@@ -159,7 +159,7 @@ class NestingSpecs {
 
   void CheckParent(std::shared_ptr<ParentComputer> results) {
     std::map<std::string, std::set<std::string>> clean_results;
-    for (auto& iter : results->parent_analysis()) {
+    for (auto &iter : results->parent_analysis()) {
       auto key = iter.first;
       auto value = iter.second;
       if (key == nullptr) {
@@ -197,7 +197,7 @@ class NestingSpecs {
   }
 
  private:
-  Stage* stage_;
+  Stage *stage_;
   std::map<std::string, std::set<std::string>> expected_;
   std::map<std::string, bool> expected_recursive_;
 };
@@ -205,7 +205,7 @@ class NestingSpecs {
 bool CheckUsers(std::shared_ptr<FuncGraphManager> manager) {
   for (auto node : manager->all_nodes()) {
     if (node->isa<CNode>()) {
-      auto& inputs = node->cast<CNodePtr>()->inputs();
+      auto &inputs = node->cast<CNodePtr>()->inputs();
       for (size_t i = 0; i < inputs.size(); ++i) {
         auto inp = inputs[i];
         if (!manager->all_nodes().contains(inp)) {
@@ -392,7 +392,7 @@ TEST_F(TestManager, test_nested_manual) {
   ASSERT_EQ(1, g->nodes().size());
 
   auto users = mng->node_users();
-  for (auto& iter : users) {
+  for (auto &iter : users) {
     ASSERT_EQ(1, iter.second.size());
   }
 

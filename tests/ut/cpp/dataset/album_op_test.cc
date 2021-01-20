@@ -37,9 +37,9 @@
 #include "minddata/dataset/include/transforms.h"
 
 using namespace mindspore::dataset;
-using mindspore::MsLogLevel::ERROR;
-using mindspore::ExceptionType::NoExceptionType;
 using mindspore::LogStream;
+using mindspore::ExceptionType::NoExceptionType;
+using mindspore::MsLogLevel::ERROR;
 
 std::shared_ptr<BatchOp> Batch(int batch_size = 1, bool drop = false, int rows_per_buf = 2);
 
@@ -52,13 +52,13 @@ std::shared_ptr<AlbumOp> Album(int64_t num_works, int64_t rows, int64_t conns, s
   std::shared_ptr<AlbumOp> so;
   AlbumOp::Builder builder;
   Status rc = builder.SetNumWorkers(num_works)
-                     .SetAlbumDir(path)
-                     .SetRowsPerBuffer(rows)
-                     .SetOpConnectorSize(conns)
-                     .SetExtensions({".json"})
-                     .SetSampler(std::move(sampler))
-                     .SetDecode(decode)
-                     .Build(&so);
+                .SetAlbumDir(path)
+                .SetRowsPerBuffer(rows)
+                .SetOpConnectorSize(conns)
+                .SetExtensions({".json"})
+                .SetSampler(std::move(sampler))
+                .SetDecode(decode)
+                .Build(&so);
   return so;
 }
 
@@ -69,15 +69,15 @@ std::shared_ptr<AlbumOp> AlbumSchema(int64_t num_works, int64_t rows, int64_t co
   std::shared_ptr<AlbumOp> so;
   AlbumOp::Builder builder;
   Status rc = builder.SetNumWorkers(num_works)
-    .SetSchemaFile(schema_file)
-    .SetColumnsToLoad(column_names)
-    .SetAlbumDir(path)
-    .SetRowsPerBuffer(rows)
-    .SetOpConnectorSize(conns)
-    .SetExtensions({".json"})
-    .SetSampler(std::move(sampler))
-    .SetDecode(decode)
-    .Build(&so);
+                .SetSchemaFile(schema_file)
+                .SetColumnsToLoad(column_names)
+                .SetAlbumDir(path)
+                .SetRowsPerBuffer(rows)
+                .SetOpConnectorSize(conns)
+                .SetExtensions({".json"})
+                .SetSampler(std::move(sampler))
+                .SetDecode(decode)
+                .Build(&so);
   return so;
 }
 
@@ -147,7 +147,7 @@ TEST_F(MindDataTestAlbum, TestSequentialAlbumWithSchemaFloat) {
     EXPECT_OK(tensor_map["label"]->GetItemAt(&label, {}));
     EXPECT_OK(tensor_map["_priority"]->GetItemAt<double>(&priority, {}));
     MS_LOG(DEBUG) << "row: " << i << "\t" << tensor_map["image"]->shape() << "label:" << label << "label shape"
-                  << tensor_map["label"]  << "priority: " << priority << "\n";
+                  << tensor_map["label"] << "priority: " << priority << "\n";
     i++;
     di.GetNextAsMap(&tensor_map);
   }
@@ -174,12 +174,11 @@ TEST_F(MindDataTestAlbum, TestSequentialAlbumWithFullSchema) {
     EXPECT_OK(tensor_map["_priority"]->GetItemAt<double>(&priority, {}));
     EXPECT_OK(tensor_map["id"]->GetItemAt<int64_t>(&id, {}));
     MS_LOG(DEBUG) << "row: " << i << "\t" << tensor_map["image"]->shape() << "label:" << label << "label shape"
-                  << tensor_map["label"]  << "priority: " << priority << " embedding : " 
-                  << tensor_map["_embedding"]->shape() << " id: " << id << "\n";
+                  << tensor_map["label"] << "priority: " << priority
+                  << " embedding : " << tensor_map["_embedding"]->shape() << " id: " << id << "\n";
     i++;
     di.GetNextAsMap(&tensor_map);
   }
   MS_LOG(INFO) << "got rows: " << i << "\n";
   EXPECT_TRUE(i == 14);
 }
-

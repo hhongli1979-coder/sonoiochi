@@ -20,28 +20,26 @@ using namespace mindspore::dataset;
 
 class MindDataTestBits : public UT::Common {
  public:
-    MindDataTestBits() {}
+  MindDataTestBits() {}
 };
-
 
 TEST_F(MindDataTestBits, Basics) {
   uint32_t x = 0;  // 00000
   BitSet(&x, 16);  // 10000
 
-  ASSERT_TRUE(BitTest(x, 16));  // 10000
-  ASSERT_FALSE(BitTest(x, 1));  // 00001
+  ASSERT_TRUE(BitTest(x, 16));   // 10000
+  ASSERT_FALSE(BitTest(x, 1));   // 00001
   ASSERT_FALSE(BitTest(x, 17));  // 10001 is failing
 
-
-  BitSet(&x, 1);  // 10001
+  BitSet(&x, 1);                // 10001
   ASSERT_TRUE(BitTest(x, 16));  // 10000
-  ASSERT_TRUE(BitTest(x, 1));  // 00001
+  ASSERT_TRUE(BitTest(x, 1));   // 00001
   ASSERT_TRUE(BitTest(x, 17));  // 10001 is failing
 
-  BitClear(&x, 16);  // 00001
+  BitClear(&x, 16);              // 00001
   ASSERT_FALSE(BitTest(x, 16));  // 10000
-  ASSERT_TRUE(BitTest(x, 1));  // 00001
-//  ASSERT_FALSE(BitTest(x, 17));  // 10001 is failing
+  ASSERT_TRUE(BitTest(x, 1));    // 00001
+                                 //  ASSERT_FALSE(BitTest(x, 17));  // 10001 is failing
 
   BitSet(&x, 31);  //  11111
   for (uint32_t i = 1; i < 32; i++) {

@@ -39,7 +39,7 @@ class TestDfGraphManager : public UT::Common {
 
 TEST_F(TestDfGraphManager, TestAPI) {
   // test public interface:
-  DfGraphManager& graph_manager = DfGraphManager::GetInstance();
+  DfGraphManager &graph_manager = DfGraphManager::GetInstance();
   ASSERT_EQ(0, graph_manager.GetAllGraphs().size());
 
   // test public interface:

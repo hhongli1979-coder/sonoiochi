@@ -138,7 +138,7 @@ TEST_F(TestTmpIdentityInfo, CheckStrategy2) {
 TEST_F(TestTmpIdentityInfo, test_generate_strategies) {
   ASSERT_EQ(identity_ptr->GenerateStrategies(0), Status::SUCCESS);
   std::vector<std::shared_ptr<StrategyWithCost>> sc = identity_ptr->GetStrategyCost();
-  for (const auto& swc : sc) {
+  for (const auto &swc : sc) {
     StrategyPtr sp = swc->strategy_ptr;
     Cost cost = *(swc->cost_list[0]);
 

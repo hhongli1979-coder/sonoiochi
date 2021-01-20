@@ -38,21 +38,22 @@
 #include "securec.h"
 
 using namespace mindspore::dataset;
-using mindspore::MsLogLevel::ERROR;
-using mindspore::ExceptionType::NoExceptionType;
 using mindspore::LogStream;
+using mindspore::ExceptionType::NoExceptionType;
+using mindspore::MsLogLevel::ERROR;
 
-class MindDataTestDataHelper : public UT::DatasetOpTesting  {
- protected: 
+class MindDataTestDataHelper : public UT::DatasetOpTesting {
+ protected:
 };
 
 TEST_F(MindDataTestDataHelper, MindDataTestHelper) {
   std::string file_path = datasets_root_path_ + "/testAlbum/images/1.json";
-  DataHelper dh; 
+  DataHelper dh;
   std::vector<std::string> new_label = {"3", "4"};
-  Status rc = dh.UpdateArray(file_path, "label", new_label); 
+  Status rc = dh.UpdateArray(file_path, "label", new_label);
   if (rc.IsError()) {
-    MS_LOG(ERROR) << "Return code error detected during label update: "  << ".";
+    MS_LOG(ERROR) << "Return code error detected during label update: "
+                  << ".";
     EXPECT_TRUE(false);
   }
 }
@@ -63,7 +64,8 @@ TEST_F(MindDataTestDataHelper, MindDataTestAlbumGen) {
   DataHelper dh;
   Status rc = dh.CreateAlbum(file_path, out_path);
   if (rc.IsError()) {
-    MS_LOG(ERROR) << "Return code error detected during album generation: "  << ".";
+    MS_LOG(ERROR) << "Return code error detected during album generation: "
+                  << ".";
     EXPECT_TRUE(false);
   }
 }
@@ -74,7 +76,8 @@ TEST_F(MindDataTestDataHelper, MindDataTestTemplateUpdateArrayInt) {
   std::vector<int> new_label = {3, 4};
   Status rc = dh.UpdateArray(file_path, "label", new_label);
   if (rc.IsError()) {
-    MS_LOG(ERROR) << "Return code error detected during json int array update: "  << ".";
+    MS_LOG(ERROR) << "Return code error detected during json int array update: "
+                  << ".";
     EXPECT_TRUE(false);
   }
 }
@@ -85,7 +88,8 @@ TEST_F(MindDataTestDataHelper, MindDataTestTemplateUpdateArrayString) {
   std::vector<std::string> new_label = {"3", "4"};
   Status rc = dh.UpdateArray(file_path, "label", new_label);
   if (rc.IsError()) {
-    MS_LOG(ERROR) << "Return code error detected during json string array update: "  << ".";
+    MS_LOG(ERROR) << "Return code error detected during json string array update: "
+                  << ".";
     EXPECT_TRUE(false);
   }
 }
@@ -96,7 +100,8 @@ TEST_F(MindDataTestDataHelper, MindDataTestTemplateUpdateValueInt) {
   int new_label = 3;
   Status rc = dh.UpdateValue(file_path, "label", new_label);
   if (rc.IsError()) {
-    MS_LOG(ERROR) << "Return code error detected during json int update: "  << ".";
+    MS_LOG(ERROR) << "Return code error detected during json int update: "
+                  << ".";
     EXPECT_TRUE(false);
   }
 }
@@ -107,7 +112,8 @@ TEST_F(MindDataTestDataHelper, MindDataTestTemplateUpdateString) {
   std::string new_label = "new label";
   Status rc = dh.UpdateValue(file_path, "label", new_label);
   if (rc.IsError()) {
-    MS_LOG(ERROR) << "Return code error detected during json string update: "  << ".";
+    MS_LOG(ERROR) << "Return code error detected during json string update: "
+                  << ".";
     EXPECT_TRUE(false);
   }
 }
@@ -117,7 +123,8 @@ TEST_F(MindDataTestDataHelper, MindDataTestDeleteKey) {
   DataHelper dh;
   Status rc = dh.RemoveKey(file_path, "label");
   if (rc.IsError()) {
-    MS_LOG(ERROR) << "Return code error detected during json key remove: "  << ".";
+    MS_LOG(ERROR) << "Return code error detected during json key remove: "
+                  << ".";
     EXPECT_TRUE(false);
   }
 }
@@ -128,7 +135,8 @@ TEST_F(MindDataTestDataHelper, MindDataTestBinWrite) {
   std::vector<float> bin_content = {3, 4};
   Status rc = dh.WriteBinFile(file_path, bin_content);
   if (rc.IsError()) {
-    MS_LOG(ERROR) << "Return code error detected during bin file write: "  << ".";
+    MS_LOG(ERROR) << "Return code error detected during bin file write: "
+                  << ".";
     EXPECT_TRUE(false);
   }
 }
@@ -140,7 +148,8 @@ TEST_F(MindDataTestDataHelper, MindDataTestBinWritePointer) {
 
   Status rc = dh.WriteBinFile(file_path, &bin_content[0], bin_content.size());
   if (rc.IsError()) {
-    MS_LOG(ERROR) << "Return code error detected during binfile write: "  << ".";
+    MS_LOG(ERROR) << "Return code error detected during binfile write: "
+                  << ".";
     EXPECT_TRUE(false);
   }
 }
@@ -162,11 +171,19 @@ TEST_F(MindDataTestDataHelper, MindDataTestTensorWriteFloat) {
     EXPECT_TRUE(false);
   }
   float *array = static_cast<float *>(data);
-  if (array[0] != 2.5) { EXPECT_TRUE(false); }
-  if (array[1] != 3.0) { EXPECT_TRUE(false); }
-  if (array[2] != 3.5) { EXPECT_TRUE(false); }
-  if (array[3] != 4.0) { EXPECT_TRUE(false); }
-  std::free(data); 
+  if (array[0] != 2.5) {
+    EXPECT_TRUE(false);
+  }
+  if (array[1] != 3.0) {
+    EXPECT_TRUE(false);
+  }
+  if (array[2] != 3.5) {
+    EXPECT_TRUE(false);
+  }
+  if (array[3] != 4.0) {
+    EXPECT_TRUE(false);
+  }
+  std::free(data);
 }
 
 TEST_F(MindDataTestDataHelper, MindDataTestTensorWriteUInt) {
@@ -193,11 +210,17 @@ TEST_F(MindDataTestDataHelper, MindDataTestTensorWriteUInt) {
   MS_LOG(INFO) << "after op :" << std::to_string(o) << ".";
 
   uint8_t *array = static_cast<uint8_t *>(data);
-  if (array[0] != 1) { EXPECT_TRUE(false); }
-  if (array[1] != 2) { EXPECT_TRUE(false); }
-  if (array[2] != 3) { EXPECT_TRUE(false); }
-  if (array[3] != 4) { EXPECT_TRUE(false); }
+  if (array[0] != 1) {
+    EXPECT_TRUE(false);
+  }
+  if (array[1] != 2) {
+    EXPECT_TRUE(false);
+  }
+  if (array[2] != 3) {
+    EXPECT_TRUE(false);
+  }
+  if (array[3] != 4) {
+    EXPECT_TRUE(false);
+  }
   std::free(data);
 }
-
-

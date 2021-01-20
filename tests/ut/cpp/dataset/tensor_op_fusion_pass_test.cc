@@ -24,7 +24,6 @@
 #include "minddata/dataset/engine/datasetops/source/image_folder_op.h"
 #include "minddata/dataset/engine/execution_tree.h"
 
-
 using namespace mindspore::dataset;
 using mindspore::LogStream;
 using mindspore::MsLogLevel::INFO;

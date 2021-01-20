@@ -19,9 +19,9 @@
 #include "utils/log_adapter.h"
 
 using namespace mindspore::dataset;
-using mindspore::MsLogLevel::INFO;
-using mindspore::ExceptionType::NoExceptionType;
 using mindspore::LogStream;
+using mindspore::ExceptionType::NoExceptionType;
+using mindspore::MsLogLevel::INFO;
 
 class MindDataTestMixUpBatchOp : public UT::CVOP::CVOpCommon {
  protected:
@@ -34,9 +34,10 @@ TEST_F(MindDataTestMixUpBatchOp, TestSuccess) {
   MS_LOG(INFO) << "Doing MindDataTestMixUpBatchOp success case";
   std::shared_ptr<Tensor> batched_tensor;
   std::shared_ptr<Tensor> batched_labels;
-  Tensor::CreateEmpty(TensorShape({2, input_tensor_->shape()[0], input_tensor_->shape()[1], input_tensor_->shape()[2]}), input_tensor_->type(), &batched_tensor);
+  Tensor::CreateEmpty(TensorShape({2, input_tensor_->shape()[0], input_tensor_->shape()[1], input_tensor_->shape()[2]}),
+                      input_tensor_->type(), &batched_tensor);
   for (int i = 0; i < 2; i++) {
-  batched_tensor->InsertTensor({i}, input_tensor_);
+    batched_tensor->InsertTensor({i}, input_tensor_);
   }
   Tensor::CreateFromVector(std::vector<uint32_t>({0, 1, 1, 0}), TensorShape({2, 2}), &batched_labels);
   std::shared_ptr<MixUpBatchOp> op = std::make_shared<MixUpBatchOp>(1);

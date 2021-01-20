@@ -30,21 +30,20 @@
 namespace common = mindspore::common;
 
 using namespace mindspore::dataset;
-using mindspore::MsLogLevel::INFO;
-using mindspore::ExceptionType::NoExceptionType;
 using mindspore::LogStream;
+using mindspore::ExceptionType::NoExceptionType;
+using mindspore::MsLogLevel::INFO;
 
-class MindDataTestRenameOp : public UT::DatasetOpTesting {
- };
+class MindDataTestRenameOp : public UT::DatasetOpTesting {};
 
 TEST_F(MindDataTestRenameOp, TestRenameOpDefault) {
-// Tree:
-//
-//
-//       OpId(2) RenameOp
-//            |
-//     OpId(0) TFReaderOp
-// Start with an empty execution tree
+  // Tree:
+  //
+  //
+  //       OpId(2) RenameOp
+  //            |
+  //     OpId(0) TFReaderOp
+  // Start with an empty execution tree
   Status rc;
   MS_LOG(INFO) << "UT test TestRenameBasic.";
   auto my_tree = std::make_shared<ExecutionTree>();
@@ -53,11 +52,11 @@ TEST_F(MindDataTestRenameOp, TestRenameOpDefault) {
   std::string dataset_path = datasets_root_path_ + "/test_tf_file_3_images/train-0000-of-0001.data";
   std::shared_ptr<TFReaderOp> my_tfreader_op;
   rc = TFReaderOp::Builder()
-      .SetDatasetFilesList({dataset_path})
-      .SetRowsPerBuffer(2)
-      .SetWorkerConnectorSize(16)
-      .SetNumWorkers(1)
-      .Build(&my_tfreader_op);
+         .SetDatasetFilesList({dataset_path})
+         .SetRowsPerBuffer(2)
+         .SetWorkerConnectorSize(16)
+         .SetNumWorkers(1)
+         .Build(&my_tfreader_op);
   EXPECT_TRUE(rc.IsOk());
   rc = my_tree->AssociateNode(my_tfreader_op);
   EXPECT_TRUE(rc.IsOk());
@@ -67,10 +66,7 @@ TEST_F(MindDataTestRenameOp, TestRenameOpDefault) {
   std::vector<std::string> out_colnames = {"label1"};
 
   std::shared_ptr<RenameOp> rename_op;
-  rc = RenameOp::Builder()
-      .SetInColNames(in_colnames)
-      .SetOutColNames(out_colnames)
-      .Build(&rename_op);
+  rc = RenameOp::Builder().SetInColNames(in_colnames).SetOutColNames(out_colnames).Build(&rename_op);
   EXPECT_TRUE(rc.IsOk());
 
   rc = my_tree->AssociateNode(rename_op);
@@ -109,5 +105,5 @@ TEST_F(MindDataTestRenameOp, TestRenameOpDefault) {
     EXPECT_TRUE(rc.IsOk());
     row_count++;
   }
-  ASSERT_EQ(row_count, 3); // Should be 3 rows fetched
+  ASSERT_EQ(row_count, 3);  // Should be 3 rows fetched
 }

@@ -75,7 +75,7 @@ class TestGroupManager : public UT::Common {
   TestGroupManager() {}
   void SetUp();
   void TearDown();
-  Status Init(Group** gp_ptr);
+  Status Init(Group **gp_ptr);
 
   GroupManager gm;
 };
@@ -86,7 +86,7 @@ void TestGroupManager::TearDown() {
   // destroy resources
 }
 
-Status TestGroupManager::Init(Group** gp_ptr) {
+Status TestGroupManager::Init(Group **gp_ptr) {
   std::string gname = "1-2";
   std::vector<Device> dev_list;
   Device one = Device(int32_t(1));
@@ -99,7 +99,7 @@ Status TestGroupManager::Init(Group** gp_ptr) {
 
 TEST_F(TestGroupManager, test_CreateGroup) {
   // testing for creating a group
-  Group* gp_ptr = new Group();
+  Group *gp_ptr = new Group();
   ASSERT_EQ(Init(&gp_ptr), Status::SUCCESS);
 
   std::vector<Device> res_dev_list = gp_ptr->GetDevicesList();
@@ -130,8 +130,8 @@ TEST_F(TestGroupManager, test_CreateGroup) {
 
 TEST_F(TestGroupManager, test_FindGroup) {
   std::string gname = "1-2";
-  Group* gp_ptr = new Group();
-  Group* gp_ptr2 = new Group();
+  Group *gp_ptr = new Group();
+  Group *gp_ptr2 = new Group();
   ASSERT_EQ(Init(&gp_ptr), Status::SUCCESS);
 
   ASSERT_EQ(gm.FindGroup(gname, &gp_ptr2), Status::SUCCESS);

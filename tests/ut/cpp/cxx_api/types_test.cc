@@ -74,7 +74,6 @@ TEST_F(TestCxxApiTypes, test_tensor_set_shape_SUCCESS) {
   ASSERT_EQ(tensor3.Shape(), std::vector<int64_t>());
 }
 
-
 TEST_F(TestCxxApiTypes, test_tensor_util_SUCCESS) {
   std::vector<int64_t> shape = {3, 4, 5, 6};
   std::vector<uint32_t> data(3 * 4 * 5 * 6, 123);

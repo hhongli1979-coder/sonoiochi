@@ -28,13 +28,11 @@
 namespace common = mindspore::common;
 
 using namespace mindspore::dataset;
-using mindspore::MsLogLevel::INFO;
-using mindspore::ExceptionType::NoExceptionType;
 using mindspore::LogStream;
+using mindspore::ExceptionType::NoExceptionType;
+using mindspore::MsLogLevel::INFO;
 
-class MindDataTestCLUEOp : public UT::DatasetOpTesting {
-
-};
+class MindDataTestCLUEOp : public UT::DatasetOpTesting {};
 
 TEST_F(MindDataTestCLUEOp, TestCLUEBasic) {
   // Start with an empty execution tree
@@ -50,10 +48,10 @@ TEST_F(MindDataTestCLUEOp, TestCLUEBasic) {
   std::shared_ptr<ClueOp> op;
   ClueOp::Builder builder;
   builder.SetClueFilesList({dataset_path})
-      .SetRowsPerBuffer(16)
-      .SetNumWorkers(16)
-      .SetOpConnectorSize(2)
-      .SetColsKeyMap(key_map);
+    .SetRowsPerBuffer(16)
+    .SetNumWorkers(16)
+    .SetOpConnectorSize(2)
+    .SetColsKeyMap(key_map);
 
   Status rc = builder.Build(&op);
   ASSERT_TRUE(rc.IsOk());

@@ -19,9 +19,9 @@
 #include "utils/log_adapter.h"
 
 using namespace mindspore::dataset;
-using mindspore::MsLogLevel::INFO;
-using mindspore::ExceptionType::NoExceptionType;
 using mindspore::LogStream;
+using mindspore::ExceptionType::NoExceptionType;
+using mindspore::MsLogLevel::INFO;
 
 class MindDataTestSwapRedBlueOp : public UT::CVOP::CVOpCommon {
  protected:
@@ -43,4 +43,3 @@ TEST_F(MindDataTestSwapRedBlueOp, TestOp1) {
   EXPECT_EQ(actual, input_tensor_->shape()[0] * input_tensor_->shape()[1] * 3);
   EXPECT_EQ(s, Status::OK());
 }
-

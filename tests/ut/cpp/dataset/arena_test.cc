@@ -25,9 +25,8 @@ using namespace mindspore::dataset;
 
 class MindDataTestArena : public UT::Common {
  public:
-    MindDataTestArena() {}
+  MindDataTestArena() {}
 };
-
 
 TEST_F(MindDataTestArena, Test1) {
   std::shared_ptr<Arena> mp;

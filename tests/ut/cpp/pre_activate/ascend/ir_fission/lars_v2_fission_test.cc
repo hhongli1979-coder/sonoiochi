@@ -36,7 +36,7 @@ TEST_F(TestHWLarsV2Fission, test_fission) {
   std::vector<int64_t> shp{2, 32, 224, 224};
   auto x_abstract = std::make_shared<abstract::AbstractTensor>(kFloat32, shp);
   g->get_return()->input(1)->set_abstract(x_abstract);
-  for (auto &p: g->parameters()){
+  for (auto &p : g->parameters()) {
     p->set_abstract(x_abstract);
   }
   AbstractBasePtrList args_spec_list;

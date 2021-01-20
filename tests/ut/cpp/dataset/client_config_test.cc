@@ -33,11 +33,11 @@
 #include <iostream>
 
 using namespace mindspore::dataset;
-using mindspore::MsLogLevel::INFO;
-using mindspore::ExceptionType::NoExceptionType;
 using mindspore::LogStream;
+using mindspore::ExceptionType::NoExceptionType;
+using mindspore::MsLogLevel::INFO;
 
- class MindDataTestClientConfig : public UT::DatasetOpTesting {
+class MindDataTestClientConfig : public UT::DatasetOpTesting {
  protected:
 };
 
@@ -56,7 +56,6 @@ TEST_F(MindDataTestClientConfig, TestClientConfig1) {
   my_conf->set_op_connector_size(4);
   my_conf->set_seed(5);
 
-
   ASSERT_EQ(my_conf->num_parallel_workers(), 2);
   ASSERT_EQ(my_conf->rows_per_buffer(), 1);
   ASSERT_EQ(my_conf->worker_connector_size(), 3);
@@ -71,7 +70,6 @@ TEST_F(MindDataTestClientConfig, TestClientConfig1) {
   ASSERT_EQ(my_conf->worker_connector_size(), kCfgWorkerConnectorSize);
   ASSERT_EQ(my_conf->op_connector_size(), kCfgOpConnectorSize);
   ASSERT_EQ(my_conf->seed(), kCfgDefaultSeed);
-
 }
 
 TEST_F(MindDataTestClientConfig, TestClientConfig2) {
@@ -94,7 +92,7 @@ TEST_F(MindDataTestClientConfig, TestClientConfig2) {
   builder.SetDatasetFilesList({dataset_path});
   rc = builder.Build(&my_tfreader_op);
   ASSERT_TRUE(rc.IsOk());
-  ASSERT_EQ(my_tfreader_op->num_workers(),1);
+  ASSERT_EQ(my_tfreader_op->num_workers(), 1);
   my_tree->AssociateNode(my_tfreader_op);
 
   // Set children/root layout.
@@ -115,6 +113,6 @@ TEST_F(MindDataTestClientConfig, TestClientConfig2) {
     ASSERT_TRUE(rc.IsOk());
     row_count++;
   }
-  ASSERT_EQ(row_count, 10); // Should be 10 rows fetched
-  ASSERT_EQ(my_tfreader_op->num_workers(),1);
+  ASSERT_EQ(row_count, 10);  // Should be 10 rows fetched
+  ASSERT_EQ(my_tfreader_op->num_workers(), 1);
 }

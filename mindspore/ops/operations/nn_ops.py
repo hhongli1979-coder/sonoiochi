@@ -2647,7 +2647,8 @@ class L2Normalize(PrimitiveWithInfer):
     where :math:`\epsilon` is epsilon.
 
     Args:
-        axis (int): The starting axis for the input to apply the L2 normalization. Default: 0.
+        axis (Union[list(int), tuple(int), int]): The starting axis for the input to apply the L2 normalization.
+        Default: 0.
         epsilon (float): A small value added for numerical stability. Default: 1e-4.
 
     Inputs:
@@ -2668,9 +2669,17 @@ class L2Normalize(PrimitiveWithInfer):
     """
 
     @prim_attr_register
-    def __init__(self, axis=0, epsilon=1e-4):
-        validator.check_value_type('axis', axis, [int], self.name)
+    def __init__(self, axis=0, epsilon=1e-4):       
+        axis = [axis] if type(axis) == int else axis
+        validator.check_value_type('axis', axis, [list, tuple], self.name)
         validator.check_value_type('epsilon', epsilon, [int, float], self.name)
+        if len(axis) != 1:
+            raise TypeError("The length of axis must be 1, later will support multiple axis!")
+        else:
+            self.axis = axis[0]
+
+        self.add_prim_attr('axis', axis)
+        self.init_attrs['axis'] = axis
 
     def infer_shape(self, input_x):
         dim = len(input_x)

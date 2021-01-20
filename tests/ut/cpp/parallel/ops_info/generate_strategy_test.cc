@@ -57,7 +57,7 @@ TEST_F(TestGenerateStrategy, AutoStrategy1) {
   Shapes splittable_inputs = {{1, 1}, {1, 1}};
   GenerateStrategiesWithBroadcast(0, inputs_shape, splittable_inputs, &sp_vector);
   ASSERT_EQ(sp_vector.size(), 5);
-  for (auto& sp : sp_vector) {
+  for (auto &sp : sp_vector) {
     Dimensions input0_strategy = sp->GetInputDim()[0];
     Dimensions input1_strategy = sp->GetInputDim()[1];
     ASSERT_EQ(input0_strategy, input1_strategy);
@@ -70,7 +70,7 @@ TEST_F(TestGenerateStrategy, AutoStrategy2) {
   Shapes splittable_inputs = {{1}, {1, 1}};
   GenerateStrategiesWithBroadcast(0, inputs_shape, splittable_inputs, &sp_vector);
   ASSERT_EQ(sp_vector.size(), 5);
-  for (auto& sp : sp_vector) {
+  for (auto &sp : sp_vector) {
     Dimensions input0_strategy = sp->GetInputDim()[0];
     Dimensions input1_strategy = sp->GetInputDim()[1];
     ASSERT_EQ(input0_strategy[0], input1_strategy[1]);
@@ -85,7 +85,7 @@ TEST_F(TestGenerateStrategy, AutoStrategy3) {
   Shapes splittable_inputs = {{1, 1}, {1}};
   GenerateStrategiesWithBroadcast(0, inputs_shape, splittable_inputs, &sp_vector);
   ASSERT_EQ(sp_vector.size(), 5);
-  for (auto& sp : sp_vector) {
+  for (auto &sp : sp_vector) {
     Dimensions input0_strategy = sp->GetInputDim()[0];
     Dimensions input1_strategy = sp->GetInputDim()[1];
     ASSERT_EQ(input0_strategy[1], input1_strategy[0]);
@@ -100,7 +100,7 @@ TEST_F(TestGenerateStrategy, AutoStrategy4) {
   Shapes splittable_inputs = {{1, 1}, {1, 1}};
   GenerateStrategiesWithBroadcast(0, inputs_shape, splittable_inputs, &sp_vector);
   ASSERT_EQ(sp_vector.size(), 5);
-  for (auto& sp : sp_vector) {
+  for (auto &sp : sp_vector) {
     Dimensions input0_strategy = sp->GetInputDim()[0];
     Dimensions input1_strategy = sp->GetInputDim()[1];
     ASSERT_EQ(input0_strategy[1], 1);
@@ -114,7 +114,7 @@ TEST_F(TestGenerateStrategy, AutoStrategy5) {
   Shapes splittable_inputs = {{1, 1, 1}, {1, 1, 1}};
   GenerateStrategiesWithBroadcast(0, inputs_shape, splittable_inputs, &sp_vector);
   ASSERT_EQ(sp_vector.size(), 11);
-  for (auto& sp : sp_vector) {
+  for (auto &sp : sp_vector) {
     Dimensions input0_strategy = sp->GetInputDim()[0];
     Dimensions input1_strategy = sp->GetInputDim()[1];
     ASSERT_EQ(input0_strategy[2], 1);
@@ -137,7 +137,7 @@ TEST_F(TestGenerateStrategy, AutoStrategy7) {
   Shapes splittable_inputs = {{1, 1}, {1, 1, 1}};
   GenerateStrategiesWithBroadcast(0, inputs_shape, splittable_inputs, &sp_vector);
   ASSERT_EQ(sp_vector.size() > 0, true);
-  for (auto& sp : sp_vector) {
+  for (auto &sp : sp_vector) {
     Dimensions input0_strategy = sp->GetInputDim()[0];
     Dimensions input1_strategy = sp->GetInputDim()[1];
     ASSERT_EQ(input0_strategy[0], 1);
@@ -153,7 +153,7 @@ TEST_F(TestGenerateStrategy, AutoStrategy8) {
   Shapes splittable_inputs = {{1, 1, 1}, {1, 1}};
   GenerateStrategiesWithBroadcast(0, inputs_shape, splittable_inputs, &sp_vector);
   ASSERT_EQ(sp_vector.size() > 0, true);
-  for (auto& sp : sp_vector) {
+  for (auto &sp : sp_vector) {
     Dimensions input0_strategy = sp->GetInputDim()[0];
     Dimensions input1_strategy = sp->GetInputDim()[1];
     ASSERT_EQ(input1_strategy[0], 1);

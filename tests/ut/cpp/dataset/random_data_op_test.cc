@@ -25,13 +25,11 @@
 #include "minddata/dataset/engine/data_schema.h"
 
 using namespace mindspore::dataset;
-using mindspore::MsLogLevel::INFO;
-using mindspore::ExceptionType::NoExceptionType;
 using mindspore::LogStream;
+using mindspore::ExceptionType::NoExceptionType;
+using mindspore::MsLogLevel::INFO;
 
-class MindDataTestRandomDataOp : public UT::DatasetOpTesting {
-
-};
+class MindDataTestRandomDataOp : public UT::DatasetOpTesting {};
 
 // Test info:
 // - Simple test with a user-provided schema generated purely from DataSchema C API
@@ -43,7 +41,7 @@ class MindDataTestRandomDataOp : public UT::DatasetOpTesting {
 //
 TEST_F(MindDataTestRandomDataOp, RandomDataOpBasic1) {
   Status rc;
-  int32_t rank = 0; // not used
+  int32_t rank = 0;  // not used
   MS_LOG(INFO) << "UT test RandomDataOpBasic1";
 
   // Start with an empty execution tree
@@ -56,19 +54,13 @@ TEST_F(MindDataTestRandomDataOp, RandomDataOpBasic1) {
   // Most other ops cannot do that as they are limited by the physical data itself. We're
   // more flexible with random data since it is just making stuff up on the fly.
   TensorShape c1Shape({TensorShape::kDimUnknown, TensorShape::kDimUnknown, 3});
-  ColDescriptor c1("image",
-                   DataType(DataType::DE_INT8),
-                   TensorImpl::kFlexible,
+  ColDescriptor c1("image", DataType(DataType::DE_INT8), TensorImpl::kFlexible,
                    rank,  // not used
                    &c1Shape);
 
   // Column 2 will just be a scalar label number
   TensorShape c2Shape({});  // empty shape is a 1-value scalar Tensor
-  ColDescriptor c2("label",
-                   DataType(DataType::DE_UINT32),
-                   TensorImpl::kFlexible,
-                   rank,
-                   &c2Shape);
+  ColDescriptor c2("label", DataType(DataType::DE_UINT32), TensorImpl::kFlexible, rank, &c2Shape);
 
   testSchema->AddColumn(c1);
   testSchema->AddColumn(c2);
@@ -77,10 +69,10 @@ TEST_F(MindDataTestRandomDataOp, RandomDataOpBasic1) {
   RandomDataOp::Builder builder;
 
   rc = builder.SetRowsPerBuffer(2)
-    .SetNumWorkers(1)
-    .SetDataSchema(std::move(testSchema))
-    .SetTotalRows(25)
-    .Build(&myRandomDataOp);
+         .SetNumWorkers(1)
+         .SetDataSchema(std::move(testSchema))
+         .SetTotalRows(25)
+         .Build(&myRandomDataOp);
   EXPECT_TRUE(rc.IsOk());
 
   rc = myTree->AssociateNode(myRandomDataOp);
@@ -134,9 +126,7 @@ TEST_F(MindDataTestRandomDataOp, RandomDataOpBasic2) {
   std::shared_ptr<RandomDataOp> myRandomDataOp;
   RandomDataOp::Builder builder;
 
-  rc = builder.SetRowsPerBuffer(2)
-    .SetNumWorkers(1)
-    .Build(&myRandomDataOp);
+  rc = builder.SetRowsPerBuffer(2).SetNumWorkers(1).Build(&myRandomDataOp);
   EXPECT_TRUE(rc.IsOk());
 
   rc = myTree->AssociateNode(myRandomDataOp);
@@ -172,10 +162,10 @@ TEST_F(MindDataTestRandomDataOp, RandomDataOpBasic3) {
   RandomDataOp::Builder builder;
 
   rc = builder.SetRowsPerBuffer(2)
-    .SetNumWorkers(1)
-    .SetDataSchema(std::move(testSchema))
-    .SetTotalRows(10)
-    .Build(&myRandomDataOp);
+         .SetNumWorkers(1)
+         .SetDataSchema(std::move(testSchema))
+         .SetTotalRows(10)
+         .Build(&myRandomDataOp);
   EXPECT_TRUE(rc.IsOk());
 
   rc = myTree->AssociateNode(myRandomDataOp);
@@ -236,10 +226,10 @@ TEST_F(MindDataTestRandomDataOp, RandomDataOpBasic4) {
   RandomDataOp::Builder builder;
 
   rc = builder.SetRowsPerBuffer(2)
-    .SetNumWorkers(1)
-    .SetDataSchema(std::move(testSchema))
-    .SetTotalRows(10)
-    .Build(&myRandomDataOp);
+         .SetNumWorkers(1)
+         .SetDataSchema(std::move(testSchema))
+         .SetTotalRows(10)
+         .Build(&myRandomDataOp);
   EXPECT_TRUE(rc.IsOk());
 
   rc = myTree->AssociateNode(myRandomDataOp);
@@ -247,8 +237,7 @@ TEST_F(MindDataTestRandomDataOp, RandomDataOpBasic4) {
 
   uint32_t numRepeats = 2;
   std::shared_ptr<RepeatOp> myRepeatOp;
-  rc = RepeatOp::Builder(numRepeats)
-    .Build(&myRepeatOp);
+  rc = RepeatOp::Builder(numRepeats).Build(&myRepeatOp);
   EXPECT_TRUE(rc.IsOk());
   rc = myTree->AssociateNode(myRepeatOp);
   EXPECT_TRUE(rc.IsOk());
@@ -314,10 +303,10 @@ TEST_F(MindDataTestRandomDataOp, RandomDataOpBasic5) {
   RandomDataOp::Builder builder;
 
   rc = builder.SetRowsPerBuffer(2)
-    .SetNumWorkers(4)
-    .SetDataSchema(std::move(testSchema))
-    .SetTotalRows(10)
-    .Build(&myRandomDataOp);
+         .SetNumWorkers(4)
+         .SetDataSchema(std::move(testSchema))
+         .SetTotalRows(10)
+         .Build(&myRandomDataOp);
   EXPECT_TRUE(rc.IsOk());
 
   rc = myTree->AssociateNode(myRandomDataOp);
@@ -325,8 +314,7 @@ TEST_F(MindDataTestRandomDataOp, RandomDataOpBasic5) {
 
   uint32_t numRepeats = 3;
   std::shared_ptr<RepeatOp> myRepeatOp;
-  rc = RepeatOp::Builder(numRepeats)
-    .Build(&myRepeatOp);
+  rc = RepeatOp::Builder(numRepeats).Build(&myRepeatOp);
   EXPECT_TRUE(rc.IsOk());
   rc = myTree->AssociateNode(myRepeatOp);
   EXPECT_TRUE(rc.IsOk());
@@ -392,35 +380,31 @@ TEST_F(MindDataTestRandomDataOp, RandomDataOpTree1) {
   RandomDataOp::Builder builder;
 
   rc = builder.SetRowsPerBuffer(2)
-    .SetNumWorkers(4)
-    .SetDataSchema(std::move(testSchema))
-    .SetTotalRows(10)
-    .Build(&myRandomDataOp);
+         .SetNumWorkers(4)
+         .SetDataSchema(std::move(testSchema))
+         .SetTotalRows(10)
+         .Build(&myRandomDataOp);
   EXPECT_TRUE(rc.IsOk());
 
   rc = myTree->AssociateNode(myRandomDataOp);
   EXPECT_TRUE(rc.IsOk());
 
   std::shared_ptr<ShuffleOp> myShuffleOp;
-  rc = ShuffleOp::Builder()
-      .SetRowsPerBuffer(2)
-      .SetShuffleSize(4)
-      .Build(&myShuffleOp);
+  rc = ShuffleOp::Builder().SetRowsPerBuffer(2).SetShuffleSize(4).Build(&myShuffleOp);
   EXPECT_TRUE(rc.IsOk());
   rc = myTree->AssociateNode(myShuffleOp);
   EXPECT_TRUE(rc.IsOk());
 
   uint32_t numRepeats = 3;
   std::shared_ptr<RepeatOp> myRepeatOp;
-  rc = RepeatOp::Builder(numRepeats)
-    .Build(&myRepeatOp);
+  rc = RepeatOp::Builder(numRepeats).Build(&myRepeatOp);
   EXPECT_TRUE(rc.IsOk());
   rc = myTree->AssociateNode(myRepeatOp);
   EXPECT_TRUE(rc.IsOk());
 
   rc = myRepeatOp->AddChild(myShuffleOp);
   EXPECT_TRUE(rc.IsOk());
-  
+
   rc = myShuffleOp->AddChild(myRandomDataOp);
   EXPECT_TRUE(rc.IsOk());
 

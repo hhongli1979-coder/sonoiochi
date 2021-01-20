@@ -28,7 +28,7 @@ class EngineIntf;
  * @return: PROFILING_SUCCESS 0 (success)
  *          PROFILING_FAILED -1 (failed)
  */
-int RegisterEngine(const std::string& module, const EngineIntf* engine) { return 0; }
+int RegisterEngine(const std::string &module, const EngineIntf *engine) { return 0; }
 
 }  // namespace Engine
 }  // namespace Msprof
@@ -40,7 +40,7 @@ int RegisterEngine(const std::string& module, const EngineIntf* engine) { return
  * @return: NO_NULL (success)
  *        NULL (failed)
  */
-void* ProfMgrStartUp(const ProfMgrCfg* cfg) { return const_cast<void*>(reinterpret_cast<const void*>(cfg)); }
+void *ProfMgrStartUp(const ProfMgrCfg *cfg) { return const_cast<void *>(reinterpret_cast<const void *>(cfg)); }
 
 /**
  * @name  : ProfMgrStop
@@ -49,8 +49,8 @@ void* ProfMgrStartUp(const ProfMgrCfg* cfg) { return const_cast<void*>(reinterpr
  * @return: PROFILING_SUCCESS 0 (success)
  *        PROFILING_FAILED -1 (failed)
  */
-int ProfMgrStop(void* handle) { return 0; }
+int ProfMgrStop(void *handle) { return 0; }
 
 namespace Analysis::Dvvp::ProfilerCommon {
 uint32_t MsprofilerInit() { return 0; }
-}
+}  // namespace Analysis::Dvvp::ProfilerCommon

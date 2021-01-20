@@ -408,7 +408,7 @@ TEST_F(MindDataImageProcess, TestPadd) {
   size_t total_size = makeborder.height_ * makeborder.width_ * makeborder.channel_;
   double distance = 0.0f;
   for (size_t i = 0; i < total_size; i++) {
-    distance += pow((uint8_t)b_image.data[i] - ((uint8_t*)makeborder)[i], 2);
+    distance += pow((uint8_t)b_image.data[i] - ((uint8_t *)makeborder)[i], 2);
   }
   distance = sqrt(distance / total_size);
   EXPECT_EQ(distance, 0.0f);
@@ -439,7 +439,7 @@ TEST_F(MindDataImageProcess, TestPadZero) {
   size_t total_size = makeborder.height_ * makeborder.width_ * makeborder.channel_;
   double distance = 0.0f;
   for (size_t i = 0; i < total_size; i++) {
-    distance += pow((uint8_t)b_image.data[i] - ((uint8_t*)makeborder)[i], 2);
+    distance += pow((uint8_t)b_image.data[i] - ((uint8_t *)makeborder)[i], 2);
   }
   distance = sqrt(distance / total_size);
   EXPECT_EQ(distance, 0.0f);

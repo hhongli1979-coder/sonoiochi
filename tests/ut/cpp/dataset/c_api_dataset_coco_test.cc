@@ -333,7 +333,7 @@ TEST_F(MindDataTestPipeline, TestCocoPanopticGetClassIndex) {
 
   std::shared_ptr<Dataset> ds = Coco(folder_path, annotation_file, "Panoptic", false, SequentialSampler(0, 2));
   EXPECT_NE(ds, nullptr);
-  
+
   std::vector<std::pair<std::string, std::vector<int32_t>>> class_index1 = ds->GetClassIndexing();
   EXPECT_EQ(class_index1.size(), 3);
   EXPECT_EQ(class_index1[0].first, "person");

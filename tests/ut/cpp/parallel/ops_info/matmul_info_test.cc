@@ -563,7 +563,7 @@ TEST_F(TestMatmulInfo, test_GenerateStrategies1) {
   // the parameter '0' indicates that the stageId = 0, there are 1024 devices in the stage 0
   ASSERT_EQ(matmul1->GenerateStrategies(0), Status::SUCCESS);
   std::vector<std::shared_ptr<StrategyWithCost>> sc = matmul1->GetStrategyCost();
-  for (const auto& swc : sc) {
+  for (const auto &swc : sc) {
     StrategyPtr sp = swc->strategy_ptr;
     Cost cost = *(swc->cost_list[0]);
     matmul1->InitForCostModel(sp);
@@ -579,7 +579,7 @@ TEST_F(TestMatmulInfo, test_GenerateStrategies2) {
   // the parameter '0' indicates that the stageId = 0, there are 1024 devices in the stage 0
   ASSERT_EQ(matmul3->GenerateStrategies(0), Status::SUCCESS);
   std::vector<std::shared_ptr<StrategyWithCost>> sc = matmul3->GetStrategyCost();
-  for (const auto& swc : sc) {
+  for (const auto &swc : sc) {
     StrategyPtr sp = swc->strategy_ptr;
     Cost cost = *(swc->cost_list[0]);
     matmul3->InitForCostModel(sp);
@@ -599,8 +599,9 @@ TEST_F(TestMatmulInfo, test_GenerateStrategies2) {
     TensorInfo replica_input1_info(tly, input1_shape, input1_slice_shape);
     replica_inputs_info.push_back(replica_input1_info);
 
-    ASSERT_DOUBLE_EQ(matmul3->operator_cost()->GetComputationCost(replica_inputs_info, outputs_info, sp->GetInputStage()),
-                     cost.computation_cost_);
+    ASSERT_DOUBLE_EQ(
+      matmul3->operator_cost()->GetComputationCost(replica_inputs_info, outputs_info, sp->GetInputStage()),
+      cost.computation_cost_);
     break;
   }
 }

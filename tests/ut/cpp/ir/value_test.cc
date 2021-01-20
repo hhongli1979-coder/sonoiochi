@@ -88,9 +88,9 @@ TEST_F(TestValue, testToAbstract) {
 
 TEST_F(TestValue, GetValue) {
   ValuePtr fv = MakeValue("test");
-  const char* fv_c = GetValue<const char*>(fv);
+  const char *fv_c = GetValue<const char *>(fv);
   MS_LOG(INFO) << "" << fv_c;
-  MS_LOG(INFO) << "" << GetValue<const char*>(fv);
+  MS_LOG(INFO) << "" << GetValue<const char *>(fv);
   ASSERT_TRUE(fv_c != nullptr);
 }
 }  // namespace mindspore

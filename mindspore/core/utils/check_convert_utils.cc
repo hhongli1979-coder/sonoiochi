@@ -47,6 +47,11 @@ const std::map<CompareRange, std::pair<std::string, std::string>> kCompareRangeT
   {kIncludeLeft, {" in [", ")"}},
   {kIncludeRight, {"in (", "]"}},
   {kIncludeBoth, {"in [", "]"}}};
+
+const std::map<std::string, int64_t> kOpAttr = {{"axis", 0}};
+
+std::map<std::string, std::map<std::string, int64_t>> kIrAttrToOpAttr = {{"L2Normalize", kOpAttr}};
+
 }  // namespace
 bool CheckAndConvertUtils::IsEqualVector(const std::vector<int64_t> &vec_1, const std::vector<int64_t> &vec_2) {
   if (vec_1.size() != vec_2.size()) {
@@ -279,5 +284,28 @@ TypeId CheckAndConvertUtils::CheckTensorTypeSame(const std::map<std::string, Typ
     MS_EXCEPTION(TypeError) << buffer.str();
   }
   return *types_id.begin();
+}
+
+bool CheckAndConvertUtils::CheckIrAttrtoOpAttr(const std::string &op_type, const std::string &attr_name,
+                                               ValuePtr *const value) {
+  if (*value == nullptr) {
+    MS_LOG(ERROR) << "value is nullptr";
+    return false;
+  }
+  if (op_type.empty() || attr_name.empty()) {
+    return false;
+  }
+  if (kIrAttrToOpAttr.find(op_type) == kIrAttrToOpAttr.end()) {
+    return false;
+  }
+  auto op_map = kIrAttrToOpAttr[op_type];
+  if (op_map.find(attr_name) == op_map.end()) {
+    return false;
+  }
+  auto index = op_map[attr_name];
+  auto attr_value = GetValue<std::vector<int64_t>>(*value);
+  *value = MakeValue<int64_t>(attr_value[index]);
+  MS_LOG(DEBUG) << "convert ir attr to op attr, name: " << op_type << ", attr: " << attr_name;
+  return true;
 }
 }  // namespace mindspore

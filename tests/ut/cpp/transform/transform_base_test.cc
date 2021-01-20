@@ -48,9 +48,9 @@ std::vector<FuncGraphPtr> getAnfGraph(string package, string function) {
   return graphVector;
 }
 
-void PrintMeTensor(MeTensor* tensor) {
+void PrintMeTensor(MeTensor *tensor) {
 #define DTYPE float
-  DTYPE* me_data = reinterpret_cast<DTYPE*>((*tensor).data_c());
+  DTYPE *me_data = reinterpret_cast<DTYPE *>((*tensor).data_c());
   size_t elements = (*tensor).ElementsNum();
   std::cout << "the in memory block data size is: " << std::dec << tensor->data().nbytes() << " bytes" << std::endl;
   std::cout << "the in memory block data is: " << std::endl;
@@ -77,8 +77,8 @@ FuncGraphPtr MakeFuncGraph(const PrimitivePtr prim, unsigned int nparam) {
   std::vector<AnfNodePtr> inputs;
   inputs.push_back(NewValueNode(prim));
   for (unsigned int i = 0; i < nparam; i++) {
-    if ((prim->name() == "ScalarSummary" || prim->name() == "TensorSummary" ||
-        prim->name() == "ImageSummary" || prim->name() == "HistogramSummary") &&
+    if ((prim->name() == "ScalarSummary" || prim->name() == "TensorSummary" || prim->name() == "ImageSummary" ||
+         prim->name() == "HistogramSummary") &&
         i == 0) {
       auto input = NewValueNode("testSummary");
       inputs.push_back(input);
@@ -97,7 +97,7 @@ FuncGraphPtr MakeFuncGraph(const PrimitivePtr prim, unsigned int nparam) {
   return func_graph;
 }
 
-MeTensorPtr MakeTensor(const TypePtr& t, std::initializer_list<int64_t> shp) {
+MeTensorPtr MakeTensor(const TypePtr &t, std::initializer_list<int64_t> shp) {
   auto shape = std::vector<int64_t>(shp);
   auto tensor = std::make_shared<tensor::Tensor>(t->type_id(), shape);
   return tensor;

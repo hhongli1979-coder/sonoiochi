@@ -27,36 +27,36 @@
 #include "DvppCommon.h"
 
 struct ModelInfo {
-    std::string modelPath;
-    uint32_t modelWidth;
-    uint32_t modelHeight;
-    uint32_t outputNum;
+  std::string modelPath;
+  uint32_t modelWidth;
+  uint32_t modelHeight;
+  uint32_t outputNum;
 };
 
 class AclProcess {
  public:
-    AclProcess(int deviceId, const std::string &om_path, uint32_t width, uint32_t height);
-    ~AclProcess() {}
-    void Release();
-    int InitResource();
-    int Process(const std::string& imageFile, std::map<double, double> *costTime_map);
+  AclProcess(int deviceId, const std::string &om_path, uint32_t width, uint32_t height);
+  ~AclProcess() {}
+  void Release();
+  int InitResource();
+  int Process(const std::string &imageFile, std::map<double, double> *costTime_map);
 
  private:
-    int InitModule();
-    int Preprocess(const std::string& imageFile);
-    int ModelInfer(std::map<double, double> *costTime_map);
-    int WriteResult(const std::string& imageFile);
-    int ReadFile(const std::string &filePath, RawData *fileData);
+  int InitModule();
+  int Preprocess(const std::string &imageFile);
+  int ModelInfer(std::map<double, double> *costTime_map);
+  int WriteResult(const std::string &imageFile);
+  int ReadFile(const std::string &filePath, RawData *fileData);
 
-    int32_t deviceId_;
-    ModelInfo modelInfo_;
-    aclrtContext context_;
-    aclrtStream stream_;
-    std::shared_ptr<ModelProcess> modelProcess_;
-    std::shared_ptr<DvppCommon> dvppCommon_;
-    bool keepRatio_;
-    std::vector<void *> outputBuffers_;
-    std::vector<size_t> outputSizes_;
+  int32_t deviceId_;
+  ModelInfo modelInfo_;
+  aclrtContext context_;
+  aclrtStream stream_;
+  std::shared_ptr<ModelProcess> modelProcess_;
+  std::shared_ptr<DvppCommon> dvppCommon_;
+  bool keepRatio_;
+  std::vector<void *> outputBuffers_;
+  std::vector<size_t> outputSizes_;
 };
 
 #endif

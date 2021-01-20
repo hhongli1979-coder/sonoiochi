@@ -42,54 +42,54 @@ const int VPC_HEIGHT_ALIGN = 2;
 
 // Description of image data
 struct ImageInfo {
-    uint32_t width;  // Image width
-    uint32_t height;  // Image height
-    uint32_t lenOfByte;  // Size of image data, bytes
-    std::shared_ptr<uint8_t> data;  // Smart pointer of image data
+  uint32_t width;                 // Image width
+  uint32_t height;                // Image height
+  uint32_t lenOfByte;             // Size of image data, bytes
+  std::shared_ptr<uint8_t> data;  // Smart pointer of image data
 };
 
 // Description of data in device
 struct RawData {
-    size_t lenOfByte;  // Size of memory, bytes
-    std::shared_ptr<void> data;  // Smart pointer of data
+  size_t lenOfByte;            // Size of memory, bytes
+  std::shared_ptr<void> data;  // Smart pointer of data
 };
 
 // define the structure of an rectangle
 struct Rectangle {
-    uint32_t leftTopX;
-    uint32_t leftTopY;
-    uint32_t rightBottomX;
-    uint32_t rightBottomY;
+  uint32_t leftTopX;
+  uint32_t leftTopY;
+  uint32_t rightBottomX;
+  uint32_t rightBottomY;
 };
 
 enum VpcProcessType {
-    VPC_PT_DEFAULT = 0,
-    VPC_PT_PADDING,     // Resize with locked ratio and paste on upper left corner
-    VPC_PT_FIT,         // Resize with locked ratio and paste on middle location
-    VPC_PT_FILL,        // Resize with locked ratio and paste on whole locatin, the input image may be cropped
+  VPC_PT_DEFAULT = 0,
+  VPC_PT_PADDING,  // Resize with locked ratio and paste on upper left corner
+  VPC_PT_FIT,      // Resize with locked ratio and paste on middle location
+  VPC_PT_FILL,     // Resize with locked ratio and paste on whole locatin, the input image may be cropped
 };
 
 struct DvppDataInfo {
-    uint32_t width = 0;                                           // Width of image
-    uint32_t height = 0;                                          // Height of image
-    uint32_t widthStride = 0;                                     // Width after align up
-    uint32_t heightStride = 0;                                    // Height after align up
-    acldvppPixelFormat format = PIXEL_FORMAT_YUV_SEMIPLANAR_420;  // Format of image
-    uint32_t frameId = 0;                                         // Needed by video
-    uint32_t dataSize = 0;                                        // Size of data in byte
-    uint8_t *data = nullptr;                                      // Image data
+  uint32_t width = 0;                                           // Width of image
+  uint32_t height = 0;                                          // Height of image
+  uint32_t widthStride = 0;                                     // Width after align up
+  uint32_t heightStride = 0;                                    // Height after align up
+  acldvppPixelFormat format = PIXEL_FORMAT_YUV_SEMIPLANAR_420;  // Format of image
+  uint32_t frameId = 0;                                         // Needed by video
+  uint32_t dataSize = 0;                                        // Size of data in byte
+  uint8_t *data = nullptr;                                      // Image data
 };
 
 struct CropRoiConfig {
-    uint32_t left;
-    uint32_t right;
-    uint32_t down;
-    uint32_t up;
+  uint32_t left;
+  uint32_t right;
+  uint32_t down;
+  uint32_t up;
 };
 
 struct DvppCropInputInfo {
-    DvppDataInfo dataInfo;
-    CropRoiConfig roi;
+  DvppDataInfo dataInfo;
+  CropRoiConfig roi;
 };
 
 #endif

@@ -26,22 +26,19 @@
 #include "gtest/gtest.h"
 #include "securec.h"
 
-#define  MAX_INT_PRECISION 16777216  // float int precision is 16777216
+#define MAX_INT_PRECISION 16777216  // float int precision is 16777216
 using namespace mindspore::dataset;
 
 namespace py = pybind11;
 
-
 class MindDataTestTypeCast : public UT::Common {
  public:
-    MindDataTestTypeCast() {}
+  MindDataTestTypeCast() {}
 
-    void SetUp() {
-      GlobalInit();
-    }
+  void SetUp() { GlobalInit(); }
 };
 
-template<typename FROM, typename TO>
+template <typename FROM, typename TO>
 void testCast(std::vector<FROM> values, const DataType &from, const DataType &to) {
   std::shared_ptr<Tensor> t;
   Tensor::CreateFromVector(values, &t);

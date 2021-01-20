@@ -20,13 +20,11 @@
 #include "utils/log_adapter.h"
 
 using namespace mindspore::dataset;
-using mindspore::MsLogLevel::INFO;
-using mindspore::ExceptionType::NoExceptionType;
 using mindspore::LogStream;
+using mindspore::ExceptionType::NoExceptionType;
+using mindspore::MsLogLevel::INFO;
 
-class MindDataTestrepeat_op : public UT::DatasetOpTesting {
-
-};
+class MindDataTestrepeat_op : public UT::DatasetOpTesting {};
 
 TEST_F(MindDataTestrepeat_op, Testrepeat_opFuntions) {
   MS_LOG(INFO) << "Doing MindDataTestrepeat_op.";
@@ -35,14 +33,11 @@ TEST_F(MindDataTestrepeat_op, Testrepeat_opFuntions) {
   std::shared_ptr<DatasetOp> parent_op = std::make_shared<RepeatOp>(32);
   std::string dataset_path;
   dataset_path = datasets_root_path_ + "/testTFTestAllTypes/test.data";
-// TFReaderOp
+  // TFReaderOp
   std::shared_ptr<TFReaderOp> my_tfreader_op;
   TFReaderOp::Builder builder;
-  builder.SetDatasetFilesList({dataset_path})
-    .SetRowsPerBuffer(16)
-    .SetWorkerConnectorSize(16)
-    .SetNumWorkers(16);
-  Status rc= builder.Build(&my_tfreader_op);
+  builder.SetDatasetFilesList({dataset_path}).SetRowsPerBuffer(16).SetWorkerConnectorSize(16).SetNumWorkers(16);
+  Status rc = builder.Build(&my_tfreader_op);
   ASSERT_TRUE(rc.IsOk());
   rc = my_tree->AssociateNode(my_tfreader_op);
   ASSERT_TRUE(rc.IsOk());

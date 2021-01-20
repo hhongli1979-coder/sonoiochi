@@ -29,4 +29,3 @@ AnalysisEnginePtr SetupAnalysisEngine() {
 }
 }  // namespace abstract
 }  // namespace mindspore
-

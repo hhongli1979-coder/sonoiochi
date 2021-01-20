@@ -28,8 +28,7 @@ namespace mindspore {
 namespace opt {
 class TestHWTupleOutputToMakeTuple : public BackendCommon {
  public:
-  TestHWTupleOutputToMakeTuple()
-      : getPyFun_("gtest_input.pre_activate.convert_tuple_output_to_maketuple_test", true) {}
+  TestHWTupleOutputToMakeTuple() : getPyFun_("gtest_input.pre_activate.convert_tuple_output_to_maketuple_test", true) {}
   ~TestHWTupleOutputToMakeTuple() override = default;
 
  public:

@@ -20,16 +20,18 @@
 
 namespace mindspore {
 namespace parallel {
-StrategyCheckpoint& StrategyCheckpoint::GetInstance() {
+StrategyCheckpoint &StrategyCheckpoint::GetInstance() {
   static StrategyCheckpoint instance = StrategyCheckpoint();
   return instance;
 }
 
 bool StrategyCheckpoint::CheckPointExit(const std::string path) const { return false; }
 
-Status StrategyCheckpoint::Load(StrategyMap* strategy_map) { return SUCCESS; }
+Status StrategyCheckpoint::Load(StrategyMap *strategy_map) { return SUCCESS; }
 
 Status StrategyCheckpoint::Save(const StrategyMap &strategy_map, const TensorInfoMap &tensor_info_map,
-                                ManualShapeMap *manual_shape_map) { return SUCCESS; }
+                                ManualShapeMap *manual_shape_map) {
+  return SUCCESS;
+}
 }  // namespace parallel
 }  // namespace mindspore

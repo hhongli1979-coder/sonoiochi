@@ -25,17 +25,14 @@
 #include "minddata/dataset/engine/datasetops/source/csv_op.h"
 #include "minddata/dataset/util/status.h"
 
-
 namespace common = mindspore::common;
 
 using namespace mindspore::dataset;
-using mindspore::MsLogLevel::INFO;
-using mindspore::ExceptionType::NoExceptionType;
 using mindspore::LogStream;
+using mindspore::ExceptionType::NoExceptionType;
+using mindspore::MsLogLevel::INFO;
 
-class MindDataTestCSVOp : public UT::DatasetOpTesting {
-
-};
+class MindDataTestCSVOp : public UT::DatasetOpTesting {};
 
 TEST_F(MindDataTestCSVOp, TestCSVBasic) {
   // Start with an empty execution tree
@@ -52,13 +49,13 @@ TEST_F(MindDataTestCSVOp, TestCSVBasic) {
   std::shared_ptr<CsvOp> op;
   CsvOp::Builder builder;
   builder.SetCsvFilesList({dataset_path})
-      .SetRowsPerBuffer(16)
-      .SetNumWorkers(16)
-      .SetShuffleFiles(false)
-      .SetOpConnectorSize(2)
-      .SetFieldDelim(',')
-      .SetColumDefault(column_default_list)
-      .SetColumName({"col1", "col2", "col3", "col4"});
+    .SetRowsPerBuffer(16)
+    .SetNumWorkers(16)
+    .SetShuffleFiles(false)
+    .SetOpConnectorSize(2)
+    .SetFieldDelim(',')
+    .SetColumDefault(column_default_list)
+    .SetColumName({"col1", "col2", "col3", "col4"});
 
   Status rc = builder.Build(&op);
   ASSERT_TRUE(rc.IsOk());

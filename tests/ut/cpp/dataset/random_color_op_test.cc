@@ -39,7 +39,7 @@ class MindDataTestRandomColorOp : public UT::CVOP::CVOpCommon {
     cv::Mat m2;
     auto m1 = cvt_in->mat();
     cv::cvtColor(m1, m2, cv::COLOR_RGB2GRAY);
-    cv::Mat temp[3] = {m2 , m2 , m2 };
+    cv::Mat temp[3] = {m2, m2, m2};
     cv::Mat cv_out;
     cv::merge(temp, 3, cv_out);
     std::shared_ptr<CVTensor> cvt_out;

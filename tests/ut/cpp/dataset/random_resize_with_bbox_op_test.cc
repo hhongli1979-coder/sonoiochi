@@ -35,7 +35,7 @@ class MindDataTestRandomResizeWithBBoxOp : public UT::CVOP::BBOXOP::BBoxOpCommon
 };
 TEST_F(MindDataTestRandomResizeWithBBoxOp, TestOp) {
   MS_LOG(INFO) << "Doing testRandomResizeWithBBox.";
-  //setting seed here
+  // setting seed here
   u_int32_t curr_seed = GlobalContext::config_manager()->seed();
   GlobalContext::config_manager()->set_seed(120);
   TensorTable results;

@@ -189,7 +189,7 @@ TEST_F(TestConvert, TestConvertBatchNorm) {
 
 TEST_F(TestConvert, TestConvertConvBackpropInput) {
   auto prim = prim::kPrimConv2DBackpropInput;
-  const std::vector<int64_t> list{1,1};
+  const std::vector<int64_t> list{1, 1};
   prim->AddAttr("stride", MakeValue(list));
   prim->AddAttr("pad", MakeValue(static_cast<int64_t>(0)));
   prim->AddAttr("pad_mode", MakeValue(std::string("pad")));
@@ -219,7 +219,7 @@ TEST_F(TestConvert, TestConvertConvBackpropInput) {
 
 TEST_F(TestConvert, TestConvertConvBackpropFilter) {
   auto prim = prim::kPrimConv2DBackpropFilter;
-  const std::vector<int64_t> list{1,1};
+  const std::vector<int64_t> list{1, 1};
   prim->AddAttr("stride", MakeValue(list));
   prim->AddAttr("pad", MakeValue(static_cast<int64_t>(0)));
   prim->AddAttr("pad_mode", MakeValue(std::string("pad")));
@@ -704,7 +704,7 @@ TEST_F(TestConvert, TestConvertTensor) {
   auto type_id = kNumberTypeFloat32;
   MeTensor me_tensor(type_id, dims);
   // Get the writable data pointer of the tensor and cast it to its data type
-  uint8_t* me_data_ptr = reinterpret_cast<uint8_t*>(me_tensor.data_c());
+  uint8_t *me_data_ptr = reinterpret_cast<uint8_t *>(me_tensor.data_c());
   // Copy or use the writable data pointer of the ME tensor
   memcpy_s(me_data_ptr, me_tensor.data().nbytes(), data, 12 * sizeof(float));
   auto me_tensor_ptr = std::make_shared<MeTensor>(me_tensor);
@@ -717,7 +717,7 @@ TEST_F(TestConvert, TestConvertTensor) {
     ASSERT_EQ(ge_dims[i], ge_tensor_ptr->GetTensorDesc().GetShape().GetDims()[i]);
   }
   for (i = 0; i < ge_tensor_ptr->GetTensorDesc().GetShape().GetShapeSize(); i++) {
-    ASSERT_EQ(data[i], (reinterpret_cast<float*>(ge_tensor_ptr->GetData()))[i]);
+    ASSERT_EQ(data[i], (reinterpret_cast<float *>(ge_tensor_ptr->GetData()))[i]);
   }
 }
 
@@ -778,12 +778,12 @@ TEST_F(TestConvert, TestConvertGeTensor) {
   ge::Format format = ge::Format::FORMAT_NCHW;
   ge::TensorDesc desc(shape, format, dt);
   GeTensorPtr ge_tensor_ptr =
-    std::make_shared<GeTensor>(desc, reinterpret_cast<uint8_t*>(data.data()), data.size() * sizeof(DTYPE));
-  GeTensor& ge_tensor = *ge_tensor_ptr;
-  const DTYPE* ge_data = reinterpret_cast<DTYPE*>(ge_tensor.GetData());
+    std::make_shared<GeTensor>(desc, reinterpret_cast<uint8_t *>(data.data()), data.size() * sizeof(DTYPE));
+  GeTensor &ge_tensor = *ge_tensor_ptr;
+  const DTYPE *ge_data = reinterpret_cast<DTYPE *>(ge_tensor.GetData());
 
   // make sure GetData()'s return is a reference
-  assert(ge_data == reinterpret_cast<DTYPE*>(ge_tensor.GetData()));
+  assert(ge_data == reinterpret_cast<DTYPE *>(ge_tensor.GetData()));
 
   cout << "ge data size is: " << std::dec << ge_tensor.GetSize() << " bytes" << endl;
   for (int i = 0; i < ge_tensor.GetSize() / sizeof(DTYPE); i++) {
@@ -791,9 +791,9 @@ TEST_F(TestConvert, TestConvertGeTensor) {
   }
 
   MeTensorPtr me_tensor_ptr = TransformUtil::ConvertGeTensor(ge_tensor_ptr);
-  MeTensor& me_tensor = *me_tensor_ptr;
+  MeTensor &me_tensor = *me_tensor_ptr;
   cout << "after convert ge tensor to me tensor" << endl;
-  DTYPE* me_data = reinterpret_cast<DTYPE*>(me_tensor.data_c());
+  DTYPE *me_data = reinterpret_cast<DTYPE *>(me_tensor.data_c());
   PrintMeTensor(&me_tensor);
 
   assert(ge_tensor.GetSize() == me_tensor.data().nbytes());
@@ -846,8 +846,8 @@ TEST_F(TestConvert, TestConvertInputTensors) {
   std::vector<GeTensorPtr> ge_tensors = TransformUtil::ConvertInputTensors(me_inputs, kOpFormat_NCHW);
 
   for (int i = 0; i < ge_tensors.size(); i++) {
-    DTYPE* me_data = reinterpret_cast<DTYPE*>(me_inputs[i]->data_c());
-    const DTYPE* ge_data = reinterpret_cast<DTYPE*>(ge_tensors[i]->GetData());
+    DTYPE *me_data = reinterpret_cast<DTYPE *>(me_inputs[i]->data_c());
+    const DTYPE *ge_data = reinterpret_cast<DTYPE *>(ge_tensors[i]->GetData());
     ASSERT_TRUE(ge_tensors[i]->GetSize() == me_inputs[i]->data().nbytes());
     ASSERT_EQ(memcmp(ge_data, me_data, ge_tensors[i]->GetSize()), 0);
     ASSERT_TRUE(ge_tensors[i]->GetTensorDesc().GetShape().GetDims() ==
@@ -870,11 +870,11 @@ TEST_F(TestConvert, TestConvertGeTensors) {
   ge::TensorDesc desc2(shape2, format, dt);
   ge::TensorDesc desc3(shape3, format, dt);
   GeTensorPtr ge_tensor_ptr1 =
-    std::make_shared<GeTensor>(desc1, reinterpret_cast<uint8_t*>(data1.data()), data1.size() * sizeof(DTYPE));
+    std::make_shared<GeTensor>(desc1, reinterpret_cast<uint8_t *>(data1.data()), data1.size() * sizeof(DTYPE));
   GeTensorPtr ge_tensor_ptr2 =
-    std::make_shared<GeTensor>(desc2, reinterpret_cast<uint8_t*>(data2.data()), data2.size() * sizeof(DTYPE));
+    std::make_shared<GeTensor>(desc2, reinterpret_cast<uint8_t *>(data2.data()), data2.size() * sizeof(DTYPE));
   GeTensorPtr ge_tensor_ptr3 =
-    std::make_shared<GeTensor>(desc3, reinterpret_cast<uint8_t*>(data3.data()), data3.size() * sizeof(DTYPE));
+    std::make_shared<GeTensor>(desc3, reinterpret_cast<uint8_t *>(data3.data()), data3.size() * sizeof(DTYPE));
 
   std::vector<GeTensorPtr> ge_tensors;
   ge_tensors.emplace_back(ge_tensor_ptr1);
@@ -892,8 +892,8 @@ TEST_F(TestConvert, TestConvertGeTensors) {
   std::vector<MeTensorPtr> me_outputs = TransformUtil::ConvertGeTensors(ge_tensors, request_dims);
 
   for (int i = 0; i < ge_tensors.size(); i++) {
-    DTYPE* me_data = reinterpret_cast<DTYPE*>(me_outputs[i]->data_c());
-    const DTYPE* ge_data = reinterpret_cast<DTYPE*>(ge_tensors[i]->GetData());
+    DTYPE *me_data = reinterpret_cast<DTYPE *>(me_outputs[i]->data_c());
+    const DTYPE *ge_data = reinterpret_cast<DTYPE *>(ge_tensors[i]->GetData());
     ASSERT_TRUE(ge_tensors[i]->GetSize() == me_outputs[i]->data().nbytes());
     ASSERT_EQ(memcmp(ge_data, me_data, ge_tensors[i]->GetSize()), 0);
     ASSERT_TRUE(request_dims[i] == me_outputs[i]->shape_c());

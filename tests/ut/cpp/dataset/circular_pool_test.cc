@@ -26,23 +26,23 @@
 namespace common = mindspore::common;
 
 using namespace mindspore::dataset;
-using mindspore::MsLogLevel::INFO;
-using mindspore::ExceptionType::NoExceptionType;
 using mindspore::LogStream;
+using mindspore::ExceptionType::NoExceptionType;
+using mindspore::MsLogLevel::INFO;
 
 class MindDataTestCircularPool : public UT::Common {
  public:
   std::shared_ptr<MemoryPool> mp_;
   TaskGroup vg_;
-    MindDataTestCircularPool() {}
-    void SetUp() {
-      Status rc = CircularPool::CreateCircularPool(&mp_);
-      ASSERT_TRUE(rc.IsOk());
-    }
+  MindDataTestCircularPool() {}
+  void SetUp() {
+    Status rc = CircularPool::CreateCircularPool(&mp_);
+    ASSERT_TRUE(rc.IsOk());
+  }
 };
 
 Status TestMem(MindDataTestCircularPool *tp, int32_t num_iterations) {
-  const uint64_t min = 19 * 1024;  // 19k
+  const uint64_t min = 19 * 1024;         // 19k
   const uint64_t max = 20 * 1024 * 1024;  // 20M
   std::mt19937 gen{std::random_device{}()};
   std::uniform_int_distribution<uint64_t> dist(min, max);
@@ -50,14 +50,14 @@ Status TestMem(MindDataTestCircularPool *tp, int32_t num_iterations) {
   for (int i = 0; i < num_iterations; i++) {
     uint64_t old_sz = dist(gen);
     uint64_t new_sz = dist(gen);
-    std::string str = "Allocate " + std::to_string(old_sz) +
-                      " bytes of memory and then resize to " + std::to_string(new_sz);
+    std::string str =
+      "Allocate " + std::to_string(old_sz) + " bytes of memory and then resize to " + std::to_string(new_sz);
     MS_LOG(DEBUG) << str << std::endl;
     std::string id = Services::GetUniqueID();
     void *p;
     RETURN_IF_NOT_OK(tp->mp_->Allocate(old_sz, &p));
     // Copy the id to the start of the memory.
-    (void) memcpy_s(p, old_sz, common::SafeCStr(id), UNIQUEID_LEN);
+    (void)memcpy_s(p, old_sz, common::SafeCStr(id), UNIQUEID_LEN);
     RETURN_IF_NOT_OK(tp->mp_->Reallocate(&p, old_sz, new_sz));
     int n = memcmp(p, common::SafeCStr(id), UNIQUEID_LEN);
     if (n) {
@@ -81,4 +81,3 @@ TEST_F(MindDataTestCircularPool, TestALLFunction) {
   CircularPool *cp = dynamic_cast<CircularPool *>(mp_.get());
   MS_LOG(DEBUG) << *cp << std::endl;
 }
-

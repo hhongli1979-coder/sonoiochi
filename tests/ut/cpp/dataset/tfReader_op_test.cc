@@ -27,13 +27,11 @@
 namespace common = mindspore::common;
 
 using namespace mindspore::dataset;
-using mindspore::MsLogLevel::INFO;
-using mindspore::ExceptionType::NoExceptionType;
 using mindspore::LogStream;
+using mindspore::ExceptionType::NoExceptionType;
+using mindspore::MsLogLevel::INFO;
 
-class MindDataTestTFReaderOp : public UT::DatasetOpTesting {
-
-};
+class MindDataTestTFReaderOp : public UT::DatasetOpTesting {};
 
 TEST_F(MindDataTestTFReaderOp, TestTFReaderBasic1) {
   // Start with an empty execution tree
@@ -42,12 +40,9 @@ TEST_F(MindDataTestTFReaderOp, TestTFReaderBasic1) {
   std::string dataset_path;
   dataset_path = datasets_root_path_ + "/testTFTestAllTypes/test.data";
 
-
   std::shared_ptr<TFReaderOp> my_tfreader_op;
   TFReaderOp::Builder builder;
-  builder.SetDatasetFilesList({dataset_path})
-      .SetRowsPerBuffer(16)
-      .SetNumWorkers(16);
+  builder.SetDatasetFilesList({dataset_path}).SetRowsPerBuffer(16).SetNumWorkers(16);
   std::unique_ptr<DataSchema> schema = std::make_unique<DataSchema>();
   schema->LoadSchemaFile(datasets_root_path_ + "/testTFTestAllTypes/datasetSchema.json", {});
   builder.SetDataSchema(std::move(schema));
@@ -99,10 +94,8 @@ TEST_F(MindDataTestTFReaderOp, TestTFReaderLargeRowsPerBuffer) {
 
   std::shared_ptr<TFReaderOp> my_tfreader_op;
   TFReaderOp::Builder builder;
-  builder.SetDatasetFilesList({dataset_path})
-      .SetRowsPerBuffer(500)
-      .SetNumWorkers(16);
-   std::unique_ptr<DataSchema> schema = std::make_unique<DataSchema>();
+  builder.SetDatasetFilesList({dataset_path}).SetRowsPerBuffer(500).SetNumWorkers(16);
+  std::unique_ptr<DataSchema> schema = std::make_unique<DataSchema>();
   schema->LoadSchemaFile(datasets_root_path_ + "/testTFTestAllTypes/datasetSchema.json", {});
   builder.SetDataSchema(std::move(schema));
   Status rc = builder.Build(&my_tfreader_op);
@@ -153,10 +146,8 @@ TEST_F(MindDataTestTFReaderOp, TestTFReaderSmallRowsPerBuffer) {
 
   std::shared_ptr<TFReaderOp> my_tfreader_op;
   TFReaderOp::Builder builder;
-  builder.SetDatasetFilesList({dataset_path})
-      .SetRowsPerBuffer(1)
-      .SetNumWorkers(16);
-   std::unique_ptr<DataSchema> schema = std::make_unique<DataSchema>();
+  builder.SetDatasetFilesList({dataset_path}).SetRowsPerBuffer(1).SetNumWorkers(16);
+  std::unique_ptr<DataSchema> schema = std::make_unique<DataSchema>();
   schema->LoadSchemaFile(datasets_root_path_ + "/testTFTestAllTypes/datasetSchema.json", {});
   builder.SetDataSchema(std::move(schema));
   Status rc = builder.Build(&my_tfreader_op);
@@ -207,11 +198,8 @@ TEST_F(MindDataTestTFReaderOp, TestTFReaderLargeQueueSize) {
 
   std::shared_ptr<TFReaderOp> my_tfreader_op;
   TFReaderOp::Builder builder;
-  builder.SetDatasetFilesList({dataset_path})
-      .SetWorkerConnectorSize(1)
-      .SetRowsPerBuffer(16)
-      .SetNumWorkers(16);
-   std::unique_ptr<DataSchema> schema = std::make_unique<DataSchema>();
+  builder.SetDatasetFilesList({dataset_path}).SetWorkerConnectorSize(1).SetRowsPerBuffer(16).SetNumWorkers(16);
+  std::unique_ptr<DataSchema> schema = std::make_unique<DataSchema>();
   schema->LoadSchemaFile(datasets_root_path_ + "/testTFTestAllTypes/datasetSchema.json", {});
   builder.SetDataSchema(std::move(schema));
   Status rc = builder.Build(&my_tfreader_op);
@@ -262,10 +250,8 @@ TEST_F(MindDataTestTFReaderOp, TestTFReaderOneThread) {
 
   std::shared_ptr<TFReaderOp> my_tfreader_op;
   TFReaderOp::Builder builder;
-  builder.SetDatasetFilesList({dataset_path})
-      .SetRowsPerBuffer(16)
-      .SetNumWorkers(1);
-   std::unique_ptr<DataSchema> schema = std::make_unique<DataSchema>();
+  builder.SetDatasetFilesList({dataset_path}).SetRowsPerBuffer(16).SetNumWorkers(1);
+  std::unique_ptr<DataSchema> schema = std::make_unique<DataSchema>();
   schema->LoadSchemaFile(datasets_root_path_ + "/testTFTestAllTypes/datasetSchema.json", {});
   builder.SetDataSchema(std::move(schema));
   Status rc = builder.Build(&my_tfreader_op);
@@ -317,14 +303,11 @@ TEST_F(MindDataTestTFReaderOp, TestTFReaderRepeat) {
   // TFReaderOp
   std::shared_ptr<TFReaderOp> my_tfreader_op;
   TFReaderOp::Builder builder;
-  builder.SetDatasetFilesList({dataset_path})
-    .SetRowsPerBuffer(16)
-    .SetWorkerConnectorSize(16)
-    .SetNumWorkers(16);
+  builder.SetDatasetFilesList({dataset_path}).SetRowsPerBuffer(16).SetWorkerConnectorSize(16).SetNumWorkers(16);
   std::unique_ptr<DataSchema> schema = std::make_unique<DataSchema>();
   schema->LoadSchemaFile(datasets_root_path_ + "/testTFTestAllTypes/datasetSchema.json", {});
   builder.SetDataSchema(std::move(schema));
-  Status rc= builder.Build(&my_tfreader_op);
+  Status rc = builder.Build(&my_tfreader_op);
   ASSERT_TRUE(rc.IsOk());
   rc = my_tree->AssociateNode(my_tfreader_op);
   ASSERT_TRUE(rc.IsOk());
@@ -387,7 +370,7 @@ TEST_F(MindDataTestTFReaderOp, TestTFReaderSchemaConstructor) {
 
   std::shared_ptr<TFReaderOp> my_tfreader_op;
   TFReaderOp::Builder builder;
-  builder.SetDatasetFilesList({dataset_path+"/test.data"})
+  builder.SetDatasetFilesList({dataset_path + "/test.data"})
     .SetRowsPerBuffer(16)
     .SetNumWorkers(16)
     .SetDataSchema(std::move(data_schema));
@@ -449,7 +432,7 @@ TEST_F(MindDataTestTFReaderOp, TestTFReaderTake1Row) {
   schema->LoadSchemaFile(datasets_root_path_ + "/testTFTestAllTypes/datasetSchema1Row.json", {});
   builder.SetDataSchema(std::move(schema));
 
-  Status rc= builder.Build(&my_tfreader_op);
+  Status rc = builder.Build(&my_tfreader_op);
   ASSERT_TRUE(rc.IsOk());
 
   rc = my_tree->AssociateNode(my_tfreader_op);
@@ -507,7 +490,7 @@ TEST_F(MindDataTestTFReaderOp, TestTFReaderTake1Buffer) {
   schema->LoadSchemaFile(datasets_root_path_ + "/testTFTestAllTypes/datasetSchema5Rows.json", {});
   builder.SetDataSchema(std::move(schema));
 
-  Status rc= builder.Build(&my_tfreader_op);
+  Status rc = builder.Build(&my_tfreader_op);
   ASSERT_TRUE(rc.IsOk());
 
   rc = my_tree->AssociateNode(my_tfreader_op);
@@ -565,7 +548,7 @@ TEST_F(MindDataTestTFReaderOp, TestTFReaderTake7Rows) {
   schema->LoadSchemaFile(datasets_root_path_ + "/testTFTestAllTypes/datasetSchema7Rows.json", {});
   builder.SetDataSchema(std::move(schema));
 
-  Status rc= builder.Build(&my_tfreader_op);
+  Status rc = builder.Build(&my_tfreader_op);
   ASSERT_TRUE(rc.IsOk());
 
   rc = my_tree->AssociateNode(my_tfreader_op);
@@ -615,9 +598,7 @@ TEST_F(MindDataTestTFReaderOp, TestTFReaderBasicNoSchema) {
 
   std::shared_ptr<TFReaderOp> my_tfreader_op;
   TFReaderOp::Builder builder;
-  builder.SetDatasetFilesList({dataset_path})
-      .SetRowsPerBuffer(16)
-      .SetNumWorkers(16);
+  builder.SetDatasetFilesList({dataset_path}).SetRowsPerBuffer(16).SetNumWorkers(16);
   Status rc = builder.Build(&my_tfreader_op);
   ASSERT_TRUE(rc.IsOk());
 
@@ -709,9 +690,7 @@ TEST_F(MindDataTestTFReaderOp, TestTFReaderInvalidFiles) {
 
   std::shared_ptr<TFReaderOp> my_tfreader_op;
   TFReaderOp::Builder builder;
-  builder.SetDatasetFilesList({invalid_file, valid_file, schema_file})
-      .SetRowsPerBuffer(16)
-      .SetNumWorkers(16);
+  builder.SetDatasetFilesList({invalid_file, valid_file, schema_file}).SetRowsPerBuffer(16).SetNumWorkers(16);
 
   std::unique_ptr<DataSchema> schema = std::make_unique<DataSchema>();
   schema->LoadSchemaFile(schema_file, {});
@@ -721,8 +700,8 @@ TEST_F(MindDataTestTFReaderOp, TestTFReaderInvalidFiles) {
   ASSERT_TRUE(!rc.IsOk());
 
   builder.SetDatasetFilesList({invalid_file, valid_file, schema_file, nonexistent_file})
-      .SetRowsPerBuffer(16)
-      .SetNumWorkers(16);
+    .SetRowsPerBuffer(16)
+    .SetNumWorkers(16);
 
   schema = std::make_unique<DataSchema>();
   schema->LoadSchemaFile(schema_file, {});

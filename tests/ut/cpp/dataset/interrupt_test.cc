@@ -21,17 +21,17 @@
 #include "minddata/dataset/util/queue.h"
 
 using namespace mindspore::dataset;
-using mindspore::MsLogLevel::INFO;
-using mindspore::ExceptionType::NoExceptionType;
 using mindspore::LogStream;
+using mindspore::ExceptionType::NoExceptionType;
+using mindspore::MsLogLevel::INFO;
 
 class MindDataTestIntrpService : public UT::Common {
  public:
-    MindDataTestIntrpService() {}
+  MindDataTestIntrpService() {}
 
-    void SetUp() {}
+  void SetUp() {}
 
-    TaskGroup vg_;
+  TaskGroup vg_;
 };
 
 TEST_F(MindDataTestIntrpService, Test1) {
@@ -40,11 +40,11 @@ TEST_F(MindDataTestIntrpService, Test1) {
   q.Register(&vg_);
   vg_.CreateAsyncTask("Test1", [&]() -> Status {
     TaskManager::FindMe()->Post();
-      int v;
-      Status rc;
-      rc = q.PopFront(&v);
-      EXPECT_TRUE(rc.IsInterrupted());
-      return rc;
+    int v;
+    Status rc;
+    rc = q.PopFront(&v);
+    EXPECT_TRUE(rc.IsInterrupted());
+    return rc;
   });
   vg_.GetIntrpService()->InterruptAll();
   vg_.join_all(Task::WaitFlag::kNonBlocking);
@@ -58,9 +58,9 @@ TEST_F(MindDataTestIntrpService, Test2) {
   EXPECT_TRUE(rc.IsOk());
   vg_.CreateAsyncTask("Test1", [&]() -> Status {
     TaskManager::FindMe()->Post();
-      Status rc = wp.Wait();
-      EXPECT_TRUE(rc.IsInterrupted());
-      return rc;
+    Status rc = wp.Wait();
+    EXPECT_TRUE(rc.IsInterrupted());
+    return rc;
   });
   vg_.GetIntrpService()->InterruptAll();
   vg_.join_all(Task::WaitFlag::kNonBlocking);

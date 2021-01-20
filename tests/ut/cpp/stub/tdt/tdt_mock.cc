@@ -20,12 +20,12 @@
 #include "tdt/tsd_client.h"
 
 namespace tdt {
-StatusFactory* StatusFactory::GetInstance() {
+StatusFactory *StatusFactory::GetInstance() {
   static StatusFactory instance;
   return &instance;
 }
 
-void StatusFactory::RegisterErrorNo(const uint32_t err, const std::string& desc) { return; }
+void StatusFactory::RegisterErrorNo(const uint32_t err, const std::string &desc) { return; }
 
 std::string StatusFactory::GetErrDesc(const uint32_t err) { return "Error"; }
 
@@ -33,7 +33,7 @@ std::string StatusFactory::GetErrCodeDesc(uint32_t errCode) { return "Error"; }
 
 StatusFactory::StatusFactory() {}
 
-std::mutex& StatusFactory::GetMutex() { return GetInstance()->rwMutex_; }
+std::mutex &StatusFactory::GetMutex() { return GetInstance()->rwMutex_; }
 
 }  // namespace tdt
 #endif  // TDT_MOCK_H

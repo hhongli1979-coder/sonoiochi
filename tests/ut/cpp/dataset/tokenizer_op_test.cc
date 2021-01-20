@@ -33,9 +33,7 @@ using namespace mindspore::dataset;
 
 class MindDataTestTokenizerOp : public UT::Common {
  public:
-  void CheckEqual(const std::shared_ptr<Tensor> &o,
-                  const std::vector<dsize_t> &index,
-                  const std::string &expect) {
+  void CheckEqual(const std::shared_ptr<Tensor> &o, const std::vector<dsize_t> &index, const std::string &expect) {
     std::string_view str;
     Status s = o->GetItemAt(&str, index);
     EXPECT_TRUE(s.IsOk());
@@ -46,8 +44,9 @@ class MindDataTestTokenizerOp : public UT::Common {
 TEST_F(MindDataTestTokenizerOp, TestUnicodeCharTokenizerOp) {
   MS_LOG(INFO) << "Doing TestUnicodeCharTokenizerOp.";
   std::unique_ptr<UnicodeCharTokenizerOp> op(new UnicodeCharTokenizerOp(true));
-std::shared_ptr<Tensor> input;
-  Tensor::CreateScalar<std::string>("Hello World!", &input);  TensorRow output;
+  std::shared_ptr<Tensor> input;
+  Tensor::CreateScalar<std::string>("Hello World!", &input);
+  TensorRow output;
   Status s = op->Compute(TensorRow(0, {input}), &output);
   EXPECT_TRUE(s.IsOk());
   EXPECT_EQ(output[0]->Size(), 12);
@@ -81,27 +80,27 @@ std::shared_ptr<Tensor> input;
   CheckEqual(output[0], {5}, "!");
 
   Tensor::CreateScalar<std::string>("中", &input);
-output.clear();
+  output.clear();
   s = op->Compute(TensorRow(0, {input}), &output);
-    EXPECT_TRUE(s.IsOk());
+  EXPECT_TRUE(s.IsOk());
   EXPECT_EQ(output[0]->Size(), 1);
   EXPECT_EQ(output[0]->Rank(), 1);
   MS_LOG(INFO) << "Out tensor3: " << output[0]->ToString();
   CheckEqual(output[0], {0}, "中");
 
   Tensor::CreateScalar<std::string>("H", &input);
-output.clear();
+  output.clear();
   s = op->Compute(TensorRow(0, {input}), &output);
-    EXPECT_TRUE(s.IsOk());
+  EXPECT_TRUE(s.IsOk());
   EXPECT_EQ(output[0]->Size(), 1);
   EXPECT_EQ(output[0]->Rank(), 1);
   MS_LOG(INFO) << "Out tensor4: " << output[0]->ToString();
   CheckEqual(output[0], {0}, "H");
 
   Tensor::CreateScalar<std::string>("  ", &input);
-output.clear();
+  output.clear();
   s = op->Compute(TensorRow(0, {input}), &output);
-    EXPECT_TRUE(s.IsOk());
+  EXPECT_TRUE(s.IsOk());
   EXPECT_EQ(output[0]->Size(), 2);
   EXPECT_EQ(output[0]->Rank(), 1);
   MS_LOG(INFO) << "Out tensor5: " << output[0]->ToString();
@@ -109,9 +108,9 @@ output.clear();
   CheckEqual(output[0], {1}, " ");
 
   Tensor::CreateScalar<std::string>("", &input);
-output.clear();
+  output.clear();
   s = op->Compute(TensorRow(0, {input}), &output);
-    EXPECT_TRUE(s.IsOk());
+  EXPECT_TRUE(s.IsOk());
   EXPECT_EQ(output[0]->Size(), 1);
   EXPECT_EQ(output[0]->Rank(), 1);
   MS_LOG(INFO) << "Out tensor6: " << output[0]->ToString();
@@ -121,10 +120,11 @@ output.clear();
 TEST_F(MindDataTestTokenizerOp, TestWhitespaceTokenizerOp) {
   MS_LOG(INFO) << "Doing TestWhitespaceTokenizerOp.";
   std::unique_ptr<WhitespaceTokenizerOp> op(new WhitespaceTokenizerOp(true));
-std::shared_ptr<Tensor> input;
-  Tensor::CreateScalar<std::string>("Welcome to China.", &input);  TensorRow output;
+  std::shared_ptr<Tensor> input;
+  Tensor::CreateScalar<std::string>("Welcome to China.", &input);
+  TensorRow output;
   Status s = op->Compute(TensorRow(0, {input}), &output);
-    EXPECT_TRUE(s.IsOk());
+  EXPECT_TRUE(s.IsOk());
   EXPECT_EQ(output[0]->Size(), 3);
   EXPECT_EQ(output[0]->Rank(), 1);
   MS_LOG(INFO) << "Out tensor1: " << output[0]->ToString();
@@ -133,36 +133,36 @@ std::shared_ptr<Tensor> input;
   CheckEqual(output[0], {2}, "China.");
 
   Tensor::CreateScalar<std::string>("  hello", &input);
-output.clear();
+  output.clear();
   s = op->Compute(TensorRow(0, {input}), &output);
-    EXPECT_TRUE(s.IsOk());
+  EXPECT_TRUE(s.IsOk());
   EXPECT_EQ(output[0]->Size(), 1);
   EXPECT_EQ(output[0]->Rank(), 1);
   MS_LOG(INFO) << "Out tensor2: " << output[0]->ToString();
   CheckEqual(output[0], {0}, "hello");
 
   Tensor::CreateScalar<std::string>("hello", &input);
-output.clear();
+  output.clear();
   s = op->Compute(TensorRow(0, {input}), &output);
-    EXPECT_TRUE(s.IsOk());
+  EXPECT_TRUE(s.IsOk());
   EXPECT_EQ(output[0]->Size(), 1);
   EXPECT_EQ(output[0]->Rank(), 1);
   MS_LOG(INFO) << "Out tensor3: " << output[0]->ToString();
   CheckEqual(output[0], {0}, "hello");
 
   Tensor::CreateScalar<std::string>("hello  ", &input);
-output.clear();
+  output.clear();
   s = op->Compute(TensorRow(0, {input}), &output);
-    EXPECT_TRUE(s.IsOk());
+  EXPECT_TRUE(s.IsOk());
   EXPECT_EQ(output[0]->Size(), 1);
   EXPECT_EQ(output[0]->Rank(), 1);
   MS_LOG(INFO) << "Out tensor4: " << output[0]->ToString();
   CheckEqual(output[0], {0}, "hello");
 
   Tensor::CreateScalar<std::string>("  ", &input);
-output.clear();
+  output.clear();
   s = op->Compute(TensorRow(0, {input}), &output);
-    EXPECT_TRUE(s.IsOk());
+  EXPECT_TRUE(s.IsOk());
   EXPECT_EQ(output[0]->Size(), 1);
   EXPECT_EQ(output[0]->Rank(), 1);
   MS_LOG(INFO) << "Out tensor5: " << output[0]->ToString();
@@ -174,9 +174,9 @@ TEST_F(MindDataTestTokenizerOp, TestUnicodeScriptTokenizer) {
   std::unique_ptr<UnicodeScriptTokenizerOp> keep_whitespace_op(new UnicodeScriptTokenizerOp(true, true));
   std::unique_ptr<UnicodeScriptTokenizerOp> skip_whitespace_op(new UnicodeScriptTokenizerOp(false, true));
 
- std::shared_ptr<Tensor> input;
+  std::shared_ptr<Tensor> input;
   Tensor::CreateScalar<std::string>("Welcome to China. \n 中国\t北京", &input);
- TensorRow output;
+  TensorRow output;
   Status s = keep_whitespace_op->Compute(TensorRow(0, {input}), &output);
   EXPECT_TRUE(s.IsOk());
   EXPECT_EQ(output[0]->Size(), 10);
@@ -206,8 +206,9 @@ TEST_F(MindDataTestTokenizerOp, TestUnicodeScriptTokenizer) {
   CheckEqual(output[0], {5}, "北京");
 
   Tensor::CreateScalar<std::string>("  Welcome to 中国.  ", &input);
- output.clear();
-  s = skip_whitespace_op->Compute(TensorRow(0, {input}), &output);  EXPECT_TRUE(s.IsOk());
+  output.clear();
+  s = skip_whitespace_op->Compute(TensorRow(0, {input}), &output);
+  EXPECT_TRUE(s.IsOk());
   EXPECT_EQ(output[0]->Size(), 4);
   EXPECT_EQ(output[0]->Rank(), 1);
   MS_LOG(INFO) << "Out tensor3: " << output[0]->ToString();
@@ -231,16 +232,18 @@ TEST_F(MindDataTestTokenizerOp, TestUnicodeScriptTokenizer) {
   CheckEqual(output[0], {7}, "  ");
 
   Tensor::CreateScalar<std::string>("Hello", &input);
-output.clear();
-  s = keep_whitespace_op->Compute(TensorRow(0, {input}), &output);  EXPECT_TRUE(s.IsOk());
+  output.clear();
+  s = keep_whitespace_op->Compute(TensorRow(0, {input}), &output);
+  EXPECT_TRUE(s.IsOk());
   EXPECT_EQ(output[0]->Size(), 1);
   EXPECT_EQ(output[0]->Rank(), 1);
   MS_LOG(INFO) << "Out tensor5: " << output[0]->ToString();
   CheckEqual(output[0], {0}, "Hello");
 
   Tensor::CreateScalar<std::string>("H", &input);
-output.clear();
-  s = keep_whitespace_op->Compute(TensorRow(0, {input}), &output);  EXPECT_TRUE(s.IsOk());
+  output.clear();
+  s = keep_whitespace_op->Compute(TensorRow(0, {input}), &output);
+  EXPECT_TRUE(s.IsOk());
   EXPECT_EQ(output[0]->Size(), 1);
   EXPECT_EQ(output[0]->Rank(), 1);
   MS_LOG(INFO) << "Out tensor6: " << output[0]->ToString();
@@ -256,8 +259,10 @@ output.clear();
   CheckEqual(output[0], {0}, "");
 
   Tensor::CreateScalar<std::string>("Hello中国Hello世界", &input);
- output.clear();
-  s = keep_whitespace_op->Compute(TensorRow(0, {input}), &output); EXPECT_TRUE(s.IsOk());  EXPECT_EQ(output[0]->Size(), 4);
+  output.clear();
+  s = keep_whitespace_op->Compute(TensorRow(0, {input}), &output);
+  EXPECT_TRUE(s.IsOk());
+  EXPECT_EQ(output[0]->Size(), 4);
   EXPECT_EQ(output[0]->Rank(), 1);
   MS_LOG(INFO) << "Out tensor8: " << output[0]->ToString();
   CheckEqual(output[0], {0}, "Hello");
@@ -266,9 +271,9 @@ output.clear();
   CheckEqual(output[0], {3}, "世界");
 
   Tensor::CreateScalar<std::string>("   ", &input);
- output.clear();
+  output.clear();
   s = keep_whitespace_op->Compute(TensorRow(0, {input}), &output);
-   EXPECT_TRUE(s.IsOk());
+  EXPECT_TRUE(s.IsOk());
   EXPECT_EQ(output[0]->Size(), 1);
   EXPECT_EQ(output[0]->Rank(), 1);
   MS_LOG(INFO) << "Out tensor10: " << output[0]->ToString();
@@ -341,9 +346,9 @@ TEST_F(MindDataTestTokenizerOp, TestRegexReplace) {
 TEST_F(MindDataTestTokenizerOp, TestRegexTokenizer) {
   MS_LOG(INFO) << "Doing TestRegexTokenizerOp.";
   std::unique_ptr<RegexTokenizerOp> regex_tokenizer_op(new RegexTokenizerOp("\\p{Cc}|\\p{Cf}|\\s+", "", true));
-std::shared_ptr<Tensor> input;
+  std::shared_ptr<Tensor> input;
   Tensor::CreateScalar<std::string>("Welcome to China. \n 中国\t北京", &input);
-     TensorRow output;
+  TensorRow output;
   Status s = regex_tokenizer_op->Compute(TensorRow(0, {input}), &output);
   EXPECT_TRUE(s.IsOk());
 }
@@ -352,8 +357,9 @@ TEST_F(MindDataTestTokenizerOp, TestBasicTokenizer) {
   MS_LOG(INFO) << "Doing TestBasicTokenizer.";
   // bool lower_case, bool keep_whitespace,
   // NormalizeForm  normalization_form, bool preserve_unused_token
-  std::unique_ptr<BasicTokenizerOp> basic_tokenizer(new BasicTokenizerOp(true, true, NormalizeForm::kNone, false,true));
-std::shared_ptr<Tensor> input;
+  std::unique_ptr<BasicTokenizerOp> basic_tokenizer(
+    new BasicTokenizerOp(true, true, NormalizeForm::kNone, false, true));
+  std::shared_ptr<Tensor> input;
   Tensor::CreateScalar<std::string>("Welcome to China. 中国\t北京", &input);
   TensorRow output;
   Status s = basic_tokenizer->Compute(TensorRow(0, {input}), &output);

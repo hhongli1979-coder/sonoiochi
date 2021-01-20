@@ -400,6 +400,5 @@ void ShardWriterImageNetOpenForAppend(string filename) {
   MS_LOG(INFO) << "Done create index";
 }
 
-
 }  // namespace mindrecord
 }  // namespace mindspore

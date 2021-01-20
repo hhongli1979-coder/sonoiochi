@@ -18,13 +18,13 @@
 #include "utils/log_adapter.h"
 
 using namespace mindspore::dataset;
-using mindspore::MsLogLevel::INFO;
-using mindspore::ExceptionType::NoExceptionType;
 using mindspore::LogStream;
+using mindspore::ExceptionType::NoExceptionType;
+using mindspore::MsLogLevel::INFO;
 
 class MindDataTestGlobalContext : public UT::Common {
  public:
-    MindDataTestGlobalContext() {}
+  MindDataTestGlobalContext() {}
 };
 
 TEST_F(MindDataTestGlobalContext, TestGCFunction) {
@@ -32,6 +32,6 @@ TEST_F(MindDataTestGlobalContext, TestGCFunction) {
   MS_LOG(INFO) << "Doing instance";
   GlobalContext *global = GlobalContext::Instance();
   ASSERT_NE(global, nullptr);
-  (void) global->config_manager();
+  (void)global->config_manager();
   global->Print(std::cout);
 }

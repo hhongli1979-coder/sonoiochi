@@ -25,14 +25,11 @@
 namespace common = mindspore::common;
 
 using namespace mindspore::dataset;
-using mindspore::MsLogLevel::INFO;
-using mindspore::ExceptionType::NoExceptionType;
 using mindspore::LogStream;
+using mindspore::ExceptionType::NoExceptionType;
+using mindspore::MsLogLevel::INFO;
 
-class MindDataTestShuffleOp : public UT::DatasetOpTesting {
-
-};
-
+class MindDataTestShuffleOp : public UT::DatasetOpTesting {};
 
 // Test info:
 // - Dataset from testDataset1 has 10 rows, 2 columns.
@@ -56,11 +53,11 @@ TEST_F(MindDataTestShuffleOp, TestShuffleBasic1) {
   dataset_path = datasets_root_path_ + "/testDataset1/testDataset1.data";
   std::shared_ptr<TFReaderOp> my_tfreader_op;
   rc = TFReaderOp::Builder()
-      .SetDatasetFilesList({dataset_path})
-      .SetRowsPerBuffer(2)
-      .SetWorkerConnectorSize(16)
-      .SetNumWorkers(1)
-      .Build(&my_tfreader_op);
+         .SetDatasetFilesList({dataset_path})
+         .SetRowsPerBuffer(2)
+         .SetWorkerConnectorSize(16)
+         .SetNumWorkers(1)
+         .Build(&my_tfreader_op);
   EXPECT_TRUE(rc.IsOk());
   rc = my_tree->AssociateNode(my_tfreader_op);
   EXPECT_TRUE(rc.IsOk());
@@ -102,7 +99,6 @@ TEST_F(MindDataTestShuffleOp, TestShuffleBasic1) {
     row_count++;
   }
   ASSERT_EQ(row_count, 10);
-
 }
 
 // Test info:
@@ -129,11 +125,11 @@ TEST_F(MindDataTestShuffleOp, TestShuffleBasic2) {
   dataset_path = datasets_root_path_ + "/testDataset1/testDataset1.data";
   std::shared_ptr<TFReaderOp> my_tfreader_op;
   rc = TFReaderOp::Builder()
-      .SetDatasetFilesList({dataset_path})
-      .SetRowsPerBuffer(3)
-      .SetWorkerConnectorSize(16)
-      .SetNumWorkers(2)
-      .Build(&my_tfreader_op);
+         .SetDatasetFilesList({dataset_path})
+         .SetRowsPerBuffer(3)
+         .SetWorkerConnectorSize(16)
+         .SetNumWorkers(2)
+         .Build(&my_tfreader_op);
   ASSERT_TRUE(rc.IsOk());
   rc = my_tree->AssociateNode(my_tfreader_op);
   EXPECT_TRUE(rc.IsOk());
@@ -200,11 +196,11 @@ TEST_F(MindDataTestShuffleOp, TestShuffleBasic3) {
   dataset_path = datasets_root_path_ + "/testDataset1/testDataset1.data";
   std::shared_ptr<TFReaderOp> my_tfreader_op;
   rc = TFReaderOp::Builder()
-      .SetDatasetFilesList({dataset_path})
-      .SetRowsPerBuffer(3)
-      .SetWorkerConnectorSize(16)
-      .SetNumWorkers(2)
-      .Build(&my_tfreader_op);
+         .SetDatasetFilesList({dataset_path})
+         .SetRowsPerBuffer(3)
+         .SetWorkerConnectorSize(16)
+         .SetNumWorkers(2)
+         .Build(&my_tfreader_op);
   EXPECT_TRUE(rc.IsOk());
   my_tree->AssociateNode(my_tfreader_op);
   std::shared_ptr<ShuffleOp> my_shuffle_op;
@@ -246,7 +242,6 @@ TEST_F(MindDataTestShuffleOp, TestShuffleBasic3) {
   ASSERT_EQ(row_count, 10);
 }
 
-
 // Test info:
 // - Dataset from testDataset1 has 10 rows, 2 columns.
 // - RowsPerBuffer buffer setting of 3 does not divide evenly into total rows thereby causing
@@ -274,21 +269,17 @@ TEST_F(MindDataTestShuffleOp, TestRepeatShuffle) {
   dataset_path = datasets_root_path_ + "/testDataset1/testDataset1.data";
   std::shared_ptr<TFReaderOp> my_tfreader_op;
   rc = TFReaderOp::Builder()
-      .SetDatasetFilesList({dataset_path})
-      .SetRowsPerBuffer(3)
-      .SetWorkerConnectorSize(16)
-      .SetNumWorkers(2)
-      .Build(&my_tfreader_op);
+         .SetDatasetFilesList({dataset_path})
+         .SetRowsPerBuffer(3)
+         .SetWorkerConnectorSize(16)
+         .SetNumWorkers(2)
+         .Build(&my_tfreader_op);
   EXPECT_TRUE(rc.IsOk());
   rc = my_tree->AssociateNode(my_tfreader_op);
   EXPECT_TRUE(rc.IsOk());
   std::shared_ptr<ShuffleOp> my_shuffle_op;
-  rc = ShuffleOp::Builder()
-      .SetShuffleSize(4)
-      .SetShuffleSeed(100)
-      .SetRowsPerBuffer(3)
-      .SetReshuffleEachEpoch(true)
-      .Build(&my_shuffle_op);
+  rc = ShuffleOp::Builder().SetShuffleSize(4).SetShuffleSeed(100).SetRowsPerBuffer(3).SetReshuffleEachEpoch(true).Build(
+    &my_shuffle_op);
   EXPECT_TRUE(rc.IsOk());
   rc = my_tree->AssociateNode(my_shuffle_op);
   EXPECT_TRUE(rc.IsOk());

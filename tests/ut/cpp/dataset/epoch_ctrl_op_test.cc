@@ -21,9 +21,9 @@
 #include <memory>
 
 using namespace mindspore::dataset;
-using mindspore::MsLogLevel::INFO;
-using mindspore::ExceptionType::NoExceptionType;
 using mindspore::LogStream;
+using mindspore::ExceptionType::NoExceptionType;
+using mindspore::MsLogLevel::INFO;
 
 std::shared_ptr<ImageFolderOp> ImageFolder(int64_t num_works, int64_t rows, int64_t conns, std::string path,
                                            bool shuf = false, std::shared_ptr<SamplerRT> sampler = nullptr,
@@ -32,7 +32,7 @@ std::shared_ptr<ImageFolderOp> ImageFolder(int64_t num_works, int64_t rows, int6
 std::shared_ptr<ExecutionTree> Build(std::vector<std::shared_ptr<DatasetOp>> ops);
 
 class MindDataTestEpochCtrlOp : public UT::DatasetOpTesting {
-public:
+ public:
   void SetUp() override {
     DatasetOpTesting::SetUp();
     folder_path = datasets_root_path_ + "/testPK/data";
@@ -58,7 +58,7 @@ public:
       tensor_map["label"]->GetItemAt<int32_t>(&label, {});
       EXPECT_TRUE(img_class[(i % 44) / 11] == label);
       // Dump all the image into string, to be used as a comparison later.
-      golden_imgs.append((char *) tensor_map["image"]->GetBuffer(), (int64_t) tensor_map["image"]->Size());
+      golden_imgs.append((char *)tensor_map["image"]->GetBuffer(), (int64_t)tensor_map["image"]->Size());
       rc = di.GetNextAsMap(&tensor_map);
       EXPECT_TRUE(rc.IsOk());
       i++;
@@ -72,7 +72,6 @@ public:
   int32_t label = 0;
   std::string result;
   int32_t img_class[4] = {0, 1, 2, 3};
-
 };
 
 TEST_F(MindDataTestEpochCtrlOp, ImageFolder_AutoInjectEpoch) {
@@ -101,7 +100,7 @@ TEST_F(MindDataTestEpochCtrlOp, ImageFolder_AutoInjectEpoch) {
       MS_LOG(DEBUG) << "row:" << i << "\tlabel:" << label << "\n";
       EXPECT_TRUE(img_class[(i % 44) / 11] == label);
       // Dump all the image into string, to be used as a comparison later.
-      result.append((char *) tensor_map["image"]->GetBuffer(), (int64_t) tensor_map["image"]->Size());
+      result.append((char *)tensor_map["image"]->GetBuffer(), (int64_t)tensor_map["image"]->Size());
       rc = di.GetNextAsMap(&tensor_map);
       EXPECT_TRUE(rc.IsOk());
       i++;
@@ -145,7 +144,7 @@ TEST_F(MindDataTestEpochCtrlOp, ImageFolder_Epoch) {
       MS_LOG(DEBUG) << "row:" << i << "\tlabel:" << label << "\n";
       EXPECT_TRUE(img_class[(i % 44) / 11] == label);
       // Dump all the image into string, to be used as a comparison later.
-      result.append((char *) tensor_map["image"]->GetBuffer(), (int64_t) tensor_map["image"]->Size());
+      result.append((char *)tensor_map["image"]->GetBuffer(), (int64_t)tensor_map["image"]->Size());
       rc = di.GetNextAsMap(&tensor_map);
       EXPECT_TRUE(rc.IsOk());
       i++;
@@ -197,7 +196,7 @@ TEST_F(MindDataTestEpochCtrlOp, ImageFolder_Repeat_Epoch) {
       MS_LOG(DEBUG) << "row:" << i << "\tlabel:" << label << "\n";
       EXPECT_TRUE(img_class[(i % 44) / 11] == label);
       // Dump all the image into string, to be used as a comparison later.
-      result.append((char *) tensor_map["image"]->GetBuffer(), (int64_t) tensor_map["image"]->Size());
+      result.append((char *)tensor_map["image"]->GetBuffer(), (int64_t)tensor_map["image"]->Size());
       rc = di.GetNextAsMap(&tensor_map);
       EXPECT_TRUE(rc.IsOk());
       i++;
@@ -256,7 +255,7 @@ TEST_F(MindDataTestEpochCtrlOp, ImageFolder_Repeat_Repeat_Epoch) {
       MS_LOG(DEBUG) << "row:" << i << "\tlabel:" << label << "\n";
       EXPECT_TRUE(img_class[(i % 44) / 11] == label);
       // Dump all the image into string, to be used as a comparison later.
-      result.append((char *) tensor_map["image"]->GetBuffer(), (int64_t) tensor_map["image"]->Size());
+      result.append((char *)tensor_map["image"]->GetBuffer(), (int64_t)tensor_map["image"]->Size());
       rc = di.GetNextAsMap(&tensor_map);
       EXPECT_TRUE(rc.IsOk());
       i++;
@@ -302,7 +301,7 @@ TEST_F(MindDataTestEpochCtrlOp, ImageFolder_Epoch_Inf) {
       MS_LOG(DEBUG) << "row:" << i << "\tlabel:" << label << "\n";
       EXPECT_TRUE(img_class[(i % 44) / 11] == label);
       // Dump all the image into string, to be used as a comparison later.
-      result.append((char *) tensor_map["image"]->GetBuffer(), (int64_t) tensor_map["image"]->Size());
+      result.append((char *)tensor_map["image"]->GetBuffer(), (int64_t)tensor_map["image"]->Size());
       rc = di.GetNextAsMap(&tensor_map);
       EXPECT_TRUE(rc.IsOk());
       i++;
@@ -360,7 +359,7 @@ TEST_F(MindDataTestEpochCtrlOp, ImageFolder_Repeat_Repeat_Epoch_Inf) {
       MS_LOG(DEBUG) << "row:" << i << "\tlabel:" << label << "\n";
       EXPECT_TRUE(img_class[(i % 44) / 11] == label);
       // Dump all the image into string, to be used as a comparison later.
-      result.append((char *) tensor_map["image"]->GetBuffer(), (int64_t) tensor_map["image"]->Size());
+      result.append((char *)tensor_map["image"]->GetBuffer(), (int64_t)tensor_map["image"]->Size());
       rc = di.GetNextAsMap(&tensor_map);
       EXPECT_TRUE(rc.IsOk());
       i++;
@@ -392,14 +391,14 @@ TEST_F(MindDataTestEpochCtrlOp, ImageFolder_Epoch_ChildItr) {
   uint32_t epoch = 0;
   rc = ci.FetchNextTensorRow(&tensor_row);
   EXPECT_TRUE(rc.IsOk());
-  while(!ci.eof_handled()) {
+  while (!ci.eof_handled()) {
     i = 0;
     while (tensor_row.size() != 0) {
       tensor_row[1]->GetItemAt<int32_t>(&label, {});
       MS_LOG(DEBUG) << "row:" << i << "\tlabel:" << label << "\n";
       EXPECT_TRUE(img_class[(i % 44) / 11] == label);
       // Dump all the image into string, to be used as a comparison later.
-      result.append((char *) tensor_row[0]->GetBuffer(), (int64_t) tensor_row[0]->Size());
+      result.append((char *)tensor_row[0]->GetBuffer(), (int64_t)tensor_row[0]->Size());
       rc = ci.FetchNextTensorRow(&tensor_row);
       EXPECT_TRUE(rc.IsOk());
       i++;
@@ -452,14 +451,14 @@ TEST_F(MindDataTestEpochCtrlOp, ImageFolder_Repeat_Epoch_ChildItr) {
   uint32_t epoch = 0;
   rc = ci.FetchNextTensorRow(&tensor_row);
   EXPECT_TRUE(rc.IsOk());
-  while(!ci.eof_handled()) {
+  while (!ci.eof_handled()) {
     i = 0;
     while (tensor_row.size() != 0) {
       tensor_row[1]->GetItemAt<int32_t>(&label, {});
       MS_LOG(DEBUG) << "row:" << i << "\tlabel:" << label << "\n";
       EXPECT_TRUE(img_class[(i % 44) / 11] == label);
       // Dump all the image into string, to be used as a comparison later.
-      result.append((char *) tensor_row[0]->GetBuffer(), (int64_t) tensor_row[0]->Size());
+      result.append((char *)tensor_row[0]->GetBuffer(), (int64_t)tensor_row[0]->Size());
       rc = ci.FetchNextTensorRow(&tensor_row);
       EXPECT_TRUE(rc.IsOk());
       i++;
@@ -519,14 +518,14 @@ TEST_F(MindDataTestEpochCtrlOp, ImageFolder_Repeat_Repeat_Epoch_ChildItr) {
   uint32_t epoch = 0;
   rc = ci.FetchNextTensorRow(&tensor_row);
   EXPECT_TRUE(rc.IsOk());
-  while(!ci.eof_handled()) {
+  while (!ci.eof_handled()) {
     i = 0;
     while (tensor_row.size() != 0) {
       tensor_row[1]->GetItemAt<int32_t>(&label, {});
       MS_LOG(DEBUG) << "row:" << i << "\tlabel:" << label << "\n";
       EXPECT_TRUE(img_class[(i % 44) / 11] == label);
       // Dump all the image into string, to be used as a comparison later.
-      result.append((char *) tensor_row[0]->GetBuffer(), (int64_t) tensor_row[0]->Size());
+      result.append((char *)tensor_row[0]->GetBuffer(), (int64_t)tensor_row[0]->Size());
       rc = ci.FetchNextTensorRow(&tensor_row);
       EXPECT_TRUE(rc.IsOk());
       i++;
@@ -576,7 +575,7 @@ TEST_F(MindDataTestEpochCtrlOp, ImageFolder_Epoch_Inf_ChildItr) {
       MS_LOG(DEBUG) << "row:" << i << "\tlabel:" << label << "\n";
       EXPECT_TRUE(img_class[(i % 44) / 11] == label);
       // Dump all the image into string, to be used as a comparison later.
-      result.append((char *) tensor_row[0]->GetBuffer(), (int64_t) tensor_row[0]->Size());
+      result.append((char *)tensor_row[0]->GetBuffer(), (int64_t)tensor_row[0]->Size());
       rc = ci.FetchNextTensorRow(&tensor_row);
       EXPECT_TRUE(rc.IsOk());
       i++;
@@ -626,7 +625,7 @@ TEST_F(MindDataTestEpochCtrlOp, ImageFolder_Repeat_Epoch_Inf_ChildItr) {
       MS_LOG(DEBUG) << "row:" << i << "\tlabel:" << label << "\n";
       EXPECT_TRUE(img_class[(i % 44) / 11] == label);
       // Dump all the image into string, to be used as a comparison later.
-      result.append((char *) tensor_row[0]->GetBuffer(), (int64_t) tensor_row[0]->Size());
+      result.append((char *)tensor_row[0]->GetBuffer(), (int64_t)tensor_row[0]->Size());
       rc = ci.FetchNextTensorRow(&tensor_row);
       EXPECT_TRUE(rc.IsOk());
       i++;
