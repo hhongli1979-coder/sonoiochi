@@ -42,11 +42,9 @@ int Deconv2dInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC
   int32_t output_n = GetBatch(input);
   int32_t output_h = 0;
   int32_t output_w = 0;
-  int32_t output_c;
-  if (param->group_ == GetChannel(input)) {
-    output_c = GetChannel(input);
-  } else {
-    output_c = GetChannel(weight);
+  int32_t output_c = GetChannel(weight);
+  if (param->group_ == GetChannel(input) && param->group_ == GetBatch(weight) && 1 == GetChannel(weight)) {
+    output_c = GetBatch(weight); /* depthwise */
   }
 
   int kernel_w = param->kernel_w_;
@@ -56,14 +54,12 @@ int Deconv2dInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC
   int dilate_w = param->dilation_w_;
   int dilate_h = param->dilation_h_;
   int pad_mode = param->pad_mode_;
-  // if (pad_mode == PadMode_CAFFE || pad_mode == PadMode_NOTSET) {
   if (pad_mode == Pad_pad) {
     output_h = (input_h - 1) * stride_h + ((kernel_h - 1) * dilate_h + 1) - param->pad_u_ - param->pad_d_;
     output_w = (input_w - 1) * stride_w + ((kernel_w - 1) * dilate_w + 1) - param->pad_l_ - param->pad_r_;
   } else if (pad_mode == Pad_same) {
     output_h = input_h * stride_h;
     output_w = input_w * stride_w;
-    //} else if (pad_mode == PadMode_VALID) {
   } else if (pad_mode == Pad_valid) {
     output_h = (input_h - 1) * stride_h + kernel_h;
     output_w = (input_w - 1) * stride_w + kernel_w;
@@ -76,7 +72,6 @@ int Deconv2dInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC
   output->shape_[2] = output_w;
   output->shape_[3] = output_c;
 
-  // if (pad_mode == PadMode_SAME_UPPER) {
   if (pad_mode == Pad_same) {
     param->pad_u_ = ((input_h - 1) * stride_h + (kernel_h - 1) * dilate_h + 1 - output_h) / 2;
     param->pad_l_ = ((input_w - 1) * stride_w + (kernel_w - 1) * dilate_w + 1 - output_w) / 2;
