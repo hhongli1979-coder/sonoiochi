@@ -689,10 +689,6 @@ def test_auto_mixed_precision_controlflow_auto_1():
                                                        label, cast_num)
 
 
-@pytest.mark.level0
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
 def test_updatestate_between_assigns():
     class UpdateState_Assigns(Cell):
         def __init__(self):
@@ -718,10 +714,6 @@ def test_updatestate_between_assigns():
         assert len(updatestate_num) == 1
 
 
-@pytest.mark.level0
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
 def test_updatestate_between_maketuple_assign():
     class UpdateState_MakeTuple_Assign(Cell):
         def __init__(self):
@@ -749,10 +741,6 @@ def test_updatestate_between_maketuple_assign():
         assert len(updatestate_num) == 1
 
 
-@pytest.mark.level0
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
 def test_updatestate_between_assign_maketuple():
     class UpdateState_Assign_MakeTuple(Cell):
         def __init__(self):
