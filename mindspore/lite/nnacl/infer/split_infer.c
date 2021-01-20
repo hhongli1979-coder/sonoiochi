@@ -35,13 +35,6 @@ int SplitInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **
 
   SplitParameter *param = (SplitParameter *)parameter;
 
-  VectorC size_split_;
-  int init_flag = VectorCInit(&size_split_, 100);
-  if (init_flag != NNACL_OK) {
-    return NNACL_ERR;
-  }
-  VectorCSet(&size_split_, param->split_sizes_, param->num_split_);
-
   size_t num_split_ = param->num_split_ == 0 ? (int)(outputs_size) : param->num_split_;
   if (!parameter->infer_flag_) {
     return NNACL_INFER_INVALID;
@@ -54,12 +47,12 @@ int SplitInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **
   if ((int)(outputs_size) != num_split_) {
     return NNACL_ERR;
   }
-  if (size_split_.size_ == 0) {
+  if (param->split_count_ == 0) {
     if (input->shape_[split_dim] % num_split_ != 0) {
       return NNACL_ERR;
     }
     for (int i = 0; i < num_split_; ++i) {
-      VectorCPush(&size_split_, input->shape_[split_dim] / num_split_);
+      param->split_sizes_[i] = input->shape_[split_dim] / num_split_;
     }
   }
   for (int i = 0; i < num_split_; ++i) {
@@ -67,18 +60,17 @@ int SplitInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **
     size_t output_shape_size = 0;
     ShapeSet(output_shape, &output_shape_size, input->shape_, input->shape_size_);
     int split_dim_i = input->shape_[split_dim];
-    if (i == num_split_ - 1 && size_split_.data_[i] == -1) {
-      for (size_t j = 0; j < size_split_.size_ - 1; ++j) {
-        split_dim_i -= size_split_.data_[j];
+    if (i == num_split_ - 1 && param->split_sizes_[i] == -1) {
+      for (size_t j = 0; j < param->num_split_ - 1; ++j) {
+        split_dim_i -= param->split_sizes_[j];
       }
-      size_split_.data_[i] = split_dim_i;
+      param->split_sizes_[i] = split_dim_i;
     } else {
-      split_dim_i = size_split_.data_[i];
+      split_dim_i = param->split_sizes_[i];
     }
     output_shape[split_dim] = split_dim_i;
     SetShapeArray(outputs[i], output_shape, output_shape_size);
     SetDataTypeFormat(outputs[i], input);
   }
-  VectorCFree(&size_split_);
   return NNACL_OK;
 }
