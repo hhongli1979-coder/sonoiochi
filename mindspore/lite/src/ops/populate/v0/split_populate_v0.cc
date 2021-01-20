@@ -44,9 +44,14 @@ OpParameter *PopulateSplitParameter(const void *prim) {
   memset(split_sizes, 0, split_param->num_split_ * sizeof(int));
   split_param->split_sizes_ = split_sizes;
   auto split_sizes_vector_ = split_prim->sizeSplits();
-  int i = 0;
-  for (auto iter = split_sizes_vector_->begin(); iter != split_sizes_vector_->end(); iter++) {
-    split_param->split_sizes_[i++] = *iter;
+  if (split_sizes_vector_ != NULL) {
+    int i = 0;
+    for (auto iter = split_sizes_vector_->begin(); iter != split_sizes_vector_->end(); iter++) {
+      split_param->split_sizes_[i++] = *iter;
+    }
+    split_param->split_count_ = split_param->num_split_;
+  } else {
+    split_param->split_count_ = 0;
   }
   split_param->split_dim_ = split_prim->splitDim();
   return reinterpret_cast<OpParameter *>(split_param);
