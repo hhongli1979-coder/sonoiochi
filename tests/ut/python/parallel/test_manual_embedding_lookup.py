@@ -22,7 +22,6 @@ from mindspore.nn import Cell, TrainOneStepCell, LazyAdam
 from mindspore.ops import operations as P
 from mindspore.common.initializer import initializer
 
-context.set_context(enable_sparse=True)
 
 
 class Net(Cell):
@@ -62,7 +61,7 @@ _b = Tensor(np.ones([8, 8, 8]), dtype=ms.float32)
 
 
 def compile_net(net):
-    context.set_context(save_graphs=True)
+    context.set_context(enable_sparse=True)
     optimizer = LazyAdam(net.trainable_params(), learning_rate=0.1)
     optimizer.sparse_opt.add_prim_attr("primitive_target", "CPU")
     train_net = TrainOneStepCell(net, optimizer)

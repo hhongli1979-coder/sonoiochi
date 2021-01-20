@@ -23,16 +23,18 @@ import argparse
 from mindspore import context
 from mindspore.train.model import Model
 import mindspore.communication.management as D
-from mindspore.context import ParallelMode
 import mindspore.nn as nn
-from mindspore.train.callback import TimeMonitor, LossMonitor, ModelCheckpoint, CheckpointConfig
+from mindspore.train.callback import TimeMonitor, ModelCheckpoint, CheckpointConfig
 from mindspore.nn.wrap.loss_scale import DynamicLossScaleUpdateCell
-import mindspore.common.dtype as mstype
 from mindspore.common import set_seed
 from src.dataset import create_dataset
 from src.gpt import GPT, GPTWithLoss, CrossEntropyLoss
-from src.gpt_wrapcell import GPTTrainOneStepWithLossScaleCell
-from src.utils import GPTConfig, LearningRate
+from src.gpt_wrapcell import GPTTrainOneStepWithLossScaleCell, GPTTrainAccuStepsWithLossScaleCell, \
+                             VirtualDatasetOneInputCell, LossCallBack, TimeCallBack
+from src.utils import LearningRate
+from src.model_gpt import Model_GPT
+from src.config import cfg, gpt_net_cfg
+
 
 def run_train():
     """train function for GPT"""
@@ -41,91 +43,85 @@ def run_train():
     parser.add_argument("--device_num", type=int, default=1, help="Use device nums, default is 1.")
     parser.add_argument("--distribute", type=str, default="false", choices=["true", "false"],
                         help="Run distribute, default is false.")
-    parser.add_argument("--optimizer", type=str, default="adam", choices=["adam", "lamb"],
-                        help="select which optimizer to be used, default adam")
-    parser.add_argument("--epoch_size", type=int, default=10, help="Epoch size, default is 10.")
-    parser.add_argument("--warmup_step", type=int, default=10000, help="Warmup step, default is 10000.")
     parser.add_argument("--data_path", type=str, default="", help="Data path of your MindRecord files.")
-    parser.add_argument("--start_lr", type=float, default="5e-5", help="Start learning rate, default is 5e-5.")
-    parser.add_argument("--end_lr", type=float, default="1e-10", help="End learning rate, default is 1e-10.")
-    parser.add_argument("--sink_size", type=int, default=100, help="Sink size for every iteration, default is 100")
-
 
     args_opt = parser.parse_args()
     device_id = int(os.getenv("DEVICE_ID"))
-    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", device_id=device_id)
+    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", device_id=device_id,
+                        reserve_class_name_in_scope=False, variable_memory_max_size="30GB")
     if args_opt.distribute == "true":
         D.init()
         device_num = args_opt.device_num
+        assert device_num == cfg.data_parallel_num * cfg.model_parallel_num
         rank = device_id % device_num
         print("device_id is {}, rank_id is {}".format(device_id, rank))
 
         context.reset_auto_parallel_context()
-        context.set_auto_parallel_context(parallel_mode=ParallelMode.DATA_PARALLEL, gradients_mean=True,
-                                          device_num=device_num)
+        context.set_auto_parallel_context(parallel_mode=cfg.parallel_mode, gradients_mean=cfg.gradients_mean,
+                                          device_num=device_num, full_batch=cfg.full_batch,
+                                          enable_parallel_optimizer=cfg.enable_parallel_optimizer,
+                                          grad_accumulation_step=cfg.grad_accumulation_step)
 
     else:
         rank = 0
         device_num = 1
 
-    config = GPTConfig(batch_size=4,
-                       seq_length=1024,
-                       vocab_size=50257,
-                       embedding_size=1024,
-                       num_layers=24,
-                       num_heads=16,
-                       expand_ratio=4,
-                       post_layernorm_residual=False,
-                       dropout_rate=0.1,
-                       compute_dtype=mstype.float16,
-                       use_past=False)
-    gpt = GPT(config)
-    loss = CrossEntropyLoss(config)
-    gpt_with_loss = GPTWithLoss(gpt, loss)
+    gpt = GPT(gpt_net_cfg)
+    loss = CrossEntropyLoss(gpt_net_cfg)
+    gpt_with_loss = GPTWithLoss(gpt_net_cfg, gpt, loss)
+    gpt_with_loss = VirtualDatasetOneInputCell(gpt_with_loss)
+    if cfg.full_batch:
+        ds = create_dataset(cfg.per_batch_size*device_num, data_path=args_opt.data_path)
+    else:
+        ds = create_dataset(cfg.per_batch_size, data_path=args_opt.data_path, device_num=device_num, rank=rank)
 
-    ds = create_dataset(config.batch_size, data_path=args_opt.data_path, device_num=device_num, rank=rank)
-
-
-    epoch_num = args_opt.epoch_size
+    epoch_num = cfg.epoch_size
     step_per_epoch = ds.get_dataset_size()
 
-    lr = LearningRate(learning_rate=args_opt.start_lr,
-                      end_learning_rate=args_opt.end_lr,
-                      warmup_steps=args_opt.warmup_step,
-                      decay_steps=epoch_num*step_per_epoch)
+    lr = LearningRate(learning_rate=cfg.start_lr,
+                      end_learning_rate=cfg.end_lr,
+                      warmup_steps=cfg.warmup_steps,
+                      decay_steps=cfg.decay_steps)
 
-    decay_filter = lambda x: 'layernorm' not in x.name.lower() and "bias" not in x.name.lower()
+    decay_filter = cfg.decay_filter
     params = gpt.trainable_params()
     decay_params = list(filter(decay_filter, params))
     other_params = list(filter(lambda x: not decay_filter(x), params))
-    group_params = [{'params': decay_params, 'weight_decay': 1e-2},
+    group_params = [{'params': decay_params, 'weight_decay': cfg.weight_decay},
                     {'params': other_params, 'weight_decay': 0.0},
                     {'order_params': params}]
 
-    if args_opt.optimizer == "lamb":
+    if cfg.optimizer == "Lamb":
         optimizer = nn.Lamb(group_params, learning_rate=lr)
     else:
         optimizer = nn.AdamWeightDecay(group_params, learning_rate=lr)
 
-    callback_size = args_opt.sink_size
+    callback_size = cfg.grad_accumulation_step if cfg.grad_accumulation_step > 1 else cfg.sink_size
     actual_epoch_num = int(epoch_num * step_per_epoch/callback_size)
-    callback = [TimeMonitor(callback_size), LossMonitor(callback_size)]
+    if cfg.grad_accumulation_step > 1:
+        callback = [TimeCallBack(1), LossCallBack(-1)]
+    else:
+        callback = [TimeMonitor(callback_size), LossCallBack(callback_size)]
 
-    config_ck = CheckpointConfig(save_checkpoint_steps=step_per_epoch, keep_checkpoint_max=1)
-    ckpoint_cb = ModelCheckpoint(prefix="GPT2", config=config_ck)
+    config_ck = CheckpointConfig(save_checkpoint_steps=cfg.save_checkpoint_steps,
+                                 keep_checkpoint_max=cfg.keep_checkpoint_max, integrated_save=cfg.integrated_save)
+    ckpoint_cb = ModelCheckpoint(prefix="GPT", config=config_ck)
     callback.append(ckpoint_cb)
 
+    update_cell = DynamicLossScaleUpdateCell(loss_scale_value=cfg.loss_scale_value,
+                                             scale_factor=cfg.scale_factor,
+                                             scale_window=cfg.scale_window)
 
-    update_cell = DynamicLossScaleUpdateCell(loss_scale_value=1024,
-                                             scale_factor=2,
-                                             scale_window=1000)
-
-    gpt_with_grads = GPTTrainOneStepWithLossScaleCell(gpt_with_loss, optimizer=optimizer,
-                                                      scale_update_cell=update_cell)
-
-
-    model = Model(gpt_with_grads)
-    model.train(actual_epoch_num, ds, callbacks=callback, sink_size=callback_size)
+    if cfg.grad_accumulation_step > 1:
+        gpt_with_grads = GPTTrainAccuStepsWithLossScaleCell(gpt_with_loss, optimizer=optimizer,
+                                                            scale_update_cell=update_cell)
+        model = Model_GPT(gpt_with_grads)
+        model.train(actual_epoch_num, ds, callbacks=callback)
+    else:
+        gpt_with_grads = GPTTrainOneStepWithLossScaleCell(gpt_with_loss, optimizer=optimizer,
+                                                          scale_update_cell=update_cell)
+        model = Model(gpt_with_grads)
+        model.train(actual_epoch_num, ds, callbacks=callback, sink_size=callback_size)
 
 
 if __name__ == "__main__":

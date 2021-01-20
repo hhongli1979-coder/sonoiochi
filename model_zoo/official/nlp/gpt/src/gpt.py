@@ -21,9 +21,11 @@ import mindspore.nn as nn
 from mindspore.common.tensor import Tensor
 from mindspore.common.parameter import Parameter
 import mindspore.common.dtype as mstype
-from mindspore.common.initializer import TruncatedNormal, initializer, Normal
+from mindspore.common.initializer import initializer, Normal
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
+from mindspore.communication.management import get_group_size
+
 
 class LayerNorm(nn.Cell):
     """
@@ -39,45 +41,35 @@ class LayerNorm(nn.Cell):
     Returns:
         rescaled_output: Tensor, returned tensor after layernorm
     """
-    def __init__(self, normalized_shape, eps=1e-5):
+    def __init__(self, normalized_shape, dp=4, eps=1e-5, scale=1e-3):
         super(LayerNorm, self).__init__()
-        self.gamma = Parameter(initializer('ones', normalized_shape))
-        self.beta = Parameter(initializer('zeros', normalized_shape))
-        self.mean = P.ReduceMean(keep_dims=True)
+        self.gamma = Parameter(initializer('ones', normalized_shape), name="gamma")
+        self.beta = Parameter(initializer('zeros', normalized_shape), name="beta")
+        self.mean = P.ReduceMean(keep_dims=True).shard(((dp, 1, 1),))
+        self.square = P.Square().shard(((dp, 1, 1),))
+        self.sqrt = P.Sqrt().shard(((dp, 1, 1),))
+        self.sub1 = P.Sub().shard(((dp, 1, 1), (dp, 1, 1)))
+        self.sub2 = P.Sub().shard(((dp, 1, 1), (dp, 1, 1)))
+        self.add = P.TensorAdd().shard(((dp, 1, 1), ()))
         self.eps = eps
+        self.mul = P.Mul().shard(((dp, 1, 1), (1,)))
+        self.add2 = P.TensorAdd().shard(((dp, 1, 1), (1,)))
+        self.real_div = P.RealDiv().shard(((dp, 1, 1), (dp, 1, 1)))
+        self.scale_div = P.RealDiv().shard(((dp, 1, 1), ()))
+        self.scale_mul = P.Mul().shard(((dp, 1, 1), ()))
+        self.scale = scale
+        self.scale_eps = self.eps/(self.scale*self.scale)
 
     def construct(self, x):
         mean = self.mean(x, -1)
-        variance = self.mean(F.square(x - mean), -1)
-        output = (x - mean) / F.sqrt(variance + self.eps)
-        rescaled_output = output * self.gamma + self.beta
+        diff = self.sub1(x, mean)
+        scale_diff = self.scale_div(diff, self.scale)
+        scale_variance = self.mean(self.square(scale_diff), -1)
+        scale_variance_eps = self.sqrt(self.add(scale_variance, self.scale_eps))
+        variance_eps = self.scale_mul(scale_variance_eps, self.scale)
+        output = self.real_div(diff, variance_eps)
+        rescaled_output = self.add2(self.mul(output, self.gamma), self.beta)
         return rescaled_output
-
-class Softmax(nn.Cell):
-    """
-    softmax realization
-
-    Args:
-        axis: the axis to be applied softmax
-
-    Inputs:
-        x: input tensor
-
-    Returns:
-        output: Tensor, returned tensor after softmax
-    """
-    def __init__(self, axis=-1):
-        super(Softmax, self).__init__()
-        self.max = P.ArgMaxWithValue(axis=axis, keep_dims=True)
-        self.sum = P.ReduceSum(keep_dims=True)
-        self.axis = axis
-
-    def construct(self, x):
-        _, max_value = self.max(x)
-        exp_x = F.tensor_pow(np.e, x - max_value)
-        sum_x = self.sum(exp_x, self.axis)
-        output = exp_x / sum_x
-        return output
 
 
 class Mapping(nn.Cell):
@@ -96,22 +88,50 @@ class Mapping(nn.Cell):
     Returns:
         output: Tensor, a 3d tensor after projection
     """
-    def __init__(self, input_size, output_size, dtype, scale=1.0):
+
+    def __init__(self, config, input_size, output_size, scale=1.0):
         super(Mapping, self).__init__()
         self.output_size = output_size
         self.input_size = input_size
-        self.weight = Parameter(initializer(Normal(sigma=0.02*scale), [input_size, output_size]))
-        self.bias = Parameter(initializer("zeros", [output_size,]))
-        self.dtype = dtype
+        self.weight = Parameter(initializer(Normal(sigma=0.02 * scale), [input_size, output_size]),
+                                name="mapping_weight")
+        self.bias = Parameter(initializer("zeros", [output_size,]), name="mapping_bias", parallel_optimizer=False)
+        self.dtype = config.compute_dtype
         self.cast = P.Cast()
+        self.add = P.TensorAdd().shard(((config.dp, 1), (1,)))
+        self.matmul = P.MatMul().shard(((config.dp, config.mp), (config.mp, 1)))
 
     def construct(self, x):
         out_shape = P.Shape()(x)[:-1] + (self.output_size,)
         x = P.Reshape()(x, (-1, self.input_size))
-        x = nn.MatMul()(x, self.cast(self.weight, self.dtype)) + self.cast(self.bias, self.dtype)
+        weight = self.cast(self.weight, self.dtype)
+        x = self.matmul(x, weight)
+        x = self.add(x, self.cast(self.bias, self.dtype))
         output = P.Reshape()(x, out_shape)
         return output
 
+
+class Mapping_output(nn.Cell):
+    def __init__(self, config, input_size, output_size, scale=1.0):
+        super(Mapping_output, self).__init__()
+        self.output_size = output_size
+        self.input_size = input_size
+        self.weight = Parameter(initializer(Normal(sigma=0.02 * scale), [input_size, output_size]),
+                                name="mapping_weight")
+        self.bias = Parameter(initializer("zeros", [output_size,]), name="mapping_bias")
+        self.dtype = config.compute_dtype
+        self.cast = P.Cast()
+        self.add = P.TensorAdd().shard(((config.dp, config.mp), (config.mp,)))
+        self.matmul = P.MatMul().shard(((config.dp, 1), (1, config.mp)))
+
+    def construct(self, x):
+        out_shape = P.Shape()(x)[:-1] + (self.output_size,)
+        x = P.Reshape()(x, (-1, self.input_size))
+        weight = self.cast(self.weight, self.dtype)
+        x = self.matmul(x, weight)
+        x = self.add(x, self.cast(self.bias, self.dtype))
+        output = P.Reshape()(x, out_shape)
+        return output
 
 
 class Output(nn.Cell):
@@ -131,17 +151,21 @@ class Output(nn.Cell):
     def __init__(self, config, scale=1.0):
         super(Output, self).__init__()
         input_size = config.embedding_size
-        output_size = config.embedding_size*config.expand_ratio
-        self.mapping = Mapping(input_size, output_size, config.compute_dtype)
-        self.projection = Mapping(output_size, input_size, config.compute_dtype, scale)
+        output_size = config.embedding_size * config.expand_ratio
+        self.mapping = Mapping_output(config, input_size, output_size)
+        self.projection = Mapping(config, output_size, input_size, scale)
         self.activation = nn.GELU()
-        self.dropout = nn.Dropout(1-config.dropout_rate)
+        self.activation.gelu.shard(((config.dp, 1, config.mp),))
+        self.dropout = nn.Dropout(1 - config.dropout_rate)
+        self.dropout.dropout_gen_mask.shard(((config.dp, 1, 1),))
+        self.dropout.dropout_do_mask.shard(((config.dp, 1, 1),))
 
     def construct(self, x):
         hidden = self.activation(self.mapping(x))
         output = self.projection(hidden)
         output = self.dropout(output)
         return output
+
 
 class AttentionMask(nn.Cell):
     """
@@ -159,11 +183,12 @@ class AttentionMask(nn.Cell):
     def __init__(self, config):
         super(AttentionMask, self).__init__()
         self.reshape = P.Reshape()
-        self.mul = P.BatchMatMul()
+        self.mul = P.BatchMatMul().shard(
+            ((config.dp, 1, 1), (config.dp, 1, 1)))
+        self.expand_dim = P.ExpandDims().shard(((1, 1),))
         ones = np.ones(shape=(config.seq_length, config.seq_length))
         self.lower_triangle_mask = Tensor(np.tril(ones), mstype.float32)
-        self.multiply = P.Mul()
-
+        self.multiply = P.Mul().shard(((config.dp, 1, 1), (1, 1, 1)))
 
     def construct(self, input_mask):
         input_shape = P.Shape()(input_mask)
@@ -172,9 +197,11 @@ class AttentionMask(nn.Cell):
         mask_left = self.reshape(input_mask, shape_left)
         mask_right = self.reshape(input_mask, shape_right)
         attention_mask = self.mul(mask_left, mask_right)
-        lower_traiangle = P.ExpandDims()(self.lower_triangle_mask, 0)
-        attention_mask = self.multiply(attention_mask, lower_traiangle)  #bs seq_length seq_length
+        lower_traiangle = self.expand_dim(self.lower_triangle_mask, 0)
+        attention_mask = self.multiply(
+            attention_mask, lower_traiangle)
         return attention_mask
+
 
 class EmbeddingLookup(nn.Cell):
     """
@@ -194,9 +221,11 @@ class EmbeddingLookup(nn.Cell):
         super(EmbeddingLookup, self).__init__()
         self.vocab_size = config.vocab_size
         self.embedding_size = config.embedding_size
-        self.embedding_table = Parameter(initializer(TruncatedNormal(0.02), [self.vocab_size, self.embedding_size]))
-        self.gather = P.GatherV2()
+        self.embedding_table = Parameter(initializer(Normal(0.02), [self.vocab_size, self.embedding_size]),
+                                         name="embedding_table")
+        self.gather = P.GatherV2().shard(((config.mp, 1), (1, 1)))
         self.shape = (-1, config.seq_length, config.embedding_size)
+
     def construct(self, input_ids):
         output = self.gather(self.embedding_table, input_ids, 0)
         return output, self.embedding_table
@@ -214,29 +243,59 @@ class Attention(nn.Cell):
     def __init__(self, config, scale=1.0, layer_idx=None):
         super(Attention, self).__init__()
         self.get_attention_mask = AttentionMask(config)
-        self.projection = Mapping(config.embedding_size, config.embedding_size, config.compute_dtype, scale)
-        self.split = P.Split(axis=-1, output_num=3)
-        self.transpose = P.Transpose()
+        self.projection = Mapping(config, config.embedding_size,
+                                  config.embedding_size, scale)
+        self.transpose = P.Transpose().shard(((config.dp, 1, config.mp, 1),))
+        self.merger_head_transpose = P.Transpose().shard(
+            ((config.dp, config.mp, 1, 1),))
         self.reshape = P.Reshape()
         self.n_head = config.num_heads
         self.size_per_head = config.embedding_size // self.n_head
         self.concat_k = P.Concat(axis=3)
         self.concat_v = P.Concat(axis=2)
-        self.multiply_data = Tensor([-10000.0,], dtype=mstype.float32)
-        self.batch_matmul = P.BatchMatMul()
+        self.multiply_data = Tensor([
+            -10000.0,
+        ], dtype=mstype.float32)
+        self.batch_matmul = P.BatchMatMul().shard(
+            ((config.dp, config.mp, 1, 1), (config.dp, config.mp, 1, 1)))
         self.scale = scale
+        self.real_div = P.RealDiv().shard(((config.dp, config.mp, 1, 1), ()))
+        self.sub = P.Sub().shard(
+            ((1,), (config.dp, 1, 1, 1)))
+        self.mul = P.Mul().shard(
+            ((config.dp, 1, 1, 1), (1,)))
+        if config.use_recompute:
+            self.sub.add_prim_attr("_side_effect", True)
+            self.mul.add_prim_attr("_side_effect", True)
+        self.add = P.TensorAdd().shard(
+            ((config.dp, 1, 1, 1), (config.dp, config.mp, 1, 1)))
         if self.scale:
             self.scale_factor = Tensor(math.sqrt(self.size_per_head))
         if layer_idx is not None:
             self.coeff = math.sqrt(layer_idx * math.sqrt(self.size_per_head))
             self.coeff = Tensor(self.coeff)
         self.use_past = config.use_past
-        self.dropout = nn.Dropout(1-config.dropout_rate)
-        self.prob_dropout = nn.Dropout(1-config.dropout_rate)
+        self.dropout = nn.Dropout(1 - config.dropout_rate)
+        self.dropout.dropout_gen_mask.shard(((config.dp, 1, 1),))
+        self.dropout.dropout_do_mask.shard(((config.dp, 1, 1),))
+        self.prob_dropout = nn.Dropout(1 - config.dropout_rate)
+        self.prob_dropout.dropout_gen_mask.shard(
+            ((config.dp, config.mp, 1, 1),))
+        self.prob_dropout.dropout_do_mask.shard(
+            ((config.dp, config.mp, 1, 1),))
+        self.softmax = nn.Softmax()
+        self.softmax.softmax.shard(((config.dp, config.mp, 1),))
+        self.expand_dims = P.ExpandDims().shard(((config.dp, 1, 1),))
 
         self.dense1 = nn.Dense(config.embedding_size, config.embedding_size).to_float(config.compute_dtype)
+        self.dense1.matmul.shard(((config.dp, 1), (config.mp, 1)))
+        self.dense1.bias_add.shard(((config.dp, config.mp), (config.mp,)))
         self.dense2 = nn.Dense(config.embedding_size, config.embedding_size).to_float(config.compute_dtype)
+        self.dense2.matmul.shard(((config.dp, 1), (config.mp, 1)))
+        self.dense2.bias_add.shard(((config.dp, config.mp), (config.mp,)))
         self.dense3 = nn.Dense(config.embedding_size, config.embedding_size).to_float(config.compute_dtype)
+        self.dense3.matmul.shard(((config.dp, 1), (config.mp, 1)))
+        self.dense3.bias_add.shard(((config.dp, config.mp), (config.mp,)))
 
     def construct(self, x, attention_mask, layer_past=None):
         """
@@ -251,15 +310,25 @@ class Attention(nn.Cell):
             output: Tensor, the output logit of this layer
             layer_present: Tensor, the feature map of current layer
         """
-
         original_shape = F.shape(x)
         x = F.reshape(x, (-1, original_shape[-1]))
         query = self.dense1(x)
         key = self.dense2(x)
         value = self.dense3(x)
-        query = self.transpose(F.reshape(query, (-1, original_shape[1], self.n_head, self.size_per_head)), (0, 2, 1, 3))
-        key = self.transpose(F.reshape(key, (-1, original_shape[1], self.n_head, self.size_per_head)), (0, 2, 3, 1))
-        value = self.transpose(F.reshape(value, (-1, original_shape[1], self.n_head, self.size_per_head)), (0, 2, 1, 3))
+        query = self.transpose(
+            F.reshape(
+                query,
+                (-1, original_shape[1], self.n_head, self.size_per_head)),
+            (0, 2, 1, 3))
+        key = self.transpose(
+            F.reshape(
+                key, (-1, original_shape[1], self.n_head, self.size_per_head)),
+            (0, 2, 3, 1))
+        value = self.transpose(
+            F.reshape(
+                value,
+                (-1, original_shape[1], self.n_head, self.size_per_head)),
+            (0, 2, 1, 3))
         if self.use_past:
             past_value = layer_past[1]
             past_key = self.transpose(layer_past[0], (0, 1, 3, 2))
@@ -299,7 +368,8 @@ class Attention(nn.Cell):
         Returns:
             x_merge: the 3d output
         """
-        x = self.transpose(x, (0, 2, 1, 3)) #bs, seq_length, head, size_per_head
+        x = self.merger_head_transpose(
+            x, (0, 2, 1, 3))
         x_shape = P.Shape()(x)
         new_shape = x_shape[:-2] + (x_shape[-2]*x_shape[-1],)
         x_merge = self.reshape(x, new_shape)
@@ -324,22 +394,30 @@ class Attention(nn.Cell):
 
         score = self.batch_matmul(query, key)
         if self.scale:
-            score = score / P.Cast()(self.scale_factor, P.DType()(score))
+            score = self.real_div(
+                score,
+                P.Cast()(self.scale_factor, P.DType()(score)))
 
         ori_dtype = P.DType()(score)
         score = P.Cast()(score, mstype.float32)
-        multiplu_out = P.Sub()(P.Cast()(F.tuple_to_array((1.0,)), P.DType()(score)),
-                               P.Cast()(attention_mask, P.DType()(score)))
+        multiplu_out = self.sub(
+            P.Cast()(F.tuple_to_array((1.0,)), P.DType()(score)),
+            P.Cast()(attention_mask, P.DType()(score)))
 
-        adder = P.Mul()(multiplu_out, self.multiply_data)
-        attention_scores = adder + score
+        adder = self.mul(multiplu_out, self.multiply_data)
+        attention_scores = self.add(adder, score)
 
-        attention_scores = P.Cast()(attention_scores, ori_dtype)
-        attention_probs = Softmax()(attention_scores)
+        shape = F.shape(attention_scores)
+        attention_probs = self.softmax(
+            F.reshape(attention_scores,
+                      (shape[0], -1, shape[-1])))
+        attention_probs = P.Cast()(attention_probs, ori_dtype)
+        attention_probs = F.reshape(attention_probs, shape)
 
         attention_probs = self.prob_dropout(attention_probs)
         weighted_values = self.batch_matmul(attention_probs, value)
         return weighted_values
+
 
 class Block(nn.Cell):
     """
@@ -358,31 +436,44 @@ class Block(nn.Cell):
         output: Tensor, the output logit of this layer
         layer_present: Tensor, the feature map of current layer
     """
-    def __init__(self, config, layer_idx):
+    def __init__(self, config):
         super(Block, self).__init__()
-        scale = 1.0
-        self.layernorm1 = LayerNorm((config.embedding_size,)).to_float(config.compute_dtype)
-        self.attention = Attention(config, scale, layer_idx)
-        self.layernorm2 = LayerNorm((config.embedding_size,)).to_float(config.compute_dtype)
+        scale = 1 / math.sqrt(2.0 * config.num_layers)
+        self.layernorm1 = LayerNorm((config.embedding_size,), config.dp).to_float(mstype.float32)
+        self.layernorm2 = LayerNorm((config.embedding_size,), config.dp).to_float(mstype.float32)
+        self.layernorm1.gamma.parallel_optimizer = False
+        self.layernorm1.beta.parallel_optimizer = False
+        self.attention = Attention(config, scale)
+        self.layernorm2.gamma.parallel_optimizer = False
+        self.layernorm2.beta.parallel_optimizer = False
         self.output = Output(config, scale)
         self.post_layernorm_residual = config.post_layernorm_residual
+        self.add = P.TensorAdd().shard(((config.dp, 1, 1), (config.dp, 1, 1)))
 
-    def construct(self, x, attention_mask, layer_past=None):
-        """basic block of each layer"""
+        self.last_add = P.TensorAdd().shard(
+            ((config.dp, 1, 1), (config.dp, 1,
+                                 1))).add_prim_attr("recompute", False)
+        self.dtype = config.compute_dtype
+
+    def construct(self, x, input_mask, layer_past=None):
         input_x = self.layernorm1(x)
-        attention, layer_present = self.attention(input_x, attention_mask, layer_past)
+        input_x = F.cast(input_x, self.dtype)
+        attention, layer_present = self.attention(input_x, input_mask,
+                                                  layer_past)
         if self.post_layernorm_residual:
-            x = input_x + attention
+            x = self.add(input_x, attention)
         else:
-            x = x + attention
+            x = self.add(x, attention)
 
         output_x = self.layernorm2(x)
+        output_x = F.cast(output_x, self.dtype)
         mlp_logit = self.output(output_x)
         if self.post_layernorm_residual:
-            output = output_x + mlp_logit
+            output = self.last_add(output_x, mlp_logit)
         else:
-            output = x + mlp_logit
+            output = self.last_add(x, mlp_logit)
         return output, layer_present
+
 
 class GPT_Model(nn.Cell):
     """
@@ -404,16 +495,34 @@ class GPT_Model(nn.Cell):
     def __init__(self, config):
         super(GPT_Model, self).__init__()
         self.get_attention_mask = AttentionMask(config)
-        self.word_embedding = EmbeddingLookup(config)
-        self.position_embedding = nn.Embedding(config.seq_length, config.embedding_size,
-                                               embedding_table=TruncatedNormal(0.02))
+        self.word_embedding = EmbeddingLookup(config).set_comm_fusion(1)
+        self.position_embedding = nn.Embedding(
+            config.seq_length,
+            config.embedding_size,
+            embedding_table=Normal(0.02)).set_comm_fusion(1)
+        self.word_embedding.embedding_table.parallel_optimizer = False
+        self.position_embedding.embedding_table.parallel_optimizer = False
+        self.position_embedding.gather.shard(((1, 1), (config.dp,)))
+        self.position_embedding.expand.shard(((config.dp, 1),))
         self.blocks = nn.CellList()
         for i in range(config.num_layers):
-            self.blocks.append(Block(config, i+1))
-        self.layernorm = LayerNorm((config.embedding_size,)).to_float(config.compute_dtype)
+            per_block = Block(config).set_comm_fusion(int(i / config.comm_fusion_layers) + 2)
+            if config.use_recompute:
+                per_block.recompute()
+            self.blocks.append(per_block)
+        self.layernorm = LayerNorm((config.embedding_size,)).to_float(mstype.float32).\
+            set_comm_fusion(int((config.num_layers - 1) / config.comm_fusion_layers) + 2)
+        self.layernorm.gamma.parallel_optimizer = False
+        self.layernorm.beta.parallel_optimizer = False
         self.use_past = config.use_past
         self.past = tuple([None]*config.num_layers)
         self.num_layers = config.num_layers
+        self.add = P.TensorAdd().shard(((config.dp, 1, 1), (config.dp, 1, 1)))
+        self.expand_dims = P.ExpandDims().shard(((config.dp, 1, 1),))
+        self.dtype = config.compute_dtype
+        self.dropout = nn.Dropout(1 - config.dropout_rate)
+        self.dropout.dropout_gen_mask.shard(((config.dp, 1, 1),))
+        self.dropout.dropout_do_mask.shard(((config.dp, 1, 1),))
 
     def construct(self, input_ids, input_mask, layer_past=None):
         """GPT model"""
@@ -425,22 +534,23 @@ class GPT_Model(nn.Cell):
         batch_size, seq_length = F.shape(input_ids)
         input_position = F.tuple_to_array(F.make_range(seq_length))
         input_position = P.Tile()(input_position, (batch_size, 1))
-
-
         position_embedding = self.position_embedding(input_position)
-        hidden_states = input_embedding + position_embedding
-
+        hidden_states = self.add(input_embedding, position_embedding)
+        hidden_states = self.dropout(hidden_states)
         hidden_states = P.Cast()(hidden_states, mstype.float16)
         attention_mask = self.get_attention_mask(input_mask)
-        attention_mask = P.ExpandDims()(attention_mask, 1)
+        attention_mask = self.expand_dims(attention_mask, 1)
 
         present_layer = ()
         for i in range(self.num_layers):
-            hidden_states, present = self.blocks[i](hidden_states, attention_mask, layer_past)
+            hidden_states, present = self.blocks[i](hidden_states,
+                                                    attention_mask, layer_past)
             present_layer = present_layer + (present,)
 
         output_state = self.layernorm(hidden_states)
+        output_state = F.cast(output_state, self.dtype)
         return output_state, present_layer, embedding_table
+
 
 class GPT_Head(nn.Cell):
     """
@@ -458,7 +568,8 @@ class GPT_Head(nn.Cell):
     """
     def __init__(self, config):
         super(GPT_Head, self).__init__()
-        self.matmul = P.MatMul(transpose_b=True)
+        self.matmul = P.MatMul(transpose_b=True).shard(
+            ((config.dp, 1), (config.mp, 1)))
         self.embedding_size = config.embedding_size
         self.log_softmax = P.LogSoftmax(axis=-1)
         self.dtype = config.compute_dtype
@@ -468,6 +579,7 @@ class GPT_Head(nn.Cell):
         state = P.Reshape()(state, (-1, self.embedding_size))
         logits = self.matmul(state, self.cast(embedding_table, self.dtype))
         return logits
+
 
 class GPT(nn.Cell):
     """
@@ -490,9 +602,11 @@ class GPT(nn.Cell):
         self.head = GPT_Head(config)
 
     def construct(self, input_ids, input_mask, past=None):
-        output_states, _, embedding_table = self.backbone(input_ids, input_mask, past)
+        output_states, _, embedding_table = self.backbone(
+            input_ids, input_mask, past)
         logits = self.head(output_states, embedding_table)
         return logits
+
 
 class CrossEntropyLoss(nn.Cell):
     """
@@ -511,24 +625,53 @@ class CrossEntropyLoss(nn.Cell):
     """
     def __init__(self, config):
         super(CrossEntropyLoss, self).__init__()
-        self.log_softmax = nn.LogSoftmax(axis=-1)
         self.mean = P.ReduceMean()
-        self.sum = P.ReduceSum()
-        self.onehot = P.OneHot()
+        self.sum = P.ReduceSum().shard(((config.dp, config.mp),))
+        self.onehot = P.OneHot().shard(((config.dp, config.mp), (), ()))
         self.on_value = Tensor(1.0, mstype.float32)
         self.off_value = Tensor(0.0, mstype.float32)
         self.vocab_size = config.vocab_size
+        self.max = P.ArgMaxWithValue(axis=-1, keep_dims=True).shard(
+            ((config.dp, config.mp),))
+        self.eps_const = Tensor(1e-24, mstype.float32)
+        self.sub = P.Sub().shard(((config.dp, config.mp), (config.dp, 1)))
+        self.exp = P.Exp().shard(((config.dp, config.mp),))
+        self.div = P.RealDiv().shard(((config.dp, config.mp), (config.dp, 1)))
+        self.log = P.Log().shard(((config.dp, config.mp),))
+        self.add = P.TensorAdd().shard(((config.dp, config.mp), ()))
+        self.mul = P.Mul().shard(
+            ((config.dp, config.mp), (config.dp, config.mp)))
+        self.neg = P.Neg().shard(((config.dp, config.mp),))
+        self.sum2 = P.ReduceSum().shard(((1,),))
+
+        self.mul2 = P.Mul().shard(((1,), (1,)))
+        self.add2 = P.TensorAdd()
+        self.div2 = P.RealDiv()
 
     def construct(self, logits, label, input_mask):
-        logits = self.log_softmax(P.Cast()(logits, mstype.float32))
+        logits = F.cast(logits, mstype.float32)
+        _, logit_max = self.max(logits)
+        logit_sub = self.sub(logits, logit_max)
+        logit_exp = self.exp(logit_sub)
+        exp_sum = self.sum(logit_exp, -1)
+        exp_sum = P.Reshape()(exp_sum, (F.shape(exp_sum)[0], 1))
+        softmax_result = self.div(logit_exp, exp_sum)
+        log_softmax_result = self.log(self.add(softmax_result, self.eps_const))
         label = P.Reshape()(label, (-1,))
-        one_hot_label = self.onehot(label, self.vocab_size, self.on_value, self.off_value)
-        loss_sum = P.Neg()(self.sum(logits*one_hot_label, (-1,)))
+        one_hot_label = self.onehot(label, self.vocab_size, self.on_value,
+                                    self.off_value)
+        loss = self.mul(log_softmax_result, one_hot_label)
+        loss_unsum = self.neg(loss)
+        loss_reduce = self.sum(loss_unsum, -1)
         input_mask = P.Reshape()(input_mask, (-1,))
-        numerator = self.sum(loss_sum*input_mask)
-        denominator = self.sum(input_mask) + P.Cast()(F.tuple_to_array((1e-5,)), mstype.float32)
-        loss = numerator / denominator
+        numerator = self.sum2(self.mul2(loss_reduce, input_mask))
+
+        denominator = self.add2(
+            self.sum2(input_mask),
+            P.Cast()(F.tuple_to_array((1e-5,)), mstype.float32))
+        loss = self.div2(numerator, denominator)
         return loss
+
 
 class GPTWithLoss(nn.Cell):
     """
@@ -546,19 +689,29 @@ class GPTWithLoss(nn.Cell):
     Returns:
         output: Tensor, the loss of the network
     """
-    def __init__(self, network, loss, eos_token=50256):
+    def __init__(self, config, network, loss, eos_token=50256):
         super(GPTWithLoss, self).__init__(auto_prefix=False)
         self.network = network
         self.loss = loss
         self.eos_token = eos_token
+        self.slice = P.StridedSlice().shard(((config.dp, 1),))
+        self.not_equal = P.NotEqual().shard(((config.dp, 1), ()))
+        if config.mp > 1:
+            self.batch_size = config.per_batch_size
+        else:
+            self.batch_size = config.per_batch_size * get_group_size()
+        self.len = config.seq_length
 
-    def construct(self, input_ids, past=None):
-        tokens = input_ids[:, :-1]
-        input_mask = F.cast(F.not_equal(tokens, self.eos_token), mstype.float32)
-        logits = self.network(tokens, input_mask, past)
-        labels = input_ids[:, 1:]
+    def construct(self, input_ids):
+        tokens = self.slice(input_ids, (0, 0), (self.batch_size, -1), (1, 1))
+        input_mask = F.cast(self.not_equal(tokens, self.eos_token),
+                            mstype.float32)
+        logits = self.network(tokens, input_mask)
+        labels = self.slice(input_ids, (0, 1), (self.batch_size, self.len + 1),
+                            (1, 1))
         output = self.loss(logits, labels, input_mask)
         return output
+
 
 class EvalNet(nn.Cell):
     """
