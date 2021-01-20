@@ -509,7 +509,11 @@ Status GatherV2PInfo::InferBias() {
     slice_size_ = input_shape.at(0) / params_strategy.at(0);
     // if repeated calculation, because the repeated num in the right of dev-matrix, so rank need to div repeated num
     if (repeated_calc_num_ > 1) {
-      rank = rank / repeated_calc_num_;
+      if (repeated_num_in_dev_matrix_right_) {
+        rank = rank / repeated_calc_num_;
+      } else {
+        rank = rank % params_strategy[0];
+      }
     }
     bias_ = rank * slice_size_;
     return SUCCESS;
@@ -519,7 +523,11 @@ Status GatherV2PInfo::InferBias() {
     slice_size_ = input_shape.at(0) / params_strategy.at(0);
     // if repeated calculation, because the repeated num in the right of dev-matrix, so rank need to div repeated num
     if (repeated_calc_num_ > 1) {
-      rank = rank / repeated_calc_num_;
+      if (repeated_num_in_dev_matrix_right_) {
+        rank = rank / repeated_calc_num_;
+      } else {
+        rank = rank % (params_strategy[0] * params_strategy[1]);
+      }
     }
 #if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
     if (ps::PsDataPrefetch::GetInstance().cache_enable()) {
@@ -651,6 +659,7 @@ Status GatherV2PInfo::ComputeReplaceGraph(const CNodePtr &cnode) {
     MS_LOG(ERROR) << name_ << ": Infer Bias failed.";
     return FAILED;
   }
+  MS_LOG(INFO) << name_ << ": The rank is " << g_device_manager->rank_index_in_stage() << ", the bias is " << bias_;
   auto sub = gen_g.PushBack({gen_g.NewOpInst(SUB), gen_g.virtual_input_node(), CreateInt32Tensor(bias_)});
   auto relu = gen_g.PushBack({gen_g.NewOpInst(RELU), sub});
   auto minimum = gen_g.PushBack({gen_g.NewOpInst(MINIMUM), relu, CreateInt32Tensor(slice_size_ - 1)});
