@@ -8,7 +8,7 @@ while getopts "net:vm:" opt; do
 	    no_compile=1
             ;;
         e)
-        create_fb="-e 1"
+        create_fb=1
         ;;
         t)
         epoch_num="-t ${OPTARG}"
@@ -44,13 +44,17 @@ fi
  cp output/mindspore-lite-${version}-train-converter-linux-x64.tar.gz  ${base}/trc/system_test/release/ubuntu_x86 || exit 1
  pushd ${base}/mindspore/lite/test
 
+if [[ "${create_fb}" == "1" ]]; then
+    ./run_net_export.sh -m ${base}/trc/system_test ${epoch_num}
+fi
+
 (
 echo "wait for lock..."
 flock 200
     ./run_net_train.sh -r ${base}/trc/system_test/release \
    -m ${base}/trc/system_test \
    -i ${base}/trc/system_test/train_io \
-  -d 66J0218B22000854 ${create_fb} ${epoch_num} ${valgrind}
+  -d 66J0218B22000854 ${epoch_num} ${valgrind}
 ) 200> /var/lock/mylock
  popd
  popd
