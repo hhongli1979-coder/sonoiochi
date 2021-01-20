@@ -213,6 +213,8 @@ class AscendAutoMonadConverter {
     // Update directly called sub-graphs.
     kernel_graph_->UpdateChildGraphOrder();
 
+    Prepare();
+
     // Setup entry label if needed.
     auto entry_label = GetGraphLabel(kernel_graph_);
     if (entry_label != kNoLabel) {
@@ -230,42 +232,17 @@ class AscendAutoMonadConverter {
 
  private:
   //
-  // Handle call and switch node, return true if tail call found.
+  // Prepare information for control flow processing.
   //
-  void HandleCallSwitch() {
-    // Get call switch nodes and tail call node.
-    auto [call_switch_nodes, tail_call_node] = GetCallSwitchNodes();
-    // Handle call switch nodes.
-    for (auto &cnode : call_switch_nodes) {
-      if (AnfAlgo::CheckPrimitiveType(cnode, prim::kPrimCall)) {
-        HandleCall(cnode, (tail_call_node == cnode));
-      } else if (AnfAlgo::CheckPrimitiveType(cnode, prim::kPrimSwitch)) {
-        HandleSwitch(cnode, (tail_call_node == cnode));
-      } else {
-        MS_LOG(EXCEPTION) << "Not a call/switch node: " << cnode->DebugString();
-      }
-    }
-    // If no tail call, assign output value to output parameter,
-    // and then goto the return label if set.
-    if (tail_call_node == nullptr) {
-      if (output_parameter_) {
-        auto assign_output = AssignAll(output_parameter_, kernel_graph_->output());
-        monad_ = UpdateState(GetMonad(), assign_output);
-      }
-      if (return_label_ != kNoLabel) {
-        (void)LabelGoto(return_label_);
-      }
-    }
-  }
-
-  // Gets call and switch nodes from graph, return call/switch
-  // nodes and the tail call/switch cnode if it is existed.
-  std::pair<std::vector<CNodePtr>, CNodePtr> GetCallSwitchNodes() {
-    CNodePtr tail_call_node;
-    std::vector<CNodePtr> call_switch_nodes;
+  void Prepare() {
+    AnfNodePtr last_monad = nullptr;
     auto nodes = TopoSort(kernel_graph_->output());
     for (auto &node : nodes) {
       MS_EXCEPTION_IF_NULL(node);
+      if (HasAbstractUMonad(node)) {
+        // Found a node with UMonad abstract, set it as the last monad.
+        last_monad = node;
+      }
       auto cnode = node->cast<CNodePtr>();
       if (cnode == nullptr) {
         continue;
@@ -276,14 +253,41 @@ class AscendAutoMonadConverter {
       if (AnfAlgo::CheckPrimitiveType(cnode, prim::kPrimCall) ||
           AnfAlgo::CheckPrimitiveType(cnode, prim::kPrimSwitch)) {
         // Found call/switch node, set it as the tail call node.
-        tail_call_node = cnode;
-        call_switch_nodes.emplace_back(cnode);
-      } else if (tail_call_node != nullptr && AnfAlgo::IsRealKernel(cnode)) {
+        tail_call_node_ = cnode;
+        call_switch_nodes_.emplace_back(cnode);
+        monad_map_.emplace(cnode, last_monad);
+      } else if (tail_call_node_ != nullptr && AnfAlgo::IsRealKernel(cnode)) {
         // Set no tail call if we found real kernel cnode after call/switch.
-        tail_call_node = nullptr;
+        tail_call_node_ = nullptr;
       }
     }
-    return {call_switch_nodes, tail_call_node};
+  }
+
+  //
+  // Handle call and switch node, return true if tail call found.
+  //
+  void HandleCallSwitch() {
+    // Handle call switch nodes.
+    for (auto &cnode : call_switch_nodes_) {
+      if (AnfAlgo::CheckPrimitiveType(cnode, prim::kPrimCall)) {
+        HandleCall(cnode, (tail_call_node_ == cnode));
+      } else if (AnfAlgo::CheckPrimitiveType(cnode, prim::kPrimSwitch)) {
+        HandleSwitch(cnode, (tail_call_node_ == cnode));
+      } else {
+        MS_LOG(EXCEPTION) << "Not a call/switch node: " << cnode->DebugString();
+      }
+    }
+    // If no tail call, assign output value to output parameter,
+    // and then goto the return label if set.
+    if (tail_call_node_ == nullptr) {
+      if (output_parameter_) {
+        auto assign_output = AssignAll(output_parameter_, kernel_graph_->output());
+        monad_ = UpdateState(GetMonad(), assign_output);
+      }
+      if (return_label_ != kNoLabel) {
+        (void)LabelGoto(return_label_);
+      }
+    }
   }
 
   //
@@ -295,6 +299,9 @@ class AscendAutoMonadConverter {
   //     c = LabelGoto(c) : L1
   //
   void HandleCall(const CNodePtr &cnode, bool is_tail_call) {
+    // Update last_monad_.
+    last_monad_ = monad_map_[cnode];
+
     // The callee graph.
     auto graph = GetCallGraph(cnode);
     MS_EXCEPTION_IF_NULL(graph);
@@ -338,6 +345,9 @@ class AscendAutoMonadConverter {
   //     c = LabelSet(c) : <return label>
   //
   void HandleSwitch(const CNodePtr &cnode, bool is_tail_call) {
+    // Update last_monad_.
+    last_monad_ = monad_map_[cnode];
+
     // Get both branches of the switch, true branch first.
     auto branches = GetSwitchBranches(cnode);
 
@@ -493,9 +503,16 @@ class AscendAutoMonadConverter {
   // For some cnode, attributes may set to primitive instance, so we create a new prim instance for each cnode.
   AnfNodePtr NewPrimitive(const PrimitivePtr &prim) { return NewValueNode(std::make_shared<Primitive>(prim->name())); }
 
+  AnfNodePtr GetAssignMonad() {
+    if (last_monad_ != nullptr) {
+      return last_monad_;
+    }
+    return GetMonadValue();
+  }
+
   // Make a assign cnode.
   CNodePtr Assign(const AnfNodePtr &target, const AnfNodePtr &source, bool is_link = false) {
-    auto monad = GetMonadValue();
+    auto monad = GetAssignMonad();
     auto assign_prim = std::make_shared<Primitive>(prim::kPrimAssign->name());
     if (is_link) {
       // Mark this assign is to link real argument to formal argument.
@@ -649,6 +666,18 @@ class AscendAutoMonadConverter {
  private:
   AscendAutoMonadContext &context_;
   const KernelGraphPtr kernel_graph_;
+
+  // Tail call node, null if not found.
+  CNodePtr tail_call_node_;
+
+  // Call/Switch nodes.
+  std::vector<CNodePtr> call_switch_nodes_;
+
+  // Call/Switch node to monad map.
+  std::map<CNodePtr, AnfNodePtr> monad_map_;
+
+  // The last monad for Call/Switch node.
+  AnfNodePtr last_monad_;
 
   // The current control flow monad.
   AnfNodePtr monad_;
