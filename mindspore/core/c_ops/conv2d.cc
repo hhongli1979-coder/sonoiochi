@@ -31,7 +31,6 @@ void Conv2D::Init(int64_t out_channel, const std::vector<int64_t> &kernel_size, 
                   const std::vector<int64_t> &dilation, int64_t group) {
   auto prim_name = this->name();
   this->AddAttr("data_format", MakeValue("NCHW"));
-  this->AddAttr("offset_a", MakeValue(static_cast<int64_t>(0)));
   this->set_kernel_size(CheckAndConvertUtils::CheckPositiveVector(kKernelSize, kernel_size, prim_name));
   this->set_stride(CheckAndConvertUtils::CheckPositiveVector(kStride, stride, this->name(), true, true));
   this->set_dilation(CheckAndConvertUtils::CheckPositiveVector(kDilation, dilation, this->name(), true, true));
