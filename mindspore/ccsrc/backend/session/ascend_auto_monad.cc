@@ -771,10 +771,29 @@ class ExecuteOrderGenerator {
     graph_->set_execution_order(std::move(execution_order));
   }
 
+  static const AnfNodePtr &GetRealNode(const AnfNodePtr &input) {
+    if (IsPrimitiveCNode(input, prim::kPrimLoad) || IsPrimitiveCNode(input, prim::kPrimDepend)) {
+      return input->cast<CNodePtr>()->inputs().at(1);
+    }
+    return input;
+  }
+
   // Erase redundant parameters and assign nodes.
   void EraseParameter() {
     // Copy out exection order list.
     auto exec_order = graph_->execution_order();
+
+    // Remove assigns that target and source are same.
+    for (auto iter = exec_order.begin(); iter != exec_order.end();) {
+      auto &node = *iter;
+      auto &inputs = node->inputs();
+      if (IsPrimitiveCNode(node, prim::kPrimAssign) &&
+          (inputs.at(kAssignTargetIndex) == GetRealNode(inputs.at(kAssignSourceIndex)))) {
+        iter = exec_order.erase(iter);
+      } else {
+        ++iter;
+      }
+    }
 
     // Count parameter write times by check all assign nodes.
     auto param_write_times = CountParameterAssigns(exec_order);
