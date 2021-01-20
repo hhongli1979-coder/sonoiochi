@@ -266,11 +266,11 @@ size_t GetLoadsFollowTuple(const CNodePtr &update_state, const CNodePtr &make_tu
   return 1;
 }
 
-// Create a MakeTuple node before UpdateState for loads, if there are more than 1 loads used.
-AnfNodePtr MakeTupleForLoads(const FuncGraphPtr &fg, const CNodePtr &old_update_state,
-                             const AnfNodePtrList &make_tuple_inputs) {
-  constexpr size_t kOneLoadInputSize = 2;
-  if (make_tuple_inputs.size() == kOneLoadInputSize) {
+// Create a MakeTuple node before UpdateState for same nodes, if there are more than 1 node used.
+AnfNodePtr MakeTupleForSameNodes(const FuncGraphPtr &fg, const CNodePtr &old_update_state,
+                                 const AnfNodePtrList &make_tuple_inputs) {
+  constexpr size_t kOneNodeInputSize = 2;
+  if (make_tuple_inputs.size() == kOneNodeInputSize) {
     // We don't need make_tuple since there is only one load.
     return make_tuple_inputs.at(1);
   }
@@ -335,7 +335,7 @@ AnfNodePtr EliminateUpdateStateForLoads(const CNodePtr &old_update_state, const 
     return nullptr;
   }
   // Create the new UpdateState node with a MakeTuple, replace the old UpdateStateNode.
-  auto attach = MakeTupleForLoads(fg, old_update_state, make_tuple_inputs);
+  auto attach = MakeTupleForSameNodes(fg, old_update_state, make_tuple_inputs);
   auto update_state = NewValueNode(prim::kPrimUpdateState);
   auto new_update_state = fg->NewCNode({update_state, input_monad, attach});
   new_update_state->set_abstract(old_update_state->abstract());
@@ -347,7 +347,7 @@ AnfNodePtr EliminateUpdateStateForLoads(const CNodePtr &old_update_state, const 
 // Covert:
 // a1 = Assign(para1, value1, u1)
 // u2 = UpdateState(u1, a1)
-// a2 = Assign(para2, value2, u2)  // para1 != para2, para1 != value2, para2 != value1
+// a2 = Assign(para2, value2, u2)  # para1 != para2, para1 != value2, para2 != value1
 // u3 = UpdateState(u2, a2)
 // To:
 // a1 = Assign(para1, value1, u1)
@@ -377,9 +377,12 @@ AnfNodePtr EliminateUpdateStateBetweenAssigns(const CNodePtr &update_state, cons
         MS_EXCEPTION_IF_NULL(fg);
         auto mgr = fg->manager();
         mgr->Replace(u2, u1);
-        auto make_tuple = fg->NewCNode({NewValueNode(prim::kPrimMakeTuple), a1, assign});
-        auto new_update_statue = fg->NewCNode({NewValueNode(prim::kPrimUpdateState), u1, make_tuple});
-        return new_update_statue;
+        AnfNodePtrList make_tuple_inputs{NewValueNode(prim::kPrimMakeTuple), a1, assign};
+        auto make_tuple = MakeTupleForSameNodes(fg, update_state, make_tuple_inputs);
+        auto new_update_state = fg->NewCNode({NewValueNode(prim::kPrimUpdateState), u1, make_tuple});
+        new_update_state->set_abstract(update_state->abstract());
+        new_update_state->set_scope(update_state->scope());
+        return new_update_state;
       }
     }
   }
@@ -389,7 +392,7 @@ AnfNodePtr EliminateUpdateStateBetweenAssigns(const CNodePtr &update_state, cons
 // Eliminate UpdateStates between MakeTuple and Assign.
 // Covert:
 // a1 = Assign(para1, value1, u1)
-// a2 = Assign(para2, value2, u2)  # u2 = u1
+// a2 = Assign(para2, value2, u2)  # u2 == u1
 // t = MakeTuple(a1, a2)
 // u3 = UpdateState(u1, t)
 // a3 = Assign(para3, value3, u3)  # para3 != para1, para3 != para2, value3 != para1, value3 != para2
@@ -438,12 +441,14 @@ AnfNodePtr EliminateUpdateStateBetweenMakeTupleAssign(const CNodePtr &update_sta
           auto mgr = fg->manager();
           MS_EXCEPTION_IF_NULL(mgr);
           mgr->Replace(u3, u1);
-          auto make_tuple_inputs = make_tuple_cnode->inputs();
-          make_tuple_inputs.emplace_back(assign);
-          auto new_make_tuple = fg->NewCNode(make_tuple_inputs);
+          AnfNodePtrList new_make_tuple_inputs{NewValueNode(prim::kPrimMakeTuple), make_tuple_cnode->input(kInputIndex),
+                                               make_tuple_cnode->input(kAttachIndex), assign};
+          auto new_make_tuple = MakeTupleForSameNodes(fg, update_state, new_make_tuple_inputs);
           mgr->Replace(make_tuple, new_make_tuple);
-          auto new_update_statue = fg->NewCNode({NewValueNode(prim::kPrimUpdateState), u1, new_make_tuple});
-          return new_update_statue;
+          auto new_update_state = fg->NewCNode({NewValueNode(prim::kPrimUpdateState), u1, new_make_tuple});
+          new_update_state->set_abstract(update_state->abstract());
+          new_update_state->set_scope(update_state->scope());
+          return new_update_state;
         }
       }
     }
@@ -509,12 +514,15 @@ AnfNodePtr EliminateUpdateStateBetweenAssignMakeTuple(const CNodePtr &update_sta
           MS_EXCEPTION_IF_NULL(fg);
           auto mgr = fg->manager();
           mgr->Replace(u2, u1);
-          auto make_tuple_inputs = make_tuple->cast<CNodePtr>()->inputs();
-          make_tuple_inputs.emplace_back(a1);
-          auto new_make_tuple = fg->NewCNode(make_tuple_inputs);
+          AnfNodePtrList new_make_tuple_inputs{NewValueNode(prim::kPrimMakeTuple), a1,
+                                               make_tuple_cnode->input(kInputIndex),
+                                               make_tuple_cnode->input(kAttachIndex)};
+          auto new_make_tuple = MakeTupleForSameNodes(fg, update_state, new_make_tuple_inputs);
           mgr->Replace(make_tuple, new_make_tuple);
-          auto new_update_statue = fg->NewCNode({NewValueNode(prim::kPrimUpdateState), u1, new_make_tuple});
-          return new_update_statue;
+          auto new_update_state = fg->NewCNode({NewValueNode(prim::kPrimUpdateState), u1, new_make_tuple});
+          new_update_state->set_abstract(update_state->abstract());
+          new_update_state->set_scope(update_state->scope());
+          return new_update_state;
         }
       }
     }
