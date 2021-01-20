@@ -153,13 +153,12 @@ class SideEffectControlFlowAssignDependWhileNet(Cell):
         self.assign = P.Assign()
         self.assignadd = P.AssignAdd()
         self.addn = P.AddN()
-        self.depend = P.Depend()
 
     def construct(self, x, y, z):
-        p1 = self.assign(self.parameter1, x)
+        self.assign(self.parameter1, x)
         while self.parameter1 < y:
             x = self.addn((x, x))
-            p2 = self.assignadd(self.parameter1, z)
+            self.assignadd(self.parameter1, z)
         return x
 
     def grad_mindspore_impl(self, params1, params2, params3, grad_ys):
