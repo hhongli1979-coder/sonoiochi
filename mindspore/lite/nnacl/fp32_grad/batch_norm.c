@@ -70,9 +70,9 @@ void backwardP1(const float *restrict in, const float *restrict yt, const float 
 }
 
 void backwardP2(const float *restrict in, const float *restrict yt, const float *restrict mean,
-                const float *restrict invar, const float *restrict scale, int size, int ch, const float *dxhat_sum,
-                const float *dxhathat_sum, float *restrict dx) {
-  float N = (float)size;
+                const float *restrict invar, const float *restrict scale, int size, int total_size, int ch,
+                const float *dxhat_sum, const float *dxhathat_sum, float *restrict dx) {
+  float N = (float)total_size;
   for (int i = 0; i < size; i++) {
     for (int c = 0; c < ch; c++) {
       // dx_2
@@ -84,10 +84,12 @@ void backwardP2(const float *restrict in, const float *restrict yt, const float 
   }
 }
 
-void Accumulate(float *dst, const float *src, int channels, int threads) { 
-  for (int i = 0; i < threads; i++) {
-    for (int c = 0; c < channels; c++) dst[c] += src[i*channels +c];
- }
+void Accumulate(float *dst, const float *src, int channels, int threads) {
+  for (int i = 0; i < threads - 1; i++) {
+    for (int c = 0; c < channels; c++) {
+      dst[c] += src[i*channels +c];
+    }
+  }
 }
 
 

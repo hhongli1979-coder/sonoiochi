@@ -83,7 +83,8 @@ function Run_x86() {
         --inDataFile=${train_io_path}/${model_name}_input1.bin,${train_io_path}/${model_name}_input2.bin \
         --expectedDataFile=${train_io_path}/${model_name}_outputs.bin \
         --exportFile=${ms_models_path}/${model_name}_train_exported.ms >> "${run_x86_log_file}" \
-        --epochs=${epoch_num}
+        --epochs=${epoch_num} \
+        --numThreads=${threads}
         if [ $? = 0 ]; then
             run_result='x86: '${model_name}'_train pass'; echo ${run_result} >> ${run_benchmark_train_result_file}
         else
@@ -178,7 +179,8 @@ function Run_arm() {
         --modelFile=${model_name}_train.ms \
         --inDataFile=${tmp_dir}/${model_name}_input1.bin,${tmp_dir}/${model_name}_input2.bin \
         --expectedDataFile=${tmp_dir}/${model_name}_outputs.bin \
-        --exportFile=${tmp_dir}/${model_name}_train_exported.ms 
+        --exportFile=${tmp_dir}/${model_name}_train_exported.ms \
+        --numThreads=${threads} 
 ENDM
         )
         echo "${adb_cmd}" >> ${run_arm_log_file}
@@ -222,7 +224,8 @@ echo ${basepath}
 # For running on arm64, use -t to set platform tools path (for using adb commands)
 epoch_num=1
 train_io_path=""
-while getopts "r:m:d:i:e:vt:" opt; do
+threads=1
+while getopts "r:m:d:i:e:vt:p:" opt; do
     case ${opt} in
         r)
            release_path=${OPTARG}
@@ -253,6 +256,9 @@ while getopts "r:m:d:i:e:vt:" opt; do
             epoch_num=${OPTARG}
             echo "train epoch num is ${OPTARG}"
             ;;                          
+        p)  threads=${OPTAGG}
+            echo "threads is ${OPTARG}"
+            ;;
         ?)
             echo "unknown para"
             exit 1;;

@@ -58,7 +58,7 @@ function run_pc() {
    --timeProfiling=true \
    --numThreads=${threads}
 }
-
+platform="arm"
 while getopts "fht:pdve:m:" opt; do
     case ${opt} in
         e)

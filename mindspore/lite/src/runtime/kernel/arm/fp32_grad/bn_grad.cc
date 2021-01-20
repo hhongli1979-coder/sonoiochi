@@ -42,13 +42,14 @@ int BNGradCPUKernel::ReSize() {
   set_workspace_size(ws_size_ * sizeof(float));
   return RET_OK;
 }
-#if 0
-void print_vector(std::string label, float *v, int size) {
-  std::cout << label << ":";
+
+void print_vector(std::string label, float *v, int size) { 
+  std::cout.precision(10);
+  std::cout << label << "\n";
   for (int i = 0; i < size; i++) std::cout << v[i] << " ";
   std::cout << "\n";
 }
-#endif
+
 int BNGradCPUKernel::Init() { return ReSize(); }
 
 int BNGradCPUKernel::Execute(int task_id) {
@@ -72,12 +73,12 @@ int BNGradCPUKernel::Execute(int task_id) {
 
   float *workspace_temp = static_cast<float *>(workspace());
   float *dxhat_sum = workspace_temp;
-  float *dxhathat_sum = dxhat_sum + thread_num_ * channels;
+  float *dxhathat_sum = dxhat_sum + thread_num * channels;
   float *dbias_tmp = nullptr;
   float *dscale_tmp = nullptr;
   if (thread_num > 1) {
-    dbias_tmp = dxhathat_sum + thread_num_ * channels;
-    dscale_tmp = dbias_tmp + (thread_num_ - 1) * channels;
+    dbias_tmp = dxhathat_sum + thread_num * channels;
+    dscale_tmp = dbias_tmp + (thread_num - 1) * channels;
   }
   float *x = reinterpret_cast<float *>(input_x->MutableData());
   float *yt = reinterpret_cast<float *>(input_yt->MutableData());
@@ -95,40 +96,33 @@ int BNGradCPUKernel::Execute(int task_id) {
         switch (job) {
           case 0:
             var2Invar(save_var, input_var->ElementsNum(), bn_param->epsilon_);
-            std::cout << "var2Invar\n";
             break;
           case 1:
             std::fill(workspace_temp, workspace_temp + ws_size_, 0.f);
-            std::cout << "workspace\n";
             break;
           case 2:
             std::fill(dbias, dbias + channels, 0.f);
-            std::cout << "dbias\n";
             break;
           case 3:
             std::fill(dscale, dscale + channels, 0.f);
-            std::cout << "dscale\n";
             break;
         }
-        if (thread_num == 1) {
-          backwardAll(x, yt, save_mean, save_var, scale, total, channels, dxhat_sum, dxhathat_sum, dbias, dscale, dx);
-          //      print_vector("dbias", dbias, 5);
-        }
-      }  // for
+      }
+      if (thread_num == 1) {
+        backwardAll(x, yt, save_mean, save_var, scale, total, channels, dxhat_sum, dxhathat_sum, dbias, dscale, dx);
+      }
       break;
     }
     case 1: {
       float *dbias_used = (task_id == 0) ? dbias : dbias_tmp + (task_id - 1) * channels;
       float *dscale_used = (task_id == 0) ? dscale : dscale_tmp + (task_id - 1) * channels;
 
-      backwardP1(x + task_id * stride*channels, yt + task_id * stride*channels, save_mean, save_var, scale, count, channels,
-                 dxhat_sum + task_id * channels, dxhathat_sum + task_id * channels, dbias_used, dscale_used);
-      assert(false);
-      //     print_vector("dbiast", dbias_used,5);
+      backwardP1(x + task_id * stride * channels, yt + task_id * stride * channels, save_mean, save_var, scale, count,
+                 channels, dxhat_sum + task_id * channels, dxhathat_sum + task_id * channels, dbias_used, dscale_used);
+
       break;
     }
     case 2: {
-      assert(false);
       for (int job = task_id; job < 4; job += thread_num) {
         switch (job) {
           case 0:
@@ -148,9 +142,9 @@ int BNGradCPUKernel::Execute(int task_id) {
       break;
     }
     case 3: {
-      assert(false);
-      backwardP2(x + task_id * stride * channels, yt + task_id * stride *channels, save_mean, save_var, scale, count, channels, dxhat_sum,
-                 dxhathat_sum, dx + task_id * stride*channels);
+      backwardP2(x + task_id * stride * channels, yt + task_id * stride * channels, save_mean, save_var, scale, count,
+                 total, channels, dxhat_sum, dxhathat_sum, dx + task_id * stride * channels);
+      if (task_id == 0) print_vector("dx", dx, 5);
 
       break;
     }
