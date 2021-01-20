@@ -31,7 +31,7 @@ from src.unet import UNet
 from src.data_loader import create_dataset
 from src.loss import CrossEntropyWithLogits
 from src.utils import StepLossTimeMonitor
-from src.config import cfg_unet
+from src.config import cfg_unet, cfg_unet_gpu
 
 
 mindspore.set_seed(1)
@@ -67,7 +67,8 @@ def train_net(device_target,
     train_dataset, _ = create_dataset(data_dir, repeat_num, batch_size, True, cross_valid_ind, run_distribute)
     train_data_size = train_dataset.get_dataset_size()
     print("dataset length is:", train_data_size)
-    ckpt_config = CheckpointConfig(save_checkpoint_steps=train_data_size*100,
+    save_ck_steps = train_data_size if device_target == "Ascend" else train_data_size * 100
+    ckpt_config = CheckpointConfig(save_checkpoint_steps=save_ck_steps,
                                    keep_checkpoint_max=cfg['keep_checkpoint_max'])
 
     ckpoint_cb = ModelCheckpoint(prefix='ckpt_unet_medical_adam',
@@ -116,13 +117,14 @@ if __name__ == '__main__':
     if args.device_target == "Ascend":
         device_id = int(os.getenv('DEVICE_ID'))
         ontext.set_context(device_id=device_id)
-
+    cfg_unet = cfg_unet_ascend if args.device_target == 'Ascend' else cfg_unet_gpu
     epoch_size = cfg_unet['epochs'] if not args.run_distribute else cfg_unet['distribute_epochs']
+    batch_size = cfg_unet['batchsize'] if not args.run_distribute else cfg_unet['distribute_batchsize']
     train_net(device_target=args.device_target,
               data_dir=args.data_url,
               cross_valid_ind=cfg_unet['cross_valid_ind'],
               epochs=epoch_size,
-              batch_size=cfg_unet['batchsize'],
+              batch_size=batch_size,
               lr=cfg_unet['lr'],
               run_distribute=args.run_distribute,
               cfg=cfg_unet)

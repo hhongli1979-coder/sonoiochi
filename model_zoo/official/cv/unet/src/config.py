@@ -13,39 +13,38 @@
 # limitations under the License.
 # ============================================================================
 
-cfg_unet = {
+cfg_unet_ascend = {
     'lr': 0.0001,
     'epochs': 400,
     'distribute_epochs': 1600,
     'batchsize': 16,
+    'distribute_batchsize': 16,  #for distribute ascend
     'cross_valid_ind': 1,
     'num_classes': 2,
     'num_channels': 1,
-
     'keep_checkpoint_max': 10,
     'weight_decay': 0.0005,
     'loss_scale': 1024.0,
     'FixedLossScaleManager': 1024.0,
-
     'resume': False,
     'resume_ckpt': './',
 }
 
 
-# cfg_unet = {
-#     'lr': 0.0001,
-#     'epochs': 400,
-#     'distribute_epochs': 1600,
-#     'batchsize': 12,   #for standalone gpu
-#     # 'batchsize': 3,  #for distribute gpu
-#     'cross_valid_ind': 1,
-#     'num_classes': 2,
-#     'num_channels': 1,
-#     'keep_checkpoint_max': 10,
-#     'weight_decay': 0.0005,
-#     'loss_scale': 1024.0,
-#     'FixedLossScaleManager': 1024.0,
-#     'save_checkpoint_path': "./",
-#     'resume': False,
-#     'resume_ckpt': './',
-# }
+cfg_unet_gpu = {
+    'lr': 0.0001,
+    'epochs': 400,
+    'distribute_epochs': 1600,
+    'batchsize': 12,   #for standalone gpu
+    'distribute_batchsize': 3,  #for distribute gpu
+    'cross_valid_ind': 1,
+    'num_classes': 2,
+    'num_channels': 1,
+    'keep_checkpoint_max': 10,
+    'weight_decay': 0.0005,
+    'loss_scale': 1024.0,
+    'FixedLossScaleManager': 1024.0,
+    'save_checkpoint_path': "./",
+    'resume': False,
+    'resume_ckpt': './',
+}
