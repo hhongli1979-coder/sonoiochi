@@ -160,7 +160,6 @@ class SideEffectControlFlowAssignDependWhileNet(Cell):
         while self.parameter1 < y:
             x = self.addn((x, x))
             p2 = self.assignadd(self.parameter1, z)
-            self.depend(p2, p1)
         return x
 
     def grad_mindspore_impl(self, params1, params2, params3, grad_ys):
@@ -169,9 +168,6 @@ class SideEffectControlFlowAssignDependWhileNet(Cell):
         grad_out = grad_net(params1, params2, params3, grad_ys)
         return grad_out
 
-
-# out1: 9. , out2: 1.114146e+28
-@pytest.mark.skip(reason="not supported yet")
 def test_side_effect_control_flow_assign_depend_while_net():
     net = SideEffectControlFlowAssignDependWhileNet()
     context.set_context(mode=context.GRAPH_MODE)
