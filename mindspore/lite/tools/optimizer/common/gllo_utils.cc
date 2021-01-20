@@ -1404,5 +1404,33 @@ ParameterPtr BuildIntVec2DParameterNode(const FuncGraphPtr &func_graph, const st
   param_node->set_default_param(param_value);
   return param_node;
 }
+
+ParameterPtr BuildFloatValueParameterNode(const FuncGraphPtr &func_graph, const float &data,
+                                          const std::string &node_name) {
+  MS_ASSERT(func_graph != nullptr);
+  MS_ASSERT(data.size() != 0);
+  auto param_node = func_graph->add_parameter();
+
+  auto type_ptr = TypeIdToType(kNumberTypeFloat32);
+  std::vector<int64_t> shape_vector = {1};
+  auto abstract_tensor = std::make_shared<abstract::AbstractTensor>(type_ptr, shape_vector);
+  param_node->set_abstract(abstract_tensor);
+  param_node->set_name(node_name);
+
+  ParamValueLitePtr param_value = std::make_shared<ParamValueLite>();
+  MS_ASSERT(param_value != nullptr);
+  param_value->set_tensor_shape({1});
+  param_value->set_tensor_type(kNumberTypeFloat32);
+
+  char *default_data = new (std::nothrow) char[sizeof(float)];
+  if (memcpy_s(default_data, sizeof(float), &data, sizeof(float)) != EOK) {
+    MS_LOG(ERROR) << "memcpy data failed.";
+    delete[] default_data;
+    return nullptr;
+  }
+  param_value->SetTensorData(default_data, sizeof(float));
+  param_node->set_default_param(param_value);
+  return param_node;
+}
 }  // namespace opt
 }  // namespace mindspore

@@ -219,6 +219,10 @@ STATUS TransOpInsertPass::Run(schema::MetaGraphT *graph) {
             (*iter)->primitive->value.type == schema::PrimitiveType_SliceFusion) {
           break;
         }
+        if ((*iter)->primitive->value.type == schema::PrimitiveType_PowFusion &&
+            fmk_type_ == converter::FmkType_CAFFE) {
+          break;
+        }
       }
       auto output_tensor_size = (*iter)->outputIndex.size();
       for (size_t i = 0; i < output_tensor_size; i++) {

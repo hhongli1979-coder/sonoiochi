@@ -146,7 +146,13 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
     formatTransOptimizer.AddPass(new (std::nothrow) FormatTransFusionPass());
     formatTransOptimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
     formatTransOptimizer.AddPass(new (std::nothrow) TransOpRemovePass());
-    formatTransOptimizer.AddPass(new (std::nothrow) TransOpInsertPass());
+    auto trans_op_insert = new (std::nothrow) TransOpInsertPass();
+    if (trans_op_insert == nullptr) {
+      MS_LOG(ERROR) << "new transOpInsert Pass failed.";
+      return RET_MEMORY_FAILED;
+    }
+    trans_op_insert->SetFmk(ctx.fmk);
+    formatTransOptimizer.AddPass(trans_op_insert);
     formatTransOptimizer.AddPass(new (std::nothrow) FormatTransFusionPass());
     formatTransOptimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
     formatTransOptimizer.AddPass(new (std::nothrow) SubgraphNodePass(old_nodes));

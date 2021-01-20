@@ -65,6 +65,13 @@ STATUS InputAdjustPass::AddAttrToInput(const FuncGraphPtr &func_graph, const CNo
         inputs.push_back(param_node);
         break;
       }
+      case 4: {
+        auto value_data = GetValue<float>(value_ptr);
+        auto param_node =
+          BuildFloatValueParameterNode(func_graph, value_data, cnode->fullname_with_scope() + "_" + attr_name);
+        inputs.push_back(param_node);
+        break;
+      }
       default: {
         MS_LOG(ERROR) << "Error attr flag";
         return lite::RET_ERROR;
@@ -118,6 +125,9 @@ bool InputAdjustPass::Run(const FuncGraphPtr &func_graph) {
     } else if (CheckPrimitiveType(node, prim::kPrimPadFusion)) {
       MS_LOG(INFO) << "Adjust PadFusion";
       status = AddAttrToInput(func_graph, cnode, 2, "pads", 3);
+    } else if (CheckPrimitiveType(node, prim::kPrimPowFusion)) {
+      MS_LOG(INFO) << "Adjust PowFuison";
+      status = AddAttrToInput(func_graph, cnode, 2, "power_delete", 4);
     }
     if (status != lite::RET_OK && status != lite::RET_NO_CHANGE) {
       MS_LOG(ERROR) << "adjust input pass is failed.";

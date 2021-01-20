@@ -29,7 +29,7 @@ OpParameter *PopulatePowerParameter(const void *prim) {
     return nullptr;
   }
   memset(power_param, 0, sizeof(PowerParameter));
-  power_param->op_parameter_.type_ = schema::PrimitiveType_Power;
+  power_param->op_parameter_.type_ = schema::PrimitiveType_PowFusion;
 
   power_param->power_ = power_prim->power();
   power_param->scale_ = power_prim->scale();

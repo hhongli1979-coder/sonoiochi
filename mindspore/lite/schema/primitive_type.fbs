@@ -39,7 +39,7 @@ union PrimitiveType {
     SubFusion,
     MatMul,
     StridedSlice,
-    Power,
+    PowFusion,
     SliceFusion,
     Stack,
     MulFusion,

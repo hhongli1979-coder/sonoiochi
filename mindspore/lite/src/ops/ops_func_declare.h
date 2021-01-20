@@ -116,7 +116,6 @@
 #include "c_ops/ones_like.h"
 #include "c_ops/pad.h"
 #include "c_ops/permute.h"
-#include "c_ops/power.h"
 #include "c_ops/prelu.h"
 #include "c_ops/prior_box.h"
 #include "c_ops/proposal.h"
@@ -219,6 +218,7 @@
 #include "c_ops/fusion/mul_fusion.h"
 #include "c_ops/fusion/pad_fusion.h"
 #include "c_ops/fusion/partial_fusion.h"
+#include "c_ops/fusion/pow_fusion.h"
 #include "c_ops/fusion/prelu_fusion.h"
 #include "c_ops/fusion/reduce_fusion.h"
 #include "c_ops/fusion/scale_fusion.h"
@@ -351,7 +351,7 @@ FUNC_MSOP2SCHEMAOP_DECLARE(OnesLike);
 FUNC_MSOP2SCHEMAOP_DECLARE(PadFusion);
 FUNC_MSOP2SCHEMAOP_DECLARE(PartialFusion);
 FUNC_MSOP2SCHEMAOP_DECLARE(PoolingGrad);
-FUNC_MSOP2SCHEMAOP_DECLARE(Power);
+FUNC_MSOP2SCHEMAOP_DECLARE(PowFusion);
 FUNC_MSOP2SCHEMAOP_DECLARE(PowerGrad);
 FUNC_MSOP2SCHEMAOP_DECLARE(PReLUFusion);
 FUNC_MSOP2SCHEMAOP_DECLARE(PriorBox);

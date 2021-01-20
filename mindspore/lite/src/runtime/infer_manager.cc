@@ -375,7 +375,7 @@ static RegistryInferShape g_TransposeInferShape(mindspore::schema::PrimitiveType
 static RegistryInferShape g_GatherNdInferShape(mindspore::schema::PrimitiveType_GatherNd, GatherNdInferShape);
 static RegistryInferShape g_BroadcastToInferShape(mindspore::schema::PrimitiveType_BroadcastTo, BroadcastToInferShape);
 static RegistryInferShape g_MaximumGradInferShape(mindspore::schema::PrimitiveType_MaximumGrad, MaximumGradInferShape);
-static RegistryInferShape g_PowerInferShape(mindspore::schema::PrimitiveType_Power, PowerInferShape);
+static RegistryInferShape g_PowerInferShape(mindspore::schema::PrimitiveType_PowFusion, PowerInferShape);
 static RegistryInferShape g_RangeInferShape(mindspore::schema::PrimitiveType_Range, RangeInferShape);
 static RegistryInferShape g_SgdInferShape(mindspore::schema::PrimitiveType_SGD, SgdInferShape);
 static RegistryInferShape g_ArgminInferShape(mindspore::schema::PrimitiveType_ArgMinFusion, ArgminInferShape);

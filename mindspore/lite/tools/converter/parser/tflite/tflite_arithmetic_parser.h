@@ -73,9 +73,9 @@ class TfliteFloorModParser : public TfliteNodeParser {
                                const std::unique_ptr<tflite::ModelT> &tflite_model) override;
 };
 
-class TflitePowerParser : public TfliteNodeParser {
+class TflitePowParser : public TfliteNodeParser {
  public:
-  TflitePowerParser() : TfliteNodeParser("Power") {}
+  TflitePowParser() : TfliteNodeParser("Pow") {}
 
   mindspore::PrimitiveC *Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
                                const std::unique_ptr<tflite::ModelT> &tflite_model) override;
