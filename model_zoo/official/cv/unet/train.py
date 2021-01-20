@@ -31,7 +31,7 @@ from src.unet import UNet
 from src.data_loader import create_dataset
 from src.loss import CrossEntropyWithLogits
 from src.utils import StepLossTimeMonitor
-from src.config import cfg_unet, cfg_unet_gpu
+from src.config import cfg_unet_ascend, cfg_unet_gpu
 
 
 mindspore.set_seed(1)
