@@ -120,17 +120,16 @@ void FootPrint::Merge(vector<Interval> *interval_v, stack<Interval> *s) {
 void FootPrint::ConstrainedBLocks(const std::vector<DynamicBitSet> *constraints, const BlockTensor &b1,
                                   const BlockTensor &b2, vector<Interval> *oInterval) {
   MS_EXCEPTION_IF_NULL(oInterval);
-  // propagate
-  size_t acum = m_offset_;
+  int64_t acum = 0;
+  int64_t m_offset_int = static_cast<int64_t>(m_offset_);
 
   for (SomasSolverTensorDescPtr p1 = b1.m_start_tensor_; NULL != p1; p1 = p1->right_) {
     for (SomasSolverTensorDescPtr p2 = b2.m_start_tensor_; NULL != p2; p2 = p2->right_) {
-      if ((*constraints)[p1->index_].IsBitTrue(p2->index_) == false) {
-        Interval a = Interval(acum, acum + p1->size_);
-        Interval b = Interval(p2);
-        if (a.lb() < b.ub()) {
-          (*oInterval).emplace_back(b);
-        }
+      int64_t p2_offset = static_cast<int64_t>(p2->offset_);
+      int64_t p2_size = static_cast<int64_t>(p2->size_);
+      int64_t end_placement = p2_offset + p2_size - acum;
+      if ((*constraints)[p1->index_].IsBitTrue(p2->index_) == false && end_placement >= m_offset_int) {
+        (*oInterval).emplace_back(Interval(std::max(p2_offset - acum, m_offset_int), end_placement));
       }
     }
     acum += p1->size_;
