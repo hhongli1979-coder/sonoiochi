@@ -1323,7 +1323,7 @@ bool SlicePreposePass::MergeParallelSlice(const FuncGraphPtr &graph, const NodeU
   MS_ASSERT(slices->size() >= 2);
   auto manager = graph->manager();
   auto first_slice = utils::cast<CNodePtr>(slices->at(0).first);
-  if (first_slice == nullptr || !CheckPrimitiveType(first_slice, prim::kPrimSlice)) {
+  if (first_slice == nullptr || !CheckPrimitiveType(first_slice, prim::kPrimSliceFusion)) {
     MS_LOG(ERROR) << "first node is not Slice";
     return false;
   }
@@ -1339,7 +1339,7 @@ bool SlicePreposePass::MergeParallelSlice(const FuncGraphPtr &graph, const NodeU
   }
   for (size_t i = 1; i < slices->size(); ++i) {
     auto slice = utils::cast<CNodePtr>(slices->at(i).first);
-    if (slice == nullptr || !CheckPrimitiveType(slice, prim::kPrimSlice)) {
+    if (slice == nullptr || !CheckPrimitiveType(slice, prim::kPrimSliceFusion)) {
       MS_LOG(ERROR) << "current node is not Slice";
       return false;
     }
@@ -1376,7 +1376,7 @@ bool SlicePreposePass::DoPrepose(const FuncGraphPtr &graph, const CNodePtr &slic
              CheckPrimitiveType(preceed_cnode, prim::kPrimMulFusion) ||
              CheckPrimitiveType(preceed_cnode, prim::kPrimAddFusion)) {
     return PreposeWithArithmetic(graph, slice_cnode, preceed_cnode);
-  } else if (CheckPrimitiveType(preceed_cnode, prim::kPrimSlice)) {
+  } else if (CheckPrimitiveType(preceed_cnode, prim::kPrimSliceFusion)) {
     return MergeSequentialSlice(graph, slice_cnode, preceed_cnode);
   }
   return false;
@@ -1396,7 +1396,7 @@ bool SlicePreposePass::Run(const FuncGraphPtr &graph) {
       if (node->func_graph() != graph) {
         continue;
       }
-      if (!utils::isa<CNodePtr>(node) || !CheckPrimitiveType(node, prim::kPrimSlice)) {
+      if (!utils::isa<CNodePtr>(node) || !CheckPrimitiveType(node, prim::kPrimSliceFusion)) {
         continue;
       }
       auto slice_cnode = node->cast<CNodePtr>();
