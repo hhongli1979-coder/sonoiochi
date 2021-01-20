@@ -33,8 +33,8 @@ class BinaryCrossEntropy : public PrimitiveC {
   BinaryCrossEntropy() : PrimitiveC(kNameBinaryCrossEntropy) {}
   ~BinaryCrossEntropy() = default;
   MS_DECLARE_PARENT(BinaryCrossEntropy, PrimitiveC);
-  void Init(const std::string &reduction = "mean");
-  void set_reduction(const std::string &reduction);
+  void Init(const Reduction &reduction = MEAN);
+  void set_reduction(const Reduction &reduction);
   Reduction get_reduction() const;
 };
 AbstractBasePtr BinaryCrossEntropyGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,

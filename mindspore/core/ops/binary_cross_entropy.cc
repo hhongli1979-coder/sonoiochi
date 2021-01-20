@@ -71,16 +71,17 @@ TypePtr BinaryCrossEntroyInferType(const PrimitivePtr &prim, const std::vector<A
 }
 }  // namespace
 
-void BinaryCrossEntropy::set_reduction(const std::string &reduction) {
-  CheckAndConvertUtils::CheckString(kReduction, reduction, {"none", "mean", "sum"}, this->name());
-  this->AddAttr(kReduction, MakeValue(reduction));
+void BinaryCrossEntropy::set_reduction(const Reduction &reduction) {
+  int64_t swi = reduction;
+  // CheckAndConvertUtils::CheckString(kReduction, reduction, {"none", "mean", "sum"}, this->name());
+  this->AddAttr(kReduction, MakeValue(swi));
 }
 
 Reduction BinaryCrossEntropy::get_reduction() const {
   auto value_ptr = GetAttr(kReduction);
   return Reduction(GetValue<int64_t>(value_ptr));
 }
-void BinaryCrossEntropy::Init(const std::string &reduction) { this->set_reduction(reduction); }
+void BinaryCrossEntropy::Init(const Reduction &reduction) { this->set_reduction(reduction); }
 
 AbstractBasePtr BinaryCrossEntropyInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                         const std::vector<AbstractBasePtr> &input_args) {
