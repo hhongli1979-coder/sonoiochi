@@ -21,6 +21,7 @@
 #include "frontend/operator/ops.h"
 #include "pipeline/jit/static_analysis/static_analysis.h"
 #include "utils/convert_utils_py.h"
+#include "base/core_ops.h"
 
 namespace mindspore {
 namespace parallel {
@@ -209,7 +210,7 @@ TEST_F(TestStepParallel, GetPythonPath1) {
 }
 
 TEST_F(TestStepParallel, GetPythonPath2) {
-  OperatorName operator_name = "TensorAdd";
+  OperatorName operator_name = prim::kTensorAdd;
   const std::string expect = "mindspore.ops.operations";
   auto temp = parallel::GetOpPythonPath(operator_name);
   ASSERT_EQ(temp, expect);

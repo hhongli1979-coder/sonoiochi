@@ -21,6 +21,7 @@ from mindspore import Tensor
 from mindspore.common import dtype as mstype
 from mindspore.common.parameter import Parameter
 from mindspore.ops import operations as P
+from mindspore.ops import _constants as C
 from ....mindspore_test_framework.mindspore_test import mindspore_test
 from ....mindspore_test_framework.pipeline.forward.compile_forward \
     import pipeline_for_compile_forward_ge_graph_for_case_by_case_config_exception, \
@@ -81,7 +82,7 @@ class CumSumNet(nn.Cell):
 raise_set = [
     # input two tensors, their shapes do not match
     ('TensorAdd2', {
-        'block': (P.TensorAdd(), {'exception': ValueError, 'error_keywords': ['TensorAdd']}),
+        'block': (P.TensorAdd(), {'exception': ValueError, 'error_keywords': [C.kTensorAdd]}),
         'desc_inputs': [Tensor(np.ones([3, 5]).astype(np.float32)), Tensor(np.ones([3, 4]).astype(np.float32))],
         'skip': ['backward']}),
 

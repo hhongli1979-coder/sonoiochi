@@ -31,7 +31,7 @@ from ...nn.layer import quant
 from ...ops import functional as F
 from ..common import QuantDtype
 from .quantizer import Quantizer, OptimizeOption
-
+from ...ops import _constants as C
 
 __all__ = ["QuantizationAwareTraining", "create_quant_config"]
 
@@ -173,7 +173,7 @@ class QuantizationAwareTraining(Quantizer):
         >>> quantizer = QuantizationAwareTraining(bn_fold=False, per_channel=[True, False], symmetric=[True, False])
         >>> net_qat = quantizer.quantize(net)
     """
-    __quant_op_name__ = ["TensorAdd", "Sub", "Mul", "RealDiv"]
+    __quant_op_name__ = [C.kTensorAdd, "Sub", "Mul", "RealDiv"]
 
     def __init__(self,
                  bn_fold=True,

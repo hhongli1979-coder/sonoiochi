@@ -26,6 +26,7 @@
 
 #include "frontend/parallel/auto_parallel/rec_core/rec_graph.h"
 #include "frontend/parallel/ops_info/operator_info.h"
+#include "base/core_ops.h"
 
 namespace mindspore {
 namespace parallel {
@@ -78,7 +79,7 @@ const std::map<std::string, OperatorType> DictOpType{
   // Elm-wise OP
   {TRANSPOSE, OperatorType::kRecElmWiseOp},
   {L2_NORMALIZE, OperatorType::kRecElmWiseOp},
-  {TENSOR_ADD, OperatorType::kRecElmWiseOp},
+  {prim::kTensorAdd, OperatorType::kRecElmWiseOp},
   {TENSOR_DOT, OperatorType::kRecElmWiseOp},
   {SUB, OperatorType::kRecElmWiseOp},
   {MUL, OperatorType::kRecElmWiseOp},

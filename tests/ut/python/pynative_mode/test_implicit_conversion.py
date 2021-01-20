@@ -21,7 +21,6 @@ from mindspore import Tensor, nn, Parameter
 from mindspore.ops import composite as C
 from mindspore.ops import functional as F
 
-
 grad_all_with_sens = C.GradOperation(get_all=True, sens_param=True)
 
 
@@ -111,7 +110,7 @@ def test_float_tensor_and_str_add():
     y = "ok"
     with pytest.raises(TypeError) as er:
         ret = x + y
-    assert "For 'TensorAdd', the 1th input is a not support implicit conversion type: str" in str(er.value)
+    assert "For TensorAdd, the 1th input is a not support implicit conversion type: str" in str(er.value)
 
 
 def test_float_tensor_and_tuple_add():
@@ -119,7 +118,7 @@ def test_float_tensor_and_tuple_add():
     y = (1, 2, 3)
     with pytest.raises(TypeError) as er:
         ret = x + y
-    assert "For 'TensorAdd', the 1th input is a not support implicit conversion type: tuple" in str(er.value)
+    assert "For TensorAdd, the 1th input is a not support implicit conversion type: tuple" in str(er.value)
 
 
 def test_float_tensor_and_list_add():
@@ -127,7 +126,7 @@ def test_float_tensor_and_list_add():
     y = [1, 2, 3]
     with pytest.raises(TypeError) as er:
         ret = x + y
-    assert "For 'TensorAdd', the 1th input is a not support implicit conversion type: list" in str(er.value)
+    assert "For TensorAdd, the 1th input is a not support implicit conversion type: list" in str(er.value)
 
 
 def test_float_tensor_and_bool_tensors_add_grad():

@@ -13,7 +13,7 @@
 # limitations under the License.
 # ===========================================================================
 """GraphKernel cost model"""
-
+from mindspore.ops import _constants as C
 
 class Utils:
     """Model utils"""
@@ -133,7 +133,7 @@ class PrimLib:
         ]
 
     primtives = {
-        'TensorAdd': Prim(ELEMWISE),
+        C.kTensorAdd: Prim(ELEMWISE),
         'Abs': Prim(ELEMWISE),
         'Neg': Prim(ELEMWISE),
         'Mul': Prim(ELEMWISE),

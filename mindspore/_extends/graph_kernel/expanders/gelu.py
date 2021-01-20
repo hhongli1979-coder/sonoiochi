@@ -14,6 +14,7 @@
 # ===========================================================================
 """generate json desc for gelu"""
 from mindspore._extends.graph_kernel.model import model_builder as builder
+from mindspore.ops import _constants as C
 
 CSVALUE = 0.044715
 CSVALUE_SQRT_TWO_DIV_PI = 0.7978845608028564  # np.sqrt(2/np.pi)
@@ -42,7 +43,7 @@ def expand_gelu(expand_info):
         pow_0 = graph_builder.emit('Mul', [mul_0, input_x])
         const_csvalue = graph_builder.value(pow_0.dtype, CSVALUE, input_desc['format'])
         mul_1 = graph_builder.emit('Mul', [pow_0, const_csvalue])
-        tanh_res = graph_builder.emit('TensorAdd', [input_x, mul_1])
+        tanh_res = graph_builder.emit(C.kTensorAdd, [input_x, mul_1])
         const_csvalue_sqrt_two_div_pi = graph_builder.value(
             tanh_res.dtype, CSVALUE_SQRT_TWO_DIV_PI, input_desc['format'])
         y = graph_builder.emit('Mul', [tanh_res, const_csvalue_sqrt_two_div_pi])
@@ -51,7 +52,7 @@ def expand_gelu(expand_info):
         tanh_y = graph_builder.emit('Tanh', [y])
         const_one = graph_builder.value(tanh_y.dtype, ONE, input_desc['format'])
         const_half = graph_builder.value(tanh_y.dtype, HALF, input_desc['format'])
-        tanh_y_add_one = graph_builder.emit('TensorAdd', [tanh_y, const_one])
+        tanh_y_add_one = graph_builder.emit(C.kTensorAdd, [tanh_y, const_one])
         mul_x = graph_builder.emit('Mul', [input_x, tanh_y_add_one])
         result = graph_builder.emit('Mul', [const_half, mul_x])
 
