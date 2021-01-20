@@ -35,27 +35,25 @@ int TileInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **o
   size_t out_shape_size = 0;
   TileParameter *param = (TileParameter *)parameter;
 
-  int multiples[MAX_SHAPE_SIZE];
   size_t multiples_size = 0;
-  if (inputs_size == 2) {
-    if (inputs[1]->data_ == NULL) {
-      return NNACL_INFER_INVALID;
-    }
-    int data_num = GetElementNum(inputs[1]);
-    if (data_num > (int)(input->shape_size_)) {
-      return NNACL_INPUT_TENSOR_ERROR;
-    }
-    // multiples.resize(data_num);
-    multiples_size = data_num;
-    // memcpy(multiples.data(), inputs_[1]->data_c(), inputs_[1]->Size());
-    int *input1_data = inputs[1]->data_;
-    for (size_t i = 0; i < data_num; i++) {
-      multiples[i] = input1_data[i];
-    }
-  } else {
-    // multiples = GetMultiples();
-    ShapeSet(multiples, &multiples_size, param->multiples_, param->multiples_size_);
+  if (inputs_size != 2) {
+    return NNACL_ERR;
   }
+  int data_num = GetElementNum(inputs[1]);
+  if (data_num > (int)(input->shape_size_)) {
+    return NNACL_INPUT_TENSOR_ERROR;
+  }
+  // multiples.resize(data_num);
+  multiples_size = data_num;
+  // memcpy(multiples.data(), inputs_[1]->data_c(), inputs_[1]->Size());
+  int *input1_data = inputs[1]->data_;
+  if (input1_data == NULL) {
+    return NNACL_INFER_INVALID;
+  }
+  for (size_t i = 0; i < data_num; i++) {
+    param->multiples_[i] = input1_data[i];
+  }
+
 #ifdef SUPPORT_TRAIN
   const size_t in_dims = input->shape_size_;
   const size_t delta_dims = in_dims - multiples_size;
@@ -74,12 +72,13 @@ int TileInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **o
   int *dims = param->dims_;
   size_t dims_size = param->dims_size_;
   // if (inputs_size() == 2 && dims.empty()) {
-  if (inputs_size == 2 && dims_size == 0) {
+  if (dims_size == 0) {
     // for (int dim = 0; dim < inputs_[1]->ElementsNum(); ++dim) {
     for (int dim = 0; dim < GetElementNum(inputs[1]); ++dim) {
       // dims.push_back(dim);
       ShapePush(dims, &dims_size, dim);
     }
+    param->dims_size_ = dims_size;
   }
   if (multiples_size != dims_size) {
     return NNACL_ERR;
@@ -88,10 +87,10 @@ int TileInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **o
     ShapePush(out_shape, &out_shape_size, input->shape_[i]);
   }
   for (size_t i = 0; i < dims_size; ++i) {
-    if (multiples[i] > INT_MAX / input->shape_[dims[i]]) {
+    if (param->multiples_[i] > INT_MAX / input->shape_[dims[i]]) {
       return NNACL_ERR;
     }
-    out_shape[dims[i]] = input->shape_[dims[i]] * (multiples[i]);
+    out_shape[dims[i]] = input->shape_[dims[i]] * (param->multiples_[i]);
   }
 #endif
   SetShapeArray(output, out_shape, out_shape_size);

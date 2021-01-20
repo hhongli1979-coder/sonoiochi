@@ -35,6 +35,7 @@ OpParameter *PopulateTileParameter(const void *prim) {
       tile_param->dims_[i] = static_cast<int>(dims->Get(i));
     }
   }
+  tile_param->dims_size_ = dims->size();
   return reinterpret_cast<OpParameter *>(tile_param);
 }
 
