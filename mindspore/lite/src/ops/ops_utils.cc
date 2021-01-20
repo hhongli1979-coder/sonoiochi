@@ -144,10 +144,10 @@ schema::PrimitiveT *ConcatPrimitiveCreator(const AnfNodePtr &node) {
   auto ms_primc = GetValueNode<std::shared_ptr<Concat>>(node);
   return ms_primc != nullptr ? ops::MSOp2SchemaOp(ms_primc.get()) : nullptr;
 }
-schema::PrimitiveT *ConstantPrimitiveCreator(const AnfNodePtr &node) {
-  auto ms_primc = GetValueNode<std::shared_ptr<Constant>>(node);
-  return ms_primc != nullptr ? ops::MSOp2SchemaOp(ms_primc.get()) : nullptr;
-}
+// schema::PrimitiveT *ConstantPrimitiveCreator(const AnfNodePtr &node) {
+//   auto ms_primc = GetValueNode<std::shared_ptr<Constant>>(node);
+//   return ms_primc != nullptr ? ops::MSOp2SchemaOp(ms_primc.get()) : nullptr;
+// }
 schema::PrimitiveT *ConstantOfShapePrimitiveCreator(const AnfNodePtr &node) {
   auto ms_primc = GetValueNode<std::shared_ptr<ConstantOfShape>>(node);
   return ms_primc != nullptr ? ops::MSOp2SchemaOp(ms_primc.get()) : nullptr;
@@ -701,7 +701,7 @@ RegistryMSOps g_Conv2DFusionPrimitiveCreatorRegistry("Conv2DFusion", Conv2DFusio
 RegistryMSOps g_Conv2dTransposePrimitiveCreatorRegistry("Conv2dTranspose", Conv2dTransposeFusionPrimitiveCreator);
 RegistryMSOps g_Conv2dTransposeFusionPrimitiveCreatorRegistry("Conv2dTransposeFusion",
                                                               Conv2dTransposeFusionPrimitiveCreator);
-RegistryMSOps g_ConstantPrimitiveCreatorRegistry("Constant", ConstantPrimitiveCreator);
+// RegistryMSOps g_ConstantPrimitiveCreatorRegistry("Constant", ConstantPrimitiveCreator);
 RegistryMSOps g_ConstantOfShapePrimitiveCreatorRegistry("ConstantOfShape", ConstantOfShapePrimitiveCreator);
 RegistryMSOps g_CosPrimitiveCreatorRegistry("Cos", CosPrimitiveCreator);
 RegistryMSOps g_CropPrimitiveCreatorRegistry("Crop", CropPrimitiveCreator);
