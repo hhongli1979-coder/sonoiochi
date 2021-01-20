@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2019 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,42 +14,45 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_OPENCL_KERNEL_BIASADD_H_
-#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_OPENCL_KERNEL_BIASADD_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_OPENCL_KERNEL_SPLIT_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_OPENCL_KERNEL_SPLIT_H_
 
 #include <vector>
-#include <string>
-
-#include "src/tensor.h"
 #include "src/runtime/kernel/opencl/opencl_kernel.h"
-#include "schema/model_generated.h"
+#include "nnacl/split_parameter.h"
 
 namespace mindspore::kernel {
 
-class BiasAddOpenCLKernel : public OpenCLKernel {
+class SplitOpenCLKernel : public OpenCLKernel {
  public:
-  BiasAddOpenCLKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
-                      const std::vector<lite::Tensor *> &outputs)
-      : OpenCLKernel(parameter, inputs, outputs) {}
-  ~BiasAddOpenCLKernel() override = default;
+  using OpenCLKernel::OpenCLKernel;
+
+  ~SplitOpenCLKernel() override = default;
 
   int Prepare() override;
 
   int CheckSpecs() override;
   void SetConstArgs() override;
   void SetGlobalLocal() override;
-  int InitWeights() override;
   int Run() override;
 
  private:
-  void *BiasAdd_{nullptr};
-  int in_size_{};
-  int out_size_{};
-  size_t fp_size{};
-  cl_int4 input_shape_{};
-  bool enable_fp16_{};
+  void AlignSplitSizes(SplitParameter *param, const std::vector<int> &in_shape);
+  int RunAxis0();
+
+ private:
+  cl_int4 in_shape_{};
+  cl_int4 out_shape_ = {};
+  bool Align_{true};
+  bool enable_fp16_{false};
+  size_t num_split_ = 1;
+  int *split_sizes_{nullptr};
+  int split_dim_ = 0;
+  cl_int stride_w{1};
+  uint32_t OH = {1};
+  uint32_t OW = {1};
+  uint32_t OC = {1};
 };
 
 }  // namespace mindspore::kernel
-
-#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_OPENCL_KERNEL_BIASADD_H_
+#endif
