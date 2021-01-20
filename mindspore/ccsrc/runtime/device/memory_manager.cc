@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,6 +18,7 @@
 #include <string>
 #include "backend/session/anf_runtime_algorithm.h"
 #include "utils/ms_context.h"
+#include "debug/rdr/running_data_recorder.h"
 using mindspore::memreuse::BestFitMemReuse;
 using mindspore::memreuse::MemReuseUtilPtr;
 namespace mindspore {
@@ -53,7 +54,11 @@ void MemoryManager::MallocSomasDynamicMem(const session::KernelGraph *graph) {
   SomasPtr somas_reuse_util_ptr = std::make_shared<somas::Somas>();
   MS_EXCEPTION_IF_NULL(somas_reuse_util_ptr);
   somas_reuse_util_ptr_ = somas_reuse_util_ptr;
-
+#ifdef ENABLE_DUMP_IR
+  SubModuleId module = SubModuleId::SM_SESSION;
+  std::string tag = "somas_dynamic_mem";
+  mindspore::RDR::RecordSomasInfo(module, tag, somas_reuse_util_ptr, graph->graph_id());
+#endif
   if (!(somas_reuse_util_ptr->Allocate(graph))) {
     MS_LOG(EXCEPTION) << "Somas Allocate Failed.";
   }
