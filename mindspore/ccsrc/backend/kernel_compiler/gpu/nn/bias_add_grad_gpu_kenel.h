@@ -66,10 +66,9 @@ class BiasAddGradGpuKernel : public GpuKernel {
                                  cudaMemcpyAsync(db_addr, dy_addr, output_size_list_[0], cudaMemcpyDeviceToDevice,
                                                  reinterpret_cast<cudaStream_t>(stream_ptr)),
                                  "cudaMemcpyAsync failed.");
-      std::cout << "same_dims_: " << std::endl;
     } else {
       if(use_cudnn_) {  //shared memory not satisfied or num_dim > 4
-        std::cout << "use_cudnn_: " << std::endl;
+        MS_LOG(INFO) << "Do bias_add_grad with cudnnReduceTensor";
         T *indices_addr = GetDeviceAddress<T>(workspace, 0);
         T *workspace_addr = GetDeviceAddress<T>(workspace, 1);
         const float alpha = 1;
