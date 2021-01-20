@@ -26,7 +26,7 @@ from mindspore.nn.loss.loss import _Loss
 
 from src.data_loader import create_dataset
 from src.unet import UNet
-from src.config import cfg_unet
+from src.config import cfg_unet_ascend, cfg_unet_gpu
 
 from scipy.special import softmax
 
@@ -124,6 +124,7 @@ if __name__ == '__main__':
     if args.device_target == "Ascend":
         device_id = int(os.getenv('DEVICE_ID'))
         ontext.set_context(device_id=device_id)
+    cfg_unet = cfg_unet_ascend if args.device_target == 'Ascend' else cfg_unet_gpu
     test_net(data_dir=args.data_url,
              ckpt_path=args.ckpt_path,
              cross_valid_ind=cfg_unet['cross_valid_ind'],
