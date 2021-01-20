@@ -101,7 +101,8 @@ class BiasAddGradGpuKernel : public GpuKernel {
     if (num_dims_ > 4) {
       use_cudnn_ = true;
     }
-    std::string format = GetAttr<std::string>(kernel_node, "data_format");
+
+    std::string format = GetAttr<std::string>(kernel_node, "format");
     string::size_type pos = format.find("C");
     if (pos == std::string::npos || pos >= num_dims_) {
       MS_LOG(EXCEPTION) << "format '" << format << "' invalid";
