@@ -482,7 +482,7 @@ AnfNodePtr EliminateUpdateStateBetweenAssignMakeTuple(const CNodePtr &update_sta
     auto para2 = a2_cnode->input(kInputIndex);
     auto value2 = a2_cnode->input(kAttachIndex);
     auto u2 = a2_cnode->input(kAssignMonadInputIndex);
-    if (u2->isa<ValueNode>()) {
+    if (!IsPrimitiveCNode(u2, prim::kPrimUpdateState)) {
       return nullptr;
     }
     auto para3 = a3_cnode->input(kInputIndex);
