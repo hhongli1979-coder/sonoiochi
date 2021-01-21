@@ -117,6 +117,10 @@ table BatchNorm {
     is_training: bool;
 }
 
+table BatchNormGrad {
+    epsilon: float;
+}
+
 table BatchToSpace {
     block_size: [long];
     crops: Vec2D;
@@ -140,10 +144,6 @@ table BinaryCrossEntropyGrad {
 }
 
 table BiasGrad {
-}
-
-table BNGrad {
-    eps: float;
 }
 
 table BroadcastTo {

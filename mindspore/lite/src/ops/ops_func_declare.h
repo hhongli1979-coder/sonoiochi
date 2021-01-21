@@ -181,8 +181,8 @@
 #include "ops/grad/activation_grad.h"
 #include "ops/grad/add_grad.h"
 #include "ops/grad/bias_grad.h"
+#include "ops/grad/batch_norm_grad.h"
 #include "ops/grad/binary_cross_entropy_grad.h"
-#include "ops/grad/bn_grad.h"
 #include "ops/grad/de_conv2d_grad_filter.h"
 #include "ops/grad/div_grad.h"
 #include "ops/grad/dropout_grad.h"
@@ -258,13 +258,13 @@ FUNC_MSOP2SCHEMAOP_DECLARE(Atan);
 FUNC_MSOP2SCHEMAOP_DECLARE(AudioSpectrogram);
 FUNC_MSOP2SCHEMAOP_DECLARE(AvgPoolFusion);
 FUNC_MSOP2SCHEMAOP_DECLARE(BatchNorm);
+FUNC_MSOP2SCHEMAOP_DECLARE(BatchNormGrad);
 FUNC_MSOP2SCHEMAOP_DECLARE(BatchToSpace);
 FUNC_MSOP2SCHEMAOP_DECLARE(BatchToSpaceND);
 FUNC_MSOP2SCHEMAOP_DECLARE(BiasAdd);
 FUNC_MSOP2SCHEMAOP_DECLARE(BiasGrad);
 FUNC_MSOP2SCHEMAOP_DECLARE(BinaryCrossEntropy);
 FUNC_MSOP2SCHEMAOP_DECLARE(BinaryCrossEntropyGrad);
-FUNC_MSOP2SCHEMAOP_DECLARE(BNGrad);
 FUNC_MSOP2SCHEMAOP_DECLARE(BroadcastTo);
 FUNC_MSOP2SCHEMAOP_DECLARE(Cast);
 FUNC_MSOP2SCHEMAOP_DECLARE(Ceil);

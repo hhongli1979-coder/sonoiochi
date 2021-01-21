@@ -363,9 +363,9 @@ OpParameter *PopulateBNGradParameter(const void *prim) {
     return nullptr;
   }
   auto primitive = static_cast<const schema::Primitive *>(prim);
-  auto value = primitive->value_as_BNGrad();
+  auto value = primitive->value_as_BatchNormGrad();
   bnGrad_param->op_parameter_.type_ = primitive->value_type();
-  bnGrad_param->epsilon_ = value->eps();
+  bnGrad_param->epsilon_ = value->epsilon();
   return reinterpret_cast<OpParameter *>(bnGrad_param);
 }
 
@@ -448,7 +448,8 @@ void PopulateTrainParameters() {
   lite::Registry PowerGradParameterRegistry(schema::PrimitiveType_PowerGrad, PopulatePowerGradParameter,
                                             lite::SCHEMA_CUR);
   lite::Registry SgdParameterRegistry(schema::PrimitiveType_SGD, PopulateSgdParameter, lite::SCHEMA_CUR);
-  lite::Registry BNGradParameterRegistry(schema::PrimitiveType_BNGrad, PopulateBNGradParameter, lite::SCHEMA_CUR);
+  lite::Registry BNGradParameterRegistry(schema::PrimitiveType_BatchNormGrad, PopulateBNGradParameter,
+                                         lite::SCHEMA_CUR);
   lite::Registry AdamParameterRegistry(schema::PrimitiveType_Adam, PopulateAdamParameter, lite::SCHEMA_CUR);
   lite::Registry AssignParameterRegistry(schema::PrimitiveType_Assign, DefaultPopulateParameter, lite::SCHEMA_CUR);
   lite::Registry AssignAddParameterRegistry(schema::PrimitiveType_AssignAdd, DefaultPopulateParameter,

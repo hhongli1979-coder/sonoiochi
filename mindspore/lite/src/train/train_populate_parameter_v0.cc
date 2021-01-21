@@ -526,7 +526,7 @@ OpParameter *PopulateBNGradParameter(const void *primitive) {
     MS_LOG(ERROR) << "malloc BNGradParameter failed.";
     return nullptr;
   }
-  bnGrad_param->op_parameter_.type_ = schema::PrimitiveType_BNGrad;
+  bnGrad_param->op_parameter_.type_ = schema::PrimitiveType_BatchNormGrad;
   auto bNGrad_prim = prim->value_as_BNGrad();
 
   bnGrad_param->epsilon_ = bNGrad_prim->eps();

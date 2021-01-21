@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,7 +16,6 @@
 #include "src/runtime/infer_manager.h"
 #include "src/common/tensor_util.h"
 #include "schema/model_generated.h"
-
 #include "nnacl/infer/common_infer.h"
 #include "nnacl/infer/adam_infer.h"
 #include "nnacl/infer/addn_infer.h"
@@ -279,13 +278,6 @@ static RegistryInferShape g_CustomPredictInferShape(mindspore::schema::Primitive
 static RegistryInferShape g_Conv2dInferShape(mindspore::schema::PrimitiveType_Conv2DFusion, Conv2dInferShape);
 static RegistryInferShape g_Deconv2dInferShape(mindspore::schema::PrimitiveType_Conv2dTransposeFusion,
                                                Deconv2dInferShape);
-// static RegistryInferShape g_DedepthwiseConv2dInferShape(mindspore::schema::PrimitiveType_DeDepthwiseConv2D,
-//                                                        DeDepthwiseConv2DInferShape);
-// static RegistryInferShape g_DepthwiseConv2dInferShape(mindspore::schema::PrimitiveType_DepthwiseConv2D,
-//                                                      DepthwiseConv2dInferShape);
-
-// static RegistryInferShape g_ArithmeticInferShape(mindspore::schema::PrimitiveType_Arithmetic,
-// ArithmeticInferShape);
 static RegistryInferShape g_SquaredDifferenceInferShape(mindspore::schema::PrimitiveType_SquaredDifference,
                                                         ArithmeticInferShape);
 static RegistryInferShape g_AddInferShape(mindspore::schema::PrimitiveType_AddFusion, ArithmeticInferShape);
@@ -319,7 +311,7 @@ static RegistryInferShape g_StackInferShape(mindspore::schema::PrimitiveType_Sta
 // ArithmeticGradInferShape);
 
 static RegistryInferShape g_AssignInferShape(mindspore::schema::PrimitiveType_Assign, AssignInferShape);
-static RegistryInferShape g_BnGradInferShape(mindspore::schema::PrimitiveType_BNGrad, BnGradInferShape);
+static RegistryInferShape g_BnGradInferShape(mindspore::schema::PrimitiveType_BatchNormGrad, BnGradInferShape);
 static RegistryInferShape g_SplitInferShape(mindspore::schema::PrimitiveType_Split, SplitInferShape);
 static RegistryInferShape g_HashtableLookupInferShape(mindspore::schema::PrimitiveType_HashtableLookup,
                                                       HashtableLoopupInferShape);
@@ -383,15 +375,12 @@ static RegistryInferShape g_UnstackInferShape(mindspore::schema::PrimitiveType_U
 static RegistryInferShape g_AudioSpectrogramInferShape(mindspore::schema::PrimitiveType_AudioSpectrogram,
                                                        AudioSpectrogramInferShape);
 
-// static RegistryInferShape g_CommonInferShape(mindspore::schema::PrimitiveType_Common,CommonInferShape);
 // note: no arithmetic_self
 static RegistryInferShape g_BinaryCrossEntropyGradInferShape(mindspore::schema::PrimitiveType_BinaryCrossEntropyGrad,
                                                              CommonInferShape);
 static RegistryInferShape g_ReverseSequenceInferShape(mindspore::schema::PrimitiveType_ReverseSequence,
                                                       CommonInferShape);
 static RegistryInferShape g_ZerosLikeInferShape(mindspore::schema::PrimitiveType_ZerosLike, CommonInferShape);
-
-// src/ops op with no infershape, follow primitiveC
 
 static RegistryInferShape g_AbsInferShape(mindspore::schema::PrimitiveType_Abs, CommonInferShape);
 static RegistryInferShape g_ActivationGradInferShape(mindspore::schema::PrimitiveType_ActivationGrad, CommonInferShape);
@@ -436,9 +425,6 @@ static RegistryInferShape g_LshProjectionInferShape(mindspore::schema::Primitive
 static RegistryInferShape g_SoftmaxCrossEntropyInferShape(
   mindspore::schema::PrimitiveType_SoftmaxCrossEntropyWithLogits, SoftmaxCrossEntropyInferShape);
 static RegistryInferShape g_LogInferShape(mindspore::schema::PrimitiveType_Log, CommonInferShape);
-
-// static RegistryInferShape g_ArithmeticCompareInferShape(mindspore::schema::PrimitiveType_ArithmeticCompare,
-// ArithmeticCompareInferShape);
 static RegistryInferShape g_LessInferShape(mindspore::schema::PrimitiveType_Less, ArithmeticCompareInferShape);
 static RegistryInferShape g_EqualInferShape(mindspore::schema::PrimitiveType_Equal, ArithmeticCompareInferShape);
 static RegistryInferShape g_LessEqualInferShape(mindspore::schema::PrimitiveType_LessEqual,

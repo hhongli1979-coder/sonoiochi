@@ -42,7 +42,7 @@ union PrimitiveType {
     BinaryCrossEntropy,
     BinaryCrossEntropyGrad,
     BiasGrad,
-    BNGrad,
+    BatchNormGrad,
     BroadcastTo,
     Cast,
     Ceil,
