@@ -116,7 +116,7 @@ bool IsPriorDependSatisfied(const AnfNodePtr &gk_node, const AnfNodePtr &par_use
 }
 
 void AddControlDepend(const FuncGraphPtr &func_graph, const AnfNodePtr &gk_node, const AnfNodePtr &par_user_node,
-                      const AnfNodePtr &par, const FuncGraphManagerPtr &mng) {
+                      const FuncGraphManagerPtr &mng) {
   AnfNodePtrList cd_inputs = {NewValueNode(prim::kPrimControlDepend), gk_node, par_user_node};
   auto cd_node = func_graph->NewCNode(cd_inputs);
   func_graph->AddNode(cd_node);
@@ -212,7 +212,7 @@ void UpdateUsersOfGraphKernel(const FuncGraphPtr &func_graph, const AnfNodePtr &
       if (index == removed_index) {
         const auto &getitem_users = mng->node_users()[user.first];
         for (auto getitem_user : getitem_users) {
-          AddControlDepend(func_graph, cnode, getitem_user.first, assign_to, mng);
+          AddControlDepend(func_graph, cnode, getitem_user.first, mng);
         }
         mng->Replace(user.first, assign_to);
       }
@@ -223,12 +223,19 @@ void UpdateUsersOfGraphKernel(const FuncGraphPtr &func_graph, const AnfNodePtr &
 
   // The removed output has data user, and left multiple outputs after remove
   if (has_data_user && max_index > 1) {
+    AnfNodePtr unremove_getitem;
+    for (auto user : users) {
+      if (GetitemIndex(user.first) != removed_index) {
+        unremove_getitem = user.first;
+        break;
+      }
+    }
     for (auto user : users) {
       auto index = GetitemIndex(user.first);
       if (index == removed_index) {
         for (auto getitem_user : mng->node_users()[user.first]) {
           if (IsPriorDependSatisfied(cnode, getitem_user.first, user.first, mng)) continue;
-          AddControlDepend(func_graph, cnode, getitem_user.first, assign_to, mng);
+          AddControlDepend(func_graph, unremove_getitem, getitem_user.first, mng);
         }
         mng->Replace(user.first, assign_to);
       }
