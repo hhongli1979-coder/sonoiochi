@@ -194,43 +194,6 @@ FuncGraphPtr AnfTransform::TransformSingleFuncGraph(const FuncGraphPtr &old_grap
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_NULL_PTR);
     return nullptr;
   }
-  // quant
-  if (config->quantType == schema::QuantType_PostTraining) {
-    if (!quant::WeightQuantizer::IsPosNum(config->bitNum)) {
-      MS_LOG(ERROR) << "bitNum must be valid pos num.";
-      ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
-      return nullptr;
-    }
-    this->mQuantizer =
-      std::make_unique<quant::PostTrainingQuantizer>(new_graph, config->configFile, std::stoi(config->bitNum));
-    if (mQuantizer == nullptr) {
-      MS_LOG(ERROR) << "New PostTrainingQuantizer failed";
-      ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_MEMORY_FAILED);
-      return nullptr;
-    }
-  } else if (config->quantType == schema::QuantType_WeightQuant) {
-    if (quant::WeightQuantizer::WeightQuantInputCheck(config) != RET_OK) {
-      MS_LOG(ERROR) << "weight quant input param error";
-      ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
-      return nullptr;
-    }
-    this->mQuantizer = std::make_unique<quant::WeightQuantizer>(new_graph, config->configFile, config->quantWeightSize,
-                                                                config->quantWeightChannel, config->bitNum);
-    if (mQuantizer == nullptr) {
-      MS_LOG(ERROR) << "New WeightQuantizer failed";
-      ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_MEMORY_FAILED);
-      return nullptr;
-    }
-  }
-  if (mQuantizer != nullptr) {
-    mQuantizer->flags = *config;
-    auto status = mQuantizer->DoQuantize(new_graph);
-    if (status != RET_OK) {
-      MS_LOG(ERROR) << "Quant failed " << status;
-      ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
-      return nullptr;
-    }
-  }
   return new_graph;
 }
 
@@ -272,5 +235,45 @@ FuncGraphPtr AnfTransform::Transform(const FuncGraphPtr &main_graph, const conve
   }
 
   return new_main_graph;
+}
+
+FuncGraphPtr AnfTransform::PostQuant(const FuncGraphPtr &new_graph, const converter::Flags *config) {
+  // quant
+  if (config->quantType == schema::QuantType_PostTraining) {
+    if (!quant::WeightQuantizer::IsPosNum(config->bitNum)) {
+      MS_LOG(ERROR) << "bitNum must be valid pos num.";
+      ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
+      return nullptr;
+    }
+    this->mQuantizer =
+      std::make_unique<quant::PostTrainingQuantizer>(new_graph, config->configFile, std::stoi(config->bitNum));
+    if (mQuantizer == nullptr) {
+      MS_LOG(ERROR) << "New PostTrainingQuantizer failed";
+      ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_MEMORY_FAILED);
+      return nullptr;
+    }
+  } else if (config->quantType == schema::QuantType_WeightQuant) {
+    if (quant::WeightQuantizer::WeightQuantInputCheck(config) != RET_OK) {
+      MS_LOG(ERROR) << "weight quant input param error";
+      ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
+      return nullptr;
+    }
+    this->mQuantizer = std::make_unique<quant::WeightQuantizer>(new_graph, config->configFile, config->quantWeightSize,
+                                                                config->quantWeightChannel, config->bitNum);
+    if (mQuantizer == nullptr) {
+      MS_LOG(ERROR) << "New WeightQuantizer failed";
+      ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_MEMORY_FAILED);
+      return nullptr;
+    }
+  }
+  if (mQuantizer != nullptr) {
+    mQuantizer->flags = *config;
+    auto status = mQuantizer->DoQuantize(new_graph);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "Quant failed " << status;
+      ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
+      return nullptr;
+    }
+  }
 }
 }  // namespace mindspore::lite

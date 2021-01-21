@@ -87,6 +87,12 @@ MetaGraphT *Converter::Convert(const converter::Flags *flag) {
     return nullptr;
   }
 
+  graph = anfTransform->PostQuant(graph, flag);
+  if (graph == nullptr) {
+    MS_LOG(ERROR) << "do post quantization error";
+    return nullptr;
+  }
+
   // anf -- fb
   auto meta_graph = Export(graph);
   if (meta_graph == nullptr) {
