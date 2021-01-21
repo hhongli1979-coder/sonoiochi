@@ -51,7 +51,7 @@ int ConvolutionGradFilterCPUKernel::ReSize() {
   conv_param->output_h_ = dy_tensor->shape()[kNHWC_H];
   conv_param->output_w_ = dy_tensor->shape()[kNHWC_W];
 
-  ws_size_ = chunk_ * conv_param->kernel_h_ * conv_param->kernel_w_ * conv_param->input_channel_ / conv_param->group_;
+  ws_size_ = chunk_ * conv_param->kernel_h_ * conv_param->kernel_w_ * conv_param->input_channel_;// / conv_param->group_;
 
   int n = conv_param->kernel_h_ * conv_param->kernel_w_ * conv_param->input_channel_ / conv_param->group_;
   int k = conv_param->output_channel_ / conv_param->group_;
@@ -65,6 +65,10 @@ int ConvolutionGradFilterCPUKernel::ReSize() {
                    (conv_param->stride_w_ == 1) && (conv_param->group_ == 1)
                  ? false
                  : true;
+  do_dw_ = (conv_param->output_channel_ == conv_param->group_) &&
+           (conv_param->input_channel_ == conv_param->output_channel_)
+            ? true
+            : false;
 
   return RET_OK;
 }
@@ -106,7 +110,25 @@ int ConvolutionGradFilterCPUKernel::Execute(int task_id) {
   int start = stride * task_id;
   int end = start + count;
 
-  if (do_img2col_) {
+  if (do_dw_) {
+    const int kernel_spatial = k_h * k_w;
+    for (int i = start ; i < end; ++i) {
+      for (int ci = 0; ci < m; ci += chunk_) {
+        int real_chunk = MSMIN(m - ci, chunk_);
+        float *mat_b = workspace_temp + task_id * ws_size_;
+        float *im = x_addr + (i * in_ch * in_h * in_w);  //  + j * (in_ch / groups);
+        RollingIm2ColPackDwUnitFp32(im, conv_param, mat_b, real_chunk, ci);
+        for (int j = 0; j < groups; ++j) {
+          float *mat_a = dy_addr + (i * groups) * m * k + j * (out_ch / groups) + ci * out_ch;
+          float *mat_c = dw_addr + j * nweights / groups;
+          GemmMatmul(1, 0, k, n, real_chunk, 1, mat_a, out_ch, mat_b + (j * kernel_spatial),
+                     n * groups, 0, mat_tmp, n, mat_workspace);
+          std::unique_lock<std::mutex> merge_lock(lock_);
+          AddMatrix(mat_tmp, mat_c, 1, k, n, n);
+        }
+      }
+    }
+  } else if (do_img2col_) {
     for (int i = start ; i < end; ++i) {
       for (int ci = 0; ci < m; ci += chunk_) {
         for (int j = 0; j < groups; ++j) {
