@@ -130,6 +130,10 @@ bool DependFormater::Run(const FuncGraphPtr &func_graph) {
       continue;
     }
 
+    if (HasAbstractMonad(node->cast<CNodePtr>()->input(kDependAttachNodeIndex))) {
+      continue;
+    }
+
     old_depends.push_back(node);
     free_nodes.push_back(node->cast<CNodePtr>()->input(kDependAttachNodeIndex));
   }
