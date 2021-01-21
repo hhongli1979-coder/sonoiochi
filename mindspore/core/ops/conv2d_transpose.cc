@@ -78,7 +78,7 @@ void Conv2dTranspose::set_out_channel(int64_t out_channel) {
 void Conv2dTranspose::set_kernel_size(const std::vector<int64_t> &kernel_size) {
   CheckAndConvertUtils::CheckInteger(kKernelSize, kernel_size.size(), kEqual, 2, name());
   for (int64_t item : kernel_size) {
-    CheckAndConvertUtils::CheckInteger(kKernelSize, item, kGreaterThan, 1, name());
+    CheckAndConvertUtils::CheckInteger(kKernelSize, item, kGreaterEqual, 1, name());
   }
   AddAttr(kKernelSize, MakeValue(kernel_size));
 }
