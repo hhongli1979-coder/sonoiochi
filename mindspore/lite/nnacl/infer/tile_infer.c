@@ -43,9 +43,7 @@ int TileInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **o
   if (data_num > (int)(input->shape_size_)) {
     return NNACL_INPUT_TENSOR_ERROR;
   }
-  // multiples.resize(data_num);
   multiples_size = data_num;
-  // memcpy(multiples.data(), inputs_[1]->data_c(), inputs_[1]->Size());
   int *input1_data = inputs[1]->data_;
   if (input1_data == NULL) {
     return NNACL_INFER_INVALID;
@@ -68,14 +66,11 @@ int TileInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **o
     ShapePush(out_shape, &out_shape_size, tmp);
   }
 #else
-  // std::vector<int> dims = GetDims();
   int *dims = param->dims_;
   size_t dims_size = param->dims_size_;
   // if (inputs_size() == 2 && dims.empty()) {
   if (dims_size == 0) {
-    // for (int dim = 0; dim < inputs_[1]->ElementsNum(); ++dim) {
     for (int dim = 0; dim < GetElementNum(inputs[1]); ++dim) {
-      // dims.push_back(dim);
       ShapePush(dims, &dims_size, dim);
     }
     param->dims_size_ = dims_size;
@@ -92,8 +87,20 @@ int TileInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **o
     }
     out_shape[dims[i]] = input->shape_[dims[i]] * (param->multiples_[i]);
   }
+  // change caffe param format to tflite
+  if (param->dims_size_ != 0) {
+    int multiples_size_tmp[5] = {0};
+    for (size_t i = 0; i < out_shape_size; i++) {
+      multiples_size_tmp[i] = 1;
+    }
+    for (size_t i = 0; i < param->dims_size_; i++) {
+      multiples_size_tmp[param->dims_[i]] = param->multiples_[i];
+    }
+    for (size_t i = 0; i < 5; i++) {
+      param->multiples_[i] = multiples_size_tmp[i];
+    }
+  }
 #endif
   SetShapeArray(output, out_shape, out_shape_size);
-
   return NNACL_OK;
 }
