@@ -45,10 +45,6 @@ class Adder : public PrimitiveC {
   void set_dilation(const std::vector<int64_t> &dilation);
   void set_group(const int64_t group);
   void set_format(const Format &format);
-  //  kernel_size(h, w)
-  //  stride(h, w)
-  //  pad_list(up, down, left, right)
-  //  dilate(h, w)
 
   int64_t get_in_channel() const;
   int64_t get_out_channel() const;
