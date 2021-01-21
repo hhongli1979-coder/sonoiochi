@@ -39,7 +39,8 @@ TEST_F(TestUnsortedSegmentSum, test_cops_unsortedsegmentsum) {
   MS_EXCEPTION_IF_NULL(tensor_x);
   MS_EXCEPTION_IF_NULL(segment_ids);
   MS_EXCEPTION_IF_NULL(num_segments);
-  auto abstract = unsortedsegmentsum->Infer({tensor_x->ToAbstract(), segment_ids->ToAbstract(), num_segments->ToAbstract()});
+  auto abstract =
+    unsortedsegmentsum->Infer({tensor_x->ToAbstract(), segment_ids->ToAbstract(), num_segments->ToAbstract()});
   MS_EXCEPTION_IF_NULL(abstract);
   EXPECT_EQ(abstract->isa<abstract::AbstractTensor>(), true);
   auto shape_ptr = abstract->BuildShape();
@@ -58,7 +59,6 @@ TEST_F(TestUnsortedSegmentSum, test_cops_unsortedsegmentsum) {
   EXPECT_EQ(data_type->type_id(), kNumberTypeFloat32);
   EXPECT_EQ(shape_vec.size(), 1);
   EXPECT_EQ(shape_vec[0], 4);
-
 }
 
 }  // namespace ops

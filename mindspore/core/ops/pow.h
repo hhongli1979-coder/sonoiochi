@@ -36,7 +36,7 @@ class Pow : public PrimitiveC {
   void Init();
 };
 AbstractBasePtr PowInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                           const std::vector<AbstractBasePtr> &input_args);
+                         const std::vector<AbstractBasePtr> &input_args);
 using PrimPowPtr = std::shared_ptr<Pow>;
 }  // namespace ops
 }  // namespace mindspore

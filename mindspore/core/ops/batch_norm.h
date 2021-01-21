@@ -35,7 +35,8 @@ class BatchNorm : public PrimitiveC {
   }
   ~BatchNorm() = default;
   MS_DECLARE_PARENT(BatchNorm, PrimitiveC);
-  void Init(const bool is_training = false, const float epsilon = 1e-5, const float momentun = 0.1, const Format &format = NCHW);
+  void Init(const bool is_training = false, const float epsilon = 1e-5, const float momentun = 0.1,
+            const Format &format = NCHW);
   void set_is_training(const bool is_training);
   void set_epsilon(const float epsilon);
   void set_format(const Format &format);

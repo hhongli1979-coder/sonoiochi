@@ -68,7 +68,6 @@ Format BatchNorm::get_format() const {
   return Format(GetValue<int64_t>(value_ptr));
 }
 
-
 AbstractBasePtr BatchNormInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                const std::vector<AbstractBasePtr> &input_args) {
   // Infer shape
