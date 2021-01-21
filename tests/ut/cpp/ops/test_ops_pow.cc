@@ -22,9 +22,9 @@
 #include "utils/tensor_construct_utils.h"
 namespace mindspore {
 namespace ops {
-class TestPower : public UT::Common {
+class TestPow : public UT::Common {
  public:
-  TestPower() {}
+  TestPow() {}
   void SetUp() {}
   void TearDown() {}
 };
@@ -36,16 +36,16 @@ TEST_F(TestPow, test_ops_pow) {
   auto tensor_y = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{1, 3, 4, 5});
   MS_EXCEPTION_IF_NULL(tensor_x);
   MS_EXCEPTION_IF_NULL(tensor_y);
-  auto power_abstract = pow->Infer({tensor_x->ToAbstract(), tensor_y->ToAbstract()});
-  MS_EXCEPTION_IF_NULL(power_abstract);
-  EXPECT_EQ(power_abstract->isa<abstract::AbstractTensor>(), true);
-  auto shape_ptr = power_abstract->BuildShape();
+  auto pow_abstract = pow->Infer({tensor_x->ToAbstract(), tensor_y->ToAbstract()});
+  MS_EXCEPTION_IF_NULL(pow_abstract);
+  EXPECT_EQ(pow_abstract->isa<abstract::AbstractTensor>(), true);
+  auto shape_ptr = pow_abstract->BuildShape();
   MS_EXCEPTION_IF_NULL(shape_ptr);
   EXPECT_EQ(shape_ptr->isa<abstract::Shape>(), true);
-  auto power_shape = shape_ptr->cast<abstract::ShapePtr>();
-  MS_EXCEPTION_IF_NULL(power_shape);
-  auto shape_vec = power_shape->shape();
-  auto type = power_abstract->BuildType();
+  auto pow_shape = shape_ptr->cast<abstract::ShapePtr>();
+  MS_EXCEPTION_IF_NULL(pow_shape);
+  auto shape_vec = pow_shape->shape();
+  auto type = pow_abstract->BuildType();
   MS_EXCEPTION_IF_NULL(type);
   EXPECT_EQ(type->isa<TensorType>(), true);
   auto tensor_type = type->cast<TensorTypePtr>();
