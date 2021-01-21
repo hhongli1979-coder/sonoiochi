@@ -508,8 +508,10 @@ class SideEffectControlFlowAssignDependTwoIfNet(Cell):
         return grad_out
 
 
-# The pointer[value_node] is null.
-@pytest.mark.skip(reason="not supported yet")
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_side_effect_grad_control_flow_assign_depend_of_two_if():
     net = SideEffectControlFlowAssignDependTwoIfNet()
     grad_ys = Tensor([18.0], ms.float32)
@@ -538,8 +540,10 @@ class SideEffectTwoAddnSwitchNet(Cell):
         return grad_out
 
 
-# out1[0][0]: 0 , out2[0][0]: 54
-@pytest.mark.skip(reason="not supported yet")
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_side_effect_grad_two_addn_switch():
     net = SideEffectTwoAddnSwitchNet()
     grad_ys = Tensor([18.0], ms.float32)
@@ -575,8 +579,10 @@ class SideEffectGradIfNet(Cell):
         return grad_out
 
 
-# out1: 0, out2: 18
-@pytest.mark.skip(reason="not supported yet")
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_side_effect_grad_if():
     context.set_context(mode=context.GRAPH_MODE)
     net = SideEffectGradIfNet()
