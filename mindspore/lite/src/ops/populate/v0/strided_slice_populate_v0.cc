@@ -34,26 +34,32 @@ OpParameter *PopulateStridedSliceParameterV0(const void *prim) {
   strided_slice_param->op_parameter_.type_ = schema::PrimitiveType_StridedSlice;
 
   auto begin = strided_slice_prim->begin();
-  if (((size_t)begin->size()) > std::numeric_limits<size_t>::max() / sizeof(int)) {
-    MS_LOG(ERROR) << "The value of begin.size() is too big";
-    free(strided_slice_param);
-    return nullptr;
+  if (begin != nullptr) {
+    if (((size_t)begin->size()) > std::numeric_limits<size_t>::max() / sizeof(int)) {
+      MS_LOG(ERROR) << "The value of begin.size() is too big";
+      free(strided_slice_param);
+      return nullptr;
+    }
+    memcpy(strided_slice_param->begins_, (begin->data()), begin->size() * sizeof(int));
   }
-  memcpy(strided_slice_param->begins_, (begin->data()), begin->size() * sizeof(int));
   auto end = strided_slice_prim->end();
-  if (((size_t)end->size()) > std::numeric_limits<size_t>::max() / sizeof(int)) {
-    MS_LOG(ERROR) << "The value of end.size() is too big";
-    free(strided_slice_param);
-    return nullptr;
+  if (end != nullptr) {
+    if (((size_t)end->size()) > std::numeric_limits<size_t>::max() / sizeof(int)) {
+      MS_LOG(ERROR) << "The value of end.size() is too big";
+      free(strided_slice_param);
+      return nullptr;
+    }
+    memcpy(strided_slice_param->ends_, (end->data()), end->size() * sizeof(int));
   }
-  memcpy(strided_slice_param->ends_, (end->data()), end->size() * sizeof(int));
   auto stride = strided_slice_prim->stride();
-  if (((size_t)stride->size()) > std::numeric_limits<size_t>::max() / sizeof(int)) {
-    MS_LOG(ERROR) << "The value of stride.size() is too big";
-    free(strided_slice_param);
-    return nullptr;
+  if (stride != nullptr) {
+    if (((size_t)stride->size()) > std::numeric_limits<size_t>::max() / sizeof(int)) {
+      MS_LOG(ERROR) << "The value of stride.size() is too big";
+      free(strided_slice_param);
+      return nullptr;
+    }
+    memcpy(strided_slice_param->strides_, (stride->data()), stride->size() * sizeof(int));
   }
-  memcpy(strided_slice_param->strides_, (stride->data()), stride->size() * sizeof(int));
   strided_slice_param->begins_mask_ = strided_slice_prim->beginMask();
   strided_slice_param->ends_mask_ = strided_slice_prim->endMask();
   strided_slice_param->ellipsisMask_ = strided_slice_prim->ellipsisMask();
