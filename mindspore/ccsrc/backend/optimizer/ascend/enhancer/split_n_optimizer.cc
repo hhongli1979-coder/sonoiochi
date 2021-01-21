@@ -130,7 +130,7 @@ bool OutputCheck(const FuncGraphPtr &func_graph, const AnfNodePtr &node) {
       MS_LOG(INFO) << "Split has control edge, can not optimizer.";
       return false;
     }
-    if (AnfAlgo::GetProcessor(item) != 0) {
+    if (AnfAlgo::IsRealKernel(item) && (AnfAlgo::GetProcessor(item) != 0)) {
       MS_LOG(INFO) << "Next node is not a AICore node, can not optimizer.";
       return false;
     }
