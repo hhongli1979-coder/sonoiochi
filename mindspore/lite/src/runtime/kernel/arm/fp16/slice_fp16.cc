@@ -31,6 +31,11 @@ int SliceFp16CPUKernel::SliceParallelRun(int thread_id) {
 }
 
 int SliceFp16CPUKernel::Run() {
+  auto ret = Prepare();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Prepare fail!ret: " << ret;
+    return ret;
+  }
   input_fp16_ = ConvertInputFp32toFp16(in_tensors_.at(0), context_);
   output_fp16_ = MallocOutputFp16(out_tensors_.at(0), context_);
   if (input_fp16_ == nullptr || output_fp16_ == nullptr) {
@@ -40,11 +45,12 @@ int SliceFp16CPUKernel::Run() {
   }
   if (param_->size_[1] < op_parameter_->thread_num_) {
     DoSliceFp16NoParallel(input_fp16_, output_fp16_, param_);
-    return RET_OK;
-  }
-  auto ret = ParallelLaunch(this->context_->thread_pool_, SliceLaunch, this, op_parameter_->thread_num_);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "slice launch fail!ret: " << ret;
+
+  } else { 
+    ret = ParallelLaunch(this->context_->thread_pool_, SliceLaunch, this, op_parameter_->thread_num_);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "slice launch fail!ret: " << ret;
+    }
   }
   if (out_tensors_.at(0)->data_type() == kNumberTypeFloat32) {
     Float16ToFloat32(output_fp16_, reinterpret_cast<float *>(out_tensors_.at(0)->MutableData()),
