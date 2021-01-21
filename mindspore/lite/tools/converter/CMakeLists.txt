@@ -167,7 +167,7 @@ target_link_libraries(converter_lite PRIVATE
         ${SECUREC_LIBRARY}
         mindspore::json
         mindspore::eigen
-        mindspore_core
+        -Wl,--whole-archive mindspore_core -Wl,--no-whole-archive
         mindspore::glog
         mindspore::protobuf
         mindspore::flatbuffers

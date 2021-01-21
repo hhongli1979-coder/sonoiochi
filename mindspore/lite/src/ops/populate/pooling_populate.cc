@@ -37,10 +37,12 @@ OpParameter *PopulateAvgPoolParameter(const void *primitive) {
     pooling_param->window_h_ = static_cast<int>(*(pooling_primitive->kernel_size()->begin()));
     pooling_param->stride_w_ = static_cast<int>(*(pooling_primitive->strides()->begin() + 1));
     pooling_param->stride_h_ = static_cast<int>(*(pooling_primitive->strides()->begin()));
-    pooling_param->pad_u_ = static_cast<int>(*(pooling_primitive->pad()->begin()));
-    pooling_param->pad_d_ = static_cast<int>(*(pooling_primitive->pad()->begin() + 1));
-    pooling_param->pad_l_ = static_cast<int>(*(pooling_primitive->pad()->begin() + 2));
-    pooling_param->pad_r_ = static_cast<int>(*(pooling_primitive->pad()->begin() + 3));
+    if (pooling_primitive->pad() != nullptr) {
+      pooling_param->pad_u_ = static_cast<int>(*(pooling_primitive->pad()->begin()));
+      pooling_param->pad_d_ = static_cast<int>(*(pooling_primitive->pad()->begin() + 1));
+      pooling_param->pad_l_ = static_cast<int>(*(pooling_primitive->pad()->begin() + 2));
+      pooling_param->pad_r_ = static_cast<int>(*(pooling_primitive->pad()->begin() + 3));
+    }
   }
 
   auto round_mode = pooling_primitive->round_mode();
@@ -95,10 +97,12 @@ OpParameter *PopulateMaxPoolParameter(const void *primitive) {
     pooling_param->window_h_ = static_cast<int>(*(max_pool_prim->kernel_size()->begin()));
     pooling_param->stride_w_ = static_cast<int>(*(max_pool_prim->strides()->begin() + 1));
     pooling_param->stride_h_ = static_cast<int>(*(max_pool_prim->strides()->begin()));
-    pooling_param->pad_u_ = static_cast<int>(*(max_pool_prim->pad()->begin()));
-    pooling_param->pad_d_ = static_cast<int>(*(max_pool_prim->pad()->begin() + 1));
-    pooling_param->pad_l_ = static_cast<int>(*(max_pool_prim->pad()->begin() + 2));
-    pooling_param->pad_r_ = static_cast<int>(*(max_pool_prim->pad()->begin() + 3));
+    if (max_pool_prim->pad() != nullptr) {
+      pooling_param->pad_u_ = static_cast<int>(*(max_pool_prim->pad()->begin()));
+      pooling_param->pad_d_ = static_cast<int>(*(max_pool_prim->pad()->begin() + 1));
+      pooling_param->pad_l_ = static_cast<int>(*(max_pool_prim->pad()->begin() + 2));
+      pooling_param->pad_r_ = static_cast<int>(*(max_pool_prim->pad()->begin() + 3));
+    }
   }
 
   auto round_mode = max_pool_prim->round_mode();
