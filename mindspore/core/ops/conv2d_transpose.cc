@@ -94,7 +94,7 @@ void Conv2dTranspose::set_stride(const std::vector<int64_t> &stride) {
 void Conv2dTranspose::set_dilation(const std::vector<int64_t> &dilation) {
   CheckAndConvertUtils::CheckInteger(kDilation, dilation.size(), kEqual, 2, name());
   for (int64_t item : dilation) {
-    CheckAndConvertUtils::CheckInteger(kDilation, item, kGreaterThan, 1, name());
+    CheckAndConvertUtils::CheckInteger(kDilation, item, kGreaterEqual, 1, name());
   }
   AddAttr(kDilation, MakeValue(dilation));
 }
