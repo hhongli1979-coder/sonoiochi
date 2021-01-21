@@ -78,7 +78,7 @@ int BNGradCPUKernel::Execute(int task_id) {
   int count = MSMIN(stride, total - stride * task_id);
   switch (stage) {
     case 0: {
-      for (int job = task_id; job < 2; job += thread_num) {
+      for (int job = task_id; job < 4; job += thread_num) {
         switch (job) {
           case 0:
             var2Invar(save_var, input_var->ElementsNum(), bn_param->epsilon_);
