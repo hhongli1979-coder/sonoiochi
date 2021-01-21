@@ -20,6 +20,7 @@
 #include <stack>
 #include <vector>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <memory>
 #include <algorithm>
@@ -123,7 +124,7 @@ void DumpExecuteOrder(NotNull<KernelGraphPtr> kg) {
 //
 class ParameterPool {
  public:
-  ParameterPool(const KernelGraphPtr &top_graph) : top_graph_(top_graph) {}
+  explicit ParameterPool(const KernelGraphPtr &top_graph) : top_graph_(top_graph) {}
   ~ParameterPool() = default;
 
   // Create or get a parameter from pool with the given abstract.
