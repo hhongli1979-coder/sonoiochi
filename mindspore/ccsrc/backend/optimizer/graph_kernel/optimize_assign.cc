@@ -119,9 +119,11 @@ void AddControlDepend(const FuncGraphPtr &func_graph, const AnfNodePtr &gk_node,
                       const FuncGraphManagerPtr &mng) {
   AnfNodePtrList cd_inputs = {NewValueNode(prim::kPrimControlDepend), gk_node, par_user_node};
   auto cd_node = func_graph->NewCNode(cd_inputs);
+  cd_node->set_abstract(gk_node->abstract());
   func_graph->AddNode(cd_node);
   AnfNodePtrList dep_inputs = {NewValueNode(prim::kPrimDepend), par_user_node, cd_node};
   auto dp_node = func_graph->NewCNode(dep_inputs);
+  dp_node->set_abstract(par_user_node->abstract());
   func_graph->AddNode(dp_node);
   const auto &post_users = mng->node_users()[par_user_node];
   for (auto user : post_users) {
