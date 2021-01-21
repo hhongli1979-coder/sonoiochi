@@ -53,6 +53,16 @@ class _Grad(Cell):
         return self.grad(self.network)(*real_inputs, sense_param_inputs)
 
 
+class GradOfFirstInput(_Grad):
+    """
+    get grad of first input
+    """
+
+    def __init__(self, network, sens_param=True, real_inputs_count=None):
+        super().__init__(grad=GradOperation(sens_param=sens_param),
+                         network=network, real_inputs_count=real_inputs_count)
+
+
 class GradOfAllInputs(_Grad):
     '''
     get grads of all inputs
@@ -539,3 +549,41 @@ def test_side_effect_grad_two_addn_switch():
     context.set_context(mode=context.PYNATIVE_MODE)
     out2 = net.grad_mindspore_impl(inputs, grad_ys)
     allclose_nparray(out1[0][0].asnumpy(), out2[0][0].asnumpy(), 0.001, 0.001)
+
+
+class SideEffectGradIfNet(Cell):
+    def __init__(self):
+        super().__init__()
+        self.relu = P.ReLU()
+        a = np.full((1,), 5, dtype=np.float32)
+        self.a = Parameter(Tensor(a), name="a")
+        b = np.full((1,), 4, dtype=np.float32)
+        self.b = Parameter(Tensor(b), name="b")
+
+    def construct(self, x):
+        if self.a > self.b:
+            x = self.relu(x)
+            out = x
+        else:
+            out = x + 2
+        return out
+
+    def grad_mindspore_impl(self, params, grad_ys):
+        grad_net = GradOfFirstInput(self)
+        grad_net.set_train()
+        grad_out = grad_net(params, grad_ys)
+        return grad_out
+
+
+# out1: 0, out2: 18
+@pytest.mark.skip(reason="not supported yet")
+def test_side_effect_grad_if():
+    context.set_context(mode=context.GRAPH_MODE)
+    net = SideEffectGradIfNet()
+    grad_ys = Tensor([18.0], ms.float32)
+    inputs = Tensor([9.0], ms.float32)
+    out1 = net.grad_mindspore_impl(inputs, grad_ys)
+    net = SideEffectGradIfNet()
+    context.set_context(mode=context.PYNATIVE_MODE)
+    out2 = net.grad_mindspore_impl(inputs, grad_ys)
+    allclose_nparray(out1.asnumpy(), out2.asnumpy(), 0.001, 0.001)
