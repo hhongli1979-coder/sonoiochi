@@ -47,8 +47,11 @@ static size_t TSFindTensor(const std::vector<lite::Tensor *> &where, const lite:
 }
 
 TrainSession::TrainSession() {
-  kernel::PopulateTrainParameters();
-  kernel::PopulateTrainV0Parameters();
+  if (VersionManager::GetInstance()->CheckV0Schema()) {
+    kernel::PopulateTrainV0Parameters();
+  } else {
+    kernel::PopulateTrainParameters();
+  }
 }
 
 std::vector<CreatorOp> TrainSession::ReplaceOps() {
