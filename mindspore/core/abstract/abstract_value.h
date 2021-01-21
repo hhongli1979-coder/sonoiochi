@@ -716,7 +716,7 @@ class AbstractMonad : public AbstractBase {
   ~AbstractMonad() override = default;
   MS_DECLARE_PARENT(AbstractMonad, AbstractBase)
 
-  std::size_t hash() const override { return hash_combine({tid(), GetValueTrack()->hash(), GetTypeTrack()->hash()}); }
+  std::size_t hash() const override { return hash_combine({tid()}); }
   TypePtr BuildType() const override { return GetTypeTrack(); }
   AbstractBasePtr Broaden(uint8_t config) const override { return AbstractBase::Broaden(config); }
   AbstractBasePtr Join(const AbstractBasePtr &other) override = 0;
