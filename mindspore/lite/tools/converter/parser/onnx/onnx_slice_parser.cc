@@ -18,14 +18,15 @@
 #include <functional>
 #include <memory>
 #include <numeric>
+#include <algorithm>
 #include <vector>
 #include <string>
-#include "c_ops/strided_slice.h"
+#include "ops/strided_slice.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *OnnxSliceParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
-  auto primitive_c = new (std::nothrow) mindspore::StridedSlice;
+ops::PrimitiveC *OnnxSliceParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) ops::StridedSlice;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new StridedSlice failed";
     return nullptr;

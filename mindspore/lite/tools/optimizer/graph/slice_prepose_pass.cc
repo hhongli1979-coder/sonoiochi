@@ -18,11 +18,11 @@
 #include <memory>
 #include <set>
 #include <algorithm>
-#include "c_ops/fusion/full_connection.h"
-#include "c_ops/reshape.h"
-#include "c_ops/fusion/slice_fusion.h"
-#include "c_ops/softmax.h"
-#include "c_ops/op_utils.h"
+#include "ops/fusion/full_connection.h"
+#include "ops/reshape.h"
+#include "ops/fusion/slice_fusion.h"
+#include "ops/softmax.h"
+#include "ops/op_utils.h"
 #include "include/errorcode.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "backend/optimizer/common/helper.h"
@@ -113,32 +113,32 @@ bool IsScalarNode(const AnfNodePtr &nodePtr) {
   return false;
 }
 
-std::shared_ptr<mindspore::SliceFusion> GetSlice(const CNodePtr &cnode) {
+std::shared_ptr<mindspore::ops::SliceFusion> GetSlice(const CNodePtr &cnode) {
   if (cnode == nullptr) {
     return nullptr;
   }
-  return GetValueNode<std::shared_ptr<mindspore::SliceFusion>>(cnode->input(0));
+  return GetValueNode<std::shared_ptr<mindspore::ops::SliceFusion>>(cnode->input(0));
 }
 
-std::shared_ptr<mindspore::Softmax> GetSoftmax(const CNodePtr &cnode) {
+std::shared_ptr<mindspore::ops::Softmax> GetSoftmax(const CNodePtr &cnode) {
   if (cnode == nullptr) {
     return nullptr;
   }
-  return GetValueNode<std::shared_ptr<mindspore::Softmax>>(cnode->input(0));
+  return GetValueNode<std::shared_ptr<mindspore::ops::Softmax>>(cnode->input(0));
 }
 
-std::shared_ptr<mindspore::Reshape> GetReshape(const CNodePtr &cnode) {
+std::shared_ptr<mindspore::ops::Reshape> GetReshape(const CNodePtr &cnode) {
   if (cnode == nullptr) {
     return nullptr;
   }
-  return GetValueNode<std::shared_ptr<mindspore::Reshape>>(cnode->input(0));
+  return GetValueNode<std::shared_ptr<mindspore::ops::Reshape>>(cnode->input(0));
 }
 
-std::shared_ptr<mindspore::FullConnection> GetFc(const CNodePtr &cnode) {
+std::shared_ptr<mindspore::ops::FullConnection> GetFc(const CNodePtr &cnode) {
   if (cnode == nullptr) {
     return nullptr;
   }
-  return GetValueNode<std::shared_ptr<mindspore::FullConnection>>(cnode->input(0));
+  return GetValueNode<std::shared_ptr<mindspore::ops::FullConnection>>(cnode->input(0));
 }
 }  // namespace
 
@@ -191,7 +191,7 @@ STATUS SlicePreposePass::SwapSliceWithPreceed(const FuncGraphPtr &graph, const C
 ValueNodePtr SlicePreposePass::CreateSliceValueNode(const FuncGraphPtr &graph, const std::vector<int64_t> &axes) {
   MS_ASSERT(graph != nullptr);
   MS_ASSERT(slice_cnode != nullptr);
-  auto new_slice = std::make_shared<mindspore::SliceFusion>();
+  auto new_slice = std::make_shared<mindspore::ops::SliceFusion>();
   new_slice->set_axes(axes);
   ValueNodePtr value_node = NewValueNode(new_slice);
   return value_node;
@@ -200,12 +200,12 @@ ValueNodePtr SlicePreposePass::CreateSliceValueNode(const FuncGraphPtr &graph, c
 ValueNodePtr SlicePreposePass::CopySliceValueNode(const FuncGraphPtr &graph, const CNodePtr &slice_cnode) {
   MS_ASSERT(graph != nullptr);
   MS_ASSERT(slice_cnode != nullptr);
-  auto slice_c = GetValueNode<std::shared_ptr<mindspore::SliceFusion>>(slice_cnode->input(0));
+  auto slice_c = GetValueNode<std::shared_ptr<mindspore::ops::SliceFusion>>(slice_cnode->input(0));
   if (slice_c == nullptr) {
     MS_LOG(ERROR) << "slice node is nullptr";
     return nullptr;
   }
-  auto new_slice_c = std::make_shared<mindspore::SliceFusion>();
+  auto new_slice_c = std::make_shared<mindspore::ops::SliceFusion>();
   new_slice_c->set_axes(slice_c->get_axes());
   ValueNodePtr value_node = NewValueNode(new_slice_c);
   return value_node;
@@ -320,7 +320,7 @@ CNodePtr SlicePreposePass::CreateReshapeCNode(const FuncGraphPtr &graph, const s
                                               const AbstractBasePtr &abstract, const CNodePtr &preceed_cnode) {
   MS_ASSERT(graph != nullptr);
   MS_ASSERT(slice_cnode != nullptr);
-  auto new_reshape = std::make_shared<mindspore::Reshape>();
+  auto new_reshape = std::make_shared<mindspore::ops::Reshape>();
   if (new_reshape == nullptr) {
     MS_LOG(ERROR) << "primitive_c is nullptr";
     return nullptr;
@@ -763,7 +763,7 @@ bool SlicePreposePass::PreposeWithSoftmax(const FuncGraphPtr &graph, const CNode
     return false;
   }
   std::vector<int64_t> softmax_axis{-1};
-  if (softmax_node->GetAttr(kAxis) != nullptr) {
+  if (softmax_node->GetAttr(ops::kAxis) != nullptr) {
     softmax_axis = softmax_node->get_axis();
   }
   if (softmax_axis.size() != 1) {
@@ -997,7 +997,7 @@ bool SlicePreposePass::PreposeWithFullConnection(const FuncGraphPtr &graph, cons
     return false;
   }
   auto fc_node = GetFc(fc_cnode);
-  if (fc_node == nullptr || (fc_node->GetAttr(kUseAxis) != nullptr && fc_node->get_use_axis())) {
+  if (fc_node == nullptr || (fc_node->GetAttr(ops::kUseAxis) != nullptr && fc_node->get_use_axis())) {
     MS_LOG(DEBUG) << "prepose with fc only support useAxis == false currently";
     return false;
   }

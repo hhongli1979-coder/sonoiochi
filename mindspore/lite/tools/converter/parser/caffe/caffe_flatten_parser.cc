@@ -16,13 +16,12 @@
 
 #include "tools/converter/parser/caffe/caffe_flatten_parser.h"
 #include <memory>
-#include "c_ops/flatten.h"
+#include "ops/flatten.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *CaffeFlattenParser::Parse(const caffe::LayerParameter &proto,
-                                                 const caffe::LayerParameter &weight) {
-  auto primitive_c = new (std::nothrow) mindspore::Flatten();
+ops::PrimitiveC *CaffeFlattenParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
+  auto primitive_c = new (std::nothrow) ops::Flatten();
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new Flatten failed";
     return nullptr;

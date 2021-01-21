@@ -15,9 +15,9 @@
  */
 #include "tools/optimizer/fusion/conv_biasadd_fusion.h"
 #include <memory>
-#include "c_ops/fusion/add_fusion.h"
-#include "c_ops/fusion/conv2d_fusion.h"
-#include "c_ops/fusion/conv2d_transpose_fusion.h"
+#include "ops/fusion/add_fusion.h"
+#include "ops/fusion/conv2d_fusion.h"
+#include "ops/fusion/conv2d_transpose_fusion.h"
 #include "src/param_value_lite.h"
 #include "utils/utils.h"
 #include "tools/optimizer/common/gllo_utils.h"
@@ -56,14 +56,14 @@ int Get_Kenrnel_nums(const CNodePtr &conv_node) {
   MS_ASSERT(value != nullptr);
   auto primitive = value->cast<PrimitiveCPtr>();
   MS_ASSERT(primitive != nullptr);
-  if (primitive->isa<mindspore::Conv2DFusion>()) {
-    MS_ASSERT(utils::isa<std::shared_ptr<mindspore::Conv2DFusion>>(primitive));
-    auto primc = utils::cast<std::shared_ptr<mindspore::Conv2DFusion>>(primitive);
+  if (primitive->isa<mindspore::ops::Conv2DFusion>()) {
+    MS_ASSERT(utils::isa<std::shared_ptr<mindspore::ops::Conv2DFusion>>(primitive));
+    auto primc = utils::cast<std::shared_ptr<mindspore::ops::Conv2DFusion>>(primitive);
     MS_ASSERT(primc != nullptr);
     return primc->get_out_channel();
-  } else if (primitive->isa<mindspore::Conv2dTransposeFusion>()) {
-    MS_ASSERT(utils::isa<std::shared_ptr<mindspore::Conv2dTransposeFusion>>(primitive));
-    auto primc = utils::cast<std::shared_ptr<mindspore::Conv2dTransposeFusion>>(primitive);
+  } else if (primitive->isa<mindspore::ops::Conv2dTransposeFusion>()) {
+    MS_ASSERT(utils::isa<std::shared_ptr<mindspore::ops::Conv2dTransposeFusion>>(primitive));
+    auto primc = utils::cast<std::shared_ptr<mindspore::ops::Conv2dTransposeFusion>>(primitive);
     MS_ASSERT(primc != nullptr);
     return primc->get_out_channel();
   } else {
@@ -164,10 +164,10 @@ const AnfNodePtr ConvBiasaddFusion::Process(const FuncGraphPtr &func_graph, cons
   }
   if (CheckPrimitiveType(add_node, prim::kPrimAddFusion)) {
     auto primitive_c = GetValueNode<PrimitiveCPtr>(add_node->input(0));
-    MS_ASSERT(utils::isa<std::shared_ptr<mindspore::AddFusion>>(primitive_c));
-    auto primc = utils::cast<std::shared_ptr<mindspore::AddFusion>>(primitive_c);
+    MS_ASSERT(utils::isa<std::shared_ptr<mindspore::ops::AddFusion>>(primitive_c));
+    auto primc = utils::cast<std::shared_ptr<mindspore::ops::AddFusion>>(primitive_c);
     MS_ASSERT(primc != nullptr);
-    if (primc->GetAttr(kActivationType) != nullptr && primc->get_activation_type() != mindspore::NO_ACTIVATION) {
+    if (primc->GetAttr(ops::kActivationType) != nullptr && primc->get_activation_type() != mindspore::NO_ACTIVATION) {
       return add_node;
     }
   }

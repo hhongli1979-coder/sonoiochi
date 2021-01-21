@@ -17,13 +17,13 @@
 #include "tools/converter/parser/tflite/tflite_rank_parser.h"
 #include <vector>
 #include <memory>
-#include "c_ops/rank.h"
+#include "ops/rank.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TfliteRankParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                               const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::Rank();
+ops::PrimitiveC *TfliteRankParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                         const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::Rank();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new Rank failed";
     return nullptr;

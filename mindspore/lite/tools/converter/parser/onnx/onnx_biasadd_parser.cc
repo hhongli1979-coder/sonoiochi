@@ -16,12 +16,12 @@
 
 #include "tools/converter/parser/onnx/onnx_biasadd_parser.h"
 #include <memory>
-#include "c_ops/bias_add.h"
+#include "ops/bias_add.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *OnnxBiasAddParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
-  auto primitive_c = new (std::nothrow) mindspore::BiasAdd;
+ops::PrimitiveC *OnnxBiasAddParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) ops::BiasAdd;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new BiasAdd failed";
     return nullptr;

@@ -18,13 +18,13 @@
 #include "tools/converter/parser/tflite/tflite_tile_parser.h"
 #include <vector>
 #include <memory>
-#include "c_ops/fusion/tile_fusion.h"
+#include "ops/fusion/tile_fusion.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TfliteTileParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                               const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::TileFusion();
+ops::PrimitiveC *TfliteTileParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                         const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::TileFusion();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new TileFusion failed";
     return nullptr;

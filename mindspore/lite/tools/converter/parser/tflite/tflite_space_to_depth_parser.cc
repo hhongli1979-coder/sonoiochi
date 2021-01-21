@@ -18,13 +18,13 @@
 #include "tools/converter/parser/tflite/tflite_space_to_depth_parser.h"
 #include <vector>
 #include <memory>
-#include "c_ops/space_to_depth.h"
+#include "ops/space_to_depth.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TfliteSpaceToDepthParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                       const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::SpaceToDepth();
+ops::PrimitiveC *TfliteSpaceToDepthParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                 const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::SpaceToDepth();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new SpaceToDepth failed";
     return nullptr;

@@ -19,21 +19,21 @@
 #include <map>
 #include <vector>
 #include "tools/converter/parser/tf/tf_node_parser_registry.h"
-#include "c_ops/range.h"
+#include "ops/range.h"
 
 namespace mindspore {
 namespace lite {
 
-mindspore::PrimitiveC *TFRangeParser::Parse(const tensorflow::NodeDef &tf_op,
-                                            const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
-                                            std::vector<std::string> *inputs, int *output_size) {
+ops::PrimitiveC *TFRangeParser::Parse(const tensorflow::NodeDef &tf_op,
+                                      const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
+                                      std::vector<std::string> *inputs, int *output_size) {
   MS_LOG(INFO) << "TF RangeParser";
   if (output_size == nullptr) {
     MS_LOG(ERROR) << "primitiveC is nullptr";
     return nullptr;
   }
 
-  auto primitive_c = new (std::nothrow) mindspore::Range;
+  auto primitive_c = new (std::nothrow) ops::Range;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "New Range failed";
     return nullptr;

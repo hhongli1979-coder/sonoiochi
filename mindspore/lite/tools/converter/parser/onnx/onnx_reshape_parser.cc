@@ -17,12 +17,12 @@
 #include "tools/converter/parser/onnx/onnx_reshape_parser.h"
 #include <vector>
 #include <memory>
-#include "c_ops/reshape.h"
+#include "ops/reshape.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *OnnxReshapeParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
-  auto primitive_c = new (std::nothrow) mindspore::Reshape;
+ops::PrimitiveC *OnnxReshapeParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) ops::Reshape;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new Reshape failed";
     return nullptr;

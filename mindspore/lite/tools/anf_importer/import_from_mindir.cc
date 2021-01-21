@@ -22,8 +22,8 @@
 #include <unordered_map>
 #include <vector>
 #include <algorithm>
-#include "c_ops/make_tuple.h"
-#include "c_ops/return.h"
+#include "ops/make_tuple.h"
+#include "ops/return.h"
 #include "frontend/operator/ops.h"
 #include "include/errorcode.h"
 #include "ir/anf.h"
@@ -615,15 +615,16 @@ CNodePtr AnfImporterFromMindir::BuildCNodeForFuncGraph(const FuncGraphPtr &outpu
   }
   const std::string &node_name = node_proto.output(0);
   const std::string &fullname_with_scope = node_proto.domain();
-  const std::string &node_type = node_proto.op_type();
+  //  const std::string &node_type = node_proto.op_type();
   PrimitivePtr prim;
-  auto op_primc_fns = OpPrimCRegister::GetInstance().GetPrimCMap();
-  if (op_primc_fns.find(node_type) != op_primc_fns.end()) {
-    prim = op_primc_fns[node_type]();
-  } else {
-    prim = std::make_shared<Primitive>(node_type);
-    prim->set_instance_name(node_type);
-  }
+  // NOTE: can not find OpPrimCRegister
+  //  auto op_primc_fns = OpPrimCRegister::GetInstance().GetPrimCMap();
+  //  if (op_primc_fns.find(node_type) != op_primc_fns.end()) {
+  //    prim = op_primc_fns[node_type]();
+  //  } else {
+  //    prim = std::make_shared<Primitive>(node_type);
+  //    prim->set_instance_name(node_type);
+  //  }
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new primitive failed";
     return nullptr;
@@ -691,7 +692,7 @@ bool AnfImporterFromMindir::BuildReturnForFuncGraph(const FuncGraphPtr &outputFu
   std::vector<AnfNodePtr> inputs;
   if (importProto.output_size() > 1) {
     inputs.clear();
-    auto make_tuple_prim = std::make_shared<mindspore::MakeTuple>();
+    auto make_tuple_prim = std::make_shared<ops::MakeTuple>();
     inputs.push_back(NewValueNode(make_tuple_prim));
     AbstractBasePtrList elem;
     for (int out_size = 0; out_size < importProto.output_size(); ++out_size) {
@@ -711,7 +712,7 @@ bool AnfImporterFromMindir::BuildReturnForFuncGraph(const FuncGraphPtr &outputFu
     }
     maketuple_ptr->set_abstract(std::make_shared<abstract::AbstractTuple>(elem));
     inputs.clear();
-    auto return_prim = std::make_shared<mindspore::Return>();
+    auto return_prim = std::make_shared<ops::Return>();
     inputs.push_back(NewValueNode(return_prim));
     inputs.push_back(maketuple_ptr);
     auto return_node = outputFuncGraph->NewCNode(inputs);
@@ -735,7 +736,7 @@ bool AnfImporterFromMindir::BuildReturnForFuncGraph(const FuncGraphPtr &outputFu
     auto type_ptr = TypeIdToType(kDefaultValueSwitchMap[output_type]);
     auto abstract_tensor = std::make_shared<abstract::AbstractTensor>(type_ptr, shape_vector);
     inputs.clear();
-    auto return_prim = std::make_shared<mindspore::Return>();
+    auto return_prim = std::make_shared<ops::Return>();
     inputs.push_back(NewValueNode(return_prim));
     inputs.push_back(cnode_ptr);
     auto return_node = outputFuncGraph->NewCNode(inputs);
@@ -778,7 +779,7 @@ int AnfImporterFromMindir::ImportNodesForGraph(const FuncGraphPtr &outputFuncGra
       return RET_ERROR;
     }
 
-    auto primitive_c = GetValueNode<std::shared_ptr<mindspore::PrimitiveC>>(cnode_ptr->input(0));
+    auto primitive_c = GetValueNode<std::shared_ptr<ops::PrimitiveC>>(cnode_ptr->input(0));
     if (primitive_c == nullptr) {
       MS_LOG(ERROR) << "primitive_c is nullptr";
       return RET_ERROR;

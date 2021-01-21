@@ -17,13 +17,13 @@
 #include "tools/converter/parser/tflite/tflite_skip_gram_parser.h"
 #include <vector>
 #include <memory>
-#include "c_ops/skip_gram.h"
+#include "ops/skip_gram.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TfliteSkipGramParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                   const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::SkipGram();
+ops::PrimitiveC *TfliteSkipGramParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                             const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::SkipGram();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new SkipGram failed";
     return nullptr;

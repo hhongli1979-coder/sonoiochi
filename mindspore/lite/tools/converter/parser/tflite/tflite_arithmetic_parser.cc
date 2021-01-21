@@ -17,40 +17,40 @@
 #include "tools/converter/parser/tflite/tflite_arithmetic_parser.h"
 #include <vector>
 #include <memory>
-#include "c_ops/abs.h"
-#include "c_ops/cos.h"
-#include "c_ops/fusion/add_fusion.h"
-#include "c_ops/fusion/mul_fusion.h"
-#include "c_ops/fusion/div_fusion.h"
-#include "c_ops/fusion/sub_fusion.h"
-#include "c_ops/fusion/exp_fusion.h"
-#include "c_ops/fusion/pow_fusion.h"
-#include "c_ops/squared_difference.h"
-#include "c_ops/square.h"
-#include "c_ops/sqrt.h"
-#include "c_ops/rsqrt.h"
-#include "c_ops/sin.h"
-#include "c_ops/log.h"
-#include "c_ops/round.h"
-#include "c_ops/neg.h"
-#include "c_ops/maximum.h"
-#include "c_ops/minimum.h"
-#include "c_ops/floor.h"
-#include "c_ops/floor_div.h"
-#include "c_ops/floor_mod.h"
-#include "c_ops/ceil.h"
-#include "c_ops/equal.h"
-#include "c_ops/greater.h"
-#include "c_ops/greater_equal.h"
-#include "c_ops/less.h"
-#include "c_ops/less_equal.h"
-#include "c_ops/not_equal.h"
+#include "ops/abs.h"
+#include "ops/cos.h"
+#include "ops/fusion/add_fusion.h"
+#include "ops/fusion/mul_fusion.h"
+#include "ops/fusion/div_fusion.h"
+#include "ops/fusion/sub_fusion.h"
+#include "ops/fusion/exp_fusion.h"
+#include "ops/fusion/pow_fusion.h"
+#include "ops/squared_difference.h"
+#include "ops/square.h"
+#include "ops/sqrt.h"
+#include "ops/rsqrt.h"
+#include "ops/sin.h"
+#include "ops/log.h"
+#include "ops/round.h"
+#include "ops/neg.h"
+#include "ops/maximum.h"
+#include "ops/minimum.h"
+#include "ops/floor.h"
+#include "ops/floor_div.h"
+#include "ops/floor_mod.h"
+#include "ops/ceil.h"
+#include "ops/equal.h"
+#include "ops/greater.h"
+#include "ops/greater_equal.h"
+#include "ops/less.h"
+#include "ops/less_equal.h"
+#include "ops/not_equal.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TfliteAddParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                              const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::AddFusion();
+ops::PrimitiveC *TfliteAddParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                        const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::AddFusion();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new AddFusion failed";
     return nullptr;
@@ -67,9 +67,9 @@ mindspore::PrimitiveC *TfliteAddParser::Parse(const std::unique_ptr<tflite::Oper
   return prim;
 }
 
-mindspore::PrimitiveC *TfliteMulParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                              const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::MulFusion();
+ops::PrimitiveC *TfliteMulParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                        const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::MulFusion();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new MulFusion failed";
     return nullptr;
@@ -86,9 +86,9 @@ mindspore::PrimitiveC *TfliteMulParser::Parse(const std::unique_ptr<tflite::Oper
   return prim;
 }
 
-mindspore::PrimitiveC *TfliteDivParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                              const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::DivFusion();
+ops::PrimitiveC *TfliteDivParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                        const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::DivFusion();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new DivFusion failed";
     return nullptr;
@@ -105,9 +105,9 @@ mindspore::PrimitiveC *TfliteDivParser::Parse(const std::unique_ptr<tflite::Oper
   return prim;
 }
 
-mindspore::PrimitiveC *TfliteSubParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                              const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::SubFusion();
+ops::PrimitiveC *TfliteSubParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                        const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::SubFusion();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new SubFusion failed";
     return nullptr;
@@ -124,9 +124,9 @@ mindspore::PrimitiveC *TfliteSubParser::Parse(const std::unique_ptr<tflite::Oper
   return prim;
 }
 
-mindspore::PrimitiveC *TfliteFloorDivParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                   const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::FloorDiv();
+ops::PrimitiveC *TfliteFloorDivParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                             const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::FloorDiv();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new FloorDiv failed";
     return nullptr;
@@ -135,9 +135,9 @@ mindspore::PrimitiveC *TfliteFloorDivParser::Parse(const std::unique_ptr<tflite:
   return prim;
 }
 
-mindspore::PrimitiveC *TfliteFloorModParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                   const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::FloorMod();
+ops::PrimitiveC *TfliteFloorModParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                             const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::FloorMod();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new FloorMod failed";
     return nullptr;
@@ -146,24 +146,25 @@ mindspore::PrimitiveC *TfliteFloorModParser::Parse(const std::unique_ptr<tflite:
   return prim;
 }
 
-mindspore::PrimitiveC *TflitePowParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                              const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::PowFusion();
+ops::PrimitiveC *TflitePowParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                        const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::PowFusion();
   if (prim == nullptr) {
-    MS_LOG(ERROR) << "new Pow failed";
+    MS_LOG(ERROR) << "new PowFusion failed";
     return nullptr;
   }
 
-  prim->set_power(1.0);
   prim->set_scale(1.0);
   prim->set_shift(0.0);
+
+  prim->AddAttr("power_delete", MakeValue(1.0));
 
   return prim;
 }
 
-mindspore::PrimitiveC *TfliteSquaredDifferenceParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                            const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::SquaredDifference();
+ops::PrimitiveC *TfliteSquaredDifferenceParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                      const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::SquaredDifference();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new SquaredDifference failed";
     return nullptr;
@@ -172,9 +173,9 @@ mindspore::PrimitiveC *TfliteSquaredDifferenceParser::Parse(const std::unique_pt
   return prim;
 }
 
-mindspore::PrimitiveC *TfliteMaximumParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                  const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::Maximum();
+ops::PrimitiveC *TfliteMaximumParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                            const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::Maximum();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new Maximum failed";
     return nullptr;
@@ -183,9 +184,9 @@ mindspore::PrimitiveC *TfliteMaximumParser::Parse(const std::unique_ptr<tflite::
   return prim;
 }
 
-mindspore::PrimitiveC *TfliteMinimumParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                  const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::Minimum();
+ops::PrimitiveC *TfliteMinimumParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                            const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::Minimum();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new Minimum failed";
     return nullptr;
@@ -194,9 +195,9 @@ mindspore::PrimitiveC *TfliteMinimumParser::Parse(const std::unique_ptr<tflite::
   return prim;
 }
 
-mindspore::PrimitiveC *TfliteAbsParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                              const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::Abs();
+ops::PrimitiveC *TfliteAbsParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                        const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::Abs();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new Abs failed";
     return nullptr;
@@ -205,9 +206,9 @@ mindspore::PrimitiveC *TfliteAbsParser::Parse(const std::unique_ptr<tflite::Oper
   return prim;
 }
 
-mindspore::PrimitiveC *TfliteCosParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                              const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::Cos();
+ops::PrimitiveC *TfliteCosParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                        const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::Cos();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new Cos failed";
     return nullptr;
@@ -216,9 +217,9 @@ mindspore::PrimitiveC *TfliteCosParser::Parse(const std::unique_ptr<tflite::Oper
   return prim;
 }
 
-mindspore::PrimitiveC *TfliteFloorParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::Floor();
+ops::PrimitiveC *TfliteFloorParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                          const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::Floor();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new Floor failed";
     return nullptr;
@@ -227,9 +228,9 @@ mindspore::PrimitiveC *TfliteFloorParser::Parse(const std::unique_ptr<tflite::Op
   return prim;
 }
 
-mindspore::PrimitiveC *TfliteExpParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                              const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::ExpFusion();
+ops::PrimitiveC *TfliteExpParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                        const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::ExpFusion();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new ExpFusion failed";
     return nullptr;
@@ -242,9 +243,9 @@ mindspore::PrimitiveC *TfliteExpParser::Parse(const std::unique_ptr<tflite::Oper
   return prim;
 }
 
-mindspore::PrimitiveC *TfliteCeilParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                               const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::Ceil();
+ops::PrimitiveC *TfliteCeilParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                         const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::Ceil();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new Ceil failed";
     return nullptr;
@@ -253,9 +254,9 @@ mindspore::PrimitiveC *TfliteCeilParser::Parse(const std::unique_ptr<tflite::Ope
   return prim;
 }
 
-mindspore::PrimitiveC *TfliteLogParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                              const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::Log();
+ops::PrimitiveC *TfliteLogParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                        const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::Log();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new Log failed";
     return nullptr;
@@ -264,9 +265,9 @@ mindspore::PrimitiveC *TfliteLogParser::Parse(const std::unique_ptr<tflite::Oper
   return prim;
 }
 
-mindspore::PrimitiveC *TfliteRoundParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::Round();
+ops::PrimitiveC *TfliteRoundParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                          const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::Round();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new Round failed";
     return nullptr;
@@ -275,9 +276,9 @@ mindspore::PrimitiveC *TfliteRoundParser::Parse(const std::unique_ptr<tflite::Op
   return prim;
 }
 
-mindspore::PrimitiveC *TfliteSqrtParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                               const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::Sqrt();
+ops::PrimitiveC *TfliteSqrtParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                         const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::Sqrt();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new Sqrt failed";
     return nullptr;
@@ -286,9 +287,9 @@ mindspore::PrimitiveC *TfliteSqrtParser::Parse(const std::unique_ptr<tflite::Ope
   return prim;
 }
 
-mindspore::PrimitiveC *TfliteRsqrtParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::Rsqrt();
+ops::PrimitiveC *TfliteRsqrtParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                          const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::Rsqrt();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new Rsqrt failed";
     return nullptr;
@@ -297,9 +298,9 @@ mindspore::PrimitiveC *TfliteRsqrtParser::Parse(const std::unique_ptr<tflite::Op
   return prim;
 }
 
-mindspore::PrimitiveC *TfliteSquareParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                 const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::Square();
+ops::PrimitiveC *TfliteSquareParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                           const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::Square();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new Square failed";
     return nullptr;
@@ -308,9 +309,9 @@ mindspore::PrimitiveC *TfliteSquareParser::Parse(const std::unique_ptr<tflite::O
   return prim;
 }
 
-mindspore::PrimitiveC *TfliteSinParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                              const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::Sin();
+ops::PrimitiveC *TfliteSinParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                        const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::Sin();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new Sin failed";
     return nullptr;
@@ -319,9 +320,9 @@ mindspore::PrimitiveC *TfliteSinParser::Parse(const std::unique_ptr<tflite::Oper
   return prim;
 }
 
-mindspore::PrimitiveC *TfliteNegParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                              const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::Neg();
+ops::PrimitiveC *TfliteNegParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                        const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::Neg();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new Neg failed";
     return nullptr;
@@ -330,9 +331,9 @@ mindspore::PrimitiveC *TfliteNegParser::Parse(const std::unique_ptr<tflite::Oper
   return prim;
 }
 
-mindspore::PrimitiveC *TfliteEqualParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::Equal();
+ops::PrimitiveC *TfliteEqualParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                          const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::Equal();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new Equal failed";
     return nullptr;
@@ -341,9 +342,9 @@ mindspore::PrimitiveC *TfliteEqualParser::Parse(const std::unique_ptr<tflite::Op
   return prim;
 }
 
-mindspore::PrimitiveC *TfliteNotEqualParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                   const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::NotEqual();
+ops::PrimitiveC *TfliteNotEqualParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                             const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::NotEqual();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new NotEqual failed";
     return nullptr;
@@ -352,9 +353,9 @@ mindspore::PrimitiveC *TfliteNotEqualParser::Parse(const std::unique_ptr<tflite:
   return prim;
 }
 
-mindspore::PrimitiveC *TfliteGreaterParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                  const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::Greater();
+ops::PrimitiveC *TfliteGreaterParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                            const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::Greater();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new Greater failed";
     return nullptr;
@@ -363,9 +364,9 @@ mindspore::PrimitiveC *TfliteGreaterParser::Parse(const std::unique_ptr<tflite::
   return prim;
 }
 
-mindspore::PrimitiveC *TfliteGreaterEqualParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                       const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::GreaterEqual();
+ops::PrimitiveC *TfliteGreaterEqualParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                 const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::GreaterEqual();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new GreaterEqual failed";
     return nullptr;
@@ -374,9 +375,9 @@ mindspore::PrimitiveC *TfliteGreaterEqualParser::Parse(const std::unique_ptr<tfl
   return prim;
 }
 
-mindspore::PrimitiveC *TfliteLessParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                               const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::Less();
+ops::PrimitiveC *TfliteLessParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                         const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::Less();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new Less failed";
     return nullptr;
@@ -385,9 +386,9 @@ mindspore::PrimitiveC *TfliteLessParser::Parse(const std::unique_ptr<tflite::Ope
   return prim;
 }
 
-mindspore::PrimitiveC *TfliteLessEqualParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                    const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::LessEqual();
+ops::PrimitiveC *TfliteLessEqualParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                              const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::LessEqual();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new LessEqual failed";
     return nullptr;

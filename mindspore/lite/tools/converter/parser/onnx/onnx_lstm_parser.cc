@@ -16,12 +16,12 @@
 
 #include "tools/converter/parser/onnx/onnx_lstm_parser.h"
 #include <memory>
-#include "c_ops/lstm.h"
+#include "ops/lstm.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *OnnxLstmParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
-  auto primitive_c = new (std::nothrow) mindspore::LSTM;
+ops::PrimitiveC *OnnxLstmParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) ops::LSTM;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new LSTM failed";
     return nullptr;

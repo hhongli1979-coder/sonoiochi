@@ -17,13 +17,13 @@
 #include "tools/converter/parser/tflite/tflite_cast_parser.h"
 #include <vector>
 #include <memory>
-#include "c_ops/cast.h"
+#include "ops/cast.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TfliteCastParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                               const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::Cast();
+ops::PrimitiveC *TfliteCastParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                         const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::Cast();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new Cast failed";
     return nullptr;

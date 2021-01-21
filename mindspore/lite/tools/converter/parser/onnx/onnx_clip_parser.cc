@@ -16,12 +16,12 @@
 
 #include "tools/converter/parser/onnx/onnx_clip_parser.h"
 #include <memory>
-#include "c_ops/clip.h"
+#include "ops/clip.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *OnnxClipParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
-  auto primitive_c = new (std::nothrow) mindspore::Clip;
+ops::PrimitiveC *OnnxClipParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) ops::Clip;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new Clip failed";
     return nullptr;

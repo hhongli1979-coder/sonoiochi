@@ -19,14 +19,14 @@
 #include <map>
 #include <vector>
 #include "tools/converter/parser/tf/tf_node_parser_registry.h"
-#include "c_ops/cast.h"
+#include "ops/cast.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TFCastParser::Parse(const tensorflow::NodeDef &tf_op,
-                                           const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
-                                           std::vector<std::string> *inputs, int *output_size) {
-  auto primitive_c = new (std::nothrow) mindspore::Cast;
+ops::PrimitiveC *TFCastParser::Parse(const tensorflow::NodeDef &tf_op,
+                                     const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
+                                     std::vector<std::string> *inputs, int *output_size) {
+  auto primitive_c = new (std::nothrow) ops::Cast;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new Cast failed";
     return nullptr;

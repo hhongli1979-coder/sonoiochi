@@ -16,8 +16,8 @@
 
 #include "tools/converter/parser/caffe/caffe_pooling_parser.h"
 #include <memory>
-#include "c_ops/fusion/avg_pool_fusion.h"
-#include "c_ops/fusion/max_pool_fusion.h"
+#include "ops/fusion/avg_pool_fusion.h"
+#include "ops/fusion/max_pool_fusion.h"
 
 namespace mindspore {
 namespace lite {
@@ -96,8 +96,7 @@ mindspore::RoundMode CaffePoolingParser::ParseRoundMode(const caffe::PoolingPara
   return roundMode;
 }
 
-mindspore::PrimitiveC *CaffePoolingParser::Parse(const caffe::LayerParameter &proto,
-                                                 const caffe::LayerParameter &weight) {
+ops::PrimitiveC *CaffePoolingParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
   const caffe::PoolingParameter &poolingParam = proto.pooling_param();
 
   // parse kernel params
@@ -125,7 +124,7 @@ mindspore::PrimitiveC *CaffePoolingParser::Parse(const caffe::LayerParameter &pr
   auto roundMode = ParseRoundMode(poolingParam);
 
   if (poolingParam.pool() == caffe::PoolingParameter::MAX) {
-    auto primitive_c = new (std::nothrow) mindspore::MaxPoolFusion();
+    auto primitive_c = new (std::nothrow) ops::MaxPoolFusion();
     if (primitive_c == nullptr) {
       MS_LOG(ERROR) << "new MaxPoolFusion failed";
       return nullptr;
@@ -138,7 +137,7 @@ mindspore::PrimitiveC *CaffePoolingParser::Parse(const caffe::LayerParameter &pr
     primitive_c->set_round_mode(roundMode);
     return primitive_c;
   } else if (poolingParam.pool() == caffe::PoolingParameter::AVE) {
-    auto primitive_c = new (std::nothrow) mindspore::AvgPoolFusion();
+    auto primitive_c = new (std::nothrow) ops::AvgPoolFusion();
     if (primitive_c == nullptr) {
       MS_LOG(ERROR) << "new AvgPoolFusion failed";
       return nullptr;

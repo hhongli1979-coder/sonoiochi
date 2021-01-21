@@ -113,7 +113,7 @@ OpParameter *PopulateAdamParameter(const void *prim) {
   auto primitive = static_cast<const schema::Primitive *>(prim);
   auto value = primitive->value_as_Adam();
   p->op_parameter_.type_ = primitive->value_type();
-  p->use_nesterov_ = value->use_nesteroy();
+  p->use_nesterov_ = value->use_nesterov();
   return reinterpret_cast<OpParameter *>(p);
 }
 

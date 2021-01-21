@@ -17,12 +17,12 @@
 #include "tools/converter/parser/onnx/onnx_expand_parser.h"
 #include <memory>
 #include <vector>
-#include "c_ops/broadcast_to.h"
+#include "ops/broadcast_to.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *OnnxExpandParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
-  auto primitive_c = new (std::nothrow) mindspore::BroadcastTo;
+ops::PrimitiveC *OnnxExpandParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) ops::BroadcastTo;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new BroadcastTo failed";
     return nullptr;

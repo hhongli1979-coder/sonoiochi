@@ -16,12 +16,12 @@
 
 #include "tools/converter/parser/caffe/caffe_elu_parser.h"
 #include <memory>
-#include "c_ops/elu.h"
+#include "ops/elu.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *CaffeEluParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
-  auto primitive_c = new (std::nothrow) mindspore::Elu();
+ops::PrimitiveC *CaffeEluParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
+  auto primitive_c = new (std::nothrow) ops::Elu();
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new Elu failed";
     return nullptr;

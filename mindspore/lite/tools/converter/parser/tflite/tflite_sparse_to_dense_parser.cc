@@ -18,13 +18,13 @@
 #include "tools/converter/parser/tflite/tflite_sparse_to_dense_parser.h"
 #include <vector>
 #include <memory>
-#include "c_ops/sparse_to_dense.h"
+#include "ops/sparse_to_dense.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TfliteSparseToDenseParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                        const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::SparseToDense();
+ops::PrimitiveC *TfliteSparseToDenseParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                  const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::SparseToDense();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new SparseToDense failed";
     return nullptr;

@@ -23,9 +23,9 @@
 #include "src/common/utils.h"
 #include "tools/common/graph_util.h"
 #include "tools/common/protobuf_utils.h"
-#include "c_ops/return.h"
-#include "c_ops/make_tuple.h"
-#include "c_ops/tuple_get_item.h"
+#include "ops/return.h"
+#include "ops/make_tuple.h"
+#include "ops/tuple_get_item.h"
 
 namespace mindspore {
 namespace lite {
@@ -191,7 +191,7 @@ STATUS OnnxModelParser::ConvertGraphOutputs() {
   std::vector<AnfNodePtr> return_inputs;
   if (onnx_graph_.output_size() > 1) {
     std::vector<AnfNodePtr> make_tuple_inputs;
-    auto make_tuple_prim_ptr = std::make_shared<mindspore::MakeTuple>();
+    auto make_tuple_prim_ptr = std::make_shared<ops::MakeTuple>();
     if (make_tuple_prim_ptr == nullptr) {
       MS_LOG(ERROR) << "new return nullptr";
       return RET_NULL_PTR;
@@ -232,7 +232,7 @@ STATUS OnnxModelParser::ConvertGraphOutputs() {
 }
 
 STATUS OnnxModelParser::BuildReturnNode(const std::vector<AnfNodePtr> &return_inputs) {
-  auto returnPrim = std::make_shared<mindspore::Return>();
+  auto returnPrim = std::make_shared<ops::Return>();
   if (returnPrim == nullptr) {
     MS_LOG(ERROR) << "new return nullptr";
     return RET_NULL_PTR;
@@ -243,7 +243,7 @@ STATUS OnnxModelParser::BuildReturnNode(const std::vector<AnfNodePtr> &return_in
   return RET_OK;
 }
 
-STATUS OnnxModelParser::BuildCNode(const onnx::NodeProto &onnx_node, mindspore::PrimitiveC *primitive_c) {
+STATUS OnnxModelParser::BuildCNode(const onnx::NodeProto &onnx_node, ops::PrimitiveC *primitive_c) {
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "primitive_c is nullptr.";
     return RET_NULL_PTR;
@@ -260,7 +260,7 @@ STATUS OnnxModelParser::BuildCNode(const onnx::NodeProto &onnx_node, mindspore::
       op_inputs.push_back(nodes_[input_name]);
     }
   }
-  auto new_cnode = func_graph_ptr_->NewCNode(std::shared_ptr<mindspore::PrimitiveC>(primitive_c), op_inputs);
+  auto new_cnode = func_graph_ptr_->NewCNode(std::shared_ptr<ops::PrimitiveC>(primitive_c), op_inputs);
   new_cnode->set_fullname_with_scope(onnx_node.op_type() + "_" + onnx_node.output(0));
   auto status = BuildOpOutputs(onnx_node, new_cnode);
   return status;
@@ -283,7 +283,7 @@ STATUS OnnxModelParser::BuildOpOutputs(const onnx::NodeProto &onnx_node, const C
       std::vector<int64_t> shape_vector;
       auto type_ptr = TypeIdToType(kTypeUnknown);
       abstract_list.emplace_back(std::make_shared<abstract::AbstractTensor>(type_ptr, shape_vector));
-      auto tuple_get_item_prim_ptr = std::make_shared<mindspore::TupleGetItem>();
+      auto tuple_get_item_prim_ptr = std::make_shared<ops::TupleGetItem>();
       if (tuple_get_item_prim_ptr == nullptr) {
         MS_LOG(ERROR) << "new return nullptr";
         return RET_NULL_PTR;
@@ -301,7 +301,7 @@ STATUS OnnxModelParser::BuildOpOutputs(const onnx::NodeProto &onnx_node, const C
   return RET_OK;
 }
 
-STATUS OnnxModelParser::ConvertOpQuantParams(const onnx::NodeProto &onnx_node, mindspore::PrimitiveC *primitive_c) {
+STATUS OnnxModelParser::ConvertOpQuantParams(const onnx::NodeProto &onnx_node, ops::PrimitiveC *primitive_c) {
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "primitive_c is null, get quant params failed.";
     return RET_NULL_PTR;
@@ -459,7 +459,7 @@ STATUS OnnxModelParser::CopyTensorQuantParam(const std::string &tensor_name, Qua
   return RET_OK;
 }
 
-STATUS OnnxModelParser::ConvertSpecialOnnxNode(const onnx::NodeProto &onnx_node, mindspore::PrimitiveC *primitive_c) {
+STATUS OnnxModelParser::ConvertSpecialOnnxNode(const onnx::NodeProto &onnx_node, ops::PrimitiveC *primitive_c) {
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "imitive_c is nullptr.";
     return RET_NULL_PTR;
@@ -478,7 +478,7 @@ STATUS OnnxModelParser::ConvertSpecialOnnxNode(const onnx::NodeProto &onnx_node,
   return status;
 }
 
-STATUS OnnxModelParser::ConvertOnnxGemmNode(const onnx::NodeProto &onnx_node, mindspore::PrimitiveC *primitive_c) {
+STATUS OnnxModelParser::ConvertOnnxGemmNode(const onnx::NodeProto &onnx_node, ops::PrimitiveC *primitive_c) {
   if (onnx_node.op_type() != "Gemm") {
     MS_LOG(ERROR) << "this op is not gemm, it is " << onnx_node.op_type();
     return RET_ERROR;
@@ -500,7 +500,7 @@ STATUS OnnxModelParser::ConvertOnnxGemmNode(const onnx::NodeProto &onnx_node, mi
   return RET_OK;
 }
 
-STATUS OnnxModelParser::BuildCNodeForGemm(const onnx::NodeProto &onnx_node, mindspore::PrimitiveC *primitive_c,
+STATUS OnnxModelParser::BuildCNodeForGemm(const onnx::NodeProto &onnx_node, ops::PrimitiveC *primitive_c,
                                           const std::string &name) {
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "primitive_c is nullptr.";
@@ -512,7 +512,7 @@ STATUS OnnxModelParser::BuildCNodeForGemm(const onnx::NodeProto &onnx_node, mind
     MS_LOG(ERROR) << "op parse failed.";
     return RET_NULL_PTR;
   }
-  auto prim_ptr = value->cast<std::shared_ptr<mindspore::PrimitiveC>>();
+  auto prim_ptr = value->cast<std::shared_ptr<ops::PrimitiveC>>();
   if (prim_ptr == nullptr) {
     MS_LOG(ERROR) << "p parse failed.";
     return RET_NULL_PTR;

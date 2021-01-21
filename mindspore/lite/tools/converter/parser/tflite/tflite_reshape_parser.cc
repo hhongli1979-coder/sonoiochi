@@ -17,13 +17,13 @@
 #include "tools/converter/parser/tflite/tflite_reshape_parser.h"
 #include <vector>
 #include <memory>
-#include "c_ops/reshape.h"
+#include "ops/reshape.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TfliteReshapeParser::Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp,
-                                                  const std::unique_ptr<tflite::ModelT> &tfliteModel) {
-  auto prim = new (std::nothrow) mindspore::Reshape();
+ops::PrimitiveC *TfliteReshapeParser::Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp,
+                                            const std::unique_ptr<tflite::ModelT> &tfliteModel) {
+  auto prim = new (std::nothrow) ops::Reshape();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new Reshape failed";
     return nullptr;

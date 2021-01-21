@@ -16,13 +16,13 @@
 #include "tools/converter/parser/tflite/tflite_dequantize_parser.h"
 #include <vector>
 #include <memory>
-#include "c_ops/quantd_type_cast.h"
-#include "c_ops/cast.h"
+#include "ops/quant_dtype_cast.h"
+#include "ops/cast.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TfliteDequantizeParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                     const std::unique_ptr<tflite::ModelT> &tflite_model) {
+ops::PrimitiveC *TfliteDequantizeParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                               const std::unique_ptr<tflite::ModelT> &tflite_model) {
   auto &tflite_subgraph = tflite_model->subgraphs.front();
   if (tflite_subgraph == nullptr) {
     MS_LOG(ERROR) << "tflite_subgraph is nullptr";
@@ -40,7 +40,7 @@ mindspore::PrimitiveC *TfliteDequantizeParser::Parse(const std::unique_ptr<tflit
   }
   if ((GetTfliteDataType(in_tensor->type) == kNumberTypeInt8 ||
        GetTfliteDataType(in_tensor->type) == kNumberTypeUInt8)) {
-    auto prim = new (std::nothrow) mindspore::QuantDTypeCast();
+    auto prim = new (std::nothrow) ops::QuantDTypeCast();
     if (prim == nullptr) {
       MS_LOG(ERROR) << "new Cast failed";
       return nullptr;
@@ -51,7 +51,7 @@ mindspore::PrimitiveC *TfliteDequantizeParser::Parse(const std::unique_ptr<tflit
 
     return prim;
   } else {
-    auto prim = new (std::nothrow) mindspore::Cast();
+    auto prim = new (std::nothrow) ops::Cast();
     if (prim == nullptr) {
       MS_LOG(ERROR) << "new Cast failed";
       return nullptr;

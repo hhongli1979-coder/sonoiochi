@@ -19,13 +19,13 @@
 #include <vector>
 #include <memory>
 #include <string>
-#include "c_ops/batch_to_space.h"
+#include "ops/batch_to_space.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TfliteBatchToSpaceParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                       const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::BatchToSpace();
+ops::PrimitiveC *TfliteBatchToSpaceParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                 const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::BatchToSpace();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new BatchToSpace failed";
     return nullptr;

@@ -15,7 +15,7 @@
  */
 #include "tools/optimizer/graph/update_conv2d_param_pass.h"
 #include <memory>
-#include "c_ops/fusion/conv2d_fusion.h"
+#include "ops/fusion/conv2d_fusion.h"
 #include "mindspore/lite/include/errorcode.h"
 
 namespace mindspore::opt {
@@ -33,15 +33,15 @@ bool UpdateConv2DParamPass::Run(const FuncGraphPtr &func_graph) {
     }
     if (CheckPrimitiveType(node, prim::kPrimConv2DFusion)) {
       auto dwconv2d_cnode = node->cast<CNodePtr>();
-      auto conv = GetValueNode<std::shared_ptr<mindspore::Conv2DFusion>>(dwconv2d_cnode->input(0));
+      auto conv = GetValueNode<std::shared_ptr<mindspore::ops::Conv2DFusion>>(dwconv2d_cnode->input(0));
       if (conv == nullptr) {
         MS_LOG(ERROR) << "Depthwise conv2D node has no primitiveC.";
         return RET_ERROR;
       }
-      if (conv->GetAttr(kIsDepthWise) == nullptr || !GetValue<bool>(conv->GetAttr(kIsDepthWise))) {
+      if (conv->GetAttr(ops::kIsDepthWise) == nullptr || !GetValue<bool>(conv->GetAttr(ops::kIsDepthWise))) {
         continue;
       }
-      int64_t channel_in = conv->GetAttr(kInChannel) != nullptr ? conv->get_in_channel() : -1;
+      int64_t channel_in = conv->GetAttr(ops::kInChannel) != nullptr ? conv->get_in_channel() : -1;
       if (channel_in == -1) {
         auto input_node = node->cast<CNodePtr>()->input(kAnfPopulaterInputNumTwo);
         MS_ASSERT(input_node != nullptr);

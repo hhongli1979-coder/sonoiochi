@@ -218,16 +218,16 @@ bool AnfEqual(const BaseRef &a, const BaseRef &b) {
         lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
         return false;
       }
-      if (utils::isa<mindspore::PrimitiveC>(a_value_ptr) && utils::isa<mindspore::PrimitiveC>(b_value_ptr)) {
-        auto a_obj = (mindspore::PrimitiveC *)(a_value_ptr.get());
-        auto b_obj = (mindspore::PrimitiveC *)(b_value_ptr.get());
+      if (utils::isa<mindspore::ops::PrimitiveC>(a_value_ptr) && utils::isa<mindspore::ops::PrimitiveC>(b_value_ptr)) {
+        auto a_obj = (mindspore::ops::PrimitiveC *)(a_value_ptr.get());
+        auto b_obj = (mindspore::ops::PrimitiveC *)(b_value_ptr.get());
         return (*a_obj) == (*b_obj);
       } else {
         return (*a_value_ptr) == (*b_value_ptr);
       }
     }
   }
-  if (a.m_ptr->isa<mindspore::PrimitiveC>() && b.m_ptr->isa<mindspore::PrimitiveC>()) {
+  if (a.m_ptr->isa<mindspore::ops::PrimitiveC>() && b.m_ptr->isa<mindspore::ops::PrimitiveC>()) {
     auto a_value_node_ptr = a.m_ptr->cast<PrimitiveCPtr>();
     auto b_value_node_ptr = b.m_ptr->cast<PrimitiveCPtr>();
     return a_value_node_ptr->name() == b_value_node_ptr->name();

@@ -16,13 +16,12 @@
 
 #include "tools/converter/parser/onnx/onnx_batchnorm_parser.h"
 #include <memory>
-#include "c_ops/fused_batch_norm.h"
+#include "ops/fused_batch_norm.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *OnnxBatchNormParser::Parse(const onnx::GraphProto &onnx_graph,
-                                                  const onnx::NodeProto &onnx_node) {
-  auto primitive_c = new (std::nothrow) mindspore::FusedBatchNorm;
+ops::PrimitiveC *OnnxBatchNormParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) ops::FusedBatchNorm;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new FusedBatchNorm failed";
     return nullptr;

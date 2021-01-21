@@ -18,13 +18,13 @@
 #include <vector>
 #include <memory>
 #include <map>
-#include "c_ops/mat_mul.h"
+#include "ops/mat_mul.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TfliteMatMulParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                 const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::MatMul();
+ops::PrimitiveC *TfliteMatMulParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                           const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::MatMul();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new MatMul failed";
     return nullptr;

@@ -58,9 +58,9 @@
     op_def.append(" {\n");
 
 #elif PRIMITIVE_WRITEABLE
-#define OP_SCHEMA_DEF(OP)                                                 \
-  namespace mindspore::lite::ops {                                        \
-  mindspore::schema::PrimitiveT *MSOp2SchemaOp(const mindspore::OP *op) { \
+#define OP_SCHEMA_DEF(OP)                                                      \
+  namespace mindspore::lite::ops {                                             \
+  mindspore::schema::PrimitiveT *MSOp2SchemaOp(const mindspore::ops::OP *op) { \
     mindspore::schema::OP##T *schema_op = new (std::nothrow) mindspore::schema::OP##T();
 #else
 #define OP_SCHEMA_DEF(OP)

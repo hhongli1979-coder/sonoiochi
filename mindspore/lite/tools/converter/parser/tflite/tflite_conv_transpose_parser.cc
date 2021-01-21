@@ -17,13 +17,13 @@
 #include "tools/converter/parser/tflite/tflite_conv_transpose_parser.h"
 #include <vector>
 #include <memory>
-#include "c_ops/fusion/conv2d_transpose_fusion.h"
+#include "ops/fusion/conv2d_transpose_fusion.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TfliteDeConvParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                 const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::Conv2dTransposeFusion();
+ops::PrimitiveC *TfliteDeConvParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                           const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::Conv2dTransposeFusion();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new Conv2dTransposeFusion failed";
     return nullptr;

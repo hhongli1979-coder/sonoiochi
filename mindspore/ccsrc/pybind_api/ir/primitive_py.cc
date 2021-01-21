@@ -28,6 +28,7 @@
 #include "utils/convert_utils_py.h"
 #include "utils/ms_context.h"
 #include "utils/primitive_utils.h"
+#include "utils/check_convert_utils.h"
 #include "pipeline/jit/resource.h"
 #include "pipeline/pynative/pynative_execute.h"
 
@@ -273,6 +274,8 @@ void PrimitivePy::AddPyAttr(const py::str &name, const py::object &obj) {
   if (!converted) {
     MS_LOG(EXCEPTION) << "Attribute convert error with type: " << std::string(py::str(obj));
   }
+  const std::string &prim_name = this->name();
+  CheckAndConvertUtils::ConvertStringImmToInt(prim_name, attr_name, &converted_ret);
   (void)this->AddAttr(attr_name, converted_ret);
 }
 

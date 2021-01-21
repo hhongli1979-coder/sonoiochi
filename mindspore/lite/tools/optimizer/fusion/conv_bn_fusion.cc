@@ -16,8 +16,8 @@
 
 #include "tools/optimizer/fusion/conv_bn_fusion.h"
 #include <memory>
-#include "c_ops/batch_norm.h"
-#include "c_ops/fused_batch_norm.h"
+#include "ops/batch_norm.h"
+#include "ops/fused_batch_norm.h"
 #include "src/param_value_lite.h"
 #include "utils/utils.h"
 #include "tools/optimizer/common/gllo_utils.h"
@@ -162,8 +162,8 @@ void ConvBatchNormFusion::InitTransParam(const CNodePtr &bn_node, int kernel_num
         CheckIfNodeIsParam(bn_scale_factor_node) != lite::RET_OK) {
       return;
     }
-    MS_ASSERT(utils::isa<std::shared_ptr<mindspore::BatchNorm>>(primitive_c));
-    auto primc = utils::cast<std::shared_ptr<mindspore::BatchNorm>>(primitive_c);
+    MS_ASSERT(utils::isa<std::shared_ptr<mindspore::ops::BatchNorm>>(primitive_c));
+    auto primc = utils::cast<std::shared_ptr<mindspore::ops::BatchNorm>>(primitive_c);
     MS_ASSERT(primc != nullptr);
     if (primc->GetAttr("epsilon") != nullptr) {
       eps = primc->get_epsilon();
@@ -177,8 +177,8 @@ void ConvBatchNormFusion::InitTransParam(const CNodePtr &bn_node, int kernel_num
     bn_bias_node = bn_node->input(kTFBNBiasIndex);
     bn_mean_node = bn_node->input(kTFBNMeanIndex);
     bn_variance_node = bn_node->input(kTFBNVarIndex);
-    MS_ASSERT(utils::isa<std::shared_ptr<mindspore::FusedBatchNorm>>(primitive_c));
-    auto primc = utils::cast<std::shared_ptr<mindspore::FusedBatchNorm>>(primitive_c);
+    MS_ASSERT(utils::isa<std::shared_ptr<mindspore::ops::FusedBatchNorm>>(primitive_c));
+    auto primc = utils::cast<std::shared_ptr<mindspore::ops::FusedBatchNorm>>(primitive_c);
     MS_ASSERT(primc != nullptr);
     if (primc->GetAttr("epsilon") != nullptr) {
       eps = primc->get_epsilon();

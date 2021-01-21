@@ -17,22 +17,22 @@
 #include <memory>
 #include <map>
 #include <vector>
-#include "c_ops/range.h"
+#include "ops/range.h"
 #include "tools/converter/parser/tf/tf_ragged_range_parser.h"
 #include "tools/converter/parser/tf/tf_node_parser_registry.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TFRaggedRangeParser::Parse(const tensorflow::NodeDef &tf_op,
-                                                  const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
-                                                  std::vector<std::string> *inputs, int *output_size) {
+ops::PrimitiveC *TFRaggedRangeParser::Parse(const tensorflow::NodeDef &tf_op,
+                                            const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
+                                            std::vector<std::string> *inputs, int *output_size) {
   MS_LOG(INFO) << "TF RaggedRangeParser";
   if (output_size == nullptr) {
     MS_LOG(ERROR) << "primitiveC is nullptr";
     return nullptr;
   }
 
-  auto primitive = new (std::nothrow) mindspore::Range;
+  auto primitive = new (std::nothrow) ops::Range;
   if (primitive == nullptr) {
     MS_LOG(ERROR) << "New RaggedRange failed";
     return nullptr;

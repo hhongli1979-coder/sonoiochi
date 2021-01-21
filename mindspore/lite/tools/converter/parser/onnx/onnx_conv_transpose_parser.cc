@@ -18,12 +18,12 @@
 #include <vector>
 #include <memory>
 #include <algorithm>
-#include "c_ops/fusion/conv2d_transpose_fusion.h"
+#include "ops/fusion/conv2d_transpose_fusion.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *OnnxDeConvParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
-  auto primitive_c = new (std::nothrow) mindspore::Conv2dTransposeFusion;
+ops::PrimitiveC *OnnxDeConvParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) ops::Conv2dTransposeFusion;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new Conv2dTransposeFusion failed";
     return nullptr;
@@ -121,7 +121,7 @@ mindspore::PrimitiveC *OnnxDeConvParser::Parse(const onnx::GraphProto &onnx_grap
   primitive_c->set_in_channel(weight_shape[0]);
   primitive_c->set_out_channel(weight_shape[1] * group);
   if (group != 1 && weight_shape[1] == 1) {
-    primitive_c->AddAttr(kIsDepthWise, MakeValue<bool>(true));
+    primitive_c->AddAttr(ops::kIsDepthWise, MakeValue<bool>(true));
   }
   return primitive_c;
 }

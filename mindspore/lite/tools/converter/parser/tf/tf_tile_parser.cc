@@ -19,14 +19,14 @@
 #include <map>
 #include <vector>
 #include "tools/converter/parser/tf/tf_node_parser_registry.h"
-#include "c_ops/fusion/tile_fusion.h"
+#include "ops/fusion/tile_fusion.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TFTileParser::Parse(const tensorflow::NodeDef &tf_op,
-                                           const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
-                                           std::vector<std::string> *inputs, int *output_size) {
-  auto primitive_c = new (std::nothrow) mindspore::TileFusion;
+ops::PrimitiveC *TFTileParser::Parse(const tensorflow::NodeDef &tf_op,
+                                     const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
+                                     std::vector<std::string> *inputs, int *output_size) {
+  auto primitive_c = new (std::nothrow) ops::TileFusion;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new TileFusion failed";
     return nullptr;

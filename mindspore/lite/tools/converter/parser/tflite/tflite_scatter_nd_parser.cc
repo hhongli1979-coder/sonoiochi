@@ -17,13 +17,13 @@
 #include "tools/converter/parser/tflite/tflite_scatter_nd_parser.h"
 #include <vector>
 #include <memory>
-#include "c_ops/scatter_nd.h"
+#include "ops/scatter_nd.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TfliteScatterNdParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                    const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::ScatterNd();
+ops::PrimitiveC *TfliteScatterNdParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                              const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::ScatterNd();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new ScatterNd failed";
     return nullptr;

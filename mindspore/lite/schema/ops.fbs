@@ -34,7 +34,7 @@ table ActivationGrad {
 
 table Adam {
     use_locking: bool;
-    use_nesteroy: bool;
+    use_nesterov: bool;
 }
 
 table AddFusion {

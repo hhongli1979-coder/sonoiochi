@@ -17,16 +17,16 @@
 #include "tools/converter/parser/tflite/tflite_logical_parser.h"
 #include <vector>
 #include <memory>
-#include "c_ops/logical_and.h"
-#include "c_ops/logical_not.h"
-#include "c_ops/logical_or.h"
+#include "ops/logical_and.h"
+#include "ops/logical_not.h"
+#include "ops/logical_or.h"
 
 namespace mindspore {
 namespace lite {
 
-mindspore::PrimitiveC *TfliteLogicalAndParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                     const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::LogicalAnd();
+ops::PrimitiveC *TfliteLogicalAndParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                               const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::LogicalAnd();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new LogicalAnd failed";
     return nullptr;
@@ -35,9 +35,9 @@ mindspore::PrimitiveC *TfliteLogicalAndParser::Parse(const std::unique_ptr<tflit
   return prim;
 }
 
-mindspore::PrimitiveC *TfliteLogicalNotParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                     const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::LogicalNot();
+ops::PrimitiveC *TfliteLogicalNotParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                               const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::LogicalNot();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new LogicalNot failed";
     return nullptr;
@@ -46,9 +46,9 @@ mindspore::PrimitiveC *TfliteLogicalNotParser::Parse(const std::unique_ptr<tflit
   return prim;
 }
 
-mindspore::PrimitiveC *TfliteLogicalOrParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                    const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::LogicalOr();
+ops::PrimitiveC *TfliteLogicalOrParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                              const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::LogicalOr();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new LogicalOr failed";
     return nullptr;

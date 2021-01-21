@@ -17,7 +17,7 @@
 #include <vector>
 #include <memory>
 #include <algorithm>
-#include "c_ops/fusion/conv2d_fusion.h"
+#include "ops/fusion/conv2d_fusion.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "src/tensor.h"
 #include "tools/converter/quantizer/quant_cast.h"
@@ -45,12 +45,13 @@ bool GroupDepthwiseOpConvertPass::Run(const FuncGraphPtr &graph) {
     MS_ASSERT(prim_node != nullptr);
     auto prim_value_node = prim_node->cast<ValueNodePtr>();
     MS_ASSERT(prim_value_node != nullptr && prim_value_node->value != nullptr);
-    auto conv2d_fusion = prim_value_node->value()->cast<std::shared_ptr<mindspore::Conv2DFusion>>();
+    auto conv2d_fusion = prim_value_node->value()->cast<std::shared_ptr<mindspore::ops::Conv2DFusion>>();
     if (conv2d_fusion == nullptr) {
       MS_LOG(ERROR) << "the input of depthwiseConv2d is null";
       return false;
     }
-    if (conv2d_fusion->GetAttr(kIsDepthWise) == nullptr || !GetValue<bool>(conv2d_fusion->GetAttr(kIsDepthWise))) {
+    if (conv2d_fusion->GetAttr(ops::kIsDepthWise) == nullptr ||
+        !GetValue<bool>(conv2d_fusion->GetAttr(ops::kIsDepthWise))) {
       continue;
     }
     auto data_node = conv_cnode->input(kConvInputIndex)->abstract();
@@ -74,7 +75,7 @@ bool GroupDepthwiseOpConvertPass::Run(const FuncGraphPtr &graph) {
       return true;
     }
     if (data_shape[3] == 1 || data_shape[3] != weight_shape[3]) {
-      conv2d_fusion->EraseAttr(kIsDepthWise);
+      conv2d_fusion->EraseAttr(ops::kIsDepthWise);
       conv2d_fusion->set_group(static_cast<int64_t>(data_shape[3]));
       conv2d_fusion->set_in_channel(data_shape[3]);
       MS_ASSERT(conv_cnode->inputs().size() > kConvWeightIndex);

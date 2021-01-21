@@ -17,13 +17,13 @@
 #include "tools/converter/parser/tflite/tflite_strided_slice_parser.h"
 #include <vector>
 #include <memory>
-#include "c_ops/strided_slice.h"
+#include "ops/strided_slice.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TfliteStridedSliceParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                       const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::StridedSlice();
+ops::PrimitiveC *TfliteStridedSliceParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                 const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::StridedSlice();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new StridedSlice failed";
     return nullptr;

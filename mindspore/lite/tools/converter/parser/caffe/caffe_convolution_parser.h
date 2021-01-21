@@ -29,7 +29,7 @@ class CaffeConvolutionParser : public CaffeNodeParser {
   CaffeConvolutionParser() : CaffeNodeParser("convolution") {}
   ~CaffeConvolutionParser() override = default;
 
-  mindspore::PrimitiveC *Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) override;
+  ops::PrimitiveC *Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) override;
 };
 }  // namespace lite
 }  // namespace mindspore

@@ -19,14 +19,14 @@
 #include <map>
 #include <vector>
 #include "tools/converter/parser/tf/tf_node_parser_registry.h"
-#include "c_ops/tensor_list_get_item.h"
+#include "ops/tensor_list_get_item.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TFTensorListGetItemParser::Parse(
-  const tensorflow::NodeDef &tf_op, const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
-  std::vector<std::string> *inputs, int *output_size) {
-  auto primitive = new (std::nothrow) mindspore::TensorListGetItem;
+ops::PrimitiveC *TFTensorListGetItemParser::Parse(const tensorflow::NodeDef &tf_op,
+                                                  const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
+                                                  std::vector<std::string> *inputs, int *output_size) {
+  auto primitive = new (std::nothrow) ops::TensorListGetItem;
   if (primitive == nullptr) {
     MS_LOG(ERROR) << "New TensorListGetItem failed";
     return nullptr;

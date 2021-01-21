@@ -25,7 +25,7 @@
 #include "tools/converter/parser/caffe/caffe_node_parser.h"
 #include "include/errorcode.h"
 #include "src/common/log_adapter.h"
-#include "c_ops/primitive_c.h"
+#include "ops/primitive_c.h"
 #include "mindspore/core/utils/check_convert_utils.h"
 
 namespace mindspore {
@@ -36,7 +36,7 @@ class CaffeNodeParser {
 
   virtual ~CaffeNodeParser() {}
 
-  virtual mindspore::PrimitiveC *Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
+  virtual ops::PrimitiveC *Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
     return nullptr;
   }
 

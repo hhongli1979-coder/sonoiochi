@@ -19,9 +19,9 @@
 #include <functional>
 #include <memory>
 #include <algorithm>
-#include "c_ops/fusion/conv2d_fusion.h"
-#include "c_ops/fusion/conv2d_transpose_fusion.h"
-#include "c_ops/fusion/pow_fusion.h"
+#include "ops/fusion/conv2d_fusion.h"
+#include "ops/fusion/conv2d_transpose_fusion.h"
+#include "ops/fusion/pow_fusion.h"
 #include "include/errorcode.h"
 
 namespace mindspore::opt {
@@ -33,7 +33,7 @@ STATUS OnnxInputAdjustOpPass::AddAttrToInput(const FuncGraphPtr &func_graph, con
     MS_LOG(ERROR) << "input is invalid.";
     return lite::RET_INPUT_TENSOR_ERROR;
   }
-  auto primitive_c = GetValueNode<std::shared_ptr<mindspore::PrimitiveC>>(cnode->input(0));
+  auto primitive_c = GetValueNode<PrimitiveCPtr>(cnode->input(0));
   MS_LOG(INFO) << "supplement " << attr_name << " attr to input";
   auto value_ptr = primitive_c->GetAttr(attr_name);
   auto inputs = cnode->inputs();
@@ -126,19 +126,14 @@ STATUS OnnxInputAdjustOpPass::AdjustPower(const CNodePtr &cnode) {
   }
   if (std::accumulate(pow_default->tensor_shape().begin(), pow_default->tensor_shape().end(), 1,
                       std::multiplies<int>()) != 1) {
-    MS_LOG(ERROR) << "the pow element num is bigger than 1, which don't support now.";
-    return lite::RET_NOT_SUPPORT;
+    MS_LOG(WARNING) << "the pow element num is bigger than 1, which don't support now when inferring.";
   }
-  if (pow_default->tensor_addr() == nullptr) {
-    MS_LOG(ERROR) << "power's attr pow can't be obtained.";
-    return lite::RET_INVALID_OP_ATTR;
-  }
-  auto primitive_c = GetValueNode<std::shared_ptr<mindspore::PowFusion>>(cnode->input(0));
-  if (primitive_c == nullptr) {
-    MS_LOG(ERROR) << "get primitive_c failed.";
-    return lite::RET_NULL_PTR;
-  }
-  primitive_c->set_power(*reinterpret_cast<float *>(pow_default->tensor_addr()));
+  //  auto primitive_c = GetValueNode<std::shared_ptr<ops::PowFusion>>(cnode->input(0));
+  //  if (primitive_c == nullptr) {
+  //    MS_LOG(ERROR) << "get primitive_c failed.";
+  //    return lite::RET_NULL_PTR;
+  //  }
+  //  primitive_c->set_power(*reinterpret_cast<float *>(pow_default->tensor_addr()));
   //  auto inputs = cnode->inputs();
   //  inputs.pop_back();
   //  cnode->set_inputs(inputs);
@@ -171,21 +166,22 @@ STATUS OnnxInputAdjustOpPass::AdjustConvOrDeConv(const CNodePtr &cnode) {
     return lite::RET_ERROR;
   }
   if (CheckPrimitiveType(cnode, prim::kPrimConv2DFusion)) {
-    auto conv2d_prim = GetValueNode<std::shared_ptr<mindspore::Conv2DFusion>>(cnode->input(0));
+    auto conv2d_prim = GetValueNode<std::shared_ptr<mindspore::ops::Conv2DFusion>>(cnode->input(0));
     if (conv2d_prim == nullptr) {
       MS_LOG(ERROR) << "node is not conv2d fusion.";
       return lite::RET_NULL_PTR;
     }
-    int format = conv2d_prim->GetAttr(kFormat) != nullptr ? static_cast<int>(conv2d_prim->get_format()) : 0;
+    int format = conv2d_prim->GetAttr(ops::kFormat) != nullptr ? static_cast<int>(conv2d_prim->get_format()) : 0;
     weight_param_value->set_format(static_cast<schema::Format>(format));
   } else {
-    auto conv2d_transpose_prim = GetValueNode<std::shared_ptr<mindspore::Conv2dTransposeFusion>>(cnode->input(0));
+    auto conv2d_transpose_prim = GetValueNode<std::shared_ptr<mindspore::ops::Conv2dTransposeFusion>>(cnode->input(0));
     if (conv2d_transpose_prim == nullptr) {
       MS_LOG(ERROR) << "node is not conv2d transpose.";
       return lite::RET_NULL_PTR;
     }
-    int format =
-      conv2d_transpose_prim->GetAttr(kFormat) != nullptr ? static_cast<int>(conv2d_transpose_prim->get_format()) : 0;
+    int format = conv2d_transpose_prim->GetAttr(ops::kFormat) != nullptr
+                   ? static_cast<int>(conv2d_transpose_prim->get_format())
+                   : 0;
     weight_param_value->set_format(static_cast<schema::Format>(format));
   }
   return lite::RET_OK;

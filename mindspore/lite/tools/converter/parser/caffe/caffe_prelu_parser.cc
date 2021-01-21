@@ -16,13 +16,12 @@
 
 #include "tools/converter/parser/caffe/caffe_prelu_parser.h"
 #include <memory>
-#include "c_ops/fusion/prelu_fusion.h"
+#include "ops/fusion/prelu_fusion.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *CaffePReluParser::Parse(const caffe::LayerParameter &proto,
-                                               const caffe::LayerParameter &weight) {
-  auto primitive_c = new (std::nothrow) mindspore::PReLUFusion();
+ops::PrimitiveC *CaffePReluParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
+  auto primitive_c = new (std::nothrow) ops::PReLUFusion();
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new PReLUFusion failed";
     return nullptr;

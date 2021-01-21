@@ -18,13 +18,13 @@
 #include "tools/converter/parser/tflite/tflite_space_to_batch_nd_parser.h"
 #include <vector>
 #include <memory>
-#include "c_ops/space_to_batch_nd.h"
+#include "ops/space_to_batch_nd.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TfliteSpaceToBatchNDParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                         const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::SpaceToBatchND();
+ops::PrimitiveC *TfliteSpaceToBatchNDParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                   const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::SpaceToBatchND();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new SpaceToBatch failed";
     return nullptr;

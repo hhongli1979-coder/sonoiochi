@@ -18,13 +18,13 @@
 #include "tools/converter/parser/tflite/tflite_unstack_parser.h"
 #include <vector>
 #include <memory>
-#include "c_ops/unpack.h"
+#include "ops/unpack.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TfliteUnstackParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                  const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::Unpack();
+ops::PrimitiveC *TfliteUnstackParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                            const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::Unpack();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new Unpack failed";
     return nullptr;

@@ -16,13 +16,13 @@
 
 #include "tools/converter/parser/onnx/onnx_non_max_suppression_parser.h"
 #include <memory>
-#include "c_ops/non_max_suppression.h"
+#include "ops/non_max_suppression.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *OnnxNonMaxSuppressionParser::Parse(const onnx::GraphProto &onnx_graph,
-                                                          const onnx::NodeProto &onnx_node) {
-  auto primitive_c = new (std::nothrow) mindspore::NonMaxSuppression;
+ops::PrimitiveC *OnnxNonMaxSuppressionParser::Parse(const onnx::GraphProto &onnx_graph,
+                                                    const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) ops::NonMaxSuppression;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new NonMaxSuppression failed";
     return nullptr;

@@ -16,12 +16,12 @@
 
 #include "tools/converter/parser/onnx/onnx_topk_parser.h"
 #include <memory>
-#include "c_ops/fusion/topk_fusion.h"
+#include "ops/fusion/topk_fusion.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *OnnxTopkParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
-  auto primitive_c = new (std::nothrow) mindspore::TopKFusion;
+ops::PrimitiveC *OnnxTopkParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) ops::TopKFusion;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new TopKFusion failed";
     return nullptr;

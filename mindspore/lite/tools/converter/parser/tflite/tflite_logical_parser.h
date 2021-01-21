@@ -29,24 +29,24 @@ class TfliteLogicalAndParser : public TfliteNodeParser {
  public:
   TfliteLogicalAndParser() : TfliteNodeParser("LogicalAnd") {}
 
-  mindspore::PrimitiveC *Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                               const std::unique_ptr<tflite::ModelT> &tflite_model) override;
+  ops::PrimitiveC *Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                         const std::unique_ptr<tflite::ModelT> &tflite_model) override;
 };
 
 class TfliteLogicalNotParser : public TfliteNodeParser {
  public:
   TfliteLogicalNotParser() : TfliteNodeParser("LogicalNot") {}
 
-  mindspore::PrimitiveC *Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                               const std::unique_ptr<tflite::ModelT> &tflite_model) override;
+  ops::PrimitiveC *Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                         const std::unique_ptr<tflite::ModelT> &tflite_model) override;
 };
 
 class TfliteLogicalOrParser : public TfliteNodeParser {
  public:
   TfliteLogicalOrParser() : TfliteNodeParser("LogicalOr") {}
 
-  mindspore::PrimitiveC *Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                               const std::unique_ptr<tflite::ModelT> &tflite_model) override;
+  ops::PrimitiveC *Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                         const std::unique_ptr<tflite::ModelT> &tflite_model) override;
 };
 }  // namespace lite
 }  // namespace mindspore

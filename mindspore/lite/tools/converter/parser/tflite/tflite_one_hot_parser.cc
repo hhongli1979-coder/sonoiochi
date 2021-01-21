@@ -17,13 +17,13 @@
 #include "tools/converter/parser/tflite/tflite_one_hot_parser.h"
 #include <vector>
 #include <memory>
-#include "c_ops/one_hot.h"
+#include "ops/one_hot.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TfliteOneHotParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                 const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::OneHot();
+ops::PrimitiveC *TfliteOneHotParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                           const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::OneHot();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new OneHot failed";
     return nullptr;

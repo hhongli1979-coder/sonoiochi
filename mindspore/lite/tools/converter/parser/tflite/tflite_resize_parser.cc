@@ -19,13 +19,13 @@
 #include <memory>
 #include <string>
 #include <vector>
-#include "c_ops/resize.h"
+#include "ops/resize.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TfliteResizeParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                 const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::Resize();
+ops::PrimitiveC *TfliteResizeParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                           const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::Resize();
   auto &tflite_subgraph = tflite_model->subgraphs.front();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new Resize failed";

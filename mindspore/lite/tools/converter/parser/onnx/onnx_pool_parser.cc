@@ -17,13 +17,13 @@
 #include "tools/converter/parser/onnx/onnx_pool_parser.h"
 #include <memory>
 #include <vector>
-#include "c_ops/fusion/avg_pool_fusion.h"
-#include "c_ops/fusion/max_pool_fusion.h"
+#include "ops/fusion/avg_pool_fusion.h"
+#include "ops/fusion/max_pool_fusion.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *OnnxAvgPoolParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
-  auto primitive_c = new (std::nothrow) mindspore::AvgPoolFusion;
+ops::PrimitiveC *OnnxAvgPoolParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) ops::AvgPoolFusion;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new AvgPoolFusion failed";
     return nullptr;
@@ -98,8 +98,8 @@ mindspore::PrimitiveC *OnnxAvgPoolParser::Parse(const onnx::GraphProto &onnx_gra
   return primitive_c;
 }
 
-mindspore::PrimitiveC *OnnxMaxPoolParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
-  auto primitive_c = new (std::nothrow) mindspore::MaxPoolFusion;
+ops::PrimitiveC *OnnxMaxPoolParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) ops::MaxPoolFusion;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new MaxPoolFusion failed";
     return nullptr;

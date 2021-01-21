@@ -25,8 +25,8 @@
 #include <algorithm>
 #include <limits>
 #include <utility>
-#include "c_ops/mat_mul.h"
-#include "c_ops/fusion/full_connection.h"
+#include "ops/mat_mul.h"
+#include "ops/fusion/full_connection.h"
 #include "tools/converter/quantizer/quantizer.h"
 #include "include/errorcode.h"
 #include "ir/func_graph.h"
@@ -138,11 +138,11 @@ STATUS QuantFilter(const ParamValueLitePtr &weight, const std::shared_ptr<mindsp
   MS_ASSERT(primitive_c != nullptr);
   auto dims = weight->tensor_shape();
   if (per_channel) {
-    if (dims.size() != 4 && dims.size() != 2 && primitive_c->name() != kNameMatMul) {
+    if (dims.size() != 4 && dims.size() != 2 && primitive_c->name() != ops::kNameMatMul) {
       MS_LOG(INFO) << "weight dims size: " << dims.size() << " switch to per-layer quant mode.";
       per_channel = false;
     } else {
-      if (dims.size() == 2 && primitive_c->name() != kNameFullConnection) {
+      if (dims.size() == 2 && primitive_c->name() != ops::kNameFullConnection) {
         MS_LOG(INFO) << "weight dims size is 2 but op_type is not FullConnection, switch to per-layer quant mode.";
         per_channel = false;
       }

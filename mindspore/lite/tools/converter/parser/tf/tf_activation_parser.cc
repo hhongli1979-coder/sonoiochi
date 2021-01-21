@@ -18,14 +18,14 @@
 #include <map>
 #include <vector>
 #include "tools/converter/parser/tf/tf_node_parser_registry.h"
-#include "c_ops/fusion/activation.h"
+#include "ops/fusion/activation.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TFActivationParser::Parse(const tensorflow::NodeDef &tf_op,
-                                                 const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
-                                                 std::vector<std::string> *inputs, int *output_size) {
-  auto primitive_c = new (std::nothrow) mindspore::Activation();
+ops::PrimitiveC *TFActivationParser::Parse(const tensorflow::NodeDef &tf_op,
+                                           const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
+                                           std::vector<std::string> *inputs, int *output_size) {
+  auto primitive_c = new (std::nothrow) ops::Activation();
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new Activation failed";
     return nullptr;

@@ -18,13 +18,13 @@
 #include <vector>
 #include <memory>
 #include <algorithm>
-#include "c_ops/squeeze.h"
+#include "ops/squeeze.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TfliteSqueezeParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                  const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::Squeeze();
+ops::PrimitiveC *TfliteSqueezeParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                            const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::Squeeze();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new Squeeze failed";
     return nullptr;

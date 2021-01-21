@@ -18,14 +18,13 @@
 #include <cmath>
 #include <memory>
 #include "tools/common/tensor_util.h"
-#include "c_ops/batch_norm.h"
+#include "ops/batch_norm.h"
 
 namespace mindspore {
 namespace lite {
 using STATUS = int;
-mindspore::PrimitiveC *CaffeBatchNormParser::Parse(const caffe::LayerParameter &proto,
-                                                   const caffe::LayerParameter &weight) {
-  auto primitive_c = new (std::nothrow) mindspore::BatchNorm();
+ops::PrimitiveC *CaffeBatchNormParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
+  auto primitive_c = new (std::nothrow) ops::BatchNorm();
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new BatchNorm failed";
     return nullptr;

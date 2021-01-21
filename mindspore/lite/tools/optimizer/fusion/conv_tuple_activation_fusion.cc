@@ -16,8 +16,8 @@
 
 #include "tools/optimizer/fusion/conv_tuple_activation_fusion.h"
 #include <memory>
-#include "c_ops/fusion/activation.h"
-#include "c_ops/fusion/conv2d_fusion.h"
+#include "ops/fusion/activation.h"
+#include "ops/fusion/conv2d_fusion.h"
 #include "tools/optimizer/common/gllo_utils.h"
 
 namespace mindspore::opt {
@@ -56,7 +56,7 @@ const AnfNodePtr ConvTupleActivationFusion::Process(const FuncGraphPtr &func_gra
   if (!CheckPrimitiveType(act_node, prim::kPrimActivation)) {
     return nullptr;
   }
-  auto act_prim = GetValueNode<std::shared_ptr<mindspore::Activation>>(act_node->input(0));
+  auto act_prim = GetValueNode<std::shared_ptr<mindspore::ops::Activation>>(act_node->input(0));
   MS_ASSERT(act_prim != nullptr);
   AnfNodePtr tuple_node = act_node->input(1);
   MS_ASSERT(tuple_node != nullptr);
@@ -71,14 +71,14 @@ const AnfNodePtr ConvTupleActivationFusion::Process(const FuncGraphPtr &func_gra
     }
     auto conv_cnode = conv_node->cast<CNodePtr>();
     if (CheckPrimitiveType(conv_node, prim::kPrimConv2DFusion)) {
-      auto primc = GetValueNode<std::shared_ptr<mindspore::Conv2DFusion>>(conv_cnode->input(0));
+      auto primc = GetValueNode<std::shared_ptr<mindspore::ops::Conv2DFusion>>(conv_cnode->input(0));
       MS_ASSERT(primc != nullptr);
-      if (primc->GetAttr(kActivationType) == nullptr || primc->get_activation_type() == mindspore::NO_ACTIVATION) {
-        if (act_prim->GetAttr(kActivationType) != nullptr && act_prim->get_activation_type() == mindspore::RELU) {
+      if (primc->GetAttr(ops::kActivationType) == nullptr || primc->get_activation_type() == mindspore::NO_ACTIVATION) {
+        if (act_prim->GetAttr(ops::kActivationType) != nullptr && act_prim->get_activation_type() == mindspore::RELU) {
           primc->set_activation_type(mindspore::RELU);
           conv_node->set_abstract(act_node->abstract());
           return conv_node;
-        } else if (act_prim->GetAttr(kActivationType) != nullptr &&
+        } else if (act_prim->GetAttr(ops::kActivationType) != nullptr &&
                    act_prim->get_activation_type() == mindspore::RELU6) {
           primc->set_activation_type(mindspore::RELU6);
           conv_node->set_abstract(act_node->abstract());

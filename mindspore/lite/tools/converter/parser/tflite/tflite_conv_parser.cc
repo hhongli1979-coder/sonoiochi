@@ -17,13 +17,13 @@
 #include "tools/converter/parser/tflite/tflite_conv_parser.h"
 #include <vector>
 #include <memory>
-#include "c_ops/fusion/conv2d_fusion.h"
+#include "ops/fusion/conv2d_fusion.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TfliteConvParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                               const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::Conv2DFusion();
+ops::PrimitiveC *TfliteConvParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                         const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::Conv2DFusion();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new Conv2DFusion failed";
     return nullptr;
@@ -77,9 +77,9 @@ mindspore::PrimitiveC *TfliteConvParser::Parse(const std::unique_ptr<tflite::Ope
   return prim;
 }
 
-mindspore::PrimitiveC *TfliteDepthwiseConv2DParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                          const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::Conv2DFusion();
+ops::PrimitiveC *TfliteDepthwiseConv2DParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                    const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::Conv2DFusion();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new Conv2DFusion failed";
     return nullptr;
@@ -136,7 +136,7 @@ mindspore::PrimitiveC *TfliteDepthwiseConv2DParser::Parse(const std::unique_ptr<
   } else if (status == RET_OK) {
     prim->set_pad_list(params);
   }
-  prim->AddAttr(kIsDepthWise, MakeValue<bool>(true));
+  prim->AddAttr(ops::kIsDepthWise, MakeValue<bool>(true));
 
   return prim;
 }

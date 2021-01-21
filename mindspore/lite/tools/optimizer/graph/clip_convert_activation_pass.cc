@@ -16,9 +16,9 @@
 #include "tools/optimizer/graph/clip_convert_activation_pass.h"
 #include <vector>
 #include <memory>
-#include "c_ops/clip.h"
-#include "c_ops/fusion/activation.h"
-#include "c_ops/op_utils.h"
+#include "ops/clip.h"
+#include "ops/fusion/activation.h"
+#include "ops/op_utils.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "src/tensor.h"
 #include "tools/converter/quantizer/quant_cast.h"
@@ -42,14 +42,14 @@ bool ClipConvertActivationPass::Run(const FuncGraphPtr &graph) {
     }
     auto clip_cnode = node->cast<CNodePtr>();
     MS_ASSERT(clip_cnode->size() >= kClipMinIndex);
-    auto clip_c = GetValueNode<PrimClipPtr>(clip_cnode->input(0));
+    auto clip_c = GetValueNode<ops::PrimClipPtr>(clip_cnode->input(0));
     MS_ASSERT(clip_c != nullptr);
     float max = -1;
     float min = -1;
-    if (clip_c->GetAttr(kMax) != nullptr) {
+    if (clip_c->GetAttr(ops::kMax) != nullptr) {
       max = clip_c->get_max();
     }
-    if (clip_c->GetAttr(kMin) != nullptr) {
+    if (clip_c->GetAttr(ops::kMin) != nullptr) {
       min = clip_c->get_min();
     }
     if ((min == -1) && (max == -1)) {
@@ -77,7 +77,7 @@ bool ClipConvertActivationPass::Run(const FuncGraphPtr &graph) {
     }
     auto manager = graph->manager();
 
-    auto primitive_c = std::make_shared<mindspore::Activation>();
+    auto primitive_c = std::make_shared<mindspore::ops::Activation>();
     primitive_c->Init(0, min, max, mindspore::RELU6);
     if (min != 0 || max != 6) {
       primitive_c->set_activation_type(mindspore::HARD_TANH);

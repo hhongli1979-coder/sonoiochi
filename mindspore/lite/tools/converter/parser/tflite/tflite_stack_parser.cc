@@ -17,13 +17,13 @@
 #include "tools/converter/parser/tflite/tflite_stack_parser.h"
 #include <vector>
 #include <memory>
-#include "c_ops/stack.h"
+#include "ops/stack.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TfliteStackParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::Stack();
+ops::PrimitiveC *TfliteStackParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                          const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::Stack();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new Stack failed";
     return nullptr;

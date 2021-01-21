@@ -17,12 +17,12 @@
 #include "tools/converter/parser/onnx/onnx_gemm_parser.h"
 #include <vector>
 #include <memory>
-#include "c_ops/make_tuple.h"
+#include "ops/make_tuple.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *OnnxGemmParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
-  auto primitive_c = new (std::nothrow) mindspore::MakeTuple;
+ops::PrimitiveC *OnnxGemmParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) ops::MakeTuple;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new MakeTuple failed";
     return nullptr;
@@ -34,7 +34,7 @@ mindspore::PrimitiveC *OnnxGemmParser::Parse(const onnx::GraphProto &onnx_graph,
     return nullptr;
   }
   auto *matmul_primitive = node_parser->Parse(onnx_graph, onnx_node);
-  primitive_c->AddAttr("MatMul", std::shared_ptr<mindspore::PrimitiveC>(matmul_primitive));
+  primitive_c->AddAttr("MatMul", std::shared_ptr<ops::PrimitiveC>(matmul_primitive));
 
   node_parser = OnnxNodeParserRegistry::GetInstance()->GetNodeParser("BiasAdd");
   if (node_parser == nullptr) {
@@ -42,7 +42,7 @@ mindspore::PrimitiveC *OnnxGemmParser::Parse(const onnx::GraphProto &onnx_graph,
     return nullptr;
   }
   auto *bias_add_primitive = node_parser->Parse(onnx_graph, onnx_node);
-  primitive_c->AddAttr("BiasAdd", std::shared_ptr<mindspore::PrimitiveC>(bias_add_primitive));
+  primitive_c->AddAttr("BiasAdd", std::shared_ptr<ops::PrimitiveC>(bias_add_primitive));
 
   return primitive_c;
 }

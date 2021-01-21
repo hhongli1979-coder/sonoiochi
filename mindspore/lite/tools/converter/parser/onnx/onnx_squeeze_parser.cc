@@ -17,12 +17,12 @@
 #include "tools/converter/parser/onnx/onnx_squeeze_parser.h"
 #include <memory>
 #include <vector>
-#include "c_ops/squeeze.h"
+#include "ops/squeeze.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *OnnxSqueezeParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
-  auto primitive_c = new (std::nothrow) mindspore::Squeeze;
+ops::PrimitiveC *OnnxSqueezeParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) ops::Squeeze;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new Squeeze failed";
     return nullptr;

@@ -18,15 +18,15 @@
 #include <memory>
 #include <vector>
 #include "tools/converter/parser/tflite/tflite_util.h"
-#include "c_ops/leaky_relu.h"
-#include "c_ops/fusion/prelu_fusion.h"
-#include "c_ops/fusion/activation.h"
+#include "ops/leaky_relu.h"
+#include "ops/fusion/prelu_fusion.h"
+#include "ops/fusion/activation.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TfliteReluParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                               const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::Activation();
+ops::PrimitiveC *TfliteReluParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                         const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::Activation();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new ReLU failed";
     return nullptr;
@@ -37,9 +37,9 @@ mindspore::PrimitiveC *TfliteReluParser::Parse(const std::unique_ptr<tflite::Ope
   return prim;
 }
 
-mindspore::PrimitiveC *TfliteRelu6Parser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::Activation();
+ops::PrimitiveC *TfliteRelu6Parser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                          const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::Activation();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new Relu6 failed";
     return nullptr;
@@ -50,9 +50,9 @@ mindspore::PrimitiveC *TfliteRelu6Parser::Parse(const std::unique_ptr<tflite::Op
   return prim;
 }
 
-mindspore::PrimitiveC *TfliteLeakyReluParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                    const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::Activation();
+ops::PrimitiveC *TfliteLeakyReluParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                              const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::Activation();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new LeakyRelu failed";
     return nullptr;
@@ -71,9 +71,9 @@ mindspore::PrimitiveC *TfliteLeakyReluParser::Parse(const std::unique_ptr<tflite
   return prim;
 }
 
-mindspore::PrimitiveC *TflitePReLUParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::PReLUFusion();
+ops::PrimitiveC *TflitePReLUParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                          const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::PReLUFusion();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new PReLUFusion failed";
     return nullptr;
@@ -84,9 +84,9 @@ mindspore::PrimitiveC *TflitePReLUParser::Parse(const std::unique_ptr<tflite::Op
   return prim;
 }
 
-mindspore::PrimitiveC *TfliteTanhParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                               const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::Activation();
+ops::PrimitiveC *TfliteTanhParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                         const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::Activation();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new Tanh failed";
     return nullptr;
@@ -97,9 +97,9 @@ mindspore::PrimitiveC *TfliteTanhParser::Parse(const std::unique_ptr<tflite::Ope
   return prim;
 }
 
-mindspore::PrimitiveC *TfliteHardSwishParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                    const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::Activation();
+ops::PrimitiveC *TfliteHardSwishParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                              const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::Activation();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new HardSwish failed";
     return nullptr;
@@ -110,9 +110,9 @@ mindspore::PrimitiveC *TfliteHardSwishParser::Parse(const std::unique_ptr<tflite
   return prim;
 }
 
-mindspore::PrimitiveC *TfliteLogisticParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                   const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::Activation();
+ops::PrimitiveC *TfliteLogisticParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                             const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::Activation();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new Sigmoid failed";
     return nullptr;

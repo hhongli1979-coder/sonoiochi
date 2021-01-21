@@ -16,12 +16,12 @@
 
 #include "tools/converter/parser/onnx/onnx_lp_norm_parser.h"
 #include <memory>
-#include "c_ops/lp_normalization.h"
+#include "ops/lp_normalization.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *OnnxLpNormParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
-  auto primitive_c = new (std::nothrow) mindspore::LpNormalization;
+ops::PrimitiveC *OnnxLpNormParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) ops::LpNormalization;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new LpNormalization failed";
     return nullptr;

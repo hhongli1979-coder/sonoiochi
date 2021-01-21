@@ -17,13 +17,13 @@
 #include "tools/converter/parser/tflite/tflite_lsh_projection_parser.h"
 #include <vector>
 #include <memory>
-#include "c_ops/lsh_projection.h"
+#include "ops/lsh_projection.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TfliteLshProjectionParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                        const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::LshProjection();
+ops::PrimitiveC *TfliteLshProjectionParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                  const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::LshProjection();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new LshProjection failed";
     return nullptr;

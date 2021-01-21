@@ -16,12 +16,12 @@
 
 #include "tools/converter/parser/onnx/onnx_dropout_parser.h"
 #include <memory>
-#include "c_ops/dropout.h"
+#include "ops/dropout.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *OnnxDropoutParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
-  auto primitive_c = new (std::nothrow) mindspore::Dropout;
+ops::PrimitiveC *OnnxDropoutParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) ops::Dropout;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new Dropout failed";
     return nullptr;

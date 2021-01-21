@@ -29,12 +29,12 @@
 #include <thread>
 #include <vector>
 #include <fstream>
-#include "c_ops/fusion/conv2d_fusion.h"
-#include "c_ops/fusion/conv2d_transpose_fusion.h"
-#include "c_ops/fusion/full_connection.h"
-#include "c_ops/fusion/layer_norm_fusion.h"
-#include "c_ops/gather.h"
-#include "c_ops/tuple_get_item.h"
+#include "ops/fusion/conv2d_fusion.h"
+#include "ops/fusion/conv2d_transpose_fusion.h"
+#include "ops/fusion/full_connection.h"
+#include "ops/fusion/layer_norm_fusion.h"
+#include "ops/gather.h"
+#include "ops/tuple_get_item.h"
 #include "src/tensor.h"
 #include "tools/anf_exporter/anf_exporter.h"
 #include "tools/converter/quantizer/quant_cast.h"
@@ -335,7 +335,7 @@ STATUS Calibrator::ComputeThreshold() {
           for (const auto &output_diverg_info : outputs_diverg_info.second) {
             auto output_diverg_cnode = output_diverg_info->cnode;
             if (output_diverg_cnode == input_cnode) {
-              if (NodePrimitiveType(input_cnode) != kNameTupleGetItem) {
+              if (NodePrimitiveType(input_cnode) != ops::kNameTupleGetItem) {
                 *(input_infos[i]) = *output_diverg_info;
                 input_infos[i]->cnode = cnode;
                 already_computed = true;
@@ -590,7 +590,7 @@ PostTrainingQuantizer::PostTrainingQuantizer(FuncGraphPtr graph, string path, in
 }
 
 STATUS PostTrainingQuantizer::DoQuantInput(double scale, int32_t zeropoint, struct MaxMin *max_min,
-                                           const std::shared_ptr<mindspore::PrimitiveC> &primitive_c) const {
+                                           const std::shared_ptr<ops::PrimitiveC> &primitive_c) const {
   MS_ASSERT(max_min != nullptr);
   MS_ASSERT(lite_primitive != nullptr);
   auto quant_param_holder = GetCNodeQuantHolder(primitive_c);
@@ -611,7 +611,7 @@ STATUS PostTrainingQuantizer::DoQuantInput(double scale, int32_t zeropoint, stru
 }
 
 STATUS PostTrainingQuantizer::DoQuantOutput(double scale, int zeropoint, struct MaxMin *max_min,
-                                            const std::shared_ptr<mindspore::PrimitiveC> &primitive_c) const {
+                                            const std::shared_ptr<ops::PrimitiveC> &primitive_c) const {
   MS_ASSERT(max_min != nullptr);
   MS_ASSERT(lite_primitive != nullptr);
   auto quant_param_holder = GetCNodeQuantHolder(primitive_c);
@@ -631,8 +631,8 @@ STATUS PostTrainingQuantizer::DoQuantOutput(double scale, int zeropoint, struct 
   return RET_OK;
 }
 
-STATUS PostTrainingQuantizer::DoWeightQuant(const AnfNodePtr &weight,
-                                            std::shared_ptr<mindspore::PrimitiveC> primitive_c, bool perchanel) const {
+STATUS PostTrainingQuantizer::DoWeightQuant(const AnfNodePtr &weight, std::shared_ptr<ops::PrimitiveC> primitive_c,
+                                            bool perchanel) const {
   MS_ASSERT(weight != nullptr);
   MS_ASSERT(lite_primitive != nullptr);
   // perlayer
@@ -675,8 +675,7 @@ STATUS PostTrainingQuantizer::DoWeightQuant(const AnfNodePtr &weight,
   return RET_OK;
 }
 
-STATUS PostTrainingQuantizer::DoBiasQuant(const AnfNodePtr &bias,
-                                          const std::shared_ptr<mindspore::PrimitiveC> &primitive_c) {
+STATUS PostTrainingQuantizer::DoBiasQuant(const AnfNodePtr &bias, const std::shared_ptr<ops::PrimitiveC> &primitive_c) {
   if (primitive_c == nullptr || bias == nullptr) {
     MS_LOG(ERROR) << "null pointer!";
     return RET_NULL_PTR;
@@ -830,7 +829,7 @@ STATUS PostTrainingQuantizer::QuantNode() {
   auto cnodes = funcGraph->GetOrderedCnodes();
   for (auto &cnode : cnodes) {
     auto op_name = cnode->fullname_with_scope();
-    auto primitive_c = GetValueNode<std::shared_ptr<mindspore::PrimitiveC>>(cnode->input(0));
+    auto primitive_c = GetValueNode<std::shared_ptr<ops::PrimitiveC>>(cnode->input(0));
     if (primitive_c == nullptr) {
       MS_LOG(ERROR) << "primitive_c is nullptr";
       continue;
@@ -845,7 +844,7 @@ STATUS PostTrainingQuantizer::QuantNode() {
 
     auto op_type = primitive_c->name();
     MS_LOG(DEBUG) << "OpName: " << op_name;
-    if (op_type == kNameTupleGetItem) {
+    if (op_type == ops::kNameTupleGetItem) {
       auto index_node = cnode->input(2);
       auto index_value_node = std::dynamic_pointer_cast<mindspore::ValueNode>(index_node);
       if (index_value_node == nullptr) {
@@ -857,7 +856,7 @@ STATUS PostTrainingQuantizer::QuantNode() {
       MS_ASSERT(input_node != nullptr);
       auto input_cnode = std::dynamic_pointer_cast<mindspore::CNode>(input_node);
       MS_ASSERT(input_cnode != nullptr);
-      auto input_cnode_primitive_c = GetValueNode<std::shared_ptr<mindspore::PrimitiveC>>(input_cnode->input(0));
+      auto input_cnode_primitive_c = GetValueNode<std::shared_ptr<ops::PrimitiveC>>(input_cnode->input(0));
       if (input_cnode_primitive_c == nullptr) {
         MS_LOG(WARNING) << "input_cnode_primitive_c is null";
         continue;
@@ -875,8 +874,8 @@ STATUS PostTrainingQuantizer::QuantNode() {
       }
       primitive_quant_holder->set_quant_type(schema::QuantType_PostTraining);
       continue;
-    } else if (op_type != kNameConv2DFusion && op_type != kNameConv2dTransposeFusion &&
-               op_type != kNameFullConnection && op_type != kNameLayerNormFusion) {
+    } else if (op_type != ops::kNameConv2DFusion && op_type != ops::kNameConv2dTransposeFusion &&
+               op_type != ops::kNameFullConnection && op_type != ops::kNameLayerNormFusion) {
       for (size_t i = 1; i < cnode->inputs().size(); i++) {
         auto input_node = cnode->input(i);
         MS_ASSERT(input_node != nullptr);
@@ -887,11 +886,11 @@ STATUS PostTrainingQuantizer::QuantNode() {
           }
         }
         if (input_node->isa<mindspore::CNode>()) {
-          if (op_type == kNameGather) {
+          if (op_type == ops::kNameGather) {
             continue;
           }
           auto input_cnode = std::dynamic_pointer_cast<mindspore::CNode>(input_node);
-          auto input_cnode_primitive_c = GetValueNode<std::shared_ptr<mindspore::PrimitiveC>>(input_cnode->input(0));
+          auto input_cnode_primitive_c = GetValueNode<std::shared_ptr<ops::PrimitiveC>>(input_cnode->input(0));
           if (input_cnode_primitive_c == nullptr) {
             MS_LOG(DEBUG) << "input: " << i << " " << input_cnode->fullname_with_scope() << ": "
                           << " PrimitiveC is null";
@@ -957,7 +956,7 @@ STATUS PostTrainingQuantizer::QuantNode() {
       // do weight quant
       auto weight = cnode->input(2);
       bool perchannel = false;
-      if (op_type == kNameConv2DFusion || op_type == kNameFullConnection) {
+      if (op_type == ops::kNameConv2DFusion || op_type == ops::kNameFullConnection) {
         perchannel = true;
       }
       DoWeightQuant(weight, primitive_c, perchannel);
@@ -1028,7 +1027,7 @@ STATUS PostTrainingQuantizer::PreProcess() {
     if (strategy.CanOpPostQuantized(anf)) {
       calibrator_->AddQuantizedOp(cnode);
     }
-    auto primitive_c = GetValueNode<std::shared_ptr<mindspore::PrimitiveC>>(cnode->input(0));
+    auto primitive_c = GetValueNode<std::shared_ptr<ops::PrimitiveC>>(cnode->input(0));
     if (primitive_c == nullptr) {
       MS_LOG(ERROR) << cnode->fullname_with_scope() << " primitive is null";
       continue;
@@ -1405,7 +1404,7 @@ STATUS PostTrainingQuantizer::BiasCorrection(const FuncGraphPtr &func_graph) {
     auto op_name = cnode->fullname_with_scope();
     if (op_bias_diff_map.find(op_name) != op_bias_diff_map.end()) {
       const auto &bias_diff = op_bias_diff_map[op_name];
-      auto primitive_c = GetValueNode<std::shared_ptr<mindspore::PrimitiveC>>(cnode->input(0));
+      auto primitive_c = GetValueNode<std::shared_ptr<ops::PrimitiveC>>(cnode->input(0));
       if (primitive_c == nullptr) {
         MS_LOG(ERROR) << "primitive_c is nullptr";
         continue;

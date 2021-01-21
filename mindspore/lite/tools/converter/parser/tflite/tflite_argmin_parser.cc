@@ -18,13 +18,13 @@
 #include <memory>
 #include <vector>
 #include <map>
-#include "c_ops/fusion/arg_min_fusion.h"
+#include "ops/fusion/arg_min_fusion.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TfliteArgminParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                 const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::ArgMinFusion();
+ops::PrimitiveC *TfliteArgminParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                           const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::ArgMinFusion();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new ArgMinFusion failed";
     return nullptr;

@@ -17,13 +17,13 @@
 #include "tools/converter/parser/tflite/tflite_hashtable_lookup_parser.h"
 #include <vector>
 #include <memory>
-#include "c_ops/hashtable_lookup.h"
+#include "ops/hashtable_lookup.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TfliteHashtableLookupParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                          const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::HashtableLookup();
+ops::PrimitiveC *TfliteHashtableLookupParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                    const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::HashtableLookup();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new HashtableLookup failed";
     return nullptr;

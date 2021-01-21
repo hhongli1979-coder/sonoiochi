@@ -18,13 +18,13 @@
 #include "tools/converter/parser/tflite/tflite_unique_parser.h"
 #include <vector>
 #include <memory>
-#include "c_ops/unique.h"
+#include "ops/unique.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TfliteUniqueParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                 const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::Unique();
+ops::PrimitiveC *TfliteUniqueParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                           const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::Unique();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new Unique failed";
     return nullptr;

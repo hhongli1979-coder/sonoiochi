@@ -19,15 +19,15 @@
 #include <map>
 #include <vector>
 #include "tools/converter/parser/tf/tf_node_parser_registry.h"
-#include "c_ops/squeeze.h"
+#include "ops/squeeze.h"
 
 namespace mindspore {
 namespace lite {
 
-mindspore::PrimitiveC *TFSqueezeParser::Parse(const tensorflow::NodeDef &tf_op,
-                                              const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
-                                              std::vector<std::string> *inputs, int *output_size) {
-  auto primitive_c = new (std::nothrow) mindspore::Squeeze;
+ops::PrimitiveC *TFSqueezeParser::Parse(const tensorflow::NodeDef &tf_op,
+                                        const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
+                                        std::vector<std::string> *inputs, int *output_size) {
+  auto primitive_c = new (std::nothrow) ops::Squeeze;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new Squeeze failed";
     return nullptr;

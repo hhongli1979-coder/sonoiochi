@@ -16,12 +16,12 @@
 
 #include "tools/converter/parser/onnx/onnx_tile_parser.h"
 #include <vector>
-#include "c_ops/fusion/tile_fusion.h"
+#include "ops/fusion/tile_fusion.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *OnnxTileParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
-  auto primitive_c = new (std::nothrow) mindspore::TileFusion;
+ops::PrimitiveC *OnnxTileParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) ops::TileFusion;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new TileFusion failed";
     return nullptr;

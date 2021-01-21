@@ -16,7 +16,7 @@
 #include "tools/optimizer/graph/unused_transpose_node_remove_pass.h"
 #include <vector>
 #include <memory>
-#include "c_ops/transpose.h"
+#include "ops/transpose.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "include/errorcode.h"
 

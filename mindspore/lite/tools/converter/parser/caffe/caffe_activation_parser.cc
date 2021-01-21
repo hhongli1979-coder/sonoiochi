@@ -16,12 +16,12 @@
 
 #include "tools/converter/parser/caffe/caffe_activation_parser.h"
 #include <memory>
-#include "c_ops/fusion/activation.h"
+#include "ops/fusion/activation.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *CaffeReluParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
-  auto primitive_c = new (std::nothrow) mindspore::Activation();
+ops::PrimitiveC *CaffeReluParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
+  auto primitive_c = new (std::nothrow) ops::Activation();
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new ReLU failed";
     return nullptr;
@@ -40,9 +40,8 @@ mindspore::PrimitiveC *CaffeReluParser::Parse(const caffe::LayerParameter &proto
   return primitive_c;
 }
 
-mindspore::PrimitiveC *CaffeRelu6Parser::Parse(const caffe::LayerParameter &proto,
-                                               const caffe::LayerParameter &weight) {
-  auto primitive_c = new (std::nothrow) mindspore::Activation();
+ops::PrimitiveC *CaffeRelu6Parser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
+  auto primitive_c = new (std::nothrow) ops::Activation();
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new Relu6 failed";
     return nullptr;
@@ -53,9 +52,8 @@ mindspore::PrimitiveC *CaffeRelu6Parser::Parse(const caffe::LayerParameter &prot
   return primitive_c;
 }
 
-mindspore::PrimitiveC *CaffeSigmoidParser::Parse(const caffe::LayerParameter &proto,
-                                                 const caffe::LayerParameter &weight) {
-  auto primitive_c = new (std::nothrow) mindspore::Activation();
+ops::PrimitiveC *CaffeSigmoidParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
+  auto primitive_c = new (std::nothrow) ops::Activation();
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new Sigmoid failed";
     return nullptr;
@@ -66,8 +64,8 @@ mindspore::PrimitiveC *CaffeSigmoidParser::Parse(const caffe::LayerParameter &pr
   return primitive_c;
 }
 
-mindspore::PrimitiveC *CaffeTanhParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
-  auto primitive_c = new (std::nothrow) mindspore::Activation();
+ops::PrimitiveC *CaffeTanhParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
+  auto primitive_c = new (std::nothrow) ops::Activation();
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new Tanh failed";
     return nullptr;

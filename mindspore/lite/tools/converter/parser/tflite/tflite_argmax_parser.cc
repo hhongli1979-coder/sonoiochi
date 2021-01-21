@@ -18,13 +18,13 @@
 #include <memory>
 #include <vector>
 #include <map>
-#include "c_ops/fusion/arg_max_fusion.h"
+#include "ops/fusion/arg_max_fusion.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TfliteArgmaxParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                 const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::ArgMaxFusion();
+ops::PrimitiveC *TfliteArgmaxParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                           const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::ArgMaxFusion();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new ArgMaxFusion failed";
     return nullptr;

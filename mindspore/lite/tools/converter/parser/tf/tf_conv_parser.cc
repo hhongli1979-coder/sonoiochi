@@ -20,14 +20,14 @@
 #include <vector>
 #include "tools/converter/parser/tf/tf_node_parser_registry.h"
 #include "tools/converter/parser/tf/tf_util.h"
-#include "c_ops/fusion/conv2d_fusion.h"
+#include "ops/fusion/conv2d_fusion.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TFConvParser::Parse(const tensorflow::NodeDef &tf_op,
-                                           const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
-                                           std::vector<std::string> *inputs, int *output_size) {
-  auto primitive_c = new (std::nothrow) mindspore::Conv2DFusion;
+ops::PrimitiveC *TFConvParser::Parse(const tensorflow::NodeDef &tf_op,
+                                     const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
+                                     std::vector<std::string> *inputs, int *output_size) {
+  auto primitive_c = new (std::nothrow) ops::Conv2DFusion;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new Conv2DFusion failed";
     return nullptr;

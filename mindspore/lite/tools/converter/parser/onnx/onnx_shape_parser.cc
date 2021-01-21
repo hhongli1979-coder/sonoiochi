@@ -16,12 +16,12 @@
 
 #include "tools/converter/parser/onnx/onnx_shape_parser.h"
 #include <memory>
-#include "c_ops/shape.h"
+#include "ops/shape.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *OnnxShapeParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
-  auto primitive_c = new (std::nothrow) mindspore::Shape;
+ops::PrimitiveC *OnnxShapeParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) ops::Shape;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new Shape failed";
     return nullptr;

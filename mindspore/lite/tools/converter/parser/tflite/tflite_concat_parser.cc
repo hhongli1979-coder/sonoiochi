@@ -17,13 +17,13 @@
 #include "tools/converter/parser/tflite/tflite_concat_parser.h"
 #include <vector>
 #include <memory>
-#include "c_ops/concat.h"
+#include "ops/concat.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TfliteConcatParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                 const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::Concat();
+ops::PrimitiveC *TfliteConcatParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                           const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::Concat();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new Concat failed";
     return nullptr;

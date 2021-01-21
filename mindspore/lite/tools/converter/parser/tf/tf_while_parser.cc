@@ -19,14 +19,14 @@
 #include <map>
 #include <vector>
 #include "tools/converter/parser/tf/tf_node_parser_registry.h"
-#include "c_ops/while.h"
+#include "ops/while.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TFWhileParser::Parse(const tensorflow::NodeDef &tf_op,
-                                            const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
-                                            std::vector<std::string> *inputs, int *output_size) {
-  auto primitive_c = new (std::nothrow) mindspore::While;
+ops::PrimitiveC *TFWhileParser::Parse(const tensorflow::NodeDef &tf_op,
+                                      const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
+                                      std::vector<std::string> *inputs, int *output_size) {
+  auto primitive_c = new (std::nothrow) ops::While;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new While failed";
     return nullptr;

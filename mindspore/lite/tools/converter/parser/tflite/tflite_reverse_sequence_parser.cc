@@ -18,13 +18,13 @@
 #include "tools/converter/parser/tflite/tflite_reverse_sequence_parser.h"
 #include <vector>
 #include <memory>
-#include "c_ops/reverse_sequence.h"
+#include "ops/reverse_sequence.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *TfliteReverseSequenceParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
-                                                          const std::unique_ptr<tflite::ModelT> &tflite_model) {
-  auto prim = new (std::nothrow) mindspore::ReverseSequence();
+ops::PrimitiveC *TfliteReverseSequenceParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                                                    const std::unique_ptr<tflite::ModelT> &tflite_model) {
+  auto prim = new (std::nothrow) ops::ReverseSequence();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "new ReverseSequence failed";
     return nullptr;

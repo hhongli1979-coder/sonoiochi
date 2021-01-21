@@ -16,13 +16,13 @@
 
 #include "tools/converter/parser/onnx/onnx_transpose_parser.h"
 #include <memory>
-#include "c_ops/transpose.h"
+#include <vector>
+#include "ops/transpose.h"
 
 namespace mindspore {
 namespace lite {
-mindspore::PrimitiveC *OnnxTransposeParser::Parse(const onnx::GraphProto &onnx_graph,
-                                                  const onnx::NodeProto &onnx_node) {
-  auto primitive_c = new (std::nothrow) mindspore::Transpose;
+ops::PrimitiveC *OnnxTransposeParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto primitive_c = new (std::nothrow) ops::Transpose;
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new Transpose failed";
     return nullptr;

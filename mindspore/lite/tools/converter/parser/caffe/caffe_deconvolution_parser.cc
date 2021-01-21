@@ -16,14 +16,14 @@
 
 #include "tools/converter/parser/caffe/caffe_deconvolution_parser.h"
 #include <memory>
-#include "c_ops/fusion/conv2d_transpose_fusion.h"
+#include "ops/fusion/conv2d_transpose_fusion.h"
 
 namespace mindspore {
 namespace lite {
 
-mindspore::PrimitiveC *CaffeDeconvolutionParser::Parse(const caffe::LayerParameter &proto,
-                                                       const caffe::LayerParameter &weight) {
-  auto primitive_c = new (std::nothrow) mindspore::Conv2dTransposeFusion();
+ops::PrimitiveC *CaffeDeconvolutionParser::Parse(const caffe::LayerParameter &proto,
+                                                 const caffe::LayerParameter &weight) {
+  auto primitive_c = new (std::nothrow) ops::Conv2dTransposeFusion();
   if (primitive_c == nullptr) {
     MS_LOG(ERROR) << "new Conv2dTransposeFusion failed";
     return nullptr;
@@ -89,7 +89,7 @@ mindspore::PrimitiveC *CaffeDeconvolutionParser::Parse(const caffe::LayerParamet
     primitive_c->set_in_channel(weightBlob.num() * group);
   }
   if (group != 1) {
-    primitive_c->AddAttr(kIsDepthWise, MakeValue<bool>(true));
+    primitive_c->AddAttr(ops::kIsDepthWise, MakeValue<bool>(true));
   }
   return primitive_c;
 }
