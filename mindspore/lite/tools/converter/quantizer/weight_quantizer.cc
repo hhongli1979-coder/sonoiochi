@@ -690,8 +690,13 @@ STATUS WeightQuantizer::DoFixedQuant(FuncGraphPtr func_graph) {
   for (auto &cnode : func_graph->GetOrderedCnodes()) {
     auto primitive_c = GetValueNode<std::shared_ptr<PrimitiveC>>(cnode->input(0));
     if (primitive_c == nullptr) {
-      MS_LOG(ERROR) << "primitive_c is nullptr";
-      return RET_ERROR;
+      auto sub_graph = GetValueNode<FuncGraphPtr>(cnode->input(0));
+      if (sub_graph) {
+        return DoFixedQuant(sub_graph);
+      } else {
+        MS_LOG(ERROR) << cnode->fullname_with_scope() << " primitive_c is nullptr";
+        return RET_ERROR;
+      }
     }
     auto op_name = cnode->fullname_with_scope();
     auto op_type = (schema::PrimitiveType)primitive_c->Type();

@@ -33,7 +33,7 @@ class AnfTransform {
   AnfTransform();
   virtual ~AnfTransform();
   FuncGraphPtr Transform(const FuncGraphPtr &old_graph, const converter::Flags *config = nullptr);
-
+  FuncGraphPtr PostQuant(const FuncGraphPtr &old_graph, const converter::Flags *config = nullptr);
  private:
   STATUS GetAllFuncGraph(const FuncGraphPtr &main_graph, FuncGraphPtrList *subgraphs,
                          std::vector<ValueNodePtr> *vnodes);
