@@ -54,9 +54,9 @@ int RangeInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **
       } break;
       case kNumberTypeFloat32:
       case kNumberTypeFloat: {
-        int start = *(float *)(inputs[0]->data_);  // maybe error , note order
-        int limit = *(float *)(inputs[1]->data_);
-        int delta = *(float *)(inputs[2]->data_);
+        float start = *(float *)(inputs[0]->data_);
+        float limit = *(float *)(inputs[1]->data_);
+        float delta = *(float *)(inputs[2]->data_);
         shape_size = imax((int)(ceil((float)(limit - start) / delta)), 0);
       } break;
       default: {
