@@ -37,19 +37,17 @@ OpParameter *PopulateTileParameter(const void *prim) {
     tile_param->multiples_[i] = *(multiples->begin() + i);
   }
 #else
-  auto dims = tile_prim->dims();
-  auto multiples = tile_prim->multiples();
-  for (size_t i = 0; i < 4; ++i) {
-    tile_param->multiples_[i] = 1;
-  }
-  if (dims->size() != 0 && multiples->size() != 0) {
-    for (size_t i = 0; i < dims->size(); ++i) {
-      tile_param->multiples_[dims->data()[i]] = multiples->data()[i];
+  if (tile_prim->dims() != nullptr) {
+    auto dims = tile_prim->dims();
+    if (dims != nullptr) {
+      for (size_t i = 0; i < dims->size(); i++) {
+        tile_param->dims_[i] = static_cast<int>(dims->Get(i));
+      }
     }
+    tile_param->dims_size_ = tile_prim->dims()->size();
   }
+
 #endif
-  tile_param->dims_size_ = tile_prim->dims()->size();
-  tile_param->multiples_size_ = tile_prim->multiples()->size();
   return reinterpret_cast<OpParameter *>(tile_param);
 }
 }  // namespace
