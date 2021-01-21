@@ -117,6 +117,62 @@ void DumpExecuteOrder(NotNull<KernelGraphPtr> kg) {
   fout.close();
 }
 
+//
+// ParameterPool cache parameters by its abstract, so that we can reuse
+// parameter with same abstract to store return values.
+//
+class ParameterPool {
+ public:
+  ParameterPool(const KernelGraphPtr &top_graph) : top_graph_(top_graph) {}
+  ~ParameterPool() = default;
+
+  // Create or get a parameter from pool with the given abstract.
+  AnfNodePtr GetParameter(const abstract::AbstractBasePtr &abs) {
+    // Find parameter in pool by the given abstract.
+    auto iter = std::find_if(paras_.begin(), paras_.end(), [&abs](auto &para) {
+      auto para_abs = para->abstract();
+      // Reuse output parameter with compatible abstract.
+      return IsCompatible(abs, para_abs);
+    });
+    // Return the parameter if found.
+    if (iter != paras_.end()) {
+      return *iter;
+    }
+    // If parameter not found with the given abstrat, create a new one.
+    auto para = top_graph_->NewParameter(abs);
+    auto out_para = top_graph_->TransTupleToMakeTuple(para);
+    // This is required, so that device memory can be allocated for it.
+    top_graph_->AddChildGraphResult(out_para);
+    // Save new para to pool.
+    paras_.push_back(out_para);
+    return out_para;
+  }
+
+ protected:
+  // Check if one abstract is compatible with another abstract.
+  static bool IsCompatible(const abstract::AbstractBasePtr &a1, const abstract::AbstractBasePtr &a2) {
+    if (a1 == nullptr || a2 == nullptr) {
+      return false;
+    }
+    if (a1->isa<abstract::AbstractTensor>() && a2->isa<abstract::AbstractTensor>()) {
+      // This make AbstractRef compatible with AbstractTensor.
+      auto &t1 = static_cast<abstract::AbstractTensor &>(*a1);
+      auto &t2 = static_cast<abstract::AbstractTensor &>(*a2);
+      return t1 == t2;
+    }
+    return *a1 == *a2;
+  }
+
+ private:
+  // The top graph.
+  const KernelGraphPtr &top_graph_;
+
+  // Cached parameters.
+  std::vector<AnfNodePtr> paras_;
+};
+
+using ParameterPoolPtr = std::shared_ptr<ParameterPool>;
+
 class BaseContext {
  public:
   void MarkVisited(const KernelGraphPtr &kg) { visited_graphs_.insert(kg); }
@@ -143,42 +199,8 @@ class AscendAutoMonadContext : public BaseContext {
   // Current label id, also the number of label ids we currently used.
   uint32_t CurrentLabel() const { return label_id_; }
 
-  // Get or create a parameter for output with the given abstract.
-  AnfNodePtr GetOutputParameter(const abstract::AbstractBasePtr &abs) {
-    // Find parameter in pool by the given abstract.
-    auto iter = std::find_if(para_pool_.begin(), para_pool_.end(), [&abs](auto &para) {
-      auto para_abs = para->abstract();
-      // Reuse output parameter with compatible abstract.
-      return IsCompatible(abs, para_abs);
-    });
-    // Return the parameter if found.
-    if (iter != para_pool_.end()) {
-      return *iter;
-    }
-    // If parameter not found with the given abstrat, create a new one.
-    auto para = top_graph_->NewParameter(abs);
-    auto out_para = top_graph_->TransTupleToMakeTuple(para);
-    // This is required, so that device memory can be allocated for it.
-    top_graph_->AddChildGraphResult(out_para);
-    // Save new para to pool.
-    para_pool_.push_back(out_para);
-    return out_para;
-  }
-
- private:
-  // Check if one abstract is compatible with another abstract.
-  static bool IsCompatible(const abstract::AbstractBasePtr &a1, const abstract::AbstractBasePtr &a2) {
-    if (a1 == nullptr || a2 == nullptr) {
-      return false;
-    }
-    if (a1->isa<abstract::AbstractTensor>() && a2->isa<abstract::AbstractTensor>()) {
-      // This make AbstractRef compatible with AbstractTensor.
-      auto &t1 = static_cast<abstract::AbstractTensor &>(*a1);
-      auto &t2 = static_cast<abstract::AbstractTensor &>(*a2);
-      return t1 == t2;
-    }
-    return *a1 == *a2;
-  }
+  // Create a new parameter pool.
+  ParameterPoolPtr NewParameterPool() { return std::make_shared<ParameterPool>(top_graph_); }
 
  private:
   // The top graph.
@@ -186,10 +208,6 @@ class AscendAutoMonadContext : public BaseContext {
 
   // Current label id.
   uint32_t label_id_ = 1;
-
-  // Cache output parameters by its abstract, so that we can reuse
-  // parameter with same abstract to store return values.
-  std::vector<AnfNodePtr> para_pool_;
 };
 
 //
@@ -270,9 +288,9 @@ class AscendAutoMonadConverter {
     // Handle call switch nodes.
     for (auto &cnode : call_switch_nodes_) {
       if (AnfAlgo::CheckPrimitiveType(cnode, prim::kPrimCall)) {
-        HandleCall(cnode, (tail_call_node_ == cnode));
+        HandleCall(cnode);
       } else if (AnfAlgo::CheckPrimitiveType(cnode, prim::kPrimSwitch)) {
-        HandleSwitch(cnode, (tail_call_node_ == cnode));
+        HandleSwitch(cnode);
       } else {
         MS_LOG(EXCEPTION) << "Not a call/switch node: " << cnode->DebugString();
       }
@@ -298,7 +316,7 @@ class AscendAutoMonadConverter {
   //     c = UpdateState(c, r)
   //     c = LabelGoto(c) : L1
   //
-  void HandleCall(const CNodePtr &cnode, bool is_tail_call) {
+  void HandleCall(const CNodePtr &cnode) {
     // Update last_monad_.
     last_monad_ = monad_map_[cnode];
 
@@ -324,11 +342,12 @@ class AscendAutoMonadConverter {
     SetChildGrapAttr(goto_node, {graph});
 
     // Setup return label if this is not a tail call.
-    bool need_return = !is_tail_call;
-    auto [output_para, return_label] = MakeAfterPart(cnode, need_return);
+    const bool is_tail_call = (cnode == tail_call_node_);
+    const bool need_return = !is_tail_call;
+    auto [para_pool, output_para, return_label] = MakeReturn(cnode, need_return);
 
     // Handle sub-graph recursively.
-    HandleSubGraph(graph, output_para, return_label);
+    HandleSubGraph(graph, para_pool, output_para, return_label);
   }
 
   //
@@ -344,7 +363,7 @@ class AscendAutoMonadConverter {
   //     c = LabelSwitch(cond, c) : L1, L2
   //     c = LabelSet(c) : <return label>
   //
-  void HandleSwitch(const CNodePtr &cnode, bool is_tail_call) {
+  void HandleSwitch(const CNodePtr &cnode) {
     // Update last_monad_.
     last_monad_ = monad_map_[cnode];
 
@@ -380,20 +399,38 @@ class AscendAutoMonadConverter {
     SetChildGrapAttr(switch_node, graphes);
 
     // Setup return label if required.
-    bool need_return = (return_label_ == kNoLabel || !is_tail_call);
-    auto [output_para, return_label] = MakeAfterPart(cnode, need_return);
+    const bool is_tail_call = (cnode == tail_call_node_);
+    const bool need_return = (return_label_ == kNoLabel || !is_tail_call);
+    auto [para_pool, output_para, return_label] = MakeReturn(cnode, need_return);
 
     // Handle sub-graphs recursively.
     for (auto &graph : graphes) {
-      HandleSubGraph(graph, output_para, return_label);
+      HandleSubGraph(graph, para_pool, output_para, return_label);
     }
   }
 
-  // Make part after the LabelGoto/LabelSwitch node.
-  std::pair<AnfNodePtr, uint32_t> MakeAfterPart(const CNodePtr &cnode, bool need_return) {
+  ParameterPoolPtr GetParameterPool(bool is_last_call) {
+    if (!is_last_call) {
+      // There are multiple calls in this graph, use a new parameter pool
+      // for each of them except the last one.
+      return context_.NewParameterPool();
+    }
+    // For last call, try reuse parameter pool from the caller.
+    if (para_pool_ == nullptr) {
+      para_pool_ = context_.NewParameterPool();
+    }
+    return para_pool_;
+  }
+
+  // Make return part of a call for the LabelGoto/LabelSwitch node.
+  std::tuple<ParameterPoolPtr, AnfNodePtr, uint32_t> MakeReturn(const CNodePtr &cnode, bool need_return) {
+    // Find a parameter pool for output parameter.
+    const bool is_last_call = (cnode == call_switch_nodes_.back());
+    auto para_pool = GetParameterPool(is_last_call);
+
     // Prepare return label and output parameter.
     uint32_t return_label = return_label_;
-    auto output_para = context_.GetOutputParameter(cnode->abstract());
+    auto output_para = para_pool->GetParameter(cnode->abstract());
     auto output = output_para;
 
     // Setup return label if return is required.
@@ -408,12 +445,14 @@ class AscendAutoMonadConverter {
 
     // Replace the the switch node with the output.
     kernel_graph_->ReplaceNode(NOT_NULL(cnode), NOT_NULL(output));
-    return {output_para, return_label};
+    return {para_pool, output_para, return_label};
   }
 
   // Handle sub-graphs recursively.
-  void HandleSubGraph(const KernelGraphPtr &graph, const AnfNodePtr &out_para, uint32_t return_label) {
+  void HandleSubGraph(const KernelGraphPtr &graph, const ParameterPoolPtr &para_pool, const AnfNodePtr &out_para,
+                      uint32_t return_label) {
     AscendAutoMonadConverter converter(&context_, graph);
+    converter.para_pool_ = para_pool;
     converter.output_parameter_ = out_para;
     converter.return_label_ = return_label;
     converter.Run();
@@ -687,6 +726,9 @@ class AscendAutoMonadConverter {
 
   // Parameter to store the return value.
   AnfNodePtr output_parameter_;
+
+  // Parameter pool for output parameter allocation.
+  ParameterPoolPtr para_pool_;
 
   // The return label id.
   uint32_t return_label_ = kNoLabel;
