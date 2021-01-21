@@ -86,7 +86,7 @@ void Conv2dTranspose::set_kernel_size(const std::vector<int64_t> &kernel_size) {
 void Conv2dTranspose::set_stride(const std::vector<int64_t> &stride) {
   CheckAndConvertUtils::CheckInteger(kStride, stride.size(), kEqual, 2, name());
   for (int64_t item : stride) {
-    CheckAndConvertUtils::CheckInteger(kStride, item, kGreaterThan, 1, name());
+    CheckAndConvertUtils::CheckInteger(kStride, item, kGreaterEqual, 1, name());
   }
   AddAttr(kStride, MakeValue(stride));
 }

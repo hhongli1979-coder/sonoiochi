@@ -701,7 +701,6 @@ RegistryMSOps g_Conv2DFusionPrimitiveCreatorRegistry("Conv2DFusion", Conv2DFusio
 RegistryMSOps g_Conv2dTransposePrimitiveCreatorRegistry("Conv2dTranspose", Conv2dTransposeFusionPrimitiveCreator);
 RegistryMSOps g_Conv2dTransposeFusionPrimitiveCreatorRegistry("Conv2dTransposeFusion",
                                                               Conv2dTransposeFusionPrimitiveCreator);
-// RegistryMSOps g_ConstantPrimitiveCreatorRegistry("Constant", ConstantPrimitiveCreator);
 RegistryMSOps g_ConstantOfShapePrimitiveCreatorRegistry("ConstantOfShape", ConstantOfShapePrimitiveCreator);
 RegistryMSOps g_CosPrimitiveCreatorRegistry("Cos", CosPrimitiveCreator);
 RegistryMSOps g_CropPrimitiveCreatorRegistry("Crop", CropPrimitiveCreator);
