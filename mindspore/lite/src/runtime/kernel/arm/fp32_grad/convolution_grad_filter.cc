@@ -51,13 +51,7 @@ int ConvolutionGradFilterCPUKernel::ReSize() {
   conv_param->output_h_ = dy_tensor->shape()[kNHWC_H];
   conv_param->output_w_ = dy_tensor->shape()[kNHWC_W];
 
-  ws_size_ = chunk_ * conv_param->kernel_h_ * conv_param->kernel_w_ * conv_param->input_channel_;// / conv_param->group_;
 
-  int n = conv_param->kernel_h_ * conv_param->kernel_w_ * conv_param->input_channel_ / conv_param->group_;
-  int k = conv_param->output_channel_ / conv_param->group_;
-  int thread_num = context_->thread_num_;
-  mat_alloc_ = MatSizeTotal(k, n, chunk_, 0);
-  set_workspace_size((ws_size_ + mat_alloc_ + (k * n)) * thread_num * sizeof(float));
 
   do_img2col_ = (conv_param->kernel_h_ == 1) && (conv_param->kernel_w_ == 1) && (conv_param->pad_d_ == 0) &&
                    (conv_param->pad_u_ == 0) && (conv_param->pad_l_ == 0) && (conv_param->pad_r_ == 0) &&
@@ -66,15 +60,23 @@ int ConvolutionGradFilterCPUKernel::ReSize() {
                  ? false
                  : true;
   do_dw_ = (conv_param->output_channel_ == conv_param->group_) &&
-           (conv_param->input_channel_ == conv_param->output_channel_)
+           (conv_param->input_channel_ == conv_param->output_channel_) &&
+           (conv_param->dilation_h_ == 1) && (conv_param->dilation_w_ == 1)
             ? true
             : false;
+
+  ws_size_ = chunk_ * conv_param->kernel_h_ * conv_param->kernel_w_ * conv_param->input_channel_;
+  ws_size_ = do_dw_ ? ws_size_ : ws_size_ / conv_param->group_;
+  int n = conv_param->kernel_h_ * conv_param->kernel_w_ * conv_param->input_channel_ / conv_param->group_;
+  int k = conv_param->output_channel_ / conv_param->group_;
+  int thread_num = context_->thread_num_;
+  mat_alloc_ = MatSizeTotal(k, n, chunk_, 0);
+  set_workspace_size((ws_size_ + mat_alloc_ + (k * n)) * thread_num * sizeof(float));
 
   return RET_OK;
 }
 
 int ConvolutionGradFilterCPUKernel::Init() { return ReSize(); }
-
 
 int ConvolutionGradFilterCPUKernel::Execute(int task_id) {
   auto conv_param = reinterpret_cast<ConvParameter *>(op_parameter_);
@@ -103,7 +105,7 @@ int ConvolutionGradFilterCPUKernel::Execute(int task_id) {
   int k = out_ch / groups;
   int thread_num = context_->thread_num_;
   float *workspace_temp = reinterpret_cast<float *>(workspace());
-  float *mat_workspace = workspace_temp + ws_size_ * thread_num + task_id * (mat_alloc_ + k *n);
+  float *mat_workspace = workspace_temp + ws_size_ * thread_num + task_id * (mat_alloc_ + k * n);
   float *mat_tmp = mat_workspace + mat_alloc_;
   int stride = UP_DIV(batch, thread_num);
   int count = MSMIN(stride, batch - stride * task_id);

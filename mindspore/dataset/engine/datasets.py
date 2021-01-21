@@ -203,6 +203,18 @@ class Dataset:
         args["num_parallel_workers"] = self.num_parallel_workers
         return args
 
+    def to_json(self, filename=""):
+        """
+        Serialize a pipeline into JSON string and dump into file if filename is provided.
+
+        Args:
+            filename (str): filename of json file to be saved as
+
+        Returns:
+            Str, JSON string of the pipeline.
+        """
+        return json.loads(self.parse_tree().to_json(filename))
+
     @check_bucket_batch_by_length
     def bucket_batch_by_length(self, column_names, bucket_boundaries, bucket_batch_sizes,
                                element_length_function=None, pad_info=None,
@@ -2651,7 +2663,7 @@ class ConcatDataset(Dataset):
 
                 tem_sampler = copy.deepcopy(sampler)
                 tem_sampler.set_offset(cumulative_samples_nums)
-                child.sampler = tem_sampler
+                child.use_sampler(tem_sampler)
 
             cumulative_samples_nums += self.children_sizes_[index]
             cumulative_samples_nums %= sampler.num_shards
@@ -3796,6 +3808,8 @@ class GeneratorDataset(MappableDataset):
                 self.dataset_size = math.ceil(len(self.source) / self.num_shards)
 
             rows_from_sampler = self._get_sampler_dataset_size()
+            if self.num_samples is not None and self.num_samples < rows_from_sampler:
+                rows_from_sampler = self.num_samples
             if rows_from_sampler is not None and rows_from_sampler < self.dataset_size:
                 self.dataset_size = rows_from_sampler
 

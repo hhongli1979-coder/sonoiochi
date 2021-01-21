@@ -9,7 +9,7 @@ from train_utils import TrainStepWrap, NetWithLossClass, saveInOut, createCalibO
 from mindspore import Tensor
 
 
-
+batch = 2
 class GlobalAvgPooling(nn.Cell):
     """
     Global avg pooling definition.
@@ -133,8 +133,8 @@ M.context.set_context(mode=M.context.PYNATIVE_MODE,device_target="GPU", save_gra
 n = MobileNetV1(10)
 
 
-x=M.Tensor(np.random.randn(2,3,224,224), M.float32)
-label = M.Tensor(np.zeros([2, 10]).astype(np.float32))
+x=M.Tensor(np.random.randn(batch,3,224,224), M.float32)
+label = M.Tensor(np.zeros([batch, 10]).astype(np.float32))
 #x=M.Tensor(np.random.normal(0., 1., (2,3,224,224)), M.float32)
 #label=M.Tensor(np.random.normal(0., 1., (2, 10)), M.float32)
 
@@ -168,7 +168,7 @@ for _, cell in net.network._backbone.cells_and_names():
         cell.register_backward_hook(myPrint)
 
 saveInOut("../train_io/mobilenetv1", x, label, n, net, epoch=epoch_num)
-createCalibOutputFile("../train_io/mobilenetv1", x, n, "357", 2, 2, 10, 1, 1)  # output size = batch*num_of_classes
+createCalibOutputFile("../train_io/mobilenetv1", x, n, "357", 2, batch, 10, 1, 1)  # output size = batch*num_of_classes
 #LEAKY 410
 
 

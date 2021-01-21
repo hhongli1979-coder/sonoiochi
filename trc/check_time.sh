@@ -1,5 +1,6 @@
 base=`git rev-parse --show-toplevel`
 device_id=66J0218B22000854
+#device_id=MUN0218A15000284
 epoch_num=10
 work_dir=/data/local/yoni
 adb=/opt/tools/platform-tools/adb
@@ -58,7 +59,7 @@ function run_pc() {
    --timeProfiling=true \
    --numThreads=${threads}
 }
-
+platform="arm"
 while getopts "fht:pdve:m:" opt; do
     case ${opt} in
         e)
