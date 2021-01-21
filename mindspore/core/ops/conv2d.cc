@@ -125,8 +125,8 @@ void Conv2D::Init(int64_t out_channel, const std::vector<int64_t> &kernel_size, 
   set_kernel_size(kernel_size);
   set_stride(stride);
   set_dilation(dilation);
-  set_pad_mode(pad_mode);
   set_pad(pad);
+  set_pad_mode(pad_mode);
   set_mode(mode);
   set_out_channel(out_channel);
   set_group(group);
