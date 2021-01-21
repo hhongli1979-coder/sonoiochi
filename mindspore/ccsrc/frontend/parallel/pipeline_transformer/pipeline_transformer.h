@@ -51,7 +51,6 @@ class PipelineTransformer {
   void LabelRequiredGradCNode();
   void Coloring();
   void BroadCastColoring();
-  void HandleSharedParameter();
   void CutGraph();
   void ParameterColoring();
   void CoverSensShape();
@@ -59,17 +58,19 @@ class PipelineTransformer {
   void ElimParameter();
 
  private:
+  bool FindSliceGraph(const FuncGraphPtr &fg);
+  bool HandleMicroBatch(const FuncGraphPtr &fg);
   std::pair<bool, int64_t> IsSharedNode(const AnfNodePtr &node, const AnfNodeIndexSet &node_users);
+  std::vector<AnfNodePtr> HandleSharedParameter();
   void DoBroadCast(const FuncGraphPtr &func);
   SendAttr InsertSend(const FuncGraphPtr &graph, const AnfNodePtr &parameter, int64_t user_node_stage,
-                      int64_t node_stage);
+                      int64_t node_stage, const ValuePtr &value);
   AnfNodePtr InsertReceive(const FuncGraphPtr &graph, const AnfNodePtr &node, const AnfNodePtr &use_node, int index,
-                           int64_t user_node_stage, int64_t node_stage);
-  void SetNoStageNode(const FuncGraphPtr &func);
-  void CutBorder(const FuncGraphPtr &graph);
+                           int64_t user_node_stage, int64_t node_stage, const ValuePtr &value);
+  std::pair<std::vector<AnfNodePtr>, std::vector<AnfNodePtr>> CutBorder(const FuncGraphPtr &graph);
   bool IsStageNode(const CNodePtr &node);
-  bool Reuse(const AnfNodePtr &node, int64_t next_node_stage, int64_t node_stage,
-             const std::vector<AnfNodePtr> &out_input);
+  AnfNodePtr Reuse(const AnfNodePtr &node, int64_t next_node_stage, int64_t node_stage,
+                   const std::vector<AnfNodePtr> &out_input, const std::string &tag);
   AnfNodePtr FindPipelineCareNode(const AnfNodePtr &node);
   std::pair<OperatorInfoPtr, TensorInfoPtr> GetOpInfo(const AnfNodePtr &node);
   std::pair<OperatorInfoPtr, TensorInfoPtr> GetParameterPair(const AnfNodePtr &node);

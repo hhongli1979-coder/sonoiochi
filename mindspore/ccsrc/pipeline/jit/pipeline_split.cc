@@ -96,7 +96,6 @@ bool PipelineSplit(const ResourcePtr &res) {
   transformer->BroadCastColoring();
   // step3: Handle shared parameters
   transformer->ParameterColoring();
-  transformer->HandleSharedParameter();
   // step4: Cut Graph
   transformer->CutGraph();
   // step5: Handle Sens

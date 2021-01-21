@@ -690,6 +690,11 @@ Status GatherV2PInfo::ComputeReplaceGraph(const CNodePtr &cnode) {
   std::vector<std::pair<AnfNodePtr, int64_t>> input_nodes = {std::make_pair(sub, 2), std::make_pair(gather_v2, 1)};
   replace_graph_ = std::make_shared<std::pair<std::vector<std::pair<AnfNodePtr, int64_t>>, AnfNodePtr>>(
     std::make_pair(input_nodes, reduce_op));
+  // handle micro batch
+  if (attrs_.find(BEGIN) != attrs_.end()) {
+    auto prim = GetValueNode<PrimitivePtr>(gather_v2->cast<CNodePtr>()->input(0));
+    prim->AddAttr(BEGIN, attrs_[BEGIN]);
+  }
 
   return SUCCESS;
 }

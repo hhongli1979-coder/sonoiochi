@@ -384,6 +384,13 @@ def _regenerate_output_shape(x_shp, ind_shp, axis):
 def get_bprop_gather_v2(self):
     """Generate bprop for GatherV2"""
 
+    unsorted_segment_sum_micro = P.UnsortedSegmentSum()
+    if "begin" in self.get_attr_dict():
+        micro = self.get_attr_dict()["micro"]
+        unsorted_segment_sum_micro.add_prim_attr("backward", True)
+        unsorted_segment_sum_micro.add_prim_attr("micro", micro)
+        unsorted_segment_sum_micro.add_prim_attr("end", micro)
+
     def bprop(x, indices, axis, out, dout):
         orig_indices = indices
         if F.rank(dout) == 0:
@@ -402,9 +409,9 @@ def get_bprop_gather_v2(self):
         perm_1 = _generate_shape_index(out_shp, ind_shp, axis)
         values_transpose = transpose(dout, perm_1)
         if -1 in shape_op(x):
-            params_grad = unsorted_segment_sum(values_transpose, indices, dyn_shape_op(x)[axis])
+            params_grad = unsorted_segment_sum_micro(values_transpose, indices, dyn_shape_op(x)[axis])
         else:
-            params_grad = unsorted_segment_sum(values_transpose, indices, shape_op(x)[axis])
+            params_grad = unsorted_segment_sum_micro(values_transpose, indices, shape_op(x)[axis])
         # Example: out_shape:(3,2,3) axis 2 -> (1,2,0)
         perm_2 = _generate_inverse_index(x_shp, axis)
         params_grad = transpose(params_grad, perm_2)

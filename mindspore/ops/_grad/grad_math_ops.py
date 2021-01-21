@@ -207,6 +207,11 @@ def get_bprop_real_div(self):
     div_op = P.RealDiv()
     neg = P.Neg()
     mul_op = P.Mul()
+    if "end" in self.get_attr_dict():
+        micro = self.get_attr_dict()["micro"]
+        div_op.add_prim_attr("backward", True)
+        div_op.add_prim_attr("start", micro)
+        div_op.add_prim_attr("micro", micro)
 
     def bprop(x, y, out, dout):
         bc_x = div_op(dout, y)

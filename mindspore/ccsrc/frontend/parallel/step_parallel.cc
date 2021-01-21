@@ -898,6 +898,28 @@ bool IsSomePrimitive(const CNodePtr &cnode, const std::string &name) {
   return (prim->name() == name);
 }
 
+static ValuePtr FindMicroBatch(const CNodePtr &cnode) {
+  for (auto &node : cnode->inputs()) {
+    if (!node->isa<CNode>()) {
+      continue;
+    }
+    auto temp_cnode = node->cast<CNodePtr>();
+    auto prim = GetValueNode<PrimitivePtr>(temp_cnode->input(0));
+    if (!prim) {
+      continue;
+    }
+    if (prim->HasAttr(MICRO)) {
+      return prim->GetAttr(MICRO);
+    } else {
+      auto micro = FindMicroBatch(temp_cnode);
+      if (micro) {
+        return micro;
+      }
+    }
+  }
+  return nullptr;
+}
+
 void StepReplaceGraph(const ReplaceGraphPtr &replace_graph, const CNodePtr &node) {
   MS_EXCEPTION_IF_NULL(replace_graph);
   MS_EXCEPTION_IF_NULL(node);
@@ -918,6 +940,16 @@ void StepReplaceGraph(const ReplaceGraphPtr &replace_graph, const CNodePtr &node
   static int appear_count = 0;
   for (auto &replace_input : replace_graph->first) {
     auto pre_node = node->input(LongToSize(replace_input.second));
+    auto replace_node = replace_input.first->cast<CNodePtr>();
+    auto replace_node_prim = GetValueNode<PrimitivePtr>(replace_node->input(0));
+    if (replace_node_prim->HasAttr(BEGIN)) {
+      auto micro = FindMicroBatch(node);
+      if (!micro) {
+        micro = MakeValue(0);
+        MS_LOG(INFO) << "Can't find MicroBatch information, use micro(0)";
+      }
+      replace_node_prim->AddAttr(MICRO, micro);
+    }
 
     auto it = input_map.find(replace_input.first);
     if (it != input_map.end()) {
@@ -3247,6 +3279,78 @@ static void HandleNoUsedParameter(const FuncGraphPtr &root) {
   }
 }
 
+bool CompFunc(const AnfNodePtr &node1, const AnfNodePtr &node2) {
+  auto cnode1 = node1->cast<CNodePtr>();
+  auto cnode2 = node2->cast<CNodePtr>();
+  auto prim1 = GetValueNode<PrimitivePtr>(cnode1->input(0));
+  auto prim2 = GetValueNode<PrimitivePtr>(cnode2->input(0));
+  MS_EXCEPTION_IF_NULL(prim1);
+  MS_EXCEPTION_IF_NULL(prim2);
+  auto micro1 = prim1->GetAttr(MICRO);
+  auto micro2 = prim2->GetAttr(MICRO);
+  MS_EXCEPTION_IF_NULL(micro1);
+  MS_EXCEPTION_IF_NULL(micro2);
+  auto tag1 = GetValue<int64_t>(micro1);
+  auto tag2 = GetValue<int64_t>(micro2);
+  if (prim1->HasAttr(BACKWARD)) {
+    MS_LOG(INFO) << "Compare function's order is Reverse";
+    return tag1 > tag2;
+  }
+  return tag1 < tag2;
+}
+
+static void AddControlDepend(const FuncGraphPtr &root, const FuncGraphManagerPtr &manager) {
+  std::vector<AnfNodePtr> backward_start;
+  std::vector<AnfNodePtr> backward_end;
+  std::vector<AnfNodePtr> backward_params;
+  std::vector<AnfNodePtr> make_tuple_inputs = {NewValueNode(prim::kPrimMakeTuple)};
+  for (auto &node : root->nodes()) {
+    if (!node->isa<CNode>()) {
+      continue;
+    }
+    auto cnode = node->cast<CNodePtr>();
+    auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+    if (!prim) {
+      continue;
+    }
+    if (prim->HasAttr(BACKWARD) && prim->HasAttr(START)) {
+      backward_start.push_back(node);
+    }
+    if (prim->HasAttr(BACKWARD) && prim->HasAttr(END)) {
+      backward_end.push_back(node);
+    }
+    if (prim->HasAttr(BACKWARD) && prim->HasAttr(PARAMETER)) {
+      backward_params.push_back(node);
+    }
+  }
+  if (backward_start.size() != backward_end.size()) {
+    MS_LOG(EXCEPTION) << "backward start_nodes's size: " << backward_start.size()
+                      << " is not equal to backward end_nodes's size: " << backward_end.size();
+  }
+
+  std::sort(backward_start.begin(), backward_start.end(), CompFunc);
+  std::sort(backward_end.begin(), backward_end.end(), CompFunc);
+  for (size_t i = 1; i < backward_start.size(); ++i) {
+    std::vector<AnfNodePtr> control_depend = {NewValueNode(prim::kPrimControlDepend), backward_end[i - 1],
+                                              backward_start[i]};
+    auto depend_node = root->NewCNode(control_depend);
+    make_tuple_inputs.push_back(depend_node);
+  }
+  if (!backward_params.empty()) {
+    if (backward_params.size() != 1) {
+      MS_LOG(EXCEPTION) << "Only support shared parameter's size is 1, but got:" << backward_params.size();
+    }
+    std::vector<AnfNodePtr> control_depend = {NewValueNode(prim::kPrimControlDepend), backward_end.back(),
+                                              backward_params[0]};
+    auto depend_node = root->NewCNode(control_depend);
+    make_tuple_inputs.push_back(depend_node);
+  }
+  auto make_tuple = root->NewCNode(make_tuple_inputs);
+  std::vector<AnfNodePtr> out = {NewValueNode(prim::kPrimDepend), backward_end.back(), make_tuple};
+  auto out_node = root->NewCNode(out);
+  manager->Replace(backward_end.back(), out_node);
+}
+
 bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) {
 #if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
   if (ps::Util::IsRoleOfPServer() || ps::Util::IsRoleOfScheduler()) {
@@ -3257,6 +3361,12 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
   MS_EXCEPTION_IF_NULL(optimizer);
   MS_EXCEPTION_IF_NULL(ParallelContext::GetInstance());
   std::string parallel_mode = ParallelContext::GetInstance()->parallel_mode();
+  pipeline::ResourceBasePtr res = optimizer->resource();
+  MS_EXCEPTION_IF_NULL(res);
+
+  FuncGraphManagerPtr manager = res->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  auto pipeline_stages = ParallelContext::GetInstance()->pipeline_stage_split_num();
   // assume no change to graph
   bool changes = false;
   // control whether use model_parallel mode
@@ -3269,6 +3379,11 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
       }
       root->set_flag(CHECK_SET_STRATEGY_VALID_ONCE_ONLY, true);
     }
+    // handle backward graph
+    if (!root->has_flag(BACKWARD) && pipeline_stages > 1) {
+      root->set_flag(BACKWARD, true);
+      AddControlDepend(root, manager);
+    }
 
     return changes;
   }
@@ -3279,18 +3394,12 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
   MS_LOG(INFO) << "Now entering step parallel";
   DumpGraph(root, std::string(STEP_PARALLEL_BEGIN));
 
-  pipeline::ResourceBasePtr res = optimizer->resource();
-  MS_EXCEPTION_IF_NULL(res);
-
-  FuncGraphManagerPtr manager = res->manager();
-  MS_EXCEPTION_IF_NULL(manager);
   AnfNodePtr ret = root->get_return();
   MS_EXCEPTION_IF_NULL(ret);
   std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(ret);
   std::reverse(all_nodes.begin(), all_nodes.end());
   if (parallel_mode != AUTO_PARALLEL) {
     TOTAL_OPS = 0;
-    auto pipeline_stages = ParallelContext::GetInstance()->pipeline_stage_split_num();
     if (pipeline_stages <= 1 && ParallelInit() != SUCCESS) {
       MS_LOG(EXCEPTION) << "Parallel init failed";
     }
