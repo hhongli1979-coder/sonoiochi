@@ -19,7 +19,6 @@ import stat
 import time
 
 import threading
-from inspect import isfunction
 import mindspore.context as context
 from mindspore import log as logger
 from mindspore import nn
@@ -156,7 +155,7 @@ class CheckpointConfig:
                 not keep_checkpoint_max and not keep_checkpoint_per_n_minutes:
             raise ValueError("The input_param can't be all None or 0")
 
-        if post_callback_func is not None and not isfunction(post_callback_func):
+        if post_callback_func is not None and not callable(post_callback_func):
             raise ValueError(f"The post_callback_func must be function when it is not None, "
                              f"but got {type(post_callback_func)}.")
 
