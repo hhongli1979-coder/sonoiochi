@@ -43,13 +43,13 @@ const AnfNodePtr SplitAssign::Process(const FuncGraphPtr &func_graph, const AnfN
   // Get original assign op's abstract and inputs
   AbstractBasePtr original_abstract = cnode->abstract()->Clone();
   auto original_inputs = cnode->inputs();
-  // Create load node
-  AnfNodePtrList load_inputs = {NewValueNode(prim::kPrimLoad), original_inputs[1], original_inputs[3]};
-  auto load_cnode = func_graph->NewCNode(load_inputs);
-  load_cnode->set_abstract(original_inputs[1]->abstract());
-  load_cnode->set_kernel_info(std::make_shared<device::KernelInfo>());
+  // Create depend node
+  AnfNodePtrList depend_inputs = {NewValueNode(prim::kPrimDepend), original_inputs[1], original_inputs[3]};
+  auto depend_cnode = func_graph->NewCNode(depend_inputs);
+  depend_cnode->set_abstract(original_inputs[1]->abstract());
+  depend_cnode->set_kernel_info(std::make_shared<device::KernelInfo>());
   // Create new assign node, delete U from inputs.
-  AnfNodePtrList new_assign_inputs = {NewValueNode(prim::kPrimAssign), load_cnode, original_inputs[2]};
+  AnfNodePtrList new_assign_inputs = {NewValueNode(prim::kPrimAssign), depend_cnode, original_inputs[2]};
   auto new_assign_cnode = func_graph->NewCNode(new_assign_inputs);
   new_assign_cnode->set_abstract(original_abstract);
   new_assign_cnode->set_kernel_info(cnode->kernel_info_ptr());
