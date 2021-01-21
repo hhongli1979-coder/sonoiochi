@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -28,6 +28,7 @@
 #include "src/train/loss_kernel.h"
 #include "src/sub_graph_kernel.h"
 #include "src/train/train_populate_parameter.h"
+#include "src/train/train_populate_parameter_v0.h"
 #include "src/runtime/runtime_api.h"
 #include "src/executor.h"
 #include "src/kernel_registry.h"
@@ -45,7 +46,10 @@ static size_t TSFindTensor(const std::vector<lite::Tensor *> &where, const lite:
   return where.size();
 }
 
-TrainSession::TrainSession() { kernel::PopulateTrainParameters(); }
+TrainSession::TrainSession() {
+  kernel::PopulateTrainParameters();
+  kernel::PopulateTrainV0Parameters();
+}
 
 std::vector<CreatorOp> TrainSession::ReplaceOps() {
   const std::vector<CreatorOp> replace = {
