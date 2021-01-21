@@ -310,7 +310,7 @@ class Cell(Cell_):
         for item in inputs:
             if isinstance(item, numpy.ndarray):
                 raise TypeError("cell inputs should not be numpy array.")
-        if self.requires_grad is True:
+        if self.requires_grad is True or _pynative_exec.is_graph_stack_empty() is False:
             _pynative_exec.set_grad_flag(True)
             _pynative_exec.new_graph(self, *inputs, **kwargs)
             for cell in self.cells():
@@ -335,7 +335,7 @@ class Cell(Cell_):
             _pynative_exec.leave_construct(self)
         if isinstance(output, Parameter):
             output = output.data
-        if self.requires_grad is True:
+        if self.requires_grad is True or _pynative_exec.is_graph_stack_empty() is False:
             _pynative_exec.end_graph(self, output, *inputs, **kwargs)
         return output
 
@@ -750,7 +750,7 @@ class Cell(Cell_):
         """
         Returns all trainable parameters.
 
-        Returns a list of all trainable parmeters.
+        Returns a list of all trainable parameters.
 
         Args:
             recurse (bool): Whether contains the trainable parameters of subcells. Default: True.
@@ -1031,7 +1031,7 @@ class Cell(Cell_):
         Note:
             fn must be defined as the following code. `cell_name` is the name of registered cell.
             `grad_input` is gradient passed to the cell. `grad_output` is the gradient computed and passed to the
-            next cell or primitve, which may be modified and returned.
+            next cell or primitive, which may be modified and returned.
             hook_fn(cell_name, grad_input, grad_output) -> Tensor or None.
 
         Args:

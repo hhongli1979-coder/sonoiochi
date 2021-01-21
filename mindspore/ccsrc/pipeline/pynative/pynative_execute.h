@@ -62,7 +62,7 @@ void ClearPyNativeSession();
 struct GraphInfo {
   std::string cell_id;
   AnfNodePtr output;
-  OrderedMap<std::string, ParameterPtr> params;  // hold input parameters and cell weigths
+  OrderedMap<std::string, ParameterPtr> params;  // hold input parameters and cell weights
   std::unordered_map<std::string, std::pair<AnfNodePtr, std::vector<int64_t>>> node_map;
   std::vector<std::string> objects;
   GraphInfo() = default;
@@ -140,6 +140,7 @@ class PynativeExecutor : public std::enable_shared_from_this<PynativeExecutor> {
 
   // Get info
   bool GetIsDynamicCell() { return CheckRealDynamicCell(top_cell_id_); }
+  bool IsGraphStackEmpty() { return graph_stack_.empty(); }
   // Call by python
   void Clear(const std::string &flag = "");
   void Clean();

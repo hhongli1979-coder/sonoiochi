@@ -376,6 +376,9 @@ class _PynativeExecutor:
     def set_grad_flag(self, flag):
         self._executor.set_grad_flag(flag)
 
+    def is_graph_stack_empty(self):
+        self._executor.is_graph_stack_empty()
+
     def enter_construct(self, cell):
         self._executor.enter_construct(cell)
 
