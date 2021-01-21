@@ -33,7 +33,7 @@ TEST_F(Conv2dGradInputInferTest, Conv2dGradInputInferTest0) {
   std::vector<TensorC *> outputs(1, NULL);
   outputs[0] = new TensorC;
   Conv2dGradInputParameter *parameter = new Conv2dGradInputParameter;
-  parameter->op_parameter_.infer_flag_ = true;
+  parameter->op_parameter_.op_parameter_.infer_flag_ = true;
   parameter->input_shape_size_ = 2;
   parameter->input_shape_[0] = 4;
   parameter->input_shape_[1] = 3;

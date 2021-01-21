@@ -17,13 +17,14 @@
 #define MINDSPORE_LITE_NNACL_CONV2D_GRAD_FILTER_INFER_H
 
 #include "nnacl/infer/common_infer.h"
+#include "nnacl/conv_parameter.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 typedef struct Conv2dGradFilterParameter {
-  OpParameter op_parameter_;
+  ConvParameter op_parameter_;
   int filter_shape_[MAX_SHAPE_SIZE];
   size_t filter_shape_size_;
 } Conv2dGradFilterParameter;
