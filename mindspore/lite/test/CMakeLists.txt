@@ -167,7 +167,6 @@ if(ENABLE_CONVERTER)
     set(TEST_LITE_SRC
             ${TEST_LITE_SRC}
             ${TEST_CASE_TFLITE_PARSERS_SRC}
-            ${TOP_DIR}/mindspore/core/utils/flags.cc
             ${LITE_DIR}/tools/common/protobuf_utils.cc
             ${LITE_DIR}/tools/converter/optimizer.cc
             ${LITE_DIR}/tools/converter/anf_transform.cc
@@ -325,7 +324,7 @@ if (ENABLE_CONVERTER)
             mindspore::protobuf
             mindspore::eigen
             mindspore::json
-            mindspore_core
+            -Wl,--whole-archive mindspore_core -Wl,--no-whole-archive
             mindspore::glog
             ${SECUREC_LIBRARY}
             )

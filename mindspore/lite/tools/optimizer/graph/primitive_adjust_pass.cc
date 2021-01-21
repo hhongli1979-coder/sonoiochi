@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -62,6 +62,46 @@
 #include "ops/sigmoid.h"
 #include "ops/tanh.h"
 
+using mindspore::ops::kNameAbs;
+using mindspore::ops::kNameAdd;
+using mindspore::ops::kNameAdder;
+using mindspore::ops::kNameArgMax;
+using mindspore::ops::kNameArgMin;
+using mindspore::ops::kNameAvgPool;
+using mindspore::ops::kNameBatchNorm;
+using mindspore::ops::kNameConv2D;
+using mindspore::ops::kNameConv2DBackpropFilter;
+using mindspore::ops::kNameConv2DBackpropInput;
+using mindspore::ops::kNameConv2dTranspose;
+using mindspore::ops::kNameDepthWiseConv2D;
+using mindspore::ops::kNameDiv;
+using mindspore::ops::kNameElu;
+using mindspore::ops::kNameExp;
+using mindspore::ops::kNameGelu;
+using mindspore::ops::kNameL2Normalize;
+using mindspore::ops::kNameLayerNorm;
+using mindspore::ops::kNameLeakyRelu;
+using mindspore::ops::kNameMaxPool;
+using mindspore::ops::kNameMul;
+using mindspore::ops::kNamePad;
+using mindspore::ops::kNamePReLU;
+using mindspore::ops::kNameReduceAll;
+using mindspore::ops::kNameReduceASum;
+using mindspore::ops::kNameReduceMax;
+using mindspore::ops::kNameReduceMean;
+using mindspore::ops::kNameReduceMin;
+using mindspore::ops::kNameReduceProd;
+using mindspore::ops::kNameReduceSum;
+using mindspore::ops::kNameReduceSumSquare;
+using mindspore::ops::kNameReLU;
+using mindspore::ops::kNameReLU6;
+using mindspore::ops::kNameScale;
+using mindspore::ops::kNameSigmoid;
+using mindspore::ops::kNameSub;
+using mindspore::ops::kNameTanh;
+using mindspore::ops::kNameTile;
+using mindspore::ops::kNameTopK;
+
 namespace mindspore {
 namespace opt {
 namespace {
@@ -76,6 +116,35 @@ std::map<std::string, mindspore::ReduceMode> reduce_map = {
   {ops::kNameReduceMax, mindspore::Reduce_Max}, {ops::kNameReduceMean, mindspore::Reduce_Mean},
   {ops::kNameReduceMin, mindspore::Reduce_Min}, {ops::kNameReduceProd, mindspore::Reduce_Prod},
   {ops::kNameReduceSum, mindspore::Reduce_Sum}, {ops::kNameReduceSumSquare, mindspore::Reduce_Sum_Square}};
+
+int AttrAdjust(const PrimitivePtr &prim, const std::string &s_name, const std::string &d_name,
+               const std::vector<int> &position) {
+  if (prim->GetAttr(s_name) == nullptr) {
+    return lite::RET_OK;
+  }
+  auto value_ptr = prim->GetAttr(s_name);
+  if (!utils::isa<ValueSequeuePtr>(value_ptr)) {
+    MS_LOG(ERROR) << "the func is to adjust attr which is array, please check the attr.";
+    return lite::RET_ERROR;
+  }
+  auto origin_value = CastToInt(prim->GetAttr(s_name));
+  std::vector<int64_t> new_value;
+  if ((s_name == ops::kKernelSize || d_name == ops::kKernelSize) && origin_value.size() == 1) {
+    new_value.push_back(origin_value[0]);
+    new_value.push_back(origin_value[0]);
+  } else {
+    for (auto index : position) {
+      if (index >= static_cast<int>(origin_value.size())) {
+        MS_LOG(ERROR) << "index is out of range.";
+        return lite::RET_ERROR;
+      }
+      new_value.push_back(static_cast<int64_t>(origin_value[index]));
+    }
+  }
+  prim->EraseAttr(s_name);
+  prim->AddAttr(d_name, MakeValue(new_value));
+  return lite::RET_OK;
+}
 
 template <typename T>
 int MoveAttrMapCommon(const ValueNodePtr &value_node) {
@@ -128,6 +197,7 @@ int MoveAttrMapReduce(const ValueNodePtr &value_node) {
     return lite::RET_ERROR;
   }
   dst_prim->set_mode(iter->second);
+  dst_prim->set_coeff(1.0f);
   value_node->set_value(dst_prim);
   return lite::RET_OK;
 }
@@ -142,15 +212,15 @@ int MoveAttrMapConv2D(const ValueNodePtr &value_node) {
   auto dst_prim = std::make_shared<ops::Conv2DFusion>();
   MS_ASSERT(dst_prim != nullptr);
   dst_prim->SetAttrs(src_prim->attrs());
-  if (dst_prim->GetAttr(ops::kStride) != nullptr) {
-    auto stride = dst_prim->get_stride();
-    std::vector<int64_t> new_stride = {stride[2], stride[3]};
-    dst_prim->set_stride(new_stride);
+  auto status = AttrAdjust(dst_prim, ops::kStride, ops::kStride, {2, 3});
+  if (status != lite::RET_OK) {
+    MS_LOG(ERROR) << "adjust stride failed.";
+    return status;
   }
-  if (dst_prim->GetAttr(ops::kDilation) != nullptr) {
-    auto dilation = dst_prim->get_dilation();
-    std::vector<int64_t> new_dilation = {dilation[2], dilation[3]};
-    dst_prim->set_dilation(new_dilation);
+  status = AttrAdjust(dst_prim, ops::kDilation, ops::kDilation, {2, 3});
+  if (status != lite::RET_OK) {
+    MS_LOG(ERROR) << "adjust dilation failed.";
+    return status;
   }
   int64_t group = 1;
   if (dst_prim->GetAttr(ops::kGroup) != nullptr) {
@@ -160,6 +230,65 @@ int MoveAttrMapConv2D(const ValueNodePtr &value_node) {
     dst_prim->AddAttr(ops::kIsDepthWise, MakeValue<bool>(true));
   }
   dst_prim->set_group(group);
+  value_node->set_value(dst_prim);
+  return lite::RET_OK;
+}
+
+int MoveAttrPool(const ValueNodePtr &value_node) {
+  MS_ASSERT(value_node != nullptr);
+  auto src_prim = GetValueNode<PrimitivePtr>(value_node);
+  if (src_prim == nullptr) {
+    MS_LOG(ERROR) << "value node is invalid.";
+    return lite::RET_ERROR;
+  }
+  PrimitivePtr dst_prim;
+  if (src_prim->name() == kNameAvgPool) {
+    dst_prim = std::make_shared<ops::AvgPoolFusion>();
+  } else if (src_prim->name() == kNameMaxPool) {
+    dst_prim = std::make_shared<ops::MaxPoolFusion>();
+  } else {
+    MS_LOG(ERROR) << "unsupport pooling type.";
+    return lite::RET_ERROR;
+  }
+  MS_ASSERT(dst_prim != nullptr);
+  dst_prim->SetAttrs(src_prim->attrs());
+  auto status = AttrAdjust(dst_prim, "ksize", ops::kKernelSize, {2, 3});
+  if (status != lite::RET_OK) {
+    MS_LOG(ERROR) << "adjust ksize failed.";
+    return status;
+  }
+  status = AttrAdjust(dst_prim, ops::kStrides, ops::kStrides, {2, 3});
+  if (status != lite::RET_OK) {
+    MS_LOG(ERROR) << "adjust strides failed.";
+    return status;
+  }
+  if (dst_prim->GetAttr(ops::kPadding) != nullptr) {
+    dst_prim->AddAttr(ops::kPadMode, dst_prim->GetAttr(ops::kPadding));
+  }
+  value_node->set_value(dst_prim);
+  return lite::RET_OK;
+}
+
+int MoveAttrMapAdder(const ValueNodePtr &value_node) {
+  MS_ASSERT(value_node != nullptr);
+  auto src_prim = GetValueNode<PrimitivePtr>(value_node);
+  if (src_prim == nullptr) {
+    MS_LOG(ERROR) << "value node is invalid.";
+    return lite::RET_ERROR;
+  }
+  auto dst_prim = std::make_shared<ops::AdderFusion>();
+  MS_ASSERT(dst_prim != nullptr);
+  dst_prim->SetAttrs(src_prim->attrs());
+  auto status = AttrAdjust(dst_prim, ops::kStride, ops::kStride, {2, 3});
+  if (status != lite::RET_OK) {
+    MS_LOG(ERROR) << "adjust stride failed.";
+    return status;
+  }
+  status = AttrAdjust(dst_prim, ops::kDilation, ops::kDilation, {2, 3});
+  if (status != lite::RET_OK) {
+    MS_LOG(ERROR) << "adjust dilation failed.";
+    return status;
+  }
   value_node->set_value(dst_prim);
   return lite::RET_OK;
 }
@@ -201,51 +330,12 @@ bool PrimitiveAdjustPass::Run(const FuncGraphPtr &func_graph) {
   return true;
 }
 
-using ops::kNameAbs;
-using ops::kNameAdd;
-using ops::kNameAdder;
-using ops::kNameArgMax;
-using ops::kNameArgMin;
-using ops::kNameAvgPool;
-using ops::kNameBatchNorm;
-using ops::kNameConv2D;
-using ops::kNameConv2DBackpropFilter;
-using ops::kNameConv2DBackpropInput;
-using ops::kNameConv2dTranspose;
-using ops::kNameDepthWiseConv2D;
-using ops::kNameDiv;
-using ops::kNameElu;
-using ops::kNameExp;
-using ops::kNameGelu;
-using ops::kNameL2Normalize;
-using ops::kNameLayerNorm;
-using ops::kNameLeakyRelu;
-using ops::kNameMaxPool;
-using ops::kNameMul;
-using ops::kNamePad;
-using ops::kNamePReLU;
-using ops::kNameReduceAll;
-using ops::kNameReduceASum;
-using ops::kNameReduceMax;
-using ops::kNameReduceMean;
-using ops::kNameReduceMin;
-using ops::kNameReduceProd;
-using ops::kNameReduceSum;
-using ops::kNameReduceSumSquare;
-using ops::kNameReLU;
-using ops::kNameReLU6;
-using ops::kNameScale;
-using ops::kNameSigmoid;
-using ops::kNameSub;
-using ops::kNameTanh;
-using ops::kNameTile;
-using ops::kNameTopK;
 REGIST_PRIMITIVE_ADJUST(kNameAbs, MoveAttrMapActivation)
 REGIST_PRIMITIVE_ADJUST(kNameAdd, MoveAttrMapCommon<ops::AddFusion>)
-REGIST_PRIMITIVE_ADJUST(kNameAdder, MoveAttrMapCommon<ops::AdderFusion>)
+REGIST_PRIMITIVE_ADJUST(kNameAdder, MoveAttrMapAdder)
 REGIST_PRIMITIVE_ADJUST(kNameArgMax, MoveAttrMapCommon<ops::ArgMaxFusion>)
 REGIST_PRIMITIVE_ADJUST(kNameArgMin, MoveAttrMapCommon<ops::ArgMinFusion>)
-REGIST_PRIMITIVE_ADJUST(kNameAvgPool, MoveAttrMapCommon<ops::AvgPoolFusion>)
+REGIST_PRIMITIVE_ADJUST(kNameAvgPool, MoveAttrPool)
 REGIST_PRIMITIVE_ADJUST(kNameBatchNorm, MoveAttrMapCommon<ops::FusedBatchNorm>)
 REGIST_PRIMITIVE_ADJUST(kNameConv2DBackpropFilter, MoveAttrMapCommon<ops::Conv2DBackpropFilterFusion>)
 REGIST_PRIMITIVE_ADJUST(kNameConv2DBackpropInput, MoveAttrMapCommon<ops::Conv2DBackpropInputFusion>)
@@ -259,7 +349,7 @@ REGIST_PRIMITIVE_ADJUST(kNameGelu, MoveAttrMapActivation)
 REGIST_PRIMITIVE_ADJUST(kNameL2Normalize, MoveAttrMapCommon<ops::L2NormalizeFusion>)
 REGIST_PRIMITIVE_ADJUST(kNameLayerNorm, MoveAttrMapCommon<ops::LayerNormFusion>)
 REGIST_PRIMITIVE_ADJUST(kNameLeakyRelu, MoveAttrMapActivation)
-REGIST_PRIMITIVE_ADJUST(kNameMaxPool, MoveAttrMapCommon<ops::MaxPoolFusion>)
+REGIST_PRIMITIVE_ADJUST(kNameMaxPool, MoveAttrPool)
 REGIST_PRIMITIVE_ADJUST(kNameMul, MoveAttrMapCommon<ops::MulFusion>)
 REGIST_PRIMITIVE_ADJUST(kNamePad, MoveAttrMapCommon<ops::PadFusion>)
 REGIST_PRIMITIVE_ADJUST(kNameReduceAll, MoveAttrMapReduce)
