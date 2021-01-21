@@ -44,11 +44,9 @@ class Uniform(Distribution):
 
     Examples:
         >>> import mindspore
-        >>> import mindspore.context as context
         >>> import mindspore.nn as nn
         >>> import mindspore.nn.probability.distribution as msd
         >>> from mindspore import Tensor
-        >>> context.set_context(mode=context.GRAPH_MODE)
         >>> # To initialize a Uniform distribution of the lower bound 0.0 and the higher bound 1.0.
         >>> u1 = msd.Uniform(0.0, 1.0, dtype=mindspore.float32)
         >>> # A Uniform distribution can be initialized without arguments.
@@ -242,7 +240,7 @@ class Uniform(Distribution):
 
     def _cross_entropy(self, dist, low_b, high_b, low=None, high=None):
         """
-        Evaluate cross entropy between Uniform distributoins.
+        Evaluate cross entropy between Uniform distributions.
 
         Args:
             dist (str): The type of the distributions. Should be "Uniform" in this case.

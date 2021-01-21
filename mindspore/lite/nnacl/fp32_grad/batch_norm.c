@@ -17,6 +17,7 @@
 #include <string.h>
 #include "nnacl/fp32_grad/batch_norm.h"
 
+
 void var2Invar(float *save_var, int size, float eps) {
   for (int i = 0; i < size; i++) {
     save_var[i] = 1.0f / sqrt(save_var[i] + eps);

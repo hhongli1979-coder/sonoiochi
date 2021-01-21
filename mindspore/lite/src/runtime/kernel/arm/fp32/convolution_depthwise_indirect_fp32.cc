@@ -210,7 +210,7 @@ int ConvolutionDepthwiseIndirectCPUKernel::Run() {
   return RET_OK;
 }
 
-void ConvolutionDepthwiseIndirectCPUKernel::PackWeight()  {
+void ConvolutionDepthwiseIndirectCPUKernel::PackWeight() {
   auto weight_tensor = in_tensors_[kWeightIndex];
   auto origin_weight = reinterpret_cast<float *>(weight_tensor->MutableData());
 #ifdef ENABLE_AVX
@@ -222,7 +222,7 @@ void ConvolutionDepthwiseIndirectCPUKernel::PackWeight()  {
 #endif
 }
 
-int ConvolutionDepthwiseIndirectCPUKernel::Eval()  {
+int ConvolutionDepthwiseIndirectCPUKernel::Eval() {
   LiteKernel::Eval();
   PackWeight();
   return RET_OK;

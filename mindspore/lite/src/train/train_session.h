@@ -42,7 +42,6 @@
 
 namespace mindspore {
 namespace lite {
-
 using CreatorOp = std::tuple<mindspore::kernel::KernelKey, mindspore::kernel::KernelCreator>;
 class TrainSession : virtual public session::TrainSession, virtual public lite::LiteSession {
  public:
