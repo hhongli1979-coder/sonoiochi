@@ -56,7 +56,7 @@ abstract::AbstractBasePtr StackInfer(const PrimitivePtr &primitive, const std::v
   auto infer_type0 = input_args[0]->BuildType()->cast<TensorTypePtr>()->element();
   for (int64_t i = 1; i < (int64_t)input_args.size(); i++) {
     if (input_args[i]->BuildType()->cast<TensorTypePtr>()->element() == infer_type0) {
-      MS_LOG(ERROR) << "All input shuld have the same data type!input[" << i
+      MS_LOG(ERROR) << "All input should have the same data type!input[" << i
                     << "] data type = " << input_args[i]->BuildType()->cast<TensorTypePtr>()->element();
     }
   }

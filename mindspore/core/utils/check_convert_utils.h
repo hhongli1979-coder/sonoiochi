@@ -80,7 +80,7 @@ enum ActivationType : int64_t {
   SIGN = 17,
   SWISH = 18,
   GELU = 19,
-  UNKNOW = 20
+  UNKNOWN = 20
 };
 enum ReduceMode : int64_t {
   Reduce_Mean = 0,
@@ -118,11 +118,11 @@ enum PoolMode : int64_t {
   MEAN_POOLING = 1,
 };
 
-enum LshProjectionType : int64_t { UNKNOWN = 0, SPARSE = 1, DENSE = 2 };
+enum class LshProjectionType : int64_t { UNKNOWN = 0, SPARSE = 1, DENSE = 2 };
 
 enum PaddingMode : int64_t { CONSTANT = 0, REFLECT = 1, SYMMETRIC = 2, MODE_RESERVED = 3 };
 
-enum class ResizeMethod : int64_t { UNKNOW = -1, LINEAR = 0, NEAREST = 1, CUBIC = 2 };
+enum class ResizeMethod : int64_t { UNKNOWN = -1, LINEAR = 0, NEAREST = 1, CUBIC = 2 };
 
 enum CoordinateTransformMode : int64_t { ASYMMETRIC = 0, ALIGN_CORNERS = 1, HALF_PIXEL = 2, CROP_AND_RESIZE = 3 };
 
@@ -146,7 +146,7 @@ const std::map<CompareRange, std::function<bool(T, std::pair<T, T>)>> kCompareRa
 
 const std::map<CompareEnum, std::string> kCompareToString = {
   {kEqual, "equal "},          {kNotEqual, "not equal "},       {kLessThan, "less than "},
-  {kLessEqual, "less eqaul "}, {kGreaterThan, "greater than "}, {kGreaterEqual, "greate equal "}};
+  {kLessEqual, "less equal "}, {kGreaterThan, "greater than "}, {kGreaterEqual, "greater equal "}};
 
 const std::map<CompareRange, std::pair<std::string, std::string>> kCompareRangeToString = {
   {kIncludeNeither, {"in (", ")"}},

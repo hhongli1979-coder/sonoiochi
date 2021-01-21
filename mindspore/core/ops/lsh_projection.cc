@@ -22,7 +22,7 @@ namespace ops {
 void LshProjection::Init(const LshProjectionType &type) { set_type(type); }
 
 void LshProjection::set_type(const LshProjectionType &type) {
-  int64_t swi = type;
+  int64_t swi = (int64_t)type;
   AddAttr(kType, MakeValue(swi));
 }
 
@@ -54,10 +54,10 @@ AbstractBasePtr LshProjectionInfer(const abstract::AnalysisEnginePtr &, const Pr
 
   std::vector<int64_t> out_shape;
   switch ((int64_t)LshProjection_prim->get_type()) {
-    case SPARSE:
+    case (int64_t)LshProjectionType::SPARSE:
       out_shape.push_back(input0[0]);
       break;
-    case DENSE:
+    case (int64_t)LshProjectionType::DENSE:
       out_shape.push_back(input0[0] * input0[1]);
       break;
   }

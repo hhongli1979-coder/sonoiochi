@@ -28,7 +28,7 @@ namespace ops {
 constexpr auto kNameOneHot = "OneHot";
 class OneHot : public PrimitiveC {
  public:
-  OneHot() : PrimitiveC(kNameOneHot) { InitIOName({"indices", "depth", "on_value", "off_value"}, {"ouput"}); }
+  OneHot() : PrimitiveC(kNameOneHot) { InitIOName({"indices", "depth", "on_value", "off_value"}, {"output"}); }
   ~OneHot() = default;
   MS_DECLARE_PARENT(OneHot, PrimitiveC);
   void Init(const int64_t axis);

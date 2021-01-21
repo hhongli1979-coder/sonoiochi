@@ -34,8 +34,8 @@ class TestLshProjection : public UT::Common {
 
 TEST_F(TestLshProjection, test_ops_lsh_projection1) {
   auto lsh_projection = std::make_shared<LshProjection>();
-  lsh_projection->Init(SPARSE);
-  EXPECT_EQ(lsh_projection->get_type(), SPARSE);
+  lsh_projection->Init(LshProjectionType::SPARSE);
+  EXPECT_EQ(lsh_projection->get_type(), LshProjectionType::SPARSE);
   auto input0 = TensorConstructUtils::CreateOnesTensor(kNumberTypeInt32, std::vector<int64_t>{4, 3});
   auto input1 = TensorConstructUtils::CreateOnesTensor(kNumberTypeInt32, std::vector<int64_t>{1, 1});
   MS_EXCEPTION_IF_NULL(input0);
@@ -63,8 +63,8 @@ TEST_F(TestLshProjection, test_ops_lsh_projection1) {
 
 TEST_F(TestLshProjection, test_ops_lsh_projection2) {
   auto lsh_projection = std::make_shared<LshProjection>();
-  lsh_projection->Init(DENSE);
-  EXPECT_EQ(lsh_projection->get_type(), DENSE);
+  lsh_projection->Init(LshProjectionType::DENSE);
+  EXPECT_EQ(lsh_projection->get_type(), LshProjectionType::DENSE);
   auto input0 = TensorConstructUtils::CreateOnesTensor(kNumberTypeInt32, std::vector<int64_t>{4, 3});
   auto input1 = TensorConstructUtils::CreateOnesTensor(kNumberTypeInt32, std::vector<int64_t>{1, 1});
   MS_EXCEPTION_IF_NULL(input0);
@@ -92,8 +92,8 @@ TEST_F(TestLshProjection, test_ops_lsh_projection2) {
 
 TEST_F(TestLshProjection, test_ops_lsh_projection3) {
   auto lsh_projection = std::make_shared<LshProjection>();
-  lsh_projection->Init(DENSE);
-  EXPECT_EQ(lsh_projection->get_type(), DENSE);
+  lsh_projection->Init(LshProjectionType::DENSE);
+  EXPECT_EQ(lsh_projection->get_type(), LshProjectionType::DENSE);
   auto input0 = TensorConstructUtils::CreateOnesTensor(kNumberTypeInt32, std::vector<int64_t>{4, 3});
   auto input1 = TensorConstructUtils::CreateOnesTensor(kNumberTypeInt32, std::vector<int64_t>{5, 1});
   auto input2 = TensorConstructUtils::CreateOnesTensor(kNumberTypeInt32, std::vector<int64_t>{5});
