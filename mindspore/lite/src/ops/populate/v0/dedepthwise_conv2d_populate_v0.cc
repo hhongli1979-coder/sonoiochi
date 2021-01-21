@@ -57,6 +57,19 @@ OpParameter *PopulateDeconvDwParameter(const void *prim) {
       conv_param->act_type_ = ActType_No;
       break;
   }
+
+  auto pad_mode = dedepthwise_conv2d_prim->padMode();
+  switch (pad_mode) {
+    case schema::v0::PadMode_SAME_UPPER:
+      conv_param->pad_mode_ = Pad_same;
+      break;
+    case schema::v0::PadMode_VALID:
+      conv_param->pad_mode_ = Pad_valid;
+      break;
+    default:
+      conv_param->pad_mode_ = Pad_pad;
+      break;
+  }
   conv_param->channel_multiplie_ = dedepthwise_conv2d_prim->channelMultiplier();
   return reinterpret_cast<OpParameter *>(conv_param);
 }
