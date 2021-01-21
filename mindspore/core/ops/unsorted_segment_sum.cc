@@ -34,7 +34,7 @@ AbstractBasePtr UnsortedSegmentSumInfer(const abstract::AnalysisEnginePtr &, con
 
   // Infer type
   auto x_type = input_args[0]->BuildType()->cast<TensorTypePtr>()->element();
-  auto segment_ids_type = input_args[1]->BuildType()->cast<TensorTypePtr>()->element();
+  // auto segment_ids_type = input_args[1]->BuildType()->cast<TensorTypePtr>()->element();
   auto num_segments_type = input_args[2]->BuildType();
   auto num_segments_v = 4;
   std::set<TypePtr> valid_x_type = {TypeIdToType(kObjectTypeTensorType)};
