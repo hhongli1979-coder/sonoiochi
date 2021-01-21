@@ -135,7 +135,7 @@ const AnfNodePtr BatchMatMulFusion::Process(const FuncGraphPtr &func_graph, cons
   MS_ASSERT(fullconnect_cnode->inputs().size() == 3);
   auto left_slice_node = fullconnect_cnode->input(1);
   auto left_slice_cnode = left_slice_node->cast<CNodePtr>();
-  if (!CheckPrimitiveType(left_slice_cnode, prim::kPrimSlice)) {
+  if (!CheckPrimitiveType(left_slice_cnode, prim::kPrimSliceFusion)) {
     return nullptr;
   }
   auto left_matmul_input = left_slice_cnode->input(1);

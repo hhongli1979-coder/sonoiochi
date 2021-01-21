@@ -37,14 +37,24 @@ class SchemaRegisterImpl {
 
   const std::vector<GetSchemaDef> &GetAllTypeDefCreateFuncs() const { return type_def_funcs_; }
 
+  void SetPrimTypeGenFunc(GetSchemaDef func) { prim_type_gen_ = func; }
+
+  GetSchemaDef GetPrimTypeGenFunc() const { return prim_type_gen_; }
+
  private:
   std::vector<GetSchemaDef> op_def_funcs_;
   std::vector<GetSchemaDef> type_def_funcs_;
+  GetSchemaDef prim_type_gen_;
 };
 
 class SchemaOpRegister {
  public:
   explicit SchemaOpRegister(GetSchemaDef func) { SchemaRegisterImpl::Instance()->OpPush(func); }
+};
+
+class PrimitiveTypeRegister {
+ public:
+  explicit PrimitiveTypeRegister(GetSchemaDef func) { SchemaRegisterImpl::Instance()->SetPrimTypeGenFunc(func); }
 };
 }  // namespace mindspore::lite::ops
 

@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -59,14 +59,14 @@ int PowerCPUKernel::RunImpl(int task_id) {
   int len = MSMIN(stride, size - stride * task_id);
   float *exp_addr = nullptr;
   bool broadcast = true;
-  if (in_tensors_.size() == 2) {
-    exp_addr = reinterpret_cast<float *>(in_tensors_[1]->MutableData());
-    MS_ASSERT(exp_addr);
-    broadcast = in_tensors_[0]->shape() == in_tensors_[1]->shape() ? false : true;
-  }
+  MS_ASSERT(in_tensors_.size() == 2);
+  exp_addr = reinterpret_cast<float *>(in_tensors_[1]->data_c());
+  MS_ASSERT(exp_addr != nullptr);
+  broadcast = in_tensors_[0]->shape() == in_tensors_[1]->shape() ? false : true;
+
   float *cur_exp = nullptr;
   if (broadcast) {
-    cur_exp = in_tensors_.size() == 2 ? exp_addr : &power_;
+    cur_exp = exp_addr;
   } else {
     cur_exp = exp_addr + stride * task_id;
   }

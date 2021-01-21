@@ -51,8 +51,11 @@ OpParameter *PopulateSplitParameter(const void *prim) {
     for (auto iter : *split_sizes_vector_) {
       split_param->split_sizes_[i++] = iter;
     }
-    split_param->split_dim_ = value->axis();
+    split_param->split_count_ = split_param->num_split_;
+  } else {
+    split_param->split_count_ = 0;
   }
+  split_param->split_dim_ = value->axis();
   return reinterpret_cast<OpParameter *>(split_param);
 }
 }  // namespace
