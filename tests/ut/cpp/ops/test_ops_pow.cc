@@ -29,14 +29,14 @@ class TestPower : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestPower, test_ops_power) {
-  auto power = std::make_shared<Pow>();
-  // power->Init();
+TEST_F(TestPow, test_ops_pow) {
+  auto pow = std::make_shared<Pow>();
+  // pow->Init();
   auto tensor_x = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{1, 3, 4, 5});
   auto tensor_y = TensorConstructUtils::CreateOnesTensor(kNumberTypeFloat32, std::vector<int64_t>{1, 3, 4, 5});
   MS_EXCEPTION_IF_NULL(tensor_x);
   MS_EXCEPTION_IF_NULL(tensor_y);
-  auto power_abstract = power->Infer({tensor_x->ToAbstract(), tensor_y->ToAbstract()});
+  auto power_abstract = pow->Infer({tensor_x->ToAbstract(), tensor_y->ToAbstract()});
   MS_EXCEPTION_IF_NULL(power_abstract);
   EXPECT_EQ(power_abstract->isa<abstract::AbstractTensor>(), true);
   auto shape_ptr = power_abstract->BuildShape();
