@@ -43,6 +43,13 @@ int LayerNormInferShape(const TensorC *const *inputs, size_t inputs_size, Tensor
   if (normalized_shape_size > input->shape_size_) {
     return NNACL_PARAM_INVALID;
   }
+  if (normalized_shape_size == 0 && param->begin_norm_axis_ != 0) {
+    size_t begin_norm_axis =
+      param->begin_norm_axis_ < 0 ? param->begin_norm_axis_ + input->shape_size_ : param->begin_norm_axis_;
+    for (size_t i = begin_norm_axis; i < input->shape_size_; ++i) {
+      ShapePush(normalized_shape, &normalized_shape_size, input->shape_[i]);
+    }
+  }
   if (normalized_shape_size == 0) {
     // instance norm -> layernorm only for nchw
     if (input->format_ == Format_NCHW) {

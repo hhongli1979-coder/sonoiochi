@@ -33,7 +33,7 @@ constexpr size_t kAddInputsLength = 3;
 constexpr size_t kSubInputsLength = 3;
 constexpr size_t kMulInputsLength = 3;
 constexpr size_t kRsqrtInputsLength = 2;
-constexpr size_t kReduceInputsLength = 2;
+constexpr size_t kReduceInputsLength = 3;
 
 bool IsAddNode(const BaseRef &n) {
   if (utils::isa<AnfNodePtr>(n)) {
@@ -100,12 +100,14 @@ std::vector<int32_t> GetReduceAxes(const CNodePtr &c_node) {
 
 const BaseRef LayerNormFusion::DefinePattern() const {
   auto mean1 = std::make_shared<CondVar>(IsReduceNode);
-  VectorRef mean1_ref = VectorRef({mean1, input_});
+  auto mean1_param = std::make_shared<CondVar>(IsParamNode);
+  VectorRef mean1_ref = VectorRef({mean1, input_, mean1_param});
   auto squared_diffference1 = std::make_shared<CondVar>(IsSquaredDifferenceNode);
   VectorRef squared_diffference1_ref = VectorRef({squared_diffference1, input_, mean1_ref});
   auto mul1 = std::make_shared<CondVar>(IsMulNode);
   auto mean2 = std::make_shared<CondVar>(IsReduceNode);
-  VectorRef mean2_ref = VectorRef({mean2, squared_diffference1_ref});
+  auto mean2_param = std::make_shared<CondVar>(IsParamNode);
+  VectorRef mean2_ref = VectorRef({mean2, squared_diffference1_ref, mean2_param});
   auto add1 = std::make_shared<CondVar>(IsAddNode);
   VectorRef add1_ref = VectorRef({add1, mean2_ref, epsilon_});
   auto rsqrt1 = std::make_shared<CondVar>(IsRsqrtNode);
