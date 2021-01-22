@@ -32,7 +32,7 @@ from mindspore._checkparam import Rel, Validator
 from ..cell import Cell
 from .activation import get_activation
 
-__all__ = ['Dropout', 'Flatten', 'Dense', 'ClipByNorm', 'Norm', 'OneHot', 'Pad', 'Unfold',
+__all__ = ['Dropout', 'Flatten', 'Dense', 'ClipByNorm', 'Norm', 'OneHot', 'Pad', 'Unfold', 'Softmax3d',
            'Tril', 'Triu', 'ResizeBilinear', 'MatrixDiag', 'MatrixDiagPart', 'MatrixSetDiag', 'L1Regularizer']
 
 
@@ -804,6 +804,29 @@ def triu(x_shape, x_dtype, k):
     Validator.check_is_int(k, "k value", "triu")
     mask = np.triu(np.ones(x_shape), k)
     return Tensor(mask, x_dtype)
+
+
+@constexpr
+def _check_3d_shape(input_shape):
+    if len(input_shape) != 5:
+        raise ValueError("For softmax3d, input data must be 5-dimensional.")
+
+
+class Softmax3d(Cell):
+    """Softmax3d"""
+    def __init__(self):
+        super(Softmax3d, self).__init__()
+        self.shape = P.Shape()
+        self.reshape = P.Reshape()
+        self.softmax2d = P.Softmax(axis=1)
+
+    def construct(self, input_x):
+        x_shape = self.shape(input_x)
+        _check_3d_shape(x_shape)
+        input_x = self.reshape(input_x, (x_shape[0], x_shape[1], x_shape[2]*x_shape[3]*x_shape[4]))
+        softmax2d_out = self.softmax2d(input_x)
+        softmax3d_out = self.reshape(softmax2d_out, x_shape)
+        return softmax3d_out
 
 
 class Triu(Cell):
