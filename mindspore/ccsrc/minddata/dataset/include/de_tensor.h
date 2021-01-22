@@ -74,6 +74,12 @@ class DETensor : public mindspore::tensor::MSTensor {
 
   void *MutableData() override;
 
+  std::string tensor_name() const;
+
+  void set_data(void *data);
+
+  void set_tensor_name(const std::string name);
+
  protected:
   std::shared_ptr<dataset::Tensor> tensor_impl_;
 };

@@ -20,7 +20,7 @@
 #include <string>
 #include <string_view>
 #include "proto/node_def.pb.h"
-#include "ir/dtype/type_id.h"
+#include "include/api/type_id.h"
 #include "include/errorcode.h"
 #include "schema/inner/model_generated.h"
 

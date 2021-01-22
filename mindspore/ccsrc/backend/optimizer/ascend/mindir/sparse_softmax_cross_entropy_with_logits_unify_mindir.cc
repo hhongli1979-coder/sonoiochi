@@ -23,7 +23,7 @@
 #include "utils/utils.h"
 #include "ir/primitive.h"
 #include "ir/tensor.h"
-#include "ir/dtype/type_id.h"
+#include "include/api/type_id.h"
 #include "ir/dtype/type.h"
 
 constexpr auto softmax_output_shape_size = 2;

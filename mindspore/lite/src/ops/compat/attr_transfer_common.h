@@ -18,7 +18,7 @@
 #define LITE_MINDSPORE_LITE_C_OPS_OP_ATTR_TRANSFER_COMMON_H_
 
 #include <vector>
-#include "ir/dtype/type_id.h"
+#include "include/api/type_id.h"
 #include "src/tensor.h"
 #include "include/errorcode.h"
 #include "schema/model_v0_generated.h"

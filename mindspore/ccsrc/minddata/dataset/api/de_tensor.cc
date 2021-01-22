@@ -18,7 +18,7 @@
 #include "minddata/dataset/core/data_type.h"
 #include "minddata/dataset/include/de_tensor.h"
 #include "minddata/dataset/include/type_id.h"
-#include "mindspore/core/ir/dtype/type_id.h"
+#include "include/api/type_id.h"
 #include "mindspore/lite/include/ms_tensor.h"
 #include "utils/hashing.h"
 #ifndef ENABLE_ANDROID
@@ -137,6 +137,15 @@ void *DETensor::MutableData() {
   MS_ASSERT(this->tensor_impl_ != nullptr);
   return this->tensor_impl_->GetMutableBuffer();
 }
+
+std::string DETensor::tensor_name() const {
+  MS_LOG(ERROR) << "Unsupported feature.";
+  return std::string();
+}
+
+void DETensor::set_data(void *data) { MS_LOG(ERROR) << "Unsupported feature."; }
+
+void DETensor::set_tensor_name(const std::string name) { MS_LOG(ERROR) << "Unsupported feature."; }
 
 }  // namespace tensor
 }  // namespace mindspore

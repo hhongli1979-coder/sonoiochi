@@ -17,7 +17,7 @@
 #include <functional>
 #include "src/ops/primitive_c.h"
 #include "src/tensorlist.h"
-#include "ir/dtype/type_id.h"
+#include "include/api/type_id.h"
 
 #ifndef LITE_MINDSPORE_LITE_C_OPS_TENSORLISTSTACK_H_
 #define LITE_MINDSPORE_LITE_C_OPS_TENSORLISTSTACK_H_

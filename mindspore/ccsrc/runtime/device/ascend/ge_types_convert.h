@@ -20,7 +20,7 @@
 #include <map>
 #include <string>
 #include "proto/ge_dtype.pb.h"
-#include "ir/dtype/type_id.h"
+#include "include/api/type_id.h"
 #include "utils/utils.h"
 #include "external/graph/types.h"
 

@@ -19,7 +19,7 @@
 
 #include <string>
 #include "tools/common/flag_parser.h"
-#include "ir/dtype/type_id.h"
+#include "include/api/type_id.h"
 
 namespace mindspore {
 namespace lite {

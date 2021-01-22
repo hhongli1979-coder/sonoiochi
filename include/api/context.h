@@ -16,26 +16,11 @@
 #ifndef MINDSPORE_INCLUDE_API_CONTEXT_H
 #define MINDSPORE_INCLUDE_API_CONTEXT_H
 
-#include <string>
-#include <memory>
 #include "include/api/types.h"
 
 namespace mindspore {
-namespace api {
-class MS_API Context {
- public:
-  static Context &Instance();
-  const std::string &GetDeviceTarget() const;
-  Context &SetDeviceTarget(const std::string &device_target);
-  uint32_t GetDeviceID() const;
-  Context &SetDeviceID(uint32_t device_id);
 
- private:
-  Context();
-  ~Context();
-  class ContextImpl;
-  std::shared_ptr<ContextImpl> impl_;
-};
-}  // namespace api
+struct MS_API Context;
+
 }  // namespace mindspore
 #endif  // MINDSPORE_INCLUDE_API_CONTEXT_H

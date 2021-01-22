@@ -19,7 +19,7 @@
 #include <string>
 #include <vector>
 #include "src/common/common.h"
-#include "ir/dtype/type_id.h"
+#include "include/api/type_id.h"
 
 using std::string;
 using std::vector;
