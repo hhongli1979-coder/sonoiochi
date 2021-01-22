@@ -55,7 +55,7 @@ Dataset used: [COCO2017](<http://images.cocodataset.org/>)
         └── val2017      # infer dataset
         ```
 
-    2. Organize the dataset infomation into a TXT file, each row in the file is as follows:
+    2. Organize the dataset information into a TXT file, each row in the file is as follows:
 
         ```
         train2017/0000001.jpg 0,259,401,459,7 35,28,324,201,2 0,30,59,80,2
@@ -80,7 +80,7 @@ Dataset used: [COCO2017](<http://images.cocodataset.org/>)
 
 After installing MindSpore via the official website, you can start training and evaluation on Ascend as follows: 
 
-- runing on Ascend
+- running on Ascend
 
     ```shell script
     #run standalone training example
@@ -173,7 +173,7 @@ You will get the loss value and time of each step as following:
   epoch time: 25319.57221031189, per step time: 162.30495006610187
   ```
 
-Note the results is two-classification(person and face) used our own annotations with coco2017, you can change `num_classes` in `config.py` to train your dataset. And we will suport 80 classifications in coco2017 the near future.
+Note the results is two-classification(person and face) used our own annotations with coco2017, you can change `num_classes` in `config.py` to train your dataset. And we will support 80 classifications in coco2017 the near future.
 
 ## [Evaluation Process](#contents)
 ### Evaluation on Ascend
