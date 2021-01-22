@@ -146,6 +146,20 @@ Status GatherV2PInfo::GetAttrs() {
     }
   }
 
+  auto forward_type_iter = attrs_.find(FORWARD_TYPE);
+  if (forward_type_iter != attrs_.end()) {
+    MS_EXCEPTION_IF_NULL(forward_type_iter->second);
+    if (forward_type_iter->second->isa<StringImm>()) {
+      auto forward_type = forward_type_iter->second->cast<StringImmPtr>()->value();
+      if (forward_type == REDUCE_SCATTER) {
+        axis_split_forward_allreduce_ = false;
+        MS_LOG(INFO) << name_ << ": The forward use reduce scatter";
+      }
+    } else {
+      MS_LOG(ERROR) << name_ << ": The value of forward type is not a string.";
+    }
+  }
+
   if (GetManualSplitAttr() != SUCCESS) {
     return FAILED;
   }
@@ -617,7 +631,13 @@ Status GatherV2PInfo::InferForwardCommunication() {
     return FAILED;
   }
   Attr attr_group;
-  operator_name = REDUCE_SCATTER;
+
+  if ((axis_ == 0) && axis_split_forward_allreduce_) {
+    operator_name = ALL_REDUCE;
+  } else {
+    operator_name = REDUCE_SCATTER;
+  }
+
   if (InferGroup() != SUCCESS) {
     MS_LOG(ERROR) << name_ << ": Infer Group failed.";
     return FAILED;
@@ -682,7 +702,7 @@ Status GatherV2PInfo::ComputeReplaceGraph(const CNodePtr &cnode) {
   Attr attr_group = std::make_pair(GROUP, MakeValue(group_.name()));
   OperatorAttrs attrs = {attr_op, attr_group};
   AnfNodePtr reduce_op;
-  if (dynamic_shape_indices_ || axis_split_forward_allreduce_) {
+  if (dynamic_shape_indices_ || ((axis_ == 0) && axis_split_forward_allreduce_)) {
     reduce_op = gen_g.PushBack({gen_g.NewOpInst(ALL_REDUCE, attrs), mul});
   } else {
     reduce_op = gen_g.PushBack({gen_g.NewOpInst(REDUCE_SCATTER, attrs), mul});
