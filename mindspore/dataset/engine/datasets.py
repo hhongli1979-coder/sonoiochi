@@ -157,6 +157,9 @@ class Dataset:
             return True
         return False
 
+    def iterator_bootstrap(self):
+        pass
+
     def __add__(self, datasets):
         return self.concat(datasets)
 
@@ -248,7 +251,7 @@ class Dataset:
 
     @check_batch
     def batch(self, batch_size, drop_remainder=False, num_parallel_workers=None, per_batch_map=None,
-              input_columns=None, output_columns=None, column_order=None, pad_info=None):
+              input_columns=None, output_columns=None, column_order=None, pad_info=None, python_multiprocessing=False):
         """
         Combine batch_size number of consecutive rows into batches.
 
@@ -271,7 +274,8 @@ class Dataset:
             per_batch_map (callable, optional): Per batch map callable. A callable which takes
                 (list[Tensor], list[Tensor], ..., BatchInfo) as input parameters. Each list[Tensor] represents a batch
                 of Tensors on a given column. The number of lists should match with number of entries in input_columns.
-                The last parameter of the callable should always be a BatchInfo object.
+                The last parameter of the callable should always be a BatchInfo object. Per_batch_map should return
+                (list[Tensor], list[Tensor], ...). The length of each list in output should be same as the input.
             input_columns (list[str], optional): List of names of the input columns. The size of the list should
                 match with signature of the per_batch_map callable.
             output_columns (list[str], optional): [Not currently implemented] List of names assigned to the columns
@@ -288,6 +292,8 @@ class Dataset:
                 same).
             pad_info (dict, optional): Whether to perform padding on selected columns. pad_info={"col1":([224,224],0)}
                 would pad column with name "col1" to a tensor of size [224,224] and fill the missing with 0.
+            python_multiprocessing (bool, optional): Parallelize Python operations with multiple worker processes. This
+                option could be beneficial if the Python operation is computational heavy (default=False).
 
         Returns:
             BatchDataset, dataset batched.
@@ -302,7 +308,7 @@ class Dataset:
             >>> data = data.batch(100, True)
         """
         return BatchDataset(self, batch_size, drop_remainder, num_parallel_workers, per_batch_map, input_columns,
-                            output_columns, column_order, pad_info)
+                            output_columns, column_order, pad_info, python_multiprocessing)
 
     @check_sync_wait
     def sync_wait(self, condition_name, num_batch=1, callback=None):
@@ -1695,7 +1701,8 @@ class BatchDataset(DatasetOp):
     """
 
     def __init__(self, input_dataset, batch_size, drop_remainder=False, num_parallel_workers=None,
-                 per_batch_map=None, input_columns=None, output_columns=None, column_order=None, pad_info=None):
+                 per_batch_map=None, input_columns=None, output_columns=None, column_order=None, pad_info=None,
+                 python_multiprocessing=False):
         super().__init__(num_parallel_workers)
 
         if BatchDataset._is_ancestor_of_repeat(input_dataset):
@@ -1713,6 +1720,10 @@ class BatchDataset(DatasetOp):
         self.children.append(input_dataset)
         input_dataset.parent.append(self)
         self._input_indexs = input_dataset.input_indexs
+
+        self.python_multiprocessing = python_multiprocessing
+        self.process_pool = None
+        self.hook = None
 
     def get_args(self):
         args = super().get_args()
@@ -1796,7 +1807,34 @@ class BatchDataset(DatasetOp):
         new_op.column_order = copy.deepcopy(self.column_order, memodict)
         new_op.pad_info = copy.deepcopy(self.pad_info, memodict)
         new_op._input_indexs = self._input_indexs # pylint: disable=W0212
+        new_op.python_multiprocessing = self.python_multiprocessing
+        new_op.hook = self.hook
+        if hasattr(self, "__total_batch__"):
+            new_opx.__total__batch__ = self.__total__batch__
         return new_op
+
+    # Iterator bootstrap will be called on iterator construction.
+    # A deep copy of Dataset object is created prior of iterator_bootstrap.
+    # This method will create per iterator process pool and bind pyfunc execution to the pool.
+    def iterator_bootstrap(self):
+        """
+        Per iterator bootstrap callback.
+        """
+        if self.python_multiprocessing:
+            # Construct pool with the callable list
+            # The callable list and _pyfunc_worker_init are used to pass lambda function in to subprocesses
+            self.process_pool = multiprocessing.Pool(processes=self.num_parallel_workers,
+                                                     initializer=_pyfunc_worker_init,
+                                                     initargs=([self.per_batch_map],))
+            idx = 0
+            # Wrap per_batch_map into _PythonCallable
+            self.per_batch_map = _PythonCallable(self.per_batch_map, idx, self.process_pool)
+            self.hook = _ExceptHookHandler()
+
+    def __del__(self):
+        if hasattr(self, 'process_pool') and self.process_pool is not None:
+            self.process_pool.close()
+
 
 
 class BatchInfo(CBatchInfo):
@@ -2055,15 +2093,12 @@ class _PythonCallable:
 
 
 class _ExceptHookHandler:
-    def __init__(self, pool):
-        self.__pool = pool
+    def __init__(self):
         sys.excepthook = self.__handler_exception
 
     def __handler_exception(self, type, value, tb):
         logger.error("Uncaught exception: ", exc_info=(type, value, tb))
-        if self.__pool is not None:
-            _set_iterator_cleanup()
-            self.__pool.terminate()
+        _set_iterator_cleanup()
 
 
 class MapDataset(DatasetOp):
@@ -2185,7 +2220,7 @@ class MapDataset(DatasetOp):
 
             # Pass #1, look for Python callables and build list
             for op in self.operations:
-                if callable(op):
+                if callable(op) and str(op).find("c_transform") < 0:
                     callable_list.append(op)
 
             if callable_list:
@@ -2197,7 +2232,7 @@ class MapDataset(DatasetOp):
                 # Pass #2
                 idx = 0
                 for op in self.operations:
-                    if callable(op):
+                    if callable(op) and str(op).find("c_transform") < 0:
                         # Wrap Python callable into _PythonCallable
                         iter_specific_operations.append(_PythonCallable(op, idx, self.process_pool))
                         idx += 1
@@ -2205,7 +2240,7 @@ class MapDataset(DatasetOp):
                         # CPP ops remain the same
                         iter_specific_operations.append(op)
                 self.operations = iter_specific_operations
-                self.hook = _ExceptHookHandler(self.process_pool)
+                self.hook = _ExceptHookHandler()
 
     def __del__(self):
         if hasattr(self, 'process_pool') and self.process_pool is not None:

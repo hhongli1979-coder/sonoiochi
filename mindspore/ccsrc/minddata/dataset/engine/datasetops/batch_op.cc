@@ -276,14 +276,15 @@ Status BatchOp::EoeReceived(int32_t) {
 Status BatchOp::MapColumns(std::pair<std::unique_ptr<TensorQTable>, CBatchInfo> *table_pair) {
   TensorBatchTable input_table;
   input_table.reserve(pyfunc_column_names_.size());
+  size_t num_rows = table_pair->first->size();
   for (std::string col_name : pyfunc_column_names_) {
     if (column_name_id_map_.find(col_name) == column_name_id_map_.end()) {
       RETURN_STATUS_UNEXPECTED("Invalid parameter, column name: '" + col_name + "' does not exist.\n");
     }
     TensorBatch tensor_batch;
-    tensor_batch.reserve(table_pair->first->size());
+    tensor_batch.reserve(num_rows);
     size_t col_idx = static_cast<size_t>(column_name_id_map_[col_name]);
-    for (size_t row_idx = 0; row_idx < table_pair->first->size(); row_idx++) {
+    for (size_t row_idx = 0; row_idx < num_rows; row_idx++) {
       tensor_batch.push_back(std::move(table_pair->first->at(row_idx)[col_idx]));
     }
     input_table.push_back(std::move(tensor_batch));
@@ -297,6 +298,10 @@ Status BatchOp::MapColumns(std::pair<std::unique_ptr<TensorQTable>, CBatchInfo> 
   for (size_t input_idx = 0; input_idx < pyfunc_column_names_.size(); input_idx++) {
     size_t col_idx = static_cast<size_t>(column_name_id_map_[pyfunc_column_names_[input_idx]]);
     size_t row_id = 0;
+    CHECK_FAIL_RETURN_UNEXPECTED(
+      num_rows == output_table[input_idx].size(),
+      "column: " + pyfunc_column_names_[input_idx] + " expects: " + std::to_string(num_rows) +
+        " rows returned from per_batch_map, gets: " + std::to_string(output_table[input_idx].size()));
     for (TensorRow &row : *(table_pair->first)) {
       row[col_idx] = std::move(output_table[input_idx][row_id++]);
     }
@@ -324,7 +329,7 @@ Status BatchOp::InvokeBatchSizeFunc(int32_t *batch_size, CBatchInfo info) {
     // Acquire Python GIL
     py::gil_scoped_acquire gil_acquire;
     if (Py_IsInitialized() == 0) {
-      return Status(StatusCode::kPythonInterpreterFailure, "Python Interpreter is finalized");
+      return Status(StatusCode::kPythonInterpreterFailure, "Python Interpreter is finalized.");
     }
     try {
       py::object size = batch_size_func_(info);
@@ -340,7 +345,7 @@ Status BatchOp::InvokeBatchSizeFunc(int32_t *batch_size, CBatchInfo info) {
                     "Invalid parameter, batch size function should return an integer greater than 0.");
     }
   }
-  return Status(StatusCode::kOK, "Batch size func call succeed");
+  return Status(StatusCode::kOK, "Batch size func call succeed.");
 }
 
 Status BatchOp::InvokeBatchMapFunc(TensorBatchTable *input, TensorBatchTable *output, CBatchInfo info) {
@@ -348,7 +353,7 @@ Status BatchOp::InvokeBatchMapFunc(TensorBatchTable *input, TensorBatchTable *ou
     // Acquire Python GIL
     py::gil_scoped_acquire gil_acquire;
     if (Py_IsInitialized() == 0) {
-      return Status(StatusCode::kPythonInterpreterFailure, "Python Interpreter is finalized");
+      return Status(StatusCode::kPythonInterpreterFailure, "Python Interpreter is finalized.");
     }
     try {
       // Prepare batch map call back parameters
@@ -367,9 +372,11 @@ Status BatchOp::InvokeBatchMapFunc(TensorBatchTable *input, TensorBatchTable *ou
       py::object ret_py_obj = batch_map_func_(*input_args);
       // Parse batch map return value
       py::tuple ret_tuple = py::cast<py::tuple>(ret_py_obj);
-      if (ret_tuple.size() != pyfunc_column_names_.size() || !py::isinstance<py::tuple>(ret_tuple)) {
-        return Status(StatusCode::kPyFuncException, "Invalid parameter, batch map function should return a tuple.");
-      }
+      CHECK_FAIL_RETURN_UNEXPECTED(py::isinstance<py::tuple>(ret_tuple), "Batch map function should return a tuple.");
+      CHECK_FAIL_RETURN_UNEXPECTED(
+        ret_tuple.size() == pyfunc_column_names_.size(),
+        "Incorrect number of columns returned. expects: " + std::to_string(pyfunc_column_names_.size()) +
+          " gets: " + std::to_string(ret_tuple.size()));
       for (size_t i = 0; i < ret_tuple.size(); i++) {
         TensorBatch output_batch;
         py::list output_list = py::cast<py::list>(ret_tuple[i]);

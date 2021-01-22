@@ -54,23 +54,15 @@ def _cleanup():
 def alter_tree(node):
     """Traversing the Python dataset tree/graph to perform some alteration to some specific nodes."""
     if not node.children:
-        return _alter_node(node)
+        return node
 
     converted_children = []
     for input_op in node.children:
         converted_children.append(alter_tree(input_op))
     node.children = converted_children
-    return _alter_node(node)
-
-
-def _alter_node(node):
-    """DEPRECATED"""
-    # Please check ccsrc/dataset/engine/opt for tree transformation.
-    if isinstance(node, de.MapDataset):
-        if node.python_multiprocessing:
-            # Bootstrap can only be performed on a copy of the original dataset node.
-            # Bootstrap on original dataset node will make all iterators share the same process pool
-            node.iterator_bootstrap()
+    # Bootstrap can only be performed on a copy of the original dataset node.
+    # Bootstrap on original dataset node will make all iterators share the same process pool
+    node.iterator_bootstrap()
     return node
 
 class Iterator:
