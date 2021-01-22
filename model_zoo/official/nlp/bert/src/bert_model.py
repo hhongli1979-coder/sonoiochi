@@ -25,6 +25,7 @@ from mindspore.ops import operations as P
 from mindspore.ops import composite as C
 from mindspore.common.tensor import Tensor
 from mindspore.common.parameter import Parameter
+from mindspore import context
 
 
 class BertConfig:
@@ -235,14 +236,21 @@ class BertOutput(nn.Cell):
         self.dropout = nn.Dropout(1 - dropout_prob)
         self.dropout_prob = dropout_prob
         self.add = P.TensorAdd()
-        self.layernorm = nn.LayerNorm((out_channels,)).to_float(compute_type)
+        self.is_gpu = context.get_context('device_target') == "GPU"
+        if self.is_gpu:
+            self.layernorm = nn.LayerNorm((out_channels,)).to_float(mstype.float32)
+        else:
+            self.layernorm = nn.LayerNorm((out_channels,)).to_float(compute_type)
         self.cast = P.Cast()
+        self.compute_type = compute_type
 
     def construct(self, hidden_status, input_tensor):
         output = self.dense(hidden_status)
         output = self.dropout(output)
         output = self.add(input_tensor, output)
         output = self.layernorm(output)
+        if self.is_gpu:
+            output = self.cast(output, self.compute_type)
         return output
 
 
