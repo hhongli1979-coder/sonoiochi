@@ -19,14 +19,19 @@ import mindspore.context as context
 import mindspore.nn as nn
 from mindspore import Tensor
 from mindspore.ops import operations as P
+from mindspore.ops.composite import GradOperation
 
 context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+
+dtype = np.float16
+x0 = Tensor(np.random.randn(3, 4, 3, 3, 3).astype(dtype))
+x1 = Tensor(np.random.randn(3, 4, 3, 3, 3).astype(dtype))
 
 
 class Net(nn.Cell):
     def __init__(self, keep_prob, inplace):
         super(Net, self).__init__()
-        self.drop = P.Dropout3d(keep_prob=keep_prob, inplace=inplace)
+        self.drop = P.Dropout3D(keep_prob=keep_prob, inplace=inplace)
 
     def construct(self, x):
         return self.drop(x)
@@ -35,30 +40,51 @@ class Net(nn.Cell):
 class NetInplace(nn.Cell):
     def __init__(self, keep_prob, inplace, x):
         super(NetInplace, self).__init__()
-        self.drop = P.Dropout3d(keep_prob=keep_prob, inplace=inplace)
+        self.drop = P.Dropout3D(keep_prob=keep_prob, inplace=inplace)
         self.x = x
 
     def construct(self):
         return self.drop(self.x)
 
 
+class Grad(nn.Cell):
+    def __init__(self, network):
+        super(Grad, self).__init__()
+        self.grad = GradOperation(get_all=True, sens_param=True)
+        self.network = network
+        self.network.set_train()
+
+    def construct(self, x, y):
+        return self.grad(self.network)(x, y)
+
+
 def test_net_float32():
-    x = Tensor(np.random.randn(3, 4, 3, 3, 3), mindspore.float32)
     net = Net(0.7, False)
-    output = net(x)
-    print(x)
+    output, mask = net(x0)
+    print(x0)
     print(output)
 
-    y = (output.asnumpy() == x.asnumpy()/0.7).reshape(3*4, 3*3*3)
+    y = (output.asnumpy() == (x0.asnumpy()/0.7).astype(dtype)).reshape(3*4, 3*3*3)
+    output_reshape = output.asnumpy().reshape(3*4, 3*3*3)
     for i in range(3*4):
         if not y[i].all():
-            assert y[i].sum() == 0
+            assert output_reshape[i].sum() == 0
+    return output, mask
 
 
 def test_net_float32_inplace():
     x = mindspore.Parameter(Tensor(np.random.randn(3, 4, 3, 3, 3), mindspore.float32))
     net = NetInplace(0.7, True, x)
-    output = net()
+    output, _ = net()
     print(Tensor(x))
     print(output)
     assert np.array_equal(x.asnumpy(), output.asnumpy())
+
+
+def test_net_grad():
+    net = Grad(Net(0.7, False))
+    y = test_net_float32()
+    output = net(x1, y)
+    print("input: ", x1)
+    print("forward output: ", y)
+    print("backward output: ", output)
