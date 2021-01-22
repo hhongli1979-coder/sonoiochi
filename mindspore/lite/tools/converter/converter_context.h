@@ -22,7 +22,7 @@
 #include <map>
 #include "include/errorcode.h"
 #include "src/common/log_adapter.h"
-#include "ir/dtype/type_id.h"
+#include "include/api/type_id.h"
 
 namespace mindspore {
 namespace lite {

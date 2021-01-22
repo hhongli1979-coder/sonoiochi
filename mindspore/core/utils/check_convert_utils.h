@@ -23,7 +23,7 @@
 #include <utility>
 #include "base/base.h"
 #include "ir/anf.h"
-#include "ir/dtype/type_id.h"
+#include "include/api/type_id.h"
 #include "utils/log_adapter.h"
 namespace mindspore {
 enum CompareEnum : int {

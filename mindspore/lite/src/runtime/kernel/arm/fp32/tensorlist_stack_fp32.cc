@@ -17,7 +17,7 @@
 #include <functional>
 #include <vector>
 #include "include/errorcode.h"
-#include "ir/dtype/type_id.h"
+#include "include/api/type_id.h"
 #include "src/kernel_registry.h"
 #include "src/runtime/kernel/arm/fp32/tensorlist_stack_fp32.h"
 

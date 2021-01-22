@@ -18,7 +18,7 @@
 #include <regex>
 #include <string>
 #include <algorithm>
-#include "ir/dtype/type_id.h"
+#include "include/api/type_id.h"
 
 namespace mindspore {
 namespace lite {

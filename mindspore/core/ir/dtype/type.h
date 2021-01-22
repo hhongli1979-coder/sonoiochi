@@ -34,7 +34,7 @@
 
 #include "base/base.h"
 #include "ir/named.h"
-#include "ir/dtype/type_id.h"
+#include "include/api/type_id.h"
 
 namespace mindspore {
 

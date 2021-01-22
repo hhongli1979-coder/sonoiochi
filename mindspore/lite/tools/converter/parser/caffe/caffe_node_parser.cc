@@ -17,7 +17,7 @@
 #include "tools/converter/parser/caffe/caffe_node_parser.h"
 #include <memory>
 #include "securec/include/securec.h"
-#include "ir/dtype/type_id.h"
+#include "include/api/type_id.h"
 
 namespace mindspore {
 namespace lite {

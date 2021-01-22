@@ -17,7 +17,7 @@
 #include <jni.h>
 #include "common/ms_log.h"
 #include "include/ms_tensor.h"
-#include "ir/dtype/type_id.h"
+#include "include/api/type_id.h"
 
 extern "C" JNIEXPORT jintArray JNICALL Java_com_mindspore_lite_MSTensor_getShape(JNIEnv *env, jobject thiz,
                                                                                  jlong tensor_ptr) {
