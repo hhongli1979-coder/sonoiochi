@@ -364,7 +364,7 @@ class GradOperation(GradOperation_):
                     self._pynative_forward_run(args, kwargs, fn)
                     _pynative_exec.grad(grad_, fn, weights, *args, **kwargs)
                     out = _pynative_exec(fn, *args, **kwargs)
-                    _pynative_exec.clear()
+                    _pynative_exec.clear_grad(fn, *args, **kwargs)
                     return out
             self.grad_fn = after_grad
             self.fn = fn
@@ -377,7 +377,7 @@ class MultitypeFuncGraph(MultitypeFuncGraph_):
 
     MultitypeFuncGraph is a class used to generate overloaded functions, considering different types as inputs.
     Initialize an `MultitypeFuncGraph` object with name, and use `register` with input types as the decorator
-    for the function to be registed. And the object can be called with different types of inputs,
+    for the function to be registered. And the object can be called with different types of inputs,
     and work with `HyperMap` and `Map`.
 
     Args:
