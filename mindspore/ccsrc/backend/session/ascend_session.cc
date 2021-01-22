@@ -477,6 +477,8 @@ GraphId AscendSession::CompileGraphImpl(const AnfNodePtrList &lst, const AnfNode
   DumpIR("before_insert_allreduce.ir", graph);
   InsertAllReduceForDataParallel(NOT_NULL(graph));
   DumpIR("after_insert_allreduce.ir", graph);
+  opt::AscendPyNativeBackendOptimization(graph);
+  DumpIR("after_allreduce_fusioin.ir", graph);
 
   MS_LOG(INFO) << "Compile graph " << graph_id << " success";
   return graph_id;
