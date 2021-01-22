@@ -26,6 +26,7 @@
 #include "pipeline/jit/parse/resolve.h"
 #include "frontend/operator/ops.h"
 #include "utils/flags.h"
+#include "utils/ordered_map.h"
 #include "base/core_ops.h"
 #include "abstract/abstract_value.h"
 
@@ -33,6 +34,7 @@ namespace mindspore::pipeline {
 namespace {  // namespace anonymous
 
 using ClassTypePtr = std::shared_ptr<parse::ClassType>;
+using RefInputs = OrderedMap<AnfNodePtr, std::vector<size_t>>;
 
 // Add or get a monad parameter.
 AnfNodePtr AddMonadParameter(const FuncGraphPtr &func_graph, const std::string &name,
@@ -78,19 +80,16 @@ bool HasAbstractRef(const AnfNodePtr &node) {
   return (abs != nullptr) && abs->isa<abstract::AbstractRef>();
 }
 
-// Return first ref input and its index.
-std::pair<AnfNodePtr, size_t> GetFirstRefInput(const CNodePtr &cnode) {
-  if (cnode == nullptr || cnode->inputs().empty()) {
-    return {nullptr, 0};
-  }
-  auto &inputs = cnode->inputs();
-  for (size_t i = 1; i < inputs.size(); ++i) {
-    auto &input = inputs.at(i);
+// Gets ref inputs and its indexes from a cnode.
+RefInputs GetRefInputs(const CNodePtr &cnode) {
+  RefInputs ref_inputs;
+  for (size_t i = 1; i < cnode->size(); ++i) {
+    auto &input = cnode->inputs().at(i);
     if (HasAbstractRef(input)) {
-      return {input, i};
+      ref_inputs[input].push_back(i);
     }
   }
-  return {nullptr, 0};
+  return ref_inputs;
 }
 
 // Return true if cnode has ref input.
@@ -1108,8 +1107,8 @@ class AutoMonadConverter {
     // For primitives like J(f) or Partial(f, x) which propagate side effect, load is used inside
     // the func_graph f.
     if (value && value->isa<Primitive>() && !GetSideEffectPropagate(value->cast<PrimitivePtr>())) {
-      // For primitive calls that use Ref[Parameter] as input, insert a Load before them.
-      InsertLoad(cnode, update_state);
+      // For primitive calls that use Ref as input, insert Loads before them.
+      InsertLoads(cnode, update_state);
     } else {
       // For non-primitive calls, load is used inside the callee,
       // We do not insert load for it but handle it as a side
@@ -1119,40 +1118,75 @@ class AutoMonadConverter {
   }
 
   //
-  // Insert load for primitive calls that read Parameter, for performance and simplicity,
-  // we only insert one Load for one primitive call on the first ref parameter, for example:
-  // from:
-  //    output = Prim(self.para1, self.para2, other_args)
+  // Insert Loads for a primitive cnode that use Ref as input.
+  // for example, from:
+  //    out = Prim(self.para1, self.para2, other_args)
   // to:
-  //    para1 = Load(self.para1, u)
-  //    u = UpdateState(u, para1) # if update_state is true
-  //    Prim(para1, self.para2, other_args)
+  //    p1 = Load(self.para1, u)
+  //    p2 = Load(self.para2, u)
+  //    t = make_tuple(p1, p2) # if update_state
+  //    u1 = UpdateState(u, t)   # is required
+  //    out = Prim(p1, p2, other_args)
   //
-  void InsertLoad(const CNodePtr &cnode, bool update_state) {
-    // Find first ref parameter.
-    auto [ref, index] = GetFirstRefInput(cnode);
-    if (ref == nullptr) {
-      MS_LOG(WARNING) << "Ref input not found for load insertion";
+  void InsertLoads(const CNodePtr &cnode, bool update_state) {
+    // Find ref inputs.
+    auto ref_inputs = GetRefInputs(cnode);
+    if (ref_inputs.empty()) {
+      MS_LOG(WARNING) << "Ref input not found for load insertion: " << cnode->DebugString();
       return;
     }
-    // Create Load cnode.
+    // Current u monad.
     auto u = GetUniverse();
-    auto load = NewValueNode(prim::kPrimLoad);
-    auto load_cnode = func_graph_->NewCNode({load, ref, u});
+    // Create Load cnodes.
+    auto loads = MakeLoads(cnode, ref_inputs, u);
+    if (loads.empty() || !update_state) {
+      // Skip UpdateState insertion.
+      return;
+    }
+    // Insert UpdateState if required.
+    if (loads.size() == 1) {
+      // One Load, no make_tuple needed.
+      u_ = UpdateState(u, loads.front());
+      return;
+    }
+    // Multiple Loads, Create a MakeTuple before UpdateState.
+    abstract::AbstractBasePtrList load_abstracts;
+    std::transform(loads.begin(), loads.end(), std::back_inserter(load_abstracts),
+                   [](const AnfNodePtr &load) { return load->abstract(); });
+    loads.insert(loads.begin(), NewValueNode(prim::kPrimMakeTuple));
+    auto make_tuple = func_graph_->NewCNode(loads);
+    make_tuple->set_abstract(std::make_shared<abstract::AbstractTuple>(load_abstracts));
+    u_ = UpdateState(u, make_tuple);
+  }
+
+  std::vector<AnfNodePtr> MakeLoads(const CNodePtr &cnode, const RefInputs &ref_inputs, const AnfNodePtr &u) {
+    std::vector<AnfNodePtr> loads;
+    for (auto &ref_input : ref_inputs) {
+      // Make a Load cnode for ref input.
+      auto &ref = ref_input.first;
+      auto load = MakeLoad(cnode, ref, u);
+      // Replace input with the load cnode.
+      for (size_t index : ref_input.second) {
+        manager_->SetEdge(cnode, index, load);
+      }
+      loads.emplace_back(std::move(load));
+    }
+    return loads;
+  }
+
+  CNodePtr MakeLoad(const CNodePtr &cnode, const AnfNodePtr &ref, const AnfNodePtr &u) {
+    static const std::string primitive_target = "primitive_target";
+    // Create Load cnode.
+    auto load_prim = NewValueNode(prim::kPrimLoad);
+    auto load_cnode = func_graph_->NewCNode({load_prim, ref, u});
     // Set device target for Load CNode.
     std::string target = GetCNodeTarget(cnode);
-    const std::string primitive_target = "primitive_target";
     load_cnode->set_user_data(primitive_target, std::make_shared<std::string>(target));
-    // Load from Ref[Tensor] to Tensor.
+    // Set load_cnode abstract to Tensor according the input Ref[Tensor].
     auto ref_abs = dyn_cast<abstract::AbstractRef>(ref->abstract());
     MS_EXCEPTION_IF_NULL(ref_abs);
     load_cnode->set_abstract(ref_abs->CloneAsTensor());
-    // Replace input with the load cnode.
-    manager_->SetEdge(cnode, index, load_cnode);
-    if (update_state) {
-      // Update state if required.
-      u_ = UpdateState(u, load_cnode);
-    }
+    return load_cnode;
   }
 
   // Add or replace monad input.
@@ -1210,9 +1244,9 @@ class AutoMonadConverter {
     return NewValueNode(kNone);
   }
 
-  AnfNodePtr UpdateState(const AnfNodePtr &state, const CNodePtr &cnode) {
+  AnfNodePtr UpdateState(const AnfNodePtr &state, const AnfNodePtr &attach) {
     auto update_state = NewValueNode(prim::kPrimUpdateState);
-    auto update_state_cnode = func_graph_->NewCNode({update_state, state, cnode});
+    auto update_state_cnode = func_graph_->NewCNode({update_state, state, attach});
     update_state_cnode->set_abstract(state->abstract());
     return update_state_cnode;
   }
