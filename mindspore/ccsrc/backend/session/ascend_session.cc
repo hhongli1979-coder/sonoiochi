@@ -473,6 +473,11 @@ GraphId AscendSession::CompileGraphImpl(const AnfNodePtrList &lst, const AnfNode
   // construct graph, if successfully, graph_sum_ + 1
   auto graph = ConstructKernelGraph(lst, outputs);
   auto graph_id = graph->graph_id();
+
+  DumpIR("before_insert_allreduce.ir", graph);
+  InsertAllReduceForDataParallel(NOT_NULL(graph));
+  DumpIR("after_insert_allreduce.ir", graph);
+
   MS_LOG(INFO) << "Compile graph " << graph_id << " success";
   return graph_id;
 }

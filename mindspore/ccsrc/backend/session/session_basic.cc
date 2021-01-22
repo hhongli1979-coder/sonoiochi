@@ -1809,7 +1809,8 @@ void SessionBasic::InsertAllReduceForDataParallel(const NotNull<KernelGraphPtr> 
   MS_EXCEPTION_IF_NULL(make_tuple_node);
   auto node_name = AnfAlgo::GetCNodeName(make_tuple_node);
   if (node_name != prim::kPrimMakeTuple->name()) {
-    MS_LOG(EXCEPTION) << "Should be make_tuple, but got node name:" << node_name;
+    MS_LOG(WARNING) << "Should be make_tuple, but got node name:" << node_name;
+    return;
   }
   auto make_tuple_cnode = make_tuple_node->cast<CNodePtr>();
 
