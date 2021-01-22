@@ -272,6 +272,7 @@ bool Debugger::ReadNodeDataRequired() {
       return true;
     }
   }
+
   return false;
 }
 
