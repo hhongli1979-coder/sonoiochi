@@ -13,7 +13,7 @@
 # limitations under the License.
 # ============================================================================
 
-"""Gelu op"""
+"""GeLU op"""
 from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
 
 gelu_op_info = TBERegOp("Gelu") \
@@ -33,5 +33,5 @@ gelu_op_info = TBERegOp("Gelu") \
 
 @op_info_register(gelu_op_info)
 def _gelu_tbe():
-    """Gelu TBE register"""
+    """GeLU TBE register"""
     return

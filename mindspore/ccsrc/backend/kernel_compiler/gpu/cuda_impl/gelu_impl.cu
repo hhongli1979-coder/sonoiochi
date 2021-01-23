@@ -18,7 +18,7 @@
 #include "runtime/device/gpu/cuda_common.h"
 
 template <typename T>
-__global__ void GeluKernel(size_t size, T *input_addr, T *output_addr) {
+__global__ void GeLUKernel(size_t size, T *input_addr, T *output_addr) {
   // formula:
   // gelu(x) = 0.5 * x * (1.0 + tanh(y))
   // tanh(y) = 2 / (1 + exp(-2y)) - 1)
@@ -31,7 +31,7 @@ __global__ void GeluKernel(size_t size, T *input_addr, T *output_addr) {
 }
 
 template <>
-__global__ void GeluKernel(size_t size, half *input_addr, half *output_addr) {
+__global__ void GeLUKernel(size_t size, half *input_addr, half *output_addr) {
   for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < size; pos += blockDim.x * gridDim.x) {
     half x = input_addr[pos];
     float tanh_res = tanh(__half2float(half(0.7978845608) * (x + half(0.044715) * x * x * x)));
@@ -40,7 +40,7 @@ __global__ void GeluKernel(size_t size, half *input_addr, half *output_addr) {
 }
 
 template <>
-__global__ void GeluKernel(size_t size, half2 *input_addr, half2 *output_addr) {
+__global__ void GeLUKernel(size_t size, half2 *input_addr, half2 *output_addr) {
   for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < size; pos += blockDim.x * gridDim.x) {
     half2 x = input_addr[pos];
     float2 tanh_param = __half22float2(half2(0.7978845608, 0.7978845608) * (x + half2(0.044715, 0.044715) * x * x * x));
@@ -52,24 +52,24 @@ __global__ void GeluKernel(size_t size, half2 *input_addr, half2 *output_addr) {
 }
 
 template <typename T>
-void Gelu(size_t size, T *input_addr, T *output_addr, cudaStream_t cuda_stream) {
-  GeluKernel<<<GET_BLOCKS(size), GET_THREADS, 0, cuda_stream>>>(size, input_addr, output_addr);
+void GeLU(size_t size, T *input_addr, T *output_addr, cudaStream_t cuda_stream) {
+  GeLUKernel<<<GET_BLOCKS(size), GET_THREADS, 0, cuda_stream>>>(size, input_addr, output_addr);
   return;
 }
 
 template <>
-void Gelu(size_t size, half *input_addr, half *output_addr, cudaStream_t cuda_stream) {
+void GeLU(size_t size, half *input_addr, half *output_addr, cudaStream_t cuda_stream) {
   if (size % 2 == 0) {
-    GeluKernel<half2><<<GET_BLOCKS(size), GET_THREADS, 0, cuda_stream>>>(
+    GeLUKernel<half2><<<GET_BLOCKS(size), GET_THREADS, 0, cuda_stream>>>(
       size / 2, reinterpret_cast<half2 *>(input_addr), reinterpret_cast<half2 *>(output_addr));
   } else {
-    GeluKernel<half><<<GET_BLOCKS(size), GET_THREADS, 0, cuda_stream>>>(size, input_addr, output_addr);
+    GeLUKernel<half><<<GET_BLOCKS(size), GET_THREADS, 0, cuda_stream>>>(size, input_addr, output_addr);
   }
   return;
 }
 
 template <typename T>
-__global__ void GeluGradKernel(size_t size, T *dy_addr, T *x_addr, T *dx_addr) {
+__global__ void GeLUGradKernel(size_t size, T *dy_addr, T *x_addr, T *dx_addr) {
   // formula:
   // dx = dy * y'
   // y' = 0.5 * (1 + tanh(tanh_para)) +
@@ -86,7 +86,7 @@ __global__ void GeluGradKernel(size_t size, T *dy_addr, T *x_addr, T *dx_addr) {
 }
 
 template <typename T>
-__global__ void GeluGradKernel(size_t size, half2 *dy_addr, half2 *x_addr, half2 *dx_addr) {
+__global__ void GeLUGradKernel(size_t size, half2 *dy_addr, half2 *x_addr, half2 *dx_addr) {
   for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < (size); pos += blockDim.x * gridDim.x) {
     half2 x = x_addr[pos];
     float2 tanh_param = __half22float2(half2(0.7978845608, 0.7978845608) * (x + half2(0.044715, 0.044715) * x * x * x));
@@ -102,7 +102,7 @@ __global__ void GeluGradKernel(size_t size, half2 *dy_addr, half2 *x_addr, half2
 }
 
 template <typename T>
-__global__ void GeluGradKernel(size_t size, half *dy_addr, half *x_addr, half *dx_addr) {
+__global__ void GeLUGradKernel(size_t size, half *dy_addr, half *x_addr, half *dx_addr) {
   for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < (size); pos += blockDim.x * gridDim.x) {
     half x = x_addr[pos];
     half tanh_param = half(0.7978845608) * (x + half(0.044715) * x * x * x);
@@ -114,23 +114,23 @@ __global__ void GeluGradKernel(size_t size, half *dy_addr, half *x_addr, half *d
 }
 
 template <typename T>
-void GeluGradKernel(size_t size, T *dy_addr, T *x_addr, T *dx_addr, cudaStream_t cuda_stream) {
-  GeluGradKernel<<<GET_BLOCKS(size), GET_THREADS, 0, cuda_stream>>>(size, dy_addr, x_addr, dx_addr);
+void GeLUGradKernel(size_t size, T *dy_addr, T *x_addr, T *dx_addr, cudaStream_t cuda_stream) {
+  GeLUGradKernel<<<GET_BLOCKS(size), GET_THREADS, 0, cuda_stream>>>(size, dy_addr, x_addr, dx_addr);
 }
 
 template <>
-void GeluGradKernel(size_t size, half *dy_addr, half *x_addr, half *dx_addr, cudaStream_t cuda_stream) {
+void GeLUGradKernel(size_t size, half *dy_addr, half *x_addr, half *dx_addr, cudaStream_t cuda_stream) {
   if (size % 2 == 0) {
-    GeluGradKernel<half2><<<GET_BLOCKS(size), GET_THREADS, 0, cuda_stream>>>(
+    GeLUGradKernel<half2><<<GET_BLOCKS(size), GET_THREADS, 0, cuda_stream>>>(
       size / 2, reinterpret_cast<half2 *>(dy_addr), reinterpret_cast<half2 *>(x_addr),
       reinterpret_cast<half2 *>(dx_addr));
   } else {
-    GeluGradKernel<half><<<GET_BLOCKS(size), GET_THREADS, 0, cuda_stream>>>(size, dy_addr, x_addr, dx_addr);
+    GeLUGradKernel<half><<<GET_BLOCKS(size), GET_THREADS, 0, cuda_stream>>>(size, dy_addr, x_addr, dx_addr);
   }
   return;
 }
 
-template void Gelu(size_t size, float *input_addr, float *output_addr, cudaStream_t cuda_stream);
-template void Gelu(size_t size, half *input_addr, half *output_addr, cudaStream_t cuda_stream);
-template void GeluGradKernel(size_t size, float *dy_addr, float *x_addr, float *dx_addr, cudaStream_t cuda_stream);
-template void GeluGradKernel(size_t size, half *dy_addr, half *x_addr, half *dx_addr, cudaStream_t cuda_stream);
+template void GeLU(size_t size, float *input_addr, float *output_addr, cudaStream_t cuda_stream);
+template void GeLU(size_t size, half *input_addr, half *output_addr, cudaStream_t cuda_stream);
+template void GeLUGradKernel(size_t size, float *dy_addr, float *x_addr, float *dx_addr, cudaStream_t cuda_stream);
+template void GeLUGradKernel(size_t size, half *dy_addr, half *x_addr, half *dx_addr, cudaStream_t cuda_stream);
