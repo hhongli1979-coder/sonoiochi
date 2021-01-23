@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2020 Huawei Technologies Co., Ltd
+ * Copyright 2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,9 +18,12 @@
 #define LITE_MINDSPORE_LITE_C_OPS_OP_REGISTER_H
 
 #include <map>
-#include "src/ops/primitive_c.h"
+#include "ops/primitive_c.h"
+
 namespace mindspore {
 namespace lite {
+typedef PrimitiveC *(*PrimitiveCCreator)(const schema::Primitive *primitive);
+
 class OpsRegistry {
  public:
   static OpsRegistry *GetInstance() {
@@ -44,9 +47,9 @@ class OpsRegistry {
   std::map<schema::PrimitiveType, PrimitiveCCreator> primitive_creators;
 };
 
-class Registry {
+class RegistryOps {
  public:
-  Registry(schema::PrimitiveType primitive_type, PrimitiveCCreator creator) {
+  RegistryOps(schema::PrimitiveType primitive_type, PrimitiveCCreator creator) {
     OpsRegistry::GetInstance()->InsertPrimitiveCMap(primitive_type, creator);
   }
 };
