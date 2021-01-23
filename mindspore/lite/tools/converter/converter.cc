@@ -121,6 +121,7 @@ int RunConverter(int argc, const char **argv) {
       MS_LOG(ERROR) << "CONVERTER::FLAGS INIT FAILED:" << status << " " << GetErrorInfo(status) << std::endl;
       std::cout << "CONVERTER::FLAGS INIT FAILED:" << status << " " << GetErrorInfo(status) << std::endl;
     }
+
     std::cout << GetErrorInfo(status) << std::endl;
     return status;
   }
