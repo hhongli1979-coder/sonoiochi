@@ -33,47 +33,47 @@ namespace {
 constexpr auto kAttrDefaultGroup = "default_group";
 constexpr auto kAttrDefaultOp = "default_op";
 
-kernel::KernelBuildInfoPtr GenerateKernelBuildInfo(const CommunicationOpInfo &communication_op_info, size_t start_index,
-                                                   size_t end_index) {
-  if (end_index >= communication_op_info.communication_op_nodes.size()) {
-    MS_LOG(EXCEPTION) << "end index out of vector size";
-  }
-  std::vector<std::string> inputs_device_format;
-  std::vector<std::string> outputs_device_format;
-  std::vector<TypeId> inputs_device_type;
-  std::vector<TypeId> outputs_device_type;
-  std::vector<std::vector<size_t>> outputs_shape;
-  kernel::KernelBuildInfo::KernelBuildInfoBuilder builder;
-  for (size_t idx = start_index; idx <= end_index; ++idx) {
-    auto cnode = communication_op_info.communication_op_nodes[idx];
-    int64_t rank_size = 1;
-    if (AnfAlgo::HasNodeAttr(kAttrRankSize, cnode) && AnfAlgo::GetCNodeName(cnode) == kAllGatherOpName) {
-      rank_size = AnfAlgo::GetNodeAttr<int64_t>(cnode, kAttrRankSize);
-    }
-    MS_EXCEPTION_IF_NULL(cnode);
-    for (size_t input_index = 0; input_index < AnfAlgo::GetInputTensorNum(cnode); ++input_index) {
-      inputs_device_format.push_back(AnfAlgo::GetInputFormat(cnode, input_index));
-      inputs_device_type.push_back(AnfAlgo::GetInputDeviceDataType(cnode, input_index));
-    }
-    for (size_t rank_index = 0; rank_index < IntToSize(rank_size); ++rank_index) {
-      for (size_t output_index = 0; output_index < AnfAlgo::GetOutputTensorNum(cnode); ++output_index) {
-        outputs_device_format.push_back(AnfAlgo::GetOutputFormat(cnode, output_index));
-        outputs_device_type.push_back(AnfAlgo::GetOutputDeviceDataType(cnode, output_index));
-        std::vector<size_t> shape = AnfAlgo::GetOutputInferShape(cnode, output_index);
-        shape[0] /= rank_size;
-        outputs_shape.push_back(AnfAlgo::GetOutputInferShape(cnode, output_index));
-      }
-    }
-    builder.SetFusionType(AnfAlgo::GetFusionType(cnode));
-    builder.SetProcessor(AnfAlgo::GetProcessor(cnode));
-    builder.SetKernelType(AnfAlgo::GetKernelType(cnode));
-  }
-  builder.SetInputsFormat(inputs_device_format);
-  builder.SetOutputsFormat(outputs_device_format);
-  builder.SetInputsDeviceType(inputs_device_type);
-  builder.SetOutputsDeviceType(outputs_device_type);
-  return builder.Build();
-}
+//kernel::KernelBuildInfoPtr GenerateKernelBuildInfo(const CommunicationOpInfo &communication_op_info, size_t start_index,
+//                                                   size_t end_index) {
+//  if (end_index >= communication_op_info.communication_op_nodes.size()) {
+//    MS_LOG(EXCEPTION) << "end index out of vector size";
+//  }
+//  std::vector<std::string> inputs_device_format;
+//  std::vector<std::string> outputs_device_format;
+//  std::vector<TypeId> inputs_device_type;
+//  std::vector<TypeId> outputs_device_type;
+//  std::vector<std::vector<size_t>> outputs_shape;
+//  kernel::KernelBuildInfo::KernelBuildInfoBuilder builder;
+//  for (size_t idx = start_index; idx <= end_index; ++idx) {
+//    auto cnode = communication_op_info.communication_op_nodes[idx];
+//    int64_t rank_size = 1;
+//    if (AnfAlgo::HasNodeAttr(kAttrRankSize, cnode) && AnfAlgo::GetCNodeName(cnode) == kAllGatherOpName) {
+//      rank_size = AnfAlgo::GetNodeAttr<int64_t>(cnode, kAttrRankSize);
+//    }
+//    MS_EXCEPTION_IF_NULL(cnode);
+//    for (size_t input_index = 0; input_index < AnfAlgo::GetInputTensorNum(cnode); ++input_index) {
+//      inputs_device_format.push_back(AnfAlgo::GetInputFormat(cnode, input_index));
+//      inputs_device_type.push_back(AnfAlgo::GetInputDeviceDataType(cnode, input_index));
+//    }
+//    for (size_t rank_index = 0; rank_index < IntToSize(rank_size); ++rank_index) {
+//      for (size_t output_index = 0; output_index < AnfAlgo::GetOutputTensorNum(cnode); ++output_index) {
+//        outputs_device_format.push_back(AnfAlgo::GetOutputFormat(cnode, output_index));
+//        outputs_device_type.push_back(AnfAlgo::GetOutputDeviceDataType(cnode, output_index));
+//        std::vector<size_t> shape = AnfAlgo::GetOutputInferShape(cnode, output_index);
+//        shape[0] /= rank_size;
+//        outputs_shape.push_back(AnfAlgo::GetOutputInferShape(cnode, output_index));
+//      }
+//    }
+//    builder.SetFusionType(AnfAlgo::GetFusionType(cnode));
+//    builder.SetProcessor(AnfAlgo::GetProcessor(cnode));
+//    builder.SetKernelType(AnfAlgo::GetKernelType(cnode));
+//  }
+//  builder.SetInputsFormat(inputs_device_format);
+//  builder.SetOutputsFormat(outputs_device_format);
+//  builder.SetInputsDeviceType(inputs_device_type);
+//  builder.SetOutputsDeviceType(outputs_device_type);
+//  return builder.Build();
+//}
 
 std::string GetFusionGroupKey(const AnfNodePtr &node) {
   auto primitive = AnfAlgo::GetCNodePrimitive(node);
@@ -209,8 +209,8 @@ AnfNodePtr CommunicationOpFusion::CreateFusedCommunicationOp(const FuncGraphPtr 
     }
   }
   AnfAlgo::SetOutputInferTypeAndShape(dtypes, shapes, fused_node.get());
-  auto kernel_build_info = GenerateKernelBuildInfo(communication_op_info, start_index, end_index);
-  AnfAlgo::SetSelectKernelBuildInfo(kernel_build_info, fused_node.get());
+  //auto kernel_build_info = GenerateKernelBuildInfo(communication_op_info, start_index, end_index);
+  //AnfAlgo::SetSelectKernelBuildInfo(kernel_build_info, fused_node.get());
   AnfAlgo::CopyNodeAttr(kAttrFusion, final_node, fused_node);
   AnfAlgo::CopyNodeAttr(kAttrOp, final_node, fused_node);
   AnfAlgo::CopyNodeAttr(kAttrGroup, final_node, fused_node);
