@@ -872,7 +872,7 @@ std::pair<AnfNodePtr, bool> FindParameter(const AnfNodePtr &node, const FuncGrap
         for (size_t index = 0; index < cnode->inputs().size(); ++index) {
           PrimitivePtr prim = prim_anf_node->value()->cast<PrimitivePtr>();
           MS_EXCEPTION_IF_NULL(prim);
-          if (prim->name() == DEPEND && index != 1) {
+          if ((prim->name() == DEPEND || prim->name() == LOAD) && index != 1) {
             continue;
           }
           if (!FindParameter(cnode->input(index), func_graph).first) {
