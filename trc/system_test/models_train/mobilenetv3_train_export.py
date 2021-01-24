@@ -11,15 +11,15 @@ sys.path.append(model_zoo_path + 'official/cv/mobilenetv3/')
 from src.mobilenetV3 import mobilenet_v3_small
 
 M.context.set_context(mode=M.context.PYNATIVE_MODE,device_target="GPU", save_graphs=False)
-
+batch = 16
 # get epoch number
 epoch_num = 1
 if (len(sys.argv) > 1):
     epoch_num = int(sys.argv[1])
 
 n = mobilenet_v3_small(num_classes=10)
-x = M.Tensor(np.random.randn(2,3,224,224), M.float32)
-label = M.Tensor(np.zeros([2, 10]).astype(np.float32))
+x = M.Tensor(np.random.randn(batch,3,224,224), M.float32)
+label = M.Tensor(np.zeros([batch, 10]).astype(np.float32))
 #"mean", "sum"
 loss_fn = M.nn.SoftmaxCrossEntropyWithLogits(sparse=False, reduction='mean')
 #optimizer = M.nn.Momentum(n.trainable_params(), 0.01, 0.9, use_nesterov=False)
@@ -35,7 +35,7 @@ net = TrainWrap(n, loss_fn, optimizer)
 export(net, x, label, file_name="mobilenetv3_train", file_format='MINDIR')
 
 saveInOut("../train_io/mobilenetv3", x, label, n, net, epoch=epoch_num)
-createCalibOutputFile("../train_io/mobilenetv3", x, n, "572", 2, 2, 10, 1, 1)  # output size = batch*num_of_classes
+createCalibOutputFile("../train_io/mobilenetv3", x, n, "572", 2, batch, 10, 1, 1)  # output size = batch*num_of_classes
 
 #554
 #562
