@@ -1,0 +1,1 @@
+python train_imagenet.py --data_url ../imagenet_original_demo --train_url ../output --data_format dir --batch_size 128 --amp_level O0 --eval False

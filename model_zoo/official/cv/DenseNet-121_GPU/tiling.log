@@ -1,0 +1,57 @@
+ ============ Analyze schedule tree stage ============
+============ Band 0 schedule tree ==========
+[{ S_0[cc0] -> [(cc0)] }]
+=========== In total 1 tileable axes ===========
+ ============ Analyze buffer live extent stage ============
+[buffer]
+  T_multiply_T_multiply_input_0_input_3: size=(int64)25690112, scope=0, tile={cc0(0)}
+  input_3: size=(int64)25690112, scope=0, tile={cc0(0)}
+  input_0: size=(int64)25690112, scope=0, tile={cc0(0)}
+[Offset] 4[entry]
+[Offset] 2[entry] loop=cc0:6422528
+  T_multiply_T_multiply_input_0_input_3: input_0 (4 * 6422528 * 1),input_3 (4 * 6422528 * 1)
+[exit]
+[exit]
+========= Buffer Usage Timetable =========
+Buffer input_3 | Alloc time: 0 | Last use time : 0 | 
+Buffer T_multiply_T_multiply_input_0_input_3 | Alloc time: 0 | Last use time : 5 | 
+Buffer input_0 | Alloc time: 0 | Last use time : 0 | 
+============ Analyze tiling space stage ============
+After adding constraints =======>
+| Axis (0x5649a7e595d0) -1_-1| Parent 0 | Is inner 0| Range [0,1]| L1 Tile [1,1]| Data size {:0, } | Align to = 1| L0 Tile [1,1] | Thread mapping constraints: [1, 0]| Block mapping constraints: [1, 0]| Align to = 1| Forbid isolate = 0| Multi-core support = 0| Priority = -1| Loops : {} |
+| Attrs:{(DMA2_DMA3_ELEMWISE_DMA2_DMA3_ELEMWISE_:T_multiply_T_multiply_input_0_input_3),(DMA2_DMA3_ELEMWISE_DMA2_DMA3_ELEMWISE_:input_0),(DMA2_DMA3_ELEMWISE_DMA2_DMA3_ELEMWISE_:input_3),} |
+| Axis (0x5649a7e72030) 0_0| Parent 0x5649a7e595d0 | Is inner 0| Range [0,6422528]| L1 Tile [(int64)8192,(int64)8192]| Data size {T_multiply_T_multiply_input_0_input_3:4, } | Align to = 1| L0 Tile [1,6422528] | Thread mapping constraints: [1, 1024]| Block mapping constraints: [1, 784]| Align to = 1| Forbid isolate = 0| Multi-core support = 1| Priority = 0| Loops : {cc0,} |
+| Attrs:{(ATTR:thread_extent),(VECTORIZED:T_multiply_T_multiply_input_0_input_3),(ALIGN:DMA2_DMA3_ELEMWISE_DMA2_DMA3_ELEMWISE_:T_multiply_T_multiply_input_0_input_3),} |
+<=============
+============ Do tiling stage ============
+Min: 0, Max: 0
+Min: 0, Max: 0
+Min: 6, Max: 6
+Axis 0 , 0: score = (tile dependency) 2*1 + (parallelism) 1 * 1 + (vectorization) 3 * 1 / 6 = 1
+// attr [iter_var(threadIdx.x, , threadIdx.x)] thread_extent = 1
+for (cc0, 0, 6422528) {
+  T_multiply_T_multiply_input_0_input_3(cc0) = (input_0(cc0)*input_3(cc0))
+}
+
+Begin ::: mem ok = 1 dev 0
+start to tile from 8192 to 8192
+factor 8192 has 0 deviation, update to no isolate factor
+final factor 8192
+============ Do tuning stage ============
+============ Micro tuning stage ============
+============ Gpu mapping stage ============
+Original thread limit = 1024, 1024, 64, 
+Adjust thread limit by axes' mapping mins = 1024, 1024, 64, 
+axis 0_0 elem_per_thread = 1, tile = 1024
+axis 0_0 shape = 6422528, rest_threads = 1024, use = 1024, activated threads = 1024
+axis 0_0 shape = 6272, rest blocks = 65536, use = 6272, activated blocks = 6272, tile range = [1024, 1024]
+InjectiveSpeedup
+replace block 6272 with 6272 replace thread 1024 with 1024
+coaleasced_size = 1024 total_blocks = 6272 total_threads = 1024 proposal_blocks = 256 proposal_threads = 1024 proposal_elem_per_thread = 8 shrinked_threads = 1 shrinked_blocks = 24
+axis 0 before shrink 6272 shrink size 8
+replace block 6272 with 784 replace thread 1024 with 1024
+Use template PURE_ELEM
+Block config = 784 
+Thread config = 1024 
+Tile = (int64)8192,
+===========================================

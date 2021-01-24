@@ -1,0 +1,1 @@
+python train_imagenet.py --data_url ../imagenet_original/ --train_url ../output --data_format dir --batch_size 32 --amp_level O0 --load_weight weight/DenseNet-121/best_model.ckpt --eval True
