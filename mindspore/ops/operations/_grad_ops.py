@@ -775,12 +775,12 @@ class BNTrainingUpdateGrad(PrimitiveWithInfer):
         return (batch_mean, batch_variance)
 
 
-class GeluGrad(PrimitiveWithInfer):
-    """Gradients of Gelu operation."""
+class GeLUGrad(PrimitiveWithInfer):
+    """Gradients of GeLU operation."""
 
     @prim_attr_register
     def __init__(self):
-        """Initialize GeluGrad"""
+        """Initialize GeLUGrad"""
 
     def infer_shape(self, y_backprop_shape, x_shape, y_shape):
         return x_shape
@@ -791,6 +791,11 @@ class GeluGrad(PrimitiveWithInfer):
                   ("y_backprop", "x", "y"),
                   (y_backprop_dtype, x_dtype, y_dtype)))
         return x_dtype
+
+
+def GeluGrad():
+    print("`GeluGrad` is an old operation, which will be replaced by `GeLUGrad` later!")
+    return GeLUGrad()
 
 
 class FastGeluGrad(PrimitiveWithInfer):

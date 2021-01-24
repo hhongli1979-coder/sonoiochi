@@ -19,9 +19,9 @@
 
 #include "runtime/device/gpu/cuda_common.h"
 template<typename T>
-void Gelu(size_t input_size, T* input_addr, T* output_addr, cudaStream_t cuda_stream);
+void GeLU(size_t input_size, T* input_addr, T* output_addr, cudaStream_t cuda_stream);
 
 template<typename T>
-void GeluGradKernel(size_t size, T* dy_addr, T* x_addr, T* dx_addr, cudaStream_t cuda_stream);
+void GeLUGradKernel(size_t size, T* dy_addr, T* x_addr, T* dx_addr, cudaStream_t cuda_stream);
 
 #endif  // MINDSPORE_CCSRC_KERNEL_GPU_CUDA_IMP_GELU_H_
