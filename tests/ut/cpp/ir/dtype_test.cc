@@ -233,7 +233,6 @@ TEST_F(TestDType, TestTypeIdLabel) {
   TEST_DTYPE_LABEL(kNumberTypeFloat32);
   TEST_DTYPE_LABEL(kNumberTypeFloat64);
 }
-
 }  // namespace mindspore
 
 // test_type_cloner()
