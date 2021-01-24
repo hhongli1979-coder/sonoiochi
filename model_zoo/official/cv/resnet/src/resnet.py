@@ -330,6 +330,25 @@ class ResNet(nn.Cell):
 
         return out
 
+def resnet18(class_num=10):
+    """
+    Get ResNet18 neural network.
+
+    Args:
+        class_num (int): Class number.
+
+    Returns:
+        Cell, cell instance of ResNet18 neural network.
+
+    Examples:
+        >>> net = resnet18(10)
+    """
+    return ResNet(ResidualBlock,
+                  [2, 2, 2, 2],
+                  [64,128, 256, 512],
+                  [128, 256, 512, 1024],
+                  [1, 2, 2, 2],
+                  class_num)
 
 def resnet50(class_num=10):
     """
