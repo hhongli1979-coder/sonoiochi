@@ -59,7 +59,6 @@ int TrainLoop::Train(int epochs, std::vector<session::TrainLoopCallBack *> cbs) 
 
     for (int s = 0; s < steps_in_epoch; s++) {
       cb_data.step_ = s;
-      // FillInputData(ds_.train_data());
       for (auto cb : cbs) cb->StepBegin(cb_data);
       train_session_->RunGraph(before_cb_, after_cb_);
       for (auto cb : cbs) cb->StepEnd(cb_data);

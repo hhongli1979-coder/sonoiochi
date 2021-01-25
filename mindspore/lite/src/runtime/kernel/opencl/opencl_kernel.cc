@@ -19,6 +19,7 @@
 
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
+using mindspore::lite::opencl::ImageSize;
 
 namespace mindspore::kernel {
 
@@ -60,13 +61,36 @@ int OpenCLKernel::AlignGlobalLocal(const std::vector<size_t> &global, const std:
   return RET_OK;
 }
 
-int OpenCLKernel::GetImageSize(size_t idx, std::vector<size_t> *img_size) {
+int OpenCLKernel::GetImageSize(size_t idx, lite::opencl::ImageSize *img_size) {
   MS_ASSERT(img_size);
   if (idx >= out_tensors_.size()) {
     return RET_ERROR;
   }
   auto img_info = GpuTensorInfo(out_tensors_[idx]);
-  size_t img_dtype = ocl_runtime_->GetFp16Enable() ? CL_HALF_FLOAT : CL_FLOAT;
+  size_t img_dtype = CL_FLOAT;
+  switch (out_tensors_[idx]->data_type()) {
+    case kNumberTypeFloat32:
+    case kNumberTypeInt32:
+    case kNumberTypeUInt32: {
+      img_dtype = CL_FLOAT;
+      break;
+    }
+    case kNumberTypeFloat16:
+    case kNumberTypeInt16:
+    case kNumberTypeUInt16: {
+      img_dtype = CL_HALF_FLOAT;
+      break;
+    }
+    case kNumberTypeInt8:
+    case kNumberTypeUInt8: {
+      img_dtype = CL_UNSIGNED_INT8;
+      break;
+    }
+    default: {
+      MS_LOG(WARNING) << "Unsupported data_type " << out_tensors_[idx]->data_type();
+      return RET_ERROR;
+    }
+  }
   *img_size = {img_info.width, img_info.height, img_dtype};
   return RET_OK;
 }
@@ -122,12 +146,86 @@ void OpenCLKernel::PrintOutput(int print_num, const std::string &out_file) {
   }
 }
 
+int OpenCLKernel::PreProcess() {
+  auto ret = RET_OK;
+  ret = ReSize();
+  if (ret != RET_OK) {
+    return ret;
+  }
+  auto allocator = ocl_runtime_->GetAllocator();
+  for (auto i = 0; i < out_tensors_.size(); ++i) {
+    auto *output = out_tensors_.at(i);
+    MS_ASSERT(output);
+    if (GetMemType() == lite::opencl::MemType::IMG) {
+      ImageSize img_size;
+      ret = GetImageSize(i, &img_size);
+      if (ret != RET_OK) {
+        MS_LOG(ERROR) << "GetImageSize failed";
+        return ret;
+      }
+      auto data_ptr = allocator->Malloc(img_size);
+      if (data_ptr == nullptr) {
+        MS_LOG(ERROR) << "Malloc data failed";
+        return RET_ERROR;
+      }
+      output->set_data(data_ptr);
+    } else {
+      ret = output->MallocData(allocator);
+      if (ret != RET_OK) {
+        MS_LOG(ERROR) << "MallocData failed";
+        return ret;
+      }
+    }
+    output->set_allocator(allocator);
+  }
+  return RET_OK;
+}
+
 int OpenCLKernel::PostProcess() {
   for (auto *output : this->out_tensors()) {
     MS_ASSERT(output != nullptr);
     output->ResetRefCount();
   }
   return FreeInWorkTensor();
+}
+
+int OpenCLKernel::InferShape() {
+  if (infer_shape_flag_) {
+    return RET_OK;
+  }
+  if (primitive_ == nullptr) {
+    return RET_ERROR;
+  }
+  (const_cast<mindspore::lite::PrimitiveC *>(primitive_))->set_infer_flag(true);
+  auto ret = (const_cast<mindspore::lite::PrimitiveC *>(primitive_))->InferShape(in_tensors_, out_tensors_);
+  if (ret != RET_OK) {
+    (const_cast<mindspore::lite::PrimitiveC *>(primitive_))->set_infer_flag(false);
+    MS_LOG(ERROR) << "InferShape fail!";
+    return ret;
+  }
+  infer_shape_flag_ = true;
+  return RET_OK;
+}
+
+int OpenCLKernel::ReSize() {
+  if (infer_shape_flag_) {
+    return RET_OK;
+  }
+  auto ret = InferShape();
+  if (ret != RET_OK) {
+    return ret;
+  }
+  ret = CheckSpecs();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "ReSize failed for check kernel specs!";
+    return ret;
+  }
+  ret = Prepare();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "ReSize failed for kernel prepare!";
+    return ret;
+  }
+  return RET_OK;
 }
 
 std::vector<BaseTuningParameter> OpenCLKernel::GenerateTuningParam() {
@@ -251,6 +349,7 @@ std::set<size_t> OpenCLKernel::GenerateLocalByGlobal(size_t global_i) {
   }
   return local_;
 }
+
 int OpenCLKernel::DequantWeight() {
   bool is_fp16 = ocl_runtime_->GetFp16Enable();
   auto *weight_tensor = in_tensors_.at(kWeightIndex);
@@ -293,6 +392,7 @@ int OpenCLKernel::DequantWeight() {
   }
   return RET_OK;
 }
+
 void OpenCLKernel::FreeDequantedWeight() {
   auto *weight_tensor = in_tensors_.at(kWeightIndex);
   if (dequant_flag_) {

@@ -135,7 +135,7 @@ int NetTrain::ReadCalibData() {
 
   MS_LOG(INFO) << "Start reading calibData file";
   std::string tensor_name;
-  size_t dim = 0;
+  size_t dim;
   while (!in_file.eof()) {
     getline(in_file, line);
     std::stringstream string_line1(line);

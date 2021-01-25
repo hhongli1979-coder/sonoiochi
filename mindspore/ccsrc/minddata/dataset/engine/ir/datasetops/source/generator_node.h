@@ -83,6 +83,19 @@ class GeneratorNode : public MappableSourceNode {
     return Status::OK();
   }
 
+  /// \brief Getter functions
+  const py::function &GeneratorFunction() const { return generator_function_; }
+  const std::vector<std::string> &ColumnNames() const { return column_names_; }
+  const std::vector<DataType> &ColumnTypes() const { return column_types_; }
+  const std::shared_ptr<SchemaObj> &Schema() const { return schema_; }
+
+  /// \brief Sampler getter
+  /// \return SamplerObj of the current node
+  std::shared_ptr<SamplerObj> Sampler() override { return nullptr; }
+
+  /// \brief Sampler setter
+  void SetSampler(std::shared_ptr<SamplerObj> sampler) override {}
+
  private:
   py::function generator_function_;
   std::vector<std::string> column_names_;

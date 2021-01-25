@@ -63,11 +63,9 @@ class TransferSession : public lite::TrainSession {
   }
 
  protected:
-
   lite::LiteSession *backend_session_;
 
  private:
-
 };
 }  // namespace lite
 }  // namespace mindspore
