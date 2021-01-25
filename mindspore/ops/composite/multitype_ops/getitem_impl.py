@@ -239,7 +239,7 @@ def _tensor_getitem_by_list(data, list_index):
 @getitem.register("Tensor", "Tuple")
 def _tensor_getitem_by_tuple(data, tuple_index):
     """
-    Getting item of tensor by tuple.
+    Getting item of tensor by tuple indexes.
 
     Inputs:
         data (Tensor): A tensor.
