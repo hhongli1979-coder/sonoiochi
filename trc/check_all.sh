@@ -54,7 +54,7 @@ flock 200
     ./run_net_train.sh -r ${base}/trc/system_test/release \
    -m ${base}/trc/system_test \
    -i ${base}/trc/system_test/train_io \
-  -d 66J0218B22000854 -q 2 ${epoch_num} ${valgrind}
+  -d 66J0218B22000854 -q 2 -D ${epoch_num} ${valgrind}
 ) 200> /var/lock/mylock
  popd
  popd
