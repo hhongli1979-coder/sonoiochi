@@ -44,7 +44,11 @@ bool ConcatCPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inputs,
   }
 
   auto output_addr = reinterpret_cast<T *>(outputs[0]->addr);
-  auto buff_size = outputs[0]->size;
+  auto output_shape = AnfAlgo::GetOutputInferShape(node_, 0);
+  auto buff_size = 1 * sizeof(T);
+  for (size_t i = 0; i < output_shape.size(); i++) {
+    buff_size = buff_size * output_shape[i];
+  }
   // each input's row of shape after flat are same
   auto before_axis = input_flat_shape_list[0][0];
   for (size_t i = 0; i < before_axis; ++i) {
