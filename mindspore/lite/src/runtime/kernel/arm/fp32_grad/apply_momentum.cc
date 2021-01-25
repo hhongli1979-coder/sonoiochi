@@ -43,19 +43,21 @@ int ApplyMomentumCPUKernel::Execute(int task_id) {
 
   size_t start = stride * task_id;
   size_t end = start + count;
+  size_t i = start;
 
   if (apply_momentum_param_->use_nesterov_) {
-    size_t i = start;
 #ifdef ENABLE_ARM
-    for (; i < end - 4; i += 4) {
-      float32x4_t accumulate_4 = vld1q_f32(accumulate + i);
-      float32x4_t gradient_4 = vld1q_f32(gradient + i);
-      float32x4_t weight_4 = vld1q_f32(weight + i);
-      float32x4_t new_accumulate_4 = vmlaq_n_f32(gradient_4, accumulate_4, moment);
-      float32x4_t nesterov_accumulate_4 = vmlaq_n_f32(gradient_4, new_accumulate_4, moment);
-      float32x4_t new_weight_4 = vmlsq_n_f32(weight_4, nesterov_accumulate_4, learning_rate);
-      vst1q_f32(accumulate + i, new_accumulate_4);
-      vst1q_f32(weight + i, new_weight_4);
+    if (end >= 4) {
+      for (; i < end - 4; i += 4) {
+        float32x4_t accumulate_4 = vld1q_f32(accumulate + i);
+        float32x4_t gradient_4 = vld1q_f32(gradient + i);
+        float32x4_t weight_4 = vld1q_f32(weight + i);
+        float32x4_t new_accumulate_4 = vmlaq_n_f32(gradient_4, accumulate_4, moment);
+        float32x4_t nesterov_accumulate_4 = vmlaq_n_f32(gradient_4, new_accumulate_4, moment);
+        float32x4_t new_weight_4 = vmlsq_n_f32(weight_4, nesterov_accumulate_4, learning_rate);
+        vst1q_f32(accumulate + i, new_accumulate_4);
+        vst1q_f32(weight + i, new_weight_4);
+      }
     }
 #endif
     for (; i < end; i++) {
@@ -63,16 +65,17 @@ int ApplyMomentumCPUKernel::Execute(int task_id) {
       weight[i] -= (accumulate[i] * moment + gradient[i]) * learning_rate;
     }
   } else {
-    size_t i = start;
 #ifdef ENABLE_ARM
-    for (; i < end - 4; i += 4) {
-      float32x4_t accumulate_4 = vld1q_f32(accumulate + i);
-      float32x4_t gradient_4 = vld1q_f32(gradient + i);
-      float32x4_t weight_4 = vld1q_f32(weight + i);
-      float32x4_t new_accumulate_4 = vmlaq_n_f32(gradient_4, accumulate_4, moment);
-      float32x4_t new_weight_4 = vmlsq_n_f32(weight_4, new_accumulate_4, learning_rate);
-      vst1q_f32(accumulate + i, new_accumulate_4);
-      vst1q_f32(weight + i, new_weight_4);
+    if (end >= 4) {
+      for (; i < end - 4 && end >= 4; i += 4) {
+        float32x4_t accumulate_4 = vld1q_f32(accumulate + i);
+        float32x4_t gradient_4 = vld1q_f32(gradient + i);
+        float32x4_t weight_4 = vld1q_f32(weight + i);
+        float32x4_t new_accumulate_4 = vmlaq_n_f32(gradient_4, accumulate_4, moment);
+        float32x4_t new_weight_4 = vmlsq_n_f32(weight_4, new_accumulate_4, learning_rate);
+        vst1q_f32(accumulate + i, new_accumulate_4);
+        vst1q_f32(weight + i, new_weight_4);
+      }
     }
 #endif
     for (; i < end; i++) {

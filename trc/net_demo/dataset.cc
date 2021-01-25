@@ -16,6 +16,7 @@
 
 #include "dataset.h"
 #include <assert.h>
+#include <string.h>
 #include <arpa/inet.h>
 #include <map>
 #include <iostream>
@@ -244,20 +245,40 @@ std::vector<FileTuple> DataSet::ReadFileList(std::string dpath) {
 }
 
 std::vector<FileTuple> DataSet::ReadDir(const std::string dpath) {
-  std::filesystem::directory_iterator dir(dpath);
   std::vector<FileTuple> vec;
   LabelId label_id;
   int class_id = 0;
   int class_label = 0;
+  bool base_label_on_dir_name = false;
+  {
+    int number_of_sub_dirs = 0;
+    int max_sub_dir_name = 0;
+    std::filesystem::directory_iterator dir(dpath);
+    for (const auto p : dir) {
+      if (p.is_directory()) {
+	number_of_sub_dirs++;
+        std::string path = p.path().stem().string();
+	if (strspn( path.c_str(), "0123456789" ) != path.size()) break;
+        int cid = atoi(path.c_str());
+	if (cid > max_sub_dir_name) max_sub_dir_name = cid;
+      }
+    }
+    if (max_sub_dir_name+1 <= number_of_sub_dirs) {
+      printf("Using dir name for labeling %d classes\n", number_of_sub_dirs);
+      base_label_on_dir_name = true;;
+      num_of_classes_ = number_of_sub_dirs;
+    }
+  }
+  std::filesystem::directory_iterator dir(dpath);
   for (const auto p : dir) {
     if (p.is_directory()) {
       std::string path = p.path().stem().string();
       auto label = label_id.find(path);
       if (label == label_id.end()) {
+	if (base_label_on_dir_name) class_id = atoi(path.c_str());
         label_id[path] = class_id;
         class_label = class_id;
-        class_id++;
-        num_of_classes_ = class_id;
+	if (!base_label_on_dir_name) num_of_classes_ = ++class_id;
       } else {
         class_label = label->second;
       }

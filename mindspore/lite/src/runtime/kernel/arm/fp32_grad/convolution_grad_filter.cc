@@ -118,7 +118,7 @@ int ConvolutionGradFilterCPUKernel::Execute(int task_id) {
       for (int ci = 0; ci < m; ci += chunk_) {
         int real_chunk = MSMIN(m - ci, chunk_);
         float *mat_b = workspace_temp + task_id * ws_size_;
-        float *im = x_addr + (i * in_ch * in_h * in_w);  //  + j * (in_ch / groups);
+        float *im = x_addr + (i * in_ch * in_h * in_w);
         RollingIm2ColPackDwUnitFp32(im, conv_param, mat_b, real_chunk, ci);
         for (int j = 0; j < groups; ++j) {
           float *mat_a = dy_addr + (i * groups) * m * k + j * (out_ch / groups) + ci * out_ch;
