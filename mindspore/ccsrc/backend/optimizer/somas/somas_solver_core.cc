@@ -56,14 +56,13 @@ Status SomasSolverCore::MemoryAllocationSolver() {
           branching_strategy_ = static_cast<FittingType>(branching_strategy);
           Clean();
           MS_LOG(DEBUG) << "Timing Start " << tensors_.size() << " Tensors";
-          start = std::chrono::system_clock::now();
+          auto start_upper = std::chrono::system_clock::now();
           upperbound_ = FindSolutions();
-          MS_LOG(DEBUG)
-            << "\nElapsed time of upper bound testing: "
-            << std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now() - start).count()
-            << " ms";
-          start = std::chrono::system_clock::now();
-
+          MS_LOG(DEBUG) << "Elapsed time of upper bound testing: "
+                        << std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now() -
+                                                                                 start_upper)
+                             .count()
+                        << " ms";
           if (upperbound_ > worst) {
             worst = upperbound_;
           }
@@ -130,30 +129,6 @@ Status SomasSolverCore::Verify() {
   return retval;
 }
 
-Status SomasSolverCore::Verify(unordered_map<size_t, SomasSolverTensorDescPtr> *pTensor_map) {
-  Status retval = SUCCESS;
-  if (NULL == pTensor_map) return retval;
-  MS_LOG(INFO) << "Verifying HQ Solution..";
-  MS_LOG(INFO) << "Checking tensors id, sizes..";
-
-  for (auto ptensor : *pTensor_map) {
-    if (tensors_.count(ptensor.first) == 0) {
-      MS_LOG(WARNING) << "HQ Tensor id " << ptensor.first << " does not exists";
-    } else if (tensors_[ptensor.first]->size_ != ptensor.second->size_) {
-      size_t HQ_index = ptensor.first;
-      size_t HQ_size = ptensor.second->size_;
-      size_t index = ptensor.first;
-      size_t size = tensors_[ptensor.first]->size_;
-      MS_LOG(WARNING) << "HQ Tensor Id: " << HQ_index << " with size: " << HQ_size
-                      << " is different from Tensor Id: " << index << " size: " << size;
-    }
-  }
-
-  MS_LOG(INFO) << "Checking HQ Solution..";
-  tensors_ = *pTensor_map;
-  retval = Verify(upperbound_) == 0 ? FAILED : SUCCESS;
-  return retval;
-}
 bool SomasSolverCore::Verify(const size_t &upperbound) {
   auto start = std::chrono::system_clock::now();
   bool retval = true;
