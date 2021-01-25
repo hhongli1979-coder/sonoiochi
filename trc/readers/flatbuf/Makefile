@@ -1,0 +1,26 @@
+BASE:=$(shell git rev-parse --show-toplevel)
+APP:=readfb 
+
+SRC:=readfb.cc 
+OBJ:=$(SRC:.cc=.o)
+
+CFLAGS = -g
+
+CFLAGS += -I $(BASE)/mindspore/lite  \
+          -I $(BASE)/mindspore/lite/build \
+          -I $(BASE)/mindspore/lite/build/_deps/flatbuffers-src/include/ \
+          -I $(BASE)/mindspore
+
+LDFLAGS += $(BASE)/mindspore/lite/build/_deps/flatbuffers-src/_build/libflatbuffers.a
+
+all:$(APP)
+
+$(APP): $(OBJ)
+	$(CXX)  $(OBJ) $(LDFLAGS) -o $@
+
+clean:
+	rm *.o $(APP)
+
+
+%.o:%.cc
+	$(CXX) $(CFLAGS) -c $< -o $@
