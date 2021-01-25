@@ -128,7 +128,7 @@ void FootPrint::ConstrainedBLocks(const std::vector<DynamicBitSet> *constraints,
       int64_t p2_offset = static_cast<int64_t>(p2->offset_);
       int64_t p2_size = static_cast<int64_t>(p2->size_);
       int64_t end_placement = p2_offset + p2_size - acum;
-      if ((*constraints)[p1->index_].IsBitTrue(p2->index_) == false && end_placement >= m_offset_int) {
+      if ((*constraints)[p1->index_].IsBitTrue(p2->index_) == false && end_placement > m_offset_int) {
         (*oInterval).emplace_back(Interval(std::max(p2_offset - acum, m_offset_int), end_placement));
       }
     }
