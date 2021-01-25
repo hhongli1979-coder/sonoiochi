@@ -367,7 +367,8 @@ void IrExportBuilder::SetShapeToNodeProto(const TypePtr &type, const BaseShapePt
     mind_ir::TensorProto *tensor_proto = attr_proto->add_tensors();
     tensor_proto->set_name(shape_name);
     SetTensorProto(type, shape, tensor_proto);
-  } else if ((type->isa<Number>() || type->isa<String>() || type->isa<UMonadType>()) && seq_string != nullptr) {
+  } else if ((type->isa<Number>() || type->isa<String>() || type->isa<UMonadType>() || type->isa<IOMonadType>()) &&
+             seq_string != nullptr) {
     *seq_string += type->type_name() + ",";
   } else {
     MS_LOG(EXCEPTION) << "Type of cnode need to be supported: " << type->type_name();
