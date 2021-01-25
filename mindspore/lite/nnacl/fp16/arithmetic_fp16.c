@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -370,6 +370,12 @@ int ElementOptAddRelu6Fp16(float16_t *input0, float16_t *input1, float16_t *outp
     }
   }
   return NNACL_OK;
+}
+
+int BroadcastAddFp16(float16_t *input0, float16_t *input1, float16_t *tile_input0, float16_t *tile_input1,
+                     float16_t *output, int element_size, ArithmeticParameter *param) {
+  TileDimensionsFp16(input0, input1, tile_input0, tile_input1, param);
+  return ElementAddFp16(tile_input0, tile_input1, output, element_size);
 }
 
 int ElementSubFp16(float16_t *input0, float16_t *input1, float16_t *output, int element_size) {
@@ -748,6 +754,7 @@ int ElementFloorDivFp16(float16_t *input0, float16_t *input1, float16_t *output,
   }
   return NNACL_OK;
 }
+
 int ElementOptFloorDivFp16(float16_t *input0, float16_t *input1, float16_t *output, int element_size,
                            ArithmeticParameter *param) {
   if (param->in_elements_num1_ == 1) {

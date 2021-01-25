@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -38,6 +38,8 @@ int ElementOptAddReluFp16(float16_t *input0, float16_t *input1, float16_t *outpu
                           ArithmeticParameter *param);
 int ElementOptAddRelu6Fp16(float16_t *input0, float16_t *input1, float16_t *output, int element_size,
                            ArithmeticParameter *param);
+int BroadcastAddFp16(float16_t *input0, float16_t *input1, float16_t *tile_input0, float16_t *tile_input1,
+                     float16_t *output, int element_size, ArithmeticParameter *param);
 int ElementOptSubFp16(float16_t *input0, float16_t *input1, float16_t *output, int element_size,
                       ArithmeticParameter *param);
 int ElementOptSubReluFp16(float16_t *input0, float16_t *input1, float16_t *output, int element_size,

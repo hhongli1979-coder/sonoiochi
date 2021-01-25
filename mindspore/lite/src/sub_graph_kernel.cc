@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,6 +17,8 @@
 #include "src/sub_graph_kernel.h"
 #include "src/tensor.h"
 #if defined(ENABLE_ARM64) && defined(ENABLE_FP16)
+#include "src/ops/cast.h"
+#include "src/ops/constant_of_shape.h"
 #include "src/runtime/kernel/arm/fp16/fp16_op_handler.h"
 #endif
 
@@ -106,7 +108,7 @@ int SubGraphKernel::ReSize(bool is_interrupt) {
       MS_LOG(ERROR) << "all nodes in should be kernel";
       return RET_ERROR;
     }
-    auto primitive = const_cast<mindspore::lite::PrimitiveC *>(kernel->GetPrimitive());
+    auto primitive = kernel->GetPrimitive();
     if (primitive == nullptr) {
       MS_LOG(ERROR) << "kernel(" << kernel->name() << ")'s primitive is nullptr!";
       return RET_ERROR;
@@ -175,6 +177,80 @@ int CpuSubGraph::Prepare() {
 }
 
 #ifdef ENABLE_FP16
+int CpuFp16SubGraph::Prepare() {
+  auto ret = SubGraphKernel::Prepare();
+  if (ret != RET_OK) {
+    return ret;
+  }
+  for (auto node : nodes_) {
+#ifndef PRIMITIVE_WRITEABLE
+    this->RedefineNodePrimitive(node);
+#endif
+    for (auto tensor : node->out_tensors()) {
+      MS_ASSERT(tensor != nullptr);
+      tensor->set_allocator(this->context_->allocator.get());
+    }
+  }
+  this->executor_ = new (std::nothrow) mindspore::lite::CpuExecutor;
+  if (this->executor_ == nullptr) {
+    MS_LOG(ERROR) << "new CpuExecutor failed";
+    return RET_ERROR;
+  }
+  ret = this->executor_->Prepare(this->nodes_);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Prepare CpuExecutor failed";
+    return ret;
+  }
+  return RET_OK;
+}
+
+#ifndef PRIMITIVE_WRITEABLE
+int CpuFp16SubGraph::RedefineNodePrimitive(kernel::LiteKernel *node) {
+  MS_ASSERT(node != nullptr);
+  // handle fp16 kernels that need to change the primitive attribution
+  if (node->Type() == schema::PrimitiveType_Cast) {
+    auto primitive = node->GetPrimitive();
+    if (primitive == nullptr) {
+      MS_LOG(ERROR) << "Cast's primitive is nullptr!";
+      return RET_ERROR;
+    }
+    auto primitive_cast = reinterpret_cast<mindspore::lite::Cast *>(primitive);
+    int src_t = primitive_cast->GetSrcT();
+    int dst_t = primitive_cast->GetDstT();
+    if (src_t == kNumberTypeFloat32 || dst_t == kNumberTypeFloat32) {
+      if (src_t == kNumberTypeFloat32) {
+        src_t = kNumberTypeFloat16;
+      }
+      if (dst_t == kNumberTypeFloat32) {
+        dst_t = kNumberTypeFloat16;
+      }
+      int ret = primitive_cast->RedifinePrimitive(src_t, dst_t);
+      if (ret != RET_OK) {
+        MS_LOG(ERROR) << "Redefine Cast's primitive failed!";
+        return ret;
+      }
+    }
+  } else if (node->Type() == schema::PrimitiveType_ConstantOfShape) {
+    auto primitive = node->GetPrimitive();
+    if (primitive == nullptr) {
+      MS_LOG(ERROR) << "ConstantOfShape's primitive is nullptr!";
+      return RET_ERROR;
+    }
+    auto primitive_constant_of_shape = reinterpret_cast<mindspore::lite::ConstantOfShape *>(primitive);
+    int data_type = primitive_constant_of_shape->GetDataType();
+    if (data_type == kNumberTypeFloat32) {
+      data_type = kNumberTypeFloat16;
+      int ret = primitive_constant_of_shape->RedifinePrimitive(data_type);
+      if (ret != RET_OK) {
+        MS_LOG(ERROR) << "Redefine ConstantOfShape's primitive failed!";
+        return ret;
+      }
+    }
+  }
+  return RET_OK;
+}
+#endif
+
 void CpuFp16SubGraph::FreeOriginInputData() {
   for (auto *data_store : this->origin_input_data_) {
     if (data_store == nullptr) {
@@ -202,7 +278,7 @@ void CpuFp16SubGraph::FreeOriginInputData() {
 int CpuFp16SubGraph::PreProcess() {
 #ifdef ENABLE_ARM64
   if (!mindspore::lite::IsSupportFloat16()) {
-    MS_LOG(ERROR) << "Unsupport fp16 in this devices";
+    MS_LOG(ERROR) << "fp16 operation is not supported on this device";
     return RET_ERROR;
   }
   MS_ASSERT(origin_input_data_.empty());
@@ -234,9 +310,6 @@ int CpuFp16SubGraph::PreProcess() {
   }
   for (auto kernel : this->nodes_) {
     for (auto tensor : kernel->out_tensors()) {
-      if (kernel->Type() == schema::PrimitiveType_Cast) {
-        continue;
-      }
       if (tensor->data_type() == kNumberTypeFloat32) {
         tensor->set_data_type(kNumberTypeFloat16);
       }
@@ -251,7 +324,7 @@ int CpuFp16SubGraph::PreProcess() {
 int CpuFp16SubGraph::PostProcess() {
 #ifdef ENABLE_ARM64
   if (!mindspore::lite::IsSupportFloat16()) {
-    MS_LOG(ERROR) << "Unsupport fp16 in this devices";
+    MS_LOG(ERROR) << "fp16 operation is not supported on this device";
     return RET_ERROR;
   }
   for (auto tensor : this->out_tensors_) {

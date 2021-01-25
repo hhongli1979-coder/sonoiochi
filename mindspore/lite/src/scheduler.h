@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -81,6 +81,8 @@ class Scheduler {
   static kernel::SubGraphType GetKernelSubGraphType(const kernel::LiteKernel *kernel);
 
   int RunPass(std::vector<kernel::LiteKernel *> *dst_kernels);
+
+  bool KernelFitCurrentSubGraph(const kernel::SubGraphType subgraph_type, const kernel::LiteKernel &kernel);
 
  protected:
   const InnerContext *context_ = nullptr;

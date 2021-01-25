@@ -322,10 +322,6 @@ std::vector<lite::Tensor *> LiteKernelUtil::SubgraphOutputTensors(const std::vec
       continue;
     }
     for (auto outer_out_kernel : outer_out_kernels) {
-      auto iter = std::find(kernels.begin(), kernels.end(), outer_out_kernel);
-      if (iter != kernels.end()) {
-        continue;
-      }
       auto &outer_out_kernel_in_tensors = outer_out_kernel->in_tensors();
       for (auto out_kernel_out_tensor : out_kernel_out_tensors) {
         auto outer_out_kernel_in_tensors_iter =

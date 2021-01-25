@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,25 +21,20 @@
 #include "nnacl/op_base.h"
 #include "nnacl/fp16/cast_fp16.h"
 #include "nnacl/base/cast_base.h"
+#include "src/runtime/kernel/arm/base/cast_base.h"
 
 namespace mindspore::kernel {
-class CastFp16CPUKernel : public LiteKernel {
+class CastFp16CPUKernel : public CastBaseCPUKernel {
  public:
   CastFp16CPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                     const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx,
                     const mindspore::lite::PrimitiveC *primitive)
-      : LiteKernel(parameter, inputs, outputs, ctx, primitive) {}
+      : CastBaseCPUKernel(parameter, inputs, outputs, ctx, primitive) {}
 
   ~CastFp16CPUKernel() = default;
 
-  int Init() override;
-  int ReSize() override;
   int Run() override;
   int DoCast(int thread_id);
-
- private:
-  uint32_t stride_;
-  uint32_t data_num_;
 };
 }  // namespace mindspore::kernel
 

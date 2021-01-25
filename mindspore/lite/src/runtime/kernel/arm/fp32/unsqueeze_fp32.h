@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,7 +19,7 @@
 #include <vector>
 #include "src/lite_kernel.h"
 #include "include/context.h"
-#include "nnacl/fp32/unsqueeze_fp32.h"
+#include "nnacl/unsqueeze.h"
 
 using mindspore::lite::InnerContext;
 
@@ -37,7 +37,7 @@ class UnsqueezeCPUKernel : public LiteKernel {
   int Run() override;
   int DoUnsqueeze(int task_id);
 
- private:
+ protected:
   int thread_sz_count_;
   int thread_sz_stride_;
   int data_size_;

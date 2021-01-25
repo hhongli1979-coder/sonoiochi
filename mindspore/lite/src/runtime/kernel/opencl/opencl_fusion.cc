@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -32,7 +32,7 @@
 #include "nnacl/pooling_parameter.h"
 #include "nnacl/fp32/activation_fp32.h"
 #include "nnacl/matmul_parameter.h"
-#include "nnacl/scale.h"
+#include "nnacl/scale_parameter.h"
 
 using mindspore::schema::ActivationType;
 using mindspore::schema::ActivationType_LEAKY_RELU;
@@ -409,7 +409,7 @@ int TryFusionConvScaleWeight(LiteKernel *conv_kernel, LiteKernel *scale_kernel) 
       bias_data[co] *= scale_data[co];
       bias_data[co] += offset_data[co];
     }
-  } else {  // if deconv dont't have bias, let scale's offset be deconv's bias
+  } else {  // if deconv has no bias, let scale's offset be deconv's bias
     auto tmp = conv_kernel->in_tensors();
     tmp.push_back(offset);
     conv_kernel->set_in_tensors(tmp);
@@ -536,6 +536,76 @@ int TryMergeEltwiseEltwise(LiteKernel *node, std::vector<LiteKernel *> *nodes, s
   return RET_OK;
 }
 
+void TrySpecificFusion(LiteKernel *node, std::vector<LiteKernel *> *nodes, std::set<LiteKernel *> *removed_set) {
+  switch (node->Type()) {
+    case schema::PrimitiveType_Conv2D:
+    case schema::PrimitiveType_DepthwiseConv2D:
+    case schema::PrimitiveType_DeConv2D: {
+      if (PredIs(node, schema::PrimitiveType_Pad, &nodes)) {
+        TryMergePad<ConvParameter>(node, &removed_set);
+      }
+      break;
+    }
+    case schema::PrimitiveType_Pooling: {
+      if (PredIs(node, schema::PrimitiveType_Pad, &nodes)) {
+        TryMergePad<PoolingParameter>(node, &removed_set);
+      }
+      break;
+    }
+    case schema::PrimitiveType_Reshape: {
+      if (PredIs(node, schema::PrimitiveType_FullConnection, &nodes)) {
+        TryMergeFcReshape(node, &removed_set);
+      } else if (PredIs(node, schema::PrimitiveType_Conv2D, &nodes)) {
+        TryMergeConvReshape(node, &removed_set);
+      }
+      break;
+    }
+    case schema::PrimitiveType_FullConnection: {
+      if (PredIs(node, schema::PrimitiveType_Reshape, &nodes)) {
+        TryMergeReshapeFc(node, &removed_set);
+      }
+      break;
+    }
+    case schema::PrimitiveType_Activation: {
+      // try merge Conv2D/FC(without act) + RELU/RELU6/TANH
+      auto *param = reinterpret_cast<ActivationParameter *>(reinterpret_cast<OpenCLKernel *>(node)->GetParameter());
+      MS_ASSERT(param);
+      if (param->type_ == ActivationType_RELU || param->type_ == ActivationType_RELU6 ||
+          param->type_ == ActivationType_TANH) {
+        if (PredIs(node, schema::PrimitiveType_Conv2D, &nodes)) {
+          TryMergeActivation<ConvParameter>(node, &removed_set);
+          break;
+        } else if (PredIs(node, schema::PrimitiveType_FullConnection, &nodes)) {
+          TryMergeActivation<MatMulParameter>(node, &removed_set);
+          break;
+        }
+      }
+      if (std::any_of(ArithmeticPrimitives.begin(), ArithmeticPrimitives.end(),
+                      [&](schema::PrimitiveType type) { return PredIs(node, type, &nodes); })) {
+        TryMergeArithmeticAct(node, &removed_set);
+      }
+      break;
+    }
+    case schema::PrimitiveType_PReLU: {
+      if (PredIs(node, schema::PrimitiveType_Conv2D, &nodes)) {
+        TryMergeConvPReLU(node, &removed_set);
+        break;
+      }
+      break;
+    }
+    case schema::PrimitiveType_Scale: {
+      if (PredIs(node, schema::PrimitiveType_DeConv2D, &nodes)) {
+        TryMergeDeconvScale(node, &removed_set);
+        break;
+      }
+      break;
+    }
+    default:
+      break;
+  }
+  return;
+}
+
 }  // namespace
 
 int OpenCLSubGraph::FusionPass() {
@@ -584,72 +654,7 @@ int OpenCLSubGraph::FusionPass() {
     }
 
     // do special fusion, like pad+conv2d, fc+reshape
-    switch (node->Type()) {
-      case schema::PrimitiveType_Conv2D:
-      case schema::PrimitiveType_DepthwiseConv2D:
-      case schema::PrimitiveType_DeConv2D: {
-        if (PredIs(node, schema::PrimitiveType_Pad, &nodes_)) {
-          TryMergePad<ConvParameter>(node, &removed_set);
-        }
-        break;
-      }
-      case schema::PrimitiveType_Pooling: {
-        if (PredIs(node, schema::PrimitiveType_Pad, &nodes_)) {
-          TryMergePad<PoolingParameter>(node, &removed_set);
-        }
-        break;
-      }
-      case schema::PrimitiveType_Reshape: {
-        if (PredIs(node, schema::PrimitiveType_FullConnection, &nodes_)) {
-          TryMergeFcReshape(node, &removed_set);
-        } else if (PredIs(node, schema::PrimitiveType_Conv2D, &nodes_)) {
-          TryMergeConvReshape(node, &removed_set);
-        }
-        break;
-      }
-      case schema::PrimitiveType_FullConnection: {
-        if (PredIs(node, schema::PrimitiveType_Reshape, &nodes_)) {
-          TryMergeReshapeFc(node, &removed_set);
-        }
-        break;
-      }
-      case schema::PrimitiveType_Activation: {
-        // try merge Conv2D/FC(without act) + RELU/RELU6/TANH
-        auto *param = reinterpret_cast<ActivationParameter *>(reinterpret_cast<OpenCLKernel *>(node)->GetParameter());
-        MS_ASSERT(param);
-        if (param->type_ == ActivationType_RELU || param->type_ == ActivationType_RELU6 ||
-            param->type_ == ActivationType_TANH) {
-          if (PredIs(node, schema::PrimitiveType_Conv2D, &nodes_)) {
-            TryMergeActivation<ConvParameter>(node, &removed_set);
-            break;
-          } else if (PredIs(node, schema::PrimitiveType_FullConnection, &nodes_)) {
-            TryMergeActivation<MatMulParameter>(node, &removed_set);
-            break;
-          }
-        }
-        if (std::any_of(ArithmeticPrimitives.begin(), ArithmeticPrimitives.end(),
-                        [&](schema::PrimitiveType type) { return PredIs(node, type, &nodes_); })) {
-          TryMergeArithmeticAct(node, &removed_set);
-        }
-        break;
-      }
-      case schema::PrimitiveType_PReLU: {
-        if (PredIs(node, schema::PrimitiveType_Conv2D, &nodes_)) {
-          TryMergeConvPReLU(node, &removed_set);
-          break;
-        }
-        break;
-      }
-      case schema::PrimitiveType_Scale: {
-        if (PredIs(node, schema::PrimitiveType_DeConv2D, &nodes_)) {
-          TryMergeDeconvScale(node, &removed_set);
-          break;
-        }
-        break;
-      }
-      default:
-        break;
-    }
+    TrySpecificFusion(node, &nodes_, &removed_set);
   }
 
   for (auto kernel : removed_set) {
