@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,7 +17,7 @@
 #include "src/runtime/agent/npu/optimizer/npu_pass_utils.h"
 #include "src/runtime/agent/npu/npu_manager.h"
 #include "src/ops/transpose.h"
-#include "nnacl/transpose.h"
+#include "nnacl/transpose_parameter.h"
 #include "src/ops/populate/populate_register.h"
 #include "src/runtime/kernel/arm/fp32/transpose_fp32.h"
 

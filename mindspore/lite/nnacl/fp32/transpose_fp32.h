@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,7 +18,7 @@
 #define MINDSPORE_LITE_NNACL_FP32_TRANSPOSE_H_
 
 #include <string.h>
-#include "nnacl/transpose.h"
+#include "nnacl/transpose_parameter.h"
 #include "nnacl/errorcode.h"
 
 #ifdef __cplusplus

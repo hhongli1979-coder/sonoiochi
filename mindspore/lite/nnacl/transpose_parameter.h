@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,28 +14,26 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_NNACL_UNSQUEEZE_H_
-#define MINDSPORE_LITE_NNACL_UNSQUEEZE_H_
+#ifndef MINDSPORE_LITE_NNACL_TRANSPOSE_H_
+#define MINDSPORE_LITE_NNACL_TRANSPOSE_H_
 
 #include "nnacl/op_base.h"
 
-#define UNSQUEEZE_DIMS_MAX_SIZE 4
+#define MAX_TRANSPOSE_DIM_SIZE 5
 
-typedef struct UnsqueezeParameter {
+typedef struct TransposeParameter {
   // primitive parameter
   OpParameter op_parameter_;
-  int dims_[UNSQUEEZE_DIMS_MAX_SIZE];
+  int perm_[8];
+  bool conjugate_;
+
+  // shape correlative
+  int strides_[8];
+  int out_strides_[8];
 
   // other parameter
-  int num_dim_;
-} UnsqueezeParameter;
+  int num_axes_;
+  int data_size_;
+} TransposeParameter;
 
-#ifdef __cplusplus
-extern "C" {
-#endif
-int Unsqueeze(const int8_t *input_ptr, int8_t *output_ptr, size_t data_size);
-#ifdef __cplusplus
-}
-#endif
-
-#endif  // MINDSPORE_LITE_NNACL_UNSQUEEZE_H_
+#endif  // MINDSPORE_LITE_NNACL_TRANSPOSE_H_

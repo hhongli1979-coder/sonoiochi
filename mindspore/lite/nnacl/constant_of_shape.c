@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,14 +16,14 @@
 
 #include "nnacl/constant_of_shape.h"
 
-int ConstantOfShapeInt32(int32_t *output, int start, int end, int32_t value) {
+inline int ConstantOfShapeInt32(int32_t *output, int start, int end, int32_t value) {
   for (int i = start; i < end; i++) {
     output[i] = value;
   }
   return NNACL_OK;
 }
 
-int ConstantOfShapeFp32(float *output, int start, int end, float value) {
+inline int ConstantOfShapeFp32(float *output, int start, int end, float value) {
   for (int i = start; i < end; i++) {
     output[i] = value;
   }

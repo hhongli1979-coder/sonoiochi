@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,26 +14,32 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_NNACL_TRANSPOSE_H_
-#define MINDSPORE_LITE_NNACL_TRANSPOSE_H_
+#ifndef MINDSPORE_LITE_NNACL_SCALE_H_
+#define MINDSPORE_LITE_NNACL_SCALE_H_
 
 #include "nnacl/op_base.h"
-
-#define MAX_TRANSPOSE_DIM_SIZE 5
-
-typedef struct TransposeParameter {
+typedef struct ScaleParameter {
   // primitive parameter
   OpParameter op_parameter_;
-  int perm_[8];
-  bool conjugate_;
+  int axis_;
+  int activation_type_;
 
   // shape correlative
-  int strides_[8];
-  int out_strides_[8];
+  int outer_size_;
+  int axis_size_;
+  int inner_size_;
 
   // other parameter
-  int num_axes_;
-  int data_size_;
-} TransposeParameter;
+  bool const_scale_;
+  bool const_offset_;
+  QuantMulArg scale_mul_arg_;
+  QuantMulArg offset_mul_arg_;
+  int input_zp_;
+  int scale_zp_;
+  int offset_zp_;
+  int output_zp_;
+  int output_activation_min_;
+  int output_activation_max_;
+} ScaleParameter;
 
-#endif  // MINDSPORE_LITE_NNACL_TRANSPOSE_H_
+#endif  // MINDSPORE_LITE_NNACL_SCALE_H_

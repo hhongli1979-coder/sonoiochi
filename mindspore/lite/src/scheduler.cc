@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -231,13 +231,12 @@ kernel::LiteKernel *Scheduler::FindBackendKernel(const std::vector<Tensor *> &in
       MS_LOG(DEBUG) << "Get fp16 op success: " << schema::EnumNamePrimitiveType(fp16_cpu_desc.type) << " "
                     << node->name_;
       return kernel;
+    } else {
+      MS_LOG(DEBUG) << "Get fp16 op failed, back to fp32 op.";
+      desc.data_type = kNumberTypeFloat32;
     }
   }
-  if (data_type == kNumberTypeFloat16) {
-    MS_LOG(DEBUG) << "Get fp16 op failed, back to fp32 op.";
-    desc.data_type = kNumberTypeFloat32;
-  }
-  auto tensor_origin_data_map = DequantUtil::DequantTensor(in_tensors, desc.data_type, need_restore);
+  auto tensor_origin_data_map = DequantUtil::DequantTensor(in_tensors, desc.data_type);
   auto *kernel = KernelRegistry::GetInstance()->GetKernel(in_tensors, out_tensors, primitive, context_, desc);
   DequantUtil::RestoreTensorData(tensor_origin_data_map);
   if (kernel != nullptr) {
@@ -350,7 +349,7 @@ std::vector<kernel::LiteKernel *> Scheduler::FindAllSubGraphKernels(
           post_kernel->Type() == schema::PrimitiveType_Switch) {
         continue;
       }
-      if (cur_sub_graph_type == mindspore::lite::Scheduler::GetKernelSubGraphType(post_kernel)) {
+      if (KernelFitCurrentSubGraph(cur_sub_graph_type, *post_kernel)) {
         auto post_kernel_inputs = post_kernel->in_kernels();
         if (std::all_of(post_kernel_inputs.begin(), post_kernel_inputs.end(),
                         [&](kernel::LiteKernel *kernel) { return (*sinked_kernel_map)[kernel]; })) {
@@ -360,6 +359,37 @@ std::vector<kernel::LiteKernel *> Scheduler::FindAllSubGraphKernels(
     }
   }
   return sub_kernels;
+}
+
+bool Scheduler::KernelFitCurrentSubGraph(const kernel::SubGraphType subgraph_type, const kernel::LiteKernel &kernel) {
+  switch (subgraph_type) {
+    case kernel::SubGraphType::kNotSubGraph:
+    case kernel::SubGraphType::kApuSubGraph:
+      return false;
+    case kernel::SubGraphType::kGpuSubGraph:
+      return kernel.desc().arch == kGPU;
+    case kernel::SubGraphType::kNpuSubGraph:
+      return kernel.desc().arch == kNPU;
+    case kernel::SubGraphType::kCpuFP16SubGraph: {
+      auto desc = kernel.desc();
+      if (desc.arch != kCPU) {
+        return false;
+      }
+      return (desc.data_type == kNumberTypeFloat16 || desc.data_type == kNumberTypeInt32 ||
+              desc.data_type == kNumberTypeInt || desc.data_type == kNumberTypeBool);
+    }
+    case kernel::SubGraphType::kCpuFP32SubGraph: {
+      auto desc = kernel.desc();
+      if (desc.arch != kCPU) {
+        return false;
+      }
+      return (desc.data_type == kNumberTypeFloat32 || desc.data_type == kNumberTypeInt8 ||
+              desc.data_type == kNumberTypeInt32 || desc.data_type == kNumberTypeInt64 ||
+              desc.data_type == kNumberTypeUInt8 || desc.data_type == kNumberTypeBool);
+    }
+    default:
+      return false;
+  }
 }
 
 int Scheduler::ConstructSubGraphs(std::vector<kernel::LiteKernel *> *kernels) {

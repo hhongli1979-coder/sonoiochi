@@ -169,7 +169,7 @@ class LiteKernel {
 
   void set_desc(const KernelKey kernel_key) { desc_ = kernel_key; }
 
-  const mindspore::lite::PrimitiveC *GetPrimitive() const { return primitive_; }
+  mindspore::lite::PrimitiveC *GetPrimitive() { return const_cast<mindspore::lite::PrimitiveC *>(primitive_); }
 
   SubGraphType subgraph_type() const { return this->subgraph_type_; }
 
@@ -197,7 +197,7 @@ class LiteKernel {
   std::vector<LiteKernel *> in_kernels_;
   std::vector<LiteKernel *> out_kernels_;
   bool train_mode_ = false;
-  bool trainable_ = false;  // paramaters of this Kernel are trained in Train Session
+  bool trainable_ = false;  // parameters of this Kernel are trained in Train Session
   bool is_model_output_ = false;
   SubGraphType subgraph_type_ = kNotSubGraph;
 #ifdef SUPPORT_TRAIN
