@@ -165,6 +165,7 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimMemCpyAsync, {InferImplMemCpyAsync, true}},
     {prim::kPrimCast, {InferImplCast, true}},
     {prim::kPrimExpandDims, {InferImplExpandDims, true}},
+    {prim::kPrimAssign, {InferImplAssign, true}},
   };
   return prim_eval_implement_map;
 }
