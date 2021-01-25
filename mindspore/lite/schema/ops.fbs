@@ -1005,6 +1005,12 @@ table OneHot {
 
 table Lstm{
     bidirection: bool = false;
+    zoneout_cell: float = 0.0;
+    zoneout_hidden: float = 0.0;
+}
+
+table Gru{
+    bidirection: bool = false;
 }
 
 table PriorBox {
