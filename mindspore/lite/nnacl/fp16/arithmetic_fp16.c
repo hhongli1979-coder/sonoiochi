@@ -1288,3 +1288,9 @@ int ElementOptGreaterEqualFp16(float16_t *input0, float16_t *input1, uint8_t *ou
   }
   return NNACL_OK;
 }
+
+int BroadcastAddFp16(const float16_t *in0, const float16_t *in1, float16_t *tile_in0, float16_t *tile_in1,
+                     float16_t *out, int size, ArithmeticParameter *param) {
+  TileDimensionsFp16(in0, in1, tile_in0, tile_in1, param);
+  return ElementAddFp16(tile_in0, tile_in1, out, size);
+}
