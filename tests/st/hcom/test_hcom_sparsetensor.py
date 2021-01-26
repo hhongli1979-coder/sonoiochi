@@ -23,8 +23,8 @@ class FakeDataInitMode:
     ZerosInit = 3
 
 class FakeData:
-    def __init__(self, size=1024, batch_size=32, image_size=(3,224,224), num_class=10,
-        random_offset=0, use_parallel=False, fakedata_mode=FakeDataInitMode.RandomInit):
+    def __init__(self, size = 1024, batch_size = 32, image_size = (3, 224, 224), num_classes = 10,
+                 random_offset = 0, use_parallel = False, fakedata_mode = FakeDataInitMode.RandomInit):
 
         self.size = size
         self.rank_batch_size = batch_size
@@ -121,20 +121,20 @@ class NetWithSparseGatherV2(nn.Cell):
         self.axis = 0
         self.sparse = sparse
         if sparse:
-            self.weight1 = Parameter(Tensor(np.ones([8,8]).astype(np.float32)), name = "weight1")
+            self.weight = Parameter(Tensor(np.ones([8,8]).astype(np.float32)), name = "weight")
             self.gather = P.SarseGatherV2()
         else:
-            self.weight1 = Parameter(Tensor(np.ones([8,8]).astype(np.float32)), name = "weight1")
+            self.weight = Parameter(Tensor(np.ones([8,8]).astype(np.float32)), name = "weight")
             self.gather = P.GatherV2()
         if strategy is not None:
             self.gather.shard(strategy)
 
     def cnstruct(self, indices):
-        x = self.gather(self.weight1, indices, self.axis)
+        x = self.gather(self.weight, indices, self.axis)
         return x
 
     def train_mindspore_impl(self, indices, epoch, batch_size, use_arallel=True):
-        ds = FakeData(size=8, batch_size = batch_size, num_classes = 8, image_size = (), use_parallel = use_parallel)
+        ds = FakeData(size = 8, batch_size = batch_size, num_classes = 8, image_size = (), use_parallel = use_parallel)
         ds.set_image_data_type(np.int32)
         net = self
         net.set_train()
