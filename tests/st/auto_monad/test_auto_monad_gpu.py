@@ -335,7 +335,7 @@ def test_ctrl_while_by_while_and_if_in_first_while():
             self.relu = P.ReLU()
             self.sigmoid = P.Sigmoid()
             self.tanh = P.Tanh()
-            self.add = P.TensorAdd()
+            self.add = P.Add()
             a = np.full((1,), 5, dtype=np.float32)
             self.a = Parameter(Tensor(a), name="a")
             b = np.full((1,), 4, dtype=np.float32)
@@ -370,7 +370,7 @@ def test_ctrl_while_by_while_and_while_in_first_while():
             self.relu = P.ReLU()
             self.sigmoid = P.Sigmoid()
             self.tanh = P.Tanh()
-            self.add = P.TensorAdd()
+            self.add = P.Add()
             a = np.full((1,), 5, dtype=np.float32)
             self.a = Parameter(Tensor(a), name="a")
             b = np.full((1,), 4, dtype=np.float32)
@@ -407,7 +407,7 @@ class Inplace1(Cell):
         self.conv2d2 = Conv2d(in_channels=in_channel,
                               out_channels=out_channel, kernel_size=kernel_size)
         self.pool = P.MaxPool(ksize=3, strides=1, padding='SAME')
-        self.add = P.TensorAdd()
+        self.add = P.Add()
 
     def construct(self, input_x):
         tmp_x = self.batchnorm(input_x)
@@ -451,7 +451,7 @@ class Inplace2(Cell):
         self.bn2 = BatchNorm2d(num_features=4, eps=1e-4,
                                momentum=0.9, gamma_init=1, beta_init=0,
                                moving_mean_init=0, moving_var_init=1, data_format="NHWC")
-        self.add = P.TensorAdd()
+        self.add = P.Add()
         self.relu = ReLU()
         self.conv2d1 = Conv2d(in_channels=4, out_channels=4,
                               kernel_size=2, data_format="NHWC")
@@ -557,7 +557,7 @@ def test_mixed_precision_multiple_cells_01():
 class Add(Cell):
     def __init__(self):
         super().__init__()
-        self.add = P.TensorAdd()
+        self.add = P.Add()
 
     def construct(self, x, y):
         return self.add(x, y)
@@ -768,7 +768,7 @@ def test_multi_add_assign():
     class Net(Cell):
         def __init__(self, i1):
             super(Net, self).__init__()
-            self.add = P.TensorAdd()
+            self.add = P.Add()
             self.sub = P.Sub()
             self.mul = P.Mul()
             self.assign = P.Assign()
