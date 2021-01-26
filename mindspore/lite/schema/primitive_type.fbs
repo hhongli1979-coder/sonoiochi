@@ -90,7 +90,6 @@ union PrimitiveType {
     Greater,
     GreaterEqual,
     HashtableLookup,
-    Identity,
     InstanceNorm,
     LayerNormFusion,
     LeakyRelu,
