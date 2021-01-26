@@ -1,15 +1,11 @@
-#from mindspore.ops.operations import AllReduce
 import os
+import numpy as np
 from mindspore.communication.management import get_rank
-#from mindspore.communication.management import GlobalComm
-#from mindspore.nn import Cell
 from mindspore import Tensor
 from mindspore import Parameter
 from mindspore import context
 from mindspore.ops import operations as P
 import mindspore.nn as nn
-import numpy as np
-#from mindspore.nn.optim import Adam
 from mindspore.train import Model
 from mindspore.context import ParallelModel
 from mindspore.communication.management import init
