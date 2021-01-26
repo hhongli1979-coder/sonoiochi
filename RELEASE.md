@@ -124,6 +124,96 @@ Previously the kernel size and pad mode attrs of pooling ops are named "ksize" a
 
 ##### Python API
 
+###### Modify the return type of initializer under the `Initializer` class ([!7373](https://gitee.com/mindspore/mindspore/pulls/7373/files))
+
+Delete shape and dtype attributes of Initializer class.
+
+After the modifcation， initializer function will return values of subclass of Initializer or MetaTensor. But to be noted， the MetaTensor is forbidden to initialize parameters.
+
+we suggest that use str, number or subclass of Initializer to initialize parameters, don't use functions to initialize parameters.
+
+<table>
+<tr>
+<td style="text-align:center"> 1.0.1 </td> <td style="text-align:center"> 1.1.0 </td>
+</tr>
+<tr>
+<td>
+
+```python
+>>> from mindspore.common import initializer
+>>> from mindspore import dtype as mstype
+>>>
+>>> def weight_variable(shape):
+>>>   return initializer('XavierUniform', shape=shape, dtype=mstype.float32)
+>>>
+>>> def conv3x3(in_channels, out_channels, stride=1, padding=0)
+>>>   weight = weight_variable(shape)
+>>>   return nn.Conv2d(in_channels, out_channels, weight_init=weight, has_bias=False, pad_mode="same")
+```
+
+</td>
+<td>
+
+```python
+>>> def conv3x3(in_channels, out_channels, stride=1, padding=0)
+>>>   return nn.Conv2d(in_channels, out_channels, weight_init='XavierUniform', has_bias=False, pad_mode="same")
+>>>
+>>> import mindspore.nn as nn
+>>> from mindspore.common.initializer import XavierUniform
+>>> def conv3x3(in_channels, out_channels, stride=1, padding=0)
+>>>   return nn.Conv2d(in_channels, out_channels, weight_init=XavierUniform(), has_bias=False, pad_mode="same")
+```
+
+</td>
+<td>
+</table>
+
+Advantages:
+After the modifcation, two sets of parameters can be initialized with the return value of the same initializer function.
+
+</td>
+<td>
+
+```python
+>>> from mindspore.common import initializer
+>>> num_features = 64
+>>> init = initializer('one', num_features)
+>>> self.weight_1 = Parameter(init, name="weight_1", requires_grad=True)
+>>> self.weight_2 = Parameter(init, name="weight_2", requires_grad=True)
+```
+
+</td>
+</tr>
+</table>
+
+###### Modify get_seed function ([!7429](https://gitee.com/mindspore/mindspore/pulls/7429/files))
+
+Modify get_seed function implementation
+
+Previously， if seed is not set, input parameters seed is a fixed value of 0.
+
+After the modifcation, if seed is not set, input parameters seed is random value.
+if seed is set to 0， input parameters seed is default value.
+
+For example：
+Previously, if normal function is used to initialize parameters without setting seed, the seed will be 0 and initialization parameters are fixed.
+
+After the modifcation, if normal function is used to initialize parameters without setting seed, the seed will be random and initialization parameters are not fixed.
+
+If you want to get fixed initialization parameters, we suggest to set seed.
+
+</td>
+<td>
+
+```python
+>>> from mindspore.common import set_seed
+>>> set_seed(1)
+```
+
+</td>
+</tr>
+</table>
+
 ###### Parts of `Optimizer` add target interface ([!6760](https://gitee.com/mindspore/mindspore/pulls/6760/files))
 
 The usage of the sparse optimizer is changed.
