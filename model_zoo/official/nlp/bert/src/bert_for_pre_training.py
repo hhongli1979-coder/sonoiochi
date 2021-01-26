@@ -80,7 +80,11 @@ class GetMaskedLMOutput(nn.Cell):
                               config.hidden_size,
                               weight_init=weight_init,
                               activation=config.hidden_act).to_float(config.compute_type)
-        self.layernorm = nn.LayerNorm((config.hidden_size,)).to_float(config.compute_type)
+        self.is_gpu = context.get_context('device_target') == "GPU"
+        if self.is_gpu:
+            self.layernorm = nn.LayerNorm((config.hidden_size,)).to_float(mstype.float32)
+        else:
+            self.layernorm = nn.LayerNorm((config.hidden_size,)).to_float(config.compute_type)
         self.output_bias = Parameter(
             initializer(
                 'zero',
@@ -109,6 +113,8 @@ class GetMaskedLMOutput(nn.Cell):
         output_weights = self.cast(output_weights, self.compute_type)
         input_tensor = self.dense(input_tensor)
         input_tensor = self.layernorm(input_tensor)
+        if self.is_gpu:
+            input_tensor = self.cast(input_tensor, self.compute_type)
         logits = self.matmul(input_tensor, output_weights)
         logits = self.cast(logits, self.dtype)
         logits = logits + self.output_bias
