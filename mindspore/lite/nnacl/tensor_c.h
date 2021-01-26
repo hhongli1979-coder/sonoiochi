@@ -18,9 +18,9 @@
 #include "nnacl/op_base.h"
 
 typedef struct TensorC {
-  void *data_;
-  int format_;
   int data_type_;
+  int format_;
+  void *data_;
   size_t shape_size_;
   int shape_[MAX_SHAPE_SIZE];
 } TensorC;

@@ -151,10 +151,12 @@ void TensorList2TensorListC(TensorList *src, TensorListC *dst) {
   dst->format_ = src->format();
   dst->element_num_ = src->shape().empty() ? 0 : src->shape().at(0);
 
+  dst->tensors_ = reinterpret_cast<TensorC **>(malloc(dst->element_num_ * sizeof(TensorC *)));
+
   for (size_t i = 0; i < dst->element_num_; i++) {
-    if (dst->tensors_[i] == nullptr) {
-      dst->tensors_[i] = reinterpret_cast<TensorC *>(malloc(sizeof(TensorC)));
-    }
+    // if (dst->tensors_[i] == nullptr) {
+    dst->tensors_[i] = reinterpret_cast<TensorC *>(malloc(sizeof(TensorC)));
+    //}
     Tensor2TensorC(src->tensors().at(i), dst->tensors_[i]);  // note: use pushback?
   }
 
@@ -200,7 +202,7 @@ int KernelInferShape(const std::vector<lite::Tensor *> &inputs, std::vector<lite
       }
       memset(tensor_list_c, 0, sizeof(TensorListC));
       TensorList2TensorListC(tensor_list, tensor_list_c);
-      in_tensors.push_back(reinterpret_cast<TensorC *>(tensor_list_c));  // in_tensors[0]
+      in_tensors.push_back(reinterpret_cast<TensorC *>(tensor_list_c));
     } else {
       // Tensor -> TensorC
       auto *tensor_c = reinterpret_cast<TensorC *>(malloc(sizeof(TensorC)));
@@ -222,7 +224,7 @@ int KernelInferShape(const std::vector<lite::Tensor *> &inputs, std::vector<lite
       parameter->type_ == mindspore::schema::PrimitiveType_TensorListReserve ||
       parameter->type_ == mindspore::schema::PrimitiveType_TensorListSetItem) {
     // TensorListC ->TensorC
-    auto *tmp0 = reinterpret_cast<TensorListC *>(malloc(sizeof(TensorListC)));  // note: malloc or new ?
+    auto *tmp0 = reinterpret_cast<TensorListC *>(malloc(sizeof(TensorListC)));
     if (tmp0 == nullptr) {
       ret = RET_ERROR;
     } else {
