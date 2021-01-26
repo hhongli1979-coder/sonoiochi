@@ -89,7 +89,6 @@ OP_TYPE(GatherNd)
 OP_TYPE(Greater)
 OP_TYPE(GreaterEqual)
 OP_TYPE(HashtableLookup)
-OP_TYPE(Identity)
 OP_TYPE(InstanceNorm)
 OP_TYPE(LayerNormFusion)
 OP_TYPE(LeakyRelu)
@@ -544,9 +543,6 @@ OP_SCHEMA_DEF_END(GreaterEqual)
 
 OP_SCHEMA_DEF(HashtableLookup)
 OP_SCHEMA_DEF_END(HashtableLookup)
-
-OP_SCHEMA_DEF(Identity)
-OP_SCHEMA_DEF_END(Identity)
 
 OP_SCHEMA_DEF(InstanceNorm)
 OP_ATTR(epsilon, float)
