@@ -76,10 +76,10 @@ class FakeData:
         elif self.fakedata_mode == FakeDataInitMode.ZerosInit:
             img = np.zeros(self.total_batch_data_size)
         elif self.fakedata_mode == FakeDataInitMode.UniqueInit:
-            ttal_size = 1
+            toal_size = 1
             for i in self.total_batch_data_size:
                 total_size = total_size* i
-            img np.reshape(np.arange(total_size)*0.0001, self.total_batch_data_size)
+            img = np.reshape(np.arange(total_size)*0.0001, self.total_batch_data_size)
         else:
             img = np.random.randn(*self.total_batch_data_size)
         target = np.random.randint(0,self.num_class)
