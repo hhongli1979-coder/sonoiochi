@@ -106,10 +106,12 @@ class FakeData:
         if self.batch_index * self.total_batch_size < len(self):
             data = self[self.batch_index]
             self.batch_index += 1
-            return data
+            #return data
         else:
             #raise StopIteration
-            return None
+            #return None
+            pass
+        return data
 
 
 class NetWithSparseGatherV2(nn.Cell):
