@@ -68,7 +68,7 @@ def test_print_add():
         def __init__(self):
             super().__init__()
             self.print = P.Print()
-            self.add = P.TensorAdd()
+            self.add = P.Add()
 
         def construct(self, x, y):
             x = self.add(x, y)
@@ -130,7 +130,7 @@ def test_print_assign_add():
         def __init__(self):
             super().__init__()
             self.print = P.Print()
-            self.add = P.TensorAdd()
+            self.add = P.Add()
             self.para = Parameter(Tensor(1, dtype=ms.int32), name='para')
 
         def construct(self, x, y):
@@ -367,13 +367,13 @@ def test_assign_write_after_read():
             super(Assign_WAR, self).__init__()
             self.assign = P.Assign()
             self.sub = P.Sub()
-            self.add = P.TensorAdd()
+            self.add = P.Add()
             self.para = Parameter(Tensor(1, dtype=ms.int32), name='para')
             self.weight = Parameter(Tensor(5, dtype=ms.int32), name='weight')
 
         def construct(self, x, y):
-            # without auto_monad, execute order is wrong: TensorAdd - Assign - Sub - Assign
-            # expected execute order: TensorAdd - Assign - Assign - Sub
+            # without auto_monad, execute order is wrong: Add - Assign - Sub - Assign
+            # expected execute order: Add - Assign - Assign - Sub
             self.para = self.add(y, x)
             self.assign(self.para, y)
             return self.sub(self.para, self.weight)
@@ -396,12 +396,12 @@ def test_assign_read_after_write():
             super(Assign_RAW, self).__init__()
             self.assign_add = P.AssignAdd()
             self.greater = P.Greater()
-            self.add = P.TensorAdd()
+            self.add = P.Add()
             self.para = Parameter(Tensor(1, dtype=ms.int32), name='para')
 
         def construct(self, x, y):
-            # without auto_monad, execute order is wrong: TensorAdd - Assign - Greater - AssignAdd
-            # expected execute order: AssignAdd - TensorAdd - Assign
+            # without auto_monad, execute order is wrong: Add - Assign - Greater - AssignAdd
+            # expected execute order: AssignAdd - Add - Assign
             self.greater(x, y)
             self.assign_add(self.para, x)
             self.para = self.add(x, y)
@@ -448,7 +448,7 @@ def test_if():
     class If(Cell):
         def __init__(self):
             super().__init__()
-            self.add = P.TensorAdd()
+            self.add = P.Add()
             self.sub = P.Sub()
 
         def construct(self, x, y):
@@ -1050,7 +1050,7 @@ def test_variable_from_outer_graph():
         def __init__(self):
             super(MyNet, self).__init__()
             self.cond = False
-            self.add = P.TensorAdd()
+            self.add = P.Add()
             self.para = Parameter(Tensor(1, dtype=ms.int32), name='para')
 
         def construct(self, x, y):
@@ -1081,7 +1081,7 @@ def test_ctrl_while_by_while_and_if_in_first_while():
             self.relu = P.ReLU()
             self.sigmoid = P.Sigmoid()
             self.tanh = P.Tanh()
-            self.add = P.TensorAdd()
+            self.add = P.Add()
             a = np.full((1,), 5, dtype=np.float32)
             self.a = Parameter(Tensor(a), name="a")
             b = np.full((1,), 4, dtype=np.float32)
@@ -1118,7 +1118,7 @@ def test_ctrl_if_by_while_and_while_in_first_if():
             self.relu = P.ReLU()
             self.sigmoid = P.Sigmoid()
             self.tanh = P.Tanh()
-            self.add = P.TensorAdd()
+            self.add = P.Add()
             a = np.full((1,), 5, dtype=np.float32)
             self.a = Parameter(Tensor(a), name="a")
             b = np.full((1,), 4, dtype=np.float32)
@@ -1156,7 +1156,7 @@ def test_ctrl_while_by_while_and_while_in_first_while():
             self.relu = P.ReLU()
             self.sigmoid = P.Sigmoid()
             self.tanh = P.Tanh()
-            self.add = P.TensorAdd()
+            self.add = P.Add()
             a = np.full((1,), 5, dtype=np.float32)
             self.a = Parameter(Tensor(a), name="a")
             b = np.full((1,), 4, dtype=np.float32)
@@ -1466,7 +1466,7 @@ def test_multi_add_assign():
     class Net(Cell):
         def __init__(self, i1):
             super(Net, self).__init__()
-            self.add = P.TensorAdd()
+            self.add = P.Add()
             self.sub = P.Sub()
             self.mul = P.Mul()
             self.assign = P.Assign()
