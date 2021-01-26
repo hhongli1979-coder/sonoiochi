@@ -102,7 +102,7 @@ void printNode(int idx, NodeProto const &node) {
   for (int i = 0; i < node.attribute_size(); i++) {
     AttributeProto const &attr = node.attribute(i);
     std::cout << i << ":" << attr.name() << " "
-              << "( " << attr.ref_attr_name() << " ) [";
+              << "( " << attr.ref_attr_name() << ":" << attr.type() <<" ) [";
     switch (attr.type()) {
       case AttributeProto_AttributeType_TENSOR:
         if (attr.has_t()) {
@@ -112,8 +112,12 @@ void printNode(int idx, NodeProto const &node) {
         }
         break;
       case AttributeProto_AttributeType_INT64:
-        for (int i = 0; i < attr.ints_size(); i++) {
-          std::cout << attr.ints(i) << " ";
+        if (attr.ints_size() == 0) {
+          std::cout << attr.i() << " ";
+        } else {
+          for (int i = 0; i < attr.ints_size(); i++) {
+            std::cout << attr.ints(i) << " ";
+          }
         }
         break;
       case AttributeProto_AttributeType_TENSORS:
@@ -121,10 +125,23 @@ void printNode(int idx, NodeProto const &node) {
         for (int i = 0; i < attr.tensors_size(); i++) printTensor(attr.tensors(i));
         break;
       case AttributeProto_AttributeType_STRING:
-        std::cout << "*";
+       if (attr.strings_size() == 0) {
+         std::cout << attr.s() << " ";
+       } else {
+         for (int i = 0; i < attr.strings_size(); i++) std::cout << attr.strings(i) << " ";
+       }
         break;
       case AttributeProto_AttributeType_BOOL:
         std::cout << attr.i() << " ";
+        break;
+      case AttributeProto_AttributeType_FLOAT:
+        if (attr.floats_size() == 0) {
+          std::cout << attr.f() << "";
+        } else {
+          for (int i = 0; i < attr.floats_size(); i++) {
+            std::cout << attr.floats(i) << " ";
+          }
+        }
         break;
       case AttributeProto_AttributeType_UNDEFINED:
         std::cout << "undefined";
