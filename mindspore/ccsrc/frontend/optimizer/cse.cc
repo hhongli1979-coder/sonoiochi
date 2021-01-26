@@ -126,7 +126,7 @@ std::vector<std::vector<size_t>> GenerateLoadGroups(const std::vector<AnfNodePtr
   return load_groups;
 }
 
-std::vector<std::vector<size_t>> SplitGroup(const std::vector<AnfNodePtr> &toposet, std::vector<size_t> &group) {
+std::vector<std::vector<size_t>> SplitGroup(const std::vector<AnfNodePtr> &toposet, const std::vector<size_t> &group) {
   if (group.size() <= 1) {
     return {};
   }
@@ -279,7 +279,10 @@ bool CSE::ReplaceAutoMonadNode(const FuncGraphManagerPtr &manager) const {
       need_merge_loads.insert(need_merge_loads.end(), groups.begin(), groups.end());
     }
     for (auto &group : need_merge_loads) {
-      changed = ReplaceSameGroupLoad(manager, fg, toposet, group) || changed;
+      const bool replaced = ReplaceSameGroupLoad(manager, fg, toposet, group);
+      if (!changed && replaced) {
+        changed = true;
+      }
     }
   }
   return changed;
