@@ -31,6 +31,7 @@
 #include "backend/kernel_compiler/kernel.h"
 #include "backend/session/session_factory.h"
 #include "backend/session/ascend_control_parser.h"
+#include "runtime/device/ascend/ascend_bucket.h"
 
 namespace mindspore {
 namespace session {
@@ -120,7 +121,11 @@ class AscendSession : public SessionBasic {
   void LoadGraphsToDbg(const NotNull<KernelGraphPtr> graph, NotNull<std::set<KernelGraphPtr> *> memo) const;
   void AssignStaticMemory(const NotNull<KernelGraphPtr> graph, NotNull<std::set<KernelGraphPtr> *> memo) const;
   void UpdateRefOutputMap(const NotNull<KernelGraphPtr> graph, NotNull<std::set<KernelGraphPtr> *> memo) const;
+  void AddGradAddrToBucket(const GraphId &graph_id, const CNodePtr &node, const std::vector<tensor::TensorPtr> &grad_tensor);
+  void InitAllBucket(const GraphId &graph_id);
+  void RecordEvent(const GraphId &graph_id, const CNodePtr &node);
 
+  std::map<std::pair<uint32_t, uint32_t>, std::shared_ptr<device::ascend::AscendBucket>> bucket_map_;
   // key is final_graph_id,value is child graph execute order of final graph
   std::unordered_map<GraphId, std::vector<GraphId>> graph_execute_orders_;
   // key is final_graph_id,value is the graph types of child graphs

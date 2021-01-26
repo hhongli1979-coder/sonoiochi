@@ -2,49 +2,114 @@
 // Created by jojo on 1/23/21.
 //
 
-#include "bucket.h"
+#include "runtime/device/data_parallel/bucket.h"
 
+#include "runtime/device/memory_manager.h"
 #include "backend/session/anf_runtime_algorithm.h"
+#include "runtime/device/kernel_runtime_manager.h"
+#include "runtime/device/ascend/ascend_memory_pool.h"
 
 namespace mindspore::device {
-void Bucket::Init(const NotNull<KernelGraphPtr> &graph, void *stream, void *event) {
-  MS_EXCEPTION_IF_NULL(stream);
-  MS_EXCEPTION_IF_NULL(event);
-  stream_ = stream;
-  event_ = event;
+Bucket::~Bucket() { grad_tensor_list_.clear(); }
 
-  auto graph_output = graph->output();
-  MS_EXCEPTION_IF_NULL(graph_output);
-  if (!graph_output->isa<CNode>()) {
-    MS_LOG(EXCEPTION) << "graph_output is not a CNode";
+void Bucket::AddGradTensor(const std::vector<tensor::TensorPtr> &tensors) {
+  if (grad_tensor_list_.size() >= bucket_size_) {
+    MS_LOG(EXCEPTION) << "bucket is full";
   }
-  auto output_cnode = graph_output->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(output_cnode);
-  auto make_tuple_node = output_cnode->input(1);
-  MS_EXCEPTION_IF_NULL(make_tuple_node);
-  auto node_name = AnfAlgo::GetCNodeName(make_tuple_node);
-  if (node_name != prim::kPrimMakeTuple->name()) {
-    MS_LOG(WARNING) << "Should be make_tuple, but got node name:" << node_name;
-    return;
+  std::copy(tensors.begin(), tensors.end(), std::back_inserter(grad_tensor_list_));
+  if (grad_tensor_list_.size() > bucket_size_) {
+    MS_LOG(EXCEPTION) << "too many tensor add to the bucket, bucket_size_:" << bucket_size_
+                      << " total tensor size:" << grad_tensor_list_.size();
   }
-  auto make_tuple_cnode = make_tuple_node->cast<CNodePtr>();
-  auto input_size = make_tuple_cnode->size() - 1;
-  for (size_t i = 0; i < input_size; ++i) {
-    auto node_index = AnfAlgo::VisitKernel(make_tuple_cnode, i);
-    auto address = AnfAlgo::GetOutputAddr(node_index.first, node_index.second);
-    copy_address_list_.emplace_back(address);
-    MS_LOG(INFO) << "Get node address of:" << node_index.first->fullname_with_scope() << " " << node_index.second;
+  MS_LOG(INFO) << "current bucket tensors size:" << grad_tensor_list_.size();
+  // bucket is full, start to launch allreduce
+  if (grad_tensor_list_.size() == bucket_size_) {
+    MS_LOG(INFO) << "Bucket is full, start to launch AllReduce";
+    LaunchWaitEvent();
+    AllocateAllReduceAddr();
+    CopyTensorToContiguousMemory();
+    LaunchAllReduce();
+    LaunchRecordEvent();
+    UpdateTensorAddr();
   }
 }
+
+// TODO: float16 grad cast to float32 grad
 
 void Bucket::AllocateAllReduceAddr() {
-  size_t total_size = 0;
-  for (auto &addr : copy_address_list_) {
-    total_size += addr->GetSize();
+  // Check bucket is full
+  if (grad_tensor_list_.size() != bucket_size_) {
+    MS_LOG(EXCEPTION) << "grad tensor list size:" << grad_tensor_list_.size()
+                      << " is not equal to bucket size:" << bucket_size_;
+  }
+
+  auto total_size = 0;
+  std::vector<DeviceAddressPtr> device_addres_list;
+  std::vector<size_t> align_size_list;
+  std::vector<size_t> origin_size_list;
+  for (auto &tensor : grad_tensor_list_) {
+    MS_EXCEPTION_IF_NULL(tensor);
+    tensor_type_list_.emplace_back(tensor->data_type());
+    DeviceAddressPtr device_address = std::dynamic_pointer_cast<DeviceAddress>(tensor->device_address());
+    auto origin_size = device_address->GetSize();
+    auto align_size = MemoryManager::GetCommonAlignSize(origin_size);
+    origin_size_list.emplace_back(origin_size);
+    align_size_list.emplace_back(align_size);
+    total_size += align_size;
+    memcpy_input_addrs_.emplace_back(static_cast<uint8_t *>(device_address->GetMutablePtr()),
+                                     device_address->GetSize());
+  }
+
+  total_size_ = total_size;
+
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  auto device_id = context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id);
+  // AllReduce input output addr need to clear zero
+  ar_input_addr_ = runtime_instance->MallocCommunicationMemFromMemPool(total_size);
+  ar_output_addr_ = runtime_instance->MallocCommunicationMemFromMemPool(total_size);
+
+  // generate memecpy output addr
+  uint8_t *memcpy_output = ar_input_addr_;
+  for (size_t i = 0; i < bucket_size_; ++i) {
+    memcpy_output_addrs_.emplace_back(memcpy_output, origin_size_list[i]);
+    memcpy_output += align_size_list[i];
+  }
+
+  // store output tensor addr
+  uint8_t *tensor_output = ar_output_addr_;
+  for (size_t i = 0; i < bucket_size_; ++i) {
+    new_tensor_output_addrs_.emplace_back(tensor_output);
+    tensor_output += align_size_list[i];
   }
 }
 
-void Bucket::DoAllReduce() {}
+void Bucket::UpdateTensorAddr() {
+  if (grad_tensor_list_.size() != bucket_size_ || new_tensor_output_addrs_.size() != bucket_size_) {
+    MS_LOG(EXCEPTION) << "grad_tensor_list size:" << grad_tensor_list_.size()
+                      << " tensor output addr size:" << new_tensor_output_addrs_.size()
+                      << " bucket size:" << bucket_size_;
+  }
 
-void Bucket::Release() {}
-}  // namespace mindspore
+  for (size_t i = 0; i < bucket_size_; ++i) {
+    auto &tensor = grad_tensor_list_[i];
+    auto device_address = std::dynamic_pointer_cast<DeviceAddress>(tensor->device_address());
+    // release old addr and manage addr by this Bucket.
+    auto origin_dev_ptr = device_address->GetMutablePtr();
+    ascend::AscendMemoryPool::GetInstance().FreeTensorMem(origin_dev_ptr);
+    device_address->from_mem_pool_ = false;
+    device_address->set_ptr(new_tensor_output_addrs_[i]);
+  }
+}
+
+void Bucket::Release() {
+  MS_LOG(INFO) << "Clear bucket:" << id_;
+  grad_tensor_list_.clear();
+  new_tensor_output_addrs_.clear();
+  memcpy_input_addrs_.clear();
+  memcpy_output_addrs_.clear();
+  tensor_type_list_.clear();
+  FreeDeviceMem();
+}
+}  // namespace mindspore::device

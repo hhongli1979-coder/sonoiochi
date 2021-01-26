@@ -48,6 +48,7 @@
 #include "utils/trace_base.h"
 #include "graphengine/inc/external/acl/error_codes/rt_error_codes.h"
 #include "debug/anf_ir_dump.h"
+#include "runtime/device/data_parallel/tensor_event_manager.h"
 #ifdef MEM_REUSE_DEBUG
 #include "backend/optimizer/mem_reuse/mem_reuse_checker.h"
 #endif
@@ -767,6 +768,11 @@ bool AscendKernelRuntime::InitDevice() {
   if (ret != RT_ERROR_NONE) {
     MS_LOG(EXCEPTION) << "Call rtStreamCreate, ret[" << ret << "]";
   }
+  ret = rtStreamCreate(&communication_stream_, 0);
+  if (ret != RT_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "create communication stream failed, ret:" << ret;
+  }
+  TensorEventManager::GetInstance().Init(stream_, communication_stream_);
   return true;
 }
 
@@ -778,6 +784,14 @@ bool AscendKernelRuntime::ResetDevice(uint32_t device_id) {
       MS_LOG(EXCEPTION) << "Call rtStreamDestroy, ret[" << ret << "]";
     }
     stream_ = nullptr;
+  }
+
+  if (communication_stream_ != nullptr) {
+    auto ret = rtStreamDestroy(communication_stream_);
+    if (ret != RT_ERROR_NONE) {
+      MS_LOG(EXCEPTION) << "Call rtStreamDestroy, ret[" << ret << "]";
+    }
+    communication_stream_ = nullptr;
   }
 
   auto ret = rtDeviceReset(device_id);

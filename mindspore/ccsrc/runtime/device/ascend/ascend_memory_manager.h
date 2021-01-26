@@ -31,6 +31,7 @@ class AscendMemoryManager : public MemoryManager {
   void ResetDynamicMemory() override;
   void ClearGlobalIdleMem() override;
   void *MallocMemFromMemPool(size_t size) override;
+  uint8_t *MallocCommunicationMemFromMemPool(size_t size) override;
 
  protected:
   uint8_t *MallocStaticMem(size_t size, bool communication_mem) override;

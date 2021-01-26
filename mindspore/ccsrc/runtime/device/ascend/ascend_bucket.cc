@@ -1,0 +1,85 @@
+//
+// Created by jojo on 1/26/21.
+//
+
+#include "runtime/device/ascend/ascend_bucket.h"
+#include "runtime/mem.h"
+#include "external/hccl/hccl.h"
+#include "runtime/device/ascend/ascend_memory_pool.h"
+#include "backend/kernel_compiler/hccl/hcom_util.h"
+#include "backend/kernel_compiler/hccl/hccl_context.h"
+
+namespace mindspore::device::ascend {
+void AscendBucket::FreeDeviceMem() {
+  if (ar_input_addr_ != nullptr) {
+    uint8_t *origin_dev_addr = ar_input_addr_ - kMemAlignSize;
+    MS_LOG(INFO) << "start free addr:" << (void *)origin_dev_addr;
+    AscendMemoryPool::GetInstance().FreeTensorMem(origin_dev_addr);
+    ar_input_addr_ = nullptr;
+  }
+  if (ar_output_addr_ != nullptr) {
+    uint8_t *origin_dev_addr = ar_output_addr_ - kMemAlignSize;
+    MS_LOG(INFO) << "start to free addr:" << (void *)origin_dev_addr;
+    AscendMemoryPool::GetInstance().FreeTensorMem(origin_dev_addr);
+    ar_output_addr_ = nullptr;
+  }
+}
+
+void AscendBucket::CopyTensorToContiguousMemory() {
+  for (size_t i = 0; i < bucket_size_; ++i) {
+    auto ret =
+      rtMemcpyAsync(memcpy_output_addrs_[i].first, memcpy_output_addrs_[i].second, memcpy_input_addrs_[i].first,
+                    memcpy_input_addrs_[i].second, RT_MEMCPY_DEVICE_TO_DEVICE, stream_);
+    if (ret != RT_ERROR_NONE) {
+      MS_LOG(EXCEPTION) << "Launch rtMemcpyAsync failed, ret:" << ret;
+    }
+  }
+}
+
+void AscendBucket::LaunchWaitEvent() {
+  auto ret = rtStreamWaitEvent(stream_, wait_event_);
+  if (ret != RT_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "launch rtStreamWaitEvent failed";
+  }
+}
+
+void AscendBucket::LaunchRecordEvent() {
+  auto ret = rtEventRecord(record_event_, stream_);
+  if (ret != RT_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "launch rtEventRecord failed";
+  }
+}
+
+void AscendBucket::LaunchAllReduce() {
+  if (tensor_type_list_.empty()) {
+    MS_LOG(EXCEPTION) << "No tesnor type found";
+  }
+  auto type = tensor_type_list_[0];
+  if (std::any_of(tensor_type_list_.begin(), tensor_type_list_.end(),
+                  [&type](TypeId tensor_type) { return type != tensor_type; })) {
+    MS_LOG(EXCEPTION) << "allreduce input have different dtype";
+  }
+
+  auto iter = CONST_OP_HCOM_DATA_TYPE_MAP.find(type);
+  if (iter == CONST_OP_HCOM_DATA_TYPE_MAP.end()) {
+    MS_LOG(EXCEPTION) << "unknown data type:" << type;
+  }
+
+  uint32_t type_size;
+  if (!HcomUtil::GetHcomTypeSize(iter->second, &type_size)) {
+    MS_LOG(EXCEPTION) << "get hcom type size fialed";
+  }
+
+  if (type_size == 0 || total_size_ % type_size != 0) {
+    MS_LOG(EXCEPTION) << "Total_size[" << total_size_ << "],Type_size[" << type_size << "] != 0, fail!";
+  }
+  auto hccl_count = total_size_ / type_size;
+
+  HcclReduceOp op_type = HcclReduceOp::HCCL_REDUCE_SUM;
+  auto hccl_result = HcclAllReduce(ar_input_addr_, ar_output_addr_, hccl_count, iter->second, op_type,
+                                   kernel::HcclContext::GetInstance().hccl_comm(), stream_);
+  if (hccl_result != HCCL_SUCCESS) {
+    MS_LOG(EXCEPTION) << "HcclAllReduce faled, ret:" << hccl_result;
+  }
+}
+}  // namespace mindspore::device::ascend

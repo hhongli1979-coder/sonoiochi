@@ -195,6 +195,24 @@ std::vector<AnfNodePtr> AnfRuntimeAlgorithm::GetAllOutput(const AnfNodePtr &node
   return ret;
 }
 
+std::vector<KernelWithIndex> AnfRuntimeAlgorithm::GetAllRealOutputWithIndex(const AnfNodePtr &node) {
+  std::vector<KernelWithIndex> ret;
+  auto return_prim_type = {prim::kPrimMakeTuple};
+  auto item_with_index = AnfAlgo::VisitKernelWithReturnType(node, 0, false, return_prim_type);
+  if (AnfAlgo::CheckPrimitiveType(item_with_index.first, prim::kPrimMakeTuple)) {
+    MS_EXCEPTION_IF_NULL(item_with_index.first);
+    auto make_tuple = item_with_index.first->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(make_tuple);
+    for (size_t i = 1; i < make_tuple->inputs().size(); i++) {
+      auto input_i_vector = GetAllRealOutputWithIndex(make_tuple->input(i));
+      (void)std::copy(input_i_vector.begin(), input_i_vector.end(), std::back_inserter(ret));
+    }
+    return ret;
+  }
+  ret.push_back(item_with_index);
+  return ret;
+}
+
 AnfNodePtr AnfRuntimeAlgorithm::GetCNodePrimitiveNode(const CNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   return node->input(kAnfPrimitiveIndex);

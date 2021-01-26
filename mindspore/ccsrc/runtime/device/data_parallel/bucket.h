@@ -13,20 +13,47 @@
 namespace mindspore::device {
 class Bucket {
  public:
-  Bucket() = default;
-  ~Bucket() = default;
+  Bucket(uint32_t id, uint32_t bucket_size)
+      : id_(id),
+        bucket_size_(bucket_size),
+        stream_(nullptr),
+        wait_event_(nullptr),
+        record_event_(nullptr),
+        total_size_(0),
+        ar_input_addr_(nullptr),
+        ar_output_addr_(nullptr) {}
+  ~Bucket();
 
   // nodes need to do AllReduce
-  void Init(const NotNull<KernelGraphPtr> &graph, void *stream, void *event);
   void Release();
+  void AddGradTensor(const std::vector<tensor::TensorPtr> &tensors);
+  void set_stream(void *stream) { stream_ = stream; }
+  void set_wait_event(void *event) { wait_event_ = event; }
+  void set_record_event(void *event) { record_event_ = event; }
 
- private:
-  void DoAllReduce();
+ protected:
+  uint32_t id_;
+  uint32_t bucket_size_;
+  void *stream_;
+  void *wait_event_;
+  void *record_event_;
+
+  size_t total_size_;
+  uint8_t *ar_input_addr_;
+  uint8_t *ar_output_addr_;
+  std::vector<tensor::TensorPtr> grad_tensor_list_;
+  std::vector<uint8_t *> new_tensor_output_addrs_;
+  std::vector<std::pair<uint8_t *, size_t>> memcpy_input_addrs_;
+  std::vector<std::pair<uint8_t *, size_t>> memcpy_output_addrs_;
+  std::vector<TypeId> tensor_type_list_;
+
   void AllocateAllReduceAddr();
-  std::vector<const DeviceAddress *> copy_address_list_;
-  DeviceAddressPtr allreduce_addr{nullptr};
-  void *stream_{nullptr};
-  void *event_{nullptr};
+  void UpdateTensorAddr();
+  virtual void LaunchAllReduce() = 0;
+  virtual void LaunchWaitEvent() = 0;
+  virtual void LaunchRecordEvent() = 0;
+  virtual void FreeDeviceMem() = 0;
+  virtual void CopyTensorToContiguousMemory() = 0;
 };
-}  // namespace mindspore
+}  // namespace mindspore::device
 #endif  // MINDSPORE_MINDSPORE_CCSRC_RUNTIME_DEVICE_DATA_PARALLEL_BUCKET_H_

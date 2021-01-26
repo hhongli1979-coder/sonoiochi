@@ -22,7 +22,7 @@ using mindspore::memreuse::BestFitMemReuse;
 using mindspore::memreuse::MemReuseUtilPtr;
 namespace mindspore {
 namespace device {
-size_t MemoryManager::GetCommonAlignSize(size_t input_size) const {
+size_t MemoryManager::GetCommonAlignSize(size_t input_size) {
   return (input_size + kMemAlignSize + 31) / kMemAlignSize * kMemAlignSize;
 }
 
@@ -228,6 +228,13 @@ bool MemoryManager::MallocMemFromMemPool(const DeviceAddressPtr address, size_t 
 void *MemoryManager::MallocMemFromMemPool(size_t size) {
   if (size == 0) {
     MS_LOG(ERROR) << "MallocMemFromMemPool size is 0.";
+  }
+  return nullptr;
+}
+
+uint8_t *MemoryManager::MallocCommunicationMemFromMemPool(size_t size) {
+  if (size == 0) {
+    MS_LOG(ERROR) << "siz is 0";
   }
   return nullptr;
 }
