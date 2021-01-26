@@ -19,26 +19,23 @@ import mindspore.context as context
 import mindspore.nn as nn
 import mindspore.nn.probability.distribution as msd
 from mindspore import Tensor
-from mindspore import dtype
+from mindspore import dtype as ms
 import pytest
 
 context.set_context(mode=context.PYNATIVE_MODE, device_target="Ascend")
 
 
 class CauchyMean(nn.Cell):
-    def __init__(self, loc, scale, seed=10, dtype=dtype.float32, name='Cauchy'):
+    def __init__(self, loc, scale, seed=10, dtype=ms.float32, name='Cauchy'):
         super().__init__()
         self.b = msd.Cauchy(loc, scale, seed, dtype, name)
-    
+
     def construct(self):
         out4 = self.b.entropy()
         return out4
 
 
-'''
-TEST_SUMMARY: test distribution cauchy entropy, loc: shape(1024, 512, 7, 7)
-scale:shape(1024, 512, 7, 7), 0.000-100, seed:10 dtype:float32, name:Cauchy
-'''
+
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.env_onecard
@@ -50,10 +47,10 @@ def test_probability_cauchy_mean_loc_scale_rand_2_ndarray():
 
 
 class CauchyProb(nn.Cell):
-    def __init__(self, loc, scale, seed=10, dtype=dtype.float32, name='Cauchy'):
+    def __init__(self, loc, scale, seed=10, dtype=ms.float32, name='Cauchy'):
         super().__init__()
         self.b = msd.Cauchy(loc, scale, seed, dtype, name)
-    
+  
     def construct(self, value):
         out1 = self.b.prob(value)
         out2 = self.b.log_prob(value)
@@ -64,11 +61,7 @@ class CauchyProb(nn.Cell):
         return out1, out2, out3, out4, out5, out6
 
     
-'''
-TEST_SUMMARY: test distribution cauchy prob, loc: shape(1024, 512, 7, 7)
-scale:shape(1024, 512, 7, 7), 0.000-100, seed:10 dtype:float32, 
-value: shape(1024, 512, 7, 7), name:Cauchy
-'''
+
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.env_onecard

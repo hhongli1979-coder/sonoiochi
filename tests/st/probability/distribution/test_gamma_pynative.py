@@ -18,18 +18,17 @@ import numpy as np
 import mindspore.context as context
 import mindspore.nn as nn
 import mindspore.nn.probability.distribution as msd
-from mindspore import Tensor
-from mindspore import dtype
+from mindspore import dtype as ms
 import pytest
 
 context.set_context(mode=context.PYNATIVE_MODE, device_target="Ascend")
 
 
 class GammaMean(nn.Cell):
-    def __init__(self, concentration, rate, seed=10, dtype=dtype.float32, name='Gamma'):
+    def __init__(self, concentration, rate, seed=10, dtype=ms.float32, name='Gamma'):
         super().__init__()
         self.b = msd.Gamma(concentration, rate, seed, dtype, name)
-    
+
     def construct(self):
         out1 = self.b.mean()
         out2 = self.b.mode()
@@ -39,10 +38,7 @@ class GammaMean(nn.Cell):
         return out1, out2, out3, out4, out5
 
 
-'''
-TEST_SUMMARY: test distribution gamma entropy, concentration: shape(1024, 512, 7, 7)
-0.0001-100, rate:shape(1024, 512, 7, 7), 0.0001-100, seed:10 dtype:float32, name:Gamma
-'''
+
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.env_onecard
