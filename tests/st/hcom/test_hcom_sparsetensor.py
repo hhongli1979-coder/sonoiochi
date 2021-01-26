@@ -107,8 +107,8 @@ class FakeData:
             data = self[self.batch_index]
             self.batch_index += 1
             return data
-        else:
-            raise StopIteration
+        #else:
+        #    raise StopIteration
 
 
 class NetWithSparseGatherV2(nn.Cell):
