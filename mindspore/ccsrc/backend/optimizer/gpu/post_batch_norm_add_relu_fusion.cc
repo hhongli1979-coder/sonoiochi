@@ -30,7 +30,7 @@ namespace opt {
 const BaseRef PostBatchNormAddReluFusion::DefinePattern() const {
   VectorRef batch_norm_ex = VectorRef({prim::kPrimFusedBatchNormEx, x_, scale_, bias_, mean_, var_});
   VectorRef tuple_get_item = VectorRef({prim::kPrimTupleGetItem, batch_norm_ex, index_});
-  VectorRef tensor_add = VectorRef({prim::kPrimTensorAdd, z_, tuple_get_item});
+  VectorRef tensor_add = VectorRef({prim::kPrimAdd, z_, tuple_get_item});
   VectorRef relu = VectorRef({prim::kPrimRelu, tensor_add});
   return relu;
 }
