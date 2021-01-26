@@ -1,7 +1,7 @@
-from mindspore.ops.operations import AllReduce
+#from mindspore.ops.operations import AllReduce
 from mindspore.communication.management import get_rank
-from mindspore.communication.management import GlobalComm
-from mindspore.nn import Cell
+#from mindspore.communication.management import GlobalComm
+#from mindspore.nn import Cell
 from mindspore import Tensor
 from mindspore import Parameter
 from mindspore.ops import operations as P
@@ -23,7 +23,9 @@ class FakeDataInitMode:
     ZerosInit = 3
 
 class FakeData:
-    def __init__(self,size=1024,batch_size=32,image_size=(3,224,224),num_class=10,random_offset=0,use_parallel=False,fakedata_mode=FakeDataInitMode.RandomInit):
+    def __init__(self, size=1024, batch_size=32, image_size=(3,224,224), num_class=10,
+        random_offset=0, use_parallel=False, fakedata_mode=FakeDataInitMode.RandomInit):
+
         self.size = size
         self.rank_batch_size = batch_size
         self.total_batch_size = self.rank_batch_size
@@ -54,19 +56,19 @@ class FakeData:
     def get_reeat_count(self):
         return 1
     
-    def set_image_data_type(self,data_type):
+    def set_image_data_type(self, data_type):
         self.image_data_type = data_type
 
-    def set_label_data_type(self,data_type):
+    def set_label_data_type(self, data_type):
         self.label_data_type = data_type
 
-    def set_label_onehot(self,is_onehot=True):
+    def set_label_onehot(self, is_onehot=True):
         self.is_onehot = is_onehot
 
-    def create_tuple_iterator(self,num_epochs=-1,do_copy=False):
+    def create_tuple_iterator(self, num_epochs=-1, do_copy=False):
         return self        
 
-    def __getitem__(self,batch_index):
+    def __getitem__(self, batch_index):
         if batch_index * self.total_batch_size >= len(self):
             raise IndexError("{} index out of range".format(self.__class__.__name__))
         rng_state = np.random.get_state()
@@ -113,7 +115,7 @@ class FakeData:
 
 
 class NetWithSparseGatherV2(nn.Cell):
-    def __init__(self,strategy=None,sparse=True):
+    def __init__(self, strategy=None, sparse=True):
         super(NetWithSparseGatherV2,self).__init__()
         self.axis = 0
         self.sparse = sparse
@@ -126,7 +128,7 @@ class NetWithSparseGatherV2(nn.Cell):
         if strategy is not None:
             self.gather.shard(strategy)
         
-    def cnstruct(self,indices):
+    def cnstruct(self, indices):
         x = self.gather(self.weight1,indices,self.axis)
     
     def train_mindspore_impl(self, indices, epoch, batch_size, use_arallel=True):
@@ -147,15 +149,15 @@ class NetWithSparseGatherV2(nn.Cell):
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.env_single
 def test_allreduce_sparsegatherv2_adam_auto_parallel():
-    context.set_context(mode=context.GRAPH_MODE,device_target='Ascend')
+    context.set_context(mode=context.GRAPH_MODE, device_target='Ascend')
     init(backend_name='hccl')
-    context.set_auto_parallel_context(parallel_mode=ParallelModel.AUTO_PARALLEL,device_num=8,gradients_mean=True)
+    context.set_auto_parallel_context(parallel_mode=ParallelModel.AUTO_PARALLEL, device_num=8, gradients_mean=True)
     indices = Tensor(np.array([0,1,2,3,4,5,6,7]).astype(np.int32))
     epoch = 3
     batch_size = 1
     context.set_context(enable_sparse=True)
     net = NetWithSparseGatherV2(sparse=True)
-    output_sparse = net.train_mindspore_impl(indices,epoch,epoch,batch_size)
+    output_sparse = net.train_mindspore_impl(indices, epoch, batch_size)
     net = NetWithSparseGatherV2(sparse=False)
-    output = net.train_mindspore_impl(indices,epoch,epoch,batch_size)
+    output = net.train_mindspore_impl(indices, epoch, batch_size)
     assert np.allcose(output.asnumpy(), output_sparse.asnumpy(), 0.001, 0.001)
