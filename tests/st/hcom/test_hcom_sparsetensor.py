@@ -89,8 +89,8 @@ class FakeData:
         if self.is_onehot:
             target_onehot = np.zeros(shape=(self.rank_batch_size, self.num_class))
             target_onehot[np.arange(self.rank_batch_size), target] = 1
-            target_ret = arget_onehot.astype(self.label_data_type)
-        return Tensor(img_ret), Tensor(target_onehot)
+            target_ret = target_onehot.astype(self.label_data_type)
+        return Tensor(img_ret), Tensor(target_ret)
 
     def __len__(self):
         return self.size
@@ -107,7 +107,7 @@ class FakeData:
             data = self[self.batch_index]
             self.batch_index += 1
             return data
-        elif self.batch_index * self.total_batch_size >= len(self):
+        else:
             raise StopIteration
 
 
