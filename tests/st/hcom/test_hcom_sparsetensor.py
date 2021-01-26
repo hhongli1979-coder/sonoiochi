@@ -121,7 +121,7 @@ class NetWithSparseGatherV2(nn.Cell):
         self.sparse = sparse
         if sparse:
             self.weight = Parameter(Tensor(np.ones([8, 8]).astype(np.float32)), name="weight")
-            self.gather = P.SarseGatherV2()
+            self.gather = P.SparseGatherV2()
         else:
             self.weight = Parameter(Tensor(np.ones([8, 8]).astype(np.float32)), name="weight")
             self.gather = P.GatherV2()
@@ -138,8 +138,8 @@ class NetWithSparseGatherV2(nn.Cell):
         net = self
         net.set_train()
         loss = nn.SoftmaxCrossEntropyWithLogits()
-        optimzier = nn.Adam(net.trainable_params())
-        optimzier.target = "CPU"
+        optimizer = nn.Adam(net.trainable_params())
+        optimizer.target = "CPU"
         model = Model(net, loss, optimizer)
         for _ in range(epoch):
             model.train(1, ds, dataset_sink_mode=False)
