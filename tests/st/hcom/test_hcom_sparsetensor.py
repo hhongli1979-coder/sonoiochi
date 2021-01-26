@@ -84,7 +84,7 @@ class FakeData:
             img = np.random.randn(*self.total_batch_data_size)
         target = np.random.randint(0,self.num_class)
 
-        size = self.rank_size, self.rank_batch_size)
+        size = (self.rank_size, self.rank_batch_size)
         np.ranom.set_state(rng_state)
         img = img[self.rank_id]
         target = target[self.rand_id]
