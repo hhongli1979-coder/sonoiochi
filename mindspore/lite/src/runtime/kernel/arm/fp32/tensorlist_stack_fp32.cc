@@ -31,11 +31,6 @@ using mindspore::schema::PrimitiveType_TensorListStack;
 namespace mindspore::kernel {
 
 int TensorListStackCPUKernel::CheckParam() {
-  if (dtype_ != kTypeUnknown && input0_->tensors_data_type() != dtype_) {
-    MS_LOG(ERROR) << "in_tensors_[0].tensors_data_type:[" << input0_->tensors_data_type() << "] must be equal "
-                  << "param.data_type:[" << dtype_ << "]";
-    return RET_ERROR;
-  }
   if (num_element_ != -1 && input0_->ElementsNum() != num_element_) {
     MS_LOG(ERROR) << "in_tensors_[0].ElementsNum():[" << input0_->ElementsNum() << "] must be equal "
                   << "param.elements_num:[" << num_element_ << "]";
@@ -159,17 +154,19 @@ int TensorListStackCPUKernel::Run() {
     MS_LOG(ERROR) << "out_tensors_[0]->ElementsNum():" << out_ele_num << "must be equal to in_ele_num:" << in_ele_num;
     return RET_ERROR;
   }
-  auto out_ptr = reinterpret_cast<float *>(output0_->MutableData());
+  auto out_ptr = reinterpret_cast<char *>(output0_->MutableData());
+  auto type_unknown_offset = TypeUnknownSize * lite::DataTypeSize(input0_->tensors_data_type());
+  MS_ASSERT(out_ptr != nullptr);
   for (int i = 0; i < num_element_; ++i) {
     auto in_ptr = input0_->GetTensor(i);
     MS_ASSERT(in_ptr != nullptr);
     if (in_ptr->data_type() != kTypeUnknown) {
-      int in_size = in_ptr->ElementsNum();
-      memcpy(out_ptr, in_ptr->data_c(), in_size * sizeof(float));
-      out_ptr += in_size;
+      int out_offset = in_ptr->ElementsNum() * lite::DataTypeSize(in_ptr->data_type());
+      memcpy(out_ptr, in_ptr->data_c(), out_offset);
+      out_ptr += out_offset;
     } else {
-      memset(out_ptr, 0, TypeUnknownSize * sizeof(float));
-      out_ptr += TypeUnknownSize;
+      memset(out_ptr, 0, type_unknown_offset);
+      out_ptr += type_unknown_offset;
     }
   }
   return RET_OK;
@@ -179,4 +176,6 @@ int TensorListStackCPUKernel::ReSize() { return RET_OK; }
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_TensorListStack, LiteKernelCreator<TensorListStackCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_TensorListStack, LiteKernelCreator<TensorListStackCPUKernel>)
+REG_KERNEL(kCPU, kNumberTypeFloat16, PrimitiveType_TensorListStack, LiteKernelCreator<TensorListStackCPUKernel>)
+REG_KERNEL(kCPU, kNumberTypeInt16, PrimitiveType_TensorListStack, LiteKernelCreator<TensorListStackCPUKernel>)
 }  // namespace mindspore::kernel

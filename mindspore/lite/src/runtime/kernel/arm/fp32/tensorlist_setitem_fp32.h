@@ -29,8 +29,7 @@ class TensorListSetItemCPUKernel : public LiteKernel {
   TensorListSetItemCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                              const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx,
                              const mindspore::lite::PrimitiveC *primitive)
-      : LiteKernel(parameter, inputs, outputs, ctx, primitive),
-        dtype_(reinterpret_cast<TensorListParameter *>(parameter)->element_dtype_) {}
+      : LiteKernel(parameter, inputs, outputs, ctx, primitive) {}
   ~TensorListSetItemCPUKernel() = default;
 
   int Init() override;
@@ -42,7 +41,6 @@ class TensorListSetItemCPUKernel : public LiteKernel {
   lite::Tensor *input2_ = nullptr;
   lite::TensorList *output0_ = nullptr;
   int index_ = 0;
-  TypeId dtype_ = kTypeUnknown;
 };
 }  // namespace mindspore::kernel
 

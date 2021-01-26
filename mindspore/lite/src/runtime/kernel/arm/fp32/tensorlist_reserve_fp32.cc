@@ -41,7 +41,7 @@ int TensorListReserveCPUKernel::Run() {
     output->set_shape(std::vector<int>(1, num_elements));
     output->MallocTensorListData(kTypeUnknown, tmp_shape);
   }
-  output->set_tensors_data_type(element_dtype_);
+  output->set_tensors_data_type(desc_.data_type);
   return RET_OK;
 }
 
@@ -49,4 +49,6 @@ int TensorListReserveCPUKernel::ReSize() { return RET_OK; }
 
 REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_TensorListReserve, LiteKernelCreator<TensorListReserveCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_TensorListReserve, LiteKernelCreator<TensorListReserveCPUKernel>)
+REG_KERNEL(kCPU, kNumberTypeInt16, PrimitiveType_TensorListReserve, LiteKernelCreator<TensorListReserveCPUKernel>)
+REG_KERNEL(kCPU, kNumberTypeFloat16, PrimitiveType_TensorListReserve, LiteKernelCreator<TensorListReserveCPUKernel>)
 }  // namespace mindspore::kernel

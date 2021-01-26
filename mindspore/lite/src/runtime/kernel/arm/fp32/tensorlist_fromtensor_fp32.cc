@@ -56,24 +56,19 @@ int TensorListFromTensorCPUKernel::Init() {
   input0_ = in_tensors_[0];  // row tensor
   input1_ = in_tensors_[1];  // element_shape tensor
   output0_ = out_tensors_[0];
-  return IsCompatibleShape();
-}
-
-int TensorListFromTensorCPUKernel::ReSize() {
-  auto ret = this->Init();
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Init kernel failed!";
-    return ret;
+  if (IsCompatibleShape() != RET_OK) {
+    MS_LOG(ERROR) << "Is not compatible shape in tensotlistfromtensor!";
+    return RET_ERROR;
   }
   return RET_OK;
 }
 
+int TensorListFromTensorCPUKernel::ReSize() { return RET_OK; }
+
 int TensorListFromTensorCPUKernel::Run() {
-  input0_ = in_tensors_[0];  // row tensor
-  input1_ = in_tensors_[1];  // element_shape tensor
-  output0_ = out_tensors_[0];
   if (input0_->shape().size() == 0) {
     MS_LOG(ERROR) << "input0_->shape().size():" << input0_->shape().size() << " must be greater than 0";
+    return RET_ERROR;
   }
   int dim0 = input0_->shape()[0];
   if (dim0 <= 0) {
@@ -86,7 +81,9 @@ int TensorListFromTensorCPUKernel::Run() {
     return RET_ERROR;
   }
   int devision_dim0 = input0_->ElementsNum() / dim0;
-  auto in_ptr = reinterpret_cast<float *>(input0_->data_c());
+  auto data_offset = lite::DataTypeSize(input0_->data_type()) * devision_dim0;
+  auto in_ptr = reinterpret_cast<char *>(input0_->data_c());
+  MS_ASSERT(in_ptr != nullptr);
   // copy data from input0(tensor) to output(tensorlist) vector<*tensor>
   for (int i = 0; i < dim0; ++i) {
     auto out_ptr = output0->GetTensor(i);
@@ -96,37 +93,16 @@ int TensorListFromTensorCPUKernel::Run() {
                     << " must be euqal to devision_dim0:" << devision_dim0;
       return RET_ERROR;
     }
-    memcpy(reinterpret_cast<float *>(out_ptr->MutableData()), in_ptr, devision_dim0 * sizeof(float));
-    in_ptr += devision_dim0;
+    memcpy(out_ptr->MutableData(), in_ptr, data_offset);
+    in_ptr += data_offset;
   }
   return RET_OK;
 }
 
-kernel::LiteKernel *CpuTensorListFromTensorFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
-                                                             const std::vector<lite::Tensor *> &outputs,
-                                                             OpParameter *op_parameter, const lite::InnerContext *ctx,
-                                                             const kernel::KernelKey &desc,
-                                                             const mindspore::lite::PrimitiveC *primitive) {
-  if (op_parameter == nullptr) {
-    MS_LOG(ERROR) << "Input op_parameter is nullptr!";
-    return nullptr;
-  }
-  if (ctx == nullptr) {
-    MS_LOG(ERROR) << "Input context is nullptr!";
-    free(op_parameter);
-    return nullptr;
-  }
-  MS_ASSERT(desc.type == schema::PrimitiveType_TensorListFromTensor);
-  op_parameter->thread_num_ = ctx->thread_num_;
-  auto *kernel = new (std::nothrow) TensorListFromTensorCPUKernel(op_parameter, inputs, outputs, ctx, primitive);
-  if (kernel == nullptr) {
-    MS_LOG(ERROR) << "new TensorListFromTensorCPUKernel fail!";
-    free(op_parameter);
-    return nullptr;
-  }
-  return kernel;
-}
-
-REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_TensorListFromTensor, CpuTensorListFromTensorFp32KernelCreator)
-REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_TensorListFromTensor, CpuTensorListFromTensorFp32KernelCreator)
+REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_TensorListFromTensor, LiteKernelCreator<TensorListFromTensorCPUKernel>)
+REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_TensorListFromTensor,
+           LiteKernelCreator<TensorListFromTensorCPUKernel>)
+REG_KERNEL(kCPU, kNumberTypeInt16, PrimitiveType_TensorListFromTensor, LiteKernelCreator<TensorListFromTensorCPUKernel>)
+REG_KERNEL(kCPU, kNumberTypeFloat16, PrimitiveType_TensorListFromTensor,
+           LiteKernelCreator<TensorListFromTensorCPUKernel>)
 }  // namespace mindspore::kernel

@@ -32,10 +32,11 @@ int TensorListSetItemCPUKernel::Init() { return RET_OK; }
 
 int TensorListSetItemCPUKernel::Run() {
   input0_ = reinterpret_cast<lite::TensorList *>(in_tensors_[0]);
-  if (dtype_ != kTypeUnknown && dtype_ != input0_->tensors_data_type()) {
-    MS_LOG(ERROR) << "op dtype:" << dtype_ << " is not equal in_tensors[0] dtype:" << input0_->data_type();
-    return RET_ERROR;
-  }
+  MS_ASSERT(input0_ != nullptr);
+  input2_ = in_tensors_[2];
+  MS_ASSERT(input2_ != nullptr);
+  output0_ = reinterpret_cast<lite::TensorList *>(out_tensors_[0]);
+  MS_ASSERT(output0_ != nullptr);
   int dim0 = input0_->ElementsNum() - 1;
   if (in_tensors_[1]->data_type() != kNumberTypeInt && in_tensors_[1]->data_type() != kNumberTypeInt32) {
     MS_LOG(ERROR) << "in_tensors_[1]->data_type():" << in_tensors_[1]->data_type() << " must be int";
@@ -50,13 +51,10 @@ int TensorListSetItemCPUKernel::Run() {
     MS_LOG(ERROR) << "index tensor:[" << index_ << "] must be in [0, " << dim0 << "]!";
     return RET_ERROR;
   }
-  input2_ = in_tensors_[2];
-  MS_ASSERT(input2_ != nullptr);
   if (!input0_->IsCompatibleShape(input2_->shape())) {
+    MS_LOG(ERROR) << "input0_ is not compatible shape with input2_!";
     return RET_ERROR;
   }
-  output0_ = reinterpret_cast<lite::TensorList *>(out_tensors_[0]);
-  MS_ASSERT(output0_ != nullptr);
   // copy each tensor in tensors_
   for (int i = 0; i < output0_->ElementsNum(); ++i) {
     if (i == index_) {
@@ -111,4 +109,6 @@ int TensorListSetItemCPUKernel::ReSize() { return RET_OK; }
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_TensorListSetItem, LiteKernelCreator<TensorListSetItemCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_TensorListSetItem, LiteKernelCreator<TensorListSetItemCPUKernel>)
+REG_KERNEL(kCPU, kNumberTypeFloat16, PrimitiveType_TensorListSetItem, LiteKernelCreator<TensorListSetItemCPUKernel>)
+REG_KERNEL(kCPU, kNumberTypeInt16, PrimitiveType_TensorListSetItem, LiteKernelCreator<TensorListSetItemCPUKernel>)
 }  // namespace mindspore::kernel

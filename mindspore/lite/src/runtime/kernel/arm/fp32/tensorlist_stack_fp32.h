@@ -31,8 +31,7 @@ class TensorListStackCPUKernel : public LiteKernel {
                            const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx,
                            const mindspore::lite::PrimitiveC *primitive)
       : LiteKernel(parameter, inputs, outputs, ctx, primitive),
-        num_element_(reinterpret_cast<TensorListParameter *>(parameter)->num_element_),
-        dtype_(reinterpret_cast<TensorListParameter *>(parameter)->element_dtype_) {}
+        num_element_(reinterpret_cast<TensorListParameter *>(parameter)->num_element_) {}
   ~TensorListStackCPUKernel() = default;
 
   int Init() override;
@@ -46,7 +45,6 @@ class TensorListStackCPUKernel : public LiteKernel {
  private:
   size_t TypeUnknownSize = 0;
   int num_element_ = -1;
-  TypeId dtype_ = kTypeUnknown;
   lite::TensorList *input0_ = nullptr;
   lite::Tensor *output0_ = nullptr;
   std::vector<int> output_shape_;

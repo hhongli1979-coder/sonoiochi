@@ -29,8 +29,7 @@ class TensorListGetItemCPUKernel : public LiteKernel {
   TensorListGetItemCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                              const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx,
                              const mindspore::lite::PrimitiveC *primitive)
-      : LiteKernel(parameter, inputs, outputs, ctx, primitive),
-        dtype_(reinterpret_cast<TensorListParameter *>(parameter)->element_dtype_) {}
+      : LiteKernel(parameter, inputs, outputs, ctx, primitive) {}
   ~TensorListGetItemCPUKernel() = default;
 
   int Init() override;
@@ -39,7 +38,6 @@ class TensorListGetItemCPUKernel : public LiteKernel {
 
  private:
   int index_ = 0;
-  TypeId dtype_ = kTypeUnknown;
 };
 }  // namespace mindspore::kernel
 
