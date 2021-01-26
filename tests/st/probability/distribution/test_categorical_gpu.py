@@ -20,10 +20,11 @@ import mindspore.nn as nn
 import mindspore.nn.probability.distribution as msd
 from mindspore import Tensor
 from mindspore import dtype
+import pytest
 
 context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
 
-def generate_probs(seed, shape)
+def generate_probs(seed, shape):
     np.random.seed(seed)
     probs = np.random.dirichlet(np.ones(shape[3]), size=1)
     for _ in range(shape[0] - 1):
@@ -35,7 +36,7 @@ def generate_probs(seed, shape)
     return probs
 
 
-class CategoricalProb(nn.Cell)
+class CategoricalProb(nn.Cell):
     def __init__(self, probs, seed=10, dtype=dtype.int32, name='Categorical'):
         super().__init__()
         self.b = msd.Categorical(probs, seed, dtype, name)
@@ -54,7 +55,9 @@ class CategoricalProb(nn.Cell)
 TEST_SUMMARY: test distribution categorical cdf prob, prob None, seed:10,
 dtype:int32 name:Categorical, with probs1:shape(2, 2, 1, 64)
 '''
-
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
 def test_probability_categorical_prob_cdf_probs_none():
     probs = None
     probs1 = generate_probs(3, shape=(2, 2, 1, 64))
