@@ -50,7 +50,7 @@ class CauchyProb(nn.Cell):
     def __init__(self, loc, scale, seed=10, dtype=ms.float32, name='Cauchy'):
         super().__init__()
         self.b = msd.Cauchy(loc, scale, seed, dtype, name)
-  
+
     def construct(self, value):
         out1 = self.b.prob(value)
         out2 = self.b.log_prob(value)
@@ -60,7 +60,6 @@ class CauchyProb(nn.Cell):
         out6 = self.b.log_survival(value)
         return out1, out2, out3, out4, out5, out6
 
-    
 
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
