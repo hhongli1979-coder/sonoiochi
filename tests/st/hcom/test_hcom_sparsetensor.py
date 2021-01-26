@@ -5,11 +5,11 @@ from mindspore.communication.management import get_rank
 #from mindspore.nn import Cell
 from mindspore import Tensor
 from mindspore import Parameter
+from mindspore import context
 from mindspore.ops import operations as P
 import mindspore.nn as nn
 import numpy as np
 #from mindspore.nn.optim import Adam
-from mindspore import context
 from mindspore.train import Model
 from mindspore.context import ParallelModel
 from mindspore.communication.management import init
@@ -121,10 +121,10 @@ class NetWithSparseGatherV2(nn.Cell):
         self.axis = 0
         self.sparse = sparse
         if sparse:
-            self.weight = Parameter(Tensor(np.ones([8, 8]).astype(np.float32)), name = "weight")
+            self.weight = Parameter(Tensor(np.ones([8, 8]).astype(np.float32)), name="weight")
             self.gather = P.SarseGatherV2()
         else:
-            self.weight = Parameter(Tensor(np.ones([8, 8]).astype(np.float32)), name = "weight")
+            self.weight = Parameter(Tensor(np.ones([8, 8]).astype(np.float32)), name="weight")
             self.gather = P.GatherV2()
         if strategy is not None:
             self.gather.shard(strategy)
