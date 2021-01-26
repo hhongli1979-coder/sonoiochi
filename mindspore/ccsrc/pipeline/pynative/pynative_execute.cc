@@ -274,7 +274,7 @@ std::string GetSingleOpGraphInfo(const OpExecInfoPtr &op_exec_info,
     }
   }
   // get prim and abstract info
-  (void)graph_info.append(op_exec_info->prim_id + "_");
+  (void)graph_info.append(op_exec_info->op_name + "_");
   // get attr info
   const auto &op_prim = op_exec_info->py_primitive;
   MS_EXCEPTION_IF_NULL(op_prim);
