@@ -107,7 +107,7 @@ class FakeData:
             data = self[self.batch_index]
             self.batch_index += 1
             return data
-        else:
+        elif self.batch_index * self.total_batch_size >= len(self):
             raise StopIteration
 
 
