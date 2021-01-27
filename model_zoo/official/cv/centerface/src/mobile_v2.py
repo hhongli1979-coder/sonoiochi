@@ -47,14 +47,15 @@ class DepthWiseConv(nn.Cell):
     """
     Depthwise convolution
     """
-    def __init__(self, in_planes, kernel_size, stride, pad_mode, pad, channel_multiplier=1, has_bias=False):
+    def __init__(self, in_planes, kernel_size, stride, pad_mode, pad, has_bias=False):
         super(DepthWiseConv, self).__init__()
+        channel_multiplier = 1
         self.has_bias = has_bias
-        self.depthwise_conv = P.DepthwiseConv2dNative(channel_multiplier=channel_multiplier, kernel_size=kernel_size,
-                                                      stride=stride, pad_mode=pad_mode, pad=pad)
+        self.depthwise_conv = P.Conv2D(out_channel=in_planes, kernel_size=kernel_size, stride=stride,
+                                       pad_mode=pad_mode, pad=pad, group=in_planes)
         self.bias_add = P.BiasAdd()
 
-        weight_shape = [channel_multiplier, in_planes, kernel_size, kernel_size]
+        weight_shape = [in_planes, channel_multiplier, kernel_size, kernel_size]
         self.weight = Parameter(initializer(KaimingNormal(mode='fan_out'), weight_shape))
 
         if has_bias:
@@ -81,7 +82,8 @@ class ConvBNReLU(nn.Cell):
             conv = nn.Conv2d(in_planes, out_planes, kernel_size, stride, pad_mode="pad", padding=padding,
                              has_bias=False)
         else:
-            conv = DepthWiseConv(in_planes, kernel_size, stride, pad_mode="pad", pad=padding)
+            conv = nn.Conv2d(in_planes, out_planes, kernel_size, stride, pad_mode="pad", padding=padding,
+                             has_bias=False, group=groups, weight_init=KaimingNormal(mode='fan_out'))
 
         layers = [conv, nn.BatchNorm2d(out_planes).add_flags_recursive(fp32=True), nn.ReLU6()]  #, momentum=0.9
         self.features = nn.SequentialCell(layers)

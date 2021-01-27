@@ -96,7 +96,6 @@ class DepthwiseConv(nn.Cell):
         kernel_size (int): Input kernel size.
         stride (int): Stride size.
         pad_mode (str): pad mode in (pad, same, valid)
-        channel_multiplier (int): Output channel multiplier
         has_bias (bool): has bias or not
 
     Returns:
@@ -113,11 +112,10 @@ class DepthwiseConv(nn.Cell):
         self.channel_multiplier = channel_multiplier
         self.out_channels = in_planes * channel_multiplier
         self.kernel_size = (kernel_size, kernel_size)
-        self.depthwise_conv = P.DepthwiseConv2dNative(channel_multiplier=channel_multiplier,
-                                                      kernel_size=self.kernel_size,
-                                                      stride=stride, pad_mode=pad_mode, pad=pad)
+        self.depthwise_conv = P.Conv2D(out_channel=self.out_channels, kernel_size=self.kernel_size,
+                                       stride=stride, pad_mode=pad_mode, pad=pad, group=in_planes)
         self.bias_add = P.BiasAdd()
-        weight_shape = [channel_multiplier, in_planes, *self.kernel_size]
+        weight_shape = [in_planes, channel_multiplier, *self.kernel_size]
         self.weight = Parameter(initializer('ones', weight_shape), name="weight")
 
         if has_bias:

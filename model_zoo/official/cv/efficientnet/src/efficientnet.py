@@ -462,19 +462,12 @@ class BlockBuilder(nn.Cell):
 class DepthWiseConv(nn.Cell):
     def __init__(self, in_planes, kernel_size, stride):
         super(DepthWiseConv, self).__init__()
-        platform = context.get_context("device_target")
         weight_shape = [1, kernel_size, in_planes]
         weight_init = _initialize_weight_goog(shape=weight_shape)
-        if platform == "GPU":
-            self.depthwise_conv = P.Conv2D(out_channel=in_planes * 1, kernel_size=kernel_size,
-                                           stride=stride, pad_mode="same", group=in_planes)
-            self.weight = Parameter(initializer(
-                weight_init, [in_planes * 1, 1, kernel_size, kernel_size]))
-        else:
-            self.depthwise_conv = P.DepthwiseConv2dNative(
-                channel_multiplier=1, kernel_size=kernel_size, stride=stride, pad_mode='same',)
-            self.weight = Parameter(initializer(
-                weight_init, [1, in_planes, kernel_size, kernel_size]))
+        self.depthwise_conv = P.Conv2D(out_channel=in_planes * 1, kernel_size=kernel_size,
+                                       stride=stride, pad_mode="same", group=in_planes)
+        self.weight = Parameter(initializer(
+            weight_init, [in_planes * 1, 1, kernel_size, kernel_size]))
 
     def construct(self, x):
         x = self.depthwise_conv(x, self.weight)
