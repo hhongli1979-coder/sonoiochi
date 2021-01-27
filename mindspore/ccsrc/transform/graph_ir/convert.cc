@@ -1759,31 +1759,25 @@ void DfGraphConvertor::ConvertControlDependNode(const CNodePtr node) {
 
 bool DfGraphConvertor::CheckCNode(const std::string &name, const CNodePtr node) {
   // ignore apply node of return
-  if (name == prim::kReturn || name == "Depend") {
-    return false;
-  }
-
-  if (name == "" && GetCNodeFuncName(node) == prim::kPrimSwitchLayer->name()) {
-    return false;
-  }
-
-  if (name == prim::kPrimPartial->name()) {
+  if (name == "" || name == prim::kPrimReturn->name() || name == prim::kPrimDepend->name() ||
+      name == prim::kPrimSwitchLayer->name() || name == prim::kPrimPartial->name()) {
     return false;
   }
 
   // make_tuple is used for a dynamic_input, convert it to a vector of OutHandlers
-  if (name == prim::kMakeTuple) {
+  if (name == prim::kPrimMakeTuple->name()) {
     ConvertMakeTuple(node);
     return false;
   }
 
   // As for nodes with multi outputs, convert tuple_getitem to OutHandle
-  if (name == prim::kTupleGetItem) {
+  if (name == prim::kPrimTupleGetItem->name()) {
     ConvertTupleGetItem(node);
     return false;
   }
 
-  if (name == "ControlDepend") {
+  // ControlDepend
+  if (name == prim::kPrimControlDepend->name()) {
     ConvertControlDependNode(node);
     return false;
   }
