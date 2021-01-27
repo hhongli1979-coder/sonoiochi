@@ -25,6 +25,7 @@ class FakeData:
         self.size = size
         self.rank_batch_size = batch_size
         self.total_batch_size = self.rank_batch_size
+        self.random_offset = random_offset
         self.image_size = image_size
         self.num_class = num_class
         self.rank_size = 1
