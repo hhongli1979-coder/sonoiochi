@@ -98,8 +98,10 @@ def _broadcast(broadcast_shape, x):
 
 def _transform_indexing_tensor(broadcast_shape, final_shape, new_shape, x):
     """Transform indexing tensor to the required."""
-    x = _broadcast(broadcast_shape, x)
-    return _broadcast(final_shape, F.reshape(x, new_shape))
+    broadcast_x = _broadcast(broadcast_shape, x)
+    reshape_x = F.reshape(broadcast_x, new_shape)
+    final_x = _broadcast(final_shape, reshape_x)
+    return final_x
 
 
 def _transform_ellipsis_to_slice(data, tuple_index, op_name):
@@ -111,8 +113,7 @@ def _transform_ellipsis_to_slice(data, tuple_index, op_name):
     slice_positions, ellipsis_positions, _, int_positions, _, tensor_positions, sequence_positions = \
         const_utils.get_pos_of_indexes_types(indexes_types, op_name)
 
-    ellipsis_occupy_dims = data_rank - (len(slice_positions) + len(int_positions) +
-                                        len(tensor_positions) + len(sequence_positions))
+    ellipsis_occupy_dims = data_rank - len(slice_positions+int_positions+tensor_positions+sequence_positions)
     ellipsis_cnt = len(ellipsis_positions)
     if (ellipsis_cnt == 0 and ellipsis_occupy_dims < 0) or (ellipsis_cnt > 0 and ellipsis_occupy_dims < 1):
         const_utils.raise_index_error("For the 'getitem Operator', the data_shape should be no less than the "
@@ -138,7 +139,7 @@ def _expand_data_dims(data, tuple_index):
             tuple_index_new += (const_utils.make_empty_slice(),)
             expand_positions += (i,)
         elif const_utils.judge_index_type(index_type, mstype.bool_):
-            tuple_index_new += (const_utils.make_tensor([0] if index else[], mstype.int64),)
+            tuple_index_new += (const_utils.make_tensor([0] if index else []),)
             expand_positions += (i,)
         else:
             tuple_index_new += (index,)
@@ -151,16 +152,25 @@ def _expand_data_dims(data, tuple_index):
 
 def tensor_index_by_slice(data, slice_index):
     """Tensor getitem by a single slice"""
-    shape = F.shape(data)
+    data_shape = F.shape(data)
+    data_rank = len(data_shape)
+    min_data_rank, max_data_rank = 0, 8
+    const_utils.judge_data_rank(data_rank, min_data_rank, max_data_rank)
+
     if not shape:
         const_utils.raise_index_error("When tensor is indexed by a slice, the dimension of the tensor"
                                       "cannot be 0.")
-    begin_strides, end_strides, step_strides = const_utils.get_stride_info_from_slice(shape, slice_index)
+    begin_strides, end_strides, step_strides = const_utils.get_stride_info_from_slice(data_shape, slice_index)
     return F.strided_slice(data, begin_strides, end_strides, step_strides)
 
 
 def tensor_index_by_number(data, number):
     """Tensor getitem by a Number which may be integer/float/bool value"""
+    data_shape = F.shape(data)
+    data_rank = len(data_shape)
+    min_data_rank, max_data_rank = 0, 8
+    const_utils.judge_data_rank(data_rank, min_data_rank, max_data_rank)
+
     number_type = const_utils.check_number_index_type(number)
     if number_type == const_utils.BOOL_:
         return _tensor_index_by_bool(data, number)
@@ -191,6 +201,11 @@ def _tensor_index_by_integer(data, number):
 
 def tensor_index_by_tensor(data, tensor_index):
     """Tensor getitem by a single tensor"""
+    data_shape = F.shape(data)
+    data_rank = len(data_shape)
+    min_data_rank, max_data_rank = 0, 8
+    const_utils.judge_data_rank(data_rank, min_data_rank, max_data_rank)
+
     index_type = F.dtype(tensor_index)
     const_utils.check_index_type_valid(index_type, mstype.int_type, const_utils.TENSOR_GETITEM)
     tensor_index = F.cast(tensor_index, mstype.int64)
@@ -200,14 +215,20 @@ def tensor_index_by_tensor(data, tensor_index):
 def tensor_index_by_list(data, list_index):
     """Tensor getitem by list of int and bool"""
     data_shape = F.shape(data)
+    data_rank = len(data_shape)
+
+    min_data_rank, max_data_rank = 0, 8
+    const_utils.judge_data_rank(data_rank, min_data_rank, max_data_rank)
+
+    if data_rank == 0:
+        const_utils.raise_index_error("Too many indices for array: array is 0-dimentional, but 1 were indexes")
     indexes_types = hyper_map(F.typeof, list_index)
     if const_utils.judge_indexes_types(indexes_types, mstype.int_type + (mstype.bool_,)):
         sub_tuple_index = const_utils.transform_sequence_index(list_index, data_shape[0], const_utils.TENSOR_GETITEM)
         if not sub_tuple_index:
-            data_rank = len(data_shape)
             if data_rank == 1:
-                return const_utils.make_tensor([], data.dtype, ())
-            return const_utils.make_tensor([], data.dtype, data_shape[1:])
+                return const_utils.make_tensor([], data.dtype, (0,))
+            return const_utils.make_tensor([], data.dtype, (0,) + data_shape[1:])
         tensor_index = const_utils.make_tensor(sub_tuple_index, mstype.int64)
         return F.gather(data, tensor_index, 0)
 
@@ -219,10 +240,8 @@ def tensor_index_by_list(data, list_index):
 
 def tensor_index_by_tuple(data, tuple_index):
     """Tensor getitem by tuple of various types with None"""
-    tuple_index_len = len(tuple_index)
-    if tuple_index_len == 0:
+    if not tuple_index:
         return data
-
     op_name = const_utils.TENSOR_GETITEM
     tuple_index = _transform_ellipsis_to_slice(data, tuple_index, op_name)
     data, tuple_index = _expand_data_dims(data, tuple_index)
@@ -233,7 +252,7 @@ def tensor_index_by_tuple(data, tuple_index):
     const_utils.judge_data_rank(data_rank, min_data_rank, max_data_rank)
 
     indexes_types = hyper_map(F.typeof, tuple_index)
-    contain_type = const_utils.tuple_index_type_cnt(indexes_types, op_name)
+    contain_type = const_utils.tuple_index_type_cnt(indexes_types)
 
     if contain_type == const_utils.ALL_TENSOR:
         return _tensor_getitem_by_tuple_of_tensor(data, tuple_index, op_name)
@@ -284,7 +303,7 @@ def _tensor_getitem_by_tuple(data, tuple_index, op_name):
     indexes_types = hyper_map(F.typeof, tuple_index)
     slice_positions, _, _, int_positions, _, tensor_positions, sequence_positions = \
         const_utils.get_pos_of_indexes_types(indexes_types, op_name)
-    tuple_index_new = ()
+    tuple_index_new, slice_shapes = (), ()
 
     for i, (index, dim_size) in enumerate(zip(tuple_index, data_shape)):
         if i in int_positions:
@@ -292,50 +311,49 @@ def _tensor_getitem_by_tuple(data, tuple_index, op_name):
             tensor_index = F.scalar_to_tensor(int_index, mstype.int64)
             tuple_index_new += (tensor_index,)
             tensor_indexes.append(tensor_index)
-            tensor_positions.append(i)
+            tensor_positions += (i,)
         elif i in sequence_positions:
             sequence_index = const_utils.transform_sequence_index(index, dim_size, op_name)
             tensor_index = const_utils.make_tensor(sequence_index)
             tensor_index = F.cast(tensor_index, mstype.int64)
             tuple_index_new += (tensor_index,)
             tensor_indexes.append(tensor_index)
-            tensor_positions.append(i)
+            tensor_positions += (i,)
         elif i in tensor_positions:
             const_utils.check_index_type_valid(F.dtype(index), mstype.int_type, op_name)
             tensor_index = F.cast(index, mstype.int64)
             tuple_index_new += (tensor_index,)
             tensor_indexes.append(tensor_index)
         elif i in slice_positions:
-            slice_indexes.append(index)
-            tuple_index_new += (index,)
+            slice_ele_list_index = const_utils.transform_slice_to_ele_list(index, data_shape[i])
+            slice_shapes += (len(slice_ele_list_index),)
+            tuple_index_new += (slice_ele_list_index,)
+            slice_indexes.append(slice_ele_list_index)
 
     tensor_indexes_shapes = hyper_map(F.shape, tensor_indexes)
-    tensor_indexes_dtypes = hyper_map(F.dtype, tensor_indexes)
-    indexes_types = hyper_map(F.typeof, tuple_index_new)
-    broadcast_shape, final_shape, indexes_shapes_info = const_utils.generate_index_info_from_tuple_of_mixed_tensors(
-        data_shape, indexes_types, tensor_indexes_shapes, tensor_indexes_dtypes, slice_indexes, op_name)
+    broadcast_shape, index_tensor_new_shape, final_shape, fancy_position = \
+        const_utils.generate_index_info_from_tuple_of_mixed_tensors(tensor_positions, tensor_indexes_shapes,
+                                                                    slice_shapes, op_name)
 
     if 0 in final_shape:
         if tuple_index_len < data_rank:
             final_shape = final_shape + data_shape[tuple_index_len:]
         return const_utils.make_tensor([], data.dtype, final_shape)
 
-    slice_number = 0
     final_index_tensors = []
-    index_tensor_new_shape = const_utils.compute_new_shape(broadcast_shape, indexes_shapes_info)
-    for i in range(tuple_index_len):
+    slice_cnt = 0
+    for i, index in enumerate(tuple_index_new):
         if i in tensor_positions:
-            transform_tensor = _transform_indexing_tensor(broadcast_shape, final_shape, index_tensor_new_shape,
-                                                          tuple_index_new[i])
+            transform_tensor = _transform_indexing_tensor(broadcast_shape, final_shape, index_tensor_new_shape, index)
             final_index_tensors.append(transform_tensor)
-        if i in slice_positions:
-            slice_tensor = const_utils.convert_slice_to_tensor(slice_number, final_shape, indexes_shapes_info, op_name)
-            final_index_tensors.append(slice_tensor)
-            slice_number += 1
+        elif i in slice_positions:
+            slice_index_tensor = const_utils.convert_slice_to_tensor(index, final_shape, slice_cnt, broadcast_shape,
+                                                                     slice_shapes, fancy_position)
+            final_index_tensors.append(slice_index_tensor)
+            slice_cnt += 1
 
     indices = pack(final_index_tensors)
-    result = F.gather_nd(data, indices)
-    return result
+    return F.gather_nd(data, indices)
 
 
 def _generate_indices_from_tuple_of_tensor(tuple_index, op_name):
@@ -356,12 +374,11 @@ def _generate_indices_from_tuple_of_tensor(tuple_index, op_name):
 def _generate_indices_from_tuple(data, tuple_index, op_name):
     """Generate an indices tensor from a tuple that contains slice, int, ellipsis, tensor."""
     data_shape = F.shape(data)
-    tuple_index_len = len(tuple_index)
     tensor_indexes, slice_indexes = [], []
     indexes_types = hyper_map(F.typeof, tuple_index)
     slice_positions, _, _, int_positions, _, tensor_positions, sequence_positions = \
         const_utils.get_pos_of_indexes_types(indexes_types, op_name)
-    tuple_index_new = ()
+    tuple_index_new, slice_indexes_lengths = (), ()
 
     for i, (index, dim_size) in enumerate(zip(tuple_index, data_shape)):
         if i in int_positions:
@@ -369,44 +386,43 @@ def _generate_indices_from_tuple(data, tuple_index, op_name):
             tensor_index = F.scalar_to_tensor(int_index, mstype.int64)
             tuple_index_new += (tensor_index,)
             tensor_indexes.append(tensor_index)
-            tensor_positions.append(i)
+            tensor_positions += (i,)
         elif i in sequence_positions:
             sequence_index = const_utils.transform_sequence_index(index, dim_size, op_name)
             tensor_index = const_utils.make_tensor(sequence_index)
             tensor_index = F.cast(tensor_index, mstype.int64)
             tuple_index_new += (tensor_index,)
             tensor_indexes.append(tensor_index)
-            tensor_positions.append(i)
+            tensor_positions += (i,)
         elif i in tensor_positions:
             const_utils.check_index_type_valid(F.dtype(index), mstype.int_type, op_name)
             tensor_index = F.cast(index, mstype.int64)
             tuple_index_new += (tensor_index,)
             tensor_indexes.append(tensor_index)
         elif i in slice_positions:
-            slice_indexes.append(index)
-            tuple_index_new += (index,)
+            slice_ele_list_index = const_utils.transform_slice_to_ele_list(index, data_shape[i])
+            slice_indexes_lengths += (len(slice_ele_list_index),)
+            tuple_index_new += (slice_ele_list_index,)
+            slice_indexes.append(slice_ele_list_index)
 
     tensor_indexes_shapes = hyper_map(F.shape, tensor_indexes)
-    tensor_indexes_dtypes = hyper_map(F.dtype, tensor_indexes)
-    indexes_types = hyper_map(F.typeof, tuple_index_new)
-    broadcast_shape, final_shape, indexes_shapes_info = const_utils.generate_index_info_from_tuple_of_mixed_tensors(
-        data_shape, indexes_types, tensor_indexes_shapes, tensor_indexes_dtypes, slice_indexes, op_name)
-
-    slice_number = 0
+    broadcast_shape, index_tensor_new_shape, final_shape, fancy_position = \
+        const_utils.generate_index_info_from_tuple_of_mixed_tensors(tensor_positions, tensor_indexes_shapes,
+                                                                    slice_shapes, op_name)
     final_index_tensors = []
-    index_tensor_new_shape = const_utils.compute_new_shape(broadcast_shape, indexes_shapes_info)
-    for i in range(tuple_index_len):
+    slice_cnt = 0
+    for i, index in enumerate(tuple_index_new):
         if i in tensor_positions:
-            transform_tensor = _transform_indexing_tensor(broadcast_shape, final_shape, index_tensor_new_shape,
-                                                          tuple_index_new[i])
+            transform_tensor = _transform_indexing_tensor(broadcast_shape, final_shape, index_tensor_new_shape, index)
             final_index_tensors.append(transform_tensor)
-        if i in slice_positions:
-            slice_tensor = const_utils.convert_slice_to_tensor(slice_number, final_shape, indexes_shapes_info, op_name)
-            final_index_tensors.append(slice_tensor)
-            slice_number += 1
+        elif i in slice_positions:
+            slice_index_tensor = const_utils.convert_slice_to_tensor(index, final_shape, slice_cnt, broadcast_shape,
+                                                                     slice_shapes, fancy_position)
+            final_index_tensors.append(slice_index_tensor)
+            slice_cnt += 1
 
     indices = pack(final_index_tensors)
-    return indices
+    return F.gather_nd(data, indices)
 
 
 def _generate_updates_from_scalar(data, indices, value, op_type):
@@ -578,15 +594,15 @@ def tensor_setitem_by_tuple_with_number(data, tuple_index, value):
     data, tuple_index = _expand_data_dims(data, tuple_index)
 
     indexes_types = hyper_map(F.typeof, tuple_index)
-    contain_type = const_utils.tuple_index_type_cnt(indexes_types, const_utils.TENSOR_SETITEM)
+    contain_type = const_utils.tuple_index_type_cnt(indexes_types)
 
     if contain_type == const_utils.ALL_TENSOR:
-        indices = _generate_indices_from_tuple_of_tensor(tuple_index, const_utils.TENSOR_SETITEM)
+        indices = _generate_indices_from_tuple_of_tensor(tuple_index, op_name)
     else:
-        int_cnt = const_utils.tuple_index_int_cnt(indexes_types, const_utils.TENSOR_SETITEM)
+        int_cnt = const_utils.tuple_index_int_cnt(indexes_types)
         if int_cnt == const_utils.ALL_INT:
             tuple_index = const_utils.convert_int_to_slice(tuple_index)
-        indices = _generate_indices_from_tuple(data, tuple_index, const_utils.TENSOR_SETITEM)
+        indices = _generate_indices_from_tuple(data, tuple_index, op_name)
     updates = _generate_updates_from_scalar(data, indices, value, const_utils.SET_ITEM_BY_TUPLE_OF_TENSOR)
     return P.TensorScatterUpdate()(data, indices, updates)
 
@@ -640,12 +656,12 @@ def tensor_setitem_by_tuple_with_tensor(data, tuple_index, value):
     data, tuple_index = _expand_data_dims(data, tuple_index)
 
     indexes_types = hyper_map(F.typeof, tuple_index)
-    contain_type = const_utils.tuple_index_type_cnt(indexes_types, const_utils.TENSOR_SETITEM)
+    contain_type = const_utils.tuple_index_type_cnt(indexes_types)
 
     if contain_type == const_utils.ALL_TENSOR:
-        indices = _generate_indices_from_tuple_of_tensor(tuple_index, const_utils.TENSOR_SETITEM)
+        indices = _generate_indices_from_tuple_of_tensor(tuple_index, op_name)
     else:
-        int_cnt = const_utils.tuple_index_int_cnt(indexes_types, const_utils.TENSOR_SETITEM)
+        int_cnt = const_utils.tuple_index_int_cnt(indexes_types)
         if int_cnt == const_utils.ALL_INT:
             tuple_index = const_utils.convert_int_to_slice(tuple_index)
             new_shape = ()
@@ -653,7 +669,7 @@ def tensor_setitem_by_tuple_with_tensor(data, tuple_index, value):
                 new_shape += (1,)
             new_shape += value.shape
             value = F.reshape(value, new_shape)
-        indices = _generate_indices_from_tuple(data, tuple_index, const_utils.TENSOR_SETITEM)
+        indices = _generate_indices_from_tuple(data, tuple_index, op_name)
     updates = _generate_updates_from_tensor(data, indices, value, const_utils.SET_ITEM_BY_TUPLE_OF_TENSOR)
     return P.TensorScatterUpdate()(data, indices, updates)
 
@@ -668,15 +684,15 @@ def tensor_setitem_by_tuple_with_tuple(data, tuple_index, value):
     data, tuple_index = _expand_data_dims(data, tuple_index)
 
     indexes_types = hyper_map(F.typeof, tuple_index)
-    contain_type = const_utils.tuple_index_type_cnt(indexes_types, const_utils.TENSOR_SETITEM)
+    contain_type = const_utils.tuple_index_type_cnt(indexes_types)
 
     if contain_type == const_utils.ALL_TENSOR:
-        indices = _generate_indices_from_tuple_of_tensor(tuple_index, const_utils.TENSOR_SETITEM)
+        indices = _generate_indices_from_tuple_of_tensor(tuple_index, op_name)
     else:
-        int_cnt = const_utils.tuple_index_int_cnt(indexes_types, const_utils.TENSOR_SETITEM)
+        int_cnt = const_utils.tuple_index_int_cnt(indexes_types)
         if int_cnt == const_utils.ALL_INT:
             tuple_index = const_utils.convert_int_to_slice(tuple_index)
-        indices = _generate_indices_from_tuple(data, tuple_index, const_utils.TENSOR_SETITEM)
+        indices = _generate_indices_from_tuple(data, tuple_index, op_name)
     updates = _generate_updates_from_tuple(data, indices, value, const_utils.SET_ITEM_BY_TUPLE_OF_TENSOR)
     return P.TensorScatterUpdate()(data, indices, updates)
 
