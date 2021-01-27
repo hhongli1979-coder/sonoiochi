@@ -604,6 +604,12 @@ bool MSANFModelParser::GetAttrValueForValueNode(const std::string &value_node_na
         anfnode_build_map_[value_node_name] = new_value_node;
         break;
       }
+      if ((value_pos = ref_attr_name.find("Tuple[]")) != std::string::npos) {
+        new_value_node = NewValueNode(MakeValue(std::vector{}));
+        MS_EXCEPTION_IF_NULL(new_value_node);
+        anfnode_build_map_[value_node_name] = new_value_node;
+        break;
+      }
       ObtainCNodeAttrInScalarForm(attr_proto, &multi_value_map);
       break;
     }
