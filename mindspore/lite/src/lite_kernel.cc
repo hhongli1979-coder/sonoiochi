@@ -94,6 +94,13 @@ int LiteKernel::PreProcess() {
       MS_LOG(ERROR) << "InferShape fail!";
       return ret;
     }
+    if (this->desc().data_type == kNumberTypeFloat16) {
+      for (size_t i = 0; i < out_tensors_.size(); i++) {
+        if (out_tensors_[i]->data_type() == kNumberTypeFloat32) {
+          out_tensors_[i]->set_data_type(kNumberTypeFloat16);
+        }
+      }
+    }
     ret = ReSize();
     if (ret != 0) {
       MS_LOG(ERROR) << "ReSize fail!ret: " << ret;

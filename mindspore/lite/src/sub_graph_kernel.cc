@@ -18,6 +18,7 @@
 #include "src/tensor.h"
 #if defined(ENABLE_ARM64) && defined(ENABLE_FP16)
 #include "src/runtime/kernel/arm/fp16/fp16_op_handler.h"
+#include "src/common/graph_util.h"
 #endif
 
 namespace mindspore::kernel {
@@ -202,7 +203,7 @@ void CpuFp16SubGraph::FreeOriginInputData() {
 int CpuFp16SubGraph::PreProcess() {
 #ifdef ENABLE_ARM64
   if (!mindspore::lite::IsSupportFloat16()) {
-    MS_LOG(ERROR) << "Unsupport fp16 in this devices";
+    MS_LOG(ERROR) << "Unsupported fp16 in this devices";
     return RET_ERROR;
   }
   MS_ASSERT(origin_input_data_.empty());
@@ -241,6 +242,29 @@ int CpuFp16SubGraph::PreProcess() {
         tensor->set_data_type(kNumberTypeFloat16);
       }
     }
+    if (!lite::IsPackedOp(kernel->Type())) {
+      for (auto in_tensor : kernel->in_tensors()) {
+        if (in_tensor->IsConst() && in_tensor->data_type() == kNumberTypeFloat32) {
+          auto float32_data = in_tensor->data_c();
+          MS_ASSERT(float32_data != nullptr);
+          in_tensor->set_data(nullptr);
+          in_tensor->set_data_type(TypeId::kNumberTypeFloat16);
+          auto ret = in_tensor->MallocData();
+          if (RET_OK != ret) {
+            MS_LOG(ERROR) << "malloc data failed";
+            this->FreeOriginInputData();
+            return RET_ERROR;
+          }
+          MS_ASSERT(in_tensor->data_c() != nullptr);
+          Float32ToFloat16_fp16_handler(float32_data, in_tensor->data_c(), in_tensor->ElementsNum());
+          if (tensor->allocator() != nullptr) {
+            tensor->allocator()->Free(float32_data);
+          } else {
+            free(float32_data);
+          }
+        }
+      }
+    }
   }
   return RET_OK;
 #else
@@ -251,7 +275,7 @@ int CpuFp16SubGraph::PreProcess() {
 int CpuFp16SubGraph::PostProcess() {
 #ifdef ENABLE_ARM64
   if (!mindspore::lite::IsSupportFloat16()) {
-    MS_LOG(ERROR) << "Unsupport fp16 in this devices";
+    MS_LOG(ERROR) << "Unsupported fp16 in this devices";
     return RET_ERROR;
   }
   for (auto tensor : this->out_tensors_) {
