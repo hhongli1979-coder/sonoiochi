@@ -132,7 +132,7 @@ class NetWithSparseGatherV2(nn.Cell):
         x = self.gather(self.weight, indices, self.axis)
         return x
 
-    def train_mindspore_impl(self, indices, epoch, batch_size, use_arallel=True):
+    def train_mindspore_impl(self, indices, epoch, batch_size, use_parallel=True):
         ds = FakeData(size=8, batch_size=batch_size, num_classes=8, image_size=(), use_parallel=use_parallel)
         ds.set_image_data_type(np.int32)
         net = self
