@@ -227,7 +227,7 @@ echo ${basepath}
 # Example:run_benchmark_train.sh -r /home/emir/Work/TestingEnv/release -m /home/emir/Work/TestingEnv/train_models -i /home/emir/Work/TestingEnv/train_io -d "8KE5T19620002408"
 # For running on arm64, use -t to set platform tools path (for using adb commands)
 epoch_num=1
-threads=1
+threads=2
 train_io_path=""
 while getopts "r:m:d:i:e:vt:q:D" opt; do
     case ${opt} in
