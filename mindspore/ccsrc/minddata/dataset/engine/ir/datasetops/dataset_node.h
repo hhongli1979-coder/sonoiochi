@@ -121,6 +121,9 @@ std::shared_ptr<SamplerObj> SelectSampler(int64_t num_samples, bool shuffle, int
 
 // The base class of all IR nodes
 class DatasetNode : public std::enable_shared_from_this<DatasetNode> {
+  // Allow DeepCopyPass to access internal members
+  friend class DeepCopyPass;
+
  public:
   /// \brief Constructor
   DatasetNode();
@@ -183,10 +186,6 @@ class DatasetNode : public std::enable_shared_from_this<DatasetNode> {
   /// \return Child nodes
   const std::vector<std::shared_ptr<DatasetNode>> Children() const { return children_; }
 
-  /// \brief Getter function for the parent node
-  /// \return The parent node (of a node from a cloned IR tree)
-  DatasetNode *const Parent() const { return parent_; }
-
   /// \brief Establish a parent-child relationship between this node and the input node.
   ///    Used during the cloning of the user-input IR tree (temporary use)
   Status AppendChild(std::shared_ptr<DatasetNode> child);
@@ -236,6 +235,12 @@ class DatasetNode : public std::enable_shared_from_this<DatasetNode> {
   /// \brief Check if this node is a descendant of an operator with cache. Currently used in leaf nodes
   /// \return True if a cache-enabled operator is an ancestor of this node
   const bool IsDescendantOfCache() const { return descendant_of_cache_; }
+
+  /// \brief Check if this node is an orphan node
+  /// \return True if this node isn't nullptr nor does it have any children and a parent
+  static bool IsOrphanNode(std::shared_ptr<DatasetNode> node) {
+    return node != nullptr && node->parent_ == nullptr && node->Children().empty();
+  }
 
   /// \brief Mark to indicate this node is a descendant of an operator with cache. Currently used in leaf nodes
   void HasCacheAbove() { descendant_of_cache_ = true; }
@@ -324,6 +329,13 @@ class MappableSourceNode : public DatasetNode {
   /// \brief Node name getter
   /// \return Name of the current node
   virtual std::string Name() const = 0;
+
+  /// \brief Sampler getter
+  /// \return SamplerObj of the current node
+  virtual std::shared_ptr<SamplerObj> Sampler() = 0;
+
+  /// \brief Sampler setter
+  virtual void SetSampler(std::shared_ptr<SamplerObj> sampler) = 0;
 };
 
 // NonMappableSourceNode represents the leaf nodes that can not be randomly accessed.

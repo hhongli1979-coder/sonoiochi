@@ -229,7 +229,7 @@ echo ${basepath}
 epoch_num=1
 threads=1
 train_io_path=""
-while getopts "r:m:d:i:e:vt:q:" opt; do
+while getopts "r:m:d:i:e:vt:q:D" opt; do
     case ${opt} in
         r)
            release_path=${OPTARG}
@@ -264,6 +264,9 @@ while getopts "r:m:d:i:e:vt:q:" opt; do
             epoch_num=${OPTARG}
             echo "train epoch num is ${epoch_num}"
             ;;                          
+        D) use_docker=1
+           echo "use docker"
+           ;;
         ?)
             echo "unknown para"
             exit 1;;

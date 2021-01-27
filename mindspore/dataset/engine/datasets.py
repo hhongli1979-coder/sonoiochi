@@ -55,9 +55,10 @@ from .validators import check_batch, check_shuffle, check_map, check_filter, che
     check_tfrecorddataset, check_vocdataset, check_cocodataset, check_celebadataset, check_minddataset, \
     check_generatordataset, check_sync_wait, check_zip_dataset, check_add_column, check_textfiledataset, check_concat, \
     check_random_dataset, check_split, check_bucket_batch_by_length, check_cluedataset, check_save, check_csvdataset, \
-    check_paddeddataset, check_tuple_iterator, check_dict_iterator, check_schema, check_to_device_send, replace_none
+    check_paddeddataset, check_tuple_iterator, check_dict_iterator, check_schema, check_to_device_send
 from ..core.config import get_callback_timeout, _init_device_info
 from ..core.datatypes import mstype_to_detype, mstypelist_to_detypelist
+from ..core.validator_helpers import replace_none
 
 try:
     context = import_module("mindspore.context")
@@ -80,7 +81,7 @@ def zip(datasets):
             The number of datasets must be more than 1.
 
     Returns:
-        Dataset, ZipDataset.
+        ZipDataset, dataset zipped.
 
     Raises:
         ValueError: If the number of datasets is 1.
@@ -149,8 +150,8 @@ class Dataset:
         Internal method to create an IR tree.
 
         Returns:
-            ir_tree, The onject of the IR tree.
-            dataset, the root dataset of the IR tree.
+            DatasetNode, the root node of the IR tree.
+            Dataset, the root dataset of the IR tree.
         """
         parent = self.parent
         self.parent = []
@@ -165,7 +166,7 @@ class Dataset:
         Internal method to parse the API tree into an IR tree.
 
         Returns:
-            DatasetNode, The root of the IR tree.
+            DatasetNode, the root node of the IR tree.
         """
         if len(self.parent) > 1:
             raise ValueError("The data pipeline is not a tree (i.e., one node has 2 consumers)")
@@ -197,7 +198,7 @@ class Dataset:
         Args:
 
         Returns:
-            Python dictionary.
+            dict, attributes related to the current class.
         """
         args = dict()
         args["num_parallel_workers"] = self.num_parallel_workers
@@ -211,7 +212,7 @@ class Dataset:
             filename (str): filename of json file to be saved as
 
         Returns:
-            Str, JSON string of the pipeline.
+            str, JSON string of the pipeline.
         """
         return json.loads(self.parse_tree().to_json(filename))
 
@@ -257,6 +258,9 @@ class Dataset:
                 (default=False).
             drop_remainder (bool, optional): If True, will drop the last batch for each
                 bucket if it is not a full batch (default=False).
+
+        Returns:
+            BucketBatchByLengthDataset, dataset bucketed and batched by length.
 
         Examples:
             >>> import mindspore.dataset as ds
@@ -369,7 +373,10 @@ class Dataset:
         Args:
             condition_name (str): The condition name that is used to toggle sending next row.
             num_batch (int): the number of batches without blocking at the start of each epoch.
-            callback (function): The callback funciton that will be invoked when sync_update is called.
+            callback (function): The callback function that will be invoked when sync_update is called.
+
+        Returns:
+            SyncWaitDataset, dataset added a blocking condition.
 
         Raises:
             RuntimeError: If condition name already exists.
@@ -392,7 +399,7 @@ class Dataset:
 
         1. Make a shuffle buffer that contains the first buffer_size rows.
         2. Randomly select an element from the shuffle buffer to be the next row
-           propogated to the child node.
+           propagated to the child node.
         3. Get the next row (if any) from the parent node and put it in the shuffle buffer.
         4. Repeat steps 2 and 3 until there are no more rows left in the shuffle buffer.
 
@@ -434,7 +441,7 @@ class Dataset:
                 return a 'Dataset'.
 
         Returns:
-            Dataset, applied by the function.
+            Dataset, dataset applied by the function.
 
         Examples:
             >>> import mindspore.dataset as ds
@@ -650,7 +657,7 @@ class Dataset:
                 in parallel (default=None).
 
         Returns:
-            FilterDataset, dataset filter.
+            FilterDataset, dataset filtered.
 
         Examples:
             >>> import mindspore.dataset as ds
@@ -748,6 +755,9 @@ class Dataset:
         """
         Internal method called by split to calculate absolute split sizes and to
         do some error checking after calculating absolute split sizes.
+
+        Returns:
+            int, absolute split sizes of the dataset.
         """
         # Call get_dataset_size here and check input here because
         # don't want to call this once in check_split and another time in
@@ -1015,7 +1025,7 @@ class Dataset:
                 is specified and special_first is set to default, special_tokens will be prepended
 
         Returns:
-            Vocab node
+            Vocab, vocab built from the dataset.
 
         Example:
             >>> import mindspore.dataset as ds
@@ -1074,7 +1084,7 @@ class Dataset:
             params(dict): contains more optional parameters of sentencepiece library
 
         Returns:
-            SentencePieceVocab node
+            SentencePieceVocab, vocab built from the dataset.
 
         Example:
             >>> import mindspore.dataset as ds
@@ -1115,7 +1125,7 @@ class Dataset:
                                    return a preprogressing 'Dataset'.
 
         Returns:
-            Dataset, applied by the function.
+            Dataset, dataset applied by the function.
 
         Examples:
             >>> import mindspore.dataset as ds
@@ -1159,7 +1169,7 @@ class Dataset:
             If device is Ascend, features of data will be transferred one by one. The limitation
             of data transmission per time is 256M.
 
-        Return:
+        Returns:
             TransferDataset, dataset for transferring.
         """
         return self.to_device(send_epoch_end=send_epoch_end, create_data_info_queue=create_data_info_queue)
@@ -1287,7 +1297,7 @@ class Dataset:
                 use this param to select the conversion method, only take False for better performance (default=True).
 
         Returns:
-            Iterator, list of ndarrays.
+            TupleIterator, tuple iterator over the dataset.
 
         Examples:
             >>> import mindspore.dataset as ds
@@ -1322,7 +1332,7 @@ class Dataset:
                 if output_numpy=False, iterator will output MSTensor (default=False).
 
         Returns:
-            Iterator, dictionary of column name-ndarray pair.
+            DictIterator, dictionary iterator over the dataset.
 
         Examples:
             >>> import mindspore.dataset as ds
@@ -1351,6 +1361,9 @@ class Dataset:
     def input_indexs(self):
         """
         Get Input Index Information
+
+        Returns:
+            tuple, tuple of the input index information.
 
         Examples:
             >>> import mindspore.dataset as ds
@@ -1409,6 +1422,9 @@ class Dataset:
     def get_col_names(self):
         """
         Get names of the columns in the dataset
+
+        Returns:
+            list, list of column names in the dataset.
         """
         if self._col_names is None:
             runtime_getter = self._init_tree_getters()
@@ -1419,8 +1435,8 @@ class Dataset:
         """
         Get the shapes of output data.
 
-        Return:
-            List, list of shapes of each column.
+        Returns:
+            list, list of shapes of each column.
         """
         if self.saved_output_shapes is None:
             runtime_getter = self._init_tree_getters()
@@ -1432,8 +1448,8 @@ class Dataset:
         """
         Get the types of output data.
 
-        Return:
-            List of data types.
+        Returns:
+            list, list of data types.
         """
         if self.saved_output_types is None:
             runtime_getter = self._init_tree_getters()
@@ -1445,8 +1461,8 @@ class Dataset:
         """
         Get the number of batches in an epoch.
 
-        Return:
-            Number, number of batches.
+        Returns:
+            int, number of batches.
         """
         if self.dataset_size is None:
             runtime_getter = self._init_size_getter()
@@ -1457,8 +1473,8 @@ class Dataset:
         """
         Get the number of classes in a dataset.
 
-        Return:
-            Number, number of classes.
+        Returns:
+            int, number of classes.
         """
         if self._num_classes is None:
             runtime_getter = self._init_tree_getters()
@@ -1511,8 +1527,8 @@ class Dataset:
         """
         Get the size of a batch.
 
-        Return:
-            Number, the number of data in a batch.
+        Returns:
+            int, the number of data in a batch.
         """
         if self._batch_size is None:
             runtime_getter = self._init_tree_getters()
@@ -1525,8 +1541,8 @@ class Dataset:
         """
         Get the replication times in RepeatDataset else 1.
 
-        Return:
-            Number, the count of repeat.
+        Returns:
+            int, the count of repeat.
         """
         if self._repeat_count is None:
             runtime_getter = self._init_tree_getters()
@@ -1540,8 +1556,8 @@ class Dataset:
         Get the class index.
 
         Returns:
-            Dict, A str-to-int mapping from label name to index.
-            Dict, A str-to-list<int> mapping from label name to index for Coco ONLY. The second number
+            dict, a str-to-int mapping from label name to index.
+            dict, a str-to-list<int> mapping from label name to index for Coco ONLY. The second number
             in the list is used to indicate the super category
         """
         if self.children:
@@ -1588,7 +1604,7 @@ class SourceDataset(Dataset):
             patterns (Union[str, list[str]]): String or list of patterns to be searched.
 
         Returns:
-            List, files.
+            list, list of files.
         """
 
         if not isinstance(patterns, list):
@@ -1634,8 +1650,7 @@ class MappableDataset(SourceDataset):
     def add_sampler(self, new_sampler):
         # note: By adding a sampler, the sampled IDs will flow to new_sampler
         # after first passing through the current samplers attached to this dataset.
-        if self.dataset_size is not None:
-            self.dataset_size = None
+        self.dataset_size = None
         new_sampler.add_child(self.sampler)
         self.sampler = new_sampler
 
@@ -1645,9 +1660,6 @@ class MappableDataset(SourceDataset):
 
         Args:
             new_sampler (Sampler): The sampler to use for the current dataset.
-
-        Returns:
-            Dataset, that uses new_sampler.
 
         Examples:
             >>> import mindspore.dataset as ds
@@ -1664,8 +1676,7 @@ class MappableDataset(SourceDataset):
             raise TypeError("Input sampler can not be None.")
         if not isinstance(new_sampler, (samplers.BuiltinSampler, samplers.Sampler)):
             raise TypeError("Input sampler is not an instance of a sampler.")
-        if self.dataset_size is not None:
-            self.dataset_size = None
+        self.dataset_size = None
 
         self.sampler = self.sampler.child_sampler
         self.add_sampler(new_sampler)
@@ -1706,7 +1717,7 @@ class MappableDataset(SourceDataset):
                     - The sum of split sizes < K, the difference will be added to the first split.
 
                     - The sum of split sizes > K, the difference will be removed from the first large
-                      enough split such that it will have atleast 1 row after removing the difference.
+                      enough split such that it will have at least 1 row after removing the difference.
 
             randomize (bool, optional): Determines whether or not to split the data randomly (default=True).
                 If True, the data will be randomly split. Otherwise, each split will be created with
@@ -1909,8 +1920,9 @@ class BatchDataset(Dataset):
 
         Args:
              dataset (Dataset): Dataset to be checked.
-        Return:
-            True or False.
+
+        Returns:
+            bool, whether repeat is used before batch.
         """
         if isinstance(dataset, RepeatDataset):
             return True
@@ -1995,18 +2007,12 @@ class BatchInfo(cde.CBatchInfo):
     def get_batch_num(self):
         """
         Return the batch number of the current batch.
-
-        Return:
-            Number, number of the current batch.
         """
         return
 
     def get_epoch_num(self):
         """
         Return the epoch number of the current batch.
-
-        Return:
-            Number, number of the current epoch.
         """
         return
 
@@ -2055,8 +2061,8 @@ class BlockReleasePair:
         """
         Function for handing blocking condition.
 
-        Return:
-            True
+        Returns:
+            bool, True.
         """
         with self.cv:
             # if disable is true, the always evaluate to true
@@ -2145,8 +2151,9 @@ class SyncWaitDataset(Dataset):
 
         Args:
              dataset (Dataset): Dataset to be checked.
-        Return:
-            True or False.
+
+        Returns:
+            bool, whether sync_wait is used before batch.
         """
         if isinstance(dataset, BatchDataset):
             return True
@@ -2639,6 +2646,8 @@ class ConcatDataset(Dataset):
         if sampler.get_num_samples() is not None:
             raise ValueError("The parameter num_samples of DistributedSampler is not support to be set!")
 
+        self.dataset_size = None
+
         self._sampler = _select_sampler(None, sampler, None, None, None)
         cumulative_samples_nums = 0
         for index, child in enumerate(self.children):
@@ -2932,6 +2941,9 @@ def _select_sampler(num_samples, input_sampler, shuffle, num_shards, shard_id, n
         num_shards (int): Number of shard for sharding.
         shard_id (int): Shard ID.
         non_mappable (bool, optional): Indicate if caller is non-mappable dataset for special handling (default=False).
+
+    Returns:
+        Sampler, sampler selected based on user input.
     """
     if non_mappable is True and all(arg is None for arg in [num_samples, shuffle, num_shards, shard_id, input_sampler]):
         return None
@@ -4180,7 +4192,7 @@ class ManifestDataset(MappableDataset):
         Get the class index.
 
         Returns:
-            Dict, A str-to-int mapping from label name to index.
+            dict, a str-to-int mapping from label name to index.
         """
         if self.class_indexing is None:
             if self._class_indexing is None:
@@ -4579,7 +4591,7 @@ class Schema:
     Args:
         schema_file(str): Path of schema file (default=None).
 
-    Return:
+    Returns:
         Schema object, schema info about dataset.
 
     Raises:
@@ -4654,7 +4666,7 @@ class Schema:
         Get a JSON string of the schema.
 
         Returns:
-            Str, JSON string of the schema.
+            str, JSON string of the schema.
         """
         return self.cpp_schema.to_json()
 
@@ -4840,7 +4852,7 @@ class VOCDataset(MappableDataset):
         Get the class index.
 
         Returns:
-            Dict, A str-to-int mapping from label name to index.
+            dict, a str-to-int mapping from label name to index.
         """
         if self.task != "Detection":
             raise NotImplementedError("Only 'Detection' support get_class_indexing.")
@@ -5032,7 +5044,7 @@ class CocoDataset(MappableDataset):
         Get the class index.
 
         Returns:
-            Dict, A str-to-list<int> mapping from label name to index
+            dict, a str-to-list<int> mapping from label name to index
         """
         if self.task not in {"Detection", "Panoptic"}:
             raise NotImplementedError("Only 'Detection' and 'Panoptic' support get_class_indexing.")
