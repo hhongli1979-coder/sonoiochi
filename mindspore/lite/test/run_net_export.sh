@@ -45,7 +45,6 @@ rm -rf ${logs_path}
 mkdir -p ${logs_path}
 
 docker_image=mindspore_dev:8
-
 # Export models
 echo "Start Exporting models ..."
 # Set log files

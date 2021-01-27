@@ -80,31 +80,30 @@ void MaxPoolingGrad(const float *input_ptr, const float *dx_ptr, const float *dy
   memset(output_ptr, 0, in_h * in_w * channel * output_batch * sizeof(float));
   for (int ib = 0; ib < output_batch; ib++) {
     float *out = &output_ptr[(ib * in_h * in_w * channel)];
-    const float *inPtr = (const float *)(&input_ptr[(ib * in_h * in_w * channel)]);
-    const float *dyPtr = (const float *)(&dy_ptr[(ib * output_h * output_w * channel)]);
-
+    const float *inPtr = &input_ptr[(ib * in_h * in_w * channel)];
+    const float *dyPtr = &dy_ptr[(ib * output_h * output_w * channel)];
     for (int yh = 0; yh < output_h; yh++) {
+      int over_h = pad_h - yh * stride_h;
+      int kh_s = MSMAX(0, over_h);
+      int kh_e = MSMIN(win_h, in_h + over_h);
       for (int yw = 0; yw < output_w; yw++) {
+        int over_w = pad_w - yw * stride_w;
+        int kw_s = MSMAX(0, over_w);
+        int kw_e = MSMIN(win_w, in_w + over_w);
         for (int ic = 0; ic < channel; ic++) {
           int idx = (yw + yh * output_w) * channel + ic;
-
           float delta = dyPtr[idx];
           float max_val = -FLT_MAX;
           int max_idx = 0;
-          for (int kh = 0; kh < win_h; kh++) {
+          for (int kh = kh_s; kh < kh_e; kh++) {
             int xh = yh * stride_h + kh - pad_h;
-            if ((xh < 0) || (xh >= in_h)) {
-              continue;
-            }
-            for (int kw = 0; kw < win_w; kw++) {
+            for (int kw = kw_s; kw < kw_e; kw++) {
               int xw = yw * stride_w + kw - pad_w;
-              if ((xw < 0) || (xw >= in_w)) {
-                continue;
-              }
-
-              if (inPtr[(xw + in_w * xh) * channel + ic] > max_val) {
-                max_val = inPtr[(xw + in_w * xh) * channel + ic];
-                max_idx = (xw + in_w * xh) * channel + ic;
+              int val_idx = (xw + in_w * xh) * channel + ic;
+              float val = inPtr[val_idx];
+              if (val > max_val) {
+                max_val = val;
+                max_idx = val_idx;
               }
             }
           }
