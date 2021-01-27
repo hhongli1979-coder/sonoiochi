@@ -157,9 +157,6 @@ class _DatasetIterMSLoopSink(_DatasetIter):
         sink_count = 1
         if hasattr(dataset, '__loop_size__'):
             loop_size = dataset.__loop_size__ + iter_first_order
-            if loop_size <= dataset.get_dataset_size() and dataset.get_dataset_size() % loop_size != 0:
-                raise ValueError(f'Dataset size {dataset.get_dataset_size()} and '
-                                 f'sink_size {loop_size} are not matched.')
             sink_count = math.ceil(dataset.get_dataset_size() / loop_size) * 2
         self.sink_count = sink_count
         ms_role = os.getenv("MS_ROLE")

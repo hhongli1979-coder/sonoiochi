@@ -26,38 +26,6 @@ from mindspore.common.tensor import Tensor
 from mindspore.nn.learning_rate_schedule import LearningRateSchedule, PolynomialDecayLR, WarmUpLR, CosineDecayLR
 import numpy as np
 
-
-class GPTConfig:
-    """
-    GPT config class which defines the model size
-    """
-    def __init__(self,
-                 batch_size=32,
-                 seq_length=1024,
-                 vocab_size=50257,
-                 embedding_size=768,
-                 num_layers=12,
-                 num_heads=12,
-                 expand_ratio=4,
-                 post_layernorm_residual=False,
-                 dropout_rate=0.1,
-                 compute_dtype=mstype.float16,
-                 use_past=False):
-        self.batch_size = batch_size
-        self.seq_length = seq_length
-        self.vocab_size = vocab_size
-        self.embedding_size = embedding_size
-        self.num_layers = num_layers
-        self.num_heads = num_heads
-        self.expand_ratio = expand_ratio
-        self.post_layernorm_residual = post_layernorm_residual
-        self.dropout_rate = dropout_rate
-        self.compute_dtype = compute_dtype
-        self.use_past = use_past
-
-
-
-
 get_square_sum = C.MultitypeFuncGraph("get_square_sum")
 @get_square_sum.register("Tensor")
 def _get_square_sum(grad):
@@ -136,3 +104,59 @@ class LearningRate(LearningRateSchedule):
         else:
             lr = decay_lr
         return lr
+
+
+class ModelConfig:
+    """
+    Configuration for GPT Model.
+
+    Args:
+        per_batch_size(int): The size of per batch for dataset.
+        data_parallel_num(int): The dimension of data parallel for shard strategy.
+        model_parallel_num(int): The dimension of model parallel for shard strategy.
+        use_recompute(bool): Whether recomputing forward network during backward network. Default: False.
+        comm_fusion_layers(int): The number of attention layers where the communication operators on data parallel group
+                                 would be fused.
+        seq_length (int): The length of input sequence. Default: 1024.
+        vocab_size (int): The shape of each embedding vector. Default: 50272.
+        embedding_size (int): The size of the gpt encoding layers. Default: 1024.
+        num_layers (int): The number of attention layers in GPT_Model. Default: 24.
+        num_heads (int): The number of attention heads in Attention. Default: 16.
+        expand_ratio (int): The expand ratio of embedding_size in Mapping. Default: 0.1.
+        post_layernorm_residual (bool): Whether use post layernorm. Default: False.
+        dropout_rate (float): The dropout probability for attention. Default: 0.1.
+        compute_dtype (class:`mindspore.dtype`): The compute type in GPT_Model. Default: mstype.float16.
+        use_past(bool): Whether use the information of the last token
+                        when generating the current one. Default: False.
+    """
+    def __init__(self,
+                 per_batch_size,
+                 data_parallel_num,
+                 model_parallel_num,
+                 use_recompute,
+                 comm_fusion_layers,
+                 seq_length=1024,
+                 vocab_size=50272,
+                 embedding_size=1024,
+                 num_layers=24,
+                 num_heads=16,
+                 expand_ratio=4,
+                 post_layernorm_residual=False,
+                 dropout_rate=0.1,
+                 compute_dtype=mstype.float16,
+                 use_past=False):
+        self.seq_length = seq_length
+        self.vocab_size = vocab_size
+        self.embedding_size = embedding_size
+        self.num_layers = num_layers
+        self.num_heads = num_heads
+        self.expand_ratio = expand_ratio
+        self.post_layernorm_residual = post_layernorm_residual
+        self.dropout_rate = dropout_rate
+        self.compute_dtype = compute_dtype
+        self.use_past = use_past
+        self.use_recompute = use_recompute
+        self.comm_fusion_layers = comm_fusion_layers
+        self.dp = data_parallel_num
+        self.mp = model_parallel_num
+        self.per_batch_size = per_batch_size

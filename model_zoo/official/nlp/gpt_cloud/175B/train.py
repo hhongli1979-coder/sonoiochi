@@ -38,9 +38,10 @@ import mindspore
 #from mindspore.common import set_seed
 from dataset import create_dataset
 from gpt import GPT, GPTWithLoss, CrossEntropyLoss
-from gpt_wrapcell import GPTTrainOneStepWithLossScaleCell, VirtualDatasetOneInputCell
+from gpt_wrapcell import GPTTrainOneStepWithLossScaleCell, GPTTrainAccuStepsWithLossScaleCell, VirtualDatasetOneInputCell
 from utils import GPTConfig, LearningRate
 from model_gpt import Model_GPT
+
 
 def read_rank_table(load_rank_table_path):
     with open(load_rank_table_path) as f:
@@ -360,10 +361,16 @@ def run_train():
 
     callback_size = args_opt.sink_size
     actual_epoch_num = int(epoch_num * step_per_epoch / callback_size)
-    callback = [
-        TimeMonitor(callback_size),
-        LossCallBack(callback_size, local_rank)
-    ]
+    if context.get_auto_parallel_context("grad_accumulation_step") > 1:
+        callback = [
+            TimeMonitor(),
+            LossCallBack(-1, local_rank)
+        ]
+    else:
+        callback = [
+            TimeMonitor(callback_size),
+            LossCallBack(callback_size, local_rank)
+        ]
 
     # only card 0 will save ckpt
     if local_rank == 0:
@@ -388,16 +395,18 @@ def run_train():
                                              scale_factor=2,
                                              scale_window=100)
 
-    gpt_with_grads = GPTTrainOneStepWithLossScaleCell(
-        gpt_with_loss, optimizer=optimizer, scale_update_cell=update_cell)
     print("=====dataset size: ", ds.get_dataset_size(), flush=True)
     if context.get_auto_parallel_context("grad_accumulation_step") > 1:
+        gpt_with_grads = GPTTrainAccuStepsWithLossScaleCell(
+            gpt_with_loss, optimizer=optimizer, scale_update_cell=update_cell)
         model = Model_GPT(gpt_with_grads)
         model.train(actual_epoch_num,
                     ds,
                     callbacks=callback,
                     dataset_sink_mode=True)
     else:
+        gpt_with_grads = GPTTrainOneStepWithLossScaleCell(
+            gpt_with_loss, optimizer=optimizer, scale_update_cell=update_cell)
         model = Model(gpt_with_grads)
         model.train(actual_epoch_num,
                     ds,

@@ -105,10 +105,10 @@ class Model_GPT(Model):
     """
 
     def __init__(self, network, loss_fn=None, optimizer=None, metrics=None, eval_network=None,
-                 eval_indexes=None, amp_level="O0", frequency=834, **kwargs):
+                 eval_indexes=None, amp_level="O0", **kwargs):
         super(Model_GPT, self).__init__(network, loss_fn, optimizer, metrics, eval_network,
                                         eval_indexes, amp_level, **kwargs)
-        self._frequency = frequency
+        self._frequency = context.get_auto_parallel_context("grad_accumulation_step")
         self._train_network = self._build_train_network()
 
     def _exec_preprocess(self, network, is_train, phase, dataset, dataset_sink_mode, sink_size=-1,
@@ -184,7 +184,7 @@ class Model_GPT(Model):
                 list_callback.step_begin(run_context)
                 if context.get_context("device_target") == "GPU":
                     if switch_branch_one:
-                        cb_params.cur_step_num += iter_first_order
+                        cb_params.cur_step_num += iter_second_order
                         if train_network_init_flag:
                             self._train_network.add_flags_recursive(accumulation=True)
                         self._train_network.phase = 'train0'
@@ -207,12 +207,12 @@ class Model_GPT(Model):
                             list_callback.step_end(run_context)
                 else:
                     if switch_branch_one:
-                        cb_params.cur_step_num += iter_first_order
+                        cb_params.cur_step_num += iter_second_order
                         if train_network_init_flag:
                             self._train_network.add_flags_recursive(accumulation=True)
                         self._train_network.phase = 'train0'
                     else:
-                        cb_params.cur_step_num += iter_second_order
+                        cb_params.cur_step_num += iter_first_order
                         if train_network_init_flag:
                             self._train_network.add_flags_recursive(accumulation=False)
                             train_network_init_flag = False
