@@ -29,5 +29,5 @@ net = TrainWrap(network, loss_fn, optimizer)
 export(net, x, label, file_name="mini_alexnet_train", file_format='MINDIR')
 
 saveInOut("../train_io/mini_alexnet", x, label, network, net, epoch=epoch_num)
-createCalibOutputFile("../train_io/mini_alexnet", x, network, "36",2 , batch, number_of_classes, 1, 1)  # output size = batch*num_of_classes
+createCalibOutputFile("../train_io/mini_alexnet", x, network, "40",2 , batch, number_of_classes, 1, 1)  # output size = batch*num_of_classes
 
