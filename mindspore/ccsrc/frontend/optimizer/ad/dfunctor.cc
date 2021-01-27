@@ -186,7 +186,7 @@ void DFunctor::BackPropagate(const CNodePtr &cnode_morph, const CNodePtr &k_app,
   if (HasSideEffectBackProp(cnode_morph)) {
     // as MapMorphism is called recursively, so the order of bprop_app should reversed as visited order.
     bprop_app = tape_->NewCNodeInFront({bprop, node_adjoint->dout()});
-    tape_->set_flag(mindspore::kBackPropAutoMonad, true);
+    tape_->set_flag(mindspore::kFuncGraphFlagReAutoMonad, true);
   } else {
     bprop_app = tape_->NewCNode({bprop, node_adjoint->dout()});
   }
@@ -539,8 +539,8 @@ FuncGraphPtr DFunctor::KUserDefined(const FuncGraphPtr &primal) {
       MS_LOG(EXCEPTION) << "User defined Cell bprop " << primal->ToString() << " in scope "
                         << primal->output()->scope()->name() << " does not support Parameter data type.";
     }
-    bprop_graph->set_flag(mindspore::kBackPropEntry, true);
-    bprop_graph->set_flag(mindspore::kBackPropAutoMonad, true);
+    bprop_graph->set_flag(mindspore::kFuncGraphFlagBackPropEntry, true);
+    bprop_graph->set_flag(mindspore::kFuncGraphFlagReAutoMonad, true);
 
     auto fg = g_k_prims.KUserDefinedCellBprop(bprop_graph, primal);
     if (fg == nullptr) {
