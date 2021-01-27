@@ -28,12 +28,19 @@ bool IsCallNode(const CNodePtr &cnode) {
   if (cnode->size() < 1) {
     return false;
   }
-  return cnode->input(0)->isa<CNode>();
+  auto input0 = cnode->input(0);
+  if (IsValueNode<FuncGraph>(input0)) {
+    return true;
+  }
+  if (input0->isa<CNode>()) {
+    return true;
+  }
+  return false;
 }
 
 CNodePtr GetReturnOfGraph(const AnfNodePtr &node) {
   if (!IsValueNode<FuncGraph>(node)) {
-    return nullptr;
+    MS_LOG(EXCEPTION) << "node:" << node->DebugString() << " is not a func graph value node.";
   }
   auto func_graph = node->cast<ValueNodePtr>()->value()->cast<FuncGraphPtr>();
   return func_graph->get_return();
@@ -52,10 +59,9 @@ int64_t GetTupleItemOutIndex(std::vector<CNodePtr> *path) {
   return GetValue<int64_t>(stack_top->input(2)->cast<ValueNodePtr>()->value());
 }
 
-std::vector<std::pair<AnfNodePtr, AnfNodePtr>> GetRealNode(const AnfNodePtr &node, const AnfNodePtr &after_node,
+std::vector<std::pair<AnfNodePtr, AnfNodePtr>> GetRealNode(const AnfNodePtr &node, AnfNodePtr first_tuple_getitem,
                                                            std::vector<CNodePtr> *path) {
   MS_LOG_INFO << "node:" << node->DebugString();
-  MS_LOG_INFO << "after_node:" << after_node->DebugString();
   if (IsValueNode<FuncGraph>(node)) {
     if (path->empty()) {
       MS_LOG(EXCEPTION) << "Path stack is empty!";
@@ -65,65 +71,70 @@ std::vector<std::pair<AnfNodePtr, AnfNodePtr>> GetRealNode(const AnfNodePtr &nod
     }
     path->pop_back();
     auto return_node = GetReturnOfGraph(node);
-    return GetRealNode(return_node->input(1), return_node, path);
+    return GetRealNode(return_node->input(1), first_tuple_getitem, path);
   }
   if (!node->isa<CNode>()) {
-    return {{node, after_node}};
+    return {{node, first_tuple_getitem}};
   }
   auto cnode = node->cast<CNodePtr>();
   if (IsPrimitiveCNode(cnode, prim::kPrimDepend)) {
-    return GetRealNode(cnode->input(1), cnode, path);
+    return GetRealNode(cnode->input(1), first_tuple_getitem, path);
   }
   if (IsPrimitiveCNode(cnode, prim::kPrimTupleGetItem)) {
+    if (first_tuple_getitem == nullptr) {
+      first_tuple_getitem = cnode;
+    }
     path->push_back(cnode);
-    return GetRealNode(cnode->input(1), cnode, path);
+    return GetRealNode(cnode->input(1), first_tuple_getitem, path);
   }
   if (IsPrimitiveCNode(cnode, prim::kPrimMakeTuple)) {
     // output_idx must be 0.
     auto output_index = GetTupleItemOutIndex(path);
     // if output_index is -1, the node is single output
-    if (output_index == -1) {
+    if (output_index < 0) {
       MS_LOG(EXCEPTION) << "Can't find match tuple_getitem of make_tuple:" << cnode->DebugString();
-    } else {
-      // pop tuple getitem
-      path->pop_back();
     }
-    return GetRealNode(cnode->input(output_index + 1), cnode, path);
+    if (output_index >= SizeToLong(cnode->inputs().size() - 1)) {
+      MS_LOG(EXCEPTION) << "output_index:" << output_index << "out of range:" << cnode->inputs().size() - 1;
+    }
+    // pop tuple getitem
+    path->pop_back();
+    return GetRealNode(cnode->input(output_index + 1), first_tuple_getitem, path);
   }
   if (IsPrimitiveCNode(cnode, prim::kPrimSwitch)) {
     auto copy_path = std::vector<CNodePtr>(path->begin(), path->end());
-    auto true_out = GetRealNode(cnode->input(2), cnode, path);
-    auto false_out = GetRealNode(cnode->input(3), cnode, &copy_path);
+    auto true_out = GetRealNode(cnode->input(2), first_tuple_getitem, path);
+    auto false_out = GetRealNode(cnode->input(3), first_tuple_getitem, &copy_path);
     // merge true branch and false branch
     std::copy(false_out.begin(), false_out.end(), std::back_inserter(true_out));
     return true_out;
   }
   if (IsCallNode(cnode)) {
     path->push_back(cnode);
-    return {GetRealNode(cnode->input(0), cnode, path)};
+    return GetRealNode(cnode->input(0), first_tuple_getitem, path);
   }
-  return {{node, after_node}};
+  return {{node, first_tuple_getitem}};
 }
 
-size_t GetInputIndex(const AnfNodePtr &origin_input, const CNodePtr &node) {
-  MS_EXCEPTION_IF_NULL(origin_input);
-  MS_EXCEPTION_IF_NULL(node);
-  bool input_exist = false;
-  auto &inputs = node->inputs();
-  size_t i = 0;
-  for (; i < inputs.size(); i++) {
-    if (inputs[i] == origin_input) {
-      input_exist = true;
-      break;
-    }
-  }
-  if (!input_exist) {
-    DumpIR("input_no_exist.ir", node->func_graph());
-    MS_LOG(EXCEPTION) << "Can't find orgin_input:" << origin_input->DebugString()
-                      << "in the inputs of node:" << node->DebugString();
-  }
-  return i;
-}
+// size_t GetInputIndex(const AnfNodePtr &origin_input, const CNodePtr &node) {
+//  MS_EXCEPTION_IF_NULL(origin_input);
+//  MS_EXCEPTION_IF_NULL(node);
+//  bool input_exist = false;
+//  auto &inputs = node->inputs();
+//  size_t i = 0;
+//  for (; i < inputs.size(); i++) {
+//    if (inputs[i] == origin_input) {
+//      input_exist = true;
+//      break;
+//    }
+//  }
+//  if (!input_exist) {
+//    DumpIR("input_no_exist.ir", node->func_graph());
+//    MS_LOG(EXCEPTION) << "Can't find orgin_input:" << origin_input->DebugString()
+//                      << "in the inputs of node:" << node->DebugString();
+//  }
+//  return i;
+//}
 
 FuncGraphPtr EnvGetitemTransform::operator()(const FuncGraphPtr &fg, const SymbolicKeyInstancePtr &key,
                                              const AnfNodePtr &default_node) {
@@ -331,19 +342,17 @@ AnfNodePtr EnvGetItemEliminater::operator()(const OptimizerPtr &optimizer, const
   return nullptr;
 }
 
-size_t EnvSetCount(const AnfNodePtr &first_env_set) {
-  auto cur_env_set = first_env_set;
-  size_t count = 0;
-  while (IsPrimitiveCNode(cur_env_set, prim::kPrimEnvSetItem)) {
-    cur_env_set = cur_env_set->cast<CNodePtr>()->input(1);
-    count++;
-  }
-  return count;
-}
+// size_t EnvSetCount(const AnfNodePtr &first_env_set) {
+//  auto cur_env_set = first_env_set;
+//  size_t count = 0;
+//  while (IsPrimitiveCNode(cur_env_set, prim::kPrimEnvSetItem)) {
+//    cur_env_set = cur_env_set->cast<CNodePtr>()->input(1);
+//    count++;
+//  }
+//  return count;
+//}
 
-std::pair<AnfNodePtr, AnfNodePtr> GetEnvSetByKey(const AnfNodePtr &after_node, const AnfNodePtr &first_env_set,
-                                                 const SymbolicKeyInstancePtr &key) {
-  auto env_set_after = after_node;
+AnfNodePtr GetEnvSetInList(const AnfNodePtr &first_env_set, const SymbolicKeyInstancePtr &key) {
   auto env_set = first_env_set;
   while (IsPrimitiveCNode(env_set, prim::kPrimEnvSetItem)) {
     // {prim::kPrimEnvSetItem, env, symbolickey, value}
@@ -354,64 +363,154 @@ std::pair<AnfNodePtr, AnfNodePtr> GetEnvSetByKey(const AnfNodePtr &after_node, c
     if (!IsValueNode<SymbolicKeyInstance>(inputs[2])) {
       MS_LOG(EXCEPTION) << "Input 2 is not a SymbolicKeyInstance,node:" << env_set->DebugString();
     }
-    auto value = inputs[3];
     auto key2 = GetValueNode<SymbolicKeyInstancePtr>(inputs[2]);
     if (*key2 == *key) {
-      return {env_set, env_set_after};
+      return env_set;
     }
     // if can't match the key, check input[1]
-    env_set_after = env_set;
     env_set = inputs[1];
   }
-  MS_LOG(EXCEPTION) << "Can't find matched env_set of after_node:" << after_node->DebugString()
-                    << "first_env_set:" << first_env_set->DebugString();
+  return nullptr;
 }
 
-int64_t SetGraphOutput(const CNodePtr &after_node, const AnfNodePtr &env_set, const SymbolicKeyInstancePtr &key) {
-  if (!IsPrimitiveCNode(after_node, prim::kPrimMakeTuple)) {
-    MS_LOG(EXCEPTION) << "Current process can only handle the situation that after is make_tuple,but after is :"
-                      << after_node->DebugString();
+// int64_t SetGraphOutput(const CNodePtr &after_node, const AnfNodePtr &env_set, const SymbolicKeyInstancePtr &key) {
+//  if (!IsPrimitiveCNode(after_node, prim::kPrimMakeTuple)) {
+//    MS_LOG(EXCEPTION) << "Current process can only handle the situation that after is make_tuple,but after is :"
+//                      << after_node->DebugString();
+//  }
+//  if (!IsPrimitiveCNode(env_set, prim::kPrimEnvSetItem)) {
+//    MS_LOG(EXCEPTION) << "Expect env_setitem,but node is:" << env_set->DebugString();
+//  }
+//  auto env_set_count = EnvSetCount(env_set);
+//  if (env_set_count == 1) {
+//    // don't change anything of env_getitem
+//    auto env_value = env_set->cast<CNodePtr>()->input(3);
+//    after_node->set_input(1, env_value);
+//    return 0;
+//  }
+//  auto to_repace_env_set = GetEnvSetByKey(after_node, env_set, key);
+//  // pull out matched env_set as the new input of make_tuple
+//  auto make_tuple_inputs = after_node->inputs();
+//  auto env_set_cnode = to_repace_env_set.first->cast<CNodePtr>();
+//  MS_EXCEPTION_IF_NULL(env_set_cnode);
+//  make_tuple_inputs.push_back(env_set_cnode->input(3));
+//  after_node->set_inputs(make_tuple_inputs);
+//  // delete the matched env_set
+//  auto env_set_cnode_after = to_repace_env_set.second->cast<CNodePtr>();
+//  MS_EXCEPTION_IF_NULL(env_set_cnode_after);
+//  size_t env_trans_input_idx = 1;
+//  env_set_cnode_after->set_input(env_trans_input_idx, env_set_cnode);
+//  return make_tuple_inputs.size() - 1;
+//}
+
+// int64_t EnvGetItemMoveForward::MoveForward(const std::pair<AnfNodePtr, AnfNodePtr> &real_node_pair,
+//                                           const SymbolicKeyInstancePtr &key, const AnfNodePtr &default_node) {
+//  auto hash_key = std::make_pair(key, default_node);
+//  std::ostringstream ss("env", std::ostringstream::app);
+//  if (key->node() != nullptr) {
+//    ss << key->node()->ToString();
+//  }
+//  auto after_node = real_node_pair.second->cast<CNodePtr>();
+//  MS_EXCEPTION_IF_NULL(after_node);
+//  auto env = real_node_pair.first->cast<CNodePtr>();
+//  MS_EXCEPTION_IF_NULL(env);
+//  if (after_node->func_graph() == env->func_graph()) {
+//    return -1;
+//  }
+//  return SetGraphOutput(after_node, env, key);
+//}
+
+int64_t GetEnvSetInGraphOutput(const AnfNodePtr &env_set, const SymbolicKeyInstancePtr &key) {
+  const auto &fg = env_set->func_graph();
+  const auto &output = fg->output();
+  if (!IsPrimitiveCNode(output, prim::kPrimMakeTuple)) {
+    MS_LOG(EXCEPTION) << "the func graph of env_set:" << env_set->DebugString() << " output is not make_tuple,but is "
+                      << output->DebugString();
   }
+  const auto &make_tuple = output->cast<CNodePtr>();
+  auto &make_tuple_inputs = make_tuple->inputs();
+  for (size_t i = 1; i < make_tuple_inputs.size(); i++) {
+    if (!IsPrimitiveCNode(make_tuple_inputs[i], prim::kPrimEnvSetItem)) {
+      continue;
+    }
+    const auto &env_set_i = make_tuple_inputs[i]->cast<CNodePtr>();
+    if (*GetValueNode<SymbolicKeyInstancePtr>(env_set_i->input(2)) == *key) {
+      return i - 1;
+    }
+  }
+  return -1;
+}
+
+int64_t PushBackEnvSetToGraphOutput(const AnfNodePtr &env_set, const FuncGraphPtr &fg,
+                                    const FuncGraphManagerPtr &manager) {
+  const auto &output = fg->output();
+  auto make_tuple = output->cast<CNodePtr>();
+  auto new_inputs = make_tuple->inputs();
+  new_inputs.push_back(env_set);
+  manager->Replace(make_tuple, fg->NewCNode(new_inputs));
+  auto input_idx = new_inputs.size() - 1;
+  // make tuple output index is input index - 1
+  auto output_idx = input_idx - 1;
+  return output_idx;
+}
+
+int64_t AddEnvSet(const AnfNodePtr &env_set, const SymbolicKeyInstancePtr &key, const AnfNodePtr &default_v) {
+  const auto &fg = env_set->func_graph();
+  const auto &manager = fg->manager();
+  std::vector<AnfNodePtr> new_env_set_inputs = {NewValueNode(prim::kPrimEnvSetItem), NewValueNode(newenv),
+                                                NewValueNode(key), default_v};
+  auto new_env_set = fg->NewCNode(new_env_set_inputs);
+  return PushBackEnvSetToGraphOutput(new_env_set, fg, manager);
+}
+
+int64_t MoveEnvSet(const AnfNodePtr &env_set) {
+  const auto &fg = env_set->func_graph();
+  const auto &manager = fg->manager();
+  const auto &output = fg->output();
+  // delete the env_set in list
+  manager->Replace(env_set, env_set->cast<CNodePtr>()->input(1));
+  // add the env_set to the inputs of make_tuple
+  env_set->cast<CNodePtr>()->set_input(1, NewValueNode(newenv));
+  return PushBackEnvSetToGraphOutput(env_set, fg, manager);
+}
+
+int64_t MoveEnvSetToMakeTupleInput(const AnfNodePtr &env_set, const SymbolicKeyInstancePtr &key,
+                                   const AnfNodePtr &default_v) {
   if (!IsPrimitiveCNode(env_set, prim::kPrimEnvSetItem)) {
-    MS_LOG(EXCEPTION) << "Expect env_setitem,but node is:" << env_set->DebugString();
-  }
-  auto env_set_count = EnvSetCount(env_set);
-  if (env_set_count == 1) {
-    // don't change anything of env_getitem
-    auto env_value = env_set->cast<CNodePtr>()->input(3);
-    after_node->set_input(1, env_value);
+    // env_get item input1 maybe a EnvInstance, which is a value node
     return -1;
   }
-  auto to_repace_env_set = GetEnvSetByKey(after_node, env_set, key);
-  // pull out matched env_set as the new input of make_tuple
-  auto make_tuple_inputs = after_node->inputs();
-  auto env_set_cnode = to_repace_env_set.first->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(env_set_cnode);
-  make_tuple_inputs.push_back(env_set_cnode->input(3));
-  after_node->set_inputs(make_tuple_inputs);
-  // delete the matched env_set
-  auto env_set_cnode_after = to_repace_env_set.second->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(env_set_cnode_after);
-  size_t env_trans_input_idx = 1;
-  env_set_cnode_after->set_input(env_trans_input_idx, env_set_cnode);
-  return make_tuple_inputs.size() - 1;
+  auto env_set_cnode = env_set->cast<CNodePtr>();
+  auto env_set_key = GetValueNode<SymbolicKeyInstancePtr>(env_set_cnode->input(2));
+  // if can get env_set directly in same graph or not same graph, no need move the env_set to the input of make_tuple.
+  if (*env_set_key == *key) {
+    return -1;
+  }
+  // if env_set find in make_tuple of grah output.
+  auto matched_env_idx = GetEnvSetInGraphOutput(env_set, key);
+  if (matched_env_idx != -1) {
+    return matched_env_idx;
+  }
+  // if env_set key can find in env_set lists,move the env_set to the input of make_tuple.
+  auto matched_env_set_in_list = GetEnvSetInList(env_set, key);
+  if (matched_env_set_in_list != nullptr) {
+    return MoveEnvSet(env_set);
+  }
+  MS_LOG(DEBUG) << "Can't find matched env_set, first_env_set:" << env_set->DebugString() << ",key:" << key->ToString();
+  // replace env_getitem with default node.
+  return AddEnvSet(env_set, key, default_v);
 }
 
-int64_t EnvGetItemMoveForward::MoveForward(const std::pair<AnfNodePtr, AnfNodePtr> &real_node_pair,
-                                           const SymbolicKeyInstancePtr &key, const AnfNodePtr &default_node) {
-  auto hash_key = std::make_pair(key, default_node);
-  std::ostringstream ss("env", std::ostringstream::app);
-  if (key->node() != nullptr) {
-    ss << key->node()->ToString();
-  }
-  auto after_node = real_node_pair.second->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(after_node);
-  auto env = real_node_pair.first->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(env);
-  if (after_node->func_graph() == env->func_graph()) {
-    return -1;
-  }
-  return SetGraphOutput(after_node, env, key);
+AnfNodePtr ChangeTupleGetItemIndex(const AnfNodePtr &node, int64_t index) {
+  const auto &tuple_getitem = node->cast<CNodePtr>();
+  auto tuple_getitem_inputs = tuple_getitem->inputs();
+  tuple_getitem_inputs[2] = NewValueNode(MakeValue<int64_t>(index));
+  // repalce the old tuple getitem.
+  const auto &fg = tuple_getitem->func_graph();
+  const auto &manager = fg->manager();
+  auto new_tuple_getitem = fg->NewCNode(tuple_getitem_inputs);
+  manager->Replace(tuple_getitem, new_tuple_getitem);
+  return new_tuple_getitem;
 }
 
 AnfNodePtr EnvGetItemMoveForward::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
@@ -421,29 +520,48 @@ AnfNodePtr EnvGetItemMoveForward::operator()(const OptimizerPtr &, const AnfNode
     return nullptr;
   }
   auto env_getitem = node->cast<CNodePtr>();
-  // if env_getitem's input has already been real node, return.
   std::vector<CNodePtr> path;
-
-  auto real_node_pairs = internal::GetRealNode(env_getitem->input(1), env_getitem, &path);
+  MS_LOG(INFO) << "env_get_item:" << env_getitem->DebugString();
+  auto env_sets = internal::GetRealNode(env_getitem->input(1), nullptr, &path);
   // if path is not empty, it remarkes there is a J in path, so can't move forward the env_getitem.
   if (!path.empty()) {
     return nullptr;
   }
-  // if can't find matched
-  if (real_node_pairs.size() == 1 && real_node_pairs.back().second == env_getitem) {
-    return nullptr;
+  if (env_sets.empty()) {
+    MS_LOG(EXCEPTION) << "Env sets empty.";
   }
-  MS_LOG(INFO) << "env_get_item:" << env_getitem->DebugString();
   // {prim::kPrimEnvGetItem, {...}, C, Y}
   auto key = GetValueNode<SymbolicKeyInstancePtr>(env_getitem->input(2));
   auto default_v = env_getitem->input(3);
-  for (auto &real_node_pair : real_node_pairs) {
-    MS_LOG_INFO << "env_set:" << real_node_pair.first << "," << real_node_pair.first->DebugString();
-    MS_LOG_INFO << "env_get:" << real_node_pair.second << "," << real_node_pair.second->DebugString();
-    auto tuple_out_idx = MoveForward(real_node_pair, key, default_v);
-    if (tuple_out_idx == -1) {
+  std::vector<std::pair<AnfNodePtr, int64_t>> tuple_getitem_expect_index;
+  for (auto &pair : env_sets) {
+    auto &env_set = pair.first;
+    auto &first_tuple_getitem = pair.second;
+    MS_LOG_INFO << "env_set:" << env_set->DebugString();
+    auto env_set_out_idx = MoveEnvSetToMakeTupleInput(env_set, key, default_v);
+    tuple_getitem_expect_index.push_back({first_tuple_getitem, env_set_out_idx});
+  }
+  // change the index of tuple get item
+  for (auto &pair : tuple_getitem_expect_index) {
+    // env_get and env_set in one graph, tuple_getitem maybe null.
+    if (pair.first == nullptr) {
       continue;
     }
+    // if env_set have been moved before, and matched the index with tuple getitem.
+    if (pair.second == -1) {
+      continue;
+    }
+    auto it = tuple_getitem_cache_.find(pair.first);
+    if (it != tuple_getitem_cache_.end()) {
+      if (it->second == pair.second) {
+        continue;
+      }
+      MS_LOG(EXCEPTION) << "Tuple getitem" << pair.first->DebugString()
+                        << " has beed set before and try to set a different index."
+                        << "Old index:" << it->second << ",new index:" << pair.second;
+    }
+    const auto & new_tuple_getitem = ChangeTupleGetItemIndex(pair.first, pair.second);
+    tuple_getitem_cache_[new_tuple_getitem] = pair.second;
   }
   return nullptr;
 }
@@ -495,7 +613,7 @@ AnfNodePtr IncorporateEnvGetitemSwitch::operator()(const OptimizerPtr &, const A
       return false;
     }
     std::vector<CNodePtr> path;
-    return IsPrimitiveCNode(internal::GetRealNode(cnode->input(0), cnode, &path)[0].first, prim::kPrimSwitch);
+    return IsPrimitiveCNode(cnode, prim::kPrimSwitch);
   };
   AnfVisitor::Match(prim::kPrimEnvGetItem, {IsSwNode, IsValueNode<SymbolicKeyInstance>, IsNode})(node);
   if (!is_match_ || node->func_graph() == nullptr) {
@@ -515,12 +633,8 @@ AnfNodePtr IncorporateEnvGetitemSwitch::operator()(const OptimizerPtr &, const A
   if (!is_match_) {
     return nullptr;
   }
-
   // {prim::kPrimSwitch, X, G1, G2}
-  std::vector<CNodePtr> path;
-  auto real_node_pair = internal::GetRealNode(cnode->input(0), cnode, &path);
-  // auto sw = inputs[0]->cast<CNodePtr>();
-  auto sw = real_node_pair[0].first->cast<CNodePtr>();
+  auto sw = inputs[0]->cast<CNodePtr>();
   auto x = sw->input(1);
   auto g1 = GetValueNode<FuncGraphPtr>(sw->input(2));
   auto g2 = GetValueNode<FuncGraphPtr>(sw->input(3));

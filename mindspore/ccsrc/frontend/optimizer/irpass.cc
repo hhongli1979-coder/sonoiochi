@@ -94,18 +94,19 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
   env_get_item_eliminate_ =
     MakeSubstitution(std::make_shared<EnvGetItemEliminater>(), "env_get_item_eliminate", prim::kPrimEnvGetItem);
   new_env_get_item_ = MakeSubstitution(std::make_shared<NewEnvGetItem>(), "new_env_get_item", prim::kPrimEnvGetItem);
-  incorporate_env_getitem_bypass_recursive_ =
-    MakeSubstitution(std::make_shared<IncorporateEnvGetitem>(true), "incorporate_env_get_item1", prim::kPrimEnvGetItem);
-  incorporate_env_getitem_switch_ = MakeSubstitution(std::make_shared<IncorporateEnvGetitemSwitch>(),
-                                                     "incorporate_env_getitem_switch2", prim::kPrimEnvGetItem);
-  incorporate_env_getitem_ =
-    MakeSubstitution(std::make_shared<IncorporateEnvGetitem>(), "incorporate_env_get_item3", prim::kPrimEnvGetItem);
 //  incorporate_env_getitem_bypass_recursive_ =
-//    MakeSubstitution(std::make_shared<EnvGetItemMoveForward>(), "env_get_item_move_forward1", prim::kPrimEnvGetItem);
-//  incorporate_env_getitem_switch_ =
-//    MakeSubstitution(std::make_shared<EnvGetItemMoveForward>(), "env_get_item_move_forward2", prim::kPrimEnvGetItem);
+//    MakeSubstitution(std::make_shared<IncorporateEnvGetitem>(true), "incorporate_env_get_item1", prim::kPrimEnvGetItem);
+//  incorporate_env_getitem_switch_ = MakeSubstitution(std::make_shared<IncorporateEnvGetitemSwitch>(),
+//                                                     "incorporate_env_getitem_switch2", prim::kPrimEnvGetItem);
 //  incorporate_env_getitem_ =
-//    MakeSubstitution(std::make_shared<EnvGetItemMoveForward>(), "env_get_item_move_forward3", prim::kPrimEnvGetItem);
+//    MakeSubstitution(std::make_shared<IncorporateEnvGetitem>(), "incorporate_env_get_item3", prim::kPrimEnvGetItem);
+//  ======
+  incorporate_env_getitem_bypass_recursive_ =
+    MakeSubstitution(std::make_shared<EnvGetItemMoveForward>(), "env_get_item_move_forward1", prim::kPrimEnvGetItem);
+  incorporate_env_getitem_switch_ =
+    MakeSubstitution(std::make_shared<EnvGetItemMoveForward>(), "env_get_item_move_forward2", prim::kPrimEnvGetItem);
+  incorporate_env_getitem_ =
+    MakeSubstitution(std::make_shared<EnvGetItemMoveForward>(), "env_get_item_move_forward3", prim::kPrimEnvGetItem);
 
   incorporate_env_getitem_switch_layer_ =
     MakeSubstitution(std::make_shared<IncorporateEnvGetitemSwitchLayer>(), "incorporate_env_getitem_switch_layer",

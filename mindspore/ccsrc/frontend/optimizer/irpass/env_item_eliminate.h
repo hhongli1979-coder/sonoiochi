@@ -28,22 +28,22 @@
 
 namespace mindspore::opt::irpass {
 namespace internal {
-std::vector<std::pair<AnfNodePtr, AnfNodePtr>> GetRealNode(const AnfNodePtr &node, const AnfNodePtr &prev_node,
+std::vector<std::pair<AnfNodePtr, AnfNodePtr>> GetRealNode(const AnfNodePtr &node, AnfNodePtr first_tuple_getitem,
                                                            std::vector<CNodePtr> *path);
-size_t GetInputIndex(const AnfNodePtr &origin_input, const CNodePtr &node);
+// size_t GetInputIndex(const AnfNodePtr &origin_input, const CNodePtr &node);
 
-class EnvGetitemMoveForwardTransform {
- public:
-  EnvGetitemMoveForwardTransform() : cache_() {}
-  ~EnvGetitemMoveForwardTransform() = default;
-  void operator()(const std::pair<AnfNodePtr, AnfNodePtr> &real_node_pair, const SymbolicKeyInstancePtr &key,
-                  const AnfNodePtr &default_node);
-
- private:
-  std::unordered_map<FuncGraphPtr,
-                     std::unordered_map<std::pair<SymbolicKeyInstancePtr, AnfNodePtr>, FuncGraphPtr, PairHasher>>
-    cache_;
-};
+// class EnvGetitemMoveForwardTransform {
+// public:
+//  EnvGetitemMoveForwardTransform() : cache_() {}
+//  ~EnvGetitemMoveForwardTransform() = default;
+//  void operator()(const std::pair<AnfNodePtr, AnfNodePtr> &real_node_pair, const SymbolicKeyInstancePtr &key,
+//                  const AnfNodePtr &default_node);
+//
+// private:
+//  std::unordered_map<FuncGraphPtr,
+//                     std::unordered_map<std::pair<SymbolicKeyInstancePtr, AnfNodePtr>, FuncGraphPtr, PairHasher>>
+//    cache_;
+//};
 
 class EnvGetitemTransform {
  public:
@@ -132,9 +132,11 @@ class EnvGetItemMoveForward : public AnfVisitor {
   void Visit(const AnfNodePtr &) override { is_match_ = true; }
 
  private:
-  static int64_t MoveForward(const std::pair<AnfNodePtr, AnfNodePtr> &real_node_pair, const SymbolicKeyInstancePtr &key,
-                             const AnfNodePtr &default_node);
+  //  static int64_t MoveForward(const std::pair<AnfNodePtr, AnfNodePtr> &real_node_pair, const SymbolicKeyInstancePtr
+  //  &key,
+  //                             const AnfNodePtr &default_node);
   bool is_match_{false};
+  std::unordered_map<AnfNodePtr, int64_t> tuple_getitem_cache_;
 };
 
 // {prim::kPrimEnvGetItem, {G, Xs}, C, Y}

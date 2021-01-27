@@ -126,15 +126,13 @@ TEST_F(TestEnvEliminator, test_elim_env) {
   switch_func_graph->set_output(tuple_item2);
   std::vector<CNodePtr> path;
   std::cout << "Graph construct finish" << std::endl;
-  DumpIR("test_elim_env.ir", switch_func_graph);
-  auto real_node_pairs = opt::irpass::internal::GetRealNode(tuple_item2, switch_func_graph->get_return(), &path);
+  //  DumpIR("test_elim_env.ir", switch_func_graph);
+  auto real_node_pairs = opt::irpass::internal::GetRealNode(tuple_item2, nullptr, &path);
   // expect ret is {{parameter, make_tuple}x2}
   EXPECT_TRUE(real_node_pairs.size() == 2);
   for (auto param : real_node_pairs) {
-    auto input_index = opt::irpass::internal::GetInputIndex(param.first, param.second->cast<CNodePtr>());
-    EXPECT_TRUE(input_index == 2);
     EXPECT_TRUE(param.first->isa<Parameter>());
-    EXPECT_TRUE(IsPrimitiveCNode(param.second, prim::kPrimMakeTuple));
+    EXPECT_TRUE(param.second == tuple_item2);
   }
 }
 }  // namespace opt
