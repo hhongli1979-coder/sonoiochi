@@ -71,6 +71,17 @@ int GetSideEffectPropagate(const ClassTypePtr &class_type) {
   return 0;
 }
 
+// Gets 'side_effect_propagate' attribute value from a primitive.
+int GetSideEffectPropagate(const PrimitivePtr &prim) {
+  if (prim) {
+    auto attr = prim->GetAttr(GRAPH_FLAG_SIDE_EFFECT_PROPAGATE);
+    if (attr && attr->isa<Int64Imm>()) {
+      return static_cast<int>(attr->cast<Int64ImmPtr>()->value());
+    }
+  }
+  return 0;
+}
+
 // Return true if the node has Ref abstract.
 bool HasAbstractRef(const AnfNodePtr &node) {
   if (node == nullptr) {
@@ -105,8 +116,7 @@ bool HasRefInput(const CNodePtr &cnode) {
 // Return true if we don't need Load for the given primitive.
 // i.e. keep Ref as Ref for some primitives.
 bool IsKeepRef(const PrimitivePtr &prim) {
-  return IsPrimitiveEquals(prim, prim::kPrimDepend) || IsPrimitiveEquals(prim, prim::kPrimIdentity) ||
-         IsPrimitiveEquals(prim, prim::kPrimRefToEmbed);
+  return (GetSideEffectPropagate(prim) != 0) || IsPrimitiveEquals(prim, prim::kPrimRefToEmbed);
 }
 
 // Gets primitive if the node is a primitive value node.
@@ -164,17 +174,6 @@ ParameterPtr GetFuncParameter(const CNodePtr &cnode) {
     return dyn_cast<Parameter>(cnode->input(0));
   }
   return nullptr;
-}
-
-// Gets 'side_effect_propagate' attribute value from a primitive.
-int GetSideEffectPropagate(const PrimitivePtr &prim) {
-  if (prim) {
-    auto attr = prim->GetAttr(GRAPH_FLAG_SIDE_EFFECT_PROPAGATE);
-    if (attr && attr->isa<Int64Imm>()) {
-      return static_cast<int>(attr->cast<Int64ImmPtr>()->value());
-    }
-  }
-  return 0;
 }
 
 // --------------------------------------------------------------------
@@ -767,6 +766,8 @@ class SideEffectFinder {
       if (!info.memory && !IsKeepRef(prim)) {
         // For primitive calls, if no memory effects but
         // Ref parameter used, we will insert 'load' before them.
+        // Except for primitives like J(f) or Partial(f, x) which propagate side effect,
+        // load is inserted inside the func_graph f.
         info.load = HasRefInput(cnode);
       }
       return info;
@@ -1104,9 +1105,7 @@ class AutoMonadConverter {
 
   void HandleLoad(const CNodePtr &cnode, bool update_state) {
     auto value = GetValueNode(cnode->input(0));
-    // For primitives like J(f) or Partial(f, x) which propagate side effect, load is used inside
-    // the func_graph f.
-    if (value && value->isa<Primitive>() && !GetSideEffectPropagate(value->cast<PrimitivePtr>())) {
+    if (value && value->isa<Primitive>()) {
       // For primitive calls that use Ref as input, insert Loads before them.
       InsertLoads(cnode, update_state);
     } else {
