@@ -42,6 +42,8 @@ struct InputTensorInfo {
   std::set<KernelWithIndex> input_kernel;
 };
 
+using AscendBucket = device::ascend::AscendBucket;
+
 class AscendSession : public SessionBasic {
  public:
   AscendSession() { final_graph_id_ = kInvalidGraphId; }
@@ -123,9 +125,11 @@ class AscendSession : public SessionBasic {
   void UpdateRefOutputMap(const NotNull<KernelGraphPtr> graph, NotNull<std::set<KernelGraphPtr> *> memo) const;
   void AddGradAddrToBucket(const GraphId &graph_id, const CNodePtr &node, const std::vector<tensor::TensorPtr> &grad_tensor);
   void InitAllBucket(const GraphId &graph_id);
-  void RecordEvent(const GraphId &graph_id, const CNodePtr &node);
+  void RecordEvent(const CNodePtr &node, const std::shared_ptr<AscendBucket> &bucket);
 
-  std::map<std::pair<uint32_t, uint32_t>, std::shared_ptr<device::ascend::AscendBucket>> bucket_map_;
+  // std::map<std::pair<uint32_t, uint32_t>, std::shared_ptr<device::ascend::AscendBucket>> bucket_map_;
+  std::map<uint32_t, std::vector<std::shared_ptr<AscendBucket>>> bucket_map_;
+  std::map<uint32_t, uint32_t> free_bucket_id_map_;
   // key is final_graph_id,value is child graph execute order of final graph
   std::unordered_map<GraphId, std::vector<GraphId>> graph_execute_orders_;
   // key is final_graph_id,value is the graph types of child graphs

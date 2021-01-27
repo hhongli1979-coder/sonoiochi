@@ -351,7 +351,8 @@ void HandleOpInputs(const std::set<KernelWithIndex> &input_kernel, std::map<Kern
 void HandleOpOutputs(const AnfNodePtr &kernel, const VectorRef &op_outputs,
                      const std::map<KernelWithIndex, std::vector<std::vector<size_t>>> &output_indexes,
                      const std::map<KernelWithIndex, size_t> &ref_count,
-                     std::map<KernelWithIndex, tensor::TensorPtr> *op_output_map, VectorRef *outputs, std::vector<TensorPtr> *runop_output_tensors) {
+                     std::map<KernelWithIndex, tensor::TensorPtr> *op_output_map, VectorRef *outputs,
+                     std::vector<TensorPtr> *runop_output_tensors) {
   auto output_tensors = TransformVectorRefToMultiTensor(op_outputs);
   if (output_tensors.size() != op_outputs.size()) {
     MS_LOG(EXCEPTION) << "Op output contains tuple, node = " << kernel->DebugString();
@@ -494,39 +495,25 @@ GraphId AscendSession::CompileGraphImpl(const AnfNodePtrList &lst, const AnfNode
   // Create bucket for every split allreduce ops
   auto split_indexs = GetAllReduceSplitIndex();
 
-  // Add fusion attr to node
-  uint32_t index = 0;
   uint32_t old_size = 0;
-  auto node_with_index_list = AnfAlgo::GetAllRealOutputWithIndex(graph->output());
-  auto node_size = node_with_index_list.size();
-  for (size_t i = 0; i < node_size; ++i) {
-    auto &output_node = node_with_index_list[i].first;
-    MS_EXCEPTION_IF_NULL(output_node);
-    if (index < split_indexs.size()) {
-      AnfAlgo::SetNodeAttr(kAttrBucketId, MakeValue(index), output_node);
-      // set output addr Index of the grad node
-      AnfAlgo::SetNodeAttr(kAttrGradOutputIndex, MakeValue(node_with_index_list[i].second), output_node);
-      MS_LOG(INFO) << "Set bucket id:" << index << " to node:" << output_node->fullname_with_scope();
-      if (i >= split_indexs[index]) {
-        // bucket is full, create new bucket
-        uint32_t bucket_size = i + 1 - old_size;
-        uint32_t bucket_id = index;
-        auto bucket = std::make_shared<device::ascend::AscendBucket>(index, bucket_size);
-        MS_LOG(INFO) << "new bucket, bucket id:" << bucket_id << " bucket size:" << bucket_size;
-        auto ret = bucket_map_.try_emplace({graph_id, bucket_id}, bucket);
-        if (!ret.second) {
-          MS_LOG(EXCEPTION) << "Duplicate bucket key";
-        }
-
-        old_size = bucket_size;
-        ++index;
-        // Set attr to the node which need to insert event
-        AnfAlgo::SetNodeAttr(kAttrNeedRecordEvent, MakeValue(true), output_node);
-        MS_LOG(INFO) << "Set kAttrNeedRecordEvent to node:" << output_node->fullname_with_scope();
-      }
-    } else {
-      MS_LOG(EXCEPTION) << "index output range of split_indexs";
-    }
+  uint32_t bucket_id = 0;
+  std::vector<std::shared_ptr<AscendBucket>> bucket_list;
+  for (auto index : split_indexs) {
+    uint32_t bucket_size = index - old_size + 1;
+    old_size = bucket_size;
+    auto bucket = std::make_shared<device::ascend::AscendBucket>(bucket_id, bucket_size);
+    bucket_list.emplace_back(bucket);
+    MS_LOG(INFO) << "new bucket, bucket id:" << bucket_id << " bucket size:" << bucket_size;
+    ++bucket_id;
+  }
+  auto bucket_ret = bucket_map_.try_emplace(graph_id, bucket_list);
+  if (!bucket_ret.second) {
+    MS_LOG(EXCEPTION) << "Duplicate bucket_map_ graph key:" << graph_id;
+  }
+  // set all free bucket index to 0
+  auto free_bucket_ret = free_bucket_id_map_.try_emplace(graph_id, 0);
+  if (!free_bucket_ret.second) {
+    MS_LOG(EXCEPTION) << "Duplicate free_bucket_id_map_ graph key:" << graph_id;
   }
 
   MS_LOG(INFO) << "Compile graph " << graph_id << " success";
@@ -916,6 +903,10 @@ void AscendSession::RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_inf
   auto graph = run_op_graphs_[graph_info];
   MS_EXCEPTION_IF_NULL(graph);
   MS_LOG(INFO) << "Run op " << op_run_info->op_name << " start!";
+
+  for (auto &tensor : *input_tensors) {
+    device::TensorEventManager::GetInstance().WaitEventOfTensor(tensor->id());
+  }
   // malloc mem
   RunOpMemoryAlloc(*input_tensors, graph.get());
   // Build dynamic kernel
@@ -936,74 +927,66 @@ void AscendSession::RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_inf
   MS_LOG(INFO) << "Run op " << op_run_info->op_name << " finish!";
 }
 
-void AscendSession::AddGradAddrToBucket(const GraphId &graph_id, const CNodePtr &node, const std::vector<tensor::TensorPtr> &grad_tensor) {
-  if (!AnfAlgo::HasNodeAttr(kAttrBucketId, node)) {
-    return;
-  }
-  auto bucket_id = AnfAlgo::GetNodeAttr<uint32_t>(node, kAttrBucketId);
-  auto iter = bucket_map_.find({graph_id, bucket_id});
+void AscendSession::AddGradAddrToBucket(const GraphId &graph_id, const CNodePtr &node,
+                                        const std::vector<tensor::TensorPtr> &grad_tensor) {
+  auto iter = bucket_map_.find(graph_id);
   if (iter == bucket_map_.end()) {
-    MS_LOG(EXCEPTION) << "unknown bucket id:" << bucket_id;
+    MS_LOG(EXCEPTION) << "unknown graph id:" << graph_id;
   }
-  if (grad_tensor.size() > 1) {
-    MS_LOG(INFO) << "grad tensor size:" << grad_tensor.size() << " node:" << node->fullname_with_scope();
+  auto &bucket_list = iter->second;
+  auto free_bucket_iter = free_bucket_id_map_.find(graph_id);
+  if (free_bucket_iter == free_bucket_id_map_.end()) {
+    MS_LOG(EXCEPTION) << "unknown free graph id:" << graph_id;
   }
-  MS_EXCEPTION_IF_NULL(iter->second);
-  iter->second->AddGradTensor(grad_tensor);
-}
 
-std::vector<TensorPtr> CastVectorRefToTensors(VectorRef *outputs) {
-  MS_EXCEPTION_IF_NULL(outputs);
-  std::vector<TensorPtr> ret;
-  auto size = outputs->size();
-  for (size_t i = 0; i < size; ++i) {
-    auto &output = outputs[i];
-    if (utils::isa<tensor::TensorPtr>(output)) {
-      ret.emplace_back(utils::cast<tensor::TensorPtr>(output));
+
+
+  auto free_bucket_index = free_bucket_iter->second;
+  for (auto &tensor : grad_tensor) {
+    if (free_bucket_index >= bucket_list.size()) {
+      MS_LOG(EXCEPTION) << "Invalid free bucket id:" << free_bucket_iter->second
+                        << " total bucket num:" << bucket_list.size();
+    }
+    auto &free_bucket = bucket_list[free_bucket_index];
+    free_bucket->AddGradTensor(tensor);
+    if (free_bucket->full()) {
+      MS_LOG(INFO) << "bucket is full";
+      RecordEvent(node, free_bucket);
+      free_bucket->Launch();
+      free_bucket_index = ++free_bucket_iter->second;
+      MS_LOG(INFO) << "new free bucket:" << free_bucket_index;
     }
   }
-  return ret;
 }
 
 void AscendSession::InitAllBucket(const GraphId &graph_id) {
-  for (auto &iter : bucket_map_) {
-    if (iter.first.first == graph_id) {
-      MS_LOG(INFO) << "Init graph:" << graph_id << " bucket:" << iter.first.second;
-      iter.second->Release();
+  auto iter = bucket_map_.find(graph_id);
+  if (iter != bucket_map_.end()) {
+    auto bucket_list = iter->second;
+    for (auto &bucket : bucket_list) {
+      MS_LOG(INFO) << "Clear bucket:" << bucket->id();
+      bucket->Release();
     }
   }
+  auto free_iter = free_bucket_id_map_.find(graph_id);
+  free_iter->second = 0;
 }
 
-void AscendSession::RecordEvent(const GraphId &graph_id, const CNodePtr &node) {
-  if (!AnfAlgo::HasNodeAttr(kAttrNeedRecordEvent, node)) {
-    return;
+void AscendSession::RecordEvent(const CNodePtr &node,
+                                const std::shared_ptr<AscendBucket> &bucket) {
+  auto event_manager = device::TensorEventManager::GetInstance();
+  auto event = event_manager.CreateEvent();
+  auto ret = rtEventRecord(event, event_manager.compute_stream());
+  if (ret != RT_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "launch event failed, ret:" << ret;
   }
-  auto need = AnfAlgo::GetNodeAttr<bool>(node, kAttrNeedRecordEvent);
-  if (need) {
-    auto event_manager = device::TensorEventManager::GetInstance();
-    auto event = event_manager.CreateEvent();
-    auto ret = rtEventRecord(event, event_manager.compute_stream());
-    if (ret != RT_ERROR_NONE) {
-      MS_LOG(EXCEPTION) << "launch event failed, ret:" << ret;
-    }
 
-    // save event to the bucket
-    if (!AnfAlgo::HasNodeAttr(kAttrBucketId, node)) {
-      MS_LOG(EXCEPTION) << "Don't have bucket_id attr, node:" << node->fullname_with_scope();
-    }
-    auto bucket_id = AnfAlgo::GetNodeAttr<uint32_t>(node, kAttrBucketId);
-    auto iter = bucket_map_.find({graph_id, bucket_id});
-    if (iter == bucket_map_.end()) {
-      MS_LOG(EXCEPTION) << "not found in map, graph:" << graph_id << " bucket:" << bucket_id;
-    }
-    MS_EXCEPTION_IF_NULL(iter->second);
-    iter->second->set_wait_event(event);
-    iter->second->set_stream(device::TensorEventManager::GetInstance().communication_stream());
-
-    // create event for bucket to record
-    auto record_event = device::TensorEventManager::GetInstance().CreateEvent();
-    iter->second->set_record_event(record_event);
-  }
+  // save event to the bucket
+  bucket->set_wait_event(event);
+  bucket->set_stream(device::TensorEventManager::GetInstance().communication_stream());
+  // create event for bucket to record
+  auto record_event = device::TensorEventManager::GetInstance().CreateEvent();
+  bucket->set_record_event(record_event);
 }
 
 void AscendSession::RunOpsInGraphImpl(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs,
@@ -1040,8 +1023,6 @@ void AscendSession::RunOpsInGraphImpl(const GraphId &graph_id, const std::vector
     // Handle inputs and outputs of current op
     HandleOpInputs(input_tensor_info.input_kernel, &cnode_ref, &op_output_map);
     HandleOpOutputs(kernel, op_outputs, output_indexes, cnode_ref, &op_output_map, outputs, &new_output_tensors);
-    // AllReduce wait for the event
-    RecordEvent(graph_id, kernel);
     // Save grad node to Bucket
     AddGradAddrToBucket(graph_id, kernel, new_output_tensors);
   }

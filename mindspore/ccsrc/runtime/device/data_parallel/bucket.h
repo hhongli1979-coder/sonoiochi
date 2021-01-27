@@ -16,6 +16,7 @@ class Bucket {
   Bucket(uint32_t id, uint32_t bucket_size)
       : id_(id),
         bucket_size_(bucket_size),
+        full_(false),
         stream_(nullptr),
         wait_event_(nullptr),
         record_event_(nullptr),
@@ -24,9 +25,11 @@ class Bucket {
         ar_output_addr_(nullptr) {}
   ~Bucket();
 
-  // nodes need to do AllReduce
+  uint32_t id() const { return id_; }
+  bool full() { return full_; }
+  void Launch();
   void Release();
-  void AddGradTensor(const std::vector<tensor::TensorPtr> &tensors);
+  void AddGradTensor(const tensor::TensorPtr &tensor);
   void set_stream(void *stream) { stream_ = stream; }
   void set_wait_event(void *event) { wait_event_ = event; }
   void set_record_event(void *event) { record_event_ = event; }
@@ -34,6 +37,7 @@ class Bucket {
  protected:
   uint32_t id_;
   uint32_t bucket_size_;
+  bool full_;
   void *stream_;
   void *wait_event_;
   void *record_event_;

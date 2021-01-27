@@ -8,15 +8,16 @@
 #include "backend/session/anf_runtime_algorithm.h"
 #include "runtime/device/kernel_runtime_manager.h"
 #include "runtime/device/ascend/ascend_memory_pool.h"
+#include "runtime/device/data_parallel/tensor_event_manager.h"
 
 namespace mindspore::device {
 Bucket::~Bucket() { grad_tensor_list_.clear(); }
 
-void Bucket::AddGradTensor(const std::vector<tensor::TensorPtr> &tensors) {
+void Bucket::AddGradTensor(const tensor::TensorPtr &tensor) {
   if (grad_tensor_list_.size() >= bucket_size_) {
     MS_LOG(EXCEPTION) << "bucket is full";
   }
-  std::copy(tensors.begin(), tensors.end(), std::back_inserter(grad_tensor_list_));
+  grad_tensor_list_.emplace_back(tensor);
   if (grad_tensor_list_.size() > bucket_size_) {
     MS_LOG(EXCEPTION) << "too many tensor add to the bucket, bucket_size_:" << bucket_size_
                       << " total tensor size:" << grad_tensor_list_.size();
@@ -24,13 +25,26 @@ void Bucket::AddGradTensor(const std::vector<tensor::TensorPtr> &tensors) {
   MS_LOG(INFO) << "current bucket tensors size:" << grad_tensor_list_.size();
   // bucket is full, start to launch allreduce
   if (grad_tensor_list_.size() == bucket_size_) {
-    MS_LOG(INFO) << "Bucket is full, start to launch AllReduce";
-    LaunchWaitEvent();
-    AllocateAllReduceAddr();
-    CopyTensorToContiguousMemory();
-    LaunchAllReduce();
-    LaunchRecordEvent();
-    UpdateTensorAddr();
+    full_ = true;
+  }
+}
+
+void Bucket::Launch() {
+  if (grad_tensor_list_.size() != bucket_size_) {
+    MS_LOG(EXCEPTION) << "Bucket is not full, grad_tensor_list_ size:" << grad_tensor_list_.size()
+                      << " bucket_size_:" << bucket_size_;
+  }
+  MS_LOG(INFO) << "Bucket is full, start to launch AllReduce";
+  LaunchWaitEvent();
+  AllocateAllReduceAddr();
+  CopyTensorToContiguousMemory();
+  LaunchAllReduce();
+  LaunchRecordEvent();
+  UpdateTensorAddr();
+  // pass event to the tensor
+  auto device_event = std::make_shared<DeviceEvent>(DeviceEvent{record_event_, false});
+  for (auto &tensor : grad_tensor_list_) {
+    TensorEventManager::GetInstance().SaveTensorToEventMsg(tensor->id(), device_event);
   }
 }
 
@@ -111,5 +125,6 @@ void Bucket::Release() {
   memcpy_output_addrs_.clear();
   tensor_type_list_.clear();
   FreeDeviceMem();
+  full_ = false;
 }
 }  // namespace mindspore::device

@@ -20,6 +20,8 @@ class TensorEventManager {
   static TensorEventManager &GetInstance();
   void Init(void *compute_stream, void *communication_stream);
   void *CreateEvent();
+  void SaveTensorToEventMsg(const std::string &tensor_id, const std::shared_ptr<DeviceEvent> &event);
+  void WaitEventOfTensor(const std::string &tensor_id);
   void *compute_stream() { return compute_stream_; }
   void *communication_stream() { return communication_stream_; }
 
