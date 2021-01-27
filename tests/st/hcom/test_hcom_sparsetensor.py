@@ -19,7 +19,7 @@ class FakeDataInitMode:
     ZerosInit = 3
 
 class FakeData:
-    def __init__(self, size=1024, batch_size=32, image_size=(3, 224, 224), num_classes=10,
+    def __init__(self, size=1024, batch_size=32, image_size=(3, 224, 224), num_class=10,
                  random_offset=0, use_parallel=False, fakedata_mode=FakeDataInitMode.RandomInit):
 
         self.size = size
@@ -133,7 +133,7 @@ class NetWithSparseGatherV2(nn.Cell):
         return x
 
     def train_mindspore_impl(self, indices, epoch, batch_size, use_parallel=True):
-        ds = FakeData(size=8, batch_size=batch_size, num_classes=8, image_size=(), use_parallel=use_parallel)
+        ds = FakeData(size=8, batch_size=batch_size, num_class=8, image_size=(), use_parallel=use_parallel)
         ds.set_image_data_type(np.int32)
         net = self
         net.set_train()
