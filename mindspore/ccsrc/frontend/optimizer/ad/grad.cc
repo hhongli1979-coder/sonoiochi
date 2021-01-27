@@ -56,7 +56,7 @@ FuncGraphPtr Grad(const FuncGraphPtr &func_graph, const pipeline::ResourceBasePt
   f->Finish();
   auto ret = f->k_graph();
   auto tape = f->tape();
-  tape->set_flag(mindspore::kBackPropEntry, true);
+  tape->set_flag(mindspore::kFuncGraphFlagBackPropEntry, true);
   if (is_top) {
     DFunctor::Clear();
   }

@@ -83,9 +83,9 @@ const char FUNC_GRAPH_FLAG_CORE[] = "core";
 const char FUNC_GRAPH_ATTR_GRAPH_KERNEL[] = "graph_kernel";
 const char FUNC_GRAPH_FLAG_SPECIALIZE_PARAMETER[] = "spec_param";
 
-extern const char kFuncGraphFlagUndetermined[];
-extern const char kBackPropEntry[];
-extern const char kBackPropAutoMonad[];
+const char kFuncGraphFlagUndetermined[] = "Undeterminate";
+const char kFuncGraphFlagBackPropEntry[] = "BackPropEntry";
+const char kFuncGraphFlagReAutoMonad[] = "ReAutoMonad";
 
 namespace abstract {
 class AbstractKeywordArg;

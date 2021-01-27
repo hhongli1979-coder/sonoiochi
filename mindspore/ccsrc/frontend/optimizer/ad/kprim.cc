@@ -69,7 +69,7 @@ FuncGraphPtr KPrim::GetBprop(const PrimitivePtr &prim) {
   }
   auto bprop_flag = GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_BACKPROP);
   if (bprop_flag) {
-    func_graph->set_flag(mindspore::kBackPropAutoMonad, true);
+    func_graph->set_flag(mindspore::kFuncGraphFlagReAutoMonad, true);
   }
 
   return func_graph;
