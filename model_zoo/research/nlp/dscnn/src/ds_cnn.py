@@ -26,11 +26,11 @@ class DepthWiseConv(nn.Cell):
     def __init__(self, in_planes, kernel_size, stride, pad_mode, pad, channel_multiplier=1, has_bias=False):
         super(DepthWiseConv, self).__init__()
         self.has_bias = has_bias
-        self.depthwise_conv = P.DepthwiseConv2dNative(channel_multiplier=channel_multiplier, kernel_size=kernel_size,
-                                                      stride=stride, pad_mode=pad_mode, pad=pad)
+        self.depthwise_conv = P.Conv2D(out_channel=in_planes*channel_multiplier, kernel_size=kernel_size,
+                                       stride=stride, pad_mode=pad_mode, pad=pad, group=in_planes)
         self.bias_add = P.BiasAdd()
 
-        weight_shape = [channel_multiplier, in_planes, kernel_size[0], kernel_size[1]]
+        weight_shape = [in_planes, channel_multiplier, kernel_size[0], kernel_size[1]]
         self.weight = Parameter(initializer('ones', weight_shape))
 
         if has_bias:
