@@ -292,3 +292,20 @@ def test_grad_fv_and_insert_gradient_of():
     # as gradient for inputs is constant zero, so it will depend on result of grad.
     grad_net = grad_by_list(net, ParameterTuple(net.trainable_params()))
     print(grad_net(input_data))
+
+
+# should compile success as cnode with Partial primitive will not bind an additional U monad.
+def test_partial_parameter():
+    z = Parameter(Tensor(np.array([True], np.bool_)), name='z')
+
+    class PartialNet(nn.Cell):
+        def __init__(self, input_z):
+            super().__init__()
+            self.input = input_z
+
+        def construct(self):
+            out = self.input.all(axis=())
+            return out
+
+    net = PartialNet(z)
+    print(net())
