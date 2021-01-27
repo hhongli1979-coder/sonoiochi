@@ -264,9 +264,6 @@ while getopts "r:m:d:i:e:vt:q:D" opt; do
             epoch_num=${OPTARG}
             echo "train epoch num is ${epoch_num}"
             ;;                          
-        D) use_docker=1
-           echo "use docker"
-           ;;
         ?)
             echo "unknown para"
             exit 1;;
@@ -412,27 +409,27 @@ function Print_Benchmark_Result() {
     done < ${run_benchmark_train_result_file}
     MS_PRINT_TESTCASE_END_MSG
 }
-
+result=0
 # Check benchmark_train result and return value
 if [[ ${Run_x86_status} != 0 ]];then
     echo "Run_x86 failed"
     cat ${run_x86_log_file}
-    exit 1
+    result=1
 fi
 
 if [[ ${Run_arm64_status} != 0 ]];then
     echo "Run_arm64 failed"
     cat ${run_arm64_log_file}
-    exit 1
+    result=1
 fi
 
 if [[ ${Run_arm32_status} != 0 ]];then
     echo "Run_arm32 failed"
     cat ${run_arm32_log_file}
-    exit 1
+    result=1
 fi
 
 echo "Test ended - Results:"
 Print_Benchmark_Result
 echo "Test run Time:" $DIFF
-exit 0
+exit ${result}
