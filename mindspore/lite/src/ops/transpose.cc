@@ -116,6 +116,15 @@ int Transpose::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> o
   MS_ASSERT(output != nullptr);
 
   std::vector<int> perm = GetPerm();
+  if (inputs_.size() == kDoubleNum) {
+    auto input_perm = inputs_.at(1);
+    MS_ASSERT(input_perm != nullptr);
+    if (input_perm->data_c() == nullptr) {
+      return RET_INFER_INVALID;
+    }
+    int *perm_data = reinterpret_cast<int *>(input_perm->data_c());
+    perm = std::vector<int>{perm_data, perm_data + input_perm->ElementsNum()};
+  }
   std::vector<int> nchw2nhwc_perm = {0, 2, 3, 1};
   std::vector<int> nhwc2nchw_perm = {0, 3, 1, 2};
   std::vector<int> in_shape = input->shape();
@@ -140,6 +149,13 @@ int Transpose::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> o
   out_shape.resize(perm.size());
   for (size_t i = 0; i < perm.size(); ++i) {
     out_shape.at(i) = in_shape.at(perm.at(i));
+  }
+  if (perm.empty()) {
+    auto shape_size = in_shape.size();
+    out_shape.resize(shape_size);
+    for (size_t i = 0; i < shape_size; ++i) {
+      out_shape[shape_size - i - 1] = in_shape[i];
+    }
   }
   output->set_shape(out_shape);
   return RET_OK;

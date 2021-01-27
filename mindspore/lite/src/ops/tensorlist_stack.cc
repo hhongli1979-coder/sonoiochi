@@ -133,6 +133,7 @@ int TensorListStack::InferShape(std::vector<lite::Tensor *> inputs_, std::vector
     return RET_NULL_PTR;
   }
   auto ele_shape_ptr = reinterpret_cast<int *>(ele_shape->data_c());
+  output_shape_.clear();
   for (int i = 0; i < ele_shape->ElementsNum(); ++i) {
     output_shape_.push_back(ele_shape_ptr[i]);
   }
@@ -148,7 +149,7 @@ int TensorListStack::InferShape(std::vector<lite::Tensor *> inputs_, std::vector
   }
   if (!IsFullyDefined(input0->element_shape())) {
     for (int i = 0; i < input0->ElementsNum(); ++i) {
-      auto tensor_ele = input0->GetTensorIndex(i);
+      auto tensor_ele = input0->GetTensor(i);
       MS_ASSERT(tensor_ele != nullptr);
       if (tensor_ele->data_type() != kTypeUnknown) {
         status = MergeShape(tensor_ele->shape());
@@ -164,13 +165,14 @@ int TensorListStack::InferShape(std::vector<lite::Tensor *> inputs_, std::vector
   output->set_data_type(input0->tensors_data_type());
   output_shape_.insert(output_shape_.begin(), input0->ElementsNum());
   output->set_shape(output_shape_);
+  output->set_format(input0->format());
   return RET_OK;
 }
 
 int TensorListStack::MergeShape(const std::vector<int> &shape) {
   size_t dim0 = shape.size();
   size_t dim1 = output_shape_.size();
-  if (dim1 >= unKnownRank_) {
+  if (dim1 >= unKnownRank_ || output_shape_[0] == -1) {
     output_shape_ = shape;
     return RET_OK;
   }

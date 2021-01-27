@@ -31,7 +31,7 @@ using mindspore::schema::PrimitiveType_TensorListStack;
 namespace mindspore::kernel {
 
 int TensorListStackCPUKernel::CheckParam() {
-  if (input0_->tensors_data_type() != dtype_) {
+  if (dtype_ != kTypeUnknown && input0_->tensors_data_type() != dtype_) {
     MS_LOG(ERROR) << "in_tensors_[0].tensors_data_type:[" << input0_->tensors_data_type() << "] must be equal "
                   << "param.data_type:[" << dtype_ << "]";
     return RET_ERROR;
@@ -79,6 +79,7 @@ int TensorListStackCPUKernel::MergeElementShape() {
     return RET_ERROR;
   }
   auto ele_shape_data = reinterpret_cast<int *>(in_tensors_[1]->data_c());
+  output_shape_.clear();
   for (int i = 0; i < in_tensors_[1]->ElementsNum(); ++i) {
     output_shape_.push_back(ele_shape_data[i]);
   }
@@ -94,7 +95,7 @@ int TensorListStackCPUKernel::MergeElementShape() {
   }
   if (!IsFullyDefined(input0_->element_shape())) {
     for (int i = 0; i < input0_->ElementsNum(); ++i) {  // get tensorlist every tensor
-      auto tensor_ele = input0_->GetTensorIndex(i);
+      auto tensor_ele = input0_->GetTensor(i);
       MS_ASSERT(tensor_ele != nullptr);
       if (tensor_ele->data_type() != kTypeUnknown) {
         status = MergeSubShape(tensor_ele->shape());
@@ -112,6 +113,16 @@ int TensorListStackCPUKernel::MergeElementShape() {
 int TensorListStackCPUKernel::MergeSubShape(const std::vector<int> &shape) {
   size_t dim0 = shape.size();
   size_t dim1 = output_shape_.size();
+  // unknown shape use input element shape
+  if (dim1 != 0 && output_shape_[0] == -1) {
+    if (dim0 == 0) {
+      output_shape_.clear();
+      output_shape_.emplace_back(1);
+    } else {
+      output_shape_ = shape;
+    }
+    return RET_OK;
+  }
   if (dim1 != dim0) {
     MS_LOG(ERROR) << "shape.size():" << dim1 << " must be equal output_shape_.size():" << dim0;
     return RET_ERROR;
@@ -150,7 +161,7 @@ int TensorListStackCPUKernel::Run() {
   }
   auto out_ptr = reinterpret_cast<float *>(output0_->MutableData());
   for (int i = 0; i < num_element_; ++i) {
-    auto in_ptr = input0_->GetTensorIndex(i);
+    auto in_ptr = input0_->GetTensor(i);
     MS_ASSERT(in_ptr != nullptr);
     if (in_ptr->data_type() != kTypeUnknown) {
       int in_size = in_ptr->ElementsNum();

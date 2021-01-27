@@ -140,7 +140,7 @@ int TensorListSetItem::InferShape(std::vector<lite::Tensor *> inputs_, std::vect
   } else {
     output0->set_shape(input0->shape());
     for (int i = 0; i < input0->ElementsNum(); ++i) {
-      auto src_ptr = input0->GetTensorIndex(i);
+      auto src_ptr = input0->GetTensor(i);
       if (src_ptr == nullptr) {
         MS_LOG(ERROR) << "input0->tensors_[" << i << "] is nullptr!";
         return RET_ERROR;
@@ -152,7 +152,9 @@ int TensorListSetItem::InferShape(std::vector<lite::Tensor *> inputs_, std::vect
       }
     }
   }
-
+  if (input0->tensors_data_type() == kTypeUnknown) {
+    input0->set_tensors_data_type(value_tensor->data_type());
+  }
   out_shape[index] = value_tensor->shape();
   output0->MallocTensorListData(input0->tensors_data_type(), out_shape);
   return RET_OK;

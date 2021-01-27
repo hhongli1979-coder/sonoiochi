@@ -27,7 +27,6 @@
 
 namespace mindspore {
 namespace lite {
-
 STATUS SubgraphNodePass::GetSubgraphAllTensorIndices(const std::unique_ptr<SubGraphT> &subgraph,
                                                      schema::MetaGraphT *graph, std::set<uint32_t> *tensors_indices) {
   for (auto &node_idx : subgraph->nodeIndices) {
@@ -52,15 +51,17 @@ STATUS SubgraphNodePass::GetSubgraphAllTensorIndices(const std::unique_ptr<SubGr
 bool SubgraphNodePass::IsNodeInputInSubgraph(const std::set<uint32_t> &tensors_indices,
                                              const std::unique_ptr<CNodeT> &node,
                                              const std::unique_ptr<SubGraphT> &subgraph) {
-  return std::any_of(node->inputIndex.begin(), node->inputIndex.end(),
-                     [&tensors_indices, &subgraph](uint32_t idx) { return tensors_indices.count(idx) > 0; });
+  return std::any_of(node->inputIndex.begin(), node->inputIndex.end(), [&tensors_indices, &subgraph](uint32_t idx) {
+    return (tensors_indices.count(idx) > 0) || IsContain(subgraph->inputIndices, idx);
+  });
 }
 
 bool SubgraphNodePass::IsNodeOutputInSubgraph(const std::set<uint32_t> &tensors_indices,
                                               const std::unique_ptr<CNodeT> &node,
                                               const std::unique_ptr<SubGraphT> &subgraph) {
-  return std::any_of(node->outputIndex.begin(), node->outputIndex.end(),
-                     [&tensors_indices, &subgraph](uint32_t idx) { return tensors_indices.count(idx) > 0; });
+  return std::any_of(node->outputIndex.begin(), node->outputIndex.end(), [&tensors_indices, &subgraph](uint32_t idx) {
+    return (tensors_indices.count(idx) > 0) || IsContain(subgraph->outputIndices, idx);
+  });
 }
 
 void SubgraphNodePass::DecreaseSubgraphNodeIndices(const size_t &node_idx, schema::MetaGraphT *graph) {
@@ -115,6 +116,7 @@ STATUS SubgraphNodePass::Run(schema::MetaGraphT *graph) {
       auto &node = graph->nodes.at(i);
       std::vector<SubGraphT *> contain_node_input_subgraphs{};
       std::vector<SubGraphT *> contain_node_output_subgraphs{};
+      std::vector<SubGraphT *> contain_subgraphs{};
       for (auto &subgraph : graph->subGraph) {
         std::set<uint32_t> tensors_indices{};
         int ret = GetSubgraphAllTensorIndices(subgraph, graph, &tensors_indices);
@@ -129,26 +131,28 @@ STATUS SubgraphNodePass::Run(schema::MetaGraphT *graph) {
           contain_node_output_subgraphs.push_back(subgraph.get());
         }
       }
-      if (contain_node_input_subgraphs.size() == 1 && contain_node_output_subgraphs.size() == 1 &&
-          contain_node_output_subgraphs[0] != contain_node_input_subgraphs[0]) {
-        MS_LOG(ERROR) << "not support single node index insert.";
-        return RET_ERROR;
+      for (auto subgraph : contain_node_input_subgraphs) {
+        if (IsContain(contain_node_output_subgraphs, subgraph)) {
+          contain_subgraphs.emplace_back(subgraph);
+        }
       }
-      if (contain_node_input_subgraphs.size() == 1 && contain_node_output_subgraphs.size() == 1 &&
-          contain_node_output_subgraphs[0] == contain_node_input_subgraphs[0]) {
+      if (contain_subgraphs.size() == 1) {
+        IncreaseSubgraphNodeIndices(i, graph);
+        contain_subgraphs[0]->nodeIndices.push_back(i);
+        continue;
+      }
+      if (contain_node_input_subgraphs.size() == 1 && contain_node_output_subgraphs.empty()) {
         IncreaseSubgraphNodeIndices(i, graph);
         contain_node_input_subgraphs[0]->nodeIndices.push_back(i);
         continue;
       }
-      if (contain_node_input_subgraphs.size() == 1) {
-        IncreaseSubgraphNodeIndices(i, graph);
-        contain_node_input_subgraphs[0]->nodeIndices.push_back(i);
-        continue;
-      }
-      if (contain_node_output_subgraphs.size() == 1) {
+      if (contain_node_output_subgraphs.size() == 1 && contain_node_input_subgraphs.empty()) {
         IncreaseSubgraphNodeIndices(i, graph);
         contain_node_output_subgraphs[0]->nodeIndices.push_back(i);
         continue;
+      } else {
+        MS_LOG(ERROR) << "Not able to find which subgraph to insert node: " << node->name;
+        return RET_ERROR;
       }
     }
   }

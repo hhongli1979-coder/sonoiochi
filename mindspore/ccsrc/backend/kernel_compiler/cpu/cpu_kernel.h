@@ -30,14 +30,13 @@ using mindspore::kernel::AddressPtr;
 using CTask = std::function<void(size_t, size_t)>;
 namespace mindspore {
 namespace kernel {
-const char KSIZE[] = "ksize";
+const char KERNEL_SIZE[] = "kernel_size";
 const char STRIDE[] = "stride";
 const char STRIDES[] = "strides";
 const char DILATION[] = "dilation";
 const char PAD[] = "pad";
 const char PAD_LIST[] = "pad_list";
 const char PAD_MODE[] = "pad_mode";
-const char PADDING[] = "padding";
 const char PAD_MODE_LOWER_SAME[] = "same";
 const char PAD_MODE_LOWER_VALID[] = "valid";
 const char PAD_MODE_UPPER_SAME[] = "SAME";
@@ -48,11 +47,15 @@ const char IS_GRAD[] = "is_grad";
 const char TRANSPOSE_NO = 'N';
 const char TRANSPOSE_YES = 'T';
 const char AXIS[] = "axis";
+const char DIM[] = "dim";
 const char BEGIN[] = "begin";
 const char END[] = "end";
 const char SIZE[] = "size";
 const char USE_NESTEROV[] = "use_nesterov";
 const char GROUP[] = "group";
+const char START[] = "start";
+const char LIMIT[] = "limit";
+const char DELTA[] = "delta";
 
 enum OperateType {
   ADD = 0,
@@ -63,6 +66,7 @@ enum OperateType {
   SQRT,
   POW,
   REALDIV,
+  FLOORDIV,
   MOD,
   NEG,
   LESS,
@@ -78,8 +82,17 @@ enum OperateType {
   SIGN,
   EQUAL,
   NOTEQUAL,
+  LESSEQUAL,
+  LOGICALAND,
+  LOGICALOR,
+  LOGICALNOT,
   FLOOR,
-  SQUAREDDIFFERENCE
+  SQUAREDDIFFERENCE,
+  GREATER,
+  GREATEREQUAL,
+  RECIPROCAL,
+  GELU,
+  GELUGRAD,
 };
 
 class CPUKernel : public kernel::KernelMod {
@@ -112,6 +125,7 @@ class CPUKernelUtils {
   static size_t GetElementNumOnAxis(const std::vector<size_t> &shape, int axis);
   static void GetElementNumEveryDim(const std::vector<size_t> &shape, std::vector<size_t> *element_num);
   static void ParallelFor(const CTask &task, size_t count);
+  static std::vector<size_t> FlatShapeByAxis(const std::vector<size_t> &shape, int axis);
 };
 }  // namespace kernel
 }  // namespace mindspore

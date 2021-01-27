@@ -710,6 +710,10 @@ bool AscendKernelRuntime::RunTask(const session::KernelGraph *graph) {
 
 bool AscendKernelRuntime::SyncStream() {
   InnerSetContext();
+  if (stream_ == nullptr) {
+    MS_LOG(ERROR) << "SyncStream failed. stream_ is nullptr";
+    return false;
+  }
   if (RT_ERROR_NONE != rtStreamSynchronize(stream_)) {  // o for switch stream
     MS_LOG(ERROR) << "Call runtime rtStreamSynchronize error.";
     return false;
@@ -890,5 +894,10 @@ void AscendKernelRuntime::KernelLaunchProfiling(const std::string &kernel_name) 
   if (stream_id_task_id_op_name_map_.size() > kProfilingMaxTaskIdInStream) {
     MS_LOG(EXCEPTION) << "Too many profiling data";
   }
+}
+
+uint64_t AscendKernelRuntime::GetAvailableMemMaxSize() const {
+  auto ascend_mem_manager = dynamic_pointer_cast<AscendMemoryManager>(mem_manager_);
+  return ascend_mem_manager->GetDeviceMemSize();
 }
 }  // namespace mindspore::device::ascend

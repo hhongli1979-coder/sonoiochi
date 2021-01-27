@@ -30,9 +30,23 @@ namespace mindspore::kernel {
 
 int TensorListSetItemCPUKernel::Init() { return RET_OK; }
 
+int TensorListSetItemCPUKernel::IncrementOutputSize(int origin_size) {
+  output0_ = reinterpret_cast<lite::TensorList *>(out_tensors_[0]);
+  int new_tensors_size = origin_size + 1;
+  output0_->set_shape({new_tensors_size});
+  std::vector<std::vector<int>> out_shape;
+  out_shape.resize(new_tensors_size, in_tensors_[2]->shape());
+  auto ret = output0_->MallocTensorListData(in_tensors_[2]->data_type(), out_shape);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "increment output size malloc tensorlist data error";
+    return ret;
+  }
+  return RET_OK;
+}
+
 int TensorListSetItemCPUKernel::Run() {
   input0_ = reinterpret_cast<lite::TensorList *>(in_tensors_[0]);
-  if (dtype_ != input0_->tensors_data_type()) {
+  if (dtype_ != kTypeUnknown && dtype_ != input0_->tensors_data_type()) {
     MS_LOG(ERROR) << "op dtype:" << dtype_ << " is not equal in_tensors[0] dtype:" << input0_->data_type();
     return RET_ERROR;
   }
@@ -47,8 +61,10 @@ int TensorListSetItemCPUKernel::Run() {
   }
   index_ = reinterpret_cast<int *>(in_tensors_[1]->data_c())[0];
   if (index_ < 0 || index_ > dim0) {
-    MS_LOG(ERROR) << "index tensor:[" << index_ << "] must be in [0, " << dim0 << "]!";
-    return RET_ERROR;
+    if (IncrementOutputSize(output0_->shape()[0]) != RET_OK) {
+      MS_LOG(ERROR) << "Resizeoutput Error ,index tensor:[" << index_ << "] must be in [0, " << dim0 << "]!";
+      return RET_ERROR;
+    }
   }
   input2_ = in_tensors_[2];
   MS_ASSERT(input2_ != nullptr);
@@ -57,25 +73,53 @@ int TensorListSetItemCPUKernel::Run() {
   }
   output0_ = reinterpret_cast<lite::TensorList *>(out_tensors_[0]);
   MS_ASSERT(output0_ != nullptr);
+  // new loop count
+  if (output0_->tensors().empty() && input0_->tensors().empty()) {
+    if (IncrementOutputSize(0) != RET_OK) {
+      MS_LOG(ERROR) << "Resizeoutput Error!";
+      return RET_ERROR;
+    }
+  }
   // copy each tensor in tensors_
   for (int i = 0; i < output0_->ElementsNum(); ++i) {
-    auto dst = output0_->GetTensorIndex(i);
-    MS_ASSERT(dst != nullptr);
-    auto src = input0_->GetTensorIndex(i);
     if (i == index_) {
-      // copy input2_ data buff
-      src = input2_;
-    }
-    MS_ASSERT(src != nullptr);
-    if (src->data_type() != kTypeUnknown) {
-      if (src->Size() != dst->Size()) {
-        MS_LOG(ERROR) << "src->Size():" << src->Size() << " must be equal to dst->Size():" << dst->Size();
-        return RET_ERROR;
+      auto dst = output0_->GetTensor(i);
+      if (dst == nullptr) {
+        dst = lite::Tensor::CopyTensor(*input2_, true);
+        auto &tensors = output0_->tensors();
+        tensors.emplace_back(dst);
+      } else {
+        dst->set_data_type(input2_->data_type());
+        dst->set_shape(input2_->shape());
+        dst->set_format(input2_->format());
+        dst->set_category(input2_->category());
+        dst->set_root_tensor(input2_->root_tensor());
+        dst->set_tensor_name(input2_->tensor_name());
+        dst->set_quant_clusters(input2_->quant_clusters());
+        auto ret = lite::Tensor::CopyTensorData(*input2_, dst);
+        if (ret != RET_OK) {
+          MS_LOG(ERROR) << "CopyTensorData[" << i << "] is failed!";
+          return RET_ERROR;
+        }
       }
-      auto ret = dst->CopyTensorData(*src);
-      if (ret != RET_OK) {
-        MS_LOG(ERROR) << "CopyTensorData[" << i << "] is failed!";
-        return RET_ERROR;
+    } else {
+      auto src = input0_->GetTensor(i);
+      auto dst = output0_->GetTensor(i);
+      MS_ASSERT(src != nullptr);
+      // merge move data will delete tensors
+      if (dst == nullptr) {
+        dst = lite::Tensor::CopyTensor(*src, src->data_c() != nullptr);
+        auto &tensors = output0_->tensors();
+        tensors.emplace_back(dst);
+        continue;
+      }
+
+      if (src->data_type() != kTypeUnknown) {
+        auto ret = lite::Tensor::CopyTensorData(*src, dst);
+        if (ret != RET_OK) {
+          MS_LOG(ERROR) << "CopyTensorData[" << i << "] is failed!";
+          return RET_ERROR;
+        }
       }
     }
   }

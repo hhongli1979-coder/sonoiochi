@@ -39,8 +39,13 @@ int TransposeCPUKernel::Init() {
 
 int TransposeCPUKernel::ReSize() {
   TransposeParameter *param = reinterpret_cast<TransposeParameter *>(op_parameter_);
-  if (in_tensors_.at(kInputIndex)->shape().size() != static_cast<size_t>(param->num_axes_)) {
+  if (in_tensors_.at(kInputIndex)->shape().size() != static_cast<size_t>(param->num_axes_) && in_tensors_.size() != 2) {
     return RET_OK;
+  }
+  if (in_tensors_.size() == 2) {
+    auto input_perm = in_tensors_.at(1);
+    MS_ASSERT(input_perm != nullptr);
+    param->num_axes_ = input_perm->ElementsNum();
   }
   auto &inTensor = in_tensors_.front();
   auto &outTensor = out_tensors_.front();
@@ -74,25 +79,7 @@ TransposeCPUKernel::~TransposeCPUKernel() {
   }
 }
 
-int TransposeCPUKernel::Run() {
-  MS_ASSERT(in_tensors_.size() == 1 || in_tensors_.size() == 2);
-  MS_ASSERT(out_tensors_.size() == 1);
-  auto &in_tensor = in_tensors_.front();
-  auto &out_tensor = out_tensors_.front();
-  if (in_tensor == nullptr || out_tensor == nullptr) {
-    MS_LOG(ERROR) << "null pointer dreferencing.";
-    return RET_ERROR;
-  }
-  in_data_ = reinterpret_cast<float *>(in_tensor->MutableData());
-  out_data_ = reinterpret_cast<float *>(out_tensor->MutableData());
-  MS_ASSERT(in_data_);
-  MS_ASSERT(out_data_);
-
-  TransposeParameter *param = reinterpret_cast<TransposeParameter *>(this->op_parameter_);
-  if (in_tensor->shape().size() != static_cast<size_t>(param->num_axes_)) {
-    memcpy(out_data_, in_data_, in_tensor->ElementsNum() * sizeof(float));
-    return RET_OK;
-  }
+int TransposeCPUKernel::NhNcTranspose(lite::Tensor *in_tensor, lite::Tensor *out_tensor, TransposeParameter *param) {
   auto out_shape = out_tensor->shape();
   if (in_tensor->shape().size() == 4 && param->perm_[0] == 0 && param->perm_[1] == 2 && param->perm_[2] == 3 &&
       param->perm_[3] == 1) {
@@ -116,6 +103,44 @@ int TransposeCPUKernel::Run() {
     }
     return RET_OK;
   }
+  return RET_ERROR;
+}
+
+int TransposeCPUKernel::Run() {
+  MS_ASSERT(in_tensors_.size() == 1 || in_tensors_.size() == 2);
+  MS_ASSERT(out_tensors_.size() == 1);
+  auto &in_tensor = in_tensors_.front();
+  auto &out_tensor = out_tensors_.front();
+  if (in_tensor == nullptr || out_tensor == nullptr) {
+    MS_LOG(ERROR) << "null pointer dreferencing.";
+    return RET_ERROR;
+  }
+  in_data_ = reinterpret_cast<float *>(in_tensor->MutableData());
+  out_data_ = reinterpret_cast<float *>(out_tensor->MutableData());
+  MS_ASSERT(in_data_);
+  MS_ASSERT(out_data_);
+
+  TransposeParameter *param = reinterpret_cast<TransposeParameter *>(this->op_parameter_);
+  if (in_tensors_.size() == 2) {
+    auto input_perm = in_tensors_.at(1);
+    MS_ASSERT(input_perm != nullptr);
+    MS_ASSERT(input_perm->data_c() != nullptr);
+    int *perm_data = reinterpret_cast<int *>(input_perm->data_c());
+    for (int i = 0; i < input_perm->ElementsNum(); ++i) {
+      param->perm_[i] = perm_data[i];
+    }
+    for (int i = input_perm->ElementsNum(); i <= 8; ++i) {
+      param->perm_[i] = 0;
+    }
+  }
+  if (in_tensor->shape().size() != static_cast<size_t>(param->num_axes_)) {
+    memcpy(out_data_, in_data_, in_tensor->ElementsNum() * sizeof(float));
+    return RET_OK;
+  }
+  auto ret = NhNcTranspose(in_tensor, out_tensor, param);
+  if (ret == RET_OK) {
+    return ret;
+  }
   if (in_tensor->data_type() == kNumberTypeInt8) {
     MS_LOG(ERROR) << "not support now";
     return RET_ERROR;
@@ -138,7 +163,7 @@ int TransposeCPUKernel::Run() {
   }
 
   MS_ASSERT(out_shape_);
-  auto ret = DoTransposeFp32(in_data_, out_data_, out_shape_, param, dim_size_, position_);
+  ret = DoTransposeFp32(in_data_, out_data_, out_shape_, param, dim_size_, position_);
   if (dims > MAX_TRANSPOSE_DIM_SIZE) {
     context_->allocator->Free(dim_size_);
     context_->allocator->Free(position_);
@@ -154,6 +179,7 @@ int TransposeCPUKernel::Run() {
 }
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Transpose, LiteKernelCreator<TransposeCPUKernel>)
+REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_Transpose, LiteKernelCreator<TransposeCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_Transpose, LiteKernelCreator<TransposeCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Nchw2Nhwc, LiteKernelCreator<TransposeCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_Nchw2Nhwc, LiteKernelCreator<TransposeCPUKernel>)
