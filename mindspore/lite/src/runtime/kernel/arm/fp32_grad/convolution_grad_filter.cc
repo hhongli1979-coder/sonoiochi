@@ -17,10 +17,13 @@
 #include "src/runtime/kernel/arm/fp32_grad/convolution_grad_filter.h"
 #include "src/kernel_registry.h"
 #include "nnacl/pack.h"
+#include "nnacl/fp32_grad/convolution_grad_filter.h"
 #include "nnacl/fp32_grad/pack_ext.h"
 #include "nnacl/fp32_grad/gemm.h"
 #include "include/errorcode.h"
 #include "src/runtime/runtime_api.h"
+
+
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -113,6 +116,13 @@ int ConvolutionGradFilterCPUKernel::Execute(int task_id) {
   int end = start + count;
 
   if (do_dw_) {
+#ifdef ENABLE_ARM
+    stride = UP_DIV(k_h * k_w, thread_num);
+    count = MSMIN(stride, k_h * k_w - stride * task_id);
+    start = stride * task_id;
+    end = start + count;
+    ConvDwFilterGrad(x_addr, dy_addr, dw_addr, start, count, conv_param);
+#else
     const int kernel_spatial = k_h * k_w;
     for (int i = start ; i < end; ++i) {
       for (int ci = 0; ci < m; ci += chunk_) {
@@ -130,6 +140,7 @@ int ConvolutionGradFilterCPUKernel::Execute(int task_id) {
         }
       }
     }
+#endif
   } else if (do_img2col_) {
     for (int i = start ; i < end; ++i) {
       for (int ci = 0; ci < m; ci += chunk_) {

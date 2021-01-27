@@ -47,7 +47,7 @@ int ApplyMomentumCPUKernel::Execute(int task_id) {
   if (apply_momentum_param_->use_nesterov_) {
     size_t i = start;
 #ifdef ENABLE_ARM
-    for (; i < end - 4; i += 4) {
+    for (; i < (end & ~3); i += 4) {
       float32x4_t accumulate_4 = vld1q_f32(accumulate + i);
       float32x4_t gradient_4 = vld1q_f32(gradient + i);
       float32x4_t weight_4 = vld1q_f32(weight + i);
@@ -65,7 +65,7 @@ int ApplyMomentumCPUKernel::Execute(int task_id) {
   } else {
     size_t i = start;
 #ifdef ENABLE_ARM
-    for (; i < end - 4; i += 4) {
+    for (; i < (end & ~3); i += 4) {
       float32x4_t accumulate_4 = vld1q_f32(accumulate + i);
       float32x4_t gradient_4 = vld1q_f32(gradient + i);
       float32x4_t weight_4 = vld1q_f32(weight + i);
