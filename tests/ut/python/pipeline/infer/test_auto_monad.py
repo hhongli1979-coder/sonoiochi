@@ -1,4 +1,5 @@
 import numpy as np
+import pytest
 
 import mindspore as ms
 import mindspore.ops.composite as C
@@ -116,8 +117,8 @@ def test_insert_gradient_of():
     print(grad_net(Tensor(input_data)))
 
 
-def test_print_user_defined_grad():
-    class PrintNet(nn.Cell):
+def test_user_defined_bprop():
+    class UserDefinedNet(nn.Cell):
         def __init__(self):
             super().__init__()
             self.print = P.Print()
@@ -142,11 +143,46 @@ def test_print_user_defined_grad():
         def construct(self, x, y):
             return grad_all_list(self.net, self.parameter_tuple)(x, y)
 
-    print_net = PrintNet()
-    net = GradNet(print_net)
+    user_defined_net = UserDefinedNet()
+    net = GradNet(user_defined_net)
     x = Tensor(np.array([2.0], np.float32))
     y = Tensor(np.array([3.0], np.float32))
     print(net(x, y))
+
+
+# user defined bprop don't have the same size of parameters with primal's
+def test_user_defined_bad_bprop():
+    class UserDefinedNet(nn.Cell):
+        def __init__(self):
+            super().__init__()
+            self.print = P.Print()
+
+        def construct(self, x, y):
+            out = x * y
+            return out
+
+        def bprop(self, x, out, dout):
+            self.print(out)
+            out = x
+            self.print(out)
+            self.print(dout)
+            return x, x
+
+    class GradNet(nn.Cell):
+        def __init__(self, net):
+            super(GradNet, self).__init__()
+            self.net = net
+            self.parameter_tuple = ParameterTuple(net.trainable_params())
+
+        def construct(self, x, y):
+            return grad_all_list(self.net, self.parameter_tuple)(x, y)
+
+    user_defined_net = UserDefinedNet()
+    net = GradNet(user_defined_net)
+    x = Tensor(np.array([2.0], np.float32))
+    y = Tensor(np.array([3.0], np.float32))
+    with pytest.raises(TypeError):
+        net(x, y)
 
 
 # shoul compile success and Print in presented in the final function graph.
