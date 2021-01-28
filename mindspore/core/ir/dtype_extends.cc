@@ -128,6 +128,7 @@ TypePtr TypeIdToType(TypeId id) {
     case kObjectTypeIOMonad:
       return kIOMonadType;
     case kTypeUnknown:
+    case kMetaTypeProblem:
       return kTypeNone;
     default:
       MS_LOG(EXCEPTION) << "Not support the type: " << id;
