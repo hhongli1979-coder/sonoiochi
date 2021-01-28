@@ -24,4 +24,5 @@ import pytest
 def test_allreduce_sparsegatherv2_adam_auto_parallel():
     sh_path = os.path.split(os.path.realpath(__file__))[0]
     ret = os.system(f"sh {sh_path}/run_hcom_sparsetensor.sh")
+    os.system(f"grep -E 'ERROR|error' {sh_path}/hcom_sparsetensor*/test_hcom_sparsetensor_8p_log* -C 3")
     assert ret == 0
