@@ -14,14 +14,13 @@
 # ============================================================================
 """tbe process"""
 import traceback
-import multiprocessing
-import subprocess
-import sys
 import os
 import json
+from multiprocessing import Process, cpu_count, get_context, pool
 from mindspore import log as logger
 from .common import check_kernel_info, TBEException
 from .helper import _op_select_format, _check_supported
+from .compiler import compile_with_json
 
 
 def create_tbe_parallel_process():
@@ -89,23 +88,41 @@ def run_compiler(op_json):
     Returns:
         result type, result.
     """
-    try:
-        tbe_compiler = os.path.join(os.path.split(os.path.realpath(__file__))[0], "compiler.py")
-        completed_object = subprocess.run([sys.executable, tbe_compiler], input=op_json, timeout=300,
-                                          text=True, capture_output=True, check=True)
-        return "Success", completed_object.stderr
-    except subprocess.TimeoutExpired:
+    result = ""
+    tbe_compiler = Process(target=compile_with_json, args=(result, op_json))
+    tbe_compiler.start()
+    tbe_compiler.join(300)
+    if tbe_compiler.is_alive():
         tb = traceback.format_exc()
         return "TBEException", "ERROR: " + tb + "\ninput_args: " + op_json
-    except subprocess.CalledProcessError as e:
-        return "TBEException", "ERROR:\n" + e.stdout + "\n" + e.stderr + "\ninput_args: " + op_json
+    if tbe_compiler.exitcode != 0:
+        return "TBEException", "ERROR: \n" + result + "\ninput_args: " + op_json
+    return "Success", result
+
+class NoDaemonProcess(Process):
+    @property
+    def daemon(self):
+        return False
+
+    @daemon.setter
+    def daemon(self, val):
+        pass
+
+class NoDaemonContext(type(get_context())):
+    Process = NoDaemonProcess
+
+# pylint: disable=abstract-method
+class NoDaemonProcessPool(pool.Pool):
+    def __init__(self, *args, **kwargs):
+        kwargs['context'] = NoDaemonContext()
+        super(NoDaemonProcessPool, self).__init__(*args, **kwargs)
 
 
 class TbeProcess:
     """tbe process"""
 
     def __init__(self):
-        self.__processe_num = multiprocessing.cpu_count()
+        self.__processe_num = cpu_count()
         self.default_num = 24
         self.__pool = None
         self.__next_task_id = 1
@@ -159,7 +176,7 @@ class TbeProcess:
         task_id = self.__next_task_id
         self.__next_task_id = self.__next_task_id + 1
         if self.__pool is None:
-            self.__pool = multiprocessing.Pool(processes=self.__processe_num)
+            self.__pool = NoDaemonProcessPool(processes=self.__processe_num)
         task_future = self.__pool.apply_async(func=run_compiler, args=(op_json,))
         self.__running_tasks.append((task_id, task_future))
         return task_id
