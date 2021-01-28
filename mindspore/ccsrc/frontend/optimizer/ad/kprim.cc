@@ -285,6 +285,13 @@ void KPrim::TransformArgsForFuncGraph(const FuncGraphManagerPtr &mng, const Func
     for (auto i = bprop_fg_param_size; i < current_primal_fg_params.size(); ++i) {
       auto p = current_primal_fg_params[i];
       MS_EXCEPTION_IF_NULL(p);
+      // extra parameters should be Monad.
+      if (!HasAbstractMonad(p)) {
+        continue;
+      }
+      MS_LOG(DEBUG) << "Function " << current_primal_fg->ToString()
+                    << ", has extra monad parameter: " << p->DebugString()
+                    << ", abstract: " << p->abstract()->ToString();
 
       TraceGuard trace_guard(std::make_shared<TraceGradFprop>(p->debug_info()));
       auto transf_p = outer->add_parameter();
@@ -292,6 +299,12 @@ void KPrim::TransformArgsForFuncGraph(const FuncGraphManagerPtr &mng, const Func
       (void)mng->Replace(p, transf_p);
       transf_args->push_back(transf_p);
     }
+  }
+  if (transf_args->size() != current_primal_fg_params.size()) {
+    MS_EXCEPTION(TypeError) << "Function " << current_primal_fg->ToString()
+                            << ", The number of parameter of this primal function is "
+                            << current_primal_fg_params.size() << ", but the number of parameters of bprop is "
+                            << bprop_fg_param_size;
   }
 }
 
