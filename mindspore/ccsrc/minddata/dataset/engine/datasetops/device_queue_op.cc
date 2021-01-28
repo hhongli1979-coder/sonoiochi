@@ -26,7 +26,6 @@
 #include "minddata/dataset/engine/dataset_iterator.h"
 #include "minddata/dataset/engine/datasetops/epoch_ctrl_op.h"
 #include "minddata/dataset/engine/opt/pass.h"
-#include "minddata/dataset/engine/perf/device_queue_tracing.h"
 #include "minddata/dataset/engine/perf/profiling.h"
 #include "minddata/dataset/util/status.h"
 #include "minddata/dataset/util/task_manager.h"
@@ -63,6 +62,7 @@ DeviceQueueOp::DeviceQueueOp(std::string channel_name, DeviceType device_type, i
 #endif
 #ifdef ENABLE_TDTQUE
   ascend_keep_waiting_ = true;
+  tdtInstancePtr = std::make_shared<TdtPlugin>(channel_name_, device_id_);
 #endif
 }
 
@@ -135,9 +135,8 @@ Status DeviceQueueOp::SendDataToAscend() {
   MS_LOG(INFO) << "Device queue, sending data to Ascend.";
   int64_t send_batch = 0;
   double batch_start_time, end_time;
-  int32_t batch_cost, tdt_cost;
+  int32_t tdt_cost, connector_capacity;
   int32_t connector_size = 0;
-  int32_t connector_capacity;
   bool is_break_loop = false;
 
   std::shared_ptr<DeviceQueueTracing> profiling_node;
@@ -163,7 +162,7 @@ Status DeviceQueueOp::SendDataToAscend() {
           std::this_thread::sleep_for(std::chrono::microseconds(100));
         }
         auto status = tdtInstancePtr->hostPush(currRow, true, channel_name_, isProfilingEnable, tdt_cost);
-        if (status == TdtStatus::FAILED) {
+        if (status != Status::OK()) {
           if (stop_send_) {
             MS_LOG(INFO) << "stop_send received";
             return Status::OK();
@@ -179,19 +178,8 @@ Status DeviceQueueOp::SendDataToAscend() {
           RETURN_IF_NOT_OK(data_info_queue_ptr_->Add(data_info));
         }
 
-        if (isProfilingEnable) {
-          end_time = ProfilingTime::GetCurMilliSecond();
-          // record push tdt time
-          profiling_node->Record(TIME, TDT_PUSH_TIME, send_batch + 1, tdt_cost);
-          batch_cost = (int32_t)(end_time - batch_start_time);
-          // record batch time
-          profiling_node->Record(TIME, BATCH_TIME, send_batch + 1, batch_cost);
-          // record pipeline time
-          profiling_node->Record(TIME, PIPELINE_TIME, send_batch + 1, batch_cost - tdt_cost);
-          batch_start_time = end_time;
-          // record connector depth
-          profiling_node->Record(CONNECTOR_DEPTH, connector_capacity, send_batch + 1, connector_size);
-        }
+        ProfilingRecorder(isProfilingEnable, profiling_node, send_batch, tdt_cost, &batch_start_time, &end_time,
+                          connector_capacity, connector_size);
         send_batch++;
 
         if (total_batch_ > 0 && send_batch >= total_batch_) {
@@ -207,9 +195,9 @@ Status DeviceQueueOp::SendDataToAscend() {
     }
     if (current_buffer->eoe() && send_epoch_end_) {
       TensorRow currRow;
-      auto status =
-        tdtInstancePtr->hostPush(currRow, true, channel_name_, isProfilingEnable, tdt_cost, tdt::TDT_END_OF_SEQUENCE);
-      if (status == TdtStatus::FAILED) {
+      auto status = tdtInstancePtr->hostPush(currRow, true, channel_name_, isProfilingEnable, tdt_cost,
+                                             ACL_TENSOR_DATA_END_OF_SEQUENCE);
+      if (status != Status::OK()) {
         if (stop_send_) {
           MS_LOG(INFO) << "stop_send received";
           return Status::OK();
@@ -227,7 +215,6 @@ Status DeviceQueueOp::SendDataToAscend() {
     }
     RETURN_IF_NOT_OK(GetNextInput(&current_buffer));
   }
-
   tree_->SetFinished();
 
   return Status::OK();
@@ -506,6 +493,25 @@ void DeviceQueueOp::Print(std::ostream &out, bool show_all) const {
 Status DeviceQueueOp::Accept(NodePass *p, bool *const modified) {
   // Downcast shared pointer then call visitor
   return p->RunOnNode(shared_from_base<DeviceQueueOp>(), modified);
+}
+
+void DeviceQueueOp::ProfilingRecorder(bool isProfilingEnable, std::shared_ptr<DeviceQueueTracing> profiling_node,
+                                      int64_t send_batch, int32_t tdt_cost, double *batch_start_time, double *end_time,
+                                      int32_t connector_capacity, int32_t connector_size) {
+  // Record the pipeline profiling info
+  if (isProfilingEnable) {
+    *end_time = ProfilingTime::GetCurMilliSecond();
+    // record push tdt time
+    profiling_node->Record(TIME, TDT_PUSH_TIME, send_batch + 1, tdt_cost);
+    int32_t batch_cost = (int32_t)(*end_time - *batch_start_time);
+    // record batch time
+    profiling_node->Record(TIME, BATCH_TIME, send_batch + 1, batch_cost);
+    // record pipeline time
+    profiling_node->Record(TIME, PIPELINE_TIME, send_batch + 1, batch_cost - tdt_cost);
+    *batch_start_time = *end_time;
+    // record connector depth
+    profiling_node->Record(CONNECTOR_DEPTH, connector_capacity, send_batch + 1, connector_size);
+  }
 }
 
 }  // namespace dataset
