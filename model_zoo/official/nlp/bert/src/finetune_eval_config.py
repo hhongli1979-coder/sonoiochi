@@ -60,4 +60,5 @@ bert_net_cfg = BertConfig(
     use_relative_positions=False,
     dtype=mstype.float32,
     compute_type=mstype.float16,
+    enable_fused_layernorm=True
 )
