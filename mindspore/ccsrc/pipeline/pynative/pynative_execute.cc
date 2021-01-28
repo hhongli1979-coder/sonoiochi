@@ -636,7 +636,7 @@ OpExecInfoPtr PynativeExecutor::GenerateOpExecInfo(const py::args &args) {
   auto op_name = py::cast<std::string>(args[PY_NAME]);
   op_exec_info->op_name = op_name;
   if (grad_flag()) {
-    op_exec_info->op_index = op_name + std::to_string(op_index_map_[op_name]);
+    op_exec_info->op_index = op_name + "_" + std::to_string(op_index_map_[op_name]);
     if (!cell_op_info_stack_.empty()) {
       std::string &cell_op_info = cell_op_info_stack_.top();
       cell_op_info += op_exec_info->op_index;
@@ -2771,7 +2771,9 @@ py::object PynativeExecutor::CheckAlreadyRun(const py::object &cell, const py::a
   return BaseRefToPyData(forward_run);
 }
 
-py::object PynativeExecutor::Run(const py::object &cell, const py::tuple &args, const py::object &phase) {
+void PynativeExecutor::RunInner(const py::object &cell, const py::tuple &args, const py::object &phase,
+                                py::object *ret) {
+  MS_EXCEPTION_IF_NULL(ret);
   auto cell_id = GetCellId(cell, args);
   MS_LOG(DEBUG) << "Run start cell id " << cell_id;
   bool has_sens = false;
@@ -2806,17 +2808,22 @@ py::object PynativeExecutor::Run(const py::object &cell, const py::tuple &args, 
   BaseRef value = (*run)(arg_list);
   set_grad_runing(false);
   MS_LOG(DEBUG) << "Eval run end " << value.ToString();
-  auto out = BaseRefToPyData(value);
+  *ret = BaseRefToPyData(value);
   auto do_vm_compiled =
     std::any_of(top_cell_list_.begin(), top_cell_list_.end(),
                 [&cell_id](const TopCellInfoPtr &value) { return value->cell_id == cell_id && value->do_vm_compiled; });
   if (do_vm_compiled) {
-    if (MakeBpropNestedCnode(cell, out, cell_id)) {
-      return out;
+    if (MakeBpropNestedCnode(cell, *ret, cell_id)) {
+      return;
     }
-    MakeNestedCnode(cell_id, args, resource, out, has_sens);
+    MakeNestedCnode(cell_id, args, resource, *ret, has_sens);
   }
-  return out;
+}
+
+py::object PynativeExecutor::Run(const py::object &cell, const py::tuple &args, const py::object &phase) {
+  py::object ret;
+  PynativeExecutorTry(this, &PynativeExecutor::RunInner, cell, args, phase, &ret);
+  return ret;
 }
 
 bool PynativeExecutor::MakeBpropNestedCnode(const py::object &cell, const py::object &out, const std::string &cell_id) {
