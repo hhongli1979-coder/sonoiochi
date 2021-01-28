@@ -78,12 +78,12 @@ Status SomasSolverPre::Solving(const session::KernelGraph *graph,
       MS_LOG(INFO) << "SomasSolver::Solving SUCCESS";
       MS_LOG(INFO) << "SomasSolver::Solving RESULT: " << max_offset_ << " (" << max_offset_ / (giga) << " GB)";
     }
-    auto context_ptr = MsContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(context_ptr);
-    bool save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
-    if (save_graphs) {
-      Log(graph, tensors, pConstraints, continuous_v);
-    }
+    //    auto context_ptr = MsContext::GetInstance();
+    //    MS_EXCEPTION_IF_NULL(context_ptr);
+    //    bool save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
+    //    if (save_graphs) {
+    //      Log(graph, tensors, pConstraints, continuous_v);
+    //    }
   } catch (const std::exception &e) {
     MS_LOG(EXCEPTION) << "SomasSolver::Solving FAILED: " << e.what();
     retval = FAILED;

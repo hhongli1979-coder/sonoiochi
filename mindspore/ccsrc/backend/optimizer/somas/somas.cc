@@ -946,7 +946,7 @@ bool Somas::Assign(const session::KernelGraph *graph) {
   if (save_graphs_) {
     std::string mem_pool_file_path =
       save_graphs_path_ + "/" + "somas_mem_pool_info_" + std::to_string(graph->graph_id()) + ".ir";
-    DumpSomasMemoryPoolInfoIR(mem_pool_file_path);
+    //    DumpSomasMemoryPoolInfoIR(mem_pool_file_path);
   }
   return true;
 }
