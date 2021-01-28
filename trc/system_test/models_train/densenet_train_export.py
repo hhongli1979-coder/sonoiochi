@@ -23,7 +23,7 @@ n = DenseNet121(num_classes=10)
 x=M.Tensor(np.random.randn(batch,3,224,224), M.float32)
 label = M.Tensor(np.zeros([batch, 10]).astype(np.float32))
 loss_fn = M.nn.SoftmaxCrossEntropyWithLogits(sparse=False)
-optimizer = M.nn.SGD(n.trainable_params(), learning_rate=0.01, momentum=0.9, dampening=0.0, weight_decay=5e-4, nesterov=True, loss_scale=0.9)
+optimizer = M.nn.SGD(n.trainable_params(), learning_rate=0.001, momentum=0.9, dampening=0.0, weight_decay=0.0, nesterov=True, loss_scale=0.9)
 
 net = TrainWrap(n, loss_fn, optimizer)
 
