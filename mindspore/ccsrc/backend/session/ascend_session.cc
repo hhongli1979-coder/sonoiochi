@@ -974,19 +974,27 @@ void AscendSession::InitAllBucket(const GraphId &graph_id) {
 
 void AscendSession::RecordEvent(const CNodePtr &node,
                                 const std::shared_ptr<AscendBucket> &bucket) {
+  MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(bucket);
   auto event_manager = device::TensorEventManager::GetInstance();
-  auto event = event_manager.CreateEvent();
-  auto ret = rtEventRecord(event, event_manager.compute_stream());
+
+  // Reuse event
+  if (bucket->wait_event() == nullptr) {
+    auto event = event_manager.CreateEvent();
+    // save event to the bucket
+    bucket->set_wait_event(event);
+  }
+  auto ret = rtEventRecord(bucket->wait_event(), event_manager.compute_stream());
   if (ret != RT_ERROR_NONE) {
     MS_LOG(EXCEPTION) << "launch event failed, ret:" << ret;
   }
 
-  // save event to the bucket
-  bucket->set_wait_event(event);
   bucket->set_stream(device::TensorEventManager::GetInstance().communication_stream());
   // create event for bucket to record
-  auto record_event = device::TensorEventManager::GetInstance().CreateEvent();
-  bucket->set_record_event(record_event);
+  if (bucket->record_event() == nullptr) {
+    auto record_event = device::TensorEventManager::GetInstance().CreateEvent();
+    bucket->set_record_event(record_event);
+  }
 }
 
 void AscendSession::RunOpsInGraphImpl(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs,

@@ -11,7 +11,7 @@
 #include "runtime/device/data_parallel/tensor_event_manager.h"
 
 namespace mindspore::device {
-Bucket::~Bucket() { grad_tensor_list_.clear(); }
+Bucket::~Bucket() {}
 
 void Bucket::AddGradTensor(const tensor::TensorPtr &tensor) {
   if (grad_tensor_list_.size() >= bucket_size_) {

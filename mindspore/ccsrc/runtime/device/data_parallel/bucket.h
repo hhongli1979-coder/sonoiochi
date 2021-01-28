@@ -23,7 +23,7 @@ class Bucket {
         total_size_(0),
         ar_input_addr_(nullptr),
         ar_output_addr_(nullptr) {}
-  ~Bucket();
+  virtual ~Bucket();
 
   uint32_t id() const { return id_; }
   bool full() { return full_; }
@@ -33,6 +33,8 @@ class Bucket {
   void set_stream(void *stream) { stream_ = stream; }
   void set_wait_event(void *event) { wait_event_ = event; }
   void set_record_event(void *event) { record_event_ = event; }
+  void *wait_event() { return wait_event_; }
+  void *record_event() { return record_event_; }
 
  protected:
   uint32_t id_;

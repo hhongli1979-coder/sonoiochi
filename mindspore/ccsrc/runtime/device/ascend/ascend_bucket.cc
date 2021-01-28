@@ -10,6 +10,24 @@
 #include "backend/kernel_compiler/hccl/hccl_context.h"
 
 namespace mindspore::device::ascend {
+void DestroyEvent(void **event) {
+  if (event == nullptr) {
+    return;
+  }
+  if (*event != nullptr) {
+    auto ret = rtEventDestroy(*event);
+    if (ret != RT_ERROR_NONE) {
+      MS_LOG(ERROR) << "Destroy event failed";
+    }
+    *event = nullptr;
+  }
+}
+
+AscendBucket::~AscendBucket() {
+  DestroyEvent(&wait_event_);
+  DestroyEvent(&record_event_);
+}
+
 void AscendBucket::FreeDeviceMem() {
   if (ar_input_addr_ != nullptr) {
     uint8_t *origin_dev_addr = ar_input_addr_ - kMemAlignSize;

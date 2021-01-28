@@ -11,6 +11,7 @@ namespace mindspore::device::ascend {
 class AscendBucket : public Bucket {
  public:
   AscendBucket(uint32_t id, uint32_t bucket_size) : Bucket(id, bucket_size) {}
+  ~AscendBucket() override;
 
  private:
   void FreeDeviceMem() override;
