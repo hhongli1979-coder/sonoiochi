@@ -121,6 +121,37 @@ static int BorderPolate(int value, int length, PaddBorderType borderType) {
   }
   return value;
 }
+static inline void RemapBilinear1C(int dx, int H1, const int16_t *HW, const uint16_t *FHW, const int16_t *wblock, size_t src_step, const uint8_t *src_ptr, uint8_t *dst_ptr) {
+    int dx_ = dx;
+    for (; dx_ < H1; dx_++, dst_ptr++) {
+      int shx = HW[dx_ * 2];
+      int shy = HW[dx_ * 2 + 1];
+      const int16_t *w_ptr = wblock + FHW[dx] * 4;
+      const uint8_t *t_src_ptr = src_ptr + shy * src_step + shx;
+      *dst_ptr =
+        CastToFixed(reinterpret_cast<int>(t_src_ptr[0] * w_ptr[0] + t_src_ptr[1] * w_ptr[1] +
+                                          t_src_ptr[src_step] * w_ptr[2] + t_src_ptr[src_step + 1] * w_ptr[3]));
+    }
+}
+
+static inline void RemapBilinear3C(int dx, int H1, const int16_t *HW, const uint16_t *FHW, const int16_t *wblock, size_t src_step, const uint8_t *src_ptr, uint8_t *dst_ptr) {
+      int dx_ = dx;
+    for (; dx_ < H1; dx_++, dst_ptr += 3) {
+      int shx = HW[dx_ * 2];
+      int shy = HW[dx_ * 2 + 1];
+      const int16_t *w_ptr = wblock + FHW[dx_] * 4;
+      const uint8_t *t_src_ptr = src_ptr + shy * src_step + shx * 3;
+      int v0 = t_src_ptr[0] * w_ptr[0] + t_src_ptr[3] * w_ptr[1] + t_src_ptr[src_step] * w_ptr[2] +
+                t_src_ptr[src_step + 3] * w_ptr[3];
+      int v1 = t_src_ptr[1] * w_ptr[0] + t_src_ptr[4] * w_ptr[1] + t_src_ptr[src_step + 1] * w_ptr[2] +
+                t_src_ptr[src_step + 4] * w_ptr[3];
+      int v2 = t_src_ptr[2] * w_ptr[0] + t_src_ptr[5] * w_ptr[1] + t_src_ptr[src_step + 2] * w_ptr[2] +
+                t_src_ptr[src_step + 5] * w_ptr[3];
+      dst_ptr[0] = CastToFixed(v0);
+      dst_ptr[1] = CastToFixed(v1);
+      dst_ptr[2] = CastToFixed(v2);
+    }
+}
 
 static void RemapBilinear(const LiteMat &_src, LiteMat &_dst, const LiteMat &_hw, const LiteMat &_fhw,  // NOLINT
                           const void *_wblock, const PaddBorderType borderType,
@@ -155,15 +186,7 @@ static void RemapBilinear(const LiteMat &_src, LiteMat &_dst, const LiteMat &_hw
         dx += length;
 
         if (cn == 1) {
-          for (; dx < H1; dx++, dst_ptr++) {
-            int shx = HW[dx * 2];
-            int shy = HW[dx * 2 + 1];
-            const int16_t *w_ptr = wblock + FHW[dx] * 4;
-            const uint8_t *t_src_ptr = src_ptr + shy * src_step + shx;
-            *dst_ptr =
-              CastToFixed(reinterpret_cast<int>(t_src_ptr[0] * w_ptr[0] + t_src_ptr[1] * w_ptr[1] +
-                                                t_src_ptr[src_step] * w_ptr[2] + t_src_ptr[src_step + 1] * w_ptr[3]));
-          }
+          RemapBilinear1C(dx,H1, HW, FHW,  wblock, src_step, src_ptr, dst_ptr);
         } else if (cn == 2) {
           for (; dx < H1; dx++, dst_ptr += 2) {
             int shx = HW[dx * 2];
@@ -178,21 +201,7 @@ static void RemapBilinear(const LiteMat &_src, LiteMat &_dst, const LiteMat &_hw
             dst_ptr[1] = CastToFixed(v1);
           }
         } else if (cn == 3) {
-          for (; dx < H1; dx++, dst_ptr += 3) {
-            int shx = HW[dx * 2];
-            int shy = HW[dx * 2 + 1];
-            const int16_t *w_ptr = wblock + FHW[dx] * 4;
-            const uint8_t *t_src_ptr = src_ptr + shy * src_step + shx * 3;
-            int v0 = t_src_ptr[0] * w_ptr[0] + t_src_ptr[3] * w_ptr[1] + t_src_ptr[src_step] * w_ptr[2] +
-                     t_src_ptr[src_step + 3] * w_ptr[3];
-            int v1 = t_src_ptr[1] * w_ptr[0] + t_src_ptr[4] * w_ptr[1] + t_src_ptr[src_step + 1] * w_ptr[2] +
-                     t_src_ptr[src_step + 4] * w_ptr[3];
-            int v2 = t_src_ptr[2] * w_ptr[0] + t_src_ptr[5] * w_ptr[1] + t_src_ptr[src_step + 2] * w_ptr[2] +
-                     t_src_ptr[src_step + 5] * w_ptr[3];
-            dst_ptr[0] = CastToFixed(v0);
-            dst_ptr[1] = CastToFixed(v1);
-            dst_ptr[2] = CastToFixed(v2);
-          }
+          RemapBilinear1C(dx,H1, HW, FHW,  wblock, src_step, src_ptr, dst_ptr);
         } else if (cn == 4) {
           for (; dx < H1; dx++, dst_ptr += 4) {
             int shx = HW[dx * 2];
