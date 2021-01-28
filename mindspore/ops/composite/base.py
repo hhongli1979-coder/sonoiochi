@@ -25,7 +25,6 @@ from ..._c_expression import EnvInstance_, GradOperation_, HyperMap_, Map_, Mult
 from ...common import dtype as mstype
 from ...common.api import ms_function, _pynative_exec, _wrap_func
 from .. import functional as F
-from ...common.tensor import Tensor
 from .. import signature as sig
 
 __all__ = [EnvInstance_, TupleAdd_, TupleSlice_, UnpackCall_, TupleGetItemTensor_]
@@ -329,9 +328,6 @@ class GradOperation(GradOperation_):
             else:
                 new_kwargs = kwargs.copy()
                 new_kwargs.pop('sens')
-        for arg in args:
-            if not isinstance(arg, Tensor):
-                raise TypeError("grad inputs should be tensor in pynative mode")
         if isinstance(fn, FunctionType):
             if not _pynative_exec.check_run(fn, *args, **new_kwargs):
                 _pynative_exec.set_grad_flag(True)
@@ -377,7 +373,7 @@ class MultitypeFuncGraph(MultitypeFuncGraph_):
 
     MultitypeFuncGraph is a class used to generate overloaded functions, considering different types as inputs.
     Initialize an `MultitypeFuncGraph` object with name, and use `register` with input types as the decorator
-    for the function to be registed. And the object can be called with different types of inputs,
+    for the function to be registered. And the object can be called with different types of inputs,
     and work with `HyperMap` and `Map`.
 
     Args:

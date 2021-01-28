@@ -41,6 +41,8 @@ extern const char kMsVm[];
 // namespace to support pipeline structures definition
 namespace pipeline {
 
+void CheckArgsValid(const py::tuple &args);
+
 namespace py = pybind11;
 
 class Pipeline {

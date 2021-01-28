@@ -82,6 +82,7 @@ class Cell(Cell_):
         self._tensor_list = OrderedDict()
         self.training = False
         self.requires_grad = False
+        self.outermost_net = True
         self.pynative = False
         self._attr_synced = False
         self._param_prefix = ''
@@ -338,7 +339,8 @@ class Cell(Cell_):
             _pynative_exec.new_graph(self, *inputs, **kwargs)
             for cell in self.cells():
                 origin_grad.append(cell.requires_grad)
-                cell.set_grad(True)
+                cell.set_grad(requires_grad=True)
+                cell.set_outermost_net(outermost_net=False)
         else:
             _pynative_exec.set_grad_flag(False)
         cast_inputs = list()
@@ -362,7 +364,7 @@ class Cell(Cell_):
         if self.requires_grad is True:
             _pynative_exec.end_graph(self, output, *inputs, **kwargs)
             for i, cell in enumerate(self.cells()):
-                cell.set_grad(origin_grad[i])
+                cell.set_grad(requires_grad=origin_grad[i])
         return output
 
     def _add_attr(self, name, value):
@@ -1038,8 +1040,19 @@ class Cell(Cell_):
         Args:
             requires_grad (bool): Specifies if the net need to grad, if it is
                 True, cell will construct backward network in pynative mode. Default: True.
+            outermost_net (bool): Specifies if the net is outermost net. Default: True.
         """
         self.requires_grad = requires_grad
+        return self
+
+    def set_outermost_net(self, outermost_net=True):
+        """
+        Sets the cell outermost net.
+
+        Args:
+            outermost_net (bool): Specifies if the net is outermost net. Default: True.
+        """
+        self.outermost_net = outermost_net
         return self
 
     def set_train(self, mode=True):

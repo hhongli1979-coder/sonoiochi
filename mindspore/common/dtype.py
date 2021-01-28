@@ -98,6 +98,7 @@ env_type = typing.EnvType()
 type_type = typing.TypeType()
 type_refkey = typing.RefKeyType()
 
+Number = typing.Number
 Int = typing.Int
 Float = typing.Float
 Bool = typing.Bool
