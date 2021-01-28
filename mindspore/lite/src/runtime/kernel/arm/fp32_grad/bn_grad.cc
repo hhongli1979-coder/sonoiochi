@@ -38,7 +38,7 @@ namespace mindspore::kernel {
 int BNGradCPUKernel::ReSize() {
   auto *input_x = in_tensors_.at(1);
   int channels = input_x->shape().at(kNHWC_C);
-  ws_size_ = 4 * channels;
+  ws_size_ = 2 * channels;
   set_workspace_size(ws_size_ * sizeof(float));
   return RET_OK;
 }
@@ -66,7 +66,7 @@ int BNGradCPUKernel::Execute(int task_id) {
 
   float *workspace_temp = static_cast<float *>(workspace());
   float *dxhat_sum = workspace_temp;
-  float *dxhathat_sum = dxhat_sum + thread_num * channels;
+  float *dxhathat_sum = dxhat_sum + channels;
   float *x = reinterpret_cast<float *>(input_x->MutableData());
   float *yt = reinterpret_cast<float *>(input_yt->MutableData());
   float *scale = reinterpret_cast<float *>(input_scale->MutableData());
