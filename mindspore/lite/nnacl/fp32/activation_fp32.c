@@ -76,13 +76,15 @@ int Sigmoid(const float *src, int length, float *dst) {
 #ifdef ENABLE_ARM64
   int count = (length / C4NUM) * C4NUM;
   for (; i < count; i += C4NUM) {
-    simd_exp(vnegq_f32(vld1q_f32(src + i)), dst + i);
-    vst1q_f32(dst + i, vdivq_f32(vdupq_n_f32(1.0f), vaddq_f32(vdupq_n_f32(1.0f), vld1q_f32(dst + i))));
+    float32x4_t temp;
+    SimdExp(vnegq_f32(vld1q_f32(src + i)), (float *)&temp);
+    vst1q_f32(dst + i, vdivq_f32(vdupq_n_f32(1.0f), vaddq_f32(vdupq_n_f32(1.0f), temp)));
   }
 #endif
   for (; i < length; ++i) {
-    single_exp(-src[i], dst + i);
-    dst[i] = 1.0f / (1.0f + dst[i]);
+    float temp;
+    SingleExp(-src[i], &temp);
+    dst[i] = 1.0f / (1.0f + temp);
   }
   return NNACL_OK;
 }
