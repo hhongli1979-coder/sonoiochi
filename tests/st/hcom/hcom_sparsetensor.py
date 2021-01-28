@@ -82,9 +82,9 @@ class FakeData:
         else:
             img = np.random.randn(*self.total_batch_data_size)
         target = np.random.randint(0, self.num_class, size=(self.rank_size, self.rank_batch_size))
-        np.ranom.set_state(rng_state)
+        np.random.set_state(rng_state)
         img = img[self.rank_id]
-        target = target[self.rand_id]
+        target = target[self.rank_id]
         img_ret = img.astype(self.image_data_type)
         target_ret = target.astype(self.label_data_type)
         if self.is_onehot:
@@ -107,12 +107,8 @@ class FakeData:
         if self.batch_index * self.total_batch_size < len(self):
             data = self[self.batch_index]
             self.batch_index += 1
-            #return data
-        else:
-            #raise StopIteration
-            #return None
-            pass
-        return data
+            return data
+        raise StopIteration
 
 
 class NetWithSparseGatherV2(nn.Cell):
@@ -129,7 +125,7 @@ class NetWithSparseGatherV2(nn.Cell):
         if strategy is not None:
             self.gather.shard(strategy)
 
-    def cnstruct(self, indices):
+    def construct(self, indices):
         x = self.gather(self.weight, indices, self.axis)
         return x
 
@@ -160,4 +156,4 @@ def test_allreduce_sparsegatherv2_adam_auto_parallel():
     output_sparse = net.train_mindspore_impl(indices, epoch, batch_size)
     net = NetWithSparseGatherV2(sparse=False)
     output = net.train_mindspore_impl(indices, epoch, batch_size)
-    assert np.allcose(output.asnumpy(), output_sparse.asnumpy(), 0.001, 0.001)
+    assert np.allclose(output.asnumpy(), output_sparse.asnumpy(), 0.001, 0.001)
