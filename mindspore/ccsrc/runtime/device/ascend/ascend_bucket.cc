@@ -1,6 +1,18 @@
-//
-// Created by jojo on 1/26/21.
-//
+/**
+ * Copyright 2020 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
 
 #include "runtime/device/ascend/ascend_bucket.h"
 #include "runtime/mem.h"
@@ -29,17 +41,21 @@ AscendBucket::~AscendBucket() {
   DestroyEvent(&record_event_);
 }
 
-void AscendBucket::FreeDeviceMem() {
+void AscendBucket::FreeDeviceMem(void *dev_ptr) {
+  AscendMemoryPool::GetInstance().FreeTensorMem(dev_ptr);
+}
+
+void AscendBucket::FreeAllDeviceMem() {
   if (ar_input_addr_ != nullptr) {
     uint8_t *origin_dev_addr = ar_input_addr_ - kMemAlignSize;
     MS_LOG(INFO) << "start free addr:" << (void *)origin_dev_addr;
-    AscendMemoryPool::GetInstance().FreeTensorMem(origin_dev_addr);
+    FreeDeviceMem(origin_dev_addr);
     ar_input_addr_ = nullptr;
   }
   if (ar_output_addr_ != nullptr) {
     uint8_t *origin_dev_addr = ar_output_addr_ - kMemAlignSize;
     MS_LOG(INFO) << "start to free addr:" << (void *)origin_dev_addr;
-    AscendMemoryPool::GetInstance().FreeTensorMem(origin_dev_addr);
+    FreeDeviceMem(origin_dev_addr);
     ar_output_addr_ = nullptr;
   }
 }

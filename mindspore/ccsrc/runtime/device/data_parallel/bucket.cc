@@ -1,11 +1,22 @@
-//
-// Created by jojo on 1/23/21.
-//
+/**
+ * Copyright 2020 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
 
 #include "runtime/device/data_parallel/bucket.h"
 
 #include "runtime/device/memory_manager.h"
-#include "backend/session/anf_runtime_algorithm.h"
 #include "runtime/device/kernel_runtime_manager.h"
 #include "runtime/device/ascend/ascend_memory_pool.h"
 #include "runtime/device/data_parallel/tensor_event_manager.h"
@@ -114,7 +125,7 @@ void Bucket::UpdateTensorAddr() {
     auto device_address = std::dynamic_pointer_cast<DeviceAddress>(tensor->device_address());
     // release old addr and manage addr by this Bucket.
     auto origin_dev_ptr = device_address->GetMutablePtr();
-    ascend::AscendMemoryPool::GetInstance().FreeTensorMem(origin_dev_ptr);
+    FreeDeviceMem(origin_dev_ptr);
     device_address->from_mem_pool_ = false;
     device_address->set_ptr(new_tensor_output_addrs_[i]);
   }
@@ -127,7 +138,7 @@ void Bucket::Release() {
   memcpy_input_addrs_.clear();
   memcpy_output_addrs_.clear();
   tensor_type_list_.clear();
-  FreeDeviceMem();
+  FreeAllDeviceMem();
   full_ = false;
 }
 }  // namespace mindspore::device
