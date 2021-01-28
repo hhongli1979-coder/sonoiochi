@@ -151,6 +151,9 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
   // UpdateState eliminate
   updatestate_eliminater_ =
     MakeSubstitution(std::make_shared<UpdatestateEliminater>(), "updatestate_eliminater", prim::kPrimUpdateState);
+  switch_call_monad_eliminater_ =
+    MakeSubstitution(std::make_shared<SwitchCallMonadParameterEliminater>(), "switch_call_monad_eliminater",
+                     IsCNodeDup);
 
   // StopGradient eliminate
   stopgrad_eliminater_ =
