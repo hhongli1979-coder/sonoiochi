@@ -19,5 +19,5 @@ net = TrainStepWrap(NetWithLossClass(network), optimizer="Adam")
 export(net, x, label, file_name="one_net_train", file_format='MINDIR')
 
 saveInOut("../train_io/one_net", x, label, network, net)
-createCalibOutputFile("../train_io/one_net", x, network, "65", 2, 2, number_of_classes, 1, 1)  # output size = batch*num_of_classes
+createCalibOutputFile("../train_io/one_net", x, network, "66", 2, 2, number_of_classes, 1, 1)  # output size = batch*num_of_classes
 

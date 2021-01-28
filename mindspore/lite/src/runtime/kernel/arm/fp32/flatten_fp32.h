@@ -21,6 +21,7 @@
 #include "include/context.h"
 
 using mindspore::lite::InnerContext;
+using mindspore::schema::PrimitiveType_FlattenGrad;
 
 namespace mindspore::kernel {
 class FlattenCPUKernel : public LiteKernel {

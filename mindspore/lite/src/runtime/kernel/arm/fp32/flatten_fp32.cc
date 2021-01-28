@@ -15,6 +15,7 @@
  */
 
 #include "src/runtime/kernel/arm/fp32/flatten_fp32.h"
+#include <algorithm>
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
@@ -38,9 +39,12 @@ int FlattenCPUKernel::ReSize() { return RET_OK; }
 int FlattenCPUKernel::Run() {
   auto input = in_tensors_.at(0);
   auto output = out_tensors_.at(0);
-  memcpy(output->data_c(), input->data_c(), output->Size());
+  std::copy(reinterpret_cast<float *>(input->data_c()),
+            reinterpret_cast<float *>(input->data_c()) + input->ElementsNum(),
+            reinterpret_cast<float *>(output->data_c()));
   return RET_OK;
 }
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Flatten, LiteKernelCreator<FlattenCPUKernel>)
+REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_FlattenGrad, LiteKernelCreator<FlattenCPUKernel>)
 }  // namespace mindspore::kernel
