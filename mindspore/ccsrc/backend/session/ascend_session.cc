@@ -64,7 +64,7 @@
 #include "frontend/parallel/context.h"
 #include "utils/utils.h"
 #include "runtime/device/data_parallel/tensor_event_manager.h"
-#include "base/base_ref_utils.h"
+#include "utils/profile.h"
 #if ENABLE_CPU && ENABLE_D
 #include "ps/util.h"
 #include "ps/ps_cache/ps_cache_manager.h"
@@ -939,8 +939,6 @@ void AscendSession::AddGradAddrToBucket(const GraphId &graph_id, const CNodePtr 
     MS_LOG(EXCEPTION) << "unknown free graph id:" << graph_id;
   }
 
-
-
   auto free_bucket_index = free_bucket_iter->second;
   for (auto &tensor : grad_tensor) {
     if (free_bucket_index >= bucket_list.size()) {
@@ -951,7 +949,9 @@ void AscendSession::AddGradAddrToBucket(const GraphId &graph_id, const CNodePtr 
     free_bucket->AddGradTensor(tensor);
     if (free_bucket->full()) {
       MS_LOG(INFO) << "bucket is full";
+      auto stub1 = GetTime();
       RecordEvent(node, free_bucket);
+      MS_LOG(ERROR) << "cost record:" << (GetTime()-stub1)*1e6 << " us";
       free_bucket->Launch();
       free_bucket_index = ++free_bucket_iter->second;
       MS_LOG(INFO) << "new free bucket:" << free_bucket_index;

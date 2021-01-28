@@ -8,6 +8,7 @@
 #include "runtime/device/ascend/ascend_memory_pool.h"
 #include "backend/kernel_compiler/hccl/hcom_util.h"
 #include "backend/kernel_compiler/hccl/hccl_context.h"
+#include "utils/profile.h"
 
 namespace mindspore::device::ascend {
 void DestroyEvent(void **event) {
