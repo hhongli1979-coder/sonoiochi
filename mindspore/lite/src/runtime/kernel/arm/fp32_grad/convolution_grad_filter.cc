@@ -17,10 +17,13 @@
 #include "src/runtime/kernel/arm/fp32_grad/convolution_grad_filter.h"
 #include "src/kernel_registry.h"
 #include "nnacl/pack.h"
+#include "nnacl/fp32_grad/convolution_grad_filter.h"
 #include "nnacl/fp32_grad/pack_ext.h"
 #include "nnacl/fp32_grad/gemm.h"
 #include "include/errorcode.h"
 #include "src/runtime/runtime_api.h"
+
+
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -111,23 +114,34 @@ int ConvolutionGradFilterCPUKernel::Execute(int task_id) {
   int end = start + count;
 
   if (do_dw_) {
+#ifdef ENABLE_ARM
+    stride = UP_DIV(k_h * k_w, thread_num);
+    count = MSMIN(stride, k_h * k_w - stride * task_id);
+    start = stride * task_id;
+    end = start + count;
+    ConvDwFilterGrad(x_addr, dy_addr, dw_addr, start, count, conv_param);
+#else
+    stride = UP_DIV(groups, thread_num);
+    count = MSMIN(stride, groups - stride * task_id);
+    start = stride * task_id;
+    end = start + count;
+
     const int kernel_spatial = k_h * k_w;
-    for (int i = start; i < end; ++i) {
+    for (int i = 0; i < batch; ++i) {
       for (int ci = 0; ci < m; ci += chunk_) {
         int real_chunk = MSMIN(m - ci, chunk_);
         float *mat_b = workspace_temp + task_id * ws_size_;
         float *im = x_addr + (i * in_ch * in_h * in_w);
         RollingIm2ColPackDwUnitFp32(im, conv_param, mat_b, real_chunk, ci);
-        for (int j = 0; j < groups; ++j) {
+        for (int j = start; j < end; ++j) {
           float *mat_a = dy_addr + (i * groups) * m * k + j * (out_ch / groups) + ci * out_ch;
           float *mat_c = dw_addr + j * nweights / groups;
-          GemmMatmul(1, 0, k, n, real_chunk, 1, mat_a, out_ch, mat_b + (j * kernel_spatial), n * groups, 0, mat_tmp, n,
+          GemmMatmul(1, 0, k, n, real_chunk, 1, mat_a, out_ch, mat_b + (j * kernel_spatial), n * groups, 1, mat_c, n,
                      mat_workspace);
-          std::unique_lock<std::mutex> merge_lock(lock_);
-          AddMatrix(mat_tmp, mat_c, 1, k, n, n);
         }
       }
     }
+#endif
   } else if (do_img2col_) {
     for (int i = start; i < end; ++i) {
       for (int ci = 0; ci < m; ci += chunk_) {
