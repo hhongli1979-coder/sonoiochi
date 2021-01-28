@@ -412,13 +412,13 @@ TEST_F(TestPoolingGradFp32, MaxPoolingGradFp32) {
   ASSERT_NE(output_data, nullptr);
   // warm up loop
   for (int i = 0; i < 3; i++) {
-    MaxPoolingGrad(in_data, dx_data, dy_data, output_data, pooling_param, 1);
+    MaxPoolingGrad(in_data, dy_data, output_data, pooling_param->output_batch_, pooling_param);
   }
 
   int loop_count = 100;
   auto time_start = mindspore::lite::GetTimeUs();
   for (int i = 0; i < loop_count; i++) {
-    MaxPoolingGrad(in_data, dx_data, dy_data, output_data, pooling_param, 1);
+    MaxPoolingGrad(in_data, dy_data, output_data, pooling_param->output_batch_, pooling_param);
   }
   auto time_end = mindspore::lite::GetTimeUs();
   auto cost = time_end - time_start;
