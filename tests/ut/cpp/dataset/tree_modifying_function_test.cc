@@ -53,7 +53,7 @@ TEST_F(MindDataTestTreeModifying, AppendChild) {
   std::shared_ptr<Dataset> ds2 = ImageFolder(folder_path, false, SequentialSampler(0, 11));
   std::shared_ptr<Dataset> ds6 = ImageFolder(folder_path, false, SequentialSampler(0, 11));
   std::shared_ptr<Dataset> ds3 = ds1->Take(10);
-  std::shared_ptr<Dataset> ds4 = ds2->Concat({ds3}); // ds2 is the second child and ds3 is the first child!!!
+  std::shared_ptr<Dataset> ds4 = ds3->Concat({ds2});
   Status rc;
 
   std::shared_ptr<DatasetNode> root = ds4->IRNode();
@@ -67,7 +67,6 @@ TEST_F(MindDataTestTreeModifying, AppendChild) {
   rc = ds4_node->AppendChild(node_to_insert);
   EXPECT_EQ(rc, Status::OK());
   EXPECT_TRUE( ds4_node->Children()[2] == node_to_insert);
-  EXPECT_TRUE(node_to_insert->Parent() == ds4_node.get());
 }
 
 TEST_F(MindDataTestTreeModifying, InsertChildAt01) {
@@ -110,7 +109,7 @@ TEST_F(MindDataTestTreeModifying, InsertChildAt01) {
   std::shared_ptr<Dataset> ds3 = ds1->Take(10);
   std::shared_ptr<Dataset> ds5 = ImageFolder(folder_path, false, SequentialSampler(0, 11));
   std::shared_ptr<Dataset> ds2 = ds5->Repeat(4);
-  std::shared_ptr<Dataset> ds4 = ds2->Concat({ds3}); // ds2 is the second child and ds3 is the first child!!!
+  std::shared_ptr<Dataset> ds4 = ds3->Concat({ds2});
   Status rc;
   std::shared_ptr<DatasetNode> root = ds4->IRNode();
   auto ir_tree = std::make_shared<TreeAdapter>();
@@ -126,7 +125,6 @@ TEST_F(MindDataTestTreeModifying, InsertChildAt01) {
   rc = ds4_node->InsertChildAt(1, ds6_to_insert);
   EXPECT_EQ(rc, Status::OK());
   EXPECT_TRUE( ds4_node->Children()[1] == ds6_to_insert);
-  EXPECT_TRUE(ds6_to_insert->Parent() == ds4_node.get());
   EXPECT_TRUE( ds4_node->Children()[2] == ds2_node);
 
   // Case 2:
@@ -140,7 +138,6 @@ TEST_F(MindDataTestTreeModifying, InsertChildAt01) {
   rc = ds4_node->InsertChildAt(0, ds6_to_insert);
   EXPECT_EQ(rc, Status::OK());
   EXPECT_TRUE( ds4_node->Children()[0] == ds6_to_insert);
-  EXPECT_TRUE(ds6_to_insert->Parent() == ds4_node.get());
   EXPECT_TRUE( ds4_node->Children()[1] == ds3_node);
 
   // Case 3:
@@ -153,7 +150,6 @@ TEST_F(MindDataTestTreeModifying, InsertChildAt01) {
   rc = ds4_node->InsertChildAt(2, ds6_to_insert);
   EXPECT_EQ(rc, Status::OK());
   EXPECT_TRUE( ds4_node->Children()[2] == ds6_to_insert);
-  EXPECT_TRUE(ds6_to_insert->Parent() == ds4_node.get());
 }
 
 TEST_F(MindDataTestTreeModifying, InsertChildAt04) {
@@ -173,7 +169,7 @@ TEST_F(MindDataTestTreeModifying, InsertChildAt04) {
   std::shared_ptr<Dataset> ds3 = ds1->Take(10);
   std::shared_ptr<Dataset> ds5 = ImageFolder(folder_path, false, SequentialSampler(0, 11));
   std::shared_ptr<Dataset> ds2 = ds5->Repeat(4);
-  std::shared_ptr<Dataset> ds4 = ds2->Concat({ds3}); // ds2 is the second child and ds3 is the first child!!!
+  std::shared_ptr<Dataset> ds4 = ds3->Concat({ds2});
   Status rc;
   std::shared_ptr<DatasetNode> root = ds4->IRNode();
   auto ir_tree = std::make_shared<TreeAdapter>();
@@ -253,7 +249,7 @@ TEST_F(MindDataTestTreeModifying, InsertAbove01) {
   std::shared_ptr<Dataset> ds1 = ImageFolder(folder_path, false, SequentialSampler(0, 11));
   std::shared_ptr<Dataset> ds2 = ImageFolder(folder_path, false, SequentialSampler(0, 11));
   std::shared_ptr<Dataset> ds3 = ds1->Take(10);
-  std::shared_ptr<Dataset> ds4 = ds2->Concat({ds3}); // ds2 is the second child and ds3 is the first child!!!
+  std::shared_ptr<Dataset> ds4 = ds3->Concat({ds2});
   Status rc;
 
   std::shared_ptr<DatasetNode> root = ds4->IRNode();
@@ -267,9 +263,7 @@ TEST_F(MindDataTestTreeModifying, InsertAbove01) {
   rc = ds3_node->InsertAbove(ds5_to_insert);
   EXPECT_EQ(rc, Status::OK());
   EXPECT_TRUE(ds5_to_insert->Children()[0] == ds3_node);
-  EXPECT_TRUE( ds3_node->Parent() == ds5_to_insert.get());
   EXPECT_TRUE( ds4_node->Children()[0] == ds5_to_insert);
-  EXPECT_TRUE( ds5_to_insert->Parent() == ds4_node.get());
 }
 
 TEST_F(MindDataTestTreeModifying, InsertAbove02) {
@@ -280,7 +274,7 @@ TEST_F(MindDataTestTreeModifying, InsertAbove02) {
   std::shared_ptr<Dataset> ds1 = ImageFolder(folder_path, false, SequentialSampler(0, 11));
   std::shared_ptr<Dataset> ds2 = ImageFolder(folder_path, false, SequentialSampler(0, 11));
   std::shared_ptr<Dataset> ds3 = ds1->Take(10);
-  std::shared_ptr<Dataset> ds4 = ds2 + ds3; // ds2 is the second child and ds3 is the first child!!!
+  std::shared_ptr<Dataset> ds4 = ds3 + ds2;
   Status rc;
 
   std::shared_ptr<DatasetNode> root = ds4->IRNode();
@@ -294,9 +288,7 @@ TEST_F(MindDataTestTreeModifying, InsertAbove02) {
   rc = ds2_node->InsertAbove(ds6_to_insert);
   EXPECT_EQ(rc, Status::OK());
   EXPECT_TRUE(ds6_to_insert->Children()[0] == ds2_node);
-  EXPECT_TRUE( ds2_node->Parent() == ds6_to_insert.get());
   EXPECT_TRUE( ds4_node->Children()[1] == ds6_to_insert);
-  EXPECT_TRUE( ds6_to_insert->Parent() == ds4_node.get());
 }
 
 TEST_F(MindDataTestTreeModifying, InsertAbove03) {
@@ -307,7 +299,7 @@ TEST_F(MindDataTestTreeModifying, InsertAbove03) {
   std::shared_ptr<Dataset> ds1 = ImageFolder(folder_path, false, SequentialSampler(0, 11));
   std::shared_ptr<Dataset> ds2 = ImageFolder(folder_path, false, SequentialSampler(0, 11));
   std::shared_ptr<Dataset> ds3 = ds1->Take(10);
-  std::shared_ptr<Dataset> ds4 = ds2->Concat({ds3}); // ds2 is the second child and ds3 is the first child!!!
+  std::shared_ptr<Dataset> ds4 = ds3->Concat({ds2});
   Status rc;
 
   std::shared_ptr<DatasetNode> root = ds4->IRNode();
@@ -321,9 +313,7 @@ TEST_F(MindDataTestTreeModifying, InsertAbove03) {
   std::shared_ptr<RepeatNode> ds7_to_insert = std::make_shared<RepeatNode>(nullptr, 3);
   rc = ds1_node->InsertAbove(ds7_to_insert);
   EXPECT_TRUE(ds7_to_insert->Children()[0] == ds1_node);
-  EXPECT_TRUE( ds1_node->Parent() == ds7_to_insert.get());
   EXPECT_TRUE( ds3_node->Children()[0] == ds7_to_insert);
-  EXPECT_TRUE( ds7_to_insert->Parent() == ds3_node.get());
 }
 
 TEST_F(MindDataTestTreeModifying, Drop01) {
@@ -372,9 +362,9 @@ TEST_F(MindDataTestTreeModifying, Drop01) {
   std::shared_ptr<Dataset> ds9 = ds8->Skip(1);
   std::shared_ptr<Dataset> ds3 = ImageFolder(folder_path, false, SequentialSampler(0, 11));
   std::shared_ptr<Dataset> ds2 = ImageFolder(folder_path, false, SequentialSampler(0, 11));
-  std::shared_ptr<Dataset> ds4 = ds2->Concat({ds3}); // ds2 is the second child and ds3 is the first child!!!
+  std::shared_ptr<Dataset> ds4 = ds3->Concat({ds2});
   std::shared_ptr<Dataset> ds6 = ds4->Take(13);
-  std::shared_ptr<Dataset> ds10 = ds6 + ds9;
+  std::shared_ptr<Dataset> ds10 = ds9 + ds6;
   Status rc;
 
   std::shared_ptr<DatasetNode> root = ds10->IRNode();
@@ -392,7 +382,6 @@ TEST_F(MindDataTestTreeModifying, Drop01) {
   EXPECT_EQ(rc, Status::OK());
   // ds8 becomes a childless node
   EXPECT_TRUE(ds8_node->Children().empty());
-  EXPECT_TRUE(ds7_node->Parent() == nullptr);
   EXPECT_TRUE(ds7_node->Children().empty());
 
   // Case 2
@@ -407,8 +396,6 @@ TEST_F(MindDataTestTreeModifying, Drop01) {
   EXPECT_EQ(rc, Status::OK());
   // ds7 becomes a child of ds9
   EXPECT_TRUE(ds9_node->Children()[0] == ds7_node);
-  EXPECT_TRUE(ds7_node->Parent() == ds9_node.get());
-  EXPECT_TRUE(ds8_node->Parent() == nullptr);
   EXPECT_TRUE(ds8_node->Children().empty());
 }
 
@@ -437,9 +424,9 @@ TEST_F(MindDataTestTreeModifying, Drop03) {
   std::shared_ptr<Dataset> ds9 = ds8->Skip(1);
   std::shared_ptr<Dataset> ds3 = ImageFolder(folder_path, false, SequentialSampler(0, 11));
   std::shared_ptr<Dataset> ds2 = ImageFolder(folder_path, false, SequentialSampler(0, 11));
-  std::shared_ptr<Dataset> ds4 = ds2->Concat({ds3}); // ds2 is the second child and ds3 is the first child!!!
+  std::shared_ptr<Dataset> ds4 = ds3->Concat({ds2});
   std::shared_ptr<Dataset> ds6 = ds4->Take(13);
-  std::shared_ptr<Dataset> ds10 = ds6 + ds9;
+  std::shared_ptr<Dataset> ds10 = ds9 + ds6;
   Status rc;
 
   std::shared_ptr<DatasetNode> root = ds10->IRNode();
@@ -487,11 +474,11 @@ TEST_F(MindDataTestTreeModifying, Drop04) {
   std::shared_ptr<Dataset> ds9 = ds8->Skip(1);
   std::shared_ptr<Dataset> ds3 = ImageFolder(folder_path, false, SequentialSampler(0, 11));
   std::shared_ptr<Dataset> ds2 = ImageFolder(folder_path, false, SequentialSampler(0, 11));
-  std::shared_ptr<Dataset> ds4 = ds2->Concat({ds3}); // ds2 is the second child and ds3 is the first child!!!
+  std::shared_ptr<Dataset> ds4 = ds3->Concat({ds2});
   std::shared_ptr<Dataset> ds5 = ImageFolder(folder_path, false, SequentialSampler(0, 11));
   std::shared_ptr<Dataset> ds1 = ImageFolder(folder_path, false, SequentialSampler(0, 11));
-  std::shared_ptr<Dataset> ds6 = ds1->Concat({ds5, ds4});  // ds1 is put after (ds5, ds4)!!!
-  std::shared_ptr<Dataset> ds10 = ds6 + ds9;
+  std::shared_ptr<Dataset> ds6 = ds5->Concat({ds4, ds1});
+  std::shared_ptr<Dataset> ds10 = ds9 + ds6;
   Status rc;
 
   std::shared_ptr<DatasetNode> root = ds10->IRNode();
@@ -509,15 +496,67 @@ TEST_F(MindDataTestTreeModifying, Drop04) {
   EXPECT_EQ(rc, Status::OK());
   EXPECT_TRUE(ds6_node->Children().size() == 2);
   EXPECT_TRUE(ds6_node->Children()[0] == ds4_node);
-  EXPECT_TRUE(ds4_node->Parent() == ds6_node.get());
-  EXPECT_TRUE(ds5_node->Parent() == nullptr);
   EXPECT_TRUE(ds5_node->Children().empty());
 }
 
 TEST_F(MindDataTestTreeModifying, Drop05) {
   MS_LOG(INFO) << "Doing MindDataTestTreeModifying-Drop05";
   /*
-   * Case 5: When the node has more than one child and more than one sibling, Drop() will raise an error.
+   * Case 5: When the node has only one child but has siblings, Drop() detaches the node from its tree and the node's
+   *         children become its parent's children.
+   *
+   * Input tree:
+   *       ds10
+   *      /    \
+   *    ds9    ds6
+   *     |   /  |  \
+   *    ds8 ds5 ds4 ds1
+   *     |      |
+   *    ds7    ds3
+   *
+   *   ds4->Drop() yields the tree below:
+   *
+   *       ds10
+   *      /    \
+   *    ds9    ds6
+   *     |   /  |  \
+   *    ds8 ds5 ds3 ds1
+   *     |
+   *    ds7
+   *
+   */
+  std::string folder_path = datasets_root_path_ + "/testPK/data/";
+  std::shared_ptr<Dataset> ds7 = ImageFolder(folder_path, false, SequentialSampler(0, 11));
+  std::shared_ptr<Dataset> ds8 = ds7->Take(20);
+  std::shared_ptr<Dataset> ds9 = ds8->Skip(1);
+  std::shared_ptr<Dataset> ds3 = ImageFolder(folder_path, false, SequentialSampler(0, 11));
+  std::shared_ptr<Dataset> ds4 = ds3->Skip(1);
+  std::shared_ptr<Dataset> ds5 = ImageFolder(folder_path, false, SequentialSampler(0, 11));
+  std::shared_ptr<Dataset> ds1 = ImageFolder(folder_path, false, SequentialSampler(0, 11));
+  std::shared_ptr<Dataset> ds6 = ds5->Concat({ds4, ds1});
+  std::shared_ptr<Dataset> ds10 = ds9 + ds6;
+  Status rc;
+
+  std::shared_ptr<DatasetNode> root = ds10->IRNode();
+  auto ir_tree = std::make_shared<TreeAdapter>();
+  rc = ir_tree->Compile(root);  // Compile adds a new RootNode to the top of the tree
+  EXPECT_EQ(rc, Status::OK());
+  // Descend two levels as Compile adds the root node and the epochctrl node on top of ds4
+  std::shared_ptr<DatasetNode> ds10_node = ir_tree->RootIRNode()->Children()[0]->Children()[0];
+  std::shared_ptr<DatasetNode> ds6_node = ds10_node->Children()[1];
+  std::shared_ptr<DatasetNode> ds4_node = ds6_node->Children()[1];
+  std::shared_ptr<DatasetNode> ds3_node = ds4_node->Children()[0];
+  rc = ds4_node->Drop();
+  EXPECT_EQ(rc, Status::OK());
+  EXPECT_TRUE(ds6_node->Children().size() == 3);
+  EXPECT_TRUE(ds6_node->Children()[1] == ds3_node);
+  EXPECT_TRUE(ds4_node->Children().empty());
+}
+
+TEST_F(MindDataTestTreeModifying, Drop06) {
+  MS_LOG(INFO) << "Doing MindDataTestTreeModifying-Drop06";
+  /*
+   * Case 6: When the node has more than one child and more than one sibling, Drop() will raise an error.
    *         If we want to drop ds4 from the input tree, ds4->Drop() will not work. We will have to do it
    *         with a combination of Drop(), InsertChildAt()
    *
@@ -547,11 +586,11 @@ TEST_F(MindDataTestTreeModifying, Drop05) {
   std::shared_ptr<Dataset> ds9 = ds8->Skip(1);
   std::shared_ptr<Dataset> ds3 = ImageFolder(folder_path, false, SequentialSampler(0, 11));
   std::shared_ptr<Dataset> ds2 = ImageFolder(folder_path, false, SequentialSampler(0, 11));
-  std::shared_ptr<Dataset> ds4 = ds2->Concat({ds3}); // ds2 is the second child and ds3 is the first child!!!
+  std::shared_ptr<Dataset> ds4 = ds3->Concat({ds2});
   std::shared_ptr<Dataset> ds5 = ImageFolder(folder_path, false, SequentialSampler(0, 11));
   std::shared_ptr<Dataset> ds1 = ImageFolder(folder_path, false, SequentialSampler(0, 11));
-  std::shared_ptr<Dataset> ds6 = ds1->Concat({ds5, ds4});  // ds1 is put after (ds5, ds4)!!!
-  std::shared_ptr<Dataset> ds10 = ds6 + ds9;
+  std::shared_ptr<Dataset> ds6 = ds5->Concat({ds4, ds1});  // ds1 is put after (ds5, ds4)!!!
+  std::shared_ptr<Dataset> ds10 = ds9 + ds6;
   Status rc;
 
   std::shared_ptr<DatasetNode> root = ds10->IRNode();

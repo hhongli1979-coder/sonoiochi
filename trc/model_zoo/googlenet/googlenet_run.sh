@@ -12,10 +12,10 @@ PWD=`pwd`
 echo $PWD/$MODEL"_export.py"
 
 echo "============Exporting=========="
-docker run -it --user $(id -u):$(id -g) -w $PWD --runtime=nvidia -v /home/$USER:/home/$USER -v /opt/share:/opt/share --privileged=true mindspore_dev:5 python $MODEL"_export.py"
+docker run -it --user $(id -u):$(id -g) -w $PWD --runtime=nvidia -v /home/$USER:/home/$USER -v /opt/share:/opt/share --privileged=true mindspore_dev:8 python $MODEL"_export.py"
 
 echo "============Converting========="
-$CONVERTER --fmk=MINDIR --trainModel=true --modelFile=$MODEL"_tod.pb" --outputFile=$MODEL"_tod"
+$CONVERTER --fmk=MINDIR --trainModel=true --modelFile=$MODEL"_tod.mindir" --outputFile=$MODEL"_tod" || exit 1
 
 echo "============Running============"
 $NET_RUNNER -f $MODEL"_tod.ms" -e 1 -d "/opt/share/dataset/ZQ_dataset/"

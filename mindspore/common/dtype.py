@@ -104,6 +104,7 @@ Bool = typing.Bool
 String = typing.String
 List = typing.List
 Tuple = typing.Tuple
+Dict = typing.Dict
 Slice = typing.Slice
 function_type = typing.Function
 Ellipsis_ = typing.TypeEllipsis
@@ -111,6 +112,7 @@ none_type = typing.TypeNone
 env_type_type = typing.EnvType
 tensor_type = typing.TensorType
 anything_type = typing.TypeAnything
+ref_type = typing.RefType
 
 number_type = (int8,
                int16,

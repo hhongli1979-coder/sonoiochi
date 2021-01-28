@@ -17,7 +17,6 @@
 #include <string.h>
 #include "nnacl/fp32_grad/batch_norm.h"
 
-
 void var2Invar(float *save_var, int size, float eps) {
   for (int i = 0; i < size; i++) {
     save_var[i] = 1.0f / sqrt(save_var[i] + eps);
@@ -51,7 +50,6 @@ void backwardAll(const float *restrict in, const float *restrict yt, const float
     }
   }
 }
-
 void backwardP1(const float *restrict in, const float *restrict yt, const float *restrict mean,
                 const float *restrict invar, const float *restrict scale, int size, int ch, float *restrict dxhat_sum,
                 float *restrict dxhathat_sum, float *restrict dbias, float *restrict dscale) {
@@ -84,13 +82,3 @@ void backwardP2(const float *restrict in, const float *restrict yt, const float 
     }
   }
 }
-
-void Accumulate(float *dst, const float *src, int channels, int threads) {
-  for (int i = 0; i < threads - 1; i++) {
-    for (int c = 0; c < channels; c++) {
-      dst[c] += src[i*channels +c];
-    }
-  }
-}
-
-

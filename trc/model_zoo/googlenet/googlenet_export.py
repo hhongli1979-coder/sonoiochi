@@ -4,7 +4,8 @@ import mindspore as M
 from mindspore.train.serialization import export
 
 sys.path.append('../utils')
-from train_utils import TrainStepWrap, NetWithLossClass
+from train_utils import TrainWrap
+import os
 
 sys.path.append('../../../model_zoo/official/cv/googlenet/')
 from src.googlenet import GoogleNet
@@ -12,11 +13,14 @@ from src.googlenet import GoogleNet
 M.context.set_context(mode=M.context.PYNATIVE_MODE,device_target="GPU", save_graphs=False)
 
 n = GoogleNet(num_classes=10)
-n.set_train()
 
-x=M.Tensor(np.ones((32,3,224,224)), M.float32)
-label = M.Tensor(np.zeros([32, 10]).astype(np.float32))
-net = TrainStepWrap(NetWithLossClass(n), optimizer="Adam")
-export(net, x, label, file_name="googlenet_tod.pb", file_format='MINDIR')
+x=M.Tensor(np.random.randn(2,3,224,224), M.float32)
+label = M.Tensor(np.zeros([2, 10]).astype(np.float32))
+loss_fn = M.nn.SoftmaxCrossEntropyWithLogits(sparse=False)
+optimizer = M.nn.SGD(n.trainable_params(), learning_rate=0.01, momentum=0.9, dampening=0.0, weight_decay=5e-4, nesterov=True, loss_scale=0.9)
 
+net = TrainWrap(n, loss_fn, optimizer)
+
+export(net, x, label, file_name="googlenet_train", file_format='MINDIR')
 print("finished exporting")
+

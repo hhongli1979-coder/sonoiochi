@@ -487,7 +487,7 @@ build_mindspore()
 
 checkndk() {
     if [ "${ANDROID_NDK}" ]; then
-        echo -e "\e[31mANDROID_NDK_PATH=$ANDROID_NDK  \e[0m"
+        echo -e "\e[31mANDROID_NDK=$ANDROID_NDK  \e[0m"
     else
         echo -e "\e[31mplease set ANDROID_NDK in environment variable for example: export ANDROID_NDK=/root/usr/android-ndk-r20b/ \e[0m"
         exit 1
@@ -508,6 +508,11 @@ get_version() {
     VERSION_MINOR=$(grep "const int ms_version_minor =" ${BASEPATH}/mindspore/lite/include/version.h | tr -dc "[0-9]")
     VERSION_REVISION=$(grep "const int ms_version_revision =" ${BASEPATH}/mindspore/lite/include/version.h | tr -dc "[0-9]")
     VERSION_STR=${VERSION_MAJOR}.${VERSION_MINOR}.${VERSION_REVISION}
+}
+
+write_commit_file() {
+    COMMIT_STR=$(git log -1 | grep commit)
+    echo ${COMMIT_STR} > "${BASEPATH}/mindspore/lite/build/.commit_id"
 }
 
 build_lite()
@@ -542,6 +547,7 @@ build_lite()
     fi
     mkdir -pv build
     cd build
+    write_commit_file
     BUILD_TYPE="Release"
     if [[ "${DEBUG_MODE}" == "on" ]]; then
       BUILD_TYPE="Debug"
@@ -701,7 +707,7 @@ build_java() {
 
 make_clean()
 {
-  echo "enbale make clean"
+  echo "enable make clean"
   cd "${BUILD_PATH}/mindspore"
   cmake --build . --target clean
 }
