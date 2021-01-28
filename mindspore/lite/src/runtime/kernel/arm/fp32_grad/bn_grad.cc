@@ -134,10 +134,10 @@ int BNGradCPUKernel::Run() {
       return RET_ERROR;
     }
   } else {
-    int threads[] = {thread_num_, 1, thread_num_};
-    for (int stage = 0; stage < 3; stage++) {
-      stage_ = stage;
-      int error_code = ParallelLaunch(this->context_->thread_pool_, BNGradRun, this, threads[stage]);
+    const std::vector<int> threads = {thread_num_, 1, thread_num_};
+    for (size_t stage = 0; stage < threads.size(); stage++) {
+      stage_ = static_cast<int>(stage);
+      int error_code = ParallelLaunch(this->context_->thread_pool_, BNGradRun, this, threads.at(stage));
       if (error_code != RET_OK) {
         MS_LOG(ERROR) << "BN function error error_code[" << error_code << "]";
         return RET_ERROR;
