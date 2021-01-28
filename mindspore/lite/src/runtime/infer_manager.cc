@@ -19,6 +19,7 @@
 #include "nnacl/infer/common_infer.h"
 #include "nnacl/infer/adam_infer.h"
 #include "nnacl/infer/addn_infer.h"
+#include "nnacl/infer/add_sub_grad_infer.h"
 #include "nnacl/infer/apply_momentum_infer.h"
 #include "nnacl/infer/argmax_infer.h"
 #include "nnacl/infer/argmin_infer.h"
@@ -146,16 +147,19 @@ void TensorC2Tensor(TensorC *src, Tensor *dst) {
   dst->set_shape(std::vector<int>(src->shape_, src->shape_ + src->shape_size_));
 }
 
-void TensorList2TensorListC(TensorList *src, TensorListC *dst) {
+int TensorList2TensorListC(TensorList *src, TensorListC *dst) {
   dst->data_type_ = static_cast<TypeIdC>(src->data_type());
   dst->format_ = src->format();
   dst->element_num_ = src->shape().empty() ? 0 : src->shape().at(0);
 
+  dst->tensors_ = reinterpret_cast<TensorC **>(malloc(dst->element_num_ * sizeof(TensorC *)));
+
   for (size_t i = 0; i < dst->element_num_; i++) {
+    dst->tensors_[i] = reinterpret_cast<TensorC *>(malloc(sizeof(TensorC)));
     if (dst->tensors_[i] == nullptr) {
-      dst->tensors_[i] = reinterpret_cast<TensorC *>(malloc(sizeof(TensorC)));
+      return NNACL_ERR;
     }
-    Tensor2TensorC(src->tensors().at(i), dst->tensors_[i]);  // note: use pushback?
+    Tensor2TensorC(src->tensors().at(i), dst->tensors_[i]);
   }
 
   dst->tensors_data_type_ = static_cast<TypeIdC>(src->tensors_data_type());
@@ -164,6 +168,7 @@ void TensorList2TensorListC(TensorList *src, TensorListC *dst) {
     dst->element_shape_[i] = src->element_shape().at(i);
   }
   dst->max_elements_num_ = src->max_elements_num();
+  return NNACL_OK;
 }
 
 void TensorListC2TensorList(TensorListC *src, TensorList *dst) {
@@ -199,8 +204,11 @@ int KernelInferShape(const std::vector<lite::Tensor *> &inputs, std::vector<lite
         break;
       }
       memset(tensor_list_c, 0, sizeof(TensorListC));
-      TensorList2TensorListC(tensor_list, tensor_list_c);
-      in_tensors.push_back(reinterpret_cast<TensorC *>(tensor_list_c));  // in_tensors[0]
+      ret = TensorList2TensorListC(tensor_list, tensor_list_c);
+      if (ret != RET_OK) {
+        return NNACL_ERR;
+      }
+      in_tensors.push_back(reinterpret_cast<TensorC *>(tensor_list_c));
     } else {
       // Tensor -> TensorC
       auto *tensor_c = reinterpret_cast<TensorC *>(malloc(sizeof(TensorC)));
@@ -222,7 +230,7 @@ int KernelInferShape(const std::vector<lite::Tensor *> &inputs, std::vector<lite
       parameter->type_ == mindspore::schema::PrimitiveType_TensorListReserve ||
       parameter->type_ == mindspore::schema::PrimitiveType_TensorListSetItem) {
     // TensorListC ->TensorC
-    auto *tmp0 = reinterpret_cast<TensorListC *>(malloc(sizeof(TensorListC)));  // note: malloc or new ?
+    auto *tmp0 = reinterpret_cast<TensorListC *>(malloc(sizeof(TensorListC)));
     if (tmp0 == nullptr) {
       ret = RET_ERROR;
     } else {
@@ -248,7 +256,6 @@ int KernelInferShape(const std::vector<lite::Tensor *> &inputs, std::vector<lite
   if (ret == RET_OK) {
     for (size_t i = 0; i < out_tensors.size(); i++) {
       if (reinterpret_cast<TensorListC *>(out_tensors.at(i))->data_type_ == TypeIdC::kObjectTypeTensorType) {
-        // TensorC -> TensorListC -> TensorList -> Tensor
         auto *tensor_list_c = reinterpret_cast<TensorListC *>(out_tensors.at(i));
         auto *tensor_list = reinterpret_cast<TensorList *>(outputs->at(i));
         tensor_list->set_shape({static_cast<int>(tensor_list_c->element_num_)});
@@ -295,9 +302,13 @@ static RegistryInferShape g_Deconv2dInferShape(mindspore::schema::PrimitiveType_
 static RegistryInferShape g_SquaredDifferenceInferShape(mindspore::schema::PrimitiveType_SquaredDifference,
                                                         ArithmeticInferShape);
 static RegistryInferShape g_AddInferShape(mindspore::schema::PrimitiveType_AddFusion, ArithmeticInferShape);
+static RegistryInferShape g_AddSubInferShape(mindspore::schema::PrimitiveType_AddGrad, AddSubGradInferShape);
 static RegistryInferShape g_SubInferShape(mindspore::schema::PrimitiveType_SubFusion, ArithmeticInferShape);
+static RegistryInferShape g_SubGradInferShape(mindspore::schema::PrimitiveType_SubGrad, AddSubGradInferShape);
 static RegistryInferShape g_DivInferShape(mindspore::schema::PrimitiveType_DivFusion, ArithmeticInferShape);
+static RegistryInferShape g_DivGradInferShape(mindspore::schema::PrimitiveType_DivGrad, ArithmeticGradInferShape);
 static RegistryInferShape g_MulInferShape(mindspore::schema::PrimitiveType_MulFusion, ArithmeticInferShape);
+static RegistryInferShape g_MulGradInferShape(mindspore::schema::PrimitiveType_MulGrad, ArithmeticGradInferShape);
 static RegistryInferShape g_FloorDivInferShape(mindspore::schema::PrimitiveType_FloorDiv, ArithmeticInferShape);
 static RegistryInferShape g_RealDivInferShape(mindspore::schema::PrimitiveType_RealDiv, ArithmeticInferShape);
 static RegistryInferShape g_LogicalOrInferShape(mindspore::schema::PrimitiveType_LogicalOr, ArithmeticInferShape);
@@ -319,10 +330,6 @@ static RegistryInferShape g_SkipGramInferShape(mindspore::schema::PrimitiveType_
 static RegistryInferShape g_StridedSliceInferShape(mindspore::schema::PrimitiveType_StridedSlice,
                                                    StridedSliceInferShape);
 static RegistryInferShape g_StackInferShape(mindspore::schema::PrimitiveType_Stack, StackInferShape);
-
-// note: this will be added
-// static RegistryInferShape g_ArithmeticGradInferShape(mindspore::schema::PrimitiveType_ArithmeticGrad,
-// ArithmeticGradInferShape);
 
 static RegistryInferShape g_AssignInferShape(mindspore::schema::PrimitiveType_Assign, AssignInferShape);
 static RegistryInferShape g_BnGradInferShape(mindspore::schema::PrimitiveType_BatchNormGrad, BnGradInferShape);

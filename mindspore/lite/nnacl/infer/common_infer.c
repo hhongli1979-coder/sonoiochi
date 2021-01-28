@@ -23,14 +23,8 @@ int FreeTensorListData(TensorListC *tensor_list) {
     return NNACL_OK;
   }
   for (int i = 0; i < tensor_list->element_num_; ++i) {
-    // if (tensor_list->tensors_[i] != NULL) {
-    // delete this->tensors_[i];
-    // free(tensor_list->tensors_[i]); note: maybe need
     tensor_list->tensors_[i] = NULL;
-    // }
   }
-  // tensors_.clear(); //note: correct?
-  // tensor_list->element_num_ = 0; //note: maybe need
   return NNACL_OK;
 }
 
@@ -49,6 +43,10 @@ int MallocTensorListData(TensorListC *tensor_list, TypeIdC dtype, vvector *tenso
     return NNACL_ERR;
   }
   tensor_list->tensors_data_type_ = dtype;
+  tensor_list->tensors_ = (TensorC **)malloc(tensor_list->element_num_ * sizeof(TensorC *));  // free in infer_manager
+  if (tensor_list->tensors_ == NULL) {
+    return NNACL_NULL_PTR;
+  }
   for (int i = 0; i < tensor_list->element_num_; ++i) {
     TensorC *tensor_ptr = (TensorC *)malloc(sizeof(TensorC));
     if (tensor_ptr == NULL) {

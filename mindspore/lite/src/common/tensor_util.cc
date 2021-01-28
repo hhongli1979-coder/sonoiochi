@@ -74,10 +74,26 @@ void FreeAllTensorC(std::vector<TensorC *> *tensors_in) {
     if (i == nullptr) {
       continue;
     }
-    free(i);
-    i = nullptr;
+    if (i->data_type_ == kObjectTypeTensorType) {
+      TensorListC *tensorListC = reinterpret_cast<TensorListC *>(i);
+      FreeTensorListC(tensorListC);
+      tensorListC = nullptr;
+    } else {
+      free(i);
+      i = nullptr;
+    }
   }
   tensors_in->clear();
+}
+
+void FreeTensorListC(TensorListC *tensorListC) {
+  for (size_t i = 0; i < tensorListC->element_num_; i++) {
+    free(tensorListC->tensors_[i]);
+    tensorListC->tensors_[i] = nullptr;
+  }
+  free(tensorListC->tensors_);
+  tensorListC->tensors_ = nullptr;
+  free(tensorListC);
 }
 
 }  // namespace lite
