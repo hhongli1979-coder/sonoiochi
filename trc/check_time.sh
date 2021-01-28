@@ -76,7 +76,7 @@ while getopts "fht:pdve:m:" opt; do
             platform="pc"
             ;;
         v)
-           debug="valgrind"
+           debug="valgrind --leak-check=full"
            echo "debug is valgrind"
            platform="pc"
             ;;

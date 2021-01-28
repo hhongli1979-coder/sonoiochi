@@ -70,10 +70,12 @@ def saveT(t,file):
 def createCalibOutputFile(name, x, net, output_name, dims, batch, height, width, channel):
   y_name = name + "_outputs.bin"
   y=net(x)
+  print(y)
   if (type(y) == tuple):
+    j = 0
     for t in y:
       with open(y_name, 'w') as f:
-        f.write(str(output_name) + " ")
+        f.write(str(output_name[j]) + " ")
         f.write(str(dims) + " ")
         f.write(str(batch) + " ")
         f.write(str(height) + " ")
@@ -81,6 +83,7 @@ def createCalibOutputFile(name, x, net, output_name, dims, batch, height, width,
         f.write(str(channel) + " " + "\n")
         for x in t.asnumpy().flatten():
           f.write(str(x)+' ')
+        j = j+1
   else:  # single output
     # print("y:\n", y)
     with open(y_name, 'w') as f:
@@ -108,18 +111,43 @@ def saveInOut(name, x, l, net, net_train, sparse=False, epoch=1):
   
   net.set_train(False)
   y=net(x)
-  y2_name = name + "_output2.bin"
-  saveT(y, y2_name)
+  # print("Before train, set_train false - y:\n", y)
+  if isinstance(y,tuple):
+    i = 3
+    for t in y:
+      with open(name + "_output" + str(i) + ".bin", 'w') as f:
+        for j in t.asnumpy().flatten():
+          f.write(str(j)+' ')
+      i = i+1
+  else:
+    y2_name = name + "_output2.bin"
+    saveT(y, y2_name)
   
   #train network
   net.set_train(True)
   for i in range(epoch):
     z = net_train(x, l)
-    print(z)
+    print("z:\n",z)
 
   #save Y after training
   net.set_train(False)
   y=net(x)
-  y_name = name + "_output1.bin"
-  saveT(y, y_name)
-  print(y)
+  if isinstance(y,tuple):
+    i = 1
+    for t in y:
+      with open(name + "_output" + str(i) + ".bin", 'w') as f:
+        for j in t.asnumpy().flatten():
+          f.write(str(j)+' ')
+      i = i+1
+  else:
+    y_name = name + "_output1.bin"
+    saveT(y, y_name)
+    # print(y)
+
+
+def saveInferenceData(name, x, batch):
+  at = M.Tensor(x.asnumpy().transpose(0,2,3,1))
+  a = at.asnumpy()
+  for i in range(batch):
+      t = a[i,:,:,:]
+      t.tofile(name + "_inf_input" + str(i) + ".bin")

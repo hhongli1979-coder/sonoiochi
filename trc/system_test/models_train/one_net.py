@@ -17,6 +17,24 @@ class AdaptiveAvgPool(nn.Cell):
     def construct(self, x):
         return self.mean(x, (2,3)) ## This is not a general case
 
+
+class AuxLogits(nn.Cell):
+    def __init__(self, in_channels, num_classes=10):
+        super(AuxLogits, self).__init__()
+        self.avg_pool = nn.AvgPool2d(5, stride=3, pad_mode='valid')
+        self.conv2d_0 = nn.Conv2d(in_channels, 128, kernel_size=1)
+        self.conv2d_1 = nn.Conv2d(128, 768, kernel_size=5, pad_mode='valid')
+        self.flatten = P.Flatten()
+        self.fc = nn.Dense(in_channels, num_classes)
+
+    def construct(self, x):
+        x = self.avg_pool(x)
+        x = self.conv2d_0(x)
+        x = self.conv2d_1(x)
+        x = self.flatten(x)
+        x = self.fc(x)
+        return x
+
 class oneNet(nn.Cell):
     """
     onenet
@@ -41,11 +59,13 @@ class oneNet(nn.Cell):
         self.pad = nn.Pad(mode='CONSTANT', paddings=test_paddings)
         if self.include_top:
             dropout_ratio = 1.0
-            self.flatten = nn.Flatten()
+            self.flatten = P.Flatten()
             self.fc1 = fc_with_initialize(20*3*3, 1024)
             self.fc2 = fc_with_initialize(20, 20)
             self.fc3 = fc_with_initialize(1024, num_classes)
             self.dropout = nn.Dropout(dropout_ratio)
+        self.strided_slice = P.StridedSlice()
+        self.slice = P.Slice()
 
     def construct(self, x):
         """define network"""
@@ -59,9 +79,12 @@ class oneNet(nn.Cell):
         x = self.avg_pool2d(x)
         x = self.bn1(x)
         x = self.avg_pool(x)
-        if not self.include_top:
-            return x
+        # x = self.strided_slice(x, (0, 0, 0, 0), (1, 1, 1, 1), (1, 1, 1, 1))
+        # if not self.include_top:
+        #     return x
         x = self.flatten(x)
+        # x = self.fc2(x)
+        # print(x.shape)
         x = self.sigmoid(x)
         x = self.dropout(x)
         x = self.fc2(x)
