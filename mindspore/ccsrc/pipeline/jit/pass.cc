@@ -189,6 +189,7 @@ OptPassGroupMap GetOptPassesAfterCconv(const opt::irpass::OptimizeIRPassLib &irp
     // Safe inlining,
     irpass.inline_,
     irpass.updatestate_eliminater_,
+    irpass.switch_call_monad_eliminater_,
     irpass.stopgrad_eliminater_,
     irpass.partial_eliminate_,
   });
