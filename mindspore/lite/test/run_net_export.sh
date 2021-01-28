@@ -44,8 +44,7 @@ logs_path=${basepath}/logs_train
 rm -rf ${logs_path}
 mkdir -p ${logs_path}
 
-docker_image=mindspore_dev:8
-
+docker_image=mindspore/mindspore-gpu:1.1.0
 # Export models
 echo "Start Exporting models ..."
 # Set log files
