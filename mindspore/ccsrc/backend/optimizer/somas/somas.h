@@ -52,7 +52,7 @@ class Somas {
   void DumpSomasMemoryIR(const string filename);
 
   static bool NodeSort(SomasNodePtr, SomasNodePtr);
-  std::vector<DynamicBitSet> tensor_relation;
+  std::vector<DynamicBitSet> reuse_matrix_;
 
  private:
   // Maps
@@ -121,6 +121,14 @@ class Somas {
   std::string GetSplitName(const string &scope_name) const;
   size_t CalcLowerBound() const;
   void GenStatisticInfo();
+  void ComputeOneTensorConflicts(const std::shared_ptr<SomasTensor> &calc_tensor,
+                                 const std::vector<SomasTensorPtr> &all_tensors_list,
+                                 const vector<DynamicBitSet> &nodes_dependency,
+                                 std::vector<DynamicBitSet> *tensor_relation) const;
+  void ComputeMultiTensorConflicts(const std::vector<SomasTensorPtr> &calc_tensors_list,
+                                   const std::vector<SomasTensorPtr> &all_tensors_list,
+                                   const vector<DynamicBitSet> &nodes_dependency,
+                                   std::vector<DynamicBitSet> *tensor_relation) const;
 };
 
 using SomasPtr = std::shared_ptr<Somas>;
