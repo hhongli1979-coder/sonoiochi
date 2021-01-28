@@ -304,6 +304,7 @@ def test_partial_parameter():
             self.input = input_z
 
         def construct(self):
+            # getattr of all will be convert to Partial
             out = self.input.all(axis=())
             return out
 
