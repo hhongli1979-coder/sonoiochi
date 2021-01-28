@@ -597,4 +597,76 @@ AnfNodePtr UpdatestateEliminater::operator()(const OptimizerPtr &, const AnfNode
   return nullptr;
 }
 
+// Eliminate Monad parameter for switch call.
+// Convert:
+//     x = Load(x, u)
+//     u = UpdateState(u, x)
+//     ...
+//     g1 = Partial(...)
+//     g2 = Partial(...)
+//     s = switch(cond, g1, g2)
+//     res = s(u)
+// To:
+//     x = Load(x, u)
+//     u = UpdateState(u, x)
+//     ...
+//     g1 = Partial(..., u)
+//     g2 = Partial(..., u)
+//     s = switch(cond, g1, g2)
+//     res = s()
+AnfNodePtr EliminateMonadParameterForSwitchCall(const AnfNodePtr &node) {
+  const CNodePtr &switch_call = dyn_cast<CNode>(node);
+  if (switch_call == nullptr) {
+    return nullptr;
+  }
+  auto fg = switch_call->func_graph();
+  if (fg == nullptr) {
+    return nullptr;
+  }
+  auto mgr = fg->manager();
+  if (mgr == nullptr) {
+    return nullptr;
+  }
+  if (switch_call->inputs().size() < 2) {
+    return nullptr;
+  }
+  constexpr size_t primary_index = 0;
+  auto switch_node = switch_call->input(primary_index);
+  if (!IsPrimitiveCNode(switch_node, prim::kPrimSwitch)) {
+    return nullptr;
+  }
+  MS_LOG(DEBUG) << "Found switch call with monad parameter, " << switch_call->DebugString();
+  // Monad parameter in switch call.
+  constexpr size_t input_index = 1;
+  auto monad_node = switch_call->input(input_index);
+
+  auto switch_cnode = dyn_cast<CNode>(switch_node);
+  if (switch_cnode == nullptr) {
+    MS_LOG(EXCEPTION) << "switch node cast to CNode failed, " << switch_node->DebugString();
+  }
+  constexpr size_t condition_index = 1;
+  constexpr size_t first_fg_index = 2;
+  constexpr size_t second_fg_index = 3;
+  auto fg1_node = switch_cnode->input(first_fg_index);
+  auto fg2_node = switch_cnode->input(second_fg_index);
+  auto build_partial = [&fg, &monad_node](const AnfNodePtr &node) {
+    if (IsPrimitiveCNode(node, prim::kPrimPartial)) {  // Node is Partial CNode.
+      auto new_node = fg->NewCNode(node->cast<CNodePtr>()->inputs());
+      new_node->add_input(monad_node);
+      return new_node;
+    } else {  // Node is FuncGraph ValueNode.
+      return fg->NewCNode({NewValueNode(prim::kPrimPartial), node, monad_node});
+    }
+  };
+  fg1_node = build_partial(fg1_node);
+  fg2_node = build_partial(fg2_node);
+  auto cond = switch_cnode->input(condition_index);
+  auto new_switch_cnode = fg->NewCNode({NewValueNode(prim::kPrimSwitch), cond, fg1_node, fg2_node});
+  auto new_switch_call = fg->NewCNode({new_switch_cnode});
+  return new_switch_call;
+}
+
+AnfNodePtr SwitchCallMonadParameterEliminater::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
+  return EliminateMonadParameterForSwitchCall(node);
+}
 }  // namespace mindspore::opt::irpass

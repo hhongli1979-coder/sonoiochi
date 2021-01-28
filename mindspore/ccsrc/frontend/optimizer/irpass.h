@@ -93,6 +93,7 @@ class OptimizeIRPassLib {
 
   // Auto-monad related eliminaters.
   SubstitutionPtr updatestate_eliminater_;
+  SubstitutionPtr switch_call_monad_eliminater_;
   SubstitutionPtr stopgrad_eliminater_;
 
   // Incorporation
