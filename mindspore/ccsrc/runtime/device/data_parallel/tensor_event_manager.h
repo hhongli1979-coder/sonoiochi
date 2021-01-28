@@ -17,6 +17,9 @@ struct DeviceEvent {
 
 class TensorEventManager {
  public:
+  TensorEventManager(const TensorEventManager &) = delete;
+  TensorEventManager &operator=(const TensorEventManager &) = delete;
+
   static TensorEventManager &GetInstance();
   void Init(void *compute_stream, void *communication_stream);
   void *CreateEvent();
@@ -26,6 +29,9 @@ class TensorEventManager {
   void *communication_stream() { return communication_stream_; }
 
  private:
+  TensorEventManager() = default;
+  ~TensorEventManager() = default;
+
   // key: tensor id, value: event
   std::map<std::string, std::shared_ptr<DeviceEvent>> tensor_to_event_;
 

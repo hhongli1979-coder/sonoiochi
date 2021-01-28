@@ -31,35 +31,24 @@ void Bucket::AddGradTensor(const tensor::TensorPtr &tensor) {
 }
 
 void Bucket::Launch() {
-  auto stub1 = GetTime();
+  auto start = GetTime();
   if (grad_tensor_list_.size() != bucket_size_) {
     MS_LOG(EXCEPTION) << "Bucket is not full, grad_tensor_list_ size:" << grad_tensor_list_.size()
                       << " bucket_size_:" << bucket_size_;
   }
   MS_LOG(INFO) << "Bucket is full, start to launch AllReduce";
   LaunchWaitEvent();
-  auto stub2 = GetTime();
   AllocateAllReduceAddr();
-  auto stub3 = GetTime();
   CopyTensorToContiguousMemory();
-  auto stub4 = GetTime();
   LaunchAllReduce();
-  auto stub5 = GetTime();
   LaunchRecordEvent();
-  auto stub6 = GetTime();
   UpdateTensorAddr();
-  auto stub7 = GetTime();
   // pass event to the tensor
   auto device_event = std::make_shared<DeviceEvent>(DeviceEvent{record_event_, false});
   for (auto &tensor : grad_tensor_list_) {
     TensorEventManager::GetInstance().SaveTensorToEventMsg(tensor->id(), device_event);
   }
-  auto stub8 = GetTime();
-
-  MS_LOG(ERROR) << "cost stub2:" << (stub2 - stub1) * 1e6 << " stub3:" << (stub3 - stub2) * 1e6
-                << " stub4:" << (stub4 - stub3) * 1e6 << " stub5:" << (stub5 - stub4) * 1e6
-                << " stub6:" << (stub6 - stub5) * 1e6 << " stub7:" << (stub7 - stub6) * 1e6
-                << " stub8:" << (stub8 - stub7) * 1e6 << " us";
+  MS_LOG(INFO) << "Bucket launch cost:" << (GetTime() - start) * 1e6 << " us";
 }
 
 // TODO: float16 grad cast to float32 grad

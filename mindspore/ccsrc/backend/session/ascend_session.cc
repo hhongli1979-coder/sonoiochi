@@ -64,7 +64,6 @@
 #include "frontend/parallel/context.h"
 #include "utils/utils.h"
 #include "runtime/device/data_parallel/tensor_event_manager.h"
-#include "utils/profile.h"
 #if ENABLE_CPU && ENABLE_D
 #include "ps/util.h"
 #include "ps/ps_cache/ps_cache_manager.h"
@@ -949,9 +948,7 @@ void AscendSession::AddGradAddrToBucket(const GraphId &graph_id, const CNodePtr 
     free_bucket->AddGradTensor(tensor);
     if (free_bucket->full()) {
       MS_LOG(INFO) << "bucket is full";
-      auto stub1 = GetTime();
       RecordEvent(node, free_bucket);
-      MS_LOG(ERROR) << "cost record:" << (GetTime()-stub1)*1e6 << " us";
       free_bucket->Launch();
       free_bucket_index = ++free_bucket_iter->second;
       MS_LOG(INFO) << "new free bucket:" << free_bucket_index;
@@ -976,7 +973,7 @@ void AscendSession::RecordEvent(const CNodePtr &node,
                                 const std::shared_ptr<AscendBucket> &bucket) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(bucket);
-  auto event_manager = device::TensorEventManager::GetInstance();
+  auto &event_manager = device::TensorEventManager::GetInstance();
 
   // Reuse event
   if (bucket->wait_event() == nullptr) {
