@@ -196,7 +196,7 @@ KernelWithIndex AnfRuntimeAlgorithm::VisitKernelWithReturnType(const AnfNodePtr 
     return item_with_index_tmp;
   }
   if (AnfAlgo::CheckPrimitiveType(cnode, prim::kPrimUpdateState)) {
-    return VisitKernelWithReturnType(cnode->input(kUpdateStateRealInput), index, visit_nop_node, return_types);
+    return VisitKernelWithReturnType(cnode->input(kUpdateStateStateInput), index, visit_nop_node, return_types);
   }
   if (IsOneOfPrimitiveCNode(cnode, follow_first_input_prims)) {
     return VisitKernelWithReturnType(cnode->input(kRealInputIndexInDepend), index, visit_nop_node, return_types);

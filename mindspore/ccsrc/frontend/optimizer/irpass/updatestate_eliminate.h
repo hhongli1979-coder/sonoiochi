@@ -28,6 +28,14 @@ class UpdatestateEliminater : public AnfVisitor {
  public:
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override;
 };
+
+//
+// SwitchCallMonadParameterEliminater eliminates Monad parameter in switch call.
+//
+class SwitchCallMonadParameterEliminater : public AnfVisitor {
+ public:
+  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override;
+};
 }  // namespace mindspore::opt::irpass
 
 #endif  // MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_IRPASS_UPDATESTATE_ELIMINATE_H_
