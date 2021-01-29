@@ -78,7 +78,7 @@ void Conv2dTranspose::set_out_channel(int64_t out_channel) {
 void Conv2dTranspose::set_kernel_size(const std::vector<int64_t> &kernel_size) {
   CheckAndConvertUtils::CheckInteger(kKernelSize, kernel_size.size(), kEqual, 2, name());
   for (int64_t item : kernel_size) {
-    CheckAndConvertUtils::CheckInteger(kKernelSize, item, kGreaterThan, 1, name());
+    CheckAndConvertUtils::CheckInteger(kKernelSize, item, kGreaterEqual, 1, name());
   }
   AddAttr(kKernelSize, MakeValue(kernel_size));
 }
@@ -86,13 +86,13 @@ void Conv2dTranspose::set_kernel_size(const std::vector<int64_t> &kernel_size) {
 void Conv2dTranspose::set_stride(const std::vector<int64_t> &stride) {
   CheckAndConvertUtils::CheckInteger(kStride, stride.size(), kEqual, 2, name());
   for (int64_t item : stride) {
-    CheckAndConvertUtils::CheckInteger(kStride, item, kGreaterThan, 1, name());
+    CheckAndConvertUtils::CheckInteger(kStride, item, kGreaterEqual, 1, name());
   }
   AddAttr(kStride, MakeValue(stride));
 }
 
 void Conv2dTranspose::set_dilation(const std::vector<int64_t> &dilation) {
-  CheckAndConvertUtils::CheckInteger(kDilation, dilation.size(), kEqual, 2, name());
+  CheckAndConvertUtils::CheckInteger(kDilation, dilation.size(), kGreaterEqual, 2, name());
   //  for (int64_t item : dilation) {
   //    CheckAndConvertUtils::CheckInteger(kDilation, item, kGreaterThan, 1, name());
   //  }

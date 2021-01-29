@@ -26,11 +26,11 @@
 
 namespace mindspore {
 namespace ops {
-void ResizeNearestNeighbor::Init(std::vector<int64_t> &size, const bool align_corners) {
+void ResizeNearestNeighbor::Init(const std::vector<int64_t> &size, const bool align_corners) {
   this->set_size(size);
   this->set_align_corners(align_corners);
 }
-void ResizeNearestNeighbor::set_size(std::vector<int64_t> &size) { this->AddAttr(kSize, MakeValue(size)); }
+void ResizeNearestNeighbor::set_size(const std::vector<int64_t> &size) { this->AddAttr(kSize, MakeValue(size)); }
 void ResizeNearestNeighbor::set_align_corners(const bool align_corners) {
   this->AddAttr(kAlignCorners, MakeValue(align_corners));
 }

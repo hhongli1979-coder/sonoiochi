@@ -16,6 +16,7 @@
 #ifndef MINDSPORE_CORE_OPS_RESIZE_NEAREST_NEIGHBOR_H_
 #define MINDSPORE_CORE_OPS_RESIZE_NEAREST_NEIGHBOR_H_
 
+#include <vector>
 #include <memory>
 
 #include "ops/primitive_c.h"
@@ -30,8 +31,8 @@ class ResizeNearestNeighbor : public PrimitiveC {
   ResizeNearestNeighbor() : PrimitiveC(kNameResizeNearestNeighbor) {}
   ~ResizeNearestNeighbor() = default;
   MS_DECLARE_PARENT(ResizeNearestNeighbor, PrimitiveC);
-  void Init(std::vector<int64_t> &size, const bool align_corners = false);
-  void set_size(std::vector<int64_t> &size);
+  void Init(const std::vector<int64_t> &size, const bool align_corners = false);
+  void set_size(const std::vector<int64_t> &size);
   void set_align_corners(const bool align_corners);
   std::vector<int64_t> get_size() const;
   bool get_align_corners() const;

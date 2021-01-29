@@ -129,7 +129,7 @@ constexpr auto kOffsetA = "offset_a";
 constexpr auto kOrder = "order";
 constexpr auto kOutChannel = "out_channel";
 constexpr auto kOutMaxValue = "out_max_value";
-constexpr auto kOutputChannel = "out_channel";
+constexpr auto kOutputChannel = "output_channel";
 constexpr auto kOutputNum = "output_num";
 constexpr auto kOutputType = "output_type";
 constexpr auto kOutQuantized = "out_quantized";
@@ -163,7 +163,7 @@ constexpr auto kShift = "shift";
 constexpr auto kShrinkAxisMask = "shrink_axis_mask";
 constexpr auto kSize = "size";
 constexpr auto kSorted = "sorted";
-constexpr auto kSrcT = "dst_t";
+constexpr auto kSrcT = "src_t";
 constexpr auto kStart = "start";
 constexpr auto kStepH = "step_h";
 constexpr auto kStepW = "step_w";
@@ -215,6 +215,7 @@ constexpr auto kNearestMode = "nearest_mode";
 constexpr auto kReduceToEnd = "reduce_to_end";
 constexpr auto kCoeff = "coeff";
 constexpr auto kIsDepthWise = "is_depth_wise";
+constexpr auto kIsDepthWiseNative = "is_depth_wise_native";
 
 const std::set<TypeId> common_valid_types = {
   kNumberTypeInt8,   kNumberTypeInt16,  kNumberTypeInt32,   kNumberTypeInt64,   kNumberTypeUInt8,  kNumberTypeUInt16,
