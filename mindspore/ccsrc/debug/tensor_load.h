@@ -24,9 +24,10 @@
 #include <string>
 #include <utility>
 #include "debug/tensor_data.h"
+#ifdef ONLINE_DBG_MODE 
 #include "debug/data_dump/dump_json_parser.h"
-#include "ir/dtype.h"
 namespace mindspore {
+#endif
 class TensorLoader {
  public:
   TensorLoader() : iter_num(-1) {}
@@ -36,7 +37,7 @@ class TensorLoader {
   void MoveTensorCurrentToPrev(std::string tensor_name) {
     auto handle = tensor_list_map.extract(tensor_name);
     if (!handle.empty()) {
-      MS_LOG(INFO) << "Moving " << tensor_name << " from current map to previous map";
+      //MS_LOG(INFO) << "Moving " << tensor_name << " from current map to previous map";
       prev_tensor_list_map.insert(std::move(handle));
     }
   }
@@ -51,7 +52,7 @@ class TensorLoader {
   bool PrevTensorExistsInCurrent(std::string tensor_name) { return TensorExistsInCurrent(tensor_name + ":prev"); }
 
   void MoveParametersCurrentToPrev() {
-    MS_LOG(INFO) << "Moving parameters from current map to previous map";
+    //MS_LOG(INFO) << "Moving parameters from current map to previous map";
     auto iter = tensor_list_map.begin();
     while (iter != tensor_list_map.end()) {
       auto key = iter->first;
@@ -152,11 +153,12 @@ class TensorLoader {
 
   void set_iter_num(uint32_t iter_num) { this->iter_num = iter_num; }
 
+#ifdef ONLINE_DBG_MODE 
   bool DumpTensorToFile(const std::string &tensor_name, bool trans_flag, const std::string &filepath,
                         const std::string &host_fmt, const std::vector<int64_t> &host_shape, TypeId host_type,
                         TypeId addr_type_id, const std::string &addr_format, size_t slot) const {
     if (filepath.empty()) {
-      MS_LOG(ERROR) << "Dump file path is null!";
+      //MS_LOG(ERROR) << "Dump file path is null!";
       return false;
     }
     std::string shape = "shape";
@@ -175,20 +177,21 @@ class TensorLoader {
       path = filepath + '_' + shape + '_' + TypeIdToType(addr_type_id)->ToString() + '_' + addr_format + file_extension;
     }
 
-    MS_LOG(INFO) << "Dump path is " << path;
+    //MS_LOG(INFO) << "Dump path is " << path;
 
     std::string tensor_loader_name = tensor_name + ":" + std::to_string(slot);
     auto iter = tensor_list_map.find(tensor_loader_name);
     if (iter != tensor_list_map.end()) {
       std::shared_ptr<TensorData> node = iter->second;
-      mindspore::tensor::TensorPtr out_tensor = node->GetTensor();
-      size_t host_size = out_tensor->data().nbytes();
+      //mindspore::tensor::TensorPtr out_tensor = node->GetTensor();
+      size_t host_size = node->GetByteSize();
 
-      return DumpJsonParser::DumpToFile(path, out_tensor->data_c(), host_size);
+      return DumpJsonParser::DumpToFile(path, node->GetDataPtr(), host_size);
     }
-    MS_LOG(INFO) << "Tensor name:" << tensor_name << " not found in tensor_list_map";
+    //MS_LOG(INFO) << "Tensor name:" << tensor_name << " not found in tensor_list_map";
     return true;
   }
+  #endif
 
  private:
   std::map<std::string, std::shared_ptr<TensorData>> tensor_list_map;
@@ -197,5 +200,7 @@ class TensorLoader {
   uint32_t iter_num;
   std::mutex lock_;
 };
+#ifdef ONLINE_DBG_MODE 
 }  // namespace mindspore
+#endif
 #endif  // MINDSPORE_CCSRC_DEBUG_TENSOR_LOAD_H_

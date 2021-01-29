@@ -738,7 +738,7 @@ std::list<TensorProto> Debugger::LoadTensors(const ProtoVector<TensorProto> &ten
   std::vector<std::string> ret_name;
   std::vector<char *> data_ptr;
   std::vector<ssize_t> data_size;
-  std::vector<TypePtr> dtype;
+  std::vector<unsigned int> dtype;
   std::vector<std::vector<int64_t>> shape;
 
   std::transform(tensors.begin(), tensors.end(), std::back_inserter(name), GetTensorFullName);
@@ -772,7 +772,7 @@ std::list<TensorProto> Debugger::LoadTensors(const ProtoVector<TensorProto> &ten
 
       tensor_item.set_tensor_content(data_ptr[result_index] + size_iter, chunk_size);
 
-      tensor_item.set_data_type(GetDebuggerNumberDataType(dtype[result_index]));
+      tensor_item.set_data_type((debugger::DataType)dtype[result_index]);
       for (auto &elem : shape[result_index]) {
         tensor_item.add_dims(elem);
       }
