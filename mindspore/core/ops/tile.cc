@@ -29,25 +29,25 @@ abstract::ShapePtr TileInferShape(const PrimitivePtr &primitive, const std::vect
   MS_EXCEPTION_IF_NULL(tile_prim);
   auto prim_name = tile_prim->name();
   auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShape("x shape", input_args[0]->BuildShape(), prim_name);
-  auto multiples =
-    CheckAndConvertUtils::ConvertShapePtrToShape("multiples shape", input_args[1]->BuildShape(), prim_name);
-  int len_sub = input_shape.size() - multiples.size();
-  std::vector<int64_t> infer_shape;
+  auto multiples_v = GetValue<std::vector<int64_t>>(input_args[1]->cast<abstract::AbstractTuplePtr>()->BuildValue());
+  int len_sub = input_shape.size() - multiples_v.size();
+  std::vector<int64_t> infer_shape = input_shape;
+  std::vector<int64_t> multiples_w;
   if (len_sub == 0) {
-    infer_shape = {input_shape.begin(), input_shape.end()};
+    multiples_w = multiples_v;
   }
   if (len_sub > 0) {
     for (int64_t i = 0; i < len_sub; i++) {
-      input_shape.insert(input_shape.begin(), 1);
+      infer_shape.insert(infer_shape.begin(), 1);
     }
-    infer_shape = {input_shape.begin(), input_shape.end()};
+    multiples_w = multiples_v;
   }
   if (len_sub < 0) {
     MS_EXCEPTION(ValueError) << "the length of multiples can not be smaller than the"
                                 "length of dimension in input_x";
   }
-  for (int i = 0; i < (int64_t)infer_shape.size(); i++) {
-    infer_shape[i] *= input_shape[i];
+  for (size_t i = 0; i < multiples_w.size(); i++) {
+    infer_shape[i] *= multiples_w[i];
   }
   return std::make_shared<abstract::Shape>(infer_shape);
 }
@@ -57,11 +57,11 @@ TypePtr TileInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePt
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
-  const std::set<TypeId> valid_types = {kObjectTypeTensorType};
-  std::map<std::string, TypePtr> types;
-  types.emplace("x_type", input_args[0]->BuildType());
-  auto infer_type = CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, prim->name());
-  return TypeIdToType(infer_type);
+  auto x_dtype = input_args[0]->BuildType()->cast<TensorTypePtr>();
+  std::set<TypePtr> template_types = {TypeIdToType(kObjectTypeTensorType)};
+  CheckAndConvertUtils::CheckSubClass("x_dtype", x_dtype, template_types, prim->name());
+  auto infer_dtype = x_dtype->element()->type_id();
+  return TypeIdToType(infer_dtype);
 }
 }  // namespace
 

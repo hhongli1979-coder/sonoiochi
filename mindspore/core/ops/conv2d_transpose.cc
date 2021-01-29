@@ -57,8 +57,8 @@ void Conv2dTranspose::Init(int64_t in_channel, int64_t out_channel, const std::v
   set_out_channel(out_channel);
   set_kernel_size(kernel_size);
   set_mode(mode);
-  set_pad_mode(pad_mode);
   set_pad(pad);
+  set_pad_mode(pad_mode);
   set_stride(stride);
   set_dilation(dilation);
   set_group(group);
@@ -200,3 +200,4 @@ REGISTER_PRIMITIVE_EVAL_IMPL(Conv2dTranspose, prim::kPrimConv2DTranspose, Conv2d
 REGISTER_PRIMITIVE_C(kNameConv2dTranspose, Conv2dTranspose);
 }  // namespace ops
 }  // namespace mindspore
+

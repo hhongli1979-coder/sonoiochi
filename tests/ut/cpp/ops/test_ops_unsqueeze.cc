@@ -31,7 +31,7 @@ class TestUnsqueeze : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestUnsqueeze, test_unsqueeze_1) {
+/*TEST_F(TestUnsqueeze, test_unsqueeze_1) {
   auto unsqueeze = std::make_shared<Unsqueeze>();
   std::vector<int64_t> axis = {};
   unsqueeze->Init(axis);
@@ -71,8 +71,8 @@ TEST_F(TestUnsqueeze, test_unsqueeze_1) {
   MS_EXCEPTION_IF_NULL(data_type);
   EXPECT_EQ(data_type->type_id(), kNumberTypeFloat16);
 }
-
-TEST_F(TestUnsqueeze, test_unsqueeze_2) {
+*/
+TEST_F(TestUnsqueeze, test_unsqueeze_1) {
   auto unsqueeze = std::make_shared<Unsqueeze>();
   std::vector<int64_t> axis = {1, 2};
   unsqueeze->Init(axis);

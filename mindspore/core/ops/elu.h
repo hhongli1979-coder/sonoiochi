@@ -25,7 +25,7 @@
 
 namespace mindspore {
 namespace ops {
-constexpr auto kNameElu = "Elu";
+constexpr auto kNameElu = "Elu;
 class Elu : public PrimitiveC {
  public:
   Elu() : PrimitiveC(kNameElu) {}

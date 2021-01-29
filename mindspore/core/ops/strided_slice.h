@@ -29,7 +29,7 @@ namespace ops {
 constexpr auto kNameStridedSlice = "StridedSlice";
 class StridedSlice : public PrimitiveC {
  public:
-  StridedSlice() : PrimitiveC(kNameStridedSlice) { InitIOName({"x", "begain", "end", "strides"}, {"output"}); }
+  StridedSlice() : PrimitiveC(kNameStridedSlice) { InitIOName({"x", "begin", "end", "strides"}, {"output"}); }
   ~StridedSlice() = default;
   MS_DECLARE_PARENT(StridedSlice, PrimitiveC);
   void Init(const int64_t begin_mask = 0, const int64_t end_mask = 0, const int64_t ellipsis_mask = 0,

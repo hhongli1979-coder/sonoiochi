@@ -36,7 +36,7 @@ TEST_F(TestSpaceToBatchND, test_ops_spacetobatchnd) {
   spacetobatchnd->Init({2, 2}, {{0, 0}, {0, 0}});
   spacetobatchnd->set_block_shape({2, 2});
   spacetobatchnd->set_paddings({{0, 0}, {0, 0}});
-  auto tensor_x1 = std::make_shared<tensor::Tensor>(kNumberTypeFloat32, std::vector<int64_t>{1, 1, 2, 2});
+  auto tensor_x1 = std::make_shared<tensor::Tensor>(kNumberTypeFloat32, std::vector<int64_t>{1, 2, 2, 1});
   MS_EXCEPTION_IF_NULL(tensor_x1);
 
   auto abstract = spacetobatchnd->Infer({tensor_x1->ToAbstract()});

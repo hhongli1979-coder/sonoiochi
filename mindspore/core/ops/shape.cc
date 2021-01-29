@@ -42,3 +42,4 @@ REGISTER_PRIMITIVE_EVAL_IMPL(Shape, prim::kPrimShape, ShapeInfer);
 REGISTER_PRIMITIVE_C(kNameShape, Shape);
 }  // namespace ops
 }  // namespace mindspore
+
