@@ -28,7 +28,8 @@ PYBIND11_MODULE(_c_dbg_services, m) {
 	  .def("AddWatchpoint", &DbgServices::AddWatchpoint)
 	  .def("RemoveWatchpoint", &DbgServices::RemoveWatchpoint)
 	  .def("CheckWatchpoints", &DbgServices::CheckWatchpoints)
-	  .def("ReadTensors", &DbgServices::ReadTensors);
+	  .def("ReadTensors", &DbgServices::ReadTensors)
+	  .def("GetVersion", &DbgServices::GetVersion);
 
   py::class_<parameter>(m, "parameter")
 	  .def(py::init<std::string, bool, double, bool, double>());

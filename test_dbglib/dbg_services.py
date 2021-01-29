@@ -17,7 +17,7 @@ The module DbgServices provides offline debugger APIs.
 """
 
 import _c_dbg_services as cds
-#from .validators import check_init, check_add_watchpoint, check_remove_watchpoint, check_check_watchpoints, check_read_tensors
+from mi_validators import check_init, check_add_watchpoint, check_remove_watchpoint, check_check_watchpoints, check_read_tensors
 
 class DbgServices():
     """
@@ -33,32 +33,33 @@ class DbgServices():
         >>> 
     """
 
-    #@check_init
+    @check_init
     def __init__(self, dump_file_path):
         self.dump_file_path = dump_file_path
         print("in Python __init__, file path is ", dump_file_path)
         self.dbg_instance = cds.DbgServices()
+        self.version = self.dbg_instance.GetVersion();
 
     def initialize(self):
         print("in Python Initialize dump_file_path ", self.dump_file_path)
         return self.dbg_instance.Initialize(self.dump_file_path)
 
-    #@check_add_watchpoint
-    def add_watchpoint(self, id, watch_condition, check_node_list, parameter_list, device_id_list):
+    @check_add_watchpoint
+    def add_watchpoint(self, id, watch_condition, check_node_list, parameter_list):
         print("in Python AddWatchpoint")
-        return self.dbg_instance.AddWatchpoint(id, watch_condition, check_node_list, parameter_list, device_id_list)
+        return self.dbg_instance.AddWatchpoint(id, watch_condition, check_node_list, parameter_list)
 
-    #@check_remove_watchpoint
+    @check_remove_watchpoint
     def remove_watchpoint(self, id):
         print("in Python RemoveWatchpoint id ", id)
         return self.dbg_instance.RemoveWatchpoint(id)
 
-    #@check_check_watchpoints
+    @check_check_watchpoints
     def check_watchpoints(self, iteration):
         print("in Python CheckWatchpoints iteration ", iteration)
         return self.dbg_instance.CheckWatchpoints(iteration)
 
-    #@check_read_tensors
+    @check_read_tensors
     def read_tensors(self, info):
         print("in Python ReadTensors info ", info)
         return self.dbg_instance.ReadTensors(info)

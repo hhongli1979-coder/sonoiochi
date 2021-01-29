@@ -15,7 +15,9 @@
 """Validators for Offline Debugger APIs.
 """
 from functools import wraps
-from ..core.validator_helpers import parse_user_args, type_check, check_dir
+from mi_validator_helpers import parse_user_args, type_check, check_dir, type_check_list
+import mindspore._c_dbg_services as d
+
 def check_init(method):
     """Wrapper method to check the parameters of DbgServices Initialize."""
 
@@ -35,9 +37,17 @@ def check_add_watchpoint(method):
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
-        [id, watch_condition, check_node_list, parameter_list, device_id_list], _ = parse_user_args(method, *args, **kwargs)
+        [id, watch_condition, check_node_list, parameter_list], _ = parse_user_args(method, *args, **kwargs)
 
         type_check(id, (int,), "id")
+        type_check(watch_condition, (dict,), "watch_condition")
+        for node_name, device_ids in watch_condition.items():
+             type_check(node_name, (str,), "node_name")
+             type_check_list(device_ids, (int,), "device_ids")
+        type_check_list(check_node_list, (tuple,), "check_node_list")
+        for elem in check_node_list:
+            type_check(elem[0], (str,), "check_node_list")
+            type_check(elem[1], (bool,), "check_node_list")
 
         return method(self, *args, **kwargs)
 
@@ -74,6 +84,7 @@ def check_read_tensors(method):
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
+        [info], _ = parse_user_args(method, *args, **kwargs)
 
         return method(self, *args, **kwargs)
 
