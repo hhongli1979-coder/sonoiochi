@@ -253,7 +253,9 @@ constexpr auto kAssignUpdateIndex = 1;
 bool UpdatedByAssign(const KernelGraphPtr &kernel_graph, const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   auto manager = kernel_graph->manager();
-  MS_EXCEPTION_IF_NULL(manager);
+  if (manager == nullptr) {
+    return false;
+  }
   auto &node_users = manager->node_users();
   auto iter = node_users.find(node);
   if (iter == node_users.end()) {
