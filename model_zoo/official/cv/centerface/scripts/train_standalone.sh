@@ -88,9 +88,9 @@ fi
 if [ $# == 5 ]
 then
     img_dir=$(get_real_path $5)
-    if [ ! -f $img_dir ]
+    if [ ! -d $img_dir ]
     then
-        echo "error: img_dir=$img_dir is not a file"
+        echo "error: img_dir=$img_dir is not a directory"
     exit 1
     fi
 fi
