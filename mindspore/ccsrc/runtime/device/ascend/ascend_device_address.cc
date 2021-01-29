@@ -692,7 +692,11 @@ bool AscendDeviceAddress::LoadMemToHost(const std::string &tensor_name, int exec
     MS_LOG(ERROR) << "SyncDeviceToHost: rtMemcpy mem size[" << size_ << "] fail, ret[" << ret_rt_memcpy << "]";
   }
   MS_LOG(INFO) << "E2E tensor name is " << tensor_name;
-  tensor_data->SetTensor(out_tensor);
+  //tensor_data->SetTensor(out_tensor);
+  tensor_data->SetDataPtr((char*)out_tensor->data_c());
+  tensor_data->SetByteSize(out_tensor->data().nbytes());
+  tensor_data->SetType((unsigned int)host_type);
+  tensor_data->SetShape(out_tensor->shape());
   ret = Debugger::GetInstance()->LoadNewTensor(tensor_data, keep_prev);
   return ret;
 }
