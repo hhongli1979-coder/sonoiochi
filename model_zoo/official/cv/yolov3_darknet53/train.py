@@ -145,7 +145,7 @@ def train():
             init("nccl")
         args.rank = get_rank()
         args.group_size = get_group_size()
-    # select for master rank save ckpt or all rank save, compatiable for model parallel
+    # select for master rank save ckpt or all rank save, compatible for model parallel
     args.rank_save_ckpt_flag = 0
     if args.is_save_on_master:
         if args.rank == 0:
