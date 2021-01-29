@@ -59,37 +59,38 @@ int64_t GetTupleItemOutIndex(std::vector<CNodePtr> *path) {
   return GetValue<int64_t>(stack_top->input(2)->cast<ValueNodePtr>()->value());
 }
 
-std::vector<std::pair<AnfNodePtr, AnfNodePtr>> GetRealNode(const AnfNodePtr &node, AnfNodePtr first_tuple_getitem,
-                                                           std::vector<CNodePtr> *path) {
+using ANF_PATH = std::vector<AnfNodePtr>;
+using ANF_PATH_PTR = std::shared_ptr<ANF_PATH>;
+void GetDataPaths(const AnfNodePtr &node, std::shared_ptr<std::vector<ANF_PATH_PTR>> paths, ANF_PATH_PTR full_path,
+                  std::vector<CNodePtr> *stack) {
+  full_path->push_back(node);
   MS_LOG_INFO << "node:" << node->DebugString();
   if (IsValueNode<FuncGraph>(node)) {
-    if (path->empty()) {
+    if (stack->empty()) {
       MS_LOG(EXCEPTION) << "Path stack is empty!";
     }
-    if (!IsCallNode(path->back())) {
-      MS_LOG(EXCEPTION) << "Stack top should be call,but is " << path->back()->DebugString();
+    if (!IsCallNode(stack->back())) {
+      MS_LOG(EXCEPTION) << "Stack top should be call,but is " << stack->back()->DebugString();
     }
-    path->pop_back();
+    stack->pop_back();
     auto return_node = GetReturnOfGraph(node);
-    return GetRealNode(return_node->input(1), first_tuple_getitem, path);
+    return GetDataPaths(return_node->input(1), paths, full_path, stack);
   }
   if (!node->isa<CNode>()) {
-    return {{node, first_tuple_getitem}};
+    paths->push_back(full_path);
+    return;
   }
   auto cnode = node->cast<CNodePtr>();
   if (IsPrimitiveCNode(cnode, prim::kPrimDepend)) {
-    return GetRealNode(cnode->input(1), first_tuple_getitem, path);
+    return GetDataPaths(cnode->input(1), paths, full_path, stack);
   }
   if (IsPrimitiveCNode(cnode, prim::kPrimTupleGetItem)) {
-    if (first_tuple_getitem == nullptr) {
-      first_tuple_getitem = cnode;
-    }
-    path->push_back(cnode);
-    return GetRealNode(cnode->input(1), first_tuple_getitem, path);
+    stack->push_back(cnode);
+    return GetDataPaths(cnode->input(1), paths, full_path, stack);
   }
   if (IsPrimitiveCNode(cnode, prim::kPrimMakeTuple)) {
     // output_idx must be 0.
-    auto output_index = GetTupleItemOutIndex(path);
+    auto output_index = GetTupleItemOutIndex(stack);
     // if output_index is -1, the node is single output
     if (output_index < 0) {
       MS_LOG(EXCEPTION) << "Can't find match tuple_getitem of make_tuple:" << cnode->DebugString();
@@ -98,22 +99,21 @@ std::vector<std::pair<AnfNodePtr, AnfNodePtr>> GetRealNode(const AnfNodePtr &nod
       MS_LOG(EXCEPTION) << "output_index:" << output_index << "out of range:" << cnode->inputs().size() - 1;
     }
     // pop tuple getitem
-    path->pop_back();
-    return GetRealNode(cnode->input(output_index + 1), first_tuple_getitem, path);
+    stack->pop_back();
+    return GetDataPaths(cnode->input(output_index + 1), paths, full_path, stack);
   }
   if (IsPrimitiveCNode(cnode, prim::kPrimSwitch)) {
-    auto copy_path = std::vector<CNodePtr>(path->begin(), path->end());
-    auto true_out = GetRealNode(cnode->input(2), first_tuple_getitem, path);
-    auto false_out = GetRealNode(cnode->input(3), first_tuple_getitem, &copy_path);
-    // merge true branch and false branch
-    std::copy(false_out.begin(), false_out.end(), std::back_inserter(true_out));
-    return true_out;
+    auto copy_stack = std::vector<CNodePtr>(stack->begin(), stack->end());
+    auto copy_path = std::make_shared<ANF_PATH>(full_path->begin(), full_path->end());
+    GetDataPaths(cnode->input(2), paths, full_path, stack);
+    GetDataPaths(cnode->input(3), paths, copy_path, &copy_stack);
+    return;
   }
   if (IsCallNode(cnode)) {
-    path->push_back(cnode);
-    return GetRealNode(cnode->input(0), first_tuple_getitem, path);
+    stack->push_back(cnode);
+    return GetDataPaths(cnode->input(0), paths, full_path, stack);
   }
-  return {{node, first_tuple_getitem}};
+  paths->push_back(full_path);
 }
 
 // size_t GetInputIndex(const AnfNodePtr &origin_input, const CNodePtr &node) {
@@ -455,6 +455,7 @@ int64_t PushBackEnvSetToGraphOutput(const AnfNodePtr &env_set, const FuncGraphPt
 }
 
 int64_t AddEnvSet(const AnfNodePtr &env_set, const SymbolicKeyInstancePtr &key, const AnfNodePtr &default_v) {
+  MS_LOG(INFO) << "Add new env_set for key:" << key->ToString();
   const auto &fg = env_set->func_graph();
   const auto &manager = fg->manager();
   std::vector<AnfNodePtr> new_env_set_inputs = {NewValueNode(prim::kPrimEnvSetItem), NewValueNode(newenv),
@@ -466,7 +467,6 @@ int64_t AddEnvSet(const AnfNodePtr &env_set, const SymbolicKeyInstancePtr &key, 
 int64_t MoveEnvSet(const AnfNodePtr &env_set) {
   const auto &fg = env_set->func_graph();
   const auto &manager = fg->manager();
-  const auto &output = fg->output();
   // delete the env_set in list
   manager->Replace(env_set, env_set->cast<CNodePtr>()->input(1));
   // add the env_set to the inputs of make_tuple
@@ -483,9 +483,9 @@ int64_t MoveEnvSetToMakeTupleInput(const AnfNodePtr &env_set, const SymbolicKeyI
   auto env_set_cnode = env_set->cast<CNodePtr>();
   auto env_set_key = GetValueNode<SymbolicKeyInstancePtr>(env_set_cnode->input(2));
   // if can get env_set directly in same graph or not same graph, no need move the env_set to the input of make_tuple.
-  if (*env_set_key == *key) {
-    return -1;
-  }
+  //  if (*env_set_key == *key) {
+  //    return -1;
+  //  }
   // if env_set find in make_tuple of grah output.
   auto matched_env_idx = GetEnvSetInGraphOutput(env_set, key);
   if (matched_env_idx != -1) {
@@ -496,7 +496,7 @@ int64_t MoveEnvSetToMakeTupleInput(const AnfNodePtr &env_set, const SymbolicKeyI
   if (matched_env_set_in_list != nullptr) {
     return MoveEnvSet(env_set);
   }
-  MS_LOG(DEBUG) << "Can't find matched env_set, first_env_set:" << env_set->DebugString() << ",key:" << key->ToString();
+  MS_LOG(INFO) << "Can't find matched env_set, first_env_set:" << env_set->DebugString() << ",key:" << key->ToString();
   // replace env_getitem with default node.
   return AddEnvSet(env_set, key, default_v);
 }
@@ -507,10 +507,102 @@ AnfNodePtr ChangeTupleGetItemIndex(const AnfNodePtr &node, int64_t index) {
   tuple_getitem_inputs[2] = NewValueNode(MakeValue<int64_t>(index));
   // repalce the old tuple getitem.
   const auto &fg = tuple_getitem->func_graph();
-  const auto &manager = fg->manager();
   auto new_tuple_getitem = fg->NewCNode(tuple_getitem_inputs);
-  manager->Replace(tuple_getitem, new_tuple_getitem);
   return new_tuple_getitem;
+}
+
+std::pair<AnfNodePtr, AnfNodePtr> GetFirstTupleGetItem(const internal::ANF_PATH &path) {
+  for (size_t i = 0; i < path.size(); i++) {
+    if (!IsPrimitiveCNode(path[i], prim::kPrimTupleGetItem)) {
+      continue;
+    }
+    if (i == 0) {
+      MS_LOG(EXCEPTION) << "Tuple getitem can't be the first node in the path.";
+    }
+    return {path[i - 1], path[i]};
+  }
+  MS_LOG(EXCEPTION) << "Can't find first tuple getitem.";
+  return {nullptr, nullptr};
+}
+
+void ReplaceTupleGetItemUser(const AnfNodePtr &first_tuple_getitem_user, const AnfNodePtr &first_tuple_getitem,
+                             int64_t index) {
+  auto old_index = GetValue<int64_t>((first_tuple_getitem->cast<CNodePtr>()->input(2)->cast<ValueNodePtr>()->value()));
+  if (index == old_index) {
+    return;
+  }
+  const auto &new_tuple_getitem = ChangeTupleGetItemIndex(first_tuple_getitem, index);
+  auto user_inputs = first_tuple_getitem_user->cast<CNodePtr>()->inputs();
+
+  for (size_t i = 0; i < user_inputs.size(); i++) {
+    if (user_inputs[i] == first_tuple_getitem) {
+      user_inputs[i] = new_tuple_getitem;
+    }
+  }
+  auto fg = first_tuple_getitem->func_graph();
+  const auto &manager = fg->manager();
+  manager->Replace(first_tuple_getitem_user, fg->NewCNode(user_inputs));
+
+  auto root_graph = *(manager->func_graphs().begin());
+  DumpIR("replace_getitem_user.ir", root_graph);
+}
+
+std::pair<int64_t, bool> CalculateItemIndex(const std::unordered_map<AnfNodePtr, std::vector<int64_t>> &indexes_map,
+                                            const std::vector<AnfNodePtr> &env_sets) {
+  if (indexes_map.size() != 1) {
+    MS_LOG(EXCEPTION) << "Error map size:" << indexes_map.size();
+  }
+  const auto &indexes = indexes_map.begin()->second;
+  if (indexes.size() != env_sets.size()) {
+    MS_LOG(EXCEPTION) << "Indexes size:" << indexes.size() << ", but env_sets size:" << env_sets.size();
+  }
+  bool all_index_same = true;
+  int64_t same_index = indexes[0];
+  for (size_t i = 1; i < indexes.size(); i++) {
+    if (indexes[i] != same_index) {
+      all_index_same = false;
+      break;
+    }
+  }
+  if (all_index_same) {
+    return {same_index, true};
+  }
+  // if indexes are not same, use the max make_tuple as the same index
+  size_t max_output_index = 0;
+  for (size_t i = 0; i < indexes.size(); i++) {
+    auto &env_set = env_sets[i];
+    const auto &fg = env_set->func_graph();
+    auto make_tuple = fg->output()->cast<CNodePtr>();
+    const auto &make_tuple_size = make_tuple->inputs().size();
+    if (make_tuple->inputs().size() > max_output_index) {
+      max_output_index = make_tuple_size - 1;
+    }
+  }
+  return {SizeToLong(max_output_index), false};
+}
+
+void BroadenMakeTuple(int64_t tuple_index, const std::vector<AnfNodePtr> &env_sets,
+                      const std::vector<int64_t> &indexes) {
+  size_t path_i = 0;
+  if (indexes.size() != env_sets.size()) {
+    MS_LOG(EXCEPTION) << "env_sets size:" << env_sets.size() << " not equal to indexes size:" << indexes.size();
+  }
+  for (auto &env_set : env_sets) {
+    const auto &fg = env_set->func_graph();
+    const auto manager = fg->manager();
+    auto make_tuple = fg->output()->cast<CNodePtr>();
+    auto make_tuple_inputs = make_tuple->inputs();
+    auto make_tuple_size = SizeToLong(make_tuple_inputs.size());
+    if (indexes[path_i] >= make_tuple_size) {
+      MS_LOG(EXCEPTION) << "indexes[path_i]:" << indexes[path_i] << " >= make_tuple_size:" << make_tuple_size;
+    }
+    auto &broaden_node = make_tuple->input(indexes[path_i]);
+    for (int64_t i = make_tuple_size; i <= tuple_index + 1; i++) {
+      make_tuple_inputs.push_back(broaden_node);
+    }
+    fg->set_output(fg->NewCNode(make_tuple_inputs));
+    path_i++;
+  }
 }
 
 AnfNodePtr EnvGetItemMoveForward::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
@@ -520,49 +612,101 @@ AnfNodePtr EnvGetItemMoveForward::operator()(const OptimizerPtr &, const AnfNode
     return nullptr;
   }
   auto env_getitem = node->cast<CNodePtr>();
-  std::vector<CNodePtr> path;
-  MS_LOG(INFO) << "env_get_item:" << env_getitem->DebugString();
-  auto env_sets = internal::GetRealNode(env_getitem->input(1), nullptr, &path);
+  MS_LOG(INFO) << "Env_get:===" << env_getitem->DebugString();
+  std::vector<CNodePtr> stack;
+  auto paths = std::make_shared<std::vector<internal::ANF_PATH_PTR>>();
+  internal::GetDataPaths(env_getitem->input(1), paths, std::make_shared<internal::ANF_PATH>(1, env_getitem), &stack);
   // if path is not empty, it remarkes there is a J in path, so can't move forward the env_getitem.
-  if (!path.empty()) {
+  if (!stack.empty()) {
     return nullptr;
-  }
-  if (env_sets.empty()) {
-    MS_LOG(EXCEPTION) << "Env sets empty.";
   }
   // {prim::kPrimEnvGetItem, {...}, C, Y}
   auto key = GetValueNode<SymbolicKeyInstancePtr>(env_getitem->input(2));
   auto default_v = env_getitem->input(3);
-  std::vector<std::pair<AnfNodePtr, int64_t>> tuple_getitem_expect_index;
-  for (auto &pair : env_sets) {
-    auto &env_set = pair.first;
-    auto &first_tuple_getitem = pair.second;
+  //  std::vector<std::pair<AnfNodePtr, int64_t>> tuple_getitem_expect_index;
+  std::unordered_map<AnfNodePtr, std::vector<int64_t>> tuple_getitem_expect_indexes_;
+  AnfNodePtr first_tuple_getitem_user = nullptr;
+  AnfNodePtr first_tuple_getitem = nullptr;
+  auto env_sets = std::vector<AnfNodePtr>();
+  for (auto &path : *paths) {
+    auto &env_set = path->back();
     MS_LOG_INFO << "env_set:" << env_set->DebugString();
+    if(!IsPrimitiveCNode(env_set,prim::kPrimEnvSetItem)) {
+      continue;
+    }
+    if (env_set->func_graph() == env_getitem->func_graph()) {
+      continue;
+    }
+    const auto &first_tuple_getitem_and_user = GetFirstTupleGetItem(*path);
+    if (first_tuple_getitem_and_user.first == nullptr) {
+      continue;
+    }
+    env_sets.push_back(env_set);
+    first_tuple_getitem = first_tuple_getitem_and_user.second;
+    MS_LOG(INFO) << "Start move env set.";
     auto env_set_out_idx = MoveEnvSetToMakeTupleInput(env_set, key, default_v);
-    tuple_getitem_expect_index.push_back({first_tuple_getitem, env_set_out_idx});
-  }
-  // change the index of tuple get item
-  for (auto &pair : tuple_getitem_expect_index) {
-    // env_get and env_set in one graph, tuple_getitem maybe null.
-    if (pair.first == nullptr) {
-      continue;
-    }
+    MS_LOG(INFO) << "End move env set.";
     // if env_set have been moved before, and matched the index with tuple getitem.
-    if (pair.second == -1) {
+    //    if(env_set_out_idx == -1) {
+    //      continue;
+    //    }
+    // ReplaceTupleGetItemUser(first_tuple_getitem_user, first_tuple_getitem, env_set_out_idx);
+    MS_LOG_INFO << "env_set_out_idx:" << env_set_out_idx;
+    auto it = tuple_getitem_expect_indexes_.find(first_tuple_getitem);
+    if (it == tuple_getitem_expect_indexes_.end()) {
+      if (!tuple_getitem_expect_indexes_.empty()) {
+        MS_LOG(EXCEPTION) << "First tuple_getitem:" << tuple_getitem_expect_indexes_.begin()->first->DebugString()
+                          << ",but got another tuple_getitem:" << first_tuple_getitem->DebugString();
+      }
+      tuple_getitem_expect_indexes_[first_tuple_getitem] = {env_set_out_idx};
+      first_tuple_getitem_user = first_tuple_getitem_and_user.first;
       continue;
     }
-    auto it = tuple_getitem_cache_.find(pair.first);
-    if (it != tuple_getitem_cache_.end()) {
-      if (it->second == pair.second) {
-        continue;
-      }
-      MS_LOG(EXCEPTION) << "Tuple getitem" << pair.first->DebugString()
-                        << " has beed set before and try to set a different index."
-                        << "Old index:" << it->second << ",new index:" << pair.second;
+    if (first_tuple_getitem_and_user.first != first_tuple_getitem_user) {
+      MS_LOG(EXCEPTION) << "First tuple getitem user:" << first_tuple_getitem_user->DebugString()
+                        << ",now got a different one:" << first_tuple_getitem_and_user.first->DebugString();
     }
-    const auto & new_tuple_getitem = ChangeTupleGetItemIndex(pair.first, pair.second);
-    tuple_getitem_cache_[new_tuple_getitem] = pair.second;
+    it->second.push_back(env_set_out_idx);
   }
+  if (env_sets.empty()) {
+    return nullptr;
+  }
+  MS_LOG(INFO) << "Start cal item index.";
+  const auto &cal_result = CalculateItemIndex(tuple_getitem_expect_indexes_, env_sets);
+  int64_t tuple_index = cal_result.first;
+  MS_LOG(INFO) << "tuple_index:" << tuple_index;
+  if (!cal_result.second) {
+    BroadenMakeTuple(tuple_index, env_sets, tuple_getitem_expect_indexes_.begin()->second);
+  }
+  MS_LOG(INFO) << "Start replace tuple getitem.";
+  ReplaceTupleGetItemUser(first_tuple_getitem_user, first_tuple_getitem, tuple_index);
+  MS_LOG(INFO) << "End replace tuple getitem.";
+  //  // change the index of tuple get item
+  //  for (auto &pair : tuple_getitem_expect_index) {
+  //    // env_get and env_set in one graph, tuple_getitem maybe null.
+  //    if (pair.first == nullptr) {
+  //      continue;
+  //    }
+  //    // if env_set have been moved before, and matched the index with tuple getitem.
+  //    if (pair.second == -1) {
+  //      continue;
+  //    }
+  //    const auto &fg = pair.first->func_graph();
+  //    const auto &manager = fg->manager();
+  //    auto it = tuple_getitem_cache_.find(pair.first);
+  //    if (it != tuple_getitem_cache_.end()) {
+  //      if (it->second == pair.second) {
+  //        continue;
+  //      }
+  //      const auto &new_tuple_getitem = ChangeTupleGetItemIndex(pair.first, pair.second);
+  //      MS_LOG(DEBUG) << "Tuple getitem" << pair.first->DebugString()
+  //                    << " has been set before and try to set a different index."
+  //                    << "Old index:" << it->second << ",new index:" << pair.second;
+  //    }
+  //    const auto &new_tuple_getitem = ChangeTupleGetItemIndex(pair.first, pair.second);
+  //    tuple_getitem_cache_[new_tuple_getitem] = pair.second;
+  //    manager->Replace(pair.first, new_tuple_getitem);
+  //  }
   return nullptr;
 }
 

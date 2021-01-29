@@ -129,6 +129,7 @@ class IncorporateGetitem : public AnfVisitor {
   ~IncorporateGetitem() override = default;
 
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
+    return nullptr;
     Reset();
     AnfVisitor::Match(prim::kPrimTupleGetItem, {IsCNode, IsValueNode<Int64Imm>})(node);
     if (node->func_graph() == nullptr || idx_ == -1 || fg_ == nullptr || fg_->has_flag(FUNC_GRAPH_FLAG_DEFER_INLINE)) {
@@ -443,7 +444,7 @@ class IncorporateGetitemSwitch : public AnfVisitor {
     auto tuple_getitem_num = std::count_if(node_users.begin(), node_users.end(), [](std::pair<AnfNodePtr, int> &user) {
       return IsPrimitiveCNode(user.first, prim::kPrimTupleGetItem);
     });
-    return tuple_getitem_num > 100;
+    return tuple_getitem_num > 1;
   }
 
   int64_t idx_{-1};

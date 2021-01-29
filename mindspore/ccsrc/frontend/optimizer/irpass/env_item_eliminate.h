@@ -28,8 +28,8 @@
 
 namespace mindspore::opt::irpass {
 namespace internal {
-std::vector<std::pair<AnfNodePtr, AnfNodePtr>> GetRealNode(const AnfNodePtr &node, AnfNodePtr first_tuple_getitem,
-                                                           std::vector<CNodePtr> *path);
+//std::vector<std::pair<AnfNodePtr, AnfNodePtr>> GetDataPaths(const AnfNodePtr &node, AnfNodePtr first_tuple_getitem,
+//                                                           std::vector<CNodePtr> *path);
 // size_t GetInputIndex(const AnfNodePtr &origin_input, const CNodePtr &node);
 
 // class EnvGetitemMoveForwardTransform {
