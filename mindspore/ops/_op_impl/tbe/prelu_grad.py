@@ -28,10 +28,8 @@ prelu_grad_op_info = TBERegOp("PReLUGrad") \
     .input(2, "weights", False, "required", "all") \
     .output(0, "dx", False, "required", "all") \
     .output(0, "da", False, "required", "all") \
-    .dtype_format(DataType.F32_5HD, DataType.F32_5HD, DataType.F32_5HD,
-                  DataType.F32_5HD, DataType.F32_5HD) \
-    .dtype_format(DataType.F32_Default, DataType.F32_Default, DataType.F32_Default,
-                  DataType.F32_Default, DataType.F32_Default) \
+    .op_pattern("dynamicFormat") \
+    .dtype_format(DataType.None_None, DataType.None_None) \
     .get_op_info()
 
 
