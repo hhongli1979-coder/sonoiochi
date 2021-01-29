@@ -16,7 +16,7 @@
 """
 from functools import wraps
 from mi_validator_helpers import parse_user_args, type_check, check_dir, type_check_list
-import mindspore._c_dbg_services as d
+import _c_dbg_services as d
 
 def check_init(method):
     """Wrapper method to check the parameters of DbgServices Initialize."""
