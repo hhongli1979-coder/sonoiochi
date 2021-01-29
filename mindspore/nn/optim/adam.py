@@ -113,8 +113,8 @@ def _run_opt_with_sparse(opt, sparse_opt, push, pull, use_locking, use_nesterov,
         op_sqrt = P.Sqrt()
         scatter_add = P.ScatterAdd(use_locking)
 
-        F.assign(m, op_mul(beta1, m))
-        F.assign(v, op_mul(beta2, v))
+        success = F.depend(F.assign(m, op_mul(beta1, m)))
+        success = F.depend(F.assign(v, op_mul(beta2, v)))
 
         grad_indices = gradient.indices
         grad_value = gradient.values
