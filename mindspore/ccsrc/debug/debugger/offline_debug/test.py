@@ -1,5 +1,4 @@
 #export PYTHONPATH=mindspore_dir
-#cp ./build/mindspore/mindspore/ccsrc/minddata/dataset/_c_dbg_services.cpython-37m-x86_64-linux-gnu.so ./mindspore/
 import dbg_services as d
 a = d.DbgServices("/home/adel/")
 print("Debug Services Version is ", a.version)
