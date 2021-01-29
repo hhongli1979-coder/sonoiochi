@@ -636,10 +636,6 @@ AnfNodePtr EliminateMonadParameterForSwitchCall(const AnfNodePtr &node) {
     return nullptr;
   }
   MS_LOG(DEBUG) << "Found switch call with monad parameter, " << switch_call->DebugString();
-  // Monad parameter in switch call.
-  constexpr size_t input_index = 1;
-  auto monad_node = switch_call->input(input_index);
-
   auto switch_cnode = dyn_cast<CNode>(switch_node);
   if (switch_cnode == nullptr) {
     MS_LOG(EXCEPTION) << "switch node cast to CNode failed, " << switch_node->DebugString();
@@ -649,14 +645,18 @@ AnfNodePtr EliminateMonadParameterForSwitchCall(const AnfNodePtr &node) {
   constexpr size_t second_fg_index = 3;
   auto fg1_node = switch_cnode->input(first_fg_index);
   auto fg2_node = switch_cnode->input(second_fg_index);
-  auto build_partial = [&fg, &monad_node](const AnfNodePtr &node) {
-    if (IsPrimitiveCNode(node, prim::kPrimPartial)) {  // Node is Partial CNode.
-      auto new_node = fg->NewCNode(node->cast<CNodePtr>()->inputs());
-      new_node->add_input(monad_node);
-      return new_node;
+  auto build_partial = [&fg, &switch_call](const AnfNodePtr &node) {
+    CNodePtr new_node;
+    if (IsPrimitiveCNode(node, prim::kPrimPartial)) {  // Node is already Partial CNode.
+      new_node = fg->NewCNode(node->cast<CNodePtr>()->inputs());
     } else {  // Node is FuncGraph ValueNode.
-      return fg->NewCNode({NewValueNode(prim::kPrimPartial), node, monad_node});
+      new_node = fg->NewCNode({NewValueNode(prim::kPrimPartial), node});
     }
+    constexpr size_t args_start_index = 1;
+    for (size_t i = args_start_index; i < switch_call->inputs().size(); i++) {
+      new_node->add_input(switch_call->input(i));
+    }
+    return new_node;
   };
   fg1_node = build_partial(fg1_node);
   fg2_node = build_partial(fg2_node);
