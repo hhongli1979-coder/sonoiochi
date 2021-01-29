@@ -78,7 +78,15 @@ void DumpIRProto(const FuncGraphPtr &, const std::string &) {
 void GraphRecorder::Export() {
   bool save_flag = false;
   if (filename_.empty()) {
-    filename_ = directory_ + module_ + "_" + tag_ + "_" + timestamp_;
+    std::string name = module_ + "_" + tag_ + "_" + timestamp_;
+    if (name.length() > 255) {
+      name = name.substr(0, 255);
+    }
+    filename_ = directory_ + name;
+  }
+  if (filename_.size() + 3 > PATH_MAX) {  // 3: file format length
+    MS_LOG(ERROR) << "File path " << filename_ << " is too long.";
+    return;
   }
   if (graph_type_.find(".dat") != std::string::npos) {
     save_flag = true;
