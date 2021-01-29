@@ -71,13 +71,15 @@ class DbgServices {
   int32_t Initialize(std::string dump_folder_path);
 
 
-  int32_t AddWatchpoint(unsigned int id, unsigned int watch_condition, std::vector<std::tuple<std::string, bool>> check_node_list, std::vector<parameter_t> parameter_list, std::vector<uint32_t> device_id_list);
+  int32_t AddWatchpoint(unsigned int id, std::map<std::string, std::vector<uint32_t>>, std::vector<std::tuple<std::string, bool>> check_node_list, std::vector<parameter_t> parameter_list);
 
   int32_t RemoveWatchpoint(unsigned int id);
 
   std::vector<watchpoint_hit_t> CheckWatchpoints(unsigned int iteration);
 
   std::vector<tensor_data_t> ReadTensors(std::vector<tensor_info_t> info);
+
+  std::string GetVersion();
 
 };
 

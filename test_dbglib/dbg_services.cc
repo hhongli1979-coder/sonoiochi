@@ -25,18 +25,25 @@
     delete debug_services;
   }
 
+
+  std::string DbgServices::GetVersion() {
+    std::cout << "get version is called" << std::endl;
+    return "1.0.0";
+  }
   int32_t DbgServices::Initialize(std::string dump_folder_path) {
     std::cout << "cpp DbgServices initialize dump folder path " << dump_folder_path << std::endl;
     return 0;
 
   }
 
-  int32_t DbgServices::AddWatchpoint(unsigned int id, unsigned int watch_condition, std::vector<std::tuple<std::string, bool>> check_node_list, std::vector<parameter_t> parameter_list, std::vector<uint32_t> device_id_list) {
+  int32_t DbgServices::AddWatchpoint(unsigned int id, std::map<std::string, std::vector<uint32_t>> watch_condition, std::vector<std::tuple<std::string, bool>> check_node_list, std::vector<parameter_t> parameter_list) {
     for (auto node : check_node_list) {
       for (auto parameter : parameter_list) {
-        for (auto device_id : device_id_list) {
-          std::cout << "cpp DbgServices AddWatchpoint id " << id << ", watch_condition " << watch_condition << ", check_node " << std::get<0>(node) << " , " << std::get<1>(node) << ", parameter name " << parameter.name << ", parameter disabled " << parameter.disabled << ", parameter value " << parameter.value << ", parameter hit " << parameter.hit << ", parameter actual_value " << parameter.actual_value << ", device id " << device_id << std::endl;
-	      }
+        for (const auto [node_name, device_ids] : watch_condition) {
+          for (const auto id : device_ids) {
+          std::cout << "cpp DbgServices AddWatchpoint id " << id << ", node_name " << node_name << ", device id " << id << ", check_node " << std::get<0>(node) << " , " << std::get<1>(node) << ", parameter name " << parameter.name << ", parameter disabled " << parameter.disabled << ", parameter value " << parameter.value << ", parameter hit " << parameter.hit << ", parameter actual_value " << parameter.actual_value << std::endl;
+	  }
+	}
       }
     }
 

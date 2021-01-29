@@ -1,2 +1,2 @@
-export MS_ROOT=/home/jtzanaka/ms_gpu/mindspore
+export MS_ROOT=/home/adel/mindspore-2021
 g++ -Wall -shared -std=c++17 -fPIC $(python3 -m pybind11 --includes) dbg_services.cc mi_pybind_register.cc $MS_ROOT/mindspore/ccsrc/debug/debugger/tensor_summary.cc $MS_ROOT/mindspore/ccsrc/debug/debug_services.cc -I$MS_ROOT/mindspore/ccsrc -I$MS_ROOT/mindspore/core/base  -I$MS_ROOT/build/mindspore/_deps/eigen3-src -DOFFLINE_DBG_MODE -o _c_dbg_services$(python3-config --extension-suffix)
