@@ -33,7 +33,6 @@ def get_imgSize(file_name):
 
 def get_result(result_path, img_id_file_path):
     anno_json = os.path.join(config.coco_root, config.instances_set.format(config.val_data_type))
-
     files = os.listdir(img_id_file_path)
     pred_data = []
 
