@@ -34,6 +34,7 @@ class Slice : public PrimitiveC {
   MS_DECLARE_PARENT(Slice, PrimitiveC);
   void Init() {}
 };
+
 }  // namespace ops
 }  // namespace mindspore
 
