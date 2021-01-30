@@ -27,6 +27,7 @@
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_NULL_PTR;
 using mindspore::lite::RET_OK;
 
 using mindspore::schema::PrimitiveType_Add;
@@ -93,6 +94,53 @@ ArithmeticOptFuncFp16 GetOptimizedArithmeticFun(int primitive_type, int activati
   return nullptr;
 }
 
+int ArithmeticFP16CPUKernel::InitBroadCastDiffCase() {
+  /* if const node need broadcast
+   * and all need-broadcast-node are const
+   * broadcast in resize */
+
+  if (param_->broadcasting_ == false) {
+    return RET_OK;
+  }
+
+  if (out_tensors_[0]->Size() < 0) {
+    return RET_OK;
+  }
+
+  if (param_->in_elements_num0_ != param_->out_elements_num_ &&
+      param_->in_elements_num1_ != param_->out_elements_num_) {
+    /* [1, 1, 2] + [1, 2, 1] -> [1, 2, 2]
+     * need broadcast both input */
+    return RET_OK;
+  }
+
+  FreeBroadCastTmpPtr();
+
+  CalcMultiplesAndStrides(param_);
+
+  if (input0_fp16_ != nullptr && param_->in_elements_num1_ == param_->out_elements_num_) {
+    input0_ptr_ =
+      reinterpret_cast<float16_t *>(context_->allocator->Malloc(param_->out_elements_num_ * sizeof(float16_t)));
+    if (input0_ptr_ == nullptr) {
+      return RET_ERROR;
+    }
+    TileOneDimensionFp16(input0_fp16_, input0_ptr_, 0, param_->ndim_, param_->in_shape0_, param_->in_strides0_,
+                         param_->out_strides_, param_->multiples0_);
+    input0_broadcast_ = true;
+  }
+  if (input1_fp16_ != nullptr && param_->in_elements_num0_ == param_->out_elements_num_) {
+    input1_ptr_ =
+      reinterpret_cast<float16_t *>(context_->allocator->Malloc(param_->out_elements_num_ * sizeof(float16_t)));
+    if (input1_ptr_ == nullptr) {
+      return RET_ERROR;
+    }
+    TileOneDimensionFp16(input1_fp16_, input1_ptr_, 0, param_->ndim_, param_->in_shape1_, param_->in_strides1_,
+                         param_->out_strides_, param_->multiples1_);
+    input1_broadcast_ = true;
+  }
+  return RET_OK;
+}
+
 int ArithmeticFP16CPUKernel::Init() {
   if (!InferShapeDone()) {
     return RET_OK;
@@ -114,13 +162,10 @@ void ArithmeticFP16CPUKernel::InitParam() {
          reinterpret_cast<const lite::Arithmetic *>(primitive_)->InShape1().size() * sizeof(int));
   memcpy(param_->out_shape_, reinterpret_cast<const lite::Arithmetic *>(primitive_)->OutputShape().data(),
          reinterpret_cast<const lite::Arithmetic *>(primitive_)->OutputShape().size() * sizeof(int));
-
-  return;
 }
 
 int ArithmeticFP16CPUKernel::ReSize() {
   InitParam();
-
   if (param_->in_elements_num0_ == 1 || param_->in_elements_num1_ == 1) {
     param_->broadcasting_ = false;
     arithmetic_opt_func_ = GetOptimizedArithmeticFun(param_->op_parameter_.type_, param_->activation_type_);
@@ -130,19 +175,6 @@ int ArithmeticFP16CPUKernel::ReSize() {
   if (arithmetic_opt_func_ == nullptr && arithmetic_func_ == nullptr) {
     MS_LOG(ERROR) << "arithmetic_opt_func_ and arithmetic_func_ function is nullptr!";
     return RET_ERROR;
-  }
-  if (param_->broadcasting_) {
-    outside_ = 1;
-    for (int i = param_->ndim_ - 1; i >= 0; --i) {
-      if (param_->in_shape0_[i] != param_->in_shape1_[i]) {
-        break_pos_ = i;
-        break;
-      }
-      outside_ *= param_->out_shape_[i];
-    }
-    ComputeStrides(param_->in_shape0_, param_->in_strides0_, param_->ndim_);
-    ComputeStrides(param_->in_shape1_, param_->in_strides1_, param_->ndim_);
-    ComputeStrides(param_->out_shape_, param_->out_strides_, param_->ndim_);
   }
   return RET_OK;
 }
@@ -165,20 +197,20 @@ int ArithmeticFP16CPUKernel::BroadcastRun(float16_t *input0, float16_t *input1, 
 }
 
 int ArithmeticFP16CPUKernel::DoArithmetic(int task_id) {
-  int stride_per_thread = UP_DIV(param_->broadcasting_ ? outside_ : param_->out_elements_num_, context_->thread_num_);
+  int stride_per_thread = UP_DIV(broad_cast_ ? outside_ : param_->out_elements_num_, context_->thread_num_);
   int cur_offset = stride_per_thread * task_id;
-  int cur_count = param_->broadcasting_ ? MSMIN(stride_per_thread, outside_ - cur_offset)
-                                        : MSMIN(stride_per_thread, param_->out_elements_num_ - cur_offset);
+  int cur_count = broad_cast_ ? MSMIN(stride_per_thread, outside_ - cur_offset)
+                              : MSMIN(stride_per_thread, param_->out_elements_num_ - cur_offset);
 
   int ret = RET_OK;
-  if (param_->broadcasting_) {
+  if (broad_cast_) {
     ret = BroadcastRun(input0_fp16_, input1_fp16_, output_fp16_, 0, cur_count, cur_offset);
   } else if (param_->in_elements_num0_ == 1) {
     ret = arithmetic_opt_func_(input0_fp16_, input1_fp16_ + cur_offset, output_fp16_ + cur_offset, cur_count, param_);
   } else if (param_->in_elements_num1_ == 1) {
     ret = arithmetic_opt_func_(input0_fp16_ + cur_offset, input1_fp16_, output_fp16_ + cur_offset, cur_count, param_);
   } else {
-    ret = arithmetic_func_(input0_fp16_ + cur_offset, input1_fp16_ + cur_offset, output_fp16_ + cur_offset, cur_count);
+    ret = arithmetic_func_(input0_ptr_ + cur_offset, input1_ptr_ + cur_offset, output_fp16_ + cur_offset, cur_count);
   }
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "DoArithmetic failed, ret = " << ret;
@@ -207,22 +239,63 @@ int ArithmeticFP16CPUKernel::Run() {
   if (input0_fp16_ == nullptr || input1_fp16_ == nullptr || output_fp16_ == nullptr) {
     MS_LOG(ERROR) << "Memory allocation failed";
     FreeTmpBuffer();
-    return RET_ERROR;
+    return RET_NULL_PTR;
   }
-
-  auto ret = ParallelLaunch(this->context_->thread_pool_, ArithmeticsRunFp16, this, context_->thread_num_);
+  auto ret = InitBroadCastDiffCase();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "InitBroadCastDiffCase is failed!";
+    FreeTmpBuffer();
+    return ret;
+  }
+  broad_cast_ = param_->broadcasting_ && !input0_broadcast_ && !input1_broadcast_;
+  if (broad_cast_) {
+    outside_ = 1;
+    for (int i = param_->ndim_ - 1; i >= 0; --i) {
+      if (param_->in_shape0_[i] != param_->in_shape1_[i]) {
+        break_pos_ = i;
+        break;
+      }
+      outside_ *= param_->out_shape_[i];
+    }
+    ComputeStrides(param_->in_shape0_, param_->in_strides0_, param_->ndim_);
+    ComputeStrides(param_->in_shape1_, param_->in_strides1_, param_->ndim_);
+    ComputeStrides(param_->out_shape_, param_->out_strides_, param_->ndim_);
+  }
+  if (!input0_broadcast_) {
+    input0_ptr_ = input0_fp16_;
+  }
+  if (!input1_broadcast_) {
+    input1_ptr_ = input1_fp16_;
+  }
+  ret = ParallelLaunch(this->context_->thread_pool_, ArithmeticsRunFp16, this, context_->thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ArithmeticsRunFp16 run error error_code[" << ret << "]";
+    FreeTmpBuffer();
+    return ret;
   }
   if (is_output_fp32_) {
     Float16ToFloat32(output_fp16_, reinterpret_cast<float *>(output_tensor->MutableData()),
                      output_tensor->ElementsNum());
   }
   FreeTmpBuffer();
-  return ret;
+  return RET_OK;
+}
+
+void ArithmeticFP16CPUKernel::FreeBroadCastTmpPtr() {
+  if (input0_broadcast_ == true && input0_ptr_ != nullptr) {
+    context_->allocator->Free(input0_ptr_);
+    input0_ptr_ = nullptr;
+    input0_broadcast_ = false;
+  }
+  if (input1_broadcast_ == true && input1_ptr_ != nullptr) {
+    context_->allocator->Free(input1_ptr_);
+    input1_ptr_ = nullptr;
+    input1_broadcast_ = false;
+  }
 }
 
 void ArithmeticFP16CPUKernel::FreeTmpBuffer() {
+  FreeBroadCastTmpPtr();
   if (is_input0_fp32_) {
     context_->allocator->Free(input0_fp16_);
     input0_fp16_ = nullptr;
