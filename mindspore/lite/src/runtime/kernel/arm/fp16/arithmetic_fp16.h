@@ -53,13 +53,20 @@ class ArithmeticFP16CPUKernel : public LiteKernel {
  private:
   void InitParam();
   void FreeTmpBuffer();
+  void FreeBroadCastTmpPtr();
+  int InitBroadCastDiffCase();
   int outside_;
   int break_pos_;
   bool is_input0_fp32_ = false;
   bool is_input1_fp32_ = false;
   bool is_output_fp32_ = false;
+  bool input0_broadcast_ = false;
+  bool input1_broadcast_ = false;
+  bool broad_cast_ = false;
   float16_t *input0_fp16_ = nullptr;
   float16_t *input1_fp16_ = nullptr;
+  float16_t *input0_ptr_ = nullptr;
+  float16_t *input1_ptr_ = nullptr;
   float16_t *output_fp16_ = nullptr;
   ArithmeticParameter *param_ = nullptr;
   ArithmeticFuncFp16 arithmetic_func_ = nullptr;
