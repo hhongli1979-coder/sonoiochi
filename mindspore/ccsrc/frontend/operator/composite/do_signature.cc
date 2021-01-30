@@ -194,7 +194,7 @@ AnfNodePtr DoCast(const AnfNodePtr &param, const TypeId &type_id, const FuncGrap
   MS_EXCEPTION_IF_NULL(prim_cast_class);
   auto dtype_node = NewValueNode(TypeIdToType(type_id));
   auto cast_node = NewCNode({NewValueNode(prim_cast_class)}, graph);
-  return NewCNode({cast_node, param, dtype_node}, graph);
+  return graph->NewCNodeAfter(param, {cast_node, param, dtype_node});
 }
 
 void DoAutoCast(const std::string &func_name, const std::vector<Signature> &signature,
@@ -289,7 +289,7 @@ AnfNodePtr BuildNewCNode(const FuncGraphPtr &func_graph, const std::string &func
           auto source_element = source_tensor_type->element();
           if (cast_type != nullptr && IsSubType(source_element, kFloat) && *source_element != *cast_type) {
             auto cast = prim::GetPythonOps("cast", "mindspore.ops.functional");
-            param = func_graph->NewCNodeInOrder({NewValueNode(cast), param, NewValueNode(cast_type)});
+            param = func_graph->NewCNodeAfter(param, {NewValueNode(cast), param, NewValueNode(cast_type)});
             type = cast_type->type_id() == kNumberTypeFloat16 ? kTensorTypeFP16 : kTensorTypeFP32;
           }
         }
