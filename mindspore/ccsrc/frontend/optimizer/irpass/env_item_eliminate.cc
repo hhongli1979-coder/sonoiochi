@@ -458,9 +458,15 @@ int64_t AddEnvSet(const AnfNodePtr &env_set, const SymbolicKeyInstancePtr &key, 
   MS_LOG(INFO) << "Add new env_set for key:" << key->ToString();
   const auto &fg = env_set->func_graph();
   const auto &manager = fg->manager();
+  if(!IsPrimitiveCNode(default_v, prim::kPrimZerosLike)) {
+    MS_LOG(EXCEPTION) << "Unexpected default_v:" << default_v->DebugString();
+  }
+  //Recreate default_v to avoid free variables.
+  auto new_default_v = fg->NewCNode(default_v->cast<CNodePtr>()->inputs());
   std::vector<AnfNodePtr> new_env_set_inputs = {NewValueNode(prim::kPrimEnvSetItem), NewValueNode(newenv),
-                                                NewValueNode(key), default_v};
+                                                NewValueNode(key), new_default_v};
   auto new_env_set = fg->NewCNode(new_env_set_inputs);
+  MS_LOG(INFO) << "Add new env_set:" << new_env_set->DebugString();
   return PushBackEnvSetToGraphOutput(new_env_set, fg, manager);
 }
 
@@ -593,10 +599,10 @@ void BroadenMakeTuple(int64_t tuple_index, const std::vector<AnfNodePtr> &env_se
     auto make_tuple = fg->output()->cast<CNodePtr>();
     auto make_tuple_inputs = make_tuple->inputs();
     auto make_tuple_size = SizeToLong(make_tuple_inputs.size());
-    if (indexes[path_i] >= make_tuple_size) {
+    if (indexes[path_i] + 1 >= make_tuple_size) {
       MS_LOG(EXCEPTION) << "indexes[path_i]:" << indexes[path_i] << " >= make_tuple_size:" << make_tuple_size;
     }
-    auto &broaden_node = make_tuple->input(indexes[path_i]);
+    auto &broaden_node = make_tuple->input(indexes[path_i] + 1);
     for (int64_t i = make_tuple_size; i <= tuple_index + 1; i++) {
       make_tuple_inputs.push_back(broaden_node);
     }
@@ -631,7 +637,7 @@ AnfNodePtr EnvGetItemMoveForward::operator()(const OptimizerPtr &, const AnfNode
   for (auto &path : *paths) {
     auto &env_set = path->back();
     MS_LOG_INFO << "env_set:" << env_set->DebugString();
-    if(!IsPrimitiveCNode(env_set,prim::kPrimEnvSetItem)) {
+    if (!IsPrimitiveCNode(env_set, prim::kPrimEnvSetItem)) {
       continue;
     }
     if (env_set->func_graph() == env_getitem->func_graph()) {
@@ -708,6 +714,49 @@ AnfNodePtr EnvGetItemMoveForward::operator()(const OptimizerPtr &, const AnfNode
   //    manager->Replace(pair.first, new_tuple_getitem);
   //  }
   return nullptr;
+}
+
+AnfNodePtr IncorporateEnvGetEnvSet::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
+  is_match_ = false;
+  AnfVisitor::Match(prim::kPrimEnvGetItem, {IsNode, IsValueNode<SymbolicKeyInstance>, IsNode})(node);
+  if (!is_match_) {
+    return nullptr;
+  }
+  // {prim::kPrimEnvGetItem, {...}, C, Y}
+  auto env_getitem = node->cast<CNodePtr>();
+  // don't replace the default value env_getitem.
+  if (IsValueNode<EnvInstance>(env_getitem->input(1))) {
+    return nullptr;
+  }
+  MS_LOG(INFO) << "IncorporateEnvGetEnvSet env_get:===" << env_getitem->DebugString();
+  std::vector<CNodePtr> stack;
+  auto paths = std::make_shared<std::vector<internal::ANF_PATH_PTR>>();
+  internal::GetDataPaths(env_getitem->input(1), paths, std::make_shared<internal::ANF_PATH>(1, env_getitem), &stack);
+  // Ignore repeatly nodes.
+  std::unordered_set<AnfNodePtr> handled_env_sets;
+  for (auto &path : *paths) {
+    if (path->empty()) {
+      continue;
+    }
+    if (!IsPrimitiveCNode(path->back(), prim::kPrimEnvSetItem)) {
+      continue;
+    }
+    const auto &env_set = path->back()->cast<CNodePtr>();
+    if (handled_env_sets.find(env_set) != handled_env_sets.end()) {
+      continue;
+    }
+    auto env_get_key = GetValueNode<SymbolicKeyInstancePtr>(env_getitem->input(2));
+    auto env_set_key = GetValueNode<SymbolicKeyInstancePtr>(env_set->input(2));
+    if (!(*env_get_key == *env_set_key)) {
+      MS_LOG(EXCEPTION) << "Env get:" << env_getitem->DebugString() << " and env_set:" << env_set->DebugString()
+                        << " key don't match.";
+    }
+    // Erase env_set
+    const auto &fg = env_set->func_graph();
+    const auto &manager = fg->manager();
+    manager->Replace(env_set, env_set->input(3));
+  }
+  return env_getitem->input(1);
 }
 
 AnfNodePtr IncorporateEnvGetitem::operator()(const OptimizerPtr &, const AnfNodePtr &node) {

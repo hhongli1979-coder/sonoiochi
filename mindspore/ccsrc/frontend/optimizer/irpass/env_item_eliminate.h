@@ -136,7 +136,18 @@ class EnvGetItemMoveForward : public AnfVisitor {
   //  &key,
   //                             const AnfNodePtr &default_node);
   bool is_match_{false};
-  std::unordered_map<AnfNodePtr, int64_t> tuple_getitem_cache_;
+//  std::unordered_map<AnfNodePtr, int64_t> tuple_getitem_cache_;
+};
+
+class IncorporateEnvGetEnvSet : public AnfVisitor {
+ public:
+  IncorporateEnvGetEnvSet() = default;
+  ~IncorporateEnvGetEnvSet() override = default;
+  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override;
+  void Visit(const AnfNodePtr &) override { is_match_ = true; }
+
+ private:
+  bool is_match_{false};
 };
 
 // {prim::kPrimEnvGetItem, {G, Xs}, C, Y}

@@ -106,7 +106,7 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
   incorporate_env_getitem_switch_ =
     MakeSubstitution(std::make_shared<EnvGetItemMoveForward>(), "env_get_item_move_forward2", prim::kPrimEnvGetItem);
   incorporate_env_getitem_ =
-    MakeSubstitution(std::make_shared<EnvGetItemMoveForward>(), "env_get_item_move_forward3", prim::kPrimEnvGetItem);
+    MakeSubstitution(std::make_shared<IncorporateEnvGetEnvSet>(), "env_get_item_move_forward3", prim::kPrimEnvGetItem);
 
   incorporate_env_getitem_switch_layer_ =
     MakeSubstitution(std::make_shared<IncorporateEnvGetitemSwitchLayer>(), "incorporate_env_getitem_switch_layer",
