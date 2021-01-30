@@ -186,6 +186,9 @@ class FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   // create a cnode with given inputs, put it to order list before the position node.
   CNodePtr NewCNodeBefore(const AnfNodePtr &position, const std::vector<AnfNodePtr> &inputs);
 
+  // create a cnode with given inputs, put it to order list after the position node.
+  CNodePtr NewCNodeAfter(const AnfNodePtr &position, const std::vector<AnfNodePtr> &inputs);
+
   virtual ParameterPtr add_weight(const tensor::MetaTensorPtr &meta_tensor);
   // Functions for handling variable argument, keyword-only arguments and variable keyword argument
   AnfNodePtr GetDefaultValueByName(const std::string &name);

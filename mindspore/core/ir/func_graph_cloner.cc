@@ -477,6 +477,9 @@ void Cloner::CloneOrderList(const FuncGraphPtr &func_graph, const FuncGraphPtr &
   for (auto &cnode : func_graph->order_list()) {
     auto it = repl_node_.find(cnode);
     if (it == repl_node_.end()) {
+      // This disconnected old node will be replaced by ReplicateDisconnectedNode in program_specialize or
+      // be cleared after ProgramSpecialize;
+      target_func_graph->AppendOrderList(cnode);
       continue;
     }
     auto repl_cnode = dyn_cast<CNode>(it->second);
