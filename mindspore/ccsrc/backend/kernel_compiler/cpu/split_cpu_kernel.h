@@ -50,8 +50,15 @@ MS_REG_CPU_KERNEL(Split,
                   KernelAttr().SetAllSameAttr(true).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
                   SplitCPUKernel);
 MS_REG_CPU_KERNEL(Split,
+                  KernelAttr().SetAllSameAttr(true).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
+                  SplitCPUKernel);
+MS_REG_CPU_KERNEL(Split,
                   KernelAttr().SetAllSameAttr(true).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
                   SplitCPUKernel);
+MS_REG_CPU_KERNEL(Split,
+                  KernelAttr().SetAllSameAttr(true).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64),
+                  SplitCPUKernel);
+
 }  // namespace kernel
 }  // namespace mindspore
 
