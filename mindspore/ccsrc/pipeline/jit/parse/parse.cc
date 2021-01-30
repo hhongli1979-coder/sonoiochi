@@ -81,7 +81,7 @@ AnfNodePtr GetMixedPrecisionCastHelp(const FuncGraphPtr &func_graph, const AnfNo
     return param;
   }
   auto cast_helper = prim::kPrimMixedPrecisionCast;
-  auto cast = func_graph->NewCNodeInOrder({NewValueNode(cast_helper), NewValueNode(dst_type), param});
+  auto cast = func_graph->NewCNodeAfter(param, {NewValueNode(cast_helper), NewValueNode(dst_type), param});
   return cast;
 }
 

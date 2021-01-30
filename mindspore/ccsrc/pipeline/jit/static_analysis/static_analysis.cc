@@ -186,8 +186,8 @@ EvalResultPtr AnalysisEngine::Eval(const AnfNodeConfigPtr &conf) {
     eval_result = EvalCNode(cnode, conf);
     trace::TraceEvalCNodeLeave();
   } else {
-    MS_LOG(EXCEPTION) << "Illegal AnfNode for evaluating, node: " << node->DebugString() << ", fg: "
-                      << (node->func_graph() != nullptr ? node->func_graph()->ToString() : "nullgraph")
+    MS_LOG(EXCEPTION) << "Illegal AnfNode for evaluating, node: " << node->DebugString()
+                      << ", fg: " << (node->func_graph() != nullptr ? node->func_graph()->ToString() : "nullgraph")
                       << ". NodeInfo: " << trace::GetDebugInfo(node->debug_info());
   }
 
@@ -562,6 +562,33 @@ EvaluatorPtr AnalysisEngine::GetEvaluatorFor(const AbstractFunctionPtr &func) {
   constructors_[func] = tracked_eval;
 
   return tracked_eval;
+}
+
+EvalResultPtr AnalysisEngine::ForwardConfig(const AnfNodeConfigPtr &orig_conf, const AnfNodeConfigPtr new_conf) {
+  // Use anfnode_config_map_[orig_conf] = new_conf will require AnfNodeConfig provide copy constructor.
+  (void)anfnode_config_map_.emplace(orig_conf, new_conf);
+  MS_LOG(DEBUG) << "Forward orig_conf: " << orig_conf->node()->DebugString()
+                << ", to new_conf: " << new_conf->node()->DebugString();
+  if (orig_conf->node()->isa<CNode>()) {
+    auto old_cnode = orig_conf->node()->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(old_cnode);
+    if (new_conf->node()->isa<CNode>()) {
+      auto new_cnode = new_conf->node()->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(new_cnode);
+      if (old_cnode->func_graph() == new_cnode->func_graph()) {
+        MS_LOG(DEBUG) << "Try to remove from orfer list, node: " << new_cnode->ToString()
+                      << ", as old_node should be in order list, old_node: " << old_cnode->ToString();
+        old_cnode->func_graph()->EraseUnusedNodeInOrder(new_cnode);
+      } else {
+        MS_LOG(EXCEPTION) << "Forward orig_node to different func_graph, old_node: " << old_cnode->DebugString()
+                          << ", new_node: " << new_cnode->DebugString();
+      }
+    }
+  }
+  forward_count_++;
+  auto res = GetEvaluatedValue(new_conf);
+  forward_count_--;
+  return res;
 }
 
 EvalResultPtr AnalysisEngine::ExecuteEvaluators(const std::vector<EvaluatorPtr> &evaluators,
