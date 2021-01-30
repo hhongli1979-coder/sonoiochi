@@ -128,12 +128,20 @@ AnfNodePtr FuncGraphSpecializer::ReplicateDisconnectedNode(const AnfNodePtr &nod
     }
     auto c_node = node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(c_node);
+    auto c_new_node = new_node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(c_new_node);
     auto inputs = c_node->inputs();
     std::vector<AnfNodePtr> new_inputs;
     (void)std::transform(inputs.begin(), inputs.end(), std::back_inserter(new_inputs),
-                         [this](const AnfNodePtr &inp) -> AnfNodePtr { return ReplicateDisconnectedNode(inp); });
-    auto c_new_node = new_node->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(c_new_node);
+                         [this, c_new_node](const AnfNodePtr &inp) -> AnfNodePtr {
+                           auto new_inp = ReplicateDisconnectedNode(inp);
+                           if (inp->isa<CNode>()) {
+                             MS_LOG(DEBUG) << "Replace inp in order list: " << inp->DebugString()
+                                           << ", with: " << new_inp->DebugString();
+                             c_new_node->func_graph()->ReplaceInOrder(inp, new_inp);
+                           }
+                           return new_inp;
+                         });
     c_new_node->set_inputs(new_inputs);
   }
 
@@ -411,6 +419,8 @@ std::pair<AnfNodePtr, AnfNodePtr> FuncGraphSpecializer::BuildReplacedNode(const 
       // The old cnode was cloned from the original node in anfnode_config_map.
       auto iter = repl_node_->find(conf_iter->first->node());
       if (iter != repl_node_->end()) {
+        MS_LOG(DEBUG) << "Replace replicated in order list: " << iter->second->DebugString()
+                      << ", with: " << new_node->DebugString();
         new_node->func_graph()->ReplaceInOrder(iter->second, new_node);
       }
     }
