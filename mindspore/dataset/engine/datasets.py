@@ -2202,7 +2202,14 @@ class ShuffleDataset(Dataset):
 # Pyfunc collection for multiprocess pyfunc
 # This global variable will only be used within subprocesses
 _GLOBAL_PYFUNC_LIST = []
+_MANAGER = multiprocessing.Manager()
+_OP_PROCESS = _MANAGER.dict()
+_PROCESS_LOCK = _MANAGER.Lock()
 
+_MANAGER.shutdown()
+del _OP_PROCESS
+del _PROCESS_LOCK
+del _MANAGER
 
 # Pyfunc worker init function
 # Python multiprocessing library forbid sending lambda function through pipe.
