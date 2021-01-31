@@ -24,17 +24,17 @@ using mindspore::lite::KernelRegistrar;
 using mindspore::schema::PrimitiveType_InstanceNorm;
 
 namespace mindspore::kernel {
-int LayerNormNPUKernel::IsSupport(const std::vector<lite::Tensor *> &inputs, const std::vector<lite::Tensor *> &outputs,
-                                  OpParameter *opParameter) {
+int InstanceNormNPUKernel::IsSupport(const std::vector<lite::Tensor *> &inputs,
+                                     const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter) {
   return RET_OK;
 }
 
-int LayerNormNPUKernel::SetNPUInputs(const std::vector<lite::Tensor *> &inputs,
-                                     const std::vector<lite::Tensor *> &outputs,
-                                     const std::vector<ge::Operator *> &npu_inputs) {
+int InstanceNormNPUKernel::SetNPUInputs(const std::vector<lite::Tensor *> &inputs,
+                                        const std::vector<lite::Tensor *> &outputs,
+                                        const std::vector<ge::Operator *> &npu_inputs) {
   op_ = new (std::nothrow) hiai::op::InstanceNorm(name_);
   if (op_ == nullptr) {
-    MS_LOG(ERROR) << "New layer norm npu operator for op " << name_ << " failed.";
+    MS_LOG(ERROR) << "New instance norm npu operator for op " << name_ << " failed.";
     return RET_ERROR;
   }
   op_->set_input_x(*npu_inputs[0]);
@@ -53,7 +53,7 @@ int LayerNormNPUKernel::SetNPUInputs(const std::vector<lite::Tensor *> &inputs,
   ge::TensorDesc gamma_tensor_desc(lite::ConverterToNPUShape({1, gamma_shape[0], 1, 1}), ge::FORMAT_NCHW,
                                    lite::ConverterToNPUDataType(inputs[1]->data_type()));
   gamma_tensor->SetTensorDesc(gamma_tensor_desc);
-  gamma_tensor->SetData(reinterpret_cast<const uint8_t *>(inputs.data()), inputs[1]->Size());
+  gamma_tensor->SetData(reinterpret_cast<const uint8_t *>(inputs[1]->data_c()), inputs[1]->Size());
   op_->set_input_gamma(*gamma);
 
   auto beta = new (std::nothrow) hiai::op::Const(name_ + "_beta");
@@ -61,29 +61,29 @@ int LayerNormNPUKernel::SetNPUInputs(const std::vector<lite::Tensor *> &inputs,
     MS_LOG(ERROR) << "New beta const failed.";
     return RET_ERROR;
   }
-  auto beta_shape = inputs[1]->shape();
+  auto beta_shape = inputs[2]->shape();
   std::shared_ptr<ge::Tensor> beta_tensor = std::shared_ptr<ge::Tensor>(new (std::nothrow) ge::Tensor());
   if (beta_tensor == nullptr) {
     MS_LOG(ERROR) << "new beta_tensor failed.";
     return RET_ERROR;
   }
   ge::TensorDesc beta_tensor_desc(lite::ConverterToNPUShape({1, beta_shape[0], 1, 1}), ge::FORMAT_NCHW,
-                                  lite::ConverterToNPUDataType(inputs[1]->data_type()));
+                                  lite::ConverterToNPUDataType(inputs[2]->data_type()));
   beta_tensor->SetTensorDesc(beta_tensor_desc);
-  beta_tensor->SetData(reinterpret_cast<const uint8_t *>(inputs.data()), inputs[1]->Size());
+  beta_tensor->SetData(reinterpret_cast<const uint8_t *>(inputs[2]->data_c()), inputs[2]->Size());
   op_->set_input_beta(*beta);
-  op_->set_attr_epsilon(layer_norm_param_->epsilon_);
+  op_->set_attr_epsilon(instance_norm_param_->epsilon_);
   return RET_OK;
 }
 
-ge::Operator *mindspore::kernel::LayerNormNPUKernel::GetNPUOp() { return this->op_; }
+ge::Operator *mindspore::kernel::InstanceNormNPUKernel::GetNPUOp() { return this->op_; }
 
-LayerNormNPUKernel::~LayerNormNPUKernel() {
+InstanceNormNPUKernel::~InstanceNormNPUKernel() {
   if (op_ != nullptr) {
     delete op_;
     op_ = nullptr;
   }
 }
 
-REG_KERNEL(kNPU, kNumberTypeFloat32, PrimitiveType_InstanceNorm, NPUKernelCreator<LayerNormNPUKernel>)
+REG_KERNEL(kNPU, kNumberTypeFloat32, PrimitiveType_InstanceNorm, NPUKernelCreator<InstanceNormNPUKernel>)
 }  // namespace mindspore::kernel

@@ -18,11 +18,8 @@
 #include <limits>
 #include <algorithm>
 #include <cmath>
-#ifdef ENABLE_ANDROID
-#if defined(__arm__) || defined(__aarch64__) || defined(_M_ARM) || defined(_M_ARM64)
-#define USE_NEON
+#ifdef ENABLE_NEON
 #include <arm_neon.h>
-#endif
 #endif
 
 namespace mindspore {
@@ -299,7 +296,7 @@ void LiteMat::AlignFree(void *ptr) {
 inline void LiteMat::InitElemSize(LDataType data_type) { elem_size_ = data_type.SizeInBytes(); }
 
 bool LiteMat::GetROI(int x, int y, int w, int h, LiteMat &m) {
-  if (x < 0 || y < 0 || x + w > width_ || h + y > height_) {
+  if (x < 0 || y < 0 || x > width_ - w || h > height_ - y || w < 0 || h < 0) {
     return false;
   }
   if (!m.IsEmpty()) {
@@ -333,7 +330,7 @@ inline void SubtractImpl(const T *src0, const T *src1, T *dst, int64_t total_siz
 template <>
 inline void SubtractImpl(const uint8_t *src0, const uint8_t *src1, uint8_t *dst, int64_t total_size) {
   int64_t x = 0;
-#ifdef USE_NEON
+#ifdef ENABLE_NEON
   const int64_t step = 32;
   for (; x <= total_size - step; x += step) {
     uint8x16_t v_src00 = vld1q_u8(src0 + x);
@@ -374,7 +371,7 @@ inline void SubtractImpl(const uint32_t *src0, const uint32_t *src1, uint32_t *d
   }
 }
 
-bool Subtract(const LiteMat &src_a, const LiteMat &src_b, LiteMat *dst) {
+inline bool CheckSubstract(const LiteMat &src_a, const LiteMat &src_b, LiteMat *dst) {
   if (dst == NULL) {
     return false;
   }
@@ -384,6 +381,13 @@ bool Subtract(const LiteMat &src_a, const LiteMat &src_b, LiteMat *dst) {
   }
 
   if (src_a.data_type_ != src_b.data_type_) {
+    return false;
+  }
+  return true;
+}
+
+bool Subtract(const LiteMat &src_a, const LiteMat &src_b, LiteMat *dst) {
+  if (!CheckSubstract(src_a, src_b, dst)) {
     return false;
   }
 
@@ -425,7 +429,7 @@ bool Subtract(const LiteMat &src_a, const LiteMat &src_b, LiteMat *dst) {
   return true;
 }
 
-#ifdef USE_NEON
+#ifdef ENABLE_NEON
 inline float32x4_t reciprocal_simd(float32x4_t val) {
   // get an initial estimate of 1/val
   float32x4_t reciprocal = vrecpeq_f32(val);
@@ -454,7 +458,7 @@ inline void DivideImpl(const T *src0, const T *src1, T *dst, int64_t total_size)
 template <>
 inline void DivideImpl(const uint8_t *src0, const uint8_t *src1, uint8_t *dst, int64_t total_size) {
   int64_t x = 0;
-#ifdef USE_NEON
+#ifdef ENABLE_NEON
   const int64_t step = 16;
   for (; x <= total_size - step; x += step) {
     __builtin_prefetch(reinterpret_cast<const char *>(src0 + x) + 32 * 10);
@@ -534,7 +538,7 @@ inline void DivideImpl(const uint32_t *src0, const uint32_t *src1, uint32_t *dst
   }
 }
 
-bool Divide(const LiteMat &src_a, const LiteMat &src_b, LiteMat *dst) {
+inline bool CheckDivide(const LiteMat &src_a, const LiteMat &src_b, LiteMat *dst) {
   if (dst == NULL) {
     return false;
   }
@@ -544,6 +548,13 @@ bool Divide(const LiteMat &src_a, const LiteMat &src_b, LiteMat *dst) {
   }
 
   if (src_a.data_type_ != src_b.data_type_) {
+    return false;
+  }
+  return true;
+}
+
+bool Divide(const LiteMat &src_a, const LiteMat &src_b, LiteMat *dst) {
+  if (!CheckDivide(src_a, src_b, dst)) {
     return false;
   }
 
@@ -592,7 +603,7 @@ inline void MultiplyImpl(const T *src0, const T *src1, T *dst, int64_t total_siz
 template <>
 inline void MultiplyImpl(const uint8_t *src0, const uint8_t *src1, uint8_t *dst, int64_t total_size) {
   int64_t x = 0;
-#ifdef USE_NEON
+#ifdef ENABLE_NEON
   const int64_t step = 32;
   for (; x <= total_size - step; x += step) {
     uint8x16_t v_src00 = vld1q_u8(src0 + x);
@@ -635,7 +646,7 @@ inline void MultiplyImpl(const uint32_t *src0, const uint32_t *src1, uint32_t *d
   }
 }
 
-bool Multiply(const LiteMat &src_a, const LiteMat &src_b, LiteMat *dst) {
+inline bool CheckMultiply(const LiteMat &src_a, const LiteMat &src_b, LiteMat *dst) {
   if (dst == NULL) {
     return false;
   }
@@ -647,7 +658,13 @@ bool Multiply(const LiteMat &src_a, const LiteMat &src_b, LiteMat *dst) {
   if (src_a.data_type_ != src_b.data_type_) {
     return false;
   }
+  return true;
+}
 
+bool Multiply(const LiteMat &src_a, const LiteMat &src_b, LiteMat *dst) {
+  if (!CheckMultiply(src_a, src_b, dst)) {
+    return false;
+  }
   if (dst->IsEmpty()) {
     dst->Init(src_a.width_, src_a.height_, src_a.channel_, src_a.data_type_);
   } else if (src_a.width_ != dst->width_ || src_a.height_ != dst->height_ || src_a.channel_ != dst->channel_) {
