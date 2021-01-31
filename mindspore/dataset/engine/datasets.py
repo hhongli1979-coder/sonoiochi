@@ -118,6 +118,7 @@ class Dataset:
         num_parallel_workers (int, optional): Number of workers to process the dataset in parallel
             (default=None).
     """
+    _OP_PROCESS = multiprocessing.Manager().dict()
 
     def __init__(self, children=None, num_parallel_workers=None):
         # Note: children and parent are internal variables, not recommended for external using.
@@ -2202,7 +2203,6 @@ class ShuffleDataset(Dataset):
 # Pyfunc collection for multiprocess pyfunc
 # This global variable will only be used within subprocesses
 _GLOBAL_PYFUNC_LIST = []
-
 
 # Pyfunc worker init function
 # Python multiprocessing library forbid sending lambda function through pipe.
