@@ -107,6 +107,17 @@ def zip(datasets):
     return ZipDataset(datasets)
 
 
+def _get_operator_process():
+    global _PROCESS_LOCK, _OP_PROCESS, _MANAGER
+    try:
+        _MANAGER.shutdown()
+        del _OP_PROCESS
+        del _PROCESS_LOCK
+        del _MANAGER
+    except NameError:
+        logger.warning("del global param failed.")
+
+
 class Dataset:
     """
     Abstract class to represent a dataset in DataEngine's data pipeline.
@@ -159,6 +170,7 @@ class Dataset:
         ir_tree = dataset.parse_tree()
         self.parent = parent
         _init_device_info()
+        _get_operator_process()
         return ir_tree, dataset
 
     def parse_tree(self):
@@ -2202,7 +2214,10 @@ class ShuffleDataset(Dataset):
 # Pyfunc collection for multiprocess pyfunc
 # This global variable will only be used within subprocesses
 _GLOBAL_PYFUNC_LIST = []
-
+_OP_NAME = dict()
+_MANAGER = multiprocessing.Manager()
+_OP_PROCESS = _MANAGER.dict()
+_PROCESS_LOCK = _MANAGER.Lock()
 
 # Pyfunc worker init function
 # Python multiprocessing library forbid sending lambda function through pipe.
