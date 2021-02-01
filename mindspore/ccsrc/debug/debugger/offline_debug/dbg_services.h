@@ -25,6 +25,11 @@
 
 typedef struct parameter {
   parameter(std::string name, bool disabled, double value, bool hit, double actual_value) : name(name), disabled(disabled), value(value), hit(hit), actual_value(actual_value) { }
+  const std::string get_name() const { return name; }
+  const bool get_disabled() const { return disabled; }
+  const double get_value() const { return value; }
+  const bool get_hit() const { return hit; }
+  const double get_actual_value() const { return actual_value; }
   std::string name;
   bool disabled;
   double value;
@@ -34,6 +39,13 @@ typedef struct parameter {
 
 typedef struct watchpoint_hit {
   watchpoint_hit(std::string name, uint32_t slot, int condition, uint32_t watchpoint_id, std::vector<parameter_t> parameters, int32_t error_code, uint32_t device_id) : name(name), slot(slot), condition(condition), watchpoint_id(watchpoint_id), parameters(parameters), error_code(error_code), device_id(device_id) {}
+  const std::string get_name() const { return name; }
+  const uint32_t get_slot() const { return slot; }
+  const int get_condition() const { return condition; }
+  const uint32_t get_watchpoint_id() const { return watchpoint_id; }
+  const std::vector<parameter_t> get_parameters() const { return parameters; }
+  const int32_t get_error_code() const { return error_code; }
+  const uint32_t get_device_id() const { return device_id; }
   std::string name;
   uint32_t slot;
   int condition;
@@ -44,15 +56,25 @@ typedef struct watchpoint_hit {
 } watchpoint_hit_t;
 
 typedef struct tensor_info {
-  tensor_info(std::string node_name, uint32_t slot, uint32_t iteration, uint32_t device_id) : node_name(node_name), slot(slot), iteration(iteration), device_id(device_id) {}
+  tensor_info(std::string node_name, uint32_t slot, uint32_t iteration, uint32_t device_id, bool is_parameter) : node_name(node_name), slot(slot), iteration(iteration), device_id(device_id), is_parameter(is_parameter) {}
+  const std::string get_node_name() const { return node_name; }
+  const uint32_t get_slot() const { return slot; }
+  const uint32_t get_iteration() const { return iteration; }
+  const uint32_t get_device_id() const { return device_id; }
+  const bool get_is_parameter() const { return is_parameter; }
   std::string node_name;
   uint32_t slot;
   uint32_t iteration;
   uint32_t device_id;
+  bool is_parameter;
 } tensor_info_t;
 
 typedef struct tensor_data {
   tensor_data(char *data_ptr, uint64_t data_size, int dtype, std::vector<int64_t> shape) : data_ptr(data_ptr), data_size(data_size), dtype(dtype), shape(shape) {}
+  const char *get_data_ptr() const { return data_ptr; }
+  const uint64_t get_data_size() const { return data_size; }
+  const int get_dtype() const { return dtype; }
+  const std::vector<int64_t> &get_shape() const { return shape; }
   char *data_ptr;
   uint64_t data_size;
   int dtype;
