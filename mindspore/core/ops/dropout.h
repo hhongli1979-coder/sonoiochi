@@ -31,10 +31,8 @@ class Dropout : public PrimitiveC {
   Dropout() : PrimitiveC(kNameDropout) {}
   ~Dropout() = default;
   MS_DECLARE_PARENT(Dropout, PrimitiveC);
-  void Init(const float ratio = 0.5, const float keep_prob = 0.5);
-  void set_ratio(const float ratio);
+  void Init(const float keep_prob = 0.5);
   void set_keep_prob(const float keep_prob);
-  float get_ratio() const;
   float get_keep_prob() const;
 };
 AbstractBasePtr DropoutInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
