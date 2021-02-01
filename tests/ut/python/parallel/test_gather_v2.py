@@ -53,6 +53,7 @@ class Net(nn.Cell):
             shape = [64, 64]
         self.gatherv2 = P.GatherV2().shard(strategy1).add_prim_attr("primitive_target", target)
         self.gatherv2.add_prim_attr("forward_type", "ReduceScatter")
+        self.gatherv2.add_prim_attr("repeated_calc_num_direction", "left")
         self.mul = P.Mul().shard(strategy2)
         self.index = Tensor(np.ones(shape), dtype=ms.int32)
         self.axis = axis

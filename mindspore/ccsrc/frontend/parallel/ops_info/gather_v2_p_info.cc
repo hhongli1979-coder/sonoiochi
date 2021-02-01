@@ -160,6 +160,20 @@ Status GatherV2PInfo::GetAttrs() {
     }
   }
 
+  auto repeated_calc_direction_iter = attrs_.find(REPEATED_CALC_NUM_DIRECTION);
+  if (repeated_calc_direction_iter != attrs_.end()) {
+    MS_EXCEPTION_IF_NULL(repeated_calc_direction_iter->second);
+    if (repeated_calc_direction_iter->second->isa<StringImm>()) {
+      auto repeated_calc_direction = repeated_calc_direction_iter->second->cast<StringImmPtr>()->value();
+      if (repeated_calc_direction == LEFT) {
+        repeated_num_in_dev_matrix_right_ = false;
+      }
+      MS_LOG(INFO) << name_ << ": The repeated num in dev matrix right is " << repeated_num_in_dev_matrix_right_;
+    } else {
+      MS_LOG(ERROR) << name_ << ": The value of repeated num direction is not string.";
+    }
+  }
+
   if (GetManualSplitAttr() != SUCCESS) {
     return FAILED;
   }
@@ -301,11 +315,6 @@ Status GatherV2PInfo::CheckStrategy(const StrategyPtr &strategy) {
     MS_LOG(INFO) << name_ << ": split axis(0) and repeat calculation";
   }
 
-  // If repeated calculation, need to set repeated num to the left of dev-matrix. For example,
-  // parameter strategy is [8, 1], indices strategy is [1, 1], dev num is 16,
-  // and dev_matrix is [2, 1, 8, 1, 1], the communication groups are [0, 8] and [0, 1, 2, 3, 4, 5, 6, 7], they
-  // can communicate normally, and dev0 to dev7 have the all parameters.
-  repeated_num_in_dev_matrix_right_ = false;
   return SUCCESS;
 }
 
