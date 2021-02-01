@@ -63,7 +63,7 @@ void AvgPoolingGrad(const float *input_ptr, float *output_ptr, PoolingParameter 
 }
 
 #ifdef ENABLE_ARM
-static int32x4_t max_index(float32x4_t in, float32x4_t *max, int32x4_t index, int32x4_t prev_index) {
+static int32x4_t MaxIndex(float32x4_t in, float32x4_t *max, int32x4_t index, int32x4_t prev_index) {
   uint32x4_t res = vcgtq_f32(in, *max);
   uint32x4_t m_index = vbslq_f32(res, index, prev_index);
   *max = vbslq_f32(res, in, *max);
@@ -111,7 +111,6 @@ void MaxPoolingGrad(const float *input_ptr, const float *dy_ptr, float *output_p
 #endif
           for (int kh = kh_s; kh < kh_e; kh++) {
             int xh = yh * stride_h + kh - pad_h;
-            int loop = kw_e - kw_s;
             for (int kw = kw_e; kw < kw_s; kw++) {
               int xw = yw * stride_w + kw  - pad_w;
               int val_idx = (xw + in_w * xh) * channel + ic;
@@ -119,7 +118,7 @@ void MaxPoolingGrad(const float *input_ptr, const float *dy_ptr, float *output_p
               unsigned int val_idx_vec[] = {val_idx, val_idx + 1, val_idx + 2, val_idx + 3};
               uint32x4_t index = vld1q_u32(val_idx_vec);
               float32x4_t in = vld1q_f32(inPtr + val_idx);
-              max_idx = max_index(in, &max_val, index, max_idx);
+              max_idx = MaxIndex(in, &max_val, index, max_idx);
 #else
               float val[4] = {inPtr[val_idx], inPtr[val_idx + 1], inPtr[val_idx + 2], inPtr[val_idx + 3]};
               for (int i = 0; i < 4; i++) {
@@ -152,8 +151,8 @@ void MaxPoolingGrad(const float *input_ptr, const float *dy_ptr, float *output_p
                 max_idx = val_idx;
               }
             }
-            out[max_idx] += delta;
           }
+           out[max_idx] += delta;
         }
       }
     }
