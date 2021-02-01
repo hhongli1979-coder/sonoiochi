@@ -79,15 +79,18 @@ TEST_F(TestPoolingGradFp32, AvgPoolingGradFp32) {
 
   auto output_data = new float[output_data_size];
   ASSERT_NE(output_data, nullptr);
+  
   // warm up loop
   for (int i = 0; i < 3; i++) {
-    AvgPoolingGrad(input_data, output_data, pooling_param, 1);
+    std::fill(output_data, output_data + output_data_size, 0.f);
+    AvgPoolingGrad(input_data, output_data,pooling_param->output_batch_, pooling_param);
   }
 
   int loop_count = 100;
   auto time_start = mindspore::lite::GetTimeUs();
   for (int i = 0; i < loop_count; i++) {
-    AvgPoolingGrad(input_data, output_data, pooling_param, 1);
+    std::fill(output_data, output_data +  output_data_size, 0.f);
+    AvgPoolingGrad(input_data, output_data, pooling_param->output_batch_, pooling_param);
   }
   auto time_end = mindspore::lite::GetTimeUs();
   auto cost = time_end - time_start;
