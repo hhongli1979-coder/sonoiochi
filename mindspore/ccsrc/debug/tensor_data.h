@@ -165,6 +165,8 @@ class TensorData {
     this->data_type = obj.data_type;
     this->data_type_size = obj.data_type_size;
     this->shape = obj.shape;
+    this->iteration = obj.iteration;
+    this->device_id = obj.device_id;
   }
 
   ~TensorData() {}
@@ -219,6 +221,10 @@ DbgDataType GetType()  {
 
 void SetType(unsigned int type)  {
     ConvertMsToDbgType(type);
+}
+
+void SetType(std::string type_name)  {
+    ConvertStringToDbgType(type_name);
 }
 
 void ConvertMsToDbgType(unsigned int &type) {
@@ -288,6 +294,48 @@ void ConvertMsToDbgType(unsigned int &type) {
   }
 }
 
+void ConvertStringToDbgType(std::string &type_name) {
+  if (type_name == "Bool") {
+    this->data_type = DbgDataType::DT_BOOL;
+    this->data_type_size = 1;
+  } else if (type_name == "Int8") {
+    this->data_type = DbgDataType::DT_INT8;
+    this->data_type_size = 1;
+  } else if (type_name == "Int16") {
+    this->data_type = DbgDataType::DT_INT16;
+    this->data_type_size = 2;
+  } else if (type_name == "Int32") {
+    this->data_type = DbgDataType::DT_INT32;
+    this->data_type_size = 4;
+  } else if (type_name == "Int64") {
+    this->data_type = DbgDataType::DT_INT64;
+    this->data_type_size = 8;
+  } else if (type_name == "Uint8") {
+    this->data_type = DbgDataType::DT_UINT8;
+    this->data_type_size = 1;
+  } else if (type_name == "Uint16") {
+    this->data_type = DbgDataType::DT_UINT16;
+    this->data_type_size = 2;
+  } else if (type_name == "Uint32") {
+    this->data_type = DbgDataType::DT_UINT32;
+    this->data_type_size = 4;
+  } else if (type_name == "Uint64") {
+    this->data_type = DbgDataType::DT_UINT64;
+    this->data_type_size = 8;
+  } else if (type_name == "Float16") {
+    this->data_type = DbgDataType::DT_FLOAT16;
+    this->data_type_size = 2;
+  } else if (type_name == "Float32") {
+    this->data_type = DbgDataType::DT_FLOAT32;
+    this->data_type_size = 4;
+  } else if (type_name == "Float64") {
+    this->data_type = DbgDataType::DT_FLOAT64;
+    this->data_type_size = 8;
+  } else {
+    //MS_LOG(EXCEPTION) << "Unexpected type name: " << type_name;
+  }
+}
+
  private:
   //mindspore::tensor::TensorPtr tensor_ptr;
   char* data_ptr; // pointer to the pre-allocated memory 
@@ -297,9 +345,9 @@ void ConvertMsToDbgType(unsigned int &type) {
   std::vector<int64_t> shape;
   std::string name;
   unsigned long slot;
+  unsigned int iteration;
+  unsigned int device_id;
   int execution_order;
-
-
 };
 #ifdef ONLINE_DBG_MODE 
 }  // namespace mindspore

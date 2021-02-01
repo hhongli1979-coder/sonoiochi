@@ -20,6 +20,8 @@
 #include "backend/session/anf_runtime_algorithm.h"
 #endif
 #include "debug/debugger/tensor_summary.h"
+#include <dirent.h>
+#include <fstream>
 #ifdef ONLINE_DBG_MODE 
 namespace mindspore {
 #endif
@@ -208,6 +210,106 @@ void DebugServices::CheckWatchpoints(std::vector<std::string> *name, std::vector
   }
 }
 
+#ifdef OFFLINE_DBG_MODE
+void DebugServices::ReadDumpedTensor(std::vector<std::string> name, std::vector<std::string> backend_name,
+                                   std::vector<unsigned int> slot, std::vector<unsigned int> device_id,
+                                   std::vector<unsigned int> iteration, std::vector<std::shared_ptr<TensorData>> *result_list) {
+  for (unsigned int i = 0; i < name.size(); i++) {
+    // form prefix of the tensor file to read
+    std::string dump_style_kernel_name = name[i];
+    const std::string strsrc = "/";
+    const std::string strdst = "--";
+    std::string::size_type pos = 0;
+    std::string::size_type srclen = strsrc.size();
+    std::string::size_type dstlen = strdst.size();
+    while ((pos = dump_style_kernel_name.find(strsrc, pos)) != std::string::npos) {
+      dump_style_kernel_name.replace(pos, srclen, strdst);
+      pos += dstlen;
+    }
+
+    std::string specific_dump_dir = dump_dir + "/device_" + std::to_string(device_id[i]) + "/iteration_" + std::to_string(iteration[i]);
+    std::string prefix_dump_file_name =  dump_style_kernel_name + "_output_" + std::to_string(slot[i]);
+
+    // search files in dir for the one that meets the filename prefix and read the file into memory
+    DIR *d;
+    d = opendir(specific_dump_dir.c_str());
+    std::vector<char> *buffer;
+    std::string type_name = "";
+    std::vector<int64_t> shape;
+    unsigned long data_size = 0;
+    if (d != nullptr) {
+      struct dirent *dir = nullptr;
+      while ((dir = readdir(d)) != NULL) {
+        if (dir->d_type == DT_REG) {
+          std::string file_name = dir->d_name;
+          std::size_t found = file_name.rfind(prefix_dump_file_name, 0);
+          if (found != 0) {
+            continue;
+          }
+
+          // get the shape and type
+          // find "_shape"
+          std::string shape_delimiter = "_shape_";
+          unsigned int str_pos = file_name.find(shape_delimiter) + shape_delimiter.length();
+
+          // read numbers with '_' delimter until you read a non-number, that will be the type name
+          bool number_found = true;
+          std::string delimiter = "_";
+          while(number_found) {
+            unsigned int end_pos = file_name.find(delimiter, str_pos);
+            std::string item = file_name.substr(str_pos, end_pos-str_pos);
+            bool is_number = !item.empty() && std::find_if(item.begin(), 
+                              item.end(), [](unsigned char c) { return !std::isdigit(c); }) == item.end();
+            
+            if(is_number) {
+              shape.push_back(std::stoul(item));
+              str_pos = end_pos + 1;
+            } else {
+              type_name = item;
+              number_found = false;
+            }
+          }
+
+          std::string file_path = specific_dump_dir + "/" + file_name;
+
+          std::ifstream infile;
+          infile.open(file_path.c_str(), std::ios::binary | std::ios::ate);
+          if (!infile.is_open()) {
+            //MS_LOG(ERROR) << "Failed to open bin file " << file_name;
+            break;
+          }
+          data_size = infile.tellg();
+          infile.seekg(0, std::ios::beg);
+          buffer = new std::vector<char>(data_size);
+          if (!infile.read(buffer->data(), data_size)) {
+            //MS_LOG(ERROR) << "Failed to read in bin file " << file_name;
+            break;
+          }
+          infile.close();
+        }
+      }
+    } else {
+      //MS_LOG(INFO) << "directory does not exist!";
+    }
+    closedir(d);
+
+    // call LoadNewTensor to store tensor in internal cache
+    auto tensor_data = std::make_shared<TensorData>();
+    tensor_data->SetName(backend_name[i]);
+    tensor_data->SetExecutionOrder(0);
+    tensor_data->SetSlot(slot[i]);
+    tensor_data->SetDataPtr(buffer->data());
+    tensor_data->SetByteSize(data_size);
+    tensor_data->SetType(type_name);
+    tensor_data->SetShape(shape);
+    tensor_loader_->LoadNewTensor(tensor_data, false);
+
+    // add to result_list
+    result_list->push_back(tensor_data);  
+  }                           
+}
+#endif
+
 void DebugServices::ReadNodesTensors(std::vector<std::string> name, std::vector<std::string> *ret_name,
                                      std::vector<char *> *data_ptr, std::vector<ssize_t> *data_size,
                                      std::vector<unsigned int> *dtype, std::vector<std::vector<int64_t>> *shape) {
@@ -325,6 +427,15 @@ bool DebugServices::TensorExistsInCurrent(std::string tensor_name) {
 void DebugServices::MoveTensorCurrentToPrev(std::string tensor_name) {
   tensor_loader_->MoveTensorCurrentToPrev(tensor_name);
 }
+
+void DebugServices::SetDumpDir(std::string dump_dir) {
+  this->dump_dir = dump_dir;
+}
+
+std::string DebugServices::GetDumpDir() {
+  return dump_dir;
+}
+
 #ifdef ONLINE_DBG_MODE 
 }  // namespace mindspore
 #endif
