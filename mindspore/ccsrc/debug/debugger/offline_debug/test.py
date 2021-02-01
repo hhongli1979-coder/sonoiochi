@@ -1,6 +1,6 @@
 #export PYTHONPATH=mindspore_dir
 import dbg_services as d
-a = d.DbgServices("/home/adel/")
+a = d.DbgServices("/home/jtzanaka/e2e_dumpfiles_reduced/dump_20210128")
 print("Debug Services Version is ", a.version)
 ret = a.initialize()
 print(ret)
@@ -12,7 +12,8 @@ ret = a.check_watchpoints(2)
 print(ret)
 ret = a.remove_watchpoint(1)
 print(ret)
-info1 = d.TensorInfo("node1", 1, 2, 3)
-info2 = d.TensorInfo("node2", 4, 5, 6)
+info1 = d.TensorInfo("Default/network-WithLossCell/_backbone-AlexNet/conv3-Conv2d/Conv2D-op107", 0, 8, 5)
+info2 = d.TensorInfo("Default/network-WithLossCell/_backbone-AlexNet/conv3-Conv2d/Cast-op106", 0, 8, 5)
 ret = a.read_tensors([info1.instance, info2.instance])
 print(ret)
+

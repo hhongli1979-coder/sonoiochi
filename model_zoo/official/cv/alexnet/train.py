@@ -45,13 +45,13 @@ if __name__ == "__main__":
     parser.add_argument('--dataset_name', type=str, default='cifar10', choices=['imagenet', 'cifar10'],
                         help='dataset name.')
     parser.add_argument('--sink_size', type=int, default=-1, help='control the amount of data in each sink')
-    parser.add_argument('--device_target', type=str, default="Ascend", choices=['Ascend', 'GPU'],
+    parser.add_argument('--device_target', type=str, default="GPU", choices=['Ascend', 'GPU'],
                         help='device where the code will be implemented (default: Ascend)')
-    parser.add_argument('--data_path', type=str, default="./", help='path where the dataset is saved')
+    parser.add_argument('--data_path', type=str, default="/home/jtzanaka/cifar-10-batches-bin", help='path where the dataset is saved')
     parser.add_argument('--ckpt_path', type=str, default="./ckpt", help='if is test, must provide\
                             path where the trained ckpt file')
     parser.add_argument('--dataset_sink_mode', type=ast.literal_eval,
-                        default=True, help='dataset_sink_mode is False or True')
+                        default=False, help='dataset_sink_mode is False or True')
     parser.add_argument('--device_id', type=int, default=0, help='device id of GPU or Ascend. (Default: 0)')
     args = parser.parse_args()
 

@@ -70,7 +70,6 @@ class DbgServices {
 
   int32_t Initialize(std::string dump_folder_path);
 
-
   int32_t AddWatchpoint(unsigned int id, std::map<std::string, std::vector<uint32_t>>, std::vector<std::tuple<std::string, bool>> check_node_list, std::vector<parameter_t> parameter_list);
 
   int32_t RemoveWatchpoint(unsigned int id);
