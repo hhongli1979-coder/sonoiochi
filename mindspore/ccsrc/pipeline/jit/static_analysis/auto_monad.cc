@@ -322,6 +322,11 @@ class SideEffectFinder {
   }
 
   static void PushToOrderList(const FuncGraphPtr &fg, const CNodePtr &cnode, std::list<CNodePtr> *new_order_list) {
+    MS_EXCEPTION_IF_NULL(cnode);
+    auto iter = std::find(new_order_list->begin(), new_order_list->end(), cnode);
+    if (iter != new_order_list->end()) {
+      return;
+    }
     for (auto &input : cnode->inputs()) {
       auto input_cnode = dyn_cast<CNode>(input);
       if (input_cnode != nullptr && input_cnode->func_graph() != fg) {
