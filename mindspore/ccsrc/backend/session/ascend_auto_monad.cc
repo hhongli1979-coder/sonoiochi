@@ -516,7 +516,7 @@ class AscendAutoMonadConverter {
     // Single argument.
     if (args.size() == 1) {
       auto &value = args.front();
-      if (HasAbstractMonad(value)) {
+      if (HasAbstractMonad(value) || paras.front() == value) {
         // No assign for single monad argument, return it.
         return value;
       }
@@ -535,6 +535,9 @@ class AscendAutoMonadConverter {
       }
       // Assign general arguments.
       auto &target = paras.at(i);
+      if (target == value) {
+        continue;
+      }
       tuple_inputs.emplace_back(Assign(target, value, true));
     }
     return kernel_graph_->NewCNode(tuple_inputs);
