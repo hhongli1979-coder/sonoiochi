@@ -13,37 +13,23 @@
 # limitations under the License.
 # ============================================================================
 """
-Layer.
+Optimizer.
 
-The high-level components(Cells) used to construct the neural network.
+Provide common optimizers for training, such as SGD, ADAM, Momentum.
+The optimizer is used to calculate and update the gradients.
 """
-from . import activation, normalization, container, conv, lstm, basic, embedding, pooling, image, quant, math, \
-    combined, timedistributed
-from .activation import *
-from .normalization import *
-from .container import *
-from .conv import *
-from .lstm import *
-from .basic import *
-from .embedding import *
-from .pooling import *
-from .image import *
-from .quant import *
-from .math import *
-from .combined import *
-from .timedistributed import *
+from .optimizer import Optimizer
+from .momentum import Momentum
+from .adam import Adam, AdamWeightDecay, AdamOffload
+from .lamb import Lamb
+from .sgd import SGD
+from .lars import LARS
+from .ftrl import FTRL
+from .rmsprop import RMSProp
+from .proximal_ada_grad import ProximalAdagrad
+from .lazyadam import LazyAdam
+from .ada_grad import Adagrad
+from .thor import THOR
 
-__all__ = []
-__all__.extend(activation.__all__)
-__all__.extend(normalization.__all__)
-__all__.extend(container.__all__)
-__all__.extend(conv.__all__)
-__all__.extend(lstm.__all__)
-__all__.extend(basic.__all__)
-__all__.extend(embedding.__all__)
-__all__.extend(pooling.__all__)
-__all__.extend(image.__all__)
-__all__.extend(quant.__all__)
-__all__.extend(math.__all__)
-__all__.extend(combined.__all__)
-__all__.extend(timedistributed.__all__)
+__all__ = ['Optimizer', 'Momentum', 'LARS', 'Adam', 'AdamWeightDecay', 'LazyAdam', 'AdamOffload',
+           'Lamb', 'SGD', 'FTRL', 'RMSProp', 'ProximalAdagrad', 'Adagrad', 'THOR']
