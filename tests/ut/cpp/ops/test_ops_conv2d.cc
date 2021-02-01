@@ -29,7 +29,7 @@ class TestConv2d : public UT::Common {
   void TearDown() {}
 };
 
-TEST_F(TestConv2d, test_ops_conv2d1) {
+TEST_F(TestConv2d, test_ops_conv2d) {
 auto conv_2d = std::make_shared<Conv2D>();
 conv_2d->Init(64, {7, 7});
 std::vector<int64_t> kernel_size = conv_2d->get_kernel_size();

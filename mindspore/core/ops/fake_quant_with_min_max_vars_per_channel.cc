@@ -25,7 +25,6 @@ void FakeQuantWithMinMaxVarsPerChannel::Init(const int64_t num_bits, const bool 
 }
 void FakeQuantWithMinMaxVarsPerChannel::set_num_bits(const int64_t num_bits) {
   CheckAndConvertUtils::CheckInteger(kNumBits, num_bits, kGreaterThan, 0, this->name());
-  //  CheckAndConvertUtils::CheckInRange(kNumBits, num_bits, kIncludeBoth, {2, 16}, this->name());
   this->AddAttr(kNumBits, MakeValue(num_bits));
 }
 void FakeQuantWithMinMaxVarsPerChannel::set_narrow_range(const bool narrow_range) {

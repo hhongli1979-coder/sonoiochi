@@ -69,7 +69,6 @@ void BroadcastTo::Init(const std::vector<int64_t> &shape) { set_shape(shape); }
 
 void BroadcastTo::set_shape(const std::vector<int64_t> &shape) {
   CheckAndConvertUtils::CheckInteger(kShapeSize, shape.size(), kGreaterThan, 0, name());
-  //  CheckAndConvertUtils::CheckPositiveVector(kShape, shape, name(), false, true); // NOTE
   AddAttr(kShape, MakeValue(shape));
 }
 

@@ -28,7 +28,6 @@ AbstractBasePtr FillInfer(const abstract::AnalysisEnginePtr &, const PrimitivePt
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
-  // auto input_shape = input_args[1]->cast<abstract::AbstractTuplePtr>();
   auto input_dtype = input_args[0]->cast<abstract::AbstractTypePtr>();
   MS_EXCEPTION_IF_NULL(input_dtype);
   auto dtype_value = input_dtype->BuildValue();

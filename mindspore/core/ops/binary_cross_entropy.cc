@@ -73,7 +73,6 @@ TypePtr BinaryCrossEntroyInferType(const PrimitivePtr &prim, const std::vector<A
 
 void BinaryCrossEntropy::set_reduction(const Reduction &reduction) {
   int64_t swi = reduction;
-  // CheckAndConvertUtils::CheckString(kReduction, reduction, {"none", "mean", "sum"}, this->name());
   this->AddAttr(kReduction, MakeValue(swi));
 }
 

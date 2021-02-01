@@ -93,9 +93,6 @@ void Conv2dTranspose::set_stride(const std::vector<int64_t> &stride) {
 
 void Conv2dTranspose::set_dilation(const std::vector<int64_t> &dilation) {
   CheckAndConvertUtils::CheckInteger(kDilation, dilation.size(), kGreaterEqual, 2, name());
-  //  for (int64_t item : dilation) {
-  //    CheckAndConvertUtils::CheckInteger(kDilation, item, kGreaterThan, 1, name());
-  //  }
   AddAttr(kDilation, MakeValue(dilation));
 }
 
@@ -200,4 +197,3 @@ REGISTER_PRIMITIVE_EVAL_IMPL(Conv2dTranspose, prim::kPrimConv2DTranspose, Conv2d
 REGISTER_PRIMITIVE_C(kNameConv2dTranspose, Conv2dTranspose);
 }  // namespace ops
 }  // namespace mindspore
-

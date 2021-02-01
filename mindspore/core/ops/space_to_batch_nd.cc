@@ -57,7 +57,6 @@ TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &
     MS_EXCEPTION_IF_NULL(item);
   }
   auto infer_type = input_args[0]->BuildType()->cast<TensorTypePtr>()->element();
-  // CheckAndConvertUtils::CheckTensorTypeValid("input type", infer_type, common_valid_types, "SpaceToBatchND");
   return infer_type;
 }
 }  // namespace
@@ -73,7 +72,6 @@ void SpaceToBatchND::set_paddings(std::vector<std::vector<int64_t>> paddings) {
       CheckAndConvertUtils::CheckInteger(kPaddings, paddings[i][j], kGreaterEqual, 0, this->name());
     }
   }
-  //  paddings.insert(paddings.begin(), {0, 0});  // NOTE
   this->AddAttr(kPaddings, MakeValue(paddings));
 }
 
@@ -86,7 +84,6 @@ void SpaceToBatchND::set_block_shape(std::vector<int64_t> block_shape) {
   for (int64_t i = 0; i < (int64_t)block_shape.size(); i++) {
     CheckAndConvertUtils::CheckInteger(kBlockShape, block_shape[i], kGreaterEqual, 1, this->name());
   }
-  //  block_shape.insert(block_shape.begin(), 1);  // NOTE
   this->AddAttr(kBlockShape, MakeValue(block_shape));
 }
 
