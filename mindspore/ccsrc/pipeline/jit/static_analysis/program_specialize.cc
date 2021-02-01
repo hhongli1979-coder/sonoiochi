@@ -284,21 +284,22 @@ void FuncGraphSpecializer::ProcessNode(const AnfNodePtr &node) {
         MS_EXCEPTION_IF_NULL(replace_node);
         replace_node->set_abstract(ival);
         MS_LOG(DEBUG) << "Set replaced: " << replace_node->ToString() << ", to abstract: " << ival->ToString();
+      } else if (node_input->isa<CNode>() && eval_result->HasIsolateNodesPropagateCNodeFlag() &&
+                 node_input != node_input->func_graph()->output()) {
+        // Handle isolate nodes
+        auto inp_c_node = node_input->cast<CNodePtr>();
+        auto collected = CollectCNodeWithIsolateNodes(inp_c_node, eval_result, c_new->func_graph());
+        auto depend_ops = CreateNoBroadenDepend();
+        AnfNodePtr new_cnode = specialized_func_graph_->NewCNode({depend_ops, replace_node, collected});
+        new_cnode->set_abstract(ival);
+        replace_node = new_cnode;
+        MS_LOG(DEBUG) << "Build possible depend node for node: " << node_input->DebugString()
+                      << ", ival: " << ival->ToString() << ", replace_node: " << replace_node->DebugString();
       } else {
-        if (node_input->isa<CNode>() && eval_result->HasIsolateNodesPropagateCNodeFlag()) {
-          auto inp_c_node = node_input->cast<CNodePtr>();
-          auto collected = CollectCNodeWithIsolateNodes(inp_c_node, eval_result, c_new->func_graph());
-          auto depend_ops = CreateNoBroadenDepend();
-          AnfNodePtr new_cnode = specialized_func_graph_->NewCNode({depend_ops, replace_node, collected});
-          new_cnode->set_abstract(ival);
-          replace_node = new_cnode;
-          MS_LOG(DEBUG) << "Build possible depend node for node: " << node_input->DebugString()
-                        << ", ival: " << ival->ToString() << ", replace_node: " << replace_node->DebugString();
-        } else {
-          MS_LOG(DEBUG) << "Build possible value node for node: " << node_input->DebugString()
-                        << ", ival: " << ival->ToString() << ", replace_node: " << replace_node->DebugString();
-        }
+        MS_LOG(DEBUG) << "Not set replace value node for node: " << node_input->DebugString()
+                      << ", ival: " << ival->ToString() << ", replace_node: " << replace_node->DebugString();
       }
+
       if (new_inputs[i] != replace_node) {
         new_inputs[i] = replace_node;
         MS_LOG(DEBUG) << "Set new_input[" << i << "] = " << replace_node->DebugString();
