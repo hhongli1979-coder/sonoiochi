@@ -593,3 +593,54 @@ def test_side_effect_grad_if():
     context.set_context(mode=context.PYNATIVE_MODE)
     out2 = net.grad_mindspore_impl(inputs, grad_ys)
     allclose_nparray(out1.asnumpy(), out2.asnumpy(), 0.001, 0.001)
+
+
+class OneInputBprop(Cell):
+    def __init__(self):
+        super().__init__()
+        self.op = P.ReLU()
+
+    def construct(self, x):
+        return self.op(x)
+
+    def bprop(self, x, out, dout):
+        return 5 * x,
+
+
+class HighGrad(Cell):
+    def __init__(self, network, grad_list, sens_param=False, real_inputs_count=None):
+        super().__init__()
+        self.grads = [network, ]
+        for i in range(len(grad_list)-1):
+            _grad = grad_list[i](self.grads[i], sens_param=False)
+            self.grads.append(_grad)
+        self.final_grad = grad_list[-1](self.grads[-1],
+                                        sens_param=sens_param, real_inputs_count=real_inputs_count)
+
+    def construct(self, *inputs):
+        return self.final_grad(*inputs)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_highgrad_one_input_sec_grad():
+    net = OneInputBprop()
+    x = Tensor(np.array([2, 2]).astype(np.float32))
+    grad_net = HighGrad(net, [GradOfFirstInput, GradOfFirstInput])
+    dxdx = grad_net(x)
+    assert (dxdx.asnumpy() == np.array([5, 5]).astype(np.float32)).all()
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_highgrad_one_input_third_grad():
+    net = OneInputBprop()
+    x = Tensor(np.array([2, 2]).astype(np.float32))
+    grad_net = HighGrad(
+        net, [GradOfFirstInput, GradOfFirstInput, GradOfFirstInput])
+    third_grad = grad_net(x)
+    assert (third_grad.asnumpy() == np.array([0, 0]).astype(np.float32)).all()
