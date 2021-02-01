@@ -66,15 +66,7 @@
 
   std::string GetTensorFullName(tensor_info_t info) {
     std::string node_name = info.node_name;
-    bool truncate = false;
-    std::size_t  start_suffix = node_name.find_last_of(".");
-    if(start_suffix != std::string::npos) {
-      std::string suffix = node_name.substr(start_suffix+1);
-      if(suffix == "bias" || suffix == "weight") {
-        truncate = true;
-      }
-    }
-    if (truncate) {
+    if (info.is_parameter) {
       // scopes in node name are seperated by '/'
       // use the name without scope if truncate is true
       std::size_t found = node_name.find_last_of("/");
