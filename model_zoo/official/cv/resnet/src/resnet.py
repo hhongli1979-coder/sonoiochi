@@ -15,7 +15,6 @@
 """ResNet."""
 import math
 import numpy as np
-import mindspore as ms
 import mindspore.nn as nn
 import mindspore.common.dtype as mstype
 from mindspore.ops import operations as P

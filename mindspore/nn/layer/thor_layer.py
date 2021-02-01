@@ -19,16 +19,11 @@ import mindspore.common.dtype as mstype
 from mindspore.common.tensor import Tensor
 from mindspore.common.initializer import initializer, Initializer
 from mindspore.ops import operations as P
-from mindspore.ops import functional as F
-from mindspore.ops.functional import identity
-from mindspore.ops.operations import _inner_ops as inner
-from mindspore.ops.primitive import constexpr
 from mindspore.common.parameter import Parameter
 from mindspore._checkparam import Validator, Rel, twice
 from mindspore import context
 from mindspore.nn.cell import Cell
 from mindspore.nn.layer.activation import get_activation
-from mindspore import context
 
 
 __all__ = ['Dense_Thor', 'Conv2d_Thor', 'Embedding_Thor']
@@ -114,7 +109,7 @@ class Dense_Thor(Cell):
         if context.get_context("device_target") == "Ascend":
             if out_channels == 1001:
                 self.matrix_G = Parameter(Tensor(np.zeros([1024, 1024]).astype(np.float32)),
-                                              name='matrix_G', requires_grad=False)
+                                          name='matrix_G', requires_grad=False)
                 self.pad = P.Pad(((0, 23), (0, 23)))
                 self.pad1 = P.Pad(((0, 7), (0, 7)))
                 self.slice = P.Slice()
@@ -396,7 +391,7 @@ class Conv2d_Thor(_Conv):
                                stride=self.stride,
                                dilation=self.dilation,
                                group=self.group)
-        self._init_depthwise_conv2d()
+        self._init_depthwise_conv2d(weight_init)
         self.bias_add = P.BiasAdd()
 
         self.thor = True
@@ -424,9 +419,9 @@ class Conv2d_Thor(_Conv):
             if (self.matrix_G_dim % self.diag_block_dim) != 0 and self.matrix_G_dim > self.diag_block_dim:
                 dampingG_dim = (self.matrix_G_dim // self.diag_block_dim + 1) * self.diag_block_dim
             self.matrix_A_cov = Parameter(Tensor(np.zeros([dampingA_dim, dampingA_dim]).astype(np.float32)),
-                                   name='matrix_A', requires_grad=False)
-            self.matrix_G_cov =  Parameter(Tensor(np.zeros([dampingG_dim, dampingG_dim]).astype(np.float32)),
-                                   name='matrix_G', requires_grad=False)
+                                          name='matrix_A', requires_grad=False)
+            self.matrix_G_cov = Parameter(Tensor(np.zeros([dampingG_dim, dampingG_dim]).astype(np.float32)),
+                                          name='matrix_G', requires_grad=False)
 
             self.channels_slice_flag = False
             self.C0 = 16
@@ -451,7 +446,7 @@ class Conv2d_Thor(_Conv):
         self.getG = P.InsertGradientOf(self.save_gradient)
 
 
-    def _init_depthwise_conv2d(self):
+    def _init_depthwise_conv2d(self, weight_init):
         """Initialize depthwise conv2d op"""
         if context.get_context("device_target") == "Ascend" and self.group > 1:
             self.dilation = self._dilation
@@ -464,9 +459,10 @@ class Conv2d_Thor(_Conv):
                                                   stride=self.stride,
                                                   dilation=self.dilation)
             weight_shape = [1, self.in_channels, *self.kernel_size]
-            if isinstance(self.weight_init, Tensor):
-                self.weight_init = Tensor(self.weight_init.asnumpy().swapaxes(0, 1), self.weight_init.dtype)
-            if isinstance(self.weight_init, Initializer):
+            self.weight_init = weight_init
+            if isinstance(weight_init, Tensor):
+                self.weight_init = Tensor(weight_init.asnumpy().swapaxes(0, 1), weight_init.dtype)
+            if isinstance(weight_init, Initializer):
                 self.weight_init.shape = weight_shape
             self.weight = Parameter(initializer(self.weight_init, weight_shape), name='weight')
 
@@ -507,7 +503,8 @@ class Conv2d_Thor(_Conv):
                 matrix_A = self.cube_matmul(matrix_A, matrix_A)
                 if self.channels_slice_flag:
                     matrix_A = self.reshape(matrix_A, (self.hw, self.C0, self.hw, self.C0))
-                    matrix_A = self.slice(matrix_A, (0, 0, 0, 0), (self.hw, self.in_channels, self.hw, self.in_channels))
+                    matrix_A = self.slice(matrix_A, (0, 0, 0, 0),
+                                          (self.hw, self.in_channels, self.hw, self.in_channels))
                     matrix_A = self.reshape(matrix_A, (self.matrix_A_dim, self.matrix_A_dim))
                 normalizer = self.cast(normalizer, mstype.float32)
                 matrix_A = self.mul(matrix_A, 1.0 / normalizer)
@@ -620,9 +617,9 @@ class Embedding_Thor(Cell):
         self.get_shp = P.Shape()
         self.thor = True
         self.matrix_A = Parameter(Tensor(np.zeros([vocab_size]).astype(np.float32)),
-                                      name='matrix_A', requires_grad=False)
+                                  name='matrix_A', requires_grad=False)
         self.matrix_G = Parameter(Tensor(np.zeros([embedding_size, embedding_size]).astype(np.float32)),
-                                      name="matrix_G", requires_grad=False)
+                                  name="matrix_G", requires_grad=False)
         self.reduce_sum = P.ReduceSum(keep_dims=False)
         self.getG = P.InsertGradientOf(self.save_gradient)
         self.cast = P.Cast()
@@ -667,12 +664,13 @@ class Embedding_Thor(Cell):
 
         output = self.reshape(output_for_reshape, out_shape)
         return output
-    
+
 
     def extend_repr(self):
         s = 'vocab_size={}, embedding_size={}, use_one_hot={}, embedding_table={}, dtype={}, padding_idx={}'.format(
             self.vocab_size, self.embedding_size, self.use_one_hot, self.embedding_table, self.dtype, self.padding_idx)
         return s
+
 
 
 

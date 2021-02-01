@@ -34,7 +34,6 @@ from mindspore.train.train_thor import ConvertModelUtils
 import mindspore.dataset.transforms.c_transforms as C
 
 from model_zoo.official.nlp.bert.src.bert_for_pre_training import BertNetworkWithLoss, BertTrainOneStepCell
-from model_zoo.official.nlp.bert.src.config import cfg
 from model_zoo.official.nlp.bert.src.utils import get_bert_thor_lr, get_bert_thor_damping
 from model_zoo.official.nlp.bert.src.bert_model import BertConfig
 
@@ -240,9 +239,10 @@ def test_bert_thor_mlperf_8p():
 
 
 if __name__ == '__main__':
-    import time
     begin = time.time()
     test_bert_thor_mlperf_8p()
     end = time.time()
     print("time span is", end - begin, flush=True)
+
+
 

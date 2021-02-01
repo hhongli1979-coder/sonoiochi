@@ -226,7 +226,7 @@ def get_bert_thor_lr():
                                      lr_max=0.0034022148941459055, warmup_steps=0, total_steps=30000, poly_power=1)
     else:
         learning_rate = _get_poly_lr(global_step=0, lr_init=0.0, lr_end=1e-6, lr_max=1.7e-3, warmup_steps=0,
-                                    total_steps=30000, poly_power=1)
+                                     total_steps=30000, poly_power=1)
 
     return Tensor(learning_rate)
 
@@ -234,8 +234,8 @@ def get_bert_thor_lr():
 def get_bert_thor_damping():
     if context.get_context("device_target") == "Ascend":
         damping = _get_poly_lr(global_step=0, lr_init=0.0, lr_end=1e-6, lr_max=5e-2, warmup_steps=0, total_steps=30000,
-                              poly_power=1)
+                               poly_power=1)
     else:
-        damping = _get_poly_lr(global_step=0, lr_init=0.0, lr_end=1e-6, lr_max=3.5e-2, warmup_steps=0, total_steps=30000,
-                              poly_power=1)
+        damping = _get_poly_lr(global_step=0, lr_init=0.0, lr_end=1e-6, lr_max=3.5e-2, warmup_steps=0,
+                               total_steps=30000, poly_power=1)
     return Tensor(damping)

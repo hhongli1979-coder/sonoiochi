@@ -268,8 +268,8 @@ def train_process_thor(q, device_id, epoch_size, device_num, enable_hccl):
     damping = get_thor_damping(0, 0.02714, 0.50036, 70, 5004)
     # optimizer
     split_indices = [26, 53]
-    opt = THOR(net, Tensor(lr), Tensor(damping),
-               thor_config.momentum, thor_config.weight_decay, thor_config.loss_scale, thor_config.batch_size, split_indices=split_indices)
+    opt = THOR(net, Tensor(lr), Tensor(damping), thor_config.momentum, thor_config.weight_decay, thor_config.loss_scale,
+               thor_config.batch_size, split_indices=split_indices)
 
     # evaluation network
     dist_eval_network = ClassifyCorrectCell(net)

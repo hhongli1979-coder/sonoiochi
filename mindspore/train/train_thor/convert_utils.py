@@ -15,17 +15,15 @@
 """
 convert utils for second order optimizer: thor
 """
-
-import math
-import numpy as np
 import mindspore.nn as nn
 import mindspore.common.dtype as mstype
 from mindspore import context
-from mindspore.common.tensor import Tensor
-from mindspore.common.initializer import TruncatedNormal, initializer
 
 
 class ConvertNetUntils():
+    """
+    Convert net to thor layer net
+    """
     def __init__(self):
         self._convert_method_map = {nn.Dense: self._convert_dense,
                                     nn.Embedding: self._convert_embedding,
@@ -124,24 +122,35 @@ class ConvertNetUntils():
 
 
     def convert_to_thor_net(self, net):
+        """
+        api for convert net to thor net
+        """
         net.update_cell_prefix()
         self._convert_to_thor_net(net)
         net.update_cell_type("second_order")
 
 
 class ConvertModelUtils():
+    """
+    convert model to thor model utils
+    """
 
     def convert_to_thor_model(self, model, network, loss_fn=None, optimizer=None, metrics=None, amp_level="O0",
                               loss_scale_manager=None, keep_batchnorm_fp32=False, frequency=834):
 
+        """
+        api for convert model to thor model
+        """
         optim_name = type(optimizer).__name__
         if optim_name in ("THOR_Ascend", "THOR_GPU"):
             from .model_thor import Model_Thor
             if isinstance(network, nn.TrainOneStepCell):
                 model = Model_Thor(network=network, frequency=frequency)
             else:
-                model = Model_Thor(network=network, loss_fn=loss_fn, optimizer=optimizer, amp_level=amp_level, loss_scale_manager=loss_scale_manager,
+                model = Model_Thor(network=network, loss_fn=loss_fn, optimizer=optimizer, amp_level=amp_level,
+                                   loss_scale_manager=loss_scale_manager,
                                    keep_batchnorm_fp32=keep_batchnorm_fp32, metrics=metrics, frequency=frequency)
 
         return model
+
 

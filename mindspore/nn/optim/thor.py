@@ -100,6 +100,7 @@ def caculate_matmul_shape(matrix_A_dim, matrix_G_dim, split_dim):
 
 
 def find_net_layertype_recur(net, layertype_map):
+    """get net layer type recursively."""
     cells = net.name_cells()
     for name in cells:
         subcell = cells[name]
@@ -128,6 +129,7 @@ def get_net_layertype_mask(net):
     return layertype_map
 
 def get_layer_counter(layer_type, layer_counter, params, idx):
+    """get layer counter"""
     if layer_type in [Conv, FC, LayerNorm, BatchNorm]:
         if layer_type in [LayerNorm, BatchNorm]:
             if "beta" in params[idx].name.lower():
@@ -144,16 +146,15 @@ def get_layer_counter(layer_type, layer_counter, params, idx):
 
 
 def THOR(net, learning_rate, damping, momentum, weight_decay=0.0, loss_scale=1.0, batch_size=32,
-                 use_nesterov=False, decay_filter=lambda x: x.name not in [], split_indices=None):
+         use_nesterov=False, decay_filter=lambda x: x.name not in [], split_indices=None):
     context.set_context(max_call_depth=10000)
     ConvertNetUntils().convert_to_thor_net(net)
     if context.get_context("device_target") == "Ascend":
         return THOR_Ascend(net, learning_rate, damping, momentum, weight_decay, loss_scale, batch_size, decay_filter,
                            split_indices=split_indices)
-    else:
-        return THOR_GPU(net, learning_rate, damping, momentum, weight_decay, loss_scale, batch_size,
-                        use_nesterov, decay_filter, split_indices=split_indices)
-    
+    return THOR_GPU(net, learning_rate, damping, momentum, weight_decay, loss_scale, batch_size,
+                    use_nesterov, decay_filter, split_indices=split_indices)
+
 
 class THOR_GPU(Optimizer):
     """
@@ -229,9 +230,9 @@ class THOR_GPU(Optimizer):
                 matrix_G_dim = out_channels
                 matrix_A_shape, matrix_G_shape = caculate_matmul_shape(matrix_A_dim, matrix_G_dim, split_dim)
                 matrix_A_inv = Parameter(np.zeros(matrix_A_shape).astype(np.float32),
-                                              name='matrix_A_inv_' + str(self.thor_layer_count), requires_grad=False)
+                                         name='matrix_A_inv_' + str(self.thor_layer_count), requires_grad=False)
                 matrix_G_inv = Parameter(np.zeros(matrix_G_shape).astype(np.float32),
-                                              name="matrix_G_inv_" + str(self.thor_layer_count), requires_grad=False)
+                                         name="matrix_G_inv_" + str(self.thor_layer_count), requires_grad=False)
                 self.matrix_A = self.matrix_A + (matrix_A_inv,)
                 self.matrix_G = self.matrix_G + (matrix_G_inv,)
                 self.matrix_A_shape = self.matrix_A_shape + (matrix_A_shape,)
@@ -278,7 +279,7 @@ class THOR_GPU(Optimizer):
             mean = _get_gradients_mean()
             degree = _get_device_num()
             if self.conv_layer_count > 0:
-                if len(split_indices):
+                if not split_indices:
                     self.split_indices = split_indices
                 else:
                     self.split_indices = [len(self.matrix_A) - 1]
@@ -291,7 +292,7 @@ class THOR_GPU(Optimizer):
                 self.grad_reducer_A = DistributedGradReducer(self.matrix_A, mean, degree, fusion_type=6)
                 self.grad_reducer_G = DistributedGradReducer(self.matrix_A, mean, degree, fusion_type=8)
             else:
-                if len(split_indices):
+                if not split_indices:
                     self.split_indices = split_indices
                 else:
                     self.split_indices = [len(self.params) - 1]
@@ -506,7 +507,8 @@ class THOR_Ascend(Optimizer):
                 self.matrix_G = self.matrix_G + (matrix_G_inv,)
                 self.matrix_A_dim = self.matrix_A_dim + (matrix_A_dim,)
                 padA_flag = False
-                if (matrix_A_dim // self.diag_block_dim) * self.diag_block_dim != matrix_A_dim and matrix_A_dim > self.diag_block_dim:
+                if (matrix_A_dim // self.diag_block_dim) * self.diag_block_dim != matrix_A_dim \
+                    and matrix_A_dim > self.diag_block_dim:
                     padA_flag = True
                 self.padA_flag = self.padA_flag + (padA_flag,)
                 device_shape_pad_flag = False
@@ -587,7 +589,7 @@ class THOR_Ascend(Optimizer):
             mean = _get_gradients_mean()
             degree = _get_device_num()
             if self.conv_layer_count > 0:
-                if len(split_indices):
+                if not split_indices:
                     self.split_indices = split_indices
                 else:
                     self.split_indices = [len(self.matrix_A) - 1]
@@ -600,7 +602,7 @@ class THOR_Ascend(Optimizer):
                 self.grad_reducer_A = DistributedGradReducer(self.matrix_A, mean, degree, fusion_type=6)
                 self.grad_reducer_G = DistributedGradReducer(self.matrix_A, mean, degree, fusion_type=8)
             else:
-                if len(split_indices):
+                if not split_indices:
                     self.split_indices = split_indices
                 else:
                     self.split_indices = [len(self.params) - 1]
@@ -643,19 +645,21 @@ class THOR_Ascend(Optimizer):
                         matrix_A = matrix_A + dampingA * A_eye
                         matrix_A_inv = self.cholesky(matrix_A)
                         matrix_A_inv = self.vector_matmul(matrix_A_inv, matrix_A_inv)
-                        A_max = P.CusFusedAbsMax1([self.matrix_A_dim[conv_layer_count], self.matrix_A_dim[conv_layer_count]])(matrix_A_inv)
+                        A_max = P.CusFusedAbsMax1([self.matrix_A_dim[conv_layer_count],
+                                                   self.matrix_A_dim[conv_layer_count]])(matrix_A_inv)
                         A_max = self.fused_abs_max2(A_max)
                         matrix_A_inv = self.matrix_combine(matrix_A_inv)
                         if self.padA_flag[conv_layer_count]:
-                            matrix_A_inv = self.slice(matrix_A_inv, (0, 0), (self.matrix_A_dim[conv_layer_count], self.matrix_A_dim[conv_layer_count]))
+                            matrix_A_inv = self.slice(matrix_A_inv, (0, 0), (self.matrix_A_dim[conv_layer_count],
+                                                                             self.matrix_A_dim[conv_layer_count]))
                         if self.device_shape_pad_flag[conv_layer_count]:
                             weight = params[i]
                             weight_shape = self.shape(weight)
                             kernel_hw = weight_shape[2] * weight_shape[3]
                             in_channels = weight_shape[1]
                             matrix_A_inv = self.reshape(matrix_A_inv, (kernel_hw, in_channels, kernel_hw, in_channels))
-                            matrix_A_inv = P.Pad(((0, 0), (0, self.C0 - in_channels), (0, 0), (0, self.C0 - in_channels)))(
-                                matrix_A_inv)
+                            matrix_A_inv = P.Pad(((0, 0), (0, self.C0 - in_channels), (0, 0),
+                                                  (0, self.C0 - in_channels)))(matrix_A_inv)
                         matrix_A_inv_shape = self.shape(self.matrix_A[thor_layer_count])
                         matrix_A_device_temp_shape = (
                         matrix_A_inv_shape[0], matrix_A_inv_shape[2], matrix_A_inv_shape[1], matrix_A_inv_shape[3])
@@ -672,8 +676,8 @@ class THOR_Ascend(Optimizer):
                         G_max = self.fused_abs_max2(G_max)
                         matrix_G_inv = self.matrix_combine(matrix_G_inv)
                         matrix_G_inv_shape = self.shape(self.matrix_G[thor_layer_count])
-                        matrix_G_device_temp_shape = (
-                        matrix_G_inv_shape[0], matrix_G_inv_shape[2], matrix_G_inv_shape[1], matrix_G_inv_shape[3])
+                        matrix_G_device_temp_shape = (matrix_G_inv_shape[0], matrix_G_inv_shape[2],
+                                                      matrix_G_inv_shape[1], matrix_G_inv_shape[3])
                         matrix_G_inv = self.reshape(matrix_G_inv, matrix_G_device_temp_shape)
                         matrix_G_inv = self.transpose(matrix_G_inv, (2, 0, 1, 3))
 
@@ -714,7 +718,7 @@ class THOR_Ascend(Optimizer):
                                 matrix_G_inv = P.Pad(((0, 7), (0, 7)))(matrix_G_inv)
                                 matrix_G_inv_shape = self.shape(matrix_G_inv)
                                 matrix_G_inv = self.reshape(matrix_G_inv,
-                                                            (matrix_G_inv_shape[0] / 16, 16, matrix_G_inv_shape[0] / 16, 16))
+                                               (matrix_G_inv_shape[0] / 16, 16, matrix_G_inv_shape[0] / 16, 16))
                                 matrix_G_inv = self.transpose(matrix_G_inv, (2, 0, 1, 3))
                                 A_max = F.depend(A_max, g)
                                 G_max = F.depend(G_max, g)
@@ -763,7 +767,8 @@ class THOR_Ascend(Optimizer):
                     matrix_G_inv_max = self.mul(matrix_G_inv_max, -1)
                     matrix_G_inv_max = self.exp(matrix_G_inv_max)
                     temp_g = self.mul(temp_g, matrix_G_inv_max)
-                    temp_max = self.mul(matrix_A_max_allreduce[thor_layer_count], matrix_G_max_allreduce[thor_layer_count])
+                    temp_max = self.mul(matrix_A_max_allreduce[thor_layer_count],
+                                        matrix_G_max_allreduce[thor_layer_count])
                     temp_a = self.cast(temp_a, mstype.float16)
                     temp_g = self.cast(temp_g, mstype.float16)
                     if layer_type == FC:
