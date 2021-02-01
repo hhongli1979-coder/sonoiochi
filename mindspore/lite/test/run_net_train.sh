@@ -33,7 +33,7 @@ function Run_Export(){
 
 # Run converter on x86 platform:
 function Run_Converter() {
-    # Unzip x86 runtime and convertor
+    # Unzip x86 runtime and converter
     cd ${x86_path} || exit 1
     tar -zxf mindspore-lite-${version}-train-linux-x64.tar.gz || exit 1
 

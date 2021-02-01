@@ -116,7 +116,6 @@ int ConvolutionGradFilterCPUKernel::Execute(int task_id) {
     stride = UP_DIV(k_h * k_w, thread_num);
     count = MSMIN(stride, k_h * k_w - stride * task_id);
     start = stride * task_id;
-    end = start + count;
     ConvDwFilterGrad(x_addr, dy_addr, dw_addr, start, count, conv_param);
 #else
     stride = UP_DIV(groups, thread_num);
