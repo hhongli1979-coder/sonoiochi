@@ -331,6 +331,17 @@ AnfNodePtr EnvGetSetItem::operator()(const OptimizerPtr &, const AnfNodePtr &nod
   return node->func_graph()->NewCNode({NewValueNode(prim::kPrimEnvGetItem), env, key2, default_v});
 }
 
+AnfNodePtr EraseAllEnvSetItem::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
+  is_match_ = false;
+  AnfVisitor::Match(prim::kPrimEnvSetItem, {IsNode, IsValueNode<SymbolicKeyInstance>, IsNode})(node);
+  MS_LOG(INFO) << "Try to erase:" << node->DebugString();
+  if (!is_match_ || node->func_graph() == nullptr) {
+    return nullptr;
+  }
+  MS_LOG(INFO) << "Erase redudunt env_setitem:" << node->DebugString();
+  return node->cast<CNodePtr>()->input(3);
+}
+
 AnfNodePtr EnvGetItemEliminater::operator()(const OptimizerPtr &optimizer, const AnfNodePtr &node) {
   AnfNodePtr new_node;
   for (auto &eliminater : eliminaters_) {
@@ -458,10 +469,10 @@ int64_t AddEnvSet(const AnfNodePtr &env_set, const SymbolicKeyInstancePtr &key, 
   MS_LOG(INFO) << "Add new env_set for key:" << key->ToString();
   const auto &fg = env_set->func_graph();
   const auto &manager = fg->manager();
-  if(!IsPrimitiveCNode(default_v, prim::kPrimZerosLike)) {
+  if (!IsPrimitiveCNode(default_v, prim::kPrimZerosLike)) {
     MS_LOG(EXCEPTION) << "Unexpected default_v:" << default_v->DebugString();
   }
-  //Recreate default_v to avoid free variables.
+  // Recreate default_v to avoid free variables.
   auto new_default_v = fg->NewCNode(default_v->cast<CNodePtr>()->inputs());
   std::vector<AnfNodePtr> new_env_set_inputs = {NewValueNode(prim::kPrimEnvSetItem), NewValueNode(newenv),
                                                 NewValueNode(key), new_default_v};
@@ -724,9 +735,9 @@ AnfNodePtr IncorporateEnvGetEnvSet::operator()(const OptimizerPtr &, const AnfNo
   }
   // {prim::kPrimEnvGetItem, {...}, C, Y}
   auto env_getitem = node->cast<CNodePtr>();
-  // don't replace the default value env_getitem.
+  // use the default value of env_getitem if input1 is EnvInstance.
   if (IsValueNode<EnvInstance>(env_getitem->input(1))) {
-    return nullptr;
+    return env_getitem->input(3);
   }
   MS_LOG(INFO) << "IncorporateEnvGetEnvSet env_get:===" << env_getitem->DebugString();
   std::vector<CNodePtr> stack;

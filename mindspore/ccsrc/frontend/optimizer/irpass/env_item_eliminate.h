@@ -28,7 +28,7 @@
 
 namespace mindspore::opt::irpass {
 namespace internal {
-//std::vector<std::pair<AnfNodePtr, AnfNodePtr>> GetDataPaths(const AnfNodePtr &node, AnfNodePtr first_tuple_getitem,
+// std::vector<std::pair<AnfNodePtr, AnfNodePtr>> GetDataPaths(const AnfNodePtr &node, AnfNodePtr first_tuple_getitem,
 //                                                           std::vector<CNodePtr> *path);
 // size_t GetInputIndex(const AnfNodePtr &origin_input, const CNodePtr &node);
 
@@ -102,6 +102,16 @@ class EnvGetSetItem : public AnfVisitor {
   bool is_match_{false};
 };
 
+// {prim::kPrimEnvGetItem, {prim::kPrimEnvSetItem, X, C1, Y}, C2, Z}
+class EraseAllEnvSetItem : public AnfVisitor {
+ public:
+  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override;
+  void Visit(const AnfNodePtr &) override { is_match_ = true; }
+
+ private:
+  bool is_match_{false};
+};
+
 class EnvGetItemEliminater : public OptimizerCaller {
  public:
   EnvGetItemEliminater()
@@ -136,7 +146,7 @@ class EnvGetItemMoveForward : public AnfVisitor {
   //  &key,
   //                             const AnfNodePtr &default_node);
   bool is_match_{false};
-//  std::unordered_map<AnfNodePtr, int64_t> tuple_getitem_cache_;
+  //  std::unordered_map<AnfNodePtr, int64_t> tuple_getitem_cache_;
 };
 
 class IncorporateEnvGetEnvSet : public AnfVisitor {
