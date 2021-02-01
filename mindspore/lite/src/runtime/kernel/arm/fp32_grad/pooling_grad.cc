@@ -66,16 +66,10 @@ int PoolingGradCPUKernel::Execute(int task_id) {
   auto input_ptr = reinterpret_cast<float *>(in_tensors_.at(0)->MutableData());
   auto output_ptr = reinterpret_cast<float *>(out_tensors_.at(0)->MutableData());
 
-  int stride = UP_DIV(pool_param->output_batch_, thread_num_);
-  int count = MSMIN(stride, pool_param->output_batch_ - stride * task_id);
-  int in_batch_size = pool_param->input_h_ * pool_param->input_w_ * pool_param->input_channel_;
-  int out_batch_size = pool_param->output_h_ * pool_param->output_w_ * pool_param->input_channel_;
   if (pool_param->pool_mode_ == PoolMode_MaxPool) {
+    auto dx_ptr = reinterpret_cast<float *>(in_tensors_.at(1)->MutableData());
     auto dy_ptr = reinterpret_cast<float *>(in_tensors_.at(2)->MutableData());
-    std::fill(output_ptr + task_id * stride * in_batch_size, output_ptr + ((task_id * stride) + count) * in_batch_size,
-              0.f);
-    MaxPoolingGrad(input_ptr + task_id * stride * in_batch_size, dy_ptr + task_id * stride * out_batch_size,
-                   output_ptr + task_id * stride * in_batch_size, count, pool_param);
+    MaxPoolingGrad(input_ptr, dx_ptr, dy_ptr, output_ptr, pool_param, task_id);
   } else {
     input_ptr = reinterpret_cast<float *>(in_tensors_.at(2)->MutableData());
     AvgPoolingGrad(input_ptr, output_ptr, pool_param, task_id);
@@ -95,8 +89,7 @@ int PoolingGradImpl(void *cdata, int task_id) {
 }
 
 int PoolingGradCPUKernel::Run() {
-  thread_num_ = context_->thread_num_;
-  int error_code = ParallelLaunch(this->context_->thread_pool_, PoolingGradImpl, this, thread_num_);
+  int error_code = ParallelLaunch(this->context_->thread_pool_, PoolingGradImpl, this, 1);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "pooling error error_code[" << error_code << "]";
     return RET_ERROR;

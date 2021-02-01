@@ -62,8 +62,8 @@ void AvgPoolingGrad(const float *input_ptr, float *output_ptr, PoolingParameter 
   }
 }
 
-void MaxPoolingGrad(const float *input_ptr, const float *dy_ptr, float *output_ptr, int output_batch,
-                    PoolingParameter *pooling_param) {
+void MaxPoolingGrad(const float *input_ptr, const float *dx_ptr, const float *dy_ptr, float *output_ptr,
+                    PoolingParameter *pooling_param, int task_id) {
   int stride_w = pooling_param->stride_w_;
   int stride_h = pooling_param->stride_h_;
   int pad_w = pooling_param->pad_l_;
@@ -75,7 +75,9 @@ void MaxPoolingGrad(const float *input_ptr, const float *dy_ptr, float *output_p
   int in_h = pooling_param->input_h_;
   int output_w = pooling_param->output_w_;
   int output_h = pooling_param->output_h_;
+  int output_batch = pooling_param->output_batch_;
 
+  memset(output_ptr, 0, in_h * in_w * channel * output_batch * sizeof(float));
   for (int ib = 0; ib < output_batch; ib++) {
     float *out = &output_ptr[(ib * in_h * in_w * channel)];
     const float *inPtr = &input_ptr[(ib * in_h * in_w * channel)];
@@ -95,9 +97,8 @@ void MaxPoolingGrad(const float *input_ptr, const float *dy_ptr, float *output_p
           int max_idx = 0;
           for (int kh = kh_s; kh < kh_e; kh++) {
             int xh = yh * stride_h + kh - pad_h;
-            int loop = kw_e - kw_s;
-            for (int kw = 0; kw < loop; kw++) {
-              int xw = yw * stride_w + kw + kw_s - pad_w;
+            for (int kw = kw_s; kw < kw_e; kw++) {
+              int xw = yw * stride_w + kw - pad_w;
               int val_idx = (xw + in_w * xh) * channel + ic;
               float val = inPtr[val_idx];
               if (val > max_val) {
