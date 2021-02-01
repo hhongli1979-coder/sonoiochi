@@ -30,7 +30,7 @@ from mindspore.nn.wrap import DistributedGradReducer
 from mindspore.train.train_thor.convert_utils import ConvertNetUntils
 from mindspore.parallel._auto_parallel_context import auto_parallel_context
 
-"""Enumerates types of Layer"""
+# Enumerates types of Layer
 Other = -1
 Conv = 1
 FC = 2
@@ -75,6 +75,7 @@ def caculate_device_shape(matrix_dim, channel, is_A):
 
 
 def caculate_matmul_shape(matrix_A_dim, matrix_G_dim, split_dim):
+    """get matmul shape"""
     split_dimA = split_dim
     split_dimG = split_dim
     if matrix_A_dim % split_dim == 0:
@@ -346,7 +347,7 @@ class THOR_GPU(Optimizer):
                         matrix_A = matrix_A + dampingA * A_eye
                         matrix_A = self.inv(matrix_A)
                         matrix_G = self.embedding_cholesky(matrix_G)
-                        matrix_G= self.matmul(matrix_G, matrix_G)
+                        matrix_G = self.matmul(matrix_G, matrix_G)
                     else:
                         matrix_A = matrix_A + dampingA * A_eye
                         matrix_A = self.cholesky(matrix_A)
@@ -661,8 +662,8 @@ class THOR_Ascend(Optimizer):
                             matrix_A_inv = P.Pad(((0, 0), (0, self.C0 - in_channels), (0, 0),
                                                   (0, self.C0 - in_channels)))(matrix_A_inv)
                         matrix_A_inv_shape = self.shape(self.matrix_A[thor_layer_count])
-                        matrix_A_device_temp_shape = (
-                        matrix_A_inv_shape[0], matrix_A_inv_shape[2], matrix_A_inv_shape[1], matrix_A_inv_shape[3])
+                        matrix_A_device_temp_shape = (matrix_A_inv_shape[0], matrix_A_inv_shape[2],
+                                                      matrix_A_inv_shape[1], matrix_A_inv_shape[3])
                         matrix_A_inv = self.reshape(matrix_A_inv, matrix_A_device_temp_shape)
                         matrix_A_inv = self.transpose(matrix_A_inv, (2, 0, 1, 3))
 
@@ -709,7 +710,8 @@ class THOR_Ascend(Optimizer):
                                 matrix_A_inv = self.matrix_combine(matrix_A_inv)
                                 matrix_A_inv_shape = self.shape(matrix_A_inv)
                                 matrix_A_inv = self.reshape(matrix_A_inv,
-                                                            (matrix_A_inv_shape[0] / 16, 16, matrix_A_inv_shape[0] / 16, 16))
+                                                            (matrix_A_inv_shape[0] / 16, 16,
+                                                             matrix_A_inv_shape[0] / 16, 16))
                                 matrix_A_inv = self.transpose(matrix_A_inv, (2, 0, 1, 3))
                                 matrix_G_inv_max = P.CusFusedAbsMax1([1001, 1001])(matrix_G_inv)
                                 G_max = self.fused_abs_max2(matrix_G_inv_max)
@@ -718,7 +720,8 @@ class THOR_Ascend(Optimizer):
                                 matrix_G_inv = P.Pad(((0, 7), (0, 7)))(matrix_G_inv)
                                 matrix_G_inv_shape = self.shape(matrix_G_inv)
                                 matrix_G_inv = self.reshape(matrix_G_inv,
-                                               (matrix_G_inv_shape[0] / 16, 16, matrix_G_inv_shape[0] / 16, 16))
+                                                            (matrix_G_inv_shape[0] / 16, 16,
+                                                             matrix_G_inv_shape[0] / 16, 16))
                                 matrix_G_inv = self.transpose(matrix_G_inv, (2, 0, 1, 3))
                                 A_max = F.depend(A_max, g)
                                 G_max = F.depend(G_max, g)

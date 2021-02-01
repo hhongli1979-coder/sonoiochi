@@ -93,6 +93,9 @@ class ConvertNetUntils():
 
 
     def _convert_to_thor_net(self, net):
+        """
+        convert net to thor net
+        """
         cells = net.name_cells()
         change = False
         for name in cells:
@@ -152,5 +155,3 @@ class ConvertModelUtils():
                                    keep_batchnorm_fp32=keep_batchnorm_fp32, metrics=metrics, frequency=frequency)
 
         return model
-
-

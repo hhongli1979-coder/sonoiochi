@@ -243,6 +243,3 @@ if __name__ == '__main__':
     test_bert_thor_mlperf_8p()
     end = time.time()
     print("time span is", end - begin, flush=True)
-
-
-

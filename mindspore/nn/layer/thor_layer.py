@@ -671,6 +671,3 @@ class Embedding_Thor(Cell):
             self.vocab_size, self.embedding_size, self.use_one_hot, self.embedding_table, self.dtype, self.padding_idx)
         return s
 
-
-
-
