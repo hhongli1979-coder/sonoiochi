@@ -571,7 +571,8 @@ void PopulateTrainParameters() {
   lite::Registry SigmoidCrossEntropyWithLogitsGradRegistry(schema::PrimitiveType_SigmoidCrossEntropyWithLogitsGrad,
                                                            DefaultPopulateParameter);
   lite::Registry FlattenGradParameterRegistry(schema::PrimitiveType_FlattenGrad, DefaultPopulateParameter);
-  lite::Registry StridedSliceGradParameterRegistry(schema::PrimitiveType_StridedSliceGrad, mindspore::lite::PopulateStridedSliceParameter);
+  lite::Registry StridedSliceGradParameterRegistry(schema::PrimitiveType_StridedSliceGrad,
+                                                   mindspore::lite::PopulateStridedSliceParameter);
 }
 
 }  // namespace mindspore::kernel

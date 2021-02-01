@@ -109,7 +109,7 @@ static int32x4_t max_index(float32x4_t in, float32x4_t *max, int32x4_t index, in
           for (int kh = kh_s; kh < kh_e; kh++) {
             int xh = yh * stride_h + kh - pad_h;
             int loop = kw_e - kw_s;
-            for (int kw = 0; kw < loop ; kw++) {
+            for (int kw = 0; kw < loop; kw++) {
               int xw = yw * stride_w + kw + kw_s - pad_w;
               int val_idx = (xw + in_w * xh) * channel + ic;
 #ifdef ENABLE_ARM

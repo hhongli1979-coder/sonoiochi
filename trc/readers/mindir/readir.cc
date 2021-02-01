@@ -102,7 +102,7 @@ void printNode(int idx, NodeProto const &node) {
   for (int i = 0; i < node.attribute_size(); i++) {
     AttributeProto const &attr = node.attribute(i);
     std::cout << i << ":" << attr.name() << " "
-              << "( " << attr.ref_attr_name() << ":" << attr.type() <<" ) [";
+              << "( " << attr.ref_attr_name() << ":" << attr.type() << " ) [";
     switch (attr.type()) {
       case AttributeProto_AttributeType_TENSOR:
         if (attr.has_t()) {
@@ -125,11 +125,11 @@ void printNode(int idx, NodeProto const &node) {
         for (int i = 0; i < attr.tensors_size(); i++) printTensor(attr.tensors(i));
         break;
       case AttributeProto_AttributeType_STRING:
-       if (attr.strings_size() == 0) {
-         std::cout << attr.s() << " ";
-       } else {
-         for (int i = 0; i < attr.strings_size(); i++) std::cout << attr.strings(i) << " ";
-       }
+        if (attr.strings_size() == 0) {
+          std::cout << attr.s() << " ";
+        } else {
+          for (int i = 0; i < attr.strings_size(); i++) std::cout << attr.strings(i) << " ";
+        }
         break;
       case AttributeProto_AttributeType_BOOL:
         std::cout << attr.i() << " ";

@@ -72,7 +72,8 @@ int PoolingGradCPUKernel::Execute(int task_id) {
   int out_batch_size = pool_param->output_h_ * pool_param->output_w_ * pool_param->input_channel_;
   if (pool_param->pool_mode_ == PoolMode_MaxPool) {
     auto dy_ptr = reinterpret_cast<float *>(in_tensors_.at(2)->MutableData());
-    std::fill(output_ptr + task_id * in_batch_size, output_ptr + (task_id + count) * in_batch_size, 0.f);
+    std::fill(output_ptr + task_id * stride * in_batch_size, output_ptr + ((task_id * stride) + count) * in_batch_size,
+              0.f);
     MaxPoolingGrad(input_ptr + task_id * stride * in_batch_size, dy_ptr + task_id * stride * out_batch_size,
                    output_ptr + task_id * stride * in_batch_size, count, pool_param);
   } else {

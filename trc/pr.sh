@@ -31,6 +31,7 @@ git push --force origin export
 #apply fixes back to tod_m
 
 git diff -u tod_m -- mindspore/lite > tod_m.diff
+rm `git checkout tod_m 2>&1 | grep -E '^\s'`
 git checkout tod_m
 git apply tod_m.diff
 
@@ -39,7 +40,7 @@ git checkout tod
 git merge tod_m
 git commit -a
 
-git ls-files -o -x '**/*\.bin' -x '**/build/**' -x '**/*\.o' -x '**/*.txt' -x 'trc/**' | grep '**/*\.c$\|**/*\.cc$\|**/*\.h$'
+git ls-files -o -x '**/*\.bin' -x '**/build/**' -x '**/*\.o' -x '**/*.txt' -x 'trc/**' | grep '**/*\.c$\|**/*\.cc$\|**/*\.h$|**/*\.sh$'
 
 # https://gitee.com/mindspore/mindspore/issues/I1PMAL
 

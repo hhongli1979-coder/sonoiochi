@@ -85,7 +85,7 @@ int ConvolutionWinogradCPUKernel::InitWeightBias() {
   }
   ret = WinogradFilterTransform(origin_weight_, matrix_g, matrix_gt, oc_block);
   if (ret != RET_OK) {
-    MS_LOG(ERROR) << "winograd filter transfrom failed.";
+    MS_LOG(ERROR) << "winograd filter transform failed.";
     return ret;
   }
 
