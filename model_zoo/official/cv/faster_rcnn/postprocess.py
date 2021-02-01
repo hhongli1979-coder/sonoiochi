@@ -17,6 +17,8 @@ import argparse
 import numpy as np
 from pycocotools.coco import COCO
 
+from mindspore import context
+
 from src.config import config
 from src.util import coco_eval, bbox2result_1image, results2json
 
@@ -44,7 +46,10 @@ def get_eval_result(ann_file, img_path):
         label_result_file = result_path + file_id + "_1.bin"
         mask_result_file = result_path + file_id + "_2.bin"
 
-        all_bbox = np.fromfile(bbox_result_file, dtype=np.float16).reshape(80000, 5)
+        if context.get_context("device_target") == "Ascend":
+            all_bbox = np.fromfile(bbox_result_file, dtype=np.float32).reshape(80000, 5)
+        else:
+            all_bbox = np.fromfile(bbox_result_file, dtype=np.float16).reshape(80000, 5)
         all_label = np.fromfile(label_result_file, dtype=np.int32).reshape(80000, 1)
         all_mask = np.fromfile(mask_result_file, dtype=np.bool_).reshape(80000, 1)
 
