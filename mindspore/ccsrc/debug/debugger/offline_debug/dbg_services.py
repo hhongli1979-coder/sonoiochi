@@ -77,7 +77,11 @@ class DbgServices():
         tensor_data_list = self.dbg_instance.ReadTensors(info_list_inst)
         tensor_data_list_ret = []
         for elem in tensor_data_list:
-            tensor_data = TensorData(elem.get_data_ptr(), elem.get_data_size(), elem.get_dtype(), elem.get_shape())
+            if elem.get_data_size() == 0:
+                tensor_data = TensorData("", elem.get_data_size(), elem.get_dtype(), elem.get_shape())
+                continue
+            else:
+                tensor_data = TensorData(elem.get_data_ptr(), elem.get_data_size(), elem.get_dtype(), elem.get_shape())
             tensor_data_list_ret.append(tensor_data)
         return tensor_data_list_ret
 
