@@ -52,6 +52,7 @@ ValueNodePtr WhilePass::GetSwitchAnfPrim() {
 bool WhilePass::Run(const FuncGraphPtr &graph) {
   auto node_list = TopoSort(graph->get_return());
   static int count = 0;
+  bool changed = false;
   for (auto &node : node_list) {
     if (!utils::isa<CNodePtr>(node)) {
       continue;
@@ -59,6 +60,7 @@ bool WhilePass::Run(const FuncGraphPtr &graph) {
     if (opt::GetCNodeType(node) != schema::PrimitiveType_While) {
       continue;
     }
+    changed = true;
     auto while_cnode = node->cast<CNodePtr>();
     MS_ASSERT(while_cnode != nullptr);
     if (while_cnode->inputs().size() < kWhileMinInputSize) {
@@ -146,6 +148,6 @@ bool WhilePass::Run(const FuncGraphPtr &graph) {
       manager->SetEdge(node_user.first, node_user.second, switch_cnode);
     }
   }
-  return true;
+  return changed;
 }
 }  // namespace mindspore::opt

@@ -28,8 +28,7 @@
 
 namespace mindspore {
 namespace opt {
-static size_t count = 0;
-constexpr size_t kMaxRepassTimes = 9;
+constexpr size_t kMaxRepassTimes = 6;
 const std::vector<PassPtr> &PassManager::Passes() const { return passes_; }
 
 void PassManager::AddPass(const PassPtr &pass) {
@@ -81,6 +80,7 @@ bool PassManager::Run(const FuncGraphPtr &func_graph) const {
   bool changed = false;
   // run all passes
   bool change = true;
+  size_t count = 0;
   while (change) {
     change = Run(func_graph, passes_);
     changed = change || changed;

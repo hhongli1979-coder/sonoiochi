@@ -67,6 +67,7 @@ void IfPass::ReplaceInput(const std::vector<AnfNodePtr> &node_list, AnfNodePtr n
 
 bool IfPass::Run(const FuncGraphPtr &graph) {
   auto node_list = TopoSort(graph->get_return());
+  bool changed = false;
   for (auto &node : node_list) {
     if (!utils::isa<CNodePtr>(node)) {
       continue;
@@ -74,6 +75,7 @@ bool IfPass::Run(const FuncGraphPtr &graph) {
     if (opt::GetCNodeType(node) != schema::PrimitiveType_If) {
       continue;
     }
+    changed = true;
     auto if_cnode = node->cast<CNodePtr>();
     MS_ASSERT(if_cnode != nullptr);
     if (if_cnode->inputs().size() < kIfMinInputSize) {
@@ -138,6 +140,6 @@ bool IfPass::Run(const FuncGraphPtr &graph) {
     }
   }
 
-  return true;
+  return changed;
 }
 }  // namespace mindspore::opt
