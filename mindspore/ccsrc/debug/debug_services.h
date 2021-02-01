@@ -189,7 +189,11 @@ class DebugServices {
                         std::vector<int32_t> *error_code, const std::vector<std::string> &op_overflows,
                         const std::vector<std::shared_ptr<TensorData>> &tensor_list, bool init_dbg_suspend,
                         const bool step_end, const bool recheck);
-
+#ifdef OFFLINE_DBG_MODE
+  void ReadDumpedTensor(std::vector<std::string> name, std::vector<std::string> backend_name,
+                        std::vector<unsigned int> slot, std::vector<unsigned int> device_id,
+                        std::vector<unsigned int> iteration, std::vector<std::shared_ptr<TensorData>> *result_list);
+#endif
   void ReadNodesTensors(std::vector<std::string> name, std::vector<std::string> *ret_name,
                         std::vector<char *> *data_ptr, std::vector<ssize_t> *data_size, std::vector<unsigned int> *dtype,
                         std::vector<std::vector<int64_t>> *shape);
@@ -231,12 +235,17 @@ class DebugServices {
 
   void MoveTensorCurrentToPrev(std::string tensor_name);
 
+  void SetDumpDir(std::string dump_dir);
+
+  std::string GetDumpDir();
+
  private:
   std::mutex lock_;
 
   // to keep track of watchpoints that have been checked already for a tensor in current step
   std::unordered_map<std::string, std::set<int32_t>> wp_id_cache;
   std::unordered_map<unsigned int, watchpoint_t> watchpoint_table;
+  std::string dump_dir;
 
   TensorLoader *tensor_loader_;
 };
