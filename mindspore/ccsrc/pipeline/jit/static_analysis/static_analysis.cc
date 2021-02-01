@@ -147,12 +147,12 @@ EvalResultPtr AnalysisEngine::GetEvaluatedValue(const AnfNodeConfigPtr &conf) {
   MS_EXCEPTION_IF_NULL(conf);
   auto value = cache_.GetValue(conf);
   if (value != nullptr) {
-    MS_LOG(DEBUG) << "Evaluate cache hit for NodeConfig: " << conf->ToString() << ", Value: " << value->abstract().get()
+    MS_LOG(INFO) << "Evaluate cache hit for NodeConfig: " << conf->ToString() << ", Value: " << value->abstract().get()
                   << ", " << value->abstract()->ToString();
     return value;
   }
 
-  MS_LOG(DEBUG) << "Evaluate cache miss for NodeConfig: " << conf->ToString();
+  MS_LOG(INFO) << "Evaluate cache miss for NodeConfig: " << conf->ToString();
   value = Eval(conf);
   if (value == nullptr) {
     MS_LOG(EXCEPTION) << "Evaluate for NodeConfig " << conf->ToString() << " get nullptr";
@@ -263,7 +263,8 @@ EvalResultPtr AnalysisEngine::EvalCNode(const CNodePtr &cnode, const AnfNodeConf
 
   AnfNodePtr func_node = inputs[0];
   MS_EXCEPTION_IF_NULL(func_node);
-  MS_LOG(DEBUG) << "Current CNode function: " << func_node->DebugString();
+  MS_LOG(INFO) << "Current call cnode:" << cnode->DebugString();
+  MS_LOG(INFO) << "Current CNode function: " << func_node->DebugString();
   AnalysisContextPtr context = conf->context();
   AnfNodeConfigPtr func_conf = MakeConfig(func_node, context);
   MS_EXCEPTION_IF_NULL(func_conf);
