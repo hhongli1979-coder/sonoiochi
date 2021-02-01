@@ -134,6 +134,7 @@ class PynativeExecutor : public std::enable_shared_from_this<PynativeExecutor> {
   OpExecInfoPtr GenerateOpExecInfo(const py::args &args);
   void NewGraph(const py::object &cell, const py::args &args);
   py::object Run(const py::object &cell, const py::tuple &args, const py::object &phase);
+  void RunInner(const py::object &cell, const py::tuple &args, const py::object &phase, py::object *ret);
   py::object CheckGraph(const py::object &cell, const py::args &args);
   py::object CheckAlreadyRun(const py::object &cell, const py::args &args);
   void EndGraph(const py::object &cell, const py::object &out, const py::args &args);
