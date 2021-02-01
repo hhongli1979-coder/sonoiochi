@@ -300,6 +300,56 @@ class THOR_GPU(Optimizer):
                 auto_parallel_context().set_all_reduce_fusion_split_indices(self.split_indices, "hccl_world_groupsum3")
                 self.grad_reducer_g = DistributedGradReducer(self.params, mean, degree, fusion_type=3)
 
+    def _get_Ainv_Ginv_list(self, gradients, damping_step, matrix_a_allreduce, matrix_g_allreduce):
+        for i in range(len(self.params)):
+            thor_layer_count = self.weight_fim_idx_map[i]
+            conv_layer_count = self.weight_conv_idx_map[i]
+            layer_type = self.weight_layerType_idx_map[i]
+            if layer_type in [Conv, FC, Embedding]:
+                g = gradients[i]
+                matrix_A = self.matrix_A_cov[thor_layer_count]
+                matrix_G = self.matrix_G_cov[thor_layer_count]
+                matrix_A = F.depend(matrix_A, g)
+                matrix_G = F.depend(matrix_G, g)
+                dampingA = damping_step
+                dampingG = damping_step
+                feature_map = self.feature_map
+                if layer_type == Conv:
+                    A_normalizer = self.A_normalizer[conv_layer_count]
+                    G_normalizer = self.G_normalizer[conv_layer_count]
+                    A_normalizer = F.depend(A_normalizer, g)
+                    G_normalizer = F.depend(G_normalizer, g)
+                    dampingA = self.mul(damping_step, 1.0 / A_normalizer)
+                    dampingG = self.mul(damping_step, 1.0 / G_normalizer)
+                    feature_map = self.sqrt(1.0 / A_normalizer)
+                A_shape = self.shape(matrix_A)
+                A_eye = self.eye(A_shape[0], A_shape[0], mstype.float32)
+                dampingA = self.sqrt(dampingA)
+                dampingG = self.sqrt(dampingG)
+                G_shape = self.shape(matrix_G)
+                G_eye = self.eye(G_shape[0], G_shape[1], mstype.float32)
+                matrix_G = self.mul(matrix_G, self.loss_scale)
+                matrix_G = self.mul(matrix_G, self.batch_size_scale)
+                matrix_G = matrix_G + dampingG * G_eye
+                if layer_type == Embedding:
+                    A_eye = P.OnesLike()(matrix_A)
+                    matrix_A = self.mul(matrix_A, 1.0 / self.batch_size)
+                    matrix_A = matrix_A + dampingA * A_eye
+                    matrix_A = self.inv(matrix_A)
+                    matrix_G = self.embedding_cholesky(matrix_G)
+                    matrix_G = self.matmul(matrix_G, matrix_G)
+                else:
+                    matrix_A = matrix_A + dampingA * A_eye
+                    matrix_A = self.cholesky(matrix_A)
+                    matrix_A = self.vector_matmul(matrix_A, matrix_A)
+                    matrix_A = P.BroadcastTo(self.matrix_A_shape[thor_layer_count])(matrix_A)
+                    matrix_G = self.cholesky(matrix_G)
+                    matrix_G = self.vector_matmul(matrix_G, matrix_G)
+                matrix_A = self.mul(matrix_A, feature_map)
+                matrix_G = self.mul(matrix_G, feature_map)
+                matrix_a_allreduce = matrix_a_allreduce + (matrix_A,)
+                matrix_g_allreduce = matrix_g_allreduce + (matrix_G,)
+        return matrix_a_allreduce, matrix_g_allreduce
 
     def construct(self, gradients):
         params = self.params
@@ -309,57 +359,10 @@ class THOR_GPU(Optimizer):
         damping_step = self.cast(damping_step, mstype.float32)
         new_grads = ()
         if self.thor:
-            matrix_A_allreduce = ()
-            matrix_G_allreduce = ()
-            for i in range(len(self.params)):
-                thor_layer_count = self.weight_fim_idx_map[i]
-                conv_layer_count = self.weight_conv_idx_map[i]
-                layer_type = self.weight_layerType_idx_map[i]
-                if layer_type in [Conv, FC, Embedding]:
-                    g = gradients[i]
-                    matrix_A = self.matrix_A_cov[thor_layer_count]
-                    matrix_G = self.matrix_G_cov[thor_layer_count]
-                    matrix_A = F.depend(matrix_A, g)
-                    matrix_G = F.depend(matrix_G, g)
-                    dampingA = damping_step
-                    dampingG = damping_step
-                    feature_map = self.feature_map
-                    if layer_type == Conv:
-                        A_normalizer = self.A_normalizer[conv_layer_count]
-                        G_normalizer = self.G_normalizer[conv_layer_count]
-                        A_normalizer = F.depend(A_normalizer, g)
-                        G_normalizer = F.depend(G_normalizer, g)
-                        dampingA = self.mul(damping_step, 1.0 / A_normalizer)
-                        dampingG = self.mul(damping_step, 1.0 / G_normalizer)
-                        feature_map = self.sqrt(1.0 / A_normalizer)
-                    A_shape = self.shape(matrix_A)
-                    A_eye = self.eye(A_shape[0], A_shape[0], mstype.float32)
-                    dampingA = self.sqrt(dampingA)
-                    dampingG = self.sqrt(dampingG)
-                    G_shape = self.shape(matrix_G)
-                    G_eye = self.eye(G_shape[0], G_shape[1], mstype.float32)
-                    matrix_G = self.mul(matrix_G, self.loss_scale)
-                    matrix_G = self.mul(matrix_G, self.batch_size_scale)
-                    matrix_G = matrix_G + dampingG * G_eye
-                    if layer_type == Embedding:
-                        A_eye = P.OnesLike()(matrix_A)
-                        matrix_A = self.mul(matrix_A, 1.0 / self.batch_size)
-                        matrix_A = matrix_A + dampingA * A_eye
-                        matrix_A = self.inv(matrix_A)
-                        matrix_G = self.embedding_cholesky(matrix_G)
-                        matrix_G = self.matmul(matrix_G, matrix_G)
-                    else:
-                        matrix_A = matrix_A + dampingA * A_eye
-                        matrix_A = self.cholesky(matrix_A)
-                        matrix_A = self.vector_matmul(matrix_A, matrix_A)
-                        matrix_A = P.BroadcastTo(self.matrix_A_shape[thor_layer_count])(matrix_A)
-                        matrix_G = self.cholesky(matrix_G)
-                        matrix_G = self.vector_matmul(matrix_G, matrix_G)
-                    matrix_A = self.mul(matrix_A, feature_map)
-                    matrix_G = self.mul(matrix_G, feature_map)
-                    matrix_A_allreduce = matrix_A_allreduce + (matrix_A,)
-                    matrix_G_allreduce = matrix_G_allreduce + (matrix_G,)
-
+            matrix_Ainv_list = ()
+            matrix_Ginv_list = ()
+            matrix_A_allreduce, matrix_G_allreduce = self._get_Ainv_Ginv_list(gradients, damping_step,
+                                                                              matrix_Ainv_list, matrix_Ginv_list)
             if self.is_distributed and self.conv_layer_count > 0:
                 matrix_A_allreduce = self.grad_reducer_A(matrix_A_allreduce)
                 matrix_G_allreduce = self.grad_reducer_G(matrix_G_allreduce)
@@ -610,6 +613,134 @@ class THOR_Ascend(Optimizer):
                 auto_parallel_context().set_all_reduce_fusion_split_indices(self.split_indices, "hccl_world_groupsum3")
                 self.grad_reducer_g = DistributedGradReducer(self.params, mean, degree, fusion_type=3)
 
+    def _get_Ainv_Ginv_Amax_Gmax_list(self, gradients, damping_step, matrix_a_allreduce, matrix_g_allreduce,
+                                      matrix_a_max_allreduce, matrix_g_max_allreduce):
+        for i in range(len(self.params)):
+            thor_layer_count = self.weight_fim_idx_map[i]
+            conv_layer_count = self.weight_conv_idx_map[i]
+            layer_type = self.weight_layerType_idx_map[i]
+            if layer_type in [Conv, FC, Embedding]:
+                g = gradients[i]
+                matrix_A = self.matrix_A_cov[thor_layer_count]
+                matrix_G = self.matrix_G_cov[thor_layer_count]
+                matrix_A = F.depend(matrix_A, g)
+                matrix_G = F.depend(matrix_G, g)
+                A_shape = self.shape(matrix_A)
+                A_eye = self.eye(A_shape[0], A_shape[0], mstype.float32)
+                G_shape = self.shape(matrix_G)
+                G_eye = self.eye(G_shape[0], G_shape[0], mstype.float32)
+                if layer_type == Conv:
+                    A_normalizer = self.A_normalizer[conv_layer_count]
+                    G_normalizer = self.G_normalizer[conv_layer_count]
+                    A_normalizer = F.depend(A_normalizer, g)
+                    G_normalizer = F.depend(G_normalizer, g)
+                    dampingA = self.mul(damping_step, self.batch_size / A_normalizer)
+                    dampingG = self.mul(damping_step, self.batch_size / G_normalizer)
+                    dampingA = self.sqrt(dampingA)
+                    matrix_A = matrix_A + dampingA * A_eye
+                    matrix_A_inv = self.cholesky(matrix_A)
+                    matrix_A_inv = self.vector_matmul(matrix_A_inv, matrix_A_inv)
+                    A_max = P.CusFusedAbsMax1([self.matrix_A_dim[conv_layer_count],
+                                               self.matrix_A_dim[conv_layer_count]])(matrix_A_inv)
+                    A_max = self.fused_abs_max2(A_max)
+                    matrix_A_inv = self.matrix_combine(matrix_A_inv)
+                    if self.padA_flag[conv_layer_count]:
+                        matrix_A_inv = self.slice(matrix_A_inv, (0, 0), (self.matrix_A_dim[conv_layer_count],
+                                                                         self.matrix_A_dim[conv_layer_count]))
+                    if self.device_shape_pad_flag[conv_layer_count]:
+                        weight = self.params[i]
+                        weight_shape = self.shape(weight)
+                        kernel_hw = weight_shape[2] * weight_shape[3]
+                        in_channels = weight_shape[1]
+                        matrix_A_inv = self.reshape(matrix_A_inv, (kernel_hw, in_channels, kernel_hw, in_channels))
+                        matrix_A_inv = P.Pad(((0, 0), (0, self.C0 - in_channels), (0, 0),
+                                              (0, self.C0 - in_channels)))(matrix_A_inv)
+                    matrix_A_inv_shape = self.shape(self.matrix_A[thor_layer_count])
+                    matrix_A_device_temp_shape = (matrix_A_inv_shape[0], matrix_A_inv_shape[2],
+                                                  matrix_A_inv_shape[1], matrix_A_inv_shape[3])
+                    matrix_A_inv = self.reshape(matrix_A_inv, matrix_A_device_temp_shape)
+                    matrix_A_inv = self.transpose(matrix_A_inv, (2, 0, 1, 3))
+
+                    dampingG = self.sqrt(dampingG)
+                    matrix_G = self.mul(matrix_G, self.loss_scale)
+                    matrix_G = self.mul(matrix_G, self.batch_size_scale)
+                    matrix_G = matrix_G + dampingG * G_eye
+                    matrix_G_inv = self.cholesky(matrix_G)
+                    matrix_G_inv = self.vector_matmul(matrix_G_inv, matrix_G_inv)
+                    G_max = self.fused_abs_max2(matrix_G_inv)
+                    G_max = self.fused_abs_max2(G_max)
+                    matrix_G_inv = self.matrix_combine(matrix_G_inv)
+                    matrix_G_inv_shape = self.shape(self.matrix_G[thor_layer_count])
+                    matrix_G_device_temp_shape = (matrix_G_inv_shape[0], matrix_G_inv_shape[2],
+                                                  matrix_G_inv_shape[1], matrix_G_inv_shape[3])
+                    matrix_G_inv = self.reshape(matrix_G_inv, matrix_G_device_temp_shape)
+                    matrix_G_inv = self.transpose(matrix_G_inv, (2, 0, 1, 3))
+
+                    A_max = F.depend(A_max, g)
+                    G_max = F.depend(G_max, g)
+                    matrix_a_allreduce = matrix_a_allreduce + (matrix_A_inv,)
+                    matrix_g_allreduce = matrix_g_allreduce + (matrix_G_inv,)
+                    matrix_a_max_allreduce = matrix_a_max_allreduce + (A_max,)
+                    matrix_g_max_allreduce = matrix_g_max_allreduce + (G_max,)
+                elif layer_type == FC:
+                    damping = self.sqrt(damping_step)
+                    matrix_A = matrix_A + damping * A_eye
+                    matrix_A_inv = self.cholesky(matrix_A)
+                    matrix_A_inv = self.vector_matmul(matrix_A_inv, matrix_A_inv)
+                    weight_shape = self.shape(self.params[i])
+                    out_channels = weight_shape[0]
+                    if out_channels == 2:
+                        matrix_A_inv = self.matrix_combine(matrix_A_inv)
+                        matrix_G_inv = G_eye
+                    else:
+                        matrix_G = self.mul(matrix_G, self.loss_scale)
+                        matrix_G = self.mul(matrix_G, self.batch_size_scale)
+                        matrix_G = matrix_G + damping * G_eye
+                        matrix_G_inv = self.cholesky(matrix_G)
+                        matrix_G_inv = self.vector_matmul(matrix_G_inv, matrix_G_inv)
+                        if out_channels == 1001:
+                            matrix_A_inv_max = self.fused_abs_max2(matrix_A_inv)
+                            A_max = self.fused_abs_max2(matrix_A_inv_max)
+                            matrix_A_inv = self.matrix_combine(matrix_A_inv)
+                            matrix_A_inv_shape = self.shape(matrix_A_inv)
+                            matrix_A_inv = self.reshape(matrix_A_inv,
+                                                        (matrix_A_inv_shape[0] / 16, 16,
+                                                         matrix_A_inv_shape[0] / 16, 16))
+                            matrix_A_inv = self.transpose(matrix_A_inv, (2, 0, 1, 3))
+                            matrix_G_inv_max = P.CusFusedAbsMax1([1001, 1001])(matrix_G_inv)
+                            G_max = self.fused_abs_max2(matrix_G_inv_max)
+                            matrix_G_inv = self.matrix_combine(matrix_G_inv)
+                            matrix_G_inv = self.slice(matrix_G_inv, (0, 0), (1001, 1001))
+                            matrix_G_inv = P.Pad(((0, 7), (0, 7)))(matrix_G_inv)
+                            matrix_G_inv_shape = self.shape(matrix_G_inv)
+                            matrix_G_inv = self.reshape(matrix_G_inv,
+                                                        (matrix_G_inv_shape[0] / 16, 16,
+                                                         matrix_G_inv_shape[0] / 16, 16))
+                            matrix_G_inv = self.transpose(matrix_G_inv, (2, 0, 1, 3))
+                            A_max = F.depend(A_max, g)
+                            G_max = F.depend(G_max, g)
+                            matrix_a_max_allreduce = matrix_a_max_allreduce + (A_max,)
+                            matrix_g_max_allreduce = matrix_g_max_allreduce + (G_max,)
+                        else:
+                            matrix_A_inv = self.matrix_combine(matrix_A_inv)
+                            matrix_G_inv = self.matrix_combine(matrix_G_inv)
+                    matrix_a_allreduce = matrix_a_allreduce + (matrix_A_inv,)
+                    matrix_g_allreduce = matrix_g_allreduce + (matrix_G_inv,)
+                elif layer_type == Embedding:
+                    damping = self.sqrt(damping_step)
+                    A_eye = P.OnesLike()(matrix_A)
+                    matrix_A = self.mul(matrix_A, 1.0 / self.batch_size)
+                    matrix_A = matrix_A + damping * A_eye
+                    matrix_A_inv = self.inv(matrix_A)
+                    matrix_G = self.mul(matrix_G, self.loss_scale)
+                    matrix_G = self.mul(matrix_G, self.batch_size_scale)
+                    matrix_G = matrix_G + damping * G_eye
+                    matrix_G_inv = self.cholesky(matrix_G)
+                    matrix_G_inv = self.vector_matmul(matrix_G_inv, matrix_G_inv)
+                    matrix_G_inv = self.matrix_combine(matrix_G_inv)
+                    matrix_a_allreduce = matrix_a_allreduce + (matrix_A_inv,)
+                    matrix_g_allreduce = matrix_g_allreduce + (matrix_G_inv,)
+        return matrix_a_allreduce, matrix_g_allreduce, matrix_a_max_allreduce, matrix_g_max_allreduce
 
     def construct(self, gradients):
         params = self.params
@@ -621,132 +752,9 @@ class THOR_Ascend(Optimizer):
             matrix_G_allreduce = ()
             matrix_A_max_allreduce = ()
             matrix_G_max_allreduce = ()
-            for i in range(len(self.params)):
-                thor_layer_count = self.weight_fim_idx_map[i]
-                conv_layer_count = self.weight_conv_idx_map[i]
-                layer_type = self.weight_layerType_idx_map[i]
-                if layer_type in [Conv, FC, Embedding]:
-                    g = gradients[i]
-                    matrix_A = self.matrix_A_cov[thor_layer_count]
-                    matrix_G = self.matrix_G_cov[thor_layer_count]
-                    matrix_A = F.depend(matrix_A, g)
-                    matrix_G = F.depend(matrix_G, g)
-                    A_shape = self.shape(matrix_A)
-                    A_eye = self.eye(A_shape[0], A_shape[0], mstype.float32)
-                    G_shape = self.shape(matrix_G)
-                    G_eye = self.eye(G_shape[0], G_shape[0], mstype.float32)
-                    if layer_type == Conv:
-                        A_normalizer = self.A_normalizer[conv_layer_count]
-                        G_normalizer = self.G_normalizer[conv_layer_count]
-                        A_normalizer = F.depend(A_normalizer, g)
-                        G_normalizer = F.depend(G_normalizer, g)
-                        dampingA = self.mul(damping_step, self.batch_size / A_normalizer)
-                        dampingG = self.mul(damping_step, self.batch_size / G_normalizer)
-                        dampingA = self.sqrt(dampingA)
-                        matrix_A = matrix_A + dampingA * A_eye
-                        matrix_A_inv = self.cholesky(matrix_A)
-                        matrix_A_inv = self.vector_matmul(matrix_A_inv, matrix_A_inv)
-                        A_max = P.CusFusedAbsMax1([self.matrix_A_dim[conv_layer_count],
-                                                   self.matrix_A_dim[conv_layer_count]])(matrix_A_inv)
-                        A_max = self.fused_abs_max2(A_max)
-                        matrix_A_inv = self.matrix_combine(matrix_A_inv)
-                        if self.padA_flag[conv_layer_count]:
-                            matrix_A_inv = self.slice(matrix_A_inv, (0, 0), (self.matrix_A_dim[conv_layer_count],
-                                                                             self.matrix_A_dim[conv_layer_count]))
-                        if self.device_shape_pad_flag[conv_layer_count]:
-                            weight = params[i]
-                            weight_shape = self.shape(weight)
-                            kernel_hw = weight_shape[2] * weight_shape[3]
-                            in_channels = weight_shape[1]
-                            matrix_A_inv = self.reshape(matrix_A_inv, (kernel_hw, in_channels, kernel_hw, in_channels))
-                            matrix_A_inv = P.Pad(((0, 0), (0, self.C0 - in_channels), (0, 0),
-                                                  (0, self.C0 - in_channels)))(matrix_A_inv)
-                        matrix_A_inv_shape = self.shape(self.matrix_A[thor_layer_count])
-                        matrix_A_device_temp_shape = (matrix_A_inv_shape[0], matrix_A_inv_shape[2],
-                                                      matrix_A_inv_shape[1], matrix_A_inv_shape[3])
-                        matrix_A_inv = self.reshape(matrix_A_inv, matrix_A_device_temp_shape)
-                        matrix_A_inv = self.transpose(matrix_A_inv, (2, 0, 1, 3))
-
-                        dampingG = self.sqrt(dampingG)
-                        matrix_G = self.mul(matrix_G, self.loss_scale)
-                        matrix_G = self.mul(matrix_G, self.batch_size_scale)
-                        matrix_G = matrix_G + dampingG * G_eye
-                        matrix_G_inv = self.cholesky(matrix_G)
-                        matrix_G_inv = self.vector_matmul(matrix_G_inv, matrix_G_inv)
-                        G_max = self.fused_abs_max2(matrix_G_inv)
-                        G_max = self.fused_abs_max2(G_max)
-                        matrix_G_inv = self.matrix_combine(matrix_G_inv)
-                        matrix_G_inv_shape = self.shape(self.matrix_G[thor_layer_count])
-                        matrix_G_device_temp_shape = (matrix_G_inv_shape[0], matrix_G_inv_shape[2],
-                                                      matrix_G_inv_shape[1], matrix_G_inv_shape[3])
-                        matrix_G_inv = self.reshape(matrix_G_inv, matrix_G_device_temp_shape)
-                        matrix_G_inv = self.transpose(matrix_G_inv, (2, 0, 1, 3))
-
-                        A_max = F.depend(A_max, g)
-                        G_max = F.depend(G_max, g)
-                        matrix_A_allreduce = matrix_A_allreduce + (matrix_A_inv,)
-                        matrix_G_allreduce = matrix_G_allreduce + (matrix_G_inv,)
-                        matrix_A_max_allreduce = matrix_A_max_allreduce + (A_max,)
-                        matrix_G_max_allreduce = matrix_G_max_allreduce + (G_max,)
-                    elif layer_type == FC:
-                        damping = self.sqrt(damping_step)
-                        matrix_A = matrix_A + damping * A_eye
-                        matrix_A_inv = self.cholesky(matrix_A)
-                        matrix_A_inv = self.vector_matmul(matrix_A_inv, matrix_A_inv)
-                        weight_shape = self.shape(params[i])
-                        out_channels = weight_shape[0]
-                        if out_channels == 2:
-                            matrix_A_inv = self.matrix_combine(matrix_A_inv)
-                            matrix_G_inv = G_eye
-                        else:
-                            matrix_G = self.mul(matrix_G, self.loss_scale)
-                            matrix_G = self.mul(matrix_G, self.batch_size_scale)
-                            matrix_G = matrix_G + damping * G_eye
-                            matrix_G_inv = self.cholesky(matrix_G)
-                            matrix_G_inv = self.vector_matmul(matrix_G_inv, matrix_G_inv)
-                            if out_channels == 1001:
-                                matrix_A_inv_max = self.fused_abs_max2(matrix_A_inv)
-                                A_max = self.fused_abs_max2(matrix_A_inv_max)
-                                matrix_A_inv = self.matrix_combine(matrix_A_inv)
-                                matrix_A_inv_shape = self.shape(matrix_A_inv)
-                                matrix_A_inv = self.reshape(matrix_A_inv,
-                                                            (matrix_A_inv_shape[0] / 16, 16,
-                                                             matrix_A_inv_shape[0] / 16, 16))
-                                matrix_A_inv = self.transpose(matrix_A_inv, (2, 0, 1, 3))
-                                matrix_G_inv_max = P.CusFusedAbsMax1([1001, 1001])(matrix_G_inv)
-                                G_max = self.fused_abs_max2(matrix_G_inv_max)
-                                matrix_G_inv = self.matrix_combine(matrix_G_inv)
-                                matrix_G_inv = self.slice(matrix_G_inv, (0, 0), (1001, 1001))
-                                matrix_G_inv = P.Pad(((0, 7), (0, 7)))(matrix_G_inv)
-                                matrix_G_inv_shape = self.shape(matrix_G_inv)
-                                matrix_G_inv = self.reshape(matrix_G_inv,
-                                                            (matrix_G_inv_shape[0] / 16, 16,
-                                                             matrix_G_inv_shape[0] / 16, 16))
-                                matrix_G_inv = self.transpose(matrix_G_inv, (2, 0, 1, 3))
-                                A_max = F.depend(A_max, g)
-                                G_max = F.depend(G_max, g)
-                                matrix_A_max_allreduce = matrix_A_max_allreduce + (A_max,)
-                                matrix_G_max_allreduce = matrix_G_max_allreduce + (G_max,)
-                            else:
-                                matrix_A_inv = self.matrix_combine(matrix_A_inv)
-                                matrix_G_inv = self.matrix_combine(matrix_G_inv)
-                        matrix_A_allreduce = matrix_A_allreduce + (matrix_A_inv,)
-                        matrix_G_allreduce = matrix_G_allreduce + (matrix_G_inv,)
-                    elif layer_type == Embedding:
-                        damping = self.sqrt(damping_step)
-                        A_eye = P.OnesLike()(matrix_A)
-                        matrix_A = self.mul(matrix_A, 1.0 / self.batch_size)
-                        matrix_A = matrix_A + damping * A_eye
-                        matrix_A_inv = self.inv(matrix_A)
-                        matrix_G = self.mul(matrix_G, self.loss_scale)
-                        matrix_G = self.mul(matrix_G, self.batch_size_scale)
-                        matrix_G = matrix_G + damping * G_eye
-                        matrix_G_inv = self.cholesky(matrix_G)
-                        matrix_G_inv = self.vector_matmul(matrix_G_inv, matrix_G_inv)
-                        matrix_G_inv = self.matrix_combine(matrix_G_inv)
-                        matrix_A_allreduce = matrix_A_allreduce + (matrix_A_inv,)
-                        matrix_G_allreduce = matrix_G_allreduce + (matrix_G_inv,)
-
+            matrix_A_allreduce, matrix_G_allreduce, matrix_A_max_allreduce, matrix_G_max_allreduce = \
+                self._get_Ainv_Ginv_Amax_Gmax_list(gradients, damping_step, matrix_A_allreduce, matrix_G_allreduce,
+                                                   matrix_A_max_allreduce, matrix_G_max_allreduce)
             if self.is_distributed and self.conv_layer_count > 0:
                 matrix_A_allreduce = self.grad_reducer_A(matrix_A_allreduce)
                 matrix_G_allreduce = self.grad_reducer_G(matrix_G_allreduce)
