@@ -89,3 +89,78 @@ def check_read_tensors(method):
         return method(self, *args, **kwargs)
 
     return new_method
+
+def check_initialize_done(method):
+    """Wrapper method to check if initlize is done for DbgServices."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+
+        if self.initialized == False:
+            raise RuntimeError("Inilize should be called before any other methods of DbgServices!")
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+def check_tensor_info_init(method):
+    """Wrapper method to check the parameters of DbgServices TensorInfo init."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [node_name, slot, iteration, device_id, is_parameter], _ = parse_user_args(method, *args, **kwargs)
+        type_check(node_name, (str,), "node_name")
+        type_check(slot, (int,), "slot")
+        type_check(iteration, (int,), "iteration")
+        type_check(device_id, (int,), "device_id")
+        type_check(is_parameter, (bool,), "is_parameter")
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+def check_tensor_data_init(method):
+    """Wrapper method to check the parameters of DbgServices TensorData init."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [data_ptr, data_size, dtype, shape], _ = parse_user_args(method, *args, **kwargs)
+        type_check(data_ptr, (str,), "data_ptr")
+        type_check(data_size, (int,), "data_size")
+        type_check(dtype, (int,), "dtype")
+        type_check_list(shape, (int,), "shape")
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+def check_watchpoint_hit_init(method):
+    """Wrapper method to check the parameters of DbgServices WatchpointHit init."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [name, slot, condition, watchpoint_id, parameters, error_code, device_id], _ = parse_user_args(method, *args, **kwargs)
+        type_check(slot, (int,), "slot")
+        type_check(condition, (int,), "condition")
+        type_check(watchpoint_id, (int,), "watchpoint_id")
+        type_check(error_code, (int,), "error_code")
+        type_check(device_id, (int,), "device_id")
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+def check_parameter_init(method):
+    """Wrapper method to check the parameters of DbgServices Parameter init."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [name, disabled, value, hit, actual_value], _ = parse_user_args(method, *args, **kwargs)
+        type_check(name, (str,), "name")
+        type_check(disabled, (bool,), "disabled")
+        type_check(value, (float,), "value")
+        type_check(hit, (bool,), "hit")
+        type_check(actual_value, (float,), "actual_value")
+
+        return method(self, *args, **kwargs)
+
+    return new_method
