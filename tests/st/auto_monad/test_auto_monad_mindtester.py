@@ -604,13 +604,13 @@ class OneInputBprop(Cell):
         return self.op(x)
 
     def bprop(self, x, out, dout):
-        return 5 * x,
+        return 5 * x
 
 
 class HighGrad(Cell):
     def __init__(self, network, grad_list, sens_param=False, real_inputs_count=None):
         super().__init__()
-        self.grads = [network, ]
+        self.grads = [network]
         for i in range(len(grad_list)-1):
             _grad = grad_list[i](self.grads[i], sens_param=False)
             self.grads.append(_grad)
