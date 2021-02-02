@@ -20,6 +20,7 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include <nlohmann/json.hpp>
 
 #include "minddata/dataset/include/status.h"
 #ifndef ENABLE_ANDROID
