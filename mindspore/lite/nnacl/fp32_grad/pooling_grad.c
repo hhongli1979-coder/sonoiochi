@@ -31,7 +31,7 @@ void AvgPoolingGrad(const float *input_ptr, float *output_ptr, int count, Poolin
   int output_w = pooling_param->output_w_;
   int output_h = pooling_param->output_h_;
 
-  const float kk = 1.0f/(float)(win_h * win_w);
+  const float kk = 1.0f / (float)(win_h * win_w);
 #if ENABLE_ARM
   const float32x4_t factor = vdupq_n_f32(kk);
 #endif
@@ -48,7 +48,7 @@ void AvgPoolingGrad(const float *input_ptr, float *output_ptr, int count, Poolin
         int kw_s = MSMAX(0, over_w);
         int kw_e = MSMIN(win_w, in_w + over_w);
         int ic = 0;
-        for (; ic < channel-4; ic += 4) {
+        for (; ic < channel - 4; ic += 4) {
           int idx = (yw + yh * output_w) * channel + ic;
 #ifdef ENABLE_ARM
           float32x4_t in = vld1q_f32(inPtr + idx);
@@ -61,19 +61,19 @@ void AvgPoolingGrad(const float *input_ptr, float *output_ptr, int count, Poolin
             int xh = yh * stride_h + kh - pad_h;
             for (int kw = kw_s; kw < kw_e; kw++) {
               int xw = yw * stride_w + kw - pad_w;
- #ifdef ENABLE_ARM
+#ifdef ENABLE_ARM
               float *out_vec = out + (xw + in_w * xh) * channel + ic;
               float32x4_t outr = vld1q_f32(out + (xw + in_w * xh) * channel + ic);
               float32x4_t outs = vaddq_s32(outr, delta);
               vst1q_f32(out_vec, outs);
 #else
 
-              for (int i = 0; i < 4; i++) {  
-                out[(xw + in_w * xh) * channel + ic+i] += ((float *)&delta)[i];
+              for (int i = 0; i < 4; i++) {
+                out[(xw + in_w * xh) * channel + ic + i] += ((float *)&delta)[i];
               }
 #endif
+            }
           }
-        }
         }
         for (; ic < channel; ic++) {
           int idx = (yw + yh * output_w) * channel + ic;
@@ -141,7 +141,7 @@ void MaxPoolingGrad(const float *input_ptr, const float *dy_ptr, float *output_p
           for (int kh = kh_s; kh < kh_e; kh++) {
             int xh = yh * stride_h + kh - pad_h;
             for (int kw = kw_s; kw < kw_e; kw++) {
-              int xw = yw * stride_w + kw  - pad_w;
+              int xw = yw * stride_w + kw - pad_w;
               int val_idx = (xw + in_w * xh) * channel + ic;
 #ifdef ENABLE_ARM
               unsigned int val_idx_vec[] = {val_idx, val_idx + 1, val_idx + 2, val_idx + 3};
@@ -181,7 +181,7 @@ void MaxPoolingGrad(const float *input_ptr, const float *dy_ptr, float *output_p
               }
             }
           }
-           out[max_idx] += delta;
+          out[max_idx] += delta;
         }
       }
     }

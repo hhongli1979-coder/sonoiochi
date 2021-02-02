@@ -1272,3 +1272,6 @@ table StridedSliceGrad {
     stride: [int];
     isScale: [int];
 }
+
+table Erf {
+}

@@ -226,26 +226,17 @@ static bool IsCKHWSource(kTransFilterType type) {
   return (type == kCKHW2HWCK || type == kCKHW2HWKC || type == kCKHW2KHWC);
 }
 
-static bool IsHWCKSource(kTransFilterType type) {
-  return (type == kHWCK2KCHW || type == kHWCK2CKHW);
-}
+static bool IsHWCKSource(kTransFilterType type) { return (type == kHWCK2KCHW || type == kHWCK2CKHW); }
 
-static bool IsHWKCSource(kTransFilterType type) {
-  return (type == kHWKC2KCHW || type == kHWKC2CKHW);
-}
+static bool IsHWKCSource(kTransFilterType type) { return (type == kHWKC2KCHW || type == kHWKC2CKHW); }
 
 static bool IsNHWCSource(kTransFilterType type) {
   return (type == kNHWC2KCHW || type == kNHWC2HWCK || type == kNHWC2CKHW);
 }
 
-static bool IsCHWKSource(kTransFilterType type) {
-  return (type == kCHWK2HWCK || type == kCHWK2KHWC);
-}
+static bool IsCHWKSource(kTransFilterType type) { return (type == kCHWK2HWCK || type == kCHWK2KHWC); }
 
-static bool IsKHWCSource(kTransFilterType type) {
-  return (type == kKHWC2HWCK || type == kKHWC2CHWK);
-}
-
+static bool IsKHWCSource(kTransFilterType type) { return (type == kKHWC2HWCK || type == kKHWC2CHWK); }
 
 STATUS GetFilterDim(const std::vector<int32_t> &oriDims, kTransFilterType type, int32_t *filterK, int32_t *filterC,
                     int32_t *filterH, int32_t *filterW) {
@@ -333,7 +324,6 @@ static int Convert2HWCK(int srcFormat) {
   return -1;
 }
 
-
 static int Convert2KCHW(int srcFormat) {
   if (srcFormat == schema::Format::Format_HWCK) return kHWCK2KCHW;
   if (srcFormat == schema::Format::Format_HWKC) return kHWKC2KCHW;
@@ -349,7 +339,6 @@ static int Convert2CKHW(int srcFormat) {
   if (srcFormat == schema::Format::Format_KCHW) return kKCHW2CKHW;
   return -1;
 }
-
 
 STATUS TransFilterFormat(schema::TensorT *tensor, schema::Format dstFormat) {
   if (tensor == nullptr) {
@@ -385,9 +374,8 @@ STATUS TransFilterFormat(schema::TensorT *tensor, schema::Format dstFormat) {
       convert = -1;
   }
   if (convert == -1) {
-      MS_LOG(ERROR) << "Unsupported transform from " << EnumNameFormat(srcFormat) << " to "
-                    << EnumNameFormat(dstFormat);
-      return RET_ERROR;
+    MS_LOG(ERROR) << "Unsupported transform from " << EnumNameFormat(srcFormat) << " to " << EnumNameFormat(dstFormat);
+    return RET_ERROR;
   }
 
   if (dataType == kNumberTypeFloat32) {

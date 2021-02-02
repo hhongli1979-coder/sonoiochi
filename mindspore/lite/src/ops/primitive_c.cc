@@ -169,6 +169,7 @@
 #include "src/ops/invert_permutation.h"
 #include "src/ops/crop_and_resize.h"
 #include "src/ops/nonzero.h"
+#include "src/ops/erf.h"
 
 #ifdef SUPPORT_TRAIN
 #include "src/ops/neg_grad.h"
@@ -452,9 +453,9 @@ void PrimitiveC::set_quant_type(const schema::QuantType &quant_type) { this->qua
 
 schema::QuantType PrimitiveC::quant_type() const { return quant_type_; }
 
-bool PrimitiveC::IsEnableHuffmanCode() const { return enableHuffmanCode; }
+bool PrimitiveC::enable_huffman_code() const { return enable_huffman_code_; }
 
-void PrimitiveC::SetEnableHuffmanCode(bool enableHuffmanCode) { this->enableHuffmanCode = enableHuffmanCode; }
+void PrimitiveC::set_enable_huffman_code(bool enable_huffman_code) { this->enable_huffman_code_ = enable_huffman_code; }
 
 std::shared_ptr<PrimitiveC> GetReturnPrim() {
   auto return_primitiveT = new (std::nothrow) schema::PrimitiveT;
@@ -1031,6 +1032,8 @@ PrimitiveC *PrimitiveC::Create(mindspore::schema::PrimitiveT *primitive) {
       return new (std::nothrow) CropAndResize(primitive);
     case schema::PrimitiveType_NonZero:
       return new (std::nothrow) NonZero(primitive);
+    case schema::PrimitiveType_Erf:
+      return new (std::nothrow) Erf(primitive);
 #ifdef SUPPORT_TRAIN
     case schema::PrimitiveType_ActivationGrad:
       return new (std::nothrow) ActivationGrad(primitive);
