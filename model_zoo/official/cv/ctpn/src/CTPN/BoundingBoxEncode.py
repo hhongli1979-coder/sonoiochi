@@ -7,17 +7,17 @@ from mindspore import context
 
 class BoundingBoxEncode(nn.Cell):
     """
-       Proposal subnet.
+    Proposal subnet.
 
-       Args:
-           config (dict): Config.
-       Returns:
-           Tensor, encoded bounding boxes.
+    Args:
+        config (dict): Config.
+    Returns:
+        Tensor, encoded bounding boxes.
 
-       Examples:
-           Proposal(config = config, batch_size = 1, num_classes = 81, use_sigmoid_cls = True, \
-                    target_means=(.0, .0, .0, .0), target_stds=(1.0, 1.0, 1.0, 1.0))
-       """
+    Examples:
+        Proposal(config = config, batch_size = 1, num_classes = 81, use_sigmoid_cls = True, \
+                target_means=(.0, .0, .0, .0), target_stds=(1.0, 1.0, 1.0, 1.0))
+    """
     def __init__(self):
         super(BoundingBoxEncode, self).__init__()
         self.split = P.Split(axis=1, output_num=4)

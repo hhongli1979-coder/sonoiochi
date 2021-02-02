@@ -149,7 +149,6 @@ class Proposal(nn.Cell):
 
     def get_bboxes_single(self, cls_scores, bbox_preds, mlvl_anchors):
         """Get proposal boundingbox."""
-        """Get proposal boundingbox."""
         mlvl_proposals = ()
         mlvl_mask = ()
 

@@ -90,7 +90,6 @@ config1 = EasyDict({
     "loss_scale": 1,
     "weight_decay": 1e-4,
     
-
     # test proposal
     "rpn_nms_across_levels": False,
     "rpn_nms_pre": 2000,
@@ -102,6 +101,17 @@ config1 = EasyDict({
     "test_max_per_img": 100,
     "test_batch_size": 1,
     "use_python_proposal": False,
+
+    # text proposal connection
+    "max_horizontal": 60,
+    "text_proposals_min_score": 0.7,
+    "text_proposals_nms_thresh": 0.2,
+    "min_v_overlaps": 0.7,
+    "min_size_sim": 0.7,
+    "min_ratio": 0.5,
+    "line_min_score": 0.9,
+    "text_proposals_width": 16,
+    "min_num_proposals": 2,
 
     # dataset
     "coco_root": "/home/yongjie/qjw/workspace/dataset/coco/",

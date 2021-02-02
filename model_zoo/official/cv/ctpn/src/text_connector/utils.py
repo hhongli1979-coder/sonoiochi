@@ -1,5 +1,38 @@
 import numpy as np
 
+
+def threshold(coords, min_, max_):
+    return np.maximum(np.minimum(coords, max_), min_)
+
+
+def clip_boxes(boxes, im_shape):
+    """
+    Clip boxes to image boundaries.
+    """
+    boxes[:, 0::2] = threshold(boxes[:, 0::2], 0, im_shape[1] - 1)
+    boxes[:, 1::2] = threshold(boxes[:, 1::2], 0, im_shape[0] - 1)
+    return boxes
+
+def overlaps_v(text_proposals, index1, index2):
+    h1 = text_proposals[index1][3] - text_proposals[index1][1] + 1
+    h2 = text_proposals[index2][3] - text_proposals[index2][1] + 1
+    y0 = max(text_proposals[index2][1], text_proposals[index1][1])
+    y1 = min(text_proposals[index2][3], text_proposals[index1][3])
+    return max(0, y1 - y0 + 1) / min(h1, h2)
+
+def size_similarity(heights, index1, index2):
+    h1 = heights[index1]
+    h2 = heights[index2]
+    return min(h1, h2) / max(h1, h2)
+
+def fit_y( X, Y, x1, x2):
+        len(X) != 0
+        # if X only include one point, the function will get line y=Y[0]
+        if np.sum(X == X[0]) == len(X):
+            return Y[0], Y[0]
+        p = np.poly1d(np.polyfit(X, Y, 1))
+        return p(x1), p(x2)
+        
 def nms(bboxs, thresh):
     x1, y1, x2, y2, scores = np.split(bboxs, 5, axis=1)
     x1 = bboxs[:, 0]
@@ -37,11 +70,4 @@ def nms(bboxs, thresh):
             if overlap >= thresh:
                 suppressed[j]=1
     return keep
-
-if __name__ == "__main__":
-    bbox = np.random.rand(10, 5)
-    bbox[:, 2] += bbox[:, 0]
-    bbox[:, 3] += bbox[:, 1]
-    print(bbox)
-    indices = nms(bbox, 0)
-    print(indices)
+    

@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -13,13 +13,12 @@
 # limitations under the License.
 # ============================================================================
 
-"""Evaluation for FasterRcnn"""
+"""Evaluation for CTPN"""
 import os
 import argparse
 import time
 import numpy as np
 np.set_printoptions(threshold=np.inf)
-from pycocotools.coco import COCO
 from mindspore import context
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
 from mindspore.common import set_seed
@@ -33,9 +32,8 @@ from src.text_connector.detectors import TextDetector
 set_seed(1)
 
 parser = argparse.ArgumentParser(description="FasterRcnn evaluation")
-parser.add_argument("--dataset", type=str, default="coco", help="Dataset, default is coco.")
-parser.add_argument("--ann_file", type=str, default="val.json", help="Ann file, default is val.json.")
-parser.add_argument("--checkpoint_path", type=str, default='test', help="Checkpoint file path.")
+parser.add_argument("--dataset_path", type=str, default="", help="Dataset, default is coco.")
+parser.add_argument("--checkpoint_path", type=str, default="", help="Checkpoint file path.")
 parser.add_argument("--device_id", type=int, default=7, help="Device id, default is 0.")
 args_opt = parser.parse_args()
 context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", device_id=args_opt.device_id)
@@ -117,7 +115,7 @@ def ctpn_infer_test(dataset_path='', ckpt_path='', img_dir=''):
                 x1 = bbox[0] / image_w
                 y1 = bbox[1] / image_h
                 x2 = bbox[2] / image_w
-                y2 = bbox[5] / image_h
+                y2 = bbox[3] / image_h
                 draw.line([(x1, y1), (x1, y2), (x2, y2), (x2, y1), (x1, y1)], fill='red', width=2)
                 str_tmp = str(int(x1)) + "," + str(int(y1)) + "," + str(int(x2)) + "," + str(int(y2))
                 f.write(str_tmp)
@@ -130,29 +128,6 @@ def ctpn_infer_test(dataset_path='', ckpt_path='', img_dir=''):
         print('    %s [%d/%d]' % (str(percent) + '%', eval_iter, total), end='\r')
 
 if __name__ == '__main__':
-    '''
-    #prefix = "ICDAR2013-TRAIN-1.mindrecord0"
-    #prefix = "ICDAR2013-TRAIN-1-3.mindrecord0"
-    #prefix = "ICDAR2013-TRAIN-3.mindrecord0"
-    prefix = "ICDAR2013-TEST.mindrecord"
-    #prefix = "ICDAR2013-TEST2.mindrecord"
-    mindrecord_dir = config.mindrecord_dir
-    mindrecord_file = os.path.join(mindrecord_dir, prefix)
-    print("CHECKING MINDRECORD FILES ...")
-    if not os.path.exists(mindrecord_file):
-        if not os.path.isdir(mindrecord_dir):
-            os.makedirs(mindrecord_dir)
-        if os.path.isdir(config.coco_root):
-            print("Create Mindrecord. It may take some time.")
-            data_to_mindrecord_byte_image(False, prefix, file_num=1)
-            print("Create Mindrecord Done, at {}".format(mindrecord_dir))
-        else:
-            print("coco_root not exits.")
-    '''
-    print("CHECKING MINDRECORD FILES DONE!")
-    print("Start Eval!")
     ctpn_infer_test("/home/yongjie/qjw/workspace/dataset/ctpn_dataset/mindrecord/icdar_2013_test/icdar_2013_test.mindrecord",
                         args_opt.checkpoint_path,
                         img_dir = "/home/yongjie/qjw/workspace/dataset/ICDAR_2013/test/")
-    #Deeptext_infer_test("/home/yongjie/qjw/workspace/dataset/ctpn_dataset/mindrecord/icdar_2015_test/icdar_2015_test.mindrecord", args_opt.checkpoint_path)
-    #Deeptext_eval_test("/home/yongjie/qjw/workspace/cptn/mindspore/model_zoo/official/cv/ctpn/dataset/Test/cptn.mindrecord", args_opt.checkpoint_path)

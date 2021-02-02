@@ -3,6 +3,7 @@ import os
 import numpy as np
 from numpy import random
 import shutil
+from PIL import Image
 from mindspore.mindrecord import FileWriter
 from src.config import config1 as config
 
@@ -24,18 +25,22 @@ def create_coco_label():
         anno = ct.loadAnns(anno_ids)
         image_path = os.path.join(coco_root, data_type, file_name)
         annos = []
+        im = Image.open(image_path)
+        width,height = im.size
         for label in anno:
-            # if label["utf8_string"] != '':
             bbox = label["bbox"]
+            bbox_width = int(bbox[2])
+            bbox_height = int(bbox[3])
+            if 60 * bbox_width < width:
+                continue
             x1, x2 = bbox[0], bbox[0] + bbox[2]
             y1, y2 = bbox[1], bbox[1] + bbox[3]
             annos.append([x1, y1, x2, y2] + [1])
-
         image_files.append(image_path)
         if annos:
             image_anno_dict[image_path] = np.array(annos)
         else:
-            image_anno_dict[image_path] = np.array([0, 0, 0, 0, 1])
+            image_anno_dict[image_path] = np.array([0, 0, 0, 0, 0])
     return image_files, image_anno_dict
 
 def create_anno_dataset_label(train_img_dirs, train_txt_dirs):

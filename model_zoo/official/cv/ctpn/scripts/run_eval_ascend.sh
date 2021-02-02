@@ -14,9 +14,9 @@
 # limitations under the License.
 # ============================================================================
 
-if [ $# != 2 ]
+if [ $# != 1 ]
 then 
-    echo "Usage: sh run_eval_ascend.sh [VALIDATION_JSON_FILE] [CHECKPOINT_PATH]"
+    echo "Usage: sh run_eval_ascend.sh [DATASET_PATH] [CHECKPOINT_PATH]"
 exit 1
 fi
 
@@ -32,9 +32,9 @@ PATH2=$(get_real_path $2)
 echo $PATH1
 echo $PATH2
 
-if [ ! -f $PATH1 ]
+if [ ! -d $PATH1 ]
 then 
-    echo "error: ANN_FILE=$PATH1 is not a file"
+    echo "error: DATASET_PATH=$PATH1 is not a path"
 exit 1
 fi 
 
@@ -61,5 +61,5 @@ cp -r ../src ./eval
 cd ./eval || exit
 env > env.log
 echo "start eval for device $DEVICE_ID"
-python eval.py --device_id=$DEVICE_ID --ann_file=$PATH1 --checkpoint_path=$PATH2 &> log &
+python eval.py --device_id=$DEVICE_ID --dataset_path=$PATH1 --checkpoint_path=$PATH2 &> log &
 cd ..

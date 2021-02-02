@@ -36,7 +36,7 @@ class BiLSTM(nn.Cell):
         captcha images.
         batch_size(int): batch size of input data, default is 64
         hidden_size(int): the hidden size in LSTM layers, default is 512
-     """
+    """
     def __init__(self, config, is_training=True):
         super(BiLSTM, self).__init__()
         self.is_training = is_training

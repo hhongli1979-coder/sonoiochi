@@ -6,17 +6,17 @@ from mindspore import Tensor
 from mindspore import context
 class BoundingBoxDecode(nn.Cell):
     """
-       Proposal subnet.
+    Proposal subnet.
 
-       Args:
-           config (dict): Config.
-       Returns:
-           Tensor, encoded bounding boxes.
+    Args:
+        config (dict): Config.
+    Returns:
+        Tensor, encoded bounding boxes.
 
-       Examples:
-           Proposal(config = config, batch_size = 1, num_classes = 81, use_sigmoid_cls = True, \
-                    target_means=(.0, .0, .0, .0), target_stds=(1.0, 1.0, 1.0, 1.0))
-       """
+    Examples:
+        Proposal(config = config, batch_size = 1, num_classes = 81, use_sigmoid_cls = True, \
+                target_means=(.0, .0, .0, .0), target_stds=(1.0, 1.0, 1.0, 1.0))
+    """
 
     def __init__(self):
         super(BoundingBoxDecode, self).__init__()

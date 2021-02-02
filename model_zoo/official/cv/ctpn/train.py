@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -13,13 +13,12 @@
 # limitations under the License.
 # ============================================================================
 
-"""train FasterRcnn and get checkpoint files."""
-
+"""train CTPN and get checkpoint files."""
+import numpy as np
 import os
 import time
 import argparse
 import ast
-
 import mindspore.common.dtype as mstype
 from mindspore import context, Tensor
 from mindspore.communication.management import init 
@@ -29,15 +28,11 @@ from mindspore.context import ParallelMode
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
 from mindspore.nn import SGD, Momentum, AdamWeightDecay
 from mindspore.common import set_seed
-
 from src.ctpn import CTPN
 from src.config import config1 as config
 from src.dataset import data_to_mindrecord_byte_image, create_ctpn_dataset
 from src.lr_schedule import dynamic_lr, get_expo_lr
 from src.network_define import LossCallBack, LossNet, WithLossCell, TrainOneStepCell
-
-import numpy as np
-np.set_printoptions(threshold=np.inf)
 
 set_seed(1)
 

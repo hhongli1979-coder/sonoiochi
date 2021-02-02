@@ -1,238 +1,224 @@
-# Contents
+# CTPN for Ascend
 
-- [WarpCTC Description](#warpctc-description)
+- [CTPN Description](#CTPN-description)
 - [Model Architecture](#model-architecture)
 - [Dataset](#dataset)
+- [Features](#features)
+    - [Mixed Precision](#mixed-precision)
 - [Environment Requirements](#environment-requirements)
-- [Quick Start](#quick-start)
 - [Script Description](#script-description)
     - [Script and Sample Code](#script-and-sample-code)
-    - [Script Parameters](#script-parameters)
-        - [Training Script Parameters](#training-script-parameters)
-        - [Parameters Configuration](#parameters-configuration)
-    - [Dataset Preparation](#dataset-preparation)
     - [Training Process](#training-process)
-      - [Training](#training)
-      - [Distributed Training](#distributed-training)
     - [Evaluation Process](#evaluation-process)
-      - [Evaluation](#evaluation)
+        - [Evaluation](#evaluation)
 - [Model Description](#model-description)
-    - [Performance](#performance)
-        - [Training Performance](#training-performance)
-        - [Evaluation Performance](#evaluation-performance)
+    - [Performance](#performance)  
+        - [Training Performance](#evaluation-performance)
+        - [Inference Performance](#evaluation-performance)
 - [Description of Random Situation](#description-of-random-situation)
 - [ModelZoo Homepage](#modelzoo-homepage)
 
-# [WarpCTC Description](#contents)
+# [CTPN Description](#contents)
+CTPN is a text detection model based on object detection method. It improves Faster R-CNN and combines with bidirectional LSTM, so ctpn is very effective for horizontal text detection. Another highlight of ctpn is to transform the text detection task into a series of small-scale text box detection.This idea was proposed in the paper "Detecting Text in Natural Image with Connectionist Text Proposal Network".
 
-This is an example of training WarpCTC with self-generated captcha image dataset in MindSpore.
+[Paper](https://arxiv.org/pdf/1609.03605.pdf) Zhi Tian, Weilin Huang, Tong He, Pan He, Yu Qiao, "Detecting Text in Natural Image with Connectionist Text Proposal Network", ArXiv, vol. abs/1609.03605, 2016.
 
-# [Model Architecture](#content)
+# [Model architecture](#contents)
 
-WarpCTC is a two-layer stacked LSTM appending with one-layer FC neural network. See src/warpctc.py for details.
+The overall network architecture contains a VGG16 as backbone, and use bidirection lstm to extract context feature of the small-scale text box, then it used the RPN(RegionProposal Network) to predict the boundding box and probability.
 
-# [Dataset](#content)
+[Link](https://arxiv.org/pdf/1605.07314v1.pdf)
 
-The dataset is self-generated using a third-party library called [captcha](https://github.com/lepture/captcha), which can randomly generate digits from 0 to 9 in image. In this network, we set the length of digits varying from 1 to 4.
+# [Dataset](#contents)
+
+Here we used 4 datasets for training, and 1 datasets for Evaluation.
+
+- Dataset1: ICDAR 2013: Focused Scene Text
+    - Train: 142MB, 229 images
+    - Test: 110MB, 233 images
+- Dataset2: ICDAR 2013: Born-Digital Images
+    - Train: 27.7MB, 410 images
+- Dataset3: SCUT-FORU: Flickr OCR Universal Database
+    - Train: 388MB, 1715 images
+- Dataset4: CocoText v2(Subset of MSCOCO2017):
+    - Train: 13GB, 63686 images
+- Dataset5: SVT(The Street View Dataset)
+    - Train: 
+- Dataset6: ICDAR 2015:
+
+# [Features](#contents)
 
 # [Environment Requirements](#contents)
 
-- Hardware（Ascend/GPU）
-  - Prepare hardware environment with Ascend or GPU processor. If you want to try Ascend, please send the [application form](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) to ascend@huawei.com. You will be able to have access to related resources once approved. 
+- Hardware（Ascend）
+    - Prepare hardware environment with Ascend processor. If you want to try Ascend  , please send the [application form](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) to ascend@huawei.com. Once approved, you can get the resources.
 - Framework
-  - [MindSpore](https://gitee.com/mindspore/mindspore)
+    - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
-  - [MindSpore Tutorials](https://www.mindspore.cn/tutorial/training/en/master/index.html)
-  - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
+    - [MindSpore Tutorials](https://www.mindspore.cn/tutorial/training/en/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
 
+# [Script description](#contents)
 
-# [Quick Start](#contents)
-
-- Generate dataset.
-
-    Run the script `scripts/run_process_data.sh` to generate a dataset. By default, the shell script will generate 10000 test images and 50000 train images separately.
- 
-    ```
-     $ cd scripts
-     $ sh run_process_data.sh
-     
-     # after execution, you will find the dataset like the follows:
-     .  
-     └─warpctc
-       └─data
-         ├─ train  # train dataset
-         └─ test   # evaluate dataset
-    ```
-
-- After the dataset is prepared, you may start running the training or the evaluation scripts as follows:
-
-    - Running on Ascend
-    ```
-    # distribute training example in Ascend
-    $ bash run_distribute_train.sh rank_table.json ../data/train
-  
-    # evaluation example in Ascend
-    $ bash run_eval.sh ../data/test warpctc-30-97.ckpt Ascend
-    
-    # standalone training example in Ascend
-    $ bash run_standalone_train.sh ../data/train Ascend
-    ```
-    For distributed training, a hccl configuration file with JSON format needs to be created in advance.
-
-    Please follow the instructions in the link below:
-
-    https://gitee.com/mindspore/mindspore/tree/master/model_zoo/utils/hccl_tools.
-    
-    - Running on GPU
-    
-    ```
-    # distribute training example in GPU
-    $ bash run_distribute_train_for_gpu.sh 8 ../data/train
-    
-    # standalone training example in GPU
-    $ bash run_standalone_train.sh ../data/train GPU
-  
-    # evaluation example in GPU
-    $ bash run_eval.sh ../data/test warpctc-30-97.ckpt GPU
-    ```
-
-# [Script Description](#contents)
-
-## [Script and Sample Code](#contents)
+## [Script and sample code](#contents)
 
 ```shell
 .
-└──warpctc
-  ├── README.md
-  ├── script
-    ├── run_distribute_train.sh         # launch distributed training in Ascend(8 pcs)
-    ├── run_distribute_train_for_gpu.sh # launch distributed training in GPU
-    ├── run_eval.sh                     # launch evaluation
-    ├── run_process_data.sh             # launch dataset generation
-    └── run_standalone_train.sh         # launch standalone training(1 pcs)
-  ├── src
-    ├── config.py                       # parameter configuration
-    ├── dataset.py                      # data preprocessing
-    ├── loss.py                         # ctcloss definition
-    ├── lr_generator.py                 # generate learning rate for each step
-    ├── metric.py                       # accuracy metric for warpctc network
-    ├── warpctc.py                      # warpctc network definition
-    └── warpctc_for_train.py            # warpctc network with grad, loss and gradient clip
-  ├── mindspore_hub_conf.py             # mindspore hub interface
-  ├── eval.py                           # eval net
-  ├── process_data.py                   # dataset generation script
-  └── train.py                          # train net
+└─deeptext
+  ├─README.md
+  ├─scripts
+    ├─run_standalone_train_ascend.sh    # launch standalone training with ascend platform(1p)
+    ├─run_distribute_train_ascend.sh    # launch distributed training with ascend platform(8p)
+    └─run_eval_ascend.sh                # launch evaluating with ascend platform
+  ├─src
+    ├─CTPN
+      ├─__init__.py                     # package init file
+      ├─anchor_genrator.py              # anchor generator
+      ├─bbox_assign_sample.py           # proposal layer for stage 1
+      ├─bbox_assign_sample_stage2.py    # proposal layer for stage 2
+      ├─deeptext_vgg16.py               # main network definition
+      ├─proposal_generator.py           # proposal generator
+      ├─rcnn.py                         # rcnn
+      ├─roi_align.py                    # roi_align cell wrapper
+      ├─rpn.py                          # region-proposal network
+      └─vgg16.py                        # backbone
+    ├─config.py                       # training configuration
+    ├─dataset.py                      # data proprocessing
+    ├─lr_schedule.py                  # learning rate scheduler
+    ├─network_define.py               # network definition
+    └─utils.py                        # some functions which is commonly used
+  ├─eval.py                           # eval net
+  ├─export.py                         # export checkpoint, surpport .onnx, .air, .mindir convert
+  └─train.py                          # train net
 ```
 
-## [Script Parameters](#contents)
+## [Training process](#contents)
 
-### Training Script Parameters
-```
-# distributed training in Ascend
-Usage: bash run_distribute_train.sh [RANK_TABLE_FILE] [DATASET_PATH]
+### Usage
 
-# distributed training in GPU
-Usage: bash run_distribute_train_for_gpu.sh [RANK_SIZE] [DATASET_PATH]
+- Ascend:
 
+```bash
+# distribute training example(8p)
+sh run_distribute_train_ascend.sh [RANK_TABLE_FILE] [TASK_TYPE] [PRETRAINED_PATH]
 # standalone training
-Usage: bash run_standalone_train.sh [DATASET_PATH] [PLATFORM]
+sh run_standalone_train_ascend.sh [TASK_TYPE] [PRETRAINED_PATH]
+# evaluation:
+sh run_eval_ascend.shsh run_eval_ascend.sh [DATASET_PATH] [CHECKPOINT_PATH]
 ```
 
-### Parameters Configuration
+> Notes:
+> RANK_TABLE_FILE can refer to [Link](https://www.mindspore.cn/tutorial/training/en/master/advanced_use/distributed_training_ascend.html) , and the device_ip can be got as [Link](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/utils/hccl_tools). For large models like InceptionV4, it's better to export an external environment variable `export HCCL_CONNECT_TIMEOUT=600` to extend hccl connection checking time from the default 120 seconds to 600 seconds. Otherwise, the connection could be timeout since compiling time increases with the growth of model size.
+>
+> This is processor cores binding operation regarding the `device_num` and total processor numbers. If you are not expect to do it, remove the operations `taskset` in `scripts/run_distribute_train.sh`
+>
+> The `pretrained_path` should be a checkpoint of vgg16 trained on Imagenet2012. The name of weight in dict should be totally the same, also the batch_norm should be enabled in the trainig of vgg16, otherwise fails in further steps.
+> COCO_TEXT_PARSER_PATH coco_text.py can refer to [Link](https://github.com/andreasveit/coco-text).
+>
+### Launch
 
-Parameters for both training and evaluation can be set in config.py.
-
-```
-"max_captcha_digits": 4,                    # max number of digits in each 
-"captcha_width": 160,                       # width of captcha images
-"captcha_height": 64,                       # height of capthca images
-"batch_size": 64,                           # batch size of input tensor
-"epoch_size": 30,                           # only valid for taining, which is always 1 for inference
-"hidden_size": 512,                         # hidden size in LSTM layers
-"learning_rate": 0.01,                      # initial learning rate
-"momentum": 0.9                             # momentum of SGD optimizer
-"save_checkpoint": True,                    # whether save checkpoint or not
-"save_checkpoint_steps": 97,                # the step interval between two checkpoints. By default, the last checkpoint will be saved after the last step
-"keep_checkpoint_max": 30,                  # only keep the last keep_checkpoint_max checkpoint
-"save_checkpoint_path": "./checkpoint",     # path to save checkpoint
-```
-
-## [Dataset Preparation](#contents)
-- You may refer to "Generate dataset" in [Quick Start](#quick-start) to automatically generate a dataset, or you may choose to generate a captcha dataset by yourself.
-
-## [Training Process](#contents)
-
-- Set options in `config.py`, including learning rate and other network hyperparameters. Click [MindSpore dataset preparation tutorial](https://www.mindspore.cn/tutorial/training/zh-CN/master/use/data_preparation.html) for more information about dataset.
-   
-### [Training](#contents)
-- Run `run_standalone_train.sh` for non-distributed training of WarpCTC model, either on Ascend or on GPU.
-
-``` bash
-bash run_standalone_train.sh [DATASET_PATH] [PLATFORM]
-```
-      
-### [Distributed Training](#contents)
-- Run `run_distribute_train.sh` for distributed training of WarpCTC model on Ascend.
-
-``` bash
-bash run_distribute_train.sh [RANK_TABLE_FILE] [DATASET_PATH]
+```bash
+# training example
+  shell:
+    Ascend:
+      # distribute training example(8p)
+      sh run_distribute_train_ascend.sh [RANK_TABLE_FILE] [TASK_TYPE] [PRETRAINED_PATH]
+      # standalone training
+      sh run_standalone_train_ascend.sh [TASK_TYPE] [PRETRAINED_PATH]
 ```
 
+### Result
 
-- Run `run_distribute_train_gpu.sh` for distributed training of WarpCTC model on GPU.
-``` bash
-bash run_distribute_train_gpu.sh [RANK_SIZE] [DATASET_PATH]
+Training result will be stored in the example path. Checkpoints will be stored at `ckpt_path` by default, and training log  will be redirected to `./log`, also the loss will be redirected to `./loss_0.log` like followings.
+
+```python
+469 epoch: 1 step: 982 ,rpn_loss: 0.03940, rcnn_loss: 0.48169, rpn_cls_loss: 0.02910, rpn_reg_loss: 0.00344, rcnn_cls_loss: 0.41943, rcnn_reg_loss: 0.06223, total_loss: 0.52109
+659 epoch: 2 step: 982 ,rpn_loss: 0.03607, rcnn_loss: 0.32129, rpn_cls_loss: 0.02916, rpn_reg_loss: 0.00230, rcnn_cls_loss: 0.25732, rcnn_reg_loss: 0.06390, total_loss: 0.35736
+847 epoch: 3 step: 982 ,rpn_loss: 0.07074, rcnn_loss: 0.40527, rpn_cls_loss: 0.03494, rpn_reg_loss: 0.01193, rcnn_cls_loss: 0.30591, rcnn_reg_loss: 0.09937, total_loss: 0.47601
 ```
 
-## [Evaluation Process](#contents)
-### [Evaluation](#contents)
+## [Eval process](#contents)
 
-- Run `run_eval.sh` for evaluation.
-``` bash
-bash run_eval.sh [DATASET_PATH] [CHECKPOINT_PATH] [PLATFORM]
+### Usage
+
+You can start training using python or shell scripts. The usage of shell scripts as follows:
+
+- Ascend:
+
+```bash
+  sh run_eval_ascend.sh [DATASET_PATH] [CHECKPOINT_PATH]
 ```
 
-# [Model Description](#contents)
+### Launch
+
+```bash
+# eval example
+  shell:
+      Ascend:
+            sh run_eval_ascend.sh [IMGS_PATH] [ANNOS_PATH] [CHECKPOINT_PATH] [COCO_TEXT_PARSER_PATH] [DEVICE_ID]
+```
+
+> checkpoint can be produced in training process.
+
+### Result
+
+Evaluation result will be stored in the example path, you can find result like the followings in `log`.
+
+```python
+========================================
+
+class 1 precision is 88.01%, recall is 82.77%
+```
+
+# [Model description](#contents)
 
 ## [Performance](#contents)
 
-### [Training Performance](#contents)
+### Training Performance
 
-| Parameters                 | Ascend 910                                    |   GPU |
-| -------------------------- | --------------------------------------------- |---------------------------------- |
-| Model Version              | v1.0                                          | v1.0 |
-| Resource                   | Ascend 910，CPU 2.60GHz 192cores，Memory 755G   | GPU(Tesla V100 SXM2)，CPU 2.1GHz 24cores，Memory 128G /
-| uploaded Date              | 07/01/2020 (month/day/year)                   | 08/01/2020 (month/day/year) |
-| MindSpore Version          | 0.5.0-alpha                                   | 0.6.0-alpha |
-| Dataset                    | Captcha                                       | Captcha |
-| Training Parameters        | epoch=30, steps per epoch=98, batch_size = 64 | epoch=30, steps per epoch=98, batch_size = 64  |
-| Optimizer                  | SGD                                           | SGD |
-| Loss Function              | CTCLoss                                       | CTCLoss |
-| outputs                    | probability                                   | probability |
-| Loss                       | 0.0000157                                     | 0.0000246  |
-| Speed                      | 980ms/step（8pcs）                             | 150ms/step（8pcs）|
-| Total time                 | 30 mins                                       | 5 mins|
-| Parameters (M)             | 2.75                                          | 2.75 |
-| Checkpoint for Fine tuning | 20.3M (.ckpt file)                            | 20.3M (.ckpt file) |
-| Scripts                    | [Link](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/warpctc) | [Link](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/warpctc) |
+| Parameters                 | Ascend                                                       |
+| -------------------------- | ------------------------------------------------------------ |
+| Model Version              | Deeptext                                                     |
+| Resource                   | Ascend 910, cpu:2.60GHz 192cores, memory:755G                |
+| uploaded Date              | 12/26/2020                                                   |
+| MindSpore Version          | 1.1.0                                                        |
+| Dataset                    | 66040 images                                                 |
+| Batch_size                 | 2                                                            |
+| Training Parameters        | src/config.py                                                |
+| Optimizer                  | Momentum                                                     |
+| Loss Function              | SoftmaxCrossEntropyWithLogits for classification, SmoothL2Loss for bbox regression|
+| Loss                       | ~0.008                                                       |
+| Total time (8p)            | 4h                                                           |
+| Scripts                    | [deeptext script](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/deeptext) |
 
+#### Inference Performance
 
-### [Evaluation Performance](#contents)
-
-| Parameters          | WarpCTC                     |
+| Parameters          | Ascend                 |
 | ------------------- | --------------------------- |
-| Model Version       | V1.0                        |
-| Resource            | Ascend 910                  |
-| Uploaded Date       | 08/01/2020 (month/day/year) |
-| MindSpore Version   | 0.6.0-alpha                 |
-| Dataset             | Captcha                     |
-| batch_size          | 64                          |
-| outputs             | ACC                         |
-| Accuracy            | 99.0%                       |
-| Model for inference | 20.3M (.ckpt file)          |
+| Model Version       | Deeptext                 |
+| Resource            | Ascend 910, cpu:2.60GHz 192cores, memory:755G         |
+| Uploaded Date       | 12/26/2020                 |
+| MindSpore Version   | 1.1.0              |
+| Dataset             | 229 images                  |
+| Batch_size          | 2                         |
+| Accuracy            | precision=0.8801, recall=0.8277 |
+| Total time          | 1 min                      |
+| Model for inference | 3492M (.ckpt file)   |
+
+#### Training performance results
+
+| **Ascend** | train performance |
+| :--------: | :---------------: |
+|     1p     |     14 img/s      |
+
+| **Ascend** | train performance |
+| :--------: | :---------------: |
+|     8p     |     50 img/s     |
 
 # [Description of Random Situation](#contents)
-In dataset.py, we set the seed inside “create_dataset" function. We also use random seed in train.py for weight initialization.
+
+We set seed to 1 in train.py.
 
 # [ModelZoo Homepage](#contents)
+
 Please check the official [homepage](https://gitee.com/mindspore/mindspore/tree/master/model_zoo).

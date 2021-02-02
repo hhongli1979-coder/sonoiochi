@@ -57,7 +57,7 @@ def create_coco_label():
         if annos:
             image_anno_dict[image_path] = np.array(annos)
         else:
-            image_anno_dict[image_path] = np.array([0, 0, 0, 0, 0, 1])
+            image_anno_dict[image_path] = np.array([0, 0, 0, 0, 0])
     return image_files, image_anno_dict
 
 def Draw_BBox(root_dir):
@@ -80,7 +80,6 @@ def Draw_BBox(root_dir):
             gt_y2 = bbox[3]
             draw.line([(gt_x1, gt_y1), (gt_x1, gt_y2), (gt_x2, gt_y2), (gt_x2, gt_y1), (gt_x1, gt_y1)], fill='green',
                       width=2)
-
             new_image_file = dst_dir + "/" + image
             im.save(new_image_file)
 
