@@ -138,12 +138,13 @@ class DynamicLossScaleUpdateCell(Cell):
         should_inc = self.less_equal(self.scale_window, self.cur_iter - self.last_overflow_iter)
         last_iter_cond = self.logic_or(overflow_cond, should_inc)
         last_overflow_iter = self.select(last_iter_cond, self.cur_iter, self.last_overflow_iter)
-        F.assign(self.last_overflow_iter, last_overflow_iter)
+        last_iter = F.assign(self.last_overflow_iter, last_overflow_iter)
         update_scale_cond = self.logic_and(should_inc, self.logic_not(overflow_cond))
         scale_mul_res = loss_scale_on_overflow * self.scale_factor
         scaled_loss_scale = self.select(update_scale_cond, scale_mul_res, loss_scale_on_overflow)
         F.assign(loss_scale, scaled_loss_scale)
         inc_cur_iter = self.cur_iter + 1
+        inc_cur_iter = F.depend(inc_cur_iter, last_iter)
         F.assign(self.cur_iter, inc_cur_iter)
         return overflow
 
