@@ -464,10 +464,14 @@ def prim_attr_register(fn):
     Returns:
         function, original function.
     """
+    decorator_dict = {TensorAdd: "Add", GatherV2: "Gather"}
 
     def deco(self, *args, **kwargs):
         if isinstance(self, PrimitiveWithInfer):
-            PrimitiveWithInfer.__init__(self, self.__class__.__name__)
+            if self in decorator_dict.keys():
+                PrimitiveWithInfer.__init__(self, decorator_dict[self])
+            else:
+                PrimitiveWithInfer.__init__(self, self.__class__.__name__)
         elif isinstance(self, PrimitiveWithCheck):
             PrimitiveWithCheck.__init__(self, self.__class__.__name__)
         else:
