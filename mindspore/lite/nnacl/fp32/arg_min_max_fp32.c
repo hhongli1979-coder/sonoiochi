@@ -91,21 +91,6 @@ void ArgMinTopK1(const float *input, float *output, float *output_value, const A
   }
 }
 
-void GetCalcParameter(const int *shape, int dims_number, int axis, int *pre_axis_count, int *axis_count,
-                      int *after_axis_count) {
-  *pre_axis_count = 1;
-  for (int i = 0; i < axis; ++i) {
-    *pre_axis_count = (*pre_axis_count) * shape[i];
-  }
-
-  *axis_count = shape[axis];
-
-  *after_axis_count = 1;
-  for (int i = axis + 1; i < dims_number; ++i) {
-    *after_axis_count = (*after_axis_count) * shape[i];
-  }
-}
-
 void ArgMinMaxDim0(const float *input, float *output, float *output_value, const int *in_shape,
                    const ArgMinMaxParameter *param, COMPARE_FUNCTION compare_func) {
   for (int32_t i = 0; i < param->in_strides_[0]; ++i) {
@@ -221,7 +206,7 @@ void ArgMinMaxFp32(const float *input, float *output, float *output_value, const
     int pre_axis_count = 1;
     int axis_count = 1;
     int after_axis_count = 1;
-    GetCalcParameter(in_shape, param->dims_size_, param->axis_, &pre_axis_count, &axis_count, &after_axis_count);
+    ComputeAxisDims(in_shape, param->dims_size_, param->axis_, &pre_axis_count, &axis_count, &after_axis_count);
 
     if (param->get_max_) {
       ArgMaxTopK1(input, output, output_value, param, pre_axis_count, axis_count, after_axis_count);
