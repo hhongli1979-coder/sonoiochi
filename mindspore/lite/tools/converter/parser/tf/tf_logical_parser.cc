@@ -19,6 +19,7 @@
 #include <string>
 #include <vector>
 #include "tools/converter/parser/tf/tf_node_parser_registry.h"
+#include "tools/common/node_util.h"
 
 namespace mindspore {
 namespace lite {
@@ -36,37 +37,19 @@ STATUS TFLogicalParser::Parse(const tensorflow::NodeDef &tf_op,
     MS_LOG(ERROR) << "primitive is nullptr";
     return RET_NULL_PTR;
   }
+
+  int status = RET_ERROR;
   if (tf_op.op() == "LogicalAnd") {
-    auto attr = std::make_unique<schema::LogicalAndT>();
-    if (attr == nullptr) {
-      MS_LOG(ERROR) << "new op failed";
-      return RET_NULL_PTR;
-    }
-    primitive->value.type = schema::PrimitiveType_LogicalAnd;
-    primitive->value.value = attr.release();
-    *primitiveC = PrimitiveC::Create(primitive.release());
+    status = CreateOperator<schema::LogicalAndT>(primitive, schema::PrimitiveType_LogicalAnd);
   } else if (tf_op.op() == "LogicalOr") {
-    auto attr = std::make_unique<schema::LogicalOrT>();
-    if (attr == nullptr) {
-      MS_LOG(ERROR) << "new op failed";
-      return RET_NULL_PTR;
-    }
-    primitive->value.type = schema::PrimitiveType_LogicalOr;
-    primitive->value.value = attr.release();
-    *primitiveC = PrimitiveC::Create(primitive.release());
+    status = CreateOperator<schema::LogicalOrT>(primitive, schema::PrimitiveType_LogicalOr);
   } else if (tf_op.op() == "LogicalNot") {
-    auto attr = std::make_unique<schema::LogicalNotT>();
-    if (attr == nullptr) {
-      MS_LOG(ERROR) << "new op failed";
-      return RET_NULL_PTR;
-    }
-    primitive->value.type = schema::PrimitiveType_LogicalNot;
-    primitive->value.value = attr.release();
-    *primitiveC = PrimitiveC::Create(primitive.release());
-  } else {
-    MS_LOG(ERROR) << tf_op.op() << " is not supported.";
-    return RET_ERROR;
+    status = CreateOperator<schema::LogicalNotT>(primitive, schema::PrimitiveType_LogicalNot);
   }
+  if (status != RET_OK) {
+    return status;
+  }
+  *primitiveC = PrimitiveC::Create(primitive.release());
   if (*primitiveC == nullptr) {
     MS_LOG(ERROR) << "primitiveC is nullptr";
     return RET_ERROR;
@@ -79,8 +62,8 @@ STATUS TFLogicalParser::Parse(const tensorflow::NodeDef &tf_op,
 
   return RET_OK;
 }
-TFNodeRegistrar g_tfLogicalAndParser("LogicalAnd", new TFLogicalParser());
-TFNodeRegistrar g_tfLogicalOrParser("LogicalOr", new TFLogicalParser());
 TFNodeRegistrar g_tfLogicalNotParser("LogicalNot", new TFLogicalParser());
+TFNodeRegistrar g_tfLogicalOrParser("LogicalOr", new TFLogicalParser());
+TFNodeRegistrar g_tfLogicalAndParser("LogicalAnd", new TFLogicalParser());
 }  // namespace lite
 }  // namespace mindspore
