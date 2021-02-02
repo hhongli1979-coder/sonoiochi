@@ -1,6 +1,7 @@
 #export PYTHONPATH=mindspore_dir
 import dbg_services as d
-a = d.DbgServices("/home/")
+import numpy as np
+a = d.DbgServices("/home/jtzanaka/e2e_dumpfiles_reduced/dump_20210128")
 print("Debug Services Version is ", a.version)
 ret = a.initialize()
 print(ret)
@@ -18,6 +19,9 @@ ret = a.read_tensors([info1, info2])
 print(ret)
 
 #How to access members:
+
+#create a TensorData object and print its attributes
+
 print("info1 attributes: ")
 print("node name ", info1.node_name)
 print("slot ", info1.slot)
@@ -25,20 +29,33 @@ print("iteration ", info1.iteration)
 print("device_id ", info1.device_id)
 print("is parameter ", info1.is_parameter)
 
+print("info2 attributes: ")
+print("node name ", info2.node_name)
+print("slot ", info2.slot)
+print("iteration ", info2.iteration)
+print("device_id ", info2.device_id)
+print("is parameter ", info2.is_parameter)
+
+tensor = ret[0]
+print("TensorData_1 attributes: ")
+print(np.frombuffer(tensor.data_ptr, np.uint8))
+print("data size ", tensor.data_size)
+print("tensor dtype ", tensor.dtype)
+print("tensor shape ", tensor.shape)
+
+tensor = ret[1]
+print("TensorData_2 attributes: ")
+print(np.frombuffer(tensor.data_ptr, np.uint8))
+print("data size ", tensor.data_size)
+print("tensor dtype ", tensor.dtype)
+print("tensor shape ", tensor.shape)
+
 print("parameter1 attributes: ")
 print("name ", param1.name)
 print("disabled ", param1.disabled)
 print("value ", param1.value)
 print("hit ", param1.hit)
 print("actual value ", param1.actual_value)
-
-#create a TensorData object and print its attributes
-tensor = d.TensorData(b'\xba\xd0\xba\xd0', 4, 0, [2, 2])
-print("TensorData attributes: ")
-print("data ptr ", tensor.data_ptr)
-print("data size ", tensor.data_size)
-print("tensor dtype ", tensor.dtype)
-print("tensor shape ", tensor.shape)
 
 #create a WatchpointHit object and print its attributes
 watchpoint_hit = d.WatchpointHit("hit1", 1, 2, 3, [param1, param2], 0, 1)
