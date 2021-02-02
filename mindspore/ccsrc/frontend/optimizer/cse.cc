@@ -104,7 +104,7 @@ bool CSE::BuildOrderGroupAndDoReplace(const FuncGraphManagerPtr manager) const {
   return changed;
 }
 
-std::vector<std::vector<size_t>> GenerateLoadGroups(const std::vector<AnfNodePtr> &toposet) {
+std::vector<std::vector<size_t>> GenerateLoadGroups(const FuncGraphPtr &fg, const std::vector<AnfNodePtr> &toposet) {
   std::unordered_map<AnfNodePtr, size_t> load_groups_record;
   std::vector<std::vector<size_t>> load_groups;
   for (size_t i = 0; i < toposet.size(); i++) {
@@ -113,6 +113,10 @@ std::vector<std::vector<size_t>> GenerateLoadGroups(const std::vector<AnfNodePtr
       continue;
     }
     auto cnode = node->cast<CNodePtr>();
+    // Exclude free variable node.
+    if (cnode->func_graph() != fg) {
+      continue;
+    }
     auto load_param = cnode->input(1);
     // first time get same input1 of load.
     if (load_groups_record.find(load_param) == load_groups_record.end()) {
@@ -271,7 +275,7 @@ bool CSE::ReplaceAutoMonadNode(const FuncGraphManagerPtr &manager) const {
   auto changed = false;
   for (const FuncGraphPtr &fg : manager->func_graphs()) {
     std::vector<AnfNodePtr> toposet = TopoSort(fg->get_return());
-    std::vector<std::vector<size_t>> load_groups = GenerateLoadGroups(toposet);
+    std::vector<std::vector<size_t>> load_groups = GenerateLoadGroups(fg, toposet);
     // split group if there is no-load node between two load nodes.
     std::vector<std::vector<size_t>> need_merge_loads;
     for (auto &group : load_groups) {

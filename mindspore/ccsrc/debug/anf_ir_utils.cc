@@ -449,7 +449,8 @@ std::string AnfExporter::GetAnfNodeText(const FuncGraphPtr &func_graph, const An
     }
     oss << "%" << iter->second;
   } else if (node->isa<Parameter>()) {
-    oss << "%para" << GetParamIndex(func_graph, node, check_integrity_);
+    // Parameter maybe a free variable, so check it in its own funcgraph.
+    oss << "%para" << GetParamIndex(node->func_graph(), node, check_integrity_);
   } else if (IsValueNode<FuncGraph>(node)) {
     FuncGraphPtr fg = GetValueNode<FuncGraphPtr>(node);
     oss << fg->type_name() << "::fg_" << fg->debug_info()->get_id();

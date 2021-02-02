@@ -1507,3 +1507,32 @@ def test_multi_add_assign():
     outputs = [r2.asnumpy(), r1.asnumpy(), net.p.data.asnumpy()]
     expects = numpy_out(p, i0, i1, i2)
     np.testing.assert_array_equal(outputs, expects)
+
+
+# op_cast should be located in order_list after abstract_specialize.
+# Besides Ascend, it can work on CPU.
+def test_if_cast():
+    class Net(nn.Cell):
+        def __init__(self, cond1):
+            super().__init__()
+            self.cond1 = cond1
+            self.op_cast = P.Cast()
+            self.z = Parameter(Tensor(np.array([1.0], np.float32)), name='z')
+
+        def construct(self, beta1, beta2):
+            z_local = self.op_cast(self.z, ms.float16)
+            self.z = beta2
+            if self.cond1:
+                out = z_local + beta1
+            else:
+                out = z_local - beta1
+
+            return out
+
+    context.set_context(save_graphs=False)
+    net = Net(True)
+    beta1 = Tensor(np.array([2]).astype(np.float32))
+    beta2 = Tensor(np.array([10]).astype(np.float32))
+    r1 = net(beta1, beta2)
+    expect = Tensor(np.array([3]).astype(np.float32))
+    np.testing.assert_array_equal(r1.asnumpy(), expect.asnumpy())

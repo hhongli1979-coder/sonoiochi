@@ -133,15 +133,7 @@ AnfNodePtr FuncGraphSpecializer::ReplicateDisconnectedNode(const AnfNodePtr &nod
     auto inputs = c_node->inputs();
     std::vector<AnfNodePtr> new_inputs;
     (void)std::transform(inputs.begin(), inputs.end(), std::back_inserter(new_inputs),
-                         [this, c_new_node](const AnfNodePtr &inp) -> AnfNodePtr {
-                           auto new_inp = ReplicateDisconnectedNode(inp);
-                           if (inp->isa<CNode>()) {
-                             MS_LOG(DEBUG) << "Replace inp in order list: " << inp->DebugString()
-                                           << ", with: " << new_inp->DebugString();
-                             c_new_node->func_graph()->ReplaceInOrder(inp, new_inp);
-                           }
-                           return new_inp;
-                         });
+                         [this](const AnfNodePtr &inp) -> AnfNodePtr { return ReplicateDisconnectedNode(inp); });
     c_new_node->set_inputs(new_inputs);
   }
 
@@ -413,16 +405,21 @@ std::pair<AnfNodePtr, AnfNodePtr> FuncGraphSpecializer::BuildReplacedNode(const 
     MS_LOG(DEBUG) << "Origin conf: , node(" << new_conf->node()->DebugString() << ")";
     new_conf = conf_iter->second;
     MS_EXCEPTION_IF_NULL(new_conf);
-    MS_LOG(DEBUG) << "Replaced conf: , node(" << new_conf->node()->DebugString() << ")";
-    auto new_node = ReplicateDisconnectedNode(new_conf->node());
-    if (new_node && new_node->isa<CNode>()) {
-      // Maintain order list, replace old cnode with the replicated one,
-      // The old cnode was cloned from the original node in anfnode_config_map.
-      auto iter = repl_node_->find(conf_iter->first->node());
-      if (iter != repl_node_->end()) {
-        MS_LOG(DEBUG) << "Replace replicated in order list: " << iter->second->DebugString()
-                      << ", with: " << new_node->DebugString();
-        new_node->func_graph()->ReplaceInOrder(iter->second, new_node);
+    const auto &forward_node = new_conf->node();
+    MS_LOG(DEBUG) << "Replaced conf: , node(" << forward_node->DebugString() << ")";
+    const auto &replicated_forward_node = ReplicateDisconnectedNode(forward_node);
+    if (replicated_forward_node && replicated_forward_node->isa<CNode>()) {
+      // Maintain order list, replace replicated origin cnode with the replicated forward one
+      // in the replicated func_graph.
+      const auto &origin_node = conf_iter->first->node();
+      const auto &replicated_origin_node = GetReplicatedNode(origin_node);
+      if (replicated_origin_node != origin_node) {
+        MS_LOG(DEBUG) << "Replace replicated origin node in order list: " << replicated_origin_node->DebugString()
+                      << ", with replicated forwarded node: " << replicated_forward_node->DebugString();
+        replicated_forward_node->func_graph()->ReplaceInOrder(replicated_origin_node, replicated_forward_node);
+      } else {
+        MS_LOG(EXCEPTION) << "Origin node is not replicated in specialized func_graph, origin node: "
+                          << origin_node->DebugString();
       }
     }
     conf_iter = engine_->anfnode_config_map().find(new_conf);
