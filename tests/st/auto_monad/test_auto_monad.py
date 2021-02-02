@@ -1426,7 +1426,7 @@ class MixControlNet(Cell):
                 out = self.biasadd(out, self.bias)
                 if x % 2 == 0:
                     out = self.biasadd(out, self.bias)
-                    assign = self.assignadd(self.bias, self.value)
+                    self.assignadd(self.bias, self.value)
                     out = self.bn(out)
                 else:
                     out = self.conv(out)
