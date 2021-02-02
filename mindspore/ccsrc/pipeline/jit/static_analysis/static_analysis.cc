@@ -576,8 +576,8 @@ EvalResultPtr AnalysisEngine::ForwardConfig(const AnfNodeConfigPtr &orig_conf, c
       auto new_cnode = new_conf->node()->cast<CNodePtr>();
       MS_EXCEPTION_IF_NULL(new_cnode);
       if (old_cnode->func_graph() == new_cnode->func_graph()) {
-        MS_LOG(DEBUG) << "Try to remove from orfer list, node: " << new_cnode->ToString()
-                      << ", as old_node should be in order list, old_node: " << old_cnode->ToString();
+        MS_LOG(DEBUG) << "Try to remove forward node from order list, forward node: " << new_cnode->ToString()
+                      << ", as origin node should be in order list, origin_node: " << old_cnode->ToString();
         old_cnode->func_graph()->EraseUnusedNodeInOrder(new_cnode);
       } else {
         MS_LOG(EXCEPTION) << "Forward orig_node to different func_graph, old_node: " << old_cnode->DebugString()
