@@ -381,6 +381,8 @@ STATUS TransFilterFormat(schema::TensorT *tensor, schema::Format dstFormat) {
     case schema::Format::Format_CKHW:
       convert = Convert2CKHW(srcFormat);
       break;
+    default:
+      convert = -1;
   }
   if (convert == -1) {
       MS_LOG(ERROR) << "Unsupported transform from " << EnumNameFormat(srcFormat) << " to "
