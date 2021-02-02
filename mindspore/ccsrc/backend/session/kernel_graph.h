@@ -289,6 +289,13 @@ class KernelGraph : public FuncGraph {
   void UpdateNodeEdgeList(std::queue<AnfNodePtr> *seed_nodes);
   // add node depend edge by data edge or control depend
   void AddDependEdge(const AnfNodePtr &node, const AnfNodePtr &input, size_t depend_edge_num);
+  // Add depend edges between Load users and the UpdateState node for Load.
+  void AddDependEdgesForLoads(const std::vector<CNodePtr> &update_state_nodes);
+  void AddDependEdgesForLoad(const CNodePtr &update_state, const CNodePtr &load, std::set<AnfNodePtr> *processed_nodes);
+  void AddDependEdgesForTuple(const CNodePtr &update_state, const CNodePtr &make_tuple,
+                              std::set<AnfNodePtr> *processed_nodes);
+  void FindLoadUsers(const CNodePtr &load, const AnfNodePtr &exclude, std::set<AnfNodePtr> *load_users,
+                     std::set<AnfNodePtr> *processed_nodes);
   void UpdateNodeInputOutputEdges(const std::vector<AnfNodePtr> &real_prior_nodes,
                                   const std::vector<AnfNodePtr> &real_depend_nodes);
   // handle control depend

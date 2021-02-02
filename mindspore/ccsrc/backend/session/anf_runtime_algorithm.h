@@ -247,6 +247,8 @@ class AnfRuntimeAlgorithm {
   // Find control_depend real input nodes.
   static void GetAllFatherRealNode(const AnfNodePtr &anf_node, std::vector<AnfNodePtr> *result,
                                    std::set<AnfNodePtr> *visited);
+  // Check if target node is depend on source node.
+  static bool IsDependOn(const AnfNodePtr &target, const AnfNodePtr &source, const AnfNodePtr &skip);
 };
 }  // namespace session
 using AnfAlgo = session::AnfRuntimeAlgorithm;
