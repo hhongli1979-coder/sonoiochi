@@ -302,232 +302,89 @@ STATUS TransFilterFormat(schema::TensorT *tensor, schema::Format dstFormat) {
   auto srcFormat = tensor->format;
   auto dataType = tensor->dataType;
   STATUS status;
+  kTransFilterType convert = kTransFilterLast;
+
+  if (dstFormat == srcFormat) return RET_OK;
+
   switch (dstFormat) {
     case schema::Format::Format_KHWC: {
       switch (srcFormat) {
         case schema::Format::Format_KCHW:
-          if (dataType == kNumberTypeFloat32) {
-            status = TransFilterFormat<float>(tensor, kKCHW2KHWC);
-          } else if (dataType == kNumberTypeUInt8) {
-            status = TransFilterFormat<uint8_t>(tensor, kKCHW2KHWC);
-          } else if (dataType == kNumberTypeInt8) {
-            status = TransFilterFormat<int8_t>(tensor, kKCHW2KHWC);
-          } else {
-            MS_LOG(ERROR) << "Unsupported dataType: " << dataType;
-            return RET_ERROR;
-          }
+          convert = kKCHW2KHWC;
           break;
         case schema::Format::Format_CKHW:
-          if (dataType == kNumberTypeFloat32) {
-            status = TransFilterFormat<float>(tensor, kCKHW2KHWC);
-          } else if (dataType == kNumberTypeUInt8) {
-            status = TransFilterFormat<uint8_t>(tensor, kCKHW2KHWC);
-          } else if (dataType == kNumberTypeInt8) {
-            status = TransFilterFormat<int8_t>(tensor, kCKHW2KHWC);
-          } else {
-            MS_LOG(ERROR) << "Unsupported dataType: " << dataType;
-            return RET_ERROR;
-          }
+	  convert = kCKHW2KHWC;
           break;
         case schema::Format::Format_CHWK:
-          if (dataType == kNumberTypeFloat32) {
-            status = TransFilterFormat<float>(tensor, kCHWK2KHWC);
-          } else if (dataType == kNumberTypeUInt8) {
-            status = TransFilterFormat<uint8_t>(tensor, kCHWK2KHWC);
-          } else if (dataType == kNumberTypeInt8) {
-            status = TransFilterFormat<int8_t>(tensor, kCHWK2KHWC);
-          } else {
-            MS_LOG(ERROR) << "Unsupported dataType: " << dataType;
-            return RET_ERROR;
-          }
+	  convert = kCHWK2KHWC;
           break;
-        case schema::Format::Format_KHWC:
-          return RET_OK;
-        default:
-          MS_LOG(ERROR) << "Unsupported transform from " << EnumNameFormat(srcFormat) << " to "
-                        << EnumNameFormat(dstFormat);
-          return RET_ERROR;
       }
     } break;
     case schema::Format::Format_HWCK: {
       switch (srcFormat) {
         case schema::Format::Format_KCHW:
-          if (dataType == kNumberTypeFloat32) {
-            status = TransFilterFormat<float>(tensor, kKCHW2HWCK);
-          } else if (dataType == kNumberTypeUInt8) {
-            status = TransFilterFormat<uint8_t>(tensor, kKCHW2HWCK);
-          } else if (dataType == kNumberTypeInt8) {
-            status = TransFilterFormat<int8_t>(tensor, kKCHW2HWCK);
-          } else {
-            MS_LOG(ERROR) << "Unsupported dataType: " << dataType;
-            return RET_ERROR;
-          }
+          convert = kKCHW2HWCK;
           break;
         case schema::Format::Format_KHWC:
-          if (dataType == kNumberTypeFloat32) {
-            status = TransFilterFormat<float>(tensor, kKHWC2HWCK);
-          } else if (dataType == kNumberTypeUInt8) {
-            status = TransFilterFormat<uint8_t>(tensor, kKHWC2HWCK);
-          } else if (dataType == kNumberTypeInt8) {
-            status = TransFilterFormat<int8_t>(tensor, kKHWC2HWCK);
-          } else {
-            MS_LOG(ERROR) << "Unsupported dataType: " << dataType;
-            return RET_ERROR;
-          }
+          convert = kKHWC2HWCK;
           break;
         case schema::Format::Format_CKHW:
-          if (dataType == kNumberTypeFloat32) {
-            status = TransFilterFormat<float>(tensor, kCKHW2HWCK);
-          } else if (dataType == kNumberTypeUInt8) {
-            status = TransFilterFormat<uint8_t>(tensor, kCKHW2HWCK);
-          } else if (dataType == kNumberTypeInt8) {
-            status = TransFilterFormat<int8_t>(tensor, kCKHW2HWCK);
-          } else {
-            MS_LOG(ERROR) << "Unsupported dataType: " << dataType;
-            return RET_ERROR;
-          }
+          convert = kCKHW2HWCK;
           break;
         case schema::Format::Format_CHWK:
-          if (dataType == kNumberTypeFloat32) {
-            status = TransFilterFormat<float>(tensor, kCHWK2HWCK);
-          } else if (dataType == kNumberTypeUInt8) {
-            status = TransFilterFormat<uint8_t>(tensor, kCHWK2HWCK);
-          } else if (dataType == kNumberTypeInt8) {
-            status = TransFilterFormat<int8_t>(tensor, kCHWK2HWCK);
-          } else {
-            MS_LOG(ERROR) << "Unsupported dataType: " << dataType;
-            return RET_ERROR;
-          }
+          convert = kCHWK2HWCK;
           break;
-        case schema::Format::Format_HWCK:
-          return RET_OK;
-        default:
-          MS_LOG(ERROR) << "Unsupported transform from " << EnumNameFormat(srcFormat) << " to "
-                        << EnumNameFormat(dstFormat);
-          return RET_ERROR;
       }
     } break;
     case schema::Format::Format_KCHW: {
       switch (srcFormat) {
-        case schema::Format::Format_KCHW:
-          return RET_OK;
         case schema::Format::Format_HWCK:
-          if (dataType == kNumberTypeFloat32) {
-            status = TransFilterFormat<float>(tensor, kHWCK2KCHW);
-          } else if (dataType == kNumberTypeUInt8) {
-            status = TransFilterFormat<uint8_t>(tensor, kHWCK2KCHW);
-          } else if (dataType == kNumberTypeInt8) {
-            status = TransFilterFormat<int8_t>(tensor, kHWCK2KCHW);
-          } else {
-            MS_LOG(ERROR) << "Unsupported dataType: " << dataType;
-            return RET_ERROR;
-          }
+          convert = kHWCK2KCHW;
           break;
         case schema::Format::Format_HWKC:
-          if (dataType == kNumberTypeFloat32) {
-            status = TransFilterFormat<float>(tensor, kHWKC2KCHW);
-          } else if (dataType == kNumberTypeUInt8) {
-            status = TransFilterFormat<uint8_t>(tensor, kHWKC2KCHW);
-          } else if (dataType == kNumberTypeInt8) {
-            status = TransFilterFormat<int8_t>(tensor, kHWKC2KCHW);
-          } else {
-            MS_LOG(ERROR) << "Unsupported dataType: " << dataType;
-            return RET_ERROR;
-          }
+          convert = kHWKC2KCHW;
           break;
         case schema::Format::Format_KHWC:
-          if (dataType == kNumberTypeFloat32) {
-            status = TransFilterFormat<float>(tensor, kKHWC2KCHW);
-          } else if (dataType == kNumberTypeUInt8) {
-            status = TransFilterFormat<uint8_t>(tensor, kKHWC2KCHW);
-          } else if (dataType == kNumberTypeInt8) {
-            status = TransFilterFormat<int8_t>(tensor, kKHWC2KCHW);
-          } else {
-            MS_LOG(ERROR) << "Unsupported dataType: " << dataType;
-            return RET_ERROR;
-          }
+          convert = kKHWC2KCHW;
           break;
         case schema::Format::Format_CKHW:
-          if (dataType == kNumberTypeFloat32) {
-            status = TransFilterFormat<float>(tensor, kCKHW2KCHW);
-          } else if (dataType == kNumberTypeUInt8) {
-            status = TransFilterFormat<uint8_t>(tensor, kCKHW2KCHW);
-          } else if (dataType == kNumberTypeInt8) {
-            status = TransFilterFormat<int8_t>(tensor, kCKHW2KCHW);
-          } else {
-            MS_LOG(ERROR) << "Unsupported dataType: " << dataType;
-            return RET_ERROR;
-          }
+          convert = kCKHW2KCHW;
           break;
         case schema::Format::Format_CHWK:
-          if (dataType == kNumberTypeFloat32) {
-            status = TransFilterFormat<float>(tensor, kCHWK2KCHW);
-          } else if (dataType == kNumberTypeUInt8) {
-            status = TransFilterFormat<uint8_t>(tensor, kCHWK2KCHW);
-          } else if (dataType == kNumberTypeInt8) {
-            status = TransFilterFormat<int8_t>(tensor, kCHWK2KCHW);
-          } else {
-            MS_LOG(ERROR) << "Unsupported dataType: " << dataType;
-            return RET_ERROR;
-          }
+          convert = kCHWK2KCHW;
           break;
-        default:
-          MS_LOG(ERROR) << "Unsupported transform from " << EnumNameFormat(srcFormat) << " to "
-                        << EnumNameFormat(dstFormat);
-          return RET_ERROR;
       }
     } break;
     case schema::Format::Format_CKHW: {
       switch (srcFormat) {
         case schema::Format::Format_HWCK:
-          if (dataType == kNumberTypeFloat32) {
-            status = TransFilterFormat<float>(tensor, kHWCK2CKHW);
-          } else if (dataType == kNumberTypeUInt8) {
-            status = TransFilterFormat<uint8_t>(tensor, kHWCK2CKHW);
-          } else if (dataType == kNumberTypeInt8) {
-            status = TransFilterFormat<int8_t>(tensor, kHWCK2CKHW);
-          } else {
-            MS_LOG(ERROR) << "Unsupported dataType: " << dataType;
-            return RET_ERROR;
-          }
+          convert = kHWCK2CKHW;
           break;
         case schema::Format::Format_HWKC:
-          if (dataType == kNumberTypeFloat32) {
-            status = TransFilterFormat<float>(tensor, kHWKC2CKHW);
-          } else if (dataType == kNumberTypeUInt8) {
-            status = TransFilterFormat<uint8_t>(tensor, kHWKC2CKHW);
-          } else if (dataType == kNumberTypeInt8) {
-            status = TransFilterFormat<int8_t>(tensor, kHWKC2CKHW);
-          } else {
-            MS_LOG(ERROR) << "Unsupported dataType: " << dataType;
-            return RET_ERROR;
-          }
+          convert = kHWKC2CKHW;
           break;
         case schema::Format::Format_KCHW:
-          if (dataType == kNumberTypeFloat32) {
-            status = TransFilterFormat<float>(tensor, kKCHW2CKHW);
-          } else if (dataType == kNumberTypeUInt8) {
-            status = TransFilterFormat<uint8_t>(tensor, kKCHW2CKHW);
-          } else if (dataType == kNumberTypeInt8) {
-            status = TransFilterFormat<int8_t>(tensor, kKCHW2CKHW);
-          } else {
-            MS_LOG(ERROR) << "Unsupported dataType: " << dataType;
-            return RET_ERROR;
-          }
+          convert = kKCHW2CKHW;
           break;
-        case schema::Format::Format_CKHW:
-          return RET_OK;
-        default:
-          MS_LOG(ERROR) << "Unsupported transform from " << EnumNameFormat(srcFormat) << " to "
-                        << EnumNameFormat(dstFormat);
-          return RET_ERROR;
       }
     } break;
-    default:
+  }
+  if (convert == kTransFilterLast) {
       MS_LOG(ERROR) << "Unsupported transform from " << EnumNameFormat(srcFormat) << " to "
                     << EnumNameFormat(dstFormat);
       return RET_ERROR;
   }
+  if (dataType == kNumberTypeFloat32) {
+    status = TransFilterFormat<float>(tensor, convert);
+  } else if (dataType == kNumberTypeUInt8) {
+    status = TransFilterFormat<uint8_t>(tensor, convert);
+  } else if (dataType == kNumberTypeInt8) {
+    status = TransFilterFormat<int8_t>(tensor, convert);
+  } else {
+    MS_LOG(ERROR) << "Unsupported dataType: " << dataType;
+    return RET_ERROR;
+  }
+
   if (status != RET_OK) {
     MS_LOG(ERROR) << "TransFilterData failed: " << status;
     return status;
