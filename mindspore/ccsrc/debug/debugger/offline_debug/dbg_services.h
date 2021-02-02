@@ -21,6 +21,8 @@
 #include <memory>
 #include <tuple>
 #include <iostream>
+#include <variant>
+
 #include "debug/debug_services.h"
 
 typedef struct parameter {
@@ -92,7 +94,7 @@ class DbgServices {
 
   int32_t Initialize(std::string dump_folder_path);
 
-  int32_t AddWatchpoint(unsigned int id, std::map<std::string, std::vector<uint32_t>>, std::vector<std::tuple<std::string, bool>> check_node_list, std::vector<parameter_t> parameter_list);
+  int32_t AddWatchpoint(unsigned int id, unsigned int watch_condition, std::map<std::string, std::map<std::string, std::variant<bool, std::vector<uint32_t>>>> check_nodes, std::vector<parameter_t> parameter_list);
 
   int32_t RemoveWatchpoint(unsigned int id);
 
