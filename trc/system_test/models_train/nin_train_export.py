@@ -29,4 +29,4 @@ export(net, x, label, file_name="nin_train", file_format='MINDIR')
 
 
 saveInOut("../train_io/nin", x, label, n, net, epoch=epoch_num)
-createCalibOutputFile("../train_io/nin", x, n, "44", 2, batch, 10, 1, 1)  # output size = batch*num_of_classes
+createCalibOutputFile("../train_io/nin", x, n, "48", 2, batch, 10, 1, 1)  # output size = batch*num_of_classes
