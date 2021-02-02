@@ -1022,8 +1022,10 @@ void OnnxExporter::ExportCNode(const FuncGraphPtr &func_graph, const CNodePtr &n
   if (prim == nullptr) {
     MS_LOG(EXCEPTION) << "Need to support node op type " << op_value->value()->type_name();
   }
-
-  (*node_map_ptr)[node] = ExportPrimitive(func_graph, node_map_ptr, prim, op_inputs, graph_proto);
+  
+  if (prim->name() != "MakeTuple") {
+    (*node_map_ptr)[node] = ExportPrimitive(func_graph, node_map_ptr, prim, op_inputs, graph_proto);
+  }
 }
 
 size_t OnnxExporter::ExportPrimitive(const FuncGraphPtr & /*func_graph*/, std::map<AnfNodePtr, size_t> *node_map_ptr,
