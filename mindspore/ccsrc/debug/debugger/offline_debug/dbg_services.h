@@ -22,8 +22,12 @@
 #include <tuple>
 #include <iostream>
 #include <variant>
+#include "pybind11/pybind11.h"
+#include "pybind11/stl.h"
+#include "pybind11/stl_bind.h"
 
 #include "debug/debug_services.h"
+namespace py = pybind11;
 
 typedef struct parameter {
   parameter(std::string name, bool disabled, double value, bool hit, double actual_value) : name(name), disabled(disabled), value(value), hit(hit), actual_value(actual_value) { }
@@ -72,12 +76,12 @@ typedef struct tensor_info {
 } tensor_info_t;
 
 typedef struct tensor_data {
-  tensor_data(char *data_ptr, uint64_t data_size, int dtype, std::vector<int64_t> shape) : data_ptr(data_ptr), data_size(data_size), dtype(dtype), shape(shape) {}
-  const char *get_data_ptr() const { return data_ptr; }
+  tensor_data(py::bytes data_ptr, uint64_t data_size, int dtype, std::vector<int64_t> shape) : data_ptr(data_ptr), data_size(data_size), dtype(dtype), shape(shape) {}
+  const py::bytes get_data_ptr() const { return data_ptr; }
   const uint64_t get_data_size() const { return data_size; }
   const int get_dtype() const { return dtype; }
   const std::vector<int64_t> &get_shape() const { return shape; }
-  char *data_ptr;
+  py::bytes data_ptr;
   uint64_t data_size;
   int dtype;
   std::vector<int64_t> shape;

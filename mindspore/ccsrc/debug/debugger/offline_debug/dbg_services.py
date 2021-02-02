@@ -111,7 +111,7 @@ class TensorInfo():
         return self.instance.get_is_parameter()
 
 class TensorData():
-    @check_tensor_data_init
+    #@check_tensor_data_init
     def __init__(self, data_ptr, data_size, dtype, shape):
         self.instance = cds.tensor_data(data_ptr, data_size, dtype, shape)
 
