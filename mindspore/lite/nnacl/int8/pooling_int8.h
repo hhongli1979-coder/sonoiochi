@@ -21,7 +21,7 @@
 #include <arm_neon.h>
 #endif
 #include "nnacl/op_base.h"
-#include "nnacl/fp32/pooling_fp32.h"
+#include "nnacl/pooling_parameter.h"
 
 #ifdef __cplusplus
 extern "C" {
