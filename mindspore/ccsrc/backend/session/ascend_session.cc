@@ -485,14 +485,17 @@ std::vector<uint32_t> GetAllReduceSplitIndex() {
   return split_indices;
 }
 
-GraphId AscendSession::CompileGraphImpl(const AnfNodePtrList &lst, const AnfNodePtrList &outputs) {
-  MS_LOG(INFO) << "Start";
-  // construct graph, if successfully, graph_sum_ + 1
-  auto graph = ConstructKernelGraph(lst, outputs);
-  auto graph_id = graph->graph_id();
-
+void AscendSession::InitAllBucket(const KernelGraphPtr &graph) {
+  MS_EXCEPTION_IF_NULL(graph);
   // Create bucket for every split allreduce ops
   auto split_indexs = GetAllReduceSplitIndex();
+  auto &execution_orders = graph->execution_order();
+  if (std::any_of(execution_orders.begin(), execution_orders.end(),
+                  [](const AnfNodePtr &node) { return node->scope()->name().rfind("Gradient", 0) == 0; })) {
+    graph->set_is_bprop(true);
+  } else {
+    return;
+  }
 
   uint32_t old_size = 0;
   uint32_t bucket_id = 0;
@@ -505,15 +508,24 @@ GraphId AscendSession::CompileGraphImpl(const AnfNodePtrList &lst, const AnfNode
     MS_LOG(INFO) << "new bucket, bucket id:" << bucket_id << " bucket size:" << bucket_size;
     ++bucket_id;
   }
-  auto bucket_ret = bucket_map_.try_emplace(graph_id, bucket_list);
+  auto bucket_ret = bucket_map_.try_emplace(graph->graph_id(), bucket_list);
   if (!bucket_ret.second) {
-    MS_LOG(EXCEPTION) << "Duplicate bucket_map_ graph key:" << graph_id;
+    MS_LOG(EXCEPTION) << "Duplicate bucket_map_ graph key:" << graph->graph_id();
   }
   // set all free bucket index to 0
-  auto free_bucket_ret = free_bucket_id_map_.try_emplace(graph_id, 0);
+  auto free_bucket_ret = free_bucket_id_map_.try_emplace(graph->graph_id(), 0);
   if (!free_bucket_ret.second) {
-    MS_LOG(EXCEPTION) << "Duplicate free_bucket_id_map_ graph key:" << graph_id;
+    MS_LOG(EXCEPTION) << "Duplicate free_bucket_id_map_ graph key:" << graph->graph_id();
   }
+}
+
+GraphId AscendSession::CompileGraphImpl(const AnfNodePtrList &lst, const AnfNodePtrList &outputs) {
+  MS_LOG(INFO) << "Start";
+  // construct graph, if successfully, graph_sum_ + 1
+  auto graph = ConstructKernelGraph(lst, outputs);
+  auto graph_id = graph->graph_id();
+
+  InitAllBucket(graph);
 
   MS_LOG(INFO) << "Compile graph " << graph_id << " success";
   return graph_id;
@@ -956,7 +968,7 @@ void AscendSession::AddGradAddrToBucket(const GraphId &graph_id, const CNodePtr 
   }
 }
 
-void AscendSession::InitAllBucket(const GraphId &graph_id) {
+void AscendSession::ClearAllBucket(const GraphId &graph_id) {
   auto iter = bucket_map_.find(graph_id);
   if (iter != bucket_map_.end()) {
     auto bucket_list = iter->second;
@@ -966,11 +978,12 @@ void AscendSession::InitAllBucket(const GraphId &graph_id) {
     }
   }
   auto free_iter = free_bucket_id_map_.find(graph_id);
-  free_iter->second = 0;
+  if (free_iter != free_bucket_id_map_.end()) {
+    free_iter->second = 0;
+  }
 }
 
-void AscendSession::RecordEvent(const CNodePtr &node,
-                                const std::shared_ptr<AscendBucket> &bucket) {
+void AscendSession::RecordEvent(const CNodePtr &node, const std::shared_ptr<AscendBucket> &bucket) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(bucket);
   auto &event_manager = device::TensorEventManager::GetInstance();
@@ -1006,7 +1019,9 @@ void AscendSession::RunOpsInGraphImpl(const GraphId &graph_id, const std::vector
   GetRefCount(kernel_graph.get(), &cnode_ref);
 
   // Clear bucket resources every step
-  InitAllBucket(graph_id);
+  if (kernel_graph->is_bprop()) {
+    ClearAllBucket(graph_id);
+  }
 
   std::map<KernelWithIndex, tensor::TensorPtr> op_output_map;
   for (const auto &kernel : kernel_graph->execution_order()) {
@@ -1029,7 +1044,9 @@ void AscendSession::RunOpsInGraphImpl(const GraphId &graph_id, const std::vector
     HandleOpInputs(input_tensor_info.input_kernel, &cnode_ref, &op_output_map);
     HandleOpOutputs(kernel, op_outputs, output_indexes, cnode_ref, &op_output_map, outputs, &new_output_tensors);
     // Save grad node to Bucket
-    AddGradAddrToBucket(graph_id, kernel, new_output_tensors);
+    if (kernel_graph->is_bprop()) {
+      AddGradAddrToBucket(graph_id, kernel, new_output_tensors);
+    }
   }
   MS_LOG(INFO) << "Finish!";
 }

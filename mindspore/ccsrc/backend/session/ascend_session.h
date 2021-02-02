@@ -124,7 +124,8 @@ class AscendSession : public SessionBasic {
   void AssignStaticMemory(const NotNull<KernelGraphPtr> graph, NotNull<std::set<KernelGraphPtr> *> memo) const;
   void UpdateRefOutputMap(const NotNull<KernelGraphPtr> graph, NotNull<std::set<KernelGraphPtr> *> memo) const;
   void AddGradAddrToBucket(const GraphId &graph_id, const CNodePtr &node, const std::vector<tensor::TensorPtr> &grad_tensor);
-  void InitAllBucket(const GraphId &graph_id);
+  void ClearAllBucket(const GraphId &graph_id);
+  void InitAllBucket(const KernelGraphPtr &graph);
   void RecordEvent(const CNodePtr &node, const std::shared_ptr<AscendBucket> &bucket);
 
   // std::map<std::pair<uint32_t, uint32_t>, std::shared_ptr<device::ascend::AscendBucket>> bucket_map_;
