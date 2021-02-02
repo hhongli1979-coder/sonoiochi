@@ -116,7 +116,8 @@ bool HasRefInput(const CNodePtr &cnode) {
 // Return true if we don't need Load for the given primitive.
 // i.e. keep Ref as Ref for some primitives.
 bool IsKeepRef(const PrimitivePtr &prim) {
-  return (GetSideEffectPropagate(prim) != 0) || IsPrimitiveEquals(prim, prim::kPrimRefToEmbed);
+  return (GetSideEffectPropagate(prim) != 0) || IsPrimitiveEquals(prim, prim::kPrimRefToEmbed) ||
+         IsPrimitiveEquals(prim, prim::kPrimPull);
 }
 
 // Gets primitive if the node is a primitive value node.
