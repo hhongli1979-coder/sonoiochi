@@ -37,8 +37,8 @@
 
   }
 
-  int32_t DbgServices::AddWatchpoint(unsigned int id, std::map<std::string, std::vector<uint32_t>> watch_condition, std::vector<std::tuple<std::string, bool>> check_node_list, std::vector<parameter_t> parameter_list) {
-    for (auto node : check_node_list) {
+  int32_t DbgServices::AddWatchpoint(unsigned int id, unsigned int watch_condition, std::map<std::string, std::map<std::string, std::variant<bool, std::vector<uint32_t>>>> check_nodes, std::vector<parameter_t> parameter_list) {
+/*    for (auto node : check_nodes) {
       for (auto parameter : parameter_list) {
         for (const auto [node_name, device_ids] : watch_condition) {
           for (const auto id : device_ids) {
@@ -47,7 +47,7 @@
 	}
       }
     }
-
+*/
     //debug_services->AddWatchpoint(id, watch_condition, 0, check_node_list, parameter_list);
 
     return 0;
