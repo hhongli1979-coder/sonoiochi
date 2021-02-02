@@ -31,7 +31,10 @@ void AvgPoolingGrad(const float *input_ptr, float *output_ptr, int count, Poolin
   int output_w = pooling_param->output_w_;
   int output_h = pooling_param->output_h_;
 
-  const float kk = (float)(win_h * win_w);
+  const float kk = 1.0f/(float)(win_h * win_w);
+#if ENABLE_ARM
+  const float32x4_t factor = vdupq_n_f32(kk);
+#endif
   for (int ib = 0; ib < count; ib++) {
     float *out = &output_ptr[(ib * in_h * in_w * channel)];
     const float *inPtr = &input_ptr[(ib * output_h * output_w * channel)];
@@ -44,9 +47,37 @@ void AvgPoolingGrad(const float *input_ptr, float *output_ptr, int count, Poolin
         int over_w = pad_w - yw * stride_w;
         int kw_s = MSMAX(0, over_w);
         int kw_e = MSMIN(win_w, in_w + over_w);
-        for (int ic = 0; ic < channel; ic++) {
+        int ic = 0;
+        for (; ic < channel-4; ic += 4) {
           int idx = (yw + yh * output_w) * channel + ic;
-          float delta = inPtr[idx] / kk;
+#ifdef ENABLE_ARM
+          float32x4_t in = vld1q_f32(inPtr + idx);
+          float32x4_t delta = vmulq_f32(in, factor);
+#else
+          float delta[4] = {inPtr[idx], inPtr[idx + 1], inPtr[idx + 2], inPtr[idx + 3]};
+          for (int i = 0; i < 4; i++) delta[i] *= kk;
+#endif
+          for (int kh = kh_s; kh < kh_e; kh++) {
+            int xh = yh * stride_h + kh - pad_h;
+            for (int kw = kw_s; kw < kw_e; kw++) {
+              int xw = yw * stride_w + kw - pad_w;
+ #ifdef ENABLE_ARM
+              float *out_vec = out + (xw + in_w * xh) * channel + ic;
+              float32x4_t outr = vld1q_f32(out + (xw + in_w * xh) * channel + ic);
+              float32x4_t outs = vaddq_s32(outr, delta);
+              vst1q_f32(out_vec, outs);
+#else
+
+              for (int i = 0; i < 4; i++) {  
+                out[(xw + in_w * xh) * channel + ic+i] += ((float *)&delta)[i];
+              }
+#endif
+          }
+        }
+        }
+        for (; ic < channel; ic++) {
+          int idx = (yw + yh * output_w) * channel + ic;
+          float delta = inPtr[idx] * kk;
           for (int kh = kh_s; kh < kh_e; kh++) {
             int xh = yh * stride_h + kh - pad_h;
             for (int kw = kw_s; kw < kw_e; kw++) {
