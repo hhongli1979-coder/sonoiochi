@@ -4,6 +4,8 @@ git remote add upstream https://gitee.com/mindspore/mindspore.git
 #create/reuse tod_m branch (based on tod)
 git branch tod_m
 git checkout tod_m
+# run mini_ci
+trc/ci.sh
 git branch -D export
 git pull upstream master
 #fix and test
@@ -20,7 +22,9 @@ git checkout -b export upstream/master
 git apply --binary export.diff
 git add mindspore/lite/src mindspore/lite/test mindspore/lite/include mindspore/lite/nnacl mindspore/lite/tools mindspore/lite/examples
 # audit what added or removed
-git diff --compact-summary upstream/master | grep "new\|gone"
+#git ls-files -o -x '**/*\.bin' -x '**/build/**' -x '**/*\.o' -x '**/*.txt' -x 'trc/**' | grep '**/*\.c$\|**/*\.cc$\|**/*\.h$|**/*\.sh$'
+# add the files
+git add $(cat tod_m.add)
 git commit -a 
 git push --force origin export
 

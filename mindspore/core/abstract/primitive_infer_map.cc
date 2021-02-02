@@ -26,7 +26,6 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
   static PrimitiveEvalImplMap prim_eval_implement_map = {
     // Statements
     {prim::kPrimReturn, {InferImplReturn, true}},
-    {prim::kPrimDot, {InferImplDot, true}},
     {prim::kPrimSwitch, {InferImplSwitch, true}},
     {prim::kPrimSwitchLayer, {InferImplSwitchLayer, true}},
     {prim::kPrimIs_, {InferImplIs_, true}},
@@ -38,7 +37,7 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimMaximumGrad, {InferImplMinOrMaxGrad, true}},
     {prim::kPrimMinimumGrad, {InferImplMinOrMaxGrad, true}},
     {prim::kPrimMul, {InferImplMul, true}},
-    {prim::kPrimTensorAdd, {InferImplTensorAdd, true}},
+    {prim::kPrimAdd, {InferImplAdd, true}},
     {prim::kPrimSquare, {InferImplSquare, true}},
     {prim::kPrimSqrt, {InferImplSqrt, true}},
     {prim::kPrimSqrtGrad, {InferImplSqrtGrad, true}},

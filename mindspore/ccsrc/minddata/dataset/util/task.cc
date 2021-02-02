@@ -44,8 +44,8 @@ void Task::operator()() {
 
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID) && !defined(__APPLE__)
   native_handle_ = pthread_self();
+  thread_id_ = syscall(SYS_gettid);
 #endif
-
   try {
     // Previously there is a timing hole where the thread is spawn but hit error immediately before we can set
     // the TaskGroup pointer and register. We move the registration logic to here (after we spawn) so we can
@@ -57,8 +57,8 @@ void Task::operator()() {
       rc_ = fnc_obj_();
     }
     // Some error codes are ignored, e.g. interrupt. Others we just shutdown the group.
-    if (rc_.IsError() && !rc_.IsInterrupted()) {
-      if (rc_.get_code() == StatusCode::kNetWorkError) {
+    if (rc_.IsError() && rc_ != StatusCode::kMDInterrupted) {
+      if (rc_.StatusCode() == StatusCode::kMDNetWorkError) {
         MS_LOG(WARNING) << rc_;
       } else {
         MS_LOG(ERROR) << rc_;
@@ -66,11 +66,11 @@ void Task::operator()() {
       ShutdownGroup();
     }
   } catch (const std::bad_alloc &e) {
-    rc_ = Status(StatusCode::kOutOfMemory, __LINE__, __FILE__, e.what());
+    rc_ = Status(StatusCode::kMDOutOfMemory, __LINE__, __FILE__, e.what());
     MS_LOG(ERROR) << rc_;
     ShutdownGroup();
   } catch (const std::exception &e) {
-    rc_ = Status(StatusCode::kUnexpectedError, __LINE__, __FILE__, e.what());
+    rc_ = Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__, e.what());
     MS_LOG(ERROR) << rc_;
     ShutdownGroup();
   }
@@ -105,8 +105,9 @@ Status Task::GetTaskErrorIfAny() const {
   }
 }
 
-Task::Task(const std::string &myName, const std::function<Status()> &f)
+Task::Task(const std::string &myName, const std::function<Status()> &f, int32_t operator_id)
     : my_name_(myName),
+      operator_id_(operator_id),
       rc_(),
       fnc_obj_(f),
       task_group_(nullptr),
@@ -127,7 +128,7 @@ Status Task::Run() {
       running_ = true;
       caught_severe_exception_ = false;
     } catch (const std::exception &e) {
-      rc = Status(StatusCode::kUnexpectedError, __LINE__, __FILE__, e.what());
+      rc = Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__, e.what());
     }
   }
   return rc;
@@ -199,7 +200,7 @@ void Task::set_task_group(TaskGroup *vg) { task_group_ = vg; }
 
 Task::~Task() { task_group_ = nullptr; }
 Status Task::OverrideInterruptRc(const Status &rc) {
-  if (rc.IsInterrupted() && this_thread::is_master_thread()) {
+  if (rc == StatusCode::kMDInterrupted && this_thread::is_master_thread()) {
     // If we are interrupted, override the return value if this is the master thread.
     // Master thread is being interrupted mostly because of some thread is reporting error.
     return TaskManager::GetMasterThreadRc();

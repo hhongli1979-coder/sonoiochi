@@ -272,7 +272,8 @@ union PrimitiveType {
     Size,
     RandomStandardNormal,
     CropAndResize,
-    StridedSliceGrad,
+    Erf,
+    StridedSliceGrad
 }
 
 enum QuantType: int {
