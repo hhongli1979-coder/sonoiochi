@@ -72,17 +72,27 @@ class DbgServices():
     def read_tensors(self, info):
         print("in Python ReadTensors info ", info)
         info_list_inst = []
+        print("in Python ReadTensors info ", 1)
         for elem in info:
+            print("in Python ReadTensors info ", info)
             info_list_inst.append(elem.instance)
+        print("in Python ReadTensors info ", 2)
         tensor_data_list = self.dbg_instance.ReadTensors(info_list_inst)
+        print("in Python ReadTensors info ", 3)
         tensor_data_list_ret = []
+        print("in Python ReadTensors info ", 4)
         for elem in tensor_data_list:
             if elem.get_data_size() == 0:
+                print("in Python ReadTensors info ", 5)
                 tensor_data = TensorData("", elem.get_data_size(), elem.get_dtype(), elem.get_shape())
+                print("in Python ReadTensors info ", 6)
                 continue
             else:
+                print("in Python ReadTensors info ", 7)
                 tensor_data = TensorData(elem.get_data_ptr(), elem.get_data_size(), elem.get_dtype(), elem.get_shape())
+                print("in Python ReadTensors info ", 8)
             tensor_data_list_ret.append(tensor_data)
+            print("in Python ReadTensors info ", 9)
         return tensor_data_list_ret
 
 class TensorInfo():

@@ -111,13 +111,16 @@
     std::transform(info.begin(), info.end(), std::back_inserter(device_id), GetTensorDeviceId);
     std::transform(info.begin(), info.end(), std::back_inserter(iteration), GetTensorIteration);
 
+    std::cout << "cpp before" << std::endl;
     debug_services->ReadDumpedTensor(name, backend_name, slot, device_id, iteration, &result_list);
+    std::cout << "cpp after" << std::endl;
 
     for (auto result : result_list) {
       tensor_data_t tensor_data_item(result->GetDataPtr(), result->GetByteSize(),
                                      result->GetType(), result->GetShape());
       tensors_read.push_back(tensor_data_item);
     }
+    std::cout << "cpp end" << std::endl;
     return tensors_read;
   }
   
