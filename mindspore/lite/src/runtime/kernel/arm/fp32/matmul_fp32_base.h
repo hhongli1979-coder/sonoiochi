@@ -62,16 +62,17 @@ class MatmulFp32BaseCPUKernel : public LiteKernel {
   MatMulParameter *params_ = nullptr;
   float *a_pack_ptr_ = nullptr;
   float *b_pack_ptr_ = nullptr;
-  float *c_ptr_ = nullptr;
-  float *bias_ptr_ = nullptr;
-  float *batch_a_ptr_ = nullptr;
-  float *batch_b_ptr_ = nullptr;
-  float *batch_c_ptr_ = nullptr;
+
+ private:
   int col_tile_ = 0;
   int row_tile_ = 0;
   int thread_stride_ = 0;
   int thread_count_ = 0;
   bool vec_matmul_ = false;
+  float *bias_ptr_ = nullptr;
+  float *batch_a_ptr_ = nullptr;
+  float *batch_b_ptr_ = nullptr;
+  float *batch_c_ptr_ = nullptr;
 };
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_MATMUL_FP32_BASE_H_
