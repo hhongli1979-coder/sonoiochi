@@ -151,16 +151,25 @@ def _expand_data_dims(data, tuple_index, op_name):
 
 def tensor_index_by_slice(data, slice_index):
     """Tensor getitem by a single slice"""
-    shape = F.shape(data)
-    if not shape:
+    data_shape = F.shape(data)
+    data_rank = len(data_shape)
+    min_data_rank, max_data_rank = 0, 8
+    const_utils.judge_data_rank(data_rank, min_data_rank, max_data_rank)
+
+    if not data_shape:
         const_utils.raise_index_error("When tensor is indexed by a slice, the dimension of the tensor"
                                       "cannot be 0.")
-    begin_strides, end_strides, step_strides = const_utils.get_stride_info_from_slice(shape, slice_index)
+    begin_strides, end_strides, step_strides = const_utils.get_stride_info_from_slice(data_shape, slice_index)
     return F.strided_slice(data, begin_strides, end_strides, step_strides)
 
 
 def tensor_index_by_number(data, number):
     """Tensor getitem by a Number which may be integer/float/bool value"""
+    data_shape = F.shape(data)
+    data_rank = len(data_shape)
+    min_data_rank, max_data_rank = 0, 8
+    const_utils.judge_data_rank(data_rank, min_data_rank, max_data_rank)
+
     number_type = const_utils.check_number_index_type(number)
     if number_type == const_utils.BOOL_:
         return _tensor_index_by_bool(data, number)
@@ -171,6 +180,9 @@ def tensor_index_by_number(data, number):
 
 def _tensor_index_by_bool(data, bool_value):
     """Tensor getitem by a single bool value"""
+    if data_rank == 8:
+        const_utils.raise_index_error("When tensor is indexed by a bool, the dimension of the tensor"
+                                      "cannot be more than 7.")
     if bool_value:
         return F.expand_dims(data, 0)
     return const_utils.make_tensor([], data.dtype, (0,) + F.shape(data))
@@ -191,6 +203,11 @@ def _tensor_index_by_integer(data, number):
 
 def tensor_index_by_tensor(data, tensor_index):
     """Tensor getitem by a single tensor"""
+    data_shape = F.shape(data)
+    data_rank = len(data_shape)
+    min_data_rank, max_data_rank = 0, 8
+    const_utils.judge_data_rank(data_rank, min_data_rank, max_data_rank)
+
     index_type = F.dtype(tensor_index)
     const_utils.check_index_type_valid(index_type, mstype.int_type, const_utils.TENSOR_GETITEM)
     tensor_index = F.cast(tensor_index, mstype.int64)
@@ -200,6 +217,10 @@ def tensor_index_by_tensor(data, tensor_index):
 def tensor_index_by_list(data, list_index):
     """Tensor getitem by list of int and bool"""
     data_shape = F.shape(data)
+    data_rank = len(data_shape)
+    min_data_rank, max_data_rank = 0, 8
+    const_utils.judge_data_rank(data_rank, min_data_rank, max_data_rank)
+
     indexes_types = hyper_map(F.typeof, list_index)
     if const_utils.judge_indexes_types(indexes_types, mstype.int_type + (mstype.bool_,)):
         sub_tuple_index = const_utils.transform_sequence_index(list_index, data_shape[0], const_utils.TENSOR_GETITEM)
