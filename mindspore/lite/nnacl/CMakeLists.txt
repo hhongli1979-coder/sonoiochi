@@ -23,6 +23,7 @@ file(GLOB KERNEL_SRC
 )
 
 if(SUPPORT_TRAIN)
+    file(GLOB TRAIN_SRC ${NNACL_DIR}/fp16_grad/*.c)
     file(GLOB TRAIN_SRC ${NNACL_DIR}/fp32_grad/*.c)
 endif()
 
