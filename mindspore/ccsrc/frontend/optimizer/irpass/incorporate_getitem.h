@@ -50,21 +50,17 @@ class GetitemTransform {
     if (cache.find(idx) == cache.end()) {
       std::ostringstream ss("tp", std::ostringstream::app);
       ss << idx;
-
-      auto new_fg = TransformableClone(fg, std::make_shared<TraceTransform>(ss.str()));
-      auto output = new_fg->output();
-      if (IsPrimitiveCNode(output, prim::kPrimMakeTuple)) {
-        auto cnode = output->cast<CNodePtr>();
-        auto ids = LongToSize(idx + 1);
-        // Inputs should be [make_tuple, item1, item2, ...], so have to offset idx in tuple_getitem by 1.
-        if (ids >= cnode->size()) {
-          MS_LOG(EXCEPTION) << "index " << ids << " is out of inputs length " << cnode->size();
-        }
-        new_fg->set_output(cnode->input(ids));
-      } else {
-        new_fg->set_output(new_fg->NewCNode({NewValueNode(prim::kPrimTupleGetItem), output, NewValueNode(idx)}));
+      auto new_fg = std::make_shared<FuncGraph>();
+      for (auto parameter : fg->parameters()) {
+        auto new_parameter = new_fg->add_parameter();
+        new_parameter->set_abstract(parameter->abstract());
       }
-
+      // add call node
+      std::vector<AnfNodePtr> call_node_inputs = new_fg->parameters();
+      call_node_inputs.insert(call_node_inputs.begin(), NewValueNode(fg));
+      auto call_node = new_fg->NewCNode(call_node_inputs);
+      auto tuple_getitem = new_fg->NewCNode({NewValueNode(prim::kPrimTupleGetItem), call_node, NewValueNode(idx)});
+      new_fg->set_output(tuple_getitem);
       cache[idx] = new_fg;
     }
     return cache[idx];
@@ -129,6 +125,7 @@ class IncorporateGetitem : public AnfVisitor {
   ~IncorporateGetitem() override = default;
 
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
+    return nullptr;
     Reset();
     AnfVisitor::Match(prim::kPrimTupleGetItem, {IsCNode, IsValueNode<Int64Imm>})(node);
     if (node->func_graph() == nullptr || idx_ == -1 || fg_ == nullptr || fg_->has_flag(FUNC_GRAPH_FLAG_DEFER_INLINE)) {
@@ -429,6 +426,7 @@ class IncorporateGetitemSwitch : public AnfVisitor {
 
  private:
   bool MultipleUseOfSwitch(const AnfNodePtr &switch_call, const FuncGraphPtr &fg) const {
+    return false;
     auto switch_call_cnode = switch_call->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(switch_call_cnode);
     auto manager = fg->manager();

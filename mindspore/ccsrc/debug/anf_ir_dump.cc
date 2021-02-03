@@ -226,6 +226,8 @@ void DumpOperator(const AnfNodePtr &op, const std::shared_ptr<SubGraphIRInfo> &g
     }
   } else if (op->isa<ValueNode>()) {
     gsub->buffer << GetValueNode(op)->ToString();
+  } else if (op->isa<Parameter>()) {
+    gsub->buffer << "%para_" << op->ToString();
   } else {
     gsub->buffer << op->ToString();
   }
