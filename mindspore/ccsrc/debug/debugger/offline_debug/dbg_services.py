@@ -47,7 +47,7 @@ class DbgServices():
         return self.dbg_instance.Initialize(self.dump_file_path)
 
     @check_initialize_done
-    #@check_add_watchpoint
+    @check_add_watchpoint
     def add_watchpoint(self, id, watch_condition, check_node_list, parameter_list):
         print("in Python AddWatchpoint")
         parameter_list_inst = []
@@ -121,7 +121,7 @@ class TensorInfo():
         return self.instance.get_is_parameter()
 
 class TensorData():
-    #@check_tensor_data_init
+    @check_tensor_data_init
     def __init__(self, data_ptr, data_size, dtype, shape):
         self.instance = cds.tensor_data(data_ptr, data_size, dtype, shape)
 
