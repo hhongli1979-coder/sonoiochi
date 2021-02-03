@@ -604,7 +604,7 @@ class OneInputBprop(Cell):
         return self.op(x)
 
     def bprop(self, x, out, dout):
-        return 5 * x
+        return (5 * x,)
 
 
 class HighGrad(Cell):
