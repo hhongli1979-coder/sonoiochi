@@ -111,11 +111,15 @@ class GPTTrainOneStepWithLossScaleCell(nn.Cell):
     @C.add_flags(has_effect=True)
     def construct(self,
                   input_ids,
+                  input_position=None,
+                  attention_mask=None,
                   past=None,
                   sens=None):
         """Defines the computation performed."""
         weights = self.weights
         loss = self.network(input_ids,
+                            input_position,
+                            attention_mask,
                             past)
 
         if sens is None:
@@ -126,6 +130,8 @@ class GPTTrainOneStepWithLossScaleCell(nn.Cell):
         init = self.alloc_status()
         self.clear_before_grad(init)
         grads = self.grad(self.network, weights)(input_ids,
+                                                 input_position,
+                                                 attention_mask,
                                                  past,
                                                  self.cast(scaling_sens,
                                                            mstype.float32))
