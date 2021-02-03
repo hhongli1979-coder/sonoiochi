@@ -53,7 +53,7 @@ def filter_boxes(boxes):
         heights[index] = abs(box[3] - box[1])
         scores[index] = abs(box[4])
         index += 1
-    return np.where((widths / heights > config.min_ratio) & (scores > config.line_min_score) &
+    return np.where((widths / heights > config.min_ratio) & (scores > config.line_min_score) &\
         (widths > (config.text_proposals_width * config.min_num_proposals)))[0]
 
 def detect(text_proposals, scores, size):

@@ -14,7 +14,6 @@
 # ============================================================================
 
 """train CTPN and get checkpoint files."""
-import numpy as np
 import os
 import time
 import argparse
@@ -22,16 +21,16 @@ import ast
 import mindspore.common.dtype as mstype
 from mindspore import context, Tensor
 from mindspore.communication.management import init 
-from mindspore.train.callback import CheckpointConfig, ModelCheckpoint, TimeMonitor, LossMonitor
+from mindspore.train.callback import CheckpointConfig, ModelCheckpoint, TimeMonitor
 from mindspore.train import Model
 from mindspore.context import ParallelMode
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
-from mindspore.nn import SGD, Momentum, AdamWeightDecay
+from mindspore.nn import Momentum
 from mindspore.common import set_seed
 from src.ctpn import CTPN
 from src.config import config1 as config
-from src.dataset import data_to_mindrecord_byte_image, create_ctpn_dataset
-from src.lr_schedule import dynamic_lr, get_expo_lr
+from src.dataset import create_ctpn_dataset
+from src.lr_schedule import dynamic_lr
 from src.network_define import LossCallBack, LossNet, WithLossCell, TrainOneStepCell
 
 set_seed(1)
@@ -78,9 +77,8 @@ if __name__ == '__main__':
 
     # When create MindDataset, using the fitst mindrecord file, such as FasterRcnn.mindrecord0.
     dataset = create_ctpn_dataset(mindrecord_file, repeat_num=1,
-                                        batch_size=config.batch_size, device_num=device_num, rank_id=rank)
+        batch_size=config.batch_size, device_num=device_num, rank_id=rank)
     dataset_size = dataset.get_dataset_size()
-    print("Create dataset done! dataset_size = ",dataset_size)
     net = CTPN(config=config, is_training=True)
     net = net.set_train()
 
@@ -100,7 +98,7 @@ if __name__ == '__main__':
     loss = LossNet()
     lr = Tensor(dynamic_lr(config, dataset_size), mstype.float32)
     opt = Momentum(params=net.trainable_params(), learning_rate=lr, momentum=config.momentum,
-              weight_decay=config.weight_decay, loss_scale=config.loss_scale)
+        weight_decay=config.weight_decay, loss_scale=config.loss_scale)
     net_with_loss = WithLossCell(net, loss)
     if args_opt.run_distribute:
         net = TrainOneStepCell(net_with_loss, net, opt, sens=config.loss_scale, reduce_flag=True,
@@ -119,4 +117,4 @@ if __name__ == '__main__':
         cb += [ckpoint_cb]
 
     model = Model(net)
-    model.train(config.total_epoch, dataset, callbacks=cb, dataset_sink_mode = True)
+    model.train(config.total_epoch, dataset, callbacks=cb, dataset_sink_mode=True)

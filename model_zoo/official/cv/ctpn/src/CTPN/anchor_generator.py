@@ -13,9 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """FasterRcnn anchor generator."""
-
 import numpy as np
-np.set_printoptions(threshold=np.inf)
 class AnchorGenerator():
     """Anchor generator for FasterRcnn."""
     def __init__(self, base_size, scales, ratios, scale_major=True, ctr=None):
@@ -48,7 +46,7 @@ class AnchorGenerator():
             for height in self.anchor_height:
                 size.append((height, width))
         return size
-    
+
     def scale_anchor(self, anchor, h, w):
         x_ctr = (anchor[0] + anchor[2]) * 0.5
         y_ctr = (anchor[1] + anchor[3]) * 0.5
@@ -59,20 +57,17 @@ class AnchorGenerator():
         scaled_anchor[3] = y_ctr + h / 2  # ymax
         return scaled_anchor
 
-
     def _meshgrid(self, x, y, row_major=True):
         """Generate grid."""
         xx = np.repeat(x.reshape(1, len(x)), len(y), axis=0).reshape(-1)
         yy = np.repeat(y, len(x))
         if row_major:
             return xx, yy
-
         return yy, xx
 
     def grid_anchors(self, featmap_size, stride=16):
         """Generate anchor list."""
         base_anchors = self.base_anchors
-
         feat_h, feat_w = featmap_size
         shift_x = np.arange(0, feat_w) * stride
         shift_y = np.arange(0, feat_h) * stride
@@ -81,14 +76,5 @@ class AnchorGenerator():
         shifts = shifts.astype(base_anchors.dtype)
         all_anchors = base_anchors[None, :, :] + shifts[:, None, :]
         all_anchors = all_anchors.reshape(-1, 4)
-
         return all_anchors
 
-if __name__ == '__main__':
-    anchor_scales=2**np.arange(3, 6)
-    anchor_ratios = [0.5, 1.0, 2.0]
-    feature_map_size = (38, 57)
-    base_size = 16
-    anchor_gen = AnchorGenerator(base_size, anchor_scales, anchor_ratios)
-    anchor_list = anchor_gen.grid_anchors(feature_map_size)
-    print(anchor_list)

@@ -42,11 +42,8 @@ class PhotoMetricDistortion:
     def __call__(self, img, boxes, labels):
         img = img.astype('float32')
         if random.randint(2):
-            delta = random.uniform(-self.brightness_delta,
-                                       self.brightness_delta)
+            delta = random.uniform(-self.brightness_delta, self.brightness_delta)
             img += delta
-        # mode == 0 --> do random contrast first
-        # mode == 1 --> do random contrast last
         mode = random.randint(2)
         if mode == 1:
             if random.randint(2):
@@ -147,7 +144,7 @@ def resize_column_test(img, img_shape, gt_bboxes, gt_label, gt_num):
     img_shape = np.asarray(img_shape, dtype=np.float32)
     gt_bboxes = gt_bboxes * scale_factor
     shape = gt_bboxes.shape
-    label_column = np.ones((shape[0],1), dtype=int)
+    label_column = np.ones((shape[0], 1), dtype=int)
     gt_bboxes = np.concatenate((gt_bboxes, label_column), axis=1)
     gt_bboxes[:, 0::2] = np.clip(gt_bboxes[:, 0::2], 0, img_shape[1] - 1)
     gt_bboxes[:, 1::2] = np.clip(gt_bboxes[:, 1::2], 0, img_shape[0] - 1)
@@ -202,7 +199,8 @@ def pad_label(img, img_shape, gt_bboxes, gt_label, gt_valid):
     gt_label = gt_bboxes[:, 4]
     gt_valid = gt_bboxes[:, 4]
     if gt_bboxes.shape[0] < 256:
-        gt_box = np.pad(gt_bboxes, ((0, pad_max_number - gt_bboxes.shape[0]), (0, 0)), mode="constant", constant_values=0)
+        gt_box = np.pad(gt_bboxes, ((0, pad_max_number - gt_bboxes.shape[0]), (0, 0)), \
+            mode="constant", constant_values=0)
         gt_label = np.pad(gt_label, ((0, pad_max_number - gt_bboxes.shape[0])), mode="constant", constant_values=-1)
         gt_valid = np.pad(gt_valid, ((0, pad_max_number - gt_bboxes.shape[0])), mode="constant", constant_values=0)
     else:
@@ -211,13 +209,12 @@ def pad_label(img, img_shape, gt_bboxes, gt_label, gt_valid):
         gt_label = gt_label[0:pad_max_number]
         gt_valid = gt_valid[0:pad_max_number]
     return (img, img_shape, gt_box[:, :4], gt_label, gt_valid)
-    
+
 def preprocess_fn(image, box, is_training):
     """Preprocess function for dataset."""
     def _infer_data(image_bgr, image_shape, gt_box_new, gt_label_new, gt_valid):
         image_shape = image_shape[:2]
         input_data = image_bgr, image_shape, gt_box_new, gt_label_new, gt_valid
-
         if config.keep_ratio:
             input_data = rescale_column(*input_data)
         else:
@@ -253,36 +250,8 @@ def preprocess_fn(image, box, is_training):
             input_data = image_bgr_rgb(*input_data)
             output_data = input_data
             return output_data
-    return _data_aug(image, box, is_training)
 
-def create_icdar_test_label():
-    image_files = []
-    image_anno_dict = {}
-    train_img_dirs = ['/home/yongjie/qjw/workspace/dataset/mlt/image/']
-    train_txt_dirs = ['/home/yongjie/qjw/workspace/dataset/mlt/new_label/']
-    for train_img_dir, train_txt_dir in zip(train_img_dirs, train_txt_dirs):
-        img_basenames = []
-        for file_name in os.listdir(train_img_dir):
-            img_basenames.append(os.path.basename(file_name))
-        img_names = []
-        for item in img_basenames:
-            temp1, temp2 = os.path.splitext(item)
-            img_names.append((temp1, item))
-        for img,img_basename in img_names:
-            image_path = train_img_dir + '/' + img_basename
-            annos = []
-            gt = open(train_txt_dir + '/' + img + '.txt').read().splitlines()
-            for img_each_label in gt:
-                spt = img_each_label.replace(',','').split(' ')
-                if ' ' not in img_each_label:
-                    spt = img_each_label.split(',')
-                annos.append([spt[0], spt[1], spt[2], spt[3]] + [1] + [int(0)])
-            image_files.append(image_path)
-            if annos:
-                image_anno_dict[image_path] = np.array(annos)
-            else:
-                image_anno_dict[image_path] = np.array([0, 0, 0, 0, 0, 1])
-    return image_files, image_anno_dict 
+    return _data_aug(image, box, is_training)
 
 def anno_parser(annos_str):
     """Parse annotation from string to list."""
@@ -339,7 +308,7 @@ def create_ctpn_dataset(mindrecord_file, batch_size=1, repeat_num=1, device_num=
                               is_training=True, num_parallel_workers=4):
     """Creatr deeptext dataset with MindDataset."""
     ds = de.MindDataset(mindrecord_file, columns_list=["image", "annotation"], num_shards=device_num, shard_id=rank_id,
-                        num_parallel_workers=8, shuffle=is_training)
+        num_parallel_workers=8, shuffle=is_training)
     if is_training:
         ds2 = de.MindDataset(
             "/home/yongjie/qjw/workspace/dataset/ctpn_dataset/mindrecord/coco/ctpn_coco.mindrecord0",

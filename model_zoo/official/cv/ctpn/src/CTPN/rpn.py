@@ -20,7 +20,7 @@ from mindspore.ops import operations as P
 from mindspore import Tensor
 from mindspore.ops import functional as F
 from mindspore.common.initializer import initializer
-from .bbox_assign_sample import BboxAssignSample
+from src.CTPN.bbox_assign_sample import BboxAssignSample
 
 class RpnRegClsBlock(nn.Cell):
     """
@@ -44,7 +44,7 @@ class RpnRegClsBlock(nn.Cell):
                  num_anchors,
                  cls_out_channels):
         super(RpnRegClsBlock, self).__init__()
-        self.shape=P.Shape()
+        self.shape = P.Shape()
         self.reshape = P.Reshape()
         self.shape = (-1, 2*config.hidden_size)
         self.lstm_fc = nn.Dense(2*config.hidden_size, 512).to_float(mstype.float16)
@@ -102,8 +102,8 @@ class RPN(nn.Cell):
         self.cfg = config
         self.num_bboxes = cfg_rpn.num_bboxes
         self.feature_anchor_shape = cfg_rpn.feature_shapes
-        self.feature_anchor_shape = self.feature_anchor_shape[0] * self.feature_anchor_shape[1] * num_anchors * batch_size
-
+        self.feature_anchor_shape = self.feature_anchor_shape[0] * \
+            self.feature_anchor_shape[1] * num_anchors * batch_size
         self.num_anchors = num_anchors
         self.batch_size = batch_size
         self.test_batch_size = cfg_rpn.test_batch_size
@@ -113,13 +113,13 @@ class RPN(nn.Cell):
         if config.use_sigmoid_cls:
             self.reshape_shape_cls = (-1,)
             self.loss_cls = P.SigmoidCrossEntropyWithLogits()
-            cls_out_channels  = 1
+            cls_out_channels = 1
         else:
             self.reshape_shape_cls = (-1, cls_out_channels)
             self.loss_cls = nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction="none")
         self.use_fc_rpn = config.use_fc_rpn
         self.rpn_convs_list = self._make_rpn_layer(self.num_layers, in_channels, feat_channels,
-                                                                     num_anchors, cls_out_channels)
+            num_anchors, cls_out_channels)
 
         self.transpose = P.Transpose()
         self.reshape = P.Reshape()
@@ -162,21 +162,6 @@ class RPN(nn.Cell):
         Returns:
         List, list of RpnRegClsBlock cells.
         """
-        #rpn_layer = []
-        shp_weight_conv = (feat_channels, in_channels, 3, 3)
-        shp_bias_conv = (feat_channels,)
-        weight_conv = initializer('Normal', shape=shp_weight_conv, dtype=mstype.float16).to_tensor()
-        bias_conv = initializer(0, shape=shp_bias_conv, dtype=mstype.float16).to_tensor()
-
-        shp_weight_cls = (num_anchors * cls_out_channels, feat_channels, 1, 1)
-        shp_bias_cls = (num_anchors * cls_out_channels,)
-        weight_cls = initializer('Normal', shape=shp_weight_cls, dtype=mstype.float16).to_tensor()
-        bias_cls = initializer(0, shape=shp_bias_cls, dtype=mstype.float16).to_tensor()
-
-        shp_weight_reg = (num_anchors * 4, feat_channels, 1, 1)
-        shp_bias_reg = (num_anchors * 4,)
-        weight_reg = initializer('Normal', shape=shp_weight_reg, dtype=mstype.float16).to_tensor()
-        bias_reg = initializer(0, shape=shp_bias_reg, dtype=mstype.float16).to_tensor()
         rpn_layer = RpnRegClsBlock(self.cfg, in_channels, feat_channels, num_anchors, cls_out_channels)
         return rpn_layer
 
@@ -201,7 +186,7 @@ class RPN(nn.Cell):
         if self.training:
             for i in range(self.batch_size):
                 valid_flag_list = self.cast(self.CheckValid(anchor_list, self.squeeze(img_metas[i:i + 1:1, ::])),
-                                mstype.int32)
+                    mstype.int32)
                 gt_bboxes_i = self.squeeze(gt_bboxes[i:i + 1:1, ::])
                 gt_labels_i = self.squeeze(gt_labels[i:i + 1:1, ::])
                 gt_valids_i = self.squeeze(gt_valids[i:i + 1:1, ::])
@@ -210,7 +195,6 @@ class RPN(nn.Cell):
                                                                                  self.cast(valid_flag_list,
                                                                                            mstype.bool_),
                                                                                  anchor_list, gt_valids_i)
-
                 bbox_weight = self.cast(bbox_weight, mstype.float16)
                 label_weight = self.cast(label_weight, mstype.float16)
                 bbox_targets += (bbox_target,)
@@ -230,7 +214,7 @@ class RPN(nn.Cell):
             if self.use_sigmoid_cls:
                 label_ = self.cast(label_, mstype.float32)
             loss_cls = self.loss_cls(rpn_cls_score, label_)
-            loss_cls= loss_cls * label_weight_
+            loss_cls = loss_cls * label_weight_
             loss_cls = self.sum_loss(loss_cls, (0,)) / self.num_expected_total
             rpn_bbox_pred = self.cast(rpn_bbox_pred, mstype.float32)
             bbox_target_ = self.cast(bbox_target_, mstype.float32)

@@ -100,7 +100,7 @@ class WithLossCell(nn.Cell):
         self._loss_fn = loss_fn
 
     def construct(self, x, img_shape, gt_bboxe, gt_label, gt_num):
-        rpn_loss, cls_score, bbox_pred, rpn_cls_loss, rpn_reg_loss = self._backbone(x, img_shape, gt_bboxe, gt_label, gt_num)
+        rpn_loss, _, _, rpn_cls_loss, rpn_reg_loss = self._backbone(x, img_shape, gt_bboxe, gt_label, gt_num)
         return self._loss_fn(rpn_loss, rpn_cls_loss, rpn_reg_loss)
 
     @property

@@ -12,9 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-import mindspore.nn as nn
 import numpy as np
-from mindspore.common.initializer import TruncatedNormal
+import mindspore.nn as nn
 from mindspore.common.tensor import Tensor
 from mindspore.ops import operations as P
 import mindspore.common.dtype as mstype
@@ -35,9 +34,8 @@ def _BatchNorm2dInit(out_chls, momentum=0.1, affine=True, use_batch_statistics=F
                           beta_init=beta_init, moving_mean_init=moving_mean_init,
                           moving_var_init=moving_var_init, use_batch_statistics=use_batch_statistics)
 
-def _conv(in_channels, out_channels, kernel_size=3, stride=1, padding=0, pad_mode='pad', use_bn=True, weights_update=False):
+def _conv(in_channels, out_channels, kernel_size=3, stride=1, padding=0, pad_mode='pad', weights_update=False):
     """Conv2D wrapper."""
-    shape = (out_channels, in_channels, kernel_size, kernel_size)
     weights = 'ones'
     layers = []
     conv = nn.Conv2d(in_channels, out_channels,
@@ -46,8 +44,7 @@ def _conv(in_channels, out_channels, kernel_size=3, stride=1, padding=0, pad_mod
     if not weights_update:
         conv.weight.requires_grad = False
     layers += [conv]
-    if use_bn:
-        layers += [_BatchNorm2dInit(out_channels)]
+    layers += [_BatchNorm2dInit(out_channels)]
     return nn.SequentialCell(layers)
 
 
@@ -94,7 +91,7 @@ class VGG16FeatureExtraction(nn.Cell):
         x = self.conv1_2(x)
         x = self.relu(x)
         x = self.max_pool(x)
-        
+
         x = self.conv2_1(x)
         x = self.relu(x)
         x = self.conv2_2(x)
@@ -123,8 +120,7 @@ class VGG16FeatureExtraction(nn.Cell):
         x = self.relu(x)
         x = self.conv5_3(x)
         x = self.relu(x)
-        f5=x
-        return f5
+        return x
 
 class VGG16Classfier(nn.Cell):
     def __init__(self):
@@ -167,4 +163,3 @@ class VGG16(nn.Cell):
         x = self.classifier(x)
         x = self.fc3(x)
         return x
-

@@ -25,7 +25,7 @@ def clip_boxes(boxes, im_shape):
     Args:
         boxes(numpy.array):bounding box.
         im_shape(numpy.array): image shape.
-    
+
     Return:
         boxes(numpy.array):boundding box after clip.
     """
@@ -41,7 +41,7 @@ def overlaps_v(text_proposals, index1, index2):
         text_proposals(numpy.array): Text proposlas.
         index1(int): First text proposal.
         index2(int): Second text proposal.
-    
+
     Return:
         overlap(float32): vertical overlap.
     """
@@ -59,7 +59,7 @@ def size_similarity(heights, index1, index2):
         heights(numpy.array): Text proposlas heights.
         index1(int): First text proposal.
         index2(int): Second text proposal.
-    
+
     Return:
         overlap(float32): vertical overlap.
     """
@@ -67,14 +67,12 @@ def size_similarity(heights, index1, index2):
     h2 = heights[index2]
     return min(h1, h2) / max(h1, h2)
 
-def fit_y( X, Y, x1, x2):
-        len(X) != 0
-        # if X only include one point, the function will get line y=Y[0]
-        if np.sum(X == X[0]) == len(X):
-            return Y[0], Y[0]
-        p = np.poly1d(np.polyfit(X, Y, 1))
-        return p(x1), p(x2)
-        
+def fit_y(X, Y, x1, x2):
+    if np.sum(X == X[0]) == len(X):
+        return Y[0], Y[0]
+    p = np.poly1d(np.polyfit(X, Y, 1))
+    return p(x1), p(x2)
+
 def nms(bboxs, thresh):
     """
     Args:
@@ -116,6 +114,5 @@ def nms(bboxs, thresh):
             inter = w*h
             overlap = inter / (area_i+areas[j]-inter)
             if overlap >= thresh:
-                suppressed[j]=1
+                suppressed[j] = 1
     return keep
-    

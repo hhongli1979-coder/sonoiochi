@@ -24,7 +24,7 @@ from src.CTPN.BoundingBoxEncode import BoundingBoxEncode
 
 class BboxAssignSample(nn.Cell):
     """
-    Bbox assigner and sampler defination.
+    Bbox assigner and sampler definition.
 
     Args:
         config (dict): Config.

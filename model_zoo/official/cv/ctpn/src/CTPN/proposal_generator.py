@@ -19,11 +19,7 @@ import mindspore.nn as nn
 import mindspore.common.dtype as mstype
 from mindspore.ops import operations as P
 from mindspore import Tensor
-from mindspore import context
 from src.CTPN.BoundingBoxDecode import BoundingBoxDecode
-
-context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
-
 
 class Proposal(nn.Cell):
     """
@@ -152,7 +148,8 @@ class Proposal(nn.Cell):
 
         # (H, W, A*2)
         rpn_cls_score_shape = self.shape(rpn_cls_score)
-        rpn_cls_score = self.reshape(rpn_cls_score, (rpn_cls_score_shape[0], rpn_cls_score_shape[1], -1, self.cls_out_channels))
+        rpn_cls_score = self.reshape(rpn_cls_score, (rpn_cls_score_shape[0], \
+            rpn_cls_score_shape[1], -1, self.cls_out_channels))
         rpn_cls_score = self.reshape(rpn_cls_score, self.reshape_shape)
         rpn_cls_score = self.activation(rpn_cls_score)
         if self.use_sigmoid_cls:
@@ -191,4 +188,3 @@ class Proposal(nn.Cell):
         proposals = self.gatherND(proposals, topk_inds)
         masks = self.gatherND(masks, topk_inds)
         return proposals, masks
-        

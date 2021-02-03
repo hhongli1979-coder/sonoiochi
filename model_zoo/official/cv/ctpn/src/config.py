@@ -64,7 +64,7 @@ config1 = EasyDict({
     # rnn structure
     "input_size": 512,
     "num_step": 60,
-    "rnn_batch_size":36,
+    "rnn_batch_size": 36,
     "hidden_size": 128,
 
     # LR
@@ -72,7 +72,7 @@ config1 = EasyDict({
     "decay_epoch": 1,
     "warmup_epoch": 10,
     "warmup_mode": "linear",
-    
+
     # training
     "batch_size": 1,
     "total_epoch": 100,
@@ -85,7 +85,7 @@ config1 = EasyDict({
     "use_dropout": False,
     "loss_scale": 1,
     "weight_decay": 1e-4,
-    
+
     # test proposal
     "rpn_nms_pre": 2000,
     "rpn_nms_post": 1000,
@@ -119,7 +119,6 @@ config1 = EasyDict({
     "finetune_dataset_path": "",
     "test_dataset_path": "",
     "mindrecord_dir": "/home/yongjie/qjw/workspace/dataset/ctpn_dataset/mindrecord/coco/",
-    "pretraining_dataset_file": "/home/yongjie/qjw/workspace/dataset/ctpn_dataset/mindrecord/train/icdar_2013_2015_train.mindrecord0",
+    "pretraining_dataset_file": "",
     "finetune_dataset_file": "/home/yongjie/qjw/workspace/dataset/ctpn_final_dataset/finetune/ctpn_finetune.mindrecord0"
 })
-

@@ -18,10 +18,7 @@ import numpy as np
 import mindspore.nn as nn
 from mindspore import Tensor, Parameter
 from mindspore.common import dtype as mstype
-from mindspore.common import initializer
 from mindspore.ops import operations as P
-from mindspore.ops import functional as F
-from src.config import config1 as config
 from src.CTPN.rpn import RPN
 from src.CTPN.anchor_generator import AnchorGenerator
 from src.CTPN.proposal_generator import Proposal
@@ -50,8 +47,10 @@ class BiLSTM(nn.Cell):
         k = (1 / self.hidden_size) ** 0.5
         self.rnn1 = P.DynamicRNN(forget_bias=0.0)
         self.rnn_bw = P.DynamicRNN(forget_bias=0.0)
-        self.w1 = Parameter(np.random.uniform(-k, k, (self.input_size + self.hidden_size, 4 * self.hidden_size)).astype(np.float16), name="w1")
-        self.w1_bw = Parameter(np.random.uniform(-k, k, (self.input_size + self.hidden_size, 4 * self.hidden_size)).astype(np.float16), name="w1_bw")
+        self.w1 = Parameter(np.random.uniform(-k, k, \
+            (self.input_size + self.hidden_size, 4 * self.hidden_size)).astype(np.float16), name="w1")
+        self.w1_bw = Parameter(np.random.uniform(-k, k, \
+            (self.input_size + self.hidden_size, 4 * self.hidden_size)).astype(np.float16), name="w1_bw")
 
         self.b1 = Parameter(np.random.uniform(-k, k, (4 * self.hidden_size)).astype(np.float16), name="b1")
         self.b1_bw = Parameter(np.random.uniform(-k, k, (4 * self.hidden_size)).astype(np.float16), name="b1_bw")
@@ -74,8 +73,8 @@ class BiLSTM(nn.Cell):
             x = self.dropout(x)
         x = self.cast(x, mstype.float16)
         bw_x = self.reverse_seq(x)
-        y1, h1, c1, _, _, _, _, _ = self.rnn1(x, self.w1, self.b1, None, self.h1, self.c1)
-        y1_bw, h1_bw, c1_bw, _, _, _, _, _ = self.rnn_bw(bw_x, self.w1_bw, self.b1_bw, None, self.h1_bw, self.c1_bw)
+        y1, _, _, _, _, _, _, _ = self.rnn1(x, self.w1, self.b1, None, self.h1, self.c1)
+        y1_bw, _, _, _, _, _, _, _ = self.rnn_bw(bw_x, self.w1_bw, self.b1_bw, None, self.h1_bw, self.c1_bw)
         y1_bw = self.reverse_seq(y1_bw)
         output = self.concat1((y1, y1_bw))
         return output
@@ -100,7 +99,7 @@ class CTPN(nn.Cell):
         self.hidden_size = config.hidden_size
         self.vgg16_feature_extractor = VGG16FeatureExtraction()
         self.conv = nn.Conv2d(512, 512, kernel_size=3, padding=0, pad_mode='same')
-        self.rnn = BiLSTM(self.config, is_training=self.is_training)
+        self.rnn = BiLSTM(self.config, is_training=self.is_training).to_float(mstype.float16)
         self.reshape = P.Reshape()
         self.transpose = P.Transpose()
         self.cast = P.Cast()
@@ -120,7 +119,7 @@ class CTPN(nn.Cell):
                                                 config.activate_num_classes,
                                                 config.use_sigmoid_cls)
         self.proposal_generator_test.set_train_local(config, False)
-        self.use_fc_rpn=config.use_fc_rpn
+        self.use_fc_rpn = config.use_fc_rpn
     def construct(self, img_data, img_metas, gt_bboxes, gt_labels, gt_valids):
         # (1,3,600,900)
         x = self.vgg16_feature_extractor(img_data)
@@ -140,17 +139,12 @@ class CTPN(nn.Cell):
                                                                                         gt_bboxes,
                                                                                         gt_labels,
                                                                                         gt_valids)
-        
         if self.training:
             return rpn_loss, cls_score, bbox_pred, rpn_cls_loss, rpn_reg_loss
         else:
             proposal, proposal_mask = self.proposal_generator_test(cls_score, bbox_pred, self.anchor_list)
             return proposal, proposal_mask
-        #return rpn_loss
-    
-    # featmap_size为经过vgg后的size
+
     def get_anchors(self, featmap_size):
         anchors = self.anchor_generator.grid_anchors(featmap_size)
-        print("anchors shape is {}".format(anchors.shape))
         return Tensor(anchors, mstype.float16)
-

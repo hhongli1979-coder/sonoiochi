@@ -12,12 +12,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-import numpy as np
 import mindspore.nn as nn
-import mindspore.common.dtype as mstype
 from mindspore.ops import operations as P
-from mindspore import Tensor
-from mindspore import context
+
 class BoundingBoxDecode(nn.Cell):
     """
     BoundintBox Decoder.
@@ -44,9 +41,7 @@ class BoundingBoxDecode(nn.Cell):
         height = y2 - y1 + self.ones
         ctr_x = x1 + self.half * width
         ctr_y = y1 + self.half * height
-
-        dx, dy, dw, dh = self.split(deltas)
-
+        _, dy, _, dh = self.split(deltas)
         pred_ctr_x = ctr_x
         pred_ctr_y = dy * height + ctr_y
         pred_w = width

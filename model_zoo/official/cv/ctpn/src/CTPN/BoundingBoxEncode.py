@@ -12,12 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-import numpy as np
 import mindspore.nn as nn
-import mindspore.common.dtype as mstype
 from mindspore.ops import operations as P
-from mindspore import Tensor
-from mindspore import context
 
 class BoundingBoxEncode(nn.Cell):
     """
@@ -57,5 +53,3 @@ class BoundingBoxEncode(nn.Cell):
         target_dh = self.log(dh)
         deltas = self.concat((target_dx, target_dy, target_dw, target_dh))
         return deltas
-
-

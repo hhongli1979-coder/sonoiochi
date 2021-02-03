@@ -45,4 +45,3 @@ def get_expo_lr(lr_init, epoch_size, step_size, decay_steps, decay_rate):
         lr = lr_init * decay_rate ** (i/decay_steps)
         lrs.append(lr)
     return lrs
-

@@ -18,16 +18,12 @@ import os
 import argparse
 import time
 import numpy as np
-np.set_printoptions(threshold=np.inf)
 from mindspore import context
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
 from mindspore.common import set_seed
-
 from src.ctpn import CTPN
 from src.config import config1 as config
-from src.dataset import data_to_mindrecord_byte_image, create_ctpn_dataset
-from mindspore import context, Tensor
-from src.utils import metrics
+from src.dataset import create_ctpn_dataset
 from src.text_connector.detector import detect
 set_seed(1)
 
@@ -42,8 +38,7 @@ context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", device_id=a
 def ctpn_infer_test(dataset_path='', ckpt_path='', img_dir=''):
     """ctpn infer."""
     print("ckpt path is {}".format(ckpt_path))
-    ds = create_ctpn_dataset(dataset_path, batch_size=config.test_batch_size,
-                                   repeat_num=1, is_training=False)
+    ds = create_ctpn_dataset(dataset_path, batch_size=config.test_batch_size, repeat_num=1, is_training=False)
     config.batch_size = config.test_batch_size
     total = ds.get_dataset_size()
     print("*************total dataset size is {}".format(total))
@@ -55,16 +50,12 @@ def ctpn_infer_test(dataset_path='', ckpt_path='', img_dir=''):
 
     print("\n========================================\n")
     print("Processing, please wait a moment.")
-    use_nms_connect = 1
-
-    pred_data = []
     img_basenames = []
     output_dir = "/home/yongjie/qjw/workspace/ctpn_upload/scripts/submit"
     if not os.path.exists(output_dir):
         os.mkdir(output_dir)
     for file in os.listdir(img_dir):
         img_basenames.append(os.path.basename(file))
-    total_boxes = []
     for data in ds.create_dict_iterator():
         img_data = data['image']
         img_metas = data['image_shape']
@@ -79,12 +70,8 @@ def ctpn_infer_test(dataset_path='', ckpt_path='', img_dir=''):
         gt_labels = gt_labels.asnumpy()
         gt_num = gt_num.asnumpy().astype(bool)
         end = time.time()
-        if config.use_python_proposal:
-            rpn_cls_prob_all = output[0]
-            rpn_bbox_pred_all = output[1]
-        else:
-            proposal = output[0]
-            proposal_mask = output[1]
+        proposal = output[0]
+        proposal_mask = output[1]
         print("start to draw pic")
         for j in range(config.test_batch_size):
             img = img_basenames[config.test_batch_size * eval_iter + j]
@@ -106,8 +93,8 @@ def ctpn_infer_test(dataset_path='', ckpt_path='', img_dir=''):
                 gt_y1 = gt_box[1] / image_h
                 gt_x2 = gt_box[2] / image_w
                 gt_y2 = gt_box[3] / image_h
-                draw.line([(gt_x1, gt_y1), (gt_x1, gt_y2), (gt_x2, gt_y2), (gt_x2, gt_y1), (gt_x1, gt_y1)], fill='green', width=2)
-
+                draw.line([(gt_x1, gt_y1), (gt_x1, gt_y2), (gt_x2, gt_y2), (gt_x2, gt_y1), (gt_x1, gt_y1)], 
+                    fill='green', width=2)
             file_name = "res_" + img.replace("jpg", "txt")
             output_file = os.path.join(output_dir, file_name)
             f = open(output_file, 'w')
@@ -128,4 +115,4 @@ def ctpn_infer_test(dataset_path='', ckpt_path='', img_dir=''):
         print('    %s [%d/%d]' % (str(percent) + '%', eval_iter, total), end='\r')
 
 if __name__ == '__main__':
-    ctpn_infer_test(args_opt.dataset_path, args_opt.checkpoint_path, img_dir = args_opt.image_path)
+    ctpn_infer_test(args_opt.dataset_path, args_opt.checkpoint_path, img_dir=args_opt.image_path)

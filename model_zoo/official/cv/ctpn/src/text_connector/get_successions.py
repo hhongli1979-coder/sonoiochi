@@ -38,19 +38,19 @@ def get_successions(text_proposals, scores, im_size):
             for adj_box_index in adj_box_indices:
                 if meet_v_iou(text_proposals, adj_box_index, index):
                     successions_left.append(adj_box_index)
-            if len(successions_left) != 0:
+            if successions_left:
                 break
-        if len(successions_left) == 0:
+        if not successions_left:
             continue
         succession_index = successions_left[np.argmax(scores[successions_left])]
-        box_right = text_proposals[succession_index]           
+        box_right = text_proposals[succession_index]
         succession_right = []
         for right in range(int(box_right[0]) - 1, max(int(box_right[0] - config.max_horizontal_gap), 0) - 1, -1):
             adj_box_indices = bboxes_table[right]
             for adj_box_index in adj_box_indices:
                 if meet_v_iou(text_proposals, adj_box_index, index):
                     succession_right.append(adj_box_index)
-            if len(succession_right) != 0:
+            if succession_right:
                 break
         if scores[index] >= np.max(scores[succession_right]):
             graph[index, succession_index] = True
