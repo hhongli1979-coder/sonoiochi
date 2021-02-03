@@ -18,7 +18,7 @@
 #include <set>
 #include <map>
 #include <string>
-#include "src/runtime/opencl/opencl_executor.h"
+#include "src/runtime/gpu/opencl/opencl_executor.h"
 #include "src/runtime/kernel/opencl/utils.h"
 #include "include/errorcode.h"
 #include "src/common/utils.h"
@@ -172,7 +172,7 @@ int OpenCLSubGraph::GenToFormatOp(const std::vector<lite::Tensor *> &in_tensors,
       return RET_ERROR;
     }
     static int index = 0;
-    in_convert_op->set_name("ToFormat_" + std::to_string(index));
+    in_convert_op->set_name("ToFormat_" + std::to_string(index++));
 
     ReplaceOutTensorAndKernelToConvert(in_tensor, in_kernels.at(i), new_tensor, in_convert_op, mem_type);
 
@@ -254,7 +254,10 @@ int OpenCLSubGraph::UpdateTensorDataTypePass() {
       for (auto jv : cur_outs) {
         if (out_set.count(jv) == 0) {
           MS_ASSERT(jv);
-          jv->set_data_type(kNumberTypeFloat16);
+          // if Fp16Enable, only change fp32 to fp16, other dtype is reserved
+          if (jv->data_type() == kNumberTypeFloat32) {
+            jv->set_data_type(kNumberTypeFloat16);
+          }
         }
       }
     }
@@ -315,6 +318,14 @@ bool OpenCLSubGraph::IsSubGraphInferShapeDone() {
 }
 
 int OpenCLSubGraph::Prepare() {
+  for (const auto tensor : in_tensors_) {
+    MS_ASSERT(tensor);
+    tensor->set_allocator(allocator_);
+  }
+  for (const auto tensor : out_tensors_) {
+    MS_ASSERT(tensor);
+    tensor->set_allocator(allocator_);
+  }
   executor_ = new (std::nothrow) lite::opencl::OpenCLExecutor();
   if (executor_ == nullptr) {
     MS_LOG(ERROR) << "Create OpenCLExecutor fail";
@@ -327,6 +338,14 @@ int OpenCLSubGraph::Prepare() {
       return mindspore::lite::RET_NULL_PTR;
     }
     auto opencl_kernel = reinterpret_cast<kernel::OpenCLKernel *>(node);
+    std::set<int> pre_init_weight_list = {schema::PrimitiveType_MatMul, schema::PrimitiveType_BiasAdd};
+    if (pre_init_weight_list.find(opencl_kernel->Type()) != pre_init_weight_list.end()) {
+      ret = opencl_kernel->InitWeights();
+      if (ret != RET_OK) {
+        MS_LOG(ERROR) << "init weights " << node->name() << " failed";
+        return ret;
+      }
+    }
     if (opencl_kernel->GetInferShapeFlag()) {
       ret = node->Prepare();
       if (ret != RET_OK) {

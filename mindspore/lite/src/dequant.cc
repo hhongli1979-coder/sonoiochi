@@ -14,7 +14,10 @@
  * limitations under the License.
  */
 #include <cmath>
+#include <string>
+#include <memory>
 #include "src/dequant.h"
+#include "src/huffman_decode.h"
 
 namespace mindspore::lite {
 float *DequantUtil::DequantWeight(lite::Tensor *input_tensor) {
@@ -34,13 +37,24 @@ float *DequantUtil::DequantWeight(lite::Tensor *input_tensor) {
   }
 }
 
-void DequantUtil::UnPackToInt(const schema::Tensor *input_tensor, void *unpack_int_data) {
+int DequantUtil::UnPackToInt(const schema::Tensor *input_tensor, void *unpack_int_data) {
   MS_ASSERT(input_tensor != nullptr);
   MS_ASSERT(unpack_int_data != nullptr);
   auto quant_params = input_tensor->quantParams();
   if (quant_params == nullptr) {
     MS_LOG(ERROR) << "low bits quantparams is empty.";
-    return;
+    return RET_ERROR;
+  }
+  auto enable_huffman_code = input_tensor->enableHuffmanCode();
+  if (enable_huffman_code) {
+    std::string encode_str(input_tensor->data()->begin(), input_tensor->data()->end());
+    auto huffman_decode = std::make_unique<lite::HuffmanDecode>();
+    auto ret = huffman_decode->DoHuffmanDecode(encode_str, unpack_int_data);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "DoHuffmanDecode failed.";
+      return ret;
+    }
+    return RET_OK;
   }
   int origin_bit = quant_params->Get(0)->numBits();
   if (origin_bit < 8 && origin_bit > 0) {
@@ -48,10 +62,11 @@ void DequantUtil::UnPackToInt(const schema::Tensor *input_tensor, void *unpack_i
   } else if (origin_bit < 16 && origin_bit > 8) {
     UnPackUtil<int16_t, uint16_t>(input_tensor, origin_bit, unpack_int_data);
   }
+  return RET_OK;
 }
 
 std::map<Tensor *, std::pair<TypeId, void *>> DequantUtil::DequantTensor(const std::vector<Tensor *> &in_tensors,
-                                                                         TypeId data_type) {
+                                                                         TypeId data_type, bool need_restore) {
   std::map<Tensor *, std::pair<TypeId, void *>> tensor_origin_data;
   if (data_type == TypeId::kNumberTypeFloat32 || data_type == TypeId::kNumberTypeFloat16) {
     for (auto weight_tensor : in_tensors) {
@@ -59,16 +74,21 @@ std::map<Tensor *, std::pair<TypeId, void *>> DequantUtil::DequantTensor(const s
       auto *restore_data = weight_tensor->data_c();
       auto restore_type = weight_tensor->data_type();
       bool dequant_flag = !weight_tensor->quant_params().empty() && weight_tensor->quant_params().front().inited &&
-                          restore_data != nullptr;
+                          restore_data != nullptr &&
+                          (restore_type == kNumberTypeInt8 || restore_type == kNumberTypeInt16);
       if (dequant_flag) {
         auto *dequant_weight = DequantUtil::DequantWeight(weight_tensor);
         if (dequant_weight == nullptr) {
           MS_LOG(ERROR) << "dequant data is nullptr.";
           return tensor_origin_data;
         }
+        if (need_restore) {
+          tensor_origin_data[weight_tensor] = {restore_type, restore_data};
+        } else {
+          weight_tensor->FreeData();
+        }
         weight_tensor->set_data(dequant_weight);
         weight_tensor->set_data_type(kNumberTypeFloat32);
-        tensor_origin_data[weight_tensor] = {restore_type, restore_data};
       }
     }
   }

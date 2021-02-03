@@ -19,6 +19,7 @@
 
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
+using mindspore::lite::opencl::ImageSize;
 
 namespace mindspore::kernel {
 
@@ -60,13 +61,36 @@ int OpenCLKernel::AlignGlobalLocal(const std::vector<size_t> &global, const std:
   return RET_OK;
 }
 
-int OpenCLKernel::GetImageSize(size_t idx, std::vector<size_t> *img_size) {
+int OpenCLKernel::GetImageSize(size_t idx, lite::opencl::ImageSize *img_size) {
   MS_ASSERT(img_size);
   if (idx >= out_tensors_.size()) {
     return RET_ERROR;
   }
   auto img_info = GpuTensorInfo(out_tensors_[idx]);
-  size_t img_dtype = ocl_runtime_->GetFp16Enable() ? CL_HALF_FLOAT : CL_FLOAT;
+  size_t img_dtype = CL_FLOAT;
+  switch (out_tensors_[idx]->data_type()) {
+    case kNumberTypeFloat32:
+    case kNumberTypeInt32:
+    case kNumberTypeUInt32: {
+      img_dtype = CL_FLOAT;
+      break;
+    }
+    case kNumberTypeFloat16:
+    case kNumberTypeInt16:
+    case kNumberTypeUInt16: {
+      img_dtype = CL_HALF_FLOAT;
+      break;
+    }
+    case kNumberTypeInt8:
+    case kNumberTypeUInt8: {
+      img_dtype = CL_UNSIGNED_INT8;
+      break;
+    }
+    default: {
+      MS_LOG(WARNING) << "Unsupported data_type " << out_tensors_[idx]->data_type();
+      return RET_ERROR;
+    }
+  }
   *img_size = {img_info.width, img_info.height, img_dtype};
   return RET_OK;
 }
@@ -133,13 +157,13 @@ int OpenCLKernel::PreProcess() {
     auto *output = out_tensors_.at(i);
     MS_ASSERT(output);
     if (GetMemType() == lite::opencl::MemType::IMG) {
-      std::vector<size_t> img_size;
+      ImageSize img_size;
       ret = GetImageSize(i, &img_size);
       if (ret != RET_OK) {
         MS_LOG(ERROR) << "GetImageSize failed";
         return ret;
       }
-      auto data_ptr = allocator->Malloc(output->Size(), img_size);
+      auto data_ptr = allocator->Malloc(img_size);
       if (data_ptr == nullptr) {
         MS_LOG(ERROR) << "Malloc data failed";
         return RET_ERROR;
@@ -325,6 +349,7 @@ std::set<size_t> OpenCLKernel::GenerateLocalByGlobal(size_t global_i) {
   }
   return local_;
 }
+
 int OpenCLKernel::DequantWeight() {
   bool is_fp16 = ocl_runtime_->GetFp16Enable();
   auto *weight_tensor = in_tensors_.at(kWeightIndex);
@@ -367,6 +392,7 @@ int OpenCLKernel::DequantWeight() {
   }
   return RET_OK;
 }
+
 void OpenCLKernel::FreeDequantedWeight() {
   auto *weight_tensor = in_tensors_.at(kWeightIndex);
   if (dequant_flag_) {

@@ -26,7 +26,6 @@
 #include "minddata/dataset/engine/dataset_iterator.h"
 #include "minddata/dataset/engine/datasetops/epoch_ctrl_op.h"
 #include "minddata/dataset/engine/opt/pass.h"
-#include "minddata/dataset/engine/perf/device_queue_tracing.h"
 #include "minddata/dataset/engine/perf/profiling.h"
 #include "minddata/dataset/util/status.h"
 #include "minddata/dataset/util/task_manager.h"
@@ -134,8 +133,8 @@ Status DeviceQueueOp::operator()() {
 Status DeviceQueueOp::SendDataToAscend() {
   MS_LOG(INFO) << "Device queue, sending data to Ascend.";
   int64_t send_batch = 0;
-  double batch_start_time, end_time;
-  int32_t batch_cost, tdt_cost;
+  uint64_t batch_start_time, end_time;
+  int32_t tdt_cost;
   int32_t connector_size = 0;
   int32_t connector_capacity;
   bool is_break_loop = false;
@@ -158,18 +157,14 @@ Status DeviceQueueOp::SendDataToAscend() {
       TensorRow currRow;
       for (int row_id = 0; row_id < current_buffer->NumRows(); row_id++) {
         RETURN_IF_NOT_OK(current_buffer->GetRow(row_id, &currRow));
-        while (stop_send_ && ascend_keep_waiting_) {
-          MS_LOG(DEBUG) << "stop_send flag is set, waiting for continue signal...";
-          std::this_thread::sleep_for(std::chrono::microseconds(100));
-        }
+        WaitContinueSignal();
         auto status = tdtInstancePtr->hostPush(currRow, true, channel_name_, isProfilingEnable, tdt_cost);
         if (status == TdtStatus::FAILED) {
           if (stop_send_) {
             MS_LOG(INFO) << "stop_send received";
             return Status::OK();
-          } else {
-            return Status(StatusCode::kTDTPushFailure, "TDT Push Failed");
           }
+          return Status(StatusCode::kMDTDTPushFailure, "TDT Push Failed");
         }
         if (create_data_info_queue_) {
           DATA_INFO data_info;
@@ -178,20 +173,8 @@ Status DeviceQueueOp::SendDataToAscend() {
             [](const std::shared_ptr<Tensor> &ts) { return std::make_pair(ts->type(), ts->shape()); });
           RETURN_IF_NOT_OK(data_info_queue_ptr_->Add(data_info));
         }
-
-        if (isProfilingEnable) {
-          end_time = ProfilingTime::GetCurMilliSecond();
-          // record push tdt time
-          profiling_node->Record(TIME, TDT_PUSH_TIME, send_batch + 1, tdt_cost);
-          batch_cost = (int32_t)(end_time - batch_start_time);
-          // record batch time
-          profiling_node->Record(TIME, BATCH_TIME, send_batch + 1, batch_cost);
-          // record pipeline time
-          profiling_node->Record(TIME, PIPELINE_TIME, send_batch + 1, batch_cost - tdt_cost);
-          batch_start_time = end_time;
-          // record connector depth
-          profiling_node->Record(CONNECTOR_DEPTH, connector_capacity, send_batch + 1, connector_size);
-        }
+        ProfilingRecorder(isProfilingEnable, profiling_node, send_batch, tdt_cost, &batch_start_time, &end_time,
+                          connector_capacity, connector_size);
         send_batch++;
 
         if (total_batch_ > 0 && send_batch >= total_batch_) {
@@ -213,9 +196,8 @@ Status DeviceQueueOp::SendDataToAscend() {
         if (stop_send_) {
           MS_LOG(INFO) << "stop_send received";
           return Status::OK();
-        } else {
-          return Status(StatusCode::kTDTPushFailure, "TDT Push Failed");
         }
+        return Status(StatusCode::kMDTDTPushFailure, "TDT Push Failed");
       }
       MS_LOG(INFO) << "an epoch has already sent, now stop send data.";
       stop_send_ = true;
@@ -232,13 +214,19 @@ Status DeviceQueueOp::SendDataToAscend() {
 
   return Status::OK();
 }
+void DeviceQueueOp::WaitContinueSignal() const {
+  while (stop_send_ && ascend_keep_waiting_) {
+    MS_LOG(DEBUG) << "stop_send flag is set, waiting for continue signal...";
+    std::this_thread::sleep_for(std::chrono::microseconds(100));
+  }
+}
 
 #endif
 
 #ifdef ENABLE_TDTQUE
 Status DeviceQueueOp::GetDataInfo(DATA_INFO *data_info) {
   if (!create_data_info_queue_) {
-    return Status(StatusCode::kUnexpectedError, __LINE__, __FILE__, "DataInfo queue is not created.");
+    return Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__, "DataInfo queue is not created.");
   }
   // This place has a race condition with operator(), so the first one
   // arrive here will do the initialize work.
@@ -254,7 +242,7 @@ Status DeviceQueueOp::GetDataInfo(DATA_INFO *data_info) {
 }
 #else
 Status DeviceQueueOp::GetDataInfo(DATA_INFO *data_info) {
-  return Status(StatusCode::kUnexpectedError, __LINE__, __FILE__, "GetDataInfo is not supported yet.");
+  return Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__, "GetDataInfo is not supported yet.");
 }
 #endif
 
@@ -273,9 +261,9 @@ Status DeviceQueueOp::LaunchParallelCopyThread() {
   receive_queues_.Init(num_workers_, queue_capacity_);
   RETURN_IF_NOT_OK(receive_queues_.Register(tree_->AllTasks()));
   RETURN_IF_NOT_OK(
-    tree_->LaunchWorkers(num_workers_, std::bind(&DeviceQueueOp::WorkerEntry, this, std::placeholders::_1)));
-  RETURN_IF_NOT_OK(
-    tree_->AllTasks()->CreateAsyncTask("Push data to GPU queue", std::bind(&DeviceQueueOp::PushDataToGPU, this)));
+    tree_->LaunchWorkers(num_workers_, std::bind(&DeviceQueueOp::WorkerEntry, this, std::placeholders::_1), "", id()));
+  RETURN_IF_NOT_OK(tree_->AllTasks()->CreateAsyncTask("Push data to GPU queue",
+                                                      std::bind(&DeviceQueueOp::PushDataToGPU, this), nullptr, id()));
 
   return Status::OK();
 }
@@ -285,8 +273,8 @@ Status DeviceQueueOp::PushDataToGPU() {
   // and will overload in distribute scenario, so don't remove this line
   cudaSetDevice(rank_id_);
   TaskManager::FindMe()->Post();
-  double batch_start_time = 0.0;
-  double end_time = 0.0;
+  uint64_t batch_start_time = 0;
+  uint64_t end_time = 0;
   int32_t batch_cost = 0;
   int32_t push_cost = 0;
   int32_t connector_size = 0;
@@ -314,7 +302,7 @@ Status DeviceQueueOp::PushDataToGPU() {
       }
       handle = GpuBufferMgr::GetInstance().Open(0, channel_name_, data_size, release_function);
       if (handle == INVALID_HANDLE) {
-        return Status(StatusCode::kUnexpectedError, __LINE__, __FILE__, "Failed to open channel for sending data.");
+        return Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__, "Failed to open channel for sending data.");
       }
       is_open = true;
     }
@@ -322,14 +310,14 @@ Status DeviceQueueOp::PushDataToGPU() {
     // Data prefetch only when PS mode enables cache.
     if (items.size() > 0) {
       if (!ps::PsDataPrefetch::GetInstance().PrefetchData(channel_name_, items[0].data_ptr_, items[0].data_len_)) {
-        return Status(StatusCode::kTimeOut, __LINE__, __FILE__, "Failed to prefetch data.");
+        return Status(StatusCode::kMDTimeOut, __LINE__, __FILE__, "Failed to prefetch data.");
       }
     }
     while (!GpuBufferMgr::GetInstance().IsClosed() && !TaskManager::FindMe()->Interrupted()) {
       BlockQueueStatus_T ret = GpuBufferMgr::GetInstance().Push(handle, items, WAIT_TIME);
       if (ret) {
         if (ret == BlockQueueStatus_T::ERROR_INPUT) {
-          return Status(StatusCode::kUnexpectedError, __LINE__, __FILE__, "Invalid input data, please check it.");
+          return Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__, "Invalid input data, please check it.");
         } else {
           if (!stop_send_) {
             MS_LOG(DEBUG) << "Retry pushing data...";
@@ -345,15 +333,15 @@ Status DeviceQueueOp::PushDataToGPU() {
     if (isProfilingEnable) {
       end_time = ProfilingTime::GetCurMilliSecond();
       // record push data time
-      profiling_node->Record(TIME, TDT_PUSH_TIME, send_batch, push_cost);
+      profiling_node->Record(TIME, TDT_PUSH_TIME, send_batch, push_cost, end_time);
       batch_cost = (int32_t)(end_time - batch_start_time);
       // record batch time
-      profiling_node->Record(TIME, BATCH_TIME, send_batch, batch_cost);
+      profiling_node->Record(TIME, BATCH_TIME, send_batch, batch_cost, end_time);
       // record pipeline time
-      profiling_node->Record(TIME, PIPELINE_TIME, send_batch, batch_cost - push_cost);
+      profiling_node->Record(TIME, PIPELINE_TIME, send_batch, batch_cost - push_cost, end_time);
       batch_start_time = end_time;
       // record connector depth
-      profiling_node->Record(CONNECTOR_DEPTH, connector_capacity, send_batch, connector_size);
+      profiling_node->Record(CONNECTOR_DEPTH, connector_capacity, send_batch, connector_size, end_time);
       connector_size = gpu_item_connector_->size();
       connector_capacity = gpu_item_connector_->capacity();
     }
@@ -451,13 +439,13 @@ Status DeviceQueueOp::MallocForGPUData(std::vector<device::DataItemGpu> *items, 
   for (auto &sub_item : *items) {
     RETURN_IF_NOT_OK(pool_[worker_id]->Allocate(sub_item.data_len_, &sub_item.data_ptr_));
     if (sub_item.data_ptr_ == nullptr) {
-      return Status(StatusCode::kOutOfMemory, __LINE__, __FILE__, "Memory malloc failed.");
+      return Status(StatusCode::kMDOutOfMemory, __LINE__, __FILE__, "Memory malloc failed.");
     }
     const unsigned char *column_data = curr_row[i]->GetBuffer();
     if (memcpy_s(sub_item.data_ptr_, sub_item.data_len_, column_data,
                  static_cast<uint32_t>(curr_row[i++]->SizeInBytes())) != 0) {
       MS_LOG(ERROR) << "memcpy_s failed!";
-      return Status(StatusCode::kUnexpectedError, __LINE__, __FILE__, "memcpy_s failed.");
+      return Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__, "memcpy_s failed.");
     }
   }
 
@@ -508,5 +496,23 @@ Status DeviceQueueOp::Accept(NodePass *p, bool *const modified) {
   return p->RunOnNode(shared_from_base<DeviceQueueOp>(), modified);
 }
 
+void DeviceQueueOp::ProfilingRecorder(bool isProfilingEnable, std::shared_ptr<DeviceQueueTracing> profiling_node,
+                                      int64_t send_batch, int32_t tdt_cost, uint64_t *batch_start_time,
+                                      uint64_t *end_time, int32_t connector_capacity, int32_t connector_size) {
+  // Record the pipeline profiling info
+  if (isProfilingEnable) {
+    *end_time = ProfilingTime::GetCurMilliSecond();
+    // record push tdt time
+    profiling_node->Record(TIME, TDT_PUSH_TIME, send_batch + 1, tdt_cost, *end_time);
+    int32_t batch_cost = (int32_t)(*end_time - *batch_start_time);
+    // record batch time
+    profiling_node->Record(TIME, BATCH_TIME, send_batch + 1, batch_cost, *end_time);
+    // record pipeline time
+    profiling_node->Record(TIME, PIPELINE_TIME, send_batch + 1, batch_cost - tdt_cost, *end_time);
+    *batch_start_time = *end_time;
+    // record connector depth
+    profiling_node->Record(CONNECTOR_DEPTH, connector_capacity, send_batch + 1, connector_size, *end_time);
+  }
+}
 }  // namespace dataset
 }  // namespace mindspore

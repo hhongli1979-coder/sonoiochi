@@ -24,6 +24,7 @@
 #include "minddata/dataset/engine/perf/device_queue_tracing.h"
 #include "minddata/dataset/engine/perf/connector_size.h"
 #include "minddata/dataset/engine/perf/connector_throughput.h"
+#include "minddata/dataset/engine/perf/cpu_sampling.h"
 #include "minddata/dataset/engine/perf/dataset_iterator_tracing.h"
 #include "minddata/dataset/util/log_adapter.h"
 
@@ -79,6 +80,10 @@ Status ProfilingManager::Initialize() {
   std::shared_ptr<Sampling> connector_thr_sampling = std::make_shared<ConnectorThroughput>(tree_);
   RETURN_IF_NOT_OK(RegisterSamplingNode(connector_thr_sampling));
 
+#ifndef ENABLE_ANDROID
+  std::shared_ptr<Sampling> cpu_sampling = std::make_shared<CpuSampling>(tree_);
+  RETURN_IF_NOT_OK(RegisterSamplingNode(cpu_sampling));
+#endif
   return Status::OK();
 }
 
@@ -93,7 +98,7 @@ Status ProfilingManager::RegisterTracingNode(std::shared_ptr<Tracing> node) {
   // Check if node with the same name has already been registered.
   auto exist = tracing_nodes_.find(node->Name());
   if (exist != tracing_nodes_.end()) {
-    return Status(StatusCode::kProfilingError, "Profiling node already exist: " + node->Name());
+    return Status(StatusCode::kMDProfilingError, "Profiling node already exist: " + node->Name());
   }
   // Register the node with its name as key.
   RETURN_IF_NOT_OK(node->Init(dir_path_, device_id_));
@@ -106,7 +111,7 @@ Status ProfilingManager::GetTracingNode(const std::string &name, std::shared_ptr
   // Check if node with the same name has already been registered.
   auto exist = tracing_nodes_.find(name);
   if (exist == tracing_nodes_.end()) {
-    return Status(StatusCode::kProfilingError, "Profiling node does not exist: " + name);
+    return Status(StatusCode::kMDProfilingError, "Profiling node does not exist: " + name);
   }
   // Fetch node.
   *node = tracing_nodes_[name];
@@ -118,7 +123,7 @@ Status ProfilingManager::RegisterSamplingNode(std::shared_ptr<Sampling> node) {
   // Check if node with the same name has already been registered.
   auto exist = sampling_nodes_.find(node->Name());
   if (exist != sampling_nodes_.end()) {
-    return Status(StatusCode::kProfilingError, "Profiling node already exist: " + node->Name());
+    return Status(StatusCode::kMDProfilingError, "Profiling node already exist: " + node->Name());
   }
   // Register the node with its name as key.
   RETURN_IF_NOT_OK(node->Init(dir_path_, device_id_));
@@ -131,7 +136,7 @@ Status ProfilingManager::GetSamplingNode(const std::string &name, std::shared_pt
   // Check if node with the same name has already been registered.
   auto exist = sampling_nodes_.find(name);
   if (exist == sampling_nodes_.end()) {
-    return Status(StatusCode::kProfilingError, "Profiling node does not exist: " + name);
+    return Status(StatusCode::kMDProfilingError, "Profiling node does not exist: " + name);
   }
   // Fetch node.
   *node = sampling_nodes_[name];
@@ -168,7 +173,7 @@ Status ProfilingManager::ChangeFileMode() {
   return Status::OK();
 }
 
-int64_t ProfilingTime::GetCurMilliSecond() {
+uint64_t ProfilingTime::GetCurMilliSecond() {
   // because cpplint does not allow using namespace
   using std::chrono::duration_cast;
   using std::chrono::milliseconds;

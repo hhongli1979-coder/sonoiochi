@@ -83,6 +83,9 @@ enum OperateType {
   EQUAL,
   NOTEQUAL,
   LESSEQUAL,
+  LOGICALAND,
+  LOGICALOR,
+  LOGICALNOT,
   FLOOR,
   SQUAREDDIFFERENCE,
   GREATER,
@@ -90,6 +93,10 @@ enum OperateType {
   RECIPROCAL,
   GELU,
   GELUGRAD,
+  ASIN,
+  ACOS,
+  ASINGRAD,
+  ACOSGRAD,
 };
 
 class CPUKernel : public kernel::KernelMod {

@@ -17,6 +17,7 @@
 from mindspore.ops.primitive import constexpr, Primitive
 from mindspore.ops import Reshape, Transpose, Pack, Unpack
 from mindspore.common import Tensor
+from mindspore._checkparam import Validator
 from ..cell import Cell
 
 __all__ = ['TimeDistributed']
@@ -69,24 +70,24 @@ class TimeDistributed(Cell):
     Args:
         layer(Union[Cell, Primitive]): The Cell or Primitive which will be wrapped.
         time_axis(int): The axis of time_step.
-        reshape_with_axis(int): The axis which time_axis will be reshaped with. Default: 'None'.
+        reshape_with_axis(int): The axis which time_axis will be reshaped with. Default: None.
 
-    Raises:
-        TypeError: If cell is not a Cell or Primitive.
-
-    inputs:
-        -**input**(Tensor)-Tensor of shape: math:'(N, T, *)'
+    Inputs:
+        - **input** (Tensor) - Tensor of shape :math:`(N, T, *)`.
 
     Outputs:
-        Tensor of shape: math:'(N, T, *)'
+        Tensor of shape :math:`(N, T, *)`
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
+    Raises:
+        TypeError: If layer is not a Cell or Primitive.
+
     Examples:
         >>> input = Tensor(np.random.random([32, 10, 3]), mindspore.float32)
         >>> dense = nn.Dense(3, 6)
-        >>> net = TimeDistributed(dense, time_axis=1, reshape_with_axis=0)
+        >>> net = nn.TimeDistributed(dense, time_axis=1, reshape_with_axis=0)
         >>> output = net(input)
         >>> print(output.shape)
         (32, 10, 6)
@@ -97,6 +98,9 @@ class TimeDistributed(Cell):
             raise TypeError("Please initialize TimeDistributed with mindspore.nn.Cell or "
                             "mindspore.ops.Primitive instance. You passed: {input}".format(input=layer))
         super(TimeDistributed, self).__init__()
+        Validator.check_is_int(time_axis)
+        if reshape_with_axis is not None:
+            Validator.check_is_int(reshape_with_axis)
         self.layer = layer
         self.time_axis = time_axis
         self.reshape_with_axis = reshape_with_axis

@@ -40,16 +40,13 @@ def serialize(dataset, json_filepath=""):
         OSError cannot open a file
 
     Examples:
-        >>> import mindspore.dataset as ds
-        >>> import mindspore.dataset.transforms.c_transforms as C
-        >>> DATA_DIR = "../../data/testMnistData"
-        >>> data = ds.MnistDataset(DATA_DIR, 100)
-        >>> one_hot_encode = C.OneHot(10)  # num_classes is input argument
-        >>> data = data.map(operation=one_hot_encode, input_column_names="label")
-        >>> data = data.batch(batch_size=10, drop_remainder=True)
-        >>>
-        >>> ds.engine.serialize(data, json_filepath="mnist_dataset_pipeline.json")  # serialize it to json file
-        >>> serialized_data = ds.engine.serialize(data)  # serialize it to Python dict
+        >>> dataset = ds.MnistDataset(mnist_dataset_dir, 100)
+        >>> one_hot_encode = c_transforms.OneHot(10)  # num_classes is input argument
+        >>> dataset = dataset.map(operation=one_hot_encode, input_column_names="label")
+        >>> dataset = dataset.batch(batch_size=10, drop_remainder=True)
+        >>> # serialize it to json file
+        >>> ds.engine.serialize(dataset, json_filepath="/path/to/mnist_dataset_pipeline.json")
+        >>> serialized_data = ds.engine.serialize(dataset)  # serialize it to Python dict
     """
     return dataset.to_json(json_filepath)
 
@@ -69,20 +66,16 @@ def deserialize(input_dict=None, json_filepath=None):
         OSError cannot open a file.
 
     Examples:
-        >>> import mindspore.dataset as ds
-        >>> import mindspore.dataset.transforms.c_transforms as C
-        >>> DATA_DIR = "../../data/testMnistData"
-        >>> data = ds.MnistDataset(DATA_DIR, 100)
-        >>> one_hot_encode = C.OneHot(10)  # num_classes is input argument
-        >>> data = data.map(operation=one_hot_encode, input_column_names="label")
-        >>> data = data.batch(batch_size=10, drop_remainder=True)
-        >>>
+        >>> dataset = ds.MnistDataset(mnist_dataset_dir, 100)
+        >>> one_hot_encode = c_transforms.OneHot(10)  # num_classes is input argument
+        >>> dataset = dataset.map(operation=one_hot_encode, input_column_names="label")
+        >>> dataset = dataset.batch(batch_size=10, drop_remainder=True)
         >>> # Use case 1: to/from json file
-        >>> ds.engine.serialize(data, json_filepath="mnist_dataset_pipeline.json")
-        >>> data = ds.engine.deserialize(json_filepath="mnist_dataset_pipeline.json")
+        >>> ds.engine.serialize(dataset, json_filepath="/path/to/mnist_dataset_pipeline.json")
+        >>> dataset = ds.engine.deserialize(json_filepath="/path/to/mnist_dataset_pipeline.json")
         >>> # Use case 2: to/from Python dictionary
-        >>> serialized_data = ds.engine.serialize(data)
-        >>> data = ds.engine.deserialize(input_dict=serialized_data)
+        >>> serialized_data = ds.engine.serialize(dataset)
+        >>> dataset = ds.engine.deserialize(input_dict=serialized_data)
 
     """
     data = None
@@ -168,6 +161,17 @@ def create_node(node):
     # Find a matching Dataset class and call the constructor with the corresponding args.
     # When a new Dataset class is introduced, another if clause and parsing code needs to be added.
     # Dataset Source Ops (in alphabetical order)
+    pyobj = create_dataset_node(pyclass, node, dataset_op)
+    if not pyobj:
+        # Dataset Ops (in alphabetical order)
+        pyobj = create_dataset_operation_node(node, dataset_op)
+
+    return pyobj
+
+
+def create_dataset_node(pyclass, node, dataset_op):
+    """Parse the key, value in the dataset node dictionary and instantiate the Python Dataset object"""
+    pyobj = None
     if dataset_op == 'CelebADataset':
         sampler = construct_sampler(node.get('sampler'))
         num_samples = check_and_replace_input(node.get('num_samples'), 0, None)
@@ -189,7 +193,7 @@ def create_node(node):
 
     elif dataset_op == 'ClueDataset':
         shuffle = to_shuffle_mode(node.get('shuffle'))
-        if shuffle is not None and isinstance(shuffle, str):
+        if isinstance(shuffle, str):
             shuffle = de.Shuffle(shuffle)
         num_samples = check_and_replace_input(node.get('num_samples'), 0, None)
         pyobj = pyclass(node['dataset_files'], node.get('task'),
@@ -205,7 +209,7 @@ def create_node(node):
 
     elif dataset_op == 'CSVDataset':
         shuffle = to_shuffle_mode(node.get('shuffle'))
-        if shuffle is not None and isinstance(shuffle, str):
+        if isinstance(shuffle, str):
             shuffle = de.Shuffle(shuffle)
         num_samples = check_and_replace_input(node.get('num_samples'), 0, None)
         pyobj = pyclass(node['dataset_files'], node.get('field_delim'),
@@ -237,7 +241,7 @@ def create_node(node):
 
     elif dataset_op == 'TextFileDataset':
         shuffle = to_shuffle_mode(node.get('shuffle'))
-        if shuffle is not None and isinstance(shuffle, str):
+        if isinstance(shuffle, str):
             shuffle = de.Shuffle(shuffle)
         num_samples = check_and_replace_input(node.get('num_samples'), 0, None)
         pyobj = pyclass(node['dataset_files'], num_samples,
@@ -246,7 +250,7 @@ def create_node(node):
 
     elif dataset_op == 'TFRecordDataset':
         shuffle = to_shuffle_mode(node.get('shuffle'))
-        if shuffle is not None and isinstance(shuffle, str):
+        if isinstance(shuffle, str):
             shuffle = de.Shuffle(shuffle)
         num_samples = check_and_replace_input(node.get('num_samples'), 0, None)
         pyobj = pyclass(node['dataset_files'], node.get('schema'), node.get('columns_list'),
@@ -260,8 +264,13 @@ def create_node(node):
                         num_samples, node.get('num_parallel_workers'), node.get('shuffle'),
                         node.get('decode'), sampler, node.get('num_shards'), node.get('shard_id'))
 
-    # Dataset Ops (in alphabetical order)
-    elif dataset_op == 'Batch':
+    return pyobj
+
+
+def create_dataset_operation_node(node, dataset_op):
+    """Parse the key, value in the dataset operation node dictionary and instantiate the Python Dataset object"""
+    pyobj = None
+    if dataset_op == 'Batch':
         pyobj = de.Dataset().batch(node['batch_size'], node.get('drop_remainder'))
 
     elif dataset_op == 'Map':
@@ -292,7 +301,7 @@ def create_node(node):
         pyobj = de.Dataset().to_device(node.get('send_epoch_end'), node.get('create_data_info_queue'))
 
     elif dataset_op == 'Zip':
-        # Create ZipDataset instance, giving dummy input dataset that will be overrided in the caller.
+        # Create ZipDataset instance, giving dummy input dataset that will be overrode in the caller.
         pyobj = de.ZipDataset((de.Dataset(), de.Dataset()))
 
     else:

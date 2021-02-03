@@ -167,6 +167,9 @@
 #include "src/ops/size.h"
 #include "src/ops/random_standard_normal.h"
 #include "src/ops/invert_permutation.h"
+#include "src/ops/crop_and_resize.h"
+#include "src/ops/nonzero.h"
+#include "src/ops/erf.h"
 
 #ifdef SUPPORT_TRAIN
 #include "src/ops/neg_grad.h"
@@ -199,6 +202,7 @@
 #include "src/ops/smooth_l1_loss_grad.h"
 #include "src/ops/sigmoid_cross_entropy_with_logits.h"
 #include "src/ops/sigmoid_cross_entropy_with_logits_grad.h"
+#include "src/ops/strided_slice_grad.h"
 #endif
 #endif
 namespace mindspore {
@@ -449,6 +453,10 @@ void PrimitiveC::set_quant_type(const schema::QuantType &quant_type) { this->qua
 
 schema::QuantType PrimitiveC::quant_type() const { return quant_type_; }
 
+bool PrimitiveC::enable_huffman_code() const { return enable_huffman_code_; }
+
+void PrimitiveC::set_enable_huffman_code(bool enable_huffman_code) { this->enable_huffman_code_ = enable_huffman_code; }
+
 std::shared_ptr<PrimitiveC> GetReturnPrim() {
   auto return_primitiveT = new (std::nothrow) schema::PrimitiveT;
   if (return_primitiveT == nullptr) {
@@ -601,7 +609,7 @@ std::shared_ptr<PrimitiveC> PrimitiveC::Create(const Primitive &prim, const std:
     return NewPrimitiveC<While>(prim, inputs, quantType);
   } else if (op_type == "MirrorPad") {
     return NewPrimitiveC<Pad>(prim, inputs, quantType);
-  } else if (op_type == "GatherV2") {
+  } else if (op_type == "Gather") {
     return NewPrimitiveC<Gather>(prim, inputs, quantType);
   } else if (op_type == "OnesLike") {
     return NewPrimitiveC<OnesLike>(prim, inputs, quantType);
@@ -717,6 +725,8 @@ std::shared_ptr<PrimitiveC> PrimitiveC::Create(const Primitive &prim, const std:
     return NewPrimitiveC<SigmoidCrossEntropyWithLogitsGrad>(prim, inputs, quantType);
   } else if (op_type == "Pad") {
     return NewPrimitiveC<Pad>(prim, inputs, quantType);
+  } else if (op_type == "StridedSliceGrad") {
+    return NewPrimitiveC<StridedSliceGrad>(prim, inputs, quantType);
 #else
   } else if (op_type == "Conv2DBackpropInput") {
     return NewPrimitiveC<DeConv2D>(prim, inputs, quantType);
@@ -1018,6 +1028,12 @@ PrimitiveC *PrimitiveC::Create(mindspore::schema::PrimitiveT *primitive) {
       return new (std::nothrow) InvertPermutation(primitive);
     case schema::PrimitiveType_RandomStandardNormal:
       return new (std::nothrow) RandomStandardNormal(primitive);
+    case schema::PrimitiveType_CropAndResize:
+      return new (std::nothrow) CropAndResize(primitive);
+    case schema::PrimitiveType_NonZero:
+      return new (std::nothrow) NonZero(primitive);
+    case schema::PrimitiveType_Erf:
+      return new (std::nothrow) Erf(primitive);
 #ifdef SUPPORT_TRAIN
     case schema::PrimitiveType_ActivationGrad:
       return new (std::nothrow) ActivationGrad(primitive);
@@ -1089,6 +1105,8 @@ PrimitiveC *PrimitiveC::Create(mindspore::schema::PrimitiveT *primitive) {
       return new (std::nothrow) SigmoidCrossEntropyWithLogits(primitive);
     case schema::PrimitiveType_SigmoidCrossEntropyWithLogitsGrad:
       return new (std::nothrow) SigmoidCrossEntropyWithLogitsGrad(primitive);
+    case schema::PrimitiveType_StridedSliceGrad:
+      return new (std::nothrow) StridedSliceGrad(primitive);
 #endif
     default:
       MS_LOG(ERROR) << "Unsupported primitive type in Create : " << schema::EnumNamePrimitiveType(op_type);
@@ -1103,10 +1121,13 @@ schema::QuantType PrimitiveC::quant_type() const { return quant_type_; }
 #endif
 
 int PrimitiveC::Type() const {
-  if (this->primitive_ == nullptr) {
+  if (this->primitive_ == nullptr && this->op_type_ == OP_TYPE_NOT_SET) {
     return schema::PrimitiveType_NONE;
   }
 #ifdef PRIMITIVE_WRITEABLE
+  if (op_type_ != OP_TYPE_NOT_SET) {
+    return op_type_;
+  }
   return this->primitive_->value.type;
 #else
   return this->primitive_->value_type();

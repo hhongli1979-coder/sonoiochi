@@ -1,4 +1,4 @@
-# Copyright 2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -96,13 +96,14 @@ class L1Loss(_Loss):
             Default: "mean".
 
     Inputs:
-        - **input_data** (Tensor) - Tensor of shape :math:`(x_1, x_2, ..., x_R)`. The data type must be float16 or
-          float32.
-        - **target_data** (Tensor) - Tensor of shape :math:`(y_1, y_2, ..., y_S)`. The data type must be float16 or
-          float32.
+        - **input_data** (Tensor) - Tensor of shape :math:`(x_1, x_2, ..., x_R)`.
+        - **target_data** (Tensor) - Tensor of shape :math:`(y_1, y_2, ..., y_S)`.
 
     Outputs:
         Tensor, loss float tensor.
+
+    Raises:
+        ValueError: If `reduction` is not one of 'none', 'mean', 'sum'.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
@@ -149,6 +150,9 @@ class MSELoss(_Loss):
     Outputs:
         Tensor, weighted loss float tensor.
 
+    Raises:
+        ValueError: If `reduction` is not one of 'none', 'mean', 'sum'.
+
     Supported Platforms:
         ``Ascend`` ``GPU``
 
@@ -193,11 +197,17 @@ class SmoothL1Loss(_Loss):
             quadratic to linear. Default: 1.0.
 
     Inputs:
-        - **input_data** (Tensor) - Tensor of shape :math:`(x_1, x_2, ..., x_R)`.
-        - **target_data** (Tensor) - Tensor of shape :math:`(y_1, y_2, ..., y_S)`.
+        - **input_data** (Tensor) - Tensor of shape :math:`(x_1, x_2, ..., x_R)`. Data type must be float16 or float32.
+        - **target_data** (Tensor) - Ground truth data, with the same type and shape as `input_data`.
 
     Outputs:
         Tensor, loss float tensor.
+
+    Raises:
+        TypeError: If `beta` is not a float.
+        TypeError: If dtype of `input_data` or `target_data` is neither float16 not float32.
+        ValueError: If `beta` is less than or equal to 0.
+        ValueError: If shape of `input_data` is not the same as `target_data`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -249,13 +259,19 @@ class SoftmaxCrossEntropyWithLogits(_Loss):
             If "none", do not perform reduction. Default: "none".
 
     Inputs:
-        - **logits** (Tensor) - Tensor of shape (N, C).
+        - **logits** (Tensor) - Tensor of shape (N, C). Data type must be float16 or float32.
         - **labels** (Tensor) - Tensor of shape (N, ). If `sparse` is True, The type of
-          `labels` is mindspore.int32. If `sparse` is False, the type of `labels` is the same as the type of `logits`.
+          `labels` is int32 or int64. If `sparse` is False, the type of `labels` is the same as the type of `logits`.
 
     Outputs:
         Tensor, a tensor of the same shape as logits with the component-wise
         logistic losses.
+
+    Raises:
+        TypeError: If `sparse` is not a bool.
+        TypeError: If `sparse` is True and dtype of `labels` is neither int32 not int64.
+        TypeError: If `sparse` is False and dtype of `labels` is neither float16 not float32.
+        ValueError: If `reduction` is not one of 'none', 'mean', 'sum'.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -274,7 +290,7 @@ class SoftmaxCrossEntropyWithLogits(_Loss):
                  sparse=False,
                  reduction='none'):
         super(SoftmaxCrossEntropyWithLogits, self).__init__(reduction)
-        self.sparse = sparse
+        self.sparse = validator.check_bool(sparse, "sparse")
         self.reduction = reduction
         self.softmax_cross_entropy = _selected_ops.SoftmaxCrossEntropyWithLogits()
         self.one_hot = P.OneHot()
@@ -310,11 +326,10 @@ class DiceLoss(_Loss):
     Args:
         smooth (float): A term added to the denominator to improve numerical stability. Should be greater than 0.
                         Default: 1e-5.
-        threshold (float): A threshold, which is used to compare with the input tensor. Default: 0.5.
 
     Inputs:
-        - **y_pred** (Tensor) - Tensor of shape (N, C).
-        - **y** (Tensor) - Tensor of shape (N, C).
+        - **y_pred** (Tensor) - Tensor of shape (N, ...).
+        - **y** (Tensor) - Tensor of shape (N, ...).
 
     Outputs:
         Tensor, a tensor of shape with the per-example sampled Dice losses.
@@ -323,32 +338,30 @@ class DiceLoss(_Loss):
         ``Ascend``
 
     Examples:
-        >>> loss = nn.Diceloss(smooth=1e-5, threshold=0.5)
+        >>> loss = nn.DiceLoss(smooth=1e-5)
         >>> y_pred = Tensor(np.array([[0.2, 0.5], [0.3, 0.1], [0.9, 0.6]]), mstype.float32)
         >>> y = Tensor(np.array([[0, 1], [1, 0], [0, 1]]), mstype.float32)
         >>> output = loss(y_pred, y)
         >>> print(output)
-        [0.77777076]
+        [0.7953220862819745]
+
+    Raises:
+        ValueError: If the dimensions are different.
+        TypeError: If the type of inputs are not Tensor.
     """
-    def __init__(self, smooth=1e-5, threshold=0.5):
+    def __init__(self, smooth=1e-5):
         super(DiceLoss, self).__init__()
         self.smooth = validator.check_positive_float(smooth, "smooth")
-        self.threshold = validator.check_value_type("threshold", threshold, [float])
         self.reshape = P.Reshape()
 
     def construct(self, logits, label):
         _check_shape(logits.shape, label.shape)
-        logits = self.cast((logits > self.threshold), mstype.float32)
-        label = self.cast(label, mstype.float32)
-        dim = label.shape
-        pred_flat = self.reshape(logits, (dim[0], -1))
-        true_flat = self.reshape(label, (dim[0], -1))
+        intersection = self.reduce_sum(self.mul(logits.view(-1), label.view(-1)))
+        unionset = self.reduce_sum(self.mul(logits.view(-1), logits.view(-1))) + \
+                   self.reduce_sum(self.mul(label.view(-1), label.view(-1)))
 
-        intersection = self.reduce_sum((pred_flat * true_flat), 1)
-        unionset = self.reduce_sum(pred_flat, 1) + self.reduce_sum(true_flat, 1)
-
-        dice = (2 * intersection + self.smooth) / (unionset + self.smooth)
-        dice_loss = 1 - self.reduce_sum(dice) / dim[0]
+        single_dice_coeff = (2 * intersection) / (unionset + self.smooth)
+        dice_loss = 1 - single_dice_coeff / label.shape[0]
 
         return dice_loss
 
@@ -366,7 +379,7 @@ class SampledSoftmaxLoss(_Loss):
         num_sampled (int): The number of classes to randomly sample per batch.
         num_classes (int): The number of possible classes.
         num_true (int): The number of target classes per training example.
-        sampled_values (Tuple):  Tuple of (`sampled_candidates`, `true_expected_count`,
+        sampled_values (Union[list, tuple]):  List or tuple of (`sampled_candidates`, `true_expected_count`,
             `sampled_expected_count`) returned by a `*CandidateSampler` function.
             Default to None, `UniformCandidateSampler` is applied.
         remove_accidental_hits (bool): Whether to remove "accidental hits"
@@ -386,10 +399,18 @@ class SampledSoftmaxLoss(_Loss):
     Outputs:
         Tensor, a tensor of shape (N) with the per-example sampled softmax losses.
 
+    Raises:
+        TypeError: If `sampled_values` is not a list or tuple.
+        TypeError: If dtype of `labels` is neither int32 not int64.
+        ValueError: If `reduction` is not one of 'none', 'mean', 'sum'.
+        ValueError: If `num_sampled` or `num_true` is great than `num_classes`.
+        ValueError: If length of `sampled_values` is not equal to 3.
+
     Supported Platforms:
         ``GPU``
 
     Examples:
+        >>> mindspore.set_seed(1)
         >>> loss = nn.SampledSoftmaxLoss(num_sampled=4, num_classes=7, num_true=1)
         >>> weights = Tensor(np.random.randint(0, 9, [7, 10]), mindspore.float32)
         >>> biases = Tensor(np.random.randint(0, 9, [7]), mindspore.float32)
@@ -397,7 +418,7 @@ class SampledSoftmaxLoss(_Loss):
         >>> inputs = Tensor(np.random.randint(0, 9, [3, 10]), mindspore.float32)
         >>> output = loss(weights, biases, labels, inputs)
         >>> print(output)
-        [ 4.0181947 46.050743   7.0009117]
+        [4.6051701e+01 1.4000047e+01 6.1989022e-06]
     """
 
     def __init__(self, num_sampled, num_classes, num_true=1,
@@ -415,7 +436,7 @@ class SampledSoftmaxLoss(_Loss):
             raise ValueError(f"num_true {num_true} is great than num_classes {num_classes}.")
         if sampled_values is not None:
             if not isinstance(sampled_values, (list, tuple)):
-                raise TypeError(f"sampled_values {sampled_values} is not a list.")
+                raise TypeError(f"sampled_values {sampled_values} is not a list or tuple.")
             if len(sampled_values) != 3:
                 raise ValueError(f"sampled_values size {len(sampled_values)} is not 3.")
 
@@ -439,7 +460,7 @@ class SampledSoftmaxLoss(_Loss):
         self.log = P.Log()
         self.slice_op = P.Slice()
         self.matmul = P.MatMul(False, True)
-        self.gather_v2 = P.GatherV2()
+        self.gather_v2 = P.Gather()
         self.reduce_max_true = P.ReduceMax(True)
         self.reduce_sum = P.ReduceSum()
         self.reduce_sum_true = P.ReduceSum(True)
@@ -607,6 +628,11 @@ class BCELoss(_Loss):
         Tensor or Scalar, if `reduction` is 'none', then output is a tensor and has the same shape as `inputs`.
         Otherwise, the output is a scalar.
 
+    Raises:
+        TypeError: If dtype of `inputs`, `labels` or `weight`(if given) is neither float16 not float32.
+        ValueError: If `reduction` is not one of 'none', 'mean', 'sum'.
+        ValueError: If shape of `inputs` is not the same as `labels` or `weight`(if given).
+
     Supported Platforms:
         ``Ascend`` ``GPU``
 
@@ -642,6 +668,7 @@ class BCELoss(_Loss):
 def _check_reduced_shape_valid(ori_shape, reduced_shape, axis, cls_name):
     validator.check_reduce_shape(ori_shape, reduced_shape, axis, cls_name)
 
+
 class CosineEmbeddingLoss(_Loss):
     r"""
     Computes the similarity between two tensors using cosine distance.
@@ -669,13 +696,18 @@ class CosineEmbeddingLoss(_Loss):
         - **loss** (Tensor) - If `reduction` is "none", its shape is the same as `y`'s shape, otherwise a scalar value
           will be returned.
 
+    Raises:
+        TypeError: If `margin` is not a float.
+        ValueError: If `reduction` is not one of 'none', 'mean', 'sum'.
+        ValueError: If `margin` is not in range [-1, 1].
+
     Supported Platforms:
         ``Ascend`` ``GPU``
 
     Examples:
         >>> x1 = Tensor(np.array([[0.3, 0.8], [0.4, 0.3]]), mindspore.float32)
         >>> x2 = Tensor(np.array([[0.4, 1.2], [-0.4, -0.9]]), mindspore.float32)
-        >>> y = Tensor(np.array([1,-1]), mindspore.int32)
+        >>> y = Tensor(np.array([1, -1]), mindspore.int32)
         >>> cosine_embedding_loss = nn.CosineEmbeddingLoss()
         >>> output = cosine_embedding_loss(x1, x2, y)
         >>> print(output)

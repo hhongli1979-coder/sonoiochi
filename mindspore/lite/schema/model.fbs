@@ -57,6 +57,7 @@ table Tensor {
     quantParams: [QuantParam];
     quantClusters: [float];
     name: string;
+    enableHuffmanCode: bool = false;
 }
 
 union PrimitiveType {
@@ -271,6 +272,8 @@ union PrimitiveType {
     Size,
     RandomStandardNormal,
     CropAndResize,
+    Erf,
+    StridedSliceGrad
 }
 
 enum QuantType: int {

@@ -22,10 +22,11 @@
 #include "minddata/dataset/engine/cache/cache_common.h"
 #include "minddata/dataset/util/path.h"
 
+namespace ms = mindspore;
 namespace ds = mindspore::dataset;
 
 int main(int argc, char **argv) {
-  ds::Status rc;
+  ms::Status rc;
   ds::CacheAdminArgHandler args;
   std::stringstream arg_stream;
 
@@ -41,14 +42,6 @@ int main(int argc, char **argv) {
   }
   google::InitGoogleLogging(argv[0]);
 #endif
-
-  // Create default spilling dir
-  ds::Path spill_dir = ds::Path(ds::DefaultSpillDir());
-  rc = spill_dir.CreateDirectories();
-  if (!rc.IsOk()) {
-    std::cerr << rc.ToString() << std::endl;
-    return 1;
-  }
 
   if (argc == 1) {
     args.Help();

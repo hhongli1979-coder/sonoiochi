@@ -48,8 +48,12 @@
 
 #define MSVALID(left, x, right) (MSMIN((MSMAX(left, x)), right))
 
+#define COMM_SHAPE_SIZE 4
+#define MAX_SHAPE_SIZE 8
+
 #define DIMENSION_4D 4
 #define DIMENSION_6D 6
+#define DIMENSION_7D 7
 #define kInputIndex 0
 #define kWeightIndex 1
 #define kBiasIndex 2
@@ -64,6 +68,7 @@
 
 typedef enum LiteDataType {
   kDataTypeFloat,
+  kDataTypeFloat16,
   kDataTypeInt,
   kDataTypeInt8,
   KDataTypeBool,

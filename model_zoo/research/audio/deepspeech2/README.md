@@ -19,7 +19,7 @@
 # [DeepSpeech2 Description](#contents)
 
 DeepSpeech2 is a speech recognition models which is trained with CTC loss. It replaces entire pipelines of hand-engineered components with neural networks and can handle a diverse variety of speech including noisy
-environments, accents and different languages. We support training and evaluation on GPU.
+environments, accents and different languages. We support training and evaluation on CPU and GPU.
 
 [Paper](https://arxiv.org/pdf/1512.02595v1.pdf): Amodei, Dario, et al. Deep speech 2: End-to-end speech recognition in english and mandarin.
 
@@ -57,7 +57,7 @@ Dataset used: [LibriSpeech](<http://www.openslr.org/12>)
 - Hardware（GPU）
     - Prepare hardware environment with GPU processor.
 - Framework
-    - [MindSpore](https://cmc-szv.clouddragon.huawei.com/cmcversion/index/search?searchKey=Do-MindSpore%20V100R001C00B622)
+    - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
     - [MindSpore tutorials](https://www.mindspore.cn/tutorial/training/en/master/index.html)
     - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
@@ -97,10 +97,12 @@ usage: train.py  [--use_pretrained USE_PRETRAINED]
                  [--pre_trained_model_path PRE_TRAINED_MODEL_PATH]
                  [--is_distributed IS_DISTRIBUTED]
                  [--bidirectional BIDIRECTIONAL]
+                 [--device_target DEVICE_TARGET]
 options:
     --pre_trained_model_path    pretrained checkpoint path, default is ''
     --is_distributed            distributed training, default is False
     --bidirectional             whether or not to use bidirectional RNN, default is True. Currently, only bidirectional model is implemented
+    --device_target             device where the code will be implemented: "GPU" | "CPU", default is "GPU"
 ```
 
 ### Evaluation
@@ -108,10 +110,12 @@ options:
 ```text
 usage: eval.py  [--bidirectional BIDIRECTIONAL]
                 [--pretrain_ckpt PRETRAIN_CKPT]
+                [--device_target DEVICE_TARGET]
 
 options:
     --bidirectional              whether to use bidirectional RNN, default is True. Currently, only bidirectional model is implemented
     --pretrain_ckpt              saved checkpoint path, default is ''
+    --device_target              device where the code will be implemented: "GPU" | "CPU", default is "GPU"
 ```
 
 ### Options and Parameters
@@ -192,7 +196,25 @@ dataset directory structure is as follows:
 ```
 
 The three *.csv file stores the absolute path of the corresponding
-data. The three*.csv files will be used in training and evaluation process.
+data. After obtaining the 3 csv file, you should modify the configurations in `src/config.py`.
+For training config, the train_manifest should be configured with the path of `libri_train_manifest.csv` and for eval config, it should be configured
+with `libri_test_other_manifest.csv` or `libri_train_manifest.csv`, depending on which dataset is evaluated.
+
+```shell
+...
+for training configuration
+"DataConfig":{
+     train_manifest:'path_to_csv/libri_train_manifest.csv'
+}
+
+for evaluation configuration
+"DataConfig":{
+     train_manifest:'path_to_csv/libri_test_clean_manifest.csv'
+}
+
+```
+
+Before training, some requirements should be installed, including `librosa` and `Levenshtein`
 After installing MindSpore via the official website and finishing dataset processing, you can start training as follows:
 
 ```shell
@@ -201,7 +223,7 @@ After installing MindSpore via the official website and finishing dataset proces
 CUDA_VISIBLE_DEVICES='0' python train.py
 
 # distributed training
-CUDA_VISIBLE_DEVICES='0,1,2,3,4,5,6,7' mpirun --allow-run-as-root -n 8 python train.py --is_distributed=True > log 2>&1 &
+CUDA_VISIBLE_DEVICES='0,1,2,3,4,5,6,7' mpirun --allow-run-as-root -n 8 python train.py --is_distributed > log 2>&1 &
 
 ```
 
@@ -241,7 +263,7 @@ python export.py --pre_trained_model_path='ckpt_path'
 | Speed                      | 2p 2.139s/step                                   |
 | Total time: training       | 2p: around 1 week;                                  |
 | Checkpoint                 | 991M (.ckpt file)                                              |
-| Scripts                    | [DeepSpeech script](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/research/audio/deepspeech) |
+| Scripts                    | [DeepSpeech script](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/research/audio/deepspeech2) |
 
 ### Inference Performance
 
@@ -253,8 +275,8 @@ python export.py --pre_trained_model_path='ckpt_path'
 | Dataset                    | LibriSpeech                         |
 | batch_size                 | 20                                                               |
 | outputs                    | probability                       |
-| Accuracy(test-clean)       | WER: 9.732  CER: 3.270|
-| Accuracy(test-others)      | WER: 28.198 CER: 12.253|
+| Accuracy(test-clean)       | 2p: WER: 9.902  CER: 3.317  8p: WER: 11.593  CER: 3.907|
+| Accuracy(test-others)      | 2p: WER: 28.693 CER: 12.473 8p: WER: 31.397  CER: 13.696|
 | Model for inference        | 330M (.mindir file)                                              |
 
 # [ModelZoo Homepage](#contents)

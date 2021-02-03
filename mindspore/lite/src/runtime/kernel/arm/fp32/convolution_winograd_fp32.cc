@@ -15,7 +15,7 @@
  */
 
 #include "src/runtime/kernel/arm/fp32/convolution_winograd_fp32.h"
-#include "nnacl/fp32/conv_fp32.h"
+#include "nnacl/fp32/conv_winograd_fp32.h"
 #include "nnacl/pack.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
@@ -85,16 +85,18 @@ int ConvolutionWinogradCPUKernel::InitWeightBias() {
   }
   ret = WinogradFilterTransform(origin_weight_, matrix_g, matrix_gt, oc_block);
   if (ret != RET_OK) {
-    MS_LOG(ERROR) << "winograd filter transfrom failed.";
+    MS_LOG(ERROR) << "winograd filter transform failed.";
     return ret;
   }
 
   // init bias
   size_t new_bias_size = oc4 * C4NUM * sizeof(float);
-  bias_data_ = reinterpret_cast<float *>(malloc(new_bias_size));
   if (bias_data_ == nullptr) {
-    MS_LOG(ERROR) << "malloc bias_data_ failed.";
-    return RET_MEMORY_FAILED;
+    bias_data_ = reinterpret_cast<float *>(malloc(new_bias_size));
+    if (bias_data_ == nullptr) {
+      MS_LOG(ERROR) << "malloc bias_data_ failed.";
+      return RET_MEMORY_FAILED;
+    }
   }
   memset(bias_data_, 0, new_bias_size);
   if (in_tensors_.size() == kInputSize2) {
