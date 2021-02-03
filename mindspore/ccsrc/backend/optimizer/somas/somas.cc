@@ -55,14 +55,18 @@ bool Somas::Allocate(const session::KernelGraph *graph) {
 
   // Computing Conflict pairs
   MS_LOG(INFO) << "Start Computing Conflict Pairs";
+  auto start = std::chrono::system_clock::now();
   ComputeConflictPairs();
+  MS_LOG(ERROR)
+    << "Elapsed time of ComputeConflictPairs "
+    << std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now() - start).count() << " ms";
   MS_LOG(INFO) << "End Computing Conflict Pairs";
 
   ret = Assign(graph);
   if (!ret) {
     MS_LOG(EXCEPTION) << "Somas Assign Failed.";
   }
-
+  MS_LOG(ERROR) << "End printing somas log for graph " << graph->graph_id();
   GenStatisticInfo();
   return ret;
 }
@@ -82,10 +86,11 @@ bool Somas::InitSomasTensors(const session::KernelGraph *graph) {
     MS_LOG(INFO) << "No Tensor from graph " << graph->graph_id();
     return true;
   }
+  MS_LOG(ERROR) << "start printing somas log for graph " << graph->graph_id();
 
-  MS_LOG(INFO) << "Created " << streams_list_.size() << " streams (" << streams_groups_.size() << " groups), "
-               << nodes_list_.size() << " nodes, " << tensors_list_.size() << " tensors, and "
-               << contiguous_tensors_list_.size() << " contiguous lists";
+  MS_LOG(ERROR) << "Created " << streams_list_.size() << " streams (" << streams_groups_.size() << " groups), "
+                << nodes_list_.size() << " nodes, " << tensors_list_.size() << " tensors, and "
+                << contiguous_tensors_list_.size() << " contiguous lists";
 
   if (save_graphs_) {
     std::string offline_file_path =
@@ -1425,8 +1430,8 @@ void Somas::GenStatisticInfo() {
   }
 
   const double giga = 1024. * 1024. * 1024.;
-  MS_LOG(INFO) << "Lower Bound: " << lower_bound_ << " (" << lower_bound_ / giga
-               << " GB), Upper Bound: " << upper_bound_ << " (" << upper_bound_ / giga << " GB)";
+  MS_LOG(ERROR) << "Lower Bound: " << lower_bound_ << " (" << lower_bound_ / giga
+                << " GB), Upper Bound: " << upper_bound_ << " (" << upper_bound_ / giga << " GB)";
 
   MS_LOG(INFO) << "\nTotal Dynamic Size (Upper Bound):\t" << upper_bound_ << "\n"
                << "Theoretical Optimal Size (Lower Bound):\t" << lower_bound_ << "\n"

@@ -76,7 +76,7 @@ Status SomasSolverPre::Solving(const session::KernelGraph *graph,
       max_offset_ = pSolver->GetUpperbound();
       const double giga = 1024. * 1024. * 1024.;
       MS_LOG(INFO) << "SomasSolver::Solving SUCCESS";
-      MS_LOG(INFO) << "SomasSolver::Solving RESULT: " << max_offset_ << " (" << max_offset_ / (giga) << " GB)";
+      MS_LOG(ERROR) << "SomasSolver::Solving RESULT: " << max_offset_ << " (" << max_offset_ / (giga) << " GB)";
     }
     auto context_ptr = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(context_ptr);
