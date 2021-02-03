@@ -116,7 +116,7 @@ if __name__ == '__main__':
     context.set_context(mode=context.GRAPH_MODE, device_target=args.device_target, save_graphs=False)
     if args.device_target == "Ascend":
         device_id = int(os.getenv('DEVICE_ID'))
-        ontext.set_context(device_id=device_id)
+        context.set_context(device_id=device_id)
     cfg_unet = cfg_unet_ascend if args.device_target == 'Ascend' else cfg_unet_gpu
     epoch_size = cfg_unet['epochs'] if not args.run_distribute else cfg_unet['distribute_epochs']
     batch_size = cfg_unet['batchsize'] if not args.run_distribute else cfg_unet['distribute_batchsize']
