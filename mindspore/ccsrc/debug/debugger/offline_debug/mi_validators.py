@@ -37,17 +37,15 @@ def check_add_watchpoint(method):
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
-        [id, watch_condition, check_node_list, parameter_list], _ = parse_user_args(method, *args, **kwargs)
+        [id, watch_condition, check_nodes, parameter_list], _ = parse_user_args(method, *args, **kwargs)
 
         type_check(id, (int,), "id")
-        type_check(watch_condition, (dict,), "watch_condition")
-        for node_name, device_ids in watch_condition.items():
-             type_check(node_name, (str,), "node_name")
-             type_check_list(device_ids, (int,), "device_ids")
-        type_check_list(check_node_list, (tuple,), "check_node_list")
-        for elem in check_node_list:
-            type_check(elem[0], (str,), "check_node_list")
-            type_check(elem[1], (bool,), "check_node_list")
+        type_check(watch_condition, (int,), "watch_condition")
+        for node_name, node_info in check_nodes.items():
+            type_check(node_name, (str,), "node_name")
+            type_check(node_info, (dict,), "node_info")
+            for key, value in node_info.items():
+                type_check(key, (str,), "node_info_key")
 
         return method(self, *args, **kwargs)
 
@@ -124,7 +122,7 @@ def check_tensor_data_init(method):
     @wraps(method)
     def new_method(self, *args, **kwargs):
         [data_ptr, data_size, dtype, shape], _ = parse_user_args(method, *args, **kwargs)
-        type_check(data_ptr, (str,), "data_ptr")
+        type_check(data_ptr, (bytes,), "data_ptr")
         type_check(data_size, (int,), "data_size")
         type_check(dtype, (int,), "dtype")
         type_check_list(shape, (int,), "shape")

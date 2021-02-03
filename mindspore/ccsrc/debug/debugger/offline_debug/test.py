@@ -68,3 +68,11 @@ print("parameters ", watchpoint_hit.parameters)
 print("parameter 1 name ", watchpoint_hit.parameters[0].name)
 print("error code ", watchpoint_hit.error_code)
 print("device id ", watchpoint_hit.device_id)
+
+#test if python can create tensor data
+tensor = d.TensorData(b'\xba\xd0\xba\xd0', 4, 0, [2, 2])
+print("TensorData attributes: ")
+print("data ptr ", tensor.data_ptr)
+print("data size ", tensor.data_size)
+print("tensor dtype ", tensor.dtype)
+print("tensor shape ", tensor.shape)
