@@ -361,9 +361,9 @@ class Block(nn.Cell):
     def __init__(self, config, layer_idx):
         super(Block, self).__init__()
         scale = 1.0
-        self.layernorm1 = LayerNorm((config.embedding_size,)).to_float(config.compute_dtype)
+        self.layernorm1 = nn.LayerNorm((config.embedding_size,)).to_float(config.compute_dtype)
         self.attention = Attention(config, scale, layer_idx)
-        self.layernorm2 = LayerNorm((config.embedding_size,)).to_float(config.compute_dtype)
+        self.layernorm2 = nn.LayerNorm((config.embedding_size,)).to_float(config.compute_dtype)
         self.output = Output(config, scale)
         self.post_layernorm_residual = config.post_layernorm_residual
 
@@ -410,28 +410,29 @@ class GPT_Model(nn.Cell):
         self.blocks = nn.CellList()
         for i in range(config.num_layers):
             self.blocks.append(Block(config, i+1))
-        self.layernorm = LayerNorm((config.embedding_size,)).to_float(config.compute_dtype)
+        self.layernorm = nn.LayerNorm((config.embedding_size,)).to_float(config.compute_dtype)
         self.use_past = config.use_past
         self.past = tuple([None]*config.num_layers)
         self.num_layers = config.num_layers
+        self.eod_reset = config.eod_reset
 
-    def construct(self, input_ids, input_mask, layer_past=None):
+    def construct(self, input_ids, input_mask, input_position=None, attention_mask=None, layer_past=None):
         """GPT model"""
         if not self.use_past:
             layer_past = self.past
 
         input_embedding, embedding_table = self.word_embedding(input_ids)
 
-        batch_size, seq_length = F.shape(input_ids)
-        input_position = F.tuple_to_array(F.make_range(seq_length))
-        input_position = P.Tile()(input_position, (batch_size, 1))
-
+        if not self.eod_reset:
+            batch_size, seq_length = F.shape(input_ids)
+            input_position = F.tuple_to_array(F.make_range(seq_length))
+            input_position = P.Tile()(input_position, (batch_size, 1))
+            attention_mask = self.get_attention_mask(input_mask)
 
         position_embedding = self.position_embedding(input_position)
         hidden_states = input_embedding + position_embedding
 
         hidden_states = P.Cast()(hidden_states, mstype.float16)
-        attention_mask = self.get_attention_mask(input_mask)
         attention_mask = P.ExpandDims()(attention_mask, 1)
 
         present_layer = ()
@@ -489,8 +490,8 @@ class GPT(nn.Cell):
         self.backbone = GPT_Model(config)
         self.head = GPT_Head(config)
 
-    def construct(self, input_ids, input_mask, past=None):
-        output_states, _, embedding_table = self.backbone(input_ids, input_mask, past)
+    def construct(self, input_ids, input_mask, input_position=None, attention_mask=None, past=None):
+        output_states, _, embedding_table = self.backbone(input_ids, input_mask, input_position, attention_mask, past)
         logits = self.head(output_states, embedding_table)
         return logits
 
@@ -552,10 +553,10 @@ class GPTWithLoss(nn.Cell):
         self.loss = loss
         self.eos_token = eos_token
 
-    def construct(self, input_ids, past=None):
+    def construct(self, input_ids, input_position=None, attention_mask=None,  past=None):
         tokens = input_ids[:, :-1]
         input_mask = F.cast(F.not_equal(tokens, self.eos_token), mstype.float32)
-        logits = self.network(tokens, input_mask, past)
+        logits = self.network(tokens, input_mask, input_position, attention_mask, past)
         labels = input_ids[:, 1:]
         output = self.loss(logits, labels, input_mask)
         return output

@@ -78,12 +78,13 @@ def run_train():
                        post_layernorm_residual=False,
                        dropout_rate=0.1,
                        compute_dtype=mstype.float16,
+                       eod_reset=False,
                        use_past=False)
     gpt = GPT(config)
     loss = CrossEntropyLoss(config)
     gpt_with_loss = GPTWithLoss(gpt, loss)
 
-    ds = create_dataset(config.batch_size, data_path=args_opt.data_path, device_num=device_num, rank=rank)
+    ds = create_dataset(config.batch_size, data_path=args_opt.data_path, device_num=device_num, rank=rank, eod_reset=config.eod_reset)
 
 
     epoch_num = args_opt.epoch_size

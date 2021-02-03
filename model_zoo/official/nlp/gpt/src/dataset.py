@@ -22,8 +22,34 @@ import mindspore.dataset as ds
 import mindspore.dataset.transforms.c_transforms as C
 import mindspore.common.dtype as mstype
 
+def get_input_data(input_ids, eod_token):
+    """
+    Generate position_id and attention_mask according to input_ids considering eod reset
 
-def create_dataset(batch_size, data_path, device_num=1, rank=0, drop=True):
+    Inputs:
+        input_ids: the input token ids
+        eod_token: the certain id for "eod"
+
+    returns:
+        input_ids: the input toekn ids
+        position_id: the position ids considering eod reset
+        attention_mask: the attention mask considering eod reset
+    """
+    seq_length = input_ids.shape[0] - 1
+    attention_mask = np.tril(np.ones(shape=(seq_length, seq_length)))
+    position_id = np.arange(seq_length)
+    
+    eod_index = position_id[input_ids[:-1] == end_token]
+    prev_index = 0
+    for i in range(eod_index.size):
+        index = eod_index[i]
+        attention_mask[[index + 1]:, :[index + 1]] = 0
+        position_id[[index + 1]] -= (index + 1 -prev_index)
+        prev_index = index + 1
+    return input_ids, position_id, attention_mask
+
+
+def create_dataset(batch_size, data_path, device_num=1, rank=0, drop=True, eod_reset=False, eod_id=50256):
     """
     Create dataset
 
@@ -42,6 +68,9 @@ def create_dataset(batch_size, data_path, device_num=1, rank=0, drop=True):
     print(data)
     dataset = ds.MindDataset(data, columns_list=["input_ids"], shuffle=True, num_shards=device_num, shard_id=rank)
     type_cast_op = C.TypeCast(mstype.int32)
+    if eod_reset:
+        map_func = (lambda input_ids: get_input_data(input_ids, eod_id))
+        dataset = dataset.map(operations=map_func, input_columns=["input_ids"], output_columns=["input_ids", "position_id", "attention_mask"], column_order=["input_ids", "position_id", "attention_mask"])
     dataset = dataset.map(input_columns="input_ids", operations=type_cast_op)
     dataset = dataset.batch(batch_size, drop_remainder=drop)
     dataset = dataset.repeat(1)

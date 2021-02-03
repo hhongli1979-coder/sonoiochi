@@ -42,6 +42,7 @@ class GPTConfig:
                  post_layernorm_residual=False,
                  dropout_rate=0.1,
                  compute_dtype=mstype.float16,
+                 eod_reset=False,
                  use_past=False):
         self.batch_size = batch_size
         self.seq_length = seq_length
@@ -54,6 +55,7 @@ class GPTConfig:
         self.dropout_rate = dropout_rate
         self.compute_dtype = compute_dtype
         self.use_past = use_past
+        self.eod_reset = eod_reset
 
 
 
