@@ -39,6 +39,7 @@ from .dtypes import (int_, int8, int16, int32, int64, uint, uint8, uint16,
 from .math_ops import (mean, inner, add, subtract, multiply, divide, power,
                        dot, outer, tensordot, absolute)
 
+abs = absolute #pylint: disable=redefined-builtin
 
 array_ops_module = ['transpose', 'expand_dims', 'squeeze', 'rollaxis', 'swapaxes', 'reshape',
                     'ravel', 'concatenate', 'where', 'atleast_1d', 'atleast_2d', 'atleast_3d',
@@ -50,7 +51,7 @@ array_creations_module = ['array', 'asarray', 'asfarray', 'ones', 'zeros', 'full
                           'tri', 'trace']
 
 math_module = ['mean', 'inner', 'add', 'subtract', 'multiply', 'divide', 'power',
-               'dot', 'outer', 'tensordot', 'absolute']
+               'dot', 'outer', 'tensordot', 'absolute', 'abs']
 
 __all__ = array_ops_module + array_creations_module + math_module + numeric_types
 
