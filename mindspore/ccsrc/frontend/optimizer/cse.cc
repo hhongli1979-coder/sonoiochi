@@ -104,15 +104,25 @@ bool CSE::BuildOrderGroupAndDoReplace(const FuncGraphManagerPtr manager) const {
   return changed;
 }
 
-std::vector<std::vector<size_t>> GenerateLoadGroups(const FuncGraphPtr &fg, const std::vector<AnfNodePtr> &toposet) {
+std::vector<std::vector<size_t>> GenerateLoadGroups(const FuncGraphPtr &fg, const std::vector<AnfNodePtr> &toposet,
+                                                    std::vector<AnfNodePtr> *need_replace_loads) {
   std::unordered_map<AnfNodePtr, size_t> load_groups_record;
   std::vector<std::vector<size_t>> load_groups;
+  std::unordered_set<AnfNodePtr> unload_users_record;
   for (size_t i = 0; i < toposet.size(); i++) {
     auto &node = toposet[i];
-    if (!IsPrimitiveCNode(node, prim::kPrimLoad)) {
+    auto cnode = node->cast<CNodePtr>();
+    if (cnode == nullptr) {
       continue;
     }
-    auto cnode = node->cast<CNodePtr>();
+    if (!IsPrimitiveCNode(cnode, prim::kPrimLoad)) {
+      for (const auto &input : cnode->inputs()) {
+        if (input->isa<Parameter>()) {
+          unload_users_record.insert(input);
+        }
+      }
+      continue;
+    }
     // Exclude free variable node.
     if (cnode->func_graph() != fg) {
       continue;
@@ -122,6 +132,9 @@ std::vector<std::vector<size_t>> GenerateLoadGroups(const FuncGraphPtr &fg, cons
     if (load_groups_record.find(load_param) == load_groups_record.end()) {
       load_groups_record[load_param] = load_groups.size();
       load_groups.push_back({i});
+      if (unload_users_record.find(load_param) == unload_users_record.end()) {
+        need_replace_loads->emplace_back(cnode);
+      }
     } else {
       // not first time get same input1 of load
       load_groups[load_groups_record[load_param]].push_back(i);
@@ -269,13 +282,52 @@ bool ReplaceSameGroupLoad(const FuncGraphManagerPtr &manager, const FuncGraphPtr
   return true;
 }
 
+AnfNodePtr GetFirstMonad(const FuncGraphPtr &fg) {
+  auto &params = fg->parameters();
+  auto end = (params.size() > 1) ? (params.rbegin() + 2) : params.rend();
+  auto iter = std::find_if(params.rbegin(), end, [](const AnfNodePtr &para) {
+    return HasAbstractUMonad(para);
+  });
+  if (iter != end) {
+    return *iter;
+  }
+  auto monad = NewValueNode(kUMonad);
+  monad->set_abstract(kUMonad->ToAbstract());
+  return monad;
+}
+
+// Replace UpdateStates with U for first load.
+// Covert:
+// u1 = UpdateState(u, c)
+// p1 = Load(para1, u1)  // first load for para1
+// To:
+// u1 = UpdateState(u, c)
+// p1 = Load(para1, u')  // u' is first monad in graph or new monad
+void ReplaceUpdateStateForLoad(const FuncGraphPtr &fg, const std::vector<AnfNodePtr> &need_replace_loads) {
+  constexpr size_t second_input_index = 2;
+  auto monad = GetFirstMonad(fg);
+  for (const auto &load_node : need_replace_loads) {
+    if (!IsPrimitiveCNode(load_node, prim::kPrimLoad)) {
+      continue;
+    }
+    auto update_state = load_node->cast<CNodePtr>()->input(second_input_index);
+    if (!IsPrimitiveCNode(update_state, prim::kPrimUpdateState)) {
+      continue;
+    }
+    auto mgr = fg->manager();
+    mgr->SetEdge(load_node, second_input_index, monad);
+  }
+}
+
 // Node1{primLoad,X,Y1},...,Node{Node's input != X},...,Node2{primLoad,X,Y2},... =>
 // Node1{primLoad,X,Y1},...,Node{Nodes' input != X},...,Node1,...
 bool CSE::ReplaceAutoMonadNode(const FuncGraphManagerPtr &manager) const {
   auto changed = false;
   for (const FuncGraphPtr &fg : manager->func_graphs()) {
     std::vector<AnfNodePtr> toposet = TopoSort(fg->get_return());
-    std::vector<std::vector<size_t>> load_groups = GenerateLoadGroups(fg, toposet);
+    std::vector<AnfNodePtr> need_replace_loads;
+    std::vector<std::vector<size_t>> load_groups = GenerateLoadGroups(fg, toposet, &need_replace_loads);
+    ReplaceUpdateStateForLoad(fg, need_replace_loads);
     // split group if there is no-load node between two load nodes.
     std::vector<std::vector<size_t>> need_merge_loads;
     for (auto &group : load_groups) {
