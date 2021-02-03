@@ -2691,7 +2691,8 @@ void PynativeExecutor::GradGraph(const FuncGraphPtr &g, const GradOperationPtr &
   df_builder->set_flag(FUNC_GRAPH_FLAG_CORE, true);
   df_builder->debug_info()->set_name(ss.str());
 
-  auto df = grad_op->GetGrad(NewValueNode(g), nullptr, top_g->parameters(), weights);
+  auto fg_node = NewValueNode(g);
+  auto df = grad_op->GetGrad(fg_node, nullptr, top_g->parameters(), weights);
   std::vector<AnfNodePtr> inputs = {NewValueNode(df)};
   auto df_params = df_builder->parameters();
   if (df_params.size() < arg_size) {
