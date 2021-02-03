@@ -1,3 +1,17 @@
+# Copyright 2021 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ============================================================================
 import numpy as np
 import mindspore.nn as nn
 import mindspore.common.dtype as mstype
@@ -6,18 +20,11 @@ from mindspore import Tensor
 from mindspore import context
 class BoundingBoxDecode(nn.Cell):
     """
-    Proposal subnet.
+    BoundintBox Decoder.
 
-    Args:
-        config (dict): Config.
     Returns:
-        Tensor, encoded bounding boxes.
-
-    Examples:
-        Proposal(config = config, batch_size = 1, num_classes = 81, use_sigmoid_cls = True, \
-                target_means=(.0, .0, .0, .0), target_stds=(1.0, 1.0, 1.0, 1.0))
+        pred_box(Tensor): decoder bounding boxes.
     """
-
     def __init__(self):
         super(BoundingBoxDecode, self).__init__()
         self.split = P.Split(axis=1, output_num=4)
@@ -29,10 +36,8 @@ class BoundingBoxDecode(nn.Cell):
 
     def construct(self, bboxes, deltas):
         """
-        computes the distance from ground-truth boxes to the given boxes, normed by their size
-        :param anchor_box: n * 4 numpy array, given boxes
-        :param gt_box: n * 4 numpy array, ground-truth boxes
-        :return: deltas: n * 4 numpy array, ground-truth boxes
+        boxes(Tensor): boundingbox.
+        deltas(Tensor): delta between boundingboxs and anchors.
         """
         x1, y1, x2, y2 = self.split(bboxes)
         width = x2 - x1 + self.ones

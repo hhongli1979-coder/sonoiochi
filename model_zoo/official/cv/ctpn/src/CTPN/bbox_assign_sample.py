@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -79,7 +79,6 @@ class BboxAssignSample(nn.Cell):
         self.random_choice_with_mask_neg = P.RandomChoiceWithMask(self.num_expected_neg)
         self.reshape = P.Reshape()
         self.equal = P.Equal()
-        #self.bounding_box_encode = P.BoundingBoxEncode(means=(0.0, 0.0, 0.0, 0.0), stds=(1.0, 1.0, 1.0, 1.0))
         self.bounding_box_encode = BoundingBoxEncode()
         self.scatterNdUpdate = P.ScatterNdUpdate()
         self.scatterNd = P.ScatterNd()

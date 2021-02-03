@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -72,9 +72,6 @@ config1 = EasyDict({
     "decay_epoch": 1,
     "warmup_epoch": 10,
     "warmup_mode": "linear",
-    "sgd_step": [8, 11],
-    "sgd_momentum": 0.9,
-    "base_step": 1764,
     
     # training
     "batch_size": 1,
@@ -83,7 +80,6 @@ config1 = EasyDict({
     "momentum": 0.9,
     "save_checkpoint": True,
     "save_checkpoint_epochs": 2,
-    "save_checkpoint_steps": 2298,
     "keep_checkpoint_max": 50,
     "save_checkpoint_path": "./",
     "use_dropout": False,
@@ -91,7 +87,6 @@ config1 = EasyDict({
     "weight_decay": 1e-4,
     
     # test proposal
-    "rpn_nms_across_levels": False,
     "rpn_nms_pre": 2000,
     "rpn_nms_post": 1000,
     "rpn_max_num": 1000,
@@ -103,8 +98,8 @@ config1 = EasyDict({
     "use_python_proposal": False,
 
     # text proposal connection
-    "max_horizontal": 60,
-    "text_proposals_min_score": 0.7,
+    "max_horizontal_gap": 60,
+    "text_proposals_min_scores": 0.7,
     "text_proposals_nms_thresh": 0.2,
     "min_v_overlaps": 0.7,
     "min_size_sim": 0.7,

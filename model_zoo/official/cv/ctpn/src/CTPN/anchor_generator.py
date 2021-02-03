@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -79,9 +79,6 @@ class AnchorGenerator():
         shift_xx, shift_yy = self._meshgrid(shift_x, shift_y)
         shifts = np.stack([shift_xx, shift_yy, shift_xx, shift_yy], axis=-1)
         shifts = shifts.astype(base_anchors.dtype)
-        # first feat_w elements correspond to the first row of shifts
-        # add A anchors (1, A, 4) to K shifts (K, 1, 4) to get
-        # shifted anchors (K, A, 4), reshape to (K*A, 4)
         all_anchors = base_anchors[None, :, :] + shifts[:, None, :]
         all_anchors = all_anchors.reshape(-1, 4)
 

@@ -1,3 +1,17 @@
+# Copyright 2021 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ============================================================================
 import numpy as np
 import mindspore.nn as nn
 import mindspore.common.dtype as mstype
@@ -7,16 +21,10 @@ from mindspore import context
 
 class BoundingBoxEncode(nn.Cell):
     """
-    Proposal subnet.
+    BoundintBox Decoder.
 
-    Args:
-        config (dict): Config.
     Returns:
-        Tensor, encoded bounding boxes.
-
-    Examples:
-        Proposal(config = config, batch_size = 1, num_classes = 81, use_sigmoid_cls = True, \
-                target_means=(.0, .0, .0, .0), target_stds=(1.0, 1.0, 1.0, 1.0))
+        pred_box(Tensor): decoder bounding boxes.
     """
     def __init__(self):
         super(BoundingBoxEncode, self).__init__()
@@ -27,10 +35,8 @@ class BoundingBoxEncode(nn.Cell):
         self.concat = P.Concat(axis=1)
     def construct(self, anchor_box, gt_box):
         """
-        computes the distance from ground-truth boxes to the given boxes, normed by their size
-        :param anchor_box: n * 4 numpy array, given boxes
-        :param gt_box: n * 4 numpy array, ground-truth boxes
-        :return: deltas: n * 4 numpy array, ground-truth boxes
+        boxes(Tensor): boundingbox.
+        deltas(Tensor): delta between boundingboxs and anchors.
         """
         x1, y1, x2, y2 = self.split(anchor_box)
         width = x2 - x1 + self.ones
@@ -45,8 +51,6 @@ class BoundingBoxEncode(nn.Cell):
 
         target_dx = (ctr_gt_x - ctr_x) / width
         target_dy = (ctr_gt_y - ctr_y) / height
-        #self.print("target_dx is", target_dx)
-        #self.print("target_dy is", target_dy)
         dw = gt_width / width
         dh = gt_height / height
         target_dw = self.log(dw)

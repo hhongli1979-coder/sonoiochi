@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -59,7 +59,6 @@ class Proposal(nn.Cell):
         self.target_means = target_means
         self.target_stds = target_stds
         self.use_sigmoid_cls = config.use_sigmoid_cls
-        self.use_python_proposal = config.use_python_proposal
 
         if self.use_sigmoid_cls:
             self.cls_out_channels = 1
@@ -109,7 +108,6 @@ class Proposal(nn.Cell):
     def set_train_local(self, config, training=False):
         """Set training flag."""
         self.training_local = training
-
         cfg = config
         self.topK_stage1 = ()
         self.topK_shape = ()
@@ -119,11 +117,7 @@ class Proposal(nn.Cell):
             self.min_box_size = cfg.rpn_min_bbox_min_size
             self.nms_thr = cfg.rpn_nms_thr
             self.nms_post = cfg.rpn_nms_post
-            self.nms_across_levels = cfg.rpn_nms_across_levels
             self.max_num = cfg.rpn_max_num
-
-
-        #k_num = min(self.num_pre, (shp[0] * shp[1] * 3))
         k_num = self.num_pre
         total_max_topk_input = k_num
         self.topK_stage1 = k_num

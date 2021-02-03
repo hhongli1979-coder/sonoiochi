@@ -1,3 +1,17 @@
+# Copyright 2021 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ============================================================================
 from __future__ import division
 import os
 import numpy as np
@@ -119,17 +133,19 @@ def create_train_dataset(dataset_type):
         # icdar2013, coco, flick
         coco_image_files, coco_anno_dict = create_coco_label()
         flick_image_files, flick_anno_dict = create_anno_dataset_label("/home/yongjie/qjw/workspace/dataset/word_img/", "/home/yongjie/qjw/workspace/dataset/word_annotation/")
-        icdar_image_files, icdar_anno_dict = create_icdar_train_label(["/home/yongjie/qjw/workspace/dataset/ICDAR_2013/train/"], ["/home/yongjie/qjw/workspace/dataset/ICDAR_2013/train_label/"], "gt_img_")
+        icdar11_image_files, icdar11_anno_dict = create_icdar_train_label(["/home/yongjie/qjw/workspace/dataset/ICDAR_2011/train/"], ["/home/yongjie/qjw/workspace/dataset/ICDAR_2011/train_label/"], "gt_")
+        icdar13_image_files, icdar13_anno_dict = create_icdar_train_label(["/home/yongjie/qjw/workspace/dataset/ICDAR_2013/train/"], ["/home/yongjie/qjw/workspace/dataset/ICDAR_2013/train_label/"], "gt_img_")
         icdar15_image_files, icdar15_anno_dict = create_icdar_train_label(["/home/yongjie/qjw/workspace/dataset/ICDAR_2015/train/"], ["/home/yongjie/qjw/workspace/dataset/ICDAR_2015/train_label_new/"], "gt_")
-        image_files = coco_image_files + flick_image_files + icdar_image_files + icdar15_image_files
-        image_anno_dict = {**coco_anno_dict, **flick_anno_dict, **icdar_anno_dict, **icdar15_anno_dict}
+        image_files = coco_image_files + flick_image_files + icdar11_image_files + icdar13_image_files + icdar15_image_files
+        image_anno_dict = {**coco_anno_dict, **flick_anno_dict, **icdar11_image_files, **icdar13_anno_dict, **icdar15_anno_dict}
         data_to_mindrecord_byte_image(image_files, image_anno_dict, config.pretrain_dataset_path, prefix="ctpn_pretrain.mindrecord", file_num=8)
     elif dataset_type == "finetune":
         # finetune: icdar2013, flick
         flick_image_files, flick_anno_dict = create_anno_dataset_label("/home/yongjie/qjw/workspace/dataset/word_img/", "/home/yongjie/qjw/workspace/dataset/word_annotation/")
-        icdar_image_files, icdar_anno_dict = create_icdar_train_label(["/home/yongjie/qjw/workspace/dataset/ICDAR_2013/train/"], ["/home/yongjie/qjw/workspace/dataset/ICDAR_2013/train_label/"], "gt_img_")
-        image_files = flick_image_files + icdar_image_files
-        image_anno_dict = {**flick_anno_dict, **icdar_anno_dict}
+        icdar11_image_files, icdar11_anno_dict = create_icdar_train_label(["/home/yongjie/qjw/workspace/dataset/ICDAR_2011/train/"], ["/home/yongjie/qjw/workspace/dataset/ICDAR_2011/train_label/"], "gt_")
+        icdar13_image_files, icdar13_anno_dict = create_icdar_train_label(["/home/yongjie/qjw/workspace/dataset/ICDAR_2013/train/"], ["/home/yongjie/qjw/workspace/dataset/ICDAR_2013/train_label/"], "gt_img_")
+        image_files = flick_image_files + icdar11_image_files + icdar13_image_files
+        image_anno_dict = {**flick_anno_dict, **icdar11_anno_dict, **icdar13_anno_dict}
         data_to_mindrecord_byte_image(image_files, image_anno_dict, config.finetune_dataset_path,
                                       prefix="ctpn_finetune.mindrecord", file_num=8)
     elif dataset_type == "test":
@@ -139,8 +155,6 @@ def create_train_dataset(dataset_type):
                                       prefix="ctpn_test.mindrecord", file_num=1)
     else:
         print("dataset_type should be pretraining, finetune, test")
-
-
 
 def data_to_mindrecord_byte_image(image_files, image_anno_dict, dst_dir, prefix="cptn_mlt.mindrecord", file_num=1):
     """Create MindRecord file."""
@@ -214,7 +228,6 @@ def Draw_BBox(root_dir):
                       width=2)
             new_image_file = "./new_image/" + image
             im.save(new_image_file)
-
 
 if __name__ == "__main__":
     create_train_dataset("pretraining")

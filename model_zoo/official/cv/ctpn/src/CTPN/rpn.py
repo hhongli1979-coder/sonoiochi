@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -22,29 +22,16 @@ from mindspore.ops import functional as F
 from mindspore.common.initializer import initializer
 from .bbox_assign_sample import BboxAssignSample
 
-def _weight_variable_normalize(shape, factor=0.01):
-    init_value = np.random.randn(*shape).astype(np.float32) * factor
-    return Tensor(init_value)
-'''
-def _weight_variable_xavier_normalize(shape, factor=0.01):
-    init_value = np.random.randn(*shape).astype(np.float32) * factor
-    return Tensor(init_value)
-'''
-class RpnFcRegClsBlock(nn.Cell):
+class RpnRegClsBlock(nn.Cell):
     """
        Rpn reg cls block for rpn layer
 
        Args:
+           config(EasyDict) - Network construction config.
            in_channels (int) - Input channels of shared convolution.
            feat_channels (int) - Output channels of shared convolution.
            num_anchors (int) - The anchor number.
            cls_out_channels (int) - Output channels of classification convolution.
-           weight_conv (Tensor) - weight init for rpn conv.
-           bias_conv (Tensor) - bias init for rpn conv.
-           weight_cls (Tensor) - weight init for rpn cls conv.
-           bias_cls (Tensor) - bias init for rpn cls conv.
-           weight_reg (Tensor) - weight init for rpn reg conv.
-           bias_reg (Tensor) - bias init for rpn reg conv.
 
        Returns:
            Tensor, output tensor.
@@ -56,15 +43,12 @@ class RpnFcRegClsBlock(nn.Cell):
                  feat_channels,
                  num_anchors,
                  cls_out_channels):
-        super(RpnFcRegClsBlock, self).__init__()
+        super(RpnRegClsBlock, self).__init__()
         self.shape=P.Shape()
         self.reshape = P.Reshape()
         self.shape = (-1, 2*config.hidden_size)
-        #self.weight_lstm_fc = _weight_variable_normalize((512, 2*config.hidden_size))
         self.lstm_fc = nn.Dense(2*config.hidden_size, 512).to_float(mstype.float16)
-        #self.weight_rpn_cls = _weight_variable_normalize((num_anchors * cls_out_channels, 512))
         self.rpn_cls = nn.Dense(in_channels=512, out_channels=num_anchors * cls_out_channels).to_float(mstype.float16)
-        #self.weight_rpn_reg = _weight_variable_normalize((num_anchors * 4, 512))
         self.rpn_reg = nn.Dense(in_channels=512, out_channels=num_anchors * 4).to_float(mstype.float16)
         self.shape1 = (config.num_step, config.rnn_batch_size, -1)
         self.shape2 = (-1, config.batch_size, config.rnn_batch_size, config.num_step)
@@ -73,75 +57,18 @@ class RpnFcRegClsBlock(nn.Cell):
         self.dropout = nn.Dropout(0.8)
 
     def construct(self, x):
-        #lstm out shape is [57, 38xbatch_size, 256]  ----> (21660*bs, 256)
         x = self.reshape(x, self.shape)
-        #[21660*bs, 512]
-        #self.print("x is ", x)
         x = self.lstm_fc(x)
-        
         x1 = self.rpn_cls(x)
-        #x1 = self.dropout(x1)
         x1 = self.reshape(x1, self.shape1)
         x1 = self.transpose(x1, (2, 1, 0))
         x1 = self.reshape(x1, self.shape2)
         x1 = self.transpose(x1, (1, 0, 2, 3))
-        #self.print("x1 is ", x1)
-        
         x2 = self.rpn_reg(x)
-        #x2 = self.dropout(x2)
         x2 = self.reshape(x2, self.shape1)
         x2 = self.transpose(x2, (2, 1, 0))
         x2 = self.reshape(x2, self.shape2)
         x2 = self.transpose(x2, (1, 0, 2, 3))
-        #self.print("x2 is ", x2)
-        return x1, x2
-
-class RpnRegClsBlock(nn.Cell):
-    """
-    Rpn reg cls block for rpn layer
-
-    Args:
-        in_channels (int) - Input channels of shared convolution.
-        feat_channels (int) - Output channels of shared convolution.
-        num_anchors (int) - The anchor number.
-        cls_out_channels (int) - Output channels of classification convolution.
-        weight_conv (Tensor) - weight init for rpn conv.
-        bias_conv (Tensor) - bias init for rpn conv.
-        weight_cls (Tensor) - weight init for rpn cls conv.
-        bias_cls (Tensor) - bias init for rpn cls conv.
-        weight_reg (Tensor) - weight init for rpn reg conv.
-        bias_reg (Tensor) - bias init for rpn reg conv.
-
-    Returns:
-        Tensor, output tensor.
-    """
-    def __init__(self,
-                 in_channels,
-                 feat_channels,
-                 num_anchors,
-                 cls_out_channels,
-                 weight_conv,
-                 bias_conv,
-                 weight_cls,
-                 bias_cls,
-                 weight_reg,
-                 bias_reg):
-        super(RpnRegClsBlock, self).__init__()
-        self.rpn_conv = nn.Conv2d(in_channels, feat_channels, kernel_size=3, stride=1, pad_mode='same',
-                                  has_bias=True, weight_init=weight_conv, bias_init=bias_conv)
-        self.relu = nn.ReLU()
-
-        self.rpn_cls = nn.Conv2d(feat_channels, num_anchors * cls_out_channels, kernel_size=1, pad_mode='valid',
-                                 has_bias=True, weight_init=weight_cls, bias_init=bias_cls)
-        self.rpn_reg = nn.Conv2d(feat_channels, num_anchors * 4, kernel_size=1, pad_mode='valid',
-                                 has_bias=True, weight_init=weight_reg, bias_init=bias_reg)
-
-    def construct(self, x):
-        x = self.relu(self.rpn_conv(x))
-
-        x1 = self.rpn_cls(x)
-        x2 = self.rpn_reg(x)
-
         return x1, x2
 
 class RPN(nn.Cell):
@@ -250,33 +177,22 @@ class RPN(nn.Cell):
         shp_bias_reg = (num_anchors * 4,)
         weight_reg = initializer('Normal', shape=shp_weight_reg, dtype=mstype.float16).to_tensor()
         bias_reg = initializer(0, shape=shp_bias_reg, dtype=mstype.float16).to_tensor()
-        if self.use_fc_rpn:
-            rpn_layer = RpnFcRegClsBlock(self.cfg, in_channels, feat_channels, num_anchors, cls_out_channels)
-        else:
-            rpn_layer = RpnRegClsBlock(in_channels, feat_channels, num_anchors, cls_out_channels, \
-                                            weight_conv, bias_conv, weight_cls, \
-                                            bias_cls, weight_reg, bias_reg)
+        rpn_layer = RpnRegClsBlock(self.cfg, in_channels, feat_channels, num_anchors, cls_out_channels)
         return rpn_layer
 
     def construct(self, inputs, img_metas, anchor_list, gt_bboxes, gt_labels, gt_valids):
         '''
-        loss_print = ()
-        rpn_cls_score = ()
-        rpn_bbox_pred = ()
-        rpn_cls_score_total = ()
-        rpn_bbox_pred_total = ()
+        inputs(Tensor): Inputs tensor from lstm.
+        img_metas(Tensor): Image shape.
+        anchor_list(Tensor): Total anchor list.
+        gt_labels(Tensor): Ground truth labels.
+        gt_valids(Tensor): Whether ground truth is valid.
         '''
-        #for i in range(self.num_layers):
-
         rpn_cls_score_ori, rpn_bbox_pred_ori = self.rpn_convs_list(inputs)
-
         rpn_cls_score = self.transpose(rpn_cls_score_ori, self.trans_shape)
-        
         rpn_cls_score = self.reshape(rpn_cls_score, self.reshape_shape_cls)
-
         rpn_bbox_pred = self.transpose(rpn_bbox_pred_ori, self.trans_shape)
         rpn_bbox_pred = self.reshape(rpn_bbox_pred, self.reshape_shape_reg)
-
         output = ()
         bbox_targets = ()
         bbox_weights = ()
@@ -296,36 +212,26 @@ class RPN(nn.Cell):
                                                                                  anchor_list, gt_valids_i)
 
                 bbox_weight = self.cast(bbox_weight, mstype.float16)
-                #label = self.cast(label, mstype.float16)
                 label_weight = self.cast(label_weight, mstype.float16)
-
                 bbox_targets += (bbox_target,)
                 bbox_weights += (bbox_weight,)
                 labels += (label,)
                 label_weights += (label_weight,)
-
-
-            
             bbox_target_with_batchsize = self.concat(bbox_targets)
             bbox_weight_with_batchsize = self.concat(bbox_weights)
             label_with_batchsize = self.concat(labels)
             label_weight_with_batchsize = self.concat(label_weights)
 
-            # stop
             bbox_target_ = F.stop_gradient(bbox_target_with_batchsize)
             bbox_weight_ = F.stop_gradient(bbox_weight_with_batchsize)
             label_ = F.stop_gradient(label_with_batchsize)
             label_weight_ = F.stop_gradient(label_weight_with_batchsize)
-
-            # 计算分类loss
             rpn_cls_score = self.cast(rpn_cls_score, mstype.float32)
             if self.use_sigmoid_cls:
                 label_ = self.cast(label_, mstype.float32)
             loss_cls = self.loss_cls(rpn_cls_score, label_)
             loss_cls= loss_cls * label_weight_
             loss_cls = self.sum_loss(loss_cls, (0,)) / self.num_expected_total
-
-            # 计算回归loss
             rpn_bbox_pred = self.cast(rpn_bbox_pred, mstype.float32)
             bbox_target_ = self.cast(bbox_target_, mstype.float32)
             loss_reg = self.loss_bbox(rpn_bbox_pred, bbox_target_)
@@ -333,11 +239,8 @@ class RPN(nn.Cell):
             loss_reg = loss_reg * bbox_weight_
             loss_reg = self.sum_loss(loss_reg, (1,))
             loss_reg = self.sum_loss(loss_reg, (0,)) / self.num_expected_total
-
             loss_total = self.rpn_loss_cls_weight * loss_cls + self.rpn_loss_reg_weight * loss_reg
-
             output = (loss_total, rpn_cls_score_ori, rpn_bbox_pred_ori, loss_cls, loss_reg)
         else:
             output = (self.placeh1, rpn_cls_score_ori, rpn_bbox_pred_ori, self.placeh1, self.placeh1)
-
         return output

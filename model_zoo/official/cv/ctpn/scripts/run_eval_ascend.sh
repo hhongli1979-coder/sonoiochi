@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -14,9 +14,9 @@
 # limitations under the License.
 # ============================================================================
 
-if [ $# != 1 ]
+if [ $# != 3 ]
 then 
-    echo "Usage: sh run_eval_ascend.sh [DATASET_PATH] [CHECKPOINT_PATH]"
+    echo "Usage: sh run_eval_ascend.sh [IMAGE_PATH] [DATASET_PATH] [CHECKPOINT_PATH]"
 exit 1
 fi
 
@@ -27,22 +27,30 @@ get_real_path(){
     echo "$(realpath -m $PWD/$1)"
   fi
 }
-PATH1=$(get_real_path $1)
-PATH2=$(get_real_path $2)
-echo $PATH1
-echo $PATH2
+IMAGE_PATH=$(get_real_path $1)
+DATASET_PATH=$(get_real_path $2)
+CHECKPOINT_PATH=$(get_real_path $3)
+echo $IMAGE_PATH
+echo $DATASET_PATH
+echo $CHECKPOINT_PATH
 
-if [ ! -d $PATH1 ]
+if [ ! -d $IMAGE_PATH ]
 then 
-    echo "error: DATASET_PATH=$PATH1 is not a path"
+    echo "error: IMAGE_PATH=$PATH1 is not a path"
 exit 1
-fi 
+fi
 
-if [ ! -f $PATH2 ]
+if [ ! -f $DATASET_PATH ]
 then 
-    echo "error: CHECKPOINT_PATH=$PATH2 is not a file"
+    echo "error: CHECKPOINT_PATH=$DATASET_PATH is not a path"
 exit 1
-fi 
+fi
+
+if [ ! -f $CHECKPOINT_PATH ]
+then 
+    echo "error: CHECKPOINT_PATH=$CHECKPOINT_PATH is not a file"
+exit 1
+fi
 
 ulimit -u unlimited
 export DEVICE_NUM=1

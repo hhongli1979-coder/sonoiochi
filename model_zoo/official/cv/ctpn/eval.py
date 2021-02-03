@@ -28,18 +28,19 @@ from src.config import config1 as config
 from src.dataset import data_to_mindrecord_byte_image, create_ctpn_dataset
 from mindspore import context, Tensor
 from src.utils import metrics
-from src.text_connector.detectors import TextDetector
+from src.text_connector.detector import detect
 set_seed(1)
 
 parser = argparse.ArgumentParser(description="FasterRcnn evaluation")
-parser.add_argument("--dataset_path", type=str, default="", help="Dataset, default is coco.")
+parser.add_argument("--dataset_path", type=str, default="", help="Dataset path.")
+parser.add_argument("--image_path", type=str, default="", help="Image path.")
 parser.add_argument("--checkpoint_path", type=str, default="", help="Checkpoint file path.")
 parser.add_argument("--device_id", type=int, default=7, help="Device id, default is 0.")
 args_opt = parser.parse_args()
 context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", device_id=args_opt.device_id)
 
 def ctpn_infer_test(dataset_path='', ckpt_path='', img_dir=''):
-    """Deeptext infer."""
+    """ctpn infer."""
     print("ckpt path is {}".format(ckpt_path))
     ds = create_ctpn_dataset(dataset_path, batch_size=config.test_batch_size,
                                    repeat_num=1, is_training=False)
@@ -90,11 +91,10 @@ def ctpn_infer_test(dataset_path='', ckpt_path='', img_dir=''):
             all_box_tmp = proposal[j].asnumpy()
             all_mask_tmp = np.expand_dims(proposal_mask[j].asnumpy(), axis=1)
             using_boxes_mask = all_box_tmp * all_mask_tmp
-            textdetector = TextDetector(DETECT_MODE='H')
             textsegs = using_boxes_mask[:, 0:4].astype(np.float32)
             scores = using_boxes_mask[:, 4].astype(np.float32)
             shape = img_metas.asnumpy()[0][:2].astype(np.int32)
-            bboxes = textdetector.detect(textsegs, scores[:, np.newaxis], shape)
+            bboxes = detect(textsegs, scores[:, np.newaxis], shape)
             from PIL import Image, ImageDraw
             im = Image.open(img_dir + '/' + img)
             draw = ImageDraw.Draw(im)
@@ -128,6 +128,4 @@ def ctpn_infer_test(dataset_path='', ckpt_path='', img_dir=''):
         print('    %s [%d/%d]' % (str(percent) + '%', eval_iter, total), end='\r')
 
 if __name__ == '__main__':
-    ctpn_infer_test("/home/yongjie/qjw/workspace/dataset/ctpn_dataset/mindrecord/icdar_2013_test/icdar_2013_test.mindrecord",
-                        args_opt.checkpoint_path,
-                        img_dir = "/home/yongjie/qjw/workspace/dataset/ICDAR_2013/test/")
+    ctpn_infer_test(args_opt.dataset_path, args_opt.checkpoint_path, img_dir = args_opt.image_path)

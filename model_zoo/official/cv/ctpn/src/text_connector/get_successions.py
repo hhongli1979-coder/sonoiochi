@@ -1,3 +1,17 @@
+# Copyright 2021 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ============================================================================
 import numpy as np
 from src.config import config1 as config
 from src.text_connector.utils import overlaps_v, size_similarity
@@ -16,7 +30,7 @@ def get_successions(text_proposals, scores, im_size):
     bboxes_table = [[] for _ in range(int(im_size[1]))]
     for index, box in enumerate(text_proposals):
         bboxes_table[int(box[0])].append(index)
-    graph = np.zeros((text_proposals[0], text_proposals[0]), np.bool)
+    graph = np.zeros((text_proposals.shape[0], text_proposals.shape[0]), np.bool)
     for index, box in enumerate(text_proposals):
         successions_left = []
         for left in range(int(box[0]) + 1, min(int(box[0]) + config.max_horizontal_gap + 1, im_size[1])):
@@ -26,7 +40,7 @@ def get_successions(text_proposals, scores, im_size):
                     successions_left.append(adj_box_index)
             if len(successions_left) != 0:
                 break
-        if len(successions_left) != 0:
+        if len(successions_left) == 0:
             continue
         succession_index = successions_left[np.argmax(scores[successions_left])]
         box_right = text_proposals[succession_index]           
