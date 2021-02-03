@@ -48,14 +48,23 @@ if [[ "${create_pb}" == "1" ]]; then
     ./run_net_export.sh -m ${base}/trc/system_test ${epoch_num}
 fi
 
-(
-echo "wait for lock..."
-flock 200
-    ./run_net_train.sh -r ${base}/trc/system_test/release \
+function run_script() {
+./run_net_train.sh -r ${base}/trc/system_test/release \
    -m ${base}/trc/system_test \
    -i ${base}/trc/system_test/train_io \
   -d 66J0218B22000854 -q 2 ${epoch_num} ${valgrind}
+}
+
+if [ "${valgrind}" = "" ]; then
+(
+echo "wait for lock..."
+flock 200
+run_script
 ) 200> /var/lock/mylock
+else
+run_script 
+fi
+ 
  popd
  popd
 
