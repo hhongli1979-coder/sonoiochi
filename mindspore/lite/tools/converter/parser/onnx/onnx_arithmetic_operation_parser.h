@@ -245,6 +245,14 @@ class OnnxReciprocalParser : public OnnxNodeParser {
 
   ops::PrimitiveC *Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) override;
 };
+
+class OnnxErfParser : public OnnxNodeParser {
+ public:
+  OnnxErfParser() : OnnxNodeParser("Erf") {}
+  ~OnnxErfParser() override = default;
+
+  ops::PrimitiveC *Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) override;
+};
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_ONNX_ARITHMETIC_OPREATION_PARSER_H

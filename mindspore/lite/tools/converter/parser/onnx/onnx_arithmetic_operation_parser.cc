@@ -46,6 +46,7 @@
 #include "ops/eltwise.h"
 #include "ops/sin.h"
 #include "ops/reciprocal.h"
+#include "ops/erf.h"
 
 namespace mindspore {
 namespace lite {
@@ -206,6 +207,11 @@ ops::PrimitiveC *OnnxReciprocalParser::Parse(const onnx::GraphProto &onnx_graph,
   return prim.release();
 }
 
+ops::PrimitiveC *OnnxErfParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto prim = std::make_unique<ops::Erf>();
+  return prim.release();
+}
+
 OnnxNodeRegistrar g_onnxAddParser("Add", new OnnxAddParser());
 OnnxNodeRegistrar g_onnxInt8AddParser("Int8Add", new OnnxAddParser());
 OnnxNodeRegistrar g_onnxSubParser("Sub", new OnnxSubParser());
@@ -235,5 +241,6 @@ OnnxNodeRegistrar g_onnxOrParser("Or", new OnnxOrParser());
 OnnxNodeRegistrar g_onnxNotParser("Not", new OnnxNotParser());
 OnnxNodeRegistrar g_onnxRoundParser("Round", new OnnxRoundParser());
 OnnxNodeRegistrar g_onnxReciprocalParser("Reciprocal", new OnnxReciprocalParser());
+OnnxNodeRegistrar g_onnxErfParser("Erf", new OnnxErfParser());
 }  // namespace lite
 }  // namespace mindspore

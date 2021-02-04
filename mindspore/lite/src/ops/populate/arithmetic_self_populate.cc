@@ -47,5 +47,6 @@ Registry g_floorParameterRegistry(schema::PrimitiveType_Floor, PopulateArithmeti
 Registry g_ceilParameterRegistry(schema::PrimitiveType_Ceil, PopulateArithmeticSelf, SCHEMA_CUR);
 Registry g_roundParameterRegistry(schema::PrimitiveType_Round, PopulateArithmeticSelf, SCHEMA_CUR);
 Registry g_reciprocalParameterRegistry(schema::PrimitiveType_Reciprocal, PopulateArithmeticSelf, SCHEMA_CUR);
+Registry g_erfParameterRegistry(schema::PrimitiveType_Erf, PopulateArithmeticSelf, SCHEMA_CUR);
 }  // namespace lite
 }  // namespace mindspore
