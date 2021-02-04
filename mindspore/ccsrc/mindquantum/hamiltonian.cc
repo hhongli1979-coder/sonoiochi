@@ -19,7 +19,7 @@
 namespace mindspore {
 namespace mindquantum {
 Hamiltonian::Hamiltonian() {}
-Hamiltonian::Hamiltonian(const sparse::GoodHamilt &ham, Index n) : ham_(ham), n_qubits_(n){};
+Hamiltonian::Hamiltonian(const sparse::GoodHamilt &ham, Index n) : ham_(ham), n_qubits_(n) {}
 
 sparse::DequeSparseHam Hamiltonian::TransHamiltonianPhaseOne(int n_thread1, const sparse::GoodHamilt &ham, Index n) {
   sparse::DequeSparseHam ham_sparse;
