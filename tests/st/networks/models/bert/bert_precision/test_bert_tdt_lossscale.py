@@ -225,8 +225,8 @@ def test_bert_precision(enable_graph_kernel=False):
     loss_value = np.array(callback.loss_list)
     assert np.allclose(loss_value[0], 12.2065868, 0, 0.000001)
 
-    expect_loss_value = [12.2065868, 11.8651543, 11.8282356, 11.8266964, 11.8210478, 12.4073524, 12.0055466,
-                         12.6212320, 12.2229223, 12.4272099]
+    expect_loss_value = [12.206587, 11.931231, 11.921117, 11.928431, 11.922848, 12.545725, 12.121258,
+                         12.772242, 12.349934, 12.567387]
     print("loss value: {}".format(loss_value))
     assert np.allclose(loss_value, expect_loss_value, 0, 0.0005)
 
