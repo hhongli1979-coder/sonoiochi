@@ -26,10 +26,11 @@ cfg_unet_ascend = {
     'weight_decay': 0.0005,
     'loss_scale': 1024.0,
     'FixedLossScaleManager': 1024.0,
+    "is_save_on_master": 1,
+    "rank": 0,
     'resume': False,
     'resume_ckpt': './',
 }
-
 
 cfg_unet_gpu = {
     'lr': 0.0001,
@@ -45,6 +46,8 @@ cfg_unet_gpu = {
     'loss_scale': 1024.0,
     'FixedLossScaleManager': 1024.0,
     'save_checkpoint_path': "./",
+    "is_save_on_master": 1,
+    "rank": 0,
     'resume': False,
     'resume_ckpt': './',
 }

@@ -343,17 +343,29 @@ bash scripts/run_distribute_train_gpu.sh [RANKSIZE] [DATASET]
   if cfg['resume']:
       param_dict = load_checkpoint(cfg['resume_ckpt'])
       load_param_into_net(net, param_dict)
-
+  
   # 加载数据集
   train_dataset, _ = create_dataset(data_dir, epochs, batch_size, True, cross_valid_ind, run_distribute)
   train_data_size = train_dataset.get_dataset_size()
-
+  
   optimizer = nn.Adam(params=net.trainable_params(), learning_rate=lr, weight_decay=cfg['weight_decay'],
                         loss_scale=cfg['loss_scale'])
   criterion = CrossEntropyWithLogits()
   loss_scale_manager = mindspore.train.loss_scale_manager.FixedLossScaleManager(cfg['FixedLossScaleManager'], False)
-
+  
   model = Model(net, loss_fn=criterion, loss_scale_manager=loss_scale_manager, optimizer=optimizer, amp_level="O3")
+  
+  
+  # 设置回调
+  ckpt_config = CheckpointConfig(save_checkpoint_steps=train_data_size,
+                                 keep_checkpoint_max=cfg['keep_checkpoint_max'])
+  ckpoint_cb = ModelCheckpoint(prefix='ckpt_unet_medical_adam',
+                               directory='./ckpt_{}/'.format(device_id),
+                               config=ckpt_config)
+  
+  print("============== Starting Training ==============")
+  model.train(1, train_dataset, callbacks=[StepLossTimeMonitor(batch_size=batch_size), ckpoint_cb], dataset_sink_mode=False)
+  print("============== End Training ==============")
   ```
 
 - GPU处理器环境运行
@@ -376,32 +388,9 @@ bash scripts/run_distribute_train_gpu.sh [RANKSIZE] [DATASET]
   loss_scale_manager = mindspore.train.loss_scale_manager.FixedLossScaleManager(cfg['FixedLossScaleManager'], False)
   
   model = Model(net, loss_fn=criterion, loss_scale_manager=loss_scale_manager, optimizer=optimizer, amp_level="O3")
-  ```
-
   
-
+  
   # 设置回调
-
-- Ascend处理器环境运行
-
-  ```python
-    ckpt_config = CheckpointConfig(save_checkpoint_steps=train_data_size,
-                                   keep_checkpoint_max=cfg['keep_checkpoint_max'])
-    ckpoint_cb = ModelCheckpoint(prefix='ckpt_unet_medical_adam',
-                                 directory='./ckpt_{}/'.format(device_id),
-                                 config=ckpt_config)
-  
-    print("============== Starting Training ==============")
-    model.train(1, train_dataset, callbacks=[StepLossTimeMonitor(batch_size=batch_size), ckpoint_cb],
-                dataset_sink_mode=False)
-    print("============== End Training ==============")
-  ```
-
-  
-
-- GPU处理器环境运行
-
-  ```python
   ckpt_config = CheckpointConfig(save_checkpoint_steps=train_data_size,
                                  keep_checkpoint_max=cfg['keep_checkpoint_max'])
   ckpoint_cb = ModelCheckpoint(prefix='ckpt_unet_medical_adam',
@@ -409,12 +398,11 @@ bash scripts/run_distribute_train_gpu.sh [RANKSIZE] [DATASET]
                                config=ckpt_config)
   
   print("============== Starting Training ==============")
-  model.train(cfg[epochs], train_dataset, callbacks=[StepLossTimeMonitor(batch_size=batch_size), ckpoint_cb],
-              dataset_sink_mode=True)
+  model.train(cfg[epochs], train_dataset, callbacks=[StepLossTimeMonitor(batch_size=batch_size), ckpoint_cb], dataset_sink_mode=True)
   print("============== End Training ==============")
   ```
 
-  
+
 
 # 随机情况说明
 

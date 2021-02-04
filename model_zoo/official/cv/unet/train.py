@@ -45,7 +45,9 @@ def train_net(device_target,
               run_distribute=False,
               cfg=None):
 
-    ckpt_save_dir = cfg['save_checkpoint_path']
+    args.ckpt_save_dir = cfg['save_checkpoint_path']
+    args.rank = cfg['rank']
+
     if run_distribute:
         init()
         group_size = get_group_size()
@@ -53,9 +55,16 @@ def train_net(device_target,
         context.set_auto_parallel_context(parallel_mode=parallel_mode,
                                           device_num=group_size,
                                           gradients_mean=False)
-        ckpt_save_dir =  ckpt_save_dir + "ckpt_" + str(get_rank()) + "/"   
+        args.rank = get_rank() 
+    
+    args.rank_save_ckpt_flag = 0
+    if cfg['is_save_on_master']:
+        if args.rank == 0:
+            args.rank_save_ckpt_flag = 1
+    else:
+        args.rank_save_ckpt_flag = 1
+        
     net = UNet(n_channels=cfg['num_channels'], n_classes=cfg['num_classes'])
-
     if cfg['resume']:
         param_dict = load_checkpoint(cfg['resume_ckpt'])
         load_param_into_net(net, param_dict)
@@ -67,13 +76,6 @@ def train_net(device_target,
     train_dataset, _ = create_dataset(data_dir, repeat_num, batch_size, True, cross_valid_ind, run_distribute)
     train_data_size = train_dataset.get_dataset_size()
     print("dataset length is:", train_data_size)
-    save_ck_steps = train_data_size if device_target == "Ascend" else train_data_size * 100
-    ckpt_config = CheckpointConfig(save_checkpoint_steps=save_ck_steps,
-                                   keep_checkpoint_max=cfg['keep_checkpoint_max'])
-
-    ckpoint_cb = ModelCheckpoint(prefix='ckpt_unet_medical_adam',
-                                 directory=ckpt_save_dir,
-                                 config=ckpt_config)
 
     optimizer = nn.Adam(params=net.trainable_params(), learning_rate=lr, weight_decay=cfg['weight_decay'],
                         loss_scale=cfg['loss_scale'])
@@ -81,14 +83,24 @@ def train_net(device_target,
     loss_scale_manager = mindspore.train.loss_scale_manager.FixedLossScaleManager(cfg['FixedLossScaleManager'], False)
 
     model = Model(net, loss_fn=criterion, loss_scale_manager=loss_scale_manager, optimizer=optimizer, amp_level="O3")
-
+    callbacks = []
+    if args.rank_save_ckpt_flag:
+        args.ckpt_save_dir =  args.ckpt_save_dir + "ckpt_" + str(args.rank) + "/"  
+        save_ck_steps = train_data_size if device_target == "Ascend" else train_data_size * 400
+        ckpt_config = CheckpointConfig(save_checkpoint_steps=save_ck_steps,
+                                       keep_checkpoint_max=cfg['keep_checkpoint_max'])
+        ckpoint_cb = ModelCheckpoint(prefix='ckpt_unet_medical_adam',
+                                     directory=args.ckpt_save_dir,
+                                     config=ckpt_config)   
+        callbacks.append(ckpoint_cb) 
     print("============== Starting Training ==============")
     if device_target == "Ascend":
-        model.train(1, train_dataset, callbacks=[StepLossTimeMonitor(batch_size=batch_size), ckpoint_cb],
-                     dataset_sink_mode=False)
+        callbacks.append(StepLossTimeMonitor(batch_size=batch_size))
+        model.train(1, train_dataset, callbacks=callbacks, dataset_sink_mode=False)
     elif device_target == "GPU":
-        model.train(epochs, train_dataset, callbacks=[TimeMonitor(data_size=train_data_size), ckpoint_cb, LossMonitor()],
-                    dataset_sink_mode=True)
+        callbacks.append(TimeMonitor(data_size=train_data_size))
+        callbacks.append(LossMonitor())
+        model.train(epochs, train_dataset, callbacks=callbacks, dataset_sink_mode=True)
     else:
         print("Not supported device")
     print("============== End Training ==============")
