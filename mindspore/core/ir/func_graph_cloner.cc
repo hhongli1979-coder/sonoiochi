@@ -469,8 +469,11 @@ void Cloner::CloneAllNodes(const FuncGraphPtr &func_graph, const FuncGraphPtr &t
   for (auto &node : nodes) {
     CloneNode(node, target_func_graph);
   }
-  CloneOrderList(func_graph, target_func_graph);
-  CloneIsolateNodes(func_graph, target_func_graph);
+  // Only func_graph is inlined, it cannot be found in repl;
+  if (repl_func_graph_.find(func_graph) != repl_func_graph_.end()) {
+    CloneOrderList(func_graph, target_func_graph);
+    CloneIsolateNodes(func_graph, target_func_graph);
+  }
 }
 
 void Cloner::CloneOrderList(const FuncGraphPtr &func_graph, const FuncGraphPtr &target_func_graph) {
