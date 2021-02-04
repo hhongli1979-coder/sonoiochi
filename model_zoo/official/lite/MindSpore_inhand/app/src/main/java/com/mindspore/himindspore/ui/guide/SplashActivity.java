@@ -57,16 +57,8 @@ public class SplashActivity extends BaseActivity implements EasyPermissions.Perm
     private void initCountDownView() {
         cdvTime.setTime(3);
         cdvTime.start();
-        cdvTime.setOnLoadingFinishListener(new CountDownView.OnLoadingFinishListener() {
-            @Override
-            public void finish() {
-                Log.e("AAA","setOnLoadingFinishListener");
-                startPermissionsTask();
-            }
-        });
-
+        cdvTime.setOnLoadingFinishListener(() -> startPermissionsTask());
         cdvTime.setOnClickListener(view -> {
-            Log.e("AAA","setOnClickListener");
             cdvTime.stop();
             startPermissionsTask();
         });
@@ -147,15 +139,10 @@ public class SplashActivity extends BaseActivity implements EasyPermissions.Perm
     }
 
     private void setHandler() {
-//        new Handler().postDelayed(() -> {
-//            enterMainView();
-//        }, 3000);
         enterMainView();
     }
 
     private void enterMainView() {
-        Log.e("AAA","enterMainView");
-
         Intent intent = new Intent();
         intent.setClass(SplashActivity.this, MainActivity.class);
         startActivity(intent);
