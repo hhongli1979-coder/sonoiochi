@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,25 +14,18 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_NNACL_FP32_POOLING_H_
-#define MINDSPORE_LITE_NNACL_FP32_POOLING_H_
-
-#ifdef ENABLE_NEON
-#include <arm_neon.h>
-#endif
+#ifndef MINDSPORE_LITE_NNACL_FP32_REDUCE_PROD_H_
+#define MINDSPORE_LITE_NNACL_FP32_REDUCE_PROD_H_
 #include "nnacl/op_base.h"
-#include "nnacl/pooling_parameter.h"
-#include "mindspore/lite/nnacl/int8/quantize.h"
+#include "nnacl/reduce_parameter.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
-int AvgPooling(const float *input_ptr, float *output_ptr, const PoolingParameter *pooling_param, int task_id,
-               float minf, float maxf);
-void MaxPooling(const float *input_ptr, float *output_ptr, const PoolingParameter *pooling_param, int task_id,
-                float minf, float maxf);
+int ReduceProd(int outer_size, int inner_size, int axis_size, const float *src_data, float *dst_data, int tid,
+               int thread_num);
 #ifdef __cplusplus
 }
 #endif
 
-#endif  // MINDSPORE_LITE_NNACL_FP32_POOLING_H_
+#endif  // MINDSPORE_LITE_NNACL_FP32_REDUCE_PROD_H_

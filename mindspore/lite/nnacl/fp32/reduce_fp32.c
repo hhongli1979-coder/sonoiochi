@@ -23,85 +23,6 @@
 #include "nnacl/reduce_parameter.h"
 #endif
 
-int ReduceMean(int outer_size, int inner_size, int axis_size, const float *src_data, float *dst_data, int tid,
-               int thread_num) {
-  if (src_data == NULL || dst_data == NULL) {
-    return NNACL_NULL_PTR;
-  }
-  int i, j, k;
-  for (j = tid; j < outer_size; j += thread_num) {
-    const float *outer_src = src_data + j * axis_size * inner_size;
-    float *outer_dst = dst_data + j * inner_size;
-    for (k = 0; k < inner_size; k++) {
-      const float *inner_src = outer_src + k;
-      float *inner_dst = outer_dst + k;
-      float tmp = 0.0f;
-      for (i = 0; i < axis_size; i++) {
-        tmp += inner_src[i * inner_size];
-      }
-      *inner_dst = tmp / (float)axis_size;
-    }
-  }
-  return NNACL_OK;
-}
-int ReduceSum(int outer_size, int inner_size, int axis_size, const float *src_data, float *dst_data, int tid,
-              int thread_num) {
-  if (src_data == NULL || dst_data == NULL) {
-    return NNACL_NULL_PTR;
-  }
-  int i, j;
-#ifdef ENABLE_NEON
-  int block_mod = inner_size % C4NUM;
-  int block_c4 = inner_size - block_mod;
-#endif
-  for (j = tid; j < outer_size; j += thread_num) {
-    const float *outer_src = src_data + j * axis_size * inner_size;
-    float *outer_dst = dst_data + j * inner_size;
-    int k = 0;
-#ifdef ENABLE_NEON
-    for (; k < block_c4; k += C4NUM) {
-      const float *inner_src = outer_src + k;
-      float *inner_dst = outer_dst + k;
-      float32x4_t tmp = {0, 0, 0, 0};
-      for (i = 0; i < axis_size; i++) {
-        tmp = vaddq_f32(tmp, vld1q_f32(inner_src + i * inner_size));
-      }
-      vst1q_f32(inner_dst, tmp);
-    }
-#endif
-    for (; k < inner_size; k++) {
-      const float *inner_src = outer_src + k;
-      float *inner_dst = outer_dst + k;
-      float tmp = 0.0f;
-      for (i = 0; i < axis_size; i++) {
-        tmp += inner_src[i * inner_size];
-      }
-      *inner_dst = tmp;
-    }
-  }
-  return NNACL_OK;
-}
-int ReduceMax(int outer_size, int inner_size, int axis_size, const float *src_data, float *dst_data, int tid,
-              int thread_num) {
-  if (src_data == NULL || dst_data == NULL) {
-    return NNACL_NULL_PTR;
-  }
-  int i, j, k;
-  for (j = tid; j < outer_size; j += thread_num) {
-    const float *outer_src = src_data + j * axis_size * inner_size;
-    float *outer_dst = dst_data + j * inner_size;
-    for (k = 0; k < inner_size; k++) {
-      const float *inner_src = outer_src + k;
-      float *inner_dst = outer_dst + k;
-      float tmp = -FLT_MAX;
-      for (i = 0; i < axis_size; i++) {
-        tmp = tmp > inner_src[i * inner_size] ? tmp : inner_src[i * inner_size];
-      }
-      *inner_dst = tmp;
-    }
-  }
-  return NNACL_OK;
-}
 int IntReduceMax(int outer_size, int inner_size, int axis_size, const int *src_data, int *dst_data, int tid,
                  int thread_num) {
   if (src_data == NULL || dst_data == NULL) {
@@ -123,27 +44,7 @@ int IntReduceMax(int outer_size, int inner_size, int axis_size, const int *src_d
   }
   return NNACL_OK;
 }
-int ReduceMin(int outer_size, int inner_size, int axis_size, const float *src_data, float *dst_data, int tid,
-              int thread_num) {
-  if (src_data == NULL || dst_data == NULL) {
-    return NNACL_NULL_PTR;
-  }
-  int i, j, k;
-  for (j = tid; j < outer_size; j += thread_num) {
-    const float *outer_src = src_data + j * axis_size * inner_size;
-    float *outer_dst = dst_data + j * inner_size;
-    for (k = 0; k < inner_size; k++) {
-      const float *inner_src = outer_src + k;
-      float *inner_dst = outer_dst + k;
-      float tmp = FLT_MAX;
-      for (i = 0; i < axis_size; i++) {
-        tmp = tmp < inner_src[i * inner_size] ? tmp : inner_src[i * inner_size];
-      }
-      *inner_dst = tmp;
-    }
-  }
-  return NNACL_OK;
-}
+
 int IntReduceMin(int outer_size, int inner_size, int axis_size, const int *src_data, int *dst_data, int tid,
                  int thread_num) {
   if (src_data == NULL || dst_data == NULL) {
@@ -159,50 +60,6 @@ int IntReduceMin(int outer_size, int inner_size, int axis_size, const int *src_d
       int tmp = INT32_MAX;
       for (i = 0; i < axis_size; i++) {
         tmp = tmp < inner_src[i * inner_size] ? tmp : inner_src[i * inner_size];
-      }
-      *inner_dst = tmp;
-    }
-  }
-  return NNACL_OK;
-}
-
-int ReduceAll(int outer_size, int inner_size, int axis_size, const bool *src_data, bool *dst_data, int tid,
-              int thread_num) {
-  if (src_data == NULL || dst_data == NULL) {
-    return NNACL_NULL_PTR;
-  }
-  int i, j, k;
-  for (j = tid; j < outer_size; j += thread_num) {
-    const bool *outer_src = src_data + j * axis_size * inner_size;
-    bool *outer_dst = dst_data + j * inner_size;
-    for (k = 0; k < inner_size; k++) {
-      const bool *inner_src = outer_src + k;
-      bool *inner_dst = outer_dst + k;
-      bool tmp = true;
-      for (i = 0; i < axis_size; i++) {
-        tmp = tmp && inner_src[i * inner_size];
-      }
-      *inner_dst = tmp;
-    }
-  }
-  return NNACL_OK;
-}
-
-int ReduceProd(int outer_size, int inner_size, int axis_size, const float *src_data, float *dst_data, int tid,
-               int thread_num) {
-  if (src_data == NULL || dst_data == NULL) {
-    return NNACL_NULL_PTR;
-  }
-  int i, j, k;
-  for (j = tid; j < outer_size; j += thread_num) {
-    const float *outer_src = src_data + j * axis_size * inner_size;
-    float *outer_dst = dst_data + j * inner_size;
-    for (k = 0; k < inner_size; k++) {
-      const float *inner_src = outer_src + k;
-      float *inner_dst = outer_dst + k;
-      float tmp = 1.0f;
-      for (i = 0; i < axis_size; i++) {
-        tmp *= inner_src[i * inner_size];
       }
       *inner_dst = tmp;
     }

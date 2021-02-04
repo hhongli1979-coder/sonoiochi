@@ -21,6 +21,12 @@
 #include "include/errorcode.h"
 #include "src/runtime/runtime_api.h"
 #include "nnacl/fp32/reduce_fp32.h"
+#include "nnacl/fp32/reduce_all_fp32.h"
+#include "nnacl/fp32/reduce_mean_fp32.h"
+#include "nnacl/fp32/reduce_max_fp32.h"
+#include "nnacl/fp32/reduce_min_fp32.h"
+#include "nnacl/fp32/reduce_prod_fp32.h"
+#include "nnacl/fp32/reduce_sum_fp32.h"
 #include "src/runtime/kernel/arm/base/reduce_base.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
