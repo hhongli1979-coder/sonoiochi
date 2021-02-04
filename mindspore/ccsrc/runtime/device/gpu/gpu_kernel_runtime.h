@@ -28,6 +28,7 @@
 #include "backend/session/anf_runtime_algorithm.h"
 #include "runtime/device/kernel_runtime.h"
 #include "runtime/device/kernel_runtime_manager.h"
+#include "runtime/device/gpu/cudnn_inplace_helper.h"
 #include "backend/optimizer/mem_reuse/mem_swap_manager.h"
 
 namespace mindspore {
@@ -93,12 +94,12 @@ class GPUKernelRuntime : public KernelRuntime {
                                   const DeviceAddressPtrList addr_list, size_t total_size,
                                   std::vector<size_t> size_list);
   void FreeKernelDynamicRes(const mindspore::AnfNodePtr &kernel);
+  bool FreeInplaceKernelDynamicRes(const mindspore::AnfNodePtr &kernel, const size_t &input_index);
   bool UpdateMemorySwapTask(const AnfNodePtr &kernel, bool mock, bool profiling);
   bool AddMemorySwapTask(const AnfNodePtr &kernel, bool mock, bool profiling);
   void UpdateHostSwapInQueue(const DeviceAddressPtr device_address, bool mock);
   void UpdateHostSwapOutQueue(bool mock);
   void ClearSwapInfo(bool mock);
-  void AllocInplaceNodeMemory(const session::KernelGraph *graph);
   bool IsDistributedTraining(const session::KernelGraph *graph);
 
   DeviceAddressPtr GetPrevNodeMutableOutputAddr(const AnfNodePtr &node, size_t i, bool visit_nop_node);
@@ -110,7 +111,6 @@ class GPUKernelRuntime : public KernelRuntime {
   std::unordered_map<uint32_t, bool> is_first_step_map_;
   std::unordered_map<uint32_t, std::set<AnfNodePtr>> graph_output_map_;
   std::unordered_map<uint32_t, bool> is_alloc_communication_res_;
-  std::unordered_map<uint32_t, bool> is_alloc_inplace_res_;
 
   MemReuseUtilPtr mem_reuse_util_{nullptr};
   MemSwapManagerPtr mem_swap_manager_{nullptr};
@@ -122,6 +122,8 @@ class GPUKernelRuntime : public KernelRuntime {
   std::unordered_map<AnfNodePtr, std::vector<DeviceAddressPtr>> mut_output_addr_cache_;
   std::unordered_map<AnfNodePtr, std::vector<DeviceAddressPtr>> mut_output_addr_skip_nop_node_cache_;
   std::unordered_map<AnfNodePtr, std::vector<session::KernelWithIndex>> prev_node_output_cache_;
+
+  CudnnInplaceHelperPtr cudnn_inplace_;
 };
 MS_REG_KERNEL_RUNTIME(kGPUDevice, GPUKernelRuntime);
 }  // namespace gpu

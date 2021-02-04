@@ -78,6 +78,8 @@ bool GPUKernelRuntime::Init() {
   }
   device_init_ = true;
   SetDebugger();
+
+  cudnn_inplace_ = std::make_shared<CudnnInplaceHelper>();
   return ret;
 }
 
@@ -263,56 +265,6 @@ void GPUKernelRuntime::ClearGraphRuntimeResource(uint32_t graph_id, const std::v
   }
   // Clear the output address of graph.
   ClearOutputAddress(inputs, value_nodes, execution_order);
-}
-
-void GPUKernelRuntime::AllocInplaceNodeMemory(const session::KernelGraph *graph) {
-  if (is_alloc_inplace_res_[graph->graph_id()]) {
-    return;
-  }
-  is_alloc_inplace_res_[graph->graph_id()] = true;
-
-  std::map<uint32_t, std::vector<CNodePtr>> inplace_groups;
-  auto kernel_cnodes = graph->execution_order();
-  for (auto &kernel : kernel_cnodes) {
-    if (!AnfAlgo::IsInplaceNode(kernel, "inplace_algo")) {
-      continue;
-    }
-    auto primitive = AnfAlgo::GetCNodePrimitive(kernel);
-    auto group_attr = primitive->GetAttr("inplace_group");
-    MS_EXCEPTION_IF_NULL(group_attr);
-    auto group_id = GetValue<uint32_t>(group_attr);
-    inplace_groups[group_id].push_back(kernel);
-  }
-
-  for (auto &group : inplace_groups) {
-    auto &item = group.second;
-    // in-place compute when group size >= 2.
-    if (item.size() < 2) {
-      continue;
-    }
-
-    auto primitive = AnfAlgo::GetCNodePrimitive(item[0]);
-    auto output_index = GetValue<uint32_t>(primitive->GetAttr("inplace_output_index"));
-    auto device_address = GetMutableOutputAddr(item[0], output_index, false);
-    if (device_address->GetPtr() != nullptr) {
-      continue;
-    }
-
-    auto kernel_mod = AnfAlgo::GetKernelMod(item[0]);
-    auto output_size = kernel_mod->GetOutputSizeList();
-    auto ret = mem_manager_->MallocMemFromMemPool(device_address, output_size[output_index]);
-    if (!ret) {
-      MS_LOG(EXCEPTION) << "Cannot alloc address, tensor size is: " << output_size[output_index];
-    }
-
-    for (auto &node : item) {
-      auto prim = AnfAlgo::GetCNodePrimitive(node);
-      auto index = GetValue<uint32_t>(prim->GetAttr("inplace_output_index"));
-      AnfAlgo::SetOutputAddr(device_address, index, node.get());
-      MS_LOG(INFO) << "[inplace optimizer] group id: " << group.first << ", node: " << node->DebugString()
-                   << ", output_index: " << index;
-    }
-  }
 }
 
 bool GPUKernelRuntime::IsDistributedTraining(const session::KernelGraph *graph) {
@@ -607,7 +559,7 @@ bool GPUKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph, bo
   mem_reuse_util_->ResetDynamicUsedRefCount();
   // The inputs and outputs memory of communication kernel need be continuous, so separate processing.
   AllocCommunicationOpDynamicRes(graph);
-  AllocInplaceNodeMemory(graph);
+  cudnn_inplace_->BuildCudnnInplaceGroupInfo(graph);
 
   bool dump_enabled = GPUKernelRuntime::DumpDataEnabledIteration();
   if (!mock && debugger_) {
@@ -628,8 +580,8 @@ bool GPUKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph, bo
   for (const auto &kernel : kernels) {
     auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
     MS_EXCEPTION_IF_NULL(kernel_mod);
-    if (AnfAlgo::IsInplaceNode(kernel, "skip")) {
-      MS_LOG(INFO) << "[inplace optimizer] skip node: " << kernel->DebugString();
+    if (cudnn_inplace_->IsInplaceNode(kernel, "skip")) {
+      MS_LOG(INFO) << "[inplace optimizer] skip node: " << kernel->fullname_with_scope();
       continue;
     }
 
@@ -931,14 +883,15 @@ bool GPUKernelRuntime::AllocKernelInputDynamicRes(const mindspore::AnfNodePtr &k
     }
 
     // Get in-place output_address
-    if (AnfAlgo::IsInplaceNode(kernel, "aggregate")) {
-      auto primitive = AnfAlgo::GetCNodePrimitive(kernel);
-      auto input_index = GetValue<uint32_t>(primitive->GetAttr("aggregate_input_index"));
+    if (cudnn_inplace_->IsInplaceNode(kernel, "aggregate")) {
+      auto input_index = cudnn_inplace_->AggregateInputIndex(kernel);
       if (i == input_index) {
-        auto skip_node = AnfAlgo::GetInputNode(utils::cast<CNodePtr>(kernel), input_index);
-        device_address = GetPrevNodeMutableOutputAddr(skip_node, 0, false);
-        MS_LOG(INFO) << "[inplace optimizer] aggregate: " << kernel->DebugString()
-                     << ", skip: " << skip_node->DebugString() << ", address: " << device_address->GetMutablePtr();
+        auto group_id = cudnn_inplace_->GroupId(kernel, "aggregate");
+        auto cover_node = cudnn_inplace_->Node(group_id, "cover");
+        auto output_index = cudnn_inplace_->InplaceOutputIndex(cover_node);
+        device_address = GetMutableOutputAddr(cover_node, output_index, false);
+        MS_LOG(INFO) << "[inplace optimizer] aggregate: " << kernel->fullname_with_scope()
+                     << ", address: " << device_address->GetMutablePtr();
       }
     }
 
@@ -964,6 +917,23 @@ bool GPUKernelRuntime::AllocKernelOutputDynamicRes(const mindspore::kernel::Kern
   for (size_t i = 0; i < output_sizes.size(); ++i) {
     auto device_address = GetMutableOutputAddr(kernel, i, false);
     MS_EXCEPTION_IF_NULL(device_address);
+    if (cudnn_inplace_->IsInplaceNode(kernel, "inplace") && cudnn_inplace_->InplaceOutputIndex(kernel) == i) {
+      // all of inplace nodes share the output memory
+      // alloc device memory iff algo == "cover"
+      // reuse device memory iff algo == "accumulation"
+      auto algo = cudnn_inplace_->Algo(kernel);
+      if (algo == "accumulation") {
+        auto group_id = cudnn_inplace_->GroupId(kernel, "inplace");
+        auto cover_node = cudnn_inplace_->Node(group_id, "cover");
+        auto index = cudnn_inplace_->InplaceOutputIndex(cover_node);
+        auto output_addr = GetMutableOutputAddr(cover_node, index, false);
+        MS_EXCEPTION_IF_NULL(output_addr);
+        MS_EXCEPTION_IF_NULL(output_addr->ptr_);
+        device_address->ptr_ = output_addr->ptr_;
+        device_address->size_ = output_addr->size_;
+      }
+    }
+
     if (device_address->ptr_ == nullptr && !AttemptMallocMem(device_address, output_sizes[i], mock)) {
       return false;
     }
@@ -1099,18 +1069,14 @@ void GPUKernelRuntime::FreeKernelDynamicRes(const mindspore::AnfNodePtr &kernel)
   }
   // Free the input of kernel by reference count.
   for (size_t i = 0; i < AnfAlgo::GetInputTensorNum(kernel); ++i) {
-    if (AnfAlgo::IsInplaceNode(kernel, "aggregate")) {
-      auto primitive = AnfAlgo::GetCNodePrimitive(kernel);
-      auto index = GetValue<uint32_t>(primitive->GetAttr("aggregate_input_index"));
-      if (i == index) {
-        continue;
-      }
-    }
-
     auto kernel_with_index = GetPrevNodeOutput(kernel, i);
     // Maintain output addr of fused communication op to improve training performance
     if (AnfAlgo::IsCommunicationOp(kernel_with_index.first) &&
         AnfAlgo::GetInputTensorNum(kernel_with_index.first) > 1) {
+      continue;
+    }
+
+    if (FreeInplaceKernelDynamicRes(kernel, i)) {
       continue;
     }
 
@@ -1157,6 +1123,45 @@ void GPUKernelRuntime::FreeKernelDynamicRes(const mindspore::AnfNodePtr &kernel)
       mem_manager_->FreeMemFromMemPool(device_address);
     }
   }
+}
+
+bool GPUKernelRuntime::FreeInplaceKernelDynamicRes(const mindspore::AnfNodePtr &kernel, const size_t &input_index) {
+  if (!cudnn_inplace_->IsInplaceNode(kernel, "aggregate")) {
+    return false;
+  }
+
+  // all of inplace nodes share same output device memory.
+  // input of aggregate node share device memory with inputs of skip node.
+  // decrease the first input skip node refcnt.
+  auto aggregate_input_index = cudnn_inplace_->AggregateInputIndex(kernel);
+  if (input_index != aggregate_input_index) {
+    return false;
+  }
+
+  auto skip_node = AnfAlgo::GetInputNode(utils::cast<CNodePtr>(kernel), input_index);
+  auto kernel_ref_count_ptr = mem_reuse_util_->GetKernelInputRef(utils::cast<CNodePtr>(skip_node), 0);
+  if (kernel_ref_count_ptr == nullptr) {
+    return true;
+  }
+
+  kernel_ref_count_ptr->ref_count_dynamic_use_--;
+  if (kernel_ref_count_ptr->ref_count_dynamic_use_ == 0) {
+    auto group_id = cudnn_inplace_->GroupId(kernel, "aggregate");
+    auto cover_node = cudnn_inplace_->Node(group_id, "cover");
+    auto cover_index = cudnn_inplace_->InplaceOutputIndex(cover_node);
+    auto accumulation_node = cudnn_inplace_->Node(group_id, "accumulation");
+    auto accumulation_index = cudnn_inplace_->InplaceOutputIndex(accumulation_node);
+
+    auto device_address = GetMutableOutputAddr(cover_node, cover_index, false);
+    mem_manager_->FreeMemFromMemPool(device_address);
+    device_address->set_status(DeviceAddressStatus::kInDevice);
+
+    // clear memory inplace node output address to avoid double free in destructor.
+    device_address = GetMutableOutputAddr(accumulation_node, accumulation_index, false);
+    device_address->ptr_ = nullptr;
+    device_address->set_status(DeviceAddressStatus::kInDevice);
+  }
+  return true;
 }
 
 DeviceAddressPtr GPUKernelRuntime::GetPrevNodeMutableOutputAddr(const AnfNodePtr &node, size_t i, bool visit_nop_node) {

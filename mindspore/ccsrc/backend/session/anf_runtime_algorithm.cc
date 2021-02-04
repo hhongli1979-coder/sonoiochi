@@ -1172,18 +1172,16 @@ void AnfRuntimeAlgorithm::SetNodeInput(const CNodePtr &node, const AnfNodePtr &i
   node->set_input(index + 1, input_node);
 }
 
-bool AnfRuntimeAlgorithm::IsInplaceNode(const mindspore::AnfNodePtr &kernel, const string &type) {
+bool AnfRuntimeAlgorithm::IsInplaceNode(const mindspore::AnfNodePtr &kernel, const string &key) {
   MS_EXCEPTION_IF_NULL(kernel);
   auto primitive = AnfAlgo::GetCNodePrimitive(kernel);
   if (!primitive) {
     return false;
   }
-
-  auto inplace_attr = primitive->GetAttr(type);
-  if (inplace_attr == nullptr) {
+  auto attr = primitive->GetAttr(key);
+  if (attr == nullptr) {
     return false;
   }
-
   return true;
 }
 
