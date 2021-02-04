@@ -26,12 +26,11 @@ from mindspore.nn.loss.loss import _Loss
 
 from src.data_loader import create_dataset
 from src.unet import UNet
-from src.config import cfg_unet
+from src.config import cfg_unet_ascend, cfg_unet_gpu
 
 from scipy.special import softmax
 
-device_id = int(os.getenv('DEVICE_ID'))
-context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", save_graphs=False, device_id=device_id)
+
 
 
 
@@ -107,6 +106,8 @@ def test_net(data_dir,
 def get_args():
     parser = argparse.ArgumentParser(description='Test the UNet on images and target masks',
                                      formatter_class=argparse.ArgumentDefaultsHelpFormatter)
+    parser.add_argument('--device_target', type=str, default="Ascend", choices=['Ascend', 'GPU'],
+                        help='device where the code will be implemented (default: Ascend)')                                     
     parser.add_argument('-d', '--data_url', dest='data_url', type=str, default='data/',
                         help='data directory')
     parser.add_argument('-p', '--ckpt_path', dest='ckpt_path', type=str, default='ckpt_unet_medical_adam-1_600.ckpt',
@@ -119,6 +120,11 @@ if __name__ == '__main__':
     logging.basicConfig(level=logging.INFO, format='%(levelname)s: %(message)s')
     args = get_args()
     print("Testing setting:", args)
+    context.set_context(mode=context.GRAPH_MODE, device_target=args.device_target, save_graphs=False)
+    if args.device_target == "Ascend":
+        device_id = int(os.getenv('DEVICE_ID'))
+        ontext.set_context(device_id=device_id)
+    cfg_unet = cfg_unet_ascend if args.device_target == 'Ascend' else cfg_unet_gpu
     test_net(data_dir=args.data_url,
              ckpt_path=args.ckpt_path,
              cross_valid_ind=cfg_unet['cross_valid_ind'],
