@@ -51,8 +51,8 @@ Dataset used: [ISBI Challenge](http://brainiac2.mit.edu/isbi_challenge/home)
 
 # [Environment Requirements](#contents)
 
-- Hardware（Ascend）
-  - Prepare hardware environment with Ascend processor. If you want to try Ascend, please send the [application form](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) to ascend@huawei.com. Once approved, you can get the resources. 
+- Hardware（Ascend/GPU）
+  - Prepare hardware environment with Ascend or GPU processor. If you want to try Ascend, please send the [application form](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) to ascend@huawei.com. Once approved, you can get the resources. 
 - Framework
   - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
@@ -81,8 +81,22 @@ After installing MindSpore via the official website, you can start training and 
   OR
   bash scripts/run_standalone_eval.sh [DATASET] [CHECKPOINT]
   ```
+- running on GPU
 
-
+  ```python
+  # run training example
+  python train.py --device_target=GPU --data_url=/path/to/data/ > train.log 2>&1 & 
+  OR
+  bash scripts/run_standalone_train_gpu.sh [DATASET]
+  
+  # run distributed training example
+  bash scripts/run_distribute_train_gpu.sh [RANKSIZE] [DATASET]
+  
+  # run evaluation example
+  python eval.py --device_target=GPU --data_url=/path/to/data/ --ckpt_path=/path/to/checkpoint/ > eval.log 2>&1 & 
+  OR
+  bash scripts/run_standalone_eval_gpu.sh [DATASET] [CHECKPOINT]
+  ```
 
 # [Script Description](#contents)
 
@@ -94,8 +108,12 @@ After installing MindSpore via the official website, you can start training and 
     ├── unet        
         ├── README.md                       // descriptions about Unet
         ├── scripts 
-        │   ├──run_standalone_train.sh      // shell script for distributed on Ascend
-        │   ├──run_standalone_eval.sh       // shell script for evaluation on Ascend
+        │   ├──run_standalone_train.sh      // shell script for training on Ascend
+        │   ├──run_standalone_train_gpu.sh      // shell script for training on GPU       
+        │   ├──run_standalone_eval.sh       // shell script for 
+        │   ├──run_standalone_eval_gpu.sh       // shell script forevaluation on GPU
+        │   ├──run_distribute_train.sh      // shell script for distributed on Ascend
+        │   ├──run_distribute_train_gpu.sh      // shell script for distributed on GPU   
         ├── src 
         │   ├──config.py                    // parameter configuration
         │   ├──data_loader.py               // creating dataset
@@ -105,9 +123,9 @@ After installing MindSpore via the official website, you can start training and 
                 ├──__init__.py              // init file
                 ├──unet_model.py            // unet model 
                 ├──unet_parts.py            // unet part
-        ├── train.py                        // training script 
+        ├──train.py                        // training script 
         ├──launch_8p.py                     // training 8P script 
-        ├── eval.py                         //  evaluation script 
+        ├──eval.py                         //  evaluation script 
 ```
 
 ## [Script Parameters](#contents)
@@ -139,7 +157,7 @@ Parameters for both training and evaluation can be set in config.py
 ### Training 
 
 - running on Ascend
-    
+  
   ```
   python train.py --data_url=/path/to/data/ > train.log 2>&1 & 
   OR
@@ -166,23 +184,40 @@ Parameters for both training and evaluation can be set in config.py
   ```
   
   The model checkpoint will be saved in the current directory. 
+- running on GPU
+  
+  ```
+  python train.py --device_target="GPU" --data_url=/path/to/data/ > train.log 2>&1 & 
+  OR
+  bash scripts/run_standalone_train_gpu.sh [DATASET]
+  ```
+  
+  The python command above will run in the background, you can view the results through the file `train.log`. The model checkpoint will be saved in the current directory. 
+  
 
 ### Distributed Training
+- running on Ascend
+  ```
+  bash scripts/run_distribute_train.sh [RANK_TABLE_FILE] [DATASET]
+  ```
 
-```
-bash scripts/run_distribute_train.sh [RANK_TABLE_FILE] [DATASET]
-```
+  The above shell script will run distribute training in the background.   You can view the results through the file `logs/device[X]/log.log`.     The loss value will be achieved as follows:
 
-The above shell script will run distribute training in the background. You can view the results through the file `logs/device[X]/log.log`. The loss value will be achieved as follows:
+  ```
+  # grep "loss is" logs/device0/log.log
+  step: 1, loss is 0.70524895, fps is 0.15914689861221412
+  step: 2, loss is 0.6925452, fps is 56.43668656967454
+  ...
+  step: 299, loss is 0.20551169, fps is 58.4039329983891
+  step: 300, loss is 0.18949677, fps is 57.63118508760329
+  ```
+- running on GPU
+  ```
+  bash scripts/run_distribute_train_gpu.sh [RANKSIZE] [DATASET]
+  ```
 
-```
-# grep "loss is" logs/device0/log.log
-step: 1, loss is 0.70524895, fps is 0.15914689861221412
-step: 2, loss is 0.6925452, fps is 56.43668656967454
-...
-step: 299, loss is 0.20551169, fps is 58.4039329983891
-step: 300, loss is 0.18949677, fps is 57.63118508760329
-```
+  The above shell script will run distribute training in the background.   You can view the results through the file `train.log`.  
+
 
 ## [Evaluation Process](#contents)
 
@@ -204,8 +239,23 @@ step: 300, loss is 0.18949677, fps is 57.63118508760329
   # grep "Cross valid dice coeff is:" eval.log
   ============== Cross valid dice coeff is: {'dice_coeff': 0.9085704886070473}
   ```
+- evaluation on ISBI dataset when running on GPU
 
- 
+  Before running the command below, please check the checkpoint path used for evaluation. Please set the checkpoint path to be the absolute full path, e.g., "username/unet/ckpt_unet_medical_adam-48_600.ckpt".
+  
+  ```
+  python eval.py --device_target="GPU" --data_url=/path/to/data/ --ckpt_path=/path/to/checkpoint/ > eval.log 2>&1 & 
+  OR
+  bash scripts/run_standalone_eval_gpu.sh [DATASET] [CHECKPOINT]
+  ```
+  
+  The above python command will run in the background. You can view the results through the file "eval.log". The accuracy of the test dataset will be as follows:
+  
+  ```
+  # grep "Cross valid dice coeff is:" eval.log
+  ============== Cross valid dice coeff is: {'dice_coeff': 0.9089390969777261}
+  ```
+
 
 
 # [Model Description](#contents)
@@ -213,24 +263,24 @@ step: 300, loss is 0.18949677, fps is 57.63118508760329
 
 ### Evaluation Performance 
 
-| Parameters                 | Ascend                                                       |
-| -------------------------- | ------------------------------------------------------------ |
-| Model Version              | Unet                                                         |
-| Resource                   | Ascend 910 ;CPU 2.60GHz,192cores; Memory,755G                 |
-| uploaded Date              | 09/15/2020 (month/day/year)                                  |
-| MindSpore Version          | 1.0.0                                                        |
-| Dataset                    | ISBI                                                         |
-| Training Parameters        | 1pc: epoch=400, total steps=600, batch_size = 16, lr=0.0001  |
-|                            | 8pc: epoch=1600, total steps=300, batch_size = 16, lr=0.0001 |
-| Optimizer                  | ADAM                                                         |
-| Loss Function              | Softmax Cross Entropy                                        |
-| outputs                    | probability                                                  |
-| Loss                       | 0.22070312                                                   |
-| Speed                      | 1pc: 267 ms/step; 8pc: 280 ms/step;                          |
-| Total time                 | 1pc: 2.67 mins;   8pc: 1.40 mins                             | 
-| Parameters (M)             | 93M                                                       |
-| Checkpoint for Fine tuning | 355.11M (.ckpt file)                                         |
-| Scripts                    | [unet script](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/unet) |
+| Parameters                 | Ascend                                                       | GPU                                                          |
+| -------------------------- | ------------------------------------------------------------ | :----------------------------------------------------------- |
+| Model Version              | Unet                                                         | Unet                                                         |
+| Resource                   | Ascend 910 ;CPU 2.60GHz,192cores; Memory,755G                | NV SMX2 V100-32G                                             |
+| uploaded Date              | 09/15/2020 (month/day/year)                                  | 01/20/2021 (month/day/year)                                  |
+| MindSpore Version          | 1.0.0                                                        | 1.1.0                                                        |
+| Dataset                    | ISBI                                                         | ISBI                                                         |
+| Training Parameters        | 1pc: epoch=400, total steps=600, batch_size = 16, lr=0.0001  | 1pc: epoch=400, total steps=800, batch_size = 12, lr=0.0001  |
+|                            | 8pc: epoch=1600, total steps=300, batch_size = 16, lr=0.0001 | 8pc: epoch=1600, total steps=1600, batch_size = 3, lr=0.0001 |
+| Optimizer                  | ADAM                                                         | ADAM                                                         |
+| Loss Function              | Softmax Cross Entropy                                        | Softmax Cross Entropy                                        |
+| outputs                    | probability                                                  | probability                                                  |
+| Loss                       | 0.22070312                                                   | 0.21425568                                                   |
+| Speed                      | 1pc: 267 ms/step; 8pc: 280 ms/step;                          | 1pc: 396 ms/step; 8pc: 121 ms/step;                          |
+| Total time                 | 1pc: 2.67 mins;   8pc: 1.40 mins；                           | 1pc: 5.28 mins；8pc: 3.22 mins；                             |
+| Parameters (M)             | 93M                                                          | 93M                                                          |
+| Checkpoint for Fine tuning | 355.11M (.ckpt file)                                         | 355.11M (.ckpt file)                                         |
+| Scripts                    | [unet script](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/unet) | [unet script](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/unet) |
 
 
 ## [How to use](#contents)
@@ -244,6 +294,28 @@ If you need to use the trained model to perform inference on multiple hardware p
   # Set context
   device_id = int(os.getenv('DEVICE_ID'))
   context.set_context(mode=context.GRAPH_MODE, device_target="Ascend",save_graphs=True,device_id=device_id)
+  
+  # Load unseen dataset for inference
+  _, valid_dataset = create_dataset(data_dir, 1, 1, False, cross_valid_ind, False)
+  
+  # Define model and Load pre-trained model
+  net = UNet(n_channels=cfg['num_channels'], n_classes=cfg['num_classes'])
+  param_dict= load_checkpoint(ckpt_path)
+  load_param_into_net(net , param_dict)
+  criterion = CrossEntropyWithLogits()
+  model = Model(net, loss_fn=loss, optimizer=opt, metrics={'acc'})
+  
+  # Make predictions on the unseen dataset
+  print("============== Starting Evaluating ============")
+  dice_score = model.eval(valid_dataset, dataset_sink_mode=False)
+  print("============== Cross valid dice coeff is:", dice_score) 
+  ```
+
+- Running on GPU
+  
+  ```
+  # Set context
+  context.set_context(mode=context.GRAPH_MODE, device_target="GPU",save_graphs=True)
   
   # Load unseen dataset for inference
   _, valid_dataset = create_dataset(data_dir, 1, 1, False, cross_valid_ind, False)
@@ -297,7 +369,40 @@ If you need to use the trained model to perform inference on multiple hardware p
               dataset_sink_mode=False)
   print("============== End Training ==============")
   ```
+- running on GPU
 
+  ```
+  # Define model
+  net = UNet(n_channels=cfg['num_channels'], n_classes=cfg['num_classes'])
+  # Continue training if set 'resume' to be True
+  if cfg['resume']:
+      param_dict = load_checkpoint(cfg['resume_ckpt'])
+      load_param_into_net(net, param_dict)
+
+  # Load dataset
+  train_dataset, _ = create_dataset(data_dir, 1, batch_size, True, cross_valid_ind, run_distribute)
+  train_data_size = train_dataset.get_dataset_size()
+  
+  optimizer = nn.Adam(params=net.trainable_params(), learning_rate=lr, weight_decay=cfg['weight_decay'],
+                        loss_scale=cfg['loss_scale'])
+  criterion = CrossEntropyWithLogits()
+  loss_scale_manager = mindspore.train.loss_scale_manager.FixedLossScaleManager(cfg['FixedLossScaleManager'], False)
+  
+  model = Model(net, loss_fn=criterion, loss_scale_manager=loss_scale_manager, optimizer=optimizer, amp_level="O3")
+
+  
+  # Set callbacks 
+  ckpt_config = CheckpointConfig(save_checkpoint_steps=train_data_size,
+                                 keep_checkpoint_max=cfg['keep_checkpoint_max'])
+  ckpoint_cb = ModelCheckpoint(prefix='ckpt_unet_medical_adam',
+                               directory="./ckpt_" + str(get_rank()) + "/",
+                               config=ckpt_config)
+  
+  print("============== Starting Training ==============")
+  model.train(cfg[epochs], train_dataset, callbacks=[StepLossTimeMonitor(batch_size=batch_size), ckpoint_cb],
+              dataset_sink_mode=True)
+  print("============== End Training ==============")
+  ```
 
 # [Description of Random Situation](#contents)
 
