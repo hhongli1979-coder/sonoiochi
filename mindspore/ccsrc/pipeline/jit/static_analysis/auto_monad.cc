@@ -25,6 +25,7 @@
 #include <algorithm>
 #include "pipeline/jit/parse/resolve.h"
 #include "frontend/operator/ops.h"
+#include "frontend/operator/composite/multitype_funcgraph.h"
 #include "utils/flags.h"
 #include "utils/ordered_map.h"
 #include "base/core_ops.h"
@@ -46,7 +47,7 @@ AnfNodePtr AddMonadParameter(const FuncGraphPtr &func_graph, const std::string &
       continue;
     }
     auto para_abs = para->abstract();
-    if (para->name() == name && para_abs && *para_abs == *abs) {
+    if (para_abs && *para_abs == *abs) {
       return para;
     }
   }
@@ -173,6 +174,15 @@ CNodePtr GetFuncCNode(const CNodePtr &cnode) {
 ParameterPtr GetFuncParameter(const CNodePtr &cnode) {
   if (cnode != nullptr && !cnode->inputs().empty()) {
     return dyn_cast<Parameter>(cnode->input(0));
+  }
+  return nullptr;
+}
+
+// Gets first input as MultitypeFuncGraph from the given cnode,
+// return null if input[0] is not a MultitypeFuncGraph.
+prim::MultitypeFuncGraphPtr GetFuncMultitypeFuncGraph(const CNodePtr &cnode) {
+  if (cnode != nullptr && !cnode->inputs().empty()) {
+    return GetValueNode<prim::MultitypeFuncGraphPtr>(cnode->input(0));
   }
   return nullptr;
 }
@@ -800,6 +810,18 @@ class SideEffectFinder {
       return TraceEffectInfo(func_para);
     }
 
+    // When input[0] is a MultitypeFuncGraph, it's not specialized
+    // as one of its parameters is AbstractUndertermined,
+    // This MultitypeFuncGraph may be specialized at next Renormalize
+    // process, but we have to keep the order by insert UMonad now,
+    // otherwise order will be lost in next Renormalize.
+    // So assume it has memory side effect conservatively.
+    auto func_multitype = GetFuncMultitypeFuncGraph(cnode);
+    if (func_multitype) {
+      MS_LOG(DEBUG) << "Assume memory side effect for: " << cnode->DebugString();
+      return {EffectInfo::kDetected, true, false, false};
+    }
+
     MS_LOG(WARNING) << "Side effect undetectable: " << cnode->DebugString(2);
     return {EffectInfo::kDetected, false, false, false};
   }
@@ -1346,7 +1368,7 @@ bool AutoMonad(const FuncGraphPtr &func_graph) {
   // Convert used sub-graphs.
   auto fg_used_total = func_graph->func_graphs_used_total();
   for (auto &fg : fg_used_total) {
-    auto top_flag = fg->has_flag(mindspore::kBackPropEntry);
+    auto top_flag = fg->has_flag(mindspore::kFuncGraphFlagBackPropEntry);
     if (fg->stage() != -1) {
       top_flag = true;
     }
@@ -1362,14 +1384,18 @@ bool AutoMonad(const FuncGraphPtr &func_graph) {
   return has_effects;
 }
 
-bool AutoMonadGrad(const FuncGraphPtr &func_graph) {
+bool ReAutoMonad(const FuncGraphPtr &func_graph) {
   // AutoMonad for bprop network, only Monad for func graphs which back propogators have side effects.
+  // Or AutoMonad for MultitypeFuncGraph which specialized in Renormalize other than the first Specialize pass.
   bool need_auto_monad = false;
+  std::vector<FuncGraphPtr> auto_monaded_fg;
   func_graph->EraseUnusedNodeInOrder();
   for (auto &fg : func_graph->func_graphs_used_total()) {
-    if (fg->has_flag(mindspore::kBackPropAutoMonad)) {
+    if (fg->has_flag(mindspore::kFuncGraphFlagReAutoMonad)) {
+      auto_monaded_fg.push_back(fg);
       for (auto &used_fg : fg->func_graphs_used_total()) {
-        used_fg->set_flag(mindspore::kBackPropAutoMonad, true);
+        used_fg->set_flag(mindspore::kFuncGraphFlagReAutoMonad, true);
+        auto_monaded_fg.push_back(used_fg);
       }
       need_auto_monad = true;
       MS_LOG(DEBUG) << "AutoMonad Grad for func graph: " << fg->ToString();
@@ -1379,12 +1405,15 @@ bool AutoMonadGrad(const FuncGraphPtr &func_graph) {
   bool changed = false;
   if (need_auto_monad) {
     for (auto &fg : func_graph->func_graphs_used_total()) {
-      if (!fg->has_flag(mindspore::kBackPropAutoMonad)) {
+      if (!fg->has_flag(mindspore::kFuncGraphFlagReAutoMonad)) {
         fg->ClearOrderList();
         fg->ClearIsolateNodes();
       }
     }
     changed = AutoMonad(func_graph);
+    for (auto &fg : auto_monaded_fg) {
+      fg->erase_flag(mindspore::kFuncGraphFlagReAutoMonad);
+    }
     // After auto monad, Order List and Isolate nodes in graph and manager will be cleared.
   } else {
     func_graph->ClearOrderList();
