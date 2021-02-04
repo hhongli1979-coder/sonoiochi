@@ -1227,16 +1227,10 @@ class AutoMonadConverter {
   }
 
   void InsertStateDepend(const AnfNodePtr &state) {
-    // Insert a StopGradient node before Depend,
-    // since monad state never contribute to gradient.
-    auto stop_grad = NewValueNode(prim::kPrimStopGradient);
-    auto stop_grad_cnode = func_graph_->NewCNode({stop_grad, state});
-    stop_grad_cnode->set_abstract(state->abstract());
-
     // Insert Depend node and set it as output.
     auto depend = NewValueNode(prim::kPrimDepend);
     auto output = GetGraphOutput();
-    auto depend_cnode = func_graph_->NewCNode({depend, output, stop_grad_cnode});
+    auto depend_cnode = func_graph_->NewCNode({depend, output, state});
     depend_cnode->set_abstract(output->abstract());
     func_graph_->set_output(depend_cnode);
   }
