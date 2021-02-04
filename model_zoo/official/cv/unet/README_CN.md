@@ -53,8 +53,8 @@ U-Net医学模型基于二维图像分割。实现方式见论文[UNet：Convolu
 
 # 环境要求
 
-- 硬件（Ascend）
-    - 准备Ascend处理器搭建硬件环境。如需试用昇腾处理器，请发送[申请表](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx)至ascend@huawei.com，审核通过即可获得资源。
+- 硬件（Ascend/GPU）
+    - 准备Ascend处理器或GPU处理器搭建硬件环境。如需试用昇腾处理器，请发送[申请表](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx)至ascend@huawei.com，审核通过即可获得资源。
 - 框架
     - [MindSpore](https://www.mindspore.cn/install)
 - 如需查看详情，请参见如下资源：
@@ -82,6 +82,25 @@ U-Net医学模型基于二维图像分割。实现方式见论文[UNet：Convolu
   bash scripts/run_standalone_eval.sh [DATASET] [CHECKPOINT]
   ```
 
+- GPU处理器环境运行
+
+  ```python
+  # 训练示例
+  python train.py --device_target=GPU --data_url=/path/to/data/ > train.log 2>&1 & 
+  OR
+  bash scripts/run_standalone_train_gpu.sh [DATASET]
+  
+  # 分布式训练示例
+  bash scripts/run_distribute_train_gpu.sh [RANKSIZE] [DATASET]
+  
+  # 评估示例
+  python eval.py --device_target=GPU --data_url=/path/to/data/ --ckpt_path=/path/to/checkpoint/ > eval.log 2>&1 & 
+  OR
+  bash scripts/run_standalone_eval_gpu.sh [DATASET] [CHECKPOINT]
+  ```
+
+  
+
 # 脚本说明
 
 ## 脚本及样例代码
@@ -92,8 +111,12 @@ U-Net医学模型基于二维图像分割。实现方式见论文[UNet：Convolu
     ├── unet
         ├── README.md                       // U-Net相关说明
         ├── scripts
-        │   ├──run_standalone_train.sh      // Ascend分布式shell脚本
+        │   ├──run_standalone_train.sh      // Ascend训练shell脚本
+        │   ├──run_standalone_train_gpu.sh  // GPU训练shell脚本
         │   ├──run_standalone_eval.sh       // Ascend评估shell脚本
+        │   ├──run_standalone_eval_gpu.sh   // GPU评估shell脚本
+        │   ├──run_distribute_train.sh      // Ascend分布式训练shell脚本
+        │   ├──run_distribute_train_gpu.sh  // GPU分布式训练shell脚本
         ├── src
         │   ├──config.py                    // 参数配置
         │   ├──data_loader.py               // 创建数据集
@@ -104,7 +127,7 @@ U-Net医学模型基于二维图像分割。实现方式见论文[UNet：Convolu
                 ├──unet_model.py            // U-Net模型
                 ├──unet_parts.py            // U-Net部分
         ├── train.py                        // 训练脚本
-        ├──launch_8p.py                     // 训练8P脚本
+        ├── launch_8p.py                    // 训练8P脚本
         ├── eval.py                         // 评估脚本
 ```
 
@@ -163,9 +186,20 @@ U-Net医学模型基于二维图像分割。实现方式见论文[UNet：Convolu
   ```
 
   模型检查点储存在当前路径中。
+- GPU处理器环境运行
+
+  ```shell
+  python train.py --device_target="GPU" --data_url=/path/to/data/ > train.log 2>&1 & 
+  OR
+  bash scripts/run_standalone_train_gpu.sh [DATASET]
+  ```
+
+  上述python命令在后台运行，可通过`train.log`文件查看结果。
+
+  训练结束后，您可以在默认脚本文件夹中找到检查点文件。
 
 ### 分布式训练
-
+- Ascend处理器环境运行
 ```shell
 bash scripts/run_distribute_train.sh [RANK_TABLE_FILE] [DATASET]
 ```
@@ -180,6 +214,12 @@ step: 2, loss is 0.6925452, fps is 56.43668656967454
 step: 299, loss is 0.20551169, fps is 58.4039329983891
 step: 300, loss is 0.18949677, fps is 57.63118508760329
 ```
+- GPU处理器环境运行
+```shell
+bash scripts/run_distribute_train_gpu.sh [RANKSIZE] [DATASET]
+```
+
+上述shell脚本在后台运行分布式训练。可通过`train.log`文件查看结果。
 
 ## 评估过程
 
@@ -202,30 +242,47 @@ step: 300, loss is 0.18949677, fps is 57.63118508760329
   ============== Cross valid dice coeff is: {'dice_coeff': 0.9085704886070473}
   ```
 
+- GPU处理器环境运行评估ISBI数据集
+
+  在运行以下命令之前，请检查用于评估的检查点路径。将检查点路径设置为绝对全路径，如"username/unet/ckpt_unet_medical_adam-48_600.ckpt"。
+
+  ```shell
+  python eval.py --device_target="GPU" --data_url=/path/to/data/ --ckpt_path=/path/to/checkpoint/ > eval.log 2>&1 & 
+  OR
+  bash scripts/run_standalone_eval_gpu.sh [DATASET] [CHECKPOINT]
+  ```
+
+  上述python命令在后台运行。可通过"eval.log"文件查看结果。测试数据集的准确率如下：
+
+  ```shell
+  # grep "Cross valid dice coeff is:" eval.log
+  ============== Cross valid dice coeff is: {'dice_coeff': 0.9089390969777261}
+  ```
+  
 # 模型描述
 
 ## 性能
 
 ### 评估性能
 
-| 参数                 | Ascend     |
-| -------------------------- | ------------------------------------------------------------ |
-| 模型版本 | U-Net |
-| 资源 | Ascend 910；CPU：2.60GHz，192核；内存：755 GB |
-| 上传日期 | 2020-9-15 |
-| MindSpore版本 | 1.0.0 |
-| 数据集             | ISBI                                                         |
-| 训练参数   | 1pc: epoch=400, total steps=600, batch_size = 16, lr=0.0001  |
-|                            | 8pc: epoch=1600, total steps=300, batch_size = 16, lr=0.0001 |
-| 优化器 | ADAM |
-| 损失函数              | Softmax交叉熵                                         |
-| 输出 | 概率 |
-| 损失 | 0.22070312                                                   |
-| 速度 | 1卡：267毫秒/步；8卡：280毫秒/步 |
-| 总时长 | 1卡：2.67分钟；8卡：1.40分钟 |
-| 参数(M)  | 93M                                                       |
-| 微调检查点 | 355.11M (.ckpt文件)                                         |
-| 脚本                    | [U-Net脚本](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/unet) |
+| 参数                 | Ascend     | GPU |
+| -------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------ |
+| 模型版本 | U-Net | U-Net |
+| 资源 | Ascend 910；CPU：2.60GHz，192核；内存：755 GB | NV SMX2 V100，内存：32G |
+| 上传日期 | 2020-9-15 | 2020-12-29 |
+| MindSpore版本 | 1.0.0 | 1.1.0 |
+| 数据集             | ISBI                                                         | ISBI                                                     |
+| 训练参数   | 1pc: epoch=400, total steps=600, batch_size = 16, lr=0.0001  | 1pc: epoch=400, total steps=800,batch_size = 12, lr=0.0001 |
+|                            | 8pc: epoch=1600, total steps=300, batch_size = 16, lr=0.0001 | 8pc: epoch=1600, total steps=1600, batch_size = 3, lr=0.0001 |
+| 优化器 | ADAM | ADAM |
+| 损失函数              | Softmax交叉熵                                         | Softmax交叉熵                               |
+| 输出 | 概率 | 概率 |
+| 损失 | 0.22070312                                                   | 0.21425568                                         |
+| 速度 | 1卡：267毫秒/步；8卡：280毫秒/步 | 1卡：396毫秒/步；8卡：121毫秒/步 |
+| 总时长 | 1卡：2.67分钟；8卡：1.40分钟 | 1卡：5.28分钟；8卡：3.22分钟 |
+| 参数(M)  | 93M                                                       | 93M                                                    |
+| 微调检查点 | 355.11M (.ckpt文件)                                         | 355.11M (.ckpt文件)                        |
+| 脚本                    | [U-Net脚本](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/unet) | [U-Net脚本](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/unet) |
 
 ## 用法
 
@@ -255,7 +312,26 @@ step: 300, loss is 0.18949677, fps is 57.63118508760329
   dice_score = model.eval(valid_dataset, dataset_sink_mode=False)
   print("============== Cross valid dice coeff is:", dice_score)
   ```
+- GPU处理器环境运行
 
+  ```python
+  # 设置上下文
+  context.set_context(mode=context.GRAPH_MODE, device_target="GPU",save_graphs=True)
+  # 加载未知数据集进行推理
+  _, valid_dataset = create_dataset(data_dir, 1, 1, False, cross_valid_ind, False)
+  # 定义模型并加载预训练模型
+  net = UNet(n_channels=cfg['num_channels'], n_classes=cfg['num_classes'])
+  param_dict= load_checkpoint(ckpt_path)
+  load_param_into_net(net , param_dict)
+  criterion = CrossEntropyWithLogits()
+  model = Model(net, loss_fn=loss, optimizer=opt, metrics={'acc'})
+
+  # 对未知数据集进行预测
+  print("============== Starting Evaluating ============")
+  dice_score = model.eval(valid_dataset, dataset_sink_mode=False)
+  print("============== Cross valid dice coeff is:", dice_score) 
+
+  ```
 ### 继续训练预训练模型
 
 - Ascend处理器环境运行
@@ -267,31 +343,66 @@ step: 300, loss is 0.18949677, fps is 57.63118508760329
   if cfg['resume']:
       param_dict = load_checkpoint(cfg['resume_ckpt'])
       load_param_into_net(net, param_dict)
-
+  
   # 加载数据集
   train_dataset, _ = create_dataset(data_dir, epochs, batch_size, True, cross_valid_ind, run_distribute)
   train_data_size = train_dataset.get_dataset_size()
-
+  
   optimizer = nn.Adam(params=net.trainable_params(), learning_rate=lr, weight_decay=cfg['weight_decay'],
                         loss_scale=cfg['loss_scale'])
   criterion = CrossEntropyWithLogits()
   loss_scale_manager = mindspore.train.loss_scale_manager.FixedLossScaleManager(cfg['FixedLossScaleManager'], False)
-
+  
   model = Model(net, loss_fn=criterion, loss_scale_manager=loss_scale_manager, optimizer=optimizer, amp_level="O3")
-
-
+  
+  
   # 设置回调
   ckpt_config = CheckpointConfig(save_checkpoint_steps=train_data_size,
                                  keep_checkpoint_max=cfg['keep_checkpoint_max'])
   ckpoint_cb = ModelCheckpoint(prefix='ckpt_unet_medical_adam',
                                directory='./ckpt_{}/'.format(device_id),
                                config=ckpt_config)
-
+  
   print("============== Starting Training ==============")
-  model.train(1, train_dataset, callbacks=[StepLossTimeMonitor(batch_size=batch_size), ckpoint_cb],
-              dataset_sink_mode=False)
+  model.train(1, train_dataset, callbacks=[StepLossTimeMonitor(batch_size=batch_size), ckpoint_cb], dataset_sink_mode=False)
   print("============== End Training ==============")
   ```
+
+- GPU处理器环境运行
+
+  ```python
+  # 定义模型
+  net = UNet(n_channels=cfg['num_channels'], n_classes=cfg['num_classes'])
+  #如果'resume'为True，则继续训练
+  if cfg['resume']:
+      param_dict = load_checkpoint(cfg['resume_ckpt'])
+      load_param_into_net(net, param_dict)
+  
+  # 加载数据集
+  train_dataset, _ = create_dataset(data_dir, 1, batch_size, True, cross_valid_ind, run_distribute)
+  train_data_size = train_dataset.get_dataset_size()
+  
+  optimizer = nn.Adam(params=net.trainable_params(), learning_rate=lr, weight_decay=cfg['weight_decay'],
+                        loss_scale=cfg['loss_scale'])
+  criterion = CrossEntropyWithLogits()
+  loss_scale_manager = mindspore.train.loss_scale_manager.FixedLossScaleManager(cfg['FixedLossScaleManager'], False)
+  
+  model = Model(net, loss_fn=criterion, loss_scale_manager=loss_scale_manager, optimizer=optimizer, amp_level="O3")
+  
+  
+  # 设置回调
+  ckpt_config = CheckpointConfig(save_checkpoint_steps=train_data_size,
+                                 keep_checkpoint_max=cfg['keep_checkpoint_max'])
+  ckpoint_cb = ModelCheckpoint(prefix='ckpt_unet_medical_adam',
+                               directory="./ckpt_" + str(get_rank()) + "/",
+                               config=ckpt_config)
+  
+  print("============== Starting Training ==============")
+  model.train(cfg[epochs], train_dataset, callbacks=[StepLossTimeMonitor(batch_size=batch_size), ckpoint_cb], dataset_sink_mode=True)
+  print("============== End Training ==============")
+  ```
+
+
 
 # 随机情况说明
 
