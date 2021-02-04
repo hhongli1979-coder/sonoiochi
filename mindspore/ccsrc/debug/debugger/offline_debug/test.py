@@ -38,7 +38,7 @@ print("is parameter ", info2.is_parameter)
 
 tensor = ret[0]
 print("TensorData_1 attributes: ")
-print(np.frombuffer(tensor.data_ptr, np.uint8))
+print(np.frombuffer(tensor.data_ptr, np.uint8, tensor.data_size))
 print("data size ", tensor.data_size)
 print("tensor dtype ", tensor.dtype)
 print("tensor shape ", tensor.shape)

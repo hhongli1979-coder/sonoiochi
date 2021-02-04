@@ -56,7 +56,7 @@ PYBIND11_MODULE(_c_dbg_services, m) {
 	  .def("get_is_parameter", &tensor_info::get_is_parameter);
 
   py::class_<tensor_data>(m, "tensor_data")
-	  .def(py::init<py::bytes, uint64_t, int, std::vector<int64_t>>())
+	  .def(py::init<char*, uint64_t, int, std::vector<int64_t>>())
 	  .def("get_data_ptr", &tensor_data::get_data_ptr)
 	  .def("get_data_size", &tensor_data::get_data_size)
 	  .def("get_dtype", &tensor_data::get_dtype)
