@@ -225,8 +225,7 @@ def ms_function(fn=None, obj=None, input_signature=None):
         fn (Function): The Python function that will be run as a graph. Default: None.
         obj (Object): The Python Object that provides the information for identifying the compiled function.Default:
             None.
-        input_signature (MetaTensor): The MetaTensor which describes the input arguments. The MetaTensor specifies
-            the shape and dtype of the Tensor and they will be supplied to this function. If input_signature
+        input_signature (Tensor): The Tensor which describes the input arguments. The the shape and dtype of the Tensor and they will be supplied to this function. If input_signature
             is specified, each input to `fn` must be a `Tensor`. And the input parameters of `fn` cannot accept
             `**kwargs`. The shape and dtype of actual inputs should keep the same as input_signature. Otherwise,
             TypeError will be raised. Default: None.
@@ -259,8 +258,8 @@ def ms_function(fn=None, obj=None, input_signature=None):
         >>> out = tensor_add_with_dec(x, y)
         ...
         >>> # create a callable MindSpore graph through decorator @ms_function with input_signature parameter
-        >>> @ms_function(input_signature=(MetaTensor(mindspore.float32, (1, 1, 3, 3)),
-        ...                               MetaTensor(mindspore.float32, (1, 1, 3, 3))))
+        >>> @ms_function(input_signature=(Tensor(np.ones([1, 1, 3, 3]).astype(np.float32)),
+        ...                               Tensor(np.ones([1, 1, 3, 3]).astype(np.float32))))
         ... def tensor_add_with_sig(x, y):
         ...     z = x + y
         ...     return z

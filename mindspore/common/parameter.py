@@ -14,7 +14,7 @@
 # ============================================================================
 
 """Parameter for cell."""
-from copy import copy
+from copy import copy, deepcopy
 import numbers
 import numpy as np
 from .._c_expression import ParamInfo
@@ -112,8 +112,9 @@ class Parameter(Tensor_):
     __base_type__ = {}
 
     def __new__(cls, default_input, *args, **kwargs):
-        init_data_flag = bool(isinstance(default_input, Tensor) and default_input.has_init)
-        input_class, *class_init_args = Parameter._get_parameter_new_args(default_input)
+        default_input_copy = deepcopy(default_input, memodict)
+        init_data_flag = bool(isinstance(default_input_copy, Tensor) and default_input_copy.has_init)
+        input_class, *class_init_args = Parameter._get_parameter_new_args(default_input_copy)
         new_type = Parameter._get_base_class(input_class)
         obj = input_class.__new__(new_type)
         input_class.__init__(obj, *class_init_args)
@@ -121,7 +122,7 @@ class Parameter(Tensor_):
         obj.init_mode = None
         obj.is_default_input_init = init_data_flag
         if obj.has_init:
-            obj.init_mode = default_input
+            obj.init_mode = default_input_copy
         return obj
 
     def __reduce_ex__(self, _):
