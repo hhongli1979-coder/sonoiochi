@@ -39,24 +39,33 @@ int InstanceNorm(const float *src_data, float *dst_data, const float *gamma_data
       int index = 0;
 #ifdef ENABLE_NEON
       float32x4_t sum = vdupq_n_f32(0);
-      float32x4_t square_sum = vdupq_n_f32(0);
       for (; index < param->inner_size_ - C4NUM; index += C4NUM) {
         float32x4_t srcv = vld1q_f32(src + index);
-        float32x4_t squarev = vmulq_f32(srcv, srcv);
         sum = vaddq_f32(sum, srcv);
-        square_sum = vaddq_f32(square_sum, squarev);
       }
       mean = sum[0] + sum[1] + sum[2] + sum[3];
-      square_mean = square_sum[0] + square_sum[1] + square_sum[2] + square_sum[3];
 #endif
       for (; index < param->inner_size_; index++) {
         mean += src[index];
-        square_mean += src[index] * src[index];
+      }
+      mean /= (float)param->inner_size_;
+
+      index = 0;
+#ifdef ENABLE_NEON
+      float32x4_t square_sum = vdupq_n_f32(0);
+      for (; index < param->inner_size_ - C4NUM; index += C4NUM) {
+        float32x4_t srcv = vld1q_f32(src + index);
+        float32x4_t squarev = vmulq_f32(srcv - mean, srcv - mean);
+        square_sum = vaddq_f32(square_sum, squarev);
+      }
+      square_mean = square_sum[0] + square_sum[1] + square_sum[2] + square_sum[3];
+#endif
+      for (; index < param->inner_size_; index++) {
+        square_mean += (src[index] - mean) * (src[index] - mean);
       }
 
-      mean /= (float)param->inner_size_;
       square_mean /= (float)param->inner_size_;
-      const float deno = 1 / sqrtf(square_mean - mean * mean + param->epsilon_);
+      const float deno = 1 / sqrtf(square_mean + param->epsilon_);
 
       index = 0;
 #ifdef ENABLE_NEON
@@ -67,16 +76,11 @@ int InstanceNorm(const float *src_data, float *dst_data, const float *gamma_data
         float32x4_t outv = vsubq_f32(srcv, meanv);
         outv = vmulq_f32(outv, denov);
 
-        float32x4_t gammav = vdupq_n_f32(gamma_data[c]);
-        float32x4_t betav = vdupq_n_f32(beta_data[c]);
-        outv = vmulq_f32(outv, gammav);
-        outv = vaddq_f32(outv, betav);
         vst1q_f32(dst + index, outv);
       }
 #endif
       for (; index < param->inner_size_; index++) {
         dst[index] = (src[index] - mean) * deno;
-        dst[index] = dst[index] * gamma_data[c] + beta_data[c];
       }
     }
   }
