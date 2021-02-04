@@ -21,6 +21,7 @@
 #include <vector>
 #include <set>
 #include <unordered_map>
+#include <unordered_set>
 #include <algorithm>
 
 #include "abstract/abstract_function.h"
@@ -285,9 +286,7 @@ bool ReplaceSameGroupLoad(const FuncGraphManagerPtr &manager, const FuncGraphPtr
 AnfNodePtr GetFirstMonad(const FuncGraphPtr &fg) {
   auto &params = fg->parameters();
   auto end = (params.size() > 1) ? (params.rbegin() + 2) : params.rend();
-  auto iter = std::find_if(params.rbegin(), end, [](const AnfNodePtr &para) {
-    return HasAbstractUMonad(para);
-  });
+  auto iter = std::find_if(params.rbegin(), end, [](const AnfNodePtr &para) { return HasAbstractUMonad(para); });
   if (iter != end) {
     return *iter;
   }
