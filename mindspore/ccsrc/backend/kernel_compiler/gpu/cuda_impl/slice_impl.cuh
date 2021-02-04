@@ -30,10 +30,6 @@ void CalSlice4DGrad(const size_t s1, const size_t s2, const size_t s3, const siz
                     const size_t l2, const size_t l3, const size_t l4, const size_t d1, const size_t d2,
                     const size_t d3, const size_t d4, const T *dy, T *dx, cudaStream_t stream);
 template <typename T>
-void StridedSlice(const std::vector<size_t> &input_shape, const std::vector<int> &begin,
-                  const std::vector<int> &strides, const std::vector<size_t> &output_shape, const T *input, T *output,
-                  cudaStream_t cuda_stream);
-template <typename T>
 void StridedSlice(const std::vector<size_t> &input_shape, const std::vector<int64_t> &begin,
                   const std::vector<int64_t> &strides, const std::vector<size_t> &output_shape, const T *input,
                   T *output, cudaStream_t cuda_stream);
