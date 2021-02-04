@@ -573,8 +573,9 @@ AnfNodePtr DFunctor::MapPrimitiveToK(const CNodePtr &primitive_user, size_t inde
   // Map Primitive to K
   auto value_node = primal->cast<ValueNodePtr>();
   auto prim = GetValueNode<PrimitivePtr>(value_node);
-  if (prim->Hash() == prim::kPrimStopGradient->Hash() && prim->name() == prim::kPrimStopGradient->name()) {
-    MS_LOG(DEBUG) << "Meet a kPrimStopGradient " << prim->ToString() << ".";
+  if ((prim->Hash() == prim::kPrimStopGradient->Hash() && prim->name() == prim::kPrimStopGradient->name()) ||
+      (prim->Hash() == prim::kPrimUpdateState->Hash() && prim->name() == prim::kPrimUpdateState->name())) {
+    MS_LOG(DEBUG) << "Should stop gradient for " << prim->ToString();
     need_cut_ = true;
   }
   auto k_prim = g_k_prims.KPrimitive(primitive_user, value_node, resources_);
@@ -782,7 +783,8 @@ void DFunctor::BroadCastStopFlag() {
         auto cnode = node->cast<CNodePtr>();
         if (!cnode->stop_gradient()) {
           // Cut off the cnode only when it's not referred any more
-          if (IsPrimitiveCNode(cnode, prim::kPrimStopGradient) || AllReferencesStopped(cnode)) {
+          if (IsPrimitiveCNode(cnode, prim::kPrimStopGradient) || IsPrimitiveCNode(cnode, prim::kPrimUpdateState) ||
+              AllReferencesStopped(cnode)) {
             MS_LOG(DEBUG) << "Set stop gradient flag for " << cnode->ToString() << ".";
             cnode->set_stop_gradient(true);
             // The stop set changed, more cut required
