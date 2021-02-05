@@ -30,86 +30,93 @@ using mindspore::schema::ActivationType_SIGMOID;
 using mindspore::schema::PrimitiveType_ActivationGrad;
 
 namespace mindspore::kernel {
-    int ActivationGradCPUKernel::Init() {
-        if (in_tensors_.size() != 2) {
-            MS_LOG(ERROR) << "ActivationGrad should have 2 input tensors";
-            return RET_ERROR;
-        }
-        return RET_OK;
+int ActivationGradCPUKernelFp16::Init()
+{
+    if (in_tensors_.size() != 2) {
+        MS_LOG(ERROR) << "ActivationGrad should have 2 input tensors";
+        return RET_ERROR;
     }
+    return RET_OK;
+}
 
-    int ActivationGradCPUKernel::ReSize() { return RET_OK; }
+int ActivationGradCPUKernelFp16::ReSize()
+{
+    return RET_OK;
+}
 
-    int ActivationGradCPUKernel::DoActivation(int task_id) {
-        auto yt_addr = reinterpret_cast<float *>(in_tensors_.at(0)->MutableData());
-        auto input_addr = reinterpret_cast<float *>(in_tensors_.at(1)->MutableData());
-        auto output_addr = reinterpret_cast<float *>(out_tensors_.at(0)->MutableData());
-        int length = in_tensors_.at(0)->ElementsNum();
+int ActivationGradCPUKernelFp16::DoActivation(int task_id)
+{
+    auto yt_addr = reinterpret_cast<float16_t *>(in_tensors_.at(0)->MutableData());
+    auto input_addr = reinterpret_cast<float16_t *>(in_tensors_.at(1)->MutableData());
+    auto output_addr = reinterpret_cast<float16_t *>(out_tensors_.at(0)->MutableData());
+    int length = in_tensors_.at(0)->ElementsNum();
 
-        int stride = UP_DIV(length, thread_count_);
-        int count = MSMIN(stride, length - stride * task_id);
-        size_t start = stride * task_id;
+    int stride = UP_DIV(length, thread_count_);
+    int count = MSMIN(stride, length - stride * task_id);
+    int start = stride * task_id;
 
-        auto error_code = RET_OK;
+    auto error_code = RET_OK;
 
-        if (param_act_grad_->type_ == schema::ActivationType_RELU) {
-            error_code = ReluGrad(yt_addr + start, input_addr + start, count, output_addr + start);
-        } else if (param_act_grad_->type_ == schema::ActivationType_SIGMOID) {
-            // Sigmoid gets the input tensors in reverse order!
-            error_code = SigmoidGrad(input_addr + start, yt_addr + start, count, output_addr + start);
-        } else if (param_act_grad_->type_ == schema::ActivationType_LOG) {
-            error_code = LogGrad(yt_addr + start, input_addr + start, count, output_addr + start);
-        } else {
-            MS_LOG(ERROR) << "Activation type error";
-            return RET_ERROR;
-        }
-        if (error_code != RET_OK) {
-            return RET_ERROR;
-        }
-        return RET_OK;
+    if (param_act_grad_->type_ == schema::ActivationGradType_RELU) {
+        error_code = Fp16ReluGrad(yt_addr + start, input_addr + start, count, output_addr + start);
+    } else if (param_act_grad_->type_ == schema::ActivationGradType_SIGMOID) {
+        // Sigmoid gets the input tensors in reverse order!
+        error_code = Fp16SigmoidGrad(input_addr + start, yt_addr + start, count, output_addr + start);
+    } else if (param_act_grad_->type_ == schema::ActivationGradType_LOG) {
+        error_code = Fp16LogGrad(yt_addr + start, input_addr + start, count, output_addr + start);
+    } else {
+        MS_LOG(ERROR) << "Activation type error";
+        return RET_ERROR;
     }
-
-    int ActivationGradRun(void *cdata, int task_id) {
-        MS_ASSERT(cdata != nullptr);
-        auto activationGrad_kernel = reinterpret_cast<ActivationGradCPUKernel *>(cdata);
-        auto error_code = activationGrad_kernel->DoActivation(task_id);
-        if (error_code != RET_OK) {
-            MS_LOG(ERROR) << "ActivationGradRun error task_id[" << task_id << "] error_code[" << error_code << "]";
-            return RET_ERROR;
-        }
-        return RET_OK;
+    if (error_code != RET_OK) {
+        return RET_ERROR;
     }
+    return RET_OK;
+}
 
-    int ActivationGradCPUKernel::Run() {
-        int error_code = ParallelLaunch(this->context_->thread_pool_, ActivationGradRun, this, thread_count_);
-        if (error_code != RET_OK) {
-            MS_LOG(ERROR) << "Activation Grad function error error_code[" << error_code << "]";
-            return RET_ERROR;
-        }
-        return RET_OK;
+int ActivationGradRunFp16(void *cdata, int task_id) {
+    MS_ASSERT(cdata != nullptr);
+    auto activationGrad_kernel = reinterpret_cast<ActivationGradCPUKernelFp16 *>(cdata);
+    auto error_code = activationGrad_kernel->DoActivation(task_id);
+    if (error_code != RET_OK) {
+        MS_LOG(ERROR) << "ActivationGradRun error task_id[" << task_id << "] error_code[" << error_code << "]";
+        return RET_ERROR;
     }
+    return RET_OK;
+}
 
-    kernel::LiteKernel *CpuActivationGradFp16KernelCreator(const std::vector<lite::Tensor *> &inputs,
-                                                           const std::vector<lite::Tensor *> &outputs,
-                                                           OpParameter *opParameter, const lite::InnerContext *ctx,
-                                                           const kernel::KernelKey &desc,
-                                                           const mindspore::lite::PrimitiveC *primitive) {
-        MS_ASSERT(opParameter != nullptr);
-        MS_ASSERT(desc.type == schema::PrimitiveType_ActivationGrad);
-        auto *kernel = new (std::nothrow) ActivationGradCPUKernel(opParameter, inputs, outputs, ctx, primitive);
-        if (kernel == nullptr) {
-            MS_LOG(ERROR) << "new ActivationGradCPUKernel fail!";
-            free(opParameter);
-            return nullptr;
-        }
-        auto ret = kernel->Init();
-        if (ret != RET_OK) {
-            MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
-                          << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
-            delete kernel;
-            return nullptr;
-        }
-        return kernel;
+int ActivationGradCPUKernelFp16::Run() {
+    int error_code = ParallelLaunch(this->context_->thread_pool_, ActivationGradRunFp16, this, thread_count_);
+    if (error_code != RET_OK) {
+        MS_LOG(ERROR) << "Activation Grad function error error_code[" << error_code << "]";
+        return RET_ERROR;
     }
+    return RET_OK;
+}
 
-    REG_KERNEL(kCPU, kNumberTypeFloat16, PrimitiveType_ActivationGrad, CpuActivationGradFp16KernelCreator)
+kernel::LiteKernel *CpuActivationGradFp16KernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                                       const std::vector<lite::Tensor *> &outputs,
+                                                       OpParameter *opParameter, const lite::InnerContext *ctx,
+                                                       const kernel::KernelKey &desc,
+                                                       const mindspore::lite::PrimitiveC *primitive)
+{
+    MS_ASSERT(opParameter != nullptr);
+    MS_ASSERT(desc.type == schema::PrimitiveType_ActivationGrad);
+    auto *kernel = new(std::nothrow) ActivationGradCPUKernelFp16(opParameter, inputs, outputs, ctx, primitive);
+    if (kernel == nullptr) {
+        MS_LOG(ERROR) << "new ActivationGradCPUKernel fail!";
+        free(opParameter);
+        return nullptr;
+    }
+    auto ret = kernel->Init();
+    if (ret != RET_OK) {
+        MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
+                      << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
+        delete kernel;
+        return nullptr;
+    }
+    return kernel;
+}
+
+REG_KERNEL(kCPU, kNumberTypeFloat16, PrimitiveType_ActivationGrad, CpuActivationGradFp16KernelCreator)
+} // namespace mindspore::kernel

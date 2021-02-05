@@ -21,21 +21,20 @@
 #endif
 #include <math.h>
 #include "nnacl/op_base.h"
-#include "nnacl/fp16/arithmetic_fp16.h"
-#include "nnacl/errorcode.h"
+#include "mindspore/lite/nnacl/int8/fixed_point.h"
 
-typedef struct ActivationGradParameter {
+typedef struct ActivationGradParameterFp16 {
     OpParameter op_parameter;
     int type_;
     float alpha_;
-} ActivationGradParameter;
+} ActivationGradParameterFp16;
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-int ReluGrad(float *src0, float *src1, size_t length, float *dst);
-int SigmoidGrad(float *src0, float *src1, size_t length, float *dst);
-int LogGrad(float *src0, float *src1, size_t length, float *dst);
+int Fp16ReluGrad(const float16_t *src0, const float16_t *src1, size_t length, float16_t *dst);
+int Fp16SigmoidGrad(const float16_t *src0, const float16_t *src1, size_t length, float16_t *dst);
+int Fp16LogGrad(const float16_t *src0, const float16_t *src1, size_t length, float16_t *dst);
 
 #ifdef __cplusplus
 }

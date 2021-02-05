@@ -22,15 +22,15 @@
 #include "nnacl/fp16/activation_fp16.h"
 
 namespace mindspore::kernel {
-    class ActivationGradCPUKernel : public LiteKernel {
+    class ActivationGradCPUKernelFp16 : public LiteKernel {
     public:
-        explicit ActivationGradCPUKernel(OpParameter *param, const std::vector<lite::Tensor *> &inputs,
+        explicit ActivationGradCPUKernelFp16(OpParameter *param, const std::vector<lite::Tensor *> &inputs,
                                          const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx,
                                          const mindspore::lite::PrimitiveC *primitive)
                 : LiteKernel(param, inputs, outputs, ctx, primitive), thread_count_(ctx->thread_num_) {
-            param_act_grad_ = reinterpret_cast<ActivationParameter *>(param);
+            param_act_grad_ = reinterpret_cast<ActivationGradParameterFp16 *>(param);
         }
-        ~ActivationGradCPUKernel() override = default;
+        ~ActivationGradCPUKernelFp16() override = default;
 
         int Init() override;
         int ReSize() override;
@@ -38,7 +38,7 @@ namespace mindspore::kernel {
         int DoActivation(int task_id);
 
     private:
-        ActivationParameter *param_act_grad_;
+        ActivationGradParameterFp16 *param_act_grad_;
         int thread_count_;
     };
 }  // namespace mindspore::kernel

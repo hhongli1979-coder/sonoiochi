@@ -16,37 +16,56 @@
 
 #include <math.h>
 #include "nnacl/op_base.h"
-#include "nnacl/fp16/arithmetic_fp16.h"
 #include "nnacl/fp16_grad/activation_grad.h"
 #include "nnacl/errorcode.h"
 
-inline int ReluGrad(float *src0, float *src1, size_t length, float *dst) {
+inline int Fp16ReluGrad(const float16_t *src0, const float16_t *src1, size_t length, float16_t *dst) {
     int i = 0;
-#ifdef ENABLE_NEON
+#ifdef c
   float16x8_t zero_4 = vdupq_n_f16(0);
   for (; i < length - 4; i += 4) {
-    float16x8_t src1_4 = vld1q_f16(src1 + i);
     float16x8_t src0_4 = vld1q_f16(src0 + i);
+    float16x8_t src1_4 = vld1q_f16(src1 + i);
     uint16x8_t mask_4 = vcgtq_f16(src1_4, zero_4);
     float16x8_t dst_4 = vbslq_f16(mask_4, src0_4, zero_4);
     vst1q_f16(dst + i, dst_4);
   }
 #endif
-    for (; i < length; ++i) {
+    for (; i < length; i++) {
         dst[i] = (src1[i] > 0.0f) ? src0[i] : 0.0f;
     }
     return NNACL_OK;
 }
 
-int SigmoidGrad(float *src0, float *src1, size_t length, float *dst) {
-    for (size_t i = 0; i < length; ++i) {
+int Fp16SigmoidGrad(const float16_t *src0, const float16_t *src1, size_t length, float16_t *dst) {
+    int i = 0;
+#ifdef ENABLE_NEON
+    float16x8_t one_4 = vdupq_n_f16(1);
+    for (; i < length - 4; i += 4) {
+        float16x8_t src0_4 = vld1q_f16(src0 + i);
+        float16x8_t src1_4 = vld1q_f16(src1 + i);
+        float16x8_t dst_4 = vmulq_f16(src0_4, vmulq_f16(src1_4, vsubq_f16(one_4, src1_4)));
+        vst1q_f16(dst + i, dst_4);
+    }
+#endif
+    for (; i < length; i++) {
         dst[i] = src0[i] * (src1[i] * (1.0f - src1[i]));
     }
     return NNACL_OK;
 }
 
-int LogGrad(float *src0, float *src1, size_t length, float *dst) {
-    for (size_t i = 0; i < length; ++i) {
+int Fp16LogGrad(const float16_t *src0, const float16_t *src1, size_t length, float16_t *dst) {
+    int i = 0;
+#ifdef ENABLE_NEON
+    float16x8_t log_10 = vdupq_n_f16(log(10));
+    for (; i < length - 4; i += 4) {
+        float16x8_t src0_4 = vld1q_f16(src0 + i);
+        float16x8_t src1_4 = vld1q_f16(src1 + i);
+        float16x8_t dst_4 = vmulq_f16(src0_4, vrecpeq_f16(vmulq_f16(src1_4, log_10)));
+        vst1q_f16(dst + i, dst_4);
+    }
+#endif
+    for (; i < length; i++) {
         dst[i] = src0[i] * 1.0f / (src1[i] * log(10));
     }
     return NNACL_OK;
