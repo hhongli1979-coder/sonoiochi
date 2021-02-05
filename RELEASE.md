@@ -8,6 +8,38 @@
 
 ##### Python API
 
+###### Turn `ops.MakeRefKey` into an internal interface ([!12010](https://gitee.com/mindspore/mindspore/pulls/12010))
+
+Previously MakeRefKey is an external interface that is not used. Now make it an internal interface with the same usage.
+
+<table>
+<tr>
+<td style="text-align:center"> 1.1.0 </td> <td style="text-align:center"> 1.1.1 </td>
+</tr>
+<tr>
+<td>
+
+```python
+>>> import mindspore.ops as ops
+>>>
+>>> y = Parameter(Tensor(np.ones([2, 3]), mstype.int32), name="y")
+>>> make_ref_key = ops.MakeRefKey("y")
+```
+
+</td>
+<td>
+
+```python
+>>> import mindspore.ops as ops
+>>>
+>>> y = Parameter(Tensor(np.ones([2, 3]), mstype.int32), name="y")
+>>> make_ref_key = ops.MakeRefKey("y")
+```
+
+</td>
+</tr>
+</table>
+
 ###### `ops.AvgPool`, `ops.MaxPool`, `ops.MaxPoolWithArgmax` change attr name from 'ksize', 'padding' to 'kernel_size', 'pad_mode' ([!11350](https://gitee.com/mindspore/mindspore/pulls/11350))
 
 Previously the kernel size and pad mode attrs of pooling ops are named "ksize" and "padding", which is a little puzzling and inconsistent with convolution ops. So they are rename to "kernel_size" and "pad_mode".
