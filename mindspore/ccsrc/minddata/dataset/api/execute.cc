@@ -17,7 +17,6 @@
 #include "minddata/dataset/include/execute.h"
 #include "minddata/dataset/core/de_tensor.h"
 #include "minddata/dataset/core/tensor_row.h"
-#include "minddata/dataset/include/tensor.h"
 #include "minddata/dataset/include/type_id.h"
 #include "minddata/dataset/kernels/tensor_op.h"
 #ifndef ENABLE_ANDROID
