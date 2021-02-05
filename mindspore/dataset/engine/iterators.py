@@ -48,6 +48,7 @@ ITERATORS_LIST = list()
 
 def _cleanup():
     """Release all the Iterator."""
+    logger.info("Cleaning up live iterators")
     _set_iterator_cleanup()
     for itr_ref in ITERATORS_LIST:
         itr = itr_ref()
@@ -110,6 +111,7 @@ class Iterator:
         self.stop()
 
     def __del__(self):
+        logger.info("Destroying iterator")
         self.release()
 
     @abstractmethod

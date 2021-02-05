@@ -26,11 +26,13 @@ import os
 import signal
 import time
 import uuid
-import multiprocessing
 import queue
+import multiprocessing
+from multiprocessing.pool import Pool
 from enum import Enum
 from functools import partial
 from importlib import import_module
+
 import sys
 import threading
 
@@ -47,7 +49,7 @@ from mindspore.parallel._ps_context import _is_role_pserver, _is_role_sched
 import mindspore.dataset.transforms.py_transforms as py_transforms
 
 from . import samplers
-from .iterators import DictIterator, TupleIterator, DummyIterator, check_iterator_cleanup, _set_iterator_cleanup, \
+from .iterators import DictIterator, TupleIterator, DummyIterator, _set_iterator_cleanup, \
     ITERATORS_LIST, _unset_iterator_cleanup
 from .validators import check_batch, check_shuffle, check_map, check_filter, check_repeat, check_skip, check_zip, \
     check_rename, check_numpyslicesdataset, check_device_send, \
@@ -2013,9 +2015,9 @@ class BatchDataset(Dataset):
         if self.python_multiprocessing:
             # Construct pool with the callable list
             # The callable list and _pyfunc_worker_init are used to pass lambda function in to subprocesses
-            self.process_pool = multiprocessing.Pool(processes=self.num_parallel_workers,
-                                                     initializer=_pyfunc_worker_init,
-                                                     initargs=([self.per_batch_map],))
+            self.process_pool = MDPool(processes=self.num_parallel_workers,
+                                       initializer=_pyfunc_worker_init,
+                                       initargs=([self.per_batch_map],))
             idx = 0
             # Wrap per_batch_map into _PythonCallable
             self.per_batch_map = _PythonCallable(self.per_batch_map, idx, self.process_pool)
@@ -2227,6 +2229,34 @@ class ShuffleDataset(Dataset):
         return True
 
 
+class MDPool(Pool):
+    """
+    MDPool
+    Args:
+        processes:
+        initializer:
+        initargs:
+    """
+
+    def __init__(self, processes, initializer, initargs):
+        super().__init__(processes=processes,
+                         initializer=initializer,
+                         initargs=initargs)
+
+    def __reduce__(self):
+        raise NotImplementedError(
+            'pool objects cannot be passed between processes or pickled'
+        )
+
+    def is_alive(self):
+        """
+        Check if pool's worker are alive
+        Returns:
+            bool
+        """
+        return all(p.is_alive() for p in self._pool)
+
+
 # Pyfunc collection for multiprocess pyfunc
 # This global variable will only be used within subprocesses
 _GLOBAL_PYFUNC_LIST = []
@@ -2274,9 +2304,9 @@ class _PythonCallable:
             # Block, yield GIL. Current thread will reacquire GIL once result is returned.
             result = self.pool.apply_async(_pyfunc_worker_exec, [self.idx, *args])
             # todo this check might be wrong
-            while check_iterator_cleanup() is False:
+            while self.pool.is_alive():
                 try:
-                    return result.get(30)
+                    return result.get(1)
                 except multiprocessing.TimeoutError:
                     continue
                 except KeyboardInterrupt:
@@ -2424,7 +2454,6 @@ class MapDataset(Dataset):
         new_op.input_indexs = copy.deepcopy(self._input_indexs, memodict)
         new_op.python_multiprocessing = copy.deepcopy(self.python_multiprocessing, memodict)
         new_op.cache = copy.deepcopy(self.cache, memodict)
-        new_op.hook = copy.deepcopy(self.hook, memodict)
         new_op.operations = self.operations
         new_op.dataset_size = self.dataset_size
         new_op.saved_output_types = self.saved_output_types
@@ -2455,9 +2484,9 @@ class MapDataset(Dataset):
             if callable_list:
                 # Construct pool with the callable list
                 # The callable list and _pyfunc_worker_init are used to pass lambda function in to subprocesses
-                self.process_pool = multiprocessing.Pool(processes=self.num_parallel_workers,
-                                                         initializer=_pyfunc_worker_init,
-                                                         initargs=(callable_list,))
+                self.process_pool = MDPool(processes=self.num_parallel_workers,
+                                           initializer=_pyfunc_worker_init,
+                                           initargs=(callable_list,))
                 # Pass #2
                 idx = 0
                 for op in self.operations:
