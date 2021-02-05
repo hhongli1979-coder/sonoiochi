@@ -118,6 +118,6 @@ bool RemoveIdentityOpPass::Run(const FuncGraphPtr &func_graph) {
   for (auto &node : remove_cnode_) {
     func_graph->DropNode(node);
   }
-  return true;
+  return !remove_cnode_.empty();
 }
 }  // namespace mindspore::opt

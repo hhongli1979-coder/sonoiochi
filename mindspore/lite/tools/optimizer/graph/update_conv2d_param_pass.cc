@@ -24,7 +24,6 @@ bool UpdateConv2DParamPass::Run(const FuncGraphPtr &func_graph) {
   auto manager = func_graph->manager();
   MS_ASSERT(manager != nullptr);
   auto node_list = TopoSort(func_graph->get_return());
-  int status = RET_OK;
   for (auto &node : node_list) {
     if (!utils::isa<CNodePtr>(node)) {
       continue;
@@ -35,12 +34,14 @@ bool UpdateConv2DParamPass::Run(const FuncGraphPtr &func_graph) {
       auto primitive_c = GetValueNode<std::shared_ptr<lite::PrimitiveC>>(dwconv2d_cnode->input(0));
       if (primitive_c == nullptr) {
         MS_LOG(ERROR) << "Depthwise conv2D node has no primitiveC.";
-        return RET_ERROR;
+        lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
+        return false;
       }
       auto primT = primitive_c->primitiveT();
       if (primT == nullptr) {
         MS_LOG(ERROR) << "Depthwise conv2D node has no primitiveT.";
-        return RET_ERROR;
+        lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
+        return false;
       }
       int channel_in = primT->value.AsDepthwiseConv2D()->channelIn;
       if (channel_in == -1) {
@@ -90,12 +91,7 @@ bool UpdateConv2DParamPass::Run(const FuncGraphPtr &func_graph) {
         conv2d_primt->channelOut = weight_shape[3];
       }
     }
-
-    if (status != lite::RET_OK && status != lite::RET_NO_CHANGE) {
-      MS_LOG(ERROR) << "remove identity pass is failed.";
-      return false;
-    }
   }
-  return true;
+  return false;
 }
 }  // namespace mindspore::opt

@@ -88,6 +88,6 @@ bool RemoveUnusedTransposeOpPass::Run(const FuncGraphPtr &func_graph) {
       continue;
     }
   }
-  return true;
+  return false;
 }
 }  // namespace mindspore::opt
