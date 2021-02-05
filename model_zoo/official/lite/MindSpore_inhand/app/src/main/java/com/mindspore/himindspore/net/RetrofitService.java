@@ -23,10 +23,10 @@ import retrofit2.http.Streaming;
 
 public interface RetrofitService {
 
-    @GET("version.json")
+    @GET("newversion.json")
     Call<UpdateInfoBean> getUpdateInfo();
 
     @Streaming
-    @GET("himindsporedemo.apk")
+    @GET("MindSpore_inhand.apk")
     Observable<ResponseBody> downloadApk();
 }
