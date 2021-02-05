@@ -472,6 +472,13 @@ AnfNodePtr FuncGraphSpecializer::BuildSpecializedNode(const AnfNodePtr &node, co
                         << ", abstract: " << abs->ToString();
     }
   }
+  // Set the flag, so this MetaFuncGraph will be Re-AutoMonaded.
+  if (func->isa<MetaFuncGraphAbstractClosure>()) {
+    auto specialized_fg = GetValueNode<FuncGraphPtr>(repl);
+    if (specialized_fg != nullptr && (argvals.size() > 1) && argvals[argvals.size() - 1]->isa<AbstractUMonad>()) {
+      specialized_fg->set_flag(mindspore::kFuncGraphFlagReAutoMonad, true);
+    }
+  }
 
   return repl;
 }
@@ -529,10 +536,6 @@ AnfNodePtr FuncGraphSpecializer::BuildSpecializedNodeInner(const AnfNodePtr &nod
   }
   FuncGraphPtr v = specializer_->SpecializeFuncGraph(context->func_graph(), context);
   v->set_flag(kFuncGraphFlagUndetermined, false);
-  // Set the flag, so this MetaFuncGraph will be Re-AutoMonaded.
-  if (func->isa<MetaFuncGraphAbstractClosure>()) {
-    v->set_flag(mindspore::kFuncGraphFlagReAutoMonad, true);
-  }
   return BuildValueNode(v, abs);
 }
 
