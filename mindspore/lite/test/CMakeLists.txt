@@ -316,6 +316,9 @@ endif()
 if(ENABLE_FP16)
     file(GLOB_RECURSE TEST_CASE_KERNEL_FP16_SRC
             ${TEST_DIR}/ut/src/runtime/kernel/arm/fp16/*.cc
+            if(SUPPORT_TRAIN)
+                ${TEST_DIR}/ut/src/runtime/kernel/arm/fp16_grad/*.cc
+            endif()
             )
     set(TEST_SRC
             ${TEST_SRC}
