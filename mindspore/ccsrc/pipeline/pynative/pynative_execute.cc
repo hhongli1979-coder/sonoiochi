@@ -468,10 +468,6 @@ void ConvertAttrToUnifyMindIR(const OpExecInfoPtr &op_run_info) {
   std::string op_name = op_run_info->op_name;
   auto attrs = op_prim->attrs();
   for (auto attr : attrs) {
-    bool converted = CheckAndConvertUtils::ConvertAttrValueToString(op_name, attr.first, &attr.second);
-    if (converted) {
-      op_prim->set_attr(attr.first, attr.second);
-    }
     bool converted_ir_attr = CheckAndConvertUtils::CheckIrAttrtoOpAttr(op_name, attr.first, &attr.second);
     if (converted_ir_attr) {
       op_prim->set_attr(attr.first, attr.second);
