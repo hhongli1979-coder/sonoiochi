@@ -49,12 +49,6 @@ class BiasAdd:
 
 
 @op_selector
-class FusedBatchNorm:
-    def __call__(self, *args):
-        pass
-
-
-@op_selector
 class ApplyMomentum:
     def __call__(self, *args):
         pass

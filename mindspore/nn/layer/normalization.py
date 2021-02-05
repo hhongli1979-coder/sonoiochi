@@ -96,8 +96,8 @@ class _BatchNorm(Cell):
         else:
             self.is_ge_backend = False
 
-        if self._target == "Ascend":
-            self.bn_train = P.BatchNorm(is_training=True,
+        
+        self.bn_train = P.BatchNorm(is_training=True,
                                         epsilon=self.eps,
                                         momentum=self.momentum)
         if self._target == "GPU":
@@ -105,10 +105,6 @@ class _BatchNorm(Cell):
                                                epsilon=self.eps,
                                                momentum=self.momentum,
                                                data_format=self.format)
-        if self._target == "CPU":
-            self.bn_train = P.FusedBatchNorm(mode=1,
-                                             epsilon=self.eps,
-                                             momentum=self.momentum)
         self.bn_infer = P.BatchNorm(is_training=False, epsilon=self.eps, data_format=self.format)
         self.enable_global_sync = self.is_global and (self.is_ge_backend or\
             (self.is_graph_mode and self._target == "Ascend"))
