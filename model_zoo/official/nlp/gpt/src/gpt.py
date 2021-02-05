@@ -24,6 +24,7 @@ import mindspore.common.dtype as mstype
 from mindspore.common.initializer import TruncatedNormal, initializer, Normal
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
+from mindspore.ops import composite as C
 
 class LayerNorm(nn.Cell):
     """
@@ -79,6 +80,98 @@ class Softmax(nn.Cell):
         output = exp_x / sum_x
         return output
 
+class RelaPosMatrixGenerator(nn.Cell):
+    """
+    Generates matrix of relative positions between inputs.
+
+    Args:
+        length (int): Length of one dim for the matrix to be generated.
+        max_relative_position (int): Max value of relative position.
+    """
+    def __init__(self, length, max_relative_position):
+        super(RelaPosMatrixGenerator, self).__init__()
+        self._length = length
+        self._max_relative_position = max_relative_position
+        self._min_relative_position = -max_relative_position
+        self.range_length = -length + 1
+
+        self.tile = P.Tile()
+        self.range_mat = P.Reshape()
+        self.sub = P.Sub()
+        self.expanddims = P.ExpandDims()
+        self.cast = P.Cast()
+
+    def construct(self):
+        """Generates matrix of relative positions between inputs."""
+        range_vec_row_out = self.cast(F.tuple_to_array(F.make_range(self._length)), mstype.int32)
+        range_vec_col_out = self.range_mat(range_vec_row_out, (self._length, -1))
+        tile_row_out = self.tile(range_vec_row_out, (self._length,))
+        tile_col_out = self.tile(range_vec_col_out, (1, self._length))
+        range_mat_out = self.range_mat(tile_row_out, (self._length, self._length))
+        transpose_out = self.range_mat(tile_col_out, (self._length, self._length))
+        distance_mat = self.sub(range_mat_out, transpose_out)
+
+        distance_mat_clipped = C.clip_by_value(distance_mat,
+                                               self._min_relative_position,
+                                               self._max_relative_position)
+
+        # Shift values to be >=0. Each integer still uniquely identifies a
+        # relative position difference.
+        final_mat = distance_mat_clipped + self._max_relative_position
+        return final_mat
+
+
+class RelaPosEmbeddingsGenerator(nn.Cell):
+    """
+    Generates tensor of size [length, length, depth].
+
+    Args:
+        length (int): Length of one dim for the matrix to be generated.
+        depth (int): Size of each attention head.
+        max_relative_position (int): Maxmum value of relative position.
+        initializer_range (float): Initialization value of TruncatedNormal.
+        use_one_hot_embeddings (bool): Specifies whether to use one hot encoding form. Default: False.
+    """
+    def __init__(self,
+                 length,
+                 depth,
+                 max_relative_position,
+                 initializer_range,
+                 use_one_hot_embeddings=False):
+        super(RelaPosEmbeddingsGenerator, self).__init__()
+        self.depth = depth
+        self.vocab_size = max_relative_position * 2 + 1
+        self.use_one_hot_embeddings = use_one_hot_embeddings
+
+        self.embeddings_table = Parameter(
+            initializer(TruncatedNormal(initializer_range),
+                        [self.vocab_size, self.depth]))
+
+        self.relative_positions_matrix = RelaPosMatrixGenerator(length=length,
+                                                                max_relative_position=max_relative_position)
+        self.reshape = P.Reshape()
+        self.one_hot = nn.OneHot(depth=self.vocab_size)
+        self.shape = P.Shape()
+        self.gather = P.Gather()  # index_select
+        self.matmul = P.MatMul()
+
+    def construct(self):
+        """Generate embedding for each relative position of dimension depth."""
+        relative_positions_matrix_out = self.relative_positions_matrix()
+
+        if self.use_one_hot_embeddings:
+            flat_relative_positions_matrix = self.reshape(relative_positions_matrix_out, (-1,))
+            one_hot_relative_positions_matrix = self.one_hot(
+                flat_relative_positions_matrix)
+            one_hot_relative_positions_matrix, = F.cast(one_hot_relative_positions_matrix,, mstype.float16)
+            embeddings_table = F.cast(self.embeddings_table, mstype.float16)
+            embeddings = self.matmul(one_hot_relative_positions_matrix, embeddings_table)
+            my_shape = self.shape(relative_positions_matrix_out) + (self.depth,)
+            embeddings = self.reshape(embeddings, my_shape)
+        else:
+            embeddings = self.gather(self.embeddings_table,
+                                     relative_positions_matrix_out, 0)
+        return embeddings
 
 class Mapping(nn.Cell):
     """
@@ -237,6 +330,20 @@ class Attention(nn.Cell):
         self.dense1 = nn.Dense(config.embedding_size, config.embedding_size).to_float(config.compute_dtype)
         self.dense2 = nn.Dense(config.embedding_size, config.embedding_size).to_float(config.compute_dtype)
         self.dense3 = nn.Dense(config.embedding_size, config.embedding_size).to_float(config.compute_dtype)
+        self.use_relative_position = config.use_relative_position
+        self.seq_length = config.seq_length
+        self.batch_matmul_trans = P.BatchMatMul(transpose_b=True)
+        if self.use_relative_position:
+            self.key_position_embedding = RelaPosEmbeddingsGenerator(length=config.seq_length,
+                                                                    depth=self.size_per_head,
+                                                                    max_relative_position=16,
+                                                                    initializer_range=0.02,
+                                                                    use_one_hot_embeddings=True)
+            self.value_position_embedding = RelaPosEmbeddingsGenerator(length=config.seq_length,
+                                                                     depth=self.size_per_head,
+                                                                     max_relative_position=16,
+                                                                     initializer_range=0.02,
+                                                                     use_one_hot_embeddings=True)
 
     def construct(self, x, attention_mask, layer_past=None):
         """
@@ -323,6 +430,15 @@ class Attention(nn.Cell):
             key = key / F.cast(self.coeff, F.dtype(key))
 
         score = self.batch_matmul(query, key)
+        if self.use_relative_position:
+            relation_keys = self.key_position_embedding()
+            relation_keys = F.cast(relation_keys, F.dtype(score))
+            query_t = P.Transpose()(query, (2, 0, 1, 3))
+            query_r = F.reshape(query_t, (self.seq_length, -1, self.size_per_head))
+            key_position_scores = self.batch_matmul_trans(query_r, relation_keys)
+            key_position_scores_r = F.reshape(key_position_scores, (self.seq_length, -1, self.n_head, self.seq_length))
+            key_position_scores_t = P.Transpose()(key_position_scores_r, (1, 2, 0, 3))
+            score = score + key_position_scores_t
         if self.scale:
             score = score / P.Cast()(self.scale_factor, P.DType()(score))
 
@@ -339,6 +455,15 @@ class Attention(nn.Cell):
 
         attention_probs = self.prob_dropout(attention_probs)
         weighted_values = self.batch_matmul(attention_probs, value)
+        if self.use_relative_position:
+            relation_values = self.value_position_embedding()
+            relation_values = F.cast(relation_values, F.dtype(score))
+            attention_probs_t = P.Transpose()(attention_probs, (2, 0, 1, 3))
+            attention_probs_r = F.reshape(attention_probs_t, (self.seq_length, -1, self.seq_length))
+            value_position_scores = self.batch_matmul(attention_probs_r, relation_values)
+            value_position_scores_r = F.reshape(value_position_scores, (self.seq_length, -1, self.n_head, self.size_per_head))
+            value_position_scores_t = P.Transpose()(value_position_scores_r, (1, 2, 0, 3))
+            weighted_values = weighted_values + value_position_scores_t
         return weighted_values
 
 class Block(nn.Cell):
@@ -405,8 +530,10 @@ class GPT_Model(nn.Cell):
         super(GPT_Model, self).__init__()
         self.get_attention_mask = AttentionMask(config)
         self.word_embedding = EmbeddingLookup(config)
-        self.position_embedding = nn.Embedding(config.seq_length, config.embedding_size,
-                                               embedding_table=TruncatedNormal(0.02))
+        self.use_relative_position = config.use_relative_position
+        if not self.use_relative_position:
+          self.position_embedding = nn.Embedding(config.seq_length, config.embedding_size,
+                                                 embedding_table=TruncatedNormal(0.02))
         self.blocks = nn.CellList()
         for i in range(config.num_layers):
             self.blocks.append(Block(config, i+1))
@@ -422,13 +549,14 @@ class GPT_Model(nn.Cell):
 
         input_embedding, embedding_table = self.word_embedding(input_ids)
 
-        batch_size, seq_length = F.shape(input_ids)
-        input_position = F.tuple_to_array(F.make_range(seq_length))
-        input_position = P.Tile()(input_position, (batch_size, 1))
-
-
-        position_embedding = self.position_embedding(input_position)
-        hidden_states = input_embedding + position_embedding
+        if not self.use_relative_position:
+            batch_size, seq_length = F.shape(input_ids)
+            input_position = F.tuple_to_array(F.make_range(seq_length))
+            input_position = P.Tile()(input_position, (batch_size, 1))
+            position_embedding = self.position_embedding(input_position)
+            hidden_states = input_embedding + position_embedding
+        else:
+            hidden_states = input_embedding
 
         hidden_states = P.Cast()(hidden_states, mstype.float16)
         attention_mask = self.get_attention_mask(input_mask)
