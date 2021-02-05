@@ -186,6 +186,7 @@ union PrimitiveType {
     While,
     Where,
     ZerosLike,
+    Erf,
 }
 
 table Abs {
@@ -991,5 +992,8 @@ table Where {
 }
 
 table ZerosLike {
+}
+
+table Erf {
 }
 

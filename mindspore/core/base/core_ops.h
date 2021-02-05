@@ -75,6 +75,7 @@ inline const PrimitivePtr kPrimScalarExp = std::make_shared<Primitive>("scalar_e
 inline const PrimitivePtr kPrimScalarLog = std::make_shared<Primitive>("scalar_log");
 inline const PrimitivePtr kPrimScalarSin = std::make_shared<Primitive>("scalar_sin");
 inline const PrimitivePtr kPrimScalarCos = std::make_shared<Primitive>("scalar_cos");
+inline const PrimitivePtr kPrimScalarErf = std::make_shared<Primitive>("scalar_erf");
 inline const PrimitivePtr kPrimScalarTan = std::make_shared<Primitive>("scalar_tan");
 
 // Comparisons

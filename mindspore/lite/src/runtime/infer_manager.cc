@@ -399,5 +399,6 @@ static RegistryInferShape g_SigmoidCrossEntropyWithLogitsGradInferShape(
   mindspore::schema::PrimitiveType_SigmoidCrossEntropyWithLogitsGrad, CommonInferShape);
 static RegistryInferShape g_ModInferShape(mindspore::schema::PrimitiveType_Mod, ArithmeticInferShape);
 static RegistryInferShape g_ControlDependInferShape(mindspore::schema::PrimitiveType_ControlDepend, CommonInferShape);
+static RegistryInferShape g_ErfInferShape(mindspore::schema::PrimitiveType_Erf, CommonInferShape);
 }  // namespace lite
 }  // namespace mindspore

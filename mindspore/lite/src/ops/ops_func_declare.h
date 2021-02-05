@@ -225,6 +225,7 @@
 #include "ops/fusion/sub_fusion.h"
 #include "ops/fusion/tile_fusion.h"
 #include "ops/fusion/topk_fusion.h"
+#include "ops/erf.h"
 
 #define FUNC_MSOP2SCHEMAOP_DECLARE(OP)                                        \
   namespace mindspore::lite::ops {                                            \
@@ -418,5 +419,6 @@ FUNC_MSOP2SCHEMAOP_DECLARE(Unstack);
 FUNC_MSOP2SCHEMAOP_DECLARE(While);
 FUNC_MSOP2SCHEMAOP_DECLARE(Where);
 FUNC_MSOP2SCHEMAOP_DECLARE(ZerosLike);
+FUNC_MSOP2SCHEMAOP_DECLARE(Erf);
 #endif
 #endif  // MINDSPORE_LITE_SRC_OPS_OPS_FUNC_DECLARE_H_

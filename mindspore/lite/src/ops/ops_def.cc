@@ -185,6 +185,7 @@ OP_TYPE(Unstack)
 OP_TYPE(While)
 OP_TYPE(Where)
 OP_TYPE(ZerosLike)
+OP_TYPE(Erf)
 OP_TYPE_DEF_END(PrimitiveType)
 
 OP_SCHEMA_DEF(Abs)
@@ -991,3 +992,6 @@ OP_SCHEMA_DEF_END(Where)
 
 OP_SCHEMA_DEF(ZerosLike)
 OP_SCHEMA_DEF_END(ZerosLike)
+
+OP_SCHEMA_DEF(Erf)
+OP_SCHEMA_DEF_END(Erf)
