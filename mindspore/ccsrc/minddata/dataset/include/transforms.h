@@ -24,7 +24,8 @@
 
 #include "include/api/status.h"
 #include "minddata/dataset/include/constants.h"
-#include "minddata/dataset/include/tensor.h"
+#include "minddata/dataset/core/tensor.h"
+
 
 #ifndef INCLUDE_NLOHMANN_JSON_FWD_HPP_
 #define INCLUDE_NLOHMANN_JSON_FWD_HPP_
