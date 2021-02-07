@@ -71,6 +71,7 @@ function Run_Converter() {
 # Run on x86 platform:
 function Run_x86() {
     # Run mindspore converted train models:
+    fail=0
     while read line; do
         model_name=${line}
         if [[ $model_name == \#* ]]; then
@@ -93,8 +94,10 @@ function Run_x86() {
             run_result='x86: '${model_name}'_train pass'; echo ${run_result} >> ${run_benchmark_train_result_file}
         else
             run_result='x86: '${model_name}'_train failed'; echo ${run_result} >> ${run_benchmark_train_result_file}
+            fail=1
         fi
     done < ${models_mindspore_train_config}
+    return ${fail}
 }
 
 # Run on arm platform: 
@@ -157,7 +160,7 @@ function Run_arm() {
     echo 'chmod 777 benchmark_train' >> ${adb_cmd_file}
 
     adb -s ${device_id} shell < ${adb_cmd_file}
-    
+    fail=0
     # Run mindir converted train models:
     while read line; do
         model_name=${line}
@@ -195,8 +198,11 @@ ENDM
             run_result=$1': '${model_name}'_train pass'; echo ${run_result} >> ${run_benchmark_train_result_file}
         else
             run_result=$1': '${model_name}'_train failed'; echo ${run_result} >> ${run_benchmark_train_result_file};
+            fail=1
         fi
+        
     done < ${models_mindspore_train_config}
+    return ${fail}
 }
 
 # Print start msg before run testcase
