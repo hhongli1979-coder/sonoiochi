@@ -1,0 +1,32 @@
+{
+    "configurations": [
+        {
+            "name": "Linux",
+            "intelliSenseMode": "${default}",
+            "includePath": [
+                "${workspaceFolder}",
+                "${workspaceFolder}/third_party/protobuf/src",
+                "${workspaceFolder}/graphengine/third_party/fwkacllib/inc",
+                "${workspaceFolder}/mindspore/ccsrc",
+                "${workspaceFolder}/mindspore/core",
+                "${workspaceFolder}/mindspore/lite",
+                "${workspaceFolder}/mindspore/lite/tools",
+                "${workspaceFolder}/mindspore/lite/test",
+                "${workspaceFolder}/third_party",
+                "${workspaceFolder}/third_party/flatbuffers/include",
+                "${workspaceFolder}/third_party/googletest/googletest/include",
+                "${workspaceFolder}/third_party/securec/include"
+            ],
+            "compilerPath": "/usr/bin/gcc",
+            "cStandard": "c11",
+            "cppStandard": "c++17",
+            "compilerArgs": [
+                "-DBUILD_DEVICE",
+                "-Wall",
+                "-DSUPPORT_TRAIN",
+                "-DENABLE_ARM"
+            ]
+        }
+    ],
+    "version": 4
+}

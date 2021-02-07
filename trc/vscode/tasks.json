@@ -1,0 +1,83 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "type": "shell",
+      "label": "clang build active file",
+      "command": "/opt/tools/android-ndk-r21d/toolchains/llvm/prebuilt/linux-x86_64/bin/clang",
+      "args": [
+        "-DBUILD_DEVICE",
+        "-DNO_DLIB",
+        "-DUSE_ANDROID_LOG",
+        "-DSUPPORT_TRAIN",
+        "-DENABLE_ARM"
+        "--target=aarch64-none-linux-android21",
+        "--gcc-toolchain=/opt/tools/android-ndk-r21d/toolchains/llvm/prebuilt/linux-x86_64",
+        "--sysroot=/opt/tools/android-ndk-r21d/toolchains/llvm/prebuilt/linux-x86_64/sysroot",
+        "-march=armv8.2-a+simd",
+        "-I${workspaceFolder}",
+        "-I${workspaceFolder}/mindspore/core",
+        "-I${workspaceFolder}/mindspore/ccsrc",
+        "-I/${workspaceFolder}/mindspore/lite",
+        "-I${workspaceFolder}/third_party",
+        "-I${workspaceFolder}/third_party/flatbuffers/include",
+        "-I${workspaceFolder}/mindspore/lite/build/.mslib/nlohmann_json_62ab47defc8595e76e34f48a49633a13",
+        "-I${workspaceFolder}/third_party/securec/include",
+        "-I${workspaceFolder}/tests/ut/cpp",
+        "-I${workspaceFolder}/mindspore/lite/tools",
+        "-I${workspaceFolder}/third_party/googletest/googletest/include",
+        "-isystem ${workspaceFolder}/third_party/googletest/googletest/include",
+        "-isystem ${workspaceFolder}/third_party/googletest/googletest",
+        "-Rpass=loop-vectorize",
+        "-Rpass-missed=loop-vectorize",
+        "-Rpass-analysis=loop-vectorize",
+        "-Wall",
+        "-pthread",
+        "-c",
+        "-g",
+        "-Ofast",
+        "${file}"
+      ],
+      "problemMatcher": [
+        "$gcc"
+      ],
+      "group": {
+        "kind": "build",
+        "isDefault": false
+      }
+    },
+    {
+      "type": "shell",
+      "group": "test",
+      "label": "test grad",
+      "command": "${workspaceFolder}/mindspore/lite/build/test/lite-test",
+      "args": [
+        "--gtest_filter=\"*Grad*\""
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}/mindspore/lite/test/ut/src/runtime/kernel/arm"
+      }
+    },
+    {
+      "type": "shell",
+      "group": "test",
+      "label": "test Network",
+      "command": "${workspaceFolder}/mindspore/lite/build/test/lite-test",
+      "args": [
+        "--gtest_filter=\"NetworkTest.*\""
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}/mindspore/lite/test/ut/src/runtime/kernel/arm"
+      }
+    }
+    {
+      "type": "shell",
+      "group": "test",
+      "label": "ci",
+      "command": "trc/ci.sh",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      }
+    }
+  ]
+}
