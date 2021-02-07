@@ -132,8 +132,20 @@ AnfNodePtr FuncGraphSpecializer::ReplicateDisconnectedNode(const AnfNodePtr &nod
     MS_EXCEPTION_IF_NULL(c_new_node);
     auto inputs = c_node->inputs();
     std::vector<AnfNodePtr> new_inputs;
-    (void)std::transform(inputs.begin(), inputs.end(), std::back_inserter(new_inputs),
-                         [this](const AnfNodePtr &inp) -> AnfNodePtr { return ReplicateDisconnectedNode(inp); });
+    (void)std::transform(
+      inputs.begin(), inputs.end(), std::back_inserter(new_inputs), [this](const AnfNodePtr &inp) -> AnfNodePtr {
+        auto new_inp = ReplicateDisconnectedNode(inp);
+        // refer the comments in BuildReplacedNode.
+        if (inp->isa<CNode>()) {
+          auto c_inp = inp->cast<CNodePtr>();
+          MS_EXCEPTION_IF_NULL(c_inp);
+          auto c_new_inp = new_inp->cast<CNodePtr>();
+          MS_EXCEPTION_IF_NULL(c_new_inp);
+          MS_LOG(DEBUG) << "Replace inp node: " << inp->ToString() << " in order list, with " << new_inp->ToString();
+          c_new_inp->func_graph()->ReplaceInOrder(c_inp, c_new_inp);
+        }
+        return new_inp;
+      });
     c_new_node->set_inputs(new_inputs);
   }
 
@@ -409,8 +421,22 @@ std::pair<AnfNodePtr, AnfNodePtr> FuncGraphSpecializer::BuildReplacedNode(const 
     MS_LOG(DEBUG) << "Replaced conf: , node(" << forward_node->DebugString() << ")";
     const auto &replicated_forward_node = ReplicateDisconnectedNode(forward_node);
     if (replicated_forward_node && replicated_forward_node->isa<CNode>()) {
-      // Maintain order list, replace replicated origin cnode with the replicated forward one
-      // in the replicated func_graph.
+      // The AnfNode in order_list can be:
+      // case 1: also in FuncGraphManager, so it can be got from nodes API of func_graph. it will
+      //         be replaced in CloneOrderList in Cloner.
+      // case 2: AnfNode is not in FuncGraphManager which generated in Analyze phase, so it will not
+      //         be cloned by normal clone API.
+      //    2.1: A forward node , the original node is in FuncGraphManager. The original node will
+      //         be cloned in CloneOrderList in Cloner, and the replicated forward node will replace
+      //         the replicated original node here.
+      //    2.2: an input of a forward node, such as Cast CNode generated in DoCast. It is also another
+      //         original node to fowrad.
+      //    2.3: an input of an input of a forward node, but it's not an original node. Like the Cast CNode
+      //         in MixedPrecisionCastHelper.
+      // For 2.2 and 2.3, we will put a placeholder in order list of replicated func_graph, refer to
+      // CloneOrderlist, and it will be replaced inside ReplicateDisconnectedNode.
+      // For 2.1 the following code will do the job, replace replicated origin cnode with the replicated
+      // forward one in the replicated func_graph.
       const auto &origin_node = conf_iter->first->node();
       const auto &replicated_origin_node = GetReplicatedNode(origin_node);
       if (replicated_origin_node != origin_node) {

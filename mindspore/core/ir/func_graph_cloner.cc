@@ -479,24 +479,20 @@ void Cloner::CloneAllNodes(const FuncGraphPtr &func_graph, const FuncGraphPtr &t
 
 void Cloner::CloneOrderList(const FuncGraphPtr &func_graph, const FuncGraphPtr &target_func_graph) {
   for (auto &cnode : func_graph->order_list()) {
-    AnfNodePtr repl_node = nullptr;
     auto it = repl_node_.find(cnode);
     if (it == repl_node_.end()) {
-      // If this cnode is generated in Analyze phase, such as Cast CNode generated in DoCast which
-      // is an input of a forward node, as it is being added into func_graph without using manager API,
-      // it cannot got from nodes API of func_graph, so it cannot be cloned in normal Clone API.
-      // It is also not a forward node, so there is no replicated origin node in the replicated order list
-      // to keep the order.
+      // For cnode which generated in Analyze phase, it cannot got from nodes API of func_graph,
+      // so it cannot be cloned in normal Clone API.
       // If we ignore it, the order will be lost.
-      // Therefore we use CloneDisconnected to clone it and put repl_node to the order list of target
-      // func_graph to keep the order.
-      // If this disconnected repl_node is not used in target func_graph,
-      // it will be cleared after ProgramSpecialize;
-      repl_node = CloneDisconnected(cnode);
-    } else {
-      repl_node = it->second;
+      // Therefore we put this old node as placeholder to the order list of target func_graph to
+      // keep the order.
+      // It may be replaced in ProgramSpecialize.
+      // If this disconnected node is not used in target func_graph, it will be cleared after
+      // ProgramSpecialize;
+      target_func_graph->AppendOrderList(cnode);
+      continue;
     }
-    auto repl_cnode = dyn_cast<CNode>(repl_node);
+    auto repl_cnode = dyn_cast<CNode>(it->second);
     if (repl_cnode) {
       target_func_graph->AppendOrderList(repl_cnode);
     }
