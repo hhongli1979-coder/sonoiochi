@@ -113,14 +113,14 @@ def saveInOut(name, x, l, net, net_train, sparse=False, epoch=1):
   y=net(x)
   # print("Before train, set_train false - y:\n", y)
   if isinstance(y,tuple):
-    i = 3
+    i = 1
     for t in y:
-      with open(name + "_output" + str(i) + ".bin", 'w') as f:
+      with open(name + "_output_no_train" + str(i) + ".bin", 'w') as f:
         for j in t.asnumpy().flatten():
           f.write(str(j)+' ')
       i = i+1
   else:
-    y2_name = name + "_output2.bin"
+    y2_name = name + "_output_notrain.bin"
     saveT(y, y2_name)
   
   #train network
