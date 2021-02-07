@@ -72,43 +72,6 @@ class Assign(PrimitiveWithCheck):
         validator.check_scalar_or_tensor_types_same({"value": value}, types, self.name)
 
 
-class InplaceAssign(PrimitiveWithInfer):
-    """
-    Inplace assign `Parameter` with a value.
-    This primitive can only use in graph kernel.
-    Inputs:
-        - **variable** (Parameter) - The `Parameter`.
-        - **value** (Tensor) - The value to be assigned.
-        - **depend** (Tensor) - The dependent tensor to keep this op connected in graph.
-    Outputs:
-        Tensor, has the same type as original `variable`.
-    Examples:
-        >>> class Net(nn.Cell):
-        ...     def __init__(self):
-        ...         super(Net, self).__init__()
-        ...         self.inplace_assign = ops.InplaceAssign()
-        ...
-        ...     def construct(self, x):
-        ...         val = x - 1.0
-        ...         ret = x + 2.0
-        ...         return self.inplace_assign(x, val, ret)
-        ...
-        >>> x = Tensor([2.0], mindspore.float32)
-        >>> net = Net()
-        >>> output = net(x)
-        >>> print(output)
-   """
-    @ prim_attr_register
-    def __init__(self):
-        self.init_prim_io_names(inputs=['x', 'y', 'z'], outputs=['output'])
-
-    def infer_shape(self, x, y, z):
-        return z
-
-    def infer_dtype(self, x, y, z):
-        return z
-
-
 class BoundingBoxEncode(PrimitiveWithInfer):
     """
     Encodes bounding boxes locations.

@@ -18,6 +18,6 @@ GraphKernel.
 GraphKernel provides a unified style to express graph and kernel for user.
 It breaks the boundary between graph and kernel and provides more opportunities to do compile optimization.
 """
-from .graph_kernels import LambUpdateWithLR, LambNextMV
+from .graph_kernels import LambUpdateWithLR, LambNextMV, InplaceAssign
 
-__all__ = ['LambUpdateWithLR', 'LambNextMV']
+__all__ = ['LambUpdateWithLR', 'LambNextMV', 'InplaceAssign']
