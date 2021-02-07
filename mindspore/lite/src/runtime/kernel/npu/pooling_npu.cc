@@ -24,6 +24,10 @@ using mindspore::schema::PrimitiveType_Pooling;
 namespace mindspore::kernel {
 int PoolingNPUKernel::IsSupport(const std::vector<lite::Tensor *> &inputs, const std::vector<lite::Tensor *> &outputs,
                                 OpParameter *opParameter) {
+  if (pooling_param_->pad_l_ > pooling_param_->stride_w_ || pooling_param_->pad_u_ > pooling_param_->stride_h_) {
+    MS_LOG(ERROR) << "Npu pooling does not support pad > stride.";
+    return RET_ERROR;
+  }
   return RET_OK;
 }
 
@@ -52,10 +56,11 @@ int PoolingNPUKernel::SetPoolingParam() {
 
   if (pooling_param_->round_mode_ == RoundMode_Floor) {  // no use in cpu
     pooling_->set_attr_ceil_mode(0);
+    pooling_->set_attr_data_mode(1);
   } else {
     pooling_->set_attr_ceil_mode(1);
+    pooling_->set_attr_data_mode(0);
   }
-  // todo data mode
   return RET_OK;
 }
 

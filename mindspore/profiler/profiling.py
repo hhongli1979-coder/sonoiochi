@@ -85,6 +85,11 @@ class Profiler:
         os.environ['PROFILING_MODE'] = 'true'
         os.environ['MINDDATA_PROFILING_DIR'] = self._output_path
 
+        if self._device_target:
+            from mindspore._c_expression import CPUProfiler
+            self._cpu_profiler = CPUProfiler.get_instance()
+            self._cpu_profiler.init(self._output_path)
+            self._cpu_profiler.step_profiling_enable(True)
         if self._device_target and self._device_target == "GPU":
             from mindspore._c_expression import GPUProfiler
             self._gpu_profiler = GPUProfiler.get_instance()
@@ -116,13 +121,13 @@ class Profiler:
             bp_point = os.environ.get("PROFILING_BP_END", "")
 
             profiling_options = {
-                "result_path": self._output_path,
+                "output": self._output_path,
                 "fp_point": fp_point,
                 "bp_point": bp_point,
                 "training_trace": "on",
                 "task_trace": "on",
-                "ai_core_metrics": "PipeUtilization",
-                "aicpu_trace": "on"
+                "aic_metrics": "PipeUtilization",
+                "aicpu": "on"
             }
 
             profiling_options = json.dumps(profiling_options)
@@ -132,8 +137,7 @@ class Profiler:
                 logger.error(msg)
                 raise ValueError(msg)
             # use context interface to open profiling, for the new mindspore version(after 2020.5.21)
-            context.set_context(enable_profiling=True, profiling_options=profiling_options,
-                                profiling_dir_path=self._output_path)
+            context.set_context(enable_profiling=True, profiling_options=profiling_options)
             base_profiling_container_path = os.path.join(self._output_path, "container")
             container_path = os.path.join(base_profiling_container_path, self._dev_id)
             data_path = os.path.join(container_path, "data")
@@ -161,6 +165,7 @@ class Profiler:
             >>> model.train()
             >>> profiler.analyse()
         """
+        self._cpu_profiler.stop()
         if self._device_target and self._device_target == "GPU":
             self._gpu_analyse()
 
@@ -233,7 +238,7 @@ class Profiler:
 
         # analyse timeline info
         try:
-            self._analyse_timeline(aicpu_data_parser, optime_parser)
+            self._analyse_timeline(aicpu_data_parser, optime_parser, source_path)
         except (ProfilerIOException, ProfilerFileNotFoundException, RuntimeError) as err:
             logger.warning('Fail to write timeline data: %s', err)
 
@@ -269,6 +274,12 @@ class Profiler:
             logger.warning(err.message)
 
         os.environ['PROFILING_MODE'] = str("false")
+
+        logger.warning(
+            '\nMemory Usage is not supported on GPU currently.\n'
+            'Please running on Ascend if you would like to see memory analysis, '
+            'otherwise, this warning can be ignored.'
+        )
 
     def _analyse_step_trace(self, source_path=None, framework_parser=None, is_training_mode_flag=True):
         """
@@ -325,7 +336,7 @@ class Profiler:
 
         return point_info
 
-    def _analyse_timeline(self, aicpu_parser, optime_parser):
+    def _analyse_timeline(self, aicpu_parser, optime_parser, source_path):
         """
         Analyse and parse timeline info.
 
@@ -357,7 +368,8 @@ class Profiler:
         # Add info into timeline, such as AI CPU, AllReduce, framework info.
         aicpu_info = aicpu_parser.query_aicpu_data()
         min_cycle_counter = min(aicpu_parser.min_cycle_counter, optime_parser.min_cycle_counter)
-        timeline_analyser.init_timeline(all_reduce_info, framework_info, aicpu_info, min_cycle_counter)
+        timeline_analyser.init_timeline(all_reduce_info, framework_info, aicpu_info,
+                                        min_cycle_counter, source_path)
         size_limit = 20 * 1024 * 1024  # 20MB
         timeline_analyser.write_timeline(size_limit)
         timeline_analyser.write_timeline_summary()

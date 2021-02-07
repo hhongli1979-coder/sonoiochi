@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -54,7 +54,7 @@ class Assign(PrimitiveWithCheck):
         >>> net = Net()
         >>> output = net(x)
         >>> print(output)
-        Parameter (name=y)
+        Parameter (name=y, shape=(1,), dtype=Float32, requires_grad=True)
     """
     __mindspore_signature__ = (
         sig.make_sig('variable', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
@@ -133,8 +133,8 @@ class BoundingBoxEncode(PrimitiveWithInfer):
         >>> boundingbox_encode = ops.BoundingBoxEncode(means=(0.0, 0.0, 0.0, 0.0), stds=(1.0, 1.0, 1.0, 1.0))
         >>> output = boundingbox_encode(anchor_box, groundtruth_box)
         >>> print(output)
-        [[ －1.  0.25  0.  0.40551758]
-         [ －1.  0.25  0.  0.40551758]]
+        [[ -1.  0.25  0.  0.40551758]
+         [ -1.  0.25  0.  0.40551758]]
     """
 
     @prim_attr_register
@@ -343,55 +343,6 @@ class IOU(PrimitiveWithInfer):
         return anchor_boxes
 
 
-class MakeRefKey(Primitive):
-    """
-    Makes a RefKey instance by string. RefKey stores the name of Parameter, can be passed through the functions,
-    and used for Assign target.
-
-    Args:
-        tag (str): Parameter name to make the RefKey.
-
-    Inputs:
-        No inputs.
-
-    Outputs:
-        RefKeyType, made from the Parameter name.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> import numpy as np
-        >>> from mindspore import Parameter, Tensor
-        >>> from mindspore import dtype as mstype
-        >>> import mindspore.ops as ops
-        >>> class Net(nn.Cell):
-        ...     def __init__(self):
-        ...         super(Net, self).__init__()
-        ...         self.y = Parameter(Tensor(np.ones([2, 3]), mstype.int32), name="y")
-        ...         self.make_ref_key = ops.MakeRefKey("y")
-        ...
-        ...     def construct(self, x):
-        ...         key = self.make_ref_key()
-        ...         ref = ops.make_ref(key, x, self.y)
-        ...         return ref * x
-        ...
-        >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6]]), mindspore.int32)
-        >>> net = Net()
-        >>> output = net(x)
-        >>> print(output)
-        [[ 1  4  9]
-         [16 25 36]]
-    """
-
-    @prim_attr_register
-    def __init__(self, tag):
-        validator.check_value_type('tag', tag, (str,), self.name)
-
-    def __call__(self):
-        pass
-
-
 class Partial(Primitive):
     """
     Makes a partial function instance, used for pynative mode.
@@ -423,7 +374,8 @@ class Depend(Primitive):
 
     Previously, the ControlDepend operator was used to control the execution order.
     Since the ControlDepend operator is deprecated from version 1.1, it is recommended
-    to use the Depend operator instead. The replacement method is as follows:
+    to use the Depend operator instead. The replacement method is as follows::
+
         a = A(x)                --->        a = A(x)
         b = B(y)                --->        y = Depend(y, a)
         ControlDepend(a, b)     --->        b = B(y)
