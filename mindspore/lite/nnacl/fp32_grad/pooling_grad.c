@@ -141,7 +141,7 @@ void MaxPoolingGrad(const float *input_ptr, const float *dy_ptr, float *output_p
           for (int kh = kh_s; kh < kh_e; kh++) {
             int xh = yh * stride_h + kh - pad_h;
             for (int kw = kw_s; kw < kw_e; kw++) {
-              int xw = yw * stride_w + kw + kw_s - pad_w;
+              int xw = yw * stride_w + kw - pad_w;
               int val_idx = (xw + in_w * xh) * channel + ic;
 #ifdef ENABLE_ARM
               unsigned int val_idx_vec[] = {val_idx, val_idx + 1, val_idx + 2, val_idx + 3};
