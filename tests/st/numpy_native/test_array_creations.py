@@ -659,44 +659,6 @@ def test_diagonal():
         match_res(mnp.diagonal, onp.diagonal, arr, offset=i, axis1=2, axis2=-1)
 
 
-def mnp_trace(arr):
-    return mnp.trace(arr, offset=4, axis1=1, axis2=2)
-
-
-def onp_trace(arr):
-    return onp.trace(arr, offset=4, axis1=1, axis2=2)
-
-
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_x86_cpu
-@pytest.mark.env_onecard
-def test_trace():
-    arr = rand_int(0, 0)
-    match_res(mnp.trace, onp.trace, arr, offset=1)
-
-    arr = rand_int(3, 5)
-    for i in [-10, -5, -1, 0, 2, 5, 6, 10]:
-        match_res(mnp.trace, onp.trace, arr, offset=i, axis1=0, axis2=1)
-        match_res(mnp.trace, onp.trace, arr, offset=i, axis1=1, axis2=0)
-
-    arr = rand_int(7, 4, 9)
-    for i in [-10, -5, -1, 0, 2, 5, 6, 10]:
-        match_res(mnp.trace, onp.trace, arr, offset=i, axis1=0, axis2=-1)
-        match_res(mnp.trace, onp.trace, arr, offset=i, axis1=-2, axis2=2)
-        match_res(mnp.trace, onp.trace, arr, offset=i, axis1=-1, axis2=-2)
-
-    arr = rand_int(2, 5, 8, 1)
-    match_res(mnp_trace, onp_trace, arr)
-    for i in [-10, -5, -1, 0, 2, 5, 6, 10]:
-        match_res(mnp.trace, onp.trace, arr, offset=i, axis1=-3, axis2=2)
-        match_res(mnp.trace, onp.trace, arr, offset=i, axis1=1, axis2=3)
-        match_res(mnp.trace, onp.trace, arr, offset=i, axis1=0, axis2=-2)
-        match_res(mnp.trace, onp.trace, arr, offset=i, axis1=2, axis2=-1)
-
-
 @pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
