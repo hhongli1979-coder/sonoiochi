@@ -33,6 +33,7 @@ lite::PrimitiveC *OnnxResizeParser::ParseLitePrimitive(const onnx::GraphProto &o
 
   attr->format = schema::Format_NCHW;
   attr->nearestMode = schema::NearestMode_ROUND_HALF_DOWN;
+  attr->coordinateTransformMode = schema::CoordinateTransformMode_HALF_PIXEL;  // onnx default is half_pixel
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto &attribute_name = onnx_node_attr.name();
     if (attribute_name == "coordinate_transformation_mode") {
@@ -46,7 +47,7 @@ lite::PrimitiveC *OnnxResizeParser::ParseLitePrimitive(const onnx::GraphProto &o
       if (transform_map.find(onnx_node_attr.s()) != transform_map.end()) {
         attr->coordinateTransformMode = transform_map[onnx_node_attr.s()];
       } else {
-        MS_LOG(ERROR) << "Unsupport coordinate transform mode: " << attribute_name;
+        MS_LOG(ERROR) << "Unsupported coordinate transform mode: " << attribute_name;
         return nullptr;
       }
     } else if (attribute_name == "cubic_coeff_a") {
