@@ -38,42 +38,44 @@ int InstanceNormFp16(const float16_t *src_data, float16_t *dst_data, const float
       int index = 0;
       for (; index < param->inner_size_ - C8NUM; index += C8NUM) {
         float16x8_t srcv = vld1q_f16(src + index);
-        float16x8_t squarev = vmulq_f16(srcv, srcv);
 
         float16x4_t sum2 = vadd_f16(vget_low_f16(srcv), vget_high_f16(srcv));
         float32x4_t sum_f32 = vcvt_f32_f16(sum2);
         mean += vaddvq_f32(sum_f32);
+      }
+      for (; index < param->inner_size_; index++) {
+        mean += src[index];
+      }
+      mean /= (float)param->inner_size_;
+
+      index = 0;
+      float16x8_t meanv = vdupq_n_f16(mean);
+      for (; index < param->inner_size_ - C8NUM; index += C8NUM) {
+        float16x8_t srcv = vld1q_f16(src + index);
+        float16x8_t outv = vsubq_f16(srcv, meanv);
+        float16x8_t squarev = vmulq_f16(outv, outv);
 
         float16x4_t square2 = vadd_f16(vget_low_f16(squarev), vget_high_f16(squarev));
         float32x4_t square_f32 = vcvt_f32_f16(square2);
         square_mean += vaddvq_f32(square_f32);
       }
       for (; index < param->inner_size_; index++) {
-        mean += src[index];
-        square_mean += src[index] * src[index];
+        square_mean += (src[index] - mean) * (src[index] - mean);
       }
-
-      mean /= (float)param->inner_size_;
       square_mean /= (float)param->inner_size_;
-      const float deno = 1 / sqrtf(square_mean - mean * mean + param->epsilon_);
+      const float deno = 1 / sqrtf(square_mean + param->epsilon_);
 
       index = 0;
-      float16x8_t meanv = vdupq_n_f16(mean);
       float16x8_t denov = vdupq_n_f16(deno);
       for (; index < param->inner_size_ - C8NUM; index += C8NUM) {
         float16x8_t srcv = vld1q_f16(src + index);
         float16x8_t outv = vsubq_f16(srcv, meanv);
         outv = vmulq_f16(outv, denov);
 
-        float16x8_t gammav = vdupq_n_f16(gamma_data[c]);
-        float16x8_t betav = vdupq_n_f16(beta_data[c]);
-        outv = vmulq_f16(outv, gammav);
-        outv = vaddq_f16(outv, betav);
         vst1q_f16(dst + index, outv);
       }
       for (; index < param->inner_size_; index++) {
         dst[index] = (src[index] - mean) * deno;
-        dst[index] = dst[index] * gamma_data[c] + beta_data[c];
       }
     }
   }
