@@ -161,6 +161,13 @@ def tensor_index_by_slice(data, slice_index):
 
 def tensor_index_by_number(data, number):
     """Tensor getitem by a Number which may be integer/float/bool value"""
+    data_type = F.typeof(data)
+    if const_utils.judge_index_type(data_type, mstype.tensor_type):
+        data_shape = F.shape(data)
+        data_rank = len(data_shape)
+        min_data_rank, max_data_rank = 0, 8
+        const_utils.judge_data_rank(data_rank, min_data_rank, max_data_rank)
+
     number_type = const_utils.check_number_index_type(number)
     if number_type == const_utils.BOOL_:
         return _tensor_index_by_bool(data, number)
@@ -459,8 +466,7 @@ tensor_operator_registry.register("__setitem__", _tensor_setitem)
 
 def _tensor_setitem_by_int_tensor_with_tensor(data, index, value):
     """Set a tensor item by a int tensor with a tensor."""
-    updates = _generate_updates_from_tensor(data, index, value,
-                                            const_utils.SET_ITEM_BY_ONE_TENSOR)
+    updates = _generate_updates_from_tensor(data, index, value, const_utils.SET_ITEM_BY_ONE_TENSOR)
     index = F.expand_dims(index, -1)
     return P.TensorScatterUpdate()(data, index, updates)
 
@@ -504,9 +510,9 @@ def _tensor_setitem_by_bool_tensor_with_scalar(data, index, value):
 
 def _tensor_setitem_by_int_tensor_with_scalar(data, index, value):
     """Set a tensor item by a int tensor with a scalar."""
-    index = F.expand_dims(index, 0)
     updates = _generate_updates_from_scalar(data, index, value, const_utils.SET_ITEM_BY_ONE_TENSOR)
-    return P.ScatterUpdate()(data, index, updates)
+    index = F.expand_dims(index, -1)
+    return P.TensorScatterUpdate()(data, index, updates)
 
 
 def tensor_setitem_by_tensor_with_number(data, index, value):
@@ -547,11 +553,9 @@ def _tensor_indices_number(data, data_shape, index, indices, value):
 
 def _tensor_setitem_by_tensor_with_tuple(data, index, value):
     """Set a tensor item by a tensor with a tuple."""
-    updates = _generate_updates_from_tuple(data, index, value,
-                                           const_utils.SET_ITEM_BY_ONE_TENSOR)
+    updates = _generate_updates_from_tuple(data, index, value, const_utils.SET_ITEM_BY_ONE_TENSOR)
     index = F.expand_dims(index, -1)
-    result = P.TensorScatterUpdate()(data, index, updates)
-    return result
+    return P.TensorScatterUpdate()(data, index, updates)
 
 
 def tensor_setitem_by_slice_with_number(data, input_slice, value):

@@ -59,6 +59,7 @@ class _ScatterOp(PrimitiveWithInfer):
         """Initialize _ScatterOp"""
         validator.check_value_type('use_locking', use_locking, [bool], self.name)
         self.init_prim_io_names(inputs=['x', 'indices', 'updates'], outputs=['y'])
+        self.add_prim_attr('side_effect_mem', True)
 
     def infer_shape(self, x_shape, indices_shape, updates_shape):
         self._check_scatter_shape(x_shape, indices_shape, updates_shape, self.name)
@@ -98,6 +99,7 @@ class _ScatterOp_Dynamic(PrimitiveWithCheck):
         """Initialize _ScatterOp_Dynamic"""
         validator.check_value_type('use_locking', use_locking, [bool], self.name)
         self.init_prim_io_names(inputs=['x', 'indices', 'updates'], outputs=['y'])
+        self.add_prim_attr('side_effect_mem', True)
 
     def check_shape(self, x_shape, indices_shape, updates_shape):
         self._check_scatter_shape(x_shape, indices_shape, updates_shape, self.name)
@@ -2169,7 +2171,6 @@ class Concat(PrimitiveWithInfer):
         x_shp = input_x['shape']
         x_type = input_x['dtype']
         _, all_shp, _ = get_concat_offset(x_shp, x_type, axis, self.name)
-        self.add_prim_attr('T', x_type[0].element_type())
         self.add_prim_attr('inputNums', len(x_shp))
         ret_shp = x_shp[0].copy()
         value = None
@@ -2660,7 +2661,6 @@ class Select(PrimitiveWithInfer):
         return x_shape
 
     def infer_dtype(self, cond_type, x_type, y_type):
-        self.add_prim_attr('T', x_type)
         validator.check_subclass("x_type", x_type, mstype.tensor, self.name)
         validator.check_subclass("y_type", y_type, mstype.tensor, self.name)
         validator.check_tensor_dtype_valid("cond", cond_type, [mstype.bool_], self.name)
@@ -3320,6 +3320,8 @@ class ScatterUpdate(_ScatterOp_Dynamic):
         """Initialize ScatterUpdate"""
         validator.check_value_type('use_locking', use_locking, [bool], self.name)
         self.init_prim_io_names(inputs=['x', 'indices', 'updates'], outputs=['y'])
+        self.add_prim_attr('side_effect_mem', True)
+
 
 
 class ScatterNdUpdate(_ScatterNdOp):
@@ -3375,6 +3377,7 @@ class ScatterNdUpdate(_ScatterNdOp):
         """Initialize ScatterNdUpdate"""
         validator.check_value_type('use_locking', use_locking, [bool], self.name)
         self.init_prim_io_names(inputs=['x', 'indices', 'value'], outputs=['y'])
+        self.add_prim_attr('side_effect_mem', True)
 
     def infer_dtype(self, x_dtype, indices_dtype, value_dtype):
         validator.check_tensor_dtype_valid('indices', indices_dtype, [mstype.int32], self.name)
@@ -3426,12 +3429,6 @@ class ScatterMax(_ScatterOp):
         [[88. 88. 88.]
          [88. 88. 88.]]
     """
-
-    @prim_attr_register
-    def __init__(self, use_locking=True):
-        """Initialize ScatterMax"""
-        self.init_prim_io_names(inputs=['x', 'indices', 'updates'], outputs=['y'])
-        validator.check_value_type('use_locking', use_locking, (bool,), self.name)
 
 
 class ScatterMin(_ScatterOp):
@@ -3528,6 +3525,7 @@ class ScatterAdd(_ScatterOp_Dynamic):
         """Initialize ScatterAdd"""
         validator.check_value_type('use_locking', use_locking, [bool], self.name)
         self.init_prim_io_names(inputs=['x', 'indices', 'updates'], outputs=['y'])
+        self.add_prim_attr('side_effect_mem', True)
 
 
 class ScatterSub(_ScatterOp):
@@ -3800,6 +3798,7 @@ class ScatterNonAliasingAdd(_ScatterNdOp):
     def __init__(self):
         """Initialize ScatterNonAliasingAdd"""
         self.init_prim_io_names(inputs=['x', 'indices', 'updates'], outputs=['y'])
+        self.add_prim_attr('side_effect_mem', True)
 
     def infer_dtype(self, x_dtype, indices_dtype, updates_dtype):
         validator.check_tensor_dtype_valid('indices', indices_dtype, [mstype.int32], self.name)
@@ -4919,9 +4918,13 @@ class Identity(PrimitiveWithInfer):
         [1 2 3 4]
     """
 
+    # Side effect is identity with input.
+    side_effect_propagate = 1
+
     @prim_attr_register
     def __init__(self):
         """Initialize identity"""
+        self.add_prim_attr('side_effect_propagate', 1)
 
     def __infer__(self, x):
         validator.check_subclass("x", x['dtype'], mstype.tensor, self.name)
