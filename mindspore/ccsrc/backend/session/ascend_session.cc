@@ -38,6 +38,7 @@
 #include "backend/optimizer/ascend/mindir/maxpool_to_maxpool_with_argmax.h"
 #include "backend/optimizer/ascend/mindir/maxpool_with_argmax_unify_mindir.h"
 #include "backend/optimizer/ascend/mindir/conv2d_unify_mindir.h"
+#include "backend/optimizer/ascend/mindir/optimizer_unify_output.h"
 #include "backend/optimizer/ascend/mindir/sparse_softmax_cross_entropy_with_logits_unify_mindir.h"
 #include "backend/optimizer/ascend/mindir/slice_grad_unify_mindir.h"
 #include "runtime/device/kernel_adjust.h"
@@ -60,6 +61,7 @@
 #include "backend/optimizer/graph_kernel/value_graph_binder.h"
 #include "backend/optimizer/graph_kernel/add_atomic_clean.h"
 #include "backend/optimizer/pass/getitem_tuple.h"
+#include "backend/session/ascend_auto_monad.h"
 #include "debug/data_dump/e2e_dump_util.h"
 #include "debug/anf_ir_dump.h"
 #include "debug/dump_proto.h"
@@ -115,6 +117,12 @@ void DumpGraphExeOrder(const std::vector<CNodePtr> &execution_order, const std::
   buf << "================== execution order ==================\n";
 }
 
+// Handle control flow by auto-monad.
+void HandleControlFlow(NotNull<KernelGraphPtr> graph) {
+  AscendAutoMonad auto_monad(graph);
+  auto_monad.Run();
+}
+
 void SetStreamDistinctionLabel(const KernelGraphPtr &graph, uint32_t label, bool is_override) {
   MS_EXCEPTION_IF_NULL(graph);
   if (is_override || graph->stream_distinction_label() == kInvalidDistincLabel) {
@@ -156,6 +164,7 @@ TensorPtr GetCNodeOutputStubTensor(const KernelWithIndex &kernel_with_index,
 }
 
 void GenOpOutputStubTensor(const KernelGraphPtr &single_op_graph, const CNodePtr &kernel,
+                           const std::map<KernelWithIndex, size_t> &cnode_refcount,
                            std::map<KernelWithIndex, OutputTensorInfo> *op_output_info) {
   MS_EXCEPTION_IF_NULL(single_op_graph);
   MS_EXCEPTION_IF_NULL(kernel);
@@ -163,6 +172,10 @@ void GenOpOutputStubTensor(const KernelGraphPtr &single_op_graph, const CNodePtr
   OutputTensorInfo output_tensor_info;
   size_t out_idx = 0;
   for (const auto &output : single_op_graph->outputs()) {
+    KernelWithIndex kernel_with_index = std::make_pair(kernel, out_idx++);
+    if (cnode_refcount.find(kernel_with_index) == cnode_refcount.end()) {
+      continue;
+    }
     const auto &output_kernel_with_index = AnfAlgo::VisitKernel(output, 0);
     const auto &output_node = output_kernel_with_index.first;
     const auto &output_index = output_kernel_with_index.second;
@@ -187,7 +200,6 @@ void GenOpOutputStubTensor(const KernelGraphPtr &single_op_graph, const CNodePtr
     device::DeviceAddressPtr device_address =
       std::make_shared<device::ascend::AscendDeviceAddress>(nullptr, 0, output_format, output_type);
     stub_output_tensor->set_device_address(device_address);
-    KernelWithIndex kernel_with_index = std::make_pair(kernel, out_idx++);
     output_tensor_info.output_stub_tensor = stub_output_tensor;
     output_tensor_info.is_weight = !dynamic_cast<device::KernelInfo *>(output_node->kernel_info())->is_feature_map();
     (*op_output_info)[kernel_with_index] = output_tensor_info;
@@ -217,6 +229,10 @@ void AscendSession::UnifyMindIR(const KernelGraphPtr &graph) {
   unify_mindir_pm->AddPass(std::make_shared<opt::Conv2DBackpropInputUnifyMindIR>());
   unify_mindir_pm->AddPass(std::make_shared<opt::Conv2DBackpropFilterUnifyMindIR>());
   unify_mindir_pm->AddPass(std::make_shared<opt::SliceGradUnifyMindIR>());
+  unify_mindir_pm->AddPass(std::make_shared<opt::FtrlUnifyOutput>());
+  unify_mindir_pm->AddPass(std::make_shared<opt::MomentumUnifyOutput>());
+  unify_mindir_pm->AddPass(std::make_shared<opt::RMSPropUnifyOutput>());
+  unify_mindir_pm->AddPass(std::make_shared<opt::CenteredRMSPropUnifyOutput>());
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode) {
@@ -352,16 +368,14 @@ GraphId AscendSession::CompileGraphImpl(NotNull<FuncGraphPtr> func_graph) {
     InitRuntimeResource();
     return root_graph->graph_id();
   }
-  // create parameter for multiple branch
-  std::set<KernelGraphPtr> memo;
-  CreateMultiBranchOutput(NOT_NULL(root_graph), NOT_NULL(&memo));
-  memo.clear();
-  // insert goto labels and label_sets
-  LinkChildGraphs(NOT_NULL(root_graph));
-  // replace labelgoto with labelswitch in subgraph called multiple times
-  MultiCallGraphOptimize(NOT_NULL(root_graph));
+
+  // Handle control flow by auto-monad.
+  HandleControlFlow(NOT_NULL(root_graph));
+
   // resource initialize
   InitRuntimeResource();
+
+  std::set<KernelGraphPtr> memo;
   IrFusionPass(NOT_NULL(root_graph), NOT_NULL(&memo));
   memo.clear();
   SelectKernel(NOT_NULL(root_graph));
@@ -484,10 +498,6 @@ void AscendSession::BuildGraphImpl(GraphId graph_id) {
 #if ENABLE_CPU && ENABLE_D
   InitPsWorker(graph);
 #endif
-  // Reorder optimizer order
-  auto execution_order = graph->execution_order();
-  Reorder(&execution_order);
-  graph->set_execution_order(execution_order);
   // Assign streams for control sink and hccl and so on
   AssignStream(NOT_NULL(graph));
 
@@ -700,8 +710,9 @@ void AscendSession::GetOpInputStubTensors(const CNodePtr &cnode, const std::map<
 }
 
 void AscendSession::BuildOpsInGraph(const GraphId &graph_id, const std::map<AnfNodePtr, size_t> &parameter_index,
-                                    const std::vector<tensor::TensorPtr> &graph_inputs) {
-  if (built_graph_id_.find(graph_id) == built_graph_id_.end()) {
+                                    const std::vector<tensor::TensorPtr> &graph_inputs,
+                                    const std::map<KernelWithIndex, size_t> &cnode_refcount) {
+  if (built_graph_id_.find(graph_id) != built_graph_id_.end()) {
     return;
   }
   auto graph = GetGraph(graph_id);
@@ -722,13 +733,13 @@ void AscendSession::BuildOpsInGraph(const GraphId &graph_id, const std::map<AnfN
     if (single_op_graph_iter != run_op_graphs_.end()) {
       // if graph of same single op exists, the output tensor of current op should be generated
       const auto &single_op_graph = single_op_graph_iter->second;
-      GenOpOutputStubTensor(single_op_graph, kernel, &op_output_info);
+      GenOpOutputStubTensor(single_op_graph, kernel, cnode_refcount, &op_output_info);
       continue;
     }
     const auto &single_op_graph =
       PreBuildOp(op_run_info, graph_info, input_tensor_info.input_tensors, input_tensor_info.input_tensors_mask);
     MS_EXCEPTION_IF_NULL(single_op_graph);
-    GenOpOutputStubTensor(single_op_graph, kernel, &op_output_info);
+    GenOpOutputStubTensor(single_op_graph, kernel, cnode_refcount, &op_output_info);
     opt::HideNopNode(single_op_graph.get());
     // The graph info could have been changed in PreBuildOp
     const GraphInfo &new_graph_info = GetSingleOpGraphInfo(kernel, input_tensor_info.input_tensors);
@@ -751,7 +762,7 @@ void AscendSession::BuildOpsInGraph(const GraphId &graph_id, const std::map<AnfN
   for (const auto &single_op_graph : single_op_graphs) {
     for (const auto &graph_info : single_op_graph.second) {
       run_op_graphs_[graph_info] = single_op_graph.first;
-      MS_LOG(DEBUG) << "Pre build op finished, graph info: " << single_op_graph.second;
+      MS_LOG(DEBUG) << "Pre build op finished, graph info: " << graph_info;
     }
   }
   built_graph_id_.insert(graph_id);
@@ -994,7 +1005,7 @@ void AscendSession::DumpAllGraphs(const std::vector<KernelGraphPtr> &all_graphs)
   for (auto &graph : all_graphs) {
     MS_EXCEPTION_IF_NULL(graph);
     std::string file_name = "graph_build_" + std::to_string(graph->graph_id()) + ".ir";
-    DumpIR(file_name, graph, true);
+    DumpIR(file_name, graph, true, kWholeStack);
     DumpIRProto(graph, "vm_build_" + std::to_string(graph->graph_id()));
     DumpIR("trace_code_graph", graph, true, kWholeStack);
   }
@@ -1257,7 +1268,8 @@ void AscendSession::SyncDataToExtraParams(NotNull<KernelGraphPtr> graph, NotNull
 }
 
 void AscendSession::RootGraphExecutorValidate(NotNull<KernelGraphPtr> graph) {
-  AscendControlParser::ExecutorValidate(graph);
+  AscendAutoMonad auto_monad(graph);
+  auto_monad.GenerateExecuteOrder();
 }
 
 void AscendSession::CreateMultiBranchOutput(NotNull<KernelGraphPtr> graph, NotNull<std::set<KernelGraphPtr> *> memo) {

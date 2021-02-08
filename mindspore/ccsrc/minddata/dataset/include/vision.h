@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,10 +23,11 @@
 #include <utility>
 #include <vector>
 
+#include "include/api/status.h"
 #include "minddata/dataset/include/constants.h"
 #include "minddata/dataset/include/transforms.h"
 #include "minddata/dataset/include/vision_lite.h"
-#include "minddata/dataset/include/status.h"
+
 namespace mindspore {
 namespace dataset {
 
@@ -199,8 +200,8 @@ std::shared_ptr<NormalizePadOperation> NormalizePad(const std::vector<float> &me
 /// \notes Pads the image according to padding parameters
 /// \param[in] padding A vector representing the number of pixels to pad the image
 ///    If vector has one value, it pads all sides of the image with that value.
-///    If vector has two values, it pads left and right with the first and
-///    top and bottom with the second value.
+///    If vector has two values, it pads left and top with the first and
+///    right and bottom with the second value.
 ///    If vector has four values, it pads left, top, right, and bottom with
 ///    those values respectively.
 /// \param[in] fill_value A vector representing the pixel intensity of the borders if the padding_mode is
@@ -269,8 +270,12 @@ std::shared_ptr<RandomColorAdjustOperation> RandomColorAdjust(std::vector<float>
 /// \param[in] size A vector representing the output size of the cropped image.
 ///     If size is a single value, a square crop of size (size, size) is returned.
 ///     If size has 2 values, it should be (height, width).
-/// \param[in] padding A vector with the value of pixels to pad the image. If 4 values are provided,
-///     it pads the left, top, right and bottom respectively.
+/// \param[in] padding A vector representing the number of pixels to pad the image
+///    If vector has one value, it pads all sides of the image with that value.
+///    If vector has two values, it pads left and top with the first and
+///    right and bottom with the second value.
+///    If vector has four values, it pads left, top, right, and bottom with
+///    those values respectively.
 /// \param[in] pad_if_needed A boolean whether to pad the image if either side is smaller than
 ///     the given output size.
 /// \param[in] fill_value A vector representing the pixel intensity of the borders if the padding_mode is
@@ -303,8 +308,12 @@ std::shared_ptr<RandomCropDecodeResizeOperation> RandomCropDecodeResize(
 /// \param[in] size A vector representing the output size of the cropped image.
 ///     If size is a single value, a square crop of size (size, size) is returned.
 ///     If size has 2 values, it should be (height, width).
-/// \param[in] padding A vector with the value of pixels to pad the image. If 4 values are provided,
-///     it pads the left, top, right and bottom respectively.
+/// \param[in] padding A vector representing the number of pixels to pad the image
+///    If vector has one value, it pads all sides of the image with that value.
+///    If vector has two values, it pads left and top with the first and
+///    right and bottom with the second value.
+///    If vector has four values, it pads left, top, right, and bottom with
+///    those values respectively.
 /// \param[in] pad_if_needed A boolean whether to pad the image if either side is smaller than
 ///     the given output size.
 /// \param[in] fill_value A vector representing the pixel intensity of the borders if the padding_mode is
@@ -518,6 +527,8 @@ class AutoContrastOperation : public TensorOperation {
 
   std::string Name() const override { return kAutoContrastOperation; }
 
+  Status to_json(nlohmann::json *out_json) override;
+
  private:
   float cutoff_;
   std::vector<uint32_t> ignore_;
@@ -534,6 +545,8 @@ class BoundingBoxAugmentOperation : public TensorOperation {
   Status ValidateParams() override;
 
   std::string Name() const override { return kBoundingBoxAugmentOperation; }
+
+  Status to_json(nlohmann::json *out_json) override;
 
  private:
   std::shared_ptr<TensorOperation> transform_;
@@ -552,6 +565,8 @@ class CutMixBatchOperation : public TensorOperation {
 
   std::string Name() const override { return kCutMixBatchOperation; }
 
+  Status to_json(nlohmann::json *out_json) override;
+
  private:
   float alpha_;
   float prob_;
@@ -569,6 +584,8 @@ class CutOutOperation : public TensorOperation {
   Status ValidateParams() override;
 
   std::string Name() const override { return kCutOutOperation; }
+
+  Status to_json(nlohmann::json *out_json) override;
 
  private:
   int32_t length_;
@@ -637,6 +654,8 @@ class MixUpBatchOperation : public TensorOperation {
 
   std::string Name() const override { return kMixUpBatchOperation; }
 
+  Status to_json(nlohmann::json *out_json) override;
+
  private:
   float alpha_;
 };
@@ -653,6 +672,8 @@ class NormalizePadOperation : public TensorOperation {
   Status ValidateParams() override;
 
   std::string Name() const override { return kNormalizePadOperation; }
+
+  Status to_json(nlohmann::json *out_json) override;
 
  private:
   std::vector<float> mean_;
@@ -697,6 +718,8 @@ class RandomAffineOperation : public TensorOperation {
 
   std::string Name() const override { return kRandomAffineOperation; }
 
+  Status to_json(nlohmann::json *out_json) override;
+
  private:
   std::vector<float_t> degrees_;          // min_degree, max_degree
   std::vector<float_t> translate_range_;  // maximum x translation percentage, maximum y translation percentage
@@ -717,6 +740,8 @@ class RandomColorOperation : public TensorOperation {
   Status ValidateParams() override;
 
   std::string Name() const override { return kRandomColorOperation; }
+
+  Status to_json(nlohmann::json *out_json) override;
 
  private:
   float t_lb_;
@@ -787,6 +812,8 @@ class RandomResizedCropOperation : public TensorOperation {
 
   std::string Name() const override { return kRandomResizedCropOperation; }
 
+  Status to_json(nlohmann::json *out_json) override;
+
  protected:
   std::vector<int32_t> size_;
   std::vector<float> scale_;
@@ -807,6 +834,8 @@ class RandomCropDecodeResizeOperation : public RandomResizedCropOperation {
   std::shared_ptr<TensorOp> Build() override;
 
   std::string Name() const override { return kRandomCropDecodeResizeOperation; }
+
+  Status to_json(nlohmann::json *out_json) override;
 };
 
 class RandomCropWithBBoxOperation : public TensorOperation {
@@ -822,6 +851,8 @@ class RandomCropWithBBoxOperation : public TensorOperation {
   Status ValidateParams() override;
 
   std::string Name() const override { return kRandomCropWithBBoxOperation; }
+
+  Status to_json(nlohmann::json *out_json) override;
 
  private:
   std::vector<int32_t> size_;
@@ -843,6 +874,8 @@ class RandomHorizontalFlipOperation : public TensorOperation {
 
   std::string Name() const override { return kRandomHorizontalFlipOperation; }
 
+  Status to_json(nlohmann::json *out_json) override;
+
  private:
   float probability_;
 };
@@ -858,6 +891,8 @@ class RandomHorizontalFlipWithBBoxOperation : public TensorOperation {
   Status ValidateParams() override;
 
   std::string Name() const override { return kRandomHorizontalFlipWithBBoxOperation; }
+
+  Status to_json(nlohmann::json *out_json) override;
 
  private:
   float probability_;
@@ -875,6 +910,8 @@ class RandomPosterizeOperation : public TensorOperation {
 
   std::string Name() const override { return kRandomPosterizeOperation; }
 
+  Status to_json(nlohmann::json *out_json) override;
+
  private:
   std::vector<uint8_t> bit_range_;
 };
@@ -891,6 +928,8 @@ class RandomResizeOperation : public TensorOperation {
 
   std::string Name() const override { return kRandomResizeOperation; }
 
+  Status to_json(nlohmann::json *out_json) override;
+
  private:
   std::vector<int32_t> size_;
 };
@@ -906,6 +945,8 @@ class RandomResizeWithBBoxOperation : public TensorOperation {
   Status ValidateParams() override;
 
   std::string Name() const override { return kRandomResizeWithBBoxOperation; }
+
+  Status to_json(nlohmann::json *out_json) override;
 
  private:
   std::vector<int32_t> size_;
@@ -925,6 +966,8 @@ class RandomResizedCropWithBBoxOperation : public TensorOperation {
   Status ValidateParams() override;
 
   std::string Name() const override { return kRandomResizedCropWithBBoxOperation; }
+
+  Status to_json(nlohmann::json *out_json) override;
 
  private:
   std::vector<int32_t> size_;
@@ -970,6 +1013,8 @@ class RandomSelectSubpolicyOperation : public TensorOperation {
 
   std::string Name() const override { return kRandomSelectSubpolicyOperation; }
 
+  Status to_json(nlohmann::json *out_json) override;
+
  private:
   std::vector<std::vector<std::pair<std::shared_ptr<TensorOperation>, double>>> policy_;
 };
@@ -985,6 +1030,8 @@ class RandomSharpnessOperation : public TensorOperation {
   Status ValidateParams() override;
 
   std::string Name() const override { return kRandomSharpnessOperation; }
+
+  Status to_json(nlohmann::json *out_json) override;
 
  private:
   std::vector<float> degrees_;
@@ -1002,6 +1049,8 @@ class RandomSolarizeOperation : public TensorOperation {
 
   std::string Name() const override { return kRandomSolarizeOperation; }
 
+  Status to_json(nlohmann::json *out_json) override;
+
  private:
   std::vector<uint8_t> threshold_;
 };
@@ -1018,6 +1067,8 @@ class RandomVerticalFlipOperation : public TensorOperation {
 
   std::string Name() const override { return kRandomVerticalFlipOperation; }
 
+  Status to_json(nlohmann::json *out_json) override;
+
  private:
   float probability_;
 };
@@ -1033,6 +1084,8 @@ class RandomVerticalFlipWithBBoxOperation : public TensorOperation {
   Status ValidateParams() override;
 
   std::string Name() const override { return kRandomVerticalFlipWithBBoxOperation; }
+
+  Status to_json(nlohmann::json *out_json) override;
 
  private:
   float probability_;
@@ -1069,6 +1122,8 @@ class ResizeWithBBoxOperation : public TensorOperation {
   Status ValidateParams() override;
 
   std::string Name() const override { return kResizeWithBBoxOperation; }
+
+  Status to_json(nlohmann::json *out_json) override;
 
  private:
   std::vector<int32_t> size_;
@@ -1114,6 +1169,8 @@ class SoftDvppDecodeRandomCropResizeJpegOperation : public TensorOperation {
 
   std::string Name() const override { return kSoftDvppDecodeRandomCropResizeJpegOperation; }
 
+  Status to_json(nlohmann::json *out_json) override;
+
  private:
   std::vector<int32_t> size_;
   std::vector<float> scale_;
@@ -1132,6 +1189,8 @@ class SoftDvppDecodeResizeJpegOperation : public TensorOperation {
   Status ValidateParams() override;
 
   std::string Name() const override { return kSoftDvppDecodeResizeJpegOperation; }
+
+  Status to_json(nlohmann::json *out_json) override;
 
  private:
   std::vector<int32_t> size_;
@@ -1161,6 +1220,8 @@ class UniformAugOperation : public TensorOperation {
   Status ValidateParams() override;
 
   std::string Name() const override { return kUniformAugOperation; }
+
+  Status to_json(nlohmann::json *out_json) override;
 
  private:
   std::vector<std::shared_ptr<TensorOperation>> transforms_;

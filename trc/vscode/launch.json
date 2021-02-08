@@ -1,0 +1,52 @@
+{
+    // Use IntelliSense to learn about possible attributes.
+    // Hover to view descriptions of existing attributes.
+    // For more information, visit: https://go.microsoft.com/fwlink/?linkid=830387
+    "configurations": [
+      {
+        "name": "(gdb) test application",
+        "type": "cppdbg",
+        "request": "launch",
+        "program": "${workspaceFolder}/mindspore/lite/build/test/lite-test",
+        "args": ["--gtest_filter='*Grad*'"],
+        "stopAtEntry": true,
+        "cwd": "${workspaceFolder}/mindspore/lite/test/ut/src/runtime/kernel/arm",
+        "environment": [],
+        "externalConsole": false,
+        "MIMode": "gdb",
+        "setupCommands": [
+            {
+                "description": "Enable pretty-printing for gdb",
+                "text": "-enable-pretty-printing",
+                "ignoreFailures": true
+            }
+        ]
+      },
+      {
+        "name": "(gdb) benchmark_train",
+        "type": "cppdbg",
+        "request": "launch",
+        "program": "${workspaceFolder}/mindspore/lite/build/tools/benchmark_train/benchmark_train",
+        "args": [ "--epochs=1", 
+          "--modelFile=${workspaceFolder}/mindspore/lite/test/benchmark_train_test/googlenet_train.ms",
+          "--inDataFile=${workspaceFolder}/trc/system_test/train_io/googlenet_input1.bin,${workspaceFolder}/trc/system_test/train_io/googlenet_input2.bin",
+          "--expectedDataFile=${workspaceFolder}/trc/system_test/train_io/googlenet_outputs.bin",
+          "--timeProfiling=true",
+          "--numThreads=1", ],
+        "stopAtEntry": true,
+        "cwd": "${workspaceFolder}",
+        "environment": [],
+        "externalConsole": false,
+        "MIMode": "gdb",
+        "setupCommands": [
+            {
+                "description": "Enable pretty-printing for gdb",
+                "text": "-enable-pretty-printing",
+                "ignoreFailures": true
+            }
+        ]
+      }
+
+    ]
+     
+}

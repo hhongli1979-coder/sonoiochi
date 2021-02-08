@@ -32,6 +32,42 @@ static const char *DELIM_COLON = ":";
 static const char *DELIM_COMMA = ",";
 static const char *DELIM_SLASH = "/";
 
+namespace {
+float *ReadFileBuf(const char *file, size_t *size) {
+  if (file == nullptr) {
+    MS_LOG(ERROR) << "file is nullptr";
+    return nullptr;
+  }
+  MS_ASSERT(size != nullptr);
+  std::string real_path = RealPath(file);
+  std::ifstream ifs(real_path);
+  if (!ifs.good()) {
+    MS_LOG(ERROR) << "file: " << real_path << " is not exist";
+    return nullptr;
+  }
+
+  if (!ifs.is_open()) {
+    MS_LOG(ERROR) << "file: " << real_path << " open failed";
+    return nullptr;
+  }
+
+  ifs.seekg(0, std::ios::end);
+  *size = ifs.tellg();
+  std::unique_ptr<float[]> buf((new (std::nothrow) float[*size / sizeof(float) + 1]));
+  if (buf == nullptr) {
+    MS_LOG(ERROR) << "malloc buf failed, file: " << real_path;
+    ifs.close();
+    return nullptr;
+  }
+
+  ifs.seekg(0, std::ios::beg);
+  ifs.read(reinterpret_cast<char *>(buf.get()), *size);
+  ifs.close();
+
+  return buf.release();
+}
+}  // namespace
+
 int NetTrain::GenerateRandomData(size_t size, void *data) {
   MS_ASSERT(data != nullptr);
   char *casted_data = static_cast<char *>(data);
@@ -130,7 +166,7 @@ int NetTrain::CompareOutput() {
     auto outputs = tensor->MutableData();
     size_t size;
     std::string output_file = flags_->data_file_ + std::to_string(i) + ".bin";
-    char *bin_buf = ReadFile(output_file.c_str(), &size);
+    auto *bin_buf = ReadFileBuf(output_file.c_str(), &size);
     if (bin_buf == nullptr) {
       MS_LOG(ERROR) << "ReadFile return nullptr";
       return RET_ERROR;
@@ -140,8 +176,7 @@ int NetTrain::CompareOutput() {
                     << ", read size: " << size;
       return RET_ERROR;
     }
-    float bias =
-      CompareData<float>(reinterpret_cast<float *>(bin_buf), tensor->ElementsNum(), reinterpret_cast<float *>(outputs));
+    float bias = CompareData<float>(bin_buf, tensor->ElementsNum(), reinterpret_cast<float *>(outputs));
     if (bias >= 0) {
       total_bias += bias;
       total_size++;

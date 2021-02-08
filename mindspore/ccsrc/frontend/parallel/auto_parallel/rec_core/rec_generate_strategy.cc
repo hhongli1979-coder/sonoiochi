@@ -296,8 +296,8 @@ Strategys PrepareL2Normalize(const std::vector<std::shared_ptr<OperatorInfo>> &o
   auto iter = ops[iter_ops]->attrs().find(AXIS);
   if (iter != ops[iter_ops]->attrs().end()) {
     MS_EXCEPTION_IF_NULL(iter->second);
-    if (iter->second->isa<Int64Imm>()) {
-      axis = iter->second->cast<Int64ImmPtr>()->value();
+    if (iter->second->isa<ValueSequeue>()) {
+      axis = GetValue<std::vector<int64_t>>(iter->second)[0];
     } else {
       MS_LOG(EXCEPTION) << ops[iter_ops]->name() << " : The value of axis is not int64_t.";
     }
@@ -618,7 +618,7 @@ Dimensions PrepareIncomingOperatorInputStrategy(const std::vector<std::shared_pt
     auto name = ops[incoming_op_index]->name().substr(0, pos);
     if (name == "Gather") {
       return s;
-    } else if (name == "GatherV2P") {
+    } else if (name == "GatherP") {
       return PrepareGatherV2POutputStrategy(ops, incoming_op_index);
     } else {
       MS_LOG(EXCEPTION) << "Failure: Unknown type of GatherV2." << std::endl;
@@ -851,7 +851,7 @@ Strategys GenerateStrategiesFromStrategy(const std::vector<std::shared_ptr<Opera
     auto name = ops[iter_ops]->name().substr(0, pos);
     if (name == "Gather") {
       return PrepareGatherV2(ops, iter_ops, basic_stra);
-    } else if (name == "GatherV2P") {
+    } else if (name == "GatherP") {
       return PrepareGatherV2P(ops, iter_ops, basic_stra);
     } else {
       MS_LOG(EXCEPTION) << "Failure: Unknown type of GatherV2." << std::endl;

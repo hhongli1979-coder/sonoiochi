@@ -18,13 +18,13 @@
 import copy
 
 import numpy as np
-from mindspore import log as logger
 from ... import context
 from .. import signature as sig
 from ..._checkparam import Validator as validator
 from ..._checkparam import Rel
 from ...common import dtype as mstype
 from ...common.tensor import Tensor
+from ...common._decorator import deprecated
 from .._utils import get_broadcast_shape
 from ..primitive import PrimitiveWithInfer, PrimitiveWithCheck, prim_attr_register, _run_op
 
@@ -161,10 +161,28 @@ class Add(_MathBinaryOp):
             return Tensor(out)
         return None
 
-def TensorAdd():
-    """Warning: This will be changed later"""
-    logger.warning("WARN_DEPRECATED: The usage of TensorAdd is deprecated. Please use Add.")
-    return Add()
+
+class TensorAdd(_MathBinaryOp):
+    """
+    Same as operator Add. TensorAdd will be deprecated in the future.
+    Please use Add instead.
+    """
+    #deprecate_new_name = "Add"
+
+    @deprecated("1.1", "Add", True)
+    @prim_attr_register
+    def __init__(self):
+        _MathBinaryOp.__init__(self)
+
+    def infer_value(self, x, y):
+        if x is not None and y is not None:
+            x = x.asnumpy()
+            y = y.asnumpy()
+            out = x + y
+            out = np.array(out, x.dtype)
+            return Tensor(out)
+        return None
+
 
 class AssignAdd(PrimitiveWithInfer):
     """
@@ -200,7 +218,7 @@ class AssignAdd(PrimitiveWithInfer):
         >>> value = Tensor(np.ones([1]).astype(np.int64)*100)
         >>> output = net(value)
         >>> print(output)
-        Parameter (name=global_step)
+        Parameter (name=global_step, shape=(1,), dtype=Int64, requires_grad=True)
     """
     __mindspore_signature__ = (
         sig.make_sig('x', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
@@ -211,6 +229,7 @@ class AssignAdd(PrimitiveWithInfer):
     def __init__(self):
         """Initialize AssignAdd"""
         self.init_prim_io_names(inputs=['ref', 'value'], outputs=['output'])
+        self.add_prim_attr('side_effect_mem', True)
 
     def infer_shape(self, variable, value):
         return value
@@ -255,7 +274,7 @@ class AssignSub(PrimitiveWithInfer):
         >>> value = Tensor(np.ones([1]).astype(np.int32)*100)
         >>> output = net(value)
         >>> print(output)
-        Parameter (name=global_step)
+        Parameter (name=global_step, shape=(1,), dtype=Int32, requires_grad=True)
     """
 
     __mindspore_signature__ = (
@@ -266,6 +285,8 @@ class AssignSub(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """Initialize AssignSub"""
+        self.init_prim_io_names(inputs=['ref', 'value'], outputs=['output'])
+        self.add_prim_attr('side_effect_mem', True)
 
     def infer_shape(self, variable, value):
         return value
@@ -295,7 +316,6 @@ class _Reduce(PrimitiveWithInfer):
         """Initialize Reduce"""
         validator.check_value_type('keep_dims', keep_dims, [bool], self.name)
         self.init_prim_io_names(inputs=['input_x', 'axis'], outputs=['y'])
-        self.add_prim_attr("io_format", "ND")
 
     def __call__(self, x, axis=()):
         args = [x, axis]
@@ -348,9 +368,9 @@ class _Reduce(PrimitiveWithInfer):
 
 class ReduceMean(_Reduce):
     """
-     Reduces a dimension of a tensor by averaging all elements in the dimension.
+    Reduces a dimension of a tensor by averaging all elements in the dimension.
 
-     The dtype of the tensor to be reduced is number.
+    The dtype of the tensor to be reduced is number.
 
     Args:
         keep_dims (bool): If true, keep these reduced dimensions and the length is 1.
@@ -454,7 +474,7 @@ class ReduceAll(_Reduce):
           the shape of output is :math:`(x_1, x_4, ..., x_R)`.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.array([[True, False], [True, True]]))
@@ -496,7 +516,7 @@ class ReduceAny(_Reduce):
           the shape of output is :math:`(x_1, x_4, ..., x_R)`.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.array([[True, False], [True, True]]))
@@ -735,7 +755,6 @@ class MatMul(PrimitiveWithCheck):
         cls_name = self.name
         validator.check_value_type("transpose_a", transpose_a, [bool], cls_name)
         validator.check_value_type("transpose_b", transpose_b, [bool], cls_name)
-        self.add_prim_attr("io_format", "ND")
 
     def check_shape_size(self, x1, x2):
         if len(x1) != 2 or len(x2) != 2:

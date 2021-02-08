@@ -613,18 +613,6 @@ def test_switch_layer_single_layer():
     net2(x, i)
 
 
-def test_control_depend_check():
-    with pytest.raises(TypeError) as e:
-        P.ControlDepend(0.0)
-        print(e)
-    with pytest.raises(ValueError) as e:
-        P.ControlDepend(2)
-        print(e)
-    with pytest.raises(TypeError) as e:
-        P.ControlDepend((2,))
-        print(e)
-
-
 def test_if_nested_compile():
     class Net(nn.Cell):
         def __init__(self, auto_prefix=True):
@@ -751,27 +739,6 @@ def test_while_scalar():
             i = 0
             t = 0
             while (i < 10):
-                t = t + x + y
-                i = i + 1
-            return t
-
-    net = Net()
-    x = Tensor(np.ones([6, 8, 10], np.int32))
-    y = Tensor(np.ones([6, 8, 10], np.int32))
-    out = net(x, y)
-
-
-def test_while_tensor():
-    class Net(nn.Cell):
-        def __init__(self):
-            super(Net, self).__init__()
-            self.t = Tensor(np.ones([6, 8, 10], np.int32))
-            self.count = Tensor(np.array([10], np.int32))
-
-        def construct(self, x, y):
-            i = 0
-            t = self.t
-            while (i < self.count):
                 t = t + x + y
                 i = i + 1
             return t
