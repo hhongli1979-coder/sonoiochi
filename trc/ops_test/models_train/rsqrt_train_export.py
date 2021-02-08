@@ -22,20 +22,20 @@ class SingleLayer(nn.Cell):
         self.bias = Parameter(initializer(bias_init, CHANNELS), name="bias")
         self.bias_add = P.BiasAdd()
         self.layer = P.Rsqrt()
-        self.mean = P.ReduceSum(keep_dims=False)
-        #self.flatten = P.Flatten()
+        #self.mean = P.ReduceSum(keep_dims=False)
+        self.flatten = P.Flatten()
 
     def construct(self, x):
         x = self.bias_add(x, self.bias)
         x = self.layer(x)
-        x = self.mean(x, (2, 3))
-        #x = self.flatten(x)
+        #x = self.mean(x, (2, 3))
+        x = self.flatten(x)
         return x
 
 M.context.set_context(mode=M.context.PYNATIVE_MODE,device_target="GPU", save_graphs=False)
 n = SingleLayer()
 
-x=M.Tensor(np.random.randn(BATCH,CHANNELS,HEIGHT,WIDTH), M.float32)
+x=M.Tensor(np.random.normal(1., 2., (BATCH,CHANNELS,HEIGHT,WIDTH)), M.float32)
 output = n(x)
 label=M.Tensor(np.random.normal(0., 1., output.shape), M.float32)
 print(label.shape)
