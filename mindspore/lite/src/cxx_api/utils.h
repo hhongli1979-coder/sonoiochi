@@ -16,6 +16,8 @@
 #include <limits.h>
 #include <vector>
 #include "src/tensor.h"
+#include "include/api/lite_context.h"
+#include "include/context.h"
 
 namespace mindspore {
 static std::vector<int32_t> TruncateShape(const std::vector<int64_t> &shape, enum TypeId type, size_t data_len,
@@ -44,6 +46,17 @@ static std::vector<int32_t> TruncateShape(const std::vector<int64_t> &shape, enu
     }
   }
   return truncated_shape;
+}
+
+static lite::CpuBindMode CastBindMode(CPUBindMode mode) {
+  switch (mode) {
+    case NO_BIND:
+      return lite::NO_BIND;
+    case HIGHER_CPU:
+      return lite::HIGHER_CPU;
+    case MID_CPU:
+      return lite::MID_CPU;
+  }
 }
 
 }  // namespace mindspore

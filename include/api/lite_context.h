@@ -24,15 +24,15 @@
 
 namespace mindspore {
 namespace lite {
-/// \brief CpuBindMode defined for holding bind cpu strategy argument.
+class Allocator;
+}  // namespace lite
+
+/// \brief CPUBindMode defined for holding bind cpu strategy argument.
 typedef enum : uint32_t {
   NO_BIND = 0,    /**< no bind */
   HIGHER_CPU = 1, /**< bind higher cpu first */
   MID_CPU = 2     /**< bind middle cpu first */
-} CpuBindMode;
-
-class Allocator;
-}  // namespace lite
+} CPUBindMode;
 
 struct MS_API Context {
  public:
@@ -55,8 +55,8 @@ struct MS_API Context {
   static void ConfigCPUFp16(const std::shared_ptr<Context> &contxet, bool config);
   static bool IfCPUFp16Enabled(const std::shared_ptr<Context> &contxet);
 
-  static void SetCPUBindMode(const std::shared_ptr<Context> &contxet, lite::CpuBindMode mode);
-  static lite::CpuBindMode GetCPUBindMode(const std::shared_ptr<Context> &contxet);
+  static void SetCPUBindMode(const std::shared_ptr<Context> &contxet, CPUBindMode mode);
+  static CPUBindMode GetCPUBindMode(const std::shared_ptr<Context> &contxet);
 
   static void ConfigGPU(const std::shared_ptr<Context> &contxet, bool config);
   static bool IfGPUEnabled(const std::shared_ptr<Context> &contxet);
