@@ -175,7 +175,7 @@ bool Context::IfCPUFp16Enabled(const std::shared_ptr<Context> &context) {
   return false;
 }
 
-void Context::SetCPUBindMode(const std::shared_ptr<Context> &context, lite::CpuBindMode mode) {
+void Context::SetCPUBindMode(const std::shared_ptr<Context> &context, CPUBindMode mode) {
   if (context == nullptr) {
     MS_LOG(ERROR) << "Context is nullptr.";
     return;
@@ -188,16 +188,16 @@ void Context::SetCPUBindMode(const std::shared_ptr<Context> &context, lite::CpuB
   }
 }
 
-lite::CpuBindMode Context::GetCPUBindMode(const std::shared_ptr<Context> &context) {
+CPUBindMode Context::GetCPUBindMode(const std::shared_ptr<Context> &context) {
   if (context == nullptr) {
     MS_LOG(ERROR) << "Context is nullptr.";
-    return lite::NO_BIND;
+    return NO_BIND;
   }
   auto iter = context->context_.find(kCPUBindMode);
   if (iter != context->context_.end()) {
-    return std::any_cast<lite::CpuBindMode>(iter->second);
+    return std::any_cast<CPUBindMode>(iter->second);
   }
-  return lite::MID_CPU;
+  return MID_CPU;
 }
 
 void Context::ConfigGPU(const std::shared_ptr<Context> &context, bool conf) {

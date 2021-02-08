@@ -78,7 +78,7 @@ Status ModelImpl::Build() {
     MS_LOG(INFO) << "CPU is forced to be enabled.";
   }
   lite::DeviceInfo cpu_info = {
-    .cpu_device_info_ = {Context::IfCPUFp16Enabled(context_), Context::GetCPUBindMode(context_)}};
+    .cpu_device_info_ = {Context::IfCPUFp16Enabled(context_), CastBindMode(Context::GetCPUBindMode(context_))}};
   model_context.device_list_.push_back({lite::DT_CPU, cpu_info});
   if (Context::IfGPUEnabled(context_)) {
     lite::DeviceInfo gpu_info = {.gpu_device_info_ = {Context::IfGPUFp16Enabled(context_)}};
