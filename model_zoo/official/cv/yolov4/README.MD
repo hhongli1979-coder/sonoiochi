@@ -437,7 +437,7 @@ YOLOv4 on 20K images(The annotation and data format must be the same as coco tes
 # [Description of Random Situation](#contents)
 
 In dataset.py, we set the seed inside ```create_dataset``` function.
-In var_init.py, we set seed for weight initilization
+In var_init.py, we set seed for weight initialization
 
 # [ModelZoo Homepage](#contents)
 

@@ -551,11 +551,11 @@ def cal_ap_voc2012(recall, precision):
     ap_val = 0.0
     eps = 1e-6
     assert len(recall) == len(precision)
-    lenght = len(recall)
-    cur_prec = precision[lenght - 1]
-    cur_rec = recall[lenght - 1]
+    length = len(recall)
+    cur_prec = precision[length - 1]
+    cur_rec = recall[length - 1]
 
-    for i in range(0, lenght - 1)[::-1]:
+    for i in range(0, length - 1)[::-1]:
         cur_prec = max(precision[i], cur_prec)
         if abs(recall[i] - cur_rec) > eps:
             ap_val += cur_prec * abs(recall[i] - cur_rec)
@@ -628,8 +628,8 @@ def calc_recall_presicion_ap(ground_truth, ret_list, iou_thr=0.5):
         fp = fp.cumsum()
 
         recall = tp / n_gt_obj
-        presicion = tp / (tp + fp)
-        ap = cal_ap_voc2012(recall, presicion)
-        evaluate[cls] = {'recall': recall, 'presicion': presicion, 'ap': ap}
+        precision = tp / (tp + fp)
+        ap = cal_ap_voc2012(recall, precision)
+        evaluate[cls] = {'recall': recall, 'presicion': precision, 'ap': ap}
 
     return evaluate
