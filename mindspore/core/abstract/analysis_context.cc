@@ -78,9 +78,9 @@ AnalysisContextPtr AnalysisContext::Filter(const FuncGraphPtr &func_graph) {
   // if this happen, it will be bug in code. but we raise exception to keep the scene.
   if (parent_context == nullptr) {
     std::ostringstream oss;
-    oss << "BUG: Filter graph failed: " << func_graph->ToString() << ", graph_parent: ";
+    oss << "BUG: Filter graph failed: " << func_graph->debug_info()->debug_id() << ", graph_parent: ";
     if (func_graph->parent() != nullptr) {
-      oss << func_graph->parent()->ToString();
+      oss << func_graph->parent()->debug_info()->debug_id();
     } else {
       oss << "nullptr";
     }
@@ -89,7 +89,7 @@ AnalysisContextPtr AnalysisContext::Filter(const FuncGraphPtr &func_graph) {
       if (iter.first == nullptr) {
         oss << " [graph: nullptr";
       } else {
-        oss << " [graph: " << iter.first->ToString();
+        oss << " [graph: " << iter.first->debug_info()->debug_id();
       }
       // iter.second cannot be nullptr even iter.first is nullptr as it will
       // always be a Context() object.
