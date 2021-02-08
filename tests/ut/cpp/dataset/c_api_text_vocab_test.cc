@@ -63,7 +63,7 @@ TEST_F(MindDataTestPipeline, TestVocabLookupOp) {
   EXPECT_NE(iter, nullptr);
 
   // Iterate the dataset and get each row
-  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  std::unordered_map<std::string, mindspore::MSTensor> row;
   iter->GetNextRow(&row);
 
   uint64_t i = 0;
@@ -71,7 +71,7 @@ TEST_F(MindDataTestPipeline, TestVocabLookupOp) {
   while (row.size() != 0) {
     auto ind = row["text"];
     MS_LOG(INFO) << ind->shape() << " " << *ind;
-    std::shared_ptr<Tensor> expected_item;
+    mindspore::MSTensor expected_item;
     Tensor::CreateScalar(expected[i], &expected_item);
     EXPECT_EQ(*ind, *expected_item);
     iter->GetNextRow(&row);
@@ -107,7 +107,7 @@ TEST_F(MindDataTestPipeline, TestVocabLookupOpEmptyString) {
   EXPECT_NE(iter, nullptr);
 
   // Iterate the dataset and get each row
-  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  std::unordered_map<std::string, mindspore::MSTensor> row;
   iter->GetNextRow(&row);
 
   uint64_t i = 0;
@@ -115,7 +115,7 @@ TEST_F(MindDataTestPipeline, TestVocabLookupOpEmptyString) {
   while (row.size() != 0) {
     auto ind = row["text"];
     MS_LOG(INFO) << ind->shape() << " " << *ind;
-    std::shared_ptr<Tensor> expected_item;
+    mindspore::MSTensor expected_item;
     Tensor::CreateScalar(expected[i], &expected_item);
     EXPECT_EQ(*ind, *expected_item);
     iter->GetNextRow(&row);
@@ -184,7 +184,7 @@ TEST_F(MindDataTestPipeline, TestVocabFromDataset) {
   EXPECT_NE(iter, nullptr);
 
   // Iterate the dataset and get each row
-  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  std::unordered_map<std::string, mindspore::MSTensor> row;
   iter->GetNextRow(&row);
 
   uint64_t i = 0;
@@ -192,7 +192,7 @@ TEST_F(MindDataTestPipeline, TestVocabFromDataset) {
   while (row.size() != 0) {
     auto ind = row["text"];
     MS_LOG(INFO) << ind->shape() << " " << *ind;
-    std::shared_ptr<Tensor> expected_item;
+    mindspore::MSTensor expected_item;
     Tensor::CreateScalar(expected[i], &expected_item);
     EXPECT_EQ(*ind, *expected_item);
     iter->GetNextRow(&row);
@@ -230,7 +230,7 @@ TEST_F(MindDataTestPipeline, TestVocabFromDatasetDefault) {
   EXPECT_NE(iter, nullptr);
 
   // Iterate the dataset and get each row
-  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  std::unordered_map<std::string, mindspore::MSTensor> row;
   iter->GetNextRow(&row);
 
   uint64_t i = 0;
@@ -239,7 +239,7 @@ TEST_F(MindDataTestPipeline, TestVocabFromDatasetDefault) {
   while (row.size() != 0) {
     auto ind = row["text"];
     MS_LOG(INFO) << ind->shape() << " " << *ind;
-    std::shared_ptr<Tensor> expected_item, not_expected_item;
+    mindspore::MSTensor expected_item, not_expected_item;
     Tensor::CreateScalar(expected[i], &expected_item);
     Tensor::CreateScalar(not_expected[i], &not_expected_item);
     EXPECT_EQ(*ind, *expected_item);
@@ -338,7 +338,7 @@ TEST_F(MindDataTestPipeline, TestVocabFromDatasetInt64) {
   EXPECT_NE(iter, nullptr);
 
   // Iterate the dataset and get each row
-  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  std::unordered_map<std::string, mindspore::MSTensor> row;
   iter->GetNextRow(&row);
 
   uint64_t i = 0;
@@ -347,7 +347,7 @@ TEST_F(MindDataTestPipeline, TestVocabFromDatasetInt64) {
   while (row.size() != 0) {
     auto ind = row["text"];
     MS_LOG(INFO) << ind->shape() << " " << *ind;
-    std::shared_ptr<Tensor> expected_item, not_expected_item;
+    mindspore::MSTensor expected_item, not_expected_item;
     Tensor::CreateScalar(expected[i], &expected_item);
     Tensor::CreateScalar(not_expected[i], &not_expected_item);
     EXPECT_EQ(*ind, *expected_item);
