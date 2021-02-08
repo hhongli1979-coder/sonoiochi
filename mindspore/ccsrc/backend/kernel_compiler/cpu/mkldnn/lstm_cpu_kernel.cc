@@ -22,6 +22,12 @@
 namespace mindspore {
 namespace kernel {
 const int kMaxLSTMLayer = 100;
+const int kOutputWorkSpaceIndex = 3;
+void LstmCPUKernel::InitInputOutputSize(const CNodePtr &kernel_node) {
+  CPUKernel::InitInputOutputSize(kernel_node);
+  output_size_list_[kOutputWorkSpaceIndex] = reserve_size_;
+}
+
 void LstmCPUKernel::InitKernel(const CNodePtr &kernel_node) {
 #ifdef PLATFORM_86
   _MM_SET_FLUSH_ZERO_MODE(_MM_FLUSH_ZERO_ON);
@@ -58,6 +64,7 @@ void LstmCPUKernel::InitKernel(const CNodePtr &kernel_node) {
                                                          formatted_md(weights_h_dims_, tag::any), bias_desc, dst_desc,
                                                          dst_h_desc, dst_c_desc);
   prim_desc_ = dnnl::lstm_forward::primitive_desc(*desc, eng);
+  reserve_size_ = static_cast<size_t>(prim_desc_.workspace_desc().get_size());
   primitive_ = std::make_shared<dnnl::lstm_forward>(prim_desc_);
   AddArgument(DNNL_ARG_SRC_LAYER, src_desc);
   AddArgument(DNNL_ARG_SRC_ITER, src_h_desc);
