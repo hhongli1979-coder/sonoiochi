@@ -21,7 +21,7 @@
 #include <utility>
 #include "include/errorcode.h"
 #include "micro/coder/utils/print_utils.h"
-#include "micro/coder/coder_context.h"
+#include "micro/coder/context.h"
 
 namespace mindspore::lite::micro {
 void MicroDebug::DumpTensorData(Tensor *tensor, const std::string &tensor_addr, std::string *code_block_str,

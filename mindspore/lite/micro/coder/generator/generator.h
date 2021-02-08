@@ -29,7 +29,7 @@
 #include "include/errorcode.h"
 #include "src/tensor.h"
 #include "coder/coder_config.h"
-#include "coder/coder_context.h"
+#include "coder/context.h"
 #include "coder/utils/print_utils.h"
 
 namespace mindspore::lite::micro {
