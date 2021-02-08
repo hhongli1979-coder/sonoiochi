@@ -81,7 +81,7 @@ int TileInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **o
     ShapePush(out_shape, &out_shape_size, input->shape_[i]);
   }
   for (size_t i = 0; i < dims_size; ++i) {
-    if (param->multiples_[i] > INT_MAX / input->shape_[dims[i]]) {
+    if (input->shape_[dims[i]] != 0 && param->multiples_[i] > INT_MAX / input->shape_[dims[i]]) {
       return NNACL_ERR;
     }
     out_shape[dims[i]] = input->shape_[dims[i]] * (param->multiples_[i]);

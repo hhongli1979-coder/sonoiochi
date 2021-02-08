@@ -60,7 +60,6 @@ int HandleAxesInputExist(const TensorC *const *inputs, int *ndim_, int *in_shape
   int *stride_data = NULL;
   const TensorC *stride_tensor = inputs[4];
   if (GetElementNum(stride_tensor) != 0) {
-    // MS_ASSERT(stride_tensor->ElementsNum() == begin_ndim);
     if (GetElementNum(stride_tensor) != begin_ndim) {
       return NNACL_ERR;
     }
@@ -76,7 +75,6 @@ int HandleAxesInputExist(const TensorC *const *inputs, int *ndim_, int *in_shape
       axes[i] = i;
     }
   } else {
-    // axes.assign(axes_data, axes_data + begin_ndim);
     for (size_t i = 0; i < begin_ndim; i++) {
       axes[i] = axes_data[i];
     }
@@ -87,16 +85,15 @@ int HandleAxesInputExist(const TensorC *const *inputs, int *ndim_, int *in_shape
     }
   }
 
-  // in_shape_.assign(ndim_, 0);
   for (size_t i = 0; i < *ndim_; i++) {
     in_shape_[i] = 0;
     begins_[i] = 0;
     strides_[i] = 0;
   }
-  for (int i = 0; i < *ndim_; ++i) {
+  for (size_t i = 0; i < *ndim_; ++i) {
     in_shape_[i] = input_tensor->shape_[i];
   }
-  for (int i = 0; i < *ndim_; ++i) {
+  for (size_t i = 0; i < *ndim_; ++i) {
     int axes_it = 0;
     for (size_t j = 0; j < begin_ndim; j++) {
       if (axes[j] == i) {
@@ -136,6 +133,10 @@ int StridedSliceInferShape(const TensorC *const *inputs, size_t inputs_size, Ten
   }
   const TensorC *input = inputs[0];
   SetDataTypeFormat(outputs[0], inputs[0]);
+
+  if (!parameter->infer_flag_) {
+    return NNACL_INFER_INVALID;
+  }
 
   int in_shape_[MAX_SHAPE_SIZE];
   int begins_[MAX_SHAPE_SIZE];

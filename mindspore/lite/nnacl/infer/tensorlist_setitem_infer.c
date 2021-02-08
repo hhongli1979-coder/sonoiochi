@@ -51,8 +51,14 @@ int TensorListSetItemInferShape(const TensorC *const *inputs, size_t inputs_size
   }
 
   output0->max_elements_num_ = input0->max_elements_num_;
-  ShapeSet(output0->element_shape_, &(output0->element_shape_size_), input0->element_shape_,
-           input0->element_shape_size_);
+
+  if (input0->element_num_ == 0 && input0->element_shape_size_ == 0 && index == 0) {
+    ShapeSet(input0->element_shape_, &(input0->element_shape_size_), value_tensor->shape_, value_tensor->shape_size_);
+    ShapeSet(output0->element_shape_, &(output0->element_shape_size_), value_tensor->shape_, value_tensor->shape_size_);
+  } else {
+    ShapeSet(output0->element_shape_, &(output0->element_shape_size_), input0->element_shape_,
+             input0->element_shape_size_);
+  }
 
   vvector *out_shape = (vvector *)malloc(sizeof(vvector));
   if (out_shape == NULL) {
@@ -96,6 +102,10 @@ int TensorListSetItemInferShape(const TensorC *const *inputs, size_t inputs_size
         out_shape->size_++;
       }
     }
+  }
+
+  if (input0->tensors_data_type_ == kTypeUnknown) {
+    input0->tensors_data_type_ = value_tensor->data_type_;
   }
 
   out_shape->shape_[index] = (int *)(value_tensor->shape_);

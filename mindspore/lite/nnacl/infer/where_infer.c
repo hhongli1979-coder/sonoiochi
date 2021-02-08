@@ -18,26 +18,23 @@
 
 int WhereInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                     OpParameter *parameter) {
+  int check_ret = CheckAugmentNull(inputs, inputs_size, outputs, outputs_size, parameter);
+  if (check_ret != NNACL_OK) {
+    return check_ret;
+  }
+
   const TensorC *input = inputs[0];
   TensorC *output = outputs[0];
-  // MS_ASSERT(output != nullptr);
-  // if (inputs_.size() != kSingleNum || outputs_.size() != kSingleNum) {
-  //  MS_LOG(ERROR) << "where input or output number invalid, Input size:" << inputs_.size()
-  //                << ", output size: " << outputs_.size();
-  //  return RET_INPUT_TENSOR_ERROR;
-  //}
-  // if (inputs_.size() < 3) {
-  //  MS_LOG(ERROR) << "Input shape tensors should b";
-  //  return RET_INPUT_TENSOR_ERROR;
-  // }
 
-  if (parameter == NULL || input == NULL || output == NULL) {
-    return NNACL_NULL_PTR;
+  // Need to dynamically allocate at runtime.
+  if (inputs_size == 1) {
+    return NNACL_INFER_INVALID;
   }
-  // how to judge ???????????
-  // if (inputs_size != 1 || outputs_size != 1 || inputs_size < 3) {
-  //  return NNACL_INPUT_TENSOR_ERROR;
-  //}
+
+  if (inputs_size < 3 || outputs_size != 1) {
+    return NNACL_INPUT_TENSOR_ERROR;
+  }
+
   SetDataTypeFormat(output, input);
   if (!parameter->infer_flag_) {
     return NNACL_INFER_INVALID;
@@ -68,7 +65,6 @@ int WhereInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **
     temp += 1;
     if (temp == input0->shape_size_) {
       SetShapeTensor(output, input);
-      // output->set_data_type(input->data_type());
       output->data_type_ = input->data_type_;
       return NNACL_OK;
     }

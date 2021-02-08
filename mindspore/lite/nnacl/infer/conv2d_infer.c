@@ -68,6 +68,9 @@ int Conv2dInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC *
     return NNACL_INFER_INVALID;
   }
   const int *in_shape = input_tensor->shape_;
+  if (input_tensor->shape_size_ == 0) {
+    return NNACL_INFER_INVALID;
+  }
   int input_h = in_shape[1];
   int input_w = in_shape[2];
   int output_w = 0, output_h = 0;
@@ -77,8 +80,8 @@ int Conv2dInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC *
   int out_shape[MAX_SHAPE_SIZE];
   size_t out_shape_size = 0;
   ShapeSet(out_shape, &out_shape_size, input_tensor->shape_, input_tensor->shape_size_);
-  out_shape[1] = output_h > 0 ? output_h : 1;
-  out_shape[2] = output_w > 0 ? output_w : 1;
+  out_shape[1] = output_h >= 0 ? output_h : 1;
+  out_shape[2] = output_w >= 0 ? output_w : 1;
   out_shape[3] = weight_tensor->shape_[0];
   SetShapeArray(out_tensor, out_shape, out_shape_size);
 

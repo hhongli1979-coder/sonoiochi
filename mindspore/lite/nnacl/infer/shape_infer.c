@@ -27,7 +27,7 @@ int ShapeInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **
   TensorC *out_tensor = outputs[0];
 
   out_tensor->data_type_ = kNumberTypeInt32;
-  out_tensor->format_ = Format_NHWC;
+  out_tensor->format_ = in_tensor->format_;
   if (!parameter->infer_flag_) {
     return NNACL_INFER_INVALID;
   }

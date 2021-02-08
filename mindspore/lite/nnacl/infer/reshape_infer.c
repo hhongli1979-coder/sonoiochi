@@ -40,29 +40,34 @@ int CalNewShape(const TensorC *in_tensor, int *out_shape, size_t out_shape_size)
   for (size_t i = 0; i < in_tensor->shape_size_; i++) {
     in_shape_size *= in_tensor->shape_[i];
   }
-  int64_t inferIndex = -1;
-  size_t out_shapeSize = 1;
+  int64_t infer_index = -1;
+  size_t out_shape_size_new = 1;
   for (size_t i = 0; i < out_shape_size; i++) {
     if (out_shape[i] == -1) {
-      if (inferIndex == -1) {
-        inferIndex = i;
+      if (infer_index == -1) {
+        infer_index = i;
       } else {
         return NNACL_ERR;
       }
     } else if (out_shape[i] < 0) {
       return NNACL_ERR;
     } else if (out_shape[i] == 0) {
-      out_shape[i] = in_tensor->shape_[i];
-      out_shapeSize *= out_shape[i];
+      if (GetElementNum(in_tensor) != 0) {
+        out_shape[i] = in_tensor->shape_[i];
+        out_shape_size_new *= out_shape[i];
+      } else {
+        out_shape_size_new = 0;
+        break;
+      }
     } else {
-      out_shapeSize *= out_shape[i];
+      out_shape_size_new *= out_shape[i];
     }
   }
-  if (inferIndex == -1 && out_shapeSize != in_shape_size) {
+  if (infer_index == -1 && out_shape_size_new != in_shape_size) {
     return NNACL_ERR;
   }
-  if (inferIndex != -1) {
-    out_shape[inferIndex] = in_shape_size / out_shapeSize;
+  if (infer_index != -1) {
+    out_shape[infer_index] = in_shape_size / out_shape_size_new;
   }
   return NNACL_OK;
 }

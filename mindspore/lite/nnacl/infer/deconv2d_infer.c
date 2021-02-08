@@ -66,6 +66,10 @@ int Deconv2dInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC
   } else {
     return NNACL_ERR;
   }
+
+  output_h += param->output_padding_h;
+  output_w += param->output_padding_w;
+
   output->shape_size_ = 4;
   output->shape_[0] = output_n;
   output->shape_[1] = output_h;

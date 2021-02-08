@@ -28,7 +28,7 @@ int TensorListReserveInferShape(const TensorC *const *inputs, size_t inputs_size
     return NNACL_ERR;
   }
   if (input0->data_ == NULL) {
-    return NNACL_NULL_PTR;
+    return NNACL_INFER_INVALID;
   }
   int *ele_shape_ptr = (int *)(input0->data_);
 
@@ -41,7 +41,7 @@ int TensorListReserveInferShape(const TensorC *const *inputs, size_t inputs_size
     return NNACL_ERR;
   }
   if (input1->data_ == NULL) {
-    return NNACL_NULL_PTR;
+    return NNACL_INFER_INVALID;
   }
   int num_elements = ((int *)(input1->data_))[0];
   TensorListC *output = (TensorListC *)(outputs[0]);

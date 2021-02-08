@@ -72,9 +72,9 @@ int TensorListGetItemInferShape(const TensorC *const *inputs, size_t inputs_size
     if (!TensorListIsFullyDefined(element_shape, element_shape_size)) {  // the pre is the same judge condition
       return NNACL_ERR;
     }
-    TensorListParameter *param = (TensorListParameter *)parameter;
-    output->data_type_ = param->element_dtype_;
+    output->data_type_ = input0->tensors_data_type_;
     SetShapeArray(output, element_shape, element_shape_size);
   }
+  output->format_ = input0->tensors_[index]->format_;
   return NNACL_OK;
 }

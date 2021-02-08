@@ -59,6 +59,9 @@ int MallocTensorListData(TensorListC *tensor_list, TypeIdC dtype, vvector *tenso
 }
 
 int TensorListMergeShape(int *element_shape, size_t element_shape_size, const int *tmp, size_t tmp_size) {
+  if (element_shape_size >= 255 || element_shape[0] == -1) {
+    ShapeSet(element_shape, &element_shape_size, tmp, tmp_size);
+  }
   if (element_shape_size != tmp_size) {
     return NNACL_ERR;
   }

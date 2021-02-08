@@ -17,21 +17,21 @@
 #include "nnacl/infer/space_to_batch_nd_infer.h"
 #include <limits.h>
 
-int SpaceToBatchNdInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
-                             OpParameter *parameter) {
-  if (outputs_size != 1 || inputs_size != 1) {
-    return NNACL_INPUT_TENSOR_ERROR;
-  }
+int SpaceSetOutputShapeFromParam(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs,
+                                 size_t outputs_size, OpParameter *parameter) {
+  // if (outputs_size != 1 || inputs_size != 1) {
+  //  return NNACL_INPUT_TENSOR_ERROR;
+  //}
 
   const TensorC *input = inputs[0];
-  if (input->format_ != Format_NHWC) {
-    return NNACL_ERR;
-  }
+  // if (input->format_ != Format_NHWC) {
+  //  return NNACL_ERR;
+  //}
 
-  SetDataTypeFormat(outputs[0], input);
-  if (!parameter->infer_flag_) {
-    return NNACL_INFER_INVALID;
-  }
+  // SetDataTypeFormat(outputs[0], input);
+  // if (!parameter->infer_flag_) {
+  //  return NNACL_INFER_INVALID;
+  //}
   if (input->shape_size_ != 4) {
     return NNACL_ERR;
   }
@@ -59,7 +59,90 @@ int SpaceToBatchNdInferShape(const TensorC *const *inputs, size_t inputs_size, T
     return NNACL_ERR;
   }
   outputs[0]->shape_[kNHWC_W] = (input->shape_[kNHWC_W] + padding_left + padding_right) / block_w;
-  outputs[0]->shape_[kNHWC_C] = input->shape_[kNHWC_C];
+  if (input->shape_size_ > 3) {
+    outputs[0]->shape_[kNHWC_C] = input->shape_[kNHWC_C];
+  }
   outputs[0]->shape_size_ = input->shape_size_;
+  return NNACL_OK;
+}
+
+int SpaceSetOutputShapeFromInput(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs,
+                                 size_t outputs_size, OpParameter *parameter) {
+  // auto input_shape = inputs[0]->shape();
+  const TensorC *input = inputs[0];
+  if (input->shape_size_ != 4) {
+    return NNACL_ERR;
+  }
+  if (GetElementNum(inputs[2]) != 4) {
+    return NNACL_ERR;
+  }
+  int *block_shape = (int *)(inputs[1]->data_);
+  int *padding = (int *)(inputs[2]->data_);
+  int padding_left = 0;
+  int padding_right = 0;
+  int block_w = 1;
+  if (GetElementNum(inputs[1]) == 2) {
+    padding_left = padding[2];
+    padding_right = padding[3];
+    block_w = block_shape[1];
+  }
+  // std::vector<int32_t> output_shape(input_shape.size());
+  int32_t output_shape[MAX_SHAPE_SIZE];
+  size_t output_shape_size = input->shape_size_;
+  if (block_shape[0] * block_w > INT_MAX / input->shape_[kNHWC_N]) {
+    // MS_LOG(ERROR) << "The value of block_shape.at(0) * block_w is too big";
+    return NNACL_ERR;
+  }
+  output_shape[kNHWC_N] = input->shape_[kNHWC_N] * block_shape[0] * block_w;
+  if (padding[0] + padding[1] > INT_MAX - input->shape_[kNHWC_H]) {
+    return NNACL_ERR;
+  }
+  output_shape[kNHWC_H] = (input->shape_[kNHWC_H] + padding[0] + padding[1]) / block_shape[0];
+  if (padding_left + padding_right > INT_MAX - input->shape_[kNHWC_W]) {
+    return NNACL_ERR;
+  }
+  output_shape[kNHWC_W] = (input->shape_[kNHWC_W] + padding_left + padding_right) / block_w;
+  if (input->shape_size_ > 3) {
+    output_shape[kNHWC_C] = input->shape_[kNHWC_C];
+  }
+  // outputs.at(0)->set_shape(output_shape);
+  SetShapeArray(outputs[0], output_shape, output_shape_size);
+  return NNACL_OK;
+}
+
+int SpaceToBatchNdInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
+                             OpParameter *parameter) {
+  if (outputs_size != 1 || (inputs_size != 1 && inputs_size != 3)) {
+    return 1;
+  }
+
+  const TensorC *input = inputs[0];
+  if (input->format_ != Format_NHWC) {
+    return NNACL_ERR;
+  }
+  outputs[0]->data_type_ = input->data_type_;
+  outputs[0]->format_ = input->format_;
+  if (!parameter->infer_flag_) {
+    return NNACL_INFER_INVALID;
+  }
+
+  if (inputs_size == 1) {
+    int ret = SpaceSetOutputShapeFromParam(inputs, inputs_size, outputs, outputs_size, parameter);
+    if (ret != NNACL_OK) {
+      return ret;
+    }
+  }
+  if (inputs_size == 3) {
+    if (inputs[0]->data_ == NULL) {
+      return NNACL_INFER_INVALID;
+    }
+    if (inputs[1]->data_ == NULL || inputs[2]->data_ == NULL) {
+      return NNACL_ERR;
+    }
+    int ret = SpaceSetOutputShapeFromInput(inputs, inputs_size, outputs, outputs_size, parameter);
+    if (ret != NNACL_OK) {
+      return ret;
+    }
+  }
   return NNACL_OK;
 }

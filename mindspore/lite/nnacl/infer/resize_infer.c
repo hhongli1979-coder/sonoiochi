@@ -16,6 +16,105 @@
 
 #include "nnacl/infer/resize_infer.h"
 
+int CalculateNewHeightAndWidth(const TensorC *const *inputs, size_t inputs_size, ResizeParameter *param) {
+  const TensorC *input = inputs[0];
+  if (inputs_size == 2) {
+    const TensorC *shape_tensor = inputs[1];
+    if (shape_tensor->data_ == NULL) {
+      return NNACL_INFER_INVALID;
+    }
+    size_t shape_size = GetElementNum(shape_tensor);
+    switch (shape_size) {
+      case 4: {
+        if (shape_tensor->data_type_ == kNumberTypeInt32) {
+          int32_t *data = (int32_t *)(shape_tensor->data_);
+          if (data == NULL) {
+            return NNACL_INFER_INVALID;
+          }
+          switch (shape_tensor->format_) {
+            case Format_NCHW:
+              // ShapePush(output_shape, &output_shape_size, data[2] * GetHeight(input));
+              param->new_height_ = data[2];
+              // ShapePush(output_shape, &output_shape_size, data[3] * GetWidth(input));
+              param->new_width_ = data[3];
+              break;
+            case Format_NHWC:
+              // ShapePush(output_shape, &output_shape_size, data[1] * GetHeight(input));
+              param->new_height_ = data[1];
+              // ShapePush(output_shape, &output_shape_size, data[2] * GetWidth(input));
+              param->new_width_ = data[2];
+              break;
+            default:
+              return NNACL_INFER_INVALID;
+          }
+        } else if (shape_tensor->data_type_ == kNumberTypeFloat32) {
+          float *data = (float *)(shape_tensor->data_);
+          if (data == NULL) {
+            return NNACL_INFER_INVALID;
+          }
+          switch (shape_tensor->format_) {
+            case Format_NCHW:
+              // ShapePush(output_shape, &output_shape_size, data[2] * GetHeight(input));
+              // ShapePush(output_shape, &output_shape_size, data[3] * GetWidth(input));
+              param->new_height_ = data[2] * GetHeight(input);
+              param->new_width_ = data[3] * GetWidth(input);
+              break;
+            case Format_NHWC:
+              // ShapePush(output_shape, &output_shape_size, data[1] * GetHeight(input));
+              param->new_height_ = data[1] * GetHeight(input);
+              // ShapePush(output_shape, &output_shape_size, data[2] * GetWidth(input));
+              param->new_width_ = data[2] * GetWidth(input);
+              break;
+            default:
+              return NNACL_INFER_INVALID;
+          }
+        }
+        break;
+      }
+      case 2: {
+        int32_t *data = (int32_t *)(shape_tensor->data_);
+        if (data == NULL) {
+          return NNACL_INFER_INVALID;
+        }
+        param->new_height_ = data[0];
+        param->new_width_ = data[1];
+        break;
+      }
+      case 1: {
+        // caffe zoom_factor
+        int scale;
+        if (shape_tensor->data_type_ == kNumberTypeInt32) {
+          int *data = (int *)(shape_tensor->data_);
+          if (data == NULL) {
+            return NNACL_INFER_INVALID;
+          }
+          scale = data[0];
+        } else {
+          return NNACL_ERR;
+        }
+        param->new_height_ = GetHeight(input) + (GetHeight(input) - 1) * (scale - 1);
+        param->new_width_ = GetWidth(input) + (GetWidth(input) - 1) * (scale - 1);
+        break;
+      }
+      default: {
+        return NNACL_ERR;
+      }
+    }
+  } else if (inputs_size == 1) {
+    // new_height_ = GetNewHeight();
+    // new_width_ = GetNewWidth();
+  } else if (inputs_size == 4) {
+    if (inputs[3]->data_ == NULL) {
+      return NNACL_INFER_INVALID;
+    }
+    param->new_height_ = ((int *)(inputs[3]->data_))[0];
+    param->new_width_ = ((int *)(inputs[3]->data_))[1];
+  } else {
+    return NNACL_ERR;
+  }
+  return NNACL_OK;
+}
+
 int ResizeInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                      OpParameter *parameter) {
   int check_ret = CheckAugmentNull(inputs, inputs_size, outputs, outputs_size, parameter);
@@ -37,71 +136,16 @@ int ResizeInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC *
   int output_shape[MAX_SHAPE_SIZE];
   size_t output_shape_size = 0;
   ShapePush(output_shape, &output_shape_size, GetBatch(input));
-  if (inputs_size == 2) {
-    const TensorC *shape_tensor = inputs[1];
-    if (shape_tensor->data_ == NULL) {
-      return NNACL_INFER_INVALID;
-    }
-    size_t shape_size = GetElementNum(shape_tensor);
-    switch (shape_size) {
-      case 4: {
-        if (shape_tensor->data_type_ == kNumberTypeInt32) {
-          int32_t *data = (int32_t *)(shape_tensor->data_);
-          if (data == NULL) {
-            return NNACL_INFER_INVALID;
-          }
-          switch (shape_tensor->format_) {
-            case Format_NCHW:
-              ShapePush(output_shape, &output_shape_size, data[2] * GetHeight(input));
-              ShapePush(output_shape, &output_shape_size, data[3] * GetWidth(input));
-              break;
-            case Format_NHWC:
-              ShapePush(output_shape, &output_shape_size, data[1] * GetHeight(input));
-              ShapePush(output_shape, &output_shape_size, data[2] * GetWidth(input));
-              break;
-            default:
-              return NNACL_INFER_INVALID;
-          }
-        } else if (shape_tensor->data_type_ == kNumberTypeFloat32) {
-          float *data = (float *)(shape_tensor->data_);
-          if (data == NULL) {
-            return NNACL_INFER_INVALID;
-          }
-          switch (shape_tensor->format_) {
-            case Format_NCHW:
-              ShapePush(output_shape, &output_shape_size, data[2] * GetHeight(input));
-              ShapePush(output_shape, &output_shape_size, data[3] * GetWidth(input));
-              break;
-            case Format_NHWC:
-              ShapePush(output_shape, &output_shape_size, data[1] * GetHeight(input));
-              ShapePush(output_shape, &output_shape_size, data[2] * GetWidth(input));
-              break;
-            default:
-              return NNACL_INFER_INVALID;
-          }
-        }
-        break;
-      }
-      default: {
-        int32_t *data = (int32_t *)(shape_tensor->data_);
-        if (data == NULL) {
-          return NNACL_INFER_INVALID;
-        }
-        for (size_t i = 0; i < shape_size; i++) {
-          ShapePush(output_shape, &output_shape_size, data[i]);
-        }
-        break;
-      }
-    }
-  } else if (inputs_size == 1) {
-    int new_height = param->new_height_;
-    int new_width = param->new_width_;
-    ShapePush(output_shape, &output_shape_size, new_height);
-    ShapePush(output_shape, &output_shape_size, new_width);
-  } else {
-    return NNACL_ERR;
+  int ret = CalculateNewHeightAndWidth(inputs, inputs_size, param);
+  if (ret == NNACL_OK) {
+    // output_shape.push_back(new_height_);
+    ShapePush(output_shape, &output_shape_size, param->new_height_);
+    //          output_shape.push_back(new_width_);
+    ShapePush(output_shape, &output_shape_size, param->new_width_);
+    // output_shape.push_back(input->Channel());
+    ShapePush(output_shape, &output_shape_size, GetChannel(input));
+    // output->set_shape(output_shape);
+    SetShapeArray(output, output_shape, output_shape_size);
   }
-  ShapePush(output_shape, &output_shape_size, GetChannel(input));
-  SetShapeArray(output, output_shape, output_shape_size);
-  return NNACL_OK;
+  return ret;
 }
