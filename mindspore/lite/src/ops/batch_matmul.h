@@ -32,15 +32,14 @@ class BatchMatMul : public PrimitiveC {
   MS_DECLARE_PARENT(BatchMatMul, PrimitiveC);
   explicit BatchMatMul(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
   int UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) override;
-  void SetAdjX(bool adj_x);
-  void SetAdjY(bool adj_y);
+  void SetTransposeA(bool transpose_a);
+  void SetTransposeB(bool transpose_b);
 #else
   int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
 #endif
-  bool GetAdjX() const;
-  bool GetAdjY() const;
+  bool GetTransposeA() const;
+  bool GetTransposeB() const;
 };
 }  // namespace lite
 }  // namespace mindspore
-
 #endif  // LITE_MINDSPORE_LITE_C_OPS_BATCH_MATMUL_H_

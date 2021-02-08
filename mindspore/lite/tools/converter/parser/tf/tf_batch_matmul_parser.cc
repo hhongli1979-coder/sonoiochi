@@ -22,29 +22,35 @@
 
 namespace mindspore {
 namespace lite {
-STATUS TFBatchMatmulParser::Parse(const tensorflow::NodeDef &tf_op,
+STATUS TFBatchMatMulParser::Parse(const tensorflow::NodeDef &tf_op,
                                   const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
                                   PrimitiveC **primitiveC, std::vector<std::string> *inputs, int *output_size) {
+  MS_LOG(DEBUG) << "TF BatchMatMulParser";
   if (primitiveC == nullptr || output_size == nullptr) {
     MS_LOG(ERROR) << "primitiveC is nullptr";
     return RET_NULL_PTR;
   }
-
   auto primitive = std::make_unique<schema::PrimitiveT>();
   if (primitive == nullptr) {
-    MS_LOG(ERROR) << "primitive is nullptr";
+    MS_LOG(ERROR) << "New PrimitiveT failed";
     return RET_NULL_PTR;
   }
   auto attr = std::make_unique<schema::BatchMatMulT>();
   if (attr == nullptr) {
-    MS_LOG(ERROR) << "new op failed";
+    MS_LOG(ERROR) << "new attr failed";
     return RET_NULL_PTR;
   }
   tensorflow::AttrValue attr_value;
-  TensorFlowUtils::FindAttrValue(tf_op, "adj_x", &attr_value);
-  attr->adj_x = attr_value.b();
-  attr->adj_y = attr_value.b();
-
+  if (!TensorFlowUtils::FindAttrValue(tf_op, "adj_x", &attr_value)) {
+    MS_LOG(ERROR) << "The begin_mask attr should be specified";
+    return RET_ERROR;
+  }
+  attr->transpose_a = attr_value.b();
+  if (!TensorFlowUtils::FindAttrValue(tf_op, "adj_y", &attr_value)) {
+    MS_LOG(ERROR) << "The begin_mask attr should be specified";
+    return RET_ERROR;
+  }
+  attr->transpose_b = attr_value.b();
   primitive->value.type = schema::PrimitiveType_BatchMatMul;
   primitive->value.value = attr.release();
   *primitiveC = PrimitiveC::Create(primitive.release());
@@ -52,13 +58,15 @@ STATUS TFBatchMatmulParser::Parse(const tensorflow::NodeDef &tf_op,
     MS_LOG(ERROR) << "primitiveC is nullptr";
     return RET_ERROR;
   }
-
   *output_size = 1;
-  for (int i = 0; i < tf_op.input_size(); i++) {
-    inputs->emplace_back(tf_op.input(i));
+  for (int i = 0; i < tf_op.input_size(); ++i) {
+    auto status = AddOpInput(tf_op, i, inputs);
+    if (status != RET_OK) {
+      return status;
+    }
   }
   return RET_OK;
 }
-TFNodeRegistrar g_tfBatchMatMulParser("BatchMatMul", new TFBatchMatmulParser());
+TFNodeRegistrar g_tfBatchMatMulParser("BatchMatMul", new TFBatchMatMulParser());
 }  // namespace lite
 }  // namespace mindspore
