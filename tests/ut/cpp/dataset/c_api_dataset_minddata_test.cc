@@ -38,7 +38,7 @@ TEST_F(MindDataTestPipeline, TestMindDataSuccess1) {
   EXPECT_NE(iter, nullptr);
 
   // Iterate the dataset and get each row
-  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  std::unordered_map<std::string, mindspore::MSTensor> row;
   iter->GetNextRow(&row);
 
   uint64_t i = 0;
@@ -87,7 +87,7 @@ TEST_F(MindDataTestPipeline, TestMindDataSuccess2) {
   EXPECT_NE(iter, nullptr);
 
   // Iterate the dataset and get each row
-  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  std::unordered_map<std::string, mindspore::MSTensor> row;
   iter->GetNextRow(&row);
 
   uint64_t i = 0;
@@ -122,7 +122,7 @@ TEST_F(MindDataTestPipeline, TestMindDataSuccess3) {
   EXPECT_NE(iter, nullptr);
 
   // Iterate the dataset and get each row
-  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  std::unordered_map<std::string, mindspore::MSTensor> row;
   iter->GetNextRow(&row);
 
   uint64_t i = 0;
@@ -156,7 +156,7 @@ TEST_F(MindDataTestPipeline, TestMindDataSuccess4) {
   EXPECT_NE(iter, nullptr);
 
   // Iterate the dataset and get each row
-  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  std::unordered_map<std::string, mindspore::MSTensor> row;
   iter->GetNextRow(&row);
 
   uint64_t i = 0;
@@ -191,7 +191,7 @@ TEST_F(MindDataTestPipeline, TestMindDataSuccess5) {
   EXPECT_NE(iter, nullptr);
 
   // Iterate the dataset and get each row
-  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  std::unordered_map<std::string, mindspore::MSTensor> row;
   iter->GetNextRow(&row);
 
   uint64_t i = 0;
@@ -199,7 +199,7 @@ TEST_F(MindDataTestPipeline, TestMindDataSuccess5) {
     i++;
     auto label = row["label"];
 
-    std::shared_ptr<Tensor> expected_item;
+    mindspore::MSTensor expected_item;
     Tensor::CreateScalar((int64_t)0, &expected_item);
     EXPECT_EQ(*expected_item, *label);
 
@@ -255,7 +255,7 @@ TEST_F(MindDataTestPipeline, TestMindDataSuccess6) {
     EXPECT_NE(iter, nullptr);
 
     // Iterate the dataset and get each row
-    std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+    std::unordered_map<std::string, mindspore::MSTensor> row;
     iter->GetNextRow(&row);
 
     uint64_t j = 0;
@@ -296,7 +296,7 @@ TEST_F(MindDataTestPipeline, TestMindDataSuccess7) {
   EXPECT_NE(iter, nullptr);
 
   // Iterate the dataset and get each row
-  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  std::unordered_map<std::string, mindspore::MSTensor> row;
   iter->GetNextRow(&row);
 
   uint64_t i = 0;
@@ -307,7 +307,7 @@ TEST_F(MindDataTestPipeline, TestMindDataSuccess7) {
     MS_LOG(INFO) << "Tensor file name: " << *image;
     MS_LOG(INFO) << "Tensor label: " << *label;
 
-    std::shared_ptr<Tensor> expected_item;
+    mindspore::MSTensor expected_item;
     Tensor::CreateScalar((int64_t)999, &expected_item);
     EXPECT_EQ(*expected_item, *label);
 
@@ -364,7 +364,7 @@ TEST_F(MindDataTestPipeline, TestMindDataSuccess8) {
   EXPECT_NE(iter, nullptr);
 
   // Iterate the dataset and get each row
-  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  std::unordered_map<std::string, mindspore::MSTensor> row;
   iter->GetNextRow(&row);
 
   uint64_t i = 0;
@@ -375,7 +375,7 @@ TEST_F(MindDataTestPipeline, TestMindDataSuccess8) {
     MS_LOG(INFO) << "Tensor file name: " << *image;
     MS_LOG(INFO) << "Tensor label: " << *label;
 
-    std::shared_ptr<Tensor> expected_item;
+    mindspore::MSTensor expected_item;
     Tensor::CreateScalar((int64_t)999, &expected_item);
     EXPECT_EQ(*expected_item, *label);
 
@@ -435,7 +435,7 @@ TEST_F(MindDataTestPipeline, TestMindDataSuccess9) {
   EXPECT_NE(iter, nullptr);
 
   // Iterate the dataset and get each row
-  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  std::unordered_map<std::string, mindspore::MSTensor> row;
   iter->GetNextRow(&row);
 
   uint64_t i = 0;
@@ -444,7 +444,7 @@ TEST_F(MindDataTestPipeline, TestMindDataSuccess9) {
     auto label = row["label"];
     MS_LOG(INFO) << "Tensor label: " << *label;
 
-    std::shared_ptr<Tensor> expected_item;
+    mindspore::MSTensor expected_item;
     Tensor::CreateScalar((int64_t)999, &expected_item);
     EXPECT_EQ(*expected_item, *label);
 

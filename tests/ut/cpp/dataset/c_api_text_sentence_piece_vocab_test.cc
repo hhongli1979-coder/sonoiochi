@@ -67,7 +67,7 @@ TEST_F(MindDataTestPipeline, TestSentencePieceVocabSuccess1) {
   EXPECT_NE(iter, nullptr);
 
   // Iterate the dataset and get each row
-  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  std::unordered_map<std::string, mindspore::MSTensor> row;
   iter->GetNextRow(&row);
 
   // Expected result after tokenization
@@ -76,7 +76,7 @@ TEST_F(MindDataTestPipeline, TestSentencePieceVocabSuccess1) {
   while (row.size() != 0) {
     auto txt = row["text"];
     MS_LOG(INFO) << *txt;
-    std::shared_ptr<Tensor> expected_tensor;
+    mindspore::MSTensor expected_tensor;
     Tensor::CreateFromVector(expected, &expected_tensor);
     EXPECT_EQ(*txt, *expected_tensor);
     iter->GetNextRow(&row);
@@ -122,7 +122,7 @@ TEST_F(MindDataTestPipeline, TestSentencePieceVocabSuccess2) {
   EXPECT_NE(iter, nullptr);
 
   // Iterate the dataset and get each row
-  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  std::unordered_map<std::string, mindspore::MSTensor> row;
   iter->GetNextRow(&row);
 
   // Expected result after tokenization
@@ -131,7 +131,7 @@ TEST_F(MindDataTestPipeline, TestSentencePieceVocabSuccess2) {
   while (row.size() != 0) {
     auto txt = row["text"];
     MS_LOG(INFO) << *txt;
-    std::shared_ptr<Tensor> expected_tensor;
+    mindspore::MSTensor expected_tensor;
     Tensor::CreateFromVector(expected, &expected_tensor);
     EXPECT_EQ(*txt, *expected_tensor);
     iter->GetNextRow(&row);
@@ -215,6 +215,6 @@ TEST_F(MindDataTestPipeline, TestSentencePieceTokenizerFail2) {
   EXPECT_NE(iter, nullptr);
 
   // Iterate the dataset and get each row
-  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  std::unordered_map<std::string, mindspore::MSTensor> row;
   EXPECT_EQ(iter->GetNextRow(&row), false);
 }
