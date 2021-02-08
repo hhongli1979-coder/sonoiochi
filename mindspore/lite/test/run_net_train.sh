@@ -387,16 +387,19 @@ Run_x86_PID=$!
 sleep 1
 
 
+# Run on arm64
+echo "start Run arm64 ..."
+Run_arm arm64 
+Run_arm64_status=$?
+sleep 1
+
+
+
 # wait ${Run_x86_PID}
 cat ${run_benchmark_train_result_file}
 wait ${Run_x86_PID}
 Run_x86_status=$?
 
-# Run on arm64
-echo "start Run arm64 ..."
-Run_arm arm64 
-Run_arm64_status=$?
-sleep 3
 
 # Run on arm32
 echo "start Run arm32 ..."
