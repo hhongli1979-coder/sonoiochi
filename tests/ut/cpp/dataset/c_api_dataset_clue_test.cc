@@ -44,7 +44,7 @@ TEST_F(MindDataTestPipeline, TestCLUEDatasetAFQMC) {
   EXPECT_NE(iter, nullptr);
 
   // Iterate the dataset and get each row
-  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  std::unordered_map<std::string, mindspore::MSTensor> row;
   iter->GetNextRow(&row);
 
   EXPECT_NE(row.find("sentence1"), row.end());
@@ -128,7 +128,7 @@ TEST_F(MindDataTestPipeline, TestCLUEDatasetBasic) {
   EXPECT_NE(iter, nullptr);
 
   // Iterate the dataset and get each row
-  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  std::unordered_map<std::string, mindspore::MSTensor> row;
   iter->GetNextRow(&row);
 
   EXPECT_NE(row.find("sentence1"), row.end());
@@ -184,7 +184,7 @@ TEST_F(MindDataTestPipeline, TestCLUEDatasetBasicWithPipeline) {
   EXPECT_NE(iter, nullptr);
 
   // Iterate the dataset and get each row
-  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  std::unordered_map<std::string, mindspore::MSTensor> row;
   iter->GetNextRow(&row);
 
   EXPECT_NE(row.find("sentence1"), row.end());
@@ -234,7 +234,7 @@ TEST_F(MindDataTestPipeline, TestCLUEDatasetCMNLI) {
   EXPECT_NE(iter, nullptr);
 
   // Iterate the dataset and get each row
-  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  std::unordered_map<std::string, mindspore::MSTensor> row;
   iter->GetNextRow(&row);
 
   EXPECT_NE(row.find("sentence1"), row.end());
@@ -275,7 +275,7 @@ TEST_F(MindDataTestPipeline, TestCLUEDatasetCSL) {
   EXPECT_NE(iter, nullptr);
 
   // Iterate the dataset and get each row
-  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  std::unordered_map<std::string, mindspore::MSTensor> row;
   iter->GetNextRow(&row);
 
   EXPECT_NE(row.find("abst"), row.end());
@@ -316,7 +316,7 @@ TEST_F(MindDataTestPipeline, TestCLUEDatasetDistribution) {
   EXPECT_NE(iter, nullptr);
 
   // Iterate the dataset and get each row
-  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  std::unordered_map<std::string, mindspore::MSTensor> row;
   iter->GetNextRow(&row);
 
   EXPECT_NE(row.find("sentence1"), row.end());
@@ -416,7 +416,7 @@ TEST_F(MindDataTestPipeline, TestCLUEDatasetIFLYTEK) {
   EXPECT_NE(iter, nullptr);
 
   // Iterate the dataset and get each row
-  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  std::unordered_map<std::string, mindspore::MSTensor> row;
   iter->GetNextRow(&row);
 
   EXPECT_NE(row.find("sentence"), row.end());
@@ -471,7 +471,7 @@ TEST_F(MindDataTestPipeline, TestCLUEDatasetShuffleFilesA) {
   EXPECT_NE(iter, nullptr);
 
   // Iterate the dataset and get each row
-  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  std::unordered_map<std::string, mindspore::MSTensor> row;
   iter->GetNextRow(&row);
 
   EXPECT_NE(row.find("sentence1"), row.end());
@@ -536,7 +536,7 @@ TEST_F(MindDataTestPipeline, TestCLUEDatasetShuffleFilesB) {
   EXPECT_NE(iter, nullptr);
 
   // Iterate the dataset and get each row
-  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  std::unordered_map<std::string, mindspore::MSTensor> row;
   iter->GetNextRow(&row);
 
   EXPECT_NE(row.find("sentence1"), row.end());
@@ -594,7 +594,7 @@ TEST_F(MindDataTestPipeline, TestCLUEDatasetShuffleGlobal) {
   EXPECT_NE(iter, nullptr);
 
   // Iterate the dataset and get each row
-  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  std::unordered_map<std::string, mindspore::MSTensor> row;
   iter->GetNextRow(&row);
 
   EXPECT_NE(row.find("sentence1"), row.end());
@@ -640,7 +640,7 @@ TEST_F(MindDataTestPipeline, TestCLUEDatasetTNEWS) {
   EXPECT_NE(iter, nullptr);
 
   // Iterate the dataset and get each row
-  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  std::unordered_map<std::string, mindspore::MSTensor> row;
   iter->GetNextRow(&row);
 
   EXPECT_NE(row.find("sentence"), row.end());
@@ -681,7 +681,7 @@ TEST_F(MindDataTestPipeline, TestCLUEDatasetWSC) {
   EXPECT_NE(iter, nullptr);
 
   // Iterate the dataset and get each row
-  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  std::unordered_map<std::string, mindspore::MSTensor> row;
   iter->GetNextRow(&row);
 
   EXPECT_NE(row.find("text"), row.end());

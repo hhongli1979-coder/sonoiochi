@@ -48,7 +48,7 @@ TEST_F(MindDataTestPipeline, TestRandomDatasetBasic1) {
   EXPECT_NE(iter, nullptr);
 
   // Iterate the dataset and get each row
-  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  std::unordered_map<std::string, mindspore::MSTensor> row;
   iter->GetNextRow(&row);
 
   // Check if RandomDataOp read correct columns
@@ -106,7 +106,7 @@ TEST_F(MindDataTestPipeline, TestRandomDatasetBasicWithPipeline) {
   EXPECT_NE(iter, nullptr);
 
   // Iterate the dataset and get each row
-  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  std::unordered_map<std::string, mindspore::MSTensor> row;
   iter->GetNextRow(&row);
 
   // Check if RandomDataOp read correct columns
@@ -162,7 +162,7 @@ TEST_F(MindDataTestPipeline, TestRandomDatasetBasic2) {
   EXPECT_NE(iter, nullptr);
 
   // Iterate the dataset and get each row
-  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  std::unordered_map<std::string, mindspore::MSTensor> row;
   iter->GetNextRow(&row);
 
   // Check if RandomDataOp read correct columns
@@ -202,7 +202,7 @@ TEST_F(MindDataTestPipeline, TestRandomDatasetBasic3) {
   EXPECT_NE(iter, nullptr);
 
   // Iterate the dataset and get each row
-  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  std::unordered_map<std::string, mindspore::MSTensor> row;
   iter->GetNextRow(&row);
 
   // Check if RandomDataOp read correct columns
@@ -279,7 +279,7 @@ TEST_F(MindDataTestPipeline, TestRandomDatasetBasic4) {
   EXPECT_NE(iter, nullptr);
 
   // Iterate the dataset and get each row
-  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  std::unordered_map<std::string, mindspore::MSTensor> row;
   iter->GetNextRow(&row);
 
   // Check if RandomDataOp read correct columns
@@ -356,7 +356,7 @@ TEST_F(MindDataTestPipeline, TestRandomDatasetBasic5) {
   EXPECT_NE(iter, nullptr);
 
   // Iterate the dataset and get each row
-  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  std::unordered_map<std::string, mindspore::MSTensor> row;
   iter->GetNextRow(&row);
 
   // Check if RandomDataOp read correct columns
@@ -411,7 +411,7 @@ TEST_F(MindDataTestPipeline, TestRandomDatasetBasic6) {
   EXPECT_NE(iter, nullptr);
 
   // Iterate the dataset and get each row
-  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  std::unordered_map<std::string, mindspore::MSTensor> row;
   iter->GetNextRow(&row);
 
   // Check if RandomDataOp read correct columns
@@ -445,7 +445,7 @@ TEST_F(MindDataTestPipeline, TestRandomDatasetBasic7) {
   EXPECT_NE(iter, nullptr);
 
   // Iterate the dataset and get each row
-  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  std::unordered_map<std::string, mindspore::MSTensor> row;
   iter->GetNextRow(&row);
 
   // Check if RandomDataOp read correct columns

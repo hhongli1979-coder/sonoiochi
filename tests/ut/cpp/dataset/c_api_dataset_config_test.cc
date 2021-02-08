@@ -128,7 +128,7 @@ TEST_F(MindDataTestPipeline, TestShuffleWithSeed) {
   EXPECT_NE(iter, nullptr);
 
   // Iterate the dataset and get each row
-  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  std::unordered_map<std::string, mindspore::MSTensor> row;
   iter->GetNextRow(&row);
   EXPECT_NE(row.find("text"), row.end());
 
@@ -189,7 +189,7 @@ TEST_F(MindDataTestPipeline, TestCallShuffleTwice) {
   EXPECT_NE(iter, nullptr);
 
   // Iterate the dataset and get each row
-  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  std::unordered_map<std::string, mindspore::MSTensor> row;
   iter->GetNextRow(&row);
   EXPECT_NE(row.find("text"), row.end());
 

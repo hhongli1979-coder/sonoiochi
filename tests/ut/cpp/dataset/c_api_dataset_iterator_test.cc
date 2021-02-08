@@ -41,7 +41,7 @@ TEST_F(MindDataTestPipeline, TestIteratorEmptyColumn) {
   EXPECT_NE(iter, nullptr);
 
   // Iterate the dataset and get each row
-  std::vector<std::shared_ptr<Tensor>> row;
+  std::vector<mindspore::MSTensor> row;
   iter->GetNextRow(&row);
   TensorShape expect0({32, 32, 3});
   TensorShape expect1({});
@@ -80,7 +80,7 @@ TEST_F(MindDataTestPipeline, TestIteratorOneColumn) {
   EXPECT_NE(iter, nullptr);
 
   // Iterate the dataset and get each row
-  std::vector<std::shared_ptr<Tensor>> row;
+  std::vector<mindspore::MSTensor> row;
   iter->GetNextRow(&row);
   TensorShape expect({2, 28, 28, 1});
 
@@ -118,7 +118,7 @@ TEST_F(MindDataTestPipeline, TestIteratorReOrder) {
   EXPECT_NE(iter, nullptr);
 
   // Iterate the dataset and get each row
-  std::vector<std::shared_ptr<Tensor>> row;
+  std::vector<mindspore::MSTensor> row;
   iter->GetNextRow(&row);
   TensorShape expect0({32, 32, 3});
   TensorShape expect1({});
@@ -159,7 +159,7 @@ TEST_F(MindDataTestPipeline, TestIteratorTwoColumns) {
   EXPECT_NE(iter, nullptr);
 
   // Iterate the dataset and get each row
-  std::vector<std::shared_ptr<Tensor>> row;
+  std::vector<mindspore::MSTensor> row;
   iter->GetNextRow(&row);
   std::vector<TensorShape> expect = {TensorShape({173673}), TensorShape({1, 4}),   TensorShape({173673}),
                                      TensorShape({1, 4}),   TensorShape({147025}), TensorShape({1, 4}),
@@ -207,7 +207,7 @@ TEST_F(MindDataTestPipeline, TestIteratorNumEpoch) {
 
   std::shared_ptr<Iterator> iter = ds->CreateIterator({}, num_epochs);
   ASSERT_NE(iter, nullptr);  // should terminate test case if iterator is null
-  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  std::unordered_map<std::string, mindspore::MSTensor> row;
 
   int32_t inner_row_cnt = 0;
   int32_t total_row_cnt = 0;

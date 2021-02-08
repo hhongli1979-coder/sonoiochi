@@ -44,7 +44,7 @@ TEST_F(MindDataTestPipeline, TestVOCClassIndex) {
   EXPECT_NE(iter, nullptr);
 
   // Iterate the dataset and get each row
-  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  std::unordered_map<std::string, mindspore::MSTensor> row;
   iter->GetNextRow(&row);
 
   // Check if VOCOp read correct labels
@@ -129,7 +129,7 @@ TEST_F(MindDataTestPipeline, TestVOCDetection) {
   EXPECT_NE(iter, nullptr);
 
   // Iterate the dataset and get each row
-  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  std::unordered_map<std::string, mindspore::MSTensor> row;
   iter->GetNextRow(&row);
 
   // Check if VOCOp read correct images/labels
@@ -202,7 +202,7 @@ TEST_F(MindDataTestPipeline, TestVOCSegmentation) {
   EXPECT_NE(iter, nullptr);
 
   // Iterate the dataset and get each row
-  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  std::unordered_map<std::string, mindspore::MSTensor> row;
   iter->GetNextRow(&row);
 
   // Check if VOCOp read correct images/targets

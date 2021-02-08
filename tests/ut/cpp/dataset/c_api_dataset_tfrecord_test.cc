@@ -62,7 +62,7 @@ TEST_F(MindDataTestPipeline, TestTFRecordDatasetBasic) {
   EXPECT_NE(iter, nullptr);
 
   // Iterate the dataset and get each row
-  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  std::unordered_map<std::string, mindspore::MSTensor> row;
   iter->GetNextRow(&row);
 
   // Check column
@@ -142,9 +142,9 @@ TEST_F(MindDataTestPipeline, TestTFRecordDatasetShuffle) {
   EXPECT_NE(iter2, nullptr);
 
   // Iterate the dataset and get each row
-  std::unordered_map<std::string, std::shared_ptr<Tensor>> row1;
+  std::unordered_map<std::string, mindspore::MSTensor> row1;
   iter1->GetNextRow(&row1);
-  std::unordered_map<std::string, std::shared_ptr<Tensor>> row2;
+  std::unordered_map<std::string, mindspore::MSTensor> row2;
   iter2->GetNextRow(&row2);
 
   uint64_t i = 0;
@@ -188,7 +188,7 @@ TEST_F(MindDataTestPipeline, TestTFRecordDatasetShuffle2) {
   EXPECT_NE(iter, nullptr);
 
   // Iterate the dataset and get each row
-  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  std::unordered_map<std::string, mindspore::MSTensor> row;
   iter->GetNextRow(&row);
 
   std::vector<int> expect = {9, 3, 4, 7, 2, 1, 6, 8, 10, 5};
@@ -227,7 +227,7 @@ TEST_F(MindDataTestPipeline, TestTFRecordDatasetSchemaPath) {
   EXPECT_NE(iter, nullptr);
 
   // Iterate the dataset and get each row
-  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  std::unordered_map<std::string, mindspore::MSTensor> row;
   iter->GetNextRow(&row);
 
   // Check column
@@ -271,7 +271,7 @@ TEST_F(MindDataTestPipeline, TestTFRecordDatasetSchemaObj) {
   EXPECT_NE(iter, nullptr);
 
   // Iterate the dataset and get each row
-  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  std::unordered_map<std::string, mindspore::MSTensor> row;
   iter->GetNextRow(&row);
 
   // Check column
@@ -322,7 +322,7 @@ TEST_F(MindDataTestPipeline, TestTFRecordDatasetNoSchema) {
   EXPECT_NE(iter, nullptr);
 
   // Iterate the dataset and get each row
-  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  std::unordered_map<std::string, mindspore::MSTensor> row;
   iter->GetNextRow(&row);
 
   // Check column
@@ -362,7 +362,7 @@ TEST_F(MindDataTestPipeline, TestTFRecordDatasetColName) {
   EXPECT_NE(iter, nullptr);
 
   // Iterate the dataset and get each row
-  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  std::unordered_map<std::string, mindspore::MSTensor> row;
   iter->GetNextRow(&row);
 
   // Check column
@@ -402,9 +402,9 @@ TEST_F(MindDataTestPipeline, TestTFRecordDatasetShard) {
   EXPECT_NE(iter2, nullptr);
 
   // Iterate the dataset and get each row
-  std::unordered_map<std::string, std::shared_ptr<Tensor>> row1;
+  std::unordered_map<std::string, mindspore::MSTensor> row1;
   iter1->GetNextRow(&row1);
-  std::unordered_map<std::string, std::shared_ptr<Tensor>> row2;
+  std::unordered_map<std::string, mindspore::MSTensor> row2;
   iter2->GetNextRow(&row2);
 
   uint64_t i = 0;

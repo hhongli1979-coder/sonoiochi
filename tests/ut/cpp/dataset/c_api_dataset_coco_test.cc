@@ -40,7 +40,7 @@ TEST_F(MindDataTestPipeline, TestCocoDefault) {
   EXPECT_NE(iter, nullptr);
 
   // Iterate the dataset and get each row
-  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  std::unordered_map<std::string, mindspore::MSTensor> row;
   iter->GetNextRow(&row);
 
   uint64_t i = 0;
@@ -97,7 +97,7 @@ TEST_F(MindDataTestPipeline, TestCocoDefaultWithPipeline) {
   EXPECT_NE(iter, nullptr);
 
   // Iterate the dataset and get each row
-  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  std::unordered_map<std::string, mindspore::MSTensor> row;
   iter->GetNextRow(&row);
 
   uint64_t i = 0;
@@ -147,7 +147,7 @@ TEST_F(MindDataTestPipeline, TestCocoDetection) {
   EXPECT_NE(iter, nullptr);
 
   // Iterate the dataset and get each row
-  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  std::unordered_map<std::string, mindspore::MSTensor> row;
   iter->GetNextRow(&row);
 
   std::string expect_file[] = {"000000391895", "000000318219", "000000554625",
@@ -164,14 +164,14 @@ TEST_F(MindDataTestPipeline, TestCocoDetection) {
     auto image = row["image"];
     auto bbox = row["bbox"];
     auto category_id = row["category_id"];
-    std::shared_ptr<Tensor> expect_image;
+    mindspore::MSTensor expect_image;
     Tensor::CreateFromFile(folder_path + "/" + expect_file[i] + ".jpg", &expect_image);
     EXPECT_EQ(*image, *expect_image);
-    std::shared_ptr<Tensor> expect_bbox;
+    mindspore::MSTensor expect_bbox;
     dsize_t bbox_num = static_cast<dsize_t>(expect_bbox_vector[i].size() / 4);
     Tensor::CreateFromVector(expect_bbox_vector[i], TensorShape({bbox_num, 4}), &expect_bbox);
     EXPECT_EQ(*bbox, *expect_bbox);
-    std::shared_ptr<Tensor> expect_categoryid;
+    mindspore::MSTensor expect_categoryid;
     Tensor::CreateFromVector(expect_catagoryid_list[i], TensorShape({bbox_num, 1}), &expect_categoryid);
     EXPECT_EQ(*category_id, *expect_categoryid);
     iter->GetNextRow(&row);
@@ -229,7 +229,7 @@ TEST_F(MindDataTestPipeline, TestCocoKeypoint) {
   EXPECT_NE(iter, nullptr);
 
   // Iterate the dataset and get each row
-  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  std::unordered_map<std::string, mindspore::MSTensor> row;
   iter->GetNextRow(&row);
 
   std::string expect_file[] = {"000000391895", "000000318219"};
@@ -247,14 +247,14 @@ TEST_F(MindDataTestPipeline, TestCocoKeypoint) {
     auto image = row["image"];
     auto keypoints = row["keypoints"];
     auto num_keypoints = row["num_keypoints"];
-    std::shared_ptr<Tensor> expect_image;
+    mindspore::MSTensor expect_image;
     Tensor::CreateFromFile(folder_path + "/" + expect_file[i] + ".jpg", &expect_image);
     EXPECT_EQ(*image, *expect_image);
-    std::shared_ptr<Tensor> expect_keypoints;
+    mindspore::MSTensor expect_keypoints;
     dsize_t keypoints_size = expect_size[i][0];
     Tensor::CreateFromVector(expect_keypoint_vector[i], TensorShape(expect_size[i]), &expect_keypoints);
     EXPECT_EQ(*keypoints, *expect_keypoints);
-    std::shared_ptr<Tensor> expect_num_keypoints;
+    mindspore::MSTensor expect_num_keypoints;
     Tensor::CreateFromVector(expect_num_keypoints_list[i], TensorShape({keypoints_size, 1}), &expect_num_keypoints);
     EXPECT_EQ(*num_keypoints, *expect_num_keypoints);
     iter->GetNextRow(&row);
@@ -282,7 +282,7 @@ TEST_F(MindDataTestPipeline, TestCocoPanoptic) {
   EXPECT_NE(iter, nullptr);
 
   // Iterate the dataset and get each row
-  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  std::unordered_map<std::string, mindspore::MSTensor> row;
   iter->GetNextRow(&row);
 
   std::string expect_file[] = {"000000391895", "000000574769"};
@@ -299,20 +299,20 @@ TEST_F(MindDataTestPipeline, TestCocoPanoptic) {
     auto category_id = row["category_id"];
     auto iscrowd = row["iscrowd"];
     auto area = row["area"];
-    std::shared_ptr<Tensor> expect_image;
+    mindspore::MSTensor expect_image;
     Tensor::CreateFromFile(folder_path + "/" + expect_file[i] + ".jpg", &expect_image);
     EXPECT_EQ(*image, *expect_image);
-    std::shared_ptr<Tensor> expect_bbox;
+    mindspore::MSTensor expect_bbox;
     dsize_t bbox_size = expect_size[i][0];
     Tensor::CreateFromVector(expect_bbox_vector[i], TensorShape(expect_size[i]), &expect_bbox);
     EXPECT_EQ(*bbox, *expect_bbox);
-    std::shared_ptr<Tensor> expect_categoryid;
+    mindspore::MSTensor expect_categoryid;
     Tensor::CreateFromVector(expect_categoryid_vector[i], TensorShape({bbox_size, 1}), &expect_categoryid);
     EXPECT_EQ(*category_id, *expect_categoryid);
-    std::shared_ptr<Tensor> expect_iscrowd;
+    mindspore::MSTensor expect_iscrowd;
     Tensor::CreateFromVector(expect_iscrowd_vector[i], TensorShape({bbox_size, 1}), &expect_iscrowd);
     EXPECT_EQ(*iscrowd, *expect_iscrowd);
-    std::shared_ptr<Tensor> expect_area;
+    mindspore::MSTensor expect_area;
     Tensor::CreateFromVector(expect_area_vector[i], TensorShape({bbox_size, 1}), &expect_area);
     EXPECT_EQ(*area, *expect_area);
     iter->GetNextRow(&row);
@@ -362,7 +362,7 @@ TEST_F(MindDataTestPipeline, TestCocoStuff) {
   EXPECT_NE(iter, nullptr);
 
   // Iterate the dataset and get each row
-  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  std::unordered_map<std::string, mindspore::MSTensor> row;
   iter->GetNextRow(&row);
 
   std::string expect_file[] = {"000000391895", "000000318219", "000000554625",
@@ -382,10 +382,10 @@ TEST_F(MindDataTestPipeline, TestCocoStuff) {
     auto image = row["image"];
     auto segmentation = row["segmentation"];
     auto iscrowd = row["iscrowd"];
-    std::shared_ptr<Tensor> expect_image;
+    mindspore::MSTensor expect_image;
     Tensor::CreateFromFile(folder_path + "/" + expect_file[i] + ".jpg", &expect_image);
     EXPECT_EQ(*image, *expect_image);
-    std::shared_ptr<Tensor> expect_segmentation;
+    mindspore::MSTensor expect_segmentation;
     Tensor::CreateFromVector(expect_segmentation_vector[i], TensorShape(expect_size[i]), &expect_segmentation);
     EXPECT_EQ(*segmentation, *expect_segmentation);
     iter->GetNextRow(&row);
