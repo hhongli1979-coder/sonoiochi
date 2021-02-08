@@ -67,7 +67,7 @@ void GraphRecorder::Export() {
 
   if (graph_type_.find(".dat") != std::string::npos) {
     save_flag = true;
-    AnfExporter exporter(std::to_string(id_));
+    AnfExporter exporter;
     std::string realpath_dat = realpath + ".dat";
     ChangeFileMode(realpath_dat, S_IRWXU);
     exporter.ExportFuncGraph(realpath_dat, func_graph_);
