@@ -22,6 +22,8 @@
 #include <tuple>
 #include <filesystem>
 #include <map>
+#include <cassert>
+#include <cstring>
 #include "include/train_session.h"
 #include "include/ms_tensor.h"
 #include "include/context.h"
@@ -265,6 +267,7 @@ int NetRunner::train() {
 
   if (epochs > 0) {
     session->Train();
+    session->SetupVirtualBatch(16);
 #if TEST_LEARNING_RATE
     session->SetLearningRate(0.0010);
 #endif

@@ -60,6 +60,7 @@ class TrainSession : virtual public session::TrainSession, virtual public lite::
   int Eval() override;
   int SetLearningRate(float learning_rate) override;
   float GetLearningRate() override;
+  int SetupVirtualBatch(int virtual_batch_multiplier, float lr = -1.0f, float momentum = -1.0f) override;
 
   void BindThread(bool if_bind) override { return lite::LiteSession::BindThread(if_bind); }
   std::vector<tensor::MSTensor *> GetInputs() const override { return lite::LiteSession::GetInputs(); }
@@ -90,6 +91,8 @@ class TrainSession : virtual public session::TrainSession, virtual public lite::
   bool IsLossKernel(const kernel::LiteKernel *kernel) const;
   bool IsOptimizer(kernel::LiteKernel *kernel) const;
   bool IsMaskOutput(kernel::LiteKernel *kernel) const;
+  bool IsBN(kernel::LiteKernel *kernel) const;
+
   virtual std::vector<CreatorOp> ReplaceOps();
   virtual void RestoreOps(const std::vector<CreatorOp> &restore);
   virtual void CompileTrainKernels();
@@ -113,6 +116,9 @@ class TrainSession : virtual public session::TrainSession, virtual public lite::
 
  private:
   void BuildInferenceKernelsRecursive(kernel::LiteKernel *ker, std::vector<kernel::LiteKernel *> *req_kernels);
+  int OptimizerStep();
+  int virtual_batch_idx_ = 0;
+  int virtual_batch_multiplier_ = 0;
 };
 }  // namespace lite
 }  // namespace mindspore

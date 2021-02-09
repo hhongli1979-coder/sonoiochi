@@ -33,6 +33,7 @@
 #include "src/executor.h"
 #include "src/kernel_registry.h"
 #include "src/runtime/kernel/arm/fp32_grad/convolution.h"
+#include "src/runtime/kernel/arm/fp32/batchnorm_fp32.h"
 
 namespace mindspore {
 namespace lite {
@@ -128,11 +129,29 @@ int TrainSession::RunGraph(const KernelCallBack &before, const KernelCallBack &a
   }
   auto run_kernel = (train_mode_) ? train_kernels_ : inference_kernels_;
   lite::CpuExecutor executor;
+  auto ret = RET_OK;
   if (before == nullptr && after == nullptr) {
-    return executor.Run(this->inputs_, this->outputs_, run_kernel, this->context_->allocator.get());
+    ret = executor.Run(this->inputs_, this->outputs_, run_kernel, this->context_->allocator.get());
   } else {
-    return executor.Run(this->inputs_, this->outputs_, run_kernel, this->context_->allocator.get(), before, after);
+    ret = executor.Run(this->inputs_, this->outputs_, run_kernel, this->context_->allocator.get(), before, after);
   }
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "failed to run model";
+    return ret;
+  }
+
+  if (train_mode_ && virtual_batch_multiplier_) {
+    virtual_batch_idx_++;
+    if (virtual_batch_idx_ >= virtual_batch_multiplier_) {
+      virtual_batch_idx_ = 0;
+      ret = OptimizerStep();
+      if (ret != RET_OK) {
+        MS_LOG(ERROR) << "failed to optimize model weights";
+        return ret;
+      }
+    }
+  }
+  return RET_OK;
 }
 
 int TrainSession::SaveToFile(const std::string &filename) const {
@@ -159,6 +178,7 @@ int TrainSession::SaveToFile(const std::string &filename) const {
 int TrainSession::Train() {
   // shift kernels to train mode
   train_mode_ = true;
+  virtual_batch_idx_ = 0;
   for (auto kernel : this->train_kernels_) {
     MS_ASSERT(nullptr != kernel);
     auto ret = kernel->Train();
@@ -177,6 +197,7 @@ int TrainSession::Train() {
 int TrainSession::Eval() {
   // shift kernels to eval mode
   train_mode_ = false;
+  virtual_batch_idx_ = 0;
   for (auto kernel : this->train_kernels_) {
     MS_ASSERT(kernel != nullptr);
     auto ret = kernel->Eval();
@@ -325,6 +346,64 @@ float TrainSession::GetLearningRate() {
   return 0.0;
 }
 
+int TrainSession::SetupVirtualBatch(int virtual_batch_multiplier, float lr, float momentum) {
+  auto mod = (virtual_batch_multiplier <= 1) ? kernel::OptimizerKernel::WeightUpdateMode::NORMAL
+                                       : kernel::OptimizerKernel::WeightUpdateMode::VIRTUAL_BATCH;
+  virtual_batch_multiplier_ = (virtual_batch_multiplier <= 1) ? 0 : virtual_batch_multiplier;
+  virtual_batch_idx_ = 0;
+
+  for (auto kernel : this->train_kernels_) {
+    if (IsOptimizer(kernel)) {
+      auto optimizer = reinterpret_cast<kernel::OptimizerKernel *>(kernel);
+      auto ret = optimizer->SetOptimizerMode(mod);
+      if (ret != RET_OK) {
+        MS_LOG(ERROR) << kernel->name() << " failed to set optimizer mode";
+        return RET_ERROR;
+      }
+      if (mod == kernel::OptimizerKernel::WeightUpdateMode::VIRTUAL_BATCH) {
+        lr = (lr < 0.0f) ? (optimizer->GetLearningRate() / static_cast<float>(virtual_batch_multiplier_)) : lr;
+        ret = optimizer->SetLearningRate(lr);
+      } else {
+        ret = optimizer->RestoreDefaultLearningRate();
+      }
+      if (ret != RET_OK) {
+        MS_LOG(ERROR) << kernel->name() << " failed to set learning rate";
+        return RET_ERROR;
+      }
+    }
+
+    if (IsBN(kernel) && kernel->is_trainable()) {
+      auto batchnorm = reinterpret_cast<kernel::BatchnormCPUKernel *>(kernel);
+      auto ret = RET_OK;
+      if (mod == kernel::OptimizerKernel::WeightUpdateMode::VIRTUAL_BATCH) {
+        momentum = (momentum < 0.0f) ? (batchnorm->get_momentum() / virtual_batch_multiplier_) : momentum;
+        ret = batchnorm->set_momentum(momentum);
+      } else {
+        ret = batchnorm->RestoreDefaultMomentum();
+      }
+      if (ret != RET_OK) {
+        MS_LOG(ERROR) << kernel->name() << " failed to set momentum";
+        return RET_ERROR;
+      }
+    }
+  }
+  return RET_OK;
+}
+
+int TrainSession::OptimizerStep() {
+  for (auto kernel : this->train_kernels_) {
+    if (IsOptimizer(kernel)) {
+      auto optimizer = reinterpret_cast<kernel::OptimizerKernel *>(kernel);
+      auto ret = optimizer->OptimizerStep();
+      if (ret != RET_OK) {
+        MS_LOG(ERROR) << kernel->name() << " failed to do optimize step";
+        return RET_ERROR;
+      }
+    }
+  }
+  return RET_OK;
+}
+
 bool TrainSession::IsLossKernel(const kernel::LiteKernel *kernel) const {
   return (kernel->Type() == schema::PrimitiveType_SoftmaxCrossEntropy ||
           kernel->Type() == schema::PrimitiveType_SparseSoftmaxCrossEntropy ||
@@ -338,8 +417,14 @@ bool TrainSession::IsOptimizer(kernel::LiteKernel *kernel) const {
   return ((kernel->Type() == schema::PrimitiveType_Adam) || (kernel->Type() == schema::PrimitiveType_Sgd) ||
           (kernel->Type() == schema::PrimitiveType_ApplyMomentum));
 }
+
 bool TrainSession::IsMaskOutput(kernel::LiteKernel *kernel) const {
   return (IsOptimizer(kernel) || (kernel->Type() == schema::PrimitiveType_Assign));
+}
+
+bool TrainSession::IsBN(kernel::LiteKernel *kernel) const {
+  return ((kernel->Type() == schema::PrimitiveType_BatchNorm) ||
+          (kernel->Type() == schema::PrimitiveType_FusedBatchNorm));
 }
 
 }  // namespace lite

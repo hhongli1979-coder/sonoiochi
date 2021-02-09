@@ -128,10 +128,16 @@ n = LeNet5()
 x=M.Tensor(np.random.randn(2,1,32,32), M.float32)
 label = M.Tensor(np.zeros([2, 10]).astype(np.float32))
 #"mean", "sum"
-loss_fn = M.nn.SoftmaxCrossEntropyWithLogits(sparse=False)
+loss_fn = M.nn.SoftmaxCrossEntropyWithLogits(sparse=False, reduction='mean')
 #optimizer = M.nn.Momentum(n.trainable_params(), 0.01, 0.9, use_nesterov=False)
 #optimizer = M.nn.SGD(n.trainable_params(), learning_rate=0.01, momentum=0.9, dampening=0.1, weight_decay=0.0, nesterov=False, loss_scale=1.0)
 optimizer = M.nn.Adam(n.trainable_params(), learning_rate=1e-2, beta1=0.5, beta2=0.7, eps=1e-2, use_locking=True, use_nesterov=False, weight_decay=0.1, loss_scale=0.3)
+
+optimizer = M.nn.Adam(n.trainable_params(), learning_rate=1e-2)
+optimizer = M.nn.Momentum(n.trainable_params(), 0.01, 0.9, use_nesterov=True)
+optimizer = M.nn.SGD(n.trainable_params(), learning_rate=1e-1)
+
+
 net = TrainWrap(n, loss_fn, optimizer)
 
 

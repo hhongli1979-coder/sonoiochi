@@ -95,6 +95,15 @@ class TrainSession : public session::LiteSession {
   /// \return learning rate. 0.0 if no optimizer was found
   virtual float GetLearningRate() = 0;
 
+  /// \brief Setup training with virtual batches
+  ///
+  /// \param[in] virtual_batch_multiplier - virtual batch multiplier, use any number < 1 to disable
+  /// \param[in] lr - learning rate to use for virtual batch, -1 for internal configuration
+  /// \param[in] momentum - batch norm momentum to use for virtual batch, -1 for internal configuration
+
+  /// \return STATUS as an error code of the set operation, STATUS is defined in errorcode.h
+  virtual int SetupVirtualBatch(int virtual_batch_multiplier, float lr = -1.0f, float momentum = -1.0f) = 0;
+
   /// \brief Get output MindSpore Lite MSTensors of Training model prediction
   ///
   /// \return The map of output tensor name and MindSpore Lite MSTensor.
