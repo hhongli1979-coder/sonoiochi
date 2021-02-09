@@ -46,8 +46,8 @@ The default configuration of the Dataset are as follows:
     - Normalize the input image with respect to mean and standard deviation
 
 - Test Dataset preprocess:
-  - Input size of images is 224\*224 (Resize to 256\*256 then crops images at the center)
-  - Normalize the input image with respect to mean and standard deviation
+    - Input size of images is 224\*224 (Resize to 256\*256 then crops images at the center)
+    - Normalize the input image with respect to mean and standard deviation
 
 # [Features](#contents)
 
@@ -58,17 +58,19 @@ For FP16 operators, if the input data type is FP32, the backend of MindSpore wil
 
 # [Environment Requirements](#contents)
 
-- Hardware（Ascend）
-    - Prepare hardware environment with Ascend AI processor. If you want to try Ascend  , please send the [application form](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) to ascend@huawei.com. Once approved, you can get the resources.
+- Hardware（Ascend/GPU）
+    - Prepare hardware environment with Ascend or GPU processor. If you want to try Ascend  , please send the [application form](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) to ascend@huawei.com. Once approved, you can get the resources.
 - Framework
-  - [MindSpore](https://www.mindspore.cn/install/en)
+    - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
-  - [MindSpore Tutorials](https://www.mindspore.cn/tutorial/training/en/master/index.html)
-  - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
+    - [MindSpore Tutorials](https://www.mindspore.cn/tutorial/training/en/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
 
 # [Quick Start](#contents)
 
 After installing MindSpore via the official website, you can start training and evaluation as follows:
+
+- running on Ascend
 
   ```python
   # run training example
@@ -87,20 +89,38 @@ After installing MindSpore via the official website, you can start training and 
 
   Please follow the instructions in the link below:
 
-  https://gitee.com/mindspore/mindspore/tree/master/model_zoo/utils/hccl_tools.
+  <https://gitee.com/mindspore/mindspore/tree/master/model_zoo/utils/hccl_tools>.
+
+- running on GPU
+
+  For running on GPU, please change `platform` from `Ascend` to `GPU`
+
+  # run training example
+  export CUDA_VISIBLE_DEVICES=0
+  python train.py --data_dir=[DATASET_PATH] --is_distributed=0 --device_target='GPU' > train.log 2>&1 &
+
+  # run distributed training example
+  sh run_distribute_train_gpu.sh 8 0,1,2,3,4,5,6,7 [DATASET_PATH]
+
+  # run evaluation example
+  python eval.py --data_dir=[DATASET_PATH] --device_target='GPU' --pretrained=[CHECKPOINT_PATH] > eval.log 2>&1 &
+  OR
+  sh run_distribute_eval_gpu.sh 1 0 [DATASET_PATH] [CHECKPOINT_PATH]
 
 # [Script Description](#contents)
 
 ## [Script and Sample Code](#contents)
 
-```shell
+```text
 ├── model_zoo
     ├── README.md                          // descriptions about all the models
     ├── densenet121
         ├── README.md                    // descriptions about densenet121
         ├── scripts
         │   ├── run_distribute_train.sh             // shell script for distributed on Ascend
+        │   ├── run_distribute_train_gpu.sh             // shell script for distributed on GPU
         │   ├── run_distribute_eval.sh              // shell script for evaluation on Ascend
+        │   ├── run_distribute_eval_gpu.sh              // shell script for evaluation on GPU
         ├── src
         │   ├── datasets             // dataset processing function
         │   ├── losses
@@ -116,14 +136,13 @@ After installing MindSpore via the official website, you can start training and 
         │   ├── config.py             // network config
         ├── train.py               // training script
         ├── eval.py               //  evaluation script
-
 ```
 
 ## [Script Parameters](#contents)
 
 You can modify the training behaviour through the various flags in the `train.py` script. Flags in the `train.py` script are as follows:
 
-```shell
+```python
   --data_dir              train data dir
   --num_classes           num of classes in dataset（default:1000)
   --image_size            image size of the dataset
@@ -156,9 +175,8 @@ You can modify the training behaviour through the various flags in the `train.py
 
 - running on Ascend
 
-  ```shell
-  python train.py --data_dir /PATH/TO/DATASET --pretrained /PATH/TO/PRETRAINED_CKPT --is_distributed 0 > train.log 2>&1 &s
-
+  ```python
+  python train.py --data_dir /PATH/TO/DATASET --pretrained /PATH/TO/PRETRAINED_CKPT --is_distributed 0 > train.log 2>&1 &
   ```
 
   The python command above will run in the background, The log and model checkpoint will be generated in `output/202x-xx-xx_time_xx_xx_xx/`. The loss value will be achieved as follows:
@@ -173,20 +191,29 @@ You can modify the training behaviour through the various flags in the `train.py
   ...
   ```
 
+- running on GPU
+
+  ```python
+  export CUDA_VISIBLE_DEVICES=0
+  python train.py --data_dir=[DATASET_PATH] --is_distributed=0 --device_target='GPU' > train.log 2>&1 &
+  ```
+
+  The python command above will run in the background, you can view the results through the file `train.log`.
+
+  After training, you'll get some checkpoint files under the folder `./ckpt_0/` by default.
+
 ### Distributed Training
 
 - running on Ascend
 
-  ```shell
-
+  ```bash
   sh scripts/run_distribute_train.sh 8 rank_table.json /PATH/TO/DATASET /PATH/TO/PRETRAINED_CKPT
 
   ```
 
   The above shell script will run distribute training in the background. You can view the results log and model checkpoint through the file `train[X]/output/202x-xx-xx_time_xx_xx_xx/`. The loss value will be achieved as follows:
 
-  ```shell
-
+  ```log
   2020-08-22 16:58:54,556:INFO:epoch[0], iter[5003], loss:3.857, mean_fps:0.00 imgs/sec
   2020-08-22 17:02:19,188:INFO:epoch[1], iter[10007], loss:3.18, mean_fps:6260.18 imgs/sec
   2020-08-22 17:05:42,490:INFO:epoch[2], iter[15011], loss:2.621, mean_fps:6301.11 imgs/sec
@@ -195,8 +222,16 @@ You can modify the training behaviour through the various flags in the `train.py
   2020-08-22 17:15:52,167:INFO:epoch[5], iter[30023], loss:2.865, mean_fps:6302.98 imgs/sec
   ...
   ...
-
   ```
+
+- running on GPU
+
+  ```bash
+  cd scripts
+  sh run_distribute_train_gpu.sh 8 0,1,2,3,4,5,6,7 [DATASET_PATH]
+  ```
+
+  The above shell script will run distribute training in the background. You can view the results through the file `train/train.log`.
 
 ## [Evaluation Process](#contents)
 
@@ -206,8 +241,7 @@ You can modify the training behaviour through the various flags in the `train.py
 
   running the command below for evaluation.
 
-  ```shell
-
+  ```python
   python eval.py --data_dir /PATH/TO/DATASET --pretrained /PATH/TO/CHECKPOINT > eval.log 2>&1 &
   OR
   sh scripts/run_distribute_eval.sh 8 rank_table.json /PATH/TO/DATASET /PATH/TO/CHECKPOINT
@@ -217,10 +251,25 @@ You can modify the training behaviour through the various flags in the `train.py
   The above python command will run in the background. You can view the results through the file "output/202x-xx-xx_time_xx_xx_xx/202x_xxxx.log". The accuracy of the test dataset will be as follows:
 
   ```shell
-
   2020-08-24 09:21:50,551:INFO:after allreduce eval: top1_correct=37657, tot=49920, acc=75.43%
   2020-08-24 09:21:50,551:INFO:after allreduce eval: top5_correct=46224, tot=49920, acc=92.60%
+  ```
 
+- evaluation on GPU
+
+  running the command below for evaluation.
+
+  ```python
+  python eval.py --data_dir=[DATASET_PATH] --device_target='GPU' --pretrained=[CHECKPOINT_PATH] > eval.log 2>&1 &
+  OR
+  sh run_distribute_eval_gpu.sh 1 0 [DATASET_PATH] [CHECKPOINT_PATH]
+  ```
+
+  The above python command will run in the background. You can view the results through the file "eval/eval.log". The accuracy of the test dataset will be as follows:
+
+  ```shell
+  2021-02-04 14:20:50,551:INFO:after allreduce eval: top1_correct=37637, tot=49984, acc=75.30%
+  2021-02-04 14:20:50,551:INFO:after allreduce eval: top5_correct=46370, tot=49984, acc=92.77%
   ```
 
 # [Model Description](#contents)
@@ -229,34 +278,34 @@ You can modify the training behaviour through the various flags in the `train.py
 
 ### Training accuracy results
 
-| Parameters          | Densenet                    |
-| ------------------- | --------------------------- |
-| Model Version       | Inception V1                |
-| Resource            | Ascend 910                  |
-| Uploaded Date       | 09/15/2020 (month/day/year) |
-| MindSpore Version   | 1.0.0              |
-| Dataset             | ImageNet                    |
-| epochs              | 120                         |
-| outputs             | probability                 |
-| accuracy            | Top1:75.13%; Top5:92.57%    |
+| Parameters          | Ascend                      | GPU                         |
+| ------------------- | --------------------------- | --------------------------- |
+| Model Version       | Inception V1                | Inception V1                |
+| Resource            | Ascend 910                  | Tesla V100-PCIE             |
+| Uploaded Date       | 09/15/2020 (month/day/year) | 01/27/2021 (month/day/year) |
+| MindSpore Version   | 1.0.0                       | 1.1.0                       |
+| Dataset             | ImageNet                    | ImageNet                    |
+| epochs              | 120                         | 120                         |
+| outputs             | probability                 | probability                 |
+| accuracy            | Top1:75.13%; Top5:92.57%    | Top1:75.30%; Top5:92.77%    |
 
 ### Training performance results
 
-| Parameters          | Densenet                    |
-| ------------------- | --------------------------- |
-| Model Version       | Inception V1                |
-| Resource            | Ascend 910                  |
-| Uploaded Date       | 09/15/2020 (month/day/year) |
-| MindSpore Version   | 1.0.0                 |
-| Dataset             | ImageNet                    |
-| batch_size          | 32                          |
-| outputs             | probability                 |
-| speed               | 1pc:760 img/s;8pc:6000 img/s|
+| Parameters          | Ascend                      | GPU                          |
+| ------------------- | --------------------------- | ---------------------------- |
+| Model Version       | Inception V1                | Inception V1                 |
+| Resource            | Ascend 910                  | Tesla V100-PCIE              |
+| Uploaded Date       | 09/15/2020 (month/day/year) | 02/04/2021 (month/day/year)  |
+| MindSpore Version   | 1.0.0                       | 1.1.1                        |
+| Dataset             | ImageNet                    | ImageNet                     |
+| batch_size          | 32                          | 32                           |
+| outputs             | probability                 | probability                  |
+| speed               | 1pc:760 img/s;8pc:6000 img/s| 1pc:161 img/s;8pc:1288 img/s |
 
 # [Description of Random Situation](#contents)
 
 In dataset.py, we set the seed inside “create_dataset" function. We also use random seed in train.py.
 
-# [ModelZoo Homepage](#contents)
+# [ModelZoo Homepage](#contents)  
 
- Please check the official [homepage](https://gitee.com/mindspore/mindspore/tree/master/model_zoo).  
+Please check the official [homepage](https://gitee.com/mindspore/mindspore/tree/master/model_zoo).  
