@@ -44,8 +44,8 @@ void LossMonitor::EpochBegin(const session::TrainLoopCallBackData &cb_data) {
 
 int LossMonitor::EpochEnd(const session::TrainLoopCallBackData &cb_data) {
   if (cb_data.step_ > 0) losses_.at(cb_data.epoch_).second /= static_cast<float>(cb_data.step_);
-  if ((cb_data.epoch_ + 1) % print_every_n_ == 0) {
-    std::cout << cb_data.epoch_ + 1 << ":\tLoss is " << losses_.at(cb_data.epoch_).second << std::endl;
+  if (print_every_n_ > 0) {
+    std::cout << "Epoch (" << cb_data.epoch_ + 1 << "):\tLoss is " << losses_.at(cb_data.epoch_).second << std::endl;
   }
   return mindspore::session::RET_CONTINUE;
 }
@@ -56,6 +56,8 @@ void LossMonitor::StepEnd(const session::TrainLoopCallBackData &cb_data) {
     if (it->second->ElementsNum() == 1) {
       auto loss = reinterpret_cast<float *>(it->second->MutableData());
       losses_.at(cb_data.epoch_).second += loss[0];
+      if ((cb_data.step_ + 1)%print_every_n_ == 0)
+        std::cout << cb_data.epoch_ + 1 << "." << cb_data.step_ + 1<< ":\tLoss is " << loss[0] << std::endl;
       return;
     }
   }
