@@ -23,6 +23,9 @@
 #include <tuple>
 #include <string>
 #include <utility>
+#ifdef OFFLINE_DBG_MODE
+#include "debugger/offline_debug/offline_logger.h"
+#endif 
 #include "debug/tensor_data.h"
 #ifdef ONLINE_DBG_MODE 
 #include "debug/data_dump/dump_json_parser.h"
@@ -37,7 +40,7 @@ class TensorLoader {
   void MoveTensorCurrentToPrev(std::string tensor_name) {
     auto handle = tensor_list_map[std::make_pair(0,0)].extract(tensor_name);
     if (!handle.empty()) {
-      //MS_LOG(INFO) << "Moving " << tensor_name << " from current map to previous map";
+      MS_LOG(INFO) << "Moving " << tensor_name << " from current map to previous map";
       prev_tensor_list_map[std::make_pair(0,0)].insert(std::move(handle));
     }
   }
@@ -52,7 +55,7 @@ class TensorLoader {
   bool PrevTensorExistsInCurrent(std::string tensor_name) { return TensorExistsInCurrent(tensor_name + ":prev"); }
 
   void MoveParametersCurrentToPrev() {
-    //MS_LOG(INFO) << "Moving parameters from current map to previous map";
+    MS_LOG(INFO) << "Moving parameters from current map to previous map";
     auto iter = tensor_list_map[std::make_pair(0,0)].begin();
     while (iter != tensor_list_map[std::make_pair(0,0)].end()) {
       auto key = iter->first;
@@ -158,7 +161,7 @@ class TensorLoader {
                         const std::string &host_fmt, const std::vector<int64_t> &host_shape, TypeId host_type,
                         TypeId addr_type_id, const std::string &addr_format, size_t slot) {
     if (filepath.empty()) {
-      //MS_LOG(ERROR) << "Dump file path is null!";
+      MS_LOG(ERROR) << "Dump file path is null!";
       return false;
     }
     std::string shape = "shape";
@@ -177,7 +180,7 @@ class TensorLoader {
       path = filepath + '_' + shape + '_' + TypeIdToType(addr_type_id)->ToString() + '_' + addr_format + file_extension;
     }
 
-    //MS_LOG(INFO) << "Dump path is " << path;
+    MS_LOG(INFO) << "Dump path is " << path;
 
     std::string tensor_loader_name = tensor_name + ":" + std::to_string(slot);
     auto iter = tensor_list_map[std::make_pair(0,0)].find(tensor_loader_name);
@@ -188,7 +191,7 @@ class TensorLoader {
 
       return DumpJsonParser::DumpToFile(path, node->GetDataPtr(), host_size);
     }
-    //MS_LOG(INFO) << "Tensor name:" << tensor_name << " not found in tensor_list_map";
+    MS_LOG(INFO) << "Tensor name:" << tensor_name << " not found in tensor_list_map";
     return true;
   }
   #endif

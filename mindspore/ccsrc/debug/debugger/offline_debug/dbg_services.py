@@ -19,6 +19,16 @@ The module DbgServices provides offline debugger APIs.
 import _c_dbg_services as cds
 from mi_validators import check_init, check_add_watchpoint, check_remove_watchpoint, check_check_watchpoints, check_read_tensors, check_initialize_done, check_tensor_info_init, check_tensor_data_init, check_watchpoint_hit_init, check_parameter_init
 
+class DbgLogger:
+    def __init__(self, verbose):
+        self.verbose = verbose
+    def __call__(self, *logs):
+        if self.verbose == True:
+            print(logs)
+
+# Init a logger instance
+log = DbgLogger(False)
+
 class DbgServices():
     """
     DbgServices.
@@ -34,22 +44,24 @@ class DbgServices():
     """
 
     @check_init
-    def __init__(self, dump_file_path):
+    def __init__(self, dump_file_path, verbose=False):
+        log.verbose = verbose
+        log("in Python __init__, file path is ", dump_file_path)
         self.dump_file_path = dump_file_path
-        print("in Python __init__, file path is ", dump_file_path)
-        self.dbg_instance = cds.DbgServices()
-        self.version = self.dbg_instance.GetVersion();
+        self.dbg_instance = cds.DbgServices(verbose)
+        self.version = self.dbg_instance.GetVersion()
+        self.verbose = verbose
         self.initialized = False
 
     def initialize(self):
-        print("in Python Initialize dump_file_path ", self.dump_file_path)
+        log("in Python Initialize dump_file_path ", self.dump_file_path)
         self.initialized = True
         return self.dbg_instance.Initialize(self.dump_file_path)
 
     @check_initialize_done
     @check_add_watchpoint
     def add_watchpoint(self, id, watch_condition, check_node_list, parameter_list):
-        print("in Python AddWatchpoint")
+        log("in Python AddWatchpoint")
         parameter_list_inst = []
         for elem in parameter_list:
             parameter_list_inst.append(elem.instance)
@@ -58,41 +70,32 @@ class DbgServices():
     @check_initialize_done
     @check_remove_watchpoint
     def remove_watchpoint(self, id):
-        print("in Python RemoveWatchpoint id ", id)
+        log("in Python RemoveWatchpoint id ", id)
         return self.dbg_instance.RemoveWatchpoint(id)
 
     @check_initialize_done
     @check_check_watchpoints
     def check_watchpoints(self, iteration):
-        print("in Python CheckWatchpoints iteration ", iteration)
+        log("in Python CheckWatchpoints iteration ", iteration)
         return self.dbg_instance.CheckWatchpoints(iteration)
 
     @check_initialize_done
     @check_read_tensors
     def read_tensors(self, info):
-        print("in Python ReadTensors info ", info)
+        log("in Python ReadTensors info ", info)
         info_list_inst = []
-        print("in Python ReadTensors info ", 1)
         for elem in info:
-            print("in Python ReadTensors info ", info)
+            log("in Python ReadTensors info ", info)
             info_list_inst.append(elem.instance)
-        print("in Python ReadTensors info ", 2)
         tensor_data_list = self.dbg_instance.ReadTensors(info_list_inst)
-        print("in Python ReadTensors info ", 3)
         tensor_data_list_ret = []
-        print("in Python ReadTensors info ", 4)
         for elem in tensor_data_list:
             if elem.get_data_size() == 0:
-                print("in Python ReadTensors info ", 5)
                 tensor_data = TensorData("", elem.get_data_size(), elem.get_dtype(), elem.get_shape())
-                print("in Python ReadTensors info ", 6)
                 continue
             else:
-                print("in Python ReadTensors info ", 7)
                 tensor_data = TensorData(elem.get_data_ptr(), elem.get_data_size(), elem.get_dtype(), elem.get_shape())
-                print("in Python ReadTensors info ", 8)
             tensor_data_list_ret.append(tensor_data)
-            print("in Python ReadTensors info ", 9)
         return tensor_data_list_ret
 
 class TensorInfo():

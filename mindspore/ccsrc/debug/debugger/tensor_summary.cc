@@ -26,6 +26,7 @@
 #include "Eigen/Core"
 #include "Eigen/src/Core/arch/CUDA/Half.h"
 using float16  = Eigen::half;
+#include "offline_debug/offline_logger.h"
 #endif
 
 #ifdef ONLINE_DBG_MODE 

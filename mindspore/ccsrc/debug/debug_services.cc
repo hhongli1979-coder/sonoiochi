@@ -175,7 +175,7 @@ void DebugServices::CheckWatchpoints(std::vector<std::string> *name, std::vector
           break;
         }
         default:
-          //MS_LOG(INFO) << "Unsupported tensor type";
+          MS_LOG(INFO) << "Unsupported tensor type";
           continue;
       }
       base_summary_ptr->SummarizeTensor(watchpoints_to_check);
@@ -275,21 +275,21 @@ void DebugServices::ReadDumpedTensor(std::vector<std::string> name, std::vector<
           std::ifstream infile;
           infile.open(file_path.c_str(), std::ios::binary | std::ios::ate);
           if (!infile.is_open()) {
-            //MS_LOG(ERROR) << "Failed to open bin file " << file_name;
+            MS_LOG(ERROR) << "Failed to open bin file " << file_name;
             break;
           }
           data_size = infile.tellg();
           infile.seekg(0, std::ios::beg);
           buffer = new std::vector<char>(data_size);
           if (!infile.read(buffer->data(), data_size)) {
-            //MS_LOG(ERROR) << "Failed to read in bin file " << file_name;
+            MS_LOG(ERROR) << "Failed to read in bin file " << file_name;
             break;
           }
           infile.close();
         }
       }
     } else {
-      //MS_LOG(INFO) << "directory does not exist!";
+      MS_LOG(INFO) << "directory does not exist!";
     }
     closedir(d);
 
@@ -399,7 +399,7 @@ std::unordered_map<unsigned int, DebugServices::watchpoint_t> DebugServices::Get
 
 void DebugServices::ResetLoadedTensors() {
   wp_id_cache.clear();
-  //MS_LOG(INFO) << "Resetting loaded tensors";
+  MS_LOG(INFO) << "Resetting loaded tensors";
   tensor_loader_->MoveParametersCurrentToPrev();
   tensor_loader_->EmptyCurrentTensor();
   // will move parameters from previous to current map

@@ -15,23 +15,23 @@
  */
 #include "dbg_services.h"
 
-  DbgServices::DbgServices() {
-    std::cout << "cpp DbgServices object is created" << std::endl;
+  DbgServices::DbgServices(bool verbose) {
+    DbgLogger::verbose = verbose;
     debug_services = new DebugServices();
   }
 
   DbgServices::~DbgServices() {
-    std::cout << "cpp DbgServices object is deleted" << std::endl;
+    MS_LOG(INFO) << "cpp DbgServices object is deleted" << std::endl;
     delete debug_services;
   }
 
 
   std::string DbgServices::GetVersion() {
-    std::cout << "get version is called" << std::endl;
+    MS_LOG(INFO) << "get version is called" << std::endl;
     return "1.0.0";
   }
   int32_t DbgServices::Initialize(std::string dump_folder_path) {
-    std::cout << "cpp DbgServices initialize dump folder path " << dump_folder_path << std::endl;
+    MS_LOG(INFO) << "cpp DbgServices initialize dump folder path " << dump_folder_path << std::endl;
     debug_services->SetDumpDir(dump_folder_path);
     return 0;
 
@@ -42,7 +42,7 @@
       for (auto parameter : parameter_list) {
         for (const auto [node_name, device_ids] : watch_condition) {
           for (const auto id : device_ids) {
-          std::cout << "cpp DbgServices AddWatchpoint id " << id << ", node_name " << node_name << ", device id " << id << ", check_node " << std::get<0>(node) << " , " << std::get<1>(node) << ", parameter name " << parameter.name << ", parameter disabled " << parameter.disabled << ", parameter value " << parameter.value << ", parameter hit " << parameter.hit << ", parameter actual_value " << parameter.actual_value << std::endl;
+          MS_LOG(INFO) << "cpp DbgServices AddWatchpoint id " << id << ", node_name " << node_name << ", device id " << id << ", check_node " << std::get<0>(node) << " , " << std::get<1>(node) << ", parameter name " << parameter.name << ", parameter disabled " << parameter.disabled << ", parameter value " << parameter.value << ", parameter hit " << parameter.hit << ", parameter actual_value " << parameter.actual_value << std::endl;
 	  }
 	}
       }
@@ -54,12 +54,12 @@
   }
 
   int32_t DbgServices::RemoveWatchpoint(unsigned int id) {
-    std::cout << "cpp DbgServices RemoveWatchpoint id " << id << std::endl;
+    MS_LOG(INFO) << "cpp DbgServices RemoveWatchpoint id " << id << std::endl;
     return 0;
   }
 
   std::vector<watchpoint_hit_t> DbgServices::CheckWatchpoints(unsigned int iteration) {
-    std::cout << "cpp DbgServices CheckWatchpoint iteration " << iteration << std::endl;
+    MS_LOG(INFO) << "cpp DbgServices CheckWatchpoint iteration " << iteration << std::endl;
     return {};
   }
 
@@ -93,9 +93,8 @@
 
   std::vector<tensor_data_t> DbgServices::ReadTensors(std::vector<tensor_info_t> info) {
     for (auto i : info) {
-      std::cout << "cpp DbgServices ReadTensor info name " << i.node_name << ", slot " << i.slot << ", iteration " << i.iteration << ", device_id " << i.device_id << std::endl;
+      MS_LOG(INFO) << "cpp DbgServices ReadTensor info name " << i.node_name << ", slot " << i.slot << ", iteration " << i.iteration << ", device_id " << i.device_id << std::endl;
     }
-
     std::vector<std::string> name;
     std::vector<std::string> backend_name;
     std::vector<unsigned int> device_id;
@@ -111,16 +110,16 @@
     std::transform(info.begin(), info.end(), std::back_inserter(device_id), GetTensorDeviceId);
     std::transform(info.begin(), info.end(), std::back_inserter(iteration), GetTensorIteration);
 
-    std::cout << "cpp before" << std::endl;
+    MS_LOG(INFO) << "cpp before" << std::endl;
     debug_services->ReadDumpedTensor(name, backend_name, slot, device_id, iteration, &result_list);
-    std::cout << "cpp after" << std::endl;
+    MS_LOG(INFO) << "cpp after" << std::endl;
 
     for (auto result : result_list) {
       tensor_data_t tensor_data_item(result->GetDataPtr(), result->GetByteSize(),
                                      result->GetType(), result->GetShape());
       tensors_read.push_back(tensor_data_item);
     }
-    std::cout << "cpp end" << std::endl;
+    MS_LOG(INFO) << "cpp end" << std::endl;
     return tensors_read;
   }
   
