@@ -185,7 +185,7 @@ int NetTrain::CompareOutput() {
       break;
     }
     i++;
-    delete bin_buf;
+    delete[] bin_buf;
   }
 
   if (!has_error) {
