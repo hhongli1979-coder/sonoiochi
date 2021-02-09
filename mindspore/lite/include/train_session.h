@@ -99,9 +99,17 @@ class TrainSession : public session::LiteSession {
   ///
   /// \return The map of output tensor name and MindSpore Lite MSTensor.
   virtual std::unordered_map<std::string, mindspore::tensor::MSTensor *> GetPredictions() const = 0;
+  /// \brief Set part of the name that identify a loss kernel
+  /// \param[in] loss_name Identifucation name for loss kernels
+  void SetLossName(std::string loss_name) { loss_name_ = loss_name; }
 
  protected:
   bool train_mode_ = false;
+  std::string get_loss_name() { return loss_name_; }
+
+ private:
+  std::string loss_name_ = "loss_fn";
+
 };
 }  // namespace session
 }  // namespace mindspore
