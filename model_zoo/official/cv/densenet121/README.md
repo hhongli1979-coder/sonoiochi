@@ -8,15 +8,15 @@
 - [Environment Requirements](#environment-requirements)
 - [Quick Start](#quick-start)
 - [Script Description](#script-description)
-    - [Script and Sample Code](#script-and-sample-code)
-    - [Script Parameters](#script-parameters)
-    - [Training Process](#training-process)
+  - [Script and Sample Code](#script-and-sample-code)
+  - [Script Parameters](#script-parameters)
+  - [Training Process](#training-process)
         - [Training](#training)
         - [Distributed Training](#distributed-training)  
-    - [Evaluation Process](#evaluation-process)
+  - [Evaluation Process](#evaluation-process)
         - [Evaluation](#evaluation)
 - [Model Description](#model-description)
-    - [Performance](#performance)  
+  - [Performance](#performance)  
         - [Training accuracy results](#training-accuracy-results)
         - [Training performance results](#training-performance-results)
 - [Description of Random Situation](#description-of-random-situation)
@@ -208,6 +208,7 @@ You can modify the training behaviour through the various flags in the `train.py
 
   ```bash
   sh scripts/run_distribute_train.sh 8 rank_table.json /PATH/TO/DATASET /PATH/TO/PRETRAINED_CKPT
+
   ```
 
   The above shell script will run distribute training in the background. You can view the results log and model checkpoint through the file `train[X]/output/202x-xx-xx_time_xx_xx_xx/`. The loss value will be achieved as follows:
@@ -244,6 +245,7 @@ You can modify the training behaviour through the various flags in the `train.py
   python eval.py --data_dir /PATH/TO/DATASET --pretrained /PATH/TO/CHECKPOINT > eval.log 2>&1 &
   OR
   sh scripts/run_distribute_eval.sh 8 rank_table.json /PATH/TO/DATASET /PATH/TO/CHECKPOINT
+
   ```
 
   The above python command will run in the background. You can view the results through the file "output/202x-xx-xx_time_xx_xx_xx/202x_xxxx.log". The accuracy of the test dataset will be as follows:
