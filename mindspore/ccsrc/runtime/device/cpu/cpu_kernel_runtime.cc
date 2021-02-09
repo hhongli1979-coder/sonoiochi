@@ -407,7 +407,11 @@ bool CPUKernelRuntime::Run(session::KernelGraph *kernel_graph, bool is_task_sink
     }
     bool ret = true;
     try {
+      MS_LOG(INFO) << "kernel name: " << AnfAlgo::GetCNodeName(kernel);
+      double start = GetTime();
       ret = kernel_mod->Launch(kernel_inputs, kernel_workspaces, kernel_outputs, 0);
+      double end = GetTime();
+      MS_LOG(INFO) << "takes: " << end - start <<" second";
     } catch (std::exception &e) {
       MS_LOG(EXCEPTION) << e.what() << "\nTrace:" << trace::DumpSourceLines(kernel);
     }

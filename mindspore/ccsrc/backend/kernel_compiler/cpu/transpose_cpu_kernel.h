@@ -37,6 +37,8 @@ class TransposeCPUFwdKernel : public CPUKernel {
   void LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
 
  private:
+  template <typename T>
+  void Transpose(const T *input, const size_t *size_offset, T *output, size_t shape_size, size_t start, size_t end);
   std::vector<size_t> shape_;
   std::vector<int> axis_;
   TypeId dtype_{kTypeUnknown};
