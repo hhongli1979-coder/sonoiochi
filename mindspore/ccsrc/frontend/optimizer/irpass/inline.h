@@ -23,6 +23,7 @@
 #include <unordered_map>
 
 #include "frontend/optimizer/irpass.h"
+#include "frontend/parallel/context.h"
 #include "frontend/optimizer/optimizer.h"
 #include "frontend/optimizer/anf_visitor.h"
 #include "ir/func_graph.h"
@@ -41,7 +42,9 @@ class ReplaceApplicator : public AnfVisitor {
     }
 
     auto fg = GetValueNode<FuncGraphPtr>(node);
-    if (fg->has_flag(FUNC_GRAPH_FLAG_DEFER_INLINE) || fg->stage() != -1 || fg->stub() || *(fg->switch_layer_input())) {
+    auto pipeline_stages = parallel::ParallelContext::GetInstance()->pipeline_stage_split_num();
+    if (fg->has_flag(FUNC_GRAPH_FLAG_DEFER_INLINE) || (fg->stage() != -1 && pipeline_stages > 1) || fg->stub() ||
+        *(fg->switch_layer_input())) {
       return nullptr;
     }
 
@@ -99,7 +102,8 @@ class InlinerBase : public AnfVisitor {
 
     // G
     auto fg = GetValueNode<FuncGraphPtr>(inputs[0]);
-    if (fg->has_flag(FUNC_GRAPH_FLAG_DEFER_INLINE) || fg->stage() != -1 || fg->stub()) {
+    auto pipeline_stages = parallel::ParallelContext::GetInstance()->pipeline_stage_split_num();
+    if (fg->has_flag(FUNC_GRAPH_FLAG_DEFER_INLINE) || (fg->stage() != -1 && pipeline_stages > 1) || fg->stub()) {
       return nullptr;
     }
 
