@@ -105,7 +105,7 @@ class TrainSession : public session::LiteSession {
 
  protected:
   bool train_mode_ = false;
-  std::string get_loss_name() { return loss_name_; }
+  std::string get_loss_name() const { return loss_name_; }
 
  private:
   std::string loss_name_ = "loss_fn";

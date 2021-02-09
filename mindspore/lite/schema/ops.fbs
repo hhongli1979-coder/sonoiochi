@@ -1284,3 +1284,6 @@ table BatchMatMul {
     adj_x : bool = false;
     adj_y : bool = false;
 }
+
+table AbsGrad {
+}

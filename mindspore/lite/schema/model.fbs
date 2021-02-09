@@ -276,6 +276,7 @@ union PrimitiveType {
     StridedSliceGrad,
     IsFinite,
     BatchMatMul,
+    AbsGrad
 }
 
 enum QuantType: int {

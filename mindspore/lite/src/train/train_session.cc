@@ -333,7 +333,7 @@ bool TrainSession::IsLossKernel(const kernel::LiteKernel *kernel) const {
           kernel->Type() == schema::PrimitiveType_SmoothL1LossGrad ||
           kernel->Type() == schema::PrimitiveType_SigmoidCrossEntropyWithLogits ||
           kernel->Type() == schema::PrimitiveType_SigmoidCrossEntropyWithLogitsGrad) ||
-          kernel->name()->find(get_loss_name()) != std::string::npos;
+          kernel->name().find(get_loss_name()) != std::string::npos;
 }
 
 bool TrainSession::IsOptimizer(kernel::LiteKernel *kernel) const {
