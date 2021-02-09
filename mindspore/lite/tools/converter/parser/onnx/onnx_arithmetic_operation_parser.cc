@@ -551,6 +551,24 @@ lite::PrimitiveC *OnnxReciprocalParser::ParseLitePrimitive(const onnx::GraphProt
   primitive->value.value = attr.release();
   return PrimitiveC::Create(primitive.release());
 }
+
+lite::PrimitiveC *OnnxErfParser::ParseLitePrimitive(const onnx::GraphProto &onnx_graph,
+                                                    const onnx::NodeProto &onnx_node) {
+  MS_LOG(DEBUG) << "onnx ErfParser";
+  auto attr = std::make_unique<schema::ErfT>();
+  if (attr == nullptr) {
+    MS_LOG(ERROR) << "new op failed";
+    return nullptr;
+  }
+  auto primitive = std::make_unique<schema::PrimitiveT>();
+  if (primitive == nullptr) {
+    MS_LOG(ERROR) << "new primitive failed";
+    return nullptr;
+  }
+  primitive->value.type = schema::PrimitiveType_Erf;
+  primitive->value.value = attr.release();
+  return PrimitiveC::Create(primitive.release());
+}
 OnnxNodeRegistrar g_onnxAddParser("Add", new OnnxAddParser());
 OnnxNodeRegistrar g_onnxInt8AddParser("Int8Add", new OnnxAddParser());
 OnnxNodeRegistrar g_onnxSubParser("Sub", new OnnxSubParser());
@@ -582,5 +600,6 @@ OnnxNodeRegistrar g_onnxOrParser("Or", new OnnxOrParser());
 OnnxNodeRegistrar g_onnxNotParser("Not", new OnnxNotParser());
 OnnxNodeRegistrar g_onnxRoundParser("Round", new OnnxRoundParser());
 OnnxNodeRegistrar g_onnxReciprocalParser("Reciprocal", new OnnxReciprocalParser());
+OnnxNodeRegistrar g_onnxErfParser("Erf", new OnnxErfParser());
 }  // namespace lite
 }  // namespace mindspore

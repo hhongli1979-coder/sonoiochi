@@ -1,5 +1,9 @@
 /**
+<<<<<<< HEAD
  * Copyright 2021 Huawei Technologies Co., Ltd
+=======
+ * Copyright 2020 Huawei Technologies Co., Ltd
+>>>>>>> new erf op
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,20 +17,28 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "src/ops/primitive_c.h"
 
 #ifndef LITE_MINDSPORE_LITE_C_OPS_ERF_H_
 #define LITE_MINDSPORE_LITE_C_OPS_ERF_H_
 
+#include <vector>
+#include <set>
+#include <cmath>
+#include "src/ops/arithmetic_self.h"
+
 namespace mindspore {
 namespace lite {
-class Erf : public PrimitiveC {
+class Erf : public ArithmeticSelf {
  public:
-  MS_DECLARE_PARENT(Erf, PrimitiveC);
   Erf() = default;
   ~Erf() = default;
-  explicit Erf(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
+#ifdef PRIMITIVE_WRITEABLE
+  explicit Erf(schema::PrimitiveT *primitive) : ArithmeticSelf(primitive) {}
+#else
+  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
+#endif
 };
 }  // namespace lite
 }  // namespace mindspore
+
 #endif  // LITE_MINDSPORE_LITE_C_OPS_ERF_H_
