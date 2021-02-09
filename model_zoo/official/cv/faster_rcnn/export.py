@@ -18,6 +18,7 @@ import numpy as np
 
 import mindspore as ms
 from mindspore import Tensor, load_checkpoint, load_param_into_net, export, context
+from mindspore import Parameter
 
 from src.FasterRcnn.faster_rcnn_r50 import FasterRcnn_Infer
 from src.config import config
@@ -37,6 +38,10 @@ if __name__ == '__main__':
     net = FasterRcnn_Infer(config=config)
 
     param_dict = load_checkpoint(args.ckpt_file)
+
+    for key, value in param_dict.items():
+        tensor = value.asnumpy().astype(np.float32)
+        param_dict[key] = Parameter(tensor, key)
 
     param_dict_new = {}
     for key, value in param_dict.items():
