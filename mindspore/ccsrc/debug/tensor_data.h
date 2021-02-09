@@ -20,6 +20,9 @@
 #include <string>
 #include <cstring>
 #include <iostream>
+#ifdef OFFLINE_DBG_MODE
+#include "debugger/offline_debug/offline_logger.h"
+#endif 
 //#include "ir/tensor.h"
 
 #ifdef ONLINE_DBG_MODE 

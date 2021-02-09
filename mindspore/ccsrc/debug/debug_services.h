@@ -24,6 +24,7 @@
 #include "Eigen/Core"
 #include "Eigen/src/Core/arch/CUDA/Half.h"
 using float16  = Eigen::half;
+#include "debugger/offline_debug/offline_logger.h"
 #endif
 
 #include <math.h>
@@ -38,6 +39,7 @@ using float16  = Eigen::half;
 #include <limits>
 #include "debug/tensor_load.h"
 #include "debug/tensor_data.h"
+
 
 #ifdef ONLINE_DBG_MODE 
 namespace mindspore {

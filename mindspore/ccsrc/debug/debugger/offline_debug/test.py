@@ -1,7 +1,7 @@
 #export PYTHONPATH=mindspore_dir
 import dbg_services as d
 import numpy as np
-a = d.DbgServices("/home/jtzanaka/e2e_dumpfiles_reduced/dump_20210128")
+a = d.DbgServices("/home/jtzanaka/e2e_dumpfiles_reduced/dump_20210128", verbose=True)
 print("Debug Services Version is ", a.version)
 ret = a.initialize()
 print(ret)

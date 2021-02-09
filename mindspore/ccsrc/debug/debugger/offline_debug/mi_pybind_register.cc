@@ -21,7 +21,7 @@
 PYBIND11_MODULE(_c_dbg_services, m) {
   m.doc() = "pybind11 debug services api";
   py::class_<DbgServices>(m, "DbgServices")
-	  .def(py::init<>())
+	  .def(py::init<bool>())
 	  .def("Initialize", &DbgServices::Initialize)
 	  .def("AddWatchpoint", &DbgServices::AddWatchpoint)
 	  .def("RemoveWatchpoint", &DbgServices::RemoveWatchpoint)

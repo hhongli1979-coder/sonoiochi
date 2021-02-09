@@ -94,7 +94,7 @@ class DbgServices {
   DebugServices* debug_services;
   
  public:
-  DbgServices();
+  explicit DbgServices(bool verbose = false);
 
   ~DbgServices();
 
