@@ -163,6 +163,7 @@ int NetTrain::CompareOutput() {
   int i = 1;
   for (auto it = tensors_list.begin(); it != tensors_list.end(); ++it) {
     tensor = session_->GetOutputByTensorName(it->first);
+    std::cout << "output is tensor " << it->first << "\n";
     auto outputs = tensor->MutableData();
     size_t size;
     std::string output_file = flags_->data_file_ + std::to_string(i) + ".bin";
