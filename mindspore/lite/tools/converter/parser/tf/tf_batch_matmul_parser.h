@@ -23,15 +23,14 @@
 
 namespace mindspore {
 namespace lite {
-class TFBatchMatmulParser : public TFNodeParser {
+class TFBatchMatMulParser : public TFNodeParser {
  public:
-  TFBatchMatmulParser() = default;
-  ~TFBatchMatmulParser() override = default;
+  TFBatchMatMulParser() = default;
+  ~TFBatchMatMulParser() override = default;
 
   STATUS Parse(const tensorflow::NodeDef &tf_op, const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
                PrimitiveC **primitiveC, std::vector<std::string> *inputs, int *output_size) override;
 };
 }  // namespace lite
 }  // namespace mindspore
-
 #endif  // MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_TF_TF_BATCH_MATMUL_PARSER_H_
