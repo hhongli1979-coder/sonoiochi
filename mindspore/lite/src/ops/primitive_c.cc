@@ -1029,7 +1029,7 @@ PrimitiveC *PrimitiveC::Create(mindspore::schema::PrimitiveT *primitive) {
       return new (std::nothrow) CropAndResize(primitive);
     case schema::PrimitiveType_NonZero:
       return new (std::nothrow) NonZero(primitive);
-	case schema::PrimitiveType_Erf:
+    case schema::PrimitiveType_Erf:
       return new (std::nothrow) Erf(primitive);
 #ifdef SUPPORT_TRAIN
     case schema::PrimitiveType_ActivationGrad:
