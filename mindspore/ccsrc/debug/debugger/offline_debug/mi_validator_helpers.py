@@ -18,6 +18,34 @@ General Validators.
 import inspect
 import os
 
+UINT32_MAX = 4294967295
+UINT32_MIN = 0
+UINT64_MAX = 18446744073709551615
+UINT64_MIN = 0
+
+def pad_arg_name(arg_name):
+    if arg_name != "":
+        arg_name = arg_name + " "
+    return arg_name
+
+def check_value(arg, valid_range, arg_name=""):
+    arg_name = pad_arg_name(arg_name)
+    if arg < valid_range[0] or arg > valid_range[1]:
+        raise ValueError(
+            "Input {0}is not within the required interval of ({1} to {2}).".format(arg_name, valid_range[0], valid_range[1]))
+
+def check_uint32(arg, arg_name=""):
+    type_check(arg, (int,), arg_name)
+    check_value(arg, [UINT32_MIN, UINT32_MAX])
+
+def check_uint64(arg, arg_name=""):
+    type_check(arg, (int,), arg_name)
+    check_value(arg, [UINT64_MIN, UINT64_MAX])
+
+def check_dir(dataset_dir):
+    if not os.path.isdir(dataset_dir) or not os.access(dataset_dir, os.R_OK):
+        raise ValueError("The folder {} does not exist or permission denied!".format(dataset_dir))
+
 def parse_user_args(method, *args, **kwargs):
     """
     Parse user arguments in a function.
@@ -44,27 +72,6 @@ def parse_user_args(method, *args, **kwargs):
     user_filled_args = [ba.arguments.get(arg_value) for arg_value in params]
     return user_filled_args, ba.arguments
 
-def type_check_list(args, types, arg_names):
-    """
-    Check the type of each parameter in the list.
-
-    Args:
-        args (Union[list, tuple]): a list or tuple of any variable.
-        types (tuple): tuple of all valid types for arg.
-        arg_names (Union[list, tuple of str]): the names of args.
-
-    Returns:
-        Exception: when the type is not correct, otherwise nothing.
-    """
-    type_check(args, (list, tuple,), arg_names)
-    if len(args) != len(arg_names) and not isinstance(arg_names, str):
-        raise ValueError("List of arguments is not the same length as argument_names.")
-    if isinstance(arg_names, str):
-        arg_names = ["{0}[{1}]".format(arg_names, i) for i in range(len(args))]
-    for arg, arg_name in zip(args, arg_names):
-        type_check(arg, types, arg_name)
-
-
 def type_check(arg, types, arg_name):
     """
     Check the type of the parameter.
@@ -86,6 +93,22 @@ def type_check(arg, types, arg_name):
     if not isinstance(arg, types):
         raise TypeError("Argument {0} with value {1} is not of type {2}.".format(arg_name, print_value, types))
 
-def check_dir(dataset_dir):
-    if not os.path.isdir(dataset_dir) or not os.access(dataset_dir, os.R_OK):
-        raise ValueError("The folder {} does not exist or permission denied!".format(dataset_dir))
+def type_check_list(args, types, arg_names):
+    """
+    Check the type of each parameter in the list.
+
+    Args:
+        args (Union[list, tuple]): a list or tuple of any variable.
+        types (tuple): tuple of all valid types for arg.
+        arg_names (Union[list, tuple of str]): the names of args.
+
+    Returns:
+        Exception: when the type is not correct, otherwise nothing.
+    """
+    type_check(args, (list, tuple,), arg_names)
+    if len(args) != len(arg_names) and not isinstance(arg_names, str):
+        raise ValueError("List of arguments is not the same length as argument_names.")
+    if isinstance(arg_names, str):
+        arg_names = ["{0}[{1}]".format(arg_names, i) for i in range(len(args))]
+    for arg, arg_name in zip(args, arg_names):
+        type_check(arg, types, arg_name)
