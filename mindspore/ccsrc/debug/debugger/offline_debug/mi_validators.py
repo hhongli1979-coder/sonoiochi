@@ -15,8 +15,10 @@
 """Validators for Offline Debugger APIs.
 """
 from functools import wraps
-from mi_validator_helpers import parse_user_args, type_check, check_dir, type_check_list
-import _c_dbg_services as d
+from mi_validator_helpers import parse_user_args, type_check, type_check_list, check_dir, check_uint32, check_uint64
+# import _c_dbg_services as cds
+import dbg_services as cds
+import numpy as np
 
 def check_init(method):
     """Wrapper method to check the parameters of DbgServices Initialize."""
@@ -31,21 +33,29 @@ def check_init(method):
         return method(self, *args, **kwargs)
 
     return new_method
-
+##CheckHere!
 def check_add_watchpoint(method):
     """Wrapper method to check the parameters of DbgServices AddWatchpoint."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
-        [id, watch_condition, check_nodes, parameter_list], _ = parse_user_args(method, *args, **kwargs)
+        [id, watch_condition, check_node_list, parameter_list], _ = parse_user_args(method, *args, **kwargs)
 
-        type_check(id, (int,), "id")
-        type_check(watch_condition, (int,), "watch_condition")
-        for node_name, node_info in check_nodes.items():
+        check_uint32(id, "id")
+        check_uint32(watch_condition, "watch_condition")
+        for node_name, node_info in check_node_list.items():
             type_check(node_name, (str,), "node_name")
-            type_check(node_info, (dict,), "node_info")
-            for key, value in node_info.items():
-                type_check(key, (str,), "node_info_key")
+            for info_name, info_param in node_info.items():
+                type_check(info_name, (str,), "node parameter name")
+                if info_name is "device_id":
+                    for param in info_param:
+                        check_uint32(param, "device_id")
+                elif info_name is "is_parameter":
+                    type_check(info_param, (bool,), "is_parameter")
+                else:
+                    raise ValueError("Node parameter {} is not defined.".format(info_name))
+        param_names = ["param_{0}".format(i) for i in range(len(parameter_list))]
+        type_check_list(parameter_list, (cds.Parameter,), param_names)
 
         return method(self, *args, **kwargs)
 
@@ -58,7 +68,7 @@ def check_remove_watchpoint(method):
     def new_method(self, *args, **kwargs):
         [id], _ = parse_user_args(method, *args, **kwargs)
 
-        type_check(id, (int,), "id")
+        check_uint32(id, "id")
 
         return method(self, *args, **kwargs)
 
@@ -71,7 +81,7 @@ def check_check_watchpoints(method):
     def new_method(self, *args, **kwargs):
         [iteration], _ = parse_user_args(method, *args, **kwargs)
 
-        type_check(iteration, (int,), "iteration")
+        check_uint32(iteration, "iteration")
 
         return method(self, *args, **kwargs)
 
@@ -82,7 +92,10 @@ def check_read_tensors(method):
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
-        [info], _ = parse_user_args(method, *args, **kwargs)
+        [info_list], _ = parse_user_args(method, *args, **kwargs)
+
+        info_names = ["info_{0}".format(i) for i in range(len(info_list))]
+        type_check_list(info_list, (cds.TensorInfo,), info_names)
 
         return method(self, *args, **kwargs)
 
@@ -106,10 +119,11 @@ def check_tensor_info_init(method):
     @wraps(method)
     def new_method(self, *args, **kwargs):
         [node_name, slot, iteration, device_id, is_parameter], _ = parse_user_args(method, *args, **kwargs)
+
         type_check(node_name, (str,), "node_name")
-        type_check(slot, (int,), "slot")
-        type_check(iteration, (int,), "iteration")
-        type_check(device_id, (int,), "device_id")
+        check_uint32(slot, "slot")
+        check_uint32(iteration, "iteration")
+        check_uint32(device_id, "device_id")
         type_check(is_parameter, (bool,), "is_parameter")
 
         return method(self, *args, **kwargs)
@@ -122,10 +136,15 @@ def check_tensor_data_init(method):
     @wraps(method)
     def new_method(self, *args, **kwargs):
         [data_ptr, data_size, dtype, shape], _ = parse_user_args(method, *args, **kwargs)
+
         type_check(data_ptr, (bytes,), "data_ptr")
-        type_check(data_size, (int,), "data_size")
-        type_check(dtype, (int,), "dtype")
-        type_check_list(shape, (int,), "shape")
+        check_uint64(data_size, "data_size")
+        type_check(dtype, (int,), "dtype")        
+        shape_names = ["shape_{0}".format(i) for i in range(len(shape))]
+        type_check_list(shape, (int,), shape_names)
+
+        if len(data_ptr) != data_size:
+            raise ValueError("data_ptr length ({0}) is not equal to data_size ({1}).".format(len(data_ptr), data_size))
 
         return method(self, *args, **kwargs)
 
@@ -137,11 +156,15 @@ def check_watchpoint_hit_init(method):
     @wraps(method)
     def new_method(self, *args, **kwargs):
         [name, slot, condition, watchpoint_id, parameters, error_code, device_id], _ = parse_user_args(method, *args, **kwargs)
-        type_check(slot, (int,), "slot")
+
+        type_check(name, (str,), "name")
+        check_uint32(slot, "slot")
         type_check(condition, (int,), "condition")
-        type_check(watchpoint_id, (int,), "watchpoint_id")
+        check_uint32(watchpoint_id, "watchpoint_id")        
+        param_names = ["param_{0}".format(i) for i in range(len(parameters))]
+        type_check_list(parameters, (cds.Parameter,), param_names)
         type_check(error_code, (int,), "error_code")
-        type_check(device_id, (int,), "device_id")
+        check_uint32(device_id, "device_id")
 
         return method(self, *args, **kwargs)
 
@@ -153,6 +176,7 @@ def check_parameter_init(method):
     @wraps(method)
     def new_method(self, *args, **kwargs):
         [name, disabled, value, hit, actual_value], _ = parse_user_args(method, *args, **kwargs)
+
         type_check(name, (str,), "name")
         type_check(disabled, (bool,), "disabled")
         type_check(value, (float,), "value")
