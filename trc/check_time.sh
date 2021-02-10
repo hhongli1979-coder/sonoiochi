@@ -94,6 +94,7 @@ while getopts "fht:pdve:m:" opt; do
             ;; 
         m)
            model_name=${OPTARG}
+           echo " model name is ${model_name}"
            ;;
         ?)
             echo "unknown para"

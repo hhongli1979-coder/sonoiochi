@@ -33,7 +33,7 @@ void ElementMulAndDivNegSquare(const float *a, const float *b, const float *deno
 
 int ElementAbsGrad(const float *in1, const float *in2, float *out, int element_size) {
   for (int i = 0; i < element_size; i++) {
-    out[i] = (in1[i] < 0.f) ? -in2[i] : (in1[i] > 0.f) ? in2[i] : 0;
+    out[i] = (in1[i] < 0.f) ? -in2[i] : ((in1[i] > 0.f) ? in2[i] : 0);
   }
   return NNACL_OK;
 }
