@@ -137,7 +137,7 @@ int TrainSession::RunGraph(const KernelCallBack &before, const KernelCallBack &a
 
 int TrainSession::SaveToFile(const std::string &filename) const {
   size_t fb_size = 0;
-  auto *buf = reinterpret_cast<char *>(ExportToBuf(nullptr, &fb_size));
+  auto *buf = reinterpret_cast<char *>(model_->GetBuffer(&fb_size));
   if (buf == nullptr) {
     MS_LOG(ERROR) << "Could not Export Trained model";
     return lite::RET_NULL_PTR;
