@@ -107,7 +107,10 @@ int TrainSession::CompileTrainGraph(mindspore::lite::TrainModel *model) {
 
 TrainSession::~TrainSession() {
   mindspore::kernel::LiteKernel::FreeWorkspace();
-  delete model_;
+  if (model_ != nullptr) {
+    delete model_;
+    model_ = nullptr;
+  }
 }
 
 void *TrainSession::ExportToBuf(char *buf, size_t *len) const { return model_->ExportBuf(buf, len); }
@@ -152,7 +155,6 @@ int TrainSession::SaveToFile(const std::string &filename) const {
   ofs.seekp(0, std::ios::beg);
   ofs.write(buf, fb_size);
   ofs.close();
-  free(buf);
   return chmod(filename.c_str(), S_IRUSR);
 }
 
@@ -362,6 +364,7 @@ session::TrainSession *session::TrainSession::CreateSession(const char *model_bu
   if (ret != mindspore::lite::RET_OK) {
     MS_LOG(ERROR) << "init session failed";
     delete session;
+    delete model;
     return nullptr;
   }
 
