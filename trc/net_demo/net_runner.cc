@@ -22,6 +22,8 @@
 #include <tuple>
 #include <filesystem>
 #include <map>
+#include <cassert>
+#include <cstring>
 #include "include/train_session.h"
 #include "include/ms_tensor.h"
 #include "include/context.h"
