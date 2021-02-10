@@ -1,10 +1,10 @@
 #### classify all .h .c .cc files to FILE_SET
 set(CODER_SRC
         ${MICRO_DIR}/coder/coder.cc
-        ${MICRO_DIR}/coder/coder_context.cc
-        ${MICRO_DIR}/coder/coder_graph.cc
+        ${MICRO_DIR}/coder/context.cc
+        ${MICRO_DIR}/coder/graph.cc
         ${MICRO_DIR}/coder/debug.cc
-        ${MICRO_DIR}/coder/session_coder.cc
+        ${MICRO_DIR}/coder/session.cc
         )
 
 set(CODER_ALLOC_SRC
@@ -80,16 +80,7 @@ set(CODER_UTILS_SRC
         ${MICRO_DIR}/coder/utils/print_utils.cc
         )
 
-set(PRIMITIVE_OP_SRC
-        ${LITE_DIR}/src/ops/batch_norm.cc
-        ${LITE_DIR}/src/ops/primitive_c.cc
-        ${LITE_DIR}/src/ops/slice.cc
-        ${LITE_DIR}/src/ops/while.cc
-        )
-
 set(LITE_SRC
-        ${PRIMITIVE_OP_SRC}
-        ${LITE_DIR}/tools/common/flag_parser.cc
         ${LITE_DIR}/src/common/file_utils.cc
         ${LITE_DIR}/src/common/graph_util.cc
         ${LITE_DIR}/src/common/string_util.cc
@@ -98,10 +89,18 @@ set(LITE_SRC
         ${LITE_DIR}/src/tensorlist.cc
         ${LITE_DIR}/src/tensor.cc
         ${LITE_DIR}/src/common/log_adapter.cc
+        ### src/ops for parameter and infer shape
+        ${LITE_DIR}/src/ops/batch_norm.cc
+        ${LITE_DIR}/src/ops/primitive_c.cc
+        ${LITE_DIR}/src/ops/slice.cc
+        ${LITE_DIR}/src/ops/while.cc
+        ### nnacl
         ${LITE_DIR}/nnacl/int8/quantize.c
         ${LITE_DIR}/nnacl/int8/pack_int8.c
         ${LITE_DIR}/nnacl/int8/matmul_int8.c
         ${LITE_DIR}/nnacl/int8/fixed_point.c
+        ### tools
+        ${LITE_DIR}/tools/common/flag_parser.cc
         )
 
 list(APPEND FILE_SET ${CODER_SRC} ${CODER_UTILS_SRC} ${CODER_OPCODERS_SRC} ${CODER_GENERATOR_SRC}

@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MICRO_CODER_CODER_CONTEXT_H_
-#define MICRO_CODER_CODER_CONTEXT_H_
+#ifndef MINDSPORE_LITE_MICRO_CODER_CODER_CONTEXT_H_
+#define MINDSPORE_LITE_MICRO_CODER_CODER_CONTEXT_H_
 #include <map>
 #include <memory>
 #include <set>
@@ -106,4 +106,4 @@ class CoderContext {
 };
 
 }  // namespace mindspore::lite::micro
-#endif  // MICRO_CODER_CODER_CONTEXT_H_
+#endif  // MINDSPORE_LITE_MICRO_CODER_CONTEXT_H_

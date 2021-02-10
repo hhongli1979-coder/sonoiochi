@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MICRO_CODER_CONFIG_H
-#define MICRO_CODER_CONFIG_H
+#ifndef MINDSPORE_LITE_MICRO_CODER_CONFIG_H
+#define MINDSPORE_LITE_MICRO_CODER_CONFIG_H
 
 #include <string>
 

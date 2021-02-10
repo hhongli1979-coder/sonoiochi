@@ -20,8 +20,8 @@
 #include <set>
 #include <string>
 #include <memory>
-#include "coder/coder_context.h"
-#include "coder/coder_graph.h"
+#include "coder/context.h"
+#include "coder/graph.h"
 #include "coder/allocator/allocator.h"
 #include "include/errorcode.h"
 #include "src/lite_kernel.h"

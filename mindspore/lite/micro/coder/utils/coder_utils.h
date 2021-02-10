@@ -13,9 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MICRO_CODER_CODER_UTILS_CODER_UTILS_H_
-#define MICRO_CODER_CODER_UTILS_CODER_UTILS_H_
-
+#ifndef MINDSPORE_LITE_MICRO_CODER_UTILS_CODER_UTILS_H_
+#define MINDSPORE_LITE_MICRO_CODER_UTILS_CODER_UTILS_H_
 #include <limits>
 #include <vector>
 #include <string>
@@ -32,4 +31,4 @@ std::string EnumNameDataType(TypeId type);
 
 }  // namespace mindspore::lite::micro
 
-#endif  // MICRO_CODER_CODER_UTILS_CODER_UTILS_H_
+#endif  // MINDSPORE_LITE_MICRO_CODER_UTILS_CODER_UTILS_H_

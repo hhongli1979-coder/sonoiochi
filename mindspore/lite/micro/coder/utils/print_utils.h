@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_MICRO_PRINT_UTILS_H_
-#define MINDSPORE_MICRO_PRINT_UTILS_H_
+#ifndef MINDSPORE_LITE_MICRO_CODER_UTILS_PRINT_UTILS_H_
+#define MINDSPORE_LITE_MICRO_CODER_UTILS_PRINT_UTILS_H_
 
 #include <fstream>
 #include <sstream>
@@ -71,4 +71,4 @@ std::string GetVariableTypeName() {
 }
 }  // namespace mindspore::lite::micro
 
-#endif  // MINDSPORE_MICRO_PRINT_UTILS_H_
+#endif  // MINDSPORE_LITE_MICRO_CODER_UTILS_PRINT_UTILS_H_
