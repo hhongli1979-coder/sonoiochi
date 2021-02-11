@@ -104,7 +104,7 @@ int ApplyMomentumCPUKernel::OptimizerStep() {
   float learning_rate = lr_;
   float moment = reinterpret_cast<float *>(in_tensors_.at(4)->MutableData())[0];
   size_t length = in_tensors_.at(0)->ElementsNum();
-  size_t size = in_tensors_.at(0)->Size();
+
   size_t start = 0;
   size_t end = length;
 

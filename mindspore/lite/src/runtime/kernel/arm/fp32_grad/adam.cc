@@ -131,7 +131,7 @@ int AdamCPUKernel::OptimizerStep() {
   auto beta2 = reinterpret_cast<float *>(in_tensors_.at(7)->MutableData())[0];
   auto eps = reinterpret_cast<float *>(in_tensors_.at(8)->MutableData())[0];
   size_t length = in_tensors_.at(0)->ElementsNum();
-  size_t size = in_tensors_.at(0)->Size();
+
   size_t start = 0;
   size_t end = length;
   int ret = RET_OK;

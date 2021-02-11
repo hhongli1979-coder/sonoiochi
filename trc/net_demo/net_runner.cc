@@ -95,6 +95,7 @@ class NetRunner {
   bool verbose = false;
   bool inference = false;
   int save_checkpoint = 0;
+  int virtual_batch = -1;
 };
 
 NetRunner::~NetRunner() {
@@ -142,22 +143,27 @@ std::vector<mindspore::tensor::MSTensor *> NetRunner::SearchOutputs(
 }
 
 std::vector<int> NetRunner::FillData(std::vector<mindspore::tensor::MSTensor *> inputs,
-                                     const std::vector<DataLabelTuple> &dataset, bool is_train_set) const {
+                                     const std::vector<DataLabelTuple> &dataset, bool is_test_set) const {
   std::vector<int> labels_vec;
-  static unsigned int idx = 1;
+  static unsigned int idx = 0;
+  static unsigned int idx_train = 0;
   int total_size = dataset.size();
   char *data = reinterpret_cast<char *>(inputs.at(data_index)->MutableData());
   assert(total_size > 0);
+//is_test_set = true;
+  int idx_db = 0;
   for (int i = 0; i < batch_size; i++) {
-    if (is_train_set) {
-      idx = (idx + i) % total_size;
+    if (is_test_set) {
+      idx_db = (idx++) % total_size;
     } else {
-      idx = rand() % total_size;
+      //idx_db = (idx_train++) % total_size;
+      idx_db = rand() % total_size;
     }
+
     int label = 0;
     char *data_ = nullptr;
     if (!const_flag) {
-      std::tie(data_, label) = dataset[idx];
+      std::tie(data_, label) = dataset[idx_db];
       memcpy(data + i * data_size, data_, data_size);
     } else {
       float *float_data = reinterpret_cast<float *>(data);
@@ -184,7 +190,7 @@ float NetRunner::CheckAccuracy(mindspore::session::LiteSession *session, int max
   auto inputs = session->GetInputs();
   const std::vector<DataLabelTuple> test_set = ds.TestData();
   int tests = test_set.size() / batch_size;
-  if (max_tests != -1 && tests < max_tests) tests = max_tests;
+  if (max_tests != -1 && max_tests < tests) tests = max_tests;
 
   for (int i = 0; i < tests; i++) {
     auto labels = FillData(inputs, test_set, (max_tests == -1));
@@ -251,7 +257,7 @@ int NetRunner::InitDB() {
     std::cout << "No relevant data was found in " << data_dir << std::endl;
     assert(ds.TestData().size() != 0);
   }
-
+ 
   return ret;
 }
 
@@ -262,12 +268,18 @@ int NetRunner::train() {
   auto inputs = session->GetInputs();
   FigureInputs(inputs);
   // std::cout << "data size: " << data_size << "\nbatch size: " << batch_size << "\n";
-
   InitDB();
+  if (num_of_classes != inputs[label_index]->shape()[1]) {
+    int model_cls_num = inputs[label_index]->shape()[1];
+    std::cout << "cls number mismatch:"
+              << "db cls number=" << num_of_classes
+              << " model cls number=" << model_cls_num << std::endl;
+    num_of_classes = model_cls_num;
+  }
 
   if (epochs > 0) {
     session->Train();
-    session->SetupVirtualBatch(16);
+    session->SetupVirtualBatch(virtual_batch);
 #if TEST_LEARNING_RATE
     session->SetLearningRate(0.0010);
 #endif
@@ -306,10 +318,11 @@ int NetRunner::train() {
           min_loss = loss[0];
           if ((i > 9 * epochs / 10) || (last_loss_acc / min_loss >= 10)) {  // each time accuracy is increased by 5
             last_loss_acc = min_loss;
-
-            float acc = CheckTrainAccuracy(session, 10);
+#if 1
+            float acc = CheckTrainAccuracy(session, 250);
             if (max_acc < acc) max_acc = acc;
             printf("accuracy = %f max accuracy=%f\n", acc, max_acc);
+#endif
           }
         }
       }
@@ -333,7 +346,7 @@ void NetRunner::usage() {
 
 bool NetRunner::read_args(int argc, char *argv[]) {
   int opt;
-  while ((opt = getopt(argc, argv, "f:e:d:s:ihc:v")) != -1) {
+  while ((opt = getopt(argc, argv, "f:e:d:s:ihc:v:b:")) != -1) {
     switch (opt) {
       case 'f':
         fb_name = std::string(optarg);
@@ -357,6 +370,9 @@ bool NetRunner::read_args(int argc, char *argv[]) {
         break;
       case 's':
         save_checkpoint = atoi(optarg);
+        break;
+      case 'b':
+        virtual_batch = atoi(optarg);
         break;
       case 'h':
       default:
