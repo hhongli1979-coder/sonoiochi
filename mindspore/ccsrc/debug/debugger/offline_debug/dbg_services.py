@@ -186,7 +186,7 @@ class WatchpointHit():
 
 class Parameter():
     @check_parameter_init
-    def __init__(self, name, disabled, value, hit, actual_value):
+    def __init__(self, name, disabled, value, hit=False, actual_value=0.0):
         self.instance = cds.parameter(name, disabled, value, hit, actual_value)
 
     @property
