@@ -158,7 +158,7 @@ class TensorData {
   TensorData() : slot(0), execution_order(-1) {}
 
   TensorData(const TensorData &obj) {
-    std::cout << "Copy Constructor" << std::endl;
+    MS_LOG(INFO) << "Copy Constructor";
     this->name = obj.name;
     this->execution_order = obj.execution_order;
     this->slot = obj.slot;
@@ -335,7 +335,7 @@ void ConvertStringToDbgType(std::string &type_name) {
     this->data_type = DbgDataType::DT_FLOAT64;
     this->data_type_size = 8;
   } else {
-    //MS_LOG(EXCEPTION) << "Unexpected type name: " << type_name;
+    MS_LOG(EXCEPTION) << "Unexpected type name: " << type_name;
   }
 }
 
