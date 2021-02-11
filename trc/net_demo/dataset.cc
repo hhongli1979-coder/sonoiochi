@@ -108,8 +108,9 @@ void DataSet::InitializeCifar10BinDatabase(std::string dpath) {
 void DataSet::InitializeMNISTDatabase(std::string dpath) {
   int total_data = 0;
   num_of_classes_ = 10;
-  total_data += ReadMNISTFile(dpath + "/train-images-idx3-ubyte", dpath + "/train-labels-idx1-ubyte", &train_data_);
-  total_data += ReadMNISTFile(dpath + "/t10k-images-idx3-ubyte", dpath + "/t10k-labels-idx1-ubyte", &test_data_);
+  
+  total_data += ReadMNISTFile(dpath + "/train" + "/train-images-idx3-ubyte", dpath + "/train" + "/train-labels-idx1-ubyte", &train_data_);
+  total_data += ReadMNISTFile(dpath + "/test" + "/t10k-images-idx3-ubyte", dpath + "/test" + "/t10k-labels-idx1-ubyte", &test_data_);
 }
 
 int DataSet::ReadCifar10File(const std::string &file, std::vector<DataLabelTuple> *dataset) {

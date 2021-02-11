@@ -1281,9 +1281,17 @@ table IsFinite {
 }
 
 table BatchMatMul {
-    adj_x : bool = false;
     adj_y : bool = false;
 }
 
+
+table LinSpace {
+}
+
+table UniformReal {
+    seed : int;
+    seed2 : int;
+}
 table AbsGrad {
+    transpose_a :bool;
 }

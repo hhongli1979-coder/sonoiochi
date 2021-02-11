@@ -18,7 +18,6 @@
 #include <vector>
 #include <string>
 #include <tuple>
-#include <unordered_map>
 #include "include/lite_session.h"
 
 namespace mindspore {
@@ -97,8 +96,9 @@ class TrainSession : public session::LiteSession {
 
   /// \brief Get output MindSpore Lite MSTensors of Training model prediction
   ///
-  /// \return The map of output tensor name and MindSpore Lite MSTensor.
-  virtual std::unordered_map<std::string, mindspore::tensor::MSTensor *> GetPredictions() const = 0;
+  /// \return a vector of output tensors (MindSpore Lite MSTensor).
+  virtual std::vector<tensor::MSTensor *> GetPredictions() const = 0;
+
   /// \brief Set part of the name that identify a loss kernel
   /// \param[in] loss_name Identifucation name for loss kernels
   void SetLossName(std::string loss_name) { loss_name_ = loss_name; }
@@ -109,7 +109,6 @@ class TrainSession : public session::LiteSession {
 
  private:
   std::string loss_name_ = "loss_fn";
-
 };
 }  // namespace session
 }  // namespace mindspore

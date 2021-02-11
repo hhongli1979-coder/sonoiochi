@@ -38,7 +38,11 @@ done
 
 
 # Set models config filepath
+if [${MODELS_CFG} = "" ]; then
 models_mindspore_train_config=${basepath}/models_ms_train.cfg
+else
+models_mindspore_train_config=${MODELS_CFG}
+fi
 
 logs_path=${basepath}/logs_train
 rm -rf ${logs_path}

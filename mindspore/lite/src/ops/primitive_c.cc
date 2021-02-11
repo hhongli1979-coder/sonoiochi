@@ -170,8 +170,11 @@
 #include "src/ops/crop_and_resize.h"
 #include "src/ops/nonzero.h"
 #include "src/ops/erf.h"
-#include "src/ops/is_finite.h"
 #include "src/ops/batch_matmul.h"
+#include "src/ops/lin_space.h"
+#include "src/ops/uniform_real.h"
+#include "src/ops/rank.h"
+#include "src/ops/is_finite.h"
 
 #ifdef SUPPORT_TRAIN
 #include "src/ops/neg_grad.h"
@@ -550,6 +553,8 @@ std::shared_ptr<PrimitiveC> PrimitiveC::Create(const Primitive &prim, const std:
     return NewPrimitiveC<Dequant>(prim, inputs, quantType);
   } else if (op_type == "Flatten") {
     return NewPrimitiveC<Flatten>(prim, inputs, quantType);
+  } else if (op_type == "FloorDiv") {
+    return NewPrimitiveC<FloorDiv>(prim, inputs, quantType);
   } else if ((op_type == "FusedBatchNorm") || (op_type == "FusedBatchNormEx")) {
     return NewPrimitiveC<FusedBatchNorm>(prim, inputs, quantType);
   } else if ((op_type == "make_tuple") || (op_type == "MakeTuple")) {
@@ -580,6 +585,8 @@ std::shared_ptr<PrimitiveC> PrimitiveC::Create(const Primitive &prim, const std:
     return NewPrimitiveC<Reduce>(prim, inputs, quantType);
   } else if (op_type == "Reshape") {
     return NewPrimitiveC<Reshape>(prim, inputs, quantType);
+  } else if (op_type == "Rsqrt") {
+    return NewPrimitiveC<Rsqrt>(prim, inputs, quantType);
   } else if (op_type == "Sin") {
     return NewPrimitiveC<Sin>(prim, inputs, quantType);
   } else if (op_type == "Slice") {
@@ -1050,6 +1057,12 @@ PrimitiveC *PrimitiveC::Create(mindspore::schema::PrimitiveT *primitive) {
       return new (std::nothrow) IsFinite(primitive);
     case schema::PrimitiveType_BatchMatMul:
       return new (std::nothrow) BatchMatMul(primitive);
+    case schema::PrimitiveType_LinSpace:
+      return new (std::nothrow) LinSpace(primitive);
+    case schema::PrimitiveType_UniformReal:
+      return new (std::nothrow) UniformReal(primitive);
+    case schema::PrimitiveType_Rank:
+      return new (std::nothrow) Rank(primitive);
 #ifdef SUPPORT_TRAIN
     case schema::PrimitiveType_ActivationGrad:
       return new (std::nothrow) ActivationGrad(primitive);

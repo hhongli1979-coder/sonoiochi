@@ -16,7 +16,8 @@ CFLAGS := -g -Ofast -std=c++17  \
 	-I $(BASE_DIR)/mindspore/core \
 	-I $(BASE_DIR)/third_party/flatbuffers/include \
 	-I $(BASE_DIR)/third_party/securec/include  \
-	-I $(BASE_DIR)/graphengine/third_party/fwkacllib/inc
+	-I $(BASE_DIR)/graphengine/third_party/fwkacllib/inc \
+	-I $(BASE_DIR) \
 
 
 ifeq ($(TARGET),rpi4)
