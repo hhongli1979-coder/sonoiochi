@@ -185,7 +185,7 @@ int NetTrain::CompareOutput() {
       break;
     }
     i++;
-    delete bin_buf;
+    delete[] bin_buf;
   }
 
   if (!has_error) {
@@ -438,7 +438,7 @@ int NetTrain::RunNetTrain() {
       std::cout << "Run SaveToFile error";
       return RET_ERROR;
     }
-    // delete session_;
+    delete session_;
     status = RunExportedNet();
     if (status != RET_OK) {
       MS_LOG(ERROR) << "Run Exported model error: " << status;

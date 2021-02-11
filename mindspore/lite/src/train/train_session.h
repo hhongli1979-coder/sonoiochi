@@ -81,8 +81,12 @@ class TrainSession : virtual public session::TrainSession, virtual public lite::
     return lite::RET_ERROR;
   }
 
-  std::unordered_map<std::string, mindspore::tensor::MSTensor *> GetPredictions() const override {
-    return eval_output_tensor_map_;
+  std::vector<tensor::MSTensor *> GetPredictions() const override {
+    std::vector<tensor::MSTensor *> outputs;
+    for (auto it = eval_output_tensor_map_.begin(); it != eval_output_tensor_map_.end(); ++it) {
+      outputs.push_back(it->second);
+    }
+    return outputs;
   }
 
  protected:

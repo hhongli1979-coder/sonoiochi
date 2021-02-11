@@ -12,7 +12,7 @@ sys.path.append(model_zoo_path + 'official/cv/mobilenetv2/')
 from src.mobilenetV2 import MobileNetV2Backbone, MobileNetV2Head, mobilenet_v2
 
 M.context.set_context(mode=M.context.PYNATIVE_MODE,device_target="GPU", save_graphs=False)
-batch = 16
+batch = 2
 # get epoch number
 epoch_num = 1
 if (len(sys.argv) > 1):

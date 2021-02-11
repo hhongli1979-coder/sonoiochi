@@ -18,7 +18,6 @@
 #include <vector>
 #include <string>
 #include <tuple>
-#include <unordered_map>
 #include "include/lite_session.h"
 
 namespace mindspore {
@@ -97,8 +96,8 @@ class TrainSession : public session::LiteSession {
 
   /// \brief Get output MindSpore Lite MSTensors of Training model prediction
   ///
-  /// \return The map of output tensor name and MindSpore Lite MSTensor.
-  virtual std::unordered_map<std::string, mindspore::tensor::MSTensor *> GetPredictions() const = 0;
+  /// \return a vector of output tensors (MindSpore Lite MSTensor).
+  virtual std::vector<tensor::MSTensor *> GetPredictions() const = 0;
 
  protected:
   bool train_mode_ = false;
