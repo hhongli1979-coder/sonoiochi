@@ -552,6 +552,8 @@ std::shared_ptr<PrimitiveC> PrimitiveC::Create(const Primitive &prim, const std:
     return NewPrimitiveC<Dequant>(prim, inputs, quantType);
   } else if (op_type == "Flatten") {
     return NewPrimitiveC<Flatten>(prim, inputs, quantType);
+  } else if (op_type == "FloorDiv") {
+    return NewPrimitiveC<FloorDiv>(prim, inputs, quantType);
   } else if ((op_type == "FusedBatchNorm") || (op_type == "FusedBatchNormEx")) {
     return NewPrimitiveC<FusedBatchNorm>(prim, inputs, quantType);
   } else if ((op_type == "make_tuple") || (op_type == "MakeTuple")) {
@@ -582,6 +584,8 @@ std::shared_ptr<PrimitiveC> PrimitiveC::Create(const Primitive &prim, const std:
     return NewPrimitiveC<Reduce>(prim, inputs, quantType);
   } else if (op_type == "Reshape") {
     return NewPrimitiveC<Reshape>(prim, inputs, quantType);
+  } else if (op_type == "Rsqrt") {
+    return NewPrimitiveC<Rsqrt>(prim, inputs, quantType);
   } else if (op_type == "Sin") {
     return NewPrimitiveC<Sin>(prim, inputs, quantType);
   } else if (op_type == "Slice") {
