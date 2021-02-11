@@ -300,7 +300,7 @@ IFS="-" read -r -a file_name_array <<< "$file_name"
 version=${file_name_array[2]}
 
 # Set models config filepath
-if [${MODELS_CFG} = "" ]; then
+if [ -z "${MODELS_CFG}" ]; then
 models_mindspore_train_config=${basepath}/models_ms_train.cfg
 else
 models_mindspore_train_config=${MODELS_CFG}

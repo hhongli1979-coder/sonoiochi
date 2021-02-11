@@ -1281,7 +1281,8 @@ table IsFinite {
 }
 
 table BatchMatMul {
-    adj_y : bool = false;
+   transpose_a :bool;
+   transpose_b :bool;
 }
 
 
