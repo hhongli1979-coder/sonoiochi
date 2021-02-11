@@ -40,9 +40,9 @@ AccuracyMetrics::AccuracyMetrics(int accuracy_metrics,
 }
 
 void AccuracyMetrics::Update(std::vector<tensor::MSTensor *> inputs, std::vector<tensor::MSTensor *> outputs) {
-  for (int i =0 ; i < input_indexes_.size(); i++) {
-    if ((inputs.size() <= input_indexes_[i]) ||
-        (outputs.size() <= output_indexes_[i])) {
+  for (unsigned int i = 0 ; i < input_indexes_.size(); i++) {
+    if ((inputs.size() <= static_cast<unsigned int>(input_indexes_[i])) ||
+        (outputs.size() <= static_cast<unsigned int>(output_indexes_[i]))) {
       MS_LOG(WARNING) << "indices " << input_indexes_[i] << "/" << output_indexes_[i] <<
                          " is outside of input/output range";
       return;

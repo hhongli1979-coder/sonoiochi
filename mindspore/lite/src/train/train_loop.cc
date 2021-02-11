@@ -119,7 +119,7 @@ int TrainLoop::Eval(Dataset* ds, std::vector<session::TrainLoopCallBack *> cbs, 
 }
 
 int TrainLoop::LoadData(std::vector<tensor::MSTensor *> inputs, std::shared_ptr<Iterator> iter) {
-  int num_of_inputs = inputs.size();
+  auto num_of_inputs = inputs.size();
   if (num_of_inputs == 0) {
     return RET_STOP_TRAINING;
   }
@@ -131,10 +131,10 @@ int TrainLoop::LoadData(std::vector<tensor::MSTensor *> inputs, std::shared_ptr<
     return RET_STOP_TRAINING;
   }
 
-  for (int i = 0; i < num_of_inputs; i++) {
+  for (unsigned int i = 0; i < num_of_inputs; i++) {
     unsigned char *input_data = reinterpret_cast<unsigned char *>(inputs.at(i)->MutableData());
     const unsigned char *row_data = reinterpret_cast<const unsigned char *>(row_vec.at(i).MutableData());
-    int data_size = row_vec.at(i).DataSize();
+    auto data_size = row_vec.at(i).DataSize();
     if (data_size != inputs.at(i)->Size()) {
       MS_LOG(WARNING) << "Model Input tensor " << i << " size ("<< inputs.at(i)->Size() <<
                          ") does not match dataset size (" << data_size << ")\n";
@@ -146,7 +146,7 @@ int TrainLoop::LoadData(std::vector<tensor::MSTensor *> inputs, std::shared_ptr<
 }
 
 int TrainLoop::LoadPartialData(std::vector<tensor::MSTensor *> inputs, std::shared_ptr<Iterator> iter) {
-  int num_of_inputs = inputs.size();
+  auto num_of_inputs = inputs.size();
   if (num_of_inputs == 0) {
     return RET_STOP_TRAINING;
   }
@@ -158,10 +158,10 @@ int TrainLoop::LoadPartialData(std::vector<tensor::MSTensor *> inputs, std::shar
     return RET_STOP_TRAINING;
   }
 
-  for (int i = 0; i < row_vec.size(); i++) {
+  for (unsigned int i = 0; i < row_vec.size(); i++) {
     unsigned char *input_data = reinterpret_cast<unsigned char *>(inputs.at(i)->MutableData());
     const unsigned char *row_data = reinterpret_cast<const unsigned char *>(row_vec.at(i).MutableData());
-    int data_size = row_vec.at(i).DataSize();
+    auto data_size = row_vec.at(i).DataSize();
     if (data_size != inputs.at(i)->Size()) {
       MS_LOG(WARNING) << "Model Input tensor " << i << " size ("<< inputs.at(i)->Size() <<
                          ") does not match dataset size (" << data_size << ")\n";
