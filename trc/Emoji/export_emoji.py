@@ -28,7 +28,7 @@ label = M.Tensor(np.zeros([BATCH, CLS_NUM]).astype(np.float32))
 
 parameters = ParameterTuple(net.c5.trainable_params())
 loss_fn = M.nn.SoftmaxCrossEntropyWithLogits(sparse=False)#, reduction='mean')
-optimizer = M.nn.SGD(parameters, learning_rate=0.01, momentum=0.9, weight_decay=1e-3)
+optimizer = M.nn.SGD(parameters, learning_rate=0.01, momentum=0.9, weight_decay=1e-2)
 
 net_with_Train = TrainWrap(net, loss_fn, optimizer, parameters)
 export(net_with_Train, x, label, file_name="emoji_train", file_format='MINDIR')

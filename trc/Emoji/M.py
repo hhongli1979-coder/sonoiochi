@@ -127,13 +127,18 @@ class Head(T.nn.Module):
 
 episodic_dataset = None
 episodic_backbone = None
-class EPISODIC_KMNIST(T.utils.data.Dataset):
-    def __init__(self, targets_ixs_dict, train, transform):
+class EPISODIC_DATASET(T.utils.data.Dataset):
+    def __init__(self, targets_ixs_dict, train, transform, dataset_type='emnist'):
         self.transform = transform
         self.targets_ixs_dict = targets_ixs_dict
         global episodic_dataset
         if episodic_dataset is None:            
-            dataset=TV.datasets.EMNIST(root='/opt/share/dataset', split='balanced', train=train, download=True)
+            if dataset_type == 'emnist':
+                print('using emnist', flush=True)
+                dataset=TV.datasets.EMNIST(root='/opt/share/dataset', split='balanced', train=train, download=True)
+            else:
+                print('using jemnist', flush=True)
+                dataset=TV.datasets.ImageFolder(root='/opt/share/dataset/JEMNIST', transform=TV.transforms.Grayscale())
             episodic_dataset = dataset
         else:
             dataset = episodic_dataset
@@ -159,32 +164,49 @@ class EPISODIC_KMNIST(T.utils.data.Dataset):
         return self.transform(self.images[ix]), self.targets[ix]
             
 
-def create_epoisodic_kmnist_dls(wayc, shotc, batch_size_for_test=32):
-    targets = np.random.permutation(36)[:wayc] + 10
+def create_epoisodic_dls(wayc, shotc, batch_size_for_test=32, dataset_type='emnist'):
+    if dataset_type == 'emnist':
+        print('creating emnist dataset', flush=True)
+        targets = np.random.permutation(36)[:wayc] + 10
+        val_targets_ixs_dict = {target:range(2000) for target in targets} # use all test images for the target
+        train_targets_ixs_dict = {target:np.random.permutation(100)[:shotc] for target in targets}
+    else:
+        print('creating jemnist dataset', flush=True)
+        val_targets_ixs_dict = {}
+        train_targets_ixs_dict = {}
+        for c in range(3):
+            p = np.random.permutation(15)
+            train_targets_ixs_dict[c] = p[:shotc]
+            val_targets_ixs_dict[c] = p[shotc:]
+
     vdl = T.utils.data.DataLoader(
-        dataset    = EPISODIC_KMNIST(
-            targets_ixs_dict={target:range(2000) for target in targets}, # use all test images for the target
+        dataset    = EPISODIC_DATASET(
+            targets_ixs_dict=val_targets_ixs_dict,
             train=True,
             transform=TV.transforms.Compose([
                 TV.transforms.ToTensor(),
                 # TV.transforms.Normalize(MEAN, STD)
                 BinaryNorm(),
-            ])),
+            ]),
+            dataset_type = dataset_type,
+        ),
         batch_size = batch_size_for_test,
         shuffle    = True,
         pin_memory = True,
         drop_last  = False,
     )
     tdl = T.utils.data.DataLoader(
-        dataset    = EPISODIC_KMNIST(
-            targets_ixs_dict={target:np.random.permutation(100)[:shotc] for target in targets},
+        dataset    = EPISODIC_DATASET(
+            targets_ixs_dict=train_targets_ixs_dict,
             train=False,
             transform=TV.transforms.Compose([
                 TV.transforms.RandomAffine(30, translate=(0.2,0.2), scale=(0.8,1.2), shear=20),
                 TV.transforms.ToTensor(),
                 # TV.transforms.Normalize(MEAN, STD)
                 BinaryNorm(),
-            ])),
+            ]),
+            dataset_type = dataset_type,
+        ),
         batch_size = wayc*shotc,
         shuffle    = True,
         pin_memory = True,
@@ -193,7 +215,7 @@ def create_epoisodic_kmnist_dls(wayc, shotc, batch_size_for_test=32):
     return tdl, vdl
 
 class Episode:
-    def __init__(self, wayc, shotc, batch_size_for_test=32, backbone=None):
+    def __init__(self, wayc, shotc, batch_size_for_test=32, backbone=None, dataset_type='emnist'):
         global episodic_backbone
         if backbone is not None:
             episodic_backbone = backbone
@@ -205,7 +227,7 @@ class Episode:
         self.wayc = wayc
         self.shotc = shotc
         self.batch_size_for_test = batch_size_for_test
-        self.tdl, self.vdl = create_epoisodic_kmnist_dls(wayc, shotc, batch_size_for_test)
+        self.tdl, self.vdl = create_epoisodic_dls(wayc, shotc, batch_size_for_test, dataset_type=dataset_type)
     def reset_head(self):
         self.head = Head(self.wayc)
     def train(self):
@@ -214,11 +236,11 @@ class Episode:
         opt = T.optim.SGD(
             itertools.chain(
                 self.head.parameters(),
-                self.backbone.parameters()
+                # self.backbone.parameters()
             ),
             momentum=0.9,
             lr=0.01,
-            weight_decay=1e-3,
+            weight_decay=1e-2,
         )
         self.head = self.head.train()
         for _ in range(150):
