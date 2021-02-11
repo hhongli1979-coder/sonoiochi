@@ -25,11 +25,11 @@
     delete debug_services;
   }
 
-
   std::string DbgServices::GetVersion() {
     MS_LOG(INFO) << "get version is called";
-    return "1.0.0";
+    return "1.2.0";
   }
+
   int32_t DbgServices::Initialize(std::string dump_folder_path) {
     MS_LOG(INFO) << "cpp DbgServices initialize dump folder path " << dump_folder_path;
     debug_services->SetDumpDir(dump_folder_path);

@@ -215,7 +215,7 @@ void DebugServices::ReadDumpedTensor(std::vector<std::string> name, std::vector<
                                    std::vector<unsigned int> slot, std::vector<unsigned int> device_id,
                                    std::vector<unsigned int> iteration, std::vector<std::shared_ptr<TensorData>> *result_list) {
   for (unsigned int i = 0; i < name.size(); i++) {
-    // form prefix of the tensor file to read
+    // form prefix of the tensor file to read from graph pb node name
     std::string dump_style_kernel_name = name[i];
     const std::string strsrc = "/";
     const std::string strdst = "--";
@@ -233,7 +233,7 @@ void DebugServices::ReadDumpedTensor(std::vector<std::string> name, std::vector<
     // search files in dir for the one that meets the filename prefix and read the file into memory
     DIR *d;
     d = opendir(specific_dump_dir.c_str());
-    std::vector<char> *buffer;
+    std::vector<char> *buffer = NULL;
     std::string type_name = "";
     std::vector<int64_t> shape;
     unsigned long data_size = 0;
@@ -247,8 +247,8 @@ void DebugServices::ReadDumpedTensor(std::vector<std::string> name, std::vector<
             continue;
           }
 
-          // get the shape and type
-          // find "_shape"
+          // found a file, now get the shape and type
+          // find "_shape_" in the filename
           std::string shape_delimiter = "_shape_";
           unsigned int str_pos = file_name.find(shape_delimiter) + shape_delimiter.length();
 
@@ -270,21 +270,22 @@ void DebugServices::ReadDumpedTensor(std::vector<std::string> name, std::vector<
             }
           }
 
+          // read the tensor data from the file
           std::string file_path = specific_dump_dir + "/" + file_name;
-
           std::ifstream infile;
           infile.open(file_path.c_str(), std::ios::binary | std::ios::ate);
           if (!infile.is_open()) {
             MS_LOG(ERROR) << "Failed to open bin file " << file_name;
             break;
           }
-          data_size = infile.tellg();
+          unsigned long file_size = infile.tellg();
           infile.seekg(0, std::ios::beg);
-          buffer = new std::vector<char>(data_size);
-          if (!infile.read(buffer->data(), data_size)) {
+          buffer = new std::vector<char>(file_size);
+          if (!infile.read(buffer->data(), file_size)) {
             MS_LOG(ERROR) << "Failed to read in bin file " << file_name;
             break;
           }
+          data_size = file_size;
           infile.close();
         }
       }
@@ -298,11 +299,18 @@ void DebugServices::ReadDumpedTensor(std::vector<std::string> name, std::vector<
     tensor_data->SetName(backend_name[i]);
     tensor_data->SetExecutionOrder(0);
     tensor_data->SetSlot(slot[i]);
-    tensor_data->SetDataPtr(buffer->data());
+    if (data_size) {
+      tensor_data->SetDataPtr(buffer->data());
+    }
+    else {
+      tensor_data->SetDataPtr(NULL);
+    }
     tensor_data->SetByteSize(data_size);
     tensor_data->SetType(type_name);
     tensor_data->SetShape(shape);
-    tensor_loader_->LoadNewTensor(tensor_data, false);
+    if (data_size) {
+      tensor_loader_->LoadNewTensor(tensor_data, false);
+    }
 
     // add to result_list
     result_list->push_back(tensor_data);  
