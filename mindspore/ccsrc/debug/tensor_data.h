@@ -292,8 +292,8 @@ void ConvertMsToDbgType(unsigned int &type) {
       this->data_type = DbgDataType::DT_BASE_FLOAT;
       this->data_type_size = 4;
       break;      
-    //default:
-      //MS_LOG(EXCEPTION) << "Unexpected type id: " << type;
+    default:
+      MS_LOG(EXCEPTION) << "Unexpected type id: " << type;
   }
 }
 
@@ -335,7 +335,9 @@ void ConvertStringToDbgType(std::string &type_name) {
     this->data_type = DbgDataType::DT_FLOAT64;
     this->data_type_size = 8;
   } else {
-    MS_LOG(EXCEPTION) << "Unexpected type name: " << type_name;
+    MS_LOG(WARNING) << "Unexpected type name: " << type_name;
+    this->data_type = DbgDataType::DT_UNDEFINED;
+    this->data_type_size = 0;
   }
 }
 
