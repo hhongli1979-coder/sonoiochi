@@ -16,7 +16,6 @@
 
 #include "src/runtime/kernel/npu/arithmetic_self_npu.h"
 #include <string>
-#include "include/graph/op/all_ops.h"
 #include "src/kernel_registry.h"
 
 using mindspore::kernel::KERNEL_ARCH::kNPU;
@@ -67,6 +66,9 @@ int ArithmeticSelfNPUKernel::SetNPUInputs(const std::vector<lite::Tensor *> &inp
       break;
     case PrimitiveType_Sqrt:
       op = CreateOperator<hiai::op::Sqrt>(npu_inputs[0], name_);
+      break;
+    case PrimitiveType_Rsqrt:
+      op = CreateOperator<hiai::op::Rsqrt>(npu_inputs[0], name_);
       break;
     case PrimitiveType_Sin:
       op = CreateOperator<hiai::op::Sin>(npu_inputs[0], name_);

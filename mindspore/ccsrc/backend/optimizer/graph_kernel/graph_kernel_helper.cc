@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -39,27 +39,6 @@
 namespace mindspore {
 namespace opt {
 namespace {
-void DebugDump(const FuncGraphPtr &graph, std::stringstream *buf) {
-  (*buf) << "Parameters: \n";
-  const auto &parameters = graph->parameters();
-  (*buf) << "size: " << parameters.size() << "\n";
-  for (const auto &p : parameters) {
-    (*buf) << "\t" << p->DebugString(2) << "\n";
-  }
-  (*buf) << "ValueNodes: \n";
-  const auto &value_nodes = graph->value_nodes();
-  (*buf) << "size: " << value_nodes.size() << "\n";
-  for (const auto &v : value_nodes) {
-    (*buf) << "\t" << v.first->DebugString(2) << "\n";
-  }
-  (*buf) << "CNodes: \n";
-  const auto &all_nodes = graph->nodes();
-  (*buf) << "size: " << all_nodes.size() << "\n";
-  for (const auto &n : all_nodes) {
-    (*buf) << "\t" << n->DebugString(2) << "\n";
-  }
-}
-
 bool IsMakeTupleOut(const AnfNodePtr &out, AnfNodePtrList *real_outs) {
   MS_EXCEPTION_IF_NULL(real_outs);
   if (IsPrimitiveCNode(out, prim::kPrimMakeTuple)) {
@@ -89,132 +68,6 @@ AbstractBasePtr GetOutputAbstract(const AnfNodePtr &node, size_t output_idx) {
     return out_spec->cast<abstract::AbstractTuplePtr>()->elements()[output_idx];
   }
   return out_spec;
-}
-
-ValueNodePtr ProcessAttrsForCast(const CNodePtr &cnode, const std::string &attr_name) {
-  auto dst_type = AnfAlgo::GetNodeAttr<std::string>(cnode, attr_name);
-  auto type = TypeIdToType(kernel::DtypeToTypeId(dst_type));
-  auto type_val_node = NewValueNode(type);
-  return type_val_node;
-}
-
-const std::map<std::string, std::function<ValueNodePtr(const CNodePtr &cnode, const std::string &attr_name)>>
-  attrs_process_map = {
-    {kCastOpName, ProcessAttrsForCast},
-};
-
-ValueNodePtr ProcessAttrValue(const CNodePtr &cnode, const std::string &attr_name) {
-  auto op_name = AnfAlgo::GetCNodeName(cnode);
-  if (attrs_process_map.count(op_name) != 0) {
-    return attrs_process_map.at(op_name)(cnode, attr_name);
-  }
-
-  auto attr_val = AnfAlgo::GetNodeAttr<ValuePtr>(cnode, attr_name);
-  auto attr_val_node = NewValueNode(attr_val);
-  return attr_val_node;
-}
-
-AnfNodePtr ConstAttrToInput(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
-                            const std::unordered_set<size_t> &input_attrs) {
-  MS_EXCEPTION_IF_NULL(func_graph);
-  MS_EXCEPTION_IF_NULL(cnode);
-  MS_LOG(DEBUG) << "process node: " << cnode->DebugString(2);
-  if (input_attrs.empty()) {
-    return nullptr;
-  }
-
-  auto input_names = AnfAlgo::GetNodeAttr<std::vector<std::string>>(cnode, kAttrInputNames);
-  MS_LOG(DEBUG) << "ori_input_names: " << kernel::Vector2Str(input_names);
-  std::vector<AnfNodePtr> new_inputs;
-  std::vector<std::string> new_input_names;
-  const auto &inputs = cnode->inputs();
-  for (size_t i = 0; i < inputs.size() - 1; ++i) {
-    new_input_names.push_back(input_names[i]);
-  }
-
-  (void)new_inputs.insert(new_inputs.end(), inputs.begin(), inputs.end());
-  bool need_update = false;
-  for (size_t i = inputs.size() - 1; i < input_names.size(); ++i) {
-    auto attr_name = input_names[i];
-    if (input_attrs.find(i) == input_attrs.end()) {
-      MS_LOG(WARNING) << "Other type input between tensors and attrs, name: " << attr_name
-                      << ", node: " << cnode->DebugString(2);
-      new_input_names.push_back(attr_name);
-      continue;
-    }
-    if (!AnfAlgo::HasNodeAttr(attr_name, cnode)) {
-      MS_LOG(EXCEPTION) << "Attr: " << attr_name << " not found in node: " << cnode->DebugString(2);
-    }
-
-    // Hardcode. It should convert attrs value according to format, like op ReduceSum.
-    auto attr_val_node = ProcessAttrValue(cnode, attr_name);
-    new_inputs.push_back(attr_val_node);
-    new_input_names.push_back(attr_name);
-    need_update = true;
-    MS_LOG(DEBUG) << "convert attr: " << attr_name << " to input, value: " << attr_val_node;
-  }
-  MS_LOG(DEBUG) << "new_input_names: " << kernel::Vector2Str(new_input_names);
-
-  if (!need_update) {
-    return nullptr;
-  }
-
-  auto new_cnode = func_graph->NewCNode(new_inputs);
-  // we do not modify abstract and kernel info.
-  new_cnode->set_abstract(cnode->abstract());
-  new_cnode->set_kernel_info(cnode->kernel_info_ptr());
-  AnfAlgo::SetNodeAttr(kAttrInputNames, MakeValue(new_input_names), new_cnode);
-  return new_cnode;
-}
-
-AnfNodePtr DeleteAttrInInput(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
-                             const std::unordered_set<size_t> &input_attrs) {
-  MS_EXCEPTION_IF_NULL(func_graph);
-  MS_EXCEPTION_IF_NULL(cnode);
-  MS_LOG(DEBUG) << "process node: " << cnode->DebugString(2);
-  if (input_attrs.empty()) {
-    return nullptr;
-  }
-
-  auto input_names = AnfAlgo::GetNodeAttr<std::vector<std::string>>(cnode, kAttrInputNames);
-  MS_LOG(DEBUG) << "ori_input_names: " << kernel::Vector2Str(input_names);
-  std::vector<AnfNodePtr> new_inputs;
-  std::vector<std::string> new_input_names;
-
-  const auto &inputs = cnode->inputs();
-  new_inputs.push_back(inputs[0]);
-  bool need_update = false;
-  for (size_t i = 0; i < inputs.size() - 1; ++i) {
-    auto input_node = inputs[i + 1];
-    MS_EXCEPTION_IF_NULL(input_node);
-    // The attrs counts from 0
-    if (input_attrs.find(i) != input_attrs.end() && input_node->isa<ValueNode>()) {
-      auto value_node = input_node->cast<ValueNodePtr>();
-      MS_EXCEPTION_IF_NULL(value_node);
-      MS_LOG(DEBUG) << "delete attr input: " << i << " of node: " << cnode->DebugString(2);
-      if (i >= input_names.size()) {
-        MS_LOG(EXCEPTION) << "Index " << i << " is larger than input names size: " << input_names.size();
-      }
-      need_update = true;
-    } else {
-      new_inputs.push_back(input_node);
-      if (i < input_names.size()) {
-        new_input_names.push_back(input_names[i]);
-      }
-    }
-  }
-  MS_LOG(DEBUG) << "new_input_names: " << kernel::Vector2Str(new_input_names);
-
-  if (!need_update) {
-    return nullptr;
-  }
-
-  auto new_cnode = func_graph->NewCNode(new_inputs);
-  // we do not modify abstract and kernel info.
-  new_cnode->set_abstract(cnode->abstract());
-  new_cnode->set_kernel_info(cnode->kernel_info_ptr());
-  AnfAlgo::SetNodeAttr(kAttrInputNames, MakeValue(new_input_names), new_cnode);
-  return new_cnode;
 }
 
 AnfNodePtrList EliminateMakeTuple(const FuncGraphPtr &fg, const FuncGraphManagerPtr &mng) {
@@ -274,7 +127,7 @@ bool ConvertNonscalarTensorToParameter(const FuncGraphPtr &fg, AnfNodePtrList *i
   MS_EXCEPTION_IF_NULL(inputs_ptr);
   auto nodes = TopoSort(fg->get_return());
 
-  std::map<ValuePtr, AnfNodePtrList> vmap;
+  OrderedMap<ValuePtr, AnfNodePtrList> vmap;
   for (const auto &node : nodes) {
     if (!node->isa<CNode>()) {
       continue;
@@ -394,59 +247,6 @@ void SetNewKernelInfo(const AnfNodePtr &new_node, const FuncGraphPtr &fg, const 
   graph_info_builder.SetFusionType(kernel::FusionType::OPAQUE);
   auto graph_selected_info = graph_info_builder.Build();
   AnfAlgo::SetSelectKernelBuildInfo(graph_selected_info, new_node.get());
-}
-
-void ConstAttrToInput(const FuncGraphPtr &func_graph) {
-  MS_EXCEPTION_IF_NULL(func_graph);
-  auto mng = func_graph->manager();
-  MS_EXCEPTION_IF_NULL(mng);
-  std::vector<AnfNodePtr> todos;
-  kernel::GetValidKernelNodes(func_graph, &todos);
-  for (const auto &node : todos) {
-    ConstInputToAttrInfoRegister reg;
-    if (!ConstInputToAttrInfoRegistry::Instance().GetRegisterByOpName(AnfAlgo::GetCNodeName(node), &reg)) {
-      continue;
-    }
-    auto new_node = ConstAttrToInput(func_graph, node->cast<CNodePtr>(), reg.GetConstInputAttrInfo());
-    if (new_node != nullptr && new_node != node) {
-      mng->Replace(node, new_node);
-    }
-  }
-}
-
-void DeleteAttrInInput(const FuncGraphPtr &func_graph) {
-  MS_EXCEPTION_IF_NULL(func_graph);
-  auto mng = func_graph->manager();
-  MS_EXCEPTION_IF_NULL(mng);
-  std::vector<AnfNodePtr> todos;
-  kernel::GetValidKernelNodes(func_graph, &todos);
-  for (const auto &node : todos) {
-    ConstInputToAttrInfoRegister reg;
-    if (!ConstInputToAttrInfoRegistry::Instance().GetRegisterByOpName(AnfAlgo::GetCNodeName(node), &reg)) {
-      continue;
-    }
-    auto new_node = DeleteAttrInInput(func_graph, node->cast<CNodePtr>(), reg.GetConstInputAttrInfo());
-    if (new_node != nullptr && new_node != node) {
-      mng->Replace(node, new_node);
-    }
-  }
-}
-
-AnfNodePtrList GetExpandOuts(const AnfNodePtrList &outs) {
-  AnfNodePtrList res;
-  if (outs.size() <= 1) {
-    return outs;
-  }
-
-  for (auto out : outs) {
-    AnfNodePtrList real_outs;
-    if (IsMakeTupleOut(out, &real_outs)) {
-      res.insert(res.end(), real_outs.begin(), real_outs.end());
-      continue;
-    }
-    res.push_back(out);
-  }
-  return res;
 }
 
 AnfNodePtr CreateNewFuseCNode(const FuncGraphPtr &func_graph, const FuncGraphPtr &fg, const AnfNodePtrList &inputs,
@@ -590,7 +390,7 @@ bool AnfToJsonDesc(const AnfNodePtrList &nodes, const DumpOption &dump_option, n
     op_nodes = nodes;
   } else {
     // When there are basic and composite ops, the composite ops should be inline to the basic ones' graph,
-    // so a new graph generation should be done (beacuse they may in the main graph!).
+    // so a new graph generation should be done (because they may in the main graph!).
     // If address_node_map is wanted, we should map the new node in new graph to the old nodes. But... not support now.
     MS_LOG(EXCEPTION) << "No support mixed with basic and composite ops now!";
   }
@@ -661,65 +461,7 @@ FuncGraphPtr JsonDescToAnf(const std::string &json_desc, const std::vector<AnfNo
     MS_LOG(ERROR) << "Akg decode json to graph failed.";
     return nullptr;
   }
-
-  pipeline::ResourcePtr resource = std::make_shared<pipeline::Resource>();
-  auto mng = resource->manager();
-  MS_EXCEPTION_IF_NULL(mng);
-  mng->AddFuncGraph(fg);
-  ConstAttrToInput(fg);
-  std::stringstream buf;
-  buf << "===================== graph after ConstAttrToInput " << fg->ToString() << " =====================\n";
-  DebugDump(fg, &buf);
-  MS_LOG(DEBUG) << buf.str();
-
-  // Do infer and specialize.
-  AbstractBasePtrList args_spec_list;
-  std::for_each(inputs.begin(), inputs.end(),
-                [&args_spec_list](const AnfNodePtr &node) { args_spec_list.push_back(node->abstract()); });
-  auto infer_fg = pipeline::Renormalize(resource, fg, args_spec_list);
-  if (infer_fg == nullptr) {
-    MS_LOG(ERROR) << "Infer decoded graph failed.";
-    return nullptr;
-  }
-  buf.str("");
-  buf << "===================== graph after Renormalize " << infer_fg->ToString() << " =====================\n";
-  DebugDump(infer_fg, &buf);
-  MS_LOG(DEBUG) << buf.str();
-
-  // delete no use inputs(attrs), like op ReduceSum(axis).
-  DeleteAttrInInput(infer_fg);
-  buf.str("");
-  buf << "===================== graph after DeleteAttrInInput " << infer_fg->ToString() << " =====================\n";
-  DebugDump(infer_fg, &buf);
-  MS_LOG(DEBUG) << buf.str();
-
-  // clone a new graph.
-  auto new_fg = TransformableClone(infer_fg, std::make_shared<TraceTransform>("akg_decode"));
-  return new_fg;
-}
-
-std::unordered_set<PrimitivePtr> GetExpandOps() {
-  std::unordered_set<PrimitivePtr> expand_ops = {
-    prim::kPrimSquare,
-    prim::kPrimGeluGrad,
-#if ENABLE_D
-    prim::kPrimTile,
-    prim::kPrimSqrtGrad,
-    prim::kPrimClipByNormNoDivSum,
-#elif ENABLE_GPU
-    prim::kPrimBiasAdd,
-    prim::kPrimBiasAddGrad,
-    prim::kPrimGelu,
-    prim::kPrimFusedAdam,
-    prim::kPrimFusedAdamWeightDecay,
-    prim::kPrimReduceMean,
-    prim::kPrimMaximumGrad,
-    prim::kPrimMinimumGrad,
-    prim::kPrimGkDropout,
-    prim::kPrimDropoutGrad,
-#endif
-  };
-  return expand_ops;
+  return fg;
 }
 
 std::string ExtractGraphKernelName(const AnfNodePtrList &cnodes, const string &prefix, const string &postfix) {
@@ -741,19 +483,19 @@ std::string ExtractGraphKernelName(const AnfNodePtrList &cnodes, const string &p
 std::vector<PrimitivePtr> GetFusibleOpList() {
 #if ENABLE_D
   std::vector<PrimitivePtr> fusible_basic_ops = {
-    prim::kPrimAbs,        prim::kPrimRound,      prim::kPrimNeg,     prim::kPrimExp,     prim::kPrimTensorAdd,
+    prim::kPrimAbs,        prim::kPrimRound,      prim::kPrimNeg,     prim::kPrimExp,     prim::kPrimAdd,
     prim::kPrimExpandDims, prim::kPrimMul,        prim::kPrimMinimum, prim::kPrimMaximum, prim::kPrimLog,
     prim::kPrimPow,        prim::kPrimSub,        prim::kPrimRsqrt,   prim::kPrimSqrt,    prim::kPrimAddN,
     prim::kPrimEqual,      prim::kPrimReciprocal, prim::kPrimTanh,    prim::kPrimReshape, prim::kPrimTranspose,
     prim::kPrimCast,       prim::kPrimRealDiv};
 #elif ENABLE_GPU
   std::vector<PrimitivePtr> fusible_basic_ops = {
-    prim::kPrimAbs,     prim::kPrimRound,      prim::kPrimNeg,       prim::kPrimExp,     prim::kPrimTensorAdd,
+    prim::kPrimAbs,     prim::kPrimRound,      prim::kPrimNeg,       prim::kPrimExp,     prim::kPrimAdd,
     prim::kPrimRealDiv, prim::kPrimMul,        prim::kPrimMinimum,   prim::kPrimMaximum, prim::kPrimLog,
     prim::kPrimPow,     prim::kPrimSub,        prim::kPrimRsqrt,     prim::kPrimSqrt,    prim::kPrimAddN,
     prim::kPrimEqual,   prim::kPrimReciprocal, prim::KPrimTransData, prim::kPrimSelect,  prim::kPrimGreater,
-    prim::kPrimAssign,  prim::kPrimReduceSum,  prim::kPrimTanh,      prim::kPrimReshape, prim::kPrimTranspose,
-    prim::kPrimCast,    prim::kPrimExpandDims};
+    prim::kPrimCast,    prim::kPrimReduceSum,  prim::kPrimTanh,      prim::kPrimReshape, prim::kPrimTranspose,
+    prim::kPrimAssign,  prim::kPrimExpandDims};
 #else
   std::vector<PrimitivePtr> fusible_basic_ops;
 #endif
@@ -984,8 +726,8 @@ CNodePtr CreateCNode(const std::vector<AnfNodePtr> &inputs, const FuncGraphPtr &
   if (AnfAlgo::IsRealKernel(cnode)) {
     // if the node only has the primitive(such as getNext) or the node's input has a feature map input
     // then the node's output is a feature map output
-    AnfAlgo::SetNodeAttr(kIsFeatureMapOutput, MakeValue(kernel_info->is_feature_map()), cnode);
-    AnfAlgo::SetNodeAttr(kIsFeatureMapInputList, MakeValue(feature_map_input_indexs), cnode);
+    SetNodeAttrSafely(kIsFeatureMapOutput, MakeValue(kernel_info->is_feature_map()), cnode);
+    SetNodeAttrSafely(kIsFeatureMapInputList, MakeValue(feature_map_input_indexs), cnode);
   }
 
   // Setup kernel build info.
@@ -1015,6 +757,46 @@ CNodePtr CreateCNode(const std::vector<AnfNodePtr> &inputs, const FuncGraphPtr &
 
   func_graph->AddNode(cnode);
   return cnode;
+}
+
+void SetNodeAttrSafely(const std::string &key, const ValuePtr &value, const AnfNodePtr &node) {
+  // Make CNode safe to set attr firstly.
+  auto cnode = node->cast<CNodePtr>();
+  if (cnode == nullptr) {
+    return;
+  }
+  AnfNodePtrList new_inputs = {NewValueNode(AnfAlgo::GetCNodePrimitive(cnode)->Clone())};
+  auto inputs = cnode->inputs();
+  new_inputs.insert(new_inputs.end(), inputs.begin() + 1, inputs.end());
+  cnode->set_inputs(new_inputs);
+
+  // Set attr secondly.
+  AnfAlgo::SetNodeAttr(key, value, node);
+}
+
+bool IsKeepBasicNode(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (!node->isa<CNode>()) {
+    return false;
+  }
+  auto cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+
+  static std::vector<std::string> contagious_attrs = {"inplace_group", "inplace_algo", "inplace_output_index",
+                                                      "aggregate", "aggregate_input_indexx"};
+  static std::vector<std::function<bool(const AnfNodePtr &node)>> attrs_with_value = {
+    [](const AnfNodePtr &n) -> bool { return AnfAlgo::GetBooleanAttr(n, "skip"); }};
+
+  // If node contain attribute in contagious_attrs, it have to keep basic no matter what the value is.
+  // If node contain attribute in attrs_with_value, it only have to keep basic when the check result is true.
+  if (std::any_of(contagious_attrs.cbegin(), contagious_attrs.cend(),
+                  [&cnode](const std::string &attr_name) -> bool { return AnfAlgo::HasNodeAttr(attr_name, cnode); }) ||
+      std::any_of(attrs_with_value.cbegin(), attrs_with_value.cend(),
+                  [&cnode](std::function<bool(const AnfNodePtr &node)> func) -> bool { return func(cnode); })) {
+    return true;
+  }
+
+  return false;
 }
 }  // namespace opt
 }  // namespace mindspore

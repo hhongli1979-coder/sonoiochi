@@ -1,4 +1,4 @@
-# Copyright 2019 Huawei Technologies Co., Ltd
+# Copyright 2019-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -17,12 +17,13 @@ Functions to support dataset serialize and deserialize.
 """
 import json
 import os
+import pickle
 import sys
 
 import mindspore.common.dtype as mstype
 from mindspore import log as logger
 from . import datasets as de
-from ..vision.utils import Inter, Border
+from ..vision.utils import Inter, Border, ImageBatchFormat
 
 
 def serialize(dataset, json_filepath=""):
@@ -40,16 +41,13 @@ def serialize(dataset, json_filepath=""):
         OSError cannot open a file
 
     Examples:
-        >>> import mindspore.dataset as ds
-        >>> import mindspore.dataset.transforms.c_transforms as C
-        >>> DATA_DIR = "../../data/testMnistData"
-        >>> data = ds.MnistDataset(DATA_DIR, 100)
-        >>> one_hot_encode = C.OneHot(10)  # num_classes is input argument
-        >>> data = data.map(operation=one_hot_encode, input_column_names="label")
-        >>> data = data.batch(batch_size=10, drop_remainder=True)
-        >>>
-        >>> ds.engine.serialize(data, json_filepath="mnist_dataset_pipeline.json")  # serialize it to json file
-        >>> serialized_data = ds.engine.serialize(data)  # serialize it to Python dict
+        >>> dataset = ds.MnistDataset(mnist_dataset_dir, 100)
+        >>> one_hot_encode = c_transforms.OneHot(10)  # num_classes is input argument
+        >>> dataset = dataset.map(operation=one_hot_encode, input_column_names="label")
+        >>> dataset = dataset.batch(batch_size=10, drop_remainder=True)
+        >>> # serialize it to json file
+        >>> ds.engine.serialize(dataset, json_filepath="/path/to/mnist_dataset_pipeline.json")
+        >>> serialized_data = ds.engine.serialize(dataset)  # serialize it to Python dict
     """
     return dataset.to_json(json_filepath)
 
@@ -69,20 +67,16 @@ def deserialize(input_dict=None, json_filepath=None):
         OSError cannot open a file.
 
     Examples:
-        >>> import mindspore.dataset as ds
-        >>> import mindspore.dataset.transforms.c_transforms as C
-        >>> DATA_DIR = "../../data/testMnistData"
-        >>> data = ds.MnistDataset(DATA_DIR, 100)
-        >>> one_hot_encode = C.OneHot(10)  # num_classes is input argument
-        >>> data = data.map(operation=one_hot_encode, input_column_names="label")
-        >>> data = data.batch(batch_size=10, drop_remainder=True)
-        >>>
+        >>> dataset = ds.MnistDataset(mnist_dataset_dir, 100)
+        >>> one_hot_encode = c_transforms.OneHot(10)  # num_classes is input argument
+        >>> dataset = dataset.map(operation=one_hot_encode, input_column_names="label")
+        >>> dataset = dataset.batch(batch_size=10, drop_remainder=True)
         >>> # Use case 1: to/from json file
-        >>> ds.engine.serialize(data, json_filepath="mnist_dataset_pipeline.json")
-        >>> data = ds.engine.deserialize(json_filepath="mnist_dataset_pipeline.json")
+        >>> ds.engine.serialize(dataset, json_filepath="/path/to/mnist_dataset_pipeline.json")
+        >>> dataset = ds.engine.deserialize(json_filepath="/path/to/mnist_dataset_pipeline.json")
         >>> # Use case 2: to/from Python dictionary
-        >>> serialized_data = ds.engine.serialize(data)
-        >>> data = ds.engine.deserialize(input_dict=serialized_data)
+        >>> serialized_data = ds.engine.serialize(dataset)
+        >>> dataset = ds.engine.deserialize(input_dict=serialized_data)
 
     """
     data = None
@@ -168,6 +162,17 @@ def create_node(node):
     # Find a matching Dataset class and call the constructor with the corresponding args.
     # When a new Dataset class is introduced, another if clause and parsing code needs to be added.
     # Dataset Source Ops (in alphabetical order)
+    pyobj = create_dataset_node(pyclass, node, dataset_op)
+    if not pyobj:
+        # Dataset Ops (in alphabetical order)
+        pyobj = create_dataset_operation_node(node, dataset_op)
+
+    return pyobj
+
+
+def create_dataset_node(pyclass, node, dataset_op):
+    """Parse the key, value in the dataset node dictionary and instantiate the Python Dataset object"""
+    pyobj = None
     if dataset_op == 'CelebADataset':
         sampler = construct_sampler(node.get('sampler'))
         num_samples = check_and_replace_input(node.get('num_samples'), 0, None)
@@ -189,7 +194,7 @@ def create_node(node):
 
     elif dataset_op == 'ClueDataset':
         shuffle = to_shuffle_mode(node.get('shuffle'))
-        if shuffle is not None and isinstance(shuffle, str):
+        if isinstance(shuffle, str):
             shuffle = de.Shuffle(shuffle)
         num_samples = check_and_replace_input(node.get('num_samples'), 0, None)
         pyobj = pyclass(node['dataset_files'], node.get('task'),
@@ -205,7 +210,7 @@ def create_node(node):
 
     elif dataset_op == 'CSVDataset':
         shuffle = to_shuffle_mode(node.get('shuffle'))
-        if shuffle is not None and isinstance(shuffle, str):
+        if isinstance(shuffle, str):
             shuffle = de.Shuffle(shuffle)
         num_samples = check_and_replace_input(node.get('num_samples'), 0, None)
         pyobj = pyclass(node['dataset_files'], node.get('field_delim'),
@@ -237,7 +242,7 @@ def create_node(node):
 
     elif dataset_op == 'TextFileDataset':
         shuffle = to_shuffle_mode(node.get('shuffle'))
-        if shuffle is not None and isinstance(shuffle, str):
+        if isinstance(shuffle, str):
             shuffle = de.Shuffle(shuffle)
         num_samples = check_and_replace_input(node.get('num_samples'), 0, None)
         pyobj = pyclass(node['dataset_files'], num_samples,
@@ -246,7 +251,7 @@ def create_node(node):
 
     elif dataset_op == 'TFRecordDataset':
         shuffle = to_shuffle_mode(node.get('shuffle'))
-        if shuffle is not None and isinstance(shuffle, str):
+        if isinstance(shuffle, str):
             shuffle = de.Shuffle(shuffle)
         num_samples = check_and_replace_input(node.get('num_samples'), 0, None)
         pyobj = pyclass(node['dataset_files'], node.get('schema'), node.get('columns_list'),
@@ -260,15 +265,20 @@ def create_node(node):
                         num_samples, node.get('num_parallel_workers'), node.get('shuffle'),
                         node.get('decode'), sampler, node.get('num_shards'), node.get('shard_id'))
 
-    # Dataset Ops (in alphabetical order)
-    elif dataset_op == 'Batch':
+    return pyobj
+
+
+def create_dataset_operation_node(node, dataset_op):
+    """Parse the key, value in the dataset operation node dictionary and instantiate the Python Dataset object"""
+    pyobj = None
+    if dataset_op == 'Batch':
         pyobj = de.Dataset().batch(node['batch_size'], node.get('drop_remainder'))
 
     elif dataset_op == 'Map':
         tensor_ops = construct_tensor_ops(node.get('operations'))
         pyobj = de.Dataset().map(tensor_ops, node.get('input_columns'), node.get('output_columns'),
                                  node.get('column_order'), node.get('num_parallel_workers'),
-                                 True, node.get('callbacks'))
+                                 False, None, node.get('callbacks'))
 
     elif dataset_op == 'Project':
         pyobj = de.Dataset().project(node['columns'])
@@ -292,7 +302,7 @@ def create_node(node):
         pyobj = de.Dataset().to_device(node.get('send_epoch_end'), node.get('create_data_info_queue'))
 
     elif dataset_op == 'Zip':
-        # Create ZipDataset instance, giving dummy input dataset that will be overrided in the caller.
+        # Create ZipDataset instance, giving dummy input dataset that will be overrode in the caller.
         pyobj = de.ZipDataset((de.Dataset(), de.Dataset()))
 
     else:
@@ -335,64 +345,58 @@ def construct_tensor_ops(operations):
     """Instantiate tensor op object(s) based on the information from dictionary['operations']"""
     result = []
     for op in operations:
-        op_name = op['tensor_op_name']
-        op_module_vis = sys.modules["mindspore.dataset.vision.c_transforms"]
-        op_module_trans = sys.modules["mindspore.dataset.transforms.c_transforms"]
+        op_name = op.get('tensor_op_name')
+        op_params = op.get('tensor_op_params')
 
-        if op_name == "HwcToChw": op_name = "HWC2CHW"
-        if hasattr(op_module_vis, op_name):
-            op_class = getattr(op_module_vis, op_name)
-        elif hasattr(op_module_trans, op_name[:-2]):
-            op_name = op_name[:-2]  # to remove op from the back of the name
-            op_class = getattr(op_module_trans, op_name)
+        if op.get('is_python_front_end_op'):  # check if it's a py_transform op
+            result.append(pickle.loads(op_params.encode()))
         else:
-            raise RuntimeError(op_name + " is not yet supported by deserialize().")
+            if op_name == "HwcToChw": op_name = "HWC2CHW"
+            if op_name == "UniformAug": op_name = "UniformAugment"
+            op_module_vis = sys.modules["mindspore.dataset.vision.c_transforms"]
+            op_module_trans = sys.modules["mindspore.dataset.transforms.c_transforms"]
 
-        # Transforms Ops (in alphabetical order)
-        if op_name == 'OneHot':
-            result.append(op_class(op['num_classes']))
+            if hasattr(op_module_vis, op_name):
+                op_class = getattr(op_module_vis, op_name, None)
+            elif hasattr(op_module_trans, op_name[:-2]):
+                op_name = op_name[:-2]  # to remove op from the back of the name
+                op_class = getattr(op_module_trans, op_name, None)
+            else:
+                raise RuntimeError(op_name + " is not yet supported by deserialize().")
 
-        elif op_name == 'TypeCast':
-            result.append(op_class(to_mstype(op['data_type'])))
+            if op_params is None:  # If no parameter is specified, call it directly
+                result.append(op_class())
+            else:
+                # Input parameter type cast
+                for key, val in op_params.items():
+                    if key in ['center', 'fill_value']:
+                        op_params[key] = tuple(val)
+                    elif key in ['interpolation', 'resample']:
+                        op_params[key] = Inter(to_interpolation_mode(val))
+                    elif key in ['padding_mode']:
+                        op_params[key] = Border(to_border_mode(val))
+                    elif key in ['data_type']:
+                        op_params[key] = to_mstype(val)
+                    elif key in ['image_batch_format']:
+                        op_params[key] = to_image_batch_format(val)
+                    elif key in ['policy']:
+                        op_params[key] = to_policy(val)
+                    elif key in ['transform', 'transforms']:
+                        op_params[key] = construct_tensor_ops(val)
 
-        # Vision Ops (in alphabetical order)
-        elif op_name == 'CenterCrop':
-            result.append(op_class(op['size']))
-
-        elif op_name == 'Decode':
-            result.append(op_class(op.get('rgb')))
-
-        elif op_name == 'HWC2CHW':
-            result.append(op_class())
-
-        elif op_name == 'Normalize':
-            result.append(op_class(op['mean'], op['std']))
-
-        elif op_name == 'Pad':
-            result.append(op_class(op['padding'], tuple(op['fill_value']), Border(to_border_mode(op['padding_mode']))))
-
-        elif op_name == 'RandomColorAdjust':
-            result.append(op_class(op.get('brightness'), op.get('contrast'), op.get('saturation'),
-                                   op.get('hue')))
-
-        elif op_name == 'RandomCrop':
-            result.append(op_class(op['size'], op.get('padding'), op.get('pad_if_needed'),
-                                   tuple(op.get('fill_value')), Border(to_border_mode(op.get('padding_mode')))))
-
-        elif op_name == 'RandomRotation':
-            result.append(op_class(op['degrees'], to_interpolation_mode(op.get('interpolation_mode')), op.get('expand'),
-                                   tuple(op.get('center')), tuple(op.get('fill_value'))))
-
-        elif op_name == 'Rescale':
-            result.append(op_class(op['rescale'], op['shift']))
-
-        elif op_name == 'Resize':
-            result.append(op_class(op['size'], to_interpolation_mode(op.get('interpolation'))))
-
-        else:
-            raise ValueError("Tensor op name is unknown: {}.".format(op_name))
-
+                result.append(op_class(**op_params))
     return result
+
+
+def to_policy(op_list):
+    policy_tensor_ops = []
+    for policy_list in op_list:
+        sub_policy_tensor_ops = []
+        for policy_item in policy_list:
+            sub_policy_tensor_ops.append(
+                (construct_tensor_ops(policy_item.get('tensor_op')), policy_item.get('prob')))
+        policy_tensor_ops.append(sub_policy_tensor_ops)
+    return policy_tensor_ops
 
 
 def to_shuffle_mode(shuffle):
@@ -437,7 +441,12 @@ def to_mstype(data_type):
     }[data_type]
 
 
+def to_image_batch_format(image_batch_format):
+    return {
+        0: ImageBatchFormat.NHWC,
+        1: ImageBatchFormat.NCHW
+    }[image_batch_format]
+
+
 def check_and_replace_input(input_value, expect, replace):
-    if input_value == expect:
-        return replace
-    return input_value
+    return replace if input_value == expect else input_value

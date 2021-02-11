@@ -17,7 +17,7 @@ ${adb} -s ${device_id} push ${app_path} ${work_dir}
 #push input data
 ${adb} -s ${device_id} push "${in_folder}/${model_name}_input1.bin" ${work_dir}
 ${adb} -s ${device_id} push "${in_folder}/${model_name}_input2.bin" ${work_dir}
-${adb} -s ${device_id} push "${in_folder}/${model_name}_outputs.bin" ${work_dir}
+${adb} -s ${device_id} push "${in_folder}/${model_name}_output*.bin" ${work_dir}
 #push model
 ${adb} -s ${device_id} push ${model_path} ${work_dir}
 #push libraries
@@ -31,7 +31,7 @@ adb_cmd=$(cat <<-ENDM
         --epochs=${epoch_num} \
         --modelFile=${model_name}_train.ms \
         --inDataFile=${model_name}_input1.bin,${model_name}_input2.bin \
-        --expectedDataFile=${model_name}_outputs.bin \
+        --expectedDataFile=${model_name}_output \
         --exportFile=${tmp_dir}/${model_name}_train_exported.ms \
         --timeProfiling=true \
         --numThreads=${threads}
@@ -55,7 +55,7 @@ function run_pc() {
    --epochs=${epoch_num} \
    --modelFile=${model_path} \
    --inDataFile="${in_folder}/${model_name}_input1.bin,${in_folder}/${model_name}_input2.bin" \
-   --expectedDataFile="${in_folder}/${model_name}_outputs.bin" \
+   --expectedDataFile="${in_folder}/${model_name}_output" \
    --timeProfiling=true \
    --numThreads=${threads}
 }
@@ -76,7 +76,7 @@ while getopts "fht:pdve:m:" opt; do
             platform="pc"
             ;;
         v)
-           debug="valgrind --leak-check=full"
+           debug="valgrind --leak-check=full --track-origins=yes" # --vgdb=yes --vgdb-error=0"
            echo "debug is valgrind"
            platform="pc"
             ;;

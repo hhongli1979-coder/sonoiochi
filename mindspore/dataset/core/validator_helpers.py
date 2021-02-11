@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -16,13 +16,13 @@
 General Validators.
 """
 import inspect
+import numbers
 from multiprocessing import cpu_count
 import os
 import numpy as np
 
 import mindspore._c_dataengine as cde
 from ..engine import samplers
-
 # POS_INT_MIN is used to limit values from starting from 0
 POS_INT_MIN = 1
 UINT8_MAX = 255
@@ -288,14 +288,16 @@ def check_sampler_shuffle_shard_options(param_dict):
     """
     shuffle, sampler = param_dict.get('shuffle'), param_dict.get('sampler')
     num_shards, shard_id = param_dict.get('num_shards'), param_dict.get('shard_id')
-
-    type_check(sampler, (type(None), samplers.BuiltinSampler, samplers.Sampler), "sampler")
+    num_samples = param_dict.get('num_samples')
+    check_sampler(sampler)
 
     if sampler is not None:
         if shuffle is not None:
             raise RuntimeError("sampler and shuffle cannot be specified at the same time.")
-        if num_shards is not None:
+        if num_shards is not None or shard_id is not None:
             raise RuntimeError("sampler and sharding cannot be specified at the same time.")
+        if num_samples is not None:
+            raise RuntimeError("sampler and num_samples cannot be specified at the same time.")
 
     if num_shards is not None:
         check_pos_int32(num_shards)
@@ -384,6 +386,37 @@ def check_tensor_op(param, param_name):
     if not isinstance(param, cde.TensorOp) and not callable(param) and not getattr(param, 'parse', None):
         raise TypeError("{0} is neither a c_transform op (TensorOperation) nor a callable pyfunc.".format(param_name))
 
+def check_sampler(sampler):
+    """
+    Check if the sampler is of valid input.
+
+    Args:
+        param(Union[list, samplers.Sampler, samplers.BuiltinSampler, None]): sampler
+
+    Returns:
+        Exception: TypeError if error
+    """
+    builtin = False
+    base_sampler = False
+    list_num = False
+    if sampler is not None:
+        if isinstance(sampler, samplers.BuiltinSampler):
+            builtin = True
+        elif isinstance(sampler, samplers.Sampler):
+            base_sampler = True
+        else:
+            # check for list of numbers
+            list_num = True
+            # subset sampler check
+            subset_sampler = sampler
+            if not isinstance(sampler, list):
+                subset_sampler = [sampler]
+
+            for _, item in enumerate(subset_sampler):
+                if not isinstance(item, numbers.Number):
+                    list_num = False
+        if not (builtin or base_sampler or list_num):
+            raise TypeError("Argument sampler is not of type Sampler, BuiltinSamplers, or list of numbers")
 
 def replace_none(value, default):
     return value if value is not None else default

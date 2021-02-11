@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -15,14 +15,24 @@
 
 """debug_ops"""
 from types import FunctionType, MethodType
+
+from mindspore import context
 from ..._checkparam import Validator as validator
 from ..._checkparam import Rel
 from ...common import dtype as mstype
 from ..primitive import prim_attr_register, PrimitiveWithInfer
 
 
+def _check_mode(class_name):
+    """Check for PyNative mode."""
+    mode = context.get_context('mode')
+    if mode == context.PYNATIVE_MODE:
+        raise RuntimeError(f'{class_name} operator does not support PyNative mode.')
+
+
 def _check_summary_param(name, value, class_name):
     """Checks the name and value is valid for summary."""
+    _check_mode(class_name)
     n_type = name['dtype']
     n_value = name['value']
     validator.check_value_type('name', n_type, [type(mstype.string)], class_name)
@@ -56,7 +66,7 @@ class ScalarSummary(PrimitiveWithInfer):
         ...     def __init__(self,):
         ...         super(SummaryDemo, self).__init__()
         ...         self.summary = ops.ScalarSummary()
-        ...         self.add = ops.TensorAdd()
+        ...         self.add = ops.Add()
         ...
         ...     def construct(self, x, y):
         ...         name = "x"
@@ -69,6 +79,7 @@ class ScalarSummary(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """init"""
+        self.add_prim_attr("side_effect_io", True)
 
     def __infer__(self, name, value):
         _check_summary_param(name, value, self.__class__.__name__)
@@ -109,6 +120,7 @@ class ImageSummary(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """init"""
+        self.add_prim_attr("side_effect_io", True)
 
     def __infer__(self, name, value):
         _check_summary_param(name, value, self.__class__.__name__)
@@ -139,7 +151,7 @@ class TensorSummary(PrimitiveWithInfer):
         ...     def __init__(self,):
         ...         super(SummaryDemo, self).__init__()
         ...         self.summary = ops.TensorSummary()
-        ...         self.add = ops.TensorAdd()
+        ...         self.add = ops.Add()
         ...
         ...     def construct(self, x, y):
         ...         x = self.add(x, y)
@@ -152,6 +164,7 @@ class TensorSummary(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """init"""
+        self.add_prim_attr("side_effect_io", True)
 
     def __infer__(self, name, value):
         _check_summary_param(name, value, self.__class__.__name__)
@@ -181,7 +194,7 @@ class HistogramSummary(PrimitiveWithInfer):
         ...     def __init__(self,):
         ...         super(SummaryDemo, self).__init__()
         ...         self.summary = ops.HistogramSummary()
-        ...         self.add = ops.TensorAdd()
+        ...         self.add = ops.Add()
         ...
         ...     def construct(self, x, y):
         ...         x = self.add(x, y)
@@ -194,6 +207,7 @@ class HistogramSummary(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """init"""
+        self.add_prim_attr("side_effect_io", True)
 
     def __infer__(self, name, value):
         _check_summary_param(name, value, self.__class__.__name__)
@@ -257,6 +271,7 @@ class InsertGradientOf(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, f):
+        self.add_prim_attr('side_effect_backprop', True)
         self.f = f
 
     def infer_shape(self, x_shape):
@@ -331,10 +346,11 @@ class Print(PrimitiveWithInfer):
         In pynative mode, please use python print function.
         In graph mode, the bool, int, float, tuple, and list would be converted into Tensor to print,
         str remains unchanged.
+        In GPU, all input elements should be the same type and string is not supported.
 
     Inputs:
         - **input_x** (Union[Tensor, bool, int, float, str, tuple, list]) - The graph node to attach to.
-          Supports multiple inputs which are separated by ','.
+          Supports multiple inputs which are separated by ','. GPU does not support string as an input.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
@@ -362,7 +378,7 @@ class Print(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self):
-        self.add_prim_attr("_side_effect", True)
+        self.add_prim_attr("side_effect_io", True)
 
     def __call__(self, *args):
         for arg in args:
@@ -372,7 +388,8 @@ class Print(PrimitiveWithInfer):
         return [1]
 
     def infer_dtype(self, *inputs):
-        for ele in inputs:
+        # check argument types except the last one (io state).
+        for ele in inputs[:-1]:
             if isinstance(ele, (tuple, list)):
                 self.infer_dtype(*ele)
             else:
@@ -399,7 +416,7 @@ class Assert(PrimitiveWithInfer):
         ...     def __init__(self):
         ...         super(AssertDemo, self).__init__()
         ...         self.assert1 = ops.Assert(summarize=10)
-        ...         self.add = ops.TensorAdd()
+        ...         self.add = ops.Add()
         ...
         ...     def construct(self, x, y):
         ...         data = self.add(x, y)

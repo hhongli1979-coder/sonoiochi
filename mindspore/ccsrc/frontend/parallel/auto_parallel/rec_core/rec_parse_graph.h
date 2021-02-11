@@ -78,7 +78,7 @@ const std::map<std::string, OperatorType> DictOpType{
   // Elm-wise OP
   {TRANSPOSE, OperatorType::kRecElmWiseOp},
   {L2_NORMALIZE, OperatorType::kRecElmWiseOp},
-  {TENSOR_ADD, OperatorType::kRecElmWiseOp},
+  {ADD, OperatorType::kRecElmWiseOp},
   {TENSOR_DOT, OperatorType::kRecElmWiseOp},
   {SUB, OperatorType::kRecElmWiseOp},
   {MUL, OperatorType::kRecElmWiseOp},
@@ -145,7 +145,7 @@ const std::map<std::string, OperatorType> DictOpType{
   {ASSIGN_SUB, OperatorType::kRecElmWiseOp},
   {"AssignAdd", OperatorType::kRecElmWiseOp},
   {DROPOUT_DO_MASK, OperatorType::kRecElmWiseOp},
-  {PACK, OperatorType::kRecElmWiseOp}};
+  {STACK, OperatorType::kRecElmWiseOp}};
 
 const TensorParam MakeTensor(int64_t n, int64_t c, int64_t h, int64_t w);
 

@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -29,7 +29,6 @@
 #include "minddata/dataset/engine/datasetops/dataset_op.h"
 #include "minddata/dataset/engine/db_connector.h"
 #include "minddata/dataset/engine/execution_tree.h"
-#include "minddata/dataset/engine/opt/pass.h"
 #include "minddata/dataset/util/log_adapter.h"
 
 namespace mindspore {
@@ -63,7 +62,7 @@ Status MindRecordOp::Builder::Build(std::shared_ptr<MindRecordOp> *ptr) {
   std::shared_ptr<MindRecordOp> new_mind_record_op;
 
   if (build_dataset_file_.empty()) {
-    return Status(StatusCode::kUnexpectedError, __LINE__, __FILE__,
+    return Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__,
                   "Invalid file, MindRecord path is invalid or not set.");
   }
   mindrecord::json sample_json;
@@ -446,7 +445,7 @@ Status MindRecordOp::LaunchThreadAndInitOp() {
   }
   // Launch main workers that load DataBuffers by reading all images
   RETURN_IF_NOT_OK(
-    tree_->LaunchWorkers(num_workers_, std::bind(&MindRecordOp::WorkerEntry, this, std::placeholders::_1)));
+    tree_->LaunchWorkers(num_workers_, std::bind(&MindRecordOp::WorkerEntry, this, std::placeholders::_1), "", id()));
   TaskManager::FindMe()->Post();
   return Status::OK();
 }
@@ -459,12 +458,6 @@ Status MindRecordOp::CountTotalRows(const std::vector<std::string> dataset_path,
     RETURN_STATUS_UNEXPECTED("Invalid data, MindRecordOp failed to count total rows.");
   }
   return Status::OK();
-}
-
-// Visitor accept method for NodePass
-Status MindRecordOp::Accept(NodePass *p, bool *const modified) {
-  // Downcast shared pointer then call visitor
-  return p->RunOnNode(shared_from_base<MindRecordOp>(), modified);
 }
 
 Status MindRecordOp::ComputeColMap() {

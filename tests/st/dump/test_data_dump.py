@@ -34,7 +34,7 @@ context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
 class Net(nn.Cell):
     def __init__(self):
         super(Net, self).__init__()
-        self.add = P.TensorAdd()
+        self.add = P.Add()
 
     def construct(self, x_, y_):
         return self.add(x_, y_)
@@ -102,7 +102,7 @@ class ReluReduceMeanDenseRelu(Cell):
         x_ = self.relu(x_)
         return x_
 
-@pytest.mark.level0
+# @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard

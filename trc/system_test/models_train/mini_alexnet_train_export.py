@@ -8,7 +8,7 @@ from mini_alexnet import AlexNet
 
 M.context.set_context(mode=M.context.PYNATIVE_MODE,device_target="GPU", save_graphs=False)
 
-batch = 16
+batch = 2
 # get epoch number
 epoch_num = 1
 if (len(sys.argv) > 1):

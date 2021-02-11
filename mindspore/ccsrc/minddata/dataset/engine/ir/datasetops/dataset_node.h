@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,6 +27,7 @@
 #include "minddata/dataset/core/config_manager.h"
 #include "minddata/dataset/engine/consumers/tree_consumer.h"
 #include "minddata/dataset/engine/data_schema.h"
+#include "minddata/dataset/engine/datasetops/dataset_op.h"
 #include "minddata/dataset/engine/datasetops/filter_op.h"
 #include "minddata/dataset/engine/datasetops/map_op/map_op.h"
 #include "minddata/dataset/engine/datasetops/project_op.h"
@@ -53,6 +54,9 @@ constexpr char kBatchNode[] = "Batch";
 constexpr char kBucketBatchByLengthNode[] = "BucketBatchByLength";
 constexpr char kBuildSentencePieceVocabNode[] = "BuildSentencePieceVocab";
 constexpr char kBuildVocabNode[] = "BuildVocab";
+constexpr char kCacheLookupNode[] = "CacheLookup";
+constexpr char kCacheMergeNode[] = "CacheMerge";
+constexpr char kCacheNode[] = "Cache";
 constexpr char kConcatNode[] = "Concat";
 constexpr char kEpochCtrlNode[] = "EpochCtrl";
 constexpr char kFilterNode[] = "Filter";
@@ -248,10 +252,18 @@ class DatasetNode : public std::enable_shared_from_this<DatasetNode> {
   /// \brief Getter of the number of workers
   int32_t num_workers() { return num_workers_; }
 
+  /// \brief Getter of dataset cache
+  std::shared_ptr<DatasetCache> GetDatasetCache() { return cache_; }
+
   /// \brief Setter function for runtime number of workers
   /// \param[in] num_workers The number of threads in this operator
   /// \return Shared pointer to the original object
   std::shared_ptr<DatasetNode> SetNumWorkers(int32_t num_workers);
+
+  /// \brief Setter function for DatasetCache
+  /// \param[in] cache Shared pointer to DatasetCache
+  /// \return Shared pointer to the original object
+  std::shared_ptr<DatasetNode> SetDatasetCache(const std::shared_ptr<DatasetCache> &cache);
 
   /// \brief A helper templated function for casting "this" pointer to shared_ptr<derived>
   ///     Similar to shared_from_this, except this one will give you the derived class as shared_ptr
@@ -286,6 +298,24 @@ class DatasetNode : public std::enable_shared_from_this<DatasetNode> {
   /// \return Status of the function
   virtual Status to_json(nlohmann::json *out_json);
 
+  /// \brief Setter function, set the number of total repeats for the operator
+  void SetTotalRepeats(int32_t total_repeats) { total_repeats_ = total_repeats; }
+
+  /// \brief Setter function, set the number of epochs for the operator
+  void SetNumEpochs(int32_t num_epochs) { num_epochs_ = num_epochs; }
+
+  /// \brief Getter function
+  /// \return The number of required repeats for the operator
+  int32_t GetTotalRepeats() const { return total_repeats_; }
+
+  /// \brief Getter function
+  /// \return The number of epochs for the operator
+  int32_t GetNumEpochs() const { return num_epochs_; }
+
+  /// \brief Getter function
+  /// \return The number of repeats per epoch for the operator
+  int32_t GetNumRepeatsPerEpoch() const { return total_repeats_ / num_epochs_; }
+
  protected:
   std::vector<std::shared_ptr<DatasetNode>> children_;
   DatasetNode *parent_;  // used to record the only one parent of an IR node after parsing phase
@@ -295,11 +325,12 @@ class DatasetNode : public std::enable_shared_from_this<DatasetNode> {
   int32_t rows_per_buffer_;
   int32_t connector_que_size_;
   int32_t worker_connector_size_;
+  int32_t total_repeats_;  // Number of times required to run this operator
+  int32_t num_epochs_;     // Number of epochs
   // Establish a parent-child relationship between this node and the input node.
   // Used only in the constructor of the class and its derived classes.
   void AddChild(std::shared_ptr<DatasetNode> child);
   std::string PrintColumns(const std::vector<std::string> &columns) const;
-  Status AddCacheOp(std::vector<std::shared_ptr<DatasetOp>> *node_ops);
   void PrintNode(std::ostream &out, int *level) const;
   enum DataSource { kNotADataSource = 0, kNonMappableSource = 1, kMappableSource = 2 };
   enum DataSource mappable_;
@@ -360,6 +391,20 @@ class NonMappableSourceNode : public DatasetNode {
   /// \brief Node name getter
   /// \return Name of the current node
   virtual std::string Name() const = 0;
+
+  /// \brief By default non-mappable dataset does not support sampling. However, if a cache operator
+  ///     is injected at some other place higher in the tree, that cache can inherit this sampler
+  ///     from the leaf, providing sampling support from the caching layer.
+  ///     This function sets up the sampler for a leaf node that does not use sampling.
+  /// \param[in] sampler The sampler to setup
+  /// \return Status of the function
+  virtual Status SetupSamplerForCache(std::shared_ptr<SamplerObj> *sampler) = 0;
+
+  /// \brief If a cache has been added into the ascendant tree over this non-mappable source node, then the cache will
+  ///     be executing a sampler for fetching the data. As such, any options in the source node need to be reset to its
+  ///     defaults so that this source node will produce the full set of data into the cache.
+  /// \return Status of the function
+  virtual Status MakeSimpleProducer() = 0;
 };
 }  // namespace dataset
 }  // namespace mindspore

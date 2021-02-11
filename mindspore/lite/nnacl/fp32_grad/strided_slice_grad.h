@@ -17,13 +17,12 @@
 #define MINDSPORE_LITE_NNACL_FP32_GRAD_STRIDED_SLICE_GRAD_H_
 
 #include "nnacl/op_base.h"
-#include "nnacl/strided_slice.h"
+#include "nnacl/strided_slice_parameter.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
-int DoStridedSliceGrad(const float *inputs, float *output, const int *dx_shape,
-                       StridedSliceParameter *param);
+int DoStridedSliceGrad(const float *inputs, float *output, const int *dx_shape, StridedSliceParameter *param);
 #ifdef __cplusplus
 }
 #endif

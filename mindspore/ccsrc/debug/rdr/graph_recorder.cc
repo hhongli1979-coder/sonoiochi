@@ -20,24 +20,72 @@
 #include "debug/anf_ir_dump.h"
 #include "debug/anf_ir_utils.h"
 #include "debug/dump_proto.h"
+#include "debug/common.h"
 
 namespace mindspore {
+namespace protobuf {
+#ifdef ENABLE_DUMP_IR
+void DumpIRProto(const std::string &real_path, const FuncGraphPtr &func_graph) {
+  if (func_graph == nullptr) {
+    MS_LOG(ERROR) << "Func graph is nullptr.";
+    return;
+  }
+
+  // write to pb file
+  std::ofstream ofs(real_path);
+  if (!ofs.is_open()) {
+    MS_LOG(ERROR) << "Open file '" << real_path << "' failed!";
+    return;
+  }
+  ofs << GetFuncGraphProtoString(func_graph);
+  ofs.close();
+  // set file mode to read only by user
+  ChangeFileMode(real_path, S_IRUSR);
+}
+#else
+void DumpIRProto(const std::string &, const FuncGraphPtr &) {
+  static bool already_printed = false;
+  if (already_printed) {
+    return;
+  }
+  already_printed = true;
+  MS_LOG(WARNING) << "The functionality of dumping function graph IR in protobuf format is disabled, "
+                  << "please recompile source to enable it. See help of building script.";
+}
+#endif
+}  // namespace protobuf
+
 void GraphRecorder::Export() {
   bool save_flag = false;
-  if (filename_.empty()) {
-    filename_ = directory_ + module_ + "_" + tag_ + "_" + timestamp_;
+
+  auto tmp_realpath = GetFileRealPath();
+  if (!tmp_realpath.has_value()) {
+    return;
   }
+
+  std::string realpath = tmp_realpath.value() + std::to_string(id_);
+
   if (graph_type_.find(".dat") != std::string::npos) {
     save_flag = true;
-    ExportIR(filename_ + ".dat", std::to_string(id_), func_graph_);  // saving  *.dat file
+    AnfExporter exporter(std::to_string(id_));
+    std::string realpath_dat = realpath + ".dat";
+    ChangeFileMode(realpath_dat, S_IRWXU);
+    exporter.ExportFuncGraph(realpath_dat, func_graph_);
+    ChangeFileMode(realpath_dat, S_IRUSR);
   }
   if (graph_type_.find(".ir") != std::string::npos) {
     save_flag = true;
-    DumpIR(filename_ + ".ir", func_graph_);  // saving *.ir file
+    std::string realpath_ir = realpath + ".ir";
+    if (full_name_) {
+      DumpIRForRDR(realpath_ir, func_graph_, true, kTopStack);
+    } else {
+      DumpIRForRDR(realpath_ir, func_graph_, false, kOff);
+    }
   }
   if (graph_type_.find(".pb") != std::string::npos) {
     save_flag = true;
-    DumpIRProto(func_graph_, filename_);  // save *.pb file
+
+    protobuf::DumpIRProto(realpath + ".pb", func_graph_);  // save *.pb file
   }
   if (!save_flag) {
     MS_LOG(WARNING) << "Unknown save graph type: " << graph_type_;

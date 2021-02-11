@@ -50,11 +50,14 @@ class Tensor : public mindspore::tensor::MSTensor {
     CONST_SCALAR,  // weight scalar
     VAR,           // activation tensor
     GRAPH_INPUT,
+    GRAPH_OUTPUT,
   };
   Tensor() = default;
 
   Tensor(TypeId data_type, std::vector<int> shape, const schema::Format &format = schema::Format::Format_NHWC,
          Category category = VAR);
+
+  Tensor(const std::string &name, enum TypeId type, const std::vector<int32_t> &shape, const void *data);
 
   Tensor(const Tensor &tensor) = delete;
 
@@ -72,9 +75,9 @@ class Tensor : public mindspore::tensor::MSTensor {
 
   virtual bool operator==(const Tensor &tensor);
 
-  void set_tensor_name(std::string name) { tensor_name_ = name; }
+  void set_tensor_name(std::string name) override { tensor_name_ = name; }
 
-  std::string tensor_name() const { return tensor_name_; }
+  std::string tensor_name() const override { return tensor_name_; }
 
   TypeId data_type() const override { return data_type_; }
 
@@ -117,7 +120,7 @@ class Tensor : public mindspore::tensor::MSTensor {
     return data_;
   }
 
-  virtual void set_data(void *data) { this->data_ = data; }
+  void set_data(void *data) override { this->data_ = data; }
 
   Category category() const { return this->category_; }
 
@@ -149,6 +152,10 @@ class Tensor : public mindspore::tensor::MSTensor {
 
   void set_quant_clusters(const std::vector<float> &clusters);
 
+  bool enable_huffman_code() const;
+
+  void set_enable_huffman_code(bool enable_huffman_code);
+
   virtual bool IsConst() const {
     return (this->category_ == CONST_TENSOR || this->category_ == CONST_SCALAR) && this->data_ != nullptr;
   }
@@ -156,6 +163,8 @@ class Tensor : public mindspore::tensor::MSTensor {
   bool IsScalar() const { return this->category_ == CONST_SCALAR && this->data_ != nullptr; }
 
   bool IsGraphInput() const { return this->category_ == GRAPH_INPUT; }
+
+  bool IsGraphOutput() const { return this->category_ == GRAPH_OUTPUT; }
 
   void Prepare() {
     if (allocator_ != nullptr) {
@@ -198,6 +207,7 @@ class Tensor : public mindspore::tensor::MSTensor {
   std::vector<float> quant_clusters_;
   mindspore::lite::Allocator *allocator_ = nullptr;
   Tensor *root_tensor_ = nullptr;
+  bool enable_huffman_code_ = false;
 };
 
 inline size_t DataTypeSize(const TypeId type) {

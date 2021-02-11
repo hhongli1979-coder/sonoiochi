@@ -15,7 +15,7 @@
 # ============================================================================
 
 echo "=============================================================================================================="
-echo "Please run the scipt as: "
+echo "Please run the script as: "
 echo "bash run_distributed_pretrain.sh DEVICE_NUM EPOCH_SIZE DATA_DIR SCHEMA_DIR"
 echo "for example: bash run_distributed_pretrain.sh 8 40 /path/zh-wiki/ /path/Schema.json"
 echo "It is better to use absolute path."
@@ -32,7 +32,7 @@ mpirun --allow-run-as-root -n $RANK_SIZE --output-filename log_output --merge-st
     --distribute="true"        \
     --epoch_size=$EPOCH_SIZE    \
     --enable_save_ckpt="true"    \
-    --enable_lossscale="false"    \
+    --enable_lossscale="true"    \
     --do_shuffle="true"        \
     --enable_data_sink="true"    \
     --data_sink_steps=20        \

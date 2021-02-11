@@ -20,6 +20,8 @@ import numpy as np
 from PIL import Image
 
 from mindspore import log as logger
+from mindspore import context
+from mindspore.communication.management import get_rank
 
 from ..._checkparam import Validator
 from ..anf_ir_pb2 import DataType, ModelProto
@@ -53,10 +55,18 @@ def get_event_file_name(prefix, suffix, time_second):
     file_name = ""
     hostname = platform.node()
 
-    if prefix is not None:
-        file_name = file_name + prefix
+    device_num = context.get_auto_parallel_context('device_num')
+    device_id = context.get_context('device_id')
+    if device_num > 1:
+        # Notice:
+        # In GPU distribute training scene, get_context('device_id') will not work,
+        # so we use get_rank instead of get_context.
+        device_id = get_rank()
 
-    file_name = file_name + EVENT_FILE_NAME_MARK + time_second + "." + hostname
+    file_name = f'{file_name}{EVENT_FILE_NAME_MARK}{time_second}.{device_id}.{hostname}'
+
+    if prefix is not None:
+        file_name = prefix + file_name
 
     if suffix is not None:
         file_name = file_name + suffix
@@ -422,7 +432,7 @@ def _make_canvas_for_imgs(tensor, col_imgs=8):
         col_imgs (Number): The image colume number. Default: 8.
 
     Returns:
-        Tensor, retrun canvas of image.
+        Tensor, return canvas of image.
     """
     # expand the N1HW to N3HW
     if tensor.shape[1] == 1:
@@ -435,7 +445,7 @@ def _make_canvas_for_imgs(tensor, col_imgs=8):
     cols = min(n, col_imgs)
     rows = int(np.ceil(float(n) / cols))
 
-    # creat the canvas: expand the n
+    # create the canvas: expand the n
     out_canvas = np.zeros((3, h * rows, w * cols))
     i = 0
     for y in range(rows):

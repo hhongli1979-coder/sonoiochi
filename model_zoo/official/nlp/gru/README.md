@@ -1,4 +1,4 @@
-![](https://www.mindspore.cn/static/img/logo.a3e472c9.png)
+![](https://www.mindspore.cn/static/img/logo_black.6a5c850d.png)
 
 <!-- TOC -->
 
@@ -51,6 +51,26 @@ In this model, we use the Multi30K dataset as our train and test dataset.As trai
 - For more information, please check the resources below：
     - [MindSpore Tutorials](https://www.mindspore.cn/tutorial/training/en/master/index.html)
     - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
+
+## Requirements
+
+```txt
+nltk
+numpy
+```
+
+To install nltk, you should install nltk as follow:
+
+```bash
+pip install nltk
+```
+
+Then you should download extra packages as follow:
+
+```python
+import nltk
+nltk.download()
+```
 
 # [Quick Start](#content)
 
@@ -197,7 +217,7 @@ Parameters for both training and evaluation can be set in config.py. All the dat
     perl multi-bleu.perl target.txt.forbleu < output.txt.forbleu
     ```
 
-Note: The `DATASET_PATH` is path to mindrecord. eg. /dataset_path/*.mindrecord
+Note: The `DATASET_PATH` is path to mindrecord. eg. train: /dataset_path/multi30k_train_mindrecord_0  eval: /dataset_path/multi30k_test_mindrecord
 
 # [Model Description](#content)
 

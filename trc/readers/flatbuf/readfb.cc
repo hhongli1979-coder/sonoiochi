@@ -121,6 +121,7 @@ void printTensor(const Tensor *tensor) {
   union {
     float x;
     unsigned char b[4];
+    int  i;
   } val;
 
   std::cout << "tensor type: " << tensor->nodeType() << "\n";
@@ -136,9 +137,11 @@ void printTensor(const Tensor *tensor) {
   std::cout << "\n";
   int size = (tensor->data()) ? tensor->data()->size() : 0;
   int min = std::min(size / static_cast<int>(sizeof(float)), 5);
+  std::cout << "size: " << size << std::endl;
   for (int i = 0; i < min; i++) {
     for (int j = 0; j < 4; j++) val.b[j] = tensor->data()->Get(i * 4 + j);
-    std::cout << val.x << " ";
+    if (tensor->dataType() == mindspore::kNumberTypeFloat32) std::cout << val.x << " ";
+    else std::cout << val.i << " ";
   }
   std::cout << "\n";
 }

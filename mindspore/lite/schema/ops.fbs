@@ -99,7 +99,8 @@ enum ActivationGradType : byte {
     HSIGMOID = 13,
     THRESHOLDRELU = 14,
     LINEAR = 15,
-    UNKNOWN = 16
+    UNKNOWN = 16,
+    LOG = 17
 }
 enum ReduceType : byte {
     REDUCE_MAX = 0,
@@ -480,6 +481,8 @@ table DeConv2D {
     dilateH: int;
     hasBias: bool = false;  // DEPRECATED
     activationType: ActivationType = 0;
+    outputPaddingW: int;
+    outputPaddingH: int;
 }
 
 table DeConv2DGradFilter {
@@ -1269,4 +1272,23 @@ table StridedSliceGrad {
     end: [int];
     stride: [int];
     isScale: [int];
+}
+
+table Erf {
+}
+
+table IsFinite {
+}
+
+table BatchMatMul {
+    transpose_a :bool;
+    transpose_b :bool;
+}
+
+table LinSpace {
+}
+
+table UniformReal {
+    seed : int;
+    seed2 : int;
 }

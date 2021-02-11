@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -22,8 +22,11 @@
 #include <string>
 #include <vector>
 
+#include "include/api/status.h"
 #include "minddata/dataset/include/constants.h"
-#include "minddata/dataset/include/status.h"
+
+// (TEMPORARY) will be removed when Tensor op ir moved down
+#include "minddata/dataset/kernels/ir/tensor_operation.h"
 
 #ifndef INCLUDE_NLOHMANN_JSON_FWD_HPP_
 #define INCLUDE_NLOHMANN_JSON_FWD_HPP_
@@ -45,8 +48,6 @@ using json = basic_json<>;
 namespace mindspore {
 namespace dataset {
 
-class TensorOp;
-
 // Char arrays storing name of corresponding classes (in alphabetical order)
 constexpr char kComposeOperation[] = "Compose";
 constexpr char kDuplicateOperation[] = "Duplicate";
@@ -57,55 +58,6 @@ constexpr char kRandomChoiceOperation[] = "RandomChoice";
 constexpr char kRandomSelectSubpolicyOperation[] = "RandomSelectSubpolicy";
 constexpr char kTypeCastOperation[] = "TypeCast";
 constexpr char kUniqueOperation[] = "Unique";
-
-// Abstract class to represent a dataset in the data pipeline.
-class TensorOperation : public std::enable_shared_from_this<TensorOperation> {
- public:
-  /// \brief Constructor
-  TensorOperation() : random_op_(false) {}
-
-  /// \brief Constructor
-  explicit TensorOperation(bool random) : random_op_(random) {}
-
-  /// \brief Destructor
-  ~TensorOperation() = default;
-
-  /// \brief Pure virtual function to convert a TensorOperation class into a runtime TensorOp object.
-  /// \return shared pointer to the newly created TensorOp.
-  virtual std::shared_ptr<TensorOp> Build() = 0;
-
-  virtual Status ValidateParams() = 0;
-
-  virtual std::string Name() const = 0;
-
-  /// \brief Check whether the operation is deterministic.
-  /// \return true if this op is a random op (returns non-deterministic result e.g. RandomCrop)
-  bool IsRandomOp() const { return random_op_; }
-
-  virtual Status to_json(nlohmann::json *out_json) { return Status::OK(); }
-
- protected:
-  bool random_op_;
-};
-
-// Helper function to validate fill value
-Status ValidateVectorFillvalue(const std::string &transform_name, const std::vector<uint8_t> &fill_value);
-
-// Helper function to validate probability
-Status ValidateProbability(const std::string &transform_name, const float &probability);
-
-// Helper function to validate padding
-Status ValidateVectorPadding(const std::string &transform_name, const std::vector<int32_t> &padding);
-
-// Helper function to validate size
-Status ValidateVectorPositive(const std::string &transform_name, const std::vector<int32_t> &size);
-
-// Helper function to validate transforms
-Status ValidateVectorTransforms(const std::string &transform_name,
-                                const std::vector<std::shared_ptr<TensorOperation>> &transforms);
-
-// Helper function to compare float value
-bool CmpFloat(const float &a, const float &b, float epsilon = 0.0000000001f);
 
 // Transform operations for performing data transformation.
 namespace transforms {

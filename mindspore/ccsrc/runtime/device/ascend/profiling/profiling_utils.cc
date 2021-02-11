@@ -37,7 +37,7 @@ constexpr char kIterEndNode[] = "PROFILING_ITER_END";
 // PROFILING_CUSTOM_LOGID_START 3
 constexpr uint64_t kProfilingFpStartLogId = 1;
 constexpr uint64_t kProfilingBpEndLogId = 2;
-constexpr uint64_t kProfilingIterEndLogId = 255;
+constexpr uint64_t kProfilingIterEndLogId = 65535;
 std::map<uint32_t, std::vector<CNodePtr>> ProfilingUtils::graph_profiling_cnode_;
 std::map<uint32_t, std::vector<std::string>> ProfilingUtils::graph_kernel_name_;
 std::map<uint32_t, std::vector<std::shared_ptr<ProfDesc>>> ProfilingUtils::graph_point_;
@@ -161,7 +161,8 @@ std::string ProfilingUtils::GetTraceBpEnd(const std::vector<CNodePtr> &cnode_exe
     if (AnfAlgo::IsCommunicationOp(*iter)) {
       // store communication op input nodes' name
       std::set<std::string> ar_input_node_names;
-      for (size_t i = 0; i < AnfAlgo::GetInputTensorNum(*iter); ++i) {
+      size_t input_num = AnfAlgo::GetInputTensorNum(*iter);
+      for (size_t i = 0; i < input_num; ++i) {
         auto input_node_with_index = AnfAlgo::GetPrevNodeOutput(*iter, i);
         auto input_node = input_node_with_index.first;
         ar_input_node_names.insert(input_node->fullname_with_scope());

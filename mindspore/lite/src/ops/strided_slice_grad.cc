@@ -181,7 +181,6 @@ constexpr size_t kStridedSliceGradOutputNum = 1;
 constexpr size_t kStridedSliceGradMultiInputNumMax = 5;
 }  // namespace
 
-
 int StridedSliceGrad::InferShape(std::vector<lite::Tensor *> inputs, std::vector<lite::Tensor *> outputs) {
   MS_ASSERT(this->primitive_ != nullptr);
   if (outputs.size() != kStridedSliceGradOutputNum) {

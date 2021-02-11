@@ -50,13 +50,12 @@ PrimitiveC *CaffeReduceParser::ParseLitePrimitive(const caffe::LayerParameter &p
 
   std::vector<int32_t> axes;
   if (reduce_param.has_axis()) {
-    axes.push_back(1);
-    axes.push_back(reduce_param.axis());
+    axes = std::vector<int>(1, reduce_param.axis());
   } else {
-    axes.push_back(1);
-    axes.push_back(0);
+    axes = std::vector<int>(1, 0);
   }
   attr->axes = axes;
+  attr->reduceToEnd = true;
 
   auto primitive = std::make_unique<schema::PrimitiveT>();
   primitive->value.type = schema::PrimitiveType_Reduce;

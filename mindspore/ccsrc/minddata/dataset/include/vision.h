@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,54 +23,16 @@
 #include <utility>
 #include <vector>
 
+#include "include/api/status.h"
 #include "minddata/dataset/include/constants.h"
 #include "minddata/dataset/include/transforms.h"
 #include "minddata/dataset/include/vision_lite.h"
-#include "minddata/dataset/include/status.h"
+
 namespace mindspore {
 namespace dataset {
 
 // Transform operations for performing computer vision.
 namespace vision {
-
-// Char arrays storing name of corresponding classes (in alphabetical order)
-constexpr char kAutoContrastOperation[] = "AutoContrast";
-constexpr char kBoundingBoxAugmentOperation[] = "BoundingBoxAugment";
-constexpr char kCutMixBatchOperation[] = "CutMixBatch";
-constexpr char kCutOutOperation[] = "CutOut";
-constexpr char kDvppDecodeResizeCropOperation[] = "DvppDecodeResizeCrop";
-constexpr char kEqualizeOperation[] = "Equalize";
-constexpr char kHwcToChwOperation[] = "HwcToChw";
-constexpr char kInvertOperation[] = "Invert";
-constexpr char kMixUpBatchOperation[] = "MixUpBatch";
-constexpr char kNormalizePadOperation[] = "NormalizePad";
-constexpr char kPadOperation[] = "Pad";
-constexpr char kRandomAffineOperation[] = "RandomAffine";
-constexpr char kRandomColorAdjustOperation[] = "RandomColorAdjust";
-constexpr char kRandomColorOperation[] = "RandomColor";
-constexpr char kRandomCropDecodeResizeOperation[] = "RandomCropDecodeResize";
-constexpr char kRandomCropOperation[] = "RandomCrop";
-constexpr char kRandomCropWithBBoxOperation[] = "RandomCropWithBBox";
-constexpr char kRandomHorizontalFlipWithBBoxOperation[] = "RandomHorizontalFlipWithBBox";
-constexpr char kRandomHorizontalFlipOperation[] = "RandomHorizontalFlip";
-constexpr char kRandomPosterizeOperation[] = "RandomPosterize";
-constexpr char kRandomResizedCropOperation[] = "RandomResizedCrop";
-constexpr char kRandomResizedCropWithBBoxOperation[] = "RandomResizedCropWithBBox";
-constexpr char kRandomResizeOperation[] = "RandomResize";
-constexpr char kRandomResizeWithBBoxOperation[] = "RandomResizeWithBBox";
-constexpr char kRandomRotationOperation[] = "RandomRotation";
-constexpr char kRandomSolarizeOperation[] = "RandomSolarize";
-constexpr char kRandomSharpnessOperation[] = "RandomSharpness";
-constexpr char kRandomVerticalFlipOperation[] = "RandomVerticalFlip";
-constexpr char kRandomVerticalFlipWithBBoxOperation[] = "RandomVerticalFlipWithBBox";
-constexpr char kRescaleOperation[] = "Rescale";
-constexpr char kResizeWithBBoxOperation[] = "ResizeWithBBox";
-constexpr char kRgbaToBgrOperation[] = "RgbaToBgr";
-constexpr char kRgbaToRgbOperation[] = "RgbaToRgb";
-constexpr char kSoftDvppDecodeRandomCropResizeJpegOperation[] = "SoftDvppDecodeRandomCropResizeJpeg";
-constexpr char kSoftDvppDecodeResizeJpegOperation[] = "SoftDvppDecodeResizeJpeg";
-constexpr char kSwapRedBlueOperation[] = "SwapRedBlue";
-constexpr char kUniformAugOperation[] = "UniformAug";
 
 // Transform Op classes (in alphabetical order)
 class AutoContrastOperation;
@@ -198,14 +160,14 @@ std::shared_ptr<NormalizePadOperation> NormalizePad(const std::vector<float> &me
 /// \brief Function to create a Pad TensorOp
 /// \notes Pads the image according to padding parameters
 /// \param[in] padding A vector representing the number of pixels to pad the image
-///    If vector has one value, it pads all sides of the image with that value
-///    If vector has two values, it pads left and right with the first and
-///    top and bottom with the second value
+///    If vector has one value, it pads all sides of the image with that value.
+///    If vector has two values, it pads left and top with the first and
+///    right and bottom with the second value.
 ///    If vector has four values, it pads left, top, right, and bottom with
-///    those values respectively
+///    those values respectively.
 /// \param[in] fill_value A vector representing the pixel intensity of the borders if the padding_mode is
-///    BorderType.kConstant. If 3 values are provided,
-///    it is used to fill R, G, B channels respectively
+///    BorderType.kConstant. If 1 value is provided, it is used for all RGB channels. If 3 values are provided,
+///    it is used to fill R, G, B channels respectively.
 /// \param[in] padding_mode The method of padding (default=BorderType.kConstant)
 ///    Can be any of
 ///    [BorderType.kConstant, BorderType.kEdge, BorderType.kReflect, BorderType.kSymmetric]
@@ -230,8 +192,9 @@ std::shared_ptr<PadOperation> Pad(std::vector<int32_t> padding, std::vector<uint
 ///    if size is 2, (min_shear_x, max_shear_x, 0, 0)
 ///    if size is 4, (min_shear_x, max_shear_x, min_shear_y, max_shear_y)
 /// \param[in] interpolation An enum for the mode of interpolation
-/// \param[in] fill_value A uint8_t vector of size 3, representing the pixel intensity of the borders, it is used to
-///    fill R, G, B channels respectively.
+/// \param[in] fill_value A vector representing the value to fill the area outside the transform
+///    in the output image. If 1 value is provided, it is used for all RGB channels.
+///    If 3 values are provided, it is used to fill R, G, B channels respectively.
 /// \return Shared pointer to the current TensorOperation.
 std::shared_ptr<RandomAffineOperation> RandomAffine(
   const std::vector<float_t> &degrees, const std::vector<float_t> &translate_range = {0.0, 0.0, 0.0, 0.0},
@@ -268,12 +231,17 @@ std::shared_ptr<RandomColorAdjustOperation> RandomColorAdjust(std::vector<float>
 /// \param[in] size A vector representing the output size of the cropped image.
 ///     If size is a single value, a square crop of size (size, size) is returned.
 ///     If size has 2 values, it should be (height, width).
-/// \param[in] padding A vector with the value of pixels to pad the image. If 4 values are provided,
-///     it pads the left, top, right and bottom respectively.
+/// \param[in] padding A vector representing the number of pixels to pad the image
+///    If vector has one value, it pads all sides of the image with that value.
+///    If vector has two values, it pads left and top with the first and
+///    right and bottom with the second value.
+///    If vector has four values, it pads left, top, right, and bottom with
+///    those values respectively.
 /// \param[in] pad_if_needed A boolean whether to pad the image if either side is smaller than
 ///     the given output size.
-/// \param[in] fill_value A vector representing the pixel intensity of the borders, it is used to
-///     fill R, G, B channels respectively.
+/// \param[in] fill_value A vector representing the pixel intensity of the borders if the padding_mode is
+///     BorderType.kConstant. If 1 value is provided, it is used for all RGB channels.
+///     If 3 values are provided, it is used to fill R, G, B channels respectively.
 /// \return Shared pointer to the current TensorOperation.
 std::shared_ptr<RandomCropOperation> RandomCrop(std::vector<int32_t> size, std::vector<int32_t> padding = {0, 0, 0, 0},
                                                 bool pad_if_needed = false, std::vector<uint8_t> fill_value = {0, 0, 0},
@@ -301,12 +269,17 @@ std::shared_ptr<RandomCropDecodeResizeOperation> RandomCropDecodeResize(
 /// \param[in] size A vector representing the output size of the cropped image.
 ///     If size is a single value, a square crop of size (size, size) is returned.
 ///     If size has 2 values, it should be (height, width).
-/// \param[in] padding A vector with the value of pixels to pad the image. If 4 values are provided,
-///     it pads the left, top, right and bottom respectively.
+/// \param[in] padding A vector representing the number of pixels to pad the image
+///    If vector has one value, it pads all sides of the image with that value.
+///    If vector has two values, it pads left and top with the first and
+///    right and bottom with the second value.
+///    If vector has four values, it pads left, top, right, and bottom with
+///    those values respectively.
 /// \param[in] pad_if_needed A boolean whether to pad the image if either side is smaller than
 ///     the given output size.
-/// \param[in] fill_value A vector representing the pixel intensity of the borders, it is used to
-///     fill R, G, B channels respectively.
+/// \param[in] fill_value A vector representing the pixel intensity of the borders if the padding_mode is
+///     BorderType.kConstant. If 1 value is provided, it is used for all RGB channels.
+///     If 3 values are provided, it is used to fill R, G, B channels respectively.
 /// \param[in] padding_mode The method of padding (default=BorderType::kConstant).It can be any of
 ///     [BorderType::kConstant, BorderType::kEdge, BorderType::kReflect, BorderType::kSymmetric].
 /// \return Shared pointer to the current TensorOperation.
@@ -389,7 +362,9 @@ std::shared_ptr<RandomResizedCropWithBBoxOperation> RandomResizedCropWithBBox(
 /// \param[in] resample An enum for the mode of interpolation
 /// \param[in] expand A boolean representing whether the image is expanded after rotation
 /// \param[in] center A float vector of size 2, representing the x and y center of rotation.
-/// \param[in] fill_value A uint8_t vector of size 3, representing the rgb value of the fill color
+/// \param[in] fill_value A vector representing the value to fill the area outside the transform
+///    in the output image. If 1 value is provided, it is used for all RGB channels.
+///    If 3 values are provided, it is used to fill R, G, B channels respectively.
 /// \return Shared pointer to the current TensorOp
 std::shared_ptr<RandomRotationOperation> RandomRotation(
   std::vector<float> degrees, InterpolationMode resample = InterpolationMode::kNearestNeighbour, bool expand = false,
@@ -498,669 +473,6 @@ std::shared_ptr<SwapRedBlueOperation> SwapRedBlue();
 /// \return Shared pointer to the current TensorOperation.
 std::shared_ptr<UniformAugOperation> UniformAugment(std::vector<std::shared_ptr<TensorOperation>> transforms,
                                                     int32_t num_ops = 2);
-
-/* ####################################### Derived TensorOperation classes ################################# */
-
-class AutoContrastOperation : public TensorOperation {
- public:
-  explicit AutoContrastOperation(float cutoff = 0.0, std::vector<uint32_t> ignore = {});
-
-  ~AutoContrastOperation() = default;
-
-  std::shared_ptr<TensorOp> Build() override;
-
-  Status ValidateParams() override;
-
-  std::string Name() const override { return kAutoContrastOperation; }
-
- private:
-  float cutoff_;
-  std::vector<uint32_t> ignore_;
-};
-
-class BoundingBoxAugmentOperation : public TensorOperation {
- public:
-  explicit BoundingBoxAugmentOperation(std::shared_ptr<TensorOperation> transform, float ratio = 0.3);
-
-  ~BoundingBoxAugmentOperation() = default;
-
-  std::shared_ptr<TensorOp> Build() override;
-
-  Status ValidateParams() override;
-
-  std::string Name() const override { return kBoundingBoxAugmentOperation; }
-
- private:
-  std::shared_ptr<TensorOperation> transform_;
-  float ratio_;
-};
-
-class CutMixBatchOperation : public TensorOperation {
- public:
-  explicit CutMixBatchOperation(ImageBatchFormat image_batch_format, float alpha = 1.0, float prob = 1.0);
-
-  ~CutMixBatchOperation() = default;
-
-  std::shared_ptr<TensorOp> Build() override;
-
-  Status ValidateParams() override;
-
-  std::string Name() const override { return kCutMixBatchOperation; }
-
- private:
-  float alpha_;
-  float prob_;
-  ImageBatchFormat image_batch_format_;
-};
-
-class CutOutOperation : public TensorOperation {
- public:
-  explicit CutOutOperation(int32_t length, int32_t num_patches = 1);
-
-  ~CutOutOperation() = default;
-
-  std::shared_ptr<TensorOp> Build() override;
-
-  Status ValidateParams() override;
-
-  std::string Name() const override { return kCutOutOperation; }
-
- private:
-  int32_t length_;
-  int32_t num_patches_;
-};
-
-class DvppDecodeResizeCropOperation : public TensorOperation {
- public:
-  explicit DvppDecodeResizeCropOperation(const std::vector<uint32_t> &crop, const std::vector<uint32_t> &resize);
-
-  ~DvppDecodeResizeCropOperation() = default;
-
-  std::shared_ptr<TensorOp> Build() override;
-
-  Status ValidateParams() override;
-
-  std::string Name() const override { return kDvppDecodeResizeCropOperation; }
-
- private:
-  std::vector<uint32_t> crop_;
-  std::vector<uint32_t> resize_;
-};
-
-class EqualizeOperation : public TensorOperation {
- public:
-  ~EqualizeOperation() = default;
-
-  std::shared_ptr<TensorOp> Build() override;
-
-  Status ValidateParams() override;
-
-  std::string Name() const override { return kEqualizeOperation; }
-};
-
-class HwcToChwOperation : public TensorOperation {
- public:
-  ~HwcToChwOperation() = default;
-
-  std::shared_ptr<TensorOp> Build() override;
-
-  Status ValidateParams() override;
-
-  std::string Name() const override { return kHwcToChwOperation; }
-};
-
-class InvertOperation : public TensorOperation {
- public:
-  ~InvertOperation() = default;
-
-  std::shared_ptr<TensorOp> Build() override;
-
-  Status ValidateParams() override;
-
-  std::string Name() const override { return kInvertOperation; }
-};
-
-class MixUpBatchOperation : public TensorOperation {
- public:
-  explicit MixUpBatchOperation(float alpha = 1);
-
-  ~MixUpBatchOperation() = default;
-
-  std::shared_ptr<TensorOp> Build() override;
-
-  Status ValidateParams() override;
-
-  std::string Name() const override { return kMixUpBatchOperation; }
-
- private:
-  float alpha_;
-};
-
-class NormalizePadOperation : public TensorOperation {
- public:
-  NormalizePadOperation(const std::vector<float> &mean, const std::vector<float> &std,
-                        const std::string &dtype = "float32");
-
-  ~NormalizePadOperation() = default;
-
-  std::shared_ptr<TensorOp> Build() override;
-
-  Status ValidateParams() override;
-
-  std::string Name() const override { return kNormalizePadOperation; }
-
- private:
-  std::vector<float> mean_;
-  std::vector<float> std_;
-  std::string dtype_;
-};
-
-class PadOperation : public TensorOperation {
- public:
-  PadOperation(std::vector<int32_t> padding, std::vector<uint8_t> fill_value = {0},
-               BorderType padding_mode = BorderType::kConstant);
-
-  ~PadOperation() = default;
-
-  std::shared_ptr<TensorOp> Build() override;
-
-  Status ValidateParams() override;
-
-  std::string Name() const override { return kPadOperation; }
-
-  Status to_json(nlohmann::json *out_json) override;
-
- private:
-  std::vector<int32_t> padding_;
-  std::vector<uint8_t> fill_value_;
-  BorderType padding_mode_;
-};
-
-class RandomAffineOperation : public TensorOperation {
- public:
-  RandomAffineOperation(const std::vector<float_t> &degrees, const std::vector<float_t> &translate_range = {0.0, 0.0},
-                        const std::vector<float_t> &scale_range = {1.0, 1.0},
-                        const std::vector<float_t> &shear_ranges = {0.0, 0.0, 0.0, 0.0},
-                        InterpolationMode interpolation = InterpolationMode::kNearestNeighbour,
-                        const std::vector<uint8_t> &fill_value = {0, 0, 0});
-
-  ~RandomAffineOperation() = default;
-
-  std::shared_ptr<TensorOp> Build() override;
-
-  Status ValidateParams() override;
-
-  std::string Name() const override { return kRandomAffineOperation; }
-
- private:
-  std::vector<float_t> degrees_;          // min_degree, max_degree
-  std::vector<float_t> translate_range_;  // maximum x translation percentage, maximum y translation percentage
-  std::vector<float_t> scale_range_;      // min_scale, max_scale
-  std::vector<float_t> shear_ranges_;     // min_x_shear, max_x_shear, min_y_shear, max_y_shear
-  InterpolationMode interpolation_;
-  std::vector<uint8_t> fill_value_;
-};
-
-class RandomColorOperation : public TensorOperation {
- public:
-  RandomColorOperation(float t_lb, float t_ub);
-
-  ~RandomColorOperation() = default;
-
-  std::shared_ptr<TensorOp> Build() override;
-
-  Status ValidateParams() override;
-
-  std::string Name() const override { return kRandomColorOperation; }
-
- private:
-  float t_lb_;
-  float t_ub_;
-};
-
-class RandomColorAdjustOperation : public TensorOperation {
- public:
-  RandomColorAdjustOperation(std::vector<float> brightness = {1.0, 1.0}, std::vector<float> contrast = {1.0, 1.0},
-                             std::vector<float> saturation = {1.0, 1.0}, std::vector<float> hue = {0.0, 0.0});
-
-  ~RandomColorAdjustOperation() = default;
-
-  std::shared_ptr<TensorOp> Build() override;
-
-  Status ValidateParams() override;
-
-  std::string Name() const override { return kRandomColorAdjustOperation; }
-
-  Status to_json(nlohmann::json *out_json) override;
-
- private:
-  std::vector<float> brightness_;
-  std::vector<float> contrast_;
-  std::vector<float> saturation_;
-  std::vector<float> hue_;
-};
-
-class RandomCropOperation : public TensorOperation {
- public:
-  RandomCropOperation(std::vector<int32_t> size, std::vector<int32_t> padding = {0, 0, 0, 0},
-                      bool pad_if_needed = false, std::vector<uint8_t> fill_value = {0, 0, 0},
-                      BorderType padding_mode = BorderType::kConstant);
-
-  ~RandomCropOperation() = default;
-
-  std::shared_ptr<TensorOp> Build() override;
-
-  Status ValidateParams() override;
-
-  std::string Name() const override { return kRandomCropOperation; }
-
-  Status to_json(nlohmann::json *out_json) override;
-
- private:
-  std::vector<int32_t> size_;
-  std::vector<int32_t> padding_;
-  bool pad_if_needed_;
-  std::vector<uint8_t> fill_value_;
-  BorderType padding_mode_;
-};
-
-class RandomResizedCropOperation : public TensorOperation {
- public:
-  RandomResizedCropOperation(std::vector<int32_t> size, std::vector<float> scale = {0.08, 1.0},
-                             std::vector<float> ratio = {3. / 4., 4. / 3.},
-                             InterpolationMode interpolation = InterpolationMode::kNearestNeighbour,
-                             int32_t max_attempts = 10);
-
-  /// \brief default copy constructor
-  explicit RandomResizedCropOperation(const RandomResizedCropOperation &) = default;
-
-  ~RandomResizedCropOperation() = default;
-
-  std::shared_ptr<TensorOp> Build() override;
-
-  Status ValidateParams() override;
-
-  std::string Name() const override { return kRandomResizedCropOperation; }
-
- protected:
-  std::vector<int32_t> size_;
-  std::vector<float> scale_;
-  std::vector<float> ratio_;
-  InterpolationMode interpolation_;
-  int32_t max_attempts_;
-};
-
-class RandomCropDecodeResizeOperation : public RandomResizedCropOperation {
- public:
-  RandomCropDecodeResizeOperation(std::vector<int32_t> size, std::vector<float> scale, std::vector<float> ratio,
-                                  InterpolationMode interpolation, int32_t max_attempts);
-
-  explicit RandomCropDecodeResizeOperation(const RandomResizedCropOperation &base);
-
-  ~RandomCropDecodeResizeOperation() = default;
-
-  std::shared_ptr<TensorOp> Build() override;
-
-  std::string Name() const override { return kRandomCropDecodeResizeOperation; }
-};
-
-class RandomCropWithBBoxOperation : public TensorOperation {
- public:
-  RandomCropWithBBoxOperation(std::vector<int32_t> size, std::vector<int32_t> padding = {0, 0, 0, 0},
-                              bool pad_if_needed = false, std::vector<uint8_t> fill_value = {0, 0, 0},
-                              BorderType padding_mode = BorderType::kConstant);
-
-  ~RandomCropWithBBoxOperation() = default;
-
-  std::shared_ptr<TensorOp> Build() override;
-
-  Status ValidateParams() override;
-
-  std::string Name() const override { return kRandomCropWithBBoxOperation; }
-
- private:
-  std::vector<int32_t> size_;
-  std::vector<int32_t> padding_;
-  bool pad_if_needed_;
-  std::vector<uint8_t> fill_value_;
-  BorderType padding_mode_;
-};
-
-class RandomHorizontalFlipOperation : public TensorOperation {
- public:
-  explicit RandomHorizontalFlipOperation(float probability = 0.5);
-
-  ~RandomHorizontalFlipOperation() = default;
-
-  std::shared_ptr<TensorOp> Build() override;
-
-  Status ValidateParams() override;
-
-  std::string Name() const override { return kRandomHorizontalFlipOperation; }
-
- private:
-  float probability_;
-};
-
-class RandomHorizontalFlipWithBBoxOperation : public TensorOperation {
- public:
-  explicit RandomHorizontalFlipWithBBoxOperation(float probability = 0.5);
-
-  ~RandomHorizontalFlipWithBBoxOperation() = default;
-
-  std::shared_ptr<TensorOp> Build() override;
-
-  Status ValidateParams() override;
-
-  std::string Name() const override { return kRandomHorizontalFlipWithBBoxOperation; }
-
- private:
-  float probability_;
-};
-
-class RandomPosterizeOperation : public TensorOperation {
- public:
-  explicit RandomPosterizeOperation(const std::vector<uint8_t> &bit_range = {4, 8});
-
-  ~RandomPosterizeOperation() = default;
-
-  std::shared_ptr<TensorOp> Build() override;
-
-  Status ValidateParams() override;
-
-  std::string Name() const override { return kRandomPosterizeOperation; }
-
- private:
-  std::vector<uint8_t> bit_range_;
-};
-
-class RandomResizeOperation : public TensorOperation {
- public:
-  explicit RandomResizeOperation(std::vector<int32_t> size);
-
-  ~RandomResizeOperation() = default;
-
-  std::shared_ptr<TensorOp> Build() override;
-
-  Status ValidateParams() override;
-
-  std::string Name() const override { return kRandomResizeOperation; }
-
- private:
-  std::vector<int32_t> size_;
-};
-
-class RandomResizeWithBBoxOperation : public TensorOperation {
- public:
-  explicit RandomResizeWithBBoxOperation(std::vector<int32_t> size);
-
-  ~RandomResizeWithBBoxOperation() = default;
-
-  std::shared_ptr<TensorOp> Build() override;
-
-  Status ValidateParams() override;
-
-  std::string Name() const override { return kRandomResizeWithBBoxOperation; }
-
- private:
-  std::vector<int32_t> size_;
-};
-
-class RandomResizedCropWithBBoxOperation : public TensorOperation {
- public:
-  explicit RandomResizedCropWithBBoxOperation(std::vector<int32_t> size, std::vector<float> scale = {0.08, 1.0},
-                                              std::vector<float> ratio = {3. / 4., 4. / 3.},
-                                              InterpolationMode interpolation = InterpolationMode::kNearestNeighbour,
-                                              int32_t max_attempts = 10);
-
-  ~RandomResizedCropWithBBoxOperation() = default;
-
-  std::shared_ptr<TensorOp> Build() override;
-
-  Status ValidateParams() override;
-
-  std::string Name() const override { return kRandomResizedCropWithBBoxOperation; }
-
- private:
-  std::vector<int32_t> size_;
-  std::vector<float> scale_;
-  std::vector<float> ratio_;
-  InterpolationMode interpolation_;
-  int32_t max_attempts_;
-};
-
-class RandomRotationOperation : public TensorOperation {
- public:
-  RandomRotationOperation(std::vector<float> degrees, InterpolationMode interpolation_mode, bool expand,
-                          std::vector<float> center, std::vector<uint8_t> fill_value);
-
-  ~RandomRotationOperation() = default;
-
-  std::shared_ptr<TensorOp> Build() override;
-
-  Status ValidateParams() override;
-
-  std::string Name() const override { return kRandomRotationOperation; }
-
-  Status to_json(nlohmann::json *out_json) override;
-
- private:
-  std::vector<float> degrees_;
-  InterpolationMode interpolation_mode_;
-  std::vector<float> center_;
-  bool expand_;
-  std::vector<uint8_t> fill_value_;
-};
-
-class RandomSelectSubpolicyOperation : public TensorOperation {
- public:
-  explicit RandomSelectSubpolicyOperation(
-    std::vector<std::vector<std::pair<std::shared_ptr<TensorOperation>, double>>> policy);
-
-  ~RandomSelectSubpolicyOperation() = default;
-
-  std::shared_ptr<TensorOp> Build() override;
-
-  Status ValidateParams() override;
-
-  std::string Name() const override { return kRandomSelectSubpolicyOperation; }
-
- private:
-  std::vector<std::vector<std::pair<std::shared_ptr<TensorOperation>, double>>> policy_;
-};
-
-class RandomSharpnessOperation : public TensorOperation {
- public:
-  explicit RandomSharpnessOperation(std::vector<float> degrees = {0.1, 1.9});
-
-  ~RandomSharpnessOperation() = default;
-
-  std::shared_ptr<TensorOp> Build() override;
-
-  Status ValidateParams() override;
-
-  std::string Name() const override { return kRandomSharpnessOperation; }
-
- private:
-  std::vector<float> degrees_;
-};
-
-class RandomSolarizeOperation : public TensorOperation {
- public:
-  explicit RandomSolarizeOperation(std::vector<uint8_t> threshold);
-
-  ~RandomSolarizeOperation() = default;
-
-  std::shared_ptr<TensorOp> Build() override;
-
-  Status ValidateParams() override;
-
-  std::string Name() const override { return kRandomSolarizeOperation; }
-
- private:
-  std::vector<uint8_t> threshold_;
-};
-
-class RandomVerticalFlipOperation : public TensorOperation {
- public:
-  explicit RandomVerticalFlipOperation(float probability = 0.5);
-
-  ~RandomVerticalFlipOperation() = default;
-
-  std::shared_ptr<TensorOp> Build() override;
-
-  Status ValidateParams() override;
-
-  std::string Name() const override { return kRandomVerticalFlipOperation; }
-
- private:
-  float probability_;
-};
-
-class RandomVerticalFlipWithBBoxOperation : public TensorOperation {
- public:
-  explicit RandomVerticalFlipWithBBoxOperation(float probability = 0.5);
-
-  ~RandomVerticalFlipWithBBoxOperation() = default;
-
-  std::shared_ptr<TensorOp> Build() override;
-
-  Status ValidateParams() override;
-
-  std::string Name() const override { return kRandomVerticalFlipWithBBoxOperation; }
-
- private:
-  float probability_;
-};
-
-class RescaleOperation : public TensorOperation {
- public:
-  explicit RescaleOperation(float rescale, float shift);
-
-  ~RescaleOperation() = default;
-
-  std::shared_ptr<TensorOp> Build() override;
-
-  Status ValidateParams() override;
-
-  std::string Name() const override { return kRescaleOperation; }
-
-  Status to_json(nlohmann::json *out_json) override;
-
- private:
-  float rescale_;
-  float shift_;
-};
-
-class ResizeWithBBoxOperation : public TensorOperation {
- public:
-  explicit ResizeWithBBoxOperation(std::vector<int32_t> size,
-                                   InterpolationMode interpolation_mode = InterpolationMode::kLinear);
-
-  ~ResizeWithBBoxOperation() = default;
-
-  std::shared_ptr<TensorOp> Build() override;
-
-  Status ValidateParams() override;
-
-  std::string Name() const override { return kResizeWithBBoxOperation; }
-
- private:
-  std::vector<int32_t> size_;
-  InterpolationMode interpolation_;
-};
-
-class RgbaToBgrOperation : public TensorOperation {
- public:
-  RgbaToBgrOperation();
-
-  ~RgbaToBgrOperation() = default;
-
-  std::shared_ptr<TensorOp> Build() override;
-
-  Status ValidateParams() override;
-
-  std::string Name() const override { return kRgbaToBgrOperation; }
-};
-
-class RgbaToRgbOperation : public TensorOperation {
- public:
-  RgbaToRgbOperation();
-
-  ~RgbaToRgbOperation() = default;
-
-  std::shared_ptr<TensorOp> Build() override;
-
-  Status ValidateParams() override;
-
-  std::string Name() const override { return kRgbaToRgbOperation; }
-};
-
-class SoftDvppDecodeRandomCropResizeJpegOperation : public TensorOperation {
- public:
-  explicit SoftDvppDecodeRandomCropResizeJpegOperation(std::vector<int32_t> size, std::vector<float> scale,
-                                                       std::vector<float> ratio, int32_t max_attempts);
-
-  ~SoftDvppDecodeRandomCropResizeJpegOperation() = default;
-
-  std::shared_ptr<TensorOp> Build() override;
-
-  Status ValidateParams() override;
-
-  std::string Name() const override { return kSoftDvppDecodeRandomCropResizeJpegOperation; }
-
- private:
-  std::vector<int32_t> size_;
-  std::vector<float> scale_;
-  std::vector<float> ratio_;
-  int32_t max_attempts_;
-};
-
-class SoftDvppDecodeResizeJpegOperation : public TensorOperation {
- public:
-  explicit SoftDvppDecodeResizeJpegOperation(std::vector<int32_t> size);
-
-  ~SoftDvppDecodeResizeJpegOperation() = default;
-
-  std::shared_ptr<TensorOp> Build() override;
-
-  Status ValidateParams() override;
-
-  std::string Name() const override { return kSoftDvppDecodeResizeJpegOperation; }
-
- private:
-  std::vector<int32_t> size_;
-};
-
-class SwapRedBlueOperation : public TensorOperation {
- public:
-  SwapRedBlueOperation();
-
-  ~SwapRedBlueOperation() = default;
-
-  std::shared_ptr<TensorOp> Build() override;
-
-  Status ValidateParams() override;
-
-  std::string Name() const override { return kSwapRedBlueOperation; }
-};
-
-class UniformAugOperation : public TensorOperation {
- public:
-  explicit UniformAugOperation(std::vector<std::shared_ptr<TensorOperation>> transforms, int32_t num_ops = 2);
-
-  ~UniformAugOperation() = default;
-
-  std::shared_ptr<TensorOp> Build() override;
-
-  Status ValidateParams() override;
-
-  std::string Name() const override { return kUniformAugOperation; }
-
- private:
-  std::vector<std::shared_ptr<TensorOperation>> transforms_;
-  int32_t num_ops_;
-};
 
 }  // namespace vision
 }  // namespace dataset

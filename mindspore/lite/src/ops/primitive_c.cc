@@ -168,6 +168,13 @@
 #include "src/ops/random_standard_normal.h"
 #include "src/ops/invert_permutation.h"
 #include "src/ops/crop_and_resize.h"
+#include "src/ops/nonzero.h"
+#include "src/ops/erf.h"
+#include "src/ops/batch_matmul.h"
+#include "src/ops/lin_space.h"
+#include "src/ops/uniform_real.h"
+#include "src/ops/rank.h"
+#include "src/ops/is_finite.h"
 
 #ifdef SUPPORT_TRAIN
 #include "src/ops/neg_grad.h"
@@ -451,6 +458,10 @@ void PrimitiveC::set_quant_type(const schema::QuantType &quant_type) { this->qua
 
 schema::QuantType PrimitiveC::quant_type() const { return quant_type_; }
 
+bool PrimitiveC::enable_huffman_code() const { return enable_huffman_code_; }
+
+void PrimitiveC::set_enable_huffman_code(bool enable_huffman_code) { this->enable_huffman_code_ = enable_huffman_code; }
+
 std::shared_ptr<PrimitiveC> GetReturnPrim() {
   auto return_primitiveT = new (std::nothrow) schema::PrimitiveT;
   if (return_primitiveT == nullptr) {
@@ -521,6 +532,8 @@ std::shared_ptr<PrimitiveC> PrimitiveC::Create(const Primitive &prim, const std:
   const auto &op_type = prim.name();
   if (op_type == "ReLU" || op_type == "ReLU6" || op_type == "Sigmoid" || op_type == "HSwish" || op_type == "HSigmoid") {
     return NewPrimitiveC<Activation>(prim, inputs, quantType);
+  } else if (op_type == "Abs") {
+    return NewPrimitiveC<Abs>(prim, inputs, quantType);
   } else if (op_type == "AddN") {
     return NewPrimitiveC<AddN>(prim, inputs, quantType);
   } else if (op_type == "BatchNorm") {
@@ -531,15 +544,19 @@ std::shared_ptr<PrimitiveC> PrimitiveC::Create(const Primitive &prim, const std:
     return NewPrimitiveC<Concat>(prim, inputs, quantType);
   } else if (op_type == "Conv2D") {
     return NewPrimitiveC<Conv2D>(prim, inputs, quantType);
+  } else if (op_type == "Cos") {
+    return NewPrimitiveC<Cos>(prim, inputs, quantType);
   } else if (op_type == "DepthwiseConv2dNative" || op_type == "DepthwiseConv2D") {
     return NewPrimitiveC<DepthwiseConv2D>(prim, inputs, quantType);
   } else if (op_type == "Dequant") {
     return NewPrimitiveC<Dequant>(prim, inputs, quantType);
   } else if (op_type == "Flatten") {
     return NewPrimitiveC<Flatten>(prim, inputs, quantType);
+  } else if (op_type == "FloorDiv") {
+    return NewPrimitiveC<FloorDiv>(prim, inputs, quantType);
   } else if ((op_type == "FusedBatchNorm") || (op_type == "FusedBatchNormEx")) {
     return NewPrimitiveC<FusedBatchNorm>(prim, inputs, quantType);
-  } else if (op_type == "make_tuple") {
+  } else if ((op_type == "make_tuple") || (op_type == "MakeTuple")) {
     return NewPrimitiveC<MakeTuple>(prim, inputs, quantType);
   } else if (op_type == "MatMul" || op_type == "BatchMatMul") {
     return NewPrimitiveC<MatMul>(prim, inputs, quantType);
@@ -551,6 +568,8 @@ std::shared_ptr<PrimitiveC> PrimitiveC::Create(const Primitive &prim, const std:
     return NewPrimitiveC<Quant>(prim, inputs, quantType);
   } else if (op_type == "RealDiv") {
     return NewPrimitiveC<RealDiv>(prim, inputs, quantType);
+  } else if (op_type == "Reciprocal") {
+    return NewPrimitiveC<Reciprocal>(prim, inputs, quantType);
   } else if (op_type == "ReduceMax") {
     return NewPrimitiveC<Reduce>(prim, inputs, quantType);
   } else if (op_type == "ReduceMean") {
@@ -565,6 +584,10 @@ std::shared_ptr<PrimitiveC> PrimitiveC::Create(const Primitive &prim, const std:
     return NewPrimitiveC<Reduce>(prim, inputs, quantType);
   } else if (op_type == "Reshape") {
     return NewPrimitiveC<Reshape>(prim, inputs, quantType);
+  } else if (op_type == "Rsqrt") {
+    return NewPrimitiveC<Rsqrt>(prim, inputs, quantType);
+  } else if (op_type == "Sin") {
+    return NewPrimitiveC<Sin>(prim, inputs, quantType);
   } else if (op_type == "Slice") {
     return NewPrimitiveC<Slice>(prim, inputs, quantType);
   } else if (op_type == "Squeeze") {
@@ -603,7 +626,7 @@ std::shared_ptr<PrimitiveC> PrimitiveC::Create(const Primitive &prim, const std:
     return NewPrimitiveC<While>(prim, inputs, quantType);
   } else if (op_type == "MirrorPad") {
     return NewPrimitiveC<Pad>(prim, inputs, quantType);
-  } else if (op_type == "GatherV2") {
+  } else if (op_type == "Gather") {
     return NewPrimitiveC<Gather>(prim, inputs, quantType);
   } else if (op_type == "OnesLike") {
     return NewPrimitiveC<OnesLike>(prim, inputs, quantType);
@@ -659,7 +682,6 @@ std::shared_ptr<PrimitiveC> PrimitiveC::Create(const Primitive &prim, const std:
     return NewPrimitiveC<ArgMax>(prim, inputs, quantType);
   } else if (op_type == "Gelu") {
     return NewPrimitiveC<GeLU>(prim, inputs, quantType);
-
 #ifdef SUPPORT_TRAIN
   } else if (op_type == "SoftmaxCrossEntropyWithLogits") {
     return NewPrimitiveC<SoftmaxCrossEntropy>(prim, inputs, quantType);
@@ -1024,6 +1046,20 @@ PrimitiveC *PrimitiveC::Create(mindspore::schema::PrimitiveT *primitive) {
       return new (std::nothrow) RandomStandardNormal(primitive);
     case schema::PrimitiveType_CropAndResize:
       return new (std::nothrow) CropAndResize(primitive);
+    case schema::PrimitiveType_NonZero:
+      return new (std::nothrow) NonZero(primitive);
+    case schema::PrimitiveType_Erf:
+      return new (std::nothrow) Erf(primitive);
+    case schema::PrimitiveType_IsFinite:
+      return new (std::nothrow) IsFinite(primitive);
+    case schema::PrimitiveType_BatchMatMul:
+      return new (std::nothrow) BatchMatMul(primitive);
+    case schema::PrimitiveType_LinSpace:
+      return new (std::nothrow) LinSpace(primitive);
+    case schema::PrimitiveType_UniformReal:
+      return new (std::nothrow) UniformReal(primitive);
+    case schema::PrimitiveType_Rank:
+      return new (std::nothrow) Rank(primitive);
 #ifdef SUPPORT_TRAIN
     case schema::PrimitiveType_ActivationGrad:
       return new (std::nothrow) ActivationGrad(primitive);

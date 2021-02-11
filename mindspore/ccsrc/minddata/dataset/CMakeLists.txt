@@ -96,6 +96,8 @@ add_dependencies(cpp-API core)
 add_dependencies(engine-ir-datasetops core)
 add_dependencies(engine-ir-datasetops-source core)
 add_dependencies(engine-ir-cache core)
+add_dependencies(kernels-ir core)
+add_dependencies(kernels-ir-vision core)
 
 if(ENABLE_ACL)
     add_dependencies(kernels-dvpp-image core dvpp-utils)
@@ -114,6 +116,7 @@ if(ENABLE_CACHE)
     add_dependencies(engine-ir-datasetops engine-cache-client)
     add_dependencies(engine-opt engine-cache-client)
     add_dependencies(engine-datasetops engine-cache-client)
+    add_dependencies(engine-perf engine-cache-client)
     add_dependencies(engine-cache-client core)
     add_dependencies(engine-cache-server core)
 endif()
@@ -143,6 +146,8 @@ set(submodules
         $<TARGET_OBJECTS:engine>
         $<TARGET_OBJECTS:text>
         $<TARGET_OBJECTS:text-kernels>
+        $<TARGET_OBJECTS:kernels-ir>
+        $<TARGET_OBJECTS:kernels-ir-vision>
         )
 
 if(ENABLE_ACL)
@@ -284,14 +289,7 @@ else()
 endif()
 
 add_dependencies(_c_dataengine mindspore_shared_lib)
-if(${CMAKE_SYSTEM_NAME} MATCHES "Windows")
-    set(MINDSPORE_LINK_OBJECT ${CMAKE_BINARY_DIR}/mindspore/ccsrc/cxx_api/CMakeFiles/mindspore_shared_lib.dir/objects.a)
-    target_link_libraries(_c_dataengine PRIVATE mindspore_shared_lib ${MINDSPORE_LINK_OBJECT})
-else()
-    if(ENABLE_ACL)
-        target_link_libraries(_c_dataengine PRIVATE mindspore_shared_lib)
-    endif()
-endif()
+target_link_libraries(_c_dataengine PRIVATE mindspore_shared_lib)
 
 if(USE_GLOG)
     target_link_libraries(_c_dataengine PRIVATE mindspore::glog)

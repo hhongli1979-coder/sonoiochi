@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,6 +23,7 @@
 
 #include "minddata/dataset/engine/datasetops/pipeline_op.h"
 #include "minddata/dataset/engine/datasetops/repeat_op.h"
+#include "minddata/dataset/engine/perf/device_queue_tracing.h"
 #include "minddata/dataset/util/status.h"
 
 #ifdef ENABLE_TDTQUE
@@ -167,11 +168,10 @@ class DeviceQueueOp : public PipelineOp {
 
   Status operator()() override;
 
-  // Base-class override for NodePass visitor acceptor.
-  // @param p - Pointer to the NodePass to be accepted.
-  // @param modified - Whether this node visit modified the pipeline.
-  // @return - Status of the node visit.
-  Status Accept(NodePass *p, bool *const modified) override;
+  // Record the pipeline profiling info
+  void ProfilingRecorder(bool isProfilingEnable, std::shared_ptr<DeviceQueueTracing> profiling_node, int64_t send_batch,
+                         int32_t tdt_cost, uint64_t *batch_start_time, uint64_t *end_time, int32_t connector_capacity,
+                         int32_t connector_size);
 
   // Op name getter
   // @return Name of the current Op
@@ -184,6 +184,7 @@ class DeviceQueueOp : public PipelineOp {
 
  private:
 #ifdef ENABLE_TDTQUE
+  void WaitContinueSignal() const;
   Status SendDataToAscend();
   bool ascend_keep_waiting_;
 #endif
@@ -195,6 +196,7 @@ class DeviceQueueOp : public PipelineOp {
   Status LaunchParallelCopyThread();
   Status PushDataToGPU();
   Status WorkerEntry(int32_t worker_id);
+  Status SetThreadDevice();
 
   QueueList<std::unique_ptr<DataBuffer>> receive_queues_;
   std::vector<std::shared_ptr<MemoryPool>> pool_;
