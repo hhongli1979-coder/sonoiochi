@@ -42,7 +42,8 @@ class DbgLogger {
     public:
       explicit DbgLogger(DbgLoggerLvl lvl): lvl_(lvl){}
       ~DbgLogger() = default;
-      void operator<(const std::ostream& os) const{
+      void operator<(std::ostream& os) const{
+        os << std::endl;
         if(lvl_ == DbgLoggerLvl::EXCEPTION) {
            throw;
         }

@@ -21,17 +21,17 @@
   }
 
   DbgServices::~DbgServices() {
-    MS_LOG(INFO) << "cpp DbgServices object is deleted" << std::endl;
+    MS_LOG(INFO) << "cpp DbgServices object is deleted";
     delete debug_services;
   }
 
 
   std::string DbgServices::GetVersion() {
-    MS_LOG(INFO) << "get version is called" << std::endl;
+    MS_LOG(INFO) << "get version is called";
     return "1.0.0";
   }
   int32_t DbgServices::Initialize(std::string dump_folder_path) {
-    MS_LOG(INFO) << "cpp DbgServices initialize dump folder path " << dump_folder_path << std::endl;
+    MS_LOG(INFO) << "cpp DbgServices initialize dump folder path " << dump_folder_path;
     debug_services->SetDumpDir(dump_folder_path);
     return 0;
 
@@ -42,7 +42,7 @@
       for (auto parameter : parameter_list) {
         for (const auto [node_name, device_ids] : watch_condition) {
           for (const auto id : device_ids) {
-          MS_LOG(INFO) << "cpp DbgServices AddWatchpoint id " << id << ", node_name " << node_name << ", device id " << id << ", check_node " << std::get<0>(node) << " , " << std::get<1>(node) << ", parameter name " << parameter.name << ", parameter disabled " << parameter.disabled << ", parameter value " << parameter.value << ", parameter hit " << parameter.hit << ", parameter actual_value " << parameter.actual_value << std::endl;
+          MS_LOG(INFO) << "cpp DbgServices AddWatchpoint id " << id << ", node_name " << node_name << ", device id " << id << ", check_node " << std::get<0>(node) << " , " << std::get<1>(node) << ", parameter name " << parameter.name << ", parameter disabled " << parameter.disabled << ", parameter value " << parameter.value << ", parameter hit " << parameter.hit << ", parameter actual_value " << parameter.actual_value;
 	  }
 	}
       }
@@ -54,12 +54,12 @@
   }
 
   int32_t DbgServices::RemoveWatchpoint(unsigned int id) {
-    MS_LOG(INFO) << "cpp DbgServices RemoveWatchpoint id " << id << std::endl;
+    MS_LOG(INFO) << "cpp DbgServices RemoveWatchpoint id " << id;
     return 0;
   }
 
   std::vector<watchpoint_hit_t> DbgServices::CheckWatchpoints(unsigned int iteration) {
-    MS_LOG(INFO) << "cpp DbgServices CheckWatchpoint iteration " << iteration << std::endl;
+    MS_LOG(INFO) << "cpp DbgServices CheckWatchpoint iteration " << iteration;
     return {};
   }
 
@@ -93,7 +93,7 @@
 
   std::vector<tensor_data_t> DbgServices::ReadTensors(std::vector<tensor_info_t> info) {
     for (auto i : info) {
-      MS_LOG(INFO) << "cpp DbgServices ReadTensor info name " << i.node_name << ", slot " << i.slot << ", iteration " << i.iteration << ", device_id " << i.device_id << std::endl;
+      MS_LOG(INFO) << "cpp DbgServices ReadTensor info name " << i.node_name << ", slot " << i.slot << ", iteration " << i.iteration << ", device_id " << i.device_id;
     }
     std::vector<std::string> name;
     std::vector<std::string> backend_name;
@@ -110,16 +110,16 @@
     std::transform(info.begin(), info.end(), std::back_inserter(device_id), GetTensorDeviceId);
     std::transform(info.begin(), info.end(), std::back_inserter(iteration), GetTensorIteration);
 
-    MS_LOG(INFO) << "cpp before" << std::endl;
+    MS_LOG(INFO) << "cpp before";
     debug_services->ReadDumpedTensor(name, backend_name, slot, device_id, iteration, &result_list);
-    MS_LOG(INFO) << "cpp after" << std::endl;
+    MS_LOG(INFO) << "cpp after";
 
     for (auto result : result_list) {
       tensor_data_t tensor_data_item(result->GetDataPtr(), result->GetByteSize(),
                                      result->GetType(), result->GetShape());
       tensors_read.push_back(tensor_data_item);
     }
-    MS_LOG(INFO) << "cpp end" << std::endl;
+    MS_LOG(INFO) << "cpp end";
     return tensors_read;
   }
   
