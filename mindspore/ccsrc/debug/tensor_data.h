@@ -23,6 +23,9 @@
 #ifdef OFFLINE_DBG_MODE
 #include "debugger/offline_debug/offline_logger.h"
 #endif 
+#ifndef OFFLINE_DBG_MODE
+#include "mindspore/core/utils/log_adapter.h"
+#endif
 //#include "ir/tensor.h"
 
 #ifdef ONLINE_DBG_MODE 
