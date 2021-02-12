@@ -19,6 +19,11 @@ The module DbgServices provides offline debugger APIs.
 import _c_dbg_services as cds
 from mi_validators import check_init, check_add_watchpoint, check_remove_watchpoint, check_check_watchpoints, check_read_tensors, check_initialize_done, check_tensor_info_init, check_tensor_data_init, check_watchpoint_hit_init, check_parameter_init
 
+
+def get_version():
+    # Function to return dbgServices version.
+    return cds.DbgServices().GetVersion()
+
 class DbgLogger:
     def __init__(self, verbose):
         self.verbose = verbose
