@@ -40,12 +40,16 @@ class BatchnormCPUKernel : public LiteKernel {
   int Run() override;
   virtual int InitConstTensor();
   virtual int DoExecute(int task_id);
+  virtual int set_momentum(float momentum);
+  virtual float get_momentum();
+  virtual int RestoreDefaultMomentum();
 
  protected:
   void FillParam();
   void FreeMeanAndVariance();
   void *mean_ = nullptr;
   void *variance_ = nullptr;
+  float default_momentum_ = -1.0f;
 };
 
 int BatchNormRun(void *cdata, int task_id);
