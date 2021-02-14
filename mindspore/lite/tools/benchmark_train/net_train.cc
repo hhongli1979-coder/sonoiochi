@@ -327,7 +327,6 @@ int NetTrain::RunExportedNet() {
     std::cout << "CreateSession failed while running ", model_name.c_str();
     return RET_ERROR;
   }
-
   ms_inputs_ = session_->GetInputs();
   auto end_prepare_time = GetTimeUs();
   MS_LOG(INFO) << "Exported model PrepareTime = " << (end_prepare_time - start_prepare_time) / 1000 << " ms";
