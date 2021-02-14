@@ -36,7 +36,6 @@ n = SingleLayer()
 x=M.Tensor(np.random.randn(BATCH,CHANNELS,HEIGHT,WIDTH), M.float32)
 output = n(x)
 label=M.Tensor(np.random.normal(0., 1., output.shape), M.float32)
-print(label.shape)
 
 epoch_num = 1
 if (len(sys.argv) > 1):
@@ -50,6 +49,3 @@ net = TrainWrap(n, loss_fn, optimizer)
 export(net, x, label, file_name="abs_train", file_format='MINDIR')
 
 saveInOut("../train_io/abs", x, label, n, net, epoch=epoch_num)
-print("after InOut")
-createCalibOutputFile("../train_io/abs", x, n, "5", 2, BATCH, 3, 1, 1)
-
