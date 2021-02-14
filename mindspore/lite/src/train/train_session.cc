@@ -199,7 +199,7 @@ void TrainSession::CompileEvalOutputs() {
   for (auto kernel : this->train_kernels_) {
     if (IsLossKernel(kernel)) {
       for (auto in_kernel : kernel->in_kernels()) {
-        if (IsLossKernel(in_kernel)) continue;
+        if (IsLossKernel(in_kernel) || IsGradKernel(in_kernel))  continue;
         // insert if not already in
         if (eval_output_node_map_.find(in_kernel->name()) == eval_output_node_map_.end()) {
           auto *ms_tensor = in_kernel->out_tensors().at(0);
@@ -336,6 +336,10 @@ bool TrainSession::IsLossKernel(const kernel::LiteKernel *kernel) const {
           kernel->Type() == schema::PrimitiveType_SigmoidCrossEntropyWithLogits ||
           kernel->Type() == schema::PrimitiveType_SigmoidCrossEntropyWithLogitsGrad) ||
           kernel->name().find(get_loss_name()) != std::string::npos;
+}
+
+bool TrainSession::IsGradKernel(const kernel::LiteKernel *kernel) const {
+  return  kernel->name().find("Gradients") != std::string::npos;
 }
 
 bool TrainSession::IsOptimizer(kernel::LiteKernel *kernel) const {

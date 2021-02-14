@@ -92,6 +92,7 @@ class TrainSession : virtual public session::TrainSession, virtual public lite::
  protected:
   void AllocWorkSpace();
   bool IsLossKernel(const kernel::LiteKernel *kernel) const;
+  bool IsGradKernel(const kernel::LiteKernel *kernel) const;
   bool IsOptimizer(kernel::LiteKernel *kernel) const;
   bool IsMaskOutput(kernel::LiteKernel *kernel) const;
   virtual std::vector<CreatorOp> ReplaceOps();
