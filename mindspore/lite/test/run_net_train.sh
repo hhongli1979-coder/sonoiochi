@@ -230,12 +230,15 @@ function Print_Result() {
 basepath=$(pwd)
 echo ${basepath}
 
+# Set default models config filepath
+models_mindspore_train_config=${basepath}/models_ms_train.cfg
+
 # Example:run_benchmark_train.sh -r /home/emir/Work/TestingEnv/release -m /home/emir/Work/TestingEnv/train_models -i /home/emir/Work/TestingEnv/train_io -d "8KE5T19620002408"
 # For running on arm64, use -t to set platform tools path (for using adb commands)
 epoch_num=1
 threads=2
 train_io_path=""
-while getopts "r:m:d:i:e:vt:q:D" opt; do
+while getopts "r:M:c:m:d:i:e:vt:q:D" opt; do
     case ${opt} in
         r)
            release_path=${OPTARG}
@@ -244,6 +247,14 @@ while getopts "r:m:d:i:e:vt:q:D" opt; do
         m)
             models_path=${OPTARG}"/models_train"
             echo "models_path is ${OPTARG}"
+            ;;
+        M)
+            models_path=${OPTARG}
+            echo "models_path is ${models_path}"
+            ;;
+        c)
+            models_mindspore_train_config=${OPTARG}
+            echo "models_mindspore_train_config is ${models_mindspore_train_config}"
             ;;
         i)
             train_io_path=${OPTARG}
@@ -278,8 +289,10 @@ done
 
 if [[ $train_io_path == "" ]]
 then
+  echo "train_io path is empty"
   train_io_path=${models_path}/input_output
 fi
+echo $train_io_path
 
 arm64_path=${release_path}/android_aarch64
 file=$(ls ${arm64_path}/*train-android-aarch64.tar.gz)
@@ -298,9 +311,6 @@ file=$(ls ${x86_path}/*train-linux-x64.tar.gz)
 file_name="${file##*/}"
 IFS="-" read -r -a file_name_array <<< "$file_name"
 version=${file_name_array[2]}
-
-# Set models config filepath
-models_mindspore_train_config=${basepath}/models_ms_train.cfg
 
 ms_models_path=${basepath}/ms_models_train
 
