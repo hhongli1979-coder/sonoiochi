@@ -145,6 +145,22 @@ def saveInOut(name, x, l, net, net_train, sparse=False, epoch=1):
     # print(y)
 
 
+def saveInOutInference(name, x, net):
+  x_name = name + "_input1.bin"  
+  saveT(M.Tensor(x.asnumpy().transpose(0,2,3,1)), x_name)
+  y=net(x)
+  if isinstance(y,tuple):
+    i = 1
+    for t in y:
+      with open(name + "_output" + str(i) + ".bin", 'w') as f:
+        for j in t.asnumpy().flatten():
+          f.write(str(j)+' ')
+      i = i+1
+  else:
+    y_name = name + "_output1.bin"
+    saveT(y, y_name)
+    # print(y)
+
 def saveInferenceData(name, x, batch):
   at = M.Tensor(x.asnumpy().transpose(0,2,3,1))
   a = at.asnumpy()

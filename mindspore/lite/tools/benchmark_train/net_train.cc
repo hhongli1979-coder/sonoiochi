@@ -124,7 +124,11 @@ int NetTrain::ReadInputFile() {
     MS_LOG(ERROR) << "Not supported image input";
     return RET_ERROR;
   } else {
-    for (size_t i = 0; i < flags_->input_data_list_.size(); i++) {
+    if (ms_inputs_.size() > flags_->input_data_list_.size()) {
+      MS_LOG(ERROR) << "missing input files";
+      return RET_ERROR;
+    }
+    for (size_t i = 0; i < ms_inputs_.size(); i++) {
       auto cur_tensor = ms_inputs_.at(i);
       MS_ASSERT(cur_tensor != nullptr);
       size_t size;
