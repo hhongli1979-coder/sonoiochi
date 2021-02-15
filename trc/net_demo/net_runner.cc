@@ -82,6 +82,7 @@ class NetRunner {
 
   int epochs = 100;
   std::string fb_name = "hcdemo_train.fb";
+  std::string backbone_fb_name = "";
   std::string data_dir;
   size_t data_size;
   size_t batch_size;
@@ -92,6 +93,7 @@ class NetRunner {
   float const_flag = false;
   bool verbose = false;
   bool inference = false;
+  bool transfer = false;
   int save_checkpoint = 0;
 };
 
@@ -214,12 +216,20 @@ float NetRunner::CheckTrainAccuracy(mindspore::session::TrainSession *session, i
 }
 
 int NetRunner::eval() {
+  mindspore::session::TrainSession *session = nullptr;
   size_t fb_size = 0;
   auto fb = ReadFile(fb_name, &fb_size);
   assert(fb_size != 0);
   assert(fb != nullptr);
-
-  auto session = mindspore::session::LiteSession::CreateSession(fb, fb_size, context);
+  if (!transfer) {
+    session = mindspore::session::LiteSession::CreateSession(fb, fb_size, context);
+  } else {
+    size_t backbone_fb_size = 0;
+    auto backbone_fb = ReadFile(backbone_fb_name, &backbone_fb_size);
+    assert(backbone_fb_size != 0);
+    assert(fb != nullptr);
+    session = mindspore::session::TrainSession::CreateTransferSession(baccbone_fb_, fb, &context);
+  }
   assert(nullptr != session);
 
   auto inputs = session->GetInputs();
@@ -330,8 +340,11 @@ void NetRunner::usage() {
 
 bool NetRunner::read_args(int argc, char *argv[]) {
   int opt;
-  while ((opt = getopt(argc, argv, "f:e:d:s:ihc:v")) != -1) {
+  while ((opt = getopt(argc, argv, "b:f:e:d:s:ihc:v")) != -1) {
     switch (opt) {
+      case 'b':
+        backbone_fb_name = std::string(optarg);
+        transfer = true;
       case 'f':
         fb_name = std::string(optarg);
         break;

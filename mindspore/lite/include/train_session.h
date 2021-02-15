@@ -50,6 +50,31 @@ class TrainSession : public session::LiteSession {
   /// \return Pointer of MindSpore Lite TrainSession
   static TrainSession *CreateSession(const std::string &filename, lite::Context *context, bool train_mode = false);
 
+  /// \brief Static method to create a trasfer lernning support TrainSession object
+  ///
+  /// \param[in] model_buf_backbone A buffer that was read from a backbone MS model file
+  /// \param[in] size_backbone Length of the backbone net buffer
+  /// \param[in] model_buf_head A buffer that was read from a head MS model file
+  /// \param[in] size_head Length of the head net buffer
+  /// \param[in] context Defines the context of the session to be created
+  /// \param[in] train_mode training mode to initialize Session with
+  ///
+  /// \return Pointer of MindSpore Lite TrainSession
+  static TrainSession *CreateTransferSession(const char *model_buf_backbone, size_t size_backbone,
+                                             const char *model_buf_head, size_t size_head, lite::Context *context,
+                                             bool train_mode = false);
+
+  /// \brief Static method to create a TrainSession object
+  ///
+  /// \param[in] filename_backbone Filename to read backbone net flatbuffer from
+  /// \param[in] filename_head Filename to read head net flatbuffer from
+  /// \param[in] context Defines the context of the session to be created
+  /// \param[in] train_mode training mode to initialize Session with
+  ///
+  /// \return Pointer of MindSpore Lite TrainSession
+  static TrainSession *CreateTransferSession(const std::string &filename_backbone, const std::string &filename_head,
+                                             lite::Context *context, bool train_mode = false);
+
   /// \brief Export the trained model into a buffer
   ///
   /// \param[in] buf The buffer to Export into. If equal to nullptr, buf will be allocated
