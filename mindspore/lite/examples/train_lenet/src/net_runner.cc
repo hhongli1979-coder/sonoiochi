@@ -118,7 +118,7 @@ float NetRunner::CalculateAccuracy(int max_tests) {
 
   Rescaler rescale(255.0);
 
-  loop_->Eval(test_ds_.get(), std::vector<TrainLoopCallBack *>{&rescale}, 0);
+  loop_->Eval(test_ds_.get(), std::vector<TrainLoopCallBack *>{&rescale});
   std::cout << "Eval Accuracy is " << acc_metrics_->Eval() << std::endl;
 
   return 0.0;
