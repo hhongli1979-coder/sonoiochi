@@ -44,22 +44,25 @@ int TrainLoop::Train(int epochs, Dataset* ds, std::vector<session::TrainLoopCall
 
   for (auto cb : cbs) cb->Begin(cb_data);
 
-  int steps_in_epoch = ds->GetDatasetSize();
   for (int i = 0; i < epochs; i++) {
     cb_data.epoch_ = epoch_++;
     for (auto cb : cbs) cb->EpochBegin(cb_data);
 
     std::shared_ptr<Iterator> iter = ds->CreateIterator();
+    MSTensorVec row_vec;
+    int s = 0;
 
-    for (int s = 0; s < steps_in_epoch; s++) {
-      auto ret = LoadData(cb_data.session_->GetInputs(), iter);
+    iter->GetNextRow(&row_vec);
+    while (row_vec.size() != 0) {
+      auto ret = LoadData(cb_data.session_->GetInputs(), &row_vec);
       if (ret != RET_OK)  break;
 
-      cb_data.step_ = s;
+      cb_data.step_ = s++;
       for (auto cb : cbs) cb->StepBegin(cb_data);
 
       train_session_->RunGraph(before_cb_, after_cb_);
       for (auto cb : cbs) cb->StepEnd(cb_data);
+      iter->GetNextRow(&row_vec);
     }
     iter->Stop();
     int break_loop = false;
@@ -92,17 +95,17 @@ int TrainLoop::Eval(Dataset* ds, std::vector<session::TrainLoopCallBack *> cbs, 
   for (auto cb : cbs) cb->Begin(cb_data);
   for (auto cb : cbs) cb->EpochBegin(cb_data);
 
-  int steps_in_epoch = ds->GetDatasetSize();
-  if (max_steps != 0 && max_steps < steps_in_epoch) steps_in_epoch = max_steps;
-
   std::shared_ptr<Iterator> iter = ds->CreateIterator();
   MSTensorVec row_vec;
+  int s = 0;
 
-  for (int s = 0; s < steps_in_epoch; s++) {
-    auto ret = LoadPartialData(cb_data.session_->GetInputs(), iter);
+  iter->GetNextRow(&row_vec);
+  while (row_vec.size() != 0) {
+    if (s >= max_steps) break;
+    auto ret = LoadPartialData(cb_data.session_->GetInputs(), &row_vec);
     if (ret != RET_OK)  break;
 
-    cb_data.step_ = s;
+    cb_data.step_ = s++;
     for (auto cb : cbs) cb->StepBegin(cb_data);
 
     train_session_->RunGraph(before_cb_, after_cb_);
@@ -110,6 +113,7 @@ int TrainLoop::Eval(Dataset* ds, std::vector<session::TrainLoopCallBack *> cbs, 
 
     auto outputs = cb_data.session_->GetPredictions();
     for (auto metric : metrics_) metric->Update(cb_data.session_->GetInputs(), outputs);
+    iter->GetNextRow(&row_vec);
   }
   iter->Stop();
   for (auto cb : cbs) cb->EpochEnd(cb_data);
@@ -118,23 +122,16 @@ int TrainLoop::Eval(Dataset* ds, std::vector<session::TrainLoopCallBack *> cbs, 
   return RET_OK;
 }
 
-int TrainLoop::LoadData(std::vector<tensor::MSTensor *> inputs, std::shared_ptr<Iterator> iter) {
+int TrainLoop::LoadData(std::vector<tensor::MSTensor *> inputs,  dataset::MSTensorVec* row_vec) {
   auto num_of_inputs = inputs.size();
-  if (num_of_inputs == 0) {
-    return RET_STOP_TRAINING;
-  }
-
-  MSTensorVec row_vec;
-  iter->GetNextRow(&row_vec);
-
-  if (num_of_inputs != row_vec.size()) {
+  if ((num_of_inputs == 0) || (row_vec == nullptr) || (num_of_inputs != row_vec->size())) {
     return RET_STOP_TRAINING;
   }
 
   for (unsigned int i = 0; i < num_of_inputs; i++) {
     unsigned char *input_data = reinterpret_cast<unsigned char *>(inputs.at(i)->MutableData());
-    const unsigned char *row_data = reinterpret_cast<const unsigned char *>(row_vec.at(i).MutableData());
-    auto data_size = row_vec.at(i).DataSize();
+    const unsigned char *row_data = reinterpret_cast<const unsigned char *>(row_vec->at(i).MutableData());
+    auto data_size = row_vec->at(i).DataSize();
     if (data_size != inputs.at(i)->Size()) {
       MS_LOG(WARNING) << "Model Input tensor " << i << " size ("<< inputs.at(i)->Size() <<
                          ") does not match dataset size (" << data_size << ")\n";
@@ -145,23 +142,16 @@ int TrainLoop::LoadData(std::vector<tensor::MSTensor *> inputs, std::shared_ptr<
   return RET_OK;
 }
 
-int TrainLoop::LoadPartialData(std::vector<tensor::MSTensor *> inputs, std::shared_ptr<Iterator> iter) {
+int TrainLoop::LoadPartialData(std::vector<tensor::MSTensor *> inputs, dataset::MSTensorVec* row_vec) {
   auto num_of_inputs = inputs.size();
-  if (num_of_inputs == 0) {
+  if ((num_of_inputs == 0) || (row_vec == nullptr) || (num_of_inputs < row_vec->size())) {
     return RET_STOP_TRAINING;
   }
 
-  MSTensorVec row_vec;
-  iter->GetNextRow(&row_vec);
-
-  if (num_of_inputs < row_vec.size()) {
-    return RET_STOP_TRAINING;
-  }
-
-  for (unsigned int i = 0; i < row_vec.size(); i++) {
+  for (unsigned int i = 0; i < row_vec->size(); i++) {
     unsigned char *input_data = reinterpret_cast<unsigned char *>(inputs.at(i)->MutableData());
-    const unsigned char *row_data = reinterpret_cast<const unsigned char *>(row_vec.at(i).MutableData());
-    auto data_size = row_vec.at(i).DataSize();
+    const unsigned char *row_data = reinterpret_cast<const unsigned char *>(row_vec->at(i).MutableData());
+    auto data_size = row_vec->at(i).DataSize();
     if (data_size != inputs.at(i)->Size()) {
       MS_LOG(WARNING) << "Model Input tensor " << i << " size ("<< inputs.at(i)->Size() <<
                          ") does not match dataset size (" << data_size << ")\n";

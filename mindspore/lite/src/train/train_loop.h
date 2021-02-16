@@ -62,8 +62,8 @@ class TrainLoop : virtual public session::TrainLoop {
   std::vector<mindspore::session::Metrics *> GetMetrics() override { return metrics_; }
 
  protected:
-  int LoadData(std::vector<tensor::MSTensor *> inputs, std::shared_ptr<mindspore::dataset::Iterator> iter);
-  int LoadPartialData(std::vector<tensor::MSTensor *> inputs, std::shared_ptr<mindspore::dataset::Iterator> iter);
+  int LoadData(std::vector<tensor::MSTensor *> inputs, dataset::MSTensorVec* dataset_vec);
+  int LoadPartialData(std::vector<tensor::MSTensor *> inputs, dataset::MSTensorVec* dataset_vec);
 
   session::TrainSession *train_session_ = nullptr;
   unsigned int epoch_ = 0;

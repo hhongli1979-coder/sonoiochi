@@ -18,6 +18,7 @@
 #include <vector>
 #include <string>
 #include <tuple>
+#include <climits>
 #include <unordered_map>
 #include "include/train/train_loop_callback.h"
 #include "include/train/metrics.h"
@@ -87,10 +88,11 @@ class TrainLoop {
   ///
   /// \param[in] dataset Pointer to MindData Dataset object
   /// \param[in] cbs A vector of TrainLoopCallBack objects
-  /// \param[in] max_steps (with default = 0 the method iterates all dataset)
+  /// \param[in] max_steps (with default = INT_MAX the method iterates all dataset)
   ///
   /// \return 0 on success or -1 in case of error
-  virtual int Eval(mindspore::dataset::Dataset* dataset, std::vector<TrainLoopCallBack *> cbs, int max_steps = 0) = 0;
+  virtual int Eval(mindspore::dataset::Dataset* dataset, std::vector<TrainLoopCallBack *> cbs,
+                   int max_steps = INT_MAX) = 0;
 };
 }  // namespace session
 }  // namespace mindspore
