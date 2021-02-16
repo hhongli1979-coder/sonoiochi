@@ -147,7 +147,8 @@ class MS_Mod_Clean(MS.nn.Cell):
         self.bn3 = get_bn(m.bn3)
         self.c4 = get_conv(m.c4)
         self.bn4 = get_bn(m.bn4)
-        self.c5 = get_conv_not_copy_weight(m.c5)
+        self.c5 =  get_conv(T.nn.Conv2d(256,10,3,1,1))
+        #self.c5 = get_conv_not_copy_weight(m.c5)
         self.gap = GlobalAvgPooling()
 
     def construct(self, x):

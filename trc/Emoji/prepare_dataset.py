@@ -1,5 +1,6 @@
 from tqdm import tqdm
 import os
+import shutil
 import M
 from pylab import *
 import torch as T
@@ -20,6 +21,7 @@ def save_fp32(x, y, target_path):
     # create new directories
     for i in range(e.wayc):
         p = os.path.join(target_path, str(i))
+        shutil.rmtree(p, ignore_errors=True)
         os.makedirs(p, exist_ok=True)
     # save image
     for i in tqdm(list(range(x.shape[0]))):
@@ -31,7 +33,7 @@ print('creating episode...', flush=True)
 e = M.Episode(
     backbone = m,
     wayc     = 3,
-    shotc    = 1,
+    shotc    = 3,
     dataset_type = db_type,
 )
 print('training...', flush=True)
