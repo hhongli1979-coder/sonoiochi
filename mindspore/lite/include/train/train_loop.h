@@ -66,7 +66,7 @@ class TrainLoop {
   /// \return 0 on success or -1 in case of error
   virtual int Init(std::vector<mindspore::session::Metrics *> metrics) = 0;
 
-  /// \brief Accesor to TrainLoop metric objects
+  /// \brief Accessor to TrainLoop metric objects
   ///
   /// \return vector of metrics
   virtual std::vector<mindspore::session::Metrics *> GetMetrics() = 0;

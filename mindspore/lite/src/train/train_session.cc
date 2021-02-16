@@ -38,6 +38,44 @@
 namespace mindspore {
 namespace lite {
 
+std::unique_ptr<char[]> ReadFileToBuf(const std::string &filename, size_t *size) {
+  std::ifstream ifs(filename);
+  size_t fsize;
+  if (!ifs.good()) {
+    MS_LOG(ERROR) << "File: " << filename << " does not exist";
+    return std::unique_ptr<char[]>(nullptr);
+  }
+
+  if (!ifs.is_open()) {
+    MS_LOG(ERROR) << "File: " << filename << " open failed";
+    return std::unique_ptr<char[]>(nullptr);
+  }
+
+  ifs.seekg(0, std::ios::end);
+  fsize = ifs.tellg();
+  if (fsize <= 0) {
+    MS_LOG(ERROR) << "Could not read file " << filename;
+    return std::unique_ptr<char[]>(nullptr);
+  }
+  std::unique_ptr<char[]> buf(new (std::nothrow) char[fsize]);
+  if (buf == nullptr) {
+    MS_LOG(ERROR) << "malloc buf failed, file: " << filename;
+    ifs.close();
+    return std::unique_ptr<char[]>(nullptr);
+  }
+
+  ifs.seekg(0, std::ios::beg);
+  ifs.read(buf.get(), fsize);
+  if (!ifs) {
+    MS_LOG(ERROR) << "only read " << ifs.gcount() << "bytes in " << filename;
+    ifs.close();
+    return std::unique_ptr<char[]>(nullptr);
+  }
+  ifs.close();
+  if (size) *size = fsize;
+  return buf;
+}
+
 static size_t TSFindTensor(const std::vector<lite::Tensor *> &where, const lite::Tensor *searchParameter) {
   for (size_t i = 0; i < where.size(); i++) {
     if (where[i] == searchParameter) {
@@ -478,38 +516,11 @@ session::TrainSession *session::TrainSession::CreateSession(const char *model_bu
 
 session::TrainSession *session::TrainSession::CreateSession(const std::string &filename, lite::Context *context,
                                                             bool train_mode) {
-  std::ifstream ifs(filename);
-  if (!ifs.good()) {
-    MS_LOG(ERROR) << "File: " << filename << " does not exist";
-    return nullptr;
-  }
-
-  if (!ifs.is_open()) {
-    MS_LOG(ERROR) << "File: " << filename << " open failed";
-    return nullptr;
-  }
-
-  ifs.seekg(0, std::ios::end);
-  auto size = ifs.tellg();
-  if (size <= 0) {
-    MS_LOG(ERROR) << "Could not read file " << filename;
-    return nullptr;
-  }
-  std::unique_ptr<char[]> buf(new (std::nothrow) char[size]);
+  size_t size = -1;
+  auto buf = lite::ReadFileToBuf(filename, &size);
   if (buf == nullptr) {
-    MS_LOG(ERROR) << "malloc buf failed, file: " << filename;
-    ifs.close();
     return nullptr;
   }
-
-  ifs.seekg(0, std::ios::beg);
-  ifs.read(buf.get(), size);
-  if (!ifs) {
-    MS_LOG(ERROR) << "only read " << ifs.gcount() << "bytes in " << filename;
-    ifs.close();
-    return nullptr;
-  }
-  ifs.close();
   return session::TrainSession::CreateSession(buf.get(), size, context, train_mode);
 }
 

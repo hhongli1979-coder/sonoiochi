@@ -86,6 +86,7 @@ class NetRunner {
 
   int epochs = 100;
   std::string fb_name = "hcdemo_train.fb";
+  std::string backbone_fb_name = "";
   std::string data_dir;
   size_t data_size;
   size_t batch_size;
@@ -96,6 +97,7 @@ class NetRunner {
   float const_flag = false;
   bool verbose = false;
   bool inference = false;
+  bool transfer = false;
   int save_checkpoint = 0;
   int virtual_batch = -1;
 };
@@ -224,12 +226,20 @@ float NetRunner::CheckTrainAccuracy(mindspore::session::TrainSession *session, i
 }
 
 int NetRunner::eval() {
+  mindspore::session::TrainSession *session = nullptr;
   size_t fb_size = 0;
   auto fb = ReadFile(fb_name, &fb_size);
   assert(fb_size != 0);
   assert(fb != nullptr);
-
-  auto session = mindspore::session::LiteSession::CreateSession(fb, fb_size, context);
+  if (!transfer) {
+    session = mindspore::session::LiteSession::CreateSession(fb, fb_size, context);
+  } else {
+    size_t backbone_fb_size = 0;
+    auto backbone_fb = ReadFile(backbone_fb_name, &backbone_fb_size);
+    assert(backbone_fb_size != 0);
+    assert(fb != nullptr);
+    session = mindspore::session::TrainSession::CreateTransferSession(baccbone_fb_, fb, &context);
+  }
   assert(nullptr != session);
 
   auto inputs = session->GetInputs();
@@ -342,13 +352,17 @@ int NetRunner::train() {
 void NetRunner::usage() {
   std::cout << "Usage: net_runner -f<flatbuffer_file> -e <num of training epochs>"
             << "-d <data_dir> -c <const value> -v (verbose) -i (run inference session)"
-            << "-s <save checkpoint every X iterations>\n";
+            << "-s <save checkpoint every X iterations> -B<backbone file (TL)>\n";
 }
 
 bool NetRunner::read_args(int argc, char *argv[]) {
   int opt;
-  while ((opt = getopt(argc, argv, "f:e:d:s:ihc:v:b:")) != -1) {
+  while ((opt = getopt(argc, argv, "B:f:e:d:s:ihc:v:b:")) != -1) {
     switch (opt) {
+      case 'B':
+        backbone_fb_name = std::string(optarg);
+        transfer = true;
+        break;
       case 'f':
         fb_name = std::string(optarg);
         break;

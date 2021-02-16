@@ -105,10 +105,9 @@ int ApplyMomentumCPUKernel::OptimizerStep() {
   float moment = reinterpret_cast<float *>(in_tensors_.at(4)->MutableData())[0];
   size_t length = in_tensors_.at(0)->ElementsNum();
 
-  size_t start = 0;
-  size_t end = length;
-
   if (grad_sum_ != nullptr && valid_grad_sum_) {
+      size_t start = 0;
+      size_t end = length;
       DoApplyMomentum(weight, accumulate, learning_rate, grad_sum_, moment, apply_momentum_param_->use_nesterov_, start,
                       end);
     std::fill(grad_sum_, grad_sum_ + length, 0);

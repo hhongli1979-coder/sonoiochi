@@ -181,10 +181,11 @@ int SgdCPUKernel::OptimizerStep() {
   float moment = reinterpret_cast<float *>(in_tensors_.at(4)->MutableData())[0];
   size_t length = in_tensors_.at(0)->ElementsNum();
 
-  size_t start = 0;
-  size_t end = length;
+  
 
   if (grad_sum_ != nullptr && valid_grad_sum_) {
+    size_t start = 0;
+    size_t end = length;
     if (*stat > 0) {
       DoSgd(weight, accumulate, grad_sum_, learning_rate, sgd_param_->dampening_, moment, sgd_param_->use_nesterov_,
             start, end);

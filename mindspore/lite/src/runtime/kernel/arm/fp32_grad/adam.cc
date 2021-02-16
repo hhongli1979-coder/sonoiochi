@@ -132,10 +132,10 @@ int AdamCPUKernel::OptimizerStep() {
   auto eps = reinterpret_cast<float *>(in_tensors_.at(8)->MutableData())[0];
   size_t length = in_tensors_.at(0)->ElementsNum();
 
-  size_t start = 0;
-  size_t end = length;
   int ret = RET_OK;
   if (grad_sum_ != nullptr && valid_grad_sum_) {
+      size_t start = 0;
+      size_t end = length;
       ret = DoAdam(m, v, grad_sum_, weight, beta1, beta2, beta1_power, beta2_power, eps, learning_rate,
                   adam_param_->use_nesterov_, start, end);
     std::fill(grad_sum_, grad_sum_ + length, 0);
