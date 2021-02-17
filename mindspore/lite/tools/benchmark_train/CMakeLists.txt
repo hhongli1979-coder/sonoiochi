@@ -26,5 +26,5 @@ else()
 endif()
 
 install(TARGETS benchmark_train
-        RUNTIME DESTINATION ${MAIN_DIR}-${RUNTIME_COMPONENT_NAME}/benchmark_train 
+        RUNTIME DESTINATION ${MAIN_DIR}-${RUNTIME_COMPONENT_NAME}/benchmark_train
         COMPONENT ${RUNTIME_COMPONENT_NAME})

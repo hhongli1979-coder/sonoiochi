@@ -27,7 +27,7 @@ context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU", save_graphs
 n = MobileNetV1(10)
 loss_fn = nn.SoftmaxCrossEntropyWithLogits(sparse=False)
 optimizer = nn.SGD(n.trainable_params(), learning_rate=1e-2, momentum=0.9, dampening=0.1, weight_decay=0.0,
-                     nesterov=False, loss_scale=1.0)
+                   nesterov=False, loss_scale=1.0)
 net = TrainWrap(n, loss_fn, optimizer)
 
 batch = 2
