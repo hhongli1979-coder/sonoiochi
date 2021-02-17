@@ -38,9 +38,11 @@ TrainLoop::~TrainLoop() {
   if (train_session_ != nullptr) delete train_session_;
 }
 
-int TrainLoop::Train(int epochs, Dataset* ds, std::vector<session::TrainLoopCallBack *> cbs) {
+int TrainLoop::Train(int epochs, Dataset* ds, std::vector<session::TrainLoopCallBack *> cbs, LoadDataFunc load_func) {
   train_session_->Train();
   session::TrainLoopCallBackData cb_data(true, epoch_, train_session_, this);
+
+  if (load_func == nullptr) load_func = TrainLoop::LoadData;
 
   for (auto cb : cbs) cb->Begin(cb_data);
 
@@ -54,7 +56,7 @@ int TrainLoop::Train(int epochs, Dataset* ds, std::vector<session::TrainLoopCall
 
     iter->GetNextRow(&row_vec);
     while (row_vec.size() != 0) {
-      auto ret = LoadData(cb_data.session_->GetInputs(), &row_vec);
+      auto ret = load_func(cb_data.session_->GetInputs(), &row_vec);
       if (ret != RET_OK)  break;
 
       cb_data.step_ = s++;
@@ -87,9 +89,11 @@ int TrainLoop::Train(int epochs, Dataset* ds, std::vector<session::TrainLoopCall
   return RET_OK;
 }
 
-int TrainLoop::Eval(Dataset* ds, std::vector<session::TrainLoopCallBack *> cbs, int max_steps) {
+int TrainLoop::Eval(Dataset* ds, std::vector<session::TrainLoopCallBack *> cbs, LoadDataFunc load_func, int max_steps) {
   train_session_->Eval();
   session::TrainLoopCallBackData cb_data(false, epoch_, train_session_, this);
+
+  if (load_func == nullptr) load_func = TrainLoop::LoadData;
 
   for (auto metric : metrics_) metric->Clear();
   for (auto cb : cbs) cb->Begin(cb_data);
@@ -102,10 +106,10 @@ int TrainLoop::Eval(Dataset* ds, std::vector<session::TrainLoopCallBack *> cbs, 
   iter->GetNextRow(&row_vec);
   while (row_vec.size() != 0) {
     if (s >= max_steps) break;
-    auto ret = LoadPartialData(cb_data.session_->GetInputs(), &row_vec);
+    auto ret = load_func(cb_data.session_->GetInputs(), &row_vec);
     if (ret != RET_OK)  break;
 
-    cb_data.step_ = s++;
+    cb_data.step_ = ++s;
     for (auto cb : cbs) cb->StepBegin(cb_data);
 
     train_session_->RunGraph(before_cb_, after_cb_);

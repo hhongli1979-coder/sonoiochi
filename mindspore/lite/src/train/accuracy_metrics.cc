@@ -53,18 +53,18 @@ void AccuracyMetrics::Update(std::vector<tensor::MSTensor *> inputs, std::vector
     } else {
       accuracy = CalculateOneHotClassification(inputs.at(input_indexes_[i]), outputs.at(output_indexes_[i]));
     }
-    correct_num_ += accuracy;
-    total_num_ += 1.0;
+    total_accuracy_ += accuracy;
+    total_steps_ += 1.0;
   }
 }
 
 float AccuracyMetrics::Eval() {
-  if (total_num_ == 0.0) {
+  if (total_steps_ == 0.0) {
     MS_LOG(WARNING) << "Accuary can not be calculated, because the number of samples is 0.";
     return 0.0;
   }
 
-  return (correct_num_ / total_num_);
+  return (total_accuracy_ / total_steps_);
 }
 
 }  // namespace lite

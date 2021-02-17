@@ -56,14 +56,16 @@ class TrainLoop : virtual public session::TrainLoop {
     return RET_OK;
   }
 
-  int Train(int epochs, dataset::Dataset* dataset, std::vector<session::TrainLoopCallBack *> cbs) override;
-  int Eval(dataset::Dataset* dataset, std::vector<session::TrainLoopCallBack *> cbs, int max_steps = 0) override;
+  int Train(int epochs, dataset::Dataset* dataset, std::vector<session::TrainLoopCallBack *> cbs,
+            LoadDataFunc load_func = nullptr) override;
+  int Eval(dataset::Dataset* dataset, std::vector<session::TrainLoopCallBack *> cbs,
+           LoadDataFunc load_func = nullptr, int max_steps = 0) override;
 
   std::vector<mindspore::session::Metrics *> GetMetrics() override { return metrics_; }
 
  protected:
-  int LoadData(std::vector<tensor::MSTensor *> inputs, dataset::MSTensorVec* dataset_vec);
-  int LoadPartialData(std::vector<tensor::MSTensor *> inputs, dataset::MSTensorVec* dataset_vec);
+  static int LoadData(std::vector<tensor::MSTensor *> inputs, dataset::MSTensorVec* dataset_vec);
+  static int LoadPartialData(std::vector<tensor::MSTensor *> inputs, dataset::MSTensorVec* dataset_vec);
 
   session::TrainSession *train_session_ = nullptr;
   unsigned int epoch_ = 0;
