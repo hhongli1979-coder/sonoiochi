@@ -181,7 +181,6 @@ int SgdCPUKernel::OptimizerStep() {
   float moment = reinterpret_cast<float *>(in_tensors_.at(4)->MutableData())[0];
   size_t length = in_tensors_.at(0)->ElementsNum();
 
-  
 
   if (grad_sum_ != nullptr && valid_grad_sum_) {
     size_t start = 0;

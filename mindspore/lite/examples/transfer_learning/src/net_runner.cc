@@ -185,7 +185,8 @@ int NetRunner::TrainLoop() {
     if (min_loss > loss) min_loss = loss;
 
     if (save_checkpoint_ != 0 && (i + 1) % save_checkpoint_ == 0) {
-      auto cpkt_fn = ms_head_file_.substr(0, ms_head_file_.find_last_of('.')) + "_trained_" + std::to_string(i + 1) + ".ms";
+      auto cpkt_fn =
+        ms_head_file_.substr(0, ms_head_file_.find_last_of('.')) + "_trained_" + std::to_string(i + 1) + ".ms";
       session_->SaveToFile(cpkt_fn);
     }
 
