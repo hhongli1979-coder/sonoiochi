@@ -22,7 +22,7 @@ import mindspore.common.dtype as mstype
 from mindspore import context, Tensor, nn
 from mindspore.train.serialization import export
 
-context.set_context(mode=context.PYNATIVE_MODE,device_target="GPU", save_graphs=False)
+context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU", save_graphs=False)
 
 n = LeNet5()
 loss_fn = nn.SoftmaxCrossEntropyWithLogits(sparse=False)
@@ -31,7 +31,7 @@ optimizer = nn.Adam(n.trainable_params(), learning_rate=1e-2, beta1=0.5, beta2=0
                     use_nesterov=False, weight_decay=0.0, loss_scale=0.3)
 net = TrainWrap(n, loss_fn, optimizer)
 
-x = Tensor(np.random.randn(32,1,32,32), mstype.float32)
+x = Tensor(np.random.randn(32, 1, 32, 32), mstype.float32)
 label = Tensor(np.zeros([32, 10]).astype(np.float32))
 export(net, x, label, file_name="mindir/lenet_train", file_format='MINDIR')
 

@@ -43,7 +43,7 @@ function Print_Result() {
     while read line; do
         arr=("${line}")
 	if [ ! -z "${arr[0]}" ]; then
-	  printf "%-8s %-10s %-40s %-7s\n" ${arr[0]} ${arr[1]} ${arr[2]} ${arr[3]}
+          printf "%-8s %-10s %-40s %-7s\n" ${arr[0]} ${arr[1]} ${arr[2]} ${arr[3]}
 	fi
     done < $1
     MS_PRINT_TESTCASE_END_MSG

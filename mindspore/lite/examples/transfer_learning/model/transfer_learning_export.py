@@ -17,9 +17,7 @@
 import numpy as np
 import mindspore as M
 from mindspore.nn import Cell
-from mindspore.train.serialization import load_checkpoint
-from mindspore.common.parameter import ParameterTuple
-from mindspore.train.serialization import export
+from mindspore.train.serialization import load_checkpoint, export
 from effnet import effnet
 from train_utils import TrainWrap
 

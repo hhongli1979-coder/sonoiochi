@@ -49,7 +49,7 @@ class TrainSession : public session::LiteSession {
   /// \return Pointer of MindSpore Lite TrainSession
   static TrainSession *CreateSession(const std::string &filename, lite::Context *context, bool train_mode = false);
 
-  /// \brief Static method to create a trasfer lernning support TrainSession object
+  /// \brief Static method to create a transfer lernning support TrainSession object
   ///
   /// \param[in] model_buf_backbone A buffer that was read from a backbone MS model file
   /// \param[in] size_backbone Length of the backbone net buffer

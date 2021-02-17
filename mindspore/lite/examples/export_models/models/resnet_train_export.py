@@ -22,7 +22,7 @@ import mindspore.common.dtype as mstype
 from mindspore import context, Tensor, nn
 from mindspore.train.serialization import export
 
-context.set_context(mode=context.PYNATIVE_MODE,device_target="GPU", save_graphs=False)
+context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU", save_graphs=False)
 batch = 4
 
 n = resnet50(class_num=10)
@@ -31,7 +31,7 @@ optimizer = nn.SGD(n.trainable_params(), learning_rate=0.01, momentum=0.9, dampe
                    nesterov=True, loss_scale=1.0)
 net = TrainWrap(n, loss_fn, optimizer)
 
-x = Tensor(np.random.randn(batch,3,224,224), mstype.float32)
+x = Tensor(np.random.randn(batch, 3, 224, 224), mstype.float32)
 label = Tensor(np.zeros([batch, 10]).astype(np.float32))
 export(net, x, label, file_name="mindir/resnet_train", file_format='MINDIR')
 
