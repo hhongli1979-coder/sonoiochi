@@ -15,6 +15,7 @@
  */
 #include <algorithm>
 #include <map>
+#include <unordered_set>
 #include "debug/debug_services.h"
 #ifdef ONLINE_DBG_MODE 
 #include "backend/session/anf_runtime_algorithm.h"
@@ -48,7 +49,8 @@ DebugServices::~DebugServices() { delete tensor_loader_; }
 
 void DebugServices::AddWatchpoint(unsigned int id, unsigned int watch_condition, float parameter,
                                   const std::vector<std::tuple<std::string, bool>> &check_node_list,
-                                  const std::vector<parameter_t> &parameter_list) {
+                                  const std::vector<parameter_t> &parameter_list,
+                                  const std::vector<std::tuple<std::string, std::vector<uint32_t>>> *check_node_device_list) {
   std::lock_guard<std::mutex> lg(lock_);
 
   watchpoint_t watchpoint_item;
@@ -56,6 +58,9 @@ void DebugServices::AddWatchpoint(unsigned int id, unsigned int watch_condition,
   watchpoint_item.condition.type = static_cast<CONDITION_TYPE>(watch_condition);
   watchpoint_item.condition.parameter = parameter;
   watchpoint_item.check_node_list = check_node_list;
+  if (check_node_device_list != nullptr) {
+    watchpoint_item.check_node_device_list = *check_node_device_list;
+  }
   watchpoint_item.parameter_list = parameter_list;
   watchpoint_table[id] = watchpoint_item;
 }
@@ -69,12 +74,27 @@ void DebugServices::CheckWatchpoints(std::vector<std::string> *name, std::vector
                                      std::vector<int> *condition, std::vector<unsigned int> *watchpoint_id,
                                      std::vector<std::vector<parameter_t>> *parameters,
                                      std::vector<int32_t> *error_codes, const std::vector<std::string> &op_overflows,
-                                     const std::vector<std::shared_ptr<TensorData>> &tensor_list,
-                                     const bool init_dbg_suspend, const bool step_end, const bool recheck) {
+                                     std::vector<std::shared_ptr<TensorData>> &tensor_list,
+                                     const bool init_dbg_suspend, const bool step_end, const bool recheck,
+                                     std::vector<unsigned int> *device_id) {
   std::lock_guard<std::mutex> lg(lock_);
   if (watchpoint_table.empty()) return;
 
-  for (const auto &tensor : tensor_list) {
+  for (auto &tensor : tensor_list) {
+
+    #ifdef OFFLINE_DBG_MODE
+    // read data in offline mode
+    std::vector<std::shared_ptr<TensorData>> result_list;
+    ReadDumpedTensor(std::vector<std::string>{tensor->GetName()}, std::vector<std::string>{tensor->GetName()}, 
+                      std::vector<unsigned int>{tensor->GetSlot()}, std::vector<unsigned int>{tensor->GetDeviceId()}, 
+                      std::vector<unsigned int>{tensor->GetIteration()}, &result_list);
+    tensor = result_list[0];
+    if (!tensor->GetByteSize()) {
+      tensor.reset();
+      continue;
+    }
+    #endif
+
     const auto tensor_name = tensor->GetName();
     const auto tensor_name_no_slot = tensor_name.substr(0, tensor_name.find_first_of(':'));
     const auto tensor_slot = std::to_string(tensor->GetSlot());
@@ -203,10 +223,19 @@ void DebugServices::CheckWatchpoints(std::vector<std::string> *name, std::vector
         slot->push_back(tensor_slot);
         condition->push_back(wp.condition.type);
         watchpoint_id->push_back(wp.id);
+        if (device_id != nullptr) {
+          device_id->push_back(tensor->GetDeviceId());
+        }
         parameters->push_back(parameter_list);
         error_codes->push_back(error_code);
       }
     }
+  
+    #ifdef OFFLINE_DBG_MODE
+    // in offline mode remove the need for the data
+    tensor.reset();
+    #endif
+
   }
 }
 
@@ -299,6 +328,8 @@ void DebugServices::ReadDumpedTensor(std::vector<std::string> name, std::vector<
     tensor_data->SetName(backend_name[i]);
     tensor_data->SetExecutionOrder(0);
     tensor_data->SetSlot(slot[i]);
+    tensor_data->SetIteration(iteration[i]);
+    tensor_data->SetDeviceId(device_id[i]);
     if (data_size) {
       tensor_data->SetDataPtr(buffer->data());
     }
@@ -315,6 +346,59 @@ void DebugServices::ReadDumpedTensor(std::vector<std::string> name, std::vector<
     // add to result_list
     result_list->push_back(tensor_data);  
   }                           
+}
+
+
+std::vector<std::shared_ptr<TensorData>> DebugServices::ReadNeededDumpedTensors(unsigned int iteration) {
+
+  std::vector<std::shared_ptr<TensorData>> tensor_list;
+  std::map<std::string, std::unordered_set<uint32_t>> node_to_devices;
+  for (auto w_table_item : watchpoint_table) {
+    auto wp = std::get<1>(w_table_item);
+    for (auto check_node : wp.check_node_list) {
+      unsigned int index = 0;
+      std::string w_name = std::get<0>(check_node);
+      bool w_is_param = std::get<1>(check_node);
+
+      std::string node_name = w_name;
+      if(w_is_param) {
+        std::size_t found = node_name.find_last_of("/");
+        node_name = node_name.substr(found + 1);
+      }
+
+      std::vector<uint32_t> devices = std::get<1>(wp.check_node_device_list[index]);
+      for (auto device : devices) {
+        node_to_devices[node_name].insert(device);
+      }
+
+      index++;
+    }
+  }
+
+  std::vector<int64_t> shape;
+  for (auto const& node : node_to_devices) {
+    for (auto const& device : node.second) {
+      std::string name = node.first;
+      uint32_t device_id = device;
+
+      // call LoadNewTensor to store tensor in internal cache
+      auto tensor_data = std::make_shared<TensorData>();
+      tensor_data->SetName(name);
+      tensor_data->SetExecutionOrder(0);
+      tensor_data->SetSlot(0);
+      tensor_data->SetIteration(iteration);
+      tensor_data->SetDeviceId(device_id);
+      tensor_data->SetDataPtr(NULL);
+      tensor_data->SetByteSize(0);
+      tensor_data->SetType("");
+      tensor_data->SetShape(shape);
+
+      tensor_list.push_back(tensor_data);
+
+    }
+  }
+
+  return tensor_list;
 }
 #endif
 

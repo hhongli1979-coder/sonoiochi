@@ -221,6 +221,22 @@ void SetShape(std::vector<int64_t> shape) {
     this->shape = shape;
 }
 
+unsigned int GetIteration()  {
+    return iteration;
+}
+
+void SetIteration(unsigned int iteration) {
+    this->iteration = iteration;
+}
+
+unsigned int GetDeviceId()  {
+    return device_id;
+}
+
+void SetDeviceId(unsigned int device_id) {
+    this->device_id = device_id;
+}
+
 DbgDataType GetType()  {
     return data_type;
 }

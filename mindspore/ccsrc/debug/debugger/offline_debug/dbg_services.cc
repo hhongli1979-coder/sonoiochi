@@ -38,29 +38,90 @@
   }
 
   int32_t DbgServices::AddWatchpoint(unsigned int id, unsigned int watch_condition, std::map<std::string, std::map<std::string, std::variant<bool, std::vector<uint32_t>>>> check_nodes, std::vector<parameter_t> parameter_list) {
-/*    for (auto node : check_nodes) {
-      for (auto parameter : parameter_list) {
-        for (const auto [node_name, device_ids] : watch_condition) {
-          for (const auto id : device_ids) {
-          MS_LOG(INFO) << "cpp DbgServices AddWatchpoint id " << id << ", node_name " << node_name << ", device id " << id << ", check_node " << std::get<0>(node) << " , " << std::get<1>(node) << ", parameter name " << parameter.name << ", parameter disabled " << parameter.disabled << ", parameter value " << parameter.value << ", parameter hit " << parameter.hit << ", parameter actual_value " << parameter.actual_value;
-	  }
-	}
+    MS_LOG(INFO) << "cpp start";
+
+    for (auto const &node : check_nodes) {
+      MS_LOG(INFO) << "cpp DbgServices AddWatchpoint name " << node.first;
+      auto attr_map = node.second;
+
+      bool is_parameter = std::get<bool>(attr_map["is_parameter"]);
+      MS_LOG(INFO) << "cpp DbgServices AddWatchpoint is_parameter " << is_parameter;
+
+      std::vector<uint32_t> device_id = std::get<std::vector<uint32_t>>(attr_map["device_id"]);
+      MS_LOG(INFO) << "cpp DbgServices AddWatchpoint device_id ";
+      for (auto const& i: device_id) {
+        MS_LOG(INFO)  << i << " ";
       }
     }
-*/
-    //debug_services->AddWatchpoint(id, watch_condition, 0, check_node_list, parameter_list);
 
+    std::vector<std::tuple<std::string, bool>> check_node_list;
+    std::vector<std::tuple<std::string, std::vector<uint32_t>>> check_node_device_list;
+    std::vector<DebugServices::parameter_t> parameter_list_backend;
+
+    std::transform(
+      check_nodes.begin(), check_nodes.end(), std::back_inserter(check_node_list),
+      [](auto &node) -> std::tuple<std::string, bool> {
+        auto attr_map = node.second;
+        return std::make_tuple(node.first, std::get<bool>(attr_map["is_parameter"]));
+      });
+
+    std::transform(
+      check_nodes.begin(), check_nodes.end(), std::back_inserter(check_node_device_list),
+      [](auto &node) -> std::tuple<std::string, std::vector<uint32_t>> {
+        auto attr_map = node.second;
+        return std::make_tuple(node.first, std::get<std::vector<uint32_t>>(attr_map["device_id"]));
+      });
+
+    std::transform(
+      parameter_list.begin(), parameter_list.end(), std::back_inserter(parameter_list_backend),
+      [](const parameter_t &parameter) -> DebugServices::parameter_t {
+        return DebugServices::parameter_t{parameter.name, parameter.disabled, parameter.value, parameter.hit};
+      });
+
+    debug_services->AddWatchpoint(id, watch_condition, 0, check_node_list, parameter_list_backend, &check_node_device_list);
+    MS_LOG(INFO) << "cpp end";
     return 0;
   }
 
   int32_t DbgServices::RemoveWatchpoint(unsigned int id) {
     MS_LOG(INFO) << "cpp DbgServices RemoveWatchpoint id " << id;
+    debug_services->RemoveWatchpoint(id);
     return 0;
   }
 
   std::vector<watchpoint_hit_t> DbgServices::CheckWatchpoints(unsigned int iteration) {
     MS_LOG(INFO) << "cpp DbgServices CheckWatchpoint iteration " << iteration;
-    return {};
+
+    std::vector<std::string> name;
+    std::vector<std::string> slot;
+    std::vector<int> condition;
+    std::vector<unsigned int> watchpoint_id;
+    std::vector<std::string> overflow_ops;
+    std::vector<std::vector<DebugServices::parameter_t>> parameters;
+    std::vector<int32_t> error_codes;
+    std::vector<unsigned int> device_id;
+    //#ifdef ENABLE_D
+    //  overflow_ops = CheckOpOverflow();
+    //#endif
+
+    std::vector<std::shared_ptr<TensorData>> tensor_list;
+    tensor_list = debug_services->ReadNeededDumpedTensors(iteration);
+
+    debug_services->CheckWatchpoints(&name, &slot, &condition, &watchpoint_id, &parameters, &error_codes, overflow_ops,
+                                      tensor_list, false, true, false, &device_id);
+
+    std::vector<watchpoint_hit_t> hits;
+    for (unsigned int i = 0; i < name.size(); i++) {
+      std::vector<DebugServices::parameter_t> &parameter = parameters[i];
+      std::vector<parameter_t> api_parameter_vector;
+      for (const auto &p : parameter) {
+        parameter_t api_parameter(p.name, p.disabled, p.value, p.hit, p.actual_value);
+        api_parameter_vector.push_back(api_parameter);
+      }
+      watchpoint_hit_t hit(name[i], std::stoi(slot[i]), condition[i], watchpoint_id[i], api_parameter_vector, error_codes[i], device_id[i]);
+      hits.push_back(hit);
+    }
+    return hits;
   }
 
 

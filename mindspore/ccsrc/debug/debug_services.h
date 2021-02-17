@@ -116,6 +116,7 @@ class DebugServices {
     unsigned int id;
     condition_t condition;
     std::vector<std::tuple<std::string, bool>> check_node_list;
+    std::vector<std::tuple<std::string, std::vector<uint32_t>>> check_node_device_list;
     std::vector<parameter_t> parameter_list;
     size_t location = 0;
 
@@ -182,19 +183,23 @@ class DebugServices {
 
   void AddWatchpoint(unsigned int id, unsigned int watch_condition, float parameter,
                      const std::vector<std::tuple<std::string, bool>> &check_node_list,
-                     const std::vector<parameter_t> &parameter_list);
+                     const std::vector<parameter_t> &parameter_list,
+                     const std::vector<std::tuple<std::string, std::vector<uint32_t>>> *check_node_device_list = nullptr);
 
   void RemoveWatchpoint(unsigned int id);
 
   void CheckWatchpoints(std::vector<std::string> *name, std::vector<std::string> *slot, std::vector<int> *condition,
                         std::vector<unsigned int> *watchpoint_id, std::vector<std::vector<parameter_t>> *parameters,
                         std::vector<int32_t> *error_code, const std::vector<std::string> &op_overflows,
-                        const std::vector<std::shared_ptr<TensorData>> &tensor_list, bool init_dbg_suspend,
-                        const bool step_end, const bool recheck);
+                        std::vector<std::shared_ptr<TensorData>> &tensor_list, bool init_dbg_suspend,
+                        const bool step_end, const bool recheck, std::vector<unsigned int> *device_id = nullptr);
 #ifdef OFFLINE_DBG_MODE
   void ReadDumpedTensor(std::vector<std::string> name, std::vector<std::string> backend_name,
                         std::vector<unsigned int> slot, std::vector<unsigned int> device_id,
                         std::vector<unsigned int> iteration, std::vector<std::shared_ptr<TensorData>> *result_list);
+
+
+  std::vector<std::shared_ptr<TensorData>> ReadNeededDumpedTensors(unsigned int iteration);
 #endif
   void ReadNodesTensors(std::vector<std::string> name, std::vector<std::string> *ret_name,
                         std::vector<char *> *data_ptr, std::vector<ssize_t> *data_size, std::vector<unsigned int> *dtype,

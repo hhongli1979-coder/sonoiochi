@@ -1,18 +1,32 @@
 #export PYTHONPATH=mindspore_dir
 import dbg_services as d
 import numpy as np
+
 a = d.DbgServices("/home/jtzanaka/e2e_dumpfiles_reduced/dump_20210128", verbose=True)
 print("Debug Services Version is ", a.version)
+
 ret = a.initialize()
 print(ret)
-param1 = d.Parameter("param1", False, 1.0, True, 2.0)
-param2 = d.Parameter("param2", True, 3.0, False, 4.0)
-ret = a.add_watchpoint(1, 2, {"node1" : {"device_id": [1, 2], "is_parameter": False}, "node2" : {"device_id": [4, 5], "is_parameter": True}}, [param1, param2])
+
+param1 = d.Parameter("param", False, 0.0, False, 0.0)
+param2 = d.Parameter("param", False, -1000.0, False, 0.0)
+
+ret = a.add_watchpoint(1, 6, {"Default/network-WithLossCell/_backbone-AlexNet/conv3-Conv2d/Conv2D-op107" : {"device_id": [5], "is_parameter": False}}, [param1])
+#ret = a.add_watchpoint(1, 6, {"node1" : {"device_id": [1, 2], "is_parameter": False}, "node2" : {"device_id": [4, 5], "is_parameter": True}}, [param1, param2])
 print(ret)
-ret = a.check_watchpoints(2)
-print(ret)
+
+watchpoint_hit_1 = a.check_watchpoints(8)
+print(watchpoint_hit_1)
+
 ret = a.remove_watchpoint(1)
 print(ret)
+
+ret = a.add_watchpoint(1, 6, {"Default/network-WithLossCell/_backbone-AlexNet/conv3-Conv2d/Conv2D-op107" : {"device_id": [5], "is_parameter": False}}, [param2])
+print(ret)
+
+watchpoint_hit_2 = a.check_watchpoints(8)
+print(watchpoint_hit_2)
+
 info1 = d.TensorInfo("Default/network-WithLossCell/_backbone-AlexNet/conv3-Conv2d/Conv2D-op107", 0, 8, 5, False)
 #info1 = d.TensorInfo("Default/network-WithLossCell/_backbone-AlexNet/conv2-Conv2d/BiasAdd-op109", 0, 8, 5, False)
 #info1 = d.TensorInfo("Default/AllReduce-op795", 0, 8, 5, False)
@@ -62,7 +76,8 @@ print("hit ", param1.hit)
 print("actual value ", param1.actual_value)
 
 #create a WatchpointHit object and print its attributes
-watchpoint_hit = d.WatchpointHit("hit1", 1, 2, 3, [param1, param2], 0, 1)
+#watchpoint_hit = d.WatchpointHit("hit1", 1, 2, 3, [param1, param2], 0, 1)
+watchpoint_hit = watchpoint_hit_1[0]
 print("Watchpoint hit attributes: ")
 print("name ", watchpoint_hit.name)
 print("slot ", watchpoint_hit.slot)
