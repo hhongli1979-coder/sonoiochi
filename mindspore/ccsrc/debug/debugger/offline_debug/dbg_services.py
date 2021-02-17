@@ -82,7 +82,26 @@ class DbgServices():
     @check_check_watchpoints
     def check_watchpoints(self, iteration):
         log("in Python CheckWatchpoints iteration ", iteration)
-        return self.dbg_instance.CheckWatchpoints(iteration)
+        watchpoint_list = self.dbg_instance.CheckWatchpoints(iteration)
+        watchpoint_hit_list = []
+        for watchpoint in watchpoint_list:
+            name = watchpoint.get_name()
+            slot = watchpoint.get_slot()
+            condition = watchpoint.get_condition()
+            watchpoint_id = watchpoint.get_watchpoint_id()
+            parametes = watchpoint.get_parameters()
+            error_code = watchpoint.get_error_code()
+            device_id = watchpoint.get_device_id()
+            param_list = []
+            for param in parametes:
+                p_name = param.get_name()
+                disabled = param.get_disabled()
+                value = param.get_value()
+                hit = param.get_hit()
+                actual_value = param.get_actual_value()
+                param_list.append(Parameter(p_name, disabled, value, hit, actual_value))
+            watchpoint_hit_list.append(WatchpointHit(name, slot, condition, watchpoint_id, param_list, error_code, device_id))        
+        return watchpoint_hit_list
 
     @check_initialize_done
     @check_read_tensors
