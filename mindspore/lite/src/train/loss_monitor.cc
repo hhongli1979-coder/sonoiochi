@@ -40,7 +40,7 @@ void LossMonitor::EpochBegin(const session::TrainLoopCallBackData &cb_data) {
 }
 
 int LossMonitor::EpochEnd(const session::TrainLoopCallBackData &cb_data) {
-  if (cb_data.step_ > 0) losses_.at(cb_data.epoch_).second /= static_cast<float>(cb_data.step_);
+  if (cb_data.step_ > 0) losses_.at(cb_data.epoch_).second /= static_cast<float>(cb_data.step_ + 1);
   if (print_every_n_ > 0) {
     std::cout << "Epoch (" << cb_data.epoch_ + 1 << "):\tLoss is " << losses_.at(cb_data.epoch_).second << std::endl;
   }

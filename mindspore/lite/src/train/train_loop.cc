@@ -109,7 +109,7 @@ int TrainLoop::Eval(Dataset* ds, std::vector<session::TrainLoopCallBack *> cbs, 
     auto ret = load_func(cb_data.session_->GetInputs(), &row_vec);
     if (ret != RET_OK)  break;
 
-    cb_data.step_ = s++;
+    cb_data.step_ = ++s;
     for (auto cb : cbs) cb->StepBegin(cb_data);
 
     train_session_->RunGraph(before_cb_, after_cb_);
