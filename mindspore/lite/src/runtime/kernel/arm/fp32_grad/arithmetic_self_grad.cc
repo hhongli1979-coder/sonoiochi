@@ -26,8 +26,8 @@ using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
-using mindspore::schema::PrimitiveType_LogGrad;
 using mindspore::schema::PrimitiveType_AbsGrad;
+using mindspore::schema::PrimitiveType_LogGrad;
 
 namespace mindspore::kernel {
 namespace {

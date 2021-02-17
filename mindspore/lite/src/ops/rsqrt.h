@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef  MINDSPORE_LITE_SRC_OPS_RSQRT_H_
-#define  MINDSPORE_LITE_SRC_OPS_RSQRT_H_
+#ifndef MINDSPORE_LITE_SRC_OPS_RSQRT_H_
+#define MINDSPORE_LITE_SRC_OPS_RSQRT_H_
 
 #include <vector>
 #include <set>

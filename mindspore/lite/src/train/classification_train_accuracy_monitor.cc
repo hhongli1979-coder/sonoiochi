@@ -25,10 +25,9 @@
 namespace mindspore {
 namespace lite {
 
-ClassificationTrainAccuracyMonitor::ClassificationTrainAccuracyMonitor(int print_every_n,
-                                                                       int accuracy_metrics,
-                                                                       const std::vector<int>& input_indexes,
-                                                                       const std::vector<int>& output_indexes) {
+ClassificationTrainAccuracyMonitor::ClassificationTrainAccuracyMonitor(int print_every_n, int accuracy_metrics,
+                                                                       const std::vector<int> &input_indexes,
+                                                                       const std::vector<int> &output_indexes) {
   if (input_indexes.size() == output_indexes.size()) {
     input_indexes_ = input_indexes;
     output_indexes_ = output_indexes;
@@ -58,8 +57,8 @@ void ClassificationTrainAccuracyMonitor::EpochBegin(const session::TrainLoopCall
 int ClassificationTrainAccuracyMonitor::EpochEnd(const session::TrainLoopCallBackData &cb_data) {
   if (cb_data.step_ > 0) accuracies_.at(cb_data.epoch_).second /= static_cast<float>(cb_data.step_ + 1);
   if ((cb_data.epoch_ + 1) % print_every_n_ == 0) {
-    std::cout << "Epoch (" << cb_data.epoch_ + 1 << "):\tTraining Accuracy is " <<
-                 accuracies_.at(cb_data.epoch_).second << std::endl;
+    std::cout << "Epoch (" << cb_data.epoch_ + 1 << "):\tTraining Accuracy is " << accuracies_.at(cb_data.epoch_).second
+              << std::endl;
   }
   return mindspore::session::RET_CONTINUE;
 }
@@ -69,12 +68,12 @@ void ClassificationTrainAccuracyMonitor::StepEnd(const session::TrainLoopCallBac
   auto outputs = cb_data.session_->GetPredictions();
 
   float accuracy = 0.0;
-  for (unsigned int i = 0 ; i < input_indexes_.size(); i++) {
+  for (unsigned int i = 0; i < input_indexes_.size(); i++) {
     if ((inputs.size() <= static_cast<unsigned int>(input_indexes_[i])) ||
         (outputs.size() <= static_cast<unsigned int>(output_indexes_[i]))) {
-        MS_LOG(WARNING) << "indices " << input_indexes_[i] << "/" << output_indexes_[i] <<
-                           " is outside of input/output range";
-        return;
+      MS_LOG(WARNING) << "indices " << input_indexes_[i] << "/" << output_indexes_[i]
+                      << " is outside of input/output range";
+      return;
     }
     if (inputs.at(input_indexes_[i])->data_type() == kNumberTypeInt32) {
       accuracy += CalculateSparseClassification(inputs.at(input_indexes_[i]), outputs.at(output_indexes_[i]));
