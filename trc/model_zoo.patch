@@ -46,3 +46,43 @@ index dc84430b9c..dc71dbf304 100755
  
      def construct(self, x):
          identity = x
+diff --git a/model_zoo/official/nlp/tinybert/src/tinybert_model.py b/model_zoo/official/nlp/tinybert/src/tinybert_model.py
+index 3a3ef8f952..6e978f2f9d 100644
+--- a/model_zoo/official/nlp/tinybert/src/tinybert_model.py
++++ b/model_zoo/official/nlp/tinybert/src/tinybert_model.py
+@@ -113,7 +113,7 @@ class EmbeddingLookup(nn.Cell):
+                                           [vocab_size, embedding_size]))
+         self.expand = P.ExpandDims()
+         self.shape_flat = (-1,)
+-        self.gather = P.Gather()
++        self.gather = P.GatherV2()
+         self.one_hot = P.OneHot()
+         self.on_value = Tensor(1.0, mstype.float32)
+         self.off_value = Tensor(0.0, mstype.float32)
+@@ -179,7 +179,7 @@ class EmbeddingPostprocessor(nn.Cell):
+         self.shape = tuple(embedding_shape)
+         self.layernorm = nn.LayerNorm((embedding_size,))
+         self.dropout = nn.Dropout(1 - dropout_prob)
+-        self.gather = P.Gather()
++        self.gather = P.GatherV2()
+         self.use_relative_positions = use_relative_positions
+         self.slice = P.StridedSlice()
+         self.full_position_embeddings = Parameter(initializer
+@@ -232,7 +232,7 @@ class BertOutput(nn.Cell):
+         self.dense = nn.Dense(in_channels, out_channels,
+                               weight_init=TruncatedNormal(initializer_range)).to_float(compute_type)
+         self.dropout = nn.Dropout(1 - dropout_prob)
+-        self.add = P.Add()
++        self.add = P.TensorAdd()
+         self.is_gpu = context.get_context('device_target') == "GPU"
+         if self.is_gpu:
+             self.layernorm = nn.LayerNorm((out_channels,)).to_float(mstype.float32)
+@@ -451,7 +451,7 @@ class BertAttention(nn.Cell):
+         if self.has_attention_mask:
+             self.expand_dims = P.ExpandDims()
+             self.sub = P.Sub()
+-            self.add = P.Add()
++            self.add = P.TensorAdd()
+             self.cast = P.Cast()
+             self.get_dtype = P.DType()
+         if do_return_2d_tensor:
