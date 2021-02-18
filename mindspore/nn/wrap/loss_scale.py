@@ -51,6 +51,23 @@ def _tensor_grad_overflow(grad):
 def _tensor_grad_overflow_row_tensor(grad):
     return grad_overflow(grad.values)
 
+_cast_datatype = C.MultitypeFuncGraph("_cast_datatype")
+
+
+@_cast_datatype.register("TypeType", "Tensor")
+def _tensors_cast_datatype(datatype, grad):
+    """
+    Cast gradient to datatype.
+
+    Args:
+        datatype (mstype): the destination datatype of gradient.
+        grad (Tensor): The gradient tensor before operation.
+
+    Returns:
+        Tensor, the gradient tensor after operation.
+    """
+    return F.cast(grad, datatype)
+
 class DynamicLossScaleUpdateCell(Cell):
     r"""
     Dynamic Loss scale update cell.
@@ -331,6 +348,8 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
             # sum overflow buffer elements, 0:not overflow , >0:overflow
             flag_sum = self.reduce_sum(init, (0,))
         else:
+            # cast all grad to float16, avoid bn grad float status dtype dismatching with others.
+            grads = self.hyper_map(F.partial(_cast_datatype,mstype.float16),grads)
             flag_sum = self.hyper_map(F.partial(_grad_overflow), grads)
             flag_sum = self.addn(flag_sum)
             # convert flag_sum to scalar
