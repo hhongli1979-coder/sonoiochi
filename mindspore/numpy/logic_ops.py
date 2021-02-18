@@ -348,14 +348,15 @@ def isfinite(x, out=None, where=True, dtype=None):
 
 def _isnan(x):
     """Compures isnan without applying keyword arguments."""
-    shape = F.shape(x)
-    zeros_tensor = zeros(shape, mstype.float32)
-    ones_tensor = ones(shape, mstype.float32)
-    non_neg = F.tensor_ge(x, zeros_tensor)
-    non_pos = F.tensor_le(x, zeros_tensor)
-    res = F.select(non_neg, zeros_tensor, ones_tensor)
-    res = F.select(non_pos, zeros_tensor, res)
-    return F.cast(res, mstype.bool_)
+    zeros_tensor = F.fill(mstype.float32, F.shape(x), 0)
+    # F.equal does not support boolean comparisons on Ascend
+    non_neg = F.tensor_ge(x, zeros_tensor).astype(mstype.float32)
+    non_pos = F.tensor_le(x, zeros_tensor).astype(mstype.float32)
+    zeros_nan = F.equal(non_neg, non_pos)
+    non_zero = F.not_equal(x, zeros_tensor)
+    # F.select does not support boolean arrays on CPU
+    nan = F.select(zeros_nan, non_zero.astype(mstype.float32), zeros_tensor)
+    return F.cast(nan, mstype.bool_)
 
 
 def isnan(x, out=None, where=True, dtype=None):
