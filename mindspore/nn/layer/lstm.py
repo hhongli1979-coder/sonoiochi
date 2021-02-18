@@ -161,7 +161,7 @@ class LSTM(Cell):
                 self.dropout_op = P.ZerosLike()
             else:
                 self.dropout_op = nn.Dropout(float(1 - dropout))
-            b0 = np.zeros(gate_size, dtype=np.float16)
+            b0 = np.zeros(gate_size, dtype=np.float32)
             self.w_list = []
             self.b_list = []
             self.rnns_fw = P.DynamicRNN(forget_bias=0.0)
@@ -169,19 +169,19 @@ class LSTM(Cell):
 
             for layer in range(num_layers):
                 w_shape = input_size if layer == 0 else (num_directions * hidden_size)
-                w_np = np.random.uniform(-stdv, stdv, (w_shape + hidden_size, gate_size)).astype(np.float16)
+                w_np = np.random.uniform(-stdv, stdv, (w_shape + hidden_size, gate_size)).astype(np.float32)
                 self.w_list.append(Parameter(
                     initializer(Tensor(w_np), [w_shape + hidden_size, gate_size]), name='weight_fw' + str(layer)))
                 if has_bias:
-                    b_np = np.random.uniform(-stdv, stdv, gate_size).astype(np.float16)
+                    b_np = np.random.uniform(-stdv, stdv, gate_size).astype(np.float32)
                     self.b_list.append(Parameter(initializer(Tensor(b_np), [gate_size]), name='bias_fw' + str(layer)))
                 else:
                     self.b_list.append(Parameter(initializer(Tensor(b0), [gate_size]), name='bias_fw' + str(layer)))
                 if bidirectional:
-                    w_bw_np = np.random.uniform(-stdv, stdv, (w_shape + hidden_size, gate_size)).astype(np.float16)
+                    w_bw_np = np.random.uniform(-stdv, stdv, (w_shape + hidden_size, gate_size)).astype(np.float32)
                     self.w_list.append(Parameter(initializer(Tensor(w_bw_np), [w_shape + hidden_size, gate_size]),
                                                  name='weight_bw' + str(layer)))
-                    b_bw_np = np.random.uniform(-stdv, stdv, (4 * hidden_size)).astype(np.float16) if has_bias else b0
+                    b_bw_np = np.random.uniform(-stdv, stdv, (4 * hidden_size)).astype(np.float32) if has_bias else b0
                     self.b_list.append(Parameter(initializer(Tensor(b_bw_np), [gate_size]),
                                                  name='bias_bw' + str(layer)))
             self.w_list = ParameterTuple(self.w_list)
