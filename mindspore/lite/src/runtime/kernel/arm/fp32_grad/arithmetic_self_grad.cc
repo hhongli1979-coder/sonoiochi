@@ -28,6 +28,8 @@ using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_AbsGrad;
 using mindspore::schema::PrimitiveType_LogGrad;
+using mindspore::schema::PrimitiveType_SqrtGrad;
+using mindspore::schema::PrimitiveType_RsqrtGrad;
 
 namespace mindspore::kernel {
 namespace {
@@ -46,6 +48,12 @@ int ArithmeticSelfGradCPUKernel::Init() {
       break;
     case PrimitiveType_AbsGrad:
       self_grad_operation_ = ElementAbsGrad;
+      break;
+    case PrimitiveType_SqrtGrad:
+      self_grad_operation_ = ElementSqrtGrad;
+      break;
+    case PrimitiveType_RsqrtGrad:
+      self_grad_operation_ = ElementRsqrtGrad;
       break;
     default:
       MS_LOG(ERROR) << "Unsupported type: " << type;
@@ -108,4 +116,6 @@ kernel::LiteKernel *CpuArithmeticSelfGradFp32KernelCreator(const std::vector<lit
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_LogGrad, CpuArithmeticSelfGradFp32KernelCreator)
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_AbsGrad, CpuArithmeticSelfGradFp32KernelCreator)
+REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_SqrtGrad, CpuArithmeticSelfGradFp32KernelCreator)
+REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_RsqrtGrad, CpuArithmeticSelfGradFp32KernelCreator)
 }  // namespace mindspore::kernel
