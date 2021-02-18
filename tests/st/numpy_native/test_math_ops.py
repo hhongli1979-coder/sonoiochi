@@ -235,7 +235,7 @@ def test_true_divide():
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_power():
-    run_binop_test(mnp_power, onp_power, test_case)
+    run_binop_test(mnp_power, onp_power, test_case, error=3)
 
 
 @pytest.mark.level1
@@ -245,7 +245,7 @@ def test_power():
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_float_power():
-    run_binop_test(mnp_float_power, onp_float_power, test_case)
+    run_binop_test(mnp_float_power, onp_float_power, test_case, error=3)
 
 
 @pytest.mark.level1
@@ -1027,10 +1027,8 @@ def onp_fix(x):
 @pytest.mark.env_onecard
 def test_fix():
     x = rand_int(2, 3)
-    y = rand_int(2, 3)
-    floats = onp.divide(onp.subtract(x, y), y)
-    match_res(mnp_fix, onp_fix, floats)
-    run_binop_test(mnp_fmod, onp_fmod, test_case)
+    match_res(mnp_fix, onp_fix, x)
+    match_res(mnp_fix, onp_fix, -x)
 
 
 def mnp_trunc(x):
@@ -1049,9 +1047,8 @@ def onp_trunc(x):
 @pytest.mark.env_onecard
 def test_trunc():
     x = rand_int(2, 3)
-    y = rand_int(2, 3)
-    floats = onp.divide(onp.subtract(x, y), y)
-    match_res(mnp_trunc, onp_trunc, floats)
+    match_res(mnp_trunc, onp_trunc, x)
+    match_res(mnp_trunc, onp_trunc, -x)
 
 
 def mnp_exp(x):
