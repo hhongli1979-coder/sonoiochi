@@ -22,7 +22,7 @@ from mi_validators import check_init, check_add_watchpoint, check_remove_watchpo
 
 def get_version():
     # Function to return dbgServices version.
-    return cds.DbgServices().GetVersion()
+    return cds.DbgServices(False).GetVersion()
 
 class DbgLogger:
     def __init__(self, verbose):
