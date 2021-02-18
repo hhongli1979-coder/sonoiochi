@@ -34,12 +34,15 @@ set_seed(1)
 parser = argparse.ArgumentParser(description="crnn training")
 parser.add_argument("--run_distribute", action='store_true', help="Run distribute, default is false.")
 parser.add_argument('--dataset_path', type=str, default=None, help='Dataset path, default is None')
-parser.add_argument('--platform', type=str, default='Ascend', choices=['Ascend'],
+parser.add_argument('--platform', type=str, default='GPU', choices=['GPU', 'Ascend'],
                     help='Running platform, only support Ascend now. Default is Ascend.')
 parser.add_argument('--model', type=str, default='lowercase', help="Model type, default is lowercase")
 parser.add_argument('--dataset', type=str, default='synth', choices=['synth', 'ic03', 'ic13', 'svt', 'iiit5k'])
+parser.add_argument('--amp', action='store_true', help="Whether to use amp")
 parser.set_defaults(run_distribute=False)
+parser.set_defaults(amp=False)
 args_opt = parser.parse_args()
+
 
 if args_opt.model == 'lowercase':
     from src.config import config1 as config
@@ -74,9 +77,11 @@ if __name__ == '__main__':
 
     max_text_length = config.max_text_length
     # create dataset
-    dataset = create_dataset(name=args_opt.dataset, dataset_path=args_opt.dataset_path, batch_size=config.batch_size,
-                             num_shards=device_num, shard_id=rank, config=config)
+    dataset = create_dataset(name=args_opt.dataset, dataset_path=args_opt.dataset_path,
+                             batch_size=config.batch_size, num_shards=device_num,
+                             shard_id=rank, config=config)
     step_size = dataset.get_dataset_size()
+    print("step_size:", step_size)
     # define lr
     lr_init = config.learning_rate
     lr = nn.dynamic_lr.cosine_decay_lr(0.0, lr_init, config.epoch_size * step_size, step_size, config.epoch_size)
@@ -89,13 +94,22 @@ if __name__ == '__main__':
     net = WithLossCell(net, loss)
     net = TrainOneStepCellWithGradClip(net, opt).set_train()
     # define model
-    model = Model(net)
+    if args_opt.amp:
+        print("----------------using amp-----------------")
+        model = Model(net, amp_level='O2', keep_batchnorm_fp32=False)
+    else:
+        model = Model(net)
     # define callbacks
-    callbacks = [LossMonitor(), TimeMonitor(data_size=step_size)]
+    callbacks = [LossMonitor(per_print_times=config.per_print_time),
+                 TimeMonitor(data_size=step_size)]
     if config.save_checkpoint and rank == 0:
-        config_ck = CheckpointConfig(save_checkpoint_steps=config.save_checkpoint_steps,
+        save_checkpoint_steps = int(config.save_checkpoint_steps)
+        config_ck = CheckpointConfig(save_checkpoint_steps=save_checkpoint_steps,
                                      keep_checkpoint_max=config.keep_checkpoint_max)
-        save_ckpt_path = os.path.join(config.save_checkpoint_path, 'ckpt_' + str(rank) + '/')
+        if args_opt.amp:
+            save_ckpt_path = os.path.join(config.save_checkpoint_path, 'ckpt_amp_{}'.format(device_num) + 'pcs' + '/')
+        else:
+            save_ckpt_path = os.path.join(config.save_checkpoint_path, 'ckpt_{}'.format(device_num) + 'pcs' + '/')
         ckpt_cb = ModelCheckpoint(prefix="crnn", directory=save_ckpt_path, config=config_ck)
         callbacks.append(ckpt_cb)
-    model.train(config.epoch_size, dataset, callbacks=callbacks)
+    model.train(config.epoch_size, dataset, callbacks=callbacks, dataset_sink_mode=False)

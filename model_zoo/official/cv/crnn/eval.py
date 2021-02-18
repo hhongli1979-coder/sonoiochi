@@ -30,10 +30,10 @@ set_seed(1)
 parser = argparse.ArgumentParser(description="CRNN eval")
 parser.add_argument("--dataset_path", type=str, default=None, help="Dataset, default is None.")
 parser.add_argument("--checkpoint_path", type=str, default=None, help="checkpoint file path, default is None")
-parser.add_argument('--platform', type=str, default='Ascend', choices=['Ascend', 'GPU'],
+parser.add_argument('--platform', type=str, default='GPU', choices=['Ascend', 'GPU'],
                     help='Running platform, choose from Ascend, GPU, and default is Ascend.')
 parser.add_argument('--model', type=str, default='lowcase', help="Model type, default is uppercase")
-parser.add_argument('--dataset', type=str, default='synth', choices=['synth', 'ic03', 'ic13', 'svt', 'iiit5k'])
+parser.add_argument('--dataset', type=str, default='svt', choices=['synth', 'ic03', 'ic13', 'svt', 'iiit5k'])
 args_opt = parser.parse_args()
 
 if args_opt.model == 'lowcase':
