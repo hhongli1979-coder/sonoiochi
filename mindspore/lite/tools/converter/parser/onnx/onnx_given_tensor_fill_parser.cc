@@ -27,7 +27,6 @@ namespace lite {
 STATUS OnnxGivenTensorFillParser::ParseInt8GivenIntTensorFill(const onnx::NodeProto &onnx_node, ops::PrimitiveC *prim,
                                                               const std::vector<int> &shape) {
   ParamValueLitePtr param_value = std::make_shared<ParamValueLite>();
-
   int data_count = std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<int>());
   auto iter = std::find_if(onnx_node.attribute().begin(), onnx_node.attribute().end(),
                            [](const onnx::AttributeProto &attr) { return attr.name() == "values"; });

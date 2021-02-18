@@ -14,28 +14,18 @@
  * limitations under the License.
  */
 
+#include "common/import_from_meta_graphT.h"
 #include <vector>
 #include <algorithm>
 #include "schema/inner/model_generated.h"
 #include "frontend/operator/ops.h"
 #include "src/param_value_lite.h"
 #include "src/common/log_adapter.h"
+#include "tools/converter/quant_param_holder.h"
 #include "tools/converter/converter_context.h"
 #include "include/errorcode.h"
-#include "test/common/import_from_meta_graphT.h"
-#include "ir/func_graph.h"
 
 namespace mindspore::lite {
-AnfNodePtr AnfImporterFromMetaGraphT::GetNode(int tensor_id) {
-  auto n = nodes_.find(tensor_id);
-  if (n == nodes_.end()) {
-    return nullptr;
-  }
-  return n->second;
-}
-
-void AnfImporterFromMetaGraphT::AddNode(int tensor_id, AnfNodePtr node) { nodes_[tensor_id] = std::move(node); }
-
 int AnfImporterFromMetaGraphT::ConverterConstTensor() {
   MS_ASSERT(nullptr != meta_graph_);
   MS_ASSERT(nullptr != func_graph_);
@@ -92,6 +82,45 @@ int AnfImporterFromMetaGraphT::ConverterConstTensor() {
 }
 
 ValueNodePtr AnfImporterFromMetaGraphT::ConvertPrimitive(const std::unique_ptr<schema::CNodeT> &cNode) {
+  // MS_ASSERT(nullptr != meta_graph_);
+  // MS_ASSERT(nullptr != cNode);
+  // auto primitiveCValue = PrimitiveC::Create(cNode->primitive.release());
+  // if (primitiveCValue == nullptr) {
+  //   MS_LOG(ERROR) << "fail to convert primitive";
+  //   return nullptr;
+  // }
+  // cNode->primitive = nullptr;
+  // // add quant parameter
+  // auto quant_params_holder = std::make_shared<QuantParamHolder>();
+  // for (auto index : cNode->inputIndex) {
+  //   if (!meta_graph_->allTensors[index]->quantParams.empty()) {
+  //     std::vector<schema::QuantParamT> quant_params(meta_graph_->allTensors[index]->quantParams.size());
+  //     std::transform(
+  //       meta_graph_->allTensors[index]->quantParams.begin(), meta_graph_->allTensors[index]->quantParams.end(),
+  //       quant_params.begin(),
+  //       [](std::unique_ptr<schema::QuantParamT> &quant_param) -> schema::QuantParamT { return *quant_param; });
+  //     quant_params_holder->AddInputQuantParam(quant_params);
+  //   } else {
+  //     std::vector<schema::QuantParamT> notinited_quant_params(1);
+  //     quant_params_holder->AddInputQuantParam(notinited_quant_params);
+  //   }
+  // }
+  // for (auto index : cNode->outputIndex) {
+  //   if (!meta_graph_->allTensors[index]->quantParams.empty()) {
+  //     std::vector<schema::QuantParamT> quant_params(meta_graph_->allTensors[index]->quantParams.size());
+  //     std::transform(
+  //       meta_graph_->allTensors[index]->quantParams.begin(), meta_graph_->allTensors[index]->quantParams.end(),
+  //       quant_params.begin(),
+  //       [](std::unique_ptr<schema::QuantParamT> &quant_param) -> schema::QuantParamT { return *quant_param; });
+  //     quant_params_holder->AddOutputQuantParam(quant_params);
+  //   } else {
+  //     std::vector<schema::QuantParamT> notinited_quant_params(1);
+  //     quant_params_holder->AddOutputQuantParam(notinited_quant_params);
+  //   }
+  // }
+  // primitiveCValue->AddAttr("quant_params", quant_params_holder);
+  // auto value_node = NewValueNode(std::shared_ptr<PrimitiveC>(primitiveCValue));
+  // return value_node;
   return nullptr;
 }
 
@@ -112,7 +141,48 @@ abstract::AbstractTensorPtr AnfImporterFromMetaGraphT::ConvertTensorToAbstractTe
 
 int AnfImporterFromMetaGraphT::ConvertAbstract(const std::unique_ptr<schema::CNodeT> &src_cnode,
                                                const CNodePtr &dst_cnode) {
-  return RET_ERROR;
+  // MS_ASSERT(nullptr != meta_graph_);
+  // MS_ASSERT(nullptr != src_cnode);
+  // MS_ASSERT(nullptr != dst_cnode);
+  // std::vector<uint32_t> out_tensor_ids = src_cnode->outputIndex;
+  // if (out_tensor_ids.size() == 1) {
+  //   auto out_tensor_id = out_tensor_ids.front();
+  //   MS_ASSERT(meta_graph_->allTensors.size() > out_tensor_id);
+  //   auto &tensor = meta_graph_->allTensors.at(out_tensor_id);
+  //   MS_ASSERT(nullptr != tensor);
+  //   dst_cnode->set_abstract(ConvertTensorToAbstractTensor(tensor));
+  //   AddNode(out_tensor_id, dst_cnode);
+  // } else {
+  //   AbstractBasePtrList abstract_list;
+  //   for (size_t i = 0; i < out_tensor_ids.size(); i++) {
+  //     auto out_tensor_id = out_tensor_ids.at(i);
+  //     MS_ASSERT(meta_graph_->allTensors.size() > out_tensor_id);
+  //     auto &tensor = meta_graph_->allTensors.at(out_tensor_id);
+  //     MS_ASSERT(nullptr != tensor);
+  //     abstract_list.emplace_back(ConvertTensorToAbstractTensor(tensor));
+  //     auto tuple_get_item_prim_ptr = GetTupleGetItemPrim();
+  //     if (tuple_get_item_prim_ptr == nullptr) {
+  //       MS_LOG(ERROR) << "GetTupleGetItemPrim return nullptr";
+  //       return RET_NULL_PTR;
+  //     }
+  //     auto tuple_get_item_prim = NewValueNode(tuple_get_item_prim_ptr);
+  //     auto get_item_value = NewValueNode(MakeValue<int>(i));
+  //     if (tuple_get_item_prim == nullptr || get_item_value == nullptr) {
+  //       MS_LOG(ERROR) << "NewValueNode is nullptr";
+  //       return RET_NULL_PTR;
+  //     }
+  //     std::vector<AnfNodePtr> inputs{tuple_get_item_prim, dst_cnode, get_item_value};
+  //     CNodePtr get_item_cnode = func_graph_->NewCNode(inputs);
+  //     if (get_item_cnode == nullptr) {
+  //       MS_LOG(ERROR) << "NewCNode is nullptr";
+  //       return RET_NULL_PTR;
+  //     }
+  //     get_item_cnode->set_fullname_with_scope(src_cnode->name + "_getitem_" + std::to_string(i));
+  //     AddNode(out_tensor_id, get_item_cnode);
+  //   }
+  //   dst_cnode->set_abstract(std::make_shared<abstract::AbstractTuple>(abstract_list));
+  // }
+  return RET_OK;
 }
 
 int AnfImporterFromMetaGraphT::ConverterCNode() {
@@ -146,30 +216,87 @@ int AnfImporterFromMetaGraphT::ConverterCNode() {
   return RET_OK;
 }
 
-int AnfImporterFromMetaGraphT::AddReturnCNode() { return RET_ERROR; }
+int AnfImporterFromMetaGraphT::AddReturnCNode() {
+  // MS_ASSERT(nullptr != meta_graph_);
+  // MS_ASSERT(nullptr != func_graph_);
+  // if (meta_graph_->outputIndex.size() > 1) {
+  //   std::vector<AnfNodePtr> make_tuple_inputs;
+  //   auto make_tuple_prim_ptr = GetMakeTuplePrim();
+  //   if (make_tuple_prim_ptr == nullptr) {
+  //     MS_LOG(ERROR) << "GetMakeTuplePrim return nullptr";
+  //     return RET_NULL_PTR;
+  //   }
+  //   auto make_tuple_prim = NewValueNode(make_tuple_prim_ptr);
+  //   make_tuple_inputs.emplace_back(make_tuple_prim);
+  //   for (auto tensor_id : meta_graph_->outputIndex) {
+  //     auto cNode = GetNode(tensor_id);
+  //     if (nullptr == cNode) {
+  //       MS_LOG(ERROR) << "Can't find input node.";
+  //       return RET_ERROR;
+  //     }
+  //     make_tuple_inputs.emplace_back(cNode);
+  //   }
+  //   auto make_tuple_cnode = func_graph_->NewCNode(make_tuple_inputs);
+  //   if (make_tuple_cnode == nullptr) {
+  //     MS_LOG(ERROR) << "NewCNode is nullptr";
+  //     return RET_NULL_PTR;
+  //   }
+  //   make_tuple_cnode->set_fullname_with_scope("return tuple");
 
-FuncGraphPtr AnfImporterFromMetaGraphT::Fb2Anf(schema::MetaGraphT *meta_graph) {
+  //   std::vector<AnfNodePtr> op_inputs;
+  //   auto return_prim_ptr = GetReturnPrim();
+  //   if (return_prim_ptr == nullptr) {
+  //     MS_LOG(ERROR) << "GetReturnPrim return nullptr";
+  //     return RET_NULL_PTR;
+  //   }
+  //   auto value_node = NewValueNode(return_prim_ptr);
+  //   op_inputs.emplace_back(value_node);
+  //   op_inputs.emplace_back(make_tuple_cnode);
+  //   auto cnode = func_graph_->NewCNode(op_inputs);
+  //   MS_ASSERT(nullptr != cnode);
+  //   cnode->set_fullname_with_scope("return");
+  //   func_graph_->set_return(cnode);
+  // } else {
+  //   auto return_prim_ptr = GetReturnPrim();
+  //   if (return_prim_ptr == nullptr) {
+  //     MS_LOG(ERROR) << "GetReturnPrim return nullptr";
+  //     return RET_NULL_PTR;
+  //   }
+  //   auto value_node = NewValueNode(return_prim_ptr);
+  //   std::vector<AnfNodePtr> op_inputs{value_node};
+  //   auto cnode = GetNode(meta_graph_->outputIndex.front());
+  //   if (nullptr == cnode) {
+  //     MS_LOG(ERROR) << "Can't find input node.";
+  //     return RET_ERROR;
+  //   }
+  //   op_inputs.emplace_back(cnode);
+  //   auto return_cnode = func_graph_->NewCNode(op_inputs);
+  //   if (return_cnode == nullptr) {
+  //     MS_LOG(ERROR) << "NewCNode is nullptr";
+  //     return RET_NULL_PTR;
+  //   }
+  //   return_cnode->set_fullname_with_scope("return");
+  //   func_graph_->set_return(return_cnode);
+  // }
+  return RET_OK;
+}
+
+FuncGraphPtr AnfImporterFromMetaGraphT::GetResult() { return this->func_graph_; }
+
+FuncGraphPtr Fb2Anf(schema::MetaGraphT *meta_graph) {
   if (meta_graph == nullptr) {
     MS_LOG(ERROR) << "meta_graph is null";
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_NULL_PTR);
     return nullptr;
   }
-  AnfImporterFromMetaGraphT anfImporterFromMetaGraphT(meta_graph);
-  auto ret = anfImporterFromMetaGraphT.ConverterConstTensor();
-  if (RET_OK != ret) {
-    MS_LOG(ERROR) << "ConverterConstTensor failed " << ret;
+  auto func_graph = std::make_shared<FuncGraph>();
+  AnfImporterFromMetaGraphT importer(meta_graph, func_graph);
+  auto status = importer.Import();
+  if (RET_OK != status) {
+    MS_LOG(ERROR) << "Import anf_graph from meta_graphT failed, ret: " << status;
+    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
     return nullptr;
   }
-  ret = anfImporterFromMetaGraphT.ConverterCNode();
-  if (RET_OK != ret) {
-    MS_LOG(ERROR) << "ConverterCNode failed " << ret;
-    return nullptr;
-  }
-  ret = anfImporterFromMetaGraphT.AddReturnCNode();
-  if (RET_OK != ret) {
-    MS_LOG(ERROR) << "AddReturnCNode failed " << ret;
-    return nullptr;
-  }
-  return anfImporterFromMetaGraphT.func_graph_;
+  return func_graph;
 }
 }  // namespace mindspore::lite

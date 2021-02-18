@@ -29,12 +29,7 @@ class AnfImporterFromMetaGraphT {
  public:
   virtual ~AnfImporterFromMetaGraphT() = default;
 
-  static FuncGraphPtr Fb2Anf(schema::MetaGraphT *meta_graph);
-
- private:
-  explicit AnfImporterFromMetaGraphT(schema::MetaGraphT *meta_graph) : meta_graph_(meta_graph) {
-    this->func_graph_ = std::make_shared<FuncGraph>();
-  }
+  FuncGraphPtr GetResult();
 
   int ConverterConstTensor();
 
@@ -47,10 +42,6 @@ class AnfImporterFromMetaGraphT {
   int ConvertAbstract(const std::unique_ptr<schema::CNodeT> &src_cnode, const CNodePtr &dst_cnode);
 
   int AddReturnCNode();
-
-  AnfNodePtr GetNode(int tensor_id);
-
-  void AddNode(int tensor_id, AnfNodePtr node);
 
  private:
   std::unordered_map<int, AnfNodePtr> nodes_;

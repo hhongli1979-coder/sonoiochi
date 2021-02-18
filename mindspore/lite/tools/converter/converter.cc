@@ -72,7 +72,6 @@ MetaGraphT *Converter::Convert(const std::unique_ptr<converter::Flags> &flag) {
     MS_LOG(ERROR) << "Transform anf graph return nullptr";
     return nullptr;
   }
-  MS_LOG(INFO) << "Run anfTransform success";
 
   // protobuf -> flatbuf
   auto meta_graph = Export(graph);
@@ -80,7 +79,6 @@ MetaGraphT *Converter::Convert(const std::unique_ptr<converter::Flags> &flag) {
     MS_LOG(ERROR) << "Export to meta graph return nullptr";
     return nullptr;
   }
-  MS_LOG(INFO) << "export success";
 
   // metagraph compile
   metagraph_transform_->SetGraphDef(meta_graph);

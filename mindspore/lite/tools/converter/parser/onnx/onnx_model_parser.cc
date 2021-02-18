@@ -432,16 +432,20 @@ STATUS OnnxModelParser::CopyTensorQuantParam(const std::string &tensor_name, Qua
     MS_LOG(ERROR) << "quant param get failed";
     return RET_ERROR;
   }
-  auto param_value_lite = quant_parameter_node->default_param()->cast<ParamValueLitePtr>();
+  if (!utils::isa<tensor::TensorPtr>(quant_parameter_node->default_param())) {
+    MS_LOG(ERROR) << "Default param should be a tensor";
+    return RET_ERROR;
+  }
+  auto param_value_lite = utils::cast<tensor::TensorPtr>(quant_parameter_node->default_param());
   if (param_value_lite == nullptr) {
     MS_LOG(ERROR) << "parameterNode's default param is not paramValueLite";
     return RET_ERROR;
   }
   if (scale_or_not) {
-    quant_param->scale = *reinterpret_cast<float *>(param_value_lite->tensor_addr());
+    quant_param->scale = *reinterpret_cast<float *>(param_value_lite->data().data());
     quant_param->inited = true;
   } else {
-    quant_param->zeroPoint = *reinterpret_cast<int64_t *>(param_value_lite->tensor_addr());
+    quant_param->zeroPoint = *reinterpret_cast<int64_t *>(param_value_lite->data().data());
     quant_param->inited = true;
   }
   return RET_OK;
