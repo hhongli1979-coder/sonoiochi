@@ -41,7 +41,7 @@ int EluGradCPUKernel::DoExcute(int task_id) {
   auto yt_addr = reinterpret_cast<float *>(in_tensors_.at(0)->MutableData());
   auto input_addr = reinterpret_cast<float *>(in_tensors_.at(1)->MutableData());
   auto output_addr = reinterpret_cast<float *>(out_tensors_.at(0)->MutableData());
-  size_t length = in_tensors_.at(0)->ElementsNum();
+  auto length = in_tensors_.at(0)->ElementsNum();
 
   int stride = UP_DIV(length, context_->thread_num_);
   int count = MSMIN(stride, length - stride * task_id);
