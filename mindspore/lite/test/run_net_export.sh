@@ -66,7 +66,8 @@ fi
 
 # Export mindspore train models:
 while read line; do
-    model_name=${line}
+    LFS=" " read -r -a line_array <<< ${line}
+    model_name=${line_array[0]}
     if [[ $model_name == \#* ]]; then
         continue
     fi

@@ -10,7 +10,8 @@ function Run_Export(){
     fi    
     # Export mindspore train models:
     while read line; do
-        model_name=${line}
+        LFS=" " read -r -a line_array <<< ${line}
+        model_name=${line_array[0]}
         if [[ $model_name == \#* ]]; then
           continue
         fi
@@ -50,7 +51,8 @@ function Run_Converter() {
 
     # Convert mindspore train models:
     while read line; do
-        model_name=${line}
+        LFS=" " read -r -a line_array <<< ${line}
+        model_name=${line_array[0]}
         if [[ $model_name == \#* ]]; then
           continue
         fi
@@ -73,7 +75,8 @@ function Run_x86() {
     # Run mindspore converted train models:
     fail=0
     while read line; do
-        model_name=${line}
+        LFS=" " read -r -a line_array <<< ${line}
+        model_name=${line_array[0]}
         if [[ $model_name == \#* ]]; then
           continue
         fi
@@ -160,10 +163,16 @@ function Run_arm() {
     fail=0
     # Run mindir converted train models:
     while read line; do
-        model_name=${line}
+        LFS=" " read -r -a line_array <<< ${line}
+        model_name=${line_array[0]}
         if [[ $model_name == \#* ]]; then
           continue
         fi
+	if [[ "${line_array[1]}" == "noarm32" ]] && [[ "$1" == arm32 ]]; then
+          run_result=$1': '${model_name}'_train irrelevant'; echo ${run_result} >> ${run_benchmark_train_result_file}
+          continue
+	fi
+	  
 
         # run benchmark_train test without clib data
         echo ${model_name}'_train' >> "${run_arm_log_file}"
