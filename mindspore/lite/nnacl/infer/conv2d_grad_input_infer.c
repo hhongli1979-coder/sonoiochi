@@ -22,6 +22,7 @@ int Conv2dGradInputInferShape(const TensorC *const *inputs, size_t inputs_size, 
     return NNACL_ERR;
   }
   const TensorC *in0 = inputs[0];
+  const TensorC *in1 = inputs[1];
   TensorC *out = outputs[0];
 
   if (in0 == NULL || out == NULL) {
@@ -31,9 +32,11 @@ int Conv2dGradInputInferShape(const TensorC *const *inputs, size_t inputs_size, 
 
   size_t shape_size_ = in0->shape_size_;
   int shape_[MAX_SHAPE_SIZE];
-  for (int i = 0; i < shape_size_; i++) {
+  for (int i = 0; i < shape_size_ - 1; i++) {
     shape_[i] = in0->shape_[i];
   }
+  shape_[shape_size_ - 1] = in1->shape_[shape_size_ - 1];
+
   SetShapeArray(out, shape_, shape_size_);
 
   return NNACL_OK;
