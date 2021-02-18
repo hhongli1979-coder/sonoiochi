@@ -85,9 +85,9 @@ void DebugServices::CheckWatchpoints(std::vector<std::string> *name, std::vector
     #ifdef OFFLINE_DBG_MODE
     // read data in offline mode
     std::vector<std::shared_ptr<TensorData>> result_list;
-    ReadDumpedTensor(std::vector<std::string>{tensor->GetName()}, std::vector<std::string>{tensor->GetName()}, 
-                      std::vector<unsigned int>{tensor->GetSlot()}, std::vector<unsigned int>{tensor->GetDeviceId()}, 
-                      std::vector<unsigned int>{tensor->GetIteration()}, &result_list);
+    ReadDumpedTensor(std::vector<std::string>{tensor->GetName()}, std::vector<unsigned int>{tensor->GetSlot()},
+                      std::vector<unsigned int>{tensor->GetDeviceId()}, std::vector<unsigned int>{tensor->GetIteration()},
+                      &result_list);
     tensor = result_list[0];
     if (!tensor->GetByteSize()) {
       tensor.reset();
@@ -240,17 +240,22 @@ void DebugServices::CheckWatchpoints(std::vector<std::string> *name, std::vector
 }
 
 #ifdef OFFLINE_DBG_MODE
-void DebugServices::ReadDumpedTensor(std::vector<std::string> name, std::vector<std::string> backend_name,
-                                   std::vector<unsigned int> slot, std::vector<unsigned int> device_id,
-                                   std::vector<unsigned int> iteration, std::vector<std::shared_ptr<TensorData>> *result_list) {
-  for (unsigned int i = 0; i < name.size(); i++) {
+void DebugServices::ReadDumpedTensor(std::vector<std::string> backend_name, std::vector<unsigned int> slot,
+                                      std::vector<unsigned int> device_id, std::vector<unsigned int> iteration,
+                                      std::vector<std::shared_ptr<TensorData>> *result_list) {
+  for (unsigned int i = 0; i < backend_name.size(); i++) {
     // form prefix of the tensor file to read from graph pb node name
-    std::string dump_style_kernel_name = name[i];
+    std::string dump_style_kernel_name = backend_name[i];
     const std::string strsrc = "/";
     const std::string strdst = "--";
     std::string::size_type pos = 0;
     std::string::size_type srclen = strsrc.size();
     std::string::size_type dstlen = strdst.size();
+
+    // remove slot from name
+    std::size_t found_colon = dump_style_kernel_name.find_last_of(":");
+    dump_style_kernel_name = dump_style_kernel_name.substr(0, found_colon);
+
     while ((pos = dump_style_kernel_name.find(strsrc, pos)) != std::string::npos) {
       dump_style_kernel_name.replace(pos, srclen, strdst);
       pos += dstlen;

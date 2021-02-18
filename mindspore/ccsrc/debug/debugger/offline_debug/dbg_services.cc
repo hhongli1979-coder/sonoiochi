@@ -148,15 +148,10 @@
     return info.slot;
   }
 
-  std::string GetTensorName(tensor_info_t info) {
-    return info.node_name;
-  }
-
   std::vector<tensor_data_t> DbgServices::ReadTensors(std::vector<tensor_info_t> info) {
     for (auto i : info) {
       MS_LOG(INFO) << "cpp DbgServices ReadTensor info name " << i.node_name << ", slot " << i.slot << ", iteration " << i.iteration << ", device_id " << i.device_id;
     }
-    std::vector<std::string> name;
     std::vector<std::string> backend_name;
     std::vector<unsigned int> device_id;
     std::vector<unsigned int> iteration;
@@ -166,13 +161,12 @@
     std::vector<tensor_data_t> tensors_read;
 
     std::transform(info.begin(), info.end(), std::back_inserter(backend_name), GetTensorFullName);
-    std::transform(info.begin(), info.end(), std::back_inserter(name), GetTensorName);
     std::transform(info.begin(), info.end(), std::back_inserter(slot), GetTensorSlot);
     std::transform(info.begin(), info.end(), std::back_inserter(device_id), GetTensorDeviceId);
     std::transform(info.begin(), info.end(), std::back_inserter(iteration), GetTensorIteration);
 
     MS_LOG(INFO) << "cpp before";
-    debug_services->ReadDumpedTensor(name, backend_name, slot, device_id, iteration, &result_list);
+    debug_services->ReadDumpedTensor(backend_name, slot, device_id, iteration, &result_list);
     MS_LOG(INFO) << "cpp after";
 
     for (auto result : result_list) {
