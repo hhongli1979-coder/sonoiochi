@@ -100,8 +100,9 @@ int TensorListSetItemCPUKernel::Run() {
   // copy each tensor in tensors_
   if (input0_->tensors().empty() && index_ == 0) {
     input0_->set_element_shape(input2_->shape());
-    output0_->set_element_shape(input2_->shape());
   }
+  output0_->set_element_shape(input2_->shape());
+
   for (int i = 0; i < output0_->ElementsNum(); ++i) {
     if (i == index_) {
       auto dst = output0_->GetTensor(i);

@@ -51,7 +51,6 @@ namespace mindspore::lite {
  *  t1->...
  *  ...
  *  t1->FreeData();
- *  t1->FreeTensorListData();
  *
  *  See the code for other constructors.
  */
@@ -79,7 +78,7 @@ class TensorList : public Tensor {
 
   int MallocData(const mindspore::lite::Allocator *allocator = nullptr) override;
 
-  int FreeTensorListData();
+  void FreeTensors();
 
   void FreeData() override;
 

@@ -30,8 +30,7 @@ TensorList::TensorList(std::vector<int> shape, std::vector<int> element_shape, C
 
 TensorList::~TensorList() {
   if (!this->tensors_.empty()) {
-    this->TensorList::FreeData();
-    this->FreeTensorListData();
+    this->TensorList::FreeTensors();
   }
 }
 
@@ -87,10 +86,7 @@ int TensorList::MallocTensorListData(TypeId dtype, const std::vector<std::vector
   // tensors_. After that, you need to call function:MallocData to malloc data buf of each tensor in tensors_.
   if (!this->tensors_.empty()) {
     // If tensors_ is not empty then clear this tensors_ and rebuild a new tensors_.
-    auto ret = FreeTensorListData();
-    if (ret != RET_OK) {
-      return RET_ERROR;
-    }
+    this->FreeTensors();
   }
   if (this->shape().size() != 1) {
     MS_LOG(ERROR) << "tensorlist shape:" << this->shape().size() << " must be one-dimensional";
@@ -139,26 +135,18 @@ int TensorList::MallocData(const mindspore::lite::Allocator *allocator) {
   return RET_OK;
 }
 
-void TensorList::FreeData() {
+void TensorList::FreeTensors() {
   // free data buf of each tensor in tensors_
-  for (auto tensor : tensors_) {
-    tensor->FreeData();
-  }
-}
-
-int TensorList::FreeTensorListData() {
-  // del each tensor in tensors_ and clear tensors_
-  if (this->tensors_.empty()) {
-    return RET_OK;
-  }
-  for (int i = 0; i < this->ElementsNum(); ++i) {
-    if (this->tensors_[i] != nullptr) {
-      delete this->tensors_[i];
-      this->tensors_[i] = nullptr;
-    }
+  for (auto &tensor : tensors_) {
+    delete tensor;
   }
   tensors_.clear();
-  return RET_OK;
+}
+
+void TensorList::FreeData() {
+  element_shape_.clear();
+  // del each tensor in tensors_ and clear tensors_
+  FreeTensors();
 }
 
 int TensorList::SetTensor(int index, Tensor *src_tensor) {

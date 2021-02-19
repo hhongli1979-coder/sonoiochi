@@ -99,8 +99,17 @@ int CarryDataKernel::MoveTensorListData(lite::TensorList *dst_tensor, lite::Tens
                   << "output tensor format: " << dst_tensor->format();
     return RET_ERROR;
   }
-  // when tensorlist malloc is done. this need to check element_shape compatibility
-  dst_tensor->set_element_shape(src_tensor->element_shape());
+
+  if (dst_tensor->element_shape().empty()) {
+    dst_tensor->set_element_shape(src_tensor->element_shape());
+  } else if (dst_tensor->element_shape() != src_tensor->element_shape()) {
+    MS_LOG(ERROR) << "input tensorlist and output tensorlist element shape is incompatible";
+    MS_LOG(ERROR) << "input tensorlist " << src_tensor->tensor_name()
+                  << " element_shape: " << src_tensor->element_shape() << " vs "
+                  << "output tensorlist " << dst_tensor->tensor_name()
+                  << " element_shape: " << dst_tensor->element_shape();
+    return RET_ERROR;
+  }
 
   auto update_data_type = kTypeUnknown;
   auto dst_tensor_data_type = dst_tensor->tensors_data_type();

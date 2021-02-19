@@ -71,9 +71,6 @@ InferStatus Merge::AbleToInfer(const std::vector<lite::Tensor *> &inputs) {
     if (input->shape().empty()) {
       return HasZeroShape;
     }
-    if (input->root_tensor() != nullptr && input->root_tensor()->data_c() != nullptr) {
-      continue;
-    }
     if (input->data_c() == nullptr) {
       return NotAble;
     }
