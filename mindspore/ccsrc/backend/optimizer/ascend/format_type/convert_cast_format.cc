@@ -48,6 +48,9 @@ const AnfNodePtr ConvertCastFormat::Process(const FuncGraphPtr &func_graph, cons
       continue;
     }
     auto cast_node = input_node->cast<CNodePtr>();
+    if (AnfAlgo::GetProcessor(cast_node) == kernel::AICPU) {
+      continue;
+    }
     ChangeCastFormat(cast_node, func_graph);
   }
   return nullptr;
