@@ -436,6 +436,7 @@ AbstractBasePtr InferImplConv2DBackpropFilter(const AnalysisEnginePtr &, const P
 
 AbstractBasePtr InferImplBiasAdd(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                  const AbstractBasePtrList &args_spec_list) {
+  MS_LOG(INFO) << "=============" << primitive->name() << "=============" << "InferImplBiasAdd  439";
   const std::string op_name = primitive->name();
   CheckArgsSize(op_name, args_spec_list, 2);
   auto x = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
