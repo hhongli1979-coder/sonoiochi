@@ -356,8 +356,9 @@ void DebugServices::ReadDumpedTensor(std::vector<std::string> backend_name, std:
 
 std::vector<std::shared_ptr<TensorData>> DebugServices::ReadNeededDumpedTensors(unsigned int iteration) {
 
+  // get a list of nodes and devices they are on to monitor
   std::vector<std::shared_ptr<TensorData>> tensor_list;
-  std::map<std::string, std::unordered_set<uint32_t>> node_to_devices;
+  std::map<uint32_t, std::unordered_set<std::string>> devices_to_nodes;
   for (auto w_table_item : watchpoint_table) {
     auto wp = std::get<1>(w_table_item);
     for (auto check_node : wp.check_node_list) {
@@ -373,34 +374,87 @@ std::vector<std::shared_ptr<TensorData>> DebugServices::ReadNeededDumpedTensors(
 
       std::vector<uint32_t> devices = std::get<1>(wp.check_node_device_list[index]);
       for (auto device : devices) {
-        node_to_devices[node_name].insert(device);
+        devices_to_nodes[device].insert(node_name);
       }
 
       index++;
     }
   }
 
-  std::vector<int64_t> shape;
-  for (auto const& node : node_to_devices) {
-    for (auto const& device : node.second) {
-      std::string name = node.first;
-      uint32_t device_id = device;
+  // scan each device/iteration dir for the watched nodes for each device, and add to tensor_list 
+  // as they are found
+  for (auto const& device_item : devices_to_nodes) {
+    uint32_t device_id = device_item.first;
+    std::unordered_set<std::string> wp_nodes = device_item.second;
+    std::vector<std::tuple<std::string, std::string>> proto_to_dump;
+    std::string specific_dump_dir = dump_dir + "/device_" + std::to_string(device_id) + "/iteration_" + std::to_string(iteration);
 
-      // call LoadNewTensor to store tensor in internal cache
-      auto tensor_data = std::make_shared<TensorData>();
-      tensor_data->SetName(name);
-      tensor_data->SetExecutionOrder(0);
-      tensor_data->SetSlot(0);
-      tensor_data->SetIteration(iteration);
-      tensor_data->SetDeviceId(device_id);
-      tensor_data->SetDataPtr(NULL);
-      tensor_data->SetByteSize(0);
-      tensor_data->SetType("");
-      tensor_data->SetShape(shape);
+    // convert node names to dump style
+    for (auto node: wp_nodes) {
+      std::string orig_name = node;
+      std::string dump_style_name = node;
+      const std::string strsrc = "/";
+      const std::string strdst = "--";
+      std::string::size_type pos = 0;
+      std::string::size_type srclen = strsrc.size();
+      std::string::size_type dstlen = strdst.size();
 
-      tensor_list.push_back(tensor_data);
+      while ((pos = dump_style_name.find(strsrc, pos)) != std::string::npos) {
+        dump_style_name.replace(pos, srclen, strdst);
+        pos += dstlen;
+      }
+      dump_style_name.append("_output_");
+
+      proto_to_dump.push_back(std::tuple<std::string, std::string>(orig_name, dump_style_name));
 
     }
+
+    // search files in dir for the one that meets the filename prefix and read the file into memory
+    DIR *d;
+    d = opendir(specific_dump_dir.c_str());
+    unsigned long data_size = 0;
+    if (d != nullptr) {
+      struct dirent *dir = nullptr;
+      while ((dir = readdir(d)) != NULL) {
+        if (dir->d_type == DT_REG) {
+          std::string file_name = dir->d_name;
+          for (auto &node: proto_to_dump) {
+            std::string dump_name = std::get<1>(node);
+            std::size_t found = file_name.rfind(dump_name, 0);
+            if (found == 0) {
+              // get the slot from the name
+              size_t slot = 0;
+              std::string delimiter = "_";
+              unsigned int start_pos = dump_name.length();
+              unsigned int end_pos = file_name.find(delimiter, start_pos);
+              std::string item = file_name.substr(start_pos, end_pos-start_pos);
+              slot = std::stoul(item);
+
+              // add a TensorData entry (data will be read when needed)
+              std::vector<int64_t> shape;
+              std::string orig_name = std::get<0>(node);
+              auto tensor_data = std::make_shared<TensorData>();
+              tensor_data->SetName(orig_name);
+              tensor_data->SetExecutionOrder(0);
+              tensor_data->SetSlot(slot);
+              tensor_data->SetIteration(iteration);
+              tensor_data->SetDeviceId(device_id);
+              tensor_data->SetDataPtr(NULL);
+              tensor_data->SetByteSize(0);
+              tensor_data->SetType("");
+              tensor_data->SetShape(shape);
+
+              tensor_list.push_back(tensor_data);
+
+              break;
+            }
+          }
+
+
+        }
+      }
+    }
+
   }
 
   return tensor_list;
