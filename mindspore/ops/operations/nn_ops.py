@@ -2099,13 +2099,13 @@ class BiasAdd(PrimitiveWithInfer):
         x_channel = x_shape[1] if self.format == "NCHW" else x_shape[-1]
         if np.all(np.array(x_shape) != -1):
             validator.check("b_shape[0]", b_shape[0], "x_channel", x_channel, Rel.EQ, self.name)
-        reuturn x_shape
+        return x_shape
 
     def infer_dtype(self, x_type, b_type):
         print("\n========check_dtype========", "2104\n")
         args = {"input_x": x_type, "bias": b_type}
         validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
-        reuturn x_type
+        return x_type
 
 
 class TopK(PrimitiveWithInfer):
