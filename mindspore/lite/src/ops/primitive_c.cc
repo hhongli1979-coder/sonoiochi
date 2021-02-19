@@ -174,6 +174,7 @@
 #include "src/ops/uniform_real.h"
 #include "src/ops/rank.h"
 #include "src/ops/is_finite.h"
+#include "src/ops/splice.h"
 #include "src/ops/neg_grad.h"
 #include "src/ops/activation_grad.h"
 #include "src/ops/apply_momentum.h"
@@ -1059,6 +1060,8 @@ PrimitiveC *PrimitiveC::Create(mindspore::schema::PrimitiveT *primitive) {
       return new (std::nothrow) UniformReal(primitive);
     case schema::PrimitiveType_Rank:
       return new (std::nothrow) Rank(primitive);
+    case schema::PrimitiveType_Splice:
+      return new (std::nothrow) Splice(primitive);
     case schema::PrimitiveType_ActivationGrad:
       return new (std::nothrow) ActivationGrad(primitive);
     case schema::PrimitiveType_PoolingGrad:
