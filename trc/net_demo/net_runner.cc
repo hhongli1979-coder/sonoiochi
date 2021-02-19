@@ -154,13 +154,13 @@ std::vector<int> NetRunner::FillData(std::vector<mindspore::tensor::MSTensor *> 
   int total_size = dataset.size();
   char *data = reinterpret_cast<char *>(inputs.at(data_index)->MutableData());
   assert(total_size > 0);
-//is_test_set = true;
+  // is_test_set = true;
   int idx_db = 0;
   for (int i = 0; i < batch_size; i++) {
     if (is_test_set) {
       idx_db = (idx++) % total_size;
     } else {
-      //idx_db = (idx_train++) % total_size;
+      // idx_db = (idx_train++) % total_size;
       idx_db = rand() % total_size;
     }
 
@@ -269,7 +269,7 @@ int NetRunner::InitDB() {
     std::cout << "No relevant data was found in " << data_dir << std::endl;
     assert(ds.TestData().size() != 0);
   }
- 
+
   return ret;
 }
 
@@ -284,8 +284,7 @@ int NetRunner::train() {
   if (num_of_classes != inputs[label_index]->shape()[1]) {
     int model_cls_num = inputs[label_index]->shape()[1];
     std::cout << "cls number mismatch:"
-              << "db cls number=" << num_of_classes
-              << " model cls number=" << model_cls_num << std::endl;
+              << "db cls number=" << num_of_classes << " model cls number=" << model_cls_num << std::endl;
     num_of_classes = model_cls_num;
   }
 

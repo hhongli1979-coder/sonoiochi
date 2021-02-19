@@ -46,8 +46,7 @@ int AbsGrad::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &in
   }
   return RET_OK;
 }
-
-#else 
+#else
 int AbsGrad::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) {
   MS_ASSERT(primitive != nullptr);
   MS_ASSERT(fbb != nullptr);

@@ -327,8 +327,8 @@ int NetTrain::RunExportedNet() {
   context->thread_num_ = flags_->num_threads_;
   session_ = session::TrainSession::CreateSession(flags_->export_file_.c_str(), context.get());
   if (session_ == nullptr) {
-    MS_LOG(ERROR) << "CreateSession failed while running ", model_name.c_str();
-    std::cout << "CreateSession failed while running ", model_name.c_str();
+    MS_LOG(ERROR) << "ExportedFile CreateSession failed while running " <<  model_name.c_str();
+    std::cout << "CreateSession failed while running " << model_name.c_str() << std::endl;
     return RET_ERROR;
   }
   ms_inputs_ = session_->GetInputs();
@@ -394,8 +394,8 @@ int NetTrain::RunNetTrain() {
   context->thread_num_ = flags_->num_threads_;
   session_ = session::TrainSession::CreateSession(flags_->model_file_.c_str(), context.get());
   if (session_ == nullptr) {
-    MS_LOG(ERROR) << "CreateSession failed while running ", model_name.c_str();
-    std::cout << "CreateSession failed while running ", model_name.c_str();
+    MS_LOG(ERROR) << "RunNetTrain CreateSession failed while running " << model_name.c_str();
+    std::cout << "RunNetTrain CreateSession failed while running " << model_name.c_str() << std::endl;
     return RET_ERROR;
   }
 

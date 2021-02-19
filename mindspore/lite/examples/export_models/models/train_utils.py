@@ -32,7 +32,7 @@ def TrainWrap(net, loss_fn=None, optimizer=None, weights=None):
     return train_net
 
 
-def SaveT(t,file):
+def SaveT(t, file):
     x = t.asnumpy()
     x.tofile(file)
 
@@ -42,7 +42,7 @@ def SaveInOut(name, x, l, net, net_train, sparse=False, epoch=1):
     x_name = name + "_input1.bin"
     if sparse:
         x_name = name + "_input2.bin"
-    SaveT(Tensor(x.asnumpy().transpose(0,2,3,1)), x_name)
+    SaveT(Tensor(x.asnumpy().transpose(0, 2, 3, 1)), x_name)
 
     l_name = name + "_input2.bin"
     if sparse:
@@ -50,7 +50,7 @@ def SaveInOut(name, x, l, net, net_train, sparse=False, epoch=1):
     SaveT(l, l_name)
 
     net.set_train(False)
-    y=net(x)
+    y = net(x)
 
     #train network
     net.set_train(True)
@@ -58,14 +58,14 @@ def SaveInOut(name, x, l, net, net_train, sparse=False, epoch=1):
         net_train(x, l)
 
     net.set_train(False)
-    y=net(x)
-    if isinstance(y,tuple):
+    y = net(x)
+    if isinstance(y, tuple):
         i = 1
         for t in y:
             with open(name + "_output" + str(i) + ".bin", 'w') as f:
                 for j in t.asnumpy().flatten():
                     f.write(str(j)+' ')
-            i = i+1
+            i = i + 1
     else:
         y_name = name + "_output1.bin"
         SaveT(y, y_name)

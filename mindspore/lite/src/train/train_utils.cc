@@ -24,11 +24,9 @@ namespace mindspore {
 namespace lite {
 
 float CalculateSparseClassification(tensor::MSTensor *input, tensor::MSTensor *output) {
-  if ((input->shape().size() != 1) ||
-      (input->data_type() != kNumberTypeInt32) ||
-      (output->shape().size() != 2)) {
-    MS_LOG(WARNING) << "SparceClassification got a " << input->shape() << "-D input tensor, "
-                    << output->shape() << "-D output tensor";
+  if ((input->shape().size() != 1) || (input->data_type() != kNumberTypeInt32) || (output->shape().size() != 2)) {
+    MS_LOG(WARNING) << "SparceClassification got a " << input->shape() << "-D input tensor, " << output->shape()
+                    << "-D output tensor";
     return 0.0;
   }
 
@@ -48,14 +46,13 @@ float CalculateSparseClassification(tensor::MSTensor *input, tensor::MSTensor *o
     }
     if (labels[b] == max_idx) accuracy += 1.0;
   }
-  return accuracy/(static_cast<float>(batch_size));
+  return accuracy / (static_cast<float>(batch_size));
 }
 
 float CalculateOneHotClassification(tensor::MSTensor *input, tensor::MSTensor *output) {
-  if ((input->shape().size() != 2) ||
-      (output->shape().size() != 2)) {
-    MS_LOG(WARNING) << "OneHotClassification got a " << input->shape() << "-D input tensor, "
-                    << output->shape() << "-D output tensor";
+  if ((input->shape().size() != 2) || (output->shape().size() != 2)) {
+    MS_LOG(WARNING) << "OneHotClassification got a " << input->shape() << "-D input tensor, " << output->shape()
+                    << "-D output tensor";
     return 0.0;
   }
 
@@ -81,7 +78,7 @@ float CalculateOneHotClassification(tensor::MSTensor *input, tensor::MSTensor *o
     }
     if (label == max_idx) accuracy += 1.0;
   }
-  return accuracy/(static_cast<float>(batch_size));
+  return accuracy / (static_cast<float>(batch_size));
 }
 
 }  // namespace lite

@@ -40,7 +40,6 @@ namespace lite {
 
 std::unique_ptr<char[]> ReadFileToBuf(const std::string &filename, size_t *size) {
   std::ifstream ifs(filename);
-  size_t fsize;
   if (!ifs.good()) {
     MS_LOG(ERROR) << "File: " << filename << " does not exist";
     return std::unique_ptr<char[]>(nullptr);
@@ -52,11 +51,13 @@ std::unique_ptr<char[]> ReadFileToBuf(const std::string &filename, size_t *size)
   }
 
   ifs.seekg(0, std::ios::end);
-  fsize = ifs.tellg();
-  if (fsize <= 0) {
+  auto tellg_ret = ifs.tellg();
+  if (tellg_ret <= 0) {
     MS_LOG(ERROR) << "Could not read file " << filename;
     return std::unique_ptr<char[]>(nullptr);
   }
+  size_t fsize = static_cast<size_t>(tellg_ret);
+
   std::unique_ptr<char[]> buf(new (std::nothrow) char[fsize]);
   if (buf == nullptr) {
     MS_LOG(ERROR) << "malloc buf failed, file: " << filename;

@@ -22,8 +22,8 @@ import mindspore.common.dtype as mstype
 from mindspore import context, Tensor, nn
 from mindspore.train.serialization import export
 
-context.set_context(mode=context.PYNATIVE_MODE,device_target="GPU", save_graphs=False)
-batch = 16
+context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU", save_graphs=False)
+batch = 4
 
 #n = MobileNetV2()
 backbone_net = MobileNetV2Backbone()
@@ -34,8 +34,8 @@ loss_fn = nn.SoftmaxCrossEntropyWithLogits(sparse=False)
 optimizer = nn.Momentum(n.trainable_params(), 0.01, 0.9, use_nesterov=False)
 net = TrainWrap(n, loss_fn, optimizer)
 
-x = Tensor(np.random.randn(batch,3,224,224), mstype.float32)
-label = Tensor(np.zeros([batch,10]).astype(np.float32))
+x = Tensor(np.random.randn(batch, 3, 224, 224), mstype.float32)
+label = Tensor(np.zeros([batch, 10]).astype(np.float32))
 export(net, x, label, file_name="mindir/mobilenetv2_train", file_format='MINDIR')
 
 if len(sys.argv) > 1:

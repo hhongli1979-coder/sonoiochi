@@ -165,7 +165,7 @@ int SgdCPUKernel::Init() {
     MS_LOG(ERROR) << "If use nesterov, dampening must equal to 0.0";
     return RET_ERROR;
   }
-  auto ret =  OptimizerKernel::Init();
+  auto ret = OptimizerKernel::Init();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Failed to initialize Sgd Kernel";
     return RET_ERROR;
@@ -180,8 +180,6 @@ int SgdCPUKernel::OptimizerStep() {
   auto stat = reinterpret_cast<float *>(in_tensors_.at(5)->MutableData());
   float moment = reinterpret_cast<float *>(in_tensors_.at(4)->MutableData())[0];
   size_t length = in_tensors_.at(0)->ElementsNum();
-
-  
 
   if (grad_sum_ != nullptr && valid_grad_sum_) {
     size_t start = 0;

@@ -90,7 +90,7 @@ int ApplyMomentumCPUKernel::Run() {
 }
 
 int ApplyMomentumCPUKernel::Init() {
-  auto ret =  OptimizerKernel::Init();
+  auto ret = OptimizerKernel::Init();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Failed to initialize Apply Momentum Kernel";
     return RET_ERROR;
@@ -106,10 +106,10 @@ int ApplyMomentumCPUKernel::OptimizerStep() {
   size_t length = in_tensors_.at(0)->ElementsNum();
 
   if (grad_sum_ != nullptr && valid_grad_sum_) {
-      size_t start = 0;
-      size_t end = length;
-      DoApplyMomentum(weight, accumulate, learning_rate, grad_sum_, moment, apply_momentum_param_->use_nesterov_, start,
-                      end);
+    size_t start = 0;
+    size_t end = length;
+    DoApplyMomentum(weight, accumulate, learning_rate, grad_sum_, moment, apply_momentum_param_->use_nesterov_, start,
+                    end);
     std::fill(grad_sum_, grad_sum_ + length, 0);
     OptimizerKernel::OptimizerStep();
   }

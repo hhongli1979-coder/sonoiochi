@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef  MINDSPORE_LITE_SRC_OPS_ABS_GRAD_H_
-#define  MINDSPORE_LITE_SRC_OPS_ABS_GRAD_H_
+#ifndef MINDSPORE_LITE_SRC_OPS_ABS_GRAD_H_
+#define MINDSPORE_LITE_SRC_OPS_ABS_GRAD_H_
 
 #include <vector>
 #include <set>

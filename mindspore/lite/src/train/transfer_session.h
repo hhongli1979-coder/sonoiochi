@@ -51,8 +51,7 @@ namespace lite {
 
 class TransferSession : public lite::TrainSession {
  public:
-  explicit TransferSession(const char *model_buf_backbone, size_t size_backbone,
-                                 lite::Context *context);
+  explicit TransferSession(const char *model_buf_backbone, size_t size_backbone, lite::Context *context);
 
   ~TransferSession();
 
@@ -72,7 +71,6 @@ class TransferSession : public lite::TrainSession {
   std::vector<mindspore::tensor::MSTensor *> combined_inputs_;
   std::vector<std::pair<mindspore::tensor::MSTensor *, mindspore::tensor::MSTensor *>> backbone_head_map_;
   bool is_valid_;
-
 
  private:
 };

@@ -55,18 +55,18 @@ trainable_weights_list = []
 trainable_weights_list.extend(n.head.trainable_params())
 trainable_weights = ParameterTuple(trainable_weights_list)
 sgd = nn.SGD(trainable_weights, learning_rate=0.01, momentum=0.9,
-               dampening=0.01, weight_decay=0.0, nesterov=False, loss_scale=1.0)
+             dampening=0.01, weight_decay=0.0, nesterov=False, loss_scale=1.0)
 net = TrainWrap(n, optimizer=sgd, weights=trainable_weights)
 
 BATCH_SIZE = 8
-X = Tensor(np.random.randn(BATCH_SIZE,3,224,224), mstype.float32)
+X = Tensor(np.random.randn(BATCH_SIZE, 3, 224, 224), mstype.float32)
 label = Tensor(np.zeros([BATCH_SIZE, 10]).astype(np.float32))
 export(net, X, label, file_name="mindir/effnet_tune_train", file_format='MINDIR')
 
 if len(sys.argv) > 1:
     name_prefix = sys.argv[1] + "effnet_tune"
     x_name = name_prefix + "_input1.bin"
-    SaveT(Tensor(X.asnumpy().transpose(0,2,3,1)), x_name)
+    SaveT(Tensor(X.asnumpy().transpose(0, 2, 3, 1)), x_name)
 
     l_name = name_prefix + "_input2.bin"
     SaveT(label, l_name)

@@ -1,2 +1,10 @@
 #!/bin/bash
-docker run -it --user $(id -u):$(id -g) -w /home/$USER --runtime=nvidia -v /home/$USER:/home/$USER -v /opt/share:/opt/share --privileged=true mindspore_dev_pytorch:1.1.0 /bin/bash 
+base=`git rev-parse --show-toplevel`
+docker_image=mindspore/mindspore-gpu:1.1.0
+docker run -it --user $(id -u):$(id -g) \
+--env CLOUD_MODEL_ZOO=${base}/model_zoo \
+-w ${base} \
+--runtime=nvidia \
+-v /home/$USER:/home/$USER -v /opt/share:/opt/share \
+--privileged=true \
+${docker_image} /bin/bash 

@@ -46,9 +46,7 @@ class OptimizerKernel : public LiteKernel {
     return RET_OK;
   }
 
-  float GetLearningRate() {
-    return lr_;
-  }
+  float GetLearningRate() { return lr_; }
 
   int RestoreDefaultLearningRate() {
     SetLearningRate(default_lr_);
@@ -100,7 +98,7 @@ class OptimizerKernel : public LiteKernel {
     return RET_OK;
   }
 
-  int Eval() override { return OptimizerStep();}
+  int Eval() override { return OptimizerStep(); }
 
  protected:
   float default_lr_ = 0.0f;

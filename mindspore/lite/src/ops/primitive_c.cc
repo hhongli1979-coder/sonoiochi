@@ -209,6 +209,10 @@
 #include "src/ops/sigmoid_cross_entropy_with_logits.h"
 #include "src/ops/sigmoid_cross_entropy_with_logits_grad.h"
 #include "src/ops/strided_slice_grad.h"
+#include "src/ops/elu_grad.h"
+#include "src/ops/gelu_grad.h"
+#include "src/ops/sqrt_grad.h"
+#include "src/ops/rsqrt_grad.h"
 #endif
 #endif
 namespace mindspore {
@@ -746,6 +750,14 @@ std::shared_ptr<PrimitiveC> PrimitiveC::Create(const Primitive &prim, const std:
     return NewPrimitiveC<StridedSliceGrad>(prim, inputs, quantType);
   } else if (op_type == "AbsGrad") {
     return NewPrimitiveC<AbsGrad>(prim, inputs, quantType);
+  } else if (op_type == "SqrtGrad") {
+    return NewPrimitiveC<SqrtGrad>(prim, inputs, quantType);
+  } else if (op_type == "RsqrtGrad") {
+    return NewPrimitiveC<RsqrtGrad>(prim, inputs, quantType);
+  } else if (op_type == "EluGrad") {
+    return NewPrimitiveC<EluGrad>(prim, inputs, quantType);
+  } else if (op_type == "GeluGrad") {
+    return NewPrimitiveC<GeluGrad>(prim, inputs, quantType);
 #else
   } else if (op_type == "Conv2DBackpropInput") {
     return NewPrimitiveC<DeConv2D>(prim, inputs, quantType);
@@ -1104,7 +1116,7 @@ PrimitiveC *PrimitiveC::Create(mindspore::schema::PrimitiveT *primitive) {
       return new (std::nothrow) NegGrad(primitive);
     case schema::PrimitiveType_LogGrad:
       return new (std::nothrow) LogGrad(primitive);
-     case schema::PrimitiveType_AbsGrad:
+    case schema::PrimitiveType_AbsGrad:
       return new (std::nothrow) AbsGrad(primitive);
     case schema::PrimitiveType_Sgd:
       return new (std::nothrow) Sgd(primitive);
@@ -1138,6 +1150,14 @@ PrimitiveC *PrimitiveC::Create(mindspore::schema::PrimitiveT *primitive) {
       return new (std::nothrow) SigmoidCrossEntropyWithLogitsGrad(primitive);
     case schema::PrimitiveType_StridedSliceGrad:
       return new (std::nothrow) StridedSliceGrad(primitive);
+    case schema::PrimitiveType_SqrtGrad:
+      return new (std::nothrow) SqrtGrad(primitive);
+    case schema::PrimitiveType_RsqrtGrad:
+      return new (std::nothrow) RsqrtGrad(primitive);
+    case schema::PrimitiveType_EluGrad:
+      return new (std::nothrow) EluGrad(primitive);
+    case schema::PrimitiveType_GeluGrad:
+      return new (std::nothrow) GeluGrad(primitive);
 #endif
     default:
       MS_LOG(ERROR) << "Unsupported primitive type in Create : " << schema::EnumNamePrimitiveType(op_type);

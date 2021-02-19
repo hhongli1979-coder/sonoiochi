@@ -32,27 +32,28 @@
 #include "include/vision_lite.h"
 #include "include/transforms.h"
 
-using mindspore::session::TrainLoopCallBack;
-using mindspore::session::TrainLoopCallBackData;
-using mindspore::lite::AccuracyMetrics;
-using mindspore::dataset::Mnist;
 using mindspore::dataset::Dataset;
+using mindspore::dataset::Mnist;
 using mindspore::dataset::TensorOperation;
 using mindspore::dataset::vision::Normalize;
+using mindspore::lite::AccuracyMetrics;
+using mindspore::session::TrainLoopCallBack;
+using mindspore::session::TrainLoopCallBackData;
 
 class Rescaler : public mindspore::session::TrainLoopCallBack {
  public:
-  explicit Rescaler(float scale):scale_(scale) { if (scale_ == 0) scale_ = 1.0; }
+  explicit Rescaler(float scale) : scale_(scale) {
+    if (scale_ == 0) scale_ = 1.0;
+  }
   void StepBegin(const mindspore::session::TrainLoopCallBackData &cb_data) override {
     auto inputs = cb_data.session_->GetInputs();
     auto *input_data = reinterpret_cast<float *>(inputs.at(0)->MutableData());
-    for (int k =0; k < inputs.at(0)->ElementsNum(); k++) input_data[k] /= scale_;
+    for (int k = 0; k < inputs.at(0)->ElementsNum(); k++) input_data[k] /= scale_;
   }
 
  private:
   float scale_ = 1.0;
 };
-
 
 // Definition of verbose callback function after forwarding operator.
 bool after_callback(const std::vector<mindspore::tensor::MSTensor *> &after_inputs,
@@ -110,10 +111,10 @@ float NetRunner::CalculateAccuracy(int max_tests) {
   test_ds_ = Mnist(data_dir_ + "/test", "all");
   std::shared_ptr<TensorOperation> typecast_f = mindspore::dataset::transforms::TypeCast("float32");
   std::shared_ptr<TensorOperation> resize = mindspore::dataset::vision::Resize({32, 32});
-  test_ds_ = test_ds_->Map({resize, typecast_f}, { "image" });
+  test_ds_ = test_ds_->Map({resize, typecast_f}, {"image"});
 
   std::shared_ptr<TensorOperation> typecast = mindspore::dataset::transforms::TypeCast("int32");
-  test_ds_ = test_ds_->Map({typecast}, { "label" });
+  test_ds_ = test_ds_->Map({typecast}, {"label"});
   test_ds_ = test_ds_->Batch(32, true);
 
   Rescaler rescale(255.0);
@@ -131,10 +132,10 @@ int NetRunner::InitDB() {
   std::shared_ptr<TensorOperation> resize = mindspore::dataset::vision::Resize({32, 32});
   // std::shared_ptr<TensorOperation> rescale_op = Normalize({0.0, 0.0, 0.0}, {255.0, 255.0, 255.0});
   // std::shared_ptr<TensorOperation> rescale_op = mindspore::dataset::vision::Rescale(255.0, 0.0);
-  train_ds_ = train_ds_->Map({resize, typecast_f}, { "image" });
+  train_ds_ = train_ds_->Map({resize, typecast_f}, {"image"});
 
   std::shared_ptr<TensorOperation> typecast = mindspore::dataset::transforms::TypeCast("int32");
-  train_ds_ = train_ds_->Map({typecast}, { "label" });
+  train_ds_ = train_ds_->Map({typecast}, {"label"});
 
   train_ds_ = train_ds_->Shuffle(2);
   train_ds_ = train_ds_->Batch(32, true);

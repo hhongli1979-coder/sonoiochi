@@ -37,13 +37,13 @@
 namespace mindspore {
 namespace lite {
 
-TransferSession::TransferSession(const char *model_buf_backbone, size_t size_backbone,
-                                 lite::Context *context) : is_valid_(false) {
+TransferSession::TransferSession(const char *model_buf_backbone, size_t size_backbone, lite::Context *context)
+    : is_valid_(false) {
   lite_model_ = reinterpret_cast<char *>(malloc(size_backbone));
   if (lite_model_ != nullptr) {
-    std::copy(model_buf_backbone, model_buf_backbone+size_backbone, lite_model_);
-    backbone_session_ = reinterpret_cast<lite::LiteSession *>(session::LiteSession::CreateSession(lite_model_,
-                                                                                             size_backbone, context));
+    std::copy(model_buf_backbone, model_buf_backbone + size_backbone, lite_model_);
+    backbone_session_ =
+      reinterpret_cast<lite::LiteSession *>(session::LiteSession::CreateSession(lite_model_, size_backbone, context));
     if (backbone_session_ != nullptr) {
       is_valid_ = true;
     } else {
@@ -55,7 +55,7 @@ TransferSession::TransferSession(const char *model_buf_backbone, size_t size_bac
 std::vector<tensor::MSTensor *> TransferSession::GetInputs() const { return combined_inputs_; }
 
 int TransferSession::CompileTransferGraph() {
-  combined_inputs_ =  backbone_session_->GetInputs();
+  combined_inputs_ = backbone_session_->GetInputs();
   auto outputs_backbone = backbone_session_->GetOutputs();
   auto inputs_head = lite::TrainSession::GetInputs();
   int ret = RET_OK;
@@ -64,11 +64,10 @@ int TransferSession::CompileTransferGraph() {
     mindspore::tensor::MSTensor *output = nullptr;
     for (auto it = outputs_backbone.begin(); it != outputs_backbone.end(); ++it) {
       output = it->second;
-      if ( output->ElementsNum() == input->ElementsNum() &&
-           output->shape().size() == input->shape().size() ) {
+      if (output->ElementsNum() == input->ElementsNum() && output->shape().size() == input->shape().size()) {
         match = true;
         for (std::size_t dim = 0; dim != output->shape().size(); ++dim) {
-          if ( input->shape().at(dim) != output->shape().at(dim) ) {
+          if (input->shape().at(dim) != output->shape().at(dim)) {
             match = false;
             break;
           }
@@ -84,7 +83,7 @@ int TransferSession::CompileTransferGraph() {
       combined_inputs_.push_back(input);
     }
   }
-  if ( 0 == backbone_head_map_.size() ) {
+  if (0 == backbone_head_map_.size()) {
     ret = RET_ERROR;
   }
   return ret;
@@ -125,7 +124,7 @@ int TransferSession::RunGraph(const KernelCallBack &before, const KernelCallBack
     auto output = backbone_head_pair.second;
     char *input_data = reinterpret_cast<char *>(input->MutableData());
     char *output_data = reinterpret_cast<char *>(output->MutableData());
-    std::copy(output_data, output_data+output->Size(), input_data);
+    std::copy(output_data, output_data + output->Size(), input_data);
   }
   ret = lite::TrainSession::RunGraph(before, after);
   return ret;
@@ -134,18 +133,18 @@ int TransferSession::RunGraph(const KernelCallBack &before, const KernelCallBack
 }  // namespace lite
 
 session::TrainSession *session::TrainSession::CreateTransferSession(const char *model_buf_backbone,
-                                                            size_t size_backbone, const char *model_buf_head,
-                                                            size_t size_head, lite::Context *context,
-                                                            bool train_mode) {
+                                                                    size_t size_backbone, const char *model_buf_head,
+                                                                    size_t size_head, lite::Context *context,
+                                                                    bool train_mode) {
   auto session = new (std::nothrow) lite::TransferSession(model_buf_backbone, size_backbone, context);
   if (session == nullptr) {
     MS_LOG(ERROR) << "create transfer session failed";
     return nullptr;
   }
   if (!session->is_valid()) {
-      MS_LOG(ERROR) << "create transfer session failed";
-      delete session;
-      return nullptr;
+    MS_LOG(ERROR) << "create transfer session failed";
+    delete session;
+    return nullptr;
   }
 
   auto ret = session->Init(context);
@@ -189,8 +188,8 @@ session::TrainSession *session::TrainSession::CreateTransferSession(const char *
 }
 
 session::TrainSession *session::TrainSession::CreateTransferSession(const std::string &filename_backbone,
-                                                            const std::string &filename_head, lite::Context *context,
-                                                            bool train_mode) {
+                                                                    const std::string &filename_head,
+                                                                    lite::Context *context, bool train_mode) {
   size_t size_head = -1;
   size_t size_backbone = -1;
   auto buf_head = lite::ReadFileToBuf(filename_head, &size_head);
@@ -202,8 +201,7 @@ session::TrainSession *session::TrainSession::CreateTransferSession(const std::s
     return nullptr;
   }
   return session::TrainSession::CreateTransferSession(buf_backbone.get(), size_backbone, buf_head.get(), size_head,
-                                              context, train_mode);
+                                                      context, train_mode);
 }
 
 }  // namespace mindspore
-
