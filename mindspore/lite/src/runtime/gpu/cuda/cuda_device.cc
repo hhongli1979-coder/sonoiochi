@@ -17,5 +17,30 @@
 #include <unordered_set>
 
 namespace mindspore::lite::cuda {
-CudaDevice::~CudaDevice() {}
+int CudaDevice::current_act_device_ = -1;
+
+CudaDevice::~CudaDevice() { Uninit(); }
+
+int CudaDevice::Init(int device_id) {
+  this->device_id_ = device_id;
+  auto ret = cudaSetDevice(device_id);
+  if (ret != cudaSuccess) {
+    MS_LOG(ERROR) << "Cuda set device " << device_id << " failed:" << ret;
+    return RET_ERROR;
+  }
+  current_act_device_ = device_id;
+  ret = cudaStreamCreate(&default_stream_);
+  if (ret != cudaSuccess) {
+    MS_LOG(ERROR) << "Create default stream failed:" << ret;
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+int CudaDevice::Uninit() {
+  if (default_stream_ != nullptr) {
+    cudaStreamDestroy(default_stream_);
+  }
+  current_act_device_ = -1;
+  return RET_OK;
+}
 }  // namespace mindspore::lite::cuda

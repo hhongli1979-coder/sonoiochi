@@ -16,7 +16,7 @@
 #ifndef MINDSPORE_LITE_SRC_CUDA_DEVICE_H_
 #define MINDSPORE_LITE_SRC_CUDA_DEVICE_H_
 
-#include <vulkan/vulkan.h>
+#include <cuda_runtime.h>
 #include <assert.h>
 #include <exception>
 #include <algorithm>
@@ -26,7 +26,16 @@ namespace mindspore::lite::cuda {
 class CudaDevice {
  public:
   CudaDevice() {}
+  int Init(int device_id = 0);
+  int Uninit();
   virtual ~CudaDevice();
+  cudaStream_t &GetCudaStream() { return default_stream_; }
+  bool IsActivated() { return device_id_ == current_act_device_; }
+
+ private:
+  int device_id_{0};
+  cudaStream_t default_stream_;
+  static int current_act_device_;
 };
 }  // namespace mindspore::lite::cuda
 #endif  // MINDSPORE_LITE_SRC_CUDA_DEVICE_H_

@@ -19,4 +19,19 @@
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 
-namespace mindspore::kernel {}  // namespace mindspore::kernel
+namespace mindspore::kernel {
+CudaKernel::~CudaKernel() { ReleaseWeight(); }
+int CudaKernel::ReleaseWeight() {
+  for (auto weight : weights_) {
+    cuda_runtime_->GetAllocator()->Free(const_cast<void *>(weight->values));
+    delete weight;
+  }
+  weights_.clear();
+  return RET_OK;
+}
+void CudaKernel::SetLayerName() {
+  for (int i = 0; i < layers_.size(); i++) {
+    layers_[i]->setName((name() + "_" + std::to_string(i)).c_str());
+  }
+}
+}  // namespace mindspore::kernel

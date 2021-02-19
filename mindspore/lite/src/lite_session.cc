@@ -569,6 +569,9 @@ LiteSession::~LiteSession() {
 #if GPU_OPENCL && !SUPPORT_TRAIN
   delete opencl_runtime_wrapper_;
 #endif
+#if GPU_CUDA && !SUPPORT_TRAIN
+  delete cuda_runtime_wrap_;
+#endif
   delete (model_);
   is_running_.store(false);
 }
@@ -736,6 +739,22 @@ int LiteSession::InitGPURuntime() {
       MS_LOG(WARNING) << "Init Vulkan runtime failed, change to CPU mode.";
     } else {
       MS_LOG(INFO) << "Init Vulkan runtime success.";
+    }
+  }
+#elif GPU_CUDA && !SUPPORT_TRAIN
+  if (this->context_->IsGpuEnabled()) {
+    auto gpu_device_info = this->context_->GetGpuInfo();
+    cuda_runtime_wrap_ = new (std::nothrow) gpu::GpuRuntimeWrapper<cuda::CudaRuntime>;
+    auto cuda_runtime_ = cuda_runtime_wrap_->GetInstance();
+    if (cuda_runtime_ == nullptr) {
+      MS_LOG(ERROR) << "create cuda_runtime failed";
+      return RET_ERROR;
+    }
+    if (cuda_runtime_->Init() != RET_OK) {
+      this->context_->device_list_ = {{DT_CPU, {gpu_device_info.enable_float16_, MID_CPU}}};
+      MS_LOG(WARNING) << "Init Cuda runtime failed, change to CPU mode.";
+    } else {
+      MS_LOG(INFO) << "Init Cuda runtime success.";
     }
   }
 #endif
