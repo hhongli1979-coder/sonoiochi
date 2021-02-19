@@ -39,7 +39,6 @@ int AddnInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **o
   for (size_t i = 1; i < inputs_size; ++i) {
     if (inputs[i]->shape_size_ > max_dims) {
       max_dims = inputs[i]->shape_size_;
-      max_dims_idx = i;
     }
   }
   ShapeSet(output->shape_, &output->shape_size_, inputs[max_dims_idx]->shape_, inputs[max_dims_idx]->shape_size_);
@@ -52,27 +51,6 @@ int AddnInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **o
     if (inputs[i]->data_type_ != inputs[0]->data_type_) {
       return NNACL_ERR;
     }
-  }
-
-  for (size_t d = 0; d < input->shape_size_; ++d) {
-    size_t max_dim = 0;
-    for (size_t i = 0; i < inputs_size; ++i) {
-      size_t shift = max_dims - inputs[i]->shape_size_;
-      size_t dim = (i < shift) ? 1 : inputs[i]->shape_[d];
-      if (dim > max_dim) {
-        max_dim = dim;
-      }
-    }
-#ifndef SUPPORT_TRAIN
-    for (size_t i = 0; i < inputs_size; ++i) {
-      size_t shift = max_dims - inputs[i]->shape_size_;
-      size_t dim = (i < shift) ? 1 : inputs[i]->shape_[d];
-      if ((dim != max_dim) && (dim != 1)) {
-        return NNACL_ERR;
-      }
-    }
-#endif
-    output->shape_[d] = max_dim;  // set the biggest dimension in the output tensor
   }
 
   return NNACL_OK;
