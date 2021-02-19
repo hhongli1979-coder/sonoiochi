@@ -26,10 +26,22 @@ bias_add_grad_op_info = TBERegOp("BiasAddGrad") \
     .attr("format", "required", "str", "all") \
     .input(0, "output_backprop", False, "required", "all") \
     .output(0, "output", False, "required", "all") \
-    .dtype_format(DataType.F16_Default, DataType.F16_Default) \
-    .dtype_format(DataType.F16_FracNZ, DataType.F16_Default) \
-    .dtype_format(DataType.F32_Default, DataType.F32_Default) \
-    .dtype_format(DataType.F32_FracNZ, DataType.F32_Default) \
+    .dtype_format(DataType.F16_FracNZ, DataType.F32_NCHW) \
+    .dtype_format(DataType.F32_FracNZ, DataType.F32_NCHW) \
+    .dtype_format(DataType.F16_FracNZ, DataType.F32_NHWC) \
+    .dtype_format(DataType.F32_FracNZ, DataType.F32_NHWC) \
+    .dtype_format(DataType.F16_NCHW, DataType.F32_NCHW) \
+    .dtype_format(DataType.F32_NCHW, DataType.F32_NCHW) \
+    .dtype_format(DataType.F16_NHWC, DataType.F32_NHWC) \
+    .dtype_format(DataType.F32_NHWC, DataType.F32_NHWC) \
+    .dtype_format(DataType.F16_NDC1HWC0, DataType.F32_NCHW) \
+    .dtype_format(DataType.F32_NDC1HWC0, DataType.F32_NCHW) \
+    .dtype_format(DataType.F16_NDC1HWC0, DataType.F32_NHWC) \
+    .dtype_format(DataType.F32_NDC1HWC0, DataType.F32_NHWC) \
+    .dtype_format(DataType.F16_FRACTAL_Z_3D, DataType.F32_NCHW) \
+    .dtype_format(DataType.F32_FRACTAL_Z_3D, DataType.F32_NCHW) \
+    .dtype_format(DataType.F16_FRACTAL_Z_3D, DataType.F32_NHWC) \
+    .dtype_format(DataType.F32_FRACTAL_Z_3D, DataType.F32_NHWC) \
     .get_op_info()
 
 

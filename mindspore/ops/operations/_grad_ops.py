@@ -220,7 +220,7 @@ class BiasAddGrad(PrimitiveWithInfer):
         return (channel,)
 
     def infer_dtype(self, dout_dtype):
-        return dout_dtype
+        return mstype.float32
 
 
 class KLDivLossGrad(PrimitiveWithInfer):
@@ -495,7 +495,7 @@ class Conv2DBackpropFilter(PrimitiveWithInfer):
         out = {
             'value': None,
             'shape': w_size_v,
-            'dtype': doutput['dtype'],
+            'dtype': mstype.float32,
         }
         return out
 
