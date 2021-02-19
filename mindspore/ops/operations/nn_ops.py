@@ -552,7 +552,7 @@ class ReLUV2(PrimitiveWithInfer):
                 'value': None}
 
 
-class Elu(Primitive):
+class Elu(PrimitiveWithInfer):
     r"""
     Computes exponential linear:
 
@@ -599,16 +599,16 @@ class Elu(Primitive):
         """Initialize Elu"""
         validator.check_value_type("alpha", alpha, [float], self.name)
         validator.check_number("alpha", alpha, 1.0, Rel.EQ, self.name)
-    """
-    def check_shape(self, input_x):
-        print("\n========infer_shape========", "604\n")
-        #return input_x
 
-    def check_dtype(self, input_x):
+    def infer_shape(self, input_x):
+        print("\n========infer_shape========", "604\n")
+        return input_x
+
+    def infer_dtype(self, input_x):
         print("\n========infer_dtype========", "608\n")
         validator.check_tensor_dtype_valid('input_x', input_x, mstype.float_type, self.name)
-        #return input_x
-    """
+        return input_x
+
 
 class HSwish(PrimitiveWithInfer):
     r"""
