@@ -2052,7 +2052,7 @@ class Conv2DBackpropInput(PrimitiveWithInfer):
         return out
 
 
-class BiasAdd(Primitive):
+class BiasAdd(PrimitiveWithInfer):
     r"""
     Returns sum of input and bias tensor.
 
@@ -2091,20 +2091,22 @@ class BiasAdd(Primitive):
         if context.get_context("device_target") != "GPU" and self.format == "NHWC":
             raise ValueError("NHWC format only support in GPU target.")
         self.add_prim_attr('data_format', self.format)
-    """
-    def check_shape(self, x_shape, b_shape):
+
+    def infer_shape(self, x_shape, b_shape):
         print("\n========check_shape========", "2096\n")
         validator.check_int(len(x_shape), 2, Rel.GE, "x rank", self.name)
         validator.check_equal_int(len(b_shape), 1, "bias rank", self.name)
         x_channel = x_shape[1] if self.format == "NCHW" else x_shape[-1]
         if np.all(np.array(x_shape) != -1):
             validator.check("b_shape[0]", b_shape[0], "x_channel", x_channel, Rel.EQ, self.name)
+        reuturn x_shape
 
-    def check_dtype(self, x_type, b_type):
+    def infer_dtype(self, x_type, b_type):
         print("\n========check_dtype========", "2104\n")
         args = {"input_x": x_type, "bias": b_type}
         validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
-    """
+        reuturn x_type
+
 
 class TopK(PrimitiveWithInfer):
     """
