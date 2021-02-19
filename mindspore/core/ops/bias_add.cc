@@ -70,10 +70,13 @@ Format BiasAdd::get_format() const {
   auto value_ptr = GetAttr(kFormat);
   return Format(GetValue<int64_t>(value_ptr));
 }
-void BiasAdd::Init(const Format &format) { this->set_format(format); }
+void BiasAdd::Init(const Format &format) {
+  this->set_format(format);
+  MS_LOG(INFO) << "=============" << "BiasAdd Init" << "=============" << "Init  75";
+  }
 AbstractBasePtr BiasAddInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                              const std::vector<AbstractBasePtr> &input_args) {
-  MS_LOG(INFO) << "=============" << primitive->name() << "=============" << "BiasAddInfer  76";
+  MS_LOG(INFO) << "=============" << primitive->name() << "=============" << "BiasAddInfer  79";
   return std::make_shared<abstract::AbstractTensor>(BiasAddInferType(primitive, input_args),
                                                     BiasAddInferShape(primitive, input_args));
 }
