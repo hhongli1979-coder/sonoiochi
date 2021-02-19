@@ -26,6 +26,7 @@ namespace ops {
 // Add
 namespace {
 abstract::ShapePtr BiasAddInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+  MS_LOG(INFO) << "=============" << primitive->name() << "=============" << "BiasAddInferShape  29";
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   // check
@@ -46,6 +47,7 @@ abstract::ShapePtr BiasAddInferShape(const PrimitivePtr &primitive, const std::v
 }
 
 TypePtr BiasAddInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+  MS_LOG(INFO) << "=============" << prim->name() << "=============" << "BiasAddInferType  50";
   MS_EXCEPTION_IF_NULL(prim);
   auto prim_name = prim->name();
   CheckAndConvertUtils::CheckInteger("biasadd_infer", input_args.size(), kEqual, 2, prim_name);
@@ -60,6 +62,7 @@ TypePtr BiasAddInferType(const PrimitivePtr &prim, const std::vector<AbstractBas
 }
 }  // namespace
 void BiasAdd::set_format(const Format &format) {
+  MS_LOG(INFO) << "=============" << "Init set_format" << "=============" << "set_format  65";
   int64_t f = format;
   this->AddAttr(kFormat, MakeValue(f));
 }
@@ -70,6 +73,7 @@ Format BiasAdd::get_format() const {
 void BiasAdd::Init(const Format &format) { this->set_format(format); }
 AbstractBasePtr BiasAddInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                              const std::vector<AbstractBasePtr> &input_args) {
+  MS_LOG(INFO) << "=============" << primitive->name() << "=============" << "BiasAddInfer  76";
   return std::make_shared<abstract::AbstractTensor>(BiasAddInferType(primitive, input_args),
                                                     BiasAddInferShape(primitive, input_args));
 }
