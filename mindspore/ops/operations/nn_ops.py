@@ -595,14 +595,17 @@ class Elu(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, alpha=1.0):
+        print("\n========__init__========", "598\n")
         """Initialize Elu"""
         validator.check_value_type("alpha", alpha, [float], self.name)
         validator.check_number("alpha", alpha, 1.0, Rel.EQ, self.name)
 
     def infer_shape(self, input_x):
+        print("\n========infer_shape========", "604\n")
         return input_x
 
     def infer_dtype(self, input_x):
+        print("\n========infer_dtype========", "608\n")
         validator.check_tensor_dtype_valid('input_x', input_x, mstype.float_type, self.name)
         return input_x
 
