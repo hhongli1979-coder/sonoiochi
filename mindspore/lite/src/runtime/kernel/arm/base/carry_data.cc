@@ -22,6 +22,30 @@ using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 
 namespace mindspore::kernel {
+
+bool IsTensorCompatible(lite::Tensor *dst_tensor, lite::Tensor *src_tensor) {
+  return dst_tensor->shape() == src_tensor->shape() && dst_tensor->data_type() == src_tensor->data_type();
+}
+
+bool IsTensorListCompatible(lite::TensorList *dst_tensor, lite::TensorList *src_tensor) {
+//  if (dst_tensor->data_type() != src_tensor->data_type()) {
+//    return false;
+//  }
+  if (dst_tensor->tensors().size() != src_tensor->tensors().size()) {
+    MS_LOG(ERROR) << "src tensor name: " << src_tensor->tensor_name();
+    MS_LOG(ERROR) << "dst tensor name: " << dst_tensor->tensor_name();
+    MS_LOG(ERROR) << "dst tensor size: " << dst_tensor->tensors().size() << " vs " <<
+      "src tensor size: " << src_tensor->tensors().size();
+    return false;
+  }
+//  for (size_t i = 0; i < dst_tensor->tensors().size(); ++i) {
+//    if (dst_tensor->tensors()[i]->shape() != src_tensor->tensors()[i]->shape()) {
+//      return false;
+//    }
+//  }
+  return true;
+}
+
 int CarryDataKernel::MoveData(std::vector<lite::Tensor *>::iterator dst_begin,
                               std::vector<lite::Tensor *>::iterator dst_end,
                               std::vector<lite::Tensor *>::iterator src_begin,
@@ -39,6 +63,11 @@ int CarryDataKernel::MoveData(std::vector<lite::Tensor *>::iterator dst_begin,
     }
     lite::STATUS ret;
     if (src_tensor->data_type() == kObjectTypeTensorType && dst_tensor->data_type() == kObjectTypeTensorType) {
+      auto dst_tensor_list = reinterpret_cast<lite::TensorList *>(dst_tensor);
+      auto src_tensor_list = reinterpret_cast<lite::TensorList *>(src_tensor);
+      if (!IsTensorListCompatible(dst_tensor_list, src_tensor_list)) {
+        MS_LOG(ERROR) << "tensors change.";
+      }
       ret = MoveTensorListData(reinterpret_cast<lite::TensorList *>(dst_tensor),
                                reinterpret_cast<lite::TensorList *>(src_tensor));
     } else {
@@ -99,8 +128,15 @@ int CarryDataKernel::MoveTensorListData(lite::TensorList *dst_tensor, lite::Tens
                   << "output tensor format: " << dst_tensor->format();
     return RET_ERROR;
   }
-  // when tensorlist malloc is done. this need to check element_shape compatibility
-  dst_tensor->set_element_shape(src_tensor->element_shape());
+
+  if (dst_tensor->element_shape() != src_tensor->element_shape()) {
+    MS_LOG(ERROR) << "input tensorlist and output tensorlist element shape is incompatible";
+    MS_LOG(ERROR) << "input tensorlist " << src_tensor->tensor_name()
+                  << " element_shape: " << src_tensor->element_shape() << " vs "
+                  << "output tensorlist " << dst_tensor->tensor_name()
+                  << " element_shape: " << dst_tensor->element_shape();
+    return RET_ERROR;
+  }
 
   auto update_data_type = kTypeUnknown;
   auto dst_tensor_data_type = dst_tensor->tensors_data_type();
@@ -108,6 +144,8 @@ int CarryDataKernel::MoveTensorListData(lite::TensorList *dst_tensor, lite::Tens
   if (dst_tensor_data_type != src_tensor_data_type) {
     if (src_tensor_data_type != kTypeUnknown && dst_tensor_data_type != kTypeUnknown) {
       MS_LOG(ERROR) << "input tensorlist and output tensorlist is incompatible";
+      MS_LOG(ERROR) << "src_tensor_data_type: " << src_tensor_data_type;
+      MS_LOG(ERROR) << "dst_tensor_data_type: " << dst_tensor_data_type;
       return RET_ERROR;
     }
     update_data_type = dst_tensor_data_type != kTypeUnknown ? dst_tensor_data_type : src_tensor_data_type;
@@ -118,7 +156,7 @@ int CarryDataKernel::MoveTensorListData(lite::TensorList *dst_tensor, lite::Tens
   }
   if (src_tensor->root_tensor() == nullptr) {
     dst_tensor->CopyTensorList(*src_tensor, false);
-    src_tensor->set_tensors({});
+//    src_tensor->set_tensors({});
   } else {
     dst_tensor->set_shape(src_tensor->shape());
     auto ret = dst_tensor->set_root_tensor(src_tensor->root_tensor());

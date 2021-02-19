@@ -86,7 +86,7 @@ int LiteKernel::FreeInWorkTensor() const {
 }
 
 int LiteKernel::PreProcess() {
-  if (!InferShapeDone()) {
+  if (!InferShapeDone() || NeedInferShapeEveryTime()) {
     (const_cast<mindspore::lite::PrimitiveC *>(primitive_))->set_infer_flag(true);
     auto ret = (const_cast<mindspore::lite::PrimitiveC *>(primitive_))->InferShape(in_tensors_, out_tensors_);
     if (ret != 0) {

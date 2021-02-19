@@ -184,7 +184,10 @@ int TensorListStackCPUKernel::Run() {
     if (in_ptr->data_type() != kTypeUnknown) {
       int data_size = in_ptr->ElementsNum() * lite::DataTypeSize(dtype_);
       auto in_data = in_ptr->data_c();
-      MS_ASSERT(in_data != nullptr);
+      if (in_data == nullptr) {
+        MS_LOG(ERROR) << "no need to memcpy.";
+        continue;
+      }
       memcpy(out_data, in_data, data_size);
       out_data += data_size;
     } else {

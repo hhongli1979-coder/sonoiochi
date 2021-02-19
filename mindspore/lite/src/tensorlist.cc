@@ -118,7 +118,7 @@ int TensorList::MallocData(const mindspore::lite::Allocator *allocator) {
     allocator_ = const_cast<mindspore::lite::Allocator *>(allocator);
   }
   // malloc data buf of each tensor in tensors_
-  for (int i = 0; i < this->ElementsNum(); ++i) {
+  for (size_t i = 0; i < tensors().size(); ++i) {
     if (tensors_.empty()) {
       return RET_OK;
     }
@@ -151,7 +151,7 @@ int TensorList::FreeTensorListData() {
   if (this->tensors_.empty()) {
     return RET_OK;
   }
-  for (int i = 0; i < this->ElementsNum(); ++i) {
+  for (size_t i = 0; i < tensors().size(); ++i) {
     if (this->tensors_[i] != nullptr) {
       delete this->tensors_[i];
       this->tensors_[i] = nullptr;
