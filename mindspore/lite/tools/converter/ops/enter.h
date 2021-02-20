@@ -20,16 +20,23 @@
 #include <vector>
 #include <set>
 #include <cmath>
-#include "src/ops/primitive_c.h"
+#include "ops/primitive_c.h"
+#include "abstract/abstract_value.h"
+#include "utils/check_convert_utils.h"
+#include "src/tensor.h"
+#include "schema/inner/model_generated.h"
+
+using mindspore::ops::PrimitiveC;
 
 namespace mindspore {
 namespace lite {
-
+constexpr auto kNameEnter = "Enter";
 class Enter : public PrimitiveC {
  public:
-  Enter() { op_type_ = ConverterPrimitiveType_Enter; }
+  Enter() : PrimitiveC(kNameEnter) {}
   ~Enter() = default;
   MS_DECLARE_PARENT(Enter, PrimitiveC);
+  void Init() {}
   explicit Enter(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
   int InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Tensor *> outputs_) override;
 };

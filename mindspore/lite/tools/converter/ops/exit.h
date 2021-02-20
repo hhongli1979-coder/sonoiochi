@@ -20,16 +20,21 @@
 #include <vector>
 #include <set>
 #include <cmath>
-#include "src/ops/primitive_c.h"
+#include "ops/primitive_c.h"
+#include "abstract/abstract_value.h"
+#include "utils/check_convert_utils.h"
+
+using mindspore::ops::PrimitiveC;
 
 namespace mindspore {
 namespace lite {
-
+constexpr auto kNameExit = "Exit";
 class Exit : public PrimitiveC {
  public:
-  Exit() { op_type_ = ConverterPrimitiveType_Exit; }
+  Exit() : PrimitiveC(kNameExit) {}
   ~Exit() = default;
   MS_DECLARE_PARENT(Exit, PrimitiveC);
+  void Init() {}
   explicit Exit(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
   int InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Tensor *> outputs_) override;
 };
