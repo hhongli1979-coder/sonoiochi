@@ -66,6 +66,7 @@ class MS_API MSTensor {
 
   MSTensor Clone() const;
   bool operator==(std::nullptr_t) const;
+  bool operator!=(std::nullptr_t) const;
 
  private:
   friend class ModelImpl;
