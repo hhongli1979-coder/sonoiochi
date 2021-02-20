@@ -16,6 +16,7 @@
 #ifndef ENABLE_SSE
 #include <cmath>
 #include <x86intrin.h>
+#endif
 
 #ifndef ENABLE_AVX
 #include <immintrin.h>
