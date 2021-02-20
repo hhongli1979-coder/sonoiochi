@@ -186,6 +186,7 @@ void SparseApplyLazyAdamCPUKernel::InitKernel(const CNodePtr &kernel_node) {
 template <typename T>
 void SparseApplyLazyAdamCPUKernel::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
                                                 const std::vector<kernel::AddressPtr> &workspace) const {
+  auto t1 = std::chrono::steady_clock::now();
   auto var = reinterpret_cast<float *>(inputs[0]->addr);
   auto m = reinterpret_cast<float *>(inputs[1]->addr);
   auto v = reinterpret_cast<float *>(inputs[2]->addr);
@@ -230,6 +231,9 @@ void SparseApplyLazyAdamCPUKernel::LaunchKernel(const std::vector<kernel::Addres
   input_params.var_first_dim_size_ = var_first_dim_size_;
   input_params.var_outer_dim_size_ = var_outer_dim_size_;
   MultiThreadCompute<T>(ComputeLazyAdam<T>, &input_params, unique_sparse_grad.indices_size_);
+  auto t2 = std::chrono::steady_clock::now();
+  double dr_us = std::chrono::duration<double, std::micro>(t2 - t1).count();
+  MS_LOG(INFO) << "SparseApplyLazyAdamCPUKernel cost time:" << dr_us;
 }
 
 bool SparseApplyLazyAdamCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
