@@ -233,6 +233,9 @@ class MS_API Benchmark {
           }
         }
       }
+      else {
+        errorCount++;
+      }
       std::cout << std::endl;
       if (meanError > 0.0f) {
         meanError /= errorCount;
