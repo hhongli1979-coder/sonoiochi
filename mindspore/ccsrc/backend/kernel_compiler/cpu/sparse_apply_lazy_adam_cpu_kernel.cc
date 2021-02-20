@@ -54,6 +54,7 @@ void ComputeLazyAdam(MultiThreadComputeParams<T> *input_params, size_t start, si
     size_t j = start_index;
 
 #ifndef ENABLE_AVX    
+    constexpr C8NUM = 8;
     size_t c8 = (end_index - start_index) / C8NUM * C8NUM;
     size_t k = var_outer_dim_size * i;
 
