@@ -16,10 +16,10 @@
 
 #include "tools/converter/ops/loop_cond.h"
 #include "src/tensorlist.h"
+#include "ops/op_utils.h"
 
 namespace mindspore {
 namespace lite {
-
 int LoopCond::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outputs_) {
   if (!infer_flag()) {
     return RET_INFER_INVALID;
@@ -52,5 +52,6 @@ int LoopCond::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> ou
   return RET_OK;
 }
 
+REGISTER_PRIMITIVE_C(kNameLoopCond, LoopCond);
 }  // namespace lite
 }  // namespace mindspore

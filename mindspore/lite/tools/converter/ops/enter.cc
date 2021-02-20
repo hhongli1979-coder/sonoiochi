@@ -16,10 +16,10 @@
 
 #include "tools/converter/ops/enter.h"
 #include "src/tensorlist.h"
+#include "ops/op_utils.h"
 
 namespace mindspore {
 namespace lite {
-
 int Enter::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outputs_) {
   if (!infer_flag()) {
     return RET_INFER_INVALID;
@@ -51,6 +51,8 @@ int Enter::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outpu
   }
   return RET_OK;
 }
+
+REGISTER_PRIMITIVE_C(kNameEnter, Enter);
 
 }  // namespace lite
 }  // namespace mindspore

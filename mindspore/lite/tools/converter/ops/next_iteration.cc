@@ -16,10 +16,10 @@
 
 #include "tools/converter/ops/next_iteration.h"
 #include "src/tensorlist.h"
+#include "ops/op_utils.h"
 
 namespace mindspore {
 namespace lite {
-
 int NextIteration::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outputs_) {
   if (!infer_flag()) {
     return RET_INFER_INVALID;
@@ -52,5 +52,6 @@ int NextIteration::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor 
   return RET_OK;
 }
 
+REGISTER_PRIMITIVE_C(kNameNextIteration, NextIteration);
 }  // namespace lite
 }  // namespace mindspore
