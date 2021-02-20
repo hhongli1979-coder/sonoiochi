@@ -231,9 +231,9 @@ class MS_API Benchmark {
             meanError += absoluteError / (fabs(calibTensor->data.at(j)) + FLT_MIN);
             errorCount++;
           }
+        } else {
+          errorCount++;
         }
-      } else {
-        errorCount++;
       }
       std::cout << std::endl;
       if (meanError > 0.0f) {
