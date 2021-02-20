@@ -38,6 +38,7 @@
 #include "frontend/parallel/cache_embedding/cache_embedding.h"
 #include "frontend/parallel/allreduce_fusion/step_allreduce_fusion.h"
 #include "frontend/optimizer/recompute.h"
+#include "frontend/optimizer/reverse.h"
 #include "utils/log_adapter.h"
 #include "utils/context/graph_kernel_flags.h"
 #include "pipeline/jit/pipeline_split.h"
@@ -440,6 +441,12 @@ bool AddRecomputationPass(const ResourcePtr &res) {
   return true;
 }
 
+bool AddReversePass(const ResourcePtr &res) {
+  MS_EXCEPTION_IF_NULL(res);
+  opt::InsertReversedNodes(res->func_graph());
+  return true;
+}
+
 bool AddCacheEmbeddingPass(const ResourcePtr &res) {
 #if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
   if (ps::PSContext::instance()->is_ps_mode()) {
@@ -554,6 +561,7 @@ bool PynativeOptPass(const ResourcePtr &res) {
 std::vector<PassItem> kVmPasses = {{"simplify_data_structures", SimplifyDataStructuresPass},
                                    {"opt_a", OptPassAGroup},
                                    {"clean_after_opta", CleanAfterOptAPass},
+                                   {"add_reverse", AddReversePass},
                                    {"opt_b", OptPassBGroup},
                                    {"cconv", CconvPass},
                                    {"opt_after_cconv", OptPassAfterCconvGroup},
