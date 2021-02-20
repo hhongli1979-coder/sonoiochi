@@ -13,6 +13,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#ifndef ENABLE_SSE
+#include <cmath>
+#include <x86intrin.h>
+
+#ifndef ENABLE_AVX
+#include <immintrin.h>
+#endif
+
 #include "backend/kernel_compiler/cpu/sparse_apply_lazy_adam_cpu_kernel.h"
 #include "backend/kernel_compiler/common_utils.h"
 #include "runtime/device/cpu/cpu_device_address.h"
@@ -43,8 +51,9 @@ void ComputeLazyAdam(MultiThreadComputeParams<T> *input_params, size_t start, si
     }
     size_t start_index = var_outer_dim_size * index;
     size_t end_index = start_index + var_outer_dim_size;
-#ifdef ENABLE_AVX
-    size_t c = start_index;
+    size_t j = start_index;
+
+#ifndef ENABLE_AVX    
     size_t c8 = (end_index - start_index) / C8NUM * C8NUM;
     size_t k = var_outer_dim_size * i;
 
@@ -56,7 +65,7 @@ void ComputeLazyAdam(MultiThreadComputeParams<T> *input_params, size_t start, si
     beta1_r = _mm256_set1_ps(beta1);
     pbeta1_r = _mm256_set1_ps(1 - beta1);
     beta2_r = _mm256_set1_ps(beta2);
-    for(; c < c8; c += C8NUM, k += C8NUM) {
+    for(; j < c8; j += C8NUM, k += C8NUM) {
       __m256 m_r, summed_r, tmp_r1, tmp_r2;
       m_r = _mm256_loadu_ps(m_ptr);
       tmp_r1 = _mm256_mul_ps(beta1_r, m_r);
