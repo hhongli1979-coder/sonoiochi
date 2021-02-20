@@ -1065,6 +1065,7 @@ PrimitiveC *PrimitiveC::Create(mindspore::schema::PrimitiveT *primitive) {
       return new (std::nothrow) UniformReal(primitive);
     case schema::PrimitiveType_Rank:
       return new (std::nothrow) Rank(primitive);
+
 #ifdef SUPPORT_TRAIN
     case schema::PrimitiveType_ActivationGrad:
       return new (std::nothrow) ActivationGrad(primitive);
