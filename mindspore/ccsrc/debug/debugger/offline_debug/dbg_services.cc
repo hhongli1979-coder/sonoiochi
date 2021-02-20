@@ -108,7 +108,7 @@
     tensor_list = debug_services->ReadNeededDumpedTensors(iteration);
 
     debug_services->CheckWatchpoints(&name, &slot, &condition, &watchpoint_id, &parameters, &error_codes, overflow_ops,
-                                      tensor_list, false, true, false, &device_id);
+                                      tensor_list, false, true, true, &device_id);
 
     std::vector<watchpoint_hit_t> hits;
     for (unsigned int i = 0; i < name.size(); i++) {

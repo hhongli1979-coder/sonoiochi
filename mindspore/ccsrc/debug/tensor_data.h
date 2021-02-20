@@ -332,16 +332,16 @@ void ConvertStringToDbgType(std::string &type_name) {
   } else if (type_name == "Int64") {
     this->data_type = DbgDataType::DT_INT64;
     this->data_type_size = 8;
-  } else if (type_name == "Uint8") {
+  } else if (type_name == "UInt8") {
     this->data_type = DbgDataType::DT_UINT8;
     this->data_type_size = 1;
-  } else if (type_name == "Uint16") {
+  } else if (type_name == "UInt16") {
     this->data_type = DbgDataType::DT_UINT16;
     this->data_type_size = 2;
-  } else if (type_name == "Uint32") {
+  } else if (type_name == "UInt32") {
     this->data_type = DbgDataType::DT_UINT32;
     this->data_type_size = 4;
-  } else if (type_name == "Uint64") {
+  } else if (type_name == "UInt64") {
     this->data_type = DbgDataType::DT_UINT64;
     this->data_type_size = 8;
   } else if (type_name == "Float16") {
@@ -353,10 +353,11 @@ void ConvertStringToDbgType(std::string &type_name) {
   } else if (type_name == "Float64") {
     this->data_type = DbgDataType::DT_FLOAT64;
     this->data_type_size = 8;
-  } else {
-    MS_LOG(WARNING) << "Unexpected type name: " << type_name;
+  } else if (type_name == "") {
     this->data_type = DbgDataType::DT_UNDEFINED;
     this->data_type_size = 0;
+  } else {
+    MS_LOG(EXCEPTION) << "Unexpected type name: " << type_name;
   }
 }
 

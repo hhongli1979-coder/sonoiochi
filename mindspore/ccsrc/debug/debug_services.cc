@@ -262,7 +262,7 @@ void DebugServices::ReadDumpedTensor(std::vector<std::string> backend_name, std:
     }
 
     std::string specific_dump_dir = dump_dir + "/device_" + std::to_string(device_id[i]) + "/iteration_" + std::to_string(iteration[i]);
-    std::string prefix_dump_file_name =  dump_style_kernel_name + "_output_" + std::to_string(slot[i]);
+    std::string prefix_dump_file_name =  dump_style_kernel_name + "_output_" + std::to_string(slot[i]) + "_";
 
     // search files in dir for the one that meets the filename prefix and read the file into memory
     DIR *d;
