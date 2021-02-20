@@ -391,6 +391,7 @@ int Benchmark::MarkPerformance() {
   MS_LOG(INFO) << "Running warm up loops...";
   std::cout << "Running warm up loops..." << std::endl;
   for (int i = 0; i < flags_->warm_up_loop_count_; i++) {
+    MS_LOG(ERROR) << "warm " << i << " times";
     auto status = session_->RunGraph();
     if (status != 0) {
       MS_LOG(ERROR) << "Inference error " << status;
@@ -401,11 +402,12 @@ int Benchmark::MarkPerformance() {
 
   MS_LOG(INFO) << "Running benchmark loops...";
   std::cout << "Running benchmark loops..." << std::endl;
-  uint64_t time_min = 1000000;
+  uint64_t time_min = 999999999;
   uint64_t time_max = 0;
   uint64_t time_avg = 0;
 
   for (int i = 0; i < flags_->loop_count_; i++) {
+    MS_LOG(ERROR) << "running " << i << " times";
     session_->BindThread(true);
     auto start = GetTimeUs();
     auto status = (flags_->time_profiling_ || flags_->perf_profiling_)

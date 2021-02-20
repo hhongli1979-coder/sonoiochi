@@ -66,19 +66,13 @@ PrimitiveC *MergeCreator(const schema::Primitive *primitive) { return PrimitiveC
 Registry MergeRegistry(schema::PrimitiveType_Merge, MergeCreator);
 #endif
 
-InferStatus Merge::AbleToInfer(const std::vector<lite::Tensor *> &inputs) {
+bool Merge::AbleToInfer(const std::vector<lite::Tensor *> &inputs) {
   for (auto &input : inputs) {
-    if (input->shape().empty()) {
-      return HasZeroShape;
-    }
-    if (input->root_tensor() != nullptr && input->root_tensor()->data_c() != nullptr) {
-      continue;
-    }
-    if (input->data_c() == nullptr) {
-      return NotAble;
+    if (!input->IsReady()) {
+      return false;
     }
   }
-  return Able;
+  return true;
 }
 
 int Merge::Infer(const std::vector<lite::Tensor *> &inputs, const std::vector<lite::Tensor *> &outputs) {
@@ -105,6 +99,11 @@ int Merge::Infer(const std::vector<lite::Tensor *> &inputs, const std::vector<li
       output_tensorlist->set_element_shape(input_tensorlist->element_shape());
       output_tensorlist->set_max_elements_num(input_tensorlist->max_elements_num());
       output_tensorlist->set_tensors_data_type(input_tensorlist->tensors_data_type());
+      std::vector<std::vector<int>> shapes{};
+      for (auto &tensor : input_tensorlist->tensors()) {
+        shapes.push_back(tensor->shape());
+      }
+      output_tensorlist->MallocTensorListData(input_tensorlist->tensors_data_type(), shapes);
     }
   }
   return RET_OK;
@@ -125,16 +124,12 @@ int Merge::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outpu
   std::vector<Tensor *> right_part_inputs{};
   right_part_inputs.assign(inputs_.begin() + inputs_.size() / 2, inputs_.end());
 
-  if (AbleToInfer(left_part_inputs) == Able) {
+  if (AbleToInfer(left_part_inputs)) {
     return Infer(left_part_inputs, outputs_);
   }
 
-  if (AbleToInfer(right_part_inputs) == Able) {
+  if (AbleToInfer(right_part_inputs)) {
     return Infer(right_part_inputs, outputs_);
-  }
-
-  if (AbleToInfer(left_part_inputs) == HasZeroShape && AbleToInfer(right_part_inputs) == HasZeroShape) {
-    return Infer(left_part_inputs, outputs_);
   }
 
   return RET_INFER_INVALID;

@@ -20,6 +20,7 @@
 #include <vector>
 #include <memory>
 #include <utility>
+#include <set>
 #include "src/ops/primitive_c.h"
 #include "src/common/utils.h"
 #ifdef ENABLE_ARM
@@ -52,6 +53,8 @@ struct KernelKey {
 };
 
 enum SubGraphType { kNotSubGraph = 0, kCpuFP32SubGraph, kCpuFP16SubGraph, kGpuSubGraph, kNpuSubGraph, kApuSubGraph };
+
+static std::set<int> kernelsNeedInferShapeEveryTime{schema::PrimitiveType_Merge, schema::PrimitiveType_Switch};
 
 class LiteKernel {
  public:
@@ -186,6 +189,10 @@ class LiteKernel {
  protected:
   bool InferShapeDone() { return !(primitive_ != nullptr && !primitive_->infer_flag()); }
 
+  bool NeedInferShapeEveryTime() {
+    return kernelsNeedInferShapeEveryTime.find(this->primitive_->Type()) != kernelsNeedInferShapeEveryTime.end();
+  }
+
   KernelKey desc_{};
   std::string name_;
   OpParameter *op_parameter_ = nullptr;
@@ -197,7 +204,7 @@ class LiteKernel {
   std::vector<LiteKernel *> in_kernels_;
   std::vector<LiteKernel *> out_kernels_;
   bool train_mode_ = false;
-  bool trainable_ = false;  // paramaters of this Kernel are trained in Train Session
+  bool trainable_ = false;  // parameters of this Kernel are trained in Train Session
   bool is_model_output_ = false;
   SubGraphType subgraph_type_ = kNotSubGraph;
 #ifdef SUPPORT_TRAIN
