@@ -158,14 +158,14 @@ ParameterUsersInfo FindParameterUsers(const AnfNodePtr &node, bool (*IsCareNode)
 
 bool IsUsedParameter(const FuncGraphPtr &graph, const AnfNodePtr &parameter);
 
-void ApplyParallelOptOnParam(TensorLayout *tensor_layout, const OperatorInfoPtr &distribute_operator,
-                             const CNodePtr &cnode, const AnfNodePtr &parameter, size_t index);
-
 void SetLastNodeStrategy(const StrategyPtr strategyPtr);
 
 bool CreateGroupsByCkptFile(const std::string &file);
 
 void FindLastNodesUniqueId(const std::vector<AnfNodePtr> &all_nodes, std::vector<std::string> *unique_ids);
+
+std::string GetOptShardGroup(const AnfNodePtr &parameter, TensorLayout &tensor_layout,
+                             const OperatorInfoPtr &distribute_operator);
 }  // namespace parallel
 }  // namespace mindspore
 
