@@ -23,22 +23,31 @@
 #include "base/core_ops.h"
 #include "utils/ms_context.h"
 #include "backend/optimizer/common/fusion_id_allocator.h"
+#include "backend//optimizer/common/helper.h"
 
 namespace mindspore {
 namespace opt {
-void MatmulEltwiseFusionPass::MatchMatmulEltwise(const CNodePtr &cnode, const AnfNodePtr &relu_input,
+void MatmulEltwiseFusionPass::MatchMatmulEltwise(const CNodePtr &cnode, const AnfNodePtr &eltwise_input,
                                                  const session::KernelGraph &kernel_graph,
                                                  FusedNodeRecord *candidate_fusion) {
   MS_EXCEPTION_IF_NULL(cnode);
   MS_EXCEPTION_IF_NULL(candidate_fusion);
   auto manager = kernel_graph.manager();
   MS_EXCEPTION_IF_NULL(manager);
-  if (fusion_id_allocator->HasFusionIdAttr(relu_input)) {
+  if (fusion_id_allocator->HasFusionIdAttr(eltwise_input)) {
     return;
   }
-  std::vector<int64_t> output_used_num{SizeToLong(manager->node_users()[relu_input].size())};
-  AnfAlgo::SetNodeAttr(kAttrOutputUsedNum, MakeValue(output_used_num), relu_input);
-  std::unordered_set<AnfNodePtr> record{cnode, relu_input};
+  // Avoid circle after fusion
+  if (cnode->size() > 2) {
+    for (size_t index = 2; index < cnode->size(); ++index) {
+      if (IsDepend(kernel_graph, cnode->input(index), {eltwise_input})) {
+        return;
+      }
+    }
+  }
+  std::vector<int64_t> output_used_num{SizeToLong(manager->node_users()[eltwise_input].size())};
+  AnfAlgo::SetNodeAttr(kAttrOutputUsedNum, MakeValue(output_used_num), eltwise_input);
+  std::unordered_set<AnfNodePtr> record{cnode, eltwise_input};
   candidate_fusion->push_back(record);
   SetRecordFusionId(record);
 }
