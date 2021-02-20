@@ -43,7 +43,69 @@ void ComputeLazyAdam(MultiThreadComputeParams<T> *input_params, size_t start, si
     }
     size_t start_index = var_outer_dim_size * index;
     size_t end_index = start_index + var_outer_dim_size;
-    for (size_t j = start_index, k = var_outer_dim_size * i; j < end_index; ++j, ++k) {
+#ifdef ENABLE_AVX
+    size_t c = start_index;
+    size_t c8 = (end_index - start_index) / C8NUM * C8NUM;
+    size_t k = var_outer_dim_size * i;
+
+    const float *value_ptr = unique_sparse_grad.value_ + k;
+    float *m_ptr = m + start_index;
+    float *v_ptr = v + start_index;
+    float *var_ptr = var + start_index;
+    __m256 beta1_r, pbeta1_r, beta2_r;
+    beta1_r = _mm256_set1_ps(beta1);
+    pbeta1_r = _mm256_set1_ps(1 - beta1);
+    beta2_r = _mm256_set1_ps(beta2);
+    for(; c < c8; c += C8NUM, k += C8NUM) {
+      __m256 m_r, summed_r, tmp_r1, tmp_r2;
+      m_r = _mm256_loadu_ps(m_ptr);
+      tmp_r1 = _mm256_mul_ps(beta1_r, m_r);
+      summed_r = _mm256_loadu_ps(value_ptr);  
+      tmp_r2 = _mm256_mul_ps(pbeta1_r, summed_r);
+      m_r = _mm256_add_ps(tmp_r1, tmp_r2);
+      _mm256_storeu_ps(m_ptr, m_r);
+
+      __m256 v_r = _mm256_loadu_ps(v_ptr);
+      tmp_r1 = _mm256_mul_ps(summed_r, summed_r);
+      tmp_r2 = _mm256_set1_ps(1-beta2);
+      __m256 tmp_r3 = _mm256_mul_ps(tmp_r1, tmp_r2);
+      tmp_r1 = _mm256_mul_ps(beta2_r, v_r);
+      v_r = _mm256_add_ps(tmp_r1, tmp_r3);
+      _mm256_storeu_ps(v_ptr, v_r);
+
+      if(use_nesterov) {
+        tmp_r1 = _mm256_mul_ps(pbeta1_r, summed_r);
+        tmp_r2 = _mm256_mul_ps(m_r, beta1_r);
+        tmp_r3 = _mm256_add_ps(tmp_r1, tmp_r2);
+        tmp_r1 = _mm256_sqrt_ps(v_r);
+        tmp_r2 = _mm256_set1_ps(epsilon);
+        v_r = _mm256_add_ps(tmp_r1, tmp_r2);
+        tmp_r1 = _mm256_div_ps(tmp_r3, v_r);
+        tmp_r2 = _mm256_set1_ps(lr);
+        tmp_r3 = _mm256_mul_ps(tmp_r1, tmp_r2);
+
+        tmp_r1 = _mm256_loadu_ps(var_ptr);
+        tmp_r2 = _mm256_sub_ps(tmp_r1, tmp_r2);
+        _mm256_storeu_ps(var_ptr, tmp_r2);
+      } else {
+        tmp_r1 = _mm256_sqrt_ps(v_r);
+        tmp_r2 = _mm256_set1_ps(epsilon);
+        v_r = _mm256_add_ps(tmp_r1, tmp_r2);
+        tmp_r3 = _mm256_div_ps(m_r, v_r);
+        tmp_r1 = _mm256_set1_ps(lr);
+        tmp_r2 = _mm256_mul_ps(tmp_r1, tmp_r3);
+        tmp_r1 = _mm256_loadu_ps(var_ptr);
+        tmp_r3 = _mm256_sub_ps(tmp_r1, tmp_r2);
+        _mm256_storeu_ps(var_ptr, tmp_r3)
+      }
+      value_ptr += C8NUM;
+      v_ptr += C8NUM;
+      m_ptr += C8NUM;
+      var_ptr += C8NUM;
+    }
+#endif
+
+    for (/*size_t j = start_index, k = var_outer_dim_size * i*/; j < end_index; ++j, ++k) {
       auto summed_grad = unique_sparse_grad.value_[k];
       m[j] = beta1 * m[j] + (1 - beta1) * summed_grad;
       v[j] = beta2 * v[j] + (1 - beta2) * summed_grad * summed_grad;
