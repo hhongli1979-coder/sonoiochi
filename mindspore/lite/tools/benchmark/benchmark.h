@@ -232,8 +232,7 @@ class MS_API Benchmark {
             errorCount++;
           }
         }
-      }
-      else {
+      } else {
         errorCount++;
       }
       std::cout << std::endl;
