@@ -218,8 +218,7 @@ kernel::LiteKernel *CreateDelegateConvFp16(const std::vector<lite::Tensor *> &in
 
 kernel::LiteKernel *CpuGroupConvFp16KernelCreator(const std::vector<lite::Tensor *> &inputs,
                                                   const std::vector<lite::Tensor *> &outputs, OpParameter *op_parameter,
-                                                  const InnerContext *ctx,
-                                                  const mindspore::lite::PrimitiveC *primitive) {
+                                                  const InnerContext *ctx) {
   bool infer_flag = (primitive != nullptr && primitive->infer_flag());
   auto conv_param = reinterpret_cast<ConvParameter *>(op_parameter);
   // update new shape info for each sub kernel
@@ -299,25 +298,24 @@ kernel::LiteKernel *CpuGroupConvFp16KernelCreator(const std::vector<lite::Tensor
       new_outputs.emplace_back(out_tensor);
     }
     group_convs.emplace_back(CreateDelegateConvFp16(
-      new_inputs, new_outputs, reinterpret_cast<OpParameter *>(new_conv_parameter), ctx, primitive));
+      new_inputs, new_outputs, reinterpret_cast<OpParameter *>(new_conv_parameter), ctx));
   }
   return new (std::nothrow)
-    GroupConvolutionFP16CPUKernel(op_parameter, inputs, outputs, ctx, primitive, group_convs, conv_param->group_);
+    GroupConvolutionFP16CPUKernel(op_parameter, inputs, outputs, ctx, group_convs, conv_param->group_);
 }
 
 kernel::LiteKernel *CpuConvFp16KernelCreator(const std::vector<lite::Tensor *> &inputs,
                                              const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
-                                             const InnerContext *ctx, const kernel::KernelKey &desc,
-                                             const mindspore::lite::PrimitiveC *primitive) {
+                                             const InnerContext *ctx, const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_Conv2D);
 
   auto conv_param = reinterpret_cast<ConvParameter *>(opParameter);
   kernel::LiteKernel *kernel = nullptr;
   if (conv_param->group_ == 1) {
-    kernel = CreateDelegateConvFp16(inputs, outputs, opParameter, ctx, primitive);
+    kernel = CreateDelegateConvFp16(inputs, outputs, opParameter, ctx);
   } else {
-    kernel = CpuGroupConvFp16KernelCreator(inputs, outputs, opParameter, ctx, primitive);
+    kernel = CpuGroupConvFp16KernelCreator(inputs, outputs, opParameter, ctx);
   }
 
   if (kernel == nullptr) {
