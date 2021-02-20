@@ -252,7 +252,7 @@ int OpenCLSubGraph::UpdateTensorDataTypePass() {
       MS_ASSERT(iv);
       auto cur_outs = iv->out_tensors();
       // if softmax is last kernel, output fp32 tensor
-      if (iv->Type() == schema::PrimitiveType_SoftMax) {
+      if (iv->Type() == schema::PrimitiveType_Softmax) {
         bool last_kernel = true;
         for (auto k : iv->out_kernels()) {
           if (k->Type() != schema::PrimitiveType_ToFormat) {

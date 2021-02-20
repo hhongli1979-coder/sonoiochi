@@ -1007,11 +1007,6 @@ table OneHot {
 
 table Lstm{
     bidirection: bool = false;
-    smooth: float = 0.0;
-}
-
-table Gru{
-    bidirection: bool = false;
 }
 
 table PriorBox {
@@ -1156,9 +1151,6 @@ table While {
     bodySubgraphIndex : int;
 }
 
-table If {
-}
-
 table UnsortedSegmentSum {
     numSegments : int;
 }
@@ -1238,11 +1230,4 @@ table Reciprocal {
 }
 
 table Merge {
-}
-
-table GeLU {
-    approximate : bool = false;
-}
-
-table NonZero {
 }
