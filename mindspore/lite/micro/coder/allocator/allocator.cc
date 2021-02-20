@@ -21,6 +21,37 @@
 #include "coder/opcoders/op_coder.h"
 
 namespace mindspore::lite::micro {
+void MemoryAllocator::Free() {
+  for (auto &item : packed_weights_addr_) {
+    Tensor *tensor = item.first;
+    delete tensor;
+    tensor = nullptr;
+  }
+  packed_weights_addr_.clear();
+  for (auto &item : allocated_) {
+    free(item);
+    item = nullptr;
+  }
+  allocated_.clear();
+}
+
+void *MemoryAllocator::Malloc(TypeId type_id, size_t size, MallocType type) {
+  if (size == 0 && size >= UINT_MAX) {
+    return nullptr;
+  }
+  if (type != kWorkspace) {
+    return MallocWeightTensor(type_id, size, type);
+  }
+  void *buffer = malloc(size);
+  if (buffer == nullptr) {
+    MS_LOG(ERROR) << "malloc memory failed";
+    return nullptr;
+  }
+  node_workspaces_.push_back({buffer, size});
+  allocated_.push_back(buffer);
+  return buffer;
+}
+
 void *MemoryAllocator::MallocWeightTensor(TypeId type_id, size_t size, MallocType type) {
   static const std::map<TypeId, size_t> size_map = {{kNumberTypeFloat32, sizeof(float)},
                                                     {kNumberTypeInt32, sizeof(int)},
@@ -34,8 +65,8 @@ void *MemoryAllocator::MallocWeightTensor(TypeId type_id, size_t size, MallocTyp
   auto cate = type == kOfflinePackWeight ? Tensor::Category::CONST_TENSOR : Tensor::Category::VAR;
   Tensor *weight = new (std::nothrow) lite::Tensor(type_id, shape, schema::Format_NHWC, cate);
   MS_CHECK_PTR_RET_NULL(weight);
-  std::string runtime_addr = net_weight_addr_ + std::to_string(weight_index_++);
-  malloc_weights_addr_.insert(std::make_pair(weight, runtime_addr));
+  std::string runtime_addr = weight_name_ + std::to_string(weight_index_++);
+  packed_weights_addr_.insert(std::make_pair(weight, runtime_addr));
   if (type == kOfflinePackWeight) {
     saved_weights_addr_.insert(std::make_pair(runtime_addr, weight));
   }
@@ -43,97 +74,66 @@ void *MemoryAllocator::MallocWeightTensor(TypeId type_id, size_t size, MallocTyp
   return weight->data_c();
 }
 
-void MemoryAllocator::RecordRuntimeAddrs(const std::string &net_input_addr, const std::string &net_buffer_addr,
-                                         const std::string &net_weight_addr) {
-  net_input_addr_ = net_input_addr;
-  net_buffer_addr_ = net_buffer_addr;
-  net_weight_addr_ = net_weight_addr;
+void MemoryAllocator::SetRuntimeAddrs(const std::string &input_name, const std::string &buffer_name,
+                                      const std::string &weight_name) {
+  input_name_ = input_name;
+  buffer_name_ = buffer_name;
+  weight_name_ = weight_name;
 }
 
-void MemoryAllocator::Free() {
-  for (auto iter = malloc_weights_addr_.begin(); iter != malloc_weights_addr_.end();) {
-    Tensor *tensor = iter->first;
-    if (origin_weights_addr_.find(tensor) == origin_weights_addr_.end()) {
-      delete tensor;
-      malloc_weights_addr_.erase(iter++);
-    } else {
-      iter++;
-    }
-  }
-  malloc_weights_addr_.clear();
-  for (auto &item : allocated_) {
-    free(item);
-    item = nullptr;
-  }
-  allocated_.clear();
+void MemoryAllocator::EnableNext() {
+  nodes_workspaces_.push_back(node_workspaces_);
+  node_workspaces_.clear();
 }
 
-std::map<Tensor *, std::string> MemoryAllocator::tensors_map() const {
-  std::map<Tensor *, std::string> res;
-  res.insert(tensors_addr_.begin(), tensors_addr_.end());
-  res.insert(malloc_weights_addr_.begin(), malloc_weights_addr_.end());
-  return res;
-}
-
-void MemoryAllocator::AssignWorkspaces(void *addr, size_t size) {
-  if (is_next_) {
-    is_next_ = false;
-    offset_ = 0;
-  }
-  workspaces_addr_.insert(std::make_pair(addr, net_buffer_addr_ + "+" + std::to_string(tensors_size_ + offset_)));
-  offset_ += size;
-  if (workspace_size_ < offset_) {
-    workspace_size_ = offset_;
-  }
-}
-
-void MemoryAllocator::RecordTensorsAddr(const std::map<Tensor *, size_t> &offsets) {
-  for (auto &item : offsets) {
-    auto tensor = item.first;
-    auto offset = item.second;
-    tensors_addr_.insert(std::make_pair(tensor, net_buffer_addr_ + "+" + std::to_string(offset)));
-  }
-}
-
-void MemoryAllocator::AssignGraphInputs(const std::vector<Tensor *> &inputs) {
-  size_t num = inputs.size();
-  for (size_t i = 0; i < num; ++i) {
-    inputs_addr_.insert(std::make_pair(inputs.at(i), net_input_addr_ + std::to_string(i)));
-  }
-}
-
-void MemoryAllocator::RecordOriginWeightsAddr(const std::vector<std::unique_ptr<OperatorCoder>> &nodes) {
+void MemoryAllocator::AssignOriginWeights(const std::vector<std::unique_ptr<OperatorCoder>> &nodes) {
   for (const auto &node : nodes) {
-    std::vector<Tensor *> inputs = node->input_tensors();
-    for (const auto &tensor : inputs) {
-      if (tensor->category() == Tensor::Category::CONST_TENSOR) {
-        std::string runtime_addr = net_weight_addr_ + std::to_string(weight_index_);
-        origin_weights_addr_.insert(std::make_pair(tensor, runtime_addr));
-        weight_index_++;
+    std::vector<Tensor *> node_inputs = node->input_tensors();
+    std::for_each(node_inputs.begin(), node_inputs.end(), [&](Tensor *tensor) {
+      if (tensor->category() != Tensor::Category::CONST_TENSOR) {
+        return;
       }
-    }
+      std::string runtime_addr = weight_name_ + std::to_string(weight_index_);
+      origin_weights_addr_.insert(std::make_pair(tensor, runtime_addr));
+      weight_index_++;
+    });
   }
 }
 
 int MemoryAllocator::AssignTensors(const std::vector<std::unique_ptr<OperatorCoder>> &nodes) {
-  // intend to support multi memory assign algorithm
+  if (nodes.size() != nodes_workspaces_.size()) {
+    MS_LOG(ERROR) << "node info is mismatch, node: " << nodes.size() << "workspaces: " << nodes_workspaces_.size();
+    return RET_ERROR;
+  }
+  std::vector<std::unique_ptr<NodeInfo>> nodes_info;
+  for (size_t i = 0; i < nodes.size(); ++i) {
+    auto &node = nodes[i];
+    auto workspaces = nodes_workspaces_[i];
+    auto node_info = std::make_unique<NodeInfo>(node->ID(), node->input_tensors(), node->output_tensors(), workspaces);
+    nodes_info.push_back(std::move(node_info));
+  }
   auto manager = std::make_unique<MemoryManager>();
-  int ret = manager->AssignMemory(nodes);
+  int ret = manager->AssignMemory(nodes_info);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "assign memory failed";
     return RET_ERROR;
   }
-  std::map<Tensor *, size_t> offsets = manager->variables_offset();
-  RecordTensorsAddr(offsets);
-
-  tensors_size_ = manager->GetAllocatedSize();
+  total_buffer_size_ = manager->GetAllocatedSize();
+  std::map<void *, size_t> offsets = manager->variables_offset();
+  std::for_each(offsets.begin(), offsets.end(), [&](const std::pair<void *, size_t> &p) {
+    variable_offset_.insert(std::make_pair(p.first, buffer_name_ + std::to_string(p.second)));
+  });
   return RET_OK;
 }
 
 int MemoryAllocator::Assign(const std::vector<Tensor *> &inputs,
                             const std::vector<std::unique_ptr<OperatorCoder>> &nodes) {
-  AssignGraphInputs(inputs);
-  RecordOriginWeightsAddr(nodes);
+  // assign graph inputs
+  size_t num = inputs.size();
+  for (size_t i = 0; i < num; ++i) {
+    inputs_addr_.insert(std::make_pair(inputs.at(i), input_name_ + std::to_string(i)));
+  }
+  AssignOriginWeights(nodes);
   return AssignTensors(nodes);
 }
 }  // namespace mindspore::lite::micro

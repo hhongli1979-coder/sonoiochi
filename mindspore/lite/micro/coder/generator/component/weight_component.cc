@@ -62,11 +62,12 @@ void CodeModelParamsData(std::ofstream &ofs, const std::map<std::string, Tensor 
 }
 
 void CodeModelParamsForNet(std::ofstream &hofs, std::ofstream &cofs, const std::unique_ptr<CoderContext> &ctx) {
-  // reverse key and value of tensors_map
+  // reverse key and value of packed weights
   std::map<std::string, Tensor *> address_map;
-  for (const auto &item : ctx->tensors_map()) {
-    address_map.insert(std::make_pair(item.second, item.first));
-  }
+  std::for_each(ctx->packed_weights().begin(), ctx->packed_weights().end(),
+                [&address_map](const std::pair<Tensor *, std::string> &item) {
+                  address_map.insert(std::make_pair(item.second, item.first));
+                });
   for (auto &item : address_map) {
     std::string name = item.first;
     Tensor *tensor = item.second;
@@ -106,8 +107,7 @@ void CodeWeightInitFunc(std::ofstream &ofs, const std::string &module_name, cons
     if (tensor->category() != Tensor::Category::CONST_TENSOR) {
       continue;
     }
-    auto iter = ctx->tensors_map().find(tensor);
-    if (iter != ctx->tensors_map().end()) {
+    if (ctx->packed_weights().count(tensor)) {
       origins += "    {" + name + ", " + std::to_string(tensor->Size()) + ", " + std::to_string(offset) + "},\n";
       params_num++;
     } else {

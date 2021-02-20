@@ -16,66 +16,64 @@
 
 #include "coder/allocator/memory_manager.h"
 #include <vector>
-#include "coder/opcoders/op_coder.h"
+#include "coder/log.h"
 
 namespace mindspore::lite::micro {
 
 static constexpr size_t kDefaultMemAlignSize = 8;
-
-static size_t AlignMemorySize(size_t size) {
+size_t AlignMemorySize(size_t size) {
   return ((size + kDefaultMemAlignSize - 1) / kDefaultMemAlignSize) * kDefaultMemAlignSize;
 }
 
-int MemoryManager::AssignMemory(const std::vector<std::unique_ptr<OperatorCoder>> &nodes) {
+int MemoryManager::AssignMemory(const std::vector<std::unique_ptr<NodeInfo>> &nodes) {
   for (const auto &node : nodes) {
-    AssignOutputs(node);
-    StoreMembufListInfo(node);
+    for (const auto &tensor : node->outputs()) {
+      MS_CHECK_PTR(tensor);
+      Assign(tensor, tensor->Size());
+    }
+    for (const auto &workspace : node->workspaces()) {
+      Assign(workspace.addr_, workspace.size_);
+    }
     ReleaseInputs(node);
   }
   return RET_OK;
 }
 
-void MemoryManager::StoreMembufListInfo(const std::unique_ptr<OperatorCoder> &node) {
-  std::vector<MembufPtr> temp;
-  for (const auto &membuf : membuf_list_) {
-    auto buf = std::make_shared<Membuf>(membuf->key_, membuf->status_, membuf->size_, membuf->offset_);
-    temp.emplace_back(buf);
-  }
-  auto info = std::make_pair(node->node_index(), temp);
-  all_membuf_list_info_.emplace_back(info);
-}
-
 size_t MemoryManager::GetAllocatedSize() const {
-  if (membuf_list_.empty()) {
-    return 0;
-  }
-  return membuf_list_.back()->offset_ + membuf_list_.back()->size_;
+  return membuf_list_.empty() ? 0 : membuf_list_.back()->offset_ + membuf_list_.back()->size_;
 }
 
-void MemoryManager::AssignOutputs(const std::unique_ptr<OperatorCoder> &node) {
-  for (const auto &output : node->output_tensors()) {
-    if (output == nullptr) {
-      MS_LOG(ERROR) << "output tensor is nullptr";
-      return;
+void MemoryManager::Assign(void *key, size_t size) {
+  size = AlignMemorySize(size);
+  std::map<size_t, size_t> size_map;
+  for (size_t i = 0; i < membuf_list_.size(); ++i) {
+    auto membuf = membuf_list_[i];
+    auto index = i;
+    if (membuf->status_ == kUnused && membuf->size_ >= size) {
+      (void)size_map.insert(std::make_pair(membuf->size_, index));
     }
-    size_t size = AlignMemorySize(output->Size());
-    std::map<size_t, size_t> size_map = GetReusableMembufMap(size);
-    if (size_map.empty()) {
-      AssignNewMembuf(output, size);
-    } else {
-      size_t membuf_index = size_map.begin()->second;
-      ReuseExistedMembuf(membuf_index, output, size);
-    }
+  }
+  if (size_map.empty()) {
+    AssignNewMembuf(key, size);
+  } else {
+    size_t membuf_index = size_map.begin()->second;
+    ReuseExistedMembuf(membuf_index, key, size);
   }
 }
 
-void MemoryManager::ReleaseInputs(const std::unique_ptr<OperatorCoder> &node) {
+void MemoryManager::ReleaseInputs(const std::unique_ptr<NodeInfo> &node) {
   // release node input and workspace
-  for (const auto &input : node->input_tensors()) {
-    if (input == nullptr) {
-      MS_LOG(ERROR) << "input tensor is nullptr";
+  auto find_and_free = [&](const void *key) {
+    auto item = std::find_if(membuf_list_.begin(), membuf_list_.end(),
+                             [key](const MembufPtr &membuf) { return membuf->key_ == key; });
+    if (item == membuf_list_.end()) {
       return;
     }
+    auto membuf = *item;
+    membuf->status_ = kUnused;
+  };
+  for (const auto &input : node->inputs()) {
+    MS_CHECK_PTR_IF_NULL(input);
     if (input->category() != Tensor::VAR && input->data_c() != nullptr) {
       continue;
     }
@@ -83,18 +81,15 @@ void MemoryManager::ReleaseInputs(const std::unique_ptr<OperatorCoder> &node) {
     if (input->ref_count() > 0) {
       continue;
     }
-    auto item = std::find_if(membuf_list_.begin(), membuf_list_.end(),
-                             [input](const MembufPtr &membuf) { return membuf->key_ == input; });
-    if (item == membuf_list_.end()) {
-      continue;
-    }
-    auto membuf = *item;
-    membuf->status_ = kUnused;
+    find_and_free(input);
+  }
+  for (const auto &workspace : node->workspaces()) {
+    find_and_free(workspace.addr_);
   }
   MergeMembuf();
 }
 
-void MemoryManager::AssignNewMembuf(Tensor *key, size_t size) {
+void MemoryManager::AssignNewMembuf(void *key, size_t size) {
   MS_LOG(DEBUG) << "assign new membuf: " << size;
   size_t offset = GetAllocatedSize();
   auto membuf = std::make_shared<Membuf>(key, kReused, size, offset);
@@ -102,18 +97,14 @@ void MemoryManager::AssignNewMembuf(Tensor *key, size_t size) {
   variables_offset_.insert(std::make_pair(key, offset));
 }
 
-void MemoryManager::ReuseExistedMembuf(size_t index, Tensor *key, size_t size) {
+void MemoryManager::ReuseExistedMembuf(size_t index, void *key, size_t size) {
   MembufPtr membuf = membuf_list_[index];
-  UpdataMembufInfo(membuf, key);
-  if (membuf->size_ > size) {
-    SplitMembuf(index, size);
-  }
-}
-
-void MemoryManager::UpdataMembufInfo(const MembufPtr &membuf, Tensor *key) {
   membuf->status_ = kReused;
   membuf->key_ = key;
   variables_offset_.insert(std::make_pair(key, membuf->offset_));
+  if (membuf->size_ > size) {
+    SplitMembuf(index, size);
+  }
 }
 
 void MemoryManager::SplitMembuf(size_t index, size_t size) {
@@ -123,7 +114,7 @@ void MemoryManager::SplitMembuf(size_t index, size_t size) {
   auto membuf = membuf_list_[index];
   size_t bias = membuf->size_ - size;
   if (bias < 32) {
-    return;  // Res is too smallTensor
+    return;
   }
   membuf->size_ = size;
   auto new_membuf = std::make_shared<Membuf>(kUnused, bias, membuf->offset_ + membuf->size_);
@@ -131,37 +122,16 @@ void MemoryManager::SplitMembuf(size_t index, size_t size) {
 }
 
 void MemoryManager::MergeMembuf() {
-  if (membuf_list_.empty()) {
-    return;
-  }
+  if (membuf_list_.empty()) return;
+  size_t index = 0;
   std::vector<MembufPtr> temp;
-  bool is_continue = false;
-  for (const auto &membuf : membuf_list_) {
-    if (membuf->status_ == kReused) {
-      temp.emplace_back(membuf);
-      is_continue = false;
-    } else {
-      if (!is_continue) {
-        temp.emplace_back(membuf);
-        is_continue = true;
-      } else {
-        auto back = temp.back();
-        back->size_ += membuf->size_;
-      }
+  while (index < membuf_list_.size()) {
+    MembufPtr membuf = membuf_list_[index];
+    temp.emplace_back(membuf);
+    while (++index < membuf_list_.size() && membuf_list_[index]->status_ == kUnused) {
+      membuf->size_ += membuf_list_[index]->size_;
     }
   }
   membuf_list_ = temp;
-}
-
-std::map<size_t, size_t> MemoryManager::GetReusableMembufMap(size_t size) {
-  std::map<size_t, size_t> size_map;
-  for (size_t i = 0; i < membuf_list_.size(); ++i) {
-    auto membuf = membuf_list_[i];
-    auto index = i;
-    if (membuf->status_ == kUnused && membuf->size_ >= size) {
-      (void)size_map.insert(std::make_pair(membuf->size_, index));
-    }
-  }
-  return size_map;
 }
 }  // namespace mindspore::lite::micro
