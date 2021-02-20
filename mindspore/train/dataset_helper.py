@@ -62,6 +62,8 @@ def connect_network_with_dataset(network, dataset_helper):
 
     Examples:
         >>> # call create_dataset function to create a regular dataset, refer to mindspore.dataset
+        >>> import mindspore
+        >>> from mindspore import connect_network_with_dataset
         >>> train_dataset = create_custom_dataset()
         >>> dataset_helper = mindspore.DatasetHelper(train_dataset, dataset_sink_mode=True)
         >>> net = Net()
@@ -153,6 +155,7 @@ class DatasetHelper:
         epoch_num (int): Control the number of epoch data to send. Default: 1.
 
     Examples:
+        >>> from mindspore import nn, DatasetHelper
         >>> network = Net()
         >>> net_loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction="mean")
         >>> network = nn.WithLossCell(network, net_loss)

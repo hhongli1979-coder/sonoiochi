@@ -82,7 +82,7 @@ class Parameter(Tensor_):
             mode. It works only when enable parallel optimizer in `mindspore.context.set_auto_parallel_context()`.
             Default: True.
 
-    Example:
+    Examples:
         >>> from mindspore import Parameter, Tensor
         >>> from mindspore.common import initializer as init
         >>> from mindspore.ops import operations as P

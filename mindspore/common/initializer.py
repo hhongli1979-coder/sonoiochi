@@ -97,7 +97,7 @@ class Zero(Initializer):
     Initialize the array to zero.
 
     Args:
-        arr (Array): The array to be assigned.
+        arr (numpy.ndarray): The array to be assigned.
 
     Returns:
         Array, an array after being assigned.
@@ -112,7 +112,7 @@ class One(Initializer):
     Initialize the array to one.
 
     Args:
-        arr (Array): The array to be assigned.
+        arr (numpy.ndarray): The array to be assigned.
 
     Returns:
         Array, assigned array.
@@ -229,13 +229,14 @@ class XavierUniform(Initializer):
     Initialize the array with xavier uniform algorithm, and from a uniform distribution collect samples within
     U[-boundary, boundary] The boundary is defined as :
 
-                    where :math:`boundary = gain * \sqrt{\frac{6}{n_{in} + n_{out}}}`.
+    .. math::
+        boundary = gain * \sqrt{\frac{6}{n_{in} + n_{out}}}
 
     where :math:`n_{in}` is the number of input units in the weight tensor.
     where :math:`n_{out}` is the number of output units in the weight tensor.
 
     Args:
-        gain (Array): The array to be assigned. Default: 1.
+        gain (numpy.ndarray): The array to be assigned. Default: 1.
 
     Returns:
         Array, assigned array.
@@ -259,12 +260,14 @@ class HeUniform(Initializer):
     Initialize the array with He kaiming uniform algorithm, and from a uniform distribution collect samples within
     U[-boundary, boundary] The boundary is defined as :
 
-                    where :math:`boundary = \sqrt{\frac{6}{(1 + a^2) \times \text{fan_in}}}`.
+    .. math::
+        boundary = \sqrt{\frac{6}{(1 + a^2) \times \text{fan_in}}}
 
     Args:
-        negative_slope (int, float, bool): Default: 0, used when nonlinearity is 'leaky_relu'.
-        mode (str): Default: fan_in.
-        nonlinearity (str): Default: leaky_relu.
+        negative_slope (int, float, bool): A factor to control the angle of the negative slope, which is used when
+        nonlinearity is 'leaky_relu'. Default: 0.
+        mode (str): Either fan_in or fan_out. Default: fan_in.
+        nonlinearity (str): The non-linear function. Default: leaky_relu.
 
     Returns:
         Array, assigned array.
@@ -292,9 +295,10 @@ class HeNormal(Initializer):
     N(0, sigma).
 
     Args:
-        negative_slope (int, float, bool): Default: 0, used when nonlinearity is 'leaky_relu'.
-        mode (str): Default: fan_in.
-        nonlinearity (str): Default: leaky_relu.
+        negative_slope (int, float, bool): A factor to control the angle of the negative slope, which is used when
+        nonlinearity is 'leaky_relu'. Default: 0.
+        mode (str): Either fan_in or fan_out. Default: fan_in.
+        nonlinearity (str): The non-linear function. Default: leaky_relu.
 
     Returns:
         Array, assigned array.
