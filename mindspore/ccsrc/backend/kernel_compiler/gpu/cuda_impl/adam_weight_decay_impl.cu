@@ -36,6 +36,23 @@ __global__ void AdamWeightDecayKernel(const int element_num_, const bool need_de
 }
 
 template <typename T>
+__global__ void AdamPynativeKernel(const int element_num_, const float *beta1, const float *one_sub_beta1,
+                                   const float *beta2, const float *one_sub_beta2, const float *epsilon,
+                                   const float *lr, T *m, T *v, T *param, const float *weight_decay) {
+  for (int i = blockIdx.x * blockDim.x + threadIdx.x; i < element_num_; i += blockDim.x * gridDim.x) {
+    float next_m = beta1[0] * m[i] + one_sub_beta1[i];
+    float next_v = beta2[0] * v[i] + one_sub_beta2[i];
+    float update = next_m / (sqrt(next_v) + epsilon[0]);
+    if (weight_decay != nullptr) {
+      update += weight_decay[0] * param[i];
+    }
+    param[i] -= lr[0] * update;
+    m[i] = next_m;
+    v[i] = next_v;
+  }
+}
+
+template <typename T>
 void AdamWeightDecay(const int &element_num_, const bool &need_decay, const float *beta1, const float *one_sub_beta1,
                      const float *beta2, const float *one_sub_beta2, const float *epsilon, const float *lr,
                      const float *weight_decay, T *m, T *v, T *param, T *gradient, cudaStream_t stream) {
@@ -44,7 +61,18 @@ void AdamWeightDecay(const int &element_num_, const bool &need_decay, const floa
     gradient);
 }
 
+template <typename T>
+void AdamPynative(const int &element_num_, const float *beta1, const float *one_sub_beta1, const float *beta2,
+                  const float *one_sub_beta2, const float *epsilon, const float *lr, T *m, T *v, T *param,
+                  const float *weight_decay, cudaStream_t stream) {
+  AdamPynativeKernel<<<GET_BLOCKS(element_num_), GET_THREADS, 0, stream>>>(
+    element_num_, beta1, one_sub_beta1, beta2, one_sub_beta2, epsilon, lr, m, v, param, weight_decay);
+}
+
 template void AdamWeightDecay(const int &element_num_, const bool &need_decay, const float *beta1,
                               const float *one_sub_beta1, const float *beta2, const float *one_sub_beta2,
                               const float *epsilon, const float *lr, const float *weight_decay, float *m, float *v,
                               float *param, float *gradient, cudaStream_t stream);
+template void AdamPynative(const int &element_num_, const float *beta1, const float *one_sub_beta1, const float *beta2,
+                           const float *one_sub_beta2, const float *epsilon, const float *lr, float *m, float *v,
+                           float *param, const float *weight_decay, cudaStream_t stream);
