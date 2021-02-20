@@ -55,7 +55,7 @@ void ComputeLazyAdam(MultiThreadComputeParams<T> *input_params, size_t start, si
     size_t j = start_index;
 
 #ifndef ENABLE_AVX    
-    constexpr C8NUM = 8;
+    constexpr size_t C8NUM = 8;
     size_t c8 = (end_index - start_index) / C8NUM * C8NUM;
     size_t k = var_outer_dim_size * i;
 
@@ -107,7 +107,7 @@ void ComputeLazyAdam(MultiThreadComputeParams<T> *input_params, size_t start, si
         tmp_r2 = _mm256_mul_ps(tmp_r1, tmp_r3);
         tmp_r1 = _mm256_loadu_ps(var_ptr);
         tmp_r3 = _mm256_sub_ps(tmp_r1, tmp_r2);
-        _mm256_storeu_ps(var_ptr, tmp_r3)
+        _mm256_storeu_ps(var_ptr, tmp_r3);
       }
       value_ptr += C8NUM;
       v_ptr += C8NUM;
