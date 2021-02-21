@@ -278,7 +278,8 @@ union PrimitiveType {
     BatchMatMul,
     LinSpace,
     UniformReal,
-    AbsGrad
+    AbsGrad,
+    LNGrad,
 }
 
 enum QuantType: int {

@@ -1296,3 +1296,8 @@ table UniformReal {
 table AbsGrad {
     transpose_a :bool;
 }
+
+table LNGrad {
+   begin_params_axis : int;
+   begin_norm_axis : int; 
+}
