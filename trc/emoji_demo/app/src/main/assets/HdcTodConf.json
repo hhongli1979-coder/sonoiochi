@@ -1,0 +1,74 @@
+{
+  "General": {
+    "InternalStoragePath": "/data/user/0/com.mindspore.hdcDemo/files",
+    "MaximumImageSize": 51,
+    "Affinity": 0,
+    "CPU": 1,
+    "Threads": 1,
+    "ModelDir": "models",
+    "ModelInputDir": "inputData",
+    "ModelOutputDir": "outputData",
+    "MindDataJsonDir": "json",
+    "MindDataSchemaFile": "schema.json"
+  },
+  "Apps": [{
+    "AppName": "EmojiGame"
+  },
+    {
+      "AppName": "SmartAlbum"
+    }
+  ],
+  "Chains": [{
+    "ChainName": "EmojiGameAZChain",
+    "AppName": "EmojiGame",
+    "Models": [{
+      "ModelName": "Backbone",
+      "ModelFile": "EmojiGameBackbone.ms"
+    },
+      {
+        "ModelName": "HeadAZ",
+        "ModelFile": "EmojiGameHeadAZ.ms"
+      }
+    ]
+  },
+
+    {
+      "ChainName": "EmojiGameIconsChain",
+      "AppName": "EmojiGame",
+      "Models": [{
+        "ModelName": "Backbone",
+        "ModelFile": "EmojiGameBackbone.ms"
+      },
+        {
+          "ModelName": "HeadIcons",
+          "ModelFile": "EmojiGameHeadIcons.ms",
+          "TrainingParameters": {
+            "BatchSize": 32,
+            "MaxEpochs": 100
+          }
+        }
+      ]
+    },
+
+    {
+      "ChainName": "FaceRecognitionChain",
+      "AppName": "SmartAlbum",
+      "Models": [{
+        "ModelName": "FaceDetection",
+        "ModelFile": "retinaface_732_1280_iod_quant_500_16.ms"
+      }, {
+        "ModelName": "FaceEmbedding",
+        "ModelFile": "mobilefacenet_iod_quant_500_16.ms"
+      },
+        {
+          "ModelName": "FaceClassifier",
+          "ModelFile": "faceClassifier.ms",
+          "TrainingParameters": {
+            "BatchSize": 32,
+            "MaxEpochs": 100
+          }
+        }
+      ]
+    }
+  ]
+}
