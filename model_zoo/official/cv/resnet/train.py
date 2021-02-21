@@ -18,10 +18,9 @@ import argparse
 import ast
 from mindspore import context
 from mindspore import Tensor
-from mindspore.nn.optim import Momentum, THOR
+from mindspore.nn.optim.momentum import Momentum
 from mindspore.train.model import Model
 from mindspore.context import ParallelMode
-from mindspore.train.train_thor import ConvertModelUtils
 from mindspore.train.callback import ModelCheckpoint, CheckpointConfig, LossMonitor, TimeMonitor
 from mindspore.nn.loss import SoftmaxCrossEntropyWithLogits
 from mindspore.train.loss_scale_manager import FixedLossScaleManager
@@ -33,11 +32,10 @@ import mindspore.nn as nn
 import mindspore.common.initializer as weight_init
 from src.lr_generator import get_lr, warmup_cosine_annealing_lr
 from src.CrossEntropySmooth import CrossEntropySmooth
-from src.config import cfg
 
 parser = argparse.ArgumentParser(description='Image classification')
 parser.add_argument('--net', type=str, default=None, help='Resnet Model, either resnet50 or resnet101')
-parser.add_argument('--dataset', type=str, default=None, help='Dataset, either cifar10 or imagenet2012')
+parser.add_argument('--dataset', type=str, default="cifar10", help='Dataset, either cifar10 or imagenet2012')
 parser.add_argument('--run_distribute', type=ast.literal_eval, default=False, help='Run distribute')
 parser.add_argument('--device_num', type=int, default=1, help='Device num.')
 
@@ -58,20 +56,6 @@ if args_opt.net == "resnet50":
     else:
         from src.config import config2 as config
         from src.dataset import create_dataset2 as create_dataset
-elif args_opt.net == "resnet101":
-    from src.resnet import resnet101 as resnet
-    from src.config import config3 as config
-    from src.dataset import create_dataset3 as create_dataset
-else:
-    from src.resnet import se_resnet50 as resnet
-    from src.config import config4 as config
-    from src.dataset import create_dataset4 as create_dataset
-
-if cfg.optimizer == "Thor":
-    if args_opt.device_target == "Ascend":
-        from src.config import config_thor_Ascend as config
-    else:
-        from src.config import config_thor_gpu as config
 
 
 if __name__ == '__main__':
@@ -97,14 +81,7 @@ if __name__ == '__main__':
             else:
                 context.set_auto_parallel_context(all_reduce_fusion_config=[180, 313])
             init()
-        # GPU target
-        else:
-            init()
-            context.set_auto_parallel_context(device_num=get_group_size(), parallel_mode=ParallelMode.DATA_PARALLEL,
-                                              gradients_mean=True)
-            if args_opt.net == "resnet50":
-                context.set_auto_parallel_context(all_reduce_fusion_config=[85, 160])
-        ckpt_save_dir = config.save_checkpoint_path + "ckpt_" + str(get_rank()) + "/"
+
 
     # create dataset
     dataset = create_dataset(dataset_path=args_opt.dataset_path, do_train=True, repeat_num=1,
@@ -132,17 +109,13 @@ if __name__ == '__main__':
                                                              cell.weight.dtype))
 
     # init lr
-    if cfg.optimizer == "Thor":
-        from src.lr_generator import get_thor_lr
-        lr = get_thor_lr(0, config.lr_init, config.lr_decay, config.lr_end_epoch, step_size, decay_epochs=39)
+    if args_opt.net == "resnet50" or args_opt.net == "se-resnet50":
+        lr = get_lr(lr_init=config.lr_init, lr_end=config.lr_end, lr_max=config.lr_max,
+                    warmup_epochs=config.warmup_epochs, total_epochs=config.epoch_size, steps_per_epoch=step_size,
+                    lr_decay_mode=config.lr_decay_mode)
     else:
-        if args_opt.net == "resnet50" or args_opt.net == "se-resnet50":
-            lr = get_lr(lr_init=config.lr_init, lr_end=config.lr_end, lr_max=config.lr_max,
-                        warmup_epochs=config.warmup_epochs, total_epochs=config.epoch_size, steps_per_epoch=step_size,
-                        lr_decay_mode=config.lr_decay_mode)
-        else:
-            lr = warmup_cosine_annealing_lr(config.lr, step_size, config.warmup_epochs, config.epoch_size,
-                                            config.pretrain_epoch_size * step_size)
+        lr = warmup_cosine_annealing_lr(config.lr, step_size, config.warmup_epochs, config.epoch_size,
+                                        config.pretrain_epoch_size * step_size)
     lr = Tensor(lr)
 
     # define opt
@@ -170,38 +143,6 @@ if __name__ == '__main__':
         loss_scale = FixedLossScaleManager(config.loss_scale, drop_overflow_update=False)
         model = Model(net, loss_fn=loss, optimizer=opt, loss_scale_manager=loss_scale, metrics={'acc'},
                       amp_level="O2", keep_batchnorm_fp32=False)
-    else:
-        # GPU and CPU target
-        if args_opt.dataset == "imagenet2012":
-            if not config.use_label_smooth:
-                config.label_smooth_factor = 0.0
-            loss = CrossEntropySmooth(sparse=True, reduction="mean",
-                                      smooth_factor=config.label_smooth_factor, num_classes=config.class_num)
-        else:
-            loss = SoftmaxCrossEntropyWithLogits(sparse=True, reduction="mean")
-
-        if (args_opt.net == "resnet101" or args_opt.net == "resnet50") and \
-            not args_opt.parameter_server and target != "CPU":
-            opt = Momentum(filter(lambda x: x.requires_grad, net.get_parameters()), lr, config.momentum, config.weight_decay,
-                           config.loss_scale)
-            loss_scale = FixedLossScaleManager(config.loss_scale, drop_overflow_update=False)
-            # Mixed precision
-            model = Model(net, loss_fn=loss, optimizer=opt, loss_scale_manager=loss_scale, metrics={'acc'},
-                          amp_level="O2", keep_batchnorm_fp32=False)
-        else:
-            ## fp32 training
-            opt = Momentum(filter(lambda x: x.requires_grad, net.get_parameters()), lr, config.momentum, config.weight_decay)
-            model = Model(net, loss_fn=loss, optimizer=opt, metrics={'acc'})
-    if cfg.optimizer == "Thor" and args_opt.dataset == "imagenet2012":
-        from src.lr_generator import get_thor_damping
-        damping = get_thor_damping(0, config.damping_init, config.damping_decay, 70, step_size)
-        split_indices = [26, 53]
-        opt = THOR(net, lr, Tensor(damping), config.momentum, config.weight_decay, config.loss_scale,
-                   config.batch_size, split_indices=split_indices)
-        model = ConvertModelUtils().convert_to_thor_model(model=model, network=net, loss_fn=loss, optimizer=opt,
-                                                          loss_scale_manager=loss_scale, metrics={'acc'},
-                                                          amp_level="O2", keep_batchnorm_fp32=False,
-                                                          frequency=config.frequency)
 
     # define callbacks
     time_cb = TimeMonitor(data_size=step_size)
@@ -218,4 +159,4 @@ if __name__ == '__main__':
         config.epoch_size = config.train_epoch_size
     dataset_sink_mode = (not args_opt.parameter_server) and target != "CPU"
     model.train(config.epoch_size - config.pretrain_epoch_size, dataset, callbacks=cb,
-                sink_size=dataset.get_dataset_size(), dataset_sink_mode=dataset_sink_mode)
+                sink_size=dataset.get_dataset_size(), dataset_sink_mode=True)
