@@ -26,21 +26,21 @@ namespace lite {
 constexpr int METRICS_CLASSIFICATION = 0;
 constexpr int METRICS_MULTILABLE = 1;
 
-class AccuracyMetrics: public Metrics {
+class AccuracyMetrics : public Metrics {
  public:
-  explicit AccuracyMetrics(int accuracy_metrics = METRICS_CLASSIFICATION,
-                           const std::vector<int>& input_indexes = {1},
-                           const std::vector<int>& output_indexes = {0});
+  explicit AccuracyMetrics(int accuracy_metrics = METRICS_CLASSIFICATION, const std::vector<int> &input_indexes = {1},
+                           const std::vector<int> &output_indexes = {0});
   virtual ~AccuracyMetrics() = default;
-  void Clear() override { correct_num_ = total_num_ = 0.0; }
+  void Clear() override { total_accuracy_ = total_steps_ = 0.0; }
   float Eval() override;
   void Update(std::vector<tensor::MSTensor *> inputs, std::vector<tensor::MSTensor *> outputs) override;
+
  protected:
   int accuracy_metrics_ = METRICS_CLASSIFICATION;
   std::vector<int> input_indexes_ = {1};
   std::vector<int> output_indexes_ = {0};
-  float correct_num_ = 0.0;
-  float total_num_ = 0.0;
+  float total_accuracy_ = 0.0;
+  float total_steps_ = 0.0;
 };
 
 }  // namespace lite

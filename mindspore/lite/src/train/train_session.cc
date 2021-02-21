@@ -38,6 +38,45 @@
 namespace mindspore {
 namespace lite {
 
+std::unique_ptr<char[]> ReadFileToBuf(const std::string &filename, size_t *size) {
+  std::ifstream ifs(filename);
+  if (!ifs.good()) {
+    MS_LOG(ERROR) << "File: " << filename << " does not exist";
+    return std::unique_ptr<char[]>(nullptr);
+  }
+
+  if (!ifs.is_open()) {
+    MS_LOG(ERROR) << "File: " << filename << " open failed";
+    return std::unique_ptr<char[]>(nullptr);
+  }
+
+  ifs.seekg(0, std::ios::end);
+  auto tellg_ret = ifs.tellg();
+  if (tellg_ret <= 0) {
+    MS_LOG(ERROR) << "Could not read file " << filename;
+    return std::unique_ptr<char[]>(nullptr);
+  }
+  size_t fsize = static_cast<size_t>(tellg_ret);
+
+  std::unique_ptr<char[]> buf(new (std::nothrow) char[fsize]);
+  if (buf == nullptr) {
+    MS_LOG(ERROR) << "malloc buf failed, file: " << filename;
+    ifs.close();
+    return std::unique_ptr<char[]>(nullptr);
+  }
+
+  ifs.seekg(0, std::ios::beg);
+  ifs.read(buf.get(), fsize);
+  if (!ifs) {
+    MS_LOG(ERROR) << "only read " << ifs.gcount() << "bytes in " << filename;
+    ifs.close();
+    return std::unique_ptr<char[]>(nullptr);
+  }
+  ifs.close();
+  if (size) *size = fsize;
+  return buf;
+}
+
 static size_t TSFindTensor(const std::vector<lite::Tensor *> &where, const lite::Tensor *searchParameter) {
   for (size_t i = 0; i < where.size(); i++) {
     if (where[i] == searchParameter) {
@@ -47,6 +86,12 @@ static size_t TSFindTensor(const std::vector<lite::Tensor *> &where, const lite:
   return where.size();
 }
 
+static kernel::LiteKernel *TSFindKernel(const std::vector<kernel::LiteKernel *> &where,
+                                        const std::string &searchParameter) {
+  auto it = std::find_if(where.begin(), where.end(),
+                         [&searchParameter](const kernel::LiteKernel *k) { return (k->name() == searchParameter); });
+  return *it;
+}
 TrainSession::TrainSession() { kernel::PopulateTrainParameters(); }
 
 std::vector<CreatorOp> TrainSession::ReplaceOps() {
@@ -97,10 +142,10 @@ int TrainSession::CompileTrainGraph(mindspore::lite::TrainModel *model) {
   for (auto inTensor : inputs_) inTensor->MutableData();
   RestoreOps(restore);
   CompileTrainKernels();      // Prepare a list of train kernels
-  CompileInferenceKernels();  // Prepare a list of eval kernels
   CompileOptimizedKernels();  // Prepare a list of kernels which are optimized (weight update step)
   CompileTrainOutputs();      // prepare outputs in train mode
   CompileEvalOutputs();       // prepare outputs in eval mode
+  CompileInferenceKernels();  // Prepare a list of eval kernels
   AllocWorkSpace();
 
   return RET_OK;
@@ -159,7 +204,7 @@ int TrainSession::RunGraph(const KernelCallBack &before, const KernelCallBack &a
 
 int TrainSession::SaveToFile(const std::string &filename) const {
   size_t fb_size = 0;
-  auto *buf = reinterpret_cast<char *>(model_->GetBuffer(&fb_size));
+  const auto *buf = reinterpret_cast<char *>(model_->GetBuffer(&fb_size));
   if (buf == nullptr) {
     MS_LOG(ERROR) << "Could not Export Trained model";
     return lite::RET_NULL_PTR;
@@ -167,7 +212,6 @@ int TrainSession::SaveToFile(const std::string &filename) const {
   std::ofstream ofs(filename);
   if ((true != ofs.good()) || (true != ofs.is_open())) {
     MS_LOG(ERROR) << "Could not open file \"" << filename << "\" for writing";
-    free(buf);
     return RET_ERROR;
   }
 
@@ -220,6 +264,7 @@ void TrainSession::CompileEvalOutputs() {
   for (auto kernel : this->train_kernels_) {
     if (IsLossKernel(kernel)) {
       for (auto in_kernel : kernel->in_kernels()) {
+        if (IsLossKernel(in_kernel) || IsGradKernel(in_kernel)) continue;
         // insert if not already in
         if (eval_output_node_map_.find(in_kernel->name()) == eval_output_node_map_.end()) {
           auto *ms_tensor = in_kernel->out_tensors().at(0);
@@ -263,10 +308,10 @@ void TrainSession::CompileTrainOutputs() {
 
 void TrainSession::BuildInferenceKernelsRecursive(kernel::LiteKernel *kernel, std::vector<kernel::LiteKernel *> *v) {
   if (std::find(v->begin(), v->end(), kernel) == v->end()) {  // kernel is not already in vector
-    if (!IsLossKernel(kernel)) v->push_back(kernel);
     for (auto in_node : kernel->in_kernels()) {
       BuildInferenceKernelsRecursive(in_node, v);
     }
+    if (!IsLossKernel(kernel)) v->push_back(kernel);
   }
 }
 
@@ -285,19 +330,10 @@ void TrainSession::CompileTrainKernels() {
 }
 
 void TrainSession::CompileInferenceKernels() {
-  std::vector<kernel::LiteKernel *> req_kernels;
-  for (auto kernel : this->train_kernels_) {
-    if (IsLossKernel(kernel)) {  // For each loss in the system add backward tree
-      for (auto in_node : kernel->in_kernels()) {
-        BuildInferenceKernelsRecursive(in_node, &req_kernels);
-      }
-    }
-  }
-  inference_kernels_.clear();
-  for (auto ori_kernel : this->train_kernels_) {
-    if (std::find(req_kernels.begin(), req_kernels.end(), ori_kernel) != req_kernels.end()) {
-      inference_kernels_.push_back(ori_kernel);
-    }
+  for (auto item : eval_output_node_map_) {
+    std::string kernel_name = item.first;
+    auto kernel = TSFindKernel(train_kernels_, kernel_name);
+    BuildInferenceKernelsRecursive(kernel, &inference_kernels_);
   }
   if (inference_kernels_.size() == 0) {
     inference_kernels_ = this->train_kernels_;
@@ -350,7 +386,7 @@ float TrainSession::GetLearningRate() {
 
 int TrainSession::SetupVirtualBatch(int virtual_batch_multiplier, float lr, float momentum) {
   auto mod = (virtual_batch_multiplier <= 1) ? kernel::OptimizerKernel::WeightUpdateMode::NORMAL
-                                       : kernel::OptimizerKernel::WeightUpdateMode::VIRTUAL_BATCH;
+                                             : kernel::OptimizerKernel::WeightUpdateMode::VIRTUAL_BATCH;
   virtual_batch_multiplier_ = (virtual_batch_multiplier <= 1) ? 0 : virtual_batch_multiplier;
   virtual_batch_idx_ = 0;
 
@@ -412,7 +448,12 @@ bool TrainSession::IsLossKernel(const kernel::LiteKernel *kernel) const {
           kernel->Type() == schema::PrimitiveType_SmoothL1Loss ||
           kernel->Type() == schema::PrimitiveType_SmoothL1LossGrad ||
           kernel->Type() == schema::PrimitiveType_SigmoidCrossEntropyWithLogits ||
-          kernel->Type() == schema::PrimitiveType_SigmoidCrossEntropyWithLogitsGrad);
+          kernel->Type() == schema::PrimitiveType_SigmoidCrossEntropyWithLogitsGrad) ||
+         kernel->name().find(get_loss_name()) != std::string::npos;
+}
+
+bool TrainSession::IsGradKernel(const kernel::LiteKernel *kernel) const {
+  return kernel->name().find("Gradients") != std::string::npos;
 }
 
 bool TrainSession::IsOptimizer(kernel::LiteKernel *kernel) const {
@@ -476,38 +517,11 @@ session::TrainSession *session::TrainSession::CreateSession(const char *model_bu
 
 session::TrainSession *session::TrainSession::CreateSession(const std::string &filename, lite::Context *context,
                                                             bool train_mode) {
-  std::ifstream ifs(filename);
-  if (!ifs.good()) {
-    MS_LOG(ERROR) << "File: " << filename << " does not exist";
-    return nullptr;
-  }
-
-  if (!ifs.is_open()) {
-    MS_LOG(ERROR) << "File: " << filename << " open failed";
-    return nullptr;
-  }
-
-  ifs.seekg(0, std::ios::end);
-  auto size = ifs.tellg();
-  if (size <= 0) {
-    MS_LOG(ERROR) << "Could not read file " << filename;
-    return nullptr;
-  }
-  std::unique_ptr<char[]> buf(new (std::nothrow) char[size]);
+  size_t size = -1;
+  auto buf = lite::ReadFileToBuf(filename, &size);
   if (buf == nullptr) {
-    MS_LOG(ERROR) << "malloc buf failed, file: " << filename;
-    ifs.close();
     return nullptr;
   }
-
-  ifs.seekg(0, std::ios::beg);
-  ifs.read(buf.get(), size);
-  if (!ifs) {
-    MS_LOG(ERROR) << "only read " << ifs.gcount() << "bytes in " << filename;
-    ifs.close();
-    return nullptr;
-  }
-  ifs.close();
   return session::TrainSession::CreateSession(buf.get(), size, context, train_mode);
 }
 

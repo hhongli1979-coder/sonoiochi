@@ -22,6 +22,10 @@ ${adb} -s ${device_id} push "${in_folder}/${model_name}_output*.bin" ${work_dir}
 ${adb} -s ${device_id} push ${model_path} ${work_dir}
 #push libraries
 ${adb} -s ${device_id} push ${base}/mindspore/lite/build/src/libmindspore-lite.so ${work_dir}
+${adb} -s ${device_id} push ${base}/mindspore/lite/build//minddata/libminddata-lite.so ${work_dir}
+${adb} -s ${device_id} push ${base}/mindspore/lite/build/.mslib/jpeg_turbo_7a2b5ac23170d850936a3bd006fc2ac0/lib/libjpeg.so ${work_dir}
+${adb} -s ${device_id} push ${base}/mindspore/lite/build/.mslib/jpeg_turbo_7a2b5ac23170d850936a3bd006fc2ac0/lib/libturbojpeg.so ${work_dir}
+
 ${adb} -s ${device_id} push /opt/tools/hwhiai-ddk-100.500.010.010/sample/huawei-hiaifoundation-ironline-android-cpp-demo/IR_Demo_Soure_Code/app/libs/arm64-v8a/libhiai.so ${work_dir}
 ${adb} -s ${device_id} push /opt/tools/hwhiai-ddk-100.500.010.010/sample/huawei-hiaifoundation-ironline-android-cpp-demo/IR_Demo_Soure_Code/app/libs/arm64-v8a/libhiai_ir.so ${work_dir}
 ${adb} -s ${device_id} push /opt/tools/hwhiai-ddk-100.500.010.010/sample/huawei-hiaifoundation-ironline-android-cpp-demo/IR_Demo_Soure_Code/app/libs/arm64-v8a/libhiai_ir_build.so ${work_dir}
@@ -94,6 +98,7 @@ while getopts "fht:pdve:m:" opt; do
             ;; 
         m)
            model_name=${OPTARG}
+           echo " model name is ${model_name}"
            ;;
         ?)
             echo "unknown para"

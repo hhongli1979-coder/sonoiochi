@@ -93,10 +93,10 @@ void printNode(int idx, NodeProto const &node) {
   std::cout << "node " << idx << "\n=========================\n";
   std::cout << "name:" << node.name() << " op:" << node.op_type() << "\n";
   std::cout << "print node inputs (" << node.input_size() << ")\n";
-  for (int i = 0; i < node.input_size(); i++) std::cout << node.input(i) << " ";
+  for (int i = 0; i < node.input_size(); i++) std::cout << node.input(i) << "\n";
   std::cout << "\n";
   std::cout << "print node outputs (" << node.output_size() << ")\n";
-  for (int i = 0; i < node.output_size(); i++) std::cout << node.output(i) << " ";
+  for (int i = 0; i < node.output_size(); i++) std::cout << node.output(i) << "\n";
   std::cout << "\n";
   std::cout << "print node attributes (" << node.attribute_size() << ")\n";
   for (int i = 0; i < node.attribute_size(); i++) {

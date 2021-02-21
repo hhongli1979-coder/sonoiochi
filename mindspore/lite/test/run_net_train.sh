@@ -10,7 +10,8 @@ function Run_Export(){
     fi    
     # Export mindspore train models:
     while read line; do
-        model_name=${line}
+        LFS=" " read -r -a line_array <<< ${line}
+        model_name=${line_array[0]}
         if [[ $model_name == \#* ]]; then
           continue
         fi
@@ -50,7 +51,8 @@ function Run_Converter() {
 
     # Convert mindspore train models:
     while read line; do
-        model_name=${line}
+        LFS=" " read -r -a line_array <<< ${line}
+        model_name=${line_array[0]}
         if [[ $model_name == \#* ]]; then
           continue
         fi
@@ -73,7 +75,8 @@ function Run_x86() {
     # Run mindspore converted train models:
     fail=0
     while read line; do
-        model_name=${line}
+        LFS=" " read -r -a line_array <<< ${line}
+        model_name=${line_array[0]}
         if [[ $model_name == \#* ]]; then
           continue
         fi
@@ -81,7 +84,7 @@ function Run_x86() {
         echo ${model_name}'_train' >> "${run_x86_log_file}"
         echo 'cd  '${x86_path}'/mindspore-lite-'${version}'-train-linux-x64' >> "${run_x86_log_file}"
         cd ${x86_path}/mindspore-lite-${version}-train-linux-x64 || return 1
-        echo 'LD_LIBRARY_PATH='${LD_LIBRARY_PATH}':./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib;./benchmark_train/benchmark_train --epochs='${epoch_num}' --modelFile='${ms_models_path}'/'${model_name}'_train.ms --inDataFile='${train_io_path}/${model_name}_input1.bin,${train_io_path}/${model_name}_input2.bin' --expectedDataFile='${train_io_path}'/'${model_name}'_output --exportFile='${ms_models_path}'/'${model_name}'_train_exported.ms'  >> "${run_x86_log_file}"
+        echo 'LD_LIBRARY_PATH='${LD_LIBRARY_PATH}':./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib ./benchmark_train/benchmark_train --epochs='${epoch_num}' --modelFile='${ms_models_path}'/'${model_name}'_train.ms --inDataFile='${train_io_path}/${model_name}_input1.bin,${train_io_path}/${model_name}_input2.bin' --expectedDataFile='${train_io_path}'/'${model_name}'_output --exportFile='${ms_models_path}'/'${model_name}'_train_exported.ms'  >> "${run_x86_log_file}"
         echo '-------------------------------------------------------------------------------' >> "${run_x86_log_file}"
         LD_LIBRARY_PATH=${LD_LIBRARY_PATH}:./lib:./third_party/libjpeg-turbo/lib:./third_party/opencv/lib:./minddata/lib:./minddata/third_party/libjpeg-turbo/lib \
         ${run_valgrind}./benchmark_train/benchmark_train \
@@ -134,9 +137,6 @@ function Run_arm() {
     if [ -f ${arm_path}/mindspore-lite-${version_arm}-train-android-${process_unit}/minddata/lib/libminddata-lite.so ]; then
         cp -a ${arm_path}/mindspore-lite-${version_arm}-train-android-${process_unit}/minddata/third_party/libjpeg-turbo/lib/libjpeg.so ${benchmark_train_test_path}/libjpeg.so || exit 1
         cp -a ${arm_path}/mindspore-lite-${version_arm}-train-android-${process_unit}/minddata/third_party/libjpeg-turbo/lib/libturbojpeg.so ${benchmark_train_test_path}/libturbojpeg.so || exit 1
-        #cp -a ${arm_path}/mindspore-lite-${version_arm}-train-android-${process_unit}/minddata/third_party/opencv/lib/libopencv_core.so ${benchmark_train_test_path}/libopencv_core.so || exit 1
-        #cp -a ${arm_path}/mindspore-lite-${version_arm}-train-android-${process_unit}/third_party/opencv/lib/libopencv_imgcodecs.so ${benchmark_train_test_path}/libopencv_imgcodecs.so || exit 1
-        #cp -a ${arm_path}/mindspore-lite-${version_arm}-train-android-${process_unit}/third_party/opencv/lib/libopencv_imgproc.so ${benchmark_train_test_path}/libopencv_imgproc.so || exit 1
         cp -a ${arm_path}/mindspore-lite-${version_arm}-train-android-${process_unit}/minddata/lib/libminddata-lite.so ${benchmark_train_test_path}/libminddata-lite.so || exit 1
     fi
     if [ "$1" == arm64 ]; then
@@ -163,10 +163,16 @@ function Run_arm() {
     fail=0
     # Run mindir converted train models:
     while read line; do
-        model_name=${line}
+        LFS=" " read -r -a line_array <<< ${line}
+        model_name=${line_array[0]}
         if [[ $model_name == \#* ]]; then
           continue
         fi
+	if [[ "${line_array[1]}" == "noarm32" ]] && [[ "$1" == arm32 ]]; then
+          run_result=$1': '${model_name}'_train irrelevant'; echo ${run_result} >> ${run_benchmark_train_result_file}
+          continue
+	fi
+	  
 
         # run benchmark_train test without clib data
         echo ${model_name}'_train' >> "${run_arm_log_file}"
@@ -230,12 +236,15 @@ function Print_Result() {
 basepath=$(pwd)
 echo ${basepath}
 
+# Set default models config filepath
+models_mindspore_train_config=${basepath}/models_ms_train.cfg
+
 # Example:run_benchmark_train.sh -r /home/emir/Work/TestingEnv/release -m /home/emir/Work/TestingEnv/train_models -i /home/emir/Work/TestingEnv/train_io -d "8KE5T19620002408"
 # For running on arm64, use -t to set platform tools path (for using adb commands)
 epoch_num=1
 threads=2
 train_io_path=""
-while getopts "r:m:d:i:e:vt:q:D" opt; do
+while getopts "r:M:c:m:d:i:e:vt:q:D" opt; do
     case ${opt} in
         r)
            release_path=${OPTARG}
@@ -244,6 +253,14 @@ while getopts "r:m:d:i:e:vt:q:D" opt; do
         m)
             models_path=${OPTARG}"/models_train"
             echo "models_path is ${OPTARG}"
+            ;;
+        M)
+            models_path=${OPTARG}
+            echo "models_path is ${models_path}"
+            ;;
+        c)
+            models_mindspore_train_config=${OPTARG}
+            echo "models_mindspore_train_config is ${models_mindspore_train_config}"
             ;;
         i)
             train_io_path=${OPTARG}
@@ -278,8 +295,10 @@ done
 
 if [[ $train_io_path == "" ]]
 then
+  echo "train_io path is empty"
   train_io_path=${models_path}/input_output
 fi
+echo $train_io_path
 
 arm64_path=${release_path}/android_aarch64
 file=$(ls ${arm64_path}/*train-android-aarch64.tar.gz)
@@ -298,9 +317,6 @@ file=$(ls ${x86_path}/*train-linux-x64.tar.gz)
 file_name="${file##*/}"
 IFS="-" read -r -a file_name_array <<< "$file_name"
 version=${file_name_array[2]}
-
-# Set models config filepath
-models_mindspore_train_config=${basepath}/models_ms_train.cfg
 
 ms_models_path=${basepath}/ms_models_train
 

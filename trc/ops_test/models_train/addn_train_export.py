@@ -23,13 +23,11 @@ class SingleLayer(nn.Cell):
         self.bias_add = P.BiasAdd()
         self.layer = P.AddN()
         self.mean = P.ReduceMean(keep_dims=False)
-        #self.flatten = P.Flatten()
 
     def construct(self, x):
         y = self.bias_add(x, self.bias)
         x = self.layer((x,y))
         x = self.mean(x, (2, 3))
-        #x = self.flatten(x)
         return x
 
 M.context.set_context(mode=M.context.PYNATIVE_MODE,device_target="GPU", save_graphs=False)
@@ -52,6 +50,4 @@ net = TrainWrap(n, loss_fn, optimizer)
 export(net, x, label, file_name="addn_train", file_format='MINDIR')
 
 saveInOut("../train_io/addn", x, label, n, net, epoch=epoch_num)
-print("after InOut")
-createCalibOutputFile("../train_io/addn", x, n, "5", 2, BATCH, 3, 1, 1) 
 

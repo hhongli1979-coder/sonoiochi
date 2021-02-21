@@ -23,9 +23,9 @@
 namespace mindspore {
 namespace lite {
 
-AccuracyMetrics::AccuracyMetrics(int accuracy_metrics,
-                                 const std::vector<int>& input_indexes,
-                                 const std::vector<int>& output_indexes):Metrics() {
+AccuracyMetrics::AccuracyMetrics(int accuracy_metrics, const std::vector<int> &input_indexes,
+                                 const std::vector<int> &output_indexes)
+    : Metrics() {
   if (input_indexes.size() == output_indexes.size()) {
     input_indexes_ = input_indexes;
     output_indexes_ = output_indexes;
@@ -40,11 +40,11 @@ AccuracyMetrics::AccuracyMetrics(int accuracy_metrics,
 }
 
 void AccuracyMetrics::Update(std::vector<tensor::MSTensor *> inputs, std::vector<tensor::MSTensor *> outputs) {
-  for (unsigned int i = 0 ; i < input_indexes_.size(); i++) {
+  for (unsigned int i = 0; i < input_indexes_.size(); i++) {
     if ((inputs.size() <= static_cast<unsigned int>(input_indexes_[i])) ||
         (outputs.size() <= static_cast<unsigned int>(output_indexes_[i]))) {
-      MS_LOG(WARNING) << "indices " << input_indexes_[i] << "/" << output_indexes_[i] <<
-                         " is outside of input/output range";
+      MS_LOG(WARNING) << "indices " << input_indexes_[i] << "/" << output_indexes_[i]
+                      << " is outside of input/output range";
       return;
     }
     float accuracy = 0.0;
@@ -53,18 +53,18 @@ void AccuracyMetrics::Update(std::vector<tensor::MSTensor *> inputs, std::vector
     } else {
       accuracy = CalculateOneHotClassification(inputs.at(input_indexes_[i]), outputs.at(output_indexes_[i]));
     }
-    correct_num_ += accuracy;
-    total_num_ += 1.0;
+    total_accuracy_ += accuracy;
+    total_steps_ += 1.0;
   }
 }
 
 float AccuracyMetrics::Eval() {
-  if (total_num_ == 0.0) {
+  if (total_steps_ == 0.0) {
     MS_LOG(WARNING) << "Accuary can not be calculated, because the number of samples is 0.";
     return 0.0;
   }
 
-  return (correct_num_ / total_num_);
+  return (total_accuracy_ / total_steps_);
 }
 
 }  // namespace lite

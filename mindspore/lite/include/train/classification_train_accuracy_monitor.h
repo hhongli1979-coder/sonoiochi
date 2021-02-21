@@ -32,8 +32,8 @@ class ClassificationTrainAccuracyMonitor : public session::TrainLoopCallBack {
  public:
   explicit ClassificationTrainAccuracyMonitor(int print_every_n = INT_MAX,
                                               int accuracy_metrics = METRICS_CLASSIFICATION,
-                                              const std::vector<int>& input_indexes = {1},
-                                              const std::vector<int>& output_indexes = {0});
+                                              const std::vector<int> &input_indexes = {1},
+                                              const std::vector<int> &output_indexes = {0});
   virtual ~ClassificationTrainAccuracyMonitor() = default;
 
   void Begin(const session::TrainLoopCallBackData &cb_data) override;

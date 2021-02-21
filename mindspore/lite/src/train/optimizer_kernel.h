@@ -46,9 +46,7 @@ class OptimizerKernel : public LiteKernel {
     return RET_OK;
   }
 
-  float GetLearningRate() {
-    return lr_;
-  }
+  float GetLearningRate() { return lr_; }
 
   int RestoreDefaultLearningRate() {
     SetLearningRate(default_lr_);
@@ -77,6 +75,7 @@ class OptimizerKernel : public LiteKernel {
         grad_sum_ = nullptr;
       }
     }
+    weightUpdateMod_ = WeightUpdateMode::VIRTUAL_BATCH;
     return RET_OK;
   }
 

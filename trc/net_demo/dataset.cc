@@ -109,8 +109,8 @@ void DataSet::InitializeMNISTDatabase(std::string dpath) {
   int total_data = 0;
   num_of_classes_ = 10;
   std::string train_pth = dpath + "/train";
-  total_data += ReadMNISTFile(train_pth + "/train-images-idx3-ubyte",
-                              train_pth + "/train-labels-idx1-ubyte", &train_data_);
+  total_data +=
+    ReadMNISTFile(train_pth + "/train-images-idx3-ubyte", train_pth + "/train-labels-idx1-ubyte", &train_data_);
   std::string test_pth = dpath + "/test";
   total_data += ReadMNISTFile(test_pth + "/t10k-images-idx3-ubyte", test_pth + "/t10k-labels-idx1-ubyte", &test_data_);
 }
