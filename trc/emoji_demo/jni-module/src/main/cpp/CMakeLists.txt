@@ -4,10 +4,26 @@ message("********* Project_SOURCE_DIR = ${Project_SOURCE_DIR}")
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${Project_SOURCE_DIR}/libs/${ANDROID_ABI})
 set(CMAKE_CXX_STANDARD 17)
 
+set(SECUREC_LIBRARY securec)
+
+add_library( # Sets the name of the library.
+        securec
+        SHARED
+        IMPORTED
+        )
+
+set_target_properties(
+        securec
+        PROPERTIES
+        IMPORTED_LOCATION ${Project_SOURCE_DIR}/../../../libs/arm64-v8a/libsecurec.a
+)
+
 file(GLOB_RECURSE cpp_src "${Project_SOURCE_DIR}/*.cpp" "${Project_SOURCE_DIR}/*.h")
+file(GLOB_RECURSE c_src "${Project_SOURCE_DIR}/*.c")
 
 add_library(mindspore-jni SHARED
         ${cpp_src}
+        ${c_src}
 #            ./mindspore_mock.cpp
             #ToD/Core/Conf.cpp
             #ToD/Core/ToDAPI.cpp
@@ -31,13 +47,13 @@ add_library(mindspore-jni SHARED
         )
 
 include_directories(${Project_SOURCE_DIR}/mindspore-lite/)
-#include_directories(${Project_SOURCE_DIR}/mindspore-lite/third_party/flatbuffers/include)
-#include_directories(${Project_SOURCE_DIR}/mindspore-lite/third_party)
+include_directories(${Project_SOURCE_DIR}/mindspore-lite/third_party/securec/include)
+include_directories(${Project_SOURCE_DIR}/mindspore-lite/third_party)
 #include_directories(${CMAKE_SOURCE_DIR}/src/main/cpp)
 #include_directories(${CMAKE_SOURCE_DIR}/src/main/cpp/${MINDSPORELITE_VERSION}/third_party/flatbuffers/include)
 #include_directories(${CMAKE_SOURCE_DIR}/src/main/cpp/${MINDSPORELITE_VERSION})
-include_directories(${Project_SOURCE_DIR}/mindspore-lite//include)
-include_directories(${Project_SOURCE_DIR}/mindspore-lite//include/ir/dtype)
+include_directories(${Project_SOURCE_DIR}/mindspore-lite/include)
+include_directories(${Project_SOURCE_DIR}/mindspore-lite/include/ir/dtype)
 #include_directories(${CMAKE_SOURCE_DIR}/src/main/cpp/${MINDSPORELITE_VERSION}/include/schema)
 
 
@@ -52,15 +68,15 @@ set_target_properties(minddata-lite PROPERTIES IMPORTED_LOCATION
         ${Project_SOURCE_DIR}/minddata/lib/libminddata-lite.so
 )
 
-#add_library( # Sets the name of the library.
-#        libsvm
-#        SHARED
-#        libsvm/svm.cpp
-#        )
+add_library( # Sets the name of the library.
+        libsvm
+        SHARED
+        libsvm/svm.cpp
+        )
 
-#include_directories(
-#        ToD
-#)
+include_directories(
+        ToD
+)
 
 # Searches for a specified prebuilt library and stores the path as a
 # variable. Because CMake includes system libraries in the search path by
@@ -78,9 +94,10 @@ find_library(# Sets the name of the path variable.
 # can link multiple libraries, such as libraries you define in this
 # build script, prebuilt third-party libraries, or system libraries.
 target_link_libraries(mindspore-jni
-        #libsvm
+        libsvm
         mindspore-lite
         minddata-lite
+        securec
 #        hiai
         android
         ${log-lib}
