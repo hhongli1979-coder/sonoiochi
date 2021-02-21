@@ -257,7 +257,9 @@ int NetRunner::eval() {
 int NetRunner::InitDB() {
   database_type type = DS_OTHER;
 
-  if (data_dir.find(std::string("cifar")) != std::string::npos)
+  if (data_dir.find(std::string("cifar4")) != std::string::npos)
+    type = DS_OTHER;
+  else if (data_dir.find(std::string("cifar")) != std::string::npos)
     type = DS_CIFAR10_BINARY;
   else if (data_dir.find(std::string("mnist")) != std::string::npos)
     type = DS_MNIST_BINARY;
@@ -265,6 +267,10 @@ int NetRunner::InitDB() {
   if (data_size != 0) ds.SetExpectDataSize(data_size);
   int ret = ds.Init(data_dir, type);
   num_of_classes = ds.NumOfClasses();
+
+  std::cout << "TestData size " << ds.TestData().size() << "\n";
+  std::cout << "TrainData size " << ds.TrainData().size() << "\n";
+
   if (ds.TestData().size() == 0) {
     std::cout << "No relevant data was found in " << data_dir << std::endl;
     assert(ds.TestData().size() != 0);
@@ -279,7 +285,7 @@ int NetRunner::train() {
 
   auto inputs = session->GetInputs();
   FigureInputs(inputs);
-  // std::cout << "data size: " << data_size << "\nbatch size: " << batch_size << "\n";
+  std::cout << "data size: " << data_size << "\nbatch size: " << batch_size << "\n";
   InitDB();
   if (num_of_classes != inputs[label_index]->shape()[1]) {
     int model_cls_num = inputs[label_index]->shape()[1];
@@ -329,7 +335,7 @@ int NetRunner::train() {
           if ((i > 9 * epochs / 10) || (last_loss_acc / min_loss >= 10)) {  // each time accuracy is increased by 5
             last_loss_acc = min_loss;
 #if 1
-            float acc = CheckTrainAccuracy(session, 250);
+            float acc = CheckTrainAccuracy(session, 10);
             if (max_acc < acc) max_acc = acc;
             printf("accuracy = %f max accuracy=%f\n", acc, max_acc);
 #endif
