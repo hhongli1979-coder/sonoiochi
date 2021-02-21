@@ -24,3 +24,7 @@ local.properties
 !*.a
 !*.lib
 
+#models
+!*.ms
+
+
