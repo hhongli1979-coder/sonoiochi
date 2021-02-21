@@ -1296,3 +1296,16 @@ table UniformReal {
 table AbsGrad {
     transpose_a :bool;
 }
+
+table EluGrad {
+    alpha: float = 1.0;
+}
+
+table GeluGrad {
+}
+
+table SqrtGrad {
+}
+
+table RsqrtGrad {
+}

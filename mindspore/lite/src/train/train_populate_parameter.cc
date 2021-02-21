@@ -50,7 +50,8 @@
 #include "nnacl/fp32_grad/smooth_l1_loss.h"
 #include "src/ops/arithmetic_grad.h"
 #include "src/ops/populate/strided_slice_populate.h"
-namespace mindspore::kernel {
+namespace mindspore {
+namespace kernel {
 
 OpParameter *DefaultPopulateParameter(const mindspore::lite::PrimitiveC *primitive) {
   if (primitive == nullptr) {
@@ -573,6 +574,11 @@ void PopulateTrainParameters() {
   lite::Registry FlattenGradParameterRegistry(schema::PrimitiveType_FlattenGrad, DefaultPopulateParameter);
   lite::Registry StridedSliceGradParameterRegistry(schema::PrimitiveType_StridedSliceGrad,
                                                    mindspore::lite::PopulateStridedSliceParameter);
+  lite::Registry EluGradParameterRegistry(schema::PrimitiveType_EluGrad, DefaultPopulateParameter);
+  lite::Registry GeluGradParameterRegistry(schema::PrimitiveType_GeluGrad, DefaultPopulateParameter);
+  lite::Registry SqrtGradParameterRegistry(schema::PrimitiveType_SqrtGrad, DefaultPopulateParameter);
+  lite::Registry RsqrtGradParameterRegistry(schema::PrimitiveType_RsqrtGrad, DefaultPopulateParameter);
 }
 
-}  // namespace mindspore::kernel
+}  // namespace kernel
+}  // namespace mindspore

@@ -1,6 +1,7 @@
 import os
 import sys
 import numpy as np
+import copy
 import mindspore as M
 from mindspore.ops import operations as P
 from mindspore.ops import composite as C
@@ -28,7 +29,7 @@ class BertNetworkWithLoss_gd(M.nn.Cell):
         Tensor, the loss of the network.
     """
     def __init__(self, student_config, is_training, use_one_hot_embeddings=False,
-                 is_att_fit=True, is_rep_fit=True):
+                 is_att_fit=False, is_rep_fit=True):
         super(BertNetworkWithLoss_gd, self).__init__()
         # load teacher model
         self.bert = TinyBertModel(student_config, is_training, use_one_hot_embeddings)
@@ -53,7 +54,6 @@ class BertNetworkWithLoss_gd(M.nn.Cell):
         _, _, _, student_seq_output, student_att_output = self.bert(input_ids, token_type_id, input_mask)
         total_loss = 0
         if self.is_att_fit:
-            selected_teacher_att_output = ()
             selected_student_att_output = ()
             for i in range(self.student_layers_num):
                 selected_student_att_output += (student_att_output[i],)
@@ -66,14 +66,12 @@ class BertNetworkWithLoss_gd(M.nn.Cell):
             total_loss += att_loss
         if self.is_rep_fit:
             selected_student_seq_output = ()
-            for i in range(self.student_layers_num + 1):
-                fit_dense_out = self.fit_dense(student_seq_output[i])
-                fit_dense_out = self.cast(fit_dense_out, self.dtype)
-                selected_student_seq_output += (fit_dense_out,)
+            fit_dense_out = self.fit_dense(student_seq_output[0])
+            fit_dense_out = self.cast(fit_dense_out, self.dtype)
+            selected_student_seq_output += (fit_dense_out,)
             rep_loss = 0
-            for i in range(self.student_layers_num + 1):
-                student_rep = selected_student_seq_output[i]
-                rep_loss += self.loss_mse(student_rep, lable)
+            student_rep = selected_student_seq_output[0]
+            rep_loss += self.loss_mse(student_rep, label)
             total_loss += rep_loss
         return self.cast(total_loss, mstype.float32)
 
@@ -107,15 +105,16 @@ class BertTrainCell(M.nn.Cell):
     def construct(self,
                   input_ids,
                   input_mask,
-                  token_type_id):
+                  token_type_id,label):
         """Defines the computation performed."""
         weights = self.weights
         loss = self.network(input_ids,
                             input_mask,
-                            token_type_id)
+                            token_type_id,label)
         grads = self.grad(self.network, weights)(input_ids,
                                                  input_mask,
                                                  token_type_id,
+                                                 label,
                                                  self.cast(F.tuple_to_array((self.sens,)),
                                                            mstype.float32))
         # apply grad reducer on grads
@@ -136,17 +135,20 @@ if (len(sys.argv) > 1):
 n = TinyBertModel(config=bert_student_net_cfg, is_training=True, use_one_hot_embeddings=False)
 
 # x=M.Tensor(np.ones((32,3,224,224)), M.float32)
-input_ids = M.Tensor(np.zeros((2, 100), np.int32))
-token_type_id = M.Tensor(np.zeros((2, 100), np.int32))
-input_mask = M.Tensor(np.zeros((2, 100), np.int32))
-lable = M.Tensor(np.zeros((2, 100), np.int32))
+input_ids = M.Tensor(np.zeros((32, 128), np.int32))
+token_type_id = M.Tensor(np.zeros((32, 128), np.int32))
+input_mask = M.Tensor(np.zeros((32, 128), np.int32))
+label = M.Tensor(np.zeros((4096, 384), np.int32))
 
-
-optimizer = M.nn.Adam(n.trainable_params(), learning_rate=1e-2, beta1=0.5, beta2=0.7, eps=1e-2, use_locking=True, use_nesterov=False, weight_decay=0.0, loss_scale=0.3)
 nloss = BertNetworkWithLoss_gd(bert_student_net_cfg, is_training=True, use_one_hot_embeddings=False)
+optimizer = M.nn.Adam(nloss.bert.trainable_params(), learning_rate=1e-2, beta1=0.5, beta2=0.7, eps=1e-2, use_locking=True, use_nesterov=False, weight_decay=0.0, loss_scale=0.3)
 net = BertTrainCell(nloss, optimizer)
 input_data = [input_ids, token_type_id, input_mask]
-export(net, *input_data, lable, file_name="tinybert_train", file_format='MINDIR')
+
+net.set_train(True)
+y = net(input_ids,token_type_id,input_mask,label)
+print(y)
+export(net, *input_data, label, file_name="tinybert_train", file_format='MINDIR')
 
 
 #saveInOut("../train_io/tiny_bert", x, label, n, net, epoch=epoch_num)
