@@ -58,3 +58,59 @@ int Conf::GetMaximumImageSize() const
 {
     return maximumImageSize;
 }
+
+int Conf::GetAffinity() const {
+    return affinity;
+}
+
+int Conf::GetCpu() const {
+    return cpu;
+}
+
+const std::string &Conf::GetModelDir() const {
+    return modelDir;
+}
+
+const std::string &Conf::GetModelInputDir() const {
+    return modelInputDir;
+}
+
+const std::string &Conf::GetModelOutputDir() const {
+    return modelOutputDir;
+}
+
+const std::string &Conf::GetMindDataJsonDir() const {
+    return mindDataJsonDir;
+}
+
+const std::string &Conf::GetMindDataSchemaFile() const {
+    return MindDataSchemaFile;
+}
+
+void Conf::SetAffinity(int affinity) {
+    Conf::affinity = affinity;
+}
+
+void Conf::SetCpu(int cpu) {
+    Conf::cpu = cpu;
+}
+
+void Conf::SetModelDir(const std::string &modelDir) {
+    Conf::modelDir = modelDir;
+}
+
+void Conf::SetModelInputDir(const std::string &modelInputDir) {
+    Conf::modelInputDir = modelInputDir;
+}
+
+void Conf::SetModelOutputDir(const std::string &modelOutputDir) {
+    Conf::modelOutputDir = modelOutputDir;
+}
+
+void Conf::SetMindDataJsonDir(const std::string &mindDataJsonDir) {
+    Conf::mindDataJsonDir = mindDataJsonDir;
+}
+
+void Conf::SetMindDataSchemaFile(const std::string &mindDataSchemaFile) {
+    MindDataSchemaFile = mindDataSchemaFile;
+}

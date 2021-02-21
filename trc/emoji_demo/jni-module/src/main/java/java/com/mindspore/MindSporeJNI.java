@@ -4,6 +4,8 @@ import android.util.Pair;
 
 import androidx.annotation.Keep;
 
+import org.json.JSONObject;
+
 import java.util.List;
 import java.util.Map;
 
@@ -15,7 +17,7 @@ public class MindSporeJNI {
 
     private static TrainingListener mTrainingListener;
 
-    public static native void configure(String conf);
+    public static native void configure(JSONObject conf);
 
 
     public static native Map<String, List<Pair<Integer, Float>>> eval(String modelName, List<String> filePath);

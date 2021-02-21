@@ -41,6 +41,21 @@ public:
 
     int GetMaximumImageSize() const;
 
+    void SetAffinity(int affinity);
+    void SetCpu(int cpu);
+    void SetModelDir(const std::string &modelDir);
+    void SetModelInputDir(const std::string &modelInputDir);
+    void SetModelOutputDir(const std::string &modelOutputDir);
+    void SetMindDataJsonDir(const std::string &mindDataJsonDir);
+    void SetMindDataSchemaFile(const std::string &mindDataSchemaFile);
+    int GetAffinity() const;
+    int GetCpu() const;
+    const std::string &GetModelDir() const;
+    const std::string &GetModelInputDir() const;
+    const std::string &GetModelOutputDir() const;
+    const std::string &GetMindDataJsonDir() const;
+    const std::string &GetMindDataSchemaFile() const;
+
 private:
     Conf() = default;
     ~Conf() = default;
@@ -52,6 +67,13 @@ private:
     std::string schemaContent;
     float faceMatchingDefaultThreshold;
     int maximumImageSize;
+    int affinity;
+    int cpu;
+    std::string modelDir;
+    std::string modelInputDir;
+    std::string modelOutputDir;
+    std::string mindDataJsonDir;
+    std::string MindDataSchemaFile;
 };
 
 #endif  // TOD_CORE_CONF_H_

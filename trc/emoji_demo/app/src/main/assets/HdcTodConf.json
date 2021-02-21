@@ -4,44 +4,44 @@
     "MaximumImageSize": 51,
     "Affinity": 0,
     "CPU": 1,
-    "Threads": 1,
+    "MaxThreads": 1,
     "ModelDir": "models",
     "ModelInputDir": "inputData",
     "ModelOutputDir": "outputData",
     "MindDataJsonDir": "json",
     "MindDataSchemaFile": "schema.json"
   },
-  "Apps": [{
-    "AppName": "EmojiGame"
-  },
+  "Chains": [
+
     {
-      "AppName": "SmartAlbum"
-    }
-  ],
-  "Chains": [{
-    "ChainName": "EmojiGameAZChain",
-    "AppName": "EmojiGame",
-    "Models": [{
-      "ModelName": "Backbone",
-      "ModelFile": "EmojiGameBackbone.ms"
+      "ChainName": "EmojiGameAZChain",
+      "AppName": "EmojiGame",
+      "Models": [{
+        "ModelName": "EmojiGameBackbone",
+        "ModelFile": "emnist_bb.mindir.ms",
+        "ModelOutputTensorNames": "350"
+      },
+        {
+          "ModelName": "EmojiHeadAZ",
+          "ModelFile": "emnist_head.mindir.ms",
+          "ModelOutputTensorNames": "350"
+        }
+      ]
     },
-      {
-        "ModelName": "HeadAZ",
-        "ModelFile": "EmojiGameHeadAZ.ms"
-      }
-    ]
-  },
 
     {
       "ChainName": "EmojiGameIconsChain",
       "AppName": "EmojiGame",
-      "Models": [{
-        "ModelName": "Backbone",
-        "ModelFile": "EmojiGameBackbone.ms"
-      },
+      "Models": [
         {
-          "ModelName": "HeadIcons",
-          "ModelFile": "EmojiGameHeadIcons.ms",
+        "ModelName": "EmojiGameBackbone",
+        "ModelFile": "emnist_bb.mindir.ms",
+          "ModelOutputTensorNames": "350"
+        },
+        {
+          "ModelName": "EmojiHeadIcons",
+          "ModelFile": "emoji_head.mindir.ms",
+          "ModelOutputTensorNames": "350",
           "TrainingParameters": {
             "BatchSize": 32,
             "MaxEpochs": 100
@@ -53,19 +53,23 @@
     {
       "ChainName": "FaceRecognitionChain",
       "AppName": "SmartAlbum",
-      "Models": [{
-        "ModelName": "FaceDetection",
-        "ModelFile": "retinaface_732_1280_iod_quant_500_16.ms"
-      }, {
-        "ModelName": "FaceEmbedding",
-        "ModelFile": "mobilefacenet_iod_quant_500_16.ms"
-      },
+      "Models": [
+        {
+          "ModelName": "FaceDetection",
+          "ModelFile": "retinaface_732_1280_iod_quant_500_16.ms",
+          "ModelOutputTensorNames": "457,441,424"
+        },
+        {
+          "ModelName": "FaceEmbedding",
+          "ModelFile": "mobilefacenet_iod_quant_500_16.ms",
+          "ModelOutputTensorNames": "350"
+        },
         {
           "ModelName": "FaceClassifier",
           "ModelFile": "faceClassifier.ms",
-          "TrainingParameters": {
-            "BatchSize": 32,
-            "MaxEpochs": 100
+           "TrainingParameters": {
+              "BatchSize": 32,
+              "MaxEpochs": 100
           }
         }
       ]

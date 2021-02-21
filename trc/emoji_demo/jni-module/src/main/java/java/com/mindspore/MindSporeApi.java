@@ -1,13 +1,18 @@
 package java.com.mindspore;
 
 import android.content.Context;
+import android.content.res.AssetManager;
 import android.util.Pair;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.com.mindspore.jni.R;
+import java.io.BufferedReader;
 import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -31,26 +36,12 @@ public class MindSporeApi {
         dataFile.mkdir();
 
         try {
-            JSONObject rootObject = new JSONObject();
+//            1. copy all models to internalStorage/models
+//            2. read the json from assets and init configure
+            String jsonTxt = readJsonFile(context.getApplicationContext().getAssets(), "HdcTodConf.json");
+            JSONObject rootObject = new JSONObject(jsonTxt);
 
-            JSONObject pretrainedModelObject = getJsonObjectOfModel(EMOJI_GAME_APP, dataFile.getAbsolutePath(), EMOJI_CLASSIFIER_PRETRAINED_MODEL, "");
-            JSONObject newModelObject = getJsonObjectOfModel(EMOJI_GAME_APP, dataFile.getAbsolutePath(), EMOJI_CLASSIFIER_NEW_MODEL, "");
-
-            JSONArray modelsArray = new JSONArray();
-            modelsArray.put(pretrainedModelObject);
-            modelsArray.put(newModelObject);
-
-            JSONObject appObject = new JSONObject();
-            appObject.put("appName", EMOJI_GAME_APP);
-
-            JSONArray appsArray = new JSONArray();
-            appsArray.put(appObject);
-
-            rootObject.put("internalStoragePath", context.getFilesDir().getAbsolutePath());
-            rootObject.put("Apps", appsArray);
-            rootObject.put("Models", modelsArray);
-
-            MindSporeJNI.configure(rootObject.toString());
+            MindSporeJNI.configure(rootObject);
         } catch (Exception ignored) {}
     }
 
@@ -128,6 +119,33 @@ public class MindSporeApi {
 
         return maxConfidentPair.first;
 
+    }
+
+    private static String readJsonFile(AssetManager assetManager, String filename) {
+        String content  = "";
+
+        BufferedReader reader = null;
+        try {
+            reader = new BufferedReader(
+                    new InputStreamReader(assetManager.open(filename), "UTF-8"));
+
+            String line;
+            while ((line = reader.readLine()) != null) {
+                content += line;
+            }
+        } catch (IOException e) {
+           // Log.d(TAG, e.toString());
+        } finally {
+            if (reader != null) {
+                try {
+                    reader.close();
+                } catch (IOException e) {
+                    //Log.d(TAG, e.toString());
+                }
+            }
+        }
+
+        return content;
     }
 
 }

@@ -16,6 +16,7 @@
 #include <iostream>
 #include <fstream>
 #include <utility>
+#include <Core/ToDAPI.h>
 #include "include/context.h"
 #include "include/train/loss_monitor.h"
 #include "include/train/ckpt_saver.h"
@@ -26,7 +27,7 @@
 #include "include/vision_lite.h"
 #include "include/transforms.h"
 
-static char* TAG = "ToD APP";
+//static char* TAG = "ToD APP";
 
 using mindspore::session::TrainLoopCallBack;
 using mindspore::session::TrainLoopCallBackData;
@@ -261,23 +262,82 @@ int getRandomValue(JNIEnv* env, jstring modelName) {
 
 }
 
+namespace {
+    ToDAPI *g_todAPI;
+}
+
+static std::string Jstring2string(JNIEnv* env, jstring jStr)
+{
+    if (!jStr)
+        return "";
+
+    const jclass stringClass = env->GetObjectClass(jStr);
+    const jmethodID getBytes = env->GetMethodID(stringClass, "getBytes", "(Ljava/lang/String;)[B");
+    const auto stringJbytes = (jbyteArray)env->CallObjectMethod(jStr, getBytes, env->NewStringUTF("UTF-8"));
+
+    auto length = (size_t)env->GetArrayLength(stringJbytes);
+    jbyte* pBytes = env->GetByteArrayElements(stringJbytes, nullptr);
+
+    std::string ret = std::string(reinterpret_cast<char *>(pBytes), length);
+    env->ReleaseByteArrayElements(stringJbytes, pBytes, JNI_ABORT);
+
+    env->DeleteLocalRef(stringJbytes);
+    env->DeleteLocalRef(stringClass);
+    return ret;
+}
+
+void ParseGeneral(const JNIEnv *env, const rapidjson::Document &document)
+{
+    Conf::GetInstance().SetInternalStoragePath(document["General"]["InternalStoragePath"].GetString());
+    Conf::GetInstance().SetMaximumImageSize(document["General"]["MaximumImageSize"].GetInt());
+    Conf::GetInstance().SetAffinity(document["General"]["Affinity"].GetInt());
+    Conf::GetInstance().SetAffinity(document["General"]["CPU"].GetInt());
+    Conf::GetInstance().SetMaxThreads(document["General"]["MaxThreads"].GetInt());
+
+    Conf::GetInstance().SetModelDir(document["General"]["ModelDir"].GetString());
+    Conf::GetInstance().SetModelInputDir(document["General"]["ModelInputDir"].GetString());
+    Conf::GetInstance().SetModelOutputDir(document["General"]["ModelOutputDir"].GetString());
+    Conf::GetInstance().SetMindDataJsonDir(document["General"]["MindDataJsonDir"].GetString());
+    Conf::GetInstance().SetMindDataSchemaFile(document["General"]["MindDataSchemaFile"].GetString());
+
+    std::string schemaContent = "{\"columns\":{\"image\":{\"type\":\"uint8\",\"rank\": "
+                                "0},\"image_filename\":{\"type\": \"string\",\"rank\": 0},"
+                                "\"label\":{\"type\":\"string\",\"rank\": 0},\"id\" : {\"type\": "
+                                "\"int64\",\"rank\": 0},\"_faceFileNames\" : {\"type\": "
+                                "\"string\",\"rank\": 0},"
+                                "\"_embedding\" : {\"type\": \"float32\",\"rank\": 0},\"_isForTrain\" "
+                                ": {\"type\" : \"int32\",\"rank\": 0},"
+                                "\"_noOfFaces\" : {\"type\" : \"int32\",\"rank\": "
+                                "0},\"_boundingBoxes\" : {\"type\":\"float32\",\"rank\": 0},"
+                                "\"_confidences\" : {\"type\":\"float32\",\"rank\": 0},\"_landmarks\" "
+                                ": {\"type\":\"float32\",\"rank\": 0},"
+                                "\"_imageQualities\" : {\"type\":\"float32\",\"rank\": "
+                                "0},\"_faceEmbeddings\": {\"type\":\"float32\",\"rank\": 0} } }";
+
+    Conf::GetInstance().SetSchemaContent(schemaContent);
+    Conf::GetInstance().SetJnienv(env);
+}
+
+
 extern "C" JNIEXPORT void JNICALL
-Java_java_com_mindspore_MindSporeJNI_configure(JNIEnv* env, jclass thiz, jstring models) {
-    // TODO: implement mock configure()
-    // {internalStoragPath: string, 'package_name/data'
-    //Apps: [{appName:String}]
-    //Models:[
-    //	{   AppName: String,
-    //	    AppData: String, //internal_storage/app_name/data
-    //      ModelName: String,
-    //	    MsModelPath: String,
-    //	    MsTrainedModelPath: String,
-    //	    BatchSize: int,
-    //	    MaxEpochs: int,
-    //	    CPU: 1
-    //	    Thread: 1 }
-    //]
-    // }
+Java_java_com_mindspore_MindSporeJNI_configure(JNIEnv* env, jclass thiz, jobject conf) {
+
+    jclass jsonClass = env->FindClass("org/json/JSONObject");
+    jmethodID methodToString = env->GetMethodID(jsonClass, "toString", "()Ljava/lang/String;");
+    std::string jsonStr = Jstring2string(env, (jstring)(env->CallObjectMethod(conf, methodToString)));
+    rapidjson::Document document;
+    document.Parse(jsonStr.c_str());
+
+    if (g_todAPI == nullptr) {
+        ParseGeneral(env, document);
+
+        // Create TOD API
+        g_todAPI = new ToDAPI();
+        g_todAPI->Init();
+
+        //ParseChains(document);
+    }
+
 }
 
 extern "C" JNIEXPORT jobject JNICALL
