@@ -20,15 +20,17 @@
 #include <vector>
 #include <memory>
 #include <string>
+#include "schema/inner/model_generated.h"
 #include "backend/optimizer/common/optimizer.h"
 #include "utils/utils.h"
 
 namespace mindspore {
 namespace opt {
 
-class LayerNormFusion : public PatternProcessPass {
+/// fuse layer_norm, instance_norm into one operator
+class TfNormFusion : public PatternProcessPass {
  public:
-  explicit LayerNormFusion(const std::string &name = "layer_norm_fusion", bool multigraph = true)
+  explicit TfNormFusion(const std::string &name = "tf_norm_fusion", bool multigraph = true)
       : PatternProcessPass(name, multigraph) {
     input_ = std::make_shared<Var>();
     mean1_ = std::make_shared<Var>();
@@ -40,16 +42,18 @@ class LayerNormFusion : public PatternProcessPass {
     epsilon_ = std::make_shared<Var>();
   }
 
-  ~LayerNormFusion() override = default;
+  ~TfNormFusion() override = default;
   const BaseRef DefinePattern() const override;
   const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
 
  private:
-  bool GetAxis(const CNodePtr &input_cnode, const std::vector<int> &mean_axes, const std::vector<int> &params_shape,
-               int *begin_norm_axis, int *begin_params_axis) const;
-  bool CheckPattern(const EquivPtr &equiv, float *epsilon, int *begin_norm_axis, int *begin_params_axis) const;
-  CNodePtr CreateLayerNormNode(const FuncGraphPtr &func_graph, const EquivPtr &equiv, float epsilon,
-                               int begin_norm_axis, int begin_params_axis) const;
+  bool GetNormTypeAndAxis(const CNodePtr &input_cnode, const std::vector<int> &mean_axes,
+                          const std::vector<int> &params_shape, schema::PrimitiveType *type, int *begin_norm_axis,
+                          int *begin_params_axis) const;
+  bool CheckPattern(const EquivPtr &equiv, schema::PrimitiveType *type, float *epsilon, int *begin_norm_axis,
+                    int *begin_params_axis) const;
+  CNodePtr CreateNormNode(const FuncGraphPtr &func_graph, const EquivPtr &equiv, const schema::PrimitiveType type,
+                          float epsilon, int begin_norm_axis, int begin_params_axis) const;
   VarPtr input_ = nullptr;
   VarPtr mean1_ = nullptr;
   VarPtr mean1_axes_ = nullptr;
