@@ -22,6 +22,8 @@
 #endif
 
 namespace mindspore::lite {
+Context::Context() { this->allocator = Allocator::Create(); }
+
 InnerContext::InnerContext(const Context *context) {
   this->allocator = context->allocator;
   this->thread_num_ = context->thread_num_;
@@ -45,11 +47,8 @@ int InnerContext::Init() {
     }
   }
   if (this->allocator == nullptr) {
-    this->allocator = Allocator::Create();
-    if (this->allocator == nullptr) {
-      MS_LOG(ERROR) << "Create Allocator failed";
-      return RET_NULL_PTR;
-    }
+    MS_LOG(ERROR) << "Allocator is nullptr.";
+    return RET_NULL_PTR;
   }
   if (IsNpuEnabled()) {
     MS_LOG(DEBUG) << "NPU enabled.";
