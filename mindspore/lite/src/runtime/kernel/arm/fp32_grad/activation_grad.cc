@@ -30,6 +30,7 @@ using mindspore::schema::ActivationType_LEAKY_RELU;
 using mindspore::schema::ActivationType_RELU;
 using mindspore::schema::ActivationType_RELU6;
 using mindspore::schema::PrimitiveType_ActivationGrad;
+using mindspore::schema::PrimitiveType_GeluGrad;
 
 namespace mindspore::kernel {
 int ActivationGradCPUKernel::Init() {
@@ -105,7 +106,8 @@ kernel::LiteKernel *CpuActivationGradFp32KernelCreator(const std::vector<lite::T
                                                        const kernel::KernelKey &desc,
                                                        const mindspore::lite::PrimitiveC *primitive) {
   MS_ASSERT(opParameter != nullptr);
-  MS_ASSERT(desc.type == schema::PrimitiveType_ActivationGrad);
+  MS_ASSERT((desc.type == schema::PrimitiveType_ActivationGrad) ||
+            (desc.type == schema::PrimitiveType_ActivationGrad));
   auto *kernel = new (std::nothrow) ActivationGradCPUKernel(opParameter, inputs, outputs, ctx, primitive);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "new ActivationGradCPUKernel fail!";
@@ -123,4 +125,5 @@ kernel::LiteKernel *CpuActivationGradFp32KernelCreator(const std::vector<lite::T
 }
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_ActivationGrad, CpuActivationGradFp32KernelCreator)
+REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_GeluGrad, CpuActivationGradFp32KernelCreator)
 }  // namespace mindspore::kernel

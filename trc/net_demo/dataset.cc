@@ -257,11 +257,11 @@ std::vector<FileTuple> DataSet::ReadDir(const std::string dpath) {
     int number_of_sub_dirs = 0;
     int max_sub_dir_name = 0;
     std::filesystem::directory_iterator dir(dpath);
-    for (const auto p : dir) {
+    for (const auto &p : dir) {
       if (p.is_directory()) {
         number_of_sub_dirs++;
         std::string path = p.path().stem().string();
-        if (strspn(path.c_str(), "0123456789") != path.size()) break;
+        if (strspn(path.c_str(), "0123456789") != path.size()) continue;
         int cid = atoi(path.c_str());
         if (cid > max_sub_dir_name) max_sub_dir_name = cid;
       }
@@ -269,7 +269,6 @@ std::vector<FileTuple> DataSet::ReadDir(const std::string dpath) {
     if (max_sub_dir_name + 1 <= number_of_sub_dirs) {
       printf("Using dir name for labeling %d classes\n", number_of_sub_dirs);
       base_label_on_dir_name = true;
-      ;
       num_of_classes_ = number_of_sub_dirs;
     }
   }

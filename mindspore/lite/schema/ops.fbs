@@ -1297,7 +1297,21 @@ table AbsGrad {
     transpose_a :bool;
 }
 
+table EluGrad {
+    alpha: float = 1.0;
+}
+
+table GeluGrad {
+}
+
+table SqrtGrad {
+}
+
+table RsqrtGrad {
+}
+
 table LNGrad {
    begin_params_axis : int;
    begin_norm_axis : int; 
 }
+

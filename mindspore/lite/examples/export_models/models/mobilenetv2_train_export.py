@@ -23,7 +23,7 @@ from mindspore import context, Tensor, nn
 from mindspore.train.serialization import export
 
 context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU", save_graphs=False)
-batch = 16
+batch = 4
 
 #n = MobileNetV2()
 backbone_net = MobileNetV2Backbone()

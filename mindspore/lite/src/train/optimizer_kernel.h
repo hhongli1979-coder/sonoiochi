@@ -70,10 +70,12 @@ class OptimizerKernel : public LiteKernel {
       std::fill(grad_sum_, grad_sum_ + elem_num, 0);
     } else {
       if (grad_sum_ != nullptr) {
+        OptimizerStep();
         context_->allocator->Free(grad_sum_);
         grad_sum_ = nullptr;
       }
     }
+    weightUpdateMod_ = WeightUpdateMode::VIRTUAL_BATCH;
     return RET_OK;
   }
 
@@ -98,7 +100,10 @@ class OptimizerKernel : public LiteKernel {
     return RET_OK;
   }
 
-  int Eval() override { return OptimizerStep(); }
+  int Eval() override {
+    OptimizerStep();
+    return LiteKernel::Eval();
+  }
 
  protected:
   float default_lr_ = 0.0f;

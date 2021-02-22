@@ -19,41 +19,46 @@ class GlobalAvgPooling(MS.nn.Cell):
         return x
 
 class EmojiModel(MS.nn.Cell):
-    def __init__(self):
+    def __init__(self, wayc, use_bb, use_head):
         super(EmojiModel, self).__init__()
-        self.relu = MS.nn.ReLU()
-        self.maxpool = MS.nn.MaxPool2d(kernel_size=2, stride=2)
-        self.gap = GlobalAvgPooling()
-        self.c1 = MS.nn.Conv2d(1, 32, (3, 3), (1, 1), pad_mode='pad', padding=1, dilation=(1, 1), group=1, has_bias=True)
-        self.bn1 = MS.nn.BatchNorm2d(32)
-        self.c2 = MS.nn.Conv2d(32, 64, (3, 3), (1, 1), pad_mode='pad', padding=1, dilation=(1, 1), group=1, has_bias=True)
-        self.bn2 = MS.nn.BatchNorm2d(64)
-        self.c3 = MS.nn.Conv2d(64, 128, (3, 3), (1, 1), pad_mode='pad', padding=1, dilation=(1, 1), group=1, has_bias=True)
-        self.bn3 = MS.nn.BatchNorm2d(128)
-        self.c4 = MS.nn.Conv2d(128, 256, (3, 3), (1, 1), pad_mode='pad', padding=1, dilation=(1, 1), group=1, has_bias=True)
-        self.bn4 = MS.nn.BatchNorm2d(256)
-        self.c5 = MS.nn.Conv2d(256, 10, (3, 3), (1, 1), pad_mode='pad', padding=1, dilation=(1, 1), group=1, has_bias=True)
+        self.use_head = use_head
+        self.use_bb = use_bb
+        if use_bb:
+            self.relu = MS.nn.ReLU()
+            self.maxpool = MS.nn.MaxPool2d(kernel_size=2, stride=2)
+            self.c1 = MS.nn.Conv2d(1, 32, (3, 3), (1, 1), pad_mode='pad', padding=1, dilation=(1, 1), group=1, has_bias=True)
+            self.bn1 = MS.nn.BatchNorm2d(32)
+            self.c2 = MS.nn.Conv2d(32, 64, (3, 3), (1, 1), pad_mode='pad', padding=1, dilation=(1, 1), group=1, has_bias=True)
+            self.bn2 = MS.nn.BatchNorm2d(64)
+            self.c3 = MS.nn.Conv2d(64, 128, (3, 3), (1, 1), pad_mode='pad', padding=1, dilation=(1, 1), group=1, has_bias=True)
+            self.bn3 = MS.nn.BatchNorm2d(128)
+            self.c4 = MS.nn.Conv2d(128, 256, (3, 3), (1, 1), pad_mode='pad', padding=1, dilation=(1, 1), group=1, has_bias=True)
+            self.bn4 = MS.nn.BatchNorm2d(256)
+        if use_head:
+            self.c5 = MS.nn.Conv2d(256, wayc, (3, 3), (1, 1), pad_mode='pad', padding=1, dilation=(1, 1), group=1, has_bias=True)
+            self.gap = GlobalAvgPooling()
 
     def construct(self, x):
-        x = self.c1(x)
-        x = self.bn1(x)
-        x = self.relu(x)
-        x = self.maxpool(x)
+        if self.use_bb:
+            x = self.c1(x)
+            x = self.bn1(x)
+            x = self.relu(x)
+            x = self.maxpool(x)
 
-        x = self.c2(x)
-        x = self.bn2(x)
-        x = self.relu(x)
-        x = self.maxpool(x)
+            x = self.c2(x)
+            x = self.bn2(x)
+            x = self.relu(x)
+            x = self.maxpool(x)
 
-        x = self.c3(x)
-        x = self.bn3(x)
-        x = self.relu(x)
-        x = self.maxpool(x)
+            x = self.c3(x)
+            x = self.bn3(x)
+            x = self.relu(x)
+            x = self.maxpool(x)
 
-        x = self.c4(x)
-        x = self.bn4(x)
-        x = self.relu(x)
-
-        x = self.c5(x)
-        x = self.gap(x)
+            x = self.c4(x)
+            x = self.bn4(x)
+            x = self.relu(x)
+        if self.use_head:
+            x = self.c5(x)
+            x = self.gap(x)
         return x
