@@ -45,7 +45,7 @@ int TrainLoopAppAdapter::TrainApp(int epochs, MindDataAdapter *ds, std::vector<T
     cb_data.epoch_ = epoch_++;
     for (auto cb : cbs) cb->EpochBegin(cb_data);
 
-    //ds->Restart();
+    ds->RestartIter();
     MDRow row;
     struct timespec c_start1 {};
     int success = ds->GetNext(row);

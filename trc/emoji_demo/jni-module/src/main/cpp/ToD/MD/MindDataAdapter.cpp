@@ -25,6 +25,7 @@ MDToDApi_UpdateStringArray_t MindDataAdapter::updateStringArray = nullptr;
 MDToDApi_UpdateFloatArray_t MindDataAdapter::updateFloatArray = nullptr;
 MDToDApi_UpdateIsForTrain_t MindDataAdapter::updateIsForTrain = nullptr;
 MDToDApi_UpdateNoOfFaces_t MindDataAdapter::updateNoOfFaces = nullptr;
+//MDToDApi_RestartIter_t MindDataAdapter::restartIter = nullptr;
 
 void MindDataAdapter::ConnectLib()
 {
@@ -46,6 +47,7 @@ void MindDataAdapter::ConnectLib()
     updateFloatArray = (MDToDApi_UpdateFloatArray_t)::dlsym(pLib, "MDToDApi_UpdateFloatArray");
     updateIsForTrain = (MDToDApi_UpdateIsForTrain_t)::dlsym(pLib, "MDToDApi_UpdateIsForTrain");
     updateNoOfFaces = (MDToDApi_UpdateNoOfFaces_t)::dlsym(pLib, "MDToDApi_UpdateNoOfFaces");
+    //restartIter = MDToDApi_RestartIter;
 
     if (createPipeLine == nullptr) {
         __android_log_print(ANDROID_LOG_ERROR, TAG, "createPipeLine not found");
@@ -249,6 +251,11 @@ void MindDataAdapter::updateRow(const MDToDResult_t& MDResults, MDRow& row)
         }
     }
 }
+
+void MindDataAdapter::RestartIter() {
+  MDToDApi_RestartIter(adpMDToDApi);
+}
+
 
 int MindDataAdapter::GetNext(MDRow& row)
 {

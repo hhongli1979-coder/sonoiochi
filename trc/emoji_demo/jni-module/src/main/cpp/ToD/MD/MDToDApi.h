@@ -70,5 +70,9 @@ typedef int (*MDToDApi_UpdateIsForTrain_t)(MDToDApi *pMDToDApi, uint8_t isForTra
 typedef int (*MDToDApi_UpdateNoOfFaces_t)(MDToDApi *pMDToDApi, int32_t noOfFaces);
 typedef int (*MDToDApi_Stop_t)(MDToDApi *pMDToDApi);
 typedef int (*MDToDApi_Destroy_t)(MDToDApi *pMDToDApi);
+typedef int (*MDToDApi_RestartIter_t)(MDToDApi *pMDToDApi);
+
+extern "C" int MDToDApi_RestartIter(MDToDApi *pMDToDApi);
+
 
 #endif
