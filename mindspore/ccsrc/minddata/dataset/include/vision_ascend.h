@@ -29,16 +29,10 @@
 namespace mindspore {
 namespace dataset {
 
-// Transform operations for performing computer vision.
-namespace vision {
+class TensorOperation;
 
-// Char arrays storing name of corresponding classes (in alphabetical order)
-constexpr char kDvppCropJpegOperation[] = "DvppCropJpeg";
-constexpr char kDvppDecodeResizeOperation[] = "DvppDecodeResize";
-constexpr char kDvppDecodeResizeCropOperation[] = "DvppDecodeResizeCrop";
-constexpr char kDvppDecodeJpegOperation[] = "DvppDecodeJpeg";
-constexpr char kDvppDecodePngOperation[] = "DvppDecodePng";
-constexpr char kDvppResizeJpegOperation[] = "DvppResizeJpeg";
+// Transform operations for performing DVPP computer vision.
+namespace vision {
 
 class DvppCropJpegOperation;
 class DvppDecodeResizeOperation;
@@ -55,11 +49,22 @@ class DvppResizeJpegOperation;
 ///     and the accuracy of inference is lower than the accuracy of training;
 ///     and the input image size should be in range [32*32, 2048*2048].
 ///     Only images with an even resolution can be output. The output of odd resolution is not supported.
-/// \param[in] crop vector representing the output size of the final crop image.
-/// \param[in] size A vector representing the output size of the intermediate resized image.
-///     If size is a single value, the shape will be a square. If size has 2 values, it should be (height, width).
-/// \return Shared pointer to the current TensorOperation.
-std::shared_ptr<DvppCropJpegOperation> DvppCropJpeg(std::vector<uint32_t> crop = {256, 256});
+class DvppCropJpeg : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  /// \param[in] crop vector representing the output size of the final crop image.
+  explicit DvppCropJpeg(std::vector<uint32_t> crop = {256, 256});
+
+  /// \brief Destructor.
+  ~DvppCropJpeg() = default;
+
+  /// \brief Function to convert TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  std::vector<uint32_t> crop_;
+};
 
 /// \brief Function to create a DvppDecodeResizeJpeg TensorOperation.
 /// \notes Tensor operation to decode and resize JPEG image using the simulation algorithm of Ascend series
@@ -69,12 +74,24 @@ std::shared_ptr<DvppCropJpegOperation> DvppCropJpeg(std::vector<uint32_t> crop =
 ///     and the accuracy of inference is lower than the accuracy of training;
 ///     and the input image size should be in range [32*32, 2048*2048].
 ///     Only images with an even resolution can be output. The output of odd resolution is not supported.
-/// \param[in] crop vector representing the output size of the final crop image.
-/// \param[in] size A vector representing the output size of the intermediate resized image.
-///     If size is a single value, smaller edge of the image will be resized to this value with
-///     the same image aspect ratio. If size has 2 values, it should be (height, width).
-/// \return Shared pointer to the current TensorOperation.
-std::shared_ptr<DvppDecodeResizeOperation> DvppDecodeResizeJpeg(std::vector<uint32_t> resize = {256, 256});
+class DvppDecodeResizeJpeg : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  /// \param[in] resize A vector representing the output size of the intermediate resized image.
+  ///     If size is a single value, smaller edge of the image will be resized to this value with
+  ///     the same image aspect ratio. If size has 2 values, it should be (height, width).
+  explicit DvppDecodeResizeJpeg(std::vector<uint32_t> resize = {256, 256});
+
+  /// \brief Destructor.
+  ~DvppDecodeResizeJpeg() = default;
+
+  /// \brief Function to convert TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  std::vector<uint32_t> resize_;
+};
 
 /// \brief Function to create a DvppDecodeResizeCropJpeg TensorOperation.
 /// \notes Tensor operation to decode and resize JPEG image using the simulation algorithm of Ascend series
@@ -84,13 +101,26 @@ std::shared_ptr<DvppDecodeResizeOperation> DvppDecodeResizeJpeg(std::vector<uint
 ///     and the accuracy of inference is lower than the accuracy of training;
 ///     and the input image size should be in range [32*32, 2048*2048].
 ///     Only images with an even resolution can be output. The output of odd resolution is not supported.
-/// \param[in] crop vector representing the output size of the final crop image.
-/// \param[in] Resize vector representing the output size of the intermediate resized image.
-///     If size is a single value, smaller edge of the image will be resized to the value with
-///     the same image aspect ratio. If size has 2 values, it should be (height, width).
-/// \return Shared pointer to the current TensorOperation.
-std::shared_ptr<DvppDecodeResizeCropOperation> DvppDecodeResizeCropJpeg(std::vector<uint32_t> crop = {224, 224},
-                                                                        std::vector<uint32_t> resize = {256, 256});
+class DvppDecodeResizeCropJpeg : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  /// \param[in] crop vector representing the output size of the final crop image.
+  /// \param[in] resize vector representing the output size of the intermediate resized image.
+  ///     If size is a single value, smaller edge of the image will be resized to the value with
+  ///     the same image aspect ratio. If size has 2 values, it should be (height, width).
+  explicit DvppDecodeResizeCropJpeg(std::vector<uint32_t> crop = {224, 224}, std::vector<uint32_t> resize = {256, 256});
+
+  /// \brief Destructor.
+  ~DvppDecodeResizeCropJpeg() = default;
+
+  /// \brief Function to convert TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  std::vector<uint32_t> crop_;
+  std::vector<uint32_t> resize_;
+};
 
 /// \brief Function to create a DvppDecodeJpeg TensorOperation.
 /// \notes Tensor operation to decode JPEG image using the simulation algorithm of Ascend series
@@ -100,8 +130,18 @@ std::shared_ptr<DvppDecodeResizeCropOperation> DvppDecodeResizeCropJpeg(std::vec
 ///     and the accuracy of inference is lower than the accuracy of training;
 ///     and the input image size should be in range [32*32, 2048*2048].
 ///     Only images with an even resolution can be output. The output of odd resolution is not supported.
-/// \return Shared pointer to the current TensorOperation.
-std::shared_ptr<DvppDecodeJpegOperation> DvppDecodeJpeg();
+class DvppDecodeJpeg : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  DvppDecodeJpeg();
+
+  /// \brief Destructor.
+  ~DvppDecodeJpeg() = default;
+
+  /// \brief Function to convert TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+};
 
 /// \brief Function to create a DvppDecodePng TensorOperation.
 /// \notes Tensor operation to decode PNG image using the simulation algorithm of Ascend series
@@ -111,8 +151,18 @@ std::shared_ptr<DvppDecodeJpegOperation> DvppDecodeJpeg();
 ///     and the accuracy of inference is lower than the accuracy of training;
 ///     and the input image size should be in range [32*32, 2048*2048].
 ///     Only images with an even resolution can be output. The output of odd resolution is not supported.
-/// \return Shared pointer to the current TensorOperation.
-std::shared_ptr<DvppDecodePngOperation> DvppDecodePng();
+class DvppDecodePng : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  DvppDecodePng();
+
+  /// \brief Destructor.
+  ~DvppDecodePng() = default;
+
+  /// \brief Function to convert TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+};
 
 /// \brief Function to create a DvppResizeJpeg TensorOperation.
 /// \notes Tensor operation to resize JPEG image using Ascend series chip DVPP module.
@@ -122,96 +172,23 @@ std::shared_ptr<DvppDecodePngOperation> DvppDecodePng();
 ///     and the accuracy of inference is lower than the accuracy of training;
 ///     and the input image size should be in range [32*32, 2048*2048].
 ///     Only images with an even resolution can be output. The output of odd resolution is not supported.
-/// \param[in] resize vector represents the shape of image after resize.
-/// \return Shared pointer to the current TensorOperation.
-std::shared_ptr<DvppResizeJpegOperation> DvppResizeJpeg(std::vector<uint32_t> resize = {256, 256});
-
-class DvppCropJpegOperation : public TensorOperation {
+class DvppResizeJpeg : public TensorTransform {
  public:
-  explicit DvppCropJpegOperation(const std::vector<uint32_t> &resize);
+  /// \brief Constructor.
+  /// \param[in] resize vector represents the shape of image after resize.
+  explicit DvppResizeJpeg(std::vector<uint32_t> resize = {256, 256});
 
-  ~DvppCropJpegOperation() = default;
+  /// \brief Destructor.
+  ~DvppResizeJpeg() = default;
 
-  std::shared_ptr<TensorOp> Build() override;
-
-  Status ValidateParams() override;
-
-  std::string Name() const override { return kDvppCropJpegOperation; }
-
- private:
-  std::vector<uint32_t> crop_;
-};
-
-class DvppDecodeResizeOperation : public TensorOperation {
- public:
-  explicit DvppDecodeResizeOperation(const std::vector<uint32_t> &resize);
-
-  ~DvppDecodeResizeOperation() = default;
-
-  std::shared_ptr<TensorOp> Build() override;
-
-  Status ValidateParams() override;
-
-  std::string Name() const override { return kDvppDecodeResizeOperation; }
+  /// \brief Function to convert TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
 
  private:
   std::vector<uint32_t> resize_;
 };
 
-class DvppDecodeResizeCropOperation : public TensorOperation {
- public:
-  explicit DvppDecodeResizeCropOperation(const std::vector<uint32_t> &crop, const std::vector<uint32_t> &resize);
-
-  ~DvppDecodeResizeCropOperation() = default;
-
-  std::shared_ptr<TensorOp> Build() override;
-
-  Status ValidateParams() override;
-
-  std::string Name() const override { return kDvppDecodeResizeCropOperation; }
-
- private:
-  std::vector<uint32_t> crop_;
-  std::vector<uint32_t> resize_;
-};
-
-class DvppDecodeJpegOperation : public TensorOperation {
- public:
-  ~DvppDecodeJpegOperation() = default;
-
-  std::shared_ptr<TensorOp> Build() override;
-
-  Status ValidateParams() override;
-
-  std::string Name() const override { return kDvppDecodeJpegOperation; }
-};
-
-class DvppDecodePngOperation : public TensorOperation {
- public:
-  ~DvppDecodePngOperation() = default;
-
-  std::shared_ptr<TensorOp> Build() override;
-
-  Status ValidateParams() override;
-
-  std::string Name() const override { return kDvppDecodePngOperation; }
-};
-
-class DvppResizeJpegOperation : public TensorOperation {
- public:
-  explicit DvppResizeJpegOperation(const std::vector<uint32_t> &resize);
-
-  ~DvppResizeJpegOperation() = default;
-
-  std::shared_ptr<TensorOp> Build() override;
-
-  Status ValidateParams() override;
-
-  std::string Name() const override { return kDvppResizeJpegOperation; }
-
- private:
-  std::vector<uint32_t> resize_;
-};
 }  // namespace vision
 }  // namespace dataset
 }  // namespace mindspore
