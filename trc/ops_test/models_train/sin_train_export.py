@@ -22,14 +22,12 @@ class SingleLayer(nn.Cell):
         self.bias = Parameter(initializer(bias_init, CHANNELS), name="bias")
         self.bias_add = P.BiasAdd()
         self.layer = P.Sin()
-        self.mean = P.ReduceMax(keep_dims=False)
-        #self.flatten = P.Flatten()
+        self.flatten = P.Flatten()
 
     def construct(self, x):
         x = self.bias_add(x, self.bias)
         x = self.layer(x)
-        x = self.mean(x, (2, 3))
-        #x = self.flatten(x)
+        x = self.flatten(x)
         return x
 
 M.context.set_context(mode=M.context.PYNATIVE_MODE,device_target="GPU", save_graphs=False)
