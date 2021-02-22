@@ -523,54 +523,6 @@ AbstractBasePtr PyInferRes2Abstract(const PrimitivePyPtr &prim_py, const py::dic
   return res_spec;
 }
 }  // end anonymous namespace
-
-EvalResultPtr StandardPrimEvaluator::EvalPyCheckPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args) {
-  auto prim_py = dyn_cast<PrimitivePy>(prim_);
-  if (prim_py == nullptr) {
-    MS_LOG(EXCEPTION) << "The primitive with type 'kPrimTypePyInferCheck' should be a python primitive.";
-  }
-
-  // Call checking method '__check__' for subclass of 'PrimitiveWithCheck'
-  MS_LOG(DEBUG) << "Begin input args checking for: " << prim_py->ToString();
-  auto py_args = PreparePyInputs(prim_py, args);
-  prim_py->RunCheck(py_args);
-
-  prim_->BeginRecordAddAttr();
-  AbstractBasePtr abs_base = eval_impl_(engine, prim_, args);
-  prim_->EndRecordAddAttr();
-  auto added_attrs = prim_->evaluate_added_attrs();
-
-  if (!py::hasattr(prim_py->GetPyObj(), PY_PRIM_METHOD_INFER_VALUE)) {
-    return std::make_shared<EvalResult>(abs_base, std::make_shared<AttrValueMap>(added_attrs));
-  }
-
-  // Call method 'infer_value' for primitive with this method for constant propagation
-  py::tuple py_vals(py_args.size());
-  for (size_t i = 0; i < py_args.size(); ++i) {
-    py_vals[i] = py_args[i][ATTR_VALUE];
-  }
-  py::object py_ret = prim_py->RunInferValue(py_vals);
-  if (py::isinstance<py::none>(py_ret)) {
-    return std::make_shared<EvalResult>(abs_base, std::make_shared<AttrValueMap>(added_attrs));
-  }
-
-  // Convert pyobject to Value, then to AbstractValue
-  ValuePtr converted_ret = nullptr;
-  TypePtr dtype = abs_base->BuildType();
-  bool converted = parse::ConvertData(py_ret, &converted_ret, false, dtype);
-  if (!converted) {
-    MS_LOG(EXCEPTION) << "Convert data failed";
-  }
-  auto res_spec = FromValue(converted_ret);
-  MS_EXCEPTION_IF_NULL(res_spec);
-  if (res_spec->isa<AbstractTensor>()) {
-    // Replace to tensor constant node in specialize
-    auto res_tensor = res_spec->cast<AbstractTensorPtr>();
-    res_tensor->set_value(converted_ret);
-  }
-  return std::make_shared<EvalResult>(res_spec, std::make_shared<AttrValueMap>(added_attrs));
-}
-
 EvalResultPtr StandardPrimEvaluator::EvalPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args) {
   if (prims_to_skip_undetermined_infer.find(prim_->name()) == prims_to_skip_undetermined_infer.end()) {
     auto ret_abstract = AbstractEval(args);
@@ -579,11 +531,6 @@ EvalResultPtr StandardPrimEvaluator::EvalPrim(const AnalysisEnginePtr &engine, c
       return ret_abstract;
     }
   }
-
-  if (prim_->prim_type() == PrimType::kPrimTypePyInferCheck) {
-    return EvalPyCheckPrim(engine, args);
-  }
-
   prim_->BeginRecordAddAttr();
   AbstractBasePtr abs_base = eval_impl_(engine, prim_, args);
   prim_->EndRecordAddAttr();

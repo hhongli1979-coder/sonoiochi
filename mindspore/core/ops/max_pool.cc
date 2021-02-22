@@ -96,7 +96,17 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
   auto in_shape = CheckAndConvertUtils::ConvertShapePtrToShape("x_shape", input_args[0]->GetShapeTrack(), op_name);
-  auto format = Format(GetValue<int64_t>(primitive->GetAttr(kFormat)));
+  auto format_attr = primitive->GetAttr(kFormat);
+  Format format = NCHW;
+  MS_EXCEPTION_IF_NULL(format_attr);
+  if (format_attr->isa<StringImm>()) {
+    auto format_str = GetValue<string>(format_attr);
+    if (format_str == "NHWC") {
+      format = NHWC;
+    }
+  } else {
+    format = Format(GetValue<int64_t>(primitive->GetAttr(kFormat)));
+  }
   if (format == NHWC) {
     in_shape = {in_shape[0], in_shape[3], in_shape[1], in_shape[2]};
   }
@@ -104,7 +114,17 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   auto kernel_size = GetValue<std::vector<int64_t>>(primitive->GetAttr(kKernelSize));
   auto pad_mode_value = (primitive->GetAttr(kPadMode));
   PadMode pad_mode = PAD;
-  pad_mode = PadMode(GetValue<int64_t>(pad_mode_value));
+  MS_EXCEPTION_IF_NULL(pad_mode_value);
+  if (pad_mode_value->isa<StringImm>()) {
+    auto pad_mode_string = GetValue<string>(pad_mode_value);
+    if (pad_mode_string == "VALID") {
+      pad_mode = VALID;
+    } else if (pad_mode_string == "SAME") {
+      pad_mode = SAME;
+    }
+  } else {
+    pad_mode = PadMode(GetValue<int64_t>(pad_mode_value));
+  }
   auto batch = in_shape[0];
   auto channel = in_shape[1];
   auto in_h = in_shape[2];

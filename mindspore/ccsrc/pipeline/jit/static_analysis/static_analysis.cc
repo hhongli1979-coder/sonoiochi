@@ -388,8 +388,14 @@ EvaluatorPtr GetPrimEvaluator(const PrimitivePtr &prim, const AnalysisEnginePtr 
   if (prim->Hash() == prim::kPrimMixedPrecisionCast->Hash() && prim->name() == prim::kPrimMixedPrecisionCast->name()) {
     return std::make_shared<MixedPrecisionCastEvaluator>(prim);
   }
-
   EvaluatorPtr evaluator = nullptr;
+  // find infer function in the infer function map
+  StandardPrimitiveEvalImpl eval_impl = GetPrimitiveInferImpl(prim);
+  if (eval_impl != nullptr) {
+    return std::make_shared<StandardPrimEvaluator>(prim, eval_impl);
+  }
+
+  // if infer function not founded in the infer map using python infer instead
   if (prim->HasPyEvaluator()) {
     auto prim_py = dyn_cast<PrimitivePy>(prim);
     if (prim_py != nullptr) {
@@ -406,17 +412,6 @@ EvaluatorPtr GetPrimEvaluator(const PrimitivePtr &prim, const AnalysisEnginePtr 
       return evaluator;
     }
     MS_LOG(EXCEPTION) << "The primitive with python evaluator should be a python primitive.";
-  }
-
-  if (prim->isa<PrimitivePy>() || prim->HasAttr()) {
-    if (engine == nullptr) {
-      (void)GetPrimEvaluatorConstructors();
-    }
-    // If a primitive may have attr, try to create a new evaluator.
-    StandardPrimitiveEvalImpl eval_impl = GetPrimitiveInferImpl(prim);
-    if (eval_impl != nullptr) {
-      return std::make_shared<StandardPrimEvaluator>(prim, eval_impl);
-    }
   }
 
   if (engine == nullptr) {
