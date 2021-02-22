@@ -12,7 +12,7 @@
 #include <cstddef>
 #include <string>
 
-static char* TAG = "JNI CPP LOG:";
+static char const * TAG = "ToD CPP LOG:";
 
 extern bool g_preemptiveModeFlag;
 

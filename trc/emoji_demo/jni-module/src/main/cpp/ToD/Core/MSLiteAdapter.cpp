@@ -13,7 +13,8 @@ mindspore::session::LiteSession* MSLiteAdapter::CreateMsSession(const std::strin
 
     std::unique_ptr<char []> buf = nullptr;
     size_t netSize = 0;
-    FileHelper::GetInstance().ReadFile(net, &netSize, &buf);
+    std::string netPath = Conf::GetInstance().GetInternalStoragePath() + "/" + Conf::GetInstance().GetModelDir() + "/" + net;
+    FileHelper::GetInstance().ReadFile(netPath, &netSize, &buf);
     auto model = mindspore::lite::Model::Import(buf.get(), netSize);
 
     std::unique_ptr<mindspore::lite::Context> msContext = std::make_unique<mindspore::lite::Context>();
