@@ -29,6 +29,12 @@ constexpr const char *kFormatTransTranspose2 = "FormatTransTransposeOp2";
 constexpr const char *kFormatTransPassOp = "FormatTransPassOp";
 constexpr const char *kNc2NhAndNh2NcFusionPattern = "Nc2NhAndNh2NcFusionPattern";
 constexpr const char *kNh2NcAndNc2NhPassFusionPattern = "Nh2NcAndNc2NhPassFusionPattern";
+constexpr const char *kTransposeReshapeFusionPattern = "TransposeReshapeFusionPattern";
+constexpr const char *kTransposeReshapeTranspose1 = "TransposeReshapeTranspose1";
+constexpr const char *kTransposeReshapeReshape1 = "TransposeReshapeReshape1";
+constexpr const char *kTransposeReshapeTranspose2 = "TransposeReshapeTranspose2";
+constexpr const char *kTransposeReshapeReshape2 = "TransposeReshapeReshape2";
+constexpr const char *kTransposeReshapeTranspose3 = "TransposeReshapeTranspose3";
 
 class FormatTransFusionPass : public FusionPass {
  public:
@@ -37,6 +43,9 @@ class FormatTransFusionPass : public FusionPass {
   ~FormatTransFusionPass() override = default;
 
   STATUS DefinePattern() override;
+
+  STATUS TransposeReshapeFusion(schema::MetaGraphT *graph,
+                                std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath);
 
   STATUS DoFusion(schema::MetaGraphT *graph, const std::string &patternName,
                   std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) override;

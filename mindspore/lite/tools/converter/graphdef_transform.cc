@@ -43,6 +43,7 @@
 #include "tools/converter/legacy_optimizer/graph/subgraph_node_pass.h"
 #include "tools/converter/legacy_optimizer/graph/subgraph_tensor_pass.h"
 #include "tools/converter/legacy_optimizer/graph/nested_loop_expand_pass.h"
+#include "tools/converter/legacy_optimizer/graph/same_parallel_node_merge_pass.h"
 
 using std::string;
 namespace mindspore::lite {
@@ -282,6 +283,16 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
     status = nestedLoopOptimizer.Run(graphDefT);
     if (status != RET_OK && status != RET_NO_CHANGE) {
       MS_LOG(ERROR) << "Run nestedLoopOptimizer graphPasses Failed";
+      return status;
+    }
+  }
+
+  {
+    Optimizer sameParallelNodeMergeOptimizer;
+    sameParallelNodeMergeOptimizer.AddPass(new (std::nothrow) SameParallelNodeMergePass());
+    status = sameParallelNodeMergeOptimizer.Run(graphDefT);
+    if (status != RET_OK && status != RET_NO_CHANGE) {
+      MS_LOG(ERROR) << "Run sameParallelNodeMergeOptimizer graphPasses Failed";
       return status;
     }
   }
