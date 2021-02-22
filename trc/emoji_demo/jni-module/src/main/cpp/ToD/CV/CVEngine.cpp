@@ -13,21 +13,6 @@ CVEngine::CVEngine()
     }
 }
 
-CVEngine::CVEngine(const CVEngine& cvEngine)
-{
-    *this = cvEngine;
-}
-
-CVEngine& CVEngine::operator=(const CVEngine& cvEngine)
-{
-    ImageToolsInit();
-    brisqueModel = std::make_unique<Brisque>(Conf::GetInstance().GetInternalStoragePath() + "/Models/brisque_svm.txt");
-    if (brisqueModel == nullptr) {
-        __android_log_print(ANDROID_LOG_ERROR, TAG, "ERROR: Brisque could not allocated!!!!");
-    }
-    *brisqueModel = *(cvEngine.brisqueModel);
-}
-
 CVEngine::~CVEngine() {}
 
 void CVEngine::UpdateOrientationAfineMat(ImageSize srcImage, int *rotationDstWidth, int *rotationDstHeight,

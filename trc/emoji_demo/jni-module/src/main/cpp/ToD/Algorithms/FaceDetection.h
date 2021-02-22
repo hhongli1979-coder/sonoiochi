@@ -61,6 +61,7 @@ public:
     ToDResults* Calc(std::string folder, std::string filename) override
     {
         // Do nothing
+        return nullptr;
     }
 
 private:

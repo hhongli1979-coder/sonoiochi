@@ -10,10 +10,8 @@
 #include <string>
 
 #include "../../include/rapidjson/document.h"
-#include "Algorithms/Embeddings.h"
 #include "Algorithms/FaceDetection.h"
 #include "Algorithms/FaceEmbedding.h"
-#include "Algorithms/FewShotPredefinedCategories.h"
 #include "Algorithms/ToDAlgorithm.h"
 #include "Core/Common.h"
 #include "Statistics.h"
