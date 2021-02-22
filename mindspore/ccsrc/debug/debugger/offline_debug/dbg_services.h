@@ -102,7 +102,7 @@ class DbgServices {
 
   ~DbgServices();
 
-  int32_t Initialize(std::string dump_folder_path);
+  int32_t Initialize(std::string dump_folder_path, bool is_sync_mode);
 
   int32_t AddWatchpoint(unsigned int id, unsigned int watch_condition, std::map<std::string, std::map<std::string, std::variant<bool, std::vector<uint32_t>>>> check_nodes, std::vector<parameter_t> parameter_list);
 

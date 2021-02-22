@@ -30,11 +30,12 @@
     return "1.2.0";
   }
 
-  int32_t DbgServices::Initialize(std::string dump_folder_path) {
+  int32_t DbgServices::Initialize(std::string dump_folder_path, bool is_sync_mode) {
     MS_LOG(INFO) << "cpp DbgServices initialize dump folder path " << dump_folder_path;
+    MS_LOG(INFO) << "cpp DbgServices initialize sync mode " << is_sync_mode;
     debug_services->SetDumpDir(dump_folder_path);
+    debug_services->SetSyncMode(is_sync_mode);
     return 0;
-
   }
 
   int32_t DbgServices::AddWatchpoint(unsigned int id, unsigned int watch_condition, std::map<std::string, std::map<std::string, std::variant<bool, std::vector<uint32_t>>>> check_nodes, std::vector<parameter_t> parameter_list) {

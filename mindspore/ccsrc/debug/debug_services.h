@@ -245,6 +245,10 @@ class DebugServices {
 
   std::string GetDumpDir();
 
+  void SetSyncMode(bool is_sync_mode);
+
+  bool GetSyncMode();
+
  private:
   std::mutex lock_;
 
@@ -252,6 +256,7 @@ class DebugServices {
   std::unordered_map<std::string, std::set<int32_t>> wp_id_cache;
   std::unordered_map<unsigned int, watchpoint_t> watchpoint_table;
   std::string dump_dir;
+  bool is_sync_mode;
 
   TensorLoader *tensor_loader_;
 };

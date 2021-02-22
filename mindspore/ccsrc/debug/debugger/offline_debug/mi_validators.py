@@ -21,7 +21,7 @@ import dbg_services as cds
 import numpy as np
 
 def check_init(method):
-    """Wrapper method to check the parameters of DbgServices Initialize."""
+    """Wrapper method to check the parameters of DbgServices init."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -34,6 +34,20 @@ def check_init(method):
         return method(self, *args, **kwargs)
 
     return new_method
+
+def check_initialize(method):
+    """Wrapper method to check the parameters of DbgServices Initialize."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [is_sync_mode], _ = parse_user_args(method, *args, **kwargs)
+
+        type_check(is_sync_mode, (bool,), "is_sync_mode")
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
 ##CheckHere!
 def check_add_watchpoint(method):
     """Wrapper method to check the parameters of DbgServices AddWatchpoint."""

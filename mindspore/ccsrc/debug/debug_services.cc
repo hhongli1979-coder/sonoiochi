@@ -587,6 +587,14 @@ std::string DebugServices::GetDumpDir() {
   return dump_dir;
 }
 
+void DebugServices::SetSyncMode(bool is_sync_mode) {
+  this->is_sync_mode = is_sync_mode;
+}
+
+bool DebugServices::GetSyncMode() {
+  return is_sync_mode;
+}
+
 #ifdef ONLINE_DBG_MODE 
 }  // namespace mindspore
 #endif
