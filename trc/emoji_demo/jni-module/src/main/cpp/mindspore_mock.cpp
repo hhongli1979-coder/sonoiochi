@@ -2,6 +2,8 @@
 // Created by Mikhail Bobrikovich on 2/14/21.
 //
 
+#include "Core/ToDAPI.h"
+
 #include <string.h>
 #include <stdlib.h>
 #include <time.h>
@@ -16,7 +18,6 @@
 #include <iostream>
 #include <fstream>
 #include <utility>
-#include <Core/ToDAPI.h>
 #include "include/context.h"
 #include "include/train/loss_monitor.h"
 #include "include/train/ckpt_saver.h"
@@ -26,8 +27,6 @@
 #include "include/datasets.h"
 #include "include/vision_lite.h"
 #include "include/transforms.h"
-
-//static char* TAG = "ToD APP";
 
 using mindspore::session::TrainLoopCallBack;
 using mindspore::session::TrainLoopCallBackData;

@@ -13,16 +13,9 @@
 .externalNativeBuild
 .cxx
 local.properties
-# Dynamic libraries
-!*.so
-!*.so.*
-!*.dylib
 
 # Static libraries
-!*.la
-!*.lai
 !*.a
-!*.lib
 
 #models
 !*.ms
