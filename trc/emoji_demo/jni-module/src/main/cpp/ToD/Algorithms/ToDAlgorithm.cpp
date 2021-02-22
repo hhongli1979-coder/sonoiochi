@@ -3,10 +3,9 @@
  */
 
 #include "ToDAlgorithm.h"
-
-#include "Embeddings.h"
 #include "FaceDetection.h"
-#include "FewShotPredefinedCategories.h"
+#include "FaceEmbedding.h"
+
 
 ToDAlgorithm::ToDAlgorithm(ToDConf *inConf) : mConf(inConf)
 {
@@ -41,11 +40,7 @@ std::unique_ptr<ToDAlgorithm> ToDAlgorithm::Factory(std::string& todAlgoName,
                                                     ToDConf *inConf)
 {
     std::unique_ptr<ToDAlgorithm> todAlgorithm;
-    if (todAlgoName == "Embeddings") {
-        todAlgorithm = std::make_unique<Embeddings>(inConf);
-    } else if (todAlgoName == "FewShotPredefinedCategories") {
-        todAlgorithm = std::make_unique<FewShotPredefinedCategories>(inConf);
-    } else if (todAlgoName == "FaceDetection") {
+    if (todAlgoName == "FaceDetection") {
         todAlgorithm = std::make_unique<FaceDetection>(inConf);
     } else if (todAlgoName == "FaceEmbedding") {
         todAlgorithm = std::make_unique<FaceEmbedding>(inConf);

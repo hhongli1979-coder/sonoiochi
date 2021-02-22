@@ -102,5 +102,3 @@ target_link_libraries(mindspore-jni
         android
         ${log-lib}
         )
-
-add_custom_command()

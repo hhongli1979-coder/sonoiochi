@@ -71,8 +71,6 @@ class CVEngine {
 
 public:
     CVEngine();
-    CVEngine(const CVEngine& cvEngine);
-    CVEngine& operator=(const CVEngine& cvEngine);
     ~CVEngine();
 
     float* FaceCrop(const uint8_t* image, ImageSize srcImage, const float srcPoints[][2],

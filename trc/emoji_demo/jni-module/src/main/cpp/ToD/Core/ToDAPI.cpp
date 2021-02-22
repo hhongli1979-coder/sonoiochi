@@ -36,7 +36,7 @@ std::vector<ToDResults *> ToDAPI::Execute(const std::string& chainName,
     const std::string& folder, const std::string& filename)
 {
     std::vector<ToDResults *> results;
-    if ((this == nullptr) || (chains.find(chainName) == chains.end())) {
+    if (chains.find(chainName) == chains.end()) {
         return results;
     }
 
@@ -47,7 +47,7 @@ std::vector<ToDResults *> ToDAPI::Execute(const std::string& chainName,
     for (auto& todAlgorithm : chain) {
 
         __android_log_print(ANDROID_LOG_DEBUG, TAG, "**************** Running %s *****************",
-                            typeid(*todAlgorithm).name());
+                            typeid(todAlgorithm).name());
         if (!filename.empty()) {
             __android_log_print(ANDROID_LOG_DEBUG, TAG, "****** File: %s ******", filename.c_str());
         }
@@ -79,7 +79,7 @@ std::vector<ToDResults *> ToDAPI::Execute(const std::string& chainName,
             results.push_back(todAlgorithm->Calc(folder, filename));
         }
 
-        Statistics::GetInstance().UpdateLatency(">>> Latency of Block: " + std::string((typeid(*todAlgorithm).name())),
+        Statistics::GetInstance().UpdateLatency(">>> Latency of Block: " + std::string((typeid(todAlgorithm).name())),
                                                 TOCK(c_start2), 1);
 
         if (g_preemptiveModeFlag) {

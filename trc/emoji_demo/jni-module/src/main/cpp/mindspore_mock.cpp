@@ -2,6 +2,8 @@
 // Created by Mikhail Bobrikovich on 2/14/21.
 //
 
+#include "Core/ToDAPI.h"
+
 #include <string.h>
 #include <stdlib.h>
 #include <time.h>
@@ -16,7 +18,6 @@
 #include <iostream>
 #include <fstream>
 #include <utility>
-#include <Core/ToDAPI.h>
 #include "include/context.h"
 #include "include/train/loss_monitor.h"
 #include "include/train/ckpt_saver.h"
@@ -26,8 +27,7 @@
 #include "include/datasets.h"
 #include "include/vision_lite.h"
 #include "include/transforms.h"
-
-//static char* TAG = "ToD APP";
+#include <Adapter/train_loop.h>
 
 using mindspore::session::TrainLoopCallBack;
 using mindspore::session::TrainLoopCallBackData;
@@ -52,7 +52,7 @@ public:
     float CalculateAccuracy(int max_tests = 0);
 private:
     mindspore::session::TrainSession *session_ = nullptr;
-    mindspore::session::TrainLoop *loop_ = nullptr;
+    TrainLoopAppAdapter *loop_ = nullptr;
 
     std::shared_ptr<Dataset> train_ds_;
     std::shared_ptr<Dataset> test_ds_;
@@ -151,8 +151,9 @@ void NetRunner::InitAndFigureInputs() {
     context.device_list_[0].device_type_ = mindspore::lite::DT_CPU;
     context.thread_num_ = 1;
 
-    loop_ = mindspore::session::TrainLoop::CreateTrainLoop(ms_file_, &context);
-    session_ = loop_->train_session();
+    session_ = mindspore::session::TrainSession::CreateSession(ms_file_, &context);
+    loop_ = new TrainLoopAppAdapter(session_);
+    //session_ = loop_->train_session();
     //session_->SetupVirtualBatch(9);
     assert(nullptr != session_);
 
@@ -184,8 +185,8 @@ float NetRunner::CalculateAccuracy(int max_tests) {
 
     //Rescaler rescale(255.0);
 
-    loop_->Eval(test_ds_.get(), {}, DataLoaderFunc);
-    //loop_->Eval(test_ds_.get(), std::vector<TrainLoopCallBack *>{&rescale}, DataLoaderFunc);
+    //loop_->Eval(test_ds_.get(), {}, DataLoaderFunc);
+    loop_->EvalApp(nullptr, {}, 0, nullptr);
     __android_log_print(ANDROID_LOG_INFO, TAG, "Eval Accuracy is %f",
                         acc_metrics_->Eval());
 
@@ -231,8 +232,8 @@ int NetRunner::TrainLoop() {
     //mindspore::lite::CkptSaver cs(1000, std::string("emoji"));
     //Rescaler rescale(255.0);
 
-    loop_->Train(epochs_, train_ds_.get(), std::vector<TrainLoopCallBack *>{&lm, &am}, DataLoaderFunc);
-    //loop_->Train(epochs_, train_ds_.get(), std::vector<TrainLoopCallBack *>{&rescale, &lm, &cs, &am, &step_lr_sched}, DataLoaderFunc);
+    //loop_->Train(epochs_, train_ds_.get(), std::vector<TrainLoopCallBack *>{&lm, &am}, DataLoaderFunc);
+    loop_->TrainApp(epochs_, nullptr, std::vector<TrainLoopCallBack *>{&lm, &am}, nullptr);
     return 0;
 }
 

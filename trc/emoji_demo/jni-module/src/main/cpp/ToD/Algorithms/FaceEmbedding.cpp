@@ -14,14 +14,14 @@ FaceEmbedding::FaceEmbedding(ToDConf *inConf) : ToDAlgorithm(inConf)
         __android_log_print(ANDROID_LOG_ERROR, TAG, "FaceEmbedding - mConf->params is empty, return");
         return;
     }
-    if (params.find("modelPath") == params.end()) {
-        __android_log_print(ANDROID_LOG_ERROR, TAG, "Error in FaceEmbedding - Model path was not found,  Exiting.");
+    if (params.find("modelFile") == params.end()) {
+        __android_log_print(ANDROID_LOG_ERROR, TAG, "Error in FaceEmbedding - ModelFile was not found,  Exiting.");
         return;
     }
 
     if (params.find("modelOutputTensorNames") == params.end()) {
         __android_log_print(ANDROID_LOG_ERROR, TAG,
-            "Error in FaceEmbedding - Model Output Tensor Names were not found,  Exiting.");
+            "Error in FaceEmbedding - ModelOutputTensorNames was not found,  Exiting.");
         return;
     }
 
@@ -136,7 +136,7 @@ ToDResults* FaceEmbedding::EvalLoop(std::string folder, std::string filename)
         return new ToDResults;
     }
     mindspore::session::LiteSession* session =
-        MSLiteAdapter::GetInstance().CreateMsSession(GENERIC_VAL(mConf->params["modelPath"], std::string), false);
+        MSLiteAdapter::GetInstance().CreateMsSession(GENERIC_VAL(mConf->params["modelFile"], std::string), false);
 
     std::vector<std::string> imagesToDelete;
     MDRow row;

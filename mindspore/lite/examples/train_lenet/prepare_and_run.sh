@@ -86,6 +86,9 @@ mv mindspore-*/minddata/third_party/libjpeg-turbo/lib/* ${PACKAGE}/lib/
 if [ "${TARGET}" == "arm64" ]; then
   tar -xzf ${TARBALL} --wildcards --no-anchored hiai_ddk
   mv mindspore-*/third_party/hiai_ddk/lib/* ${PACKAGE}/lib/
+else
+  mv ${PACKAGE}/lib/libturbojpeg.so.0 ${PACKAGE}/lib/libturbojpeg.so
+  mv ${PACKAGE}/lib/libjpeg.so.62 ${PACKAGE}/lib/libjpeg.so
 fi
 
 rm -rf msl

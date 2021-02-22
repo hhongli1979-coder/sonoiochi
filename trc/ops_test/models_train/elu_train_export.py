@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-"""floor_div_train_export"""
+"""elu_train_export"""
 
 import sys
 import numpy as np
@@ -60,8 +60,5 @@ loss_fn = nn.SoftmaxCrossEntropyWithLogits(sparse=False, reduction="mean")
 optimizer = nn.Momentum(n.trainable_params(), 0.01, 0.9, use_nesterov=False)
 net = TrainWrap(n, loss_fn, optimizer)
 
-
 export(net, x, label, file_name="elu_train", file_format='MINDIR')
-
 saveInOut("../train_io/elu", x, label, n, net, epoch=epoch_num)
-
