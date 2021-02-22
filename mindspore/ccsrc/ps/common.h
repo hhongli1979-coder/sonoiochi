@@ -17,11 +17,14 @@
 #ifndef MINDSPORE_CCSRC_PS_COMMON_H_
 #define MINDSPORE_CCSRC_PS_COMMON_H_
 
+#include <limits.h>
+
 #include <iostream>
 #include <vector>
 #include <memory>
 #include <map>
 #include <string>
+
 #include "ps/ps.h"
 
 namespace mindspore {
