@@ -64,8 +64,6 @@
       ]
 
     },
-
-
     {
       "AppName": "SmartAlbum",
       "Chains": [
@@ -78,8 +76,9 @@
                 {
                   "ModelName": "FaceDetection",
                   "ModelFile": "retinaface_732_1280_iod_quant_500_16.ms",
-                  "ModelOutputTensorNames":"457,441,424"
-                }]
+                  "ModelOutputTensorNames": "457,441,424"
+                }
+              ]
             },
             {
               "Session": "Lite",
@@ -88,7 +87,8 @@
                   "ModelName": "FaceEmbedding",
                   "ModelFile": "mobilefacenet_iod_quant_500_16.ms",
                   "ModelOutputTensorNames": "350"
-                }]
+                }
+              ]
             },
             {
               "Session": "Train",
@@ -100,24 +100,12 @@
                     "BatchSize": 32,
                     "MaxEpochs": 100
                   }
-                }]
+                }
+              ]
             }
           ]
         }
       ]
-          ]
-        }
-      ]
     }
-
-  ],
-
-
-
-
-
-    {
-      "ChainName": "FaceRecognitionChain",
-      "AppName": "SmartAlbum",
-
+    ]
 }
