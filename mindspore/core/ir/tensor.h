@@ -138,6 +138,13 @@ class Tensor : public MetaTensor {
   // param shape The shape represented by ShapeVector of the tensor.
   Tensor(TypeId data_type, const ShapeVector &shape);
 
+  // brief Create a lazy allocated tensor.
+  //
+  // param data_type [TypeId] Data type of the tensor.
+  // param shape The shape represented by ShapeVector of the tensor.
+  // param format [int] Data layout of the tensor.
+  Tensor(TypeId data_type, const ShapeVector &shape, int format);
+
   // brief Create a tensor with input data buffer.
   //
   // param data_type [TypeId] Data type of the tensor.
@@ -327,6 +334,10 @@ class Tensor : public MetaTensor {
   bool IsGraphOutput() { return graph_output_; }
   void SetIsGraphOutput() { graph_output_ = true; }
 
+  int format() const { return this->format_; }
+
+  void set_format(int format) { this->format_ = format; }
+
  private:
   bool init_flag_{false};
   TensorDataPtr data_{nullptr};
@@ -337,6 +348,7 @@ class Tensor : public MetaTensor {
   DeviceSyncPtr device_sync_{nullptr};
   std::vector<Axis> padding_type_;
   TypePtr cast_dtype_{nullptr};
+  int format_{0};
 };
 using TensorPtr = std::shared_ptr<Tensor>;
 using TensorPtrList = std::vector<std::shared_ptr<Tensor>>;

@@ -17,8 +17,36 @@
 #include "src/common/utils.h"
 #include "tools/common/tensor_util.h"
 #include "tools/common/graph_util.h"
+#include "abstract/utils.h"
 
 namespace mindspore::lite {
+tensor::TensorPtr InitTensorInfo(void *data, size_t data_size, const std::vector<int64_t> &shape, TypeId data_type,
+                                 int format) {
+  tensor::TensorPtr tensor_info = nullptr;
+  if (shape.empty() && data_size == mindspore::abstract::TypeIdSize(data_type)) {  // scalar
+    ShapeVector scalar_shape = {1};
+    tensor_info = std::make_shared<tensor::Tensor>(data_type, scalar_shape, format);
+    tensor_info->set_shape({});
+  } else {  // tensor
+    tensor_info = std::make_shared<tensor::Tensor>(data_type, shape, format);
+  }
+  if (tensor_info == nullptr) {
+    MS_LOG(ERROR) << "new tensor init failed";
+    return nullptr;
+  }
+  if (data_size == 0) {
+    return tensor_info;
+  }
+  if (data != nullptr) {
+    auto ret = memcpy_s(tensor_info->data_c(), tensor_info->data().nbytes(), data, data_size);
+    if (EOK != ret) {
+      MS_LOG(ERROR) << "memcpy_s error : " << ret;
+      return nullptr;
+    }
+  }
+  return tensor_info;
+}
+
 std::unique_ptr<QuantParamT> GetTensorQuantParam(const std::unique_ptr<TensorT> &tensor) {
   MS_ASSERT(tensor != nullptr);
   auto &quantParams = tensor->quantParams;

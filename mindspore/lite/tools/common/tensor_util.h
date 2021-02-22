@@ -26,6 +26,7 @@
 #include "schema/inner/model_generated.h"
 #include "src/common/log_adapter.h"
 #include "ir/dtype/type_id.h"
+#include "ir/tensor.h"
 
 namespace mindspore {
 namespace lite {
@@ -37,6 +38,9 @@ using schema::QuantParamT;
 using schema::TensorT;
 using schema::Format::Format_NCHW;
 using schema::Format::Format_NHWC;
+
+tensor::TensorPtr InitTensorInfo(void *data, size_t data_size, const std::vector<int64_t> &shape, TypeId data_type,
+                                 int format = 0);
 
 std::unique_ptr<QuantParamT> GetTensorQuantParam(const std::unique_ptr<TensorT> &tensor);
 
