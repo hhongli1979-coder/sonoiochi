@@ -226,20 +226,11 @@ float NetRunner::CheckTrainAccuracy(mindspore::session::TrainSession *session, i
 }
 
 int NetRunner::eval() {
-  mindspore::session::TrainSession *session = nullptr;
   size_t fb_size = 0;
   auto fb = ReadFile(fb_name, &fb_size);
   assert(fb_size != 0);
   assert(fb != nullptr);
-  if (!transfer) {
-    session = mindspore::session::LiteSession::CreateSession(fb, fb_size, context);
-  } else {
-    size_t backbone_fb_size = 0;
-    auto backbone_fb = ReadFile(backbone_fb_name, &backbone_fb_size);
-    assert(backbone_fb_size != 0);
-    assert(fb != nullptr);
-    session = mindspore::session::TrainSession::CreateTransferSession(baccbone_fb_, fb, &context);
-  }
+  auto session = mindspore::session::LiteSession::CreateSession(fb, fb_size, context);
   assert(nullptr != session);
 
   auto inputs = session->GetInputs();
@@ -280,7 +271,12 @@ int NetRunner::InitDB() {
 }
 
 int NetRunner::train() {
-  auto session = mindspore::session::TrainSession::CreateSession(fb_name, context);
+  mindspore::session::TrainSession *session = nullptr;
+  if (transfer) {
+    session = mindspore::session::TrainSession::CreateTransferSession(backbone_fb_name, fb_name, context, false);
+  } else {
+    session = mindspore::session::TrainSession::CreateSession(fb_name, context);
+  }
   assert(nullptr != session);
 
   auto inputs = session->GetInputs();
@@ -306,22 +302,7 @@ int NetRunner::train() {
     for (int i = 0; i < epochs; i++) {
       FillData(inputs, ds.TrainData());
       session->RunGraph(nullptr, verbose ? after_callback : nullptr);
-#if TEST_RESIZE
-      if (i == 2) {
-        std::vector<std::vector<int>> new_dims;
-        for (auto inTensor : inputs) {
-          auto dim = inTensor->shape();
-          dim.at(0) = static_cast<int>(batch_size / 2);
-          new_dims.push_back(dim);
-        }
-        std::cout << "Changing batch size to " << batch_size / 2 << std::endl;
-        session->Resize(inputs, new_dims);
-        batch_size = batch_size / 2;
-      }
-#endif
-
       auto outputsv = SearchOutputsForSize(session, 1);  // Search for Loss which is a single value tensor
-
       if (outputsv != nullptr) {
         auto loss = reinterpret_cast<float *>(outputsv->MutableData());
         if (save_checkpoint != 0 && (i + 1) % save_checkpoint == 0) {
