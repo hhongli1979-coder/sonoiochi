@@ -316,6 +316,7 @@ public:
     ~MindDataAdapter();
 
     int GetNext(MDRow& row);
+    void RestartIter();
 
     int UpdateRow(MDRow *row);
 

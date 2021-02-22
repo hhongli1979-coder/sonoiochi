@@ -7,7 +7,7 @@ android {
     buildToolsVersion "30.0.3"
 
     defaultConfig {
-        applicationId "java.com.mindspore.app"
+        applicationId "com.huawei.mindspore.lite.hdcDemo"
         minSdkVersion 21
         targetSdkVersion 30
         versionCode 1
