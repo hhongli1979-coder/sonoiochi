@@ -26,7 +26,7 @@ context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
 class Net(nn.Cell):
     def __init__(self, keep_prob, inplace):
         super(Net, self).__init__()
-        self.drop = P.Dropout3d(keep_prob=keep_prob, inplace=inplace)
+        self.drop = P.Dropout3D(keep_prob=keep_prob, inplace=inplace)
 
     def construct(self, x):
         return self.drop(x)
@@ -35,7 +35,7 @@ class Net(nn.Cell):
 class NetInplace(nn.Cell):
     def __init__(self, keep_prob, inplace, x):
         super(NetInplace, self).__init__()
-        self.drop = P.Dropout3d(keep_prob=keep_prob, inplace=inplace)
+        self.drop = P.Dropout3D(keep_prob=keep_prob, inplace=inplace)
         self.x = x
 
     def construct(self):

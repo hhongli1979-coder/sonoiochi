@@ -6657,7 +6657,7 @@ class Dropout(PrimitiveWithCheck):
         validator.check_tensor_dtype_valid("x", x_dtype, valid_dtypes, self.name)
 
 
-class Dropout3d(PrimitiveWithInfer):
+class Dropout3D(PrimitiveWithInfer):
     """
     During training, randomly zeroes some of the channels of the input tensor
     with probability keep_prob from a Bernoulli distribution.
@@ -6683,7 +6683,7 @@ class Dropout3d(PrimitiveWithInfer):
         ``Ascend``
 
     Examples:
-        >>> dropout = ops.Dropout3d(keep_prob=0.5)
+        >>> dropout = ops.Dropout3D(keep_prob=0.5)
         >>> x = Tensor(np.random.randn(2, 1, 2, 1, 2), mindspore.float32)
         >>> output = dropout(x)
         >>> print(output)
