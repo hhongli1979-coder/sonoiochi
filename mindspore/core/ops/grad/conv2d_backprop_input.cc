@@ -33,7 +33,7 @@ AbstractBasePtr Conv2DBackpropInputInfer(const abstract::AnalysisEnginePtr &, co
   }
   auto doutput = input_args[0];
   auto x_size = input_args[2];
-  auto x_size_value = x_size->GetValueTrack();
+  auto x_size_value = x_size->BuildValue();
   MS_EXCEPTION_IF_NULL(x_size);
   auto x_size_v = GetValue<std::vector<int64_t>>(x_size_value);
   // infer dtype
