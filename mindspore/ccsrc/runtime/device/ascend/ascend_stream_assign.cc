@@ -30,7 +30,7 @@
 namespace mindspore {
 namespace device {
 namespace ascend {
-const uint32_t kHcomMaxTask = 5;
+const uint32_t kHcomMaxTask = 4;
 const uint32_t kCommonMaxTask = 350;
 
 void AscendStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &graph_ptr) {
