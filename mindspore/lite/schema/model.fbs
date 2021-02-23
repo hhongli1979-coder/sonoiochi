@@ -275,7 +275,9 @@ union PrimitiveType {
     Erf,
     StridedSliceGrad,
     IsFinite,
-    BatchMatMul,
+    LinSpace,
+    UniformReal,
+    AbsGrad
 }
 
 enum QuantType: int {

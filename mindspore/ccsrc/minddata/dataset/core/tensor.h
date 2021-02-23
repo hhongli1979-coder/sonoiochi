@@ -423,6 +423,15 @@ class Tensor {
   static Status GetBufferInfo(Tensor *t, py::buffer_info *out);
 #endif
 
+  Status SetYuvShape(const uint32_t &width, const uint32_t &widthStride, const uint32_t &height,
+                     const uint32_t &heightStride) {
+    std::vector<uint32_t> tmp{width, widthStride, height, heightStride};
+    yuv_shape_ = tmp;
+    return Status::OK();
+  }
+
+  std::vector<uint32_t> GetYuvShape() { return yuv_shape_; }
+
   /// TensorIterator is a linear iterator that can be used to iterate over the elements of the Tensor
   /// The order  elements  is as the memory layout (i.e., row-major) [[1,2,3],[4,5,6] --> 1,2,3,4,5,6
   /// \tparam T type of values in the Tensor Iterator
@@ -685,6 +694,9 @@ class Tensor {
   CharAllocPtr data_allocator_;
   /// pointer to the end of the physical data
   unsigned char *data_end_ = nullptr;
+
+  /// shape for interpretation of YUV image
+  std::vector<uint32_t> yuv_shape_;
 
  private:
   friend class DETensor;

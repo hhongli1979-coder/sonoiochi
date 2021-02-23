@@ -25,155 +25,34 @@
 #include "include/api/status.h"
 #include "minddata/dataset/include/constants.h"
 
-#ifndef INCLUDE_NLOHMANN_JSON_FWD_HPP_
-#define INCLUDE_NLOHMANN_JSON_FWD_HPP_
-namespace nlohmann {
-template <typename T = void, typename SFINAE = void>
-struct adl_serializer;
-template <template <typename U, typename V, typename... Args> class ObjectType = std::map,
-          template <typename U, typename... Args> class ArrayType = std::vector, class StringType = std::string,
-          class BooleanType = bool, class NumberIntegerType = std::int64_t, class NumberUnsignedType = std::uint64_t,
-          class NumberFloatType = double, template <typename U> class AllocatorType = std::allocator,
-          template <typename T, typename SFINAE = void> class JSONSerializer = adl_serializer>
-class basic_json;
-template <typename BasicJsonType>
-class json_pointer;
-using json = basic_json<>;
-}  // namespace nlohmann
-#endif  // INCLUDE_NLOHMANN_JSON_FWD_HPP_
+// FIXME - This internal IR header will be removed when external API classes are provided
+#include "minddata/dataset/kernels/ir/data/transforms_ir.h"
 
 namespace mindspore {
 namespace dataset {
-
-class TensorOp;
-
-// Char arrays storing name of corresponding classes (in alphabetical order)
-constexpr char kComposeOperation[] = "Compose";
-constexpr char kDuplicateOperation[] = "Duplicate";
-constexpr char kOneHotOperation[] = "OneHot";
-constexpr char kPreBuiltOperation[] = "PreBuilt";
-constexpr char kRandomApplyOperation[] = "RandomApply";
-constexpr char kRandomChoiceOperation[] = "RandomChoice";
-constexpr char kRandomSelectSubpolicyOperation[] = "RandomSelectSubpolicy";
-constexpr char kTypeCastOperation[] = "TypeCast";
-constexpr char kUniqueOperation[] = "Unique";
-
-// Abstract class to represent a dataset in the data pipeline.
-class TensorOperation : public std::enable_shared_from_this<TensorOperation> {
+// Abstract class to represent a tensor transform operation in the data pipeline.
+/// \class TensorTransform transforms.h
+/// \brief A base class to represent a tensor transform operation in the data pipeline.
+class TensorTransform : public std::enable_shared_from_this<TensorTransform> {
  public:
   /// \brief Constructor
-  TensorOperation() : random_op_(false) {}
-
-  /// \brief Constructor
-  explicit TensorOperation(bool random) : random_op_(random) {}
+  TensorTransform() {}
 
   /// \brief Destructor
-  ~TensorOperation() = default;
+  ~TensorTransform() = default;
 
-  /// \brief Pure virtual function to convert a TensorOperation class into a runtime TensorOp object.
-  /// \return shared pointer to the newly created TensorOp.
-  virtual std::shared_ptr<TensorOp> Build() = 0;
-
-  virtual Status ValidateParams() = 0;
-
-  virtual std::string Name() const = 0;
-
-  /// \brief Check whether the operation is deterministic.
-  /// \return true if this op is a random op (returns non-deterministic result e.g. RandomCrop)
-  bool IsRandomOp() const { return random_op_; }
-
-  virtual Status to_json(nlohmann::json *out_json) { return Status::OK(); }
-
- protected:
-  bool random_op_;
+  /// \brief Pure virtual function to convert a TensorTransform class into a IR TensorOperation object.
+  /// \return shared pointer to the newly created TensorOperation.
+  virtual std::shared_ptr<TensorOperation> Parse() = 0;
 };
-
-// Helper function to validate probability
-Status ValidateProbability(const std::string &op_name, const float probability);
-
-// Helper function to positive int scalar
-Status ValidateIntScalarPositive(const std::string &op_name, const std::string &scalar_name, int32_t scalar);
-
-// Helper function to positive float scalar
-Status ValidateFloatScalarPositive(const std::string &op_name, const std::string &scalar_name, float scalar);
-
-// Helper function to validate scalar
-template <typename T>
-Status ValidateScalar(const std::string &op_name, const std::string &scalar_name, const T scalar,
-                      const std::vector<T> &range, bool left_open_interval = false, bool right_open_interval = false) {
-  if (range.empty() || range.size() > 2) {
-    std::string err_msg = "Range check expecting size 1 or 2, but got: " + std::to_string(range.size());
-    return Status(StatusCode::kMDSyntaxError, __LINE__, __FILE__, err_msg);
-  }
-  if ((left_open_interval && scalar <= range[0]) || (!left_open_interval && scalar < range[0])) {
-    std::string interval_description = left_open_interval ? " greater than " : " greater than or equal to ";
-    std::string err_msg = op_name + ":" + scalar_name + " must be" + interval_description + std::to_string(range[0]) +
-                          ", got: " + std::to_string(scalar);
-    return Status(StatusCode::kMDSyntaxError, __LINE__, __FILE__, err_msg);
-  }
-  if (range.size() == 2) {
-    if ((right_open_interval && scalar >= range[1]) || (!right_open_interval && scalar > range[1])) {
-      std::string left_bracket = left_open_interval ? "(" : "[";
-      std::string right_bracket = right_open_interval ? ")" : "]";
-      std::string err_msg = op_name + ":" + scalar_name + " is out of range " + left_bracket +
-                            std::to_string(range[0]) + ", " + std::to_string(range[1]) + right_bracket +
-                            ", got: " + std::to_string(scalar);
-      return Status(StatusCode::kMDSyntaxError, __LINE__, __FILE__, err_msg);
-    }
-  }
-  return Status::OK();
-}
-
-// Helper function to validate color attribute
-Status ValidateVectorColorAttribute(const std::string &op_name, const std::string &attr_name,
-                                    const std::vector<float> &attr, const std::vector<float> &range);
-
-// Helper function to validate fill value
-Status ValidateVectorFillvalue(const std::string &op_name, const std::vector<uint8_t> &fill_value);
-
-// Helper function to validate mean/std value
-Status ValidateVectorMeanStd(const std::string &op_name, const std::vector<float> &mean, const std::vector<float> &std);
-
-// Helper function to validate padding
-Status ValidateVectorPadding(const std::string &op_name, const std::vector<int32_t> &padding);
-
-// Helper function to validate positive value
-Status ValidateVectorPositive(const std::string &op_name, const std::string &vec_name, const std::vector<int32_t> &vec);
-
-// Helper function to validate non-negative value
-Status ValidateVectorNonNegative(const std::string &op_name, const std::string &vec_name,
-                                 const std::vector<int32_t> &vec);
-
-// Helper function to validate size of size
-Status ValidateVectorSize(const std::string &op_name, const std::vector<int32_t> &size);
-
-// Helper function to validate scale
-Status ValidateVectorScale(const std::string &op_name, const std::vector<float> &scale);
-
-// Helper function to validate ratio
-Status ValidateVectorRatio(const std::string &op_name, const std::vector<float> &ratio);
-
-// Helper function to validate transforms
-Status ValidateVectorTransforms(const std::string &op_name,
-                                const std::vector<std::shared_ptr<TensorOperation>> &transforms);
-
-// Helper function to compare float value
-bool CmpFloat(const float a, const float b, float epsilon = 0.0000000001f);
 
 // Transform operations for performing data transformation.
 namespace transforms {
 
 // Transform Op classes (in alphabetical order)
 class ComposeOperation;
-class DuplicateOperation;
-class OneHotOperation;
-class PreBuiltOperation;
 class RandomApplyOperation;
 class RandomChoiceOperation;
-class TypeCastOperation;
-#ifndef ENABLE_ANDROID
-class UniqueOperation;
-#endif
 
 /// \brief Function to create a Compose TensorOperation.
 /// \notes Compose a list of transforms into a single transform.
@@ -181,17 +60,40 @@ class UniqueOperation;
 /// \return Shared pointer to the current TensorOperation.
 std::shared_ptr<ComposeOperation> Compose(const std::vector<std::shared_ptr<TensorOperation>> &transforms);
 
-/// \brief Function to create a Duplicate TensorOperation.
+/// \brief Duplicate Op.
 /// \notes Duplicate the input tensor to a new output tensor.
 ///     The input tensor is carried over to the output list.
-/// \return Shared pointer to the current TensorOperation.
-std::shared_ptr<DuplicateOperation> Duplicate();
+class Duplicate : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  Duplicate();
 
-/// \brief Function to create a OneHot TensorOperation.
+  /// \brief Destructor
+  ~Duplicate() = default;
+
+  /// \brief Function to convert TensorTransform object into a TensorOperation object.
+  /// \return return code
+  std::shared_ptr<TensorOperation> Parse() override;
+};
+
+/// \brief OneHot Op.
 /// \notes Convert the labels into OneHot format.
-/// \param[in] num_classes number of classes.
-/// \return Shared pointer to the current TensorOperation.
-std::shared_ptr<OneHotOperation> OneHot(int32_t num_classes);
+class OneHot : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  /// \param[in] num_classes number of classes.
+  explicit OneHot(int32_t num_classes);
+
+  /// \brief Destructor
+  ~OneHot() = default;
+
+  /// \brief Function to convert TensorTransform object into a TensorOperation object.
+  /// \return return code
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  float num_classes_;
+};
 
 /// \brief Function to create a RandomApply TensorOperation.
 /// \notes Randomly perform a series of transforms with a given probability.
@@ -207,145 +109,40 @@ std::shared_ptr<RandomApplyOperation> RandomApply(const std::vector<std::shared_
 /// \return Shared pointer to the current TensorOperation.
 std::shared_ptr<RandomChoiceOperation> RandomChoice(const std::vector<std::shared_ptr<TensorOperation>> &transforms);
 
-/// \brief Function to create a TypeCast TensorOperation.
+/// \brief TypeCast Op.
 /// \notes Tensor operation to cast to a given MindSpore data type.
-/// \param[in] data_type mindspore.dtype to be cast to.
-/// \return Shared pointer to the current TensorOperation.
-std::shared_ptr<TypeCastOperation> TypeCast(std::string data_type);
-
-#ifndef ENABLE_ANDROID
-/// \brief Function to create a Unique TensorOperation.
-/// \notes Return an output tensor containing all the unique elements of the input tensor in
-///     the same order that they occur in the input tensor.
-/// \return Shared pointer to the current TensorOperation.
-std::shared_ptr<UniqueOperation> Unique();
-#endif
-
-/* ####################################### Derived TensorOperation classes ################################# */
-
-class ComposeOperation : public TensorOperation {
+class TypeCast : public TensorTransform {
  public:
-  explicit ComposeOperation(const std::vector<std::shared_ptr<TensorOperation>> &transforms);
+  /// \brief Constructor.
+  /// \param[in] data_type mindspore.dtype to be cast to.
+  explicit TypeCast(std::string data_type);
 
-  ~ComposeOperation() = default;
+  /// \brief Destructor
+  ~TypeCast() = default;
 
-  std::shared_ptr<TensorOp> Build() override;
-
-  Status ValidateParams() override;
-
-  std::string Name() const override { return kComposeOperation; }
-
- private:
-  std::vector<std::shared_ptr<TensorOperation>> transforms_;
-};
-
-class DuplicateOperation : public TensorOperation {
- public:
-  DuplicateOperation() = default;
-
-  ~DuplicateOperation() = default;
-
-  std::shared_ptr<TensorOp> Build() override;
-
-  Status ValidateParams() override;
-
-  std::string Name() const override { return kDuplicateOperation; }
-};
-
-class OneHotOperation : public TensorOperation {
- public:
-  explicit OneHotOperation(int32_t num_classes_);
-
-  ~OneHotOperation() = default;
-
-  std::shared_ptr<TensorOp> Build() override;
-
-  Status ValidateParams() override;
-
-  std::string Name() const override { return kOneHotOperation; }
-
- private:
-  float num_classes_;
-};
-
-class PreBuiltOperation : public TensorOperation {
- public:
-  explicit PreBuiltOperation(std::shared_ptr<TensorOp> tensor_op);
-
-  ~PreBuiltOperation() = default;
-
-  std::shared_ptr<TensorOp> Build() override;
-
-  Status ValidateParams() override;
-
-  std::string Name() const override;
-
-  Status to_json(nlohmann::json *out_json) override;
-
- private:
-  std::shared_ptr<TensorOp> op_;
-};
-
-class RandomApplyOperation : public TensorOperation {
- public:
-  explicit RandomApplyOperation(const std::vector<std::shared_ptr<TensorOperation>> &transforms, double prob);
-
-  ~RandomApplyOperation() = default;
-
-  std::shared_ptr<TensorOp> Build() override;
-
-  Status ValidateParams() override;
-
-  std::string Name() const override { return kRandomApplyOperation; }
-
- private:
-  std::vector<std::shared_ptr<TensorOperation>> transforms_;
-  double prob_;
-};
-
-class RandomChoiceOperation : public TensorOperation {
- public:
-  explicit RandomChoiceOperation(const std::vector<std::shared_ptr<TensorOperation>> &transforms);
-
-  ~RandomChoiceOperation() = default;
-
-  std::shared_ptr<TensorOp> Build() override;
-
-  Status ValidateParams() override;
-
-  std::string Name() const override { return kRandomChoiceOperation; }
-
- private:
-  std::vector<std::shared_ptr<TensorOperation>> transforms_;
-};
-class TypeCastOperation : public TensorOperation {
- public:
-  explicit TypeCastOperation(std::string data_type);
-
-  ~TypeCastOperation() = default;
-
-  std::shared_ptr<TensorOp> Build() override;
-
-  Status ValidateParams() override;
-
-  std::string Name() const override { return kTypeCastOperation; }
+  /// \brief Function to convert TensorTransform object into a TensorOperation object.
+  /// \return return code
+  std::shared_ptr<TensorOperation> Parse() override;
 
  private:
   std::string data_type_;
 };
 
 #ifndef ENABLE_ANDROID
-class UniqueOperation : public TensorOperation {
+/// \brief Unique Op.
+/// \notes Return an output tensor containing all the unique elements of the input tensor in
+///     the same order that they occur in the input tensor.
+class Unique : public TensorTransform {
  public:
-  UniqueOperation() = default;
+  /// \brief Constructor.
+  Unique();
 
-  ~UniqueOperation() = default;
+  /// \brief Destructor
+  ~Unique() = default;
 
-  std::shared_ptr<TensorOp> Build() override;
-
-  Status ValidateParams() override;
-
-  std::string Name() const override { return kUniqueOperation; }
+  /// \brief Function to convert TensorTransform object into a TensorOperation object.
+  /// \return return code
+  std::shared_ptr<TensorOperation> Parse() override;
 };
 #endif
 }  // namespace transforms

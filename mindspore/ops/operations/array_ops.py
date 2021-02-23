@@ -593,7 +593,6 @@ class DynamicShape(Primitive):
         """init Shape"""
         self.init_prim_io_names(inputs=['tensor'], outputs=['output'])
         self.add_prim_attr('is_dynamic_shape', True)
-        self.add_prim_attr("dynamic_shape_depends", [0])
 
 
 class Squeeze(PrimitiveWithInfer):
@@ -767,7 +766,6 @@ class Unique(Primitive):
         ...         return output, indices
         ...
         >>> x = Tensor(np.array([1, 2, 5, 2]), mindspore.int32)
-        >>> context.set_context(mode=context.GRAPH_MODE)
         >>> net = UniqueNet()
         >>> output = net(x)
         >>> print(output)
@@ -812,7 +810,6 @@ class Gather(PrimitiveWithCheck):
     def __init__(self):
         """Initialize index_select"""
         self.init_prim_io_names(inputs=['params', 'indices', 'axis'], outputs=['output'])
-        self.add_prim_attr("dynamic_shape_depends", [2])
 
     def __check__(self, params, indices, axis):
         validator.check_subclass("params", params['dtype'], mstype.tensor, self.name)
@@ -837,7 +834,6 @@ class GatherV2(PrimitiveWithCheck):
     def __init__(self):
         """Initialize index_select"""
         self.init_prim_io_names(inputs=['params', 'indices', 'axis'], outputs=['output'])
-        self.add_prim_attr("dynamic_shape_depends", [2])
 
     def __check__(self, params, indices, axis):
         validator.check_subclass("params", params['dtype'], mstype.tensor, self.name)
@@ -1988,7 +1984,6 @@ class UnsortedSegmentMin(PrimitiveWithCheck):
     def __init__(self):
         """Initialize UnsortedSegmentMin"""
         self.init_prim_io_names(inputs=['x', 'segment_ids', 'num_segments'], outputs=['y'])
-        self.add_prim_attr("dynamic_shape_depends", [2])
 
     def __check__(self, x, segment_ids, num_segments):
         x_shape = x['shape']
@@ -2044,7 +2039,6 @@ class UnsortedSegmentMax(PrimitiveWithCheck):
     def __init__(self):
         """Initialize UnsortedSegmentMax"""
         self.init_prim_io_names(inputs=['x', 'segment_ids', 'num_segments'], outputs=['y'])
-        self.add_prim_attr("dynamic_shape_depends", [2])
 
     def __check__(self, x, segment_ids, num_segments):
         x_shape = x['shape']
@@ -2163,7 +2157,7 @@ class Concat(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, axis=0):
-        """Initialize Tile"""
+        """Initialize Concat"""
         validator.check_value_type("axis", axis, [int], self.name)
 
     def __infer__(self, input_x):
@@ -2793,7 +2787,7 @@ class StridedSlice(PrimitiveWithInfer):
                  ellipsis_mask=0,
                  new_axis_mask=0,
                  shrink_axis_mask=0):
-        """Initialize StrideSlice"""
+        """Initialize StridedSlice"""
         self.init_prim_io_names(inputs=['x', 'begin', 'end', 'strides'], outputs=['output'])
         validator.check_non_negative_int(begin_mask, 'begin_mask', self.name)
         validator.check_non_negative_int(end_mask, 'end_mask', self.name)
@@ -3275,11 +3269,11 @@ class ScatterUpdate(_ScatterOp_Dynamic):
 
     Using given values to update tensor value, along with the input indices.
 
+    for each `i, ..., j` in `indices.shape`:
+
     .. math::
-        \begin{array}{l}
-            \text {for each i, ..., j in indices.shape:} \\
-            input\_x[indices[i, ..., j], :] = updates[i, ..., j, :]
-        \end{array}
+
+        \text{input_x}[\text{indices}[i, ..., j], :] = \text{updates}[i, ..., j, :]
 
     Inputs of `input_x` and `updates` comply with the implicit type conversion rules to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
@@ -3393,11 +3387,12 @@ class ScatterMax(_ScatterOp):
     Using given values to update tensor value through the max operation, along with the input indices.
     This operation outputs the `input_x` after the update is done, which makes it convenient to use the updated value.
 
+    for each `i, ..., j` in `indices.shape`:
+
     .. math::
-        \begin{array}{l}
-            \text {for each i, ..., j in indices.shape:} \\
-            input\_x[indices[i, ..., j], :] = max(input\_x[indices[i, ..., j], :], updates[i, ..., j, :])
-        \end{array}
+
+        \text{input_x}[\text{indices}[i, ..., j], :]
+        = max(\text{input_x}[\text{indices}[i, ..., j], :], \text{updates}[i, ..., j, :])
 
     Inputs of `input_x` and `updates` comply with the implicit type conversion rules to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
@@ -3438,11 +3433,12 @@ class ScatterMin(_ScatterOp):
     Using given values to update tensor value through the min operation, along with the input indices.
     This operation outputs the `input_x` after the update is done, which makes it convenient to use the updated value.
 
+    for each `i, ..., j` in `indices.shape`:
+
     .. math::
-        \begin{array}{l}
-            \text {for each i, ..., j in indices.shape:} \\
-            input\_x[indices[i, ..., j], :] = min(input\_x[indices[i, ..., j], :], updates[i, ..., j, :])
-        \end{array}
+
+        \text{input_x}[\text{indices}[i, ..., j], :]
+        = min(\text{input_x}[\text{indices}[i, ..., j], :], \text{updates}[i, ..., j, :])
 
     Inputs of `input_x` and `updates` comply with the implicit type conversion rules to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
@@ -3483,11 +3479,11 @@ class ScatterAdd(_ScatterOp_Dynamic):
     Using given values to update tensor value through the add operation, along with the input indices.
     This operation outputs the `input_x` after the update is done, which makes it convenient to use the updated value.
 
+    for each `i, ..., j` in `indices.shape`:
+
     .. math::
-        \begin{array}{l}
-            \text {for each i, ..., j in indices.shape:} \\
-            input\_x[indices[i, ..., j], :] \mathrel{+}= updates[i, ..., j, :]
-        \end{array}
+
+        \text{input_x}[\text{indices}[i, ..., j], :] \mathrel{+}= \text{updates}[i, ..., j, :]
 
     Inputs of `input_x` and `updates` comply with the implicit type conversion rules to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
@@ -3535,11 +3531,11 @@ class ScatterSub(_ScatterOp):
     Using given values to update tensor value through the subtraction operation, along with the input indices.
     This operation outputs the `input_x` after the update is done, which makes it convenient to use the updated value.
 
+    for each `i, ..., j` in `indices.shape`:
+
     .. math::
-        \begin{array}{l}
-            \text {for each i, ..., j in indices.shape:} \\
-            input\_x[indices[i, ..., j], :] \mathrel{-}= updates[i, ..., j, :]
-        \end{array}
+
+        \text{input_x}[\text{indices}[i, ..., j], :] \mathrel{-}= \text{updates}[i, ..., j, :]
 
     Inputs of `input_x` and `updates` comply with the implicit type conversion rules to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
@@ -3581,11 +3577,11 @@ class ScatterMul(_ScatterOp):
     Using given values to update tensor value through the mul operation, along with the input indices.
     This operation outputs the `input_x` after the update is done, which makes it convenient to use the updated value.
 
+    for each `i, ..., j` in `indices.shape`:
+
     .. math::
-        \begin{array}{l}
-            \text {for each i, ..., j in indices.shape:} \\
-            input\_x[indices[i, ..., j], :] \mathrel{*}= updates[i, ..., j, :]
-        \end{array}
+
+        \text{input_x}[\text{indices}[i, ..., j], :] \mathrel{*}= \text{updates}[i, ..., j, :]
 
     Inputs of `input_x` and `updates` comply with the implicit type conversion rules to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
@@ -3626,11 +3622,11 @@ class ScatterDiv(_ScatterOp):
     Using given values to update tensor value through the div operation, along with the input indices.
     This operation outputs the `input_x` after the update is done, which makes it convenient to use the updated value.
 
+    for each `i, ..., j` in `indices.shape`:
+
     .. math::
-        \begin{array}{l}
-            \text {for each i, ..., j in indices.shape:} \\
-            input\_x[indices[i, ..., j], :] \mathrel{/}= updates[i, ..., j, :]
-        \end{array}
+
+        \text{input_x}[\text{indices}[i, ..., j], :] \mathrel{/}= \text{updates}[i, ..., j, :]
 
     Inputs of `input_x` and `updates` comply with the implicit type conversion rules to make the data types consistent.
     If they have different data types, lower priority data type will be converted to
@@ -4625,11 +4621,10 @@ class EditDistance(PrimitiveWithInfer):
         >>> from mindspore import Tensor
         >>> import mindspore.nn as nn
         >>> import mindspore.ops.operations as ops
-        >>> context.set_context(mode=context.GRAPH_MODE)
         >>> class EditDistance(nn.Cell):
         ...     def __init__(self, hypothesis_shape, truth_shape, normalize=True):
         ...         super(EditDistance, self).__init__()
-        ...         self.edit_distance = P.EditDistance(normalize)
+        ...         self.edit_distance = ops.EditDistance(normalize)
         ...         self.hypothesis_shape = hypothesis_shape
         ...         self.truth_shape = truth_shape
         ...
@@ -4979,10 +4974,6 @@ class Range(PrimitiveWithCheck):
         validator.check_positive_int(maxlen, "maxlen", self.name)
         self.maxlen = maxlen
         self.add_prim_attr('maxlen', maxlen)
-
-        self.add_prim_attr("dynamic_shape_depends", [0])
-        self.add_prim_attr("dynamic_shape_depends", [1])
-        self.add_prim_attr("dynamic_shape_depends", [2])
 
     def check_shape(self, start_shape, limit_shape, delta_shape):
         validator.check("start_shape", len(start_shape), "", 0, Rel.EQ, self.name)

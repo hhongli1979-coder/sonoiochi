@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MICRO_MICRO_CODER_OPCODERS_SERIALIZERS_NNACL_INT8_SERIALIZER_H_
-#define MICRO_MICRO_CODER_OPCODERS_SERIALIZERS_NNACL_INT8_SERIALIZER_H_
+#ifndef MINDSPORE_LITE_MICRO_CODER_OPCODERS_SERIALIZERS_NNACL_INT8_SERIALIZER_H_
+#define MINDSPORE_LITE_MICRO_CODER_OPCODERS_SERIALIZERS_NNACL_INT8_SERIALIZER_H_
 #include <ostream>
 #include <string>
 #include "nnacl/pooling_parameter.h"
@@ -33,7 +33,7 @@ namespace mindspore::lite::micro::nnacl {
 class NNaclInt8Serializer : public Serializer {
  public:
   NNaclInt8Serializer() = default;
-  ~NNaclInt8Serializer() = default;
+  ~NNaclInt8Serializer() override = default;
   void CodeStruct(const std::string &name, const ConvParameter &conv_parameter);
   void CodeStruct(const std::string &name, const MatMulParameter &matmul_parameter);
   void CodeStruct(const std::string &name, const AddQuantParameter &add_quant_parameter);
@@ -45,7 +45,8 @@ class NNaclInt8Serializer : public Serializer {
                   int out_shape);
   void CodeStruct(const std::string &name, const ReduceQuantArg &reduce_quant_arg);
   void CodeStruct(const std::string &name, const ReshapeQuantArg &reshape_quant_arg);
+  void CodeStruct(const std::string &name, const MatmulQuantArg &matmul_quant_arg);
 };
 
 }  // namespace mindspore::lite::micro::nnacl
-#endif  // MICRO_MICRO_CODER_OPCODERS_SERIALIZERS_NNACL_INT8_SERIALIZER_H_
+#endif  // MINDSPORE_LITE_MICRO_CODER_OPCODERS_SERIALIZERS_NNACL_INT8_SERIALIZER_H_

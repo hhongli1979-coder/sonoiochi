@@ -369,8 +369,8 @@ def test_linspace():
         2.0, [3, 4, 5], num=5, endpoint=False).asnumpy()
     match_array(actual, expected, error=6)
 
-    start = onp.random.random([2, 1, 4])
-    stop = onp.random.random([1, 5, 1])
+    start = onp.random.random([2, 1, 4]).astype("float32")
+    stop = onp.random.random([1, 5, 1]).astype("float32")
     actual = onp.linspace(start, stop, num=20, retstep=True,
                           endpoint=False, dtype=onp.float32)
     expected = mnp.linspace(mnp.asarray(start), mnp.asarray(stop), num=20,
@@ -744,14 +744,6 @@ def test_diag():
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_diag_indices():
-    mnp_res = mnp.diag_indices(0)
-    onp_res = onp.diag_indices(0)
-    match_all_arrays(mnp_res, onp_res)
-
-    mnp_res = mnp.diag_indices(3, 0)
-    onp_res = onp.diag_indices(3, 0)
-    match_all_arrays(mnp_res, onp_res)
-
     mnp_res = mnp.diag_indices(5, 7)
     onp_res = onp.diag_indices(5, 7)
     match_all_arrays(mnp_res, onp_res)

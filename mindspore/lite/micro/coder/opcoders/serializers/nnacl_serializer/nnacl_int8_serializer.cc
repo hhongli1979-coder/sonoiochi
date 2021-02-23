@@ -19,6 +19,64 @@
 #include "micro/coder/log.h"
 
 namespace mindspore::lite::micro::nnacl {
+
+void NNaclInt8Serializer::CodeStruct(const std::string &name, const ConvParameter &conv_parameter) {
+  const ConvQuantArg &quant_arg = conv_parameter.conv_quant_arg_;
+  std::string quant_arg_in = name + "_quant_arg_in";
+  std::string quant_arg_w = name + "_quant_arg_w";
+  std::string quant_arg_out = name + "_quant_arg_out";
+  CodeArray(quant_arg_in, quant_arg.input_quant_args_, quant_arg.input_arg_num_, false);
+  CodeArray(quant_arg_w, quant_arg.filter_quant_args_, quant_arg.filter_arg_num_, false);
+  CodeArray(quant_arg_out, quant_arg.output_quant_args_, quant_arg.output_arg_num_, false);
+
+  std::string real_multiplier = name + "_real_multiplier";
+  std::string left_shift = name + "_left_shift";
+  std::string right_shift = name + "_right_shift";
+  std::string quant_multiplier = name + "_quant_multiplier";
+  CodeArray(real_multiplier, quant_arg.real_multiplier_, quant_arg.filter_arg_num_, false);
+  CodeArray(left_shift, quant_arg.left_shift_, quant_arg.filter_arg_num_, false);
+  CodeArray(right_shift, quant_arg.right_shift_, quant_arg.filter_arg_num_, false);
+  CodeArray(quant_multiplier, quant_arg.quant_multiplier_, quant_arg.filter_arg_num_, false);
+
+  std::string out_act_min = name + "_out_act_min";
+  std::string out_act_max = name + "_out_act_max";
+  CodeArray(out_act_min, quant_arg.out_act_min_, 1, false);
+  CodeArray(out_act_max, quant_arg.out_act_max_, 1, false);
+
+  std::string conv_quant_arg = name + "_conv_quant_arg";
+
+  CodeBaseStruct("ConvQuantArg", conv_quant_arg, quant_arg.round_mode_, quant_arg.quant_multiplier_mode_, quant_arg_in,
+                 quant_arg_w, quant_arg_out, real_multiplier, left_shift, right_shift, quant_multiplier, out_act_min,
+                 out_act_max, quant_arg.input_arg_num_, quant_arg.filter_arg_num_, quant_arg.output_arg_num_,
+                 quant_arg.per_channel_);
+
+  CodeBaseStruct(
+    "ConvParameter", name, conv_parameter.op_parameter_, conv_quant_arg, conv_parameter.kernel_h_,
+    conv_parameter.kernel_w_, conv_parameter.stride_h_, conv_parameter.stride_w_, conv_parameter.dilation_h_,
+    conv_parameter.dilation_w_, conv_parameter.pad_u_, conv_parameter.pad_d_, conv_parameter.pad_l_,
+    conv_parameter.pad_r_, conv_parameter.group_, conv_parameter.tile_num_, conv_parameter.input_batch_,
+    conv_parameter.input_h_, conv_parameter.input_w_, conv_parameter.input_channel_, conv_parameter.output_batch_,
+    conv_parameter.output_h_, conv_parameter.output_w_, conv_parameter.output_channel_, conv_parameter.thread_num_,
+    conv_parameter.input_unit_, conv_parameter.output_unit_, conv_parameter.pad_mode_, conv_parameter.act_type_);
+}
+
+void NNaclInt8Serializer::CodeStruct(const std::string &name, const MatMulParameter &matmul_parameter) {
+  CodeBaseStruct("MatMulParameter", name, matmul_parameter.op_parameter_, matmul_parameter.has_bias_,
+                 matmul_parameter.row_, matmul_parameter.col_, matmul_parameter.row_4_, matmul_parameter.row_6_,
+                 matmul_parameter.row_12_, matmul_parameter.row_16_, matmul_parameter.row_align_,
+                 matmul_parameter.col_4_, matmul_parameter.col_8_, matmul_parameter.col_align_, matmul_parameter.deep_,
+                 matmul_parameter.deep_4_, matmul_parameter.deep_16_, matmul_parameter.batch,
+                 matmul_parameter.a_transpose_, matmul_parameter.b_transpose_, matmul_parameter.a_const_,
+                 matmul_parameter.b_const_, matmul_parameter.act_type_);
+}
+
+void NNaclInt8Serializer::CodeStruct(const std::string &name, const AddQuantParameter &add_quant_parameter) {
+  CodeBaseStruct("AddQuantParameter", name, add_quant_parameter.left_shift_, add_quant_parameter.min_,
+                 add_quant_parameter.max_, add_quant_parameter.in0_args_, add_quant_parameter.in1_args_,
+                 add_quant_parameter.out_zp_, add_quant_parameter.out_left_shift_, add_quant_parameter.out_right_shift_,
+                 add_quant_parameter.out_multiplier_);
+}
+
 void NNaclInt8Serializer::CodeStruct(const std::string &name, const ArithmeticParameter &arithmetic_parameter) {
   CodeBaseStruct("ArithmeticParameter", name, arithmetic_parameter.op_parameter_, arithmetic_parameter.broadcasting_,
                  arithmetic_parameter.ndim_, arithmetic_parameter.activation_type_,
@@ -114,6 +172,12 @@ void NNaclInt8Serializer::CodeStruct(const std::string &name, const ReduceQuantA
 void NNaclInt8Serializer::CodeStruct(const std::string &name, const ReshapeQuantArg &reshape_quant_arg) {
   CodeBaseStruct("ReshapeQuantArg", name, reshape_quant_arg.in_args_, reshape_quant_arg.out_args_,
                  reshape_quant_arg.output_activation_min_, reshape_quant_arg.output_activation_max_);
+}
+
+void NNaclInt8Serializer::CodeStruct(const std::string &name, const MatmulQuantArg &matmul_quant_arg) {
+  CodeBaseStruct("MatmulQuantArg", name, matmul_quant_arg.input, matmul_quant_arg.weight, matmul_quant_arg.output,
+                 matmul_quant_arg.out_act_min, matmul_quant_arg.out_act_max, matmul_quant_arg.left_shift,
+                 matmul_quant_arg.right_shift, matmul_quant_arg.quant_multiplier);
 }
 
 }  // namespace mindspore::lite::micro::nnacl
