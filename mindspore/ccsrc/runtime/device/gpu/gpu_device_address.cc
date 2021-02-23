@@ -19,6 +19,7 @@
 #include <memory>
 #include "runtime/device/gpu/gpu_device_manager.h"
 #include "utils/log_adapter.h"
+#include "utils/ms_context.h"
 #include "runtime/device/gpu/gpu_memory_allocator.h"
 #include "ir/tensor.h"
 #ifdef ENABLE_DEBUGGER
@@ -62,11 +63,30 @@ bool GPUDeviceAddress::SyncHostToDevice(const ShapeVector &, size_t size, TypeId
     // nccl kernel input and output device address is aligned, may lead to host size is not equal to device size
     MS_LOG(INFO) << "Sync memory size is inconsistent, host size: " << size << ", device size " << size_;
   }
-  if (!GPUDeviceManager::GetInstance().CopyHostMemToDeviceAsync(ptr_, host_ptr, size, stream)) {
+
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+
+  auto ret = true;
+  if (context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode) {
+    ret = GPUDeviceManager::GetInstance().CopyHostMemToDeviceAsync(ptr_, host_ptr, size, stream);
+  } else {
+    auto buffer = std::make_unique<char[]>(size);
+    MS_EXCEPTION_IF_NULL(buffer);
+    auto src = reinterpret_cast<const char *>(host_ptr);
+    (void)std::copy(src, src + size, buffer.get());
+    ret = GPUDeviceManager::GetInstance().CopyHostMemToDeviceAsync(ptr_, reinterpret_cast<const void *>(buffer.get()),
+                                                                   size, stream);
+  }
+
+  if (!ret) {
     MS_LOG(ERROR) << "CopyHostMemToDeviceAsync failed";
     return false;
   }
-  return GPUDeviceManager::GetInstance().SyncStream(stream);
+  if (context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode) {
+    return GPUDeviceManager::GetInstance().SyncStream(stream);
+  }
+  return ret;
 }
 
 void GPUDeviceAddress::ClearDeviceMemory() {
