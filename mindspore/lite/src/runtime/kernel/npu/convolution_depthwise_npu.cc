@@ -15,10 +15,6 @@
  */
 
 #include "src/runtime/kernel/npu/convolution_depthwise_npu.h"
-#include "src/kernel_registry.h"
-using mindspore::kernel::KERNEL_ARCH::kNPU;
-using mindspore::lite::KernelRegistrar;
-using mindspore::schema::PrimitiveType_DepthwiseConv2D;
 
 namespace mindspore::kernel {
 int ConvolutionDepthwiseNPUKernel::IsSupport(const std::vector<lite::Tensor *> &inputs,
@@ -100,6 +96,4 @@ ConvolutionDepthwiseNPUKernel::~ConvolutionDepthwiseNPUKernel() {
     conv_dw_ = nullptr;
   }
 }
-
-REG_KERNEL(kNPU, kNumberTypeFloat32, PrimitiveType_DepthwiseConv2D, NPUKernelCreator<ConvolutionDepthwiseNPUKernel>)
 }  // namespace mindspore::kernel
