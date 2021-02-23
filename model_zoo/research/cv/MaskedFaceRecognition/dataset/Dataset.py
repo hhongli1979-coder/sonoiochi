@@ -2,10 +2,9 @@
 import math
 import sys
 import os
-import numpy as np
 from collections import defaultdict
-import logging
-from PIL import Image, ImageFile
+import numpy as np
+from PIL import ImageFile
 import cv2
 ImageFile.LOAD_TRUNCATED_IMAGES = True
 __all__ = ['DistributedPKSampler', 'Dataset']
@@ -29,7 +28,7 @@ class DistributedPKSampler:
 
 
     def _sample_pk(self, indices):
-
+        '''sample pk'''
         sampled_pk = []
         for indice in indices:
             sampled_id = indice
@@ -82,28 +81,31 @@ def has_file_allowed_extension(filename, extensions):
     return filename.lower().endswith(extensions)
 
 
-def make_dataset(dir, class_to_idx, extensions=None, is_valid_file=None):
+def make_dataset(dir_name, class_to_idx, extensions=None, is_valid_file=None):
+    '''make dataset'''
     images = []
-    dir = os.path.expanduser(dir)
+    dir_name = os.path.expanduser(dir_name)
     if not (extensions is None) ^ (is_valid_file is None):
         raise ValueError("Extensions and is_valid_file should not be the same.")
-    if extensions is not None:
-        def is_valid_file(x):
+    def is_valid(x):
+        if extensions is not None:
             return has_file_allowed_extension(x, extensions)
+        return is_valid_file(x)
     for target in sorted(class_to_idx.keys()):
-        d = os.path.join(dir, target)
+        d = os.path.join(dir_name, target)
         if not os.path.isdir(d):
             continue
         for root, _, fnames in sorted(os.walk(d)):
             for fname in sorted(fnames):
                 path = os.path.join(root, fname)
-                if is_valid_file(path):
+                if is_valid(path):
                     item = (path, class_to_idx[target], 0.6)
                     images.append(item)
     return images
 
 
 class ImageFolderPKDataset:
+    '''ImageFolderPKDataset'''
     def __init__(self, root):
         self.classes, self.classes_to_idx = self._find_classes(root)
         self.samples = make_dataset(root, self.classes_to_idx, IMG_EXTENSIONS, None)
@@ -111,7 +113,7 @@ class ImageFolderPKDataset:
         self.all_image_idxs = range(len(self.samples))
         self.classes = list(self.id2range.keys())
 
-    def _find_classes(self, dir):
+    def _find_classes(self, dir_name):
         """
         Finds the class folders in a dataset
 
@@ -127,14 +129,17 @@ class ImageFolderPKDataset:
 
         if sys.version_info >= (3, 5):
             # Faster and available in Python 3.5 and above
-            classes = [d.name for d in os.scandir(dir) if d.is_dir()]
+            classes = [d.name for d in os.scandir(dir_name) if d.is_dir()]
         else:
-            classes = [d for d in os.listdir(dir) if os.path.isdir(os.path.join(dir, d))]
+            classes = [d for d in os.listdir(dir_name) if os.path.isdir(os.path.join(dir_name, d))]
         classes.sort()
         class_to_idx = {classes[i]: i for i in range(len(classes))}
+
         return classes, class_to_idx
 
+
     def _build_id2range(self):
+        '''map id to range'''
         id2range = defaultdict(list)
         ret_range = defaultdict(list)
         for idx, sample in enumerate(self.samples):
@@ -147,20 +152,24 @@ class ImageFolderPKDataset:
                 ret_range[key].append(item[1])
         return ret_range
 
+
     def __getitem__(self, index):
         return self.samples[index]
+
 
     def __len__(self):
         return len(self.samples)
 
 
 def pil_loader(path):
+    '''pil loader'''
     img = cv2.imread(path)
     img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
     return img
 
 
 class Dataset:
+    '''Dataset'''
     def __init__(self, root, loader=pil_loader):
         self.dataset = ImageFolderPKDataset(root)
         print('Dataset len(dataset):{}'.format(len(self.dataset)))
@@ -168,10 +177,12 @@ class Dataset:
         self.classes = self.dataset.classes
         self.id2range = self.dataset.id2range
 
+
     def __getitem__(self, index):
         path, target1, target2 = self.dataset[index]
         sample = self.loader(path)
         return sample, target1, target2
+
 
     def __len__(self):
         return len(self.dataset)
