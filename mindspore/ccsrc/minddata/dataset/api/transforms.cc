@@ -15,6 +15,7 @@
  */
 
 #include "minddata/dataset/include/transforms.h"
+#include "minddata/dataset/kernels/ir/data/transforms_ir.h"
 
 namespace mindspore {
 namespace dataset {

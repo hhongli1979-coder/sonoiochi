@@ -20,6 +20,7 @@
 #endif
 
 #include "minddata/dataset/include/transforms.h"
+#include "minddata/dataset/kernels/ir/data/transforms_ir.h"
 #include "minddata/dataset/kernels/ir/vision/vision_ir.h"
 
 #ifndef ENABLE_ANDROID

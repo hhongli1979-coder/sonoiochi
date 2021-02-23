@@ -28,6 +28,7 @@
 namespace mindspore {
 namespace dataset {
 class DeviceResource;
+class TensorOperation;
 // class to run tensor operations in eager mode
 class Execute {
  public:

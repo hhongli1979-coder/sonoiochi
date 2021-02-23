@@ -25,11 +25,9 @@
 #include "include/api/status.h"
 #include "minddata/dataset/include/constants.h"
 
-// FIXME - This internal IR header will be removed when external API classes are provided
-#include "minddata/dataset/kernels/ir/data/transforms_ir.h"
-
 namespace mindspore {
 namespace dataset {
+class TensorOperation;
 // Abstract class to represent a tensor transform operation in the data pipeline.
 /// \class TensorTransform transforms.h
 /// \brief A base class to represent a tensor transform operation in the data pipeline.
