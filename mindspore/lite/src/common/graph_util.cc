@@ -82,11 +82,17 @@ std::vector<size_t> GetLinkedPostNodeIdx(const lite::Model *model, const size_t 
   return post_node_idxes;
 }
 
-bool IsPackedOp(schema::PrimitiveType op_type) {
-  static std::vector<schema::PrimitiveType> packed_ops = {
-    schema::PrimitiveType_Conv2D, schema::PrimitiveType_DeConv2D, schema::PrimitiveType_DepthwiseConv2D,
-    schema::PrimitiveType_DeDepthwiseConv2D, schema::PrimitiveType_MatMul};
+bool IsPackedOp(int op_type) {
+#ifdef ENABLE_V0
+  static std::vector<int> packed_ops = {schema::v0::PrimitiveType_Conv2D, schema::v0::PrimitiveType_DeConv2D,
+                                        schema::v0::PrimitiveType_DepthwiseConv2D,
+                                        schema::v0::PrimitiveType_DeDepthwiseConv2D, schema::v0::PrimitiveType_MatMul};
   return IsContain(packed_ops, op_type);
+#else
+  static std::vector<schema::PrimitiveType> packed_ops = {
+    schema::PrimitiveType_Conv2DFusion, schema::PrimitiveType_Conv2dTransposeFusion, schema::PrimitiveType_MatMul};
+  return IsContain(packed_ops, op_type);
+#endif
 }
 }  // namespace lite
 }  // namespace mindspore
