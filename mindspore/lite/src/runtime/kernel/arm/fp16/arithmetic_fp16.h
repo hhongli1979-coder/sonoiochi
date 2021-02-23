@@ -36,9 +36,7 @@ class ArithmeticFP16CPUKernel : public ArithmeticCPUKernel {
  public:
   ArithmeticFP16CPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                           const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
-      : LiteKernel(parameter, inputs, outputs, ctx) {
-    param_ = reinterpret_cast<ArithmeticParameter *>(parameter);
-  }
+      : ArithmeticCPUKernel(parameter, inputs, outputs, ctx) {}
   ~ArithmeticFP16CPUKernel() = default;
   int ReSize() override;
   int Run() override;

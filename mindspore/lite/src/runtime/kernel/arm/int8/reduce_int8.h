@@ -76,6 +76,7 @@ class ReduceInt8CPUKernel : public ReduceBaseCPUKernel {
   void ThreeAxes();
   void ReduceMean4DCalQuantParam();
   int CalculateQuantArgs();
+  int CalculateQuantArgsReduceSumSquare();
   void GetQuantArgs(size_t i);
 
  private:
