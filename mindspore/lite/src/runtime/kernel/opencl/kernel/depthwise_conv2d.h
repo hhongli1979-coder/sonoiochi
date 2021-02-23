@@ -42,6 +42,7 @@ class DepthwiseConv2dOpenCLKernel : public OpenCLKernel {
 
   int CheckSpecs() override;
   int InitWeights() override;
+  int InitBias() override;
   void SetConstArgs() override;
   void SetGlobalLocal() override;
 
