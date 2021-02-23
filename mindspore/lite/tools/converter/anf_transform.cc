@@ -262,15 +262,15 @@ FuncGraphPtr AnfTransform::TransformSingleFuncGraph(const FuncGraphPtr &old_grap
 
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
 
-  status = AddConstFoldPass(optimizer, config);
-  if (status != RET_OK) {
-    MS_LOG(ERROR) << "Add const fold pass failed.";
-    return nullptr;
-  }
-
   status = AddConvertPass(optimizer, config);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Add convert pass failed.";
+    return nullptr;
+  }
+
+  status = AddConstFoldPass(optimizer, config);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "Add const fold pass failed.";
     return nullptr;
   }
 
