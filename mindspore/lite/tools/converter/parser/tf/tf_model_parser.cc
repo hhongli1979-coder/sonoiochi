@@ -66,6 +66,120 @@ std::string GetOriginInputName(const tensorflow::NodeDef &node,
   }
   return tmp_node->name();
 }
+
+STATUS CheckStrView(std::string_view str_view, uint64_t *scratch) {
+  if (!TensorFlowUtils::DecodeInt64(&str_view, scratch)) {
+    return RET_ERROR;
+  }
+  for (size_t i = 0; i < static_cast<size_t>(*scratch); ++i) {
+    if (!TensorFlowUtils::DecodeInt64(&str_view, scratch)) {
+      return RET_ERROR;
+    }
+  }
+  if (!TensorFlowUtils::DecodeInt64(&str_view, scratch)) {
+    return RET_ERROR;
+  }
+  if (!TensorFlowUtils::DecodeInt64(&str_view, scratch)) {
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
+STATUS GetFloatValue(const tensorflow::TensorProto &tensor_proto, const tensorflow::TensorShapeProto &tensor_shape,
+                     ParamValueLitePtr param_value, int shape_size) {
+  auto tensor_data = new (std::nothrow) float[shape_size];
+  if (tensor_data == nullptr) {
+    MS_LOG(ERROR) << "new data failed";
+    delete[] tensor_data;
+    return RET_ERROR;
+  }
+
+  if (tensor_proto.float_val_size() == 1) {
+    for (int i = 0; i < shape_size; i++) {
+      tensor_data[i] = tensor_proto.float_val(0);
+    }
+  }
+  if (tensor_proto.tensor_content().size() == shape_size * sizeof(float)) {
+    const auto addr = reinterpret_cast<const float *>(tensor_proto.tensor_content().data());
+    if (::memcpy_s(tensor_data, shape_size * sizeof(float), addr, shape_size * sizeof(float)) != EOK) {
+      MS_LOG(ERROR) << "memcpy_s failed";
+      delete[] tensor_data;
+      return RET_ERROR;
+    }
+  }
+  auto tensor_size = shape_size * sizeof(float);
+  param_value->SetTensorData(tensor_data, tensor_size);
+
+  delete[] tensor_data;
+  return RET_OK;
+}
+
+STATUS GetInt32Value(const tensorflow::TensorProto &tensor_proto, const tensorflow::TensorShapeProto &tensor_shape,
+                     ParamValueLitePtr param_value, int shape_size) {
+  auto tensor_data = new (std::nothrow) int[shape_size];
+  if (tensor_data == nullptr) {
+    MS_LOG(ERROR) << "new data failed";
+    delete[] tensor_data;
+    return RET_ERROR;
+  }
+
+  if (tensor_proto.int_val_size() == 1) {
+    for (int i = 0; i < shape_size; i++) {
+      tensor_data[i] = tensor_proto.int_val(0);
+    }
+  }
+  if (shape_size != 0 && tensor_proto.tensor_content().size() == shape_size * sizeof(int32_t)) {
+    const auto addr = reinterpret_cast<const int32_t *>(tensor_proto.tensor_content().data());
+    if (::memcpy_s(tensor_data, shape_size * sizeof(int32_t), addr, shape_size * sizeof(int32_t)) != EOK) {
+      MS_LOG(ERROR) << "memcpy_s failed";
+      delete[] tensor_data;
+      return RET_ERROR;
+    }
+  }
+  auto tensor_size = shape_size * sizeof(int);
+  param_value->SetTensorData(tensor_data, tensor_size);
+
+  delete[] tensor_data;
+  return RET_OK;
+}
+
+STATUS GetInt64Value(const tensorflow::TensorProto &tensor_proto, const tensorflow::TensorShapeProto &tensor_shape,
+                     ParamValueLitePtr param_value, int shape_size) {
+  param_value->set_tensor_type(kNumberTypeInt32);
+  auto *tensor_data = new (std::nothrow) int[shape_size];
+  if (tensor_data == nullptr) {
+    MS_LOG(ERROR) << "new data failed";
+    delete[] tensor_data;
+    return RET_ERROR;
+  }
+  if (tensor_shape.dim_size() == 0) {  // scalar
+    const auto &origin_data = tensor_proto.int64_val();
+    for (int i = 0; i < tensor_proto.int64_val_size(); ++i) {
+      if (origin_data[i] > static_cast<int64_t>(INT32_MAX) || origin_data[i] < static_cast<int64_t>(INT32_MIN)) {
+        MS_LOG(ERROR) << "int64 data " << origin_data[i] << "too big to fit into int32";
+        delete[] tensor_data;
+        return RET_ERROR;
+      } else {
+        tensor_data[i] = static_cast<int>(origin_data[i]);
+      }
+    }
+  } else {
+    const auto origin_data = reinterpret_cast<const int64_t *>(tensor_proto.tensor_content().data());
+    for (int i = 0; i < shape_size; ++i) {
+      if (origin_data[i] > static_cast<int64_t>(INT32_MAX) || origin_data[i] < static_cast<int64_t>(INT32_MIN)) {
+        MS_LOG(WARNING) << "int64 data " << origin_data[i] << "too big to fit into int32";
+        tensor_data[i] = origin_data[i] > 0 ? INT32_MAX : INT32_MIN;
+      } else {
+        tensor_data[i] = static_cast<int>(origin_data[i]);
+      }
+    }
+  }
+  param_value->SetTensorData(tensor_data, shape_size * sizeof(int32_t));
+
+  delete[] tensor_data;
+  return RET_OK;
+}
+
 }  // namespace
 
 STATUS TFModelParser::ConvertConstVariant(const tensorflow::TensorProto &tensor_proto,
@@ -95,21 +209,11 @@ STATUS TFModelParser::ConvertConstVariant(const tensorflow::TensorProto &tensor_
   }
   std::string_view str_view(reflection->GetString(variant, field_descriptor));
   uint64_t scratch;
-  if (!TensorFlowUtils::DecodeInt64(&str_view, &scratch)) {
-    return RET_ERROR;
-  }
-  for (size_t i = 0; i < static_cast<size_t>(scratch); ++i) {
-    if (!TensorFlowUtils::DecodeInt64(&str_view, &scratch)) {
-      return RET_ERROR;
-    }
-  }
-  if (!TensorFlowUtils::DecodeInt64(&str_view, &scratch)) {
+  if (CheckStrView(str_view, &scratch) != RET_OK) {
     return RET_ERROR;
   }
   auto element_dtype = static_cast<size_t>(scratch);
-  if (!TensorFlowUtils::DecodeInt64(&str_view, &scratch)) {
-    return RET_ERROR;
-  }
+
   tensorflow::TensorShapeProto element_shape_proto;
   element_shape_proto.ParseFromString(std::string(str_view.data(), str_view.size()));
   auto dim_size = element_shape_proto.dim_size();
@@ -167,42 +271,14 @@ STATUS TFModelParser::ConvertConstVariant(const tensorflow::TensorProto &tensor_
 }
 
 STATUS TFModelParser::GetValueFromType(const tensorflow::TensorProto &tensor_proto,
-                                       const tensorflow::TensorShapeProto &tensor_shape, ParamValueLitePtr &param_value,
-                                       const TypeId &type, int &shape_size, int &tensor_size) {
+                                       const tensorflow::TensorShapeProto &tensor_shape, ParamValueLitePtr param_value,
+                                       const TypeId &type, int shape_size) {
   if (type == kNumberTypeFloat32 || type == kNumberTypeFloat) {
-    auto tensor_data = new (std::nothrow) float[shape_size];
-    if (tensor_proto.float_val_size() == 1) {
-      for (int i = 0; i < shape_size; i++) {
-        tensor_data[i] = tensor_proto.float_val(0);
-      }
-    }
-    if (tensor_proto.tensor_content().size() == shape_size * sizeof(float)) {
-      const auto addr = reinterpret_cast<const float *>(tensor_proto.tensor_content().data());
-      if (::memcpy_s(tensor_data, shape_size * sizeof(float), addr, shape_size * sizeof(float)) != EOK) {
-        MS_LOG(ERROR) << "memcpy_s failed";
-        delete[] tensor_data;
-        return RET_ERROR;
-      }
-    }
-    tensor_size = shape_size * sizeof(float);
-    param_value->SetTensorData(tensor_data, tensor_size);
+    return GetFloatValue(tensor_proto, tensor_shape, param_value, shape_size);
   } else if (type == kNumberTypeInt32 || type == kNumberTypeInt) {
-    auto tensor_data = new (std::nothrow) int[shape_size];
-    if (tensor_proto.int_val_size() == 1) {
-      for (int i = 0; i < shape_size; i++) {
-        tensor_data[i] = tensor_proto.int_val(0);
-      }
-    }
-    if (shape_size != 0 && tensor_proto.tensor_content().size() == shape_size * sizeof(int32_t)) {
-      const auto addr = reinterpret_cast<const int32_t *>(tensor_proto.tensor_content().data());
-      if (::memcpy_s(tensor_data, shape_size * sizeof(int32_t), addr, shape_size * sizeof(int32_t)) != EOK) {
-        MS_LOG(ERROR) << "memcpy_s failed";
-        delete[] tensor_data;
-        return RET_ERROR;
-      }
-    }
-    tensor_size = shape_size * sizeof(int);
-    param_value->SetTensorData(tensor_data, tensor_size);
+    return GetInt32Value(tensor_proto, tensor_shape, param_value, shape_size);
+  } else if (type == kNumberTypeInt64) {
+    return GetInt64Value(tensor_proto, tensor_shape, param_value, shape_size);
   } else if (type == kNumberTypeBool) {
     auto tensor_data = new (std::nothrow) int[shape_size];
     if (tensor_proto.bool_val_size() == 1) {
@@ -211,7 +287,7 @@ STATUS TFModelParser::GetValueFromType(const tensorflow::TensorProto &tensor_pro
         tensor_data[i] = value;
       }
     }
-    tensor_size = shape_size * sizeof(int);
+    auto tensor_size = shape_size * sizeof(int);
     param_value->SetTensorData(tensor_data, tensor_size);
   } else if (type == kObjectTypeTensorType) {
     return ConvertConstVariant(tensor_proto, param_value);
@@ -223,37 +299,8 @@ STATUS TFModelParser::GetValueFromType(const tensorflow::TensorProto &tensor_pro
       MS_LOG(ERROR) << "string size bigger than one, not support.";
       return RET_ERROR;
     }
-    tensor_size = (*tensor_data).size();
+    auto tensor_size = (*tensor_data).size();
     param_value->SetTensorData(tensor_data, tensor_size);
-  } else if (type == kNumberTypeInt64) {
-    param_value->set_tensor_type(kNumberTypeInt32);
-    auto *tensor_data = new (std::nothrow) int[shape_size];
-    if (tensor_data == nullptr) {
-      MS_LOG(ERROR) << "new data failed";
-      return RET_ERROR;
-    }
-    if (tensor_shape.dim_size() == 0) {  // scalar
-      const auto &origin_data = tensor_proto.int64_val();
-      for (int i = 0; i < tensor_proto.int64_val_size(); ++i) {
-        if (origin_data[i] > static_cast<int64_t>(INT32_MAX) || origin_data[i] < static_cast<int64_t>(INT32_MIN)) {
-          MS_LOG(ERROR) << "int64 data " << origin_data[i] << "too big to fit into int32";
-          return RET_ERROR;
-        } else {
-          tensor_data[i] = static_cast<int>(origin_data[i]);
-        }
-      }
-    } else {
-      const auto origin_data = reinterpret_cast<const int64_t *>(tensor_proto.tensor_content().data());
-      for (int i = 0; i < shape_size; ++i) {
-        if (origin_data[i] > static_cast<int64_t>(INT32_MAX) || origin_data[i] < static_cast<int64_t>(INT32_MIN)) {
-          MS_LOG(WARNING) << "int64 data " << origin_data[i] << "too big to fit into int32";
-          tensor_data[i] = origin_data[i] > 0 ? INT32_MAX : INT32_MIN;
-        } else {
-          tensor_data[i] = static_cast<int>(origin_data[i]);
-        }
-      }
-    }
-    param_value->SetTensorData(tensor_data, shape_size * sizeof(int32_t));
   } else {
     MS_LOG(ERROR) << "Unsupported dataType: " << type;
     return RET_ERROR;
@@ -275,14 +322,13 @@ STATUS TFModelParser::ConvertConstTensor(const tensorflow::NodeDef &node_def, co
     shape_size *= tensor_shape.dim(i).size();
   }
 
-  int tensor_size;
   auto param_value = std::make_shared<ParamValueLite>();
   if (param_value == nullptr) {
     MS_LOG(ERROR) << "param_value is nullptr";
     return RET_ERROR;
   }
   param_value->set_tensor_type(type);
-  if (GetValueFromType(tensor_proto, tensor_shape, param_value, type, shape_size, tensor_size) != RET_OK) {
+  if (GetValueFromType(tensor_proto, tensor_shape, param_value, type, shape_size) != RET_OK) {
     return RET_ERROR;
   }
   std::vector<int> param_shape(shape_vector->begin(), shape_vector->end());
@@ -447,10 +493,10 @@ FuncGraphPtr TFModelParser::Parse(const std::string &modelFile, const std::strin
   return anf_root_graph_;
 }
 
-STATUS TFModelParser::ConvertSubgraphInputs(std::map<std::string, const tensorflow::NodeDef *> &tf_sub_node_map,
-                                            std::unordered_map<std::string, AnfNodePtr> &anf_sub_node_map,
-                                            const tensorflow::FunctionDef &tf_sub_fuction, CNodePtr &cnode,
-                                            FuncGraphPtr &sub_func_graph) {
+STATUS TFModelParser::ConvertSubgraphInputs(std::map<std::string, const tensorflow::NodeDef *> *tf_sub_node_map,
+                                            std::unordered_map<std::string, AnfNodePtr> *anf_sub_node_map,
+                                            const tensorflow::FunctionDef &tf_sub_fuction, CNodePtr cnode,
+                                            FuncGraphPtr sub_func_graph) {
   std::vector<ParameterPtr> sub_graph_inputs;
   auto &tf_sub_signature = tf_sub_fuction.signature();
   auto &sub_graph_name = tf_sub_signature.name();
@@ -471,9 +517,9 @@ STATUS TFModelParser::ConvertSubgraphInputs(std::map<std::string, const tensorfl
   }
   for (int j = 0; j < tf_sub_fuction.node_def_size(); j++) {
     auto &node_def = tf_sub_fuction.node_def(j);
-    tf_sub_node_map[node_def.name()] = &node_def;
+    *tf_sub_node_map[node_def.name()] = &node_def;
   }
-  if (ConvertGraphInputsAndConsts(tf_sub_node_map, sub_func_graph, &anf_sub_node_map) != RET_OK) {
+  if (ConvertGraphInputsAndConsts(*tf_sub_node_map, sub_func_graph, anf_sub_node_map) != RET_OK) {
     MS_LOG(ERROR) << "Convert subgraph consts failed";
     return RET_ERROR;
   }
@@ -486,10 +532,10 @@ STATUS TFModelParser::ConvertSubgraphInputs(std::map<std::string, const tensorfl
   return RET_OK;
 }
 
-STATUS TFModelParser::ConvertSubgraphOutputs(std::map<std::string, const tensorflow::NodeDef *> &tf_sub_node_map,
-                                             std::unordered_map<std::string, AnfNodePtr> &anf_sub_node_map,
+STATUS TFModelParser::ConvertSubgraphOutputs(const std::map<std::string, const tensorflow::NodeDef *> &tf_sub_node_map,
+                                             const std::unordered_map<std::string, AnfNodePtr> &anf_sub_node_map,
                                              const tensorflow::FunctionDef &tf_sub_fuction,
-                                             FuncGraphPtr &sub_func_graph) {
+                                             FuncGraphPtr sub_func_graph) {
   auto &tf_sub_signature = tf_sub_fuction.signature();
   auto &sub_graph_name = tf_sub_signature.name();
 
@@ -576,7 +622,7 @@ STATUS TFModelParser::ConvertSubgraph() {
     std::unordered_map<std::string, AnfNodePtr> anf_sub_node_map;
     std::map<std::string, const tensorflow::NodeDef *> tf_sub_node_map;
 
-    if (ConvertSubgraphInputs(tf_sub_node_map, anf_sub_node_map, tf_sub_fuction, cnode, sub_func_graph) != RET_OK) {
+    if (ConvertSubgraphInputs(&tf_sub_node_map, &anf_sub_node_map, tf_sub_fuction, cnode, sub_func_graph) != RET_OK) {
       MS_LOG(ERROR) << "Convert subgraph inputs failed.";
       return RET_ERROR;
     }

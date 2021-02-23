@@ -44,8 +44,9 @@ class TFModelParser : public ModelParser {
   static STATUS ConvertConstVariant(const tensorflow::TensorProto &tensor_proto, const ParamValueLitePtr &param_value);
   STATUS ConvertConstTensor(const tensorflow::NodeDef &node_def, const tensorflow::AttrValue &attr_value,
                             const TypeId &type, const ParameterPtr &parameter, std::vector<int64_t> *shape_vector);
-  STATUS GetValueFromType(const tensorflow::TensorProto &tensor_proto, const tensorflow::TensorShapeProto &tensor_shape,
-                          ParamValueLitePtr &param_value, const TypeId &type, int &shape_size, int &tensor_size);
+  static STATUS GetValueFromType(const tensorflow::TensorProto &tensor_proto,
+                                 const tensorflow::TensorShapeProto &tensor_shape, ParamValueLitePtr param_value,
+                                 const TypeId &type, int shape_size);
   STATUS ConvertParameter(const tensorflow::NodeDef &node, const ParameterPtr &parameter,
                           std::unordered_map<std::string, AnfNodePtr> *anf_node_map);
   STATUS ConvertGraphInputsAndConsts(const std::map<std::string, const tensorflow::NodeDef *> &tf_graph_nodes,
@@ -65,14 +66,14 @@ class TFModelParser : public ModelParser {
 
   STATUS ConvertSubgraph();
 
-  STATUS ConvertSubgraphInputs(std::map<std::string, const tensorflow::NodeDef *> &tf_sub_node_map,
-                               std::unordered_map<std::string, AnfNodePtr> &anf_sub_node_map,
-                               const tensorflow::FunctionDef &tf_sub_fuction, CNodePtr &cnode,
-                               FuncGraphPtr &sub_func_graph);
+  STATUS ConvertSubgraphInputs(std::map<std::string, const tensorflow::NodeDef *> *tf_sub_node_map,
+                               std::unordered_map<std::string, AnfNodePtr> *anf_sub_node_map,
+                               const tensorflow::FunctionDef &tf_sub_fuction, CNodePtr cnode,
+                               FuncGraphPtr sub_func_graph);
 
-  static STATUS ConvertSubgraphOutputs(std::map<std::string, const tensorflow::NodeDef *> &tf_sub_node_map,
-                                       std::unordered_map<std::string, AnfNodePtr> &anf_sub_node_map,
-                                       const tensorflow::FunctionDef &tf_sub_fuction, FuncGraphPtr &sub_func_graph);
+  static STATUS ConvertSubgraphOutputs(const std::map<std::string, const tensorflow::NodeDef *> &tf_sub_node_map,
+                                       const std::unordered_map<std::string, AnfNodePtr> &anf_sub_node_map,
+                                       const tensorflow::FunctionDef &tf_sub_fuction, FuncGraphPtr sub_func_graph);
 
   STATUS ControlFlowNodePostProcess(const std::map<CNodePtr, FuncGraphPtr> &first_func_map,
                                     const std::map<CNodePtr, FuncGraphPtr> &second_func_map);
