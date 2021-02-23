@@ -84,7 +84,6 @@ kernel::LiteKernel *CpuTupleGetItemFp32KernelCreator(const std::vector<lite::Ten
                                                      OpParameter *opParameter, const lite::InnerContext *ctx,
                                                      const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
-  MS_ASSERT(desc.type == schema::PrimitiveType_TupleGetItem);
   auto *kernel = new (std::nothrow) TupleGetItemCPUKernel(opParameter, inputs, outputs, ctx);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "new TupleGetItemCPUKernel failed!";
