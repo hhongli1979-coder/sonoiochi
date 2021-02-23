@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2020 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -81,6 +81,18 @@ py::object load_obj(const std::string &path) {
   return obj;
 }
 
+bool IsSkip(const MetaFuncGraphPtr &meta_func_graph) {
+  if (meta_func_graph == nullptr) {
+    return false;
+  }
+
+  return meta_func_graph->isa<prim::Tail>() || meta_func_graph->isa<prim::MakeTupleGradient>() ||
+         meta_func_graph->isa<prim::MakeListGradient>() || meta_func_graph->isa<prim::TupleAdd>() ||
+         meta_func_graph->isa<prim::TupleSlice>() || meta_func_graph->isa<prim::UnpackCall>() ||
+         meta_func_graph->isa<prim::ZipOperation>() || meta_func_graph->isa<prim::ListAppend>() ||
+         meta_func_graph->isa<prim::DoSignatureMetaFuncGraph>();
+}
+
 // ============================================= MindSpore IR Exporter =============================================
 
 std::string AnfExporter::GetNodeType(const AnfNodePtr &nd) {
@@ -95,17 +107,6 @@ std::string AnfExporter::GetNodeType(const AnfNodePtr &nd) {
     oss << "Undefined";
   }
   return oss.str();
-}
-
-std::string AnfExporter::DumpObject(const py::object &obj, const std::string &category) const {
-  std::string pkl_path = GetMsIrPath();
-  // if not specified env 'MS_IR_PATH', do not create any files
-  if (pkl_path.empty() || (getenv("MS_IR_FILE") != nullptr)) {
-    return "null";
-  }
-  std::string file_prefix = id_ + "." + category;
-  std::string file_name = dump_obj(obj, pkl_path + "/" + file_prefix);
-  return file_prefix + file_name;
 }
 
 int AnfExporter::GetParamIndex(const FuncGraphPtr &func_graph, const AnfNodePtr &param, bool throw_excp) {
@@ -180,9 +181,6 @@ std::string AnfExporter::GetMultitypeFuncGraphText(const prim::MultitypeFuncGrap
       oss << py_func.first[i]->DumpText();
     }
     oss << ")";
-
-    // dump Python Function object
-    oss << "@" << DumpObject(py_func.second, "F");
   }
   oss << "}";
 
@@ -239,23 +237,7 @@ std::string AnfExporter::GetMetaFuncGraphText(const MetaFuncGraphPtr &meta_func_
     prim::GradOperationPtr grad_op = meta_func_graph->cast<prim::GradOperationPtr>();
     oss << "{get_all=" << grad_op->get_all_ << ", get_by_list=" << grad_op->get_by_list_
         << ", sens_param=" << grad_op->sens_param_ << "}";
-  } else if (meta_func_graph->isa<prim::Tail>()) {
-    // do nothing
-  } else if (meta_func_graph->isa<prim::MakeTupleGradient>()) {
-    // do nothing
-  } else if (meta_func_graph->isa<prim::MakeListGradient>()) {
-    // do nothing
-  } else if (meta_func_graph->isa<prim::TupleAdd>()) {
-    // do nothing
-  } else if (meta_func_graph->isa<prim::TupleSlice>()) {
-    // do nothing
-  } else if (meta_func_graph->isa<prim::UnpackCall>()) {
-    // do nothing
-  } else if (meta_func_graph->isa<prim::ZipOperation>()) {
-    // do nothing
-  } else if (meta_func_graph->isa<prim::ListAppend>()) {
-    // do nothing
-  } else if (meta_func_graph->isa<prim::DoSignatureMetaFuncGraph>()) {
+  } else if (IsSkip(meta_func_graph)) {
     // do nothing
   } else {
     MS_LOG(EXCEPTION) << "Unknown MetaFuncGraph type " << meta_func_graph->type_name();
@@ -272,11 +254,6 @@ std::string AnfExporter::GetPrimitiveText(const PrimitivePtr &prim) {
   oss << prim->type_name() << "::" << prim->name();
   // need to serialize internal python function of PrimitivePy and record its prim_type
   if (prim->isa<PrimitivePy>()) {
-    PrimitivePyPtr primpy = prim->cast<PrimitivePyPtr>();
-
-    // dump related function in PrimitivePy
-    oss << "@" << DumpObject(primpy->GetPyObj(), "P");
-
     // output primitive type
     oss << "{prim_type=" << static_cast<int>(prim->prim_type()) << "}";
   }
@@ -303,7 +280,7 @@ std::string AnfExporter::GetNameSpaceText(const parse::NameSpacePtr &ns) {
   }
 
   // dump related module information in Namespace
-  oss << ns->type_name() << "::" << ns->module() << "@" << DumpObject(ns->obj(), "N");
+  oss << ns->type_name() << "::" << ns->module();
 
   return oss.str();
 }
@@ -406,8 +383,7 @@ std::string AnfExporter::GetValueText(const FuncGraphPtr &func_graph, const Valu
   } else if (value->isa<Scalar>() || value->isa<StringImm>()) {
     oss << value->DumpText();
   } else if (value->isa<tensor::Tensor>()) {
-    auto tensor_ptr = dyn_cast<tensor::Tensor>(value);
-    oss << value->DumpText() << "@" << DumpObject(TensorPy::AsNumpy(*tensor_ptr), "T");
+    oss << value->DumpText();
   } else if (value->isa<parse::Symbol>() || value->isa<None>() || value->isa<Null>()) {
     oss << value->DumpText();
   } else if (value->isa<ValueSequeue>()) {
@@ -483,16 +459,6 @@ void AnfExporter::OutputParameters(std::ofstream &ofs, const std::vector<AnfNode
       ofs << "%para" << param_index;
     } else {
       ofs << "%para" << param_index << " : " << type_info;
-    }
-
-    // dump Default value of parameter if exists
-    const ParameterPtr param_ptr = dyn_cast<Parameter>(param);
-    if (param_ptr == nullptr) {
-      MS_LOG(EXCEPTION) << "Param could not cast to parameter";
-    }
-    if (param_ptr->has_default()) {
-      auto param_value = param_ptr->default_param();
-      ofs << " = @" << DumpObject(py::cast(param_value), "D");
     }
 
     // output comment
@@ -724,13 +690,13 @@ void AnfExporter::ExportFuncGraph(const std::string &filename, const std::vector
 }
 
 #ifdef ENABLE_DUMP_IR
-void ExportIR(const std::string &filename, const std::string &id, const FuncGraphPtr &func_graph) {
+void ExportIR(const std::string &filename, const FuncGraphPtr &func_graph) {
   if (func_graph == nullptr) {
     return;
   }
 
   auto real_filename = pipeline::GetSaveGraphsPathName(filename);
-  AnfExporter exporter(id);
+  AnfExporter exporter;
   ChangeFileMode(real_filename, S_IRWXU);
   exporter.ExportFuncGraph(real_filename, func_graph);
   // set file mode to read only by user
@@ -739,14 +705,14 @@ void ExportIR(const std::string &filename, const std::string &id, const FuncGrap
 
 void ExportIR(const std::string &filename, const std::vector<TaggedGraph> &graphs) {
   auto real_filename = pipeline::GetSaveGraphsPathName(filename);
-  AnfExporter exporter("", false);
+  AnfExporter exporter(false);
   ChangeFileMode(real_filename, S_IRWXU);
   exporter.ExportFuncGraph(real_filename, graphs);
   // set file mode to read only by user
   ChangeFileMode(real_filename, S_IRUSR);
 }
 #else
-void ExportIR(const std::string &, const std::string &, const FuncGraphPtr &) {
+void ExportIR(const std::string &, const FuncGraphPtr &) {
   static bool already_printed = false;
   if (already_printed) {
     return;

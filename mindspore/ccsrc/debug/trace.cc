@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2020 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -36,7 +36,7 @@
 #include "utils/log_adapter.h"
 
 namespace mindspore {
-// namespace to support debug trace infomation
+// namespace to support debug trace information
 namespace trace {
 using abstract::AbstractBasePtr;
 using abstract::AnalysisContextPtr;
@@ -118,13 +118,13 @@ void TraceGraphEval() {
 
 class AnalyzedFuncGraphExporter : public AnfExporter {
  public:
-  AnalyzedFuncGraphExporter() : AnfExporter("", true, false) {}
+  AnalyzedFuncGraphExporter() : AnfExporter(true, false) {}
   ~AnalyzedFuncGraphExporter() override = default;
 
   void ExportFuncGraph(const std::string &filename, const std::vector<abstract::AnfNodeConfigPtr> &node_cfgs);
 
-  void ExportOneFuncGraph(std::ofstream &ofs, const FuncGraphPtr &func_graph);
-  void OutputCNodes(std::ofstream &ofs, const std::vector<AnfNodePtr> &nodes, const FuncGraphPtr &func_graph);
+  void ExportOneFuncGraph(std::ofstream &ofs, const FuncGraphPtr &func_graph) override;
+  void OutputCNodes(std::ofstream &ofs, const std::vector<AnfNodePtr> &nodes, const FuncGraphPtr &func_graph) override;
   void OutputCNode(std::ofstream &ofs, const CNodePtr &cnode, const FuncGraphPtr &func_graph, int *idx,
                    std::map<AnfNodePtr, int> *const apply_map);
 
@@ -465,7 +465,7 @@ void AnalyzedFuncGraphExporter::ExportFuncGraph(const std::string &filename,
 
   tagged_cnodes_.clear();
 
-  // print seperator between function graphs on analyzed graph call stack and others
+  // print separator between function graphs on analyzed graph call stack and others
   ofs << "#===============================================================================\n\n\n";
 
   // second output other graphs
