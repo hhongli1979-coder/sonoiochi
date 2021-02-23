@@ -76,7 +76,7 @@ def make_dataset(dir, class_to_idx, extensions=None, is_valid_file=None):
     images = []
     dir = os.path.expanduser(dir)
     if not ((extensions is None) ^ (is_valid_file is None)):
-        raise ValueError("Extensions and is_valid_file shoule not be the same")
+        raise ValueError("Extensions and is_valid_file should not be the same")
     if extensions is not None:
         def is_valid_file(x):
             return has_file_allowed_extension(x, extensions)

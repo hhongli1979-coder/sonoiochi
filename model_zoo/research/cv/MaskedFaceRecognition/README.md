@@ -22,7 +22,6 @@ This is a **MindSpore** implementation of [Masked Face Recognition with Latent P
 
 *Latent Part Detection* (LPD) is a differentiable module that can locate the latent facial part which is robust to mask wearing, and the latent part is further used to extract discriminative features. The proposed LPD model is trained in an end-to-end manner and only utilizes the original and synthetic training data.
 
-
 # [Dataset](#contents)
 
 ## Training Dataset
@@ -36,7 +35,6 @@ Collecting and labeling realistic masked facial data requires a great deal of hu
 
 ## Evaluating Dataset
 We use [PKU-Masked-Face Dataset](https://pkuml.org/resources/pku-masked-face-dataset.html) as the evaluating dataset. The dataset contains 10,301 face images of 1,018 identities. Each identity has masked and common face images with various orientations, lighting conditions and mask types. Most identities have 5 holistic face images and 5 masked face images with 5 different views: front, left, right, up and down.
-
 
 The directory structure is as follows:
 
@@ -104,11 +102,9 @@ The entire code structure is as following:
 
 # [Training](#contents)
 
-
 ```bash
 sh scripts/run_train.sh [USE_DEVICE_ID]
 ```
-
 
 You will get the loss value of each epoch as following in "./scripts/data_parallel_log_[DEVICE_ID]/outputs/logs/[TIME].log" or "./scripts/log_parallel_graph/face_recognition_[DEVICE_ID].log":
 
