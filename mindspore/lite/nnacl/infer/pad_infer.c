@@ -16,6 +16,33 @@
 
 #include "nnacl/infer/pad_infer.h"
 
+/*
+int GetPaddingFromInput(const TensorC *const *inputs, std::vector<int> *paddings) {
+  const TensorC *paddings_tensor = inputs[1];
+  int rank = (int)(inputs[0]->shape_size_);
+  if (GetElementNum(paddings_tensor) != 2 * rank) {
+    return NNACL_ERR;
+  }
+  if (paddings_tensor->data_ == NULL) {
+    return NNACL_ERR;
+  }
+  paddings->clear();
+  if (paddings_tensor->data_type_ == kNumberTypeInt64) {
+    int64_t *paddings_data = (int64_t *)(paddings_tensor->data_);
+    for (auto i = 0; i < rank; ++i) {
+      paddings->emplace_back(paddings_data[i * 2]);
+      paddings->emplace_back(paddings_data[i * 2 + 1]);
+    }
+  } else if (paddings_tensor->data_type_ == kNumberTypeInt32) {
+    int32_t *paddings_data = (int32_t *)(paddings_tensor->data_);
+    for (auto i = 0; i < rank; ++i) {
+      paddings->emplace_back(paddings_data[i * 2]);
+      paddings->emplace_back(paddings_data[i * 2 + 1]);
+    }
+  }
+  return NNACL_OK;
+}*/
+
 int PadInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                   OpParameter *parameter) {
   int check_ret = CheckAugmentNull(inputs, inputs_size, outputs, outputs_size, parameter);
