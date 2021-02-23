@@ -1310,7 +1310,7 @@ table SqrtGrad {
 table RsqrtGrad {
 }
 
-table LNGrad {
+table LayerNormGrad {
    begin_params_axis : int;
    begin_norm_axis : int; 
 }

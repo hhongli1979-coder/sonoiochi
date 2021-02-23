@@ -57,13 +57,13 @@ int LayerNorm::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &
     }
     auto norm_axis_attr = prim.GetAttr("begin_norm_axis");
     if (norm_axis_attr != nullptr) {
-      layer_norm_attr->begin_norm_axis = GetValue<float>(norm_axis_attr);
+      layer_norm_attr->begin_norm_axis = CastToInt(norm_axis_attr).front();
     } else {
       layer_norm_attr->begin_norm_axis = -1;
     }
     auto params_axis_attr = prim.GetAttr("begin_params_axis");
     if (params_axis_attr != nullptr) {
-      layer_norm_attr->begin_params_axis = GetValue<float>(params_axis_attr);
+      layer_norm_attr->begin_params_axis = CastToInt(params_axis_attr).front();
     } else {
       layer_norm_attr->begin_params_axis = -1;
     }
@@ -97,7 +97,7 @@ PrimitiveC *LayerNormCreator(const schema::Primitive *primitive) {
 Registry LayerNormRegistry(schema::PrimitiveType_LayerNorm, LayerNormCreator);
 #endif
 int LayerNorm::InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Tensor *> outputs_) {
-  if (outputs_.size() != kSingleNum || (inputs_.size() != kSingleNum && inputs_.size() != kTripleNum)) {
+  if ((outputs_.size() != kSingleNum  && outputs_.size() != kTripleNum )  || (inputs_.size() != kSingleNum && inputs_.size() != kTripleNum)) {
     MS_LOG(ERROR) << "Invalid output/input size! output size: " << outputs_.size() << ",input size: " << inputs_.size();
     return RET_PARAM_INVALID;
   }

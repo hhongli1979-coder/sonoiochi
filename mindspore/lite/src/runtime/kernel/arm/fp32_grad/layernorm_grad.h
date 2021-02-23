@@ -22,13 +22,13 @@
 
 namespace mindspore::kernel {
 
-class LNGradCPUKernel : public LiteKernel {
+class LayerNormGradCPUKernel : public LiteKernel {
  public:
-  explicit LNGradCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+  explicit LayerNormGradCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                            const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx,
                            const mindspore::lite::PrimitiveC *primitive)
       : LiteKernel(parameter, inputs, outputs, ctx, primitive) {}
-  ~LNGradCPUKernel() override {}
+  ~LayerNormGradCPUKernel() override {}
   int Init() override;
   int ReSize() override;
   int Run() override;

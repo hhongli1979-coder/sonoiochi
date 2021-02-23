@@ -28,14 +28,14 @@ using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
-using mindspore::schema::PrimitiveType_LNGrad;
+using mindspore::schema::PrimitiveType_LayerNormGrad;
 
 namespace mindspore::kernel {
-int LNGradCPUKernel::ReSize() { return RET_OK;}
+int LayerNormGradCPUKernel::ReSize() { return RET_OK;}
 
-int LNGradCPUKernel::Init() { 
+int LayerNormGradCPUKernel::Init() { 
   
-  auto lngrad_param = reinterpret_cast<LNGradParameter *>(op_parameter_);
+  auto lngrad_param = reinterpret_cast<LayerNormGradParameter *>(op_parameter_);
   auto *input_x = in_tensors_.at(0);
   std::vector<int> x_shape = input_x->shape();
   int begin_norm_axis = lngrad_param->begin_norm_axis_;
@@ -64,7 +64,7 @@ int LNGradCPUKernel::Init() {
   return RET_OK;
 }
 
-int LNGradCPUKernel::Execute(int task_id) {
+int LayerNormGradCPUKernel::Execute(int task_id) {
   auto input_x = in_tensors_.at(0);
   auto input_dy = in_tensors_.at(1);
   auto input_var = in_tensors_.at(2);
@@ -86,19 +86,19 @@ int LNGradCPUKernel::Execute(int task_id) {
   return RET_OK;
 }
 
-int LNGradRun(void *cdata, int task_id) {
+int LayerNormGradRun(void *cdata, int task_id) {
   MS_ASSERT(cdata != nullptr);
-  auto ln_kernel = reinterpret_cast<LNGradCPUKernel *>(cdata);
+  auto ln_kernel = reinterpret_cast<LayerNormGradCPUKernel *>(cdata);
   auto error_code = ln_kernel->Execute(task_id);
   if (error_code != RET_OK) {
-    MS_LOG(ERROR) << "LNGradRun error task_id[" << task_id << "] error_code[" << error_code << "]";
+    MS_LOG(ERROR) << "LayerNormGradRun error task_id[" << task_id << "] error_code[" << error_code << "]";
     return RET_ERROR;
   }
   return RET_OK;
 }
 
-int LNGradCPUKernel::Run() {
-  int error_code = ParallelLaunch(this->context_->thread_pool_, LNGradRun, this, 1);
+int LayerNormGradCPUKernel::Run() {
+  int error_code = ParallelLaunch(this->context_->thread_pool_, LayerNormGradRun, this, 1);
     if (error_code != RET_OK) {
       MS_LOG(ERROR) << "LayerNorm function error error_code[" << error_code << "]";
       return RET_ERROR;
@@ -106,15 +106,15 @@ int LNGradCPUKernel::Run() {
   return RET_OK;
 }
 
-kernel::LiteKernel *CpuLNGradFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
+kernel::LiteKernel *CpuLayerNormGradFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
                                                const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
                                                const lite::InnerContext *ctx, const kernel::KernelKey &desc,
                                                const mindspore::lite::PrimitiveC *primitive) {
   MS_ASSERT(opParameter != nullptr);
-  MS_ASSERT(desc.type == schema::PrimitiveType_LNGrad);
-  auto *kernel = new (std::nothrow) LNGradCPUKernel(opParameter, inputs, outputs, ctx, primitive);
+  MS_ASSERT(desc.type == schema::PrimitiveType_LayerNormGrad);
+  auto *kernel = new (std::nothrow) LayerNormGradCPUKernel(opParameter, inputs, outputs, ctx, primitive);
   if (kernel == nullptr) {
-    MS_LOG(ERROR) << "new LNGradCPUKernel fail!";
+    MS_LOG(ERROR) << "new LayerNormGradCPUKernel fail!";
     free(opParameter);
     return nullptr;
   }
@@ -128,5 +128,5 @@ kernel::LiteKernel *CpuLNGradFp32KernelCreator(const std::vector<lite::Tensor *>
   return kernel;
 }
 
-REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_LNGrad, CpuLNGradFp32KernelCreator)
+REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_LayerNormGrad, CpuLayerNormGradFp32KernelCreator)
 }  // namespace mindspore::kernel
