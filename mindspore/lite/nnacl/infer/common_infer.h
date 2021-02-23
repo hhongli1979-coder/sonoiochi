@@ -118,6 +118,15 @@ enum NNACLLshProjectionType {
   LshProjectionType_MAX = LshProjectionType_DENSE
 };
 
+enum NNACLQuantType {
+  QuantType_QUANT_NONE = 0,
+  QuantType_AwareTraining = 1,
+  QuantType_WeightQuant = 2,
+  QuantType_PostTraining = 3,
+  QuantType_MIN = QuantType_QUANT_NONE,
+  QuantType_MAX = QuantType_PostTraining
+};
+
 typedef struct vvector {
   int **shape_;      // value of shapes
   int *shape_size_;  // size of shape
