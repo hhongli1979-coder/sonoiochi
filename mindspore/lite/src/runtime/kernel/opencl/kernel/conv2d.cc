@@ -23,6 +23,7 @@
 #include "schema/ops_generated.h"
 #include "src/common/utils.h"
 #include "src/runtime/kernel/opencl/utils.h"
+#include "src/runtime/kernel/opencl/kernel/depthwise_conv2d.h"
 #include "src/runtime/kernel/opencl/kernel/fullconnection.h"
 #include "src/runtime/kernel/opencl/kernel/winograd.h"
 #include "src/runtime/kernel/opencl/cl/conv2d.cl.inc"
@@ -36,7 +37,7 @@ using mindspore::schema::ActivationType_RELU;
 using mindspore::schema::ActivationType_RELU6;
 using mindspore::schema::ActivationType_SIGMOID;
 using mindspore::schema::ActivationType_TANH;
-using mindspore::schema::PrimitiveType_Conv2D;
+using mindspore::schema::PrimitiveType_Conv2DFusion;
 using mindspore::schema::PrimitiveType_FullConnection;
 
 namespace mindspore::kernel {
@@ -476,13 +477,35 @@ bool UseWinograd4x4To6x6(const ConvParameter *param, const std::vector<lite::Ten
   return attr_valid && shape_valid && channel_good && hw_good;
 }
 
-kernel::LiteKernel *OpenCLConvolutionKernelCreator(const std::vector<lite::Tensor *> &inputs,
-                                                   const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
-                                                   const lite::InnerContext *ctx, const kernel::KernelKey &desc,
-                                                   const mindspore::lite::PrimitiveC *primitive) {
+kernel::LiteKernel *OpenCLConv2DCreator(const std::vector<lite::Tensor *> &inputs,
+                                        const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
+                                        const lite::InnerContext *ctx, const kernel::KernelKey &desc,
+                                        const mindspore::lite::PrimitiveC *primitive) {
+  MS_ASSERT(!inputs.empty());
+  MS_ASSERT(!outputs.empty());
+  MS_ASSERT(opParameter);
+  MS_ASSERT(inputs.front()->shape().size() == 4);
+  MS_ASSERT(outputs.front()->shape().size() == 4);
+  auto *conv_param = reinterpret_cast<ConvParameter *>(opParameter);
+  int input_channel = inputs.front()->shape().at(3);
+  int output_channel = outputs.front()->shape().at(3);
+  int group = conv_param->group_;
+
+  // case 1: depthwise conv2d
+  if (group == input_channel && group == output_channel) {
+    return OpenCLKernelCreator<DepthwiseConv2dOpenCLKernel>(inputs, outputs, opParameter, ctx, desc);
+  }
+
+  // case 2: group conv2d
+  if (group != 1) {
+    MS_LOG(ERROR) << "OpenCL doesn't support group conv2d.";
+    free(conv_param);
+    return nullptr;
+  }
+
+  // case 3: common conv2d
   kernel::OpenCLKernel *kernel;
   OpParameter *real_param;
-  auto *conv_param = reinterpret_cast<ConvParameter *>(opParameter);
   bool infer_shape_done;
   if (primitive != nullptr) {
     infer_shape_done = primitive->infer_flag();
@@ -539,6 +562,6 @@ kernel::LiteKernel *OpenCLConvolutionKernelCreator(const std::vector<lite::Tenso
   return kernel;
 }
 
-REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_Conv2D, OpenCLConvolutionKernelCreator)
-REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_Conv2D, OpenCLConvolutionKernelCreator)
+REG_KERNEL(kGPU, kNumberTypeFloat32, PrimitiveType_Conv2DFusion, OpenCLConv2DCreator)
+REG_KERNEL(kGPU, kNumberTypeFloat16, PrimitiveType_Conv2DFusion, OpenCLConv2DCreator)
 }  // namespace mindspore::kernel
