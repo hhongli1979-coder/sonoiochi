@@ -17,26 +17,13 @@
 #include "minddata/dataset/include/vision.h"
 #ifdef ENABLE_ACL
 #include "minddata/dataset/include/vision_ascend.h"
-#endif
+#endif  // ENABLE_ACL
 
 #include "minddata/dataset/include/transforms.h"
 #include "minddata/dataset/kernels/ir/vision/vision_ir.h"
-
-#ifndef ENABLE_ANDROID
-#include "minddata/dataset/kernels/image/image_utils.h"
-#endif
-#include "minddata/dataset/kernels/ir/validators.h"
-
-// Kernel image headers (in alphabetical order)
-// FIXME - Delete these dvpp include header when dvpp TensorOperation moved to IR level
 #ifdef ENABLE_ACL
-#include "minddata/dataset/kernels/image/dvpp/dvpp_crop_jpeg_op.h"
-#include "minddata/dataset/kernels/image/dvpp/dvpp_decode_resize_jpeg_op.h"
-#include "minddata/dataset/kernels/image/dvpp/dvpp_decode_resize_crop_jpeg_op.h"
-#include "minddata/dataset/kernels/image/dvpp/dvpp_decode_jpeg_op.h"
-#include "minddata/dataset/kernels/image/dvpp/dvpp_decode_png_op.h"
-#include "minddata/dataset/kernels/image/dvpp/dvpp_resize_jpeg_op.h"
-#endif
+#include "minddata/dataset/kernels/ir/vision/vision_dvpp_ir.h"
+#endif  // ENABLE_ACL
 
 namespace mindspore {
 namespace dataset {
@@ -64,7 +51,7 @@ BoundingBoxAugment::BoundingBoxAugment(std::shared_ptr<TensorTransform> transfor
 std::shared_ptr<TensorOperation> BoundingBoxAugment::Parse() {
   return std::make_shared<BoundingBoxAugmentOperation>(transform_, ratio_);
 }
-#endif
+#endif  // not ENABLE_ANDROID
 
 // CenterCrop Transform Operation.
 CenterCrop::CenterCrop(std::vector<int32_t> size) : size_(size) {}
@@ -91,85 +78,30 @@ CutOut::CutOut(int32_t length, int32_t num_patches) : length_(length), num_patch
 std::shared_ptr<TensorOperation> CutOut::Parse() { return std::make_shared<CutOutOperation>(length_, num_patches_); }
 
 // Decode Transform Operation.
-Decode::Decode(bool rgb) {}
+Decode::Decode(bool rgb) : rgb_(rgb) {}
 std::shared_ptr<TensorOperation> Decode::Parse() { return std::make_shared<DecodeOperation>(rgb_); }
+#endif  // not ENABLE_ANDROID
 
-#endif
 #ifdef ENABLE_ACL
-// Function to create DvppResizeOperation.
-std::shared_ptr<DvppCropJpegOperation> DvppCropJpeg(std::vector<uint32_t> crop) {
-  auto op = std::make_shared<DvppCropJpegOperation>(crop);
-  // Input validation
-  return op->ValidateParams() ? op : nullptr;
-}
-
-// Function to create DvppDecodeResizeOperation.
-std::shared_ptr<DvppDecodeResizeOperation> DvppDecodeResizeJpeg(std::vector<uint32_t> resize) {
-  auto op = std::make_shared<DvppDecodeResizeOperation>(resize);
-  // Input validation
-  return op->ValidateParams() ? op : nullptr;
-}
-
-// Function to create DvppDecodeResizeCropOperation.
-std::shared_ptr<DvppDecodeResizeCropOperation> DvppDecodeResizeCropJpeg(std::vector<uint32_t> crop,
-                                                                        std::vector<uint32_t> resize) {
-  auto op = std::make_shared<DvppDecodeResizeCropOperation>(crop, resize);
-  // Input validation
-  return op->ValidateParams() ? op : nullptr;
-}
-
-// Function to create DvppDecodeJpegOperation.
-std::shared_ptr<DvppDecodeJpegOperation> DvppDecodeJpeg() {
-  auto op = std::make_shared<DvppDecodeJpegOperation>();
-  // Input validation
-  return op->ValidateParams() ? op : nullptr;
-}
-
-// Function to create DvppDecodePngOperation.
-std::shared_ptr<DvppDecodePngOperation> DvppDecodePng() {
-  auto op = std::make_shared<DvppDecodePngOperation>();
-  // Input validation
-  return op->ValidateParams() ? op : nullptr;
-}
-
-// Function to create DvppResizeOperation.
-std::shared_ptr<DvppResizeJpegOperation> DvppResizeJpeg(std::vector<uint32_t> resize) {
-  auto op = std::make_shared<DvppResizeJpegOperation>(resize);
-  // Input validation
-  return op->ValidateParams() ? op : nullptr;
-}
-#endif
-
-/*
-// DvppResize Transform Operation.
+// DvppCropJpeg Transform Operation.
 DvppCropJpeg::DvppCropJpeg(std::vector<uint32_t> crop) : crop_(crop) {}
 
-std::shared_ptr<TensorOperation> DvppCropJpeg::Parse() { return std::make_shared<DvppCropJpegOperation>(crop); }
+std::shared_ptr<TensorOperation> DvppCropJpeg::Parse() { return std::make_shared<DvppCropJpegOperation>(crop_); }
 
-// DvppDecodeResize Transform Operation.
-DvppDecodeResize::DvppDecodeResizeJpeg(std::vector<uint32_t> resize) : resize_(resize) {}
+// DvppDecodeResizeJpeg Transform Operation.
+DvppDecodeResizeJpeg::DvppDecodeResizeJpeg(std::vector<uint32_t> resize) : resize_(resize) {}
 
 std::shared_ptr<TensorOperation> DvppDecodeResizeJpeg::Parse() {
-  return std::make_shared<DvppDecodeResizeOperation>(resize);
+  return std::make_shared<DvppDecodeResizeOperation>(resize_);
 }
 
-// DvppDecodeResizeCrop Transform Operation.
-DvppDecodeResizeCrop::DvppDecodeResizeCropJpeg(std::vector<uint32_t> crop, std::vector<uint32_t> resize)
+// DvppDecodeResizeCropJpeg Transform Operation.
+DvppDecodeResizeCropJpeg::DvppDecodeResizeCropJpeg(std::vector<uint32_t> crop, std::vector<uint32_t> resize)
     : crop_(crop), resize_(resize) {}
 
 std::shared_ptr<TensorOperation> DvppDecodeResizeCropJpeg::Parse() {
-  return std::make_shared<DvppDecodeResizeCropOperation>(crop, resize);
+  return std::make_shared<DvppDecodeResizeCropOperation>(crop_, resize_);
 }
-
-// DvppCropOperation
-DvppCropJpeg::DvppCropJpeg(const std::vector<uint32_t> &crop) : crop_(crop) {}
-
-std::shared_ptr<TensorOperation> DvppCropJpeg::Parse() { return std::make_shared<DvppCropJpegOperation>(); }
-
-// DvppDecodeResizeOperation
-DvppDecodeResize::DvppDecodeResize(const std::vector<uint32_t> &resize) : resize_(resize) {}
-
-std::shared_ptr<TensorOperation> DvppDecodeResize::Parse() { return std::make_shared<DvppDecodeResizeOperation>(); }
 
 // DvppDecodeJpeg Transform Operation.
 DvppDecodeJpeg::DvppDecodeJpeg() {}
@@ -181,26 +113,11 @@ DvppDecodePng::DvppDecodePng() {}
 
 std::shared_ptr<TensorOperation> DvppDecodePng::Parse() { return std::make_shared<DvppDecodePngOperation>(); }
 
-// DvppResizeOperation
-DvppDecodeResize::DvppResizeJpeg(const std::vector<uint32_t> &resize) : resize_(resize) {}
-
-std::shared_ptr<TensorOperation> DvppDecodeResize::Parse() { return std::make_shared<DvppDecodeResizeOperation>(); }
-
-// DvppDecodeResizeCropOperation
-DvppDecodeResizeCrop::DvppDecodeResizeCrop(const std::vector<uint32_t> &crop, const std::vector<uint32_t> &resize)
-    : crop_(crop), resize_(resize) {}
-
-std::shared_ptr<TensorOperation> DvppDecodeResizeCrop::Parse() {
-  return std::make_shared<DvppDecodeResizeCropOperation>();
-}
-
 // DvppResize Transform Operation.
-DvppResizeJpeg::DvppResizeJpeg(std::vector<uint32_t> resize) {}
+DvppResizeJpeg::DvppResizeJpeg(std::vector<uint32_t> resize) : resize_(resize) {}
 
-std::shared_ptr<TensorOperation> DvppResizeJpeg::Parse() { return std::make_shared<DvppResizeJpegOperation>(resize); }
-#endif
-
-*/
+std::shared_ptr<TensorOperation> DvppResizeJpeg::Parse() { return std::make_shared<DvppResizeJpegOperation>(resize_); }
+#endif  // ENABLE_ACL
 
 #ifndef ENABLE_ANDROID
 // Equalize Transform Operation.
@@ -221,7 +138,7 @@ std::shared_ptr<TensorOperation> Invert::Parse() { return std::make_shared<Inver
 MixUpBatch::MixUpBatch(float alpha) : alpha_(alpha) {}
 
 std::shared_ptr<TensorOperation> MixUpBatch::Parse() { return std::make_shared<MixUpBatchOperation>(alpha_); }
-#endif
+#endif  // not ENABLE_ANDROID
 
 // Normalize Transform Operation.
 Normalize::Normalize(std::vector<float> mean, std::vector<float> std) : mean_(mean), std_(std) {}
@@ -418,7 +335,7 @@ Rescale::Rescale(float rescale, float shift) : rescale_(rescale), shift_(shift) 
 
 std::shared_ptr<TensorOperation> Rescale::Parse() { return std::make_shared<RescaleOperation>(rescale_, shift_); }
 
-#endif
+#endif  // not ENABLE_ANDROID
 // Resize Transform Operation.
 Resize::Resize(std::vector<int32_t> size, InterpolationMode interpolation)
     : size_(size), interpolation_(interpolation) {}
@@ -430,7 +347,7 @@ std::shared_ptr<TensorOperation> Resize::Parse() { return std::make_shared<Resiz
 Rotate::Rotate() {}
 
 std::shared_ptr<TensorOperation> Rotate::Parse() { return std::make_shared<RotateOperation>(); }
-#endif
+#endif  // ENABLE_ANDROID
 
 #ifndef ENABLE_ANDROID
 // ResizeWithBBox Transform Operation.
@@ -484,236 +401,7 @@ UniformAugment::UniformAugment(std::vector<std::shared_ptr<TensorTransform>> tra
 std::shared_ptr<TensorOperation> UniformAugment::Parse() {
   return std::make_shared<UniformAugOperation>(transforms_, num_ops_);
 }
-#endif
-
-// FIXME - Move these DVPP Derived TensorOperation classes to IR level
-/* ####################################### Derived TensorOperation classes ################################# */
-
-#ifdef ENABLE_ACL
-// DvppCropOperation
-DvppCropJpegOperation::DvppCropJpegOperation(const std::vector<uint32_t> &crop) : crop_(crop) {}
-
-Status DvppCropJpegOperation::ValidateParams() {
-  // size
-  if (crop_.empty() || crop_.size() > 2) {
-    std::string err_msg =
-      "DvppCropJpeg: Crop resolution must be a vector of one or two elements, got: " + std::to_string(crop_.size());
-    MS_LOG(ERROR) << err_msg;
-    RETURN_STATUS_SYNTAX_ERROR(err_msg);
-  }
-  if (*min_element(crop_.begin(), crop_.end()) < 32 || *max_element(crop_.begin(), crop_.end()) > 2048) {
-    std::string err_msg = "Dvpp module supports crop image with resolution in range [32, 2048], got crop Parameters: ";
-    if (crop_.size() == 2) {
-      MS_LOG(ERROR) << err_msg << "[" << crop_[0] << ", " << crop_[1] << "]";
-    } else {
-      MS_LOG(ERROR) << err_msg << "[" << crop_[0] << ", " << crop_[0] << "]";
-    }
-    RETURN_STATUS_SYNTAX_ERROR(err_msg);
-  }
-  return Status::OK();
-}
-
-std::shared_ptr<TensorOp> DvppCropJpegOperation::Build() {
-  // If size is a single value, the smaller edge of the image will be
-  // resized to this value with the same image aspect ratio.
-  uint32_t cropHeight, cropWidth;
-  // User specified the width value.
-  if (crop_.size() == 1) {
-    cropHeight = crop_[0];
-    cropWidth = crop_[0];
-  } else {
-    cropHeight = crop_[0];
-    cropWidth = crop_[1];
-  }
-  std::shared_ptr<DvppCropJpegOp> tensor_op = std::make_shared<DvppCropJpegOp>(cropHeight, cropWidth);
-  return tensor_op;
-}
-
-// DvppDecodeResizeOperation
-DvppDecodeResizeOperation::DvppDecodeResizeOperation(const std::vector<uint32_t> &resize) : resize_(resize) {}
-
-Status DvppDecodeResizeOperation::ValidateParams() {
-  // size
-  if (resize_.empty() || resize_.size() > 2) {
-    std::string err_msg = "DvppDecodeResizeJpeg: resize resolution must be a vector of one or two elements, got: " +
-                          std::to_string(resize_.size());
-    MS_LOG(ERROR) << err_msg;
-    RETURN_STATUS_SYNTAX_ERROR(err_msg);
-  }
-  if (*min_element(resize_.begin(), resize_.end()) < 32 || *max_element(resize_.begin(), resize_.end()) > 2048) {
-    std::string err_msg =
-      "Dvpp module supports resize image with resolution in range [32, 2048], got resize Parameters: ";
-    if (resize_.size() == 2) {
-      MS_LOG(ERROR) << err_msg << "[" << resize_[0] << ", " << resize_[1] << "]";
-    } else {
-      MS_LOG(ERROR) << err_msg << "[" << resize_[0] << ", " << resize_[0] << "]";
-    }
-    RETURN_STATUS_SYNTAX_ERROR(err_msg);
-  }
-  return Status::OK();
-}
-
-std::shared_ptr<TensorOp> DvppDecodeResizeOperation::Build() {
-  // If size is a single value, the smaller edge of the image will be
-  // resized to this value with the same image aspect ratio.
-  uint32_t resizeHeight, resizeWidth;
-  // User specified the width value.
-  if (resize_.size() == 1) {
-    resizeHeight = resize_[0];
-    resizeWidth = 0;
-  } else {
-    resizeHeight = resize_[0];
-    resizeWidth = resize_[1];
-  }
-  std::shared_ptr<DvppDecodeResizeJpegOp> tensor_op =
-    std::make_shared<DvppDecodeResizeJpegOp>(resizeHeight, resizeWidth);
-  return tensor_op;
-}
-
-// DvppDecodeResizeCropOperation
-DvppDecodeResizeCropOperation::DvppDecodeResizeCropOperation(const std::vector<uint32_t> &crop,
-                                                             const std::vector<uint32_t> &resize)
-    : crop_(crop), resize_(resize) {}
-
-Status DvppDecodeResizeCropOperation::ValidateParams() {
-  // size
-  if (crop_.empty() || crop_.size() > 2) {
-    std::string err_msg = "DvppDecodeResizeCropJpeg: crop resolution must be a vector of one or two elements, got: " +
-                          std::to_string(crop_.size());
-    MS_LOG(ERROR) << err_msg;
-    RETURN_STATUS_SYNTAX_ERROR(err_msg);
-  }
-  if (resize_.empty() || resize_.size() > 2) {
-    std::string err_msg = "DvppDecodeResizeCropJpeg: resize resolution must be a vector of one or two elements, got: " +
-                          std::to_string(resize_.size());
-    MS_LOG(ERROR) << err_msg;
-    RETURN_STATUS_SYNTAX_ERROR(err_msg);
-  }
-  if (*min_element(crop_.begin(), crop_.end()) < 32 || *max_element(crop_.begin(), crop_.end()) > 2048) {
-    std::string err_msg = "Dvpp module supports crop image with resolution in range [32, 2048], got Crop Parameters: ";
-    if (crop_.size() == 2) {
-      MS_LOG(ERROR) << err_msg << "[" << crop_[0] << ", " << crop_[1] << "]";
-    } else {
-      MS_LOG(ERROR) << err_msg << "[" << crop_[0] << ", " << crop_[0] << "]";
-    }
-    RETURN_STATUS_SYNTAX_ERROR(err_msg);
-  }
-  if (*min_element(resize_.begin(), resize_.end()) < 32 || *max_element(resize_.begin(), resize_.end()) > 2048) {
-    std::string err_msg =
-      "Dvpp module supports resize image with resolution in range [32, 2048], got Crop Parameters: ";
-    if (resize_.size() == 2) {
-      MS_LOG(ERROR) << err_msg << "[" << resize_[0] << ", " << resize_[1] << "]";
-    } else {
-      MS_LOG(ERROR) << err_msg << "[" << resize_[0] << "]";
-    }
-    RETURN_STATUS_SYNTAX_ERROR(err_msg);
-  }
-  if (crop_.size() < resize_.size()) {
-    if (crop_[0] > MIN(resize_[0], resize_[1])) {
-      std::string err_msg =
-        "Each value of crop parameter must be smaller than corresponding resize parameter, for example: x[0] <= "
-        "y[0],  and x[1] <= y[1], please verify your input parameters.";
-      MS_LOG(ERROR) << err_msg;
-      RETURN_STATUS_SYNTAX_ERROR(err_msg);
-    }
-  }
-  if (crop_.size() > resize_.size()) {
-    if (MAX(crop_[0], crop_[1]) > resize_[0]) {
-      std::string err_msg =
-        "Each value of crop parameter must be smaller than corresponding resize parameter, for example: x[0] <= "
-        "y[0],  and x[1] <= y[1], please verify your input parameters.";
-      MS_LOG(ERROR) << err_msg;
-      RETURN_STATUS_SYNTAX_ERROR(err_msg);
-    }
-  }
-  if (crop_.size() == resize_.size()) {
-    for (int32_t i = 0; i < crop_.size(); ++i) {
-      if (crop_[i] > resize_[i]) {
-        std::string err_msg =
-          "Each value of crop parameter must be smaller than corresponding resize parameter, for example: x[0] <= "
-          "y[0],  and x[1] <= y[1], please verify your input parameters.";
-        MS_LOG(ERROR) << err_msg;
-        RETURN_STATUS_SYNTAX_ERROR(err_msg);
-      }
-    }
-  }
-  return Status::OK();
-}
-
-std::shared_ptr<TensorOp> DvppDecodeResizeCropOperation::Build() {
-  // If size is a single value, the smaller edge of the image will be
-  // resized to this value with the same image aspect ratio.
-  uint32_t cropHeight, cropWidth, resizeHeight, resizeWidth;
-  if (crop_.size() == 1) {
-    cropHeight = crop_[0];
-    cropWidth = crop_[0];
-  } else {
-    cropHeight = crop_[0];
-    cropWidth = crop_[1];
-  }
-  // User specified the width value.
-  if (resize_.size() == 1) {
-    resizeHeight = resize_[0];
-    resizeWidth = 0;
-  } else {
-    resizeHeight = resize_[0];
-    resizeWidth = resize_[1];
-  }
-  std::shared_ptr<DvppDecodeResizeCropJpegOp> tensor_op =
-    std::make_shared<DvppDecodeResizeCropJpegOp>(cropHeight, cropWidth, resizeHeight, resizeWidth);
-  return tensor_op;
-}
-
-// DvppDecodeJPEG
-Status DvppDecodeJpegOperation::ValidateParams() { return Status::OK(); }
-
-std::shared_ptr<TensorOp> DvppDecodeJpegOperation::Build() { return std::make_shared<DvppDecodeJpegOp>(); }
-
-// DvppDecodePNG
-Status DvppDecodePngOperation::ValidateParams() { return Status::OK(); }
-
-std::shared_ptr<TensorOp> DvppDecodePngOperation::Build() { return std::make_shared<DvppDecodePngOp>(); }
-
-// DvppResizeOperation
-DvppResizeJpegOperation::DvppResizeJpegOperation(const std::vector<uint32_t> &resize) : resize_(resize) {}
-
-Status DvppResizeJpegOperation::ValidateParams() {
-  // size
-  if (resize_.empty() || resize_.size() > 2) {
-    std::string err_msg = "DvppResizeJpeg: resize resolution must be a vector of one or two elements, got: " +
-                          std::to_string(resize_.size());
-    MS_LOG(ERROR) << err_msg;
-    RETURN_STATUS_SYNTAX_ERROR(err_msg);
-  }
-  if (*min_element(resize_.begin(), resize_.end()) < 32 || *max_element(resize_.begin(), resize_.end()) > 2048) {
-    std::string err_msg =
-      "Dvpp module supports resize image with resolution in range [32, 2048], got resize Parameters: ";
-    if (resize_.size() == 2) {
-      MS_LOG(ERROR) << err_msg << "[" << resize_[0] << ", " << resize_[1] << "]";
-    } else {
-      MS_LOG(ERROR) << err_msg << "[" << resize_[0] << ", " << resize_[0] << "]";
-    }
-    RETURN_STATUS_SYNTAX_ERROR(err_msg);
-  }
-  return Status::OK();
-}
-
-std::shared_ptr<TensorOp> DvppResizeJpegOperation::Build() {
-  // If size is a single value, the smaller edge of the image will be
-  // resized to this value with the same image aspect ratio.
-  uint32_t resizeHeight, resizeWidth;
-  // User specified the width value.
-  if (resize_.size() == 1) {
-    resizeHeight = resize_[0];
-    resizeWidth = 0;
-  } else {
-    resizeHeight = resize_[0];
-    resizeWidth = resize_[1];
-  }
-  std::shared_ptr<DvppResizeJpegOp> tensor_op = std::make_shared<DvppResizeJpegOp>(resizeHeight, resizeWidth);
-  return tensor_op;
-}
-#endif
+#endif  // not ENABLE_ANDROID
 
 }  // namespace vision
 }  // namespace dataset

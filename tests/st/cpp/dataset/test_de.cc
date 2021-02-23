@@ -49,7 +49,6 @@ TEST_F(TestDE, TestResNetPreprocess) {
   auto normalize(
     new vision::Normalize({0.485 * 255, 0.456 * 255, 0.406 * 255}, {0.229 * 255, 0.224 * 255, 0.225 * 255}));
   auto hwc2chw(new vision::HWC2CHW());
-
   mindspore::dataset::Execute Transform({decode, resize, normalize, hwc2chw});
 
   // Apply transform on images
@@ -73,7 +72,8 @@ TEST_F(TestDE, TestDvpp) {
   // Define dvpp transform
   std::vector<uint32_t> crop_paras = {224, 224};
   std::vector<uint32_t> resize_paras = {256, 256};
-  mindspore::dataset::Execute Transform(DvppDecodeResizeCropJpeg(crop_paras, resize_paras));
+  auto dvpp_decode_resize_crop_jpeg_op(new vision::DvppDecodeResizeCropJpeg(crop_paras, resize_paras));
+  mindspore::dataset::Execute Transform(dvpp_decode_resize_crop_jpeg_op);
 
   // Apply transform on images
   Status rc = Transform(image, &image);
@@ -107,8 +107,11 @@ TEST_F(TestDE, TestDvppSinkMode) {
   // Define dvpp transform
   std::vector<uint32_t> crop_paras = {224, 224};
   std::vector<uint32_t> resize_paras = {256};
-  mindspore::dataset::Execute Transform({DvppDecodeJpeg(), DvppResizeJpeg(resize_paras), DvppCropJpeg(crop_paras)},
-                                        "Ascend310");
+  auto dvpp_decode_jpeg_op(new vision::DvppDecodeJpeg());
+  auto dvpp_resize_crop_jpeg_op(new vision::DvppResizeJpeg(resize_paras));
+  auto dvpp_crop_jpeg_op(new vision::DvppCropJpeg(crop_paras));
+  std::vector<TensorTransform *> op_list = {dvpp_decode_jpeg_op, dvpp_resize_crop_jpeg_op, dvpp_crop_jpeg_op};
+  mindspore::dataset::Execute Transform(op_list, "Ascend310");
 
   // Apply transform on images
   Status rc = Transform(image, &image);
@@ -142,7 +145,9 @@ TEST_F(TestDE, TestDvppDecodeResizeCrop) {
   // Define dvpp transform
   std::vector<uint32_t> crop_paras = {416};
   std::vector<uint32_t> resize_paras = {512};
-  mindspore::dataset::Execute Transform(DvppDecodeResizeCropJpeg(crop_paras, resize_paras), "Ascend310");
+  auto dvpp_decode_resize_crop_jpeg_op(new vision::DvppDecodeResizeCropJpeg(crop_paras,resize_paras));
+
+  mindspore::dataset::Execute Transform(dvpp_decode_resize_crop_jpeg_op, "Ascend310");
 
   // Apply transform on images
   Status rc = Transform(image, &image);
