@@ -1,3 +1,4 @@
+"""data process"""
 import math
 import sys
 import os
@@ -12,6 +13,7 @@ IMG_EXTENSIONS = ('.jpg', 'jpeg', '.png', '.ppm', '.bmp', 'pgm', '.tif', '.tiff'
 
 
 class DistributedPKSampler:
+    '''DistributedPKSampler'''
     def __init__(self, dataset, shuffle=True, p=5, k=2):
         assert isinstance(dataset, PKDataset), 'PK Sampler Only Supports PK Dataset!'
         self.p = p
@@ -25,7 +27,9 @@ class DistributedPKSampler:
         self.shuffle = shuffle
         self.epoch_gen = 1
 
+
     def _sample_pk(self, indices):
+
         sampled_pk = []
         for indice in indices:
             sampled_id = indice
@@ -37,6 +41,8 @@ class DistributedPKSampler:
 
         return sampled_pk
 
+
+
     def __iter__(self):
         if self.shuffle:
             self.epoch_gen = (self.epoch_gen + 1) & 0xffffffff
@@ -44,15 +50,20 @@ class DistributedPKSampler:
             indices = np.random.permutation(len(self.dataset.classes))
             indices = indices.tolist()
         else:
-            indices = list(range(len(self.dataset.classes))) 
+            indices = list(range(len(self.dataset.classes)))
         indices += indices[:(self.total_ids - len(indices))]
         assert len(indices) == self.total_ids
 
         sampled_idxs = self._sample_pk(indices)
+
         return iter(sampled_idxs)
+
+
 
     def __len__(self):
         return self.num_samples
+
+
 
     def set_epoch(self, epoch):
         self.epoch = epoch
@@ -74,7 +85,7 @@ def has_file_allowed_extension(filename, extensions):
 def make_dataset(dir, class_to_idx, extensions=None, is_valid_file=None):
     images = []
     dir = os.path.expanduser(dir)
-    if not ((extensions is None) ^ (is_valid_file is None)):
+    if not (extensions is None) ^ (is_valid_file is None):
         raise ValueError("Extensions and is_valid_file should not be the same.")
     if extensions is not None:
         def is_valid_file(x):
