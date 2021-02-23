@@ -13,20 +13,22 @@
 # limitations under the License.
 # ==============================================================================
 """
-General Validators.
+General Validator Helper Functions.
 """
-import inspect
 import os
+import inspect
 
 UINT32_MAX = 4294967295
 UINT32_MIN = 0
 UINT64_MAX = 18446744073709551615
 UINT64_MIN = 0
 
+
 def pad_arg_name(arg_name):
     if arg_name != "":
         arg_name = arg_name + " "
     return arg_name
+
 
 def check_value(arg, valid_range, arg_name=""):
     arg_name = pad_arg_name(arg_name)
@@ -34,17 +36,21 @@ def check_value(arg, valid_range, arg_name=""):
         raise ValueError(
             "Input {0}is not within the required interval of ({1} to {2}).".format(arg_name, valid_range[0], valid_range[1]))
 
+
 def check_uint32(arg, arg_name=""):
     type_check(arg, (int,), arg_name)
     check_value(arg, [UINT32_MIN, UINT32_MAX])
+
 
 def check_uint64(arg, arg_name=""):
     type_check(arg, (int,), arg_name)
     check_value(arg, [UINT64_MIN, UINT64_MAX])
 
+
 def check_dir(dataset_dir):
     if not os.path.isdir(dataset_dir) or not os.access(dataset_dir, os.R_OK):
         raise ValueError("The folder {} does not exist or permission denied!".format(dataset_dir))
+
 
 def parse_user_args(method, *args, **kwargs):
     """
@@ -72,6 +78,7 @@ def parse_user_args(method, *args, **kwargs):
     user_filled_args = [ba.arguments.get(arg_value) for arg_value in params]
     return user_filled_args, ba.arguments
 
+
 def type_check(arg, types, arg_name):
     """
     Check the type of the parameter.
@@ -92,6 +99,7 @@ def type_check(arg, types, arg_name):
             raise TypeError("Argument {0} with value {1} is not of type {2}.".format(arg_name, print_value, types))
     if not isinstance(arg, types):
         raise TypeError("Argument {0} with value {1} is not of type {2}.".format(arg_name, print_value, types))
+
 
 def type_check_list(args, types, arg_names):
     """

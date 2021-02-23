@@ -12,13 +12,15 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
-"""Validators for Offline Debugger APIs.
 """
-from functools import wraps
-from mi_validator_helpers import parse_user_args, type_check, type_check_list, check_dir, check_uint32, check_uint64
-# import _c_dbg_services as cds
-import dbg_services as cds
+Validator Functions for Offline Debugger APIs.
+"""
 import numpy as np
+from functools import wraps
+
+import dbg_services as cds
+from mi_validator_helpers import parse_user_args, type_check, type_check_list, check_dir, check_uint32, check_uint64
+
 
 def check_init(method):
     """Wrapper method to check the parameters of DbgServices init."""
@@ -35,8 +37,9 @@ def check_init(method):
 
     return new_method
 
+
 def check_initialize(method):
-    """Wrapper method to check the parameters of DbgServices Initialize."""
+    """Wrapper method to check the parameters of DbgServices Initialize method."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -48,7 +51,7 @@ def check_initialize(method):
 
     return new_method
 
-##CheckHere!
+
 def check_add_watchpoint(method):
     """Wrapper method to check the parameters of DbgServices AddWatchpoint."""
 
@@ -58,8 +61,10 @@ def check_add_watchpoint(method):
 
         check_uint32(id, "id")
         check_uint32(watch_condition, "watch_condition")
+        type_check(check_node_list, (dict,), "check_node_list")
         for node_name, node_info in check_node_list.items():
             type_check(node_name, (str,), "node_name")
+            type_check(node_info, (dict,), "node_info")
             for info_name, info_param in node_info.items():
                 type_check(info_name, (str,), "node parameter name")
                 if info_name is "device_id":
@@ -76,6 +81,7 @@ def check_add_watchpoint(method):
 
     return new_method
 
+
 def check_remove_watchpoint(method):
     """Wrapper method to check the parameters of DbgServices RemoveWatchpoint."""
 
@@ -89,6 +95,7 @@ def check_remove_watchpoint(method):
 
     return new_method
 
+
 def check_check_watchpoints(method):
     """Wrapper method to check the parameters of DbgServices CheckWatchpoint."""
 
@@ -101,6 +108,7 @@ def check_check_watchpoints(method):
         return method(self, *args, **kwargs)
 
     return new_method
+
 
 def check_read_tensors(method):
     """Wrapper method to check the parameters of DbgServices ReadTensors."""
@@ -116,6 +124,7 @@ def check_read_tensors(method):
 
     return new_method
 
+
 def check_initialize_done(method):
     """Wrapper method to check if initlize is done for DbgServices."""
 
@@ -127,6 +136,7 @@ def check_initialize_done(method):
         return method(self, *args, **kwargs)
 
     return new_method
+
 
 def check_tensor_info_init(method):
     """Wrapper method to check the parameters of DbgServices TensorInfo init."""
@@ -144,6 +154,7 @@ def check_tensor_info_init(method):
         return method(self, *args, **kwargs)
 
     return new_method
+
 
 def check_tensor_data_init(method):
     """Wrapper method to check the parameters of DbgServices TensorData init."""
@@ -165,6 +176,7 @@ def check_tensor_data_init(method):
 
     return new_method
 
+
 def check_watchpoint_hit_init(method):
     """Wrapper method to check the parameters of DbgServices WatchpointHit init."""
 
@@ -184,6 +196,7 @@ def check_watchpoint_hit_init(method):
         return method(self, *args, **kwargs)
 
     return new_method
+
 
 def check_parameter_init(method):
     """Wrapper method to check the parameters of DbgServices Parameter init."""
