@@ -38,6 +38,7 @@ class GatherCPUKernel : public LiteKernel {
 
  private:
   int *indices_data_ = nullptr;
+  int axis_ = 0;
   int AssignIndicesData(bool isIndicesInt32, int indices_num, lite::Tensor *indices_tensor);
 };
 }  // namespace mindspore::kernel
