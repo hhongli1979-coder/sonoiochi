@@ -44,8 +44,7 @@ class DistributedPKSampler:
             indices = np.random.permutation(len(self.dataset.classes))
             indices = indices.tolist()
         else:
-            indices = list(range(len(self.dataset.classes)))
-        
+            indices = list(range(len(self.dataset.classes))) 
         indices += indices[:(self.total_ids - len(indices))]
         assert len(indices) == self.total_ids
 
@@ -65,7 +64,7 @@ def has_file_allowed_extension(filename, extensions):
     Args:
         filename (string): path to a file
         extensions (tuple of strings): extensions allowed (lowercase)
-    
+
     Returns:
         bool: True if the file ends with one of the given extensions
     """
@@ -76,7 +75,7 @@ def make_dataset(dir, class_to_idx, extensions=None, is_valid_file=None):
     images = []
     dir = os.path.expanduser(dir)
     if not ((extensions is None) ^ (is_valid_file is None)):
-        raise ValueError("Extensions and is_valid_file should not be the same")
+        raise ValueError("Extensions and is_valid_file should not be the same.")
     if extensions is not None:
         def is_valid_file(x):
             return has_file_allowed_extension(x, extensions)
@@ -116,7 +115,7 @@ class ImageFolderPKDataset:
         """
 
         if sys.version_info >= (3, 5):
-            # Faster and avaliable in Python 3.5 and above
+            # Faster and available in Python 3.5 and above
             classes = [d.name for d in os.scandir(dir) if d.is_dir()]
         else:
             classes = [d for d in os.listdir(dir) if os.path.isdir(os.path.join(dir, d))]

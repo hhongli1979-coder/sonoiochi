@@ -129,7 +129,7 @@ class ImageFolderPKDataset:
         """
 
         if sys.version_info >= (3, 5):
-            # Faster and avaliable in Python 3.5 and above
+            # Faster and available in Python 3.5 and above
             classes = [d.name for d in os.scandir(dir) if d.is_dir()]
         else:
             classes = [d for d in os.listdir(dir) if os.path.isdir(os.path.join(dir, d))]
