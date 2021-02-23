@@ -14,9 +14,24 @@
  * limitations under the License.
  */
 
-#include "tools/converter/parser/caffe/caffe_converter.h"
-#include "tools/converter/parser/caffe/caffe_model_parser.h"
+#ifndef MINDSPORE_CORE_OPS_IS_FINITE_H_
+#define MINDSPORE_CORE_OPS_IS_FINITE_H_
 
-namespace mindspore::lite {
-CaffeConverter::CaffeConverter() { modelParser = new CaffeModelParser(); }
-}  // namespace mindspore::lite
+#include "ops/primitive_c.h"
+#include "abstract/abstract_value.h"
+#include "utils/check_convert_utils.h"
+
+namespace mindspore {
+namespace ops {
+constexpr auto kNameIsFinite = "IsFinite";
+class IsFinite : public PrimitiveC {
+ public:
+  IsFinite() : PrimitiveC(kNameIsFinite) {}
+  ~IsFinite() = default;
+  MS_DECLARE_PARENT(IsFinite, PrimitiveC);
+  void Init() {}
+};
+}  // namespace ops
+}  // namespace mindspore
+
+#endif  // MINDSPORE_CORE_OPS_IS_FINITE_H_

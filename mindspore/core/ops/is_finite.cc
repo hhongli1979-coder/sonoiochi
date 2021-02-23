@@ -14,21 +14,11 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_ONNX_ELU_PARSER_H
-#define MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_ONNX_ELU_PARSER_H
-
-#include "tools/converter/parser/onnx/onnx_node_parser.h"
-#include "tools/converter/parser/onnx/onnx_node_parser_registry.h"
+#include "ops/is_finite.h"
+#include "ops/op_utils.h"
 
 namespace mindspore {
-namespace lite {
-class OnnxEluParser : public OnnxNodeParser {
- public:
-  OnnxEluParser() : OnnxNodeParser("Elu") {}
-  ~OnnxEluParser() override = default;
-
-  lite::PrimitiveC *ParseLitePrimitive(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) override;
-};
-}  // namespace lite
+namespace ops {
+REGISTER_PRIMITIVE_C(kNameIsFinite, IsFinite);
+}  // namespace ops
 }  // namespace mindspore
-#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_ONNX_ELU_PARSER_H

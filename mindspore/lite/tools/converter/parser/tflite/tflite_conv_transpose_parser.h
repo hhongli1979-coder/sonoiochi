@@ -14,26 +14,25 @@
  * limitations under the License.
  */
 
-#include "tools/converter/parser/caffe/caffe_tanh_parser.h"
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_TFLITE_DECONV_PARSER_H
+#define MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_TFLITE_DECONV_PARSER_H
+
 #include <memory>
 #include <vector>
+#include <map>
+#include "tools/converter/parser/tflite/tflite_node_parser.h"
+#include "tools/converter/parser/tflite/tflite_node_parser_registry.h"
 
 namespace mindspore {
 namespace lite {
-PrimitiveC *CaffeTanhParser::ParseLitePrimitive(const caffe::LayerParameter &proto,
-                                                const caffe::LayerParameter &weight) {
-  std::unique_ptr<schema::ActivationT> attr(new schema::ActivationT());
-  if (attr == nullptr) {
-    MS_LOG(ERROR) << "new op failed";
-    return nullptr;
-  }
-  attr->type = schema::ActivationType_TANH;
-  auto primitive = std::make_unique<schema::PrimitiveT>();
-  primitive->value.type = schema::PrimitiveType_Activation;
-  primitive->value.value = attr.release();
-  return PrimitiveC::Create(primitive.release());
-}
+class TfliteDeConvParser : public TfliteNodeParser {
+ public:
+  TfliteDeConvParser() : TfliteNodeParser("DeConv2D") {}
 
-CaffeNodeRegistrar g_caffeTanhParser("TanH", new CaffeTanhParser());
+  ops::PrimitiveC *Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
+                         const std::unique_ptr<tflite::ModelT> &tflite_model) override;
+};
 }  // namespace lite
 }  // namespace mindspore
+
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_TFLITE_DECONV_PARSER_H

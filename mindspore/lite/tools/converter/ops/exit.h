@@ -14,24 +14,34 @@
  * limitations under the License.
  */
 
-#ifndef LITE_MINDSPORE_LITE_C_OPS_EXIT_H_
-#define LITE_MINDSPORE_LITE_C_OPS_EXIT_H_
+#ifndef LITE_MINDSPORE_LITE_TOOLS_CONVERTER_OPS_EXIT_H_
+#define LITE_MINDSPORE_LITE_TOOLS_CONVERTER_OPS_EXIT_H_
 
 #include <vector>
 #include <set>
 #include <cmath>
+#include "src/tensor.h"
 #include "ops/primitive_c.h"
+#include "abstract/abstract_value.h"
+#include "utils/check_convert_utils.h"
+
+using mindspore::ops::PrimitiveC;
 
 namespace mindspore {
 namespace lite {
 constexpr auto kNameExit = "Exit";
-class Exit : public ops::PrimitiveC {
+class Exit : public PrimitiveC {
  public:
   Exit() : PrimitiveC(kNameExit) {}
   ~Exit() = default;
   MS_DECLARE_PARENT(Exit, PrimitiveC);
+  void Init() {}
+  //  explicit Exit(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
 };
+
+int ExitInferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Tensor *> outputs_);
+
 }  // namespace lite
 }  // namespace mindspore
 
-#endif  // LITE_MINDSPORE_LITE_C_OPS_EXIT_H_
+#endif  // LITE_MINDSPORE_LITE_TOOLS_CONVERTER_OPS_EXIT_H_
