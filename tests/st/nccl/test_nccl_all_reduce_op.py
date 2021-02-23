@@ -101,7 +101,7 @@ def test_AllReduce2():
     all_reduce = Net2()
     output = all_reduce()
 
-    expect0 = np.ones([3, 1, 3, 3]).astype(np.float32) * 0
+    expect0 = np.ones([3, 1, 3, 3]).astype(np.float32) * 1
     for i in range(size):
         part = np.ones([3, 1, 3, 3]).astype(np.float32) * 0.01 * (i + 1)
         expect0 += part
