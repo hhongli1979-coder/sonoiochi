@@ -21,6 +21,7 @@
 #include <stack>
 #include <utility>
 #include "minddata/dataset/engine/opt/pass.h"
+#include "minddata/dataset/kernels/ir/data/transforms_ir.h"
 
 namespace mindspore {
 namespace dataset {

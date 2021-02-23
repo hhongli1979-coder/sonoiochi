@@ -98,6 +98,7 @@
 #include "minddata/dataset/engine/ir/datasetops/source/voc_node.h"
 #endif
 
+#include "minddata/dataset/kernels/ir/data/transforms_ir.h"
 namespace mindspore {
 namespace dataset {
 
