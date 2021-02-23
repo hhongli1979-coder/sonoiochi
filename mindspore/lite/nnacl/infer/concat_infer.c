@@ -48,7 +48,12 @@ int ConcatInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC *
     size_t shape_tmp_size = 0;
     ShapeSet(shape_tmp, &shape_tmp_size, inputs[i]->shape_, inputs[i]->shape_size_);
     if (shape_tmp_size != input0_shape_size) {
-      return NNACL_ERR;
+      return NNACL_PARAM_INVALID;
+    }
+    if ((inputs[i]->data_type_ != output->data_type_) &&
+        !((inputs[i]->data_type_ == kNumberTypeFloat16 && output->data_type_ == kNumberTypeFloat32) ||
+          (inputs[i]->data_type_ == kNumberTypeFloat32 && output->data_type_ == kNumberTypeFloat16))) {
+      return NNACL_PARAM_INVALID;
     }
     int axis_tmp = shape_tmp[axis];
     ShapeErase(shape_tmp, &shape_tmp_size, axis);

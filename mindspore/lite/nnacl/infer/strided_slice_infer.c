@@ -30,6 +30,14 @@ bool CheckInputs(const TensorC *const *inputs, size_t inputs_size) {
   return true;
 }
 
+int HandleAxesCheckNull(const TensorC *input_tensor, const TensorC *begin_tensor, int *begin_data,
+                        const TensorC *end_tensor, int *end_data) {
+  if (input_tensor == NULL || begin_tensor == NULL || end_tensor == NULL || begin_data == NULL || end_data == NULL) {
+    return NNACL_NULL_PTR;
+  }
+  return NNACL_OK;
+}
+
 int HandleAxesInputExist(const TensorC *const *inputs, int *ndim_, int *in_shape_, int *begins_, int *strides_,
                          int *ends_) {
   const TensorC *input_tensor = inputs[0];
@@ -37,9 +45,12 @@ int HandleAxesInputExist(const TensorC *const *inputs, int *ndim_, int *in_shape
   int *begin_data = (int *)(begin_tensor->data_);
   const TensorC *end_tensor = inputs[2];
   int *end_data = (int *)(end_tensor->data_);
-  if (input_tensor == NULL || begin_tensor == NULL || end_tensor == NULL || begin_data == NULL || end_data == NULL) {
-    return NNACL_NULL_PTR;
+
+  int handle_check_ret = HandleAxesCheckNull(input_tensor, begin_tensor, begin_data, end_tensor, end_data);
+  if (handle_check_ret != NNACL_OK) {
+    return handle_check_ret;
   }
+
   // when input contains axes, begins, ends, strides will be expand to the same length as input rank
   *ndim_ = (int)(input_tensor->shape_size_);
   int begin_ndim = GetElementNum(begin_tensor);
@@ -60,7 +71,6 @@ int HandleAxesInputExist(const TensorC *const *inputs, int *ndim_, int *in_shape
   int *stride_data = NULL;
   const TensorC *stride_tensor = inputs[4];
   if (GetElementNum(stride_tensor) != 0) {
-    // MS_ASSERT(stride_tensor->ElementsNum() == begin_ndim);
     if (GetElementNum(stride_tensor) != begin_ndim) {
       return NNACL_ERR;
     }
@@ -76,7 +86,6 @@ int HandleAxesInputExist(const TensorC *const *inputs, int *ndim_, int *in_shape
       axes[i] = i;
     }
   } else {
-    // axes.assign(axes_data, axes_data + begin_ndim);
     for (size_t i = 0; i < begin_ndim; i++) {
       axes[i] = axes_data[i];
     }
@@ -87,16 +96,15 @@ int HandleAxesInputExist(const TensorC *const *inputs, int *ndim_, int *in_shape
     }
   }
 
-  // in_shape_.assign(ndim_, 0);
   for (size_t i = 0; i < *ndim_; i++) {
     in_shape_[i] = 0;
     begins_[i] = 0;
     strides_[i] = 0;
   }
-  for (int i = 0; i < *ndim_; ++i) {
+  for (size_t i = 0; i < *ndim_; ++i) {
     in_shape_[i] = input_tensor->shape_[i];
   }
-  for (int i = 0; i < *ndim_; ++i) {
+  for (size_t i = 0; i < *ndim_; ++i) {
     int axes_it = 0;
     for (size_t j = 0; j < begin_ndim; j++) {
       if (axes[j] == i) {
@@ -121,9 +129,8 @@ int HandleAxesInputExist(const TensorC *const *inputs, int *ndim_, int *in_shape
   return NNACL_OK;
 }
 
-// note: begin, end, stride length are equal, but may less than rank of input
-int StridedSliceInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
-                           OpParameter *parameter) {
+int PreJudge(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
+             OpParameter *parameter) {
   if (outputs_size != kStridedSliceOutputNum) {
     return NNACL_PARAM_INVALID;
   }
@@ -134,8 +141,124 @@ int StridedSliceInferShape(const TensorC *const *inputs, size_t inputs_size, Ten
   if (parameter == NULL || outputs[0] == NULL || inputs[0] == NULL) {
     return NNACL_NULL_PTR;
   }
+  return NNACL_OK;
+}
+
+void process1(size_t *ndim_, int *new_axis_mask_, size_t *new_axis_mask_size_, int *in_shape_, size_t *in_shape_size_,
+              int *begins_, int *ends_, int *strides_, int *begins_mask_, int *ends_mask_, int *ellipsis_mask_,
+              int *shrink_axis_mask_, size_t *begins_size_, size_t *ends_size_, size_t *strides_size_,
+              int *ellipsis_mask_size_, int *shrink_axis_mask_size_, StridedSliceParameter *param) {
+  // set all mask to original input shape
+  // begins_mask_size_ = ndim_;
+  // ends_mask_size_ = ndim_;
+  *ellipsis_mask_size_ = *ndim_;
+  *new_axis_mask_size_ = *ndim_;
+  *shrink_axis_mask_size_ = *ndim_;
+  *begins_size_ = *ndim_;
+  *ends_size_ = *ndim_;
+  *strides_size_ = *ndim_;
+  //   convert bit to vector
+  for (int i = 0; i < ndim_; i++) {
+    begins_mask_[i] = (uint32_t)(param->begins_mask_) & (1 << i);
+    ends_mask_[i] = (uint32_t)(param->ends_mask_) & (1 << i);
+    ellipsis_mask_[i] = (uint32_t)(param->ellipsisMask_) & (1 << i);
+    new_axis_mask_[i] = (uint32_t)(param->newAxisMask_) & (1 << i);
+    shrink_axis_mask_[i] = (uint32_t)(param->shrinkAxisMask_) & (1 << i);
+  }
+  // ApplyNewAxisMask();
+  for (size_t i = 0; i < *new_axis_mask_size_; i++) {
+    if (new_axis_mask_[i]) {
+      *ndim_ += 1;
+      ShapeInsert(in_shape_, in_shape_size_, i, 1);
+      begins_[i] = 0;
+      ends_[i] = 1;
+      strides_[i] = 1;
+
+      ShapePush(begins_, begins_size_, 0);
+      ShapePush(ends_, ends_size_, in_shape_[*ndim_ - 1]);
+      ShapePush(strides_, strides_size_, 1);
+
+      begins_mask_[i] = false;
+      ends_mask_[i] = false;
+      ellipsis_mask_[i] = false;
+      shrink_axis_mask_[i] = false;
+    }
+  }
+
+  // ApplyBeginMask();
+  for (int i = 0; i < *ndim_; i++) {
+    if (begins_mask_[i]) {
+      begins_[i] = 0;
+    }
+  }
+  // ApplyEndMask();
+  for (int i = 0; i < *ndim_; i++) {
+    if (ends_mask_[i]) {
+      ends_[i] = in_shape_[i];
+    }
+  }
+  // ApplyEllipsisMask();
+  for (size_t i = 0; i < *ellipsis_mask_size_; i++) {
+    if (ellipsis_mask_[i]) {
+      begins_[i] = 0;
+      ends_[i] = in_shape_[i];
+      break;
+    }
+  }
+}
+
+int process2(size_t ndim_, int *begins_, size_t begins_size_, int *ends_, int *strides_, int *in_shape_,
+             int *output_shape, size_t *output_shape_size, int *shrink_axis_mask_, size_t shrink_axis_mask_size_) {
+  // TransIndexToPositive();
+  for (int i = 0; i < (int)(begins_size_); ++i) {
+    if (begins_[i] < 0) {
+      begins_[i] += in_shape_[i];
+    }
+    if (ends_[i] < 0) {
+      ends_[i] += in_shape_[i];
+    }
+  }
+
+  for (int i = 0; i < ndim_; i++) {
+    if (strides_[i] == 0) {
+      return NNACL_ERR;
+    }
+    output_shape[i] = (ends_[i] - begins_[i] + strides_[i] + (strides_[i] < 0 ? 1 : -1)) / strides_[i];
+  }
+
+  // ApplyShrinkMask
+  int old_out_shape[MAX_SHAPE_SIZE];
+  size_t old_out_shape_size = 0;
+  ShapeSet(old_out_shape, &old_out_shape_size, output_shape, *output_shape_size);
+  *output_shape_size = 0;
+  for (size_t i = 0; i < shrink_axis_mask_size_; i++) {
+    if (shrink_axis_mask_[i]) {
+      ends_[i] = begins_[i] + 1;
+      strides_[i] = 1;
+    } else {
+      ShapePush(output_shape, output_shape_size, old_out_shape[i]);
+    }
+  }
+  for (size_t i = shrink_axis_mask_size_; i < old_out_shape_size; i++) {
+    ShapePush(output_shape, output_shape_size, old_out_shape[i]);
+  }
+  return NNACL_OK;
+}
+
+// note: begin, end, stride length are equal, but may less than rank of input
+int StridedSliceInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
+                           OpParameter *parameter) {
+  int pre_ret = PreJudge(inputs, inputs_size, outputs, outputs_size, parameter);
+  if (pre_ret != NNACL_OK) {
+    return pre_ret;
+  }
+
   const TensorC *input = inputs[0];
   SetDataTypeFormat(outputs[0], inputs[0]);
+
+  if (!parameter->infer_flag_) {
+    return NNACL_INFER_INVALID;
+  }
 
   int in_shape_[MAX_SHAPE_SIZE];
   int begins_[MAX_SHAPE_SIZE];
@@ -200,105 +323,18 @@ int StridedSliceInferShape(const TensorC *const *inputs, size_t inputs_size, Ten
     }
   }
 
-  // set all mask to original input shape
-  // begins_mask_size_ = ndim_;
-  // ends_mask_size_ = ndim_;
-  ellipsis_mask_size_ = ndim_;
-  new_axis_mask_size_ = ndim_;
-  shrink_axis_mask_size_ = ndim_;
-  begins_size_ = ndim_;
-  ends_size_ = ndim_;
-  strides_size_ = ndim_;
-
-  //   convert bit to vector
-  for (int i = 0; i < ndim_; i++) {
-    begins_mask_[i] = (uint32_t)(param->begins_mask_) & (1 << i);
-    ends_mask_[i] = (uint32_t)(param->ends_mask_) & (1 << i);
-    ellipsis_mask_[i] = (uint32_t)(param->ellipsisMask_) & (1 << i);
-    new_axis_mask_[i] = (uint32_t)(param->newAxisMask_) & (1 << i);
-    shrink_axis_mask_[i] = (uint32_t)(param->shrinkAxisMask_) & (1 << i);
-  }
-
-  // ApplyNewAxisMask();
-  for (size_t i = 0; i < new_axis_mask_size_; i++) {
-    if (new_axis_mask_[i]) {
-      ndim_ += 1;
-      ShapeInsert(in_shape_, &in_shape_size_, i, 1);
-      begins_[i] = 0;
-      ends_[i] = 1;
-      strides_[i] = 1;
-
-      ShapePush(begins_, &begins_size_, 0);
-      ShapePush(ends_, &ends_size_, in_shape_[ndim_ - 1]);
-      ShapePush(strides_, &strides_size_, 1);
-
-      begins_mask_[i] = false;
-      ends_mask_[i] = false;
-      ellipsis_mask_[i] = false;
-      shrink_axis_mask_[i] = false;
-    }
-  }
-  // ApplyBeginMask();
-  for (int i = 0; i < ndim_; i++) {
-    if (begins_mask_[i]) {
-      begins_[i] = 0;
-    }
-  }
-  // ApplyEndMask();
-  for (int i = 0; i < ndim_; i++) {
-    if (ends_mask_[i]) {
-      ends_[i] = in_shape_[i];
-    }
-  }
-  // ApplyEllipsisMask();
-  for (size_t i = 0; i < ellipsis_mask_size_; i++) {
-    if (ellipsis_mask_[i]) {
-      begins_[i] = 0;
-      ends_[i] = in_shape_[i];
-      break;
-    }
-  }
-
-  if (!parameter->infer_flag_) {
-    return NNACL_INFER_INVALID;
-  }
+  process1(&ndim_, new_axis_mask_, &new_axis_mask_size_, in_shape_, &in_shape_size_, begins_, ends_, strides_,
+           begins_mask_, ends_mask_, ellipsis_mask_, shrink_axis_mask_, &begins_size_, &ends_size_, &strides_size_,
+           &ellipsis_mask_size_, &shrink_axis_mask_size_, param);
 
   int output_shape[MAX_SHAPE_SIZE];
   size_t output_shape_size = 0;
   ShapeSet(output_shape, &output_shape_size, in_shape_, in_shape_size_);
 
-  // TransIndexToPositive();
-  for (int i = 0; i < (int)(begins_size_); ++i) {
-    if (begins_[i] < 0) {
-      begins_[i] += in_shape_[i];
-    }
-    if (ends_[i] < 0) {
-      ends_[i] += in_shape_[i];
-    }
-  }
-
-  for (int i = 0; i < ndim_; i++) {
-    if (strides_[i] == 0) {
-      return NNACL_ERR;
-    }
-    output_shape[i] = (ends_[i] - begins_[i] + strides_[i] + (strides_[i] < 0 ? 1 : -1)) / strides_[i];
-  }
-
-  // ApplyShrinkMask
-  int old_out_shape[MAX_SHAPE_SIZE];
-  size_t old_out_shape_size = 0;
-  ShapeSet(old_out_shape, &old_out_shape_size, output_shape, output_shape_size);
-  output_shape_size = 0;
-  for (size_t i = 0; i < shrink_axis_mask_size_; i++) {
-    if (shrink_axis_mask_[i]) {
-      ends_[i] = begins_[i] + 1;
-      strides_[i] = 1;
-    } else {
-      ShapePush(output_shape, &output_shape_size, old_out_shape[i]);
-    }
-  }
-  for (size_t i = shrink_axis_mask_size_; i < old_out_shape_size; i++) {
-    ShapePush(output_shape, &output_shape_size, old_out_shape[i]);
+  int process2_ret = process2(ndim_, begins_, begins_size_, ends_, strides_, in_shape_, output_shape,
+                              &output_shape_size, shrink_axis_mask_, shrink_axis_mask_size_);
+  if (process2_ret != NNACL_OK) {
+    return process2_ret;
   }
 
   SetShapeArray(outputs[0], output_shape, output_shape_size);

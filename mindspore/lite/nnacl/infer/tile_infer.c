@@ -17,6 +17,21 @@
 #include "nnacl/infer/tile_infer.h"
 #include <limits.h>
 
+void TileParamCaffe2Tflite(TileParameter *param, size_t out_shape_size) {
+  if (param->dims_size_ != 0) {
+    int multiples_size_tmp[5] = {0};
+    for (size_t i = 0; i < out_shape_size; i++) {
+      multiples_size_tmp[i] = 1;
+    }
+    for (size_t i = 0; i < param->dims_size_; i++) {
+      multiples_size_tmp[param->dims_[i]] = param->multiples_[i];
+    }
+    for (size_t i = 0; i < 5; i++) {
+      param->multiples_[i] = multiples_size_tmp[i];
+    }
+  }
+}
+
 int TileInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                    OpParameter *parameter) {
   int check_ret = CheckAugmentNull(inputs, inputs_size, outputs, outputs_size, parameter);
@@ -52,54 +67,43 @@ int TileInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **o
     param->multiples_[i] = input1_data[i];
   }
 
-#ifdef SUPPORT_TRAIN
-  const size_t in_dims = input->shape_size_;
-  const size_t delta_dims = in_dims - multiples_size;
+  if (param->train_flag_) {
+    const size_t in_dims = input->shape_size_;
+    const size_t delta_dims = in_dims - multiples_size;
 
-  size_t i = 0;
-  for (; i < delta_dims; ++i) {
-    int tmp = input->shape_[i];
-    ShapePush(out_shape, &out_shape_size, tmp);
-  }
-  for (; i < in_dims; ++i) {
-    int tmp = input->shape_[i] * (param->multiples_[i - delta_dims]);
-    ShapePush(out_shape, &out_shape_size, tmp);
-  }
-#else
-  int *dims = param->dims_;
-  size_t dims_size = param->dims_size_;
-  if (dims_size == 0) {
-    for (int dim = 0; dim < GetElementNum(inputs[1]); ++dim) {
-      ShapePush(dims, &dims_size, dim);
+    size_t i = 0;
+    for (; i < delta_dims; ++i) {
+      int tmp = input->shape_[i];
+      ShapePush(out_shape, &out_shape_size, tmp);
     }
-    param->dims_size_ = dims_size;
-  }
-  if (multiples_size != dims_size) {
-    return NNACL_ERR;
-  }
-  for (size_t i = 0; i < input->shape_size_; ++i) {
-    ShapePush(out_shape, &out_shape_size, input->shape_[i]);
-  }
-  for (size_t i = 0; i < dims_size; ++i) {
-    if (param->multiples_[i] > INT_MAX / input->shape_[dims[i]]) {
+    for (; i < in_dims; ++i) {
+      int tmp = input->shape_[i] * (param->multiples_[i - delta_dims]);
+      ShapePush(out_shape, &out_shape_size, tmp);
+    }
+  } else {
+    int *dims = param->dims_;
+    size_t dims_size = param->dims_size_;
+    if (dims_size == 0) {
+      for (int dim = 0; dim < GetElementNum(inputs[1]); ++dim) {
+        ShapePush(dims, &dims_size, dim);
+      }
+      param->dims_size_ = dims_size;
+    }
+    if (multiples_size != dims_size) {
       return NNACL_ERR;
     }
-    out_shape[dims[i]] = input->shape_[dims[i]] * (param->multiples_[i]);
+    for (size_t i = 0; i < input->shape_size_; ++i) {
+      ShapePush(out_shape, &out_shape_size, input->shape_[i]);
+    }
+    for (size_t i = 0; i < dims_size; ++i) {
+      if (input->shape_[dims[i]] != 0 && param->multiples_[i] > INT_MAX / input->shape_[dims[i]]) {
+        return NNACL_ERR;
+      }
+      out_shape[dims[i]] = input->shape_[dims[i]] * (param->multiples_[i]);
+    }
+    // change caffe param format to tflite
+    TileParamCaffe2Tflite(param, out_shape_size);
   }
-  // change caffe param format to tflite
-  if (param->dims_size_ != 0) {
-    int multiples_size_tmp[5] = {0};
-    for (size_t i = 0; i < out_shape_size; i++) {
-      multiples_size_tmp[i] = 1;
-    }
-    for (size_t i = 0; i < param->dims_size_; i++) {
-      multiples_size_tmp[param->dims_[i]] = param->multiples_[i];
-    }
-    for (size_t i = 0; i < 5; i++) {
-      param->multiples_[i] = multiples_size_tmp[i];
-    }
-  }
-#endif
   SetShapeArray(output, out_shape, out_shape_size);
   return NNACL_OK;
 }

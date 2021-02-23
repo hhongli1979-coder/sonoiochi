@@ -40,29 +40,89 @@ int CalNewShape(const TensorC *in_tensor, int *out_shape, size_t out_shape_size)
   for (size_t i = 0; i < in_tensor->shape_size_; i++) {
     in_shape_size *= in_tensor->shape_[i];
   }
-  int64_t inferIndex = -1;
-  size_t out_shapeSize = 1;
+  int64_t infer_index = -1;
+  size_t out_shape_size_new = 1;
   for (size_t i = 0; i < out_shape_size; i++) {
     if (out_shape[i] == -1) {
-      if (inferIndex == -1) {
-        inferIndex = i;
+      if (infer_index == -1) {
+        infer_index = i;
       } else {
         return NNACL_ERR;
       }
     } else if (out_shape[i] < 0) {
       return NNACL_ERR;
     } else if (out_shape[i] == 0) {
-      out_shape[i] = in_tensor->shape_[i];
-      out_shapeSize *= out_shape[i];
+      if (GetElementNum(in_tensor) != 0) {
+        out_shape[i] = in_tensor->shape_[i];
+        out_shape_size_new *= out_shape[i];
+      } else {
+        out_shape_size_new = 0;
+        break;
+      }
     } else {
-      out_shapeSize *= out_shape[i];
+      out_shape_size_new *= out_shape[i];
     }
   }
-  if (inferIndex == -1 && out_shapeSize != in_shape_size) {
+  if (infer_index == -1 && out_shape_size_new != in_shape_size) {
     return NNACL_ERR;
   }
-  if (inferIndex != -1) {
-    out_shape[inferIndex] = in_shape_size / out_shapeSize;
+  if (infer_index != -1) {
+    out_shape[infer_index] = in_shape_size / out_shape_size_new;
+  }
+  return NNACL_OK;
+}
+
+int CalShapeByType(const TensorC *const *inputs, size_t shape_size, int *out_shape, size_t *out_shape_size) {
+  const TensorC *shape_tensor = inputs[1];
+  switch (shape_tensor->data_type_) {
+    case kNumberTypeInt8: {
+      int8_t *data = (int8_t *)(shape_tensor->data_);
+      int *data_int = (int *)malloc(sizeof(int) * shape_size);
+      for (size_t i = 0; i < shape_size; i++) {
+        data_int[i] = data[i];
+      }
+      CalShape(data_int, inputs, out_shape, out_shape_size, shape_size);
+      free(data_int);
+    } break;
+    case kNumberTypeInt32: {
+      int32_t *data = (int32_t *)(shape_tensor->data_);
+      int *data_int = (int *)malloc(sizeof(int) * shape_size);
+      for (size_t i = 0; i < shape_size; i++) {
+        data_int[i] = data[i];
+      }
+      CalShape(data_int, inputs, out_shape, out_shape_size, shape_size);
+      free(data_int);
+    } break;
+    case kNumberTypeInt64: {
+      int64_t *data = (int64_t *)(shape_tensor->data_);
+      int *data_int = (int *)malloc(sizeof(int) * shape_size);
+      for (size_t i = 0; i < shape_size; i++) {
+        data_int[i] = data[i];
+      }
+      CalShape(data_int, inputs, out_shape, out_shape_size, shape_size);
+      free(data_int);
+    } break;
+    case kNumberTypeFloat: {
+      float *data = (float *)(shape_tensor->data_);
+      int *data_int = (int *)malloc(sizeof(int) * shape_size);
+      for (size_t i = 0; i < shape_size; i++) {
+        data_int[i] = data[i];
+      }
+      CalShape(data_int, inputs, out_shape, out_shape_size, shape_size);
+      free(data_int);
+    } break;
+    case kNumberTypeUInt32: {
+      uint32_t *data = (uint32_t *)(shape_tensor->data_);
+      int *data_int = (int *)malloc(sizeof(int) * shape_size);
+      for (size_t i = 0; i < shape_size; i++) {
+        data_int[i] = data[i];
+      }
+      CalShape(data_int, inputs, out_shape, out_shape_size, shape_size);
+      free(data_int);
+    } break;
+    default: {
+      return NNACL_ERR;
+    }
   }
   return NNACL_OK;
 }
@@ -85,12 +145,7 @@ int ReshapeInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC 
   size_t out_shape_size = 0;
   if (inputs_size == 2) {
     const TensorC *shape_tensor = inputs[1];
-    // if (GetElementNum(input) == 1) {
-    //  if (shape_tensor->shape_size_ == 0) {
-    // if (shape_tensor->IsConst()) {
     if (GetElementNum(input) == 1 && input->shape_size_ == 0) {
-      // if (shape_tensor->data_c() == nullptr || (shape_tensor->shape().size() == 1 && shape_tensor->shape()[0] == 0))
-      // {
       if (shape_tensor->data_ == NULL || (shape_tensor->shape_size_ == 1 && shape_tensor->shape_[0] == 0)) {
         SetShapeArray(output, out_shape, out_shape_size);
         return NNACL_OK;
@@ -101,55 +156,9 @@ int ReshapeInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC 
       return NNACL_INFER_INVALID;
     }
     size_t shape_size = GetElementNum(shape_tensor);
-    switch (shape_tensor->data_type_) {
-      case kNumberTypeInt8: {
-        int8_t *data = (int8_t *)(shape_tensor->data_);
-        int *data_int = (int *)malloc(sizeof(int) * shape_size);
-        for (size_t i = 0; i < shape_size; i++) {
-          data_int[i] = data[i];
-        }
-        CalShape(data_int, inputs, out_shape, &out_shape_size, shape_size);
-        free(data_int);
-      } break;
-      case kNumberTypeInt32: {
-        int32_t *data = (int32_t *)(shape_tensor->data_);
-        int *data_int = (int *)malloc(sizeof(int) * shape_size);
-        for (size_t i = 0; i < shape_size; i++) {
-          data_int[i] = data[i];
-        }
-        CalShape(data_int, inputs, out_shape, &out_shape_size, shape_size);
-        free(data_int);
-      } break;
-      case kNumberTypeInt64: {
-        int64_t *data = (int64_t *)(shape_tensor->data_);
-        int *data_int = (int *)malloc(sizeof(int) * shape_size);
-        for (size_t i = 0; i < shape_size; i++) {
-          data_int[i] = data[i];
-        }
-        CalShape(data_int, inputs, out_shape, &out_shape_size, shape_size);
-        free(data_int);
-      } break;
-      case kNumberTypeFloat: {
-        float *data = (float *)(shape_tensor->data_);
-        int *data_int = (int *)malloc(sizeof(int) * shape_size);
-        for (size_t i = 0; i < shape_size; i++) {
-          data_int[i] = data[i];
-        }
-        CalShape(data_int, inputs, out_shape, &out_shape_size, shape_size);
-        free(data_int);
-      } break;
-      case kNumberTypeUInt32: {
-        uint32_t *data = (uint32_t *)(shape_tensor->data_);
-        int *data_int = (int *)malloc(sizeof(int) * shape_size);
-        for (size_t i = 0; i < shape_size; i++) {
-          data_int[i] = data[i];
-        }
-        CalShape(data_int, inputs, out_shape, &out_shape_size, shape_size);
-        free(data_int);
-      } break;
-      default: {
-        return NNACL_ERR;
-      }
+    int calRet = CalShapeByType(inputs, shape_size, out_shape, &out_shape_size);
+    if (calRet != NNACL_OK) {
+      return calRet;
     }
   } else if (inputs_size == 1) {
     for (size_t i = 0; i < param->shape_size_; ++i) {
