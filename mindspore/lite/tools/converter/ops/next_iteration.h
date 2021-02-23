@@ -20,17 +20,16 @@
 #include <vector>
 #include <set>
 #include <cmath>
-#include "src/ops/primitive_c.h"
+#include "ops/primitive_c.h"
 
 namespace mindspore {
 namespace lite {
-
-class NextIteration : public PrimitiveC {
+constexpr auto kNameNextIteration = "NextIteration";
+class NextIteration : public ops::PrimitiveC {
  public:
-  NextIteration() { op_type_ = ConverterPrimitiveType_NextIteration; }
+  NextIteration() : PrimitiveC(kNameNextIteration) {}
   ~NextIteration() = default;
   MS_DECLARE_PARENT(NextIteration, PrimitiveC);
-  explicit NextIteration(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
 };
 }  // namespace lite
 }  // namespace mindspore

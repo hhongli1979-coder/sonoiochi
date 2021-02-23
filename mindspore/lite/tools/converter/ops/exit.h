@@ -20,17 +20,16 @@
 #include <vector>
 #include <set>
 #include <cmath>
-#include "src/ops/primitive_c.h"
+#include "ops/primitive_c.h"
 
 namespace mindspore {
 namespace lite {
-
-class Exit : public PrimitiveC {
+constexpr auto kNameExit = "Exit";
+class Exit : public ops::PrimitiveC {
  public:
-  Exit() { op_type_ = ConverterPrimitiveType_Exit; }
+  Exit() : PrimitiveC(kNameExit) {}
   ~Exit() = default;
   MS_DECLARE_PARENT(Exit, PrimitiveC);
-  explicit Exit(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
 };
 }  // namespace lite
 }  // namespace mindspore

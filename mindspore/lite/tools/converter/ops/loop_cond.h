@@ -20,17 +20,16 @@
 #include <vector>
 #include <set>
 #include <cmath>
-#include "src/ops/primitive_c.h"
+#include "ops/primitive_c.h"
 
 namespace mindspore {
 namespace lite {
-
-class LoopCond : public PrimitiveC {
+constexpr auto kNameLoopCond = "LoopCond";
+class LoopCond : public ops::PrimitiveC {
  public:
-  LoopCond() { op_type_ = ConverterPrimitiveType_LoopCond; }
+  LoopCond() : PrimitiveC(kNameLoopCond) {}
   ~LoopCond() = default;
   MS_DECLARE_PARENT(LoopCond, PrimitiveC);
-  explicit LoopCond(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
 };
 }  // namespace lite
 }  // namespace mindspore

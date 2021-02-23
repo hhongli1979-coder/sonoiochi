@@ -20,18 +20,18 @@
 #include <vector>
 #include <set>
 #include <cmath>
-#include "src/ops/primitive_c.h"
+#include "ops/primitive_c.h"
 
 namespace mindspore {
 namespace lite {
-
-class Enter : public PrimitiveC {
+constexpr auto kNameEnter = "Enter";
+class Enter : public ops::PrimitiveC {
  public:
-  Enter() { op_type_ = ConverterPrimitiveType_Enter; }
+  Enter() : PrimitiveC(kNameEnter) {}
   ~Enter() = default;
   MS_DECLARE_PARENT(Enter, PrimitiveC);
-  explicit Enter(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
 };
+
 }  // namespace lite
 }  // namespace mindspore
 
