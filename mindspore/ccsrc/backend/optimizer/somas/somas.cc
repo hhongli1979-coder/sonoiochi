@@ -47,7 +47,6 @@ using mindspore::profiler::TensorMemory;
 namespace mindspore {
 namespace somas {
 constexpr auto kGapSize = 512;
-constexpr auto kParallelComputeSizeThreshold = 2000;
 
 constexpr auto kGraphId = "graph_id";
 constexpr auto kHashId = "hash_id";
