@@ -52,18 +52,30 @@ geswitch = P.GeSwitch()
 addn = P.AddN()
 absolute = P.Abs()
 tensor_add = P.Add()
+add = tensor_add
 neg_tensor = P.Neg()
 tensor_lt = P.Less()
+less = tensor_lt
 tensor_le = P.LessEqual()
+le = tensor_le
 tensor_gt = P.Greater()
+gt = tensor_gt
 tensor_ge = P.GreaterEqual()
+ge = tensor_ge
 tensor_sub = P.Sub()
+sub = tensor_sub
 tensor_mul = P.Mul()
+mul = tensor_mul
 tensor_div = P.RealDiv()
+div = tensor_div
 tensor_floordiv = P.FloorDiv()
+floordiv = tensor_floordiv
 tensor_pow = P.Pow()
+pows = tensor_pow
 tensor_mod = P.FloorMod()
+floormod = tensor_mod
 tensor_exp = P.Exp()
+exp = tensor_exp
 tensor_expm1 = P.Expm1()
 strided_slice = P.StridedSlice()
 same_type_shape = P.SameTypeShape()
@@ -97,8 +109,13 @@ gather_d = P.GatherD()
 gather_nd = P.GatherNd()
 scatter_update = P.ScatterUpdate()
 scatter_nd_update = P.ScatterNdUpdate()
-pack = P.Pack()
 stack = P.Stack()
+
+def pack(x):
+    print("WARNING: 'pack' is deprecated from version 1.1 and will be removed in a future version, use 'stack' instead"
+          ".")
+    return stack(x)
+
 partial = P.Partial()
 # depend: mount a node to another node
 depend = P.Depend()
