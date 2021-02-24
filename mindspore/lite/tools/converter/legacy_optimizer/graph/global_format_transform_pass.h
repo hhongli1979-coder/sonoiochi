@@ -34,7 +34,7 @@ class GlobalFormatTransformPass : public FormatTransPass {
  public:
   GlobalFormatTransformPass() = default;
 
-  ~GlobalFormatTransformPass() = default;
+  ~GlobalFormatTransformPass() override = default;
 
   STATUS Run(MetaGraphT *graph) override;
 

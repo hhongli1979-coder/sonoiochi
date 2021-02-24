@@ -104,14 +104,9 @@ set(LITE_SRC
         ${SRC_DIR}/huffman_decode.cc
         ${SRC_DIR}/ops/ops_utils.cc
         ${SRC_DIR}/ops/ops_def.cc
+        ${SRC_DIR}/train/train_populate_parameter.cc
         )
-if(SUPPORT_TRAIN)
-    set(LITE_SRC
-            ${LITE_SRC}
-            ${SRC_DIR}/train/train_populate_parameter.cc
-            )
 
-endif()
 set(ARM_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../src/runtime/kernel/arm)
 file(GLOB KERNEL_SRC
         ${ARM_DIR}/base/*.cc

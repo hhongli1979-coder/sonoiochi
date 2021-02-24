@@ -26,17 +26,13 @@
 #include "parser/tf/tf_converter.h"
 #include "tools/anf_exporter/anf_exporter.h"
 #include "include/version.h"
-#ifdef SUPPORT_TRAIN
 #include "src/train/train_populate_parameter.h"
-#endif
 
 namespace mindspore {
 namespace lite {
 using FmkType = converter::FmkType;
 
-#ifdef SUPPORT_TRAIN
 MindsporeImporter::MindsporeImporter() { kernel::PopulateTrainParameters(); }
-#endif
 
 std::unique_ptr<Converter> Converter::CreateConverter(converter::FmkType fmk) {
   switch (fmk) {

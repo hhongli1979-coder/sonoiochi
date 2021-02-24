@@ -36,7 +36,7 @@ class AnfTransform {
   FuncGraphPtr Transform(const FuncGraphPtr &old_graph, const converter::Flags *config = nullptr);
 
  private:
-  std::unique_ptr<quant::Quantizer> mQuantizer = nullptr;
+  std::unique_ptr<quant::Quantizer> m_quantizer_ = nullptr;
 
   static STATUS GetAllFuncGraph(const FuncGraphPtr &main_graph, FuncGraphPtrList *subgraphs,
                                 std::vector<ValueNodePtr> *vnodes);
@@ -55,9 +55,9 @@ class AnfTransform {
 
   static int RunMindirAdjustPass(const FuncGraphPtr &old_graph, const converter::Flags *config);
 
-  static int RunOnnxAdjustPass(const FuncGraphPtr &old_graph);
+  static int RunOnnxAdjustPass(const FuncGraphPtr &old_graph, const converter::Flags *config);
 
-  static int RunTFAdjustPass(const FuncGraphPtr &old_graph);
+  static int RunTFAdjustPass(const FuncGraphPtr &old_graph, const converter::Flags *config);
 
   int DoQuantize(const FuncGraphPtr &old_graph, const converter::Flags *config, const FuncGraphPtr &new_graph);
 };

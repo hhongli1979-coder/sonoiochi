@@ -193,7 +193,7 @@ int AnfTransform::RunMindirAdjustPass(const FuncGraphPtr &old_graph, const conve
   return RET_OK;
 }
 
-int AnfTransform::RunOnnxAdjustPass(const FuncGraphPtr &old_graph) {
+int AnfTransform::RunOnnxAdjustPass(const FuncGraphPtr &old_graph, const converter::Flags *config) {
   // onnx pre adjustment
   auto onnx_adjust_pass = std::make_shared<opt::OnnxInputAdjustOpPass>();
   if (!onnx_adjust_pass->Run(old_graph)) {
@@ -204,7 +204,7 @@ int AnfTransform::RunOnnxAdjustPass(const FuncGraphPtr &old_graph) {
   return RET_OK;
 }
 
-int AnfTransform::RunTFAdjustPass(const FuncGraphPtr &old_graph) {
+int AnfTransform::RunTFAdjustPass(const FuncGraphPtr &old_graph, const converter::Flags *config) {
   auto functionalize_control_op_pass = std::make_shared<opt::FunctionalizeControlOpPass>();
   if (!functionalize_control_op_pass->Run(old_graph)) {
     MS_LOG(ERROR) << "functionalize control op pass failed.";
@@ -218,23 +218,23 @@ int AnfTransform::DoQuantize(const FuncGraphPtr &old_graph, const converter::Fla
                              const FuncGraphPtr &new_graph) {
   // quant
   if (config->quantType == schema::QuantType_PostTraining) {
-    this->mQuantizer = std::make_unique<quant::PostTrainingQuantizer>(new_graph, config->configFile, config->bitNum);
-    if (mQuantizer == nullptr) {
+    this->m_quantizer_ = std::make_unique<quant::PostTrainingQuantizer>(new_graph, config->configFile, config->bitNum);
+    if (m_quantizer_ == nullptr) {
       MS_LOG(ERROR) << "New PostTrainingQuantizer failed";
       ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_MEMORY_FAILED);
       return RET_ERROR;
     }
   } else if (config->quantType == schema::QuantType_WeightQuant) {
-    this->mQuantizer = std::make_unique<quant::WeightQuantizer>(new_graph, *config);
-    if (mQuantizer == nullptr) {
+    this->m_quantizer_ = std::make_unique<quant::WeightQuantizer>(new_graph, *config);
+    if (m_quantizer_ == nullptr) {
       MS_LOG(ERROR) << "New WeightQuantizer failed";
       ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_MEMORY_FAILED);
       return RET_ERROR;
     }
   }
-  if (mQuantizer != nullptr) {
-    mQuantizer->flags = *config;
-    auto status = mQuantizer->DoQuantize(new_graph);
+  if (m_quantizer_ != nullptr) {
+    m_quantizer_->flags = *config;
+    auto status = m_quantizer_->DoQuantize(new_graph);
     if (status != RET_OK) {
       MS_LOG(ERROR) << "Quant failed " << status;
       ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
