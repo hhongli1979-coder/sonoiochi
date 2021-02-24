@@ -24,7 +24,6 @@ int GatherInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC *
   const TensorC *input = inputs[0];
   const TensorC *indices = inputs[1];
   TensorC *output = outputs[0];
-  // SetDataTypeFormat(output, input);
   output->data_type_ = input->data_type_;
   GatherParameter *param = (GatherParameter *)parameter;
   if (param->quant_type_ == QuantType_WeightQuant) {

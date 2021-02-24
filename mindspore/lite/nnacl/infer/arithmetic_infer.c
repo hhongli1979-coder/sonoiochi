@@ -40,7 +40,6 @@ int ArithmeticInferShape(const TensorC *const *inputs, size_t inputs_size, Tenso
     return NNACL_INFER_INVALID;
   }
   if (input_shape0_size > 10 || input_shape1_size > 10) {
-    // int wrong_dim = input_shape0_size > input_shape1_size ? input_shape0_size : input_shape1_size;
     return NNACL_ERR;
   }
   int in_shape0_[10];

@@ -23,7 +23,6 @@ int DepthwiseConv2dInferShape(const TensorC *const *inputs, size_t inputs_size, 
     return check_ret;
   }
   const TensorC *input = inputs[0];
-  // const TensorC *weight = inputs[1];
   TensorC *output = outputs[0];
   SetDataTypeFormat(output, input);
   ConvParameter *param = (ConvParameter *)parameter;
@@ -37,7 +36,7 @@ int DepthwiseConv2dInferShape(const TensorC *const *inputs, size_t inputs_size, 
   int output_w = 0, output_h = 0;
   param->input_channel_ = input_channel;
 
-  if (param->pad_mode_ == Pad_same) {  // maybe error
+  if (param->pad_mode_ == Pad_same) {
     output_h = ceil((float)(input_h) / (float)(param->stride_h_));
     output_w = ceil((float)(input_w) / (float)(param->stride_w_));
     int pad_h_all = ((output_h - 1) * param->stride_h_ + (param->kernel_h_ - 1) * param->dilation_h_ + 1 - input_h);
