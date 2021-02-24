@@ -314,8 +314,7 @@ void CopyTensorQuantParam(lite::Tensor *dst, lite::Tensor *src) {
 
 kernel::LiteKernel *CpuGroupConvInt8KernelCreator(const std::vector<lite::Tensor *> &inputs,
                                                   const std::vector<lite::Tensor *> &outputs, OpParameter *op_parameter,
-                                                  const InnerContext *ctx, const mindspore::lite::PrimitiveC *primitive,
-                                                  int group) {
+                                                  const InnerContext *ctx, int group) {
   auto conv_param = reinterpret_cast<ConvParameter *>(op_parameter);
   std::vector<int> in_shape;
   std::vector<int> out_shape;
@@ -330,7 +329,7 @@ kernel::LiteKernel *CpuGroupConvInt8KernelCreator(const std::vector<lite::Tensor
   int batch = inputs.front()->Batch();
   conv_param->input_batch_ = batch;
   conv_param->output_batch_ = batch;
-  bool infered_flag = primitive != nullptr && primitive->infer_flag();
+  bool infered_flag = op_parameter != nullptr && op_parameter->infer_flag_;
   if (infered_flag) {
     int in_h = inputs.front()->Height();
     int in_w = inputs.front()->Width();
@@ -407,21 +406,20 @@ kernel::LiteKernel *CpuGroupConvInt8KernelCreator(const std::vector<lite::Tensor
       new_outputs.emplace_back(out_tensor);
     }
     group_convs.emplace_back(CpuConvInt8KernelSelect(
-      new_inputs, new_outputs, reinterpret_cast<OpParameter *>(new_conv_parameter), ctx, primitive));
+      new_inputs, new_outputs, reinterpret_cast<OpParameter *>(new_conv_parameter), ctx));
   }
   return new (std::nothrow)
-    GroupConvolutionInt8CPUKernel(op_parameter, inputs, outputs, ctx, primitive, group_convs, group);
+    GroupConvolutionInt8CPUKernel(op_parameter, inputs, outputs, ctx, group_convs, group);
 }
 
 kernel::LiteKernel *CpuConvInt8KernelCreator(const std::vector<lite::Tensor *> &inputs,
                                              const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
-                                             const InnerContext *ctx, const kernel::KernelKey &desc,
-                                             const mindspore::lite::PrimitiveC *primitive) {
+                                             const InnerContext *ctx, const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_Conv2D);
   auto conv_param = reinterpret_cast<ConvParameter *>(opParameter);
   kernel::LiteKernel *kernel = nullptr;
-  if (primitive != nullptr && primitive->infer_flag()) {
+  if (opParameter != nullptr && opParameter->infer_flag_) {
     conv_param->input_h_ = inputs.front()->Height();
     conv_param->input_w_ = inputs.front()->Width();
     conv_param->input_channel_ = inputs.front()->Channel();
@@ -431,10 +429,10 @@ kernel::LiteKernel *CpuConvInt8KernelCreator(const std::vector<lite::Tensor *> &
     conv_param->op_parameter_.thread_num_ = ctx->thread_num_;
   }
   if (conv_param->group_ == 1) {
-    kernel = CpuConvInt8KernelSelect(inputs, outputs, opParameter, ctx, primitive);
+    kernel = CpuConvInt8KernelSelect(inputs, outputs, opParameter, ctx);
   } else {
     MS_ASSERT(conv_param->group_ > 1);
-    kernel = CpuGroupConvInt8KernelCreator(inputs, outputs, opParameter, ctx, primitive, conv_param->group_);
+    kernel = CpuGroupConvInt8KernelCreator(inputs, outputs, opParameter, ctx, conv_param->group_);
   }
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "kernel is nullptr.";
