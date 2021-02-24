@@ -19,6 +19,7 @@
 #include "debug/rdr/graph_exec_order_recorder.h"
 #include "debug/rdr/recorder_manager.h"
 #include "debug/rdr/string_recorder.h"
+#include "debug/rdr/stream_exec_order_recorder.h"
 #include "mindspore/core/ir/func_graph.h"
 #include "mindspore/core/ir/anf.h"
 
@@ -26,31 +27,32 @@ namespace mindspore {
 namespace {
 static const char *GetSubModuleName(SubModuleId module_id) {
   static const char *sub_module_names[NUM_SUBMODUES] = {
-    "UNKNOWN",    // SM_UNKNOWN
-    "CORE",       // SM_CORE
-    "ANALYZER",   // SM_ANALYZER
-    "COMMON",     // SM_COMMON
-    "DEBUG",      // SM_DEBUG
-    "DEVICE",     // SM_DEVICE
-    "GE_ADPT",    // SM_GE_ADPT
-    "IR",         // SM_IR
-    "KERNEL",     // SM_KERNEL
-    "MD",         // SM_MD
-    "ME",         // SM_ME
-    "EXPRESS",    // SM_EXPRESS
-    "OPTIMIZER",  // SM_OPTIMIZER
-    "PARALLEL",   // SM_PARALLEL
-    "PARSER",     // SM_PARSER
-    "PIPELINE",   // SM_PIPELINE
-    "PRE_ACT",    // SM_PRE_ACT
-    "PYNATIVE",   // SM_PYNATIVE
-    "SESSION",    // SM_SESSION
-    "UTILS",      // SM_UTILS
-    "VM",         // SM_VM
-    "PROFILER",   // SM_PROFILER
-    "PS",         // SM_PS
-    "LITE",       // SM_LITE
-    "HCCL_ADPT"   // SM_HCCL_ADPT
+    "UNKNOWN",     // SM_UNKNOWN
+    "CORE",        // SM_CORE
+    "ANALYZER",    // SM_ANALYZER
+    "COMMON",      // SM_COMMON
+    "DEBUG",       // SM_DEBUG
+    "DEVICE",      // SM_DEVICE
+    "GE_ADPT",     // SM_GE_ADPT
+    "IR",          // SM_IR
+    "KERNEL",      // SM_KERNEL
+    "MD",          // SM_MD
+    "ME",          // SM_ME
+    "EXPRESS",     // SM_EXPRESS
+    "OPTIMIZER",   // SM_OPTIMIZER
+    "PARALLEL",    // SM_PARALLEL
+    "PARSER",      // SM_PARSER
+    "PIPELINE",    // SM_PIPELINE
+    "PRE_ACT",     // SM_PRE_ACT
+    "PYNATIVE",    // SM_PYNATIVE
+    "SESSION",     // SM_SESSION
+    "UTILS",       // SM_UTILS
+    "VM",          // SM_VM
+    "PROFILER",    // SM_PROFILER
+    "PS",          // SM_PS
+    "LITE",        // SM_LITE
+    "HCCL_ADPT",   // SM_HCCL_ADPT
+    "MINDQUANTUM"  // SM_MINDQUANTUM
   };
 
   return sub_module_names[module_id % NUM_SUBMODUES];
@@ -68,10 +70,10 @@ bool RecordAnfGraph(const SubModuleId module, const std::string &tag, const Func
 }
 
 bool RecordGraphExecOrder(const SubModuleId module, const std::string &tag,
-                          const std::vector<CNodePtr> &&final_exec_order) {
+                          const std::vector<CNodePtr> &final_exec_order, int graph_id) {
   std::string submodule_name = std::string(GetSubModuleName(module));
   GraphExecOrderRecorderPtr graph_exec_order_recorder =
-    std::make_shared<GraphExecOrderRecorder>(submodule_name, tag, final_exec_order);
+    std::make_shared<GraphExecOrderRecorder>(submodule_name, tag, final_exec_order, graph_id);
   bool ans = mindspore::RecorderManager::Instance().RecordObject(std::move(graph_exec_order_recorder));
   return ans;
 }
@@ -84,7 +86,18 @@ bool RecordString(SubModuleId module, const std::string &tag, const std::string 
   return ans;
 }
 
+bool RecordStreamExecOrder(const SubModuleId module, const std::string &tag, const int &graph_id,
+                           const std::vector<CNodePtr> &exec_order) {
+  std::string submodule_name = std::string(GetSubModuleName(module));
+  StreamExecOrderRecorderPtr stream_exec_order_recorder =
+    std::make_shared<StreamExecOrderRecorder>(submodule_name, tag, graph_id, exec_order);
+  bool ans = mindspore::RecorderManager::Instance().RecordObject(std::move(stream_exec_order_recorder));
+  return ans;
+}
+
 void TriggerAll() { mindspore::RecorderManager::Instance().TriggerAll(); }
+
+void ClearAll() { mindspore::RecorderManager::Instance().ClearAll(); }
 
 #else
 bool RecordAnfGraph(const SubModuleId module, const std::string &tag, const FuncGraphPtr &graph, bool full_name,
@@ -99,7 +112,8 @@ bool RecordAnfGraph(const SubModuleId module, const std::string &tag, const Func
   return false;
 }
 
-bool RecordGraphExecOrder(const SubModuleId module, const std::string &tag, std::vector<CNodePtr> &&final_exec_order) {
+bool RecordGraphExecOrder(const SubModuleId module, const std::string &tag,
+                          const std::vector<CNodePtr> &final_exec_order, int graph_id) {
   static bool already_printed = false;
   if (already_printed) {
     return false;
@@ -110,6 +124,17 @@ bool RecordGraphExecOrder(const SubModuleId module, const std::string &tag, std:
 }
 
 bool RecordString(SubModuleId module, const std::string &tag, const std::string &data, const std::string &filename) {
+  static bool already_printed = false;
+  if (already_printed) {
+    return false;
+  }
+  already_printed = true;
+  MS_LOG(WARNING) << "The RDR presently only support linux os.";
+  return false;
+}
+
+bool RecordStreamExecOrder(const SubModuleId module, const std::string &tag, const int &graph_id,
+                           const std::vector<CNodePtr> &exec_order) {
   static bool already_printed = false;
   if (already_printed) {
     return false;
