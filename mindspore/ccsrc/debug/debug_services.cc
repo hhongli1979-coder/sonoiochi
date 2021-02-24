@@ -595,6 +595,6 @@ bool DebugServices::GetSyncMode() {
   return is_sync_mode;
 }
 
-#ifdef ONLINE_DBG_MODE 
+#ifdef ONLINE_DBG_MODE
 }  // namespace mindspore
 #endif
