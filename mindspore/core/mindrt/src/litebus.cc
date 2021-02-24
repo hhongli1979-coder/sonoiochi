@@ -73,7 +73,9 @@ class LiteBusExit {
 int InitializeImp(const std::string &tcpUrl, const std::string &tcpUrlAdv, const std::string &udpUrl,
                   const std::string &udpUrlAdv, int threadCount) {
   ICTSBASE_LOG0(ICTSBASE_LOG_COMMON_CODE, HLOG_LEVEL_INFO, PID_LITEBUS_LOG, "litebus starts ......");
+#ifndef _WIN32
   signal(SIGPIPE, SIG_IGN);
+#endif
 
   // start actor's thread
   SetThreadCount(threadCount);
