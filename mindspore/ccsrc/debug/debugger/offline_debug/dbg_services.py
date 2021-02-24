@@ -85,7 +85,7 @@ class DbgServices():
         Initialize Debug Service.
 
         Args:
-            is_sync_mode (bool): Whether to process synchronous or asynchronous dump files mode 
+            is_sync_mode (bool): Whether to process synchronous or asynchronous dump files mode
                                  (default: True (synchronous)).
 
         Returns:

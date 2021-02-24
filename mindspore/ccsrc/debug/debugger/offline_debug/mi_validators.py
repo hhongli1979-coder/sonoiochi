@@ -182,7 +182,7 @@ def check_watchpoint_hit_init(method):
     @wraps(method)
     def new_method(self, *args, **kwargs):
         [name, slot, condition, watchpoint_id,
-        parameters, error_code, device_id], _ = parse_user_args(method, *args, **kwargs)
+         parameters, error_code, device_id], _ = parse_user_args(method, *args, **kwargs)
 
         type_check(name, (str,), "name")
         check_uint32(slot, "slot")
