@@ -19,19 +19,7 @@
 
 int SpaceSetOutputShapeFromParam(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs,
                                  size_t outputs_size, OpParameter *parameter) {
-  // if (outputs_size != 1 || inputs_size != 1) {
-  //  return NNACL_INPUT_TENSOR_ERROR;
-  //}
-
   const TensorC *input = inputs[0];
-  // if (input->format_ != Format_NHWC) {
-  //  return NNACL_ERR;
-  //}
-
-  // SetDataTypeFormat(outputs[0], input);
-  // if (!parameter->infer_flag_) {
-  //  return NNACL_INFER_INVALID;
-  //}
   if (input->shape_size_ != 4) {
     return NNACL_ERR;
   }
@@ -68,7 +56,6 @@ int SpaceSetOutputShapeFromParam(const TensorC *const *inputs, size_t inputs_siz
 
 int SpaceSetOutputShapeFromInput(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs,
                                  size_t outputs_size, OpParameter *parameter) {
-  // auto input_shape = inputs[0]->shape();
   const TensorC *input = inputs[0];
   if (input->shape_size_ != 4) {
     return NNACL_ERR;
@@ -86,11 +73,9 @@ int SpaceSetOutputShapeFromInput(const TensorC *const *inputs, size_t inputs_siz
     padding_right = padding[3];
     block_w = block_shape[1];
   }
-  // std::vector<int32_t> output_shape(input_shape.size());
   int32_t output_shape[MAX_SHAPE_SIZE];
   size_t output_shape_size = input->shape_size_;
   if (block_shape[0] * block_w > INT_MAX / input->shape_[kNHWC_N]) {
-    // MS_LOG(ERROR) << "The value of block_shape.at(0) * block_w is too big";
     return NNACL_ERR;
   }
   output_shape[kNHWC_N] = input->shape_[kNHWC_N] * block_shape[0] * block_w;
@@ -105,7 +90,6 @@ int SpaceSetOutputShapeFromInput(const TensorC *const *inputs, size_t inputs_siz
   if (input->shape_size_ > 3) {
     output_shape[kNHWC_C] = input->shape_[kNHWC_C];
   }
-  // outputs.at(0)->set_shape(output_shape);
   SetShapeArray(outputs[0], output_shape, output_shape_size);
   return NNACL_OK;
 }

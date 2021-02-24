@@ -73,7 +73,6 @@ int StridedSliceGradInferShape(const TensorC *const *inputs, size_t inputs_size,
   uint32_t ends_mask_[MAX_SHAPE_SIZE];
   uint32_t ellipsis_mask_[MAX_SHAPE_SIZE];
   uint32_t new_axis_mask_[MAX_SHAPE_SIZE];
-  // uint32_t shrink_axis_mask_[MAX_SHAPE_SIZE];
 
   StridedSliceParameter *param = (StridedSliceParameter *)parameter;
   for (size_t i = 0; i < ndim_; i++) {
@@ -81,7 +80,6 @@ int StridedSliceGradInferShape(const TensorC *const *inputs, size_t inputs_size,
     ends_mask_[i] = (bool)(param->ends_mask_) & (1 << i);
     ellipsis_mask_[i] = (bool)(param->ellipsisMask_) & (1 << i);
     new_axis_mask_[i] = (bool)(param->newAxisMask_) & (1 << i);
-    // shrink_axis_mask_[i] = (uint32_t)(param->shrinkAxisMask_) & (1 << i);
   }
 
   // ApplyNewAxisMask();
@@ -100,7 +98,6 @@ int StridedSliceGradInferShape(const TensorC *const *inputs, size_t inputs_size,
       begins_mask_[i] = false;
       ends_mask_[i] = false;
       ellipsis_mask_[i] = false;
-      // shrink_axis_mask_[i] = false;
     }
   }
   // ApplyBeginMask();

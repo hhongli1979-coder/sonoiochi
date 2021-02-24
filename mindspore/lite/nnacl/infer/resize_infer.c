@@ -33,15 +33,11 @@ int CalculateNewHeightAndWidth(const TensorC *const *inputs, size_t inputs_size,
           }
           switch (shape_tensor->format_) {
             case Format_NCHW:
-              // ShapePush(output_shape, &output_shape_size, data[2] * GetHeight(input));
               param->new_height_ = data[2];
-              // ShapePush(output_shape, &output_shape_size, data[3] * GetWidth(input));
               param->new_width_ = data[3];
               break;
             case Format_NHWC:
-              // ShapePush(output_shape, &output_shape_size, data[1] * GetHeight(input));
               param->new_height_ = data[1];
-              // ShapePush(output_shape, &output_shape_size, data[2] * GetWidth(input));
               param->new_width_ = data[2];
               break;
             default:
@@ -54,15 +50,11 @@ int CalculateNewHeightAndWidth(const TensorC *const *inputs, size_t inputs_size,
           }
           switch (shape_tensor->format_) {
             case Format_NCHW:
-              // ShapePush(output_shape, &output_shape_size, data[2] * GetHeight(input));
-              // ShapePush(output_shape, &output_shape_size, data[3] * GetWidth(input));
               param->new_height_ = data[2] * GetHeight(input);
               param->new_width_ = data[3] * GetWidth(input);
               break;
             case Format_NHWC:
-              // ShapePush(output_shape, &output_shape_size, data[1] * GetHeight(input));
               param->new_height_ = data[1] * GetHeight(input);
-              // ShapePush(output_shape, &output_shape_size, data[2] * GetWidth(input));
               param->new_width_ = data[2] * GetWidth(input);
               break;
             default:
@@ -101,8 +93,6 @@ int CalculateNewHeightAndWidth(const TensorC *const *inputs, size_t inputs_size,
       }
     }
   } else if (inputs_size == 1) {
-    // new_height_ = GetNewHeight();
-    // new_width_ = GetNewWidth();
   } else if (inputs_size == 4) {
     if (inputs[3]->data_ == NULL) {
       return NNACL_INFER_INVALID;
@@ -138,13 +128,9 @@ int ResizeInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC *
   ShapePush(output_shape, &output_shape_size, GetBatch(input));
   int ret = CalculateNewHeightAndWidth(inputs, inputs_size, param);
   if (ret == NNACL_OK) {
-    // output_shape.push_back(new_height_);
     ShapePush(output_shape, &output_shape_size, param->new_height_);
-    //          output_shape.push_back(new_width_);
     ShapePush(output_shape, &output_shape_size, param->new_width_);
-    // output_shape.push_back(input->Channel());
     ShapePush(output_shape, &output_shape_size, GetChannel(input));
-    // output->set_shape(output_shape);
     SetShapeArray(output, output_shape, output_shape_size);
   }
   return ret;

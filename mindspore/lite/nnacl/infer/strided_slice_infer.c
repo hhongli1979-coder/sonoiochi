@@ -149,8 +149,6 @@ void process1(size_t *ndim_, int *new_axis_mask_, size_t *new_axis_mask_size_, i
               int *shrink_axis_mask_, size_t *begins_size_, size_t *ends_size_, size_t *strides_size_,
               int *ellipsis_mask_size_, int *shrink_axis_mask_size_, StridedSliceParameter *param) {
   // set all mask to original input shape
-  // begins_mask_size_ = ndim_;
-  // ends_mask_size_ = ndim_;
   *ellipsis_mask_size_ = *ndim_;
   *new_axis_mask_size_ = *ndim_;
   *shrink_axis_mask_size_ = *ndim_;
@@ -272,9 +270,7 @@ int StridedSliceInferShape(const TensorC *const *inputs, size_t inputs_size, Ten
   int strides_[MAX_SHAPE_SIZE];
   size_t strides_size_ = 0;
   int begins_mask_[MAX_SHAPE_SIZE];
-  // size_t begins_mask_size_ = 0;
   int ends_mask_[MAX_SHAPE_SIZE];
-  // size_t ends_mask_size_ = 0;
   int ellipsis_mask_[MAX_SHAPE_SIZE];
   size_t ellipsis_mask_size_ = 0;
   int new_axis_mask_[MAX_SHAPE_SIZE];

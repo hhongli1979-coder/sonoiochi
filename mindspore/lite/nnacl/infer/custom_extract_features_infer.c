@@ -35,7 +35,7 @@ int CustomExtractFeaturesInferShape(const TensorC *const *inputs, size_t inputs_
   if (input->data_ == NULL) {
     return NNACL_INFER_INVALID;
   }
-  int string_num = *((const int32_t *)(input->data_));  // maybe error
+  int string_num = *((const int32_t *)(input->data_));
 
   int res = (string_num == 0 ? 1 : string_num);
   output0->shape_size_ = 1;

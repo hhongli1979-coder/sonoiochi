@@ -23,7 +23,6 @@ int DeDepthwiseConv2DInferShape(const TensorC *const *inputs, size_t inputs_size
     return check_ret;
   }
   const TensorC *input = inputs[0];
-  // const TensorC *weight = inputs[1];
   TensorC *output = outputs[0];
   SetDataTypeFormat(output, input);
   if (!parameter->infer_flag_) {
