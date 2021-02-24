@@ -15,7 +15,6 @@
 """
 Validator Functions for Offline Debugger APIs.
 """
-import numpy as np
 from functools import wraps
 
 import dbg_services as cds
@@ -57,9 +56,9 @@ def check_add_watchpoint(method):
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
-        [id, watch_condition, check_node_list, parameter_list], _ = parse_user_args(method, *args, **kwargs)
+        [id_value, watch_condition, check_node_list, parameter_list], _ = parse_user_args(method, *args, **kwargs)
 
-        check_uint32(id, "id")
+        check_uint32(id_value, "id")
         check_uint32(watch_condition, "watch_condition")
         type_check(check_node_list, (dict,), "check_node_list")
         for node_name, node_info in check_node_list.items():
@@ -67,10 +66,10 @@ def check_add_watchpoint(method):
             type_check(node_info, (dict,), "node_info")
             for info_name, info_param in node_info.items():
                 type_check(info_name, (str,), "node parameter name")
-                if info_name is "device_id":
+                if info_name in ["device_id"]:
                     for param in info_param:
                         check_uint32(param, "device_id")
-                elif info_name is "is_parameter":
+                elif info_name in ["is_parameter"]:
                     type_check(info_param, (bool,), "is_parameter")
                 else:
                     raise ValueError("Node parameter {} is not defined.".format(info_name))
@@ -87,9 +86,9 @@ def check_remove_watchpoint(method):
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
-        [id], _ = parse_user_args(method, *args, **kwargs)
+        [id_value], _ = parse_user_args(method, *args, **kwargs)
 
-        check_uint32(id, "id")
+        check_uint32(id_value, "id")
 
         return method(self, *args, **kwargs)
 
@@ -131,7 +130,7 @@ def check_initialize_done(method):
     @wraps(method)
     def new_method(self, *args, **kwargs):
 
-        if self.initialized == False:
+        if not self.initialized:
             raise RuntimeError("Inilize should be called before any other methods of DbgServices!")
         return method(self, *args, **kwargs)
 
@@ -165,7 +164,7 @@ def check_tensor_data_init(method):
 
         type_check(data_ptr, (bytes,), "data_ptr")
         check_uint64(data_size, "data_size")
-        type_check(dtype, (int,), "dtype")        
+        type_check(dtype, (int,), "dtype")
         shape_names = ["shape_{0}".format(i) for i in range(len(shape))]
         type_check_list(shape, (int,), shape_names)
 
@@ -182,12 +181,13 @@ def check_watchpoint_hit_init(method):
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
-        [name, slot, condition, watchpoint_id, parameters, error_code, device_id], _ = parse_user_args(method, *args, **kwargs)
+        [name, slot, condition, watchpoint_id,
+        parameters, error_code, device_id], _ = parse_user_args(method, *args, **kwargs)
 
         type_check(name, (str,), "name")
         check_uint32(slot, "slot")
         type_check(condition, (int,), "condition")
-        check_uint32(watchpoint_id, "watchpoint_id")        
+        check_uint32(watchpoint_id, "watchpoint_id")
         param_names = ["param_{0}".format(i) for i in range(len(parameters))]
         type_check_list(parameters, (cds.Parameter,), param_names)
         type_check(error_code, (int,), "error_code")

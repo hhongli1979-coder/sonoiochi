@@ -48,7 +48,7 @@ class DbgLogger:
         self.verbose = verbose
 
     def __call__(self, *logs):
-        if self.verbose == True:
+        if self.verbose:
             print(logs)
 
 
@@ -85,7 +85,8 @@ class DbgServices():
         Initialize Debug Service.
 
         Args:
-            is_sync_mode (bool): Whether to process synchronous or asynchronous dump files mode (default: True (synchronous)).
+            is_sync_mode (bool): Whether to process synchronous or asynchronous dump files mode 
+                                 (default: True (synchronous)).
 
         Returns:
             Initialized Debug Service instance.
@@ -103,15 +104,17 @@ class DbgServices():
 
     @check_initialize_done
     @check_add_watchpoint
-    def add_watchpoint(self, id, watch_condition, check_node_list, parameter_list):
+    def add_watchpoint(self, watchpoint_id, watch_condition, check_node_list, parameter_list):
         """
         Adding watchpoint to Debug Service instance.
 
         Args:
-            id (int): Watchpoint id
+            watchpoint_id (int): Watchpoint id
             watch_condition (int): A representation of the condition to be checked.
-            check_node_list (dict): Dictionary of node names (str) as key, mapping to device_id (list of ints) and is_parameter (bool).
-            parameter_list (list): List of parameters in watchpoint. Parameters should be instances of Parameter class. Each parameter describes the value to be checked in watchpoint.
+            check_node_list (dict): Dictionary of node names (str) as key,
+                                    mapping to device_id (list of ints) and is_parameter (bool).
+            parameter_list (list): List of parameters in watchpoint. Parameters should be instances of Parameter class.
+                                   Each parameter describes the value to be checked in watchpoint.
 
         Returns:
             Debug Service instance with added watchpoint.
@@ -121,11 +124,11 @@ class DbgServices():
         >>> d = dbg_services.DbgServices(dump_file_path="dump_file_path",
         >>>                              verbose=True)
         >>> d_init = d.initialize(is_sync_mode=True)
-        >>> d_wp = d_init.add_watchpoint(id=1, 
+        >>> d_wp = d_init.add_watchpoint(watchpoint_id=1,
         >>>                              watch_condition=6,
-        >>>                              check_node_list={"Default/network-WithLossCell/_backbone-AlexNet/conv2-Conv2d/conv2.bias" : {"device_id": [5], "is_parameter": True}},
-        >>>                              parameter_list=[dbg_services.Parameter(name="param", 
-        >>>                                                                     disabled=False, 
+        >>>                              check_node_list={"conv2.bias" : {"device_id": [5], "is_parameter": True}},
+        >>>                              parameter_list=[dbg_services.Parameter(name="param",
+        >>>                                                                     disabled=False,
         >>>                                                                     value=0.0,
         >>>                                                                     hit=False,
         >>>                                                                     actual_value=0.0)])
@@ -135,16 +138,16 @@ class DbgServices():
         parameter_list_inst = []
         for elem in parameter_list:
             parameter_list_inst.append(elem.instance)
-        return self.dbg_instance.AddWatchpoint(id, watch_condition, check_node_list, parameter_list_inst)
+        return self.dbg_instance.AddWatchpoint(watchpoint_id, watch_condition, check_node_list, parameter_list_inst)
 
     @check_initialize_done
     @check_remove_watchpoint
-    def remove_watchpoint(self, id):
+    def remove_watchpoint(self, watchpoint_id):
         """
         Removing watchpoint from Debug Service instance.
 
         Args:
-            id (int): Watchpoint id
+            watchpoint_id (int): Watchpoint id
 
         Returns:
             Debug Service instance with removed watchpoint.
@@ -154,19 +157,19 @@ class DbgServices():
         >>> d = dbg_services.DbgServices(dump_file_path="dump_file_path",
         >>>                              verbose=True)
         >>> d_init = d.initialize(is_sync_mode=True)
-        >>> d_wp = d_init.add_watchpoint(id=1, 
+        >>> d_wp = d_init.add_watchpoint(watchpoint_id=1,
         >>>                              watch_condition=6,
-        >>>                              check_node_list={"Default/network-WithLossCell/_backbone-AlexNet/conv2-Conv2d/conv2.bias" : {"device_id": [5], "is_parameter": True}},
-        >>>                              parameter_list=[dbg_services.Parameter(name="param", 
-        >>>                                                                     disabled=False, 
+        >>>                              check_node_list={"conv2.bias" : {"device_id": [5], "is_parameter": True}},
+        >>>                              parameter_list=[dbg_services.Parameter(name="param",
+        >>>                                                                     disabled=False,
         >>>                                                                     value=0.0,
         >>>                                                                     hit=False,
         >>>                                                                     actual_value=0.0)])
-        >>> d_wp = d_wp.remove_watchpoint(id=1)
+        >>> d_wp = d_wp.remove_watchpoint(watchpoint_id=1)
         """
 
-        log("in Python RemoveWatchpoint id ", id)
-        return self.dbg_instance.RemoveWatchpoint(id)
+        log("in Python Remove Watchpoint id ", watchpoint_id)
+        return self.dbg_instance.RemoveWatchpoint(watchpoint_id)
 
     @check_initialize_done
     @check_check_watchpoints
@@ -185,11 +188,11 @@ class DbgServices():
         >>> d = dbg_services.DbgServices(dump_file_path="dump_file_path",
         >>>                              verbose=True)
         >>> d_init = d.initialize(is_sync_mode=True)
-        >>> d_wp = d_init.add_watchpoint(id=1, 
+        >>> d_wp = d_init.add_watchpoint(id=1,
         >>>                              watch_condition=6,
-        >>>                              check_node_list={"Default/network-WithLossCell/_backbone-AlexNet/conv2-Conv2d/conv2.bias" : {"device_id": [5], "is_parameter": True}},
-        >>>                              parameter_list=[dbg_services.Parameter(name="param", 
-        >>>                                                                     disabled=False, 
+        >>>                              check_node_list={"conv2.bias" : {"device_id": [5], "is_parameter": True}},
+        >>>                              parameter_list=[dbg_services.Parameter(name="param",
+        >>>                                                                     disabled=False,
         >>>                                                                     value=0.0,
         >>>                                                                     hit=False,
         >>>                                                                     actual_value=0.0)])
@@ -215,7 +218,8 @@ class DbgServices():
                 hit = param.get_hit()
                 actual_value = param.get_actual_value()
                 param_list.append(Parameter(p_name, disabled, value, hit, actual_value))
-            watchpoint_hit_list.append(WatchpointHit(name, slot, condition, watchpoint_id, param_list, error_code, device_id))        
+            watchpoint_hit_list.append(WatchpointHit(name, slot, condition, watchpoint_id,
+                                                     param_list, error_code, device_id))
         return watchpoint_hit_list
 
     @check_initialize_done
@@ -235,10 +239,10 @@ class DbgServices():
         >>> d = dbg_services.DbgServices(dump_file_path="dump_file_path",
         >>>                              verbose=True)
         >>> d_init = d.initialize(is_sync_mode=True)
-        >>> tensor_data_list = d_init.read_tensors([dbg_services.TensorInfo(node_name="Default/network-WithLossCell/_backbone-AlexNet/conv2-Conv2d/conv2.bias", 
-        >>>                                                                 slot=0, 
-        >>>                                                                 iteration=8, 
-        >>>                                                                 device_id=5, 
+        >>> tensor_data_list = d_init.read_tensors([dbg_services.TensorInfo(node_name="conv2.bias",
+        >>>                                                                 slot=0,
+        >>>                                                                 iteration=8,
+        >>>                                                                 device_id=5,
         >>>                                                                 is_parameter=True)])
         """
 
@@ -270,7 +274,7 @@ class TensorInfo():
 
     Examples:
         >>> from mindspore.ccsrc.debug.debugger.offline_debug import dbg_services
-        >>> tensor_info = dbg_services.TensorInfo(node_name="Default/network-WithLossCell/_backbone-AlexNet/conv2-Conv2d/conv2.bias",
+        >>> tensor_info = dbg_services.TensorInfo(node_name="conv2.bias",
         >>>                                       slot=0,
         >>>                                       iteration=8,
         >>>                                       device_id=5,
@@ -291,7 +295,7 @@ class TensorInfo():
 
         Examples:
             >>> from mindspore.ccsrc.debug.debugger.offline_debug import dbg_services
-            >>> tensor_info = dbg_services.TensorInfo(node_name="Default/network-WithLossCell/_backbone-AlexNet/conv2-Conv2d/conv2.bias",
+            >>> tensor_info = dbg_services.TensorInfo(node_name="conv2.bias",
             >>>                                       slot=0,
             >>>                                       iteration=8,
             >>>                                       device_id=5,
@@ -311,7 +315,7 @@ class TensorInfo():
 
         Examples:
             >>> from mindspore.ccsrc.debug.debugger.offline_debug import dbg_services
-            >>> tensor_info = dbg_services.TensorInfo(node_name="Default/network-WithLossCell/_backbone-AlexNet/conv2-Conv2d/conv2.bias",
+            >>> tensor_info = dbg_services.TensorInfo(node_name="conv2.bias",
             >>>                                       slot=0,
             >>>                                       iteration=8,
             >>>                                       device_id=5,
@@ -331,7 +335,7 @@ class TensorInfo():
 
         Examples:
             >>> from mindspore.ccsrc.debug.debugger.offline_debug import dbg_services
-            >>> tensor_info = dbg_services.TensorInfo(node_name="Default/network-WithLossCell/_backbone-AlexNet/conv2-Conv2d/conv2.bias",
+            >>> tensor_info = dbg_services.TensorInfo(node_name="conv2.bias",
             >>>                                       slot=0,
             >>>                                       iteration=8,
             >>>                                       device_id=5,
@@ -351,7 +355,7 @@ class TensorInfo():
 
         Examples:
             >>> from mindspore.ccsrc.debug.debugger.offline_debug import dbg_services
-            >>> tensor_info = dbg_services.TensorInfo(node_name="Default/network-WithLossCell/_backbone-AlexNet/conv2-Conv2d/conv2.bias",
+            >>> tensor_info = dbg_services.TensorInfo(node_name="conv2.bias",
             >>>                                       slot=0,
             >>>                                       iteration=8,
             >>>                                       device_id=5,
@@ -371,7 +375,7 @@ class TensorInfo():
 
         Examples:
             >>> from mindspore.ccsrc.debug.debugger.offline_debug import dbg_services
-            >>> tensor_info = dbg_services.TensorInfo(node_name="Default/network-WithLossCell/_backbone-AlexNet/conv2-Conv2d/conv2.bias",
+            >>> tensor_info = dbg_services.TensorInfo(node_name="conv2.bias",
             >>>                                       slot=0,
             >>>                                       iteration=8,
             >>>                                       device_id=5,
@@ -488,7 +492,8 @@ class WatchpointHit():
         slot (int): The numerical label of an output.
         condition (int): A representation of the condition to be checked.
         watchpoint_id (int): Watchpoint id.
-        parameters (list): A list of all parameters for WatchpointHit instance. Parameters have to be instances of Parameter class.
+        parameters (list): A list of all parameters for WatchpointHit instance.
+                           Parameters have to be instances of Parameter class.
         error_code (int): An explanation of certain scenarios where watchpoint could not be checked.
         device_id (int): Device id where the watchpoint is hit.
 
@@ -497,7 +502,7 @@ class WatchpointHit():
         >>> watchpoint_hit = dbg_services.WatchpointHit(name="hit1",
         >>>                                             slot=1,
         >>>                                             condition=2,
-        >>>                                             watchpoint_id=3, 
+        >>>                                             watchpoint_id=3,
         >>>                                             parameters=[param1, param2],
         >>>                                             error_code=0,
         >>>                                             device_id=1)
@@ -508,7 +513,8 @@ class WatchpointHit():
         parameter_list_inst = []
         for elem in parameters:
             parameter_list_inst.append(elem.instance)
-        self.instance = cds.watchpoint_hit(name, slot, condition, watchpoint_id, parameter_list_inst, error_code, device_id)
+        self.instance = cds.watchpoint_hit(name, slot, condition, watchpoint_id,
+                                           parameter_list_inst, error_code, device_id)
 
     @property
     def name(self):
@@ -523,7 +529,7 @@ class WatchpointHit():
             >>> watchpoint_hit = dbg_services.WatchpointHit(name="hit1",
             >>>                                             slot=1,
             >>>                                             condition=2,
-            >>>                                             watchpoint_id=3, 
+            >>>                                             watchpoint_id=3,
             >>>                                             parameters=[param1, param2],
             >>>                                             error_code=0,
             >>>                                             device_id=1)
@@ -545,7 +551,7 @@ class WatchpointHit():
             >>> watchpoint_hit = dbg_services.WatchpointHit(name="hit1",
             >>>                                             slot=1,
             >>>                                             condition=2,
-            >>>                                             watchpoint_id=3, 
+            >>>                                             watchpoint_id=3,
             >>>                                             parameters=[param1, param2],
             >>>                                             error_code=0,
             >>>                                             device_id=1)
@@ -567,7 +573,7 @@ class WatchpointHit():
             >>> watchpoint_hit = dbg_services.WatchpointHit(name="hit1",
             >>>                                             slot=1,
             >>>                                             condition=2,
-            >>>                                             watchpoint_id=3, 
+            >>>                                             watchpoint_id=3,
             >>>                                             parameters=[param1, param2],
             >>>                                             error_code=0,
             >>>                                             device_id=1)
@@ -589,7 +595,7 @@ class WatchpointHit():
             >>> watchpoint_hit = dbg_services.WatchpointHit(name="hit1",
             >>>                                             slot=1,
             >>>                                             condition=2,
-            >>>                                             watchpoint_id=3, 
+            >>>                                             watchpoint_id=3,
             >>>                                             parameters=[param1, param2],
             >>>                                             error_code=0,
             >>>                                             device_id=1)
@@ -611,7 +617,7 @@ class WatchpointHit():
             >>> watchpoint_hit = dbg_services.WatchpointHit(name="hit1",
             >>>                                             slot=1,
             >>>                                             condition=2,
-            >>>                                             watchpoint_id=3, 
+            >>>                                             watchpoint_id=3,
             >>>                                             parameters=[param1, param2],
             >>>                                             error_code=0,
             >>>                                             device_id=1)
@@ -621,7 +627,11 @@ class WatchpointHit():
         params = self.instance.get_parameters()
         param_list = []
         for elem in params:
-            tmp = Parameter(elem.get_name(), elem.get_disabled(), elem.get_value(), elem.get_hit(), elem.get_actual_value())
+            tmp = Parameter(elem.get_name(),
+                            elem.get_disabled(),
+                            elem.get_value(),
+                            elem.get_hit(),
+                            elem.get_actual_value())
             param_list.append(tmp)
         return param_list
 
@@ -638,7 +648,7 @@ class WatchpointHit():
             >>> watchpoint_hit = dbg_services.WatchpointHit(name="hit1",
             >>>                                             slot=1,
             >>>                                             condition=2,
-            >>>                                             watchpoint_id=3, 
+            >>>                                             watchpoint_id=3,
             >>>                                             parameters=[param1, param2],
             >>>                                             error_code=0,
             >>>                                             device_id=1)
@@ -660,7 +670,7 @@ class WatchpointHit():
             >>> watchpoint_hit = dbg_services.WatchpointHit(name="hit1",
             >>>                                             slot=1,
             >>>                                             condition=2,
-            >>>                                             watchpoint_id=3, 
+            >>>                                             watchpoint_id=3,
             >>>                                             parameters=[param1, param2],
             >>>                                             error_code=0,
             >>>                                             device_id=1)

@@ -34,7 +34,8 @@ def check_value(arg, valid_range, arg_name=""):
     arg_name = pad_arg_name(arg_name)
     if arg < valid_range[0] or arg > valid_range[1]:
         raise ValueError(
-            "Input {0}is not within the required interval of ({1} to {2}).".format(arg_name, valid_range[0], valid_range[1]))
+            "Input {0}is not within the required interval of ({1} to {2}).".format(arg_name, 
+                valid_range[0], valid_range[1]))
 
 
 def check_uint32(arg, arg_name=""):

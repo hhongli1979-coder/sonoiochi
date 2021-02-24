@@ -1,4 +1,21 @@
-#export PYTHONPATH=mindspore_dir
+# Copyright 2021 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ==============================================================================
+"""
+Test script for module DbgServices provides offline debugger APIs.
+"""
+
 import dbg_services as d
 import numpy as np
 
@@ -11,9 +28,12 @@ print(ret)
 param1 = d.Parameter("param", False, 0.0, False, 0.0)
 param2 = d.Parameter("param", False, -1000.0, False, 0.0)
 
-#ret = a.add_watchpoint(1, 6, {"Default/network-WithLossCell/_backbone-AlexNet/conv3-Conv2d/Conv2D-op107" : {"device_id": [5], "is_parameter": False}}, [param1])
-ret = a.add_watchpoint(1, 6, {"Default/network-WithLossCell/_backbone-AlexNet/conv2-Conv2d/conv2.bias" : {"device_id": [5], "is_parameter": True}}, [param1])
-#ret = a.add_watchpoint(1, 6, {"node1" : {"device_id": [1, 2], "is_parameter": False}, "node2" : {"device_id": [4, 5], "is_parameter": True}}, [param1, param2])
+#ret = a.add_watchpoint(1, 6, {"Default/network-WithLossCell/_backbone-AlexNet/conv3-Conv2d/Conv2D-op107":
+#                              {"device_id": [5], "is_parameter": False}}, [param1])
+ret = a.add_watchpoint(1, 6, {"Default/network-WithLossCell/_backbone-AlexNet/conv2-Conv2d/conv2.bias":
+                              {"device_id": [5], "is_parameter": True}}, [param1])
+#ret = a.add_watchpoint(1, 6, {"node1" : {"device_id": [1, 2], "is_parameter": False}, "node2":
+#                              {"device_id": [4, 5], "is_parameter": True}}, [param1, param2])
 print(ret)
 
 watchpoint_hit_1 = a.check_watchpoints(8)
@@ -22,8 +42,10 @@ print(watchpoint_hit_1)
 ret = a.remove_watchpoint(1)
 print(ret)
 
-#ret = a.add_watchpoint(1, 6, {"Default/network-WithLossCell/_backbone-AlexNet/conv3-Conv2d/Conv2D-op107" : {"device_id": [5], "is_parameter": False}}, [param2])
-ret = a.add_watchpoint(1, 6, {"Default/network-WithLossCell/_backbone-AlexNet/conv2-Conv2d/conv2.bias" : {"device_id": [5], "is_parameter": True}}, [param2])
+#ret = a.add_watchpoint(1, 6, {"Default/network-WithLossCell/_backbone-AlexNet/conv3-Conv2d/Conv2D-op107":
+#                              {"device_id": [5], "is_parameter": False}}, [param2])
+ret = a.add_watchpoint(1, 6, {"Default/network-WithLossCell/_backbone-AlexNet/conv2-Conv2d/conv2.bias":
+                              {"device_id": [5], "is_parameter": True}}, [param2])
 print(ret)
 
 watchpoint_hit_2 = a.check_watchpoints(8)
