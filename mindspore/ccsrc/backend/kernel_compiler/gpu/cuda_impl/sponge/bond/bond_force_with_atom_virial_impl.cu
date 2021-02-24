@@ -18,10 +18,10 @@
 #include "backend/kernel_compiler/gpu/cuda_impl/sponge/commonhw.cuh"
 #include "backend/kernel_compiler/gpu/cuda_impl/util.cuh"
 
-__global__ void BondForceWithAtomVirialKernel(
-    int bond_numbers, const UNSIGNED_INT_VECTOR *uint_crd, const VECTOR *scaler,
-    const int *atom_a, const int *atom_b, const float *bond_k,
-    const float *bond_r0, VECTOR *frc, float *atom_virial) {
+__global__ void BondForceWithAtomVirialKernel(int bond_numbers, const UNSIGNED_INT_VECTOR *uint_crd,
+                                              const VECTOR *scaler, const int *atom_a, const int *atom_b,
+                                              const float *bond_k, const float *bond_r0, VECTOR *frc,
+                                              float *atom_virial) {
   int bond_i = blockDim.x * blockIdx.x + threadIdx.x;
   if (bond_i < bond_numbers) {
     int atom_i = atom_a[bond_i];
@@ -30,8 +30,7 @@ __global__ void BondForceWithAtomVirialKernel(
     float k = bond_k[bond_i];
     float r0 = bond_r0[bond_i];
 
-    VECTOR dr = Get_Periodic_Displacement(uint_crd[atom_i], uint_crd[atom_j],
-                                          scaler[0]);
+    VECTOR dr = Get_Periodic_Displacement(uint_crd[atom_i], uint_crd[atom_j], scaler[0]);
 
     float abs_r = norm3df(dr.x, dr.y, dr.z);
     float r_1 = 1. / abs_r;
@@ -63,8 +62,6 @@ void BondForceWithAtomVirial(int bond_numbers, const int *uint_crd_f, const floa
                                                                                  atom_b, bond_k, bond_r0, frc, atom_v);
   return;
 }
-void BondForceWithAtomVirial(int bond_numbers, const int *uint_crd_f,
-                             const float *scaler_f, const int *atom_a,
-                             const int *atom_b, const float *bond_k,
-                             const float *bond_r0, float *frc_f, float *atom_v,
+void BondForceWithAtomVirial(int bond_numbers, const int *uint_crd_f, const float *scaler_f, const int *atom_a,
+                             const int *atom_b, const float *bond_k, const float *bond_r0, float *frc_f, float *atom_v,
                              cudaStream_t stream);
