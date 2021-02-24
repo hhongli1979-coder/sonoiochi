@@ -42,9 +42,9 @@ int ArgMin::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inp
       MS_LOG(ERROR) << "new primitiveT failed";
       return RET_ERROR;
     }
-    this->primitive_->value.type = schema::PrimitiveType_ArgMin;
+    this->primitive_->value.type = schema::PrimitiveType_ArgMinFusion;
   }
-  if (this->primitive_->value.type != schema::PrimitiveType_ArgMin) {
+  if (this->primitive_->value.type != schema::PrimitiveType_ArgMinFusion) {
     MS_LOG(ERROR) << "Primitive type is error :" << this->primitive_->value.type;
     return RET_ERROR;
   }
@@ -77,7 +77,7 @@ int ArgMin::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers:
   }
   auto val_offset =
     schema::CreateArgMin(*fbb, attr->axis(), attr->outMaxValue(), attr->topK(), attr->keepDims(), attr->axisType());
-  auto prim_offset = schema::CreatePrimitive(*fbb, schema::PrimitiveType_ArgMin, val_offset.o);
+  auto prim_offset = schema::CreatePrimitive(*fbb, schema::PrimitiveType_ArgMinFusion, val_offset.o);
   fbb->Finish(prim_offset);
   return RET_OK;
 }
@@ -88,7 +88,7 @@ bool ArgMin::GetKeepDims() const { return this->primitive_->value_as_ArgMin()->k
 int ArgMin::GetAxisType() const { return this->primitive_->value_as_ArgMin()->axisType(); }
 
 PrimitiveC *ArgMinCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<ArgMin>(primitive); }
-Registry ArgMinRegistry(schema::PrimitiveType_ArgMin, ArgMinCreator);
+Registry ArgMinRegistry(schema::PrimitiveType_ArgMinFusion, ArgMinCreator);
 #endif
 
 int ArgMin::InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Tensor *> outputs_) {

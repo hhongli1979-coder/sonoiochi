@@ -154,8 +154,7 @@ int SubInt8CPUKernel::Run() {
 
 kernel::LiteKernel *CpuSubInt8KernelCreator(const std::vector<lite::Tensor *> &inputs,
                                             const std::vector<lite::Tensor *> &outputs, OpParameter *parameter,
-                                            const lite::InnerContext *ctx, const KernelKey &desc,
-                                            const mindspore::lite::PrimitiveC *primitive) {
+                                            const lite::InnerContext *ctx, const KernelKey &desc) {
   if (parameter == nullptr) {
     MS_LOG(ERROR) << "parameter is nullptr";
     return nullptr;
@@ -166,7 +165,7 @@ kernel::LiteKernel *CpuSubInt8KernelCreator(const std::vector<lite::Tensor *> &i
     return nullptr;
   }
   MS_ASSERT(desc.type == PrimitiveType_Sub);
-  auto *kernel = new (std::nothrow) SubInt8CPUKernel(parameter, inputs, outputs, ctx, primitive);
+  auto *kernel = new (std::nothrow) SubInt8CPUKernel(parameter, inputs, outputs, ctx);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "kernel is nullptr.";
     free(parameter);
