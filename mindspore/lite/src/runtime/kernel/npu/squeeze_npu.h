@@ -24,9 +24,8 @@ namespace mindspore::kernel {
 class SqueezeNPUKernel : public NPUKernel {
  public:
   SqueezeNPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
-                   const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx,
-                   const mindspore::lite::PrimitiveC *primitive)
-      : NPUKernel(parameter, inputs, outputs, ctx, primitive) {
+                   const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
+      : NPUKernel(parameter, inputs, outputs, ctx) {
     auto squeeze = reinterpret_cast<const mindspore::lite::Squeeze *>(primitive);
     axes_ = squeeze->GetAxis();
   }
