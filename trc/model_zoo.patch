@@ -86,3 +86,31 @@ index 3a3ef8f952..6e978f2f9d 100644
              self.cast = P.Cast()
              self.get_dtype = P.DType()
          if do_return_2d_tensor:
+diff --git a/model_zoo/official/cv/xception/src/Xception.py b/model_zoo/official/cv/xception/src/Xception.py
+index 6aaba68689..f9d26a0767 100644
+--- a/model_zoo/official/cv/xception/src/Xception.py
++++ b/model_zoo/official/cv/xception/src/Xception.py
+@@ -68,7 +68,7 @@ class Block(nn.Cell):
+         if strides != 1:
+             rep.append(nn.MaxPool2d(3, strides, pad_mode="same"))
+         self.rep = nn.SequentialCell(*rep)
+-        self.add = P.Add()
++        self.add = P.TensorAdd()
+ 
+     def construct(self, inp):
+         x = self.rep(inp)
+diff --git a/model_zoo/official/cv/vgg16/src/vgg.py b/model_zoo/official/cv/vgg16/src/vgg.py
+index a2e4f13f3a..53d1d7e63b 100644
+--- a/model_zoo/official/cv/vgg16/src/vgg.py
++++ b/model_zoo/official/cv/vgg16/src/vgg.py
+@@ -41,8 +41,8 @@ def _make_layer(base, args, batch_norm):
+                                kernel_size=3,
+                                padding=args.padding,
+                                pad_mode=args.pad_mode,
+-                               has_bias=args.has_bias,
+-                               weight_init=weight)
++                               has_bias=args.has_bias) #,
++                            #    weight_init=weight)
+             if batch_norm:
+                 layers += [conv2d, nn.BatchNorm2d(v), nn.ReLU()]
+             else:
