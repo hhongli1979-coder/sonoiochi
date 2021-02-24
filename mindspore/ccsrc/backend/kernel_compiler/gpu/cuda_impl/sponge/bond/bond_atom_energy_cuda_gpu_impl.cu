@@ -15,42 +15,51 @@
  */
 
 #include "backend/kernel_compiler/gpu/cuda_impl/sponge/bond/bond_atom_energy_cuda_gpu_impl.cuh"
-#include "backend/kernel_compiler/gpu/cuda_impl/util.cuh"
 #include "backend/kernel_compiler/gpu/cuda_impl/sponge/commonhw.cuh"
+#include "backend/kernel_compiler/gpu/cuda_impl/util.cuh"
 
-__global__ void BondAtomEnergyCudaKernel(const int bond_numbers, const UNSIGNED_INT_VECTOR *uint_crd, const VECTOR* scaler,
-	const int *atom_a, const int *atom_b, const float *bond_k, const float *bond_r0, float *atom_ene)
-{
-	int bond_i = blockDim.x*blockIdx.x + threadIdx.x;
-	if (bond_i < bond_numbers)
-	{
-		int atom_i = atom_a[bond_i];
-		int atom_j = atom_b[bond_i];
+__global__ void BondAtomEnergyCudaKernel(
+    const int bond_numbers, const UNSIGNED_INT_VECTOR *uint_crd,
+    const VECTOR *scaler, const int *atom_a, const int *atom_b,
+    const float *bond_k, const float *bond_r0, float *atom_ene) {
+  int bond_i = blockDim.x * blockIdx.x + threadIdx.x;
+  if (bond_i < bond_numbers) {
+    int atom_i = atom_a[bond_i];
+    int atom_j = atom_b[bond_i];
 
-		float k = bond_k[bond_i];
-		float r0 = bond_r0[bond_i];
+    float k = bond_k[bond_i];
+    float r0 = bond_r0[bond_i];
 
-		VECTOR dr = Get_Periodic_Displacement(uint_crd[atom_i], uint_crd[atom_j], scaler[0]);
+    VECTOR dr = Get_Periodic_Displacement(uint_crd[atom_i], uint_crd[atom_j],
+                                          scaler[0]);
 
-		float r1 = norm3df(dr.x, dr.y, dr.z);
-		float tempf = r1 - r0;
+    float r1 = norm3df(dr.x, dr.y, dr.z);
+    float tempf = r1 - r0;
 
-		atomicAdd(&atom_ene[atom_i], k * tempf * tempf);
-	}
+    atomicAdd(&atom_ene[atom_i], k * tempf * tempf);
+  }
 }
 
-void BondAtomEnergy(int bond_numbers, const int* uint_crd_f, const float* scaler_f,
-	const int *atom_a, const int *atom_b, const float *bond_k, const float *bond_r0, float* atom_ene, cudaStream_t stream){
-    size_t thread_per_block = 128;
-	size_t block_per_grid = ceilf((float) bond_numbers / 128);
-    // printf("In function ================ block %ld  thread %ld \n", block_per_grid, thread_per_block);
-	UNSIGNED_INT_VECTOR *uint_crd =  (UNSIGNED_INT_VECTOR*) uint_crd_f;
-	VECTOR *scaler = (VECTOR *) scaler_f;
-    // printf("In function ================ block %ld  thread %ld \n", block_per_grid, thread_per_block);
+void BondAtomEnergy(int bond_numbers, const int *uint_crd_f,
+                    const float *scaler_f, const int *atom_a, const int *atom_b,
+                    const float *bond_k, const float *bond_r0, float *atom_ene,
+                    cudaStream_t stream) {
+  size_t thread_per_block = 128;
+  size_t block_per_grid = ceilf((float)bond_numbers / 128);
+  // printf("In function ================ block %ld  thread %ld \n",
+  // block_per_grid, thread_per_block);
+  UNSIGNED_INT_VECTOR *uint_crd = (UNSIGNED_INT_VECTOR *)uint_crd_f;
+  VECTOR *scaler = (VECTOR *)scaler_f;
+  // printf("In function ================ block %ld  thread %ld \n",
+  // block_per_grid, thread_per_block);
 
-    BondAtomEnergyCudaKernel<<<block_per_grid, thread_per_block, 0, stream>>>(bond_numbers, uint_crd, scaler, atom_a, atom_b, bond_k, bond_r0, atom_ene);
-   return;
- }
+  BondAtomEnergyCudaKernel<<<block_per_grid, thread_per_block, 0, stream>>>(
+      bond_numbers, uint_crd, scaler, atom_a, atom_b, bond_k, bond_r0,
+      atom_ene);
+  return;
+}
 
-void BondAtomEnergy(int bond_numbers, const int* uint_crd_f, const float* scaler_f,
-			const int *atom_a, const int *atom_b, const float *bond_k, const float *bond_r0, float* atom_ene, cudaStream_t stream);
+void BondAtomEnergy(int bond_numbers, const int *uint_crd_f,
+                    const float *scaler_f, const int *atom_a, const int *atom_b,
+                    const float *bond_k, const float *bond_r0, float *atom_ene,
+                    cudaStream_t stream);
