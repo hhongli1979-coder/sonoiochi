@@ -144,6 +144,9 @@ class OptimizeIRPassLib {
 
   // Pynative Eliminate
   SubstitutionPtr pynative_eliminate_;
+
+  // Eliminate getattr bool scalar
+  SubstitutionPtr bool_scalar_eliminate;
 };
 
 // the collection of irpass for resolve action

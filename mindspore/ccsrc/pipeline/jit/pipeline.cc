@@ -49,6 +49,7 @@
 #include "utils/shape_utils.h"
 #include "utils/info.h"
 #include "load_mindir/load_model.h"
+#include "pipeline/jit/prim_bprop_optimizer.h"
 #if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
 #include "ps/constants.h"
 #include "ps/util.h"
@@ -1199,6 +1200,7 @@ void ClearResAtexit() {
   }
 #endif
   ad::g_k_prims.clear();
+  PrimBpropOptimizer::GetPrimBpropOptimizerInst().Clear();
 
   abstract::ClearPrimEvaluatorMap();
   compile::ClearConvertCache();
