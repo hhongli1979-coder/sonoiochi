@@ -23,9 +23,9 @@
 #include <time.h>
 #include <curand_kernel.h>
 
-#include "cuda_runtime.h"
+#include <cuda_runtime.h>
+#include <device_launch_parameters.h>
 #include "runtime/device/gpu/cuda_common.h"
-#include "device_launch_parameters.h"
 
 struct VECTOR {
   float x;
