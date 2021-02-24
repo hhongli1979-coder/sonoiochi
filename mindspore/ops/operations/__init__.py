@@ -97,7 +97,7 @@ from .sparse_ops import SparseToDense
 from ._embedding_cache_ops import (CacheSwapHashmap, SearchCacheIdx, CacheSwapTable, UpdateCache, MapCacheIdx, SubAndFilter,
                                    MapUniform, DynamicAssign, PadAndShift)
 from .sponge_ops import (BondForce, BondEnergy, BondAtomEnergy,
-                        BondForceWithAtomEnergy, BondForceWithAtomVirial)
+                         BondForceWithAtomEnergy, BondForceWithAtomVirial)
 
 __all__ = [
     'Unique',

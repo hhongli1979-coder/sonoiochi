@@ -15,53 +15,60 @@
  */
 
 #include "backend/kernel_compiler/gpu/cuda_impl/sponge/bond/bond_force_cuda_gpu_impl.cuh"
-#include "backend/kernel_compiler/gpu/cuda_impl/util.cuh"
 #include "backend/kernel_compiler/gpu/cuda_impl/sponge/commonhw.cuh"
+#include "backend/kernel_compiler/gpu/cuda_impl/util.cuh"
 
-__global__ void BondForceCudaKernel(int bond_numbers, const UNSIGNED_INT_VECTOR *uint_crd, const VECTOR* scaler,
-	const int *atom_a, const int *atom_b, const float *bond_k, const float *bond_r0, VECTOR *frc)
-{
-	int bond_i = blockDim.x*blockIdx.x + threadIdx.x;
-	if (bond_i < bond_numbers)
-	{
-		int atom_i = atom_a[bond_i];
-		int atom_j = atom_b[bond_i];
+__global__ void BondForceCudaKernel(int bond_numbers,
+                                    const UNSIGNED_INT_VECTOR *uint_crd,
+                                    const VECTOR *scaler, const int *atom_a,
+                                    const int *atom_b, const float *bond_k,
+                                    const float *bond_r0, VECTOR *frc) {
+  int bond_i = blockDim.x * blockIdx.x + threadIdx.x;
+  if (bond_i < bond_numbers) {
+    int atom_i = atom_a[bond_i];
+    int atom_j = atom_b[bond_i];
 
-		float k = bond_k[bond_i];
-		float r0 = bond_r0[bond_i];
-        // printf(" %d %d %f %f \n", atom_i, atom_j, k, r0);
-		VECTOR dr = Get_Periodic_Displacement(uint_crd[atom_i], uint_crd[atom_j], scaler[0]);
-        // printf("scaler %f %f %f === dr  %f %f %f \n", scaler[0].x, scaler[0].y, scaler[0].z, dr.x, dr.y, dr.z);
-		float r_1 = rnorm3df(dr.x, dr.y, dr.z);
-        // printf("====== r1 norm %f \n", r_1);
-		float tempf = 1.0 - r0 * r_1;
+    float k = bond_k[bond_i];
+    float r0 = bond_r0[bond_i];
+    // printf(" %d %d %f %f \n", atom_i, atom_j, k, r0);
+    VECTOR dr = Get_Periodic_Displacement(uint_crd[atom_i], uint_crd[atom_j],
+                                          scaler[0]);
+    // printf("scaler %f %f %f === dr  %f %f %f \n", scaler[0].x, scaler[0].y,
+    // scaler[0].z, dr.x, dr.y, dr.z);
+    float r_1 = rnorm3df(dr.x, dr.y, dr.z);
+    // printf("====== r1 norm %f \n", r_1);
+    float tempf = 1.0 - r0 * r_1;
 
-		VECTOR f = 2 * tempf * k * dr;
-		// printf("tempf %f f.x %f f.y %f f.z %f \n", tempf, f.x, f.y, f.z);
-		atomicAdd(&frc[atom_i].x, -f.x);
-		atomicAdd(&frc[atom_i].y, -f.y);
-		atomicAdd(&frc[atom_i].z, -f.z);
+    VECTOR f = 2 * tempf * k * dr;
+    // printf("tempf %f f.x %f f.y %f f.z %f \n", tempf, f.x, f.y, f.z);
+    atomicAdd(&frc[atom_i].x, -f.x);
+    atomicAdd(&frc[atom_i].y, -f.y);
+    atomicAdd(&frc[atom_i].z, -f.z);
 
-		atomicAdd(&frc[atom_j].x, f.x);
-		atomicAdd(&frc[atom_j].y, f.y);
-		atomicAdd(&frc[atom_j].z, f.z);
-	}
+    atomicAdd(&frc[atom_j].x, f.x);
+    atomicAdd(&frc[atom_j].y, f.y);
+    atomicAdd(&frc[atom_j].z, f.z);
+  }
 }
 
-void BondForce(int bond_numbers, const int* uint_crd_f, const float* scaler_f,
-	const int *atom_a, const int *atom_b, const float *bond_k, const float *bond_r0, float* frc_f, cudaStream_t stream){
-    size_t thread_per_block = 128;
-	size_t block_per_grid = ceilf((float) bond_numbers / 128);
-    // printf("In function ================ block %ld  thread %ld \n", block_per_grid, thread_per_block);
-	UNSIGNED_INT_VECTOR *uint_crd =  (UNSIGNED_INT_VECTOR*) uint_crd_f;
-	VECTOR *frc = (VECTOR *) frc_f;
-	VECTOR *scaler = (VECTOR *) scaler_f;
-    // printf("In function ================ block %ld  thread %ld \n", block_per_grid, thread_per_block);
+void BondForce(int bond_numbers, const int *uint_crd_f, const float *scaler_f,
+               const int *atom_a, const int *atom_b, const float *bond_k,
+               const float *bond_r0, float *frc_f, cudaStream_t stream) {
+  size_t thread_per_block = 128;
+  size_t block_per_grid = ceilf((float)bond_numbers / 128);
+  // printf("In function ================ block %ld  thread %ld \n",
+  // block_per_grid, thread_per_block);
+  UNSIGNED_INT_VECTOR *uint_crd = (UNSIGNED_INT_VECTOR *)uint_crd_f;
+  VECTOR *frc = (VECTOR *)frc_f;
+  VECTOR *scaler = (VECTOR *)scaler_f;
+  // printf("In function ================ block %ld  thread %ld \n",
+  // block_per_grid, thread_per_block);
 
-    BondForceCudaKernel<<<block_per_grid, thread_per_block, 0, stream>>>(bond_numbers, uint_crd, scaler, atom_a, atom_b, bond_k, bond_r0, frc);
-   return;
- }
+  BondForceCudaKernel<<<block_per_grid, thread_per_block, 0, stream>>>(
+      bond_numbers, uint_crd, scaler, atom_a, atom_b, bond_k, bond_r0, frc);
+  return;
+}
 
-void BondForce(int bond_numbers, const int* uint_crd_f, const float* scaler_f,
-		const int *atom_a, const int *atom_b, const float *bond_k, const float *bond_r0, float* frc_f, cudaStream_t stream);
-
+void BondForce(int bond_numbers, const int *uint_crd_f, const float *scaler_f,
+               const int *atom_a, const int *atom_b, const float *bond_k,
+               const float *bond_r0, float *frc_f, cudaStream_t stream);

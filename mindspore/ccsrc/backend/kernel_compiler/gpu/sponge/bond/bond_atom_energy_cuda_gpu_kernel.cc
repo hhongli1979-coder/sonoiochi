@@ -16,17 +16,18 @@
 
 #include "backend/kernel_compiler/gpu/sponge/bond/bond_atom_energy_cuda_gpu_kernel.h"
 
-namespace mindspore{
-    namespace kernel{
-MS_REG_GPU_KERNEL_TWO(BondAtomEnergy, KernelAttr()
-                                    .AddInputAttr(kNumberTypeUInt32)
-                                    .AddInputAttr(kNumberTypeFloat32)
-                                    .AddInputAttr(kNumberTypeInt32)
-                                    .AddInputAttr(kNumberTypeInt32)
-                                    .AddInputAttr(kNumberTypeFloat32)
-                                    .AddInputAttr(kNumberTypeFloat32)
-                                    .AddOutputAttr(kNumberTypeFloat32),
-                      BondAtomEnergyCudaGpuKernel, float, int)                      
+namespace mindspore {
+namespace kernel {
+MS_REG_GPU_KERNEL_TWO(BondAtomEnergy,
+                      KernelAttr()
+                          .AddInputAttr(kNumberTypeUInt32)
+                          .AddInputAttr(kNumberTypeFloat32)
+                          .AddInputAttr(kNumberTypeInt32)
+                          .AddInputAttr(kNumberTypeInt32)
+                          .AddInputAttr(kNumberTypeFloat32)
+                          .AddInputAttr(kNumberTypeFloat32)
+                          .AddOutputAttr(kNumberTypeFloat32),
+                      BondAtomEnergyCudaGpuKernel, float, int)
 
-    }
 }
+} // namespace mindspore

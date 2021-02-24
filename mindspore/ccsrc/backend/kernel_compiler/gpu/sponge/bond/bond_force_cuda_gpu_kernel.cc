@@ -16,17 +16,18 @@
 
 #include "backend/kernel_compiler/gpu/sponge/bond/bond_force_cuda_gpu_kernel.h"
 
-namespace mindspore{
-    namespace kernel{
-MS_REG_GPU_KERNEL_TWO(BondForce, KernelAttr()
-                                    .AddInputAttr(kNumberTypeUInt32)
-                                    .AddInputAttr(kNumberTypeFloat32)
-                                    .AddInputAttr(kNumberTypeInt32)
-                                    .AddInputAttr(kNumberTypeInt32)
-                                    .AddInputAttr(kNumberTypeFloat32)
-                                    .AddInputAttr(kNumberTypeFloat32)
-                                    .AddOutputAttr(kNumberTypeFloat32),
-                      BondForceCudaGpuKernel, float, int)                      
+namespace mindspore {
+namespace kernel {
+MS_REG_GPU_KERNEL_TWO(BondForce,
+                      KernelAttr()
+                          .AddInputAttr(kNumberTypeUInt32)
+                          .AddInputAttr(kNumberTypeFloat32)
+                          .AddInputAttr(kNumberTypeInt32)
+                          .AddInputAttr(kNumberTypeInt32)
+                          .AddInputAttr(kNumberTypeFloat32)
+                          .AddInputAttr(kNumberTypeFloat32)
+                          .AddOutputAttr(kNumberTypeFloat32),
+                      BondForceCudaGpuKernel, float, int)
 
-    }
 }
+} // namespace mindspore
