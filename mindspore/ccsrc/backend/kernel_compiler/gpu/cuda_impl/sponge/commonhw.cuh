@@ -17,11 +17,12 @@
 #ifndef MINDSPORE_CCSRC_KERNEL_GPU_CUDA_IMP_SPONGE_COMMONHW_H_
 #define MINDSPORE_CCSRC_KERNEL_GPU_CUDA_IMP_SPONGE_COMMONHW_H_
 
-#include <curand_kernel.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
 #include <time.h>
+#include <curand_kernel.h>
+
 #include "cuda_runtime.h"
 #include "runtime/device/gpu/cuda_common.h"
 #include "device_launch_parameters.h"
