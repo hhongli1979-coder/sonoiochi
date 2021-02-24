@@ -37,6 +37,17 @@ NormalizeOp::NormalizeOp(float mean_r, float mean_g, float mean_b, float std_r, 
   }
 }
 
+NormalizeOp::NormalizeOp(const std::vector<float> &mean, const std::vector<float> &std) {
+  Status s = Tensor::CreateFromVector<float>(mean, &mean_);
+  if (s.IsError()) {
+    MS_LOG(ERROR) << "Could not create mean tensor.";
+  }
+  s = Tensor::CreateFromVector<float>(std, &std_);
+  if (s.IsError()) {
+    MS_LOG(ERROR) << "Could not create std tensor.";
+  }
+}
+
 Status NormalizeOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) {
   IO_CHECK(input, output);
   // Doing the normalization

@@ -627,44 +627,43 @@ Status Rotate(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *out
 Status Normalize(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output,
                  const std::shared_ptr<Tensor> &mean, const std::shared_ptr<Tensor> &std) {
   std::shared_ptr<CVTensor> input_cv = CVTensor::AsCVTensor(input);
-  if (!input_cv->mat().data) {
-    RETURN_STATUS_UNEXPECTED("Normalize: load image failed.");
-  }
-  if (input_cv->Rank() != 3) {
-    RETURN_STATUS_UNEXPECTED("Normalize: image shape is not <H,W,C>.");
+  if (!(input_cv->mat().data && input_cv->Rank() == 3)) {
+    RETURN_STATUS_UNEXPECTED("Could not convert to CV Tensor");
   }
   cv::Mat in_image = input_cv->mat();
+  int num_of_channels = in_image.channels();
   std::shared_ptr<CVTensor> output_cv;
   RETURN_IF_NOT_OK(CVTensor::CreateEmpty(input_cv->shape(), DataType(DataType::DE_FLOAT32), &output_cv));
   mean->Squeeze();
-  if (mean->type() != DataType::DE_FLOAT32 || mean->Rank() != 1 || mean->shape()[0] != 3) {
-    std::string err_msg = "Normalize: mean should be of size 3 and type float.";
-    return Status(StatusCode::kMDShapeMisMatch, err_msg);
+  if (mean->type() != DataType::DE_FLOAT32 || mean->Rank() != 1 || mean->shape()[0] != num_of_channels) {
+    std::stringstream err_msg;
+    err_msg << "Mean tensor should be of size ";
+    err_msg << num_of_channels;
+    err_msg << " and type float.";
+    return Status(StatusCode::kMDShapeMisMatch, err_msg.str());
   }
   std->Squeeze();
-  if (std->type() != DataType::DE_FLOAT32 || std->Rank() != 1 || std->shape()[0] != 3) {
-    std::string err_msg = "Normalize: std tensor should be of size 3 and type float.";
-    return Status(StatusCode::kMDShapeMisMatch, err_msg);
+  if (std->type() != DataType::DE_FLOAT32 || std->Rank() != 1 || std->shape()[0] != num_of_channels) {
+    std::stringstream err_msg;
+    err_msg << "Std tensor should be of size ";
+    err_msg << num_of_channels;
+    err_msg << " and type float.";
+    return Status(StatusCode::kMDShapeMisMatch, err_msg.str());
   }
   try {
-    // NOTE: We are assuming the input image is in RGB and the mean
-    // and std are in RGB
-    std::vector<cv::Mat> rgb;
-    cv::split(in_image, rgb);
-    if (rgb.size() != 3) {
-      RETURN_STATUS_UNEXPECTED("Normalize: input image is not in RGB.");
-    }
-    for (uint8_t i = 0; i < 3; i++) {
+    std::vector<cv::Mat> planes;
+    cv::split(in_image, planes);
+    for (uint8_t i = 0; i < planes.size(); i++) {
       float mean_c, std_c;
       RETURN_IF_NOT_OK(mean->GetItemAt<float>(&mean_c, {i}));
       RETURN_IF_NOT_OK(std->GetItemAt<float>(&std_c, {i}));
-      rgb[i].convertTo(rgb[i], CV_32F, 1.0 / std_c, (-mean_c / std_c));
+      planes[i].convertTo(planes[i], CV_32F, 1.0 / std_c, (-mean_c / std_c));
     }
-    cv::merge(rgb, output_cv->mat());
+    cv::merge(planes, output_cv->mat());
     *output = std::static_pointer_cast<Tensor>(output_cv);
     return Status::OK();
   } catch (const cv::Exception &e) {
-    RETURN_STATUS_UNEXPECTED("Normalize: " + std::string(e.what()));
+    RETURN_STATUS_UNEXPECTED("Unexpected error in Normalize: " + std::string(e.what()));
   }
 }
 
