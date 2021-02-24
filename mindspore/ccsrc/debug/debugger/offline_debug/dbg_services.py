@@ -207,11 +207,11 @@ class DbgServices():
             slot = watchpoint.get_slot()
             condition = watchpoint.get_condition()
             watchpoint_id = watchpoint.get_watchpoint_id()
-            parametes = watchpoint.get_parameters()
+            parameters = watchpoint.get_parameters()
             error_code = watchpoint.get_error_code()
             device_id = watchpoint.get_device_id()
             param_list = []
-            for param in parametes:
+            for param in parameters:
                 p_name = param.get_name()
                 disabled = param.get_disabled()
                 value = param.get_value()
@@ -226,7 +226,7 @@ class DbgServices():
     @check_read_tensors
     def read_tensors(self, info):
         """
-        Returning tensor data object decribing the tensor requested tensor.
+        Returning tensor data object describing the tensor requested tensor.
 
         Args:
             info (list): List of TensorInfo objects.
@@ -270,7 +270,7 @@ class TensorInfo():
         slot (int): The particular output for the requested node.
         iteration (int): The desired itraretion to gather tensor information.
         device_id (int): The desired device id to gather tensor information.
-        is_parameter (bool): Wether node is a parameter (input, constant, bias, parameter).
+        is_parameter (bool): Whether node is a parameter (input, constant, bias, parameter).
 
     Examples:
         >>> from mindspore.ccsrc.debug.debugger.offline_debug import dbg_services

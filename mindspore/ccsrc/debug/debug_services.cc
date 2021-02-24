@@ -106,8 +106,8 @@ void DebugServices::CheckWatchpoints(std::vector<std::string> *name, std::vector
     std::string qualified_tensor_name;
     for (auto w_table_item : watchpoint_table) {
       auto wp = std::get<1>(w_table_item);
-      // check ONLY init conditions on intial suspended state.
-      // skip other conditions on intial suspended state
+      // check ONLY init conditions on initial suspended state.
+      // skip other conditions on initial suspended state
       if (init_dbg_suspend && (wp.condition.type != INIT)) continue;
       // skip init condition if not init suspend
       if ((wp.condition.type == INIT) && !init_dbg_suspend) continue;

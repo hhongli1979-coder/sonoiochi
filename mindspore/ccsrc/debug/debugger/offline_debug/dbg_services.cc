@@ -129,7 +129,7 @@
   std::string GetTensorFullName(tensor_info_t info) {
     std::string node_name = info.node_name;
     if (info.is_parameter) {
-      // scopes in node name are seperated by '/'
+      // scopes in node name are separated by '/'
       // use the name without scope if truncate is true
       std::size_t found = node_name.find_last_of("/");
       node_name = node_name.substr(found + 1);
