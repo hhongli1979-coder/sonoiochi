@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,26 +15,24 @@
  */
 #include "tools/optimizer/fusion/layer_norm_fusion.h"
 #include <memory>
-#include "src/ops/primitive_c.h"
+#include "ops/fusion/add_fusion.h"
+#include "ops/fusion/layer_norm_fusion.h"
+#include "ops/fusion/mul_fusion.h"
+#include "ops/fusion/reduce_fusion.h"
+#include "ops/fusion/sub_fusion.h"
+#include "ops/rsqrt.h"
 #include "src/param_value_lite.h"
-#include "schema/inner/model_generated.h"
 #include "utils/utils.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "securec/include/securec.h"
-#include "src/ops/add.h"
-#include "src/ops/mul.h"
-#include "src/ops/rsqrt.h"
-#include "src/ops/reduce.h"
-#include "src/ops/sub.h"
 
 namespace mindspore {
 namespace opt {
 namespace {
 
 bool IsAddNode(const BaseRef &n) {
-  if (utils::isa<CNodePtr>(n) || utils::isa<ValueNodePtr>(n)) {
-    auto type = opt::GetCNodeType(n);
-    return type == schema::PrimitiveType_Add;
+  if (utils::isa<AnfNodePtr>(n)) {
+    return CheckPrimitiveType(utils::cast<AnfNodePtr>(n), prim::kPrimAddFusion);
   }
   return false;
 }
@@ -48,25 +46,22 @@ bool IsSquaredDifferenceNode(const BaseRef &n) {
 }
 
 bool IsRsqrtNode(const BaseRef &n) {
-  if (utils::isa<CNodePtr>(n) || utils::isa<ValueNodePtr>(n)) {
-    auto type = opt::GetCNodeType(n);
-    return type == schema::PrimitiveType_Rsqrt;
+  if (utils::isa<AnfNodePtr>(n)) {
+    return CheckPrimitiveType(utils::cast<AnfNodePtr>(n), prim::kPrimRsqrt);
   }
   return false;
 }
 
 bool IsMulNode(const BaseRef &n) {
-  if (utils::isa<CNodePtr>(n) || utils::isa<ValueNodePtr>(n)) {
-    auto type = opt::GetCNodeType(n);
-    return type == schema::PrimitiveType_Mul;
+  if (utils::isa<AnfNodePtr>(n)) {
+    return CheckPrimitiveType(utils::cast<AnfNodePtr>(n), prim::kPrimMulFusion);
   }
   return false;
 }
 
 bool IsSubNode(const BaseRef &n) {
-  if (utils::isa<CNodePtr>(n) || utils::isa<ValueNodePtr>(n)) {
-    auto type = opt::GetCNodeType(n);
-    return type == schema::PrimitiveType_Sub;
+  if (utils::isa<AnfNodePtr>(n)) {
+    return CheckPrimitiveType(utils::cast<AnfNodePtr>(n), prim::kPrimSubFusion);
   }
   return false;
 }

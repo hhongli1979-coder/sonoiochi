@@ -61,14 +61,14 @@ std::pair<bool, FusionEltwiseParameter *> CheckSupportOrCreateParam(
       param = reinterpret_cast<FusionEltwiseParameter *>(eltwise->GetParameter());
       eltwise->ClearParameter();
     }
-  } else if (IsArithmetic(node_type) || node_type == schema::PrimitiveType_Scale) {
+  } else if (IsArithmetic(node_type) || node_type == schema::PrimitiveType_ScaleFusion) {
     auto *arith_param = reinterpret_cast<ArithmeticParameter *>(op_parameter);
     auto *scale_param = reinterpret_cast<ScaleParameter *>(op_parameter);
     auto act_type = static_cast<ActivationType>(
-      node_type == schema::PrimitiveType_Scale ? scale_param->activation_type_ : arith_param->activation_type_);
+      node_type == schema::PrimitiveType_ScaleFusion ? scale_param->activation_type_ : arith_param->activation_type_);
     EltwiseOperator act_operator = Activation2Operator(act_type);
     support = SupportedOperators.count(operator_) && SupportedOperators.count(act_operator);
-    if (node_type == schema::PrimitiveType_Scale) {
+    if (node_type == schema::PrimitiveType_ScaleFusion) {
       support = support && node->in_tensors().size() == 3 && scale_param->axis_ == -1;
     } else {
       support = support && (node->in_tensors().size() == 2);

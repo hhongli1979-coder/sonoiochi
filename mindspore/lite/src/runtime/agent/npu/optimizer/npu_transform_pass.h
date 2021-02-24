@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -34,13 +34,6 @@ class NPUTransformPass : public NPUBasePass {
     name_ = "NPUTransformPass";
   }
 
-  ~NPUTransformPass() override {
-    for (auto primitive : insert_primitive_) {
-      delete primitive;
-    }
-    insert_primitive_.clear();
-  }
-
  private:
   int InsertPreNodes(kernel::LiteKernel *kernel, std::vector<kernel::LiteKernel *> *trans_kernels);
 
@@ -51,7 +44,6 @@ class NPUTransformPass : public NPUBasePass {
   const InnerContext *context_;
   std::vector<kernel::LiteKernel *> *all_kernels_;
   std::vector<Tensor *> *all_tensors_;
-  std::vector<const PrimitiveC *> insert_primitive_;
 };
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_AGENT_NPU_OPTIMIZER_NPU_TRANSFORM_PASS_H_
