@@ -15,7 +15,6 @@
  */
 #include "src/ops/populate/arithmetic_populate.h"
 #include "src/ops/populate/populate_register.h"
-#include "nnacl/arithmetic_self_parameter.h"
 
 namespace mindspore {
 namespace lite {
@@ -56,6 +55,7 @@ Registry g_maximumParameterRegistry(schema::PrimitiveType_Maximum, PopulateArith
 Registry g_minimumParameterRegistry(schema::PrimitiveType_Minimum, PopulateArithmetic, SCHEMA_CUR);
 Registry g_floorDivParameterRegistry(schema::PrimitiveType_FloorDiv, PopulateArithmetic, SCHEMA_CUR);
 Registry g_floorModParameterRegistry(schema::PrimitiveType_FloorMod, PopulateArithmetic, SCHEMA_CUR);
+Registry g_modParameterRegistry(schema::PrimitiveType_Mod, PopulateArithmetic, SCHEMA_CUR);
 Registry g_squaredDifferenceParameterRegistry(schema::PrimitiveType_SquaredDifference, PopulateArithmetic, SCHEMA_CUR);
 }  // namespace lite
 }  // namespace mindspore

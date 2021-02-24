@@ -14,23 +14,19 @@
  * limitations under the License.
  */
 #include "src/ops/populate/populate_register.h"
-#include "nnacl/clip.h"
 
 namespace mindspore {
 namespace lite {
 namespace {
 OpParameter *PopulateClipParameter(const void *prim) {
-  ClipParameter *act_param = reinterpret_cast<ClipParameter *>(malloc(sizeof(ClipParameter)));
+  OpParameter *act_param = reinterpret_cast<OpParameter *>(malloc(sizeof(OpParameter)));
   if (act_param == nullptr) {
     MS_LOG(ERROR) << "malloc ClipParameter failed.";
     return nullptr;
   }
-  memset(act_param, 0, sizeof(ClipParameter));
+  memset(act_param, 0, sizeof(OpParameter));
   auto primitive = static_cast<const schema::Primitive *>(prim);
-  act_param->op_parameter_.type_ = primitive->value_type();
-  auto activation = primitive->value_as_Clip();
-  act_param->min_val_ = activation->min();
-  act_param->max_val_ = activation->max();
+  act_param->type_ = primitive->value_type();
   return reinterpret_cast<OpParameter *>(act_param);
 }
 }  // namespace

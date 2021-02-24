@@ -14,20 +14,19 @@
  * limitations under the License.
  */
 #include "src/ops/populate/populate_register.h"
-#include "nnacl/fp32/fill_fp32.h"
 
 namespace mindspore {
 namespace lite {
 namespace {
 OpParameter *PopulateFillParameter(const void *prim) {
-  FillParameter *fill_param = reinterpret_cast<FillParameter *>(malloc(sizeof(FillParameter)));
+  OpParameter *fill_param = reinterpret_cast<OpParameter *>(malloc(sizeof(OpParameter)));
   if (fill_param == nullptr) {
     MS_LOG(ERROR) << "malloc FillParameter failed.";
     return nullptr;
   }
   memset(fill_param, 0, sizeof(FillParameter));
   auto primitive = static_cast<const schema::Primitive *>(prim);
-  fill_param->op_parameter_.type_ = primitive->value_type();
+  fill_param->type_ = primitive->value_type();
   return reinterpret_cast<OpParameter *>(fill_param);
 }
 }  // namespace

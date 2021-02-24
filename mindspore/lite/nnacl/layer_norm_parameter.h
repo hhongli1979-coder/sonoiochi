@@ -37,7 +37,6 @@ typedef struct LayerNormParameter {
   // other parameter
   int thread_count_;
   int thread_outsize_;
-  int begin_norm_axis_;
 } LayerNormParameter;
 
 typedef struct LayerNormQuantArg {

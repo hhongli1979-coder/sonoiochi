@@ -35,6 +35,7 @@ union PrimitiveType {
     AssignAdd,
     AudioSpectrogram,
     AvgPoolFusion,
+    AvgPoolGrad,
     BatchNorm,
     BatchNormGrad,
     BatchToSpace,
@@ -101,7 +102,7 @@ union PrimitiveType {
     LogicalNot,
     LogicalOr,
     LpNormalization,
-    Lrn,
+    LRN,
     LshProjection,
     LSTM,
     L2NormalizeFusion,
@@ -109,6 +110,7 @@ union PrimitiveType {
     Maximum,
     MaximumGrad,
     MaxPoolFusion,
+    MaxPoolGrad,
     Merge,
     Mfcc,
     Minimum,
@@ -124,7 +126,6 @@ union PrimitiveType {
     OnesLike,
     PadFusion,
     PartialFusion,
-    PoolingGrad,
     PowerGrad,
     PowFusion,
     PriorBox,
@@ -294,6 +295,13 @@ table AvgPoolFusion {
     format: Format;
     global: bool;
     activation_type: ActivationType = 0;
+}
+
+table AvgPoolGrad {
+    kernel_size: [long];
+    strides: [long];
+    pad_mode: PadMode;
+    format: Format;
 }
 
 table BatchNorm {
@@ -613,7 +621,7 @@ table LpNormalization {
     p: long;
 }
 
-table Lrn {
+table LRN {
     depth_radius: long;
     bias: float;
     alpha: float;
@@ -663,6 +671,13 @@ table MaxPoolFusion {
     format: Format;
     global: bool;
     activation_type: ActivationType = 0;
+}
+
+table MaxPoolGrad {
+    kernel_size: [long];
+    strides: [long];
+    pad_mode: PadMode;
+    format: Format;
 }
 
 table Merge {
@@ -723,17 +738,6 @@ table PartialFusion {
     sub_graph_index: long;
 }
 
-table PoolingGrad {
-    format: Format = 0;
-    pool_mode: PoolMode;
-    global: bool;
-    window: [long];
-    stride: [long];
-    pad_mode: PadMode;
-    pad_list: [long];
-    round_mode: RoundMode;
-}
-
 table PowerGrad {
     power: float;
     scale: float;
@@ -741,8 +745,8 @@ table PowerGrad {
 }
 
 table PowFusion {
-    scale: float;
-    shift: float;
+    scale: float = 1;
+    shift: float = 0;
 }
 
 table PriorBox {

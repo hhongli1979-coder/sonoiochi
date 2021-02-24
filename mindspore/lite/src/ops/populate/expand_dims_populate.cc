@@ -14,20 +14,19 @@
  * limitations under the License.
  */
 #include "src/ops/populate/populate_register.h"
-#include "nnacl/fp32/expandDims_fp32.h"
 
 namespace mindspore {
 namespace lite {
 namespace {
 OpParameter *PopulateExpandDimsParameter(const void *prim) {
-  ExpandDimsParameter *expand_param = reinterpret_cast<ExpandDimsParameter *>(malloc(sizeof(ExpandDimsParameter)));
+  OpParameter *expand_param = reinterpret_cast<OpParameter *>(malloc(sizeof(OpParameter)));
   if (expand_param == nullptr) {
     MS_LOG(ERROR) << "malloc ExpandDimsParameter failed.";
     return nullptr;
   }
-  memset(expand_param, 0, sizeof(ExpandDimsParameter));
+  memset(expand_param, 0, sizeof(OpParameter));
   auto primitive = static_cast<const schema::Primitive *>(prim);
-  expand_param->op_parameter_.type_ = primitive->value_type();
+  expand_param->type_ = primitive->value_type();
   return reinterpret_cast<OpParameter *>(expand_param);
 }
 }  // namespace
