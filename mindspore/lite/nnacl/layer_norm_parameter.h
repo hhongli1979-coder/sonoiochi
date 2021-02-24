@@ -24,6 +24,7 @@ typedef struct LayerNormParameter {
   // Primitive parameter
   OpParameter op_parameter_;
   float epsilon_;
+  bool elementwise_affine_;
   int begin_norm_axis_;
   int begin_params_axis_;
   // shape correlative
@@ -36,6 +37,7 @@ typedef struct LayerNormParameter {
   // other parameter
   int thread_count_;
   int thread_outsize_;
+  int begin_norm_axis_;
 } LayerNormParameter;
 
 typedef struct LayerNormQuantArg {

@@ -23,7 +23,6 @@ typedef struct GatherParameter {
   // Primitive parameter
   OpParameter op_parameter_;
   int axis_;
-  int batchDims_;
   int quant_type_;
 } GatherParameter;
 
