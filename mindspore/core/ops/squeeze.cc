@@ -27,11 +27,8 @@ std::vector<int64_t> Squeeze::get_axis() const {
 
 namespace {
 abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(primitive);
-  auto squeeze_prim = primitive->cast<PrimSqueezePtr>();
-  MS_EXCEPTION_IF_NULL(squeeze_prim);
-  auto op_name = squeeze_prim->name();
-  auto axis = squeeze_prim->get_axis();
+  auto op_name = primitive->name();
+  auto axis = GetValue<std::vector<int64_t>>(primitive->GetAttr(kAxis));
   std::vector<int64_t> infer_shape;
 
   auto in_shape = CheckAndConvertUtils::ConvertShapePtrToShape("input_shape", input_args[0]->GetShapeTrack(), op_name);
@@ -70,6 +67,7 @@ AbstractBasePtr SqueezeInfer(const abstract::AnalysisEnginePtr &, const Primitiv
   return std::make_shared<abstract::AbstractTensor>(InferType(primitive, input_args),
                                                     InferShape(primitive, input_args)->shape());
 }
+REGISTER_PRIMITIVE_EVAL_IMPL(Squeeze, prim::kPrimSqueeze, SqueezeInfer);
 REGISTER_PRIMITIVE_C(kNameSqueeze, Squeeze);
 }  // namespace ops
 }  // namespace mindspore

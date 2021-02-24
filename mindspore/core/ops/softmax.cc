@@ -45,11 +45,8 @@ void Softmax::Init(const int64_t axis) {
 }
 
 abstract::ShapePtr SoftMaxInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(primitive);
-  auto Softmax_prim = primitive->cast<PrimSoftmaxPtr>();
-  MS_EXCEPTION_IF_NULL(Softmax_prim);
-  auto op_name = Softmax_prim->name();
-  auto axis = Softmax_prim->get_axis();
+  auto op_name = primitive->name();
+  auto axis = GetValue<std::vector<int64_t>>(primitive->GetAttr(kAxis));
   auto in_shape = CheckAndConvertUtils::ConvertShapePtrToShape("input_shape", input_args[0]->GetShapeTrack(), op_name);
   auto rank = SizeToLong(in_shape.size());
   for (auto &item : axis) {
@@ -74,6 +71,7 @@ AbstractBasePtr SoftmaxInfer(const abstract::AnalysisEnginePtr &, const Primitiv
   return std::make_shared<abstract::AbstractTensor>(SoftMaxInferType(primitive, input_args),
                                                     SoftMaxInferShape(primitive, input_args)->shape());
 }
+REGISTER_PRIMITIVE_EVAL_IMPL(Softmax, prim::kPrimSoftmax, SoftmaxInfer);
 REGISTER_PRIMITIVE_C(kNameSoftmax, Softmax);
 }  // namespace ops
 }  // namespace mindspore
