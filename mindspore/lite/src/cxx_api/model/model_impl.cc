@@ -135,11 +135,7 @@ Status ModelImpl::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTen
         MS_LOG(ERROR) << "Tensor " << user_input.Name() << " has wrong data size.";
         return kLiteInputTensorError;
       }
-      if (user_input.impl_->need_copy()) {
-        ::memcpy(input->MutableData(), user_input.MutableData(), input->Size());
-      } else {
-        input->set_data(user_input.MutableData());
-      }
+      input->set_data(user_input.MutableData());
     }
   }
   auto ret = session_->RunGraph();
