@@ -42,7 +42,7 @@ union PrimitiveType {
     BiasAdd,
     BinaryCrossEntropy,
     BinaryCrossEntropyGrad,
-    BiasGrad,
+    BiasAddGrad,
     BroadcastTo,
     Cast,
     Ceil,
@@ -186,6 +186,7 @@ union PrimitiveType {
     While,
     Where,
     ZerosLike,
+    Select,
     If,
     Gru,
     NonZero,
@@ -212,7 +213,7 @@ table Activation {
 }
 
 table ActivationGrad {
-    type: ActivationType;
+    activation_type: ActivationType;
     alpha: float;
 }
 
@@ -327,7 +328,7 @@ table BinaryCrossEntropyGrad {
     reduction: Reduction = 1;
 }
 
-table BiasGrad {
+table BiasAddGrad {
 }
 
 table BroadcastTo {
@@ -1006,7 +1007,14 @@ table Where {
 table ZerosLike {
 }
 
+table Select {
+}
+
 table If {
+}
+
+table Gru {
+    bidirection: bool = false;
 }
 
 table NonZero {

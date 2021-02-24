@@ -44,8 +44,8 @@ OpParameter *PopulateBatchToSpaceParameter(const void *prim) {
     auto crops_vec = std::vector<int64_t>(crops_data->begin(), crops_data->end());
     crops.insert(crops.end(), crops_vec.begin(), crops_vec.end());
   }
-  if (crops.size() != BATCH_TO_SPACE_CROPS_SIZE) {
-    MS_LOG(ERROR) << "batch_to_space crops size should be " << BATCH_TO_SPACE_CROPS_SIZE;
+  if (crops.size() != COMM_SHAPE_SIZE) {
+    MS_LOG(ERROR) << "batch_to_space crops size should be " << COMM_SHAPE_SIZE;
     free(batch_space_param);
     return nullptr;
   }
@@ -54,7 +54,7 @@ OpParameter *PopulateBatchToSpaceParameter(const void *prim) {
     batch_space_param->block_shape_[i] = static_cast<int>(block_shape[i]);
   }
 
-  for (int i = 0; i < BATCH_TO_SPACE_CROPS_SIZE; ++i) {
+  for (int i = 0; i < COMM_SHAPE_SIZE; ++i) {
     batch_space_param->crops_[i] = static_cast<int>(crops[i]);
   }
   return reinterpret_cast<OpParameter *>(batch_space_param);

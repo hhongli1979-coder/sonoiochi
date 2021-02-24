@@ -231,8 +231,8 @@ else()
         install(FILES ${glog_LIBPATH}/libglog.so.0.4.0
                 DESTINATION ${CONVERTER_PKG_NAME}/third_party/glog/lib RENAME libglog.so.0
                 COMPONENT ${CONVERTER_COMPONENT_NAME})
-        install(TARGETS codegen RUNTIME DESTINATION ${CODEGEN_PKG_NAME}/
-                COMPONENT ${CODEGEN_COMPONENT_NAME})
+#        install(TARGETS codegen RUNTIME DESTINATION ${CODEGEN_PKG_NAME}/
+#                COMPONENT ${CODEGEN_COMPONENT_NAME})
     endif()
     if(ENABLE_TOOLS)
         install(TARGETS benchmark RUNTIME DESTINATION ${RUNTIME_PKG_NAME}/benchmark COMPONENT ${RUNTIME_COMPONENT_NAME})
