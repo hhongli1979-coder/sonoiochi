@@ -52,7 +52,7 @@ void BondForce(int bond_numbers, const int *uint_crd_f, const float *scaler_f, c
   VECTOR *scaler = const_cast<VECTOR *>(reinterpret_cast<const VECTOR *>(scaler_f));
   VECTOR *frc = const_cast<VECTOR *>(reinterpret_cast<const VECTOR *>(frc_f));
   BondForceCudaKernel<<<block_per_grid, thread_per_block, 0, stream>>>(bond_numbers, uint_crd, scaler, atom_a, atom_b,
-                                                                       bond_k, bond_r0, frc_f);
+                                                                       bond_k, bond_r0, frc);
   return;
 }
 
