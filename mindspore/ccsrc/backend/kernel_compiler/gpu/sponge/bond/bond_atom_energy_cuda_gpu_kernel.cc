@@ -20,14 +20,14 @@ namespace mindspore {
 namespace kernel {
 MS_REG_GPU_KERNEL_TWO(BondAtomEnergy,
                       KernelAttr()
-                          .AddInputAttr(kNumberTypeUInt32)
-                          .AddInputAttr(kNumberTypeFloat32)
-                          .AddInputAttr(kNumberTypeInt32)
-                          .AddInputAttr(kNumberTypeInt32)
-                          .AddInputAttr(kNumberTypeFloat32)
-                          .AddInputAttr(kNumberTypeFloat32)
-                          .AddOutputAttr(kNumberTypeFloat32),
+                        .AddInputAttr(kNumberTypeUInt32)
+                        .AddInputAttr(kNumberTypeFloat32)
+                        .AddInputAttr(kNumberTypeInt32)
+                        .AddInputAttr(kNumberTypeInt32)
+                        .AddInputAttr(kNumberTypeFloat32)
+                        .AddInputAttr(kNumberTypeFloat32)
+                        .AddOutputAttr(kNumberTypeFloat32),
                       BondAtomEnergyCudaGpuKernel, float, int)
 
-}
-} // namespace mindspore
+}  // namespace kernel
+}  // namespace mindspore
