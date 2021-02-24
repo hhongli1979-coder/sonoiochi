@@ -323,7 +323,7 @@ int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<sc
                         const size_t &subgraph_index, const bool &keep_graph, const bool &copy_primitive,
                         const std::unique_ptr<schema::SubGraphT> &sub_graphT) {
   int ret = RET_OK;
-  auto cnodes = func_graph->GetOrderedCnodes();
+  auto cnodes = GetOrderedCNodes(func_graph);
   for (const auto &cnode : cnodes) {
     auto primitive_c = GetValueNode<std::shared_ptr<Primitive>>(cnode->input(0));
     if (primitive_c == nullptr) {
@@ -471,16 +471,42 @@ int AnfExporter::ConvertInputCNode(const std::shared_ptr<AnfNode> &input_anode, 
     return RET_ERROR;
   }
   if (input_value_node->value() == nullptr || !opt::CheckPrimitiveType(input_cnode, prim::kPrimTupleGetItem)) {
-    bool found = false;
-    if (node_id_map_.find(input_name) != node_id_map_.end()) {
-      output_cnode->inputIndex.emplace_back(node_id_map_[input_name]);
-      found = true;
+    if (this->train_flag) {
+      bool found = false;
+      if (node_id_map_.find(input_name) != node_id_map_.end()) {
+        output_cnode->inputIndex.emplace_back(node_id_map_[input_name]);
+        found = true;
+      }
+      if (!found) {
+        auto input_index_key = input_name + "_o:" + std::to_string(0);
+        if (node_id_map_.find(input_index_key) != node_id_map_.end()) {
+          output_cnode->inputIndex.emplace_back(node_id_map_[input_index_key]);
+        }
+      }
+      return RET_OK;
     }
-
-    if (!found) {
-      auto input_index_key = input_name + "_o:" + std::to_string(0);
-      if (node_id_map_.find(input_index_key) != node_id_map_.end()) {
-        output_cnode->inputIndex.emplace_back(node_id_map_[input_index_key]);
+    if (utils::isa<abstract::AbstractTuple>(input_anode->abstract())) {
+      auto tuple = std::reinterpret_pointer_cast<abstract::AbstractTuple>(input_anode->abstract());
+      if (tuple == nullptr) {
+        MS_LOG(ERROR) << "tuple is nullptr";
+        return RET_ERROR;
+      }
+      auto elements = tuple->elements();
+      for (size_t i = 0; i < elements.size(); i++) {
+        if (elements.size() == 1) {
+          if (node_id_map_.find(input_name) != node_id_map_.end()) {
+            output_cnode->inputIndex.emplace_back(node_id_map_[input_name]);
+          }
+        } else {
+          std::string name = input_name + "_o:" + std::to_string(i);
+          if (node_id_map_.find(name) != node_id_map_.end()) {
+            output_cnode->inputIndex.emplace_back(node_id_map_[name]);
+          }
+        }
+      }
+    } else {
+      if (node_id_map_.find(input_name) != node_id_map_.end()) {
+        output_cnode->inputIndex.emplace_back(node_id_map_[input_name]);
       }
     }
   } else {
@@ -566,7 +592,11 @@ int AnfExporter::ConvertInputParameter(const std::shared_ptr<AnfNode> &input_ano
   }
 
   paramTensor->name = input_name;
-  if (primitive_c->enable_huffman_code() && paramTensor->dataType == kNumberTypeInt8) {
+  QuantParamHolderPtr quant_param_holder = primitive_c->GetAttr("quant_params") == nullptr
+                                             ? nullptr
+                                             : primitive_c->GetAttr("quant_params")->cast<QuantParamHolderPtr>();
+  if (quant_param_holder != nullptr && quant_param_holder->enable_huffman_code() &&
+      paramTensor->dataType == kNumberTypeInt8) {
     paramTensor->enableHuffmanCode = true;
   }
   node_id_map_[input_name] = meta_graphT->allTensors.size();

@@ -102,6 +102,10 @@ class QuantParamHolder : public Value {
     this->output_quant_param_.at(index) = output_quant_param;
   }
 
+  void set_enable_huffman_code(bool enable_huffman_code) { enable_huffman_code_ = enable_huffman_code; }
+
+  bool enable_huffman_code() const { return enable_huffman_code_; }
+
   void AddInputQuantParam(const std::vector<schema::QuantParamT> &quant_param) {
     this->input_quant_param_.emplace_back(quant_param);
   }
@@ -147,6 +151,7 @@ class QuantParamHolder : public Value {
   schema::QuantType quant_type_{schema::QuantType_QUANT_NONE};
   QuantParamsVector input_quant_param_;
   QuantParamsVector output_quant_param_;
+  bool enable_huffman_code_ = false;
 };
 using QuantParamHolderPtr = std::shared_ptr<QuantParamHolder>;
 }  // namespace lite
