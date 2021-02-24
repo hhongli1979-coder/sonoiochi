@@ -20,10 +20,7 @@
 #include <vector>
 #include <set>
 #include <cmath>
-#include "src/tensor.h"
 #include "ops/primitive_c.h"
-#include "abstract/abstract_value.h"
-#include "utils/check_convert_utils.h"
 
 using mindspore::ops::PrimitiveC;
 
@@ -35,12 +32,7 @@ class NextIteration : public PrimitiveC {
   NextIteration() : PrimitiveC(kNameNextIteration) {}
   ~NextIteration() = default;
   MS_DECLARE_PARENT(NextIteration, PrimitiveC);
-  void Init() {}
-  //  explicit NextIteration(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
 };
-
-int NextIterationInferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Tensor *> outputs_);
-
 }  // namespace lite
 }  // namespace mindspore
 

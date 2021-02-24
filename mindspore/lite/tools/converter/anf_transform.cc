@@ -32,6 +32,7 @@
 #include "tools/optimizer/fusion/tflite_lstm_cell_fusion.h"
 #include "tools/optimizer/fusion/tf_lstm_cell_fusion.h"
 #include "tools/optimizer/fusion/bidirection_tf_gru_cell_fusion.h"
+#include "tools/optimizer/graph/primitive_adjust_pass.h"
 #include "tools/optimizer/graph/mindir_adjust_pass.h"
 #include "tools/optimizer/graph/redundant_op_remove_pass.h"
 #include "tools/optimizer/graph/weight_format_hardcode_pass.h"
@@ -173,6 +174,13 @@ int AnfTransform::RunAdjustPass(const FuncGraphPtr &old_graph, const converter::
 }
 
 int AnfTransform::RunMindirAdjustPass(const FuncGraphPtr &old_graph, const converter::Flags *config) {
+  auto primitive_adjust_pass = std::make_shared<opt::PrimitiveAdjustPass>();
+  primitive_adjust_pass->SetFmkType(config->fmk);
+  if (!primitive_adjust_pass->Run(old_graph)) {
+    MS_LOG(ERROR) << "primitive adjust failed.";
+    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
+    return RET_ERROR;
+  }
   auto mindir_adjust_pass = std::make_shared<opt::MindirAdjustPass>();
   mindir_adjust_pass->SetFmkType(config->fmk);
   mindir_adjust_pass->SetQuantType(config->quantType);
@@ -185,7 +193,7 @@ int AnfTransform::RunMindirAdjustPass(const FuncGraphPtr &old_graph, const conve
   return RET_OK;
 }
 
-int AnfTransform::RunOnnxAdjustPass(const FuncGraphPtr &old_graph, const converter::Flags *config) {
+int AnfTransform::RunOnnxAdjustPass(const FuncGraphPtr &old_graph) {
   // onnx pre adjustment
   auto onnx_adjust_pass = std::make_shared<opt::OnnxInputAdjustOpPass>();
   if (!onnx_adjust_pass->Run(old_graph)) {
@@ -196,7 +204,7 @@ int AnfTransform::RunOnnxAdjustPass(const FuncGraphPtr &old_graph, const convert
   return RET_OK;
 }
 
-int AnfTransform::RunTFAdjustPass(const FuncGraphPtr &old_graph, const converter::Flags *config) {
+int AnfTransform::RunTFAdjustPass(const FuncGraphPtr &old_graph) {
   auto functionalize_control_op_pass = std::make_shared<opt::FunctionalizeControlOpPass>();
   if (!functionalize_control_op_pass->Run(old_graph)) {
     MS_LOG(ERROR) << "functionalize control op pass failed.";
