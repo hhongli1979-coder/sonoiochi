@@ -74,10 +74,8 @@ int TransposeInferShape(const TensorC *const *inputs, size_t inputs_size, Tensor
   }
   if (perm_size == 0) {
     size_t shape_size = input->shape_size_;
-    // out_shape.resize(shape_size);
     output->shape_size_ = shape_size;
     for (size_t i = 0; i < shape_size; ++i) {
-      // out_shape[shape_size - i - 1] = in_shape[i];
       out_shape[shape_size - i - 1] = input->shape_[i];
     }
   }

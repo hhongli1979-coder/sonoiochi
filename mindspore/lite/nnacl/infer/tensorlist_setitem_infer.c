@@ -90,9 +90,9 @@ int TensorListSetItemInferShape(const TensorC *const *inputs, size_t inputs_size
     out_shape->shape_[out_shape->size_] = (int *)(value_tensor->shape_);
     out_shape->shape_size_[out_shape->size_] = value_tensor->shape_size_;
     out_shape->size_++;
-    output0->element_num_ = 1;  // note: maybe error
+    output0->element_num_ = 1;
   } else {
-    output0->element_num_ = input0->element_num_;  // note: maybe error
+    output0->element_num_ = input0->element_num_;
     for (int i = 0; i < input0->element_num_; ++i) {
       TensorC *src_ptr = input0->tensors_[i];
       if (src_ptr == NULL) {

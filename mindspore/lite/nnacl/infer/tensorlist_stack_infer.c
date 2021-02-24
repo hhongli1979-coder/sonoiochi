@@ -40,8 +40,8 @@ int TensorListStackInferShape(const TensorC *const *inputs, size_t inputs_size, 
     ShapePush(output_shape, &output_shape_size, ele_shape_ptr[i]);
   }
 
-  int status = TensorListMergeShape(output_shape, output_shape_size, input0->element_shape_,
-                                    input0->element_shape_size_);  // note: too much merge define in src_ops?
+  int status =
+    TensorListMergeShape(output_shape, output_shape_size, input0->element_shape_, input0->element_shape_size_);
   if (status == NNACL_ERR) {
     return NNACL_ERR;
   }

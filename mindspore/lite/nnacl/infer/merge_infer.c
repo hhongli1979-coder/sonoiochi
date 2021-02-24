@@ -18,16 +18,10 @@
 #include <string.h>
 
 int MergeAbleToInfer(const TensorC *const *inputs, size_t inputs_size) {
-  // for (auto &input : inputs) {
   for (size_t i = 0; i < inputs_size; i++) {
-    // if (input->shape().empty()) {
     if (inputs[i]->shape_size_ == 0) {
       return HasZeroShape;
     }
-    // if (input->root_tensor() != nullptr && input->root_tensor()->data_c() != nullptr) {
-    //  continue;
-    //}
-    // if (input->data_c() == nullptr) {
     if (inputs[i]->data_ == NULL) {
       return NotAble;
     }
@@ -59,7 +53,6 @@ int MergeInfer(const TensorC *const *inputs, size_t inputs_size, TensorC **outpu
 
 int MergeInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                     OpParameter *parameter) {
-  // MS_ASSERT(inputs_.size() == 2 * outputs_.size());
   int check_ret = CheckAugmentNull(inputs, inputs_size, outputs, outputs_size, parameter);
   if (check_ret != NNACL_OK) {
     return check_ret;
@@ -77,13 +70,9 @@ int MergeInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **
     return NNACL_INFER_INVALID;
   }
 
-  // std::vector<Tensor *> left_part_inputs{};
-  // left_part_inputs.assign(inputs_.begin(), inputs_.begin() + inputs_.size() / 2);
   const TensorC *const *left_part_inputs = inputs;
   size_t left_part_inputs_size = inputs_size / 2;
 
-  // std::vector<Tensor *> right_part_inputs{};
-  // right_part_inputs.assign(inputs_.begin() + inputs_.size() / 2, inputs_.end());
   const TensorC *const *right_part_inputs = inputs + left_part_inputs_size;
   size_t right_part_inputs_size = inputs_size / 2;
 
