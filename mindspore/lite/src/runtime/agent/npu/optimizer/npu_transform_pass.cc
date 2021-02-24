@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -48,7 +48,6 @@ int NPUTransformPass::InsertPreNodes(kernel::LiteKernel *kernel, std::vector<ker
       NPUPassUtils::CreateNhwc2NchwKernel({kernel->in_tensors()[0]}, pre_trans_out_tensors, context_, name);
 
     trans_kernels->push_back(trans_kernel);
-    insert_primitive_.push_back(trans_kernel->GetPrimitive());
 
     // Set in_kernels, out_kernels, in_tensors, out_tensors for transform kernel
     std::vector<kernel::LiteKernel *> pre_trans_in_kernels;
@@ -99,7 +98,6 @@ int NPUTransformPass::InsertPostNodes(kernel::LiteKernel *kernel, std::vector<ke
     // Set in_kernels, out_kernels, in_tensors, out_tensors for transform kernel
     NPUPassUtils::UpdateKernel(post_trans_kernel, {kernel}, post_insert_kernels, post_trans_in_tensors,
                                kernel->out_tensors());
-    insert_primitive_.push_back(post_trans_kernel->GetPrimitive());
     trans_kernels->push_back(post_trans_kernel);
 
     if (!is_output_kernel) {
