@@ -168,7 +168,7 @@ class BondForceWithAtomEnergy(PrimitiveWithInfer):
 class BondForceWithAtomVirial(PrimitiveWithInfer):
     """
     BondForceWithAtomVirial:
-    
+
     Calculate bond force and the virial coefficient caused by simple harmonic
     bond for each atom together.
 
