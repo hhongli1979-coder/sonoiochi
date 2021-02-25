@@ -601,7 +601,7 @@ void FuncGraph::EraseUnusedNodeInOrder() {
     // Erase unused cnode.
     for (auto it = order_.begin(); it != order_.end();) {
       if (!all_nodes.contains(*it)) {
-        MS_LOG(DEBUG) << "Remove node " << (*it)->ToString() << " in graph " << ToString() << " order.";
+        MS_LOG(DEBUG) << "Remove node: " << (*it)->ToString() << " in graph " << ToString() << " order.";
         it = order_.erase(it);
         continue;
       }
@@ -615,7 +615,7 @@ void FuncGraph::EraseUnusedNodeInOrder(const AnfNodePtr &node) {
     auto cnode = node->cast<CNodePtr>();
     if (cnode) {
       order_.erase(cnode);
-      MS_LOG(DEBUG) << "Remove the node" << node->DebugString() << " from order list.";
+      MS_LOG(DEBUG) << "Remove node: " << node->DebugString() << " from order list.";
     }
   }
 }

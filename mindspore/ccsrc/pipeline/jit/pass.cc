@@ -424,16 +424,6 @@ bool AddCacheEmbeddingPass(const ResourcePtr &res) {
   return true;
 }
 
-bool MergeDupGraphPass(const ResourcePtr &res) {
-  FuncGraphPtr func_graph = res->func_graph();
-  MS_EXCEPTION_IF_NULL(func_graph);
-  MS_EXCEPTION_IF_NULL(res->manager());
-  if (res->manager()->func_graphs().size() <= 1) {
-    return true;
-  }
-  return MergeDuplicateGraphs(res->manager());
-}
-
 bool RemoveValueNodeDuplicationsPass(const ResourcePtr &res) {
   if (res->func_graph() == nullptr) {
     MS_LOG(EXCEPTION) << "Remove value node duplications error.";

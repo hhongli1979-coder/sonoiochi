@@ -46,9 +46,6 @@ namespace abstract {
 using AttrValueMap = std::unordered_map<std::string, ValuePtr>;
 using AttrValueMapPtr = std::shared_ptr<AttrValueMap>;
 
-inline const int kIsolateNodesPropagateCNodeFlag = 1;
-inline const int kIsolateNodesPropagateFuncGraphFlag = 2;
-
 // the class to save evaluated result: abstract value and modified attribute
 class EvalResult : public Base {
  public:
@@ -58,43 +55,10 @@ class EvalResult : public Base {
   AbstractBasePtr abstract() { return abstract_; }
   AttrValueMapPtr attribute() { return attribute_; }
 
-  std::shared_ptr<EvalResult> Clone() const {
-    auto cloned = std::make_shared<EvalResult>(abstract_, attribute_);
-    cloned->SetIsolateNodesPropagateCNodeFlag(HasIsolateNodesPropagateCNodeFlag());
-    cloned->SetIsolateNodesPropagateFuncGraphFlag(HasIsolateNodesPropagateFuncGraphFlag());
-    return cloned;
-  }
-  // The related AbstractBase is evaluated from CNode which input has isolate nodes.
-  // This flag is propagated to all user node.
-  // When a node A can be specialized to a ValueNode, we should check if that node A has this flag,
-  // if it has, then the original FuncGraph call should be depended, so it's side effect will not
-  // be lost.
-  bool HasIsolateNodesPropagateCNodeFlag() const {
-    auto iter = eval_attr_.find(kIsolateNodesPropagateCNodeFlag);
-    if (iter != eval_attr_.end()) {
-      return GetValue<bool>(iter->second);
-    }
-    return false;
-  }
-  void SetIsolateNodesPropagateCNodeFlag(bool flag) { eval_attr_[kIsolateNodesPropagateCNodeFlag] = MakeValue(flag); }
-
-  // FuncGraph itself may not have IsoloateNodes, but the used FuncGraph or HOF call may have IsolateNodes;
-  bool HasIsolateNodesPropagateFuncGraphFlag() const {
-    auto iter = eval_attr_.find(kIsolateNodesPropagateFuncGraphFlag);
-    if (iter != eval_attr_.end()) {
-      return GetValue<bool>(iter->second);
-    }
-    return false;
-  }
-  void SetIsolateNodesPropagateFuncGraphFlag(bool flag) {
-    eval_attr_[kIsolateNodesPropagateFuncGraphFlag] = MakeValue(flag);
-  }
-
  private:
   AbstractBasePtr abstract_;
   // Attribute related to PrimEvaluator;
   AttrValueMapPtr attribute_;
-  std::unordered_map<int, ValuePtr> eval_attr_;
 };
 using EvalResultPtr = std::shared_ptr<EvalResult>;
 

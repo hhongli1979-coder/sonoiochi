@@ -447,7 +447,7 @@ class Optimizer(Cell):
             else:
                 lr = self.learning_rate(self.global_step)
 
-            self.assignadd(self.global_step, self.global_step_increase_tensor)
+            return F.depend(lr, self.assignadd(self.global_step, self.global_step_increase_tensor))
         return lr
 
     def get_lr_parameter(self, param):

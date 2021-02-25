@@ -1195,17 +1195,11 @@ class PartialEvaluator : public Evaluator {
       MS_LOG(EXCEPTION) << "Out_conf node: " << cnode->DebugString()
                         << ", args_conf_list: " << mindspore::ToString(args_conf_list);
     }
-
-    auto flag = std::any_of(eval_result_list.cbegin(), eval_result_list.cend(), [](const EvalResultPtr &eval_result) {
-      MS_LOG(DEBUG) << "Propagate isolate nodes flag from: " << eval_result->abstract()->ToString()
-                    << ", flag: " << eval_result->HasIsolateNodesPropagateCNodeFlag();
-      return eval_result->HasIsolateNodesPropagateCNodeFlag();
-    });
     AbstractFuncAtomPtrList partial_funcs_list;
-    auto build_partial = [args, cnode, flag, &partial_funcs_list](const AbstractFuncAtomPtr &atom_func) {
+    auto build_partial = [args, cnode, &partial_funcs_list](const AbstractFuncAtomPtr &atom_func) {
       auto new_func = std::make_shared<PartialAbstractClosure>(atom_func, args, cnode);
       partial_funcs_list.push_back(new_func);
-      if (atom_func->HasIsolateNodesFlag() || flag) {
+      if (atom_func->HasIsolateNodesFlag()) {
         new_func->SetIsolateNodesFlag(true);
       }
     };

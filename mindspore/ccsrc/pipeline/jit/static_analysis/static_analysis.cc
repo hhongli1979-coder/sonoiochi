@@ -141,7 +141,7 @@ EvalResultPtr AnalysisEngine::GetEvaluatedValue(const AnfNodeConfigPtr &conf) {
   auto value = cache_.GetValue(conf);
   if (value != nullptr) {
     MS_LOG(DEBUG) << "Evaluate cache hit for NodeConfig: " << conf->ToString() << ", Value: " << value->abstract().get()
-                  << ", " << value->abstract()->ToString() << ", flag: " << value->HasIsolateNodesPropagateCNodeFlag();
+                  << ", " << value->abstract()->ToString();
     return value;
   }
 
@@ -151,8 +151,7 @@ EvalResultPtr AnalysisEngine::GetEvaluatedValue(const AnfNodeConfigPtr &conf) {
     MS_LOG(EXCEPTION) << "Evaluate for NodeConfig " << conf->ToString() << " get nullptr";
   }
   MS_LOG(DEBUG) << "Evaluate node on demond for NodeConfig: " << conf->ToString()
-                << ", Value: " << value->abstract().get() << ", " << value->abstract()->ToString()
-                << ", flag: " << value->HasIsolateNodesPropagateCNodeFlag();
+                << ", Value: " << value->abstract().get() << ", " << value->abstract()->ToString();
   cache_.set_value(conf, value);
   return value;
 }
@@ -198,8 +197,7 @@ EvalResultPtr AnalysisEngine::Eval(const AnfNodeConfigPtr &conf) {
                       << " NodeInfo: " << trace::GetDebugInfo(node->debug_info());
   }
 #endif
-  MS_LOG(DEBUG) << "End Eval NodeConfig " << conf->ToString() << ", res: " << eval_result->abstract()->ToString()
-                << ", flag: " << eval_result->HasIsolateNodesPropagateCNodeFlag();
+  MS_LOG(DEBUG) << "End Eval NodeConfig " << conf->ToString() << ", res: " << eval_result->abstract()->ToString();
   return eval_result;
 }
 
@@ -251,20 +249,6 @@ AbstractBasePtr AnalysisEngine::EvalValueNode(const ValueNodePtr &value_node, co
   return out;
 }
 
-static bool CheckIsolateNodesPropagateFlag(const AbstractFunctionPtr &abs_func, const ConfigPtrList &conf_list) {
-  if (abs_func->HasIsolateNodesFlag()) {
-    MS_LOG(DEBUG) << "Propagate isolate nodes flag from: " << abs_func->ToString();
-    return true;
-  }
-  auto flag = std::any_of(conf_list.cbegin(), conf_list.cend(), [](const ConfigPtr &conf) {
-    auto eval_result = conf->GetEvaluatedValue();
-    MS_LOG(DEBUG) << "Propagate isolate nodes flag from: " << eval_result->abstract()->ToString()
-                  << ", flag: " << eval_result->HasIsolateNodesPropagateCNodeFlag();
-    return eval_result->HasIsolateNodesPropagateCNodeFlag();
-  });
-  return flag;
-}
-
 EvalResultPtr AnalysisEngine::EvalCNode(const CNodePtr &cnode, const AnfNodeConfigPtr &conf) {
   MS_EXCEPTION_IF_NULL(conf);
   MS_EXCEPTION_IF_NULL(cnode);
@@ -313,21 +297,6 @@ EvalResultPtr AnalysisEngine::EvalCNode(const CNodePtr &cnode, const AnfNodeConf
   func->Visit(build_evaluator);
 
   auto eval_result = ExecuteEvaluators(infs, conf, args_conf_list);
-  auto flag = CheckIsolateNodesPropagateFlag(func, args_conf_list);
-  if (flag != eval_result->HasIsolateNodesPropagateCNodeFlag()) {
-    MS_LOG(DEBUG) << "Different propagate isolate nodes flag from: " << eval_result->abstract()->ToString()
-                  << ", cnode flag: " << eval_result->HasIsolateNodesPropagateCNodeFlag()
-                  << ", funcgraph flag: " << eval_result->HasIsolateNodesPropagateFuncGraphFlag()
-                  << ", check flag:" << flag;
-    // This eval_result may be fetch from an Evaluator's cache based on args_spec_list equality.
-    // But args may be come from different CNode, so propagate flag is not same,
-    // a new copy of eval_result should be used.
-    auto new_eval_result = eval_result->Clone();
-    // FuncGraph flag should be used for HOF call or used FuncGraph propagate.
-    flag = flag | new_eval_result->HasIsolateNodesPropagateFuncGraphFlag();
-    new_eval_result->SetIsolateNodesPropagateCNodeFlag(flag);
-    eval_result = new_eval_result;
-  }
   return eval_result;
 }
 
