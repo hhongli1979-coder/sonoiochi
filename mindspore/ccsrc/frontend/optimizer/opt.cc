@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -240,7 +240,7 @@ bool SubstitutionList::ApplySubstitutionToIR(const OptimizerPtr &optimizer, cons
 
 bool SubstitutionList::ApplySubstitutionsToIRForIsolate(const OptimizerPtr &optimizer) const {
   const auto &manager = optimizer->manager();
-  const auto &nodes = manager->isolate_nodes();
+  const auto &nodes = manager->isolated_nodes();
   bool changes = false;
   bool loop = true;
   while (loop) {
@@ -337,7 +337,7 @@ bool SubstitutionList::operator()(const FuncGraphPtr &func_graph, const Optimize
     changes = ApplySubstitutionsToIR(optimizer, func_graph);
   }
 
-  bool has_isolate = !manager->isolate_nodes().empty();
+  bool has_isolate = !manager->isolated_nodes().empty();
   if (has_isolate) {
 #ifdef ENABLE_PROFILE
     double t = GetTime();

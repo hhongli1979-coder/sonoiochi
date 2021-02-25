@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -197,7 +197,7 @@ AnfNodePtr TransformToMakeTupleNodes(const FuncGraphManagerPtr &manager, const F
   return cnode;
 }
 
-// transform the ValueTuple or ValueList of graph/primitive node to make tuple of const graph/primitive node
+// Transform the ValueTuple or ValueList of graph/primitive node to make tuple of const graph/primitive node
 bool TransformVectorFuncValueNode(const FuncGraphManagerPtr &manager, const FuncGraphPtr &func_graph,
                                   const ValueNodePtr &value_node, AnfNodePtr *const transformed) {
   MS_EXCEPTION_IF_NULL(value_node);
@@ -208,18 +208,18 @@ bool TransformVectorFuncValueNode(const FuncGraphManagerPtr &manager, const Func
 
   // (1) The celllist or ordered_cell will be parsed as valuetuple of const graph in it,
   // So if has graph in list, try to replace the node with make tuple of graph value node.
-  // we do this because the graph manager won't investigate the graph inside valuetuple,
+  // We do this because the graph manager won't investigate the graph inside valuetuple,
   // change the vector of graph to be make_tuple of graph value node.
   // (2) the primitive valuetuple or valuelist may encounter to abstract error, make it all
   // independent nodes.
   auto node_tuple_graphs = TransformToMakeTupleNodes(manager, func_graph, value_vec);
-  // replace the ret ptr to be make tuple of graph value node
+  // Replace the ret ptr to be make tuple of graph value node
   *transformed = node_tuple_graphs;
 
   return true;
 }
 
-// resolve the python obj, and if the resovled node is valuenode with graphs, add the graphs to manager
+// Resolve the python obj, and if the resovled node is valuenode with graphs, add the graphs to manager.
 AnfNodePtr ResolveObjectAndAddToManager(const FuncGraphManagerPtr &manager, const py::object &obj,
                                         const AnfNodePtr &node) {
   ScopeGuard scope_guard(node->scope());
@@ -233,7 +233,7 @@ AnfNodePtr ResolveObjectAndAddToManager(const FuncGraphManagerPtr &manager, cons
     manager->AddFuncGraph(new_fg);
   }
 
-  // if the constant node is constant of vector of graph ,add graph to manager
+  // If the constant node is constant of vector of graph, add graph to manager.
   if (IsValueNode<ValueTuple>(resolved_node) || IsValueNode<ValueList>(resolved_node)) {
     (void)TransformVectorFuncValueNode(manager, node->func_graph(), resolved_node->cast<ValueNodePtr>(),
                                        &resolved_node);
@@ -290,6 +290,80 @@ AnfNodePtr ResolveCellwithAttr(const FuncGraphManagerPtr &manager, const NameSpa
 }
 
 namespace {
+bool IsSideEffectCNode(const AnfNodePtr &node) {
+  auto cnode = dyn_cast<CNode>(node);
+  if (cnode == nullptr || cnode->inputs().empty()) {
+    // Not a valid cnode, can not be isolate node.
+    return false;
+  }
+  auto prim = GetValueNode<PrimitivePtr>(cnode->inputs().at(0));
+  if (prim == nullptr) {
+    return false;
+  }
+
+  // For DoSignaturePrimitive, we get the original Primitive firstly.
+  auto do_signature = dyn_cast<prim::DoSignaturePrimitive>(prim);
+  if (do_signature != nullptr) {
+    auto orig_prim = dyn_cast<Primitive>(do_signature->function());
+    if (orig_prim != nullptr) {
+      prim = orig_prim;
+    }
+  }
+
+  // For primitive cnode, only those with side effects can be isolate nodes.
+  auto effect_info = GetPrimEffectInfo(prim);
+  bool has_effects = (effect_info.memory || effect_info.io);
+  return has_effects;
+}
+
+void AttachIsolatedNodes(const FuncGraphPtr func_graph) {
+  if (func_graph->isolated_nodes().empty()) {
+    return;
+  }
+
+  ValueNodePtr make_tuple_op = NewValueNode(prim::kPrimMakeTuple);
+  ValueNodePtr depend_op = NewValueNode(prim::kPrimDepend);
+  // ValueNodePtr stop_gradient_op = NewValueNode(prim::kPrimStopGradient);
+
+  AnfNodePtr state = nullptr;
+  std::vector<AnfNodePtr> states;
+  states.emplace_back(make_tuple_op);
+  for (auto &node : func_graph->isolated_nodes()) {
+    if (IsSideEffectCNode(node)) {
+      MS_LOG(DEBUG) << "Adding dependency, node: " << node->DebugString(2)
+                    << ", side-effect: " << IsSideEffectCNode(node) << " in " << func_graph->ToString();
+      states.emplace_back(node);
+    }
+  }
+  if (states.size() == 1) {
+    // If only make_tuple node, no isolated node has side-effect.
+    func_graph->ClearIsolatedNodes();
+    return;
+  } else if (states.size() == 2) {
+    // If there are only make_tuple node and another node in states(states size is 2)
+    // do not need to make_tuple, just use the node.
+    state = states[1];
+  } else {
+    state = func_graph->NewCNode(states);
+  }
+
+  AnfNodePtr old_ret = nullptr;
+  auto return_node = func_graph->get_return();
+  if (return_node) {
+    if (return_node->inputs().size() < 1) {
+      MS_LOG(EXCEPTION) << "Length of inputs of output node is less than 2";
+    }
+    old_ret = return_node->input(1);
+  } else {
+    old_ret = NewValueNode(kNone);
+  }
+  AnfNodePtr depend_node = func_graph->NewCNode({depend_op, old_ret, state});
+  MS_LOG(INFO) << "Attached for side-effect nodes, depend_node: " << depend_node->DebugString()
+               << ", state: " << state->DebugString(2);
+  func_graph->set_output(depend_node);
+  func_graph->ClearIsolatedNodes();
+}
+
 opt::OptPassGroupMap GetOptResolvePasses(const opt::irpass::ResolveIRPassLib &irpass) {
   opt::OptPassGroupMap map({
     {"resolve",
@@ -315,6 +389,13 @@ bool ResolveFuncGraph(const FuncGraphPtr &func_graph, const pipeline::ResourceBa
 
   MS_EXCEPTION_IF_NULL(opt_resolve);
   (void)opt_resolve->step(func_graph, use_profile);
+
+  // Attach all isolated nodes in func graphs.
+  for (auto &fg : func_graph->func_graphs_used_total()) {
+    AttachIsolatedNodes(fg);
+  }
+  opt_resolve->manager()->ClearIsolatedNodes();
+
   return true;
 }
 
