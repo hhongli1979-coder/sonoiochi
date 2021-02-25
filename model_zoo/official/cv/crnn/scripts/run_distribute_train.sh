@@ -30,7 +30,7 @@ get_real_path() {
 DATASET_NAME=$1
 PLATFORM=$3
 
-export DEVICE_NUM=1
+export DEVICE_NUM=8
 export RANK_SIZE=8
 
 PATH2=$(get_real_path $2)

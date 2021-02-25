@@ -25,7 +25,7 @@ config1 = EasyDict({
     "image_width": 100,
     "image_height": 32,
     "batch_size": 64,
-    "epoch_size": 5,
+    "epoch_size": 10,
     "hidden_size": 256,
     "learning_rate": 0.02,
     "momentum": 0.95,
