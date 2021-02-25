@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -28,21 +28,7 @@ namespace kernel {
 template <typename T>
 class FusedBatchNormGpuKernel : public GpuKernel {
  public:
-  FusedBatchNormGpuKernel()
-      : batch_(0),
-        channel_(0),
-        height_(0),
-        width_(0),
-        mode_(CUDNN_BATCHNORM_SPATIAL),
-        epsilon_(10e-5),
-        exp_avg_factor_(0.1),
-        is_train_(false),
-        is_null_input_(false),
-        x_desc_(nullptr),
-        y_desc_(nullptr),
-        scale_bias_mean_var_desc_(nullptr),
-        handle_(nullptr),
-        cudnn_data_type_(CUDNN_DATA_FLOAT) {}
+  FusedBatchNormGpuKernel() { ResetResource(); }
   ~FusedBatchNormGpuKernel() override { DestroyResource(); }
 
   const std::vector<size_t> &GetInputSizeList() const override { return input_size_list_; }
@@ -137,6 +123,26 @@ class FusedBatchNormGpuKernel : public GpuKernel {
     InitSizeLists();
 
     return true;
+  }
+
+  void ResetResource() noexcept override {
+    batch_ = 0;
+    channel_ = 0;
+    height_ = 0;
+    width_ = 0;
+    mode_ = CUDNN_BATCHNORM_SPATIAL;
+    epsilon_ = 10e-5;
+    exp_avg_factor_ = 0.1;
+    is_train_ = false;
+    is_null_input_ = false;
+    x_desc_ = nullptr;
+    y_desc_ = nullptr;
+    scale_bias_mean_var_desc_ = nullptr;
+    handle_ = nullptr;
+    cudnn_data_type_ = CUDNN_DATA_FLOAT;
+    input_size_list_.clear();
+    output_size_list_.clear();
+    workspace_size_list_.clear();
   }
 
   void DestroyResource() noexcept override {

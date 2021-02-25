@@ -1,4 +1,4 @@
-# Copyright 2019 Huawei Technologies Co., Ltd
+# Copyright 2019-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -21,6 +21,7 @@ from mindspore.common.tensor import Tensor
 from mindspore.nn import BatchNorm2d
 from mindspore.nn import Cell
 from mindspore.ops import composite as C
+from mindspore.ops.operations import _inner_ops as inner
 
 
 class Batchnorm_Net(Cell):
@@ -201,3 +202,81 @@ def test_infer_backward():
     ms_grad = Grad(ms_net)
     ms_out_grad_np = ms_grad(ms_input, Tensor(input_grad_np))
     assert np.allclose(ms_out_grad_np[0].asnumpy(), expect_output)
+
+
+class DynamicBatchNormNet(Cell):
+    def __init__(self, dynamic=True):
+        super(DynamicBatchNormNet, self).__init__()
+        self.dynamic = dynamic
+        self.dynshape = inner.GpuConvertToDynamicShape()
+        self.bn1 = BatchNorm2d(2, eps=0.00001, momentum=0.1)
+
+    def construct(self, x):
+        if self.dynamic:
+            x = self.dynshape(x)
+        x = self.bn1(x)
+        return x
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_infer_forward():
+    x = np.arange(1 * 2 * 2 * 2).reshape(1, 2, 2, 2).astype(np.float32)
+    exp_train = [[[-1.3416353, -0.4472118],
+                  [0.44721174, 1.3416352]],
+                 [[-1.3416355, -0.44721192],
+                  [0.44721162, 1.3416352]]]
+    exp_infer = [[[-1.0672654, -0.27669838],
+                  [0.51386863, 1.3044356]],
+                 [[-0.7510385, 0.0395285],
+                  [0.83009547, 1.6206625]]]
+    error = np.ones(shape=[1, 2, 2, 2]) * 1.0e-6
+
+    context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
+    bn_net = DynamicBatchNormNet(dynamic=False)
+    bn_net.set_train(True)
+    output_list = bn_net(Tensor(x))
+    output = output_list[0]
+    diff = output.asnumpy() - exp_train
+    assert np.all(diff < error)
+    assert np.all(-diff < error)
+
+    bn_net.set_train(False)
+    output_list2 = bn_net(Tensor(x))
+    output2 = output_list2[0]
+    diff = output2.asnumpy() - exp_infer
+    assert np.all(diff < error)
+    assert np.all(-diff < error)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_infer_forward_dynamic():
+    x = np.arange(1 * 2 * 2 * 2).reshape(1, 2, 2, 2).astype(np.float32)
+    exp_train = [[[-1.3416353, -0.4472118],
+                  [0.44721174, 1.3416352]],
+                 [[-1.3416355, -0.44721192],
+                  [0.44721162, 1.3416352]]]
+    exp_infer = [[[-1.0672654, -0.27669838],
+                  [0.51386863, 1.3044356]],
+                 [[-0.7510385, 0.0395285],
+                  [0.83009547, 1.6206625]]]
+    error = np.ones(shape=[1, 2, 2, 2]) * 1.0e-6
+
+    context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
+    bn_net = DynamicBatchNormNet(dynamic=True)
+    bn_net.set_train(True)
+    output_list = bn_net(Tensor(x))
+    output = output_list[0]
+    diff = output.asnumpy() - exp_train
+    assert np.all(diff < error)
+    assert np.all(-diff < error)
+
+    bn_net.set_train(False)
+    output_list2 = bn_net(Tensor(x))
+    output2 = output_list2[0]
+    diff = output2.asnumpy() - exp_infer
+    assert np.all(diff < error)
+    assert np.all(-diff < error)
