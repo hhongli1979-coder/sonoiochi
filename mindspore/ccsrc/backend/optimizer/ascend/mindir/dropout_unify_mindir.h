@@ -21,32 +21,10 @@
 
 namespace mindspore {
 namespace opt {
-class DropoutAndDropoutGradUnifyMindIR : public PatternProcessPass {
+class DropoutUnifyMindIR : public PatternProcessPass {
  public:
-  explicit DropoutAndDropoutGradUnifyMindIR(bool multigraph = true)
-      : PatternProcessPass("dropout_and_dropoutgrad_unify_mindir", multigraph) {
-    grad_input_ = std::make_shared<Var>();
-  }
-  ~DropoutAndDropoutGradUnifyMindIR() override = default;
-  const BaseRef DefinePattern() const override;
-  const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
-
- private:
-  VarPtr grad_input_;
-};
-
-class DropoutUnifyMindIR0 : public PatternProcessPass {
- public:
-  explicit DropoutUnifyMindIR0(bool multigraph = true) : PatternProcessPass("dropout_unify_mindir0", multigraph) {}
-  ~DropoutUnifyMindIR0() override = default;
-  const BaseRef DefinePattern() const override;
-  const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
-};
-
-class DropoutUnifyMindIR1 : public PatternProcessPass {
- public:
-  explicit DropoutUnifyMindIR1(bool multigraph = true) : PatternProcessPass("dropout_unify_mindir1", multigraph) {}
-  ~DropoutUnifyMindIR1() override = default;
+  explicit DropoutUnifyMindIR(bool multigraph = true) : PatternProcessPass("dropout_unify_mindir", multigraph) {}
+  ~DropoutUnifyMindIR() override = default;
   const BaseRef DefinePattern() const override;
   const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
 };
@@ -54,8 +32,31 @@ class DropoutUnifyMindIR1 : public PatternProcessPass {
 class DropoutGradUnifyMindIR : public PatternProcessPass {
  public:
   explicit DropoutGradUnifyMindIR(bool multigraph = true)
-      : PatternProcessPass("dropoutgrad_unify_mindir", multigraph) {}
+      : PatternProcessPass("dropout_grad_unify_mindir", multigraph) {
+    grad_input_ = std::make_shared<Var>();
+  }
   ~DropoutGradUnifyMindIR() override = default;
+  const BaseRef DefinePattern() const override;
+  const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
+
+ private:
+  VarPtr grad_input_;
+};
+
+class DropoutUnifyMindIRPynative : public PatternProcessPass {
+ public:
+  explicit DropoutUnifyMindIRPynative(bool multigraph = true)
+      : PatternProcessPass("dropout_unify_mindir_pynative", multigraph) {}
+  ~DropoutUnifyMindIRPynative() override = default;
+  const BaseRef DefinePattern() const override;
+  const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
+};
+
+class DropoutGradUnifyMindIRPynative : public PatternProcessPass {
+ public:
+  explicit DropoutGradUnifyMindIRPynative(bool multigraph = true)
+      : PatternProcessPass("dropout_grad_unify_mindir_pynative", multigraph) {}
+  ~DropoutGradUnifyMindIRPynative() override = default;
   const BaseRef DefinePattern() const override;
   const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
 };
