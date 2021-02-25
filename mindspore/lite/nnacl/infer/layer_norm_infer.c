@@ -18,10 +18,6 @@
 
 int LayerNormInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                         OpParameter *parameter) {
-  int check_ret = CheckAugmentNullSizeInputTwo(inputs, inputs_size, outputs, outputs_size, parameter, 1, 3, 1);
-  if (check_ret != NNACL_OK) {
-    return check_ret;
-  }
   const TensorC *input = inputs[0];
   TensorC *output = outputs[0];
   SetDataTypeFormat(output, input);
@@ -30,6 +26,17 @@ int LayerNormInferShape(const TensorC *const *inputs, size_t inputs_size, Tensor
     return NNACL_INFER_INVALID;
   }
 
+  int *normalized_shape = param->normalized_shape_;
+  size_t normalized_shape_size = param->normalized_dims_;
+
+  if (normalized_shape_size == 0 && param->begin_norm_axis_ != 0) {
+    size_t begin_norm_axis =
+      param->begin_norm_axis_ < 0 ? param->begin_norm_axis_ + input->shape_size_ : param->begin_norm_axis_;
+    for (size_t i = begin_norm_axis; i < input->shape_size_; ++i) {
+      ShapePush(normalized_shape, &normalized_shape_size, input->shape_[i]);
+    }
+  }
+  param->normalized_dims_ = normalized_shape_size;
   SetShapeTensor(output, input);
   return NNACL_OK;
 }

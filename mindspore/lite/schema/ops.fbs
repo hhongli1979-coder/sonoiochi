@@ -201,6 +201,8 @@ union PrimitiveType {
     LinSpace,
     UniformReal,
     AbsGrad,
+    LayerNormGrad,
+    SparseSoftmaxCrossEntropyWithLogits,
 }
 
 table Abs {
@@ -591,6 +593,11 @@ table LayerNormFusion {
     begin_params_axis: long;
 }
 
+table LayerNormGrad {
+    begin_norm_axis: long;
+    begin_params_axis: long;
+}
+
 table LeakyRelu {
     negative_slope: float;
 }
@@ -905,6 +912,10 @@ table SpaceToDepth {
 }
 
 table SparseSoftmaxCrossEntropy {
+    grad: bool;
+}
+
+table SparseSoftmaxCrossEntropyWithLogits {
     grad: bool;
 }
 
