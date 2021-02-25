@@ -34,8 +34,7 @@ int PoolingGradInferShape(const TensorC *const *inputs, size_t inputs_size, Tens
     window_w = input_w;
   }
 
-  // if (param->pad_mode_ == (enum PadMode)PadMode_SAME_UPPER) { //maybe error
-  if (param->pad_mode_ == Pad_same) {  // maybe error
+  if (param->pad_mode_ == Pad_same) {
     int output_w = ceil((float)(input_w) / (float)(param->stride_w_));
     int output_h = ceil((float)(input_h) / (float)(param->stride_h_));
     int pad_h_all = ((output_h - 1) * param->stride_h_ + (window_h - 1) + 1 - input_h);

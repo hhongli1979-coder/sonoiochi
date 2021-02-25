@@ -28,14 +28,37 @@ int ConstantOfShapeInferShape(const TensorC *const *inputs, size_t inputs_size, 
   ConstantOfShapeParameter *param = (ConstantOfShapeParameter *)parameter;
   out_tensor->data_type_ = (TypeIdC)(param->data_type_);
   out_tensor->format_ = in_tensor->format_;
-  if (!parameter->infer_flag_) {
-    return NNACL_INFER_INVALID;
-  }
-  int *in_data = (int *)(in_tensor->data_);
-  if (in_data == NULL) {
+  if (!parameter->infer_flag_ || in_tensor->data_ == NULL) {
     return NNACL_INFER_INVALID;
   }
   int size = GetElementNum(in_tensor);
-  SetShapeArray(out_tensor, in_data, size);
+  int out_shape[MAX_SHAPE_SIZE];
+  size_t out_shape_size = size;
+  switch (in_tensor->data_type_) {
+    case kNumberTypeInt32: {
+      int32_t *in_data = (int32_t *)(in_tensor->data_);
+      for (int i = 0; i < size; ++i) {
+        out_shape[i] = in_data[i];
+        if (out_shape[i] <= 0) {
+          return NNACL_ERR;
+        }
+      }
+      break;
+    }
+    case kNumberTypeInt64: {
+      int64_t *in_data = (int64_t *)(in_tensor->data_);
+      for (int i = 0; i < size; ++i) {
+        out_shape[i] = in_data[i];
+        if (out_shape[i] <= 0) {
+          return NNACL_ERR;
+        }
+      }
+      break;
+    }
+    default:
+      return NNACL_INFER_INVALID;
+  }
+
+  SetShapeArray(out_tensor, out_shape, out_shape_size);
   return NNACL_OK;
 }

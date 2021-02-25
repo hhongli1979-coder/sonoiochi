@@ -17,6 +17,21 @@
 #include "nnacl/infer/tile_infer.h"
 #include <limits.h>
 
+void TileParamCaffe2Tflite(TileParameter *param, size_t out_shape_size) {
+  if (param->dims_size_ != 0) {
+    int multiples_size_tmp[5] = {0};
+    for (size_t i = 0; i < out_shape_size; i++) {
+      multiples_size_tmp[i] = 1;
+    }
+    for (size_t i = 0; i < param->dims_size_; i++) {
+      multiples_size_tmp[param->dims_[i]] = param->multiples_[i];
+    }
+    for (size_t i = 0; i < 5; i++) {
+      param->multiples_[i] = multiples_size_tmp[i];
+    }
+  }
+}
+
 int TileInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                    OpParameter *parameter) {
   int check_ret = CheckAugmentNull(inputs, inputs_size, outputs, outputs_size, parameter);
@@ -81,24 +96,13 @@ int TileInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **o
     ShapePush(out_shape, &out_shape_size, input->shape_[i]);
   }
   for (size_t i = 0; i < dims_size; ++i) {
-    if (param->multiples_[i] > INT_MAX / input->shape_[dims[i]]) {
+    if (input->shape_[dims[i]] != 0 && param->multiples_[i] > INT_MAX / input->shape_[dims[i]]) {
       return NNACL_ERR;
     }
     out_shape[dims[i]] = input->shape_[dims[i]] * (param->multiples_[i]);
   }
   // change caffe param format to tflite
-  if (param->dims_size_ != 0) {
-    int multiples_size_tmp[5] = {0};
-    for (size_t i = 0; i < out_shape_size; i++) {
-      multiples_size_tmp[i] = 1;
-    }
-    for (size_t i = 0; i < param->dims_size_; i++) {
-      multiples_size_tmp[param->dims_[i]] = param->multiples_[i];
-    }
-    for (size_t i = 0; i < 5; i++) {
-      param->multiples_[i] = multiples_size_tmp[i];
-    }
-  }
+  TileParamCaffe2Tflite(param, out_shape_size);
 #endif
   SetShapeArray(output, out_shape, out_shape_size);
   return NNACL_OK;
