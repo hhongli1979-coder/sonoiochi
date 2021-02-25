@@ -80,11 +80,12 @@ class DbgServices():
         self.initialized = False
 
     @check_initialize
-    def initialize(self, is_sync_mode=True):
+    def initialize(self, net_name, is_sync_mode=True):
         """
         Initialize Debug Service.
 
         Args:
+            net_name (str): Network name.
             is_sync_mode (bool): Whether to process synchronous or asynchronous dump files mode
                                  (default: True (synchronous)).
 
@@ -95,12 +96,12 @@ class DbgServices():
         >>> from mindspore.ccsrc.debug.debugger.offline_debug import dbg_services
         >>> d = dbg_services.DbgServices(dump_file_path="dump_file_path",
         >>>                              verbose=True)
-        >>> d_init = d.initialize(is_sync_mode=True)
+        >>> d_init = d.initialize(net_name="network name", is_sync_mode=True)
         """
 
         log("in Python Initialize dump_file_path ", self.dump_file_path)
         self.initialized = True
-        return self.dbg_instance.Initialize(self.dump_file_path, is_sync_mode)
+        return self.dbg_instance.Initialize(net_name, self.dump_file_path, is_sync_mode)
 
     @check_initialize_done
     @check_add_watchpoint

@@ -22,7 +22,7 @@ import numpy as np
 a = d.DbgServices("/home/jtzanaka/e2e_dumpfiles_reduced/dump_20210128", verbose=True)
 print("Debug Services Version is ", a.version)
 
-ret = a.initialize(is_sync_mode=True)
+ret = a.initialize(net_name="Network Name goes here!", is_sync_mode=True)
 print(ret)
 
 param1 = d.Parameter("param", False, 0.0, False, 0.0)

@@ -30,9 +30,11 @@
     return "1.2.0";
   }
 
-  int32_t DbgServices::Initialize(std::string dump_folder_path, bool is_sync_mode) {
+  int32_t DbgServices::Initialize(std::string net_name, std::string dump_folder_path, bool is_sync_mode) {
+    MS_LOG(INFO) << "cpp DbgServices initialize network name " << net_name;
     MS_LOG(INFO) << "cpp DbgServices initialize dump folder path " << dump_folder_path;
     MS_LOG(INFO) << "cpp DbgServices initialize sync mode " << is_sync_mode;
+    debug_services->SetNetName(net_name);
     debug_services->SetDumpDir(dump_folder_path);
     debug_services->SetSyncMode(is_sync_mode);
     return 0;

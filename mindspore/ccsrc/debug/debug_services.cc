@@ -579,6 +579,14 @@ void DebugServices::MoveTensorCurrentToPrev(std::string tensor_name) {
   tensor_loader_->MoveTensorCurrentToPrev(tensor_name);
 }
 
+void DebugServices::SetNetName(std::string net_name) {
+  this->net_name = net_name;
+}
+
+std::string DebugServices::GetNetName() {
+  return net_name;
+}
+
 void DebugServices::SetDumpDir(std::string dump_dir) {
   this->dump_dir = dump_dir;
 }

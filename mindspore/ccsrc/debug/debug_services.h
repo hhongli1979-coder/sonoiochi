@@ -241,6 +241,10 @@ class DebugServices {
 
   void MoveTensorCurrentToPrev(std::string tensor_name);
 
+  void SetNetName(std::string net_name);
+
+  std::string GetNetName();
+  
   void SetDumpDir(std::string dump_dir);
 
   std::string GetDumpDir();
@@ -255,6 +259,7 @@ class DebugServices {
   // to keep track of watchpoints that have been checked already for a tensor in current step
   std::unordered_map<std::string, std::set<int32_t>> wp_id_cache;
   std::unordered_map<unsigned int, watchpoint_t> watchpoint_table;
+  std::string net_name;
   std::string dump_dir;
   bool is_sync_mode;
 
