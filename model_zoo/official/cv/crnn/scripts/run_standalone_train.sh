@@ -15,9 +15,10 @@
 # ============================================================================
 
 if [ $# != 3 ] && [ $# != 2 ]; then
-  echo "Usage: sh run_standalone_train.sh [DATASET_NAME] [DATASET_PATH] [PLATFORM](optional)"
+  echo "Usage: bash run_standalone_train.sh [DATASET_NAME] [DATASET_PATH] [PLATFORM]"
   exit 1
 fi
+
 
 get_real_path() {
   if [ "${1:0:1}" == "/" ]; then
@@ -59,7 +60,7 @@ run_gpu() {
   cd ..
 }
 
-if [ -d "train" ]; then
+if [ -d "train*" ]; then
     rm -rf ./train
 fi
 WORKDIR=./train${DEVICE_ID}
