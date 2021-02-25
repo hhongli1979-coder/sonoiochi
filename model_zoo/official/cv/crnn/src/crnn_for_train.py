@@ -96,6 +96,9 @@ class TrainOneStepCellWithGradClip(Cell):
             mean = _get_gradients_mean()
             degree = _get_device_num()
             self.grad_reducer = DistributedGradReducer(optimizer.parameters, mean, degree)
+        self.is_inf = P.IsInf()
+        self.is_nan = P.IsNan()
+        self.reduce_mean = P.ReduceMean()
 
     def construct(self, data, label):
         weights = self.weights

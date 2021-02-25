@@ -57,8 +57,8 @@ We provide `convert_ic03.py`, `convert_iiit5k.py`, `convert_svt.py` as exmples f
 
 ## [Environment Requirements](#contents)
 
-- Hardware（Ascend）
-    - Prepare hardware environment with Ascend processor. If you want to try Ascend, please send the [application form](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) to ascend@huawei.com. You will be able to have access to related resources once approved.
+- Hardware
+    - Prepare hardware environment with Ascend or GPU processor. If you want to try Ascend, please send the [application form](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) to ascend@huawei.com. You will be able to have access to related resources once approved.
 - Framework
     - [MindSpore](https://gitee.com/mindspore/mindspore)
 - For more information, please check the resources below：
@@ -73,7 +73,7 @@ We provide `convert_ic03.py`, `convert_iiit5k.py`, `convert_svt.py` as exmples f
 
     ```shell
     # distribute training example in Ascend
-    $ bash run_distribute_train.sh [DATASET_NAME] [RANK_TABLE_FILE] [DATASET_PATH]
+    $ bash run_distribute_train.sh [DATASET_NAME] [DATASET_PATH] [PLATFORM] [RANK_TABLE_FILE]
 
     # evaluation example in Ascend
     $ bash run_eval.sh [DATASET_NAME] [DATASET_PATH] [CHECKPOINT_PATH] [PLATFORM]
@@ -93,6 +93,7 @@ We provide `convert_ic03.py`, `convert_iiit5k.py`, `convert_svt.py` as exmples f
     Please follow the instructions in the link below:
     [hccl_tools](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/utils/hccl_tools).
 
+<<<<<<< HEAD
 - Run on docker
 
 Build docker images(Change version to the one you actually used)
@@ -110,6 +111,20 @@ bash scripts/docker_start.sh ssd:20.1.0 [DATA_DIR] [MODEL_DIR]
 ```
 
 Then you can run everything just like on Ascend.
+=======
+    - Running on GPU
+
+    ```shell
+    # distribute training example in GPU
+    $ bash run_distribute_train.sh [DATASET_NAME] [DATASET_PATH] [PLATFORM]
+
+    # evaluation example in GPU
+    $ bash run_eval.sh [DATASET_NAME] [DATASET_PATH] [CHECKPOINT_PATH] [PLATFORM]
+
+    # standalone training example in GPU
+    $ bash run_standalone_train.sh [DATASET_NAME] [DATASET_PATH] [PLATFORM]
+    ```
+>>>>>>> 1c59567741... Add support of GPU to CRNN
 
 ## [Script Description](#contents)
 
@@ -123,20 +138,20 @@ crnn
 ├── convert_svt.py                              # Convert the original SVT dataset
 ├── requirements.txt                            # Requirements for this dataset
 ├── scripts
-│   ├── run_distribute_train.sh                 # Launch distributed training in Ascend(8 pcs)
-│   ├── run_eval.sh                             # Launch evaluation
-│   └── run_standalone_train.sh                 # Launch standalone training(1 pcs)
+│   ├── run_distribute_train.sh                 # Launch distributed training in Ascend(8 pcs)
+│   ├── run_eval.sh                             # Launch evaluation
+│   └── run_standalone_train.sh                 # Launch standalone training(1 pcs)
 ├── src
-│   ├── config.py                               # Parameter configuration
-│   ├── crnn.py                                 # crnn network definition
-│   ├── crnn_for_train.py                       # crnn network with grad, loss and gradient clip
-│   ├── dataset.py                              # Data preprocessing for training and evaluation
-│   ├── ic03_dataset.py                         # Data preprocessing for IC03
-│   ├── ic13_dataset.py                         # Data preprocessing for IC13
-│   ├── iiit5k_dataset.py                       # Data preprocessing for IIIT5K
-│   ├── loss.py                                 # Ctcloss definition
-│   ├── metric.py                               # accuracy metric for crnn network
-│   └── svt_dataset.py                          # Data preprocessing for SVT
+│   ├── config.py                               # Parameter configuration
+│   ├── crnn.py                                 # crnn network definition
+│   ├── crnn_for_train.py                       # crnn network with grad, loss and gradient clip
+│   ├── dataset.py                              # Data preprocessing for training and evaluation
+│   ├── ic03_dataset.py                         # Data preprocessing for IC03
+│   ├── ic13_dataset.py                         # Data preprocessing for IC13
+│   ├── iiit5k_dataset.py                       # Data preprocessing for IIIT5K
+│   ├── loss.py                                 # Ctcloss definition
+│   ├── metric.py                               # accuracy metric for crnn network
+│   └── svt_dataset.py                          # Data preprocessing for SVT
 └── train.py                                    # Training script
 ├── eval.py                                     # Evaluation Script
 ```
@@ -146,8 +161,8 @@ crnn
 #### Training Script Parameters
 
 ```shell
-# distributed training in Ascend
-Usage: bash run_distribute_train.sh [DATASET_NAME] [RANK_TABLE_FILE] [DATASET_PATH]
+# distributed training, please provide [RANK_TABLE_FILE] if using Ascend
+Usage: bash run_distribute_train.sh [DATASET_NAME] [DATASET_PATH] [PLATFORM] [RANK_TABLE_FILE](optional)
 
 # standalone training
 Usage: bash run_standalone_train.sh [DATASET_NAME] [DATASET_PATH] [PLATFORM]
@@ -158,9 +173,9 @@ Usage: bash run_standalone_train.sh [DATASET_NAME] [DATASET_PATH] [PLATFORM]
 Parameters for both training and evaluation can be set in config.py.
 
 ```shell
-max_text_length": 23,                     # max number of digits in each
-"image_width": 100,                        # width of text images
-"image_height": 32,                        # height of text images
+"max_text_length": 23,                       # max number of digits in each
+"image_width": 100,                          # width of text images
+"image_height": 32,                          # height of text images
 "batch_size": 64,                            # batch size of input tensor
 "epoch_size": 10,                            # only valid for taining, which is always 1
 "hidden_size": 256,                          # hidden size in LSTM layers
@@ -188,18 +203,18 @@ max_text_length": 23,                     # max number of digits in each
 
 ### [Training](#contents)
 
-- Run `run_standalone_train.sh` for non-distributed training of CRNN model, only support Ascend now.
+- Run `run_standalone_train.sh` for non-distributed training of CRNN model, support Ascend and GPU.
 
 ``` bash
-bash run_standalone_train.sh [DATASET_NAME] [DATASET_PATH] [PLATFORM](optional)
+bash run_standalone_train.sh [DATASET_NAME] [DATASET_PATH] [PLATFORM]
 ```
 
 #### [Distributed Training](#contents)
 
-- Run `run_distribute_train.sh` for distributed training of CRNN model on Ascend.
+- Run `run_distribute_train.sh` for distributed training of CRNN model on Ascend or GPU. Please provide [RANK_TABLE_FILE] if using Ascend.
 
 ``` bash
-bash run_distribute_train.sh [DATASET_NAME] [RANK_TABLE_FILE] [DATASET_PATH]
+bash run_distribute_train.sh [DATASET_NAME] [DATASET_PATH] [PLATFORM] [RANK_TABLE_FILE](optional)
 ```
 
 Check the `train_parallel0/log.txt` and you will get outputs as following:
@@ -216,7 +231,7 @@ Epoch time: 2743.688s, per step time: 0.097s
 - Run `run_eval.sh` for evaluation.
 
 ``` bash
-bash run_eval.sh [DATASET_NAME] [DATASET_PATH] [CHECKPOINT_PATH] [PLATFORM](optional)
+bash run_eval.sh [DATASET_NAME] [DATASET_PATH] [CHECKPOINT_PATH] [PLATFORM]
 ```
 
 Check the `eval/log.txt` and you will get outputs as following:
@@ -267,37 +282,37 @@ result CRNNAccuracy is: 0.806666666666
 
 #### [Training Performance](#contents)
 
-| Parameters                 | Ascend 910                                        |
-| -------------------------- | --------------------------------------------------|
-| Model Version              | v1.0                                              |
-| Resource                   | Ascend 910, CPU 2.60GHz 192cores, Memory 755G     |
-| uploaded Date              | 12/15/2020 (month/day/year)                       |
-| MindSpore Version          | 1.0.1                                             |
-| Dataset                    | Synth                                             |
-| Training Parameters        | epoch=10, steps per epoch=14110, batch_size = 64  |
-| Optimizer                  | SGD                                               |
-| Loss Function              | CTCLoss                                           |
-| outputs                    | probability                                       |
-| Loss                       | 0.0029097411                                      |
-| Speed                      | 118ms/step(8pcs)                                  |
-| Total time                 | 557 mins                                          |
-| Parameters (M)             | 83M (.ckpt file)                                  |
-| Checkpoint for Fine tuning | 20.3M (.ckpt file)                                |
+| Parameters                 | Ascend 910                                        | GPU Tesla V100                                    |
+| -------------------------- | --------------------------------------------------|---------------------------------------------------|
+| Model Version              | v1.0                                              | v2.0                                              |
+| Resource                   | Ascend 910, CPU 2.60GHz 192cores, Memory 755G     | GPU Tesla V100, CPU 2.50GHz 32cores, Memory 512G  |
+| uploaded Date              | 12/15/2020 (month/day/year)                       | 02/09/2021 (month/day/year)                       |
+| MindSpore Version          | 1.0.1                                             | 1.1.0                                             |
+| Dataset                    | Synth                                             | Synth                                             |
+| Training Parameters        | epoch=10, steps per epoch=14110, batch_size = 64  | epoch=10, steps per epoch=14110, batch_size = 64  |
+| Optimizer                  | SGD                                               | SGD                                               |
+| Loss Function              | CTCLoss                                           | CTCLoss                                           |
+| outputs                    | probability                                       | probability                                       |
+| Loss                       | 0.0029097411                                      | 0.26017407                                        |
+| Speed                      | 118ms/step(8pcs)                                  | 54ms/step(8pcs)                                   |
+| Total time                 | 557 mins                                          | 76 mins                                           |
+| Parameters (M)             | 83M (.ckpt file)                                  | 95.9M (.ckpt file)                                |
+| Checkpoint for Fine tuning | 20.3M (.ckpt file)                                |                                                   |
 | Scripts                    | [Link](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/crnn) | [Link](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/crnn) |
 
 #### [Evaluation Performance](#contents)
 
-| Parameters          | SVT                         | IIIT5K                      |
-| ------------------- | --------------------------- | --------------------------- |
-| Model Version       | V1.0                        | V1.0                        |
-| Resource            | Ascend 910                  | Ascend 910                  |
-| Uploaded Date       | 12/15/2020 (month/day/year) | 12/15/2020 (month/day/year) |
-| MindSpore Version   | 1.0.1                       | 1.0.1                       |
-| Dataset             | SVT                         | IIIT5K                      |
-| batch_size          | 1                           | 1                           |
-| outputs             | ACC                         | ACC                         |
-| Accuracy            | 80.8%                       | 79.7%                       |
-| Model for inference | 83M (.ckpt file)            | 83M (.ckpt file)            |
+| Parameters          | SVT                         | IIIT5K                      | SVT                         | IIIT5K                      |
+| ------------------- | --------------------------- | --------------------------- | --------------------------- | --------------------------- |
+| Model Version       | V1.0                        | V1.0                        | V2.0                        | V2.0                        |
+| Resource            | Ascend 910                  | Ascend 910                  | GPU Tesla V100              | GPU Tesla V100              |
+| Uploaded Date       | 12/15/2020 (month/day/year) | 12/15/2020 (month/day/year) | 02/09/2021 (month/day/year) | 02/09/2021 (month/day/year) |
+| MindSpore Version   | 1.0.1                       | 1.0.1                       | 1.1.0                       | 1.1.0                       |
+| Dataset             | SVT                         | IIIT5K                      | SVT                         | IIIT5K                      |
+| batch_size          | 1                           | 1                           | 1                           | 1                           |
+| outputs             | ACC                         | ACC                         | ACC                         | ACC                         |
+| Accuracy            | 80.8%                       | 79.7%                       | 81.0%                       | 79.7%                       |
+| Model for inference | 83M (.ckpt file)            | 83M (.ckpt file)            | 95.9M (.ckpt file)          | 95.9M (.ckpt file)          |
 
 ## [Description of Random Situation](#contents)
 
