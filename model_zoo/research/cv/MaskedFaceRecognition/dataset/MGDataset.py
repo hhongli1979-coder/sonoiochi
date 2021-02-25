@@ -3,15 +3,14 @@ import math
 import sys
 import os
 import os.path as osp
-import numpy as np
 from collections import defaultdict
-import logging
-from PIL import Image, ImageFile
-import cv2
 import random
-import dlib
+import numpy as np
+from PIL import ImageFile
+import cv2
+
 ImageFile.LOAD_TRUNCATED_IMAGES = True
-__all__ = ['DistributedPKSampler', 'PKDataset']
+__all__ = ['DistributedPKSampler', 'MGDataset']
 IMG_EXTENSIONS = ('.jpg', 'jpeg', '.png', '.ppm', '.bmp', 'pgm', '.tif', '.tiff', 'webp')
 
 
@@ -52,7 +51,7 @@ class DistributedPKSampler:
             indices = indices.tolist()
         else:
             indices = list(range(len(self.dataset.classes)))
- 
+
         indices += indices[:(self.total_ids - len(indices))]
         assert len(indices) == self.total_ids
 
@@ -113,7 +112,7 @@ def make_dataset(dir_name, class_to_idx, extensions=None, is_valid_file=None):
                 if os.path.isfile(mask_path) and is_valid(mask_path):
                     item = (mask_path, class_to_idx[target], scale)
                     images.append(item)
-         
+    
     return images
 
 
