@@ -146,7 +146,7 @@ def mean_ap(
     # (https://github.com/zhunzhong07/person-re-ranking/
     # blob/master/evaluation/utils/evaluation.m) and by Liang Zheng
     # (http://www.liangzheng.org/Project/project_reid.html).
-    # My current awkward solution is sticking to this older version. 
+    # My current awkward solution is sticking to this older version.
     # if cur_version != required_version:
     #   print('User Warning: Version {} is required for package scikit-learn, '
     #         'your current version is {}. '
