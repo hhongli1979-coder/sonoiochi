@@ -52,7 +52,7 @@ Status TensorOp::Compute(const std::shared_ptr<DeviceTensor> &input, std::shared
   IO_CHECK(input, output);
   return Status(StatusCode::kMDUnexpectedError,
                 "Wrong Compute() function is called. This is a function for operators which can be executed by"
-                "different device. If so, please implement it in the derived class.");
+                "different device(Such as GPU or Ascend310 etc.). If so, please implement it in the derived class.");
 }
 
 Status TensorOp::OutputShape(const std::vector<TensorShape> &inputs, std::vector<TensorShape> &outputs) {
@@ -74,6 +74,11 @@ Status TensorOp::OutputType(const std::vector<DataType> &inputs, std::vector<Dat
 Status TensorOp::SetAscendResource(const std::shared_ptr<DeviceResource> &resource) {
   return Status(StatusCode::kMDUnexpectedError,
                 "This is a CPU operator which doesn't have Ascend Resource. Please verify your context");
+
+  Status TensorOp::GetAscendParas(std::vector<uint32_t> * paras) {
+    return Status(StatusCode::kMDUnexpectedError,
+                  "This is a CPU operator whose private parameters are not accessble. Please verify your context");
+  }
 }
 }  // namespace dataset
 }  // namespace mindspore

@@ -138,5 +138,13 @@ Status DvppDecodeResizeCropJpegOp::SetAscendResource(const std::shared_ptr<Devic
   return Status::OK();
 }
 
+Status DvppDecodeResizeCropJpegOp::GetAscendParas(std::vector<uint32_t> *paras) {
+  paras->emplace_back((uint32_t)resized_height_);
+  paras->emplace_back((uint32_t)resized_width_);
+  paras->emplace_back((uint32_t)crop_height_);
+  paras->emplace_back((uint32_t)crop_width_);
+  return Status::OK();
+}
+
 }  // namespace dataset
 }  // namespace mindspore

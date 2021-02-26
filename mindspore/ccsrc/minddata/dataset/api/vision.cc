@@ -181,6 +181,15 @@ std::shared_ptr<TensorOperation> NormalizePad::Parse() {
   return std::make_shared<NormalizePadOperation>(mean_, std_, dtype_);
 }
 
+std::shared_ptr<TensorOperation> Normalize::Parse(const MapTargetDevice &env) {
+  if (env == MapTargetDevice::kAscend310) {
+#ifdef ENABLE_ACL
+    return std::make_shared<DvppNormalizeOperation>(mean_, std_);
+#endif
+  }
+  return std::make_shared<NormalizeOperation>(mean_, std_);
+}
+
 // Pad Transform Operation.
 Pad::Pad(std::vector<int32_t> padding, std::vector<uint8_t> fill_value, BorderType padding_mode)
     : padding_(padding), fill_value_(fill_value), padding_mode_(padding_mode) {}

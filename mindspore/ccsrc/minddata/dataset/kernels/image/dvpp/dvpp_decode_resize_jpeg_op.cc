@@ -134,5 +134,11 @@ Status DvppDecodeResizeJpegOp::SetAscendResource(const std::shared_ptr<DeviceRes
   processor_->SetResizeParas(resized_width_, resized_height_);
   return Status::OK();
 }
+
+Status DvppDecodeResizeJpegOp::GetAscendParas(std::vector<uint32_t> *paras) {
+  paras->emplace_back((uint32_t)resized_height_);
+  paras->emplace_back((uint32_t)resized_width_);
+  return Status::OK();
+}
 }  // namespace dataset
 }  // namespace mindspore

@@ -217,6 +217,8 @@ class TensorOp {
 
   virtual Status SetAscendResource(const std::shared_ptr<DeviceResource> &resource);
 
+  virtual Status GetAscendParas(std::vector<uint32_t> *paras);
+
  protected:
   bool is_deterministic_{true};
 };
