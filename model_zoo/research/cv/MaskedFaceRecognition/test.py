@@ -21,10 +21,10 @@ import numpy as np
 from test_dataset import create_dataset
 from config import config
 from mindspore import context
-from model.model import resnet50, TrainStepWrap, NetWithLossClass
 from mindspore.nn.dynamic_lr import piecewise_constant_lr, warmup_lr
 import mindspore.dataset.engine as de
 from mindspore.train.serialization import load_checkpoint
+from model.model import resnet50, TrainStepWrap, NetWithLossClass
 from utils.distance import compute_dist, compute_score
 
 random.seed(1)
@@ -44,7 +44,9 @@ context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", save_graphs
 local_data_url = 'data'
 local_train_url = 'ckpt'
 
-class Logger(object):
+
+class Logger():
+    '''Log'''
     def __init__(self, logFile="log_max.txt"):
         self.terminal = sys.stdout
         self.log = open(logFile, 'a')
@@ -57,7 +59,7 @@ class Logger(object):
     def flush(self):
         pass
 
-sys.stdout = Logger("log/log.txt")      
+sys.stdout = Logger("log/log.txt")     
 
 
 if __name__ == '__main__':
@@ -69,10 +71,9 @@ if __name__ == '__main__':
     lr_2 = piecewise_constant_lr([40*661, 80*661, 100*661], [0.01, 0.001, 0.0001])
     lr = lr_1 + lr_2
     train_net = TrainStepWrap(loss_net, lr, config.momentum, is_train=False)
-    query_dataset = create_dataset(data_dir=os.path.join('/home/dingfeifei/datasets', 'test/query'),
-                                     p=16, k=8, repeat_num=epoch_size)
+    query_dataset = create_dataset(data_dir=os.path.join('/home/dingfeifei/datasets', 'test/query'),                                  p=16, k=8, repeat_num=epoch_size)
     gallery_dataset = create_dataset(data_dir=os.path.join('/home/dingfeifei/datasets', 'test/gallery'), 
-                                     p=16, k=8, repeat_num=epoch_size)
+                    p=16, k=8, repeat_num=epoch_size)
 
     load_checkpoint("/home/dingfeifei/code/ms/checkpoints/40.ckpt", net=train_net)
 
@@ -85,7 +86,7 @@ if __name__ == '__main__':
         q_labels.append(label)
     q_feats = np.vstack(q_feats)
     q_labels = np.hstack(q_labels)
- 
+
     for data, gt_classes, theta in gallery_dataset:
         output = train_net(data, gt_classes, theta)
         output = output.asnumpy()
@@ -94,7 +95,8 @@ if __name__ == '__main__':
         g_labels.append(label)
     g_feats = np.vstack(g_feats)
     g_labels = np.hstack(g_labels)
- 
+
     q_g_dist = compute_dist(q_feats, g_feats, type='cosine')
     mAP, cmc_scores = compute_score(q_g_dist, q_labels, g_labels)
+
     print(mAP, cmc_scores)

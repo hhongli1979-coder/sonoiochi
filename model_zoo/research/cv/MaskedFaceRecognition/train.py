@@ -13,30 +13,21 @@
 # limitations under the License.
 # ============================================================================
 """train_imagenet."""
-import os
 import sys
 import argparse
 import random
+import pickle
 import numpy as np
 from train_dataset import create_dataset
 from config import config
 from mindspore import context
-from mindspore import Tensor
-from model.model import resnet50, NetWithLossClass, TrainStepWrap, TestStepWrap
-from mindspore.parallel._auto_parallel_context import auto_parallel_context
-from mindspore.nn.optim.momentum import Momentum
 from mindspore.nn.dynamic_lr import piecewise_constant_lr, warmup_lr
-from mindspore.nn.optim.sgd import SGD
-from mindspore.nn.loss import SoftmaxCrossEntropyWithLogits
-
-from mindspore.train.model import Model, ParallelMode
+from mindspore.train.model import Model
 from mindspore.train.serialization import load_param_into_net
-from mindspore.train.callback import ModelCheckpoint, CheckpointConfig, LossMonitor, TimeMonitor
-from mindspore.train.loss_scale_manager import FixedLossScaleManager
+from mindspore.train.callback import ModelCheckpoint, CheckpointConfig, LossMonitor # TimeMonitor
 import mindspore.dataset.engine as de
-from mindspore.communication.management import init
 from mindspore.nn.metrics import Accuracy
-import pickle
+from model.model import resnet50, NetWithLossClass, TrainStepWrap, TestStepWrap
 
 
 random.seed(1)
@@ -56,12 +47,13 @@ context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", save_graphs
 local_data_url = 'data'
 local_train_url = 'ckpt'
 
-class Logger(object):
-    def __init__(self, logFile ="log_max.txt"):
+class Logger():
+    '''Logger'''
+    def __init__(self, logFile="log_max.txt"):
         self.terminal = sys.stdout
-        self.log = open(logFile,'a')
+        self.log = open(logFile, 'a')
 
-    def write(self,message):
+    def write(self, message):
         self.terminal.write(message)
         self.log.write(message)
         self.log.flush()
@@ -78,22 +70,23 @@ if __name__ == '__main__':
     loss_net = NetWithLossClass(net)
 
     if args_opt.do_train:
-        dataset = create_dataset("/home/dingfeifei/datasets/faces_webface_112x112_raw_image", p=16, k=8, repeat_num=epoch_size)
+        dataset = create_dataset("/home/dingfeifei/datasets/faces_webface_112x112_raw_image", 
+                    p=16, k=8, repeat_num=epoch_size)
         step_size = dataset.get_dataset_size()
         lr_1 = warmup_lr(0.01, 661*20, 661, 20)
         lr_2 = piecewise_constant_lr([40*661, 80*661, 100*661], [0.01, 0.001, 0.0001])
         lr = lr_1+lr_2
-    
+
         train_net = TrainStepWrap(loss_net, lr, config.momentum)
         test_net = TestStepWrap(net)
-        
+    
         f = open("checkpoints/pretrained_resnet50.pkl", "rb")
         param_dict = pickle.load(f)
         load_param_into_net(net=train_net, parameter_dict=param_dict)
-        
+  
         model = Model(train_net, eval_network=test_net, metrics={"Accuracy": Accuracy()})
 
-       # time_cb = TimeMonitor(data_size=step_size)
+        # time_cb = TimeMonitor(data_size=step_size)
         loss_cb = LossMonitor()
         #cb = [time_cb, loss_cb]
         cb = [loss_cb]

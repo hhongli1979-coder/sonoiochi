@@ -90,7 +90,7 @@ class STN(nn.Cell):
         -----
         - height: desired height of grid/output. Used
           to downsample or upsample.
- 
+
         - width: desired width of grid/output. Used
           to downsample or upsample.
 
@@ -271,4 +271,4 @@ class STN(nn.Cell):
         out_fmap = self.bilinear_sampler(input_fmap, x_s, y_s)
         out_fmap = trans(out_fmap, (0, 3, 1, 2))
 
-        return out_fmap 
+        return out_fmap
