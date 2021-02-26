@@ -35,6 +35,7 @@ class TransposeFp16CPUKernel : public TransposeCPUKernel {
 
   int Init() override;
   int Run() override;
+  int NhNcTranspose(lite::Tensor *in_tensor, lite::Tensor *out_tensor, TransposeParameter *param);
 
  private:
   float16_t *in_data_fp16_ = nullptr;

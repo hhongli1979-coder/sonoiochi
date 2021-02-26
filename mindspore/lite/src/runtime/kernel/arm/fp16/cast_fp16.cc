@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -37,23 +37,6 @@ int CastFp16Run(void *cdata, int task_id) {
 }
 }  // namespace
 
-int CastFp16CPUKernel::Init() {
-  if (!InferShapeDone()) {
-    return RET_OK;
-  }
-  return ReSize();
-}
-
-int CastFp16CPUKernel::ReSize() {
-  data_num_ = in_tensors_.at(0)->ElementsNum();
-  if (data_num_ == 0) {
-    return RET_OK;
-  }
-  op_parameter_->thread_num_ = MSMIN(op_parameter_->thread_num_, static_cast<int>(data_num_));
-  stride_ = UP_DIV(data_num_, op_parameter_->thread_num_);
-  return RET_OK;
-}
-
 int CastFp16CPUKernel::DoCast(int thread_id) {
   auto input = in_tensors_.at(0);
   int data_num = MSMIN(stride_, data_num_ - thread_id * stride_);
@@ -78,7 +61,7 @@ int CastFp16CPUKernel::DoCast(int thread_id) {
                        reinterpret_cast<int32_t *>(output_data) + offset, data_num);
         break;
       case kNumberTypeFloat32:
-        Float16ToFloat32(reinterpret_cast<float16_t *>(input->MutableData()) + offset,
+        Float16ToFloat32(reinterpret_cast<float16_t *>(input->data_c()) + offset,
                          reinterpret_cast<float *>(output_data) + offset, data_num);
         break;
       case kNumberTypeFloat16:
@@ -86,7 +69,7 @@ int CastFp16CPUKernel::DoCast(int thread_id) {
                reinterpret_cast<float16_t *>(input->data_c()) + offset, data_num * sizeof(float16_t));
         break;
       default:
-        MS_LOG(ERROR) << "Unsupported output data type " << output_data_type;
+        MS_LOG(ERROR) << "Unsupported type cast: from " << input_data_type << " to " << output_data_type;
         return RET_ERROR;
     }
   } else if (input_data_type == kNumberTypeFloat32) {
@@ -104,15 +87,15 @@ int CastFp16CPUKernel::DoCast(int thread_id) {
                data_num * sizeof(float));
         break;
       case kNumberTypeFloat16:
-        Float32ToFloat16(reinterpret_cast<float *>(input->MutableData()) + offset,
+        Float32ToFloat16(reinterpret_cast<float *>(input->data_c()) + offset,
                          reinterpret_cast<float16_t *>(output_data) + offset, data_num);
         break;
       default:
-        MS_LOG(ERROR) << "Unsupported output data type " << output_data_type;
+        MS_LOG(ERROR) << "Unsupported type cast: from " << input_data_type << " to " << output_data_type;
         return RET_ERROR;
     }
   } else {
-    MS_LOG(ERROR) << "Unsupported input data type " << input_data_type;
+    MS_LOG(ERROR) << "Unsupported type cast: from " << input_data_type << " to " << output_data_type;
     return RET_ERROR;
   }
   return RET_OK;

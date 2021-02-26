@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,7 +18,7 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_NPU_SCALE_NPU_H_
 #include <vector>
 #include "include/graph/op/nn_defs.h"
-#include "nnacl/scale.h"
+#include "nnacl/scale_parameter.h"
 #include "src/runtime/kernel/npu/npu_kernel.h"
 namespace mindspore::kernel {
 class ScaleNPUKernel : public NPUKernel {

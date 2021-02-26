@@ -68,6 +68,8 @@ int Where::InferShape(std::vector<Tensor *> inputs_, std::vector<Tensor *> outpu
   MS_ASSERT(output != nullptr);
   // Need to dynamically allocate at runtime.
   if (inputs_.size() == kSingleNum) {
+    output->set_data_type(kNumberTypeInt32);
+    output->set_format(input->format());
     return RET_INFER_INVALID;
   }
 
