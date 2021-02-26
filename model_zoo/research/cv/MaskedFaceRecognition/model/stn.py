@@ -1,16 +1,16 @@
+"""STN module"""
+import numpy as np
 import mindspore
-import sys
 from mindspore import Tensor
 from mindspore.ops import operations as P
 from mindspore.ops import composite as C
-import numpy as np
 import mindspore.nn as nn
 
 class STN(nn.Cell):
     '''STN'''
     def __init__(self, H, W):
         super(STN, self).__init__()
-        batch_size = 1 
+        batch_size = 1
         x = np.linspace(-1.0, 1.0, H)
         y = np.linspace(-1.0, 1.0, W)
         x_t, y_t = np.meshgrid(x, y)
@@ -63,7 +63,7 @@ class STN(nn.Cell):
         tile = P.Tile()
         batch_idx = P.Slice()(self.batch_idx, (0, 0, 0), (batch_size, 1, 1))
         b = tile(batch_idx, (1, height, width))
-   
+
         expand_dims = P.ExpandDims()
         b = expand_dims(b, 3)
         x = expand_dims(x, 3)
@@ -84,16 +84,16 @@ class STN(nn.Cell):
         used with the bilinear sampler on the input feature
         map, will create an output feature map that is an
         affine transformation [1] of the input feature map.
- 
+
         zero = Tensor(np.zeros([]), mindspore.float32)
         Input
         -----
         - height: desired height of grid/output. Used
           to downsample or upsample.
-    
+ 
         - width: desired width of grid/output. Used
           to downsample or upsample.
-    
+
         - theta: affine transform matrices of shape (num_batch, 2, 3).
           For each image in the batch, we have 6 theta parameters of
           the form (2x3) that define the affine transformation T.
@@ -119,7 +119,7 @@ class STN(nn.Cell):
         # transform the sampling grid - batch multiply
         matmul = P.BatchMatMul()
         tile = P.Tile()
-        sampling_grid = tile(self.sampling_grid, (num_batch, 1, 1)) 
+        sampling_grid = tile(self.sampling_grid, (num_batch, 1, 1))
         cast = P.Cast()
         sampling_grid = cast(sampling_grid, mindspore.float32)
 
@@ -175,13 +175,13 @@ class STN(nn.Cell):
         x1 = C.clip_by_value(x1, zero, max_x)
         y0 = C.clip_by_value(y0, zero, max_y)
         y1 = C.clip_by_value(y1, zero, max_y)
-    
+
         # get pixel value at corner coords
         Ia = self.get_pixel_value(img, x0, y0)
         Ib = self.get_pixel_value(img, x0, y1)
         Ic = self.get_pixel_value(img, x1, y0)
         Id = self.get_pixel_value(img, x1, y1)
-   
+
         # recast as float for delta calculation
         x0 = cast(x0, mindspore.float32)
         x1 = cast(x1, mindspore.float32)
@@ -196,10 +196,10 @@ class STN(nn.Cell):
 
         # add dimension for addition
         expand_dims = P.ExpandDims()
-        wa = expand_dims(wa,3)
-        wb = expand_dims(wb,3)
-        wc = expand_dims(wc,3)
-        wd = expand_dims(wd,3)
+        wa = expand_dims(wa, 3)
+        wb = expand_dims(wb, 3)
+        wc = expand_dims(wc, 3)
+        wd = expand_dims(wd, 3)
 
         # compute output
         add_n = P.AddN()
@@ -243,8 +243,8 @@ class STN(nn.Cell):
          -----
         [1]: 'Spatial Transformer Networks', Jaderberg et. al,
              (https://arxiv.org/abs/1506.02025)
-    
         """
+
         # grab input dimensions
         trans = P.Transpose()
         input_fmap = trans(input_fmap, (0, 2, 3, 1))
@@ -271,14 +271,4 @@ class STN(nn.Cell):
         out_fmap = self.bilinear_sampler(input_fmap, x_s, y_s)
         out_fmap = trans(out_fmap, (0, 3, 1, 2))
 
-        return out_fmap  
-
-  
-if __name__ == '__main__':
-    input_map = np.load("input_map.npy")
-    theta = np.load("theta.npy")
-    input_map = Tensor(input_map, dtype=mindspore.float32)
-    theta = Tensor(theta, dtype=mindspore.float32)
-    theta[:, :] = Tensor(np.zeros([]), dtype=mindspore.float32)
-    stn = STN(128, 128)
-    out = stn(input_map, theta)
+        return out_fmap 
