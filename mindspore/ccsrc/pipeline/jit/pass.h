@@ -39,6 +39,7 @@ bool ConvertPrepareAdapt(const ResourcePtr &res);
 bool AddCacheEmbeddingPass(const ResourcePtr &res);
 bool InferenceOptPreparePass(const ResourcePtr &res);
 void ReclaimOptimizer();
+void UpdateFuncGraphParameter(const FuncGraphPtr &func_graph);
 bool PynativeOptPass(const ResourcePtr &res);
 }  // namespace pipeline
 }  // namespace mindspore

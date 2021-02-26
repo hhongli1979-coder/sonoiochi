@@ -37,6 +37,12 @@ def _zeros_like_bool(x):
     return False
 
 
+@zeros_like_leaf.register("String")
+def _zeros_like_str(x):
+    """Returns False if x is a bool."""
+    return ""
+
+
 newenv = base.EnvInstance_()
 
 

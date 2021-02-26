@@ -184,6 +184,7 @@ def test_bprop_with_wrong_output_num(enable_check_bprop):
             return BpropWithWrongOutputNum()(x, y)
 
     with pytest.raises(ValueError):
+        context.set_context(mode=context.GRAPH_MODE)
         grad_all(BpropWithWrongOutputNumCell())(Tensor(np.array(1).astype(np.int32)),
                                                 Tensor(np.array(2).astype(np.int32)))
 
@@ -219,6 +220,7 @@ def test_bprop_with_wrong_output_type(enable_check_bprop):
             return BpropWithWrongOutputType()(x)
 
     with pytest.raises(TypeError):
+        context.set_context(mode=context.GRAPH_MODE)
         grad_all(BpropWithWrongOutputTypeCell())(Tensor(np.ones([64, 10]).astype(np.int32)))
 
 
@@ -255,6 +257,7 @@ def test_bprop_with_wrong_output_shape(enable_check_bprop):
             return BpropWithWrongOutputShape()(x)
 
     with pytest.raises(ValueError):
+        context.set_context(mode=context.GRAPH_MODE)
         net = BpropWithWrongOutputShapeCell()
         net.set_grad()
         grad_all(net)(Tensor(np.ones([64, 10]).astype(np.int32)))

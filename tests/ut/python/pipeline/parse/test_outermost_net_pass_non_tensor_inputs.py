@@ -30,8 +30,8 @@ class FirstInputTupleNet(nn.Cell):
 
     def construct(self, tuple_a, tensor_x, list_b, tensor_y, scalar, dict_c, flag):
         if flag:
-            return tensor_x - tuple_a[2] + list_b[1][1]["x"] - tensor_y + scalar - dict_c["x"]
-        return tensor_x + tuple_a[2] - list_b[1][1]["y"] + tensor_y - scalar + dict_c["y"]
+            return tensor_x * tensor_x - tuple_a[2] + list_b[1][1]["x"] - tensor_y * tensor_y + scalar - dict_c["x"]
+        return tensor_x * tensor_x + tuple_a[2] - list_b[1][1]["y"] + tensor_y * tensor_y - scalar + dict_c["y"]
 
 
 class GradNet(nn.Cell):
@@ -50,7 +50,6 @@ y = Tensor(np.ones((2, 2), np.float32) * 2)
 z = Tensor(np.ones((2, 2), np.float32) * 3)
 w = Tensor(np.ones((2, 2), np.float32) * 4)
 sl = 6
-s = "ok"
 arg_t0 = (x, y, z, w)
 arg_t1 = (w, y, z, w)
 arg_l0 = [[x, x], [[x, y], {"x": x, "y": y, "z": x, "p": y}]]
@@ -59,6 +58,7 @@ args_d0 = {"x": x, "y": y}
 args_d1 = {"x": x, "y": y}
 flag_0 = True
 flag_1 = False
+flag_2 = "ok"
 
 
 p = Parameter(x, name="weight")
@@ -71,12 +71,13 @@ grad_all_inputs_net = GradNet(forward_net, get_all=True)
 def test_outermost_net_inputs_including_non_tensor():
     forward_net(arg_t0, z, arg_l0, w, sl, args_d0, flag_0)
     forward_net(arg_t1, z, arg_l1, x, sl, args_d1, flag_1)
+    forward_net(arg_t1, z, arg_l1, x, sl, args_d1, flag_2)
 
 
 def test_grad_net_inputs_including_non_tensor():
     assert len(grad_all_inputs_net(arg_t0, z, arg_l0, w, sl, args_d0, flag_0)) == 2
     assert len(grad_all_inputs_net(arg_t1, z, arg_l1, x, sl, args_d1, flag_1)) == 2
-
+    assert len(grad_all_inputs_net(arg_t1, z, arg_l1, x, sl, args_d1, flag_2)) == 2
 
 def test_grad_first_input_net():
     class FirstInputTensorNet(nn.Cell):
@@ -96,19 +97,10 @@ def test_grad_first_input_net():
     assert not grad_fist_input_tuple_net(arg_t0, z, arg_l0, w, sl, args_d0, flag_0)
 
 
-def test_net_inputs_including_str():
-    with pytest.raises(TypeError) as err:
-        grad_all_inputs_net(arg_t0, s, arg_l0, w, sl, args_d0, flag_0)
-    assert "The inputs types of the outermost network support bool, int, float, tensor, " \
-           "mstype.Number(mstype.bool, mstype.int, mstype.float, mstype.uint), " \
-           "and tuple or list containing only these types, and dict whose values are these types, " \
-           "but got 1th arg is ok" in str(err.value)
-
-
 def test_outermost_net_pass_parameter():
     with pytest.raises(TypeError) as err:
         forward_net(arg_t0, p, arg_l0, w, sl, args_d0, flag_0)
-    assert "The inputs types of the outermost network support bool, int, float, tensor, " \
+    assert "The inputs types of the outermost network support bool, int, float, str, Tensor, " \
            "mstype.Number(mstype.bool, mstype.int, mstype.float, mstype.uint), " \
            "and tuple or list containing only these types, and dict whose values are these types, " \
            "but got 1th arg is Parameter (name=weight, shape=(2, 2), dtype=Float32, requires_grad=True)" \
@@ -118,7 +110,7 @@ def test_outermost_net_pass_parameter():
 def test_outermost_net_pass_tuple_including_parameter():
     with pytest.raises(TypeError) as err:
         forward_net(arg_t0, z, arg_l0, sl, args_d0, flag_0, (z, w, p))
-    assert "The inputs types of the outermost network support bool, int, float, tensor, " \
+    assert "The inputs types of the outermost network support bool, int, float, str, Tensor, " \
            "mstype.Number(mstype.bool, mstype.int, mstype.float, mstype.uint), " \
            "and tuple or list containing only these types, and dict whose values are these types, " \
            "but got 6th arg is (" in str(err.value)
@@ -127,7 +119,7 @@ def test_outermost_net_pass_tuple_including_parameter():
 def test_outermost_net_pass_list_including_parameter():
     with pytest.raises(TypeError) as err:
         forward_net(arg_t0, z, arg_l0, sl, [z, w, p], args_d0, flag_0)
-    assert "The inputs types of the outermost network support bool, int, float, tensor, " \
+    assert "The inputs types of the outermost network support bool, int, float, str, Tensor, " \
            "mstype.Number(mstype.bool, mstype.int, mstype.float, mstype.uint), " \
            "and tuple or list containing only these types, and dict whose values are these types, " \
            "but got 4th arg is [" in str(err.value)
@@ -136,7 +128,25 @@ def test_outermost_net_pass_list_including_parameter():
 def test_grad_net_pass_dict_including_parameter():
     with pytest.raises(TypeError) as err:
         grad_all_inputs_net(arg_t0, z, arg_l0, {"x": z, "y": w, "z": p}, sl, args_d0, flag_0)
-    assert "The inputs types of the outermost network support bool, int, float, tensor, " \
+    assert "The inputs types of the outermost network support bool, int, float, str, Tensor, " \
+           "mstype.Number(mstype.bool, mstype.int, mstype.float, mstype.uint), " \
+           "and tuple or list containing only these types, and dict whose values are these types, " \
+           "but got 3th arg is " in str(err.value)
+
+    with pytest.raises(TypeError) as err:
+        context.set_context(mode=context.PYNATIVE_MODE)
+        grad_all_inputs_net(arg_t0, z, arg_l0, {"x": z, "y": w, "z": p}, sl, args_d0, flag_0)
+    assert "The inputs types of the outermost network support bool, int, float, str, Tensor, " \
            "mstype.Number(mstype.bool, mstype.int, mstype.float, mstype.uint), " \
            "and tuple or list containing only these types, and dict whose values are these types, " \
            "but got 3th arg is {" in str(err.value)
+
+
+def test_outermost_net_inputs_including_non_tensor_pynative():
+    context.set_context(mode=context.PYNATIVE_MODE)
+    # forward_net(arg_t0, z, arg_l0, w, sl, args_d0, flag_0)
+    # forward_net(arg_t1, z, arg_l1, x, sl, args_d1, flag_1)
+    # forward_net(arg_t1, z, arg_l1, x, sl, args_d1, flag_2)
+    grad_all_inputs_net(arg_t0, z, arg_l0, w, sl, args_d0, flag_0)
+    # grad_all_inputs_net(arg_t1, z, arg_l1, x, sl, args_d1, flag_1)
+    # grad_all_inputs_net(arg_t1, z, arg_l1, x, sl, args_d1, flag_2)
