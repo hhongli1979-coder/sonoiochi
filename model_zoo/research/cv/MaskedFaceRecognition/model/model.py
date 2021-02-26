@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """ResNet."""
+import math
 import numpy as np
 import mindspore
 from mindspore import ParameterTuple
@@ -26,10 +27,7 @@ from mindspore.common.initializer import HeNormal
 from mindspore.common.initializer import Normal
 from mindspore  import Tensor
 from .stn import STN
-from mindspore.common.parameter import Parameter
-import mindspore.common.dtype as mstype
-import math
-import time
+
 
 def _weight_variable(shape, factor=0.01):
     init_value = np.random.randn(*shape).astype(np.float32) * factor
@@ -39,7 +37,6 @@ def _weight_variable(shape, factor=0.01):
 def _conv3x3(in_channel, out_channel, stride=1):
     n = 3*3*out_channel
     normal = Normal(math.sqrt(2. / n))
-    weight_shape = (out_channel, in_channel, 3, 3)
     return nn.Conv2d(in_channel, out_channel,
                      kernel_size=3, stride=stride, padding=1, pad_mode='pad', weight_init=normal)
 
@@ -47,7 +44,6 @@ def _conv3x3(in_channel, out_channel, stride=1):
 def _conv1x1(in_channel, out_channel, stride=1):
     n = 1*1*out_channel
     normal = Normal(math.sqrt(2. / n))
-    weight_shape = (out_channel, in_channel, 1, 1)
     return nn.Conv2d(in_channel, out_channel,
                      kernel_size=1, stride=stride, padding=0, pad_mode='same', weight_init=normal)
 
@@ -55,7 +51,6 @@ def _conv1x1(in_channel, out_channel, stride=1):
 def _conv7x7(in_channel, out_channel, stride=1):
     n = 7*7*out_channel
     normal = Normal(math.sqrt(2. / n))
-    weight_shape = (out_channel, in_channel, 7, 7)
     return nn.Conv2d(in_channel, out_channel,
                      kernel_size=7, stride=stride, padding=3, pad_mode='pad', weight_init=normal)
 
@@ -161,7 +156,6 @@ class HardAttn(nn.Cell):
     '''LPD module'''
     def __init__(self, in_channels):
         super(HardAttn, self).__init__()
-        layers = []
         self.relu = nn.ReLU()
         self.fc1 = _fc(128*128, 32)
         self.bn1 = _bn1(32)
@@ -301,15 +295,15 @@ class ResNet(nn.Cell):
     def stn(self, x, stn_theta):
         '''stn'''
         x_size = self.shape(x)
-        stn_theta = self.tanh(stn_theta)
-        theta1, theta5, theta6, theta3 = self.split(stn_theta)
+        theta = self.tanh(stn_theta)
+        theta1, theta5, theta6, theta3 = self.split(theta)
         theta_0 = self.slice(self.theta_0, (0, 0), (x_size[0], 4))
         theta2, theta4, _, _ = self.split(theta_0)
         theta = self.concat((theta1, theta2, theta3, theta4, theta5, theta6))
         flip_feature = self.STN(x, theta)
         return flip_feature, theta5
 
- 
+
     def construct(self, x):
         '''construct'''
         stn_theta = self.ha3(x)
@@ -326,7 +320,7 @@ class ResNet(nn.Cell):
         out = self.max(c5, (2, 3))
         out = self.global_bn(out)
         global_f = self.flatten(out)
-   
+
         x_p = self.conv1(x_p)
         x_p = self.bn1(x_p)
         x_p = self.relu(x_p)
@@ -403,7 +397,7 @@ class TestStepWrap(nn.Cell):
 
     def construct(self, x, labels):
         '''construct'''
-        logits_global, logits_partial, _, _, = self.network(x)
+        logits_global, _, _, _, = self.network(x)
         pred_probs = self.sigmoid(logits_global)
 
         return logits_global, pred_probs, labels
@@ -456,4 +450,4 @@ if __name__ == '__main__':
     np.random.seed(42)
     input_map = Tensor(np.random.randint(0, 255, (2, 3, 128, 128)).astype(np.float32), dtype=mindspore.float32)
     stn_theta = Tensor(np.random.rand(2, 6).astype(np.float32), dtype=mindspore.float32)
-    _, _, f1, f2 = net(input_map, stn_theta)  
+    _, _, f1, f2 = net(input_map, stn_theta) 

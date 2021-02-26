@@ -112,7 +112,7 @@ def make_dataset(dir_name, class_to_idx, extensions=None, is_valid_file=None):
                 if os.path.isfile(mask_path) and is_valid(mask_path):
                     item = (mask_path, class_to_idx[target], scale)
                     images.append(item)
-    
+
     return images
 
 
