@@ -35,9 +35,8 @@ typedef struct {
 class ArithmeticFP16CPUKernel : public ArithmeticCPUKernel {
  public:
   ArithmeticFP16CPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
-                          const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx,
-                          const mindspore::lite::PrimitiveC *primitive)
-      : ArithmeticCPUKernel(parameter, inputs, outputs, ctx, primitive) {}
+                          const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
+      : ArithmeticCPUKernel(parameter, inputs, outputs, ctx) {}
   ~ArithmeticFP16CPUKernel() = default;
   int ReSize() override;
   int Run() override;

@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,9 +17,8 @@
 #include "tools/optimizer/fusion/conv_conv_fusion.h"
 #include <functional>
 #include <memory>
-#include "schema/inner/model_generated.h"
-#include "src/ops/conv2d.h"
-#include "src/ops/primitive_c.h"
+#include <vector>
+#include "ops/fusion/conv2d_fusion.h"
 #include "tools/optimizer/common/gllo_utils.h"
 
 namespace mindspore::opt {
@@ -35,9 +34,22 @@ constexpr size_t kNHWC_WDim = 2;
 constexpr size_t kNHWC_CDim = 3;
 
 bool IsCommonConvNode(const BaseRef &n) {
-  if (utils::isa<CNodePtr>(n) || utils::isa<ValueNodePtr>(n)) {
-    auto type = opt::GetCNodeType(n);
-    return type == schema::PrimitiveType_Conv2D;
+  if (utils::isa<AnfNodePtr>(n)) {
+    auto anf_node = utils::cast<AnfNodePtr>(n);
+    if (!CheckPrimitiveType(anf_node, prim::kPrimConv2DFusion)) {
+      return false;
+    }
+    std::shared_ptr<ops::Conv2DFusion> conv = nullptr;
+    if (utils::isa<CNodePtr>(anf_node)) {
+      auto c_node = anf_node->cast<CNodePtr>();
+      conv = GetValueNode<std::shared_ptr<ops::Conv2DFusion>>(c_node->input(0));
+    } else if (utils::isa<ValueNodePtr>(anf_node)) {
+      conv = GetValueNode<std::shared_ptr<ops::Conv2DFusion>>(anf_node);
+    }
+    if (conv == nullptr) {
+      return false;
+    }
+    return conv->GetAttr(ops::kIsDepthWise) == nullptr || !GetValue<bool>(conv->GetAttr(ops::kIsDepthWise));
   }
   return false;
 }
@@ -146,6 +158,53 @@ STATUS GenNewConvWeight(const ParameterPtr &down_weight_node, const ParameterPtr
   new_weight_node->set_default_param(param_value);
   new_weight_node->set_abstract(down_weight_node->abstract());
   return RET_OK;
+}
+
+void ReplaceParametersAndNodes(const FuncGraphPtr &func_graph, const CNodePtr &up_conv_cnode,
+                               const CNodePtr &down_conv_cnode) {
+  auto down_weight_parameter = down_conv_cnode->input(kConvWeightIndex)->cast<ParameterPtr>();
+  auto up_weight_parameter = up_conv_cnode->input(kConvWeightIndex)->cast<ParameterPtr>();
+  auto new_weight_paramter = func_graph->add_parameter();
+  if (GenNewConvWeight(down_weight_parameter, up_weight_parameter, new_weight_paramter) != RET_OK) {
+    MS_LOG(ERROR) << "GenNewConvWeight failed.";
+    return;
+  }
+  auto manager = func_graph->manager();
+  manager->Replace(up_weight_parameter, new_weight_paramter);
+  // whether up conv node has bias
+  if (up_conv_cnode->inputs().size() == kConvWithBiasLen) {
+    ParameterPtr down_bias_parameter;
+    if (down_conv_cnode->inputs().size() == kConvWithBiasLen) {
+      down_bias_parameter = down_conv_cnode->input(kConvBiasIndex)->cast<ParameterPtr>();
+    }
+    auto up_bias_parameter = up_conv_cnode->input(kConvBiasIndex)->cast<ParameterPtr>();
+    auto new_bias_parameter = func_graph->add_parameter();
+    if (GenNewConvBias(down_bias_parameter, down_weight_parameter, up_bias_parameter, new_bias_parameter) != RET_OK) {
+      MS_LOG(ERROR) << "GenNewConvBias failed.";
+      return;
+    }
+    manager->Replace(up_bias_parameter, new_bias_parameter);
+  } else {
+    if (down_conv_cnode->size() == kConvWithBiasLen) {
+      up_conv_cnode->add_input(down_conv_cnode->input(kConvBiasIndex));
+    }
+  }
+  MS_LOG(INFO) << "fusion node success:" << down_conv_cnode->fullname_with_scope();
+  // delete down conv node
+  manager->Replace(down_conv_cnode, down_conv_cnode->input(1));
+}
+
+bool IsPrimitiveProper(const CNodePtr &up_conv_cnode, const CNodePtr &down_conv_cnode) {
+  auto down_conv_primitive = GetValueNode<std::shared_ptr<ops::Conv2DFusion>>(down_conv_cnode->input(0));
+  MS_ASSERT(down_conv_primitive != nullptr);
+  auto up_conv_primitive = GetValueNode<std::shared_ptr<ops::Conv2DFusion>>(up_conv_cnode->input(0));
+  MS_ASSERT(up_conv_primitive != nullptr);
+  auto stride_down_need = std::vector<int64_t>{1, 1};
+  return (up_conv_primitive->GetAttr(ops::kActivationType) == nullptr ||
+          up_conv_primitive->get_activation_type() == mindspore::NO_ACTIVATION) &&
+         up_conv_primitive->get_group() == 1 && down_conv_primitive->get_group() == 1 &&
+         (down_conv_primitive->GetAttr(ops::kStride) == nullptr ||
+          down_conv_primitive->get_stride() == stride_down_need);
 }
 }  // namespace
 const BaseRef ConvConvFusion::DefinePattern() const {

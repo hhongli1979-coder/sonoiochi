@@ -222,7 +222,7 @@ if(ENABLE_CONVERTER)
     include(${TOP_DIR}/cmake/external_libs/eigen.cmake)
     include(${TOP_DIR}/cmake/external_libs/protobuf.cmake)
     add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/tools/converter)
-    add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/micro/coder)
+    #add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/micro/coder)
 endif()
 
 if(PLATFORM_ARM32 OR PLATFORM_ARM64)
