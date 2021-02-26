@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -37,8 +37,8 @@ class RandomStandardNormal : public PrimitiveC {
   void set_seed(const int64_t seed);
   void set_seed2(const int64_t seed2);
 
-  bool get_seed() const;
-  bool get_seed2() const;
+  int64_t get_seed() const;
+  int64_t get_seed2() const;
 };
 
 AbstractBasePtr RandomStandardNormalInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
