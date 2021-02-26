@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_NNACL_FP32_GRAD_LAYERNORM_H_
-#define MINDSPORE_LITE_NNACL_FP32_GRAD_LAYERNORM_H_
+#ifndef MINDSPORE_LITE_NNACL_FP32_GRAD_LAYERNORM_GRAD_H_
+#define MMINDSPORE_LITE_NNACL_FP32_GRAD_LAYERNORM_GRAD_H_
 
 #ifdef __cplusplus
 extern "C" {
@@ -27,4 +27,4 @@ void LayerNormGrad(const float *x, const float *dy, const float *var, const floa
 #ifdef __cplusplus
 }
 #endif
-#endif  // MINDSPORE_LITE_NNACL_FP32_GRAD_LAYERNORM_H_
+#endif  // MINDSPORE_LITE_NNACL_FP32_GRAD_LAYERNORM_GRAD_H_

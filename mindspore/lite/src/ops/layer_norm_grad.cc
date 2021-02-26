@@ -128,11 +128,6 @@ int LayerNormGrad::InferShape(std::vector<lite::Tensor *> inputs, std::vector<li
   output_dg->set_shape(param_shape);
   output_db->set_shape(param_shape);
 
-  auto begin_norm_axis = GetBeginNormAxis();
-  if (begin_norm_axis < 0) {
-    begin_norm_axis += input_x_shape.size();
-  }
-
   output_dx->set_shape(input_x_shape);
   return RET_OK;
 }

@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_NNACL_FP32_LAYER_NORM_H_
-#define MINDSPORE_LITE_NNACL_FP32_LAYER_NORM_H_
+#ifndef  MINDSPORE_LITE_NNACL_FP32_LAYER_NORM_FP32_H_
+#define  MINDSPORE_LITE_NNACL_FP32_LAYER_NORM_FP32_H_
 
 #include "nnacl/op_base.h"
 #include "nnacl/layer_norm_parameter.h"
@@ -29,4 +29,4 @@ int LayerNorm(const float *src_data, const float *gamma_data, const float *beta_
 }
 #endif
 
-#endif  // MINDSPORE_LITE_NNACL_FP32_LAYER_NORM_H_
+#endif  //  MINDSPORE_LITE_NNACL_FP32_LAYER_NORM_FP32_H_
