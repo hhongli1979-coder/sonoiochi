@@ -27,7 +27,6 @@ int ScatterNdInferShape(const TensorC *const *inputs, size_t inputs_size, Tensor
   if (shape->data_ == NULL) {
     return NNACL_INFER_INVALID;
   }
-  // const TensorC *indices = inputs[1];
   const TensorC *update = inputs[2];
   TensorC *output = outputs[0];
 

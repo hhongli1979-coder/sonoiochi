@@ -30,6 +30,14 @@ bool CheckInputs(const TensorC *const *inputs, size_t inputs_size) {
   return true;
 }
 
+int HandleAxesCheckNull(const TensorC *input_tensor, const TensorC *begin_tensor, int *begin_data,
+                        const TensorC *end_tensor, int *end_data) {
+  if (input_tensor == NULL || begin_tensor == NULL || end_tensor == NULL || begin_data == NULL || end_data == NULL) {
+    return NNACL_NULL_PTR;
+  }
+  return NNACL_OK;
+}
+
 int HandleAxesInputExist(const TensorC *const *inputs, int *ndim_, int *in_shape_, int *begins_, int *strides_,
                          int *ends_) {
   const TensorC *input_tensor = inputs[0];
@@ -37,9 +45,12 @@ int HandleAxesInputExist(const TensorC *const *inputs, int *ndim_, int *in_shape
   int *begin_data = (int *)(begin_tensor->data_);
   const TensorC *end_tensor = inputs[2];
   int *end_data = (int *)(end_tensor->data_);
-  if (input_tensor == NULL || begin_tensor == NULL || end_tensor == NULL || begin_data == NULL || end_data == NULL) {
-    return NNACL_NULL_PTR;
+
+  int handle_check_ret = HandleAxesCheckNull(input_tensor, begin_tensor, begin_data, end_tensor, end_data);
+  if (handle_check_ret != NNACL_OK) {
+    return handle_check_ret;
   }
+
   // when input contains axes, begins, ends, strides will be expand to the same length as input rank
   *ndim_ = (int)(input_tensor->shape_size_);
   int begin_ndim = GetElementNum(begin_tensor);
@@ -47,7 +58,6 @@ int HandleAxesInputExist(const TensorC *const *inputs, int *ndim_, int *in_shape
   int *axes_data = NULL;
   const TensorC *axes_tensor = inputs[3];
   if (GetElementNum(axes_tensor) != 0) {
-    // MS_ASSERT(axes_tensor->ElementsNum() == begin_ndim);
     if (GetElementNum(axes_tensor) != begin_ndim) {
       return NNACL_ERR;
     }
@@ -60,7 +70,6 @@ int HandleAxesInputExist(const TensorC *const *inputs, int *ndim_, int *in_shape
   int *stride_data = NULL;
   const TensorC *stride_tensor = inputs[4];
   if (GetElementNum(stride_tensor) != 0) {
-    // MS_ASSERT(stride_tensor->ElementsNum() == begin_ndim);
     if (GetElementNum(stride_tensor) != begin_ndim) {
       return NNACL_ERR;
     }
@@ -76,7 +85,6 @@ int HandleAxesInputExist(const TensorC *const *inputs, int *ndim_, int *in_shape
       axes[i] = i;
     }
   } else {
-    // axes.assign(axes_data, axes_data + begin_ndim);
     for (size_t i = 0; i < begin_ndim; i++) {
       axes[i] = axes_data[i];
     }
@@ -87,16 +95,15 @@ int HandleAxesInputExist(const TensorC *const *inputs, int *ndim_, int *in_shape
     }
   }
 
-  // in_shape_.assign(ndim_, 0);
   for (size_t i = 0; i < *ndim_; i++) {
     in_shape_[i] = 0;
     begins_[i] = 0;
     strides_[i] = 0;
   }
-  for (int i = 0; i < *ndim_; ++i) {
+  for (size_t i = 0; i < *ndim_; ++i) {
     in_shape_[i] = input_tensor->shape_[i];
   }
-  for (int i = 0; i < *ndim_; ++i) {
+  for (size_t i = 0; i < *ndim_; ++i) {
     int axes_it = 0;
     for (size_t j = 0; j < begin_ndim; j++) {
       if (axes[j] == i) {
@@ -137,6 +144,10 @@ int StridedSliceInferShape(const TensorC *const *inputs, size_t inputs_size, Ten
   const TensorC *input = inputs[0];
   SetDataTypeFormat(outputs[0], inputs[0]);
 
+  if (!parameter->infer_flag_) {
+    return NNACL_INFER_INVALID;
+  }
+
   int in_shape_[MAX_SHAPE_SIZE];
   int begins_[MAX_SHAPE_SIZE];
   int ends_[MAX_SHAPE_SIZE];
@@ -149,9 +160,7 @@ int StridedSliceInferShape(const TensorC *const *inputs, size_t inputs_size, Ten
   int strides_[MAX_SHAPE_SIZE];
   size_t strides_size_ = 0;
   int begins_mask_[MAX_SHAPE_SIZE];
-  // size_t begins_mask_size_ = 0;
   int ends_mask_[MAX_SHAPE_SIZE];
-  // size_t ends_mask_size_ = 0;
   int ellipsis_mask_[MAX_SHAPE_SIZE];
   size_t ellipsis_mask_size_ = 0;
   int new_axis_mask_[MAX_SHAPE_SIZE];
@@ -201,8 +210,6 @@ int StridedSliceInferShape(const TensorC *const *inputs, size_t inputs_size, Ten
   }
 
   // set all mask to original input shape
-  // begins_mask_size_ = ndim_;
-  // ends_mask_size_ = ndim_;
   ellipsis_mask_size_ = ndim_;
   new_axis_mask_size_ = ndim_;
   shrink_axis_mask_size_ = ndim_;

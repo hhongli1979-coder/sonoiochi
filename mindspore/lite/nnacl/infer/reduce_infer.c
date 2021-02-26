@@ -18,11 +18,11 @@
 
 int ReduceInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                      OpParameter *parameter) {
-  int check_ret = CheckAugmentNull(inputs, inputs_size, outputs, outputs_size, parameter);
+  int check_ret = CheckAugmentNullOutputSize(inputs, inputs_size, outputs, outputs_size, parameter, 1);
   if (check_ret != NNACL_OK) {
     return check_ret;
   }
-  if (inputs_size < 1 || outputs_size != 1) {
+  if (inputs_size < 1) {
     return NNACL_INPUT_TENSOR_ERROR;
   }
   const TensorC *input = inputs[0];
