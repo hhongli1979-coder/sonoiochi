@@ -59,7 +59,9 @@ int GeluGrad::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffer
   return RET_OK;
 }
 
-PrimitiveC *GeluGradCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<GeluGrad>(primitive); }
+PrimitiveC *GeluGradCreator(const schema::Primitive *primitive) {
+  return PrimitiveC::NewPrimitiveC<GeluGrad>(primitive);
+}
 Registry GeluGradRegistry(schema::PrimitiveType_GeluGrad, GeluGradCreator);
 #endif
 }  // namespace lite

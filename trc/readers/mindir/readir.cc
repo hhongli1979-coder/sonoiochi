@@ -18,7 +18,7 @@ using namespace mind_ir;
 #define FLAG_SIMPLE 0x10
 #define FLAG_DOT 0x20
 
-enum type { etensor, enode, einput};
+enum type { etensor, enode, einput };
 const std::vector<std::string> invalid_ops = {"Depend", "tuple_getitem", "make_tuple"};
 std::vector<std::string> tensors;
 
@@ -167,7 +167,8 @@ std::string trim_tensor(std::string name) {
   size_t pos = name.find_last_of(':');
   if (pos != string::npos)
     return name.substr(pos + 1, string::npos);
-  else return name;
+  else
+    return name;
 }
 
 std::string getNodeName(NodeProto const &node) {
@@ -252,7 +253,7 @@ void createDot(GraphProto const &graph, std::fstream &outs, int flags) {
       map[node.output(j)] = std::make_tuple(i, enode);
     }
   }
-    
+
   for (int i = 0; i < graph.input_size(); i++) {
     const ValueInfoProto &val = graph.input(i);
     if (map.find(val.name()) == map.end()) {
@@ -266,13 +267,13 @@ void createDot(GraphProto const &graph, std::fstream &outs, int flags) {
     const NodeProto &node = graph.node(i);
     for (int j = 0; j < node.input_size(); j++) {
       if (map.find(node.input(j)) == map.end()) {
-       outs << '"' << node.input(j) << '"' << "[label=" << '"' << trim_tensor(node.input(j)) << '"' << "shape=folder]\n";
-       tensors.push_back(node.input(j));
-       map[node.input(j)] = std::make_tuple(tensors.size()-1, etensor);
+        outs << '"' << node.input(j) << '"' << "[label=" << '"' << trim_tensor(node.input(j)) << '"'
+             << "shape=folder]\n";
+        tensors.push_back(node.input(j));
+        map[node.input(j)] = std::make_tuple(tensors.size() - 1, etensor);
       }
     }
   }
-
 
   for (int i = 0; i < graph.node_size(); i++) {
     const NodeProto &node = graph.node(i);

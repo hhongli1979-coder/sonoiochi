@@ -31,10 +31,9 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_LayerNormGrad;
 
 namespace mindspore::kernel {
-int LayerNormGradCPUKernel::ReSize() { return RET_OK;}
+int LayerNormGradCPUKernel::ReSize() { return RET_OK; }
 
-int LayerNormGradCPUKernel::Init() { 
-  
+int LayerNormGradCPUKernel::Init() {
   auto lngrad_param = reinterpret_cast<LayerNormGradParameter *>(op_parameter_);
   auto *input_x = in_tensors_.at(0);
   std::vector<int> x_shape = input_x->shape();
@@ -99,17 +98,18 @@ int LayerNormGradRun(void *cdata, int task_id) {
 
 int LayerNormGradCPUKernel::Run() {
   int error_code = ParallelLaunch(this->context_->thread_pool_, LayerNormGradRun, this, 1);
-    if (error_code != RET_OK) {
-      MS_LOG(ERROR) << "LayerNorm function error error_code[" << error_code << "]";
-      return RET_ERROR;
-    }
+  if (error_code != RET_OK) {
+    MS_LOG(ERROR) << "LayerNorm function error error_code[" << error_code << "]";
+    return RET_ERROR;
+  }
   return RET_OK;
 }
 
 kernel::LiteKernel *CpuLayerNormGradFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
-                                               const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
-                                               const lite::InnerContext *ctx, const kernel::KernelKey &desc,
-                                               const mindspore::lite::PrimitiveC *primitive) {
+                                                      const std::vector<lite::Tensor *> &outputs,
+                                                      OpParameter *opParameter, const lite::InnerContext *ctx,
+                                                      const kernel::KernelKey &desc,
+                                                      const mindspore::lite::PrimitiveC *primitive) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_LayerNormGrad);
   auto *kernel = new (std::nothrow) LayerNormGradCPUKernel(opParameter, inputs, outputs, ctx, primitive);

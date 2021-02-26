@@ -97,19 +97,18 @@ PrimitiveC *LayerNormCreator(const schema::Primitive *primitive) {
 Registry LayerNormRegistry(schema::PrimitiveType_LayerNorm, LayerNormCreator);
 #endif
 int LayerNorm::InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite::Tensor *> outputs_) {
-  if ((outputs_.size() != kSingleNum  && outputs_.size() != kTripleNum )  || (inputs_.size() != kSingleNum && inputs_.size() != kTripleNum)) {
+  if ((outputs_.size() != kSingleNum && outputs_.size() != kTripleNum) ||
+      (inputs_.size() != kSingleNum && inputs_.size() != kTripleNum)) {
     MS_LOG(ERROR) << "Invalid output/input size! output size: " << outputs_.size() << ",input size: " << inputs_.size();
     return RET_PARAM_INVALID;
   }
   auto input = inputs_.front();
   MS_ASSERT(input != nullptr);
   auto output = outputs_.at(0);
-  
 
   MS_ASSERT(output != nullptr);
   output->set_format(input->format());
   output->set_data_type(input->data_type());
-
 
   if (!infer_flag()) {
     return RET_INFER_INVALID;

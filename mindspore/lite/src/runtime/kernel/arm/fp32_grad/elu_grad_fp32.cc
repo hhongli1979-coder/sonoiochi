@@ -33,9 +33,7 @@ int EluGradCPUKernel::Init() {
   return ReSize();
 }
 
-int EluGradCPUKernel::ReSize() {
-  return RET_OK;
-}
+int EluGradCPUKernel::ReSize() { return RET_OK; }
 
 int EluGradCPUKernel::DoExcute(int task_id) {
   auto yt_addr = reinterpret_cast<float *>(in_tensors_.at(0)->MutableData());

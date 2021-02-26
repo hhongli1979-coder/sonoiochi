@@ -21,43 +21,42 @@
 /*
  * Befor this function, the basic parameter checking has been done
  */
-static errno_t SecDoWcscat(wchar_t *strDest, size_t destMax, const wchar_t *strSrc)
-{
-    size_t destLen;
-    size_t srcLen;
-    size_t maxCount; /* Store the maximum available count */
+static errno_t SecDoWcscat(wchar_t *strDest, size_t destMax, const wchar_t *strSrc) {
+  size_t destLen;
+  size_t srcLen;
+  size_t maxCount; /* Store the maximum available count */
 
-    /* To calculate the length of a wide character, the parameter must be a wide character */
-    SECUREC_CALC_WSTR_LEN(strDest, destMax, &destLen);
-    maxCount = destMax - destLen;
-    SECUREC_CALC_WSTR_LEN(strSrc, maxCount, &srcLen);
+  /* To calculate the length of a wide character, the parameter must be a wide character */
+  SECUREC_CALC_WSTR_LEN(strDest, destMax, &destLen);
+  maxCount = destMax - destLen;
+  SECUREC_CALC_WSTR_LEN(strSrc, maxCount, &srcLen);
 
-    if (SECUREC_CAT_STRING_IS_OVERLAP(strDest, destLen, strSrc, srcLen)) {
-        strDest[0] = L'\0';
-        if (strDest + destLen <= strSrc && destLen == destMax) {
-            SECUREC_ERROR_INVALID_PARAMTER("wcscat_s");
-            return EINVAL_AND_RESET;
-        }
-        SECUREC_ERROR_BUFFER_OVERLAP("wcscat_s");
-        return EOVERLAP_AND_RESET;
+  if (SECUREC_CAT_STRING_IS_OVERLAP(strDest, destLen, strSrc, srcLen)) {
+    strDest[0] = L'\0';
+    if (strDest + destLen <= strSrc && destLen == destMax) {
+      SECUREC_ERROR_INVALID_PARAMTER("wcscat_s");
+      return EINVAL_AND_RESET;
     }
-    if (srcLen + destLen >= destMax || strDest == strSrc) {
-        strDest[0] = L'\0';
-        if (destLen == destMax) {
-            SECUREC_ERROR_INVALID_PARAMTER("wcscat_s");
-            return EINVAL_AND_RESET;
-        }
-        SECUREC_ERROR_INVALID_RANGE("wcscat_s");
-        return ERANGE_AND_RESET;
+    SECUREC_ERROR_BUFFER_OVERLAP("wcscat_s");
+    return EOVERLAP_AND_RESET;
+  }
+  if (srcLen + destLen >= destMax || strDest == strSrc) {
+    strDest[0] = L'\0';
+    if (destLen == destMax) {
+      SECUREC_ERROR_INVALID_PARAMTER("wcscat_s");
+      return EINVAL_AND_RESET;
     }
-    SecDoMemcpy(strDest + destLen, strSrc, (srcLen + 1) * sizeof(wchar_t)); /* single character length  include \0 */
-    return EOK;
+    SECUREC_ERROR_INVALID_RANGE("wcscat_s");
+    return ERANGE_AND_RESET;
+  }
+  SecDoMemcpy(strDest + destLen, strSrc, (srcLen + 1) * sizeof(wchar_t)); /* single character length  include \0 */
+  return EOK;
 }
 
 /*
  * <FUNCTION DESCRIPTION>
  *    The wcscat_s function appends a copy of the wide string pointed to by strSrc
-*      (including the terminating null wide character)
+ *      (including the terminating null wide character)
  *     to the end of the wide string pointed to by strDest.
  *    The arguments and return value of wcscat_s are wide-character strings.
  *
@@ -89,23 +88,20 @@ static errno_t SecDoWcscat(wchar_t *strDest, size_t destMax, const wchar_t *strS
  *
  *    If there is a runtime-constraint violation, strDest[0] will be set to the '\0' when strDest and destMax valid
  */
-errno_t wcscat_s(wchar_t *strDest, size_t destMax, const wchar_t *strSrc)
-{
-    if (destMax == 0 || destMax > SECUREC_WCHAR_STRING_MAX_LEN) {
-        SECUREC_ERROR_INVALID_RANGE("wcscat_s");
-        return ERANGE;
-    }
+errno_t wcscat_s(wchar_t *strDest, size_t destMax, const wchar_t *strSrc) {
+  if (destMax == 0 || destMax > SECUREC_WCHAR_STRING_MAX_LEN) {
+    SECUREC_ERROR_INVALID_RANGE("wcscat_s");
+    return ERANGE;
+  }
 
-    if (strDest == NULL || strSrc == NULL) {
-        SECUREC_ERROR_INVALID_PARAMTER("wcscat_s");
-        if (strDest != NULL) {
-            strDest[0] = L'\0';
-            return EINVAL_AND_RESET;
-        }
-        return EINVAL;
+  if (strDest == NULL || strSrc == NULL) {
+    SECUREC_ERROR_INVALID_PARAMTER("wcscat_s");
+    if (strDest != NULL) {
+      strDest[0] = L'\0';
+      return EINVAL_AND_RESET;
     }
+    return EINVAL;
+  }
 
-    return SecDoWcscat(strDest, destMax, strSrc);
+  return SecDoWcscat(strDest, destMax, strSrc);
 }
-
-

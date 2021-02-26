@@ -20,59 +20,56 @@
  * Find beginning of token (skip over leading delimiters).Note that
  * there is no token if this loop sets string to point to the terminal null.
  */
-static char *SecFindBegin(char *strToken, const char *strDelimit)
-{
-    char *token = strToken;
-    while (*token != '\0') {
-        const char *ctl = strDelimit;
-        while (*ctl != '\0' && *ctl != *token) {
-            ++ctl;
-        }
-        if (*ctl == '\0') { /* don't find any delimiter in string header, break the loop */
-            break;
-        }
-        ++token;
+static char *SecFindBegin(char *strToken, const char *strDelimit) {
+  char *token = strToken;
+  while (*token != '\0') {
+    const char *ctl = strDelimit;
+    while (*ctl != '\0' && *ctl != *token) {
+      ++ctl;
     }
-    return token;
+    if (*ctl == '\0') { /* don't find any delimiter in string header, break the loop */
+      break;
+    }
+    ++token;
+  }
+  return token;
 }
 
 /*
  * Find rest of token
  */
-static char *SecFindRest(char *strToken, const char *strDelimit)
-{
-    /* Find the rest of the token. If it is not the end of the string,
-     * put a null there.
-     */
-    char *token = strToken;
-    while (*token != '\0') {
-        const char *ctl = strDelimit;
-        while (*ctl != '\0' && *ctl != *token) {
-            ++ctl;
-        }
-        if (*ctl != '\0') {        /* find a delimiter */
-            *token++ = '\0';       /* set string termintor */
-            break;
-        }
-        ++token;
+static char *SecFindRest(char *strToken, const char *strDelimit) {
+  /* Find the rest of the token. If it is not the end of the string,
+   * put a null there.
+   */
+  char *token = strToken;
+  while (*token != '\0') {
+    const char *ctl = strDelimit;
+    while (*ctl != '\0' && *ctl != *token) {
+      ++ctl;
     }
-    return token;
+    if (*ctl != '\0') { /* find a delimiter */
+      *token++ = '\0';  /* set string termintor */
+      break;
+    }
+    ++token;
+  }
+  return token;
 }
 
 /*
  * Find the final position pointer
  */
-static char *SecUpdateToken(char *strToken, const char *strDelimit, char **context)
-{
-    /* point to updated position */
-    char *token = SecFindRest(strToken, strDelimit);
-    /* record string position for next search in the context */
-    *context = token;
-    /* Determine if a token has been found. */
-    if (token == strToken) {
-        return NULL;
-    }
-    return strToken;
+static char *SecUpdateToken(char *strToken, const char *strDelimit, char **context) {
+  /* point to updated position */
+  char *token = SecFindRest(strToken, strDelimit);
+  /* record string position for next search in the context */
+  *context = token;
+  /* Determine if a token has been found. */
+  if (token == strToken) {
+    return NULL;
+  }
+  return strToken;
 }
 
 /*
@@ -93,25 +90,23 @@ static char *SecUpdateToken(char *strToken, const char *strDelimit, char **conte
  *   In subsequent calls, the strtoken is set to NULL, and the context set is the same as the previous call,
  *   return NULL if the *context string length is equal 0, otherwise return *context.
  */
-char *strtok_s(char *strToken, const char *strDelimit, char **context)
-{
-    char *orgToken = strToken;
-    /* validate delimiter and string context */
-    if (context == NULL || strDelimit == NULL) {
-        return NULL;
-    }
-    /* valid input string and string pointer from where to search */
-    if (orgToken == NULL && (*context) == NULL) {
-        return NULL;
-    }
-    /* If string is null, continue searching from previous string position stored in context */
-    if (orgToken == NULL) {
-        orgToken = *context;
-    }
-    orgToken = SecFindBegin(orgToken, strDelimit);
-    return SecUpdateToken(orgToken, strDelimit, context);
+char *strtok_s(char *strToken, const char *strDelimit, char **context) {
+  char *orgToken = strToken;
+  /* validate delimiter and string context */
+  if (context == NULL || strDelimit == NULL) {
+    return NULL;
+  }
+  /* valid input string and string pointer from where to search */
+  if (orgToken == NULL && (*context) == NULL) {
+    return NULL;
+  }
+  /* If string is null, continue searching from previous string position stored in context */
+  if (orgToken == NULL) {
+    orgToken = *context;
+  }
+  orgToken = SecFindBegin(orgToken, strDelimit);
+  return SecUpdateToken(orgToken, strDelimit, context);
 }
 #if SECUREC_IN_KERNEL
 EXPORT_SYMBOL(strtok_s);
 #endif
-

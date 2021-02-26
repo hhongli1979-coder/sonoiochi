@@ -15,7 +15,7 @@ const float CHANNEL_R_WEIGHT = 0.299;
 const float CHANNEL_G_WEIGHT = 0.587;
 const float CHANNEL_B_WEIGHT = 0.114;
 
-float BrisqueFrgb(const float* hwcRgb, int h, int w, const struct svm_model* model);
+float BrisqueFrgb(const float *hwcRgb, int h, int w, const struct svm_model *model);
 
 #ifdef __cplusplus
 }

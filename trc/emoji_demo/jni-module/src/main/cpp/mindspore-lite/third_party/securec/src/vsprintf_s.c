@@ -40,34 +40,31 @@
  *
  * If there is a runtime-constraint violation, strDest[0] will be set to the '\0' when strDest and destMax valid
  */
-int vsprintf_s(char *strDest, size_t destMax, const char *format, va_list argList)
-{
-    int retVal;               /* If initialization causes  e838 */
+int vsprintf_s(char *strDest, size_t destMax, const char *format, va_list argList) {
+  int retVal; /* If initialization causes  e838 */
 
-    if (format == NULL || strDest == NULL || destMax == 0 || destMax > SECUREC_STRING_MAX_LEN) {
-        if (strDest != NULL && destMax > 0 && destMax <= SECUREC_STRING_MAX_LEN) {
-            strDest[0] = '\0';
-        }
-        SECUREC_ERROR_INVALID_PARAMTER("vsprintf_s");
-        return -1;
+  if (format == NULL || strDest == NULL || destMax == 0 || destMax > SECUREC_STRING_MAX_LEN) {
+    if (strDest != NULL && destMax > 0 && destMax <= SECUREC_STRING_MAX_LEN) {
+      strDest[0] = '\0';
     }
+    SECUREC_ERROR_INVALID_PARAMTER("vsprintf_s");
+    return -1;
+  }
 
-    retVal = SecVsnprintfImpl(strDest, destMax, format, argList);
+  retVal = SecVsnprintfImpl(strDest, destMax, format, argList);
 
-    if (retVal < 0) {
-        strDest[0] = '\0';
-        if (retVal == SECUREC_PRINTF_TRUNCATE) {
-            /* Buffer is too small */
-            SECUREC_ERROR_INVALID_RANGE("vsprintf_s");
-        }
-        SECUREC_ERROR_INVALID_PARAMTER("vsprintf_s");
-        return -1;
+  if (retVal < 0) {
+    strDest[0] = '\0';
+    if (retVal == SECUREC_PRINTF_TRUNCATE) {
+      /* Buffer is too small */
+      SECUREC_ERROR_INVALID_RANGE("vsprintf_s");
     }
+    SECUREC_ERROR_INVALID_PARAMTER("vsprintf_s");
+    return -1;
+  }
 
-    return retVal;
+  return retVal;
 }
 #if SECUREC_IN_KERNEL
 EXPORT_SYMBOL(vsprintf_s);
 #endif
-
-

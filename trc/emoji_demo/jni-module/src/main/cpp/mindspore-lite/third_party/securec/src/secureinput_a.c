@@ -22,4 +22,3 @@
 #include "secinput.h"
 
 #include "input.inl"
-

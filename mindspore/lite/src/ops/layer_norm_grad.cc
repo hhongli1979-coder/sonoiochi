@@ -24,11 +24,17 @@
 namespace mindspore {
 namespace lite {
 #ifdef PRIMITIVE_WRITEABLE
-int LayerNormGrad::GetBeginParameterAxis() const { return this->primitive_->value.AsLayerNormGrad()->begin_params_axis; }
+int LayerNormGrad::GetBeginParameterAxis() const {
+  return this->primitive_->value.AsLayerNormGrad()->begin_params_axis;
+}
 int LayerNormGrad::GetBeginNormAxis() const { return this->primitive_->value.AsLayerNormGrad()->begin_norm_axis; }
 
-void LayerNormGrad::SetBeginParameterAxis(int begin_params_axis) { this->primitive_->value.AsLayerNormGrad()->begin_params_axis=begin_params_axis; }
-void LayerNormGrad::SetBeginNormAxis(int begin_norm_axis) { this->primitive_->value.AsLayerNormGrad()->begin_norm_axis = begin_norm_axis; }
+void LayerNormGrad::SetBeginParameterAxis(int begin_params_axis) {
+  this->primitive_->value.AsLayerNormGrad()->begin_params_axis = begin_params_axis;
+}
+void LayerNormGrad::SetBeginNormAxis(int begin_norm_axis) {
+  this->primitive_->value.AsLayerNormGrad()->begin_norm_axis = begin_norm_axis;
+}
 int LayerNormGrad::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) {
   if (this->primitive_ == nullptr) {
     this->primitive_ = new (std::nothrow) schema::PrimitiveT;
@@ -75,10 +81,14 @@ int LayerNormGrad::UnPackToFlatBuilder(const schema::Primitive *primitive, flatb
   return RET_OK;
 }
 
-PrimitiveC *LayerNormGradCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<LayerNormGrad>(primitive); }
+PrimitiveC *LayerNormGradCreator(const schema::Primitive *primitive) {
+  return PrimitiveC::NewPrimitiveC<LayerNormGrad>(primitive);
+}
 Registry LayerNormGradRegistry(schema::PrimitiveType_LayerNormGrad, LayerNormGradCreator);
 
-int LayerNormGrad::GetBeginParameterAxis() const { return this->primitive_->value_as_LayerNormGrad()->begin_params_axis(); }
+int LayerNormGrad::GetBeginParameterAxis() const {
+  return this->primitive_->value_as_LayerNormGrad()->begin_params_axis();
+}
 int LayerNormGrad::GetBeginNormAxis() const { return this->primitive_->value_as_LayerNormGrad()->begin_norm_axis(); }
 #endif
 
@@ -122,7 +132,7 @@ int LayerNormGrad::InferShape(std::vector<lite::Tensor *> inputs, std::vector<li
   if (begin_norm_axis < 0) {
     begin_norm_axis += input_x_shape.size();
   }
- 
+
   output_dx->set_shape(input_x_shape);
   return RET_OK;
 }

@@ -61,7 +61,9 @@ int RsqrtGrad::UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffe
   return RET_OK;
 }
 
-PrimitiveC *RqrtGradCreator(const schema::Primitive *primitive) { return PrimitiveC::NewPrimitiveC<RsqrtGrad>(primitive); }
+PrimitiveC *RqrtGradCreator(const schema::Primitive *primitive) {
+  return PrimitiveC::NewPrimitiveC<RsqrtGrad>(primitive);
+}
 Registry RqrtGradRegistry(schema::PrimitiveType_RsqrtGrad, RqrtGradCreator);
 #endif
 

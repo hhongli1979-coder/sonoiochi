@@ -18,32 +18,31 @@
 
 #include "securecutil.h"
 
-static errno_t SecDoWcsncpy(wchar_t *strDest, size_t destMax, const wchar_t *strSrc, size_t count)
-{
-    size_t srcStrLen;
-    if (count < destMax) {
-        SECUREC_CALC_WSTR_LEN(strSrc, count, &srcStrLen);
-    } else {
-        SECUREC_CALC_WSTR_LEN(strSrc, destMax, &srcStrLen);
-    }
-    if (srcStrLen == destMax) {
-        strDest[0] = '\0';
-        SECUREC_ERROR_INVALID_RANGE("wcsncpy_s");
-        return ERANGE_AND_RESET;
-    }
-    if (strDest == strSrc) {
-        return EOK;
-    }
-    if (SECUREC_STRING_NO_OVERLAP(strDest, strSrc, srcStrLen)) {
-        /* performance optimization srcStrLen not include '\0' */
-        SecDoMemcpy(strDest, strSrc, srcStrLen * sizeof(wchar_t));
-        *(strDest + srcStrLen) = L'\0';
-        return EOK;
-    } else {
-        strDest[0] = L'\0';
-        SECUREC_ERROR_BUFFER_OVERLAP("wcsncpy_s");
-        return EOVERLAP_AND_RESET;
-    }
+static errno_t SecDoWcsncpy(wchar_t *strDest, size_t destMax, const wchar_t *strSrc, size_t count) {
+  size_t srcStrLen;
+  if (count < destMax) {
+    SECUREC_CALC_WSTR_LEN(strSrc, count, &srcStrLen);
+  } else {
+    SECUREC_CALC_WSTR_LEN(strSrc, destMax, &srcStrLen);
+  }
+  if (srcStrLen == destMax) {
+    strDest[0] = '\0';
+    SECUREC_ERROR_INVALID_RANGE("wcsncpy_s");
+    return ERANGE_AND_RESET;
+  }
+  if (strDest == strSrc) {
+    return EOK;
+  }
+  if (SECUREC_STRING_NO_OVERLAP(strDest, strSrc, srcStrLen)) {
+    /* performance optimization srcStrLen not include '\0' */
+    SecDoMemcpy(strDest, strSrc, srcStrLen * sizeof(wchar_t));
+    *(strDest + srcStrLen) = L'\0';
+    return EOK;
+  } else {
+    strDest[0] = L'\0';
+    SECUREC_ERROR_BUFFER_OVERLAP("wcsncpy_s");
+    return EOVERLAP_AND_RESET;
+  }
 }
 
 /*
@@ -76,36 +75,34 @@ static errno_t SecDoWcsncpy(wchar_t *strDest, size_t destMax, const wchar_t *str
  *
  *    If there is a runtime-constraint violation, strDest[0] will be set to the '\0' when strDest and destMax valid
  */
-errno_t wcsncpy_s(wchar_t *strDest, size_t destMax, const wchar_t *strSrc, size_t count)
-{
-    if (destMax == 0 || destMax > SECUREC_WCHAR_STRING_MAX_LEN) {
-        SECUREC_ERROR_INVALID_RANGE("wcsncpy_s");
-        return ERANGE;
+errno_t wcsncpy_s(wchar_t *strDest, size_t destMax, const wchar_t *strSrc, size_t count) {
+  if (destMax == 0 || destMax > SECUREC_WCHAR_STRING_MAX_LEN) {
+    SECUREC_ERROR_INVALID_RANGE("wcsncpy_s");
+    return ERANGE;
+  }
+  if (strDest == NULL || strSrc == NULL) {
+    SECUREC_ERROR_INVALID_PARAMTER("wcsncpy_s");
+    if (strDest != NULL) {
+      strDest[0] = '\0';
+      return EINVAL_AND_RESET;
     }
-    if (strDest == NULL || strSrc == NULL) {
-        SECUREC_ERROR_INVALID_PARAMTER("wcsncpy_s");
-        if (strDest != NULL) {
-            strDest[0] = '\0';
-            return EINVAL_AND_RESET;
-        }
-        return EINVAL;
-    }
-    if (count > SECUREC_WCHAR_STRING_MAX_LEN) {
+    return EINVAL;
+  }
+  if (count > SECUREC_WCHAR_STRING_MAX_LEN) {
 #ifdef SECUREC_COMPATIBLE_WIN_FORMAT
-        if (count == (size_t)(-1)) {
-            return SecDoWcsncpy(strDest, destMax, strSrc, destMax - 1);
-        }
+    if (count == (size_t)(-1)) {
+      return SecDoWcsncpy(strDest, destMax, strSrc, destMax - 1);
+    }
 #endif
-        strDest[0] = '\0';      /* clear dest string */
-        SECUREC_ERROR_INVALID_RANGE("wcsncpy_s");
-        return ERANGE_AND_RESET;
-    }
+    strDest[0] = '\0'; /* clear dest string */
+    SECUREC_ERROR_INVALID_RANGE("wcsncpy_s");
+    return ERANGE_AND_RESET;
+  }
 
-    if (count == 0) {
-        strDest[0] = '\0';
-        return EOK;
-    }
+  if (count == 0) {
+    strDest[0] = '\0';
+    return EOK;
+  }
 
-    return SecDoWcsncpy(strDest, destMax, strSrc, count);
+  return SecDoWcsncpy(strDest, destMax, strSrc, count);
 }
-

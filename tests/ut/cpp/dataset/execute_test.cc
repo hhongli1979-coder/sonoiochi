@@ -22,9 +22,9 @@
 #include "utils/log_adapter.h"
 
 using namespace mindspore::dataset;
-using mindspore::MsLogLevel::INFO;
-using mindspore::ExceptionType::NoExceptionType;
 using mindspore::LogStream;
+using mindspore::ExceptionType::NoExceptionType;
+using mindspore::MsLogLevel::INFO;
 
 class MindDataTestExecute : public UT::CVOP::CVOpCommon {
  protected:
@@ -43,7 +43,7 @@ TEST_F(MindDataTestExecute, TestComposeTransforms) {
   // Transform params
   std::shared_ptr<TensorOperation> decode = vision::Decode();
   std::shared_ptr<TensorOperation> center_crop = vision::CenterCrop({30});
-  std::shared_ptr<TensorOperation> rescale = vision::Rescale(1./3, 0.5);
+  std::shared_ptr<TensorOperation> rescale = vision::Rescale(1. / 3, 0.5);
 
   auto transform = Execute({decode, center_crop, rescale});
   Status rc = transform(image, &image);

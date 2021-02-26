@@ -12,21 +12,17 @@
 #include "Common.h"
 
 class Statistics {
-public:
-    static Statistics& GetInstance()
-    {
-        static Statistics instance;
-        return instance;
-    }
-    void UpdateLatency(const std::string&, long latency, int latencyCount);
-    void Reset()
-    {
-        stats.clear();
-    }
-    void Print() const;
+ public:
+  static Statistics &GetInstance() {
+    static Statistics instance;
+    return instance;
+  }
+  void UpdateLatency(const std::string &, long latency, int latencyCount);
+  void Reset() { stats.clear(); }
+  void Print() const;
 
-private:
-    std::map<std::string, std::pair<long, int>> stats;
+ private:
+  std::map<std::string, std::pair<long, int>> stats;
 };
 
 #endif  // TOD_CORE_STATISTICS_H

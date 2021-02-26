@@ -85,8 +85,8 @@ int LayerNormCPUKernel::Run() {
   beta_data_ = reinterpret_cast<float *>(in_tensors_.at(2)->data_c());
   dst_data_ = reinterpret_cast<float *>(out_tensors_.at(0)->data_c());
   if (out_tensors_.size() >= 3) {
-     mean_data_ =  reinterpret_cast<float *>(out_tensors_.at(1)->data_c());
-     var_data_ =  reinterpret_cast<float *>(out_tensors_.at(2)->data_c());
+    mean_data_ = reinterpret_cast<float *>(out_tensors_.at(1)->data_c());
+    var_data_ = reinterpret_cast<float *>(out_tensors_.at(2)->data_c());
   }
   auto ret = ParallelLaunch(this->context_->thread_pool_, LayerNormRun, this, op_parameter_->thread_num_);
   if (ret != RET_OK) {

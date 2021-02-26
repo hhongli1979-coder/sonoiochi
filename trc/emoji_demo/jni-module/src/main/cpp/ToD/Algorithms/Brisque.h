@@ -12,30 +12,25 @@
 const int BRISQUE_RGB_IMAGE_NOF_CHANNELS = 3;
 
 class Brisque {
-    struct svm_model* model;
+  struct svm_model *model;
 
-public:
-    explicit Brisque(std::string modelFileNAme) : model(nullptr)
-    {
-        model = svm_load_model(modelFileNAme.c_str());
-    }
+ public:
+  explicit Brisque(std::string modelFileNAme) : model(nullptr) { model = svm_load_model(modelFileNAme.c_str()); }
 
-    ~Brisque()
-    {
-        if (model != nullptr) {
-            svm_free_and_destroy_model(&model);
-        }
+  ~Brisque() {
+    if (model != nullptr) {
+      svm_free_and_destroy_model(&model);
     }
+  }
 
-    float Calculate(const float* image, int h, int w, int c) const
-    {
-        float score = -1;
-        if (model != nullptr) {
-            if (BRISQUE_RGB_IMAGE_NOF_CHANNELS == c) {
-                score = BrisqueFrgb(image, h, w, model);
-            }
-        }
-        return score;
+  float Calculate(const float *image, int h, int w, int c) const {
+    float score = -1;
+    if (model != nullptr) {
+      if (BRISQUE_RGB_IMAGE_NOF_CHANNELS == c) {
+        score = BrisqueFrgb(image, h, w, model);
+      }
     }
+    return score;
+  }
 };
 #endif  // TOD_ALGORITHMS_BRISQUE_H

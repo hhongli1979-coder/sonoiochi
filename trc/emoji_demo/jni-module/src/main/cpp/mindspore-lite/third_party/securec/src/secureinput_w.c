@@ -25,13 +25,13 @@
 #define __STDC_WANT_SECURE_LIB__ 0
 #endif
 #ifndef _CRTIMP_ALTERNATIVE
-#define _CRTIMP_ALTERNATIVE     /* comment microsoft *_s function */
+#define _CRTIMP_ALTERNATIVE /* comment microsoft *_s function */
 #endif
 #endif
 #include <wchar.h>
 #endif
-#define SECUREC_ENABLE_WCHAR_FUNC       0
-#define SECUREC_FORMAT_OUTPUT_INPUT     1
+#define SECUREC_ENABLE_WCHAR_FUNC 0
+#define SECUREC_FORMAT_OUTPUT_INPUT 1
 #ifndef SECUREC_FOR_WCHAR
 #define SECUREC_FOR_WCHAR
 #endif
@@ -43,4 +43,3 @@
 #endif
 
 #include "input.inl"
-

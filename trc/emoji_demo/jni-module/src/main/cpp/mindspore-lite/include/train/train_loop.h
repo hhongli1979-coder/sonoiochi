@@ -30,9 +30,9 @@ class MSTensor;
 namespace dataset {
 class Dataset;
 using MSTensorVec = std::vector<mindspore::MSTensor>;
-}
+}  // namespace dataset
 
-using LoadDataFunc = std::function<int(std::vector<tensor::MSTensor *> inputs, dataset::MSTensorVec* dataset_vec)>;
+using LoadDataFunc = std::function<int(std::vector<tensor::MSTensor *> inputs, dataset::MSTensorVec *dataset_vec)>;
 
 namespace session {
 
@@ -87,7 +87,7 @@ class TrainLoop {
   /// \param[in] load_func a function that load (and can manipulate) data from Minddata Dataset array into model
   ///
   /// \return 0 on success or -1 in case of error
-  virtual int Train(int epochs, mindspore::dataset::Dataset* dataset, std::vector<TrainLoopCallBack *> cbs,
+  virtual int Train(int epochs, mindspore::dataset::Dataset *dataset, std::vector<TrainLoopCallBack *> cbs,
                     LoadDataFunc load_func = nullptr) = 0;
 
   /// \brief Performs loop over all data in Eval Mode
@@ -98,7 +98,7 @@ class TrainLoop {
   /// \param[in] max_steps (with default = INT_MAX the method iterates all dataset)
   ///
   /// \return 0 on success or -1 in case of error
-  virtual int Eval(mindspore::dataset::Dataset* dataset, std::vector<TrainLoopCallBack *> cbs,
+  virtual int Eval(mindspore::dataset::Dataset *dataset, std::vector<TrainLoopCallBack *> cbs,
                    LoadDataFunc load_func = nullptr, int max_steps = INT_MAX) = 0;
 };
 }  // namespace session
