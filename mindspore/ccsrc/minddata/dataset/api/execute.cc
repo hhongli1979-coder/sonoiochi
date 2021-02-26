@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 
+#include <algorithm>
+#include <map>
+#include <fstream>
 #include "minddata/dataset/include/execute.h"
 #include "minddata/dataset/core/de_tensor.h"
 #include "minddata/dataset/core/device_resource.h"
@@ -35,10 +38,15 @@
 namespace mindspore {
 namespace dataset {
 
+struct ExtraInfo {
+  std::map<std::string, std::vector<uint32_t>> aipp_cfg_;
+};
+
 // FIXME - Temporarily overload Execute to support both TensorOperation and TensorTransform
 Execute::Execute(std::shared_ptr<TensorOperation> op, MapTargetDevice deviceType) {
   ops_.emplace_back(std::move(op));
   device_type_ = deviceType;
+  info_ = std::make_shared<ExtraInfo>();
 #ifdef ENABLE_ACL
   if (device_type_ == MapTargetDevice::kAscend310) {
     device_resource_ = std::make_shared<AscendResource>();
@@ -54,6 +62,7 @@ Execute::Execute(std::shared_ptr<TensorOperation> op, MapTargetDevice deviceType
 Execute::Execute(std::shared_ptr<TensorTransform> op, MapTargetDevice deviceType) {
   // Convert op from TensorTransform to TensorOperation
   std::shared_ptr<TensorOperation> operation;
+  info_ = std::make_shared<ExtraInfo>();
   if (deviceType == MapTargetDevice::kCpu) {
     operation = op->Parse();
   } else {
@@ -96,6 +105,7 @@ Execute::Execute(TensorTransform op, MapTargetDevice deviceType) {
 Execute::Execute(TensorTransform *op, MapTargetDevice deviceType) {
   // Convert op from TensorTransform to TensorOperation
   std::shared_ptr<TensorOperation> operation;
+  info_ = std::make_shared<ExtraInfo>();
   if (deviceType == MapTargetDevice::kCpu) {
     operation = op->Parse();
   } else {
@@ -117,6 +127,7 @@ Execute::Execute(TensorTransform *op, MapTargetDevice deviceType) {
 
 Execute::Execute(std::vector<std::shared_ptr<TensorOperation>> ops, MapTargetDevice deviceType)
     : ops_(std::move(ops)), device_type_(deviceType) {
+  info_ = std::make_shared<ExtraInfo>();
 #ifdef ENABLE_ACL
   if (device_type_ == MapTargetDevice::kAscend310) {
     device_resource_ = std::make_shared<AscendResource>();
@@ -130,6 +141,7 @@ Execute::Execute(std::vector<std::shared_ptr<TensorOperation>> ops, MapTargetDev
 }
 
 Execute::Execute(std::vector<std::shared_ptr<TensorTransform>> ops, MapTargetDevice deviceType) {
+  info_ = std::make_shared<ExtraInfo>();
   // Convert ops from TensorTransform to TensorOperation
   if (deviceType == MapTargetDevice::kCpu) {
     (void)std::transform(ops.begin(), ops.end(), std::back_inserter(ops_),
@@ -155,6 +167,7 @@ Execute::Execute(std::vector<std::shared_ptr<TensorTransform>> ops, MapTargetDev
 }
 
 Execute::Execute(const std::vector<std::reference_wrapper<TensorTransform>> ops, MapTargetDevice deviceType) {
+  info_ = std::make_shared<ExtraInfo>();
   // Convert ops from TensorTransform to TensorOperation
   if (deviceType == MapTargetDevice::kCpu) {
     (void)std::transform(
@@ -180,6 +193,7 @@ Execute::Execute(const std::vector<std::reference_wrapper<TensorTransform>> ops,
 
 // Execute function for the example vector case: auto decode(new vision::Decode());
 Execute::Execute(std::vector<TensorTransform *> ops, MapTargetDevice deviceType) {
+  info_ = std::make_shared<ExtraInfo>();
   // Convert ops from TensorTransform to TensorOperation
   if (deviceType == MapTargetDevice::kCpu) {
     (void)std::transform(
@@ -344,6 +358,143 @@ Status Execute::operator()(const std::vector<MSTensor> &input_tensor_list, std::
 #endif
   }
   return Status::OK();
+}
+
+std::vector<uint32_t> AippSizeFilter(const std::vector<uint32_t> &resize_para, const std::vector<uint32_t> &crop_para) {
+  std::vector<uint32_t> aipp_size;
+  if (resize_para.size() == 0) {
+    aipp_size = crop_para;
+  } else if (crop_para.size() == 0) {
+    aipp_size = resize_para;
+  } else {
+    if (resize_para[1] == 0) {
+      aipp_size = *min_element(crop_para.begin(), crop_para.end()) < *resize_para.begin() ? crop_para : resize_para;
+    } else {
+      aipp_size =
+        *min_element(resize_para.begin(), resize_para.end()) < *min_element(crop_para.begin(), crop_para.end())
+          ? resize_para
+          : crop_para;
+    }
+  }
+  return aipp_size;
+}
+
+std::vector<uint32_t> AippMeanFilter(const std::vector<uint32_t> &normalize_para) {
+  std::vector<uint32_t> aipp_mean;
+  if (normalize_para.size() != 0) {
+    std::transform(normalize_para.begin(), normalize_para.begin() + 3, std::back_inserter(aipp_mean),
+                   [](uint32_t i) { return (uint32_t)i / 10000; });
+  } else {
+    aipp_mean = {0, 0, 0};
+  }
+  return aipp_mean;
+}
+
+std::vector<float> AippStdFilter(const std::vector<uint32_t> &normalize_para) {
+  std::vector<float> aipp_std;
+  if (normalize_para.size() != 0) {
+    std::transform(normalize_para.begin() + 3, normalize_para.end(), std::back_inserter(aipp_std),
+                   [](uint32_t i) { return (float)10000 / i; });
+  } else {
+    aipp_std = {0.0, 0.0, 0.0};
+  }
+  return aipp_std;
+}
+
+Status AippInfoCollection(std::map<std::string, std::string> *aipp_options, const std::vector<uint32_t> &aipp_size,
+                          const std::vector<uint32_t> &aipp_mean, const std::vector<float> &aipp_std) {
+  aipp_options->insert(std::make_pair("related_input_rank", "0"));
+  aipp_options->insert(std::make_pair("src_image_size_w", std::to_string(aipp_size[1])));
+  aipp_options->insert(std::make_pair("src_image_size_h", std::to_string(aipp_size[1])));
+  aipp_options->insert(std::make_pair("crop", "false"));
+  aipp_options->insert(std::make_pair("input_format", "YUV420SP_U8"));
+  aipp_options->insert(std::make_pair("aipp_mode", "static"));
+  aipp_options->insert(std::make_pair("csc_switch", "true"));
+  aipp_options->insert(std::make_pair("rbuv_swap_switch", "false"));
+  std::vector<int32_t> color_space_matrix = {256, 0, 359, 256, -88, -183, 256, 454, 0};
+  int count = 0;
+  for (int i = 0; i < 3; i++) {
+    for (int j = 0; j < 3; j++) {
+      std::string key_word = "matrix_r" + std::to_string(i) + "c" + std::to_string(j);
+      aipp_options->insert(std::make_pair(key_word, std::to_string(color_space_matrix[count])));
+      ++count;
+    }
+  }
+  std::vector<uint32_t> color_space_bias = {0, 128, 128};
+  for (int i = 0; i < 3; i++) {
+    std::string key_word = "input_bias_" + std::to_string(i);
+    aipp_options->insert(std::make_pair(key_word, std::to_string(color_space_bias[i])));
+  }
+  for (int i = 0; i < aipp_mean.size(); i++) {
+    std::string key_word = "mean_chn_" + std::to_string(i);
+    aipp_options->insert(std::make_pair(key_word, std::to_string(aipp_mean[i])));
+  }
+  for (int i = 0; i < aipp_mean.size(); i++) {
+    std::string key_word = "min_chn_" + std::to_string(i);
+    aipp_options->insert(std::make_pair(key_word, "0.0"));
+  }
+  for (int i = 0; i < aipp_std.size(); i++) {
+    std::string key_word = "var_reci_chn_" + std::to_string(i);
+    aipp_options->insert(std::make_pair(key_word, std::to_string(aipp_std[i])));
+  }
+  return Status::OK();
+}
+
+std::string Execute::AippCfgGenerator() {
+  std::string config_location = "./aipp.cfg";
+  std::vector<uint32_t> paras;                        // Record the parameters value of each Ascend operators
+  std::vector<std::shared_ptr<TensorOp>> transforms;  // record the transformations
+  for (int32_t i = 0; i < ops_.size(); i++) {
+    if (ops_[i] == nullptr) {
+      MS_LOG(ERROR) << "Input TensorOperation[" + std::to_string(i) + "] is null";
+      return "";
+    }
+    if (ops_[i]->ValidateParams() != Status::OK()) {
+      MS_LOG(ERROR) << "Input TensorOperation[" + std::to_string(i) + "] has wrong parameters";
+      return "";
+    }
+    transforms.emplace_back(ops_[i]->Build());
+  }
+  for (auto &t : transforms) {
+    t->GetAscendParas(&paras);
+    info_->aipp_cfg_.insert(std::make_pair(t->Name(), paras));
+    paras.clear();
+  }
+  std::ofstream outfile;
+  outfile.open(config_location, std::ofstream::out);
+  if (!outfile.is_open()) {
+    MS_LOG(ERROR) << "Fail to open Aipp config file, please verify your system config(including authority)"
+                  << "We will return empty string which represent the location of Aipp config file in this case";
+    std::string except = "";
+    return except;
+  }
+  if (device_type_ == MapTargetDevice::kAscend310) {
+    std::vector<uint32_t> resize_paras;
+    std::vector<uint32_t> crop_paras;
+    if (info_->aipp_cfg_.find(kDvppResizeJpegOp) != info_->aipp_cfg_.end()) {
+      resize_paras = info_->aipp_cfg_.at(kDvppResizeJpegOp);
+    }
+    if (info_->aipp_cfg_.find(kDvppCropJpegOp) != info_->aipp_cfg_.end()) {
+      crop_paras = info_->aipp_cfg_.at(kDvppCropJpegOp);
+    }
+    std::vector<uint32_t> aipp_size = AippSizeFilter(resize_paras, crop_paras);
+    std::vector<uint32_t> normalize_paras;
+    if (info_->aipp_cfg_.find(kDvppNormalizeOp) != info_->aipp_cfg_.end()) {
+      normalize_paras = info_->aipp_cfg_.at(kDvppNormalizeOp);
+    }
+    std::vector<uint32_t> aipp_mean = AippMeanFilter(normalize_paras);
+    std::vector<float> aipp_std = AippStdFilter(normalize_paras);
+    std::map<std::string, std::string> aipp_options;
+    AippInfoCollection(&aipp_options, aipp_size, aipp_mean, aipp_std);
+    std::string tab_char(4, ' ');
+    outfile << "aipp_op {" << std::endl;
+    for (auto &option : aipp_options) {
+      outfile << tab_char << option.first << " : " << option.second << std::endl;
+    }
+    outfile << "}";
+    outfile.close();
+  }
+  return config_location;
 }
 
 Status Execute::validate_device_() {

@@ -145,5 +145,11 @@ Status DvppCropJpegOp::SetAscendResource(const std::shared_ptr<DeviceResource> &
   processor_->SetCropParas(crop_width_, crop_height_);
   return Status::OK();
 }
+
+Status DvppCropJpegOp::GetAscendParas(std::vector<uint32_t> *paras) {
+  paras->emplace_back(crop_height_);
+  paras->emplace_back(crop_width_);
+  return Status::OK();
+}
 }  // namespace dataset
 }  // namespace mindspore

@@ -53,6 +53,8 @@ class DvppResizeJpegOp : public TensorOp {
 
   Status SetAscendResource(const std::shared_ptr<DeviceResource> &resource) override;
 
+  Status GetAscendParas(std::vector<uint32_t> *paras) override;
+
  private:
   int32_t resized_height_;
   int32_t resized_width_;
