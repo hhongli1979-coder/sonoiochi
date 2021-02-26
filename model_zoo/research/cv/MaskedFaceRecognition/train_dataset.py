@@ -15,16 +15,12 @@
 """
 create train or eval dataset.
 """
-import os
 import mindspore.common.dtype as mstype
 import mindspore.dataset.engine as de
 import mindspore.dataset.vision.c_transforms as CV
 import mindspore.dataset.transforms.c_transforms as C
-import mindspore.dataset as D
-import mindspore.dataset.engine.samplers as S
 from config import config
 from dataset.MGDataset import DistributedPKSampler, MGDataset
-from mindspore.ops import operations as P
 
 
 def create_dataset(data_dir, p=16, k=8, repeat_num=1):
@@ -49,15 +45,12 @@ def create_dataset(data_dir, p=16, k=8, repeat_num=1):
     rescale = 1.0 / 255.0
     shift = 0.0
 
-    decode_op = CV.Decode()
     resize_op = CV.Resize((resize_height, resize_width))
     rescale_op = CV.Rescale(rescale, shift)
     normalize_op = CV.Normalize([0.486, 0.459, 0.408], [0.229, 0.224, 0.225])
 
     change_swap_op = CV.HWC2CHW()
 
-    type_cast_op = C.TypeCast(mstype.float32)
-    
     trans = []
 
     trans += [resize_op, rescale_op, normalize_op, change_swap_op]

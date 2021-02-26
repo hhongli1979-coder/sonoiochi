@@ -59,7 +59,7 @@ class Logger():
     def flush(self):
         pass
 
-sys.stdout = Logger("log/log.txt") 
+sys.stdout = Logger("log/log.txt")
 
 
 if __name__ == '__main__':

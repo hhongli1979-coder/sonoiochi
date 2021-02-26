@@ -70,8 +70,8 @@ if __name__ == '__main__':
     loss_net = NetWithLossClass(net)
 
     if args_opt.do_train:
-        dataset = create_dataset("/home/dingfeifei/datasets/faces_webface_112x112_raw_image", 
-                    p=16, k=8, repeat_num=epoch_size)
+        dataset = create_dataset("/home/dingfeifei/datasets/faces_webface_112x112_raw_image", \
+            p=16, k=8, repeat_num=epoch_size)
         step_size = dataset.get_dataset_size()
         lr_1 = warmup_lr(0.01, 661*20, 661, 20)
         lr_2 = piecewise_constant_lr([40*661, 80*661, 100*661], [0.01, 0.001, 0.0001])
@@ -79,19 +79,20 @@ if __name__ == '__main__':
 
         train_net = TrainStepWrap(loss_net, lr, config.momentum)
         test_net = TestStepWrap(net)
-    
+
         f = open("checkpoints/pretrained_resnet50.pkl", "rb")
         param_dict = pickle.load(f)
         load_param_into_net(net=train_net, parameter_dict=param_dict)
-  
+
         model = Model(train_net, eval_network=test_net, metrics={"Accuracy": Accuracy()})
 
         # time_cb = TimeMonitor(data_size=step_size)
         loss_cb = LossMonitor()
         #cb = [time_cb, loss_cb]
         cb = [loss_cb]
-        config_ck = CheckpointConfig(save_checkpoint_steps=config.save_checkpoint_steps,
-                                    keep_checkpoint_max=config.keep_checkpoint_max)
-        ckpt_cb = ModelCheckpoint(prefix="resnet", directory='/home/dingfeifei/code/ms/checkpoints/', config=config_ck)
+        config_ck = CheckpointConfig(save_checkpoint_steps=config.save_checkpoint_steps, \
+            keep_checkpoint_max=config.keep_checkpoint_max)
+        ckpt_cb = ModelCheckpoint(prefix="resnet", directory='/home/dingfeifei/code/ms/checkpoints/', \
+            config=config_ck)
         cb += [ckpt_cb]
         model.train(epoch_size, dataset, callbacks=cb, dataset_sink_mode=True)

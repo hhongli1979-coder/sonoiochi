@@ -11,7 +11,7 @@ def normalize(nparray, order=2, axis=0):
     return nparray / (norm + np.finfo(np.float32).eps)
 
 
-def compute_dist(array1, array2, type='euclidean'):
+def compute_dist(array1, array2, dis_type='euclidean'):
     """Compute the euclidean or cosine distance of all pairs.
     Args:
         array1: numpy array with shape [m1, n]
@@ -21,24 +21,24 @@ def compute_dist(array1, array2, type='euclidean'):
     Returns:
         numpy array with shape [m1, m2]
   """
-    assert type in ['cosine', 'euclidean']
-    if type == 'cosine':
+    assert dis_type in ['cosine', 'euclidean']
+    if dis_type == 'cosine':
         array1 = normalize(array1, axis=1)
         array2 = normalize(array2, axis=1)
         dist = np.matmul(array1, array2.T)
         return -1*dist
-    else:
-        # shape [m1, 1]
-        square1 = np.sum(np.square(array1), axis=1)[..., np.newaxis]
-        # shape [1, m2]
-        square2 = np.sum(np.square(array2), axis=1)[np.newaxis, ...]
-        squared_dist = - 2 * np.matmul(array1, array2.T) + square1 + square2
-        squared_dist[squared_dist < 0] = 0
-        dist = np.sqrt(squared_dist)
-        return dist
+
+    # shape [m1, 1]
+    square1 = np.sum(np.square(array1), axis=1)[..., np.newaxis]
+    # shape [1, m2]
+    square2 = np.sum(np.square(array2), axis=1)[np.newaxis, ...]
+    squared_dist = - 2 * np.matmul(array1, array2.T) + square1 + square2
+    squared_dist[squared_dist < 0] = 0
+    dist = np.sqrt(squared_dist)
+    return dist
 
 
 def compute_score(dist_mat, query_ids, gallery_ids):
     mAP = mean_ap(distmat=dist_mat, query_ids=query_ids, gallery_ids=gallery_ids)
-    cmc_scores, indices = cmc(distmat=dist_mat, query_ids=query_ids, gallery_ids=gallery_ids, topk=10)
+    cmc_scores, _ = cmc(distmat=dist_mat, query_ids=query_ids, gallery_ids=gallery_ids, topk=10)
     return mAP, cmc_scores
