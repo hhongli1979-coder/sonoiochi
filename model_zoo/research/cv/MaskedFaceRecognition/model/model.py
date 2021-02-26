@@ -443,11 +443,3 @@ def resnet101(class_num=1001):
                   [256, 512, 1024, 2048],
                   [1, 2, 2, 2],
                   class_num)
-
-
-if __name__ == '__main__':
-    net = resnet50()
-    np.random.seed(42)
-    input_map = Tensor(np.random.randint(0, 255, (2, 3, 128, 128)).astype(np.float32), dtype=mindspore.float32)
-    stn_theta = Tensor(np.random.rand(2, 6).astype(np.float32), dtype=mindspore.float32)
-    _, _, f1, f2 = net(input_map, stn_theta) 
