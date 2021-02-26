@@ -138,5 +138,7 @@ Status DvppDecodePngOp::SetAscendResource(const std::shared_ptr<DeviceResource> 
   return Status::OK();
 }
 
+Status DvppDecodePngOp::GetAscendParas(std::vector<uint32_t> *paras) { return Status::OK(); }
+
 }  // namespace dataset
 }  // namespace mindspore

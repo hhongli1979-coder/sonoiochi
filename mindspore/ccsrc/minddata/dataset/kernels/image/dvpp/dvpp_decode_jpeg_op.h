@@ -51,6 +51,8 @@ class DvppDecodeJpegOp : public TensorOp {
 
   Status SetAscendResource(const std::shared_ptr<DeviceResource> &resource) override;
 
+  Status GetAscendParas(std::vector<uint32_t> *paras) override;
+
  private:
   std::shared_ptr<MDAclProcess> processor_;
 };

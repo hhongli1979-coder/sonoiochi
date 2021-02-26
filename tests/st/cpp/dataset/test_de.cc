@@ -137,7 +137,7 @@ TEST_F(TestDE, TestDvppSinkMode) {
 #endif
 }
 
-TEST_F(TestDE, TestDvppDecodeResizeCrop) {
+TEST_F(TestDE, TestDvppDecodeResizeCropNormalize) {
 #ifdef ENABLE_ACL
   std::shared_ptr<mindspore::dataset::Tensor> de_tensor;
   mindspore::dataset::Tensor::CreateFromFile("./data/dataset/apple.jpg", &de_tensor);
@@ -146,15 +146,19 @@ TEST_F(TestDE, TestDvppDecodeResizeCrop) {
   // Define dvpp transform
   std::vector<int32_t> crop_paras = {416};
   std::vector<int32_t> resize_paras = {512};
+  std::vector<float> mean = {0.485 * 255, 0.456 * 255, 0.406 * 255};
+  std::vector<float> std = {0.229 * 255, 0.224 * 255, 0.225 * 255};
   auto decode(new vision::Decode());
   auto resize(new vision::Resize(resize_paras));
   auto centercrop(new vision::CenterCrop(crop_paras));
-  std::vector<TensorTransform *> transforms = {decode, resize, centercrop};
-  mindspore::dataset::Execute Transform(transforms, MapTargetDevice::kAscend310);
+  auto normalize(new vision::Normalize(mean, std));
+  std::vector<TensorTransform *> trans_list = {decode, resize, centercrop, normalize};
+  mindspore::dataset::Execute Transform(trans_list, MapTargetDevice::kAscend310);
+  std::string aipp_cfg = Transform.AippCfgGenerator();
+  ASSERT_EQ(aipp_cfg, "./aipp.cfg");
 
   // Apply transform on images
   Status rc = Transform(image, &image);
-
   // Check image info
   ASSERT_TRUE(rc.IsOk());
   ASSERT_EQ(image.Shape().size(), 2);

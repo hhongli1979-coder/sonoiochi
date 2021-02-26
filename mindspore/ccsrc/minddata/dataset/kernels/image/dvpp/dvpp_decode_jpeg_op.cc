@@ -130,6 +130,8 @@ Status DvppDecodeJpegOp::SetAscendResource(const std::shared_ptr<DeviceResource>
   return Status::OK();
 }
 
+Status DvppDecodeJpegOp::GetAscendParas(std::vector<uint32_t> *paras) { return Status::OK(); }
+
 Status DvppDecodeJpegOp::OutputShape(const std::vector<TensorShape> &inputs, std::vector<TensorShape> &outputs) {
   RETURN_IF_NOT_OK(TensorOp::OutputShape(inputs, outputs));
   outputs.clear();
