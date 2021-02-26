@@ -59,7 +59,7 @@ class Logger():
     def flush(self):
         pass
 
-sys.stdout = Logger("log/log.txt")     
+sys.stdout = Logger("log/log.txt")  
 
 
 if __name__ == '__main__':
@@ -71,9 +71,10 @@ if __name__ == '__main__':
     lr_2 = piecewise_constant_lr([40*661, 80*661, 100*661], [0.01, 0.001, 0.0001])
     lr = lr_1 + lr_2
     train_net = TrainStepWrap(loss_net, lr, config.momentum, is_train=False)
-    query_dataset = create_dataset(data_dir=os.path.join('/home/dingfeifei/datasets', 'test/query'),                                  p=16, k=8, repeat_num=epoch_size)
-    gallery_dataset = create_dataset(data_dir=os.path.join('/home/dingfeifei/datasets', 'test/gallery'), 
-                    p=16, k=8, repeat_num=epoch_size)
+    query_dataset = create_dataset(data_dir=os.path.join('/home/dingfeifei/datasets',
+                                  'test/query'), p=16, k=8, repeat_num=epoch_size)
+    gallery_dataset = create_dataset(data_dir=os.path.join('/home/dingfeifei/datasets',
+                                    'test/gallery'), p=16, k=8, repeat_num=epoch_size)
 
     load_checkpoint("/home/dingfeifei/code/ms/checkpoints/40.ckpt", net=train_net)
 
