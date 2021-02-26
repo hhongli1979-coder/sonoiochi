@@ -93,6 +93,8 @@ class Model:
             will be overwritten. Default: True.
 
     Examples:
+        >>> from mindspore import nn
+        >>> from mindspore.train.model import Model
         >>> class Net(nn.Cell):
         ...     def __init__(self, num_class=10, num_channel=1):
         ...         super(Net, self).__init__()
@@ -738,8 +740,7 @@ class Model:
             Batch data should be put together in one tensor.
 
         Args:
-           predict_data: The predict data, can be bool, int, float, str, None, tensor,
-                         or tuple, list and dict that store these types.
+           predict_data (Union[bool, int, float, str, None, tensor, tuple, list, dict]): The predict data.
 
         Returns:
             Tensor, array(s) of predictions.
@@ -770,7 +771,7 @@ class Model:
             predict_data (Tensor): One tensor or multiple tensors of predict data.
 
         Returns:
-            parameter_layout_dict (dict): Parameter layout dictionary used for load distributed checkpoint
+            Parameter layout dictionary used for load distributed checkpoint
 
         Examples:
             >>> context.set_context(mode=context.GRAPH_MODE)

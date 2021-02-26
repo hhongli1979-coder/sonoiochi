@@ -53,17 +53,19 @@ class Tensor(Tensor_):
 
     Examples:
         >>> import mindspore as ms
+        >>> from mindspore import Tensor
         >>> import mindspore.nn as nn
+        >>> import numpy as np
         >>> # initialize a tensor with input data
-        >>> t1 = Tensor(np.zeros([1, 2, 3]), mindspore.float32)
+        >>> t1 = Tensor(np.zeros([1, 2, 3]), ms.float32)
         >>> assert isinstance(t1, Tensor)
         >>> assert t1.shape == (1, 2, 3)
-        >>> assert t1.dtype == mindspore.float32
+        >>> assert t1.dtype == ms.float32
         ...
         >>> # initialize a tensor with a float scalar
         >>> t2 = Tensor(0.1)
         >>> assert isinstance(t2, Tensor)
-        >>> assert t2.dtype == mindspore.float64
+        >>> assert t2.dtype == ms.float64
     """
 
     def __init__(self, input_data=None, dtype=None, shape=None, init=None):
@@ -392,7 +394,7 @@ class Tensor(Tensor_):
         Reshape the tensor according to the input shape.
 
         Args:
-            shape (Union(tuple[int], \*int)): Dimension of the output tensor.
+            shape (Union[tuple[int], \*int]): Dimension of the output tensor.
 
         Returns:
             Tensor, has the same dimension as the input shape.
@@ -691,6 +693,7 @@ class RowTensor:
 
     Examples:
         >>> import mindspore as ms
+        >>> from mindspore import Tensor, RowTensor
         >>> import mindspore.nn as nn
         >>> class Net(nn.Cell):
         ...     def __init__(self, dense_shape):
@@ -755,6 +758,7 @@ class SparseTensor:
 
     Examples:
         >>> import mindspore as ms
+        >>> from mindspore import SparseTensor
         >>> import mindspore.nn as nn
         >>> class Net(nn.Cell):
         ...     def __init__(self, dense_shape):

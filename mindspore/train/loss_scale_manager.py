@@ -42,6 +42,9 @@ class FixedLossScaleManager(LossScaleManager):
         drop_overflow_update (bool): whether to execute optimizer if there is an overflow. Default: True.
 
     Examples:
+        >>> from mindspore.train.loss_scale_manager import DynamicLossScaleManager
+        >>> from mindspore.nn.optim import Momentum
+        >>> from mindspore.train.model import Model
         >>> net = Net()
         >>> loss_scale_manager = FixedLossScaleManager()
         >>> optim = Momentum(params=net.trainable_params(), learning_rate=0.1, momentum=0.9)
@@ -87,6 +90,9 @@ class DynamicLossScaleManager(LossScaleManager):
         scale_window (int): Maximum continuous normal steps when there is no overflow. Default: 2000.
 
     Examples:
+        >>> from mindspore.train.loss_scale_manager import DynamicLossScaleManager
+        >>> from mindspore.nn.optim import Momentum
+        >>> from mindspore.train.model import Model
         >>> net = Net()
         >>> loss_scale_manager = DynamicLossScaleManager()
         >>> optim = Momentum(params=net.trainable_params(), learning_rate=0.1, momentum=0.9)

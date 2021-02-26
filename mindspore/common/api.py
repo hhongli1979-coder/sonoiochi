@@ -237,6 +237,8 @@ def ms_function(fn=None, obj=None, input_signature=None):
 
     Examples:
         >>> from mindspore.ops import functional as F
+        >>> from mindspore import Tensor, ms_function
+        >>> import numpy as np
         ...
         >>> x = Tensor(np.ones([1, 1, 3, 3]).astype(np.float32))
         >>> y = Tensor(np.ones([1, 1, 3, 3]).astype(np.float32))
