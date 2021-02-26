@@ -1,8 +1,8 @@
-"""Modified from Tong Xiao's open-reid (https://github.com/Cysu/open-reid) 
-reid/evaluation_metrics/ranking.py. Modifications: 
+"""Modified from Tong Xiao's open-reid (https://github.com/Cysu/open-reid)
+reid/evaluation_metrics/ranking.py. Modifications:
 1) Only accepts numpy data input, no torch is involved.
 1) Here results of each query can be returned.
-2) In the single-gallery-shot evaluation case, the time of repeats is changed 
+2) In the single-gallery-shot evaluation case, the time of repeats is changed
    from 10 to 100.
 """
 from __future__ import absolute_import
@@ -21,19 +21,19 @@ def _unique_sample(ids_dict, num):
 
 
 def cmc(
-    distmat,
-    query_ids=None,
-    gallery_ids=None,
-    query_cams=None,
-    gallery_cams=None,
-    topk=100,
-    separate_camera_set=False,
-    single_gallery_shot=False,
-    first_match_break=False,
-    average=True):
+        distmat,
+        query_ids=None,
+        gallery_ids=None,
+        query_cams=None,
+        gallery_cams=None,
+        topk=100,
+        separate_camera_set=False,
+        single_gallery_shot=False,
+        first_match_break=False,
+        average=True):
     """
     Args:
-        distmat: numpy array with shape [num_query, num_gallery], the 
+        distmat: numpy array with shape [num_query, num_gallery], the
             pairwise distance between query and gallery samples
         query_ids: numpy array with shape [num_query]
         gallery_ids: numpy array with shape [num_gallery]
@@ -43,7 +43,7 @@ def cmc(
     Returns:
         If `average` is `False`:
             ret: numpy array with shape [num_query, topk]
-                is_valid_query: numpy array with shape [num_query], containing 0's and 
+                is_valid_query: numpy array with shape [num_query], containing 0's and
                 1's, whether each query is valid or not
         If `average` is `True`:
             numpy array with shape [topk]
@@ -55,8 +55,8 @@ def cmc(
     # assert isinstance(query_cams, np.ndarray)
     # assert isinstance(gallery_cams, np.ndarray)
     # separate_camera_set=False
-    first_match_break=True
-    m, n = distmat.shape
+    first_match_break = True
+    m, _ = distmat.shape
     # Sort and find correct matches
     indices = np.argsort(distmat, axis=1)
     #print(indices)
@@ -68,7 +68,7 @@ def cmc(
 
     for i in range(m):
         valid = (gallery_ids[indices[i]] != query_ids[i]) | (gallery_ids[indices[i]] == query_ids[i])
-    
+
         if separate_camera_set:
             # Filter out samples from same camera
             valid = (gallery_cams[indices[i]] != query_cams[i])
@@ -115,15 +115,15 @@ def cmc(
 
 
 def mean_ap(
-    distmat,
-    query_ids=None,
-    gallery_ids=None,
-    query_cams=None,
-    gallery_cams=None,
-    average=True):
+        distmat,
+        query_ids=None,
+        gallery_ids=None,
+        query_cams=None,
+        gallery_cams=None,
+        average=True):
     """
     Args:
-        distmat: numpy array with shape [num_query, num_gallery], the 
+        distmat: numpy array with shape [num_query, num_gallery], the
             pairwise distance between query and gallery samples
         query_ids: numpy array with shape [num_query]
         gallery_ids: numpy array with shape [num_gallery]
@@ -133,7 +133,7 @@ def mean_ap(
     Returns:
         If `average` is `False`:
             ret: numpy array with shape [num_query]
-            is_valid_query: numpy array with shape [num_query], containing 0's and 
+            is_valid_query: numpy array with shape [num_query], containing 0's and
                 1's, whether each query is valid or not
         If `average` is `True`:
             a scalar
@@ -148,8 +148,6 @@ def mean_ap(
     # (http://www.liangzheng.org/Project/project_reid.html).
     # My current awkward solution is sticking to this older version.
     import sklearn
-    cur_version = sklearn.__version__
-    required_version = '0.18.1'
     # if cur_version != required_version:
     #   print('User Warning: Version {} is required for package scikit-learn, '
     #         'your current version is {}. '
@@ -158,7 +156,7 @@ def mean_ap(
     #         'and then `pip install scikit-learn=={}`'.format(
     #     required_version, cur_version, required_version))
     # -------------------------------------------------------------------------
-    
+
     # Ensure numpy array
     assert isinstance(distmat, np.ndarray)
     assert isinstance(query_ids, np.ndarray)
@@ -166,7 +164,7 @@ def mean_ap(
     # assert isinstance(query_cams, np.ndarray)
     # assert isinstance(gallery_cams, np.ndarray)
 
-    m, n = distmat.shape
+    m, _ = distmat.shape
 
     # Sort and find correct matches
     indices = np.argsort(distmat, axis=1)
@@ -179,7 +177,7 @@ def mean_ap(
         # Filter out the same id and same camera
         # valid = ((gallery_ids[indices[i]] != query_ids[i]) |
         #         (gallery_cams[indices[i]] != query_cams[i]))
-        valid = (gallery_ids[indices[i]] != query_ids[i]) | (gallery_ids[indices[i]] == query_ids[i]) 
+        valid = (gallery_ids[indices[i]] != query_ids[i]) | (gallery_ids[indices[i]] == query_ids[i])
         #valid = indices[i] != i
         # valid = (gallery_cams[indices[i]] != query_cams[i])
         y_true = matches[i, valid]
@@ -190,7 +188,7 @@ def mean_ap(
         if not np.any(y_true): continue
         is_valid_query[i] = 1
         aps[i] = average_precision_score(y_true, y_score)
-    if len(aps) == 0:
+    if not aps:
         raise RuntimeError("No valid query")
     if average:
         return float(np.sum(aps)) / np.sum(is_valid_query)

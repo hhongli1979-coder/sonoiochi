@@ -97,7 +97,7 @@ if __name__ == '__main__':
     g_feats = np.vstack(g_feats)
     g_labels = np.hstack(g_labels)
 
-    q_g_dist = compute_dist(q_feats, g_feats, type='cosine')
+    q_g_dist = compute_dist(q_feats, g_feats, dis_type='cosine')
     mAP, cmc_scores = compute_score(q_g_dist, q_labels, g_labels)
 
     print(mAP, cmc_scores)
