@@ -18,7 +18,6 @@
 
 #include <vector>
 #include <memory>
-#include "common/thread_pool.h"
 #include "backend/kernel_compiler/cpu/mkldnn/mkl_thread_pool.h"
 #include "backend/kernel_compiler/cpu/mkldnn/mkl_cpu_kernel.h"
 

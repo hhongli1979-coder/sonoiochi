@@ -23,9 +23,8 @@
 #include <utility>
 #include <vector>
 #include "mkldnn.hpp"
+#include "common/thread_pool.h"
 
-#define EIGEN_USE_THREADS
-#ifdef ENABLE_MKLDNN_THREADPOOL
 using dnnl::stream_attr;
 using dnnl::threadpool_iface;
 
@@ -59,10 +58,8 @@ inline void balance211(T n, U team, U tid, T *n_start, T *n_end) {
 struct MklDnnThreadPool : public dnnl::threadpool_iface {
   MklDnnThreadPool() = default;
 
-  MklDnnThreadPool(OpKernelContext *ctx)
-      : eigen_interface_(ctx->device()->tensorflow_cpu_worker_threads()->workers->AsEigenThreadPool()) {}
-  virtual int get_num_threads() const override { return eigen_interface_->NumThreads(); }
-  virtual bool get_in_parallel() const override { return (eigen_interface_->CurrentThreadId() != -1) ? true : false; }
+  virtual int get_num_threads() const override { return thread_pool_interface_->GetSyncRunThreadNum(); }
+  virtual bool get_in_parallel() const override { return (thread_pool_interface_->CurrentThreadId() != -1) ? true : false; }
   virtual uint64_t get_flags() const override { return ASYNCHRONOUS; }
   virtual void parallel_for(int n, const std::function<void(int, int)> &fn) override {
     // Should never happen (handled by DNNL)
@@ -77,24 +74,40 @@ struct MklDnnThreadPool : public dnnl::threadpool_iface {
     int nthr = get_num_threads();
     int njobs = std::min(n, nthr);
     bool balance = (nthr < n);
+//    for (int i = 0; i < njobs; i++) {
+//      eigen_interface_->ScheduleWithHint(
+//        [balance, i, n, njobs, fn]() {
+//          if (balance) {
+//            int start, end;
+//            balance211(n, njobs, i, &start, &end);
+//            for (int j = start; j < end; j++) fn(j, n);
+//          } else {
+//            fn(i, n);
+//          }
+//        },
+//        i, i + 1);
+//    }
+    std::vector<common::Task> tasks;
     for (int i = 0; i < njobs; i++) {
-      eigen_interface_->ScheduleWithHint(
-        [balance, i, n, njobs, fn]() {
-          if (balance) {
-            int start, end;
-            balance211(n, njobs, i, &start, &end);
-            for (int j = start; j < end; j++) fn(j, n);
-          } else {
-            fn(i, n);
-          }
-        },
-        i, i + 1);
+      auto task = [balance, i, n, njobs, fn]() {
+        if (balance) {
+          int start, end;
+          balance211(n, njobs, i, &start, &end);
+          for (int j = start; j < end; j++) fn(j, n);
+        } else {
+          fn(i, n);
+        }
+        return common::SUCCESS;
+      };
+      tasks.emplace_back(task);
     }
+    thread_pool_interface_.SyncRun(tasks);
   }
   ~MklDnnThreadPool() {}
 
  private:
-  Eigen::ThreadPoolInterface *eigen_interface_ = nullptr;
+  common::ThreadPool *thread_pool_interface_ = nullptr;
+//  Eigen::ThreadPoolInterface *eigen_interface_ = nullptr;
 };
 
 class MklDnnThreadPoolWrapper {
