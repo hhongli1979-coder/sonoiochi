@@ -46,7 +46,7 @@ class LstmFp16CPUKernel : public LiteKernel {
   int MallocRunBuffer();
 
   float16_t *gate_buffer_ = nullptr;
-  float16_t *state_buffer_ = nullptr;
+  float16_t *state_buffer_[2];
   float16_t *weight_i_ptr_ = nullptr;
   float16_t *weight_h_ptr_ = nullptr;
   float16_t *bias_ptr_ = nullptr;

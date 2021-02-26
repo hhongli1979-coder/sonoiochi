@@ -36,7 +36,9 @@ OpParameter *PopulateLstmParameter(const mindspore::lite::PrimitiveC *primitive)
     return nullptr;
   }
   lstm_param->bidirectional_ = param->GetBidirection();
-  lstm_param->smooth_ = param->GetSmooth();
+  lstm_param->zoneout_cell_ = 0.1;
+  lstm_param->zoneout_hidden_ = 0.1;
+
   return reinterpret_cast<OpParameter *>(lstm_param);
 }
 Registry LstmParameterRegistry(schema::PrimitiveType_Lstm, PopulateLstmParameter);

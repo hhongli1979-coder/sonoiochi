@@ -87,12 +87,12 @@ AnfNodePtr TfLstmCellFusion::GetBodyGraphPattern(const PrimitiveVarMapPtr &primi
   VectorRef to_new_hidden = VectorRef({std::make_shared<Var>("Tanh"), input_forget_cell});
   VectorRef new_hidden = VectorRef({std::make_shared<Var>("Mul"), output_gate, to_new_hidden});
 
-  VectorRef new_to_cell = VectorRef({std::make_shared<Var>("Mul"), cell_smooth_new_, input_forget_cell});
-  VectorRef old_to_cell = VectorRef({std::make_shared<Var>("Mul"), cell_smooth_old_, placeholders[4]});
+  VectorRef new_to_cell = VectorRef({std::make_shared<Var>("Mul"), cell_zoneout_new_, input_forget_cell});
+  VectorRef old_to_cell = VectorRef({std::make_shared<Var>("Mul"), cell_zoneout_old_, placeholders[4]});
   VectorRef output_cell = VectorRef({std::make_shared<Var>("Add"), new_to_cell, old_to_cell});
 
-  VectorRef new_to_hidden = VectorRef({std::make_shared<Var>("Mul"), hidden_smooth_new_, new_hidden});
-  VectorRef old_to_hidden = VectorRef({std::make_shared<Var>("Mul"), hidden_smooth_old_, placeholders[5]});
+  VectorRef new_to_hidden = VectorRef({std::make_shared<Var>("Mul"), hidden_zoneout_new_, new_hidden});
+  VectorRef old_to_hidden = VectorRef({std::make_shared<Var>("Mul"), hidden_zoneout_old_, placeholders[5]});
   VectorRef output_hidden = VectorRef({std::make_shared<Var>("Add"), new_to_hidden, old_to_hidden});
 
   VectorRef set_item = VectorRef({std::make_shared<Var>(""), placeholders[3], placeholders[2], new_hidden});
@@ -286,13 +286,14 @@ STATUS TfLstmCellFusion::PopulateBiasNode(const EquivPtr &body_equiv, const Para
 
 CNodePtr TfLstmCellFusion::CreateLSTMNode(const FuncGraphPtr &func_graph, const EquivPtr &equiv,
                                           const EquivPtr &body_equiv, const std::string &base_name,
-                                          const float smooth) const {
+                                          const float zoneout_cell, const float zoneout_hidden) const {
   MS_ASSERT(func_graph != nullptr);
   MS_ASSERT(equiv != nullptr);
   auto lstm_primitive = std::make_unique<schema::PrimitiveT>();
   std::unique_ptr<schema::LstmT> attr = std::make_unique<schema::LstmT>();
   attr->bidirection = false;
-  attr->smooth = smooth;
+  attr->zoneout_cell = 0.1;
+  attr->zoneout_hidden = 0.1;
   lstm_primitive->value.type = schema::PrimitiveType_Lstm;
   lstm_primitive->value.value = attr.release();
   auto lstm_cvalue = lite::PrimitiveC::Create(lstm_primitive.release());

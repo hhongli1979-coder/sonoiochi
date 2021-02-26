@@ -98,10 +98,10 @@ TfliteLstmCellFusion::TfliteLstmCellFusion(const std::string &name, bool multigr
   for (size_t i = 0; i < this->while_input_var_num_; ++i) {
     while_input_vars_.emplace_back(std::make_shared<Var>());
   }
-  cell_smooth_old_ = std::make_shared<Var>();
-  cell_smooth_new_ = std::make_shared<Var>();
-  hidden_smooth_old_ = std::make_shared<Var>();
-  hidden_smooth_new_ = std::make_shared<Var>();
+  cell_zoneout_old_ = std::make_shared<Var>();
+  cell_zoneout_new_ = std::make_shared<Var>();
+  hidden_zoneout_old_ = std::make_shared<Var>();
+  hidden_zoneout_new_ = std::make_shared<Var>();
 }
 
 AnfNodePtr TfliteLstmCellFusion::GetCondGraphPattern(const PrimitiveVarMapPtr &primitive_vars) const {
@@ -156,17 +156,17 @@ AnfNodePtr TfliteLstmCellFusion::GetBodyGraphPattern(const PrimitiveVarMapPtr &p
   VectorRef cell_forgeted = VectorRef({std::make_shared<Var>("Mul"), forget_gate, placeholders[4]});
   VectorRef cell_new = VectorRef({std::make_shared<Var>("Add"), cell_forgeted, cell_input});
 
-  VectorRef smooth_cell_old = VectorRef({std::make_shared<Var>("Mul"), cell_smooth_old_, placeholders[4]});
-  VectorRef smooth_cell_new = VectorRef({std::make_shared<Var>("Mul"), cell_smooth_new_, cell_new});
-  VectorRef cell_output = VectorRef({std::make_shared<Var>("Add"), smooth_cell_new, smooth_cell_old});
+  VectorRef zoneout_cell_old = VectorRef({std::make_shared<Var>("Mul"), cell_zoneout_old_, placeholders[4]});
+  VectorRef zoneout_cell_new = VectorRef({std::make_shared<Var>("Mul"), cell_zoneout_new_, cell_new});
+  VectorRef cell_output = VectorRef({std::make_shared<Var>("Add"), zoneout_cell_new, zoneout_cell_old});
 
   VectorRef output_gate = VectorRef({std::make_shared<Var>("Sigmoid"), bias_output});
   VectorRef cell_to_output = VectorRef({std::make_shared<Var>("Tanh"), cell_new});
   VectorRef output = VectorRef({std::make_shared<Var>("Mul"), output_gate, cell_to_output});
 
-  VectorRef smooth_hidden_old = VectorRef({std::make_shared<Var>("Mul"), hidden_smooth_old_, placeholders[5]});
-  VectorRef smooth_hidden_new = VectorRef({std::make_shared<Var>("Mul"), hidden_smooth_new_, output});
-  VectorRef hidden_output = VectorRef({std::make_shared<Var>("Add"), smooth_hidden_new, smooth_hidden_old});
+  VectorRef zoneout_hidden_old = VectorRef({std::make_shared<Var>("Mul"), hidden_zoneout_old_, placeholders[5]});
+  VectorRef zoneout_hidden_new = VectorRef({std::make_shared<Var>("Mul"), hidden_zoneout_new_, output});
+  VectorRef hidden_output = VectorRef({std::make_shared<Var>("Add"), zoneout_hidden_new, zoneout_hidden_old});
 
   VectorRef set_item = VectorRef({std::make_shared<Var>("SetItem"), placeholders[3], placeholders[2], output});
 
@@ -256,48 +256,51 @@ EquivPtr TfliteLstmCellFusion::CheckSubGraph(const FuncGraphPtr &func_graph, con
 }
 
 bool TfliteLstmCellFusion::CheckBodyGraph(const FuncGraphPtr &func_graph, const EquivPtr &equiv,
-                                          const CNodePtr &while_cnode, float *smooth) const {
+                                          const CNodePtr &while_cnode, float *zoneout_cell,
+                                          float *zoneout_hidden) const {
   MS_ASSERT(func_graph != nullptr);
   MS_ASSERT(equiv != nullptr);
   MS_ASSERT(while_cnode != nullptr);
-  MS_ASSERT(smooth != nullptr);
+  MS_ASSERT(zoneout_cell != nullptr);
+  MS_ASSERT(zoneout_hidden != nullptr);
 
-  auto cell_smooth_old_node = utils::cast<AnfNodePtr>((*equiv)[cell_smooth_old_]);
-  MS_ASSERT(cell_smooth_old_node != nullptr);
-  auto cell_smooth_new_node = utils::cast<AnfNodePtr>((*equiv)[cell_smooth_new_]);
-  MS_ASSERT(cell_smooth_new_node != nullptr);
-  auto hidden_smooth_old_node = utils::cast<AnfNodePtr>((*equiv)[hidden_smooth_old_]);
-  MS_ASSERT(hidden_smooth_old_node != nullptr);
-  auto hidden_smooth_new_node = utils::cast<AnfNodePtr>((*equiv)[hidden_smooth_new_]);
-  MS_ASSERT(hidden_smooth_new_node != nullptr);
+  auto cell_zoneout_old_node = utils::cast<AnfNodePtr>((*equiv)[cell_zoneout_old_]);
+  MS_ASSERT(cell_zoneout_old_node != nullptr);
+  auto cell_zoneout_new_node = utils::cast<AnfNodePtr>((*equiv)[cell_zoneout_new_]);
+  MS_ASSERT(cell_zoneout_new_node != nullptr);
+  auto hidden_zoneout_old_node = utils::cast<AnfNodePtr>((*equiv)[hidden_zoneout_old_]);
+  MS_ASSERT(hidden_zoneout_old_node != nullptr);
+  auto hidden_zoneout_new_node = utils::cast<AnfNodePtr>((*equiv)[hidden_zoneout_new_]);
+  MS_ASSERT(hidden_zoneout_new_node != nullptr);
 
   float cell_old, cell_new, hidden_old, hidden_new;
-  if (GetFloatScalarFromParamValueLite(cell_smooth_old_node, &cell_old) != RET_OK) {
+  if (GetFloatScalarFromParamValueLite(cell_zoneout_old_node, &cell_old) != RET_OK) {
     return false;
   }
-  if (GetFloatScalarFromParamValueLite(cell_smooth_new_node, &cell_new) != RET_OK) {
+  if (GetFloatScalarFromParamValueLite(cell_zoneout_new_node, &cell_new) != RET_OK) {
     return false;
   }
-  if (GetFloatScalarFromParamValueLite(hidden_smooth_old_node, &hidden_old) != RET_OK) {
+  if (GetFloatScalarFromParamValueLite(hidden_zoneout_old_node, &hidden_old) != RET_OK) {
     return false;
   }
-  if (GetFloatScalarFromParamValueLite(hidden_smooth_new_node, &hidden_new) != RET_OK) {
+  if (GetFloatScalarFromParamValueLite(hidden_zoneout_new_node, &hidden_new) != RET_OK) {
     return false;
   }
   if (cell_old < 0.0f || cell_old > 1.0f || cell_new < 0.0f || cell_new > 1.0f) {
-    MS_LOG(DEBUG) << "cell smooth value illegal";
+    MS_LOG(DEBUG) << "cell zoneout value illegal";
     return false;
   }
   if (hidden_old < 0.0f || hidden_old > 1.0f || hidden_new < 0.0f || hidden_new > 1.0f) {
-    MS_LOG(DEBUG) << "hidden smooth value illegal";
+    MS_LOG(DEBUG) << "hidden zoneout value illegal";
     return false;
   }
   if (std::abs(cell_old + cell_new - 1.0f) > EPSILON || std::abs(hidden_old + hidden_new - 1.0f) > EPSILON ||
       std::abs(cell_old - hidden_old) > EPSILON) {
-    MS_LOG(DEBUG) << "smooth value illegal";
+    MS_LOG(DEBUG) << "zoneout value illegal";
     return false;
   }
-  *smooth = cell_old;
+  *zoneout_cell = cell_old;
+  *zoneout_hidden = hidden_old;
   return true;
 }
 
@@ -402,7 +405,7 @@ STATUS TfliteLstmCellFusion::GetConcatedParam(const std::vector<AnfNodePtr> &par
 
 CNodePtr TfliteLstmCellFusion::CreateLSTMNode(const FuncGraphPtr &func_graph, const EquivPtr &equiv,
                                               const EquivPtr &body_equiv, const std::string &base_name,
-                                              const float smooth) const {
+                                              const float zoneout_cell, const float zoneout_hidden) const {
   MS_ASSERT(func_graph != nullptr);
   MS_ASSERT(equiv != nullptr);
   MS_ASSERT(body_equiv != nullptr);
@@ -414,7 +417,8 @@ CNodePtr TfliteLstmCellFusion::CreateLSTMNode(const FuncGraphPtr &func_graph, co
   auto lstm_primitive = std::make_unique<schema::PrimitiveT>();
   std::unique_ptr<schema::LstmT> attr = std::make_unique<schema::LstmT>();
   attr->bidirection = false;
-  attr->smooth = smooth;
+  attr->zoneout_cell = 0.1;
+  attr->zoneout_hidden = 0.1;
   lstm_primitive->value.type = schema::PrimitiveType_Lstm;
   lstm_primitive->value.value = attr.release();
   auto lstm_cvalue = lite::PrimitiveC::Create(lstm_primitive.release());
@@ -685,12 +689,13 @@ const AnfNodePtr TfliteLstmCellFusion::Process(const FuncGraphPtr &func_graph, c
   if (body_equiv == nullptr || body_equiv->empty()) {
     return nullptr;
   }
-  float smooth = 0.0f;
-  if (!CheckBodyGraph(func_graph, body_equiv, while_cnode, &smooth)) {
+  float zoneout_cell = 0.0f;
+  float zoneout_hidden = 0.0f;
+  if (!CheckBodyGraph(func_graph, body_equiv, while_cnode, &zoneout_cell, &zoneout_hidden)) {
     return nullptr;
   }
   const std::string lstm_name = "lstm_" + while_cnode->fullname_with_scope();
-  auto lstm_node = CreateLSTMNode(func_graph, equiv, body_equiv, lstm_name, smooth);
+  auto lstm_node = CreateLSTMNode(func_graph, equiv, body_equiv, lstm_name, zoneout_cell, zoneout_hidden);
   if (lstm_node == nullptr) {
     return nullptr;
   }
