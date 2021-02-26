@@ -104,9 +104,12 @@ int LayerNorm::InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite:
   auto input = inputs_.front();
   MS_ASSERT(input != nullptr);
   auto output = outputs_.at(0);
+  
+
   MS_ASSERT(output != nullptr);
   output->set_format(input->format());
   output->set_data_type(input->data_type());
+
 
   if (!infer_flag()) {
     return RET_INFER_INVALID;
@@ -116,6 +119,17 @@ int LayerNorm::InferShape(std::vector<lite::Tensor *> inputs_, std::vector<lite:
     normlized_shape_.push_back(input_shape[i]);
   }
   output->set_shape(input_shape);
+  if (outputs_.size() == 3) {
+    auto output_mean = outputs_.at(1);
+    auto output_var = outputs_.at(2);
+    output_mean->set_format(input->format());
+    output_var->set_format(input->format());
+    output_mean->set_data_type(input->data_type());
+    output_var->set_data_type(input->data_type());
+    output_mean->set_shape(normlized_shape_);
+    output_var->set_shape(normlized_shape_);
+  }
+
   return RET_OK;
 }
 }  // namespace lite
