@@ -35,8 +35,6 @@ np.random.seed(1)
 de.config.set_seed(1)
 
 parser = argparse.ArgumentParser(description='Image classification')
-parser.add_argument('--do_train', type=bool, default=True, help='Do train or not.')
-parser.add_argument('--do_eval', type=bool, default=False, help='Do eval or not.')
 parser.add_argument('--data_url', type=str, default=None, help='Dataset path')
 parser.add_argument('--train_url', type=str, default=None, help='Train output path')
 args_opt = parser.parse_args()
@@ -69,39 +67,39 @@ if __name__ == '__main__':
     net = resnet50(class_num=config.class_num, is_train=True)
     loss_net = NetWithLossClass(net)
 
-    if args_opt.do_train:
-        dataset = create_dataset("/home/dingfeifei/datasets/faces_webface_112x112_raw_image", \
-            p=config.p, k=config.k)
-        step_size = dataset.get_dataset_size()
-        base_lr = config.learning_rate
-        warm_up_epochs = config.lr_warmup_epochs
-        lr_decay_epochs = config.lr_decay_epochs
-        lr_decay_factor = config.lr_decay_factor
-        lr_decay_steps = []
-        lr_decay = []
-        for i in range(len(lr_decay_epochs)):
-            lr_decay_steps.append(lr_decay_epochs[i]*step_size)
-            lr_decay.append(base_lr * lr_decay_factor ** i)
-        lr_1 = warmup_lr(base_lr, step_size*warm_up_epochs, step_size, warm_up_epochs)
-        lr_2 = piecewise_constant_lr(lr_decay_steps, lr_decay)
-        lr = lr_1 + lr_2
+    dataset = create_dataset("/home/dingfeifei/datasets/faces_webface_112x112_raw_image", \
+        p=config.p, k=config.k)
 
-        train_net = TrainStepWrap(loss_net, lr, config.momentum)
-        test_net = TestStepWrap(net)
+    step_size = dataset.get_dataset_size()
+    base_lr = config.learning_rate
+    warm_up_epochs = config.lr_warmup_epochs
+    lr_decay_epochs = config.lr_decay_epochs
+    lr_decay_factor = config.lr_decay_factor
+    lr_decay_steps = []
+    lr_decay = []
+    for i in range(len(lr_decay_epochs)):
+        lr_decay_steps.append(lr_decay_epochs[i]*step_size)
+        lr_decay.append(base_lr * lr_decay_factor ** i)
+    lr_1 = warmup_lr(base_lr, step_size*warm_up_epochs, step_size, warm_up_epochs)
+    lr_2 = piecewise_constant_lr(lr_decay_steps, lr_decay)
+    lr = lr_1 + lr_2
 
-        f = open("checkpoints/pretrained_resnet50.pkl", "rb")
-        param_dict = pickle.load(f)
-        load_param_into_net(net=train_net, parameter_dict=param_dict)
+    train_net = TrainStepWrap(loss_net, lr, config.momentum)
+    test_net = TestStepWrap(net)
 
-        model = Model(train_net, eval_network=test_net, metrics={"Accuracy": Accuracy()})
+    f = open("checkpoints/pretrained_resnet50.pkl", "rb")
+    param_dict = pickle.load(f)
+    load_param_into_net(net=train_net, parameter_dict=param_dict)
 
-        # time_cb = TimeMonitor(data_size=step_size)
-        loss_cb = LossMonitor()
-        #cb = [time_cb, loss_cb]
-        cb = [loss_cb]
-        config_ck = CheckpointConfig(save_checkpoint_steps=config.save_checkpoint_steps, \
-            keep_checkpoint_max=config.keep_checkpoint_max)
-        ckpt_cb = ModelCheckpoint(prefix="resnet", directory='/home/dingfeifei/code/ms/checkpoints/', \
-            config=config_ck)
-        cb += [ckpt_cb]
-        model.train(epoch_size, dataset, callbacks=cb, dataset_sink_mode=True)
+    model = Model(train_net, eval_network=test_net, metrics={"Accuracy": Accuracy()})
+
+    # time_cb = TimeMonitor(data_size=step_size)
+    loss_cb = LossMonitor()
+    #cb = [time_cb, loss_cb]
+    cb = [loss_cb]
+    config_ck = CheckpointConfig(save_checkpoint_steps=config.save_checkpoint_steps, \
+        keep_checkpoint_max=config.keep_checkpoint_max)
+    ckpt_cb = ModelCheckpoint(prefix="resnet", directory='checkpoints/', \
+        config=config_ck)
+    cb += [ckpt_cb]
+    model.train(epoch_size, dataset, callbacks=cb, dataset_sink_mode=True)

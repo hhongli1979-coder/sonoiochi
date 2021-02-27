@@ -116,7 +116,7 @@ def make_dataset(dir_name, class_to_idx, extensions=None, is_valid_file=None):
         for root, _, fnames in sorted(os.walk(d)):
             for fname in sorted(fnames):
                 path = os.path.join(root, fname)
-                if is_valid_file(path):
+                if is_valid(path):
                     scale = float(osp.splitext(fname)[0].split('_')[1])
                     item = (path, class_to_idx[target], scale)
                     images.append(item)
