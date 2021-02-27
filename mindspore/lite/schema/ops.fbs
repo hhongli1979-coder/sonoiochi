@@ -1007,8 +1007,16 @@ table OneHot {
 }
 
 table Lstm{
-    bidirection: bool = false;
-    smooth: float = 0.0;
+    bidirection: bool;
+    has_bias: bool;
+    input_size: long;
+    hidden_size: long;
+    num_layers: long;
+    num_directions: long;
+    dropout: float;
+    zoneout_cell: float = 0.0;
+    zoneout_hidden: float = 0.0;
+
 }
 
 table Gru{
