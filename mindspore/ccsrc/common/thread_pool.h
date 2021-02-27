@@ -51,14 +51,14 @@ class Queue {
   Task *buffer_[2]{};
 };
 
-struct PerThread {
-  constexpr PerThread() : pool(NULL), rand(0), thread_id(-1) {}
-  ThreadPool* pool;  // Parent pool, or null for normal threads.
-  uint64_t rand;          // Random generator state.
-  int thread_id;          // Worker thread index in pool.
-};
-
 class ThreadPool {
+  struct PerThread {
+    constexpr PerThread() : pool(NULL), rand(0), thread_id(-1) {}
+    ThreadPool* pool;  // Parent pool, or null for normal threads.
+    uint64_t rand;          // Random generator state.
+    int thread_id;          // Worker thread index in pool.
+  };
+
  public:
   ~ThreadPool();
   ThreadPool(const ThreadPool &) = delete;
