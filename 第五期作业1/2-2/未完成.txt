@@ -1,5 +1,0 @@
-自我理解的题目要求为使用Android Studio软件，导入作业2-1中生成的ms模型，自定义一个形状为1x224x224x3的全一矩阵作为模型的输入，显示其输出。
-
-尝试：使用https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/lite/image_classification中的案例，替换app/src/main/assets中的ms模型，在src/cpp/MindSporeNetnative.cpp文件中寻找“将待检测图片数据转换为输入MindSpore模型的Tensor”的操作语句，定义一个1x224x224x3的全一矩阵，获取输出Tensor并打印。
-
-C++不是很懂，定义输入和打印输出失败。

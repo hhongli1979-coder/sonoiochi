@@ -1,5 +1,0 @@
-log_with_cache是官方教程中的ResNet50模型在CIFAR10数据集上训练10轮得到的log日志。
-
-log_without_cache是插入了cache缓存模块（缓存原始数据集加载的数据）后的ResNet50模型在CIFAR10数据集上训练10轮得到的log日志。可以看到训练速度有所提升。
-
-实现插入cache缓存模块所做的修改：在src/dataset.py文件的第41行加入了“test_cache = ds.DatasetCache(session_id=2522373511, size=0, spilling=True)”，将第53行修改成“data_set = ds.Cifar10Dataset(dataset_path, num_parallel_workers=8, shuffle=True, cache=test_cache)”。
