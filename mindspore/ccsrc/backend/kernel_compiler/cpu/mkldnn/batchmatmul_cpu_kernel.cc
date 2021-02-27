@@ -53,7 +53,7 @@ void BatchMatMulCPUKernel::LaunchKernel(const std::vector<AddressPtr> &inputs, c
   const float beta = 0;
 
   for (unsigned int i = 0; i < batch_; i++) {
-    auto tp = MKLDnnlThreadPoolWrapper::GetInstance().CreateThreadPoolPtr();
+    auto tp = MklDnnThreadPoolWrapper::GetInstance().CreateThreadPoolPtr();
     (void)sgemm(trans_a_, trans_b_, dim_m_, dim_n_, dim_k_, alpha, input_a + i * size_mat_a_, lda,
                 input_b + i * size_mat_b_, ldb, beta, output + i * size_mat_output_, ldc, tp);
   }

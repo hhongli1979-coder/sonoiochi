@@ -100,7 +100,7 @@ struct MklDnnThreadPool : public threadpool_iface {
       };
       tasks.emplace_back(task);
     }
-    thread_pool_interface_.SyncRun(tasks);
+    thread_pool_interface_->SyncRun(tasks);
   }
   ~MklDnnThreadPool() {}
 
