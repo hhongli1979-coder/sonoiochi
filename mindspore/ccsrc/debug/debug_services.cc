@@ -85,7 +85,7 @@ void DebugServices::CheckWatchpoints(std::vector<std::string> *name, std::vector
     #ifdef OFFLINE_DBG_MODE
     // read data in offline mode
     std::vector<std::shared_ptr<TensorData>> result_list;
-    ReadDumpedTensor(std::vector<std::string>{tensor->GetName()}, std::vector<unsigned int>{tensor->GetSlot()},
+    ReadDumpedTensor(std::vector<std::string>{tensor->GetName()}, std::vector<size_t>{tensor->GetSlot()},
                       std::vector<unsigned int>{tensor->GetDeviceId()}, std::vector<unsigned int>{tensor->GetIteration()},
                       &result_list);
     tensor = result_list[0];
@@ -240,14 +240,23 @@ void DebugServices::CheckWatchpoints(std::vector<std::string> *name, std::vector
 }
 
 #ifdef OFFLINE_DBG_MODE
-void DebugServices::ReadDumpedTensor(std::vector<std::string> backend_name, std::vector<unsigned int> slot,
+void DebugServices::ReadDumpedTensor(std::vector<std::string> backend_name, std::vector<size_t> slot,
                                       std::vector<unsigned int> device_id, std::vector<unsigned int> iteration,
                                       std::vector<std::shared_ptr<TensorData>> *result_list) {
+
+  unsigned int graph_id = 1;
   for (unsigned int i = 0; i < backend_name.size(); i++) {
     // form prefix of the tensor file to read from graph pb node name
     std::string dump_style_kernel_name = backend_name[i];
     const std::string strsrc = "/";
-    const std::string strdst = "--";
+
+    std::string strdst;
+    if(is_sync_mode) {
+      strdst = "--";
+    } else {
+      strdst = "_";
+    }
+
     std::string::size_type pos = 0;
     std::string::size_type srclen = strsrc.size();
     std::string::size_type dstlen = strdst.size();
@@ -261,8 +270,17 @@ void DebugServices::ReadDumpedTensor(std::vector<std::string> backend_name, std:
       pos += dstlen;
     }
 
-    std::string specific_dump_dir = dump_dir + "/device_" + std::to_string(device_id[i]) + "/iteration_" + std::to_string(iteration[i]);
-    std::string prefix_dump_file_name =  dump_style_kernel_name + "_output_" + std::to_string(slot[i]) + "_";
+    std::string prefix_dump_file_name = dump_style_kernel_name;
+    if(is_sync_mode) {
+      prefix_dump_file_name += "_output_" + std::to_string(slot[i]) + "_";
+    }
+
+    std::string specific_dump_dir;
+    if(is_sync_mode) {
+      specific_dump_dir = dump_dir + "/device_" + std::to_string(device_id[i]) + "/iteration_" + std::to_string(iteration[i]);
+    } else {
+      specific_dump_dir = dump_dir + "/device_" + std::to_string(device_id[i]) + "/" + net_name + "_graph_" + std::to_string(graph_id) + "/" + std::to_string(graph_id) + "/" + std::to_string(iteration[i]);
+    }
 
     // search files in dir for the one that meets the filename prefix and read the file into memory
     DIR *d;
@@ -276,36 +294,98 @@ void DebugServices::ReadDumpedTensor(std::vector<std::string> backend_name, std:
       while ((dir = readdir(d)) != NULL) {
         if (dir->d_type == DT_REG) {
           std::string file_name = dir->d_name;
-          std::size_t found = file_name.rfind(prefix_dump_file_name, 0);
+          std::size_t found = 0;
+
+          if(is_sync_mode)
+          {
+            found = file_name.rfind(prefix_dump_file_name, 0);
+          }
+          else {
+            std::string file_name_w_o_prefix = file_name.substr(file_name.find('.') + 1);
+            found = file_name_w_o_prefix.rfind(prefix_dump_file_name, 0);
+          }
+
           if (found != 0) {
             continue;
           }
 
-          // found a file, now get the shape and type
-          // find "_shape_" in the filename
-          std::string shape_delimiter = "_shape_";
-          unsigned int str_pos = file_name.find(shape_delimiter) + shape_delimiter.length();
+          if(is_sync_mode)
+          {
+            // found a file, now get the shape and type
+            // find "_shape_" in the filename
+            std::string shape_delimiter = "_shape_";
+            unsigned int str_pos = file_name.find(shape_delimiter) + shape_delimiter.length();
 
-          // read numbers with '_' delimter until you read a non-number, that will be the type name
-          bool number_found = true;
-          std::string delimiter = "_";
-          while(number_found) {
-            unsigned int end_pos = file_name.find(delimiter, str_pos);
-            std::string item = file_name.substr(str_pos, end_pos-str_pos);
-            bool is_number = !item.empty() && std::find_if(item.begin(), 
-                              item.end(), [](unsigned char c) { return !std::isdigit(c); }) == item.end();
-            
-            if(is_number) {
-              shape.push_back(std::stoul(item));
-              str_pos = end_pos + 1;
-            } else {
-              type_name = item;
-              number_found = false;
+            // read numbers with '_' delimter until you read a non-number, that will be the type name
+            bool number_found = true;
+            std::string delimiter = "_";
+            while(number_found) {
+              unsigned int end_pos = file_name.find(delimiter, str_pos);
+              std::string item = file_name.substr(str_pos, end_pos-str_pos);
+              bool is_number = !item.empty() && std::find_if(item.begin(),
+                                item.end(), [](unsigned char c) { return !std::isdigit(c); }) == item.end();
+
+              if(is_number) {
+                shape.push_back(std::stoul(item));
+                str_pos = end_pos + 1;
+              } else {
+                type_name = item;
+                number_found = false;
+              }
             }
+          } else {
+            std::string out_dir = "/tmp/" + file_name;
+            std::string convert_command = "python /usr/local/Ascend/toolkit/tools/operator_cmp/compare/msaccucmp.pyc convert -d " + file_name + " -out " + out_dir + " -t bin";
+            system(convert_command.c_str());
+
+            std::string prefix_converted_dump_file_name = file_name + ".output." + std::to_string(slot[i]); 
+            DIR *convert_dir_ptr = opendir(out_dir.c_str());
+            if (convert_dir_ptr != nullptr) {
+              struct dirent *convert_dir_contents = nullptr;
+              while ((convert_dir_contents = readdir(convert_dir_ptr)) != NULL) {
+                if (convert_dir_contents->d_type == DT_REG) {
+                    std::string converted_file_name = convert_dir_contents->d_name;
+                    std::size_t found_c = converted_file_name.rfind(prefix_converted_dump_file_name, 0);\
+                    if (found_c != 0) {
+                      continue;
+                    }
+                    file_name = converted_file_name;
+                }
+              }
+            } else {
+              MS_LOG(INFO) << out_dir << " directory does not exist!";
+            }
+            closedir(convert_dir_ptr);
+
+            //std::string delete_cmd = "rm -rf " + out_dir;
+            //system(delete_cmd.c_str());
+
+            // found a file, now get the shape and type
+            std::stringstream check_filename(file_name);
+            std::vector<std::string> tokens;
+            std::string intermediate;
+
+            while(getline(check_filename, intermediate, '.')) {
+              tokens.push_back(intermediate);
+            }
+            type_name = tokens[8];
+
+            std::string shape_str = tokens[7];
+            std::stringstream check_shape(shape_str);
+            while(getline(check_shape, intermediate, '.')) {
+              shape.push_back(std::stoul(intermediate));
+            }
+
           }
 
           // read the tensor data from the file
-          std::string file_path = specific_dump_dir + "/" + file_name;
+          std::string file_path;
+          if(is_sync_mode) {
+            file_path = specific_dump_dir + "/" + file_name;
+          } else {
+            file_path = "/tmp/" + file_name;
+          }
+        
           std::ifstream infile;
           infile.open(file_path.c_str(), std::ios::binary | std::ios::ate);
           if (!infile.is_open()) {
@@ -357,6 +437,7 @@ void DebugServices::ReadDumpedTensor(std::vector<std::string> backend_name, std:
 std::vector<std::shared_ptr<TensorData>> DebugServices::ReadNeededDumpedTensors(unsigned int iteration) {
 
   // get a list of nodes and devices they are on to monitor
+  unsigned int graph_id = 1;
   std::vector<std::shared_ptr<TensorData>> tensor_list;
   std::map<uint32_t, std::unordered_set<std::string>> devices_to_nodes;
   for (auto w_table_item : watchpoint_table) {
@@ -387,7 +468,13 @@ std::vector<std::shared_ptr<TensorData>> DebugServices::ReadNeededDumpedTensors(
     uint32_t device_id = device_item.first;
     std::unordered_set<std::string> wp_nodes = device_item.second;
     std::vector<std::tuple<std::string, std::string>> proto_to_dump;
-    std::string specific_dump_dir = dump_dir + "/device_" + std::to_string(device_id) + "/iteration_" + std::to_string(iteration);
+
+    std::string specific_dump_dir;
+    if(is_sync_mode) {
+      specific_dump_dir = dump_dir + "/device_" + std::to_string(device_id) + "/iteration_" + std::to_string(iteration);
+    } else {
+      specific_dump_dir = dump_dir + "/device_" + std::to_string(device_id) + "/" + net_name + "_graph_" + std::to_string(graph_id) + "/" + std::to_string(graph_id) + "/" + std::to_string(iteration);
+    }
 
     // convert node names to dump style
     for (auto node: wp_nodes) {
@@ -412,7 +499,6 @@ std::vector<std::shared_ptr<TensorData>> DebugServices::ReadNeededDumpedTensors(
     // search files in dir for the one that meets the filename prefix and read the file into memory
     DIR *d;
     d = opendir(specific_dump_dir.c_str());
-    unsigned long data_size = 0;
     if (d != nullptr) {
       struct dirent *dir = nullptr;
       while ((dir = readdir(d)) != NULL) {

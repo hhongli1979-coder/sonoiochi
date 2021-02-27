@@ -158,7 +158,7 @@
     std::vector<std::string> backend_name;
     std::vector<unsigned int> device_id;
     std::vector<unsigned int> iteration;
-    std::vector<unsigned int> slot;
+    std::vector<size_t> slot;
     std::vector<unsigned int> tensor_data;
     std::vector<std::shared_ptr<TensorData>> result_list;
     std::vector<tensor_data_t> tensors_read;

@@ -37,6 +37,7 @@ using float16  = Eigen::half;
 #include <mutex>
 #include <map>
 #include <limits>
+#include <sstream>
 #include "debug/tensor_load.h"
 #include "debug/tensor_data.h"
 
@@ -194,7 +195,7 @@ class DebugServices {
                         std::vector<std::shared_ptr<TensorData>> &tensor_list, bool init_dbg_suspend,
                         const bool step_end, const bool recheck, std::vector<unsigned int> *device_id = nullptr);
 #ifdef OFFLINE_DBG_MODE
-  void ReadDumpedTensor(std::vector<std::string> backend_name, std::vector<unsigned int> slot,
+  void ReadDumpedTensor(std::vector<std::string> backend_name, std::vector<size_t> slot,
                         std::vector<unsigned int> device_id, std::vector<unsigned int> iteration,
                         std::vector<std::shared_ptr<TensorData>> *result_list);
 
