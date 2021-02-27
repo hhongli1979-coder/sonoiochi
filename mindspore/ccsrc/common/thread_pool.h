@@ -68,7 +68,7 @@ class ThreadPool {
   size_t GetSyncRunThreadNum() { return max_thread_num_; }
   void ClearThreadPool();
 
-  int CurrentThreadId() const EIGEN_FINAL {
+  int CurrentThreadId() {
 //    const PerThread* pt = const_cast<ThreadPool*>(this)->GetPerThread();
 //    if (pt->pool == this) {
 //      return pt->thread_id;
