@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -17,6 +17,7 @@ import os
 import sys
 import argparse
 import random
+import math
 import numpy as np
 from test_dataset import create_dataset
 from config import config
@@ -32,8 +33,6 @@ np.random.seed(1)
 de.config.set_seed(1)
 
 parser = argparse.ArgumentParser(description='Image classification')
-parser.add_argument('--do_train', type=bool, default=True, help='Do train or not.')
-parser.add_argument('--do_eval', type=bool, default=False, help='Do eval or not.')
 parser.add_argument('--data_url', type=str, default=None, help='Dataset path')
 parser.add_argument('--train_url', type=str, default=None, help='Train output path')
 args_opt = parser.parse_args()
@@ -63,20 +62,32 @@ sys.stdout = Logger("log/log.txt")
 
 
 if __name__ == '__main__':
-    epoch_size = 120
+    query_dataset = create_dataset(data_dir=os.path.join('/home/dingfeifei/datasets', \
+        'test/query'), p=config.p, k=config.k)
+    gallery_dataset = create_dataset(data_dir=os.path.join('/home/dingfeifei/datasets', \
+        'test/gallery'), p=config.p, k=config.k)
+
+    epoch_size = config.epoch_size
     net = resnet50(class_num=config.class_num, is_train=False)
     loss_net = NetWithLossClass(net, is_train=False)
 
-    lr_1 = warmup_lr(0.01, 661*20, 661, 20)
-    lr_2 = piecewise_constant_lr([40*661, 80*661, 100*661], [0.01, 0.001, 0.0001])
+    base_lr = config.learning_rate
+    warm_up_epochs = config.lr_warmup_epochs
+    lr_decay_epochs = config.lr_decay_epochs
+    lr_decay_factor = config.lr_decay_factor
+    step_size = math.ceil(config.class_num / config.p)
+    lr_decay_steps = []
+    lr_decay = []
+    for i in range(len(lr_decay_epochs)):
+        lr_decay_steps.append(lr_decay_epochs[i]*step_size)
+        lr_decay.append(base_lr * lr_decay_factor ** i)
+    lr_1 = warmup_lr(base_lr, step_size*warm_up_epochs, step_size, warm_up_epochs)
+    lr_2 = piecewise_constant_lr(lr_decay_steps, lr_decay)
     lr = lr_1 + lr_2
-    train_net = TrainStepWrap(loss_net, lr, config.momentum, is_train=False)
-    query_dataset = create_dataset(data_dir=os.path.join('/home/dingfeifei/datasets', \
-        'test/query'), p=16, k=8, repeat_num=epoch_size)
-    gallery_dataset = create_dataset(data_dir=os.path.join('/home/dingfeifei/datasets', \
-        'test/gallery'), p=16, k=8, repeat_num=epoch_size)
 
-    load_checkpoint("/home/dingfeifei/code/ms/checkpoints/40.ckpt", net=train_net)
+    train_net = TrainStepWrap(loss_net, lr, config.momentum, is_train=False)
+
+    load_checkpoint("checkpoints/40.ckpt", net=train_net)
 
     q_feats, q_labels, g_feats, g_labels = [], [], [], []
     for data, gt_classes, theta in query_dataset:

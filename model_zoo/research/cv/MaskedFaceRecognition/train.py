@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -65,17 +65,26 @@ sys.stdout = Logger("log/log.txt")
 
 
 if __name__ == '__main__':
-    epoch_size = 120
+    epoch_size = config.epoch_size
     net = resnet50(class_num=config.class_num, is_train=True)
     loss_net = NetWithLossClass(net)
 
     if args_opt.do_train:
         dataset = create_dataset("/home/dingfeifei/datasets/faces_webface_112x112_raw_image", \
-            p=16, k=8, repeat_num=epoch_size)
+            p=config.p, k=config.k)
         step_size = dataset.get_dataset_size()
-        lr_1 = warmup_lr(0.01, 661*20, 661, 20)
-        lr_2 = piecewise_constant_lr([40*661, 80*661, 100*661], [0.01, 0.001, 0.0001])
-        lr = lr_1+lr_2
+        base_lr = config.learning_rate
+        warm_up_epochs = config.lr_warmup_epochs
+        lr_decay_epochs = config.lr_decay_epochs
+        lr_decay_factor = config.lr_decay_factor
+        lr_decay_steps = []
+        lr_decay = []
+        for i in range(len(lr_decay_epochs)):
+            lr_decay_steps.append(lr_decay_epochs[i]*step_size)
+            lr_decay.append(base_lr * lr_decay_factor ** i)
+        lr_1 = warmup_lr(base_lr, step_size*warm_up_epochs, step_size, warm_up_epochs)
+        lr_2 = piecewise_constant_lr(lr_decay_steps, lr_decay)
+        lr = lr_1 + lr_2
 
         train_net = TrainStepWrap(loss_net, lr, config.momentum)
         test_net = TestStepWrap(net)

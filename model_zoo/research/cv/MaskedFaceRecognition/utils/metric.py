@@ -177,7 +177,7 @@ def mean_ap(
         # valid = ((gallery_ids[indices[i]] != query_ids[i]) |
         #         (gallery_cams[indices[i]] != query_cams[i]))
         valid = (gallery_ids[indices[i]] != query_ids[i]) | (gallery_ids[indices[i]] == query_ids[i])
-        #valid = indices[i] != i
+        # valid = indices[i] != i
         # valid = (gallery_cams[indices[i]] != query_cams[i])
         y_true = matches[i, valid]
         y_score = -distmat[i][indices[i]][valid]
@@ -187,8 +187,8 @@ def mean_ap(
         if not np.any(y_true): continue
         is_valid_query[i] = 1
         aps[i] = average_precision_score(y_true, y_score)
-    if not aps:
-        raise RuntimeError("No valid query")
+    # if not aps:
+    #     raise RuntimeError("No valid query")
     if average:
         return float(np.sum(aps)) / np.sum(is_valid_query)
     return aps, is_valid_query

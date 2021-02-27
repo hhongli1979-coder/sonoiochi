@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -23,15 +23,15 @@ from config import config
 from dataset.Dataset import Dataset
 
 
-def create_dataset(data_dir, p=16, k=8, repeat_num=1):
+def create_dataset(data_dir, p=16, k=8):
     """
     create a train or eval dataset
 
     Args:
         dataset_path(string): the path of dataset.
-        do_train(bool): whether dataset is used for train or eval.
-        repeat_num(int): the repeat times of dataset. Default: 1
-        batch_size(int): the batch size of dataset. Default: 32
+        p(int): randomly choose p classes from all classes.
+        k(int): randomly choose k images from each of the chosen p classes.
+                p * k is the batchsize.
 
     Returns:
         dataset
