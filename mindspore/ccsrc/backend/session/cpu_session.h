@@ -30,6 +30,8 @@ class CPUSession : public SessionBasic {
   CPUSession() = default;
   ~CPUSession() override = default;
   void Init(uint32_t device_id) override { InitExecutor(kCPUDevice, device_id); }
+  void RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_info, std::vector<tensor::TensorPtr> *input_tensors,
+                 VectorRef *outputs, const std::vector<int64_t> &tensors_mask) override;
 
  protected:
   void UnifyMindIR(const KernelGraphPtr &graph) override { return; }
@@ -42,8 +44,6 @@ class CPUSession : public SessionBasic {
   void BuildOpImpl(const OpRunInfo &op_run_info, const GraphInfo &graph_info,
                    const std::vector<tensor::TensorPtr> &input_tensors,
                    const std::vector<int64_t> &tensors_mask) override;
-  void RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_info, std::vector<tensor::TensorPtr> *input_tensors,
-                 VectorRef *outputs, const std::vector<int64_t> &tensors_mask) override;
 
  private:
   void Reorder(std::vector<CNodePtr> *node_list);
