@@ -361,3 +361,4 @@ from .mish import _mish_tbe
 from .mul_no_nan import _mul_no_nan_tbe
 from .selu import _selu_tbe
 from .centralization import _centralization_tbe
+from .batchnorm3d import _batch_norm3d_tbe
