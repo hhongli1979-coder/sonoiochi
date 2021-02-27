@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -20,6 +20,12 @@ from easydict import EasyDict as ed
 config = ed({
     "class_num": 10572,
     "batch_size": 128,
+    "learning_rate": 0.01,
+    "lr_decay_epochs": [40, 80, 100],
+    "lr_decay_factor": 0.1,
+    "lr_warmup_epochs": 20,
+    "p": 16,
+    "k": 8,
     "loss_scale": 1024,
     "momentum": 0.9,
     "weight_decay": 1e-4,

@@ -18,15 +18,15 @@
 
 This is a **MindSpore** implementation of [Masked Face Recognition with Latent Part Detection (ACM MM20)](https://dl.acm.org/doi/10.1145/3394171.3413731) by *Feifei Ding, Peixi Peng, Yangru Huang, Mengyue Geng and Yonghong Tian*.
 
-*Masked Face Recognition* aims to match masked faces with common faces and is important especially during the global outbreak of COVID-19. It is challenging to identify masked faces since most facial cues are occluded by mask. 
+*Masked Face Recognition* aims to match masked faces with common faces and is important especially during the global outbreak of COVID-19. It is challenging to identify masked faces since most facial cues are occluded by mask.
 
 *Latent Part Detection* (LPD) is a differentiable module that can locate the latent facial part which is robust to mask wearing, and the latent part is further used to extract discriminative features. The proposed LPD model is trained in an end-to-end manner and only utilizes the original and synthetic training data.
-
 
 # [Dataset](#contents)
 
 ## Training Dataset
-We use [CASIA-WebFace Dataset](http://www.cbsr.ia.ac.cn/english/CASIA-WebFace-Database.html) as the training dataset. After downloading CASIA-WebFace, we first detect faces and facial landmarks using `MTCNN` and align faces to a canonical pose using similarity transformation. (see: [MTCNN - face detection & alignment](https://github.com/kpzhang93/MTCNN_face_detection_alignment)). 
+
+We use [CASIA-WebFace Dataset](http://www.cbsr.ia.ac.cn/english/CASIA-WebFace-Database.html) as the training dataset. After downloading CASIA-WebFace, we first detect faces and facial landmarks using `MTCNN` and align faces to a canonical pose using similarity transformation. (see: [MTCNN - face detection & alignment](https://github.com/kpzhang93/MTCNN_face_detection_alignment)).
 
 Collecting and labeling realistic masked facial data requires a great deal of human labor. To address this issue, we generate masked face images based on CASIA-WebFace. We generate 8 kinds of synthetic masked face images to augment training data based on 8 different styles of masks, such as surgical masks, N95 respirators and activated carbon masks. We mix the original face images with the synthetic masked images as the training data.
 
@@ -35,8 +35,8 @@ Collecting and labeling realistic masked facial data requires a great deal of hu
 </p>
 
 ## Evaluating Dataset
-We use [PKU-Masked-Face Dataset](https://pkuml.org/resources/pku-masked-face-dataset.html) as the evaluating dataset. The dataset contains 10,301 face images of 1,018 identities. Each identity has masked and common face images with various orientations, lighting conditions and mask types. Most identities have 5 holistic face images and 5 masked face images with 5 different views: front, left, right, up and down.
 
+We use [PKU-Masked-Face Dataset](https://pkuml.org/resources/pku-masked-face-dataset.html) as the evaluating dataset. The dataset contains 10,301 face images of 1,018 identities. Each identity has masked and common face images with various orientations, lighting conditions and mask types. Most identities have 5 holistic face images and 5 masked face images with 5 different views: front, left, right, up and down.
 
 The directory structure is as follows:
 
@@ -92,7 +92,7 @@ The entire code structure is as following:
   │   ├── model
   │   │   ├── model.py                      // lpd model
   │   │   ├── stn.py                        // spatial transformer network module
-  │   ├── utils     
+  │   ├── utils
   │   │   ├── distance.py                   // calculate distance of two features
   │   │   ├── metric.py                     // calculate mAP and CMC scores
   ├─ config.py                              // hyperparameter setting
@@ -104,11 +104,9 @@ The entire code structure is as following:
 
 # [Training](#contents)
 
-
 ```bash
 sh scripts/run_train.sh [USE_DEVICE_ID]
 ```
-
 
 You will get the loss value of each epoch as following in "./scripts/data_parallel_log_[DEVICE_ID]/outputs/logs/[TIME].log" or "./scripts/log_parallel_graph/face_recognition_[DEVICE_ID].log":
 
@@ -134,13 +132,11 @@ sh scripts/run_eval.sh [USE_DEVICE_ID]
 You will get the result as following in "./scripts/log_inference/outputs/models/logs/[TIME].log":
 [test_dataset]: zj2jk=0.9495, jk2zj=0.9480, avg=0.9487
 
- 
 | model    | mAP   | rank1 | rank5 | rank10|
-| ---------| ------| ----- | ----- | ----- | 
+| ---------| ------| ----- | ----- | ----- |
 | Baseline | 27.09 | 70.17 | 87.95 | 91.80 |
 | MG       | 36.55 | 94.12 | 98.01 | 98.66 |
 | LPD      | 42.14 | 96.22 | 98.11 | 98.75 |
-
 
 # [ModelZoo Homepage](#contents)
 

@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """ResNet."""
+import math
 import numpy as np
 import mindspore
 from mindspore import ParameterTuple
@@ -26,10 +27,7 @@ from mindspore.common.initializer import HeNormal
 from mindspore.common.initializer import Normal
 from mindspore  import Tensor
 from .stn import STN
-from mindspore.common.parameter import Parameter
-import mindspore.common.dtype as mstype
-import math
-import time
+
 
 def _weight_variable(shape, factor=0.01):
     init_value = np.random.randn(*shape).astype(np.float32) * factor
@@ -39,8 +37,6 @@ def _weight_variable(shape, factor=0.01):
 def _conv3x3(in_channel, out_channel, stride=1):
     n = 3*3*out_channel
     normal = Normal(math.sqrt(2. / n))
-    weight_shape = (out_channel, in_channel, 3, 3)
-    weight = _weight_variable(weight_shape)
     return nn.Conv2d(in_channel, out_channel,
                      kernel_size=3, stride=stride, padding=1, pad_mode='pad', weight_init=normal)
 
@@ -48,8 +44,6 @@ def _conv3x3(in_channel, out_channel, stride=1):
 def _conv1x1(in_channel, out_channel, stride=1):
     n = 1*1*out_channel
     normal = Normal(math.sqrt(2. / n))
-    weight_shape = (out_channel, in_channel, 1, 1)
-    weight = _weight_variable(weight_shape)
     return nn.Conv2d(in_channel, out_channel,
                      kernel_size=1, stride=stride, padding=0, pad_mode='same', weight_init=normal)
 
@@ -57,8 +51,6 @@ def _conv1x1(in_channel, out_channel, stride=1):
 def _conv7x7(in_channel, out_channel, stride=1):
     n = 7*7*out_channel
     normal = Normal(math.sqrt(2. / n))
-    weight_shape = (out_channel, in_channel, 7, 7)
-    weight = _weight_variable(weight_shape)
     return nn.Conv2d(in_channel, out_channel,
                      kernel_size=7, stride=stride, padding=3, pad_mode='pad', weight_init=normal)
 
@@ -85,7 +77,6 @@ def _bn_last(channel):
 
 
 def _fc(in_channel, out_channel):
-    weight_shape = (out_channel, in_channel)
     he_normal = HeNormal()
     return nn.Dense(in_channel, out_channel, has_bias=True, weight_init=he_normal, bias_init='zeros')
 
@@ -136,7 +127,9 @@ class ResidualBlock(nn.Cell):
                                                         _bn(out_channel)])
         self.add = P.TensorAdd()
 
+
     def construct(self, x):
+        '''construct'''
         identity = x
 
         out = self.conv1(x)
@@ -160,13 +153,13 @@ class ResidualBlock(nn.Cell):
 
 
 class HardAttn(nn.Cell):
+    '''LPD module'''
     def __init__(self, in_channels):
         super(HardAttn, self).__init__()
-        layers = []
         self.relu = nn.ReLU()
         self.fc1 = _fc(128*128, 32)
         self.bn1 = _bn1(32)
-        self.fc2 = _fc(32,4)
+        self.fc2 = _fc(32, 4)
         self.bn2 = _bn1(4)
         self.reshape = P.Reshape()
         self.shape = P.Shape()
@@ -174,6 +167,7 @@ class HardAttn(nn.Cell):
 
 
     def construct(self, x):
+        '''construct'''
         x = self.reduce_mean(x, 1)
         x_size = self.shape(x)
         x = self.reshape(x, (x_size[0], 128*128))
@@ -220,7 +214,7 @@ class ResNet(nn.Cell):
 
         if not len(layer_nums) == len(in_channels) == len(out_channels) == 4:
             raise ValueError("the length of layer_num, in_channels, out_channels list must be 4!")
-        
+
         self.ha3 = HardAttn(2048)
         self.is_train = is_train
         self.conv1 = _conv7x7(3, 64, stride=2)
@@ -268,7 +262,7 @@ class ResNet(nn.Cell):
         self.tanh = P.Tanh()
         self.slice = P.Slice()
         self.split = P.Split(1, 4)
-        
+
 
     def _make_layer(self, block, layer_num, in_channel, channel, out_channel, stride):
         """
@@ -299,19 +293,21 @@ class ResNet(nn.Cell):
 
 
     def stn(self, x, stn_theta):
+        '''stn'''
         x_size = self.shape(x)
-        stn_theta = self.tanh(stn_theta)
-        theta1, theta5, theta6, theta3 = self.split(stn_theta)
-        theta_0 = self.slice(self.theta_0, (0,0), (x_size[0],4))
-        theta2, theta4, _, _  = self.split(theta_0)
+        theta = self.tanh(stn_theta)
+        theta1, theta5, theta6, theta3 = self.split(theta)
+        theta_0 = self.slice(self.theta_0, (0, 0), (x_size[0], 4))
+        theta2, theta4, _, _ = self.split(theta_0)
         theta = self.concat((theta1, theta2, theta3, theta4, theta5, theta6))
         flip_feature = self.STN(x, theta)
         return flip_feature, theta5
 
-    
+
     def construct(self, x):
-        stn_theta  = self.ha3(x)
-        x_p, theta = self.stn(x,stn_theta)
+        '''construct'''
+        stn_theta = self.ha3(x)
+        x_p, theta = self.stn(x, stn_theta)
         x = self.conv1(x)
         x = self.bn1(x)
         x = self.relu(x)
@@ -324,7 +320,7 @@ class ResNet(nn.Cell):
         out = self.max(c5, (2, 3))
         out = self.global_bn(out)
         global_f = self.flatten(out)
-        
+
         x_p = self.conv1(x_p)
         x_p = self.bn1(x_p)
         x_p = self.relu(x_p)
@@ -345,6 +341,7 @@ class ResNet(nn.Cell):
 
 
 class NetWithLossClass(nn.Cell):
+    '''net with loss'''
     def __init__(self, network, is_train=True):
         super(NetWithLossClass, self).__init__(auto_prefix=False)
         self.loss = SoftmaxCrossEntropyWithLogits(sparse=True, reduction='mean')
@@ -353,8 +350,10 @@ class NetWithLossClass(nn.Cell):
         self.is_train = is_train
         self.concat = P.Concat(axis=1)
 
+
     def construct(self, x, label1, label2):
-        global_f, partial_f, global_out, partial_out, theta  = self.network(x)
+        '''construct'''
+        global_f, partial_f, global_out, partial_out, theta = self.network(x)
         if not self.is_train:
             out = self.concat((global_f, partial_f))
             return out
@@ -366,6 +365,7 @@ class NetWithLossClass(nn.Cell):
 
 
 class TrainStepWrap(nn.Cell):
+    '''train step wrap'''
     def __init__(self, network, lr, momentum, is_train=True):
         super(TrainStepWrap, self).__init__(auto_prefix=False)
         self.network = network
@@ -373,15 +373,17 @@ class TrainStepWrap(nn.Cell):
         self.optimizer = Momentum(self.weights, lr, momentum)
         self.grad = C.GradOperation(get_by_list=True)
         self.is_train = is_train
-    
+
+
     def construct(self, x, labels1, labels2):
+        '''construct'''
         weights = self.weights
         loss = self.network(x, labels1, labels2)
         if not self.is_train:
             return loss
         grads = self.grad(self.network, weights)(x, labels1, labels2)
         return F.depend(loss, self.optimizer(grads))
- 
+
 
 class TestStepWrap(nn.Cell):
     """
@@ -392,8 +394,10 @@ class TestStepWrap(nn.Cell):
         self.network = network
         self.sigmoid = P.Sigmoid()
 
+
     def construct(self, x, labels):
-        logits_global, logits_partial, _, _, = self.network(x)
+        '''construct'''
+        logits_global, _, _, _, = self.network(x)
         pred_probs = self.sigmoid(logits_global)
 
         return logits_global, pred_probs, labels
@@ -439,12 +443,3 @@ def resnet101(class_num=1001):
                   [256, 512, 1024, 2048],
                   [1, 2, 2, 2],
                   class_num)
-
-
-if __name__ == '__main__':
-    net = resnet50()
-    np.random.seed(42)
-    input_map = Tensor(np.random.randint(0, 255, (2, 3, 128, 128)).astype(np.float32), dtype=mindspore.float32)
-    stn_theta = Tensor(np.random.rand(2, 6).astype(np.float32), dtype=mindspore.float32)
-    _, _, f1, f2 = net(input_map, stn_theta)
-    
