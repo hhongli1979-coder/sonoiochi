@@ -77,8 +77,8 @@ if __name__ == '__main__':
     lr_decay_factor = config.lr_decay_factor
     lr_decay_steps = []
     lr_decay = []
-    for i in range(len(lr_decay_epochs)):
-        lr_decay_steps.append(lr_decay_epochs[i]*step_size)
+    for i, v in enumerate(lr_decay_epochs):
+        lr_decay_steps.append(v * step_size)
         lr_decay.append(base_lr * lr_decay_factor ** i)
     lr_1 = warmup_lr(base_lr, step_size*warm_up_epochs, step_size, warm_up_epochs)
     lr_2 = piecewise_constant_lr(lr_decay_steps, lr_decay)
