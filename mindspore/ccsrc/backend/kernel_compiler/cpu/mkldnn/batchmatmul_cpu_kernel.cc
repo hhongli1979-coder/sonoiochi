@@ -13,11 +13,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "backend/kernel_compiler/cpu/mkldnn/batchmatmul_cpu_kernel.h"
+
 #include <utility>
-#include "backend/kernel_compiler/cpu/mkldnn/mkl_kernel_engine.h"
 #include "utils/ms_utils.h"
+#include "dnnl_threadpool.hpp"
 #include "runtime/device/cpu/cpu_device_address.h"
+#include "backend/kernel_compiler/cpu/mkldnn/mkl_kernel_engine.h"
+#include "backend/kernel_compiler/cpu/mkldnn/mkl_thread_pool.h"
+#include "backend/kernel_compiler/cpu/mkldnn/batchmatmul_cpu_kernel.h"
 
 namespace mindspore {
 namespace kernel {
@@ -50,8 +53,9 @@ void BatchMatMulCPUKernel::LaunchKernel(const std::vector<AddressPtr> &inputs, c
   const float beta = 0;
 
   for (unsigned int i = 0; i < batch_; i++) {
-    (void)dnnl_sgemm(trans_a_, trans_b_, dim_m_, dim_n_, dim_k_, alpha, input_a + i * size_mat_a_, lda,
-                     input_b + i * size_mat_b_, ldb, beta, output + i * size_mat_output_, ldc);
+    auto tp = MKLDnnlThreadPoolWrapper::GetInstance().CreateThreadPoolPtr();
+    (void)sgemm(trans_a_, trans_b_, dim_m_, dim_n_, dim_k_, alpha, input_a + i * size_mat_a_, lda,
+                input_b + i * size_mat_b_, ldb, beta, output + i * size_mat_output_, ldc, tp);
   }
 }
 

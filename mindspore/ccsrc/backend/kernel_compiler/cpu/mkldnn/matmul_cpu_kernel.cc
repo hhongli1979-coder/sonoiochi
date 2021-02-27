@@ -13,11 +13,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "backend/kernel_compiler/cpu/mkldnn/matmul_cpu_kernel.h"
+
 #include <utility>
-#include "backend/kernel_compiler/cpu/mkldnn/mkl_kernel_engine.h"
 #include "utils/ms_utils.h"
+#include "dnnl_threadpool.hpp"
 #include "runtime/device/cpu/cpu_device_address.h"
+#include "backend/kernel_compiler/cpu/mkldnn/mkl_kernel_engine.h"
+#include "backend/kernel_compiler/cpu/mkldnn/mkl_thread_pool.h"
+#include "backend/kernel_compiler/cpu/mkldnn/matmul_cpu_kernel.h"
 
 namespace mindspore {
 namespace kernel {
@@ -63,7 +66,11 @@ bool MatMulCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
   auto input_a = reinterpret_cast<float *>(inputs[0]->addr);
   auto input_b = reinterpret_cast<float *>(inputs[1]->addr);
   auto output = reinterpret_cast<float *>(outputs[0]->addr);
-  (void)dnnl_sgemm(trans_a_, trans_b_, dim_m_, dim_n_, dim_k_, 1.f, input_a, lda, input_b, ldb, 0.f, output, dim_n_);
+  auto tp = MKLDnnlThreadPoolWrapper::GetInstance().CreateThreadPoolPtr();
+  (void)sgemm(trans_a_, trans_b_, dim_m_, dim_n_, dim_k_, 1.f, input_a, lda,
+              input_b, ldb, 0.f, output, dim_n_, tp);
+//  (void)dnnl_sgemm(trans_a_, trans_b_, dim_m_, dim_n_, dim_k_, 1.f,
+//                   input_a, lda, input_b, ldb, 0.f, output, dim_n_);
   return true;
 }
 }  // namespace kernel
