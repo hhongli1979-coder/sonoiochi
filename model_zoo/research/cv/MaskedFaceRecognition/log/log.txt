@@ -25,3 +25,6 @@ Dataset len(dataset):5165
  0.98500779 0.98617601 0.98676012 0.98753894]
 /home/dingfeifei/datasets/faces_webface_112x112_raw_image/0 0_0.5625.jpg
 MGDataset len(dataset):884896
+epoch: 1 step: 661, loss is 19.227043
+epoch: 2 step: 661, loss is 18.528654
+epoch: 3 step: 661, loss is 18.451244
