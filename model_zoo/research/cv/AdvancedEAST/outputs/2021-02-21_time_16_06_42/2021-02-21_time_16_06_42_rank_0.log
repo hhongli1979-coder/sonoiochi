@@ -1,0 +1,40 @@
+2021-02-21 16:06:42,593:INFO:Args:
+2021-02-21 16:06:42,593:INFO:--> device_target: Ascend
+2021-02-21 16:06:42,593:INFO:--> device_id: 0
+2021-02-21 16:06:42,593:INFO:--> pre_trained: True
+2021-02-21 16:06:42,594:INFO:--> ckpt_path: outputs/
+2021-02-21 16:06:42,594:INFO:--> ckpt_interval: 2
+2021-02-21 16:06:42,594:INFO:--> is_save_on_master: 1
+2021-02-21 16:06:42,594:INFO:--> is_distributed: 0
+2021-02-21 16:06:42,594:INFO:--> rank: 0
+2021-02-21 16:06:42,594:INFO:--> group_size: 1
+2021-02-21 16:06:42,594:INFO:--> initial_epoch: 2
+2021-02-21 16:06:42,594:INFO:--> epoch_num: 500
+2021-02-21 16:06:42,594:INFO:--> learning_rate: 0.0001
+2021-02-21 16:06:42,594:INFO:--> decay: 3e-05
+2021-02-21 16:06:42,594:INFO:--> batch_size: 8
+2021-02-21 16:06:42,594:INFO:--> total_train_img: 8100.0
+2021-02-21 16:06:42,594:INFO:--> total_valid_img: 900.0
+2021-02-21 16:06:42,594:INFO:--> ckpt_save_max: 500
+2021-02-21 16:06:42,595:INFO:--> data_dir: ./icpr/
+2021-02-21 16:06:42,595:INFO:--> mindsrecord_train_file: advanced-east.mindrecord
+2021-02-21 16:06:42,595:INFO:--> mindsrecord_test_file: advanced-east-val_448.mindrecord
+2021-02-21 16:06:42,595:INFO:--> train_image_dir_name: images_train_448/
+2021-02-21 16:06:42,595:INFO:--> train_label_dir_name: labels_train_448/
+2021-02-21 16:06:42,595:INFO:--> results_dir: ./results/
+2021-02-21 16:06:42,595:INFO:--> last_model_name: _.ckpt
+2021-02-21 16:06:42,595:INFO:--> saved_model_file_path: ./saved_model/
+2021-02-21 16:06:42,595:INFO:--> outputs_dir: outputs/2021-02-21_time_16_06_42
+2021-02-21 16:06:42,595:INFO:--> logger: <LOGGER mindversion (NOTSET)>
+2021-02-21 16:06:42,595:INFO:
+2021-02-21 16:06:42,595:INFO:
+**********************************************************************
+**********************************************************************
+**
+**
+**        start create network
+**
+**
+**********************************************************************
+**********************************************************************
+
