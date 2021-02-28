@@ -1,3 +1,6 @@
+"""
+Process the test set with the .ckpt model in turn.
+"""
 import argparse
 import os
 import mindspore.nn as nn
