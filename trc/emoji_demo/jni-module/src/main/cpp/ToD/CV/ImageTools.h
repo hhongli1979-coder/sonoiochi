@@ -64,7 +64,7 @@ static int16_t blinLUT[FILTER_LUT_1D_SIZE][FILTER_LUT_1D_SIZE][FILTER_NTAPS];
  */
 void ImageResizeInit();
 static void ImageWarpAffineHWCUint8(imageToolsFloatImage_t image, imageToolsFloatImage_t warped_image,
-    float invM[2][3]);
+                                    float invM[2][3]);
 
 #ifdef __cplusplus
 }

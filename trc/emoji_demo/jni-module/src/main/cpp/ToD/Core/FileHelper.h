@@ -24,44 +24,41 @@
 #include "ToDGenericValue.h"
 
 class FileHelper {
-public:
-    static FileHelper& GetInstance()
-    {
-        static FileHelper instance;
-        return instance;
-    }
+ public:
+  static FileHelper &GetInstance() {
+    static FileHelper instance;
+    return instance;
+  }
 
-    static bool IsFileExist(std::string const &filename);
-    void DeleteFile(std::string const &filename) const;
-    int CreateDataFiles(std::string const &chainPath, std::string const &folder, std::string const &filename);
+  static bool IsFileExist(std::string const &filename);
+  void DeleteFile(std::string const &filename) const;
+  int CreateDataFiles(std::string const &chainPath, std::string const &folder, std::string const &filename);
 
-    void AddCategory(const std::map<std::string, std::unique_ptr<ValueBase>>& categoryParams) const;
-    std::vector<std::string> ReadFile(const std::string& fileName) const;
-    void ReadFile(const std::string file, size_t *size, std::unique_ptr<char []> *buf) const;
-    int GetJsonIndex(std::string const &folder, std::string const &filename) const;
+  void AddCategory(const std::map<std::string, std::unique_ptr<ValueBase>> &categoryParams) const;
+  std::vector<std::string> ReadFile(const std::string &fileName) const;
+  void ReadFile(const std::string file, size_t *size, std::unique_ptr<char[]> *buf) const;
+  int GetJsonIndex(std::string const &folder, std::string const &filename) const;
 
-private:
-    FileHelper() = default;
-    ~FileHelper() = default;
-    FileHelper(const FileHelper&) = delete;
-    FileHelper& operator=(const FileHelper&) = delete;
-    FileHelper operator&(const FileHelper&) const = delete;
+ private:
+  FileHelper() = default;
+  ~FileHelper() = default;
+  FileHelper(const FileHelper &) = delete;
+  FileHelper &operator=(const FileHelper &) = delete;
+  FileHelper operator&(const FileHelper &) const = delete;
 
-    int jsonIndex;
+  int jsonIndex;
 
-    void WriteFile(const std::string &filename, const std::string &content) const;
+  void WriteFile(const std::string &filename, const std::string &content) const;
 
-    void GetSortedExistsFiles(const std::string &datasetDataPath, DIR **dirp,
-                              std::vector<std::string> *files) const;
+  void GetSortedExistsFiles(const std::string &datasetDataPath, DIR **dirp, std::vector<std::string> *files) const;
 
-    void WritingJsonFile(const std::string &chainPath, const std::string &folder,
-                         const std::string &datasetDataPath, std::ofstream &mappingOut,
-                         const std::string &file) const;
+  void WritingJsonFile(const std::string &chainPath, const std::string &folder, const std::string &datasetDataPath,
+                       std::ofstream &mappingOut, const std::string &file) const;
 
-    void GetMappedFiles(const std::string &chainPath, std::string *mappingFilesToJsonFileName,
-                        std::vector<std::string> *mappingFilesToJson);
+  void GetMappedFiles(const std::string &chainPath, std::string *mappingFilesToJsonFileName,
+                      std::vector<std::string> *mappingFilesToJson);
 
-    int MkdirIfNotExist(const std::string &dirName) const;
+  int MkdirIfNotExist(const std::string &dirName) const;
 };
 
 #endif  // TOD_CORE_FILEHELPER_H

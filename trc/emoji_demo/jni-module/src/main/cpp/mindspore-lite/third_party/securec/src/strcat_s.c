@@ -14,40 +14,39 @@
  * limitations under the License.
  */
 
-#define SECUREC_INLINE_STR_LEN     1
+#define SECUREC_INLINE_STR_LEN 1
 #define SECUREC_INLINE_STR_LEN_OPT 1
-#define SECUREC_INLINE_DO_MEMCPY   1
+#define SECUREC_INLINE_DO_MEMCPY 1
 #include "securecutil.h"
 
 /*
  * Befor this function, the basic parameter checking has been done
  */
-static errno_t SecDoStrcat(char *strDest, size_t destMax, const char *strSrc)
-{
-    size_t destLen = SecStrMinLen(strDest, destMax);
-    /* Only optimize strSrc, do not apply this function to strDest */
-    size_t srcLen = SecStrMinLenOpt(strSrc, destMax - destLen);
+static errno_t SecDoStrcat(char *strDest, size_t destMax, const char *strSrc) {
+  size_t destLen = SecStrMinLen(strDest, destMax);
+  /* Only optimize strSrc, do not apply this function to strDest */
+  size_t srcLen = SecStrMinLenOpt(strSrc, destMax - destLen);
 
-    if (SECUREC_CAT_STRING_IS_OVERLAP(strDest, destLen, strSrc, srcLen)) {
-        strDest[0] = '\0';
-        if (strDest + destLen <= strSrc && destLen == destMax) {
-            SECUREC_ERROR_INVALID_PARAMTER("strcat_s");
-            return EINVAL_AND_RESET;
-        }
-        SECUREC_ERROR_BUFFER_OVERLAP("strcat_s");
-        return EOVERLAP_AND_RESET;
+  if (SECUREC_CAT_STRING_IS_OVERLAP(strDest, destLen, strSrc, srcLen)) {
+    strDest[0] = '\0';
+    if (strDest + destLen <= strSrc && destLen == destMax) {
+      SECUREC_ERROR_INVALID_PARAMTER("strcat_s");
+      return EINVAL_AND_RESET;
     }
-    if (srcLen + destLen >= destMax || strDest == strSrc) {
-        strDest[0] = '\0';
-        if (destLen == destMax) {
-            SECUREC_ERROR_INVALID_PARAMTER("strcat_s");
-            return EINVAL_AND_RESET;
-        }
-        SECUREC_ERROR_INVALID_RANGE("strcat_s");
-        return ERANGE_AND_RESET;
+    SECUREC_ERROR_BUFFER_OVERLAP("strcat_s");
+    return EOVERLAP_AND_RESET;
+  }
+  if (srcLen + destLen >= destMax || strDest == strSrc) {
+    strDest[0] = '\0';
+    if (destLen == destMax) {
+      SECUREC_ERROR_INVALID_PARAMTER("strcat_s");
+      return EINVAL_AND_RESET;
     }
-    SecDoMemcpy(strDest + destLen, strSrc, srcLen + 1); /* single character length  include \0 */
-    return EOK;
+    SECUREC_ERROR_INVALID_RANGE("strcat_s");
+    return ERANGE_AND_RESET;
+  }
+  SecDoMemcpy(strDest + destLen, strSrc, srcLen + 1); /* single character length  include \0 */
+  return EOK;
 }
 
 /*
@@ -79,24 +78,22 @@ static errno_t SecDoStrcat(char *strDest, size_t destMax, const char *strSrc)
  *
  *    If there is a runtime-constraint violation, strDest[0] will be set to the '\0' when strDest and destMax valid
  */
-errno_t strcat_s(char *strDest, size_t destMax, const char *strSrc)
-{
-    if (destMax == 0 || destMax > SECUREC_STRING_MAX_LEN) {
-        SECUREC_ERROR_INVALID_RANGE("strcat_s");
-        return ERANGE;
+errno_t strcat_s(char *strDest, size_t destMax, const char *strSrc) {
+  if (destMax == 0 || destMax > SECUREC_STRING_MAX_LEN) {
+    SECUREC_ERROR_INVALID_RANGE("strcat_s");
+    return ERANGE;
+  }
+  if (strDest == NULL || strSrc == NULL) {
+    SECUREC_ERROR_INVALID_PARAMTER("strcat_s");
+    if (strDest != NULL) {
+      strDest[0] = '\0';
+      return EINVAL_AND_RESET;
     }
-    if (strDest == NULL || strSrc == NULL) {
-        SECUREC_ERROR_INVALID_PARAMTER("strcat_s");
-        if (strDest != NULL) {
-            strDest[0] = '\0';
-            return EINVAL_AND_RESET;
-        }
-        return EINVAL;
-    }
-    return SecDoStrcat(strDest, destMax, strSrc);
+    return EINVAL;
+  }
+  return SecDoStrcat(strDest, destMax, strSrc);
 }
 
 #if SECUREC_IN_KERNEL
 EXPORT_SYMBOL(strcat_s);
 #endif
-

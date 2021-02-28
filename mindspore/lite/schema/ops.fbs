@@ -1314,3 +1314,8 @@ table ResizeGrad {
     method: ResizeMethod;
     alignCorners :bool;
 }
+table LayerNormGrad {
+   begin_params_axis : int;
+   begin_norm_axis : int; 
+}
+

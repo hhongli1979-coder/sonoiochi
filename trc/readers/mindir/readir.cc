@@ -20,6 +20,7 @@ using namespace mind_ir;
 
 enum type { etensor, enode, einput };
 const std::vector<std::string> invalid_ops = {"Depend", "tuple_getitem", "make_tuple"};
+std::vector<std::string> tensors;
 
 void printTensor(TensorProto const &tensor) {
   union {
@@ -162,6 +163,14 @@ std::string trim(std::string name) {
     return name;
 }
 
+std::string trim_tensor(std::string name) {
+  size_t pos = name.find_last_of(':');
+  if (pos != string::npos)
+    return name.substr(pos + 1, string::npos);
+  else
+    return name;
+}
+
 std::string getNodeName(NodeProto const &node) {
   string name = node.name();
   if (name == "") name = node.output(0);
@@ -244,11 +253,25 @@ void createDot(GraphProto const &graph, std::fstream &outs, int flags) {
       map[node.output(j)] = std::make_tuple(i, enode);
     }
   }
+
   for (int i = 0; i < graph.input_size(); i++) {
     const ValueInfoProto &val = graph.input(i);
     if (map.find(val.name()) == map.end()) {
       map[val.name()] = std::make_tuple(i, einput);
       outs << '"' << val.name() << '"' << "[label=" << '"' << trim(val.name()) << '"' << "shape=box]\n";
+    }
+  }
+
+  // find all inputs that are not mapped
+  for (int i = 0; i < graph.node_size(); i++) {
+    const NodeProto &node = graph.node(i);
+    for (int j = 0; j < node.input_size(); j++) {
+      if (map.find(node.input(j)) == map.end()) {
+        outs << '"' << node.input(j) << '"' << "[label=" << '"' << trim_tensor(node.input(j)) << '"'
+             << "shape=folder]\n";
+        tensors.push_back(node.input(j));
+        map[node.input(j)] = std::make_tuple(tensors.size() - 1, etensor);
+      }
     }
   }
 
@@ -271,14 +294,14 @@ void createDot(GraphProto const &graph, std::fstream &outs, int flags) {
       type t;
       std::tie(id, t) = item;
       switch (t) {
-        case etensor:
-          // outs << '"' << graph.initializer(id).name() << '"' << "->" << '"' << node.name() << "\"\n";
-          break;
         case enode:
           outs << '"' << getNodeName(graph.node(id)) << '"' << "->" << '"' << getNodeName(node) << "\"\n";
           break;
         case einput:
           outs << '"' << graph.input(id).name() << '"' << "->" << '"' << node.name() << "\"\n";
+          break;
+        case etensor:
+          outs << '"' << tensors[id] << '"' << "->" << '"' << getNodeName(node) << "\"\n";
           break;
       }
     }

@@ -39,29 +39,26 @@
  *    A return value of 0 indicates that no fields were assigned.
  *    return -1 if an error occurs.
  */
-int vwscanf_s(const wchar_t *format, va_list argList)
-{
-    int retVal;                 /* If initialization causes  e838 */
-    SecFileStream fStr;
+int vwscanf_s(const wchar_t *format, va_list argList) {
+  int retVal; /* If initialization causes  e838 */
+  SecFileStream fStr;
 
-    SECUREC_INIT_SEC_FILE_STREAM(fStr, SECUREC_FROM_STDIN_FLAG, stdin, 0, NULL, 0);
-    if (format == NULL || fStr.pf == NULL) {
-        SECUREC_ERROR_INVALID_PARAMTER("vwscanf_s");
-        return SECUREC_SCANF_EINVAL;
-    }
+  SECUREC_INIT_SEC_FILE_STREAM(fStr, SECUREC_FROM_STDIN_FLAG, stdin, 0, NULL, 0);
+  if (format == NULL || fStr.pf == NULL) {
+    SECUREC_ERROR_INVALID_PARAMTER("vwscanf_s");
+    return SECUREC_SCANF_EINVAL;
+  }
 
-    SECUREC_LOCK_STDIN(0, fStr.pf);
+  SECUREC_LOCK_STDIN(0, fStr.pf);
 
-    retVal = SecInputSW(&fStr, format, argList);
+  retVal = SecInputSW(&fStr, format, argList);
 
-    SECUREC_UNLOCK_STDIN(0, fStr.pf);
+  SECUREC_UNLOCK_STDIN(0, fStr.pf);
 
-    if (retVal < 0) {
-        SECUREC_ERROR_INVALID_PARAMTER("vwscanf_s");
-        return SECUREC_SCANF_EINVAL;
-    }
+  if (retVal < 0) {
+    SECUREC_ERROR_INVALID_PARAMTER("vwscanf_s");
+    return SECUREC_SCANF_EINVAL;
+  }
 
-    return retVal;
+  return retVal;
 }
-
-

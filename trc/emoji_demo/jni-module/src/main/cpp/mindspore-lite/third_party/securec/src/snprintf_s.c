@@ -46,17 +46,16 @@
  * If there is a runtime-constraint violation, strDest[0] will be set to the '\0' when strDest and destMax valid
  *
  */
-int snprintf_s(char *strDest, size_t destMax, size_t count, const char *format, ...)
-{
-    int ret;                    /* If initialization causes  e838 */
-    va_list argList;
+int snprintf_s(char *strDest, size_t destMax, size_t count, const char *format, ...) {
+  int ret; /* If initialization causes  e838 */
+  va_list argList;
 
-    va_start(argList, format);
-    ret = vsnprintf_s(strDest, destMax, count, format, argList);
-    va_end(argList);
-    (void)argList;              /* to clear e438 last value assigned not used , the compiler will optimize this code */
+  va_start(argList, format);
+  ret = vsnprintf_s(strDest, destMax, count, format, argList);
+  va_end(argList);
+  (void)argList; /* to clear e438 last value assigned not used , the compiler will optimize this code */
 
-    return ret;
+  return ret;
 }
 #if SECUREC_IN_KERNEL
 EXPORT_SYMBOL(snprintf_s);
@@ -92,22 +91,19 @@ EXPORT_SYMBOL(snprintf_s);
  * If there is a runtime-constraint violation, strDest[0] will be set to the '\0' when strDest and destMax valid
  *
  */
-int snprintf_truncated_s(char *strDest, size_t destMax, const char *format, ...)
-{
-    int ret;                    /* If initialization causes  e838 */
-    va_list argList;
+int snprintf_truncated_s(char *strDest, size_t destMax, const char *format, ...) {
+  int ret; /* If initialization causes  e838 */
+  va_list argList;
 
-    va_start(argList, format);
-    ret = vsnprintf_truncated_s(strDest, destMax, format, argList);
-    va_end(argList);
-    (void)argList;              /* to clear e438 last value assigned not used , the compiler will optimize this code */
+  va_start(argList, format);
+  ret = vsnprintf_truncated_s(strDest, destMax, format, argList);
+  va_end(argList);
+  (void)argList; /* to clear e438 last value assigned not used , the compiler will optimize this code */
 
-    return ret;
+  return ret;
 }
 #if SECUREC_IN_KERNEL
 EXPORT_SYMBOL(snprintf_truncated_s);
 #endif
 
 #endif
-
-

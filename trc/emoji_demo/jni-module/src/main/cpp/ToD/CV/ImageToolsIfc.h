@@ -13,11 +13,11 @@ extern "C" {
 #endif
 
 typedef struct imageToolsFloatImage {
-    int w;
-    int h;
-    int stride;
-    int dataType;
-    void* image_buff;
+  int w;
+  int h;
+  int stride;
+  int dataType;
+  void *image_buff;
 } imageToolsFloatImage_t;
 
 #define IM_TOOL_DATA_TYPE_FLOAT (1)

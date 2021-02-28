@@ -21,36 +21,35 @@
 /*
  * Befor this function, the basic parameter checking has been done
  */
-static errno_t SecDoWcsncat(wchar_t *strDest, size_t destMax, const wchar_t *strSrc, size_t count)
-{
-    size_t destLen;
-    size_t srcLen;
+static errno_t SecDoWcsncat(wchar_t *strDest, size_t destMax, const wchar_t *strSrc, size_t count) {
+  size_t destLen;
+  size_t srcLen;
 
-    /* To calculate the length of a wide character, the parameter must be a wide character */
-    SECUREC_CALC_WSTR_LEN(strDest, destMax, &destLen);
-    SECUREC_CALC_WSTR_LEN(strSrc, count, &srcLen);
+  /* To calculate the length of a wide character, the parameter must be a wide character */
+  SECUREC_CALC_WSTR_LEN(strDest, destMax, &destLen);
+  SECUREC_CALC_WSTR_LEN(strSrc, count, &srcLen);
 
-    if (SECUREC_CAT_STRING_IS_OVERLAP(strDest, destLen, strSrc, srcLen)) {
-        strDest[0] = L'\0';
-        if (strDest + destLen <= strSrc && destLen == destMax) {
-            SECUREC_ERROR_INVALID_PARAMTER("wcsncat_s");
-            return EINVAL_AND_RESET;
-        }
-        SECUREC_ERROR_BUFFER_OVERLAP("wcsncat_s");
-        return EOVERLAP_AND_RESET;
+  if (SECUREC_CAT_STRING_IS_OVERLAP(strDest, destLen, strSrc, srcLen)) {
+    strDest[0] = L'\0';
+    if (strDest + destLen <= strSrc && destLen == destMax) {
+      SECUREC_ERROR_INVALID_PARAMTER("wcsncat_s");
+      return EINVAL_AND_RESET;
     }
-    if (srcLen + destLen >= destMax || strDest == strSrc) {
-        strDest[0] = L'\0';
-        if (destLen == destMax) {
-            SECUREC_ERROR_INVALID_PARAMTER("wcsncat_s");
-            return EINVAL_AND_RESET;
-        }
-        SECUREC_ERROR_INVALID_RANGE("wcsncat_s");
-        return ERANGE_AND_RESET;
+    SECUREC_ERROR_BUFFER_OVERLAP("wcsncat_s");
+    return EOVERLAP_AND_RESET;
+  }
+  if (srcLen + destLen >= destMax || strDest == strSrc) {
+    strDest[0] = L'\0';
+    if (destLen == destMax) {
+      SECUREC_ERROR_INVALID_PARAMTER("wcsncat_s");
+      return EINVAL_AND_RESET;
     }
-    SecDoMemcpy(strDest + destLen, strSrc, srcLen * sizeof(wchar_t)); /* no  terminator */
-    *(strDest + destLen + srcLen) = L'\0';
-    return EOK;
+    SECUREC_ERROR_INVALID_RANGE("wcsncat_s");
+    return ERANGE_AND_RESET;
+  }
+  SecDoMemcpy(strDest + destLen, strSrc, srcLen * sizeof(wchar_t)); /* no  terminator */
+  *(strDest + destLen + srcLen) = L'\0';
+  return EOK;
 }
 
 /*
@@ -87,32 +86,29 @@ static errno_t SecDoWcsncat(wchar_t *strDest, size_t destMax, const wchar_t *str
  *
  *    If there is a runtime-constraint violation, strDest[0] will be set to the '\0' when strDest and destMax valid
  */
-errno_t wcsncat_s(wchar_t *strDest, size_t destMax, const wchar_t *strSrc, size_t count)
-{
-    if (destMax == 0 || destMax > SECUREC_WCHAR_STRING_MAX_LEN) {
-        SECUREC_ERROR_INVALID_RANGE("wcsncat_s");
-        return ERANGE;
+errno_t wcsncat_s(wchar_t *strDest, size_t destMax, const wchar_t *strSrc, size_t count) {
+  if (destMax == 0 || destMax > SECUREC_WCHAR_STRING_MAX_LEN) {
+    SECUREC_ERROR_INVALID_RANGE("wcsncat_s");
+    return ERANGE;
+  }
+  if (strDest == NULL || strSrc == NULL) {
+    SECUREC_ERROR_INVALID_PARAMTER("wcsncat_s");
+    if (strDest != NULL) {
+      strDest[0] = L'\0';
+      return EINVAL_AND_RESET;
     }
-    if (strDest == NULL || strSrc == NULL) {
-        SECUREC_ERROR_INVALID_PARAMTER("wcsncat_s");
-        if (strDest != NULL) {
-            strDest[0] = L'\0';
-            return EINVAL_AND_RESET;
-        }
-        return EINVAL;
+    return EINVAL;
+  }
+  if (count > SECUREC_WCHAR_STRING_MAX_LEN) {
+#ifdef SECUREC_COMPATIBLE_WIN_FORMAT
+    if (count == ((size_t)-1)) {
+      /* Windows internal functions may pass in -1 when calling this function */
+      return SecDoWcsncat(strDest, destMax, strSrc, destMax);
     }
-    if (count > SECUREC_WCHAR_STRING_MAX_LEN) {
-#ifdef  SECUREC_COMPATIBLE_WIN_FORMAT
-        if (count == ((size_t)-1)) {
-            /* Windows internal functions may pass in -1 when calling this function */
-            return SecDoWcsncat(strDest, destMax, strSrc, destMax);
-        }
 #endif
-        strDest[0] = L'\0';
-        SECUREC_ERROR_INVALID_RANGE("wcsncat_s");
-        return ERANGE_AND_RESET;
-    }
-    return SecDoWcsncat(strDest, destMax, strSrc, count);
+    strDest[0] = L'\0';
+    SECUREC_ERROR_INVALID_RANGE("wcsncat_s");
+    return ERANGE_AND_RESET;
+  }
+  return SecDoWcsncat(strDest, destMax, strSrc, count);
 }
-
-

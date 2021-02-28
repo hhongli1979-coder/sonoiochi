@@ -16,7 +16,6 @@
 
 #include "secureprintoutput.h"
 
-
 /*
  * <FUNCTION DESCRIPTION>
  *    The  vswprintf_s  function  is  the  wide-character  equivalent  of the vsprintf_s function
@@ -36,31 +35,28 @@
  *
  * If there is a runtime-constraint violation, strDest[0] will be set to the '\0' when strDest and destMax valid
  */
-int vswprintf_s(wchar_t *strDest, size_t destMax, const wchar_t *format, va_list argList)
-{
-    int retVal;               /* If initialization causes  e838 */
+int vswprintf_s(wchar_t *strDest, size_t destMax, const wchar_t *format, va_list argList) {
+  int retVal; /* If initialization causes  e838 */
 
-    if (format == NULL || strDest == NULL || destMax == 0 || destMax > (SECUREC_WCHAR_STRING_MAX_LEN)) {
-        if (strDest != NULL && destMax > 0) {
-            strDest[0] = '\0';
-        }
-        SECUREC_ERROR_INVALID_PARAMTER("vswprintf_s");
-        return -1;
+  if (format == NULL || strDest == NULL || destMax == 0 || destMax > (SECUREC_WCHAR_STRING_MAX_LEN)) {
+    if (strDest != NULL && destMax > 0) {
+      strDest[0] = '\0';
     }
+    SECUREC_ERROR_INVALID_PARAMTER("vswprintf_s");
+    return -1;
+  }
 
-    retVal = SecVswprintfImpl(strDest, destMax, format, argList);
+  retVal = SecVswprintfImpl(strDest, destMax, format, argList);
 
-    if (retVal < 0) {
-        strDest[0] = '\0';
-        if (retVal == SECUREC_PRINTF_TRUNCATE) {
-            /* Buffer too small */
-            SECUREC_ERROR_INVALID_RANGE("vswprintf_s");
-        }
-        SECUREC_ERROR_INVALID_PARAMTER("vswprintf_s");
-        return -1;
+  if (retVal < 0) {
+    strDest[0] = '\0';
+    if (retVal == SECUREC_PRINTF_TRUNCATE) {
+      /* Buffer too small */
+      SECUREC_ERROR_INVALID_RANGE("vswprintf_s");
     }
+    SECUREC_ERROR_INVALID_PARAMTER("vswprintf_s");
+    return -1;
+  }
 
-    return retVal;
+  return retVal;
 }
-
-

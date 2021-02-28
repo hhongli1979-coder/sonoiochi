@@ -28,13 +28,12 @@
 #include "MD/MindDataAdapter.h"
 #include <Adapter/train_loop.h>
 
-
-using mindspore::lite::RET_OK;
-using mindspore::lite::RET_ERROR;
 using mindspore::KernelCallBack;
-using mindspore::tensor::MSTensor;
-using mindspore::session::TrainSession;
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
 using mindspore::session::TrainLoopCallBack;
+using mindspore::session::TrainSession;
+using mindspore::tensor::MSTensor;
 using LoadAppDataFunc = std::function<int(std::vector<MSTensor *> inputs, MDRow *dataset_row)>;
 
 class TrainLoopAppAdapter : public mindspore::session::TrainLoop {
@@ -62,22 +61,26 @@ class TrainLoopAppAdapter : public mindspore::session::TrainLoop {
   }
 
   int Train(int epochs, mindspore::dataset::Dataset *dataset, std::vector<TrainLoopCallBack *> cbs,
-                    mindspore::LoadDataFunc load_func) override { return RET_ERROR; }
+            mindspore::LoadDataFunc load_func) override {
+    return RET_ERROR;
+  }
 
   int Eval(mindspore::dataset::Dataset *dataset, std::vector<TrainLoopCallBack *> cbs,
-                   mindspore::LoadDataFunc load_func, int max_steps) override { return RET_ERROR; }
+           mindspore::LoadDataFunc load_func, int max_steps) override {
+    return RET_ERROR;
+  }
 
-  int TrainApp(int epochs, MindDataAdapter* dataset, std::vector<TrainLoopCallBack *> cbs,
-            LoadAppDataFunc load_func = nullptr);
-  int EvalApp(MindDataAdapter* dataset, std::vector<TrainLoopCallBack *> cbs, int max_steps = 0,
-           LoadAppDataFunc load_func = nullptr);
+  int TrainApp(int epochs, MindDataAdapter *dataset, std::vector<TrainLoopCallBack *> cbs,
+               LoadAppDataFunc load_func = nullptr);
+  int EvalApp(MindDataAdapter *dataset, std::vector<TrainLoopCallBack *> cbs, int max_steps = 0,
+              LoadAppDataFunc load_func = nullptr);
 
   std::vector<mindspore::session::Metrics *> GetMetrics() override { return metrics_; }
 
  protected:
   static int LoadData(std::vector<MSTensor *> inputs, MDRow *dataset_row);
   static int LoadPartialData(std::vector<MSTensor *> inputs, MDRow *dataset_row);
-  bool CheckMDErrors(int success, MDRow* row);
+  bool CheckMDErrors(int success, MDRow *row);
 
   TrainSession *train_session_ = nullptr;
   unsigned int epoch_ = 0;

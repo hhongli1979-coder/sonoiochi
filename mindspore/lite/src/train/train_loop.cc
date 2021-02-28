@@ -22,6 +22,7 @@
 #include "include/errorcode.h"
 #include "include/train_session.h"
 #include "include/iterator.h"
+#include "src/common/log_adapter.h"
 
 namespace mindspore {
 namespace lite {

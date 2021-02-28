@@ -1,6 +1,6 @@
 {
   "General": {
-    "InternalStoragePath": "/data/user/0/com.mindspore.hdcDemo/files",
+    "InternalStoragePath": "/data/user/0/com.huawei.mindspore.lite.hdcDemo/files",
     "MaximumImageSize": 51,
     "Affinity": 0,
     "CPU": 1,
@@ -46,7 +46,8 @@
               "Session": "Transfer",
               "Models": [ {
                 "ModelName": "EmojiGameBackbone",
-                "ModelFile": "emnist_bb.mindir.ms"
+                "ModelFile": "emnist_bb.mindir.ms",
+                "ModelOutputTensorNames": "350"
               },
                 {
                   "ModelName": "EmojiHeadIcons",
@@ -96,6 +97,7 @@
                 {
                   "ModelName": "FaceClassifier",
                   "ModelFile": "faceClassifier.ms",
+                  "ModelOutputTensorNames": "350",
                   "TrainingParameters": {
                     "BatchSize": 32,
                     "MaxEpochs": 100
