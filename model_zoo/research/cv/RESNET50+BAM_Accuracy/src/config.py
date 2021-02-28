@@ -1,17 +1,3 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-# http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-# ============================================================================
 """
 network config setting, will be used in main.py
 """
@@ -43,7 +29,7 @@ imagenet_cfg = edict({
     'num_classes': 1000,
     'lr_init': 0.01,
     'batch_size': 128,
-    'epoch_size': 150,
+    'epoch_size': 170,
     'momentum': 0.9,
     'weight_decay': 1e-4,
     'image_height': 224,
@@ -54,7 +40,7 @@ imagenet_cfg = edict({
     'device_id': 0,
     'keep_checkpoint_max': 20,
     #'checkpoint_path': "/home/model_user26/program1.1.1/resnet50+bam_HeUniform/had_model/train_resnet50+bam_imagenet-160_625.ckpt",
-    'checkpoint_path': None,    
+    'checkpoint_path': None,
     'onnx_filename': 'resnet50+bam',
     'air_filename': 'resnet50+bam',
 
