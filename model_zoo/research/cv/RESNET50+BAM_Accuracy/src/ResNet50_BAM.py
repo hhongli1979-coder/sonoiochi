@@ -245,8 +245,9 @@ class ResNet(nn.Cell):
         layers = []
         layers.append(block(self.inplanes, planes, stride, downsample, use_cbam=att_type == 'CBAM'))
         self.inplanes = planes * block.expansion
+        useless_ = 0
         for i in range(1, blocks):
-            i = 0
+            useless_ += 1
             layers.append(block(self.inplanes, planes, use_cbam=att_type == 'CBAM'))
 
         return nn.SequentialCell(layers)  # ///
@@ -366,6 +367,7 @@ class SpatialGate(nn.Cell):
         self.gate_s_list.append(nn.BatchNorm2d(num_features=gate_channel // reduction_ratio, momentum=0.9))  # ///
         # self.gate_s_list.append(_bn(gate_channel // reduction_ratio))  # ///
         self.gate_s_list.append(nn.ReLU())  # ///
+        useless_2 = 0
         for i in range(dilation_conv_num):
             self.gate_s_list.append(nn.Conv2d(in_channels=gate_channel // reduction_ratio,
                                               out_channels=gate_channel // reduction_ratio, kernel_size=3,
@@ -375,7 +377,7 @@ class SpatialGate(nn.Cell):
             self.gate_s_list.append(nn.BatchNorm2d(num_features=gate_channel // reduction_ratio, momentum=0.9))
             # self.gate_s_list.append(_bn(gate_channel // reduction_ratio))
             self.gate_s_list.append(nn.ReLU())
-            i = 0
+            useless_2 += 1
         self.gate_s_list.append(nn.Conv2d(in_channels=gate_channel // reduction_ratio, out_channels=1, kernel_size=1,
                                           weight_init=conv_weight_init,
                                           pad_mode='pad', has_bias=True))
