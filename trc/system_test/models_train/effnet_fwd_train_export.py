@@ -4,7 +4,7 @@ import mindspore as M
 from mindspore.train.serialization import export
 
 sys.path.append('../utils')
-from train_utils import TrainStepWrap, NetWithLossClass, saveInOut, createCalibOutputFile, TrainWrap,saveInOutInference
+from train_utils import saveInOut, TrainWrap, saveInOutInference
 
 sys.path.append('../../model_zoo/efficientnet/')
 from effnet import effnet

@@ -5,7 +5,7 @@ import os
 from mindspore.train.serialization import export
 
 sys.path.append('../utils')
-from train_utils import TrainStepWrap, NetWithLossClass, saveInOut, createCalibOutputFile, TrainWrap
+from train_utils import saveInOut, TrainWrap
 
 model_zoo_path=os.environ['CLOUD_MODEL_ZOO']
 sys.path.append(model_zoo_path + 'official/cv/resnet/src')
@@ -36,5 +36,4 @@ export(net, x, label, file_name="resnet_train", file_format='MINDIR')
 # print("finished exporting")
 
 saveInOut("../train_io/resnet", x, label, n, net, epoch=epoch_num)
-createCalibOutputFile("../train_io/resnet", x, n, "710", 2, batch, 10, 1, 1)  # output size = batch*num_of_classes
 # print("finish generate test IO")

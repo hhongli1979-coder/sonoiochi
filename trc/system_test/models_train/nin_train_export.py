@@ -2,7 +2,7 @@ import sys
 import numpy as np
 import mindspore as M
 from mindspore.train.serialization import export
-from train_utils import TrainStepWrap, NetWithLossClass, saveInOut, createCalibOutputFile, TrainWrap
+from train_utils import saveInOut, TrainWrap
 import os
 
 from NetworkInNetwork import NiN
@@ -29,4 +29,3 @@ export(net, x, label, file_name="nin_train", file_format='MINDIR')
 
 
 saveInOut("../train_io/nin", x, label, n, net, epoch=epoch_num)
-createCalibOutputFile("../train_io/nin", x, n, "48", 2, batch, 10, 1, 1)  # output size = batch*num_of_classes

@@ -2,7 +2,7 @@ import sys
 import numpy as np
 import mindspore as M
 from mindspore.train.serialization import export
-from train_utils import TrainStepWrap, NetWithLossClass, saveInOut, createCalibOutputFile, TrainWrap
+from train_utils import saveInOut, TrainWrap
 
 from mini_alexnet import AlexNet
 
@@ -29,5 +29,4 @@ net = TrainWrap(network, loss_fn, optimizer)
 export(net, x, label, file_name="mini_alexnet_train", file_format='MINDIR')
 
 saveInOut("../train_io/mini_alexnet", x, label, network, net, epoch=epoch_num)
-createCalibOutputFile("../train_io/mini_alexnet", x, network, "40",2 , batch, number_of_classes, 1, 1)  # output size = batch*num_of_classes
 

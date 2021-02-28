@@ -5,7 +5,7 @@ import mindspore as M
 from mindspore.train.serialization import export
 
 sys.path.append('../utils')
-from train_utils import TrainStepWrap, NetWithLossClass, saveInOut, saveT, createCalibOutputFile, TrainWrap
+from train_utils import saveInOut, saveT, TrainWrap
 
 
 model_zoo_path=os.environ['CLOUD_MODEL_ZOO']
@@ -32,7 +32,7 @@ net = TrainWrap(n, loss_fn, optimizer)
 export(net, x, label, file_name="effnetv1_train", file_format='MINDIR')
 
 saveInOut("../train_io/effnetv1", x, label, n, net, epoch=epoch_num)
-createCalibOutputFile("../train_io/effnetv1", x, n, "1284", 2, 2, 1000, 1, 1)  # output size = batch*num_of_classes
+
 #1137
 #wo clip 843
 #relu6 instead of clip 1137

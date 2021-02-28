@@ -3,7 +3,7 @@ import numpy as np
 import mindspore as M
 import mindspore.nn as nn
 from mindspore.train.serialization import export
-from train_utils import TrainStepWrap, NetWithLossClass, saveInOut, createCalibOutputFile, TrainWrap
+from train_utils import saveInOut, TrainWrap
 import os
 
 model_zoo_path=os.environ['CLOUD_MODEL_ZOO']

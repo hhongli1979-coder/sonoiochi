@@ -4,7 +4,7 @@ import mindspore as M
 from mindspore.train.serialization import export
 
 sys.path.append('../utils')
-from train_utils import TrainStepWrap, NetWithLossClass, saveInOut, createCalibOutputFile, TrainWrap
+from train_utils import saveInOut, TrainWrap
 
 sys.path.append('../../model_zoo/efficientnet/')
 from effnet import effnet
@@ -30,4 +30,3 @@ export(net, x, label, file_name="effnet_train", file_format='MINDIR')
 
 
 saveInOut("../train_io/effnet", x, label, n, net, epoch=epoch_num)
-createCalibOutputFile("../train_io/effnet", x, n, "895", 2, 2, 10, 1, 1)  # output size = batch*num_of_classes

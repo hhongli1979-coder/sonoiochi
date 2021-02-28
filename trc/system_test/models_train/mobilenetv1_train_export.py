@@ -5,7 +5,7 @@ import mindspore as M
 import mindspore.nn as nn
 from mindspore.ops import operations as P
 from mindspore.train.serialization import export, save_checkpoint, load_checkpoint
-from train_utils import TrainStepWrap, NetWithLossClass, saveInOut, createCalibOutputFile, TrainWrap
+from train_utils import saveInOut, TrainWrap
 from mindspore import Tensor
 
 
@@ -168,7 +168,6 @@ for _, cell in net.network._backbone.cells_and_names():
         cell.register_backward_hook(myPrint)
 
 saveInOut("../train_io/mobilenetv1", x, label, n, net, epoch=epoch_num)
-createCalibOutputFile("../train_io/mobilenetv1", x, n, "357", 2, batch, 10, 1, 1)  # output size = batch*num_of_classes
 #LEAKY 410
 
 

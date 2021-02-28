@@ -10,7 +10,7 @@ from mindspore.common import dtype as mstype
 from mindspore.train.serialization import export
 
 sys.path.append('../utils')
-from train_utils import TrainStepWrap, NetWithLossClass, saveInOut, createCalibOutputFile, TrainWrap
+from train_utils import saveInOut, TrainWrap
 
 model_zoo_path = os.environ['CLOUD_MODEL_ZOO']
 sys.path.append(model_zoo_path)
@@ -149,4 +149,3 @@ export(net, *input_data, label, file_name="tinybert_train", file_format='MINDIR'
 
 
 #saveInOut("../train_io/tiny_bert", x, label, n, net, epoch=epoch_num)
-#createCalibOutputFile("../train_io/tiny_bert", x, n, "895", 2, 2, 10, 1, 1)  # output size = batch*num_of_classes
