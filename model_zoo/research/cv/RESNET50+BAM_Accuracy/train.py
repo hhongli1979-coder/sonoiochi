@@ -1,3 +1,6 @@
+"""
+Train.
+"""
 import argparse
 import os
 
