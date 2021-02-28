@@ -109,7 +109,7 @@ NetRunner::~NetRunner() {
 NetRunner::NetRunner() {
   context = new mindspore::lite::Context;
   context->device_list_[0].device_info_.cpu_device_info_.cpu_bind_mode_ = mindspore::lite::NO_BIND;
-  context->thread_num_ = 1;
+  context->thread_num_ = 8;
 }
 
 void NetRunner::FigureInputs(std::vector<mindspore::tensor::MSTensor *> inputs) {
@@ -290,6 +290,8 @@ int NetRunner::train() {
     num_of_classes = model_cls_num;
   }
 
+  int num_of_mini_batch_in_epoch = floor(ds.TrainData().size() / batch_size);
+
   if (epochs > 0) {
     session->Train();
     session->SetupVirtualBatch(virtual_batch);
@@ -309,8 +311,10 @@ int NetRunner::train() {
           session->SaveToFile(fb_name.substr(0, fb_name.find_last_of('.')) + "_trained_" + std::to_string(i + 1) +
                               ".ms");
         }
-        printf("%d: Loss is %f [min=%f] max_acc=%f\n", i + 1, loss[0], (min_loss > loss[0]) ? loss[0] : min_loss,
-               max_acc);
+        if (i % 100 == 0) {
+          printf("%d: Loss is %f [min=%f] max_acc=%f\n", i + 1, loss[0], (min_loss > loss[0]) ? loss[0] : min_loss,
+                max_acc);
+        }
         if (min_loss > loss[0]) {
           min_loss = loss[0];
           if ((i > 9 * epochs / 10) || (last_loss_acc / min_loss >= 10)) {  // each time accuracy is increased by 5
@@ -322,6 +326,10 @@ int NetRunner::train() {
 #endif
           }
         }
+      }
+      if (((i + 1) % num_of_mini_batch_in_epoch) == 0) {
+        float acc = CheckTrainAccuracy(session);
+        printf("Epoch %d(mini batch %d) accuracy = %f\n", (i + 1) / num_of_mini_batch_in_epoch, i+1, acc);
       }
     }
   }

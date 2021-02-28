@@ -283,6 +283,7 @@ union PrimitiveType {
     GeluGrad,
     SqrtGrad,
     RsqrtGrad,
+    ResizeGrad,
     LayerNormGrad
 }
 

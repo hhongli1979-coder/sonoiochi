@@ -35,6 +35,7 @@ static const std::vector<schema::PrimitiveType> nhwcOpList = {
   schema::PrimitiveType_ApplyMomentum,
   schema::PrimitiveType_Sgd,
   schema::PrimitiveType_Adam,
+  schema::PrimitiveType_ResizeGrad,
 #endif
   schema::PrimitiveType_Conv2D,
   schema::PrimitiveType_DeConv2D,
@@ -54,7 +55,7 @@ static const std::vector<schema::PrimitiveType> nhwcOpList = {
 static const std::vector<schema::PrimitiveType> nhwcOpAllInputList = {
 #ifdef SUPPORT_TRAIN
   schema::PrimitiveType_PoolingGrad, schema::PrimitiveType_ActivationGrad, schema::PrimitiveType_Conv2DGradFilter,
-  schema::PrimitiveType_BNGrad
+  schema::PrimitiveType_BNGrad, schema::PrimitiveType_ResizeGrad
 #endif
 };
 
