@@ -1,4 +1,6 @@
-import mindspore
+"""
+The model of ResNet50+BAM.
+"""
 import numpy as np
 import mindspore.nn as nn
 import mindspore.ops.operations as P
@@ -79,6 +81,9 @@ def _fc(in_channel, out_channel, use_se=False):
 
 
 class BasicBlock(nn.Cell):
+    """
+    BasicBlock
+    """
     expansion = 1
 
     def __init__(self, inplanes, planes, stride=1, downsample=None, use_cbam=False):
@@ -104,6 +109,9 @@ class BasicBlock(nn.Cell):
             self.cbam = None
 
     def construct(self, x):
+        """
+        construct
+        """
         residual = x
 
         out = self.conv1(x)
@@ -126,6 +134,9 @@ class BasicBlock(nn.Cell):
 
 
 class Bottleneck(nn.Cell):
+    """
+    Bottleneck
+    """
     expansion = 4
 
     def __init__(self, inplanes, planes, stride=1, downsample=None, use_cbam=False):
@@ -152,6 +163,9 @@ class Bottleneck(nn.Cell):
             self.cbam = None
 
     def construct(self, x):
+        """
+        construct
+        """
         residual = x
 
         out = self.conv1(x)
@@ -178,11 +192,14 @@ class Bottleneck(nn.Cell):
 
 
 class ResNet(nn.Cell):
+    """
+    ResNet
+    """
     def __init__(self, block, layers, network_type, num_classes, att_type=None):
         self.inplanes = 64
         super(ResNet, self).__init__()
         self.network_type = network_type
-        # different model config between ImageNet and CIFAR 
+        # different model config between ImageNet and CIFAR
         if network_type == "ImageNet":
             self.conv1 = nn.Conv2d(in_channels=3, out_channels=64, kernel_size=7, stride=2, pad_mode='pad', padding=3,
                                    weight_init=conv_weight_init, has_bias=False)
@@ -212,6 +229,9 @@ class ResNet(nn.Cell):
                            has_bias=True, weight_init=_fc(512 * block.expansion, num_classes), bias_init=0)
 
     def _make_layer(self, block, planes, blocks, stride=1, att_type=None):
+        """
+        _make_layer
+        """
         downsample = None
         if stride != 1 or self.inplanes != planes * block.expansion:
             downsample = nn.SequentialCell([
@@ -226,11 +246,15 @@ class ResNet(nn.Cell):
         layers.append(block(self.inplanes, planes, stride, downsample, use_cbam=att_type == 'CBAM'))
         self.inplanes = planes * block.expansion
         for i in range(1, blocks):
+            i = 0
             layers.append(block(self.inplanes, planes, use_cbam=att_type == 'CBAM'))
 
         return nn.SequentialCell(layers)  # ///
 
     def construct(self, x):
+        """
+        construct
+        """
         x = self.conv1(x)
         x = self.bn1(x)
         x = self.relu(x)
@@ -261,6 +285,9 @@ class ResNet(nn.Cell):
 
 
 def ResidualNet(network_type, depth, num_classes, att_type):
+    """
+    ResidualNet
+    """
     assert network_type in ["ImageNet", "CIFAR10", "CIFAR100"], "network type should be ImageNet or CIFAR10 / CIFAR100"
     assert depth in [18, 34, 50, 101], 'network depth should be 18, 34, 50 or 101'
 
@@ -286,6 +313,9 @@ class Flatten(nn.Cell):
 
 
 class ChannelGate(nn.Cell):
+    """
+    ChannelGate
+    """
     def __init__(self, gate_channel, reduction_ratio=16, num_layers=1):
         super(ChannelGate, self).__init__()
         # self.gate_activation = gate_activation
@@ -308,6 +338,9 @@ class ChannelGate(nn.Cell):
         self.gate_c = nn.SequentialCell(self.gate_c_list)  # ///
 
     def construct(self, in_tensor):
+        """
+        construct
+        """
         # avg_pool = P.AvgPool(in_tensor.size(2), 'valid', in_tensor.size(2))(in_tensor)
         size = F.shape(in_tensor)  # ////
         # avg_pool = P.AvgPool(padding="VALID", ksize=size[2], strides=size[2])(in_tensor)  # ///
@@ -322,6 +355,9 @@ class ChannelGate(nn.Cell):
 
 
 class SpatialGate(nn.Cell):
+    """
+    SpatialGate
+    """
     def __init__(self, gate_channel, reduction_ratio=16, dilation_conv_num=2, dilation_val=4):
         super(SpatialGate, self).__init__()
         self.gate_s_list = [nn.Conv2d(in_channels=gate_channel, out_channels=gate_channel // reduction_ratio,
@@ -339,6 +375,7 @@ class SpatialGate(nn.Cell):
             self.gate_s_list.append(nn.BatchNorm2d(num_features=gate_channel // reduction_ratio, momentum=0.9))
             # self.gate_s_list.append(_bn(gate_channel // reduction_ratio))
             self.gate_s_list.append(nn.ReLU())
+            i = 0
         self.gate_s_list.append(nn.Conv2d(in_channels=gate_channel // reduction_ratio, out_channels=1, kernel_size=1,
                                           weight_init=conv_weight_init,
                                           pad_mode='pad', has_bias=True))
@@ -361,116 +398,116 @@ class BAM(nn.Cell):
         return att * in_tensor
 
 
-# CBAM================================================================================================================
-def reduce_max(x, axis=1, keepdims=True):
-    op = P.ReduceMax(keep_dims=keepdims)
-    return op(x, axis=axis)
+# # CBAM================================================================================================================
+# def reduce_max(x, axis=1, keepdims=True):
+#     op = P.ReduceMax(keep_dims=keepdims)
+#     return op(x, axis=axis)
 
 
-class BasicConv(nn.Cell):
-    def __init__(self, in_planes, out_planes, kernel_size, stride=1, padding=0, dilation=1, groups=1, relu=True,
-                 bn=True, bias=False):
-        super(BasicConv, self).__init__()
-        self.out_channels = out_planes
-        # self.conv = nn.Conv2d(in_channels=in_planes, out_channels=out_planes, kernel_size=kernel_size, stride=stride,
-        #                       pad_mode='pad', padding=padding, dilation=dilation, groups=groups, bias=bias)
-        self.conv = nn.Conv2d(in_channels=in_planes, out_channels=out_planes, kernel_size=kernel_size, stride=stride,
-                              pad_mode='pad', padding=padding, dilation=dilation, has_bias=bias)
-        self.bn = nn.BatchNorm2d(num_features=out_planes, eps=1e-5, momentum=0.01, affine=True) if bn else None
-        self.relu = nn.ReLU() if relu else None
+# class BasicConv(nn.Cell):
+#     def __init__(self, in_planes, out_planes, kernel_size, stride=1, padding=0, dilation=1, groups=1, relu=True,
+#                  bn=True, bias=False):
+#         super(BasicConv, self).__init__()
+#         self.out_channels = out_planes
+#         # self.conv = nn.Conv2d(in_channels=in_planes, out_channels=out_planes, kernel_size=kernel_size, stride=stride,
+#         #                       pad_mode='pad', padding=padding, dilation=dilation, groups=groups, bias=bias)
+#         self.conv = nn.Conv2d(in_channels=in_planes, out_channels=out_planes, kernel_size=kernel_size, stride=stride,
+#                               pad_mode='pad', padding=padding, dilation=dilation, has_bias=bias)
+#         self.bn = nn.BatchNorm2d(num_features=out_planes, eps=1e-5, momentum=0.01, affine=True) if bn else None
+#         self.relu = nn.ReLU() if relu else None
 
-    def construct(self, x):
-        x = self.conv(x)
-        if self.bn is not None:
-            x = self.bn(x)
-        if self.relu is not None:
-            x = self.relu(x)
-        return x
-
-
-class ChannelGate_CBAM(nn.Cell):
-    def __init__(self, gate_channels, reduction_ratio=16, pool_types=['avg', 'max']):
-        super(ChannelGate_CBAM, self).__init__()
-        self.gate_channels = gate_channels
-        self.mlp = nn.SequentialCell([
-            Flatten(),
-            nn.Dense(in_channels=gate_channels, out_channels=gate_channels // reduction_ratio),
-            nn.ReLU(),
-            nn.Dense(in_channels=gate_channels // reduction_ratio, out_channels=gate_channels)
-            ])
-        self.pool_types = pool_types
-
-    def construct(self, x):
-        channel_att_sum = None
-        for pool_type in self.pool_types:
-            if pool_type == 'avg':
-                size = F.shape(x)
-                avg_pool = P.AvgPool((size[2], size[3]), (size[2], size[3]))(x)
-                channel_att_raw = self.mlp(avg_pool)
-            elif pool_type == 'max':
-                max_pool = reduce_max(x, axis=(2, 3))
-                channel_att_raw = self.mlp(max_pool)
-            elif pool_type == 'lp':
-                net_ = nn.Norm(axis=(2, 3), keep_dims=True)
-                lp_pool = net_(x)
-                channel_att_raw = self.mlp(lp_pool)
-            elif pool_type == 'lse':
-                # LSE pool only
-                lse_pool = logsumexp_2d(x)
-                channel_att_raw = self.mlp(lse_pool)
-
-            if channel_att_sum is None:
-                channel_att_sum = channel_att_raw
-            else:
-                channel_att_sum = channel_att_sum + channel_att_raw
-
-        scale = P.Sigmoid()(channel_att_sum)
-        scale = P.ExpandDims()(scale, 2)
-        scale = P.ExpandDims()(scale, 3)
-        scale = P.BroadcastTo(F.shape(x))(scale)
-        return x * scale
+#     def construct(self, x):
+#         x = self.conv(x)
+#         if self.bn is not None:
+#             x = self.bn(x)
+#         if self.relu is not None:
+#             x = self.relu(x)
+#         return x
 
 
-def logsumexp_2d(tensor):
-    tensor_flatten = P.Reshape()(tensor, (P.Shape()(tensor)[0], P.Shape()(tensor)[1], -1,))
-    s = reduce_max(tensor_flatten, axis=2, keepdims=True)
-    outputs = s + P.Exp()(tensor_flatten - s)
-    outputs = P.ReduceSum(keep_dims=True)(outputs, 2)
-    outputs = P.Log()(outputs)
-    return outputs
+# class ChannelGate_CBAM(nn.Cell):
+#     def __init__(self, gate_channels, reduction_ratio=16, pool_types=['avg', 'max']):
+#         super(ChannelGate_CBAM, self).__init__()
+#         self.gate_channels = gate_channels
+#         self.mlp = nn.SequentialCell([
+#             Flatten(),
+#             nn.Dense(in_channels=gate_channels, out_channels=gate_channels // reduction_ratio),
+#             nn.ReLU(),
+#             nn.Dense(in_channels=gate_channels // reduction_ratio, out_channels=gate_channels)
+#             ])
+#         self.pool_types = pool_types
+
+#     def construct(self, x):
+#         channel_att_sum = None
+#         for pool_type in self.pool_types:
+#             if pool_type == 'avg':
+#                 size = F.shape(x)
+#                 avg_pool = P.AvgPool((size[2], size[3]), (size[2], size[3]))(x)
+#                 channel_att_raw = self.mlp(avg_pool)
+#             elif pool_type == 'max':
+#                 max_pool = reduce_max(x, axis=(2, 3))
+#                 channel_att_raw = self.mlp(max_pool)
+#             elif pool_type == 'lp':
+#                 net_ = nn.Norm(axis=(2, 3), keep_dims=True)
+#                 lp_pool = net_(x)
+#                 channel_att_raw = self.mlp(lp_pool)
+#             elif pool_type == 'lse':
+#                 # LSE pool only
+#                 lse_pool = logsumexp_2d(x)
+#                 channel_att_raw = self.mlp(lse_pool)
+
+#             if channel_att_sum is None:
+#                 channel_att_sum = channel_att_raw
+#             else:
+#                 channel_att_sum = channel_att_sum + channel_att_raw
+
+#         scale = P.Sigmoid()(channel_att_sum)
+#         scale = P.ExpandDims()(scale, 2)
+#         scale = P.ExpandDims()(scale, 3)
+#         scale = P.BroadcastTo(F.shape(x))(scale)
+#         return x * scale
 
 
-class ChannelPool(nn.Cell):
-    def construct(self, x):
-        first_ = P.ReduceMax(keep_dims=True)(x, 1)
-        second_ = P.ReduceMean(keep_dims=True)(x, 1)
-        return P.Concat(axis=1)((first_, second_))
+# def logsumexp_2d(tensor):
+#     tensor_flatten = P.Reshape()(tensor, (P.Shape()(tensor)[0], P.Shape()(tensor)[1], -1,))
+#     s = reduce_max(tensor_flatten, axis=2, keepdims=True)
+#     outputs = s + P.Exp()(tensor_flatten - s)
+#     outputs = P.ReduceSum(keep_dims=True)(outputs, 2)
+#     outputs = P.Log()(outputs)
+#     return outputs
 
 
-class SpatialGate_CBAM(nn.Cell):
-    def __init__(self):
-        super(SpatialGate_CBAM, self).__init__()
-        kernel_size = 7
-        self.compress = ChannelPool()
-        self.spatial = BasicConv(2, 1, kernel_size, stride=1, padding=(kernel_size-1) // 2, relu=False)
-
-    def construct(self, x):
-        x_compress = self.compress(x)
-        x_out = self.spatial(x_compress)
-        scale = P.Sigmoid()(x_out)
-        return x * scale
+# class ChannelPool(nn.Cell):
+#     def construct(self, x):
+#         first_ = P.ReduceMax(keep_dims=True)(x, 1)
+#         second_ = P.ReduceMean(keep_dims=True)(x, 1)
+#         return P.Concat(axis=1)((first_, second_))
 
 
-class CBAM(nn.Cell):
-    def __init__(self, gate_channels, reduction_ratio=16, pool_types=['avg', 'max'], no_spatial=False):
-        super(CBAM, self).__init__()
-        self.ChannelGate_CBAM = ChannelGate_CBAM(gate_channels, reduction_ratio, pool_types)
-        self.no_spatial = no_spatial
-        if not no_spatial:
-            self.SpatialGate_CBAM = SpatialGate_CBAM()
+# class SpatialGate_CBAM(nn.Cell):
+#     def __init__(self):
+#         super(SpatialGate_CBAM, self).__init__()
+#         kernel_size = 7
+#         self.compress = ChannelPool()
+#         self.spatial = BasicConv(2, 1, kernel_size, stride=1, padding=(kernel_size-1) // 2, relu=False)
 
-    def construct(self, x):
-        x_out = self.ChannelGate_CBAM(x)
-        if not self.no_spatial:
-            x_out = self.SpatialGate_CBAM(x_out)
-        return x_out
+#     def construct(self, x):
+#         x_compress = self.compress(x)
+#         x_out = self.spatial(x_compress)
+#         scale = P.Sigmoid()(x_out)
+#         return x * scale
+
+
+# class CBAM(nn.Cell):
+#     def __init__(self, gate_channels, reduction_ratio=16, pool_types=['avg', 'max'], no_spatial=False):
+#         super(CBAM, self).__init__()
+#         self.ChannelGate_CBAM = ChannelGate_CBAM(gate_channels, reduction_ratio, pool_types)
+#         self.no_spatial = no_spatial
+#         if not no_spatial:
+#             self.SpatialGate_CBAM = SpatialGate_CBAM()
+
+#     def construct(self, x):
+#         x_out = self.ChannelGate_CBAM(x)
+#         if not self.no_spatial:
+#             x_out = self.SpatialGate_CBAM(x_out)
+#         return x_out
