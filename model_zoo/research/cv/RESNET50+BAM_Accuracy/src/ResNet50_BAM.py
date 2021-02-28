@@ -247,7 +247,7 @@ class ResNet(nn.Cell):
         self.inplanes = planes * block.expansion
         useless_ = 0
         for i in range(1, blocks):
-            useless_ += 1
+            useless_ += i
             layers.append(block(self.inplanes, planes, use_cbam=att_type == 'CBAM'))
 
         return nn.SequentialCell(layers)  # ///
@@ -377,7 +377,7 @@ class SpatialGate(nn.Cell):
             self.gate_s_list.append(nn.BatchNorm2d(num_features=gate_channel // reduction_ratio, momentum=0.9))
             # self.gate_s_list.append(_bn(gate_channel // reduction_ratio))
             self.gate_s_list.append(nn.ReLU())
-            useless_2 += 1
+            useless_2 += i
         self.gate_s_list.append(nn.Conv2d(in_channels=gate_channel // reduction_ratio, out_channels=1, kernel_size=1,
                                           weight_init=conv_weight_init,
                                           pad_mode='pad', has_bias=True))
