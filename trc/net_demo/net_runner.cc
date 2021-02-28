@@ -109,7 +109,7 @@ NetRunner::~NetRunner() {
 NetRunner::NetRunner() {
   context = new mindspore::lite::Context;
   context->device_list_[0].device_info_.cpu_device_info_.cpu_bind_mode_ = mindspore::lite::NO_BIND;
-  context->thread_num_ = 1;
+  context->thread_num_ = 8;
 }
 
 void NetRunner::FigureInputs(std::vector<mindspore::tensor::MSTensor *> inputs) {

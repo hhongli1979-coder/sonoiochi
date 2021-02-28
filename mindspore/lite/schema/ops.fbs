@@ -1309,3 +1309,8 @@ table SqrtGrad {
 
 table RsqrtGrad {
 }
+
+table ResizeGrad {
+    method: ResizeMethod;
+    alignCorners :bool;
+}

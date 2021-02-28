@@ -213,6 +213,7 @@
 #include "src/ops/gelu_grad.h"
 #include "src/ops/sqrt_grad.h"
 #include "src/ops/rsqrt_grad.h"
+#include "src/ops/resize_grad.h"
 #endif
 #endif
 namespace mindspore {
@@ -758,6 +759,10 @@ std::shared_ptr<PrimitiveC> PrimitiveC::Create(const Primitive &prim, const std:
     return NewPrimitiveC<EluGrad>(prim, inputs, quantType);
   } else if (op_type == "GeluGrad") {
     return NewPrimitiveC<GeluGrad>(prim, inputs, quantType);
+  } else if (op_type == "ResizeNearestNeighborGrad") {
+    return NewPrimitiveC<ResizeGrad>(prim, inputs, quantType);
+  } else if (op_type == "ResizeBilinearGrad") {
+    return NewPrimitiveC<ResizeGrad>(prim, inputs, quantType);
 #else
   } else if (op_type == "Conv2DBackpropInput") {
     return NewPrimitiveC<DeConv2D>(prim, inputs, quantType);
@@ -1158,6 +1163,8 @@ PrimitiveC *PrimitiveC::Create(mindspore::schema::PrimitiveT *primitive) {
       return new (std::nothrow) EluGrad(primitive);
     case schema::PrimitiveType_GeluGrad:
       return new (std::nothrow) GeluGrad(primitive);
+    case schema::PrimitiveType_ResizeGrad:
+      return new (std::nothrow) ResizeGrad(primitive);
 #endif
     default:
       MS_LOG(ERROR) << "Unsupported primitive type in Create : " << schema::EnumNamePrimitiveType(op_type);

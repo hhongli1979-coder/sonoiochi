@@ -50,6 +50,8 @@
 #include "nnacl/fp32_grad/smooth_l1_loss.h"
 #include "src/ops/arithmetic_grad.h"
 #include "src/ops/populate/strided_slice_populate.h"
+#include "nnacl/fp32_grad/resize_grad.h"
+#include "src/ops/resize_grad.h"
 namespace mindspore {
 namespace kernel {
 
@@ -532,6 +534,22 @@ OpParameter *PopulateArithmeticGradParameter(const mindspore::lite::PrimitiveC *
   return reinterpret_cast<OpParameter *>(arithmetic_param);
 }
 
+OpParameter *PopulateResizeGradParameter(const mindspore::lite::PrimitiveC *primitive) {
+  ResizeGradParameter *resizeGrad_parameter =
+    reinterpret_cast<ResizeGradParameter *>(malloc(sizeof(ResizeGradParameter)));
+  if (resizeGrad_parameter == nullptr) {
+    MS_LOG(ERROR) << "malloc resize grad parameter failed.";
+    return nullptr;
+  }
+  memset(resizeGrad_parameter, 0, sizeof(ResizeGradParameter));
+  resizeGrad_parameter->op_parameter_.type_ = primitive->Type();
+  auto param = reinterpret_cast<mindspore::lite::ResizeGrad *>(const_cast<mindspore::lite::PrimitiveC *>(primitive));
+  resizeGrad_parameter->method = param->GetMethod();
+  resizeGrad_parameter->align_corners_ = param->GetAlignCorners();
+
+  return reinterpret_cast<OpParameter *>(resizeGrad_parameter);
+}
+
 void PopulateTrainParameters() {
   lite::Registry ApplyMomentumParameterRegistry(schema::PrimitiveType_ApplyMomentum, PopulateApplyMomentumParameter);
   lite::Registry BiasGradParameterRegistry(schema::PrimitiveType_BiasGrad, PopulateBiasGradParameter);
@@ -578,6 +596,7 @@ void PopulateTrainParameters() {
   lite::Registry GeluGradParameterRegistry(schema::PrimitiveType_GeluGrad, DefaultPopulateParameter);
   lite::Registry SqrtGradParameterRegistry(schema::PrimitiveType_SqrtGrad, DefaultPopulateParameter);
   lite::Registry RsqrtGradParameterRegistry(schema::PrimitiveType_RsqrtGrad, DefaultPopulateParameter);
+  lite::Registry ResizeGradParameterRegistry(schema::PrimitiveType_ResizeGrad, PopulateResizeGradParameter);
 }
 
 }  // namespace kernel
