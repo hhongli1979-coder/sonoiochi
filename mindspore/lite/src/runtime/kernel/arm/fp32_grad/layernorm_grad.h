@@ -39,7 +39,6 @@ class LayerNormGradCPUKernel : public LiteKernel {
   int block_size_ = 1;
   int param_num_ = 1;
   int param_size_ = 1;
-  float eps_ = 1e-12f;
 };
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_GRAD_LAYERNORM_GRAD_H_

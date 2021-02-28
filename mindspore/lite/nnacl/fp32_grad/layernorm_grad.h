@@ -14,15 +14,14 @@
  * limitations under the License.
  */
 #ifndef MINDSPORE_LITE_NNACL_FP32_GRAD_LAYERNORM_GRAD_H_
-#define MMINDSPORE_LITE_NNACL_FP32_GRAD_LAYERNORM_GRAD_H_
+#define MINDSPORE_LITE_NNACL_FP32_GRAD_LAYERNORM_GRAD_H_
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 void LayerNormGrad(const float *x, const float *dy, const float *var, const float *mean, const float *gamma,
-                   int param_num, int param_size, int block_num, int block_size, float eps, float *dx, float *dg,
-                   float *db);
+                   int param_num, int param_size, int block_num, int block_size, float *dx, float *dg, float *db);
 
 #ifdef __cplusplus
 }
