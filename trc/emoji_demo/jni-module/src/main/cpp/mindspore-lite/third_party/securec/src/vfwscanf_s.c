@@ -39,28 +39,25 @@
  *    not assigned. A return value of 0 indicates that no fields were assigned.
  *    return -1 if an error occurs.
  */
-int vfwscanf_s(FILE *stream, const wchar_t *format, va_list argList)
-{
-    int retVal; /* If initialization causes  e838 */
-    SecFileStream fStr;
+int vfwscanf_s(FILE *stream, const wchar_t *format, va_list argList) {
+  int retVal; /* If initialization causes  e838 */
+  SecFileStream fStr;
 
-    if ((stream == NULL) || (format == NULL)) {
-        SECUREC_ERROR_INVALID_PARAMTER("vfwscanf_s");
-        return SECUREC_SCANF_EINVAL;
-    }
-    if (stream == stdin) {
-        return vwscanf_s(format, argList);
-    }
+  if ((stream == NULL) || (format == NULL)) {
+    SECUREC_ERROR_INVALID_PARAMTER("vfwscanf_s");
+    return SECUREC_SCANF_EINVAL;
+  }
+  if (stream == stdin) {
+    return vwscanf_s(format, argList);
+  }
 
-    SECUREC_LOCK_FILE(stream);
-    SECUREC_INIT_SEC_FILE_STREAM(fStr, SECUREC_FILE_STREAM_FLAG, stream, SECUREC_UNINITIALIZED_FILE_POS, NULL, 0);
-    retVal = SecInputSW(&fStr, format, argList);
-    SECUREC_UNLOCK_FILE(stream);
-    if (retVal < 0) {
-        SECUREC_ERROR_INVALID_PARAMTER("vfwscanf_s");
-        return SECUREC_SCANF_EINVAL;
-    }
-    return retVal;
+  SECUREC_LOCK_FILE(stream);
+  SECUREC_INIT_SEC_FILE_STREAM(fStr, SECUREC_FILE_STREAM_FLAG, stream, SECUREC_UNINITIALIZED_FILE_POS, NULL, 0);
+  retVal = SecInputSW(&fStr, format, argList);
+  SECUREC_UNLOCK_FILE(stream);
+  if (retVal < 0) {
+    SECUREC_ERROR_INVALID_PARAMTER("vfwscanf_s");
+    return SECUREC_SCANF_EINVAL;
+  }
+  return retVal;
 }
-
-

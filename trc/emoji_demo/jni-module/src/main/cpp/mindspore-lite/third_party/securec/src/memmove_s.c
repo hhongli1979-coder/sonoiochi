@@ -20,37 +20,36 @@
 /*
  * Implementing memory data movement
  */
-static void SecUtilMemmove(void *dst, const void *src, size_t count)
-{
-    unsigned char *pDest = (unsigned char *)dst;
-    const unsigned char *pSrc = (const unsigned char *)src;
-    size_t maxCount = count;
+static void SecUtilMemmove(void *dst, const void *src, size_t count) {
+  unsigned char *pDest = (unsigned char *)dst;
+  const unsigned char *pSrc = (const unsigned char *)src;
+  size_t maxCount = count;
 
-    if (dst <= src || pDest >= (pSrc + maxCount)) {
-        /*
-         * Non-Overlapping Buffers
-         * copy from lower addresses to higher addresses
-         */
-        while (maxCount--) {
-            *pDest = *pSrc;
-            ++pDest;
-            ++pSrc;
-        }
-    } else {
-        /*
-         * Overlapping Buffers
-         * copy from higher addresses to lower addresses
-         */
-        pDest = pDest + maxCount - 1;
-        pSrc = pSrc + maxCount - 1;
-
-        while (maxCount--) {
-            *pDest = *pSrc;
-
-            --pDest;
-            --pSrc;
-        }
+  if (dst <= src || pDest >= (pSrc + maxCount)) {
+    /*
+     * Non-Overlapping Buffers
+     * copy from lower addresses to higher addresses
+     */
+    while (maxCount--) {
+      *pDest = *pSrc;
+      ++pDest;
+      ++pSrc;
     }
+  } else {
+    /*
+     * Overlapping Buffers
+     * copy from higher addresses to lower addresses
+     */
+    pDest = pDest + maxCount - 1;
+    pSrc = pSrc + maxCount - 1;
+
+    while (maxCount--) {
+      *pDest = *pSrc;
+
+      --pDest;
+      --pSrc;
+    }
+  }
 }
 #endif
 
@@ -80,41 +79,39 @@ static void SecUtilMemmove(void *dst, const void *src, size_t count)
  *    ensures that the original source bytes in the overlapping region are copied
  *    before being overwritten.
  */
-errno_t memmove_s(void *dest, size_t destMax, const void *src, size_t count)
-{
-    if (destMax == 0 || destMax > SECUREC_MEM_MAX_LEN) {
-        SECUREC_ERROR_INVALID_RANGE("memmove_s");
-        return ERANGE;
+errno_t memmove_s(void *dest, size_t destMax, const void *src, size_t count) {
+  if (destMax == 0 || destMax > SECUREC_MEM_MAX_LEN) {
+    SECUREC_ERROR_INVALID_RANGE("memmove_s");
+    return ERANGE;
+  }
+  if (dest == NULL || src == NULL) {
+    SECUREC_ERROR_INVALID_PARAMTER("memmove_s");
+    if (dest != NULL) {
+      (void)memset(dest, 0, destMax);
+      return EINVAL_AND_RESET;
     }
-    if (dest == NULL || src == NULL) {
-        SECUREC_ERROR_INVALID_PARAMTER("memmove_s");
-        if (dest != NULL) {
-            (void)memset(dest, 0, destMax);
-            return EINVAL_AND_RESET;
-        }
-        return EINVAL;
-    }
-    if (count > destMax) {
-        (void)memset(dest, 0, destMax);
-        SECUREC_ERROR_INVALID_RANGE("memmove_s");
-        return ERANGE_AND_RESET;
-    }
-    if (dest == src) {
-        return EOK;
-    }
-
-    if (count > 0) {
-#ifdef SECUREC_NOT_CALL_LIBC_CORE_API
-        SecUtilMemmove(dest, src, count);
-#else
-        /* use underlying memmove for performance consideration */
-        (void)memmove(dest, src, count);
-#endif
-    }
+    return EINVAL;
+  }
+  if (count > destMax) {
+    (void)memset(dest, 0, destMax);
+    SECUREC_ERROR_INVALID_RANGE("memmove_s");
+    return ERANGE_AND_RESET;
+  }
+  if (dest == src) {
     return EOK;
+  }
+
+  if (count > 0) {
+#ifdef SECUREC_NOT_CALL_LIBC_CORE_API
+    SecUtilMemmove(dest, src, count);
+#else
+    /* use underlying memmove for performance consideration */
+    (void)memmove(dest, src, count);
+#endif
+  }
+  return EOK;
 }
 
 #if SECUREC_IN_KERNEL
 EXPORT_SYMBOL(memmove_s);
 #endif
-

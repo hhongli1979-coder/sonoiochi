@@ -17,21 +17,21 @@
 #include "Statistics.h"
 
 class ToDAPI {
-public:
-    static bool Init();
+ public:
+  static bool Init();
 
-    bool CreateChain(const std::string& chainName);
-    bool AddTodAlgorithm(const std::string& chainName, std::unique_ptr<ToDAlgorithm>& todAlgorithm);
+  bool CreateChain(const std::string &chainName);
+  bool AddTodAlgorithm(const std::string &chainName, std::unique_ptr<ToDAlgorithm> &todAlgorithm);
 
-    std::vector<ToDResults *> Execute(const std::string& chainName, const std::string& folder,
-                                                              const std::string& filename);
+  std::vector<ToDResults *> Execute(const std::string &chainName, const std::string &folder,
+                                    const std::string &filename);
 
-    static bool Reset();
-    static ToDResults* GetResult(
-            std::map<std::string, std::list<std::unique_ptr<ImageItem>>> modelOutput, std::string key);
+  static bool Reset();
+  static ToDResults *GetResult(std::map<std::string, std::list<std::unique_ptr<ImageItem>>> modelOutput,
+                               std::string key);
 
-private:
-    std::map<std::string, std::list<std::unique_ptr<ToDAlgorithm>>> chains;
+ private:
+  std::map<std::string, std::list<std::unique_ptr<ToDAlgorithm>>> chains;
 };
 
 #endif  // TOD_CORE_TODAPI_H_

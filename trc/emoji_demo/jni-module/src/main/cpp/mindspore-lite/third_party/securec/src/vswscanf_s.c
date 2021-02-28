@@ -16,13 +16,12 @@
 
 #include "secinput.h"
 
-static size_t SecWcslen(const wchar_t *s)
-{
-    const wchar_t *end = s;
-    while (*end != L'\0') {
-        ++end;
-    }
-    return ((size_t)((end - s)));
+static size_t SecWcslen(const wchar_t *s) {
+  const wchar_t *end = s;
+  while (*end != L'\0') {
+    ++end;
+  }
+  return ((size_t)((end - s)));
 }
 
 /*
@@ -49,31 +48,28 @@ static size_t SecWcslen(const wchar_t *s)
  *    not assigned. A return value of 0 indicates that no fields were assigned.
  *    return -1 if an error occurs.
  */
-int vswscanf_s(const wchar_t *buffer, const wchar_t *format, va_list argList)
-{
-    size_t count; /* If initialization causes  e838 */
-    SecFileStream fStr;
-    int retVal;
+int vswscanf_s(const wchar_t *buffer, const wchar_t *format, va_list argList) {
+  size_t count; /* If initialization causes  e838 */
+  SecFileStream fStr;
+  int retVal;
 
-    /* validation section */
-    if (buffer == NULL || format == NULL) {
-        SECUREC_ERROR_INVALID_PARAMTER("vswscanf_s");
-        return SECUREC_SCANF_EINVAL;
-    }
-    count = SecWcslen(buffer);
-    if (count == 0 || count > SECUREC_WCHAR_STRING_MAX_LEN) {
-        SecClearDestBufW(buffer, format, argList);
-        SECUREC_ERROR_INVALID_PARAMTER("vswscanf_s");
-        return SECUREC_SCANF_EINVAL;
-    }
-    SECUREC_INIT_SEC_FILE_STREAM(fStr, SECUREC_MEM_STR_FLAG, NULL, 0,\
-                                 (const char *)buffer, (int)count * ((int)sizeof(wchar_t)));
-    retVal = SecInputSW(&fStr, format, argList);
-    if (retVal < 0) {
-        SECUREC_ERROR_INVALID_PARAMTER("vswscanf_s");
-        return SECUREC_SCANF_EINVAL;
-    }
-    return retVal;
+  /* validation section */
+  if (buffer == NULL || format == NULL) {
+    SECUREC_ERROR_INVALID_PARAMTER("vswscanf_s");
+    return SECUREC_SCANF_EINVAL;
+  }
+  count = SecWcslen(buffer);
+  if (count == 0 || count > SECUREC_WCHAR_STRING_MAX_LEN) {
+    SecClearDestBufW(buffer, format, argList);
+    SECUREC_ERROR_INVALID_PARAMTER("vswscanf_s");
+    return SECUREC_SCANF_EINVAL;
+  }
+  SECUREC_INIT_SEC_FILE_STREAM(fStr, SECUREC_MEM_STR_FLAG, NULL, 0, (const char *)buffer,
+                               (int)count * ((int)sizeof(wchar_t)));
+  retVal = SecInputSW(&fStr, format, argList);
+  if (retVal < 0) {
+    SECUREC_ERROR_INVALID_PARAMTER("vswscanf_s");
+    return SECUREC_SCANF_EINVAL;
+  }
+  return retVal;
 }
-
-

@@ -47,42 +47,40 @@
  *    not assigned. A return value of 0 indicates that no fields were assigned.
  *    return -1 if an error occurs.
  */
-int vsscanf_s(const char *buffer, const char *format, va_list argList)
-{
-    size_t count;               /* If initialization causes  e838 */
-    int retVal;
-    SecFileStream fStr;
+int vsscanf_s(const char *buffer, const char *format, va_list argList) {
+  size_t count; /* If initialization causes  e838 */
+  int retVal;
+  SecFileStream fStr;
 
-    /* validation section */
-    if (buffer == NULL || format == NULL) {
-        SECUREC_ERROR_INVALID_PARAMTER("vsscanf_s");
-        return SECUREC_SCANF_EINVAL;
-    }
-    count = strlen(buffer);
-    if (count == 0 || count > SECUREC_STRING_MAX_LEN) {
-        SecClearDestBuf(buffer, format, argList);
-        SECUREC_ERROR_INVALID_PARAMTER("vsscanf_s");
-        return SECUREC_SCANF_EINVAL;
-    }
+  /* validation section */
+  if (buffer == NULL || format == NULL) {
+    SECUREC_ERROR_INVALID_PARAMTER("vsscanf_s");
+    return SECUREC_SCANF_EINVAL;
+  }
+  count = strlen(buffer);
+  if (count == 0 || count > SECUREC_STRING_MAX_LEN) {
+    SecClearDestBuf(buffer, format, argList);
+    SECUREC_ERROR_INVALID_PARAMTER("vsscanf_s");
+    return SECUREC_SCANF_EINVAL;
+  }
 #ifdef SECUREC_VXWORKS_PLATFORM
-    /*
-     * in vxworks platform when buffer is white string, will set first %s argument tu zero.like following useage:
-     * "   \v\f\t\r\n", "%s", str, strSize
-     * do not check all character, just first and last character then consider it is white string
-     */
-    if (isspace((int)buffer[0]) && isspace((int)buffer[count - 1])) {
-        SecClearDestBuf(buffer, format, argList);
-    }
+  /*
+   * in vxworks platform when buffer is white string, will set first %s argument tu zero.like following useage:
+   * "   \v\f\t\r\n", "%s", str, strSize
+   * do not check all character, just first and last character then consider it is white string
+   */
+  if (isspace((int)buffer[0]) && isspace((int)buffer[count - 1])) {
+    SecClearDestBuf(buffer, format, argList);
+  }
 #endif
-    SECUREC_INIT_SEC_FILE_STREAM(fStr, SECUREC_MEM_STR_FLAG, NULL, 0, buffer, (int)count);
-    retVal = SecInputS(&fStr, format, argList);
-    if (retVal < 0) {
-        SECUREC_ERROR_INVALID_PARAMTER("vsscanf_s");
-        return SECUREC_SCANF_EINVAL;
-    }
-    return retVal;
+  SECUREC_INIT_SEC_FILE_STREAM(fStr, SECUREC_MEM_STR_FLAG, NULL, 0, buffer, (int)count);
+  retVal = SecInputS(&fStr, format, argList);
+  if (retVal < 0) {
+    SECUREC_ERROR_INVALID_PARAMTER("vsscanf_s");
+    return SECUREC_SCANF_EINVAL;
+  }
+  return retVal;
 }
 #if SECUREC_IN_KERNEL
 EXPORT_SYMBOL(vsscanf_s);
 #endif
-

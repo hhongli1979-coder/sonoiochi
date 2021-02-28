@@ -189,6 +189,7 @@
 #include "src/ops/softmax_cross_entropy.h"
 #include "src/ops/sparse_softmax_cross_entropy.h"
 #include "src/ops/bn_grad.h"
+#include "src/ops/layer_norm_grad.h"
 #include "src/ops/arithmetic_grad.h"
 #include "src/ops/depend.h"
 #include "src/ops/flatten_grad.h"
@@ -716,6 +717,8 @@ std::shared_ptr<PrimitiveC> PrimitiveC::Create(const Primitive &prim, const std:
     return NewPrimitiveC<FlattenGrad>(prim, inputs, quantType);
   } else if ((op_type == "FusedBatchNormGrad") || (op_type == "FusedBatchNormGradCpu")) {
     return NewPrimitiveC<BNGrad>(prim, inputs, quantType);
+  } else if (op_type == "LayerNormGrad") {
+    return NewPrimitiveC<LayerNormGrad>(prim, inputs, quantType);
   } else if (op_type == "PowerGrad") {
     return NewPrimitiveC<PowerGrad>(prim, inputs, quantType);
   } else if (op_type == "SGD") {
@@ -1092,6 +1095,8 @@ PrimitiveC *PrimitiveC::Create(mindspore::schema::PrimitiveT *primitive) {
       return new (std::nothrow) ApplyMomentum(primitive);
     case schema::PrimitiveType_BNGrad:
       return new (std::nothrow) BNGrad(primitive);
+    case schema::PrimitiveType_LayerNormGrad:
+      return new (std::nothrow) LayerNormGrad(primitive);
     case schema::PrimitiveType_AddGrad:
       return new (std::nothrow) ArithmeticGrad(primitive);
     case schema::PrimitiveType_SubGrad:

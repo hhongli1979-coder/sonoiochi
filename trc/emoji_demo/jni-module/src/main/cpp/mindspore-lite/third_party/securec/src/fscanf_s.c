@@ -40,17 +40,14 @@
  *    not assigned. A return value of 0 indicates that no fields were assigned.
  *    return -1 if an error occurs.
  */
-int fscanf_s(FILE *stream, const char *format, ...)
-{
-    int ret;                    /* If initialization causes  e838 */
-    va_list argList;
+int fscanf_s(FILE *stream, const char *format, ...) {
+  int ret; /* If initialization causes  e838 */
+  va_list argList;
 
-    va_start(argList, format);
-    ret = vfscanf_s(stream, format, argList);
-    va_end(argList);
-    (void)argList;              /* to clear e438 last value assigned not used , the compiler will optimize this code */
+  va_start(argList, format);
+  ret = vfscanf_s(stream, format, argList);
+  va_end(argList);
+  (void)argList; /* to clear e438 last value assigned not used , the compiler will optimize this code */
 
-    return ret;
+  return ret;
 }
-
-

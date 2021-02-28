@@ -16,14 +16,13 @@
 
 #include "securecutil.h"
 
-static void SecTrimCRLF(char *buffer, size_t len)
-{
-    int i;
-    /* No need to determine whether integer overflow exists */
-    for (i = (int)(len - 1); i >= 0 && (buffer[i] == '\r' || buffer[i] == '\n'); --i) {
-        buffer[i] = '\0';
-    }
-    return;
+static void SecTrimCRLF(char *buffer, size_t len) {
+  int i;
+  /* No need to determine whether integer overflow exists */
+  for (i = (int)(len - 1); i >= 0 && (buffer[i] == '\r' || buffer[i] == '\n'); --i) {
+    buffer[i] = '\0';
+  }
+  return;
 }
 
 /*
@@ -47,29 +46,27 @@ static void SecTrimCRLF(char *buffer, size_t len)
  *    buffer                         Successful operation
  *    NULL                           Improper parameter or read fail
  */
-char *gets_s(char *buffer, size_t numberOfElements)
-{
-    size_t len;
+char *gets_s(char *buffer, size_t numberOfElements) {
+  size_t len;
 #ifdef SECUREC_COMPATIBLE_WIN_FORMAT
-    size_t bufferSize = ((numberOfElements == (size_t)-1) ? SECUREC_STRING_MAX_LEN : numberOfElements);
+  size_t bufferSize = ((numberOfElements == (size_t)-1) ? SECUREC_STRING_MAX_LEN : numberOfElements);
 #else
-    size_t bufferSize = numberOfElements;
+  size_t bufferSize = numberOfElements;
 #endif
 
-    if (buffer == NULL || bufferSize == 0 || bufferSize > SECUREC_STRING_MAX_LEN) {
-        SECUREC_ERROR_INVALID_PARAMTER("gets_s");
-        return NULL;
-    }
+  if (buffer == NULL || bufferSize == 0 || bufferSize > SECUREC_STRING_MAX_LEN) {
+    SECUREC_ERROR_INVALID_PARAMTER("gets_s");
+    return NULL;
+  }
 
-    if (fgets(buffer, (int)bufferSize, stdin) == NULL) {
-        return NULL;
-    }
+  if (fgets(buffer, (int)bufferSize, stdin) == NULL) {
+    return NULL;
+  }
 
-    len = strlen(buffer);
-    if (len > 0 && len < bufferSize) {
-        SecTrimCRLF(buffer, len);
-    }
+  len = strlen(buffer);
+  if (len > 0 && len < bufferSize) {
+    SecTrimCRLF(buffer, len);
+  }
 
-    return buffer;
+  return buffer;
 }
-

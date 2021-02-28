@@ -74,5 +74,4 @@ typedef int (*MDToDApi_RestartIter_t)(MDToDApi *pMDToDApi);
 
 extern "C" int MDToDApi_RestartIter(MDToDApi *pMDToDApi);
 
-
 #endif

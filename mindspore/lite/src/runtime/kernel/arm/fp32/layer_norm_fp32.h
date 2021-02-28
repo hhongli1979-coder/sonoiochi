@@ -44,6 +44,8 @@ class LayerNormCPUKernel : public LiteKernel {
   float *dst_data_ = nullptr;
   float *gamma_data_ = nullptr;
   float *beta_data_ = nullptr;
+  float *mean_data_ = nullptr;
+  float *var_data_ = nullptr;
 };
 }  // namespace mindspore::kernel
 

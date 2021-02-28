@@ -17,33 +17,32 @@
 #include "FileHelper.h"
 
 struct MSLiteData {
-    mindspore::session::LiteSession* session;
-    mindspore::lite::Model* model;
+  mindspore::session::LiteSession *session;
+  mindspore::lite::Model *model;
 };
 
 class MSLiteAdapter {
-public:
-    static MSLiteAdapter& GetInstance()
-    {
-        static MSLiteAdapter instance;
-        return instance;
-    }
+ public:
+  static MSLiteAdapter &GetInstance() {
+    static MSLiteAdapter instance;
+    return instance;
+  }
 
-    mindspore::session::LiteSession* CreateMsSession(const std::string& net, bool isTrain);
-    void RunMSLiteModel(mindspore::session::LiteSession* session, const float* image) const;
-    std::vector<float *> GetMSLiteModelOutput(mindspore::session::LiteSession* session,
-                                                     std::string modelOutputTensorNames) const;
+  mindspore::session::LiteSession *CreateMsSession(const std::string &net, bool isTrain);
+  void RunMSLiteModel(mindspore::session::LiteSession *session, const float *image) const;
+  std::vector<float *> GetMSLiteModelOutput(mindspore::session::LiteSession *session,
+                                            std::string modelOutputTensorNames) const;
 
-    bool Reset();
+  bool Reset();
 
-private:
-    std::map<std::string, MSLiteData> msLiteSessionsAndModels;
-    MSLiteAdapter() = default;
-    ~MSLiteAdapter() = default;
-    MSLiteAdapter(const MSLiteAdapter&) = delete;
+ private:
+  std::map<std::string, MSLiteData> msLiteSessionsAndModels;
+  MSLiteAdapter() = default;
+  ~MSLiteAdapter() = default;
+  MSLiteAdapter(const MSLiteAdapter &) = delete;
 
-    MSLiteAdapter& operator=(const MSLiteAdapter&) = delete;
-    MSLiteAdapter operator&(const MSLiteAdapter&) const = delete;
+  MSLiteAdapter &operator=(const MSLiteAdapter &) = delete;
+  MSLiteAdapter operator&(const MSLiteAdapter &) const = delete;
 };
 
 #endif  // TOD_CORE_MSLITEADAPTER_H
