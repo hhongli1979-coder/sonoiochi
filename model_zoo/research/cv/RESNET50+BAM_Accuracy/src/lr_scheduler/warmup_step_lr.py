@@ -17,7 +17,7 @@
 from collections import Counter
 import numpy as np
 
-from .linear_warmup import linear_warmup_lr
+from linear_warmup import linear_warmup_lr
 
 
 def warmup_step_lr(lr, lr_epochs, steps_per_epoch, warmup_epochs, max_epoch, gamma=0.1):
