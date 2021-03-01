@@ -55,10 +55,14 @@ inline void balance211(T n, U team, U tid, T *n_start, T *n_end) {
 }
 
 struct MklDnnThreadPool : public threadpool_iface {
-  MklDnnThreadPool() = default;
+  MklDnnThreadPool() { thread_pool_interface_ = &common::ThreadPool::GetInstance();};
 
-  virtual int get_num_threads() const override { return thread_pool_interface_->GetSyncRunThreadNum(); }
-  virtual bool get_in_parallel() const override { return (thread_pool_interface_->CurrentThreadId() != -1) ? true : false; }
+  virtual int get_num_threads() const override { 
+    return thread_pool_interface_->GetSyncRunThreadNum(); 
+  }
+  virtual bool get_in_parallel() const override { 
+    return (thread_pool_interface_->CurrentThreadId() != -1) ? true : false; 
+  }
   virtual uint64_t get_flags() const override { return ASYNCHRONOUS; }
   virtual void parallel_for(int n, const std::function<void(int, int)> &fn) override {
     // Should never happen (handled by DNNL)
@@ -106,7 +110,6 @@ struct MklDnnThreadPool : public threadpool_iface {
 
  private:
   common::ThreadPool *thread_pool_interface_ = nullptr;
-//  Eigen::ThreadPoolInterface *eigen_interface_ = nullptr;
 };
 
 class MklDnnThreadPoolWrapper {

@@ -69,13 +69,12 @@ class ThreadPool {
   void ClearThreadPool();
 
   int CurrentThreadId() {
-//    const PerThread* pt = const_cast<ThreadPool*>(this)->GetPerThread();
-//    if (pt->pool == this) {
-//      return pt->thread_id;
-//    } else {
-//      return -1;
-//    }
-    return 1;
+    const PerThread* pt = const_cast<ThreadPool*>(this)->GetPerThread();
+    if (pt->pool == this) {
+      return pt->thread_id;
+    } else {
+      return -1;
+    }
   }
 
  private:
