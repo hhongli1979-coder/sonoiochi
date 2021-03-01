@@ -77,19 +77,6 @@ struct MklDnnThreadPool : public threadpool_iface {
     int nthr = get_num_threads();
     int njobs = std::min(n, nthr);
     bool balance = (nthr < n);
-//    for (int i = 0; i < njobs; i++) {
-//      eigen_interface_->ScheduleWithHint(
-//        [balance, i, n, njobs, fn]() {
-//          if (balance) {
-//            int start, end;
-//            balance211(n, njobs, i, &start, &end);
-//            for (int j = start; j < end; j++) fn(j, n);
-//          } else {
-//            fn(i, n);
-//          }
-//        },
-//        i, i + 1);
-//    }
     std::vector<common::Task> tasks;
     for (int i = 0; i < njobs; i++) {
       auto task = [balance, i, n, njobs, fn]() {
@@ -119,15 +106,6 @@ class MklDnnThreadPoolWrapper {
     return instance_;
   }
   MklDnnThreadPool *CreateThreadPoolPtr() {
-//    mutex_lock l(m_);
-//    if (threadpool_map_.empty() || threadpool_map_.find(ctx->device()) == threadpool_map_.end()) {
-//      auto tp_iface = new MklDnnThreadPool();
-//      threadpool_map_.emplace(std::make_pair(ctx->device(), tp_iface));
-//      return tp_iface;
-//    } else {
-//      auto entry = threadpool_map_.find(ctx->device());
-//      return entry->second;
-//    }
     if (thread_pool_ptr == nullptr) {
       thread_pool_ptr = new MklDnnThreadPool();
     }
@@ -135,17 +113,16 @@ class MklDnnThreadPoolWrapper {
   }
 
  private:
-//  mutex m_;
-//  std::unordered_map<DeviceBase *, MklDnnThreadPool *> threadpool_map_;
   MklDnnThreadPool *thread_pool_ptr = nullptr;
   MklDnnThreadPoolWrapper() {}
   MklDnnThreadPoolWrapper(const MklDnnThreadPoolWrapper &) = delete;
   MklDnnThreadPoolWrapper &operator=(const MklDnnThreadPoolWrapper &) = delete;
-//  ~MklDnnThreadPoolWrapper() {
-//    for (auto &tp : threadpool_map_) {
-//      delete tp.second;
-//    }
-//  }
+ ~MklDnnThreadPoolWrapper() {
+   if (thread_pool_ptr != nullptr) {
+     delete thread_pool_ptr;
+     thread_pool_ptr = nullptr;
+   }
+ }
 };
 
 }  // namespace kernel
