@@ -13,8 +13,10 @@ else()
         set(REQ_URL "https://gitee.com/mirrors/MKL-DNN/repository/archive/v2.1.tar.gz")
         set(MD5 "f4c10ad4197ce2358ad1a917e84c288c")
     else()
-        set(REQ_URL "https://github.com/oneapi-src/oneDNN/archive/v2.1.tar.gz")
-        set(MD5 "7cf251209f774ae6d61489ad7c2c3bea")
+        # set(REQ_URL "https://github.com/oneapi-src/oneDNN/archive/v2.1.tar.gz")
+        # set(MD5 "7cf251209f774ae6d61489ad7c2c3bea")
+        set(REQ_URL "https://gitee.com/mirrors/MKL-DNN/repository/archive/v2.1.tar.gz")
+        set(MD5 "f4c10ad4197ce2358ad1a917e84c288c")
     endif()
     mindspore_add_pkg(onednn
         VER 2.1
