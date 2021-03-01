@@ -31,6 +31,9 @@ GeTensor ConvertAnyUtil(const ValuePtr &value, const AnyTraits<mindspore::tensor
   MS_EXCEPTION_IF_NULL(value);
   auto me_tensor = value->cast<MeTensorPtr>();
   auto ge_tensor = TransformUtil::ConvertTensor(me_tensor, kOpFormat_ND);
+  if (ge_tensor == nullptr) {
+    MS_LOG(ERROR) << "Convert me_tensor to Ge Tensor failed!";
+  }
   return ge_tensor == nullptr ? GeTensor() : *ge_tensor;
 }
 
