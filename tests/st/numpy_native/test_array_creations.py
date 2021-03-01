@@ -791,23 +791,23 @@ def test_geomspace():
     start = onp.arange(1, 7).reshape(2, 3)
     end = [1000, 2000, 3000]
     match_array(mnp.geomspace(1, 256, num=9).asnumpy(),
-                onp.geomspace(1, 256, num=9), error=3)
+                onp.geomspace(1, 256, num=9), error=1)
     match_array(mnp.geomspace(1, 256, num=8, endpoint=False).asnumpy(),
-                onp.geomspace(1, 256, num=8, endpoint=False), error=3)
+                onp.geomspace(1, 256, num=8, endpoint=False), error=1)
     match_array(mnp.geomspace(mnp.array(start), end, num=4).asnumpy(),
-                onp.geomspace(start, end, num=4), error=3)
+                onp.geomspace(start, end, num=4), error=1)
     match_array(mnp.geomspace(mnp.array(start), end, num=4, endpoint=False).asnumpy(),
-                onp.geomspace(start, end, num=4, endpoint=False), error=3)
+                onp.geomspace(start, end, num=4, endpoint=False), error=1)
     match_array(mnp.geomspace(mnp.array(start), end, num=4, axis=-1).asnumpy(),
-                onp.geomspace(start, end, num=4, axis=-1), error=3)
+                onp.geomspace(start, end, num=4, axis=-1), error=1)
     match_array(mnp.geomspace(mnp.array(start), end, num=4, endpoint=False, axis=-1).asnumpy(),
-                onp.geomspace(start, end, num=4, endpoint=False, axis=-1), error=3)
+                onp.geomspace(start, end, num=4, endpoint=False, axis=-1), error=1)
 
     start = onp.arange(1, 1 + 2*3*4*5).reshape(2, 3, 4, 5)
     end = [1000, 2000, 3000, 4000, 5000]
     for i in range(-5, 5):
         match_array(mnp.geomspace(mnp.array(start), end, num=4, axis=i).asnumpy(),
-                    onp.geomspace(start, end, num=4, axis=i), error=3)
+                    onp.geomspace(start, end, num=4, axis=i), error=1)
 
 
 @pytest.mark.level1
