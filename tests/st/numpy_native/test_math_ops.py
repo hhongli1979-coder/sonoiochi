@@ -1664,38 +1664,26 @@ def mnp_mean(*arrs):
     arr1 = arrs[0]
     arr2 = arrs[1]
     arr3 = arrs[2]
-    arr4 = arrs[3]
     a = mnp.mean(arr1)
     b = mnp.mean(arr2, keepdims=True)
     c = mnp.mean(arr3, keepdims=False)
-    d = mnp.mean(arr4, axis=0)
-    e = mnp.mean(arr2, axis=0, keepdims=True)
-    f = mnp.mean(arr2, axis=-1)
-    g = mnp.mean(arr3, axis=-1, keepdims=True)
-    h = mnp.mean(arr4, axis=(0, -1))
-    i = mnp.mean(arr4, axis=(-4, -3, -2, -1), keepdims=True)
-    j = mnp.mean(arr4, axis=(-4, 2))
-    k = mnp.mean(arr4, axis=(1, 2, 3), keepdims=True)
-    return a, b, c, d, e, f, g, h, i, j, k
+    d = mnp.mean(arr2, axis=0, keepdims=True)
+    e = mnp.mean(arr3, axis=(0, -1))
+    f = mnp.mean(arr3, axis=-1, keepdims=True)
+    return a, b, c, d, e, f
 
 
 def onp_mean(*arrs):
     arr1 = arrs[0]
     arr2 = arrs[1]
     arr3 = arrs[2]
-    arr4 = arrs[3]
     a = onp.mean(arr1)
     b = onp.mean(arr2, keepdims=True)
     c = onp.mean(arr3, keepdims=False)
-    d = onp.mean(arr4, axis=0)
-    e = onp.mean(arr2, axis=0, keepdims=True)
-    f = onp.mean(arr2, axis=-1)
-    g = onp.mean(arr3, axis=-1, keepdims=True)
-    h = onp.mean(arr4, axis=(0, -1))
-    i = onp.mean(arr4, axis=(-4, -3, -2, -1), keepdims=True)
-    j = onp.mean(arr4, axis=(-4, 2))
-    k = onp.mean(arr4, axis=(1, 2, 3), keepdims=True)
-    return a, b, c, d, e, f, g, h, i, j, k
+    d = onp.mean(arr2, axis=0, keepdims=True)
+    e = onp.mean(arr3, axis=(0, -1))
+    f = onp.mean(arr3, axis=-1, keepdims=True)
+    return a, b, c, d, e, f
 
 
 @pytest.mark.level1
@@ -1705,10 +1693,10 @@ def onp_mean(*arrs):
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_mean():
-    run_multi_test(mnp_mean, onp_mean, test_case.arrs)
-    run_multi_test(mnp_mean, onp_mean, test_case.expanded_arrs)
-    run_multi_test(mnp_mean, onp_mean, test_case.scalars)
-    run_multi_test(mnp_mean, onp_mean, test_case.empty_arrs)
+    run_multi_test(mnp_mean, onp_mean, test_case.arrs, error=3)
+    run_multi_test(mnp_mean, onp_mean, test_case.expanded_arrs, error=3)
+    run_multi_test(mnp_mean, onp_mean, test_case.scalars, error=3)
+    run_multi_test(mnp_mean, onp_mean, test_case.empty_arrs, error=3)
 
 
 @pytest.mark.level1

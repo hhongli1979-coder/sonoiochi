@@ -37,7 +37,7 @@ from .array_creations import (array, asarray, asfarray, ones, zeros, full, arang
                               linspace, logspace, eye, identity, empty, empty_like,
                               ones_like, zeros_like, full_like, diagonal, tril, triu,
                               tri, trace, meshgrid, mgrid, ogrid, diagflat,
-                              diag, diag_indices, ix_, indices, geomspace, vander, nancumsum)
+                              diag, diag_indices, ix_, indices, geomspace, vander)
 from .dtypes import (int_, int8, int16, int32, int64, uint, uint8, uint16,
                      uint32, uint64, float_, float16, float32, float64, bool_, inf, nan,
                      numeric_types, PINF, NINF)
@@ -48,7 +48,7 @@ from .math_ops import (mean, inner, add, subtract, multiply, divide, true_divide
                        positive, negative, clip, floor_divide, remainder, fix, fmod, trunc,
                        exp, expm1, exp2, kron, promote_types, divmod_, diff, cbrt, arcsin, arccos,
                        cross, ceil, trapz, gcd, lcm, convolve, log1p, logaddexp, log2,
-                       logaddexp2, log10, ediff1d, nansum, nanmean, nanvar, nanstd, cumsum)
+                       logaddexp2, log10, ediff1d, nansum, nanmean, nanvar, nanstd, cumsum, nancumsum)
 from .logic_ops import (not_equal, less_equal, less, greater_equal, greater, equal, isfinite,
                         isnan, isinf, isposinf, isneginf, isscalar, logical_and, logical_not,
                         logical_or, logical_xor, in1d, isin, isclose)
@@ -72,7 +72,7 @@ array_creations_module = ['array', 'asarray', 'asfarray', 'ones', 'zeros', 'full
                           'linspace', 'logspace', 'eye', 'identity', 'empty', 'empty_like',
                           'ones_like', 'zeros_like', 'full_like', 'diagonal', 'tril', 'triu',
                           'tri', 'trace', 'meshgrid', 'mgrid', 'ogrid', 'diagflat', 'diag',
-                          'diag_indices', 'ix_', 'indices', 'geomspace', 'vander', 'nancumsum']
+                          'diag_indices', 'ix_', 'indices', 'geomspace', 'vander']
 
 math_module = ['mean', 'inner', 'add', 'subtract', 'multiply', 'divide', 'true_divide', 'power',
                'dot', 'outer', 'tensordot', 'absolute', 'std', 'var', 'average', 'not_equal',
@@ -82,7 +82,8 @@ math_module = ['mean', 'inner', 'add', 'subtract', 'multiply', 'divide', 'true_d
                'remainder', 'mod', 'fix', 'fmod', 'trunc', 'exp', 'expm1', 'fabs', 'exp2', 'kron',
                'promote_types', 'divmod', 'diff', 'cbrt', 'arcsin', 'arccos', 'cross', 'ceil', 'trapz',
                'abs', 'max', 'min', 'gcd', 'lcm', 'log1p', 'logaddexp', 'log2', 'logaddexp2', 'log10',
-               'convolve', 'ediff1d', 'nansum', 'nanmean', 'nanvar', 'nanstd', 'cumsum']
+               'convolve', 'ediff1d', 'nansum', 'nanmean', 'nanvar', 'nanstd', 'cumsum',
+               'nancumsum']
 
 logic_module = ['not_equal', 'less_equal', 'less', 'greater_equal', 'greater', 'equal', 'isfinite',
                 'isnan', 'isinf', 'isposinf', 'isneginf', 'isscalar', 'logical_and', 'logical_not',

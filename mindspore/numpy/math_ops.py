@@ -2379,7 +2379,7 @@ def ediff1d(ary, to_end=None, to_begin=None):
 
     Returns:
         The differences.
-    
+
     Raises:
         TypeError: If inputs have types not specified above.
 
@@ -2623,7 +2623,7 @@ def convolve(a, v, mode='full'):
             If `mode` is `\'valid\'`, it returns output of length :math:`max(M, N) - min(M, N) + 1`.
             The convolution product is only given for points where the signals overlap
             completely. Values outside the signal boundary have no effect.
-    
+
     Returns:
         Tensor, discrete, linear convolution of a and v.
     """
@@ -3355,6 +3355,51 @@ def cumsum(a, axis=None, dtype=None):
     if dtype is not None and not _check_same_type(original_dtype, dtype):
         return _cumsum_default(a, axis).astype(dtype, copy=False)
     return _cumsum_default(a, axis).astype(original_dtype, copy=False)
+
+
+def nancumsum(a, axis=None, dtype=None):
+    """
+    Return the cumulative sum of array elements over a given axis treating Not a Numbers (NaNs)
+    as zero. The cumulative sum does not change when NaNs are encountered and leading NaNs are
+    replaced by zeros.
+
+    Zeros are returned for slices that are all-NaN or empty.
+
+    Args:
+        a (Tensor): Input tensor.
+        axis (int, optional): Axis along which the cumulative sum is computed. The
+            default (None) is to compute the cumsum over the flattened array.
+        dtype (:class:`mindspore.dtype`, optional): If not specified, stay the same as `a`,
+            unless `a` has an integer dtype with a precision less than that of the
+            default platform integer. In that case, the default platform integer
+            is used.
+
+    Returns:
+        Tensor.
+
+    Raises:
+        TypeError: If input arguments have types not specified above.
+        ValueError: If axis is out of range.
+
+    Supported Platforms:
+        ``GPU`` ``CPU``
+
+    Examples:
+        >>> a = np.array([[1, 2], [3, np.nan]])
+        >>> output = np.nancumsum(a)
+        >>> print(output)
+        [1. 3. 6. 6.]
+        >>> output = np.nancumsum(a, axis=0)
+        >>> print(output)
+        [[1. 2.]
+        [4. 2.]]
+        >>> output = np.nancumsum(a, axis=1)
+        >>> print(output)
+        [[1. 3.]
+        [3. 3.]]
+    """
+    a = F.select(_isnan(a), zeros(F.shape(a), F.dtype(a)), a)
+    return cumsum(a, axis=axis, dtype=dtype)
 
 
 def cbrt(x, out=None, where=True, dtype=None):
