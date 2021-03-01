@@ -46,9 +46,11 @@ from .math_ops import (mean, inner, add, subtract, multiply, divide, true_divide
                        matmul, square, sqrt, reciprocal, log, maximum, heaviside, amax, amin,
                        hypot, float_power, floor, ptp, deg2rad, rad2deg, count_nonzero,
                        positive, negative, clip, floor_divide, remainder, fix, fmod, trunc,
-                       exp, expm1, exp2, kron, promote_types, divmod_, diff, cbrt, arcsin, arccos,
+                       exp, expm1, exp2, kron, promote_types, divmod_, diff, cbrt,
                        cross, ceil, trapz, gcd, lcm, convolve, log1p, logaddexp, log2,
-                       logaddexp2, log10, ediff1d, nansum, nanmean, nanvar, nanstd, cumsum, nancumsum)
+                       logaddexp2, log10, ediff1d, nansum, nanmean, nanvar, nanstd, cumsum, nancumsum,
+                       sin, cos, tan, arcsin, arccos, arctan, sinh, cosh, tanh, arcsinh, arccosh,
+                       arctanh, arctan2)
 from .logic_ops import (not_equal, less_equal, less, greater_equal, greater, equal, isfinite,
                         isnan, isinf, isposinf, isneginf, isscalar, logical_and, logical_not,
                         logical_or, logical_xor, in1d, isin, isclose)

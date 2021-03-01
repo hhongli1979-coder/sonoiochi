@@ -73,13 +73,9 @@ floordiv = tensor_floordiv
 tensor_pow = P.Pow()
 pows = tensor_pow
 tensor_mod = P.FloorMod()
-<<<<<<< HEAD
 floormod = tensor_mod
 tensor_exp = P.Exp()
 exp = tensor_exp
-=======
-tensor_exp = P.Exp()
->>>>>>> Add new np interfaces and add graph support
 tensor_expm1 = P.Expm1()
 tensor_slice = P.Slice()
 strided_slice = P.StridedSlice()
@@ -102,8 +98,19 @@ floor = P.Floor()
 logical_not = P.LogicalNot()
 logical_or = P.LogicalOr()
 logical_and = P.LogicalAnd()
+sin = P.Sin()
+cos = P.Cos()
+tan = P.Tan()
 asin = P.Asin()
 acos = P.ACos()
+atan = P.Atan()
+sinh = P.Sinh()
+cosh = P.Cosh()
+tanh = P.Tanh()
+asinh = P.Asinh()
+acosh = P.Acosh()
+atanh = P.Atanh()
+atan2 = P.Atan2()
 
 scalar_to_array = P.ScalarToArray()
 scalar_to_tensor = P.ScalarToTensor()

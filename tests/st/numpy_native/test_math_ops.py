@@ -1469,6 +1469,69 @@ def test_diff():
     match_res(mnp_diff, onp_diff, arr)
 
 
+def mnp_sin(x):
+    return mnp.sin(x)
+
+
+def onp_sin(x):
+    return onp.sin(x)
+
+
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_sin():
+    arr = onp.random.rand(2, 3, 4).astype('float32')
+    expect = onp_sin(arr)
+    actual = mnp_sin(mnp.asarray(arr))
+    match_array(actual.asnumpy(), expect, error=5)
+
+
+def mnp_cos(x):
+    return mnp.cos(x)
+
+
+def onp_cos(x):
+    return onp.cos(x)
+
+
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_cos():
+    arr = onp.random.rand(2, 3, 4).astype('float32')
+    expect = onp_cos(arr)
+    actual = mnp_cos(mnp.asarray(arr))
+    match_array(actual.asnumpy(), expect, error=5)
+
+
+def mnp_tan(x):
+    return mnp.tan(x)
+
+
+def onp_tan(x):
+    return onp.tan(x)
+
+
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_tan():
+    arr = onp.array([-0.75, -0.5, 0, 0.5, 0.75]).astype('float32')
+    expect = onp_tan(arr)
+    actual = mnp_tan(mnp.asarray(arr))
+    match_array(actual.asnumpy(), expect, error=5)
+
+
 def mnp_arcsin(x):
     return mnp.arcsin(x)
 
@@ -1509,6 +1572,171 @@ def test_arccos():
     onp_acos = onp_arccos(arr)
     mnp_acos = mnp_arccos(mnp.asarray(arr))
     match_array(mnp_acos.asnumpy(), onp_acos, error=5)
+
+
+def mnp_arctan(x):
+    return mnp.arctan(x)
+
+
+def onp_arctan(x):
+    return onp.arctan(x)
+
+
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_arctan():
+    arr = onp.random.uniform(-1, 1, 12).astype('float32')
+    onp_atan = onp_arctan(arr)
+    mnp_atan = mnp_arctan(mnp.asarray(arr))
+    match_array(mnp_atan.asnumpy(), onp_atan, error=5)
+
+
+def mnp_sinh(x):
+    return mnp.sinh(x)
+
+
+def onp_sinh(x):
+    return onp.sinh(x)
+
+
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_sinh():
+    arr = onp.random.rand(2, 3, 4).astype('float32')
+    expect = onp_sinh(arr)
+    actual = mnp_sinh(mnp.asarray(arr))
+    match_array(actual.asnumpy(), expect, error=5)
+
+
+def mnp_cosh(x):
+    return mnp.cosh(x)
+
+
+def onp_cosh(x):
+    return onp.cosh(x)
+
+
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_cosh():
+    arr = onp.random.rand(2, 3, 4).astype('float32')
+    expect = onp_cosh(arr)
+    actual = mnp_cosh(mnp.asarray(arr))
+    match_array(actual.asnumpy(), expect, error=5)
+
+
+def mnp_tanh(x):
+    return mnp.tanh(x)
+
+
+def onp_tanh(x):
+    return onp.tanh(x)
+
+
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_tanh():
+    arr = onp.random.rand(2, 3, 4).astype('float32')
+    expect = onp_tanh(arr)
+    actual = mnp_tanh(mnp.asarray(arr))
+    match_array(actual.asnumpy(), expect, error=5)
+
+
+def mnp_arcsinh(x):
+    return mnp.arcsinh(x)
+
+
+def onp_arcsinh(x):
+    return onp.arcsinh(x)
+
+
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_arcsinh():
+    arr = onp.random.rand(2, 3, 4).astype('float32')
+    expect = onp_arcsinh(arr)
+    actual = mnp_arcsinh(mnp.asarray(arr))
+    match_array(actual.asnumpy(), expect, error=5)
+
+
+def mnp_arccosh(x):
+    return mnp.arccosh(x)
+
+
+def onp_arccosh(x):
+    return onp.arccosh(x)
+
+
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_arccosh():
+    arr = onp.random.randint(1, 100, size=(2, 3)).astype('float32')
+    expect = onp_arccosh(arr)
+    actual = mnp_arccosh(mnp.asarray(arr))
+    match_array(actual.asnumpy(), expect, error=5)
+
+
+def mnp_arctanh(x):
+    return mnp.arctanh(x)
+
+
+def onp_arctanh(x):
+    return onp.arctanh(x)
+
+
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_arctanh():
+    arr = onp.random.uniform(-0.9, 1, 10).astype('float32')
+    expect = onp_arctanh(arr)
+    actual = mnp_arctanh(mnp.asarray(arr))
+    match_array(actual.asnumpy(), expect, error=5)
+
+
+def mnp_arctan2(x, y):
+    return mnp.arctan2(x, y)
+
+
+def onp_arctan2(x, y):
+    return onp.arctan2(x, y)
+
+
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_arctan2():
+    run_binop_test(mnp_arctan2, onp_arctan2, test_case)
 
 
 def mnp_convolve(mode):

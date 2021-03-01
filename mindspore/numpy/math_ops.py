@@ -33,7 +33,8 @@ from .utils_const import _infer_out_shape, _check_axis_valid, _get_device, \
     _check_shape_aligned, _raise_type_error, _check_same_type, _check_is_float, \
     _raise_value_error, _check_matmul_shapes, _promote, _check_axis_type, _canonicalize_axis, \
     _max, _is_shape_empty, _type_convert, _check_is_int, _check_dtype, _list_comprehensions, \
-    _tuple_setitem, _add_unit_axes, _seq_prod, _check_axis_in_range, _make_tensor, _expanded_shape
+    _tuple_setitem, _add_unit_axes, _seq_prod, _check_axis_in_range, _make_tensor, _expanded_shape, \
+    _promote_for_trigonometric
 from .utils import _is_scalar, _expand, _broadcast_to, _broadcast_to_shape, _get_size, \
     _check_input_tensor, _to_tensor, _isnan
 
@@ -939,19 +940,11 @@ def tensordot(a, b, axes=2):
     non-negative integer_like scalar, `N`; if it is such, then the last `N` dimensions of
     `a` and the first `N` dimensions of `b` are summed over.
     Three common use cases are:
-<<<<<<< HEAD
-
-=======
->>>>>>> Add new np interfaces and add graph support
         ``axes = 0`` : tensor product
 
         ``axes = 1`` : tensor dot product
 
         ``axes = 2`` : (default) tensor double contraction
-<<<<<<< HEAD
-
-=======
->>>>>>> Add new np interfaces and add graph support
     When axes is integer_like, the sequence for evaluation will be: first the `-Nth`
     axis in `a` and 0th axis in `b`, and the -1th axis in `a` and `Nth` axis in `b` last.
     When there is more than one axis to sum over - and they are not the last (first)
@@ -1185,6 +1178,7 @@ def average(x, axis=None, weights=None, returned=False):
     x_avg = full((), nan, F.dtype(x))
     sum_of_weights = None
     if weights is None:
+        axis = None if axis == () else axis
         x_avg = mean(x, axis)
         if axis is None:
             sum_of_weights = full((), x.size, F.dtype(x))
@@ -3447,83 +3441,6 @@ def cbrt(x, out=None, where=True, dtype=None):
     return _apply_tensor_op(_cbrt, x, out=out, where=where, dtype=dtype)
 
 
-def arcsin(a, out=None, where=True, dtype=None):
-    """
-    Inverse sine, element-wise.
-
-    Note:
-        Numpy arguments `casting`, `order`, `subok`, `signature`, and `extobj` are
-        not supported.
-
-    Args:
-        a (Tensor): Input tensor. y-coordinate on the unit circle.
-        out (Union[Tensor, None]): Default: :class:`None`.
-        where (Union[Tensor, None]): For any non-default value of type other
-            than :class:`Tensor` or :class:`None`, the output retains its original value.
-            This condition is broadcasted over the input. At locations where the
-            condition is `True`, the out array will be set to the ufunc result.
-            Elsewhere, the out array will retain its original value. Note that
-            if an uninitialized out array is created via the default ``out=None``,
-            locations within it where the condition is `False` will remain
-            uninitialized.
-        dtype (:class:`mindspore.dtype`, optional): Default: :class:`None`. Overrides the dtype of the
-            output Tensor.
-
-    Returns:
-        Tensor.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> import mindspore.numpy as np
-        >>> a = np.asarray([1, -1], np.float32)
-        >>> output = np.arcsin(a)
-        >>> print(output)
-        [ 1.5707964 -1.5707964]
-    """
-    return _apply_tensor_op(F.asin, a, out=out, where=where, dtype=dtype)
-
-
-def arccos(a, out=None, where=True, dtype=None):
-    """
-    Trigonometric inverse cosine, element-wise.
-
-    Note:
-        Numpy arguments `casting`, `order`, `subok`, `signature`, and `extobj` are
-        not supported.
-
-    Args:
-        a (Tensor): Input tensor. x-coordinate on the unit circle.
-            For real arguments, the domain is :math:`[-1, 1]`.
-        out (Union[Tensor, None]): Default: :class:`None`.
-        where (Union[Tensor, None]): For any non-default value of type other
-            than :class:`Tensor` or :class:`None`, the output retains its original value.
-            This condition is broadcasted over the input. At locations where the
-            condition is `True`, the out array will be set to the ufunc result.
-            Elsewhere, the out array will retain its original value. Note that
-            if an uninitialized out array is created via the default ``out=None``,
-            locations within it where the condition is `False` will remain
-            uninitialized.
-        dtype (:class:`mindspore.dtype`, optional): Default: :class:`None`. Overrides the dtype of the
-            output Tensor.
-
-    Returns:
-        Tensor.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> import mindspore.numpy as np
-        >>> a = np.asarray([1, -1], np.float32)
-        >>> output = np.arccos(a)
-        >>> print(output)
-        [0.        3.1415927]
-    """
-    return _apply_tensor_op(F.acos, a, out=out, where=where, dtype=dtype)
-
-
 def log1p(x, out=None, where=True, dtype=None):
     """
     Returns the natural logarithm of one plus the input array, element-wise.
@@ -3771,6 +3688,588 @@ def log10(x, out=None, where=True, dtype=None):
     def _log10(x):
         return F.log(x) / F.log(tensor_10)
     return _apply_tensor_op(_log10, x, out=out, where=where, dtype=dtype)
+
+
+def _cast_type_for_trigonometric(x):
+    _check_input_tensor(x)
+    if x.dtype != mstype.float16 or x.dtype != mstype.float32 or x.dtype != mstype.float64:
+        dtype = _promote_for_trigonometric(x.dtype)
+        x = F.cast(x, dtype)
+    return x
+
+
+def sin(x, out=None, where=True, dtype=None):
+    """
+    Trigonometric sine, element-wise.
+
+    Note:
+        Numpy arguments `casting`, `order`, `subok`, `signature`, and `extobj` are
+        not supported.
+        When `where` is provided, `out` must have a tensor value. `out` is not supported
+        for storing the result, however it can be used in combination with `where` to set
+        the value at indices for which `where` is set to False.
+
+    Args:
+        x (Tensor): Input tensor.
+        out (Union[Tensor, None]): Default: :class:`None`.
+        where (Union[Tensor, None]): For any non-default value of type other
+            than :class:`Tensor` or :class:`None`, the output retains its original value.
+            This condition is broadcasted over the input. At locations where the
+            condition is `True`, the out array will be set to the ufunc result.
+            Elsewhere, the out array will retain its original value. Note that
+            if an uninitialized out array is created via the default ``out=None``,
+            locations within it where the condition is `False` will remain
+            uninitialized.
+        dtype (:class:`mindspore.dtype`, optional): Default: :class:`None`. Overrides the dtype of the
+            output Tensor.
+
+    Returns:
+        Tensor or scalar. This is a scalar if `x` is a scalar.
+
+    Raises:
+        TypeError: if the input is not a tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore.numpy as np
+        >>> x = np.array([-5, -1, 0, 2, 4, 100]).astype('float32')
+        >>> output = np.sin(x)
+        >>> print(output)
+        [ 0.9589243  -0.84147096  0.   0.9092974  -0.7568025  -0.50636566]
+    """
+    x = _cast_type_for_trigonometric(x)
+    return _apply_tensor_op(F.sin, x, out=out, where=where, dtype=dtype)
+
+
+def cos(x, out=None, where=True, dtype=None):
+    """
+    Cosine element-wise.
+
+    Note:
+        Numpy arguments `casting`, `order`, `subok`, `signature`, and `extobj` are
+        not supported.
+        When `where` is provided, `out` must have a tensor value. `out` is not supported
+        for storing the result, however it can be used in combination with `where` to set
+        the value at indices for which `where` is set to False.
+
+    Args:
+        x (Tensor): Input tensor.
+        out (Union[Tensor, None]): Default: :class:`None`.
+        where (Union[Tensor, None]): For any non-default value of type other
+            than :class:`Tensor` or :class:`None`, the output retains its original value.
+            This condition is broadcasted over the input. At locations where the
+            condition is `True`, the out array will be set to the ufunc result.
+            Elsewhere, the out array will retain its original value. Note that
+            if an uninitialized out array is created via the default ``out=None``,
+            locations within it where the condition is `False` will remain
+            uninitialized.
+        dtype (:class:`mindspore.dtype`, optional): Default: :class:`None`. Overrides the dtype of the
+            output Tensor.
+
+    Returns:
+        Tensor or scalar. This is a scalar if `x` is a scalar.
+
+    Raises:
+        TypeError: if the input is not a tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore.numpy as np
+        >>> x = np.arange(5).astype('float32')
+        >>> print(np.cos(x))
+        [ 1.          0.5403023  -0.41614684 -0.9899925  -0.6536436 ]
+    """
+    x = _cast_type_for_trigonometric(x)
+    return _apply_tensor_op(F.cos, x, out=out, where=where, dtype=dtype)
+
+
+def tan(x, out=None, where=True, dtype=None):
+    """
+    Computes tangent element-wise.
+
+    Equivalent to :math:`np.sin(x)/np.cos(x)` element-wise.
+
+    Note:
+        Numpy arguments `casting`, `order`, `subok`, `signature`, and `extobj` are
+        not supported.
+        When `where` is provided, `out` must have a tensor value. `out` is not supported
+        for storing the result, however it can be used in combination with `where` to set
+        the value at indices for which `where` is set to False.
+
+    Args:
+        x (Tensor): Input tensor.
+        out (Union[Tensor, None]): Default: :class:`None`.
+        where (Union[Tensor, None]): For any non-default value of type other
+            than :class:`Tensor` or :class:`None`, the output retains its original value.
+            This condition is broadcasted over the input. At locations where the
+            condition is `True`, the out array will be set to the ufunc result.
+            Elsewhere, the out array will retain its original value. Note that
+            if an uninitialized out array is created via the default ``out=None``,
+            locations within it where the condition is `False` will remain
+            uninitialized.
+        dtype (:class:`mindspore.dtype`, optional): Default: :class:`None`. Overrides the dtype of the
+            output Tensor.
+
+    Returns:
+        Tensor or scalar. This is a scalar if `x` is a scalar.
+
+    Raises:
+        TypeError: if the input is not a tensor or
+                   is the following data type: float64, int32, int64, uint32, uint64.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> import mindspore.numpy as np
+        >>> x = np.array([-5, -1, 0, 2, 4, 100]).astype('float32')
+        >>> print(np.tan(x))
+        [ 3.380515   -1.5574077   0.         -2.1850398   1.1578213  -0.58721393]
+    """
+    x = _cast_type_for_trigonometric(x)
+    return _apply_tensor_op(F.tan, x, out=out, where=where, dtype=dtype)
+
+
+def arcsin(x, out=None, where=True, dtype=None):
+    """
+    Inverse sine, element-wise.
+
+    Note:
+        Numpy arguments `casting`, `order`, `subok`, `signature`, and `extobj` are
+        not supported.
+
+    Args:
+        x (Tensor): Input tensor. y-coordinate on the unit circle.
+        out (Union[Tensor, None]): Default: :class:`None`.
+        where (Union[Tensor, None]): For any non-default value of type other
+            than :class:`Tensor` or :class:`None`, the output retains its original value.
+            This condition is broadcasted over the input. At locations where the
+            condition is `True`, the out array will be set to the ufunc result.
+            Elsewhere, the out array will retain its original value. Note that
+            if an uninitialized out array is created via the default ``out=None``,
+            locations within it where the condition is `False` will remain
+            uninitialized.
+        dtype (:class:`mindspore.dtype`, optional): Default: :class:`None`. Overrides the dtype of the
+            output Tensor.
+
+    Returns:
+        Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore.numpy as np
+        >>> x = np.asarray([1, -1], np.float32)
+        >>> output = np.arcsin(x)
+        >>> print(output)
+        [ 1.5707964 -1.5707964]
+    """
+    x = _cast_type_for_trigonometric(x)
+    return _apply_tensor_op(F.asin, x, out=out, where=where, dtype=dtype)
+
+
+def arccos(x, out=None, where=True, dtype=None):
+    """
+    Trigonometric inverse cosine, element-wise.
+
+    Note:
+        Numpy arguments `casting`, `order`, `subok`, `signature`, and `extobj` are
+        not supported.
+
+    Args:
+        x (Tensor): Input tensor. x-coordinate on the unit circle.
+            For real arguments, the domain is :math:`[-1, 1]`.
+        out (Union[Tensor, None]): Default: :class:`None`.
+        where (Union[Tensor, None]): For any non-default value of type other
+            than :class:`Tensor` or :class:`None`, the output retains its original value.
+            This condition is broadcasted over the input. At locations where the
+            condition is `True`, the out array will be set to the ufunc result.
+            Elsewhere, the out array will retain its original value. Note that
+            if an uninitialized out array is created via the default ``out=None``,
+            locations within it where the condition is `False` will remain
+            uninitialized.
+        dtype (:class:`mindspore.dtype`, optional): Default: :class:`None`. Overrides the dtype of the
+            output Tensor.
+
+    Returns:
+        Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore.numpy as np
+        >>> x = np.asarray([1, -1], np.float32)
+        >>> output = np.arccos(x)
+        >>> print(output)
+        [0.        3.1415927]
+    """
+    x = _cast_type_for_trigonometric(x)
+    return _apply_tensor_op(F.acos, x, out=out, where=where, dtype=dtype)
+
+
+def arctan(x, out=None, where=True, dtype=None):
+    """
+    Trigonometric inverse tangent, element-wise.
+
+    The inverse of tan, so that if :math:`y = tan(x)` then :math:`x = arctan(y)`.
+
+    Note:
+        Numpy arguments `casting`, `order`, `subok`, `signature`, and `extobj` are
+        not supported.
+        When `where` is provided, `out` must have a tensor value. `out` is not supported
+        for storing the result, however it can be used in combination with `where` to set
+        the value at indices for which `where` is set to False.
+
+    Args:
+        x (Tensor): Input tensor.
+        out (Union[Tensor, None]): Default: :class:`None`.
+        where (Union[Tensor, None]): For any non-default value of type other
+            than :class:`Tensor` or :class:`None`, the output retains its original value.
+            This condition is broadcasted over the input. At locations where the
+            condition is `True`, the out array will be set to the ufunc result.
+            Elsewhere, the out array will retain its original value. Note that
+            if an uninitialized out array is created via the default ``out=None``,
+            locations within it where the condition is `False` will remain
+            uninitialized.
+        dtype (:class:`mindspore.dtype`, optional): Default: :class:`None`. Overrides the dtype of the
+            output Tensor.
+
+    Returns:
+        Tensor or scalar. This is a scalar if `x` is a scalar.
+
+    Raises:
+        TypeError: if the input is not a tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore.numpy as np
+        >>> x = np.arange(5).astype('float32')
+        >>> print(np.tan(x))
+        [ 0.          1.5574077  -2.1850398  -0.14254655  1.1578213 ]
+    """
+    x = _cast_type_for_trigonometric(x)
+    return _apply_tensor_op(F.atan, x, out=out, where=where, dtype=dtype)
+
+
+def sinh(x, out=None, where=True, dtype=None):
+    """
+    Hyperbolic sine, element-wise.
+
+    Note:
+        Numpy arguments `casting`, `order`, `subok`, `signature`, and `extobj` are
+        not supported.
+        When `where` is provided, `out` must have a tensor value. `out` is not supported
+        for storing the result, however it can be used in combination with `where` to set
+        the value at indices for which `where` is set to False.
+
+    Args:
+        x (Tensor): Input tensor.
+        out (Union[Tensor, None]): Default: :class:`None`.
+        where (Union[Tensor, None]): For any non-default value of type other
+            than :class:`Tensor` or :class:`None`, the output retains its original value.
+            This condition is broadcasted over the input. At locations where the
+            condition is `True`, the out array will be set to the ufunc result.
+            Elsewhere, the out array will retain its original value. Note that
+            if an uninitialized out array is created via the default ``out=None``,
+            locations within it where the condition is `False` will remain
+            uninitialized.
+        dtype (:class:`mindspore.dtype`, optional): Default: :class:`None`. Overrides the dtype of the
+            output Tensor.
+
+    Returns:
+        Tensor or scalar. This is a scalar if `x` is a scalar.
+
+    Raises:
+        TypeError: if the input is not a tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> import mindspore.numpy as np
+        >>> x = np.arange(5).astype('float32')
+        >>> print(np.sinh(x))
+        [ 0.         1.1752012  3.6268604 10.017875  27.289917 ]
+    """
+    x = _cast_type_for_trigonometric(x)
+    return _apply_tensor_op(F.sinh, x, out=out, where=where, dtype=dtype)
+
+
+def cosh(x, out=None, where=True, dtype=None):
+    """
+    Hyperbolic cosine, element-wise.
+
+    Note:
+        Numpy arguments `casting`, `order`, `subok`, `signature`, and `extobj` are
+        not supported.
+        When `where` is provided, `out` must have a tensor value. `out` is not supported
+        for storing the result, however it can be used in combination with `where` to set
+        the value at indices for which `where` is set to False.
+
+    Args:
+        x (Tensor): Input tensor.
+        out (Union[Tensor, None]): Default: :class:`None`.
+        where (Union[Tensor, None]): For any non-default value of type other
+            than :class:`Tensor` or :class:`None`, the output retains its original value.
+            This condition is broadcasted over the input. At locations where the
+            condition is `True`, the out array will be set to the ufunc result.
+            Elsewhere, the out array will retain its original value. Note that
+            if an uninitialized out array is created via the default ``out=None``,
+            locations within it where the condition is `False` will remain
+            uninitialized.
+        dtype (:class:`mindspore.dtype`, optional): Default: :class:`None`. Overrides the dtype of the
+            output Tensor.
+
+    Returns:
+        Tensor or scalar. This is a scalar if `x` is a scalar.
+
+    Raises:
+        TypeError: if the input is not a tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> import mindspore.numpy as np
+        >>> x = np.arange(5).astype('float32')
+        >>> print(np.cosh(x))
+        [ 1.         1.5430807  3.7621956 10.067662  27.308233 ]
+    """
+    x = _cast_type_for_trigonometric(x)
+    return _apply_tensor_op(F.cosh, x, out=out, where=where, dtype=dtype)
+
+
+def tanh(x, out=None, where=True, dtype=None):
+    """
+    Computes hyperbolic tangent element-wise.
+
+    Note:
+        Numpy arguments `casting`, `order`, `subok`, `signature`, and `extobj` are
+        not supported.
+        When `where` is provided, `out` must have a tensor value. `out` is not supported
+        for storing the result, however it can be used in combination with `where` to set
+        the value at indices for which `where` is set to False.
+
+    Args:
+        x (Tensor): Input tensor.
+        out (Union[Tensor, None]): Default: :class:`None`.
+        where (Union[Tensor, None]): For any non-default value of type other
+            than :class:`Tensor` or :class:`None`, the output retains its original value.
+            This condition is broadcasted over the input. At locations where the
+            condition is `True`, the out array will be set to the ufunc result.
+            Elsewhere, the out array will retain its original value. Note that
+            if an uninitialized out array is created via the default ``out=None``,
+            locations within it where the condition is `False` will remain
+            uninitialized.
+        dtype (:class:`mindspore.dtype`, optional): Default: :class:`None`. Overrides the dtype of the
+            output Tensor.
+
+    Returns:
+        Tensor or scalar. This is a scalar if `x` is a scalar.
+
+    Raises:
+        TypeError: if the input is not a tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore.numpy as np
+        >>> x = np.arange(5).astype('float32')
+        >>> print(np.tanh(x))
+        [0.        0.7615942 0.9640276 0.9950548 0.9993293]
+    """
+    x = _cast_type_for_trigonometric(x)
+    return _apply_tensor_op(F.tanh, x, out=out, where=where, dtype=dtype)
+
+
+def arcsinh(x, out=None, where=True, dtype=None):
+    """
+    Inverse hyperbolic sine element-wise.
+
+    Note:
+        Numpy arguments `casting`, `order`, `subok`, `signature`, and `extobj` are
+        not supported.
+        When `where` is provided, `out` must have a tensor value. `out` is not supported
+        for storing the result, however it can be used in combination with `where` to set
+        the value at indices for which `where` is set to False.
+
+    Args:
+        x (Tensor): Input tensor.
+        out (Union[Tensor, None]): Default: :class:`None`.
+        where (Union[Tensor, None]): For any non-default value of type other
+            than :class:`Tensor` or :class:`None`, the output retains its original value.
+            This condition is broadcasted over the input. At locations where the
+            condition is `True`, the out array will be set to the ufunc result.
+            Elsewhere, the out array will retain its original value. Note that
+            if an uninitialized out array is created via the default ``out=None``,
+            locations within it where the condition is `False` will remain
+            uninitialized.
+        dtype (:class:`mindspore.dtype`, optional): Default: :class:`None`. Overrides the dtype of the
+            output Tensor.
+
+    Returns:
+        Tensor or scalar. This is a scalar if `x` is a scalar.
+
+    Raises:
+        TypeError: if the input is not a tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore.numpy as np
+        >>> x = np.arange(5).astype('float32')
+        >>> print(np.arcsinh(x))
+        [0.        0.8813736 1.4436355 1.8184465 2.0947125]
+    """
+    x = _cast_type_for_trigonometric(x)
+    return _apply_tensor_op(F.asinh, x, out=out, where=where, dtype=dtype)
+
+
+def arccosh(x, out=None, where=True, dtype=None):
+    """
+    Inverse hyperbolic cosine, element-wise.
+
+    Note:
+        Numpy arguments `casting`, `order`, `subok`, `signature`, and `extobj` are
+        not supported.
+        When `where` is provided, `out` must have a tensor value. `out` is not supported
+        for storing the result, however it can be used in combination with `where` to set
+        the value at indices for which `where` is set to False.
+
+    Args:
+        x (Tensor): Input tensor.
+        out (Union[Tensor, None]): Default: :class:`None`.
+        where (Union[Tensor, None]): For any non-default value of type other
+            than :class:`Tensor` or :class:`None`, the output retains its original value.
+            This condition is broadcasted over the input. At locations where the
+            condition is `True`, the out array will be set to the ufunc result.
+            Elsewhere, the out array will retain its original value. Note that
+            if an uninitialized out array is created via the default ``out=None``,
+            locations within it where the condition is `False` will remain
+            uninitialized.
+        dtype (:class:`mindspore.dtype`, optional): Default: :class:`None`. Overrides the dtype of the
+            output Tensor.
+
+    Returns:
+        Tensor or scalar. This is a scalar if `x` is a scalar.
+
+    Raises:
+        TypeError: if the input is not a tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore.numpy as np
+        >>> x = np.arange(1, 5).astype('float32')
+        >>> print(np.arccosh(x))
+        [0.        1.316958  1.7627472 2.063437 ]
+    """
+    x = _cast_type_for_trigonometric(x)
+    return _apply_tensor_op(F.acosh, x, out=out, where=where, dtype=dtype)
+
+
+def arctanh(x, out=None, where=True, dtype=None):
+    """
+    Inverse hyperbolic tangent element-wise.
+
+    Note:
+        Numpy arguments `casting`, `order`, `subok`, `signature`, and `extobj` are
+        not supported.
+        When `where` is provided, `out` must have a tensor value. `out` is not supported
+        for storing the result, however it can be used in combination with `where` to set
+        the value at indices for which `where` is set to False.
+
+    Args:
+        x (Tensor): Input tensor.
+        out (Union[Tensor, None]): Default: :class:`None`.
+        where (Union[Tensor, None]): For any non-default value of type other
+            than :class:`Tensor` or :class:`None`, the output retains its original value.
+            This condition is broadcasted over the input. At locations where the
+            condition is `True`, the out array will be set to the ufunc result.
+            Elsewhere, the out array will retain its original value. Note that
+            if an uninitialized out array is created via the default ``out=None``,
+            locations within it where the condition is `False` will remain
+            uninitialized.
+        dtype (:class:`mindspore.dtype`, optional): Default: :class:`None`. Overrides the dtype of the
+            output Tensor.
+
+    Returns:
+        Tensor or scalar. This is a scalar if `x` is a scalar.
+
+    Raises:
+        TypeError: if the input is not a tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> import mindspore.numpy as np
+        >>> x = np.array([-0.99, -0.75, -0.5, 0, 0.5]).astype('float32')
+        >>> print(np.arctanh(x))
+        [-2.646653   -0.97295505 -0.54930615  0.          0.54930615]
+    """
+    x = _cast_type_for_trigonometric(x)
+    return _apply_tensor_op(F.atanh, x, out=out, where=where, dtype=dtype)
+
+
+def arctan2(x1, x2, out=None, where=True, dtype=None):
+    """
+    Element-wise arc tangent of :math:`x1/x2` choosing the quadrant correctly.
+
+    Note:
+        Numpy arguments `casting`, `order`, `subok`, `signature`, and `extobj` are
+        not supported.
+        When `where` is provided, `out` must have a tensor value. `out` is not supported
+        for storing the result, however it can be used in combination with `where` to set
+        the value at indices for which `where` is set to False.
+
+    Args:
+        x1 (Tensor): input tensor.
+        x2 (Tensor): input tensor.
+        out (Tensor or None, optional): defaults to None.
+        where (Tensor or None, optional): For any non-default value of type other
+            than :class:`Tensor` or :class:`None`, the output retains its original value.
+            This condition is broadcasted over the input. At locations where the
+            condition is `True`, the out array will be set to the ufunc result.
+            Elsewhere, the out array will retain its original value. Note that
+            if an uninitialized out array is created via the default ``out=None``,
+            locations within it where the condition is `False` will remain
+            uninitialized.
+        dtype (:class:`mindspore.dtype`, optional): defaults to None. Overrides the dtype of the
+            output Tensor.
+
+    Returns:
+        Tensor or scalar, the sum of `x1` and `x2`, element-wise. This is a scalar
+        if both `x1` and `x2` are scalars.
+
+    Raises:
+        TypeError: if the input is not a tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> import mindspore.numpy as np
+        >>> x1 = np.array([-1, +1, +1, -1])
+        >>> x2 = np.array([-1, -1, +1, +1])
+        >>> output = np.arctan2(x1, x2)
+        >>> print(output)
+        [-2.3561945   2.3561945   0.78539819 -0.78539819]
+    """
+    x1 = _cast_type_for_trigonometric(x1)
+    x2 = _cast_type_for_trigonometric(x2)
+    return _apply_tensor_op(F.atan2, x1, x2, out=out, where=where, dtype=dtype)
 
 
 def _apply_tensor_op(fn, *args, out=None, where=True, dtype=None):
