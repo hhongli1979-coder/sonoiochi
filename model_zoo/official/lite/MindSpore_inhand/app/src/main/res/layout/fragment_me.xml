@@ -6,15 +6,15 @@
     android:orientation="vertical">
 
     <TextView
-        android:textStyle="bold"
-        android:background="@drawable/bg_title_blue"
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
         android:layout_gravity="center"
+        android:background="@drawable/bg_title_blue"
         android:gravity="center"
         android:text="@string/me_title"
         android:textColor="@color/white"
-        android:textSize="17sp" />
+        android:textSize="17sp"
+        android:textStyle="bold" />
 
     <View
         android:layout_width="match_parent"
@@ -167,6 +167,23 @@
             android:textColor="@color/main_tab_text_uncheck"
             android:textSize="13sp"
             tools:text="v2.10.0" />
+    </RelativeLayout>
+
+    <RelativeLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="41dp">
+
+        <TextView
+            android:id="@+id/me_user_protocol"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_alignParentBottom="true"
+            android:gravity="center_horizontal"
+            android:text="@string/me_user_agreement"
+            android:textColor="@color/main_tab_text_checked"
+            android:textSize="11sp" />
+
     </RelativeLayout>
 </LinearLayout>
 
