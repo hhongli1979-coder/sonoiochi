@@ -7,7 +7,7 @@ if(CMAKE_SYSTEM_NAME MATCHES "Windows")
         HEAD_ONLY ./include
         RELEASE on
         URL https://github.com/oneapi-src/oneDNN/releases/download/v2.1/dnnl_win_2.1.0_cpu_vcomp.zip
-        MD5 fe660e34e9f73ab13a65987819a0712e)
+        MD5 b3111c4851dad06f7a796b27083dffa8)
 else()
     if(ENABLE_GITEE)
         set(REQ_URL "https://gitee.com/mirrors/MKL-DNN/repository/archive/v2.1.tar.gz")
