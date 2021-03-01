@@ -21,6 +21,9 @@
 #include "utils/ms_utils.h"
 #include "runtime/device/ascend/profiling/profiling_utils.h"
 #include "runtime/device/ascend/profiling/profiling_manager.h"
+#ifdef ENABLE_DUMP_IR
+#include "debug/rdr/running_data_recorder.h"
+#endif
 
 namespace mindspore {
 namespace device {
@@ -36,6 +39,10 @@ bool TaskGenerator::GenTasks(const std::vector<CNodePtr> &anf_node_list, std::ve
     return false;
   }
   MS_LOG(INFO) << "GenTasks end...";
+#ifdef ENABLE_DUMP_IR
+  string task_info_tag = "task_info_graph";
+  mindspore::RDR::RecordTaskDebugInfo(SUBMODULE_ID, task_info_tag, task_debug_info_list_, graph_id);
+#endif
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   bool save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
@@ -58,7 +65,7 @@ void TaskGenerator::LaunchAddrCleanAkgKernel(const CNodePtr &anf_node_ptr, Addre
     MS_EXCEPTION_IF_NULL(graph);
     auto manager = graph->manager();
     MS_EXCEPTION_IF_NULL(manager);
-    auto node_users = manager->node_users();
+    auto &node_users = manager->node_users();
     if (node_users[anf_node_ptr].empty()) {
       MS_LOG(EXCEPTION) << "Node users of " << anf_node_ptr->ToString() << " is empty.";
     }
@@ -250,6 +257,56 @@ bool TaskGenerator::LaunchAllKernel(const std::vector<CNodePtr> &anf_node_list,
 }
 
 #ifdef ENABLE_DUMP_IR
+void TaskGenerator::DumpTaskInfo(const string &real_filename,
+                                 const std::vector<TaskDebugInfoPtr> &task_debug_info_list) {
+  OrderedMap<AnfNodePtr, int32_t> para_map;
+  ChangeFileMode(real_filename, S_IRWXU);
+  std::ofstream fout(real_filename);
+
+  if (!fout.is_open()) {
+    MS_LOG(ERROR) << "Open dump file '" << real_filename << "' failed!";
+    return;
+  }
+
+  size_t index = 0;
+  for (auto &task_debug_info : task_debug_info_list) {
+    fout << "op_name:" << task_debug_info->op_name_ << "\n"
+         << "task_index:" << index << "\t"
+         << "task_num:" << task_debug_info->task_num_ << "\t"
+         << "task0_stream_id:" << task_debug_info->stream_id_ << "\t"
+         << "task0_type:" << task_debug_info->type_ << "\t"
+         << "task0_dump_flag:" << task_debug_info->dump_flag_ << "\n";
+    index++;
+    if (task_debug_info->input_addrs_.size()) {
+      fout << "input address:";
+      for (auto &input : task_debug_info->input_addrs_) {
+        fout << input->addr << "(" << input->size << ")\t";
+      }
+      fout << "\n";
+    }
+
+    if (task_debug_info->output_addrs_.size()) {
+      fout << "output address:";
+      for (auto &output : task_debug_info->output_addrs_) {
+        fout << output->addr << "(" << output->size << ")\t";
+      }
+      fout << "\n";
+    }
+
+    if (task_debug_info->workspace_addrs_.size()) {
+      fout << "workspace address:";
+      for (auto &workspace : task_debug_info->workspace_addrs_) {
+        fout << workspace->addr << "(" << workspace->size << ")\t";
+      }
+      fout << "\n";
+    }
+    fout << "\n";
+  }
+
+  fout.close();
+  // set file mode to read only by user
+  ChangeFileMode(real_filename, S_IRUSR);
+}
 void TaskGenerator::DumpTaskInfo(const std::string &real_filename) {
   if (real_filename.size() > PATH_MAX) {
     MS_LOG(ERROR) << "File path " << real_filename << " is too long.";
@@ -322,8 +379,18 @@ void TaskGenerator::DumpTaskInfo(const std::string &real_filename) {
     return;
   }
   already_printed = true;
-  MS_LOG(WARNING) << "The functionality of dumping function graph IR is disabled, "
-                  << "please recompile source to enable it. See help of building script.";
+  MS_LOG(WARNING) << "The functionality of dumping task debug info is disabled, "
+                  << "please enable ENABLE_DUMP_IR with '-D on' and recomiple source.";
+}
+void TaskGenerator::DumpTaskInfo(const string &real_filename,
+                                 const std::vector<TaskDebugInfoPtr> &task_debug_info_list) {
+  static bool already_printed = false;
+  if (already_printed) {
+    return;
+  }
+  already_printed = true;
+  MS_LOG(WARNING) << "The functionality of dumping task debug info is disabled, "
+                  << "please enable ENABLE_DUMP_IR with '-D on' and recomiple source.";
 }
 #endif
 }  // namespace tasksink

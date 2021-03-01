@@ -62,6 +62,9 @@
 #include "transform/graph_ir/df_graph_manager.h"
 #include "transform/graph_ir/op_adapter_map.h"
 #endif
+#ifdef ENABLE_DUMP_IR
+#include "debug/rdr/running_data_recorder.h"
+#endif
 
 namespace mindspore {
 // namespace to support intermediate representation definition
@@ -95,7 +98,8 @@ std::string GetBaseNameForIR(int64_t stage_idx, const std::string &action_name) 
 
 AbstractBasePtr ArgsToAbstract(const ValuePtr &value) {
   MS_EXCEPTION_IF_NULL(value);
-  bool broaden = value->isa<MetaTensor>();
+  bool broaden = value->isa<MetaTensor>() ||
+                 (MsContext::GetInstance()->get_param<bool>(MS_CTX_GRAD_FOR_SCALAR) && value->isa<Scalar>());
   return abstract::FromValue(value, broaden);
 }
 
@@ -139,6 +143,21 @@ std::string GetCompileExceptionInfo() {
   return oss.str();
 }
 
+void SetGpuLoopSink(const ResourcePtr &resource_) {
+  auto func_graph = resource_->func_graph();
+  if (func_graph != nullptr && func_graph->manager() != nullptr) {
+    auto manager = func_graph->manager();
+    size_t graph_nums = manager->func_graphs().size();
+    int64_t sinksize = ConfigManager::GetInstance().iter_num();
+    if (graph_nums == 1) {
+      resource_->set_gpu_loopsink(true, sinksize);
+    } else {
+      resource_->set_gpu_loopsink(false, sinksize);
+    }
+    MS_LOG(INFO) << "Change gpu_loopsink_flag_ to " << resource_->gpu_loopsink_flag() << ", set loopsink size to "
+                 << sinksize;
+  }
+}
 }  // namespace
 
 py::tuple GenerateKey(const std::string &name, const std::unordered_map<std::string, py::object> &defaults) {
@@ -346,6 +365,9 @@ void ExecutorPy::DelNetRes(const std::string &id) {
 void ExecutorPy::ClearRes() {
   MS_LOG(INFO) << "Clean executor resource!";
   Resource::mem_cleaner().ClearPrimitivePyPythonObj();
+#ifdef ENABLE_DUMP_IR
+  mindspore::RDR::ClearAll();
+#endif
   executor_ = nullptr;
 }
 
@@ -698,23 +720,26 @@ void Pipeline::Run() {
         MS_LOG(DEBUG) << "Action " << action.first << " end.";
       };
       if (action.first == "task_emit") {
-        auto func_graph = resource_->func_graph();
-        if (func_graph != nullptr && func_graph->manager() != nullptr) {
-          auto manager = func_graph->manager();
-          size_t graph_nums = manager->func_graphs().size();
-          int64_t sinksize = ConfigManager::GetInstance().iter_num();
-          if (graph_nums == 1) {
-            resource_->set_gpu_loopsink(true, sinksize);
-          } else {
-            resource_->set_gpu_loopsink(false, sinksize);
-          }
-          MS_LOG(INFO) << "Change gpu_loopsink_flag_ to " << resource_->gpu_loopsink_flag() << ", set loopsink size to "
-                       << sinksize;
-        }
+        SetGpuLoopSink(resource_);
       }
       if (!result) {
         MS_LOG(EXCEPTION) << "Pipeline running to end, failed in step:" << action.first;
       }
+#ifdef ENABLE_DUMP_IR
+      MS_LOG(INFO) << "Clone func_graph.";
+      std::string tag = GetBaseNameForIR(i, action.first);
+      if (resource_->func_graph() != nullptr) {
+        auto graph_clone = BasicClone(resource_->func_graph());
+        if (graph_clone != nullptr) {
+          mindspore::RDR::RecordAnfGraph(SUBMODULE_ID, tag, graph_clone, false, ".ir");
+        } else {
+          MS_LOG(WARNING) << "Clone func_graph failed in pipeline, no func_graph recording in RDR.";
+        }
+      } else {
+        MS_LOG(WARNING) << "Resource's func_graph is empty in pipeline, no func_graph recording in RDR";
+      }
+      MS_LOG(INFO) << "Clone func_graph end.";
+#endif
       if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG) && resource_->func_graph() != nullptr) {
         auto graph = resource_->func_graph();
         if (graph != nullptr) {

@@ -14,7 +14,6 @@
 # ============================================================================
 """ test_framstruct """
 import numpy as np
-
 import mindspore as ms
 import mindspore.nn as nn
 from mindspore import context
@@ -80,7 +79,7 @@ def test_dynamic_make_tuple():
 
 
 def test_make_tuple():
-    # Staticly recursively creating static type is valid in mindspore.
+    # Statically recursively creating static type is valid in mindspore.
     @ms_function
     def make_tuple(x):
         out = ()

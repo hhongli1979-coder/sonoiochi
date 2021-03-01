@@ -39,9 +39,6 @@
 #include "utils/utils.h"
 #include "debug/anf_ir_dump.h"
 #include "utils/trace_base.h"
-#ifdef ENABLE_DUMP_IR
-#include "debug/rdr/running_data_recorder.h"
-#endif
 #if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
 #include "ps/ps_cache/ps_cache_manager.h"
 #include "ps/common.h"
@@ -1291,6 +1288,9 @@ GraphInfo SessionBasic::GetSingleOpGraphInfo(const CNodePtr &kernel,
       const auto format = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address())->format();
       (void)graph_info.append(format + "_");
     }
+    for (const auto &padding_type : tensor->padding_type()) {
+      (void)graph_info.append(std::to_string(padding_type) + "_");
+    }
   }
   // get attr info
   const auto &attr_map = prim->attrs();
@@ -1449,11 +1449,6 @@ std::shared_ptr<KernelGraph> SessionBasic::ConstructKernelGraph(const FuncGraphP
   auto node_list = TopoSort(func_graph->get_return());
   auto graph = NewKernelGraph();
   MS_EXCEPTION_IF_NULL(graph);
-#ifdef ENABLE_DUMP_IR
-  std::string tag = "constructed_kernel_graph";
-  std::string file_type = ".ir;.pb";
-  mindspore::RDR::RecordAnfGraph(SubModuleId::SM_SESSION, tag, graph, false, file_type);
-#endif
   front_backend_graph_map_[func_graph] = graph;
   MS_LOG(INFO) << "Create graph: " << graph->graph_id();
   for (const auto &node : node_list) {
@@ -1776,9 +1771,6 @@ void SessionBasic::RunInfer(NotNull<FuncGraphPtr> func_graph, const std::vector<
         MS_EXCEPTION_IF_NULL(prim_c);
         auto abstract = prim_c->Infer(input_abstracts);
         node->set_abstract(abstract);
-      } else {
-        node->set_abstract(
-          std::make_shared<tensor::Tensor>(kNumberTypeFloat32, std::vector<int64_t>{32, 64, 218, 218})->ToAbstract());
       }
     } else if (node->isa<Parameter>()) {
       if (tensor_index > inputs.size()) {
@@ -1886,10 +1878,9 @@ bool CNodeFirstInputIsPrimitive(const AnfNodePtr &node) {
 
 std::vector<AnfNodePtr> ExtendNodeUsers(const FuncGraphManagerPtr &front_func_graph_manager,
                                         const AnfNodePtr &front_node) {
-  auto node_users = front_func_graph_manager->node_users();
-  auto users = node_users[front_node];
+  auto &users = front_func_graph_manager->node_users()[front_node];
   std::vector<AnfNodePtr> result;
-  for (auto user : users) {
+  for (auto &user : users) {
     if (IsPrimitiveCNode(user.first, prim::kPrimControlDepend)) {
       continue;
     }

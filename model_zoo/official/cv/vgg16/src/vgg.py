@@ -41,8 +41,8 @@ def _make_layer(base, args, batch_norm):
                                kernel_size=3,
                                padding=args.padding,
                                pad_mode=args.pad_mode,
-                               has_bias=args.has_bias,
-                               weight_init=weight)
+                               has_bias=args.has_bias) #,
+                            #    weight_init=weight)
             if batch_norm:
                 layers += [conv2d, nn.BatchNorm2d(v), nn.ReLU()]
             else:

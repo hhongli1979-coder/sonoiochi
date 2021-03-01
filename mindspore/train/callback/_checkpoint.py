@@ -27,7 +27,7 @@ from mindspore.train._utils import _make_directory
 from mindspore.train.serialization import save_checkpoint, _save_graph
 from mindspore.parallel._ps_context import _is_role_pserver, _get_ps_mode_rank
 from ._callback import Callback, set_cur_net
-
+from ...common.tensor import Tensor
 
 _cur_dir = os.getcwd()
 _save_dir = _cur_dir
@@ -295,6 +295,7 @@ class ModelCheckpoint(Callback):
         """
         cb_params = run_context.original_args()
         _to_save_last_ckpt = True
+
         self._save_ckpt(cb_params, _to_save_last_ckpt)
 
         thread_list = threading.enumerate()
@@ -323,6 +324,9 @@ class ModelCheckpoint(Callback):
         """Save checkpoint files."""
         if cb_params.cur_step_num == self._last_triggered_step:
             return
+
+        # if param is cache enable, flush data from cache to host before save_ckpt
+        self._flush_from_cache(cb_params)
 
         save_ckpt = self._check_save_ckpt(cb_params, force_to_save)
         step_num_in_epoch = int((cb_params.cur_step_num - 1) % cb_params.batch_num + 1)
@@ -358,6 +362,13 @@ class ModelCheckpoint(Callback):
                             self._config.async_save)
 
             self._latest_ckpt_file_name = cur_file
+
+    def _flush_from_cache(self, cb_params):
+        """Flush cache data to host if tensor is cache enable."""
+        params = cb_params.train_network.get_parameters()
+        for param in params:
+            if param.cache_enable:
+                Tensor(param).flush_from_cache()
 
     @property
     def latest_ckpt_file_name(self):

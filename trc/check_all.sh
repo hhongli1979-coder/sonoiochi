@@ -53,6 +53,11 @@ function run_script() {
    -m ${base}/trc/system_test \
    -i ${base}/trc/system_test/train_io \
   -d 66J0218B22000854 -q 2 ${epoch_num} ${valgrind}
+  if [ "$?" == 0 ] ; then
+    echo "Execution Success"
+  else
+    echo "****** Execution failure *******"
+  fi
 }
 
 if [ "${valgrind}" = "" ]; then

@@ -7,13 +7,17 @@ docker run --user "$(id -u):$(id -g)" \
 -v /opt/share:/opt/share \
 --privileged=true \
 ${image}  python ${models_path}/$1_train_export.py
+if [ "$?" != "0" ]; then
+  echo "fail in export"
+  exit 1
+fi
 
 if [ "$?" = "0" ]; then
     trc/run_converter.sh ${models_path}/$1_train.mindir
 fi
 if [ "$?" = "0" ]; then
  echo "copy file"
- chmod u+rw ${base}/mindspore/lite/test/benchmark_train_test/$1_train.ms
+ rm -f ${base}/mindspore/lite/test/benchmark_train_test/$1_train.ms
  cp ${models_path}/$1_train.mindir.ms ${base}/mindspore/lite/test/benchmark_train_test/$1_train.ms
 fi
 if [ "$?" = "0" ]; then

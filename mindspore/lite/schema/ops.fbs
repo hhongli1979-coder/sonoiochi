@@ -1280,12 +1280,6 @@ table Erf {
 table IsFinite {
 }
 
-table BatchMatMul {
-   transpose_a :bool;
-   transpose_b :bool;
-}
-
-
 table LinSpace {
 }
 
@@ -1294,7 +1288,6 @@ table UniformReal {
     seed2 : int;
 }
 table AbsGrad {
-    transpose_a :bool;
 }
 
 table EluGrad {
@@ -1315,7 +1308,7 @@ table ResizeGrad {
     alignCorners :bool;
 }
 table LayerNormGrad {
-   begin_params_axis : int;
-   begin_norm_axis : int; 
+    begin_params_axis : int;
+    begin_norm_axis : int; 
 }
 

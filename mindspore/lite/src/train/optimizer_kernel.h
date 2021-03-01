@@ -78,7 +78,7 @@ class OptimizerKernel : public LiteKernel {
     weightUpdateMod_ = WeightUpdateMode::VIRTUAL_BATCH;
     return RET_OK;
   }
-
+  
   int ExecuteVirtualBatch(int task_id) {
     auto gradient = reinterpret_cast<float *>(in_tensors_.at(grad_idx_)->MutableData());
     size_t length = in_tensors_.at(grad_idx_)->ElementsNum();

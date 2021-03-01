@@ -25,14 +25,14 @@ from ..common import Tensor
 
 from .dtypes import nan, pi
 
-from .array_creations import asarray_const, ones, zeros, empty, full
+from .array_creations import asarray_const, ones, zeros, empty, full, full_like
 from .array_ops import where as where_
 from .array_ops import ravel, expand_dims
 
 from .utils_const import _infer_out_shape, _check_axis_valid, _get_device, \
     _check_shape_aligned, _raise_type_error, _check_same_type, _check_is_float, \
     _raise_value_error, _check_matmul_shapes, _promote, _check_axis_type, _canonicalize_axis, \
-    _max, _is_shape_empty, _check_is_int
+    _max, _is_shape_empty, _check_is_int, _expanded_shape, _check_axis_in_range
 from .utils import _is_scalar, _expand, _broadcast_to, _broadcast_to_shape, _get_size, \
     _check_input_tensor
 
@@ -50,6 +50,7 @@ _reduce_min_default = P.ReduceMin()
 _reduce_min_keepdims = P.ReduceMin(True)
 _reduce_max_default = P.ReduceMax()
 _reduce_max_keepdims = P.ReduceMax(True)
+_cumsum_default = P.CumSum()
 
 def absolute(x, out=None, where=True, dtype=None):
     """
@@ -1200,22 +1201,38 @@ def average(x, axis=None, weights=None, returned=False):
         _check_axis_type(axis, True, True, False)
         axis = _canonicalize_axis(axis, x.ndim)
 
-    if weights is None:
-        return mean(x, axis)
-
     x_avg = full((), nan, F.dtype(x))
     sum_of_weights = None
-    if x.shape == weights.shape:
-        x_avg, sum_of_weights = comput_avg(x, axis, weights)
-    elif F.rank(weights) == 1:
-        if not isinstance(axis, int):
-            _raise_type_error("Axis must be specified when shapes of x and weights differ.")
-        weights = _broadcast_to_shape(weights, x.shape)
-        x_avg, sum_of_weights = comput_avg(x, axis, weights)
+    if weights is None:
+        x_avg = mean(x, axis)
+        if axis is None:
+            sum_of_weights = full((), x.size, F.dtype(x))
+        else:
+            fill_value = 1
+            if isinstance(axis, int) or isinstance(axis, tuple) and F.tuple_len(axis) == 1:
+                fill_value = x.shape[axis]
+            elif axis is None or axis == ():
+                for sh in x.shape:
+                    fill_value *= sh
+            else:
+                for ax in axis:
+                    fill_value *= x.shape[ax]
+            sum_of_weights = full_like(x_avg, fill_value, F.dtype(x))
     else:
-        _raise_type_error("Weights should be None, 1-D or the same as input x, but got shape of", weights)
+        if x.shape == weights.shape:
+            x_avg, sum_of_weights = comput_avg(x, axis, weights)
+        elif F.rank(weights) == 1:
+            if not isinstance(axis, int):
+                _raise_type_error("Axis must be specified when shapes of x and weights differ.")
+            perm = _expanded_shape(x.ndim, weights.shape[0], axis)
+            weights = weights.reshape(perm)
+            x_avg, sum_of_weights = comput_avg(x, axis, weights)
+        else:
+            _raise_type_error("Weights should be None, 1-D or the same shape as input x.")
 
     if returned:
+        if x_avg.shape != sum_of_weights.shape:
+            sum_of_weights = _broadcast_to(sum_of_weights, sum_of_weights.shape, x_avg.shape, x_avg.ndim)
         return (x_avg, sum_of_weights)
     return x_avg
 
@@ -2068,11 +2085,10 @@ def fmod(x1, x2, out=None, where=True, dtype=None):
 
 def trunc(x, out=None, where=True, dtype=None):
     """
-    Returns the element-wise remainder of division.
+    Returns the truncated value of the input, element-wise.
 
-    This is the NumPy implementation of the C library function fmod, the remainder
-    has the same sign as the dividend `x1`. It is equivalent to the Matlab(TM) rem
-    function and should not be confused with the Python modulus operator ``x1 % x2``.
+    The truncated value of the scalar `x` is the nearest integer `i` which is closer to zero
+    than `x` is. In short, the fractional part of the signed number `x` is discarded.
 
     Note:
         Numpy arguments `casting`, `order`, `dtype`, `subok`, `signature`, and `extobj` are
@@ -2096,8 +2112,8 @@ def trunc(x, out=None, where=True, dtype=None):
             output Tensor.
 
     Returns:
-        Tensor or scalar, the remainder of the division of `x1` by `x2`. This is a
-        scalar if both `x1` and `x2` are scalars.
+        Tensor or scalar, the truncated value of each element in `x`. This is a scalar if `x` is
+        a scalar.
 
     Raises:
         TypeError: if the input is not a tensor.
@@ -2368,6 +2384,53 @@ def negative(a, out=None, where=True, dtype=None):
     """
     _check_input_tensor(a)
     return _apply_tensor_op(F.neg_tensor, a, out=out, where=where, dtype=dtype)
+
+
+def cumsum(a, axis=None, dtype=None):
+    """
+    Returns the cumulative sum of the elements along a given axis.
+
+    Args:
+        a (Tensor): Input tensor.
+        axis (int, optional): Axis along which the cumulative sum is computed. The
+            default (None) is to compute the cumsum over the flattened array.
+        dtype (:class:`mindspore.dtype`, optional): If not specified, stay the same as `a`,
+            unless `a` has an integer dtype with a precision less than that of the
+            default platform integer. In that case, the default platform integer
+            is used.
+
+    Returns:
+        Tensor.
+
+    Raises:
+        TypeError: If input arguments have types not specified above.
+        ValueError: If axis is out of range.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> output = np.cumsum(np.ones((3,3)), axis=0)
+        >>> print(output)
+        [[1. 1. 1.]
+         [2. 2. 2.]
+         [3. 3. 3.]]
+    """
+    _check_input_tensor(a)
+    original_dtype = F.dtype(a)
+    # If original array is int, and has precision less then int32, convert to int32
+    if _check_same_type(original_dtype, mstype.bool_) or \
+       _check_same_type(original_dtype, mstype.int8) or \
+       _check_same_type(original_dtype, mstype.int16):
+        original_dtype = mstype.int32
+    a = a.astype(mstype.float32)
+    if axis is None:
+        a = a.ravel()
+        axis = 0
+    _check_axis_in_range(axis, a.ndim)
+    if dtype is not None and not _check_same_type(original_dtype, dtype):
+        return _cumsum_default(a, axis).astype(dtype, copy=False)
+    return _cumsum_default(a, axis).astype(original_dtype, copy=False)
 
 
 def _apply_tensor_op(fn, *args, out=None, where=True, dtype=None):

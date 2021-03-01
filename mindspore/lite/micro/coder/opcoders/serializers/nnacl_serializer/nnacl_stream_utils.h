@@ -20,6 +20,7 @@
 #include <string>
 #include "nnacl/pooling_parameter.h"
 #include "nnacl/softmax_parameter.h"
+#include "nnacl/int8/add_int8.h"
 #include "nnacl/int8/quantize.h"
 
 namespace mindspore::lite::micro {
@@ -35,6 +36,11 @@ inline std::ostream &operator<<(std::ostream &code, const OpParameter &tile) {
   return code;
 }
 
+inline std::ostream &operator<<(std::ostream &code, const AddQuantQrgs &args) {
+  code << "{" << args.zp_ << ", " << args.left_shift_ << ", " << args.right_shift_ << ", " << args.multiplier_ << "}";
+  return code;
+}
+
 inline std::ostream &operator<<(std::ostream &code, PoolMode pool_mode) {
   code << "(PoolMode)"
        << "(" << static_cast<int>(pool_mode) << ")";
@@ -44,6 +50,18 @@ inline std::ostream &operator<<(std::ostream &code, PoolMode pool_mode) {
 inline std::ostream &operator<<(std::ostream &code, RoundMode round_mode) {
   code << "(RoundMode)"
        << "(" << static_cast<int>(round_mode) << ")";
+  return code;
+}
+
+inline std::ostream &operator<<(std::ostream &code, RoundingMode rounding_mode) {
+  code << "(RoundingMode)"
+       << "(" << static_cast<int>(rounding_mode) << ")";
+  return code;
+}
+
+inline std::ostream &operator<<(std::ostream &code, PadMode pad_mode) {
+  code << "(PadMode)"
+       << "(" << static_cast<int>(pad_mode) << ")";
   return code;
 }
 

@@ -65,6 +65,7 @@ if [[ -z "${CLOUD_MODEL_ZOO}" ]]; then
 fi  
 
 # Export mindspore train models:
+fail=0
 while read line; do
     LFS=" " read -r -a line_array <<< ${line}
     model_name=${line_array[0]}
@@ -79,8 +80,10 @@ while read line; do
         export_result='export mindspore '${model_name}'_train_export pass';echo ${export_result} >> ${export_result_file}
     else
         export_result='export mindspore '${model_name}'_train_export failed';echo ${export_result} >> ${export_result_file}
+        fail=1
     fi
 done < ${models_mindspore_train_config}
 
 Print_Result ${export_result_file}
+exit $fail
  

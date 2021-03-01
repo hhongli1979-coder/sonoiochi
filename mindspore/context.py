@@ -257,6 +257,9 @@ class _Context:
 
     def set_env_config_path(self, env_config_path):
         """Check and set env_config_path."""
+        if not self._context_handle.enable_dump_ir():
+            raise ValueError("The 'env_config_path' is not supported, please turn on ENABLE_DUMP_IR "
+                             "and recompile source to enable it.")
         env_config_path = os.path.realpath(env_config_path)
         if not os.path.isfile(env_config_path):
             raise ValueError("The %r set by 'env_config_path' should be an existing json file." % env_config_path)
@@ -530,6 +533,7 @@ def set_context(**kwargs):
     save_graphs                  variable_memory_max_size
     save_graphs_path
     env_config_path
+    grad_for_scalar
     ===========================  ===========================  =================
 
     Args:
@@ -551,6 +555,7 @@ def set_context(**kwargs):
         enable_profiling (bool): Whether to open profiling. Default: False.
         profiling_options (str): Set profiling collection options, operators can profiling data here.
             The values of profiling collection options are as follows, supporting the collection of multiple data.
+
             - output: the saving the path of the profiling collection result file. The directory spectified by this
               parameter needs to be created in advance on the training environment (container or host side) and ensure
               that the running user configured during installation has read and write permissions.It supports the
@@ -586,6 +591,7 @@ def set_context(**kwargs):
               Memory: percentage of external memory read and write instructions.
               MemoryL0: percentage of internal memory read and write instructions.
               ResourceConflictRatio: proportion of pipline queue instructions.
+
             The profiling_options is like '{"output":'/home/data/output','training_trace':'on'}'
 
         check_bprop (bool): Whether to check bprop. Default: False.
@@ -597,6 +603,7 @@ def set_context(**kwargs):
         enable_sparse (bool): Whether to enable sparsity feature. Default: False.
         max_call_depth (int): Specify the maximum depth of function call. Default: 1000.
         env_config_path (str): Config path for DFX.
+        grad_for_scalar (bool): Whether to get gradient for scalar. Default: False.
 
     Raises:
         ValueError: If input key is not an attribute in context.
@@ -677,11 +684,11 @@ class ParallelMode:
     There are five kinds of parallel modes, "STAND_ALONE", "DATA_PARALLEL",
     "HYBRID_PARALLEL", "SEMI_AUTO_PARALLEL" and "AUTO_PARALLEL". Default: "STAND_ALONE".
 
-        - STAND_ALONE: Only one processor is working.
-        - DATA_PARALLEL: Distributes the data across different processors.
-        - HYBRID_PARALLEL: Achieves data parallelism and model parallelism manually.
-        - SEMI_AUTO_PARALLEL: Achieves data parallelism and model parallelism by setting parallel strategies.
-        - AUTO_PARALLEL: Achieves parallelism automatically.
+    - STAND_ALONE: Only one processor is working.
+    - DATA_PARALLEL: Distributes the data across different processors.
+    - HYBRID_PARALLEL: Achieves data parallelism and model parallelism manually.
+    - SEMI_AUTO_PARALLEL: Achieves data parallelism and model parallelism by setting parallel strategies.
+    - AUTO_PARALLEL: Achieves parallelism automatically.
 
     MODE_LIST: The list of all supported parallel modes.
     """

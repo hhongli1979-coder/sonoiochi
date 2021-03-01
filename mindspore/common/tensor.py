@@ -153,6 +153,10 @@ class Tensor(Tensor_):
         out = tensor_operator_registry.get('__neg__')(self)
         return out
 
+    def __invert__(self):
+        out = tensor_operator_registry.get('__logical_not__')(self)
+        return out
+
     def __bool__(self):
         data = self.asnumpy()
         if data.shape == ():
@@ -338,7 +342,7 @@ class Tensor(Tensor_):
         self.init_check()
         return Tensor_.asnumpy(self)
 
-    def _flush_from_cache(self):
+    def flush_from_cache(self):
         """Flush cache data to host if tensor is cache enable."""
         self.init_check()
         Tensor_._flush_from_cache(self)

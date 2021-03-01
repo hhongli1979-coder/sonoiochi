@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -31,16 +31,15 @@ void RandomStandardNormal::set_seed(const int64_t seed) { this->AddAttr(kSeed, M
 
 void RandomStandardNormal::set_seed2(const int64_t seed2) { this->AddAttr(kSeed2, MakeValue(seed2)); }
 
-bool RandomStandardNormal::get_seed() const {
+int64_t RandomStandardNormal::get_seed() const {
   auto value_ptr = GetAttr(kSeed);
-  return GetValue<bool>(value_ptr);
+  return GetValue<int64_t>(value_ptr);
 }
 
-bool RandomStandardNormal::get_seed2() const {
+int64_t RandomStandardNormal::get_seed2() const {
   auto value_ptr = GetAttr(kSeed2);
-  return GetValue<bool>(value_ptr);
+  return GetValue<int64_t>(value_ptr);
 }
-
 REGISTER_PRIMITIVE_C(kNameRandomStandardNormal, RandomStandardNormal);
 }  // namespace ops
 }  // namespace mindspore

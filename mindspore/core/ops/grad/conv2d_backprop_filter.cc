@@ -27,10 +27,6 @@ namespace {
 abstract::ShapePtr Conv2DBackpropFilterInferShape(const PrimitivePtr &primitive,
                                                   const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  auto conv2d_backprop_filter_prim = primitive->cast<PrimConv2DBackpropFilterPtr>();
-  MS_EXCEPTION_IF_NULL(conv2d_backprop_filter_prim);
-  // auto prim_name = conv2d_backprop_filter_prim->name();
-
   auto out_put = input_args[2]->BuildValue();
   auto infer_shape = GetValue<std::vector<int64_t>>(out_put);
   return std::make_shared<abstract::Shape>(infer_shape);
@@ -150,8 +146,6 @@ AbstractBasePtr Conv2DBackpropFilterInfer(const abstract::AnalysisEnginePtr &, c
   return std::make_shared<abstract::AbstractTensor>(Conv2DBackpropFilterInferType(primitive, input_args),
                                                     Conv2DBackpropFilterInferShape(primitive, input_args)->shape());
 }
-
-REGISTER_PRIMITIVE_EVAL_IMPL(Conv2DBackpropFilter, prim::kPrimConv2DBackpropFilter, Conv2DBackpropFilterInfer);
 REGISTER_PRIMITIVE_C(kNameConv2DBackpropFilter, Conv2DBackpropFilter);
 }  // namespace ops
 }  // namespace mindspore

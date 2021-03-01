@@ -25,23 +25,25 @@
 
 #include "include/api/model.h"
 #include "include/api/context.h"
-#include "minddata/dataset/include/minddata_eager.h"
-#include "../inc/utils.h"
 #include "include/api/types.h"
 #include "include/api/serialization.h"
-#include "minddata/dataset/include/vision.h"
+#include "include/minddata/dataset/include/vision.h"
+#include "include/minddata/dataset/include/execute.h"
 
-using mindspore::api::Buffer;
-using mindspore::api::Context;
-using mindspore::api::GraphCell;
-using mindspore::api::kModelOptionInsertOpCfgPath;
-using mindspore::api::MindDataEager;
-using mindspore::api::Model;
-using mindspore::api::ModelType;
-using mindspore::api::Serialization;
-using mindspore::api::Status;
-using mindspore::api::SUCCESS;
-using mindspore::dataset::vision::DvppDecodeResizeJpeg;
+#include "../inc/utils.h"
+
+using mindspore::GlobalContext;
+using mindspore::Serialization;
+using mindspore::Model;
+using mindspore::ModelContext;
+using mindspore::Status;
+using mindspore::ModelType;
+using mindspore::GraphCell;
+using mindspore::kSuccess;
+using mindspore::MSTensor;
+using mindspore::dataset::Execute;
+using mindspore::dataset::vision::DvppDecodeResizeCropJpeg;
+
 
 DEFINE_string(mindir_path, "", "mindir path");
 DEFINE_string(dataset_path, ".", "dataset path");
@@ -59,19 +61,20 @@ int main(int argc, char **argv) {
     return 1;
   }
 
-  Context::Instance().SetDeviceTarget("Ascend310").SetDeviceID(FLAGS_device_id);
-  auto graph = Serialization::LoadModel(FLAGS_mindir_path, ModelType::kMindIR);
-  Model model((GraphCell(graph)));
-  std::map<std::string, std::string> build_options;
-  if (!FLAGS_aipp_path.empty()) {
-    build_options.emplace(kModelOptionInsertOpCfgPath, FLAGS_aipp_path);
-  }
+    GlobalContext::SetGlobalDeviceTarget(mindspore::kDeviceTypeAscend310);
+    GlobalContext::SetGlobalDeviceID(FLAGS_device_id);
+    auto graph = Serialization::LoadModel(FLAGS_mindir_path, ModelType::kMindIR);
+    auto model_context = std::make_shared<mindspore::ModelContext>();
+    if (!FLAGS_aipp_path.empty()) {
+      ModelContext::SetInsertOpConfigPath(model_context, FLAGS_aipp_path);
+    }
 
-  Status ret = model.Build(build_options);
-  if (ret != SUCCESS) {
-    std::cout << "ERROR: Build failed." << std::endl;
-    return 1;
-  }
+    Model model(GraphCell(graph), model_context);
+    Status ret = model.Build();
+    if (ret != kSuccess) {
+        std::cout << "ERROR: Build failed." << std::endl;
+        return 1;
+    }
 
   auto all_files = GetAllFiles(FLAGS_dataset_path);
   if (all_files.empty()) {
@@ -94,11 +97,26 @@ int main(int argc, char **argv) {
 
     inputs.emplace_back(imgDvpp->Data(), imgDvpp->DataSize());
     gettimeofday(&start, nullptr);
-    ret = model.Predict(inputs, &outputs);
-    gettimeofday(&end, nullptr);
-    if (ret != SUCCESS) {
-      std::cout << "Predict " << all_files[i] << " failed." << std::endl;
-      return 1;
+        gettimeofday(&start, nullptr);
+        ret = model.Predict(inputs, &outputs);
+        gettimeofday(&end, nullptr);
+        if (ret != kSuccess) {
+            std::cout << "Predict " << all_files[i] << " failed." << std::endl;
+            return 1;
+        }
+        startTimeMs = (1.0 * start.tv_sec * 1000000 + start.tv_usec) / 1000;
+        endTimeMs = (1.0 * end.tv_sec * 1000000 + end.tv_usec) / 1000;
+        costTime_map.insert(std::pair<double, double>(startTimeMs, endTimeMs));
+        WriteResult(all_files[i], outputs);
+    }
+    double average = 0.0;
+    int inferCount = 0;
+    char tmpCh[256] = {0};
+    for (auto iter = costTime_map.begin(); iter != costTime_map.end(); iter++) {
+        double diff = 0.0;
+        diff = iter->second - iter->first;
+        average += diff;
+        inferCount++;
     }
     startTimeMs = (1.0 * start.tv_sec * 1000000 + start.tv_usec) / 1000;
     endTimeMs = (1.0 * end.tv_sec * 1000000 + end.tv_usec) / 1000;
@@ -114,7 +132,6 @@ int main(int argc, char **argv) {
     average += diff;
     inferCount++;
   }
-  average = average / inferCount;
   snprintf(tmpCh, sizeof(tmpCh), "NN inference cost average time: %4.3f ms of infer_count %d \n", average, inferCount);
   std::cout << "NN inference cost average time: " << average << "ms of infer_count " << inferCount << std::endl;
   std::string fileName = "./time_Result" + std::string("/test_perform_static.txt");

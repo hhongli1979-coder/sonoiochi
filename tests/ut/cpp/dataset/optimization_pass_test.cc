@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,6 +27,8 @@
 #include "minddata/dataset/include/transforms.h"
 #include "minddata/dataset/include/vision.h"
 #include "minddata/dataset/include/vision_lite.h"
+#include "minddata/dataset/kernels/ir/data/transforms_ir.h"
+#include "minddata/dataset/kernels/ir/vision/vision_ir.h"
 
 using namespace mindspore::dataset;
 using mindspore::LogStream;
@@ -42,7 +44,7 @@ TEST_F(MindDataTestOptimizationPass, MindDataTestAutoWorkerPass) {
   std::shared_ptr<Dataset> map_leaf = ImageFolder("dir")->SetNumWorkers(0);
   std::shared_ptr<Dataset> nonmap_leaf = RandomData(44, schema)->SetNumWorkers(0);
   std::shared_ptr<Dataset> batch = Zip({map_leaf, nonmap_leaf})->Batch(1)->SetNumWorkers(0);
-  std::shared_ptr<Dataset> map = batch->Map({})->SetNumWorkers(0);
+  std::shared_ptr<Dataset> map = batch->Map({std::shared_ptr<TensorTransform>()})->SetNumWorkers(0);
   //  {ImageFolder, RandomData} -> zip -> batch
   EXPECT_EQ(map_leaf->IRNode()->num_workers(), 0);
   EXPECT_EQ(nonmap_leaf->IRNode()->num_workers(), 0);
@@ -69,8 +71,9 @@ TEST_F(MindDataTestOptimizationPass, MindDataTestAutoWorkerPass) {
 TEST_F(MindDataTestOptimizationPass, MindDataTestTensorFusionPass) {
   MS_LOG(INFO) << "Doing MindDataTestOptimizationPass-MindDataTestTensorFusionPass.";
   std::string folder_path = datasets_root_path_ + "/testPK/data/";
-  std::shared_ptr<Dataset> root =
-    ImageFolder(folder_path, false)->Map({vision::Decode(), vision::RandomResizedCrop({100})}, {"image"});
+  auto decode_op = vision::Decode();
+  auto random_resized_crop_op = vision::RandomResizedCrop({100});
+  std::shared_ptr<Dataset> root = ImageFolder(folder_path, false)->Map({decode_op, random_resized_crop_op}, {"image"});
 
   TensorOpFusionPass fusion_pass;
   bool modified = false;
@@ -88,15 +91,17 @@ TEST_F(MindDataTestOptimizationPass, MindDataTestTensorFusionPassPreBuiltTensorO
   MS_LOG(INFO) << "Doing MindDataTestOptimizationPass-MindDataTestTensorFusionPassPreBuiltTensorOperation.";
   std::string folder_path = datasets_root_path_ + "/testPK/data/";
   // make prebuilt tensor operation
-  auto decode = std::make_shared<transforms::PreBuiltOperation>(vision::Decode()->Build());
-  auto resize = std::make_shared<transforms::PreBuiltOperation>(vision::RandomResizedCrop({100})->Build());
-  std::shared_ptr<Dataset> root = ImageFolder(folder_path, false)->Map({decode, resize}, {"image"});
+  auto decode = std::make_shared<transforms::PreBuiltOperation>(vision::Decode().Parse()->Build());
+  auto resize = std::make_shared<transforms::PreBuiltOperation>(vision::RandomResizedCrop({100}).Parse()->Build());
+  std::vector<std::shared_ptr<TensorOperation>> op_list = {decode, resize};
+  std::vector<std::string> op_name = {"image"};
+  std::shared_ptr<DatasetNode> root = ImageFolder(folder_path, false)->IRNode();
+  std::shared_ptr<MapNode> map_node = std::make_shared<MapNode>(root, op_list, op_name);
 
   TensorOpFusionPass fusion_pass;
   bool modified = false;
-  std::shared_ptr<MapNode> map_node = std::dynamic_pointer_cast<MapNode>(root->IRNode());
   // no deepcopy is performed because this doesn't go through tree_adapter
-  fusion_pass.Run(root->IRNode(), &modified);
+  fusion_pass.Run(map_node, &modified);
   EXPECT_EQ(modified, true);
   ASSERT_NE(map_node, nullptr);
   auto fused_ops = map_node->operations();

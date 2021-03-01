@@ -116,7 +116,7 @@ run_distribute_train_s16_r1.sh
 run_distribute_train_s8_r1.sh
 ```
 
-3. Train s8 with voctrain dataset, finetuning from model in pervious step, training script is:
+3. Train s8 with voctrain dataset, finetuning from model in previous step, training script is:
 
 ```shell
 run_distribute_train_s8_r2.sh
@@ -302,7 +302,7 @@ do
 done
 ```
 
-3. Train s8 with voctrain dataset, finetuning from model in pervious step, training script is as follows:
+3. Train s8 with voctrain dataset, finetuning from model in previous step, training script is as follows:
 
 ```shell
 # run_distribute_train_s8_r2.sh
@@ -496,7 +496,7 @@ Note: There OS is output stride, and MS is multiscale.
 | Loss Function              | Softmax Cross Entropy                                  |
 | Outputs                    | probability                                       |
 | Loss                       | 0.0065883575                                       |
-| Speed                      | 60 ms/step（1pc, s16）<br> 480 ms/step（8pcs, s16） <br> 244 ms/step (8pcs, s8)      |  
+| Speed                      | 60 fps（1pc, s16）<br> 480 fps（8pcs, s16） <br> 244 fps (8pcs, s8)      |  
 | Total time                 | 8pcs: 706 mins                     |
 | Parameters (M)             | 58.2                                       |
 | Checkpoint for Fine tuning | 443M (.ckpt file)                       |

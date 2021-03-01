@@ -347,15 +347,8 @@ def isfinite(x, out=None, where=True, dtype=None):
 
 
 def _isnan(x):
-    """Compures isnan without applying keyword arguments."""
-    shape = F.shape(x)
-    zeros_tensor = zeros(shape, mstype.float32)
-    ones_tensor = ones(shape, mstype.float32)
-    non_neg = F.tensor_ge(x, zeros_tensor)
-    non_pos = F.tensor_le(x, zeros_tensor)
-    res = F.select(non_neg, zeros_tensor, ones_tensor)
-    res = F.select(non_pos, zeros_tensor, res)
-    return F.cast(res, mstype.bool_)
+    """Computes isnan without applying keyword arguments."""
+    return F.not_equal(x, x)
 
 
 def isnan(x, out=None, where=True, dtype=None):
@@ -368,7 +361,7 @@ def isnan(x, out=None, where=True, dtype=None):
         When `where` is provided, `out` must have a tensor value. `out` is not supported
         for storing the result, however it can be used in combination with `where` to set
         the value at indices for which `where` is set to False.
-        On GPU, the supported dtypes are np.float16, and np.float32.
+        Only np.float32 is currently supported.
 
     Args:
         x (Tensor): Input values.
@@ -392,7 +385,7 @@ def isnan(x, out=None, where=True, dtype=None):
         TypeError: if the input is not a tensor.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> output = np.isnan(np.array(np.nan, np.float32))
@@ -429,7 +422,7 @@ def isinf(x, out=None, where=True, dtype=None):
         When `where` is provided, `out` must have a tensor value. `out` is not supported
         for storing the result, however it can be used in combination with `where` to set
         the value at indices for which `where` is set to False.
-        On GPU, the supported dtypes are np.float16, and np.float32.
+        Only np.float32 is currently supported.
 
     Args:
         x (Tensor): Input values.
@@ -453,7 +446,7 @@ def isinf(x, out=None, where=True, dtype=None):
         TypeError: if the input is not a tensor.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> output = np.isinf(np.array(np.inf, np.float32))
@@ -484,7 +477,7 @@ def isposinf(x):
 
     Note:
         Numpy argument `out` is not supported.
-        On GPU, the supported dtypes are np.float16, and np.float32.
+        Only np.float32 is currently supported.
 
     Args:
         x (Tensor): Input values.
@@ -497,7 +490,7 @@ def isposinf(x):
         TypeError: if the input is not a tensor.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> output = np.isposinf(np.array([-np.inf, 0., np.inf], np.float32))
@@ -514,7 +507,7 @@ def isneginf(x):
 
     Note:
         Numpy argument `out` is not supported.
-        On GPU, the supported dtypes are np.float16, and np.float32.
+        Only np.float32 is currently supported.
 
     Args:
         x (Tensor): Input values.
@@ -527,7 +520,7 @@ def isneginf(x):
         TypeError: if the input is not a tensor.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> output = np.isneginf(np.array([-np.inf, 0., np.inf], np.float32))

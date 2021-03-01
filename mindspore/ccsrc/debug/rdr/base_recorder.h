@@ -15,7 +15,6 @@
  */
 #ifndef MINDSPORE_CCSRC_DEBUG_RDR_BASE_RECORDER_H_
 #define MINDSPORE_CCSRC_DEBUG_RDR_BASE_RECORDER_H_
-
 #include <memory>
 #include <string>
 #include <sstream>
@@ -57,12 +56,12 @@ class BaseRecorder {
       timestamp_ = ss.str();
     }
   }
-  ~BaseRecorder() {}
+  virtual ~BaseRecorder() {}
 
   std::string GetModule() const { return module_; }
   std::string GetTag() const { return tag_; }
   std::string GetTimeStamp() const { return timestamp_; }
-  std::optional<std::string> GetFileRealPath();
+  std::optional<std::string> GetFileRealPath(const std::string &suffix = "");
 
   void SetDirectory(const std::string &directory);
   void SetFilename(const std::string &filename);
@@ -75,7 +74,6 @@ class BaseRecorder {
   std::string filename_;
   std::string timestamp_;  // year,month,day,hour,minute,second
 };
-
 using BaseRecorderPtr = std::shared_ptr<BaseRecorder>;
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_DEBUG_RDR_BASE_RECORDER_H_

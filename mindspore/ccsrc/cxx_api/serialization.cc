@@ -84,21 +84,19 @@ Graph Serialization::LoadModel(const void *model_data, size_t data_size, ModelTy
   MS_LOG(EXCEPTION) << "Unsupported ModelType " << model_type;
 }
 
-Graph Serialization::LoadModel(const std::string &file, ModelType model_type) {
-  Buffer data = ReadFile(file);
-  if (data.Data() == nullptr) {
-    MS_LOG(EXCEPTION) << "Read file " << file << " failed.";
-  }
+Graph Serialization::LoadModel(const std::vector<char> &file, ModelType model_type) {
+  std::string file_path = CharToString(file);
   if (model_type == kMindIR) {
-    FuncGraphPtr anf_graph = nullptr;
-    try {
-      anf_graph = ConvertStreamToFuncGraph(reinterpret_cast<const char *>(data.Data()), data.DataSize());
-    } catch (const std::exception &) {
-      MS_LOG(EXCEPTION) << "Load MindIR failed.";
+    FuncGraphPtr anf_graph = LoadMindIR(file_path);
+    if (anf_graph == nullptr) {
+      MS_LOG(EXCEPTION) << "Load model failed.";
     }
-
     return Graph(std::make_shared<Graph::GraphData>(anf_graph, kMindIR));
   } else if (model_type == kOM) {
+    Buffer data = ReadFile(file_path);
+    if (data.Data() == nullptr) {
+      MS_LOG(EXCEPTION) << "Read file " << file_path << " failed.";
+    }
     return Graph(std::make_shared<Graph::GraphData>(data, kOM));
   }
   MS_LOG(EXCEPTION) << "Unsupported ModelType " << model_type;

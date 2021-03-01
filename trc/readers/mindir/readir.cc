@@ -164,7 +164,7 @@ std::string trim(std::string name) {
 }
 
 std::string trim_tensor(std::string name) {
-  size_t pos = name.find_last_of(':');
+  size_t pos = name.find_last_of('.');
   if (pos != string::npos)
     return name.substr(pos + 1, string::npos);
   else
@@ -233,6 +233,18 @@ std::list<std::tuple<int, type>> getParents(const GraphProto &graph, int id,
   }
   return res;
 }
+bool IsOutNode(const GraphProto &graph,  const NodeProto &node) {
+  for (int i = 0; i < graph.output_size(); i++) {
+  const ValueInfoProto &v = graph.output(i);
+  if (v.has_name()) {
+    for (int j = 0; j < node.output_size(); j++)
+      if (v.name() == node.output(j)) {
+        return true;
+      }
+     }
+  }
+  return false;
+}
 
 void createDot(GraphProto const &graph, std::fstream &outs, int flags) {
   std::map<std::string, std::tuple<int, type>> map;
@@ -244,6 +256,19 @@ void createDot(GraphProto const &graph, std::fstream &outs, int flags) {
      outs << '"' << tensor.name() << '"' << "[label=" << '"' << trim(tensor.name()) << '"' << " shape=box]\n";
    }
   */
+  std::string mark_output = "";
+  for (int i = 0; i < graph.node_size(); i++) {
+    const NodeProto &node = graph.node(i);
+    if (IsOutNode(graph, node)) mark_output = "style=filled fillcolor=green";
+    for (int j = 0; j < node.output_size(); j++) {
+      map[node.output(j)] = std::make_tuple(i, enode);
+      }
+    if (((flags & FLAG_SIMPLE) == 0) || (!is_removed(node))) {
+      outs << '"' << getNodeName(node) << '"' << "[label=" << '"' << node.op_type() << '"' << " " << " " << mark_output << "]\n";
+    }
+  }
+  
+  
   for (int i = 0; i < graph.node_size(); i++) {
     const NodeProto &node = graph.node(i);
     if (((flags & FLAG_SIMPLE) == 0) || (!is_removed(node))) {
@@ -324,6 +349,10 @@ void printGraph(GraphProto const &graph, int flags) {
     for (int i = 0; i < graph.output_size(); i++) {
       printValue(graph.output(i));
     }
+  }
+  if (flags & FLAG_TENSORS) {
+   std::cout << "print tensors (" << graph.parameter_size() << ")\n"; 
+   std::cout << "============================= \n";
   }
   if (flags & FLAG_NODES) {
     std::cout << "print nodes (" << graph.node_size() << ")\n";

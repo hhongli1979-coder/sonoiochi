@@ -211,7 +211,7 @@ def test_subset_sampler():
     test_config([0, 9, -6, 2], exception_msg="Sample ID (-6) is out of bound, expected range [0, 9]")
     # test_config([], exception_msg="Indices list is empty") # temporary until we check with MindDataset
     test_config([0, 9, 3, 2], num_samples=-1,
-                exception_msg="SubsetRandomSampler: num_samples must be greater than or equal to 0")
+                exception_msg="num_samples exceeds the boundary between 0 and 9223372036854775807(INT64_MAX)")
 
 
 def test_sampler_chain():
@@ -273,6 +273,26 @@ def test_sampler_list():
     data23 = ds.ImageFolderDataset("../data/dataset/testPK/data", shuffle=False).take(6).skip(5)
 
     dataset_equal(data1, data21 + data22 + data23, 0)
+
+    data3 = ds.ImageFolderDataset("../data/dataset/testPK/data", sampler=1)
+    dataset_equal(data3, data21, 0)
+
+    def bad_pipeline(sampler, msg):
+        with pytest.raises(Exception) as info:
+            data1 = ds.ImageFolderDataset("../data/dataset/testPK/data", sampler=sampler)
+            for _ in data1:
+                pass
+        assert msg in str(info.value)
+
+    bad_pipeline(sampler=[1.5, 7],
+                 msg="Type of indices element must be int, but got list[0]: 1.5, type: <class 'float'>")
+
+    bad_pipeline(sampler=["a", "b"],
+                 msg="Type of indices element must be int, but got list[0]: a, type: <class 'str'>.")
+    bad_pipeline(sampler="a", msg="Unsupported sampler object of type (<class 'str'>)")
+    bad_pipeline(sampler="", msg="Unsupported sampler object of type (<class 'str'>)")
+    bad_pipeline(sampler=np.array([1, 2]),
+                 msg="Type of indices element must be int, but got list[0]: 1, type: <class 'numpy.int64'>.")
 
 
 if __name__ == '__main__':

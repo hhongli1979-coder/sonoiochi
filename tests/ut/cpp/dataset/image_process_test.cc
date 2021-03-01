@@ -1266,3 +1266,16 @@ TEST_F(MindDataImageProcess, testGetPerspectiveTransform) {
   EXPECT_TRUE(ret);
   AccuracyComparison(expect_matrix, M);
 }
+
+TEST_F(MindDataImageProcess, testGetAffineTransform) {
+  std::vector<std::vector<double>> expect_matrix = {{0.400000, 0.066667, 16.666667}, {0.000000, 0.333333, 23.333333}};
+
+  std::vector<Point> src = {Point(50, 50), Point(200, 50), Point(50, 200)};
+  std::vector<Point> dst = {Point(40, 40), Point(100, 40), Point(50, 90)};
+
+  LiteMat M;
+  bool ret = false;
+  ret = GetAffineTransform(src, dst, M);
+  EXPECT_TRUE(ret);
+  AccuracyComparison(expect_matrix, M);
+}
