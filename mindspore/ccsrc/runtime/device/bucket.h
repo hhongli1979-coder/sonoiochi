@@ -39,7 +39,10 @@ class Bucket {
         post_event_(nullptr),
         total_size_(0),
         ar_input_addr_(nullptr),
-        ar_output_addr_(nullptr) {}
+        ar_output_addr_(nullptr),
+        mul_output_ptr(nullptr),
+        mul_value_node_ptr(nullptr),
+        temp(0) {}
   virtual ~Bucket();
 
   uint32_t id() const { return id_; }
@@ -62,7 +65,11 @@ class Bucket {
   size_t total_size_;
   uint8_t *ar_input_addr_;
   uint8_t *ar_output_addr_;
+  uint8_t *mul_output_ptr;
+  uint8_t *mul_value_node_ptr;
+  float temp;
   std::string group_;
+  std::vector<size_t> align_size_list;
   std::vector<tensor::TensorPtr> grad_tensor_list_;
   std::vector<uint8_t *> new_tensor_output_addrs_;
   std::vector<kernel::AddressPtr> memcpy_input_addrs_;
@@ -72,6 +79,7 @@ class Bucket {
 
   virtual void AllocateAllReduceAddr() = 0;
   void UpdateTensorAddr();
+  virtual void LaunchSingleOpMul() = 0;
   virtual void LaunchAllReduce() = 0;
   virtual void FreeAllDeviceMem() = 0;
   virtual void FreeDeviceMem(void *dev_ptr) = 0;

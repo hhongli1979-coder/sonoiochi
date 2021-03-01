@@ -19,6 +19,7 @@
 #include <memory>
 #include "runtime/device/kernel_runtime_manager.h"
 #include "utils/profile.h"
+#include <mindspore/ccsrc/frontend/parallel/context.h>
 
 namespace mindspore::device {
 Bucket::~Bucket() {}
@@ -53,6 +54,13 @@ void Bucket::Launch() {
   pre_event_->RecordEvent();
   pre_event_->WaitEvent();
   LaunchAllReduce();
+  // mul fusion
+  auto parallel_context = parallel::ParallelContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(parallel_context);
+  auto grad_mean = parallel_context->gradients_mean();
+  if (grad_mean) {
+    LaunchSingleOpMul();
+  }
   post_event_->RecordEvent();
   UpdateTensorAddr();
   // pass event to the tensor
@@ -97,6 +105,7 @@ void Bucket::LazyDeleteOldAddr() {
 void Bucket::Release() {
   MS_LOG(INFO) << "Clear bucket:" << id_;
   grad_tensor_list_.clear();
+  align_size_list.clear();
   new_tensor_output_addrs_.clear();
   memcpy_input_addrs_.clear();
   memcpy_output_addrs_.clear();
