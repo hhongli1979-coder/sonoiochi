@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2020 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -473,7 +473,6 @@ void Cloner::CloneAllNodes(const FuncGraphPtr &func_graph, const FuncGraphPtr &t
   // Only func_graph is inlined, it cannot be found in repl;
   if (repl_func_graph_.find(func_graph) != repl_func_graph_.end()) {
     CloneOrderList(func_graph, target_func_graph);
-    CloneIsolateNodes(func_graph, target_func_graph);
   }
 }
 
@@ -495,15 +494,6 @@ void Cloner::CloneOrderList(const FuncGraphPtr &func_graph, const FuncGraphPtr &
     auto repl_cnode = dyn_cast<CNode>(it->second);
     if (repl_cnode) {
       target_func_graph->AppendOrderList(repl_cnode);
-    }
-  }
-}
-
-void Cloner::CloneIsolateNodes(const FuncGraphPtr &func_graph, const FuncGraphPtr &target_func_graph) {
-  for (auto &node : func_graph->isolate_nodes()) {
-    auto it = repl_node_.find(node);
-    if (it != repl_node_.end()) {
-      target_func_graph->AddIsolateNode(it->second);
     }
   }
 }

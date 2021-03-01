@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -212,11 +212,6 @@ FuncGraphPtr Parser::ParseFuncGraph() {
     return nullptr;
   }
 
-  // Add unused variables as isolate nodes.
-  for (auto &block : func_block_list_) {
-    block->FindIsolateVariables();
-  }
-
   RemoveUnnecessaryPhis();
 
   MS_EXCEPTION_IF_NULL(pFnBlock);
@@ -294,7 +289,7 @@ ScopePtr Parser::GetScopeForParseFunction() {
 
 FunctionBlockPtr Parser::ParseFunction(const py::object &node, const FunctionBlockPtr &block) {
   ScopePtr scope = GetScopeForParseFunction();
-  // the node created in the parsefunction context, will inherit the scope created using scope_guard
+  // The node created in the parsefunction context, will inherit the scope created using scope_guard
   ScopeGuard scope_guard(scope);
   TraceGuard trace_guard(data_converter::GetObjKey(ast()->obj())[0], GetLocation(node));
   FunctionBlockPtr pFunBlock = MakeFunctionBlock(*this);
@@ -326,16 +321,22 @@ FunctionBlockPtr Parser::ParseFunction(const py::object &node, const FunctionBlo
   }
   GenerateArgsNodeForFunction(pFunBlock, node);
 
-  // when parsing the top graph of construct, save the top graph
+  // When parsing the top graph of construct, save the top graph
   if (GetTopFuncGraph() == nullptr) {
     UpdateTopFuncGraph(pFunBlock->func_graph());
   }
 
-  // save the function node to block
+  // Save the function node to block
   pFunBlock->WriteVariable(function_name, NewValueNode(current_fg));
 
   py::object funcObj = python_adapter::GetPyObjAttr(node, "body");
   (void)ParseStatements(pFunBlock, funcObj);
+
+  // Add unused variables as isolate nodes.
+  for (auto &block : func_block_list_) {
+    // Find unused variables.
+    block->FindIsolatedNodes();
+  }
 
   if (current_fg->get_return() == nullptr) {
     py::list ret = ast_->CallParserObjMethod(PYTHON_PARSE_GET_LOCATION, node);
@@ -353,7 +354,7 @@ FunctionBlockPtr Parser::ParseStatements(FunctionBlockPtr fn_block, const py::ob
   for (size_t i = 0; i < count; ++i) {
     auto node = node_list[i];
     fn_block = ParseStatement(fn_block, node);
-    // insert appropriate depended items for the function block if it has a return node
+    // Insert appropriate depended items for the function block if it has a return node
     if (fn_block->func_graph()->get_return() != nullptr) {
       // Skip statements after 'return' (or 'break', 'continue').
       break;
@@ -366,13 +367,13 @@ FunctionBlockPtr Parser::ParseStatement(const FunctionBlockPtr &block, const py:
   TraceGuard trace_guard(GetLocation(node));
   auto node_type = ast_->GetNodeType(node);
 
-  // check the node type
+  // Check the node type
   AstMainType nodeType = node_type->main_type();
   if (nodeType != AST_MAIN_TYPE_STMT) {
     MS_LOG(INFO) << "Node type is error : " << nodeType;
     return block;
   }
-  // call the process function
+  // Call the process function
   std::string node_name = node_type->node_name();
   MS_LOG(DEBUG) << "Ast node is " << node_name;
   if (stmt_method_map_.count(node_name)) {
@@ -389,14 +390,14 @@ AnfNodePtr Parser::ParseExprNode(const FunctionBlockPtr &block, const py::object
   MS_LOG(DEBUG) << "Process ast expr";
   TraceGuard trace_guard(GetLocation(node));
   auto node_type = ast_->GetNodeType(node);
-  // check the node type
+  // Check the node type
   AstMainType node_main_type = node_type->main_type();
   if (node_main_type != AST_MAIN_TYPE_EXPR) {
     MS_LOG(ERROR) << "Node type is error : " << node_main_type;
     errcode_ = PARSE_NODE_TYPE_NO_MATCH;
     return nullptr;
   }
-  // call the process function
+  // Call the process function
   std::string node_name = node_type->node_name();
   MS_LOG(DEBUG) << "Ast node is " << node_name;
   if (expr_method_map_.count(node_name)) {
@@ -409,34 +410,34 @@ AnfNodePtr Parser::ParseExprNode(const FunctionBlockPtr &block, const py::object
   }
 }
 
-// process the expr statement and expand it
+// Process the expr statement and expand it
 FunctionBlockPtr Parser::ParseExpr(const FunctionBlockPtr &block, const py::object &node) {
   MS_LOG(DEBUG) << "Process ast Expr";
   // Expr only have value , no target
   py::tuple expand_info = ast_->CallParserObjMethod(PYTHON_PARSE_EXPAND_EXPR_STATEMENT, node);
 
-  // refer python function expand_expr_statement, expand_info is one of the following:
+  // Refer python function expand_expr_statement, expand_info is one of the following:
   // True, expr.value, x
   // True, expr.value
   // False, None, None
   // check the expand info result
   auto is_expand = py::cast<bool>(expand_info[0]);
   if (is_expand) {
-    // process the expr statement
+    // Process the expr statement
     py::object value_object = expand_info[1];
-    AnfNodePtr value_node = ParseExprNode(block, value_object);
-
+    // Make a Expr CNode.
+    AnfNodePtr call_node = ParseExprNode(block, value_object);
     if (py::len(expand_info) == 2) {
       // expression that not assigned to any variable,
       // this is usually a call with side effects,
       // e.g.: print(x)
-      // we save it as an isolate node.
-      value_node->func_graph()->AddIsolateNode(value_node);
+      // We save it as an isolated node.
+      call_node->func_graph()->AddIsolatedNode(call_node);
     } else {
       // expand the assign statement,
       // e.g.: x.append(y)  -> x = x.append(y)
       py::object target_node = expand_info[2];
-      WriteAssignVars(block, target_node, value_node);
+      WriteAssignVars(block, target_node, call_node);
     }
   }
   return block;
@@ -448,7 +449,7 @@ LocationPtr Parser::GetLocation(const py::object &node) const {
   if (ret.size() < 5) {
     MS_LOG(EXCEPTION) << "List size should not be less than 5.";
   }
-  // refer to Location::Location() for each member of ret: line, column, line_end, column_end.
+  // Refer to Location::Location() for each member of ret: line, column, line_end, column_end.
   auto location = std::make_shared<Location>(ret[0].cast<std::string>(), ret[1].cast<int64_t>(), ret[2].cast<int64_t>(),
                                              ret[3].cast<int64_t>(), ret[4].cast<int64_t>());
   return location;
@@ -466,9 +467,9 @@ void Parser::MakeConditionBlocks(const FunctionBlockPtr &pre_block, const Functi
 FunctionBlockPtr Parser::ParseReturn(const FunctionBlockPtr &block, const py::object &node) {
   MS_LOG(DEBUG) << "Process ast return";
   MS_EXCEPTION_IF_NULL(block);
-  // create return valuenode
+  // Create return valuenode
   AnfNodePtr pReturnValueNode = NewValueNode(prim::kPrimReturn);
-  // parse the return Statements value
+  // Parse the return Statements value
   py::object value = python_adapter::GetPyObjAttr(node, "value");
   AnfNodePtr pReturnStatementNode = ParseExprNode(block, value);
   // Create the cnode

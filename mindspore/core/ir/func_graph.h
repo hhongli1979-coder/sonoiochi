@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2020 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -376,19 +376,13 @@ class FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   void ClearOrderList() { order_.clear(); }
 
   // Gets nodes that not related to output, e.g. side-effect calls.
-  const std::set<AnfNodePtr> &isolate_nodes() const { return isolate_nodes_; }
+  const std::set<AnfNodePtr> &isolated_nodes() const { return isolated_nodes_; }
 
   // Add an isolate node.
-  void AddIsolateNode(const AnfNodePtr &node) { isolate_nodes_.insert(node); }
+  void AddIsolatedNode(const AnfNodePtr &node) { isolated_nodes_.emplace(node); }
 
-  // Replace an isolate node.
-  void ReplaceIsolateNode(const AnfNodePtr &old_node, const AnfNodePtr &new_node);
-
-  // Clear isolate nodes.
-  void ClearIsolateNodes() { isolate_nodes_.clear(); }
-
-  // Get isolate nodes with order as OrderList.
-  const std::vector<AnfNodePtr> GetIsolateNodesInOrder() const;
+  // Clear isolated nodes.
+  void ClearIsolatedNodes() { isolated_nodes_.clear(); }
 
   bool stub() const { return stub_; }
   void set_stub(bool stub) { stub_ = stub; }
@@ -426,9 +420,6 @@ class FuncGraph : public FuncGraphBase, public EffectInfoHolder {
 
   // global parameters used by this function.
   std::vector<AnfNodePtr> used_global_parameters_;
-
-  // isolate nodes, i.e. nodes that not related to output.
-  std::set<AnfNodePtr> isolate_nodes_;
 
   // whether there is a *args and **kwargs, and count kwonlyargs'number
   bool has_vararg_;
@@ -471,6 +462,9 @@ class FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   std::unordered_map<AbstractBasePtrList, FuncGraphPtr, abstract::AbstractBasePtrListHasher,
                      abstract::AbstractBasePtrListEqual>
     func_graph_cache_;
+
+  // Isolate nodes, only used in Parser&Resolver.
+  std::set<AnfNodePtr> isolated_nodes_;
 };
 
 inline CNodePtr NewCNode(const std::vector<AnfNodePtr> &inputs, const FuncGraphPtr &fg) {
