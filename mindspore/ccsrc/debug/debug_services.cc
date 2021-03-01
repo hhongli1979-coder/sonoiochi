@@ -294,6 +294,7 @@ void DebugServices::ReadDumpedTensor(std::vector<std::string> backend_name, std:
       while ((dir = readdir(d)) != NULL) {
         if (dir->d_type == DT_REG) {
           std::string file_name = dir->d_name;
+          std::string out_dir;
           std::size_t found = 0;
 
           if(is_sync_mode)
@@ -334,8 +335,9 @@ void DebugServices::ReadDumpedTensor(std::vector<std::string> backend_name, std:
               }
             }
           } else {
-            std::string out_dir = "/tmp/" + file_name;
-            std::string convert_command = "python /usr/local/Ascend/toolkit/tools/operator_cmp/compare/msaccucmp.pyc convert -d " + file_name + " -out " + out_dir + " -t bin";
+            out_dir = "/tmp/" + file_name;
+            std::string input_file = specific_dump_dir + "/" + file_name;
+            std::string convert_command = "python /usr/local/Ascend/toolkit/tools/operator_cmp/compare/msaccucmp.pyc convert -d " + input_file + " -out " + out_dir + " -t bin";
             system(convert_command.c_str());
 
             std::string prefix_converted_dump_file_name = file_name + ".output." + std::to_string(slot[i]); 
@@ -372,7 +374,7 @@ void DebugServices::ReadDumpedTensor(std::vector<std::string> backend_name, std:
 
             std::string shape_str = tokens[7];
             std::stringstream check_shape(shape_str);
-            while(getline(check_shape, intermediate, '.')) {
+            while(getline(check_shape, intermediate, '_')) {
               shape.push_back(std::stoul(intermediate));
             }
 
@@ -383,7 +385,7 @@ void DebugServices::ReadDumpedTensor(std::vector<std::string> backend_name, std:
           if(is_sync_mode) {
             file_path = specific_dump_dir + "/" + file_name;
           } else {
-            file_path = "/tmp/" + file_name;
+            file_path = out_dir + "/" + file_name;
           }
         
           std::ifstream infile;
