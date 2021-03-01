@@ -30,6 +30,7 @@
 #include "include/ms_tensor.h"
 #include "include/context.h"
 #include "./dataset.h"
+#include "src/train/train_utils.h"
 
 // Definition of callback function after forwarding operator.
 bool after_callback(const std::vector<mindspore::tensor::MSTensor *> &after_inputs,
@@ -195,23 +196,14 @@ float NetRunner::CheckAccuracy(mindspore::session::LiteSession *session, int max
   const std::vector<DataLabelTuple> test_set = ds.TestData();
   int tests = test_set.size() / batch_size;
   if (max_tests != -1 && max_tests < tests) tests = max_tests;
-
   for (int i = 0; i < tests; i++) {
     auto labels = FillData(inputs, test_set, (max_tests == -1));
     session->RunGraph();
-    auto outputsv = SearchOutputsForSize(session, batch_size * num_of_classes);
-    assert(outputsv != nullptr);
-    auto scores = reinterpret_cast<float *>(outputsv->MutableData());
-    for (int b = 0; b < batch_size; b++) {
-      int max_idx = 0;
-      float max_score = scores[num_of_classes * b];
-      for (int c = 0; c < num_of_classes; c++) {
-        if (scores[num_of_classes * b + c] > max_score) {
-          max_score = scores[num_of_classes * b + c];
-          max_idx = c;
-        }
-      }
-      if (labels[b] == max_idx) accuracy += 1.0;
+    auto outputs = session->GetOutputs();
+    if (inputs.at(label_index)->shape().size() == 1) {
+      accuracy += mindspore::lite::CalculateSparseClassification(inputs.at(label_index), outputs.begin()->second);
+    } else {
+      accuracy += mindspore::lite::CalculateOneHotClassification(inputs.at(label_index), outputs.begin()->second);
     }
   }
   accuracy /= static_cast<float>(batch_size * tests);
@@ -283,7 +275,7 @@ int NetRunner::train() {
   FigureInputs(inputs);
   std::cout << "data size: " << data_size << "\nbatch size: " << batch_size << "\n";
   InitDB();
-  if (num_of_classes != inputs[label_index]->shape()[1]) {
+  if (inputs[label_index]->shape().size() == 2 && num_of_classes != inputs[label_index]->shape()[1]) {
     int model_cls_num = inputs[label_index]->shape()[1];
     std::cout << "cls number mismatch:"
               << "db cls number=" << num_of_classes << " model cls number=" << model_cls_num << std::endl;
