@@ -92,8 +92,12 @@ if __name__ == '__main__':
         else:
             print("coco_root not exits.")
 
+    db_wait_begin_time = time.time()
     while not os.path.exists(mindrecord_file + ".db"):
         time.sleep(5)
+        print("there is no db file in mindrecord dir, waiting for mindrecord file...")
+        if time.time() - db_wait_begin_time >= 3600:
+            raise Exception("waiting too long time for mindrecord file")
 
     print("CHECKING MINDRECORD FILES DONE!")
 
