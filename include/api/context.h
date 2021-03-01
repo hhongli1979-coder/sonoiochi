@@ -25,7 +25,7 @@
 namespace mindspore {
 constexpr auto kDeviceTypeAscend310 = "Ascend310";
 constexpr auto kDeviceTypeAscend910 = "Ascend910";
-constexpr auto kDeviceTypeGPU = "GPU";
+constexpr auto kDeviceTypeGpu = "GPU";
 
 struct MS_API Context {
  public:
@@ -89,6 +89,9 @@ struct MS_API ModelContext : public Context {
   static void SetOpSelectImplMode(const std::shared_ptr<Context> &context,
                                   const std::vector<char> &op_select_impl_mode);
   static std::vector<char> GetOpSelectImplModeChar(const std::shared_ptr<Context> &context);
+
+  static void SetGpuTrtInferMode(const std::shared_ptr<Context> &context, const std::string &gpu_trt_infer_mode);
+  static std::string GetGpuTrtInferMode(const std::shared_ptr<Context> &context);
 };
 
 void GlobalContext::SetGlobalDeviceTarget(const std::string &device_target) {

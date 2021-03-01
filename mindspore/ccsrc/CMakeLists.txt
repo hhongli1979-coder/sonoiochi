@@ -77,6 +77,7 @@ if(ENABLE_GPU)
     if(DEFINED ENV{TENSORRT_HOME} AND NOT $ENV{TENSORRT_HOME} STREQUAL "")
         message("Enable GPU inference. Tensor-RT dir: $ENV{TENSORRT_HOME}")
         set(ENABLE_GPU_INFER TRUE)
+        add_compile_definitions(ENABLE_GPU_INFER)
         include_directories($ENV{TENSORRT_HOME}/include)
     endif()
 

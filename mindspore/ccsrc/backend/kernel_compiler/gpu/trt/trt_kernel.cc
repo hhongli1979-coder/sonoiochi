@@ -40,30 +40,27 @@ bool TrtKernel::Init(const CNodePtr &kernel_node) {
 
   size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
   for (size_t j = 0; j < output_num; j++) {
-    auto output_shape = AnfAlgo::GetInputDeviceShape(kernel_node, j);
-    auto type_id = AnfAlgo::GetInputDeviceDataType(kernel_node, j);
+    auto output_shape = AnfAlgo::GetOutputDeviceShape(kernel_node, j);
+    auto type_id = AnfAlgo::GetOutputDeviceDataType(kernel_node, j);
     size_t unit_size = UnitSizeInBytes(type_id);
     auto size_in_byte = std::accumulate(output_shape.begin(), output_shape.end(), unit_size, std::multiplies<size_t>());
-    input_size_list_.push_back(size_in_byte);
+    output_size_list_.push_back(size_in_byte);
   }
 
-  device_buffer_.reserve(input_num + output_num);
+  runtime_ = TrtPtr(nvinfer1::createInferRuntime(Singleton<TrtLogger>::Instance()));
   serialize_ = GetAttr<std::string>(kernel_node, "serialize_model");
-
-  auto logger = Singleton<TrtLogger>::Instance();
-  runtime_ = TrtPtr(nvinfer1::createInferRuntime(logger));
   engine_ = TrtPtr(runtime_->deserializeCudaEngine(serialize_.c_str(), serialize_.size(), nullptr));
+  if (SizeToInt(input_num + output_num) != engine_->getNbBindings()) {
+    MS_LOG(EXCEPTION) << "Inputs and outputs num not match. Got: " << input_num + output_num
+                      << ", expect: " << device_buffer_.size();
+  }
+
   context_ = TrtPtr(engine_->createExecutionContext());
   return true;
 }
 
 bool TrtKernel::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
                        const std::vector<AddressPtr> &outputs, void *stream) {
-  if (inputs.size() + outputs.size() != device_buffer_.size()) {
-    MS_LOG(EXCEPTION) << "Inputs and outputs num not match. Got: " << inputs.size() + outputs.size()
-                      << ", expect: " << device_buffer_.size();
-  }
-
   for (auto in : inputs) {
     device_buffer_.push_back(in->addr);
   }
@@ -72,7 +69,7 @@ bool TrtKernel::Launch(const std::vector<AddressPtr> &inputs, const std::vector<
     device_buffer_.push_back(out->addr);
   }
 
-  context_->enqueueV2(device_buffer_.data(), reinterpret_cast<cudaStream_t>(stream), nullptr);
+  context_->enqueue(1, device_buffer_.data(), reinterpret_cast<cudaStream_t>(stream), nullptr);
   return true;
 }
 }  // namespace kernel

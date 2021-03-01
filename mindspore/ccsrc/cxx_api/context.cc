@@ -29,6 +29,7 @@ constexpr auto kModelOptionOutputType = "mindspore.option.output_type";  // "FP3
 constexpr auto kModelOptionPrecisionMode = "mindspore.option.precision_mode";
 // "force_fp16", "allow_fp32_to_fp16", "must_keep_origin_dtype" or "allow_mix_precision", default as "force_fp16"
 constexpr auto kModelOptionOpSelectImplMode = "mindspore.option.op_select_impl_mode";
+constexpr auto kModelOptionGpuTrtInferMode = "mindspore.option.gpu_trt_infer_mode";
 
 namespace mindspore {
 struct Context::Data {
@@ -181,5 +182,16 @@ std::vector<char> ModelContext::GetOpSelectImplModeChar(const std::shared_ptr<Co
   MS_EXCEPTION_IF_NULL(context);
   const std::string &ref = GetValue<std::string>(context, kModelOptionOpSelectImplMode);
   return StringToChar(ref);
+}
+
+void ModelContext::SetGpuTrtInferMode(const std::shared_ptr<Context> &context,
+                                      const std::string &gpu_trt_infer_mode) {
+  MS_EXCEPTION_IF_NULL(context);
+  context->params[kModelOptionGpuTrtInferMode] = gpu_trt_infer_mode;
+}
+
+std::string ModelContext::GetGpuTrtInferMode(const std::shared_ptr<Context> &context) {
+  MS_EXCEPTION_IF_NULL(context);
+  return GetValue<std::string>(context, kModelOptionGpuTrtInferMode);
 }
 }  // namespace mindspore

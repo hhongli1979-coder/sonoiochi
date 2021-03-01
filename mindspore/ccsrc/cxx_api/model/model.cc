@@ -24,7 +24,7 @@ namespace {
 const std::map<std::string, std::set<ModelType>> kSupportedModelMap = {
   {kDeviceTypeAscend310, {kOM, kMindIR}},
   {kDeviceTypeAscend910, {kMindIR}},
-  {kDeviceTypeGPU, {kMindIR}},
+  {kDeviceTypeGpu, {kMindIR}},
 };
 }
 Status Model::Build() {
