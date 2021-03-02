@@ -1104,6 +1104,9 @@ class Neg(PrimitiveWithInfer):
     Outputs:
         Tensor, has the same shape and dtype as input.
 
+    Raises:
+        ValueError: if `input_x` is None.
+
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
