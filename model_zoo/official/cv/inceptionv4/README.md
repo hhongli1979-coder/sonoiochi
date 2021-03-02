@@ -1,4 +1,4 @@
-# InceptionV4 for Ascend
+# InceptionV4
 
 - [InceptionV4 Description](#InceptionV4-description)
 - [Model Architecture](#model-architecture)
@@ -50,8 +50,8 @@ For FP16 operators, if the input data type is FP32, the backend of MindSpore wil
 
 # [Environment Requirements](#contents)
 
-- Hardware（Ascend）
-    - Prepare hardware environment with Ascend processor. If you want to try Ascend  , please send the [application form](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) to ascend@huawei.com. Once approved, you can get the resources.
+- Hardware（Ascend/GPU）
+    - Prepare hardware environment with Ascend or GPU processor. If you want to try Ascend  , please send the [application form](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) to ascend@huawei.com. Once approved, you can get the resources.
 - Framework
     - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
@@ -70,6 +70,9 @@ For FP16 operators, if the input data type is FP32, the backend of MindSpore wil
     ├─run_standalone_train_ascend.sh    # launch standalone training with ascend platform(1p)
     ├─run_distribute_train_ascend.sh    # launch distributed training with ascend platform(8p)
     └─run_eval_ascend.sh                # launch evaluating with ascend platform
+    ├─run_standalone_train_gpu.sh    # launch standalone training with gpu platform(1p)
+    ├─run_distribute_train_gpu.sh    # launch distributed training with gpu platform(8p)
+    └─run_eval_gpu.sh                # launch evaluating with gpu platform
   ├─src
     ├─config.py                       # parameter configuration
     ├─dataset.py                      # data preprocessing
@@ -125,6 +128,15 @@ sh scripts/run_standalone_train_ascend.sh DEVICE_ID DATA_DIR
 >
 > This is processor cores binding operation regarding the `device_num` and total processor numbers. If you are not expect to do it, remove the operations `taskset` in `scripts/run_distribute_train.sh`
 
+- GPU:
+
+```bash
+# distribute training example(8p)
+sh scripts/run_distribute_train_gpu.sh DATASET_PATH PRE_TRAINED(optional)
+# standalone training
+sh scripts/run_standalone_train_gpu.sh DEVICE_ID DATASET_PATH PRE_TRAINED(optional)
+```
+
 ### Launch
 
 ```bash
@@ -135,11 +147,18 @@ sh scripts/run_standalone_train_ascend.sh DEVICE_ID DATA_DIR
       sh scripts/run_distribute_train_ascend.sh RANK_TABLE_FILE DATA_PATH DATA_DIR
       # standalone training
       sh scripts/run_standalone_train_ascend.sh DEVICE_ID DATA_DIR
+      GPU:
+      # distribute training example(8p)
+      sh scripts/run_distribute_train_gpu.sh DATASET_PATH PRE_TRAINED(optional)
+      # standalone training
+      sh scripts/run_standalone_train_gpu.sh DEVICE_ID DATASET_PATH PRE_TRAINED(optional)
 ```
 
 ### Result
 
 Training result will be stored in the example path. Checkpoints will be stored at `ckpt_path` by default, and training log  will be redirected to `./log.txt` like following.
+
+- Ascend:
 
 ```python
 epoch: 1 step: 1251, loss is 5.4833196
@@ -148,6 +167,17 @@ epoch: 2 step: 1251, loss is 4.093194
 Epoch time: 288520.628, per step time: 230.632
 epoch: 3 step: 1251, loss is 3.6242008
 Epoch time: 288507.506, per step time: 230.622
+```
+
+- GPU:
+
+```python
+epoch: 248 step: 1251, loss is 0.8227742
+epoch time: 2090391.387 ms, per step time: 1670.017 ms
+epoch: 249 step: 1251, loss is 0.6026017
+epoch time: 2090271.234 ms, per step time: 1669.921 ms
+epoch: 250 step: 1251, loss is 0.5341303
+epoch time: 2090271.213 ms, per step time: 1669.921 ms
 ```
 
 ## [Eval process](#contents)
@@ -162,6 +192,12 @@ You can start training using python or shell scripts. The usage of shell scripts
   sh scripts/run_eval_ascend.sh DEVICE_ID DATA_DIR CHECKPOINT_PATH
 ```
 
+- GPU:
+
+```bash
+  sh scripts/run_eval_gpu.sh DEVICE_ID DATASET_PATH CHECKPOINT_PATH
+```
+
 ### Launch
 
 ```bash
@@ -169,6 +205,9 @@ You can start training using python or shell scripts. The usage of shell scripts
   shell:
       Ascend:
             sh scripts/run_eval_ascend.sh DEVICE_ID DATA_DIR CHECKPOINT_PATH
+      GPU:
+            sh scripts/run_eval_gpu.sh DEVICE_ID DATASET_PATH CHECKPOINT_PATH
+
 ```
 
 > checkpoint can be produced in training process.
@@ -177,8 +216,16 @@ You can start training using python or shell scripts. The usage of shell scripts
 
 Evaluation result will be stored in the example path, you can find result like the following in `eval.log`.
 
+- Ascend:
+
 ```python
 metric: {'Loss': 0.9849, 'Top1-Acc':0.7985, 'Top5-Acc':0.9460}
+```
+
+- GPU:
+
+```python
+metric: {'Loss': 0.8969, 'Top1-Acc':0.8010, 'Top5-Acc':0.9464}
 ```
 
 # [Model description](#contents)
@@ -187,39 +234,39 @@ metric: {'Loss': 0.9849, 'Top1-Acc':0.7985, 'Top5-Acc':0.9460}
 
 ### Training Performance
 
-| Parameters                 | Ascend                                                       |
-| -------------------------- | ------------------------------------------------------------ |
-| Model Version              | InceptionV4                                                  |
-| Resource                   | Ascend 910, cpu:2.60GHz 192cores, memory:755G                |
-| uploaded Date              | 11/04/2020                                                   |
-| MindSpore Version          | 1.0.0                                                        |
-| Dataset                    | 1200k images                                                 |
-| Batch_size                 | 128                                                          |
-| Training Parameters        | src/config.py                                                |
-| Optimizer                  | RMSProp                                                      |
-| Loss Function              | SoftmaxCrossEntropyWithLogits                                |
-| Outputs                    | probability                                                  |
-| Loss                       | 0.98486                                                      |
-| Accuracy (8p)              | ACC1[79.85%] ACC5[94.60%]                                    |
-| Total time (8p)            | 20h                                                          |
-| Params (M)                 | 153M                                                         |
-| Checkpoint for Fine tuning | 2135M                                                        |
-| Scripts                    | [inceptionv4 script](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/inceptionv4) |
+| Parameters                 | Ascend                                          | GPU                           |
+| -------------------------- | ----------------------------------------------- | ----------------------------- |
+| Model Version              | InceptionV4                                     | InceptionV4                   |
+| Resource                   | Ascend 910, cpu:2.60GHz 192cores, memory:755G   | Tesla V100-PCIE               |
+| uploaded Date              | 11/04/2020                                      | 03/02/2021                    |
+| MindSpore Version          | 1.0.0                                           | master                        |
+| Dataset                    | 1200k images                                    | 1200k images                  |
+| Batch_size                 | 128                                             | 128                           |
+| Training Parameters        | src/config.py                                   | src/config.py                 |
+| Optimizer                  | RMSProp                                         | RMSProp                       |
+| Loss Function              | SoftmaxCrossEntropyWithLogits                   | SoftmaxCrossEntropyWithLogits |
+| Outputs                    | probability                                     | probability                   |
+| Loss                       | 0.98486                                         | 0.8969                        |
+| Accuracy (8p)              | ACC1[79.85%] ACC5[94.60%]                       | ACC1[80.10%] ACC5[94.64%]     |
+| Total time (8p)            | 20h                                             | 120h                          |
+| Params (M)                 | 153M                                            | 153M                          |
+| Checkpoint for Fine tuning | 2135M                                           | 490M                          |
+| Scripts                    | [inceptionv4 script](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/inceptionv4) | [inceptionv4 script](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/inceptionv4) |
 
 #### Inference Performance
 
-| Parameters          | Ascend                 |
-| ------------------- | --------------------------- |
-| Model Version       | InceptionV4                 |
-| Resource            | Ascend 910, cpu:2.60GHz 192cores, memory:755G         |
-| Uploaded Date       | 11/04/2020                 |
-| MindSpore Version   | 1.0.0              |
-| Dataset             | 50k images                  |
-| Batch_size          | 128                         |
-| Outputs             | probability                 |
-| Accuracy            | ACC1[79.85%] ACC5[94.60%] |
-| Total time          | 2mins                      |
-| Model for inference | 2135M (.ckpt file)   |
+| Parameters          | Ascend                                        | GPU                        |
+| ------------------- | --------------------------------------------- | -------------------------- |
+| Model Version       | InceptionV4                                   | InceptionV4                |
+| Resource            | Ascend 910, cpu:2.60GHz 192cores, memory:755G | Tesla V100-PCIE            |
+| Uploaded Date       | 11/04/2020                                    | 03/02/2021                 |
+| MindSpore Version   | 1.0.0                                         | master                     |
+| Dataset             | 50k images                                    | 50k images                 |
+| Batch_size          | 128                                           | 128                        |
+| Outputs             | probability                                   | probability                |
+| Accuracy            | ACC1[79.85%] ACC5[94.60%]                     | ACC1[80.10%] ACC5[94.64%]  |
+| Total time          | 2mins                                         | 2mins                      |
+| Model for inference | 2135M (.ckpt file)                            | 490M (.ckpt file)          |
 
 #### Training performance results
 
@@ -229,7 +276,7 @@ metric: {'Loss': 0.9849, 'Top1-Acc':0.7985, 'Top5-Acc':0.9460}
 
 | **Ascend** | train performance |
 | :--------: | :---------------: |
-|     8p     |     4430 img/s     |
+|     8p     |     4430 img/s    |
 
 # [Description of Random Situation](#contents)
 

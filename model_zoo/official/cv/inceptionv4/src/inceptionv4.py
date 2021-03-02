@@ -269,8 +269,10 @@ class Inceptionv4(nn.Cell):
         is_train : in train mode, turn on the dropout.
 
     """
-    def __init__(self, in_channels=3, classes=1000, k=192, l=224, m=256, n=384, is_train=True):
+    def __init__(self, in_channels=3, classes=1000, k=192, l=224, m=256, n=384, is_train=True,
+                 platform="Ascend"):
         super(Inceptionv4, self).__init__()
+        self.platform = platform
         blocks = []
         blocks.append(Stem(in_channels))
         for _ in range(4):
@@ -284,8 +286,11 @@ class Inceptionv4(nn.Cell):
         self.features = nn.SequentialCell(blocks)
 
         self.avgpool = P.ReduceMean(keep_dims=False)
-        self.softmax = nn.DenseBnAct(
-            1536, classes, weight_init="XavierUniform", has_bias=True, has_bn=True, activation="logsoftmax")
+        if self.platform == "Ascend":
+            self.softmax = nn.DenseBnAct(
+                1536, classes, weight_init="XavierUniform", has_bias=True, has_bn=True, activation="logsoftmax")
+        elif self.platform == "GPU":
+            self.softmax = nn.Dense(1536, classes)
 
         if is_train:
             self.dropout = nn.Dropout(0.20)
@@ -297,7 +302,8 @@ class Inceptionv4(nn.Cell):
     def construct(self, x):
         x = self.features(x)
         x = self.avgpool(x, (2, 3))
-        x = self.bn0(x)
+        if self.platform == "Ascend":
+            x = self.bn0(x)
         x = self.dropout(x)
         x = self.softmax(x)
         return x
