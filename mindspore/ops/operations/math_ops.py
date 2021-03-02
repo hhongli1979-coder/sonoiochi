@@ -1338,6 +1338,9 @@ class Mul(_MathBinaryOp):
         Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with higher precision or higher digits among the two inputs.
 
+    Raises:
+        ValueError: When `input_x` and `input_y` are not the same shape.
+
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
