@@ -438,7 +438,7 @@ void DebugServices::ReadDumpedTensor(std::vector<std::string> backend_name, std:
 
 std::vector<std::shared_ptr<TensorData>> DebugServices::ReadNeededDumpedTensors(unsigned int iteration) {
 
-  // get a list of nodes and devices they are on to monitor
+  // get a list of nodes and the devices they are on to monitor
   unsigned int graph_id = 1;
   std::vector<std::shared_ptr<TensorData>> tensor_list;
   std::map<uint32_t, std::unordered_set<std::string>> devices_to_nodes;
@@ -483,7 +483,12 @@ std::vector<std::shared_ptr<TensorData>> DebugServices::ReadNeededDumpedTensors(
       std::string orig_name = node;
       std::string dump_style_name = node;
       const std::string strsrc = "/";
-      const std::string strdst = "--";
+      std::string strdst;
+      if(is_sync_mode) {
+        strdst = "--";
+      } else {
+        strdst = "_";
+      }
       std::string::size_type pos = 0;
       std::string::size_type srclen = strsrc.size();
       std::string::size_type dstlen = strdst.size();
@@ -492,7 +497,10 @@ std::vector<std::shared_ptr<TensorData>> DebugServices::ReadNeededDumpedTensors(
         dump_style_name.replace(pos, srclen, strdst);
         pos += dstlen;
       }
-      dump_style_name.append("_output_");
+
+      if(is_sync_mode) {
+        dump_style_name.append("_output_");
+      }
 
       proto_to_dump.push_back(std::tuple<std::string, std::string>(orig_name, dump_style_name));
 
@@ -508,41 +516,81 @@ std::vector<std::shared_ptr<TensorData>> DebugServices::ReadNeededDumpedTensors(
           std::string file_name = dir->d_name;
           for (auto &node: proto_to_dump) {
             std::string dump_name = std::get<1>(node);
-            std::size_t found = file_name.rfind(dump_name, 0);
+            std::size_t found = 0;
+
+            if(is_sync_mode)
+            {
+              found = file_name.rfind(dump_name, 0);
+            }
+            else {
+              std::string file_name_w_o_prefix = file_name.substr(file_name.find('.') + 1);
+              found = file_name_w_o_prefix.rfind(dump_name, 0);
+            }
+
             if (found == 0) {
-              // get the slot from the name
-              size_t slot = 0;
-              std::string delimiter = "_";
-              unsigned int start_pos = dump_name.length();
-              unsigned int end_pos = file_name.find(delimiter, start_pos);
-              std::string item = file_name.substr(start_pos, end_pos-start_pos);
-              slot = std::stoul(item);
 
-              // add a TensorData entry (data will be read when needed)
-              std::vector<int64_t> shape;
-              std::string orig_name = std::get<0>(node);
-              auto tensor_data = std::make_shared<TensorData>();
-              tensor_data->SetName(orig_name);
-              tensor_data->SetExecutionOrder(0);
-              tensor_data->SetSlot(slot);
-              tensor_data->SetIteration(iteration);
-              tensor_data->SetDeviceId(device_id);
-              tensor_data->SetDataPtr(NULL);
-              tensor_data->SetByteSize(0);
-              tensor_data->SetType("");
-              tensor_data->SetShape(shape);
+              std::vector<size_t> slot_list;
+              if(is_sync_mode) {
+                // get the slot from the name
+                std::string delimiter = "_";
+                unsigned int start_pos = dump_name.length();
+                unsigned int end_pos = file_name.find(delimiter, start_pos);
+                std::string item = file_name.substr(start_pos, end_pos-start_pos);
+                slot_list.push_back(std::stoul(item));
+              } else {
+                std::string out_dir = "/tmp/" + file_name;
+                std::string input_file = specific_dump_dir + "/" + file_name;
+                std::string convert_command = "python /usr/local/Ascend/toolkit/tools/operator_cmp/compare/msaccucmp.pyc convert -d " + input_file + " -out " + out_dir + " -t bin";
+                system(convert_command.c_str());
 
-              tensor_list.push_back(tensor_data);
+                std::string prefix_converted_dump_file_name = file_name + ".output.";
+                DIR *convert_dir_ptr = opendir(out_dir.c_str());
+                if (convert_dir_ptr != nullptr) {
+                  struct dirent *convert_dir_contents = nullptr;
+                  while ((convert_dir_contents = readdir(convert_dir_ptr)) != NULL) {
+                    if (convert_dir_contents->d_type == DT_REG) {
+                        std::string converted_file_name = convert_dir_contents->d_name;
+                        std::size_t found_c = converted_file_name.find(prefix_converted_dump_file_name);
+                        if (found_c != 0) {
+                          continue;
+                        }
+                        std::size_t slot_start_pos = prefix_converted_dump_file_name.length();
+                        std::size_t slot_end_pos = converted_file_name.find(".", slot_start_pos) - 1;
+                        std::string slot_item = converted_file_name.substr(slot_start_pos, slot_end_pos - slot_start_pos + 1);
+                        slot_list.push_back(std::stoul(slot_item));
+                    }
+                  }
+                } else {
+                  MS_LOG(INFO) << out_dir << " directory does not exist!";
+                }
+                closedir(convert_dir_ptr);
+              }
+
+              for (auto slot: slot_list) {
+                // add a TensorData entry (data will be read when needed)
+                std::vector<int64_t> shape;
+                std::string orig_name = std::get<0>(node);
+                auto tensor_data = std::make_shared<TensorData>();
+                tensor_data->SetName(orig_name);
+                tensor_data->SetExecutionOrder(0);
+                tensor_data->SetSlot(slot);
+                tensor_data->SetIteration(iteration);
+                tensor_data->SetDeviceId(device_id);
+                tensor_data->SetDataPtr(NULL);
+                tensor_data->SetByteSize(0);
+                tensor_data->SetType("");
+                tensor_data->SetShape(shape);
+
+                tensor_list.push_back(tensor_data);
+              }
 
               break;
+
             }
           }
-
-
         }
       }
     }
-
   }
 
   return tensor_list;
