@@ -131,9 +131,6 @@ epoch_num = 1
 if (len(sys.argv) > 1):
     epoch_num = int(sys.argv[1])
 
-
-n = TinyBertModel(config=bert_student_net_cfg, is_training=True, use_one_hot_embeddings=False)
-
 # x=M.Tensor(np.ones((32,3,224,224)), M.float32)
 input_ids = M.Tensor(np.zeros((32, 128), np.int32))
 token_type_id = M.Tensor(np.zeros((32, 128), np.int32))
