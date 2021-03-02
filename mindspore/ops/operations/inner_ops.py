@@ -35,6 +35,9 @@ class ScalarCast(PrimitiveWithInfer):
     Outputs:
         Scalar. The type is the same as the python type corresponding to `input_y`.
 
+    Raises:
+        TypeError: If neither `input_x` nor `input_y` is not a constant value.
+
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
@@ -80,6 +83,11 @@ class Randperm(PrimitiveWithInfer):
 
     Outputs:
         - **output** (Tensor) - The output Tensor with shape: (`max_length`,) and type: `dtype`.
+
+    Raises:
+        TypeError: If neither `max_length` nor `pad` is not a int.
+        TypeError: If `n` is not a tensor.
+        TypeError: If `n` has non-Int elements.
 
     Supported Platforms:
         ``Ascend``
@@ -137,6 +145,10 @@ class NoRepeatNGram(PrimitiveWithInfer):
 
     Outputs:
         - **log_probs** (Tensor) - The output Tensor with same shape and type as original `log_probs`.
+
+    Raises:
+        TypeError: If `ngram_size` is not a int.
+        TypeError: If neither `state_seq` nor `log_probs` is a tensor.
 
     Supported Platforms:
         ``Ascend``
