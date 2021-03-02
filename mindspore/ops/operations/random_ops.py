@@ -142,6 +142,11 @@ class Gamma(PrimitiveWithInfer):
         Tensor. The shape must be the broadcasted shape of Input "shape" and shapes of alpha and beta.
         The dtype is float32.
 
+    Raises:
+        TypeError: If neither `seed` nor `seed2` is not a int.
+        TypeError: If neither `alpha` nor `beta` is a tensor or float32.
+        ValueError: If `shape` is not a const.
+
     Supported Platforms:
         ``Ascend``
 
