@@ -73,6 +73,9 @@
 #ifdef ENABLE_DUMP_IR
 #include "debug/rdr/running_data_recorder.h"
 #endif
+#if ENABLE_GPU_INFER
+#include "backend/optimizer/trt_pass/trt_partition.h"
+#endif
 
 namespace mindspore {
 namespace session {
@@ -127,6 +130,9 @@ void GPUSession::Optimize(const std::shared_ptr<KernelGraph> &kernel_graph) {
   MS_EXCEPTION_IF_NULL(context_ptr);
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto pm = std::make_shared<opt::PassManager>();
+#ifdef ENABLE_GPU_INFER
+  pm->AddPass(std::make_shared<opt::TrtPartition>());
+#endif
   pm->AddPass(std::make_shared<opt::AdamWeightDecayFusion>());
   pm->AddPass(std::make_shared<opt::AdamFusion>());
   pm->AddPass(std::make_shared<opt::ApplyMomentumWeightDecayScaleFusion>());

@@ -157,12 +157,13 @@ void KernelRuntime::RunOpAssignInputMemory(const std::vector<tensor::TensorPtr> 
                                            const session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(mem_manager_);
-  if (input_tensors.size() != graph->inputs().size()) {
+  auto size = graph->inputs().size();
+  if (input_tensors.size() != size) {
     MS_LOG(EXCEPTION) << "Input tensors size " << input_tensors.size()
-                      << " should be equal to graph input parameter size " << graph->inputs().size();
+                      << " should be equal to graph input parameter size " << size;
   }
 
-  for (size_t input_index = 0; input_index < graph->inputs().size(); ++input_index) {
+  for (size_t input_index = 0; input_index < size; ++input_index) {
     auto item = graph->inputs()[input_index];
     MS_EXCEPTION_IF_NULL(item);
     if (!item->isa<Parameter>()) {
