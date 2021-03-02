@@ -34,7 +34,7 @@ from .utils_const import _infer_out_shape, _check_axis_valid, _get_device, \
     _raise_value_error, _check_matmul_shapes, _promote, _check_axis_type, _canonicalize_axis, \
     _max, _is_shape_empty, _type_convert, _check_is_int, _check_dtype, _list_comprehensions, \
     _tuple_setitem, _add_unit_axes, _seq_prod, _check_axis_in_range, _make_tensor, _expanded_shape, \
-    _promote_for_trigonometric
+    _promote_for_trigonometric, _raise_out_not_support
 from .utils import _is_scalar, _expand, _broadcast_to, _broadcast_to_shape, _get_size, \
     _check_input_tensor, _to_tensor, _isnan
 
@@ -55,30 +55,18 @@ _cumsum_default = P.CumSum()
 _concat = P.Concat(-1)
 
 
-def absolute(x, out=None, where=True, dtype=None):
+def absolute(x, dtype=None, **kwargs):
     """
     Calculates the absolute value element-wise.
 
     Note:
-        Numpy arguments `casting`, `order`, `dtype`, `subok`, `signature`, and `extobj` are
-        not supported.
-        When `where` is provided, `out` must have a tensor value. `out` is not supported
-        for storing the result, however it can be used in combination with `where` to set
-        the value at indices for which `where` is set to False.
+        Numpy arguments `out`, `where`, `casting`, `order`, `subok`, `signature`, and
+        `extobj` are not supported.
         Currently the backend kernel only supports float calculation, if the input
         is not a `float`, then it will be casted to :class:`mstype.float32` and casted back.
 
     Args:
         x (Tensor): Tensor to be used for calculation.
-        out (Tensor or None, optional): defaults to None.
-        where (Tensor or None, optional): For any non-default value of type other
-            than :class:`Tensor` or :class:`None`, the output retains its original value.
-            This condition is broadcasted over the input. At locations where the
-            condition is `True`, the out array will be set to the ufunc result.
-            Elsewhere, the out array will retain its original value. Note that
-            if an uninitialized out array is created via the default ``out=None``,
-            locations within it where the condition is `False` will remain
-            uninitialized.
         dtype (:class:`mindspore.dtype`, optional): defaults to None. Overrides the dtype of the
             output Tensor.
 
@@ -101,8 +89,8 @@ def absolute(x, out=None, where=True, dtype=None):
     original_dtype = x.dtype
     if not _check_is_float(original_dtype) and dtype is None:
         x = x.astype(mstype.float32)
-        return _apply_tensor_op(F.absolute, x, out=out, where=where, dtype=dtype).astype(original_dtype)
-    return _apply_tensor_op(F.absolute, x, out=out, where=where, dtype=dtype)
+        return _apply_tensor_op(F.absolute, x, dtype=dtype, **kwargs).astype(original_dtype)
+    return _apply_tensor_op(F.absolute, x, dtype=dtype, **kwargs)
 
 
 def count_nonzero(x, axis=None, keepdims=False):
@@ -142,13 +130,16 @@ def count_nonzero(x, axis=None, keepdims=False):
     return C.count_nonzero(x=x, axis=axis, keep_dims=keepdims)
 
 
-def clip(x, xmin, xmax, out=None, where=True, dtype=None):
+def clip(x, xmin, xmax, dtype=None, **kwargs):
     """
     Clips (limits) the values in an array.
 
     Given an interval, values outside the interval are clipped to the interval edges.
     For example, if an interval of :math:`[0, 1]` is specified, values smaller than 0 become 0,
     and values larger than 1 become 1.
+
+    Note:
+        Numpy argument `out`, `where` is not supported.
 
     Args:
         x (Tensor): Tensor containing elements to clip.
@@ -158,15 +149,6 @@ def clip(x, xmin, xmax, out=None, where=True, dtype=None):
             on upper interval edge. Not more than one of `xmin` and `xmax` may be None.
             If `xmin` or `xmax` are tensors, then the three tensors will be broadcasted
             to match their shapes.
-        out (Tensor or None): optional, default to None.
-        where (Tensor or None, optional): For any non-default value of type other
-            than :class:`Tensor` or :class:`None`, the output retains its original value.
-            This condition is broadcasted over the input. At locations where the
-            condition is `True`, the out array will be set to the ufunc result.
-            Elsewhere, the out array will retain its original value. Note that
-            if an uninitialized out array is created via the default ``out=None``,
-            locations within it where the condition is `False` will remain
-            uninitialized.
         dtype (:class:`mindspore.dtype`, optional): defaults to None. Overrides the dtype of the
             output Tensor.
 
@@ -184,30 +166,26 @@ def clip(x, xmin, xmax, out=None, where=True, dtype=None):
         >>> print(output)
         [1 2 2 0 0 2 2 0]
     """
+    if 'out' in kwargs:
+        _raise_out_not_support()
     if xmin is None and xmax is None:
         _raise_value_error("One of max or min must be given.")
     if xmin is not None:
-        x = maximum(x, xmin, out=out, where=where, dtype=dtype)
+        x = maximum(x, xmin, dtype=dtype)
     if xmax is not None:
-        x = minimum(x, xmax, out=out, where=where, dtype=dtype)
+        x = minimum(x, xmax, dtype=dtype)
     return x
 
 
-def deg2rad(x, out=None, where=True, dtype=None):
+def deg2rad(x, dtype=None, **kwargs):
     """
     Converts angles from degrees to radians.
 
+    Note:
+        Numpy argument `out`, `where` is not supported.
+
     Args:
         x (Tensor): Angles in degrees.
-        out (Tensor or None, optional): defaults to None.
-        where (Tensor or None, optional): For any non-default value of type other
-            than :class:`Tensor` or :class:`None`, the output retains its original value.
-            This condition is broadcasted over the input. At locations where the
-            condition is `True`, the out array will be set to the ufunc result.
-            Elsewhere, the out array will retain its original value. Note that
-            if an uninitialized out array is created via the default ``out=None``,
-            locations within it where the condition is `False` will remain
-            uninitialized.
         dtype (:class:`mindspore.dtype`, optional): defaults to None. Overrides the dtype of the
             output Tensor.
 
@@ -228,28 +206,24 @@ def deg2rad(x, out=None, where=True, dtype=None):
         >>> print(output)
         [ 0.01745329  0.03490658  0.05235988 -0.06981317 -0.08726647]
     """
+    if 'out' in kwargs:
+        _raise_out_not_support()
     _check_input_tensor(x)
 
     def convert(a):
         return a * pi / 180.0
-    return _apply_tensor_op(convert, x, out=out, where=where, dtype=dtype)
+    return _apply_tensor_op(convert, x, dtype=dtype, **kwargs)
 
 
-def rad2deg(x, out=None, where=True, dtype=None):
+def rad2deg(x, dtype=None, **kwargs):
     """
     Converts angles from radians to degrees.
 
+    Note:
+        Numpy argument `out`, `where` is not supported.
+
     Args:
         x (Tensor): Angles in radians.
-        out (Tensor or None, optional): defaults to None.
-        where (Tensor or None, optional): For any non-default value of type other
-            than :class:`Tensor` or :class:`None`, the output retains its original value.
-            This condition is broadcasted over the input. At locations where the
-            condition is `True`, the out array will be set to the ufunc result.
-            Elsewhere, the out array will retain its original value. Note that
-            if an uninitialized out array is created via the default ``out=None``,
-            locations within it where the condition is `False` will remain
-            uninitialized.
         dtype (:class:`mindspore.dtype`, optional): defaults to None. Overrides the dtype of the
             output Tensor.
 
@@ -269,36 +243,26 @@ def rad2deg(x, out=None, where=True, dtype=None):
         >>> print(output)
         [  57.295776  114.59155   171.88733  -229.1831   -286.47888 ]
     """
+    if 'out' in kwargs:
+        _raise_out_not_support()
     _check_input_tensor(x)
 
     def convert(a):
         return a * 180.0 / pi
-    return _apply_tensor_op(convert, x, out=out, where=where, dtype=dtype)
+    return _apply_tensor_op(convert, x, dtype=dtype, **kwargs)
 
 
-def add(x1, x2, out=None, where=True, dtype=None):
+def add(x1, x2, dtype=None, **kwargs):
     """
     Adds arguments element-wise.
 
     Note:
-        Numpy arguments `casting`, `order`, `dtype`, `subok`, `signature`, and `extobj` are
-        not supported.
-        When `where` is provided, `out` must have a tensor value. `out` is not supported
-        for storing the result, however it can be used in combination with `where` to set
-        the value at indices for which `where` is set to False.
+        Numpy arguments `out`, `where`, `casting`, `order`, `subok`, `signature`, and
+        `extobj` are not supported.
 
     Args:
         x1 (Tensor): input to be added.
         x2 (Tensor): input to be added.
-        out (Tensor or None, optional): defaults to None.
-        where (Tensor or None, optional): For any non-default value of type other
-            than :class:`Tensor` or :class:`None`, the output retains its original value.
-            This condition is broadcasted over the input. At locations where the
-            condition is `True`, the out array will be set to the ufunc result.
-            Elsewhere, the out array will retain its original value. Note that
-            if an uninitialized out array is created via the default ``out=None``,
-            locations within it where the condition is `False` will remain
-            uninitialized.
         dtype (:class:`mindspore.dtype`, optional): defaults to None. Overrides the dtype of the
             output Tensor.
 
@@ -325,33 +289,21 @@ def add(x1, x2, out=None, where=True, dtype=None):
     # so we use tensor_sub as a substitute solution
     if _get_device() == 'CPU':
         _check_input_tensor(x1, x2)
-        return subtract(x1, F.neg_tensor(x2), out=out, where=where, dtype=dtype)
-    return _apply_tensor_op(F.tensor_add, x1, x2, out=out, where=where, dtype=dtype)
+        return subtract(x1, F.neg_tensor(x2), dtype=dtype, **kwargs)
+    return _apply_tensor_op(F.tensor_add, x1, x2, dtype=dtype, **kwargs)
 
 
-def subtract(x1, x2, out=None, where=True, dtype=None):
+def subtract(x1, x2, dtype=None, **kwargs):
     """
     Subtracts arguments, element-wise.
 
     Note:
-        Numpy arguments `casting`, `order`, `dtype`, `subok`, `signature`, and `extobj` are
-        not supported.
-        When `where` is provided, `out` must have a tensor value. `out` is not supported
-        for storing the result, however it can be used in combination with `where` to set
-        the value at indices for which `where` is set to False.
+        Numpy arguments `out`, `where`, `casting`, `order`, `subok`, `signature`, and
+        `extobj` are not supported.
 
     Args:
         x1 (Tensor): the input to be subtracted from.
         x2 (Tensor): the input to be subtracted by.
-        out (Tensor or None, optional): defaults to None.
-        where (Tensor or None, optional): For any non-default value of type other
-            than :class:`Tensor` or :class:`None`, the output retains its original value.
-            This condition is broadcasted over the input. At locations where the
-            condition is `True`, the out array will be set to the ufunc result.
-            Elsewhere, the out array will retain its original value. Note that
-            if an uninitialized out array is created via the default ``out=None``,
-            locations within it where the condition is `False` will remain
-            uninitialized.
         dtype (:class:`mindspore.dtype`, optional): defaults to None. Overrides the dtype of the
             output Tensor.
 
@@ -374,32 +326,20 @@ def subtract(x1, x2, out=None, where=True, dtype=None):
         [-2, -2],
         [-2, -2]]
     """
-    return _apply_tensor_op(F.tensor_sub, x1, x2, out=out, where=where, dtype=dtype)
+    return _apply_tensor_op(F.tensor_sub, x1, x2, dtype=dtype, **kwargs)
 
 
-def multiply(x1, x2, out=None, where=True, dtype=None):
+def multiply(x1, x2, dtype=None, **kwargs):
     """
     Multiplies arguments element-wise.
 
     Note:
-        Numpy arguments `casting`, `order`, `dtype`, `subok`, `signature`, and `extobj` are
-        not supported.
-        When `where` is provided, `out` must have a tensor value. `out` is not supported
-        for storing the result, however it can be used in combination with `where` to set
-        the value at indices for which `where` is set to False.
+        Numpy arguments `out`, `where`, `casting`, `order`, `subok`, `signature`, and
+        `extobj` are not supported.
 
     Args:
         x1 (Tensor): input tensor to be multiplied.
         x2 (Tensor): input tensor to be multiplied.
-        out (Tensor or None, optional): defaults to None.
-        where (Tensor or None, optional): For any non-default value of type other
-            than :class:`Tensor` or :class:`None`, the output retains its original value.
-            This condition is broadcasted over the input. At locations where the
-            condition is `True`, the out array will be set to the ufunc result.
-            Elsewhere, the out array will retain its original value. Note that
-            if an uninitialized out array is created via the default ``out=None``,
-            locations within it where the condition is `False` will remain
-            uninitialized.
         dtype (:class:`mindspore.dtype`, optional): defaults to None. Overrides the dtype of the
             output Tensor.
 
@@ -429,10 +369,10 @@ def multiply(x1, x2, out=None, where=True, dtype=None):
         shape_out = _infer_out_shape(F.shape(x1), F.shape(x2))
         x1 = _broadcast_to_shape(x1, shape_out)
         x2 = _broadcast_to_shape(x2, shape_out)
-    return _apply_tensor_op(F.tensor_mul, x1, x2, out=out, where=where, dtype=dtype)
+    return _apply_tensor_op(F.tensor_mul, x1, x2, dtype=dtype, **kwargs)
 
 
-def divide(x1, x2, out=None, where=True, dtype=None):
+def divide(x1, x2, dtype=None, **kwargs):
     """
     Returns a true division of the inputs, element-wise.
 
@@ -440,24 +380,12 @@ def divide(x1, x2, out=None, where=True, dtype=None):
     division.
 
     Note:
-        Numpy arguments `casting`, `order`, `dtype`, `subok`, `signature`, and `extobj` are
-        not supported.
-        When `where` is provided, `out` must have a tensor value. `out` is not supported
-        for storing the result, however it can be used in combination with `where` to set
-        the value at indices for which `where` is set to False.
+        Numpy arguments `out`, `where`, `casting`, `order`, `subok`, `signature`, and
+        `extobj` are not supported.
 
     Args:
         x1 (Tensor): the divident.
         x2 (Tensor): the divisor.
-        out (Tensor or None, optional): defaults to None.
-        where (Tensor or None, optional): For any non-default value of type other
-            than :class:`Tensor` or :class:`None`, the output retains its original value.
-            This condition is broadcasted over the input. At locations where the
-            condition is `True`, the out array will be set to the ufunc result.
-            Elsewhere, the out array will retain its original value. Note that
-            if an uninitialized out array is created via the default ``out=None``,
-            locations within it where the condition is `False` will remain
-            uninitialized.
         dtype (:class:`mindspore.dtype`, optional): defaults to None. Overrides the dtype of the
             output Tensor.
 
@@ -482,10 +410,10 @@ def divide(x1, x2, out=None, where=True, dtype=None):
     if not _check_is_float(F.dtype(x1)) and not _check_is_float(F.dtype(x2)):
         x1 = F.cast(x1, mstype.float32)
         x2 = F.cast(x2, mstype.float32)
-    return _apply_tensor_op(F.tensor_div, x1, x2, out=out, where=where, dtype=dtype)
+    return _apply_tensor_op(F.tensor_div, x1, x2, dtype=dtype, **kwargs)
 
 
-def true_divide(x1, x2, out=None, where=True, dtype=None):
+def true_divide(x1, x2, dtype=None, **kwargs):
     """
     Returns a true division of the inputs, element-wise.
 
@@ -493,11 +421,8 @@ def true_divide(x1, x2, out=None, where=True, dtype=None):
     division.
 
     Note:
-        Numpy arguments `casting`, `order`, `dtype`, `subok`, `signature`, and `extobj` are
-        not supported.
-        When `where` is provided, `out` must have a tensor value. `out` is not supported
-        for storing the result, however it can be used in combination with `where` to set
-        the value at indices for which `where` is set to False.
+        Numpy arguments `out`, `where`, `casting`, `order`, `subok`, `signature`, and
+        `extobj` are not supported.
 
     Args:
         x1 (Tensor): the divident.
@@ -507,8 +432,8 @@ def true_divide(x1, x2, out=None, where=True, dtype=None):
             This condition is broadcast over the input. At locations where the
             condition is True, the out array will be set to the ufunc result.
             Elsewhere, the out array will retain its original value. Note that
-            if an uninitialized out array is created via the default out=None,
-            locations within it where the condition is False will remain
+            if an uninitialized out array is created via the default ``out=None``,
+            locations within it where the condition is `False` will remain
             uninitialized.
         dtype (:class:`mindspore.dtype`, optional): defaults to None. Overrides the dtype of the
             output Tensor.
@@ -531,35 +456,23 @@ def true_divide(x1, x2, out=None, where=True, dtype=None):
         [0.33333333, 0.5],
         [0.33333333, 0.5]]
     """
-    return divide(x1, x2, out=out, where=where, dtype=dtype)
+    return divide(x1, x2, dtype=dtype, **kwargs)
 
 
-def power(x1, x2, out=None, where=True, dtype=None):
+def power(x1, x2, dtype=None, **kwargs):
     """
     First array elements raised to powers from second array, element-wise.
 
     Raises each base in `x1` to the positionally-corresponding power in `x2`.
 
     Note:
-        Numpy arguments `casting`, `order`, `dtype`, `subok`, `signature`, and `extobj` are
-        not supported.
-        When `where` is provided, `out` must have a tensor value. `out` is not supported
-        for storing the result, however it can be used in combination with `where` to set
-        the value at indices for which `where` is set to False.
+        Numpy arguments `out`, `where`, `casting`, `order`, `subok`, `signature`, and
+        `extobj` are not supported.
         On GPU, the supported dtypes are np.float16, and np.float32.
 
     Args:
         x1 (Tensor): the bases.
         x2 (Tensor): the exponents.
-        out (Tensor or None, optional): defaults to None.
-        where (Tensor or None, optional): For any non-default value of type other
-            than :class:`Tensor` or :class:`None`, the output retains its original value.
-            This condition is broadcasted over the input. At locations where the
-            condition is `True`, the out array will be set to the ufunc result.
-            Elsewhere, the out array will retain its original value. Note that
-            if an uninitialized out array is created via the default ``out=None``,
-            locations within it where the condition is `False` will remain
-            uninitialized.
         dtype (:class:`mindspore.dtype`, optional): defaults to None. Overrides the dtype of the
             output Tensor.
 
@@ -582,10 +495,10 @@ def power(x1, x2, out=None, where=True, dtype=None):
         [ 1, 16],
         [ 1, 16]]
     """
-    return _apply_tensor_op(F.tensor_pow, x1, x2, out=out, where=where, dtype=dtype)
+    return _apply_tensor_op(F.tensor_pow, x1, x2, dtype=dtype, **kwargs)
 
 
-def float_power(x1, x2, out=None, where=True, dtype=None):
+def float_power(x1, x2, dtype=None, **kwargs):
     """
     First array elements raised to powers from second array, element-wise.
 
@@ -597,25 +510,13 @@ def float_power(x1, x2, out=None, where=True, dtype=None):
     and seldom overflow for positive powers.
 
     Note:
-        Numpy arguments `casting`, `order`, `dtype`, `subok`, `signature`, and `extobj` are
-        not supported.
-        When `where` is provided, `out` must have a tensor value. `out` is not supported
-        for storing the result, however it can be used in combination with `where` to set
-        the value at indices for which `where` is set to False.
+        Numpy arguments `out`, `where`, `casting`, `order`, `subok`, `signature`, and
+        `extobj` are not supported.
         Integers and floats are promoted to float32 instead of float64.
 
     Args:
         x1 (Tensor): the bases.
         x2 (Tensor): the exponenets.
-        out (Tensor or None, optional): defaults to None.
-        where (Tensor or None, optional): For any non-default value of type other
-            than :class:`Tensor` or :class:`None`, the output retains its original value.
-            This condition is broadcasted over the input. At locations where the
-            condition is `True`, the out array will be set to the ufunc result.
-            Elsewhere, the out array will retain its original value. Note that
-            if an uninitialized out array is created via the default ``out=None``,
-            locations within it where the condition is `False` will remain
-            uninitialized.
         dtype (:class:`mindspore.dtype`, optional): defaults to None. Overrides the dtype of the
             output Tensor.
 
@@ -641,21 +542,18 @@ def float_power(x1, x2, out=None, where=True, dtype=None):
     if not _check_same_type(F.dtype(x2), mstype.float32):
         x2 = F.cast(x2, mstype.float32)
 
-    return _apply_tensor_op(F.tensor_pow, x1, x2, out=out, where=where, dtype=dtype)
+    return _apply_tensor_op(F.tensor_pow, x1, x2, dtype=dtype, **kwargs)
 
 
-def minimum(x1, x2, out=None, where=True, dtype=None):
+def minimum(x1, x2, dtype=None, **kwargs):
     """
     Element-wise minimum of tensor elements.
 
     Compares two tensors and returns a new tensor containing the element-wise minima.
 
     Note:
-        Numpy arguments `casting`, `order`, `dtype`, `subok`, `signature`, and `extobj` are
-        not supported.
-        When `where` is provided, `out` must have a tensor value. `out` is not supported
-        for storing the result, however it can be used in combination with `where` to set
-        the value at indices for which `where` is set to False.
+        Numpy arguments `out`, `where`, `casting`, `order`, `subok`, `signature`, and
+        `extobj` are not supported.
         Unlike numpy, when one of the elements is a NaN, the second element is
         always returned regardless of whether the second element is a NaN, instead
         of returning NaN.
@@ -703,15 +601,15 @@ def minimum(x1, x2, out=None, where=True, dtype=None):
     # comparisons with 2 scalars
     if x1.ndim == 0 and x2.ndim == 0:
         x1 = expand_dims(x1, 0)
-        return _apply_tensor_op(F.minimum, x1, x2, out=out, where=where, dtype=dtype).squeeze()
+        return _apply_tensor_op(F.minimum, x1, x2, dtype=dtype, **kwargs).squeeze()
     if x1.ndim == 0:
         dtype = x2.dtype
     elif x2.ndim == 0:
         dtype = x1.dtype
-    return _apply_tensor_op(F.minimum, x1, x2, out=out, where=where, dtype=dtype)
+    return _apply_tensor_op(F.minimum, x1, x2, dtype=dtype, **kwargs)
 
 
-def mean(a, axis=None, keepdims=False, dtype=None):
+def mean(a, axis=None, keepdims=False, dtype=None, **kwargs):
     """
     Computes the arithmetic mean along the specified axis.
 
@@ -754,10 +652,12 @@ def mean(a, axis=None, keepdims=False, dtype=None):
         >>> print(output)
         2.5
     """
+    if 'out' in kwargs:
+        _raise_out_not_support()
     return _reduce(a, P.ReduceMean(keepdims), axis=axis, keepdims=keepdims, dtype=dtype)
 
 
-def inner(a, b):
+def inner(a, b, **kwargs):
     """
     Returns the inner product of two tensors.
 
@@ -803,6 +703,8 @@ def inner(a, b):
         [[3. 3. 3. 3. 3. 3. 3.]
         [3. 3. 3. 3. 3. 3. 3.]]]
     """
+    if 'out' in kwargs:
+        _raise_out_not_support()
     if F.rank(a) == 0 or F.rank(b) == 0:
         return F.tensor_mul(a, b)
 
@@ -817,7 +719,7 @@ def inner(a, b):
     return res
 
 
-def dot(a, b):
+def dot(a, b, **kwargs):
     """
     Returns the dot product of two arrays.
 
@@ -863,6 +765,8 @@ def dot(a, b):
         [[[105, 105, 105, 105],
         [105, 105, 105, 105]]]
     """
+    if 'out' in kwargs:
+        _raise_out_not_support()
     ndim_a, ndim_b = F.rank(a), F.rank(b)
     if ndim_a > 0 and ndim_b >= 2:
         perm = F.make_range(ndim_b)
@@ -871,7 +775,7 @@ def dot(a, b):
     return inner(a, b)
 
 
-def outer(a, b):
+def outer(a, b, **kwargs):
     """
     Computes the outer product of two vectors.
 
@@ -920,6 +824,8 @@ def outer(a, b):
         [6, 6, 6, 6],
         [6, 6, 6, 6]]
     """
+    if 'out' in kwargs:
+        _raise_out_not_support()
     _check_input_tensor(a, b)
     if F.rank(a) != 1:
         a = ravel(a)
@@ -988,7 +894,7 @@ def tensordot(a, b, axes=2):
     return C.tensor_dot(a, b, axes)
 
 
-def std(x, axis=None, ddof=0, keepdims=False):
+def std(x, axis=None, ddof=0, keepdims=False, **kwargs):
     """
     Computes the standard deviation along the specified axis.
     The standard deviation is the square root of the average of the squared deviations
@@ -1023,6 +929,8 @@ def std(x, axis=None, ddof=0, keepdims=False):
         >>> print(output)
         1.118034
     """
+    if 'out' in kwargs:
+        _raise_out_not_support()
     if _is_shape_empty(x.shape):
         return full((), nan, F.dtype(x))
 
@@ -1051,7 +959,7 @@ def std(x, axis=None, ddof=0, keepdims=False):
     return x_std
 
 
-def var(x, axis=None, ddof=0, keepdims=False):
+def var(x, axis=None, ddof=0, keepdims=False, **kwargs):
     """
     Computes the variance along the specified axis.
     The variance is the average of the squared deviations from the mean, i.e.,
@@ -1084,6 +992,8 @@ def var(x, axis=None, ddof=0, keepdims=False):
         >>> print(output)
         1.25
     """
+    if 'out' in kwargs:
+        _raise_out_not_support()
     if _is_shape_empty(x.shape):
         return full((), nan, F.dtype(x))
 
@@ -1091,7 +1001,7 @@ def var(x, axis=None, ddof=0, keepdims=False):
     return F.tensor_pow(x_std, 2)
 
 
-def ptp(x, axis=None, out=None, keepdims=False):
+def ptp(x, axis=None, keepdims=False, **kwargs):
     """
     Range of values (maximum - minimum) along an axis.
     The name of the function comes from the acronym for ‘peak to peak’.
@@ -1122,6 +1032,8 @@ def ptp(x, axis=None, out=None, keepdims=False):
         >>> print(np.ptp(x, axis=0))
         [2. 0. 5. 2.]
     """
+    if 'out' in kwargs:
+        _raise_out_not_support()
     _check_input_tensor(x)
     if axis is None:
         axis = ()
@@ -1221,7 +1133,7 @@ def comput_avg(x, axis, weights):
     return x_avg, sum_of_weights
 
 
-def matmul(x1, x2, dtype=None):
+def matmul(x1, x2, dtype=None, **kwargs):
     """
     Returns the matrix product of two arrays.
 
@@ -1260,6 +1172,8 @@ def matmul(x1, x2, dtype=None):
         [ 550.  620.  690.  760.  830.]
         [ 670.  756.  842.  928. 1014.]]]
     """
+    if 'out' in kwargs:
+        _raise_out_not_support()
     # performs type promotion
     dtype1 = F.dtype(x1)
     dtype2 = F.dtype(x2)
@@ -1300,29 +1214,17 @@ def matmul(x1, x2, dtype=None):
     return F.reshape(res, shape_out)
 
 
-def square(x, out=None, where=True, dtype=None):
+def square(x, dtype=None, **kwargs):
     """
     Returns the element-wise square of the input.
 
     Note:
-        Numpy arguments `casting`, `order`, `dtype`, `subok`, `signature`, and `extobj` are
+        Numpy arguments `out`, `casting`, `order`, `subok`, `signature`, and `extobj` are
         not supported.
-        When `where` is provided, `out` must have a tensor value. `out` is not supported
-        for storing the result, however it can be used in combination with `where` to set
-        the value at indices for which `where` is set to False.
         On GPU, the supported dtypes are np.float16 and np.float32.
 
     Args:
         x (Tensor): Input data.
-        out (Tensor or None, optional): defaults to None.
-        where (Tensor or None, optional): For any non-default value of type other
-            than :class:`Tensor` or :class:`None`, the output retains its original value.
-            This condition is broadcasted over the input. At locations where the
-            condition is `True`, the out array will be set to the ufunc result.
-            Elsewhere, the out array will retain its original value. Note that
-            if an uninitialized out array is created via the default ``out=None``,
-            locations within it where the condition is `False` will remain
-            uninitialized.
         dtype (:class:`mindspore.dtype`, optional): defaults to None. Overrides the dtype of the
             output Tensor.
 
@@ -1342,32 +1244,20 @@ def square(x, out=None, where=True, dtype=None):
         [[ 0.  1.  4.]
         [ 9. 16. 25.]]
     """
-    return _apply_tensor_op(F.square, x, out=out, where=where, dtype=dtype)
+    return _apply_tensor_op(F.square, x, dtype=dtype, **kwargs)
 
 
-def sqrt(x, out=None, where=True, dtype=None):
+def sqrt(x, dtype=None, **kwargs):
     """
     Returns the non-negative square-root of an array, element-wise.
 
     Note:
-        Numpy arguments `casting`, `order`, `dtype`, `subok`, `signature`, and `extobj` are
+        Numpy arguments `out`, `casting`, `order`, `subok`, `signature`, and `extobj` are
         not supported.
-        When `where` is provided, `out` must have a tensor value. `out` is not supported
-        for storing the result, however it can be used in combination with `where` to set
-        the value at indices for which `where` is set to False.
         On GPU, the supported dtypes are np.float16 and np.float32.
 
     Args:
         x (Tensor): The values whose square-roots are required.
-        out (Tensor or None, optional): defaults to None.
-        where (Tensor or None, optional): For any non-default value of type other
-            than :class:`Tensor` or :class:`None`, the output retains its original value.
-            This condition is broadcasted over the input. At locations where the
-            condition is `True`, the out array will be set to the ufunc result.
-            Elsewhere, the out array will retain its original value. Note that
-            if an uninitialized out array is created via the default ``out=None``,
-            locations within it where the condition is `False` will remain
-            uninitialized.
         dtype (:class:`mindspore.dtype`, optional): defaults to None. Overrides the dtype of the
             output Tensor.
 
@@ -1390,35 +1280,23 @@ def sqrt(x, out=None, where=True, dtype=None):
         [[ 0. 1. 2.]
         [ 3. 4. 5.]]
     """
-    return _apply_tensor_op(F.sqrt, x, out=out, where=where, dtype=dtype)
+    return _apply_tensor_op(F.sqrt, x, dtype=dtype, **kwargs)
 
 
-def reciprocal(x, out=None, where=True, dtype=None):
+def reciprocal(x, dtype=None, **kwargs):
     """
     Returns the reciprocal of the argument, element-wise.
 
     Calculates ``1/x``.
 
     Note:
-        Numpy arguments `casting`, `order`, `dtype`, `subok`, `signature`, and `extobj` are
+        Numpy arguments `out`, `casting`, `order`, `subok`, `signature`, and `extobj` are
         not supported.
-        When `where` is provided, `out` must have a tensor value. `out` is not supported
-        for storing the result, however it can be used in combination with `where` to set
-        the value at indices for which `where` is set to False.
 
     Args:
         x (Tensor): Input array. For integer arguments with absolute value larger
             than 1 the result is always zero because of the way Python handles
             integer division. For integer zero the result is an overflow.
-        out (Tensor or None, optional): defaults to None.
-        where (Tensor or None, optional): For any non-default value of type other
-            than :class:`Tensor` or :class:`None`, the output retains its original value.
-            This condition is broadcasted over the input. At locations where the
-            condition is `True`, the out array will be set to the ufunc result.
-            Elsewhere, the out array will retain its original value. Note that
-            if an uninitialized out array is created via the default ``out=None``,
-            locations within it where the condition is `False` will remain
-            uninitialized.
         dtype (:class:`mindspore.dtype`, optional): defaults to None. Overrides the dtype of the
             output Tensor.
 
@@ -1438,10 +1316,10 @@ def reciprocal(x, out=None, where=True, dtype=None):
         [[1.         0.5        0.33333334]
         [0.25       0.2        0.16666667]]
     """
-    return _apply_tensor_op(lambda x: F.tensor_div(1, x), x, out=out, where=where, dtype=dtype)
+    return _apply_tensor_op(lambda x: F.tensor_div(1, x), x, dtype=dtype, **kwargs)
 
 
-def log(x, out=None, where=True, dtype=None):
+def log(x, dtype=None, **kwargs):
     """
     Returns the natural logarithm, element-wise.
 
@@ -1449,11 +1327,8 @@ def log(x, out=None, where=True, dtype=None):
     ``log(exp(x)) = x``. The natural logarithm is logarithm in base e.
 
     Note:
-        Numpy arguments `casting`, `order`, `dtype`, `subok`, `signature`, and `extobj` are
+        Numpy arguments `out`, `casting`, `order`, `subok`, `signature`, and `extobj` are
         not supported.
-        When `where` is provided, `out` must have a tensor value. `out` is not supported
-        for storing the result, however it can be used in combination with `where` to set
-        the value at indices for which `where` is set to False.
         On GPU, the supported dtypes are np.float16, and np.float32.
         On CPU, the supported dtypes are np.float16, np.float32, and np.float64.
 
@@ -1461,15 +1336,6 @@ def log(x, out=None, where=True, dtype=None):
         x (Tensor): Input array. For integer arguments with absolute value larger
             than 1 the result is always zero because of the way Python handles
             integer division. For integer zero the result is an overflow.
-        out (Tensor or None, optional): defaults to None.
-        where (Tensor or None, optional): For any non-default value of type other
-            than :class:`Tensor` or :class:`None`, the output retains its original value.
-            This condition is broadcasted over the input. At locations where the
-            condition is `True`, the out array will be set to the ufunc result.
-            Elsewhere, the out array will retain its original value. Note that
-            if an uninitialized out array is created via the default ``out=None``,
-            locations within it where the condition is `False` will remain
-            uninitialized.
         dtype (:class:`mindspore.dtype`, optional): defaults to None. Overrides the dtype of the
             output Tensor.
 
@@ -1489,21 +1355,18 @@ def log(x, out=None, where=True, dtype=None):
         >>> print(output)
         [1.09861   1.3862929 1.6094407]
     """
-    return _apply_tensor_op(F.log, x, out=out, where=where, dtype=dtype)
+    return _apply_tensor_op(F.log, x, dtype=dtype, **kwargs)
 
 
-def maximum(x1, x2, out=None, where=True, dtype=None):
+def maximum(x1, x2, dtype=None, **kwargs):
     """
     Returns the element-wise maximum of array elements.
 
     Compares two arrays and returns a new array containing the element-wise maxima.
 
     Note:
-        Numpy arguments `casting`, `order`, `dtype`, `subok`, `signature`, and `extobj` are
+        Numpy arguments `out`, `casting`, `order`, `subok`, `signature`, and `extobj` are
         not supported.
-        When `where` is provided, `out` must have a tensor value. `out` is not supported
-        for storing the result, however it can be used in combination with `where` to set
-        the value at indices for which `where` is set to False.
         Unlike numpy, when one of the elements is a NaN, the second element is
         always returned regardless of whether the second element is a NaN, instead
         of returning NaN.
@@ -1513,15 +1376,6 @@ def maximum(x1, x2, out=None, where=True, dtype=None):
         x2 (Tensor): The array holding the elements to be compared. If
             ``x1.shape != x2.shape``, they must be broadcastable to a common shape
             (which becomes the shape of the output).
-        out (Tensor or None, optional): defaults to None.
-        where (Tensor or None, optional): For any non-default value of type other
-            than :class:`Tensor` or :class:`None`, the output retains its original value.
-            This condition is broadcasted over the input. At locations where the
-            condition is `True`, the out array will be set to the ufunc result.
-            Elsewhere, the out array will retain its original value. Note that
-            if an uninitialized out array is created via the default ``out=None``,
-            locations within it where the condition is `False` will remain
-            uninitialized.
         dtype (:class:`mindspore.dtype`, optional): defaults to None. Overrides the dtype of the
             output Tensor.
 
@@ -1549,39 +1403,27 @@ def maximum(x1, x2, out=None, where=True, dtype=None):
     # F.maximum does not support when both operands are scalar
     if x1.ndim == 0 and x2.ndim == 0:
         x1 = expand_dims(x1, 0)
-        return _apply_tensor_op(F.maximum, x1, x2, out=out, where=where, dtype=dtype).squeeze()
+        return _apply_tensor_op(F.maximum, x1, x2, dtype=dtype, **kwargs).squeeze()
     if x1.ndim == 0:
         dtype = x2.dtype
     elif x2.ndim == 0:
         dtype = x1.dtype
-    return _apply_tensor_op(F.maximum, x1, x2, out=out, where=where, dtype=dtype)
+    return _apply_tensor_op(F.maximum, x1, x2, dtype=dtype, **kwargs)
 
 
-def heaviside(x1, x2, out=None, where=True, dtype=None):
+def heaviside(x1, x2, dtype=None, **kwargs):
     """
     Computes the Heaviside step function.
 
     Note:
-        Numpy arguments `casting`, `order`, `dtype`, `subok`, `signature`, and `extobj` are
-        not supported.
-        When `where` is provided, `out` must have a tensor value. `out` is not supported
-        for storing the result, however it can be used in combination with `where` to set
-        the value at indices for which `where` is set to False.
+        Numpy arguments `out`, `where`, `casting`, `order`, `subok`, `signature`, and
+        `extobj` are not supported.
 
     Args:
         x1 (Tensor): Input values.
         x2 (Tensor): The value of the function when `x1` is 0. If
             ``x1.shape != x2.shape``, they must be broadcastable to a common shape
             (which becomes the shape of the output).
-        out (Tensor or None, optional): defaults to None.
-        where (Tensor or None, optional): For any non-default value of type other
-            than :class:`Tensor` or :class:`None`, the output retains its original value.
-            This condition is broadcasted over the input. At locations where the
-            condition is `True`, the out array will be set to the ufunc result.
-            Elsewhere, the out array will retain its original value. Note that
-            if an uninitialized out array is created via the default ``out=None``,
-            locations within it where the condition is `False` will remain
-            uninitialized.
         dtype (:class:`mindspore.dtype`, optional): defaults to None. Overrides the dtype of the
             output Tensor.
 
@@ -1624,10 +1466,10 @@ def heaviside(x1, x2, out=None, where=True, dtype=None):
         x2 = F.select(x1 > 0, ones(shape_out, dtype_out), x2)
         return x2
 
-    return _apply_tensor_op(_heaviside, x1, x2, out=out, where=where, dtype=dtype)
+    return _apply_tensor_op(_heaviside, x1, x2, dtype=dtype, **kwargs)
 
 
-def amax(a, axis=None, keepdims=False, initial=None, where=True):
+def amax(a, axis=None, keepdims=False, initial=None, where=True, **kwargs):
     """
     Returns the maximum of an array or maximum along an axis.
 
@@ -1678,11 +1520,13 @@ def amax(a, axis=None, keepdims=False, initial=None, where=True):
         >>> print(output)
         [-1.  3.]
     """
+    if 'out' in kwargs:
+        _raise_out_not_support()
     return _reduce(a, P.ReduceMax(keepdims), cmp_fn=F.maximum, axis=axis, keepdims=keepdims,
                    initial=initial, where=where)
 
 
-def amin(a, axis=None, keepdims=False, initial=None, where=True):
+def amin(a, axis=None, keepdims=False, initial=None, where=True, **kwargs):
     """
     Returns the minimum of an array or minimum along an axis.
 
@@ -1733,11 +1577,13 @@ def amin(a, axis=None, keepdims=False, initial=None, where=True):
         >>> print(output)
         [10.  1.]
     """
+    if 'out' in kwargs:
+        _raise_out_not_support()
     return _reduce(a, P.ReduceMin(keepdims), cmp_fn=F.minimum, axis=axis, keepdims=keepdims,
                    initial=initial, where=where)
 
 
-def hypot(x1, x2, out=None, where=True, dtype=None):
+def hypot(x1, x2, dtype=None, **kwargs):
     """
     Given the “legs” of a right triangle, returns its hypotenuse.
 
@@ -1746,11 +1592,8 @@ def hypot(x1, x2, out=None, where=True, dtype=None):
     with each element of the other argument. (See Examples)
 
     Note:
-        Numpy arguments `casting`, `order`, `dtype`, `subok`, `signature`, and `extobj` are
-        not supported.
-        When `where` is provided, `out` must have a tensor value. `out` is not supported
-        for storing the result, however it can be used in combination with `where` to set
-        the value at indices for which `where` is set to False.
+        Numpy arguments `out`, `where`, `casting`, `order`, `subok`, `signature`, and
+        `extobj` are not supported.
         On GPU, the supported dtypes are np.float16 and np.float32.
         On CPU, the supported dtypes are np.float16, np.float32, and np.float64.
 
@@ -1759,15 +1602,6 @@ def hypot(x1, x2, out=None, where=True, dtype=None):
         x2 (Tensor): Leg of the triangle(s). If ``x1.shape != x2.shape``, they
             must be broadcastable to a common shape (which becomes the shape of
             the output).
-        out (Tensor or None, optional): defaults to None.
-        where (Tensor or None, optional): For any non-default value of type other
-            than :class:`Tensor` or :class:`None`, the output retains its original value.
-            This condition is broadcasted over the input. At locations where the
-            condition is `True`, the out array will be set to the ufunc result.
-            Elsewhere, the out array will retain its original value. Note that
-            if an uninitialized out array is created via the default ``out=None``,
-            locations within it where the condition is `False` will remain
-            uninitialized.
         dtype (:class:`mindspore.dtype`, optional): defaults to None. Overrides the dtype of the
             output Tensor.
 
@@ -1802,35 +1636,23 @@ def hypot(x1, x2, out=None, where=True, dtype=None):
             return F.sqrt(F.tensor_sub(F.square(x1), F.neg_tensor(F.square(x2))))
         return F.sqrt(F.tensor_add(F.square(x1), F.square(x2)))
 
-    return _apply_tensor_op(_hypot, x1, x2, out=out, where=where, dtype=dtype)
+    return _apply_tensor_op(_hypot, x1, x2, dtype=dtype, **kwargs)
 
 
-def floor(x, out=None, where=True, dtype=None):
+def floor(x, dtype=None, **kwargs):
     """
     Returns the floor of the input, element-wise.
 
     The floor of the scalar `x` is the largest integer `i`, such that ``i <= x``.
 
     Note:
-        Numpy arguments `casting`, `order`, `dtype`, `subok`, `signature`, and `extobj` are
-        not supported.
-        When `where` is provided, `out` must have a tensor value. `out` is not supported
-        for storing the result, however it can be used in combination with `where` to set
-        the value at indices for which `where` is set to False.
+        Numpy arguments `out`, `where`, `casting`, `order`, `subok`, `signature`, and
+        `extobj` are not supported.
         On GPU, the supported dtypes are np.float16 and np.float32.
         On CPU, the supported dtypes are np.float16, np.float32, and np.float64.
 
     Args:
         x (Tensor): input data.
-        out (Tensor or None, optional): defaults to None.
-        where (Tensor or None, optional): For any non-default value of type other
-            than :class:`Tensor` or :class:`None`, the output retains its original value.
-            This condition is broadcasted over the input. At locations where the
-            condition is `True`, the out array will be set to the ufunc result.
-            Elsewhere, the out array will retain its original value. Note that
-            if an uninitialized out array is created via the default ``out=None``,
-            locations within it where the condition is `False` will remain
-            uninitialized.
         dtype (:class:`mindspore.dtype`, optional): defaults to None. Overrides the dtype of the
             output Tensor.
 
@@ -1849,34 +1671,22 @@ def floor(x, out=None, where=True, dtype=None):
         >>> print(output)
         [-2. -2. -1.  0.  1.  1.  2.]
     """
-    return _apply_tensor_op(F.floor, x, out=out, where=where, dtype=dtype)
+    return _apply_tensor_op(F.floor, x, dtype=dtype, **kwargs)
 
 
-def floor_divide(x1, x2, out=None, where=True, dtype=None):
+def floor_divide(x1, x2, dtype=None, **kwargs):
     """
     Returns the largest integer smaller or equal to the division of the inputs.
     It is equivalent to the Python // operator and pairs with the
     Python % (remainder), function so that ``a = a % b + b * (a // b)`` up to roundoff.
 
     Note:
-        Numpy arguments `casting`, `order`, `dtype`, `subok`, `signature`, and `extobj` are
-        not supported.
-        When `where` is provided, `out` must have a tensor value. `out` is not supported
-        for storing the result, however it can be used in combination with `where` to set
-        the value at indices for which `where` is set to False.
+        Numpy arguments `out`, `where`, `casting`, `order`, `subok`, `signature`, and
+        `extobj` are not supported.
 
     Args:
         x1 (Tensor): Input array.
         x2 (Tensor): Input array.
-        out (Tensor or None, optional): defaults to None.
-        where (Tensor or None, optional): For any non-default value of type other
-            than :class:`Tensor` or :class:`None`, the output retains its original value.
-            This condition is broadcasted over the input. At locations where the
-            condition is `True`, the out array will be set to the ufunc result.
-            Elsewhere, the out array will retain its original value. Note that
-            if an uninitialized out array is created via the default ``out=None``,
-            locations within it where the condition is `False` will remain
-            uninitialized.
         dtype (:class:`mindspore.dtype`, optional): defaults to None. Overrides the dtype of the
             output Tensor.
 
@@ -1894,7 +1704,7 @@ def floor_divide(x1, x2, out=None, where=True, dtype=None):
         >>> print(output)
         [0. 0. 1. 1.]
     """
-    return _apply_tensor_op(F.tensor_floordiv, x1, x2, out=out, where=where, dtype=dtype)
+    return _apply_tensor_op(F.tensor_floordiv, x1, x2, dtype=dtype, **kwargs)
 
 
 def _remainder(x1, x2, C_style=False):
@@ -1921,7 +1731,7 @@ def _remainder(x1, x2, C_style=False):
     return res
 
 
-def remainder(x1, x2, out=None, where=True, dtype=None):
+def remainder(x1, x2, dtype=None, **kwargs):
     """
     Returns element-wise remainder of division.
 
@@ -1930,24 +1740,12 @@ def remainder(x1, x2, out=None, where=True, dtype=None):
     as the divisor `x2`. The MATLAB function equivalent to np.remainder is mod.
 
     Note:
-        Numpy arguments `casting`, `order`, `dtype`, `subok`, `signature`, and `extobj` are
-        not supported.
-        When `where` is provided, `out` must have a tensor value. `out` is not supported
-        for storing the result, however it can be used in combination with `where` to set
-        the value at indices for which `where` is set to False.
+        Numpy arguments `out`, `where`, `casting`, `order`, `subok`, `signature`, and
+        `extobj` are not supported.
 
     Args:
         x1 (Tensor): input array.
         x2 (Tensor): input array.
-        out (Tensor or None, optional): defaults to None.
-        where (Tensor or None, optional): For any non-default value of type other
-            than :class:`Tensor` or :class:`None`, the output retains its original value.
-            This condition is broadcasted over the input. At locations where the
-            condition is `True`, the out array will be set to the ufunc result.
-            Elsewhere, the out array will retain its original value. Note that
-            if an uninitialized out array is created via the default ``out=None``,
-            locations within it where the condition is `False` will remain
-            uninitialized.
         dtype (:class:`mindspore.dtype`, optional): defaults to None. Overrides the dtype of the
             output Tensor.
 
@@ -1969,10 +1767,10 @@ def remainder(x1, x2, out=None, where=True, dtype=None):
         >>> print(output)
         [0 1 2 3 4 0 1]
     """
-    return _apply_tensor_op(_remainder, x1, x2, out=out, where=where, dtype=dtype)
+    return _apply_tensor_op(_remainder, x1, x2, dtype=dtype, **kwargs)
 
 
-def fix(x):
+def fix(x, **kwargs):
     """
     Rounds to nearest integer towards zero.
 
@@ -1999,6 +1797,8 @@ def fix(x):
         >>> print(output)
         [ 2.  2. -2. -2.]
     """
+    if 'out' in kwargs:
+        _raise_out_not_support()
     _check_input_tensor(x)
     if not _check_is_float(F.dtype(x)):
         x = F.cast(x, mstype.float32)
@@ -2009,7 +1809,7 @@ def fix(x):
     return F.select(is_neg, ceiled, floored)
 
 
-def fmod(x1, x2, out=None, where=True, dtype=None):
+def fmod(x1, x2, dtype=None, **kwargs):
     """
     Returns the element-wise remainder of division.
 
@@ -2018,24 +1818,12 @@ def fmod(x1, x2, out=None, where=True, dtype=None):
     function and should not be confused with the Python modulus operator ``x1 % x2``.
 
     Note:
-        Numpy arguments `casting`, `order`, `dtype`, `subok`, `signature`, and `extobj` are
-        not supported.
-        When `where` is provided, `out` must have a tensor value. `out` is not supported
-        for storing the result, however it can be used in combination with `where` to set
-        the value at indices for which `where` is set to False.
+        Numpy arguments `out`, `where`, `casting`, `order`, `subok`, `signature`, and
+        `extobj` are not supported.
 
     Args:
         x1 (Tensor)
         x2 (Tensor): input arrays.
-        out (Tensor or None, optional): defaults to None.
-        where (Tensor or None, optional): For any non-default value of type other
-            than :class:`Tensor` or :class:`None`, the output retains its original value.
-            This condition is broadcasted over the input. At locations where the
-            condition is `True`, the out array will be set to the ufunc result.
-            Elsewhere, the out array will retain its original value. Note that
-            if an uninitialized out array is created via the default ``out=None``,
-            locations within it where the condition is `False` will remain
-            uninitialized.
         dtype (:class:`mindspore.dtype`, optional): defaults to None. Overrides the dtype of the
             output Tensor.
 
@@ -2055,40 +1843,29 @@ def fmod(x1, x2, out=None, where=True, dtype=None):
         [-1  0 -1  1  0  1]
     """
     return _apply_tensor_op(lambda x1, x2: _remainder(x1, x2, C_style=True), x1, x2,
-                            out=out, where=where, dtype=dtype)
+                            dtype=dtype, **kwargs)
 
 
-def trunc(x, out=None, where=True, dtype=None):
+def trunc(x, dtype=None, **kwargs):
     """
-    Returns the truncated value of the input, element-wise.
+    Returns the element-wise remainder of division.
 
-    The truncated value of the scalar `x` is the nearest integer `i` which is closer to zero
-    than `x` is. In short, the fractional part of the signed number `x` is discarded.
+    This is the NumPy implementation of the C library function fmod, the remainder
+    has the same sign as the dividend `x1`. It is equivalent to the Matlab(TM) rem
+    function and should not be confused with the Python modulus operator ``x1 % x2``.
 
     Note:
-        Numpy arguments `casting`, `order`, `dtype`, `subok`, `signature`, and `extobj` are
-        not supported.
-        When `where` is provided, `out` must have a tensor value. `out` is not supported
-        for storing the result, however it can be used in combination with `where` to set
-        the value at indices for which `where` is set to False.
+        Numpy arguments `out`, `where`, `casting`, `order`, `subok`, `signature`, and
+        `extobj` are not supported.
 
     Args:
         x (Tensor): input data.
-        out (Tensor or None, optional): defaults to None.
-        where (Tensor or None, optional): For any non-default value of type other
-            than :class:`Tensor` or :class:`None`, the output retains its original value.
-            This condition is broadcasted over the input. At locations where the
-            condition is `True`, the out array will be set to the ufunc result.
-            Elsewhere, the out array will retain its original value. Note that
-            if an uninitialized out array is created via the default ``out=None``,
-            locations within it where the condition is `False` will remain
-            uninitialized.
         dtype (:class:`mindspore.dtype`, optional): defaults to None. Overrides the dtype of the
             output Tensor.
 
     Returns:
-        Tensor or scalar, the truncated value of each element in `x`. This is a scalar if `x` is
-        a scalar.
+        Tensor or scalar, the remainder of the division of `x1` by `x2`. This is a
+        scalar if both `x1` and `x2` are scalars.
 
     Raises:
         TypeError: if the input is not a tensor.
@@ -2101,33 +1878,21 @@ def trunc(x, out=None, where=True, dtype=None):
         >>> print(output)
         [-1. -1. -0.  0.  1.  1.  2.]
     """
-    return _apply_tensor_op(fix, x, out=out, where=where, dtype=dtype)
+    return _apply_tensor_op(fix, x, dtype=dtype, **kwargs)
 
 
-def exp(x, out=None, where=True, dtype=None):
+def exp(x, dtype=None, **kwargs):
     """
     Calculates the exponential of all elements in the input array.
 
     Note:
-        Numpy arguments `casting`, `order`, `dtype`, `subok`, `signature`, and `extobj` are
-        not supported.
-        When `where` is provided, `out` must have a tensor value. `out` is not supported
-        for storing the result, however it can be used in combination with `where` to set
-        the value at indices for which `where` is set to False.
+        Numpy arguments `out`, `where`, `casting`, `order`, `subok`, `signature`, and
+        `extobj` are not supported.
         On GPU, the supported dtypes are np.float16, and np.float32.
         On CPU, the supported dtypes are np.float16, np.float32, np.float64.
 
     Args:
         x (Tensor): input data.
-        out (Tensor or None, optional): defaults to None.
-        where (Tensor or None, optional): For any non-default value of type other
-            than :class:`Tensor` or :class:`None`, the output retains its original value.
-            This condition is broadcasted over the input. At locations where the
-            condition is `True`, the out array will be set to the ufunc result.
-            Elsewhere, the out array will retain its original value. Note that
-            if an uninitialized out array is created via the default ``out=None``,
-            locations within it where the condition is `False` will remain
-            uninitialized.
         dtype (:class:`mindspore.dtype`, optional): defaults to None. Overrides the dtype of the
             output Tensor.
 
@@ -2146,33 +1911,21 @@ def exp(x, out=None, where=True, dtype=None):
         >>> print(output)
         [ 1.         2.718282   7.3890557 20.085537  54.598145 ]
     """
-    return _apply_tensor_op(F.tensor_exp, x, out=out, where=where, dtype=dtype)
+    return _apply_tensor_op(F.tensor_exp, x, dtype=dtype, **kwargs)
 
 
-def expm1(x, out=None, where=True, dtype=None):
+def expm1(x, dtype=None, **kwargs):
     """
     Calculates ``exp(x) - 1`` for all elements in the array.
 
     Note:
-        Numpy arguments `casting`, `order`, `dtype`, `subok`, `signature`, and `extobj` are
-        not supported.
-        When `where` is provided, `out` must have a tensor value. `out` is not supported
-        for storing the result, however it can be used in combination with `where` to set
-        the value at indices for which `where` is set to False.
+        Numpy arguments `out`, `where`, `casting`, `order`, `subok`, `signature`, and
+        `extobj` are not supported.
         On GPU, the supported dtypes are np.float16, and np.float32.
         On CPU, the supported dtypes are np.float16, and np.float32.
 
     Args:
         x (Tensor): input data.
-        out (Tensor or None, optional): defaults to None.
-        where (Tensor or None, optional): For any non-default value of type other
-            than :class:`Tensor` or :class:`None`, the output retains its original value.
-            This condition is broadcasted over the input. At locations where the
-            condition is `True`, the out array will be set to the ufunc result.
-            Elsewhere, the out array will retain its original value. Note that
-            if an uninitialized out array is created via the default ``out=None``,
-            locations within it where the condition is `False` will remain
-            uninitialized.
         dtype (:class:`mindspore.dtype`, optional): defaults to None. Overrides the dtype of the
             output Tensor.
 
@@ -2191,7 +1944,7 @@ def expm1(x, out=None, where=True, dtype=None):
         >>> print(output)
        [ 0.         1.7182819  6.389056  19.085537  53.59815  ]
     """
-    return _apply_tensor_op(F.tensor_expm1, x, out=out, where=where, dtype=dtype)
+    return _apply_tensor_op(F.tensor_expm1, x, dtype=dtype, **kwargs)
 
 
 def promote_types(type1, type2):
@@ -2497,29 +2250,17 @@ def _gcd(x1, x2):
     return b
 
 
-def gcd(x1, x2, out=None, where=True, dtype=None):
+def gcd(x1, x2, dtype=None, **kwargs):
     """
     Returns the greatest common divisor of ``|x1|`` and ``|x2|``.
 
     Note:
-        Numpy arguments `casting`, `order`, `dtype`, `subok`, `signature`, and `extobj` are
-        not supported.
-        When `where` is provided, `out` must have a tensor value. `out` is not supported
-        for storing the result, however it can be used in combination with `where` to set
-        the value at indices for which `where` is set to False.
+        Numpy arguments `out`, `where`, `casting`, `order`, `subok`, `signature`, and
+        `extobj` are not supported.
 
     Args:
         x1 (Tensor): input data.
         x2 (Tensor): input data.
-        out (Tensor or None, optional): defaults to None.
-        where (Tensor or None, optional): For any non-default value of type other
-            than :class:`Tensor` or :class:`None`, the output retains its original value.
-            This condition is broadcasted over the input. At locations where the
-            condition is `True`, the out array will be set to the ufunc result.
-            Elsewhere, the out array will retain its original value. Note that
-            if an uninitialized out array is created via the default ``out=None``,
-            locations within it where the condition is `False` will remain
-            uninitialized.
         dtype (:class:`mindspore.dtype`, optional): defaults to None. Overrides the dtype of the
             output Tensor.
 
@@ -2538,32 +2279,20 @@ def gcd(x1, x2, out=None, where=True, dtype=None):
         >>> print(output)
        [20  1  2  1  4  5]
     """
-    return _apply_tensor_op(_gcd, x1, x2, out=out, where=where, dtype=dtype)
+    return _apply_tensor_op(_gcd, x1, x2, dtype=dtype, **kwargs)
 
 
-def lcm(x1, x2, out=None, where=True, dtype=None):
+def lcm(x1, x2, dtype=None, **kwargs):
     """
     Returns the lowest common multiple of ``|x1|`` and ``|x2|``.
 
     Note:
-        Numpy arguments `casting`, `order`, `dtype`, `subok`, `signature`, and `extobj` are
-        not supported.
-        When `where` is provided, `out` must have a tensor value. `out` is not supported
-        for storing the result, however it can be used in combination with `where` to set
-        the value at indices for which `where` is set to False.
+        Numpy arguments `out`, `where`, `casting`, `order`, `subok`, `signature`, and
+        `extobj` are not supported.
 
     Args:
         x1 (Tensor): input data.
         x2 (Tensor): input data.
-        out (Tensor or None, optional): defaults to None.
-        where (Tensor or None, optional): For any non-default value of type other
-            than :class:`Tensor` or :class:`None`, the output retains its original value.
-            This condition is broadcasted over the input. At locations where the
-            condition is `True`, the out array will be set to the ufunc result.
-            Elsewhere, the out array will retain its original value. Note that
-            if an uninitialized out array is created via the default ``out=None``,
-            locations within it where the condition is `False` will remain
-            uninitialized.
         dtype (:class:`mindspore.dtype`, optional): defaults to None. Overrides the dtype of the
             output Tensor.
 
@@ -2594,7 +2323,7 @@ def lcm(x1, x2, out=None, where=True, dtype=None):
             res = F.cast(res, mstype.float32)
         return F.absolute(res).astype(dtype)
 
-    return _apply_tensor_op(_lcm, x1, x2, out=out, where=where, dtype=dtype)
+    return _apply_tensor_op(_lcm, x1, x2, dtype=dtype, **kwargs)
 
 
 def convolve(a, v, mode='full'):
@@ -2690,29 +2419,17 @@ def _shape_reduced(shape, axes):
     return tuple(shape_out)
 
 
-def exp2(x, out=None, where=True, dtype=None):
+def exp2(x, dtype=None, **kwargs):
     """
     Calculates ``2**p`` for all p in the input array.
 
     Note:
-        Numpy arguments `casting`, `order`, `dtype`, `subok`, `signature`, and `extobj` are
-        not supported.
-        When `where` is provided, `out` must have a tensor value. `out` is not supported
-        for storing the result, however it can be used in combination with `where` to set
-        the value at indices for which `where` is set to False.
+        Numpy arguments `out`, `where`, `casting`, `order`, `subok`, `signature`, and
+        `extobj` are not supported.
         On GPU, the supported dtypes are np.float16, and np.float32.
 
     Args:
         x (Tensor): input values.
-        out (Tensor or None, optional): defaults to None.
-        where (Tensor or None, optional): For any non-default value of type other
-            than :class:`Tensor` or :class:`None`, the output retains its original value.
-            This condition is broadcasted over the input. At locations where the
-            condition is `True`, the out array will be set to the ufunc result.
-            Elsewhere, the out array will retain its original value. Note that
-            if an uninitialized out array is created via the default ``out=None``,
-            locations within it where the condition is `False` will remain
-            uninitialized.
         dtype (:class:`mindspore.dtype`, optional): defaults to None. Overrides the dtype of the
             output Tensor.
 
@@ -2732,7 +2449,7 @@ def exp2(x, out=None, where=True, dtype=None):
         >>> print(output)
         [4. 8.]
     """
-    return _apply_tensor_op(lambda x: F.tensor_pow(2, x), x, out=out, where=where, dtype=dtype)
+    return _apply_tensor_op(lambda x: F.tensor_pow(2, x), x, dtype=dtype, **kwargs)
 
 
 def kron(a, b):
@@ -2784,19 +2501,6 @@ def kron(a, b):
     # scales b by the shape of a
     b = F.tile(b, shape_a)
     return F.tensor_mul(a, b)
-
-
-def _index_vector(x, idx):
-    dtype = F.dtype(x)
-    if F.shape(x)[-1] < idx:
-        return zeros(F.shape(x), dtype)
-    start = _list_comprehensions(F.rank(x) - 1, 0, True) + (idx,)
-    size = F.shape(x)[:-1] + (1,)
-    return start, size
-    x_slice = F.tensor_slice(x, start, size)
-    if not _check_same_type(F.dtype(x_slice), dtype):
-        x_slice = F.cast(x_slice, dtype)
-    return x_slice
 
 
 def cross(a, b, axisa=- 1, axisb=- 1, axisc=- 1, axis=None):
@@ -2898,31 +2602,19 @@ def cross(a, b, axisa=- 1, axisb=- 1, axisc=- 1, axis=None):
     return moveaxis(res, -1, axisc).astype(dtype)
 
 
-def ceil(x, out=None, where=True, dtype=None):
+def ceil(x, dtype=None, **kwargs):
     """
     Returns the ceiling of the input, element-wise.
 
     The ceil of the scalar `x` is the smallest integer `i`, such that ``i >= x``.
 
     Note:
-        Numpy arguments `casting`, `order`, `dtype`, `subok`, `signature`, and `extobj` are
-        not supported.
-        When `where` is provided, `out` must have a tensor value. `out` is not supported
-        for storing the result, however it can be used in combination with `where` to set
-        the value at indices for which `where` is set to False.
+        Numpy arguments `out`, `where`, `casting`, `order`, `subok`, `signature`, and
+        `extobj` are not supported.
         On GPU, the supported dtypes are np.float16, and np.float32.
 
     Args:
         x (Tensor): input values.
-        out (Tensor or None, optional): defaults to None.
-        where (Tensor or None, optional): For any non-default value of type other
-            than :class:`Tensor` or :class:`None`, the output retains its original value.
-            This condition is broadcasted over the input. At locations where the
-            condition is `True`, the out array will be set to the ufunc result.
-            Elsewhere, the out array will retain its original value. Note that
-            if an uninitialized out array is created via the default ``out=None``,
-            locations within it where the condition is `False` will remain
-            uninitialized.
         dtype (:class:`mindspore.dtype`, optional): defaults to None. Overrides the dtype of the
             output Tensor.
 
@@ -2942,7 +2634,7 @@ def ceil(x, out=None, where=True, dtype=None):
         [-1. -1. -0.  1.  2.  2.  2.]
     """
     return _apply_tensor_op(lambda x: F.neg_tensor(F.floor(F.neg_tensor(x.astype(mstype.float32)))),
-                            x, out=out, where=where, dtype=dtype)
+                            x, dtype=dtype, **kwargs)
 
 
 def _infer_shape_rem(shape1, shape2, ndim1, ndim2, transpose_b):
@@ -3011,7 +2703,7 @@ def _reduce_nansum(x, axis, keepdims=False):
     return _reduce_sum_default(x, axis)
 
 
-def nansum(a, axis=None, dtype=None, keepdims=False):
+def nansum(a, axis=None, dtype=None, keepdims=False, **kwargs):
     """
     Returns the sum of array elements over a given axis treating Not a Numbers (NaNs) as zero.
 
@@ -3048,6 +2740,8 @@ def nansum(a, axis=None, dtype=None, keepdims=False):
         >>> print(output)
         [2. 1.]
     """
+    if 'out' in kwargs:
+        _raise_out_not_support()
     a = _to_tensor(a)
     nan_mask = _isnan(a)
     a = F.select(nan_mask, zeros(F.shape(a), F.dtype(a)), a)
@@ -3067,7 +2761,7 @@ def _count_nonnan(a, axis, keepdims=False):
     return _reduce_sum_default(nonnan_mask, axis)
 
 
-def nanmean(a, axis=None, dtype=None, out=None, keepdims=False):
+def nanmean(a, axis=None, dtype=None, keepdims=False, **kwargs):
     """
     Computes the arithmetic mean along the specified axis, ignoring NaNs.
 
@@ -3111,6 +2805,8 @@ def nanmean(a, axis=None, dtype=None, out=None, keepdims=False):
         >>> print(output)
         [1.  3.5]
     """
+    if 'out' in kwargs:
+        _raise_out_not_support()
     a = _to_tensor(a)
     axis = _check_axis_valid(axis, F.rank(a))
     sum_a = nansum(a, axis=axis, dtype=dtype, keepdims=keepdims)
@@ -3126,7 +2822,7 @@ def _nanvar(a, axis, ddof=0, keepdims=False):
     return F.tensor_div(sum_a, F.tensor_sub(count, ddof))
 
 
-def nanvar(a, axis=None, dtype=None, ddof=0, keepdims=False):
+def nanvar(a, axis=None, dtype=None, ddof=0, keepdims=False, **kwargs):
     """
     Computes the variance along the specified axis, while ignoring NaNs.
 
@@ -3173,11 +2869,13 @@ def nanvar(a, axis=None, dtype=None, ddof=0, keepdims=False):
         >>> print(output)
         [0.  0.5]
     """
+    if 'out' in kwargs:
+        _raise_out_not_support()
     return _reduce(a, functools.partial(_nanvar, ddof=ddof, keepdims=keepdims), axis=axis,
                    keepdims=keepdims, dtype=dtype)
 
 
-def nanstd(a, axis=None, dtype=None, out=None, ddof=0, keepdims=False):
+def nanstd(a, axis=None, dtype=None, ddof=0, keepdims=False, **kwargs):
     """
     Computes the standard deviation along the specified axis, while ignoring NaNs.
 
@@ -3225,11 +2923,13 @@ def nanstd(a, axis=None, dtype=None, out=None, ddof=0, keepdims=False):
         >>> print(output)
         [0.   0.25]
     """
+    if 'out' in kwargs:
+        _raise_out_not_support()
     return _reduce(a, lambda a, axis: F.sqrt(_nanvar(a, axis, ddof=ddof, keepdims=keepdims)),
                    axis=axis, keepdims=keepdims, dtype=dtype)
 
 
-def positive(a, out=None, where=True, dtype=None):
+def positive(a, dtype=None, **kwargs):
     """
     Numerical positive, element-wise.
 
@@ -3239,15 +2939,6 @@ def positive(a, out=None, where=True, dtype=None):
 
     Args:
         a (Tensor): Input tensor.
-        out (Tensor or None, optional): defaults to None.
-        where (Tensor or None, optional): For any non-default value of type other
-            than :class:`Tensor` or :class:`None`, the output retains its original value.
-            This condition is broadcasted over the input. At locations where the
-            condition is `True`, the out array will be set to the ufunc result.
-            Elsewhere, the out array will retain its original value. Note that
-            if an uninitialized out array is created via the default ``out=None``,
-            locations within it where the condition is `False` will remain
-            uninitialized.
         dtype (:class:`mindspore.dtype`, optional): defaults to None. Overrides the dtype of the
             output Tensor.
 
@@ -3266,10 +2957,10 @@ def positive(a, out=None, where=True, dtype=None):
     """
     _check_input_tensor(a)
     neg_tensor = F.neg_tensor(a)
-    return _apply_tensor_op(F.neg_tensor, neg_tensor, out=out, where=where, dtype=dtype)
+    return _apply_tensor_op(F.neg_tensor, neg_tensor, dtype=dtype, **kwargs)
 
 
-def negative(a, out=None, where=True, dtype=None):
+def negative(a, dtype=None, **kwargs):
     """
     Numerical negative, element-wise.
 
@@ -3279,15 +2970,6 @@ def negative(a, out=None, where=True, dtype=None):
 
     Args:
         a (Tensor): Input tensor.
-        out (Tensor or None, optional): defaults to None.
-        where (Tensor or None, optional): For any non-default value of type other
-            than :class:`Tensor` or :class:`None`, the output retains its original value.
-            This condition is broadcasted over the input. At locations where the
-            condition is `True`, the out array will be set to the ufunc result.
-            Elsewhere, the out array will retain its original value. Note that
-            if an uninitialized out array is created via the default ``out=None``,
-            locations within it where the condition is `False` will remain
-            uninitialized.
         dtype (:class:`mindspore.dtype`, optional): defaults to None. Overrides the dtype of the
             output Tensor.
 
@@ -3304,7 +2986,7 @@ def negative(a, out=None, where=True, dtype=None):
         >>> print(output)
         [-1, 1]
     """
-    return _apply_tensor_op(F.neg_tensor, a, out=out, where=where, dtype=dtype)
+    return _apply_tensor_op(F.neg_tensor, a, dtype=dtype, **kwargs)
 
 
 def cumsum(a, axis=None, dtype=None):
@@ -3396,9 +3078,9 @@ def nancumsum(a, axis=None, dtype=None):
     return cumsum(a, axis=axis, dtype=dtype)
 
 
-def cbrt(x, out=None, where=True, dtype=None):
+def cbrt(x, dtype=None, **kwargs):
     """
-    Returns the cube-root of an array, element-wise.
+    Returns the cube-root of a tensor, element-wise.
 
     Note:
         Numpy arguments `casting`, `order`, `subok`, `signature`, and `extobj` are
@@ -3406,15 +3088,6 @@ def cbrt(x, out=None, where=True, dtype=None):
 
     Args:
         x (Tensor): Input tensor.
-        out (Tensor or None, optional): defaults to None.
-        where (Tensor or None, optional): For any non-default value of type other
-            than :class:`Tensor` or :class:`None`, the output retains its original value.
-            This condition is broadcasted over the input. At locations where the
-            condition is `True`, the out array will be set to the ufunc result.
-            Elsewhere, the out array will retain its original value. Note that
-            if an uninitialized out array is created via the default ``out=None``,
-            locations within it where the condition is `False` will remain
-            uninitialized.
         dtype (:class:`mindspore.dtype`, optional): defaults to None. Overrides the dtype of the
             output Tensor.
 
@@ -3438,33 +3111,21 @@ def cbrt(x, out=None, where=True, dtype=None):
         abs_x = F.absolute(x)
         sign_x = abs_x / x
         return sign_x * F.tensor_pow(abs_x, 1. / 3.)
-    return _apply_tensor_op(_cbrt, x, out=out, where=where, dtype=dtype)
+    return _apply_tensor_op(_cbrt, x, dtype=dtype, **kwargs)
 
 
-def log1p(x, out=None, where=True, dtype=None):
+def log1p(x, dtype=None, **kwargs):
     """
     Returns the natural logarithm of one plus the input array, element-wise.
 
     Calculates ``log(1 + x)``.
 
     Note:
-        Numpy arguments `casting`, `order`, `dtype`, `subok`, `signature`, and `extobj` are
-        not supported.
-        When `where` is provided, `out` must have a tensor value. `out` is not supported
-        for storing the result, however it can be used in combination with `where` to set
-        the value at indices for which `where` is set to False.
+        Numpy arguments `out`, `where`, `casting`, `order`, `subok`, `signature`, and
+        `extobj` are not supported.
 
     Args:
         x (Tensor): Input array.
-        out (Union[Tensor, None]): Default: :class:`None`.
-        where (Union[Tensor, None]): For any non-default value of type other
-            than :class:`Tensor` or :class:`None`, the output retains its original value.
-            This condition is broadcasted over the input. At locations where the
-            condition is `True`, the out array will be set to the ufunc result.
-            Elsewhere, the out array will retain its original value. Note that
-            if an uninitialized out array is created via the default ``out=None``,
-            locations within it where the condition is `False` will remain
-            uninitialized.
         dtype (:class:`mindspore.dtype`): Default: :class:`None`. Overrides the dtype of the
             output Tensor.
 
@@ -3484,10 +3145,10 @@ def log1p(x, out=None, where=True, dtype=None):
         >>> print(output)
         [0.6934 1.099 1.387 ]
     """
-    return _apply_tensor_op(lambda x: F.log(x + 1), x, out=out, where=where, dtype=dtype)
+    return _apply_tensor_op(lambda x: F.log(x + 1), x, dtype=dtype, **kwargs)
 
 
-def logaddexp(x1, x2, out=None, where=True, dtype=None):
+def logaddexp(x1, x2, dtype=None, **kwargs):
     """
     Logarithm of the sum of exponentiations of the inputs.
 
@@ -3497,25 +3158,13 @@ def logaddexp(x1, x2, out=None, where=True, dtype=None):
     stored. This function allows adding probabilities stored in such a fashion.
 
     Note:
-        Numpy arguments `casting`, `order`, `dtype`, `subok`, `signature`, and `extobj` are
-        not supported.
-        When `where` is provided, `out` must have a tensor value. `out` is not supported
-        for storing the result, however it can be used in combination with `where` to set
-        the value at indices for which `where` is set to False.
+        Numpy arguments `out`, `where`, `casting`, `order`, `subok`, `signature`, and
+        `extobj` are not supported.
 
     Args:
         x1 (Tensor): Input array.
         x2 (Tensor): Input array. If ``x1.shape != x2.shape``, they must be broadcastable to
             a common shape (which becomes the shape of the output).
-        out (Union[Tensor, None]): Default: :class:`None`.
-        where (Union[Tensor, None]): For any non-default value of type other
-            than :class:`Tensor` or :class:`None`, the output retains its original value.
-            This condition is broadcasted over the input. At locations where the
-            condition is `True`, the out array will be set to the ufunc result.
-            Elsewhere, the out array will retain its original value. Note that
-            if an uninitialized out array is created via the default ``out=None``,
-            locations within it where the condition is `False` will remain
-            uninitialized.
         dtype (:class:`mindspore.dtype`): Default: :class:`None`. Overrides the dtype of the
             output Tensor.
 
@@ -3538,31 +3187,19 @@ def logaddexp(x1, x2, out=None, where=True, dtype=None):
     """
     def _logaddexp(x1, x2):
         return F.log(F.tensor_add(F.tensor_exp(x1), F.tensor_exp(x2)))
-    return _apply_tensor_op(_logaddexp, x1, x2, out=out, where=where, dtype=dtype)
+    return _apply_tensor_op(_logaddexp, x1, x2, dtype=dtype, **kwargs)
 
 
-def log2(x, out=None, where=True, dtype=None):
+def log2(x, dtype=None, **kwargs):
     """
     Base-2 logarithm of `x`.
 
     Note:
-        Numpy arguments `casting`, `order`, `dtype`, `subok`, `signature`, and `extobj` are
-        not supported.
-        When `where` is provided, `out` must have a tensor value. `out` is not supported
-        for storing the result, however it can be used in combination with `where` to set
-        the value at indices for which `where` is set to False.
+        Numpy arguments `out`, `where`, `casting`, `order`, `subok`, `signature`, and
+        `extobj` are not supported.
 
     Args:
         x (Tensor): Input tensor.
-        out (Union[Tensor, None]): Default: :class:`None`.
-        where (Union[Tensor, None]): For any non-default value of type other
-            than :class:`Tensor` or :class:`None`, the output retains its original value.
-            This condition is broadcasted over the input. At locations where the
-            condition is `True`, the out array will be set to the ufunc result.
-            Elsewhere, the out array will retain its original value. Note that
-            if an uninitialized out array is created via the default ``out=None``,
-            locations within it where the condition is `False` will remain
-            uninitialized.
         dtype (:class:`mindspore.dtype`, optional): Default: :class:`None`. Overrides the dtype of the
             output Tensor.
 
@@ -3585,10 +3222,10 @@ def log2(x, out=None, where=True, dtype=None):
     tensor_2 = _make_tensor(2, x.dtype)
     def _log2(x):
         return F.log(x) / F.log(tensor_2)
-    return _apply_tensor_op(_log2, x, out=out, where=where, dtype=dtype)
+    return _apply_tensor_op(_log2, x, dtype=dtype, **kwargs)
 
 
-def logaddexp2(x1, x2, out=None, where=True, dtype=None):
+def logaddexp2(x1, x2, dtype=None, **kwargs):
     """
     Logarithm of the sum of exponentiations of the inputs in base-2.
 
@@ -3599,25 +3236,13 @@ def logaddexp2(x1, x2, out=None, where=True, dtype=None):
     This function allows adding probabilities stored in such a fashion.
 
     Note:
-        Numpy arguments `casting`, `order`, `dtype`, `subok`, `signature`, and `extobj` are
-        not supported.
-        When `where` is provided, `out` must have a tensor value. `out` is not supported
-        for storing the result, however it can be used in combination with `where` to set
-        the value at indices for which `where` is set to False.
+        Numpy arguments `out`, `where`, `casting`, `order`, `subok`, `signature`, and
+        `extobj` are not supported.
 
     Args:
         x1 (Tensor): Input tensor.
         x2 (Tensor): Input tensor. If ``x1.shape != x2.shape``, they must be broadcastable to
             a common shape (which becomes the shape of the output).
-        out (Union[Tensor, None]): Default: :class:`None`.
-        where (Union[Tensor, None]): For any non-default value of type other
-            than :class:`Tensor` or :class:`None`, the output retains its original value.
-            This condition is broadcasted over the input. At locations where the
-            condition is `True`, the out array will be set to the ufunc result.
-            Elsewhere, the out array will retain its original value. Note that
-            if an uninitialized out array is created via the default ``out=None``,
-            locations within it where the condition is `False` will remain
-            uninitialized.
         dtype (:class:`mindspore.dtype`): Default: :class:`None`. Overrides the dtype of the
             output Tensor.
 
@@ -3643,28 +3268,16 @@ def logaddexp2(x1, x2, out=None, where=True, dtype=None):
     return log2(add_exp)
 
 
-def log10(x, out=None, where=True, dtype=None):
+def log10(x, dtype=None, **kwargs):
     """
     Base-10 logarithm of `x`.
 
     Note:
-        Numpy arguments `casting`, `order`, `dtype`, `subok`, `signature`, and `extobj` are
-        not supported.
-        When `where` is provided, `out` must have a tensor value. `out` is not supported
-        for storing the result, however it can be used in combination with `where` to set
-        the value at indices for which `where` is set to False.
+        Numpy arguments `out`, `where`, `casting`, `order`, `subok`, `signature`, and
+        `extobj` are not supported.
 
     Args:
         x (Tensor): Input tensor.
-        out (Union[Tensor, None]): Default: :class:`None`.
-        where (Union[Tensor, None]): For any non-default value of type other
-            than :class:`Tensor` or :class:`None`, the output retains its original value.
-            This condition is broadcasted over the input. At locations where the
-            condition is `True`, the out array will be set to the ufunc result.
-            Elsewhere, the out array will retain its original value. Note that
-            if an uninitialized out array is created via the default ``out=None``,
-            locations within it where the condition is `False` will remain
-            uninitialized.
         dtype (:class:`mindspore.dtype`, optional): Default: :class:`None`. Overrides the dtype of the
             output Tensor.
 
@@ -3687,7 +3300,7 @@ def log10(x, out=None, where=True, dtype=None):
     tensor_10 = _make_tensor(10, x.dtype)
     def _log10(x):
         return F.log(x) / F.log(tensor_10)
-    return _apply_tensor_op(_log10, x, out=out, where=where, dtype=dtype)
+    return _apply_tensor_op(_log10, x, dtype=dtype, **kwargs)
 
 
 def _cast_type_for_trigonometric(x):
@@ -3698,28 +3311,16 @@ def _cast_type_for_trigonometric(x):
     return x
 
 
-def sin(x, out=None, where=True, dtype=None):
+def sin(x, dtype=None, **kwargs):
     """
     Trigonometric sine, element-wise.
 
     Note:
-        Numpy arguments `casting`, `order`, `subok`, `signature`, and `extobj` are
-        not supported.
-        When `where` is provided, `out` must have a tensor value. `out` is not supported
-        for storing the result, however it can be used in combination with `where` to set
-        the value at indices for which `where` is set to False.
+        Numpy arguments `out`, `where`, `casting`, `order`, `subok`, `signature`, and
+        `extobj` are not supported.
 
     Args:
         x (Tensor): Input tensor.
-        out (Union[Tensor, None]): Default: :class:`None`.
-        where (Union[Tensor, None]): For any non-default value of type other
-            than :class:`Tensor` or :class:`None`, the output retains its original value.
-            This condition is broadcasted over the input. At locations where the
-            condition is `True`, the out array will be set to the ufunc result.
-            Elsewhere, the out array will retain its original value. Note that
-            if an uninitialized out array is created via the default ``out=None``,
-            locations within it where the condition is `False` will remain
-            uninitialized.
         dtype (:class:`mindspore.dtype`, optional): Default: :class:`None`. Overrides the dtype of the
             output Tensor.
 
@@ -3740,31 +3341,19 @@ def sin(x, out=None, where=True, dtype=None):
         [ 0.9589243  -0.84147096  0.   0.9092974  -0.7568025  -0.50636566]
     """
     x = _cast_type_for_trigonometric(x)
-    return _apply_tensor_op(F.sin, x, out=out, where=where, dtype=dtype)
+    return _apply_tensor_op(F.sin, x, dtype=dtype, **kwargs)
 
 
-def cos(x, out=None, where=True, dtype=None):
+def cos(x, dtype=None, **kwargs):
     """
     Cosine element-wise.
 
     Note:
-        Numpy arguments `casting`, `order`, `subok`, `signature`, and `extobj` are
-        not supported.
-        When `where` is provided, `out` must have a tensor value. `out` is not supported
-        for storing the result, however it can be used in combination with `where` to set
-        the value at indices for which `where` is set to False.
+        Numpy arguments `out`, `where`, `casting`, `order`, `subok`, `signature`, and
+        `extobj` are not supported.
 
     Args:
         x (Tensor): Input tensor.
-        out (Union[Tensor, None]): Default: :class:`None`.
-        where (Union[Tensor, None]): For any non-default value of type other
-            than :class:`Tensor` or :class:`None`, the output retains its original value.
-            This condition is broadcasted over the input. At locations where the
-            condition is `True`, the out array will be set to the ufunc result.
-            Elsewhere, the out array will retain its original value. Note that
-            if an uninitialized out array is created via the default ``out=None``,
-            locations within it where the condition is `False` will remain
-            uninitialized.
         dtype (:class:`mindspore.dtype`, optional): Default: :class:`None`. Overrides the dtype of the
             output Tensor.
 
@@ -3784,33 +3373,21 @@ def cos(x, out=None, where=True, dtype=None):
         [ 1.          0.5403023  -0.41614684 -0.9899925  -0.6536436 ]
     """
     x = _cast_type_for_trigonometric(x)
-    return _apply_tensor_op(F.cos, x, out=out, where=where, dtype=dtype)
+    return _apply_tensor_op(F.cos, x, dtype=dtype, **kwargs)
 
 
-def tan(x, out=None, where=True, dtype=None):
+def tan(x, dtype=None, **kwargs):
     """
     Computes tangent element-wise.
 
     Equivalent to :math:`np.sin(x)/np.cos(x)` element-wise.
 
     Note:
-        Numpy arguments `casting`, `order`, `subok`, `signature`, and `extobj` are
-        not supported.
-        When `where` is provided, `out` must have a tensor value. `out` is not supported
-        for storing the result, however it can be used in combination with `where` to set
-        the value at indices for which `where` is set to False.
+        Numpy arguments `out`, `where`, `casting`, `order`, `subok`, `signature`, and
+        `extobj` are not supported.
 
     Args:
         x (Tensor): Input tensor.
-        out (Union[Tensor, None]): Default: :class:`None`.
-        where (Union[Tensor, None]): For any non-default value of type other
-            than :class:`Tensor` or :class:`None`, the output retains its original value.
-            This condition is broadcasted over the input. At locations where the
-            condition is `True`, the out array will be set to the ufunc result.
-            Elsewhere, the out array will retain its original value. Note that
-            if an uninitialized out array is created via the default ``out=None``,
-            locations within it where the condition is `False` will remain
-            uninitialized.
         dtype (:class:`mindspore.dtype`, optional): Default: :class:`None`. Overrides the dtype of the
             output Tensor.
 
@@ -3831,10 +3408,10 @@ def tan(x, out=None, where=True, dtype=None):
         [ 3.380515   -1.5574077   0.         -2.1850398   1.1578213  -0.58721393]
     """
     x = _cast_type_for_trigonometric(x)
-    return _apply_tensor_op(F.tan, x, out=out, where=where, dtype=dtype)
+    return _apply_tensor_op(F.tan, x, dtype=dtype, **kwargs)
 
 
-def arcsin(x, out=None, where=True, dtype=None):
+def arcsin(x, dtype=None, **kwargs):
     """
     Inverse sine, element-wise.
 
@@ -3844,15 +3421,6 @@ def arcsin(x, out=None, where=True, dtype=None):
 
     Args:
         x (Tensor): Input tensor. y-coordinate on the unit circle.
-        out (Union[Tensor, None]): Default: :class:`None`.
-        where (Union[Tensor, None]): For any non-default value of type other
-            than :class:`Tensor` or :class:`None`, the output retains its original value.
-            This condition is broadcasted over the input. At locations where the
-            condition is `True`, the out array will be set to the ufunc result.
-            Elsewhere, the out array will retain its original value. Note that
-            if an uninitialized out array is created via the default ``out=None``,
-            locations within it where the condition is `False` will remain
-            uninitialized.
         dtype (:class:`mindspore.dtype`, optional): Default: :class:`None`. Overrides the dtype of the
             output Tensor.
 
@@ -3870,10 +3438,10 @@ def arcsin(x, out=None, where=True, dtype=None):
         [ 1.5707964 -1.5707964]
     """
     x = _cast_type_for_trigonometric(x)
-    return _apply_tensor_op(F.asin, x, out=out, where=where, dtype=dtype)
+    return _apply_tensor_op(F.asin, x, dtype=dtype, **kwargs)
 
 
-def arccos(x, out=None, where=True, dtype=None):
+def arccos(x, dtype=None, **kwargs):
     """
     Trigonometric inverse cosine, element-wise.
 
@@ -3884,15 +3452,6 @@ def arccos(x, out=None, where=True, dtype=None):
     Args:
         x (Tensor): Input tensor. x-coordinate on the unit circle.
             For real arguments, the domain is :math:`[-1, 1]`.
-        out (Union[Tensor, None]): Default: :class:`None`.
-        where (Union[Tensor, None]): For any non-default value of type other
-            than :class:`Tensor` or :class:`None`, the output retains its original value.
-            This condition is broadcasted over the input. At locations where the
-            condition is `True`, the out array will be set to the ufunc result.
-            Elsewhere, the out array will retain its original value. Note that
-            if an uninitialized out array is created via the default ``out=None``,
-            locations within it where the condition is `False` will remain
-            uninitialized.
         dtype (:class:`mindspore.dtype`, optional): Default: :class:`None`. Overrides the dtype of the
             output Tensor.
 
@@ -3910,33 +3469,21 @@ def arccos(x, out=None, where=True, dtype=None):
         [0.        3.1415927]
     """
     x = _cast_type_for_trigonometric(x)
-    return _apply_tensor_op(F.acos, x, out=out, where=where, dtype=dtype)
+    return _apply_tensor_op(F.acos, x, dtype=dtype, **kwargs)
 
 
-def arctan(x, out=None, where=True, dtype=None):
+def arctan(x, dtype=None, **kwargs):
     """
     Trigonometric inverse tangent, element-wise.
 
     The inverse of tan, so that if :math:`y = tan(x)` then :math:`x = arctan(y)`.
 
     Note:
-        Numpy arguments `casting`, `order`, `subok`, `signature`, and `extobj` are
-        not supported.
-        When `where` is provided, `out` must have a tensor value. `out` is not supported
-        for storing the result, however it can be used in combination with `where` to set
-        the value at indices for which `where` is set to False.
+        Numpy arguments `out`, `where`, `casting`, `order`, `subok`, `signature`, and
+        `extobj` are not supported.
 
     Args:
         x (Tensor): Input tensor.
-        out (Union[Tensor, None]): Default: :class:`None`.
-        where (Union[Tensor, None]): For any non-default value of type other
-            than :class:`Tensor` or :class:`None`, the output retains its original value.
-            This condition is broadcasted over the input. At locations where the
-            condition is `True`, the out array will be set to the ufunc result.
-            Elsewhere, the out array will retain its original value. Note that
-            if an uninitialized out array is created via the default ``out=None``,
-            locations within it where the condition is `False` will remain
-            uninitialized.
         dtype (:class:`mindspore.dtype`, optional): Default: :class:`None`. Overrides the dtype of the
             output Tensor.
 
@@ -3956,31 +3503,19 @@ def arctan(x, out=None, where=True, dtype=None):
         [ 0.          1.5574077  -2.1850398  -0.14254655  1.1578213 ]
     """
     x = _cast_type_for_trigonometric(x)
-    return _apply_tensor_op(F.atan, x, out=out, where=where, dtype=dtype)
+    return _apply_tensor_op(F.atan, x, dtype=dtype, **kwargs)
 
 
-def sinh(x, out=None, where=True, dtype=None):
+def sinh(x, dtype=None, **kwargs):
     """
     Hyperbolic sine, element-wise.
 
     Note:
-        Numpy arguments `casting`, `order`, `subok`, `signature`, and `extobj` are
-        not supported.
-        When `where` is provided, `out` must have a tensor value. `out` is not supported
-        for storing the result, however it can be used in combination with `where` to set
-        the value at indices for which `where` is set to False.
+        Numpy arguments `out`, `where`, `casting`, `order`, `subok`, `signature`, and
+        `extobj` are not supported.
 
     Args:
         x (Tensor): Input tensor.
-        out (Union[Tensor, None]): Default: :class:`None`.
-        where (Union[Tensor, None]): For any non-default value of type other
-            than :class:`Tensor` or :class:`None`, the output retains its original value.
-            This condition is broadcasted over the input. At locations where the
-            condition is `True`, the out array will be set to the ufunc result.
-            Elsewhere, the out array will retain its original value. Note that
-            if an uninitialized out array is created via the default ``out=None``,
-            locations within it where the condition is `False` will remain
-            uninitialized.
         dtype (:class:`mindspore.dtype`, optional): Default: :class:`None`. Overrides the dtype of the
             output Tensor.
 
@@ -4000,31 +3535,19 @@ def sinh(x, out=None, where=True, dtype=None):
         [ 0.         1.1752012  3.6268604 10.017875  27.289917 ]
     """
     x = _cast_type_for_trigonometric(x)
-    return _apply_tensor_op(F.sinh, x, out=out, where=where, dtype=dtype)
+    return _apply_tensor_op(F.sinh, x, dtype=dtype, **kwargs)
 
 
-def cosh(x, out=None, where=True, dtype=None):
+def cosh(x, dtype=None, **kwargs):
     """
     Hyperbolic cosine, element-wise.
 
     Note:
-        Numpy arguments `casting`, `order`, `subok`, `signature`, and `extobj` are
-        not supported.
-        When `where` is provided, `out` must have a tensor value. `out` is not supported
-        for storing the result, however it can be used in combination with `where` to set
-        the value at indices for which `where` is set to False.
+        Numpy arguments `out`, `where`, `casting`, `order`, `subok`, `signature`, and
+        `extobj` are not supported.
 
     Args:
         x (Tensor): Input tensor.
-        out (Union[Tensor, None]): Default: :class:`None`.
-        where (Union[Tensor, None]): For any non-default value of type other
-            than :class:`Tensor` or :class:`None`, the output retains its original value.
-            This condition is broadcasted over the input. At locations where the
-            condition is `True`, the out array will be set to the ufunc result.
-            Elsewhere, the out array will retain its original value. Note that
-            if an uninitialized out array is created via the default ``out=None``,
-            locations within it where the condition is `False` will remain
-            uninitialized.
         dtype (:class:`mindspore.dtype`, optional): Default: :class:`None`. Overrides the dtype of the
             output Tensor.
 
@@ -4044,31 +3567,19 @@ def cosh(x, out=None, where=True, dtype=None):
         [ 1.         1.5430807  3.7621956 10.067662  27.308233 ]
     """
     x = _cast_type_for_trigonometric(x)
-    return _apply_tensor_op(F.cosh, x, out=out, where=where, dtype=dtype)
+    return _apply_tensor_op(F.cosh, x, dtype=dtype, **kwargs)
 
 
-def tanh(x, out=None, where=True, dtype=None):
+def tanh(x, dtype=None, **kwargs):
     """
     Computes hyperbolic tangent element-wise.
 
     Note:
-        Numpy arguments `casting`, `order`, `subok`, `signature`, and `extobj` are
-        not supported.
-        When `where` is provided, `out` must have a tensor value. `out` is not supported
-        for storing the result, however it can be used in combination with `where` to set
-        the value at indices for which `where` is set to False.
+        Numpy arguments `out`, `where`, `casting`, `order`, `subok`, `signature`, and
+        `extobj` are not supported.
 
     Args:
         x (Tensor): Input tensor.
-        out (Union[Tensor, None]): Default: :class:`None`.
-        where (Union[Tensor, None]): For any non-default value of type other
-            than :class:`Tensor` or :class:`None`, the output retains its original value.
-            This condition is broadcasted over the input. At locations where the
-            condition is `True`, the out array will be set to the ufunc result.
-            Elsewhere, the out array will retain its original value. Note that
-            if an uninitialized out array is created via the default ``out=None``,
-            locations within it where the condition is `False` will remain
-            uninitialized.
         dtype (:class:`mindspore.dtype`, optional): Default: :class:`None`. Overrides the dtype of the
             output Tensor.
 
@@ -4088,31 +3599,19 @@ def tanh(x, out=None, where=True, dtype=None):
         [0.        0.7615942 0.9640276 0.9950548 0.9993293]
     """
     x = _cast_type_for_trigonometric(x)
-    return _apply_tensor_op(F.tanh, x, out=out, where=where, dtype=dtype)
+    return _apply_tensor_op(F.tanh, x, dtype=dtype, **kwargs)
 
 
-def arcsinh(x, out=None, where=True, dtype=None):
+def arcsinh(x, dtype=None, **kwargs):
     """
     Inverse hyperbolic sine element-wise.
 
     Note:
-        Numpy arguments `casting`, `order`, `subok`, `signature`, and `extobj` are
-        not supported.
-        When `where` is provided, `out` must have a tensor value. `out` is not supported
-        for storing the result, however it can be used in combination with `where` to set
-        the value at indices for which `where` is set to False.
+        Numpy arguments `out`, `where`, `casting`, `order`, `subok`, `signature`, and
+        `extobj` are not supported.
 
     Args:
         x (Tensor): Input tensor.
-        out (Union[Tensor, None]): Default: :class:`None`.
-        where (Union[Tensor, None]): For any non-default value of type other
-            than :class:`Tensor` or :class:`None`, the output retains its original value.
-            This condition is broadcasted over the input. At locations where the
-            condition is `True`, the out array will be set to the ufunc result.
-            Elsewhere, the out array will retain its original value. Note that
-            if an uninitialized out array is created via the default ``out=None``,
-            locations within it where the condition is `False` will remain
-            uninitialized.
         dtype (:class:`mindspore.dtype`, optional): Default: :class:`None`. Overrides the dtype of the
             output Tensor.
 
@@ -4132,31 +3631,19 @@ def arcsinh(x, out=None, where=True, dtype=None):
         [0.        0.8813736 1.4436355 1.8184465 2.0947125]
     """
     x = _cast_type_for_trigonometric(x)
-    return _apply_tensor_op(F.asinh, x, out=out, where=where, dtype=dtype)
+    return _apply_tensor_op(F.asinh, x, dtype=dtype, **kwargs)
 
 
-def arccosh(x, out=None, where=True, dtype=None):
+def arccosh(x, dtype=None, **kwargs):
     """
     Inverse hyperbolic cosine, element-wise.
 
     Note:
-        Numpy arguments `casting`, `order`, `subok`, `signature`, and `extobj` are
-        not supported.
-        When `where` is provided, `out` must have a tensor value. `out` is not supported
-        for storing the result, however it can be used in combination with `where` to set
-        the value at indices for which `where` is set to False.
+        Numpy arguments `out`, `where`, `casting`, `order`, `subok`, `signature`, and
+        `extobj` are not supported.
 
     Args:
         x (Tensor): Input tensor.
-        out (Union[Tensor, None]): Default: :class:`None`.
-        where (Union[Tensor, None]): For any non-default value of type other
-            than :class:`Tensor` or :class:`None`, the output retains its original value.
-            This condition is broadcasted over the input. At locations where the
-            condition is `True`, the out array will be set to the ufunc result.
-            Elsewhere, the out array will retain its original value. Note that
-            if an uninitialized out array is created via the default ``out=None``,
-            locations within it where the condition is `False` will remain
-            uninitialized.
         dtype (:class:`mindspore.dtype`, optional): Default: :class:`None`. Overrides the dtype of the
             output Tensor.
 
@@ -4176,31 +3663,19 @@ def arccosh(x, out=None, where=True, dtype=None):
         [0.        1.316958  1.7627472 2.063437 ]
     """
     x = _cast_type_for_trigonometric(x)
-    return _apply_tensor_op(F.acosh, x, out=out, where=where, dtype=dtype)
+    return _apply_tensor_op(F.acosh, x, dtype=dtype, **kwargs)
 
 
-def arctanh(x, out=None, where=True, dtype=None):
+def arctanh(x, dtype=None, **kwargs):
     """
     Inverse hyperbolic tangent element-wise.
 
     Note:
-        Numpy arguments `casting`, `order`, `subok`, `signature`, and `extobj` are
-        not supported.
-        When `where` is provided, `out` must have a tensor value. `out` is not supported
-        for storing the result, however it can be used in combination with `where` to set
-        the value at indices for which `where` is set to False.
+        Numpy arguments `out`, `where`, `casting`, `order`, `subok`, `signature`, and
+        `extobj` are not supported.
 
     Args:
         x (Tensor): Input tensor.
-        out (Union[Tensor, None]): Default: :class:`None`.
-        where (Union[Tensor, None]): For any non-default value of type other
-            than :class:`Tensor` or :class:`None`, the output retains its original value.
-            This condition is broadcasted over the input. At locations where the
-            condition is `True`, the out array will be set to the ufunc result.
-            Elsewhere, the out array will retain its original value. Note that
-            if an uninitialized out array is created via the default ``out=None``,
-            locations within it where the condition is `False` will remain
-            uninitialized.
         dtype (:class:`mindspore.dtype`, optional): Default: :class:`None`. Overrides the dtype of the
             output Tensor.
 
@@ -4220,32 +3695,20 @@ def arctanh(x, out=None, where=True, dtype=None):
         [-2.646653   -0.97295505 -0.54930615  0.          0.54930615]
     """
     x = _cast_type_for_trigonometric(x)
-    return _apply_tensor_op(F.atanh, x, out=out, where=where, dtype=dtype)
+    return _apply_tensor_op(F.atanh, x, dtype=dtype, **kwargs)
 
 
-def arctan2(x1, x2, out=None, where=True, dtype=None):
+def arctan2(x1, x2, dtype=None, **kwargs):
     """
     Element-wise arc tangent of :math:`x1/x2` choosing the quadrant correctly.
 
     Note:
-        Numpy arguments `casting`, `order`, `subok`, `signature`, and `extobj` are
-        not supported.
-        When `where` is provided, `out` must have a tensor value. `out` is not supported
-        for storing the result, however it can be used in combination with `where` to set
-        the value at indices for which `where` is set to False.
+        Numpy arguments `out`, `where`, `casting`, `order`, `subok`, `signature`, and
+        `extobj` are not supported.
 
     Args:
         x1 (Tensor): input tensor.
         x2 (Tensor): input tensor.
-        out (Tensor or None, optional): defaults to None.
-        where (Tensor or None, optional): For any non-default value of type other
-            than :class:`Tensor` or :class:`None`, the output retains its original value.
-            This condition is broadcasted over the input. At locations where the
-            condition is `True`, the out array will be set to the ufunc result.
-            Elsewhere, the out array will retain its original value. Note that
-            if an uninitialized out array is created via the default ``out=None``,
-            locations within it where the condition is `False` will remain
-            uninitialized.
         dtype (:class:`mindspore.dtype`, optional): defaults to None. Overrides the dtype of the
             output Tensor.
 
@@ -4269,33 +3732,19 @@ def arctan2(x1, x2, out=None, where=True, dtype=None):
     """
     x1 = _cast_type_for_trigonometric(x1)
     x2 = _cast_type_for_trigonometric(x2)
-    return _apply_tensor_op(F.atan2, x1, x2, out=out, where=where, dtype=dtype)
+    return _apply_tensor_op(F.atan2, x1, x2, dtype=dtype, **kwargs)
 
 
-def _apply_tensor_op(fn, *args, out=None, where=True, dtype=None):
+def _apply_tensor_op(fn, *args, dtype=None, **kwargs):
     """Applies tensor operations based on fn"""
+    if 'out' in kwargs:
+        _raise_out_not_support()
     args = _to_tensor(*args)
     if not isinstance(args, Tensor):
         _check_input_tensor(*args)
         res = fn(*args)
     else:
         res = fn(args)
-
-    # if out is set to a non-default value, return tensor will have the same
-    # dtype as out, which overrides the dtype passed into the keyword argument
-    if isinstance(out, Tensor):
-        dtype_out = F.dtype(out)
-    elif dtype is not None:
-        dtype_out = dtype
-    else:
-        dtype_out = F.dtype(res)
-
-    if isinstance(out, Tensor) and isinstance(where, Tensor):
-        out = where_(where, res, out)
-    elif out is None or where is not None:
-        out = res
-
-    if not _check_same_type(F.dtype(out), dtype_out):
-        out = F.cast(out, dtype_out)
-
-    return out
+    if dtype is not None:
+        res = res.astype(dtype)
+    return res

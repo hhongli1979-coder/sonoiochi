@@ -26,7 +26,7 @@ from .utils_const import _raise_value_error, _raise_type_error, _is_shape_empty,
     _infer_out_shape
 
 
-def not_equal(x1, x2, out=None, where=True, dtype=None):
+def not_equal(x1, x2, dtype=None, **kwargs):
     """
     Returns (x1 != x2) element-wise.
 
@@ -65,19 +65,16 @@ def not_equal(x1, x2, out=None, where=True, dtype=None):
              [False  True]]
     """
     _check_input_tensor(x1, x2)
-    return _apply_tensor_op(F.not_equal, x1, x2, out=out, where=where, dtype=dtype)
+    return _apply_tensor_op(F.not_equal, x1, x2, dtype=dtype, **kwargs)
 
 
-def less_equal(x1, x2, out=None, where=True, dtype=None):
+def less_equal(x1, x2, dtype=None, **kwargs):
     """
     Returns the truth value of ``(x1 <= x2)`` element-wise.
 
     Note:
-        Numpy arguments `casting`, `order`, `dtype`, `subok`, `signature`, and `extobj` are
-        not supported.
-        When `where` is provided, `out` must have a tensor value. `out` is not supported
-        for storing the result, however it can be used in combination with `where` to set
-        the value at indices for which `where` is set to False.
+        Numpy arguments `out`, `where`, `casting`, `order`, `subok`, `signature`, and
+        `extobj` are not supported.
 
     Args:
         x1 (Tensor): Input array.
@@ -112,19 +109,16 @@ def less_equal(x1, x2, out=None, where=True, dtype=None):
         [False  True  True]
     """
     _check_input_tensor(x1, x2)
-    return _apply_tensor_op(F.tensor_le, x1, x2, out=out, where=where, dtype=dtype)
+    return _apply_tensor_op(F.tensor_le, x1, x2, dtype=dtype, **kwargs)
 
 
-def less(x1, x2, out=None, where=True, dtype=None):
+def less(x1, x2, dtype=None, **kwargs):
     """
     Returns the truth value of ``(x1 < x2)`` element-wise.
 
     Note:
-        Numpy arguments `casting`, `order`, `dtype`, `subok`, `signature`, and `extobj` are
-        not supported.
-        When `where` is provided, `out` must have a tensor value. `out` is not supported
-        for storing the result, however it can be used in combination with `where` to set
-        the value at indices for which `where` is set to False.
+        Numpy arguments `out`, `where`, `casting`, `order`, `subok`, `signature`, and
+        `extobj` are not supported.
 
     Args:
         x1 (Tensor): input array.
@@ -158,19 +152,16 @@ def less(x1, x2, out=None, where=True, dtype=None):
         >>> print(output)
         [ True False]
     """
-    return _apply_tensor_op(F.tensor_lt, x1, x2, out=out, where=where, dtype=dtype)
+    return _apply_tensor_op(F.tensor_lt, x1, x2, dtype=dtype, **kwargs)
 
 
-def greater_equal(x1, x2, out=None, where=True, dtype=None):
+def greater_equal(x1, x2, dtype=None, **kwargs):
     """
     Returns the truth value of ``(x1 >= x2)`` element-wise.
 
     Note:
-        Numpy arguments `casting`, `order`, `dtype`, `subok`, `signature`, and `extobj` are
-        not supported.
-        When `where` is provided, `out` must have a tensor value. `out` is not supported
-        for storing the result, however it can be used in combination with `where` to set
-        the value at indices for which `where` is set to False.
+        Numpy arguments `out`, `where`, `casting`, `order`, `subok`, `signature`, and
+        `extobj` are not supported.
 
     Args:
         x1 (Tensor): Input array.
@@ -204,19 +195,16 @@ def greater_equal(x1, x2, out=None, where=True, dtype=None):
         >>> print(output)
         [ True  True False]
     """
-    return _apply_tensor_op(F.tensor_ge, x1, x2, out=out, where=where, dtype=dtype)
+    return _apply_tensor_op(F.tensor_ge, x1, x2, dtype=dtype, **kwargs)
 
 
-def greater(x1, x2, out=None, where=True, dtype=None):
+def greater(x1, x2, dtype=None, **kwargs):
     """
     Returns the truth value of ``(x1 > x2)`` element-wise.
 
     Note:
-        Numpy arguments `casting`, `order`, `dtype`, `subok`, `signature`, and `extobj` are
-        not supported.
-        When `where` is provided, `out` must have a tensor value. `out` is not supported
-        for storing the result, however it can be used in combination with `where` to set
-        the value at indices for which `where` is set to False.
+        Numpy arguments `out`, `where`, `casting`, `order`, `subok`, `signature`, and
+        `extobj` are not supported.
 
     Args:
         x1 (Tensor): Input array.
@@ -250,19 +238,16 @@ def greater(x1, x2, out=None, where=True, dtype=None):
         >>> print(output)
         [ True False]
     """
-    return _apply_tensor_op(F.tensor_gt, x1, x2, out=out, where=where, dtype=dtype)
+    return _apply_tensor_op(F.tensor_gt, x1, x2, dtype=dtype, **kwargs)
 
 
-def equal(x1, x2, out=None, where=True, dtype=None):
+def equal(x1, x2, dtype=None, **kwargs):
     """
     Returns the truth value of ``(x1 == x2)`` element-wise.
 
     Note:
-        Numpy arguments `casting`, `order`, `dtype`, `subok`, `signature`, and `extobj` are
-        not supported.
-        When `where` is provided, `out` must have a tensor value. `out` is not supported
-        for storing the result, however it can be used in combination with `where` to set
-        the value at indices for which `where` is set to False.
+        Numpy arguments `out`, `where`, `casting`, `order`, `subok`, `signature`, and
+        `extobj` are not supported.
 
     Args:
         x1 (Tensor): Input array.
@@ -296,21 +281,18 @@ def equal(x1, x2, out=None, where=True, dtype=None):
         >>> print(output)
         [ True  True False]
     """
-    return _apply_tensor_op(F.equal, x1, x2, out=out, where=where, dtype=dtype)
+    return _apply_tensor_op(F.equal, x1, x2, dtype=dtype, **kwargs)
 
 
-def isfinite(x, out=None, where=True, dtype=None):
+def isfinite(x, dtype=None, **kwargs):
     """
     Tests element-wise for finiteness (not infinity or not Not a Number).
 
     The result is returned as a boolean array.
 
     Note:
-        Numpy arguments `casting`, `order`, `dtype`, `subok`, `signature`, and `extobj` are
-        not supported.
-        When `where` is provided, `out` must have a tensor value. `out` is not supported
-        for storing the result, however it can be used in combination with `where` to set
-        the value at indices for which `where` is set to False.
+        Numpy arguments `out`, `where`, `casting`, `order`, `subok`, `signature`, and
+        `extobj` are not supported.
         On GPU, the supported dtypes are np.float16, and np.float32.
 
     Args:
@@ -345,20 +327,17 @@ def isfinite(x, out=None, where=True, dtype=None):
         >>> print(output)
         False
     """
-    return _apply_tensor_op(F.isfinite, x, out=out, where=where, dtype=dtype)
+    return _apply_tensor_op(F.isfinite, x, dtype=dtype, **kwargs)
 
 
-def isnan(x, out=None, where=True, dtype=None):
+def isnan(x, dtype=None, **kwargs):
     """
     Tests element-wise for NaN and return result as a boolean array.
 
     Note:
-        Numpy arguments `casting`, `order`, `dtype`, `subok`, `signature`, and `extobj` are
-        not supported.
-        When `where` is provided, `out` must have a tensor value. `out` is not supported
-        for storing the result, however it can be used in combination with `where` to set
-        the value at indices for which `where` is set to False.
-        Only np.float32 is currently supported.
+        Numpy arguments `out`, `where`, `casting`, `order`, `subok`, `signature`, and
+        `extobj` are not supported.
+        On GPU, the supported dtypes are np.float16, and np.float32.
 
     Args:
         x (Tensor): Input values.
@@ -392,34 +371,26 @@ def isnan(x, out=None, where=True, dtype=None):
         >>> print(output)
         False
     """
-    return _apply_tensor_op(_isnan, x, out=out, where=where, dtype=dtype)
+    return _apply_tensor_op(_isnan, x, dtype=dtype, **kwargs)
 
 
 def _isinf(x):
     """Computes isinf without applying keyword arguments."""
-    shape = F.shape(x)
-    zeros_tensor = zeros(shape, mstype.float32)
-    ones_tensor = ones(shape, mstype.float32)
-    not_inf = F.isfinite(x)
-    is_nan = _isnan(x)
-    res = F.select(not_inf, zeros_tensor, ones_tensor)
-    res = F.select(is_nan, zeros_tensor, res)
-    return F.cast(res, mstype.bool_)
+    is_inf_nan = F.logical_not(F.isfinite(x))
+    not_nan = F.logical_not(_isnan(x))
+    return F.logical_and(is_inf_nan, not_nan)
 
 
-def isinf(x, out=None, where=True, dtype=None):
+def isinf(x, dtype=None, **kwargs):
     """
     Tests element-wise for positive or negative infinity.
 
     Returns a boolean array of the same shape as `x`, True where ``x == +/-inf``, otherwise False.
 
     Note:
-        Numpy arguments `casting`, `order`, `dtype`, `subok`, `signature`, and `extobj` are
-        not supported.
-        When `where` is provided, `out` must have a tensor value. `out` is not supported
-        for storing the result, however it can be used in combination with `where` to set
-        the value at indices for which `where` is set to False.
-        Only np.float32 is currently supported.
+        Numpy arguments `out`, `where`, `casting`, `order`, `subok`, `signature`, and
+        `extobj` are not supported.
+        On GPU, the supported dtypes are np.float16, and np.float32.
 
     Args:
         x (Tensor): Input values.
@@ -453,22 +424,18 @@ def isinf(x, out=None, where=True, dtype=None):
         >>> print(output)
         [ True  True False False]
     """
-    return _apply_tensor_op(_isinf, x, out=out, where=where, dtype=dtype)
+    return _apply_tensor_op(_isinf, x, dtype=dtype, **kwargs)
 
 
 def _is_sign_inf(x, fn):
     """Tests element-wise for inifinity with sign."""
-    shape = F.shape(x)
-    zeros_tensor = zeros(shape, mstype.float32)
-    ones_tensor = ones(shape, mstype.float32)
-    not_inf = F.isfinite(x)
+    is_inf = _isinf(x)
+    zeros_tensor = zeros(F.shape(x), mstype.float32)
     is_sign = fn(x, zeros_tensor)
-    res = F.select(not_inf, zeros_tensor, ones_tensor)
-    res = F.select(is_sign, res, zeros_tensor)
-    return F.cast(res, mstype.bool_)
+    return F.logical_and(is_inf, is_sign)
 
 
-def isposinf(x):
+def isposinf(x, **kwargs):
     """
     Tests element-wise for positive infinity, returns result as bool array.
 
@@ -494,11 +461,13 @@ def isposinf(x):
         >>> print(output)
         [False False  True]
     """
+    if 'out' in kwargs:
+        _raise_out_not_support()
     _check_input_tensor(x)
     return _is_sign_inf(x, F.tensor_gt)
 
 
-def isneginf(x):
+def isneginf(x, **kwargs):
     """
     Tests element-wise for negative infinity, returns result as bool array.
 
@@ -524,6 +493,8 @@ def isneginf(x):
         >>> print(output)
         [ True False False]
     """
+    if 'out' in kwargs:
+        _raise_out_not_support()
     return _is_sign_inf(x, F.tensor_lt)
 
 
@@ -589,7 +560,7 @@ def isclose(a, b, rtol=1e-05, atol=1e-08, equal_nan=False):
 
     Returns:
         A ``bool`` tensor of where `a` and `b` are equal within the given tolerance.
-    
+
     Raises:
         TypeError: If inputs have types not specified above.
 
@@ -716,7 +687,7 @@ def isin(element, test_elements, invert=False):
     return F.reshape(res, F.shape(element))
 
 
-def logical_not(a, out=None, where=True, dtype=None):
+def logical_not(a, dtype=None, **kwargs):
     """
     Computes the truth value of NOT `a` element-wise.
 
@@ -759,19 +730,16 @@ def logical_not(a, out=None, where=True, dtype=None):
         >>> print(output)
         [False  True]
     """
-    return _apply_tensor_op(F.logical_not, a, out=out, where=where, dtype=dtype)
+    return _apply_tensor_op(F.logical_not, a, dtype=dtype, **kwargs)
 
 
-def logical_or(x1, x2, out=None, where=True, dtype=None):
+def logical_or(x1, x2, dtype=None, **kwargs):
     """
     Computes the truth value of `x1` OR `x2` element-wise.
 
     Note:
-        Numpy arguments `casting`, `order`, `dtype`, `subok`, `signature`, and `extobj` are
-        not supported.
-        When `where` is provided, `out` must have a tensor value. `out` is not supported
-        for storing the result, however it can be used in combination with `where` to set
-        the value at indices for which `where` is set to False.
+        Numpy arguments `out`, `where`, `casting`, `order`, `subok`, `signature`, and
+        `extobj` are not supported.
 
     Args:
         x1 (Tensor): Input tensor.
@@ -808,19 +776,16 @@ def logical_or(x1, x2, out=None, where=True, dtype=None):
         >>> print(output)
         [ True  True]
     """
-    return _apply_tensor_op(F.logical_or, x1, x2, out=out, where=where, dtype=dtype)
+    return _apply_tensor_op(F.logical_or, x1, x2, dtype=dtype, **kwargs)
 
 
-def logical_and(x1, x2, out=None, where=True, dtype=None):
+def logical_and(x1, x2, dtype=None, **kwargs):
     """
     Computes the truth value of `x1` AND `x2` element-wise.
 
     Note:
-        Numpy arguments `casting`, `order`, `dtype`, `subok`, `signature`, and `extobj` are
-        not supported.
-        When `where` is provided, `out` must have a tensor value. `out` is not supported
-        for storing the result, however it can be used in combination with `where` to set
-        the value at indices for which `where` is set to False.
+        Numpy arguments `out`, `where`, `casting`, `order`, `subok`, `signature`, and
+        `extobj` are not supported.
 
     Args:
         x1 (Tensor): Input tensor.
@@ -857,19 +822,16 @@ def logical_and(x1, x2, out=None, where=True, dtype=None):
         >>> print(output)
         [False False]
     """
-    return _apply_tensor_op(F.logical_and, x1, x2, out=out, where=where, dtype=dtype)
+    return _apply_tensor_op(F.logical_and, x1, x2, dtype=dtype, **kwargs)
 
 
-def logical_xor(x1, x2, out=None, where=True, dtype=None):
+def logical_xor(x1, x2, dtype=None, **kwargs):
     """
     Computes the truth value of `x1` XOR `x2`, element-wise.
 
     Note:
-        Numpy arguments `casting`, `order`, `dtype`, `subok`, `signature`, and `extobj` are
-        not supported.
-        When `where` is provided, `out` must have a tensor value. `out` is not supported
-        for storing the result, however it can be used in combination with `where` to set
-        the value at indices for which `where` is set to False.
+        Numpy arguments `out`, `where`, `casting`, `order`, `subok`, `signature`, and
+        `extobj` are not supported.
 
     Args:
         x1 (Tensor): Input tensor.
@@ -910,4 +872,4 @@ def logical_xor(x1, x2, out=None, where=True, dtype=None):
     _check_input_tensor(x2)
     y1 = F.logical_or(x1, x2)
     y2 = F.logical_or(F.logical_not(x1), F.logical_not(x2))
-    return _apply_tensor_op(F.logical_and, y1, y2, out=out, where=where, dtype=dtype)
+    return _apply_tensor_op(F.logical_and, y1, y2, dtype=dtype, **kwargs)

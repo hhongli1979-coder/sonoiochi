@@ -253,29 +253,6 @@ def test_minimum():
     run_binop_test(mnp_minimum, onp_minimum, test_case)
 
 
-def mnp_add_kwargs(x, y, where=None, out=None):
-    return mnp.add(x, y, where=where, out=out)
-
-
-def onp_add_kwargs(x, y, where=None, out=None):
-    return onp.add(x, y, where=where, out=out)
-
-
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_x86_cpu
-@pytest.mark.env_onecard
-def test_add_kwargs():
-    for where in test_case.bool_broadcastables[:2]:
-        for x in test_case.broadcastables[:2]:
-            for y in test_case.broadcastables[:2]:
-                shape_out = onp.broadcast(where, x, y).shape
-                out = rand_int(*shape_out)
-                match_res(mnp_add_kwargs, onp_add_kwargs, x, y, where, out)
-
-
 def mnp_tensordot(x, y):
     a = mnp.tensordot(x, y)
     b = mnp.tensordot(x, y, axes=0)
@@ -657,11 +634,6 @@ def test_absolute():
     match_array(mnp_absolute(c).asnumpy(), onp_absolute(c.asnumpy()))
     match_array(mnp_absolute(d).asnumpy(), onp_absolute(d.asnumpy()))
 
-    where = rand_int(2, 3).astype('bool')
-    out = rand_int(2, 3)
-    match_array(mnp.absolute(a, out=mnp.asarray(out), where=mnp.asarray(where)).asnumpy(),
-                onp.absolute(a.asnumpy(), out=out, where=where))
-
 
 @pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
@@ -712,12 +684,16 @@ def mnp_add_dtype(x1, x2, out, where):
     return a, b, c, d
 
 
-def onp_add_dtype(x1, x2, out, where):
-    a = onp.add(x1, x2, dtype=onp.float16)
-    b = onp.add(x1, x2, out=out, dtype=onp.float16)
-    c = onp.add(x1, x2, where=where, dtype=onp.float16)
-    d = onp.add(x1, x2, out=out, where=where, dtype=onp.float16)
-    return a, b, c, d
+def mnp_add_dtype(x1, x2):
+    a = mnp.add(x1, x2)
+    b = mnp.add(x1, x2, dtype=mnp.float16)
+    return a, b
+
+
+def onp_add_dtype(x1, x2):
+    a = onp.add(x1, x2)
+    b = onp.add(x1, x2, dtype=onp.float16)
+    return a, b
 
 
 @pytest.mark.level1
@@ -729,9 +705,7 @@ def onp_add_dtype(x1, x2, out, where):
 def test_add_dtype():
     x1 = rand_int(2, 3).astype('int32')
     x2 = rand_int(2, 3).astype('int32')
-    out = rand_int(2, 3).astype('float32')
-    where = rand_bool(2, 3)
-    arrs = (x1, x2, out, where)
+    arrs = (x1, x2)
     mnp_arrs = map(mnp.array, arrs)
     mnp_res = mnp_add_dtype(*mnp_arrs)
     onp_res = onp_add_dtype(*arrs)
@@ -854,12 +828,12 @@ def test_log1p():
     run_unary_test(mnp_log1p, onp_log1p, test_case, error=1e-5)
 
 
-def mnp_logaddexp(x1, x2):
-    return mnp.logaddexp(x1, x2)
-
-
 def onp_logaddexp(x1, x2):
     return onp.logaddexp(x1, x2)
+
+
+def mnp_logaddexp(x1, x2):
+    return mnp.logaddexp(x1, x2)
 
 
 @pytest.mark.level1
@@ -1348,12 +1322,12 @@ def test_ceil():
     run_unary_test(mnp_ceil, onp_ceil, test_case)
 
 
-def mnp_positive(x, out, where):
-    return mnp.positive(x, out=out, where=where)
+def mnp_positive(x):
+    return mnp.positive(x)
 
 
-def onp_positive(x, out, where):
-    return onp.positive(x, out=out, where=where)
+def onp_positive(x):
+    return onp.positive(x)
 
 
 @pytest.mark.level1
@@ -1364,21 +1338,17 @@ def onp_positive(x, out, where):
 @pytest.mark.env_onecard
 def test_positive():
     arr = onp.arange(-6, 6).reshape((2, 2, 3)).astype('float32')
-    out_lst = [onp.ones((2, 2, 3)).astype('float32'), onp.ones((5, 2, 2, 3)).astype('float32')]
-    where_lst = [onp.full((2, 2, 3), [True, False, True]), onp.full((2, 3), False)]
-    for out in out_lst:
-        for where in where_lst:
-            onp_pos = onp_positive(arr, out=out, where=where)
-            mnp_pos = mnp_positive(mnp.asarray(arr), mnp.asarray(out), mnp.asarray(where))
-            match_array(mnp_pos.asnumpy(), onp_pos)
+    onp_pos = onp_positive(arr)
+    mnp_pos = mnp_positive(mnp.asarray(arr))
+    match_array(mnp_pos.asnumpy(), onp_pos)
 
 
-def mnp_negative(x, out, where):
-    return mnp.negative(x, out=out, where=where)
+def mnp_negative(x):
+    return mnp.negative(x)
 
 
-def onp_negative(x, out, where):
-    return onp.negative(x, out=out, where=where)
+def onp_negative(x):
+    return onp.negative(x)
 
 
 @pytest.mark.level1
@@ -1389,13 +1359,9 @@ def onp_negative(x, out, where):
 @pytest.mark.env_onecard
 def test_negative():
     arr = onp.arange(-6, 6).reshape((2, 2, 3)).astype('float32')
-    out_lst = [onp.ones((2, 2, 3)).astype('float32'), onp.ones((5, 2, 2, 3)).astype('float32')]
-    where_lst = [onp.full((2, 2, 3), [True, False, True]), onp.full((2, 3), False)]
-    for out in out_lst:
-        for where in where_lst:
-            onp_neg = onp_negative(arr, out=out, where=where)
-            mnp_neg = mnp_negative(mnp.asarray(arr), mnp.asarray(out), mnp.asarray(where))
-            match_array(mnp_neg.asnumpy(), onp_neg, 1e-5)
+    onp_neg = onp_negative(arr)
+    mnp_neg = mnp_negative(mnp.asarray(arr))
+    match_array(mnp_neg.asnumpy(), onp_neg)
 
 
 @pytest.mark.level1

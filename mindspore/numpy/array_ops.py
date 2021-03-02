@@ -1053,7 +1053,7 @@ def roll(a, shift, axis=None):
 
     Returns:
         Tensor, with the same shape as a.
-    
+
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
@@ -1426,7 +1426,7 @@ def _split(x, indices_or_sections, opname, axis=0):
             size2 = _tuple_setitem(arr_shape, axis, length2)
             res = P.Split(axis, num_long_tensor)(F.tensor_slice(x, start1, size1)) + \
                 P.Split(axis, num_short_tensor)(F.tensor_slice(x, start2, size2))
-    
+
     elif isinstance(indices_or_sections, (list, tuple)) and _check_element_int(indices_or_sections):
         res = _split_sub_tensors(x, indices_or_sections, axis)
     else:

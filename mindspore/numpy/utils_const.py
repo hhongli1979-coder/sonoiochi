@@ -451,3 +451,13 @@ def _seq_prod(seq1, seq2):
 def _make_tensor(val, dtype):
     """ Returns the tensor with value `val` and dtype `dtype`."""
     return Tensor(val, dtype)
+
+
+@constexpr
+def _raise_out_not_support():
+    raise ValueError('argument out is not supported. Using `out` to save memory would be ' +
+                     'redundant in mindspore, since A. in graph mode memory is allocated ' +
+                     'for all nodes prior to computation, and B. in pynative mode the ' +
+                     'endpoint schedules the memory pool according to actual memory ' +
+                     'demand. Henceforth, even without reassigning the to-be-freed memory ' +
+                     'space explicitly through keyword out, the memory is not wasted.')
