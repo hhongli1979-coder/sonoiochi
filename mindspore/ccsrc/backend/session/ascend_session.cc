@@ -256,10 +256,13 @@ void AscendSession::UnifyMindIR(const KernelGraphPtr &graph) {
   }
 }
 
-GraphId AscendSession::CompileGraphImpl(const AnfNodePtrList &lst, const AnfNodePtrList &outputs) {
+GraphId AscendSession::CompileGraphImpl(const AnfNodePtrList &lst, const AnfNodePtrList &outputs,
+                                        bool run_ops_separately) {
   MS_LOG(INFO) << "Start";
   // construct graph, if successfully, graph_sum_ + 1
   auto graph = ConstructKernelGraph(lst, outputs);
+  MS_EXCEPTION_IF_NULL(graph);
+  graph->set_flag(FUNC_GRAPH_FLAG_RUN_OPS_SEPARATELY, run_ops_separately);
   auto graph_id = graph->graph_id();
   InitAllBucket(graph);
   MS_LOG(INFO) << "Compile graph " << graph_id << " success";

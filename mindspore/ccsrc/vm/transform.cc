@@ -214,6 +214,7 @@ bool CompileGraph::Compile(const FuncGraphPtr &graph) {
   MS_LOG(DEBUG) << "Split nodes size:" << segments.size();
   for (auto &segment : segments) {
     MS_EXCEPTION_IF_NULL(segment);
+    segment->run_ops_separately_ = graph->has_flag(FUNC_GRAPH_FLAG_RUN_OPS_SEPARATELY);
     int64_t ret = RET_SUCCESS;
     if (!segment->is_cut_) {
       MS_LOG(DEBUG) << "Start a extern LinConvert";

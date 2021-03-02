@@ -84,8 +84,7 @@ LinConvertResult MsBackend::MsConvert(const GraphSegmentPtr &segment, const std:
     return result;
   }
   auto ms_context = MsContext::GetInstance();
-  const bool pynative_mode = (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode);
-  if (!pynative_mode || target != "Ascend") {
+  if (!segment->run_ops_separately_) {
     if (target != target_device_ && !target.empty()) {
       other_sess_->BuildGraph(graph_id);
     } else if (!is_multi_graph_sink_) {
@@ -166,9 +165,10 @@ VectorRef MsBackend::MsRunGraph(const GraphId &g, const VectorRef &args, const s
   VectorRef outputs;
   // Call ms RunGraphAsync or RunOpsInGraph (graphId, input ,output)
   const session::SessionPtr &exe_session = ((target != target_device_ && !target.empty()) ? other_sess_ : target_sess_);
-  auto ms_context = MsContext::GetInstance();
-  const bool pynative_mode = (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode);
-  if (pynative_mode) {
+  auto graph = exe_session->GetGraph(g);
+  MS_EXCEPTION_IF_NULL(graph);
+  const bool run_ops_separately = graph->has_flag(FUNC_GRAPH_FLAG_RUN_OPS_SEPARATELY);
+  if (run_ops_separately) {
     exe_session->RunOpsInGraph(g, inputs, &outputs);
   } else {
     exe_session->RunGraphAsync(g, inputs, &outputs);

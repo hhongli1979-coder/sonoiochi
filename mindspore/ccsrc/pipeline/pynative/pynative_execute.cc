@@ -2515,6 +2515,7 @@ void PynativeExecutor::GradNetInner(const GradOperationPtr &grad, const py::obje
     SaveAllValueNodeTensors(resource->func_graph());
   }
   PynativeOptimizeAction(resource);
+  resource->func_graph()->set_flag(FUNC_GRAPH_FLAG_RUN_OPS_SEPARATELY, true);
   DumpGraphIR("after_opt.ir", resource->func_graph());
   SaveTensorsInValueNode(resource);
   TaskEmitAction(resource);

@@ -307,10 +307,12 @@ void GPUSession::Execute(const std::shared_ptr<KernelGraph> &kernel_graph) const
   }
 }
 
-GraphId GPUSession::CompileGraphImpl(const AnfNodePtrList &lst, const AnfNodePtrList &outputs) {
+GraphId GPUSession::CompileGraphImpl(const AnfNodePtrList &lst, const AnfNodePtrList &outputs,
+                                     bool run_ops_separately) {
   // Construct graph, if successfully, graph_sum_ + 1
   auto graph = ConstructKernelGraph(lst, outputs);
   MS_EXCEPTION_IF_NULL(graph);
+  graph->set_flag(FUNC_GRAPH_FLAG_RUN_OPS_SEPARATELY, run_ops_separately);
   return CompileGraphImpl(graph);
 }
 
@@ -362,9 +364,9 @@ GraphId GPUSession::CompileGraphImpl(KernelGraphPtr graph) {
   // Update Graph Dynamic Shape Attr.
   UpdateGraphDynamicShapeAttr(NOT_NULL(graph));
   graph->UpdateGraphDynamicAttr();
-  const bool pynative_mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode;
-  // Hide NopOp from execution graph in graph mode
-  if (!pynative_mode) {
+  const bool run_ops_separately = graph->has_flag(FUNC_GRAPH_FLAG_RUN_OPS_SEPARATELY);
+  // Hide NopOp from execution graph except when run ops separately
+  if (!run_ops_separately) {
     opt::HideNopNode(graph.get());
   }
   // Build kernel if node is cnode
@@ -399,7 +401,7 @@ GraphId GPUSession::CompileGraphImpl(KernelGraphPtr graph) {
 
   InitAllBucket(graph);
   // Alloc memory in graph mode, including static memory and dynamic memory
-  if (!pynative_mode) {
+  if (!run_ops_separately) {
     AllocateMemory(graph.get());
   }
 
@@ -416,8 +418,6 @@ void GPUSession::RunGraphImpl(const GraphId &graph_id, const std::vector<tensor:
                               VectorRef *outputs) {
   auto &kernel_graph = graphs_[graph_id];
   MS_LOG(INFO) << "RunGraph graph_id: " << graph_id;
-  // In pynative mode, device addresses of tensors in value nodes change.
-  SyncValueNodeDeviceAddr(kernel_graph);
   // Load input data from user input
   LoadInputData(kernel_graph, inputs);
   if (debugger_) {
@@ -462,6 +462,7 @@ void GPUSession::BuildOpImpl(const OpRunInfo &op_run_info, const GraphInfo &grap
   // Prepare the graph
   auto kernel_graph = ConstructSingleOpGraph(op_run_info, input_tensors, tensors_mask);
   MS_EXCEPTION_IF_NULL(kernel_graph);
+  kernel_graph->set_flag(FUNC_GRAPH_FLAG_RUN_OPS_SEPARATELY, true);
   SelectKernel(kernel_graph);
   RunOpHardwareOptimize(kernel_graph);
   StartKernelRT();

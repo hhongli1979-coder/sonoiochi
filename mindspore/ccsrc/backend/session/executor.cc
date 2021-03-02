@@ -93,7 +93,7 @@ bool TensorInVector(const VectorRef *outputs) {
 void CompileNodesTask::Run() {
   MS_EXCEPTION_IF_NULL(session_);
   MS_EXCEPTION_IF_NULL(segment_);
-  graph_id_ = session_->CompileGraphImpl(segment_->nodes_, output_nodes_);
+  graph_id_ = session_->CompileGraphImpl(segment_->nodes_, output_nodes_, segment_->run_ops_separately_);
 }
 
 void CompileGraphTask::Run() {

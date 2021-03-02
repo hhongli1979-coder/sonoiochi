@@ -47,7 +47,7 @@ class AscendSession : public SessionBasic {
 
  protected:
   void UnifyMindIR(const KernelGraphPtr &graph) override;
-  GraphId CompileGraphImpl(const AnfNodePtrList &lst, const AnfNodePtrList &outputs) override;
+  GraphId CompileGraphImpl(const AnfNodePtrList &lst, const AnfNodePtrList &outputs, bool run_ops_separately) override;
   GraphId CompileGraphImpl(NotNull<FuncGraphPtr> func_graph) override;
   GraphId CompileGraphImpl(NotNull<FuncGraphPtr> func_graph, const std::vector<tensor::TensorPtr> &inputs) override;
   bool IsSupportSummary() override;
