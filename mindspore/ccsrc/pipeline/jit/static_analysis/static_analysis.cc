@@ -140,8 +140,8 @@ EvalResultPtr AnalysisEngine::ObtainEvalResultWithCache(const AnfNodeConfigPtr &
   MS_EXCEPTION_IF_NULL(conf);
   EvalResultPtr result = analysis_cache_.GetValue(conf);
   if (result != nullptr) {
-    MS_LOG(DEBUG) << "Evaluate cache hit for NodeConfig: " << conf->ToString() << ", Value: "
-                  << result->abstract().get() << ", " << result->abstract()->ToString();
+    MS_LOG(DEBUG) << "Evaluate cache hit for NodeConfig: " << conf->ToString()
+                  << ", Value: " << result->abstract().get() << ", " << result->abstract()->ToString();
     return result;
   }
 
@@ -276,8 +276,7 @@ EvalResultPtr AnalysisEngine::EvalCNode(const CNodePtr &cnode, const AnfNodeConf
   }
   AbstractFunctionPtr func = dyn_cast<AbstractFunction>(maybe_func);
   if (func == nullptr) {
-    MS_LOG(EXCEPTION) << "Not AbstractFunction: " << maybe_func->ToString()
-                      << ", func_conf: " << func_conf->ToString()
+    MS_LOG(EXCEPTION) << "Not AbstractFunction: " << maybe_func->ToString() << ", func_conf: " << func_conf->ToString()
                       << " NodeInfo: " << trace::GetDebugInfo(cnode->debug_info());
   }
 

@@ -186,7 +186,9 @@ struct PartialAppHasher {
 class AnalysisEngine : public std::enable_shared_from_this<AnalysisEngine> {
  public:
   AnalysisEngine(const PrimEvaluatorMap &prim_evaluator_map, const FuncGraphManagerPtr &func_graph_manager)
-      : analysis_cache_(AnalysisCache()), prim_constructors_(prim_evaluator_map), func_graph_manager_(func_graph_manager) {
+      : analysis_cache_(AnalysisCache()),
+        prim_constructors_(prim_evaluator_map),
+        func_graph_manager_(func_graph_manager) {
     function_call_depth_ = 0;
     forward_count_ = 0;
   }

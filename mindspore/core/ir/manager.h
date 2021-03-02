@@ -307,6 +307,10 @@ class FuncGraphManager : public std::enable_shared_from_this<FuncGraphManager> {
   void Init();
   void Clear();
   void AddFuncGraph(FuncGraphPtr func_graph, bool is_root = false);
+
+  void AddDeferredFuncGraph(FuncGraphPtr func_graph);
+  void HandleDeferredFuncGraphs();
+
   void KeepRoots(const std::vector<FuncGraphPtr> &roots = {});
   void RemoveRoots();
   void SetParameters(const FuncGraphPtr &fg, const std::vector<AnfNodePtr> &parameters);
@@ -370,8 +374,9 @@ class FuncGraphManager : public std::enable_shared_from_this<FuncGraphManager> {
   void DropEdge(AnfNodePtr node, int index, AnfNodePtr input);
   void MoveAllNodes(FuncGraphPtr source, FuncGraphPtr target);
 
-  FuncGraphSet roots_;        // managed roots
-  FuncGraphSet func_graphs_;  // managed func graphs
+  FuncGraphSet roots_;        // Managed roots.
+  FuncGraphSet func_graphs_;  // Managed func graphs.
+  FuncGraphVector func_graphs_deferred_; // Not managed func graphs.
 
   std::shared_ptr<Signals> signals_;
 

@@ -74,6 +74,7 @@ FuncGraphManager::FuncGraphManager(const std::vector<FuncGraphPtr> &roots, bool 
 
 void FuncGraphManager::Reset() {
   func_graphs_ = FuncGraphSet();
+  func_graphs_deferred_ = FuncGraphVector();
   all_nodes_ = AnfNodeSet();
   node_users_ = NodeUsersMap();
 
@@ -228,7 +229,7 @@ static void AttachIsolatedNodes(const FuncGraphPtr func_graph) {
     // If only make_tuple node, no isolated node has side-effect.
     func_graph->ClearIsolatedNodes();
     return;
-  } if (states.size() == 2) {
+  } else if (states.size() == 2) {
     // If there are only make_tuple node and another node in states(states size is 2)
     // do not need to make_tuple, just use the node.
     state = states[1];
@@ -253,7 +254,7 @@ static void AttachIsolatedNodes(const FuncGraphPtr func_graph) {
   func_graph->ClearIsolatedNodes();
 }
 
-// add a func graph to this manager, optionally as a root func graph.
+// Add a func graph to this manager, optionally as a root func graph.
 void FuncGraphManager::AddFuncGraph(FuncGraphPtr func_graph, bool is_root) {
   MS_EXCEPTION_IF_NULL(func_graph);
   if (is_root) {
@@ -277,9 +278,28 @@ void FuncGraphManager::AddFuncGraph(FuncGraphPtr func_graph, bool is_root) {
   AcquireNodes(new_nodes);
 }
 
+// Add func graphs to handle later.
+// Should not call it for root func graph.
+void FuncGraphManager::AddDeferredFuncGraph(FuncGraphPtr func_graph) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  func_graphs_deferred_.emplace_back(func_graph);
+}
+
+// Handle deferred func graph.
+//
+// We mush handle the func graph after all Resolve finished,
+// so we record them by AddDeferredFuncGraph(), and defer to analyze them here.
+void FuncGraphManager::HandleDeferredFuncGraphs() {
+  for (auto &func_graph : func_graphs_deferred_) {
+    AddFuncGraph(func_graph);
+  }
+  func_graphs_deferred_.clear();
+}
+
 // Clear the all information in manager
 void FuncGraphManager::Clear() {
   func_graphs_.clear();
+  func_graphs_deferred_.clear();
   all_nodes_.clear();
   node_users_.clear();
   roots_.clear();
