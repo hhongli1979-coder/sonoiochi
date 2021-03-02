@@ -19,6 +19,7 @@
 #include <vector>
 #include <memory>
 #include <algorithm>
+#include <string>
 #include "backend/session/session_basic.h"
 #include "backend/session/kernel_graph.h"
 #include "backend/session/session_factory.h"
@@ -33,6 +34,8 @@ class GPUSession : public SessionBasic {
   ~GPUSession() override = default;
   void Init(uint32_t device_id) override;
   void SyncStream() override;
+  void RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_info, std::vector<tensor::TensorPtr> *input_tensors,
+                 VectorRef *outputs, const std::vector<int64_t> &tensors_mask) override;
 
  protected:
   void UnifyMindIR(const KernelGraphPtr &graph) override { return; }
@@ -42,8 +45,8 @@ class GPUSession : public SessionBasic {
   void BuildOpImpl(const OpRunInfo &op_run_info, const GraphInfo &graph_info,
                    const std::vector<tensor::TensorPtr> &input_tensors,
                    const std::vector<int64_t> &tensors_mask) override;
-  void RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_info, std::vector<tensor::TensorPtr> *input_tensors,
-                 VectorRef *outputs, const std::vector<int64_t> &tensors_mask) override;
+  std::shared_ptr<device::Bucket> CreateBucket(uint32_t bucket_id, uint32_t bucket_size) override;
+  std::string GetXcclWorldGroup() override { return kNcclWorldGroup; }
 
  private:
   void SelectKernel(const std::shared_ptr<KernelGraph> &kernel_graph) const;
