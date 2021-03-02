@@ -104,6 +104,7 @@ void DebugServices::CheckWatchpoints(std::vector<std::string> *name, std::vector
     int tensor_dtype = tensor->GetType();
     std::vector<watchpoint_t> watchpoints_to_check;
     std::string qualified_tensor_name;
+    bool previous_iter_tensor_needed = false;
     for (auto w_table_item : watchpoint_table) {
       auto wp = std::get<1>(w_table_item);
       // check ONLY init conditions on initial suspended state.
@@ -120,15 +121,40 @@ void DebugServices::CheckWatchpoints(std::vector<std::string> *name, std::vector
       if (!found.empty()) {
         qualified_tensor_name = found;
         watchpoints_to_check.push_back(w_table_item.second);
+        #ifdef OFFLINE_DBG_MODE
+        if (wp.change_condition()) {
+          previous_iter_tensor_needed = true; 
+        }
+        #endif
       }
     }
     // no wp set on current tensor
     if (watchpoints_to_check.empty()) continue;
 
     uint32_t num_elements = tensor->GetNumElements();
+
+    #ifdef OFFLINE_DBG_MODE
+    void *previous_tensor_ptr = nullptr;
+    std::shared_ptr<TensorData> tensor_prev;
+    if (previous_iter_tensor_needed && tensor->GetIteration() > 1) {
+      // read data in offline mode
+      std::vector<std::shared_ptr<TensorData>> result_list_prev;
+      ReadDumpedTensor(std::vector<std::string>{tensor->GetName()}, std::vector<size_t>{tensor->GetSlot()},
+                        std::vector<unsigned int>{tensor->GetDeviceId()}, std::vector<unsigned int>{tensor->GetIteration()-1},
+                        &result_list_prev);
+      tensor_prev = result_list_prev[0];
+      if (!tensor_prev->GetByteSize()) {
+        tensor_prev.reset();
+      } else {
+        previous_tensor_ptr = tensor_prev->GetDataPtr();
+      }
+    }
+    #else
     void *previous_tensor_ptr = tensor_loader_->GetPrevTensor(tensor_name)
                                   ? tensor_loader_->GetPrevTensor(tensor_name)->GetDataPtr()
                                   : nullptr;
+    #endif
+
     std::unique_ptr<ITensorSummary> base_summary_ptr;
     if (!(watchpoints_to_check.size() == 1 && watchpoints_to_check[0].condition.type == IS_OVERFLOW)) {
       switch (tensor_dtype) {
