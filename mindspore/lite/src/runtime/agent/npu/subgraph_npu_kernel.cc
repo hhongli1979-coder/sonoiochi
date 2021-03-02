@@ -36,12 +36,14 @@ using mindspore::lite::RET_OK;
 SubGraphNpuKernel::~SubGraphNpuKernel() {
   subgraph_input_op_.clear();
   subgraph_output_op_.clear();
+  out_tensor_sorted_.clear();
   for (auto op : op_buffer_) {
     delete op;
   }
   if (executor_ != nullptr) {
     delete executor_;
   }
+  op_buffer_.clear();
 }
 
 std::shared_ptr<domi::ModelBufferData> SubGraphNpuKernel::BuildIRModel() {
