@@ -3649,11 +3649,6 @@ class NMSWithMask(PrimitiveWithInfer):
         iou_threshold (float): Specifies the threshold of overlap boxes with respect to
             IOU. Default: 0.5.
 
-    Raises:
-        ValueError: If the iou_threshold is not a float number, or if the first dimension
-            of input Tensor is less than or equal to 0, or if the data type of the input
-            Tensor is not float16 or float32.
-
     Inputs:
         - **bboxes** (Tensor) - The shape of tensor is :math:`(N, 5)`. Input bounding boxes.
           `N` is the number of input bounding boxes. Every bounding box
@@ -3670,6 +3665,11 @@ class NMSWithMask(PrimitiveWithInfer):
           valid input bounding boxes.
         - **selected_mask** (Tensor) - The shape of tensor is :math:`(N,)`. A mask list of
           valid output bounding boxes.
+
+    Raises:
+        ValueError: If the iou_threshold is not a float number, or if the first dimension
+            of input Tensor is less than or equal to 0, or if the data type of the input
+            Tensor is not float16 or float32.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
