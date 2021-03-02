@@ -38,7 +38,9 @@ config1 = ed({
     "lr_decay_mode": "poly",
     "lr_init": 0.01,
     "lr_end": 0.00001,
-    "lr_max": 0.1
+    "lr_max": 0.1,
+    "use_sync_bn": False,
+    "sync_bn_group": [[0,1],[2,3],[4,5],[6,7]]
 })
 
 # config for resnet50, imagenet2012
@@ -60,7 +62,9 @@ config2 = ed({
     "label_smooth_factor": 0.1,
     "lr_init": 0,
     "lr_max": 0.8,
-    "lr_end": 0.0
+    "lr_end": 0.0,
+    "use_sync_bn": False,
+    "sync_bn_group": [[0,1],[2,3],[4,5],[6,7]]
 })
 
 # config for resent101, imagenet2012

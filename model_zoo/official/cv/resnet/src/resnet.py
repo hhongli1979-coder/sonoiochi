@@ -145,15 +145,23 @@ def _conv7x7(in_channel, out_channel, stride=1, use_se=False, res_base=False):
                      kernel_size=7, stride=stride, padding=0, pad_mode='same', weight_init=weight)
 
 
-def _bn(channel, res_base=False):
+def _bn(channel, res_base=False, use_sync_bn=False, sync_bn_group=None):
     if res_base:
         return nn.BatchNorm2d(channel, eps=1e-5, momentum=0.1,
                               gamma_init=1, beta_init=0, moving_mean_init=0, moving_var_init=1)
+    if use_sync_bn:
+        return nn.SyncBatchNorm(channel, eps=1e-4, momentum=0.9,
+                                gamma_init=1, beta_init=0, moving_mean_init=0, moving_var_init=1,
+                                process_groups=sync_bn_group)
     return nn.BatchNorm2d(channel, eps=1e-4, momentum=0.9,
                           gamma_init=1, beta_init=0, moving_mean_init=0, moving_var_init=1)
 
 
-def _bn_last(channel):
+def _bn_last(channel, use_sync_bn=False, sync_bn_group=None):
+    if use_sync_bn:
+        return nn.SyncBatchNorm(channel, eps=1e-4, momentum=0.9,
+                                gamma_init=0, beta_init=0, moving_mean_init=0, moving_var_init=1,
+                                process_groups=sync_bn_group)
     return nn.BatchNorm2d(channel, eps=1e-4, momentum=0.9,
                           gamma_init=0, beta_init=0, moving_mean_init=0, moving_var_init=1)
 
@@ -178,6 +186,8 @@ class ResidualBlock(nn.Cell):
         stride (int): Stride size for the first convolutional layer. Default: 1.
         use_se (bool): enable SE-ResNet50 net. Default: False.
         se_block(bool): use se block in SE-ResNet50 net. Default: False.
+        use_sync_bn(bool): use SyncBatchNorm in ResNet. Default: False.
+        sync_bn_group(list): process_groups setting for SyncBatchNorm. Default: None.
 
     Returns:
         Tensor, output tensor.
@@ -191,23 +201,26 @@ class ResidualBlock(nn.Cell):
                  in_channel,
                  out_channel,
                  stride=1,
-                 use_se=False, se_block=False):
+                 use_se=False,
+                 se_block=False,
+                 use_sync_bn=False,
+                 sync_bn_group=None):
         super(ResidualBlock, self).__init__()
         self.stride = stride
         self.use_se = use_se
         self.se_block = se_block
         channel = out_channel // self.expansion
         self.conv1 = _conv1x1(in_channel, channel, stride=1, use_se=self.use_se)
-        self.bn1 = _bn(channel)
+        self.bn1 = _bn(channel, use_sync_bn=use_sync_bn, sync_bn_group=sync_bn_group)
         if self.use_se and self.stride != 1:
             self.e2 = nn.SequentialCell([_conv3x3(channel, channel, stride=1, use_se=True), _bn(channel),
                                          nn.ReLU(), nn.MaxPool2d(kernel_size=2, stride=2, pad_mode='same')])
         else:
             self.conv2 = _conv3x3(channel, channel, stride=stride, use_se=self.use_se)
-            self.bn2 = _bn(channel)
+            self.bn2 = _bn(channel, use_sync_bn=use_sync_bn, sync_bn_group=sync_bn_group)
 
         self.conv3 = _conv1x1(channel, out_channel, stride=1, use_se=self.use_se)
-        self.bn3 = _bn_last(out_channel)
+        self.bn3 = _bn_last(out_channel, use_sync_bn=use_sync_bn, sync_bn_group=sync_bn_group)
         if self.se_block:
             self.se_global_pool = P.ReduceMean(keep_dims=False)
             self.se_dense_0 = _fc(out_channel, int(out_channel / 4), use_se=self.use_se)
@@ -233,7 +246,9 @@ class ResidualBlock(nn.Cell):
                                                                          use_se=self.use_se), _bn(out_channel)])
             else:
                 self.down_sample_layer = nn.SequentialCell([_conv1x1(in_channel, out_channel, stride,
-                                                                     use_se=self.use_se), _bn(out_channel)])
+                                                                     use_se=self.use_se),
+                                                            _bn(out_channel, use_sync_bn=use_sync_bn,
+                                                                sync_bn_group=sync_bn_group)])
 
     def construct(self, x):
         identity = x
@@ -342,7 +357,9 @@ class ResNet(nn.Cell):
         strides (list):  Stride size in each layer.
         num_classes (int): The number of classes that the training images are belonging to.
         use_se (bool): enable SE-ResNet50 net. Default: False.
-        se_block(bool): use se block in SE-ResNet50 net in layer 3 and layer 4. Default: False.
+        use_sync_bn(bool): use SyncBatchNorm in ResNet. Default: False.
+        sync_bn_group(list): process_groups setting for SyncBatchNorm. Default: None.
+
     Returns:
         Tensor, output tensor.
 
@@ -363,7 +380,9 @@ class ResNet(nn.Cell):
                  strides,
                  num_classes,
                  use_se=False,
-                 res_base=False):
+                 res_base=False,
+                 use_sync_bn=False,
+                 sync_bn_group=None):
         super(ResNet, self).__init__()
 
         if not len(layer_nums) == len(in_channels) == len(out_channels) == 4:
@@ -382,7 +401,7 @@ class ResNet(nn.Cell):
             self.conv1_2 = _conv3x3(32, 64, stride=1, use_se=self.use_se)
         else:
             self.conv1 = _conv7x7(3, 64, stride=2, res_base=self.res_base)
-        self.bn1 = _bn(64, self.res_base)
+        self.bn1 = _bn(64, self.res_base, use_sync_bn=use_sync_bn, sync_bn_group=sync_bn_group)
         self.relu = P.ReLU()
 
         if self.res_base:
@@ -396,33 +415,42 @@ class ResNet(nn.Cell):
                                        in_channel=in_channels[0],
                                        out_channel=out_channels[0],
                                        stride=strides[0],
-                                       use_se=self.use_se)
+                                       use_se=self.use_se,
+                                       use_sync_bn=use_sync_bn,
+                                       sync_bn_group=sync_bn_group)
         self.layer2 = self._make_layer(block,
                                        layer_nums[1],
                                        in_channel=in_channels[1],
                                        out_channel=out_channels[1],
                                        stride=strides[1],
-                                       use_se=self.use_se)
+                                       use_se=self.use_se,
+                                       use_sync_bn=use_sync_bn,
+                                       sync_bn_group=sync_bn_group)
         self.layer3 = self._make_layer(block,
                                        layer_nums[2],
                                        in_channel=in_channels[2],
                                        out_channel=out_channels[2],
                                        stride=strides[2],
                                        use_se=self.use_se,
-                                       se_block=self.se_block)
+                                       se_block=self.se_block,
+                                       use_sync_bn=use_sync_bn,
+                                       sync_bn_group=sync_bn_group)
         self.layer4 = self._make_layer(block,
                                        layer_nums[3],
                                        in_channel=in_channels[3],
                                        out_channel=out_channels[3],
                                        stride=strides[3],
                                        use_se=self.use_se,
-                                       se_block=self.se_block)
+                                       se_block=self.se_block,
+                                       use_sync_bn=use_sync_bn,
+                                       sync_bn_group=sync_bn_group)
 
         self.mean = P.ReduceMean(keep_dims=True)
         self.flatten = nn.Flatten()
         self.end_point = _fc(out_channels[3], num_classes, use_se=self.use_se)
 
-    def _make_layer(self, block, layer_num, in_channel, out_channel, stride, use_se=False, se_block=False):
+    def _make_layer(self, block, layer_num, in_channel, out_channel, stride, use_se=False, se_block=False,
+                    use_sync_bn=False, sync_bn_group=None):
         """
         Make stage network of ResNet.
 
@@ -433,6 +461,9 @@ class ResNet(nn.Cell):
             out_channel (int): Output channel.
             stride (int): Stride size for the first convolutional layer.
             se_block(bool): use se block in SE-ResNet50 net. Default: False.
+            use_sync_bn(bool): use SyncBatchNorm in ResNet. Default: False.
+            sync_bn_group(list): process_groups setting for SyncBatchNorm. Default: None.
+
         Returns:
             SequentialCell, the output layer.
 
@@ -441,17 +472,21 @@ class ResNet(nn.Cell):
         """
         layers = []
 
-        resnet_block = block(in_channel, out_channel, stride=stride, use_se=use_se)
+        resnet_block = block(in_channel, out_channel, stride=stride, use_se=use_se,
+                             use_sync_bn=use_sync_bn, sync_bn_group=sync_bn_group)
         layers.append(resnet_block)
         if se_block:
             for _ in range(1, layer_num - 1):
-                resnet_block = block(out_channel, out_channel, stride=1, use_se=use_se)
+                resnet_block = block(out_channel, out_channel, stride=1, use_se=use_se,
+                                     use_sync_bn=use_sync_bn, sync_bn_group=sync_bn_group)
                 layers.append(resnet_block)
-            resnet_block = block(out_channel, out_channel, stride=1, use_se=use_se, se_block=se_block)
+            resnet_block = block(out_channel, out_channel, stride=1, use_se=use_se, se_block=se_block,
+                                 use_sync_bn=use_sync_bn, sync_bn_group=sync_bn_group)
             layers.append(resnet_block)
         else:
             for _ in range(1, layer_num):
-                resnet_block = block(out_channel, out_channel, stride=1, use_se=use_se)
+                resnet_block = block(out_channel, out_channel, stride=1, use_se=use_se,
+                                     use_sync_bn=use_sync_bn, sync_bn_group=sync_bn_group)
                 layers.append(resnet_block)
         return nn.SequentialCell(layers)
 
