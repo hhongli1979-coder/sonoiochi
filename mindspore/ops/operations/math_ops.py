@@ -747,6 +747,9 @@ class MatMul(PrimitiveWithCheck):
     Outputs:
         Tensor, the shape of the output tensor is :math:`(N, M)`.
 
+    Raises:
+        ValueError: if length of shape of `input_x` or `input_y` is not equal to 2.
+
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
