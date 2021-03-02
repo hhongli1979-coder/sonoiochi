@@ -208,6 +208,82 @@ bool CombineLikeGraphs(const ResourcePtr &res) {
   return true;
 }
 
+namespace {
+bool IsSideEffectCNode(const AnfNodePtr &node) {
+  auto cnode = dyn_cast<CNode>(node);
+  if (cnode == nullptr || cnode->inputs().empty()) {
+    // Not a valid cnode, can not be isolate node.
+    return false;
+  }
+  auto prim = GetValueNode<PrimitivePtr>(cnode->inputs().at(0));
+  if (prim == nullptr) {
+    return false;
+  }
+
+  // For DoSignaturePrimitive, we get the original Primitive firstly.
+  auto do_signature = dyn_cast<prim::DoSignaturePrimitive>(prim);
+  if (do_signature != nullptr) {
+    auto orig_prim = dyn_cast<Primitive>(do_signature->function());
+    if (orig_prim != nullptr) {
+      prim = orig_prim;
+    }
+  }
+
+  // For primitive cnode, only those with side effects can be isolate nodes.
+  auto effect_info = GetPrimEffectInfo(prim);
+  bool has_effects = (effect_info.memory || effect_info.io);
+  return has_effects;
+}
+
+void AttachIsolatedNodes(const FuncGraphPtr func_graph) {
+  if (func_graph->isolated_nodes().empty()) {
+    return;
+  }
+
+  ValueNodePtr make_tuple_op = NewValueNode(prim::kPrimMakeTuple);
+  ValueNodePtr depend_op = NewValueNode(prim::kPrimDepend);
+  // ValueNodePtr stop_gradient_op = NewValueNode(prim::kPrimStopGradient);
+
+  AnfNodePtr state = nullptr;
+  std::vector<AnfNodePtr> states;
+  states.emplace_back(make_tuple_op);
+  for (auto &node : func_graph->isolated_nodes()) {
+    if (IsSideEffectCNode(node)) {
+      MS_LOG(DEBUG) << "Adding dependency, node: " << node->DebugString(2)
+                    << ", side-effect: " << IsSideEffectCNode(node) << " in " << func_graph->ToString();
+      states.emplace_back(node);
+    }
+  }
+  if (states.size() == 1) {
+    // If only make_tuple node, no isolated node has side-effect.
+    func_graph->ClearIsolatedNodes();
+    return;
+  } else if (states.size() == 2) {
+    // If there are only make_tuple node and another node in states(states size is 2)
+    // do not need to make_tuple, just use the node.
+    state = states[1];
+  } else {
+    state = func_graph->NewCNode(states);
+  }
+
+  AnfNodePtr old_ret = nullptr;
+  auto return_node = func_graph->get_return();
+  if (return_node) {
+    if (return_node->inputs().size() < 1) {
+      MS_LOG(EXCEPTION) << "Length of inputs of output node is less than 2";
+    }
+    old_ret = return_node->input(1);
+  } else {
+    old_ret = NewValueNode(kNone);
+  }
+  AnfNodePtr depend_node = func_graph->NewCNode({depend_op, old_ret, state});
+  MS_LOG(INFO) << "Attached for side-effect nodes, depend_node: " << depend_node->DebugString()
+               << ", state: " << state->DebugString(2);
+  func_graph->set_output(depend_node);
+  func_graph->ClearIsolatedNodes();
+}
+}  // namespace
+
 bool SymbolResolveAction(const ResourcePtr &res) {
   if (res->manager() == nullptr) {
     MS_LOG(EXCEPTION) << "SymbolResolve error, manager is null";
@@ -216,7 +292,14 @@ bool SymbolResolveAction(const ResourcePtr &res) {
   if (func_graph == nullptr) {
     MS_LOG(EXCEPTION) << "SymbolResolve error, graph is null";
   }
-  bool ret = parse::ResolveFuncGraph(func_graph, res);
+  bool result = parse::ResolveFuncGraph(func_graph, res);
+
+  // Attach all isolated nodes in func graphs.
+  for (auto &fg : func_graph->func_graphs_used_total()) {
+    AttachIsolatedNodes(fg);
+  }
+  func_graph->manager()->ClearIsolatedNodes();
+
   // Remove unused nodes in cnode order list.
   if (func_graph) {
     func_graph->EraseUnusedNodeInOrder();
@@ -226,7 +309,7 @@ bool SymbolResolveAction(const ResourcePtr &res) {
       }
     }
   }
-  return ret;
+  return result;
 }
 
 bool AutoMonadAction(const ResourcePtr &res) {
