@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2020 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -74,6 +74,7 @@ FuncGraphManager::FuncGraphManager(const std::vector<FuncGraphPtr> &roots, bool 
 
 void FuncGraphManager::Reset() {
   func_graphs_ = FuncGraphSet();
+  func_graphs_deferred_ = FuncGraphVector();
   all_nodes_ = AnfNodeSet();
   node_users_ = NodeUsersMap();
 
@@ -188,7 +189,72 @@ bool FuncGraphManager::func_graph_j_total(const FuncGraphPtr &fg) const {
   return j_total_->j_total_analysis()[fg];
 }
 
-// add a func graph to this manager, optionally as a root func graph.
+static bool IsSideEffectCNode(const AnfNodePtr &node) {
+  auto cnode = dyn_cast<CNode>(node);
+  if (cnode == nullptr || cnode->inputs().empty()) {
+    // Not a valid cnode, can not be isolate node.
+    return false;
+  }
+  auto prim = GetValueNode<PrimitivePtr>(cnode->inputs().at(0));
+  if (prim == nullptr) {
+    return false;
+  }
+  // For primitive cnode, only those with side effects can be isolate nodes.
+  auto effect_info = GetPrimEffectInfo(prim);
+  bool has_effects = (effect_info.memory || effect_info.io);
+  return has_effects;
+}
+
+static void AttachIsolatedNodes(const FuncGraphPtr func_graph) {
+  if (func_graph->isolated_nodes().empty()) {
+    return;
+  }
+
+  ValueNodePtr make_tuple_op = NewValueNode(prim::kPrimMakeTuple);
+  ValueNodePtr depend_op = NewValueNode(prim::kPrimDepend);
+  // ValueNodePtr stop_gradient_op = NewValueNode(prim::kPrimStopGradient);
+
+  AnfNodePtr state = nullptr;
+  std::vector<AnfNodePtr> states;
+  states.emplace_back(make_tuple_op);
+  for (auto &node : func_graph->isolated_nodes()) {
+    MS_LOG(ERROR) << "Adding dependency, node: " << node->DebugString(2) << ", side-effect: " << IsSideEffectCNode(node)
+                  << " in " << func_graph->ToString();
+    if (IsSideEffectCNode(node)) {
+      states.emplace_back(node);
+    }
+  }
+  MS_LOG(ERROR) << "states.size: " << states.size();
+  if (states.size() == 1) {
+    // If only make_tuple node, no isolated node has side-effect.
+    func_graph->ClearIsolatedNodes();
+    return;
+  } else if (states.size() == 2) {
+    // If there are only make_tuple node and another node in states(states size is 2)
+    // do not need to make_tuple, just use the node.
+    state = states[1];
+  } else {
+    state = func_graph->NewCNode(states);
+  }
+
+  AnfNodePtr old_ret = nullptr;
+  auto return_node = func_graph->get_return();
+  if (return_node) {
+    if (return_node->inputs().size() < 1) {
+      MS_LOG(EXCEPTION) << "Length of inputs of output node is less than 2";
+    }
+    old_ret = return_node->input(1);
+  } else {
+    old_ret = NewValueNode(kNone);
+  }
+  AnfNodePtr depend_node = func_graph->NewCNode({depend_op, old_ret, state});
+  MS_LOG(ERROR) << "Attached for side-effect nodes, depend_node: " << depend_node->DebugString() << ", state: "
+               << state->DebugString(2);
+  func_graph->set_output(depend_node, true);
+  func_graph->ClearIsolatedNodes();
+}
+
+// Add a func graph to this manager, optionally as a root func graph.
 void FuncGraphManager::AddFuncGraph(FuncGraphPtr func_graph, bool is_root) {
   MS_EXCEPTION_IF_NULL(func_graph);
   if (is_root) {
@@ -198,26 +264,45 @@ void FuncGraphManager::AddFuncGraph(FuncGraphPtr func_graph, bool is_root) {
     return;
   }
 
-  // New nodes to be acquired.
-  std::vector<AnfNodePtr> new_nodes = func_graph->parameters();
-  new_nodes.emplace_back(func_graph->get_return());
-  auto &isolate_nodes = func_graph->isolate_nodes();
-  new_nodes.insert(new_nodes.end(), isolate_nodes.begin(), isolate_nodes.end());
+  // Attach isolated nodes to output node.
+  AttachIsolatedNodes(func_graph);
 
   // Add func_graph as a managed graph.
   AddIntoManaged(func_graph);
+
+  // New nodes to be acquired.
+  std::vector<AnfNodePtr> new_nodes = func_graph->parameters();
+  new_nodes.emplace_back(func_graph->get_return());
 
   // Acquire all nodes from func_graph.
   AcquireNodes(new_nodes);
 }
 
-// clear the all information in manager
+// Add func graphs to handle later.
+// Should not call it for root func graph.
+void FuncGraphManager::AddDeferredFuncGraph(FuncGraphPtr func_graph) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  func_graphs_deferred_.emplace_back(func_graph);
+}
+
+// Handle deferred func graph.
+//
+// We mush handle the func graph after all Resolve finished,
+// so we record them by AddDeferredFuncGraph(), and defer to analyze them here.
+void FuncGraphManager::HandleDeferredFuncGraphs() {
+  for (auto &func_graph : func_graphs_deferred_) {
+    AddFuncGraph(func_graph);
+  }
+  func_graphs_deferred_.clear();
+}
+
+// Clear the all information in manager
 void FuncGraphManager::Clear() {
   func_graphs_.clear();
+  func_graphs_deferred_.clear();
   all_nodes_.clear();
   node_users_.clear();
   roots_.clear();
-  isolate_nodes_.clear();
 
   signals_->InvalidateComputer();
 }
@@ -282,8 +367,6 @@ void FuncGraphManager::AddIntoManaged(const FuncGraphPtr &fg) {
     FuncGraphManagerPtr this_manager = shared_from_this();
     fg->set_manager(this_manager);
   }
-  const auto &fg_isolate_nodes = fg->isolate_nodes();
-  isolate_nodes_.insert(fg_isolate_nodes.begin(), fg_isolate_nodes.end());
   func_graphs_.add(fg);
 }
 
@@ -639,29 +722,6 @@ void FuncGraphManager::CommitChanges(const std::vector<Change> &changes) {
 
   auto drop_func_graphs = MaybeDropNodes(nodes_reverse);
   MaybeDropFuncGraphs(*drop_func_graphs);
-}
-
-void FuncGraphManager::ReplaceIsolateNode(const AnfNodePtr &old_node, const AnfNodePtr &new_node) {
-  MS_EXCEPTION_IF_NULL(old_node);
-  MS_EXCEPTION_IF_NULL(new_node);
-  if (isolate_nodes_.erase(old_node) == 0) {
-    return;
-  }
-  if (!new_node->isa<CNode>()) {
-    MS_LOG(EXCEPTION) << "Replace isolate node: " << old_node->DebugString()
-                      << " with non-cnode: " << new_node->DebugString();
-  }
-  isolate_nodes_.insert(new_node);
-}
-
-void FuncGraphManager::ClearIsolateNodes() {
-  // If FuncGraph A has IsolateNode which input is FuncGraph B, B had been add to FuncGraph A's valuenode
-  // by AddFuncGraph api, so if that isolate node is totoaly unused after AutoMonad, FuncGraph B should
-  // be removed from FuncGraph A's valuenode, otherwise it will confuse FVTotalComputer.
-  std::vector<AnfNodePtr> isolate_nodes_vec(isolate_nodes_.cbegin(), isolate_nodes_.cend());
-  auto drop_func_graphs = MaybeDropNodes(isolate_nodes_vec);
-  MaybeDropFuncGraphs(*drop_func_graphs);
-  isolate_nodes_.clear();
 }
 
 void FuncGraphTransaction::SetParameters(FuncGraphPtr fg, const std::vector<AnfNodePtr> &params) {
