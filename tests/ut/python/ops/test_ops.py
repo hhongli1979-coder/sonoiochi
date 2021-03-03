@@ -1239,7 +1239,7 @@ test_case_math_ops = [
         'block': P.TruncateMod(),
         'desc_inputs': [[3, 4, 5], [2, 3, 4, 5]],
         'desc_bprop': [[2, 3, 4, 5]]}),
-    ('identity', {
+    ('VirtualIdentity', {
         'block': ops.functional.identity,
         'desc_inputs': [[2, 2]],
         'skip': ['backward']}),

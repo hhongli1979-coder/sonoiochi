@@ -119,7 +119,7 @@ def pack(x):
 partial = P.Partial()
 # depend: mount a node to another node
 depend = P.Depend()
-identity = P.identity()
+identity = P.VirtualIdentity()
 
 tuple_setitem = Primitive('tuple_setitem')
 tuple_getitem = Primitive(_constants.kTupleGetItem)

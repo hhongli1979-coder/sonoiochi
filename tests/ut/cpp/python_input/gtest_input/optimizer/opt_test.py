@@ -371,7 +371,7 @@ def test_cse(tag):
 def test_arithmetic(tag):
     """ test_arithmetic """
     fns = FnDict()
-    identity = Primitive('identity')
+    identity = Primitive('VirtualIdentity')
 
     @fns
     def multiply_by_zero_l(x):
@@ -825,7 +825,7 @@ def test_incorporate_call_through_switch(tag):
     f1 = Primitive('f1')
     f2 = Primitive('f2')
     scalar_gt = Primitive('scalar_gt')
-    identity = Primitive('identity')
+    identity = Primitive('VirtualIdentity')
 
     @fns
     def before(x, y, z):

@@ -322,7 +322,7 @@ TEST_F(TestOps, ReturnTest) {
 // Miscellaneous
 
 TEST_F(TestOps, IdentityTest) {
-  auto prim = std::make_shared<Primitive>("identity");
+  auto prim = std::make_shared<Primitive>("VirtualIdentity");
   ASSERT_EQ(prim->name(), kPrimIdentity->name());
 }
 
