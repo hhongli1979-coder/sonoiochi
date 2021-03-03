@@ -42,7 +42,6 @@ int ResizeGrad::ReSize() {
     return RET_ERROR;
   }
   bool align_corners = param->align_corners_;
-  std::cout << "param->align_corners_" << param->align_corners_ << std::endl;
   param->in_height_ = static_cast<size_t>(in_tensors_.at(0)->Height());
   param->in_width_ = static_cast<size_t>(in_tensors_.at(0)->Width());
   param->out_height_ = static_cast<size_t>(out_tensors_.at(0)->Height());
@@ -106,7 +105,7 @@ kernel::LiteKernel *CpuResizeGradFp32KernelCreator(const std::vector<lite::Tenso
                                                    const lite::InnerContext *ctx, const kernel::KernelKey &desc,
                                                    const mindspore::lite::PrimitiveC *primitive) {
   MS_ASSERT(opParameter != nullptr);
-  MS_ASSERT(desc.type == schema::PrimitiveType_BiasGrad);
+  MS_ASSERT(desc.type == schema::PrimitiveType_ResizeGrad);
   auto *kernel = new (std::nothrow) ResizeGrad(opParameter, inputs, outputs, ctx, primitive);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "new ResizeGrad fail!";
