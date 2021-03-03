@@ -28,8 +28,6 @@
 
 namespace mindspore {
 namespace kernel {
-
-using dnnl::threadpool_interop::threadpool_iface;
 // Divide 'n' units of work equally among 'teams' threads. If 'n' is not
 // divisible by 'teams' and has a remainder 'r', the first 'r' teams have one
 // unit of work more than the rest. Returns the range of work that belongs to
@@ -54,7 +52,7 @@ inline void balance211(T n, U team, U tid, T *n_start, T *n_end) {
   *n_end = *n_start + min_per_team + (tid < remainder);
 }
 
-struct MklDnnThreadPool : public threadpool_iface {
+struct MklDnnThreadPool : public dnnl::threadpool_iface {
   MklDnnThreadPool() { thread_pool_interface_ = &common::ThreadPool::GetInstance();};
 
   virtual int get_num_threads() const override { 

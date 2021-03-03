@@ -16,7 +16,6 @@
 
 #include <utility>
 #include "utils/ms_utils.h"
-#include "dnnl_threadpool.hpp"
 #include "runtime/device/cpu/cpu_device_address.h"
 #include "backend/kernel_compiler/cpu/mkldnn/mkl_kernel_engine.h"
 #include "backend/kernel_compiler/cpu/mkldnn/mkl_thread_pool.h"
@@ -54,7 +53,7 @@ void BatchMatMulCPUKernel::LaunchKernel(const std::vector<AddressPtr> &inputs, c
 
   for (unsigned int i = 0; i < batch_; i++) {
     auto tp = MklDnnThreadPoolWrapper::GetInstance().CreateThreadPoolPtr();
-    (void)sgemm(trans_a_, trans_b_, dim_m_, dim_n_, dim_k_, alpha, input_a + i * size_mat_a_, lda,
+    (void)dnnl_sgemm_tp(trans_a_, trans_b_, dim_m_, dim_n_, dim_k_, alpha, input_a + i * size_mat_a_, lda,
                 input_b + i * size_mat_b_, ldb, beta, output + i * size_mat_output_, ldc, tp);
   }
 }
