@@ -122,6 +122,7 @@ required_package = [
     'setuptools >= 40.8.0',
     'astunparse >= 1.6.3',
     'packaging >= 20.0',
+    'pycryptodome >= 3.9.8'
     'psutil >= 5.6.1'
 ]
 

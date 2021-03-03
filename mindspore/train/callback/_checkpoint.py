@@ -92,6 +92,10 @@ class CheckpointConfig:
         async_save (bool): Whether asynchronous execution saves the checkpoint to a file. Default: False.
         saved_network (Cell): Network to be saved in checkpoint file. If the saved_network has no relation
             with the network in training, the initial value of saved_network will be saved. Default: None.
+        enc_key (None or bytes): Byte type key used for encryption. If the value is None, the encryption is not
+                                required. Default: None.
+        enc_mode (str): Specifies the encryption mode. This parameter is valid when enc_key is not set to None.
+                        Default: 'AES-GCM'.
 
     Raises:
         ValueError: If the input_param is None or 0.
@@ -135,7 +139,9 @@ class CheckpointConfig:
                  keep_checkpoint_per_n_minutes=0,
                  integrated_save=True,
                  async_save=False,
-                 saved_network=None):
+                 saved_network=None,
+                 enc_key=None,
+                 enc_mode='AES-GCM'):
 
         if save_checkpoint_steps is not None:
             save_checkpoint_steps = Validator.check_non_negative_int(save_checkpoint_steps)
@@ -169,6 +175,8 @@ class CheckpointConfig:
         self._integrated_save = Validator.check_bool(integrated_save)
         self._async_save = Validator.check_bool(async_save)
         self._saved_network = saved_network
+        self._enc_key = enc_key
+        self._enc_mode = enc_mode
 
     @property
     def save_checkpoint_steps(self):
@@ -205,13 +213,25 @@ class CheckpointConfig:
         """Get the value of _saved_network"""
         return self._saved_network
 
+    @property
+    def enc_key(self):
+        """Get the value of _enc_key"""
+        return self._enc_key
+
+    @property
+    def enc_mode(self):
+        """Get the value of _enc_mode"""
+        return self._enc_mode
+
     def get_checkpoint_policy(self):
         """Get the policy of checkpoint."""
         checkpoint_policy = {'save_checkpoint_steps': self.save_checkpoint_steps,
                              'save_checkpoint_seconds': self.save_checkpoint_seconds,
                              'keep_checkpoint_max': self.keep_checkpoint_max,
                              'keep_checkpoint_per_n_minutes': self.keep_checkpoint_per_n_minutes,
-                             'saved_network': self.saved_network}
+                             'saved_network': self.saved_network,
+                             'enc_key': self.enc_key,
+                             'enc_mode': self.enc_mode}
 
         return checkpoint_policy
 
@@ -359,7 +379,7 @@ class ModelCheckpoint(Callback):
 
             network = self._config.saved_network if self._config.saved_network is not None else cb_params.train_network
             save_checkpoint(network, cur_file, self._config.integrated_save,
-                            self._config.async_save)
+                            self._config.async_save, self._config.enc_key, self._config.enc_mode)
 
             self._latest_ckpt_file_name = cur_file
 
