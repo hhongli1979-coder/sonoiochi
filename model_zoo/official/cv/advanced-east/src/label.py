@@ -150,13 +150,13 @@ def process_label(data_dir=cfg.data_dir):
                         draw.line([(px - 0.5 * cfg.pixel_size,
                                     py - 0.5 * cfg.pixel_size),
                                    (px + 0.5 * cfg.pixel_size,
-                                     py - 0.5 * cfg.pixel_size),
+                                    py - 0.5 * cfg.pixel_size),
                                    (px + 0.5 * cfg.pixel_size,
-                                     py + 0.5 * cfg.pixel_size),
+                                    py + 0.5 * cfg.pixel_size),
                                    (px - 0.5 * cfg.pixel_size,
-                                     py + 0.5 * cfg.pixel_size),
+                                    py + 0.5 * cfg.pixel_size),
                                    (px - 0.5 * cfg.pixel_size,
-                                     py - 0.5 * cfg.pixel_size)],
+                                    py - 0.5 * cfg.pixel_size)],
                                   width=line_width, fill=line_color)
             act_image_dir = os.path.join(cfg.data_dir,
                                          cfg.show_act_image_dir_name)
