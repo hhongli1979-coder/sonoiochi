@@ -1430,6 +1430,9 @@ class Square(PrimitiveWithCheck):
     Outputs:
         Tensor, has the same shape and dtype as the `input_x`.
 
+    Raises:
+        TypeError: if `input_x` is not a Tensor.
+
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
