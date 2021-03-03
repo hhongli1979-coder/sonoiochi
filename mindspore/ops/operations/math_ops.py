@@ -3804,6 +3804,9 @@ class Sign(PrimitiveWithInfer):
     Outputs:
         Tensor, has the same shape and type as the `input_x`.
 
+    Raises:
+        TypeError: if `input_x` is not a Tensor.
+
     Supported Platforms:
         ``Ascend`` ``CPU``
 
