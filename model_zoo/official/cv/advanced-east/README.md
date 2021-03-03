@@ -18,7 +18,6 @@ This model contains features extractor, features merging branch, and output laye
 *  tqdm==4.36.1
 
 ## Project files
-
 ```bash
 ├── vgg16
     ├── README.md                             // introduction of the project
@@ -41,7 +40,6 @@ This model contains features extractor, features merging branch, and output laye
     ├── train.py                              // training
     ├── eval.py                               // evaluation
 ```
-
 ## dataset
 ICPR MTWI 2018 challenge 2：Text detection of network image，[Link](https://tianchi.aliyun.com/competition/entrance/231651/introduction). It is not available to download dataset on the origin webpage, 
 the dataset is now provided by the author of the original project，[Baiduyun link](https://pan.baidu.com/s/1NSyc-cHKV3IwDo6qojIrKA)，  password: ye9y. There are 10000 images and corresponding label 
@@ -69,7 +67,6 @@ Some parameters in config.py：
     'train_label_dir_name': 'labels_train/',    # dir which stores the preprocessed text verteices.
 ```
 ## Quick Start
-
 After installing MindSpore via the official website and modify configuration of the project, you can start training and evaluation as follows:
 - Running on GPU
 ```
@@ -83,19 +80,12 @@ sh run_distribute_train_gpu.sh
 python eval.py --device_target="GPU" --device_id=[DEVICE_ID] --ckpt ckpt_filename
                --method  DATASET_TYPE --path img_filename > output.eval.log 2>&1 & 2>&1 &
 ```
-
-
 ## Run the project
-
 ### Data preprocess
 Resize all the images to fixed size, and convert the label information(the vertex of text box) into the format used in training and evaluation, then the Mindsrecord files are generated.
-
 ### Training
-
 #### Training on GPU(s)
-
 - single GPU（1p）
-
 ```
 usage: train.py [--device_target TARGET][--is_distributed VALUE]
                 [--device_id DEVICE_ID][--pre_trained PRE_TRAINED]
@@ -108,10 +98,8 @@ parameters/options:
   --pre_trained         use pre_trained model or not.
   --ckpt_path           the path to save output logging.
   --ckpt_interval       the epoch interval for saving checkpoint.
-
 ```
 - multi GPUs
-
 ```bash
 # running on distributed environment（8p）
 bash scripts/run_distribute_train_gpu.sh
@@ -138,12 +126,10 @@ config.py：
     'vgg_weights': './src/0-150_5004.ckpt',     # path to load pretained weights
 ```
 ## Evaluation
-
 ### Evaluate
 ```bash
 usage：eval.py [--device_target TARGET][--ckpt ckpt_filename]
                [--method  DATASET_TYPE][--path img_filename]
-
 options：
   --device_target       the evaluation backend type, Ascend or GPU, default is Ascend.
   --ckpt                checkpoint filename
@@ -151,9 +137,7 @@ options：
   --path                if method is 'pred', this parameter is the path of image, which is required to feed in model to get verteices of image.
 ```
 - The above python command will run in the background, you can view the results through the file output.eval.log. 
-
 ## performance
-
 ### Training performance
 The performance listed below are acquired with the default configurations in /src/config.py
 | Parameters           | single GPU                                  | 8 GPUs                                      |
