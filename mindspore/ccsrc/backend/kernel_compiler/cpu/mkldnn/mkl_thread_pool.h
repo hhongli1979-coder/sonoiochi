@@ -15,7 +15,7 @@
  */
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_MKL_THREADPOOL_H_
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_MKL_THREADPOOL_H_
-
+#if 0
 #include <list>
 #include <memory>
 #include <string>
@@ -127,4 +127,5 @@ class MklDnnThreadPoolWrapper {
 }  // namespace kernel
 }  // namespace mindspore
 
+#endif
 #endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_MKL_THREADPOOL_H_
