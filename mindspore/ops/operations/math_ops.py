@@ -1469,6 +1469,9 @@ class Rsqrt(PrimitiveWithInfer):
     Outputs:
         Tensor, has the same type and shape as `input_x`.
 
+    Raises:
+        TypeError: If dtype of `input_x` is neither float16 nor float32.
+
     Supported Platforms:
         ``Ascend`` ``GPU``
 
