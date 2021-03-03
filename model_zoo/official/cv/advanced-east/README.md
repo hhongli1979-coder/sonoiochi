@@ -50,13 +50,16 @@ ICPR MTWI 2018 challenge 2：Text detection of network image，[Link](https://ti
 the dataset is now provided by the author of the original project，[Baiduyun link](https://pan.baidu.com/s/1NSyc-cHKV3IwDo6qojIrKA)，  password: ye9y. There are 10000 images and corresponding label  
 information in total in the dataset, which is divided into 2 directories with 9000 and 1000 samples respectively. In the origin training setting, training set and validation set are partitioned at the ratio  
 of 9:1. If you want to use your own dataset, please modify the configuration of dataset in /src/config.py. The organization of dataset file is listed as below： 
+
   > ```bash
   > .
   > └─data_dir
   >   ├─images                # dataset
   >   └─txt                   # vertex of text boxes
   > ```
+
 Some parameters in config.py：
+
 ```bash
     'validation_split_ratio': 0.1,      # ratio of validation dataset
     'total_img': 9000,                  # total number of samples in dataset
@@ -77,7 +80,7 @@ After installing MindSpore via the official website and modify configuration of 
 
 Running on GPU
 
-```
+```bash
 
 # run training example
 python train.py --device_target="GPU" --device_id=[DEVICE_ID]  > output.train.log 2>&1 &
@@ -103,7 +106,7 @@ Resize all the images to fixed size, and convert the label information(the verte
 
 single GPU（1p）
 
-```
+```bash
 usage: train.py [--device_target TARGET][--is_distributed VALUE]
                 [--device_id DEVICE_ID][--pre_trained PRE_TRAINED]
                 [--ckpt_path CHECKPOINT_PATH][--ckpt_interval INTERVAL_STEP]
@@ -127,6 +130,7 @@ bash scripts/run_distribute_train_gpu.sh
 The detailed training parameters are in /src/config.py。
 
 config.py：
+
 ```bash
     'initial_epoch': 0,     # epoch to init
     'epoch_num': 24,        # number of epoch
@@ -158,6 +162,7 @@ options：
   --method              method of evaluation
   --path                if method is 'pred', this parameter is the path of image, which is required to feed in model to get verteices of image.
 ```
+
 - The above python command will run in the background, you can view the results through the file output.eval.log.
 
 ## performance
