@@ -4042,6 +4042,10 @@ class SquareSumAll(PrimitiveWithInfer):
     Outputs:
         - **output_y1** (Tensor) - The same type as the `input_x1`.
         - **output_y2** (Tensor) - The same type as the `input_x1`.
+    
+    Raises:
+        TypeError: if neither `input_x1` nor `input_x2` is a Tensor.
+        ValueError: if shape of `input_x1` is not equal to shape of `input_x2`.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
