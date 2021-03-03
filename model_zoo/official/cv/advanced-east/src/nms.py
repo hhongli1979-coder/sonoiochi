@@ -27,7 +27,7 @@ def region_group(region_list):
     D = []
     while S:
         m = S.pop(0)
-        if !S:
+        if not S:
             # S has only one element, put it to D
             D.append([m])
         else:

@@ -134,7 +134,7 @@ class eval_pre_rec_f1(object):
             quad_scores, quad_after_nms = nms(y, activation_pixels)
             # nms返回的quad_scores为：[[a, a, b, b], [c, c, d, d]...]
             # 每个矩形框返回四个score，四个score中头两个相同，后两个相同分别代表头部跟尾部的分数
-            if (!quad_after_nms) or (sum(sum(quad_scores)) == 0):
+            if (not quad_after_nms) or (sum(sum(quad_scores)) == 0):
                 if not cfg.quiet:
                     print('NMS后不存在矩形框！！')
                 continue

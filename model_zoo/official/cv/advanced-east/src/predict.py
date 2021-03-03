@@ -28,7 +28,6 @@ from src.label import point_inside_of_quad
 from src.preprocess import resize_image
 from src.nms import nms
 
-
 def sigmoid(x):
     """`y = 1 / (1 + exp(-x))`"""
     return 1 / (1 + np.exp(-x))

@@ -123,10 +123,12 @@ if __name__ == '__main__':
 
     train_dataset, batch_num = load_adEAST_dataset(os.path.join(args.data_dir, args.mindsrecord_train_file), \
                                                     batch_size=args.batch_size, device_num=device_num, \
-                                                    rank_id=args.rank, is_training=True, num_parallel_workers=device_num)
+                                                    rank_id=args.rank, is_training=True, \
+                                                    num_parallel_workers=device_num)
     valid_dataset, valid_batch_num = load_adEAST_dataset(os.path.join(args.data_dir, args.mindsrecord_test_file), \
                                                         batch_size=args.batch_size, device_num=device_num, \
-                                                        rank_id=args.rank, is_training=False, num_parallel_workers=device_num)
+                                                        rank_id=args.rank, is_training=False, \
+                                                        num_parallel_workers=device_num)
 
     args.logger.save_args(args)
 

@@ -15,15 +15,13 @@
 """
 dataset processing.
 """
-import math
-
 import mindspore.nn as nn
 from mindspore.ops import operations as P
 from mindspore.ops import composite as C
 from mindspore.ops import functional as F
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
 from mindspore.ops import ResizeNearestNeighbor
-from mindspore import Tensor, ParameterTuple
+from mindspore import ParameterTuple
 from mindspore.nn.optim import AdamWeightDecay
 
 from src.config import config as cfg
@@ -161,10 +159,10 @@ class AdvancedEast(nn.Cell):
         return east_detect
 
 def quad_loss(y_true, y_pred,
-                lambda_inside_score_loss=4.0,
-                lambda_side_vertex_code_loss=1.0,
-                lambda_side_vertex_coord_loss=1.0,
-                epsilon=1e-4):
+              lambda_inside_score_loss=4.0,
+              lambda_side_vertex_code_loss=1.0,
+              lambda_side_vertex_coord_loss=1.0,
+              epsilon=1e-4):
     # loss for inside_score
     logits = y_pred[:, :1, :, :]
     labels = y_true[:, :1, :, :]

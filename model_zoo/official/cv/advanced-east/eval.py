@@ -169,4 +169,3 @@ if __name__ == '__main__':
     method_dict = {'loss': eval_loss, 'score': eval_score, 'pred': pred}
 
     method_dict[args.method](args)
-    
