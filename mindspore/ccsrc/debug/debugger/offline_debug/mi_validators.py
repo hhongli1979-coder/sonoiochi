@@ -70,6 +70,9 @@ def check_add_watchpoint(method):
                 if info_name in ["device_id"]:
                     for param in info_param:
                         check_uint32(param, "device_id")
+                elif info_name in ["root_graph_id"]:
+                    for param in info_param:
+                        check_uint32(param, "root_graph_id")
                 elif info_name in ["is_parameter"]:
                     type_check(info_param, (bool,), "is_parameter")
                 else:
@@ -143,12 +146,13 @@ def check_tensor_info_init(method):
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
-        [node_name, slot, iteration, device_id, is_parameter], _ = parse_user_args(method, *args, **kwargs)
+        [node_name, slot, iteration, device_id, root_graph_id, is_parameter], _ = parse_user_args(method, *args, **kwargs)
 
         type_check(node_name, (str,), "node_name")
         check_uint32(slot, "slot")
         check_uint32(iteration, "iteration")
         check_uint32(device_id, "device_id")
+        check_uint32(root_graph_id, "root_graph_id")
         type_check(is_parameter, (bool,), "is_parameter")
 
         return method(self, *args, **kwargs)
@@ -183,7 +187,7 @@ def check_watchpoint_hit_init(method):
     @wraps(method)
     def new_method(self, *args, **kwargs):
         [name, slot, condition, watchpoint_id,
-         parameters, error_code, device_id], _ = parse_user_args(method, *args, **kwargs)
+         parameters, error_code, device_id, root_graph_id], _ = parse_user_args(method, *args, **kwargs)
 
         type_check(name, (str,), "name")
         check_uint32(slot, "slot")
@@ -193,6 +197,7 @@ def check_watchpoint_hit_init(method):
         type_check_list(parameters, (cds.Parameter,), param_names)
         type_check(error_code, (int,), "error_code")
         check_uint32(device_id, "device_id")
+        check_uint32(root_graph_id, "root_graph_id")
 
         return method(self, *args, **kwargs)
 

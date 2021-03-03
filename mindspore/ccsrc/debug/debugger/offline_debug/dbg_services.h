@@ -44,7 +44,7 @@ typedef struct parameter {
 } parameter_t;
 
 typedef struct watchpoint_hit {
-  watchpoint_hit(std::string name, uint32_t slot, int condition, uint32_t watchpoint_id, std::vector<parameter_t> parameters, int32_t error_code, uint32_t device_id) : name(name), slot(slot), condition(condition), watchpoint_id(watchpoint_id), parameters(parameters), error_code(error_code), device_id(device_id) {}
+  watchpoint_hit(std::string name, uint32_t slot, int condition, uint32_t watchpoint_id, std::vector<parameter_t> parameters, int32_t error_code, uint32_t device_id, uint32_t root_graph_id) : name(name), slot(slot), condition(condition), watchpoint_id(watchpoint_id), parameters(parameters), error_code(error_code), device_id(device_id), root_graph_id(root_graph_id) {}
   const std::string get_name() const { return name; }
   const uint32_t get_slot() const { return slot; }
   const int get_condition() const { return condition; }
@@ -52,6 +52,7 @@ typedef struct watchpoint_hit {
   const std::vector<parameter_t> get_parameters() const { return parameters; }
   const int32_t get_error_code() const { return error_code; }
   const uint32_t get_device_id() const { return device_id; }
+  const uint32_t get_root_graph_id() const { return root_graph_id; }
   std::string name;
   uint32_t slot;
   int condition;
@@ -59,19 +60,22 @@ typedef struct watchpoint_hit {
   std::vector<parameter_t> parameters;
   int32_t error_code;
   uint32_t device_id;
+  uint32_t root_graph_id;
 } watchpoint_hit_t;
 
 typedef struct tensor_info {
-  tensor_info(std::string node_name, uint32_t slot, uint32_t iteration, uint32_t device_id, bool is_parameter) : node_name(node_name), slot(slot), iteration(iteration), device_id(device_id), is_parameter(is_parameter) {}
+  tensor_info(std::string node_name, uint32_t slot, uint32_t iteration, uint32_t device_id, uint32_t root_graph_id, bool is_parameter) : node_name(node_name), slot(slot), iteration(iteration), device_id(device_id), root_graph_id(root_graph_id), is_parameter(is_parameter) {}
   const std::string get_node_name() const { return node_name; }
   const uint32_t get_slot() const { return slot; }
   const uint32_t get_iteration() const { return iteration; }
   const uint32_t get_device_id() const { return device_id; }
+  const uint32_t get_root_graph_id() const { return root_graph_id; }
   const bool get_is_parameter() const { return is_parameter; }
   std::string node_name;
   uint32_t slot;
   uint32_t iteration;
   uint32_t device_id;
+  uint32_t root_graph_id;
   bool is_parameter;
 } tensor_info_t;
 

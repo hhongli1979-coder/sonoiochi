@@ -113,7 +113,7 @@ class DbgServices():
             watchpoint_id (int): Watchpoint id
             watch_condition (int): A representation of the condition to be checked.
             check_node_list (dict): Dictionary of node names (str) as key,
-                                    mapping to device_id (list of ints) and is_parameter (bool).
+                                    mapping to device_id (list of ints), root_graph_id (list of ints) and is_parameter (bool).
             parameter_list (list): List of parameters in watchpoint. Parameters should be instances of Parameter class.
                                    Each parameter describes the value to be checked in watchpoint.
 
@@ -127,13 +127,15 @@ class DbgServices():
         >>> d_init = d.initialize(is_sync_mode=True)
         >>> d_wp = d_init.add_watchpoint(watchpoint_id=1,
         >>>                              watch_condition=6,
-        >>>                              check_node_list={"conv2.bias" : {"device_id": [5], "is_parameter": True}},
+        >>>                              check_node_list={"conv2.bias" : {"device_id": [0], root_graph_id: [0], "is_parameter": True}},
         >>>                              parameter_list=[dbg_services.Parameter(name="param",
         >>>                                                                     disabled=False,
         >>>                                                                     value=0.0,
         >>>                                                                     hit=False,
         >>>                                                                     actual_value=0.0)])
         """
+
+        print("Amir: ", check_node_list)
 
         log("in Python AddWatchpoint")
         parameter_list_inst = []
@@ -160,7 +162,7 @@ class DbgServices():
         >>> d_init = d.initialize(is_sync_mode=True)
         >>> d_wp = d_init.add_watchpoint(watchpoint_id=1,
         >>>                              watch_condition=6,
-        >>>                              check_node_list={"conv2.bias" : {"device_id": [5], "is_parameter": True}},
+        >>>                              check_node_list={"conv2.bias" : {"device_id": [5], root_graph_id: [0], "is_parameter": True}},
         >>>                              parameter_list=[dbg_services.Parameter(name="param",
         >>>                                                                     disabled=False,
         >>>                                                                     value=0.0,
@@ -191,7 +193,7 @@ class DbgServices():
         >>> d_init = d.initialize(is_sync_mode=True)
         >>> d_wp = d_init.add_watchpoint(id=1,
         >>>                              watch_condition=6,
-        >>>                              check_node_list={"conv2.bias" : {"device_id": [5], "is_parameter": True}},
+        >>>                              check_node_list={"conv2.bias" : {"device_id": [5], root_graph_id: [0], "is_parameter": True}},
         >>>                              parameter_list=[dbg_services.Parameter(name="param",
         >>>                                                                     disabled=False,
         >>>                                                                     value=0.0,
@@ -211,6 +213,7 @@ class DbgServices():
             parameters = watchpoint.get_parameters()
             error_code = watchpoint.get_error_code()
             device_id = watchpoint.get_device_id()
+            root_graph_id = watchpoint.get_root_graph_id()
             param_list = []
             for param in parameters:
                 p_name = param.get_name()
@@ -220,7 +223,7 @@ class DbgServices():
                 actual_value = param.get_actual_value()
                 param_list.append(Parameter(p_name, disabled, value, hit, actual_value))
             watchpoint_hit_list.append(WatchpointHit(name, slot, condition, watchpoint_id,
-                                                     param_list, error_code, device_id))
+                                                     param_list, error_code, device_id, root_graph_id))
         return watchpoint_hit_list
 
     @check_initialize_done
@@ -244,6 +247,7 @@ class DbgServices():
         >>>                                                                 slot=0,
         >>>                                                                 iteration=8,
         >>>                                                                 device_id=5,
+        >>>                                                                 root_graph_id=0,
         >>>                                                                 is_parameter=True)])
         """
 
@@ -279,12 +283,13 @@ class TensorInfo():
         >>>                                       slot=0,
         >>>                                       iteration=8,
         >>>                                       device_id=5,
+        >>>                                       root_graph_id=0,
         >>>                                       is_parameter=True)
     """
 
     @check_tensor_info_init
-    def __init__(self, node_name, slot, iteration, device_id, is_parameter):
-        self.instance = cds.tensor_info(node_name, slot, iteration, device_id, is_parameter)
+    def __init__(self, node_name, slot, iteration, device_id, root_graph_id, is_parameter):
+        self.instance = cds.tensor_info(node_name, slot, iteration, device_id, root_graph_id, is_parameter)
 
     @property
     def node_name(self):
@@ -300,6 +305,7 @@ class TensorInfo():
             >>>                                       slot=0,
             >>>                                       iteration=8,
             >>>                                       device_id=5,
+            >>>                                       root_graph_id=0,
             >>>                                       is_parameter=True)
             >>> name = tensor_info.node_name
         """
@@ -320,6 +326,7 @@ class TensorInfo():
             >>>                                       slot=0,
             >>>                                       iteration=8,
             >>>                                       device_id=5,
+            >>>                                       root_graph_id=0,
             >>>                                       is_parameter=True)
             >>> slot = tensor_info.slot
         """
@@ -340,6 +347,7 @@ class TensorInfo():
             >>>                                       slot=0,
             >>>                                       iteration=8,
             >>>                                       device_id=5,
+            >>>                                       root_graph_id=0,
             >>>                                       is_parameter=True)
             >>> iteration = tensor_info.iteration
         """
@@ -360,11 +368,31 @@ class TensorInfo():
             >>>                                       slot=0,
             >>>                                       iteration=8,
             >>>                                       device_id=5,
+            >>>                                       root_graph_id=0,
             >>>                                       is_parameter=True)
             >>> device_id = tensor_info.device_id
         """
 
-        return self.instance.get_device_id()
+    @property
+    def root_graph_id(self):
+        """
+        Function to receive TensorInfo root_graph_id.
+
+        Returns:
+            root_graph_id of TensorInfo instance (int).
+
+        Examples:
+            >>> from mindspore.ccsrc.debug.debugger.offline_debug import dbg_services
+            >>> tensor_info = dbg_services.TensorInfo(node_name="conv2.bias",
+            >>>                                       slot=0,
+            >>>                                       iteration=8,
+            >>>                                       device_id=5,
+            >>>                                       root_graph_id=0,
+            >>>                                       is_parameter=True)
+            >>> device_id = tensor_info.root_graph_id
+        """
+
+        return self.instance.get_root_graph_id()
 
     @property
     def is_parameter(self):
@@ -380,6 +408,7 @@ class TensorInfo():
             >>>                                       slot=0,
             >>>                                       iteration=8,
             >>>                                       device_id=5,
+            >>>                                       root_graph_id=0,
             >>>                                       is_parameter=True)
             >>> is_parameter = tensor_info.is_parameter
         """
@@ -497,6 +526,7 @@ class WatchpointHit():
                            Parameters have to be instances of Parameter class.
         error_code (int): An explanation of certain scenarios where watchpoint could not be checked.
         device_id (int): Device id where the watchpoint is hit.
+        root_graph_id (int): Root graph id where the watchpoint is hit.
 
     Examples:
         >>> from mindspore.ccsrc.debug.debugger.offline_debug import dbg_services
@@ -506,16 +536,17 @@ class WatchpointHit():
         >>>                                             watchpoint_id=3,
         >>>                                             parameters=[param1, param2],
         >>>                                             error_code=0,
-        >>>                                             device_id=1)
+        >>>                                             device_id=1,
+        >>>                                             root_graph_id=1)
     """
 
     @check_watchpoint_hit_init
-    def __init__(self, name, slot, condition, watchpoint_id, parameters, error_code, device_id):
+    def __init__(self, name, slot, condition, watchpoint_id, parameters, error_code, device_id, root_graph_id):
         parameter_list_inst = []
         for elem in parameters:
             parameter_list_inst.append(elem.instance)
         self.instance = cds.watchpoint_hit(name, slot, condition, watchpoint_id,
-                                           parameter_list_inst, error_code, device_id)
+                                           parameter_list_inst, error_code, device_id, root_graph_id)
 
     @property
     def name(self):
@@ -533,7 +564,8 @@ class WatchpointHit():
             >>>                                             watchpoint_id=3,
             >>>                                             parameters=[param1, param2],
             >>>                                             error_code=0,
-            >>>                                             device_id=1)
+            >>>                                             device_id=1,
+            >>>                                             root_graph_id=1)
             >>> name = watchpoint_hit.name
         """
 
@@ -555,7 +587,8 @@ class WatchpointHit():
             >>>                                             watchpoint_id=3,
             >>>                                             parameters=[param1, param2],
             >>>                                             error_code=0,
-            >>>                                             device_id=1)
+            >>>                                             device_id=1,
+            >>>                                             root_graph_id=1)
             >>> slot = watchpoint_hit.slot
         """
 
@@ -577,7 +610,8 @@ class WatchpointHit():
             >>>                                             watchpoint_id=3,
             >>>                                             parameters=[param1, param2],
             >>>                                             error_code=0,
-            >>>                                             device_id=1)
+            >>>                                             device_id=1,
+            >>>                                             root_graph_id=1)
             >>> condition = watchpoint_hit.condition
         """
 
@@ -599,7 +633,8 @@ class WatchpointHit():
             >>>                                             watchpoint_id=3,
             >>>                                             parameters=[param1, param2],
             >>>                                             error_code=0,
-            >>>                                             device_id=1)
+            >>>                                             device_id=1,
+            >>>                                             root_graph_id=1)
             >>> watchpoint_id = watchpoint_hit.watchpoint_id
         """
 
@@ -621,7 +656,8 @@ class WatchpointHit():
             >>>                                             watchpoint_id=3,
             >>>                                             parameters=[param1, param2],
             >>>                                             error_code=0,
-            >>>                                             device_id=1)
+            >>>                                             device_id=1,
+            >>>                                             root_graph_id=1)
             >>> parameters = watchpoint_hit.parameters
         """
 
@@ -652,7 +688,8 @@ class WatchpointHit():
             >>>                                             watchpoint_id=3,
             >>>                                             parameters=[param1, param2],
             >>>                                             error_code=0,
-            >>>                                             device_id=1)
+            >>>                                             device_id=1,
+            >>>                                             root_graph_id=1)
             >>> error_code = watchpoint_hit.error_code
         """
 
@@ -674,11 +711,35 @@ class WatchpointHit():
             >>>                                             watchpoint_id=3,
             >>>                                             parameters=[param1, param2],
             >>>                                             error_code=0,
-            >>>                                             device_id=1)
+            >>>                                             device_id=1,
+            >>>                                             root_graph_id=1)
             >>> device_id = watchpoint_hit.device_id
         """
 
         return self.instance.get_device_id()
+    
+    @property
+    def root_graph_id(self):
+        """
+        Function to receive WatchpointHit root_graph_id.
+
+        Returns:
+            root_graph_id of WatchpointHit instance (int).
+
+        Examples:
+            >>> from mindspore.ccsrc.debug.debugger.offline_debug import dbg_services
+            >>> watchpoint_hit = dbg_services.WatchpointHit(name="hit1",
+            >>>                                             slot=1,
+            >>>                                             condition=2,
+            >>>                                             watchpoint_id=3,
+            >>>                                             parameters=[param1, param2],
+            >>>                                             error_code=0,
+            >>>                                             device_id=1,
+            >>>                                             root_graph_id=1)
+            >>> root_graph_id = watchpoint_hit.root_graph_id
+        """
+
+        return self.instance.get_root_graph_id()
 
 class Parameter():
     """

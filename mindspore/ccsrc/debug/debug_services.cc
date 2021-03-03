@@ -50,7 +50,8 @@ DebugServices::~DebugServices() { delete tensor_loader_; }
 void DebugServices::AddWatchpoint(unsigned int id, unsigned int watch_condition, float parameter,
                                   const std::vector<std::tuple<std::string, bool>> &check_node_list,
                                   const std::vector<parameter_t> &parameter_list,
-                                  const std::vector<std::tuple<std::string, std::vector<uint32_t>>> *check_node_device_list) {
+                                  const std::vector<std::tuple<std::string, std::vector<uint32_t>>> *check_node_device_list,
+                                  const std::vector<std::tuple<std::string, std::vector<uint32_t>>> *check_node_graph_list) {
   std::lock_guard<std::mutex> lg(lock_);
 
   watchpoint_t watchpoint_item;
@@ -60,6 +61,9 @@ void DebugServices::AddWatchpoint(unsigned int id, unsigned int watch_condition,
   watchpoint_item.check_node_list = check_node_list;
   if (check_node_device_list != nullptr) {
     watchpoint_item.check_node_device_list = *check_node_device_list;
+  }
+  if (check_node_graph_list != nullptr) {
+    watchpoint_item.check_node_graph_list = *check_node_graph_list;
   }
   watchpoint_item.parameter_list = parameter_list;
   watchpoint_table[id] = watchpoint_item;
@@ -76,7 +80,7 @@ void DebugServices::CheckWatchpoints(std::vector<std::string> *name, std::vector
                                      std::vector<int32_t> *error_codes, const std::vector<std::string> &op_overflows,
                                      std::vector<std::shared_ptr<TensorData>> &tensor_list,
                                      const bool init_dbg_suspend, const bool step_end, const bool recheck,
-                                     std::vector<unsigned int> *device_id) {
+                                     std::vector<unsigned int> *device_id, std::vector<unsigned int> *root_graph_id) {
   std::lock_guard<std::mutex> lg(lock_);
   if (watchpoint_table.empty()) return;
 
@@ -252,6 +256,7 @@ void DebugServices::CheckWatchpoints(std::vector<std::string> *name, std::vector
         if (device_id != nullptr) {
           device_id->push_back(tensor->GetDeviceId());
         }
+        root_graph_id->push_back(1);
         parameters->push_back(parameter_list);
         error_codes->push_back(error_code);
       }

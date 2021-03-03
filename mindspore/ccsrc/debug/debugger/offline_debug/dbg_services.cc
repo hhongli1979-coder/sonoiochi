@@ -55,10 +55,17 @@
       for (auto const& i: device_id) {
         MS_LOG(INFO)  << i << " ";
       }
+
+      std::vector<uint32_t> root_graph_id = std::get<std::vector<uint32_t>>(attr_map["root_graph_id"]);
+      MS_LOG(INFO) << "cpp DbgServices AddWatchpoint root_graph_id";
+      for (auto const& j: root_graph_id) {
+        MS_LOG(INFO)  << j << " ";
+      }
     }
 
     std::vector<std::tuple<std::string, bool>> check_node_list;
     std::vector<std::tuple<std::string, std::vector<uint32_t>>> check_node_device_list;
+    std::vector<std::tuple<std::string, std::vector<uint32_t>>> check_node_graph_list;
     std::vector<DebugServices::parameter_t> parameter_list_backend;
 
     std::transform(
@@ -75,13 +82,20 @@
         return std::make_tuple(node.first, std::get<std::vector<uint32_t>>(attr_map["device_id"]));
       });
 
+      std::transform(
+      check_nodes.begin(), check_nodes.end(), std::back_inserter(check_node_graph_list),
+      [](auto &node) -> std::tuple<std::string, std::vector<uint32_t>> {
+        auto attr_map = node.second;
+        return std::make_tuple(node.first, std::get<std::vector<uint32_t>>(attr_map["root_graph_id"]));
+      });
+
     std::transform(
       parameter_list.begin(), parameter_list.end(), std::back_inserter(parameter_list_backend),
       [](const parameter_t &parameter) -> DebugServices::parameter_t {
         return DebugServices::parameter_t{parameter.name, parameter.disabled, parameter.value, parameter.hit};
       });
 
-    debug_services->AddWatchpoint(id, watch_condition, 0, check_node_list, parameter_list_backend, &check_node_device_list);
+    debug_services->AddWatchpoint(id, watch_condition, 0, check_node_list, parameter_list_backend, &check_node_device_list, &check_node_graph_list);
     MS_LOG(INFO) << "cpp end";
     return 0;
   }
@@ -103,6 +117,7 @@
     std::vector<std::vector<DebugServices::parameter_t>> parameters;
     std::vector<int32_t> error_codes;
     std::vector<unsigned int> device_id;
+    std::vector<unsigned int> root_graph_id;
     //#ifdef ENABLE_D
     //  overflow_ops = CheckOpOverflow();
     //#endif
@@ -111,7 +126,7 @@
     tensor_list = debug_services->ReadNeededDumpedTensors(iteration);
 
     debug_services->CheckWatchpoints(&name, &slot, &condition, &watchpoint_id, &parameters, &error_codes, overflow_ops,
-                                      tensor_list, false, true, true, &device_id);
+                                      tensor_list, false, true, true, &device_id, &root_graph_id);
 
     std::vector<watchpoint_hit_t> hits;
     for (unsigned int i = 0; i < name.size(); i++) {
@@ -121,9 +136,9 @@
         parameter_t api_parameter(p.name, p.disabled, p.value, p.hit, p.actual_value);
         api_parameter_vector.push_back(api_parameter);
       }
-      watchpoint_hit_t hit(name[i], std::stoi(slot[i]), condition[i], watchpoint_id[i], api_parameter_vector, error_codes[i], device_id[i]);
+      watchpoint_hit_t hit(name[i], std::stoi(slot[i]), condition[i], watchpoint_id[i], api_parameter_vector, error_codes[i], device_id[i], root_graph_id[i]);
       hits.push_back(hit);
-    }
+    }    
     return hits;
   }
 
@@ -141,6 +156,10 @@
 
   unsigned int GetTensorDeviceId(tensor_info_t info) {
     return info.device_id;
+  }
+
+  unsigned int GetTensorRootGraphId(tensor_info_t info) {
+    return info.root_graph_id;
   }  
 
   unsigned int GetTensorIteration(tensor_info_t info) {
@@ -153,10 +172,11 @@
 
   std::vector<tensor_data_t> DbgServices::ReadTensors(std::vector<tensor_info_t> info) {
     for (auto i : info) {
-      MS_LOG(INFO) << "cpp DbgServices ReadTensor info name " << i.node_name << ", slot " << i.slot << ", iteration " << i.iteration << ", device_id " << i.device_id;
+      MS_LOG(INFO) << "cpp DbgServices ReadTensor info name " << i.node_name << ", slot " << i.slot << ", iteration " << i.iteration << ", device_id " << i.device_id << ", root_graph_id " << i.root_graph_id;
     }
     std::vector<std::string> backend_name;
     std::vector<unsigned int> device_id;
+    std::vector<unsigned int> root_graph_id;
     std::vector<unsigned int> iteration;
     std::vector<size_t> slot;
     std::vector<unsigned int> tensor_data;
@@ -166,6 +186,7 @@
     std::transform(info.begin(), info.end(), std::back_inserter(backend_name), GetTensorFullName);
     std::transform(info.begin(), info.end(), std::back_inserter(slot), GetTensorSlot);
     std::transform(info.begin(), info.end(), std::back_inserter(device_id), GetTensorDeviceId);
+    std::transform(info.begin(), info.end(), std::back_inserter(root_graph_id), GetTensorRootGraphId);
     std::transform(info.begin(), info.end(), std::back_inserter(iteration), GetTensorIteration);
 
     MS_LOG(INFO) << "cpp before";
