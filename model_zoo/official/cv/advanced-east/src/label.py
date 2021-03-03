@@ -126,37 +126,39 @@ def process_label(data_dir=cfg.data_dir):
                     for j in range(jmin, jmax):
                         px = (j + 0.5) * cfg.pixel_size
                         py = (i + 0.5) * cfg.pixel_size
-                        if point_inside_of_quad(px, py,
+                        if not point_inside_of_quad(px, py,
                                                 shrink_xy_list, p_min, p_max):
-                            gt[i, j, 0] = 1
-                            line_width, line_color = 1, 'red'
-                            ith = point_inside_of_nth_quad(px, py,
-                                                           xy_list,
-                                                           shrink_1,
-                                                           long_edge)
-                            vs = [[[3, 0], [1, 2]], [[0, 1], [2, 3]]]
-                            if ith in range(2):
-                                gt[i, j, 1] = 1
-                                if ith == 0:
-                                    line_width, line_color = 2, 'yellow'
-                                else:
-                                    line_width, line_color = 2, 'green'
-                                gt[i, j, 2:3] = ith
-                                gt[i, j, 3:5] = \
-                                    xy_list[vs[long_edge][ith][0]] - [px, py]
-                                gt[i, j, 5:] = \
-                                    xy_list[vs[long_edge][ith][1]] - [px, py]
-                            draw.line([(px - 0.5 * cfg.pixel_size,
-                                        py - 0.5 * cfg.pixel_size),
-                                       (px + 0.5 * cfg.pixel_size,
-                                        py - 0.5 * cfg.pixel_size),
-                                       (px + 0.5 * cfg.pixel_size,
-                                        py + 0.5 * cfg.pixel_size),
-                                       (px - 0.5 * cfg.pixel_size,
-                                        py + 0.5 * cfg.pixel_size),
-                                       (px - 0.5 * cfg.pixel_size,
-                                        py - 0.5 * cfg.pixel_size)],
-                                      width=line_width, fill=line_color)
+                            continue
+                    
+                        gt[i, j, 0] = 1
+                        line_width, line_color = 1, 'red'
+                        ith = point_inside_of_nth_quad(px, py,
+                                                        xy_list,
+                                                        shrink_1,
+                                                        long_edge)
+                        vs = [[[3, 0], [1, 2]], [[0, 1], [2, 3]]]
+                        if ith in range(2):
+                            gt[i, j, 1] = 1
+                            if ith == 0:
+                                line_width, line_color = 2, 'yellow'
+                            else:
+                                line_width, line_color = 2, 'green'
+                            gt[i, j, 2:3] = ith
+                            gt[i, j, 3:5] = \
+                                xy_list[vs[long_edge][ith][0]] - [px, py]
+                            gt[i, j, 5:] = \
+                                xy_list[vs[long_edge][ith][1]] - [px, py]
+                        draw.line([(px - 0.5 * cfg.pixel_size,
+                                    py - 0.5 * cfg.pixel_size),
+                                    (px + 0.5 * cfg.pixel_size,
+                                    py - 0.5 * cfg.pixel_size),
+                                    (px + 0.5 * cfg.pixel_size,
+                                    py + 0.5 * cfg.pixel_size),
+                                    (px - 0.5 * cfg.pixel_size,
+                                    py + 0.5 * cfg.pixel_size),
+                                    (px - 0.5 * cfg.pixel_size,
+                                    py - 0.5 * cfg.pixel_size)],
+                                    width=line_width, fill=line_color)
             act_image_dir = os.path.join(cfg.data_dir,
                                          cfg.show_act_image_dir_name)
             if cfg.draw_act_quad:
