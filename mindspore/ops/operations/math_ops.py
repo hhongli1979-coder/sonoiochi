@@ -479,6 +479,10 @@ class ReduceAll(_Reduce):
         - If axis is tuple(int), set as (2, 3), and keep_dims is False,
           the shape of output is :math:`(x_1, x_4, ..., x_R)`.
 
+    Raises:
+        TypeError: If `input_x` is not a tensor.
+        ValueError: If `axis` is None.
+
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
