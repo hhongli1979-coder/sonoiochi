@@ -552,7 +552,7 @@ class ReLUV2(PrimitiveWithInfer):
                 'value': None}
 
 
-class Elu(PrimitiveWithInfer):
+class Elu(PrimitiveWithCheck):
     r"""
     Computes exponential linear:
 
@@ -595,16 +595,19 @@ class Elu(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, alpha=1.0):
+        print("\n========__init__========", "598\n")
         """Initialize Elu"""
         validator.check_value_type("alpha", alpha, [float], self.name)
         validator.check_number("alpha", alpha, 1.0, Rel.EQ, self.name)
 
-    def infer_shape(self, input_x):
-        return input_x
+    def check_shape(self, input_x):
+        print("\n========infer_shape========", "604\n")
+        #return input_x
 
-    def infer_dtype(self, input_x):
+    def check_dtype(self, input_x):
+        print("\n========infer_dtype========", "608\n")
         validator.check_tensor_dtype_valid('input_x', input_x, mstype.float_type, self.name)
-        return input_x
+        #return input_x
 
 
 class HSwish(PrimitiveWithInfer):
@@ -2047,7 +2050,7 @@ class Conv2DBackpropInput(PrimitiveWithInfer):
         return out
 
 
-class BiasAdd(PrimitiveWithCheck):
+class BiasAdd(PrimitiveWithInfer):
     r"""
     Returns sum of input and bias tensor.
 
@@ -2080,23 +2083,28 @@ class BiasAdd(PrimitiveWithCheck):
 
     @prim_attr_register
     def __init__(self, data_format="NCHW"):
+        print("\n========__init__========", "2088\n")
         self.init_prim_io_names(inputs=['x', 'b'], outputs=['output'])
         self.format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.name)
         if context.get_context("device_target") != "GPU" and self.format == "NHWC":
             raise ValueError("NHWC format only support in GPU target.")
         self.add_prim_attr('data_format', self.format)
-
-    def check_shape(self, x_shape, b_shape):
+    """
+    def infer_shape(self, x_shape, b_shape):
+        print("\n========check_shape========", "2096\n")
         validator.check_int(len(x_shape), 2, Rel.GE, "x rank", self.name)
         validator.check_equal_int(len(b_shape), 1, "bias rank", self.name)
         x_channel = x_shape[1] if self.format == "NCHW" else x_shape[-1]
         if np.all(np.array(x_shape) != -1):
             validator.check("b_shape[0]", b_shape[0], "x_channel", x_channel, Rel.EQ, self.name)
+        return x_shape
 
-    def check_dtype(self, x_type, b_type):
+    def infer_dtype(self, x_type, b_type):
+        print("\n========check_dtype========", "2104\n")
         args = {"input_x": x_type, "bias": b_type}
         validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
-
+        return x_type
+    """
 
 class TopK(PrimitiveWithInfer):
     """
