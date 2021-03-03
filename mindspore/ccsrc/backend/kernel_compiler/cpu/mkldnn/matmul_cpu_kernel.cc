@@ -66,8 +66,9 @@ bool MatMulCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
   auto input_b = reinterpret_cast<float *>(inputs[1]->addr);
   auto output = reinterpret_cast<float *>(outputs[0]->addr);
 
-  auto tp = MklDnnThreadPoolWrapper::GetInstance().CreateThreadPoolPtr();
-  (void)dnnl_sgemm_tp(trans_a_, trans_b_, dim_m_, dim_n_, dim_k_, 1.f, input_a, lda, input_b, ldb, 0.f, output, dim_n_, tp);
+  // auto tp = MklDnnThreadPoolWrapper::GetInstance().CreateThreadPoolPtr();
+  // (void)dnnl_sgemm_tp(trans_a_, trans_b_, dim_m_, dim_n_, dim_k_, 1.f, input_a, lda, input_b, ldb, 0.f, output, dim_n_, tp);
+  (void)dnnl_sgemm(trans_a_, trans_b_, dim_m_, dim_n_, dim_k_, 1.f, input_a, lda, input_b, ldb, 0.f, output, dim_n_);
   return true;
 }
 }  // namespace kernel

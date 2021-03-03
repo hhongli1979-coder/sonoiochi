@@ -80,8 +80,8 @@ def test_4d_transpose_a():
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_4d_transpose_b():
-    input_x = Tensor(np.arange(4000*4000).reshape(4000*4000), mstype.float32)
-    input_y = Tensor(np.arange(4000*4000).reshape(4000*4000), mstype.float32)
+    input_x = Tensor(np.arange(4000*4000).reshape(4000, 4000), mstype.float32)
+    input_y = Tensor(np.arange(4000*4000).reshape(4000, 4000), mstype.float32)
 
     context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
     net = MatMulNet(transpose_b=True)
