@@ -71,7 +71,8 @@ bool MatMulCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
   std::cout<< "thread nums:" << tp->get_num_threads()<<std::flush<<std::endl;
   std::cout<< "*************************************************"<<std::flush<<std::endl;
   auto t1=std::chrono::steady_clock::now();
-  (void)dnnl_sgemm_tp(trans_a_, trans_b_, dim_m_, dim_n_, dim_k_, 1.f, input_a, lda, input_b, ldb, 0.f, output, dim_n_, tp);
+  // (void)dnnl_sgemm_tp(trans_a_, trans_b_, dim_m_, dim_n_, dim_k_, 1.f, input_a, lda, input_b, ldb, 0.f, output, dim_n_, tp);
+  dnnl_sgemm(trans_a_, trans_b_, dim_m_, dim_n_, dim_k_, 1.f, input_a, lda, input_b, ldb, 0.f, output, dim_n_);
   auto t2=std::chrono::steady_clock::now();
   double dr_us=std::chrono::duration<double,std::micro>(t2-t1).count();
   std::cout<< "MatMulCPUKernel cost time:"<<dr_us<<std::flush<<std::endl;
