@@ -17,7 +17,6 @@ dataset processing.
 """
 import os
 import numpy as np
-import io
 
 import mindspore.dataset as de
 import mindspore.dataset.vision.c_transforms as vision
@@ -110,7 +109,7 @@ def transImage2Mind(mr_filename, is_val=False):
             print('len(data):{}'.format(len(data)))
             data = []
 
-    if len(data) > 0:
+    if data:
         writer.write_raw_data(data)
     writer.commit()
 
@@ -133,5 +132,3 @@ def load_adEAST_dataset(mindrecord_file, batch_size=64, device_num=8, rank_id=0,
 if __name__ == '__main__':
     mindrecord_filename = os.path.join('../', cfg.data_dir, cfg.mindsrecord_train_file)
     transImage2Mind(mindrecord_filename)
-
-

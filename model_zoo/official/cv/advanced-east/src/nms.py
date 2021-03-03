@@ -25,9 +25,9 @@ def region_neighbor(region_set):
 def region_group(region_list):
     S = [i for i in range(len(region_list))]
     D = []
-    while len(S) > 0:
+    while S:
         m = S.pop(0)
-        if len(S) == 0:
+        if !S:
             # S has only one element, put it to D
             D.append([m])
         else:
@@ -79,7 +79,7 @@ def nms(predict, activation_pixels, threshold=cfg.side_vertex_pixel_threshold):
                         px = (ij[1] + 0.5) * cfg.pixel_size
                         py = (ij[0] + 0.5) * cfg.pixel_size
                         p_v = [px, py] + np.reshape(predict[ij[0], ij[1], 3:7],
-                                              (2, 2))
+                                                    (2, 2))
                         quad_list[g_th, ith * 2:(ith + 1) * 2] += score * p_v
         score_list[g_th] = total_score[:, 0]
         quad_list[g_th] /= (total_score + cfg.epsilon)

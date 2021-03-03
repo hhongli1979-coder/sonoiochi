@@ -89,7 +89,7 @@ python eval.py --device_target="GPU" --device_id=[DEVICE_ID] --ckpt ckpt_filenam
                --method  DATASET_TYPE --path img_filename > output.eval.log 2>&1 &
 ```
 
-## 运行项目.
+## 运行项目
 
 ### 数据预处理
 

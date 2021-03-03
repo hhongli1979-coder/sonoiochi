@@ -174,9 +174,9 @@ def preprocess():
             if cfg.gen_origin_img:
                 im.save(os.path.join(train_image_dir, o_img_fname))
             np.save(os.path.join(
-                train_label_dir,
-                o_img_fname[:-4] + '.npy'),
-                xy_list_array)
+                    train_label_dir,
+                    o_img_fname[:-4] + '.npy'),
+                    xy_list_array)
             if draw_gt_quad:
                 show_gt_im.save(os.path.join(show_gt_image_dir, o_img_fname))
             train_val_set.append('{},{},{}\n'.format(o_img_fname,

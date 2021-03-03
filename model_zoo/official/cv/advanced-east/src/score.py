@@ -15,21 +15,12 @@
 """
 #################calculate precision ########################
 """
-import os
 import numpy as np
-import argparse
-
-import mindspore
-from mindspore import Tensor
-from mindspore.train.serialization import load_param_into_net, load_checkpoint
 
 from shapely.geometry import Polygon
-from PIL import Image
 
 from src.nms import nms
 from src.config import config as cfg
-from src.model import AdvancedEast
-from src.preprocess import resize_image
 
 class Averager(object):
     """Compute average for torch.Tensor, used for loss average."""
@@ -143,7 +134,7 @@ class eval_pre_rec_f1(object):
             quad_scores, quad_after_nms = nms(y, activation_pixels)
             # nms返回的quad_scores为：[[a, a, b, b], [c, c, d, d]...]
             # 每个矩形框返回四个score，四个score中头两个相同，后两个相同分别代表头部跟尾部的分数
-            if (len(quad_after_nms) == 0) or (sum(sum(quad_scores)) == 0):
+            if (!quad_after_nms) or (sum(sum(quad_scores)) == 0):
                 if not cfg.quiet:
                     print('NMS后不存在矩形框！！')
                 continue
@@ -152,4 +143,3 @@ class eval_pre_rec_f1(object):
                 self.pre += pre
                 self.rec += rec
                 self.f1_score += f1_score
-

@@ -23,8 +23,8 @@ from mindspore.ops import composite as C
 from mindspore.ops import functional as F
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
 from mindspore.ops import ResizeNearestNeighbor
-from mindspore import Tensor, ParameterTuple, Parameter
-from mindspore.nn.optim import Adam, AdamWeightDecay
+from mindspore import Tensor, ParameterTuple
+from mindspore.nn.optim import AdamWeightDecay
 
 from src.config import config as cfg
 from src.vgg import Vgg
@@ -161,10 +161,10 @@ class AdvancedEast(nn.Cell):
         return east_detect
 
 def quad_loss(y_true, y_pred,
-    lambda_inside_score_loss=4.0,
-    lambda_side_vertex_code_loss=1.0,
-    lambda_side_vertex_coord_loss=1.0,
-    epsilon=1e-4):
+                lambda_inside_score_loss=4.0,
+                lambda_side_vertex_code_loss=1.0,
+                lambda_side_vertex_coord_loss=1.0,
+                epsilon=1e-4):
     # loss for inside_score
     logits = y_pred[:, :1, :, :]
     labels = y_true[:, :1, :, :]
@@ -185,14 +185,14 @@ def quad_loss(y_true, y_pred,
                        / (P.ReduceMean()(labels) + epsilon))
     vertex_predicts = P.Sigmoid()(vertex_logits)
     pos = -1 * vertex_beta * vertex_labels * P.Log()(vertex_predicts +
-                                                    epsilon)
+                                                     epsilon)
     neg = -1 * (1 - vertex_beta) * (1 - vertex_labels) * P.Log()(
         1 - vertex_predicts + epsilon)
     positive_weights = P.Equal()(y_true[:, 0, :, :], 1) + 0.0
     #positive_weights =
     side_vertex_code_loss = \
         P.ReduceSum()(P.ReduceSum()(pos + neg, 1) * positive_weights) / (
-                P.ReduceSum()(positive_weights) + epsilon)
+            P.ReduceSum()(positive_weights) + epsilon)
     side_vertex_code_loss *= lambda_side_vertex_code_loss
 
     # loss for side_vertex_coord delta
@@ -201,7 +201,7 @@ def quad_loss(y_true, y_pred,
     vertex_weights = P.Equal()(y_true[:, 1, :, :], 1) + 0.0
     pixel_wise_smooth_l1norm = smooth_l1_loss(g_hat, g_true, vertex_weights)
     side_vertex_coord_loss = P.ReduceSum()(pixel_wise_smooth_l1norm) / (
-            P.ReduceSum()(vertex_weights) + epsilon)
+        P.ReduceSum()(vertex_weights) + epsilon)
     side_vertex_coord_loss *= lambda_side_vertex_coord_loss
     #print(inside_score_loss, side_vertex_code_loss, side_vertex_coord_loss)
     return inside_score_loss + side_vertex_code_loss + side_vertex_coord_loss
@@ -274,28 +274,14 @@ def get_AdvancedEast_net(configure=None, steps=1, mode=True):
     Get network of wide&deep model.
     """
     AdvancedEast_net = AdvancedEast()
-    loss_net = EastWithLossCell(AdvancedEast_net, configure)
-    train_net = TrainStepWrap(loss_net, steps, configure)
-    return loss_net, train_net
-
-
+    loss_net_tmp = EastWithLossCell(AdvancedEast_net, configure)
+    train_net_tmp = TrainStepWrap(loss_net, steps, configure)
+    return loss_net_tmp, train_net_tmp
 
 
 if __name__ == '__main__':
     import numpy as np
-    from mindspore import Tensor
-    import mindspore
-    import mindspore.context as context
     #context = context.set_context(mode=context.GRAPH_MODE, device_target='CPU')
     s = np.ones((4, 3, 256, 256))
     loss_net, train_net = get_AdvancedEast_net()
     print(train_net.optimizer.eps)
-
-
-
-
-
-
-
-
-
