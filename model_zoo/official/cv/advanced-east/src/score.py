@@ -22,7 +22,7 @@ from shapely.geometry import Polygon
 from src.nms import nms
 from src.config import config as cfg
 
-class Averager(object):
+class Averager():
     """Compute average for torch.Tensor, used for loss average."""
 
     def __init__(self):
@@ -45,7 +45,7 @@ class Averager(object):
         return res
 
 
-class eval_pre_rec_f1(object):
+class eval_pre_rec_f1():
     '''输入每个batch的预测结果跟图片真实矩形框，计算查准率precision/召回率recall/F1 score'''
 
     def __init__(self):
@@ -77,8 +77,7 @@ class eval_pre_rec_f1(object):
         union = g.area + p.area - inter
         if union == 0:
             return 0
-        else:
-            return inter/union
+        return inter/union
 
     def eval_one(self, quad_scores, quad_after_nms, gt_xy, quiet=cfg.quiet):
         num_gts = len(gt_xy)
