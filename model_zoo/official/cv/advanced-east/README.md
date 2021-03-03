@@ -4,7 +4,7 @@
 AdvancedEAST is inspired by EAST [EAST:An Efficient and Accurate Scene Text Detector](https://arxiv.org/abs/1704.03155v2).
 The architecture of AdvancedEAST is showed below![AdvancedEast network arch](AdvancedEast.network.png).   
 This project is inherited by [huoyijie/AdvancedEAST](https://github.com/huoyijie/AdvancedEAST)(preprocess, network architecture, predict) and [BaoWentz/AdvancedEAST-PyTorch](https://github.com/BaoWentz/AdvancedEAST-PyTorch)(performance).
-This model contains features extractor, features merging branch, and output layers. The features extrator is VGG16, which is a sequence of convolution layers and pooling layers.  Features merging branch composes nearest upsampling.
+This model contains features extractor, features merging branch, and output layers. The features extractor is VGG16, which is a sequence of convolution layers and pooling layers.  Features merging branch composes nearest upsampling.
 
 ## Environment
 * Ubuntu 18.04 Server
