@@ -1,6 +1,6 @@
 # AdvancedEAST
 
-## introduction
+## introduction  
 
 AdvancedEAST is inspired by EAST [EAST:An Efficient and Accurate Scene Text Detector](https://arxiv.org/abs/1704.03155v2).
 The architecture of AdvancedEAST is showed below![AdvancedEast network arch](AdvancedEast.network.png).  
@@ -14,10 +14,10 @@ This model contains features extractor, features merging branch, and output laye
 
 ## Dependences
 
-*  mindspore==1.1.1
-*  shapely==1.7.1
-*  numpy==1.19.4
-*  tqdm==4.36.1
+* mindspore==1.1.1
+* shapely==1.7.1
+* numpy==1.19.4
+* tqdm==4.36.1
 
 ## Project files
 
@@ -49,7 +49,7 @@ This model contains features extractor, features merging branch, and output laye
 ICPR MTWI 2018 challenge 2：Text detection of network image，[Link](https://tianchi.aliyun.com/competition/entrance/231651/introduction). It is not available to download dataset on the origin webpage,  
 the dataset is now provided by the author of the original project，[Baiduyun link](https://pan.baidu.com/s/1NSyc-cHKV3IwDo6qojIrKA)，  password: ye9y. There are 10000 images and corresponding label  
 information in total in the dataset, which is divided into 2 directories with 9000 and 1000 samples respectively. In the origin training setting, training set and validation set are partitioned at the ratio  
-of 9:1. If you want to use your own dataset, please modify the configuration of dataset in /src/config.py. The organization of dataset file is listed as below： 
+of 9:1. If you want to use your own dataset, please modify the configuration of dataset in /src/config.py. The organization of dataset file is listed as below:
 
   > ```bash
   > .
