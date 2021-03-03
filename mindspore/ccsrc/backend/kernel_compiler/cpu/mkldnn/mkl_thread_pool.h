@@ -75,6 +75,7 @@ struct MklDnnThreadPool : public dnnl::threadpool_iface {
     int nthr = get_num_threads();
     int njobs = std::min(n, nthr);
     bool balance = (nthr < n);
+    std::cout<<"n:" << n << " nthr:" << nthr << " balance:" <<balance<<std::flush<<std::endl;
     std::vector<common::Task> tasks;
     for (int i = 0; i < njobs; i++) {
       auto task = [balance, i, n, njobs, fn]() {
