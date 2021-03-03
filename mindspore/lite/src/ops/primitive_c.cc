@@ -631,7 +631,7 @@ std::shared_ptr<PrimitiveC> PrimitiveC::Create(const Primitive &prim, const std:
     return NewPrimitiveC<Pad>(prim, inputs, quantType);
   } else if (op_type == "InstanceNorm") {
     return NewPrimitiveC<InstanceNorm>(prim, inputs, quantType);
-  } else if (op_type == "Gather") {
+  } else if ((op_type == "Gather") || (op_type == "GatherV2")) {
     return NewPrimitiveC<Gather>(prim, inputs, quantType);
   } else if (op_type == "OnesLike") {
     return NewPrimitiveC<OnesLike>(prim, inputs, quantType);
