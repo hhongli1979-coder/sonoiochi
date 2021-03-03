@@ -5,7 +5,7 @@ include_directories(${CMAKE_BINARY_DIR})
 
 add_compile_options(-lgomp)
 add_compile_options(-fopenmp)
-find_package(OpenMP required)
+find_package(OpenMP REQUIRED)
 if(OPENMP_FOUND)
     message("OPENMP FOUND")
     set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} ${OpenMP_C_FLAGS}")
