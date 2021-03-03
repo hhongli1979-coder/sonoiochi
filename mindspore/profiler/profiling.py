@@ -115,6 +115,7 @@ class Profiler:
         # get device_id and device_target
         self._get_devid_and_devtarget()
         self._get_output_path(kwargs)
+        self._get_scope_name_num(kwargs)
 
         os.environ['PROFILING_MODE'] = 'true'
         os.environ['MINDDATA_PROFILING_DIR'] = self._output_path
@@ -372,7 +373,7 @@ class Profiler:
             optime_parser (OPComputeTimeParserParser): The parser instance for AI Core
                 operator execution time calculation.
         """
-        timeline_analyser = AscendTimelineGenerator(self._output_path, self._dev_id)
+        timeline_analyser = AscendTimelineGenerator(self._output_path, self._dev_id, self._scope_name_num)
         # Get framework info
         integrator = Integrator(self._output_path, self._dev_id)
         aicore_detail_data = integrator.get_aicore_detail_data()
@@ -404,7 +405,7 @@ class Profiler:
         """Used for gpu, generate timeline info, write to json format file."""
         try:
             size_limit = 100 * 1024 * 1024  # 100MB
-            timeline_generator = GpuTimelineGenerator(self._output_path, self._dev_id)
+            timeline_generator = GpuTimelineGenerator(self._output_path, self._dev_id, self._scope_name_num)
             timeline_generator.init_timeline()
             timeline_generator.write_timeline(size_limit)
             timeline_generator.write_timeline_summary()
@@ -456,7 +457,8 @@ class Profiler:
                                 path, training_device_id, self._dev_id)
 
         if not job_id:
-            msg = "Fail to get profiling job, please check whether job dir was generated"
+            msg = "Fail to get profiling job, please check whether job dir was generated, " \
+                  "or may be the device id from job dir dismatch the device_id in current process."
             raise RuntimeError(msg)
 
         return job_id
@@ -606,6 +608,13 @@ class Profiler:
         else:
             logger.warning("The target dir already exists. "
                            "There may be some old profiling data, and they will be rewrote in the end.")
+
+    def _get_scope_name_num(self, kwargs):
+        """Get the number of scope name for timeline display."""
+        self._scope_name_num = kwargs.pop("scope_name_num", 0)
+        if not isinstance(self._scope_name_num, int):
+            raise TypeError(f"The scope_name_num parameter of Profiler should be a int,"
+                            f"but got {type(self._scope_name_num)}")
 
     @staticmethod
     def profile(network=None, profile_option=None):
