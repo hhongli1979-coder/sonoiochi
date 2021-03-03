@@ -3898,6 +3898,7 @@ class Tan(PrimitiveWithInfer):
 
     Raises:
         TypeError: If dtype of `input_x` is not one of float16, float32, int32.
+        TypeError: if `input_x` is not a Tensor.
 
     Supported Platforms:
         ``Ascend`` ``CPU``
