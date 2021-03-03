@@ -57,6 +57,11 @@ bool NPUManager::CheckEMUIVersion() {
 }
 
 void NPUManager::Reset() {
+  for (auto client : clients_) {
+    client->UnLoadModel();
+    client.reset();
+  }
+  clients_.clear();
   index_ = 0;
   domi::HiaiIrBuild ir_build;
   for (const auto &model_map : models_) {
@@ -67,11 +72,6 @@ void NPUManager::Reset() {
     }
   }
   models_.clear();
-  for (auto client : clients_) {
-    client->UnLoadModel();
-    client.reset();
-  }
-  clients_.clear();
 }
 
 bool NPUManager::CheckDDKVersion() {
@@ -216,6 +216,7 @@ int NPUManager::LoadOMModel() {
   for (auto it : builder_buffer_map) {
     it.first->MemBufferDestroy(it.second);
   }
+  builder_buffer_map.clear();
   return RET_OK;
 }
 
