@@ -53,20 +53,25 @@ int CarryDataKernel::MoveData(std::vector<lite::Tensor *>::iterator dst_begin,
 }
 
 int CarryDataKernel::MoveTensorData(lite::Tensor *dst_tensor, lite::Tensor *src_tensor) {
+  auto src_shape = src_tensor->shape();
+  auto dst_shape = dst_tensor->shape();
+
+  int src_shape_size = std::accumulate(src_shape.begin(), src_shape.end(), 1, std::multiplies<int>());
+  int dst_shape_size = std::accumulate(dst_shape.begin(), dst_shape.end(), 1, std::multiplies<int>());
+
   if (dst_tensor->data_type() != src_tensor->data_type() || dst_tensor->format() != src_tensor->format() ||
-      !(dst_tensor->shape() == src_tensor->shape() || (dst_tensor->shape().empty() && src_tensor->shape().empty()))) {
+      !(src_shape_size == dst_shape_size || (src_shape.empty() && dst_shape.empty()))) {
     MS_LOG(ERROR) << "input tensor and output tensor is incompatible.";
     MS_LOG(ERROR) << "input tensor data_type: " << src_tensor->data_type() << " vs "
                   << "output tensor data_type: " << dst_tensor->data_type()
                   << "input tensor format: " << src_tensor->format() << " vs "
-                  << "output tensor format: " << dst_tensor->format() << " input tensor shape: " << src_tensor->shape()
-                  << " vs "
-                  << "output tensor shape: " << dst_tensor->shape();
+                  << "output tensor format: " << dst_tensor->format() << "input tensor shape: " << src_shape << " vs "
+                  << "output tensor shape: " << dst_shape;
     return RET_ERROR;
   }
   if (src_tensor->root_tensor() == nullptr) {
     if (src_tensor->IsConst() || src_tensor->IsGraphInput() || src_tensor->ref_count() > 1) {
-      auto dst_data = dst_tensor->MutableData();
+      auto dst_data = dst_tensor->data_c();
       if (dst_data == nullptr) {
         MS_LOG(ERROR) << "data of dst tensor is nullptr";
         return RET_ERROR;
