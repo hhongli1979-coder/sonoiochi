@@ -1402,6 +1402,9 @@ class SquaredDifference(_MathBinaryOp):
     Outputs:
         Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with higher precision or higher digits among the two inputs.
+    
+    Raises:
+        TypeError: if neither `input_x` nor `input_y` is a Number or a Bool or a Tensor.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
