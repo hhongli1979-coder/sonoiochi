@@ -390,7 +390,6 @@ int TryFusionConvScaleWeight(LiteKernel *conv_kernel, LiteKernel *scale_kernel) 
   auto *scale = scale_kernel->in_tensors().at(1);
   auto *offset = scale_kernel->in_tensors().at(2);
   MS_ASSERT(filter);
-  MS_ASSERT(bias);
   MS_ASSERT(scale);
   MS_ASSERT(offset);
 
