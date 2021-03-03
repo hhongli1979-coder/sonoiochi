@@ -112,6 +112,35 @@ def test_save_checkpoint():
         os.remove('./test_files/test_ckpt-model.pkl')
 
 
+def test_save_checkpoint_with_encryption():
+    """Test save checkpoint."""
+    train_config = CheckpointConfig(
+        save_checkpoint_steps=16,
+        save_checkpoint_seconds=0,
+        keep_checkpoint_max=5,
+        keep_checkpoint_per_n_minutes=0,
+        enc_key=b'0123456789ABCDEF',
+        enc_mode='AES-GCM')
+    cb_params = _InternalCallbackParam()
+    net = Net()
+    loss = nn.SoftmaxCrossEntropyWithLogits()
+    optim = Momentum(net.trainable_params(), learning_rate=0.1, momentum=0.9)
+    network_ = WithLossCell(net, loss)
+    _train_network = TrainOneStepCell(network_, optim)
+    cb_params.train_network = _train_network
+    cb_params.epoch_num = 10
+    cb_params.cur_epoch_num = 5
+    cb_params.cur_step_num = 0
+    cb_params.batch_num = 32
+    ckpoint_cb = ModelCheckpoint(prefix="test_enc_ckpt", directory='./test_files', config=train_config)
+    run_context = RunContext(cb_params)
+    ckpoint_cb.begin(run_context)
+    ckpoint_cb.step_end(run_context)
+    if os.path.exists('./test_files/test_enc_ckpt-model.pkl'):
+        os.chmod('./test_files/test_enc_ckpt-model.pkl', stat.S_IWRITE)
+        os.remove('./test_files/test_enc_ckpt-model.pkl')
+
+
 def test_loss_monitor_sink_mode():
     """Test loss monitor sink mode."""
     cb_params = _InternalCallbackParam()

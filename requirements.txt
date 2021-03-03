@@ -17,4 +17,5 @@ astunparse >= 1.6.3
 packaging >= 20.0
 pycocotools >= 2.0.0        # for st test
 tables >= 3.6.1             # for st test
+pycryptodome >= 3.9.8
 psutil >= 5.6.1
