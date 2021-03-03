@@ -54,26 +54,26 @@ class MatMulNet(nn.Cell):
 #     assert (output.asnumpy() == expect).all()
 
 
-@pytest.mark.level0
-@pytest.mark.platform_x86_cpu
-@pytest.mark.env_onecard
-def test_4d_transpose_a():
-    input_x = Tensor(np.arange(2 * 4 * 3 * 1).reshape(2, 4, 3, 1), mstype.float32)
-    input_y = Tensor(np.arange(2 * 4 * 3 * 4).reshape(2, 4, 3, 4), mstype.float32)
+# @pytest.mark.level0
+# @pytest.mark.platform_x86_cpu
+# @pytest.mark.env_onecard
+# def test_4d_transpose_a():
+#     input_x = Tensor(np.arange(2 * 4 * 3 * 1).reshape(2, 4, 3, 1), mstype.float32)
+#     input_y = Tensor(np.arange(2 * 4 * 3 * 4).reshape(2, 4, 3, 4), mstype.float32)
 
-    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
-    net = MatMulNet(transpose_a=True)
-    output = net(input_x, input_y)
-    expect = [[[[20, 23, 26, 29]],
-               [[200, 212, 224, 236]],
-               [[596, 617, 638, 659]],
-               [[1208, 1238, 1268, 1298]]],
+#     context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+#     net = MatMulNet(transpose_a=True)
+#     output = net(input_x, input_y)
+#     expect = [[[[20, 23, 26, 29]],
+#                [[200, 212, 224, 236]],
+#                [[596, 617, 638, 659]],
+#                [[1208, 1238, 1268, 1298]]],
 
-              [[[2036, 2075, 2114, 2153]],
-               [[3080, 3128, 3176, 3224]],
-               [[4340, 4397, 4454, 4511]],
-               [[5816, 5882, 5948, 6014]]]]
-    assert (output.asnumpy() == expect).all()
+#               [[[2036, 2075, 2114, 2153]],
+#                [[3080, 3128, 3176, 3224]],
+#                [[4340, 4397, 4454, 4511]],
+#                [[5816, 5882, 5948, 6014]]]]
+#     assert (output.asnumpy() == expect).all()
 
 
 @pytest.mark.level0
