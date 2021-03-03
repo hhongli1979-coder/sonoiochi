@@ -2712,6 +2712,9 @@ class Sinh(PrimitiveWithInfer):
     Outputs:
         Tensor, has the same shape as `input_x`.
 
+    Raises:
+        TypeError: if `input_x` is not a Tensor.
+
     Supported Platforms:
         ``Ascend`` ``CPU``
 
