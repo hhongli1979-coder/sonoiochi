@@ -1,13 +1,13 @@
 # AdvancedEAST
 
-## introduction 
+## introduction
 
-AdvancedEAST is inspired by EAST [EAST:An Efficient and Accurate Scene Text Detector](https://arxiv.org/abs/1704.03155v2).  
+AdvancedEAST is inspired by EAST [EAST:An Efficient and Accurate Scene Text Detector](https://arxiv.org/abs/1704.03155v2).
 The architecture of AdvancedEAST is showed below![AdvancedEast network arch](AdvancedEast.network.png).  
 This project is inherited by [huoyijie/AdvancedEAST](https://github.com/huoyijie/AdvancedEAST)(preprocess, network architecture, predict) and [BaoWentz/AdvancedEAST-PyTorch](https://github.com/BaoWentz/AdvancedEAST-PyTorch)(performance).
 This model contains features extractor, features merging branch, and output layers. The features extractor is VGG16, which is a sequence of convolution layers and pooling layers.  Features merging branch composes nearest upsampling.
 
-## Environment 
+## Environment
 
 * Ubuntu 18.04 Server
 * python 3.7.5
@@ -74,8 +74,11 @@ Some parameters in config.py：
 ## Quick Start
 
 After installing MindSpore via the official website and modify configuration of the project, you can start training and evaluation as follows:
-- Running on GPU
+
+Running on GPU
+
 ```
+
 # run training example
 python train.py --device_target="GPU" --device_id=[DEVICE_ID]  > output.train.log 2>&1 &
 
@@ -85,6 +88,7 @@ sh run_distribute_train_gpu.sh
 # run evaluation example
 python eval.py --device_target="GPU" --device_id=[DEVICE_ID] --ckpt ckpt_filename
                --method  DATASET_TYPE --path img_filename > output.eval.log 2>&1 & 2>&1 &
+
 ```
 
 ## Run the project
@@ -97,7 +101,8 @@ Resize all the images to fixed size, and convert the label information(the verte
 
 #### Training on GPU(s)
 
-- single GPU（1p）
+single GPU（1p）
+
 ```
 usage: train.py [--device_target TARGET][--is_distributed VALUE]
                 [--device_id DEVICE_ID][--pre_trained PRE_TRAINED]
@@ -111,7 +116,9 @@ parameters/options:
   --ckpt_path           the path to save output logging.
   --ckpt_interval       the epoch interval for saving checkpoint.
 ```
+
 - multi GPUs
+
 ```bash
 # running on distributed environment（8p）
 bash scripts/run_distribute_train_gpu.sh
