@@ -16,7 +16,6 @@
 
 #include <utility>
 #include "utils/ms_utils.h"
-#include "dnnl_threadpool.hpp"
 #include "runtime/device/cpu/cpu_device_address.h"
 #include "backend/kernel_compiler/cpu/mkldnn/mkl_kernel_engine.h"
 #include "backend/kernel_compiler/cpu/mkldnn/mkl_thread_pool.h"
