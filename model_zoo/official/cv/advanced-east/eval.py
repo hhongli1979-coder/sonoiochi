@@ -78,10 +78,10 @@ def parse_args(cloud_args=None):
 
     return args_opt
 
-def eval_loss(args):
+def eval_loss(eval_args):
     # get network and init
     loss_net, train_net = get_AdvancedEast_net()
-    load_param_into_net(train_net, load_checkpoint(os.path.join(args.saved_model_file_path, args.ckpt)))
+    load_param_into_net(train_net, load_checkpoint(os.path.join(eval_args.saved_model_file_path, eval_args.ckpt)))
     loss = 0
     idx = 0
     for item in dataset.create_tuple_iterator():
@@ -89,47 +89,46 @@ def eval_loss(args):
         idx += 1
     print(loss / idx)
 
-def eval_score(args):
-
+def eval_score(eval_args):
     net = AdvancedEast()
-    load_param_into_net(net, load_checkpoint(os.path.join(args.saved_model_file_path, args.ckpt)))
+    load_param_into_net(net, load_checkpoint(os.path.join(eval_args.saved_model_file_path, args.ckpt)))
     obj = eval_pre_rec_f1()
 
-    with open(os.path.join(args.data_dir, args.val_fname), 'r') as f_val:
+    with open(os.path.join(eval_args.data_dir, eval_args.val_fname), 'r') as f_val:
         f_list = f_val.readlines()
 
-    img_h, img_w = args.max_predict_img_size, args.max_predict_img_size
-    x = np.zeros((args.batch_size, 3, img_h, img_w), dtype=np.float32)
-    batch_list = np.arange(0, len(f_list), args.batch_size)
+    img_h, img_w = eval_args.max_predict_img_size, eval_args.max_predict_img_size
+    x = np.zeros((eval_args.batch_size, 3, img_h, img_w), dtype=np.float32)
+    batch_list = np.arange(0, len(f_list), eval_args.batch_size)
     for idx in batch_list:
         gt_list = []
-        for i in range(idx, min(idx + args.batch_size, len(f_list))):
+        for i in range(idx, min(idx + eval_args.batch_size, len(f_list))):
             item = f_list[i]
             img_filename = str(item).strip().split(',')[0][:-4]
-            img_path = os.path.join(args.train_image_dir_name, img_filename) + '.jpg'
+            img_path = os.path.join(eval_args.train_image_dir_name, img_filename) + '.jpg'
 
             img = Image.open(img_path)
-            d_wight, d_height = resize_image(img, args.max_predict_img_size)
+            d_wight, d_height = resize_image(img, eval_args.max_predict_img_size)
             img = img.resize((d_wight, d_height), Image.NEAREST).convert('RGB')
             img = np.asarray(img)
             img = img / 127.5 - 1
             img = img.transpose((2, 0, 1))
             x[i - idx] = img
             # predict(east, img_path, threshold, cfg.pixel_threshold)
-            gt_list.append(np.load(os.path.join(args.train_label_dir_name, img_filename) + '.npy'))
+            gt_list.append(np.load(os.path.join(eval_args.train_label_dir_name, img_filename) + '.npy'))
 
-        if idx + args.batch_size >= len(f_list):
+        if idx + eval_args.batch_size >= len(f_list):
             x = x[:len(f_list) - idx]
         y = net(Tensor(x, mindspore.float32))
         obj.add(y, gt_list)
 
     print(obj.val())
 
-def pred(args):
-    img_path = args.path
+def pred(eval_args):
+    img_path = eval_args.path
     net = AdvancedEast()
-    load_param_into_net(net, load_checkpoint(os.path.join(args.saved_model_file_path, args.ckpt)))
-    predict(net, img_path, args.pixel_threshold)
+    load_param_into_net(net, load_checkpoint(os.path.join(eval_args.saved_model_file_path, eval_args.ckpt)))
+    predict(net, img_path, eval_args.pixel_threshold)
 
 
 if __name__ == '__main__':
@@ -158,8 +157,9 @@ if __name__ == '__main__':
                                     datetime.datetime.now().strftime('%Y-%m-%d_time_%H_%M_%S'))
     args.logger = get_logger(args.outputs_dir, args.rank)
 
-    dataset, batch_num = load_adEAST_dataset(os.path.join(args.data_dir, args.mindsrecord_test_file), batch_size=args.batch_size,
-                                    device_num=device_num, rank_id=args.rank, is_training=False, num_parallel_workers=device_num)
+    dataset, batch_num = load_adEAST_dataset(os.path.join(args.data_dir, args.mindsrecord_test_file), \
+                                    batch_size=args.batch_size, device_num=device_num, rank_id=args.rank, \
+                                    is_training=False, num_parallel_workers=device_num)
 
     args.logger.save_args(args)
 
@@ -169,4 +169,3 @@ if __name__ == '__main__':
     method_dict = {'loss': eval_loss, 'score': eval_score, 'pred': pred}
 
     method_dict[args.method](args)
-

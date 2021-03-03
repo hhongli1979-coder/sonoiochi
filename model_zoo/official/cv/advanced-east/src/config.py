@@ -1,4 +1,3 @@
-import os
 from easydict import EasyDict
 
 config = EasyDict({

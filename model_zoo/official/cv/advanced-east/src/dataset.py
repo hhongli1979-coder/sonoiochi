@@ -69,13 +69,14 @@ def gen(batch_size=cfg.batch_size, is_val=False):
                 y[i-idx] = np.load(gt_file).transpose((2, 0, 1))
             yield x, y
 
-def transImage2Mind(mindrecord_filename, is_val=False):
-    if os.path.exists(mindrecord_filename):
-        os.remove(mindrecord_filename)
-        os.remove(mindrecord_filename + ".db")
+def transImage2Mind(mr_filename, is_val=False):
+    if os.path.exists(mr_filename):
+        os.remove(mr_filename)
+        os.remove(mr_filename + ".db")
 
-    writer = FileWriter(file_name=mindrecord_filename, shard_num=1)
-    cv_schema = {"image": {"type": "float64",  "shape": [256, 256, -1]}, "label": {"type": "float64", "shape": [7, 64, 64]}}
+    writer = FileWriter(file_name=mr_filename, shard_num=1)
+    cv_schema = {"image": {"type": "float64", "shape": [256, 256, -1]}, \
+        "label": {"type": "float64", "shape": [7, 64, 64]}}
     writer.add_schema(cv_schema, "advancedEast dataset")
 
     if is_val:
@@ -114,12 +115,14 @@ def transImage2Mind(mindrecord_filename, is_val=False):
     writer.commit()
 
 
-def load_adEAST_dataset(mindrecord_file, batch_size=64, device_num=8, rank_id=0,
-                              is_training=True, num_parallel_workers=8):
-    ds = de.MindDataset(mindrecord_file, columns_list=["image", "label"], num_shards=device_num, shard_id=rank_id, num_parallel_workers=8, shuffle=is_training)
+def load_adEAST_dataset(mindrecord_file, batch_size=64, device_num=8, rank_id=0, \
+        is_training=True, num_parallel_workers=8):
+    ds = de.MindDataset(mindrecord_file, columns_list=["image", "label"], \
+        num_shards=device_num, shard_id=rank_id, num_parallel_workers=8, shuffle=is_training)
     hwc_to_chw = vision.HWC2CHW()
 
-    ds = ds.map(operations=[hwc_to_chw], input_columns=["image"], num_parallel_workers=num_parallel_workers)
+    ds = ds.map(operations=[hwc_to_chw], input_columns=["image"], \
+        num_parallel_workers=num_parallel_workers)
 
     ds = ds.batch(batch_size, drop_remainder=True)
     batch_num = ds.get_dataset_size()

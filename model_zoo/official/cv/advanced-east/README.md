@@ -120,7 +120,7 @@ parameters/options:
   --ckpt_interval       the epoch interval for saving checkpoint.
 ```
 
-- multi GPUs
+multi GPUs
 
 ```bash
 # running on distributed environment（8p）
@@ -163,7 +163,7 @@ options：
   --path                if method is 'pred', this parameter is the path of image, which is required to feed in model to get verteices of image.
 ```
 
-- The above python command will run in the background, you can view the results through the file output.eval.log.
+The above python command will run in the background, you can view the results through the file output.eval.log.
 
 ## performance
 

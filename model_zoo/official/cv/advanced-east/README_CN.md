@@ -3,7 +3,7 @@
 ## 介绍
 
 AdvancedEAST 由EAST [EAST:An Efficient and Accurate Scene Text Detector](https://arxiv.org/abs/1704.03155v2) 改进得到.
-网络结构如下图所示![AdvancedEast network arch](AdvancedEast.network.png).   
+网络结构如下图所示![AdvancedEast network arch](AdvancedEast.network.png).
 本项目由 [huoyijie/AdvancedEAST](https://github.com/huoyijie/AdvancedEAST)(数据处理, 网络结构, 预测) 和 [BaoWentz/AdvancedEAST-PyTorch](https://github.com/BaoWentz/AdvancedEAST-PyTorch)(计算准确率、召回率、Fscore)继承而来.
 模型主要分为特征提取部分、特征合成部分以及最后的输出部分。特征提取使用的是VGG16网络骨干部分，主要为卷积层；特征合成部分主要使用了上采样层，上采样方法为最近邻采样。本网络没有未开发算子。
 
@@ -48,7 +48,7 @@ AdvancedEAST 由EAST [EAST:An Efficient and Accurate Scene Text Detector](https:
 
 ICPR MTWI 2018 挑战赛二：网络图像的文本检测，[链接](https://tianchi.aliyun.com/competition/entrance/231651/introduction)。原链接已经无法下载数据集，数据集由原项目作者提供，[百度云链接](https://pan.baidu.com/s/1NSyc-cHKV3IwDo6qojIrKA)，  密码: ye9y。共10000张图片和对应的label信息
 ，分成9000张和1000张两个文件夹。训练集和验证集由9000张图片部分以9比1的比例随机划分生成。如果是自己的数据集，更改config.py中数据集相关参数即可，数据集文件组织方式如下：
-  
+
   > ```bash
   > .
   > └─data_dir
@@ -88,6 +88,7 @@ sh run_distribute_train_gpu.sh
 python eval.py --device_target="GPU" --device_id=[DEVICE_ID] --ckpt ckpt_filename
                --method  DATASET_TYPE --path img_filename > output.eval.log 2>&1 &
 ```
+
 ## 运行项目.
 
 ### 数据预处理
@@ -98,7 +99,7 @@ python eval.py --device_target="GPU" --device_id=[DEVICE_ID] --ckpt ckpt_filenam
 
 #### GPU处理器环境运行
 
-- 单设备训练（1p）
+单设备训练（1p）
 
 ```bash
 用法：train.py [--device_target TARGET][--is_distributed VALUE]
@@ -161,7 +162,7 @@ config.py中训练相关参数如下：
   --path                如果评估方式为pred，需要放入待预测的图片路径
 ```
 
-- 上述python命令在后台运行，可通过`output.eval.log`文件查看结果。
+上述python命令在后台运行，可通过`output.eval.log`文件查看结果。
 
 ## 性能
 
@@ -185,7 +186,7 @@ config.py中训练相关参数如下：
 
 ### 评估性能
 
-按照config.py 中的默认参数进行评估 
+按照config.py 中的默认参数进行评估
 | 参数  | single GPU               | 8 GPUs|
 | ------------------- | --------------------------- |---------------------|
 | 模型版本      | AdvancedEAST                        |    AdvancedEAST                        |

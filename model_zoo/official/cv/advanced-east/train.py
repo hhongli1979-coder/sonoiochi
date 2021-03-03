@@ -126,14 +126,7 @@ if __name__ == '__main__':
                                                    device_num=device_num, rank_id=args.rank, is_training=True, num_parallel_workers=device_num)
     valid_dataset, valid_batch_num = load_adEAST_dataset(os.path.join(args.data_dir, args.mindsrecord_test_file), batch_size=args.batch_size,
                                                    device_num=device_num, rank_id=args.rank, is_training=False, num_parallel_workers=device_num)
-    '''
-    train_dataset = ds.GeneratorDataset(gen(batch_size=args.batch_size, is_val=False), column_names=['images', 'labels'], num_parallel_workers=device_num,
-                                        python_multiprocessing=True)
-    batch_num = args.total_train_img // args.batch_size
-    valid_dataset = ds.GeneratorDataset(gen(batch_size=args.batch_size, is_val=True), column_names=['images', 'labels'], num_parallel_workers=device_num,
-                                        python_multiprocessing=True)
-    valid_batch_num = args.total_valid_img // args.batch_size
-    '''
+
     args.logger.save_args(args)
 
     # network
