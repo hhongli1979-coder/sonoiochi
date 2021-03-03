@@ -293,10 +293,35 @@ def test_save_checkpoint_for_network():
     load_checkpoint("new_ckpt.ckpt")
 
 
+def test_save_checkpoint_for_network_with_encryption():
+    """test save_checkpoint for network with encryption"""
+    mode = 'AES-GCM'
+    key = b'0123456789ABCDEF'
+    net = Net()
+    loss = SoftmaxCrossEntropyWithLogits(sparse=True)
+    opt = Momentum(net.trainable_params(), 0.0, 0.9, 0.0001, 1024)
+
+    loss_net = WithLossCell(net, loss)
+    train_network = TrainOneStepCell(loss_net, opt)
+    save_checkpoint(train_network, ckpt_file_name="./encrypt_ckpt.ckpt", enc_key=key, enc_mode=mode)
+
+    load_checkpoint("encrypt_ckpt.ckpt", dec_key=key, dec_mode=mode)
+    if os.path.exists("./encrypt_ckpt.ckpt"):
+        os.remove("./encrypt_ckpt.ckpt")
+
+
 def test_load_checkpoint_empty_file():
     os.mknod("empty.ckpt")
     with pytest.raises(ValueError):
         load_checkpoint("empty.ckpt")
+
+
+def test_load_checkpoint_decrypt_plain_file():
+    if os.path.exists("new_ckpt.ckpt"):
+        mode = 'AES-GCM'
+        key = b'0123456789ABCDEF'
+        with pytest.raises(ValueError):
+            load_checkpoint("new_ckpt.ckpt", dec_key=key, dec_mode=mode)
 
 
 class MYNET(nn.Cell):
