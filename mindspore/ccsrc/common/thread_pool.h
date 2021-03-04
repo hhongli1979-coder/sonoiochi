@@ -52,6 +52,13 @@ class Queue {
 };
 
 class ThreadPool {
+  struct PerThread {
+    constexpr PerThread() : pool(NULL), rand(0), thread_id(-1) {}
+    ThreadPool* pool;  // Parent pool, or null for normal threads.
+    uint64_t rand;          // Random generator state.
+    int thread_id;          // Worker thread index in pool.
+  };
+
  public:
   ~ThreadPool();
   ThreadPool(const ThreadPool &) = delete;
@@ -60,6 +67,15 @@ class ThreadPool {
   bool SyncRun(const std::vector<Task> &tasks);
   size_t GetSyncRunThreadNum() { return max_thread_num_; }
   void ClearThreadPool();
+
+  int CurrentThreadId() {
+    const PerThread* pt = const_cast<ThreadPool*>(this)->GetPerThread();
+    if (pt->pool == this) {
+      return pt->thread_id;
+    } else {
+      return -1;
+    }
+  }
 
  private:
   ThreadPool();
@@ -70,6 +86,12 @@ class ThreadPool {
   bool CheckResult();
   bool InnerSyncRun(const std::vector<Task> &tasks);
   void SyncRunLoop();
+
+  PerThread* GetPerThread() {
+    static thread_local PerThread per_thread_;
+    PerThread* pt = &per_thread_;
+    return pt;
+  }
 
   int cur_thread_nums_{0};
   int cur_thread_run_nums_{0};
