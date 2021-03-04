@@ -344,13 +344,6 @@ int NetTrain::RunExportedNet() {
     return status;
   }
 
-  status = session_->RunGraph();
-  if (status != RET_OK) {
-    MS_LOG(ERROR) << "Inference error " << status;
-    std::cerr << "Inference error " << status << std::endl;
-    return status;
-  }
-
   if (!flags_->data_file_.empty()) {
     MS_LOG(INFO) << "Check accuracy for exported model";
     std::cout << "Check accuracy for exported model " << std::endl;
