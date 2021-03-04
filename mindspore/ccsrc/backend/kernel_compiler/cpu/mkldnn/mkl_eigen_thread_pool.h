@@ -56,7 +56,7 @@ inline void balance211(T n, U team, U tid, T* n_start, T* n_end) {
 
 struct MklDnnThreadPool : public dnnl::threadpool_iface {
   MklDnnThreadPool(){
-    int process_core_num = 10;
+    int process_core_num = std::thread::hardware_concurrency();
     eigen_interface_ = new Eigen::NonBlockingThreadPool(process_core_num);
     threadpool_device_.reset(new Eigen::ThreadPoolDevice(
       eigen_interface_, eigen_interface_->NumThreads()
