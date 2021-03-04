@@ -318,12 +318,28 @@ bool MatMulCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
   // std::cout<< "*************************************************"<<std::flush<<std::endl;
   // std::cout<< "thread nums:" << tp->get_num_threads()<<std::flush<<std::endl;
   // std::cout<< "*************************************************"<<std::flush<<std::endl;
-  // auto t1=std::chrono::steady_clock::now();
+  auto t1=std::chrono::steady_clock::now();
   (void)dnnl_sgemm_tp(trans_a_, trans_b_, dim_m_, dim_n_, dim_k_, 1.f, input_a, lda, input_b, ldb, 0.f, output, dim_n_, tp);
-  // dnnl_sgemm(trans_a_, trans_b_, dim_m_, dim_n_, dim_k_, 1.f, input_a, lda, input_b, ldb, 0.f, output, dim_n_);
-  // auto t2=std::chrono::steady_clock::now();
-  // double dr_us=std::chrono::duration<double,std::micro>(t2-t1).count();
-  // std::cout<< "MatMulCPUKernel cost time:"<<dr_us<<std::flush<<std::endl;
+  auto t2=std::chrono::steady_clock::now();
+  std::cout<< "MatMulCPUKernel dnnl_sgemm_tp cost time:"<<std::chrono::duration<double,std::micro>(t2-t1).count()<<std::flush<<std::endl;
+  
+  t1=std::chrono::steady_clock::now();
+  (void)dnnl_sgemm(trans_a_, trans_b_, dim_m_, dim_n_, dim_k_, 1.f, input_a, lda, input_b, ldb, 0.f, output, dim_n_);
+  t2=std::chrono::steady_clock::now();
+  std::cout<< "MatMulCPUKernel dnnl_sgemm cost time:"<<std::chrono::duration<double,std::micro>(t2-t1).count()<<std::flush<<std::endl;
+
+  t1=std::chrono::steady_clock::now();
+  auto dynamic_matmul = dynamic_matmul_create();
+  (void)dynamic_matmul_execute(dynamic_matmul, trans_a_, trans_b_, dim_m_, dim_n_, dim_k_, 1.f, input_a, lda, input_b, ldb, 0.f, output, dim_n_);
+  t2=std::chrono::steady_clock::now();
+  std::cout<< "MatMulCPUKernel dynamic_matmul_execute cost time:"<<std::chrono::duration<double,std::micro>(t2-t1).count()<<std::flush<<std::endl;
+
+  t1=std::chrono::steady_clock::now();
+  (void)static_matmul_create_and_execute(trans_a_, trans_b_, dim_m_, dim_n_, dim_k_, 1.f, input_a, lda, input_b, ldb, 0.f, output, dim_n_);
+  t2=std::chrono::steady_clock::now();
+  std::cout<< "MatMulCPUKernel static_matmul_create_and_execute cost time:"<<std::chrono::duration<double,std::micro>(t2-t1).count()<<std::flush<<std::endl;
+
+
   return true;
 }
 
