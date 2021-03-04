@@ -123,6 +123,9 @@ class SessionBasic : public std::enable_shared_from_this<SessionBasic> {
                           std::vector<std::string> *inputs_name) const;
   void GetModelOutputsInfo(uint32_t graph_id, std::vector<tensor::TensorPtr> *outputs,
                            std::vector<std::string> *outputs_name) const;
+  // Generate graph info for a single op graph
+  static GraphInfo GetSingleOpGraphInfo(const PrimitivePtr &prim, const std::vector<tensor::TensorPtr> &input_tensors,
+                                        const AbstractBasePtr &output_abstract);
   std::vector<tensor::TensorPtr> GetInputNeedLockTensors(const GraphId &graph_id,
                                                          const std::vector<tensor::TensorPtr> &inputs);
   // Get graph by graph id, if not exist return null ptr
@@ -207,8 +210,6 @@ class SessionBasic : public std::enable_shared_from_this<SessionBasic> {
   // create graph output for RunOp
   void CreateOutputNode(const CNodePtr &cnode, const std::shared_ptr<KernelGraph> &graph);
   CNodePtr ConstructOutput(const AnfNodePtrList &outputs, const std::shared_ptr<KernelGraph> &graph);
-  // Generate graph info for a single op graph
-  GraphInfo GetSingleOpGraphInfo(const CNodePtr &kernel, const std::vector<tensor::TensorPtr> &input_tensors);
   void GetSingleOpRunInfo(const CNodePtr cnode, OpRunInfo *run_info);
   tensor::TensorPtr GetValueNodeOutputTensor(const AnfNodePtr &node, size_t output_index);
   tensor::TensorPtr GetParameterOutputTensor(const AnfNodePtr &node,

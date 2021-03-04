@@ -1498,7 +1498,8 @@ py::object ForwardExecutor::RunOpInMs(const OpExecInfoPtr &op_exec_info, Pynativ
   ConstructInputTensor(op_exec_info, &tensors_mask, &input_tensors);
   ConvertAttrToUnifyMindIR(op_exec_info);
   // get graph info for checking it whether existing in the cache
-  std::string graph_info = GetSingleOpGraphInfo(op_exec_info, input_tensors);
+  const std::string &graph_info =
+    session::SessionBasic::GetSingleOpGraphInfo(op_exec_info->py_primitive, input_tensors, op_exec_info->abstract);
 #if defined(__APPLE__)
   session::OpRunInfo op_run_info = {op_exec_info->op_name,
                                     op_exec_info->py_primitive,

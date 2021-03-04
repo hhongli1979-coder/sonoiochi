@@ -852,7 +852,8 @@ void AscendSession::BuildOpsInGraph(const GraphId &graph_id, const std::map<AnfN
       MS_LOG(INFO) << "BuildOpsInGraph stop, op " << op_run_info.op_name << " is dynamic shape.";
       break;
     }
-    const GraphInfo &graph_info = GetSingleOpGraphInfo(kernel, input_tensor_info.input_tensors);
+    const GraphInfo &graph_info =
+      GetSingleOpGraphInfo(AnfAlgo::GetCNodePrimitive(kernel), input_tensor_info.input_tensors, kernel->abstract());
     const auto &single_op_graph_iter = run_op_graphs_.find(graph_info);
     if (single_op_graph_iter != run_op_graphs_.end()) {
       // if graph of same single op exists, the output tensor of current op should be generated
@@ -866,7 +867,8 @@ void AscendSession::BuildOpsInGraph(const GraphId &graph_id, const std::map<AnfN
     GenOpOutputStubTensor(single_op_graph, kernel, cnode_refcount, &op_output_info);
     opt::HideNopNode(single_op_graph.get());
     // The graph info could have been changed in PreBuildOp
-    const GraphInfo &new_graph_info = GetSingleOpGraphInfo(kernel, input_tensor_info.input_tensors);
+    const GraphInfo &new_graph_info =
+      GetSingleOpGraphInfo(AnfAlgo::GetCNodePrimitive(kernel), input_tensor_info.input_tensors, kernel->abstract());
     single_op_graphs.insert({single_op_graph, {graph_info, new_graph_info}});
     const auto &execution_order = single_op_graph->execution_order();
     std::copy(execution_order.begin(), execution_order.end(), std::back_inserter(kernels));

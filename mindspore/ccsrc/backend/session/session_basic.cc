@@ -534,6 +534,18 @@ void HandleOpOutputs(const AnfNodePtr &kernel, const VectorRef &op_outputs,
     }
   }
 }
+
+std::string GetAbstractInfo(const AbstractBasePtr abstract) {
+  string abstract_info;
+  abstract_info.append(abstract->BuildShape()->ToString() + "_");
+  const auto &abstract_tensor = abstract->cast<abstract::AbstractTensorPtr>();
+  if (abstract_tensor != nullptr) {
+    abstract_info.append(abstract_tensor->element()->BuildType()->ToString());
+  } else {
+    abstract_info.append(abstract->BuildType()->ToString() + "_");
+  }
+  return abstract_info;
+}
 }  // namespace
 
 GraphId SessionBasic::graph_sum_ = 0;
@@ -1222,33 +1234,34 @@ KernelGraphPtr SessionBasic::ConstructKernelGraph(const AnfNodePtrList &lst, con
   return graph;
 }
 
-GraphInfo SessionBasic::GetSingleOpGraphInfo(const CNodePtr &kernel,
-                                             const std::vector<tensor::TensorPtr> &input_tensors) {
-  MS_EXCEPTION_IF_NULL(kernel);
-  auto prim = AnfAlgo::GetCNodePrimitive(kernel);
+GraphInfo SessionBasic::GetSingleOpGraphInfo(const PrimitivePtr &prim,
+                                             const std::vector<tensor::TensorPtr> &input_tensors,
+                                             const AbstractBasePtr &output_abstract) {
   MS_EXCEPTION_IF_NULL(prim);
-  const AbstractBasePtr &abstract = kernel->abstract();
-  MS_EXCEPTION_IF_NULL(abstract);
-  size_t output_num = AnfAlgo::GetOutputTensorNum(kernel);
+  MS_EXCEPTION_IF_NULL(output_abstract);
   GraphInfo graph_info;
-  // get input tensor info
+  // Add op name to graph info
+  (void)graph_info.append(prim->name() + "_");
+  // Add input tensor info to graph info
   for (const auto &tensor : input_tensors) {
     MS_EXCEPTION_IF_NULL(tensor);
-    auto tensor_shape = tensor->shape();
-    (void)std::for_each(tensor_shape.begin(), tensor_shape.end(),
-                        [&](const auto &dim) { (void)graph_info.append(std::to_string(dim) + "_"); });
-    (void)graph_info.append(std::to_string(tensor->data_type()) + "_");
+    const auto &input_abstract = tensor->ToAbstract();
+    graph_info.append(GetAbstractInfo(input_abstract) + "_");
     if (tensor->device_address() != nullptr) {
-      const auto type_id = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address())->type_id();
+      const auto &device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
+      MS_EXCEPTION_IF_NULL(device_address);
+      const auto type_id = device_address->type_id();
       (void)graph_info.append(std::to_string(type_id) + "_");
-      const auto format = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address())->format();
+      const auto format = device_address->format();
       (void)graph_info.append(format + "_");
     }
     for (const auto &padding_type : tensor->padding_type()) {
       (void)graph_info.append(std::to_string(padding_type) + "_");
     }
   }
-  // get attr info
+  // Add output info to graph info
+  graph_info.append(GetAbstractInfo(output_abstract) + "_");
+  // Add attr info to graph info
   const auto &attr_map = prim->attrs();
   (void)std::for_each(attr_map.begin(), attr_map.end(), [&](const auto &element) {
     if (element.second->ToString().empty()) {
@@ -1256,14 +1269,6 @@ GraphInfo SessionBasic::GetSingleOpGraphInfo(const CNodePtr &kernel,
     }
     (void)graph_info.append(element.second->ToString() + "_");
   });
-  auto build_shape = abstract->BuildShape();
-  MS_EXCEPTION_IF_NULL(build_shape);
-  (void)graph_info.append(build_shape->ToString() + "_");
-  for (size_t output_index = 0; output_index < output_num; output_index += 1) {
-    const auto output_type = AnfAlgo::GetOutputInferDataType(kernel, output_index);
-    (void)graph_info.append(std::to_string(output_type) + "_");
-  }
-  graph_info.append(prim->id());
   return graph_info;
 }
 
@@ -2053,7 +2058,8 @@ void SessionBasic::RunOpsInGraphImpl(const GraphId &graph_id, const std::vector<
     // Get OpRunInfo and GraphInfo
     OpRunInfo run_info;
     GetSingleOpRunInfo(kernel, &run_info);
-    GraphInfo graph_info = GetSingleOpGraphInfo(kernel, input_tensor_info.input_tensors);
+    const GraphInfo &graph_info =
+      GetSingleOpGraphInfo(AnfAlgo::GetCNodePrimitive(kernel), input_tensor_info.input_tensors, kernel->abstract());
 
     // Build and run current single op
     VectorRef op_outputs;
