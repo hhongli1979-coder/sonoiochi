@@ -68,6 +68,10 @@ int PoolingGradCPUKernel::Execute(int task_id) {
 
   int stride = UP_DIV(pool_param->output_batch_, thread_num_);
   int count = MSMIN(stride, pool_param->output_batch_ - stride * task_id);
+
+  if (count <= 0) {
+    return RET_OK;
+  }
   int in_batch_size = pool_param->input_h_ * pool_param->input_w_ * pool_param->input_channel_;
   int out_batch_size = pool_param->output_h_ * pool_param->output_w_ * pool_param->input_channel_;
   std::fill(output_ptr + task_id * stride * in_batch_size, output_ptr + ((task_id * stride) + count) * in_batch_size,
