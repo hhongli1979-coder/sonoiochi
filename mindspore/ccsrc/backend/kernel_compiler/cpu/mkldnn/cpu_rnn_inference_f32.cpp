@@ -1,57 +1,3 @@
-/*******************************************************************************
-* Copyright 2019-2020 Intel Corporation
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*     http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*******************************************************************************/
-
-/// @example cpu_sgemm_and_matmul.cpp
-/// > Annotated version: @ref cpu_sgemm_and_matmul_cpp
-///
-/// @page cpu_sgemm_and_matmul_cpp_short
-/// C++ API example demonstrating [MatMul](@ref dev_guide_matmul)
-/// as a replacement for SGEMM functions.
-///
-/// Concepts:
-/// - Create primitive once, use multiple times
-///   - Run-time tensor shapes: #DNNL_RUNTIME_DIM_VAL
-///   - Run-time output scales: dnnl::primitive_attr::set_output_scales() and
-///     #DNNL_RUNTIME_F32_VAL
-///
-/// @page cpu_sgemm_and_matmul_cpp MatMul Tutorial: Comparison with SGEMM
-/// @copydetails cpu_sgemm_and_matmul_cpp_short
-///
-/// We will show two modes for the MatMul primitive:
-/// 1. The shapes of the input and output matrices are passed at execution time.
-///    This enables you to create a primitive only once and use it for different
-///    matrices, just like normal SGEMM (though with a handle -- oneDNN
-///    primitive).
-///    To indicate the unknown dimensions and floating point values, you should
-///    use #DNNL_RUNTIME_DIM_VAL and #DNNL_RUNTIME_F32_VAL respectively.
-/// 2. The shapes of the input and output matrices are passed at creation time,
-///    as in oneDNN programming model.
-///    This enables creating a highly specialized kernel for the given problem
-///    sizes with the loss of generality.
-///
-/// Users are free to choose between these two options, as well as any
-/// intermediate ones (e.g., specifying some of the parameters at creation time
-/// while leaving the others until execution time). This enables balancing
-/// between flexibility and performance.
-///
-/// @note
-/// The more you specify at creation time, the better performance is.
-///
-/// @include cpu_sgemm_and_matmul.cpp
-
 #include <cassert>
 #include <cctype>
 #include <cmath>
@@ -61,11 +7,11 @@
 #include <stdexcept>
 #include <vector>
 #include <chrono>
-#include "dnnl.hpp"
+#include "oneapi/dnnl/dnnl.hpp"
 
 #include "example_utils.hpp"
 
-using namespace dnnl;
+//using namespace dnnl;
 
 namespace {
 
@@ -112,51 +58,51 @@ int compare_vectors(const std::vector<float> &v1, const std::vector<float> &v2,
 int number_of_runs = 1;
 float fixed_beta = 0.f;
 
-engine eng(engine::kind::cpu, 0); // We create a global engine for simplicity
+dnnl::engine eng(dnnl::engine::kind::cpu, 0); // We create a global engine for simplicity
 
 // Create a _dynamic_ MatMul primitive that can work with arbitrary shapes
 // and alpha parameters.
 // Warning: current limitation is that beta parameter should be known in
 // advance (use fixed_beta).
-matmul dynamic_matmul_create() {
+dnnl::matmul dynamic_matmul_create() {
     // We assume that beta is known at the primitive creation time
     float beta = fixed_beta;
 
-    memory::dims a_shape = {DNNL_RUNTIME_DIM_VAL, DNNL_RUNTIME_DIM_VAL};
-    memory::dims b_shape = {DNNL_RUNTIME_DIM_VAL, DNNL_RUNTIME_DIM_VAL};
-    memory::dims c_shape = {DNNL_RUNTIME_DIM_VAL, DNNL_RUNTIME_DIM_VAL};
+    dnnl::memory::dims a_shape = {DNNL_RUNTIME_DIM_VAL, DNNL_RUNTIME_DIM_VAL};
+    dnnl::memory::dims b_shape = {DNNL_RUNTIME_DIM_VAL, DNNL_RUNTIME_DIM_VAL};
+    dnnl::memory::dims c_shape = {DNNL_RUNTIME_DIM_VAL, DNNL_RUNTIME_DIM_VAL};
 
-    memory::dims a_strides = {DNNL_RUNTIME_DIM_VAL, DNNL_RUNTIME_DIM_VAL};
-    memory::dims b_strides = {DNNL_RUNTIME_DIM_VAL, DNNL_RUNTIME_DIM_VAL};
-    memory::dims c_strides = {DNNL_RUNTIME_DIM_VAL, 1};
+    dnnl::memory::dims a_strides = {DNNL_RUNTIME_DIM_VAL, DNNL_RUNTIME_DIM_VAL};
+    dnnl::memory::dims b_strides = {DNNL_RUNTIME_DIM_VAL, DNNL_RUNTIME_DIM_VAL};
+    dnnl::memory::dims c_strides = {DNNL_RUNTIME_DIM_VAL, 1};
 
-    memory::desc a_md(a_shape, memory::data_type::f32, a_strides);
-    memory::desc b_md(b_shape, memory::data_type::f32, b_strides);
-    memory::desc c_md(c_shape, memory::data_type::f32, c_strides);
+    dnnl::memory::desc a_md(a_shape, dnnl::memory::data_type::f32, a_strides);
+    dnnl::memory::desc b_md(b_shape, dnnl::memory::data_type::f32, b_strides);
+    dnnl::memory::desc c_md(c_shape, dnnl::memory::data_type::f32, c_strides);
 
     // Create attributes (to handle alpha dynamically and beta if necessary)
-    primitive_attr attr;
+    dnnl::primitive_attr attr;
     attr.set_output_scales(/* mask */ 0, {DNNL_RUNTIME_F32_VAL});
     if (beta != 0.f) {
-        post_ops po;
+        dnnl::post_ops po;
         po.append_sum(beta);
         attr.set_post_ops(po);
     }
 
     // Create a MatMul primitive
-    matmul::desc matmul_d(a_md, b_md, c_md);
-    matmul::primitive_desc matmul_pd(matmul_d, attr, eng);
-    return matmul(matmul_pd);
+    dnnl::matmul::desc matmul_d(a_md, b_md, c_md);
+    dnnl::matmul::primitive_desc matmul_pd(matmul_d, attr, eng);
+    return dnnl::matmul(matmul_pd);
 }
 
 // Execute a _dynamic_ MatMul primitive created earlier. All the parameters are
 // passed at a run-time (except for beta which has to be specified at the
 // primitive creation time due to the current limitation).
-void dynamic_matmul_execute(matmul &matmul_p, char transA, char transB,
+void dynamic_matmul_execute(dnnl::matmul &matmul_p, char transA, char transB,
         int64_t M, int64_t N, int64_t K, float alpha, const float *A,
         int64_t lda, const float *B, int64_t ldb, float beta, float *C,
         int64_t ldc) {
-    using dims = memory::dims;
+    using dims = dnnl::memory::dims;
 
     if (beta != fixed_beta)
         throw std::logic_error("Run-time beta is not yet supported.");
@@ -166,15 +112,15 @@ void dynamic_matmul_execute(matmul &matmul_p, char transA, char transB,
     dims b_strides = tolower(transB) == 'n' ? dims {ldb, 1} : dims {1, ldb};
 
     // Wrap raw pointers into oneDNN memories (with proper shapes)
-    memory A_m({{M, K}, memory::data_type::f32, a_strides}, eng, (void *)A);
-    memory B_m({{K, N}, memory::data_type::f32, b_strides}, eng, (void *)B);
-    memory C_m({{M, N}, memory::data_type::f32, {ldc, 1}}, eng, (void *)C);
+    dnnl::memory A_m({{M, K}, dnnl::memory::data_type::f32, a_strides}, eng, (void *)A);
+    dnnl::memory B_m({{K, N}, dnnl::memory::data_type::f32, b_strides}, eng, (void *)B);
+    dnnl::memory C_m({{M, N}, dnnl::memory::data_type::f32, {ldc, 1}}, eng, (void *)C);
 
     // Prepare oneDNN memory for alpha
-    memory alpha_m({{1}, memory::data_type::f32, {1}}, eng, &alpha);
+    dnnl::memory alpha_m({{1}, dnnl::memory::data_type::f32, {1}}, eng, &alpha);
 
     // Execute the MatMul primitive
-    stream s(eng);
+    dnnl::stream s(eng);
     matmul_p.execute(s,
             {{DNNL_ARG_SRC, A_m}, {DNNL_ARG_WEIGHTS, B_m}, {DNNL_ARG_DST, C_m},
                     {DNNL_ARG_ATTR_OUTPUT_SCALES, alpha_m}});
@@ -186,7 +132,7 @@ void dynamic_matmul_execute(matmul &matmul_p, char transA, char transB,
 void static_matmul_create_and_execute(char transA, char transB, int64_t M,
         int64_t N, int64_t K, float alpha, const float *A, int64_t lda,
         const float *B, int64_t ldb, float beta, float *C, int64_t ldc) {
-    using dims = memory::dims;
+    using dims = dnnl::memory::dims;
 
     // Prepare strides based on the transA and transB flags: transposed
     // matrices have strides swapped
@@ -194,28 +140,28 @@ void static_matmul_create_and_execute(char transA, char transB, int64_t M,
     dims b_strides = tolower(transB) == 'n' ? dims {ldb, 1} : dims {1, ldb};
 
     // Prepare memory descriptors
-    memory::desc a_md({M, K}, memory::data_type::f32, a_strides);
-    memory::desc b_md({K, N}, memory::data_type::f32, b_strides);
-    memory::desc c_md({M, N}, memory::data_type::f32, {ldc, 1});
+    dnnl::memory::desc a_md({M, K}, dnnl::memory::data_type::f32, a_strides);
+    dnnl::memory::desc b_md({K, N}, dnnl::memory::data_type::f32, b_strides);
+    dnnl::memory::desc c_md({M, N}, dnnl::memory::data_type::f32, {ldc, 1});
 
     // Create attributes (to handle alpha and beta if necessary)
-    primitive_attr attr;
+    dnnl::primitive_attr attr;
     if (alpha != 1.f) attr.set_output_scales(/* mask */ 0, {alpha});
     if (beta != 0.f) {
-        post_ops po;
+        dnnl::post_ops po;
         po.append_sum(beta);
         attr.set_post_ops(po);
     }
 
     // Create a MatMul primitive
-    matmul::desc matmul_d(a_md, b_md, c_md);
-    matmul::primitive_desc matmul_pd(matmul_d, attr, eng);
-    matmul matmul_p(matmul_pd);
+    dnnl::matmul::desc matmul_d(a_md, b_md, c_md);
+    dnnl::matmul::primitive_desc matmul_pd(matmul_d, attr, eng);
+    dnnl::matmul matmul_p(matmul_pd);
 
     // Wrap raw pointers into oneDNN memory objects
-    memory A_m(a_md, eng, (void *)A);
-    memory B_m(b_md, eng, (void *)B);
-    memory C_m(c_md, eng, (void *)C);
+    dnnl::memory A_m(a_md, eng, (void *)A);
+    dnnl::memory B_m(b_md, eng, (void *)B);
+    dnnl::memory C_m(c_md, eng, (void *)C);
 
     // Execute the MatMul primitive.
     // Since here all shapes and parameters are static, please note that we
@@ -223,7 +169,7 @@ void static_matmul_create_and_execute(char transA, char transB, int64_t M,
     // in the primitive descriptor. Also, we are not allowed to change the
     // shapes of matrices A, B, and C -- they should exactly match
     // the memory descriptors passed to MatMul operation descriptor.
-    stream s(eng);
+    dnnl::stream s(eng);
     matmul_p.execute(s,
             {{DNNL_ARG_SRC, A_m}, {DNNL_ARG_WEIGHTS, B_m},
                     {DNNL_ARG_DST, C_m}});
@@ -303,11 +249,3 @@ void sgemm_and_matmul_with_params(char transA, char transB, int64_t M,
             C_sgemm, C_static_matmul, K, "Compare SGEMM vs static MatMul");
     if (rc) throw std::logic_error("The resulting matrices diverged too much.");
 }
-
-// void sgemm_and_matmul() {
-//     sgemm_and_matmul_with_params('N', 'T', 128, 24, 68, 1.1f, fixed_beta);
-// }
-
-// int main(int argc, char **argv) {
-//     return handle_example_errors({engine::kind::cpu}, sgemm_and_matmul);
-// }
