@@ -153,6 +153,41 @@ AnfNodePtr EliminateUpdateStateWithDepend(const CNodePtr &update_state, const CN
   return input_monad;
 }
 
+// Eliminate useless make_tuple that all elements are same.
+// Convert:
+//   a = Load(para, u)
+//   t = make_tuple(a, a) # can be eliminated.
+//   u = UpdateState(u, t)
+// To:
+//   a = Load(para, u)
+//   u = UpdateState(u, a)
+AnfNodePtr EliminateMakeTupleWithSameElements(const CNodePtr &update_state, const CNodePtr &make_tuple) {
+  if (!OnlyUpdateStateUse(update_state, make_tuple)) {
+    // UpdateState should be the only user of make_tuple.
+    return nullptr;
+  }
+  const auto &inputs = make_tuple->inputs();
+  if (inputs.size() <= 1) {
+    MS_LOG(WARNING) << "Invalid make_tuple attached to UpdateState: " << make_tuple->DebugString();
+    return nullptr;
+  }
+  const auto &first = inputs.at(1);
+  bool all_same = std::all_of(inputs.begin() + 1, inputs.end(), [&first](const AnfNodePtr &e) { return e == first; });
+  if (!all_same) {
+    // Skip if not all element are same.
+    return nullptr;
+  }
+  auto fg = update_state->func_graph();
+  if (fg == nullptr) {
+    return nullptr;
+  }
+  // Create a new UpdateState to eliminate the make_tuple.
+  auto new_update_state = fg->NewCNode({update_state->input(0), update_state->input(1), first});
+  new_update_state->set_abstract(update_state->abstract());
+  new_update_state->set_scope(update_state->scope());
+  return new_update_state;
+}
+
 // Eliminate useless make_tuple with 'Dead Node'.
 // Convert:
 //   t = make_tuple(input, "Dead Node")
@@ -626,7 +661,11 @@ AnfNodePtr UpdatestateEliminater::operator()(const OptimizerPtr &, const AnfNode
   const bool attach_is_tuple = IsPrimitiveCNode(attach, prim::kPrimMakeTuple);
   if (attach_is_tuple) {
     auto make_tuple = attach->cast<CNodePtr>();
-    auto new_node = EliminateMakeTupleWithDeadNode(update_state_node, make_tuple);
+    auto new_node = EliminateMakeTupleWithSameElements(update_state_node, make_tuple);
+    if (new_node != nullptr) {
+      return new_node;
+    }
+    new_node = EliminateMakeTupleWithDeadNode(update_state_node, make_tuple);
     if (new_node != nullptr) {
       return new_node;
     }
