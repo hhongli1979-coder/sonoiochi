@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#if 0
 #include <cassert>
 #include <cctype>
 #include <cmath>
@@ -345,3 +346,5 @@ bool MatMulCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
 
 }  // namespace kernel
 }  // namespace mindspore
+
+#endif

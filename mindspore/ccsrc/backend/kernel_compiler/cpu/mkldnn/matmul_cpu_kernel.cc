@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#if 0
+#if 1
 #include <utility>
 #include "utils/ms_utils.h"
 #include "runtime/device/cpu/cpu_device_address.h"
