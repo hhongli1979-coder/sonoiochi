@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -37,7 +37,7 @@ FunctionBlock::FunctionBlock(const Parser &parser) : parser_(parser) {
 
 void FunctionBlock::AddPrevBlock(const FunctionBlockPtr &block) { prev_blocks_.push_back(block.get()); }
 
-static bool CanBeIsolateNode(const std::string &var_name, const AnfNodePtr &node) {
+static bool CanBeIsolatedNode(const std::string &var_name, const AnfNodePtr &node) {
   auto cnode = dyn_cast<CNode>(node);
   if (cnode == nullptr || cnode->inputs().empty()) {
     // Not a valid cnode, can not be isolate node.
@@ -69,8 +69,8 @@ void FunctionBlock::WriteVariable(const std::string &var_name, const AnfNodePtr 
     //   a = print(y)
     // when we write variable 'a = print(y)',
     // the cnode 'print(x)' should added as an isolate node.
-    if (!iter->second.second && CanBeIsolateNode(var_name, iter->second.first)) {
-      func_graph_->AddIsolateNode(iter->second.first);
+    if (!iter->second.second && CanBeIsolatedNode(var_name, iter->second.first)) {
+      func_graph_->AddIsolatedNode(iter->second.first);
     }
     iter->second = std::make_pair(node, false);
   }
@@ -350,10 +350,10 @@ void FunctionBlock::SetStateAssign(const AnfNodePtr &target, const AnfNodePtr &s
   const std::string module_name("mindspore.ops.functional");
   ValueNodePtr assign_op = NewValueNode(prim::GetPythonOps(primitive_name, module_name, true));
   auto assign = func_graph_->NewCNodeInOrder({assign_op, target, source});
-  func_graph_->AddIsolateNode(assign);
+  func_graph_->AddIsolatedNode(assign);
 }
 
-void FunctionBlock::FindIsolateVariables() {
+void FunctionBlock::FindIsolatedNodes() {
   //
   // Search isolate nodes from variables, for example,
   // variable 'a' is an isolate node in below code:
@@ -374,7 +374,7 @@ void FunctionBlock::FindIsolateVariables() {
       used.emplace(node);
     }
   }
-  // Add isolate nodes which is unused var but not found in used set.
+  // Add isolated nodes which is unused var but not found in used set.
   for (const auto &var : vars_) {
     auto &node = var.second.first;
     bool is_used = var.second.second;
@@ -382,11 +382,10 @@ void FunctionBlock::FindIsolateVariables() {
       continue;
     }
     auto &var_name = var.first;
-    if (used.find(node) == used.end() && CanBeIsolateNode(var_name, node)) {
-      func_graph_->AddIsolateNode(node);
+    if (used.find(node) == used.end() && CanBeIsolatedNode(var_name, node)) {
+      func_graph_->AddIsolatedNode(node);
     }
   }
 }
-
 }  // namespace parse
 }  // namespace mindspore
