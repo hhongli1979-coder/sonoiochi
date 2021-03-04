@@ -48,7 +48,8 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ../optimizer/fusion/conv_conv_fusion.cc
         ../optimizer/fusion/tflite_lstm_cell_fusion.cc
         ../optimizer/fusion/tf_lstm_cell_fusion.cc
-        ../optimizer/fusion/bidirection_tf_gru_cell_fusion.cc
+        ../optimizer/fusion/tf_bidirection_gru_fusion.cc
+        ../optimizer/fusion/tf_bidirection_gru_cf_fusion.cc
         ../optimizer/fusion/matmul_add_fusion.cc
         ../optimizer/fusion/gelu_fusion.cc
         ../optimizer/fusion/tf_gelu_fusion.cc
@@ -62,6 +63,7 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ../optimizer/graph/group_depthwise_op_convert_pass.cc
         ../optimizer/graph/tflite_inputs_order_exchange_pass.cc
         ../optimizer/graph/update_conv2d_param_pass.cc
+        ../optimizer/graph/unused_node_remove_pass.cc
         ../optimizer/graph/unused_cast_node_remove_pass.cc
         ../optimizer/graph/unused_transpose_node_remove_pass.cc
         ../optimizer/graph/redundant_op_remove_pass.cc
@@ -75,6 +77,7 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ../optimizer/graph/mindir_inputs_adjust_pass.cc
         ../optimizer/graph/functionalize_control_op_pass.cc
         ../optimizer/graph/functionalize_while.cc
+        ../optimizer/graph/functionalize_cond.cc
         ../optimizer/graph/inputs_adjust_pass.cc
         )
 

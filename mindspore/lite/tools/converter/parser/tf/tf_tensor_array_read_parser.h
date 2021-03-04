@@ -13,26 +13,25 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
-#ifndef LITE_MINDSPORE_LITE_C_OPS_ENTER_H_
-#define LITE_MINDSPORE_LITE_C_OPS_ENTER_H_
-
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_TF_TF_TENSOR_ARRAY_READ_PARSER_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_TF_TF_TENSOR_ARRAY_READ_PARSER_H_
+#include <string>
+#include <memory>
+#include <map>
 #include <vector>
-#include <set>
-#include <cmath>
-#include "src/ops/primitive_c.h"
+#include "tools/converter/parser/tf/tf_node_parser.h"
 
 namespace mindspore {
 namespace lite {
-
-class Enter : public PrimitiveC {
+class TFTensorArrayReadParser : public TFNodeParser {
  public:
-  Enter() { op_type_ = ConverterPrimitiveType_Enter; }
-  ~Enter() = default;
-  MS_DECLARE_PARENT(Enter, PrimitiveC);
-  explicit Enter(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
+  TFTensorArrayReadParser() = default;
+  ~TFTensorArrayReadParser() override = default;
+
+  STATUS Parse(const tensorflow::NodeDef &tf_op, const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
+               PrimitiveC **primitiveC, std::vector<std::string> *inputs, int *output_size) override;
 };
 }  // namespace lite
 }  // namespace mindspore
 
-#endif  // LITE_MINDSPORE_LITE_C_OPS_ENTER_H_
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_TF_TF_TENSOR_ARRAY_READ_PARSER_H_

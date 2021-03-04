@@ -13,26 +13,24 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
-#ifndef LITE_MINDSPORE_LITE_C_OPS_NEXTITERATION_H_
-#define LITE_MINDSPORE_LITE_C_OPS_NEXTITERATION_H_
-
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_TF_TF_TENSOR_ARRAY_SIZE_PARSER_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_TF_TF_TENSOR_ARRAY_SIZE_PARSER_H_
+#include <string>
+#include <memory>
+#include <map>
 #include <vector>
-#include <set>
-#include <cmath>
-#include "src/ops/primitive_c.h"
+#include "tools/converter/parser/tf/tf_node_parser.h"
 
 namespace mindspore {
 namespace lite {
-
-class NextIteration : public PrimitiveC {
+class TFTensorArraySizeParser : public TFNodeParser {
  public:
-  NextIteration() { op_type_ = ConverterPrimitiveType_NextIteration; }
-  ~NextIteration() = default;
-  MS_DECLARE_PARENT(NextIteration, PrimitiveC);
-  explicit NextIteration(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
+  TFTensorArraySizeParser() = default;
+  ~TFTensorArraySizeParser() override = default;
+  STATUS Parse(const tensorflow::NodeDef &tf_op, const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
+               PrimitiveC **primitiveC, std::vector<std::string> *inputs, int *output_size) override;
 };
 }  // namespace lite
 }  // namespace mindspore
 
-#endif  // LITE_MINDSPORE_LITE_C_OPS_NEXTITERATION_H_
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_TF_TF_TENSOR_ARRAY_SIZE_PARSER_H_

@@ -26,7 +26,6 @@
 #include "schema/inner/model_generated.h"
 #include "schema/inner/ops_generated.h"
 #include "schema/ops_generated.h"
-#include "tools/converter/ops/ops_def.h"
 #else
 #include "schema/model_generated.h"
 #endif
