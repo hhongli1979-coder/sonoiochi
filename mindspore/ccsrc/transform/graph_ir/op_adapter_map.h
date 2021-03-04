@@ -230,6 +230,9 @@ constexpr const char kNameCTCGreedyDecoder[] = "CTCGreedyDecoder";
 constexpr const char kNameReverseV2[] = "ReverseV2";
 constexpr const char kNameLambApplyWeightAssign[] = "LambApplyWeightAssign";
 constexpr const char kNameLambApplyOptimizerAssign[] = "LambApplyOptimizerAssign";
+constexpr const char kNameMaxPool3D[] = "MaxPool3D";
+constexpr const char kNameMaxPool3DGrad[] = "MaxPool3DGrad";
+constexpr const char kNameMaxPool3DGradGrad[] = "MaxPool3DGradGrad";
 
 class OpAdapterMap {
  public:
