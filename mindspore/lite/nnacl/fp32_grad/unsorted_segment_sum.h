@@ -21,12 +21,9 @@
 extern "C" {
 #endif
 
-int UnsortedSegmentSum(const float *input, int input_size, int input_dim, const int *indices, int indices_size,
-                       float *output, int output_dim0, int output_dim1);
-
+int UnsortedSegmentSum(const float *input, int unit_num, int input_dim1, const int *indices, float *output,
+                      int output_dim0, int output_dim1);
 #ifdef __cplusplus
 }
 #endif
-
-
 #endif  //  MINDSPORE_LITE_NNACL_FP32_GRAD_UNSORTED_SEGMENT_SUM_H_

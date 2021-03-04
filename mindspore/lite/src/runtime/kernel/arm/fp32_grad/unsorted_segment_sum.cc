@@ -19,7 +19,7 @@
 #include <algorithm>
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "nnacl/fp32_grad/unsorted_segement_sum.h"
+#include "nnacl/fp32_grad/unsorted_segment_sum.h"
 #include "include/errorcode.h"
 #include "src/runtime/runtime_api.h"
 
@@ -35,9 +35,10 @@ int UnsortedSegmentSumCPUKernel::Init() {
   if (!InferShapeDone()) {
     return RET_OK;
   }
- auto input_shape = 
- 
- for (size_t i = 0; i < input_shape.size(); ++i) {
+  auto input_shape = in_tensors_.at(0)->shape();
+  auto segment_ids_shape = in_tensors_.at(1)->shape();
+  auto output_shape = out_tensors_.at(0)->shape();
+  for (size_t i = 0; i < input_shape.size(); ++i) {
     unit_num_ *= input_shape[i];
     if (i >= segment_ids_shape.size()) {
       input_dim1_ *= input_shape[i];
@@ -47,13 +48,12 @@ int UnsortedSegmentSumCPUKernel::Init() {
   for (size_t j = 1; j < output_shape.size(); j++) {
     output_dim1_ *= output_shape[j];
   }
+  return RET_OK;
 }
-
-
 
 int UnsortedSegmentSumCPUKernel::ReSize() { return RET_OK; }
 
-int UnsortedSegmentSumCPUKernel(void *cdata, int task_id) {
+int UnsortedSegmentSumRun(void *cdata, int task_id) {
   MS_ASSERT(cdata != nullptr);
   auto kernel = reinterpret_cast<UnsortedSegmentSumCPUKernel *>(cdata);
   auto error_code = kernel->Execute(task_id);
@@ -65,7 +65,7 @@ int UnsortedSegmentSumCPUKernel(void *cdata, int task_id) {
 }
 
 int  UnsortedSegmentSumCPUKernel::Run() {
-  int error_code = ParallelLaunch(this->context_->thread_pool_, UnsortedSegmentSumCPUKernel, this, 1);
+  int error_code = ParallelLaunch(this->context_->thread_pool_, UnsortedSegmentSumRun, this, 1);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "Strided slice error error_code[" << error_code << "]";
     return RET_ERROR;
@@ -74,16 +74,15 @@ int  UnsortedSegmentSumCPUKernel::Run() {
 }
 
 int  UnsortedSegmentSumCPUKernel::Execute(int task_id) {
+  int ret;
   auto input_tensor = in_tensors_.at(0);
   auto indices_tensor = in_tensors_.at(1);
   auto output_tensor = out_tensors_.at(0);
   float *input = reinterpret_cast<float *>(input_tensor->data_c());
-  int *indices = reinterpret_cast<float *>(indices_tensor->data_c());
-  float *output = auto dx = reinterpret_cast<float *>(output->MutableData());
-  auto dy = reinterpret_cast<float *>(input->MutableData());
+  int *indices = reinterpret_cast<int *>(indices_tensor->data_c());
+  float *output = reinterpret_cast<float *>(output_tensor->MutableData());
   std::fill(output, output + output_tensor->ElementsNum(), 0.f);
-  UnsortedSegmentSum(input, input_size_, input_dim_, indices, indices_size,
-                       output, output_dim0,output_dim1)
+  ret = UnsortedSegmentSum(input, unit_num_, input_dim1_, indices, output, output_dim0_, output_dim1_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "StridedSliceGrad error error_code[" << ret << "]";
     return RET_ERROR;
