@@ -327,8 +327,8 @@ int NetTrain::RunExportedNet() {
   context->thread_num_ = flags_->num_threads_;
   session_ = session::TrainSession::CreateSession(flags_->export_file_.c_str(), context.get());
   if (session_ == nullptr) {
-    MS_LOG(ERROR) << "CreateSession failed while running ", model_name.c_str();
-    std::cout << "CreateSession failed while running ", model_name.c_str();
+      MS_LOG(ERROR) << "ExportedFile CreateSession failed while running " << model_name.c_str();
+    std::cout << "CreateSession failed while running " << model_name.c_str() << std::endl;
     return RET_ERROR;
   }
   ms_inputs_ = session_->GetInputs();
@@ -500,6 +500,10 @@ int NetTrain::InitCallbackParameter() {
     op_begin_ = GetTimeUs();
     return true;
   };
+
+// after callback
+  after_call_back_ = [&](const std::vector<mindspore::tensor::MSTensor *> &after_inputs,
+                         const std::vector<mindspore::tensor::MSTensor *> &after_outputs,
                          const mindspore::CallBackParam &call_param) {
     uint64_t opEnd = GetTimeUs();
 
@@ -517,13 +521,13 @@ int NetTrain::InitCallbackParameter() {
     op_times_by_name_[call_param.node_name].first++;
     op_times_by_name_[call_param.node_name].second += cost;
     if (layer_checksum_) {
-     float *output = reinterpret_cast<float *>(after_outputs.at(0)->MutableData());
-     float sum = 0;
-     for (int i = 0; i < after_outputs.at(0)->ElementsNum(); i++) sum += output[i];
-     std::cout << call_param.node_type << " sum=" << sum << "\n";
+      float *output = reinterpret_cast<float *>(after_outputs.at(0)->MutableData());
+      float sum = 0;
+      for (int i = 0; i < after_outputs.at(0)->ElementsNum(); i++) sum += output[i];
+      std::cout << call_param.node_type << " sum=" << sum << "\n";
     }
     return true;
-  }
+  };
   return RET_OK;
 }
 
@@ -531,6 +535,11 @@ int NetTrain::Init() {
   if (this->flags_ == nullptr) {
     return 1;
   }
+  MS_LOG(INFO) << "ModelPath = " << this->flags_->model_file_;
+  MS_LOG(INFO) << "InDataPath = " << this->flags_->in_data_file_;
+  MS_LOG(INFO) << "InDataType = " << this->flags_->in_data_type_in_;
+  MS_LOG(INFO) << "Epochs = " << this->flags_->epochs_;
+  MS_LOG(INFO) << "AccuracyThreshold = " << this->flags_->accuracy_threshold_;
   MS_LOG(INFO) << "WarmUpLoopCount = " << this->flags_->warm_up_loop_count_;
   MS_LOG(INFO) << "NumThreads = " << this->flags_->num_threads_;
   MS_LOG(INFO) << "expectedDataFile = " << this->flags_->data_file_;
