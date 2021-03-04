@@ -28,7 +28,7 @@
 #include "backend/kernel_compiler/cpu/mkldnn/mkl_kernel_engine.h"
 #include "backend/kernel_compiler/cpu/mkldnn/mkl_thread_pool.h"
 #include "backend/kernel_compiler/cpu/mkldnn/mkl_eigen_thread_pool.h"
-#include "backend/kernel_compiler/cpu/mkldnn/matmul_cpu_kernel.h"
+#include "backend/kernel_compiler/cpu/mkldnn/matmul_opt_cpu_kernel.h"
 
 namespace mindspore {
 namespace kernel {
