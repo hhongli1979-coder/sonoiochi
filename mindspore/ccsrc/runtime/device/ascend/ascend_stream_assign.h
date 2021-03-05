@@ -43,6 +43,8 @@ using std::unordered_map;
 using std::unordered_set;
 using std::vector;
 using CNodeKey = void *;
+using CNodePtrIter = std::vector<CNodePtr>::iterator;
+using CNodePtrIterVector = std::vector<std::vector<CNodePtr>::iterator>;
 const uint32_t kInvalidStreamId = UINT32_MAX;
 const uint32_t kInvalidEventId = UINT32_MAX;
 class AscendResourceMng {
@@ -169,6 +171,37 @@ class AscendStreamAssign {
                                const NotNull<KernelGraphPtr> &graph_ptr);
   bool FinetuneSubgraphExecOrder(vector<CNodePtr> *cnodes);
   void TrailingTimeOptimizationByReorder(const NotNull<KernelGraphPtr> &graph_ptr);
+
+  // Hcom optimization (Allgather+cancat)
+  void ReOrderHcomOptmization(const NotNull<KernelGraphPtr> &graph_ptr);
+  CNodePtrIterVector GetOnlyDependCNodes(CNodePtrIter cur_cnode_iter, CNodePtrIter begin, CNodePtrIter end,
+                                         CNodePtrIterVector *border);
+  CNodePtrIterVector GetChildNodes(const CNodePtr &parent_cnode, CNodePtrIter begin, CNodePtrIter end);
+  void HcomAssignOptimization(const NotNull<KernelGraphPtr> &graph_ptr);
+  std::map<uint32_t, CNodePtrIterVector> FindHcomNeedOptimization(CNodePtrIter begin, CNodePtrIter end);
+  std::vector<CNodePtr> AssginSuccessorNodeStreamIDToHcom(
+    const NotNull<KernelGraphPtr> &graph_ptr, CNodePtrIter root, CNodePtrIter begin, CNodePtrIter end,
+    CNodePtrIterVector *cur_stream_all_node_iters);
+  void GetInsertEventMap(std::vector<std::vector<CNodePtr>> last_nodes_first_nodes,
+                         std::map<CNodePtr, std::vector<uint32_t>> *insert_send_map,
+                         std::map<CNodePtr, std::vector<uint32_t>> *insert_recv_map);
+  void InsertEventBetweenLastAndFirst(const NotNull<KernelGraphPtr> &graph_ptr,
+                                      std::map<CNodePtr, std::vector<uint32_t>> insert_send_map,
+                                      std::map<CNodePtr, std::vector<uint32_t>> insert_recv_map);
+  void InsertStreamActiveForNewStream(const NotNull<KernelGraphPtr> &graph_ptr,
+                                      std::map<CNodePtr, CNodePtr> insert_active_map);
+  CNodePtrIterVector FindAllChildOfParent(CNodePtrIterVector parent_nodes_index, CNodePtrIter begin, CNodePtrIter end);
+  bool IsChildHasOnlyOneParent(CNodePtrIterVector parent_node_index, CNodePtrIterVector child_node_index);
+  const CNodePtr GetOnlyOneParent(const CNodePtr &child_node);
+  void DeleteRedundantEvent(const NotNull<KernelGraphPtr> &graph_ptr);
+  CNodePtr FindSendRelationCNode(const std::vector<CNodePtr> &cnodes, size_t begin, size_t end);
+  CNodePtr FindRecvRelationCNode(const std::vector<CNodePtr> &cnodes, size_t begin, size_t end);
+  void ReOrderEventID(const NotNull<KernelGraphPtr> &graph_ptr);
+  void SwitchSendStream(CNodePtr cnode_ptr, CNodePtrIter begin, CNodePtrIter end);
+  void SwitchRecvStream(CNodePtr cnode_ptr, CNodePtrIter begin, CNodePtrIter end);
+  void SwitchEventStream(CNodePtrIterVector all_nodes_need_switch, CNodePtrIter begin, CNodePtrIter end);
+  bool IsEventCNode(const CNodePtr &cnodes);
+  bool IsNeedNewStreamHcomAndCommon(uint32_t hcom_nums, uint32_t common_nums);
 
   uint32_t GetMaxIndexTarget(const NotNull<KernelGraphPtr> &graph_ptr);
   uint32_t GetIndexByKey(const NotNull<KernelGraphPtr> &graph_ptr, const CNodeKey &key);
