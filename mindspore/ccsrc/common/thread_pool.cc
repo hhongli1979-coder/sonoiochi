@@ -89,6 +89,10 @@ void ThreadPool::AddNewThread(int add_num) {
     auto active = new std::atomic_bool{true};
     auto queue = std::make_shared<Queue>();
     std::thread thread([this, i, active, queue]() {
+      PerThread* pt = GetPerThread();
+      pt->pool = this;
+      pt->rand = std::hash<std::thread::id>()(std::this_thread::get_id());
+
       Task *task = nullptr;
       while (!exit_run_) {
         while (*active) {
