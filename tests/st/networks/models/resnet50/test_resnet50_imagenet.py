@@ -353,7 +353,7 @@ def test_resnet_and_resnet_thor_imagenet_4p():
         os.system("rm -rf " + str(i))
     print("End training...")
     assert acc > 0.15
-    assert cost < 26
+    assert cost < 20
 
     # THOR
     thor_acc = 0.0
