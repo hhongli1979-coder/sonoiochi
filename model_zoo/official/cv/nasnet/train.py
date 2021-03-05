@@ -28,8 +28,9 @@ from mindspore.common import set_seed
 from mindspore.common import dtype as mstype
 
 from src.config import nasnet_a_mobile_config_gpu as cfg
-from src.dataset import create_dataset
+from src.dataset import create_dataset, create_cifar10dataset
 from src.nasnet_a_mobile import NASNetAMobileWithLoss
+from src.naset_a_cifar10 import NASNetACIFAR10WithLoss
 from src.lr_generator import get_lr
 
 
@@ -40,9 +41,10 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='image classification training')
     parser.add_argument('--dataset_path', type=str, default='', help='Dataset path')
     parser.add_argument('--resume', type=str, default='', help='resume training with existed checkpoint')
-    parser.add_argument('--is_distributed', action='store_true', default=False,
-                        help='distributed training')
+    parser.add_argument('--is_distributed', action='store_true', default=False, help='distributed training')
     parser.add_argument('--platform', type=str, default='GPU', choices=('Ascend', 'GPU'), help='run platform')
+    parser.add_argument('--model', type=str, default='nasnet_a_mobile', choices=('nasnet_a_mobile', 'nasnet_a_cifar10'), help='nasnet model')
+
     args_opt = parser.parse_args()
 
     if args_opt.platform != "GPU":
@@ -65,11 +67,18 @@ if __name__ == '__main__':
         cfg.group_size = 1
 
     # dataloader
-    dataset = create_dataset(args_opt.dataset_path, cfg, True)
+    if args_opt.model == "nasnet_a_mobile":
+        dataset = create_dataset(args_opt.dataset_path, cfg, True)
+        net_with_loss = NASNetAMobileWithLoss(cfg)
+    elif args_opt.model == "nasnet_a_cifar10":
+        dataset = create_cifar10dataset(args_opt.dataset_path, cfg, True)
+        net_with_loss = NASNetACIFAR10WithLoss(cfg)
+    else:
+        raise ValueError("Only supported nasnet_a_mobile and nasnet_a_cifar10.")
+
     batches_per_epoch = dataset.get_dataset_size()
 
     # network
-    net_with_loss = NASNetAMobileWithLoss(cfg)
     if args_opt.resume:
         ckpt = load_checkpoint(args_opt.resume)
         load_param_into_net(net_with_loss, ckpt)
