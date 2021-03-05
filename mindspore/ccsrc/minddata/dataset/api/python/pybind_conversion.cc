@@ -168,6 +168,10 @@ std::shared_ptr<SamplerObj> toSamplerObj(py::handle py_sampler, bool isMindDatas
     std::shared_ptr<SamplerObj> sampler_obj;
     if (!isMindDataset) {
       // Common Sampler
+      if (py::isinstance<SamplerObj>(py_sampler)) {
+        sampler_obj = py_sampler.cast<std::shared_ptr<SamplerObj>>();
+        return sampler_obj;
+      }
       auto parse = py::reinterpret_borrow<py::object>(py_sampler).attr("parse");
       sampler_obj = parse().cast<std::shared_ptr<SamplerObj>>();
     } else {
