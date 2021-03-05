@@ -75,7 +75,7 @@ int FullconnectionNPUKernel::SetNPUInputs(const std::vector<lite::Tensor *> &inp
       return RET_ERROR;
     }
 
-    auto ret = InitBiasConst(inputs);
+    auto ret = InitWeightBiasConst(inputs);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "Set bias for convolution op " << name_ << " failed when running npu";
       return RET_ERROR;
