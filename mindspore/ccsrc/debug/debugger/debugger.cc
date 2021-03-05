@@ -122,11 +122,7 @@ void Debugger::EnableDebugger() {
   MS_LOG(INFO) << "debugger_enabled_ = " << debugger_enabled_;
 
   if (!debugger_enabled_ && !dump_enabled) {
-    if (device_target_ == kCPUDevice) {
-      MS_LOG(INFO) << "Not enabling debugger. Debugger does not support CPU.";
-    } else {
-      MS_LOG(INFO) << "Not enabling debugger. Set environment variable ENABLE_MS_DEBUGGER=1 to enable debugger.";
-    }
+    MS_LOG(INFO) << "Not enabling debugger. Set environment variable ENABLE_MS_DEBUGGER=1 to enable debugger.";
     return;
   }
 
@@ -231,7 +227,7 @@ bool Debugger::CheckDebuggerEnabled() {
   if (env_enable_char != nullptr) {
     std::string env_enable_str = env_enable_char;
     (void)std::transform(env_enable_str.begin(), env_enable_str.end(), env_enable_str.begin(), ::tolower);
-    if ((env_enable_str == "1" || env_enable_str == "true") && device_target_ != kCPUDevice) {
+    if (env_enable_str == "1" || env_enable_str == "true") {
       return true;
     }
   }
@@ -1139,6 +1135,9 @@ void Debugger::LoadSingleAnfnode(const AnfNodePtr &anf_node, const size_t output
   auto addr = AnfAlgo::GetOutputAddr(anf_node, output_index);
   MS_EXCEPTION_IF_NULL(addr);
   auto type = AnfAlgo::GetOutputInferDataType(anf_node, output_index);
+  if (type == kObjectTypeUMonad) {
+    return;
+  }
   auto format = kOpFormat_DEFAULT;
   string tensor_name = node_name + ':' + "0";
   ShapeVector int_shapes;
@@ -1201,6 +1200,9 @@ void Debugger::LoadGraphOutputs() {
       auto addr = AnfAlgo::GetOutputAddr(node, j);
       MS_EXCEPTION_IF_NULL(addr);
       auto type = AnfAlgo::GetOutputInferDataType(node, j);
+      if (type == kObjectTypeUMonad) {
+        continue;
+      }
       auto format = kOpFormat_DEFAULT;
       string tensor_name = kernel_name + ':' + std::to_string(j);
       ShapeVector int_shapes;
