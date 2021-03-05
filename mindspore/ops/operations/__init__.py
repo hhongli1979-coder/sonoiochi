@@ -63,7 +63,7 @@ from .random_ops import (RandomChoiceWithMask, StandardNormal, Gamma, Poisson, U
                          LogUniformCandidateSampler)
 from .nn_ops import (LSTM, SGD, Adam, FusedSparseAdam, FusedSparseLazyAdam, AdamNoUpdateParam, ApplyMomentum, BatchNorm,
                      BiasAdd, Conv2D,
-                     DepthwiseConv2dNative,
+                     DepthwiseConv2dNative, FusedWeightScaleApplyMomentum,
                      DropoutDoMask, Dropout, Dropout3d, DropoutGenMask, Flatten,
                      FusedBatchNorm, FusedBatchNormEx, InstanceNorm, BNTrainingReduce, BNTrainingUpdate,
                      GeLU, Gelu, FastGeLU, FastGelu, Elu,
@@ -159,6 +159,7 @@ __all__ = [
     'NLLLoss',
     'SGD',
     'ApplyMomentum',
+    'FusedWeightScaleApplyMomentum',
     'ExpandDims',
     'Cast',
     'IsSubClass',
