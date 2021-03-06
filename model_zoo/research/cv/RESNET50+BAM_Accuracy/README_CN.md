@@ -8,7 +8,7 @@ Ascend单卡：python train.py --device_id=0 > train.log 2>&1 &。Ascend多卡�
 
 # 运行测试示例
 
-Ascend环境：python eval_all_ckpt.py > ./eval.log 2>&1 &。
+Ascend环境：python eval_all_ckpt.py --checkpoint_path ./ckpt_0 > ./eval.log 2>&1 &。
 
 # 训练参数
 
