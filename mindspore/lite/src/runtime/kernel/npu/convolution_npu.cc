@@ -69,11 +69,6 @@ int ConvolutionNPUKernel::SetNPUInputs(const std::vector<lite::Tensor *> &inputs
   }
   conv_->set_input_filter(*weight_);
   if (inputs.size() == 3) {
-    ret = InitWeightBiasConst(inputs);
-    if (ret != RET_OK) {
-      MS_LOG(ERROR) << "Set bias for convolution op " << name_ << " failed when running npu";
-      return RET_ERROR;
-    }
     conv_->set_input_bias(*bias_);
   }
   conv_->set_input_x(*npu_inputs[0]);
@@ -107,7 +102,7 @@ kernel::LiteKernel *NpuConvKernelCreator(const std::vector<lite::Tensor *> &inpu
                                          const std::vector<lite::Tensor *> &outputs, OpParameter *op_parameter,
                                          const lite::InnerContext *ctx, const kernel::KernelKey &desc) {
   MS_ASSERT(op_parameter != nullptr);
-  MS_ASSERT(desc.type == schema::PrimitiveType_Conv2dTransposeFusion);
+  MS_ASSERT(desc.type == schema::PrimitiveType_Conv2DFusion);
 
   auto conv_param = reinterpret_cast<ConvParameter *>(op_parameter);
   kernel::NPUKernel *kernel = nullptr;

@@ -25,7 +25,9 @@ class ReshapeNPUKernel : public NPUKernel {
  public:
   ReshapeNPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                    const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
-      : NPUKernel(parameter, inputs, outputs, ctx) {}
+      : NPUKernel(parameter, inputs, outputs, ctx) {
+    reshape_param_ = reinterpret_cast<ReshapeParameter *>(parameter);
+  }
   ~ReshapeNPUKernel() override;
 
   int IsSupport(const std::vector<lite::Tensor *> &inputs, const std::vector<lite::Tensor *> &outputs,
