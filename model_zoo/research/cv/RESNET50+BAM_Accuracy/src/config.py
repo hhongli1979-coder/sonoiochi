@@ -38,7 +38,7 @@ imagenet_cfg = edict({
     'val_data_path': '/home/model_user26/program1.1.0/data/ILSVRC2012_val/',
     'device_target': 'Ascend',
     'device_id': 0,
-    'keep_checkpoint_max': 20,
+    'keep_checkpoint_max': 40,
     #'checkpoint_path': "/home/model_user26/program1.1.1/resnet50+bam_HeUniform/had_model/train_resnet50+bam_imagenet-160_625.ckpt",
     'checkpoint_path': None,
     'onnx_filename': 'resnet50+bam',
