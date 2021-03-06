@@ -401,11 +401,6 @@ class BAM(nn.Cell):
 
 
 # # CBAM================================================================================================================
-# def reduce_max(x, axis=1, keepdims=True):
-#     op = P.ReduceMax(keep_dims=keepdims)
-#     return op(x, axis=axis)
-
-
 # class BasicConv(nn.Cell):
 #     def __init__(self, in_planes, out_planes, kernel_size, stride=1, padding=0, dilation=1, groups=1, relu=True,
 #                  bn=True, bias=False):
@@ -437,31 +432,41 @@ class BAM(nn.Cell):
 #             nn.ReLU(),
 #             nn.Dense(in_channels=gate_channels // reduction_ratio, out_channels=gate_channels)
 #             ])
+#         self.reducemax_ = P.ReduceMax(keep_dims=True)  # ////
 #         self.pool_types = pool_types
 
 #     def construct(self, x):
-#         channel_att_sum = None
-#         for pool_type in self.pool_types:
-#             if pool_type == 'avg':
-#                 size = F.shape(x)
-#                 avg_pool = P.AvgPool((size[2], size[3]), (size[2], size[3]))(x)
-#                 channel_att_raw = self.mlp(avg_pool)
-#             elif pool_type == 'max':
-#                 max_pool = reduce_max(x, axis=(2, 3))
-#                 channel_att_raw = self.mlp(max_pool)
-#             elif pool_type == 'lp':
-#                 net_ = nn.Norm(axis=(2, 3), keep_dims=True)
-#                 lp_pool = net_(x)
-#                 channel_att_raw = self.mlp(lp_pool)
-#             elif pool_type == 'lse':
-#                 # LSE pool only
-#                 lse_pool = logsumexp_2d(x)
-#                 channel_att_raw = self.mlp(lse_pool)
+#         # channel_att_sum = None
+#         # for pool_type in self.pool_types:
+#             # if pool_type == 'avg':
+#                 # size = F.shape(x)
+#                 # avg_pool = P.AvgPool((size[2], size[3]), (size[2], size[3]))(x)
+#                 # channel_att_raw = self.mlp(avg_pool)
+#             # elif pool_type == 'max':
+#                 # max_pool = reduce_max(x, (2, 3))  # //
+#                 # channel_att_raw = self.mlp(max_pool)
+#             # elif pool_type == 'lp':
+#                 # net_ = nn.Norm(axis=(2, 3), keep_dims=True)
+#                 # lp_pool = net_(x)
+#                 # channel_att_raw = self.mlp(lp_pool)
+#             # elif pool_type == 'lse':
+#                 # # LSE pool only
+#                 # lse_pool = logsumexp_2d(x)
+#                 # channel_att_raw = self.mlp(lse_pool)
 
-#             if channel_att_sum is None:
-#                 channel_att_sum = channel_att_raw
-#             else:
-#                 channel_att_sum = channel_att_sum + channel_att_raw
+#             # if channel_att_sum is None:
+#                 # channel_att_sum = channel_att_raw
+#             # else:
+#                 # channel_att_sum = channel_att_sum + channel_att_raw
+
+#         size = F.shape(x)
+#         avg_pool = P.AvgPool((size[2], size[3]), (size[2], size[3]))(x)
+#         channel_att_raw = self.mlp(avg_pool)
+#         channel_att_sum = channel_att_raw
+#         # max_pool = P.ReduceMax(keep_dims=True)(x, axis=(2, 3))  #//
+#         max_pool = self.reducemax_(x, (2, 3))  # ////
+#         channel_att_raw = self.mlp(max_pool)
+#         channel_att_sum = channel_att_sum + channel_att_raw
 
 #         scale = P.Sigmoid()(channel_att_sum)
 #         scale = P.ExpandDims()(scale, 2)
@@ -472,7 +477,7 @@ class BAM(nn.Cell):
 
 # def logsumexp_2d(tensor):
 #     tensor_flatten = P.Reshape()(tensor, (P.Shape()(tensor)[0], P.Shape()(tensor)[1], -1,))
-#     s = reduce_max(tensor_flatten, axis=2, keepdims=True)
+#     s = P.ReduceMax(keep_dims=True)(tensor_flatten, 2, keepdims=True)  # //
 #     outputs = s + P.Exp()(tensor_flatten - s)
 #     outputs = P.ReduceSum(keep_dims=True)(outputs, 2)
 #     outputs = P.Log()(outputs)
@@ -480,10 +485,16 @@ class BAM(nn.Cell):
 
 
 # class ChannelPool(nn.Cell):
+#     def __init__(self):  # ////
+#         super(ChannelPool, self).__init__()  # ////
+#         self.reducemax_ = P.ReduceMax(keep_dims=True)  # ////
+#         self.reducemean_ = P.ReduceMean(keep_dims=True)  # ////
+#         self.concat_ = P.Concat(axis=1)  # ////
+        
 #     def construct(self, x):
-#         first_ = P.ReduceMax(keep_dims=True)(x, 1)
-#         second_ = P.ReduceMean(keep_dims=True)(x, 1)
-#         return P.Concat(axis=1)((first_, second_))
+#         first_ = self.reducemax_(x, 1)
+#         second_ = self.reducemean_(x, 1)
+#         return self.concat_((first_, second_))
 
 
 # class SpatialGate_CBAM(nn.Cell):
