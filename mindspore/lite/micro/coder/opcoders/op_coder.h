@@ -31,8 +31,10 @@
 
 namespace mindspore::lite::micro {
 constexpr int kPrecision = 19;
+constexpr int kThreadNum = 4;
+constexpr int kDefaultTaskId = 0;
 
-#define CODE_PARALLEL_FUNC(func) code << "ParallelLaunch(THREAD_POOL_DEFAULT, " << func << ", &args, thread_num);\n"
+#define CODE_PARALLEL_FUNC(func) code << "ParallelLaunch(g_thread_pool, " << func << ", &args, thread_num);\n"
 
 class OperatorCoder {
  public:
@@ -48,7 +50,7 @@ class OperatorCoder {
     input_tensor_ = input_tensors_.at(kInputIndex);
     output_tensor_ = output_tensors_.at(kOutputIndex);
   }
-  std::string ID() const { return node_->name_; }
+  std::string name() const { return node_->name_; }
 
   void set_input_tensor_indices(const std::vector<uint32_t> &input_indices);
   void set_output_tensor_indices(const std::vector<uint32_t> &output_indices);
@@ -67,7 +69,6 @@ class OperatorCoder {
   size_t node_index() const;
 
   void set_parameter(OpParameter *parameter);
-  const PrimitiveC *primitive() const { return node_->primitive_; }
 
   const Model::Node *node() const { return this->node_; }
 
@@ -114,6 +115,10 @@ template <typename T>
 std::unique_ptr<OperatorCoder> CPUOpCoderCreator(const std::vector<Tensor *> &in_tensors,
                                                  const std::vector<Tensor *> &out_tensors, const Model::Node *node,
                                                  size_t node_index, Target target) {
+  if (node == nullptr) {
+    MS_LOG(ERROR) << "node is null";
+    return nullptr;
+  }
   std::unique_ptr<T> coder = std::make_unique<T>(in_tensors, out_tensors, node, node_index, target);
   return coder;
 }

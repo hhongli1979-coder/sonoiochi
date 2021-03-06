@@ -17,7 +17,6 @@
 #ifndef MINDSPORE_LITE_SRC_SUB_GRAPH_H
 #define MINDSPORE_LITE_SRC_SUB_GRAPH_H
 
-#include <atomic>
 #include <utility>
 #include <string>
 #include <vector>
@@ -57,7 +56,7 @@ class SubGraphKernel : public LiteKernel {
   SubGraphKernel(const std::vector<lite::Tensor *> &inputs, const std::vector<lite::Tensor *> &outputs,
                  std::vector<LiteKernel *> in_kernels, std::vector<LiteKernel *> out_kernels,
                  std::vector<LiteKernel *> nodes, const lite::InnerContext *ctx)
-      : LiteKernel(nullptr, inputs, outputs, ctx, nullptr),
+      : LiteKernel(nullptr, inputs, outputs, ctx),
         nodes_(std::move(nodes)),
         in_nodes_(std::move(in_kernels)),
         out_nodes_(std::move(out_kernels)) {
@@ -146,8 +145,7 @@ class CpuFp32SubGraph : public CpuSubGraph {
                   std::vector<LiteKernel *> nodes, const lite::InnerContext *ctx)
       : CpuSubGraph(inputs, outputs, std::move(in_kernels), std::move(out_kernels), std::move(nodes), ctx) {
     subgraph_type_ = kCpuFP32SubGraph;
-    static std::atomic_int index = 0;
-    this->name_ = "CpuFP32SubGraph" + std::to_string(index++);
+    this->name_ = "CpuFP32SubGraph";
   }
 
   ~CpuFp32SubGraph() override = default;
@@ -168,8 +166,7 @@ class CpuFp16SubGraph : public CpuSubGraph {
                   std::vector<LiteKernel *> nodes, const lite::InnerContext *ctx)
       : CpuSubGraph(inputs, outputs, std::move(in_kernels), std::move(out_kernels), std::move(nodes), ctx) {
     subgraph_type_ = kCpuFP16SubGraph;
-    static std::atomic_int index = 0;
-    this->name_ = "CpuFP16SubGraph" + std::to_string(index++);
+    this->name_ = "CpuFP16SubGraph";
   }
 
   ~CpuFp16SubGraph() override = default;

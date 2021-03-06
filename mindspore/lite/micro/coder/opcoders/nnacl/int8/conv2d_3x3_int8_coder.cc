@@ -14,16 +14,13 @@
  * limitations under the License.
  */
 
-#include "micro/coder/opcoders/nnacl/int8/conv2d_3x3_int8_coder.h"
-#include <string>
+#include "coder/opcoders/nnacl/int8/conv2d_3x3_int8_coder.h"
 #include <vector>
 #include "securec/include/securec.h"
 #include "nnacl/int8/conv3x3_int8.h"
-#include "src/runtime/kernel/arm/base/convolution_base.h"
-#include "src/runtime/kernel/arm/int8/convolution_3x3_int8.h"
-#include "micro/coder/opcoders/file_collector.h"
-#include "micro/coder/log.h"
-#include "micro/coder/opcoders/serializers/nnacl_serializer/nnacl_int8_serializer.h"
+#include "coder/opcoders/file_collector.h"
+#include "coder/log.h"
+#include "coder/opcoders/serializers/nnacl_serializer/nnacl_int8_serializer.h"
 
 namespace mindspore::lite::micro::nnacl {
 void ProcessFilterUint8(int8_t *origin_weight, int16_t *dst_weight, ConvParameter *conv_param) {
@@ -129,7 +126,7 @@ int Conv2D3x3Int8Coder::Prepare(CoderContext *const context) {
 }
 
 int Conv2D3x3Int8Coder::DoCode(CoderContext *const context) {
-  Collect(context, {"nnacl/int8/conv_int8.h"}, {"pack.c", "conv_int8.c", "fixed_point.c"});
+  Collect(context, {"nnacl/int8/conv_int8.h"}, {"pack_int8.c", "conv_int8.c", "fixed_point.c"});
   nnacl::NNaclInt8Serializer code;
   code.precision(kPrecision);
   // call the op function

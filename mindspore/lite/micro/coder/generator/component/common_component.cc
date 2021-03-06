@@ -53,13 +53,13 @@ void PrintMicroTensors(std::ofstream &ofs, std::vector<Tensor *> tensors, const 
       MS_LOG(ERROR) << "nonexistent tensor";
       break;
     }
-    ofs << "  static int dim[] = {";
+    ofs << "  static int dim" << i << "[] = {";
     for (size_t j = 0; j < tensor->shape().size(); ++j) {
       ofs << tensor->shape()[j] << ", ";
     }
     ofs << "};\n"
         << "  " << name << "[" << i << "].ndim = " << tensor->shape().size() << ";\n"
-        << "  " << name << "[" << i << "].dim = dim;\n"
+        << "  " << name << "[" << i << "].dim = dim" << i << ";\n"
         << "  " << name << "[" << i << "].type = " << EnumMicroTensorDataType(tensor->data_type()) << ";\n"
         << "  " << name << "[" << i << "].format = " << std::to_string(tensor->format()) << ";\n"
         << "  " << name << "[" << i << "].data =" << item->second << ";\n";
@@ -158,7 +158,7 @@ void CodeManageResourceState(std::ofstream &ofs, const std::string &module_name)
 
 void CodeInitResourceImplement(std::ofstream &ofs, const std::string &module_name,
                                const std::unique_ptr<CoderContext> &ctx) {
-  ofs << "int " << module_name << "deconv_GetBufferSize() {\n"
+  ofs << "int " << module_name << "_GetBufferSize() {\n"
       << "  return " << ctx->total_buffer_size() << ";\n"
       << "}\n";
   ofs << "int " << module_name << "_SetBuffer( void *buffer) {\n";

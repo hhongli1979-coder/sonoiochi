@@ -24,7 +24,7 @@ using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
-using mindspore::schema::PrimitiveType_PReLU;
+using mindspore::schema::PrimitiveType_PReLUFusion;
 
 namespace mindspore::kernel {
 namespace {
@@ -91,7 +91,7 @@ int PReluCPUKernel::ProcessShareChannelInput() {
   auto input_tensor = in_tensors_.at(0);
   prelu_param_->input_num_ = input_tensor->ElementsNum();
   int tile = 32;
-#if defined(ENABLE_ARM64) || defined(ENABLE_AVX)
+#ifdef ENABLE_ARM64
   tile = 64;
 #endif
   prelu_param_->tile_block_ = UP_DIV(prelu_param_->input_num_, tile);
@@ -140,5 +140,5 @@ int PReluCPUKernel::Run() {
   return RET_OK;
 }
 
-REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_PReLU, LiteKernelCreator<PReluCPUKernel>)
+REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_PReLUFusion, LiteKernelCreator<PReluCPUKernel>)
 }  // namespace mindspore::kernel

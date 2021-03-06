@@ -39,17 +39,15 @@ int NPUTransformPass::InsertPreNodes(kernel::LiteKernel *kernel, std::vector<ker
       MS_LOG(ERROR) << "New nchw tensor failed when inserting pre nhwc2nchw kernel.";
       return RET_ERROR;
     }
-    auto name = kernel->name() + "_pre_trans" + "_Nhwc2Nchw_" + std::to_string(total++);
-    tensor->set_tensor_name(name + "/output0");
     std::vector<Tensor *> pre_trans_out_tensors = {tensor};
     all_tensors_->push_back(pre_trans_out_tensors[0]);
 
     // Create pre transform kernel: Nhwc2Nchw
+    auto name = kernel->name() + "_pre_trans" + "_Nhwc2Nchw_" + std::to_string(total++);
     auto *trans_kernel =
       NPUPassUtils::CreateNhwc2NchwKernel({kernel->in_tensors()[0]}, pre_trans_out_tensors, context_, name);
 
     trans_kernels->push_back(trans_kernel);
-    insert_primitive_.push_back(trans_kernel->GetPrimitive());
 
     // Set in_kernels, out_kernels, in_tensors, out_tensors for transform kernel
     std::vector<kernel::LiteKernel *> pre_trans_in_kernels;
@@ -100,7 +98,6 @@ int NPUTransformPass::InsertPostNodes(kernel::LiteKernel *kernel, std::vector<ke
     // Set in_kernels, out_kernels, in_tensors, out_tensors for transform kernel
     NPUPassUtils::UpdateKernel(post_trans_kernel, {kernel}, post_insert_kernels, post_trans_in_tensors,
                                kernel->out_tensors());
-    insert_primitive_.push_back(post_trans_kernel->GetPrimitive());
     trans_kernels->push_back(post_trans_kernel);
 
     if (!is_output_kernel) {
@@ -122,11 +119,6 @@ int NPUTransformPass::Run() {
   for (size_t i = 0; i < all_kernels_->size();) {
     auto kernel = (*all_kernels_)[i];
     if (kernel->desc().arch != kNPU || npu_trans_nodes.find(kernel->Type()) == npu_trans_nodes.end()) {
-      i++;
-      continue;
-    }
-    if (kernel->Type() == schema::PrimitiveType_Resize &&
-        kernel->in_tensors()[0]->Height() > kernel->out_tensors()[0]->Height()) {
       i++;
       continue;
     }

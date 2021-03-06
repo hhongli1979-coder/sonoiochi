@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,13 +24,11 @@
 #include "src/runtime/allocator.h"
 #include "src/executor.h"
 #include "src/common/utils.h"
+#include "src/common/prim_util.h"
 #include "src/common/graph_util.h"
 #include "src/kernel_registry.h"
 #include "src/lite_model.h"
 #include "src/dequant.h"
-#ifdef ENABLE_MINDRT
-#include "src/mindrt_executor.h"
-#endif
 #if SUPPORT_NPU
 #include "src/runtime/agent/npu/npu_manager.h"
 #include "src/runtime/agent/npu/optimizer/npu_pass_manager.h"
@@ -52,7 +50,7 @@ static bool WeightTensorNeedCopy(const lite::Model *model, const uint32_t tensor
   return std::none_of(post_node_idxes.begin(), post_node_idxes.end(), [&](const size_t &post_node_idx) {
     auto node = model->all_nodes_[post_node_idx];
     MS_ASSERT(node != nullptr);
-    return IsPackedOp(static_cast<schema::PrimitiveType>(node->primitive_->Type()));
+    return IsPackedOp(GetPrimitiveType(node->primitive_));
   });
 }
 
@@ -410,22 +408,6 @@ int LiteSession::CompileGraph(Model *model) {
   }
 #endif
   InitGraphInOutTensors(model);
-
-#ifdef ENABLE_MINDRT
-  if (context_->IsCpuEnabled() && !context_->IsGpuEnabled() && !context_->IsNpuEnabled() && kernels_.size() == 1) {
-    executor_ = new (std::nothrow) MindrtExecutor();
-  } else {
-    executor_ = new (std::nothrow) Executor();
-  }
-#else
-  executor_ = new (std::nothrow) Executor();
-#endif
-  if (nullptr == executor_) {
-    MS_LOG(ERROR) << "New Executor failed";
-    is_running_.store(false);
-    return RET_ERROR;
-  }
-
   ret = executor_->Prepare(this->kernels_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Prepare executor failed: " << ret;
@@ -438,7 +420,6 @@ int LiteSession::CompileGraph(Model *model) {
     is_running_.store(false);
     return ret;
   }
-
   is_running_.store(false);
   return RET_OK;
 }
@@ -531,7 +512,12 @@ int LiteSession::Init(const Context *context) {
     is_running_.store(false);
     return ret;
   }
-
+  executor_ = new (std::nothrow) Executor();
+  if (nullptr == executor_) {
+    MS_LOG(ERROR) << "New Executor failed";
+    is_running_.store(false);
+    return RET_ERROR;
+  }
   is_running_.store(false);
   return RET_OK;
 }

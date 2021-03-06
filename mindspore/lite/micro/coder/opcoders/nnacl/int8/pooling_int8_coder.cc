@@ -24,7 +24,8 @@
 
 using std::string;
 
-using mindspore::schema::PrimitiveType_Pooling;
+using mindspore::schema::PrimitiveType_AvgPoolFusion;
+using mindspore::schema::PrimitiveType_MaxPoolFusion;
 namespace mindspore::lite::micro::nnacl {
 
 int PoolingInt8Coder::DoCode(CoderContext *const context) {
@@ -78,5 +79,6 @@ int PoolingInt8Coder::DoCode(CoderContext *const context) {
   return lite::RET_OK;
 }
 
-REG_OPERATOR_CODER(kAllTargets, kNumberTypeInt8, PrimitiveType_Pooling, CPUOpCoderCreator<PoolingInt8Coder>)
+REG_OPERATOR_CODER(kAllTargets, kNumberTypeInt8, PrimitiveType_AvgPoolFusion, CPUOpCoderCreator<PoolingInt8Coder>)
+REG_OPERATOR_CODER(kAllTargets, kNumberTypeInt8, PrimitiveType_MaxPoolFusion, CPUOpCoderCreator<PoolingInt8Coder>)
 }  // namespace mindspore::lite::micro::nnacl

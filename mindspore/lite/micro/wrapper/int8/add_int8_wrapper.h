@@ -18,7 +18,6 @@
 #define MINDSPORE_LITE_MICRO_WRAPPER_INT8_ADD_INT8_WRAPPER_H_
 #include <string.h>
 #include "nnacl/int8/matmul_int8.h"
-#include "src/runtime/thread_pool.h"
 #include "nnacl/int8/add_int8.h"
 #include "nnacl/arithmetic.h"
 
@@ -27,7 +26,7 @@ extern "C" {
 #endif
 
 typedef struct {
-  AddQuantParameter para_;
+  AddQuantParameter *para_;
   ArithmeticParameter *arith_para_;
   int in_size_;
   int out_size_;
@@ -39,9 +38,9 @@ typedef struct {
   int8_t *output_data_;
 } AddArgs;
 
-int AddBroadcastRun(void *cdata, int task_id);
+int AddBroadcastInt8Run(void *cdata, int task_id);
 
-int AddRun(void *cdata, int task_id);
+int AddInt8Run(void *cdata, int task_id);
 
 #ifdef __cplusplus
 }

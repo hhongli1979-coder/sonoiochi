@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_MICRO_ADAPTER_FP32_MATMUL_FP32_WRAPPER_H_
-#define MINDSPORE_LITE_MICRO_ADAPTER_FP32_MATMUL_FP32_WRAPPER_H_
+#ifndef MINDSPORE_LITE_MICRO_WRAPPER_FP32_MATMUL_FP32_WRAPPER_H_
+#define MINDSPORE_LITE_MICRO_WRAPPER_FP32_MATMUL_FP32_WRAPPER_H_
 #include <string.h>
 #include "nnacl/fp32/matmul_fp32.h"
 #ifdef __cplusplus
@@ -30,4 +30,4 @@ void InitMatrixB(const float *src_ptr, float *dst_ptr, const MatMulParameter *pa
 }
 #endif
 
-#endif  // MINDSPORE_LITE_MICRO_ADAPTER_FP32_MATMUL_FP32_WRAPPER_H_
+#endif  // MINDSPORE_LITE_MICRO_WRAPPER_FP32_MATMUL_FP32_WRAPPER_H_

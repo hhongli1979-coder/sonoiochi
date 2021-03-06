@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "micro/coder/opcoders/base/full_connection_base_coder.h"
+#include "coder/opcoders/base/full_connection_base_coder.h"
 
 namespace mindspore::lite::micro {
 FullConnectionBaseCoder::~FullConnectionBaseCoder() { fc_param_ = nullptr; }

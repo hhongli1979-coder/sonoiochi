@@ -239,7 +239,7 @@ static const char debug_utils_c[] =
   "}\n"
   "\n"
   "void PrintTensor(MicroTensor *tensor, FILE *output_file, const char *is_input) {\n"
-  "  if (output_file != NULL) {\n"
+  "  if (output_file == NULL) {\n"
   "    MICRO_ERROR(\"output file is NULL\");\n"
   "    return;\n"
   "  }\n"

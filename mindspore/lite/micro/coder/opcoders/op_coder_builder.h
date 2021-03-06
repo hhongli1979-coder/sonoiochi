@@ -18,7 +18,7 @@
 
 #include <vector>
 #include <memory>
-#include "micro/coder/opcoders/op_coder.h"
+#include "coder/opcoders/op_coder.h"
 #include "micro/coder/allocator/allocator.h"
 
 namespace mindspore::lite::micro {
