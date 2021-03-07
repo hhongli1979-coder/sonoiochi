@@ -555,7 +555,7 @@ class DihedralForceWithAtomEnergy(PrimitiveWithInfer):
     """
     DihedralForceWithAtomEnergy:
 
-    Caculate dihedral force and potential energy together.
+    Calculate dihedral force and potential energy together.
 
     The calculation formula is the same as operator DihedralForce() and DihedralEnergy().
 
@@ -863,7 +863,7 @@ class Dihedral14LJForce(PrimitiveWithInfer):
     """
     Dihedral14LJForce:
 
-    Caculate the Lennard-Jones part of 1,4 dihedral force correction for
+    Calculate the Lennard-Jones part of 1,4 dihedral force correction for
     each necessary dihedral terms on the corresponding atoms. Assume the
     number of necessary dihedral 1,4 terms is M, the number of atoms is N,
     and the number of Lennard-Jones types for all atoms is P, which means
@@ -939,7 +939,7 @@ class Dihedral14LJEnergy(PrimitiveWithInfer):
     """
     Dihedral14LJEnergy:
 
-    Caculate the Lennard-Jones part of 1,4 dihedral energy correction for
+    Calculate the Lennard-Jones part of 1,4 dihedral energy correction for
     each necessary dihedral terms on the corresponding atoms.
 
     .. math:, the :
@@ -1166,7 +1166,7 @@ class Dihedral14CFEnergy(PrimitiveWithInfer):
     """
     Dihedral14CFEnergy:
     
-    Caculate the Coulumb part of 1,4 dihedral energy correction for
+    Calculate the Coulumb part of 1,4 dihedral energy correction for
     each necessary dihedral terms on the corresponding atoms.
 
     .. math::
@@ -1364,7 +1364,7 @@ class NeighborListUpdate(PrimitiveWithInfer):
         - **skin** (float32) - the overflow value of cutoff to maintain a
         neighbor list.
         - **cutoff_square** (float32) - the suqare value of cutoff.
-        - **half_skin_square** (float32) - skin*skin/4, indicates the maximun
+        - **half_skin_square** (float32) - skin*skin/4, indicates the maximum
         square value of the distance atom allowed to move between two updates.
         - **cutoff_with_skin** (float32) - cutoff + skin, indicates the
         radius of the neighbor list for each atom.
@@ -1642,7 +1642,7 @@ class PMEExcludedForce(PrimitiveWithInfer):
     Supported Platforms:
         ```GPU```
     
-    Exmaples:
+    Examples:
     """
 
     @prim_attr_register
@@ -1782,7 +1782,7 @@ class LJEnergy(PrimitiveWithInfer):
     """
     LJEnergy:
 
-    Caculate the Van der Waals interaction energy described by Lennard-Jones
+    Calculate the Van der Waals interaction energy described by Lennard-Jones
     potential for each atom. Assume the number of atoms is N, and the number
     of Lennard-Jones types for all atoms is P, which means there will be
     Q = P*(P+1)/2 types of possible Lennard-Jones interactions for all kinds
