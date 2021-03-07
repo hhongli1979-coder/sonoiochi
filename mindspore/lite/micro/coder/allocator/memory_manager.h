@@ -18,56 +18,70 @@
 #define MINDSPORE_LITE_MICRO_CODER_MEMORY_MANAGER_H_
 
 #include <map>
+#include <string>
 #include <vector>
 #include <memory>
 #include <utility>
 #include "src/tensor.h"
 
 namespace mindspore::lite::micro {
-class OperatorCoder;
+typedef struct {
+  void *addr_;
+  size_t size_;
+} Workspace;
 
 enum Status { kUnused = 0, kReused = 1 };
-
 class Membuf {
  public:
   Membuf(Status status, size_t size, size_t offset) : status_(status), size_(size), offset_(offset) {}
-  Membuf(Tensor *key, Status status, size_t size, size_t offset)
+  Membuf(void *key, Status status, size_t size, size_t offset)
       : key_(key), status_(status), size_(size), offset_(offset) {}
   ~Membuf() = default;
-  Tensor *key_ = nullptr;
+  void *key_ = nullptr;
   Status status_;
   size_t size_;
   size_t offset_;
 };
 using MembufPtr = std::shared_ptr<Membuf>;
 
+class NodeInfo {
+ public:
+  NodeInfo(const std::string &name, const std::vector<Tensor *> &inputs, const std::vector<Tensor *> &outputs,
+           const std::vector<Workspace> &workspaces)
+      : name_(name), inputs_(inputs), outputs_(outputs), workspaces_(workspaces) {}
+  std::string name() { return name_; }
+  std::vector<Tensor *> inputs() { return inputs_; }
+  std::vector<Tensor *> outputs() { return outputs_; }
+  std::vector<Workspace> workspaces() { return workspaces_; }
+
+ private:
+  std::string name_;
+  std::vector<Tensor *> inputs_;
+  std::vector<Tensor *> outputs_;
+  std::vector<Workspace> workspaces_;
+};
+
 class MemoryManager {
  public:
   MemoryManager() = default;
   ~MemoryManager() = default;
 
-  int AssignMemory(const std::vector<std::unique_ptr<OperatorCoder>> &nodes);
+  int AssignMemory(const std::vector<std::unique_ptr<NodeInfo>> &nodes);
+  std::map<void *, size_t> variables_offset() { return variables_offset_; }
   size_t GetAllocatedSize() const;
-  std::map<Tensor *, size_t> variables_offset() { return variables_offset_; }
 
  private:
-  void AssignOutputs(const std::unique_ptr<OperatorCoder> &node);
-  void ReleaseInputs(const std::unique_ptr<OperatorCoder> &node);
-
+  void ReleaseInputs(const std::unique_ptr<NodeInfo> &node);
   void SplitMembuf(size_t index, size_t size);
   void MergeMembuf();
-  void UpdataMembufInfo(const MembufPtr &membuf, Tensor *key);
-  void AssignNewMembuf(Tensor *key, size_t size);
-  void ReuseExistedMembuf(size_t index, Tensor *key, size_t size);
-
-  std::map<size_t, size_t> GetReusableMembufMap(size_t size);
-
-  void StoreMembufListInfo(const std::unique_ptr<OperatorCoder> &node);
+  void Assign(void *key, size_t size);
+  void AssignNewMembuf(void *key, size_t size);
+  void ReuseExistedMembuf(size_t index, void *key, size_t size);
 
  private:
   std::vector<MembufPtr> membuf_list_;
   std::vector<std::pair<size_t, std::vector<MembufPtr>>> all_membuf_list_info_;
-  std::map<Tensor *, size_t> variables_offset_;
+  std::map<void *, size_t> variables_offset_;
 };
 
 }  // namespace mindspore::lite::micro

@@ -16,6 +16,7 @@
 
 #include "coder/generator/component/common_component.h"
 #include <memory>
+#include "coder/allocator/allocator.h"
 #include "coder/generator/component/const_blocks/license.h"
 #include "coder/utils/type_cast.h"
 #include "coder/log.h"
@@ -44,15 +45,10 @@ void CodeInputAndOutputState(std::ofstream &ofs, const std::string &module_name)
       << "const MicroTensorList *" << module_name << "_GetOutputs();\n\n";
 }
 
-void PrintMicroTensors(std::ofstream &ofs, std::vector<Tensor *> tensors, const std::string &name,
-                       const std::map<Tensor *, std::string> &tensors_map) {
+void PrintMicroTensors(std::ofstream &ofs, std::vector<Tensor *> tensors, const std::string &name) {
+  MemoryAllocator *allocator = MemoryAllocator::GetInstance();
   for (size_t i = 0; i < tensors.size(); ++i) {
     Tensor *tensor = tensors[i];
-    auto item = tensors_map.find(tensor);
-    if (item == tensors_map.end()) {
-      MS_LOG(ERROR) << "nonexistent tensor";
-      break;
-    }
     ofs << "  static int dim[] = {";
     for (size_t j = 0; j < tensor->shape().size(); ++j) {
       ofs << tensor->shape()[j] << ", ";
@@ -62,7 +58,7 @@ void PrintMicroTensors(std::ofstream &ofs, std::vector<Tensor *> tensors, const 
         << "  " << name << "[" << i << "].dim = dim;\n"
         << "  " << name << "[" << i << "].type = " << EnumMicroTensorDataType(tensor->data_type()) << ";\n"
         << "  " << name << "[" << i << "].format = " << std::to_string(tensor->format()) << ";\n"
-        << "  " << name << "[" << i << "].data =" << item->second << ";\n";
+        << "  " << name << "[" << i << "].data =" << allocator->GetRuntimeAddr(tensor) << ";\n";
   }
 }
 
@@ -96,7 +92,7 @@ void CodeInputAndOutputImplement(std::ofstream &ofs, const std::string &module_n
   ofs << "const MicroTensorList* " << module_name << "_GetOutputs() {\n"
       << "  static MicroTensor " << output_name << "[" << output_num << "] ;\n";
 
-  PrintMicroTensors(ofs, outputs, output_name, ctx->tensors_map());
+  PrintMicroTensors(ofs, outputs, output_name);
   ofs << "  static MicroTensorList  " << module_name << "_TensorArray;\n"
       << "  " << module_name << "_TensorArray.num = " << output_num << ";\n"
       << "  " << module_name << "_TensorArray.tensor = &" << output_name << "[0];\n"
@@ -183,7 +179,7 @@ void CodeFreeResourceImplement(std::ofstream &ofs, const std::string &module_nam
   }
   ofs << "  void *allocated[] = {";
   size_t num = 0;
-  for (const auto &item : ctx->tensors_map()) {
+  for (const auto &item : ctx->packed_weights()) {
     Tensor *tensor = item.first;
     std::string name = item.second;
     if (tensor->data_c() != nullptr && tensor->category() != Tensor::Category::CONST_TENSOR) {

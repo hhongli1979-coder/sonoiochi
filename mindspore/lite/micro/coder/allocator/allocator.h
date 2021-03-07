@@ -53,40 +53,22 @@ class MemoryAllocator {
   MemoryAllocator &operator=(const MemoryAllocator &) = delete;
 
   /*
-   * Record Runtime's addrs of model
-   */
-  void RecordRuntimeAddrs(const std::string &net_input_addr, const std::string &net_buffer_addr,
-                          const std::string &net_weight_addr);
-  /*
    * assign model's input, original weights and all tensors memory addr
    */
   int Assign(const std::vector<Tensor *> &inputs, const std::vector<std::unique_ptr<OperatorCoder>> &nodes);
-
-  // allocator holds the space malloced by opcoders, will free before session coder destroy
-  void Free();
   /*
    * malloc new weight or bias at Prepare
    * in view of weight, bias and workspace
    */
-
-  void *Malloc(TypeId type_id, size_t size, MallocType type) {
-    if (type != kWorkspace) {
-      return MallocWeightTensor(type_id, size, type);
-    }
-    if (size == 0 && size >= UINT_MAX) {
-      return nullptr;
-    }
-
-    void *buffer = malloc(size);
-    if (buffer == nullptr) {
-      MS_LOG(ERROR) << "malloc memory failed";
-      return nullptr;
-    }
-    AssignWorkspaces(buffer, size);
-    allocated_.push_back(buffer);
-    return buffer;
-  }
-
+  void *Malloc(TypeId type_id, size_t size, MallocType type);
+  /*
+   * allocator holds the space malloced by opcoders, will free before session coder destroy
+   */
+  void Free();
+  /*
+   * Record Runtime's addrs of model
+   */
+  void SetRuntimeAddrs(const std::string &input_name, const std::string &buffer_name, const std::string &weight_name);
   /*
    * get the actual runtime address with it's type,
    * including tensor, workspace
@@ -110,22 +92,15 @@ class MemoryAllocator {
     if (item != inputs_addr_.end()) {
       return type_info + item->second;
     }
-    item = workspaces_addr_.find(variable);
-    if (item != workspaces_addr_.end()) {
+    item = variable_offset_.find(variable);
+    if (item != variable_offset_.end()) {
       return type_info + wrap(item->second);
     }
-
-    auto iter = std::find_if(
-      tensors_addr_.begin(), tensors_addr_.end(),
-      [&variable](const std::pair<Tensor *, std::string> &a) { return variable == reinterpret_cast<void *>(a.first); });
-    if (iter != tensors_addr_.end()) {
-      return type_info + wrap(iter->second);
-    }
     // find variable in weights map
-    iter =
-      std::find_if(malloc_weights_addr_.begin(), malloc_weights_addr_.end(),
+    auto iter =
+      std::find_if(packed_weights_addr_.begin(), packed_weights_addr_.end(),
                    [&variable](const std::pair<Tensor *, std::string> &a) { return variable == (a.first)->data_c(); });
-    if (iter != malloc_weights_addr_.end()) {
+    if (iter != packed_weights_addr_.end()) {
       return iter->second;
     }
     // origin weight
@@ -139,44 +114,40 @@ class MemoryAllocator {
     return "";
   }
 
-  std::map<Tensor *, std::string> tensors_map() const;
-
   /**
-   * @return weight tensor map which
+   * @return weight tensor map
    */
   std::map<std::string, Tensor *> saved_weights() const { return saved_weights_addr_; }
-  size_t total_buffer_size() const { return tensors_size_ + workspace_size_; }
-  void enable_is_next() { is_next_ = true; }
+  std::map<Tensor *, std::string> packed_weights() const { return packed_weights_addr_; }
+
+  size_t total_buffer_size() const { return total_buffer_size_; }
+  void EnableNext();
 
  private:
   void *MallocWeightTensor(TypeId type_id, size_t size, MallocType type);
+  void AssignOriginWeights(const std::vector<std::unique_ptr<OperatorCoder>> &nodes);
   int AssignTensors(const std::vector<std::unique_ptr<OperatorCoder>> &nodes);
-  void AssignGraphInputs(const std::vector<Tensor *> &inputs);
-  void AssignWorkspaces(void *addr, size_t size);
-  void RecordOriginWeightsAddr(const std::vector<std::unique_ptr<OperatorCoder>> &nodes);
-  void RecordTensorsAddr(const std::map<Tensor *, size_t> &offsets);
 
  private:
   MemoryAllocator() = default;
-
   ~MemoryAllocator() = default;
 
-  std::map<void *, std::string> workspaces_addr_;
-  size_t workspace_size_{0};
-  size_t tensors_size_{0};
+  std::map<void *, std::string> variable_offset_;
+  size_t total_buffer_size_{0};
   size_t weight_index_{0};
 
-  bool is_next_{false};
-  size_t offset_{0};
   std::vector<void *> allocated_;
   std::map<std::string, Tensor *> saved_weights_addr_;
   std::map<Tensor *, std::string> origin_weights_addr_;
-  std::map<Tensor *, std::string> malloc_weights_addr_;
-  std::map<Tensor *, std::string> tensors_addr_;
+  std::map<Tensor *, std::string> packed_weights_addr_;
   std::map<void *, std::string> inputs_addr_;
-  std::string net_input_addr_;
-  std::string net_buffer_addr_;
-  std::string net_weight_addr_;
+
+  std::vector<std::vector<Workspace>> nodes_workspaces_;
+  std::vector<Workspace> node_workspaces_;
+
+  std::string input_name_;
+  std::string buffer_name_;
+  std::string weight_name_;
 };
 }  // namespace mindspore::lite::micro
 #endif  // MINDSPORE_LITE_MICRO_CODER_MEMORY_ALLOCATOR_H_

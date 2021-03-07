@@ -42,10 +42,11 @@ class CoderContext {
   void set_train_blocks(const std::vector<std::string> &train_blocks) { train_blocks_ = train_blocks; }
   std::vector<std::string> train_blocks() const { return train_blocks_; }
 
-  void set_tensor_map(const std::map<Tensor *, std::string> &tensor_map) {
-    tensors_map_.insert(tensor_map.begin(), tensor_map.end());
+  void set_packed_weights(const std::map<Tensor *, std::string> &packed_weights) {
+    packed_weights_.insert(packed_weights.begin(), packed_weights.end());
   }
-  std::map<Tensor *, std::string> tensors_map() const { return tensors_map_; }
+  std::map<Tensor *, std::string> packed_weights() const { return packed_weights_; }
+
   void set_saved_weights(const std::map<std::string, Tensor *> &saved_weights) { saved_weights_ = saved_weights; }
   std::map<std::string, Tensor *> saved_weights() const { return saved_weights_; }
 
@@ -82,7 +83,7 @@ class CoderContext {
   // primitive const tensors, parsed from model, without packed.
   std::map<std::string, Tensor *> saved_weights_;
   // all tensors, include parsed from model and packed tensors.
-  std::map<Tensor *, std::string> tensors_map_;
+  std::map<Tensor *, std::string> packed_weights_;
   // workspace's size.
   size_t total_buffer_size_{0};
   // model's input tensor data's address.

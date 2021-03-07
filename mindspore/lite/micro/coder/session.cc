@@ -79,8 +79,8 @@ int CoderSession::InferShape() {
 }
 
 void CoderSession::EndCode() {
-  context_->set_tensor_map(allocator_->tensors_map());
   context_->set_saved_weights(allocator_->saved_weights());
+  context_->set_packed_weights(allocator_->packed_weights());
   context_->set_total_buffer_size(allocator_->total_buffer_size());
   context_->set_graph_inputs(coder_graph_->input_tensors());
   context_->set_graph_outputs(coder_graph_->output_tensors());
@@ -97,17 +97,18 @@ void CoderSession::EndCode() {
 
 int CoderSession::Run() {
   MS_LOG(INFO) << "start run opcoders";
-  // 1. assign memory
+  // 1. prepare, init model parameters
+  for (const auto &op_coder : op_coders_) {
+    MS_CHECK_PTR(op_coder);
+    int ret = op_coder->Prepare(context_.get());
+    MS_CHECK_RET_CODE(ret, "prepare coder " << op_coder->ID() << " failed");
+    allocator_->EnableNext();
+  }
+  // 2. assign memory
   std::vector<lite::Tensor *> inputs = coder_graph_->input_tensors();
   int ret = allocator_->Assign(inputs, op_coders_);
   MS_CHECK_RET_CODE(ret, "assign memory failed");
-  // 2. prepare, init model parameters
-  for (const auto &op_coder : op_coders_) {
-    MS_CHECK_PTR(op_coder);
-    ret = op_coder->Prepare(context_.get());
-    MS_CHECK_RET_CODE(ret, "prepare coder " << op_coder->ID() << " failed");
-    allocator_->enable_is_next();
-  }
+
   // 3. docode, write operator code
   for (const auto &op_coder : op_coders_) {
     MS_CHECK_PTR(op_coder);
@@ -168,7 +169,7 @@ int CoderSession::Init(const std::string &model_path) {
   MS_CHECK_PTR(model);
   coder_graph_ = std::make_unique<CoderGraph>(model);
   context_ = std::make_unique<CoderContext>();
-  allocator_->RecordRuntimeAddrs(context_->input_name(), context_->buffer_name(), context_->weight_name());
+  allocator_->SetRuntimeAddrs(context_->input_name(), context_->buffer_name(), context_->weight_name());
   MS_LOG(INFO) << "CoderSession::Init done";
   return RET_OK;
 }
@@ -314,7 +315,7 @@ int CoderSession::InitCodeGraph() {
 
 int CoderSession::CompileGraph() {
   MS_LOG(INFO) << "CompileGraph";
-  MS_CHECK_RET_CODE(InitCodeGraph(), "InitGraphInOutTensors failed");
+  MS_CHECK_RET_CODE(InitCodeGraph(), "init coder graph failed");
   MS_CHECK_RET_CODE(InferShape(), "do infershape failed!");
   MS_CHECK_RET_CODE(CreateOpCoders(), "CreateOpCoders failed!");
   MS_CHECK_RET_CODE(InitTensorsRef(), "InitTensorsRefcount failed!");
