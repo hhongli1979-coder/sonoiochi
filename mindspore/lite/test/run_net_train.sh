@@ -386,10 +386,10 @@ mkdir -p ${benchmark_train_test_path}
 cp -a ${ms_models_path}/*.ms ${benchmark_train_test_path} || exit 1
 
 # Run on x86
-echo "start Run x86 ..."
-Run_x86 &
-Run_x86_PID=$!
-sleep 1
+# echo "start Run x86 ..."
+# Run_x86 &
+# Run_x86_PID=$!
+# sleep 1
 
 
 # Run on arm64
@@ -404,8 +404,8 @@ Run_arm arm32
 Run_arm32_status=$?
 sleep 1
 
-wait ${Run_x86_PID}
-Run_x86_status=$?
+# wait ${Run_x86_PID}
+# Run_x86_status=$?
 cat ${run_benchmark_train_result_file}
 
 END=$(date +%s.%N)
@@ -423,11 +423,11 @@ function Print_Benchmark_Result() {
 
 result=0
 # Check benchmark_train result and return value
-if [[ ${Run_x86_status} != 0 ]];then
-    echo "Run_x86 failed"
-    cat ${run_x86_log_file}
-    result=1
-fi
+# if [[ ${Run_x86_status} != 0 ]];then
+#     echo "Run_x86 failed"
+#     cat ${run_x86_log_file}
+#     result=1
+# fi
 
 if [[ ${Run_arm64_status} != 0 ]];then
     echo "Run_arm64 failed"
