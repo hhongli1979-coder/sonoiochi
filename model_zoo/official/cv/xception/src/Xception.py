@@ -68,7 +68,7 @@ class Block(nn.Cell):
         if strides != 1:
             rep.append(nn.MaxPool2d(3, strides, pad_mode="same"))
         self.rep = nn.SequentialCell(*rep)
-        self.add = P.Add()
+        self.add = P.TensorAdd()
 
     def construct(self, inp):
         x = self.rep(inp)

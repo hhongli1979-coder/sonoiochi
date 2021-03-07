@@ -19,7 +19,7 @@ include "ops.fbs";
 namespace mindspore.schema;
 
 // This corresponds to the version.
-file_identifier "MSL1";
+file_identifier "MSL2";
 // File extension of any written files.
 file_extension "ms";
 
@@ -60,6 +60,7 @@ table Tensor {
     enableHuffmanCode: bool = false;
 }
 
+<<<<<<< HEAD
 union PrimitiveType {
     Concat,
     SoftMax,
@@ -286,6 +287,8 @@ union PrimitiveType {
     LayerNormGrad
 }
 
+=======
+>>>>>>> upstream/master
 enum QuantType: int {
     QUANT_NONE,
     AwareTraining,
