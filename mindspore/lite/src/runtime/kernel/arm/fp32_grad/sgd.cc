@@ -106,18 +106,16 @@ int SgdCPUKernel::ExecuteInit(int task_id) {
 
   if (count > 0) {
     DoSgdInit(weight, accumulate, gradient, stat, learning_rate, sgd_param_->dampening_, moment,
-              sgd_param_->use_nesterov_, start, end);
   }
-  return RET_OK;
-}
+  size_t length = in_tensors_.at(0)->ElementsNum();
 
-int SgdRun(void *cdata, int task_id) {
-  auto sgd_kernel = reinterpret_cast<SgdCPUKernel *>(cdata);
-  auto error_code = RET_OK;
-  if (sgd_kernel->get_optimizer_mode() == OptimizerKernel::WeightUpdateMode::VIRTUAL_BATCH) {
-    error_code = sgd_kernel->ExecuteVirtualBatch(task_id);
-  } else {
-    error_code = sgd_kernel->Execute(task_id);
+  size_t stride = UP_DIV(length, thread_count_);
+  size_t count = MSMIN(stride, length - stride * task_id);
+
+  size_t start = stride * task_id;
+  size_t end = start + count;
+
+  DoSgdInit(weight, accumulate, gradient, stat, learning_rate, sgd_param_->dampening_, moment,
   }
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "SGD run error task_id[" << task_id << "] error_code[" << error_code << "]";

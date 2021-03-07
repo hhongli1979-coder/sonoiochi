@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -184,6 +184,9 @@ bool SubstitutionList::ApplyIRToSubstitutions(const OptimizerPtr &optimizer, con
     for (auto &substitution : list_) {
       auto res = DoTransform(optimizer, node, substitution);
       if (res != nullptr) {
+        if (is_once_) {
+          return true;
+        }
         change = true;
         changes = true;
         node = res;
@@ -225,6 +228,9 @@ bool SubstitutionList::ApplySubstitutionToIR(const OptimizerPtr &optimizer, cons
     bool change = false;
     auto res = DoTransform(optimizer, node, substitution);
     if (res != nullptr) {
+      if (is_once_) {
+        return true;
+      }
       change = true;
       changes = true;
       node = res;
@@ -235,27 +241,6 @@ bool SubstitutionList::ApplySubstitutionToIR(const OptimizerPtr &optimizer, cons
 #ifdef ENABLE_PROFILE
   MsProfile::StatTime("opt.transform." + optimizer->name(), GetTime() - start);
 #endif
-  return changes;
-}
-
-bool SubstitutionList::ApplySubstitutionsToIRForIsolate(const OptimizerPtr &optimizer) const {
-  const auto &manager = optimizer->manager();
-  const auto &nodes = manager->isolate_nodes();
-  bool changes = false;
-  bool loop = true;
-  while (loop) {
-    loop = false;
-    std::for_each(list_.cbegin(), list_.cend(), [&](const auto &substitution) {
-      std::for_each(nodes.cbegin(), nodes.cend(), [&](const auto &node) {
-        bool change = ApplySubstitutionToIR(optimizer, node, substitution);
-        changes = changes || change;
-        loop = loop || change;
-      });
-    });
-    if (is_once_) {
-      break;
-    }
-  }
   return changes;
 }
 
@@ -335,18 +320,6 @@ bool SubstitutionList::operator()(const FuncGraphPtr &func_graph, const Optimize
     changes = ApplyIRToSubstitutions(optimizer, func_graph);
   } else {
     changes = ApplySubstitutionsToIR(optimizer, func_graph);
-  }
-
-  bool has_isolate = !manager->isolate_nodes().empty();
-  if (has_isolate) {
-#ifdef ENABLE_PROFILE
-    double t = GetTime();
-#endif
-    bool change = ApplySubstitutionsToIRForIsolate(optimizer);
-    changes = changes || change;
-#ifdef ENABLE_PROFILE
-    MsProfile::StatTime("opt.isolate.transform." + optimizer->name(), GetTime() - t);
-#endif
   }
   return changes;
 }

@@ -96,3 +96,4 @@ TEST_F(MindDataTestTensorOpFusionPass, RandomCropDecodeResizeEnabled) {
   // EXPECT_EQ((*func_it)->Name(), kRandomCropDecodeResizeOp);
   // EXPECT_EQ(++func_it, tfuncs.end());
 }
+

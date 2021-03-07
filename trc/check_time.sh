@@ -6,7 +6,6 @@ work_dir=/data/local/yoni
 adb=/opt/tools/platform-tools/adb
 model_name=mobilenetv2
 threads=1
-checksum="false"
 app_path=${base}/mindspore/lite/build/tools/benchmark_train/benchmark_train
 in_folder=${base}/trc/system_test/train_io
 
@@ -39,8 +38,7 @@ adb_cmd=$(cat <<-ENDM
         --expectedDataFile=${model_name}_output \
         --exportFile=${tmp_dir}/${model_name}_train_exported.ms \
         --timeProfiling=true \
-        --numThreads=${threads} \
-        --layerCheckSum=${checksum}
+        --numThreads=${threads}
 ENDM
    )
 
@@ -63,15 +61,11 @@ function run_pc() {
    --inDataFile="${in_folder}/${model_name}_input1.bin,${in_folder}/${model_name}_input2.bin" \
    --expectedDataFile="${in_folder}/${model_name}_output" \
    --timeProfiling=true \
-   --numThreads=${threads} \
-   --layerCheckSum=${checksum}
+   --numThreads=${threads}
 }
 platform="arm"
-while getopts "cfht:pdve:m:D" opt; do
+while getopts "fht:pdve:m:" opt; do
     case ${opt} in
-        c)
-           checksum="true"
-           ;;
         e)
            epoch_num=${OPTARG}
            echo "epoch is ${epoch_num}"

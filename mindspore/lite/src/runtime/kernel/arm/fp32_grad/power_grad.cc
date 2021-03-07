@@ -64,19 +64,7 @@ int PowerGradCPUKernel::Execute(int task_id) {
 
   return RET_OK;
 }
-
-int PowerGradRun(void *cdata, int task_id) {
-  auto power_kernel = reinterpret_cast<PowerGradCPUKernel *>(cdata);
-  auto error_code = power_kernel->Execute(task_id);
-  if (error_code != RET_OK) {
-    MS_LOG(ERROR) << "power grad error task_id[" << task_id << "] error_code[" << error_code << "]";
-    return RET_ERROR;
-  }
-  return RET_OK;
 }
-
-int PowerGradCPUKernel::Run() {
-  int error_code = ParallelLaunch(this->context_->thread_pool_, PowerGradRun, this, thread_count_);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "power grad function error error_code[" << error_code << "]";
     return RET_ERROR;

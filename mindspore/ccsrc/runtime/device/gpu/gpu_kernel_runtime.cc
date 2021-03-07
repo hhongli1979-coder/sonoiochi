@@ -40,6 +40,10 @@
 #ifdef ENABLE_DEBUGGER
 #include "debug/debug_services.h"
 #endif
+#ifdef ENABLE_DUMP_IR
+#include "debug/rdr/running_data_recorder.h"
+#include "debug/rdr/mem_address_recorder.h"
+#endif
 
 namespace mindspore {
 namespace device {
@@ -51,6 +55,9 @@ static const size_t PARAMETER_OUTPUT_INDEX = 0;
 
 bool GPUKernelRuntime::SyncStream() {
   if (!GPUDeviceManager::GetInstance().SyncStream(stream_)) {
+#ifdef ENABLE_DUMP_IR
+    mindspore::RDR::TriggerAll();
+#endif
     MS_LOG(ERROR) << "Call SyncStream error.";
     return false;
   }
@@ -229,6 +236,11 @@ bool GPUKernelRuntime::InitDevice() {
     MS_LOG(ERROR) << "No default CUDA stream found.";
     return false;
   }
+  GPUDeviceManager::GetInstance().CreateStream(&communication_stream_);
+  if (communication_stream_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid communication stream";
+    return false;
+  }
   return true;
 }
 
@@ -333,8 +345,6 @@ void GPUKernelRuntime::AllocInplaceNodeMemory(const session::KernelGraph *graph)
       auto prim = AnfAlgo::GetCNodePrimitive(node);
       auto index = GetValue<uint32_t>(prim->GetAttr("inplace_output_index"));
       AnfAlgo::SetOutputAddr(device_address, index, node.get());
-      MS_LOG(INFO) << "[inplace optimizer] group id: " << group.first << ", node: " << node->DebugString()
-                   << ", output_index: " << index;
     }
   }
 }
@@ -639,7 +649,10 @@ bool GPUKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph, bo
   }
   auto &kernels = graph->execution_order();
   int exec_order = 1;
-
+#ifdef ENABLE_DUMP_IR
+  std::string exec_order_tag = "graph_exec_order";
+  mindspore::RDR::RecordGraphExecOrder(SubModuleId::SM_KERNEL, exec_order_tag, kernels, graph->graph_id());
+#endif
   auto profiler_inst = profiler::gpu::GPUProfiler::GetInstance();
   MS_EXCEPTION_IF_NULL(profiler_inst);
 
@@ -653,7 +666,6 @@ bool GPUKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph, bo
     auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
     MS_EXCEPTION_IF_NULL(kernel_mod);
     if (AnfAlgo::IsInplaceNode(kernel, "skip")) {
-      MS_LOG(INFO) << "[inplace optimizer] skip node: " << kernel->DebugString();
       continue;
     }
 
@@ -681,6 +693,12 @@ bool GPUKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph, bo
       }
       return false;
     }
+#ifdef ENABLE_DUMP_IR
+    GPUMemInfo mem_info = {&kernel_inputs, &kernel_workspaces, &kernel_outputs};
+    std::string tag = "mem_address_list";
+    std::string op_name = kernel->fullname_with_scope();
+    mindspore::RDR::RecordMemAddressInfo(SubModuleId::SM_KERNEL, tag, op_name, mem_info);
+#endif
     if (!mock) {
       if (!profiling) {
         if (profiler_inst->GetEnableFlag()) {
@@ -963,8 +981,6 @@ bool GPUKernelRuntime::AllocKernelInputDynamicRes(const mindspore::AnfNodePtr &k
       if (i == input_index) {
         auto skip_node = AnfAlgo::GetInputNode(utils::cast<CNodePtr>(kernel), input_index);
         device_address = GetPrevNodeMutableOutputAddr(skip_node, 0, false);
-        MS_LOG(INFO) << "[inplace optimizer] aggregate: " << kernel->DebugString()
-                     << ", skip: " << skip_node->DebugString() << ", address: " << device_address->GetMutablePtr();
       }
     }
 
@@ -1251,6 +1267,7 @@ session::KernelWithIndex GPUKernelRuntime::GetPrevNodeOutput(const AnfNodePtr &n
 
   return addr_iter->second[i];
 }
+
 }  // namespace gpu
 }  // namespace device
 }  // namespace mindspore

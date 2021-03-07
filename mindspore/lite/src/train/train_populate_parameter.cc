@@ -537,7 +537,6 @@ OpParameter *PopulateArithmeticGradParameter(const mindspore::lite::PrimitiveC *
 OpParameter *PopulateResizeGradParameter(const mindspore::lite::PrimitiveC *primitive) {
   ResizeGradParameter *resizeGrad_parameter =
     reinterpret_cast<ResizeGradParameter *>(malloc(sizeof(ResizeGradParameter)));
-  if (resizeGrad_parameter == nullptr) {
     MS_LOG(ERROR) << "malloc resize grad parameter failed.";
     return nullptr;
   }
@@ -552,8 +551,6 @@ OpParameter *PopulateResizeGradParameter(const mindspore::lite::PrimitiveC *prim
 
 void PopulateTrainParameters() {
   lite::Registry ApplyMomentumParameterRegistry(schema::PrimitiveType_ApplyMomentum, PopulateApplyMomentumParameter);
-  lite::Registry BiasGradParameterRegistry(schema::PrimitiveType_BiasGrad, PopulateBiasGradParameter);
-  lite::Registry SoftmaxCrossEntropyParameterRegistry(schema::PrimitiveType_SoftmaxCrossEntropy,
                                                       PopulateSoftmaxCrossEntropyParameter);
   lite::Registry SparseSoftmaxCrossEntropyParameterRegistry(schema::PrimitiveType_SparseSoftmaxCrossEntropy,
                                                             PopulateSparseSoftmaxCrossEntropyParameter);
@@ -597,6 +594,7 @@ void PopulateTrainParameters() {
   lite::Registry SqrtGradParameterRegistry(schema::PrimitiveType_SqrtGrad, DefaultPopulateParameter);
   lite::Registry RsqrtGradParameterRegistry(schema::PrimitiveType_RsqrtGrad, DefaultPopulateParameter);
   lite::Registry ResizeGradParameterRegistry(schema::PrimitiveType_ResizeGrad, PopulateResizeGradParameter);
+
 }
 
 }  // namespace kernel

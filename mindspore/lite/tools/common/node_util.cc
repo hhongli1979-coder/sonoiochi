@@ -53,7 +53,7 @@ static const std::vector<schema::PrimitiveType> nhwcOpAllInputList = {
   schema::PrimitiveType_PoolingGrad, schema::PrimitiveType_ActivationGrad, schema::PrimitiveType_Conv2DGradFilter,
   schema::PrimitiveType_BNGrad, schema::PrimitiveType_ResizeGrad};
 
-// index {} mean all inputs need insert
+  // index {} mean all inputs need insert
 static std::unordered_map<schema::PrimitiveType, std::vector<int>> extNhwcInsertIndex = {
   {schema::PrimitiveType_BNGrad, {0, 1}},
   {schema::PrimitiveType_ApplyMomentum, {3}},

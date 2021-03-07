@@ -753,7 +753,6 @@ std::shared_ptr<PrimitiveC> PrimitiveC::Create(const Primitive &prim, const std:
     return NewPrimitiveC<AbsGrad>(prim, inputs, quantType);
   } else if (op_type == "SqrtGrad") {
     return NewPrimitiveC<SqrtGrad>(prim, inputs, quantType);
-  } else if (op_type == "RsqrtGrad") {
     return NewPrimitiveC<RsqrtGrad>(prim, inputs, quantType);
   } else if (op_type == "EluGrad") {
     return NewPrimitiveC<EluGrad>(prim, inputs, quantType);
@@ -764,9 +763,6 @@ std::shared_ptr<PrimitiveC> PrimitiveC::Create(const Primitive &prim, const std:
   } else if (op_type == "ResizeBilinearGrad") {
     return NewPrimitiveC<ResizeGrad>(prim, inputs, quantType);
   } else if ((op_type == "Conv2DBackpropInput")  && !train_flag) {
-    return NewPrimitiveC<DeConv2D>(prim, inputs, quantType);
-  } else {
-    MS_LOG(ERROR) << "Unsupported primitive type in Create : " << op_type;
     return nullptr;
   }
 }
