@@ -1290,3 +1290,9 @@ table UniformReal {
 table AbsGrad {
     transpose_a :bool;
 }
+
+table Splice {
+    context : [int];
+    forward_indexes : [int];
+    output_dim : int;
+}
