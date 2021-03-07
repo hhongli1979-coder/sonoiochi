@@ -19,20 +19,22 @@
 
 namespace mindspore {
 namespace lite {
-OpParameter *PopulateLayerNormGradParameter(const mindspore::lite::PrimitiveC *primitive) {
+OpParameter *PopulateLayerNormGradParameter(const void* prim) {
   auto layer_norm_grad_parameter = reinterpret_cast<LayerNormGradParameter *>(malloc(sizeof(LayerNormGradParameter)));
   if (layer_norm_grad_parameter == nullptr) {
     MS_LOG(ERROR) << "malloc LayerNormParameter failed.";
     return nullptr;
   }
   memset(layer_norm_grad_parameter, 0, sizeof(LayerNormGradParameter));
-  layer_norm_grad_parameter->op_parameter_.type_ = primitive->Type();
-  auto param = reinterpret_cast<mindspore::lite::LayerNormGrad *>(const_cast<mindspore::lite::PrimitiveC *>(primitive));
-  layer_norm_grad_parameter->begin_norm_axis_ = param->GetBeginNormAxis();
-  layer_norm_grad_parameter->begin_params_axis_ = param->GetBeginParameterAxis();
+  auto *primitive = static_cast<const schema::Primitive *>(prim);
+  layer_norm_grad_parameter->op_parameter_.type_ = primitive->value_type();
+  auto param = primitive->value_as_LayerNormGrad();
+  layer_norm_grad_parameter->begin_norm_axis_ = param->begin_norm_axis();
+  layer_norm_grad_parameter->begin_params_axis_ = param->begin_params_axis();
   return reinterpret_cast<OpParameter *>(layer_norm_grad_parameter);
 }
 
-Registry LayerNormParameterGradRegistry(schema::PrimitiveType_LayerNormGrad, PopulateLayerNormGradParameter);
+Registry g_layerNormGradParameterRegistry(schema::PrimitiveType_LayerNormGrad, PopulateLayerNormGradParameter, 
+                                          SCHEMA_CUR);
 }  // namespace lite
 }  // namespace mindspore

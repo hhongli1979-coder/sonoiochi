@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,29 +14,23 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_OPS_SQRT_GRAD_H_
-#define MINDSPORE_LITE_SRC_OPS_SQRT_GRAD_H_
-
-#include <vector>
-#include <set>
-#include <cmath>
-
-#include "src/ops/primitive_c.h"
+#ifndef MINDSPORE_CORE_OPS_GRAD_SQRT_GRAD_H_
+#define MINDSPORE_CORE_OPS_GRAD_SQRT_GRAD_H_
+#include "ops/primitive_c.h"
+#include "abstract/abstract_value.h"
+#include "utils/check_convert_utils.h"
 
 namespace mindspore {
-namespace lite {
+namespace ops {
+constexpr auto kNameSqrtGrad = "SqrtGrad";
 class SqrtGrad : public PrimitiveC {
  public:
-  SqrtGrad() = default;
+  SqrtGrad() : PrimitiveC(kNameSqrtGrad) { InitIOName({"out_backprop", "input"}, {"output"}); }
   ~SqrtGrad() = default;
-#ifdef PRIMITIVE_WRITEABLE
   MS_DECLARE_PARENT(SqrtGrad, PrimitiveC);
-  explicit SqrtGrad(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
-  int UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) override;
-#else
-  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
-#endif
+  void Init() {}
 };
-}  // namespace lite
+}  // namespace ops
 }  // namespace mindspore
-#endif  //  MINDSPORE_LITE_SRC_OPS_SQRT_GRAD_H_
+
+#endif  // MINDSPORE_CORE_OPS_GRAD_SQRT_GRAD_H_

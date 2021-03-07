@@ -186,8 +186,11 @@
 #include "ops/grad/de_conv2d_grad_filter.h"
 #include "ops/grad/div_grad.h"
 #include "ops/grad/dropout_grad.h"
+#include "ops/grad/elu_grad.h"
 #include "ops/grad/flatten_grad.h"
+#include "ops/grad/gelu_grad.h"
 #include "ops/grad/group_conv2d_grad_input.h"
+#include "ops/grad/layer_norm_grad.h"
 #include "ops/grad/log_grad.h"
 #include "ops/grad/max_pool_grad.h"
 #include "ops/grad/maximum_grad.h"
@@ -196,8 +199,11 @@
 #include "ops/grad/neg_grad.h"
 #include "ops/grad/pooling_grad.h"
 #include "ops/grad/power_grad.h"
+#include "ops/grad/resize_grad.h"
+#include "ops/grad/rsqrt_grad.h"
 #include "ops/grad/sigmoid_cross_entropy_with_logits_grad.h"
 #include "ops/grad/smooth_l1_loss_grad.h"
+#include "ops/grad/sqrt_grad.h"
 #include "ops/grad/sub_grad.h"
 #include "ops/fusion/activation.h"
 #include "ops/fusion/add_fusion.h"
@@ -307,6 +313,7 @@ FUNC_MSOP2SCHEMAOP_DECLARE(Dropout);
 FUNC_MSOP2SCHEMAOP_DECLARE(DropoutGrad);
 FUNC_MSOP2SCHEMAOP_DECLARE(Eltwise);
 FUNC_MSOP2SCHEMAOP_DECLARE(Elu);
+FUNC_MSOP2SCHEMAOP_DECLARE(EluGrad);
 FUNC_MSOP2SCHEMAOP_DECLARE(EmbeddingLookupFusion);
 FUNC_MSOP2SCHEMAOP_DECLARE(Equal);
 FUNC_MSOP2SCHEMAOP_DECLARE(ExpFusion);
@@ -325,12 +332,14 @@ FUNC_MSOP2SCHEMAOP_DECLARE(FullConnection);
 FUNC_MSOP2SCHEMAOP_DECLARE(FusedBatchNorm);
 FUNC_MSOP2SCHEMAOP_DECLARE(Gather);
 FUNC_MSOP2SCHEMAOP_DECLARE(GatherNd);
+FUNC_MSOP2SCHEMAOP_DECLARE(GeluGrad);
 FUNC_MSOP2SCHEMAOP_DECLARE(Greater);
 FUNC_MSOP2SCHEMAOP_DECLARE(GreaterEqual);
 FUNC_MSOP2SCHEMAOP_DECLARE(GroupConv2DGradInput);
 FUNC_MSOP2SCHEMAOP_DECLARE(HashtableLookup);
 FUNC_MSOP2SCHEMAOP_DECLARE(InstanceNorm);
 FUNC_MSOP2SCHEMAOP_DECLARE(LayerNormFusion);
+FUNC_MSOP2SCHEMAOP_DECLARE(LayerNormGrad);
 FUNC_MSOP2SCHEMAOP_DECLARE(LeakyRelu);
 FUNC_MSOP2SCHEMAOP_DECLARE(Less);
 FUNC_MSOP2SCHEMAOP_DECLARE(LessEqual);
@@ -379,6 +388,7 @@ FUNC_MSOP2SCHEMAOP_DECLARE(Reciprocal);
 FUNC_MSOP2SCHEMAOP_DECLARE(ReduceFusion);
 FUNC_MSOP2SCHEMAOP_DECLARE(Reshape);
 FUNC_MSOP2SCHEMAOP_DECLARE(Resize);
+FUNC_MSOP2SCHEMAOP_DECLARE(ResizeGrad);
 FUNC_MSOP2SCHEMAOP_DECLARE(Return);
 FUNC_MSOP2SCHEMAOP_DECLARE(ReverseSequence);
 FUNC_MSOP2SCHEMAOP_DECLARE(ReverseV2);
@@ -386,6 +396,7 @@ FUNC_MSOP2SCHEMAOP_DECLARE(Rfft);
 FUNC_MSOP2SCHEMAOP_DECLARE(ROIPooling);
 FUNC_MSOP2SCHEMAOP_DECLARE(Round);
 FUNC_MSOP2SCHEMAOP_DECLARE(Rsqrt);
+FUNC_MSOP2SCHEMAOP_DECLARE(RsqrtGrad);
 FUNC_MSOP2SCHEMAOP_DECLARE(QuantDTypeCast);
 FUNC_MSOP2SCHEMAOP_DECLARE(Scale);
 FUNC_MSOP2SCHEMAOP_DECLARE(ScaleFusion);
@@ -409,6 +420,7 @@ FUNC_MSOP2SCHEMAOP_DECLARE(SparseSoftmaxCrossEntropy);
 FUNC_MSOP2SCHEMAOP_DECLARE(SparseToDense);
 FUNC_MSOP2SCHEMAOP_DECLARE(Split);
 FUNC_MSOP2SCHEMAOP_DECLARE(Sqrt);
+FUNC_MSOP2SCHEMAOP_DECLARE(SqrtGrad);
 FUNC_MSOP2SCHEMAOP_DECLARE(Square);
 FUNC_MSOP2SCHEMAOP_DECLARE(SquaredDifference);
 FUNC_MSOP2SCHEMAOP_DECLARE(Squeeze);

@@ -604,10 +604,8 @@ OP_SCHEMA_DEF_END(LayerNormFusion)
 
 OP_SCHEMA_DEF(LayerNormGrad)
 OP_ATTR(begin_norm_axis, long)
-OP_ATTR_WITH_VALUE(epsilon, float, 0.00001)
-OP_ATTR(elementwise_affine, bool)
 OP_ATTR(begin_params_axis, long)
-OP_SCHEMA_DEF_END(LayerNormFusion)
+OP_SCHEMA_DEF_END(LayerNormGrad)
 
 OP_SCHEMA_DEF(LeakyRelu)
 OP_ATTR(negative_slope, float)
@@ -825,6 +823,11 @@ OP_ATTR(exclude_outside, long)
 OP_ATTR(extrapolation_value, float)
 OP_ATTR_ENUM(nearest_mode, NearestMode)
 OP_SCHEMA_DEF_END(Resize)
+
+OP_SCHEMA_DEF(ResizeGrad)
+OP_ATTR_ENUM(method, ResizeMethod)
+OP_ATTR(align_corners, bool)
+OP_SCHEMA_DEF_END(ResizeGrad)
 
 OP_SCHEMA_DEF(ReverseSequence)
 OP_ATTR(seq_dim, long)
