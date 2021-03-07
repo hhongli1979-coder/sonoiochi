@@ -33,21 +33,12 @@ static const std::vector<schema::PrimitiveType> nhwcOpList = {schema::PrimitiveT
                                                               schema::PrimitiveType_ApplyMomentum,
                                                               schema::PrimitiveType_SGD,
                                                               schema::PrimitiveType_Adam,
-<<<<<<< HEAD
                                                               schema::PrimitiveType_ResizeGrad,
-                                                              schema::PrimitiveType_Conv2D,
-                                                              schema::PrimitiveType_DeConv2D,
-                                                              schema::PrimitiveType_DepthwiseConv2D,
-                                                              schema::PrimitiveType_DeDepthwiseConv2D,
-                                                              schema::PrimitiveType_Pooling,
-                                                              schema::PrimitiveType_LocalResponseNormalization,
-=======
                                                               schema::PrimitiveType_AvgPoolFusion,
                                                               schema::PrimitiveType_MaxPoolFusion,
                                                               schema::PrimitiveType_Conv2DFusion,
                                                               schema::PrimitiveType_Conv2dTransposeFusion,
                                                               schema::PrimitiveType_LRN,
->>>>>>> upstream/master
                                                               schema::PrimitiveType_Resize,
                                                               schema::PrimitiveType_BatchNorm,
                                                               schema::PrimitiveType_FusedBatchNorm,
@@ -61,13 +52,9 @@ static const std::vector<schema::PrimitiveType> nhwcOpList = {schema::PrimitiveT
                                                               schema::PrimitiveType_SpaceToBatchND};
 
 static const std::vector<schema::PrimitiveType> nhwcOpAllInputList = {
-<<<<<<< HEAD
-  schema::PrimitiveType_PoolingGrad, schema::PrimitiveType_ActivationGrad, schema::PrimitiveType_Conv2DGradFilter,
-  schema::PrimitiveType_BNGrad, schema::PrimitiveType_ResizeGrad};
-=======
   schema::PrimitiveType_AvgPoolGrad, schema::PrimitiveType_MaxPoolGrad, schema::PrimitiveType_ActivationGrad,
-  schema::PrimitiveType_Conv2DBackpropFilterFusion, schema::PrimitiveType_BatchNormGrad};
->>>>>>> upstream/master
+  schema::PrimitiveType_Conv2DBackpropFilterFusion, schema::PrimitiveType_BatchNormGrad, 
+  schema::PrimitiveType_ResizeGrad};
 
   // index {} mean all inputs need insert
 static std::unordered_map<schema::PrimitiveType, std::vector<int>> extNhwcInsertIndex = {
