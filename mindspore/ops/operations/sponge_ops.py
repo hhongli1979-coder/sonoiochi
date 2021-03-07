@@ -1026,7 +1026,7 @@ class Dihedral14LJForceWithDirectCF(PrimitiveWithInfer):
 
         self.init_prim_io_names(
             inputs=['uint_crd_f', 'LJtype', 'charge', 'boxlength_f', 'a_14', 'b_14', 'lj_scale_factor',
-            'cf_scale_factor', 'LJ_type_A', 'LJ_type_B'],
+                    'cf_scale_factor', 'LJ_type_A', 'LJ_type_B'],
             outputs=['frc_f'])
         self.add_prim_attr('dihedral_14_numbers', self.dihedral_14_numbers)
         self.add_prim_attr('atom_numbers', self.atom_numbers)
