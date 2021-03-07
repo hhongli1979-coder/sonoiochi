@@ -168,53 +168,39 @@ int Resize::CalculateNewHeightAndWidth(const std::vector<lite::Tensor *> &inputs
     size_t shape_size = shape_tensor->ElementsNum();
     switch (shape_size) {
       case kQuadrupleNum: {
-        if (shape_tensor->data_type() == kNumberTypeInt32) {
-          auto data = reinterpret_cast<int32_t *>(shape_tensor->data_c());
-          if (data == nullptr) {
-            MS_LOG(INFO) << "Resize op size can't cast int.";
+        switch (shape_tensor->format()) {
+          case schema::Format_NCHW:
+            if (shape_tensor->data_type() == kNumberTypeInt32) {
+              new_height_ = reinterpret_cast<int32_t *>(shape_tensor->data_c())[2];
+              new_width_ = reinterpret_cast<int32_t *>(shape_tensor->data_c())[3];
+            } else if (shape_tensor->data_type() == kNumberTypeFloat32) {
+              new_height_ = reinterpret_cast<float *>(shape_tensor->data_c())[2] * input->Height();
+              new_width_ = reinterpret_cast<float *>(shape_tensor->data_c())[3] * input->Width();
+            } else {
+              new_height_ = reinterpret_cast<float16_t *>(shape_tensor->data_c())[2] * input->Height();
+              new_width_ = reinterpret_cast<float16_t *>(shape_tensor->data_c())[3] * input->Width();
+            }
+            break;
+          case schema::Format_NHWC:
+            if (shape_tensor->data_type() == kNumberTypeInt32) {
+              new_height_ = reinterpret_cast<int32_t *>(shape_tensor->data_c())[1];
+              new_width_ = reinterpret_cast<int32_t *>(shape_tensor->data_c())[2];
+            } else if (shape_tensor->data_type() == kNumberTypeFloat32) {
+              new_height_ = reinterpret_cast<float *>(shape_tensor->data_c())[1] * input->Height();
+              new_width_ = reinterpret_cast<float *>(shape_tensor->data_c())[2] * input->Width();
+            } else {
+              new_height_ = reinterpret_cast<float16_t *>(shape_tensor->data_c())[1] * input->Height();
+              new_width_ = reinterpret_cast<float16_t *>(shape_tensor->data_c())[2] * input->Width();
+            }
+            break;
+          default:
+            MS_LOG(INFO) << "Resize don't support tensor format.";
             return RET_INFER_INVALID;
-          }
-          switch (shape_tensor->format()) {
-            case schema::Format_NCHW:
-              new_height_ = data[2];
-              new_width_ = data[3];
-              break;
-            case schema::Format_NHWC:
-              new_height_ = data[1];
-              new_width_ = data[2];
-              break;
-            default:
-              MS_LOG(INFO) << "Resize don't support tensor format.";
-              return RET_INFER_INVALID;
-          }
-        } else if (shape_tensor->data_type() == kNumberTypeFloat32) {
-          auto data = reinterpret_cast<float *>(shape_tensor->data_c());
-          if (data == nullptr) {
-            MS_LOG(INFO) << "Resize op size can't cast float.";
-            return RET_INFER_INVALID;
-          }
-          switch (shape_tensor->format()) {
-            case schema::Format_NCHW:
-              new_height_ = data[2] * input->Height();
-              new_width_ = data[3] * input->Width();
-              break;
-            case schema::Format_NHWC:
-              new_height_ = data[1] * input->Height();
-              new_width_ = data[2] * input->Width();
-              break;
-            default:
-              MS_LOG(INFO) << "Resize don't support tensor format.";
-              return RET_INFER_INVALID;
-          }
         }
         break;
       }
       case kDoubleNum: {
         auto data = reinterpret_cast<int32_t *>(shape_tensor->data_c());
-        if (data == nullptr) {
-          MS_LOG(INFO) << "Resize op size can't cast float.";
-          return RET_INFER_INVALID;
-        }
         new_height_ = data[0];
         new_width_ = data[1];
         break;
@@ -224,10 +210,6 @@ int Resize::CalculateNewHeightAndWidth(const std::vector<lite::Tensor *> &inputs
         int scale;
         if (shape_tensor->data_type() == kNumberTypeInt32) {
           auto data = reinterpret_cast<int *>(shape_tensor->data_c());
-          if (data == nullptr) {
-            MS_LOG(INFO) << "Resize op size can't cast int.";
-            return RET_INFER_INVALID;
-          }
           scale = data[0];
         } else {
           MS_LOG(ERROR) << "Unsupported data type:" << shape_tensor->data_type();
