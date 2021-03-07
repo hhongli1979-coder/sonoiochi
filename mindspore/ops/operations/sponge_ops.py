@@ -35,7 +35,7 @@ class BondForce(PrimitiveWithInfer):
         F = (F_x, F_y, F_z) = 2*k*(1 - r_0/|dr|)*dr
 
     Inputs:
-        - **atom_numbers** (int32) - the number of atoms N. 
+        - **atom_numbers** (int32) - the number of atoms N.
         - **bond_numbers** (int32) - the number of harmonic bonds M.
         - **uint_crd_f** (Tensor, uint32) - [N, 3], the unsigned int coordinate
         value of each atom.
@@ -191,7 +191,7 @@ class BondAtomEnergy(PrimitiveWithInfer):
         validator.check_int(bond_k_shape[0], M, Rel.EQ, "bond_k_shape", cls_name)
         validator.check_int(bond_r0_shape[0], M, Rel.EQ, "bond_r0_shape", cls_name)
 
-        return [N, ]
+        return [N,]
 
     def infer_dtype(self, uint_crd_f_dtype, scaler_f_type, atom_a_type, atom_b_type, bond_k_type, bond_r0_type):
         validator.check_tensor_dtype_valid('uint_crd_f_dtype', uint_crd_f_dtype, [mstype.uint32], self.name)
@@ -244,7 +244,7 @@ class BondForceWithAtomEnergy(PrimitiveWithInfer):
         validator.check_int(bond_k_shape[0], M, Rel.EQ, "bond_k_shape", cls_name)
         validator.check_int(bond_r0_shape[0], M, Rel.EQ, "bond_r0_shape", cls_name)
 
-        return uint_crd_f_shape, [N, ]
+        return uint_crd_f_shape, [N,]
 
     def infer_dtype(self, uint_crd_f_dtype, scaler_f_type, atom_a_type, atom_b_type, bond_k_type, bond_r0_type):
         validator.check_tensor_dtype_valid('uint_crd_f_dtype', uint_crd_f_dtype, [mstype.uint32], self.name)
@@ -307,7 +307,7 @@ class BondForceWithAtomVirial(PrimitiveWithInfer):
         validator.check_int(bond_k_shape[0], M, Rel.EQ, "bond_k_shape", cls_name)
         validator.check_int(bond_r0_shape[0], M, Rel.EQ, "bond_r0_shape", cls_name)
 
-        return uint_crd_f_shape, [N, ]
+        return uint_crd_f_shape, [N,]
 
     def infer_dtype(self, uint_crd_f_dtype, scaler_f_type, atom_a_type, atom_b_type, bond_k_type, bond_r0_type):
         validator.check_tensor_dtype_valid('uint_crd_f_dtype', uint_crd_f_dtype, [mstype.uint32], self.name)
@@ -467,7 +467,7 @@ class DihedralEnergy(PrimitiveWithInfer):
         validator.check_int(gamc_shape[0], M, Rel.EQ, "gamc_shape", cls_name)
         validator.check_int(gams_shape[0], M, Rel.EQ, "gams_shape", cls_name)
         validator.check_int(pn_shape[0], M, Rel.EQ, "pn_shape", cls_name)
-        return [M, ]
+        return [M,]
 
     def infer_dtype(self, uint_crd_f_dtype, scaler_f_type, atom_a_type, atom_b_type, atom_c_type, atom_d_type,
                     ipn_type, pk_type, gamc_type, gams_type, pn_type):
@@ -532,7 +532,7 @@ class DihedralAtomEnergy(PrimitiveWithInfer):
         validator.check_int(gamc_shape[0], M, Rel.EQ, "gamc_shape", cls_name)
         validator.check_int(gams_shape[0], M, Rel.EQ, "gams_shape", cls_name)
         validator.check_int(pn_shape[0], M, Rel.EQ, "pn_shape", cls_name)
-        return [N, ]
+        return [N,]
 
     def infer_dtype(self, uint_crd_f_dtype, scaler_f_type, atom_a_type, atom_b_type, atom_c_type, atom_d_type,
                     ipn_type, pk_type, gamc_type, gams_type, pn_type):
@@ -596,7 +596,7 @@ class DihedralForceWithAtomEnergy(PrimitiveWithInfer):
         validator.check_int(gamc_shape[0], M, Rel.EQ, "gamc_shape", cls_name)
         validator.check_int(gams_shape[0], M, Rel.EQ, "gams_shape", cls_name)
         validator.check_int(pn_shape[0], M, Rel.EQ, "pn_shape", cls_name)
-        return uint_crd_f_shape, [N, ]
+        return uint_crd_f_shape, [N,]
 
     def infer_dtype(self, uint_crd_f_dtype, scaler_f_type, atom_a_type, atom_b_type, atom_c_type, atom_d_type,
                     ipn_type, pk_type, gamc_type, gams_type, pn_type):
@@ -735,7 +735,7 @@ class AngleEnergy(PrimitiveWithInfer):
         validator.check_int(atom_c_shape[0], M, Rel.EQ, "atom_c_shape", cls_name)
         validator.check_int(angle_k_shape[0], M, Rel.EQ, "angle_k_shape", cls_name)
         validator.check_int(angle_theta0_shape[0], M, Rel.EQ, "angle_theta0_shape", cls_name)
-        return [M, ]
+        return [M,]
 
     def infer_dtype(self, uint_crd_f_dtype, scaler_f_type, atom_a_type, atom_b_type, atom_c_type, angle_k_type,
                     angle_theta0_type):
@@ -791,7 +791,7 @@ class AngleAtomEnergy(PrimitiveWithInfer):
         validator.check_int(atom_c_shape[0], M, Rel.EQ, "atom_c_shape", cls_name)
         validator.check_int(angle_k_shape[0], M, Rel.EQ, "angle_k_shape", cls_name)
         validator.check_int(angle_theta0_shape[0], M, Rel.EQ, "angle_theta0_shape", cls_name)
-        return [N, ]
+        return [N,]
 
     def infer_dtype(self, uint_crd_f_dtype, scaler_f_type, atom_a_type, atom_b_type, atom_c_type, angle_k_type,
                     angle_theta0_type):
@@ -846,7 +846,7 @@ class AngleForceWithAtomEnergy(PrimitiveWithInfer):
         validator.check_int(atom_c_shape[0], M, Rel.EQ, "atom_c_shape", cls_name)
         validator.check_int(angle_k_shape[0], M, Rel.EQ, "angle_k_shape", cls_name)
         validator.check_int(angle_theta0_shape[0], M, Rel.EQ, "angle_theta0_shape", cls_name)
-        return uint_crd_f_shape, [N, ]
+        return uint_crd_f_shape, [N,]
 
     def infer_dtype(self, uint_crd_f_dtype, scaler_f_type, atom_a_type, atom_b_type, atom_c_type, angle_k_type,
                     angle_theta0_type):
@@ -871,7 +871,7 @@ class Dihedral14LJForce(PrimitiveWithInfer):
     for all kinds of atom pairs.
 
     .. math::
-        
+
         dr = (x_a-x_b, y_a-y_b, z_a-z_b)
         F = k*(-12*A/|dr|^{14} + 6*B/|dr|^{8})*dr
 
@@ -915,8 +915,8 @@ class Dihedral14LJForce(PrimitiveWithInfer):
             outputs=['frc_f'])
         self.add_prim_attr('dihedral_14_numbers', self.dihedral_14_numbers)
         self.add_prim_attr('atom_numbers', self.atom_numbers)
-    def infer_shape(self, uint_crd_f_shape, LJtype_shape, charge_shape, boxlength_f_shape, a_14_shape, b_14_shape, lj_scale_factor_shape,
-                    LJ_type_A_shape, LJ_type_B_shape):
+    def infer_shape(self, uint_crd_f_shape, LJtype_shape, charge_shape, boxlength_f_shape, a_14_shape,
+                    b_14_shape, lj_scale_factor_shape, LJ_type_A_shape, LJ_type_B_shape):
         return uint_crd_f_shape
 
     def infer_dtype(self, uint_crd_f_dtype, LJtype_dtype, charge_dtype, boxlength_f_type, a_14_type, b_14_type,
@@ -942,8 +942,8 @@ class Dihedral14LJEnergy(PrimitiveWithInfer):
     Calculate the Lennard-Jones part of 1,4 dihedral energy correction for
     each necessary dihedral terms on the corresponding atoms.
 
-    .. math:, the :
-        
+    .. math:
+
         dr = (x_a-x_b, y_a-y_b, z_a-z-b)
         E = k*(A/|dr|^{12} - B/|dr|^{6})
 
@@ -1001,14 +1001,14 @@ class Dihedral14LJForceWithDirectCF(PrimitiveWithInfer):
     Dihedral14LJForce(), and the Coulomb part is as follows:
 
     .. math::
-        
+
         dr = (x_a-x_b, y_a-y_b, z_a-z_b)
         F = -k*q_a*q_b/|r|^3*dr
 
     Inputs:
         - **cf_scale_factor** (Tensor, float) - [M,], the scale factor for the
         Coulomb part of force correction for each dihedral 1,4 terms.
-        
+
         The rest of the inputs is the same as operator Dihedral14LJForce().
 
     Outputs:
@@ -1025,8 +1025,8 @@ class Dihedral14LJForceWithDirectCF(PrimitiveWithInfer):
         self.atom_numbers = atom_numbers
 
         self.init_prim_io_names(
-            inputs=['uint_crd_f', 'LJtype', 'charge', 'boxlength_f', 'a_14', 'b_14', 'lj_scale_factor', 'cf_scale_factor',
-                    'LJ_type_A', 'LJ_type_B'],
+            inputs=['uint_crd_f', 'LJtype', 'charge', 'boxlength_f', 'a_14', 'b_14', 'lj_scale_factor',
+            'cf_scale_factor', 'LJ_type_A', 'LJ_type_B'],
             outputs=['frc_f'])
         self.add_prim_attr('dihedral_14_numbers', self.dihedral_14_numbers)
         self.add_prim_attr('atom_numbers', self.atom_numbers)
@@ -1165,17 +1165,17 @@ class Dihedral14LJAtomEnergy(PrimitiveWithInfer):
 class Dihedral14CFEnergy(PrimitiveWithInfer):
     """
     Dihedral14CFEnergy:
-    
+
     Calculate the Coulumb part of 1,4 dihedral energy correction for
     each necessary dihedral terms on the corresponding atoms.
 
     .. math::
-        
+
         dr = (x_a-x_b, y_a-y_b, z_a-z_b)
         E = k*q_a*q_b/|dr|
 
     Inputs:
-        The meaning and type of each input is the same as that of operator 
+        The meaning and type of each input is the same as that of operator
         Dihedral14LJForceWithDirectCF().
 
     Outputs:
@@ -1226,7 +1226,7 @@ class Dihedral14CFAtomEnergy(PrimitiveWithInfer):
     The calculation formula is the same as operator Dihedral14CFEnergy().
 
     Inputs:
-        The meaning and type of each input is the same as that of operator 
+        The meaning and type of each input is the same as that of operator
         Dihedral14LJForceWithDirectCF().
 
     Outputs:
@@ -1278,8 +1278,8 @@ class MDIterationLeapFrog(PrimitiveWithInfer):
 
     Detailed iteration formula can be found in this paper: A unified thermostat
     scheme for efficient configurational sampling for classical/quantum canonical
-    ensembles via molecular dynamics. DOI: 10.1063/1.4991621.   
-    
+    ensembles via molecular dynamics. DOI: 10.1063/1.4991621.
+
     Inputs:
         - **float4_numbers** (int32) - total length to store random numbers.
         - **atom_numbers** (int32) - the number of atoms N.
@@ -1297,7 +1297,7 @@ class MDIterationLeapFrog(PrimitiveWithInfer):
         mass of each atom.
         - **sqrt_mass** (Tensor, float32) - [N,], the inverse square root value
         of effect mass in Liu's dynamics of each atom.
-        
+
     Outputs:
         - **vel** (Tensor, float32) - [N, 3], the velocity of each atom.
         - **crd** (Tensor, float32) - [N, 3], the coordinate of each atom.
@@ -1375,7 +1375,7 @@ class NeighborListUpdate(PrimitiveWithInfer):
         between two updates of neighbor list.
         - **max_atom_in_grid_numbers** (int32) - the maximum number of atoms
         in one grid.
-        
+
         - **atom_numbers_in_grid_bucket** (Tensor, int32) - [G,], the number
         of atoms in each grid bucket.
         - **bucket** (Tensor, int32) - (Tensor,int32) - [G, M], the atom
@@ -1416,7 +1416,7 @@ class NeighborListUpdate(PrimitiveWithInfer):
 
     Supported Platforms:
         ```GPU```
-    
+
     Examples:
     """
 
@@ -1516,7 +1516,7 @@ class NeighborListUpdate(PrimitiveWithInfer):
         validator.check_int(excluded_numbers_shape[0], self.atom_numbers, Rel.EQ, "excluded_numbers_shape", self.name)
         validator.check_int(need_refresh_flag_shape[0], 1, Rel.EQ, "need_refresh_flag_shape", self.name)
 
-        return [1, ]
+        return [1,]
 
     def infer_dtype(self, atom_numbers_in_grid_bucket_dtype, bucket_dtype, crd_dtype, box_length_dtype, grid_N_dtype,
                     grid_length_inverse_dtype, atom_in_grid_serial_dtype, old_crd_dtype, crd_to_uint_crd_cof_dtype,
@@ -1587,7 +1587,7 @@ class PMEReciprocalForce(PrimitiveWithInfer):
 
     Supported Platforms:
         ```GPU```
-    
+
     Examples:
     """
 
@@ -1619,7 +1619,7 @@ class PMEReciprocalForce(PrimitiveWithInfer):
 class PMEExcludedForce(PrimitiveWithInfer):
     """
     PMEExcludedForce:
-   
+
     Calculate the excluded  part of long-range Coulumb force using
     PME(Particle Meshed Ewald) method. Assume the number of atoms is
     N, and the length of excluded list is E.
@@ -1633,7 +1633,7 @@ class PMEExcludedForce(PrimitiveWithInfer):
         in excluded list for each atom.
         - **excluded_list** (Tensor, int32) - [E,], the contiguous join of excluded
         list of each atom.
-        
+
         The rest of the input is the same as that of operator PMEReciprocalForce().
 
     Outputs:
@@ -1641,7 +1641,7 @@ class PMEExcludedForce(PrimitiveWithInfer):
 
     Supported Platforms:
         ```GPU```
-    
+
     Examples:
     """
 
@@ -1721,9 +1721,9 @@ class PMEEnergy(PrimitiveWithInfer):
     PMEEnergy:
 
     Calculate the Coulumb energy of the system using PME method.
-    
+
     .. math::
-        
+
         E = sum_{ij} q_iq_j/r_{ij}
 
     Inputs:
@@ -1738,7 +1738,7 @@ class PMEEnergy(PrimitiveWithInfer):
 
     Supported Platforms:
         ```GPU``
-    
+
     Examples:
     """
 
@@ -1790,7 +1790,7 @@ class LJEnergy(PrimitiveWithInfer):
 
 
     .. math::
-        
+
         dr = (x_a-x_b, y_a-y_b, z_a-z_b)
         E = A/|dr|^{12} - B/|dr|^{6}
 
@@ -1819,7 +1819,7 @@ class LJEnergy(PrimitiveWithInfer):
 
     Supported Platforms:
         ```GPU```
-    
+
     Examples:
     """
 
@@ -1854,7 +1854,7 @@ class LJForce(PrimitiveWithInfer):
     potential energy for each atom.
 
     .. math::
-        
+
         dr = (x_a-x_b, y_a-y_b, z_a-z_b)
         F = (-12*A/|dr|^{14} + 6*B/|dr|^{8}) * dr
 
@@ -1904,7 +1904,7 @@ class LJForceWithPMEDirectForce(PrimitiveWithInfer):
     Inputs:
         - **pme_beta** (float32), PME beta parameter, same as operator
         PMEReciprocalForce().
-        
+
         the rest of the input is the same as operator LJForce().
 
     Outputs:
