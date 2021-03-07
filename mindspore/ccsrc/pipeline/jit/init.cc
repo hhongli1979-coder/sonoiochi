@@ -169,6 +169,8 @@ PYBIND11_MODULE(_c_expression, m) {
          "Set enable/disable parallel optimizer.")
     .def("get_enable_parallel_optimizer", &ParallelContext::enable_parallel_optimizer,
          "Get enable/disable parallel optimizer.")
+    .def("set_communi_parallel_mode", &ParallelContext::set_communi_parallel_mode, "Set communication parallel mode.")
+    .def("get_communi_parallel_mode", &ParallelContext::communi_parallel_mode, "Get communication parallel mode.")
     .def("reset", &ParallelContext::Reset, "Reset auto parallel context.");
 
   (void)py::class_<CostModelContext, std::shared_ptr<CostModelContext>>(m, "CostModelContext")
@@ -309,11 +311,11 @@ PYBIND11_MODULE(_c_expression, m) {
   (void)py::class_<PSContext, std::shared_ptr<PSContext>>(m, "PSContext")
     .def_static("get_instance", &PSContext::instance, "Get PS context instance.")
     .def("set_ps_enable", &PSContext::SetPSEnable, "Set PS mode enabled or disabled.")
-    .def("is_ps_enabled", &PSContext::is_ps_enabled, "Get PS mode enable-disable status.")
+    .def("is_ps_mode", &PSContext::is_ps_mode, "Get PS mode enable-disable status.")
     .def("reset", &PSContext::Reset, "Reset PS context attributes.")
-    .def("is_role_worker", &PSContext::is_role_worker, "Get whether the role of this process is Worker.")
-    .def("is_role_pserver", &PSContext::is_role_pserver, "Get whether the role of this process is PServer.")
-    .def("is_role_sched", &PSContext::is_role_sched, "Get whether the role of this process is Scheduler.")
+    .def("is_worker", &PSContext::is_worker, "Get whether the role of this process is Worker.")
+    .def("is_server", &PSContext::is_server, "Get whether the role of this process is PServer.")
+    .def("is_scheduler", &PSContext::is_scheduler, "Get whether the role of this process is Scheduler.")
     .def("ps_rank_id", &PSContext::ps_rank_id, "Get Worker and PServer rank id.")
     .def("insert_hash_table_size", &PSContext::InsertHashTableSize, "Insert hash table size.")
     .def("reinsert_hash_table_size", &PSContext::ReInsertHashTableSize,

@@ -67,7 +67,7 @@ void Conv2dTranspose::Init(int64_t in_channel, int64_t out_channel, const std::v
 }
 
 void Conv2dTranspose::set_in_channel(int64_t in_channel) {
-  AddAttr(kOutChannel, MakeValue(CheckAndConvertUtils::CheckInteger(kInChannel, in_channel, kGreaterThan, 0, name())));
+  AddAttr(kInChannel, MakeValue(CheckAndConvertUtils::CheckInteger(kInChannel, in_channel, kGreaterThan, 0, name())));
 }
 
 void Conv2dTranspose::set_out_channel(int64_t out_channel) {
@@ -192,8 +192,6 @@ AbstractBasePtr Conv2dTransposeInfer(const abstract::AnalysisEnginePtr &, const 
   return std::make_shared<abstract::AbstractTensor>(Conv2dTransposeInferType(primitive, input_args),
                                                     Conv2dTransposeInferShape(primitive, input_args)->shape());
 }
-
-REGISTER_PRIMITIVE_EVAL_IMPL(Conv2dTranspose, prim::kPrimConv2DTranspose, Conv2dTransposeInfer);
 REGISTER_PRIMITIVE_C(kNameConv2dTranspose, Conv2dTranspose);
 }  // namespace ops
 }  // namespace mindspore

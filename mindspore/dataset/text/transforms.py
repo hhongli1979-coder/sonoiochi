@@ -63,29 +63,6 @@ class TextTensorOperation(TensorOperation):
     """
     Base class of Text Tensor Ops
     """
-
-    def __call__(self, input_tensor):
-        if not isinstance(input_tensor, list):
-            input_list = [input_tensor]
-        else:
-            input_list = input_tensor
-        tensor_list = []
-        for tensor in input_list:
-            if not isinstance(tensor, str):
-                raise TypeError("Input should be string or list of strings, got {}.".format(type(tensor)))
-            tensor_list.append(cde.Tensor(np.asarray(tensor)))
-        callable_op = cde.Execute(self.parse())
-        output_list = callable_op(tensor_list)
-        for i, element in enumerate(output_list):
-            arr = element.as_array()
-            if arr.dtype.char == 'S':
-                output_list[i] = to_str(arr)
-            else:
-                output_list[i] = arr
-        if not isinstance(input_tensor, list) and len(output_list) == 1:
-            output_list = output_list[0]
-        return output_list
-
     def parse(self):
         raise NotImplementedError("TextTensorOperation has to implement parse() method.")
 

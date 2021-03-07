@@ -23,6 +23,7 @@
 #include <utility>
 #include <vector>
 
+#include "include/api/dual_abi_helper.h"
 #include "include/api/status.h"
 #include "minddata/dataset/include/constants.h"
 #include "minddata/dataset/include/transforms.h"
@@ -47,13 +48,14 @@ class AutoContrast : public TensorTransform {
   /// \brief Destructor.
   ~AutoContrast() = default;
 
+ protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
   /// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
 
  private:
-  float cutoff_;
-  std::vector<uint32_t> ignore_;
+  struct Data;
+  std::shared_ptr<Data> data_;
 };
 
 /// \brief BoundingBoxAugment TensorTransform.
@@ -61,20 +63,31 @@ class AutoContrast : public TensorTransform {
 class BoundingBoxAugment : public TensorTransform {
  public:
   /// \brief Constructor.
-  /// \param[in] transform A TensorTransform transform.
+  /// \param[in] transform Raw pointer to a TensorTransform operation.
   /// \param[in] ratio Ratio of bounding boxes to apply augmentation on. Range: [0, 1] (default=0.3).
-  explicit BoundingBoxAugment(std::shared_ptr<TensorTransform> transform, float ratio = 0.3);
+  explicit BoundingBoxAugment(TensorTransform *transform, float ratio = 0.3);
+
+  /// \brief Constructor.
+  /// \param[in] transform Smart pointer to a TensorTransform operation.
+  /// \param[in] ratio Ratio of bounding boxes to apply augmentation on. Range: [0, 1] (default=0.3).
+  explicit BoundingBoxAugment(const std::shared_ptr<TensorTransform> &transform, float ratio = 0.3);
+
+  /// \brief Constructor.
+  /// \param[in] transform Object pointer to a TensorTransform operation.
+  /// \param[in] ratio Ratio of bounding boxes to apply augmentation on. Range: [0, 1] (default=0.3).
+  explicit BoundingBoxAugment(const std::reference_wrapper<TensorTransform> transform, float ratio = 0.3);
 
   /// \brief Destructor.
   ~BoundingBoxAugment() = default;
 
+ protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
   /// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
 
  private:
-  std::shared_ptr<TensorOperation> transform_;
-  float ratio_;
+  struct Data;
+  std::shared_ptr<Data> data_;
 };
 
 /// \brief Constructor to apply CutMix on a batch of images
@@ -91,14 +104,14 @@ class CutMixBatch : public TensorTransform {
   /// \brief Destructor.
   ~CutMixBatch() = default;
 
+ protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
   /// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
 
  private:
-  float alpha_;
-  float prob_;
-  ImageBatchFormat image_batch_format_;
+  struct Data;
+  std::shared_ptr<Data> data_;
 };
 
 /// \brief CutOut TensorOp
@@ -113,13 +126,14 @@ class CutOut : public TensorTransform {
   /// \brief Destructor.
   ~CutOut() = default;
 
+ protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
   /// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
 
  private:
-  int32_t length_;
-  int32_t num_patches_;
+  struct Data;
+  std::shared_ptr<Data> data_;
 };
 
 /// \brief Equalize TensorTransform.
@@ -132,6 +146,7 @@ class Equalize : public TensorTransform {
   /// \brief Destructor.
   ~Equalize() = default;
 
+ protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
   /// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
@@ -147,6 +162,7 @@ class HWC2CHW : public TensorTransform {
   /// \brief Destructor.
   ~HWC2CHW() = default;
 
+ protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
   /// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
@@ -162,6 +178,7 @@ class Invert : public TensorTransform {
   /// \brief Destructor.
   ~Invert() = default;
 
+ protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
   /// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
@@ -179,12 +196,14 @@ class MixUpBatch : public TensorTransform {
   /// \brief Destructor.
   ~MixUpBatch() = default;
 
+ protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
   /// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
 
  private:
-  float alpha_;
+  struct Data;
+  std::shared_ptr<Data> data_;
 };
 
 /// \brief NormalizePad TensorTransform.
@@ -200,19 +219,22 @@ class NormalizePad : public TensorTransform {
   /// \param[in] dtype The output datatype of Tensor.
   ///     The standard deviation values must be "float32" or "float16"（default = "float32"）
   explicit NormalizePad(const std::vector<float> &mean, const std::vector<float> &std,
-                        const std::string &dtype = "float32");
+                        const std::string &dtype = "float32")
+      : NormalizePad(mean, std, StringToChar(dtype)) {}
+
+  explicit NormalizePad(const std::vector<float> &mean, const std::vector<float> &std, const std::vector<char> &dtype);
 
   /// \brief Destructor.
   ~NormalizePad() = default;
 
+ protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
   /// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
 
  private:
-  std::vector<float> mean_;
-  std::vector<float> std_;
-  std::string dtype_;
+  struct Data;
+  std::shared_ptr<Data> data_;
 };
 
 /// \brief Pad TensorOp
@@ -242,14 +264,14 @@ class Pad : public TensorTransform {
   /// \brief Destructor.
   ~Pad() = default;
 
+ protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
   /// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
 
  private:
-  std::vector<int32_t> padding_;
-  std::vector<uint8_t> fill_value_;
-  BorderType padding_mode_;
+  struct Data;
+  std::shared_ptr<Data> data_;
 };
 
 /// \brief Blends an image with its grayscale version with random weights
@@ -265,13 +287,14 @@ class RandomColor : public TensorTransform {
   /// \brief Destructor.
   ~RandomColor() = default;
 
+ protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
   /// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
 
  private:
-  float t_lb_;
-  float t_ub_;
+  struct Data;
+  std::shared_ptr<Data> data_;
 };
 
 /// \brief RandomColorAdjust TensorTransform.
@@ -294,15 +317,14 @@ class RandomColorAdjust : public TensorTransform {
   /// \brief Destructor.
   ~RandomColorAdjust() = default;
 
+ protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
   /// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
 
  private:
-  std::vector<float> brightness_;
-  std::vector<float> contrast_;
-  std::vector<float> saturation_;
-  std::vector<float> hue_;
+  struct Data;
+  std::shared_ptr<Data> data_;
 };
 
 /// \brief RandomCrop TensorTransform.
@@ -331,16 +353,14 @@ class RandomCrop : public TensorTransform {
   /// \brief Destructor.
   ~RandomCrop() = default;
 
+ protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
   /// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
 
  private:
-  std::vector<int32_t> size_;
-  std::vector<int32_t> padding_;
-  bool pad_if_needed_;
-  std::vector<uint8_t> fill_value_;
-  BorderType padding_mode_;
+  struct Data;
+  std::shared_ptr<Data> data_;
 };
 
 /// \brief RandomCropDecodeResize TensorTransform.
@@ -366,16 +386,14 @@ class RandomCropDecodeResize : public TensorTransform {
   /// \brief Destructor.
   ~RandomCropDecodeResize() = default;
 
+ protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
   /// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
 
  private:
-  std::vector<int32_t> size_;
-  std::vector<float> scale_;
-  std::vector<float> ratio_;
-  InterpolationMode interpolation_;
-  int32_t max_attempts_;
+  struct Data;
+  std::shared_ptr<Data> data_;
 };
 
 /// \brief RandomCropWithBBox TensorTransform.
@@ -406,16 +424,14 @@ class RandomCropWithBBox : public TensorTransform {
   /// \brief Destructor.
   ~RandomCropWithBBox() = default;
 
+ protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
   /// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
 
  private:
-  std::vector<int32_t> size_;
-  std::vector<int32_t> padding_;
-  bool pad_if_needed_;
-  std::vector<uint8_t> fill_value_;
-  BorderType padding_mode_;
+  struct Data;
+  std::shared_ptr<Data> data_;
 };
 
 /// \brief RandomHorizontalFlip TensorTransform.
@@ -429,12 +445,14 @@ class RandomHorizontalFlip : public TensorTransform {
   /// \brief Destructor.
   ~RandomHorizontalFlip() = default;
 
+ protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
   /// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
 
  private:
-  float probability_;
+  struct Data;
+  std::shared_ptr<Data> data_;
 };
 
 /// \brief RandomHorizontalFlipWithBBox TensorTransform.
@@ -448,12 +466,14 @@ class RandomHorizontalFlipWithBBox : public TensorTransform {
   /// \brief Destructor.
   ~RandomHorizontalFlipWithBBox() = default;
 
+ protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
   /// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
 
  private:
-  float probability_;
+  struct Data;
+  std::shared_ptr<Data> data_;
 };
 
 /// \brief RandomPosterize TensorTransform.
@@ -467,12 +487,14 @@ class RandomPosterize : public TensorTransform {
   /// \brief Destructor.
   ~RandomPosterize() = default;
 
+ protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
   /// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
 
  private:
-  std::vector<uint8_t> bit_range_;
+  struct Data;
+  std::shared_ptr<Data> data_;
 };
 
 /// \brief RandomResize TensorTransform.
@@ -488,12 +510,14 @@ class RandomResize : public TensorTransform {
   /// \brief Destructor.
   ~RandomResize() = default;
 
+ protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
   /// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
 
  private:
-  std::vector<int32_t> size_;
+  struct Data;
+  std::shared_ptr<Data> data_;
 };
 
 /// \brief RandomResizeWithBBox TensorTransform.
@@ -510,12 +534,14 @@ class RandomResizeWithBBox : public TensorTransform {
   /// \brief Destructor.
   ~RandomResizeWithBBox() = default;
 
+ protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
   /// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
 
  private:
-  std::vector<int32_t> size_;
+  struct Data;
+  std::shared_ptr<Data> data_;
 };
 
 /// \brief RandomResizedCrop TensorTransform.
@@ -540,16 +566,14 @@ class RandomResizedCrop : public TensorTransform {
   /// \brief Destructor.
   ~RandomResizedCrop() = default;
 
+ protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
   /// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
 
  private:
-  std::vector<int32_t> size_;
-  std::vector<float> scale_;
-  std::vector<float> ratio_;
-  InterpolationMode interpolation_;
-  int32_t max_attempts_;
+  struct Data;
+  std::shared_ptr<Data> data_;
 };
 
 /// \brief RandomResizedCropWithBBox TensorTransform.
@@ -574,16 +598,14 @@ class RandomResizedCropWithBBox : public TensorTransform {
   /// \brief Destructor.
   ~RandomResizedCropWithBBox() = default;
 
+ protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
   /// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
 
  private:
-  std::vector<int32_t> size_;
-  std::vector<float> scale_;
-  std::vector<float> ratio_;
-  InterpolationMode interpolation_;
-  int32_t max_attempts_;
+  struct Data;
+  std::shared_ptr<Data> data_;
 };
 
 /// \brief RandomRotation TensorOp
@@ -605,41 +627,47 @@ class RandomRotation : public TensorTransform {
   /// \brief Destructor.
   ~RandomRotation() = default;
 
+ protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
   /// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
 
  private:
-  std::vector<float> degrees_;
-  InterpolationMode interpolation_mode_;
-  std::vector<float> center_;
-  bool expand_;
-  std::vector<uint8_t> fill_value_;
+  struct Data;
+  std::shared_ptr<Data> data_;
 };
 
 /// \brief RandomSelectSubpolicy TensorTransform.
 /// \notes Choose a random sub-policy from a list to be applied on the input image. A sub-policy is a list of tuples
 ///     (op, prob), where op is a TensorTransform operation and prob is the probability that this op will be applied.
-///     Once a sub-policy is selected, each op within the subpolicy with be applied in sequence according to its
+///     Once a sub-policy is selected, each op within the sub-policy with be applied in sequence according to its
 ///     probability.
 class RandomSelectSubpolicy : public TensorTransform {
  public:
   /// \brief Constructor.
-  /// \param[in] policy Vector of sub-policies to choose from.
+  /// \param[in] policy Vector of sub-policies to choose from, in which the TensorTransform objects are raw pointers
+  explicit RandomSelectSubpolicy(std::vector<std::vector<std::pair<TensorTransform *, double>>> policy);
 
-  // FIXME - Provide TensorTransform support for policy
-  explicit RandomSelectSubpolicy(std::vector<std::vector<std::pair<std::shared_ptr<TensorOperation>, double>>> policy);
-  // RandomSelectSubpolicy(std::vector<std::vector<std::pair<std::shared_ptr<TensorTransform>, double>>> policy);
+  /// \brief Constructor.
+  /// \param[in] policy Vector of sub-policies to choose from, in which the TensorTransform objects are shared pointers
+  explicit RandomSelectSubpolicy(std::vector<std::vector<std::pair<std::shared_ptr<TensorTransform>, double>>> policy);
+
+  /// \brief Constructor.
+  /// \param[in] policy Vector of sub-policies to choose from, in which the TensorTransform objects are object pointers
+  explicit RandomSelectSubpolicy(
+    std::vector<std::vector<std::pair<std::reference_wrapper<TensorTransform>, double>>> policy);
 
   /// \brief Destructor.
   ~RandomSelectSubpolicy() = default;
 
+ protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
   /// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
 
  private:
-  std::vector<std::vector<std::pair<std::shared_ptr<TensorOperation>, double>>> policy_;
+  struct Data;
+  std::shared_ptr<Data> data_;
 };
 
 /// \brief RandomSharpness TensorTransform.
@@ -654,12 +682,14 @@ class RandomSharpness : public TensorTransform {
   /// \brief Destructor.
   ~RandomSharpness() = default;
 
+ protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
   /// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
 
  private:
-  std::vector<float> degrees_;
+  struct Data;
+  std::shared_ptr<Data> data_;
 };
 
 /// \brief RandomSolarize TensorTransform.
@@ -674,12 +704,14 @@ class RandomSolarize : public TensorTransform {
   /// \brief Destructor.
   ~RandomSolarize() = default;
 
+ protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
   /// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
 
  private:
-  std::vector<uint8_t> threshold_;
+  struct Data;
+  std::shared_ptr<Data> data_;
 };
 
 /// \brief RandomVerticalFlip TensorTransform.
@@ -693,12 +725,14 @@ class RandomVerticalFlip : public TensorTransform {
   /// \brief Destructor.
   ~RandomVerticalFlip() = default;
 
+ protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
   /// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
 
  private:
-  float probability_;
+  struct Data;
+  std::shared_ptr<Data> data_;
 };
 
 /// \brief RandomVerticalFlipWithBBox TensorTransform.
@@ -712,12 +746,14 @@ class RandomVerticalFlipWithBBox : public TensorTransform {
   /// \brief Destructor.
   ~RandomVerticalFlipWithBBox() = default;
 
+ protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
   /// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
 
  private:
-  float probability_;
+  struct Data;
+  std::shared_ptr<Data> data_;
 };
 
 /// \brief RescaleOperation TensorTransform.
@@ -732,13 +768,14 @@ class Rescale : public TensorTransform {
   /// \brief Destructor.
   ~Rescale() = default;
 
+ protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
   /// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
 
  private:
-  float rescale_;
-  float shift_;
+  struct Data;
+  std::shared_ptr<Data> data_;
 };
 
 /// \brief ResizeWithBBox TensorTransform.
@@ -755,13 +792,14 @@ class ResizeWithBBox : public TensorTransform {
   /// \brief Destructor.
   ~ResizeWithBBox() = default;
 
+ protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
   /// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
 
  private:
-  std::vector<int32_t> size_;
-  InterpolationMode interpolation_;
+  struct Data;
+  std::shared_ptr<Data> data_;
 };
 
 /// \brief RgbaToBgr TensorTransform.
@@ -774,6 +812,7 @@ class RGBA2BGR : public TensorTransform {
   /// \brief Destructor.
   ~RGBA2BGR() = default;
 
+ protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
   /// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
@@ -789,6 +828,7 @@ class RGBA2RGB : public TensorTransform {
   /// \brief Destructor.
   ~RGBA2RGB() = default;
 
+ protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
   /// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
@@ -812,15 +852,14 @@ class SoftDvppDecodeRandomCropResizeJpeg : public TensorTransform {
   /// \brief Destructor.
   ~SoftDvppDecodeRandomCropResizeJpeg() = default;
 
+ protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
   /// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
 
  private:
-  std::vector<int32_t> size_;
-  std::vector<float> scale_;
-  std::vector<float> ratio_;
-  int32_t max_attempts_;
+  struct Data;
+  std::shared_ptr<Data> data_;
 };
 
 /// \brief SoftDvppDecodeResizeJpeg TensorTransform.
@@ -843,12 +882,14 @@ class SoftDvppDecodeResizeJpeg : public TensorTransform {
   /// \brief Destructor.
   ~SoftDvppDecodeResizeJpeg() = default;
 
+ protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
   /// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
 
  private:
-  std::vector<int32_t> size_;
+  struct Data;
+  std::shared_ptr<Data> data_;
 };
 
 /// \brief SwapRedBlue TensorOp
@@ -861,6 +902,7 @@ class SwapRedBlue : public TensorTransform {
   /// \brief Destructor.
   ~SwapRedBlue() = default;
 
+ protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
   /// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
@@ -871,20 +913,31 @@ class SwapRedBlue : public TensorTransform {
 class UniformAugment : public TensorTransform {
  public:
   /// \brief Constructor.
-  /// \param[in] transforms A vector of TensorTransform transforms.
+  /// \param[in] transforms Raw pointer to vector of TensorTransform operations.
   /// \param[in] num_ops An integer representing the number of OPs to be selected and applied.
-  explicit UniformAugment(std::vector<std::shared_ptr<TensorTransform>> transforms, int32_t num_ops = 2);
+  explicit UniformAugment(const std::vector<TensorTransform *> &transforms, int32_t num_ops = 2);
+
+  /// \brief Constructor.
+  /// \param[in] transforms Smart pointer to vector of TensorTransform operations.
+  /// \param[in] num_ops An integer representing the number of OPs to be selected and applied.
+  explicit UniformAugment(const std::vector<std::shared_ptr<TensorTransform>> &transforms, int32_t num_ops = 2);
+
+  /// \brief Constructor.
+  /// \param[in] transforms Object pointer to vector of TensorTransform operations.
+  /// \param[in] num_ops An integer representing the number of OPs to be selected and applied.
+  explicit UniformAugment(const std::vector<std::reference_wrapper<TensorTransform>> &transforms, int32_t num_ops = 2);
 
   /// \brief Destructor.
   ~UniformAugment() = default;
 
+ protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
   /// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
 
  private:
-  std::vector<std::shared_ptr<TensorOperation>> transforms_;
-  int32_t num_ops_;
+  struct Data;
+  std::shared_ptr<Data> data_;
 };
 
 }  // namespace vision

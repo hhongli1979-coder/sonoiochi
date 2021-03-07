@@ -809,13 +809,13 @@ def atleast_1d(*arys):
         >>> c = np.ones(5)
         >>> output = np.atleast_1d(a, b, c)
         >>> print(output)
-            (Tensor(shape=[2, 3], dtype=Float32, value=
+            [Tensor(shape=[2, 3], dtype=Float32, value=
             [[1.00000000e+000, 1.00000000e+000, 1.00000000e+000],
             [1.00000000e+000, 1.00000000e+000, 1.00000000e+000]]),
             Tensor(shape=[1], dtype=Float32, value= [1.00000000e+000]),
             Tensor(shape=[5], dtype=Float32,
             value= [1.00000000e+000, 1.00000000e+000, 1.00000000e+000,
-            1.00000000e+000, 1.00000000e+000]))
+            1.00000000e+000, 1.00000000e+000])]
     """
     return _atleast_xd(1, arys)
 
@@ -846,13 +846,13 @@ def atleast_2d(*arys):
         >>> c = np.ones(5)
         >>> output = np.atleast_2d(a, b, c)
         >>> print(output)
-            (Tensor(shape=[2, 3], dtype=Float32, value=
+            [Tensor(shape=[2, 3], dtype=Float32, value=
             [[1.00000000e+000, 1.00000000e+000, 1.00000000e+000],
             [1.00000000e+000, 1.00000000e+000, 1.00000000e+000]]),
             Tensor(shape=[1, 1], dtype=Float32, value= [[1.00000000e+000]]),
             Tensor(shape=[1, 5], dtype=Float32,
             value= [[1.00000000e+000, 1.00000000e+000, 1.00000000e+000,
-            1.00000000e+000, 1.00000000e+000]]))
+            1.00000000e+000, 1.00000000e+000]])]
     """
     return _atleast_xd(2, arys)
 
@@ -886,13 +886,13 @@ def atleast_3d(*arys):
         >>> c = np.ones(5)
         >>> output = np.atleast_3d(a, b, c)
         >>> print(output)
-            (Tensor(shape=[2, 3, 1], dtype=Float32, value=
+            [Tensor(shape=[2, 3, 1], dtype=Float32, value=
             [[[1.00000000e+000], [1.00000000e+000], [1.00000000e+000]],
             [[1.00000000e+000], [1.00000000e+000], [1.00000000e+000]]]),
             Tensor(shape=[1, 1, 1], dtype=Float32, value= [[[1.00000000e+000]]]),
             Tensor(shape=[1, 5, 1], dtype=Float32,
             value= [[[1.00000000e+000], [1.00000000e+000], [1.00000000e+000],
-            [1.00000000e+000], [1.00000000e+000]]]))
+            [1.00000000e+000], [1.00000000e+000]]])]
     """
     res = []
     for arr in arys:
@@ -1200,6 +1200,8 @@ def moveaxis(a, source, destination):
     ndim = F.rank(a)
     source = _check_axis_valid(source, ndim)
     destination = _check_axis_valid(destination, ndim)
+    if len(source) != len(destination):
+        _raise_value_error('`source` and `destination` arguments must have the same number of elements')
     perm = _get_moved_perm(ndim, source, destination)
 
     shape = F.shape(a)
@@ -1305,7 +1307,7 @@ def broadcast_to(array, shape):
     """
     shape_a = F.shape(array)
     if not _check_can_broadcast_to(shape_a, shape):
-        return _raise_value_error('cannot broadcaast with {shape_a} {shape}')
+        return _raise_value_error('cannot broadcast with ', shape)
     return _broadcast_to_shape(array, shape)
 
 
@@ -1376,7 +1378,7 @@ def split(x, indices_or_sections, axis=0):
 
     Examples:
         >>> import mindspore.numpy as np
-        >>> input_x = np.arange(9)
+        >>> input_x = np.arange(9).astype('float32')
         >>> output = np.split(input_x, 3)
         >>> print(output)
         (Tensor(shape=[3], dtype=Float32,
@@ -1386,6 +1388,7 @@ def split(x, indices_or_sections, axis=0):
          Tensor(shape=[3], dtype=Float32,
           value= [ 6.00000000e+00,  7.00000000e+00,  8.00000000e+00]))
     """
+    _check_input_tensor(x)
     _ = _check_axis_type(axis, True, False, False)
     axis = _canonicalize_axis(axis, x.ndim)
     res = None
@@ -1452,7 +1455,7 @@ def vsplit(x, indices_or_sections):
 
     Examples:
         >>> import mindspore.numpy as np
-        >>> input_x = np.arange(9).reshape((3, 3))
+        >>> input_x = np.arange(9).reshape((3, 3)).astype('float32')
         >>> output = np.vsplit(input_x, 3)
         >>> print(output)
         (Tensor(shape=[1, 3], dtype=Float32,
@@ -1494,7 +1497,7 @@ def hsplit(x, indices_or_sections):
 
     Examples:
         >>> import mindspore.numpy as np
-        >>> input_x = np.arange(6).reshape((2, 3))
+        >>> input_x = np.arange(6).reshape((2, 3)).astype('float32')
         >>> output = np.hsplit(input_x, 3)
         >>> print(output)
         (Tensor(shape=[2, 1], dtype=Float32,
@@ -1539,7 +1542,7 @@ def dsplit(x, indices_or_sections):
 
     Examples:
         >>> import mindspore.numpy as np
-        >>> input_x = np.arange(6).reshape((1, 2, 3))
+        >>> input_x = np.arange(6).reshape((1, 2, 3)).astype('float32')
         >>> output = np.dsplit(input_x, 3)
         >>> print(output)
         (Tensor(shape=[1, 2, 1], dtype=Float32,
@@ -1827,6 +1830,8 @@ def take(a, indices, axis=None, mode='raise'):
         [5 7]]
     """
     _check_input_tensor(a, indices)
+    if mode not in ('raise', 'wrap', 'clip'):
+        _raise_value_error('raise should be one of "raise", "wrap", or "clip"')
     if axis is None:
         a = ravel(a)
         axis = 0
@@ -1905,8 +1910,11 @@ def repeat(a, repeats, axis=None):
         if repeats == 0:
             return _empty(F.dtype(a), (0,))
         return C.repeat_elements(a, repeats, axis)
+
     shape = F.shape(a)
     size = shape[axis]
+    if len(repeats) != size:
+        _raise_value_error('operands could not be broadcast together')
     subs = split(a, size, axis)
     repeated_subs = []
     for sub, rep in zip(subs, repeats):

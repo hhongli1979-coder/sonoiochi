@@ -76,6 +76,7 @@ enum MsCtxParam : unsigned {
   MS_CTX_SAVE_GRAPHS_FLAG,
   MS_CTX_ENABLE_PARALLEL_SPLIT,
   MS_CTX_ENABLE_INFER_OPT,
+  MS_CTX_GRAD_FOR_SCALAR,
   MS_CTX_TYPE_BOOL_END,
 
   // parameter of type int
@@ -107,6 +108,7 @@ enum MsCtxParam : unsigned {
   MS_CTX_VARIABLE_MEMORY_MAX_SIZE,
   MS_CTX_PYTHON_EXE_PATH,
   MS_CTX_ENV_CONFIG_PATH,
+  MS_CTX_TUNE_MODE,
   MS_CTX_TYPE_STRING_END,
 
   // parameter numbers of each type

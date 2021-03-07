@@ -210,7 +210,9 @@ class _MindSporeFunction:
             return None
         new_inputs = []
         for i in args_list:
-            if isinstance(i, (Tensor, int, float)):
+            if isinstance(i, Tensor):
+                new_inputs.append(i)
+            elif context.get_context("grad_for_scalar") and isinstance(i, (int, float)):
                 new_inputs.append(i)
         return self._executor(tuple(new_inputs), phase)
 
@@ -494,10 +496,11 @@ class _Executor:
 
         if graph is None:
             logger.error("%r graph compile failed.", phase)
-        if not do_convert:
-            return phase, True
 
         self._auto_parallel_process(obj, phase, is_sink_mode, auto_parallel_mode, *args)
+
+        if not do_convert:
+            return phase, True
 
         # the following GE init process is not needed when use vm or ms backend
         if enable_ge:

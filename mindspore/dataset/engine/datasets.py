@@ -2250,8 +2250,12 @@ class _PythonCallable:
         if self.pool is not None and self.pool._state == 0 and check_iterator_cleanup() is False:  # pylint: disable=W0212
             # This call will send the tensors along with Python callable index to the process pool.
             # Block, yield GIL. Current thread will reacquire GIL once result is returned.
-            result = self.pool.apply_async(_pyfunc_worker_exec, [self.idx, self.op_id, self.mapping, self.lock,
-                                                                 self.record, *args])
+            if self.record:
+                result = self.pool.apply_async(_pyfunc_worker_exec, [self.idx, self.op_id, self.mapping, self.lock,
+                                                                     self.record, *args])
+            else:
+                result = self.pool.apply_async(_pyfunc_worker_exec, [self.idx, self.op_id, None, None, self.record,
+                                                                     *args])
             if self.record:
                 data = self.mapping
                 if len(data[self.op_id][1]) == self.worker_num:
@@ -3174,7 +3178,7 @@ class SamplerFn:
         self.workers = []
         self.num_worker = num_worker
         self.multi_process = multi_process
-        self.joined = False
+        self.need_join = False
         self.ppid = os.getpid()
         self.pid = []
         # Event for end of epoch
@@ -3192,6 +3196,7 @@ class SamplerFn:
                 # In this phase, the main process is not locked.
                 worker.start()
                 self.pid.append(worker.pid)
+                self.need_join = True
             else:
                 worker = _GeneratorWorkerMt(dataset, self.eof)
                 worker.daemon = True
@@ -3237,9 +3242,9 @@ class SamplerFn:
 
     def _stop_subprocess(self):
         # Only the main process can call join
-        if self.joined is False and self.ppid == os.getpid():
+        if self.need_join is True and self.ppid == os.getpid():
             self.eof.set()
-            self.joined = True
+            self.need_join = False
             for w in self.workers:
                 w.join()
 
@@ -3671,7 +3676,7 @@ class ManifestDataset(MappableDataset):
         decode (bool, optional): decode the images after reading (default=False).
         num_shards (int, optional): Number of shards that the dataset will be divided
             into (default=None). When this argument is specified, `num_samples` reflects
-            the max sample number of per shard.
+            the max number of samples per shard.
         shard_id (int, optional): The shard ID within `num_shards` (default=None). This
             argument can only be specified when `num_shards` is also specified.
         cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
