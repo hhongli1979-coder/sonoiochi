@@ -215,6 +215,7 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
     }
     dTypeTransPass->SetInputDataDType(ctx.inputDataType);
     dTypeTransPass->SetOutputDataDType(ctx.outputDataType);
+    dTypeTransPass->SetQuantType(ctx.quantType);
     quantNodeOptimizer.AddPass(new (std::nothrow) SubgraphNodePass(old_nodes));
     quantNodeOptimizer.AddPass(new (std::nothrow) TopologicalSortPass());
     quantNodeOptimizer.AddPass(new (std::nothrow) InferShapePass());
@@ -224,6 +225,7 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
       return status;
     }
     auto old_nodes2 = GetGraphNodes();
+    quantNodeOptimizer.AddPass(new (std::nothrow) InferQuantParamPass());
     quantNodeOptimizer.AddPass(dTypeTransPass);
     quantNodeOptimizer.AddPass(new (std::nothrow) QuantCastFusionPass());
     quantNodeOptimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());

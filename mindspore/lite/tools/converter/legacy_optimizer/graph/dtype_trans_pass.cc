@@ -17,15 +17,94 @@
 #include "tools/converter/legacy_optimizer/graph/dtype_trans_pass.h"
 #include <string>
 #include <set>
+#include <vector>
+#include <unordered_map>
 #include "tools/common/node_util.h"
 #include "tools/converter/converter_context.h"
 #include "src/common/common.h"
 #include "src/common/utils.h"
+#include "src/ops/primitive_c.h"
 
 namespace mindspore {
 namespace lite {
 #define kMinInputNum 1
 #define kOutputNum 1
+
+namespace {
+std::unordered_map<int, schema::CNodeT *> pre_nodes;
+schema::CNodeT *GetPreCNode(schema::MetaGraphT *graph, uint32_t index) {
+  MS_ASSERT(graph != nullptr);
+  if (pre_nodes.find(index) != pre_nodes.end()) {
+    return pre_nodes[index];
+  }
+  for (auto iter = graph->nodes.begin(); iter != graph->nodes.end(); iter++) {
+    for (size_t i = 0; i < (*iter)->outputIndex.size(); ++i) {
+      if ((*iter)->outputIndex.at(i) == index) {
+        pre_nodes.emplace(index, (*iter).get());
+        break;
+      }
+    }
+  }
+  return pre_nodes[index];
+}
+
+void FreeTensors(std::vector<Tensor *> in_tensors, std::vector<Tensor *> out_tensors) {
+  for (auto tensor : in_tensors) {
+    delete tensor;
+  }
+  for (auto tensor : out_tensors) {
+    delete tensor;
+  }
+}
+
+STATUS InferDataType(schema::MetaGraphT *graph, schema::CNodeT *cnode) {
+  MS_ASSERT(cnode != nullptr);
+  auto prim_copy = std::make_unique<PrimitiveT>(*cnode->primitive);
+  if (prim_copy == nullptr) {
+    MS_LOG(ERROR) << "copy primitiveT error";
+    return RET_ERROR;
+  }
+  std::vector<Tensor *> input_tensors;
+  for (auto index : cnode->inputIndex) {
+    auto &tensor = graph->allTensors.at(index);
+    auto in_tensor = std::make_unique<Tensor>(
+      TypeId(tensor->dataType), tensor->dims, tensor->format,
+      TensorCategory(tensor->nodeType, tensor->dims.size(), TypeId(tensor->dataType), tensor->data.size()));
+    input_tensors.emplace_back(in_tensor.release());
+  }
+  std::vector<Tensor *> output_tensors;
+  for (auto index : cnode->outputIndex) {
+    auto &tensor = graph->allTensors.at(index);
+    auto out_tensor = std::make_unique<Tensor>(
+      TypeId(tensor->dataType), tensor->dims, tensor->format,
+      TensorCategory(tensor->nodeType, tensor->dims.size(), TypeId(tensor->dataType), tensor->data.size()));
+    output_tensors.emplace_back(out_tensor.release());
+  }
+  auto primitiveC = std::shared_ptr<PrimitiveC>(PrimitiveC::Create(prim_copy.release()));
+  if (primitiveC == nullptr) {
+    FreeTensors(input_tensors, output_tensors);
+    MS_LOG(ERROR) << "unpack primitiveT error";
+    return RET_ERROR;
+  }
+  primitiveC->set_infer_flag(false);
+  auto ret = primitiveC->InferShape(input_tensors, output_tensors);
+  if (ret != RET_OK && ret != RET_INFER_INVALID) {
+    FreeTensors(input_tensors, output_tensors);
+    MS_LOG(ERROR) << "infer dataType failed.";
+    return ret;
+  }
+  for (size_t i = 0; i < output_tensors.size(); ++i) {
+    graph->allTensors.at(cnode->outputIndex.at(i))->dataType = output_tensors.at(i)->data_type();
+  }
+  FreeTensors(input_tensors, output_tensors);
+  return RET_OK;
+}
+
+std::set<schema::PrimitiveType> dis_depand_input = {
+  schema::PrimitiveType_Equal,          schema::PrimitiveType_Greater, schema::PrimitiveType_GreaterEqual,
+  schema::PrimitiveType_NotEqual,       schema::PrimitiveType_Less,    schema::PrimitiveType_LessEqual,
+  schema::PrimitiveType_QuantDTypeCast, schema::PrimitiveType_Cast};
+}  // namespace
 
 STATUS DTypeTransPass::Run(schema::MetaGraphT *graph) {
   MS_ASSERT(graph != nullptr);
@@ -36,17 +115,18 @@ STATUS DTypeTransPass::Run(schema::MetaGraphT *graph) {
     return status;
   }
 
+  status = DoNodeInoutDTypeTrans(graph);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "DoNodeInoutDTypeTrans error: " << status;
+    return status;
+  }
+
   status = DoModelOutputDTypeTrans(graph);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "DoModelOutputDTypeTrans error: " << status;
     return status;
   }
 
-  status = DoNodeInoutDTypeTrans(graph);
-  if (status != RET_OK) {
-    MS_LOG(ERROR) << "DoNodeInoutDTypeTrans error: " << status;
-    return status;
-  }
   return RET_OK;
 }
 
@@ -104,7 +184,7 @@ STATUS DTypeTransPass::DoModelOutputDTypeTrans(schema::MetaGraphT *graph) {
       continue;
     }
     int32_t tensorDataType = this->outputDataDType != TypeId::kTypeUnknown
-                               ? this->inputDataDType
+                               ? this->outputDataDType
                                : TensorDataType::GetInstance()->GetTensorType(graphOutIdx);
     for (auto iter = graph->nodes.begin(); iter != graph->nodes.end(); iter++) {
       auto nodeName = (*iter)->name;
@@ -131,45 +211,90 @@ STATUS DTypeTransPass::DoModelOutputDTypeTrans(schema::MetaGraphT *graph) {
 STATUS DTypeTransPass::DoNodeInoutDTypeTrans(schema::MetaGraphT *graph) {
   MS_ASSERT(graph != nullptr);
   // insert transNode before and after existNode
+  if (quant_type_ == QuantType_PostTraining) {
+    return RET_OK;
+  }
+
+  schema::CNodeT *pre_cnode = nullptr;
   for (auto iter = graph->nodes.begin(); iter != graph->nodes.end(); iter++) {
-    if (IsContain(GetInt8OpList(), GetCNodeTType(**iter)) || (*iter)->quantType != QuantType_AwareTraining) {
-      continue;
-    }
     auto nodeName = (*iter)->name;
     if ((*iter)->inputIndex.empty()) {
       MS_LOG(ERROR) << "Op " << nodeName.c_str() << " should have " << kMinInputNum << " input tensor at least";
       return RET_ERROR;
     }
-    STATUS status;
-    // insert pre
-    for (size_t i = 0; i < (*iter)->inputIndex.size(); i++) {
-      MS_ASSERT(graph->allTensors.size() > (*iter)->inputIndex.at(i));
-      auto &preTensor = graph->allTensors.at((*iter)->inputIndex.at(i));
-      if (preTensor->dataType != TypeId::kNumberTypeInt8) {
-        continue;
+    auto type = GetCNodeTType(**iter);
+    if (dis_depand_input.find(type) != dis_depand_input.end()) {
+      continue;
+    }
+    //    if ((*iter)->quantType != QuantType_AwareTraining) {
+    //      auto &out_tensor = graph->allTensors.at((*iter)->outputIndex.at(0));
+    //      if ((out_tensor->quantParams.empty() || !out_tensor->quantParams.at(0)->inited) && out_tensor->dataType ==
+    //      kNumberTypeFloat32) {
+    //        for (size_t i = 0; i < (*iter)->inputIndex.size(); ++i) {
+    //          auto &preTensor = graph->allTensors.at((*iter)->inputIndex.at(i));
+    //          if (preTensor->dataType == kNumberTypeInt8 && preTensor->data.empty() &&
+    //          preTensor->quantParams.at(0)->inited) {
+    //
+    //          }
+    //        }
+    //      }
+    //    }
+    STATUS status = RET_OK;
+    if (IsContain(GetInt8OpList(), GetCNodeTType(**iter)) && (*iter)->quantType == QuantType_AwareTraining) {
+      for (size_t i = 0; i < (*iter)->inputIndex.size(); ++i) {
+        MS_ASSERT(graph->allTensors.size() > (*iter)->inputIndex.at(i));
+        auto &preTensor = graph->allTensors.at((*iter)->inputIndex.at(i));
+        if (preTensor->dataType == kNumberTypeInt8) {
+          continue;
+        }
+        pre_cnode = GetPreCNode(graph, (*iter)->inputIndex.at(i));
+        if (pre_cnode == nullptr || pre_cnode->quantType == QuantType_AwareTraining ||
+            GetCNodeTType(*pre_cnode) == schema::PrimitiveType_Cast ||
+            GetCNodeTType(*pre_cnode) == schema::PrimitiveType_QuantDTypeCast) {
+          continue;
+        }
+        if (preTensor->dataType == kNumberTypeFloat32) {
+          iter = InsertDTypeTransNode(graph, iter, kBefore, i, kNumberTypeFloat32, kNumberTypeInt8, &status);
+        }
+        if (status != RET_OK) {
+          MS_LOG(ERROR) << "InsertFloat32ToInt8Node before " << nodeName.c_str() << " failed";
+          return RET_ERROR;
+        }
       }
-      iter = InsertDTypeTransNode(graph, iter, kBefore, i, kNumberTypeInt8, kNumberTypeFloat32, &status);
-      if (status != RET_OK) {
-        MS_LOG(ERROR) << "InsertInt8ToFloat32Node before " << nodeName.c_str() << " failed";
+      if (InferDataType(graph, (*iter).get()) != RET_OK) {
+        MS_LOG(ERROR) << "infer dataType failed.";
         return RET_ERROR;
       }
-    }
+    } else {
+      // insert pre
+      for (size_t i = 0; i < (*iter)->inputIndex.size(); ++i) {
+        MS_ASSERT(graph->allTensors.size() > (*iter)->inputIndex.at(i));
+        auto &preTensor = graph->allTensors.at((*iter)->inputIndex.at(i));
+        if (preTensor->dataType == kNumberTypeInt8 && preTensor->data.empty() && !preTensor->quantParams.empty() &&
+            preTensor->quantParams.at(0)->inited) {
+          iter = InsertDTypeTransNode(graph, iter, kBefore, i, kNumberTypeInt8, kNumberTypeFloat32, &status);
+        }
+        if (status != RET_OK) {
+          MS_LOG(ERROR) << "InsertInt8ToFloat32Node before " << nodeName.c_str() << " failed";
+          return RET_ERROR;
+        }
+      }
 
-    // insert post
-    for (size_t i = 0; i < (*iter)->outputIndex.size(); i++) {
-      auto &postTensor = graph->allTensors.at((*iter)->outputIndex.at(i));
-      if (postTensor->dataType != TypeId::kNumberTypeInt8) {
-        continue;
+      // insert post
+      for (size_t i = 0; i < (*iter)->outputIndex.size(); i++) {
+        auto &postTensor = graph->allTensors.at((*iter)->outputIndex.at(i));
+        if (postTensor->dataType != TypeId::kNumberTypeInt8) {
+          continue;
+        }
+        iter = InsertDTypeTransNode(graph, iter, kAfter, i, kNumberTypeFloat32, kNumberTypeInt8, &status);
+        if (status != RET_OK) {
+          MS_LOG(ERROR) << "InsertFloat32ToUint8Node after " << nodeName.c_str() << " failed";
+          return RET_ERROR;
+        }
       }
-      iter = InsertDTypeTransNode(graph, iter, kAfter, i, kNumberTypeFloat32, kNumberTypeUInt8, &status);
-      if (status != RET_OK) {
-        MS_LOG(ERROR) << "InsertFloat32ToUint8Node after " << nodeName.c_str() << " failed";
-        return RET_ERROR;
-      }
+      (*iter)->quantType = QuantType_QUANT_NONE;
     }
-    (*iter)->quantType = QuantType_QUANT_NONE;
   }
-
   return RET_OK;
 }
 
