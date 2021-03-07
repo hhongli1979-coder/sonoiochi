@@ -18,7 +18,7 @@
 #include "src/runtime/kernel/opencl/utils.h"
 #include "include/errorcode.h"
 #include "nnacl/fp32/activation_fp32.h"
-#include "nnacl/scale.h"
+#include "nnacl/scale_parameter.h"
 
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;

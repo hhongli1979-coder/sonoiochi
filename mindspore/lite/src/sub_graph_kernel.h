@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -173,6 +173,7 @@ class CpuFp16SubGraph : public CpuSubGraph {
   }
 
   ~CpuFp16SubGraph() override = default;
+  int Prepare() override;
   int Init() override { return CpuSubGraph::Init(); }
   int PreProcess() override;
   int Run() override { return CpuSubGraph::Run(); }
@@ -185,6 +186,7 @@ class CpuFp16SubGraph : public CpuSubGraph {
   void FreeOriginInputData();
   int Float32TensorToFloat16Tensor(lite::Tensor *tensor);
   int Float16TensorToFloat32Tensor(lite::Tensor *tensor);
+  int RedefineNodePrimitive(kernel::LiteKernel *node);
 
  private:
   std::map<lite::Tensor *, DataStore *> origin_input_data_;

@@ -169,7 +169,7 @@ class LiteKernel {
 
   void set_desc(const KernelKey kernel_key) { desc_ = kernel_key; }
 
-  const mindspore::lite::PrimitiveC *GetPrimitive() const { return primitive_; }
+  mindspore::lite::PrimitiveC *GetPrimitive() { return const_cast<mindspore::lite::PrimitiveC *>(primitive_); }
 
   SubGraphType subgraph_type() const { return this->subgraph_type_; }
 

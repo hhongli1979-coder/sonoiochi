@@ -777,6 +777,7 @@ int ElementFloorDivFp16(const float16_t *input0, const float16_t *input1, float1
   }
   return NNACL_OK;
 }
+
 int ElementOptFloorDivFp16(const float16_t *input0, const float16_t *input1, float16_t *output, int element_size,
                            ArithmeticParameter *param) {
   if (param->in_elements_num1_ == 1) {

@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2020 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -50,6 +50,33 @@ int ConstantOfShape::UnPackToFlatBuilder(const schema::Primitive *primitive, fla
   auto val_offset = schema::CreateConstantOfShapeDirect(*fbb, attr->dataType(), &value);
   auto prim_offset = schema::CreatePrimitive(*fbb, schema::PrimitiveType_ConstantOfShape, val_offset.o);
   fbb->Finish(prim_offset);
+  return RET_OK;
+}
+int ConstantOfShape::RedifinePrimitive(int data_type) {
+  if (this->primitive_buf_ != nullptr) {
+    free(this->primitive_buf_);
+    this->primitive_buf_ = nullptr;
+  }
+  auto value = this->GetValue();
+  flatbuffers::FlatBufferBuilder fbb(1024);
+  auto val_offset = schema::CreateConstantOfShapeDirect(fbb, reinterpret_cast<int32_t>(data_type), &value);
+  auto prim_offset = schema::CreatePrimitive(fbb, schema::PrimitiveType_ConstantOfShape, val_offset.o);
+  fbb.Finish(prim_offset);
+  auto buf = fbb.GetBufferPointer();
+  if (buf == nullptr) {
+    MS_LOG(ERROR) << "GetBufferPointer return nullptr";
+    fbb.Clear();
+    return RET_ERROR;
+  }
+  primitive_buf_ = reinterpret_cast<char *>(malloc(fbb.GetSize()));
+  if (primitive_buf_ == nullptr) {
+    MS_LOG(ERROR) << "malloc primitive_buf_ failed";
+    fbb.Clear();
+    return RET_ERROR;
+  }
+  memcpy(primitive_buf_, buf, fbb.GetSize());
+  this->primitive_ = flatbuffers::GetRoot<schema::Primitive>(primitive_buf_);
+  fbb.Clear();
   return RET_OK;
 }
 std::vector<float> ConstantOfShape::GetValue() const {
