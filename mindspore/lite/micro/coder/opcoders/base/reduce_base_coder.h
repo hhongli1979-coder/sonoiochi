@@ -19,7 +19,7 @@
 
 #include <vector>
 #include <memory>
-#include "micro/coder/opcoders/op_coder.h"
+#include "coder/opcoders/op_coder.h"
 #include "nnacl/reduce_parameter.h"
 
 namespace mindspore::lite::micro {

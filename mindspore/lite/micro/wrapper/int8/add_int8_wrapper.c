@@ -17,7 +17,7 @@
 #include "wrapper/int8/add_int8_wrapper.h"
 #include "nnacl/errorcode.h"
 
-int AddBroadcastRun(void *cdata, int task_id) {
+int AddBroadcastInt8Run(void *cdata, int task_id) {
   AddArgs *args = (AddArgs *)(cdata);
   int stride = UP_DIV(args->out_size_, args->thread_count_);
   int real_out_count = MSMIN(stride, args->out_size_ - stride * task_id);
@@ -37,12 +37,12 @@ int AddBroadcastRun(void *cdata, int task_id) {
       cur_in1 = args->input1_data_ + task_id * stride * args->in_size_ + i * args->in_size_;
       cur_out = args->output_data_ + task_id * stride * args->in_size_ + i * args->in_size_;
     }
-    AddInt8(cur_in0, cur_in1, cur_out, args->in_size_, &args->para_);
+    AddInt8(cur_in0, cur_in1, cur_out, args->in_size_, args->para_);
   }
   return NNACL_OK;
 }
 
-int AddRun(void *cdata, int task_id) {
+int AddInt8Run(void *cdata, int task_id) {
   AddArgs *args = (AddArgs *)(cdata);
   /* no need broadcast */
   int stride = UP_DIV(args->elements_num_, args->thread_count_);
@@ -58,12 +58,12 @@ int AddRun(void *cdata, int task_id) {
     int8_t *ptr_in = args->arith_para_->in_elements_num0_ == 1 ? cur_in1 : cur_in0;
     int8_t element_in = args->arith_para_->in_elements_num0_ == 1 ? args->input0_data_[0] : args->input1_data_[0];
     AddQuantQrgs *ptr_args =
-      args->arith_para_->in_elements_num0_ == 1 ? &args->para_.in1_args_ : &args->para_.in0_args_;
+      args->arith_para_->in_elements_num0_ == 1 ? &args->para_->in1_args_ : &args->para_->in0_args_;
     AddQuantQrgs *ele_args =
-      args->arith_para_->in_elements_num0_ == 1 ? &args->para_.in0_args_ : &args->para_.in1_args_;
-    AddOptInt8(ptr_in, element_in, cur_out, rest_count, &args->para_, ptr_args, ele_args);
+      args->arith_para_->in_elements_num0_ == 1 ? &args->para_->in0_args_ : &args->para_->in1_args_;
+    AddOptInt8(ptr_in, element_in, cur_out, rest_count, args->para_, ptr_args, ele_args);
   } else {
-    AddInt8(cur_in0, cur_in1, cur_out, rest_count, &args->para_);
+    AddInt8(cur_in0, cur_in1, cur_out, rest_count, args->para_);
   }
   return NNACL_OK;
 }

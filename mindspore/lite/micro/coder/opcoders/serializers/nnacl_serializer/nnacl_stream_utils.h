@@ -19,6 +19,7 @@
 #include <sstream>
 #include <string>
 #include "nnacl/pooling_parameter.h"
+#include "nnacl/slice_parameter.h"
 #include "nnacl/softmax_parameter.h"
 #include "nnacl/int8/add_int8.h"
 #include "nnacl/int8/quantize.h"
@@ -38,6 +39,12 @@ inline std::ostream &operator<<(std::ostream &code, const OpParameter &tile) {
 
 inline std::ostream &operator<<(std::ostream &code, const AddQuantQrgs &args) {
   code << "{" << args.zp_ << ", " << args.left_shift_ << ", " << args.right_shift_ << ", " << args.multiplier_ << "}";
+  return code;
+}
+
+inline std::ostream &operator<<(std::ostream &code, const SliceQuantArg &arg) {
+  code << "{" << arg.in_args_ << ", " << arg.out_args_ << ", " << arg.output_activation_min_ << ", "
+       << arg.output_activation_max_ << "}";
   return code;
 }
 

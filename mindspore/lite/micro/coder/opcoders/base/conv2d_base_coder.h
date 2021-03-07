@@ -21,12 +21,10 @@
 #include <vector>
 #include <utility>
 #include <memory>
-#include "micro/coder/opcoders/op_coder.h"
+#include "coder/opcoders/op_coder.h"
 #include "src/runtime/kernel/arm/base/layout_transform.h"
 #include "nnacl/conv_parameter.h"
 namespace mindspore::lite::micro {
-
-using std::string;
 
 class Conv2DBaseCoder : public OperatorCoder {
  public:
@@ -62,6 +60,8 @@ class Conv2DBaseCoder : public OperatorCoder {
 
   int SetOutputTensorQuantParam();
 
+  void SetRoundingAndMultipilerMode();
+
   int SetQuantMultiplier();
 
   int CheckResizeValid();
@@ -70,11 +70,11 @@ class Conv2DBaseCoder : public OperatorCoder {
 
   int CheckLayout(lite::Tensor *input_tensor);
 
-  string LayoutTransformFp32(schema::Format src_format, schema::Format dst_format);
+  std::string LayoutTransformFp32(schema::Format src_format, schema::Format dst_format);
 
-  string LayoutTransformInt8(schema::Format src_format, schema::Format dst_format);
+  std::string LayoutTransformInt8(schema::Format src_format, schema::Format dst_format);
 
-  string LayoutTransform(TypeId data_type, schema::Format src_format, schema::Format dst_format);
+  std::string LayoutTransform(TypeId data_type, schema::Format src_format, schema::Format dst_format);
 
   ConvParameter *conv_param_{nullptr};
 
@@ -84,7 +84,7 @@ class Conv2DBaseCoder : public OperatorCoder {
 
   Tensor *bias_tensor_{nullptr};
 
-  string convert_func_;
+  std::string convert_func_;
 };
 }  // namespace mindspore::lite::micro
 #endif  // MINDSPORE_LITE_MICRO_CODER_OPCODERS_BASE_CONV2D_BASE_CODER_H_

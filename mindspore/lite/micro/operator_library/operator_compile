@@ -1,0 +1,122 @@
+#!/bin/bash
+# Copyright 2019 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ============================================================================
+SCRIPT_PATH=`pwd`
+OPERATOR_LIBRARY_PATH="${SCRIPT_PATH}/../build/operator_library"
+HEADER_PATH="${OPERATOR_LIBRARY_PATH}/include"
+
+checkndk() {
+    if [ "${ANDROID_NDK}" ]; then
+        echo -e "\e[31mANDROID_NDK_PATH=$ANDROID_NDK  \e[0m"
+    else
+        echo -e "\e[31mplease set ANDROID_NDK in environment variable for example: export ANDROID_NDK=/root/usr/android-ndk-r20b/ \e[0m"
+        exit 1
+    fi
+}
+
+package_headers() {
+  echo "===========>start to pack operators' head file!"
+  [ -n "${OPERATOR_LIBRARY_PATH}" ] && rm -rf "${OPERATOR_LIBRARY_PATH}"
+  mkdir ${OPERATOR_LIBRARY_PATH} || exit 1
+  [ -n "${HEADER_PATH}" ] && rm -rf ${HEADER_PATH}
+  mkdir ${HEADER_PATH} && cd ${HEADER_PATH}
+  cp -a ${SCRIPT_PATH}/../../nnacl ${HEADER_PATH}
+  cp -a ${SCRIPT_PATH}/../wrapper  ${HEADER_PATH}
+  cp -a ${SCRIPT_PATH}/../build/cmsis  ${HEADER_PATH}
+  cd ${HEADER_PATH}
+  find . -name "*.c" -or -name "*.txt" | xargs rm -rf
+  rm -rf nnacl/assembly
+  rm -rf nnacl/fp16
+  rm -rf nnacl/optimize
+  cd ${SCRIPT_PATH}
+}
+
+build_for_x86() {
+  echo "===========>start to build operators for x86!"
+  mkdir build_x86 && cd build_x86
+  if [[ x${ENABLE_ASAN} == "xon" ]]; then
+    cmake -DCMAKE_BUILD_TYPE=Debug -DLIB_PATH="${OPERATOR_LIBRARY_PATH}/lib/x86" -DMICRO_CMAKE_PATH="../cmake" \
+    -DMICRO_CMSIS_X86=ON -DENABLE_ASAN=on ".."
+  else
+    cmake -DCMAKE_BUILD_TYPE=Debug -DLIB_PATH="${OPERATOR_LIBRARY_PATH}/lib/x86" -DMICRO_CMAKE_PATH="../cmake" \
+    -DMICRO_CMSIS_X86=ON ".."
+  fi
+  make -j8 && make install
+  COMPILE_RET=$?
+  cd ${SCRIPT_PATH} && rm -rf build_x86
+  if [[ "${COMPILE_RET}" -ne 0 ]]; then
+    echo "===========>build for x86 failed!"
+    exit 1
+  fi
+}
+
+build_for_android() {
+  echo "===========>start to build operators for android arm64!"
+  mkdir build_android_arm64 && cd build_android_arm64
+  if [[ x${ENABLE_ASAN} == "xon" ]]; then
+    cmake -DCMAKE_BUILD_TYPE=Debug -DCMAKE_TOOLCHAIN_FILE="${ANDROID_NDK}/build/cmake/android.toolchain.cmake" \
+    -DANDROID_ABI="arm64-v8a" -DANDROID_TOOLCHAIN_NAME="aarch64-linux-android-clang" -DANDROID_NATIVE_API_LEVEL="19" \
+    -DCMAKE_BUILD_TYPE=Release -DMICRO_BUILD_ARM64=ON -DLIB_PATH="${OPERATOR_LIBRARY_PATH}/lib/arm64" \
+    -DMICRO_CMAKE_PATH="../cmake" -DENABLE_ASAN=on ".."
+  else
+    cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE="${ANDROID_NDK}/build/cmake/android.toolchain.cmake" \
+    -DANDROID_ABI="arm64-v8a" -DANDROID_TOOLCHAIN_NAME="aarch64-linux-android-clang" -DANDROID_NATIVE_API_LEVEL="19" \
+    -DMICRO_BUILD_ARM64=ON -DLIB_PATH="${OPERATOR_LIBRARY_PATH}/lib/arm64" \
+    -DMICRO_CMAKE_PATH="../cmake" ".."
+  fi
+  make -j8 && make install
+  COMPILE_RET=$?
+  cd ${SCRIPT_PATH} && rm -rf build_android_arm64
+  if [[ "${COMPILE_RET}" -ne 0 ]]; then
+    echo "===========>build for arm64-v8a failed!"
+    exit 1
+  fi
+
+  echo "===========>start to build operators for android arm32a!"
+  mkdir build_android_arm32a && cd build_android_arm32a
+  if [[ x${ENABLE_ASAN} == "xon" ]]; then
+    cmake -DCMAKE_BUILD_TYPE=Debug -DCMAKE_TOOLCHAIN_FILE="${ANDROID_NDK}/build/cmake/android.toolchain.cmake" \
+    -DANDROID_ABI="armeabi-v7a" -DANDROID_TOOLCHAIN_NAME="clang" -DANDROID_NATIVE_API_LEVEL="19" \
+    -DCMAKE_BUILD_TYPE=Release -DMICRO_BUILD_ARM32A=ON -DLIB_PATH="${OPERATOR_LIBRARY_PATH}/lib/arm32a" \
+    -DMICRO_CMAKE_PATH="../cmake" -DENABLE_ASAN=on ".."
+  else
+    cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE="${ANDROID_NDK}/build/cmake/android.toolchain.cmake" \
+    -DANDROID_ABI="armeabi-v7a" -DANDROID_TOOLCHAIN_NAME="clang" -DANDROID_NATIVE_API_LEVEL="19" \
+    -DMICRO_BUILD_ARM32A=ON -DLIB_PATH="${OPERATOR_LIBRARY_PATH}/lib/arm32a" \
+    -DMICRO_CMAKE_PATH="../cmake" ".."
+  fi
+  make -j8 && make install
+  COMPILE_RET=$?
+  cd ${SCRIPT_PATH} && rm -rf build_android_arm32a
+  if [[ "${COMPILE_RET}" -ne 0 ]]; then
+    echo "===========>build for arm32 failed!"
+    exit 1
+  fi
+}
+
+ENABLE_ASAN="off"
+if [[ "${1}" == "asan" ]];then
+  ENABLE_ASAN="on"
+fi
+
+[ -n "${OPERATOR_LIBRARY_PATH}/lib" ] && rm -rf "${OPERATOR_LIBRARY_PATH}/lib"
+package_headers
+if [[ "$1" = "MICRO_GEN_ANDROID" ]]; then
+  checkndk
+  build_for_android
+else
+  build_for_x86
+fi
+

@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 
-#include "micro/coder/opcoders/base/reduce_base_coder.h"
+#include "coder/opcoders/base/reduce_base_coder.h"
 #include <vector>
-#include "micro/coder/opcoders/op_coder.h"
+#include "coder/opcoders/op_coder.h"
 
 namespace mindspore::lite::micro {
 namespace {

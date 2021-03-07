@@ -37,7 +37,6 @@ int ConcatInt8Coder::Prepare(CoderContext *const context) {
 
   concat_param_->input_shapes_ = nullptr;
   size_t input_num = input_tensors().size();
-  MS_CHECK_PTR(input_data_);
   MS_CHECK_RET_CODE(MallocQuantArgForConcat(&concat_param_->quant_arg_, input_num),
                     "Null pointer reference: quant_concat_parm_->in_quant_args_.");
   for (int i = 0; i < static_cast<int>(input_num); i++) {
@@ -60,7 +59,10 @@ int ConcatInt8Coder::Prepare(CoderContext *const context) {
   concat_param_->input_shapes_ = reinterpret_cast<int **>(malloc(sizeof(int *) * input_num));
   MS_CHECK_PTR(concat_param_->input_shapes_);
   for (int i = 0; i < static_cast<int>(input_num); i++) {
-    concat_param_->input_shapes_[i] = reinterpret_cast<int *>(input_tensors().at(i)->shape().data());
+    auto in_shape = input_tensors_.at(i)->shape();
+    concat_param_->input_shapes_[i] = reinterpret_cast<int *>(malloc(in_shape.size() * sizeof(int)));
+    MS_CHECK_PTR(concat_param_->input_shapes_[i]);
+    memcpy(reinterpret_cast<void *>(concat_param_->input_shapes_[i]), in_shape.data(), sizeof(int) * in_shape.size());
   }
 
   before_axis_size = 1;
@@ -70,7 +72,10 @@ int ConcatInt8Coder::Prepare(CoderContext *const context) {
 
   int64_t after_axis_size = 1;
   int output_dim = static_cast<int>(output_tensor_->shape().size());
-  concat_param_->output_shapes_ = output_tensor_->shape().data();
+  concat_param_->output_shapes_ = reinterpret_cast<int *>(malloc(output_dim * sizeof(int)));
+  MS_CHECK_PTR(concat_param_->output_shapes_);
+  memcpy(reinterpret_cast<void *>(concat_param_->output_shapes_), output_tensor_->shape().data(),
+         sizeof(int) * output_dim);
   for (int i = axis_ + 1; i < output_dim; i++) {
     after_axis_size *= concat_param_->output_shapes_[i];
   }

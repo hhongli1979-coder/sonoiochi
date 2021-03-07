@@ -38,7 +38,7 @@ void CodeCMakeNetLibrary(std::ofstream &ofs, const std::string &module_name, con
       << ")\n";
 
   std::set<std::string> kernel_cmake_asm_set_files = ctx->asm_files();
-  if (!kernel_cmake_asm_set_files.empty()) {
+  if (!kernel_cmake_asm_set_files.empty() && (target == kARM32A || target == kARM64)) {
     ofs << "set(ASSEMBLY_SRC\n";
     for (const std::string &asm_file : kernel_cmake_asm_set_files) {
       ofs << "    " << asm_file << ".o\n";

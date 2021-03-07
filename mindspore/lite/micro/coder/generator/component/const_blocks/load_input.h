@@ -131,7 +131,7 @@ static const char load_input_c[] =
   "    int size = 0;\n"
   "    buffers[i] = ReadInputData(inputs_path[i], &size);\n"
   "    if (size != inputs_size[i] || buffers[i] == NULL) {\n"
-  "      printf(\"size mismatch, %s, %d, %d\\n\", inputs_path[i], size, inputs_size[i]);\n"
+  "      printf(\"size mismatch, %s, input: %d, needed: %d\\n\", inputs_path[i], size, inputs_size[i]);\n"
   "      return -1;\n"
   "    }\n"
   "  }\n"

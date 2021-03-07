@@ -170,7 +170,6 @@ void CodeBenchmarkPrintOutputs(std::ofstream &ofs, const std::string &module_nam
          "      PrintTensorData(tensor);\n"
          "  }\n";
   ofs << "  printf(\"" << module_name << " inference success.\\n\");\n";
-  ofs << "  free(buffer);\n";
 }
 
 /**

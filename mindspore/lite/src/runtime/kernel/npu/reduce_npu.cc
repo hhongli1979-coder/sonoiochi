@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,7 +19,7 @@
 #include "src/kernel_registry.h"
 using mindspore::kernel::KERNEL_ARCH::kNPU;
 using mindspore::lite::KernelRegistrar;
-using mindspore::schema::PrimitiveType_Reduce;
+using mindspore::schema::PrimitiveType_ReduceFusion;
 using mindspore::schema::ReduceMode_ReduceMean;
 
 namespace mindspore::kernel {
@@ -66,5 +66,5 @@ ReduceNPUKernel::~ReduceNPUKernel() {
   }
 }
 
-REG_KERNEL(kNPU, kNumberTypeFloat32, PrimitiveType_Reduce, NPUKernelCreator<ReduceNPUKernel>)
+REG_KERNEL(kNPU, kNumberTypeFloat32, PrimitiveType_ReduceFusion, NPUKernelCreator<ReduceNPUKernel>)
 }  // namespace mindspore::kernel
