@@ -1069,7 +1069,6 @@ table UniformReal {
 }
 table AbsGrad {
 }
-<<<<<<< HEAD
 
 table EluGrad {
     alpha: float = 1.0;
@@ -1093,5 +1092,3 @@ table LayerNormGrad {
     begin_norm_axis : int; 
 }
 
-=======
->>>>>>> upstream/master

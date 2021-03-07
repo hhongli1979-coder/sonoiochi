@@ -60,7 +60,6 @@ table Tensor {
     enableHuffmanCode: bool = false;
 }
 
-<<<<<<< HEAD
 union PrimitiveType {
     Concat,
     SoftMax,
@@ -287,8 +286,6 @@ union PrimitiveType {
     LayerNormGrad
 }
 
-=======
->>>>>>> upstream/master
 enum QuantType: int {
     QUANT_NONE,
     AwareTraining,

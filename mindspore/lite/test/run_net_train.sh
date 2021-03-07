@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # Run Export on x86 platform and create output test files:
-docker_image=
+docker_image=mindspore_build:210301
 function Run_Export(){
     cd $models_path || exit 1
     if [[ -z "${CLOUD_MODEL_ZOO}" ]]; then
@@ -348,7 +348,7 @@ START=$(date +%s.%N)
 
 # Run converter
 echo "start run converter ..."
-Run_Converter
+Run_Converter &
 Run_converter_PID=$!
 sleep 1
 
