@@ -38,21 +38,23 @@ int NPUExecutor::Prepare(const std::vector<kernel::LiteKernel *> &kernels) {
   return RET_OK;
 }
 
-std::vector<int> GetNpuTensorShape(int dim, std::shared_ptr<hiai::AiTensor> npu_tensor) {
+std::vector<int> GetNpuTensorShape(int dim, std::shared_ptr<hiai::AiTensor> npu_tensor, schema::Format format) {
   std::vector<int> npu_shape;
-  if (dim > 0) {
-    npu_shape.push_back(npu_tensor->GetTensorDimension().GetNumber());
+  MS_ASSERT(npu_tensor != nullptr);
+  if (format == schema::Format_NHWC) {
+    npu_shape = {static_cast<int>(npu_tensor->GetTensorDimension().GetNumber()),
+                 static_cast<int>(npu_tensor->GetTensorDimension().GetHeight()),
+                 static_cast<int>(npu_tensor->GetTensorDimension().GetWidth()),
+                 static_cast<int>(npu_tensor->GetTensorDimension().GetChannel())};
+
+  } else {
+    npu_shape = {static_cast<int>(npu_tensor->GetTensorDimension().GetNumber()),
+                 static_cast<int>(npu_tensor->GetTensorDimension().GetChannel()),
+                 static_cast<int>(npu_tensor->GetTensorDimension().GetHeight()),
+                 static_cast<int>(npu_tensor->GetTensorDimension().GetWidth())};
   }
-  if (dim > 1) {
-    npu_shape.push_back(npu_tensor->GetTensorDimension().GetChannel());
-  }
-  if (dim > 2) {
-    npu_shape.push_back(npu_tensor->GetTensorDimension().GetHeight());
-  }
-  if (dim > 3) {
-    npu_shape.push_back(npu_tensor->GetTensorDimension().GetWidth());
-  }
-  return npu_shape;
+
+  return std::vector<int>(npu_shape.begin() + 4 - dim, npu_shape.end());
 }
 
 bool IsSameShapeInTensor(Tensor *tensor, std::shared_ptr<hiai::AiTensor> npu_tensor) {
@@ -66,7 +68,7 @@ bool IsSameShapeInTensor(Tensor *tensor, std::shared_ptr<hiai::AiTensor> npu_ten
            tensor->Height() == npu_tensor->GetTensorDimension().GetHeight() &&
            tensor->Width() == npu_tensor->GetTensorDimension().GetWidth();
   }
-  return GetNpuTensorShape(tensor->shape().size(), npu_tensor) == tensor->shape();
+  return GetNpuTensorShape(tensor->shape().size(), npu_tensor, tensor->format()) == tensor->shape();
 }
 
 bool IsSameShapeOutTensor(Tensor *tensor, std::shared_ptr<hiai::AiTensor> npu_tensor) {
@@ -74,7 +76,7 @@ bool IsSameShapeOutTensor(Tensor *tensor, std::shared_ptr<hiai::AiTensor> npu_te
     MS_LOG(ERROR) << "Npu does not support output tensor dims greater than 4";
     return false;
   }
-  return GetNpuTensorShape(tensor->shape().size(), npu_tensor) == tensor->shape();
+  return GetNpuTensorShape(tensor->shape().size(), npu_tensor, tensor->format()) == tensor->shape();
 }
 
 int NPUExecutor::Run(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
@@ -120,6 +122,16 @@ int NPUExecutor::Run(const std::vector<Tensor *> &in_tensors, const std::vector<
     return RET_ERROR;
   }
 
+  // short cut copy data when output 1
+  if (npu_output_tensors_.size() == out_tensors.size() && out_tensors.size() == 1) {
+    auto data = out_tensors[0]->MutableData();
+    MS_ASSERT(data);
+    if (npu_output_tensors_[0]->GetSize() != out_tensors[0]->Size()) {
+      return RET_ERROR;
+    }
+    memcpy(data, npu_output_tensors_[0]->GetBuffer(), npu_output_tensors_[0]->GetSize());
+    return RET_OK;
+  }
   std::vector<bool> outputs_visited(out_tensors.size(), false);
   for (int i = 0; i < npu_output_tensors_.size(); ++i) {
     int index = 0;
