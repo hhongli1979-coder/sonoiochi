@@ -15,7 +15,6 @@
  */
 
 #include "nnacl/fp32_grad/layernormgrad_parameter.h"
-#include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
 
 namespace mindspore {
