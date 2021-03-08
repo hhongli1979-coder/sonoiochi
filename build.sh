@@ -525,6 +525,21 @@ write_commit_file() {
     echo ${COMMIT_STR} > "${BASEPATH}/mindspore/lite/build/.commit_id"
 }
 
+checkcuda() {
+    if [ "${CUDA_HOME}" ]; then
+        echo "CUDA_HOME=$CUDA_HOME"
+    else
+        echo -e "\e[31mplease set CUDA_HOME in environment variable for example: export CUDA_HOME=/usr/local/cuda/, cuda version 11.0 required \e[0m"
+        exit 1
+    fi
+    if [ "${TENSORRT_HOME}" ]; then
+        echo "TENSORRT_HOME=$TENSORRT_HOME"
+    else
+        echo -e "\e[31mplease set TENSORRT_HOME in environment variable for example: export TENSORRT_HOME=/root/TensorRT-6.0.1.5/, TensorRT version 6.0.1.5 required  \e[0m"
+        exit 1
+    fi
+}
+
 build_lite()
 {
     get_version
@@ -541,6 +556,15 @@ build_lite()
         checkddk
       else
         echo "NPU only support platform arm64."
+        exit 1
+      fi
+    fi
+
+    if [ "${LITE_ENABLE_GPU}" == "cuda" ]; then
+      if [ "${LITE_PLATFORM}" == "x86_64" ]; then
+        checkcuda
+      else
+        echo "Cuda only support platform x86_64."
         exit 1
       fi
     fi

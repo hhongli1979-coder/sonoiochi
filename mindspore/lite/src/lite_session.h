@@ -35,6 +35,8 @@
 #include "src/runtime/gpu/opencl/opencl_runtime.h"
 #elif GPU_VULKAN
 #include "src/runtime/gpu/vulkan/vulkan_runtime.h"
+#elif GPU_CUDA
+#include "src/runtime/gpu/cuda/cuda_runtime.h"
 #endif
 
 namespace mindspore {
@@ -133,6 +135,8 @@ class LiteSession : public session::LiteSession {
   opencl::OpenCLRuntimeWrapper *opencl_runtime_wrapper_{nullptr};
 #elif GPU_VULKAN && !SUPPORT_TRAIN
   gpu::GpuRuntimeWrapper<vulkan::VulkanRuntime> *vk_runtime_wrap_{nullptr};
+#elif GPU_CUDA && !SUPPORT_TRAIN
+  gpu::GpuRuntimeWrapper<cuda::CudaRuntime> *cuda_runtime_wrap_{nullptr};
 #endif
 };
 }  // namespace lite

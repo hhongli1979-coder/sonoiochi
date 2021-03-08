@@ -35,6 +35,10 @@
 #include "src/runtime/kernel/opencl/opencl_subgraph.h"
 #include "src/runtime/gpu/opencl/opencl_runtime.h"
 #endif
+#if GPU_CUDA
+#include "src/runtime/kernel/cuda/cuda_subgraph.h"
+#include "src/runtime/gpu/cuda/cuda_runtime.h"
+#endif
 #if SUPPORT_NPU
 #include "src/runtime/agent/npu/subgraph_npu_kernel.h"
 #include "src/runtime/agent/npu/npu_manager.h"
@@ -526,6 +530,14 @@ kernel::SubGraphKernel *Scheduler::CreateSubGraphKernel(const std::vector<kernel
 #if GPU_OPENCL
     auto sub_kernel = new (std::nothrow)
       kernel::OpenCLSubGraph(input_tensors, output_tensors, input_kernels, output_kernels, kernels, context_);
+    if (sub_kernel == nullptr) {
+      MS_LOG(ERROR) << "Create OpenCLSubGraph failed";
+      return nullptr;
+    }
+    return sub_kernel;
+#elif GPU_CUDA
+    auto sub_kernel = new (std::nothrow)
+      kernel::CudaSubGraph(input_tensors, output_tensors, input_kernels, output_kernels, kernels, context_);
     if (sub_kernel == nullptr) {
       MS_LOG(ERROR) << "Create OpenCLSubGraph failed";
       return nullptr;
