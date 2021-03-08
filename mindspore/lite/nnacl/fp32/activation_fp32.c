@@ -248,3 +248,25 @@ int HardTanh(const float *src, int length, float *dst, float min_val, float max_
   }
   return NNACL_OK;
 }
+
+int Softplus(const float *src, int length, float *dst) {
+  int i = 0;
+#if defined(ENABLE_AVX)
+  for (; i < length - 8; i += 8) {
+    simd_exp_avx(MS_LD256_F32(src + i), dst + i);
+    MS_ST256_F32(dst + i, MS_LOG1P256_F32(MS_LD256_F32(dst + i)));
+  }
+#endif
+
+#if defined(ENABLE_ARM) || defined(ENABLE_SSE)
+  for (; i < length - 4; i += 4) {
+    simd_exp(-(MS_LDQ_F32(src + i)), dst + i);
+    MS_STQ_F32(dst + i, MS_LOG1PQ_F32(MS_LDQ_F32(dst + i)));
+  }
+#endif
+  for (; i < length; ++i) {
+    single_exp(-src[i], dst + i);
+    dst[i] = log(1.0f + dst[i]);
+  }
+  return NNACL_OK;
+}

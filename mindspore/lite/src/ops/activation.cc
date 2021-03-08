@@ -61,6 +61,8 @@ int Activation::UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> 
     attr->type = schema::ActivationType_HSIGMOID;
   } else if (prim.name() == "Tanh") {
     attr->type = schema::ActivationType_TANH;
+  } else if (prim.name() == "SoftPlus") {
+    attr->type = schema::ActivationType_SOFTPLUS;
   }
   this->primitive_->value.value = attr.release();
   if (this->primitive_->value.value == nullptr) {
