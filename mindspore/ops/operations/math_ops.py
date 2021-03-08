@@ -170,6 +170,12 @@ class TensorAdd(_MathBinaryOp):
     Same as operator Add. TensorAdd will be deprecated in the future.
     Please use Add instead.
 <<<<<<< HEAD
+<<<<<<< HEAD
+=======
+    
+    Raises:
+        TypeError: if neither `input_x` nor `input_y` is a Tensor.
+>>>>>>> c0a378f0e5351926fedb0d9a1f1841f9b2190fd0
 =======
     
     Raises:
@@ -454,7 +460,10 @@ class ReduceSum(_Reduce):
         TypeError: If `input_x` is not a tensor.
         ValueError: If `axis` is None.
 <<<<<<< HEAD
+<<<<<<< HEAD
         TypeError: If `keep_dims` is not a bool.
+=======
+>>>>>>> c0a378f0e5351926fedb0d9a1f1841f9b2190fd0
 =======
 >>>>>>> c0a378f0e5351926fedb0d9a1f1841f9b2190fd0
 
@@ -506,7 +515,10 @@ class ReduceAll(_Reduce):
         TypeError: If `input_x` is not a tensor.
         ValueError: If `axis` is None.
 <<<<<<< HEAD
+<<<<<<< HEAD
         TypeError: If `keep_dims` is not a bool.
+=======
+>>>>>>> c0a378f0e5351926fedb0d9a1f1841f9b2190fd0
 =======
 >>>>>>> c0a378f0e5351926fedb0d9a1f1841f9b2190fd0
 
@@ -556,7 +568,10 @@ class ReduceAny(_Reduce):
         TypeError: If `input_x` is not a tensor.
         ValueError: If `axis` is None.
 <<<<<<< HEAD
+<<<<<<< HEAD
         TypeError: If `keep_dims` is not a bool.
+=======
+>>>>>>> c0a378f0e5351926fedb0d9a1f1841f9b2190fd0
 =======
 >>>>>>> c0a378f0e5351926fedb0d9a1f1841f9b2190fd0
 
@@ -606,7 +621,10 @@ class ReduceMax(_Reduce):
         TypeError: If `input_x` is not a tensor.
         ValueError: If `axis` is None.
 <<<<<<< HEAD
+<<<<<<< HEAD
         TypeError: If `keep_dims` is not a bool.
+=======
+>>>>>>> c0a378f0e5351926fedb0d9a1f1841f9b2190fd0
 =======
 >>>>>>> c0a378f0e5351926fedb0d9a1f1841f9b2190fd0
 
@@ -1163,7 +1181,11 @@ class Neg(PrimitiveWithInfer):
 
     Raises:
 <<<<<<< HEAD
+<<<<<<< HEAD
         ValueError: If `input_x` is None.
+=======
+        ValueError: if `input_x` is None.
+>>>>>>> c0a378f0e5351926fedb0d9a1f1841f9b2190fd0
 =======
         ValueError: if `input_x` is None.
 >>>>>>> c0a378f0e5351926fedb0d9a1f1841f9b2190fd0
@@ -1357,7 +1379,11 @@ class Sub(_MathBinaryOp):
 
     Raises:
 <<<<<<< HEAD
+<<<<<<< HEAD
         TypeError: If neither `input_x` nor `input_y` is a Number or a Bool or a Tensor.
+=======
+        TypeError: if neither `input_x` nor `input_y` is a Number or a Bool or a Tensor.
+>>>>>>> c0a378f0e5351926fedb0d9a1f1841f9b2190fd0
 =======
         TypeError: if neither `input_x` nor `input_y` is a Number or a Bool or a Tensor.
 >>>>>>> c0a378f0e5351926fedb0d9a1f1841f9b2190fd0
@@ -1457,7 +1483,11 @@ class SquaredDifference(_MathBinaryOp):
     
     Raises:
 <<<<<<< HEAD
+<<<<<<< HEAD
         TypeError: If neither `input_x` nor `input_y` is a Number or a Bool or a Tensor.
+=======
+        TypeError: if neither `input_x` nor `input_y` is a Number or a Bool or a Tensor.
+>>>>>>> c0a378f0e5351926fedb0d9a1f1841f9b2190fd0
 =======
         TypeError: if neither `input_x` nor `input_y` is a Number or a Bool or a Tensor.
 >>>>>>> c0a378f0e5351926fedb0d9a1f1841f9b2190fd0
@@ -1491,7 +1521,11 @@ class Square(PrimitiveWithCheck):
 
     Raises:
 <<<<<<< HEAD
+<<<<<<< HEAD
         TypeError: If `input_x` is not a Tensor.
+=======
+        TypeError: if `input_x` is not a Tensor.
+>>>>>>> c0a378f0e5351926fedb0d9a1f1841f9b2190fd0
 =======
         TypeError: if `input_x` is not a Tensor.
 >>>>>>> c0a378f0e5351926fedb0d9a1f1841f9b2190fd0
@@ -1583,7 +1617,11 @@ class Sqrt(PrimitiveWithCheck):
 
     Raises:
 <<<<<<< HEAD
+<<<<<<< HEAD
         TypeError: If `input_x` is not a Tensor.
+=======
+        TypeError: if `input_x` is not a Tensor.
+>>>>>>> c0a378f0e5351926fedb0d9a1f1841f9b2190fd0
 =======
         TypeError: if `input_x` is not a Tensor.
 >>>>>>> c0a378f0e5351926fedb0d9a1f1841f9b2190fd0
@@ -2799,7 +2837,11 @@ class Sinh(PrimitiveWithInfer):
 
     Raises:
 <<<<<<< HEAD
+<<<<<<< HEAD
         TypeError: If `input_x` is not a Tensor.
+=======
+        TypeError: if `input_x` is not a Tensor.
+>>>>>>> c0a378f0e5351926fedb0d9a1f1841f9b2190fd0
 =======
         TypeError: if `input_x` is not a Tensor.
 >>>>>>> c0a378f0e5351926fedb0d9a1f1841f9b2190fd0
@@ -3706,7 +3748,11 @@ class Sin(PrimitiveWithInfer):
 
     Raises:
 <<<<<<< HEAD
+<<<<<<< HEAD
         TypeError: If `input_x` is not a Tensor.
+=======
+        TypeError: if `input_x` is not a Tensor.
+>>>>>>> c0a378f0e5351926fedb0d9a1f1841f9b2190fd0
 =======
         TypeError: if `input_x` is not a Tensor.
 >>>>>>> c0a378f0e5351926fedb0d9a1f1841f9b2190fd0
@@ -3905,7 +3951,11 @@ class Sign(PrimitiveWithInfer):
 
     Raises:
 <<<<<<< HEAD
+<<<<<<< HEAD
         TypeError: If `input_x` is not a Tensor.
+=======
+        TypeError: if `input_x` is not a Tensor.
+>>>>>>> c0a378f0e5351926fedb0d9a1f1841f9b2190fd0
 =======
         TypeError: if `input_x` is not a Tensor.
 >>>>>>> c0a378f0e5351926fedb0d9a1f1841f9b2190fd0
@@ -3984,7 +4034,11 @@ class Tan(PrimitiveWithInfer):
     Raises:
         TypeError: If dtype of `input_x` is not one of float16, float32, int32.
 <<<<<<< HEAD
+<<<<<<< HEAD
         TypeError: If `input_x` is not a Tensor.
+=======
+        TypeError: if `input_x` is not a Tensor.
+>>>>>>> c0a378f0e5351926fedb0d9a1f1841f9b2190fd0
 =======
         TypeError: if `input_x` is not a Tensor.
 >>>>>>> c0a378f0e5351926fedb0d9a1f1841f9b2190fd0
@@ -4141,8 +4195,13 @@ class SquareSumAll(PrimitiveWithInfer):
     
     Raises:
 <<<<<<< HEAD
+<<<<<<< HEAD
         TypeError: If neither `input_x1` nor `input_x2` is a Tensor.
         ValueError: If shape of `input_x1` is not equal to shape of `input_x2`.
+=======
+        TypeError: if neither `input_x1` nor `input_x2` is a Tensor.
+        ValueError: if shape of `input_x1` is not equal to shape of `input_x2`.
+>>>>>>> c0a378f0e5351926fedb0d9a1f1841f9b2190fd0
 =======
         TypeError: if neither `input_x1` nor `input_x2` is a Tensor.
         ValueError: if shape of `input_x1` is not equal to shape of `input_x2`.
