@@ -20,7 +20,8 @@ from mindspore.common import set_seed
 
 from src.config import cifar_cfg, imagenet_cfg
 from src.dataset import create_dataset_cifar10, create_dataset_imagenet
-import src.ResNet50_BAM as ResNet_BAM
+# import src.ResNet50_BAM as ResNet_BAM
+import src.ResNet50_BAM_CBAM as ResNet_BAM
 from src.CrossEntropySmooth import CrossEntropySmooth
 
 set_seed(1)
