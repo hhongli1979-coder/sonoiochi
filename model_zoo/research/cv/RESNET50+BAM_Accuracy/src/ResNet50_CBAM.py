@@ -1,5 +1,5 @@
 """
-The model of ResNet50+BAM+CBAM.
+The model of ResNet50+CBAM.
 """
 import numpy as np
 import mindspore.nn as nn
