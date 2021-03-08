@@ -1,6 +1,7 @@
 # 说明
 
 RESNET50+BAM网络精度调优提交，处理ImageNet2012数据集，目前得到的分类准确率top1精度76.85%，top5精度93.37%，其ckpt模型见百度网盘链接：https://pan.baidu.com/s/17P1UGCTbFwcYn8rX4S1XzQ ，提取码：ff8i。
+若运行RESNET50+CBAM，则需修改train.py文件中的第24行和第128行。
 
 # 运行训练实例
 
