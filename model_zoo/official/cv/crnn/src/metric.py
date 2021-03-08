@@ -15,7 +15,8 @@
 """Metric for accuracy evaluation."""
 from mindspore import nn
 import Levenshtein
-label_dict = "abcdefghijklmnopqrstuvwxyz0123456789"
+#label_dict = "abcdefghijklmnopqrstuvwxyz0123456789"
+label_dict = "ABCDEFGHIJKLMNOPQRSTUVWXYZ01234567890123456789"
 
 class CRNNAccuracy(nn.Metric):
     """
@@ -32,6 +33,8 @@ class CRNNAccuracy(nn.Metric):
     def clear(self):
         self._correct_num = 0
         self._total_num = 0
+        self._total_char_num = 0
+        self._correct_char_num = 0
 
     def update(self, *inputs):
         if len(inputs) != 2:
@@ -51,12 +54,22 @@ class CRNNAccuracy(nn.Metric):
             if edit_distance == 0:
                 self._correct_num += 1
 
+            for i, target_char in enumerate(label):
+                self._total_char_num += 1
+                if i >= len(pred):
+                    continue
+                if target_char == pred[i]:
+                    self._correct_char_num += 1
+
+
     def eval(self):
         if self._total_num == 0:
             raise RuntimeError('Accuary can not be calculated, because the number of samples is 0.')
-        print('correct num: ', self._correct_num, ', total num: ', self._total_num)
+        print('correct sample num: ', self._correct_num, ', total num: ', self._total_num)
+        print('correct char num: ', self._correct_char_num, ', total char num: ', self._total_char_num)
         sequence_accurancy = self._correct_num / self._total_num
-        return sequence_accurancy
+        sequence_char_accurancy = self._correct_char_num / self._total_char_num
+        return sequence_accurancy, sequence_char_accurancy
 
     def _arr2char(self, inputs):
         string = ""

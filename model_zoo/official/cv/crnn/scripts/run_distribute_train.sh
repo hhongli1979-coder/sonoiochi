@@ -14,8 +14,9 @@
 # limitations under the License.
 # ============================================================================
 
-if [ $# != 3 ]; then
-  echo "Usage: sh run_distribute_train.sh [DATASET_NAME] [RANK_TABLE_FILE] [DATASET_PATH]"
+if [ $# != 3 ] && [ $# != 5 ]
+then
+  echo "Usage: sh run_distribute_train.sh [DATASET_NAME] [RANK_TABLE_FILE] [DATASET_PATH] [TASK_TYPE] [PRETRAINED_PATH]"
   exit 1
 fi
 
@@ -30,6 +31,7 @@ get_real_path() {
 DATASET_NAME=$1
 PATH1=$(get_real_path $2)
 PATH2=$(get_real_path $3)
+PATH5=$(get_real_path $5)
 
 if [ ! -f $PATH1 ]; then
   echo "error: RANK_TABLE_FILE=$PATH1 is not a file"
@@ -39,6 +41,13 @@ fi
 if [ ! -d $PATH2 ]; then
   echo "error: DATASET_PATH=$PATH2 is not a directory"
   exit 1
+fi
+
+if [ $4 = "Finetune" ] || [ $4 = "Transfer_Learning" ]; then
+  if [ ! -f $PATH5 ]; then
+    echo "error: PRETRAINED_PATH=$PATH5 is not a file"
+    exit 1
+  fi
 fi
 
 ulimit -u unlimited
@@ -57,6 +66,6 @@ for ((i = 0; i < ${DEVICE_NUM}; i++)); do
   cd ./train_parallel$i || exit
   echo "start training for rank $RANK_ID, device $DEVICE_ID"
   env >env.log
-  python train.py --platform=Ascend --dataset_path=$PATH2 --run_distribute --dataset=$DATASET_NAME > log.txt 2>&1 &
+  python train.py --platform=Ascend --dataset_path=$PATH2 --run_distribute --dataset=$DATASET_NAME --task_type=$4 --pre_trained=$5 > log.txt 2>&1 &
   cd ..
 done

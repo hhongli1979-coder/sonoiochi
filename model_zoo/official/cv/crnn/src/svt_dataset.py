@@ -39,7 +39,7 @@ class SVTDataset:
         self.img_list = []
         for f in file_list:
             label = f.split(".jpg")[0]
-            label = label.split("_")[-1].lower()
+            label = label.split("_")[-1]#.lower()
             self.img_names[f] = label
             self.img_list.append(f)
 

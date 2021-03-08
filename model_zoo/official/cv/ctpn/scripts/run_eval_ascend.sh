@@ -76,5 +76,6 @@ do
     cd ./submit
     file_base_name=$(basename $file)
     zip -r ../../submit_${file_base_name%.*}.zip *.txt
+    #tar -cf ../../submit_${file_base_name%.*}.tar *.txt
     cd ../../
 done

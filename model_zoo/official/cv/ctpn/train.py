@@ -21,7 +21,7 @@ import ast
 import mindspore.common.dtype as mstype
 from mindspore import context, Tensor
 from mindspore.communication.management import init
-from mindspore.train.callback import CheckpointConfig, ModelCheckpoint, TimeMonitor
+from mindspore.train.callback import CheckpointConfig, ModelCheckpoint, TimeMonitor, SummaryCollector
 from mindspore.train import Model
 from mindspore.context import ParallelMode
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
@@ -38,6 +38,7 @@ set_seed(1)
 parser = argparse.ArgumentParser(description="CTPN training")
 parser.add_argument("--run_distribute", type=ast.literal_eval, default=False, help="Run distribute, default: false.")
 parser.add_argument("--pre_trained", type=str, default="", help="Pretrained file path.")
+parser.add_argument("--dataset_file", type=str, default="", help="Pretrained file path.")
 parser.add_argument("--device_id", type=int, default=0, help="Device id, default: 0.")
 parser.add_argument("--device_num", type=int, default=1, help="Use device nums, default: 1.")
 parser.add_argument("--rank_id", type=int, default=0, help="Rank id, default: 0.")
@@ -59,11 +60,11 @@ if __name__ == '__main__':
         device_num = 1
     if args_opt.task_type == "Pretraining":
         print("Start to do pretraining")
-        mindrecord_file = config.pretraining_dataset_file
+        mindrecord_file = args_opt.dataset_file
         training_cfg = pretrain_config
     else:
         print("Start to do finetune")
-        mindrecord_file = config.finetune_dataset_file
+        mindrecord_file = args_opt.dataset_file
         training_cfg = finetune_config
 
     print("CHECKING MINDRECORD FILES ...")
@@ -91,7 +92,7 @@ if __name__ == '__main__':
         load_param_into_net(net, param_dict)
     else:
         if load_path != "":
-            print("load pretrain ckpt {}".format(args_opt.pre_trained))
+            print("load pretrain ckpt to finetune {}".format(args_opt.pre_trained))
             param_dict = load_checkpoint(load_path)
             load_param_into_net(net, param_dict)
     loss = LossNet()
@@ -107,7 +108,7 @@ if __name__ == '__main__':
 
     time_cb = TimeMonitor(data_size=dataset_size)
     loss_cb = LossCallBack(rank_id=rank)
-    cb = [time_cb, loss_cb]
+    cb = [time_cb, loss_cb, SummaryCollector("./summary_record")]
     if config.save_checkpoint:
         ckptconfig = CheckpointConfig(save_checkpoint_steps=config.save_checkpoint_epochs*dataset_size,
                                       keep_checkpoint_max=config.keep_checkpoint_max)

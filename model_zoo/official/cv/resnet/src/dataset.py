@@ -118,16 +118,18 @@ def create_dataset2(dataset_path, do_train, repeat_num=1, batch_size=32, target=
     # define map operations
     if do_train:
         trans = [
-            C.RandomCropDecodeResize(image_size, scale=(0.08, 1.0), ratio=(0.75, 1.333)),
-            C.RandomHorizontalFlip(prob=0.5),
+            #C.RandomCropDecodeResize(image_size, scale=(0.08, 1.0), ratio=(0.75, 1.333)),
+            C.Decode(),
+            C.Resize((224, 224)),
+            #C.RandomHorizontalFlip(prob=0.5),
             C.Normalize(mean=mean, std=std),
             C.HWC2CHW()
         ]
     else:
         trans = [
             C.Decode(),
-            C.Resize(256),
-            C.CenterCrop(image_size),
+            C.Resize((224, 224)),
+            #C.CenterCrop(image_size),
             C.Normalize(mean=mean, std=std),
             C.HWC2CHW()
         ]

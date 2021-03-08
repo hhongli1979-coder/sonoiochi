@@ -43,24 +43,28 @@ config1 = ed({
 
 # config for resnet50, imagenet2012
 config2 = ed({
-    "class_num": 1001,
-    "batch_size": 256,
+    "class_num": 4,
+    "batch_size": 16,
     "loss_scale": 1024,
     "momentum": 0.9,
     "weight_decay": 1e-4,
-    "epoch_size": 90,
+    "epoch_size": 10,
     "pretrain_epoch_size": 0,
     "save_checkpoint": True,
     "save_checkpoint_epochs": 5,
     "keep_checkpoint_max": 10,
     "save_checkpoint_path": "./",
     "warmup_epochs": 0,
-    "lr_decay_mode": "linear",
     "use_label_smooth": True,
     "label_smooth_factor": 0.1,
-    "lr_init": 0,
-    "lr_max": 0.8,
-    "lr_end": 0.0
+    #"lr_decay_mode": "linear",
+    #"lr_init": 0,
+    #"lr_max": 0.8,
+    #"lr_end": 0.0
+    "lr_decay_mode": "poly",
+    "lr_init": 0.0001,
+    "lr_end": 0.00001,
+    "lr_max": 0.1
 })
 
 # config for resent101, imagenet2012

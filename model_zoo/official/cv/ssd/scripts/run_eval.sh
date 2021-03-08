@@ -29,15 +29,16 @@ get_real_path(){
 }
 
 DATASET=$1
-CHECKPOINT_PATH=$(get_real_path $2)
+#CHECKPOINT_PATH=$(get_real_path $2)
+CHECKPOINT_PATH=$2
 echo $DATASET
 echo $CHECKPOINT_PATH
 
-if [ ! -f $CHECKPOINT_PATH ]
-then
-    echo "error: CHECKPOINT_PATH=$PATH2 is not a file"
-exit 1
-fi
+#if [ ! -f $CHECKPOINT_PATH ]
+#then
+#    echo "error: CHECKPOINT_PATH=$PATH2 is not a file"
+#exit 1
+#fi
 
 export DEVICE_NUM=1
 export DEVICE_ID=$3
@@ -47,19 +48,42 @@ export RANK_ID=0
 BASE_PATH=$(cd "`dirname $0`" || exit; pwd)
 cd $BASE_PATH/../ || exit
 
-if [ -d "eval$3" ];
-then
-    rm -rf ./eval$3
-fi
+#if [ -d "eval$3" ];
+#then
+#    rm -rf ./eval$3
+#fi
+#
+#mkdir ./eval$3
+#cp ./*.py ./eval$3
+#cp -r ./src ./eval$3
+#cd ./eval$3 || exit
+#env > env.log
+#echo "start infering for device $DEVICE_ID"
+#python eval.py \
+#    --dataset=$DATASET \
+#    --checkpoint_path=$CHECKPOINT_PATH \
+#    --device_id=$3 > log.txt 2>&1 &
+#cd ..
 
-mkdir ./eval$3
-cp ./*.py ./eval$3
-cp -r ./src ./eval$3
-cd ./eval$3 || exit
-env > env.log
-echo "start infering for device $DEVICE_ID"
-python eval.py \
-    --dataset=$DATASET \
-    --checkpoint_path=$CHECKPOINT_PATH \
-    --device_id=$3 > log.txt 2>&1 &
-cd ..
+i=0
+for file in "${CHECKPOINT_PATH}"/*.ckpt
+do
+    if [ -d "eval$i" ];
+    i=$[$i+1]
+    then
+        rm -rf ./eval$i
+    fi
+
+    mkdir ./eval$i
+    cp ./*.py ./eval$i
+    cp -r ./src ./eval$i
+    cd ./eval$i || exit
+    env > env.log
+    echo "start infering for device $DEVICE_ID with $file"
+    python eval.py \
+        --dataset=$DATASET \
+        --checkpoint_path=$file \
+        --device_id=$3 > log.txt 2>&1 &
+    cd ..
+
+done

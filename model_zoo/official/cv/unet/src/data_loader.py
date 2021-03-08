@@ -169,14 +169,30 @@ class CellNucleiDataset:
     """
     Cell nuclei dataset preprocess class.
     """
-    def __init__(self, data_dir, repeat, is_train=False, split=0.8):
+    def __init__(self, data_dir, repeat, is_train=False, split=0.8, sonshanhu=False):
+        self.sonshanhu = sonshanhu
         self.data_dir = data_dir
-        self.img_ids = sorted(next(os.walk(self.data_dir))[1])
-        self.train_ids = self.img_ids[:int(len(self.img_ids) * split)] * repeat
-        np.random.shuffle(self.train_ids)
-        self.val_ids = self.img_ids[int(len(self.img_ids) * split):]
+        if not sonshanhu:
+            self.img_ids = sorted(next(os.walk(self.data_dir))[1])
+            self.train_ids = self.img_ids[:int(len(self.img_ids) * split)] * repeat
+            np.random.shuffle(self.train_ids)
+            self.val_ids = self.img_ids[int(len(self.img_ids) * split):]
+            self._preprocess_dataset()
+        else:
+            if is_train:
+                self.train_ids = []
+                for img in os.listdir(self.data_dir):
+                    if img.endswith(".json"):
+                        self.train_ids.append(img.split(".json")[0])
+                self.train_ids = self.train_ids * repeat
+                print("[INFO] Total train data is:", len(self.train_ids))
+            else:
+                self.val_ids = []
+                for img in os.listdir(self.data_dir):
+                    if img.endswith(".json"):
+                        self.val_ids.append(img.split(".json")[0])
+                print("[INFO] Total test data is:", len(self.val_ids))
         self.is_train = is_train
-        self._preprocess_dataset()
 
     def _preprocess_dataset(self):
         for img_id in self.img_ids:
@@ -196,9 +212,14 @@ class CellNucleiDataset:
                 cv2.imwrite(os.path.join(path, "mask.png"), mask)
 
     def _read_img_mask(self, img_id):
-        path = os.path.join(self.data_dir, img_id)
-        img = cv2.imread(os.path.join(path, "image.png"))
-        mask = cv2.imread(os.path.join(path, "mask.png"), cv2.IMREAD_GRAYSCALE)
+        if not self.sonshanhu:
+            path = os.path.join(self.data_dir, img_id)
+            img = cv2.imread(os.path.join(path, "image.png"))
+            mask = cv2.imread(os.path.join(path, "mask.png"), cv2.IMREAD_GRAYSCALE)
+        else:
+            path = os.path.join(self.data_dir, img_id)
+            img = cv2.imread(path + ".bmp")
+            mask = cv2.imread(path + "_mask.bmp", cv2.IMREAD_GRAYSCALE)
         return img, mask
 
     def __getitem__(self, index):
@@ -216,7 +237,7 @@ class CellNucleiDataset:
             return len(self.train_ids)
         return len(self.val_ids)
 
-def preprocess_img_mask(img, mask, img_size, augment=False):
+def preprocess_img_mask(img, mask, img_size, augment=False, eval_resize=False, sonshanhu=False):
     """
     Preprocess for cell nuclei dataset.
     Random crop and flip images and masks when augment is True.
@@ -236,24 +257,30 @@ def preprocess_img_mask(img, mask, img_size, augment=False):
             mask = cv2.flip(mask, flip_code)
     else:
         img = cv2.resize(img, img_size)
-        mask = cv2.resize(mask, img_size)
+        if not eval_resize:
+            mask = cv2.resize(mask, img_size)
     img = (img.astype(np.float32) - 127.5) / 127.5
     img = img.transpose(2, 0, 1)
-    mask = mask.astype(np.float32) / 255
+    if not sonshanhu:
+        mask = mask.astype(np.float32) / 255
+    else:
+        mask = mask.astype(np.float32)
     mask = (mask > 0.5).astype(np.int)
     mask = (np.arange(2) == mask[..., None]).astype(int)
     mask = mask.transpose(2, 0, 1).astype(np.float32)
     return img, mask
 
-def create_cell_nuclei_dataset(data_dir, img_size, repeat, batch_size, is_train=False, augment=False,
-                               split=0.8, rank=0, group_size=1, python_multiprocessing=True, num_parallel_workers=8):
+def create_cell_nuclei_dataset(data_dir, img_size, repeat, batch_size, is_train=False, augment=False, eval_resize=False,
+                               split=0.8, rank=0, group_size=1, python_multiprocessing=True, num_parallel_workers=8,
+                               sonshanhu=False):
     """
     Get generator dataset for cell nuclei dataset.
     """
-    cell_dataset = CellNucleiDataset(data_dir, repeat, is_train, split)
+    cell_dataset = CellNucleiDataset(data_dir, repeat, is_train, split, sonshanhu=sonshanhu)
     sampler = ds.DistributedSampler(group_size, rank, shuffle=is_train)
     dataset = ds.GeneratorDataset(cell_dataset, cell_dataset.column_names, sampler=sampler)
-    compose_map_func = (lambda image, mask: preprocess_img_mask(image, mask, tuple(img_size), augment and is_train))
+    compose_map_func = (lambda image, mask: preprocess_img_mask(image, mask, tuple(img_size), augment and is_train,
+                                                                eval_resize, sonshanhu=sonshanhu))
     dataset = dataset.map(operations=compose_map_func, input_columns=cell_dataset.column_names,
                           output_columns=cell_dataset.column_names, column_order=cell_dataset.column_names,
                           python_multiprocessing=python_multiprocessing,

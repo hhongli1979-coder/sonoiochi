@@ -14,6 +14,7 @@
 # ============================================================================
 """crnn training"""
 import os
+import ast
 import argparse
 import mindspore.nn as nn
 from mindspore import context
@@ -21,8 +22,9 @@ from mindspore.common import set_seed
 from mindspore.train.model import Model
 from mindspore.context import ParallelMode
 from mindspore.nn.wrap import WithLossCell
-from mindspore.train.callback import TimeMonitor, LossMonitor, CheckpointConfig, ModelCheckpoint
+from mindspore.train.callback import TimeMonitor, LossMonitor, CheckpointConfig, ModelCheckpoint, SummaryCollector
 from mindspore.communication.management import init, get_group_size, get_rank
+from mindspore.train.serialization import load_checkpoint, load_param_into_net
 
 from src.loss import CTCLoss
 from src.dataset import create_dataset
@@ -38,6 +40,9 @@ parser.add_argument('--platform', type=str, default='Ascend', choices=['Ascend']
                     help='Running platform, only support Ascend now. Default is Ascend.')
 parser.add_argument('--model', type=str, default='lowercase', help="Model type, default is lowercase")
 parser.add_argument('--dataset', type=str, default='synth', choices=['synth', 'ic03', 'ic13', 'svt', 'iiit5k'])
+parser.add_argument('--pre_trained', type=str, default="", help='Pretrained checkpoint path')
+parser.add_argument("--task_type", type=str, default="Pretraining", \
+                    choices=['Pretrain', 'Finetune'], help="task type, default:Pretraining")
 parser.set_defaults(run_distribute=False)
 args_opt = parser.parse_args()
 
@@ -49,6 +54,15 @@ context.set_context(mode=context.GRAPH_MODE, device_target=args_opt.platform, sa
 if args_opt.platform == 'Ascend':
     device_id = int(os.getenv('DEVICE_ID'))
     context.set_context(device_id=device_id)
+
+def filter_checkpoint_parameter_by_list(origin_dict, param_filter):
+    """remove useless parameters according to filter_list"""
+    for key in list(origin_dict.keys()):
+        for name in param_filter:
+            if name in key:
+                print("Delete parameter from checkpoint: ", key)
+                del origin_dict[key]
+                break
 
 
 if __name__ == '__main__':
@@ -84,14 +98,29 @@ if __name__ == '__main__':
                    max_label_length=max_text_length,
                    batch_size=config.batch_size)
     net = CRNN(config)
+
+    # load pre_trained ckpt
+    load_path = args_opt.pre_trained
+    if args_opt.task_type == "Pretrain":
+        print("load pretrain ckpt {}".format(args_opt.pre_trained))
+        param_dict = load_checkpoint(load_path)
+        load_param_into_net(net, param_dict)
+    if args_opt.task_type == "Finetune":
+        print("load pretrain ckpt {} to transfer learning".format(args_opt.pre_trained))
+        param_dict = load_checkpoint(load_path)
+        filter_list = ["fc.weight", "fc.bias"]
+        filter_checkpoint_parameter_by_list(param_dict, filter_list)
+        load_param_into_net(net, param_dict)
+
     opt = nn.SGD(params=net.trainable_params(), learning_rate=lr, momentum=config.momentum, nesterov=config.nesterov)
 
     net = WithLossCell(net, loss)
     net = TrainOneStepCellWithGradClip(net, opt).set_train()
+
     # define model
     model = Model(net)
     # define callbacks
-    callbacks = [LossMonitor(), TimeMonitor(data_size=step_size)]
+    callbacks = [LossMonitor(), TimeMonitor(data_size=step_size), SummaryCollector("./summary_record")]
     if config.save_checkpoint and rank == 0:
         config_ck = CheckpointConfig(save_checkpoint_steps=config.save_checkpoint_steps,
                                      keep_checkpoint_max=config.keep_checkpoint_max)

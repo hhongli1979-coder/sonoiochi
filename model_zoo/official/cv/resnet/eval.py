@@ -16,10 +16,12 @@
 import os
 import argparse
 from mindspore import context
+from mindspore.nn.metrics import Top1CategoricalAccuracy
 from mindspore.common import set_seed
 from mindspore.nn.loss import SoftmaxCrossEntropyWithLogits
 from mindspore.train.model import Model
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
+from src.auc import AUCMetric
 from src.CrossEntropySmooth import CrossEntropySmooth
 
 parser = argparse.ArgumentParser(description='Image classification')
@@ -88,8 +90,14 @@ if __name__ == '__main__':
         loss = SoftmaxCrossEntropyWithLogits(sparse=True, reduction='mean')
 
     # define model
-    model = Model(net, loss_fn=loss, metrics={'top_1_accuracy', 'top_5_accuracy'})
+    model = Model(net, loss_fn=loss, metrics={'top_1_accuracy': Top1CategoricalAccuracy(),
+                                              "auc": AUCMetric(class_num=config.class_num)})
 
     # eval model
     res = model.eval(dataset)
-    print("result:", res, "ckpt=", args_opt.checkpoint_path)
+    print("result: top_1_accuracy is", res["top_1_accuracy"], "ckpt=", args_opt.checkpoint_path)
+    for class_id, auc in res["auc"].items():
+        if class_id != "macro":
+            print("the auc of class id {} is {}".format(class_id, auc))
+        else:
+            print("the mean auc is {}".format(auc))

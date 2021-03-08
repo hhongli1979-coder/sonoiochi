@@ -13,9 +13,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-if [ $# -ne 2 ]
+if [ $# -ne 3 ]
 then 
-    echo "Usage: sh run_distribute_train_ascend.sh [TASK_TYPE] [PRETRAINED_PATH]"
+    echo "Usage: sh run_distribute_train_ascend.sh [TASK_TYPE] [PRETRAINED_PATH] [DATASET_PATH]"
 exit 1
 fi
 
@@ -36,6 +36,14 @@ then
 exit 1
 fi
 
+DATASET_PATH=$(get_real_path $3)
+echo $DATASET_PATH
+if [ ! -f $DATASET_PATH ]
+then
+    echo "error: DATASET_PATH=$DATASET_PATH is not a file"
+exit 1
+fi
+
 ulimit -u unlimited
 export DEVICE_NUM=1
 export DEVICE_ID=0
@@ -50,5 +58,5 @@ cp -r ../src ./train
 cd ./train || exit
 echo "start training for device $DEVICE_ID"
 env > env.log
-python train.py --device_id=$DEVICE_ID --task_type=$TASK_TYPE --pre_trained=$PRETRAINED_PATH &> log &
+python train.py --device_id=$DEVICE_ID --task_type=$TASK_TYPE --pre_trained=$PRETRAINED_PATH --dataset_file=$DATASET_PATH &> log &
 cd ..

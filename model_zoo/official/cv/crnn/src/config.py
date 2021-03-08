@@ -16,15 +16,16 @@
 from easydict import EasyDict
 
 
-label_dict = "abcdefghijklmnopqrstuvwxyz0123456789"
+#label_dict = "abcdefghijklmnopqrstuvwxyz0123456789"
+label_dict = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 
 
 # use for low case number
-config1 = EasyDict({
+config_default = {
     "max_text_length": 23,
     "image_width": 100,
     "image_height": 32,
-    "batch_size": 64,
+    "batch_size": 4,
     "epoch_size": 10,
     "hidden_size": 256,
     "learning_rate": 0.02,
@@ -34,9 +35,12 @@ config1 = EasyDict({
     "save_checkpoint_steps": 1000,
     "keep_checkpoint_max": 30,
     "save_checkpoint_path": "./",
-    "class_num": 37,
+    "class_num": len(label_dict)+1,
     "input_size": 512,
-    "num_step": 24,
     "use_dropout": True,
-    "blank": 36
-})
+    "blank": len(label_dict)
+}
+
+config_add = {"num_step": config_default["max_text_length"] + 1}
+
+config = EasyDict({**config_default, **config_add})

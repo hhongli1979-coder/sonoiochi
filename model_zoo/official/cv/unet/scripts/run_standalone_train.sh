@@ -24,4 +24,4 @@ then
 fi
 
 export DEVICE_ID=0
-python train.py --data_url=$1 > train.log 2>&1 &
+python train.py --data_url=$1 > train_${DEVICE_ID}.log 2>&1 &

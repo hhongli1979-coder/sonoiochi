@@ -81,8 +81,8 @@ def train_net(data_dir,
         dataset_sink_mode = True
         per_print_times = 0
         train_dataset = create_cell_nuclei_dataset(data_dir, cfg['img_size'], repeat, batch_size,
-                                                   is_train=True, augment=True, split=0.8, rank=rank,
-                                                   group_size=group_size)
+                                                   is_train=True, augment=False, split=0.8, rank=rank,
+                                                   group_size=group_size, sonshanhu=True)
     else:
         repeat = epochs
         dataset_sink_mode = False

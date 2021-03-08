@@ -14,49 +14,46 @@
 # ============================================================================
 
 import os
+import shutil
 import argparse
 import logging
+import cv2
 import numpy as np
-import mindspore
 import mindspore.nn as nn
 import mindspore.ops.operations as F
 from mindspore import context, Model
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
-from mindspore.nn.loss.loss import _Loss
 
 from src.data_loader import create_dataset, create_cell_nuclei_dataset
 from src.unet_medical import UNetMedical
 from src.unet_nested import NestedUNet, UNet
 from src.config import cfg_unet
-
-from scipy.special import softmax
+from src.utils import UnetEval
 
 device_id = int(os.getenv('DEVICE_ID'))
 context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", save_graphs=False, device_id=device_id)
 
 
-class CrossEntropyWithLogits(_Loss):
-    def __init__(self):
-        super(CrossEntropyWithLogits, self).__init__()
-        self.transpose_fn = F.Transpose()
-        self.reshape_fn = F.Reshape()
-        self.softmax_cross_entropy_loss = nn.SoftmaxCrossEntropyWithLogits()
-        self.cast = F.Cast()
-    def construct(self, logits, label):
-        # NCHW->NHWC
-        logits = self.transpose_fn(logits, (0, 2, 3, 1))
-        logits = self.cast(logits, mindspore.float32)
-        label = self.transpose_fn(label, (0, 2, 3, 1))
+class TempLoss(nn.Cell):
+    """A temp loss cell."""
 
-        loss = self.reduce_mean(self.softmax_cross_entropy_loss(self.reshape_fn(logits, (-1, 2)),
-                                                                self.reshape_fn(label, (-1, 2))))
-        return self.get_loss(loss)
+    def __init__(self):
+        super(TempLoss, self).__init__()
+        self.identity = F.identity()
+
+    def construct(self, logits, label):
+        return self.identity(logits)
 
 
 class dice_coeff(nn.Metric):
     def __init__(self):
         super(dice_coeff, self).__init__()
         self.clear()
+        self.index = 0
+        if os.path.exists("images"):
+            shutil.rmtree("images")
+        os.mkdir("images")
+
     def clear(self):
         self._dice_coeff_sum = 0
         self._iou_sum = 0
@@ -64,20 +61,48 @@ class dice_coeff(nn.Metric):
 
     def update(self, *inputs):
         if len(inputs) != 2:
-            raise ValueError('Mean dice coefficient need 2 inputs (y_pred, y), but got {}'.format(len(inputs)))
-
-        y_pred = self._convert_data(inputs[0])
+            raise ValueError('Need 2 inputs ((y_softmax, y_argmax), y), but got {}'.format(len(inputs)))
         y = self._convert_data(inputs[1])
-
         self._samples_num += y.shape[0]
-        y_pred = y_pred.transpose(0, 2, 3, 1)
         y = y.transpose(0, 2, 3, 1)
-        y_pred = softmax(y_pred, axis=3)
+        b, h, w, c = y.shape
+        if b != 1:
+            raise ValueError('Batch size should be 1 when in evaluation.')
 
+        y = y.reshape((h, w, c))[:, :, 1:]
+        if cfg_unet["eval_activate"].lower() == "softmax":
+            y_softmax = np.squeeze(self._convert_data(inputs[0][0]), axis=0)
+            if cfg_unet["eval_resize"]:
+                y_pred = []
+                for i in range(1, cfg_unet["num_classes"]):
+                    y_pred.append(cv2.resize(np.uint8(y_softmax[:, :, i] * 255), (w, h)) / 255)
+                y_pred = np.stack(y_pred, axis=-1)
+            else:
+                y_pred = y_softmax[:, :, 1:]
+            y_pred = y_pred > 0.5
+            y_pred = y_pred.astype(np.float32)
+        elif cfg_unet["eval_activate"].lower() == "argmax":
+            y_argmax = np.squeeze(self._convert_data(inputs[0][1]), axis=0)
+            y_pred = []
+            for i in range(1, cfg_unet["num_classes"]):
+                if cfg_unet["eval_resize"]:
+                    y_pred.append(cv2.resize(np.uint8(y_argmax == i), (w, h), interpolation=cv2.INTER_NEAREST))
+                else:
+                    y_pred.append(np.float32(y_argmax == i))
+            y_pred = np.stack(y_pred, axis=-1)
+        else:
+            raise ValueError('config eval_activate should be softmax or argmax.')
+
+        cv2.imwrite(f"images/img_{self.index}_predict.png", np.uint8(y_pred * 255 / 2))
+        cv2.imwrite(f"images/img_{self.index}_mask.png", np.uint8(y * 255))
+        cv2.imwrite(f"images/img_{self.index}_all.png", np.uint8(y * 255 / 3 * 2) + np.uint8(y_pred * 255 / 3))
+        self.index += 1
+        y_pred = y_pred.astype(np.float32)
+        eps = 0.0001
         inter = np.dot(y_pred.flatten(), y.flatten())
-        union = np.dot(y_pred.flatten(), y_pred.flatten()) + np.dot(y.flatten(), y.flatten())
+        union = np.sum(y_pred) + np.sum(y) + eps
+        single_dice_coeff = (2 * inter + eps) / union
 
-        single_dice_coeff = 2*float(inter)/float(union+1e-6)
         single_iou = single_dice_coeff / (2 - single_dice_coeff)
         print("single dice coeff is: {}, IOU is: {}".format(single_dice_coeff, single_iou))
         self._dice_coeff_sum += single_dice_coeff
@@ -104,14 +129,14 @@ def test_net(data_dir,
         raise ValueError("Unsupported model: {}".format(cfg['model']))
     param_dict = load_checkpoint(ckpt_path)
     load_param_into_net(net, param_dict)
-
-    criterion = CrossEntropyWithLogits()
+    net = UnetEval(net)
     if 'dataset' in cfg and cfg['dataset'] == "Cell_nuclei":
-        valid_dataset = create_cell_nuclei_dataset(data_dir, cfg['img_size'], 1, 1, is_train=False, split=0.8)
+        valid_dataset = create_cell_nuclei_dataset(data_dir, cfg['img_size'], 1, 1, is_train=False,
+                                                   eval_resize=cfg["eval_resize"], split=0.8, sonshanhu=True)
     else:
         _, valid_dataset = create_dataset(data_dir, 1, 1, False, cross_valid_ind, False,
                                           do_crop=cfg['crop'], img_size=cfg['img_size'])
-    model = Model(net, loss_fn=criterion, metrics={"dice_coeff": dice_coeff()})
+    model = Model(net, loss_fn=TempLoss(), metrics={"dice_coeff": dice_coeff()})
 
     print("============== Starting Evaluating ============")
     eval_score = model.eval(valid_dataset, dataset_sink_mode=False)["dice_coeff"]

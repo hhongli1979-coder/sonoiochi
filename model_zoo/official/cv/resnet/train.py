@@ -18,11 +18,11 @@ import argparse
 import ast
 from mindspore import context
 from mindspore import Tensor
-from mindspore.nn.optim import Momentum, THOR
+from mindspore.nn.optim import Momentum#, THOR
 from mindspore.train.model import Model
 from mindspore.context import ParallelMode
-from mindspore.train.train_thor import ConvertModelUtils
-from mindspore.train.callback import ModelCheckpoint, CheckpointConfig, LossMonitor, TimeMonitor
+#from mindspore.train.train_thor import ConvertModelUtils
+from mindspore.train.callback import ModelCheckpoint, CheckpointConfig, LossMonitor, TimeMonitor, SummaryCollector
 from mindspore.nn.loss import SoftmaxCrossEntropyWithLogits
 from mindspore.train.loss_scale_manager import FixedLossScaleManager
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
@@ -46,7 +46,7 @@ parser.add_argument('--device_target', type=str, default='Ascend', choices=("Asc
                     help="Device target, support Ascend, GPU and CPU.")
 parser.add_argument('--pre_trained', type=str, default=None, help='Pretrained checkpoint path')
 parser.add_argument('--parameter_server', type=ast.literal_eval, default=False, help='Run parameter server train')
-parser.add_argument("--filter_weight", type=ast.literal_eval, default=False,
+parser.add_argument("--filter_weight", type=ast.literal_eval, default=True,
                     help="Filter head weight parameters, default is False.")
 args_opt = parser.parse_args()
 
@@ -225,7 +225,7 @@ if __name__ == '__main__':
     # define callbacks
     time_cb = TimeMonitor(data_size=step_size)
     loss_cb = LossMonitor()
-    cb = [time_cb, loss_cb]
+    cb = [time_cb, loss_cb, SummaryCollector("./summary_record")]
     if config.save_checkpoint:
         config_ck = CheckpointConfig(save_checkpoint_steps=config.save_checkpoint_epochs * step_size,
                                      keep_checkpoint_max=config.keep_checkpoint_max)

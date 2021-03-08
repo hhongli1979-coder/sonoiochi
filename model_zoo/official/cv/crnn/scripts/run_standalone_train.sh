@@ -14,8 +14,9 @@
 # limitations under the License.
 # ============================================================================
 
-if [ $# != 3 ] && [ $# != 2 ]; then
-  echo "Usage: sh run_standalone_train.sh [DATASET_NAME] [DATASET_PATH] [PLATFORM](optional)"
+if [ $# != 2 ] && [ $# != 4 ] && [ $# != 5 ]
+then
+  echo "Usage: sh run_distribute_train.sh [DATASET_NAME] [DATASET_PATH] [TASK_TYPE] [PRETRAINED_PATH] [PLATFORM](optional)"
   exit 1
 fi
 
@@ -29,8 +30,9 @@ get_real_path() {
 
 DATASET_NAME=$1
 PATH1=$(get_real_path $2)
-if [ $# == 3 ]; then
-  PLATFORM=$3
+PATH4=$(get_real_path $4)
+if [ $# == 5 ]; then
+  PLATFORM=$5
 else
   PLATFORM="Ascend"
 fi
@@ -38,6 +40,13 @@ fi
 if [ ! -d $PATH1 ]; then
   echo "error: DATASET_PATH=$PATH1 is not a directory"
   exit 1
+fi
+
+if [ $3 = "Pretrain" ] || [ $3 = "Finetune" ]; then
+  if [ ! -f $PATH4 ]; then
+    echo "error: $PATH4 is not a file"
+    exit 1
+  fi
 fi
 
 export DEVICE_ID=0
@@ -49,7 +58,7 @@ run_ascend() {
 
   echo "start training for device $DEVICE_ID"
   env >env.log
-  python train.py --dataset=$DATASET_NAME --dataset_path=$1 --platform=Ascend > log.txt 2>&1 &
+  python train.py --dataset=$DATASET_NAME --dataset_path=$1  --task_type=$2 --pre_trained=$3 --platform=Ascend > log.txt 2>&1 &
   cd ..
 }
 
@@ -69,9 +78,9 @@ cp -r ../src $WORKDIR
 cd $WORKDIR || exit
 
 if [ "Ascend" == $PLATFORM ]; then
-  run_ascend $PATH1
+  run_ascend $PATH1 $3 $4
 elif [ "GPU" == $PLATFORM ]; then
-  run_gpu $PATH1
+  run_gpu $PATH1 $3 $3
 else
   echo "error: PLATFORM=$PLATFORM is not support, only support Ascend and GPU."
 fi

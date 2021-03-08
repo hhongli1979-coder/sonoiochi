@@ -69,4 +69,5 @@ if __name__ == '__main__':
     model = Model(net, loss_fn=loss, metrics={'CRNNAccuracy': CRNNAccuracy(config)})
     # start evaluation
     res = model.eval(dataset, dataset_sink_mode=args_opt.platform == 'Ascend')
-    print("result:", res, flush=True)
+    print("result: sample accuracy is {}, char accuracy is {}".format(res['CRNNAccuracy'][0],
+                                                                      res['CRNNAccuracy'][1]), flush=True)

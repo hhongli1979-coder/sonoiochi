@@ -16,6 +16,6 @@
 for submit_file in "submit"*.zip
 do
     echo "eval result for ${submit_file}"
-    python script.py –g=gt.zip –s=${submit_file} –o=./
+    python script.py -g=./gt.zip -s=./${submit_file} -o=./
     echo -e ".\n"
 done

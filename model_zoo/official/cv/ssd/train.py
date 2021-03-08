@@ -51,6 +51,8 @@ def get_args():
     parser.add_argument("--pre_trained", type=str, default=None, help="Pretrained Checkpoint file path.")
     parser.add_argument("--pre_trained_epoch_size", type=int, default=0, help="Pretrained epoch size.")
     parser.add_argument("--save_checkpoint_epochs", type=int, default=10, help="Save checkpoint epochs, default is 10.")
+    parser.add_argument("--keep_checkpoint_max", type=int, default=40, help="Maximum number of checkpoint files "
+                                                                            "can be saved., default is 10.")
     parser.add_argument("--loss_scale", type=int, default=1024, help="Loss scale, default is 1024.")
     parser.add_argument("--filter_weight", type=ast.literal_eval, default=False,
                         help="Filter head weight parameters, default is False.")
@@ -145,7 +147,8 @@ def main():
     net = SSDWithLossCell(ssd, config)
 
     # checkpoint
-    ckpt_config = CheckpointConfig(save_checkpoint_steps=dataset_size * args_opt.save_checkpoint_epochs)
+    ckpt_config = CheckpointConfig(save_checkpoint_steps=dataset_size * args_opt.save_checkpoint_epochs,
+                                   keep_checkpoint_max=args_opt.keep_checkpoint_max)
     save_ckpt_path = './ckpt_' + str(rank) + '/'
     ckpoint_cb = ModelCheckpoint(prefix="ssd", directory=save_ckpt_path, config=ckpt_config)
 

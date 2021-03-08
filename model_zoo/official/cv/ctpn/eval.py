@@ -55,7 +55,8 @@ def ctpn_infer_test(dataset_path='', ckpt_path='', img_dir=''):
     if not os.path.exists(output_dir):
         os.mkdir(output_dir)
     for file in os.listdir(img_dir):
-        img_basenames.append(os.path.basename(file))
+        if file.endswith(".jpg") or file.endswith(".png"):
+            img_basenames.append(os.path.basename(file))
     for data in ds.create_dict_iterator():
         img_data = data['image']
         img_metas = data['image_shape']
@@ -93,9 +94,10 @@ def ctpn_infer_test(dataset_path='', ckpt_path='', img_dir=''):
                 gt_y1 = gt_box[1] / image_h
                 gt_x2 = gt_box[2] / image_w
                 gt_y2 = gt_box[3] / image_h
-                draw.line([(gt_x1, gt_y1), (gt_x1, gt_y2), (gt_x2, gt_y2), (gt_x2, gt_y1), (gt_x1, gt_y1)],\
-                    fill='green', width=2)
-            file_name = "res_" + img.replace("jpg", "txt")
+                draw.line([(gt_x1, gt_y1), (gt_x1, gt_y2), (gt_x2, gt_y2), (gt_x2, gt_y1), (gt_x1, gt_y1)], \
+                          fill='green', width=2)
+            _, img_format = os.path.splitext(img)
+            file_name = "res_" + img.replace(img_format, ".txt")
             output_file = os.path.join(output_dir, file_name)
             f = open(output_file, 'w')
             for bbox in bboxes:
