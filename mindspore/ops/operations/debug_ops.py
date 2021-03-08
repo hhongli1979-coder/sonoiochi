@@ -59,7 +59,8 @@ class ScalarSummary(PrimitiveWithInfer):
         - **value** (Tensor) - The value of scalar, and the shape of value must be [] or [1].
 
     Raises:
-        TypeError: If `name` is not a string or `value` is not a tensor.
+        TypeError: If `name` is not a string.
+        TypeError: If `value` is not a tensor.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -105,7 +106,8 @@ class ImageSummary(PrimitiveWithInfer):
         - **value** (Tensor) - The value of image, the rank of tensor must be 4.
 
     Raises:
-        TypeError: If `name` is not a string or `value` is not a tensor.
+        TypeError: If `name` is not a string.
+        TypeError: If `value` is not a tensor.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -150,7 +152,8 @@ class TensorSummary(PrimitiveWithInfer):
         - **value** (Tensor) - The value of tensor, and the rank of tensor must be greater than 0.
 
     Raises:
-        TypeError: If `name` is not a string or `value` is not a tensor.
+        TypeError: If `name` is not a string.
+        TypeError: If `value` is not a tensor.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -196,7 +199,8 @@ class HistogramSummary(PrimitiveWithInfer):
         - **value** (Tensor) - The value of tensor, and the rank of tensor must be greater than 0.
 
     Raises:
-        TypeError: If `name` is not a string or `value` is not a tensor.
+        TypeError: If `name` is not a string.
+        TypeError: If `value` is not a tensor.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -315,7 +319,8 @@ class HookBackward(PrimitiveWithInfer):
         - **inputs** (Tensor) - The variable to hook.
 
     Raises:
-        TypeError: If `inputs` are not a tensor or `hook_fn` is not a function of python.
+        TypeError: If `inputs` are not a tensor.
+        TypeError: If `hook_fn` is not a function of python.
 
     Examples:
         >>> def hook_fn(grad_out):
@@ -371,7 +376,7 @@ class Print(PrimitiveWithInfer):
           Supports multiple inputs which are separated by ','. GPU does not support string as an input.
 
     Raises:
-        TypeError: If `input_x` is not a tensor, bool, int, float, string, tuple or list.
+        TypeError: If `input_x` is not one of the following: tensor, bool, int, float, string, tuple, list.
 
     Supported Platforms:
         ``Ascend`` ``GPU``

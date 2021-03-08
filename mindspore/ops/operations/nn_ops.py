@@ -140,7 +140,7 @@ class Softmax(PrimitiveWithInfer):
         Tensor, with the same type and shape as the logits.
 
     Raises:
-        TypeError: If `axis` is neither an int not a tuple.
+        TypeError: If `axis` is neither an int nor a tuple.
         TypeError: If dtype of `logits` is neither float16 nor float32.
         ValueError: If `axis` is a tuple whose length is less than 1.
         ValueError: If `axis` is a tuple whose elements are not all in range [-len(logits), len(logits)).
