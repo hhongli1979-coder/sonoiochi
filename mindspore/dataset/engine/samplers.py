@@ -56,8 +56,11 @@ def select_sampler(num_samples, input_sampler, shuffle, num_shards, shard_id):
                 ' shard_id: {}, shuffle: {}.'.format(num_samples, num_shards, shard_id, shuffle))
         if isinstance(input_sampler, BuiltinSampler):
             return input_sampler
-        if not isinstance(input_sampler, str) and isinstance(input_sampler, (np.ndarray, list)):
+        if not isinstance(input_sampler, str) and (isinstance(input_sampler, (np.ndarray, list))):
             return SubsetSampler(input_sampler, num_samples)
+        if not isinstance(input_sampler, str) and validator.is_iterable(input_sampler):
+            # in this case, the user passed in their own sampler object that's not of type BuiltinSampler
+            return IterSampler(input_sampler)
         if isinstance(input_sampler, int):
             return SubsetSampler([input_sampler])
         raise TypeError('Unsupported sampler object of type ({})'.format(type(input_sampler)))
@@ -724,6 +727,33 @@ class SubsetRandomSampler(SubsetSampler):
         c_child_sampler = self.parse_child_for_minddataset()
         c_sampler.add_child(c_child_sampler)
         return c_sampler
+
+
+class IterSampler(Sampler):
+    """
+    User provided an iterable object without inheriting from our Sampler class
+
+    Args:
+
+    Examples:
+        >>> # creates a RandomSampler
+        >>> sampler = ds.RandomSampler()
+        >>> dataset = ds.ImageFolderDataset(image_folder_dataset_dir,
+        ...                                 num_parallel_workers=8,
+        ...                                 sampler=sampler)
+
+    Raises:
+        TypeError: If replacement is not a boolean value.
+        TypeError: If num_samples is not an integer value.
+        RuntimeError: If num_samples is a negative value.
+     """
+
+    def __init__(self, sampler):
+        super().__init__(num_samples=len(sampler))
+        self.sampler = sampler
+
+    def __iter__(self):
+        return iter(self.sampler)
 
 
 class WeightedRandomSampler(BuiltinSampler):
