@@ -142,7 +142,7 @@ class Add(_MathBinaryOp):
 
     Raises:
         TypeError: If neither `input_x` nor `input_y` is one of the following: tensor, number, bool.
-        TypeError: If neither `input_x` nor `input_y` is a Number or a Bool or a Tensor.
+        TypeError: If neither `input_x` nor `input_y` is one of the following: Number, Bool, Tensor.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``

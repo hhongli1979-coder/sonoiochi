@@ -85,7 +85,7 @@ class Randperm(PrimitiveWithInfer):
         - **output** (Tensor) - The output Tensor with shape: (`max_length`,) and type: `dtype`.
 
     Raises:
-        TypeError: If neither `max_length` nor `pad` is not a int.
+        TypeError: If neither `max_length` nor `pad` is a int.
         TypeError: If `n` is not a tensor.
         TypeError: If `n` has non-Int elements.
 
