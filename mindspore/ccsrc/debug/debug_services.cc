@@ -74,6 +74,54 @@ void DebugServices::RemoveWatchpoint(unsigned int id) {
   watchpoint_table.erase(id);
 }
 
+std::unique_ptr<ITensorSummary> GetSummaryPtr(std::shared_ptr<TensorData> &tensor, void *previous_tensor_ptr,
+                                              uint32_t num_elements, int tensor_dtype) {
+  switch (tensor_dtype) {
+    case DbgDataType::DT_UINT8: {
+      return std::make_unique<TensorSummary<uint8_t>>(tensor->GetDataPtr(), previous_tensor_ptr, num_elements);
+    }
+    case DbgDataType::DT_INT8: {
+      return std::make_unique<TensorSummary<int8_t>>(tensor->GetDataPtr(), previous_tensor_ptr, num_elements);
+    }
+    case DbgDataType::DT_UINT16: {
+      return std::make_unique<TensorSummary<uint16_t>>(tensor->GetDataPtr(), previous_tensor_ptr, num_elements);
+    }
+    case DbgDataType::DT_INT16: {
+      return std::make_unique<TensorSummary<int16_t>>(tensor->GetDataPtr(), previous_tensor_ptr, num_elements);
+    }
+    case DbgDataType::DT_UINT32: {
+      return std::make_unique<TensorSummary<uint32_t>>(tensor->GetDataPtr(), previous_tensor_ptr, num_elements);
+    }
+    case DbgDataType::DT_INT32:
+    case DbgDataType::DT_BASE_INT: {
+      return std::make_unique<TensorSummary<int32_t>>(tensor->GetDataPtr(), previous_tensor_ptr, num_elements);
+    }
+    case DbgDataType::DT_UINT64: {
+      return std::make_unique<TensorSummary<uint64_t>>(tensor->GetDataPtr(), previous_tensor_ptr, num_elements);
+    }
+    case DbgDataType::DT_INT64: {
+      return std::make_unique<TensorSummary<int64_t>>(tensor->GetDataPtr(), previous_tensor_ptr, num_elements);
+    }
+    case DbgDataType::DT_FLOAT16: {
+      return std::make_unique<TensorSummary<float16>>(tensor->GetDataPtr(), previous_tensor_ptr, num_elements);
+    }
+    case DbgDataType::DT_FLOAT32:
+    case DbgDataType::DT_BASE_FLOAT: {
+      return std::make_unique<TensorSummary<float>>(tensor->GetDataPtr(), previous_tensor_ptr, num_elements);
+    }
+    case DbgDataType::DT_FLOAT64: {
+      return std::make_unique<TensorSummary<double>>(tensor->GetDataPtr(), previous_tensor_ptr, num_elements);
+    }
+    case DbgDataType::DT_BOOL: {
+      return std::make_unique<TensorSummary<bool>>(tensor->GetDataPtr(), previous_tensor_ptr, num_elements);
+    }
+    default:
+      MS_LOG(INFO) << "Unsupported tensor type";
+      // return a null pointer
+      return std::unique_ptr<TensorSummary<int32_t>>{};
+  }
+}
+
 void DebugServices::CheckWatchpoints(std::vector<std::string> *name, std::vector<std::string> *slot,
                                      std::vector<int> *condition, std::vector<unsigned int> *watchpoint_id,
                                      std::vector<std::vector<parameter_t>> *parameters,
@@ -163,74 +211,10 @@ void DebugServices::CheckWatchpoints(std::vector<std::string> *name, std::vector
 
     std::unique_ptr<ITensorSummary> base_summary_ptr;
     if (!(watchpoints_to_check.size() == 1 && watchpoints_to_check[0].condition.type == IS_OVERFLOW)) {
-      switch (tensor_dtype) {
-        case DbgDataType::DT_UINT8: {
-          base_summary_ptr =
-            std::make_unique<TensorSummary<uint8_t>>(tensor->GetDataPtr(), previous_tensor_ptr, num_elements);
-          break;
-        }
-        case DbgDataType::DT_INT8: {
-          base_summary_ptr =
-            std::make_unique<TensorSummary<int8_t>>(tensor->GetDataPtr(), previous_tensor_ptr, num_elements);
-          break;
-        }
-        case DbgDataType::DT_UINT16: {
-          base_summary_ptr =
-            std::make_unique<TensorSummary<uint16_t>>(tensor->GetDataPtr(), previous_tensor_ptr, num_elements);
-          break;
-        }
-        case DbgDataType::DT_INT16: {
-          base_summary_ptr =
-            std::make_unique<TensorSummary<int16_t>>(tensor->GetDataPtr(), previous_tensor_ptr, num_elements);
-          break;
-        }
-        case DbgDataType::DT_UINT32: {
-          base_summary_ptr =
-            std::make_unique<TensorSummary<uint32_t>>(tensor->GetDataPtr(), previous_tensor_ptr, num_elements);
-          break;
-        }
-        case DbgDataType::DT_INT32:
-        case DbgDataType::DT_BASE_INT: {
-          base_summary_ptr =
-            std::make_unique<TensorSummary<int32_t>>(tensor->GetDataPtr(), previous_tensor_ptr, num_elements);
-          break;
-        }
-        case DbgDataType::DT_UINT64: {
-          base_summary_ptr =
-            std::make_unique<TensorSummary<uint64_t>>(tensor->GetDataPtr(), previous_tensor_ptr, num_elements);
-          break;
-        }
-        case DbgDataType::DT_INT64: {
-          base_summary_ptr =
-            std::make_unique<TensorSummary<int64_t>>(tensor->GetDataPtr(), previous_tensor_ptr, num_elements);
-          break;
-        }
-        case DbgDataType::DT_FLOAT16: {
-          base_summary_ptr =
-            std::make_unique<TensorSummary<float16>>(tensor->GetDataPtr(), previous_tensor_ptr, num_elements);
-          break;
-        }
-        case DbgDataType::DT_FLOAT32:
-        case DbgDataType::DT_BASE_FLOAT: {
-          base_summary_ptr =
-            std::make_unique<TensorSummary<float>>(tensor->GetDataPtr(), previous_tensor_ptr, num_elements);
-          break;
-        }
-        case DbgDataType::DT_FLOAT64: {
-          base_summary_ptr =
-            std::make_unique<TensorSummary<double>>(tensor->GetDataPtr(), previous_tensor_ptr, num_elements);
-          break;
-        }
-        case DbgDataType::DT_BOOL: {
-          base_summary_ptr =
-            std::make_unique<TensorSummary<bool>>(tensor->GetDataPtr(), previous_tensor_ptr, num_elements);
-          break;
-        }
-        default:
-          MS_LOG(INFO) << "Unsupported tensor type";
-          continue;
+      base_summary_ptr = GetSummaryPtr(tensor, previous_tensor_ptr, num_elements, tensor_dtype);
+      if (base_summary_ptr != nullptr) {
+        base_summary_ptr->SummarizeTensor(watchpoints_to_check);
       }
-      base_summary_ptr->SummarizeTensor(watchpoints_to_check);
     }
 
     for (auto &wp : watchpoints_to_check) {
