@@ -22,6 +22,142 @@ enum type { etensor, enode, einput };
 const std::vector<std::string> invalid_ops = {"Depend", "tuple_getitem", "make_tuple"};
 std::vector<std::string> tensors;
 
+std::string EnumTensorType(int type) {
+  std::string label;
+  switch (type) {
+    case TensorProto_DataType_UNDEFINED:
+      label = "undefined";
+      break;
+      case TensorProto_DataType_FLOAT:
+          label = "float";
+          break;
+        case TensorProto_DataType_UINT8:
+          label = "uint8";
+          break;
+        case TensorProto_DataType_INT8:
+          label = "int8";
+          break;
+        case TensorProto_DataType_UINT16:
+          label = "uint16";
+          break;
+        case TensorProto_DataType_INT16:
+          label = "int16";
+          break;
+      case TensorProto_DataType_INT32:
+        label = "int32";
+        break;
+      case TensorProto_DataType_INT64:
+        label = "int64";
+        break;
+      case TensorProto_DataType_STRING:
+        label = "string";
+        break;
+      case TensorProto_DataType_BOOL:
+        label = "bool";
+        break;
+      case TensorProto_DataType_FLOAT16:
+         label = "float16";
+         break;
+      case TensorProto_DataType_DOUBLE:
+        label = "double";
+        break;
+      case TensorProto_DataType_UINT32:
+        label = "uint32";
+        break;
+      case TensorProto_DataType_UINT64:
+        label = "uint64";
+        break;
+      case TensorProto_DataType_COMPLEX64:
+        label = "complex64";
+        break;
+      case TensorProto_DataType_COMPLEX128:
+        label = "complex128";
+        break;
+      case TensorProto_DataType_BFLOAT16:
+        label = "bfloat16";
+        break;
+      case TensorProto_DataType_FLOAT64:
+        label = "float64";
+        break;
+      default:
+        label = "unknown";
+        break;
+  }
+  return label;
+}
+std::string EnumAttributeType(int type) {
+  std::string label;
+  switch (type) {
+  case AttributeProto_AttributeType_UNDEFINED:
+    label = "undefined";
+    break;
+  case AttributeProto_AttributeType_FLOAT:
+    label = "float";
+    break;
+  case AttributeProto_AttributeType_UINT8:
+    label = "uint8";
+    break;
+  case AttributeProto_AttributeType_INT8:
+    label = "int8";
+    break;
+  case AttributeProto_AttributeType_UINT16:
+    label = "uint16";
+    break;
+  case AttributeProto_AttributeType_INT16:
+    label = "int16";
+    break;
+  case AttributeProto_AttributeType_INT32:
+    label = "int32";
+    break;
+  case AttributeProto_AttributeType_INT64:
+    label = "int64";
+    break;
+  case AttributeProto_AttributeType_STRING:
+    label = "string";
+    break;
+  case AttributeProto_AttributeType_BOOL:
+    label = "bool";
+    break;
+  case AttributeProto_AttributeType_FLOAT16:
+    label = "float16";
+    break;
+  case AttributeProto_AttributeType_DOUBLE:
+    label = "double";
+    break;
+  case AttributeProto_AttributeType_UINT32:
+    label = "uint32";
+    break;
+  case AttributeProto_AttributeType_UINT64:
+    label = "uint64";
+    break;
+  case AttributeProto_AttributeType_COMPLEX64:
+    label = "complex64";
+    break;
+  case AttributeProto_AttributeType_COMPLEX128:
+    label = "complex128";
+    break;
+  case AttributeProto_AttributeType_BFLOAT16:
+    label = "bfloat16";
+    break;
+  case AttributeProto_AttributeType_TENSOR:
+    label = "tensor";
+    break;
+  case AttributeProto_AttributeType_GRAPH:
+    label = "graph";
+    break;
+  case AttributeProto_AttributeType_TENSORS:
+    label = "tensors";
+    break;
+  default:
+    label = "unknown";
+    break;
+  }
+
+  return label;
+}
+
+
+
 void printTensor(TensorProto const &tensor) {
   union {
     float x;
@@ -30,7 +166,7 @@ void printTensor(TensorProto const &tensor) {
 
   std::cout << tensor.name();
   std::cout << " "
-            << "t:" << tensor.data_type() << " ";
+            << "t:" << EnumTensorType(tensor.data_type()) << " ";
   if (tensor.has_raw_data()) {
     std::cout << "(" << tensor.raw_data().size() << ")\n";
 
@@ -103,7 +239,7 @@ void printNode(int idx, NodeProto const &node) {
   for (int i = 0; i < node.attribute_size(); i++) {
     AttributeProto const &attr = node.attribute(i);
     std::cout << i << ":" << attr.name() << " "
-              << "( " << attr.ref_attr_name() << ":" << attr.type() << " ) [";
+              << "( " << attr.ref_attr_name() << ":" << EnumAttributeType(attr.type()) << " ) [";
     switch (attr.type()) {
       case AttributeProto_AttributeType_TENSOR:
         if (attr.has_t()) {
