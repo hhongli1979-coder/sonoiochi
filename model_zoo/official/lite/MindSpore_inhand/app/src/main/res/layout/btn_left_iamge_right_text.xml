@@ -33,5 +33,4 @@
         android:textSize="7sp"
         android:textStyle="italic" />
 
-
 </RelativeLayout>

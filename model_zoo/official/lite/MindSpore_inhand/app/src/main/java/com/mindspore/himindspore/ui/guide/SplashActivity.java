@@ -17,8 +17,10 @@ package com.mindspore.himindspore.ui.guide;
 
 import android.Manifest;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.net.Uri;
+import android.preference.PreferenceManager;
 import android.provider.Settings;
 import android.text.SpannableString;
 import android.text.Spanned;
@@ -37,12 +39,12 @@ import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
 
 import com.mindspore.common.sp.Preferences;
+import com.mindspore.common.utils.Utils;
 import com.mindspore.customview.countdown.CountDownView;
 import com.mindspore.himindspore.R;
 import com.mindspore.himindspore.base.BaseActivity;
 import com.mindspore.himindspore.ui.main.MainActivity;
 import com.mindspore.himindspore.ui.main.PrivacyPolicyActivity;
-import com.mindspore.himindspore.util.SPUtil;
 
 import java.util.List;
 
@@ -59,6 +61,8 @@ public class SplashActivity extends BaseActivity implements EasyPermissions.Perm
             Manifest.permission.READ_PHONE_STATE, Manifest.permission.CAMERA};
     private static final int REQUEST_PERMISSION = 1;
 
+    private SharedPreferences prefs;
+
     private CountDownView cdvTime;
 
     private boolean isCheckPrivacy = false;
@@ -69,6 +73,7 @@ public class SplashActivity extends BaseActivity implements EasyPermissions.Perm
     @Override
     protected void init() {
         cdvTime = findViewById(R.id.cdv_time);
+        prefs = PreferenceManager.getDefaultSharedPreferences(Utils.getApp());
         initCountDownView();
     }
 
@@ -167,13 +172,8 @@ public class SplashActivity extends BaseActivity implements EasyPermissions.Perm
         finish();
     }
 
-    /**
-     * 显示隐私政策或跳转到其他界面
-     */
     private void check() {
-
-        isCheckPrivacy = (boolean) SPUtil.get(SplashActivity.this, Preferences.KEY_PRIVACY, false);
-
+        isCheckPrivacy = prefs.getBoolean(Preferences.KEY_PRIVACY, false);
         if (!isCheckPrivacy) {
             showPrivacy();
         } else {
@@ -199,12 +199,12 @@ public class SplashActivity extends BaseActivity implements EasyPermissions.Perm
         mTv_protocol.setMovementMethod(LinkMovementMethod.getInstance());
         mTv_protocol.setHighlightColor(Color.TRANSPARENT);
         mContentView.findViewById(R.id.pop_agree).setOnClickListener(v -> {
-            SPUtil.put(SplashActivity.this, Preferences.KEY_PRIVACY, true);
+            prefs.edit().putBoolean(Preferences.KEY_PRIVACY, true).apply();
             mPopupW.dismiss();
             startPermissionsTask();
         });
         mContentView.findViewById(R.id.pop_Disagree).setOnClickListener(v -> {
-            SPUtil.put(SplashActivity.this, Preferences.KEY_PRIVACY, false);
+            prefs.edit().putBoolean(Preferences.KEY_PRIVACY, false).apply();
             System.exit(0);
         });
     }
@@ -256,6 +256,10 @@ public class SplashActivity extends BaseActivity implements EasyPermissions.Perm
         super.onDestroy();
         if (cdvTime != null && cdvTime.isShown()) {
             cdvTime.stop();
+        }
+        if (mPopupW != null && mPopupW.isShowing()) {
+            mPopupW.dismiss();
+            mPopupW = null;
         }
     }
 }

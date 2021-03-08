@@ -30,7 +30,6 @@ import com.alibaba.android.arouter.launcher.ARouter;
 import com.mindspore.common.config.MSLinkUtils;
 import com.mindspore.common.utils.Utils;
 import com.mindspore.himindspore.R;
-import com.mindspore.himindspore.ui.view.MyButton;
 
 /**
  * A simple {@link Fragment} subclass.
@@ -40,8 +39,6 @@ import com.mindspore.himindspore.ui.view.MyButton;
 @Route(path = "/app/VisionFragment")
 public class VisionFragment extends Fragment implements View.OnClickListener {
 
-
-    private MyButton myButton;
 
     public VisionFragment() {
         // Required empty public constructor
@@ -111,7 +108,7 @@ public class VisionFragment extends Fragment implements View.OnClickListener {
                         .withInt("OPEN_TYPE", 3).navigation();
                 break;
             case R.id.btn_image_Intelligent_poetry:
-                Utils.openBrowser(getActivity(), MSLinkUtils.HELP_INTELLIGENT_POETRY_TEST);
+                Utils.openBrowser(getActivity(), MSLinkUtils.HELP_INTELLIGENT_POETRY);
                 break;
 
         }

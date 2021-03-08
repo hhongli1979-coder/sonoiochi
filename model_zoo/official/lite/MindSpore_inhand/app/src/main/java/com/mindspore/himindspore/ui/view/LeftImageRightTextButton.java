@@ -8,15 +8,15 @@ import androidx.annotation.Nullable;
 
 import com.mindspore.himindspore.R;
 
-public class MyButton extends RelativeLayout {
+public class LeftImageRightTextButton extends RelativeLayout {
 
-    public MyButton(Context context)
+    public LeftImageRightTextButton(Context context)
     {
         super(context, null);
     }
 
-    public MyButton(Context context, @Nullable AttributeSet attrs) {
+    public LeftImageRightTextButton(Context context, @Nullable AttributeSet attrs) {
         super(context, attrs);
-        LayoutInflater.from(context).inflate(R.layout.my_button, this,true);
+        LayoutInflater.from(context).inflate(R.layout.btn_left_iamge_right_text, this,true);
     }
 }
