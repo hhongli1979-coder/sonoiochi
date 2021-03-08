@@ -362,6 +362,7 @@ class SpatialGate(nn.Cell):
     def __init__(self, gate_channel, reduction_ratio=16, dilation_conv_num=2, dilation_val=4):
         super(SpatialGate, self).__init__()
         self.gate_s_list = [nn.Conv2d(in_channels=gate_channel, out_channels=gate_channel // reduction_ratio,
+                                      weight_init=conv_weight_init,
                                       kernel_size=1, pad_mode='pad', has_bias=True)]  # ///
         self.gate_s_list.append(nn.BatchNorm2d(num_features=gate_channel // reduction_ratio, momentum=0.9))  # ///
         # self.gate_s_list.append(_bn(gate_channel // reduction_ratio))  # ///
@@ -371,12 +372,14 @@ class SpatialGate(nn.Cell):
             self.gate_s_list.append(nn.Conv2d(in_channels=gate_channel // reduction_ratio,
                                               out_channels=gate_channel // reduction_ratio, kernel_size=3,
                                               pad_mode='pad', padding=dilation_val, dilation=dilation_val,
+                                              weight_init=conv_weight_init,
                                               has_bias=True))
             self.gate_s_list.append(nn.BatchNorm2d(num_features=gate_channel // reduction_ratio, momentum=0.9))
             # self.gate_s_list.append(_bn(gate_channel // reduction_ratio))
             self.gate_s_list.append(nn.ReLU())
             useless_2 += i
         self.gate_s_list.append(nn.Conv2d(in_channels=gate_channel // reduction_ratio, out_channels=1, kernel_size=1,
+                                          weight_init=conv_weight_init,
                                           pad_mode='pad', has_bias=True))
         self.gate_s = nn.SequentialCell(self.gate_s_list)
 
