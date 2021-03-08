@@ -170,18 +170,6 @@ class TensorAdd(_MathBinaryOp):
     """
     Same as operator Add. TensorAdd will be deprecated in the future.
     Please use Add instead.
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
-    
-    Raises:
-        TypeError: if neither `input_x` nor `input_y` is a Tensor.
->>>>>>> c0a378f0e5351926fedb0d9a1f1841f9b2190fd0
-=======
-    
-    Raises:
-        TypeError: if neither `input_x` nor `input_y` is a Tensor.
->>>>>>> c0a378f0e5351926fedb0d9a1f1841f9b2190fd0
 
     """
     #deprecate_new_name = "Add"
