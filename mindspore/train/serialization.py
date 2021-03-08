@@ -25,6 +25,7 @@ import mindspore.nn as nn
 import mindspore.context as context
 from mindspore import log as logger
 from mindspore.train.checkpoint_pb2 import Checkpoint
+from mindspore.train._crypto import _encrypt, _decrypt, ENCRYPT_MAGIC
 from mindspore.train.print_pb2 import Print
 from mindspore.train.node_strategy_pb2 import ParallelStrategyMap, ParallelLayouts
 from mindspore.train.mind_ir_pb2 import ModelProto as mindir_model
@@ -114,7 +115,7 @@ def _update_param(param, new_param):
         param.set_data(type(param.data)(new_param.data))
 
 
-def _exec_save(ckpt_file_name, data_list):
+def _exec_save(ckpt_file_name, data_list, enc_key=None, enc_mode='AES-GCM'):
     """Execute the process of saving checkpoint into file."""
 
     try:
@@ -122,6 +123,8 @@ def _exec_save(ckpt_file_name, data_list):
             if os.path.exists(ckpt_file_name):
                 os.remove(ckpt_file_name)
             with open(ckpt_file_name, "ab") as f:
+                if enc_key is not None:
+                    proto_data = bytes(0)
                 for name, value in data_list.items():
                     data_size = value[2].nbytes
                     if data_size > SLICE_SIZE:
@@ -138,9 +141,13 @@ def _exec_save(ckpt_file_name, data_list):
                         param_tensor.dims.extend(value[0])
                         param_tensor.tensor_type = value[1]
                         param_tensor.tensor_content = param_slice.tobytes()
-
-                        f.write(checkpoint_list.SerializeToString())
-
+                        if enc_key is None:
+                            f.write(checkpoint_list.SerializeToString())
+                        else:
+                            proto_data += checkpoint_list.SerializeToString()
+                if enc_key is not None:
+                    cipher_data = _encrypt(proto_data, enc_key, enc_mode)
+                    f.write(cipher_data)
         os.chmod(ckpt_file_name, stat.S_IRUSR)
 
     except BaseException as e:
@@ -148,7 +155,7 @@ def _exec_save(ckpt_file_name, data_list):
         raise e
 
 
-def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True, async_save=False):
+def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True, async_save=False, enc_key=None, enc_mode='AES-GCM'):
     """
     Saves checkpoint info to a specified file.
 
@@ -159,6 +166,10 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True, async_save=F
         ckpt_file_name (str): Checkpoint file name. If the file name already exists, it will be overwritten.
         integrated_save (bool): Whether to integrated save in automatic model parallel scene. Default: True
         async_save (bool): Whether asynchronous execution saves the checkpoint to a file. Default: False
+        enc_key (None or bytes): Byte type key used for encryption. If the value is None, the encryption is not
+                                required. Default: None.
+        enc_mode (str): Specifies the encryption mode. This parameter is valid when enc_key is not set to None.
+                        Default: 'AES-GCM'.
 
     Raises:
         TypeError: If the parameter save_obj is not nn.Cell or list type.And if the parameter integrated_save and
@@ -209,12 +220,11 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True, async_save=F
             data_list[key].append(tensor_type)
             data = param["data"].asnumpy().reshape(-1)
             data_list[key].append(data)
-
     if async_save:
-        thr = Thread(target=_exec_save, args=(ckpt_file_name, data_list), name="asyn_save_ckpt")
+        thr = Thread(target=_exec_save, args=(ckpt_file_name, data_list, enc_key, enc_mode), name="asyn_save_ckpt")
         thr.start()
     else:
-        _exec_save(ckpt_file_name, data_list)
+        _exec_save(ckpt_file_name, data_list, enc_key, enc_mode)
 
     logger.info("Saving checkpoint process is finished.")
 
@@ -228,7 +238,7 @@ def _check_param_prefix(filter_prefix, param_name):
     return False
 
 
-def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=None):
+def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=None, dec_key=None, dec_mode='AES-GCM'):
     """
     Loads checkpoint info from a specified file.
 
@@ -239,6 +249,10 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
                            in the param_dict into net with the same suffix. Default: False
         filter_prefix (Union[str, list[str], tuple[str]]): Parameters starting with the filter_prefix
             will not be loaded. Default: None.
+        dec_key (None or bytes): Byte type key used for decryption. If the value is None, the decryption
+                                is not required. Default: None.
+        dec_mode (str): Specifies the decryption mode. This parameters is valid when dec_key is not set to None.
+                        Default: 'AES-GCM'.
 
     Returns:
         Dict, key is parameter name, value is a Parameter.
@@ -255,8 +269,14 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
     checkpoint_list = Checkpoint()
 
     try:
-        with open(ckpt_file_name, "rb") as f:
-            pb_content = f.read()
+        if dec_key is None:
+            with open(ckpt_file_name, "rb") as f:
+                pb_content = f.read()
+            if pb_content[0: 4] == ENCRYPT_MAGIC:
+                logger.warning("Checkpoint file '%s' may be an encrypted file.", ckpt_file_name)
+        else:
+            pb_content = _decrypt(ckpt_file_name, dec_key, dec_mode)
+
         checkpoint_list.ParseFromString(pb_content)
     except BaseException as e:
         logger.error("Failed to read the checkpoint file `%s`, please check the correct of the file.", ckpt_file_name)
@@ -1004,7 +1024,7 @@ def merge_sliced_parameter(sliced_parameters, strategy=None):
     return merged_parameter
 
 
-def load_distributed_checkpoint(network, checkpoint_filenames, predict_strategy=None):
+def load_distributed_checkpoint(network, checkpoint_filenames, predict_strategy=None, dec_key=None, dec_mode='AES-GCM'):
     """
     Load checkpoint into net for distributed predication.
 
@@ -1014,6 +1034,10 @@ def load_distributed_checkpoint(network, checkpoint_filenames, predict_strategy=
         predict_strategy (dict): Strategy of predication process, whose key is parameter name, and value is a list or
             a tuple that the first four elements are [dev_matrix, tensor_map, param_split_shape, field]. If None,
             it means that the predication process just uses single device. Default: None.
+        dec_key (None or bytes): Byte type key used for decryption. If the value is None, the decryption
+                                is not required. Default: None.
+        dec_mode (str): Specifies the decryption mode. This parameters is valid when dec_key is not set to None.
+                        Default: 'AES-GCM'.
 
     Raises:
         TypeError: The type of inputs do not match the requirements.
@@ -1054,7 +1078,7 @@ def load_distributed_checkpoint(network, checkpoint_filenames, predict_strategy=
         param_rank = rank_list[param.name][0]
         skip_merge_split = rank_list[param.name][1]
         for rank in param_rank:
-            sliced_param = _load_single_param(checkpoint_filenames[rank], param.name)
+            sliced_param = _load_single_param(checkpoint_filenames[rank], param.name, dec_key, dec_mode)
             sliced_params.append(sliced_param)
         if skip_merge_split:
             split_param = sliced_params[0]
@@ -1148,13 +1172,18 @@ def _merge_and_split(sliced_params, train_strategy, predict_strategy):
     return split_param
 
 
-def _load_single_param(ckpt_file_name, param_name):
+def _load_single_param(ckpt_file_name, param_name, dec_key=None, dec_mode='AES-GCM'):
     """Load a parameter from checkpoint."""
     checkpoint_list = Checkpoint()
 
     try:
-        with open(ckpt_file_name, "rb") as f:
-            pb_content = f.read()
+        if dec_key is None:
+            with open(ckpt_file_name, "rb") as f:
+                pb_content = f.read()
+            if pb_content[0: 4] == ENCRYPT_MAGIC:
+                logger.warning("Checkpoint file '%s' may be an encrypted file.", ckpt_file_name)
+        else:
+            pb_content = _decrypt(ckpt_file_name, dec_key, dec_mode)
         checkpoint_list.ParseFromString(pb_content)
     except BaseException as e:
         logger.error("Failed to read the checkpoint file `%s` during load single parameter,"
