@@ -109,6 +109,8 @@ void DebugServices::CheckWatchpoints(std::vector<std::string> *name, std::vector
     std::vector<watchpoint_t> watchpoints_to_check;
     std::string qualified_tensor_name;
     bool previous_iter_tensor_needed = false;
+    // Add do nothing line in case offline debug is off, prevent unused var warning
+    (void) previous_iter_tensor_needed;
     for (auto w_table_item : watchpoint_table) {
       auto wp = std::get<1>(w_table_item);
       // check ONLY init conditions on initial suspended state.
