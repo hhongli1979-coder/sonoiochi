@@ -329,6 +329,7 @@ class ChannelGate(nn.Cell):
             self.gate_c_list.append(nn.Dense(in_channels=gate_channels[i], out_channels=gate_channels[i + 1],
                                              has_bias=True, weight_init=_fc(gate_channels[i], gate_channels[i + 1]),
                                              bias_init=0))  # ///
+            # 到1.1.1版本的ms为止，nn.BatchNorm1d只支持Ascend
             self.gate_c_list.append(nn.BatchNorm1d(num_features=gate_channels[i + 1], momentum=0.9))  # ///
             # self.gate_c_list.append(_bn1(gate_channels[i + 1]))  # ///
             self.gate_c_list.append(nn.ReLU())  # ///
