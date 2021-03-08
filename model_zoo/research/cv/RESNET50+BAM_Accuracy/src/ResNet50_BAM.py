@@ -491,7 +491,7 @@ class BAM(nn.Cell):
 #         self.reducemax_ = P.ReduceMax(keep_dims=True)  # ////
 #         self.reducemean_ = P.ReduceMean(keep_dims=True)  # ////
 #         self.concat_ = P.Concat(axis=1)  # ////
-        
+
 #     def construct(self, x):
 #         first_ = self.reducemax_(x, 1)
 #         second_ = self.reducemean_(x, 1)
