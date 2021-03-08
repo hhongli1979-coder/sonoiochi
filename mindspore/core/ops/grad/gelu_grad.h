@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2020 Huawei Technologies Co., Ltd
+ * Copyright 2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,29 +14,23 @@
  * limitations under the License.
  */
 
-#ifndef LITE_MINDSPORE_LITE_C_OPS_GELU_GRAD_H_
-#define LITE_MINDSPORE_LITE_C_OPS_GELU_GRAD_H_
-
-#include <vector>
-#include <set>
-#include <cmath>
-#include "src/ops/primitive_c.h"
+#ifndef MINDSPORE_CORE_OPS_GRAD_GELU_GRAD_H_
+#define MINDSPORE_CORE_OPS_GRAD_GELU_GRAD_H_
+#include "ops/primitive_c.h"
+#include "abstract/abstract_value.h"
+#include "utils/check_convert_utils.h"
 
 namespace mindspore {
-namespace lite {
+namespace ops {
+constexpr auto kNameGeluGrad = "GeluGrad";
 class GeluGrad : public PrimitiveC {
  public:
-  GeluGrad() = default;
+  GeluGrad() : PrimitiveC(kNameGeluGrad) { InitIOName({"out_backprop", "input"}, {"output"}); }
   ~GeluGrad() = default;
-#ifdef PRIMITIVE_WRITEABLE
   MS_DECLARE_PARENT(GeluGrad, PrimitiveC);
-  explicit GeluGrad(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
-  int UnPackAttr(const Primitive &prim, const std::vector<AnfNodePtr> &inputs) override;
-#else
-  int UnPackToFlatBuilder(const schema::Primitive *primitive, flatbuffers::FlatBufferBuilder *fbb) override;
-#endif
+  void Init() {}
 };
-}  // namespace lite
+}  // namespace ops
 }  // namespace mindspore
 
-#endif  // LITE_MINDSPORE_LITE_C_OPS_GELU_GRAD_H_
+#endif  // MINDSPORE_CORE_OPS_GRAD_GELU_GRAD_H_

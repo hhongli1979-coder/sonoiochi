@@ -1,6 +1,6 @@
 export ANDROID_NDK=/opt/tools/android-ndk-r21d
 export HWHIAI_DDK=/opt/tools/hwhiai-ddk-100.500.010.010
-version=1.1.0
+version=1.2.0
 PATH=$PATH:/opt/tools/platform-tools
 while getopts "ev" opt; do
     case ${opt} in
@@ -18,7 +18,6 @@ done
 
 base=`git rev-parse --show-toplevel`
 export CLOUD_MODEL_ZOO=${base}/model_zoo/
-version=1.1.0
 pushd ${base}
 mkdir -p ${base}/trc/system_test/release/android_aarch64 || exit 1
 mkdir -p ${base}/trc/system_test/release/android_aarch32 || exit 1

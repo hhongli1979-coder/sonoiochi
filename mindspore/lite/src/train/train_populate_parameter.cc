@@ -28,33 +28,10 @@
 #include "nnacl/fp32_grad/batch_norm.h"
 #include "nnacl/fp32_grad/dropout_parameter.h"
 #include "nnacl/fp32_grad/smooth_l1_loss.h"
-<<<<<<< HEAD
-#include "src/ops/arithmetic_grad.h"
-#include "src/ops/populate/strided_slice_populate.h"
 #include "nnacl/fp32_grad/resize_grad.h"
-#include "src/ops/resize_grad.h"
 namespace mindspore {
 namespace kernel {
 
-OpParameter *DefaultPopulateParameter(const mindspore::lite::PrimitiveC *primitive) {
-  if (primitive == nullptr) {
-    MS_LOG(ERROR) << "Primitive is nullptr when populating parameter for op.";
-    return nullptr;
-  }
-
-  OpParameter *param = reinterpret_cast<OpParameter *>(malloc(sizeof(OpParameter)));
-  if (param == nullptr) {
-    MS_LOG(ERROR) << "malloc Param for primitive failed.";
-    return nullptr;
-  }
-
-  param->type_ = primitive->Type();
-  return param;
-}
-=======
->>>>>>> upstream/master
-
-namespace mindspore::kernel {
 OpParameter *PopulateSmoothL1LossParameter(const void *prim) {
   SmoothL1LossParameter *p = reinterpret_cast<SmoothL1LossParameter *>(malloc(sizeof(SmoothL1LossParameter)));
   if (p == nullptr) {
@@ -403,20 +380,22 @@ OpParameter *PopulateArithmeticGradParameter(const void *prim) {
   return reinterpret_cast<OpParameter *>(arithmetic_param);
 }
 
-OpParameter *PopulateResizeGradParameter(const mindspore::lite::PrimitiveC *primitive) {
-  ResizeGradParameter *resizeGrad_parameter =
+OpParameter *PopulateResizeGradParameter(const void *prim) {
+  ResizeGradParameter *resize_grad_param =
     reinterpret_cast<ResizeGradParameter *>(malloc(sizeof(ResizeGradParameter)));
-  if (resizeGrad_parameter == nullptr) {
+  if (resize_grad_param == nullptr) {
     MS_LOG(ERROR) << "malloc resize grad parameter failed.";
     return nullptr;
   }
-  memset(resizeGrad_parameter, 0, sizeof(ResizeGradParameter));
-  resizeGrad_parameter->op_parameter_.type_ = primitive->Type();
-  auto param = reinterpret_cast<mindspore::lite::ResizeGrad *>(const_cast<mindspore::lite::PrimitiveC *>(primitive));
-  resizeGrad_parameter->method = param->GetMethod();
-  resizeGrad_parameter->align_corners_ = param->GetAlignCorners();
+  memset(resize_grad_param, 0, sizeof(ResizeGradParameter));
+  auto primitive = static_cast<const schema::Primitive *>(prim);
+  resize_grad_param->op_parameter_.type_ = primitive->value_type();
+  auto param = primitive->value_as_ResizeGrad();
 
-  return reinterpret_cast<OpParameter *>(resizeGrad_parameter);
+  resize_grad_param->method = static_cast<int>(param->method());
+  resize_grad_param->align_corners_ = param->align_corners();
+
+  return reinterpret_cast<OpParameter *>(resize_grad_param);
 }
 
 void PopulateTrainParameters() {
@@ -475,20 +454,20 @@ void PopulateTrainParameters() {
                                                            lite::DefaultPopulateParameter, lite::SCHEMA_CUR);
   lite::Registry FlattenGradParameterRegistry(schema::PrimitiveType_FlattenGrad, lite::DefaultPopulateParameter,
                                               lite::SCHEMA_CUR);
-  lite::Registry StridedSliceGradParameterRegistry(schema::PrimitiveType_StridedSliceGrad,
-<<<<<<< HEAD
-                                                   mindspore::lite::PopulateStridedSliceParameter);
-  lite::Registry EluGradParameterRegistry(schema::PrimitiveType_EluGrad, DefaultPopulateParameter);
-  lite::Registry GeluGradParameterRegistry(schema::PrimitiveType_GeluGrad, DefaultPopulateParameter);
-  lite::Registry SqrtGradParameterRegistry(schema::PrimitiveType_SqrtGrad, DefaultPopulateParameter);
-  lite::Registry RsqrtGradParameterRegistry(schema::PrimitiveType_RsqrtGrad, DefaultPopulateParameter);
-  lite::Registry ResizeGradParameterRegistry(schema::PrimitiveType_ResizeGrad, PopulateResizeGradParameter);
-=======
+  lite::Registry StridedSliceGradParameterRegistry(schema::PrimitiveType_StridedSliceGrad, 
                                                    lite::PopulateStridedSliceParameter, lite::SCHEMA_CUR);
+  lite::Registry EluGradParameterRegistry(schema::PrimitiveType_EluGrad,
+                                          lite::DefaultPopulateParameter, lite::SCHEMA_CUR);
+  lite::Registry GeluGradParameterRegistry(schema::PrimitiveType_GeluGrad,
+                                           lite::DefaultPopulateParameter, lite::SCHEMA_CUR);
+  lite::Registry SqrtGradParameterRegistry(schema::PrimitiveType_SqrtGrad,
+                                           lite::DefaultPopulateParameter, lite::SCHEMA_CUR);
+  lite::Registry RsqrtGradParameterRegistry(schema::PrimitiveType_RsqrtGrad,
+                                            lite::DefaultPopulateParameter, lite::SCHEMA_CUR);
+  lite::Registry ResizeGradParameterRegistry(schema::PrimitiveType_ResizeGrad, PopulateResizeGradParameter,
+                                             lite::SCHEMA_CUR);
   lite::Registry AbsGradParameterRegistry(schema::PrimitiveType_AbsGrad, lite::DefaultPopulateParameter,
                                           lite::SCHEMA_CUR);
->>>>>>> upstream/master
 }
-
 }  // namespace kernel
 }  // namespace mindspore

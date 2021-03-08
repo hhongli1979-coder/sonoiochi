@@ -1092,7 +1092,7 @@ table RsqrtGrad {
 
 table ResizeGrad {
     method: ResizeMethod;
-    alignCorners :bool;
+    align_corners :bool;
 }
 
 table LayerNormGrad {

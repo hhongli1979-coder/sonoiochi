@@ -258,6 +258,13 @@ union PrimitiveType {
     Reciprocal,
     Merge,
     Mod,
+    AbsGrad,
+    EluGrad,
+    GeluGrad,
+    SqrtGrad,
+    RsqrtGrad,
+    ResizeGrad,
+    LayerNormGrad
 }
 
 enum QuantType: int {

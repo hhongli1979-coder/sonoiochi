@@ -35,10 +35,10 @@ float Scaling(size_t in_size, size_t out_size, bool align_corners) {
                                          : in_size / static_cast<float>(out_size);
 }
 
-int ResizeGrad::ReSize() {
+int ResizeGradCPUKernel::ReSize() {
   auto param = reinterpret_cast<ResizeGradParameter *>(op_parameter_);
   if (param == nullptr) {
-    MS_LOG(ERROR) << "ResizeGrad op_parameter_ is nullptr";
+    MS_LOG(ERROR) << "ResizeGradCPUKernel op_parameter_ is nullptr";
     return RET_ERROR;
   }
   bool align_corners = param->align_corners_;
@@ -52,19 +52,19 @@ int ResizeGrad::ReSize() {
   return RET_OK;
 }
 
-int ResizeGrad::Init() {
+int ResizeGradCPUKernel::Init() {
   if (!InferShapeDone()) {
     return RET_OK;
   }
   return ReSize();
 }
 
-int ResizeGrad::Execute(int task_id) {
+int ResizeGradCPUKernel::Execute(int task_id) {
   auto in_addr = reinterpret_cast<float *>(in_tensors_.at(0)->MutableData());
   auto out_addr = reinterpret_cast<float *>(out_tensors_.at(0)->MutableData());
   auto param = reinterpret_cast<ResizeGradParameter *>(op_parameter_);
   if (param == nullptr) {
-    MS_LOG(ERROR) << "ResizeGrad op_parameter_ is nullptr";
+    MS_LOG(ERROR) << "ResizeGradCPUKernel op_parameter_ is nullptr";
     return RET_ERROR;
   }
   auto batch_size = in_tensors_.at(0)->Batch();
@@ -79,7 +79,7 @@ int ResizeGrad::Execute(int task_id) {
 }
 
 int ResizeGradRun(void *cdata, int task_id) {
-  auto resize_grad_kernel = reinterpret_cast<ResizeGrad *>(cdata);
+  auto resize_grad_kernel = reinterpret_cast<ResizeGradCPUKernel *>(cdata);
   auto error_code = resize_grad_kernel->Execute(task_id);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "resize grad error task_id[" << task_id << "] error_code[" << error_code << "]";
@@ -88,17 +88,17 @@ int ResizeGradRun(void *cdata, int task_id) {
   return RET_OK;
 }
 
-int ResizeGrad::Run() {
+int ResizeGradCPUKernel::Run() {
   auto out_addr = reinterpret_cast<float *>(out_tensors_.at(0)->MutableData());
   size_t elem_number = out_tensors_.at(0)->ElementsNum();
   std::fill(out_addr, out_addr + elem_number, 0.f);
   int error_code = ParallelLaunch(this->context_->thread_pool_, ResizeGradRun, this, 1);
   if (error_code != RET_OK) {
-    MS_LOG(ERROR) << "ResizeGrad function error error_code[" << error_code << "]";
+    MS_LOG(ERROR) << "ResizeGradCPUKernel function error error_code[" << error_code << "]";
     return RET_ERROR;
   }
   return RET_OK;
 }
 
-REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_ResizeGrad, LiteKernelCreator<ResizeGrad>)
+REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_ResizeGrad, LiteKernelCreator<ResizeGradCPUKernel>)
 }  // namespace mindspore::kernel
