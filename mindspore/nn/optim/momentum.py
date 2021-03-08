@@ -38,6 +38,17 @@ def _tensor_run_opt_ext(opt, momentum, learning_rate, gradient, weight, moment, 
     return success
 
 
+_sparsity_opt = C.MultitypeFuncGraph("sparsity_opt")
+
+
+@_sparsity_opt.register("Number", "Tensor", "Tensor", "Bool")
+def _tensor_sparsity_opt(sparsity, gradient, weight, sign_filter):
+    if sign_filter:
+        sign = P.Sign()
+        gradient = gradient + sign(weight) * sparsity
+    return gradient
+
+
 class Momentum(Optimizer):
     r"""
     Implements the Momentum algorithm.
@@ -95,6 +106,7 @@ class Momentum(Optimizer):
         weight_decay (int, float): Weight decay (L2 penalty). It must be equal to or greater than 0.0. Default: 0.0.
         loss_scale (int, float): A floating point value for the loss scale. It must be greater than 0.0. Default: 1.0.
         use_nesterov (bool): Enable Nesterov momentum. Default: False.
+        sparsity (float): l1 regularization strength, must be greater than or equal to zero. Default: 0.0.
 
     Inputs:
         - **gradients** (tuple[Tensor]) - The gradients of `params`, the shape is the same as `params`.
@@ -120,7 +132,7 @@ class Momentum(Optimizer):
         >>> group_params = [{'params': conv_params, 'weight_decay': 0.01},
         ...                 {'params': no_conv_params, 'lr': 0.01},
         ...                 {'order_params': net.trainable_params()}]
-        >>> optim = nn.Momentum(group_params, learning_rate=0.1, momentum=0.9, weight_decay=0.0)
+        >>> optim = nn.Momentum(group_params, learning_rate=0.1, momentum=0.9, weight_decay=0.0, sparsity=0.001)
         >>> # The conv_params's parameters will use a learning rate of default value 0.1 and a weight decay of 0.01.
         >>> # The no_conv_params's parameters will use a learning rate of 0.01 and a weight decay of default value 0.0.
         >>> # The final parameters order in which the optimizer will be followed is the value of 'order_params'.
@@ -128,7 +140,8 @@ class Momentum(Optimizer):
         >>> loss = nn.SoftmaxCrossEntropyWithLogits()
         >>> model = Model(net, loss_fn=loss, optimizer=optim, metrics=None)
     """
-    def __init__(self, params, learning_rate, momentum, weight_decay=0.0, loss_scale=1.0, use_nesterov=False):
+    def __init__(self, params, learning_rate, momentum, weight_decay=0.0, loss_scale=1.0, use_nesterov=False,
+                 sparsity=0.0):
         super(Momentum, self).__init__(learning_rate, params, weight_decay, loss_scale)
         Validator.check_value_type("momentum", momentum, [float], self.cls_name)
         if isinstance(momentum, float) and momentum < 0.0:
@@ -139,12 +152,18 @@ class Momentum(Optimizer):
         self.moments = self.params.clone(prefix="moments", init='zeros')
         self.hyper_map = C.HyperMap()
         self.opt = _selected_ops.ApplyMomentum(use_nesterov=self.use_nesterov)
+        self.sparsity = sparsity
+        self.sign_filter = tuple("gamma" in p.name for p in self.params)
 
     def construct(self, gradients):
         params = self.params
         moments = self.moments
         gradients = self.decay_weight(gradients)
         gradients = self.scale_grad(gradients)
+
+        if self.sparsity > 0.0:
+            gradients = self.hyper_map(F.partial(_sparsity_opt, self.sparsity), gradients, params, self.sign_filter)
+
         lr = self.get_lr()
         if self.is_group_lr:
             success = self.hyper_map(F.partial(_momentum_opt, self.opt, self.momentum), lr, gradients, params, moments,
