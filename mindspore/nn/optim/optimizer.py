@@ -92,12 +92,7 @@ class Optimizer(Cell):
         super(Optimizer, self).__init__(auto_prefix=False)
         if parameters is not None and not isinstance(parameters, list):
             parameters = list(parameters)
-
-        if not parameters:
-            raise ValueError("Optimizer got an empty parameter list.")
-
-        if not isinstance(parameters[0], (dict, Parameter)):
-            raise TypeError("Only a list of Parameter or dict can be supported.")
+        self._check_parameters(parameters)
 
         if isinstance(loss_scale, int):
             loss_scale = float(loss_scale)
@@ -163,32 +158,8 @@ class Optimizer(Cell):
         self.global_step_increase_tensor = Tensor(1, mstype.int32)
         self.param_length = len(self.parameters)
         self.map_ = C.Map()
-        if context.get_auto_parallel_context("enable_parallel_optimizer"):
-            if _get_parallel_mode() == ParallelMode.DATA_PARALLEL and context.get_context("device_target") == "Ascend":
-                self.use_parallel = True
-            elif _get_parallel_mode() == ParallelMode.DATA_PARALLEL \
-                    and context.get_context("device_target") != "Ascend":
-                raise RuntimeError("Parallel optimizer only supports Ascend in data parallel mode.")
-            elif _get_parallel_mode() in (ParallelMode.STAND_ALONE, ParallelMode.HYBRID_PARALLEL):
-                raise RuntimeError("Parallel optimizer is not supported in {}.".format(_get_parallel_mode()))
-            else:
-                self.use_parallel = False
-        else:
-            self.use_parallel = False
-        if self.use_parallel:
-            if self.cls_name not in ["Lamb", "AdamWeightDecay"]:
-                raise RuntimeError("Parallel optimizer does not support optimizer {}".format(self.cls_name))
-            self.dev_num = _get_device_num()
-            if self.dev_num > self.param_length:
-                raise RuntimeError("Parallel optimizer can not be applied when the number of parameters {} is"
-                                   " less than the number of devices {}".format(self.param_length, self.dev_num))
-            self.param_rank = self._get_parameter_group_id()
-            self.optim_filter = tuple(map(lambda x: x == _get_global_rank(), self.param_rank))
-            self.param_names = []
-            for param in self.parameters:
-                self.param_names.append(param.name)
 
-        else:
+        if not self._use_parallel():
             self.optim_filter = (True,) * self.param_length
 
     @property
@@ -214,6 +185,42 @@ class Optimizer(Cell):
         """If the input value is set to "CPU", the parameters will be updated on the host using the Fused
            optimizer operation."""
         raise NotImplementedError
+
+    def _check_parameters(self, parameters):
+        """check parameters"""
+        if not parameters:
+            raise ValueError("Optimizer got an empty parameter list.")
+
+        if not isinstance(parameters[0], (dict, Parameter)):
+            raise TypeError("Only a list of Parameter or dict can be supported.")
+
+    def _use_parallel(self):
+        """use parallel"""
+        use_parallel = False
+        if context.get_auto_parallel_context("enable_parallel_optimizer"):
+            if _get_parallel_mode() == ParallelMode.DATA_PARALLEL and context.get_context("device_target") == "Ascend":
+                use_parallel = True
+            elif _get_parallel_mode() == ParallelMode.DATA_PARALLEL \
+                    and context.get_context("device_target") != "Ascend":
+                raise RuntimeError("Parallel optimizer only supports Ascend in data parallel mode.")
+            elif _get_parallel_mode() in (ParallelMode.STAND_ALONE, ParallelMode.HYBRID_PARALLEL):
+                raise RuntimeError("Parallel optimizer is not supported in {}.".format(_get_parallel_mode()))
+            else:
+                use_parallel = False
+        if use_parallel:
+            if self.cls_name not in ["Lamb", "AdamWeightDecay"]:
+                raise RuntimeError("Parallel optimizer does not support optimizer {}".format(self.cls_name))
+            self.dev_num = _get_device_num()
+            if self.dev_num > self.param_length:
+                raise RuntimeError("Parallel optimizer can not be applied when the number of parameters {} is"
+                                   " less than the number of devices {}".format(self.param_length, self.dev_num))
+            self.param_rank = self._get_parameter_group_id()
+            self.optim_filter = tuple(map(lambda x: x == _get_global_rank(), self.param_rank))
+            self.param_names = []
+            for param in self.parameters:
+                self.param_names.append(param.name)
+
+        return use_parallel
 
     def decay_weight(self, gradients):
         """
@@ -460,6 +467,7 @@ class Optimizer(Cell):
         Returns:
             Parameter, single `Parameter` or `list[Parameter]` according to the input type.
         """
+
         def get_lr_value(learning_rate):
             if isinstance(learning_rate, (_ConvertToCell, _IteratorLearningRate)):
                 return learning_rate.learning_rate
@@ -561,6 +569,7 @@ def _tensor_apply_decay(weight_decay, if_apply, weight, gradient):
 _grad_scale = C.MultitypeFuncGraph("grad_scale")
 _indices_deduplicate = C.MultitypeFuncGraph("indices_deduplicate")
 
+
 @_grad_scale.register("Number", "Tensor")
 def tensor_grad_scale(scale, grad):
     """Get grad with scale."""
@@ -568,10 +577,12 @@ def tensor_grad_scale(scale, grad):
         return grad
     return op_mul(grad, F.cast(scale, F.dtype(grad)))
 
+
 @_grad_scale.register("Tensor", "Tensor")
 def tensor_grad_scale_with_tensor(scale, grad):
     """Get grad with scale."""
     return op_mul(grad, F.cast(scale, F.dtype(grad)))
+
 
 @_grad_scale.register("Tensor", "RowTensor")
 def tensor_grad_scale_with_sparse(scale, grad):
@@ -599,6 +610,7 @@ def tensor_deduplicate_indice_slices(grad):
 
 class _ConvertToCell(LearningRateSchedule):
     """Inner api, convert learning rate of scalar to LearningRateSchedule."""
+
     def __init__(self, learning_rate):
         super(_ConvertToCell, self).__init__()
         if not isinstance(learning_rate, Parameter):
@@ -611,6 +623,7 @@ class _ConvertToCell(LearningRateSchedule):
 
 class _IteratorLearningRate(LearningRateSchedule):
     """Inner api, convert learning rate of Tensor(list) to LearningRateSchedule."""
+
     def __init__(self, learning_rate, name):
         super(_IteratorLearningRate, self).__init__()
         if isinstance(learning_rate, Tensor):
