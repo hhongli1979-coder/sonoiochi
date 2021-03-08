@@ -77,6 +77,8 @@ if __name__ == '__main__':
     parser.add_argument('--dataset_name', type=str, default='imagenet', choices=['imagenet', 'cifar10'],
                         help='dataset name.')
     parser.add_argument('--device_id', type=int, default=None, help='device id of GPU or Ascend. (Default: None)')
+    parser.add_argument('--BAM_CBAM', type=str, default='BAM', choices=['BAM', 'CBAM'],
+                        help='sub-model name.')
     args_opt = parser.parse_args()
 
     if args_opt.dataset_name == "cifar10":
@@ -124,7 +126,7 @@ if __name__ == '__main__':
 
     batch_num = dataset.get_dataset_size()
 
-    net = ResNet_BAM.ResidualNet("ImageNet", 50, cfg.num_classes, "BAM")
+    net = ResNet_BAM.ResidualNet("ImageNet", 50, cfg.num_classes, args_opt.BAM_CBAM)
     # Continue training if set pre_trained to be True
     if cfg.pre_trained:
         param_dict = load_checkpoint(cfg.checkpoint_path)
