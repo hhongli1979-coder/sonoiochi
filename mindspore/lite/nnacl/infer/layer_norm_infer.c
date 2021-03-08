@@ -19,7 +19,7 @@
 int LayerNormInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                         OpParameter *parameter) {
 
-  if ((inputs_size != 1 && inputs_size != 3) || (outputs_size != 1  && output_size != 3)) {
+  if ((inputs_size != 1 && inputs_size != 3) || (outputs_size != 1  && outputs_size != 3)) {
     return NNACL_INPUT_TENSOR_ERROR;
   }
   int check_ret = CheckAugmentNull(inputs, inputs_size, outputs, outputs_size, parameter);
@@ -43,8 +43,8 @@ int LayerNormInferShape(const TensorC *const *inputs, size_t inputs_size, Tensor
     SetDataTypeFormat(output_var, input);
     int size = 0;
     for (int i = param->begin_norm_axis_; i < input->shape_size_; i++) {
-      output_mean->shape[size] = input->shape_[i];
-      output_var->shape[size] = input->shape_[i];
+      output_mean->shape_[size] = input->shape_[i];
+      output_var->shape_[size] = input->shape_[i];
       size++;
     }
     output_mean->shape_size_ = size;
