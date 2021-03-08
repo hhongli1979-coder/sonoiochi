@@ -194,7 +194,8 @@ class PynativeExecutor : public std::enable_shared_from_this<PynativeExecutor> {
   py::object DoParamMixPrecisionCast(bool *is_cast, const py::object obj, const std::string &op_name, size_t index);
   py::object DoParamMixPrecisionCastTuple(bool *is_cast, const py::tuple tuple, const std::string &op_name,
                                           size_t index);
-  py::object DoAutoCast(const py::object &arg, const TypeId &type_id, const std::string &op_name, size_t index);
+  py::object DoAutoCast(const py::object &arg, const TypeId &type_id, const std::string &op_name, size_t index,
+                        std::string obj_id);
   void DoSignatrueCast(const PrimitivePyPtr &prim, const std::map<SignatureEnumDType, TypeId> &dst_type,
                        const std::vector<SignatureEnumDType> &dtypes, const OpExecInfoPtr &op_exec_info);
   // Run op
@@ -352,6 +353,11 @@ class PynativeExecutor : public std::enable_shared_from_this<PynativeExecutor> {
   std::unordered_map<std::string, abstract::AbstractBasePtr> node_abs_map_;
   std::unordered_map<std::string, AbstractListMap> prim_abs_list_;
   std::unordered_set<tensor::TensorPtr> all_value_node_tensors_;
+  // Used to cache cast struct
+  std::unordered_map<std::string, OpExecInfoPtr> cast_struct_map;
+  // Used to cache cast infer
+  std::unordered_map<std::string, AbstractListMap> prim_abs_list_cast;
+  std::unordered_map<std::string, bool> op_mask_map;
 };
 
 using PynativeExecutorPtr = std::shared_ptr<PynativeExecutor>;

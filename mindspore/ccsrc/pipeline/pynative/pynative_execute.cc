@@ -270,23 +270,22 @@ std::string GetSingleOpGraphInfo(const OpExecInfoPtr &op_exec_info,
     MS_EXCEPTION_IF_NULL(tensor);
     auto tensor_shape = tensor->shape();
     (void)std::for_each(tensor_shape.begin(), tensor_shape.end(),
-                        [&](const auto &dim) { (void)graph_info.append(std::to_string(dim) + "_"); });
-    (void)graph_info.append(std::to_string(tensor->data_type()) + "_");
+                        [&](const auto &dim) { (void)graph_info.append(std::to_string(dim)); });
+    (void)graph_info.append(std::to_string(tensor->data_type()));
     if (tensor->device_address() != nullptr) {
       (void)graph_info.append(
-        std::to_string(std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address())->type_id()) + "_");
-      (void)graph_info.append(std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address())->format() +
-                              "_");
+        std::to_string(std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address())->type_id()));
+      (void)graph_info.append(std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address())->format());
     }
   }
   // get prim and abstract info
-  (void)graph_info.append(op_exec_info->op_name + "_");
+  (void)graph_info.append(op_exec_info->op_name);
   // get attr info
   const auto &op_prim = op_exec_info->py_primitive;
   MS_EXCEPTION_IF_NULL(op_prim);
   const auto &attr_map = op_prim->attrs();
   (void)std::for_each(attr_map.begin(), attr_map.end(),
-                      [&](const auto &element) { (void)graph_info.append(element.second->ToString() + "_"); });
+                      [&](const auto &element) { (void)graph_info.append(element.second->ToString()); });
 
   // Add output information(shape, type id) of the operator to graph_info to solve the problem of cache missing
   // caused by operators like DropoutGenMask whose output is related to values of input when input shapes are
@@ -295,10 +294,10 @@ std::string GetSingleOpGraphInfo(const OpExecInfoPtr &op_exec_info,
   MS_EXCEPTION_IF_NULL(abstr);
   auto build_shape = abstr->BuildShape();
   MS_EXCEPTION_IF_NULL(build_shape);
-  (void)graph_info.append(build_shape->ToString() + "_");
+  (void)graph_info.append(build_shape->ToString());
   auto build_type = abstr->BuildType();
   MS_EXCEPTION_IF_NULL(build_type);
-  (void)graph_info.append(std::to_string(build_type->type_id()) + "_");
+  (void)graph_info.append(std::to_string(build_type->type_id()));
 
   return graph_info;
 }
@@ -622,10 +621,18 @@ py::object PynativeExecutor::RunOpInner(const OpExecInfoPtr &op_exec_info) {
   // add output abstract info into cache
   if (!is_find && !op_exec_info->is_dynamic_shape) {
     // const_value need infer every step
-    auto &out = prim_abs_list_[prim->id()];
-    out[args_spec_list].abs = op_exec_info->abstract;
-    out[args_spec_list].attrs = prim->evaluate_added_attrs();
-    MS_LOG(DEBUG) << "Set prim " << op_exec_info->op_name << mindspore::ToString(args_spec_list);
+    if (op_exec_info->op_name == prim::kPrimCast->name()) {
+      auto &out = prim_abs_list_cast[prim->id()];
+      out[args_spec_list].abs = op_exec_info->abstract;
+      out[args_spec_list].attrs = prim->evaluate_added_attrs();
+      MS_LOG(DEBUG) << "Set prim (cast only) " << op_exec_info->op_name << mindspore::ToString(args_spec_list);
+
+    } else {
+      auto &out = prim_abs_list_[prim->id()];
+      out[args_spec_list].abs = op_exec_info->abstract;
+      out[args_spec_list].attrs = prim->evaluate_added_attrs();
+      MS_LOG(DEBUG) << "Set prim " << op_exec_info->op_name << mindspore::ToString(args_spec_list);
+    }
   }
   // run op with selected backend
   auto result = RunOpWithInitBackendPolicy(op_exec_info);
@@ -713,15 +720,23 @@ AnfNodePtr PynativeExecutor::MakeCNode(const OpExecInfoPtr &op_exec_info, std::v
     if (it != node_abs_map_.end()) {
       abs = it->second;
     }
+
     bool op_mask = false;
-    if (py::isinstance<tensor::MetaTensor>(obj)) {
-      auto meta_tensor = obj.cast<tensor::MetaTensorPtr>();
-      if (meta_tensor) {
-        op_mask = meta_tensor->is_parameter();
+    auto temp = op_mask_map.find(id);
+    if (temp != op_mask_map.end()) {
+      op_mask = temp->second;
+      (*op_masks).emplace_back(op_mask);
+    } else {
+      if (py::isinstance<tensor::MetaTensor>(obj)) {
+        auto meta_tensor = obj.cast<tensor::MetaTensorPtr>();
+        if (meta_tensor) {
+          op_mask = meta_tensor->is_parameter();
+        }
       }
+      MS_LOG(DEBUG) << "Gen args i " << i << " op_mask " << op_mask;
+      op_mask_map[id] = op_mask;
+      (*op_masks).emplace_back(op_mask);
     }
-    MS_LOG(DEBUG) << "Gen args i " << i << " op_mask " << op_mask;
-    (*op_masks).emplace_back(op_mask);
 
     if (need_construct_graph()) {
       AnfNodePtr input_node = nullptr;
@@ -784,14 +799,29 @@ void PynativeExecutor::GetOpOutputAbstract(const OpExecInfoPtr &op_exec_info,
   auto op_name = op_exec_info->op_name;
   auto prim = op_exec_info->py_primitive;
   MS_EXCEPTION_IF_NULL(prim);
-  if (prim_abs_list_.find(prim->id()) != prim_abs_list_.end()) {
-    auto abs_list = prim_abs_list_[prim->id()];
-    MS_LOG(DEBUG) << "Match prim input args " << op_name << mindspore::ToString(args_spec_list);
-    if (abs_list.find(args_spec_list) != abs_list.end()) {
-      MS_LOG(DEBUG) << "Match prim ok " << op_name;
-      op_exec_info->abstract = abs_list[args_spec_list].abs;
-      prim->set_evaluate_added_attrs(abs_list[args_spec_list].attrs);
-      *is_find = true;
+
+  if (op_name == prim::kPrimCast->name()) {
+    auto temp = prim_abs_list_cast.find(prim->id());
+    if (temp != prim_abs_list_cast.end()) {
+      auto abs_list = temp->second;
+      MS_LOG(DEBUG) << "Match prim (cast) input args " << op_name << mindspore::ToString(args_spec_list);
+      if (abs_list.find(args_spec_list) != abs_list.end()) {
+        MS_LOG(DEBUG) << "Match prim (cast) ok " << op_name;
+        op_exec_info->abstract = abs_list[args_spec_list].abs;
+        prim->set_evaluate_added_attrs(abs_list[args_spec_list].attrs);
+        *is_find = true;
+      }
+    }
+  } else {
+    if (prim_abs_list_.find(prim->id()) != prim_abs_list_.end()) {
+      auto abs_list = prim_abs_list_[prim->id()];
+      MS_LOG(DEBUG) << "Match prim input args " << op_name << mindspore::ToString(args_spec_list);
+      if (abs_list.find(args_spec_list) != abs_list.end()) {
+        MS_LOG(DEBUG) << "Match prim ok " << op_name;
+        op_exec_info->abstract = abs_list[args_spec_list].abs;
+        prim->set_evaluate_added_attrs(abs_list[args_spec_list].attrs);
+        *is_find = true;
+      }
     }
   }
   if (op_exec_info->abstract == nullptr || force_infer_prim.find(op_name) != force_infer_prim.end()) {
@@ -820,7 +850,7 @@ void PynativeExecutor::GetOpOutputAbstract(const OpExecInfoPtr &op_exec_info,
 }
 
 py::object PynativeExecutor::DoAutoCast(const py::object &arg, const TypeId &type_id, const std::string &op_name,
-                                        size_t index) {
+                                        size_t index, std::string obj_id) {
   py::tuple cast_args(3);
   cast_args[PY_PRIM] = parse::python_adapter::GetPyFn(kOpsFunctionModelName, "cast");
   cast_args[PY_NAME] = prim::kPrimCast->name();
@@ -834,6 +864,10 @@ py::object PynativeExecutor::DoAutoCast(const py::object &arg, const TypeId &typ
   op_exec->is_mixed_precision_cast = true;
   op_exec->next_op_name = op_name;
   op_exec->next_input_index = index;
+  // Cache the cast struct
+  if (obj_id != "implcast") {
+    cast_struct_map[obj_id] = op_exec;
+  }
   return RunOpInner(op_exec);
 }
 
@@ -848,7 +882,18 @@ py::object PynativeExecutor::DoParamMixPrecisionCast(bool *is_cast, const py::ob
     if (source_element != nullptr && IsSubType(source_element, kFloat) && *source_element != *cast_type) {
       MS_LOG(DEBUG) << "Cast to " << cast_type->ToString();
       *is_cast = true;
-      return DoAutoCast(obj, cast_type->type_id(), op_name, index);
+      // Get obj id
+      auto id = GetId(obj);
+      // Find obj id in unorder map
+      auto cast_struct_pair = cast_struct_map.find(id);
+      if (cast_struct_pair != cast_struct_map.end()) {
+        // Update input for cast struct
+        auto cast_struct = cast_struct_pair->second;
+        cast_struct->op_inputs[0] = obj;
+        return RunOpInner(cast_struct);
+      } else {
+        return DoAutoCast(obj, cast_type->type_id(), op_name, index, id);
+      }
     }
   }
   return cast_output;
@@ -929,7 +974,8 @@ void PynativeExecutor::DoSignatrueCast(const PrimitivePyPtr &prim, const std::ma
                               << py::cast<std::string>(obj.attr("__class__").attr("__name__")) << ", and the value is "
                               << py::cast<py::str>(obj) << ".";
     }
-    py::object cast_output = DoAutoCast(out_args[i], it->second, op_exec_info->op_name, i);
+    std::string id = "implcast";
+    py::object cast_output = DoAutoCast(out_args[i], it->second, op_exec_info->op_name, i, id);
     out_args[i] = cast_output;
   }
 }
