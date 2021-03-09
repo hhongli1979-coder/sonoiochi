@@ -38,7 +38,7 @@ void Worker::Run() {
   worker_node_.set_event_callback([&](const core::NodeEvent &event) {
     if ((event == core::NodeEvent::CLUSTER_TIMEOUT) ||
         (event == core::NodeEvent::SCHEDULER_TIMEOUT || (event == core::NodeEvent::NODE_TIMEOUT))) {
-      MS_LOG(ERROR) << "Trigger timeout event:" << event << " begin to exit the system!";
+      MS_LOG(WARNING) << "Trigger timeout event:" << event << " begin to exit the system!";
       Finalize();
       exit(0);
     }
@@ -313,7 +313,6 @@ void Worker::DoPSEmbeddingLookup(const Key &key, const std::vector<int> &lookup_
     for (auto j = 0; j < message.values_size(); j++) {
       values->push_back(message.values(j));
     }
-    MS_LOG(DEBUG) << "The embedding resp:" << *values;
     for (auto k = 0; k < message.keys_size(); k++) {
       const Key &key = message.keys(k);
       float *addr = values->data() + value_offset;

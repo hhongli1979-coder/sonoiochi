@@ -23,7 +23,7 @@ extern "C" {
 #endif
 
 int LayerNormGradInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
-                        OpParameter *parameter);
+                            OpParameter *parameter);
 
 #ifdef __cplusplus
 }

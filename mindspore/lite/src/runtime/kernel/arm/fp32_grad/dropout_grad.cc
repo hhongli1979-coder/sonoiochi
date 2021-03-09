@@ -64,7 +64,7 @@ int DropoutGradCPUKernel::Execute(int task_id) {
   auto length = in_tensors_.at(kInputIndex)->ElementsNum();
   int stride = UP_DIV(length, thread_count_);
   int count = MSMIN(stride, length - stride * task_id);
-  
+
   if (count > 0) {
     int start = stride * task_id;
     DropoutGrad(&(yt_ptr[start]), &(mask_ptr[start]), &(output_ptr[start]), count, scale_);

@@ -19,7 +19,7 @@
 
 namespace mindspore {
 namespace lite {
-OpParameter *PopulateLayerNormGradParameter(const void* prim) {
+OpParameter *PopulateLayerNormGradParameter(const void *prim) {
   auto layer_norm_grad_parameter = reinterpret_cast<LayerNormGradParameter *>(malloc(sizeof(LayerNormGradParameter)));
   if (layer_norm_grad_parameter == nullptr) {
     MS_LOG(ERROR) << "malloc LayerNormParameter failed.";
@@ -34,7 +34,7 @@ OpParameter *PopulateLayerNormGradParameter(const void* prim) {
   return reinterpret_cast<OpParameter *>(layer_norm_grad_parameter);
 }
 
-Registry g_layerNormGradParameterRegistry(schema::PrimitiveType_LayerNormGrad, PopulateLayerNormGradParameter, 
+Registry g_layerNormGradParameterRegistry(schema::PrimitiveType_LayerNormGrad, PopulateLayerNormGradParameter,
                                           SCHEMA_CUR);
 }  // namespace lite
 }  // namespace mindspore

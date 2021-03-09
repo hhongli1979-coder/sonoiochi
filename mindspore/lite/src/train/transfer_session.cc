@@ -145,7 +145,7 @@ int TransferSession::RunGraph(const KernelCallBack &before, const KernelCallBack
       int plane = input->shape().at(1) * input->shape().at(2);
       int batch = input->shape().at(0);
       int channel = input->shape().at(3);
-      PackNCHWToNHWCFp32(output_data, input_data, batch, plane, channel);
+      PackNCHWToNHWCFp32(output_data, input_data, batch, plane, channel, 0, 1);
     } else {
       std::copy(output_data, output_data + output->Size(), input_data);
     }
