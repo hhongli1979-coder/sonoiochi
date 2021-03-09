@@ -139,8 +139,8 @@ class _BatchNorm(Cell):
         if self._target == "Ascend":
             if self.input_dims == "3d":
                 self.bn_train = P.BatchNorm3D(is_training=True,
-                                            epsilon=self.eps,
-                                            momentum=self.momentum)
+                                              epsilon=self.eps,
+                                              momentum=self.momentum)
             else:
                 self.bn_train = P.BatchNorm(is_training=True,
                                             epsilon=self.eps,
@@ -203,6 +203,12 @@ class _BatchNorm(Cell):
             flag = self.use_batch_statistics
 
         if flag:
+            if self.input_dims == "3d":
+                return self.bn_train(x,
+                                     self.gamma,
+                                     self.beta,
+                                     None,
+                                     None)[0]
             return self.bn_train(x,
                                  self.gamma,
                                  self.beta,
@@ -234,6 +240,7 @@ def _shape_check(in_shape):
 
 @constexpr
 def _shape_check_bn(in_shape, in_dims):
+    "check input shape of batch norm."
     dim = len(in_shape)
     if in_dims == '1d' and dim != 2:
         raise ValueError("The input must has 2 dims.")
@@ -505,8 +512,15 @@ class BatchNorm3d(_BatchNorm):
     Outputs:
         Tensor, the normalized, scaled, offset tensor, of shape :math:`(N, C_{out}, D_{out},H_{out}, W_{out})`.
 
+    Raises:
+        TypeError: If `num_features` is not an int.
+        TypeError: If `eps` is not a float.
+        ValueError: If `num_features` is less than 1.
+        ValueError: If `momentum` is not in range [0, 1].
+        ValueError: If `data_format` is not 'NCDHW'.
+
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``Ascend``
 
     Examples:
         >>> net = nn.BatchNorm3d(num_features=3)

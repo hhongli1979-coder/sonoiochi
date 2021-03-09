@@ -1374,6 +1374,12 @@ class BatchNorm3D(PrimitiveWithInfer):
 
     where :math:`\gamma` is scale, :math:`\beta` is bias, :math:`\epsilon` is epsilon.
 
+    Inputs of `scale` and `bias`, `mean` and `variance` comply with the implicit type conversion rules
+    to make the data types consistent.
+    If they have different data types, lower priority data type will be converted to
+    relatively highest priority data type.
+    Data type conversion of Parameter is not supported. RuntimeError exception will be thrown.
+
     Args:
         is_training (bool): If `is_training` is True, `mean` and `variance` are computed during training.
             If `is_training` is False, they're loaded from checkpoint during inference. Default: False.
@@ -1385,10 +1391,12 @@ class BatchNorm3D(PrimitiveWithInfer):
 
     Inputs:
         - **input_x** (Tensor) - Tensor of shape :math:`(N, C, D, H, W)`, with float16 or float32 data type.
-        - **scale** (Tensor) - Tensor of shape :math:`(C,)`, with float16 or float32 data type.
-        - **bias** (Tensor) - Tensor of shape :math:`(C,)`, has the same data type with `scale`.
-        - **mean** (Tensor) - Tensor of shape :math:`(C,)`, with float16 or float32 data type.
-        - **variance** (Tensor) - Tensor of shape :math:`(C,)`, has the same data type with `mean`.
+        - **scale** (Parameter) - Tensor of shape :math:`(C,)`, with float16 or float32 data type.
+        - **bias** (Parameter) - Tensor of shape :math:`(C,)`, has the same data type with `scale`.
+        - **mean** (Parameter) - Only use for inference. Tensor of shape :math:`(C,)`,
+          with float16 or float32 data type. Must be None if the `is_training` is True.
+        - **variance** (Parameter) - Only use for inference. Tensor of shape :math:`(C,)`,
+          has the same data type with `mean`. Must be None if the `is_training` is True.
 
     Outputs:
         Tuple of 5 Tensor, the normalized inputs and the updated parameters.
@@ -1399,30 +1407,65 @@ class BatchNorm3D(PrimitiveWithInfer):
         - **reserve_space_1** (Tensor) - Tensor of shape :math:`(C,)`.
         - **reserve_space_2** (Tensor) - Tensor of shape :math:`(C,)`.
 
+    Raises:
+        TypeError: If the `scale` or `bias` is not a Parameter.
+        TypeError: If `mean` or `variance` is not None when `is_training` is True.
+        TypeError: If `mean` or `variance` is not a Parameter when `is_training` is False.
+        TypeError: If `is_training` is not a bool.
+        TypeError: If `epsilon` is not a float.
+        TypeError: If dtype of `input_x` is neither float16 nor float32.
+        ValueError: If `momentum` is not in range [0, 1].
+        ValueError: If `data_format` is not 'NCDHW'.
+
     Supported Platforms:
         ``Ascend``
 
     Examples:
+        >>> import mindspore
+        >>> import mindspore.nn as nn
+        >>> import numpy as np
+        >>> from mindspore import Parameter
+        >>> from mindspore import Tensor
+        >>> from mindspore.ops import operations as ops
+        >>> class BatchNorm3DNet(nn.Cell):
+        >>>     def __init__(self):
+        >>>         super(BatchNorm3DNet, self).__init__()
+        >>>         self.batch_norm = ops.BatchNorm3D()
+        >>>         self.scale = Parameter(Tensor(np.ones([2]), mindspore.float32), name="scale")
+        >>>         self.bias = Parameter(Tensor(np.ones([2]), mindspore.float32), name="bias")
+        >>>         self.mean = Parameter(Tensor(np.ones([2]), mindspore.float32), name="mean")
+        >>>         self.variance = Parameter(Tensor(np.ones([2]), mindspore.float32), name="variance")
+        ...
+        >>>     def construct(self, input_x):
+        >>>         out = self.batch_norm(input_x, self.scale, self.bias, self.mean, self.variance)
+        >>>         return out
+        ...
         >>> input_x = Tensor(np.ones([2, 2, 3, 4, 5]), mindspore.float32)
-        >>> scale = Tensor(np.ones([2]), mindspore.float32)
-        >>> bias = Tensor(np.ones([2]), mindspore.float32)
-        >>> mean = Tensor(np.ones([2]), mindspore.float32)
-        >>> variance = Tensor(np.ones([2]), mindspore.float32)
-        >>> batch_norm = ops.BatchNorm3d()
-        >>> output = batch_norm(input_x, scale, bias, mean, variance)
-        >>> print(output)
-        (Tensor(shape=[2, 2], dtype=Float32, value=
-        [[ 1.00000000e+00, 1.00000000e+00],
-         [ 1.00000000e+00, 1.00000000e+00]]), Tensor(shape=[2], dtype=Float32, value=
-         [ 1.00000000e+00, 1.00000000e+00]), Tensor(shape=[2], dtype=Float32, value=
-         [ 1.00000000e+00, 1.00000000e+00]), Tensor(shape=[2], dtype=Float32, value=
-         [ 1.00000000e+00, 1.00000000e+00]), Tensor(shape=[2], dtype=Float32, value=
-         [ 1.00000000e+00, 1.00000000e+00]))
+        >>> net = BatchNorm3DNet()
+        >>> output = net(input_x)
+        >>> result = output[0].shape
+        >>> print(result)
+        (2, 2, 3, 4, 5)
     """
+
+    __mindspore_signature__ = (
+        sig.make_sig('input_x', dtype=sig.sig_dtype.T1),
+        sig.make_sig('scale', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T2),
+        sig.make_sig('bias', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T2),
+        sig.make_sig('mean', dtype=sig.sig_dtype.T3),
+        sig.make_sig('variance', dtype=sig.sig_dtype.T3)
+    )
 
     @prim_attr_register
     def __init__(self, is_training=False, epsilon=1e-5, momentum=0.1, data_format="NCDHW"):
         validator.check_value_type('is_training', is_training, (bool,), self.name)
+        if is_training is False:
+            self.set_signatures((
+                sig.make_sig('input_x', dtype=sig.sig_dtype.T1),
+                sig.make_sig('scale', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T2),
+                sig.make_sig('bias', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T2),
+                sig.make_sig('mean', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T3),
+                sig.make_sig('variance', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T3),))
         validator.check_float_range(epsilon, 0, 1, Rel.INC_RIGHT, 'epsilon', self.name)
         validator.check_float_range(momentum, 0, 1, Rel.INC_BOTH, 'momentum', self.name)
         self.format = validator.check_string(data_format, ['NCDHW'], 'format', self.name)
@@ -1446,8 +1489,8 @@ class BatchNorm3D(PrimitiveWithInfer):
         validator.check_tensors_dtypes_same_and_valid(args, [mstype.float16, mstype.float32], self.name)
         args_moving = {"mean": mean, "variance": variance}
         if self.is_training:
-            valid_dtypes = [mstype.tensor_type(mstype.float16), mstype.tensor_type(mstype.float32), None]
-            validator.check_types_same_and_valid(args_moving, valid_dtypes, self.name)
+            if mean is not None or variance is not None:
+                raise TypeError("If is_training is True, mean and variance must be None.")
         else:
             args_moving = {"mean": mean, "variance": variance}
             validator.check_tensors_dtypes_same_and_valid(args_moving, [mstype.float16, mstype.float32], self.name)

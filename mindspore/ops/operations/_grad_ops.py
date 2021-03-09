@@ -205,6 +205,23 @@ class BatchNormGrad(PrimitiveWithInfer):
         return (x_type, scale_type, scale_type, reserve_1_type, reserve_2_type)
 
 
+class BatchNorm3DGrad(PrimitiveWithInfer):
+    """Performs grad of BatchNorm3D operation."""
+
+    @prim_attr_register
+    def __init__(self, is_training=False, epsilon=1e-5, data_format="NCDHW"):
+        self.is_training = validator.check_value_type('is_training', is_training, (bool,), self.name)
+        self.epsilon = validator.check_float_range(epsilon, 0, 1, Rel.INC_RIGHT, 'epsilon', self.name)
+        self.format = validator.check_string(data_format, ['NCDHW'], 'format', self.name)
+
+    def infer_shape(self, y_backprop_shape, x_shape, scale_shape, reserve_1_shape, reserve_2_shape):
+        validator.check("BatchNorm3D y_backprop_shape", y_backprop_shape, "BatchNorm3D x_shape", x_shape)
+        return x_shape, scale_shape, scale_shape, reserve_1_shape, reserve_2_shape
+
+    def infer_dtype(self, y_backprop_type, x_type, scale_type, reserve_1_type, reserve_2_type):
+        return x_type, scale_type, scale_type, reserve_1_type, reserve_2_type
+
+
 class SyncBatchNormGrad(PrimitiveWithInfer):
     """Performs grad of SyncBatchNorm operation."""
 
