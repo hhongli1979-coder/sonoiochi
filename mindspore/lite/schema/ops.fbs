@@ -203,10 +203,10 @@ union PrimitiveType {
     AbsGrad,
     EluGrad,
     GeluGrad,
-    SqrtGrad,
     RsqrtGrad,
+    SqrtGrad,
+    LayerNormGrad,
     ResizeGrad,
-    LayerNormGrad
 }
 
 table Abs {
@@ -1039,28 +1039,24 @@ table Size {
 }
 
 table RandomStandardNormal {
-    seed : int;
-    seed2 : int;
+    seed: long;
+    seed2: long;
 }
 
 table CropAndResize {
-    method : ResizeMethod;
-    extrapolation_value : float;
-}
-
-table StridedSliceGrad {
-    begin_mask: int;
-    end_mask: int;
-    ellipsis_mask: int;
-    new_axis_mask: int;
-    shrink_axis_mask: int;
-    begin: [int];
-    end: [int];
-    stride: [int];
-    isScale: [int];
+    method: ResizeMethod;
+    extrapolation_value: float;
 }
 
 table Erf {
+}
+
+table StridedSliceGrad {
+    begin_mask: long;
+    end_mask: long;
+    ellipsis_mask: long;
+    new_axis_mask: long;
+    shrink_axis_mask: long;
 }
 
 table IsFinite {
@@ -1070,8 +1066,8 @@ table LinSpace {
 }
 
 table UniformReal {
-    seed : int;
-    seed2 : int;
+    seed: long;
+    seed2: long;
 }
 
 table AbsGrad {
@@ -1084,19 +1080,19 @@ table EluGrad {
 table GeluGrad {
 }
 
+table RsqrtGrad {
+}
+
 table SqrtGrad {
 }
 
-table RsqrtGrad {
+table LayerNormGrad {
+    begin_norm_axis: long;
+    begin_params_axis: long;
 }
 
 table ResizeGrad {
     method: ResizeMethod;
-    align_corners :bool;
-}
-
-table LayerNormGrad {
-   begin_params_axis : int;
-   begin_norm_axis : int;
+    align_corners: bool;
 }
 
