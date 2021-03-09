@@ -31,8 +31,8 @@ from .array_ops import ravel, expand_dims
 
 from .utils_const import _infer_out_shape, _check_axis_valid, _get_device, \
     _check_shape_aligned, _raise_type_error, _check_same_type, _check_is_float, \
-    _raise_value_error, _check_matmul_shapes, _promote, _check_axis_type, _canonicalize_axis, \
-    _max, _is_shape_empty, _check_is_int, _expanded_shape, _check_axis_in_range
+    _raise_value_error, _promote, _check_axis_type, _canonicalize_axis, \
+    _is_shape_empty, _check_is_int, _expanded_shape, _check_axis_in_range
 from .utils import _is_scalar, _expand, _broadcast_to, _broadcast_to_shape, _get_size, \
     _check_input_tensor
 
@@ -690,12 +690,16 @@ def minimum(x1, x2, out=None, where=True, dtype=None):
         [[1 2]
         [1 2]]
     """
-    if isinstance(x1, (int, float, bool, list, tuple, Tensor)) and \
-       isinstance(x2, (int, float, bool, list, tuple, Tensor)):
+    if isinstance(x1, (int, float, bool, list, tuple)):
         x1 = asarray_const(x1)
+    elif not isinstance(x1, Tensor):
+        _raise_type_error("Input x1 is expected to be array_like")
+
+    if isinstance(x2, (int, float, bool, list, tuple)):
         x2 = asarray_const(x2)
-    else:
-        _raise_type_error("Input x1 and x2 are expected to be array_like")
+    elif not isinstance(x2, Tensor):
+        _raise_type_error("Input x2 is expected to be array_like")
+
     # if both are scalars, expand x1 to 1d tensor, since cpu kernel doesn't support
     # comparisons with 2 scalars
     if x1.ndim == 0 and x2.ndim == 0:
@@ -1054,6 +1058,8 @@ def std(x, axis=None, ddof=0, keepdims=False):
 
     if not isinstance(ddof, int):
         _raise_type_error("integer argument expected, but got ", ddof)
+    if not isinstance(keepdims, int):
+        _raise_type_error("integer argument expected, but got ", keepdims)
     if axis is None:
         axis = ()
     else:
@@ -1149,11 +1155,13 @@ def ptp(x, axis=None, out=None, keepdims=False):
         [2. 0. 5. 2.]
     """
     _check_input_tensor(x)
+    if not isinstance(keepdims, bool):
+        _raise_type_error('keepdims should be boolean')
     if axis is None:
         axis = ()
     else:
         _check_axis_type(axis, True, True, False)
-        axis = _canonicalize_axis(axis, x.ndim)
+        axis = _check_axis_valid(axis, x.ndim)
 
     if keepdims:
         x_min = _reduce_min_keepdims(x, axis)
@@ -1173,7 +1181,7 @@ def average(x, axis=None, weights=None, returned=False):
         axis (Union[None, int, tuple(int)]): Axis along which to average `x`. Default: `None`.
             If the axis is `None`, it will average over all of the elements of the tensor `x`.
             If the axis is negative, it counts from the last to the first axis.
-        weights (Tensor): Weights associated with the values in `x`. Default: `None`.
+        weights (Union[None, Tensor]): Weights associated with the values in `x`. Default: `None`.
             If `weights` is `None`, all the data in `x` are assumed to have a weight equal to one.
             If `weights` is 1-D tensor, the length must be the same as the given axis.
             Otherwise, `weights` should have the same shape as `x`.
@@ -1195,6 +1203,7 @@ def average(x, axis=None, weights=None, returned=False):
         (Tensor(shape=[2], dtype=Float32, value= [ 2.50000000e+00,  3.33333325e+00]),
          Tensor(shape=[2], dtype=Float32, value= [ 4.00000000e+00,  6.00000000e+00]))
     """
+    _check_input_tensor(x)
     if axis is None:
         axis = ()
     else:
@@ -1219,6 +1228,7 @@ def average(x, axis=None, weights=None, returned=False):
                     fill_value *= x.shape[ax]
             sum_of_weights = full_like(x_avg, fill_value, F.dtype(x))
     else:
+        _check_input_tensor(weights)
         if x.shape == weights.shape:
             x_avg, sum_of_weights = comput_avg(x, axis, weights)
         elif F.rank(weights) == 1:
@@ -1285,44 +1295,7 @@ def matmul(x1, x2, dtype=None):
         [ 550.  620.  690.  760.  830.]
         [ 670.  756.  842.  928. 1014.]]]
     """
-    # performs type promotion
-    dtype1 = F.dtype(x1)
-    dtype2 = F.dtype(x2)
-    dtype_out = _promote(dtype1, dtype2)
-    if not _check_same_type(dtype1, dtype_out):
-        x1 = F.cast(x1, dtype_out)
-    if not _check_same_type(dtype2, dtype_out):
-        x2 = F.cast(x2, dtype_out)
-
-    ndim1_orig, ndim2_orig = F.rank(x1), F.rank(x2)
-    shape1_orig, shape2_orig = F.shape(x1), F.shape(x2)
-    _check_matmul_shapes(shape1_orig, shape2_orig)
-    ndim_aligned = _max(ndim1_orig, ndim2_orig)
-    transpose_b = ndim2_orig == 1
-    shape_backbone = _infer_out_shape(
-        shape1_orig[:-2], shape2_orig[:-2])
-    # infers the shape of the output
-    shape_out = shape_backbone + _infer_shape_rem(shape1_orig, shape2_orig,
-                                                  ndim1_orig, ndim2_orig, transpose_b)
-
-    x1 = _expand(x1, _max(ndim_aligned, 2))
-    x2 = _expand(x2, _max(ndim_aligned, 2))
-    shape1_aligned, shape2_aligned = F.shape(x1), F.shape(x2)
-
-    if ndim_aligned <= 2:
-        res = P.MatMul(False, transpose_b)(x1, x2)
-    else:
-        # broadcasts x1.shape[:-2] with x2.shape[:-2]
-        shape_aligned = shape_backbone + _infer_shape_rem(shape1_aligned, shape2_aligned,
-                                                          ndim_aligned, ndim_aligned,
-                                                          transpose_b)
-        x1 = _broadcast_to(x1, shape1_aligned[:-2], shape_aligned[:-2], ndim_aligned)
-        x2 = _broadcast_to(x2, shape2_aligned[:-2], shape_aligned[:-2], ndim_aligned)
-        res = P.BatchMatMul(False, transpose_b)(x1, x2)
-
-    if dtype is not None and not _check_same_type(dtype_out, dtype):
-        res = F.cast(res, dtype)
-    return F.reshape(res, shape_out)
+    return C.matmul(x1, x2, dtype=dtype)
 
 
 def square(x, out=None, where=True, dtype=None):
@@ -1509,10 +1482,10 @@ def log(x, out=None, where=True, dtype=None):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> x = np.array([1, 2, 3]).astype('float32')
+        >>> x = np.array([2, 3, 4]).astype('float32')
         >>> output = np.log(x)
         >>> print(output)
-        [1.09861   1.3862929 1.6094407]
+        [0.69314575 1.09861    1.3862929 ]
     """
     return _apply_tensor_op(F.log, x, out=out, where=where, dtype=dtype)
 
@@ -1565,12 +1538,16 @@ def maximum(x1, x2, out=None, where=True, dtype=None):
         >>> print(output)
         [2 5 4]
     """
-    if isinstance(x1, (int, float, bool, list, tuple, Tensor)) and \
-       isinstance(x2, (int, float, bool, list, tuple, Tensor)):
+    if isinstance(x1, (int, float, bool, list, tuple)):
         x1 = asarray_const(x1)
+    elif not isinstance(x1, Tensor):
+        _raise_type_error("Input x1 is expected to be array_like")
+
+    if isinstance(x2, (int, float, bool, list, tuple)):
         x2 = asarray_const(x2)
-    else:
-        _raise_type_error("Input x1 and x2 are expected to be array_like")
+    elif not isinstance(x2, Tensor):
+        _raise_type_error("Input x2 is expected to be array_like")
+
     # F.maximum does not support when both operands are scalar
     if x1.ndim == 0 and x2.ndim == 0:
         x1 = expand_dims(x1, 0)
@@ -1719,7 +1696,7 @@ def amin(a, axis=None, keepdims=False, initial=None, where=True):
         a (Tensor): Input data.
         axis (None or int or tuple of ints, optional): defaults to None. Axis or
             axes along which to operate. By default, flattened input is used. If
-            this is a tuple of ints, the maximum is selected over multiple axes,
+            this is a tuple of ints, the minimum is selected over multiple axes,
             instead of a single axis or all the axes as before.
         keepdims (boolean, optional): defaults to False.
             If this is set to True, the axes which are reduced are left in the
@@ -1753,8 +1730,8 @@ def amin(a, axis=None, keepdims=False, initial=None, where=True):
         [0. 1.]
         >>> output = np.amin(a, axis=1)
         >>> print(output)
-        [1. 3.]
-        >>> output = np.amax(a, where=np.array([False, True]), initial=10, axis=0)
+        [0, 2]
+        >>> output = np.amin(a, where=np.array([False, True]), initial=10, axis=0)
         >>> print(output)
         [10.  1.]
     """
@@ -2256,20 +2233,6 @@ def _shape_reduced(shape, axes):
     return tuple(shape_out)
 
 
-def _infer_shape_rem(shape1, shape2, ndim1, ndim2, transpose_b):
-    """Infers the shape of the last two dimensions after performing matmul."""
-    shape_rem = ()
-    if ndim1 >= 2:
-        shape_rem += (shape1[-2],)
-    if transpose_b:
-        if ndim2 >= 2:
-            shape_rem += (shape2[-2],)
-    else:
-        if ndim1 >= 1:
-            shape_rem += (shape2[-1],)
-    return shape_rem
-
-
 def _reduce(a, reduce_fn, cmp_fn, axis=None, keepdims=False, initial=None, where=True):
     """Applies comparison based on cmp_fn and reduction based on reduce_fn"""
     _check_input_tensor(a)
@@ -2278,6 +2241,10 @@ def _reduce(a, reduce_fn, cmp_fn, axis=None, keepdims=False, initial=None, where
     ndim = F.rank(a)
     dtype = F.dtype(a)
     axes = _check_axis_valid(axis, ndim)
+    if initial is not None:
+        if ((isinstance(initial, Tensor) and F.rank(initial) > 0) or
+                not isinstance(initial, (int, float, bool, Tensor))):
+            _raise_type_error('initial should be scalar')
 
     if _is_shape_empty(shape):
         if not axes:
@@ -2337,10 +2304,10 @@ def positive(a, out=None, where=True, dtype=None):
 
     Examples:
         >>> import mindspore.numpy as np
-        >>> a = np.asarray([1, -1])
+        >>> a = np.asarray([1, -1]).astype('float32')
         >>> output = np.positive(a)
         >>> print(output)
-        [1, -1]
+        [1. -1.]
     """
     _check_input_tensor(a)
     neg_tensor = F.neg_tensor(a)
@@ -2377,10 +2344,10 @@ def negative(a, out=None, where=True, dtype=None):
 
     Examples:
         >>> import mindspore.numpy as np
-        >>> a = np.asarray([1, -1])
+        >>> a = np.asarray([1, -1]).astype('float32')
         >>> output = np.negative(a)
         >>> print(output)
-        [-1, 1]
+        [-1. 1.]
     """
     _check_input_tensor(a)
     return _apply_tensor_op(F.neg_tensor, a, out=out, where=where, dtype=dtype)

@@ -48,8 +48,9 @@
 #include "pybind_api/pybind_patch.h"
 #include "utils/shape_utils.h"
 #include "utils/info.h"
+#include "load_mindir/load_model.h"
 #if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
-#include "ps/common.h"
+#include "ps/constants.h"
 #include "ps/util.h"
 #include "ps/worker.h"
 #include "ps/ps_cache/ps_data/ps_data_prefetch.h"
@@ -64,6 +65,7 @@
 #endif
 #ifdef ENABLE_DUMP_IR
 #include "debug/rdr/running_data_recorder.h"
+#include "debug/rdr/recorder_manager.h"
 #endif
 
 namespace mindspore {
@@ -492,14 +494,11 @@ std::vector<ActionItem> GetPipline(const ResourcePtr &resource, const std::strin
   std::string backend = MsContext::GetInstance()->backend_policy();
 
 #if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
-  if (mindspore::ps::Util::IsParamServerMode()) {
-    mindspore::ps::Util::SetInternalEnvVar();
-  }
-  if (ps::Util::IsRoleOfPServer()) {
+  if (ps::PSContext::instance()->is_server()) {
     resource->results()[kBackend] = compile::CreateBackend();
     return PServerPipeline();
   }
-  if (ps::Util::IsRoleOfScheduler()) {
+  if (ps::PSContext::instance()->is_scheduler()) {
     return PSchedulerPipeline();
   }
 #endif
@@ -725,38 +724,40 @@ void Pipeline::Run() {
       if (!result) {
         MS_LOG(EXCEPTION) << "Pipeline running to end, failed in step:" << action.first;
       }
-#ifdef ENABLE_DUMP_IR
-      MS_LOG(INFO) << "Clone func_graph.";
-      std::string tag = GetBaseNameForIR(i, action.first);
-      if (resource_->func_graph() != nullptr) {
-        auto graph_clone = BasicClone(resource_->func_graph());
-        if (graph_clone != nullptr) {
-          mindspore::RDR::RecordAnfGraph(SUBMODULE_ID, tag, graph_clone, false, ".ir");
-        } else {
-          MS_LOG(WARNING) << "Clone func_graph failed in pipeline, no func_graph recording in RDR.";
-        }
-      } else {
-        MS_LOG(WARNING) << "Resource's func_graph is empty in pipeline, no func_graph recording in RDR";
-      }
-      MS_LOG(INFO) << "Clone func_graph end.";
-#endif
-      if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG) && resource_->func_graph() != nullptr) {
-        auto graph = resource_->func_graph();
-        if (graph != nullptr) {
-          user_graph = graph;
-          std::string base_name = GetBaseNameForIR(i, action.first);
 
-          // generate IR file in dot format, which can be converted to svg file using graphviz dot command
-          draw::Draw(base_name + ".dot", graph);
-          // generate IR file in human readable format
-          if (i == actions_.size() - 1) {
-            DumpIR(base_name + ".ir", graph, false, kWholeStack);
+      FuncGraphPtr graph = resource_->func_graph();
+#ifdef ENABLE_DUMP_IR
+      if (mindspore::RecorderManager::Instance().RdrEnable()) {
+        MS_LOG(INFO) << "Recording FuncGraph in pipeline using RDR.";
+        std::string tag = GetBaseNameForIR(i, action.first);
+        if (graph != nullptr) {
+          auto graph_clone = BasicClone(graph);
+          if (graph_clone != nullptr) {
+            mindspore::RDR::RecordAnfGraph(SUBMODULE_ID, tag, graph_clone, false, ".ir");
           } else {
-            DumpIR(base_name + ".ir", graph, false, kTopStack);
+            MS_LOG(WARNING) << "Clone FuncGraph failed in pipeline, no FuncGraph recording in RDR.";
           }
-          // generate IR file in a heavily commented format, which can also be reloaded
-          ExportIR(base_name + ".dat", std::to_string(i), graph);
+        } else {
+          MS_LOG(WARNING) << "Pipeline Resource has no FuncGraph, no FuncGraph recording in RDR";
         }
+        MS_LOG(INFO) << "Recording FuncGraph in pipeline end.";
+      }
+#endif
+
+      if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG) && graph != nullptr) {
+        user_graph = graph;
+        std::string base_name = GetBaseNameForIR(i, action.first);
+
+        // generate IR file in dot format, which can be converted to svg file using graphviz dot command
+        draw::Draw(base_name + ".dot", graph);
+        // generate IR file in human readable format
+        if (i == actions_.size() - 1) {
+          DumpIR(base_name + ".ir", graph, false, kWholeStack);
+        } else {
+          DumpIR(base_name + ".ir", graph, false, kTopStack);
+        }
+        // generate IR file in a heavily commented format, which can also be reloaded
+        ExportIR(base_name + ".dat", std::to_string(i), graph);
       }
       i++;
 #ifdef ENABLE_TIMELINE
@@ -978,7 +979,7 @@ bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batc
                        const std::vector<TypePtr> &types, const std::vector<std::vector<int64_t>> &shapes,
                        const std::vector<int64_t> &input_indexes, bool need_run) {
 #if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
-  if ((ps::Util::IsParamServerMode()) && (!ps::Util::IsRoleOfWorker())) {
+  if ((ps::PSContext::instance()->is_ps_mode()) && (!ps::PSContext::instance()->is_worker())) {
     return true;
   }
 #endif
@@ -1030,7 +1031,7 @@ bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batc
   ConfigManager::GetInstance().set_iter_num(size);
   // PS cache does not support loop sink.
 #if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
-  if (ps::Util::IsRoleOfWorker() && ps::PsDataPrefetch::GetInstance().cache_enable()) {
+  if (ps::PSContext::instance()->is_worker() && ps::PsDataPrefetch::GetInstance().cache_enable()) {
     ps::PsDataPrefetch::GetInstance().CreateDataChannel(queue_name, LongToSize(size));
     ConfigManager::GetInstance().set_iter_num(1);
   }
@@ -1096,6 +1097,8 @@ void ExportGraph(const std::string &file_name, const std::string &, const std::s
 #endif
 }
 
+FuncGraphPtr LoadMindIR(const std::string &file_name) { return mindspore::LoadMindIR(file_name); }
+
 void ReleaseGeTsd() {
   auto context_ptr = MsContext::GetInstance();
   if (context_ptr != nullptr) {
@@ -1151,10 +1154,11 @@ void ClearResAtexit() {
   pynative::ClearPyNativeSession();
   session::ClearPythonParasMap();
 #if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
-  if (ps::Util::IsParamServerMode() && ps::Util::IsRoleOfWorker()) {
+  if (ps::PSContext::instance()->is_ps_mode() && ps::PSContext::instance()->is_worker()) {
     if (ps::PsDataPrefetch::GetInstance().cache_enable()) {
       ps::ps_cache_instance.Finalize();
     }
+    MS_LOG(INFO) << "ps::worker.Finalize";
     ps::worker.Finalize();
   }
 #endif

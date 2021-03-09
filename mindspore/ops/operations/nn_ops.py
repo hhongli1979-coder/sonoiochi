@@ -1267,11 +1267,19 @@ class BatchNorm(PrimitiveWithInfer):
             Default: "NCHW".
 
     Inputs:
+        If `is_training` is False, inputs are Tensors.
         - **input_x** (Tensor) - Tensor of shape :math:`(N, C)`, with float16 or float32 data type.
         - **scale** (Tensor) - Tensor of shape :math:`(C,)`, with float16 or float32 data type.
         - **bias** (Tensor) - Tensor of shape :math:`(C,)`, has the same data type with `scale`.
         - **mean** (Tensor) - Tensor of shape :math:`(C,)`, with float16 or float32 data type.
         - **variance** (Tensor) - Tensor of shape :math:`(C,)`, has the same data type with `mean`.
+
+        If `is_training` is True, `scale`, `bias`, `mean` and `variance` are Parameters.
+        - **input_x** (Tensor) - Tensor of shape :math:`(N, C)`, with float16 or float32 data type.
+        - **scale** (Parameter) - Parameter of shape :math:`(C,)`, with float16 or float32 data type.
+        - **bias** (Parameter) - Parameter of shape :math:`(C,)`, has the same data type with `scale`.
+        - **mean** (Parameter) - Parameter of shape :math:`(C,)`, with float16 or float32 data type.
+        - **variance** (Parameter) - Parameter of shape :math:`(C,)`, has the same data type with `mean`.
 
     Outputs:
         Tuple of 5 Tensor, the normalized inputs and the updated parameters.
@@ -1303,8 +1311,18 @@ class BatchNorm(PrimitiveWithInfer):
          [ 1.00000000e+00, 1.00000000e+00]))
     """
 
+    __mindspore_signature__ = (
+        sig.make_sig('input_x', dtype=sig.sig_dtype.T1),
+        sig.make_sig('scale', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T2),
+        sig.make_sig('bias', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T2),
+        sig.make_sig('mean', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T3),
+        sig.make_sig('variance', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T3)
+    )
+
     @prim_attr_register
     def __init__(self, is_training=False, epsilon=1e-5, momentum=0.1, data_format="NCHW"):
+        if is_training is False:
+            self.set_signatures(tuple())
         validator.check_value_type('is_training', is_training, (bool,), self.name)
         validator.check_float_range(epsilon, 0, 1, Rel.INC_RIGHT, 'epsilon', self.name)
         validator.check_float_range(momentum, 0, 1, Rel.INC_BOTH, 'momentum', self.name)
@@ -1801,10 +1819,9 @@ class MaxPoolWithArgmax(_Pool):
            [33. 34. 35.]]]]
     """
 
+    @prim_attr_register
     def __init__(self, kernel_size=1, strides=1, pad_mode="valid", data_format="NCHW"):
         super(MaxPoolWithArgmax, self).__init__(kernel_size, strides, pad_mode, data_format)
-        self.is_tbe = context.get_context("device_target") == "Ascend"
-        self.is_gpu = context.get_context("device_target") == "GPU"
 
     def infer_shape(self, x_shape):
         out_shape = _Pool.infer_shape(self, x_shape)
@@ -1887,14 +1904,6 @@ class AvgPool(_Pool):
 
     @prim_attr_register
     def __init__(self, kernel_size=1, strides=1, pad_mode="valid", data_format="NCHW"):
-        if context.get_context("device_target") == "GPU":
-            self.target = "GPU"
-        elif context.get_context("device_target") == "CPU":
-            self.target = "CPU"
-        elif context.get_context("enable_ge"):
-            self.target = "GE"
-        else:
-            self.target = "OTHER"
         super(AvgPool, self).__init__(kernel_size, strides, pad_mode, data_format)
 
 
@@ -1972,7 +1981,7 @@ class Conv2DBackpropInput(PrimitiveWithInfer):
         self.init_prim_io_names(inputs=['out_backprop', 'filter', 'input_sizes'], outputs=['output'])
         self.out_channel = validator.check_positive_int(out_channel, 'out_channel', self.name)
         self.kernel_size = _check_positive_int_or_tuple('kernel_size', kernel_size, self.name)
-        self.stride = _check_positive_int_or_tuple('stride', stride, self.name, allow_four=True, ret_four=False)
+        self.stride = _check_positive_int_or_tuple('stride', stride, self.name, allow_four=True, ret_four=True)
         self.add_prim_attr('stride', self.stride)
         self.dilation = _check_positive_int_or_tuple('dilation', dilation, self.name, allow_four=True, ret_four=True)
         self.add_prim_attr('dilation', self.dilation)
@@ -2055,11 +2064,11 @@ class BiasAdd(PrimitiveWithCheck):
     except for the channel axis.
 
     Args:
-        data_format (str): The format of input and output data. It should be 'NHWC' or 'NCHW'，
+        data_format (str): The format of input and output data. It should be 'NHWC', 'NCHW' or 'NCDHW'，
             default is 'NCHW'.
 
     Inputs:
-        - **input_x** (Tensor) - The input tensor. The shape can be 2-4 dimensions.
+        - **input_x** (Tensor) - The input tensor. The shape can be 2-5 dimensions.
         - **bias** (Tensor) - The bias tensor, with shape :math:`(C)`. The shape of
           `bias` must be the same as `input_x`'s channel dimension.
 
@@ -2081,15 +2090,17 @@ class BiasAdd(PrimitiveWithCheck):
     @prim_attr_register
     def __init__(self, data_format="NCHW"):
         self.init_prim_io_names(inputs=['x', 'b'], outputs=['output'])
-        self.format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.name)
+        self.format = validator.check_string(data_format, ['NCHW', 'NHWC', 'NCDHW'], 'format', self.name)
         if context.get_context("device_target") != "GPU" and self.format == "NHWC":
             raise ValueError("NHWC format only support in GPU target.")
         self.add_prim_attr('data_format', self.format)
 
     def check_shape(self, x_shape, b_shape):
         validator.check_int(len(x_shape), 2, Rel.GE, "x rank", self.name)
+        if self.format == "NCDHW" and len(x_shape) != 5:
+            raise ValueError("NCDHW format only support 5-dims input.")
         validator.check_equal_int(len(b_shape), 1, "bias rank", self.name)
-        x_channel = x_shape[1] if self.format == "NCHW" else x_shape[-1]
+        x_channel = x_shape[-1] if self.format == "NHWC" else x_shape[1]
         if np.all(np.array(x_shape) != -1):
             validator.check("b_shape[0]", b_shape[0], "x_channel", x_channel, Rel.EQ, self.name)
 
@@ -3148,7 +3159,7 @@ class ResizeBilinear(PrimitiveWithInfer):
         ValueError: If length of shape of `input` is not equal to 4.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> tensor = Tensor([[[[1, 2, 3, 4, 5], [1, 2, 3, 4, 5]]]], mindspore.float32)
@@ -3783,7 +3794,7 @@ class BCEWithLogitsLoss(PrimitiveWithInfer):
         for i, v in enumerate(reversed_pos_shape):
             if v not in (reversed_target[i], 1):
                 raise ValueError(f"For {self.name}, shapes can not broadcast. "
-                                 f"predict: {tuple(predict)}, weight shape {tuple(pos_weight)}.")
+                                 f"predict: {tuple(predict)}, pos_weight shape {tuple(pos_weight)}.")
 
         if self.reduction in ('mean', 'sum'):
             shape = []
@@ -7419,23 +7430,23 @@ class Conv3D(PrimitiveWithInfer):
             width of the kernel.
         mode (int): Modes for different convolutions. Not currently used.
         stride (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents
-            the depth, height and width of movement are both strides, or a tuple of two int numbers that
+            the depth, height and width of movement are both strides, or a tuple of three int numbers that
             represent depth, height and width of movement respectively. Default: 1.
         pad_mode (str): Specifies padding mode. The optional values are
-            "same", "valid", "pad". Default: "same".
+            "same", "valid", "pad". Default: "valid".
 
             - same: Adopts the way of completion. The depth, height and width of the output will be the same as
               the input. The total number of padding will be calculated in depth, horizontal and vertical
               directions and evenly distributed to head and tail, top and bottom, left and right if possible.
               Otherwise, the last extra padding will be done from the tail, bottom and the right side.
-              If this mode is set, `padding` must be 0.
+              If this mode is set, `pad` must be 0.
 
             - valid: Adopts the way of discarding. The possible largest depth, height and width of output
-              will be returned without padding. Extra pixels will be discarded. If this mode is set, `padding`
+              will be returned without padding. Extra pixels will be discarded. If this mode is set, `pad`
               must be 0.
 
-            - pad: Implicit paddings on both sides of the input. The number of `padding` will be padded to the input
-              Tensor borders. `padding` must be greater than or equal to 0.
+            - pad: Implicit paddings on both sides of the input in depth, height, width. The number of `pad` will
+              be padded to the input Tensor borders. `pad` must be greater than or equal to 0.
 
         pad (Union(int, tuple[int])): The pad value to be filled. Default: 0. If `pad` is an integer, the paddings of
                     head, tail, top, bottom, left and right are the same, equal to pad. If `pad` is a tuple of six
@@ -7498,7 +7509,8 @@ class Conv3D(PrimitiveWithInfer):
         """Initialize Conv3D"""
         self.init_prim_io_names(inputs=['x', 'w'], outputs=['output'])
         self.kernel_size = _check_3d_int_or_tuple('kernel_size', kernel_size, self.name)
-        self.stride = _check_3d_int_or_tuple('stride', stride, self.name, allow_five=True, ret_five=True)
+        self.stride = _check_3d_int_or_tuple('stride', stride, self.name, allow_five=True,
+                                             ret_five=True)
         self.add_prim_attr('strides', self.stride)
         self.dilation = _check_3d_int_or_tuple('dilation', dilation, self.name, allow_five=True,
                                                ret_five=True, third_one=True)
@@ -7506,7 +7518,9 @@ class Conv3D(PrimitiveWithInfer):
         validator.check_value_type('pad', pad, (int, tuple), self.name)
         if isinstance(pad, int):
             pad = (pad,) * 6
-        validator.check_equal_int(len(pad), 6, 'pad size', self.name)
+        if len(pad) != 6:
+            raise ValueError(f"For `conv3d` attr 'pad' should be an positive int number or a tuple of "
+                             f"six positive int numbers, but got `{len(pad)}`.")
         self.add_prim_attr("pad", pad)
         self.padding = pad
         validator.check_int_range(self.padding[0], 0, self.kernel_size[0], Rel.INC_LEFT,
@@ -7847,15 +7861,18 @@ class Conv3DTranspose(PrimitiveWithInfer):
         self.out_channel = validator.check_positive_int(out_channel, 'out_channel', self.name)
         self.add_prim_attr('out_channel', self.out_channel)
         self.kernel_size = _check_3d_int_or_tuple('kernel_size', kernel_size, self.name)
-        self.stride = _check_3d_int_or_tuple('stride', stride, self.name, allow_five=True, ret_five=True)
+        self.stride = _check_3d_int_or_tuple('stride', stride, self.name, allow_five=True,
+                                             ret_five=True)
         self.add_prim_attr('strides', self.stride)
-        self.dilation = _check_3d_int_or_tuple('dilation', dilation, self.name,
-                                               allow_five=True, ret_five=True, third_one=True)
+        self.dilation = _check_3d_int_or_tuple('dilation', dilation, self.name, allow_five=True,
+                                               ret_five=True, third_one=True)
         self.add_prim_attr('dilations', self.dilation)
         validator.check_value_type('pad', pad, (int, tuple), self.name)
         if isinstance(pad, int):
             pad = (pad,) * 6
-        validator.check_equal_int(len(pad), 6, 'pad size', self.name)
+        if len(pad) != 6:
+            raise ValueError(f"For `conv3d` attr 'pad' should be an positive int number or a tuple of "
+                             f"six positive int numbers, but got `{len(pad)}`.")
         self.pad_list = pad
         for item in self.pad_list:
             validator.check_non_negative_int(item, 'pad item', self.name)

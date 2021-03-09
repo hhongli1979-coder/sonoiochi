@@ -35,14 +35,13 @@ float Scaling(size_t in_size, size_t out_size, bool align_corners) {
                                          : in_size / static_cast<float>(out_size);
 }
 
-int ResizeGrad::ReSize() {
+int ResizeGradCPUKernel::ReSize() {
   auto param = reinterpret_cast<ResizeGradParameter *>(op_parameter_);
   if (param == nullptr) {
-    MS_LOG(ERROR) << "ResizeGrad op_parameter_ is nullptr";
+    MS_LOG(ERROR) << "ResizeGradCPUKernel op_parameter_ is nullptr";
     return RET_ERROR;
   }
   bool align_corners = param->align_corners_;
-  std::cout << "param->align_corners_" << param->align_corners_ << std::endl;
   param->in_height_ = static_cast<size_t>(in_tensors_.at(0)->Height());
   param->in_width_ = static_cast<size_t>(in_tensors_.at(0)->Width());
   param->out_height_ = static_cast<size_t>(out_tensors_.at(0)->Height());
@@ -53,19 +52,19 @@ int ResizeGrad::ReSize() {
   return RET_OK;
 }
 
-int ResizeGrad::Init() {
+int ResizeGradCPUKernel::Init() {
   if (!InferShapeDone()) {
     return RET_OK;
   }
   return ReSize();
 }
 
-int ResizeGrad::Execute(int task_id) {
+int ResizeGradCPUKernel::Execute(int task_id) {
   auto in_addr = reinterpret_cast<float *>(in_tensors_.at(0)->MutableData());
   auto out_addr = reinterpret_cast<float *>(out_tensors_.at(0)->MutableData());
   auto param = reinterpret_cast<ResizeGradParameter *>(op_parameter_);
   if (param == nullptr) {
-    MS_LOG(ERROR) << "ResizeGrad op_parameter_ is nullptr";
+    MS_LOG(ERROR) << "ResizeGradCPUKernel op_parameter_ is nullptr";
     return RET_ERROR;
   }
   auto batch_size = in_tensors_.at(0)->Batch();
@@ -80,7 +79,7 @@ int ResizeGrad::Execute(int task_id) {
 }
 
 int ResizeGradRun(void *cdata, int task_id) {
-  auto resize_grad_kernel = reinterpret_cast<ResizeGrad *>(cdata);
+  auto resize_grad_kernel = reinterpret_cast<ResizeGradCPUKernel *>(cdata);
   auto error_code = resize_grad_kernel->Execute(task_id);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "resize grad error task_id[" << task_id << "] error_code[" << error_code << "]";
@@ -89,40 +88,17 @@ int ResizeGradRun(void *cdata, int task_id) {
   return RET_OK;
 }
 
-int ResizeGrad::Run() {
+int ResizeGradCPUKernel::Run() {
   auto out_addr = reinterpret_cast<float *>(out_tensors_.at(0)->MutableData());
   size_t elem_number = out_tensors_.at(0)->ElementsNum();
   std::fill(out_addr, out_addr + elem_number, 0.f);
   int error_code = ParallelLaunch(this->context_->thread_pool_, ResizeGradRun, this, 1);
   if (error_code != RET_OK) {
-    MS_LOG(ERROR) << "ResizeGrad function error error_code[" << error_code << "]";
+    MS_LOG(ERROR) << "ResizeGradCPUKernel function error error_code[" << error_code << "]";
     return RET_ERROR;
   }
   return RET_OK;
 }
 
-kernel::LiteKernel *CpuResizeGradFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
-                                                   const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
-                                                   const lite::InnerContext *ctx, const kernel::KernelKey &desc,
-                                                   const mindspore::lite::PrimitiveC *primitive) {
-  MS_ASSERT(opParameter != nullptr);
-  MS_ASSERT(desc.type == schema::PrimitiveType_BiasGrad);
-  auto *kernel = new (std::nothrow) ResizeGrad(opParameter, inputs, outputs, ctx, primitive);
-  if (kernel == nullptr) {
-    MS_LOG(ERROR) << "new ResizeGrad fail!";
-    free(opParameter);
-    return nullptr;
-  }
-
-  auto ret = kernel->Init();
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
-                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
-    delete kernel;
-    return nullptr;
-  }
-  return kernel;
-}
-
-REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_ResizeGrad, CpuResizeGradFp32KernelCreator)
+REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_ResizeGrad, LiteKernelCreator<ResizeGradCPUKernel>)
 }  // namespace mindspore::kernel

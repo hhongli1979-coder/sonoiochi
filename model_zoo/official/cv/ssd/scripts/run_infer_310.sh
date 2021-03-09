@@ -55,7 +55,7 @@ fi
 
 function compile_app()
 {
-    cd ../ascend310_infer/src
+    cd ../ascend310_infer
     if [ -f "Makefile" ]; then
         make clean
     fi
@@ -73,12 +73,12 @@ function infer()
     fi
     mkdir result_Files
     mkdir time_Result
-    ../ascend310_infer/src/main --mindir_path=$model --dataset_path=$data_path --device_id=$device_id --aipp_path ../src/aipp.cfg &> infer.log
+    ../ascend310_infer/out/main --mindir_path=$model --dataset_path=$data_path --device_id=$device_id --aipp_path ../src/aipp.cfg &> infer.log
 }
 
 function cal_acc()
 {
-    python3.7 ../postprocess.py --result_path=./result_Files --img_path=$data_path &> acc.log &
+    python3.7 ../postprocess.py --result_path=./result_Files --img_path=$data_path --drop &> acc.log &
 }
 
 compile_app

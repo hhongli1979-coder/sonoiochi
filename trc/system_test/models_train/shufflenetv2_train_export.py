@@ -2,7 +2,7 @@ import sys
 import numpy as np
 import mindspore as M
 from mindspore.train.serialization import export
-from train_utils import TrainStepWrap, NetWithLossClass, saveInOut, TrainWrap
+from train_utils import saveInOut, TrainWrap
 import os
 
 model_zoo_path=os.environ['CLOUD_MODEL_ZOO']
@@ -35,5 +35,3 @@ export(n, x, file_name="shufflenetv2_inference", file_format='MINDIR')
 
 
 saveInOut("../train_io/shufflenetv2", x, label, n, net, epoch=epoch_num)
-# saveInferenceData("../train_io/shufflenetv2",x, batch)
-# createCalibOutputFile("../train_io/shufflenetv2", x, n, "913", 2, batch, 10, 1, 1)  # output size = batch*num_of_classes

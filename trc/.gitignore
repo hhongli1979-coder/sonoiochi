@@ -1,6 +1,7 @@
 *.mindir
 *.ms
 *.bin
+release
 readfb
 readir
 readpb

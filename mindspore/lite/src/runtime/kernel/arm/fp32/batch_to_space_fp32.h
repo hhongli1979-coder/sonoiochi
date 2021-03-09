@@ -26,9 +26,8 @@ namespace mindspore::kernel {
 class BatchToSpaceCPUKernel : public LiteKernel {
  public:
   BatchToSpaceCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
-                        const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx,
-                        const mindspore::lite::PrimitiveC *primitive)
-      : LiteKernel(parameter, inputs, outputs, ctx, primitive) {}
+                        const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
+      : LiteKernel(parameter, inputs, outputs, ctx) {}
   ~BatchToSpaceCPUKernel() = default;
 
   int Init() override;
@@ -39,7 +38,7 @@ class BatchToSpaceCPUKernel : public LiteKernel {
  private:
   int32_t block_shape_[BATCH_TO_SPACE_BLOCK_SHAPE_SIZE];
   int32_t crops_[COMM_SHAPE_SIZE];
-  bool no_crop_;
+  bool no_crop_ = false;
 };
 }  // namespace mindspore::kernel
 

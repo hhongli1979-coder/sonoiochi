@@ -21,13 +21,12 @@
 #include "src/lite_kernel.h"
 
 namespace mindspore::kernel {
-class ResizeGrad : public LiteKernel {
+class ResizeGradCPUKernel : public LiteKernel {
  public:
-  explicit ResizeGrad(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
-                                     const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx,
-                                     const mindspore::lite::PrimitiveC *primitive)
-      : LiteKernel(parameter, inputs, outputs, ctx, primitive) {}
-  ~ResizeGrad() override = default;
+  explicit ResizeGradCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                               const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
+      : LiteKernel(parameter, inputs, outputs, ctx) {}
+  ~ResizeGradCPUKernel() override = default;
   int Init() override;
   int ReSize() override;
   int Run() override;

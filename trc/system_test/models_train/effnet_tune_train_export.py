@@ -6,7 +6,7 @@ from effnet import effnet
 from effnet_tune import effnet_tune, effnet_tunev2
 
 sys.path.append('../utils')
-from train_utils import TrainStepWrap, NetWithLossClass, createCalibOutputFile, saveInOut, saveT
+from train_utils import saveInOut, saveT
 
 M.context.set_context(mode=M.context.GRAPH_MODE,device_target="GPU", save_graphs=False)
 
@@ -41,5 +41,3 @@ y=inf_nets(x)
 y_name = name + "_output1.bin"
 saveT(y, y_name)
 
-
-createCalibOutputFile("../train_io/effnet_tune", x, inf_nets, "859", 2, 2, 10, 1, 1)  # output size = batch*num_of_classes

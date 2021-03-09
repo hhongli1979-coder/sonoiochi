@@ -2,7 +2,7 @@ import sys
 import numpy as np
 import mindspore as M
 from mindspore.train.serialization import export
-from train_utils import TrainStepWrap, NetWithLossClass, saveInOut, createCalibOutputFile, TrainWrap
+from train_utils import saveInOut, TrainWrap
 import os
 
 model_zoo_path=os.environ['CLOUD_MODEL_ZOO']
@@ -32,4 +32,3 @@ export(net, x, label, file_name="vgg_train", file_format='MINDIR')
 
 
 saveInOut("../train_io/vgg", x, label, n, net, epoch=epoch_num)
-createCalibOutputFile("../train_io/vgg", x, n, "194", 2, batch, 10, 1, 1)  # output size = batch*num_of_classes

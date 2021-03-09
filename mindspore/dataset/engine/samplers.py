@@ -41,22 +41,6 @@ def select_sampler(num_samples, input_sampler, shuffle, num_shards, shard_id):
         Sampler, sampler selected based on user input.
     """
 
-    def _is_iterable(obj):
-        try:
-            iter(obj)
-        except TypeError:
-            return False
-        return True
-
-    def _get_sample_ids_as_list(sampler, number_of_samples=None):
-        if number_of_samples is None:
-            return list(sampler)
-
-        if isinstance(sampler, list):
-            return sampler[:number_of_samples]
-
-        return [sample_id for sample_id, _ in zip(sampler, range(number_of_samples))]
-
     if input_sampler is not None:
         # If the user provided a sampler, then it doesn't matter what the other args are because
         # we are being asked specifically to use the given sampler.
@@ -73,11 +57,8 @@ def select_sampler(num_samples, input_sampler, shuffle, num_shards, shard_id):
                 ' shard_id: {}, shuffle: {}.'.format(num_samples, num_shards, shard_id, shuffle))
         if isinstance(input_sampler, BuiltinSampler):
             return input_sampler
-        if not isinstance(input_sampler, str) and _is_iterable(input_sampler):
-            return SubsetSampler(_get_sample_ids_as_list(input_sampler, num_samples))
-        if isinstance(input_sampler, int):
-            return SubsetSampler([input_sampler])
-        raise TypeError('Unsupported sampler object of type ({})'.format(type(input_sampler)))
+        return SubsetSampler(input_sampler, num_samples)
+
     if shuffle is None:
         if num_shards is not None:
             # If shuffle is not specified, sharding enabled, use distributed random sampler
@@ -222,14 +203,12 @@ class Sampler(BuiltinSampler):
     dataset_size and num_samples will be set by dataset once a dataset iterator is created.
 
     Examples:
-        >>> import mindspore.dataset as ds
+        >>> class ReverseSampler(ds.Sampler):
+        ...     def __iter__(self):
+        ...         for i in range(self.dataset_size - 1, -1, -1):
+        ...             yield i
         >>>
-        >>> class ReverseSampler(ds,Sampler):
-        >>>     def __iter__(self):
-        >>>         for i in range(self.dataset_size - 1, -1, -1):
-        >>>             yield i
-        >>>
-        >>> ds = ds.ImageFolderDataset(path, sampler=ReverseSampler())
+        >>> ds = ds.ImageFolderDataset(image_folder_dataset_dir, sampler=ReverseSampler())
     """
 
     def __init__(self, num_samples=None):
@@ -640,11 +619,31 @@ class SubsetSampler(BuiltinSampler):
     """
 
     def __init__(self, indices, num_samples=None):
-        if not isinstance(indices, list):
+        def _is_iterable(obj):
+            try:
+                iter(obj)
+            except TypeError:
+                return False
+            return True
+
+        def _get_sample_ids_as_list(sampler, number_of_samples=None):
+            if number_of_samples is None:
+                return list(sampler)
+
+            if isinstance(sampler, list):
+                return sampler[:number_of_samples]
+
+            return [sample_id for sample_id, _ in zip(sampler, range(number_of_samples))]
+
+        if not isinstance(indices, str) and _is_iterable(indices):
+            indices = _get_sample_ids_as_list(indices, num_samples)
+        elif isinstance(indices, int):
             indices = [indices]
+        else:
+            raise TypeError('Unsupported sampler object of type ({})'.format(type(indices)))
 
         for i, item in enumerate(indices):
-            if not isinstance(item, int):
+            if not isinstance(item, (int, np.integer)):
                 raise TypeError("SubsetSampler: Type of indices element must be int, "
                                 "but got list[{}]: {}, type: {}.".format(i, item, type(item)))
 
@@ -697,15 +696,11 @@ class SubsetRandomSampler(SubsetSampler):
         num_samples (int, optional): Number of elements to sample (default=None, all elements).
 
     Examples:
-        >>> import mindspore.dataset as ds
-        >>>
-        >>> dataset_dir = "path/to/imagefolder_directory"
-        >>>
         >>> indices = [0, 1, 2, 3, 7, 88, 119]
         >>>
-        >>> # creates a SubsetRandomSampler, will sample from the provided indices
+        >>> # create a SubsetRandomSampler, will sample from the provided indices
         >>> sampler = ds.SubsetRandomSampler(indices)
-        >>> data = ds.ImageFolderDataset(dataset_dir, num_parallel_workers=8, sampler=sampler)
+        >>> data = ds.ImageFolderDataset(image_folder_dataset_dir, num_parallel_workers=8, sampler=sampler)
 
     Raises:
         TypeError: If type of indices element is not a number.

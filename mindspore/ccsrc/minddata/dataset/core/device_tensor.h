@@ -39,11 +39,21 @@ class DeviceTensor : public Tensor {
 
   static Status CreateEmpty(const TensorShape &shape, const DataType &type, std::shared_ptr<DeviceTensor> *out);
 
+  static Status CreateFromDeviceMemory(const TensorShape &shape, const DataType &type, uint8_t *data_ptr,
+                                       const uint32_t &dataSize, const std::vector<uint32_t> &attributes,
+                                       std::shared_ptr<DeviceTensor> *out);
+
+  const unsigned char *GetHostBuffer();
+
   uint8_t *GetDeviceBuffer();
+
+  uint8_t *GetDeviceMutableBuffer();
 
   std::vector<uint32_t> GetYuvStrideShape();
 
   uint32_t DeviceDataSize();
+
+  DataType DeviceDataType() const;
 
   bool HasDeviceData() { return device_data_ != nullptr; }
 
@@ -53,9 +63,20 @@ class DeviceTensor : public Tensor {
   Status SetYuvStrideShape_(const uint32_t &width, const uint32_t &widthStride, const uint32_t &height,
                             const uint32_t &heightStride);
 
-  std::vector<uint32_t> YUV_shape_;
+#ifdef ENABLE_ACL
+  Status DataPop_(std::shared_ptr<Tensor> *host_tensor);
+#endif
+
+  std::vector<uint32_t> YUV_shape_;  // YUV_shape_ = {width, widthStride, height, heightStride}
+
   uint8_t *device_data_;
+
   uint32_t size_;
+
+  DataType device_data_type_;
+
+  // We use this Tensor to store device_data when DeviceTensor pop onto host
+  std::shared_ptr<Tensor> host_data_tensor_;
 };
 
 }  // namespace dataset

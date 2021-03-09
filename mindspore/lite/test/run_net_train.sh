@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # Run Export on x86 platform and create output test files:
-docker_image=
+docker_image=mindspore_build:210301
 function Run_Export(){
     cd $models_path || exit 1
     if [[ -z "${CLOUD_MODEL_ZOO}" ]]; then
@@ -167,11 +167,11 @@ function Run_arm() {
         if [[ $model_name == \#* ]]; then
           continue
         fi
-	if [[ "${line_array[1]}" == "noarm32" ]] && [[ "$1" == arm32 ]]; then
+    if [[ "${line_array[1]}" == "noarm32" ]] && [[ "$1" == arm32 ]]; then
           run_result=$1': '${model_name}'_train irrelevant'; echo ${run_result} >> ${run_benchmark_train_result_file}
           continue
-	fi
-	  
+    fi
+  
 
         # run benchmark_train test without clib data
         echo ${model_name}'_train' >> "${run_arm_log_file}"
@@ -348,7 +348,7 @@ START=$(date +%s.%N)
 
 # Run converter
 echo "start run converter ..."
-Run_Converter
+Run_Converter &
 Run_converter_PID=$!
 sleep 1
 

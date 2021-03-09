@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_NNACL_LAYERNORM_GRAD_PARAMETER_H_
-#define MINDSPORE_LITE_NNACL_LAYERNORM_GRAD_PARAMETER_H_
+#ifndef MINDSPORE_LITE_NNACL_LAYERNORMGRAD_PARAMETER_H_
+#define MINDSPORE_LITE_NNACL_LAYERNORMGRAD_PARAMETER_H_
 
 #include "nnacl/op_base.h"
 
@@ -24,4 +24,4 @@ typedef struct LayerNormGradParameter {
   int begin_params_axis_;
 } LayerNormGradParameter;
 
-#endif  // MINDSPORE_LITE_NNACL_LAYERNORM_GRAD_PARAMETER_H_
+#endif  // MINDSPORE_LITE_NNACL_LAYERNORMGRAD_PARAMETER_H_

@@ -19,12 +19,13 @@
 
 #include "nnacl/op_base.h"
 
-#define MAX_TRANSPOSE_DIM_SIZE 5
+#define MAX_TRANSPOSE_DIM_SIZE 6
 
 typedef struct TransposeParameter {
   // primitive parameter
   OpParameter op_parameter_;
   int perm_[MAX_SHAPE_SIZE];
+  size_t perm_size_;
   bool conjugate_;
 
   // shape correlative

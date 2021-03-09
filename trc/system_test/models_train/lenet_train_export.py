@@ -8,7 +8,7 @@ from mindspore.common.initializer import TruncatedNormal
 from mindspore.ops import operations as P
 
 sys.path.append('../utils')
-from train_utils import TrainStepWrap, NetWithLossClass, saveInOut, createCalibOutputFile, TrainWrap
+from train_utils import saveInOut, TrainWrap
 
 model_zoo_path=os.environ['CLOUD_MODEL_ZOO']
 sys.path.append(model_zoo_path + 'official/cv/lenet/src/')
@@ -129,11 +129,11 @@ x=M.Tensor(np.random.randn(2,1,32,32), M.float32)
 label = M.Tensor(np.zeros([2, 10]).astype(np.float32))
 #"mean", "sum"
 #loss_fn = M.nn.SoftmaxCrossEntropyWithLogits(sparse=False)
-loss_fn=loss_fn=M.nn.L1Loss(reduction='mean');
+loss_fn=M.nn.L1Loss(reduction='mean')
 #optimizer = M.nn.Momentum(n.trainable_params(), 0.01, 0.9, use_nesterov=False)
 #optimizer = M.nn.SGD(n.trainable_params(), learning_rate=0.01, momentum=0.9, dampening=0.1, weight_decay=0.0, nesterov=False, loss_scale=1.0)
 #optimizer = M.nn.Adam(n.trainable_params(), learning_rate=1e-2, beta1=0.5, beta2=0.7, eps=1e-2, use_locking=True, use_nesterov=False, weight_decay=0, loss_scale=0.3)
-optimizer = M.nn.Adam(n.trainable_params())
+optimizer = M.nn.Adam(n.trainable_params(),eps=1e-2)
 
 net = TrainWrap(n, loss_fn, optimizer)
 
@@ -141,5 +141,3 @@ net = TrainWrap(n, loss_fn, optimizer)
 export(net, x, label, file_name="lenet_train", file_format='MINDIR')
 
 saveInOut("../train_io/lenet", x, label, n, net, sparse=False, epoch=epoch_num)
-createCalibOutputFile("../train_io/lenet", x, n, "32", 2, 2, 10, 1, 1)  # output size = batch*num_of_classes
-#38
