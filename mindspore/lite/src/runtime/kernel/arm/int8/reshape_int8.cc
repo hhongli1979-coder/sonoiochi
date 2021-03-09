@@ -20,6 +20,8 @@
 #include "schema/model_generated.h"
 #include "include/errorcode.h"
 #include "src/kernel_registry.h"
+#include "nnacl/infer/reshape_infer.h"
+#include "src/runtime/infer_manager.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::RET_ERROR;
@@ -83,4 +85,5 @@ int ReshapeInt8CPUKernel::DoExecute(int task_id) {
 }
 
 REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_Reshape, LiteKernelCreator<ReshapeInt8CPUKernel>)
+REG_INFER_SHAPE(reshape, mindspore::schema::PrimitiveType_Reshape, ReshapeInferShape)
 }  // namespace mindspore::kernel

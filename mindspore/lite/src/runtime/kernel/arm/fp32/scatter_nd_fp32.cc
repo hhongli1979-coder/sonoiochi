@@ -21,6 +21,8 @@
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
 #include "src/runtime/runtime_api.h"
+#include "src/runtime/infer_manager.h"
+#include "nnacl/infer/scatter_nd_infer.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -159,4 +161,5 @@ int ScatterNDCPUKernel::Run() {
 }
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_ScatterNd, LiteKernelCreator<ScatterNDCPUKernel>)
+REG_INFER_SHAPE(scatter_nd, mindspore::schema::PrimitiveType_ScatterNd, ScatterNdInferShape)
 }  // namespace mindspore::kernel

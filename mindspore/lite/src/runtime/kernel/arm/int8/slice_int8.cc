@@ -20,6 +20,8 @@
 #include "nnacl/int8/slice_int8.h"
 #include "include/errorcode.h"
 #include "src/runtime/runtime_api.h"
+#include "src/runtime/infer_manager.h"
+#include "nnacl/infer/slice_infer.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -91,4 +93,5 @@ int SliceInt8CPUKernel::Run() {
 }
 
 REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_SliceFusion, LiteKernelCreator<SliceInt8CPUKernel>)
+REG_INFER_SHAPE(slice, mindspore::schema::PrimitiveType_SliceFusion, SliceInferShape)
 }  // namespace mindspore::kernel

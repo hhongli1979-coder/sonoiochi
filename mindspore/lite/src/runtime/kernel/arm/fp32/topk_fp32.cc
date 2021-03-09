@@ -17,6 +17,8 @@
 #include "src/runtime/kernel/arm/fp32/topk_fp32.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
+#include "src/runtime/infer_manager.h"
+#include "nnacl/infer/topk_infer.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -71,4 +73,5 @@ int TopKCPUKernel::Run() {
 }
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_TopKFusion, LiteKernelCreator<TopKCPUKernel>)
+REG_INFER_SHAPE(topk, mindspore::schema::PrimitiveType_TopKFusion, TopKInferShape)
 }  // namespace mindspore::kernel

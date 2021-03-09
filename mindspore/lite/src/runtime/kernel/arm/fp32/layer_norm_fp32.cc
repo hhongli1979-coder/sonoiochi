@@ -18,6 +18,8 @@
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
+#include "nnacl/infer/layer_norm_infer.h"
+#include "src/runtime/infer_manager.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -94,4 +96,5 @@ int LayerNormCPUKernel::Run() {
 }
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_LayerNormFusion, LiteKernelCreator<LayerNormCPUKernel>)
+REG_INFER_SHAPE(layernorm, mindspore::schema::PrimitiveType_LayerNormFusion, LayerNormInferShape)
 }  // namespace mindspore::kernel

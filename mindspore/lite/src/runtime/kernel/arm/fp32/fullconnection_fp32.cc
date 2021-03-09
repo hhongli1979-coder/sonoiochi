@@ -17,6 +17,8 @@
 #include "src/runtime/kernel/arm/fp32/fullconnection_fp32.h"
 #include "src/kernel_registry.h"
 #include "src/runtime/runtime_api.h"
+#include "src/runtime/infer_manager.h"
+#include "nnacl/infer/full_connection_infer.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -68,4 +70,5 @@ int FullconnectionCPUKernel::ReSize() {
 }
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_FullConnection, LiteKernelCreator<FullconnectionCPUKernel>)
+REG_INFER_SHAPE(fullconnection, mindspore::schema::PrimitiveType_FullConnection, FullConnectionInferShape)
 }  // namespace mindspore::kernel

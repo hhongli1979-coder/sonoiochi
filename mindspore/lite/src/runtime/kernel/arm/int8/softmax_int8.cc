@@ -21,6 +21,8 @@
 #include "src/runtime/runtime_api.h"
 #include "include/errorcode.h"
 #include "src/kernel_registry.h"
+#include "nnacl/infer/softmax_infer.h"
+#include "src/runtime/infer_manager.h"
 
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -132,4 +134,5 @@ int SoftmaxInt8CPUKernel::Run() {
 }
 
 REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_Softmax, LiteKernelCreator<SoftmaxInt8CPUKernel>)
+REG_INFER_SHAPE(softmax, mindspore::schema::PrimitiveType_Softmax, SoftMaxInferShape)
 }  // namespace mindspore::kernel

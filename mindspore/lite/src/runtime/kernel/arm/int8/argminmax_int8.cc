@@ -16,6 +16,8 @@
 #include "src/runtime/kernel/arm/int8/argminmax_int8.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
+#include "nnacl/infer/argmin_max_infer.h"
+#include "src/runtime/infer_manager.h"
 
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -98,4 +100,6 @@ int ArgMinMaxInt8CPUKernel::Run() {
 
 REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_ArgMaxFusion, LiteKernelCreator<ArgMinMaxInt8CPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_ArgMinFusion, LiteKernelCreator<ArgMinMaxInt8CPUKernel>)
+REG_INFER_SHAPE(arg_min, mindspore::schema::PrimitiveType_ArgMinFusion, ArgMinMaxInferShape)
+REG_INFER_SHAPE(arg_max, mindspore::schema::PrimitiveType_ArgMaxFusion, ArgMinMaxInferShape)
 }  // namespace mindspore::kernel

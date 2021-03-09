@@ -20,6 +20,8 @@
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
 #include "src/common/file_utils.h"
+#include "nnacl/infer/arithmetic_infer.h"
+#include "src/runtime/infer_manager.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -211,4 +213,5 @@ int QuantizedAddCPUKernel::Run() {
 }
 
 REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_AddFusion, LiteKernelCreator<QuantizedAddCPUKernel>)
+REG_INFER_SHAPE(add, mindspore::schema::PrimitiveType_AddFusion, ArithmeticInferShape)
 }  // namespace mindspore::kernel

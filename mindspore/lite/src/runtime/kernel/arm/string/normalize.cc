@@ -19,6 +19,8 @@
 #include <regex>
 #include <algorithm>
 #include "src/kernel_registry.h"
+#include "src/runtime/infer_manager.h"
+#include "nnacl/infer/custom_normalize_infer.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -158,4 +160,5 @@ kernel::LiteKernel *CpuNormalizeKernelCreator(const std::vector<lite::Tensor *> 
 }
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_CustomNormalize, CpuNormalizeKernelCreator)
+REG_INFER_SHAPE(custom_normalize, mindspore::schema::PrimitiveType_CustomNormalize, CustomNormalizeInferShape)
 }  // namespace mindspore::kernel

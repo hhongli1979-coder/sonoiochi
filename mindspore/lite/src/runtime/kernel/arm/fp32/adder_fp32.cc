@@ -21,6 +21,8 @@
 #include "schema/model_generated.h"
 #include "nnacl/fp32/adder_fp32.h"
 #include "nnacl/fp32/matmul_fp32.h"
+#include "src/runtime/infer_manager.h"
+#include "nnacl/infer/conv2d_infer.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -28,7 +30,6 @@ using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_INFER_INVALID;
 using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_AdderFusion;
-using mindspore::schema::Format::Format_NHWC;
 
 namespace mindspore::kernel {
 int AdderCPUKernel::Init() {
@@ -133,4 +134,5 @@ int AdderCPUKernel::Run() {
 }
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_AdderFusion, LiteKernelCreator<AdderCPUKernel>)
+REG_INFER_SHAPE(adder, mindspore::schema::PrimitiveType_AdderFusion, Conv2dInferShape)
 }  // namespace mindspore::kernel

@@ -19,6 +19,8 @@
 #include "include/errorcode.h"
 #include "src/kernel_registry.h"
 #include "src/runtime/runtime_api.h"
+#include "src/runtime/infer_manager.h"
+#include "nnacl/infer/skip_gram_infer.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -106,5 +108,5 @@ int SkipGramCPUKernel::Run() {
 }
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_SkipGram, LiteKernelCreator<SkipGramCPUKernel>)
-
+REG_INFER_SHAPE(skip_gram, mindspore::schema::PrimitiveType_SkipGram, SkipGramInferShape)
 }  // namespace mindspore::kernel

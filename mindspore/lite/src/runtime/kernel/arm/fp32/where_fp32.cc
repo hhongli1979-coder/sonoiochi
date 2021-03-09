@@ -22,6 +22,8 @@
 #include "include/errorcode.h"
 #include "src/runtime/runtime_api.h"
 #include "nnacl/common_func.h"
+#include "src/runtime/infer_manager.h"
+#include "nnacl/infer/where_infer.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -159,4 +161,5 @@ int WhereCPUKernel::Run() {
 REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_Where, LiteKernelCreator<WhereCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Where, LiteKernelCreator<WhereCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeBool, PrimitiveType_Where, LiteKernelCreator<WhereCPUKernel>)
+REG_INFER_SHAPE(where, mindspore::schema::PrimitiveType_Where, WhereInferShape)
 }  // namespace mindspore::kernel

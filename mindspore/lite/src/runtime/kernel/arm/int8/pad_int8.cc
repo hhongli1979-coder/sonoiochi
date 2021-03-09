@@ -17,6 +17,8 @@
 #include "src/runtime/kernel/arm/int8/pad_int8.h"
 #include "src/runtime/runtime_api.h"
 #include "src/kernel_registry.h"
+#include "nnacl/infer/pad_infer.h"
+#include "src/runtime/infer_manager.h"
 
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_MEMORY_FAILED;
@@ -287,4 +289,5 @@ int PadInt8CPUKernel::Run() {
 }
 
 REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_PadFusion, LiteKernelCreator<PadInt8CPUKernel>)
+REG_INFER_SHAPE(pad, mindspore::schema::PrimitiveType_PadFusion, PadInferShape)
 }  // namespace mindspore::kernel

@@ -16,6 +16,8 @@
 #include "src/runtime/kernel/arm/int8/depth_to_space_int8.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
+#include "src/runtime/infer_manager.h"
+#include "nnacl/infer/depth_to_space_infer.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -60,5 +62,5 @@ int DepthToSpaceInt8CPUKernel::Run() {
 }
 
 REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_DepthToSpace, LiteKernelCreator<DepthToSpaceInt8CPUKernel>)
-
+REG_INFER_SHAPE(depth_to_space, mindspore::schema::PrimitiveType_DepthToSpace, DepthToSpaceInferShape)
 }  // namespace mindspore::kernel

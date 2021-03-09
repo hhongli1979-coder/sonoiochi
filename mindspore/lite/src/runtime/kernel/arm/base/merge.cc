@@ -19,6 +19,8 @@
 #include "include/errorcode.h"
 #include "src/tensorlist.h"
 #include "src/common/utils.h"
+#include "nnacl/infer/merge_infer.h"
+#include "src/runtime/infer_manager.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -142,4 +144,5 @@ REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Merge, LiteKernelCreator<Merg
 REG_KERNEL(kCPU, kNumberTypeFloat16, PrimitiveType_Merge, LiteKernelCreator<MergeCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeBool, PrimitiveType_Merge, LiteKernelCreator<MergeCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_Merge, LiteKernelCreator<MergeCPUKernel>)
+REG_INFER_SHAPE(merge, mindspore::schema::PrimitiveType_Merge, MergeInferShape)
 }  // namespace mindspore::kernel

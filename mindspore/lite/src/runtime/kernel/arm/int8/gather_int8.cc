@@ -22,6 +22,8 @@
 #include "src/kernel_registry.h"
 #include "src/runtime/runtime_api.h"
 #include "include/errorcode.h"
+#include "nnacl/infer/gather_infer.h"
+#include "src/runtime/infer_manager.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -107,4 +109,5 @@ int GatherInt8CPUKernel::Run() {
 }
 
 REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_Gather, LiteKernelCreator<GatherInt8CPUKernel>)
+REG_INFER_SHAPE(gather, mindspore::schema::PrimitiveType_Gather, GatherInferShape)
 }  // namespace mindspore::kernel

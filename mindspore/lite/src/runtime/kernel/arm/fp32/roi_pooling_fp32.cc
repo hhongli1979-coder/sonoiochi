@@ -20,6 +20,8 @@
 #include "src/kernel_registry.h"
 #include "src/runtime/runtime_api.h"
 #include "include/errorcode.h"
+#include "src/runtime/infer_manager.h"
+#include "nnacl/infer/roi_pooling_infer.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -110,4 +112,5 @@ int ROIPoolingCPUKernel::Run() {
 }
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_ROIPooling, LiteKernelCreator<ROIPoolingCPUKernel>)
+REG_INFER_SHAPE(roi_pooling, mindspore::schema::PrimitiveType_ROIPooling, ROIPoolingInferShape)
 }  // namespace mindspore::kernel

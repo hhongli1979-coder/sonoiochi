@@ -17,6 +17,8 @@
 #include "src/runtime/kernel/arm/int8/crop_int8.h"
 #include "src/runtime/runtime_api.h"
 #include "src/kernel_registry.h"
+#include "src/runtime/infer_manager.h"
+#include "nnacl/infer/crop_infer.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -84,4 +86,5 @@ int CropInt8CPUKernel::DoExecute(int task_id) {
 }
 
 REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_Crop, LiteKernelCreator<CropInt8CPUKernel>)
+REG_INFER_SHAPE(crop, mindspore::schema::PrimitiveType_Crop, CropInferShape)
 }  // namespace mindspore::kernel

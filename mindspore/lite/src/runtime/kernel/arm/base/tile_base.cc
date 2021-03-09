@@ -17,6 +17,8 @@
 #include "src/runtime/kernel/arm/base/tile_base.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
+#include "src/runtime/infer_manager.h"
+#include "nnacl/infer/tile_infer.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -150,4 +152,5 @@ int TileCPUKernel::Run() {
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_TileFusion, LiteKernelCreator<TileCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_TileFusion, LiteKernelCreator<TileCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeFloat16, PrimitiveType_TileFusion, LiteKernelCreator<TileCPUKernel>)
+REG_INFER_SHAPE(tile, mindspore::schema::PrimitiveType_TileFusion, TileInferShape)
 }  // namespace mindspore::kernel

@@ -19,6 +19,8 @@
 #include "src/runtime/runtime_api.h"
 #include "src/common/utils.h"
 #include "src/runtime/kernel/arm/int8/opt_op_handler.h"
+#include "nnacl/infer/deconv2d_infer.h"
+#include "src/runtime/infer_manager.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -312,4 +314,5 @@ kernel::LiteKernel *CpuDeConvInt8KernelCreator(const std::vector<lite::Tensor *>
 }
 
 REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_Conv2dTransposeFusion, CpuDeConvInt8KernelCreator)
+REG_INFER_SHAPE(conv2d_transpose, mindspore::schema::PrimitiveType_Conv2dTransposeFusion, Deconv2dInferShape)
 }  // namespace mindspore::kernel

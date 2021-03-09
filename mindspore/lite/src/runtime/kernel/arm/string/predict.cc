@@ -17,6 +17,8 @@
 #include <string>
 #include <algorithm>
 #include "src/kernel_registry.h"
+#include "src/runtime/infer_manager.h"
+#include "nnacl/infer/custom_predict_infer.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -113,4 +115,5 @@ kernel::LiteKernel *CpuPredictKernelCreator(const std::vector<lite::Tensor *> &i
 }
 
 REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_CustomPredict, CpuPredictKernelCreator)
+REG_INFER_SHAPE(custom_predict, mindspore::schema::PrimitiveType_CustomPredict, CustomPredictInferShape)
 }  // namespace mindspore::kernel

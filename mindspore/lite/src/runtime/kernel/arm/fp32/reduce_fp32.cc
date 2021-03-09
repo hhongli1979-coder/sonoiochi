@@ -22,6 +22,8 @@
 #include "src/runtime/runtime_api.h"
 #include "nnacl/fp32/reduce_fp32.h"
 #include "src/runtime/kernel/arm/base/reduce_base.h"
+#include "nnacl/infer/reduce_infer.h"
+#include "src/runtime/infer_manager.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -241,4 +243,5 @@ REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_ReduceFusion, LiteKernelCreat
 REG_KERNEL(kCPU, kNumberTypeInt, PrimitiveType_ReduceFusion, LiteKernelCreator<ReduceCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_ReduceFusion, LiteKernelCreator<ReduceCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeBool, PrimitiveType_ReduceFusion, LiteKernelCreator<ReduceCPUKernel>)
+REG_INFER_SHAPE(reduce, mindspore::schema::PrimitiveType_ReduceFusion, ReduceInferShape)
 }  // namespace mindspore::kernel

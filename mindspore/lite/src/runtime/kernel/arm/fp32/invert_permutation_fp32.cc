@@ -17,6 +17,8 @@
 #include "src/runtime/kernel/arm/fp32/invert_permutation_fp32.h"
 #include "src/kernel_registry.h"
 #include "schema/model_generated.h"
+#include "nnacl/infer/invert_permutation_infer.h"
+#include "src/runtime/infer_manager.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -63,4 +65,5 @@ int InvertPermutationCPUKernel::Run() {
 
 REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_InvertPermutation, LiteKernelCreator<InvertPermutationCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_InvertPermutation, LiteKernelCreator<InvertPermutationCPUKernel>)
+REG_INFER_SHAPE(invert_permutation, mindspore::schema::PrimitiveType_InvertPermutation, InvertPermutationInferShape)
 }  // namespace mindspore::kernel

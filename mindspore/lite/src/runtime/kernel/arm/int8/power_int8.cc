@@ -20,6 +20,8 @@
 #include "include/errorcode.h"
 #include "src/runtime/runtime_api.h"
 #include "src/kernel_registry.h"
+#include "nnacl/infer/power_infer.h"
+#include "src/runtime/infer_manager.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -107,4 +109,5 @@ int PowerInt8CPUKernel::Run() {
 }
 
 REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_PowFusion, LiteKernelCreator<PowerInt8CPUKernel>)
+REG_INFER_SHAPE(pow, mindspore::schema::PrimitiveType_PowFusion, PowerInferShape)
 }  // namespace mindspore::kernel

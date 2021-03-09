@@ -20,6 +20,8 @@
 #include "include/errorcode.h"
 #include "nnacl/fp32/gru_fp32.h"
 #include "nnacl/fp32/lstm_fp32.h"
+#include "src/runtime/infer_manager.h"
+#include "nnacl/infer/gru_infer.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -232,4 +234,5 @@ int GruCPUKernel::Run() {
 }
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_GRU, LiteKernelCreator<GruCPUKernel>)
+REG_INFER_SHAPE(gru, mindspore::schema::PrimitiveType_GRU, GruInferShape)
 }  // namespace mindspore::kernel

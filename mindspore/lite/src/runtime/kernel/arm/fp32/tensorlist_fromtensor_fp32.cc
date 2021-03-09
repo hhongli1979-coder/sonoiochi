@@ -17,6 +17,8 @@
 #include "src/kernel_registry.h"
 #include "src/runtime/kernel/arm/fp32/tensorlist_fromtensor_fp32.h"
 #include "src/runtime/runtime_api.h"
+#include "nnacl/infer/tensorlist_fromtensor_infer.h"
+#include "src/runtime/infer_manager.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -111,4 +113,6 @@ REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_TensorListFromTensor,
 REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_TensorListFromTensor, LiteKernelCreator<TensorListFromTensorCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeFloat16, PrimitiveType_TensorListFromTensor,
            LiteKernelCreator<TensorListFromTensorCPUKernel>)
+REG_INFER_SHAPE(tensorlist_from_tensor, mindspore::schema::PrimitiveType_TensorListFromTensor,
+                TensorListFromTensorInferShape)
 }  // namespace mindspore::kernel

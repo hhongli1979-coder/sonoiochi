@@ -17,6 +17,8 @@
 #include "src/kernel_registry.h"
 #include "nnacl/base/slice_base.h"
 #include "src/tensor.h"
+#include "src/runtime/infer_manager.h"
+#include "nnacl/infer/slice_infer.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -98,4 +100,6 @@ int SliceCPUKernel::Run() {
 REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_SliceFusion, LiteKernelCreator<SliceCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeFloat16, PrimitiveType_SliceFusion, LiteKernelCreator<SliceCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_SliceFusion, LiteKernelCreator<SliceCPUKernel>)
+REG_INFER_SHAPE(slice, mindspore::schema::PrimitiveType_SliceFusion, SliceInferShape)
+
 }  // namespace mindspore::kernel

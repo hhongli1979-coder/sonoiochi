@@ -18,6 +18,8 @@
 #include <algorithm>
 #include "src/kernel_registry.h"
 #include "src/common/string_util.h"
+#include "nnacl/infer/hashtable_lookup_infer.h"
+#include "src/runtime/infer_manager.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -90,4 +92,5 @@ kernel::LiteKernel *CpuHashtableLookupKernelCreator(const std::vector<lite::Tens
 }
 
 REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_HashtableLookup, CpuHashtableLookupKernelCreator)
+REG_INFER_SHAPE(hashtable_lookup, mindspore::schema::PrimitiveType_HashtableLookup, HashtableLoopupInferShape)
 }  // namespace mindspore::kernel

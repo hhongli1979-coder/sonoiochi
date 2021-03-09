@@ -17,6 +17,8 @@
 #include "include/errorcode.h"
 #include "src/kernel_registry.h"
 #include "src/runtime/kernel/arm/fp32/tensorlist_reserve_fp32.h"
+#include "nnacl/infer/tensorlist_reserve_infer.h"
+#include "src/runtime/infer_manager.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -57,4 +59,5 @@ int TensorListReserveCPUKernel::ReSize() { return RET_OK; }
 REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_TensorListReserve, LiteKernelCreator<TensorListReserveCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeFloat16, PrimitiveType_TensorListReserve, LiteKernelCreator<TensorListReserveCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_TensorListReserve, LiteKernelCreator<TensorListReserveCPUKernel>)
+REG_INFER_SHAPE(tensorlist_reserve, mindspore::schema::PrimitiveType_TensorListReserve, TensorListReserveInferShape)
 }  // namespace mindspore::kernel

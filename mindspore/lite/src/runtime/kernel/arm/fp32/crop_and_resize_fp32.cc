@@ -19,6 +19,8 @@
 #include "src/kernel_registry.h"
 #include "src/runtime/runtime_api.h"
 #include "nnacl/fp32/resize_fp32.h"
+#include "nnacl/infer/crop_and_resize_infer.h"
+#include "src/runtime/infer_manager.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -162,4 +164,5 @@ int CropAndResizeCPUKernel::Run() {
 }
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_CropAndResize, LiteKernelCreator<CropAndResizeCPUKernel>)
+REG_INFER_SHAPE(crop_and_resize, mindspore::schema::PrimitiveType_CropAndResize, CropAndResizeInferShape)
 }  // namespace mindspore::kernel

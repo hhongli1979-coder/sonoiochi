@@ -18,6 +18,8 @@
 #include "include/errorcode.h"
 #include "nnacl/fp32/matmul_fp32.h"
 #include "src/kernel_registry.h"
+#include "src/runtime/infer_manager.h"
+#include "nnacl/infer/matmul_infer.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -128,4 +130,5 @@ int MatmulCPUKernel::Eval() {
 }
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_MatMul, LiteKernelCreator<MatmulCPUKernel>)
+REG_INFER_SHAPE(matmul, mindspore::schema::PrimitiveType_MatMul, MatmulInferShape)
 }  // namespace mindspore::kernel

@@ -17,6 +17,8 @@
 #include "src/runtime/kernel/arm/int8/topk_int8.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
+#include "src/runtime/infer_manager.h"
+#include "nnacl/infer/topk_infer.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -65,4 +67,5 @@ int TopKInt8CPUKernel::Run() {
 }
 
 REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_TopKFusion, LiteKernelCreator<TopKInt8CPUKernel>)
+REG_INFER_SHAPE(topk, mindspore::schema::PrimitiveType_TopKFusion, TopKInferShape)
 }  // namespace mindspore::kernel

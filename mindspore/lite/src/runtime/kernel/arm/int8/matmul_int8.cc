@@ -20,6 +20,8 @@
 #include "src/runtime/runtime_api.h"
 #include "include/errorcode.h"
 #include "src/kernel_registry.h"
+#include "src/runtime/infer_manager.h"
+#include "nnacl/infer/matmul_infer.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_OK;
@@ -65,4 +67,5 @@ int MatmulInt8CPUKernel::ReSize() {
 }
 
 REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_MatMul, LiteKernelCreator<MatmulInt8CPUKernel>)
+REG_INFER_SHAPE(matmul, mindspore::schema::PrimitiveType_MatMul, MatmulInferShape)
 }  // namespace mindspore::kernel

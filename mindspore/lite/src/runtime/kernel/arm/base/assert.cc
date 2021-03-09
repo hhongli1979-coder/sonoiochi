@@ -17,6 +17,8 @@
 #include "src/runtime/kernel/arm/base/assert.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
+#include "nnacl/infer/assert_op_infer.h"
+#include "src/runtime/infer_manager.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -42,4 +44,5 @@ int AssertCPUKernel::Run() {
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Assert, LiteKernelCreator<AssertCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeBool, PrimitiveType_Assert, LiteKernelCreator<AssertCPUKernel>)
+REG_INFER_SHAPE(assert, mindspore::schema::PrimitiveType_Assert, AssertOpInferShape)
 }  // namespace mindspore::kernel

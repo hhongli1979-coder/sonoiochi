@@ -18,6 +18,8 @@
 #include "src/runtime/kernel/arm/fp32/arithmetic_fp32.h"
 #include "include/errorcode.h"
 #include "src/runtime/runtime_api.h"
+#include "src/runtime/infer_manager.h"
+#include "nnacl/infer/addn_infer.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -107,4 +109,5 @@ int AddNCPUKernel::Run() {
 }
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_AddN, LiteKernelCreator<AddNCPUKernel>)
+REG_INFER_SHAPE(addn, mindspore::schema::PrimitiveType_AddN, AddnInferShape)
 }  // namespace mindspore::kernel

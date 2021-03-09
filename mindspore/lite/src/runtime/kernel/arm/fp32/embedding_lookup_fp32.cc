@@ -18,6 +18,8 @@
 #include "include/errorcode.h"
 #include "src/kernel_registry.h"
 #include "src/runtime/runtime_api.h"
+#include "nnacl/infer/embedding_lookup_infer.h"
+#include "src/runtime/infer_manager.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -103,4 +105,5 @@ void EmbeddingLookupCPUKernel::FreeRunBuff() {
 }
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_EmbeddingLookupFusion, LiteKernelCreator<EmbeddingLookupCPUKernel>)
+REG_INFER_SHAPE(embedding_lookup, mindspore::schema::PrimitiveType_EmbeddingLookupFusion, EmbeddingLookupInferShape)
 }  // namespace mindspore::kernel

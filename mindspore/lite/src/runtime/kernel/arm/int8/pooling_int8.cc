@@ -19,6 +19,8 @@
 #include "include/errorcode.h"
 #include "src/runtime/runtime_api.h"
 #include "src/kernel_registry.h"
+#include "nnacl/infer/pooling_infer.h"
+#include "src/runtime/infer_manager.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::RET_ERROR;
@@ -106,4 +108,6 @@ int PoolingInt8CPUKernel::Run() {
 
 REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_AvgPoolFusion, LiteKernelCreator<PoolingInt8CPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_MaxPoolFusion, LiteKernelCreator<PoolingInt8CPUKernel>)
+REG_INFER_SHAPE(max_pool, mindspore::schema::PrimitiveType_MaxPoolFusion, PoolingInferShape)
+REG_INFER_SHAPE(avg_pool, mindspore::schema::PrimitiveType_AvgPoolFusion, PoolingInferShape)
 }  // namespace mindspore::kernel

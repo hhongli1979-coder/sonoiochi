@@ -18,6 +18,8 @@
 #include "src/kernel_registry.h"
 #include "schema/model_generated.h"
 #include "src/runtime/runtime_api.h"
+#include "nnacl/infer/pad_infer.h"
+#include "src/runtime/infer_manager.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -415,4 +417,5 @@ int PadCPUKernel::Run() {
 }
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_PadFusion, LiteKernelCreator<PadCPUKernel>)
+REG_INFER_SHAPE(pad, mindspore::schema::PrimitiveType_PadFusion, PadInferShape)
 }  // namespace mindspore::kernel

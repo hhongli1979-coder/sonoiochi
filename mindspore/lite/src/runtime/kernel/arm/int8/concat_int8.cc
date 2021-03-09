@@ -17,6 +17,8 @@
 #include "src/runtime/kernel/arm/int8/concat_int8.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
+#include "nnacl/infer/concat_infer.h"
+#include "src/runtime/infer_manager.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -136,4 +138,5 @@ int ConcatInt8CPUKernel::DoExecute(int task_id) {
 }
 
 REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_Concat, LiteKernelCreator<ConcatInt8CPUKernel>)
+REG_INFER_SHAPE(concat, mindspore::schema::PrimitiveType_Concat, ConcatInferShape)
 }  // namespace mindspore::kernel
