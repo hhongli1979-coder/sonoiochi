@@ -4,11 +4,11 @@
 #include <getopt.h>
 #include <map>
 
-#include "schema/model_v0_generated.h"
+#include "schema/model_generated.h"
 #include "schema/ops_generated.h"
 #include "core/ir/dtype/type_id.h"
 
-using namespace mindspore::schema::v0;
+using namespace mindspore::schema;
 
 #define PRINT_ATTR(x, name) std::cout << #name << ": " << x->name() << "\n";
 
@@ -88,14 +88,10 @@ void createDot(const MetaGraph *graph, std::fstream &outs) {
   outs << "}\n";
 }
 
-void printConvAttr(const Conv2D *c) {
+void printConvAttr(const Conv2DFusion *c) {
   PRINT_ATTR(c, group);
-  PRINT_ATTR(c, channelIn);
-  PRINT_ATTR(c, channelOut);
-}
-void printDWConv(const DepthwiseConv2D *c) {
-  PRINT_ATTR(c, channelMultiplier);
-  PRINT_ATTR(c, channelIn);
+  PRINT_ATTR(c, in_channel);
+  PRINT_ATTR(c, out_channel);
 }
 
 
@@ -112,10 +108,10 @@ void printNode(const CNode *node) {
     std::cout << " " << node->outputIndex()->Get(i);
     std::cout << "\n";
   }
-  if (node->primitive()->value_type() == PrimitiveType_Conv2D)
-    printConvAttr(node->primitive()->value_as_Conv2D());
-  else if (node->primitive()->value_type() == PrimitiveType_DepthwiseConv2D)
-    printDWConv(node->primitive()->value_as_DepthwiseConv2D());
+  if (node->primitive()->value_type() == PrimitiveType_Conv2DFusion)
+    printConvAttr(node->primitive()->value_as_Conv2DFusion());
+  //else if (node->primitive()->value_type() == PrimitiveType_Conv2DFusion)
+    //printDWConv(node->primitive()->value_as_Conv2DFusion());
 }
 
 void printTensor(const Tensor *tensor) {
@@ -166,7 +162,7 @@ int main(int argc, char **argv) {
   } else {
     std::cout << "verify pass file: " << argv[1] << "(" << length << ")\n";
   }
-  auto metaGraph = mindspore::schema::v0::GetMetaGraph(data);
+  auto metaGraph = mindspore::schema::GetMetaGraph(data);
 
   std::cout << "network : =========\n ";
   std::cout << "inputs:";
