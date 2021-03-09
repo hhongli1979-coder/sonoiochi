@@ -55,6 +55,12 @@ std::mutex Debugger::instance_lock_;
 static const size_t PARAMETER_OUTPUT_INDEX = 0;
 static const size_t VALUE_NODE_OUTPUT_INDEX = 0;
 
+// CtrlCHandler, exits if Ctrl+C is pressed
+void CtrlCHandler(int s) {
+  LOG(INFO) << "\nUser pressed Ctrl+C, Exiting";
+  exit(1);
+}
+
 Debugger::Debugger()
     : grpc_client_(nullptr),
       debug_services_(nullptr),
@@ -74,6 +80,7 @@ Debugger::Debugger()
       version_("") {
   CheckDebuggerEnabledParam();
   if (CheckDebuggerEnabled()) {
+    HandleCtrlC();
     // configure partial memory reuse
     partial_memory_ = CheckDebuggerPartialMemoryEnabled();
 
@@ -92,6 +99,16 @@ Debugger::Debugger()
            "usage for large models.";
     }
   }
+}
+
+// HandleCtrlC Register for handling Ctrl+C event.
+void Debugger::HandleCtrlC() {
+  // Ctrl+C handler
+  struct sigaction sigIntHandler;
+  sigIntHandler.sa_handler = CtrlCHandler;
+  sigemptyset(&sigIntHandler.sa_mask);
+  sigIntHandler.sa_flags = 0;
+  sigaction(SIGINT, &sigIntHandler, nullptr);
 }
 
 void Debugger::Init(const uint32_t device_id, const std::string device_target) {
