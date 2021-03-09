@@ -754,33 +754,6 @@ AbstractBasePtr InferImplZerosLike(const AnalysisEnginePtr &, const PrimitivePtr
   return std::make_shared<AbstractTensor>(input_x->element(), output_shape);
 }
 
-AbstractBasePtr InferImplTranspose(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                   const AbstractBasePtrList &args_spec_list) {
-  const std::string &op_name = primitive->name();
-  AbstractTensorPtr input = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
-  auto input_shp = input->shape()->shape();
-  ValuePtr perm = primitive->GetAttr("perm");
-  auto perm_val = perm->cast<ValueTuplePtr>();
-  MS_EXCEPTION_IF_NULL(perm_val);
-  auto perm_val_data = perm_val->value();
-  ShapeVector perm_vec;
-  (void)std::transform(std::begin(perm_val_data), std::end(perm_val_data), std::back_inserter(perm_vec),
-                       [](const ValuePtr &e) -> int64_t { return GetValue<int64_t>(e); });
-  ShapeVector result_shp;
-  ShapeVector max_shp;
-  ShapeVector min_shp;
-  ShapeVector x_max_shp = input->shape()->max_shape();
-  ShapeVector x_min_shp = input->shape()->min_shape();
-  (void)CheckMinMaxShape(input_shp, &x_min_shp, &x_max_shp);
-  for (size_t i = 0; i < perm_vec.size(); i++) {
-    size_t idx = static_cast<size_t>(perm_vec[i]);
-    result_shp.push_back(input_shp[idx]);
-    max_shp.push_back(x_max_shp[idx]);
-    min_shp.push_back(x_min_shp[idx]);
-  }
-  return std::make_shared<AbstractTensor>(input->element(), std::make_shared<Shape>(result_shp, min_shp, max_shp));
-}
-
 AbstractBasePtr InferImplReshape(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                  const AbstractBasePtrList &args_spec_list) {
   const std::string op_name = primitive->name();

@@ -24,10 +24,7 @@ namespace mindspore {
 namespace ops {
 namespace {
 abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(primitive);
-  auto maximum_prim = primitive->cast<PrimMaximumPtr>();
-  MS_EXCEPTION_IF_NULL(maximum_prim);
-  auto op_name = maximum_prim->name();
+  auto op_name = primitive->name();
   return BroadCastInferShape(op_name, input_args);
 }
 
@@ -48,6 +45,7 @@ AbstractBasePtr MaximumInfer(const abstract::AnalysisEnginePtr &, const Primitiv
   return std::make_shared<abstract::AbstractTensor>(InferType(primitive, input_args),
                                                     InferShape(primitive, input_args)->shape());
 }
+REGISTER_PRIMITIVE_EVAL_IMPL(Maximum, prim::kPrimMaximum, MaximumInfer);
 REGISTER_PRIMITIVE_C(kNameMaximum, Maximum);
 }  // namespace ops
 }  // namespace mindspore

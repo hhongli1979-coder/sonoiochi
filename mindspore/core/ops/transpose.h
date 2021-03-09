@@ -16,6 +16,8 @@
 
 #ifndef MINDSPORE_CORE_OPS_TRANSPOSE_H_
 #define MINDSPORE_CORE_OPS_TRANSPOSE_H_
+#include <vector>
+#include <memory>
 #include "ops/primitive_c.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
@@ -30,6 +32,9 @@ class Transpose : public PrimitiveC {
   MS_DECLARE_PARENT(Transpose, PrimitiveC);
   void Init() {}
 };
+AbstractBasePtr TransposeInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                               const std::vector<AbstractBasePtr> &input_args);
+using PrimTransposePtr = std::shared_ptr<Transpose>;
 }  // namespace ops
 }  // namespace mindspore
 

@@ -32,6 +32,7 @@ class Cast : public PrimitiveC {
   Cast() : PrimitiveC(kNameCast) { InitIOName({"x", "dst_type"}, {"output"}); }
   ~Cast() = default;
   MS_DECLARE_PARENT(Cast, PrimitiveC);
+  void Init() {}
 };
 AbstractBasePtr CastInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args);

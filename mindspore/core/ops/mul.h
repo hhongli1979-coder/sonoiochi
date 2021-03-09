@@ -35,6 +35,9 @@ class Mul : public PrimitiveC {
   MS_DECLARE_PARENT(Mul, PrimitiveC);
   void Init() {}
 };
+AbstractBasePtr MulInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                         const std::vector<AbstractBasePtr> &input_args);
+using PrimMulPtr = std::shared_ptr<Mul>;
 }  // namespace ops
 }  // namespace mindspore
 
