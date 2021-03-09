@@ -55,7 +55,7 @@ class TrainLoopCallBack {
   /// \param[in] cb_data info about current execution
   virtual void End(const TrainLoopCallBackData &cb_data) {}
 
-  /// \brief This method is called at the beggining of each epoch
+  /// \brief This method is called at the beginning of each epoch
   ///
   /// \param[in] cb_data info about current execution
   virtual void EpochBegin(const TrainLoopCallBackData &cb_data) {}
@@ -70,7 +70,7 @@ class TrainLoopCallBack {
   ///         RET_EXIT -- Exit training (due to error of some sort)
   virtual int EpochEnd(const TrainLoopCallBackData &cb_data) { return RET_CONTINUE; }
 
-  /// \brief This method is called at the beggining of each step
+  /// \brief This method is called at the beginning of each step
   ///
   /// \param[in] cb_data info about current execution
   virtual void StepBegin(const TrainLoopCallBackData &cb_data) {}

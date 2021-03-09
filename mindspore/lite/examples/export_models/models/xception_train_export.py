@@ -34,7 +34,7 @@ optimizer = nn.SGD(n.trainable_params(), learning_rate=0.01, momentum=0.9, dampe
 net = TrainWrap(n, loss_fn, optimizer)
 
 batch = 2
-x = Tensor(np.random.randn(batch,3,299,299), mstype.float32)
+x = Tensor(np.random.randn(batch, 3, 299, 299), mstype.float32)
 label = Tensor(np.zeros([batch, 1000]).astype(np.float32))
 export(net, x, label, file_name="mindir/xception_train", file_format='MINDIR')
 

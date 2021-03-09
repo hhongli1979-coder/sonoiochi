@@ -167,11 +167,11 @@ function Run_arm() {
         if [[ $model_name == \#* ]]; then
           continue
         fi
-	if [[ "${line_array[1]}" == "noarm32" ]] && [[ "$1" == arm32 ]]; then
+    if [[ "${line_array[1]}" == "noarm32" ]] && [[ "$1" == arm32 ]]; then
           run_result=$1': '${model_name}'_train irrelevant'; echo ${run_result} >> ${run_benchmark_train_result_file}
           continue
-	fi
-	  
+    fi
+  
 
         # run benchmark_train test without clib data
         echo ${model_name}'_train' >> "${run_arm_log_file}"
