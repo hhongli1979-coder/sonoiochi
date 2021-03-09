@@ -24,7 +24,7 @@ namespace mindspore::kernel {
 class ResizeGradCPUKernel : public LiteKernel {
  public:
   explicit ResizeGradCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
-				     const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
+                               const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
       : LiteKernel(parameter, inputs, outputs, ctx) {}
   ~ResizeGradCPUKernel() override = default;
   int Init() override;

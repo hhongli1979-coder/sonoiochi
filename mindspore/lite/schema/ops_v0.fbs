@@ -1224,19 +1224,19 @@ table EluGrad {
 table GeluGrad {
 }
 
-table SqrtGrad {
-}
-
 table RsqrtGrad {
 }
 
-table ResizeGrad {
-    method: ResizeMethod;
-    align_corners :bool;
+table SqrtGrad {
 }
 
 table LayerNormGrad {
    begin_params_axis : int;
    begin_norm_axis : int;
+}
+
+table ResizeGrad {
+    method: ResizeMethod;
+    align_corners :bool;
 }
 

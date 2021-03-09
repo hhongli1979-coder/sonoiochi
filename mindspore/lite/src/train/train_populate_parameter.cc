@@ -381,8 +381,7 @@ OpParameter *PopulateArithmeticGradParameter(const void *prim) {
 }
 
 OpParameter *PopulateResizeGradParameter(const void *prim) {
-  ResizeGradParameter *resize_grad_param =
-    reinterpret_cast<ResizeGradParameter *>(malloc(sizeof(ResizeGradParameter)));
+  ResizeGradParameter *resize_grad_param = reinterpret_cast<ResizeGradParameter *>(malloc(sizeof(ResizeGradParameter)));
   if (resize_grad_param == nullptr) {
     MS_LOG(ERROR) << "malloc resize grad parameter failed.";
     return nullptr;
@@ -454,16 +453,16 @@ void PopulateTrainParameters() {
                                                            lite::DefaultPopulateParameter, lite::SCHEMA_CUR);
   lite::Registry FlattenGradParameterRegistry(schema::PrimitiveType_FlattenGrad, lite::DefaultPopulateParameter,
                                               lite::SCHEMA_CUR);
-  lite::Registry StridedSliceGradParameterRegistry(schema::PrimitiveType_StridedSliceGrad, 
+  lite::Registry StridedSliceGradParameterRegistry(schema::PrimitiveType_StridedSliceGrad,
                                                    lite::PopulateStridedSliceParameter, lite::SCHEMA_CUR);
-  lite::Registry EluGradParameterRegistry(schema::PrimitiveType_EluGrad,
-                                          lite::DefaultPopulateParameter, lite::SCHEMA_CUR);
-  lite::Registry GeluGradParameterRegistry(schema::PrimitiveType_GeluGrad,
-                                           lite::DefaultPopulateParameter, lite::SCHEMA_CUR);
-  lite::Registry SqrtGradParameterRegistry(schema::PrimitiveType_SqrtGrad,
-                                           lite::DefaultPopulateParameter, lite::SCHEMA_CUR);
-  lite::Registry RsqrtGradParameterRegistry(schema::PrimitiveType_RsqrtGrad,
-                                            lite::DefaultPopulateParameter, lite::SCHEMA_CUR);
+  lite::Registry EluGradParameterRegistry(schema::PrimitiveType_EluGrad, lite::DefaultPopulateParameter,
+                                          lite::SCHEMA_CUR);
+  lite::Registry GeluGradParameterRegistry(schema::PrimitiveType_GeluGrad, lite::DefaultPopulateParameter,
+                                           lite::SCHEMA_CUR);
+  lite::Registry SqrtGradParameterRegistry(schema::PrimitiveType_SqrtGrad, lite::DefaultPopulateParameter,
+                                           lite::SCHEMA_CUR);
+  lite::Registry RsqrtGradParameterRegistry(schema::PrimitiveType_RsqrtGrad, lite::DefaultPopulateParameter,
+                                            lite::SCHEMA_CUR);
   lite::Registry ResizeGradParameterRegistry(schema::PrimitiveType_ResizeGrad, PopulateResizeGradParameter,
                                              lite::SCHEMA_CUR);
   lite::Registry AbsGradParameterRegistry(schema::PrimitiveType_AbsGrad, lite::DefaultPopulateParameter,

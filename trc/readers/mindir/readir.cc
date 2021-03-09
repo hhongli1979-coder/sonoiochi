@@ -28,135 +28,133 @@ std::string EnumTensorType(int type) {
     case TensorProto_DataType_UNDEFINED:
       label = "undefined";
       break;
-      case TensorProto_DataType_FLOAT:
-          label = "float";
-          break;
-        case TensorProto_DataType_UINT8:
-          label = "uint8";
-          break;
-        case TensorProto_DataType_INT8:
-          label = "int8";
-          break;
-        case TensorProto_DataType_UINT16:
-          label = "uint16";
-          break;
-        case TensorProto_DataType_INT16:
-          label = "int16";
-          break;
-      case TensorProto_DataType_INT32:
-        label = "int32";
-        break;
-      case TensorProto_DataType_INT64:
-        label = "int64";
-        break;
-      case TensorProto_DataType_STRING:
-        label = "string";
-        break;
-      case TensorProto_DataType_BOOL:
-        label = "bool";
-        break;
-      case TensorProto_DataType_FLOAT16:
-         label = "float16";
-         break;
-      case TensorProto_DataType_DOUBLE:
-        label = "double";
-        break;
-      case TensorProto_DataType_UINT32:
-        label = "uint32";
-        break;
-      case TensorProto_DataType_UINT64:
-        label = "uint64";
-        break;
-      case TensorProto_DataType_COMPLEX64:
-        label = "complex64";
-        break;
-      case TensorProto_DataType_COMPLEX128:
-        label = "complex128";
-        break;
-      case TensorProto_DataType_BFLOAT16:
-        label = "bfloat16";
-        break;
-      case TensorProto_DataType_FLOAT64:
-        label = "float64";
-        break;
-      default:
-        label = "unknown";
-        break;
+    case TensorProto_DataType_FLOAT:
+      label = "float";
+      break;
+    case TensorProto_DataType_UINT8:
+      label = "uint8";
+      break;
+    case TensorProto_DataType_INT8:
+      label = "int8";
+      break;
+    case TensorProto_DataType_UINT16:
+      label = "uint16";
+      break;
+    case TensorProto_DataType_INT16:
+      label = "int16";
+      break;
+    case TensorProto_DataType_INT32:
+      label = "int32";
+      break;
+    case TensorProto_DataType_INT64:
+      label = "int64";
+      break;
+    case TensorProto_DataType_STRING:
+      label = "string";
+      break;
+    case TensorProto_DataType_BOOL:
+      label = "bool";
+      break;
+    case TensorProto_DataType_FLOAT16:
+      label = "float16";
+      break;
+    case TensorProto_DataType_DOUBLE:
+      label = "double";
+      break;
+    case TensorProto_DataType_UINT32:
+      label = "uint32";
+      break;
+    case TensorProto_DataType_UINT64:
+      label = "uint64";
+      break;
+    case TensorProto_DataType_COMPLEX64:
+      label = "complex64";
+      break;
+    case TensorProto_DataType_COMPLEX128:
+      label = "complex128";
+      break;
+    case TensorProto_DataType_BFLOAT16:
+      label = "bfloat16";
+      break;
+    case TensorProto_DataType_FLOAT64:
+      label = "float64";
+      break;
+    default:
+      label = "unknown";
+      break;
   }
   return label;
 }
 std::string EnumAttributeType(int type) {
   std::string label;
   switch (type) {
-  case AttributeProto_AttributeType_UNDEFINED:
-    label = "undefined";
-    break;
-  case AttributeProto_AttributeType_FLOAT:
-    label = "float";
-    break;
-  case AttributeProto_AttributeType_UINT8:
-    label = "uint8";
-    break;
-  case AttributeProto_AttributeType_INT8:
-    label = "int8";
-    break;
-  case AttributeProto_AttributeType_UINT16:
-    label = "uint16";
-    break;
-  case AttributeProto_AttributeType_INT16:
-    label = "int16";
-    break;
-  case AttributeProto_AttributeType_INT32:
-    label = "int32";
-    break;
-  case AttributeProto_AttributeType_INT64:
-    label = "int64";
-    break;
-  case AttributeProto_AttributeType_STRING:
-    label = "string";
-    break;
-  case AttributeProto_AttributeType_BOOL:
-    label = "bool";
-    break;
-  case AttributeProto_AttributeType_FLOAT16:
-    label = "float16";
-    break;
-  case AttributeProto_AttributeType_DOUBLE:
-    label = "double";
-    break;
-  case AttributeProto_AttributeType_UINT32:
-    label = "uint32";
-    break;
-  case AttributeProto_AttributeType_UINT64:
-    label = "uint64";
-    break;
-  case AttributeProto_AttributeType_COMPLEX64:
-    label = "complex64";
-    break;
-  case AttributeProto_AttributeType_COMPLEX128:
-    label = "complex128";
-    break;
-  case AttributeProto_AttributeType_BFLOAT16:
-    label = "bfloat16";
-    break;
-  case AttributeProto_AttributeType_TENSOR:
-    label = "tensor";
-    break;
-  case AttributeProto_AttributeType_GRAPH:
-    label = "graph";
-    break;
-  case AttributeProto_AttributeType_TENSORS:
-    label = "tensors";
-    break;
-  default:
-    label = "unknown";
-    break;
+    case AttributeProto_AttributeType_UNDEFINED:
+      label = "undefined";
+      break;
+    case AttributeProto_AttributeType_FLOAT:
+      label = "float";
+      break;
+    case AttributeProto_AttributeType_UINT8:
+      label = "uint8";
+      break;
+    case AttributeProto_AttributeType_INT8:
+      label = "int8";
+      break;
+    case AttributeProto_AttributeType_UINT16:
+      label = "uint16";
+      break;
+    case AttributeProto_AttributeType_INT16:
+      label = "int16";
+      break;
+    case AttributeProto_AttributeType_INT32:
+      label = "int32";
+      break;
+    case AttributeProto_AttributeType_INT64:
+      label = "int64";
+      break;
+    case AttributeProto_AttributeType_STRING:
+      label = "string";
+      break;
+    case AttributeProto_AttributeType_BOOL:
+      label = "bool";
+      break;
+    case AttributeProto_AttributeType_FLOAT16:
+      label = "float16";
+      break;
+    case AttributeProto_AttributeType_DOUBLE:
+      label = "double";
+      break;
+    case AttributeProto_AttributeType_UINT32:
+      label = "uint32";
+      break;
+    case AttributeProto_AttributeType_UINT64:
+      label = "uint64";
+      break;
+    case AttributeProto_AttributeType_COMPLEX64:
+      label = "complex64";
+      break;
+    case AttributeProto_AttributeType_COMPLEX128:
+      label = "complex128";
+      break;
+    case AttributeProto_AttributeType_BFLOAT16:
+      label = "bfloat16";
+      break;
+    case AttributeProto_AttributeType_TENSOR:
+      label = "tensor";
+      break;
+    case AttributeProto_AttributeType_GRAPH:
+      label = "graph";
+      break;
+    case AttributeProto_AttributeType_TENSORS:
+      label = "tensors";
+      break;
+    default:
+      label = "unknown";
+      break;
   }
 
   return label;
 }
-
-
 
 void printTensor(TensorProto const &tensor) {
   union {
@@ -369,15 +367,15 @@ std::list<std::tuple<int, type>> getParents(const GraphProto &graph, int id,
   }
   return res;
 }
-bool IsOutNode(const GraphProto &graph,  const NodeProto &node) {
+bool IsOutNode(const GraphProto &graph, const NodeProto &node) {
   for (int i = 0; i < graph.output_size(); i++) {
-  const ValueInfoProto &v = graph.output(i);
-  if (v.has_name()) {
-    for (int j = 0; j < node.output_size(); j++)
-      if (v.name() == node.output(j)) {
-        return true;
-      }
-     }
+    const ValueInfoProto &v = graph.output(i);
+    if (v.has_name()) {
+      for (int j = 0; j < node.output_size(); j++)
+        if (v.name() == node.output(j)) {
+          return true;
+        }
+    }
   }
   return false;
 }
@@ -398,13 +396,13 @@ void createDot(GraphProto const &graph, std::fstream &outs, int flags) {
     if (IsOutNode(graph, node)) mark_output = "style=filled fillcolor=green";
     for (int j = 0; j < node.output_size(); j++) {
       map[node.output(j)] = std::make_tuple(i, enode);
-      }
+    }
     if (((flags & FLAG_SIMPLE) == 0) || (!is_removed(node))) {
-      outs << '"' << getNodeName(node) << '"' << "[label=" << '"' << node.op_type() << '"' << " " << " " << mark_output << "]\n";
+      outs << '"' << getNodeName(node) << '"' << "[label=" << '"' << node.op_type() << '"' << " "
+           << " " << mark_output << "]\n";
     }
   }
-  
-  
+
   for (int i = 0; i < graph.node_size(); i++) {
     const NodeProto &node = graph.node(i);
     if (((flags & FLAG_SIMPLE) == 0) || (!is_removed(node))) {
@@ -487,8 +485,8 @@ void printGraph(GraphProto const &graph, int flags) {
     }
   }
   if (flags & FLAG_TENSORS) {
-   std::cout << "print tensors (" << graph.parameter_size() << ")\n"; 
-   std::cout << "============================= \n";
+    std::cout << "print tensors (" << graph.parameter_size() << ")\n";
+    std::cout << "============================= \n";
   }
   if (flags & FLAG_NODES) {
     std::cout << "print nodes (" << graph.node_size() << ")\n";

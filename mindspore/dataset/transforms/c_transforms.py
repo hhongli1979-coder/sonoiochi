@@ -106,14 +106,15 @@ class TypeCast(cde.TypeCastOp):
     Examples:
         >>> import numpy as np
         >>> import mindspore.common.dtype as mstype
-        >>> from mindspore.dataset import GeneratorDataset
+        >>>
         >>> # Generate 1d int numpy array from 0 - 63
         >>> def generator_1d():
-        >>>     for i in range(64):
+        ...     for i in range(64):
         ...         yield (np.array([i]),)
-        >>> generator_dataset = GeneratorDataset(generator_1d,column_names='col')
+        >>>
+        >>> dataset = ds.GeneratorDataset(generator_1d, column_names='col')
         >>> type_cast_op = c_transforms.TypeCast(mstype.int32)
-        >>> generator_dataset = generator_dataset.map(operations=type_cast_op)
+        >>> dataset = dataset.map(operations=type_cast_op)
     """
 
     @check_de_type
@@ -133,9 +134,9 @@ class _SliceOption(cde.SliceOption):
             1.  :py:obj:`int`: Slice this index only along the dimension. Negative index is supported.
             2.  :py:obj:`list(int)`: Slice these indices along the dimension. Negative indices are supported.
             3.  :py:obj:`slice`: Slice the generated indices from the slice object along the dimension.
-            4.  :py:obj:`None`: Slice the whole dimension. Similar to `:` in Python indexing.
-            5.  :py:obj:`Ellipsis`: Slice the whole dimension. Similar to `:` in Python indexing.
-            6.  :py:obj:`boolean`: Slice the whole dimension. Similar to `:` in Python indexing.
+            4.  :py:obj:`None`: Slice the whole dimension. Similar to :py:obj:`:` in Python indexing.
+            5.  :py:obj:`Ellipsis`: Slice the whole dimension. Similar to :py:obj:`:` in Python indexing.
+            6.  :py:obj:`boolean`: Slice the whole dimension. Similar to :py:obj:`:` in Python indexing.
     """
 
     @check_slice_option
@@ -165,8 +166,8 @@ class Slice(cde.SliceOp):
             2.  :py:obj:`list(int)`: Slice these indices along the first dimension. Negative indices are supported.
             3.  :py:obj:`slice`: Slice the generated indices from the slice object along the first dimension.
                 Similar to start:stop:step.
-            4.  :py:obj:`None`: Slice the whole dimension. Similar to `:` in Python indexing.
-            5.  :py:obj:`Ellipsis`: Slice the whole dimension. Similar to `:` in Python indexing.
+            4.  :py:obj:`None`: Slice the whole dimension. Similar to :py:obj:`:` in Python indexing.
+            5.  :py:obj:`Ellipsis`: Slice the whole dimension, same result with `None`.
 
     Examples:
         >>> # Data before

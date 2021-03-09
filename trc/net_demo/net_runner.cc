@@ -305,7 +305,7 @@ int NetRunner::train() {
         }
         if (i % 100 == 0) {
           printf("%d: Loss is %f [min=%f] max_acc=%f\n", i + 1, loss[0], (min_loss > loss[0]) ? loss[0] : min_loss,
-                max_acc);
+                 max_acc);
         }
         if (min_loss > loss[0]) {
           min_loss = loss[0];
@@ -321,7 +321,7 @@ int NetRunner::train() {
       }
       if (((i + 1) % num_of_mini_batch_in_epoch) == 0) {
         float acc = CheckTrainAccuracy(session);
-        printf("Epoch %d(mini batch %d) accuracy = %f\n", (i + 1) / num_of_mini_batch_in_epoch, i+1, acc);
+        printf("Epoch %d(mini batch %d) accuracy = %f\n", (i + 1) / num_of_mini_batch_in_epoch, i + 1, acc);
       }
     }
   }

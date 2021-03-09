@@ -17,7 +17,6 @@
 #ifndef MINDSPORE_LITE_NNACL_FP32_GRAD_RESIZE_H_
 #define MINDSPORE_LITE_NNACL_FP32_GRAD_RESIZE_H_
 
-
 #include "nnacl/op_base.h"
 
 #ifdef __cplusplus
