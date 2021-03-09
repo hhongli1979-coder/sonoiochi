@@ -69,7 +69,6 @@ union PrimitiveType {
     Dropout,
     DropoutGrad,
     Elu,
-    EluGrad,
     Eltwise,
     Equal,
     EmbeddingLookupFusion,
@@ -89,13 +88,11 @@ union PrimitiveType {
     FusedBatchNorm,
     Gather,
     GatherNd,
-    GeluGrad,
     Greater,
     GreaterEqual,
     HashtableLookup,
     InstanceNorm,
     LayerNormFusion,
-    LayerNormGrad,
     LeakyRelu,
     Less,
     LessEqual,
@@ -147,7 +144,6 @@ union PrimitiveType {
     ROIPooling,
     Round,
     Rsqrt,
-    RsqrtGrad,
     ScaleFusion,
     ScatterNd,
     SGD,
@@ -168,7 +164,6 @@ union PrimitiveType {
     SparseToDense,
     Split,
     Sqrt,
-    SqrtGrad,
     Squeeze,
     Square,
     SquaredDifference,
@@ -206,6 +201,12 @@ union PrimitiveType {
     LinSpace,
     UniformReal,
     AbsGrad,
+    EluGrad,
+    GeluGrad,
+    RsqrtGrad,
+    SqrtGrad,
+    LayerNormGrad,
+    ResizeGrad,
 }
 
 table Abs {
@@ -503,10 +504,6 @@ table Elu {
     alpha: float;
 }
 
-table EluGrad {
-    alpha: float;
-}
-
 table Eltwise {
     mode: EltwiseMode;
 }
@@ -580,9 +577,6 @@ table Gather {
 table GatherNd {
 }
 
-table GeluGrad {
-}
-
 table Greater {
 }
 
@@ -600,11 +594,6 @@ table LayerNormFusion {
     begin_norm_axis: long;
     epsilon: float = 0.00001;
     elementwise_affine: bool;
-    begin_params_axis: long;
-}
-
-table LayerNormGrad {
-    begin_norm_axis: long;
     begin_params_axis: long;
 }
 
@@ -825,11 +814,6 @@ table Resize {
     nearest_mode: NearestMode;
 }
 
-table ResizeGrad {
-    method: ResizeMethod;
-    align_corners: bool;
-}
-
 table ReverseSequence {
     seq_dim: long;
     batch_dim: long;
@@ -853,9 +837,6 @@ table Round {
 }
 
 table Rsqrt {
-}
-
-table RsqrtGrad {
 }
 
 table QuantDTypeCast {
@@ -943,9 +924,6 @@ table Split {
 }
 
 table Sqrt {
-}
-
-table SqrtGrad {
 }
 
 table Squeeze {
@@ -1093,5 +1071,28 @@ table UniformReal {
 }
 
 table AbsGrad {
+}
+
+table EluGrad {
+    alpha: float = 1.0;
+}
+
+table GeluGrad {
+}
+
+table RsqrtGrad {
+}
+
+table SqrtGrad {
+}
+
+table LayerNormGrad {
+    begin_norm_axis: long;
+    begin_params_axis: long;
+}
+
+table ResizeGrad {
+    method: ResizeMethod;
+    align_corners: bool;
 }
 
