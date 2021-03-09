@@ -33,7 +33,7 @@ class GPUBucket : public Bucket {
   void FreeDeviceMem(void *dev_ptr) override;
   void CopyTensorToContiguousMemory() override;
   void LaunchAllReduce() override;
-
+  void LaunchSingleOpMul() override;
   const void *collective_handle_;
 };
 }  // namespace mindspore::device::gpu

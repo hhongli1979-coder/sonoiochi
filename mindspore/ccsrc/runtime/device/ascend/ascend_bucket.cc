@@ -26,6 +26,9 @@
 #include "runtime/device/memory_manager.h"
 #include "runtime/device/kernel_runtime_manager.h"
 #include "runtime/device/ascend/ascend_event.h"
+#include "runtime/device/ascend/kernel_build_ascend.h"
+#include "runtime/device/ascend/kernel_select_ascend.h"
+#include "runtime/device/ascend/ascend_launch_kernel.h"
 #include "utils/profile.h"
 
 #define CHECK_ASCEND_RT_WITH_EXCEPTION(expression, message)    \
@@ -36,6 +39,11 @@
     }                                                          \
   }
 
+namespace {
+constexpr int mul_input_size = 2;
+constexpr int mul_output_size = 1;
+}  // namespace
+
 namespace mindspore::device::ascend {
 void AscendBucket::AllocateAllReduceAddr() {
   // Check bucket is full
@@ -45,7 +53,6 @@ void AscendBucket::AllocateAllReduceAddr() {
   }
 
   auto total_size = 0;
-  std::vector<size_t> align_size_list;
   std::vector<size_t> origin_size_list;
   for (auto &tensor : grad_tensor_list_) {
     MS_EXCEPTION_IF_NULL(tensor);
@@ -54,7 +61,7 @@ void AscendBucket::AllocateAllReduceAddr() {
     auto origin_size = device_address->GetSize();
     auto align_size = MemoryManager::GetCommonAlignSize(origin_size);
     origin_size_list.emplace_back(origin_size);
-    align_size_list.emplace_back(align_size);
+    align_size_list_.emplace_back(align_size);
     total_size += align_size;
     memcpy_input_addrs_.emplace_back(std::make_shared<kernel::Address>(
       static_cast<uint8_t *>(device_address->GetMutablePtr()), device_address->GetSize()));
@@ -72,14 +79,7 @@ void AscendBucket::AllocateAllReduceAddr() {
   uint8_t *memcpy_output = ar_input_addr_;
   for (size_t i = 0; i < bucket_size_; ++i) {
     memcpy_output_addrs_.emplace_back(std::make_shared<kernel::Address>(memcpy_output, origin_size_list[i]));
-    memcpy_output += align_size_list[i];
-  }
-
-  // store output tensor addr
-  uint8_t *tensor_output = ar_output_addr_;
-  for (size_t i = 0; i < bucket_size_; ++i) {
-    new_tensor_output_addrs_.emplace_back(tensor_output);
-    tensor_output += align_size_list[i];
+    memcpy_output += align_size_list_[i];
   }
 }
 
@@ -95,6 +95,21 @@ void AscendBucket::FreeAllDeviceMem() {
     uint8_t *origin_dev_addr = ar_output_addr_ - kMemAlignSize;
     FreeDeviceMem(origin_dev_addr);
     ar_output_addr_ = nullptr;
+  }
+  // clear mul input and output device memory
+  if (launch_mul != nullptr) {
+    auto input_addr = launch_mul->GetInputAddr();
+    if (input_addr != nullptr) {
+      uint8_t *origin_value_node_addr = input_addr - kMemAlignSize;
+      FreeDeviceMem(origin_value_node_addr);
+      launch_mul->SetInputAddr(nullptr);
+    }
+    auto output_addr = launch_mul->GetoutputAddr();
+    if (output_addr != nullptr) {
+      uint8_t *origin_output_addr = output_addr - kMemAlignSize;
+      FreeDeviceMem(origin_output_addr);
+      launch_mul->SetOutputAddr(nullptr);
+    }
   }
 }
 
@@ -151,6 +166,60 @@ void AscendBucket::LaunchAllReduce() {
                                    kernel::HcclContext::GetInstance().hccl_comm(), stream_);
   if (hccl_result != HCCL_SUCCESS) {
     MS_LOG(EXCEPTION) << "HcclAllReduce faled, ret:" << hccl_result;
+  }
+}
+
+void AscendBucket::LaunchSingleOpMul() {
+  // init launch_mul object
+  launch_mul = std::make_shared<AscendLaunchKernel>(tensor_type_list_[0], stream_);
+  if (kernel_mod == nullptr || total_size_cache != total_size_) {
+    // construct mul kernel graph
+    auto mul_graph = launch_mul->ConstructKernelGraph(kMulOpName, total_size_);
+    // kernel_select
+    auto status = device::ascend::SelectKernelInfo(mul_graph->execution_order()[0]);
+    if (status == ascend::kNoMatched) {
+      MS_LOG(ERROR) << "cnode name : " << mul_graph->execution_order()[0]->fullname_with_scope()
+                    << " kernel select failed";
+    }
+    // kernel build
+    device::ascend::KernelBuild(mul_graph->execution_order());
+    // obtain kernel_mod
+    auto kernel_mod = AnfAlgo::GetKernelMod(mul_graph->execution_order()[0]);
+    MS_EXCEPTION_IF_NULL(kernel_mod);
+    total_size_cache = total_size_;
+  }
+  // obtain kernel inputs
+  if (kernel_mod->GetInputSizeList().size() != mul_input_size) {
+    MS_LOG(ERROR) << "kernel_inputs should have two inputs";
+  }
+  AddressPtrList kernel_inputs;
+  kernel::AddressPtr input1 = std::make_shared<kernel::Address>();
+  input1->addr = ar_output_addr_;
+  input1->size = total_size_;
+  kernel_inputs.push_back(input1);
+
+  auto input2 = launch_mul->ObtainKernelInput();
+  kernel_inputs.push_back(input2);
+  // obtain kernel outputs
+  AddressPtrList kernel_outputs;
+  auto output_list = kernel_mod->GetOutputSizeList();
+  if (output_list.size() != mul_output_size) {
+    MS_LOG(ERROR) << "kernel_outputs should have one output";
+  }
+  auto output = launch_mul->ObtainKernelOutput(output_list[0]);
+  kernel_outputs.push_back(output);
+  // obtain kernel workspaces
+  AddressPtrList kernel_workspaces;
+  // launch
+  auto ret_status = kernel_mod->Launch(kernel_inputs, kernel_workspaces, kernel_outputs, stream_);
+  if (!ret_status) {
+    MS_LOG(ERROR) << "Launch mul kernel failed.";
+  }
+  // store output tensor addr
+  auto tensor_output = static_cast<uint8_t *>(kernel_outputs[0]->addr);
+  for (size_t i = 0; i < bucket_size_; ++i) {
+    new_tensor_output_addrs_.emplace_back(tensor_output);
+    tensor_output += align_size_list_[i];
   }
 }
 
