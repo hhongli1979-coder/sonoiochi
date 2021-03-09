@@ -1,11 +1,13 @@
 # AdvancedEAST
 
 ## introduction
+
 AdvancedEAST is inspired by EAST [EAST:An Efficient and Accurate Scene Text Detector](https://arxiv.org/abs/1704.03155v2).
 The architecture of AdvancedEAST is showed below![AdvancedEast network arch](AdvancedEast.network.png).
 This project is inherited by [huoyijie/AdvancedEAST](https://github.com/huoyijie/AdvancedEAST)(preprocess, network architecture, predict) and [BaoWentz/AdvancedEAST-PyTorch](https://github.com/BaoWentz/AdvancedEAST-PyTorch)(performance).
 
 ## Environment
+
 * euleros
 * python 3.7.5
 
@@ -38,9 +40,10 @@ This project is inherited by [huoyijie/AdvancedEAST](https://github.com/huoyijie
     logger.py
 
 ## dataset
-ICPR MTWI 2018 challenge 2：Text detection of network image，[Link](https://tianchi.aliyun.com/competition/entrance/231651/introduction). It is not available to download dataset on the origin webpage, 
-the dataset is now provided by the author of the original project，[Baiduyun link](https://pan.baidu.com/s/1NSyc-cHKV3IwDo6qojIrKA)，  password: ye9y. There are 10000 images and corresponding label 
-information in total in the dataset, which is divided into 2 directories with 9000 and 1000 samples respectively. In the origin training setting, training set and validation set are partitioned at the ratio 
+
+ICPR MTWI 2018 challenge 2：Text detection of network image，[Link](https://tianchi.aliyun.com/competition/entrance/231651/introduction). It is not available to download dataset on the origin webpage,
+the dataset is now provided by the author of the original project，[Baiduyun link](https://pan.baidu.com/s/1NSyc-cHKV3IwDo6qojIrKA)， password: ye9y. There are 10000 images and corresponding label
+information in total in the dataset, which is divided into 2 directories with 9000 and 1000 samples respectively. In the origin training setting, training set and validation set are partitioned at the ratio
 of 9:1. If you want to use your own dataset, please modify the configuration of dataset in /src/config.py. The organization of dataset file is listed as below：
 
   > ```bash
@@ -50,6 +53,7 @@ of 9:1. If you want to use your own dataset, please modify the configuration of 
   >   └─txt                   # vertex of text boxes
   > ```
 Some parameters in config.py：
+
 ```bash
     'validation_split_ratio': 0.1,      # ratio of validation dataset
     'total_img': 10000,                  # total number of samples in dataset
@@ -63,6 +67,7 @@ Some parameters in config.py：
     'origin_txt_dir_name': 'txt_9000/',         # dir which stores the original text verteices.
     'train_label_dir_name': 'labels_train/',    # dir which stores the preprocessed text verteices.
 ```
+
 ## Run the project
 ### Data preprocess
 Resize all the images to fixed size, and convert the label information(the vertex of text box) into the format used in training and evaluation, then the Mindsrecord files are generated.
@@ -80,6 +85,7 @@ single 1p）
 ```bash
 python train.py  --device_target="Ascend" --is_distributed=0 --device_id=0  > output.train.log 2>&1 &
 ```
+
 single 1p）specific size
 
 ```bash
@@ -105,20 +111,22 @@ bash scripts/run_distribute_train_gpu.sh
 The detailed training parameters are in /src/config.py。
 
 config.py：
+
 ```bash
-    'initial_epoch': 0,     # epoch to init
-    'learning_rate': 1e-4,  # learning rate when initialization
-    'decay': 5e-4,          # weightdecay parameter
-    'epsilon': 1e-4,        # the value of epsilon in loss computation
-    'batch_size': 8,        # batch size
-    'lambda_inside_score_loss': 4.0,            # coef of inside_score_loss 
-    'lambda_side_vertex_code_loss': 1.0,        # coef of vertex_code_loss
-    "lambda_side_vertex_coord_loss": 1.0,       # coef of vertex_coord_loss
-    'max_train_img_size': 448,                  # max size of training images
-    'max_predict_img_size': 448,                # max size of the images to predict
-    'ckpt_save_max': 10,                        # maximum of ckpt in dir
-    'saved_model_file_path': './saved_model/',  # dir of saved model
+    'initial_epoch': 0, # epoch to init
+    'learning_rate': 1e-4, # learning rate when initialization
+    'decay': 5e-4, # weightdecay parameter
+    'epsilon': 1e-4, # the value of epsilon in loss computation
+    'batch_size': 8, # batch size
+    'lambda_inside_score_loss': 4.0, # coef of inside_score_loss 
+    'lambda_side_vertex_code_loss': 1.0, # coef of vertex_code_loss
+    "lambda_side_vertex_coord_loss": 1.0, # coef of vertex_coord_loss
+    'max_train_img_size': 448, # max size of training images
+    'max_predict_img_size': 448, # max size of the images to predict
+    'ckpt_save_max': 10, # maximum of ckpt in dir
+    'saved_model_file_path': './saved_model/', # dir of saved model
 ```
+
 ## Evaluation
 
 ### Evaluate
@@ -128,6 +136,7 @@ The above python command will run in the background, you can view the results th
 ## performance
 
 ### Training performance
+
 The performance listed below are acquired with the default configurations in /src/config.py
 | Parameters           | single Ascend                            |
 | -------------------------- | ---------------------------------------------- |
@@ -144,6 +153,7 @@ The performance listed below are acquired with the default configurations in /sr
 | Checkpoints | 173MB（.ckpt file）                                           |
 
 ### Evaluation Performance
+
 On the default 
 | Parameters  | single Ascend          |
 | ------------------- | --------------------------- |
