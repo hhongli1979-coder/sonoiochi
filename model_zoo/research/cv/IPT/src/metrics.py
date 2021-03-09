@@ -15,7 +15,6 @@
 # ============================================================================
 import math
 import numpy as np
-import cv2
 
 
 def quantize(img, rgb_range):
@@ -55,4 +54,3 @@ def rgb2ycbcr(img, y_only=True):
     if y_only:
         rlt = np.dot(img, [65.481, 128.553, 24.966]) / 255.0 + 16.0
     return rlt
-

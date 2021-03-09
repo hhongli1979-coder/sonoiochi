@@ -709,10 +709,7 @@ class IPT(nn.Cell):
                                stride=padsize * scale - shave * scale)
         y_inter = fold_2(self.transpose(self.reshape(
             y_unfold, (y_unf_shape_0, -1, 1)), (2, 0, 1)))
-        y = cc_3((cc_3((y[:, :, :, :int(shave / 2 * scale)], cc_2((cc_2((y[:, :, :int(shave / 2 * scale),
-                 int(shave / 2 * scale):(w - w_cut) * scale - int(shave / 2 * scale)], y_inter)), y[:, :, (
-                     h - h_cut) * scale - int(shave / 2 * scale):, int(shave / 2 * scale):(w - w_cut) * scale -
-                        int(shave / 2 * scale)])))), y[:, :, :, (w - w_cut) * scale - int(shave / 2 * scale):]))
+        y = cc_3((cc_3((y[:, :, :, :int(shave / 2 * scale)], cc_2((cc_2((y[:, :, :int(shave / 2 * scale), int(shave / 2 * scale):(w - w_cut) * scale - int(shave / 2 * scale)], y_inter)), y[:, :, (h - h_cut) * scale - int(shave / 2 * scale):, int(shave / 2 * scale):(w - w_cut) * scale - int(shave / 2 * scale)])))), y[:, :, :, (w - w_cut) * scale - int(shave / 2 * scale):])) #pylint: disable=line-too-long
         y = cc_2((y[:, :, :y.shape[2] - int((padsize - h_cut) / 2 * scale), :],
                   y_h_cut[:, :, int((padsize - h_cut) / 2 * scale + 0.5):, :]))
         y_w_cat = cc_2((y_w_cut[:, :, :y_w_cut.shape[2] - int((padsize - h_cut) / 2 * scale), :],
@@ -927,12 +924,7 @@ class _stride_fold_(nn.Cell):
                     org_j = leftup_idx_y[j]
                     fills = large_x[:, :, org_i:org_i + self.kernel_size[0],
                                     org_j:org_j + self.kernel_size[1]]
-                    fold_x += cc_3((cc_3((zeroslike(fold_x[:, :, :, :fold_j]),
-                                          cc_2((cc_2((zeroslike(
-                                              fold_x[:, :, :fold_i, fold_j:fold_j + self.kernel_size[1]]), fills)),
-                                                zeroslike(fold_x[:, :, fold_i + self.kernel_size[0]:,
-                                                               fold_j:fold_j + self.kernel_size[1]]))))),
-                                    zeroslike(fold_x[:, :, :, fold_j + self.kernel_size[1]:])))
+                    fold_x += cc_3((cc_3((zeroslike(fold_x[:, :, :, :fold_j]), cc_2((cc_2((zeroslike(fold_x[:, :, :fold_i, fold_j:fold_j + self.kernel_size[1]]), fills)), zeroslike(fold_x[:, :, fold_i + self.kernel_size[0]:, fold_j:fold_j + self.kernel_size[1]]))))), zeroslike(fold_x[:, :, :, fold_j + self.kernel_size[1]:]))) #pylint: disable=line-too-long
             y = fold_x
         return y
 
