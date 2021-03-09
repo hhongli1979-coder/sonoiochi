@@ -47,4 +47,3 @@ int LayerNormGradInferShape(const TensorC *const *inputs, size_t inputs_size, Te
   output_dg->shape_size_ = size;
   return NNACL_OK;
 }
-

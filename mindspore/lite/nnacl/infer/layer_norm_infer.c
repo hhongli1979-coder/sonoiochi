@@ -18,8 +18,7 @@
 
 int LayerNormInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                         OpParameter *parameter) {
-
-  if ((inputs_size != 1 && inputs_size != 3) || (outputs_size != 1  && outputs_size != 3)) {
+  if ((inputs_size != 1 && inputs_size != 3) || (outputs_size != 1 && outputs_size != 3)) {
     return NNACL_INPUT_TENSOR_ERROR;
   }
   int check_ret = CheckAugmentNull(inputs, inputs_size, outputs, outputs_size, parameter);
@@ -29,7 +28,7 @@ int LayerNormInferShape(const TensorC *const *inputs, size_t inputs_size, Tensor
   const TensorC *input = inputs[0];
   TensorC *output = outputs[0];
   SetDataTypeFormat(output, input);
-  
+
   LayerNormParameter *param = (LayerNormParameter *)parameter;
   if (!param->op_parameter_.infer_flag_) {
     return NNACL_INFER_INVALID;

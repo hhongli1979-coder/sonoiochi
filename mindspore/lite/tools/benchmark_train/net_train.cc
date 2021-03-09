@@ -327,7 +327,7 @@ int NetTrain::RunExportedNet() {
   context->thread_num_ = flags_->num_threads_;
   session_ = session::TrainSession::CreateSession(flags_->export_file_.c_str(), context.get());
   if (session_ == nullptr) {
-      MS_LOG(ERROR) << "ExportedFile CreateSession failed while running " << model_name.c_str();
+    MS_LOG(ERROR) << "ExportedFile CreateSession failed while running " << model_name.c_str();
     std::cout << "CreateSession failed while running " << model_name.c_str() << std::endl;
     return RET_ERROR;
   }
@@ -501,7 +501,7 @@ int NetTrain::InitCallbackParameter() {
     return true;
   };
 
-// after callback
+  // after callback
   after_call_back_ = [&](const std::vector<mindspore::tensor::MSTensor *> &after_inputs,
                          const std::vector<mindspore::tensor::MSTensor *> &after_outputs,
                          const mindspore::CallBackParam &call_param) {

@@ -18,8 +18,7 @@
 #include <math.h>
 
 void LayerNormGrad(const float *x, const float *dy, const float *var, const float *mean, const float *gamma,
-                   int param_num, int param_size, int block_num, int block_size, float *dx, float *dg,
-                   float *db) {
+                   int param_num, int param_size, int block_num, int block_size, float *dx, float *dg, float *db) {
   // var is actually 1/sqrf(var)-> var^0.5
   const float *var_sqrt_rev = var;
   for (size_t i = 0; i < param_num; ++i) {
