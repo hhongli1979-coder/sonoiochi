@@ -4,11 +4,11 @@
 #include <getopt.h>
 #include <map>
 
-#include "schema/model_generated.h"
+#include "schema/model_v0_generated.h"
 #include "schema/ops_generated.h"
 #include "core/ir/dtype/type_id.h"
 
-using namespace mindspore::schema;
+using namespace mindspore::schema::v0;
 
 #define PRINT_ATTR(x, name) std::cout << #name << ": " << x->name() << "\n";
 
@@ -98,6 +98,7 @@ void printDWConv(const DepthwiseConv2D *c) {
   PRINT_ATTR(c, channelIn);
 }
 
+
 void printNode(const CNode *node) {
   std::cout << "full name: " << node->name()->str() << "\n";
   std::cout << "primitive: " << EnumNamePrimitiveType(node->primitive()->value_type()) << "\n";
@@ -165,7 +166,7 @@ int main(int argc, char **argv) {
   } else {
     std::cout << "verify pass file: " << argv[1] << "(" << length << ")\n";
   }
-  auto metaGraph = GetMetaGraph(data);
+  auto metaGraph = mindspore::schema::v0::GetMetaGraph(data);
 
   std::cout << "network : =========\n ";
   std::cout << "inputs:";
