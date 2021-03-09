@@ -5,7 +5,7 @@
 #include <map>
 
 #include "schema/model_v0_generated.h"
-#include "schema/ops_generated.h"
+#include "schema/ops_v0_generated.h"
 #include "core/ir/dtype/type_id.h"
 
 using namespace mindspore::schema::v0;
@@ -166,7 +166,7 @@ int main(int argc, char **argv) {
   } else {
     std::cout << "verify pass file: " << argv[1] << "(" << length << ")\n";
   }
-  auto metaGraph = mindspore::schema::v0::GetMetaGraph(data);
+  auto metaGraph = GetMetaGraph(data);
 
   std::cout << "network : =========\n ";
   std::cout << "inputs:";

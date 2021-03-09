@@ -201,12 +201,6 @@ union PrimitiveType {
     LinSpace,
     UniformReal,
     AbsGrad,
-    EluGrad,
-    GeluGrad,
-    SqrtGrad,
-    RsqrtGrad,
-    ResizeGrad,
-    LayerNormGrad
 }
 
 table Abs {
@@ -1072,27 +1066,3 @@ table UniformReal {
 
 table AbsGrad {
 }
-
-table EluGrad {
-    alpha: float = 1.0;
-}
-
-table GeluGrad {
-}
-
-table SqrtGrad {
-}
-
-table RsqrtGrad {
-}
-
-table ResizeGrad {
-    method: ResizeMethod;
-    align_corners :bool;
-}
-
-table LayerNormGrad {
-   begin_params_axis : int;
-   begin_norm_axis : int;
-}
-
