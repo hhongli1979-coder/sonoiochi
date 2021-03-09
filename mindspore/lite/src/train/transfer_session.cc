@@ -84,7 +84,6 @@ int TransferSession::CompileTransferGraph() {
           }
         }
         if (match == false && input->shape().size() == 4) {
-          match = true;
           int nchw2nhwc_mask[4] = {0, 3, 1, 2};
           nchw2nhwc_ = CompileFormatTransform(output, input, nchw2nhwc_mask);
           match = nchw2nhwc_;
