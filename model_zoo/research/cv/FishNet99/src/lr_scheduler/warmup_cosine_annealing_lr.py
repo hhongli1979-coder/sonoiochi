@@ -17,7 +17,11 @@
 import math
 import numpy as np
 
-from .linear_warmup import linear_warmup_lr
+# from .linear_warmup import linear_warmup_lr
+def linear_warmup_lr(current_step, warmup_steps, base_lr, init_lr):
+    lr_inc = (float(base_lr) - float(init_lr)) / float(warmup_steps)
+    lr = float(init_lr) + lr_inc * current_step
+    return lr
 
 
 def warmup_cosine_annealing_lr(lr, steps_per_epoch, warmup_epochs, max_epoch, T_max, eta_min=0):
