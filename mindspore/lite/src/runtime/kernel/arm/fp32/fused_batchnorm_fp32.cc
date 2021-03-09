@@ -16,6 +16,8 @@
 
 #include "src/runtime/kernel/arm/fp32/fused_batchnorm_fp32.h"
 #include "src/kernel_registry.h"
+#include "src/runtime/infer_manager.h"
+#include "nnacl/infer/fused_batchnorm_infer.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -126,4 +128,5 @@ int FusedBatchnormCPUKernel::DoExecute(int task_id) {
 }
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_FusedBatchNorm, LiteKernelCreator<FusedBatchnormCPUKernel>)
+REG_INFER_SHAPE(fused_batchnorm, mindspore::schema::PrimitiveType_FusedBatchNorm, FusedBatchNormInferShape)
 }  // namespace mindspore::kernel

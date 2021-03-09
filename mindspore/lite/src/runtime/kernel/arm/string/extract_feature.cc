@@ -16,6 +16,8 @@
 #include "src/runtime/kernel/arm/string/extract_feature.h"
 #include <string>
 #include "src/kernel_registry.h"
+#include "src/runtime/infer_manager.h"
+#include "nnacl/infer/custom_extract_features_infer.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -91,4 +93,6 @@ kernel::LiteKernel *CpuExtractFeatureKernelCreator(const std::vector<lite::Tenso
 }
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_CustomExtractFeatures, CpuExtractFeatureKernelCreator)
+REG_INFER_SHAPE(custom_extract_feature, mindspore::schema::PrimitiveType_CustomExtractFeatures,
+                CustomExtractFeaturesInferShape)
 }  // namespace mindspore::kernel

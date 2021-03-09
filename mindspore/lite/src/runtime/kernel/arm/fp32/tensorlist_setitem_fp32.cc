@@ -18,6 +18,8 @@
 #include "src/kernel_registry.h"
 #include "src/runtime/kernel/arm/fp32/tensorlist_setitem_fp32.h"
 #include "src/runtime/runtime_api.h"
+#include "nnacl/infer/tensorlist_setitem_infer.h"
+#include "src/runtime/infer_manager.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -153,4 +155,5 @@ int TensorListSetItemCPUKernel::ReSize() { return RET_OK; }
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_TensorListSetItem, LiteKernelCreator<TensorListSetItemCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeFloat16, PrimitiveType_TensorListSetItem, LiteKernelCreator<TensorListSetItemCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_TensorListSetItem, LiteKernelCreator<TensorListSetItemCPUKernel>)
+REG_INFER_SHAPE(tensorlist_setitem, mindspore::schema::PrimitiveType_TensorListSetItem, TensorListSetItemInferShape)
 }  // namespace mindspore::kernel

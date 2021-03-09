@@ -22,6 +22,8 @@
 #include "include/errorcode.h"
 #include "include/context.h"
 #include "src/runtime/runtime_api.h"
+#include "nnacl/infer/prior_box_infer.h"
+#include "src/runtime/infer_manager.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -176,4 +178,5 @@ int PriorBoxCPUKernel::Run() {
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_PriorBox, LiteKernelCreator<PriorBoxCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_PriorBox, LiteKernelCreator<PriorBoxCPUKernel>)
+REG_INFER_SHAPE(prior_box, mindspore::schema::PrimitiveType_PriorBox, PriorBoxInferShape)
 }  // namespace mindspore::kernel

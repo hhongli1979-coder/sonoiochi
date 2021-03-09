@@ -19,6 +19,8 @@
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
 #include "src/tensorlist.h"
+#include "nnacl/infer/random_standard_normal_infer.h"
+#include "src/runtime/infer_manager.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -53,4 +55,6 @@ int RandomStandardNormalCPUKernel::Run() {
 }
 
 REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_RandomStandardNormal, LiteKernelCreator<RandomStandardNormalCPUKernel>)
+REG_INFER_SHAPE(random_standard_normal, mindspore::schema::PrimitiveType_RandomStandardNormal,
+                RandomStandardNormalInferShape)
 }  // namespace mindspore::kernel

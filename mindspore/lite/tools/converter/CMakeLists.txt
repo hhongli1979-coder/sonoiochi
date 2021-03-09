@@ -10,7 +10,8 @@ set(CCSRC_SRC
 include(${TOP_DIR}/cmake/external_libs/glog.cmake)
 
 file(GLOB OPS_SRC ${CMAKE_CURRENT_SOURCE_DIR}/../../src/ops/*.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../src/ops/populate/*.cc)
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../src/ops/populate/*.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/ops/*.cc)
 
 file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/../flag/flag_parser.cc
@@ -105,6 +106,7 @@ set(LITE_SRC
         ${SRC_DIR}/ops/ops_utils.cc
         ${SRC_DIR}/ops/ops_def.cc
         ${SRC_DIR}/train/train_populate_parameter.cc
+        ${SRC_DIR}/train/train_infer_register.cc
         )
 
 set(ENABLE_MINDRT "off")
@@ -136,8 +138,10 @@ file(GLOB KERNEL_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/../../nnacl/int8/*.c
         ${CMAKE_CURRENT_SOURCE_DIR}/../../nnacl/base/*.c
         ${CMAKE_CURRENT_SOURCE_DIR}/../../nnacl/quantization/*.c
+        ${ARM_DIR}/base/*.cc
         ${ARM_DIR}/fp32/*.cc
         ${ARM_DIR}/int8/*.cc
+        ${ARM_DIR}/string/*.cc
         )
 
 if(PLATFORM_ARM64)

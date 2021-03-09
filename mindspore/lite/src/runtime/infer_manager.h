@@ -59,7 +59,7 @@ class RegistryInferShape {
   }
 };
 
-#define REG_INFER_SHAPE(op, prim_type, func) static RegistryInferShape g_##op##InferShape(prim_type, func);
+#define REG_INFER_SHAPE(op, prim_type, func) static lite::RegistryInferShape g_##op##_infer_shape(prim_type, func);
 }  // namespace mindspore::lite
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_INFER_MANAGER_H_

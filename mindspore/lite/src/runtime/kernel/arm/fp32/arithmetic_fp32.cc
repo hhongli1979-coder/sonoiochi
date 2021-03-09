@@ -15,6 +15,8 @@
  */
 #include "src/runtime/kernel/arm/fp32/arithmetic_fp32.h"
 #include "src/kernel_registry.h"
+#include "nnacl/infer/arithmetic_infer.h"
+#include "src/runtime/infer_manager.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -393,4 +395,19 @@ REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_FloorMod, LiteKernelCreator<Ari
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_SquaredDifference, LiteKernelCreator<ArithmeticCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Eltwise, LiteKernelCreator<ArithmeticCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_DivFusion, LiteKernelCreator<ArithmeticCPUKernel>)
+
+REG_INFER_SHAPE(add, mindspore::schema::PrimitiveType_AddFusion, ArithmeticInferShape)
+REG_INFER_SHAPE(div, mindspore::schema::PrimitiveType_DivFusion, ArithmeticInferShape)
+REG_INFER_SHAPE(eltwise, mindspore::schema::PrimitiveType_Eltwise, ArithmeticInferShape)
+REG_INFER_SHAPE(floor_div, mindspore::schema::PrimitiveType_FloorDiv, ArithmeticInferShape)
+REG_INFER_SHAPE(floor_mod, mindspore::schema::PrimitiveType_FloorMod, ArithmeticInferShape)
+REG_INFER_SHAPE(logical_and, mindspore::schema::PrimitiveType_LogicalAnd, ArithmeticInferShape)
+REG_INFER_SHAPE(logical_or, mindspore::schema::PrimitiveType_LogicalOr, ArithmeticInferShape)
+REG_INFER_SHAPE(maximum, mindspore::schema::PrimitiveType_Maximum, ArithmeticInferShape)
+REG_INFER_SHAPE(minimum, mindspore::schema::PrimitiveType_Minimum, ArithmeticInferShape)
+REG_INFER_SHAPE(mod, mindspore::schema::PrimitiveType_Mod, ArithmeticInferShape)
+REG_INFER_SHAPE(mul, mindspore::schema::PrimitiveType_MulFusion, ArithmeticInferShape)
+REG_INFER_SHAPE(realdiv, mindspore::schema::PrimitiveType_RealDiv, ArithmeticInferShape)
+REG_INFER_SHAPE(sub, mindspore::schema::PrimitiveType_SubFusion, ArithmeticInferShape)
+REG_INFER_SHAPE(squared_diff, mindspore::schema::PrimitiveType_SquaredDifference, ArithmeticInferShape)
 }  // namespace mindspore::kernel

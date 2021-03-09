@@ -16,6 +16,8 @@
 #include "src/runtime/kernel/arm/fp32/batch_to_space_fp32.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
+#include "src/runtime/infer_manager.h"
+#include "nnacl/infer/batch_to_space_infer.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -91,4 +93,5 @@ int BatchToSpaceCPUKernel::Run() {
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_BatchToSpace, LiteKernelCreator<BatchToSpaceCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_BatchToSpaceND, LiteKernelCreator<BatchToSpaceCPUKernel>)
+REG_INFER_SHAPE(batch_to_space, mindspore::schema::PrimitiveType_BatchToSpace, BatchToSpaceInferShape)
 }  // namespace mindspore::kernel

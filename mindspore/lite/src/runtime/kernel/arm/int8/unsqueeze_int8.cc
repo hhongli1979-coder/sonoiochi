@@ -20,6 +20,8 @@
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
 #include "src/runtime/runtime_api.h"
+#include "nnacl/infer/unsqueeze_infer.h"
+#include "src/runtime/infer_manager.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -94,4 +96,5 @@ int Unsqueezeint8CPUKernel::Run() {
 }
 
 REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_Unsqueeze, LiteKernelCreator<Unsqueezeint8CPUKernel>)
+REG_INFER_SHAPE(unsqueeze, mindspore::schema::PrimitiveType_Unsqueeze, UnsqueezeInferShape)
 }  // namespace mindspore::kernel

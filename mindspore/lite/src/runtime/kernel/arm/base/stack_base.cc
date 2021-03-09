@@ -20,6 +20,8 @@
 #include "nnacl/base/stack_base.h"
 #include "nnacl/stack_parameter.h"
 #include "include/errorcode.h"
+#include "src/runtime/infer_manager.h"
+#include "nnacl/infer/stack_infer.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -94,4 +96,5 @@ int StackBaseCPUKernel::Run() {
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Stack, LiteKernelCreator<StackBaseCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_Stack, LiteKernelCreator<StackBaseCPUKernel>)
+REG_INFER_SHAPE(stack, mindspore::schema::PrimitiveType_Stack, StackInferShape)
 }  // namespace mindspore::kernel

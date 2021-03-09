@@ -19,6 +19,8 @@
 #include "src/common/string_util.h"
 #include "src/kernel_registry.h"
 #include "src/runtime/runtime_api.h"
+#include "src/runtime/infer_manager.h"
+#include "nnacl/infer/lsh_projection_infer.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -158,4 +160,5 @@ void LshProjectionCPUKernel::LshProjectionDense(float *hash_seed_, int32_t *feat
 }
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_LshProjection, LiteKernelCreator<LshProjectionCPUKernel>)
+REG_INFER_SHAPE(lsh_projection, mindspore::schema::PrimitiveType_LshProjection, LshProjectionInferShape)
 }  // namespace mindspore::kernel

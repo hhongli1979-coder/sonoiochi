@@ -23,6 +23,8 @@
 #include "nnacl/base/space_to_depth_base.h"
 #include "include/errorcode.h"
 #include "src/runtime/runtime_api.h"
+#include "src/runtime/infer_manager.h"
+#include "nnacl/infer/space_to_depth_infer.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -106,4 +108,5 @@ int SpaceToDepthCPUKernel::Run() {
 }
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_SpaceToDepth, LiteKernelCreator<SpaceToDepthCPUKernel>)
+REG_INFER_SHAPE(space_to_depth, mindspore::schema::PrimitiveType_SpaceToDepth, SpaceToDepthInferShape)
 }  // namespace mindspore::kernel

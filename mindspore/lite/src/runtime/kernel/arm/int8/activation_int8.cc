@@ -23,6 +23,8 @@
 #include "src/kernel_registry.h"
 #include "src/runtime/runtime_api.h"
 #include "include/errorcode.h"
+#include "src/runtime/infer_manager.h"
+#include "nnacl/infer/common_infer.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -79,4 +81,5 @@ kernel::LiteKernel *CpuActivationInt8KernelCreator(const std::vector<lite::Tenso
 }
 
 REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_Activation, CpuActivationInt8KernelCreator)
+REG_INFER_SHAPE(activation, mindspore::schema::PrimitiveType_Activation, CommonInferShape)
 }  // namespace mindspore::kernel

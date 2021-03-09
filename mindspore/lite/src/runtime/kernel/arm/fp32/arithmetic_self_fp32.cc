@@ -16,6 +16,8 @@
 #include "src/runtime/kernel/arm/fp32/arithmetic_self_fp32.h"
 #include "src/kernel_registry.h"
 #include "nnacl/fp32/arithmetic_self_fp32.h"
+#include "nnacl/infer/common_infer.h"
+#include "src/runtime/infer_manager.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -134,4 +136,18 @@ REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Ceil, LiteKernelCreator<Arith
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Round, LiteKernelCreator<ArithmeticSelfCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Neg, LiteKernelCreator<ArithmeticSelfCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Reciprocal, LiteKernelCreator<ArithmeticSelfCPUKernel>)
+
+REG_INFER_SHAPE(abs, mindspore::schema::PrimitiveType_Abs, CommonInferShape)
+REG_INFER_SHAPE(cos, mindspore::schema::PrimitiveType_Cos, CommonInferShape)
+REG_INFER_SHAPE(log, mindspore::schema::PrimitiveType_Log, CommonInferShape)
+REG_INFER_SHAPE(square, mindspore::schema::PrimitiveType_Square, CommonInferShape)
+REG_INFER_SHAPE(sqrt, mindspore::schema::PrimitiveType_Sqrt, CommonInferShape)
+REG_INFER_SHAPE(rsqrt, mindspore::schema::PrimitiveType_Rsqrt, CommonInferShape)
+REG_INFER_SHAPE(sin, mindspore::schema::PrimitiveType_Sin, CommonInferShape)
+REG_INFER_SHAPE(logical_not, mindspore::schema::PrimitiveType_LogicalNot, CommonInferShape)
+REG_INFER_SHAPE(floor, mindspore::schema::PrimitiveType_Floor, CommonInferShape)
+REG_INFER_SHAPE(ceil, mindspore::schema::PrimitiveType_Ceil, CommonInferShape)
+REG_INFER_SHAPE(round, mindspore::schema::PrimitiveType_Round, CommonInferShape)
+REG_INFER_SHAPE(neg, mindspore::schema::PrimitiveType_Neg, CommonInferShape)
+REG_INFER_SHAPE(reciprocal, mindspore::schema::PrimitiveType_Reciprocal, CommonInferShape)
 }  // namespace mindspore::kernel

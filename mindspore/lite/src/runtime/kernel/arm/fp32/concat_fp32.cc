@@ -17,6 +17,8 @@
 #include "src/runtime/kernel/arm/fp32/concat_fp32.h"
 #include "src/kernel_registry.h"
 #include "schema/model_generated.h"
+#include "nnacl/infer/concat_infer.h"
+#include "src/runtime/infer_manager.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -75,4 +77,5 @@ int ConcatCPUKernel::Run() {
 
 REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_Concat, LiteKernelCreator<ConcatCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Concat, LiteKernelCreator<ConcatCPUKernel>)
+REG_INFER_SHAPE(concat, mindspore::schema::PrimitiveType_Concat, ConcatInferShape)
 }  // namespace mindspore::kernel

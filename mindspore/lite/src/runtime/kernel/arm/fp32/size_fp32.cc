@@ -17,6 +17,8 @@
 #include "src/runtime/kernel/arm/fp32/size_fp32.h"
 #include "src/kernel_registry.h"
 #include "schema/model_generated.h"
+#include "nnacl/infer/size_infer.h"
+#include "src/runtime/infer_manager.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -46,4 +48,5 @@ int SizeCPUKernel::Run() {
 
 REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_Size, LiteKernelCreator<SizeCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Size, LiteKernelCreator<SizeCPUKernel>)
+REG_INFER_SHAPE(size, mindspore::schema::PrimitiveType_Size, SizeInferShape)
 }  // namespace mindspore::kernel

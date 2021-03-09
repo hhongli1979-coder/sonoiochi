@@ -17,6 +17,13 @@
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
+#include "nnacl/infer/squeeze_infer.h"
+#include "nnacl/infer/reshape_infer.h"
+#include "nnacl/infer/flatten_grad_infer.h"
+#include "nnacl/infer/flatten_infer.h"
+#include "nnacl/infer/expand_dims_infer.h"
+#include "nnacl/infer/unsqueeze_infer.h"
+#include "src/runtime/infer_manager.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -92,4 +99,11 @@ REG_KERNEL(kCPU, kNumberTypeFloat16, PrimitiveType_Unsqueeze, LiteKernelCreator<
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Unsqueeze, LiteKernelCreator<ReshapeBaseCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_Unsqueeze, LiteKernelCreator<ReshapeBaseCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeInt64, PrimitiveType_Unsqueeze, LiteKernelCreator<ReshapeBaseCPUKernel>)
+
+REG_INFER_SHAPE(reshape, mindspore::schema::PrimitiveType_Reshape, ReshapeInferShape)
+REG_INFER_SHAPE(flatten, mindspore::schema::PrimitiveType_Flatten, FlattenInferShape)
+REG_INFER_SHAPE(flatten_grad, mindspore::schema::PrimitiveType_FlattenGrad, FlattenGradInferShape)
+REG_INFER_SHAPE(expand_dims, mindspore::schema::PrimitiveType_ExpandDims, ExpandDimsInferShape)
+REG_INFER_SHAPE(squeeze, mindspore::schema::PrimitiveType_Squeeze, SqueezeInferShape)
+REG_INFER_SHAPE(unsqueeze, mindspore::schema::PrimitiveType_Unsqueeze, UnsqueezeInferShape)
 }  // namespace mindspore::kernel

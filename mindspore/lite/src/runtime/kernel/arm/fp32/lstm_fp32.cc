@@ -21,6 +21,8 @@
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
 #include "nnacl/fp32/matmul_fp32.h"
+#include "nnacl/infer/lstm_infer.h"
+#include "src/runtime/infer_manager.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -252,4 +254,5 @@ int LstmCPUKernel::Run() {
 }
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_LSTM, LiteKernelCreator<LstmCPUKernel>)
+REG_INFER_SHAPE(lstm, mindspore::schema::PrimitiveType_LSTM, LstmInferShape)
 }  // namespace mindspore::kernel

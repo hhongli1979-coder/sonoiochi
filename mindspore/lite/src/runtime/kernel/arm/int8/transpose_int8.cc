@@ -16,6 +16,8 @@
 
 #include "src/runtime/kernel/arm/int8/transpose_int8.h"
 #include "src/runtime/runtime_api.h"
+#include "nnacl/infer/transpose_infer.h"
+#include "src/runtime/infer_manager.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -169,4 +171,5 @@ int TransposeInt8CPUKernel::Run() {
 }
 
 REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_Transpose, LiteKernelCreator<TransposeInt8CPUKernel>)
+REG_INFER_SHAPE(transpose, mindspore::schema::PrimitiveType_Transpose, TransposeInferShape)
 }  // namespace mindspore::kernel

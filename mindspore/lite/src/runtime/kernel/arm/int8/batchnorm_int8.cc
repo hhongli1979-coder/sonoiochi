@@ -21,6 +21,8 @@
 #include "include/errorcode.h"
 #include "src/runtime/runtime_api.h"
 #include "nnacl/batchnorm_parameter.h"
+#include "src/runtime/infer_manager.h"
+#include "nnacl/infer/fused_batchnorm_infer.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -199,4 +201,5 @@ int BatchnormInt8CPUKernel::Run() {
 
 REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_BatchNorm, LiteKernelCreator<BatchnormInt8CPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_FusedBatchNorm, LiteKernelCreator<BatchnormInt8CPUKernel>)
+REG_INFER_SHAPE(fused_batchnorm, mindspore::schema::PrimitiveType_FusedBatchNorm, FusedBatchNormInferShape)
 }  // namespace mindspore::kernel

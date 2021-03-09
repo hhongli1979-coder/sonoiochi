@@ -18,6 +18,8 @@
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
+#include "src/runtime/infer_manager.h"
+#include "nnacl/infer/broadcast_to_infer.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -56,4 +58,5 @@ int BroadcastToCPUKernel::Run() {
 }
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_BroadcastTo, LiteKernelCreator<BroadcastToCPUKernel>)
+REG_INFER_SHAPE(broadcast_to, mindspore::schema::PrimitiveType_BroadcastTo, BroadcastToInferShape)
 }  // namespace mindspore::kernel

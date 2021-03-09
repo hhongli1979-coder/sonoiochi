@@ -17,6 +17,8 @@
 #include "src/runtime/kernel/arm/fp32/unstack_fp32.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
+#include "nnacl/infer/unstack_infer.h"
+#include "src/runtime/infer_manager.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_OK;
@@ -79,4 +81,5 @@ int UnstackCPUKernel::Run() {
 }
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Unstack, LiteKernelCreator<UnstackCPUKernel>)
+REG_INFER_SHAPE(unstack, mindspore::schema::PrimitiveType_Unstack, UnstackInferShape)
 }  // namespace mindspore::kernel

@@ -17,6 +17,8 @@
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
 #include "src/tensorlist.h"
+#include "nnacl/infer/select_infer.h"
+#include "src/runtime/infer_manager.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -63,4 +65,5 @@ int SelectCPUKernel::Run() {
 }
 
 REG_KERNEL(kCPU, kNumberTypeBool, PrimitiveType_Select, LiteKernelCreator<SelectCPUKernel>)
+REG_INFER_SHAPE(select, mindspore::schema::PrimitiveType_Select, SelectInferShape)
 }  // namespace mindspore::kernel

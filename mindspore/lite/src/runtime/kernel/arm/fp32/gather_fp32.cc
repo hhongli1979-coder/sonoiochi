@@ -19,6 +19,8 @@
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "src/runtime/runtime_api.h"
+#include "nnacl/infer/gather_infer.h"
+#include "src/runtime/infer_manager.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -131,4 +133,5 @@ int GatherCPUKernel::AssignIndicesData(bool isIndicesInt32, int indices_num, lit
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Gather, LiteKernelCreator<GatherCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_Gather, LiteKernelCreator<GatherCPUKernel>)
+REG_INFER_SHAPE(gather, mindspore::schema::PrimitiveType_Gather, GatherInferShape)
 }  // namespace mindspore::kernel

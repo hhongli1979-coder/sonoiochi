@@ -30,13 +30,14 @@
 #ifdef ENABLE_ARM64
 #include "src/runtime/kernel/arm/int8/opt_op_handler.h"
 #endif
+#include "nnacl/infer/conv2d_infer.h"
+#include "src/runtime/infer_manager.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Conv2DFusion;
-using mindspore::schema::Format::Format_NHWC;
 
 namespace mindspore::kernel {
 void ConvolutionInt8CPUKernel::CheckSupportOptimize() {
@@ -247,8 +248,8 @@ int ConvolutionInt8CPUKernel::Run() {
 lite::Tensor *CreateFilterTensorInt8(TypeId data_type, std::vector<int> filter_shape,
                                      const std::vector<lite::Tensor *> &inputs, int copy_length, int index) {
   MS_ASSERT(data_type == kNumberTypeInt8);
-  auto filter_tensor =
-    new (std::nothrow) lite::Tensor(data_type, filter_shape, Format_NHWC, lite::Tensor::Category::CONST_TENSOR);
+  auto filter_tensor = new (std::nothrow) lite::Tensor(
+    data_type, filter_shape, static_cast<schema::Format>(Format_NHWC), lite::Tensor::Category::CONST_TENSOR);
   if (filter_tensor == nullptr) {
     MS_LOG(ERROR) << "new filter_tensor failed.";
     return nullptr;
@@ -268,8 +269,8 @@ lite::Tensor *CreateBiasTensorInt8(TypeId data_type, std::vector<int> bias_shape
                                    const std::vector<lite::Tensor *> &inputs, int new_out_channel, int index) {
   MS_ASSERT(data_type == kNumberTypeInt32);
   auto *origin_bias = inputs.at(kBiasIndex)->data_c();
-  auto bias_tensor =
-    new (std::nothrow) lite::Tensor(data_type, bias_shape, Format_NHWC, lite::Tensor::Category::CONST_TENSOR);
+  auto bias_tensor = new (std::nothrow)
+    lite::Tensor(data_type, bias_shape, static_cast<schema::Format>(Format_NHWC), lite::Tensor::Category::CONST_TENSOR);
   if (bias_tensor == nullptr) {
     MS_LOG(ERROR) << "new bias_tensor failed.";
     return nullptr;
@@ -469,4 +470,5 @@ kernel::LiteKernel *CpuConvInt8KernelCreator(const std::vector<lite::Tensor *> &
 }
 
 REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_Conv2DFusion, CpuConvInt8KernelCreator)
+REG_INFER_SHAPE(conv2d, mindspore::schema::PrimitiveType_Conv2DFusion, Conv2dInferShape)
 }  // namespace mindspore::kernel

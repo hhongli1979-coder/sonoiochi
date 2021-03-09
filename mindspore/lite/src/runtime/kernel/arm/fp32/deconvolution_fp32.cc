@@ -18,6 +18,8 @@
 #include "src/runtime/kernel/arm/fp32/deconvolution_winograd_fp32.h"
 #include "src/runtime/kernel/arm/fp32/deconvolution_depthwise_fp32.h"
 #include "src/runtime/runtime_api.h"
+#include "nnacl/infer/deconv2d_infer.h"
+#include "src/runtime/infer_manager.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -272,4 +274,5 @@ kernel::LiteKernel *CpuDeConvFp32KernelCreator(const std::vector<lite::Tensor *>
 }
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Conv2dTransposeFusion, CpuDeConvFp32KernelCreator)
+REG_INFER_SHAPE(conv2d_transpose, mindspore::schema::PrimitiveType_Conv2dTransposeFusion, Deconv2dInferShape)
 }  // namespace mindspore::kernel

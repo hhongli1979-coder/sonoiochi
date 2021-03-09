@@ -19,6 +19,8 @@
 #include "src/kernel_registry.h"
 #include "src/runtime/runtime_api.h"
 #include "include/errorcode.h"
+#include "nnacl/infer/power_infer.h"
+#include "src/runtime/infer_manager.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -78,4 +80,5 @@ int PowerCPUKernel::RunImpl(int task_id) {
 }
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_PowFusion, LiteKernelCreator<PowerCPUKernel>)
+REG_INFER_SHAPE(pow, mindspore::schema::PrimitiveType_PowFusion, PowerInferShape)
 }  // namespace mindspore::kernel

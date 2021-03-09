@@ -20,6 +20,8 @@
 #include "src/kernel_registry.h"
 #include "src/runtime/runtime_api.h"
 #include "include/errorcode.h"
+#include "nnacl/infer/common_infer.h"
+#include "src/runtime/infer_manager.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -83,4 +85,5 @@ int LocalResponseNormCPUKernel::Run() {
 }
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_LRN, LiteKernelCreator<LocalResponseNormCPUKernel>)
+REG_INFER_SHAPE(lrn, mindspore::schema::PrimitiveType_LRN, CommonInferShape)
 }  // namespace mindspore::kernel

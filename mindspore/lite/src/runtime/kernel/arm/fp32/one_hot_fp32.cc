@@ -20,6 +20,8 @@
 #include "src/runtime/runtime_api.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
+#include "nnacl/infer/one_hot_infer.h"
+#include "src/runtime/infer_manager.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -190,4 +192,5 @@ int OneHotCPUKernel::Run() {
 }
 
 REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_OneHot, LiteKernelCreator<OneHotCPUKernel>)
+REG_INFER_SHAPE(onehot, mindspore::schema::PrimitiveType_OneHot, OneHotInferShape)
 }  // namespace mindspore::kernel

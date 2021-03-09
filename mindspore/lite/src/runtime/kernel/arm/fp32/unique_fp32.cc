@@ -17,6 +17,8 @@
 #include "src/runtime/kernel/arm/fp32/unique_fp32.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
+#include "src/runtime/infer_manager.h"
+#include "nnacl/infer/unique_infer.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_OK;
@@ -45,4 +47,5 @@ int UniqueCPUKernel::Run() {
 }
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Unique, LiteKernelCreator<UniqueCPUKernel>)
+REG_INFER_SHAPE(unique, mindspore::schema::PrimitiveType_Unique, UniqueInferShape)
 }  // namespace mindspore::kernel

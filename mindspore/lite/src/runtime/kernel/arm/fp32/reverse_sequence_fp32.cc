@@ -17,6 +17,8 @@
 #include "src/runtime/kernel/arm/fp32/reverse_sequence_fp32.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
+#include "nnacl/infer/common_infer.h"
+#include "src/runtime/infer_manager.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_OK;
@@ -101,4 +103,5 @@ int ReverseSequenceCPUKernel::Run() {
 }
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_ReverseSequence, LiteKernelCreator<ReverseSequenceCPUKernel>)
+REG_INFER_SHAPE(reverse_squence, mindspore::schema::PrimitiveType_ReverseSequence, CommonInferShape)
 }  // namespace mindspore::kernel

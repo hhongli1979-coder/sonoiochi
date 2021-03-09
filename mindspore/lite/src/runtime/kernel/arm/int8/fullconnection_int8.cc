@@ -16,6 +16,8 @@
 
 #include "src/runtime/kernel/arm/int8/fullconnection_int8.h"
 #include "src/kernel_registry.h"
+#include "src/runtime/infer_manager.h"
+#include "nnacl/infer/full_connection_infer.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_OK;
@@ -59,4 +61,5 @@ int FullconnectionInt8CPUKernel::ReSize() {
 }
 
 REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_FullConnection, LiteKernelCreator<FullconnectionInt8CPUKernel>)
+REG_INFER_SHAPE(fullconnection, mindspore::schema::PrimitiveType_FullConnection, FullConnectionInferShape)
 }  // namespace mindspore::kernel

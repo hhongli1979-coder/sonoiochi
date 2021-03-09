@@ -21,6 +21,8 @@
 #include "src/runtime/runtime_api.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
+#include "nnacl/infer/arithmetic_infer.h"
+#include "src/runtime/infer_manager.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -132,4 +134,5 @@ int DivInt8CPUKernel::Run() {
 }
 
 REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_DivFusion, LiteKernelCreator<DivInt8CPUKernel>)
+REG_INFER_SHAPE(div, mindspore::schema::PrimitiveType_DivFusion, ArithmeticInferShape)
 }  // namespace mindspore::kernel

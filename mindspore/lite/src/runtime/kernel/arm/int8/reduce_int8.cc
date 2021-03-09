@@ -21,6 +21,8 @@
 #include "mindspore/lite/nnacl/int8/quantize.h"
 #include "nnacl/pack.h"
 #include "include/errorcode.h"
+#include "nnacl/infer/reduce_infer.h"
+#include "src/runtime/infer_manager.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -538,4 +540,5 @@ int ReduceInt8CPUKernel::CallReduceUnit(int task_id) {
 }
 
 REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_ReduceFusion, LiteKernelCreator<ReduceInt8CPUKernel>)
+REG_INFER_SHAPE(reduce, mindspore::schema::PrimitiveType_ReduceFusion, ReduceInferShape)
 }  // namespace mindspore::kernel

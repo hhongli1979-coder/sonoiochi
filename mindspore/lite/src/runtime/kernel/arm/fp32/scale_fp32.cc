@@ -21,6 +21,8 @@
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
 #include "src/runtime/runtime_api.h"
+#include "nnacl/infer/common_infer.h"
+#include "src/runtime/infer_manager.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -197,4 +199,5 @@ int ScaleCPUKernel::Run() {
 }
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_ScaleFusion, LiteKernelCreator<ScaleCPUKernel>)
+REG_INFER_SHAPE(scale, mindspore::schema::PrimitiveType_ScaleFusion, CommonInferShape)
 }  // namespace mindspore::kernel

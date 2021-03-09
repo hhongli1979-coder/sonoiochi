@@ -17,6 +17,8 @@
 #include "src/runtime/kernel/arm/int8/squeeze_int8.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
+#include "nnacl/infer/squeeze_infer.h"
+#include "src/runtime/infer_manager.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -117,4 +119,5 @@ int SqueezeInt8CPUKernel::DoExecute(int task_id) {
 }
 
 REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_Squeeze, LiteKernelCreator<SqueezeInt8CPUKernel>)
+REG_INFER_SHAPE(squeeze, mindspore::schema::PrimitiveType_Squeeze, SqueezeInferShape)
 }  // namespace mindspore::kernel

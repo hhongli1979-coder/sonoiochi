@@ -25,6 +25,8 @@
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
 #include "src/runtime/runtime_api.h"
+#include "nnacl/infer/conv2d_infer.h"
+#include "src/runtime/infer_manager.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -32,7 +34,6 @@ using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_INFER_INVALID;
 using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Conv2DFusion;
-using mindspore::schema::Format::Format_NHWC;
 
 namespace mindspore::kernel {
 float *ConvolutionDelegateCPUKernel::CopyData(lite::Tensor *tensor) {
@@ -170,7 +171,8 @@ void FreeMemory(const std::vector<kernel::LiteKernel *> &group_convs, const std:
 }
 
 lite::Tensor *CreateInputTensor(TypeId data_type, const std::vector<int> &in_shape, bool infered_flag) {
-  auto in_tensor = new (std::nothrow) lite::Tensor(data_type, in_shape, Format_NHWC, lite::Tensor::Category::VAR);
+  auto in_tensor = new (std::nothrow)
+    lite::Tensor(data_type, in_shape, static_cast<schema::Format>(Format_NHWC), lite::Tensor::Category::VAR);
   if (in_tensor == nullptr) {
     MS_LOG(ERROR) << "new in_tensor failed.";
     return nullptr;
@@ -188,8 +190,8 @@ lite::Tensor *CreateInputTensor(TypeId data_type, const std::vector<int> &in_sha
 
 // weight and bias are const
 static lite::Tensor *CreateConstTensorFp32(lite::Tensor *tensor, const std::vector<int> &shape, const int index) {
-  auto new_tensor =
-    new (std::nothrow) lite::Tensor(tensor->data_type(), shape, Format_NHWC, lite::Tensor::Category::CONST_TENSOR);
+  auto new_tensor = new (std::nothrow) lite::Tensor(
+    tensor->data_type(), shape, static_cast<schema::Format>(Format_NHWC), lite::Tensor::Category::CONST_TENSOR);
   if (new_tensor == nullptr) {
     MS_LOG(ERROR) << "Create new_tensor failed.";
     return nullptr;
@@ -403,4 +405,5 @@ kernel::LiteKernel *CpuConvFp32KernelCreator(const std::vector<lite::Tensor *> &
 }
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Conv2DFusion, CpuConvFp32KernelCreator)
+REG_INFER_SHAPE(conv2d, mindspore::schema::PrimitiveType_Conv2DFusion, Conv2dInferShape)
 }  // namespace mindspore::kernel

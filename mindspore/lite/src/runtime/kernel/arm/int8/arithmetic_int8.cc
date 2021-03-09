@@ -22,6 +22,9 @@
 #include "src/kernel_registry.h"
 #include "src/runtime/runtime_api.h"
 #include "include/errorcode.h"
+#include "nnacl/infer/arithmetic_infer.h"
+#include "nnacl/infer/arithmetic_compare_infer.h"
+#include "src/runtime/infer_manager.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -194,4 +197,12 @@ REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_LessEqual, CpuArithmeticInt8Kern
 REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_Greater, CpuArithmeticInt8KernelCreator)
 REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_GreaterEqual, CpuArithmeticInt8KernelCreator)
 REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_Eltwise, CpuArithmeticInt8KernelCreator)
+
+REG_INFER_SHAPE(equal, mindspore::schema::PrimitiveType_Equal, ArithmeticCompareInferShape)
+REG_INFER_SHAPE(not_equal, mindspore::schema::PrimitiveType_NotEqual, ArithmeticCompareInferShape)
+REG_INFER_SHAPE(less, mindspore::schema::PrimitiveType_Less, ArithmeticCompareInferShape)
+REG_INFER_SHAPE(less_equal, mindspore::schema::PrimitiveType_LessEqual, ArithmeticCompareInferShape)
+REG_INFER_SHAPE(greater, mindspore::schema::PrimitiveType_Greater, ArithmeticCompareInferShape)
+REG_INFER_SHAPE(greater_equal, mindspore::schema::PrimitiveType_GreaterEqual, ArithmeticCompareInferShape)
+REG_INFER_SHAPE(eltwise, mindspore::schema::PrimitiveType_Eltwise, ArithmeticInferShape)
 }  // namespace mindspore::kernel

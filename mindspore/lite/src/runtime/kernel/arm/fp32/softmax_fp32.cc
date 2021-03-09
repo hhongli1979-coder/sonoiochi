@@ -21,6 +21,8 @@
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
+#include "nnacl/infer/softmax_infer.h"
+#include "src/runtime/infer_manager.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -112,4 +114,5 @@ int SoftmaxCPUKernel::Run() {
 }
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Softmax, LiteKernelCreator<SoftmaxCPUKernel>)
+REG_INFER_SHAPE(softmax, mindspore::schema::PrimitiveType_Softmax, SoftMaxInferShape)
 }  // namespace mindspore::kernel

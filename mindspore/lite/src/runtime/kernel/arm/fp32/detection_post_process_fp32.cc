@@ -19,6 +19,8 @@
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
 #include "nnacl/int8/quant_dtype_cast_int8.h"
+#include "src/runtime/infer_manager.h"
+#include "nnacl/infer/detection_post_process_infer.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -38,4 +40,5 @@ int DetectionPostProcessCPUKernel::GetInputData() {
 }
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_DetectionPostProcess,
            LiteKernelCreator<DetectionPostProcessCPUKernel>)
+REG_INFER_SHAPE(dpp, mindspore::schema::PrimitiveType_DetectionPostProcess, DetectionPostProcessInferShape)
 }  // namespace mindspore::kernel
