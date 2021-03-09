@@ -487,12 +487,12 @@ class MeanShift(nn.Conv2d):
         super(MeanShift, self).__init__(3, 3, kernel_size=1)
         self.reshape = P.Reshape()
         self.eye = P.Eye()
-        std = Tensor(rgb_std, msdytpe.float32)
+        std = Tensor(rgb_std, mstype.float32)
         self.weight.set_data(
-            self.reshape(self.eye(3, 3, msdytpe.float32), (3, 3, 1, 1)) / self.reshape(std, (3, 1, 1, 1)))
+            self.reshape(self.eye(3, 3, mstype.float32), (3, 3, 1, 1)) / self.reshape(std, (3, 1, 1, 1)))
         self.weight.requires_grad = False
         self.bias = Parameter(
-            sign * rgb_range * Tensor(rgb_mean, msdytpe.float32) / std, name='bias', requires_grad=False)
+            sign * rgb_range * Tensor(rgb_mean, mstype.float32) / std, name='bias', requires_grad=False)
         self.has_bias = True
 
 
@@ -828,7 +828,7 @@ class _stride_unfold_(nn.Cell):
         cc_2 = P.Concat(axis=2)
         cc_3 = P.Concat(axis=3)
         unf_x = P.Zeros()((N, C, NumBlock_x * self.kernel_size,
-                           NumBlock_y * self.kernel_size), msdytpe.float32)
+                           NumBlock_y * self.kernel_size), mstype.float32)
         N, C, H, W = unf_x.shape
         for i in range(NumBlock_x):
             for j in range(NumBlock_y):
@@ -883,7 +883,7 @@ class _stride_fold_(nn.Cell):
                 leftup_idx.append(i)
             NumBlock = len(leftup_idx)
             fold_x = P.Zeros()((N, C, (NumBlock - 1) * self.stride + self.kernel_size[0],
-                                (NumBlock - 1) * self.stride + self.kernel_size[0]), msdytpe.float32)
+                                (NumBlock - 1) * self.stride + self.kernel_size[0]), mstype.float32)
 
             for i in range(NumBlock):
                 for j in range(NumBlock):
@@ -912,7 +912,7 @@ class _stride_fold_(nn.Cell):
             for i in range(NumBlock_y):
                 leftup_idx_y.append(i * self.kernel_size[1])
             fold_x = P.Zeros()((N, C, (NumBlock_x - 1) * self.stride + self.kernel_size[0],
-                                (NumBlock_y - 1) * self.stride + self.kernel_size[1]), msdytpe.float32)
+                                (NumBlock_y - 1) * self.stride + self.kernel_size[1]), mstype.float32)
             for i in range(NumBlock_x):
                 for j in range(NumBlock_y):
                     fold_i = i * self.stride
