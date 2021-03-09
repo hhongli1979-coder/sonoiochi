@@ -21,7 +21,6 @@ from mindspore.common import set_seed
 from src.config import cifar_cfg, imagenet_cfg
 from src.dataset import create_dataset_cifar10, create_dataset_imagenet
 import src.ResNet50_BAM as ResNet_BAM
-# import src.ResNet50_CBAM as ResNet_CBAM
 from src.CrossEntropySmooth import CrossEntropySmooth
 
 set_seed(1)
@@ -125,7 +124,7 @@ if __name__ == '__main__':
     batch_num = dataset.get_dataset_size()
 
     net = ResNet_BAM.ResidualNet("ImageNet", 50, cfg.num_classes, "BAM")
-    # net = ResNet_CBAM.ResidualNet("ImageNet", 50, cfg.num_classes, "CBAM")
+    # net = ResNet_BAM.ResidualNet("ImageNet", 50, cfg.num_classes, "CBAM")
     # Continue training if set pre_trained to be True
     if cfg.pre_trained:
         param_dict = load_checkpoint(cfg.checkpoint_path)
