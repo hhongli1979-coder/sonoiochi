@@ -261,10 +261,10 @@ union PrimitiveType {
     AbsGrad,
     EluGrad,
     GeluGrad,
-    SqrtGrad,
     RsqrtGrad,
-    ResizeGrad,
-    LayerNormGrad
+    SqrtGrad,
+    LayerNormGrad,
+    ResizeGrad
 }
 
 enum QuantType: int {
