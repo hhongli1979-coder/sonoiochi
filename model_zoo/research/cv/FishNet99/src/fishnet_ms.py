@@ -11,11 +11,13 @@ conv_weight_init = 'HeUniform'
 
 
 class adaptiveavgpool2d_ms(nn.Cell):
+    """adaptiveavgpool2d_ms"""
     def __init__(self):
         super(adaptiveavgpool2d_ms, self).__init__()
         self.ada_pool = P.ReduceMean(keep_dims=True)
 
     def construct(self, x):
+        """construct"""
         x = self.ada_pool(x, (2, 3))
         return x
 
@@ -60,6 +62,7 @@ class ResBlock_with_shortcut(nn.Cell):  # 6_1
         self.add_1 = P.Add()  # ///
 
     def construct(self, x):
+        """construct"""
         return self.add_1(self.layers(x), self.shortcut(x))  # ////
 
 
@@ -88,6 +91,7 @@ class ResBlock_without_shortcut(nn.Cell):  # 6_2
         self.add_2 = P.Add()  # ///
 
     def construct(self, x):
+        """construct"""
         return self.add_2(self.layers_(x), x)  # ////
 
 
@@ -107,6 +111,7 @@ class TransferBlock(nn.Cell):  # 10
                                                          for _ in range(0, num_blk)]])  # 10 ==> 6_2
 
     def construct(self, x):
+        """construct"""
         return self.layers_TransferBlock(x)
 
 
@@ -134,6 +139,7 @@ class DownStage(nn.Cell):  # 5
         ])
 
     def construct(self, x):
+        """construct"""
         return self.layer_DownStage(x)
 
 
@@ -161,10 +167,12 @@ class UpStage(nn.Cell):  # 9
         ])
 
     def construct(self, x):
+        """construct"""
         return self.layer_UpStage(x)
 
 
 class channel_reduction_ms(nn.Cell):  # ///
+    """channel_reduction_ms"""
     def __init__(self, kk):
         super(channel_reduction_ms, self).__init__()
         self.shape_ = P.Shape()  # ///
@@ -173,6 +181,7 @@ class channel_reduction_ms(nn.Cell):  # ///
         self.redece_sum = P.ReduceSum(keep_dims=False)
 
     def construct(self, x):
+        """construct"""
         n, c, h_, w_ = self.shape_(x)
         x = self.redece_sum(self.reshape_(x, (n, c // self.kk, self.kk, h_, w_)), 2)
         return x
@@ -196,6 +205,7 @@ class FishTail(nn.Cell):  # 4
         self.layer_FishTail = DownStage(in_c, out_c, num_blk)  # 4 ==> 5
 
     def construct(self, x):
+        """construct"""
         x = self.layer_FishTail(x)
         return x
 
@@ -244,6 +254,7 @@ class Bridge(nn.Cell):  # 7
         self.mul_ = P.Mul()
 
     def construct(self, x):
+        """construct"""
         x = self.stem(x)
         att = self.se_block(x)
         out = self.layers_Bridge(x)
@@ -271,6 +282,7 @@ class FishBody_0(nn.Cell):  # 8
         self.concat = P.Concat(1)  # ///
 
     def construct(self, x, trans_x):
+        """construct"""
         x = self.layer_FishBody(x)
         x = self.add_up(x)  # ///
         trans_x = self.transfer(trans_x)
@@ -278,11 +290,13 @@ class FishBody_0(nn.Cell):  # 8
 
 
 class par_ms_0(nn.Cell):  # ///
+    """par_ms_0"""
     def __init__(self):
         super(par_ms_0, self).__init__()
         self.P_up = P.ResizeNearestNeighbor((14, 14))  # 只有Ascend有P.ResizeBilinear()
 
     def construct(self, x):
+        """construct"""
         x = self.P_up(x)
         return x
 
@@ -308,6 +322,7 @@ class FishBody_1(nn.Cell):  # 8
         self.concat = P.Concat(1)  # ///
 
     def construct(self, x, trans_x):
+        """construct"""
         x = self.layer_FishBody(x)
         x = self.add_up(x)  # ///
         trans_x = self.transfer(trans_x)
@@ -315,11 +330,13 @@ class FishBody_1(nn.Cell):  # 8
 
 
 class par_ms_1(nn.Cell):  # ///
+    """par_ms_1"""
     def __init__(self):
         super(par_ms_1, self).__init__()
         self.P_up = P.ResizeNearestNeighbor((28, 28))
 
     def construct(self, x):
+        """construct"""
         x = self.P_up(x)
         return x
 
@@ -345,6 +362,7 @@ class FishBody_2(nn.Cell):  # 8
         self.concat = P.Concat(1)  # ///
 
     def construct(self, x, trans_x):
+        """construct"""
         x = self.layer_FishBody(x)
         x = self.add_up(x)  # ///
         trans_x = self.transfer(trans_x)
@@ -352,11 +370,13 @@ class FishBody_2(nn.Cell):  # 8
 
 
 class par_ms_2(nn.Cell):  # ///
+    """par_ms_2"""
     def __init__(self):
         super(par_ms_2, self).__init__()
         self.P_up = P.ResizeNearestNeighbor((56, 56))
 
     def construct(self, x):
+        """construct"""
         x = self.P_up(x)
         return x
 
@@ -387,6 +407,7 @@ class FishHead(nn.Cell):  # 11
         self.concat_ = P.Concat(1)  # ///
 
     def construct(self, x, trans_x):
+        """construct"""
         x = self.layer_FishHead(x)
         trans_x = self.transfer(trans_x)
         return self.concat_((x, trans_x))  # ////
@@ -479,6 +500,7 @@ class Fishnet(nn.Cell):  # 3
         self.squeeze_ = P.Squeeze(2)  # ///
 
     def construct(self, x):
+        """construct"""
         stem = self.stem(x)
         tail_features = [stem]  # 列表，最终长度为4，元素为张量，每个张量为四维
         for t in self.tail_layer:
