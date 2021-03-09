@@ -60,10 +60,10 @@ def select_sampler(num_samples, input_sampler, shuffle, num_shards, shard_id):
             return SubsetSampler(input_sampler, num_samples)
         if not isinstance(input_sampler, str) and validator.is_iterable(input_sampler):
             # in this case, the user passed in their own sampler object that's not of type BuiltinSampler
-            return IterSampler(input_sampler)
+            return IterSampler(num_samples, input_sampler)
         if isinstance(input_sampler, int):
             return SubsetSampler([input_sampler])
-        raise TypeError('Unsupported sampler object of type ({})'.format(type(input_sampler)))
+        return input_sampler
     if shuffle is None:
         if num_shards is not None:
             # If shuffle is not specified, sharding enabled, use distributed random sampler
@@ -748,8 +748,9 @@ class IterSampler(Sampler):
         RuntimeError: If num_samples is a negative value.
      """
 
-    def __init__(self, sampler):
-        super().__init__(num_samples=len(sampler))
+    def __init__(self, num_samples, sampler):
+        super().__init__(num_samples=num_samples)
+        print("my sampler size is", len(sampler))
         self.sampler = sampler
 
     def __iter__(self):
