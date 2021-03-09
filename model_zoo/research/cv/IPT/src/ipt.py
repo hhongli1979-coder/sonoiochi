@@ -893,10 +893,7 @@ class _stride_fold_(nn.Cell):
                     org_j = leftup_idx[j]
                     fills = large_x[:, :, org_i:org_i + self.kernel_size[0],
                                     org_j:org_j + self.kernel_size[1]]
-                    fold_x += cc_3((cc_3((zeroslike(fold_x[:, :, :, :fold_j]), cc_2((cc_2((
-                                   zeroslike(fold_x[:, :, :fold_i, fold_j:fold_j + self.kernel_size[1]]), fills)),
-                                        zeroslike(fold_x[:, :, fold_i  + self.kernel_size[0]:,fold_j:fold_j
-                                            + self.kernel_size[1]]))))),zeroslike(fold_x[:, :, :, fold_j + self.kernel_size[1]:])))
+                    fold_x += cc_3((cc_3((zeroslike(fold_x[:, :, :, :fold_j]), cc_2((cc_2((zeroslike(fold_x[:, :, :fold_i, fold_j:fold_j + self.kernel_size[1]]), fills)), zeroslike(fold_x[:, :, fold_i  + self.kernel_size[0]:, fold_j:fold_j + self.kernel_size[1]]))))),zeroslike(fold_x[:, :, :, fold_j + self.kernel_size[1]:]))) #pylint: disable=line-too-long
             y = fold_x
         else:
             NumBlock_x = int(
