@@ -1,4 +1,4 @@
-''''''
+'''stride'''
 # Copyright 2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -13,14 +13,14 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-import mindspore
 import numpy as np
 from mindspore import nn
 from mindspore.ops import operations as P
+from mindspore.common import dtype as mstype
 
 
 class _stride_unfold_(nn.Cell):
-    ''''''
+    '''stride'''
 
     def __init__(self,
                  kernel_size,
@@ -38,6 +38,7 @@ class _stride_unfold_(nn.Cell):
         self.unfold = _unfold_(kernel_size)
 
     def construct(self, x):
+        """stride"""
         N, C, H, W = x.shape
         leftup_idx_x = []
         leftup_idx_y = []
@@ -52,7 +53,8 @@ class _stride_unfold_(nn.Cell):
         zeroslike = P.ZerosLike()
         cc_2 = P.Concat(axis=2)
         cc_3 = P.Concat(axis=3)
-        unf_x = P.Zeros()((N, C, NumBlock_x * self.kernel_size, NumBlock_y * self.kernel_size), mindspore.float32)
+        unf_x = P.Zeros()((N, C, NumBlock_x * self.kernel_size,
+                           NumBlock_y * self.kernel_size), mstype.float32)
         N, C, H, W = unf_x.shape
         for i in range(NumBlock_x):
             for j in range(NumBlock_y):
@@ -60,17 +62,18 @@ class _stride_unfold_(nn.Cell):
                 unf_j = j * self.kernel_size
                 org_i = leftup_idx_x[i]
                 org_j = leftup_idx_y[j]
-                fills = x[:, :, org_i:org_i + self.kernel_size, org_j:org_j + self.kernel_size]
+                fills = x[:, :, org_i:org_i + self.kernel_size,
+                          org_j:org_j + self.kernel_size]
                 unf_x += cc_3((cc_3((zeroslike(unf_x[:, :, :, :unf_j]), cc_2((cc_2(
                     (zeroslike(unf_x[:, :, :unf_i, unf_j:unf_j + self.kernel_size]), fills)), zeroslike(
-                    unf_x[:, :, unf_i + self.kernel_size:, unf_j:unf_j + self.kernel_size]))))),
+                        unf_x[:, :, unf_i + self.kernel_size:, unf_j:unf_j + self.kernel_size]))))),
                                zeroslike(unf_x[:, :, :, unf_j + self.kernel_size:])))
         y = self.unfold(unf_x)
         return y
 
 
 class _stride_fold_(nn.Cell):
-    ''''''
+    '''stride'''
 
     def __init__(self,
                  kernel_size,
@@ -78,8 +81,7 @@ class _stride_fold_(nn.Cell):
                  stride=-1):
 
         super(_stride_fold_, self).__init__()
-
-        if isinstance(kernel_size, list) or isinstance(kernel_size, tuple):
+        if isinstance(kernel_size, (list, tuple)):
             self.kernel_size = kernel_size
         else:
             self.kernel_size = [kernel_size, kernel_size]
@@ -96,15 +98,16 @@ class _stride_fold_(nn.Cell):
         self.fold = _fold_(kernel_size)
 
     def construct(self, x):
+        '''stride'''
         if self.output_shape[0] == -1:
             large_x = self.fold(x)
-            N, C, H, W = large_x.shape
+            N, C, H, _ = large_x.shape
             leftup_idx = []
             for i in range(0, H, self.kernel_size[0]):
                 leftup_idx.append(i)
             NumBlock = len(leftup_idx)
             fold_x = P.Zeros()((N, C, (NumBlock - 1) * self.stride + self.kernel_size[0],
-                                (NumBlock - 1) * self.stride + self.kernel_size[0]), mindspore.float32)
+                                (NumBlock - 1) * self.stride + self.kernel_size[0]), mstype.float32)
 
             for i in range(NumBlock):
                 for j in range(NumBlock):
@@ -112,19 +115,23 @@ class _stride_fold_(nn.Cell):
                     fold_j = j * self.stride
                     org_i = leftup_idx[i]
                     org_j = leftup_idx[j]
-                    fills = x[:, :, org_i:org_i + self.kernel_size[0], org_j:org_j + self.kernel_size[1]]
+                    fills = x[:, :, org_i:org_i + self.kernel_size[0],
+                              org_j:org_j + self.kernel_size[1]]
                     fold_x += cc_3((cc_3((zeroslike(fold_x[:, :, :, :fold_j]), cc_2((cc_2(
                         (zeroslike(fold_x[:, :, :fold_i, fold_j:fold_j + self.kernel_size[1]]), fills)), zeroslike(
-                        fold_x[:, :, fold_i + self.kernel_size[0]:, fold_j:fold_j + self.kernel_size[1]]))))),
+                            fold_x[:, :, fold_i + self.kernel_size[0]:, fold_j:fold_j + self.kernel_size[1]]))))),
                                     zeroslike(fold_x[:, :, :, fold_j + self.kernel_size[1]:])))
             y = fold_x
         else:
-            NumBlock_x = int((self.output_shape[0] - self.kernel_size[0]) / self.stride + 1)
-            NumBlock_y = int((self.output_shape[1] - self.kernel_size[1]) / self.stride + 1)
-            large_shape = [NumBlock_x * self.kernel_size[0], NumBlock_y * self.kernel_size[1]]
+            NumBlock_x = int(
+                (self.output_shape[0] - self.kernel_size[0]) / self.stride + 1)
+            NumBlock_y = int(
+                (self.output_shape[1] - self.kernel_size[1]) / self.stride + 1)
+            large_shape = [NumBlock_x * self.kernel_size[0],
+                           NumBlock_y * self.kernel_size[1]]
             self.fold = _fold_(self.kernel_size, large_shape)
             large_x = self.fold(x)
-            N, C, H, W = large_x.shape
+            N, C, H, _ = large_x.shape
             leftup_idx_x = []
             leftup_idx_y = []
             for i in range(NumBlock_x):
@@ -132,24 +139,25 @@ class _stride_fold_(nn.Cell):
             for i in range(NumBlock_y):
                 leftup_idx_y.append(i * self.kernel_size[1])
             fold_x = P.Zeros()((N, C, (NumBlock_x - 1) * self.stride + self.kernel_size[0],
-                                (NumBlock_y - 1) * self.stride + self.kernel_size[1]), mindspore.float32)
+                                (NumBlock_y - 1) * self.stride + self.kernel_size[1]), mstype.float32)
             for i in range(NumBlock_x):
                 for j in range(NumBlock_y):
                     fold_i = i * self.stride
                     fold_j = j * self.stride
                     org_i = leftup_idx_x[i]
                     org_j = leftup_idx_y[j]
-                    fills = x[:, :, org_i:org_i + self.kernel_size[0], org_j:org_j + self.kernel_size[1]]
+                    fills = x[:, :, org_i:org_i + self.kernel_size[0],
+                              org_j:org_j + self.kernel_size[1]]
                     fold_x += cc_3((cc_3((zeroslike(fold_x[:, :, :, :fold_j]), cc_2((cc_2(
                         (zeroslike(fold_x[:, :, :fold_i, fold_j:fold_j + self.kernel_size[1]]), fills)), zeroslike(
-                        fold_x[:, :, fold_i + self.kernel_size[0]:, fold_j:fold_j + self.kernel_size[1]]))))),
+                            fold_x[:, :, fold_i + self.kernel_size[0]:, fold_j:fold_j + self.kernel_size[1]]))))),
                                     zeroslike(fold_x[:, :, :, fold_j + self.kernel_size[1]:])))
             y = fold_x
         return y
 
 
 class _unfold_(nn.Cell):
-    ''''''
+    '''stride'''
 
     def __init__(self,
                  kernel_size,
@@ -164,6 +172,7 @@ class _unfold_(nn.Cell):
         self.transpose = P.Transpose()
 
     def construct(self, x):
+        '''stride'''
         N, C, H, W = x.shape
         numH = int(H / self.kernel_size)
         numW = int(W / self.kernel_size)
@@ -173,7 +182,8 @@ class _unfold_(nn.Cell):
 
         output_img = self.transpose(output_img, (0, 1, 2, 4, 3))
 
-        output_img = self.reshape(output_img, (N, C, int(numH * numW), self.kernel_size, self.kernel_size))
+        output_img = self.reshape(output_img, (N, C, int(
+            numH * numW), self.kernel_size, self.kernel_size))
 
         output_img = self.transpose(output_img, (0, 2, 1, 4, 3))
 
@@ -182,7 +192,7 @@ class _unfold_(nn.Cell):
 
 
 class _fold_(nn.Cell):
-    ''''''
+    '''stride'''
 
     def __init__(self,
                  kernel_size,
@@ -191,7 +201,7 @@ class _fold_(nn.Cell):
 
         super(_fold_, self).__init__()
 
-        if isinstance(kernel_size, list) or isinstance(kernel_size, tuple):
+        if isinstance(kernel_size, (list, tuple)):
             self.kernel_size = kernel_size
         else:
             self.kernel_size = [kernel_size, kernel_size]
@@ -204,6 +214,7 @@ class _fold_(nn.Cell):
         self.transpose = P.Transpose()
 
     def construct(self, x):
+        '''stride'''
         N, C, L = x.shape
         org_C = int(L / self.kernel_size[0] / self.kernel_size[1])
         if self.output_shape[0] == -1:
@@ -217,10 +228,12 @@ class _fold_(nn.Cell):
             numH = int(org_H / self.kernel_size[0])
             numW = int(org_W / self.kernel_size[1])
 
-        output_img = self.reshape(x, (N, C, org_C, self.kernel_size[0], self.kernel_size[1]))
+        output_img = self.reshape(
+            x, (N, C, org_C, self.kernel_size[0], self.kernel_size[1]))
 
         output_img = self.transpose(output_img, (0, 2, 1, 3, 4))
-        output_img = self.reshape(output_img, (N, org_C, numH, numW, self.kernel_size[0], self.kernel_size[1]))
+        output_img = self.reshape(
+            output_img, (N, org_C, numH, numW, self.kernel_size[0], self.kernel_size[1]))
 
         output_img = self.transpose(output_img, (0, 1, 2, 4, 3, 5))
 

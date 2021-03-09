@@ -1,4 +1,4 @@
-""""""
+"""srdata"""
 # Copyright 2021 Huawei Technologies Co., Ltd
 
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -25,7 +25,7 @@ import imageio
 
 
 def search(root, target="JPEG"):
-    """"""
+    """srdata"""
     item_list = []
     items = os.listdir(root)
     for item in items:
@@ -42,7 +42,7 @@ def search(root, target="JPEG"):
 
 
 def search_dehaze(root, target="JPEG"):
-    """"""
+    """srdata"""
     item_list = []
     items = os.listdir(root)
     for item in items:
@@ -57,7 +57,7 @@ def search_dehaze(root, target="JPEG"):
 
 
 class SRData():
-    """"""
+    """srdata"""
 
     def __init__(self, args, name='', train=True, benchmark=False):
         self.args = args
@@ -73,7 +73,8 @@ class SRData():
         if self.args.derain:
             self.derain_test = os.path.join(args.dir_data, "Rain100L")
             self.derain_lr_test = search(self.derain_test, "rain")
-            self.derain_hr_test = [path.replace("rainy/", "no") for path in self.derain_lr_test]
+            self.derain_hr_test = [path.replace(
+                "rainy/", "no") for path in self.derain_lr_test]
         self._set_filesystem(args.dir_data)
         if args.ext.find('img') < 0:
             path_bin = os.path.join(self.apath, 'bin')
@@ -117,7 +118,7 @@ class SRData():
 
     # Below functions as used to prepare images
     def _scan(self):
-        """"""
+        """srdata"""
         names_hr = sorted(
             glob.glob(os.path.join(self.dir_hr, '*' + self.ext[0]))
         )
@@ -152,9 +153,10 @@ class SRData():
 
     def __getitem__(self, idx):
         if self.args.model == 'vtip' and self.args.derain and self.scale[
-            self.idx_scale] == 1 and not self.args.finetune:
+                self.idx_scale] == 1 and not self.args.finetune:
             norain, rain, _ = self._load_rain_test(idx)
-            pair = common.set_channel(*[rain, norain], n_channels=self.args.n_colors)
+            pair = common.set_channel(
+                *[rain, norain], n_channels=self.args.n_colors)
             pair_t = common.np2Tensor(*pair, rgb_range=self.args.rgb_range)
             return pair_t[0], pair_t[1]
         if self.args.model == 'vtip' and self.args.denoise and self.scale[self.idx_scale] == 1:
@@ -182,13 +184,13 @@ class SRData():
         return len(self.images_hr)
 
     def _get_index(self, idx):
-        """"""
+        """srdata"""
         if self.train:
             return idx % len(self.images_hr)
         return idx
 
     def _load_file_hr(self, idx):
-        """"""
+        """srdata"""
         idx = self._get_index(idx)
         f_hr = self.images_hr[idx]
 
@@ -202,7 +204,7 @@ class SRData():
         return hr, filename
 
     def _load_rain(self, idx, rain_img=False):
-        """"""
+        """srdata"""
         idx = random.randint(0, len(self.derain_img_list) - 1)
         f_lr = self.derain_img_list[idx]
         if rain_img:
@@ -213,7 +215,7 @@ class SRData():
         return lr
 
     def _load_rain_test(self, idx):
-        """"""
+        """srdata"""
         f_hr = self.derain_hr_test[idx]
         f_lr = self.derain_lr_test[idx]
         filename, _ = os.path.splitext(os.path.basename(f_lr))
@@ -222,7 +224,7 @@ class SRData():
         return norain, rain, filename
 
     def _load_denoise(self, idx):
-        """"""
+        """srdata"""
         idx = self._get_index(idx)
         f_lr = self.images_hr[idx]
         norain = imageio.imread(f_lr)
@@ -230,7 +232,7 @@ class SRData():
         return norain, rain
 
     def _load_file(self, idx):
-        """"""
+        """srdata"""
         idx = self._get_index(idx)
 
         f_hr = self.images_hr[idx]
@@ -249,7 +251,7 @@ class SRData():
         return lr, hr, filename
 
     def get_patch_hr(self, hr):
-        """"""
+        """srdata"""
         if self.train:
             hr = self.get_patch_img_hr(
                 hr,
@@ -260,7 +262,7 @@ class SRData():
         return hr
 
     def get_patch_img_hr(self, img, patch_size=96, scale=2):
-        """"""
+        """srdata"""
         ih, iw = img.shape[:2]
 
         tp = patch_size
@@ -274,7 +276,7 @@ class SRData():
         return ret
 
     def get_patch(self, lr, hr):
-        """"""
+        """srdata"""
         scale = self.scale[self.idx_scale]
         if self.train:
             lr, hr = common.get_patch(
@@ -283,7 +285,8 @@ class SRData():
                 scale=scale,
                 multi=(len(self.scale) > 1)
             )
-            if not self.args.no_augment: lr, hr = common.augment(lr, hr)
+            if not self.args.no_augment:
+                lr, hr = common.augment(lr, hr)
         else:
             ih, iw = lr.shape[:2]
             hr = hr[0:ih * scale, 0:iw * scale]
@@ -291,7 +294,7 @@ class SRData():
         return lr, hr
 
     def set_scale(self, idx_scale):
-        """"""
+        """srdata"""
         if not self.input_large:
             self.idx_scale = idx_scale
         else:

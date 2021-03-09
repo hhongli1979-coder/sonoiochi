@@ -1,4 +1,4 @@
-''''''
+'''args'''
 # Copyright 2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -206,9 +206,12 @@ parser.add_argument('--deblur', action='store_true')
 parser.add_argument('--deblur_test', type=int, default=1000)
 
 # distribute
-parser.add_argument('--init_method', type=str, default=None, help='master address')
-parser.add_argument('--rank', type=int, default=0, help='Index of current task')
-parser.add_argument('--world_size', type=int, default=1, help='Total number of tasks')
+parser.add_argument('--init_method', type=str,
+                    default=None, help='master address')
+parser.add_argument('--rank', type=int, default=0,
+                    help='Index of current task')
+parser.add_argument('--world_size', type=int, default=1,
+                    help='Total number of tasks')
 parser.add_argument('--gpu', default=None, type=int,
                     help='GPU id to use.')
 parser.add_argument('--dist-url', default='tcp://224.66.41.62:23456', type=str,
@@ -222,7 +225,7 @@ parser.add_argument('--distribute', action='store_true')
 args, unparsed = parser.parse_known_args()
 template.set_template(args)
 
-args.scale = list(map(lambda x: int(x), args.scale.split('+')))
+args.scale = [int(x) for x in args.scale.split("+")]
 args.data_train = args.data_train.split('+')
 args.data_test = args.data_test.split('+')
 

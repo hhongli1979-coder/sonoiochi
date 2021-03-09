@@ -1,4 +1,4 @@
-''''''
+'''temp'''
 
 
 # Copyright 2021 Huawei Technologies Co., Ltd
@@ -16,7 +16,7 @@
 # limitations under the License.
 # ============================================================================
 def set_template(args):
-    ''''''
+    '''temp'''
     if args.template.find('jpeg') >= 0:
         args.data_train = 'DIV2K_jpeg'
         args.data_test = 'DIV2K_jpeg'

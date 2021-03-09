@@ -1,8 +1,7 @@
-""""""
+"""ipt"""
 import math
 import copy
 import numpy as np
-import mindspore
 from mindspore import nn
 import mindspore.common.dtype as mstype
 from mindspore.ops import operations as P
@@ -66,7 +65,8 @@ class MultiheadAttention(nn.Cell):
         self.do_return_2d_tensor = do_return_2d_tensor
         self.same_dim = same_dim
 
-        self.scores_mul = Tensor([1.0 / math.sqrt(float(self.size_per_head))], dtype=compute_type)
+        self.scores_mul = Tensor(
+            [1.0 / math.sqrt(float(self.size_per_head))], dtype=compute_type)
         self.reshape = P.Reshape()
         self.shape_q_2d = (-1, q_tensor_width)
         self.shape_k_2d = (-1, k_tensor_width)
@@ -75,24 +75,25 @@ class MultiheadAttention(nn.Cell):
         # units = num_attention_heads * self.size_per_head
         if self.same_dim:
             self.in_proj_layer = \
-                Parameter(Tensor(np.random.rand(hidden_width * 3, q_tensor_width), dtype=compute_type), name="weight")
+                Parameter(Tensor(np.random.rand(hidden_width * 3,
+                                                q_tensor_width), dtype=compute_type), name="weight")
         else:
-            self.query_layer = mindspore.nn.Dense(q_tensor_width,
-                                                  hidden_width,
-                                                  activation=query_act,
-                                                  has_bias=False).to_float(compute_type)
-            self.key_layer = mindspore.nn.Dense(k_tensor_width,
-                                                hidden_width,
-                                                activation=key_act,
-                                                has_bias=False).to_float(compute_type)
-            self.value_layer = mindspore.nn.Dense(q_tensor_width,
-                                                  hidden_width,
-                                                  activation=value_act,
-                                                  has_bias=False).to_float(compute_type)
-        self.out_proj = mindspore.nn.Dense(hidden_width,
-                                           out_tensor_width,
-                                           activation=out_act,
-                                           has_bias=False).to_float(compute_type)
+            self.query_layer = nn.Dense(q_tensor_width,
+                                        hidden_width,
+                                        activation=query_act,
+                                        has_bias=False).to_float(compute_type)
+            self.key_layer = nn.Dense(k_tensor_width,
+                                      hidden_width,
+                                      activation=key_act,
+                                      has_bias=False).to_float(compute_type)
+            self.value_layer = nn.Dense(q_tensor_width,
+                                        hidden_width,
+                                        activation=value_act,
+                                        has_bias=False).to_float(compute_type)
+        self.out_proj = nn.Dense(hidden_width,
+                                 out_tensor_width,
+                                 activation=out_act,
+                                 has_bias=False).to_float(compute_type)
 
         self.matmul_trans_b = P.BatchMatMul(transpose_b=True)
         self.multiply = P.Mul()
@@ -100,11 +101,11 @@ class MultiheadAttention(nn.Cell):
         self.trans_shape = (0, 2, 1, 3)
         self.trans_shape_relative = (2, 0, 1, 3)
         self.trans_shape_position = (1, 2, 0, 3)
-        self.multiply_data = Tensor([-10000.0, ], dtype=compute_type)
+        self.multiply_data = Tensor([-10000.0,], dtype=compute_type)
         self.matmul = P.BatchMatMul()
 
-        self.softmax = mindspore.nn.Softmax()
-        self.dropout = mindspore.nn.Dropout(1. - attention_probs_dropout_prob)
+        self.softmax = nn.Softmax()
+        self.dropout = nn.Dropout(1. - attention_probs_dropout_prob)
         self.use_dropout = attention_probs_dropout_prob > 0
 
         if self.has_attention_mask:
@@ -121,14 +122,19 @@ class MultiheadAttention(nn.Cell):
     def construct(self, tensor_q, tensor_k, tensor_v, batch_size, seq_length, attention_mask=None):
         """Apply multihead attention."""
         self.batch_size = batch_size
-        shape_qkv = (self.batch_size, -1, self.num_attention_heads, self.size_per_head)
-        shape_linear = (self.batch_size * seq_length, self.num_attention_heads * self.size_per_head)
+        shape_qkv = (self.batch_size, -1,
+                     self.num_attention_heads, self.size_per_head)
+        shape_linear = (self.batch_size * seq_length,
+                        self.num_attention_heads * self.size_per_head)
         if self.do_return_2d_tensor:
-            shape_return = (self.batch_size * seq_length, self.num_attention_heads * self.size_per_head)
+            shape_return = (self.batch_size * seq_length,
+                            self.num_attention_heads * self.size_per_head)
             if seq_length == -1:
-                shape_return = (-1, self.num_attention_heads * self.size_per_head)
+                shape_return = (-1, self.num_attention_heads *
+                                self.size_per_head)
         else:
-            shape_return = (self.batch_size, seq_length, self.num_attention_heads * self.size_per_head)
+            shape_return = (self.batch_size, seq_length,
+                            self.num_attention_heads * self.size_per_head)
 
         tensor_q_2d = self.reshape(tensor_q, self.shape_q_2d)
         tensor_k_2d = self.reshape(tensor_k, self.shape_k_2d)
@@ -173,7 +179,8 @@ class MultiheadAttention(nn.Cell):
 
         attention_scores = self.softmax_cast(attention_scores, mstype.float32)
         attention_probs = self.softmax(attention_scores)
-        attention_probs = self.softmax_cast(attention_probs, self.get_dtype(key_layer))
+        attention_probs = self.softmax_cast(
+            attention_probs, self.get_dtype(key_layer))
         if self.use_dropout:
             attention_probs = self.dropout(attention_probs)
 
@@ -190,7 +197,7 @@ class MultiheadAttention(nn.Cell):
 
 
 class TransformerEncoderLayer(nn.Cell):
-    """"""
+    """ipt"""
 
     def __init__(self, d_model, nhead, dim_feedforward=2048, dropout=0.1,
                  activation="relu"):
@@ -203,24 +210,24 @@ class TransformerEncoderLayer(nn.Cell):
                                             out_tensor_width=d_model,
                                             num_attention_heads=nhead,
                                             attention_probs_dropout_prob=dropout)
-        self.linear1 = mindspore.nn.Dense(d_model, dim_feedforward)
-        self.dropout = mindspore.nn.Dropout(1. - dropout)
-        self.linear2 = mindspore.nn.Dense(dim_feedforward, d_model)
+        self.linear1 = nn.Dense(d_model, dim_feedforward)
+        self.dropout = nn.Dropout(1. - dropout)
+        self.linear2 = nn.Dense(dim_feedforward, d_model)
 
-        self.norm1 = mindspore.nn.LayerNorm([d_model])
-        self.norm2 = mindspore.nn.LayerNorm([d_model])
-        self.dropout1 = mindspore.nn.Dropout(1. - dropout)
-        self.dropout2 = mindspore.nn.Dropout(1. - dropout)
+        self.norm1 = nn.LayerNorm([d_model])
+        self.norm2 = nn.LayerNorm([d_model])
+        self.dropout1 = nn.Dropout(1. - dropout)
+        self.dropout2 = nn.Dropout(1. - dropout)
         self.reshape = P.Reshape()
 
         self.activation = P.ReLU()
 
     def with_pos_embed(self, tensor, pos):
-        """"""
+        """ipt"""
         return tensor if pos is None else tensor + pos
 
     def construct(self, src, pos=None):
-        """"""
+        """ipt"""
         b, n, d = src.shape
         permute_linear = (b * n, d)
         permute_recover = (b, n, d)
@@ -237,7 +244,7 @@ class TransformerEncoderLayer(nn.Cell):
 
 
 class TransformerDecoderLayer(nn.Cell):
-    """"""
+    """ipt"""
 
     def __init__(self, d_model, nhead, dim_feedforward=2048, dropout=0.1,
                  activation="relu"):
@@ -256,25 +263,25 @@ class TransformerDecoderLayer(nn.Cell):
                                                  out_tensor_width=d_model,
                                                  num_attention_heads=nhead,
                                                  attention_probs_dropout_prob=dropout)
-        self.linear1 = mindspore.nn.Dense(d_model, dim_feedforward)
-        self.dropout = mindspore.nn.Dropout(1. - dropout)
-        self.linear2 = mindspore.nn.Dense(dim_feedforward, d_model)
+        self.linear1 = nn.Dense(d_model, dim_feedforward)
+        self.dropout = nn.Dropout(1. - dropout)
+        self.linear2 = nn.Dense(dim_feedforward, d_model)
 
-        self.norm1 = mindspore.nn.LayerNorm([d_model])
-        self.norm2 = mindspore.nn.LayerNorm([d_model])
-        self.norm3 = mindspore.nn.LayerNorm([d_model])
-        self.dropout1 = mindspore.nn.Dropout(1. - dropout)
-        self.dropout2 = mindspore.nn.Dropout(1. - dropout)
-        self.dropout3 = mindspore.nn.Dropout(1. - dropout)
+        self.norm1 = nn.LayerNorm([d_model])
+        self.norm2 = nn.LayerNorm([d_model])
+        self.norm3 = nn.LayerNorm([d_model])
+        self.dropout1 = nn.Dropout(1. - dropout)
+        self.dropout2 = nn.Dropout(1. - dropout)
+        self.dropout3 = nn.Dropout(1. - dropout)
         self.reshape = P.Reshape()
         self.activation = P.ReLU()
 
     def with_pos_embed(self, tensor, pos):
-        """"""
+        """ipt"""
         return tensor if pos is None else tensor + pos
 
     def construct(self, tgt, memory, pos=None, query_pos=None):
-        """"""
+        """ipt"""
         b, n, d = tgt.shape
         permute_linear = (b * n, d)
         permute_recover = (b, n, d)
@@ -297,7 +304,7 @@ class TransformerDecoderLayer(nn.Cell):
 
 
 class TransformerEncoder(nn.Cell):
-    """"""
+    """ipt"""
 
     def __init__(self, encoder_layer, num_layers):
         super().__init__()
@@ -305,7 +312,7 @@ class TransformerEncoder(nn.Cell):
         self.num_layers = num_layers
 
     def construct(self, src, pos=None):
-        """"""
+        """ipt"""
         output = src
 
         for layer in self.layers:
@@ -315,7 +322,7 @@ class TransformerEncoder(nn.Cell):
 
 
 class TransformerDecoder(nn.Cell):
-    """"""
+    """ipt"""
 
     def __init__(self, decoder_layer, num_layers):
         super().__init__()
@@ -323,7 +330,7 @@ class TransformerDecoder(nn.Cell):
         self.num_layers = num_layers
 
     def construct(self, tgt, memory, pos=None, query_pos=None):
-        """"""
+        """ipt"""
         output = tgt
 
         for layer in self.layers:
@@ -332,24 +339,26 @@ class TransformerDecoder(nn.Cell):
 
 
 def _get_clones(module, N):
-    """"""
+    """ipt"""
     return nn.CellList([copy.deepcopy(module) for i in range(N)])
 
 
 class LearnedPositionalEncoding(nn.Cell):
-    """"""
+    """ipt"""
 
     def __init__(self, max_position_embeddings, embedding_dim, seq_length):
         super(LearnedPositionalEncoding, self).__init__()
-        self.pe = mindspore.nn.Embedding(max_position_embeddings, embedding_dim)
+        self.pe = nn.Embedding(
+            max_position_embeddings, embedding_dim)
         self.seq_length = seq_length
 
         self.position_ids = Tensor(np.arange(self.seq_length).astype(np.int32))
         self.reshape = P.Reshape()
-        self.position_ids = self.reshape(self.position_ids, (1, self.seq_length))
+        self.position_ids = self.reshape(
+            self.position_ids, (1, self.seq_length))
 
     def construct(self, x, position_ids=None):
-        """"""
+        """ipt"""
         if position_ids is None:
             position_ids = self.position_ids[:, : self.seq_length]
 
@@ -358,7 +367,7 @@ class LearnedPositionalEncoding(nn.Cell):
 
 
 class VisionTransformer(nn.Cell):
-    """"""
+    """ipt"""
 
     def __init__(
             self,
@@ -401,22 +410,26 @@ class VisionTransformer(nn.Cell):
         self.unf = _unfold_(patch_dim)
         self.fold = _fold_(patch_dim)
 
-        if self.mlp != True:
-            self.linear_encoding = mindspore.nn.Dense(self.flatten_dim, embedding_dim)
-            self.mlp_head = mindspore.nn.SequentialCell(
-                mindspore.nn.Dense(embedding_dim, hidden_dim),
-                mindspore.nn.Dropout(1. - dropout_rate),
-                mindspore.nn.ReLU(),
-                mindspore.nn.Dense(hidden_dim, self.out_dim),
-                mindspore.nn.Dropout(1. - dropout_rate)
+        if self.mlp is not True:
+            self.linear_encoding = nn.Dense(
+                self.flatten_dim, embedding_dim)
+            self.mlp_head = nn.SequentialCell(
+                nn.Dense(embedding_dim, hidden_dim),
+                nn.Dropout(1. - dropout_rate),
+                nn.ReLU(),
+                nn.Dense(hidden_dim, self.out_dim),
+                nn.Dropout(1. - dropout_rate)
             )
 
-        self.query_embed = mindspore.nn.Embedding(num_queries, embedding_dim * self.seq_length)
+        self.query_embed = nn.Embedding(
+            num_queries, embedding_dim * self.seq_length)
 
-        encoder_layer = TransformerEncoderLayer(embedding_dim, num_heads, hidden_dim, dropout_rate)
+        encoder_layer = TransformerEncoderLayer(
+            embedding_dim, num_heads, hidden_dim, dropout_rate)
         self.encoder = TransformerEncoder(encoder_layer, num_layers)
 
-        decoder_layer = TransformerDecoderLayer(embedding_dim, num_heads, hidden_dim, dropout_rate)
+        decoder_layer = TransformerDecoderLayer(
+            embedding_dim, num_heads, hidden_dim, dropout_rate)
         self.decoder = TransformerDecoder(decoder_layer, num_layers)
 
         self.reshape = P.Reshape()
@@ -427,20 +440,21 @@ class VisionTransformer(nn.Cell):
                 self.seq_length, self.embedding_dim, self.seq_length
             )
 
-        self.dropout_layer1 = mindspore.nn.Dropout(1. - dropout_rate)
+        self.dropout_layer1 = nn.Dropout(1. - dropout_rate)
 
     def construct(self, x, query_idx):
-        """"""
+        """ipt"""
         B, _, _, _ = x.shape
         x = self.unf(x)
         B, N, _ = x.shape
 
-        if self.mlp != True:
+        if self.mlp is not True:
             x = self.reshape(x, (int(B * N), -1))
             x = self.dropout_layer1(self.linear_encoding(x)) + x
             x = self.reshape(x, (B, N, -1))
         query_embed = self.tile(
-            self.reshape(self.query_embed.embedding_table[int(query_idx)], (1, self.seq_length, self.embedding_dim)),
+            self.reshape(self.query_embed.embedding_table[int(
+                query_idx)], (1, self.seq_length, self.embedding_dim)),
             (B, 1, 1))
 
         if not self.no_pos:
@@ -449,7 +463,7 @@ class VisionTransformer(nn.Cell):
         x = self.encoder(x + pos)
         x = self.decoder(x, x, query_pos=query_embed)
 
-        if self.mlp != True:
+        if self.mlp is not True:
             x = self.reshape(x, (int(B * N), -1))
             x = self.mlp_head(x) + x
             x = self.reshape(x, (B, N, -1))
@@ -459,13 +473,13 @@ class VisionTransformer(nn.Cell):
 
 
 def default_conv(in_channels, out_channels, kernel_size, has_bias=True):
-    """"""
-    return mindspore.nn.Conv2d(
+    """ipt"""
+    return nn.Conv2d(
         in_channels, out_channels, kernel_size, has_bias=has_bias)
 
 
-class MeanShift(mindspore.nn.Conv2d):
-    """"""
+class MeanShift(nn.Conv2d):
+    """ipt"""
 
     def __init__(
             self, rgb_range,
@@ -473,21 +487,21 @@ class MeanShift(mindspore.nn.Conv2d):
         super(MeanShift, self).__init__(3, 3, kernel_size=1)
         self.reshape = P.Reshape()
         self.eye = P.Eye()
-        std = Tensor(rgb_std, mindspore.float32)
+        std = Tensor(rgb_std, msdytpe.float32)
         self.weight.set_data(
-            self.reshape(self.eye(3, 3, mindspore.float32), (3, 3, 1, 1)) / self.reshape(std, (3, 1, 1, 1)))
+            self.reshape(self.eye(3, 3, msdytpe.float32), (3, 3, 1, 1)) / self.reshape(std, (3, 1, 1, 1)))
         self.weight.requires_grad = False
         self.bias = Parameter(
-            sign * rgb_range * Tensor(rgb_mean, mindspore.float32) / std, name='bias', requires_grad=False)
+            sign * rgb_range * Tensor(rgb_mean, msdytpe.float32) / std, name='bias', requires_grad=False)
         self.has_bias = True
 
 
 class ResBlock(nn.Cell):
-    """"""
+    """ipt"""
 
     def __init__(
             self, conv, n_feats, kernel_size,
-            bias=True, bn=False, act=mindspore.nn.ReLU(), res_scale=1):
+            bias=True, bn=False, act=nn.ReLU(), res_scale=1):
 
         super(ResBlock, self).__init__()
         m = []
@@ -498,13 +512,13 @@ class ResBlock(nn.Cell):
             if i == 0:
                 m.append(act)
 
-        self.body = mindspore.nn.SequentialCell(*m)
+        self.body = nn.SequentialCell(*m)
         self.res_scale = res_scale
 
         self.mul = P.Mul()
 
     def construct(self, x):
-        """"""
+        """ipt"""
         res = self.mul(self.body(x), self.res_scale)
         res += x
 
@@ -512,7 +526,7 @@ class ResBlock(nn.Cell):
 
 
 def _pixelsf_(x, scale):
-    """"""
+    """ipt"""
     N, C, iH, iW = x.shape
     oH = int(iH * scale)
     oW = int(iW * scale)
@@ -530,7 +544,7 @@ def _pixelsf_(x, scale):
 
 
 class SmallUpSampler(nn.Cell):
-    """"""
+    """ipt"""
 
     def __init__(self, conv, upsize, n_feats, bn=False, act=False, bias=True):
         super(SmallUpSampler, self).__init__()
@@ -539,14 +553,14 @@ class SmallUpSampler(nn.Cell):
         self.upsize = upsize
 
     def construct(self, x):
-        """"""
+        """ipt"""
         x = self.conv(x)
         output = _pixelsf_(x, self.upsize)
         return output
 
 
 class Upsampler(nn.Cell):
-    """"""
+    """ipt"""
 
     def __init__(self, conv, scale, n_feats, bn=False, act=False, bias=True):
         super(Upsampler, self).__init__()
@@ -557,17 +571,15 @@ class Upsampler(nn.Cell):
 
         elif scale == 3:
             m.append(SmallUpSampler(conv, 3, n_feats, bias=bias))
-        # else:
-        #     
-        self.net = mindspore.nn.SequentialCell(m)
+        self.net = nn.SequentialCell(m)
 
     def construct(self, x):
-        """"""
+        """ipt"""
         return self.net(x)
 
 
 class IPT(nn.Cell):
-    """"""
+    """ipt"""
 
     def __init__(self, args, conv=default_conv):
         super(IPT, self).__init__()
@@ -576,16 +588,15 @@ class IPT(nn.Cell):
 
         self.args = args
 
-        # n_resblocks = args.n_resblocks
         n_feats = args.n_feats
         kernel_size = 3
-        act = mindspore.nn.ReLU()
+        act = nn.ReLU()
 
         self.sub_mean = MeanShift(args.rgb_range)
         self.add_mean = MeanShift(args.rgb_range, sign=1)
 
         self.head = nn.CellList([
-            mindspore.nn.SequentialCell(
+            nn.SequentialCell(
                 conv(args.n_colors, n_feats, kernel_size),
                 ResBlock(conv, n_feats, 5, act=act),
                 ResBlock(conv, n_feats, 5, act=act)
@@ -606,7 +617,7 @@ class IPT(nn.Cell):
                                       no_pos=args.no_pos)
 
         self.tail = nn.CellList([
-            mindspore.nn.SequentialCell(
+            nn.SequentialCell(
                 Upsampler(conv, s, n_feats, act=False),
                 conv(n_feats, args.n_colors, kernel_size)
             ) for s in args.scale
@@ -617,7 +628,7 @@ class IPT(nn.Cell):
         self.transpose = P.Transpose()
 
     def construct(self, x):
-        """"""
+        """ipt"""
         x = self.sub_mean(x)
         x = self.head[self.scale_idx](x)
         res = self.body(x, self.scale_idx)
@@ -628,17 +639,17 @@ class IPT(nn.Cell):
         return x
 
     def set_scale(self, scale_idx):
-        """"""
+        """ipt"""
         self.scale_idx = scale_idx
 
     def infrc(self, x):
-        """"""
+        """ipt"""
         forward_function = self.forward_chop_new
 
         return forward_function(x)
 
     def forward_chop_new(self, x, shave=12, batchsize=64):
-        """"""
+        """ipt"""
         h, w = x.shape[-2:]
         padsize = int(self.args.patch_size)
         shave = int(self.args.patch_size / 4)
@@ -656,121 +667,139 @@ class IPT(nn.Cell):
 
         x_h_cut = x[:, :, (h - padsize):, :]
         x_w_cut = x[:, :, :, (w - padsize):]
-        y_h_cut = self.cut_h_new(x_h_cut, h, w, h_cut, w_cut, padsize, shave, scale, batchsize)
-        y_w_cut = self.cut_w_new(x_w_cut, h, w, h_cut, w_cut, padsize, shave, scale, batchsize)
+        y_h_cut = self.cut_h_new(x_h_cut, h, w, h_cut,
+                                 w_cut, padsize, shave, scale, batchsize)
+        y_w_cut = self.cut_w_new(x_w_cut, h, w, h_cut,
+                                 w_cut, padsize, shave, scale, batchsize)
 
         x_h_top = x[:, :, :padsize, :]
         x_w_top = x[:, :, :, :padsize]
-        y_h_top = self.cut_h_new(x_h_top, h, w, h_cut, w_cut, padsize, shave, scale, batchsize)
-        y_w_top = self.cut_w_new(x_w_top, h, w, h_cut, w_cut, padsize, shave, scale, batchsize)
-        x_unfold = self.reshape(x_unfold, (x_unfold.shape[0], -1, padsize, padsize))
-        x_range = x_unfold.shape[0] // batchsize + (x_unfold.shape[0] % batchsize != 0)
+        y_h_top = self.cut_h_new(x_h_top, h, w, h_cut,
+                                 w_cut, padsize, shave, scale, batchsize)
+        y_w_top = self.cut_w_new(x_w_top, h, w, h_cut,
+                                 w_cut, padsize, shave, scale, batchsize)
+        x_unfold = self.reshape(
+            x_unfold, (x_unfold.shape[0], -1, padsize, padsize))
+        x_range = x_unfold.shape[0] // batchsize + \
+            (x_unfold.shape[0] % batchsize != 0)
 
         cc_0 = P.Concat(axis=0)
         for i in range(x_range):
             if i == 0:
-                y_unfold = self.construct(x_unfold[i * batchsize:(i + 1) * batchsize, :, :, :])
+                y_unfold = self.construct(
+                    x_unfold[i * batchsize:(i + 1) * batchsize, :, :, :])
             else:
-                y_unfold = cc_0((y_unfold, self.construct(x_unfold[i * batchsize:(i + 1) * batchsize, :, :, :])))
+                y_unfold = cc_0((y_unfold, self.construct(
+                    x_unfold[i * batchsize:(i + 1) * batchsize, :, :, :])))
         y_unf_shape_0 = y_unfold.shape[0]
         fold_1 = \
             _stride_fold_(padsize * scale, output_shape=((h - h_cut) * scale, (w - w_cut) * scale),
                           stride=padsize * scale - shave * scale)
-        y = fold_1(self.transpose(self.reshape(y_unfold, (y_unf_shape_0, -1, 1)), (2, 0, 1)))
+        y = fold_1(self.transpose(self.reshape(
+            y_unfold, (y_unf_shape_0, -1, 1)), (2, 0, 1)))
         cc_2 = P.Concat(axis=2)
         cc_3 = P.Concat(axis=3)
         y = cc_2((y_h_top, y[:, :, padsize * scale:, :]))
         y = cc_3((y_w_top, y[:, :, :, padsize * scale:]))
-        y_unfold = y_unfold \
-            [:, :, int(shave / 2 * scale):padsize * scale - int(shave / 2 * scale),
-                   int(shave / 2 * scale):padsize * scale - int(shave / 2 * scale)]
+        y_unfold = y_unfold[:, :, int(shave / 2 * scale):padsize * scale - int(shave / 2 * scale),
+                            int(shave / 2 * scale):padsize * scale - int(shave / 2 * scale)]
         fold_2 = _stride_fold_(padsize * scale - shave * scale,
-                               output_shape=((h - h_cut - shave) * scale, (w - w_cut - shave) * scale),
+                               output_shape=((h - h_cut - shave) *
+                                             scale, (w - w_cut - shave) * scale),
                                stride=padsize * scale - shave * scale)
-        y_inter = fold_2(self.transpose(self.reshape(y_unfold, (y_unf_shape_0, -1, 1)), (2, 0, 1)))
-        y = cc_3((cc_3((y[:, :, :, :int(shave / 2 * scale)], cc_2((cc_2((y[:, :, :int(shave / 2 * scale), \
-                                                                         int(shave / 2 * scale):(
-                                                                                                            w - w_cut) * scale - int(
-                                                                             shave / 2 * scale)], y_inter)), y[:, :, \
-                                                                                                             (
-                                                                                                                         h - h_cut) * scale - int(
-                                                                                                                 shave / 2 * scale):,
-                                                                                                             int(
-                                                                                                                 shave / 2 * scale):(
-                                                                                                                                                w - w_cut) * scale - int(
-                                                                                                                 shave / 2 * scale)])))), \
-                  y[:, :, :, (w - w_cut) * scale - int(shave / 2 * scale):]))
-        y = cc_2((y[:, :, :y.shape[2] - int((padsize - h_cut) / 2 * scale), :], \
+        y_inter = fold_2(self.transpose(self.reshape(
+            y_unfold, (y_unf_shape_0, -1, 1)), (2, 0, 1)))
+        y = cc_3((cc_3((y[:, :, :, :int(shave / 2 * scale)], cc_2((cc_2((y[:, :, :int(shave / 2 * scale),
+                 int(shave / 2 * scale):(w - w_cut) * scale - int(shave / 2 * scale)], y_inter)), y[:, :, (
+                     h - h_cut) * scale - int(shave / 2 * scale):, int(shave / 2 * scale):(w - w_cut) * scale -
+                        int(shave / 2 * scale)])))), y[:, :, :, (w - w_cut) * scale - int(shave / 2 * scale):]))
+        y = cc_2((y[:, :, :y.shape[2] - int((padsize - h_cut) / 2 * scale), :],
                   y_h_cut[:, :, int((padsize - h_cut) / 2 * scale + 0.5):, :]))
-        y_w_cat = cc_2((y_w_cut[:, :, :y_w_cut.shape[2] - int((padsize - h_cut) / 2 * scale), :], \
+        y_w_cat = cc_2((y_w_cut[:, :, :y_w_cut.shape[2] - int((padsize - h_cut) / 2 * scale), :],
                         y_hw_cut[:, :, int((padsize - h_cut) / 2 * scale + 0.5):, :]))
-        y = cc_3((y[:, :, :, :y.shape[3] - int((padsize - w_cut) / 2 * scale)], \
+        y = cc_3((y[:, :, :, :y.shape[3] - int((padsize - w_cut) / 2 * scale)],
                   y_w_cat[:, :, :, int((padsize - w_cut) / 2 * scale + 0.5):]))
         return y
 
     def cut_h_new(self, x_h_cut, h, w, h_cut, w_cut, padsize, shave, scale, batchsize):
-        """"""
+        """ipt"""
         unf_1 = _stride_unfold_(padsize, stride=padsize - shave)
         x_h_cut_unfold = unf_1(x_h_cut)
         x_h_cut_unfold = self.transpose(x_h_cut_unfold, (1, 0, 2))
 
-        x_h_cut_unfold = self.reshape(x_h_cut_unfold, (x_h_cut_unfold.shape[0], -1, padsize, padsize))
-        x_range = x_h_cut_unfold.shape[0] // batchsize + (x_h_cut_unfold.shape[0] % batchsize != 0)
+        x_h_cut_unfold = self.reshape(
+            x_h_cut_unfold, (x_h_cut_unfold.shape[0], -1, padsize, padsize))
+        x_range = x_h_cut_unfold.shape[0] // batchsize + \
+            (x_h_cut_unfold.shape[0] % batchsize != 0)
         cc_0 = P.Concat(axis=0)
         for i in range(x_range):
             if i == 0:
-                y_h_cut_unfold = self.construct(x_h_cut_unfold[i * batchsize:(i + 1) * batchsize, :, :, :])
+                y_h_cut_unfold = self.construct(
+                    x_h_cut_unfold[i * batchsize:(i + 1) * batchsize, :, :, :])
             else:
                 y_h_cut_unfold = \
-                    cc_0((y_h_cut_unfold, self.construct(x_h_cut_unfold[i * batchsize:(i + 1) * batchsize, :, :, :])))
+                    cc_0((y_h_cut_unfold, self.construct(
+                        x_h_cut_unfold[i * batchsize:(i + 1) * batchsize, :, :, :])))
         y_h_cut_unfold_shape_0 = y_h_cut_unfold.shape[0]
         fold_1 = \
             _stride_fold_(padsize * scale, output_shape=(padsize * scale, (w - w_cut) * scale),
                           stride=padsize * scale - shave * scale)
-        y_h_cut = fold_1(self.transpose(self.reshape(y_h_cut_unfold, (y_h_cut_unfold_shape_0, -1, 1)), (2, 0, 1)))
-        y_h_cut_unfold = y_h_cut_unfold[:, :, :, int(shave / 2 * scale):padsize * scale - int(shave / 2 * scale)]
-        fold_2 = _stride_fold_((padsize * scale, padsize * scale - shave * scale), \
-                               output_shape=(padsize * scale, (w - w_cut - shave) * scale),
+        y_h_cut = fold_1(self.transpose(self.reshape(
+            y_h_cut_unfold, (y_h_cut_unfold_shape_0, -1, 1)), (2, 0, 1)))
+        y_h_cut_unfold = y_h_cut_unfold[:, :, :, int(
+            shave / 2 * scale):padsize * scale - int(shave / 2 * scale)]
+        fold_2 = _stride_fold_((padsize * scale, padsize * scale - shave * scale),
+                               output_shape=(padsize * scale,
+                                             (w - w_cut - shave) * scale),
                                stride=padsize * scale - shave * scale)
-        y_h_cut_inter = fold_2(self.transpose(self.reshape(y_h_cut_unfold, (y_h_cut_unfold_shape_0, -1, 1)), (2, 0, 1)))
+        y_h_cut_inter = fold_2(self.transpose(self.reshape(
+            y_h_cut_unfold, (y_h_cut_unfold_shape_0, -1, 1)), (2, 0, 1)))
         cc_3 = P.Concat(axis=3)
-        y_h_cut = cc_3((cc_3((y_h_cut[:, :, :, :int(shave / 2 * scale)], \
+        y_h_cut = cc_3((cc_3((y_h_cut[:, :, :, :int(shave / 2 * scale)],
                               y_h_cut_inter)), y_h_cut[:, :, :, (w - w_cut) * scale - int(shave / 2 * scale):]))
         return y_h_cut
 
     def cut_w_new(self, x_w_cut, h, w, h_cut, w_cut, padsize, shave, scale, batchsize):
-        """"""
+        """ipt"""
         unf_1 = _stride_unfold_(padsize, stride=padsize - shave)
         x_w_cut_unfold = unf_1(x_w_cut)
         x_w_cut_unfold = self.transpose(x_w_cut_unfold, (1, 0, 2))
 
-        x_w_cut_unfold = self.reshape(x_w_cut_unfold, (x_w_cut_unfold.shape[0], -1, padsize, padsize))
-        x_range = x_w_cut_unfold.shape[0] // batchsize + (x_w_cut_unfold.shape[0] % batchsize != 0)
+        x_w_cut_unfold = self.reshape(
+            x_w_cut_unfold, (x_w_cut_unfold.shape[0], -1, padsize, padsize))
+        x_range = x_w_cut_unfold.shape[0] // batchsize + \
+            (x_w_cut_unfold.shape[0] % batchsize != 0)
         cc_0 = P.Concat(axis=0)
         for i in range(x_range):
             if i == 0:
-                y_w_cut_unfold = self.construct(x_w_cut_unfold[i * batchsize:(i + 1) * batchsize, :, :, :])
+                y_w_cut_unfold = self.construct(
+                    x_w_cut_unfold[i * batchsize:(i + 1) * batchsize, :, :, :])
             else:
-                y_w_cut_unfold = cc_0((y_w_cut_unfold, \
+                y_w_cut_unfold = cc_0((y_w_cut_unfold,
                                        self.construct(x_w_cut_unfold[i * batchsize:(i + 1) * batchsize, :, :, :])))
         y_w_cut_unfold_shape_0 = y_w_cut_unfold.shape[0]
-        fold_1 = _stride_fold_(padsize * scale, \
-                               output_shape=((h - h_cut) * scale, padsize * scale),
+        fold_1 = _stride_fold_(padsize * scale,
+                               output_shape=((h - h_cut) * scale,
+                                             padsize * scale),
                                stride=padsize * scale - shave * scale)
-        y_w_cut = fold_1(self.transpose(self.reshape(y_w_cut_unfold, (y_w_cut_unfold_shape_0, -1, 1)), (2, 0, 1)))
-        y_w_cut_unfold = y_w_cut_unfold[:, :, int(shave / 2 * scale):padsize * scale - int(shave / 2 * scale), :]
-        fold_2 = _stride_fold_((padsize * scale - shave * scale, padsize * scale), \
-                               output_shape=((h - h_cut - shave) * scale, padsize * scale),
+        y_w_cut = fold_1(self.transpose(self.reshape(
+            y_w_cut_unfold, (y_w_cut_unfold_shape_0, -1, 1)), (2, 0, 1)))
+        y_w_cut_unfold = y_w_cut_unfold[:, :, int(
+            shave / 2 * scale):padsize * scale - int(shave / 2 * scale), :]
+        fold_2 = _stride_fold_((padsize * scale - shave * scale, padsize * scale),
+                               output_shape=((h - h_cut - shave)
+                                             * scale, padsize * scale),
                                stride=padsize * scale - shave * scale)
-        y_w_cut_inter = fold_2(self.transpose(self.reshape(y_w_cut_unfold, (y_w_cut_unfold_shape_0, -1, 1)), (2, 0, 1)))
+        y_w_cut_inter = fold_2(self.transpose(self.reshape(
+            y_w_cut_unfold, (y_w_cut_unfold_shape_0, -1, 1)), (2, 0, 1)))
         cc_2 = P.Concat(axis=2)
-        y_w_cut = cc_2((cc_2((y_w_cut[:, :, :int(shave / 2 * scale), :], \
+        y_w_cut = cc_2((cc_2((y_w_cut[:, :, :int(shave / 2 * scale), :],
                               y_w_cut_inter)), y_w_cut[:, :, (h - h_cut) * scale - int(shave / 2 * scale):, :]))
         return y_w_cut
 
 
 class _stride_unfold_(nn.Cell):
-    """"""
+    """ipt"""
 
     def __init__(
             self, kernel_size, stride=-1):
@@ -786,7 +815,7 @@ class _stride_unfold_(nn.Cell):
         self.unfold = _unfold_(kernel_size)
 
     def construct(self, x):
-        """"""
+        """ipt"""
         N, C, H, W = x.shape
         leftup_idx_x = []
         leftup_idx_y = []
@@ -801,7 +830,8 @@ class _stride_unfold_(nn.Cell):
         zeroslike = P.ZerosLike()
         cc_2 = P.Concat(axis=2)
         cc_3 = P.Concat(axis=3)
-        unf_x = P.Zeros()((N, C, NumBlock_x * self.kernel_size, NumBlock_y * self.kernel_size), mindspore.float32)
+        unf_x = P.Zeros()((N, C, NumBlock_x * self.kernel_size,
+                           NumBlock_y * self.kernel_size), msdytpe.float32)
         N, C, H, W = unf_x.shape
         for i in range(NumBlock_x):
             for j in range(NumBlock_y):
@@ -809,26 +839,25 @@ class _stride_unfold_(nn.Cell):
                 unf_j = j * self.kernel_size
                 org_i = leftup_idx_x[i]
                 org_j = leftup_idx_y[j]
-                fills = x[:, :, org_i:org_i + self.kernel_size, org_j:org_j + self.kernel_size]
-                unf_x += cc_3((cc_3((zeroslike(unf_x[:, :, :, :unf_j]), \
+                fills = x[:, :, org_i:org_i + self.kernel_size,
+                          org_j:org_j + self.kernel_size]
+                unf_x += cc_3((cc_3((zeroslike(unf_x[:, :, :, :unf_j]),
                                      cc_2(
-                                         (cc_2((zeroslike(unf_x[:, :, :unf_i, unf_j:unf_j + self.kernel_size]), fills)), \
+                                         (cc_2((zeroslike(unf_x[:, :, :unf_i, unf_j:unf_j + self.kernel_size]), fills)),
                                           zeroslike(unf_x[:, :, unf_i + self.kernel_size:,
-                                                    unf_j:unf_j + self.kernel_size]))))), \
+                                                          unf_j:unf_j + self.kernel_size]))))),
                                zeroslike(unf_x[:, :, :, unf_j + self.kernel_size:])))
         y = self.unfold(unf_x)
         return y
 
-
 class _stride_fold_(nn.Cell):
-    """"""
+    """ipt"""
 
     def __init__(
             self, kernel_size, output_shape=(-1, -1), stride=-1):
 
         super(_stride_fold_, self).__init__()
 
-        # if isinstance(kernel_size, list) or isinstance(kernel_size, tuple):
         if isinstance(kernel_size, (list, tuple)):
             self.kernel_size = kernel_size
         else:
@@ -845,7 +874,7 @@ class _stride_fold_(nn.Cell):
         self.fold = _fold_(kernel_size)
 
     def construct(self, x):
-        """"""
+        """ipt"""
         cc_2 = P.Concat(axis=2)
         cc_3 = P.Concat(axis=3)
         zeroslike = P.ZerosLike()
@@ -856,8 +885,8 @@ class _stride_fold_(nn.Cell):
             for i in range(0, H, self.kernel_size[0]):
                 leftup_idx.append(i)
             NumBlock = len(leftup_idx)
-            fold_x = P.Zeros()((N, C, (NumBlock - 1) * self.stride + self.kernel_size[0], \
-                                (NumBlock - 1) * self.stride + self.kernel_size[0]), mindspore.float32)
+            fold_x = P.Zeros()((N, C, (NumBlock - 1) * self.stride + self.kernel_size[0],
+                                (NumBlock - 1) * self.stride + self.kernel_size[0]), msdytpe.float32)
 
             for i in range(NumBlock):
                 for j in range(NumBlock):
@@ -865,48 +894,51 @@ class _stride_fold_(nn.Cell):
                     fold_j = j * self.stride
                     org_i = leftup_idx[i]
                     org_j = leftup_idx[j]
-                    fills = large_x[:, :, org_i:org_i + self.kernel_size[0], org_j:org_j + self.kernel_size[1]]
-                    fold_x += cc_3((cc_3((zeroslike(fold_x[:, :, :, :fold_j]), \
-                                          cc_2((cc_2((zeroslike(
-                                              fold_x[:, :, :fold_i, fold_j:fold_j + self.kernel_size[1]]), fills)), \
-                                                zeroslike(fold_x[:, :, fold_i + self.kernel_size[0]:,
-                                                          fold_j:fold_j + self.kernel_size[1]]))))), \
-                                    zeroslike(fold_x[:, :, :, fold_j + self.kernel_size[1]:])))
+                    fills = large_x[:, :, org_i:org_i + self.kernel_size[0],
+                                    org_j:org_j + self.kernel_size[1]]
+                    fold_x += cc_3((cc_3((zeroslike(fold_x[:, :, :, :fold_j]), cc_2((cc_2((
+                                   zeroslike(fold_x[:, :, :fold_i, fold_j:fold_j + self.kernel_size[1]]), fills)),
+                                        zeroslike(fold_x[:, :, fold_i  + self.kernel_size[0]:,fold_j:fold_j
+                                            + self.kernel_size[1]]))))),zeroslike(fold_x[:, :, :, fold_j + self.kernel_size[1]:])))
             y = fold_x
         else:
-            NumBlock_x = int((self.output_shape[0] - self.kernel_size[0]) / self.stride + 1)
-            NumBlock_y = int((self.output_shape[1] - self.kernel_size[1]) / self.stride + 1)
-            large_shape = [NumBlock_x * self.kernel_size[0], NumBlock_y * self.kernel_size[1]]
+            NumBlock_x = int(
+                (self.output_shape[0] - self.kernel_size[0]) / self.stride + 1)
+            NumBlock_y = int(
+                (self.output_shape[1] - self.kernel_size[1]) / self.stride + 1)
+            large_shape = [NumBlock_x * self.kernel_size[0],
+                           NumBlock_y * self.kernel_size[1]]
             self.fold = _fold_(self.kernel_size, large_shape)
             large_x = self.fold(x)
-            N, C, H, W = large_x.shape
+            N, C, H, _ = large_x.shape
             leftup_idx_x = []
             leftup_idx_y = []
             for i in range(NumBlock_x):
                 leftup_idx_x.append(i * self.kernel_size[0])
             for i in range(NumBlock_y):
                 leftup_idx_y.append(i * self.kernel_size[1])
-            fold_x = P.Zeros()((N, C, (NumBlock_x - 1) * self.stride + self.kernel_size[0], \
-                                (NumBlock_y - 1) * self.stride + self.kernel_size[1]), mindspore.float32)
+            fold_x = P.Zeros()((N, C, (NumBlock_x - 1) * self.stride + self.kernel_size[0],
+                                (NumBlock_y - 1) * self.stride + self.kernel_size[1]), msdytpe.float32)
             for i in range(NumBlock_x):
                 for j in range(NumBlock_y):
                     fold_i = i * self.stride
                     fold_j = j * self.stride
                     org_i = leftup_idx_x[i]
                     org_j = leftup_idx_y[j]
-                    fills = large_x[:, :, org_i:org_i + self.kernel_size[0], org_j:org_j + self.kernel_size[1]]
-                    fold_x += cc_3((cc_3((zeroslike(fold_x[:, :, :, :fold_j]), \
+                    fills = large_x[:, :, org_i:org_i + self.kernel_size[0],
+                                    org_j:org_j + self.kernel_size[1]]
+                    fold_x += cc_3((cc_3((zeroslike(fold_x[:, :, :, :fold_j]),
                                           cc_2((cc_2((zeroslike(
-                                              fold_x[:, :, :fold_i, fold_j:fold_j + self.kernel_size[1]]), fills)), \
+                                              fold_x[:, :, :fold_i, fold_j:fold_j + self.kernel_size[1]]), fills)),
                                                 zeroslike(fold_x[:, :, fold_i + self.kernel_size[0]:,
-                                                          fold_j:fold_j + self.kernel_size[1]]))))), \
+                                                               fold_j:fold_j + self.kernel_size[1]]))))),
                                     zeroslike(fold_x[:, :, :, fold_j + self.kernel_size[1]:])))
             y = fold_x
         return y
 
 
 class _unfold_(nn.Cell):
-    """"""
+    """ipt"""
 
     def __init__(
             self, kernel_size, stride=-1):
@@ -920,7 +952,7 @@ class _unfold_(nn.Cell):
         self.transpose = P.Transpose()
 
     def construct(self, x):
-        """"""
+        """ipt"""
         N, C, H, W = x.shape
         numH = int(H / self.kernel_size)
         numW = int(W / self.kernel_size)
@@ -930,7 +962,8 @@ class _unfold_(nn.Cell):
 
         output_img = self.transpose(output_img, (0, 1, 2, 4, 3))
 
-        output_img = self.reshape(output_img, (N, C, int(numH * numW), self.kernel_size, self.kernel_size))
+        output_img = self.reshape(output_img, (N, C, int(
+            numH * numW), self.kernel_size, self.kernel_size))
 
         output_img = self.transpose(output_img, (0, 2, 1, 4, 3))
 
@@ -939,7 +972,7 @@ class _unfold_(nn.Cell):
 
 
 class _fold_(nn.Cell):
-    """"""
+    """ipt"""
 
     def __init__(
             self, kernel_size, output_shape=(-1, -1), stride=-1):
@@ -960,7 +993,7 @@ class _fold_(nn.Cell):
         self.transpose = P.Transpose()
 
     def construct(self, x):
-        """"""
+        """ipt"""
         N, C, L = x.shape
         org_C = int(L / self.kernel_size[0] / self.kernel_size[1])
         if self.output_shape[0] == -1:
@@ -974,10 +1007,12 @@ class _fold_(nn.Cell):
             numH = int(org_H / self.kernel_size[0])
             numW = int(org_W / self.kernel_size[1])
 
-        output_img = self.reshape(x, (N, C, org_C, self.kernel_size[0], self.kernel_size[1]))
+        output_img = self.reshape(
+            x, (N, C, org_C, self.kernel_size[0], self.kernel_size[1]))
 
         output_img = self.transpose(output_img, (0, 2, 1, 3, 4))
-        output_img = self.reshape(output_img, (N, org_C, numH, numW, self.kernel_size[0], self.kernel_size[1]))
+        output_img = self.reshape(
+            output_img, (N, org_C, numH, numW, self.kernel_size[0], self.kernel_size[1]))
 
         output_img = self.transpose(output_img, (0, 1, 2, 4, 3, 5))
 

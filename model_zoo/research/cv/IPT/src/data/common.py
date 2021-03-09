@@ -1,4 +1,4 @@
-""""""
+"""common"""
 # Copyright 2021 Huawei Technologies Co., Ltd
 
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -20,7 +20,7 @@ import skimage.color as sc
 
 
 def get_patch(*args, patch_size=96, scale=2, multi=False, input_large=False):
-    """"""
+    """common"""
     ih, iw = args[0].shape[:2]
 
     tp = patch_size
@@ -43,7 +43,7 @@ def get_patch(*args, patch_size=96, scale=2, multi=False, input_large=False):
 
 
 def set_channel(*args, n_channels=3):
-    """"""
+    """common"""
 
     def _set_channel(img):
         if img.ndim == 2:
@@ -61,7 +61,7 @@ def set_channel(*args, n_channels=3):
 
 
 def np2Tensor(*args, rgb_range=255):
-    """"""
+    """common"""
 
     def _np2Tensor(img):
         np_transpose = np.ascontiguousarray(img.transpose((2, 0, 1)))
@@ -76,15 +76,18 @@ def np2Tensor(*args, rgb_range=255):
 
 
 def augment(*args, hflip=True, rot=True):
-    """"""
+    """common"""
     hflip = hflip and random.random() < 0.5
     vflip = rot and random.random() < 0.5
     rot90 = rot and random.random() < 0.5
 
     def _augment(img):
-        if hflip: img = img[:, ::-1, :]
-        if vflip: img = img[::-1, :, :]
-        if rot90: img = img.transpose(1, 0, 2)
+        if hflip:
+            img = img[:, ::-1, :]
+        if vflip:
+            img = img[::-1, :, :]
+        if rot90:
+            img = img.transpose(1, 0, 2)
         return img
 
     return [_augment(a) for a in args]

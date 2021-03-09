@@ -1,4 +1,4 @@
-""""""
+"""data"""
 # Copyright 2021 Huawei Technologies Co., Ltd"
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -16,7 +16,7 @@ from importlib import import_module
 
 
 class Data:
-    """"""
+    """data"""
 
     def __init__(self, args):
         self.loader_train = None

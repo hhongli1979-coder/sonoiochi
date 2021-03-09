@@ -1,3 +1,4 @@
+"""eval script"""
 # Copyright 2021 Huawei Technologies Co., Ltd
 
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -26,7 +27,7 @@ context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU", device_id=0
 
 
 def main():
-    """"""
+    """eval"""
     args.batch_size = 128
     args.decay = 70
     args.patch_size = 48
