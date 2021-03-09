@@ -221,7 +221,7 @@ class ModelCheckpoint(Callback):
     """
     The checkpoint callback class.
 
-    It is called to combine with train process and save the model and network parameters after traning.
+    It is called to combine with train process and save the model and network parameters after training.
 
     Args:
         prefix (str): The prefix name of checkpoint files. Default: "CKP".
