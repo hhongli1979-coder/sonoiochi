@@ -53,7 +53,7 @@ def reorder_vertexes(xy_list):
     # the line with the middle slope
     others = list(range(4))
     others.remove(first_v)
-    k = np.zeros((len(others),))
+    k = np.zeros((len(others), ))
     for index, i in zip(others, range(len(others))):
         k[i] = (xy_list[index, 1] - xy_list[first_v, 1]) \
                     / (xy_list[index, 0] - xy_list[first_v, 0] + cfg.epsilon)
@@ -76,7 +76,7 @@ def reorder_vertexes(xy_list):
     # compare slope of 13 and 24, determine the final order
     k13 = k[k_mid]
     k24 = (xy_list[second_v, 1] - xy_list[fourth_v, 1]) / (
-                xy_list[second_v, 0] - xy_list[fourth_v, 0] + cfg.epsilon)
+        xy_list[second_v, 0] - xy_list[fourth_v, 0] + cfg.epsilon)
     if k13 < k24:
         tmp_x, tmp_y = reorder_xy_list[3, 0], reorder_xy_list[3, 1]
         for i in range(2, -1, -1):
@@ -100,6 +100,7 @@ def resize_image(im, max_img_size=cfg.max_train_img_size):
     d_height = o_height - (o_height % 32)
     return d_wight, d_height
 
+
 def preprocess():
     data_dir = cfg.data_dir
     origin_image_dir = os.path.join(data_dir, cfg.origin_image_dir_name)
@@ -114,7 +115,8 @@ def preprocess():
     show_gt_image_dir = os.path.join(data_dir, cfg.show_gt_image_dir_name)
     if not os.path.exists(show_gt_image_dir):
         os.mkdir(show_gt_image_dir)
-    show_act_image_dir = os.path.join(cfg.data_dir, cfg.show_act_image_dir_name)
+    show_act_image_dir = os.path.join(cfg.data_dir,
+                                      cfg.show_act_image_dir_name)
     if not os.path.exists(show_act_image_dir):
         os.mkdir(show_act_image_dir)
 
@@ -134,8 +136,9 @@ def preprocess():
             show_gt_im = im.copy()
             # draw on the img
             draw = ImageDraw.Draw(show_gt_im)
-            with open(os.path.join(origin_txt_dir,
-                                   o_img_fname[:-4] + '.txt'), 'r', encoding='utf-8') as f:
+            with open(os.path.join(origin_txt_dir, o_img_fname[:-4] + '.txt'),
+                      'r',
+                      encoding='utf-8') as f:
                 anno_list = f.readlines()
             xy_list_array = np.zeros((len(anno_list), 4, 2))
             for anno, i in zip(anno_list, range(len(anno_list))):
@@ -149,37 +152,43 @@ def preprocess():
                 _, shrink_xy_list, _ = shrink(xy_list, cfg.shrink_ratio)
                 shrink_1, _, long_edge = shrink(xy_list, cfg.shrink_side_ratio)
                 if draw_gt_quad:
-                    draw.line([tuple(xy_list[0]), tuple(xy_list[1]),
-                               tuple(xy_list[2]), tuple(xy_list[3]),
-                               tuple(xy_list[0])
-                               ],
-                              width=2, fill='green')
-                    draw.line([tuple(shrink_xy_list[0]),
-                               tuple(shrink_xy_list[1]),
-                               tuple(shrink_xy_list[2]),
-                               tuple(shrink_xy_list[3]),
-                               tuple(shrink_xy_list[0])
-                               ],
-                              width=2, fill='blue')
+                    draw.line([
+                        tuple(xy_list[0]),
+                        tuple(xy_list[1]),
+                        tuple(xy_list[2]),
+                        tuple(xy_list[3]),
+                        tuple(xy_list[0])
+                    ],
+                              width=2,
+                              fill='green')
+                    draw.line([
+                        tuple(shrink_xy_list[0]),
+                        tuple(shrink_xy_list[1]),
+                        tuple(shrink_xy_list[2]),
+                        tuple(shrink_xy_list[3]),
+                        tuple(shrink_xy_list[0])
+                    ],
+                              width=2,
+                              fill='blue')
                     vs = [[[0, 0, 3, 3, 0], [1, 1, 2, 2, 1]],
                           [[0, 0, 1, 1, 0], [2, 2, 3, 3, 2]]]
                     for q_th in range(2):
-                        draw.line([tuple(xy_list[vs[long_edge][q_th][0]]),
-                                   tuple(shrink_1[vs[long_edge][q_th][1]]),
-                                   tuple(shrink_1[vs[long_edge][q_th][2]]),
-                                   tuple(xy_list[vs[long_edge][q_th][3]]),
-                                   tuple(xy_list[vs[long_edge][q_th][4]])],
-                                  width=3, fill='yellow')
+                        draw.line([
+                            tuple(xy_list[vs[long_edge][q_th][0]]),
+                            tuple(shrink_1[vs[long_edge][q_th][1]]),
+                            tuple(shrink_1[vs[long_edge][q_th][2]]),
+                            tuple(xy_list[vs[long_edge][q_th][3]]),
+                            tuple(xy_list[vs[long_edge][q_th][4]])
+                        ],
+                                  width=3,
+                                  fill='yellow')
             if cfg.gen_origin_img:
                 im.save(os.path.join(train_image_dir, o_img_fname))
-            np.save(os.path.join(
-                train_label_dir,
-                o_img_fname[:-4] + '.npy'),
-                xy_list_array)
+            np.save(os.path.join(train_label_dir, o_img_fname[:-4] + '.npy'),
+                    xy_list_array)
             if draw_gt_quad:
                 show_gt_im.save(os.path.join(show_gt_image_dir, o_img_fname))
-            train_val_set.append('{},{},{}\n'.format(o_img_fname,
-                                                     d_wight,
+            train_val_set.append('{},{},{}\n'.format(o_img_fname, d_wight,
                                                      d_height))
 
     train_img_list = os.listdir(train_image_dir)
@@ -202,8 +211,10 @@ def preprocess_size(width=256):
     origin_image_dir = os.path.join(data_dir, cfg.origin_image_dir_name)
     origin_txt_dir = os.path.join(data_dir, cfg.origin_txt_dir_name)
 
-    train_image_dir = os.path.join(data_dir, cfg.train_image_dir_name_var+str(width))
-    train_label_dir = os.path.join(data_dir, cfg.train_label_dir_name_var+str(width))
+    train_image_dir = os.path.join(data_dir,
+                                   cfg.train_image_dir_name_var + str(width))
+    train_label_dir = os.path.join(data_dir,
+                                   cfg.train_label_dir_name_var + str(width))
 
     if not os.path.exists(train_image_dir):
         os.mkdir(train_image_dir)
@@ -213,7 +224,8 @@ def preprocess_size(width=256):
     show_gt_image_dir = os.path.join(data_dir, cfg.show_gt_image_dir_name)
     if not os.path.exists(show_gt_image_dir):
         os.mkdir(show_gt_image_dir)
-    show_act_image_dir = os.path.join(cfg.data_dir, cfg.show_act_image_dir_name)
+    show_act_image_dir = os.path.join(cfg.data_dir,
+                                      cfg.show_act_image_dir_name)
     if not os.path.exists(show_act_image_dir):
         os.mkdir(show_act_image_dir)
 
@@ -233,8 +245,9 @@ def preprocess_size(width=256):
             show_gt_im = im.copy()
             # draw on the img
             draw = ImageDraw.Draw(show_gt_im)
-            with open(os.path.join(origin_txt_dir,
-                                   o_img_fname[:-4] + '.txt'), 'r', encoding='utf-8') as f:
+            with open(os.path.join(origin_txt_dir, o_img_fname[:-4] + '.txt'),
+                      'r',
+                      encoding='utf-8') as f:
                 anno_list = f.readlines()
             xy_list_array = np.zeros((len(anno_list), 4, 2))
             for anno, i in zip(anno_list, range(len(anno_list))):
@@ -248,37 +261,43 @@ def preprocess_size(width=256):
                 _, shrink_xy_list, _ = shrink(xy_list, cfg.shrink_ratio)
                 shrink_1, _, long_edge = shrink(xy_list, cfg.shrink_side_ratio)
                 if draw_gt_quad:
-                    draw.line([tuple(xy_list[0]), tuple(xy_list[1]),
-                               tuple(xy_list[2]), tuple(xy_list[3]),
-                               tuple(xy_list[0])
-                               ],
-                              width=2, fill='green')
-                    draw.line([tuple(shrink_xy_list[0]),
-                               tuple(shrink_xy_list[1]),
-                               tuple(shrink_xy_list[2]),
-                               tuple(shrink_xy_list[3]),
-                               tuple(shrink_xy_list[0])
-                               ],
-                              width=2, fill='blue')
+                    draw.line([
+                        tuple(xy_list[0]),
+                        tuple(xy_list[1]),
+                        tuple(xy_list[2]),
+                        tuple(xy_list[3]),
+                        tuple(xy_list[0])
+                    ],
+                              width=2,
+                              fill='green')
+                    draw.line([
+                        tuple(shrink_xy_list[0]),
+                        tuple(shrink_xy_list[1]),
+                        tuple(shrink_xy_list[2]),
+                        tuple(shrink_xy_list[3]),
+                        tuple(shrink_xy_list[0])
+                    ],
+                              width=2,
+                              fill='blue')
                     vs = [[[0, 0, 3, 3, 0], [1, 1, 2, 2, 1]],
                           [[0, 0, 1, 1, 0], [2, 2, 3, 3, 2]]]
                     for q_th in range(2):
-                        draw.line([tuple(xy_list[vs[long_edge][q_th][0]]),
-                                   tuple(shrink_1[vs[long_edge][q_th][1]]),
-                                   tuple(shrink_1[vs[long_edge][q_th][2]]),
-                                   tuple(xy_list[vs[long_edge][q_th][3]]),
-                                   tuple(xy_list[vs[long_edge][q_th][4]])],
-                                  width=3, fill='yellow')
+                        draw.line([
+                            tuple(xy_list[vs[long_edge][q_th][0]]),
+                            tuple(shrink_1[vs[long_edge][q_th][1]]),
+                            tuple(shrink_1[vs[long_edge][q_th][2]]),
+                            tuple(xy_list[vs[long_edge][q_th][3]]),
+                            tuple(xy_list[vs[long_edge][q_th][4]])
+                        ],
+                                  width=3,
+                                  fill='yellow')
             if cfg.gen_origin_img:
                 im.save(os.path.join(train_image_dir, o_img_fname))
-            np.save(os.path.join(
-                train_label_dir,
-                o_img_fname[:-4] + '.npy'),
-                xy_list_array)
+            np.save(os.path.join(train_label_dir, o_img_fname[:-4] + '.npy'),
+                    xy_list_array)
             if draw_gt_quad:
                 show_gt_im.save(os.path.join(show_gt_image_dir, o_img_fname))
-            train_val_set.append('{},{},{}\n'.format(o_img_fname,
-                                                     d_wight,
+            train_val_set.append('{},{},{}\n'.format(o_img_fname, d_wight,
                                                      d_height))
 
     train_img_list = os.listdir(train_image_dir)
@@ -288,10 +307,15 @@ def preprocess_size(width=256):
 
     # random.shuffle(train_val_set)
     val_count = int(cfg.validation_split_ratio * len(train_val_set))
-    with open(os.path.join(data_dir, cfg.val_fname_var+str(width)+'.txt'), 'a') as f_val:
+    with open(os.path.join(data_dir, cfg.val_fname_var + str(width) + '.txt'),
+              'a') as f_val:
         f_val.writelines(train_val_set[:val_count])
-    with open(os.path.join(data_dir, cfg.train_fname_var+str(width)+'.txt'), 'a') as f_train:
+    with open(
+            os.path.join(data_dir, cfg.train_fname_var + str(width) + '.txt'),
+            'a') as f_train:
         f_train.writelines(train_val_set[val_count:])
+
+
 if __name__ == '__main__':
     # preprocess()
     # preprocess_size(256)

@@ -37,12 +37,13 @@ class AdvancedEast(nn.Cell):
     """
     def __init__(self):
         super(AdvancedEast, self).__init__()
-        vgg_dict = np.load('./vgg16.npy', encoding='latin1', allow_pickle=True).item()
+        vgg_dict = np.load('./vgg16.npy', encoding='latin1',
+                           allow_pickle=True).item()
 
         def get_var(name, idx):
             value = vgg_dict[name][idx]
-            if idx==0:
-                value=np.transpose(value,[3,2,0,1])
+            if idx == 0:
+                value = np.transpose(value, [3, 2, 0, 1])
             var = Tensor(value)
             return var
 
@@ -50,62 +51,102 @@ class AdvancedEast(nn.Cell):
             filters = get_var(name, 0)
             biases = get_var(name, 1)
             return filters, biases
+
         class VGG_Conv(nn.Cell):
             def __init__(self, name):
                 super(VGG_Conv, self).__init__()
                 filters, conv_biases = get_conv_var(name)
-                out_channels, in_channels, filter_size,_=filters.shape
-                self.conv2d = P.Conv2D(out_channels, filter_size,pad_mode='same',mode=1)
+                out_channels, in_channels, filter_size, _ = filters.shape
+                self.conv2d = P.Conv2D(out_channels,
+                                       filter_size,
+                                       pad_mode='same',
+                                       mode=1)
                 self.bias_add = P.BiasAdd()
-                self.weight = Parameter(initializer(filters, [out_channels, in_channels, filter_size, filter_size]),name='weight')
-                self.bias = Parameter(initializer(conv_biases, [out_channels]),name='bias')
-                self.relu=P.ReLU()
-                self.gn=nn.GroupNorm(32,out_channels)
+                self.weight = Parameter(initializer(
+                    filters,
+                    [out_channels, in_channels, filter_size, filter_size]),
+                                        name='weight')
+                self.bias = Parameter(initializer(conv_biases, [out_channels]),
+                                      name='bias')
+                self.relu = P.ReLU()
+                self.gn = nn.GroupNorm(32, out_channels)
+
             def construct(self, x):
                 output = self.conv2d(x, self.weight)
                 output = self.bias_add(output, self.bias)
-                output=self.gn(output)
-                output=self.relu(output)
+                output = self.gn(output)
+                output = self.relu(output)
                 return output
 
-        self.conv1_1=VGG_Conv('conv1_1')
-        self.conv1_2=VGG_Conv('conv1_2')
-        self.pool1=nn.MaxPool2d(2,2)
-        self.conv2_1=VGG_Conv('conv2_1')
-        self.conv2_2=VGG_Conv('conv2_2')
-        self.pool2=nn.MaxPool2d(2,2)
-        self.conv3_1=VGG_Conv('conv3_1')
-        self.conv3_2=VGG_Conv('conv3_2')
-        self.conv3_3=VGG_Conv('conv3_3')
-        self.pool3=nn.MaxPool2d(2,2)
-        self.conv4_1=VGG_Conv('conv4_1')
-        self.conv4_2=VGG_Conv('conv4_2')
-        self.conv4_3=VGG_Conv('conv4_3')
-        self.pool4=nn.MaxPool2d(2,2)
-        self.conv5_1=VGG_Conv('conv5_1')
-        self.conv5_2=VGG_Conv('conv5_2')
-        self.conv5_3=VGG_Conv('conv5_3')
-        self.pool5=nn.MaxPool2d(2,2)
+        self.conv1_1 = VGG_Conv('conv1_1')
+        self.conv1_2 = VGG_Conv('conv1_2')
+        self.pool1 = nn.MaxPool2d(2, 2)
+        self.conv2_1 = VGG_Conv('conv2_1')
+        self.conv2_2 = VGG_Conv('conv2_2')
+        self.pool2 = nn.MaxPool2d(2, 2)
+        self.conv3_1 = VGG_Conv('conv3_1')
+        self.conv3_2 = VGG_Conv('conv3_2')
+        self.conv3_3 = VGG_Conv('conv3_3')
+        self.pool3 = nn.MaxPool2d(2, 2)
+        self.conv4_1 = VGG_Conv('conv4_1')
+        self.conv4_2 = VGG_Conv('conv4_2')
+        self.conv4_3 = VGG_Conv('conv4_3')
+        self.pool4 = nn.MaxPool2d(2, 2)
+        self.conv5_1 = VGG_Conv('conv5_1')
+        self.conv5_2 = VGG_Conv('conv5_2')
+        self.conv5_3 = VGG_Conv('conv5_3')
+        self.pool5 = nn.MaxPool2d(2, 2)
         self.merging1 = self.merging(i=2)
         self.merging2 = self.merging(i=3)
         self.merging3 = self.merging(i=4)
-        self.last_bn = nn.GroupNorm(16,32)
-        self.conv_last = nn.Conv2d(32, 32, kernel_size=3, stride=1,has_bias=True, weight_init='XavierUniform')
-        self.inside_score_conv = nn.Conv2d(32, 1, kernel_size=1, stride=1,has_bias=True, weight_init='XavierUniform')
-        self.side_v_angle_conv = nn.Conv2d(32, 2, kernel_size=1, stride=1,has_bias=True, weight_init='XavierUniform')
-        self.side_v_coord_conv = nn.Conv2d(32, 4, kernel_size=1, stride=1,has_bias=True, weight_init='XavierUniform')
+        self.last_bn = nn.GroupNorm(16, 32)
+        self.conv_last = nn.Conv2d(32,
+                                   32,
+                                   kernel_size=3,
+                                   stride=1,
+                                   has_bias=True,
+                                   weight_init='XavierUniform')
+        self.inside_score_conv = nn.Conv2d(32,
+                                           1,
+                                           kernel_size=1,
+                                           stride=1,
+                                           has_bias=True,
+                                           weight_init='XavierUniform')
+        self.side_v_angle_conv = nn.Conv2d(32,
+                                           2,
+                                           kernel_size=1,
+                                           stride=1,
+                                           has_bias=True,
+                                           weight_init='XavierUniform')
+        self.side_v_coord_conv = nn.Conv2d(32,
+                                           4,
+                                           kernel_size=1,
+                                           stride=1,
+                                           has_bias=True,
+                                           weight_init='XavierUniform')
         self.op_concat = P.Concat(axis=1)
         self.relu = P.ReLU()
 
     def merging(self, i=2):
         in_size = {'2': 1024, '3': 384, '4': 192}
         layers = [
-            nn.Conv2d(in_size[str(i)], 128 // 2 ** (i - 2), kernel_size=1, stride=1,has_bias=True, weight_init='XavierUniform'),
-            nn.GroupNorm(16,128 // 2 ** (i - 2)),
+            nn.Conv2d(in_size[str(i)],
+                      128 // 2**(i - 2),
+                      kernel_size=1,
+                      stride=1,
+                      has_bias=True,
+                      weight_init='XavierUniform'),
+            nn.GroupNorm(16, 128 // 2**(i - 2)),
             nn.ReLU(),
-            nn.Conv2d(128 // 2 ** (i - 2), 128 // 2 ** (i - 2), kernel_size=3, stride=1,has_bias=True, weight_init='XavierUniform'),
-            nn.GroupNorm(16, 128 // 2 ** (i - 2)),
-            nn.ReLU()]
+            nn.Conv2d(128 // 2**(i - 2),
+                      128 // 2**(i - 2),
+                      kernel_size=3,
+                      stride=1,
+                      has_bias=True,
+                      weight_init='XavierUniform'),
+            nn.GroupNorm(16, 128 // 2**(i - 2)),
+            nn.ReLU()
+        ]
         return nn.SequentialCell(layers)
 
     def construct(self, x):
@@ -128,85 +169,96 @@ class AdvancedEast(nn.Cell):
         f1 = self.conv5_3(f1)
         f1 = self.pool5(f1)
         h1 = f1
-        _,_,h_,w_=P.Shape()(h1)
-        H1 = P.ResizeNearestNeighbor((h_*2,w_*2))(h1)
-        concat1 =self.op_concat((H1, f2))
+        _, _, h_, w_ = P.Shape()(h1)
+        H1 = P.ResizeNearestNeighbor((h_ * 2, w_ * 2))(h1)
+        concat1 = self.op_concat((H1, f2))
         h2 = self.merging1(concat1)
-        _,_,h_,w_=P.Shape()(h2)
-        H2 = P.ResizeNearestNeighbor((h_*2,w_*2))(h2)
+        _, _, h_, w_ = P.Shape()(h2)
+        H2 = P.ResizeNearestNeighbor((h_ * 2, w_ * 2))(h2)
         concat2 = self.op_concat((H2, f3))
         h3 = self.merging2(concat2)
-        _,_,h_,w_=P.Shape()(h3)
-        H3 = P.ResizeNearestNeighbor((h_*2,w_*2))(h3)
+        _, _, h_, w_ = P.Shape()(h3)
+        H3 = P.ResizeNearestNeighbor((h_ * 2, w_ * 2))(h3)
         concat3 = self.op_concat((H3, f4))
         h4 = self.merging3(concat3)
-        before_output = self.relu(   self.last_bn(self.conv_last(h4)))
+        before_output = self.relu(self.last_bn(self.conv_last(h4)))
         inside_score = self.inside_score_conv(before_output)
         side_v_angle = self.side_v_angle_conv(before_output)
         side_v_coord = self.side_v_coord_conv(before_output)
-        east_detect = self.op_concat((inside_score,side_v_coord, side_v_angle))
+        east_detect = self.op_concat(
+            (inside_score, side_v_coord, side_v_angle))
         return east_detect
+
 
 def dice_loss(gt_score, pred_score):
     inter = P.ReduceSum()(gt_score * pred_score)
     union = P.ReduceSum()(gt_score) + P.ReduceSum()(pred_score) + 1e-5
-    return 1. - (2 *( inter/ union))
+    return 1. - (2 * (inter / union))
 
-def dice_loss2(gt_score, pred_score,mask):
-    inter = P.ReduceSum()(gt_score * pred_score*mask)
-    union = P.ReduceSum()(gt_score*mask) + P.ReduceSum()(pred_score*mask) + 1e-5
-    return 1. - (2 *( inter/ union))
 
-def quad_loss(y_true, y_pred,
-    lambda_inside_score_loss=0.2,
-    lambda_side_vertex_code_loss=0.1,
-    lambda_side_vertex_coord_loss=1.0,
-    epsilon=1e-4):
-    y_true = P.Transpose(  )(y_true,(0,2,3,1))
-    y_pred = P.Transpose(  )(y_pred,(0,2,3,1))
+def dice_loss2(gt_score, pred_score, mask):
+    inter = P.ReduceSum()(gt_score * pred_score * mask)
+    union = P.ReduceSum()(gt_score * mask) + P.ReduceSum()(
+        pred_score * mask) + 1e-5
+    return 1. - (2 * (inter / union))
+
+
+def quad_loss(y_true,
+              y_pred,
+              lambda_inside_score_loss=0.2,
+              lambda_side_vertex_code_loss=0.1,
+              lambda_side_vertex_coord_loss=1.0,
+              epsilon=1e-4):
+    y_true = P.Transpose()(y_true, (0, 2, 3, 1))
+    y_pred = P.Transpose()(y_pred, (0, 2, 3, 1))
     logits = y_pred[:, :, :, :1]
     labels = y_true[:, :, :, :1]
     predicts = P.Sigmoid()(logits)
-    inside_score_loss = dice_loss(labels,predicts)
-    inside_score_loss =inside_score_loss*lambda_inside_score_loss
+    inside_score_loss = dice_loss(labels, predicts)
+    inside_score_loss = inside_score_loss * lambda_inside_score_loss
     # loss for side_vertex_code
     vertex_logitsp = P.Sigmoid()(y_pred[:, :, :, 1:2])
     vertex_labelsp = y_true[:, :, :, 1:2]
     vertex_logitsn = P.Sigmoid()(y_pred[:, :, :, 2:3])
     vertex_labelsn = y_true[:, :, :, 2:3]
-    labels2=y_true[:, :, :, 1:2]
-    side_vertex_code_lossp =dice_loss2(vertex_labelsp,vertex_logitsp,labels)
-    side_vertex_code_lossn =dice_loss2(vertex_labelsn,vertex_logitsn,labels2)
-    side_vertex_code_loss =(side_vertex_code_lossp+side_vertex_code_lossn)* lambda_side_vertex_code_loss
+    labels2 = y_true[:, :, :, 1:2]
+    side_vertex_code_lossp = dice_loss2(vertex_labelsp, vertex_logitsp, labels)
+    side_vertex_code_lossn = dice_loss2(vertex_labelsn, vertex_logitsn,
+                                        labels2)
+    side_vertex_code_loss = (side_vertex_code_lossp + side_vertex_code_lossn
+                             ) * lambda_side_vertex_code_loss
     # loss for side_vertex_coord delta
     g_hat = y_pred[:, :, :, 3:]  # N*W*H*8
     g_true = y_true[:, :, :, 3:]
-    vertex_weights = P.Cast()(P.Equal()(y_true[:, :, :,1], 1),mindspore.float32)
+    vertex_weights = P.Cast()(P.Equal()(y_true[:, :, :, 1], 1),
+                              mindspore.float32)
     # vertex_weights=y_true[:, :, :,1]
     pixel_wise_smooth_l1norm = smooth_l1_loss(g_hat, g_true, vertex_weights)
     side_vertex_coord_loss = P.ReduceSum()(pixel_wise_smooth_l1norm) / (
-            P.ReduceSum()(vertex_weights) + epsilon)
-    side_vertex_coord_loss =side_vertex_coord_loss * lambda_side_vertex_coord_loss
+        P.ReduceSum()(vertex_weights) + epsilon)
+    side_vertex_coord_loss = side_vertex_coord_loss * lambda_side_vertex_coord_loss
     #print(inside_score_loss, side_vertex_code_loss, side_vertex_coord_loss)
     return inside_score_loss + side_vertex_code_loss + side_vertex_coord_loss
 
 
 def smooth_l1_loss(prediction_tensor, target_tensor, weights):
     n_q = P.Reshape()(quad_norm(target_tensor), weights.shape)
-    diff =P.SmoothL1Loss()(prediction_tensor,target_tensor)
-    pixel_wise_smooth_l1norm=P.ReduceSum()(diff,-1)/n_q*weights
+    diff = P.SmoothL1Loss()(prediction_tensor, target_tensor)
+    pixel_wise_smooth_l1norm = P.ReduceSum()(diff, -1) / n_q * weights
     return pixel_wise_smooth_l1norm
 
 
 def quad_norm(g_true, epsilon=1e-4):
     shape = g_true.shape
-    delta_xy_matrix = P.Reshape()(g_true, (shape[0]*shape[1]*shape[2],2,2))
+    delta_xy_matrix = P.Reshape()(g_true,
+                                  (shape[0] * shape[1] * shape[2], 2, 2))
     diff = delta_xy_matrix[:, 0:1, :] - delta_xy_matrix[:, 1:2, :]
-    square = diff*diff
+    square = diff * diff
     distance = P.Sqrt()(P.ReduceSum()(square, -1))
-    distance = distance *4.0
-    distance = distance +epsilon
-    return P.Reshape()(distance, (   shape[0],shape[1],shape[2]    ))
+    distance = distance * 4.0
+    distance = distance + epsilon
+    return P.Reshape()(distance, (shape[0], shape[1], shape[2]))
+
 
 class EastWithLossCell(nn.Cell):
     """
@@ -232,8 +284,10 @@ class TrainStepWrap(nn.Cell):
         self.network = network
         self.network.set_train()
         self.weights = ParameterTuple(network.trainable_params())
-        self.optimizer = AdamWeightDecay(self.weights, learning_rate=cfg.learning_rate
-                                         , eps=1e-7, weight_decay=cfg.decay)
+        self.optimizer = AdamWeightDecay(self.weights,
+                                         learning_rate=cfg.learning_rate,
+                                         eps=1e-7,
+                                         weight_decay=cfg.decay)
         self.grad = C.GradOperation(get_by_list=True, sens_param=True)
         self.sens = 3.0
 
@@ -243,6 +297,7 @@ class TrainStepWrap(nn.Cell):
         sens = P.Fill()(P.DType()(loss), P.Shape()(loss), self.sens)
         grads = self.grad(self.network, weights)(image, label, sens)
         return F.depend(loss, self.optimizer(grads))
+
 
 class TrainingWrapper(nn.Cell):
     def __init__(self, network, optimizer, sens=1.0):
@@ -267,7 +322,6 @@ class TrainingWrapper(nn.Cell):
         return F.depend(loss, self.optimizer(grads))
 
 
-
 def get_AdvancedEast_net(configure=None, steps=1, mode=True):
     """
     Get network of wide&deep model.
@@ -276,8 +330,6 @@ def get_AdvancedEast_net(configure=None, steps=1, mode=True):
     loss_net = EastWithLossCell(AdvancedEast_net, configure)
     train_net = TrainStepWrap(loss_net, steps, configure)
     return loss_net, train_net
-
-
 
 
 if __name__ == '__main__':
@@ -289,22 +341,3 @@ if __name__ == '__main__':
     s = np.ones((4, 3, 256, 256))
     loss_net, train_net = get_AdvancedEast_net()
     print(train_net.optimizer.eps)
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

@@ -20,6 +20,7 @@ import os
 import sys
 from datetime import datetime
 
+
 class LOGGER(logging.Logger):
     """
     set up logging file.
@@ -36,7 +37,8 @@ class LOGGER(logging.Logger):
         if rank % 8 == 0:
             console = logging.StreamHandler(sys.stdout)
             console.setLevel(logging.INFO)
-            formatter = logging.Formatter('%(asctime)s:%(levelname)s:%(message)s')
+            formatter = logging.Formatter(
+                '%(asctime)s:%(levelname)s:%(message)s')
             console.setFormatter(formatter)
             self.addHandler(console)
 
@@ -45,7 +47,8 @@ class LOGGER(logging.Logger):
         self.rank = rank
         if not os.path.exists(log_dir):
             os.makedirs(log_dir, exist_ok=True)
-        log_name = datetime.now().strftime('%Y-%m-%d_time_%H_%M_%S') + '_rank_{}.log'.format(rank)
+        log_name = datetime.now().strftime(
+            '%Y-%m-%d_time_%H_%M_%S') + '_rank_{}.log'.format(rank)
         self.log_fn = os.path.join(log_dir, log_name)
         fh = logging.FileHandler(self.log_fn)
         fh.setLevel(logging.INFO)
@@ -68,11 +71,11 @@ class LOGGER(logging.Logger):
         if self.isEnabledFor(logging.INFO) and self.rank == 0:
             line_width = 2
             important_msg = '\n'
-            important_msg += ('*'*70 + '\n')*line_width
-            important_msg += ('*'*line_width + '\n')*2
-            important_msg += '*'*line_width + ' '*8 + msg + '\n'
-            important_msg += ('*'*line_width + '\n')*2
-            important_msg += ('*'*70 + '\n')*line_width
+            important_msg += ('*' * 70 + '\n') * line_width
+            important_msg += ('*' * line_width + '\n') * 2
+            important_msg += '*' * line_width + ' ' * 8 + msg + '\n'
+            important_msg += ('*' * line_width + '\n') * 2
+            important_msg += ('*' * 70 + '\n') * line_width
             self.info(important_msg, *args, **kwargs)
 
 
