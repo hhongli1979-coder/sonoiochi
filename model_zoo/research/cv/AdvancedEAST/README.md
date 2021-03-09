@@ -2,9 +2,8 @@
 
 ## introduction
 AdvancedEAST is inspired by EAST [EAST:An Efficient and Accurate Scene Text Detector](https://arxiv.org/abs/1704.03155v2).
-The architecture of AdvancedEAST is showed below![AdvancedEast network arch](AdvancedEast.network.png).   
+The architecture of AdvancedEAST is showed below![AdvancedEast network arch](AdvancedEast.network.png).
 This project is inherited by [huoyijie/AdvancedEAST](https://github.com/huoyijie/AdvancedEAST)(preprocess, network architecture, predict) and [BaoWentz/AdvancedEAST-PyTorch](https://github.com/BaoWentz/AdvancedEAST-PyTorch)(performance).
-
 
 ## Environment
 * euleros
@@ -12,10 +11,10 @@ This project is inherited by [huoyijie/AdvancedEAST](https://github.com/huoyijie
 
 ## Dependences
 
-*  mindspore==1.0.1
-*  shapely==1.7.1
-*  numpy==1.19.4
-*  tqdm==4.36.1
+*mindspore==1.0.1
+*shapely==1.7.1
+*numpy==1.19.4
+*tqdm==4.36.1
 
 ## Project files
 
@@ -64,14 +63,11 @@ Some parameters in config.py：
     'origin_txt_dir_name': 'txt_9000/',         # dir which stores the original text verteices.
     'train_label_dir_name': 'labels_train/',    # dir which stores the preprocessed text verteices.
 ```
-
-
 ## Run the project
-
 ### Data preprocess
 Resize all the images to fixed size, and convert the label information(the vertex of text box) into the format used in training and evaluation, then the Mindsrecord files are generated.
 
-```python
+```bash
 python preparedata.py
 ```
 
@@ -79,18 +75,18 @@ python preparedata.py
 
 Prepare the VGG16 pre-training model. Due to copyright restrictions, please go to https://github.com/machrisaa/tensorflow-vgg to download the VGG16 pre-training model and place it in the src folder.
 
-- single 1p）
+single 1p）
 
 ```bash
 python train.py  --device_target="Ascend" --is_distributed=0 --device_id=0  > output.train.log 2>&1 &
 ```
-- single 1p）specific size
+single 1p）specific size
 
 ```bash
 python train_mindrecord.py  --device_target="Ascend" --is_distributed=0 --device_id=2 --size=256  > output.train.log 2>&1 &
 ```
 
-- multi Ascends
+multi Ascends
 
 ```bash
 # running on distributed environment（8p）
@@ -99,7 +95,7 @@ bash scripts/run_distribute_train.sh
 
 The detailed training parameters are in /src/config.py。
 
-- multi GPUs
+multi GPUs
 
 ```bash
 # running on distributed environment（8p）
@@ -127,7 +123,7 @@ config.py：
 
 ### Evaluate
 
-- The above python command will run in the background, you can view the results through the file output.eval.log. You will get the accuracy as following:
+The above python command will run in the background, you can view the results through the file output.eval.log. You will get the accuracy as following:
 
 ## performance
 

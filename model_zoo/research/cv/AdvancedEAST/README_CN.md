@@ -1,15 +1,12 @@
 # AdvancedEAST
-
 ## 介绍
 AdvancedEAST 由EAST [EAST:An Efficient and Accurate Scene Text Detector](https://arxiv.org/abs/1704.03155v2) 改进得到.
-网络结构如下图所示![AdvancedEast network arch](AdvancedEast.network.png).   
+网络结构如下图所示![AdvancedEast network arch](AdvancedEast.network.png).
 本项目由 [huoyijie/AdvancedEAST](https://github.com/huoyijie/AdvancedEAST)(数据处理, 网络结构, 预测) 和 [BaoWentz/AdvancedEAST-PyTorch](https://github.com/BaoWentz/AdvancedEAST-PyTorch)(计算准确率、召回率、Fscore)继承而来.
-
 
 ## 环境
 * euleros
 * python 3.7.5
-
 ## 依赖
 
 *  mindspore==1.0.1
@@ -69,7 +66,7 @@ config.py中数据集相关参数如下：
 ### 数据预处理
 将所有图片进行缩放，缩放到指定大小，将所有的标签信息（文本框顶点信息）制作成用于训练的格式，把训练集和验证集数据生成对应的mindsrecord文件。
 
-```python
+```bash
 python preparedata.py
 ```
 
@@ -77,18 +74,18 @@ python preparedata.py
 
 准备VGG16预训练模型，由于版权限制，请前往https://github.com/machrisaa/tensorflow-vgg下载VGG16预训练模型，并置于src文件夹下。
 
-- 单设备训练自动（1p）
+单设备训练自动（1p）
 
 ```bash
 python train.py  --device_target="Ascend" --is_distributed=0 --device_id=2  > output.train.log 2>&1 &
 ```
-- 单设备训练指定分辨率（1p）
+单设备训练指定分辨率（1p）
 
 ```bash
 python train_mindrecord.py  --device_target="Ascend" --is_distributed=0 --device_id=2 --size=256  > output.train.log 2>&1 &
 ```
 
-- GPU分布式训练
+GPU分布式训练
 
 ```bash
 # 分布式训练（8p）
@@ -96,7 +93,7 @@ bash scripts/run_distribute_train_gpu.sh
 # 按照原始实现需要分多步训练不同分辨率mindrecord
 ```
 
-- Ascend分布式训练
+Ascend分布式训练
 
 ```bash
 # 分布式训练（8p）
@@ -125,11 +122,8 @@ config.py中训练相关参数如下：
 ## 评估过程
 
 ### 评估
-
 - 评估过程如下，需要在config.py中指定数据集后运行评估脚本
-
 - 上述python命令在后台运行，可通过`output.eval.log`文件查看结果。准确率如下：
-
 ## 性能
 
 ### 训练性能
@@ -150,7 +144,7 @@ config.py中训练相关参数如下：
 | 调优检查点 | 173 MB（.ckpt 文件）                                           |
 
 ### 评估性能
-按照config.py 中的默认参数进行评估 
+按照config.py 中的默认参数进行评估
 | 参数  | single GPU               |
 | ------------------- | --------------------------- |
 | 模型版本      | AdvancedEAST                        |
