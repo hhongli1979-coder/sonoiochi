@@ -280,7 +280,7 @@ class FishBody_0(nn.Cell):  # 8
 class par_ms_0(nn.Cell):  # ///
     def __init__(self):
         super(par_ms_0, self).__init__()
-        self.P_up = P.ResizeNearestNeighbor((14, 14))  # 只有Ascend有P.ResizeBilinear()这个包，可改成P.ResizeBilinear()
+        self.P_up = P.ResizeNearestNeighbor((14, 14))  # 只有Ascend有P.ResizeBilinear()
 
     def construct(self, x):
         x = self.P_up(x)
