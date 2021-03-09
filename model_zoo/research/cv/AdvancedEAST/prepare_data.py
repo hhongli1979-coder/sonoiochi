@@ -28,28 +28,20 @@ from mindspore.train.serialization import load_param_into_net, load_checkpoint, 
 from mindspore.common import set_seed
 
 from src.logger import get_logger
-from src.dataset import load_adEAST_dataset, transImage2Mind, transImage2Mind_size
+from src.dataset import load_adEAST_dataset, transImage2Mind,transImage2Mind_size
 from src.model import get_AdvancedEast_net
 from src.config import config as cfg
-from src.preprocess import preprocess, preprocess_size
-from src.label import process_label, process_label_size
+from src.preprocess import preprocess,preprocess_size
+from src.label import process_label,process_label_size
 
 set_seed(1)
-
 
 def parse_args(cloud_args=None):
     """parameters"""
     parser = argparse.ArgumentParser('mindspore data prepare')
-    parser.add_argument(
-        '--device_target',
-        type=str,
-        default='Ascend',
-        choices=['Ascend', 'GPU'],
-        help='device where the code will be implemented. (Default: Ascend)')
-    parser.add_argument('--device_id',
-                        type=int,
-                        default=3,
-                        help='device id of GPU or Ascend. (Default: None)')
+    parser.add_argument('--device_target', type=str, default='Ascend', choices=['Ascend', 'GPU'],
+                        help='device where the code will be implemented. (Default: Ascend)')
+    parser.add_argument('--device_id', type=int, default=3, help='device id of GPU or Ascend. (Default: None)')
     args_opt = parser.parse_args()
     return args_opt
 
@@ -73,20 +65,21 @@ if __name__ == '__main__':
     # process_label_size(736)
     # preprocess_size(768)
     # process_label_size(768)
-    mindrecord_filename = os.path.join(cfg.data_dir,
-                                       cfg.mindsrecord_train_file)
+    mindrecord_filename = os.path.join(cfg.data_dir, cfg.mindsrecord_train_file)
     transImage2Mind(mindrecord_filename)
     mindrecord_filename = os.path.join(cfg.data_dir, cfg.mindsrecord_test_file)
-    transImage2Mind(mindrecord_filename, True)
-    mindrecord_filename = cfg.data_dir + cfg.mindsrecord_train_file_var
-    transImage2Mind_size(mindrecord_filename, 256)
-    mindrecord_filename = cfg.data_dir + cfg.mindsrecord_val_file_var
-    transImage2Mind_size(mindrecord_filename, 256, True)
-    mindrecord_filename = cfg.data_dir + cfg.mindsrecord_train_file_var
-    transImage2Mind_size(mindrecord_filename, 384)
-    mindrecord_filename = cfg.data_dir + cfg.mindsrecord_val_file_var
-    transImage2Mind_size(mindrecord_filename, 384, True)
-    mindrecord_filename = cfg.data_dir + cfg.mindsrecord_train_file_var
-    transImage2Mind_size(mindrecord_filename, 448)
-    mindrecord_filename = cfg.data_dir + cfg.mindsrecord_val_file_var
-    transImage2Mind_size(mindrecord_filename, 448, True)
+    transImage2Mind(mindrecord_filename,True)
+    mindrecord_filename =cfg.data_dir+cfg.mindsrecord_train_file_var
+    transImage2Mind_size(mindrecord_filename,256)
+    mindrecord_filename = cfg.data_dir+cfg.mindsrecord_val_file_var
+    transImage2Mind_size(mindrecord_filename,256,True)
+    mindrecord_filename =cfg.data_dir+cfg.mindsrecord_train_file_var
+    transImage2Mind_size(mindrecord_filename,384)
+    mindrecord_filename = cfg.data_dir+cfg.mindsrecord_val_file_var
+    transImage2Mind_size(mindrecord_filename,384,True)
+    mindrecord_filename =cfg.data_dir+cfg.mindsrecord_train_file_var
+    transImage2Mind_size(mindrecord_filename,448)
+    mindrecord_filename = cfg.data_dir+cfg.mindsrecord_val_file_var
+    transImage2Mind_size(mindrecord_filename,448,True)
+
+

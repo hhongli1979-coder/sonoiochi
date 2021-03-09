@@ -31,9 +31,9 @@ from src.config import config as cfg
 from src.model import AdvancedEast
 # from src.preprocess import resize_image
 
-
 class Averager(object):
     """Compute average for torch.Tensor, used for loss average."""
+
     def __init__(self):
         self.reset()
 
@@ -56,6 +56,7 @@ class Averager(object):
 
 class eval_pre_rec_f1(object):
     '''输入每个batch的预测结果跟图片真实矩形框，计算查准率precision/召回率recall/F1 score'''
+
     def __init__(self):
         self.pixel_threshold = float(cfg.pixel_threshold)
         self.reset()
@@ -86,7 +87,7 @@ class eval_pre_rec_f1(object):
         if union == 0:
             return 0
         else:
-            return inter / union
+            return inter/union
 
     def eval_one(self, quad_scores, quad_after_nms, gt_xy, quiet=cfg.quiet):
         num_gts = len(gt_xy)
@@ -106,8 +107,7 @@ class eval_pre_rec_f1(object):
         gt_flag = np.zeros(num_gts)  # 记录gt是否被匹配
         # print(num_quads, '-------', num_gts)
         quad_scores_no_zero = np.array(quad_scores_no_zero)
-        scores_idx = np.argsort(quad_scores_no_zero)[::
-                                                     -1]  # 记录quad_scores从大到小坐标
+        scores_idx = np.argsort(quad_scores_no_zero)[::-1]  # 记录quad_scores从大到小坐标
         for i in range(num_quads):
             idx = scores_idx[i]
             #  score = quad_scores_no_zero[idx]
@@ -150,9 +150,9 @@ class eval_pre_rec_f1(object):
                     print('NMS后不存在矩形框！！')
                 continue
             else:
-                pre, rec, f1_score = self.eval_one(quad_scores, quad_after_nms,
-                                                   gt_xy)
-                print(pre, rec, f1_score)
+                pre, rec, f1_score = self.eval_one(quad_scores, quad_after_nms, gt_xy)
+                print(pre,rec,f1_score)
                 self.pre += pre
                 self.rec += rec
                 self.f1_score += f1_score
+

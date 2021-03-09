@@ -92,8 +92,7 @@ def predict(east_detect, img_path, pixel_threshold, quiet=True):
                        (px + 0.5 * cfg.pixel_size, py + 0.5 * cfg.pixel_size),
                        (px - 0.5 * cfg.pixel_size, py + 0.5 * cfg.pixel_size),
                        (px - 0.5 * cfg.pixel_size, py - 0.5 * cfg.pixel_size)],
-                      width=line_width,
-                      fill=line_color)
+                      width=line_width, fill=line_color)
         im.save(img_path + '_act.jpg')
         quad_draw = ImageDraw.Draw(quad_im)
         txt_items = []
@@ -101,20 +100,16 @@ def predict(east_detect, img_path, pixel_threshold, quiet=True):
                                  range(len(quad_scores))):
             print(np.amin(score))
             if np.amin(score) > 0:
-                quad_draw.line([
-                    tuple(geo[0]),
-                    tuple(geo[1]),
-                    tuple(geo[2]),
-                    tuple(geo[3]),
-                    tuple(geo[0])
-                ],
-                               width=2,
-                               fill='red')
+                quad_draw.line([tuple(geo[0]),
+                                tuple(geo[1]),
+                                tuple(geo[2]),
+                                tuple(geo[3]),
+                                tuple(geo[0])], width=2, fill='red')
                 if cfg.predict_cut_text_line:
                     cut_text_line(geo, scale_ratio_w, scale_ratio_h, im_array,
                                   img_path, s)
                 rescaled_geo = geo / [scale_ratio_w, scale_ratio_h]
-                rescaled_geo_list = np.reshape(rescaled_geo, (8, )).tolist()
+                rescaled_geo_list = np.reshape(rescaled_geo, (8,)).tolist()
                 txt_item = ','.join(map(str, rescaled_geo_list))
                 txt_items.append(txt_item + '\n')
             elif not quiet:
@@ -151,7 +146,7 @@ def predict_txt(east_detect, img_path, txt_path, pixel_threshold, quiet=False):
     for score, geo in zip(quad_scores, quad_after_nms):
         if np.amin(score) > 0:
             rescaled_geo = geo / [scale_ratio_w, scale_ratio_h]
-            rescaled_geo_list = np.reshape(rescaled_geo, (8, )).tolist()
+            rescaled_geo_list = np.reshape(rescaled_geo, (8,)).tolist()
             txt_item = ','.join(map(str, rescaled_geo_list))
             txt_items.append(txt_item + '\n')
         elif not quiet:
@@ -163,12 +158,10 @@ def predict_txt(east_detect, img_path, txt_path, pixel_threshold, quiet=False):
 
 def parse_args():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--path',
-                        '-p',
+    parser.add_argument('--path', '-p',
                         default='demo/004.jpg',
                         help='image path')
-    parser.add_argument('--threshold',
-                        '-t',
+    parser.add_argument('--threshold', '-t',
                         default=cfg.pixel_threshold,
                         help='pixel activation threshold')
     return parser.parse_args()

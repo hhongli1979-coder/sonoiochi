@@ -15,8 +15,8 @@ def region_neighbor(region_set):
     j_max = np.amax(region_pixels, axis=0)[1] + 1
     i_m = np.amin(region_pixels, axis=0)[0] + 1
     region_pixels[:, 0] += 1
-    neighbor = {(region_pixels[n, 0], region_pixels[n, 1])
-                for n in range(len(region_pixels))}
+    neighbor = {(region_pixels[n, 0], region_pixels[n, 1]) for n in
+                range(len(region_pixels))}
     neighbor.add((i_m, j_min))
     neighbor.add((i_m, j_max))
     return neighbor
@@ -72,14 +72,14 @@ def nms(predict, activation_pixels, threshold=cfg.side_vertex_pixel_threshold):
                 score = predict[ij[0], ij[1], 1]
                 if score >= threshold:
                     ith_score = predict[ij[0], ij[1], 2:3]
-                    if not (cfg.trunc_threshold <= ith_score <
-                            1 - cfg.trunc_threshold):
+                    if not (cfg.trunc_threshold <= ith_score < 1 -
+                            cfg.trunc_threshold):
                         ith = int(np.around(ith_score))
                         total_score[ith * 2:(ith + 1) * 2] += score
                         px = (ij[1] + 0.5) * cfg.pixel_size
                         py = (ij[0] + 0.5) * cfg.pixel_size
                         p_v = [px, py] + np.reshape(predict[ij[0], ij[1], 3:7],
-                                                    (2, 2))
+                                              (2, 2))
                         quad_list[g_th, ith * 2:(ith + 1) * 2] += score * p_v
         score_list[g_th] = total_score[:, 0]
         quad_list[g_th] /= (total_score + cfg.epsilon)

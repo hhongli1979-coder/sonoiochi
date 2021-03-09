@@ -38,54 +38,23 @@ set_seed(1)
 def parse_args(cloud_args=None):
     """parameters"""
     parser = argparse.ArgumentParser('mindspore classification training')
-    parser.add_argument(
-        '--device_target',
-        type=str,
-        default='Ascend',
-        choices=['Ascend', 'GPU'],
-        help='device where the code will be implemented. (Default: Ascend)')
-    parser.add_argument('--device_id',
-                        type=int,
-                        default=0,
-                        help='device id of GPU or Ascend. (Default: None)')
+    parser.add_argument('--device_target', type=str, default='Ascend', choices=['Ascend', 'GPU'],
+                        help='device where the code will be implemented. (Default: Ascend)')
+    parser.add_argument('--device_id', type=int, default=0, help='device id of GPU or Ascend. (Default: None)')
 
     # network related
-    parser.add_argument('--pre_trained',
-                        default=True,
-                        type=bool,
-                        help='model_path, local pretrained model to load')
-    parser.add_argument('--size',
-                        default=256,
-                        type=int,
-                        help='initial epoch number in training')
+    parser.add_argument('--pre_trained', default=True, type=bool, help='model_path, local pretrained model to load')
+    parser.add_argument('--size', default=256, type=int, help='initial epoch number in training')
 
     # logging and checkpoint related
-    parser.add_argument('--ckpt_path',
-                        type=str,
-                        default='outputs/',
-                        help='checkpoint save location')
-    parser.add_argument('--ckpt_interval',
-                        type=int,
-                        default=1,
-                        help='ckpt_interval')
-    parser.add_argument('--is_save_on_master',
-                        type=int,
-                        default=1,
-                        help='save ckpt on master or all rank')
+    parser.add_argument('--ckpt_path', type=str, default='outputs/', help='checkpoint save location')
+    parser.add_argument('--ckpt_interval', type=int, default=1, help='ckpt_interval')
+    parser.add_argument('--is_save_on_master', type=int, default=1, help='save ckpt on master or all rank')
 
     # distributed related
-    parser.add_argument('--is_distributed',
-                        type=int,
-                        default=0,
-                        help='if multi device')
-    parser.add_argument('--rank',
-                        type=int,
-                        default=0,
-                        help='local rank of distributed')
-    parser.add_argument('--group_size',
-                        type=int,
-                        default=1,
-                        help='world size of distributed')
+    parser.add_argument('--is_distributed', type=int, default=0, help='if multi device')
+    parser.add_argument('--rank', type=int, default=0, help='local rank of distributed')
+    parser.add_argument('--group_size', type=int, default=1, help='world size of distributed')
     args_opt = parser.parse_args()
 
     args_opt.initial_epoch = cfg.initial_epoch
@@ -114,8 +83,7 @@ if __name__ == '__main__':
     workers = 32
     if args.is_distributed:
         if args.device_target == "Ascend":
-            context.set_context(device_id=args.device_id,
-                                device_target=args.device_target)
+            context.set_context(device_id=args.device_id, device_target=args.device_target)
             init()
         elif args.device_target == "GPU":
             context.set_context(device_target=args.device_target)
@@ -124,40 +92,28 @@ if __name__ == '__main__':
         args.group_size = get_group_size()
         device_num = args.group_size
         context.reset_auto_parallel_context()
-        context.set_auto_parallel_context(
-            device_num=device_num,
-            parallel_mode=ParallelMode.DATA_PARALLEL,
-            gradients_mean=True)
+        context.set_auto_parallel_context(device_num=device_num, parallel_mode=ParallelMode.DATA_PARALLEL,
+                                          gradients_mean=True)
     else:
         context.set_context(device_id=args.device_id)
 
     # logger
-    args.outputs_dir = os.path.join(
-        args.ckpt_path,
-        datetime.datetime.now().strftime('%Y-%m-%d_time_%H_%M_%S'))
+    args.outputs_dir = os.path.join(args.ckpt_path,
+                                    datetime.datetime.now().strftime('%Y-%m-%d_time_%H_%M_%S'))
     args.logger = get_logger(args.outputs_dir, args.rank)
 
     # dataset
     if args.size is not None:
-        mindrecordfile = os.path.join(
-            cfg.data_dir,
-            cfg.mindsrecord_train_file_var + str(args.size) + '.mindrecord')
+        mindrecordfile = os.path.join(cfg.data_dir, cfg.mindsrecord_train_file_var + str(args.size) + '.mindrecord')
 
-        train_dataset, batch_num = load_adEAST_dataset(
-            mindrecordfile,
-            batch_size=args.batch_size,
-            device_num=device_num,
-            rank_id=args.rank,
-            is_training=True,
-            num_parallel_workers=workers)
+        train_dataset, batch_num = load_adEAST_dataset(mindrecordfile, batch_size=args.batch_size,
+                                                       device_num=device_num, rank_id=args.rank, is_training=True,
+                                                       num_parallel_workers=workers)
     else:
-        train_dataset, batch_num = load_adEAST_dataset(
-            os.path.join(args.data_dir, args.mindsrecord_train_file),
-            batch_size=args.batch_size,
-            device_num=device_num,
-            rank_id=args.rank,
-            is_training=True,
-            num_parallel_workers=workers)
+        train_dataset, batch_num = load_adEAST_dataset(os.path.join(args.data_dir, args.mindsrecord_train_file),
+                                                       batch_size=args.batch_size,
+                                                       device_num=device_num, rank_id=args.rank, is_training=True,
+                                                       num_parallel_workers=workers)
     args.logger.save_args(args)
     # network
     args.logger.important_info('start create network')
@@ -175,23 +131,16 @@ if __name__ == '__main__':
     train_net.set_train(True)
     # pre_trained
     if args.pre_trained:
-        load_param_into_net(
-            train_net,
-            load_checkpoint(
-                os.path.join(args.saved_model_file_path,
-                             args.last_model_name)))
+        load_param_into_net(train_net, load_checkpoint(os.path.join(args.saved_model_file_path, args.last_model_name)))
     # define callbacks
 
-    train_net.optimizer = AdamWeightDecay(train_net.weights,
-                                          learning_rate=cfg.learning_rate,
-                                          eps=1e-7,
-                                          weight_decay=cfg.decay)
+    train_net.optimizer = AdamWeightDecay(train_net.weights, learning_rate=cfg.learning_rate
+                                          , eps=1e-7, weight_decay=cfg.decay)
     model = Model(train_net)
     time_cb = TimeMonitor(data_size=batch_num)
     loss_cb = LossMonitor(per_print_times=batch_num)
     callbacks = [time_cb, loss_cb]
-    ckpt_config = CheckpointConfig(save_checkpoint_steps=args.ckpt_interval *
-                                   batch_num,
+    ckpt_config = CheckpointConfig(save_checkpoint_steps=args.ckpt_interval * batch_num,
                                    keep_checkpoint_max=args.ckpt_save_max)
     save_ckpt_path = args.saved_model_file_path
     if args.rank_save_ckpt_flag:
@@ -199,7 +148,4 @@ if __name__ == '__main__':
                                   directory=save_ckpt_path,
                                   prefix='Epoch_{}'.format(args.rank))
         callbacks.append(ckpt_cb)
-    model.train(epoch=cfg.epoch_num,
-                train_dataset=train_dataset,
-                callbacks=callbacks,
-                dataset_sink_mode=False)
+    model.train(epoch=cfg.epoch_num, train_dataset=train_dataset, callbacks=callbacks, dataset_sink_mode=False)
