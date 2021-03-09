@@ -1,5 +1,6 @@
 """
-The model of ResNet50+BAM.
+yexijoe; ZJUT, CETC36.
+The model of ResNet50+BAM. MindSpore1.1.1-Ascend.
 """
 import numpy as np
 import mindspore.nn as nn
