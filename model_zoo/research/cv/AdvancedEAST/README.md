@@ -69,7 +69,9 @@ Some parameters in config.py：
 ```
 
 ## Run the project
+
 ### Data preprocess
+
 Resize all the images to fixed size, and convert the label information(the vertex of text box) into the format used in training and evaluation, then the Mindsrecord files are generated.
 
 ```bash
@@ -118,7 +120,7 @@ config.py：
     'decay': 5e-4, # weightdecay parameter
     'epsilon': 1e-4, # the value of epsilon in loss computation
     'batch_size': 8, # batch size
-    'lambda_inside_score_loss': 4.0, # coef of inside_score_loss 
+    'lambda_inside_score_loss': 4.0, # coef of inside_score_loss
     'lambda_side_vertex_code_loss': 1.0, # coef of vertex_code_loss
     "lambda_side_vertex_coord_loss": 1.0, # coef of vertex_coord_loss
     'max_train_img_size': 448, # max size of training images
@@ -154,7 +156,7 @@ The performance listed below are acquired with the default configurations in /sr
 
 ### Evaluation Performance
 
-On the default 
+On the default
 | Parameters  | single Ascend          |
 | ------------------- | --------------------------- |
 | Model Version      | AdvancedEAST                        |
