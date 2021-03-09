@@ -105,6 +105,7 @@ set(LITE_SRC
         ${SRC_DIR}/ops/ops_utils.cc
         ${SRC_DIR}/ops/ops_def.cc
         ${SRC_DIR}/train/train_populate_parameter.cc
+        ${SRC_DIR}/train/train_infer_register.cc
         )
 
 set(ENABLE_MINDRT "off")
