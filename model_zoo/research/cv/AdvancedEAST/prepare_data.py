@@ -16,25 +16,17 @@
 #################train advanced_east on dataset########################
 """
 import argparse
-import datetime
 import os
-import time
 
-from mindspore import context, Model
-from mindspore.communication.management import init, get_rank, get_group_size
-from mindspore.train.callback import ModelCheckpoint, CheckpointConfig, LossMonitor, TimeMonitor
-from mindspore.context import ParallelMode
-from mindspore.train.serialization import load_param_into_net, load_checkpoint, save_checkpoint
 from mindspore.common import set_seed
+from src.label import process_label, process_label_size
 
-from src.logger import get_logger
-from src.dataset import load_adEAST_dataset, transImage2Mind,transImage2Mind_size
-from src.model import get_AdvancedEast_net
 from src.config import config as cfg
-from src.preprocess import preprocess,preprocess_size
-from src.label import process_label,process_label_size
+from src.dataset import transImage2Mind, transImage2Mind_size
+from src.preprocess import preprocess, preprocess_size
 
 set_seed(1)
+
 
 def parse_args(cloud_args=None):
     """parameters"""
@@ -68,18 +60,16 @@ if __name__ == '__main__':
     mindrecord_filename = os.path.join(cfg.data_dir, cfg.mindsrecord_train_file)
     transImage2Mind(mindrecord_filename)
     mindrecord_filename = os.path.join(cfg.data_dir, cfg.mindsrecord_test_file)
-    transImage2Mind(mindrecord_filename,True)
-    mindrecord_filename =cfg.data_dir+cfg.mindsrecord_train_file_var
-    transImage2Mind_size(mindrecord_filename,256)
-    mindrecord_filename = cfg.data_dir+cfg.mindsrecord_val_file_var
-    transImage2Mind_size(mindrecord_filename,256,True)
-    mindrecord_filename =cfg.data_dir+cfg.mindsrecord_train_file_var
-    transImage2Mind_size(mindrecord_filename,384)
-    mindrecord_filename = cfg.data_dir+cfg.mindsrecord_val_file_var
-    transImage2Mind_size(mindrecord_filename,384,True)
-    mindrecord_filename =cfg.data_dir+cfg.mindsrecord_train_file_var
-    transImage2Mind_size(mindrecord_filename,448)
-    mindrecord_filename = cfg.data_dir+cfg.mindsrecord_val_file_var
-    transImage2Mind_size(mindrecord_filename,448,True)
-
-
+    transImage2Mind(mindrecord_filename, True)
+    mindrecord_filename = cfg.data_dir + cfg.mindsrecord_train_file_var
+    transImage2Mind_size(mindrecord_filename, 256)
+    mindrecord_filename = cfg.data_dir + cfg.mindsrecord_val_file_var
+    transImage2Mind_size(mindrecord_filename, 256, True)
+    mindrecord_filename = cfg.data_dir + cfg.mindsrecord_train_file_var
+    transImage2Mind_size(mindrecord_filename, 384)
+    mindrecord_filename = cfg.data_dir + cfg.mindsrecord_val_file_var
+    transImage2Mind_size(mindrecord_filename, 384, True)
+    mindrecord_filename = cfg.data_dir + cfg.mindsrecord_train_file_var
+    transImage2Mind_size(mindrecord_filename, 448)
+    mindrecord_filename = cfg.data_dir + cfg.mindsrecord_val_file_var
+    transImage2Mind_size(mindrecord_filename, 448, True)

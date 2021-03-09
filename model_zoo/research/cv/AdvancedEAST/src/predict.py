@@ -18,16 +18,14 @@
 import argparse
 
 import mindspore
-from mindspore import Tensor
-
 import numpy as np
 from PIL import Image, ImageDraw
+from mindspore import Tensor
+from src.label import point_inside_of_quad
 
 from src.config import config as cfg
-from src.label import point_inside_of_quad
-from src.model import AdvancedEast
-from src.preprocess import resize_image
 from src.nms import nms
+from src.preprocess import resize_image
 
 
 def sigmoid(x):
@@ -36,6 +34,9 @@ def sigmoid(x):
 
 
 def cut_text_line(geo, scale_ratio_w, scale_ratio_h, im_array, img_path, s):
+    """
+    cut_text_line
+    """
     geo /= [scale_ratio_w, scale_ratio_h]
     p_min = np.amin(geo, axis=0)
     p_max = np.amax(geo, axis=0)
@@ -51,6 +52,9 @@ def cut_text_line(geo, scale_ratio_w, scale_ratio_h, im_array, img_path, s):
 
 
 def predict(east_detect, img_path, pixel_threshold, quiet=True):
+    """
+    predict
+    """
     img = Image.open(img_path)
     d_wight, d_height = resize_image(img, cfg.max_predict_img_size)
     d_wight = max(d_wight, d_height)
@@ -121,6 +125,9 @@ def predict(east_detect, img_path, pixel_threshold, quiet=True):
 
 
 def predict_txt(east_detect, img_path, txt_path, pixel_threshold, quiet=False):
+    """
+    predict_txt
+    """
     img = Image.open(img_path)
     d_wight, d_height = resize_image(img, cfg.max_predict_img_size)
     scale_ratio_w = d_wight / img.width
@@ -157,6 +164,9 @@ def predict_txt(east_detect, img_path, txt_path, pixel_threshold, quiet=False):
 
 
 def parse_args():
+    """
+    parse_args
+    """
     parser = argparse.ArgumentParser()
     parser.add_argument('--path', '-p',
                         default='demo/004.jpg',

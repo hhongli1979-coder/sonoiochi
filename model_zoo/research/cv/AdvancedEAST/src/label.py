@@ -1,11 +1,14 @@
-import numpy as np
 import os
+
+import numpy as np
 from PIL import Image, ImageDraw
 from tqdm import tqdm
+
 from src.config import config as cfg
 
 
 def point_inside_of_quad(px, py, quad_xy_list, p_min, p_max):
+    """test box in or not"""
     if (p_min[0] <= px <= p_max[0]) and (p_min[1] <= py <= p_max[1]):
         xy_list = np.zeros((4, 2))
         xy_list[:3, :] = quad_xy_list[1:4, :] - quad_xy_list[:3, :]
@@ -23,6 +26,7 @@ def point_inside_of_quad(px, py, quad_xy_list, p_min, p_max):
 
 
 def point_inside_of_nth_quad(px, py, xy_list, shrink_1, long_edge):
+    """test point in which box"""
     nth = -1
     vs = [[[0, 0, 3, 3, 0], [1, 1, 2, 2, 1]],
           [[0, 0, 1, 1, 0], [2, 2, 3, 3, 2]]]
@@ -44,6 +48,7 @@ def point_inside_of_nth_quad(px, py, xy_list, shrink_1, long_edge):
 
 
 def shrink(xy_list, ratio=cfg.shrink_ratio):
+    """shrink"""
     if ratio == 0.0:
         return xy_list, xy_list
     diff_1to3 = xy_list[:3, :] - xy_list[1:4, :]
@@ -67,13 +72,14 @@ def shrink(xy_list, ratio=cfg.shrink_ratio):
     new_xy_list = np.copy(temp_new_xy_list)
     shrink_edge(temp_new_xy_list, new_xy_list, short_edge, r, theta, ratio)
     shrink_edge(temp_new_xy_list, new_xy_list, short_edge + 2, r, theta, ratio)
-    return temp_new_xy_list, new_xy_list, long_edge # 缩短后的长边，缩短后的短边，长边下标
+    return temp_new_xy_list, new_xy_list, long_edge  # 缩短后的长边，缩短后的短边，长边下标
 
 
 def shrink_edge(xy_list, new_xy_list, edge, r, theta, ratio=cfg.shrink_ratio):
+    """shrink_edge"""
     if ratio == 0.0:
         return
-    start_point = edge# 边的起始点下标（0或1）
+    start_point = edge  # 边的起始点下标（0或1）
     end_point = (edge + 1) % 4
     long_start_sign_x = np.sign(
         xy_list[end_point, 0] - xy_list[start_point, 0])
@@ -97,6 +103,7 @@ def shrink_edge(xy_list, new_xy_list, edge, r, theta, ratio=cfg.shrink_ratio):
 
 
 def process_label(data_dir=cfg.data_dir):
+    """process_label"""
     with open(os.path.join(data_dir, cfg.val_fname), 'r') as f_val:
         f_list = f_val.readlines()
     with open(os.path.join(data_dir, cfg.train_fname), 'r') as f_train:
@@ -168,8 +175,10 @@ def process_label(data_dir=cfg.data_dir):
         train_label_dir = os.path.join(data_dir, cfg.train_label_dir_name)
         np.save(os.path.join(train_label_dir,
                              img_name[:-4] + '_gt.npy'), gt)
+
 
 def process_label(data_dir=cfg.data_dir):
+    """process_label"""
     with open(os.path.join(data_dir, cfg.val_fname), 'r') as f_val:
         f_list = f_val.readlines()
     with open(os.path.join(data_dir, cfg.train_fname), 'r') as f_train:
@@ -242,10 +251,12 @@ def process_label(data_dir=cfg.data_dir):
         np.save(os.path.join(train_label_dir,
                              img_name[:-4] + '_gt.npy'), gt)
 
-def process_label_size(width=256,data_dir=cfg.data_dir):
-    with open(os.path.join(data_dir, cfg.val_fname_var+str(width)+'.txt'), 'r') as f_val:
+
+def process_label_size(width=256, data_dir=cfg.data_dir):
+    """process_label_size"""
+    with open(os.path.join(data_dir, cfg.val_fname_var + str(width) + '.txt'), 'r') as f_val:
         f_list = f_val.readlines()
-    with open(os.path.join(data_dir, cfg.train_fname_var+str(width)+'.txt'), 'r') as f_train:
+    with open(os.path.join(data_dir, cfg.train_fname_var + str(width) + '.txt'), 'r') as f_train:
         f_list.extend(f_train.readlines())
     for line, _ in zip(f_list, tqdm(range(len(f_list)))):
         line_cols = str(line).strip().split(',')
@@ -253,7 +264,7 @@ def process_label_size(width=256,data_dir=cfg.data_dir):
             line_cols[0].strip(), int(line_cols[1].strip()), \
             int(line_cols[2].strip())
         gt = np.zeros((height // cfg.pixel_size, width // cfg.pixel_size, 7))
-        train_label_dir = os.path.join(data_dir, cfg.train_label_dir_name_var+str(width))
+        train_label_dir = os.path.join(data_dir, cfg.train_label_dir_name_var + str(width))
         xy_list_array = np.load(os.path.join(train_label_dir,
                                              img_name[:-4] + '.npy'))
         train_image_dir = os.path.join(data_dir, cfg.train_image_dir_name)
@@ -311,9 +322,11 @@ def process_label_size(width=256,data_dir=cfg.data_dir):
                                          cfg.show_act_image_dir_name)
             if cfg.draw_act_quad:
                 im.save(os.path.join(act_image_dir, img_name))
-        train_label_dir = os.path.join(data_dir, cfg.train_label_dir_name_var+str(width))
+        train_label_dir = os.path.join(data_dir, cfg.train_label_dir_name_var + str(width))
         np.save(os.path.join(train_label_dir,
                              img_name[:-4] + '_gt.npy'), gt)
+
+
 if __name__ == '__main__':
     # process_label()
     # process_label_size(256)
@@ -324,4 +337,3 @@ if __name__ == '__main__':
     process_label_size(768)
     process_label_size(576)
     process_label_size(448)
-

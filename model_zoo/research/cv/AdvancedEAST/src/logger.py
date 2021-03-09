@@ -77,6 +77,7 @@ class LOGGER(logging.Logger):
 
 
 def get_logger(path, rank):
+    """ get logger"""
     logger = LOGGER("mindversion", rank)
     logger.setup_logging_file(path, rank)
     return logger
