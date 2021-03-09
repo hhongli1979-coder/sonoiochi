@@ -1,6 +1,6 @@
 # 介绍
 
-FishNet99网络精度调优提交，处理ImageNet2012数据集。
+FishNet99网络精度调优提交，处理ImageNet2012数据集。目前分类准确率top1：77.14%，top5：93.26%，由Ascend单卡、1.1.1版本的MindSpore训练所得。训练得到的.ckpt模型文件见百度云链接：，提取码：。
 
 # 训练
 
