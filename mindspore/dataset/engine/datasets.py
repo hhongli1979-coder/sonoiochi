@@ -130,6 +130,7 @@ class Dataset:
         num_parallel_workers (int, optional): Number of workers to process the dataset in parallel
             (default=None).
     """
+    _OP_PROCESS = multiprocessing.Manager().dict()
 
     def __init__(self, children=None, num_parallel_workers=None, cache=None):
         # Note: children and parent are internal variables, not recommended for external using.
@@ -2179,7 +2180,6 @@ _GLOBAL_PYFUNC_LIST = []
 _OP_NAME = dict()
 _OP_PROCESS = dict()
 _LOCK = multiprocessing.Lock()
-
 
 # Pyfunc worker init function
 # Python multiprocessing library forbid sending lambda function through pipe.
