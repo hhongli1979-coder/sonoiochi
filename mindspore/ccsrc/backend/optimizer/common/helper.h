@@ -102,6 +102,8 @@ constexpr size_t kSoftmaxCrossEntropyWithLogitsOutputNum = 2;
 constexpr size_t kSparseSoftmaxCrossEntropyWithLogitsInputTensorNum = 2;
 constexpr size_t kOneHotOutputNum = 1;
 constexpr size_t kOneHotInputTensorNum = 4;
+constexpr size_t MaxPoolWithArgmaxInputNum = 2;
+constexpr size_t MaxPoolWithArgmaxOutputNum = 2;
 
 enum FusedBatchNormInput {
   kX = 1,
