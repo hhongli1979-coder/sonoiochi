@@ -42,7 +42,7 @@ cp ./*.py ./eval$2
 cp -r ./src ./eval$2
 cd ./eval$2 || exit
 env > env.log
-echo "start infering for device $DEVICE_ID"
+echo "start inferring for device $DEVICE_ID"
 python eval.py \
     --dataset=$DATASET \
     --device_id=$2 > log.txt 2>&1 &
