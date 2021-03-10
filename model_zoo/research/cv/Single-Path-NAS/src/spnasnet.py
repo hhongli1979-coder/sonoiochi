@@ -5,7 +5,6 @@ xjy, ZJUT.
     https://arxiv.org/abs/1904.02877.
 """
 import os
-import mindspore
 import mindspore.nn as nn
 import mindspore.ops as ops
 from mindspore import Tensor
@@ -85,7 +84,7 @@ class SPNASUnit(nn.Cell):
             y = self.conv1(x)
             y = self.conv2(y)
         if self.residual:
-            y = self.add(y,identity)
+            y = self.add(y, identity)
         return y
 
 
@@ -297,7 +296,6 @@ def spnasnet(**kwargs):
 
 
 def _calc_width(net):
-    import numpy as np
     net_params = net.trainable_params()
     weight_count = 0
     for param in net_params:
@@ -306,7 +304,7 @@ def _calc_width(net):
 
 
 def _test():
-
+    """test"""
     pretrained = False
 
     models = [
