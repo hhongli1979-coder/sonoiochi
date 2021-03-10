@@ -60,6 +60,7 @@ function run_pc() {
    --modelFile=${model_path} \
    --inDataFile="${in_folder}/${model_name}_input1.bin,${in_folder}/${model_name}_input2.bin" \
    --expectedDataFile="${in_folder}/${model_name}_output" \
+   --layerCheckSum=true \
    --timeProfiling=true \
    --numThreads=${threads}
 }
