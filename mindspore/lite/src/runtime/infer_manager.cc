@@ -331,13 +331,11 @@ static RegistryInferShape g_CosInferShape(mindspore::schema::PrimitiveType_Cos, 
 static RegistryInferShape g_SinInferShape(mindspore::schema::PrimitiveType_Sin, CommonInferShape);
 static RegistryInferShape g_DependInferShape(mindspore::schema::PrimitiveType_Depend, CommonInferShape);
 // note : no Primitive_Dequant
-static RegistryInferShape g_EluGradInferShape(mindspore::schema::PrimitiveType_EluGrad, CommonInferShape);
 static RegistryInferShape g_EluInferShape(mindspore::schema::PrimitiveType_Elu, CommonInferShape);
 static RegistryInferShape g_ExpInferShape(mindspore::schema::PrimitiveType_ExpFusion, CommonInferShape);
 static RegistryInferShape g_FakeQuantWithMinMaxVarsInferShape(mindspore::schema::PrimitiveType_FakeQuantWithMinMaxVars,
                                                               CommonInferShape);
 static RegistryInferShape g_FloorInferShape(mindspore::schema::PrimitiveType_Floor, CommonInferShape);
-static RegistryInferShape g_GeluGradInferShape(mindspore::schema::PrimitiveType_GeluGrad, CommonInferShape);
 static RegistryInferShape g_InstanceNormInferShape(mindspore::schema::PrimitiveType_InstanceNorm, CommonInferShape);
 static RegistryInferShape g_L2NormInferShape(mindspore::schema::PrimitiveType_L2NormalizeFusion, CommonInferShape);
 static RegistryInferShape g_LeakyReluInferShape(mindspore::schema::PrimitiveType_LeakyRelu, CommonInferShape);
