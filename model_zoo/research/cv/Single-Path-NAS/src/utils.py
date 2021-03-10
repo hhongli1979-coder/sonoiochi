@@ -1,4 +1,4 @@
-import mindspore
+"""xjy"""
 import mindspore.nn as nn
 from inspect import isfunction
 
