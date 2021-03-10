@@ -199,6 +199,7 @@ class SPNASNet(nn.Cell):
         self.in_size = in_size
         self.num_classes = num_classes
 
+        # self.features = []  # 若无法运行，则使用改行和第231行代码代替第203行代码
         self.features = nn.SequentialCell()
         self.features.append(SPNASInitBlock(
             in_channels=in_channels,
@@ -227,6 +228,7 @@ class SPNASNet(nn.Cell):
         self.features.append(nn.AvgPool2d(
             kernel_size=7,
             stride=1))
+        # self.features = nn.SequentialCell(self.features)
 
         self.output = nn.Dense(
             in_channels=in_channels,
