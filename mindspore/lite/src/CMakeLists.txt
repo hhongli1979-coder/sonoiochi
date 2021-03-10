@@ -28,6 +28,10 @@ set(API_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/tensor/tensor_impl.cc
 )
 
+if(SUPPORT_NPU)
+    include_directories(${DDK_PATH})
+endif()
+
 set(LITE_SRC
         ${API_SRC}
         ${CMAKE_CURRENT_SOURCE_DIR}/common/file_utils.cc
@@ -116,11 +120,12 @@ if(SUPPORT_TRAIN)
 endif()
 
 if(ENABLE_MINDRT)
+    add_subdirectory(${CORE_DIR}/mindrt mindspore_mindrt)
     set(LITE_SRC
-            ${LITE_SRC}
-            ${CMAKE_CURRENT_SOURCE_DIR}/lite_mindrt.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/mindrt_executor.cc
-            )
+        ${LITE_SRC}
+        ${CMAKE_CURRENT_SOURCE_DIR}/lite_mindrt.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/mindrt_executor.cc
+        )
 endif()
 
 add_subdirectory(ops)
@@ -156,7 +161,6 @@ else()
 endif()
 if(SUPPORT_NPU)
     add_subdirectory(runtime/agent/npu)
-    include_directories(${DDK_PATH})
     target_link_libraries(mindspore-lite npu_kernel_mid)
     target_link_libraries(mindspore-lite_static npu_kernel_mid)
 endif()

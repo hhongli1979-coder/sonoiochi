@@ -20,7 +20,7 @@ from mindspore.common import set_seed
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
 from src.config import config_dqn as cfg
 
-from .src.agent import Agent
+from src.agent import Agent
 
 parser = argparse.ArgumentParser(description='MindSpore dqn Example')
 parser.add_argument('--device_target', type=str, default="Ascend", choices=['Ascend', 'GPU'],
@@ -36,7 +36,7 @@ if __name__ == "__main__":
     env = gym.make('CartPole-v0')
     cfg.state_space_dim = env.observation_space.shape[0]
     cfg.action_space_dim = env.action_space.n
-    agent = Agent(cfg)
+    agent = Agent(**cfg)
 
     # load checkpoint
     if args.ckpt_path:
@@ -48,7 +48,7 @@ if __name__ == "__main__":
     score = []
     mean = []
     agent.load_dict()
-    for episode in range(50):
+    for episode in range(100):
         s0 = env.reset()
         total_reward = 1
         while True:
@@ -64,6 +64,4 @@ if __name__ == "__main__":
             total_reward += r1
             s0 = s1
 
-        score.append(total_reward)
-        mean.append(sum(score[-100:]) / 100)
-        print("episode", episode, "mean", mean)
+        print("episode", episode, "total_reward", total_reward)

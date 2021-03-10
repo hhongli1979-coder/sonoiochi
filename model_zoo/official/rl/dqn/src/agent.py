@@ -19,7 +19,7 @@ import numpy as np
 import mindspore
 import mindspore.nn as nn
 from mindspore import Tensor
-from dqn import DQN, WithLossCell
+from src.dqn import DQN, WithLossCell
 
 
 class Agent(object):

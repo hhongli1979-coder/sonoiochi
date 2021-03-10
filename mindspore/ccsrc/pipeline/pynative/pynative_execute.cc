@@ -44,7 +44,7 @@
 #include "pipeline/jit/static_analysis/prim.h"
 #include "pipeline/jit/static_analysis/auto_monad.h"
 #include "backend/session/session_factory.h"
-#include "backend/optimizer/pass/const_input_to_attr_registry.h"
+#include "backend/optimizer/common/const_input_to_attr_registry.h"
 #include "backend/optimizer/common/helper.h"
 #include "pipeline/jit/action.h"
 
@@ -266,17 +266,26 @@ std::string GetSingleOpGraphInfo(const OpExecInfoPtr &op_exec_info,
   MS_EXCEPTION_IF_NULL(op_exec_info);
   std::string graph_info;
   // get input tensor info
-  for (const auto &tensor : input_tensors) {
-    MS_EXCEPTION_IF_NULL(tensor);
-    auto tensor_shape = tensor->shape();
+  for (size_t index = 0; index < input_tensors.size(); ++index) {
+    MS_EXCEPTION_IF_NULL(input_tensors[index]);
+    auto tensor_shape = input_tensors[index]->shape();
     (void)std::for_each(tensor_shape.begin(), tensor_shape.end(),
                         [&](const auto &dim) { (void)graph_info.append(std::to_string(dim) + "_"); });
-    (void)graph_info.append(std::to_string(tensor->data_type()) + "_");
-    if (tensor->device_address() != nullptr) {
-      (void)graph_info.append(
-        std::to_string(std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address())->type_id()) + "_");
-      (void)graph_info.append(std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address())->format() +
+    (void)graph_info.append(std::to_string(input_tensors[index]->data_type()) + "_");
+    auto tensor_addr = input_tensors[index]->device_address();
+    if (tensor_addr != nullptr) {
+      (void)graph_info.append(std::to_string(std::dynamic_pointer_cast<device::DeviceAddress>(tensor_addr)->type_id()) +
                               "_");
+      (void)graph_info.append(std::dynamic_pointer_cast<device::DeviceAddress>(tensor_addr)->format() + "_");
+    }
+    if (static_cast<int64_t>(op_exec_info->inputs_mask[index]) == kValueNodeTensorMask) {
+      if (input_tensors[index]->Dtype()->type_id() == kNumberTypeInt64) {
+        (void)graph_info.append(std::to_string(*reinterpret_cast<int *>(input_tensors[index]->data_c())) + "_");
+      } else if (input_tensors[index]->Dtype()->type_id() == kNumberTypeFloat32) {
+        (void)graph_info.append(std::to_string(*reinterpret_cast<float *>(input_tensors[index]->data_c())) + "_");
+      } else {
+        MS_LOG(EXCEPTION) << "The dtype of the constant input is not int64 or float32!";
+      }
     }
   }
   // get prim and abstract info
@@ -387,8 +396,10 @@ void ConvertPyObjectToTensor(const py::object &input_object, const PrimitivePtr 
   } else if (py::isinstance<py::float_>(input_object)) {
     double input_value = py::cast<py::float_>(input_object);
     tensor_ptr = std::make_shared<tensor::Tensor>(input_value, kFloat32);
+    *tensor_mask = kValueNodeTensorMask;
   } else if (py::isinstance<py::int_>(input_object)) {
     tensor_ptr = std::make_shared<tensor::Tensor>(py::cast<int64_t>(input_object), kInt64);
+    *tensor_mask = kValueNodeTensorMask;
   } else if (py::isinstance<py::array>(input_object)) {
     tensor_ptr = TensorPy::MakeTensor(py::cast<py::array>(input_object), nullptr);
   } else if (py::isinstance<py::list>(input_object)) {
@@ -452,6 +463,7 @@ void ConstructInputTensor(const OpExecInfoPtr &op_run_info, std::vector<int64_t>
     int64_t tensor_mask = static_cast<int64_t>(op_run_info->inputs_mask[index]);
     ConvertPyObjectToTensor(op_run_info->op_inputs[index], op_prim, input_tensors, &tensor_mask);
     // mark tensors, data : 0, weight : 1, valuenode: 2
+    op_run_info->inputs_mask[index] = tensor_mask;
     std::vector<int64_t> new_mask(input_tensors->size() - tensors_mask->size(), tensor_mask);
     tensors_mask->insert(tensors_mask->end(), new_mask.begin(), new_mask.end());
   }
@@ -602,7 +614,7 @@ py::object PynativeExecutor::RunOpInner(const OpExecInfoPtr &op_exec_info) {
   }
   // make cnode for building grad graph if grad flag is set.
   abstract::AbstractBasePtrList args_spec_list;
-  std::vector<bool> op_masks;
+  std::vector<int64_t> op_masks;
   auto cnode = MakeCNode(op_exec_info, &op_masks, &args_spec_list);
   op_exec_info->inputs_mask = op_masks;
   // get output abstract info
@@ -677,7 +689,7 @@ OpExecInfoPtr PynativeExecutor::GenerateOpExecInfo(const py::args &args) {
   return op_exec_info;
 }
 
-void PynativeExecutor::GetArgsSpec(const OpExecInfoPtr &op_exec_info, std::vector<bool> *op_masks,
+void PynativeExecutor::GetArgsSpec(const OpExecInfoPtr &op_exec_info, std::vector<int64_t> *op_masks,
                                    std::vector<AnfNodePtr> *inputs, abstract::AbstractBasePtrList *args_spec_list) {
   auto prim = op_exec_info->py_primitive;
   for (size_t i = 0; i < op_exec_info->op_inputs.size(); i++) {
@@ -715,7 +727,7 @@ void PynativeExecutor::GetArgsSpec(const OpExecInfoPtr &op_exec_info, std::vecto
   }
 }
 
-AnfNodePtr PynativeExecutor::MakeCNode(const OpExecInfoPtr &op_exec_info, std::vector<bool> *op_masks,
+AnfNodePtr PynativeExecutor::MakeCNode(const OpExecInfoPtr &op_exec_info, std::vector<int64_t> *op_masks,
                                        abstract::AbstractBasePtrList *args_spec_list) {
   MS_EXCEPTION_IF_NULL(op_masks);
   MS_EXCEPTION_IF_NULL(args_spec_list);
@@ -807,21 +819,13 @@ void PynativeExecutor::GetOpOutputAbstract(const OpExecInfoPtr &op_exec_info,
     }
   }
   // get output dynamic shape info
-  auto py_abstract = op_exec_info->abstract;
-  MS_EXCEPTION_IF_NULL(py_abstract);
-  auto py_shape = py_abstract->BuildShape();
-  MS_EXCEPTION_IF_NULL(py_shape);
-  auto py_shape_info = py_shape->ToString();
-  if (py_shape_info.find("-1") != string::npos) {
-    auto c_abstract = abstract::CppInferShape(prim, args_spec_list);
-    MS_EXCEPTION_IF_NULL(c_abstract);
-    auto c_shape = c_abstract->BuildShape();
-    MS_EXCEPTION_IF_NULL(c_shape);
-    auto c_shape_info = c_shape->ToString();
-    MS_LOG(DEBUG) << "Final infer output shape: " << c_shape_info;
-    if (c_shape_info.find("-1") != string::npos) {
-      op_exec_info->is_dynamic_shape = true;
-    }
+  auto abstract = op_exec_info->abstract;
+  MS_EXCEPTION_IF_NULL(abstract);
+  auto shape = abstract->BuildShape();
+  MS_EXCEPTION_IF_NULL(shape);
+  auto shape_info = shape->ToString();
+  if (shape_info.find("-1") != string::npos) {
+    op_exec_info->is_dynamic_shape = true;
   }
 }
 
@@ -2051,6 +2055,7 @@ void PynativeExecutor::MakeNewTopGraph(const string &cell_id, const py::args &ar
     top_cell_info->top_cell_index = cell_graph_list_.size();
     top_cell_index_ = top_cell_info->top_cell_index;
   } else {
+    MS_LOG(DEBUG) << "Get dynamic top cell";
     auto top_cell = GetTopCell(cell_id, true);
     MS_EXCEPTION_IF_NULL(top_cell);
     top_cell_info->top_cell_index = top_cell->top_cell_index;
@@ -2487,7 +2492,7 @@ void PynativeExecutor::GradNetInner(const GradOperationPtr &grad, const py::obje
   const auto &params_changed = CheckGradParamsChanged(cell_id, weights, sens);
   if (!params_changed && !IsFirstGradStep(cell_id) && !CheckRealDynamicCell(cell_id)) {
     UpdateTopCellInfo(cell_id, false);
-    ClearDynamicTopRes(cell_id);
+    ClearDynamicTopRes(cell_id, nullptr);
     MS_LOG(INFO) << "Gradgraph already compiled";
     return;
   }
@@ -2531,11 +2536,12 @@ void PynativeExecutor::GradNetInner(const GradOperationPtr &grad, const py::obje
   ClearUselessRes(df_builder, cell, cell_id);
   UpdateCellGraph(cell, curr_g_, cell_id, false, true);
   UpdateTopCellInfo(cell_id, true);
+  ClearDynamicTopRes(cell_id, df_builder);
   resource->Clean();
 }
 
-void PynativeExecutor::ClearDynamicTopRes(const std::string &cell_id) {
-  if (IsTopestGraph(cell_id)) {
+void PynativeExecutor::ClearDynamicTopRes(const std::string &cell_id, const FuncGraphPtr &df_builder) {
+  if (df_builder == nullptr && IsTopestGraph(cell_id)) {
     op_index_map_.clear();
   }
   // Delete unused top cell resource
@@ -2544,6 +2550,12 @@ void PynativeExecutor::ClearDynamicTopRes(const std::string &cell_id) {
   }
   int same_top_cell_count = 0;
   for (auto it = top_cell_list_.begin(); it != top_cell_list_.end();) {
+    // High order should exclude
+    if (graph_stack_.empty() && df_builder != nullptr && (*it)->df_builder.get() != df_builder.get()) {
+      MS_LOG(DEBUG) << "Delete cell id " << (*it)->cell_id;
+      it = top_cell_list_.erase(it);
+      continue;
+    }
     if ((*it)->cell_id == cell_id) {
       ++same_top_cell_count;
       if (same_top_cell_count > 1) {
