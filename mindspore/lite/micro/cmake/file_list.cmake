@@ -305,7 +305,6 @@ set(LITE_KERNEL_SRC
 if("${X86_64_SIMD}" STREQUAL "sse")
     set(SSE_SRC
             ${LITE_DIR}/nnacl/intrinsics/sse/sse_common.c
-            ${LITE_DIR}/nnacl/intrinsics/sse/PackNHWCToNCHWFp32.c
             ${LITE_DIR}/nnacl/intrinsics/sse/MatMul_Sse.c
             )
     set_property(SOURCE ${SSE_SRC} PROPERTY LANGUAGE C)
@@ -319,7 +318,6 @@ if("${X86_64_SIMD}" STREQUAL "avx")
             ${LITE_DIR}/nnacl/intrinsics/avx/common_utils.c
             ${LITE_DIR}/nnacl/intrinsics/sse/sse_common.c
             ${LITE_DIR}/nnacl/intrinsics/sse/MatMul_Sse.c
-            ${LITE_DIR}/nnacl/intrinsics/sse/PackNHWCToNCHWFp32.c
             ${LITE_DIR}/nnacl/assembly/avx/MatmulAvx.S
             )
     set_property(SOURCE ${AVX_SRC} PROPERTY LANGUAGE C)

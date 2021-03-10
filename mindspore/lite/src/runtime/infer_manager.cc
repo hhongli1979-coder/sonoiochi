@@ -123,6 +123,7 @@
 #include "nnacl/infer/sparse_softmax_cross_entropy_infer.h"
 #include "nnacl/infer/dropout_infer.h"
 #include "nnacl/infer/prior_box_infer.h"
+#include "nnacl/infer/strided_slice_grad_infer.h"
 
 #include "nnacl/infer/gru_infer.h"
 #include "nnacl/infer/select_infer.h"
@@ -130,7 +131,6 @@
 #include "nnacl/infer/invert_permutation_infer.h"
 #include "nnacl/infer/random_standard_normal_infer.h"
 #include "nnacl/infer/crop_and_resize_infer.h"
-#include "nnacl/infer/strided_slice_grad_infer.h"
 #include "nnacl/infer/lin_space_infer.h"
 #include "nnacl/infer/uniform_real_infer.h"
 
@@ -275,6 +275,8 @@ static RegistryInferShape g_QuantDtypeCastInferShape(mindspore::schema::Primitiv
 static RegistryInferShape g_MfccInferShape(mindspore::schema::PrimitiveType_Mfcc, MfccInferShape);
 static RegistryInferShape g_AssignAddInferShape(mindspore::schema::PrimitiveType_AssignAdd, AssignAddInferShape);
 static RegistryInferShape g_LayerNormInferShape(mindspore::schema::PrimitiveType_LayerNormFusion, LayerNormInferShape);
+static RegistryInferShape g_LayerNormGradInferShape(mindspore::schema::PrimitiveType_LayerNormGrad,
+                                                    LayerNormInferShape);
 static RegistryInferShape g_UnsortedSegmentSumInferShape(mindspore::schema::PrimitiveType_UnsortedSegmentSum,
                                                          UnsortedSegmentSumInferShape);
 static RegistryInferShape g_AddnInferShape(mindspore::schema::PrimitiveType_AddN, AddnInferShape);
@@ -395,6 +397,8 @@ static RegistryInferShape g_SwitchInferShape(mindspore::schema::PrimitiveType_Sw
 static RegistryInferShape g_AssertOpInferShape(mindspore::schema::PrimitiveType_Assert, AssertOpInferShape);
 static RegistryInferShape g_SparseSoftmaxCrossEntropyInferShape(
   mindspore::schema::PrimitiveType_SparseSoftmaxCrossEntropy, SparseSoftmaxCrossEntropyInferShape);
+static RegistryInferShape g_SparseSoftmaxCrossEntropyWithLogitsInferShape(
+  mindspore::schema::PrimitiveType_SparseSoftmaxCrossEntropyWithLogits, SparseSoftmaxCrossEntropyInferShape);
 static RegistryInferShape g_DropoutInferShape(mindspore::schema::PrimitiveType_Dropout, DropoutInferShape);
 static RegistryInferShape g_PriorBoxInferShape(mindspore::schema::PrimitiveType_PriorBox, PriorBoxInferShape);
 static RegistryInferShape g_MinimumGradInferShape(mindspore::schema::PrimitiveType_MinimumGrad, MaximumGradInferShape);
