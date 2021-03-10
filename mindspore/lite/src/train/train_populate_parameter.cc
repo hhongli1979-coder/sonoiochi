@@ -186,6 +186,18 @@ OpParameter *PopulateMaxPoolGradParameter(const void *prim) {
   }
   pooling_param->round_mode_ = RoundMode_No;
   pooling_param->pool_mode_ = PoolMode_MaxPool;
+  switch (value->pad_mode()) {
+    case schema::PadMode_SAME:
+      pooling_param->pad_mode_ = Pad_same;
+      break;
+    case schema::PadMode_VALID:
+      pooling_param->pad_mode_ = Pad_valid;
+      break;
+    default:
+      pooling_param->pad_mode_ = Pad_pad;
+      break;
+  }
+
   return reinterpret_cast<OpParameter *>(pooling_param);
 }
 
@@ -223,6 +235,18 @@ OpParameter *PopulateAvgPoolGradParameter(const void *prim) {
   }
   pooling_param->round_mode_ = RoundMode_No;
   pooling_param->pool_mode_ = PoolMode_AvgPool;
+  pooling_param->pad_mode_ = Pad_same;
+  switch (value->pad_mode()) {
+    case schema::PadMode_SAME:
+      pooling_param->pad_mode_ = Pad_same;
+      break;
+    case schema::PadMode_VALID:
+      pooling_param->pad_mode_ = Pad_valid;
+      break;
+    default:
+      pooling_param->pad_mode_ = Pad_pad;
+      break;
+  }
   return reinterpret_cast<OpParameter *>(pooling_param);
 }
 
@@ -477,10 +501,6 @@ void PopulateTrainParameters() {
                                               lite::SCHEMA_CUR);
   lite::Registry StridedSliceGradParameterRegistry(schema::PrimitiveType_StridedSliceGrad,
                                                    lite::PopulateStridedSliceParameter, lite::SCHEMA_CUR);
-  lite::Registry EluGradParameterRegistry(schema::PrimitiveType_EluGrad, lite::DefaultPopulateParameter,
-                                          lite::SCHEMA_CUR);
-  lite::Registry GeluGradParameterRegistry(schema::PrimitiveType_GeluGrad, lite::DefaultPopulateParameter,
-                                           lite::SCHEMA_CUR);
   lite::Registry SqrtGradParameterRegistry(schema::PrimitiveType_SqrtGrad, lite::DefaultPopulateParameter,
                                            lite::SCHEMA_CUR);
   lite::Registry RsqrtGradParameterRegistry(schema::PrimitiveType_RsqrtGrad, lite::DefaultPopulateParameter,

@@ -201,8 +201,6 @@ union PrimitiveType {
     LinSpace,
     UniformReal,
     AbsGrad,
-    EluGrad,
-    GeluGrad,
     RsqrtGrad,
     SqrtGrad,
     LayerNormGrad,
@@ -1071,13 +1069,6 @@ table UniformReal {
 }
 
 table AbsGrad {
-}
-
-table EluGrad {
-    alpha: float = 1.0;
-}
-
-table GeluGrad {
 }
 
 table RsqrtGrad {
