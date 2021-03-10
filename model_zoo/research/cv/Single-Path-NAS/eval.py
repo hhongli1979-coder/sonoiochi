@@ -131,10 +131,10 @@ if __name__ == '__main__':
         batch_results = softmax_op(model.predict(batch_data)).asnumpy()
         batch_label = batch_label.asnumpy()
         batch_size = batch_label.shape[0]
-        TOP1 = naive_arg_topK(batch_results,1)
-        TOP5 = naive_arg_topK(batch_results,5)
-        top1 = np.sum(np.reshape(batch_label,[-1,1])== TOP1) + top1
-        top5 = np.sum(np.reshape(batch_label, [-1,1])==TOP5) + top5
+        TOP1 = naive_arg_topK(batch_results, 1)
+        TOP5 = naive_arg_topK(batch_results, 5)
+        top1 = np.sum(np.reshape(batch_label, [-1, 1]) == TOP1) + top1
+        top5 = np.sum(np.reshape(batch_label, [-1, 1]) == TOP5) + top5
 
 
 
