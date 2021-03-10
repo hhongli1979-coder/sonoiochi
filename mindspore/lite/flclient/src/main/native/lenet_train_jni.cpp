@@ -1,0 +1,157 @@
+/**
+ * Copyright 2020 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include <lenet_train_jni.h>
+#include <jni.h>
+#include <cstring>
+#include "include/errorcode.h"
+#include "include/train_session.h"
+#include "include/lenet_train.h"
+#include "src/common/log_adapter.h"
+
+static jobject fbb;
+static jmethodID create_string_char;
+
+char *JstringToChar(JNIEnv *env, jstring jstr) {
+  char *rtn = nullptr;
+  jclass clsstring = env->FindClass("java/lang/String");
+  jstring strencode = env->NewStringUTF("GB2312");
+  jmethodID mid = env->GetMethodID(clsstring, "getBytes", "(Ljava/lang/String;)[B");
+  jbyteArray barr = (jbyteArray)env->CallObjectMethod(jstr, mid, strencode);
+  jsize alen = env->GetArrayLength(barr);
+  jbyte *ba = env->GetByteArrayElements(barr, JNI_FALSE);
+  if (alen > 0) {
+    rtn = new char[alen + 1];
+    memcpy(rtn, ba, alen);
+    rtn[alen] = 0;
+  }
+  env->ReleaseByteArrayElements(barr, ba, 0);
+  return rtn;
+}
+extern "C" JNIEXPORT jint JNICALL Java_com_huawei_flclient_LiteTrain_train(JNIEnv *env, jobject thiz, jstring ms_file,
+                                                                           jint batch_num, jint iterations) {
+  return fl_lenet_lite_Train(JstringToChar(env, ms_file), batch_num, iterations);
+}
+
+extern "C" jint CreateFeatureMap(JNIEnv *env, const char *name, float *data, size_t size) {
+  jstring name1 = env->NewStringUTF(name);
+  jint name_offset = env->CallIntMethod(fbb, create_string_char, name1);
+  // 1. set data size
+  jfloatArray ret = env->NewFloatArray(size);
+  env->SetFloatArrayRegion(ret, 0, size, data);
+  // 2. get methodid createDataVector
+  jclass fm_cls = env->FindClass("mindspore/schema/FeatureMap");
+  jmethodID createDataVector =
+    env->GetStaticMethodID(fm_cls, "createDataVector", "(Lcom/google/flatbuffers/FlatBufferBuilder;[F)I");
+  // 3. calc data offset
+  jint data_offset = env->CallStaticIntMethod(fm_cls, createDataVector, fbb, ret);
+  jmethodID createFeatureMap =
+    env->GetStaticMethodID(fm_cls, "createFeatureMap", "(Lcom/google/flatbuffers/FlatBufferBuilder;II)I");
+  jint fm_offset = env->CallStaticIntMethod(fm_cls, createFeatureMap, fbb, name_offset, data_offset);
+  return fm_offset;
+}
+
+extern "C" JNIEXPORT jintArray JNICALL Java_com_huawei_flclient_LiteTrain_getFeaturesMap(JNIEnv *env, jobject thiz,
+                                                                                         jstring ms_file,
+                                                                                         jobject builder) {
+  fbb = builder;
+  jclass fb_clazz = env->GetObjectClass(builder);
+  create_string_char = env->GetMethodID(fb_clazz, "createString", "(Ljava/lang/CharSequence;)I");
+  TrainFeatureParam **train_features = nullptr;
+  int feature_size = 0;
+  auto status = fl_lenet_lite_GetFeatures(JstringToChar(env, ms_file), &train_features, &feature_size);
+  if (status != mindspore::lite::RET_OK) {
+    MS_LOG(ERROR) << "get features failed:" << ms_file;
+    return env->NewIntArray(0);
+  }
+  jintArray ret = env->NewIntArray(feature_size);
+  jint *data = env->GetIntArrayElements(ret, NULL);
+
+  for (int i = 0; i < feature_size; i++) {
+    data[i] = CreateFeatureMap(env, train_features[i]->name, reinterpret_cast<float *>(train_features[i]->data),
+                               train_features[i]->elenums);
+    MS_LOG(INFO) << "upload feature:"
+                 << ", name:" << train_features[i]->name << ", elenums:" << train_features[i]->elenums;
+  }
+  env->ReleaseIntArrayElements(ret, data, 0);
+  for (int i = 0; i < feature_size; i++) {
+    delete train_features[i];
+  }
+  return ret;
+}
+
+extern "C" JNIEXPORT jint JNICALL Java_com_huawei_flclient_LiteTrain_updateFeatures(JNIEnv *env, jobject,
+                                                                                    jstring ms_file, jobject features) {
+  jclass arr_cls = env->GetObjectClass(features);
+  jmethodID size_method = env->GetMethodID(arr_cls, "size", "()I");
+  jmethodID get_method = env->GetMethodID(arr_cls, "get", "(I)Ljava/lang/Object;");
+
+  jclass fm_cls = env->FindClass("mindspore/schema/FeatureMap");
+  jmethodID weight_name_method = env->GetMethodID(fm_cls, "weightFullname", "()Ljava/lang/String;");
+  jmethodID data_length_method = env->GetMethodID(fm_cls, "dataLength", "()I");
+  jmethodID data_method = env->GetMethodID(fm_cls, "data", "(I)F");
+  jclass clsstring = env->FindClass("java/lang/String");
+  jmethodID mid = env->GetMethodID(clsstring, "getBytes", "(Ljava/lang/String;)[B");
+  int size = env->CallIntMethod(features, size_method);
+  // transform FeatureMap to TrainFeatureParm
+  TrainFeatureParam *features_param = reinterpret_cast<TrainFeatureParam *>(malloc(size * sizeof(TrainFeatureParam)));
+  for (int i = 0; i < size; ++i) {
+    TrainFeatureParam *param = features_param + i;
+    jobject feature = env->CallObjectMethod(features, get_method, i);
+    // set feature_param name
+    jstring weight_full_name = (jstring)env->CallObjectMethod(feature, weight_name_method);
+    jstring strencode = env->NewStringUTF("GB2312");
+    jbyteArray barr = (jbyteArray)env->CallObjectMethod(weight_full_name, mid, strencode);
+    char *name = nullptr;
+    jsize alen = env->GetArrayLength(barr);
+    jbyte *ba = env->GetByteArrayElements(barr, JNI_FALSE);
+    if (alen > 0) {
+      name = new char[alen + 1];
+      if (ba == nullptr) {
+        MS_LOG(ERROR) << "name is nullptr";
+        return mindspore::lite::RET_ERROR;
+      }
+      memcpy(name, ba, alen);
+      name[alen] = 0;
+    }
+    param->name = name;
+    env->ReleaseByteArrayElements(barr, ba, 0);
+    int data_length = env->CallIntMethod(feature, data_length_method);
+    float *data = static_cast<float *>(malloc(data_length * sizeof(float)));
+    memset(data, 0, data_length * sizeof(float));
+    for (int j = 0; j < data_length; ++j) {
+      float *addr = data + j;
+      *addr = env->CallFloatMethod(feature, data_method, j);
+    }
+    param->data = data;
+    param->elenums = data_length;
+    param->type = mindspore::kNumberTypeFloat32;
+    MS_LOG(INFO) << "get feature:" << param->name << ",elenums:" << param->elenums;
+  }
+  return fl_lenet_lite_UpdateFeatures(JstringToChar(env, ms_file), features_param, size);
+}
+
+extern "C" JNIEXPORT jint JNICALL Java_com_huawei_flclient_LiteTrain_setInput(JNIEnv *env, jobject, jstring files,
+                                                                              jint nums) {
+  return fl_lenet_lite_SetInputs(JstringToChar(env, files), nums);
+}
+
+extern "C" JNIEXPORT jint JNICALL Java_com_huawei_flclient_LiteTrain_inference(JNIEnv *env, jobject, jstring ms_file,
+                                                                               jint batch_num, jint test_nums) {
+  return fl_lenet_lite_Inference(JstringToChar(env, ms_file), batch_num, test_nums);
+}
+
+extern "C" JNIEXPORT jint JNICALL Java_com_huawei_flclient_LiteTrain_free(JNIEnv *, jobject) { return 0; }
