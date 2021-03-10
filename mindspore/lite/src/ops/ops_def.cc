@@ -200,8 +200,6 @@ OP_TYPE(IsFinite)
 OP_TYPE(LinSpace)
 OP_TYPE(UniformReal)
 OP_TYPE(AbsGrad)
-OP_TYPE(EluGrad)
-OP_TYPE(GeluGrad)
 OP_TYPE(RsqrtGrad)
 OP_TYPE(SqrtGrad)
 OP_TYPE(LayerNormGrad)
@@ -1071,13 +1069,6 @@ OP_SCHEMA_DEF_END(UniformReal)
 
 OP_SCHEMA_DEF(AbsGrad)
 OP_SCHEMA_DEF_END(AbsGrad)
-
-OP_SCHEMA_DEF(EluGrad)
-OP_ATTR_WITH_VALUE(alpha, float, 1.0)
-OP_SCHEMA_DEF_END(EluGrad)
-
-OP_SCHEMA_DEF(GeluGrad)
-OP_SCHEMA_DEF_END(GeluGrad)
 
 OP_SCHEMA_DEF(RsqrtGrad)
 OP_SCHEMA_DEF_END(RsqrtGrad)
