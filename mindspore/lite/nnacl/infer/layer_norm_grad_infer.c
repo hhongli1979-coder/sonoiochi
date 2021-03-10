@@ -25,7 +25,6 @@ int LayerNormGradInferShape(const TensorC *const *inputs, size_t inputs_size, Te
   }
   LayerNormGradParameter *param = (LayerNormGradParameter *)parameter;
   const TensorC *input_x = inputs[0];
-  // auto input_x_shape = input_x->shape();
   TensorC *output_dx = outputs[0];
   TensorC *output_dg = outputs[1];
   TensorC *output_db = outputs[2];

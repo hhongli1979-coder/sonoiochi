@@ -16,24 +16,6 @@
 
 #include "wrapper/int8/convolution_int8_wrapper.h"
 
-void CheckSupportOptimize(const ConvolutionInt8Args *args) {
-  int tile_num = 8;
-#ifdef ENABLE_ARM32
-  tile_num = 4;
-  args->is_optimize_ = false;
-#endif
-#ifdef ENABLE_ARM64
-  if (mindspore::lite::IsSupportSDot()) {
-    matmul_func_ = MatMulRInt8_optimize_handler;
-    args->is_optimize_ = true;
-  } else {
-    tile_num = 4;
-    args->is_optimize_ = false;
-  }
-#endif
-  args->conv_param_->tile_num_ = tile_num;
-}
-
 int ConvolutionInt8Run(void *cdata, int task_id) {
   ConvolutionInt8Args *args = (ConvolutionInt8Args *)cdata;
   ConvInt8(args->input_data_, args->packed_input_, args->matmul_input_, args->packed_weight_, args->bias_data_,
