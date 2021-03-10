@@ -24,7 +24,7 @@ from mindspore import context, Model
 from mindspore.communication.management import init, get_rank, get_group_size
 from mindspore.train.callback import ModelCheckpoint, CheckpointConfig, LossMonitor, TimeMonitor
 from mindspore.context import ParallelMode
-from mindspore.train.serialization import load_param_into_net, load_checkpoint, save_checkpoint
+from mindspore.train.serialization import load_param_into_net, load_checkpoint
 from mindspore.common import set_seed
 
 from src.logging import get_logger
@@ -91,7 +91,6 @@ if __name__ == '__main__':
         elif args.device_target == "GPU":
             context.set_context(device_target=args.device_target)
             init()
-        
         args.rank = get_rank()
         args.group_size = get_group_size()
         device_num = args.group_size
@@ -127,7 +126,8 @@ if __name__ == '__main__':
                                                    rank_id=args.rank, is_training=True, num_parallel_workers=device_num)
     valid_dataset, valid_batch_num = load_adEAST_dataset(os.path.join(args.data_dir, args.mindsrecord_test_file),
                                                          batch_size=args.batch_size, device_num=device_num,
-                                                         rank_id=args.rank, is_training=False, num_parallel_workers=device_num)
+                                                         rank_id=args.rank, is_training=False,
+                                                         num_parallel_workers=device_num)
 
     args.logger.save_args(args)
 

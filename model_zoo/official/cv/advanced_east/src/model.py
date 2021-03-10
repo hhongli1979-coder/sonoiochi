@@ -22,8 +22,8 @@ from mindspore.ops import composite as C
 from mindspore.ops import functional as F
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
 from mindspore.ops import ResizeNearestNeighbor
-from mindspore import Tensor, ParameterTuple, Parameter
-from mindspore.nn.optim import Adam, AdamWeightDecay
+from mindspore import ParameterTuple
+from mindspore.nn.optim import AdamWeightDecay
 
 from src.config import config as cfg
 from src.vgg import Vgg
@@ -200,7 +200,7 @@ def quad_loss(y_true, y_pred,
     vertex_weights = P.Equal()(y_true[:, 1, :, :], 1) + 0.0
     pixel_wise_smooth_l1norm = smooth_l1_loss(g_hat, g_true, vertex_weights)
     side_vertex_coord_loss = P.ReduceSum()(pixel_wise_smooth_l1norm) / (
-            P.ReduceSum()(vertex_weights) + epsilon)
+        P.ReduceSum()(vertex_weights) + epsilon)
     side_vertex_coord_loss *= lambda_side_vertex_coord_loss
     #print(inside_score_loss, side_vertex_code_loss, side_vertex_coord_loss)
     return inside_score_loss + side_vertex_code_loss + side_vertex_coord_loss
@@ -268,11 +268,11 @@ class TrainStepWrap(nn.Cell):
 
 
 
-def get_AdvancedEast_net(configure=None, steps=1):
+def get_AdvancedEast_net():
     """
     Get network of wide&deep model.
     """
     AdvancedEast_net = AdvancedEast()
-    loss_net = EastWithLossCell(AdvancedEast_net, configure)
-    train_net = TrainStepWrap(loss_net, steps, configure)
+    loss_net = EastWithLossCell(AdvancedEast_net)
+    train_net = TrainStepWrap(loss_net)
     return loss_net, train_net

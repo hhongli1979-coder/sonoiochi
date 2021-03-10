@@ -16,10 +16,7 @@ def point_inside_of_quad(px, py, quad_xy_list, p_min, p_max):
         b = a[:, 0] - a[:, 1]
         if np.amin(b) >= 0 or np.amax(b) <= 0:
             return True
-        else:
-            return False
-    else:
-        return False
+    return False
 
 
 def point_inside_of_nth_quad(px, py, xy_list, shrink_1, long_edge):

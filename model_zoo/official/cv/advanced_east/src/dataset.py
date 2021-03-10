@@ -110,13 +110,13 @@ def transImage2Mind(md_filename, is_val=False):
             print('len(data):{}'.format(len(data)))
             data = []
 
-    if len(data) > 0:
+    if data:
         writer.write_raw_data(data)
     writer.commit()
 
 
 def load_adEAST_dataset(mindrecord_file, batch_size=64, device_num=8, rank_id=0,
-                              is_training=True, num_parallel_workers=8):
+                        is_training=True, num_parallel_workers=8):
     ds = de.MindDataset(mindrecord_file, columns_list=["image", "label"], num_shards=device_num,
                         shard_id=rank_id, num_parallel_workers=8, shuffle=is_training)
     hwc_to_chw = vision.HWC2CHW()
