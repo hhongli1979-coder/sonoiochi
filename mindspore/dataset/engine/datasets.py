@@ -3450,6 +3450,7 @@ class GeneratorDataset(MappableDataset):
         ...             return item
         ...
         ...     def __iter__(self):
+        ...         self._index = 0
         ...         return self
         ...
         ...     def __len__(self):
