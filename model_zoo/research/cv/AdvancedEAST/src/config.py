@@ -1,4 +1,6 @@
-# import os
+"""
+configs
+"""
 from easydict import EasyDict
 
 config = EasyDict({
@@ -14,7 +16,7 @@ config = EasyDict({
     "lambda_side_vertex_coord_loss": 1.0,
     'max_train_img_size': 448,
     'max_predict_img_size': 448,
-    'train_img_size': [256, 384,448, 512, 640,736, 768],
+    'train_img_size': [256, 384, 448, 512, 640, 736, 768],
     'predict_img_size': [256, 384, 448, 512, 640, 736, 768],
     'ckpt_save_max': 500,
     'validation_split_ratio': 0.1,

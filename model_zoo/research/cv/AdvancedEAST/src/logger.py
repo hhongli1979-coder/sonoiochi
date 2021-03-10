@@ -20,6 +20,7 @@ import os
 import sys
 from datetime import datetime
 
+
 class LOGGER(logging.Logger):
     """
     set up logging file.
@@ -31,6 +32,7 @@ class LOGGER(logging.Logger):
     Returns:
         string, logger path
     """
+
     def __init__(self, logger_name, rank=0):
         super(LOGGER, self).__init__(logger_name)
         if rank % 8 == 0:
@@ -68,11 +70,11 @@ class LOGGER(logging.Logger):
         if self.isEnabledFor(logging.INFO) and self.rank == 0:
             line_width = 2
             important_msg = '\n'
-            important_msg += ('*'*70 + '\n')*line_width
-            important_msg += ('*'*line_width + '\n')*2
-            important_msg += '*'*line_width + ' '*8 + msg + '\n'
-            important_msg += ('*'*line_width + '\n')*2
-            important_msg += ('*'*70 + '\n')*line_width
+            important_msg += ('*' * 70 + '\n') * line_width
+            important_msg += ('*' * line_width + '\n') * 2
+            important_msg += '*' * line_width + ' ' * 8 + msg + '\n'
+            important_msg += ('*' * line_width + '\n') * 2
+            important_msg += ('*' * 70 + '\n') * line_width
             self.info(important_msg, *args, **kwargs)
 
 

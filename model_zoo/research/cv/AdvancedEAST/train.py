@@ -18,17 +18,16 @@
 import argparse
 import datetime
 import os
-import time
 
 from mindspore import context, Model
-from mindspore.communication.management import init, get_rank, get_group_size
+from mindspore.communication.management import init,  get_group_size
 from mindspore.train.callback import ModelCheckpoint, CheckpointConfig, LossMonitor, TimeMonitor
 from mindspore.context import ParallelMode
-from mindspore.train.serialization import load_param_into_net, load_checkpoint, save_checkpoint
+from mindspore.train.serialization import load_param_into_net, load_checkpoint
 from mindspore.common import set_seed
 from mindspore.nn.optim import AdamWeightDecay
 from src.logger import get_logger
-from src.dataset import load_adEAST_dataset, transImage2Mind
+from src.dataset import load_adEAST_dataset
 from src.model import get_AdvancedEast_net
 from src.config import config as cfg
 
@@ -133,8 +132,7 @@ if __name__ == '__main__':
     train_dataset384, batch_num384 = load_adEAST_dataset(mindrecordfile384, batch_size=4,
                                                          device_num=device_num, rank_id=args.rank, is_training=True,
                                                          num_parallel_workers=workers)
-    mindrecordfile448= os.path.join(cfg.data_dir, cfg.mindsrecord_train_file_var + str(448) + '.mindrecord')
-    
+    mindrecordfile448 = os.path.join(cfg.data_dir, cfg.mindsrecord_train_file_var + str(448) + '.mindrecord')
     train_dataset448, batch_num448 = load_adEAST_dataset(mindrecordfile448, batch_size=4,
                                                          device_num=device_num, rank_id=args.rank, is_training=True,
                                                          num_parallel_workers=workers)

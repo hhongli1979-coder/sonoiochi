@@ -17,12 +17,13 @@
 """
 import os
 import random
+
 import numpy as np
 from PIL import Image, ImageDraw
+from src.label import shrink
 from tqdm import tqdm
 
 from src.config import config as cfg
-from src.label import shrink
 
 
 def batch_reorder_vertexes(xy_list_array):
@@ -56,7 +57,7 @@ def reorder_vertexes(xy_list):
     k = np.zeros((len(others),))
     for index, i in zip(others, range(len(others))):
         k[i] = (xy_list[index, 1] - xy_list[first_v, 1]) \
-                    / (xy_list[index, 0] - xy_list[first_v, 0] + cfg.epsilon)
+               / (xy_list[index, 0] - xy_list[first_v, 0] + cfg.epsilon)
     k_mid = np.argsort(k)[1]
     third_v = others[k_mid]
     reorder_xy_list[2] = xy_list[third_v]
@@ -76,7 +77,7 @@ def reorder_vertexes(xy_list):
     # compare slope of 13 and 24, determine the final order
     k13 = k[k_mid]
     k24 = (xy_list[second_v, 1] - xy_list[fourth_v, 1]) / (
-                xy_list[second_v, 0] - xy_list[fourth_v, 0] + cfg.epsilon)
+            xy_list[second_v, 0] - xy_list[fourth_v, 0] + cfg.epsilon)
     if k13 < k24:
         tmp_x, tmp_y = reorder_xy_list[3, 0], reorder_xy_list[3, 1]
         for i in range(2, -1, -1):
@@ -99,6 +100,7 @@ def resize_image(im, max_img_size=cfg.max_train_img_size):
     d_wight = o_width - (o_width % 32)
     d_height = o_height - (o_height % 32)
     return d_wight, d_height
+
 
 def preprocess():
     data_dir = cfg.data_dir
@@ -202,8 +204,8 @@ def preprocess_size(width=256):
     origin_image_dir = os.path.join(data_dir, cfg.origin_image_dir_name)
     origin_txt_dir = os.path.join(data_dir, cfg.origin_txt_dir_name)
 
-    train_image_dir = os.path.join(data_dir, cfg.train_image_dir_name_var+str(width))
-    train_label_dir = os.path.join(data_dir, cfg.train_label_dir_name_var+str(width))
+    train_image_dir = os.path.join(data_dir, cfg.train_image_dir_name_var + str(width))
+    train_label_dir = os.path.join(data_dir, cfg.train_label_dir_name_var + str(width))
 
     if not os.path.exists(train_image_dir):
         os.mkdir(train_image_dir)
@@ -288,10 +290,12 @@ def preprocess_size(width=256):
 
     # random.shuffle(train_val_set)
     val_count = int(cfg.validation_split_ratio * len(train_val_set))
-    with open(os.path.join(data_dir, cfg.val_fname_var+str(width)+'.txt'), 'a') as f_val:
+    with open(os.path.join(data_dir, cfg.val_fname_var + str(width) + '.txt'), 'a') as f_val:
         f_val.writelines(train_val_set[:val_count])
-    with open(os.path.join(data_dir, cfg.train_fname_var+str(width)+'.txt'), 'a') as f_train:
+    with open(os.path.join(data_dir, cfg.train_fname_var + str(width) + '.txt'), 'a') as f_train:
         f_train.writelines(train_val_set[val_count:])
+
+
 if __name__ == '__main__':
     # preprocess()
     # preprocess_size(256)

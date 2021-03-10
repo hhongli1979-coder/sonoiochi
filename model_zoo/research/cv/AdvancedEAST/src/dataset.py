@@ -19,9 +19,9 @@ import os
 
 import mindspore.dataset as de
 import mindspore.dataset.vision.c_transforms as vision
+from mindspore.mindrecord import FileWriter
 import numpy as np
 from PIL import Image, ImageFile
-from mindspore.mindrecord import FileWriter
 
 import src.config as cfg
 
@@ -45,10 +45,10 @@ def gen(batch_size=cfg.batch_size, is_val=False):
     while True:
         batch_list = np.arange(0, len(f_list), batch_size)
         for idx in batch_list:
-            for i in range(idx, idx + batch_size):
+            for idx2 in range(idx, idx + batch_size):
                 # random gen an image name
-                if i < len(f_list):
-                    img = f_list[i]
+                if idx2 < len(f_list):
+                    img = f_list[idx2]
                 else:
                     img = np.random.choice(f_list)
                 img_filename = str(img).strip().split(',')[0]
@@ -59,11 +59,11 @@ def gen(batch_size=cfg.batch_size, is_val=False):
                 img = Image.open(img_path)
                 img = np.asarray(img)
                 img = img / 127.5 - 1
-                x[i - idx] = img.transpose((2, 0, 1))
+                x[idx2 - idx] = img.transpose((2, 0, 1))
                 gt_file = os.path.join(cfg.data_dir,
                                        cfg.train_label_dir_name,
                                        img_filename[:-4] + '_gt.npy')
-                y[i - idx] = np.load(gt_file).transpose((2, 0, 1))
+                y[idx2 - idx] = np.load(gt_file).transpose((2, 0, 1))
             yield x, y
 
 
@@ -105,7 +105,7 @@ def transImage2Mind(mindrecord_filename, is_val=False):
             writer.write_raw_data(data)
             print('len(data):{}'.format(len(data)))
             data = []
-    if len(data) > 0:
+    if data:
         writer.write_raw_data(data)
     writer.commit()
 
@@ -149,7 +149,7 @@ def transImage2Mind_size(mindrecord_filename, width=256, is_val=False):
             print('len(data):{}'.format(len(data)))
             data = []
 
-    if len(data) > 0:
+    if data:
         writer.write_raw_data(data)
     writer.commit()
 
@@ -210,8 +210,3 @@ if __name__ == '__main__':
     # transImage2Mind_size(mindrecord_filename,576,True)
     b, c = load_adEAST_dataset('./icpr/advanced-east.mindrecord')
     data_loader = b.create_tuple_iterator(output_numpy=True, num_epochs=2)
-    for i, v in enumerate(data_loader):
-        a1, a2 = v
-        print(a1.dtype)
-        print(a1.shape)
-        print(a2.shape)

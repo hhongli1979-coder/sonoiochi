@@ -78,11 +78,11 @@ def parse_args(cloud_args=None):
     return args_opt
 
 
-def eval_loss(args):
+def eval_loss(arg):
     """get network and init"""
     loss_net, train_net = get_AdvancedEast_net()
-    print(os.path.join(args.saved_model_file_path, args.ckpt))
-    load_param_into_net(train_net, load_checkpoint(os.path.join(args.saved_model_file_path, args.ckpt)))
+    print(os.path.join(arg.saved_model_file_path, arg.ckpt))
+    load_param_into_net(train_net, load_checkpoint(os.path.join(arg.saved_model_file_path, arg.ckpt)))
     train_net.set_train(False)
     loss = 0
     idx = 0
@@ -92,26 +92,26 @@ def eval_loss(args):
     print(loss / idx)
 
 
-def eval_score(args):
+def eval_score(arg):
     """get network and init"""
     net = AdvancedEast()
-    load_param_into_net(net, load_checkpoint(os.path.join(args.saved_model_file_path, args.ckpt)))
+    load_param_into_net(net, load_checkpoint(os.path.join(arg.saved_model_file_path, arg.ckpt)))
     net.set_train(False)
     obj = eval_pre_rec_f1()
-    with open(os.path.join(args.data_dir, args.val_fname), 'r') as f_val:
+    with open(os.path.join(arg.data_dir, arg.val_fname), 'r') as f_val:
         f_list = f_val.readlines()
 
-    img_h, img_w = args.max_predict_img_size, args.max_predict_img_size
-    x = np.zeros((args.batch_size, 3, img_h, img_w), dtype=np.float32)
-    batch_list = np.arange(0, len(f_list), args.batch_size)
+    img_h, img_w = arg.max_predict_img_size, arg.max_predict_img_size
+    x = np.zeros((arg.batch_size, 3, img_h, img_w), dtype=np.float32)
+    batch_list = np.arange(0, len(f_list), arg.batch_size)
     for idx in batch_list:
         gt_list = []
-        for i in range(idx, min(idx + args.batch_size, len(f_list))):
+        for i in range(idx, min(idx + arg.batch_size, len(f_list))):
             item = f_list[i]
             img_filename = str(item).strip().split(',')[0][:-4]
-            img_path = os.path.join(args.train_image_dir_name, img_filename) + '.jpg'
+            img_path = os.path.join(arg.train_image_dir_name, img_filename) + '.jpg'
             img = Image.open(img_path)
-            d_wight, d_height = resize_image(img, args.max_predict_img_size)
+            d_wight, d_height = resize_image(img, arg.max_predict_img_size)
             img = img.resize((d_wight, d_height), Image.NEAREST).convert('RGB')
             img = np.asarray(img)
             img = img / 1.
@@ -120,8 +120,8 @@ def eval_score(args):
             img = img.transpose((2, 0, 1))
             x[i - idx] = img
             # predict(east, img_path, threshold, cfg.pixel_threshold)
-            gt_list.append(np.load(os.path.join(args.train_label_dir_name, img_filename) + '.npy'))
-        if idx + args.batch_size >= len(f_list):
+            gt_list.append(np.load(os.path.join(arg.train_label_dir_name, img_filename) + '.npy'))
+        if idx + arg.batch_size >= len(f_list):
             x = x[:len(f_list) - idx]
         y = net(Tensor(x))
         obj.add(y, gt_list)

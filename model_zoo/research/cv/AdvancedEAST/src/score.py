@@ -15,20 +15,13 @@
 """
 #################calculate precision ########################
 """
-import os
 import numpy as np
-import argparse
-
-import mindspore
-from mindspore import Tensor
-from mindspore.train.serialization import load_param_into_net, load_checkpoint
-
 from shapely.geometry import Polygon
-from PIL import Image
 
-from src.nms import nms
 from src.config import config as cfg
-from src.model import AdvancedEast
+from src.nms import nms
+
+
 # from src.preprocess import resize_image
 
 class Averager(object):
@@ -87,7 +80,7 @@ class eval_pre_rec_f1(object):
         if union == 0:
             return 0
         else:
-            return inter/union
+            return inter / union
 
     def eval_one(self, quad_scores, quad_after_nms, gt_xy, quiet=cfg.quiet):
         num_gts = len(gt_xy)
@@ -151,8 +144,7 @@ class eval_pre_rec_f1(object):
                 continue
             else:
                 pre, rec, f1_score = self.eval_one(quad_scores, quad_after_nms, gt_xy)
-                print(pre,rec,f1_score)
+                print(pre, rec, f1_score)
                 self.pre += pre
                 self.rec += rec
                 self.f1_score += f1_score
-
