@@ -384,7 +384,7 @@ class par_ms_2(nn.Cell):  # ///
 class FishHead(nn.Cell):  # 11
     """Construct FishHead module.
     Each instances corresponds to each stages.
-    Different with Offical Code : we used shortcut layer in this Module. (shortcut layer is used according to the
+    Different with Official Code : we used shortcut layer in this Module. (shortcut layer is used according to the
     original paper)
     Args:in_c : Number of channels in the input image
         out_c : Number of channels in the output image
@@ -454,7 +454,7 @@ class Fishnet(nn.Cell):  # 3
             _conv_bn_relu(start_c // 2, start_c),  # in_ch:32, out_ch:64
             nn.MaxPool2d(kernel_size=3, stride=2, pad_mode='same')  # out_ch:64
         ])
-        print("FishNet Initialzation Start")
+        print("FishNet Initialization Start")
 
         self.tail_layer = []  # ////
         for i, num_blk in enumerate(tail_num_blk):  # [2, 2, 6]
