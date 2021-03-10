@@ -27,7 +27,7 @@ from mindspore import context
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
 from mindspore.train import Model
 from mindspore.nn.metrics import Accuracy
-import src.fishnet_ms as model
+import src.fishnet as model
 
 
 if __name__ == "__main__":
