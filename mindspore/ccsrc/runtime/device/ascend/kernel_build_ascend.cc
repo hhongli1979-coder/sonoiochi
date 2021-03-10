@@ -311,7 +311,7 @@ static void TbeClearZeroNodeFusion(mindspore::session::KernelGraph *const kernel
         first_atomic_node = anf_node;
       }
       auto clean_size = CalCleanZerosSize(anf_node);
-      if (clean_size_list.size() + clean_size.size() > kMaxAttrMemListSize) {
+      if (clean_size_list.size() + clean_size.size() >= kMaxAttrMemListSize) {
         MS_LOG(WARNING) << "Atomic clean attr list size is up to 192, need to be split";
         CNodePtr fusion_clear_zero = kernel_graph->NewCNode(fusion_clear_inputs);
         MS_EXCEPTION_IF_NULL(fusion_clear_zero);
@@ -323,18 +323,17 @@ static void TbeClearZeroNodeFusion(mindspore::session::KernelGraph *const kernel
         AnfAlgo::SetNodeAttr(kAttrAtomicAddMemSize, MakeValue(clean_size_list), fusion_clear_zero);
         AnfAlgo::SetStreamDistinctionLabel(AnfAlgo::GetStreamDistinctionLabel(first_atomic_node.get()),
                                            fusion_clear_zero.get());
-        auto it = find(new_nodes.begin(), new_nodes.end(), first_atomic_node);
+        auto it = std::find(new_nodes.begin(), new_nodes.end(), first_atomic_node);
         new_nodes.insert(it, fusion_clear_zero);
         auto clear_zero_prim = std::make_shared<Primitive>(kAtomicAddrCleanOpName);
         MS_EXCEPTION_IF_NULL(clear_zero_prim);
         auto new_value_node = NewValueNode(clear_zero_prim);
         fusion_clear_inputs = {new_value_node};
         first_atomic_node = anf_node;
+        clean_size_list.clear();
       }
       fusion_clear_inputs.push_back(anf_node);
       clean_size_list.insert(clean_size_list.end(), clean_size.begin(), clean_size.end());
-      // test single atomic_addr_clean node
-      //      AddTbeClearZeroNode(kernel_graph, anf_node, &new_nodes);
     }
     new_nodes.push_back(anf_node);
   }
@@ -347,7 +346,8 @@ static void TbeClearZeroNodeFusion(mindspore::session::KernelGraph *const kernel
     builder->SetKernelType(KernelType::TBE_KERNEL);
     AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), fusion_clear_zero.get());
     AnfAlgo::SetNodeAttr(kAttrAtomicAddMemSize, MakeValue(clean_size_list), fusion_clear_zero);
-    AnfAlgo::SetStreamDistinctionLabel(AnfAlgo::GetStreamDistinctionLabel(first_atomic_node.get()), fusion_clear_zero.get());
+    AnfAlgo::SetStreamDistinctionLabel(AnfAlgo::GetStreamDistinctionLabel(first_atomic_node.get()),
+                                       fusion_clear_zero.get());
     auto it = find(new_nodes.begin(), new_nodes.end(), first_atomic_node);
     new_nodes.insert(it, fusion_clear_zero);
   }
@@ -356,8 +356,6 @@ static void TbeClearZeroNodeFusion(mindspore::session::KernelGraph *const kernel
 
 void KernelBuildPreprocess(mindspore::session::KernelGraph *kernel_graph) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
-  auto context_ptr = MsContext::GetInstance();
-//  bool temp_flag = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
   bool is_dynamic_graph = kernel_graph->is_dynamic_shape();
   if (!is_dynamic_graph) {
     TbeClearZeroNodeFusion(kernel_graph);
