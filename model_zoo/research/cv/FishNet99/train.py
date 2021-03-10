@@ -25,7 +25,7 @@ from src.config import alexnet_cifar10_cfg, alexnet_imagenet_cfg
 from src.dataset import create_dataset_cifar10, create_dataset_imagenet
 from src.generator_lr import get_lr_cifar10, get_lr_imagenet
 
-import src.fishnet_ms as model
+import src.fishnet as model
 #from src.model_imagenet_ms import AlexNet
 from src.get_param_groups import get_param_groups
 import mindspore.nn as nn
