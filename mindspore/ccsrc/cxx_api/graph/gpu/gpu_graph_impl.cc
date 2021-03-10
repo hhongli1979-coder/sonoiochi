@@ -51,7 +51,9 @@ Status GPUGraphImpl::InitEnv() {
   ms_context->set_param<int>(MS_CTX_EXECUTION_MODE, kGraphMode);
   ms_context->set_param<uint32_t>(MS_CTX_DEVICE_ID, device_id_);
   ms_context->set_param<std::string>(MS_CTX_DEVICE_TARGET, kGPUDevice);
-  ms_context->set_param<bool>(MS_CTX_ENABLE_INFER_OPT, false);
+  auto enable_trt = ModelContext::GetGpuTrtInferMode(graph_context_);
+  bool enable_infer_opt = enable_trt == "True" ? true : false;
+  ms_context->set_param<bool>(MS_CTX_ENABLE_INFER_OPT, enable_infer_opt);
 
   session_impl_ = session::SessionFactory::Get().Create(kGpuInferenceDevice);
   if (session_impl_ == nullptr) {
