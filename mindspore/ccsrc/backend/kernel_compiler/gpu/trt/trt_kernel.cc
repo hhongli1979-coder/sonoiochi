@@ -68,9 +68,9 @@ bool TrtKernel::Launch(const std::vector<AddressPtr> &inputs, const std::vector<
   MS_EXCEPTION_IF_NULL(context_);
   std::vector<void *> device_buffer;
   std::transform(std::begin(inputs), std::end(inputs), std::back_inserter(device_buffer),
-                 [](const AddressPtr &input) -> void * { return input->addr; });
+                 [](const AddressPtr &input) -> void* { return input->addr; });
   std::transform(std::begin(outputs), std::end(outputs), std::back_inserter(device_buffer),
-                 [](const AddressPtr &output) -> void * { return output->addr; });
+                 [](const AddressPtr &output) -> void* { return output->addr; });
   context_->enqueue(1, device_buffer.data(), reinterpret_cast<cudaStream_t>(stream), nullptr);
   return true;
 }
