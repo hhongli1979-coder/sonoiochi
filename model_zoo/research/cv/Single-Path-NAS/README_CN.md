@@ -4,11 +4,11 @@ Single-Path-NAS网络精度调优提交，处理ImageNet2012数据集，可以�
 
 # 训练
 
-ing。
+从头训练：单卡python train.py --dataset_name imagenet --device_id 0，多卡bash ./scripts/run_train.sh [RANK_TABLE_FILE] imagenet;导入训练好的模型继续训练：python train.py --dataset_name imagenet --device_id 0 -p --weight_path checkpoint/epoch\:\ 146_top_1_accuracy\:\ 70.83%_model_checkpoint.ckpt。
 
 # 测试
 
-ing。
+python train.py --dataset_name imagenet --device_id 0 -p --weight_path checkpoint/epoch\:\ 146_top_1_accuracy\:\ 70.83%_model_checkpoint.ckpt -e。
 
 # 超参
 
