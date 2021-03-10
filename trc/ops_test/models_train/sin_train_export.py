@@ -48,13 +48,4 @@ net = TrainWrap(n, loss_fn, optimizer)
 
 
 export(net, x, label, file_name="sin_train", file_format='MINDIR')
-
 saveInOut("../train_io/sin", x, label, n, net, epoch=epoch_num)
-print("after InOut")
-createCalibOutputFile("../train_io/sin", x, n, "6", 2, BATCH, 3, 1, 1)  # output size = batch*num_of_classes
-#LEAKY 410
-
-
-
-#relu 357(avg) \\ 356(GAP) \\
-
