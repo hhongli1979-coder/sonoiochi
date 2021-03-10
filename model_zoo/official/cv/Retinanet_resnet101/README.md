@@ -42,10 +42,10 @@ Retinanet的整体网络架构如下所示：
 
 MSCOCO2017
 - 数据集大小: 19.3G, 123287 80类彩色图像
-	- 训练: 19.3G,   118287张图片
-	- 测试: 1814.3M, 5000张图片
+    - 训练: 19.3G,118287张图片
+    - 测试: 1814.3M,5000张图片
 - 数据格式: RGB图像.
-	- 注意：数据将在src/dataset.py中被处理
+    - 注意：数据将在src/dataset.py中被处理
 
 
 # [环境要求](#内容)
@@ -212,7 +212,7 @@ epoch time: 314138.455 ms, per step time: 685.892 ms
 
 - Ascend:
 ```
-	sh scripts/run_eval.sh [DATASET] [DEVICE_ID]
+sh scripts/run_eval.sh [DATASET] [DEVICE_ID]
 ```
 
 
@@ -279,7 +279,7 @@ mAP: 0.3710347196613514
 
 | 参数                 | Ascend                      |
 | ------------------- | :-------------------------- |
-| 模型名称             | Retinanet            		 		|
+| 模型名称             | Retinanet                    |
 | 运行环境             | 华为云 Modelarts             |
 | 上传时间             | 10/03/2021                 |
 | MindSpore 版本      | 1.0.1                        |
