@@ -1,5 +1,4 @@
-import mindspore
-import mindspore.nn as nn
+"""xjy"""
 from mindspore.train.callback._callback import Callback
 from mindspore.train.serialization import save_checkpoint
 import os
@@ -34,6 +33,7 @@ class PerformanceCallback(Callback):
         self.topk = ops.TopK(sorted=True)
 
     def epoch_end(self, run_context):
+        """epoch_end"""
         cb_params = run_context.original_args()
 
         val_top1 = []
@@ -58,6 +58,3 @@ class PerformanceCallback(Callback):
     def mkdirs(self):
         if not os.path.exists(self._save_path):
             os.mkdir(self._save_path)
-
-
-
