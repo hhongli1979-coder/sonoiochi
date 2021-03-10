@@ -3,7 +3,6 @@ C.H, ZJUT
 FishNet model of MindSpore-1.1.1
 PyTorch model from https://github.com/zsef123/Fishnet-PyTorch.
 """
-import mindspore
 import mindspore.nn as nn
 import mindspore.ops.operations as P
 
@@ -440,10 +439,10 @@ class Fishnet(nn.Cell):  # 3
         head_channels : list of the number of in, out channel of each stages
     """
     def __init__(self, start_c=64, num_cls=1000,
-                 tail_num_blk=[], bridge_num_blk=2,  # [2, 2, 6], 2
-                 body_num_blk=[], body_num_trans=[],  # [1, 1, 1], [1, 1, 1]
-                 head_num_blk=[], head_num_trans=[],  # [1, 2, 2], [1, 1, 4]
-                 tail_channels=[], body_channels=[], head_channels=[]):  # tail_channels=[64, 128, 256, 512],
+                 tail_num_blk=[2, 2, 6], bridge_num_blk=2,  # [2, 2, 6], 2
+                 body_num_blk=[1, 1, 1], body_num_trans=[1, 1, 1],  # [1, 1, 1], [1, 1, 1]
+                 head_num_blk=[1, 2, 2], head_num_trans=[1, 1, 4],  # [1, 2, 2], [1, 1, 4]
+                 tail_channels=[64, 128, 256, 512], body_channels=[(512, 512), (768, 384), (512, 256)], head_channels=[(320, 320), (832, 832), (1600, 1600), (2112, 2112)]):  # tail_channels=[64, 128, 256, 512],
         # body_channels=[(512, 512), (768, 384), (512, 256)],
         # head_channels=[(320, 320), (832, 832), (1600, 1600), (2112, 2112)]
         super(Fishnet, self).__init__()  # ////
@@ -532,7 +531,7 @@ def _calc_channel(start_c, num_blk):  # 2
     Example:
         fish150 : start channel=64, num_blk=3,
         tail channels : Grow double in each stages,
-                        [64, 128, 256 ...] = [start channel ** (2**num_blk) ....] 
+                        [64, 128, 256 ...] = [start channel ** (2**num_blk) ....]
         body channels : In first stage, in_channel and out_channel is the same,
                         but the other layers, the number of output channels is half of the number of input channel
                         Add the number of transfer channels to the number of output channels
@@ -574,6 +573,7 @@ def _calc_channel(start_c, num_blk):  # 2
 
 
 def fish99(num_cls=1000):  # 1
+    """fish99"""
     start_c = 64
     # tail
     tail_num_blk = [2, 2, 6]
