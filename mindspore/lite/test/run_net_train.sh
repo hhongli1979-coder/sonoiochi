@@ -48,7 +48,7 @@ function Run_Converter() {
 
     rm -rf ${ms_models_path}
     mkdir -p ${ms_models_path}
-
+    fail=0
     # Convert mindspore train models:
     while read line; do
         LFS=" " read -r -a line_array <<< ${line}
@@ -66,8 +66,10 @@ function Run_Converter() {
             converter_result='converter mindspore '${model_name}'_train pass';echo ${converter_result} >> ${run_converter_result_file}
         else
             converter_result='converter mindspore '${model_name}'_train failed';echo ${converter_result} >> ${run_converter_result_file}
+            fail=1
         fi
     done < ${models_mindspore_train_config}
+    return ${fail}
 }
 
 # Run on x86 platform:
