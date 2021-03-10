@@ -64,14 +64,14 @@ class ConvBlock(nn.Cell):
                 num_features=out_channels,
                 eps=bn_eps)
         if self.activate:
-            self.activ = get_activation_layer(activation)
+            self.active_ = get_activation_layer(activation)
 
     def construct(self, x):
         x = self.conv(x)
         if self.use_bn:
             x = self.bn(x)
         if self.activate:
-            x = self.activ(x)
+            x = self.active_(x)
         return x
 
 
