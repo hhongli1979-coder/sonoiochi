@@ -20,13 +20,12 @@
 #include "src/lite_kernel.h"
 
 namespace mindspore::kernel {
-class  UnsortedSegmentSumCPUKernel : public LiteKernel {
+class UnsortedSegmentSumCPUKernel : public LiteKernel {
  public:
   UnsortedSegmentSumCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
-                            const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx,
-                            const mindspore::lite::PrimitiveC *primitive)
-      : LiteKernel(parameter, inputs, outputs, ctx, primitive) {
-  }
+                              const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx,
+                              const mindspore::lite::PrimitiveC *primitive)
+      : LiteKernel(parameter, inputs, outputs, ctx, primitive) {}
   ~UnsortedSegmentSumCPUKernel() override = default;
 
   int Init() override;
@@ -37,8 +36,8 @@ class  UnsortedSegmentSumCPUKernel : public LiteKernel {
   size_t input_dim1_;
   size_t output_dim0_;
   size_t output_dim1_;
- private:
 
+ private:
 };
 }  // namespace mindspore::kernel
 

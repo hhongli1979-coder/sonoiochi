@@ -22,7 +22,7 @@ extern "C" {
 #endif
 
 int UnsortedSegmentSum(const float *input, int unit_num, int input_dim1, const int *indices, float *output,
-                      int output_dim0, int output_dim1);
+                       int output_dim0, int output_dim1);
 #ifdef __cplusplus
 }
 #endif

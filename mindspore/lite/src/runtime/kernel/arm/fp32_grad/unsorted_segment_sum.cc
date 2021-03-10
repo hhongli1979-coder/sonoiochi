@@ -64,7 +64,7 @@ int UnsortedSegmentSumRun(void *cdata, int task_id) {
   return RET_OK;
 }
 
-int  UnsortedSegmentSumCPUKernel::Run() {
+int UnsortedSegmentSumCPUKernel::Run() {
   int error_code = ParallelLaunch(this->context_->thread_pool_, UnsortedSegmentSumRun, this, 1);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "Strided slice error error_code[" << error_code << "]";
@@ -73,7 +73,7 @@ int  UnsortedSegmentSumCPUKernel::Run() {
   return RET_OK;
 }
 
-int  UnsortedSegmentSumCPUKernel::Execute(int task_id) {
+int UnsortedSegmentSumCPUKernel::Execute(int task_id) {
   int ret;
   auto input_tensor = in_tensors_.at(0);
   auto indices_tensor = in_tensors_.at(1);
