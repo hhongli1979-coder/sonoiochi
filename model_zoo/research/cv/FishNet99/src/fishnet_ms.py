@@ -439,10 +439,10 @@ class Fishnet(nn.Cell):  # 3
         head_channels : list of the number of in, out channel of each stages
     """
     def __init__(self, start_c=64, num_cls=1000,
-                 tail_num_blk=[2, 2, 6], bridge_num_blk=2,  # [2, 2, 6], 2
-                 body_num_blk=[1, 1, 1], body_num_trans=[1, 1, 1],  # [1, 1, 1], [1, 1, 1]
-                 head_num_blk=[1, 2, 2], head_num_trans=[1, 1, 4],  # [1, 2, 2], [1, 1, 4]
-                 tail_channels=[64, 128, 256, 512], body_channels=[(512, 512), (768, 384), (512, 256)], head_channels=[(320, 320), (832, 832), (1600, 1600), (2112, 2112)]):  # tail_channels=[64, 128, 256, 512],
+                 tail_num_blk=1, bridge_num_blk=2,  # [2, 2, 6], 2
+                 body_num_blk=1, body_num_trans=1,  # [1, 1, 1], [1, 1, 1]
+                 head_num_blk=1, head_num_trans=1,  # [1, 2, 2], [1, 1, 4]
+                 tail_channels=1, body_channels=1, head_channels=1):  # tail_channels=[64, 128, 256, 512],
         # body_channels=[(512, 512), (768, 384), (512, 256)],
         # head_channels=[(320, 320), (832, 832), (1600, 1600), (2112, 2112)]
         super(Fishnet, self).__init__()  # ////
