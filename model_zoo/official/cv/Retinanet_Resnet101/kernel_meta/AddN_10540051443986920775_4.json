@@ -1,0 +1,15 @@
+{
+    "batchBindOnly":1,
+    "binFileName":"AddN_10540051443986920775_4",
+    "binFileSuffix":".o",
+    "blockDim":30,
+    "kernelName":"AddN_10540051443986920775_4__kernel0",
+    "magic":"RT_DEV_BINARY_MAGIC_ELF",
+    "opParaSize":0,
+    "parameters":[
+        0,
+        0,
+        0
+    ],
+    "sha256":"29abd99495bee4509b1613be76c0d93630fe89ac713d4adcb0952c8693128776"
+}
