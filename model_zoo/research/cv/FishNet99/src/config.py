@@ -1,3 +1,4 @@
+"""from googlenet"""
 from easydict import EasyDict as edict
 
 cifar_cfg = edict({
@@ -36,7 +37,7 @@ imagenet_cfg = edict({
     'device_target': 'Ascend',
     'device_id': 0,
     'keep_checkpoint_max': 40,
-    'checkpoint_path': None,    
+    'checkpoint_path': None,
     'onnx_filename': 'fishnet99',
     'air_filename': 'fishnet99',
 
