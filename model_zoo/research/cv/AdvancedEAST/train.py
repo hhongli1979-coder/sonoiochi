@@ -135,7 +135,6 @@ if __name__ == '__main__':
                                                          num_parallel_workers=workers)
     mindrecordfile448= os.path.join(cfg.data_dir, cfg.mindsrecord_train_file_var + str(448) + '.mindrecord')
     
-    
     train_dataset448, batch_num448 = load_adEAST_dataset(mindrecordfile448, batch_size=4,
                                                          device_num=device_num, rank_id=args.rank, is_training=True,
                                                          num_parallel_workers=workers)

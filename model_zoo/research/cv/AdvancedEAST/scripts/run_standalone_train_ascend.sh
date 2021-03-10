@@ -21,4 +21,4 @@ echo "for example: bash run_standalone_train_ascend.sh"
 echo "=============================================================================================================="
 
   python train_mindrecord.py  \
-    --device_target="Ascend" --size=256 > output.train.log 2>&1 &
+    --device_target="Ascend" > output.train.log 2>&1 &

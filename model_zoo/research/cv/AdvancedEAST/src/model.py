@@ -15,14 +15,16 @@
 """
 dataset processing.
 """
+import math
+import mindspore
 import mindspore.nn as nn
-from mindspore import ParameterTuple, Parameter
+from mindspore import Tensor, ParameterTuple, Parameter
 from mindspore.common.initializer import initializer
 from mindspore.nn.optim import AdamWeightDecay
 from mindspore.ops import composite as C
 from mindspore.ops import functional as F
 from mindspore.ops import operations as P
-
+import numpy as np
 from src.config import config as cfg
 
 
@@ -33,7 +35,7 @@ class AdvancedEast(nn.Cell):
 
     def __init__(self):
         super(AdvancedEast, self).__init__()
-        vgg_dict = np.load('./vgg16.npy', encoding='latin1', allow_pickle=True).item()
+        vgg_dict = np.load(cfg.vgg_npy, encoding='latin1', allow_pickle=True).item()
 
         def get_var(name, idx):
             value = vgg_dict[name][idx]

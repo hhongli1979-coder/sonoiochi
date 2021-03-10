@@ -18,19 +18,19 @@
 import argparse
 import datetime
 import os
-import time
 
 from mindspore import context, Model
-from mindspore.communication.management import init, get_rank, get_group_size
-from mindspore.train.callback import ModelCheckpoint, CheckpointConfig, LossMonitor, TimeMonitor
-from mindspore.context import ParallelMode
-from mindspore.train.serialization import load_param_into_net, load_checkpoint, save_checkpoint
 from mindspore.common import set_seed
+from mindspore.communication.management import init, get_rank, get_group_size
+from mindspore.context import ParallelMode
 from mindspore.nn.optim import AdamWeightDecay
+from mindspore.train.callback import ModelCheckpoint, CheckpointConfig, LossMonitor, TimeMonitor
+from mindspore.train.serialization import load_param_into_net, load_checkpoint
 from src.logger import get_logger
-from src.dataset import load_adEAST_dataset, transImage2Mind
-from src.model import get_AdvancedEast_net
+
 from src.config import config as cfg
+from src.dataset import load_adEAST_dataset
+from src.model import get_AdvancedEast_net
 
 set_seed(1)
 
@@ -44,7 +44,8 @@ def parse_args(cloud_args=None):
 
     # network related
     parser.add_argument('--pre_trained', default=True, type=bool, help='model_path, local pretrained model to load')
-    parser.add_argument('--size', default=256, type=int, help='initial epoch number in training')
+    parser.add_argument('--data_path', default='/disk1/adenew/icpr/advanced-east-val_256.mindrecord', type=str)
+    parser.add_argument('--pre_trained_ckpt', default='/disk1/adeast/scripts/1.ckpt', type=str)
 
     # logging and checkpoint related
     parser.add_argument('--ckpt_path', type=str, default='outputs/', help='checkpoint save location')
@@ -52,7 +53,7 @@ def parse_args(cloud_args=None):
     parser.add_argument('--is_save_on_master', type=int, default=1, help='save ckpt on master or all rank')
 
     # distributed related
-    parser.add_argument('--is_distributed', type=int, default=0, help='if multi device')
+    parser.add_argument('--is_distributed', type=int, default=1, help='if multi device')
     parser.add_argument('--rank', type=int, default=0, help='local rank of distributed')
     parser.add_argument('--group_size', type=int, default=1, help='world size of distributed')
     args_opt = parser.parse_args()
@@ -78,22 +79,24 @@ def parse_args(cloud_args=None):
 
 if __name__ == '__main__':
     args = parse_args()
-    device_num = int(os.environ.get("DEVICE_NUM", 1))
-    context.set_context(mode=context.GRAPH_MODE)
+    context.set_context(device_target=args.device_target, device_id=args.device_id,mode=context.GRAPH_MODE)
     workers = 32
     if args.is_distributed:
+        init()
         if args.device_target == "Ascend":
-            context.set_context(device_id=args.device_id, device_target=args.device_target)
-            init()
+            device_num = int(os.environ.get("RANK_SIZE"))
+            rank = int(os.environ.get("RANK_ID"))
+            print(device_num,rank)
+            args.rank = args.device_id
         elif args.device_target == "GPU":
             context.set_context(device_target=args.device_target)
-            init()
-
-        args.group_size = get_group_size()
-        device_num = args.group_size
+            device_num=get_group_size()
+            args.rank = get_rank()
+        args.group_size = device_num
         context.reset_auto_parallel_context()
-        context.set_auto_parallel_context(device_num=device_num, parallel_mode=ParallelMode.DATA_PARALLEL,
-                                          gradients_mean=True)
+        print(device_num)
+        context.set_auto_parallel_context(device_num=8, gradients_mean=True, parallel_mode=ParallelMode.DATA_PARALLEL)
+
     else:
         context.set_context(device_id=args.device_id)
 
@@ -103,17 +106,13 @@ if __name__ == '__main__':
     args.logger = get_logger(args.outputs_dir, args.rank)
 
     # dataset
-    if args.size is not None:
-        mindrecordfile = os.path.join(cfg.data_dir, cfg.mindsrecord_train_file_var + str(args.size) + '.mindrecord')
 
-        train_dataset, batch_num = load_adEAST_dataset(mindrecordfile, batch_size=args.batch_size,
-                                                       device_num=device_num, rank_id=args.rank, is_training=True,
-                                                       num_parallel_workers=workers)
-    else:
-        train_dataset, batch_num = load_adEAST_dataset(os.path.join(args.data_dir, args.mindsrecord_train_file),
-                                                       batch_size=args.batch_size,
-                                                       device_num=device_num, rank_id=args.rank, is_training=True,
-                                                       num_parallel_workers=workers)
+    mindrecordfile = args.data_path
+
+    train_dataset, batch_num = load_adEAST_dataset(mindrecordfile, batch_size=args.batch_size,
+                                                   device_num=device_num, rank_id=args.rank, is_training=True,
+                                                   num_parallel_workers=workers)
+
     args.logger.save_args(args)
     # network
     args.logger.important_info('start create network')
@@ -131,7 +130,7 @@ if __name__ == '__main__':
     train_net.set_train(True)
     # pre_trained
     if args.pre_trained:
-        load_param_into_net(train_net, load_checkpoint(os.path.join(args.saved_model_file_path, args.last_model_name)))
+        load_param_into_net(train_net, load_checkpoint(args.pre_trained_ckpt))
     # define callbacks
 
     train_net.optimizer = AdamWeightDecay(train_net.weights, learning_rate=cfg.learning_rate

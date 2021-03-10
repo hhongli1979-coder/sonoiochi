@@ -14,37 +14,25 @@
 # limitations under the License.
 # ============================================================================
 
-DATA_DIR=$2
-export RANK_TABLE_FILE=$1
-export RANK_SIZE=8
-export HCCL_CONNECT_TIMEOUT=600
+EXEC_PATH=$(pwd)
+PATH1=$1
 
-cores=`cat /proc/cpuinfo|grep "processor" |wc -l`
-echo "the number of logical core" $cores
-avg_core_per_rank=`expr $cores \/ $RANK_SIZE`
-core_gap=`expr $avg_core_per_rank \- 1`
-echo "avg_core_per_rank" $avg_core_per_rank
-echo "core_gap" $core_gap
-for((i=0;i<RANK_SIZE;i++))
-do
-    start=`expr $i \* $avg_core_per_rank`
-    export DEVICE_ID=$i
-    export RANK_ID=$i
-    export DEPLOY_MODE=0
-    export GE_USE_STATIC_MEMORY=1
-    end=`expr $start \+ $core_gap`
-    cmdopt=$start"-"$end
+ulimit -u unlimited
+export DEVICE_NUM=2
+export RANK_SIZE=2
+export RANK_TABLE_FILE=$PATH1
 
-    rm -rf train_parallel$i
-    mkdir ./train_parallel$i
-    cp  *.py ./train_parallel$i
-    cd ./train_parallel$i || exit
-    echo "start training for rank $i, device $DEVICE_ID"
-
-    env > env.log
-    taskset -c $cmdopt python ../train.py  \
-    --is_distributed \
-    --platform=Ascend \
-    --dataset_path=$DATA_DIR > log.txt 2>&1 &
-    cd ../
+for ((i = 0; i < ${DEVICE_NUM}; i++)); do
+  export DEVICE_ID=$i
+  export RANK_ID=$i
+  rm -rf ./train_parallel$i
+  mkdir ./train_parallel$i
+  cp ../*.py ./train_parallel$i
+  cp *.sh ./train_parallel$i
+  cp -r ../src ./train_parallel$i
+  cd ./train_parallel$i || exit
+  echo "start training for rank $RANK_ID, device $DEVICE_ID"
+  env >env.log
+  python train_mindrecord.py --device_target Ascend --is_distributed 1 --device_id $i --data_path /disk1/adenew/icpr/advanced-east_448.mindrecord > log.txt 2>&1 &
+  cd ..
 done

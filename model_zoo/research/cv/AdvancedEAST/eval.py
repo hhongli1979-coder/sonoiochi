@@ -19,24 +19,22 @@ import argparse
 import datetime
 import os
 
-import mindspore
+import numpy as np
+from PIL import Image
 from mindspore import Tensor
 from mindspore import context
+from mindspore.common import set_seed
 from mindspore.communication.management import init, get_rank, get_group_size
 from mindspore.context import ParallelMode
 from mindspore.train.serialization import load_param_into_net, load_checkpoint
-from mindspore.common import set_seed
-
-import numpy as np
-from PIL import Image
-
 from src.logger import get_logger
+from src.predict import predict
+from src.score import eval_pre_rec_f1
+
+from src.config import config as cfg
 from src.dataset import load_adEAST_dataset
 from src.model import get_AdvancedEast_net, AdvancedEast
-from src.config import config as cfg
-from src.score import eval_pre_rec_f1
 from src.preprocess import resize_image
-from src.predict import predict
 
 set_seed(1)
 
@@ -53,8 +51,8 @@ def parse_args(cloud_args=None):
     parser.add_argument('--ckpt_path', type=str, default='outputs/', help='checkpoint save location')
     parser.add_argument('--ckpt_interval', type=int, default=5, help='ckpt_interval')
 
-    parser.add_argument('--ckpt', type=str, default='Fin0_9-10_2250.ckpt',  help='ckpt to load')
-    parser.add_argument('--method', type=str, default='score',choices=['loss', 'score', 'pred'], help='evaluation')
+    parser.add_argument('--ckpt', type=str, default='Fin0_9-10_2250.ckpt', help='ckpt to load')
+    parser.add_argument('--method', type=str, default='score', choices=['loss', 'score', 'pred'], help='evaluation')
     parser.add_argument('--path', type=str, help='image path of prediction')
 
     # distributed related
@@ -65,11 +63,10 @@ def parse_args(cloud_args=None):
     args_opt = parser.parse_args()
 
     args_opt.data_dir = cfg.data_dir
-    # args_opt.batch_size = cfg.batch_size
     args_opt.batch_size = 8
-    args_opt.train_image_dir_name = cfg.data_dir+cfg.train_image_dir_name
+    args_opt.train_image_dir_name = cfg.data_dir + cfg.train_image_dir_name
     args_opt.mindsrecord_train_file = cfg.mindsrecord_train_file
-    args_opt.train_label_dir_name = cfg.data_dir+cfg.train_label_dir_name
+    args_opt.train_label_dir_name = cfg.data_dir + cfg.train_label_dir_name
     args_opt.mindsrecord_test_file = cfg.mindsrecord_test_file
     args_opt.results_dir = cfg.results_dir
     args_opt.val_fname = cfg.val_fname
@@ -80,8 +77,9 @@ def parse_args(cloud_args=None):
 
     return args_opt
 
+
 def eval_loss(args):
-    # get network and init
+    """get network and init"""
     loss_net, train_net = get_AdvancedEast_net()
     print(os.path.join(args.saved_model_file_path, args.ckpt))
     load_param_into_net(train_net, load_checkpoint(os.path.join(args.saved_model_file_path, args.ckpt)))
@@ -93,7 +91,9 @@ def eval_loss(args):
         idx += 1
     print(loss / idx)
 
+
 def eval_score(args):
+    """get network and init"""
     net = AdvancedEast()
     load_param_into_net(net, load_checkpoint(os.path.join(args.saved_model_file_path, args.ckpt)))
     net.set_train(False)
@@ -115,24 +115,26 @@ def eval_score(args):
             img = img.resize((d_wight, d_height), Image.NEAREST).convert('RGB')
             img = np.asarray(img)
             img = img / 1.
-            mean=np.array((123.68,116.779,103.939)).reshape([1,1,3])
-            img=((img-mean)).astype(np.float32)
+            mean = np.array((123.68, 116.779, 103.939)).reshape([1, 1, 3])
+            img = ((img - mean)).astype(np.float32)
             img = img.transpose((2, 0, 1))
             x[i - idx] = img
             # predict(east, img_path, threshold, cfg.pixel_threshold)
             gt_list.append(np.load(os.path.join(args.train_label_dir_name, img_filename) + '.npy'))
         if idx + args.batch_size >= len(f_list):
             x = x[:len(f_list) - idx]
-        y = net(Tensor(x, mindspore.float32))
+        y = net(Tensor(x))
         obj.add(y, gt_list)
 
     print(obj.val())
 
-def pred(args):
-    img_path = args.path
+
+def pred(arg):
+    """pred"""
+    img_path = arg.path
     net = AdvancedEast()
-    load_param_into_net(net, load_checkpoint(os.path.join(args.saved_model_file_path, args.ckpt)))
-    predict(net, img_path, args.pixel_threshold)
+    load_param_into_net(net, load_checkpoint(os.path.join(arg.saved_model_file_path, arg.ckpt)))
+    predict(net, img_path, arg.pixel_threshold)
 
 
 if __name__ == '__main__':
@@ -162,8 +164,11 @@ if __name__ == '__main__':
                                     datetime.datetime.now().strftime('%Y-%m-%d_time_%H_%M_%S'))
     args.logger = get_logger(args.outputs_dir, args.rank)
     print(os.path.join(args.data_dir, args.mindsrecord_test_file))
-    dataset, batch_num = load_adEAST_dataset(os.path.join(args.data_dir, args.mindsrecord_test_file), batch_size=args.batch_size,
-                                    device_num=device_num, rank_id=args.rank, is_training=False, num_parallel_workers=device_num)
+    dataset, batch_num = load_adEAST_dataset(os.path.join(args.data_dir,
+                                                          args.mindsrecord_test_file),
+                                             batch_size=args.batch_size,
+                                             device_num=device_num, rank_id=args.rank, is_training=False,
+                                             num_parallel_workers=device_num)
 
     args.logger.save_args(args)
 
@@ -173,4 +178,3 @@ if __name__ == '__main__':
     method_dict = {'loss': eval_loss, 'score': eval_score, 'pred': pred}
 
     method_dict[args.method](args)
-
