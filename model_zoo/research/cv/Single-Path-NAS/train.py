@@ -138,7 +138,7 @@ if __name__ == '__main__':
     #    context.set_context(mode=context.GRAPH_MODE, device_target=cfg.device_target)
     #else:
     #    context.set_context(mode=context.PYNATIVE_MODE, device_target=cfg.device_target)
-    context.set_context(mode=context.GRAPH_MODE, device_target=cfg.device_target)    
+    context.set_context(mode=context.GRAPH_MODE, device_target=cfg.device_target)
     device_num = int(os.environ.get("DEVICE_NUM", 1))
 
     rank = 0
