@@ -48,10 +48,6 @@ loss_fn = M.nn.SoftmaxCrossEntropyWithLogits(sparse=False)
 optimizer = M.nn.SGD(n.trainable_params(), learning_rate=1e-2, momentum=0.9, dampening=0.1, weight_decay=0.0, nesterov=False, loss_scale=1.0)
 net = TrainWrap(n, loss_fn, optimizer)
 
-
 export(net, x, label, file_name="log1p_train", file_format='MINDIR')
 
 saveInOut("../train_io/log1p", x, label, n, net, epoch=epoch_num)
-print("after InOut")
-createCalibOutputFile("../train_io/log1p", x, n, "6", 2, BATCH, 3, 1, 1)  
-

@@ -30,19 +30,20 @@ HEIGHT = 32
 WIDTH = 32
 
 class SingleLayer(nn.Cell):
+    """SingleLayer"""
     def __init__(self):
-        super(SingleLayer, self).__init__()
+        super().__init__()
         bias_init = Tensor(np.random.randn(CHANNELS), mstype.float32)
         self.bias = Parameter(initializer(bias_init, CHANNELS), name="bias")
         self.bias_add = P.BiasAdd()
         self.layer = nn.AvgPool2d(kernel_size=3, stride=2, pad_mode='same')
         self.flatten = P.Flatten()
 
-    def construct(self, x):
-        x = self.bias_add(x, self.bias)
-        x = self.layer(x)
-        x = self.flatten(x)
-        return x
+    def construct(self, x_in):
+        out = self.bias_add(x_in, self.bias)
+        out = self.layer(out)
+        out = self.flatten(out)
+        return out
 
 context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU", save_graphs=False)
 n = SingleLayer()
@@ -53,7 +54,7 @@ label =  Tensor(np.zeros(output.shape).astype(np.float32))
 print(label.shape)
 
 epoch_num = 1
-if (len(sys.argv) > 1):
+if len(sys.argv) > 1:
     epoch_num = int(sys.argv[1])
 
 loss_fn = nn.SoftmaxCrossEntropyWithLogits(sparse=False, reduction="mean")
