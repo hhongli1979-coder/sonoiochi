@@ -140,7 +140,7 @@ MSCOCO2017
                  'sandwich', 'orange', 'broccoli', 'carrot', 'hot dog', 'pizza',
                  'donut', 'cake', 'chair', 'couch', 'potted plant', 'bed',
                  'dining table', 'toilet', 'tv', 'laptop', 'mouse', 'remote',
-                 'keyboard', 'cell phone', 'microwave', 'oven', 'toaster', 'sink',    
+                 'keyboard', 'cell phone', 'microwave', 'oven', 'toaster', 'sink', 
                  'refrigerator', 'book', 'clock', 'vase', 'scissors',
                  'teddy bear', 'hair drier', 'toothbrush'),
 "num_classes": 81,                                                                              # 数据集类别数
