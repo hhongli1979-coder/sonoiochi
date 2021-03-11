@@ -129,23 +129,23 @@ MSCOCO2017
 "val_data_type": "val2017",                                                                     # val图像的文件夹名
 "instances_set": "annotations_trainval2017/annotations/instances_{}.json",                     # 标签文件路径
 "coco_classes": ('background', 'person', 'bicycle', 'car', 'motorcycle', 'airplane', 'bus',     # coco数据集的种类
-                 'train', 'truck', 'boat', 'traffic light', 'fire hydrant',                   
-                 'stop sign', 'parking meter', 'bench', 'bird', 'cat', 'dog',                 
+                 'train', 'truck', 'boat', 'traffic light', 'fire hydrant',                 
+                 'stop sign', 'parking meter', 'bench', 'bird', 'cat', 'dog',               
                  'horse', 'sheep', 'cow', 'elephant', 'bear', 'zebra',
-                 'giraffe', 'backpack', 'umbrella', 'handbag', 'tie',                  
+                 'giraffe', 'backpack', 'umbrella', 'handbag', 'tie',        
                  'suitcase', 'frisbee', 'skis', 'snowboard', 'sports ball',
                  'kite', 'baseball bat', 'baseball glove', 'skateboard',
-                 'surfboard', 'tennis racket', 'bottle', 'wine glass', 'cup',                  
+                 'surfboard', 'tennis racket', 'bottle', 'wine glass', 'cup',               
                  'fork', 'knife', 'spoon', 'bowl', 'banana', 'apple',
                  'sandwich', 'orange', 'broccoli', 'carrot', 'hot dog', 'pizza',
-                 'donut', 'cake', 'chair', 'couch', 'potted plant', 'bed',              
+                 'donut', 'cake', 'chair', 'couch', 'potted plant', 'bed',        
                  'dining table', 'toilet', 'tv', 'laptop', 'mouse', 'remote',
-                 'keyboard', 'cell phone', 'microwave', 'oven', 'toaster', 'sink',            
+                 'keyboard', 'cell phone', 'microwave', 'oven', 'toaster', 'sink',         
                  'refrigerator', 'book', 'clock', 'vase', 'scissors',
                  'teddy bear', 'hair drier', 'toothbrush'),
 "num_classes": 81,                                                                              # 数据集类别数
 "voc_root": "",                                                                                 # voc数据集路径
-"voc_dir": "",                                                                         
+"voc_dir": "",                               
 "image_dir": "",                                                                                # 图像路径
 "anno_path": "",                                                                                # 标签文件路径
 "save_checkpoint": True,                                                                        # 保存checkpoint
@@ -178,7 +178,7 @@ sh run_distribute_train.sh DEVICE_ID EPOCH_SIZE LR DATASET PRE_TRAINED(optional)
 
 > 注意:
 
-    RANK_TABLE_FILE 相关参考资料见 [链接](https://www.mindspore.cn/tutorial/training/en/master/advanced_use/distributed_training_ascend.html)，获取device_ip 方法详见 [链接](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/utils/hccl_tools).
+  RANK_TABLE_FILE相关参考资料见[链接](https://www.mindspore.cn/tutorial/training/en/master/advanced_use/distributed_training_ascend.html), 获取device_ip方法详见[链接](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/utils/hccl_tools).
 
 #### 运行
 
