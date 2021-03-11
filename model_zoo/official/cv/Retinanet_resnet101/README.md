@@ -130,12 +130,12 @@ MSCOCO2017
 "instances_set": "annotations_trainval2017/annotations/instances_{}.json",                     # 标签文件路径
 "coco_classes": ('background', 'person', 'bicycle', 'car', 'motorcycle', 'airplane', 'bus',     # coco数据集的种类
                  'train', 'truck', 'boat', 'traffic light', 'fire hydrant',
-                 'stop sign', 'parking meter', 'bench', 'bird', 'cat', 'dog',     
+                 'stop sign', 'parking meter', 'bench', 'bird', 'cat', 'dog',
                  'horse', 'sheep', 'cow', 'elephant', 'bear', 'zebra',
                  'giraffe', 'backpack', 'umbrella', 'handbag', 'tie',
                  'suitcase', 'frisbee', 'skis', 'snowboard', 'sports ball',
                  'kite', 'baseball bat', 'baseball glove', 'skateboard',
-                 'surfboard', 'tennis racket', 'bottle', 'wine glass', 'cup',         
+                 'surfboard', 'tennis racket', 'bottle', 'wine glass', 'cup',   
                  'fork', 'knife', 'spoon', 'bowl', 'banana', 'apple',
                  'sandwich', 'orange', 'broccoli', 'carrot', 'hot dog', 'pizza',
                  'donut', 'cake', 'chair', 'couch', 'potted plant', 'bed',
