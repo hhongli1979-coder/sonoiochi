@@ -14,10 +14,11 @@
  * limitations under the License.
  */
 
-#include <memory>
 #include <string>
 #include "tools/cropper/cropper.h"
 #include "tools/cropper/cropper_utils.h"
+#include "src/common/file_utils.h"
+#include "src/common/utils.h"
 #define BUF_SIZE 1024
 
 namespace mindspore {
@@ -87,7 +88,6 @@ int Cropper::RunCropper() {
 }
 int Cropper::GetModelOps() {
   for (const auto &path : this->model_files_) {
-    auto context = std::make_shared<Context>();
     size_t buffer_lens;
     char *graph_buf = ReadFile(path.c_str(), &buffer_lens);
     if (graph_buf == nullptr) {

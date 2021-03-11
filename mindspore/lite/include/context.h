@@ -55,6 +55,7 @@ struct DeviceContext {
 
 /// \brief Context defined for holding environment variables during runtime.
 struct Context {
+  Context();
   std::string vendor_name_;
   int thread_num_ = 2; /**< thread number config for thread pool */
   AllocatorPtr allocator = nullptr;
