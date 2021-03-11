@@ -125,7 +125,8 @@ int NetTrain::ReadInputFile() {
     return RET_ERROR;
   } else {
     if (ms_inputs_.size() > flags_->input_data_list_.size()) {
-      MS_LOG(ERROR) << "missing input files";
+      MS_LOG(ERROR) << "missing input files expecting " << ms_inputs_.size() << ",got "
+                    << flags_->input_data_list_.size();
       return RET_ERROR;
     }
     for (size_t i = 0; i < ms_inputs_.size(); i++) {
