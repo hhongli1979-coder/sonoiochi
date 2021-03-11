@@ -173,6 +173,7 @@ MSTensor::MSTensor(const std::vector<char> &name, enum DataType type, const std:
 MSTensor::~MSTensor() = default;
 
 bool MSTensor::operator==(std::nullptr_t) const { return impl_ == nullptr; }
+bool MSTensor::operator!=(std::nullptr_t) const { return impl_ != nullptr; }
 
 MSTensor MSTensor::Clone() const {
   MS_EXCEPTION_IF_NULL(impl_);

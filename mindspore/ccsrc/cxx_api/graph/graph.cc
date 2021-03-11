@@ -27,6 +27,7 @@ Graph::~Graph() {}
 Graph::Graph(std::nullptr_t) : graph_data_(nullptr) {}
 
 bool Graph::operator==(std::nullptr_t) const { return graph_data_ == nullptr; }
+bool Graph::operator!=(std::nullptr_t) const { return graph_data_ != nullptr; }
 
 ModelType Graph::ModelType() const {
   MS_EXCEPTION_IF_NULL(graph_data_);

@@ -108,7 +108,6 @@ if(BUILD_MINDDATA STREQUAL "full")
 
     set(MINDDATA_FULL_SRC
         ${TOP_DIR}/mindspore/lite/src/cxx_api/types.cc
-        ${TOP_DIR}/mindspore/lite/src/cxx_api/tensor/tensor_impl.cc
         ${TOP_DIR}/mindspore/lite/src/tensor.cc
         ${CORE_DIR}/utils/status.cc
         ${MINDDATA_DIR}/api/datasets.cc
@@ -300,7 +299,6 @@ elseif(BUILD_MINDDATA STREQUAL "wrapper")
     set(MINDSPORE_LITE_CXXAPI_SRC
             ${CORE_DIR}/utils/status.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/../src/cxx_api/types.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/../src/cxx_api/tensor/tensor_impl.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/../src/tensor.cc
             )
 

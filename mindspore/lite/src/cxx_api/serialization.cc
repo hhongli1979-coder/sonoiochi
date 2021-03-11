@@ -28,7 +28,7 @@
 
 namespace mindspore {
 
-Graph Serialization::LoadModel(const void *model_data, size_t data_size, ModelType model_type) {
+Graph *Serialization::LoadModel(const void *model_data, size_t data_size, ModelType model_type) {
   if (model_type != kMindIR) {
     MS_LOG(ERROR) << "Unsupported IR.";
     return Graph(nullptr);
@@ -43,7 +43,11 @@ Graph Serialization::LoadModel(const void *model_data, size_t data_size, ModelTy
     MS_LOG(ERROR) << "New graph data failed.";
     return Graph(nullptr);
   }
-  Graph graph = Graph(graph_data);
+  auto graph = new (std::nothrow) Graph(graph_data);
+  if (graph == nullpr) {
+    MS_LOG(ERROR) << "New graph failed.";
+    return nullptr;
+  }
   return graph;
 }
 

@@ -45,6 +45,12 @@ class MS_API MSTensor {
   /// \brief Destructor of MindSpore Lite Model.
   virtual ~MSTensor() = default;
 
+  /// \brief Create a MindSpore Lite MSTensor.
+  ///
+  /// \return Pointer of a MindSpore Lite MSTensor.
+  virtual static MSTensor *CreateTensor(const std::string &name, DataType type, const std::vector<int64_t> &shape,
+                                        const void *data, size_t data_len);
+
   /// \brief Get data type of the MindSpore Lite MSTensor.
   ///
   /// \note TypeId is defined in mindspore/mindspore/include/api/type_id.h. Only number types in TypeId enum are
@@ -77,10 +83,22 @@ class MS_API MSTensor {
 
   /// \brief Get the pointer of data in MSTensor.
   ///
-  /// \note The data pointer can be used to both write and read data in MSTensor.
+  /// \note The data pointer can be used to both write and read data in MSTensor. The memory buffer will be
+  /// automatically allocated.
   ///
   /// \return the pointer points to data in MSTensor.
   virtual void *MutableData() = 0;
+
+  /// \brief Get the pointer of data in MSTensor.
+  ///
+  /// \note The data pointer can be used to both write and read data in MSTensor. No memory buffer will be
+  /// allocated.
+  ///
+  /// \return the pointer points to data in MSTensor.
+  virtual void *Data() = 0;
+
+  /// \brief Set the data of MSTensor.
+  virtual void set_data(void *data) = 0;
 
   /// \brief Get the name of MSTensor.
   ///
@@ -89,9 +107,6 @@ class MS_API MSTensor {
 
   /// \brief Set the name of MSTensor.
   virtual void set_tensor_name(const std::string name) = 0;
-
-  /// \brief Set the data of MSTensor.
-  virtual void set_data(void *data) = 0;
 };
 }  // namespace tensor
 /// \brief CallBackParam defined input arguments for callBack function.

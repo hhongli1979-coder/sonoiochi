@@ -69,6 +69,9 @@ class Tensor : public mindspore::tensor::MSTensor {
 
   ~Tensor() override;
 
+  static MSTensor *CreateTensor(const std::string &name, DataType type, const std::vector<int64_t> &shape,
+                                const void *data, size_t data_len);
+
   static int CopyTensorData(const Tensor &src_tensor, Tensor *dst_tensor);
 
   static Tensor *CopyTensor(const Tensor &src_tensor, bool copy_data = false);

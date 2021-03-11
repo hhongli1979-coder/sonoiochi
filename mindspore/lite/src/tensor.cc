@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <functional>
 #include "src/tensor.h"
+#include "src/tensor_utils.h"
 #include "securec/include/securec.h"
 #include "include/errorcode.h"
 
@@ -28,11 +29,6 @@ namespace lite {
 #define kMaxMallocSize 1024 * 1024 * 100
 Tensor::Tensor(const TypeId data_type, std::vector<int> shape, const schema::Format &format, Category category)
     : data_type_(data_type), shape_(std::move(shape)), format_(format), category_(category) {}
-
-Tensor::Tensor(const std::string &name, enum TypeId type, const std::vector<int32_t> &shape, const void *data)
-    : tensor_name_(name), data_type_(type), shape_(std::move(shape)), category_(VAR) {
-  data_ = const_cast<void *>(data);
-}
 
 int Tensor::CopyTensorData(const Tensor &src_tensor, Tensor *dst_tensor) {
   if (dst_tensor == nullptr) {
@@ -96,6 +92,25 @@ Tensor::~Tensor() {
 
 bool Tensor::operator==(const Tensor &tensor) {
   return data_ == tensor.data_ && shape_ == tensor.shape_ && data_type_ == tensor.data_type_;
+}
+
+static MSTensor *Tensor::CreateTensor(const std::string &name, DataType type, const std::vector<int64_t> &shape,
+                                      const void *data, size_t data_len) {
+  std::vector<int32_t> truncated_shape = TruncateShape(shape, static_cast<enum TypeId>(type), data_len, true);
+  if (truncated_shape.empty() && !(shape.empty())) {
+    MS_LOG(ERROR) << "Invalid shape for creating tensor.";
+    return nullptr;
+  }
+  auto tensor = new (std::nothrow) lite::Tensor();
+  if (tensor == nullptr) {
+    MS_LOG(ERROR) << "Failed to allocate tensor.";
+    return nullptr;
+  }
+  tensor->set_data(data);
+  tensor->set_shape(truncated_shape);
+  tensor->set_tensor_name(name);
+  tensor->set_data_type(type);
+  return tensor;
 }
 
 int32_t Tensor::Batch() const {

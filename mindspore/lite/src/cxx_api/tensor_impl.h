@@ -30,17 +30,41 @@ namespace mindspore {
 class MSTensor::Impl {
  public:
   Impl() {}
-  virtual ~Impl() = default;
-  explicit Impl(tensor::MSTensor *tensor) : lite_tensor_(tensor) {
+
+  virtual ~Impl() {
+    if (lite_tensor_ == nullptr) {
+      return;
+    }
+    if (!from_session_) {
+      if (!own_data_) {
+        lite_tensor_->set_data(nullptr);
+      }
+      delete lite_tensor_;
+      lite_tensor_ = nullptr;
+    }
+  }
+
+  explicit Impl(tensor::MSTensor *tensor) : lite_tensor_(tensor), from_session_(true) {
     if (tensor != nullptr) {
       tensor_name_ = tensor->tensor_name();
     }
   }
 
-  bool operator==(std::nullptr_t) const { return lite_tensor_ == nullptr; }
-
-  Impl(const std::string &name, enum DataType type, const std::vector<int64_t> &shape, const void *data,
-       size_t data_len);
+  static Impl *CreateTensorImpl(const std::string &name, enum DataType type, const std::vector<int64_t> &shape,
+                                const void *data, size_t data_len) {
+    auto lite_tensor = lite::CreateTensor(name, type, shape, data, data_len);
+    if (lite_tensor == nullptr) {
+      MS_LOG(ERROR) << "Failed to allocate lite tensor.";
+      return nullptr;
+    }
+    auto impl = new (std::nothrow) Impl();
+    if (impl == nullptr) {
+      MS_LOG(ERROR) << "Failed to allocate tensor impl.";
+      return nullptr;
+    }
+    impl->set_lite_tensor(lite_tensor);
+    return impl;
+  }
 
   virtual const std::string &Name() const {
     static std::string empty = "";
@@ -126,15 +150,14 @@ class MSTensor::Impl {
     return kSuccess;
   }
 
-  void set_need_copy(bool need_copy) { need_copy_ = need_copy; }
-
-  bool need_copy() { return need_copy_; }
+  void set_own_data(bool own_data) { own_data_ = own_data; }
 
  private:
-  tensor::MSTensor *lite_tensor_;
-  std::string tensor_name_;
+  tensor::MSTensor *lite_tensor_ = nullptr;
+  std::string tensor_name_ = "";
   std::vector<int64_t> shape_;
-  bool need_copy_ = true;
+  bool own_data_ = false;
+  bool from_session_ = false;
 };
 
 }  // namespace mindspore

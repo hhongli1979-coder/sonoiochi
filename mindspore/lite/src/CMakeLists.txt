@@ -25,7 +25,6 @@ set(API_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/model/model.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/model/model_impl.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/graph/graph.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/tensor/tensor_impl.cc
 )
 
 if(SUPPORT_NPU)
