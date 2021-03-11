@@ -239,7 +239,7 @@ class AnfRuntimeAlgorithm {
   static std::vector<int64_t> GetInputMinShape(const AnfNodePtr &anf_node, size_t index);
   static std::vector<int64_t> GetOutputMaxShape(const AnfNodePtr &anf_node, size_t index);
   static std::vector<int64_t> GetOutputMinShape(const AnfNodePtr &anf_node, size_t index);
-  static bool IsNodeDynamicShape(const AnfNodePtr &node);
+  static bool IsNodeDynamicShape(const AnfNodePtr &node, bool set_attr = true);
   static void InferShape(const CNodePtr &node);
   static std::vector<size_t> GetInputRealDeviceShapeIfExist(const AnfNodePtr &anf_node, size_t index);
   static std::vector<size_t> GetOutputRealDeviceShapeIfExist(const AnfNodePtr &anf_node, size_t index);

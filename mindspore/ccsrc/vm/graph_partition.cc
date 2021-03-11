@@ -27,6 +27,7 @@
 #include "utils/utils.h"
 #include "utils/ms_context.h"
 #include "ps/ps_context.h"
+#include "backend/session/anf_runtime_algorithm.h"
 #ifdef ENABLE_GE
 #include "transform/graph_ir/convert.h"
 #endif
@@ -531,38 +532,6 @@ bool IsSubGraph(const AnfNodePtr &node) {
   return false;
 }
 
-bool IsShapeDynamic(const abstract::ShapePtr &shape) {
-  MS_EXCEPTION_IF_NULL(shape);
-  return std::any_of(shape->shape().begin(), shape->shape().end(), [](int64_t s) { return s < 0; });
-}
-
-bool IsNodeOutputDynamicShape(const CNodePtr &node) {
-  MS_EXCEPTION_IF_NULL(node);
-  auto base_shape = node->Shape();
-  if (base_shape == nullptr) {
-    MS_LOG(INFO) << "Invalid base shape, node: " << node->fullname_with_scope();
-    return false;
-  }
-  if (base_shape->isa<abstract::Shape>()) {
-    if (IsShapeDynamic(base_shape->cast<abstract::ShapePtr>())) {
-      return true;
-    }
-  } else if (base_shape->isa<abstract::TupleShape>()) {
-    auto tuple_shape = base_shape->cast<abstract::TupleShapePtr>();
-    MS_EXCEPTION_IF_NULL(tuple_shape);
-    for (size_t i = 0; i < tuple_shape->size(); i++) {
-      auto b_shape = (*tuple_shape)[i];
-      if (!b_shape->isa<abstract::Shape>()) {
-        continue;
-      }
-      if (IsShapeDynamic(b_shape->cast<abstract::ShapePtr>())) {
-        return true;
-      }
-    }
-  }
-  return false;
-}
-
 void AddSegment(const std::vector<AnfNodePtr> &nodes, std::vector<GraphSegmentPtr> *segments,
                 std::map<AnfNodePtr, GraphSegmentPtr> *node_to_segment) {
   MS_EXCEPTION_IF_NULL(segments);
@@ -669,7 +638,7 @@ void NodesToSegments(const std::vector<AnfNodePtr> &segment_nodes, std::vector<G
   std::set<AnfNodePtr> dynamic_nodes_set;
   for (auto &node : segment_nodes) {
     auto cnode = node->cast<CNodePtr>();
-    if (IsNodeOutputDynamicShape(cnode)) {
+    if (AnfAlgo::IsNodeDynamicShape(cnode, false)) {
       (void)dynamic_nodes_set.insert(node);
     }
   }
