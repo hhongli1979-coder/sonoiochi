@@ -93,7 +93,7 @@ void DynamicKernel::InferShape() {
     MS_EXCEPTION_IF_NULL(real_input);
 
     auto ret = depend_tensor_map_.find(i);
-    if (ret != depend_tensor_map_.end()) {
+    if (ret != depend_tensor_map_.end() && AnfAlgo::GetCNodeName(cnode_ptr_) != "DynamicShape") {
       auto tensor_ptr = ret->second;
       MS_EXCEPTION_IF_NULL(tensor_ptr);
       // sync data from device to host
