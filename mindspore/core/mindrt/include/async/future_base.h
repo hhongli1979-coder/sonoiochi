@@ -60,7 +60,7 @@ struct FutureData {
   typedef std::function<void(const Future<T> &)> AbandonedCallback;
 
   FutureData()
-      : status(Status::KINIT),
+      : MindrtStatus(MindrtStatus::KINIT),
         associated(false),
         abandoned(false),
         gotten(false),
@@ -81,9 +81,9 @@ struct FutureData {
     onAbandonedCallbacks.clear();
   }
 
-  // status of future
+  // MindrtStatus of future
   SpinLock lock;
-  Status status;
+  MindrtStatus status;
 
   bool associated;
   bool abandoned;

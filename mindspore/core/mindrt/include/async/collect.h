@@ -62,7 +62,7 @@ class Collected {
   void Discarded() {
     auto iter = futures.begin();
     for (; iter != futures.end(); ++iter) {
-      iter->SetFailed(Status::KERROR);
+      iter->SetFailed(MindrtStatus::KERROR);
     }
   }
 
