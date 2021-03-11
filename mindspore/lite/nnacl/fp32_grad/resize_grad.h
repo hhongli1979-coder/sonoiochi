@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_NNACL_FP32_GRAD_RESIZE_H_
-#define MINDSPORE_LITE_NNACL_FP32_GRAD_RESIZE_H_
+#ifndef MINDSPORE_LITE_NNACL_FP32_GRAD_RESIZE_GRAD_H_
+#define MINDSPORE_LITE_NNACL_FP32_GRAD_RESIZE_GRAD_H_
 
 #include "nnacl/op_base.h"
 
@@ -41,4 +41,4 @@ void ResizeBiLinearGrad(float *in_addr, float *out_addr, int batch_size, int cha
 #ifdef __cplusplus
 }
 #endif
-#endif  // MINDSPORE_LITE_NNACL_FP32_GRAD_RESIZE_H_
+#endif  //  MINDSPORE_LITE_NNACL_FP32_GRAD_RESIZE_GRAD_H_
