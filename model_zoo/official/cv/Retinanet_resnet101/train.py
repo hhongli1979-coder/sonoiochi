@@ -113,7 +113,7 @@ def main():
 
 
         backbone = resnet101(config.num_classes)
-        retinanet = retinanethead(backbone, config)
+        retinanet = retinahead(backbone, config)
         net = retinanetWithLossCell(retinanet, config)
         net.to_float(mindspore.float16)
         init_net_param(net)
