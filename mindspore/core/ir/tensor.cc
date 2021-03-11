@@ -16,6 +16,7 @@
 
 #include "ir/tensor.h"
 
+#include <climits>
 #include <atomic>
 #include <functional>
 #include <numeric>
@@ -194,6 +195,10 @@ class TensorDataImpl : public TensorData {
   void *data() override {
     if (data_ == nullptr) {
       // Lazy allocation.
+      if (data_size_ > LONG_MAX * sizeof(T)) {
+        MS_LOG(EXCEPTION) << "Create tensor failed. The max size of tensor is : " << LONG_MAX * sizeof(T)
+                          << ", but the size of the tensor you want is : " << data_size_ << ".";
+      }
       data_ = std::make_unique<T[]>(data_size_);
     }
     return data_.get();
