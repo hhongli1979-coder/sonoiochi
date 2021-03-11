@@ -57,34 +57,55 @@ class Buffer::Impl {
   std::vector<uint8_t> data_;
 };
 
-MSTensor::MSTensor() : impl_(std::make_shared<Impl>()) {}
+MSTensor::MSTensor() : impl_(std::shared_ptr<Impl>(new (std::nothrow) Impl())) {}
 MSTensor::MSTensor(std::nullptr_t) : impl_(nullptr) {}
 MSTensor::MSTensor(const std::shared_ptr<Impl> &impl) : impl_(impl) {}
 MSTensor::MSTensor(const std::vector<char> &name, enum DataType type, const std::vector<int64_t> &shape,
                    const void *data, size_t data_len)
-    : impl_(std::make_shared<Impl>(CharToString(name), type, shape, data, data_len)) {}
+    : impl_(nullptr) {
+  auto new_data = ::operator new(data_len, std::nothrow);
+  if (new_data != nullptr) {
+    ::memcpy(new_data, data, data_len);
+    auto impl = std::shared_ptr<Impl>(new (std::nothrow) Impl(CharToString(name), type, shape, new_data, data_len));
+    if (impl != nullptr && impl->lite_tensor() != nullptr) {
+      impl_->set_own_data(true);
+      impl_ = impl;
+    }
+  }
+}
+
 MSTensor::~MSTensor() = default;
 
 bool MSTensor::operator==(std::nullptr_t) const { return impl_ == nullptr; }
 
+bool MSTensor::operator!=(std::nullptr_t) const { return impl_ != nullptr; }
+
 MSTensor MSTensor::CreateTensor(const std::vector<char> &name, enum DataType type, const std::vector<int64_t> &shape,
                                 const void *data, size_t data_len) noexcept {
-  auto impl = std::make_shared<Impl>(CharToString(name), type, shape, data, data_len);
-  if (impl == nullptr) {
-    MS_LOG(ERROR) << "Allocate tensor impl failed.";
+  auto new_data = malloc(data_len);
+  if (new_data == nullptr) {
+    MS_LOG(ERROR) << "Allocate data failed.";
     return MSTensor(nullptr);
   }
+  ::memcpy(new_data, data, data_len);
+  auto impl = std::shared_ptr<Impl>(new (std::nothrow) Impl(CharToString(name), type, shape, new_data, data_len));
+  if (impl == nullptr || impl->lite_tensor() == nullptr) {
+    MS_LOG(ERROR) << "Allocate tensor impl failed.";
+    free(new_data);
+    return MSTensor(nullptr);
+  }
+  impl->set_own_data(true);
   return MSTensor(impl);
 }
 
 MSTensor MSTensor::CreateRefTensor(const std::vector<char> &name, enum DataType type, const std::vector<int64_t> &shape,
                                    const void *data, size_t data_len) noexcept {
-  auto tensor = CreateTensor(name, type, shape, data, data_len);
-  if (tensor == nullptr) {
+  auto impl = std::shared_ptr<Impl>(new (std::nothrow) Impl(CharToString(name), type, shape, data, data_len));
+  if (impl == nullptr || impl->lite_tensor() == nullptr) {
+    MS_LOG(ERROR) << "Allocate tensor impl failed.";
     return MSTensor(nullptr);
   }
-  tensor.impl_->set_need_copy(false);
-  return tensor;
+  return MSTensor(impl);
 }
 
 MSTensor MSTensor::Clone() const {
@@ -160,10 +181,8 @@ bool MSTensor::IsDevice() const {
   return false;
 }
 
-Buffer::Buffer() : impl_(std::make_shared<Impl>()) { MS_LOG(ERROR) << "Unsupported feature."; }
-Buffer::Buffer(const void *data, size_t data_len) : impl_(std::make_shared<Impl>(data, data_len)) {
-  MS_LOG(ERROR) << "Unsupported feature.";
-}
+Buffer::Buffer() : impl_(nullptr) { MS_LOG(ERROR) << "Unsupported feature."; }
+Buffer::Buffer(const void *data, size_t data_len) : impl_(nullptr) { MS_LOG(ERROR) << "Unsupported feature."; }
 Buffer::~Buffer() = default;
 
 Buffer Buffer::Clone() const {

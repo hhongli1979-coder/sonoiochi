@@ -28,11 +28,15 @@
 namespace mindspore {
 MSTensor::Impl::Impl(const std::string &name, enum DataType type, const std::vector<int64_t> &shape, const void *data,
                      size_t data_len) {
-  std::vector<int32_t> truncated_shape = TruncateShape(shape, static_cast<enum TypeId>(type), data_len, true);
-  if (truncated_shape.empty() && !(shape.empty())) {
+  if (data == nullptr) {
     lite_tensor_ = nullptr;
   } else {
-    lite_tensor_ = new (std::nothrow) lite::Tensor(name, static_cast<enum TypeId>(type), truncated_shape, data);
+    std::vector<int32_t> truncated_shape = TruncateShape(shape, static_cast<enum TypeId>(type), data_len, true);
+    if (truncated_shape.empty() && !(shape.empty())) {
+      lite_tensor_ = nullptr;
+    } else {
+      lite_tensor_ = new (std::nothrow) lite::Tensor(name, static_cast<enum TypeId>(type), truncated_shape, data);
+    }
   }
 }
 
