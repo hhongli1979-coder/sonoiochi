@@ -23,6 +23,8 @@
 #include "utils/ms_context.h"
 #include "runtime/device/gpu/gpu_memory_allocator.h"
 #include "ir/tensor.h"
+#include "common/trans.h"
+#include "abstract/utils.h"
 #ifdef ENABLE_DEBUGGER
 #include "debug/debug_services.h"
 #include "debug/tensor_load.h"
@@ -32,7 +34,7 @@
 namespace mindspore {
 namespace device {
 namespace gpu {
-bool GPUDeviceAddress::SyncDeviceToHost(const ShapeVector &, size_t size, TypeId, void *host_ptr) const {
+bool GPUDeviceAddress::SyncDeviceToHost(const ShapeVector &shape, size_t size, TypeId host_type, void *host_ptr) const {
   MS_EXCEPTION_IF_NULL(host_ptr);
   bool need_sync = (size != 0) && (size_ != 0) && (size <= size_);
   if (!need_sync) {
@@ -49,7 +51,33 @@ bool GPUDeviceAddress::SyncDeviceToHost(const ShapeVector &, size_t size, TypeId
     // nccl kernel input and output device address is aligned, may lead to host size is not equal to device size
     MS_LOG(INFO) << "Sync memory size is inconsistent, host size: " << size << ", device size " << size_;
   }
-  return GPUDeviceManager::GetInstance().CopyDeviceMemToHost(host_ptr, ptr_, size);
+
+  if (type_id_ != host_type) {
+    MS_LOG(WARNING) << "Host data type is different from device data type";
+  }
+  // Only support float16 to float32 now.
+  if (type_id_ == kNumberTypeFloat16 && host_type == kNumberTypeFloat32) {
+    MS_LOG(INFO) << "Cast float16 to float32";
+    std::vector<size_t> host_shape;
+    std::transform(shape.begin(), shape.end(), std::back_inserter(host_shape), LongToSize);
+    if (host_shape.empty()) {
+      host_shape.emplace_back(1);
+    }
+    auto shape_size = abstract::ShapeSize(host_shape);
+    auto host_data = std::vector<uint8_t>(size_);
+    if (!GPUDeviceManager::GetInstance().CopyDeviceMemToHost(host_data.data(), ptr_, size_)) {
+      MS_LOG(ERROR) << "Copy data from device to host failed";
+      return false;
+    }
+    const trans::TypeIdArgs type_args{host_data.data(), shape_size, type_id_, host_type, size_};
+    return trans::TransDataType(type_args, host_ptr);
+  }
+
+  if (!GPUDeviceManager::GetInstance().CopyDeviceMemToHost(host_ptr, ptr_, size)) {
+    MS_LOG(ERROR) << "Copy data from device to host failed";
+    return false;
+  }
+  return true;
 }
 
 bool GPUDeviceAddress::SyncHostToDevice(const ShapeVector &, size_t size, TypeId, const void *host_ptr) const {
