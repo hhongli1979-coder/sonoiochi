@@ -5182,7 +5182,7 @@ class Identity(PrimitiveWithInfer):
         return out
 
 
-class Range(PrimitiveWithCheck):
+class Range(PrimitiveWithInfer):
     r"""
     Creates a sequence of numbers that begins at `start` and extends by increments of
     `delta` up to but not including `limit`.
@@ -5221,18 +5221,47 @@ class Range(PrimitiveWithCheck):
 
     @prim_attr_register
     def __init__(self, maxlen=1000000):
+        print("success peiln inrange init")
         self.init_prim_io_names(inputs=['start', 'limit', 'delta'], outputs=['output'])
         validator.check_value_type("maxlen", maxlen, [int], self.name)
         validator.check_positive_int(maxlen, "maxlen", self.name)
         self.maxlen = maxlen
         self.add_prim_attr('maxlen', maxlen)
 
-    def check_shape(self, start_shape, limit_shape, delta_shape):
+    def __infer__(self, start, limit, delta):
+        start_shape = start['shape']
+        limit_shape = limit['shape']
+        delta_shape = delta['shape']
         validator.check("start_shape", len(start_shape), "", 0, Rel.EQ, self.name)
         validator.check("limit_shape", len(limit_shape), "", 0, Rel.EQ, self.name)
         validator.check("delta_shape", len(delta_shape), "", 0, Rel.EQ, self.name)
 
-    def check_dtype(self, start_dtype, limit_dtype, delta_dtype):
+        start_dtype = start['dtype']
+        limit_dtype = limit['dtype']
+        delta_dtype = delta['dtype']
         valid_dtypes = [mstype.int32, mstype.float32]
         inputs = {"start": start_dtype, "limit": limit_dtype, "delta": delta_dtype}
         validator.check_tensors_dtypes_same_and_valid(inputs, valid_dtypes, self.name)
+
+        start_value = start['value']
+        limit_value = limit['value']
+        delta_value = delta['value']
+        out = None
+        # constant fold if possible
+        if start_value is not None and limit_value is not None and delta_value is not None:
+            start_value = start_value.asnumpy()
+            limit_value = limit_value.asnumpy()
+            delta_value = delta_value.asnumpy()
+            out_value = np.arange(start_value[0], limit_value[0], delta_value[0], start_dtype)
+            out_shape = value.shape
+            out = {'shape': out_shape,
+                   'dtype': start_dtype,
+                   'value': out_value}
+        else:
+            out = {'shape': [-1],
+                   'dtype': start_dtype,
+                   'value': None,
+                   'min_shape': [1],
+                   'max_shape': [self.maxlen]}
+
+        return out

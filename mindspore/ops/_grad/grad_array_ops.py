@@ -569,6 +569,16 @@ def get_bprop_range(self):
     return bprop
 
 
+@bprop_getters.register(P.Range)
+def get_bprop_range(self):
+    """Generate bprop for Range"""
+
+    def bprop(x, out, dout):
+        return (zeros_like(x),)
+
+    return bprop
+
+
 @bprop_getters.register(P.Pack)
 @bprop_getters.register(P.Stack)
 def get_bprop_stack(self):
