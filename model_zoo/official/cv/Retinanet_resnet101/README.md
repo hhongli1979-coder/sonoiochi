@@ -1,66 +1,73 @@
 # 1. 内容
 
-- [1. 内容](#1-内容)
-- [2. Retinanet 描述](#2-Retinanet-描述)
-- [3. 模型架构](#3-模型架构)
-- [4. 数据集](#4-数据集)
+<!-- TOC -->
+
+- <span id="content">[Retinanet 描述](#-Retinanet-描述)</span>
+- [模型架构](#模型架构)
+- [数据集](#数据集)
 - [环境要求](#环境要求)
 - [脚本说明](#脚本说明)
-  - [脚本和示例代码](#脚本和示例代码)
-  - [脚本参数](#脚本参数)
-  - [训练过程](#训练过程)
-    - [用法](#用法)
-    - [运行](#运行)
-    - [结果](#结果)
-  - [评估过程](#评估过程)
-    - [用法](#用法-1)
-    - [运行](#运行-1)
-    - [结果](#结果-1)
-- [模型说明](#模型说明)
-  - [性能](#性能)
-    - [训练性能](#训练性能)
-      - [推理性能](#推理性能)
+    - [脚本和示例代码](#脚本和示例代码)
+    - [脚本参数](#脚本参数)
+    - [训练过程](#训练过程)
+        - [用法](#用法)
+        - [运行](#运行)
+        - [结果](#结果)
+    - [评估过程](#评估过程)
+        - [用法](#usage)
+        - [运行](#running)
+        - [结果](#outcome)
+    - [模型说明](#模型说明)
+        - [性能](#性能)
+            - [训练性能](#训练性能)
+            - [推理性能](#推理性能)
 - [随机情况的描述](#随机情况的描述)
 - [ModelZoo 主页](#modelzoo-主页)
 
-# 2. [Retinanet 描述](#内容)
+<!-- /TOC -->
+
+## [Retinanet 描述](#content)
 
 RetinaNet算法源自2018年Facebook AI Research的论文 Focal Loss for Dense Object Detection。该论文最大的贡献在于提出了Focal Loss用于解决类别不均衡问题，从而创造了RetinaNet（One Stage目标检测算法）这个精度超越经典Two Stage的Faster-RCNN的目标检测网络。
 
 [论文](https://arxiv.org/pdf/1708.02002.pdf) 
 Lin T Y , Goyal P , Girshick R , et al. Focal Loss for Dense Object Detection[C]// 2017 IEEE International Conference on Computer Vision (ICCV). IEEE, 2017:2999-3007.
-# 3. [模型架构](#内容)
+
+## [模型架构](#content)
 
 Retinanet的整体网络架构如下所示：
 
 [链接](https://arxiv.org/pdf/1708.02002.pdf)
 
-
-# 4. [数据集](#内容)
+## [数据集](#content)
 
 数据集可参考文献.
 
 MSCOCO2017
-- 数据集大小: 19.3G, 123287 80类彩色图像
-    - 训练: 19.3G,118287张图片
-    - 测试: 1814.3M,5000张图片
-- 数据格式: RGB图像.
-    - 注意：数据将在src/dataset.py中被处理
 
+- 数据集大小: 19.3G, 123287张80类彩色图像
 
-# [环境要求](#内容)
+    - 训练:19.3G, 118287张图片
+    
+    - 测试:1814.3M, 5000张图片
+
+- 数据格式:RGB图像.
+
+    - 注意：数据将在src/dataset.py 中被处理
+
+## [环境要求](#content)
 
 - 硬件（Ascend）
-  - 使用Ascend处理器准备硬件环境。如果您想使用Ascend，请发送[申请表](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx)至ascend@huawei.com。一旦获得批准，您就可以获取资源。
+    - 使用Ascend处理器准备硬件环境。如果您想使用Ascend，请发送[申请表](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx)至ascend@huawei.com。一旦获得批准，您就可以获取资源。
 - 架构
-  - [MindSpore](https://www.mindspore.cn/install/en)
+    - [MindSpore](https://www.mindspore.cn/install/en)
 - 想要获取更多信息，请检查以下资源：
-  - [MindSpore 教程](https://www.mindspore.cn/tutorial/training/en/master/index.html)
-  - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
+    - [MindSpore 教程](https://www.mindspore.cn/tutorial/training/en/master/index.html)
+    - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
 
-# [脚本说明](#内容)
+## [脚本说明](#content)
 
-## [脚本和示例代码](#内容)
+### [脚本和示例代码](#content)
 
 ```shell
 .
@@ -85,7 +92,7 @@ MSCOCO2017
   └─eval.py                                   # 网络推理脚本
   
 ```
-## [脚本参数](#内容)
+### [脚本参数](#content)
 
 ```python
 在train.py和config.py脚本中使用到的主要参数是:   
@@ -148,49 +155,58 @@ MSCOCO2017
 "checkpoint_path":"/opr/root/reretina/retinanet2/LOG0/model/retinanet-400_458.ckpt"             # 用于验证的checkpoint路径
 ```
 
-## [训练过程](#内容)
+### [训练过程](#content)
 
-### 用法
-
+#### 用法
 
 您可以使用python或shell脚本进行训练。shell脚本的用法如下:
 
 - Ascend: 
-```
+
+```训练
 # 八卡并行训练示例：
+
 创建 RANK_TABLE_FILE
 sh run_distribute_train.sh DEVICE_NUM EPOCH_SIZE LR DATASET RANK_TABLE_FILE PRE_TRAINED(optional) PRE_TRAINED_EPOCH_SIZE(optional)
+
 # 单卡训练示例：
+
 sh run_distribute_train.sh DEVICE_ID EPOCH_SIZE LR DATASET PRE_TRAINED(optional) PRE_TRAINED_EPOCH_SIZE(optional)
+
 ```
-> 注意: 
+> 注意:
+
     RANK_TABLE_FILE 相关参考资料见 [链接](https://www.mindspore.cn/tutorial/training/en/master/advanced_use/distributed_training_ascend.html)，获取device_ip 方法详见 [链接](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/utils/hccl_tools).
-
-
-
 
 ### 运行
 
-``` 
+``` 运行
 # 训练示例
+
   python:
     data和存储mindrecord文件的路径在config里设置
+
       # 单卡训练示例：
+
       python train.py 
   shell:
       Ascend:
+
       # 八卡并行训练示例(在retinanet目录下运行)：
+
       sh scripts/run_distribute_train.sh 8 500 0.1 coco RANK_TABLE_FILE(创建的RANK_TABLE_FILE的地址) PRE_TRAINED(预训练checkpoint地址) PRE_TRAINED_EPOCH_SIZE（预训练EPOCH大小）
       例如：sh scripts/run_distribute_train.sh 8 500 0.1 coco scripts/rank_table_8pcs.json /dataset/retinanet-322_458.ckpt 322
+
       # 单卡训练示例(在retinanet目录下运行)：
+
       sh scripts/run_single_train.sh 0 500 0.1 coco /dataset/retinanet-322_458.ckpt 322
 
 ```
 
-### 结果 
+#### 结果 
 训练结果将存储在示例路径中。checkpoint将存储在 `./model` 路径下，训练日志将被记录到 `./log.txt` 中，训练日志部分示例如下：
 
-``` 
+``` 训练日志
 epoch: 397 step: 458, loss is 0.6153226
 lr:[0.000598]
 epoch time: 313364.642 ms, per step time: 684.202 ms
@@ -204,9 +220,9 @@ epoch: 400 step: 458, loss is 0.4305706
 lr:[0.000500]
 epoch time: 314138.455 ms, per step time: 685.892 ms
 ```
-## [评估过程](#内容)
+### [评估过程](#content)
 
-### 用法
+#### 用法
 
 您可以使用python或shell脚本进行训练。shell脚本的用法如下:
 
