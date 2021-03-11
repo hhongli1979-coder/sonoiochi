@@ -854,9 +854,8 @@ class Dataset:
                 If a list of floats [f1, f2, …, fn] is provided, all floats must be between 0 and 1
                 and must sum to 1, otherwise an error will occur. The dataset will be split into n
                 Datasets of size round(f1*K), round(f2*K), …, round(fn*K) where K is the size of the
-                original dataset.
-                If after rounding:
-
+                original dataset.If after rounding:
+                Note:
                     - Any size equals 0, an error will occur.
 
                     - The sum of split sizes < K, the difference will be added to the first split.
