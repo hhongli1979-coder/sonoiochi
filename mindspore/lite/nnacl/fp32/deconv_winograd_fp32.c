@@ -140,8 +140,8 @@ void DeConvWgInputPack(const float *src_ptr, float *dst_ptr, int channel, int st
   float *dst = dst_ptr;
 
   for (int ic = 0; ic < ic4div; ic++) {
-#ifdef ENABLE_ARM
-    vst1q_f32(dst, vld1q_f32(src));
+#if defined(ENABLE_ARM) || defined(ENABLE_AVX) || defined(ENABLE_SSE)
+    MS_STQ_F32(dst, MS_LDQ_F32(src));
 #else
     memcpy(dst, src, C4NUM * sizeof(float));
 #endif
@@ -312,6 +312,54 @@ void DeConvWgMerge(const float *src, float *dst, size_t src_stride, size_t dst_s
       :
       : [ src_ptr ] "r"(src_ptr), [ dst_ptr ] "r"(dst_ptr), [ src_step ] "r"(src_step), [ dst_step ] "r"(dst_step)
       : "r8", "r10", "r11", "q0", "q1", "q2", "q3", "q8", "q9", "q10", "q11");
+#elif ENABLE_AVX
+    size_t src_step = src_stride * sizeof(float);
+    size_t dst_step = dst_stride * sizeof(float);
+    asm volatile(
+      "movq %0, %%rdx\n"  // src
+      "movq %1, %%rcx\n"  // dst
+      "movq %2, %%r8\n"   // src_step
+      "movq %3, %%r9\n"   // dst_step
+
+      "movq %0, %%r10\n"
+      "subq %2, %%r10\n"
+      "imul %2, $5, %%r12\n"
+      "addq %%rdx, %%r12\n"
+      "movq %1, %%r11\n"
+      "subq %3, %%r11\n"
+      "imul %3, $5, %%r13\n"
+      "addq %%rcx, %%r13\n"
+
+      "movups (%%rdx), %%xmm0\n"
+      "movups (%%rdx, %%r8), %%xmm1\n"
+      "movups (%%rdx, %%r8, 2), %%xmm2\n"
+      "movups (%%r10, %%r8, 4), %%xmm3\n"
+      "movups (%%rdx, %%r8, 4), %%xmm4\n"
+      "movups (%%r12), %%xmm5\n"
+      "movups (%%r12, %%r8, 1), %%xmm6\n"
+      "movups (%%r12, %%r8, 2), %%xmm7\n"
+
+      "addps (%%rcx), %%xmm0\n"
+      "addps (%%rcx, %%r9), %%xmm1\n"
+      "addps (%%rcx, %%r9, 2), %%xmm2\n"
+      "addps (%%r11, %%r9, 4), %%xmm3\n"
+      "addps (%%rcx, %%r9, 4), %%xmm4\n"
+      "addps (%%r13, %%r9), %%xmm5\n"
+      "addps (%%r13, %%r9, 1), %%xmm6\n"
+      "addps (%%r13, %%r9, 2), %%xmm7\n"
+
+      "movups %%xmm0, (%%rcx)\n"
+      "movups %%xmm1, (%%rcx, %%r9)\n"
+      "movups %%xmm2, (%%rcx, %%r9, 2)\n"
+      "movups %%xmm3, (%%r11, %%r9, 4)\n"
+      "movups %%xmm4, (%%rcx, %%r9, 4)\n"
+      "movups %%xmm5, (%%r13, %%r9)\n"
+      "movups %%xmm6, (%%r13, %%r9, )\n"
+      "movups %%xmm7, (%%r13, %%r9, 2)\n"
+      :
+      : "r"(src_ptr), "r"(dst_ptr), "r"(src_step), "r"(dst_step)
+      : "%rdx", "%rcx", "%r8", "%r9", "%r10", "%r11", "%r12", "%r13", "%xmm0", "%xmm1", "%xmm2", "%xmm3", "%xmm4",
+        "%xmm5", "%xmm6", "%xmm7");
 #else
     for (int j = 0; j < 8; j++) {
       const float *s = src_ptr + j * src_stride;
@@ -325,11 +373,11 @@ void DeConvWgMerge(const float *src, float *dst, size_t src_stride, size_t dst_s
     dst_ptr += 8 * dst_stride;
   }
   for (; i < count; i++) {
-#ifdef ENABLE_ARM
-    float32x4_t src_data = vld1q_f32(src_ptr);
-    float32x4_t dst_data = vld1q_f32(dst_ptr);
-    dst_data = vaddq_f32(src_data, dst_data);
-    vst1q_f32(dst_ptr, dst_data);
+#if defined(ENABLE_ARM) || defined(ENABLE_SSE) || defined(ENABLE_AVX)
+    MS_FLOAT32X4 src_data = MS_LDQ_F32(src_ptr);
+    MS_FLOAT32X4 dst_data = MS_LDQ_F32(dst_ptr);
+    dst_data = MS_ADDQ_F32(src_data, dst_data);
+    MS_STQ_F32(dst_ptr, dst_data);
 #else
     for (int j = 0; j < 4; j++) {
       dst_ptr[j] += src_ptr[j];
@@ -413,8 +461,8 @@ void DeconvWg(const float *nhwc_input_, float *tile_in, float *tile_out, int sta
               const ConvParameter *conv_param, DeConvParam *deconv_param, int task_id) {
   /* pack tile input */
   int tile_in_unit_stride = deconv_param->ic_up4_ * DECONV_WINOGRAD_DEFAULT_TILE;
-#ifdef ENABLE_ARM
-  float32x4_t zero = vdupq_n_f32(0.0f);
+#if defined(ENABLE_ARM) || defined(ENABLE_AVX) || defined(ENABLE_SSE)
+  MS_FLOAT32X4 zero = MS_MOVQ_F32(0.0f);
 #endif
   for (int unit_index = 0; unit_index < calculate_count; unit_index++) {
     int plane_index = start_index + unit_index;
@@ -431,8 +479,8 @@ void DeconvWg(const float *nhwc_input_, float *tile_in, float *tile_out, int sta
         int h_index = h_start + hi;
         if (w_index >= conv_param->input_w_ || h_index >= conv_param->input_h_) {
           for (int ic4_index = 0; ic4_index < deconv_param->ic_div4_; ic4_index++) {
-#ifdef ENABLE_ARM
-            vst1q_f32(dst + ic4_index * DECONV_WINOGRAD_DEFAULT_TILE * C4NUM, zero);
+#if defined(ENABLE_ARM) || defined(ENABLE_SSE) || defined(ENABLE_AVX)
+            MS_STQ_F32(dst + ic4_index * DECONV_WINOGRAD_DEFAULT_TILE * C4NUM, zero);
 #else
             for (int i = 0; i < 4; i++) {
               dst[C4NUM * DECONV_WINOGRAD_DEFAULT_TILE * ic4_index + i] = 0;
