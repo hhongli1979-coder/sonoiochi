@@ -86,9 +86,10 @@ void GraphOptimizer::AddPassManager(const PassManagerPtr &pass_manager) {
 FuncGraphPtr GraphOptimizer::Optimize(const FuncGraphPtr &func_graph, bool run_only_once) {
   MS_EXCEPTION_IF_NULL(func_graph);
   run_only_once_ = (pass_managers_.size() == 1) ? true : run_only_once;
-  // Performance risk by creating new manager each time
-  auto manager = Manage(func_graph, true);
-
+  auto manager = func_graph->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  manager->Clear();
+  manager->AddFuncGraph(func_graph, true);
   bool changed = true;
   while (changed) {
     changed = false;
@@ -102,11 +103,6 @@ FuncGraphPtr GraphOptimizer::Optimize(const FuncGraphPtr &func_graph, bool run_o
       break;
     }
   }
-
-  std::vector<FuncGraphPtr> func_graphs;
-  func_graphs.push_back(func_graph);
-  manager->KeepRoots(func_graphs);
-  (void)TopoSort(func_graph->get_return());
   return func_graph;
 }
 }  // namespace opt

@@ -233,6 +233,11 @@ class SessionBasic : public std::enable_shared_from_this<SessionBasic> {
   std::vector<uint32_t> GetAllReduceSplitIndex();
   virtual std::string GetCommWorldGroup() { return std::string(); }
   void DumpGraph(const std::shared_ptr<KernelGraph> &kernel_graph);
+  FuncGraphManagerPtr NewGraphManager(const KernelGraphPtr &kernel_graph) {
+    auto manager = MakeManager({kernel_graph}, true);
+    graph_managers_.emplace_back(manager);
+    return manager;
+  }
 #if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
   void CheckPSModeConsistence(const KernelGraphPtr &kernel_graph) const;
   void GetBatchElements(const AnfNodePtr &kernel_node) const;
@@ -250,6 +255,7 @@ class SessionBasic : public std::enable_shared_from_this<SessionBasic> {
   static GraphId graph_sum_;
   uint32_t device_id_;
   std::shared_ptr<Executor> executor_;
+  std::vector<FuncGraphManagerPtr> graph_managers_;
 #if !defined(_WIN32) && !defined(_WIN64)
   std::shared_ptr<Debugger> debugger_;
 #endif

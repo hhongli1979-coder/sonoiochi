@@ -1274,11 +1274,8 @@ KernelGraphPtr SessionBasic::ConstructKernelGraph(const AnfNodePtrList &lst, con
   // add a make_tuple at the end of graph as output
   graph->set_output(ConstructOutput(outputs, graph));
   MS_EXCEPTION_IF_NULL(context_);
-  FuncGraphManagerPtr manager = MakeManager({graph});
-  if (manager) {
-    manager->AddFuncGraph(graph);
-    graph->set_manager(manager);
-  }
+  auto manager = NewGraphManager(graph);
+  MS_EXCEPTION_IF_NULL(manager);
   graph->SetExecOrderByDefault();
   if (ExistSummaryNode(graph.get())) {
     graph->set_summary_node_exist(true);
@@ -1541,7 +1538,8 @@ std::shared_ptr<KernelGraph> SessionBasic::ConstructKernelGraph(const FuncGraphP
   }
 
   AddParameterToGraphInputs(func_graph->parameters(), graph.get());
-  FuncGraphManagerPtr manager = MakeManager({graph});
+  auto manager = NewGraphManager(graph);
+  MS_EXCEPTION_IF_NULL(manager);
   auto input_nodes = graph->inputs();
   for (auto input_node : input_nodes) {
     if (input_node->isa<Parameter>()) {
@@ -2133,11 +2131,8 @@ std::shared_ptr<KernelGraph> SessionBasic::ConstructSingleOpGraph(const OpRunInf
     CreateOutputNode(cnode, graph);
   }
   graph->SetInputNodes();
-  auto manager = MakeManager({graph});
-  if (manager != nullptr) {
-    manager->AddFuncGraph(graph);
-    graph->set_manager(manager);
-  }
+  auto manager = NewGraphManager(graph);
+  MS_EXCEPTION_IF_NULL(manager);
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   if (ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER)) {
