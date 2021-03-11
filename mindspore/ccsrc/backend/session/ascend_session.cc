@@ -72,6 +72,7 @@
 #include "ps/ps_cache/ps_cache_manager.h"
 #endif
 #include "profiler/device/common/memory_profiling.h"
+#include "runtime/device/ascend/profiling/profiling_pynative_helper.h"
 
 using mindspore::device::ascend::ProfilingManager;
 using mindspore::profiler::MemoryProfiling;
@@ -1524,6 +1525,7 @@ void AscendSession::SyncStream() {
   if (!ret) {
     MS_LOG(EXCEPTION) << "Sync stream error!";
   }
+  device::ascend::ProfilingPyNativeHelper::GetInstance().UpdateCurrentStep();
 }
 
 std::shared_ptr<device::Bucket> AscendSession::CreateBucket(uint32_t bucket_id, uint32_t bucket_size) {

@@ -171,7 +171,11 @@ class Profiler:
             self._gpu_analyse()
 
         elif self._device_target and self._device_target == "Ascend":
-            self._ascend_analyse()
+            if self._mode == context.GRAPH_MODE:
+                self._ascend_analyse()
+            else:
+                self._ascend_pynative_analyse()
+
 
     def _ascend_analyse(self):
         """Collect and analyse ascend performance data"""
@@ -248,6 +252,99 @@ class Profiler:
             self._analyse_memory_usage(points)
         except (ProfilerIOException, ProfilerFileNotFoundException, ProfilerRawFileException) as err:
             logger.warning(err.message)
+
+        os.environ['PROFILING_MODE'] = str("false")
+        context.set_context(enable_profiling=False)
+
+    def _get_pynative_op_task_info_dict(self, fwk_file):
+        op_task_info = {}
+        with open(fwk_file, 'r') as fwk:
+            for task_info in fwk:
+                infos = task_info.strip('\n').split(' ')
+                op_name = infos[0]
+                for stream_task in infos[1:]:
+                    op_task_info[stream_task] = op_name
+        return op_task_info
+
+    def _save_pynative_framework_csv(self, fwk_file):
+        fwk_rows = []
+        with open(fwk_file, 'r') as fwk:
+            for task_info in fwk:
+                infos = task_info.strip('\n').split(' ')
+                full_op_name = infos[0]
+                subgraph, op_name = full_op_name.split('/')
+                op_type, _ = op_name.split('-')
+                op_detail = [1, full_op_name, op_name, op_type, subgraph, "{}"]
+                for stream_task in infos[1:]:
+                    stream_id, task_id = stream_task.split('_')
+                    fwk_row = [task_id, stream_id] + op_detail
+                    fwk_rows.append(fwk_row)
+
+        import csv
+        with open(self._output_path + "/framework_raw_" + self._dev_id + ".csv", "w") as csvfile:
+            writer = csv.writer(csvfile)
+            writer.writerow(["task_id", "stream_id", "block_dim", "full_op_name", "op_name", "op_type", "subgraph", "op_info"])
+            for fwk_row in fwk_rows:
+                writer.writerow(fwk_row)
+
+    def _ascend_pynative_analyse(self):
+        """Collect and analyse ascend performance data"""
+        release()
+
+        job_id = self._get_profiling_job_id()
+        logger.info("Profiling: job id is %s ", job_id)
+
+        source_path = os.path.join(self._output_path, job_id)
+        # parse hwts.log.data.45.dev file, and get task profiling data
+        hwts_output_filename = self._hwts_output_filename_target + self._dev_id + ".txt"
+        hwts_output_filename = os.path.join(self._output_path, hwts_output_filename)
+        source_path = validate_and_normalize_path(source_path)
+        hwts_output_filename = validate_and_normalize_path(hwts_output_filename)
+        hwtslog_parser = HWTSLogParser(source_path, hwts_output_filename)
+        hwtslog_parser.execute()
+
+        fwk_file_path = source_path + "/data/Framework.nonsink." + self._dev_id + ".slice_0"
+        op_task_dict = self._get_pynative_op_task_info_dict(fwk_file_path)
+        self._save_pynative_framework_csv(fwk_file_path)
+
+        # get op compute time from hwts data and framework data, write output_op_compute_time.txt
+        opcompute_output_filename = self._opcompute_output_filename_target + self._dev_id + ".txt"
+        opcompute_output_filename = os.path.join(self._output_path, opcompute_output_filename)
+        opcompute_output_filename = validate_and_normalize_path(opcompute_output_filename)
+        optime_parser = OPComputeTimeParser(
+            hwts_output_filename, opcompute_output_filename,
+            op_task_dict, self._output_path, self._dev_id
+        )
+        optime_parser.execute()
+
+        # parse DATA_PREPROCESS.dev.AICPU file, write output_data_preprocess_aicpu_x.txt
+        output_data_preprocess_aicpu = self._aicpu_op_output_filename_target + self._dev_id + ".txt"
+        output_data_preprocess_aicpu = os.path.join(self._output_path, output_data_preprocess_aicpu)
+        output_data_preprocess_aicpu = validate_and_normalize_path(output_data_preprocess_aicpu)
+        aicpu_data_parser = DataPreProcessParser(source_path, output_data_preprocess_aicpu)
+        aicpu_data_parser.execute()
+
+        # Parsing minddata AICPU profiling
+        MinddataParser.execute(source_path, self._output_path, self._dev_id)
+
+        # parse minddata pipeline operator and queue
+        try:
+            pipeline_parser = MinddataPipelineParser(self._output_path, self._dev_id, self._output_path)
+            pipeline_parser.parse()
+        except ProfilerException as err:
+            logger.warning(err.message)
+
+        # analyse op compute time info
+        try:
+            self._analyser_op_info()
+        except ProfilerException as err:
+            logger.warning(err.message)
+
+        # analyse timeline info
+        try:
+            self._analyse_timeline(aicpu_data_parser, optime_parser, source_path)
+        except (ProfilerIOException, ProfilerFileNotFoundException, RuntimeError) as err:
+            logger.warning('Fail to write timeline data: %s', err)
 
         os.environ['PROFILING_MODE'] = str("false")
         context.set_context(enable_profiling=False)
@@ -360,7 +457,10 @@ class Profiler:
             'size': aicore_detail_data_size
         }
 
-        all_reduce_info = integrator.query_for_all_reduce()
+        if self._mode == context.GRAPH_MODE:
+            all_reduce_info = integrator.query_for_all_reduce()
+        else:
+            all_reduce_info = None
 
         # Get timeline info
         logger.info('Start writing timeline info...')
@@ -520,9 +620,11 @@ class Profiler:
 
         device_target = ""
         dev_id = ""
+        mode = context.GRAPH_MODE
         try:
             dev_id = str(context.get_context("device_id"))
             device_target = context.get_context("device_target")
+            mode = context.get_context("mode")
         except ValueError as err:
             logger.error("Profiling: fail to get context, %s", err)
 
@@ -538,6 +640,7 @@ class Profiler:
 
         self._dev_id = dev_id
         self._device_target = device_target
+        self._mode = mode
 
     def _get_output_path(self, kwargs):
         """Get output path of profiling data."""

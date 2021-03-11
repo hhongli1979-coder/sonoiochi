@@ -59,6 +59,7 @@
 #ifdef ENABLE_DUMP_IR
 #include "debug/rdr/running_data_recorder.h"
 #endif
+#include "runtime/device/ascend/profiling/profiling_pynative_helper.h"
 
 using ge::model_runner::ModelRunner;
 using mindspore::device::ascend::ProfilingManager;
@@ -272,6 +273,8 @@ void AscendKernelRuntime::ReleaseDeviceRes() {
 }
 
 void AscendKernelRuntime::PreInit() {
+  ProfilingPyNativeHelper::GetInstance().set_start_step(50);
+  ProfilingPyNativeHelper::GetInstance().set_stop_step(55);
   auto ret = ProfilingManager::GetInstance().StartupProfiling(device_id_);
   if (!ret) {
     MS_EXCEPTION(DeviceProcessError) << "StartupProfiling failed.";
@@ -917,6 +920,9 @@ void AscendKernelRuntime::KernelLaunchProfiling(const std::string &kernel_name) 
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   if (!context->get_param<bool>(MS_CTX_ENABLE_PROFILING)) {
+    return;
+  }
+  if (!ProfilingPyNativeHelper::GetInstance().ReadyToProfiling()) {
     return;
   }
   // save task info
