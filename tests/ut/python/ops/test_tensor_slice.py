@@ -452,13 +452,13 @@ def test_tensor_assign():
     net_e2 = TensorAssignWithSliceError2()
     a = np.arange(60).reshape(3, 4, 5)
     ck = np.arange(60).reshape(3, 4, 5)
-    b = Tensor([1], dtype=mstype.float32)
-    Ta = Tensor(a, dtype=mstype.float32)
-    Tck = Tensor(ck, dtype=mstype.float32)
+    b = Tensor([1], dtype=mstype.float64)
+    Ta = Tensor(a, dtype=mstype.float64)
+    Tck = Tensor(ck, dtype=mstype.float64)
     Ta4d = Tensor(a.reshape(1, 3, 4, 5), dtype=mstype.float32)
     Ta4d_ck = Tensor(ck.reshape(1, 3, 4, 5), dtype=mstype.float32)
-    Tb = Tensor([1, 3], dtype=mstype.float32)
-    Tc = Tensor([], dtype=mstype.float32)
+    Tb = Tensor([1, 3], dtype=mstype.float64)
+    Tc = Tensor([], dtype=mstype.float64)
     t = Tensor([1, 2, 3, 4, 5, 6, 7, 8], dtype=mstype.float32)
     tck = Tensor([1, 2, 3, 4, 5, 6, 7, 8], dtype=mstype.float32)
     net(Ta, b, Tck)
@@ -528,7 +528,7 @@ def test_tensor_assign():
     # 2. A[::, 1:, ...] = scalar/tensor
     net = TensorAssignWithTupleEllipsis()
     net(Ta, b)
-    Tc = Tensor(1, mstype.float32)
+    Tc = Tensor(1, mstype.float64)
     net(Ta, Tc)
     with pytest.raises(ValueError):
         net(Ta, Tb)
@@ -1160,7 +1160,7 @@ def test_tensor_slice_reduce_out_of_bounds_neg():
 
     input_tensor = Tensor(np.ones([6, 8, 10], np.int32))
     net = NetWork()
-    with pytest.raises(ValueError):
+    with pytest.raises(IndexError):
         net(input_tensor)
 
 
@@ -1176,5 +1176,5 @@ def test_tensor_slice_reduce_out_of_bounds_positive():
 
     input_tensor = Tensor(np.ones([6, 8, 10], np.int32))
     net = NetWork()
-    with pytest.raises(ValueError):
+    with pytest.raises(IndexError):
         net(input_tensor)
