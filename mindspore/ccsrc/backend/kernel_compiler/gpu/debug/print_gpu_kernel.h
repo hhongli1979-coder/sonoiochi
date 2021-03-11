@@ -61,18 +61,20 @@ class PrintGpuKernel : public GpuKernel {
     }
     // print core function
     for (size_t i = 0; i < input_host_data.size(); i++) {
-      std::string error_msg = "cudaMemcpy print loop failed at input_device_data[";
+      std::string error_msg = "cudaMemcpyAsync print loop failed at input_device_data[";
       error_msg.append(std::to_string(i));
       error_msg.append("].");
       CHECK_CUDA_RET_WITH_EXCEPT(
         kernel_node_,
-        cudaMemcpy(input_host_data[i].get(), input_device_data_[i], input_size_[i] * sizeof(T), cudaMemcpyDeviceToHost),
+        cudaMemcpyAsync(input_host_data[i].get(), input_device_data_[i], input_size_[i] * sizeof(T),
+                        cudaMemcpyDeviceToHost, reinterpret_cast<cudaStream_t>(stream_ptr)),
         error_msg);
+      CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_, cudaDeviceSynchronize(), "cudaDeviceSyncFailed - Print");
       ShapeVector shape;
       (void)std::transform(input_shape_[i].begin(), input_shape_[i].end(), std::back_inserter(shape),
                            [](const size_t &value) { return static_cast<int64_t>(value); });
       Tensor current_tensor(type_id, shape, input_host_data[i].get(), input_size_[i] * sizeof(T));
-      std::cout << current_tensor.ToString() << std::endl;
+      std::cout << current_tensor.ToStringNoLimit() << std::endl;
     }
     int output = 1;
     CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_,
