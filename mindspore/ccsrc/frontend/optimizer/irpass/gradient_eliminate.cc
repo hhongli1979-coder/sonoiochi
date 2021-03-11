@@ -52,14 +52,6 @@ AnfNodePtr ExpandJ(const ValueNodePtr &vnode, const pipeline::ResourceBasePtr &r
 
     auto func_graph = GetValueNode<FuncGraphPtr>(vnode);
     MS_LOG(DEBUG) << "Node is ValueNodeGraph, graph: " << func_graph->ToString();
-
-    // high_order_grad begin;
-    // if graph also contains J(FuncGraph) or J(Primitive), then ignore this graph.
-    // ExpandJ innermost graph or primitive first.
-    if (CheckIfEmbedJ(func_graph)) {
-      MS_LOG(DEBUG) << "Funcgraph: " << func_graph->ToString() << " contains J, will expandJ later";
-      return nullptr;
-    }
     // high_order_grad end;
 
     MS_LOG(DEBUG) << "Funcgraph: " << func_graph->ToString() << " will expandJ now";
@@ -74,6 +66,7 @@ AnfNodePtr ExpandJ(const ValueNodePtr &vnode, const pipeline::ResourceBasePtr &r
   return nullptr;
 }
 }  // namespace internal
+std::vector<CNodePtr> GetJPrim::j_nodes_ = std::vector<CNodePtr>();
 }  // namespace irpass
 }  // namespace opt
 }  // namespace mindspore

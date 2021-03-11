@@ -33,26 +33,51 @@ namespace opt {
 namespace irpass {
 namespace internal {
 AnfNodePtr ExpandJ(const ValueNodePtr &vnode, const pipeline::ResourceBasePtr &resource);
+bool CheckIfEmbedJ(const FuncGraphPtr &func_graph);
 }  // namespace internal
 
 // {prim::kPrimJ, C}
-class ExpandJPrim : public AnfVisitor {
+class GetJPrim : public AnfVisitor {
  public:
   AnfNodePtr operator()(const OptimizerPtr &optimizer, const AnfNodePtr &node) override {
     x_ = nullptr;
     AnfVisitor::Match(prim::kPrimJ, {IsVNode})(node);
     if (x_ != nullptr) {
-      TraceGuard guard(std::make_shared<TraceExpandJ>(node->debug_info()));
-      auto j_node = internal::ExpandJ(x_, optimizer->resource());
-      return j_node;
+      if (std::find(j_nodes_.begin(), j_nodes_.end(), node) == j_nodes_.end()) {
+        j_nodes_.push_back(node->cast<CNodePtr>());
+      }
     }
     return nullptr;
   }
 
   void Visit(const ValueNodePtr &node) override { x_ = node; }
+  static std::vector<CNodePtr> j_nodes_;
 
  private:
   ValueNodePtr x_{nullptr};
+};
+
+class ExpandJPrim : public AnfVisitor {
+ public:
+  ExpandJPrim() = default;
+  virtual ~ExpandJPrim() = default;
+  bool operator()(const FuncGraphPtr &func_graph, const OptimizerPtr &optimizer) {
+    std::vector<CNodePtr> todo;
+    for (auto &j_node : GetJPrim::j_nodes_) {
+      if (!internal::CheckIfEmbedJ(GetValueNode<FuncGraphPtr>(j_node->input(1)))) {
+        todo.push_back(j_node);
+      }
+    }
+    bool change = false;
+    for (auto &j : todo) {
+      auto expanded_j = internal::ExpandJ(j->input(1)->cast<ValueNodePtr>(), optimizer->resource());
+      auto manager = optimizer->resource()->manager();
+      manager->Replace(j, expanded_j);
+      change = true;
+    }
+    GetJPrim::j_nodes_.clear();
+    return change;
+  }
 };
 }  // namespace irpass
 }  // namespace opt

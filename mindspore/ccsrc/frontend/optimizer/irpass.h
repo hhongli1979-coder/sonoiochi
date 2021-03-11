@@ -85,7 +85,7 @@ class OptimizeIRPassLib {
   SubstitutionPtr accumulaten_eliminater_;
 
   // Gradient irpasses
-  SubstitutionPtr expand_jprim_;
+  SubstitutionPtr get_jprim_;
   SubstitutionPtr minmaximum_grad_;
 
   // inline
