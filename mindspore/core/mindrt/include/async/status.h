@@ -14,12 +14,11 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_MINDRT_INCLUDE_ASYNC_STATUS_H
-#define MINDSPORE_CORE_MINDRT_INCLUDE_ASYNC_STATUS_H
+#ifndef MINDSPORE_CORE_MINDRT_INCLUDE_ASYNC_MindrtStatus_H
+#define MINDSPORE_CORE_MINDRT_INCLUDE_ASYNC_MindrtStatus_H
 
 namespace mindspore {
-
-class Status {
+class MindrtStatus {
  public:
   typedef int32_t Code;
 
@@ -27,24 +26,24 @@ class Status {
   static const Code KOK = 0;
   static const Code KERROR = -1;
 
-  // Create a success status.
-  Status(int32_t c) : code(c) {}
+  // Create a success MindrtStatus.
+  MindrtStatus(int32_t c) : code(c) {}
 
-  Status() : code(KINIT) {}
+  MindrtStatus() : code(KINIT) {}
 
-  virtual ~Status() {}
+  virtual ~MindrtStatus() {}
 
-  // Returns true iff the status indicates success.
+  // Returns true iff the MindrtStatus indicates success.
   bool IsInit() const { return (code == KINIT); }
 
   bool IsOK() const { return (code == KOK); }
 
   bool IsError() const { return (code != KINIT && code != KOK); }
 
-  // Return a success status.
-  Status OK() const { return Status(KOK); }
+  // Return a success MindrtStatus.
+  MindrtStatus OK() const { return MindrtStatus(KOK); }
 
-  Status Error() const { return Status(KERROR); }
+  MindrtStatus Error() const { return MindrtStatus(KERROR); }
 
   void SetError() {
     code = KERROR;
