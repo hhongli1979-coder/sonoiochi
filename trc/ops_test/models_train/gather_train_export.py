@@ -22,7 +22,7 @@ class SingleLayer(nn.Cell):
         self.bias = Parameter(initializer(bias_init, CHANNELS), name="bias")
         self.bias_add = P.BiasAdd()
         self.gather = P.Gather()
-        self.indices = Tensor(np.array([1, 2]), mindspore.int32)
+        self.indices = Tensor(np.array([1, 2]), M.int32)
         self.flatten = P.Flatten()
 
     def construct(self, x):
