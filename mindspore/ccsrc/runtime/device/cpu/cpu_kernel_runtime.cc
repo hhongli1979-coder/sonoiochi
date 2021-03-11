@@ -186,7 +186,12 @@ tensor::TensorPtr CPUKernelRuntime::CreatTensorForOutput(
   TypeId device_type_id = AnfAlgo::GetOutputDeviceDataType(node, index);
   tensor::TensorPtr tensor = kernel_graph->GetInternalOutputTensor(node, index);
   if (tensor == nullptr) {
-    auto shape = AnfAlgo::GetOutputInferShape(node, index);
+    auto max_shape = AnfAlgo::GetOutputMaxShape(node, index);
+    std::vector<size_t> shape;
+    std::transform(max_shape.begin(), max_shape.end(), std::back_inserter(shape), LongToSize);
+    if (shape.empty()) {
+      shape = AnfAlgo::GetOutputInferShape(node, index);
+    }
     ShapeVector temp_shape;
     (void)temp_shape.insert(temp_shape.end(), shape.begin(), shape.end());
     tensor = std::make_shared<tensor::Tensor>(infer_type_id, temp_shape);

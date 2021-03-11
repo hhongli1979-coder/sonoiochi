@@ -141,7 +141,12 @@ tensor::TensorPtr CreateCNodeOutputTensor(const session::KernelWithIndex &node_o
 
   tensor = graph->GetInternalOutputTensor(node, output_index);
   if (tensor == nullptr) {
-    auto shape = AnfAlgo::GetOutputInferShape(node, output_index);
+    auto max_shape = AnfAlgo::GetOutputMaxShape(node, output_index);
+    std::vector<size_t> shape;
+    std::transform(max_shape.begin(), max_shape.end(), std::back_inserter(shape), LongToSize);
+    if (shape.empty()) {
+      shape = AnfAlgo::GetOutputInferShape(node, output_index);
+    }
     (void)std::copy(shape.begin(), shape.end(), std::back_inserter(temp_shape));
     tensor = std::make_shared<tensor::Tensor>(type_id, temp_shape);
     bool is_internal_output = graph->IsInternalOutput(node, output_index);
