@@ -46,6 +46,9 @@
 #include "ps/parameter_server.h"
 #include "ps/scheduler.h"
 #include "ps/worker.h"
+#include "ps/server/server.h"
+#include "ps/ps_context.h"
+#include "ps/worker/worker.h"
 #endif
 
 namespace mindspore {
@@ -559,6 +562,18 @@ bool StartPSSchedulerAction(const ResourcePtr &res) {
   ps::Scheduler::GetInstance().Run();
   return true;
 }
+
+bool StartServerAction(const ResourcePtr &res) {
+  FuncGraphPtr func_graph = res->func_graph();
+  ps::Server::GetInstance().Run(func_graph);
+  return true;
+}
+
+bool StartSchedulerAction(const ResourcePtr &res) {
+  FuncGraphPtr func_graph = res->func_graph();
+  ps::Scheduler::GetInstance().Run();
+  return true;
+}
 #endif
 
 // The parallel primitive related valuenode might be partitioned so that its value changes by device,
@@ -741,6 +756,20 @@ std::vector<ActionItem> PServerPipeline() {
 std::vector<ActionItem> PSchedulerPipeline() {
   std::vector<ActionItem> actions;
   actions.emplace_back(std::make_pair("scheduler", StartPSSchedulerAction));
+  return actions;
+}
+
+std::vector<ActionItem> ServerPipeline() {
+  auto actions = CommonPipeline();
+  actions.emplace_back(std::make_pair("optimize", VmOptimizeAction));
+  actions.emplace_back(std::make_pair("validate", ValidateAction));
+  actions.emplace_back(std::make_pair("server", StartServerAction));
+  return actions;
+}
+
+std::vector<ActionItem> SchedulerPipeline() {
+  std::vector<ActionItem> actions;
+  actions.emplace_back(std::make_pair("scheduler", StartSchedulerAction));
   return actions;
 }
 #endif

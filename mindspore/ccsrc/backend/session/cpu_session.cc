@@ -76,7 +76,7 @@ GraphId CPUSession::CompileGraphImpl(const AnfNodePtrList &lst, const AnfNodePtr
   MS_LOG(INFO) << "Set kernel info";
   SetKernelInfo(graph.get());
 #if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
-  if (ps::PSContext::instance()->is_ps_mode()) {
+  if (ps::PSContext::instance()->is_ps_enabled()) {
     AssignParamKey(graph);
     if (ps::PSContext::instance()->is_worker()) {
       Optimize(graph);
