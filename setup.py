@@ -116,7 +116,7 @@ required_package = [
     'scipy >= 1.5.3',
     'easydict >= 1.9',
     'sympy >= 1.4',
-    'cffi >= 1.13.2',
+    'cffi == 1.12.3',
     'wheel >= 0.32.0',
     'decorator >= 4.4.0',
     'setuptools >= 40.8.0',
