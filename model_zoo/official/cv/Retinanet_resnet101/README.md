@@ -30,7 +30,7 @@
 
 RetinaNet算法源自2018年Facebook AI Research的论文 Focal Loss for Dense Object Detection。该论文最大的贡献在于提出了Focal Loss用于解决类别不均衡问题，从而创造了RetinaNet（One Stage目标检测算法）这个精度超越经典Two Stage的Faster-RCNN的目标检测网络。
 
-[论文](https://arxiv.org/pdf/1708.02002.pdf) 
+[论文](https://arxiv.org/pdf/1708.02002.pdf)
 Lin T Y , Goyal P , Girshick R , et al. Focal Loss for Dense Object Detection[C]// 2017 IEEE International Conference on Computer Vision (ICCV). IEEE, 2017:2999-3007.
 
 ## [模型架构](#content)
@@ -48,7 +48,7 @@ MSCOCO2017
 - 数据集大小: 19.3G, 123287张80类彩色图像
 
     - 训练:19.3G, 118287张图片
-    
+
     - 测试:1814.3M, 5000张图片
 
 - 数据格式:RGB图像.
@@ -71,9 +71,9 @@ MSCOCO2017
 
 ```shell
 .
-└─Retinanet    
+└─Retinanet_resnet101
   ├─README.md
-  ├─scripts      
+  ├─scripts
     ├─run_single_train.sh                     # 使用Ascend环境单卡训练
     ├─run_distribute_train.sh                 # 使用Ascend环境八卡并行训练
     ├─run_eval.sh                             # 使用Ascend环境运行推理脚本
@@ -90,12 +90,13 @@ MSCOCO2017
     ├─_init_.py                               # 初始化
   ├─train.py                                  # 网络训练脚本
   └─eval.py                                   # 网络推理脚本
-  
+
 ```
+
 ### [脚本参数](#content)
 
 ```python
-在train.py和config.py脚本中使用到的主要参数是:   
+在train.py和config.py脚本中使用到的主要参数是:
 "img_shape": [600, 600],                                                                        # 图像尺寸
 "num_retinanet_boxes": 67995,                                                                   # 设置的先验框总数
 "match_thershold": 0.5,                                                                         # 匹配阈值
@@ -128,23 +129,23 @@ MSCOCO2017
 "val_data_type": "val2017",                                                                     # val图像的文件夹名
 "instances_set": "annotations_trainval2017/annotations/instances_{}.json",                     # 标签文件路径
 "coco_classes": ('background', 'person', 'bicycle', 'car', 'motorcycle', 'airplane', 'bus',     # coco数据集的种类
-                 'train', 'truck', 'boat', 'traffic light', 'fire hydrant',                     
-                 'stop sign', 'parking meter', 'bench', 'bird', 'cat', 'dog',                   
+                 'train', 'truck', 'boat', 'traffic light', 'fire hydrant',                   
+                 'stop sign', 'parking meter', 'bench', 'bird', 'cat', 'dog',                 
                  'horse', 'sheep', 'cow', 'elephant', 'bear', 'zebra',
-                 'giraffe', 'backpack', 'umbrella', 'handbag', 'tie',                           
+                 'giraffe', 'backpack', 'umbrella', 'handbag', 'tie',                  
                  'suitcase', 'frisbee', 'skis', 'snowboard', 'sports ball',
                  'kite', 'baseball bat', 'baseball glove', 'skateboard',
-                 'surfboard', 'tennis racket', 'bottle', 'wine glass', 'cup',                   
+                 'surfboard', 'tennis racket', 'bottle', 'wine glass', 'cup',                  
                  'fork', 'knife', 'spoon', 'bowl', 'banana', 'apple',
                  'sandwich', 'orange', 'broccoli', 'carrot', 'hot dog', 'pizza',
-                 'donut', 'cake', 'chair', 'couch', 'potted plant', 'bed',                      
+                 'donut', 'cake', 'chair', 'couch', 'potted plant', 'bed',              
                  'dining table', 'toilet', 'tv', 'laptop', 'mouse', 'remote',
-                 'keyboard', 'cell phone', 'microwave', 'oven', 'toaster', 'sink',              
+                 'keyboard', 'cell phone', 'microwave', 'oven', 'toaster', 'sink',            
                  'refrigerator', 'book', 'clock', 'vase', 'scissors',
                  'teddy bear', 'hair drier', 'toothbrush'),
-"num_classes": 81,                                                                              # 数据集类别数   
-"voc_root": "",                                                                                 # voc数据集路径 
-"voc_dir": "",                                                                                  
+"num_classes": 81,                                                                              # 数据集类别数
+"voc_root": "",                                                                                 # voc数据集路径
+"voc_dir": "",                                                                         
 "image_dir": "",                                                                                # 图像路径
 "anno_path": "",                                                                                # 标签文件路径
 "save_checkpoint": True,                                                                        # 保存checkpoint
@@ -161,7 +162,7 @@ MSCOCO2017
 
 您可以使用python或shell脚本进行训练。shell脚本的用法如下:
 
-- Ascend: 
+- Ascend:
 
 ```训练
 # 八卡并行训练示例：
@@ -174,11 +175,12 @@ sh run_distribute_train.sh DEVICE_NUM EPOCH_SIZE LR DATASET RANK_TABLE_FILE PRE_
 sh run_distribute_train.sh DEVICE_ID EPOCH_SIZE LR DATASET PRE_TRAINED(optional) PRE_TRAINED_EPOCH_SIZE(optional)
 
 ```
+
 > 注意:
 
     RANK_TABLE_FILE 相关参考资料见 [链接](https://www.mindspore.cn/tutorial/training/en/master/advanced_use/distributed_training_ascend.html)，获取device_ip 方法详见 [链接](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/utils/hccl_tools).
 
-### 运行
+#### 运行
 
 ``` 运行
 # 训练示例
@@ -188,7 +190,7 @@ sh run_distribute_train.sh DEVICE_ID EPOCH_SIZE LR DATASET PRE_TRAINED(optional)
 
       # 单卡训练示例：
 
-      python train.py 
+      python train.py
   shell:
       Ascend:
 
@@ -203,7 +205,8 @@ sh run_distribute_train.sh DEVICE_ID EPOCH_SIZE LR DATASET PRE_TRAINED(optional)
 
 ```
 
-#### 结果 
+#### 结果
+
 训练结果将存储在示例路径中。checkpoint将存储在 `./model` 路径下，训练日志将被记录到 `./log.txt` 中，训练日志部分示例如下：
 
 ``` 训练日志
@@ -220,6 +223,7 @@ epoch: 400 step: 458, loss is 0.4305706
 lr:[0.000500]
 epoch time: 314138.455 ms, per step time: 685.892 ms
 ```
+
 ### [评估过程](#content)
 
 #### <span id="usage">用法</span>
@@ -242,11 +246,11 @@ sh scripts/run_eval.sh [DATASET] [DEVICE_ID]
       Ascend: sh scripts/run_eval.sh coco 0
 ```
 
-> checkpoint 可以在训练过程中产生. 
+> checkpoint 可以在训练过程中产生.
 
 #### <span id="outcome">结果</span>
 
-计算结果将存储在示例路径中，您可以在 `eval.log` 查看. 
+计算结果将存储在示例路径中，您可以在 `eval.log` 查看.
 
 ``` mAP
  Average Precision  (AP) @[ IoU=0.50:0.95 | area=   all | maxDets=100 ] = 0.371
@@ -289,7 +293,6 @@ mAP: 0.3710347196613514
 | 训练总时间 (8p)             | 34h50m20s                        |
 | 脚本                       | [Retianet script](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/Retinanet_resnet101) |
 
-
 #### 推理性能
 
 | 参数                 | Ascend                      |
@@ -309,4 +312,4 @@ mAP: 0.3710347196613514
 
 # [ModelZoo 主页](#内容)
 
-请核对官方 [主页](https://gitee.com/mindspore/mindspore/tree/master/model_zoo). 
+请核对官方 [主页](https://gitee.com/mindspore/mindspore/tree/master/model_zoo).
