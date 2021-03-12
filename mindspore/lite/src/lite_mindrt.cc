@@ -61,6 +61,8 @@ void LiteOpActor::SetOutputData(OpContext<Tensor> *context) {
 
 int MindrtInit() { return mindspore::Initialize("tcp://127.0.0.1:8080", "", "", "", 1); }
 
+void MindrtTerminate() { return mindspore::TerminateAll(); }
+
 std::vector<std::shared_ptr<LiteOpActor>> CreateOpActor(const std::vector<kernel::LiteKernel *> &kernels) {
   std::vector<std::shared_ptr<LiteOpActor>> actors;
   for (auto kernel : kernels) {
