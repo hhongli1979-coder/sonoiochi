@@ -107,7 +107,6 @@ set(LITE_SRC
         ${SRC_DIR}/train/train_populate_parameter.cc
         )
 
-set(ENABLE_MINDRT "off")
 if(ENABLE_MINDRT)
     include_directories(${CORE_DIR}/mindrt/)
     include_directories(${CORE_DIR}/mindrt/src/)

@@ -213,6 +213,7 @@ endif()
 
 if(ENABLE_MINDRT)
     include_directories(${CORE_DIR}/mindrt/include)
+    add_compile_definitions(ENABLE_MINDRT)
 endif()
 
 if(ENABLE_CONVERTER)
@@ -224,11 +225,6 @@ if(ENABLE_CONVERTER)
     include(${TOP_DIR}/cmake/external_libs/protobuf.cmake)
     add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/tools/converter)
 endif()
-
-if(ENABLE_MINDRT)
-    add_compile_definitions(ENABLE_MINDRT)
-endif()
-
 
 if(PLATFORM_ARM32 OR PLATFORM_ARM64)
     if(NOT DEFINED ENV{ANDROID_NDK})
