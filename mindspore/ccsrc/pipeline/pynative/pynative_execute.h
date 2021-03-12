@@ -119,7 +119,7 @@ class TopCellInfo {
   void set_vm_compiled(bool vm_compiled) { vm_compiled_ = vm_compiled; }
   bool need_grad() const { return need_grad_; }
   void set_need_grad(bool need_grad) { need_grad_ = need_grad; }
-  bool has_dynamic_cell() const { return has_dynamic_cell_; }
+  bool is_dynamic() { return cell_graph_list_.empty() ? false : cell_graph_list_.front()->is_dynamic(); }
   bool is_real_dynamic() const { return is_real_dynamic_; }
   void set_is_real_dynamic(bool is_real_dynamic) { is_real_dynamic_ = is_real_dynamic; }
   bool forward_already_run() const { return forward_already_run_; }
@@ -149,7 +149,6 @@ class TopCellInfo {
   bool is_topest_{false};
   bool vm_compiled_{false};
   bool need_grad_{true};
-  bool has_dynamic_cell_{false};
   bool is_real_dynamic_{false};
   bool forward_already_run_{false};
   ResourcePtr resource_{nullptr};
@@ -232,6 +231,7 @@ class GradExecutor {
   bool grad_flag() const { return grad_flag_; }
   void set_grad_flag(bool flag) { grad_flag_ = flag; }
   bool in_grad_process() const { return in_grad_process_; }
+  bool IsNestedGrad() const;
   std::string top_cell_id() { return top_cell()->cell_id(); }
   AnfNodePtr GetInput(const py::object &obj, bool op_mask);
   std::string GetCellId(const py::object &obj, const py::args &args);
@@ -260,7 +260,6 @@ class GradExecutor {
   void set_need_replace_forward(bool need_replace_forward) { need_replace_forward_ = need_replace_forward; }
 
   // Higher derivative
-  bool IsNestedGrad() const;
   void AddNestedGradOrder() { ++grad_order_; }
   void SubNestedGradOrder();
   void ReplaceGraphParams(const FuncGraphPtr &df_builder, const FuncGraphPtr &forward_graph,

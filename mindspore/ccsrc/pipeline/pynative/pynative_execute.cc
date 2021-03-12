@@ -736,7 +736,12 @@ void ForwardExecutor::GetArgsSpec(const OpExecInfoPtr &op_exec_info, std::vector
     if (grad()->need_construct_graph()) {
       AnfNodePtr input_node = nullptr;
       if (!grad()->top_cell_list().empty()) {
-        input_node = grad()->GetInput(obj, op_mask);
+        bool requires_grad = true;
+        if (op_mask) {
+          auto requires_grad_attr = parse::python_adapter::GetPyObjAttr(obj, "requires_grad");
+          requires_grad = requires_grad_attr.cast<bool>();
+        }
+        input_node = grad()->GetInput(obj, op_mask & requires_grad);
       }
       // update abstract
       if (input_node != nullptr) {
@@ -777,7 +782,7 @@ AnfNodePtr ForwardExecutor::MakeCNode(const OpExecInfoPtr &op_exec_info, std::ve
   if (op_exec_info->op_name != prim::kPrimCast->name()) {
     RunParameterAutoMixPrecisionCast(op_exec_info);
   }
-  MS_LOG(DEBUG) << "Get op " << op_exec_info->op_name << " grad_flag_ " << grad()->grad_flag();
+  MS_LOG(DEBUG) << "Get op " << op_exec_info->op_name << " grad_flag " << grad()->grad_flag();
   GetArgsSpec(op_exec_info, op_masks, &inputs, args_spec_list);
 
   CNodePtr cnode = nullptr;
@@ -1200,7 +1205,7 @@ void GradExecutor::CleanPreMemoryInValueNode() {
   if (device_target == "CPU" || pre_top_cell_ == nullptr) {
     return;
   }
-  if (pre_top_cell_->has_dynamic_cell()) {
+  if (pre_top_cell_->is_dynamic()) {
     std::set<std::string> forward_op_tensor_id;
     for (const auto &elem : forward()->cell_op_index_with_tensor_id().at(pre_top_cell_->cell_id())) {
       const auto &tensor_id_list = elem.second;
@@ -2253,6 +2258,9 @@ void GradExecutor::EndGraphInner(py::object *ret, const py::object &cell, const 
   MS_LOG(DEBUG) << "EndGraphInner start " << args.size() << " " << cell_id;
   if (graph_stack_.empty() && CheckCellGraph(cell_id) && !CheckDynamicCell(cell_id)) {
     PopCurrentCellOpInfoFromStack();
+    if (cell_id == top_cell_id()) {
+      set_grad_flag(false);
+    }
     MS_LOG(INFO) << "Endgraph already compiled";
     return;
   }
@@ -2335,6 +2343,7 @@ void GradExecutor::EndGraphByOutId(const py::object &cell, const std::string &ce
     PopGraphStack();
     PopCurrentCellOpInfoFromStack();
     ClearDynamicTopRes(cell_id);
+    set_grad_flag(false);
   }
 }
 
@@ -2398,6 +2407,7 @@ bool GradExecutor::UpdateBpropCellGraph(const py::object &cell, const FuncGraphP
       top_cell()->graph_info_map().update((*it)->fg(), g);
       (*it)->set_fg(g);
     }
+    (*it)->set_is_dynamic(has_dynamic_cell_);
     if (update_in_endgraph && IsFirstGradStep()) {
       (*it)->cell_ops_info().emplace_back(GetCellOpInfo());
     }
@@ -2672,8 +2682,8 @@ void GradExecutor::ClearDynamicTopRes(const std::string &cell_id) {
       continue;
     }
 
-    if (top_cell()->is_real_dynamic()) {
-      MS_LOG(DEBUG) << "Real dynamic, delete first dynamic top cell";
+    if (top_cell()->is_real_dynamic() || !top_cell()->is_grad()) {
+      MS_LOG(DEBUG) << "Delete first dynamic top cell";
       (*it)->clear();
       it = top_cell_list_.erase(it);
       break;
@@ -2943,6 +2953,10 @@ void GradExecutor::SetGradGraph(const FuncGraphPtr &g, const GradOperationPtr &g
 void GradExecutor::ClearUselessRes(const FuncGraphPtr &df_builder, const py::object &cell, const std::string &cell_id) {
   top_cell()->graph_info_map().erase(df_builder);
   bool has_custom_bprop = py::hasattr(cell, parse::CUSTOM_BPROP_NAME);
+  // Bprop no need add grad order
+  if (has_custom_bprop && !IsNestedGrad()) {
+    SubNestedGradOrder();
+  }
   bool is_dynamic_top_fist_grad = CheckDynamicCell(cell_id) && IsFirstGradStep();
   bool is_topmost = IsTopestGraph(cell_id);
   if (has_custom_bprop || is_dynamic_top_fist_grad || !is_topmost) {
@@ -3017,7 +3031,7 @@ py::object PynativeExecutor::CheckAlreadyRun(const py::object &cell, const py::a
   auto top_cell = grad_executor()->GetTopCell(cell_id);
   if (top_cell != nullptr) {
     if (!top_cell->input_args_id().empty() && top_cell->input_args_id() != input_args_id &&
-        top_cell->forward_already_run() && top_cell->has_dynamic_cell()) {
+        top_cell->forward_already_run() && top_cell->is_dynamic()) {
       MS_LOG(WARNING) << "The construct of running cell is dynamic and the input info of this cell has changed, "
                          "forward process will run again";
       top_cell->set_forward_already_run(false);
@@ -3165,7 +3179,7 @@ void GradExecutor::RecoverGraphParams(const FuncGraphPtr &newfg, const std::stri
 void GradExecutor::ClearGrad(const py::object &cell, const py::args &args) {
   const auto &cell_id = GetCellId(cell, args);
   if (IsTopestGraph(cell_id)) {
-    pre_top_cell_ = top_cell();
+    pre_top_cell_ = top_cell_;
     set_top_cell(nullptr);
     in_grad_process_ = false;
   }
@@ -3207,7 +3221,13 @@ ForwardExecutorPtr PynativeExecutor::forward_executor() {
   return forward_executor_;
 }
 
-void PynativeExecutor::set_grad_flag(bool flag) { grad_executor()->set_grad_flag(flag); }
+void PynativeExecutor::set_grad_flag(bool flag) {
+  if (!flag && grad_executor()->IsNestedGrad()) {
+    MS_LOG(DEBUG) << "Run in nested grad, keep no change";
+    return;
+  }
+  grad_executor()->set_grad_flag(flag);
+}
 
 bool PynativeExecutor::GetIsDynamicCell() {
   if (grad_executor_ == nullptr) {
@@ -3255,11 +3275,19 @@ void PynativeExecutor::ClearRes() {
 }
 
 void PynativeExecutor::NewGraph(const py::object &cell, const py::args &args) {
+  if (!grad_executor()->grad_flag()) {
+    MS_LOG(DEBUG) << "Grad flag is false";
+    return;
+  }
   py::object *ret = nullptr;
   PynativeExecutorTry(grad_executor()->InitGraph, ret, cell, args);
 }
 
 void PynativeExecutor::EndGraph(const py::object &cell, const py::object &out, const py::args &args) {
+  if (!grad_executor()->grad_flag()) {
+    MS_LOG(DEBUG) << "Grad flag is false";
+    return;
+  }
   MS_LOG(DEBUG) << "Enter end graph process.";
   py::object *ret = nullptr;
   auto &mem_cleaner = pipeline::Resource::mem_cleaner();
