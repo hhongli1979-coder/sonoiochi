@@ -213,7 +213,7 @@ setup(
     python_requires='>=3.7',
     install_requires=required_package,
     classifiers=[
-        'Development Status :: 4 - Beta',
+        'Development Status :: 7 - Inactive',
         'Environment :: Console',
         'Intended Audience :: Science/Research',
         'Intended Audience :: Developers',
