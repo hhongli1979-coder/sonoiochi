@@ -648,6 +648,8 @@ int Benchmark::RunBenchmark() {
       return status;
     }
   }
+  delete (session_);
+  session_ = nullptr;
   return RET_OK;
 }
 
@@ -1055,7 +1057,6 @@ Benchmark::~Benchmark() {
     delete (iter.second);
   }
   this->benchmark_data_.clear();
-  delete (session_);
 }
 
 int RunBenchmark(int argc, const char **argv) {
@@ -1081,14 +1082,16 @@ int RunBenchmark(int argc, const char **argv) {
     return RET_ERROR;
   }
 
-  status = benchmark.RunBenchmark();
-  if (status != 0) {
-    MS_LOG(ERROR) << "Run Benchmark "
-                  << flags.model_file_.substr(flags.model_file_.find_last_of(DELIM_SLASH) + 1).c_str()
-                  << " Failed : " << status;
-    std::cerr << "Run Benchmark " << flags.model_file_.substr(flags.model_file_.find_last_of(DELIM_SLASH) + 1).c_str()
-              << " Failed : " << status << std::endl;
-    return RET_ERROR;
+  for (int i = 0; i < flags.session_loop_count_; i++) {
+    status = benchmark.RunBenchmark();
+    if (status != 0) {
+      MS_LOG(ERROR) << "Run Benchmark "
+                    << flags.model_file_.substr(flags.model_file_.find_last_of(DELIM_SLASH) + 1).c_str()
+                    << " Failed : " << status;
+      std::cerr << "Run Benchmark " << flags.model_file_.substr(flags.model_file_.find_last_of(DELIM_SLASH) + 1).c_str()
+                << " Failed : " << status << std::endl;
+      return RET_ERROR;
+    }
   }
 
   MS_LOG(INFO) << "Run Benchmark " << flags.model_file_.substr(flags.model_file_.find_last_of(DELIM_SLASH) + 1).c_str()
