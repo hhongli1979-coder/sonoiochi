@@ -196,4 +196,3 @@ def metrics(pred_data):
     E.accumulate()
     E.summarize()
     return E.stats[0]
-coco_eval.py
