@@ -15,10 +15,13 @@
  */
 
 #include <jni.h>
+#include <mutex>
 #include "common/ms_log.h"
 #include "common/jni_utils.h"
 #include "include/lite_session.h"
 #include "include/errorcode.h"
+
+std::mutex mtx;
 
 extern "C" JNIEXPORT jlong JNICALL Java_com_mindspore_lite_LiteSession_createSession(JNIEnv *env, jobject thiz,
                                                                                      jlong ms_config_ptr) {
@@ -75,7 +78,9 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_mindspore_lite_LiteSession_runGra
     return (jboolean) false;
   }
   auto *lite_session_ptr = static_cast<mindspore::session::LiteSession *>(pointer);
+  mtx.lock();
   auto ret = lite_session_ptr->RunGraph();
+  mtx.unlock();
   return (jboolean)(ret == mindspore::lite::RET_OK);
 }
 
