@@ -51,3 +51,4 @@ class FPN(nn.Cell):
         multi_feature = (P3, P4, P5, P6, P7)
 
         return multi_feature
+        
