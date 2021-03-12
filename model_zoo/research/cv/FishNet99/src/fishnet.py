@@ -1,7 +1,6 @@
 import mindspore
 import mindspore.nn as nn
 import mindspore.ops.operations as P
-from mindspore import ms_function
 
 
 class upsample_ms(nn.Cell):
@@ -33,7 +32,7 @@ def _bn_relu_conv(in_c, out_c, **conv_kwargs):
     ])
 
 
-class ResBlock_with_shortcut(nn.Cell):  # 6_1
+class ResBlock_with_shortcut(nn.Cell):
     """
     Construct Basic Bottle-necked Residual Block module.
     Args:
@@ -188,7 +187,7 @@ class channel_reduction_ms(nn.Cell):
         return x
 
 
-class FishTail(nn.Cell):  # 4
+class FishTail(nn.Cell):
     """
     Construct FishTail module.
     Each instances corresponds to each stages.
@@ -241,7 +240,7 @@ class Bridge(nn.Cell):
         ])
 
         self.se_block = nn.SequentialCell([
-            nn.BatchNorm2d(num_features=ch * 2, momentum=0.9),  # eps=0.001
+            nn.BatchNorm2d(num_features=ch * 2, momentum=0.9),
             nn.ReLU(),
             adaptiveavgpool2d_ms(),
             nn.Conv2d(in_channels=ch * 2, out_channels=ch // 16, kernel_size=1, pad_mode='pad', has_bias=True
@@ -258,11 +257,10 @@ class Bridge(nn.Cell):
         x = self.stem(x)
         att = self.se_block(x)
         out = self.layers_Bridge(x)
-
         return self.add_3(self.mul_(out, att), att)
 
 
-class FishBody_0(nn.Cell):  # 8
+class FishBody_0(nn.Cell):
     """Construct FishBody module.
     Each instances corresponds to each stages.
     Args:in_c : Number of channels in the input image
@@ -279,7 +277,6 @@ class FishBody_0(nn.Cell):  # 8
     def __init__(self, in_c, out_c, num_blk, trans_in_c, num_trans, dilation=1):
         super(FishBody_0, self).__init__()
         self.layer_FishBody = UpStage(in_c, out_c, num_blk, dilation=dilation)
-
         self.add_up = par_ms_0()
         self.transfer = TransferBlock(trans_in_c, num_trans)
         self.concat = P.Concat(1)
@@ -318,7 +315,6 @@ class FishBody_1(nn.Cell):
     def __init__(self, in_c, out_c, num_blk, trans_in_c, num_trans, dilation=1):
         super(FishBody_1, self).__init__()
         self.layer_FishBody = UpStage(in_c, out_c, num_blk, dilation=dilation)
-
         self.add_up = par_ms_1()
         self.transfer = TransferBlock(trans_in_c, num_trans)
         self.concat = P.Concat(1)
@@ -357,7 +353,6 @@ class FishBody_2(nn.Cell):
     def __init__(self, in_c, out_c, num_blk, trans_in_c, num_trans, dilation=1):
         super(FishBody_2, self).__init__()
         self.layer_FishBody = UpStage(in_c, out_c, num_blk, dilation=dilation)
-
         self.add_up = par_ms_2()
         self.transfer = TransferBlock(trans_in_c, num_trans)
         self.concat = P.Concat(1)
@@ -411,10 +406,11 @@ class FishHead(nn.Cell):
         return self.concat_((x, trans_x))
 
 
+# fishnet.py
 def _conv_bn_relu(in_ch, out_ch, stride=1):
     return nn.SequentialCell([nn.Conv2d(in_channels=in_ch, out_channels=out_ch, kernel_size=3, stride=stride,
                                         pad_mode='pad', padding=1, has_bias=False, weight_init='HeUniform'),
-                              nn.BatchNorm2d(num_features=out_ch, momentum=0.9),
+                              nn.BatchNorm2d(num_features=out_ch, momentum=0.9),  # eps=0.001
                               nn.ReLU()])
 
 
@@ -442,7 +438,6 @@ class Fishnet(nn.Cell):
                  body_num_blk=[], body_num_trans=[],
                  head_num_blk=[], head_num_trans=[],
                  tail_channels=[], body_channels=[], head_channels=[]):
-
         super(Fishnet, self).__init__()
 
         self.stem = nn.SequentialCell([
@@ -518,7 +513,6 @@ class Fishnet(nn.Cell):
             head_features.append(h(last_feature, body))
 
         out = self.classifier(head_features[-1])
-
         out = self.squeeze_(out)
         out = self.squeeze_(out)
         return out
@@ -545,12 +539,13 @@ def _calc_channel(start_c, num_blk):
                          (832, 832),   + 768
                          (1600, 1600)] + 512
     """
-
+    # tail channels
     tail_channels = [start_c]
     for i in range(num_blk):
         tail_channels.append(tail_channels[-1] * 2)
     print("Tail Channels : ", tail_channels)
 
+    # body channels
     in_c, transfer_c = tail_channels[-1], tail_channels[-2]
     body_channels = [(in_c, in_c), (in_c + transfer_c, (in_c + transfer_c) // 2)]
     for i in range(1, num_blk - 1):
@@ -584,7 +579,6 @@ def fish99(num_cls=1000):
 
     net_channel = _calc_channel(start_c, len(tail_num_blk))
 
-    # 1 ==> 3
     return Fishnet(start_c, num_cls,
                    tail_num_blk, bridge_num_blk,
                    body_num_blk, body_num_trans,
