@@ -111,3 +111,4 @@ if __name__ == '__main__':
 
     print("Start Eval!")
     retinanet_eval(mindrecord_file, config.checkpoint_path)
+    
