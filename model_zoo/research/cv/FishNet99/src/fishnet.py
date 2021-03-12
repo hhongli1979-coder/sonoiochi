@@ -1,6 +1,7 @@
 import mindspore
 import mindspore.nn as nn
 import mindspore.ops.operations as P
+from mindspore import ms_function
 
 
 class upsample_ms(nn.Cell):
