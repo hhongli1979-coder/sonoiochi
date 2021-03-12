@@ -33,4 +33,3 @@ def filter_checkpoint_parameter(param_dict):
     for key in list(param_dict.keys()):
         if 'multi_loc_layers' in key or 'multi_cls_layers' in key:
             del param_dict[key]
-init_params.py
