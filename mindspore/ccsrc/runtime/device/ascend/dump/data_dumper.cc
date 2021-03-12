@@ -395,36 +395,100 @@ void DataDumper::DumpKernelInput(const CNodePtr &kernel, void *args, NotNull<aic
     return;
   }
   MS_LOG(INFO) << "[DataDump] DumpKernelInput start. Kernel:" << kernel->fullname_with_scope();
+  auto op_name = AnfAlgo::GetCNodeName(kernel);
+  if (op_name == kAtomicAddrCleanOpName) {
+    if (AnfAlgo::GetKernelType(kernel) == TBE_KERNEL) {
+      DumpTbeAtomicCleanInput(kernel, args, task);
+    } else if (AnfAlgo::GetKernelType(kernel) == AKG_KERNEL) {
+      DumpAkgAtomicCleanInput(kernel, args, task);
+    } else {
+      MS_LOG(EXCEPTION) << "Invalid AtomicClean kernel typel";
+    }
+  } else {
+    DumpNormalKernelInput(kernel, args, task);
+  }
+}
+
+void DataDumper::DumpNormalKernelInput(const CNodePtr &kernel, void *args, NotNull<aicpu::dump::Task *> task) {
   auto input_size = AnfAlgo::GetInputTensorNum(kernel);
   uint64_t offset = 0;
   for (size_t i = 0; i < input_size; ++i) {
-    aicpu::dump::Input input;
     auto input_node_with_index = AnfAlgo::GetPrevNodeOutput(kernel, i);
     auto input_node = input_node_with_index.first;
     auto input_index = input_node_with_index.second;
-    std::string output_format = AnfAlgo::GetOutputFormat(input_node, input_index);
-    auto output_type = AnfAlgo::GetOutputDeviceDataType(input_node, input_index);
-    if (output_type == kTypeUnknown) {
-      MS_LOG(WARNING) << "[DataDump] It is not suggested to use a lonely weight parameter as the output of graph";
-      output_type = AnfAlgo::GetOutputInferDataType(input_node, input_index);
-    }
-    auto output_shape = AnfAlgo::GetOutputDeviceShape(input_node, input_index);
-
-    input.set_data_type(GeTypesConvert::GetGeDataType(output_type));
-    input.set_format(GeTypesConvert::GetGeFormat(output_format, output_shape.size()));
-    MS_EXCEPTION_IF_NULL(input.mutable_shape());
-    for (auto dim : output_shape) {
-      input.mutable_shape()->add_dim(dim);
-    }
-    input.set_address(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(args)) + offset);
-    // device  address data size
-    auto address = AnfAlgo::GetPrevNodeOutputAddr(kernel, i);
-    MS_EXCEPTION_IF_NULL(address);
-    input.set_size(address->GetSize());
-    MS_LOG(INFO) << "[DataDump] input " << i << " address size:" << input.size();
-    MS_EXCEPTION_IF_NULL(task->mutable_input());
-    task->mutable_input()->Add(std::move(input));
+    SetInputDumpTask(input_node, input_index, static_cast<uint64_t>(reinterpret_cast<uintptr_t>(args)) + offset, task);
     offset += sizeof(void *);
+  }
+}
+
+void DataDumper::SetInputDumpTask(const AnfNodePtr &pre_node, size_t index, uint64_t secondary_ptr,
+                                  NotNull<aicpu::dump::Task *> task) {
+  aicpu::dump::Input input;
+  auto address = AnfAlgo::GetOutputAddr(pre_node, index);
+  auto pre_output_format = AnfAlgo::GetOutputFormat(pre_node, index);
+  auto pre_output_dtype = AnfAlgo::GetOutputDeviceDataType(pre_node, index);
+  if (pre_output_dtype == kTypeUnknown) {
+    MS_LOG(WARNING) << "[DataDump] It is not suggested to use a lonely weight parameter as the output of graph";
+    pre_output_dtype = AnfAlgo::GetOutputInferDataType(pre_node, index);
+  }
+  auto pre_output_shape = AnfAlgo::GetOutputDeviceShape(pre_node, index);
+
+  input.set_format(GeTypesConvert::GetGeFormat(pre_output_format, pre_output_shape.size()));
+  input.set_data_type(GeTypesConvert::GetGeDataType(pre_output_dtype));
+  input.set_address(secondary_ptr);
+  MS_EXCEPTION_IF_NULL(address);
+  input.set_size(address->GetSize());
+
+  MS_EXCEPTION_IF_NULL(input.mutable_shape());
+  for (auto dim : pre_output_shape) {
+    input.mutable_shape()->add_dim(dim);
+  }
+
+  MS_EXCEPTION_IF_NULL(task->mutable_input());
+  task->mutable_input()->Add(std::move(input));
+  MS_LOG(INFO) << "[DumpData] input " << index << " address size " << input.size();
+}
+
+void DataDumper::DumpAkgAtomicCleanInput(const CNodePtr &kernel, void *args, NotNull<aicpu::dump::Task *> task) {
+  MS_EXCEPTION_IF_NULL(kernel);
+  if (!AnfAlgo::HasNodeAttr(kAttrAtomicOutputIndexs, kernel)) {
+    return;
+  }
+  auto clean_output_indexs = AnfAlgo::GetNodeAttr<std::vector<size_t>>(kernel, kAttrAtomicOutputIndexs);
+  auto graph = kernel->func_graph();
+  MS_EXCEPTION_IF_NULL(graph);
+  auto manager = graph->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  auto &node_users = manager->node_users();
+  if (node_users[kernel].empty()) {
+    MS_LOG(EXCEPTION) << "Node users of " << kernel->ToString() << " is empty.";
+  }
+  auto depend_node = node_users[kernel].pop().first;
+  if (!IsPrimitiveCNode(depend_node, prim::kPrimDepend)) {
+    MS_LOG(EXCEPTION) << "Checking Depend node failed";
+  }
+  if (node_users[depend_node].empty()) {
+    MS_LOG(EXCEPTION) << "Node users of " << depend_node->ToString() << " is empty.";
+  }
+  auto post_node = node_users[depend_node].pop().first;
+  uint64_t offset = 0;
+  for (size_t clean_index : clean_output_indexs) {
+    SetInputDumpTask(post_node, clean_index, static_cast<uint64_t>(reinterpret_cast<uintptr_t>(args)) + offset, task);
+    offset += sizeof(void *);
+  }
+}
+
+void DataDumper::DumpTbeAtomicCleanInput(const CNodePtr &kernel, void *args, NotNull<aicpu::dump::Task *> task) {
+  MS_EXCEPTION_IF_NULL(kernel->inputs()[1]);
+  auto pre_node = (kernel->inputs()[1])->cast<CNodePtr>();
+  // set clean output addr
+  if (AnfAlgo::HasNodeAttr(kAttrAtomicOutputIndexs, pre_node)) {
+    auto clean_output_indexs = AnfAlgo::GetNodeAttr<std::vector<size_t>>(pre_node, kAttrAtomicOutputIndexs);
+    uint64_t offset = 0;
+    for (size_t clean_index : clean_output_indexs) {
+      SetInputDumpTask(pre_node, clean_index, static_cast<uint64_t>(reinterpret_cast<uintptr_t>(args)) + offset, task);
+      offset += sizeof(void *);
+    }
   }
 }
 }  // namespace ascend

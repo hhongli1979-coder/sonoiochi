@@ -67,6 +67,11 @@ class DataDumper {
   void GetNeedDumpKernelList(NotNull<std::map<std::string, CNodePtr> *> kernel_map) const;
   static void DumpKernelOutput(const CNodePtr &kernel, void *args, NotNull<aicpu::dump::Task *> task);
   static void DumpKernelInput(const CNodePtr &kernel, void *args, NotNull<aicpu::dump::Task *> task);
+  static void SetInputDumpTask(const AnfNodePtr &pre_node, size_t clean_index, uint64_t secondary_ptr,
+                               NotNull<aicpu::dump::Task *> task);
+  static void DumpTbeAtomicCleanInput(const CNodePtr &kernel, void *args, NotNull<aicpu::dump::Task *> task);
+  static void DumpAkgAtomicCleanInput(const CNodePtr &kernel, void *args, NotNull<aicpu::dump::Task *> task);
+  static void DumpNormalKernelInput(const CNodePtr &kernel, void *args, NotNull<aicpu::dump::Task *> task);
   static void RtLoadDumpData(const aicpu::dump::OpMappingInfo &dump_info, void **ptr);
 
   std::function<void *()> model_handle_;
