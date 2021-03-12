@@ -18,6 +18,8 @@ import os
 from mindspore._c_expression import PSContext
 
 _ps_context = None
+_PARAMETER_SERVER_MODE = "PARAMETER_SERVER"
+_FEDERATED_LEARNING_MODE = "FEDERATED_LEARNING"
 
 
 def ps_context():
@@ -33,11 +35,32 @@ def ps_context():
     return _ps_context
 
 _set_ps_context_func_map = {
-    "enable_ps": ps_context().set_ps_enable
+    "server_mode": ps_context().set_server_mode,
+    "ms_role": ps_context().set_ms_role,
+    "enable_ps": ps_context().set_ps_enable,
+    "worker_num": ps_context().set_worker_num,
+    "server_num": ps_context().set_server_num,
+    "scheduler_ip": ps_context().set_scheduler_ip,
+    "scheduler_port": ps_context().set_scheduler_port,
+    "fl_server_port": ps_context().set_fl_server_port,
+    "enable_fl_client": ps_context().set_fl_client_enable,
+    "enable_fl_secure": ps_context().set_fl_secure_enable,
+    "start_fl_job_cnt": ps_context().set_start_fl_job_cnt,
+    "fl_name": ps_context().set_fl_name,
+    "iteration_num": ps_context().set_iteration_num,
+    "epoch_num": ps_context().set_epoch_num,
+    "batch_size": ps_context().set_batch_size,
+    "cipher_t": ps_context().set_cipher_t,
+    "cipher_client_num": ps_context().set_cipher_client_num,
+    "share_client_ratio": ps_context().set_share_client_ratio,
+    "use_async_fed_avg": ps_context().set_use_async_fed_avg,
+    "async_fed_avg_alpha": ps_context().set_async_fed_avg_alpha
 }
 
 _get_ps_context_func_map = {
-    "enable_ps": ps_context().is_ps_mode
+    "enable_ps": ps_context().is_ps_enabled,
+    "server_mode": ps_context().server_mode,
+    "ms_role": ps_context().ms_role
 }
 
 def _get_ps_mode_rank():
@@ -109,6 +132,15 @@ def _reset_ps_context():
     - enable_ps: False.
     """
     ps_context().reset()
+
+def _is_ps_enabled():
+    return ps_context().is_ps_enabled()
+
+def _is_ps_mode():
+    return _get_ps_context("server_mode") == _PARAMETER_SERVER_MODE
+
+def _is_fl_mode():
+    return _get_ps_context("server_mode") == _FEDERATED_LEARNING_MODE
 
 def _is_role_worker():
     return ps_context().is_worker()
