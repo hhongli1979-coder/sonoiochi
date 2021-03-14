@@ -13,7 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """
-network config setting, will be used in main.py
+network config setting, will be used in reranker_and_reader_eval.py
 """
 from easydict import EasyDict as edict
 

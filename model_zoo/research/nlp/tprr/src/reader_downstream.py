@@ -21,7 +21,6 @@ from mindspore.ops import operations as P
 from mindspore import dtype as mstype
 
 
-batch_size = 16
 dst_type = mstype.float16
 dst_type2 = mstype.float32
 

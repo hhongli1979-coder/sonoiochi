@@ -15,14 +15,14 @@
 """main file"""
 
 from mindspore import context
-from src.utils import get_parse, cal_reranker_metrics, select_reader_dev_data
-from src.run_reranker import rerank
-from src.run_reader import read
+from src.rerank_and_reader_utils.py import get_parse, cal_reranker_metrics, select_reader_dev_data
+from src.reranker_eval import rerank
+from src.reader_eval import read
 from src.hotpot_evaluate_v1 import hotpotqa_eval
-from src.prepare_path_data import get_rerank_data
+from src.build_reranker_data import get_rerank_data
 
 
-def main():
+def rerank_and_retriever_eval():
     """main function"""
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     parser = get_parse()
@@ -51,4 +51,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    rerank_and_retriever_eval()

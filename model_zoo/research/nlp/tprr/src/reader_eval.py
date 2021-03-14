@@ -26,10 +26,9 @@ from transformers import AlbertTokenizer
 from mindspore import Tensor, ops
 from mindspore import dtype as mstype
 
-from src.data_generator import DataGenerator
-from src.utils import convert_to_tokens, make_wiki_id
-from src.READER import Reader
-from src.doc_db import DocDB
+from src.rerank_and_reader_data_generator import DataGenerator
+from src.rerank_and_reader_utils.py import convert_to_tokens, make_wiki_id, DocDB
+from src.reader import Reader
 
 
 def read(args):

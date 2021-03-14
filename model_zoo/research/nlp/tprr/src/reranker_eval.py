@@ -24,8 +24,8 @@ import numpy as np
 from mindspore import Tensor, ops
 from mindspore import dtype as mstype
 
-from src.data_generator import DataGenerator
-from src.RERANKER import Reranker
+from src.rerank_and_reader_data_generator import DataGenerator
+from src.reranker import Reranker
 
 
 def rerank(args):
