@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_NNACL_SOFTMAX_CROSS_ENTROPY_WITH_LOGIT_INFER_H_
-#define MINDSPORE_LITE_NNACL_SOFTMAX_CROSS_ENTROPY_WITH_LOGIT_INFER_H_
+#ifndef MINDSPORE_LITE_NNACL_INFER_SPARSE_SOFTMAX_CROSS_ENTROPY_WITH_LOGITS_INFER_H_
+#define MINDSPORE_LITE_NNACL_INFER_SPARSE_SOFTMAX_CROSS_ENTROPY_WITH_LOGITS_INFER_H_
 
 #include "nnacl/infer/common_infer.h"
 
@@ -28,4 +28,4 @@ int SparseSoftmaxCrossEntropyWithLogitsInferShape(const TensorC *const *inputs, 
 #ifdef __cplusplus
 }
 #endif
-#endif  // MINDSPORE_LITE_NNACL_SOFTMAX_CROSS_ENTROPY_WITH_LOGIT_INFER_H_
+#endif  // MINDSPORE_LITE_NNACL_INFER_SPARSE_SOFTMAX_CROSS_ENTROPY_WITH_LOGITS_INFER_H_

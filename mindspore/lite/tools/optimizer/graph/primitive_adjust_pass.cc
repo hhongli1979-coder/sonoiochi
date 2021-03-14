@@ -112,11 +112,11 @@ using mindspore::ops::kNameResizeBilinear;
 using mindspore::ops::kNameResizeNearestNeighbor;
 using mindspore::ops::kNameScale;
 using mindspore::ops::kNameSigmoid;
+using mindspore::ops::kNameSparseSoftmaxCrossEntropy;
 using mindspore::ops::kNameSub;
 using mindspore::ops::kNameTanh;
 using mindspore::ops::kNameTile;
 using mindspore::ops::kNameTopK;
-using mindspore::ops::kNameSparseSoftmaxCrossEntropy;
 
 namespace mindspore {
 namespace opt {
@@ -587,7 +587,6 @@ REGIST_PRIMITIVE_ADJUST(kNameSub, MoveAttrMapCommon<ops::SubFusion>)
 REGIST_PRIMITIVE_ADJUST(kNameTanh, MoveAttrMapActivation)
 REGIST_PRIMITIVE_ADJUST(kNameTile, MoveAttrMapCommon<ops::TileFusion>)
 REGIST_PRIMITIVE_ADJUST(kNameTopK, MoveAttrMapCommon<ops::TopKFusion>)
-REGIST_PRIMITIVE_ADJUST(kNameSparseSoftmaxCrossEntropy,
-                        MoveAttrMapCommon<ops::SparseSoftmaxCrossEntropyWithLogits>)
+REGIST_PRIMITIVE_ADJUST(kNameSparseSoftmaxCrossEntropy, MoveAttrMapCommon<ops::SparseSoftmaxCrossEntropyWithLogits>)
 }  // namespace opt
 }  // namespace mindspore

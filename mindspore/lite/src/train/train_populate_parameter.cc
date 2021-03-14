@@ -440,7 +440,6 @@ OpParameter *PopulateStridedSliceGradParameter(const void *prim) {
   memset(strided_slice_param, 0, sizeof(StridedSliceParameter));
 
   auto primitive = static_cast<const schema::Primitive *>(prim);
-  
   auto value = primitive->value_as_StridedSliceGrad();
   strided_slice_param->op_parameter_.type_ = primitive->value_type();
 
