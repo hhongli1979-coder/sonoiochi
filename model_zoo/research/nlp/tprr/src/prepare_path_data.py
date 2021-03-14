@@ -22,11 +22,22 @@ def judge(path, path_set, reverse=False, golds=None, mode='or'):
         return all(gold not in path for gold in golds)
 
 
+def get_context_and_sents(path, doc_db):
+    context = {}
+    sents = {}
+    for title in path:
+        para_info = doc_db.get_doc_info(title)
+        if title.endswith('_0'):
+            title = title[:-2]
+        context[title] = pickle.loads(para_info[1])
+        sents[title] = pickle.loads(para_info[2])
+    return context, sents
+
+
 def gen_dev_data(dev_file, db_path, topk_file):
     # ----------------------------------------db info-----------------------------------------------
     topk_data = read_json(topk_file)  # path
     doc_db = DocDB(db_path)  # db get offset
-    db_dict = {doc_id: 0 for doc_id in doc_db.get_doc_ids()}
     print('load db successfully!')
 
     # ---------------------------------------------supervision ------------------------------------------
@@ -71,16 +82,7 @@ def gen_dev_data(dev_file, db_path, topk_file):
 
         gold_path = list(map(lambda x: make_wiki_id(x, 0), gold_path)) if gold_path else None
         for path in all_titles:
-            context = {}
-            sents = {}
-            for title in path:
-                para_info = doc_db.get_doc_info(title)
-                assert para_info is not None
-                if title.endswith('_0'):
-                    title = title[:-2]
-                context[title] = pickle.loads(para_info[1])
-                sents[title] = pickle.loads(para_info[2])
-
+            context, sents = get_context_and_sents(path, doc_db)
             ans_label = int(gold_path[0] in path and gold_path[1] in path) if gold_path else None
 
             new_dev_data.append({
