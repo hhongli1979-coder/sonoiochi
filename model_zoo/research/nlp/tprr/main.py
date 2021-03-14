@@ -17,7 +17,7 @@
 from mindspore import context
 from src.utils import get_parse, cal_reranker_metrics, select_reader_dev_data
 from src.run_reranker import rerank
-from src.run_reader import reader
+from src.run_reader import read
 from src.hotpot_evaluate_v1 import hotpotqa_eval
 from src.prepare_path_data import get_rerank_data
 
@@ -43,7 +43,7 @@ def main():
         select_reader_dev_data(args)
 
     if args.run_reader:
-        reader(args)
+        read(args)
 
     if args.cal_reader_metrics:
         metrics = hotpotqa_eval(args.reader_result_file, args.dev_gold_file)

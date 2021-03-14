@@ -32,7 +32,7 @@ from src.READER import Reader
 from src.doc_db import DocDB
 
 
-def reader(args):
+def read(args):
     """reader function"""
     db_file = args.wiki_db_file
     reader_feature_file = args.reader_feature_file
@@ -77,7 +77,7 @@ def reader(args):
 
     print("start reading ...")
 
-    for step, batch in tqdm(enumerate(generator)):
+    for _, batch in tqdm(enumerate(generator)):
         input_ids = Tensor(batch["context_idxs"], mstype.int32)
         attn_mask = Tensor(batch["context_mask"], mstype.int32)
         token_type_ids = Tensor(batch["segment_idxs"], mstype.int32)
@@ -141,6 +141,3 @@ def reader(args):
     t2 = time()
 
     print(f"reader cost time: {t2-t1} s")
-
-
-

@@ -223,7 +223,7 @@ def convert_example_to_features(tokenizer, args, examples):
         title_start_mapping, title_end_mapping = generate_mapping(len(example.doc_tokens),
                                                                   example.title_start_end_position)
         _, sent_end_mapping = generate_mapping(len(example.doc_tokens),
-                                                                example.sent_start_end_position)
+                                               example.sent_start_end_position)
         all_doc_tokens += all_query_tokens
 
         for (idx, token) in enumerate(example.doc_tokens):

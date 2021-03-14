@@ -115,7 +115,7 @@ class Module17(nn.Cell):
         self.matmul_0 = nn.MatMul()
         self.matmul_0_w = Parameter(Tensor(np.random.uniform(0, 1, (4096, 1)).astype(np.float32)), name=None)
         self.add_1 = P.Add()
-        self.add_1_bias = Parameter(Tensor(np.random.uniform(0, 1, (1, )).astype(np.float32)), name=None)
+        self.add_1_bias = Parameter(Tensor(np.random.uniform(0, 1, (1,)).astype(np.float32)), name=None)
 
     def construct(self, x):
         """construct function"""
@@ -166,33 +166,33 @@ class Reader_Downstream(nn.Cell):
         """init function"""
         super(Reader_Downstream, self).__init__()
         self.module16_0 = Module16(module15_0_matmul_0_weight_shape=(4096, 8192),
-                                   module15_0_add_1_bias_shape=(8192, ),
-                                   normmodule_0_mul_8_w_shape=(8192, ),
-                                   normmodule_0_add_9_bias_shape=(8192, ))
+                                   module15_0_add_1_bias_shape=(8192,),
+                                   normmodule_0_mul_8_w_shape=(8192,),
+                                   normmodule_0_add_9_bias_shape=(8192,))
         self.add_74 = P.Add()
-        self.add_74_bias = Parameter(Tensor(np.random.uniform(0, 1, (1, )).astype(np.float32)), name=None)
+        self.add_74_bias = Parameter(Tensor(np.random.uniform(0, 1, (1,)).astype(np.float32)), name=None)
         self.module16_1 = Module16(module15_0_matmul_0_weight_shape=(4096, 8192),
-                                   module15_0_add_1_bias_shape=(8192, ),
-                                   normmodule_0_mul_8_w_shape=(8192, ),
-                                   normmodule_0_add_9_bias_shape=(8192, ))
+                                   module15_0_add_1_bias_shape=(8192,),
+                                   normmodule_0_mul_8_w_shape=(8192,),
+                                   normmodule_0_add_9_bias_shape=(8192,))
         self.add_75 = P.Add()
-        self.add_75_bias = Parameter(Tensor(np.random.uniform(0, 1, (1, )).astype(np.float32)), name=None)
+        self.add_75_bias = Parameter(Tensor(np.random.uniform(0, 1, (1,)).astype(np.float32)), name=None)
         self.module17_0 = Module17(module15_0_matmul_0_weight_shape=(4096, 4096),
-                                   module15_0_add_1_bias_shape=(4096, ),
-                                   normmodule_0_mul_8_w_shape=(4096, ),
-                                   normmodule_0_add_9_bias_shape=(4096, ))
+                                   module15_0_add_1_bias_shape=(4096,),
+                                   normmodule_0_mul_8_w_shape=(4096,),
+                                   normmodule_0_add_9_bias_shape=(4096,))
         self.module10_0 = Module10()
         self.module17_1 = Module17(module15_0_matmul_0_weight_shape=(4096, 4096),
-                                   module15_0_add_1_bias_shape=(4096, ),
-                                   normmodule_0_mul_8_w_shape=(4096, ),
-                                   normmodule_0_add_9_bias_shape=(4096, ))
+                                   module15_0_add_1_bias_shape=(4096,),
+                                   normmodule_0_mul_8_w_shape=(4096,),
+                                   normmodule_0_add_9_bias_shape=(4096,))
         self.module10_1 = Module10()
         self.gather_6_input_weight = Tensor(np.array(0))
         self.gather_6_axis = 1
         self.gather_6 = P.Gather()
         self.dense_13 = nn.Dense(in_channels=4096, out_channels=4096, has_bias=True)
         self.relu_18 = nn.ReLU()
-        self.normmodule_0 = NormModule(mul_8_w_shape=(4096, ), add_9_bias_shape=(4096, ))
+        self.normmodule_0 = NormModule(mul_8_w_shape=(4096,), add_9_bias_shape=(4096,))
         self.dense_73 = nn.Dense(in_channels=4096, out_channels=3, has_bias=True)
 
     def construct(self, x, x0, x1, x2):
@@ -212,8 +212,3 @@ class Reader_Downstream(nn.Cell):
         normmodule_0_opt = self.normmodule_0(opt_relu_18)
         opt_dense_73 = self.dense_73(normmodule_0_opt)
         return opt_dense_73, opt_module10_0, opt_module10_1, opt_add_74, opt_add_75
-
-
-
-
-

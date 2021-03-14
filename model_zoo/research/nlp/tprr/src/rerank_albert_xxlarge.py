@@ -81,7 +81,7 @@ class MultiHeadAttn(nn.Cell):
     def __init__(self, batch_size, passthrough_w_0, passthrough_w_1, passthrough_w_2):
         """init function"""
         super(MultiHeadAttn, self).__init__()
-        self.batch_size= batch_size
+        self.batch_size = batch_size
         self.matmul_0 = nn.MatMul()
         self.matmul_0_w = Parameter(Tensor(np.random.uniform(0, 1, (4096, 4096)).astype(np.float32)), name=None)
         self.matmul_1 = nn.MatMul()
@@ -225,7 +225,7 @@ class Rerank_Albert(nn.Cell):
         self.expanddims_3 = P.ExpandDims()
         self.expanddims_3_axis = 2
         self.cast_5 = P.Cast()
-        self.cast_5_to = mindspore.float32
+        self.cast_5_to = mstype.float32
         self.sub_7 = P.Sub()
         self.sub_7_bias = 1.0
         self.mul_9 = P.Mul()
@@ -275,5 +275,3 @@ class Rerank_Albert(nn.Cell):
             opt = self.module34_0(opt, opt_mul_9)
             opt = self.layernorm1_1(opt)
         return opt
-
-

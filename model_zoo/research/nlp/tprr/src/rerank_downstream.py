@@ -38,9 +38,9 @@ class Rerank_Downstream(nn.Cell):
         self.sqrt_8 = P.Sqrt()
         self.div_9 = P.Div()
         self.mul_10 = P.Mul()
-        self.mul_10_w = Parameter(Tensor(np.random.uniform(0, 1, (8192, )).astype(np.float32)), name=None)
+        self.mul_10_w = Parameter(Tensor(np.random.uniform(0, 1, (8192,)).astype(np.float32)), name=None)
         self.add_11 = P.Add()
-        self.add_11_bias = Parameter(Tensor(np.random.uniform(0, 1, (8192, )).astype(np.float32)), name=None)
+        self.add_11_bias = Parameter(Tensor(np.random.uniform(0, 1, (8192,)).astype(np.float32)), name=None)
         self.dense_12 = nn.Dense(in_channels=8192, out_channels=2, has_bias=True)
 
     def construct(self, x):
@@ -59,5 +59,3 @@ class Rerank_Downstream(nn.Cell):
         opt_add_11 = self.add_11(opt_mul_10, self.add_11_bias)
         opt_dense_12 = self.dense_12(opt_add_11)
         return opt_dense_12
-
-

@@ -1,13 +1,3 @@
-from collections import defaultdict
-import collections
-import logging
-import unicodedata
-import json
-from tqdm import tqdm
-import argparse
-import pickle
-import numpy as np
-from transformers import BasicTokenizer
 # Copyright 2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -24,7 +14,19 @@ from transformers import BasicTokenizer
 # ============================================================================
 """utils"""
 
+import argparse
+from collections import defaultdict
+import collections
+import logging
+import unicodedata
+import json
 import gzip
+import pickle
+from tqdm import tqdm
+
+import numpy as np
+from transformers import BasicTokenizer
+
 
 logger = logging.getLogger(__name__)
 
@@ -151,7 +153,7 @@ def select_reader_dev_data(args):
     rerank_unique_ids = defaultdict(int)
     feature_unique_ids = defaultdict(int)
 
-    for qas_id, res in tqdm(rerank_result.items(), desc="get rerank unique ids"):
+    for _, res in tqdm(rerank_result.items(), desc="get rerank unique ids"):
         rerank_unique_ids[res[0]] = True
     print(f"rerank result num is {len(rerank_unique_ids)}")
 
@@ -316,9 +318,8 @@ def cal_reranker_metrics(dev_gold_file, rerank_result_file):
     with open(rerank_result_file, 'rb') as f:
         rerank_result = json.load(f)
 
-    error_ids = []
     cnt = 0
-    all = len(gt)
+    all_ = len(gt)
 
     cnt_c = 0
     cnt_b = 0
@@ -335,39 +336,27 @@ def cal_reranker_metrics(dev_gold_file, rerank_result_file):
             print(f"{q_type} is a error question type!!!")
 
     for item in tqdm(gt, desc="cal pem"):
-        try:
-            id = item["_id"]
-            pred = rerank_result[id][1]
-            sps = item["supporting_facts"]
-            q_type = item["type"]
+        _id = item["_id"]
 
-            gold = []
-            for t in sps:
-                gold.append(normalize_title(t[0]))
-            gold = set(gold)
+        pred = rerank_result[_id][1]
+        sps = item["supporting_facts"]
+        q_type = item["type"]
+        gold = []
+        for t in sps:
+            gold.append(normalize_title(t[0]))
+        gold = set(gold)
+        flag = True
+        for t in gold:
+            if t not in pred:
+                flag = False
+                break
+        if flag:
+            cnt += 1
+            if q_type == "comparison":
+                cnt_c += 1
+            elif q_type == "bridge":
+                cnt_b += 1
+            else:
+                print(f"{q_type} is a error question type!!!")
 
-            flag = True
-            for t in gold:
-                if t not in pred:
-                    flag = False
-                    break
-
-            if flag == True:
-                cnt += 1
-            if flag == True:
-                if q_type == "comparison":
-                    cnt_c += 1
-                elif q_type == "bridge":
-                    cnt_b += 1
-                else:
-                    print(f"{q_type} is a error question type!!!")
-        except:
-            error_ids.append(id)
-
-    with open("error_ids.json", 'w') as f:
-        json.dump(error_ids, f)
-
-    print("error id num: {}".format(len(error_ids)))
-
-    return cnt/all, cnt_c/all_c, cnt_b/all_b
-
+    return cnt/all_, cnt_c/all_c, cnt_b/all_b

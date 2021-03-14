@@ -15,10 +15,10 @@
 """execute reranker"""
 
 import json
-from tqdm import tqdm
-from collections import defaultdict
 import random
+from collections import defaultdict
 from time import time
+from tqdm import tqdm
 import numpy as np
 
 from mindspore import Tensor, ops
@@ -55,7 +55,7 @@ def rerank(args):
 
     print("start re-ranking ...")
 
-    for step, batch in tqdm(enumerate(generator)):
+    for _, batch in tqdm(enumerate(generator)):
         input_ids = Tensor(batch["context_idxs"], mstype.int32)
         attn_mask = Tensor(batch["context_mask"], mstype.int32)
         token_type_ids = Tensor(batch["segment_idxs"], mstype.int32)
