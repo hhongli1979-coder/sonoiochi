@@ -150,8 +150,8 @@ def convert_example_to_features(tokenizer, args, examples):
                 all_query_tokens.append(sub_token)
             ques_orig_to_tok_back_index.append(len(all_query_tokens) - 1)
 
-        all_query_tokens = all_query_tokens[:64 - 1]
-        tok_to_orig_index = tok_to_orig_index[:64 - 1]
+        all_query_tokens = all_query_tokens[:63]
+        tok_to_orig_index = tok_to_orig_index[:63]
         assert len(tok_to_orig_index) == len(all_query_tokens)
         all_query_tokens.append(marker['q'][-1])
         tok_to_orig_index.append(-1)
