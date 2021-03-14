@@ -9,7 +9,6 @@ MULTI_SEP_TOKENS_TOKENIZERS_SET = {"roberta", "camembert", "bart"}
 def judge_para(data):
     for para, para_tokens in data["context"].items():
         if len(para_tokens) == 1:
-            assert data['is_impossible'] is True
             return False
     return True
 
@@ -91,7 +90,6 @@ def read_hotpot_examples(path_data):
                 if para in para2id:
                     sup_para_id.add(para2id[para])
         sup_para_id = list(sup_para_id)
-        assert len(sup_para_id) <= 2
 
         example = Example(
             qas_id=qid,
@@ -139,17 +137,7 @@ def convert_example_to_features(tokenizer, args, examples):
 
         # -------------------------------------------for query---------------------------------------------
         for (idx, token) in enumerate(example.question_tokens):
-            if tokenizer.__class__.__name__ in [
-                "RobertaTokenizer",
-                "LongformerTokenizer",
-                "BartTokenizer",
-                "RobertaTokenizerFast",
-                "LongformerTokenizerFast",
-                "BartTokenizerFast",
-            ]:
-                sub_tokens = tokenizer.tokenize(token, add_prefix_space=True)
-            else:
-                sub_tokens = tokenizer.tokenize(token)
+            sub_tokens = tokenizer.tokenize(token)
 
             ques_orig_to_tok_index.append(len(all_query_tokens))
             tok_to_orig_index, all_query_tokens = add_sub_token(sub_tokens, idx, tok_to_orig_index, all_query_tokens)
@@ -172,48 +160,31 @@ def convert_example_to_features(tokenizer, args, examples):
         all_doc_tokens += all_query_tokens
 
         for (idx, token) in enumerate(example.doc_tokens):
-            if tokenizer.__class__.__name__ in [
-                "RobertaTokenizer",
-                "LongformerTokenizer",
-                "BartTokenizer",
-                "RobertaTokenizerFast",
-                "LongformerTokenizerFast",
-                "BartTokenizerFast",
-            ]:
-                sub_tokens = tokenizer.tokenize(token, add_prefix_space=True)
-            else:
-                sub_tokens = tokenizer.tokenize(token)
+            sub_tokens = tokenizer.tokenize(token)
 
             if title_start_mapping[idx] == 1:
                 all_doc_tokens.append(marker['para'][0])
                 tok_to_orig_index.append(-1)
-                assert len(tok_to_orig_index) == len(all_doc_tokens)
 
             # orig: position in doc tokens tok: global tokenized tokens (start)
             orig_to_tok_index.append(len(all_doc_tokens))
-            for sub_token in sub_tokens:
-                # orig: global position
-                tok_to_orig_index.append(idx + len(example.question_tokens))
-                all_doc_tokens.append(sub_token)
+            tok_to_orig_index, all_doc_tokens = add_sub_token(sub_tokens, idx + len(example.question_tokens),
+                                                              tok_to_orig_index, all_doc_tokens)
             orig_to_tok_back_index.append(len(all_doc_tokens) - 1)
 
             if title_end_mapping[idx] == 1:
-                assert sent_end_mapping[idx] != 1
                 all_doc_tokens.append(marker['para'][1])
                 tok_to_orig_index.append(-1)
-                assert len(tok_to_orig_index) == len(all_doc_tokens)
 
             if sent_end_mapping[idx] == 1:
                 all_doc_tokens.append(marker['sent'][0])
                 tok_to_orig_index.append(-1)
-                assert len(tok_to_orig_index) == len(all_doc_tokens)
 
         # -----------------------------------for sentence-------------------------------------------------
         sentence_spans = []
         for sent_span in example.sent_start_end_position:
             sent_start_position = orig_to_tok_index[sent_span[0]]
             sent_end_position = orig_to_tok_back_index[sent_span[1]]
-            assert all_doc_tokens[sent_end_position + 1] == marker['sent'][0]
             # including marker
             sentence_spans.append((sent_start_position, sent_end_position + 1))
 
@@ -222,14 +193,12 @@ def convert_example_to_features(tokenizer, args, examples):
         for title_span, para_span in zip(example.title_start_end_position, example.para_start_end_position):
             para_start_position = orig_to_tok_index[title_span[0]]
             para_end_position = orig_to_tok_back_index[para_span[1]]
-            assert all_doc_tokens[para_start_position - 1] == marker['para'][0]
             # including [t] [s]
 
             if para_end_position + 1 < len(all_doc_tokens) and all_doc_tokens[para_end_position + 1] == \
                     marker['sent'][0]:
                 para_spans.append((para_start_position - 1, para_end_position + 1, para_span[2]))
             else:
-                assert marker['sent'][0] in all_doc_tokens[para_start_position - 1: para_end_position + 1]
                 para_spans.append((para_start_position - 1, para_end_position, para_span[2]))
 
         # -----------------------------------remove sent > max seq length-----------------------------------------
@@ -242,7 +211,6 @@ def convert_example_to_features(tokenizer, args, examples):
                 continue
             sentence_spans = sentence_spans[:sent_max_index]
             max_tok_length = sentence_spans[-1][1]  # max_tok_length [s]
-            assert all_doc_tokens[max_tok_length] == marker['sent'][0]
 
             # max end index: max_tok_length
             para_max_index = _largest_valid_index(para_spans, max_tok_length + 1)
@@ -257,13 +225,10 @@ def convert_example_to_features(tokenizer, args, examples):
             para_spans.append((max_para_span[0], max_tok_length, max_para_span[2]))
 
             all_doc_tokens = all_doc_tokens[:max_tok_length + 1]
-            assert max_tok_length <= args.seq_len - 1
 
         sentence_spans = sentence_spans[:min(max_sent_cnt, args.max_sent_num)]
 
         # ----------------------------------------Padding Document-----------------------------------------------------
-        assert sentence_spans[-1][1] < args.seq_len
-        assert para_spans[-1][1] == len(all_doc_tokens) - 1
         if len(all_doc_tokens) > args.seq_len:
             st, en, title = para_spans[-1]
             para_spans[-1] = (st, args.seq_len - 1, title)
