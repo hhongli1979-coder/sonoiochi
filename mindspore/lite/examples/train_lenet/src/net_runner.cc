@@ -36,9 +36,9 @@
 using mindspore::dataset::Dataset;
 using mindspore::dataset::Mnist;
 using mindspore::dataset::TensorOperation;
+using mindspore::dataset::transforms::TypeCast;
 using mindspore::dataset::vision::Normalize;
 using mindspore::dataset::vision::Resize;
-using mindspore::dataset::transforms::TypeCast;
 using mindspore::lite::AccuracyMetrics;
 using mindspore::session::TrainLoopCallBack;
 using mindspore::session::TrainLoopCallBackData;
