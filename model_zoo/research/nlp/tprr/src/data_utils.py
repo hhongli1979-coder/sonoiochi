@@ -27,7 +27,7 @@ logging.basicConfig(format='%(asctime)s - %(levelname)s - %(name)s -   %(message
 logger = logging.getLogger(__name__)
 
 
-class Example(object):
+class Example:
     """A single example of data"""
     def __init__(self,
                  qas_id,
@@ -57,7 +57,7 @@ class Example(object):
         self.title_start_end_position = title_start_end_position
 
 
-class InputFeatures(object):
+class InputFeatures:
     """A single set of features of data."""
 
     def __init__(self,
@@ -176,9 +176,7 @@ def convert_text_to_tokens(context_text, return_word_start=False):
 
     if not return_word_start:
         return doc_tokens, char_to_word_offset
-    else:
-        assert len(words_start_idx) == len(doc_tokens)
-        return doc_tokens, char_to_word_offset, words_start_idx
+    return doc_tokens, char_to_word_offset, words_start_idx
 
 
 def read_json(eval_file_name):
@@ -290,4 +288,3 @@ def lower(text):
 def normalize_answer(s):
     """Lower text and remove punctuation, articles and extra whitespace."""
     return white_space_fix(remove_articles(remove_punc(lower(s))))
-

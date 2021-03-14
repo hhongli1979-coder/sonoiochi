@@ -76,7 +76,7 @@ def gen_dev_data(dev_file, db_path, topk_file):
 
     new_dev_data = []
 
-    for q_idx, data in enumerate(tqdm(topk_data)):
+    for _, data in enumerate(tqdm(topk_data)):
         qid = data['q_id']
         question = data['question']
         topk_titles = data['topk_titles']
@@ -99,7 +99,7 @@ def gen_dev_data(dev_file, db_path, topk_file):
 
         question = " ".join(whitespace_tokenize(question))
         question = question.strip()
-        q_tokens, q_char_to_word_offset = convert_text_to_tokens(question)
+        q_tokens, _ = convert_text_to_tokens(question)
 
         gold_path = list(map(lambda x: make_wiki_id(x, 0), gold_path)) if gold_path else None
         for path in all_titles:
@@ -116,7 +116,7 @@ def gen_dev_data(dev_file, db_path, topk_file):
                 'answer': qid2ans[qid],
                 'sp': qid2sp[qid],
                 'ans_para': None,
-                'is_impossible': False if ans_label == 1 else True
+                'is_impossible': not ans_label == 1
             })
 
     return new_dev_data

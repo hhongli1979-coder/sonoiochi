@@ -66,8 +66,7 @@ class DataGenerator:
                 examples = pickle.load(fin)
                 print("load examples successful !!!")
                 return examples
-        else:
-            return {}
+        return {}
 
     def get_feature_dict(self):
         """build a feature dict"""
@@ -77,8 +76,7 @@ class DataGenerator:
         """build a example dict"""
         if self.example_file_path:
             return {e.unique_id: e for e in self.examples}
-        else:
-            return {}
+        return {}
 
     def __iter__(self):
         """iteration function"""
