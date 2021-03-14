@@ -228,7 +228,7 @@ def generate_mapping(length, positions):
     """generate mapping"""
     start_mapping = [0] * length
     end_mapping = [0] * length
-    for idx, (start, end) in enumerate(positions):
+    for _, (start, end) in enumerate(positions):
         start_mapping[start] = 1
         end_mapping[end] = 1
     return start_mapping, end_mapping
@@ -249,7 +249,7 @@ def _improve_answer_span(doc_tokens, input_start, input_end, tokenizer, orig_ans
 
 def _largest_valid_index(spans, limit):
     """return largest valid index"""
-    for idx in range(len(spans)):
+    for idx, _ in enumerate(spans):
         if spans[idx][1] >= limit:
             return idx
     return len(spans)

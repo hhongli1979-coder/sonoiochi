@@ -78,6 +78,41 @@ class DataGenerator:
             return {e.unique_id: e for e in self.examples}
         return {}
 
+    def common_process_single_case(self, i, case, context_idxs, context_mask, segment_idxs, ids, path, unique_ids):
+        context_idxs[i] = np.array(case.doc_input_ids)
+        context_mask[i] = np.array(case.doc_input_mask)
+        segment_idxs[i] = np.array(case.doc_segment_ids)
+
+        ids.append(case.qas_id)
+        path.append(case.path)
+        unique_ids.append(case.unique_id)
+
+        return context_idxs, context_mask, segment_idxs, ids, path, unique_ids
+
+    def reader_process_single_case(self, i, case, sent_names, square_mask, query_mapping, ques_start_mapping,
+                                   para_start_mapping, sent_end_mapping):
+        sent_names.append(case.sent_names)
+        prev_position = None
+        for cur_position, token_id in enumerate(case.doc_input_ids):
+            if token_id >= 30000:
+                if prev_position:
+                    square_mask[i, prev_position + 1: cur_position, prev_position + 1: cur_position] = 1.0
+                prev_position = cur_position
+        if case.sent_spans:
+            for j in range(case.sent_spans[0][0] - 1):
+                query_mapping[i, j] = 1
+        ques_start_mapping[i, 0, 1] = 1
+        for j, para_span in enumerate(case.para_spans[:self.para_limit]):
+            start, end, _ = para_span
+            if start <= end:
+                para_start_mapping[i, j, start] = 1
+        for j, sent_span in enumerate(case.sent_spans[:self.sent_limit]):
+            start, end = sent_span
+            if start <= end:
+                end = min(end, self.seq_length - 1)
+                sent_end_mapping[i, j, end] = 1
+        return sent_names, square_mask, query_mapping, ques_start_mapping, para_start_mapping, sent_end_mapping
+
     def __iter__(self):
         """iteration function"""
         while True:
@@ -106,38 +141,13 @@ class DataGenerator:
                 sent_names = []
 
             for i, case in enumerate(cur_batch):
-                context_idxs[i] = np.array(case.doc_input_ids)
-                context_mask[i] = np.array(case.doc_input_mask)
-                segment_idxs[i] = np.array(case.doc_segment_ids)
-
-                ids.append(case.qas_id)
-                path.append(case.path)
-                unique_ids.append(case.unique_id)
-
+                context_idxs, context_mask, segment_idxs, ids, path, unique_ids = \
+                    self.common_process_single_case(i, case, context_idxs, context_mask, segment_idxs, ids, path,
+                                                    unique_ids)
                 if self.task_type == "reader":
-                    sent_names.append(case.sent_names)
-
-                    prev_position = None
-                    for cur_position, token_id in enumerate(case.doc_input_ids):
-                        if token_id >= 30000:
-                            if prev_position:
-                                square_mask[i, prev_position + 1: cur_position, prev_position + 1: cur_position] = 1.0
-                            prev_position = cur_position
-
-                    if case.sent_spans:
-                        for j in range(case.sent_spans[0][0] - 1):
-                            query_mapping[i, j] = 1
-                    ques_start_mapping[i, 0, 1] = 1
-                    for j, para_span in enumerate(case.para_spans[:self.para_limit]):
-                        start, end, _ = para_span
-                        if start <= end:
-                            para_start_mapping[i, j, start] = 1
-
-                    for j, sent_span in enumerate(case.sent_spans[:self.sent_limit]):
-                        start, end = sent_span
-                        if start <= end:
-                            end = min(end, self.seq_length - 1)
-                            sent_end_mapping[i, j, end] = 1
+                    sent_names, square_mask, query_mapping, ques_start_mapping, para_start_mapping, sent_end_mapping = \
+                        self.reader_process_single_case(i, case, sent_names, square_mask, query_mapping,
+                                                        ques_start_mapping, para_start_mapping, sent_end_mapping)
 
             self.example_ptr += cur_bsz
 
