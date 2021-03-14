@@ -1,3 +1,18 @@
+# Copyright 2021 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ============================================================================
+"""utils for data process"""
 import re
 from urllib.parse import unquote
 import logging
@@ -13,6 +28,7 @@ logger = logging.getLogger(__name__)
 
 
 class Example(object):
+    """A single example of data"""
     def __init__(self,
                  qas_id,
                  path,
@@ -26,6 +42,7 @@ class Example(object):
                  sent_start_end_position,
                  question_text,
                  title_start_end_position=None):
+        """init function"""
         self.qas_id = qas_id
         self.path = path
         self.unique_id = unique_id
@@ -59,6 +76,7 @@ class InputFeatures(object):
                  para_spans,
                  sent_spans,
                  token_to_orig_map):
+        """init function"""
         self.qas_id = qas_id
         self.doc_tokens = doc_tokens
         self.doc_input_ids = doc_input_ids
@@ -89,6 +107,7 @@ def whitespace_tokenize(text):
 
 
 def find_hyper_linked_titles(text_w_links):
+    """find hyperlinked titles"""
     titles = re.findall(r'href=[\'"]?([^\'" >]+)', text_w_links)
     titles = [unquote(title) for title in titles]
     titles = [title[0].capitalize() + title[1:] for title in titles]
@@ -108,11 +127,13 @@ def normalize_text(text):
 
 
 def make_wiki_id(title, para_index):
+    """make wiki id"""
     title_id = "{0}_{1}".format(normalize_title(title), para_index)
     return title_id
 
 
 def convert_char_to_token_offset(orig_text, start_offset, end_offset, char_to_word_offset, doc_tokens):
+    """build characters' offset"""
     length = len(orig_text)
     assert start_offset + length == end_offset
     assert end_offset <= len(char_to_word_offset)
@@ -128,12 +149,14 @@ def convert_char_to_token_offset(orig_text, start_offset, end_offset, char_to_wo
 
 
 def _is_whitespace(c):
+    """check whitespace"""
     if c == " " or c == "\t" or c == "\r" or c == "\n" or ord(c) == 0x202F:
         return True
     return False
 
 
 def convert_text_to_tokens(context_text, return_word_start=False):
+    """convert text to tokens"""
     doc_tokens = []
     char_to_word_offset = []
     words_start_idx = []
@@ -159,6 +182,7 @@ def convert_text_to_tokens(context_text, return_word_start=False):
 
 
 def read_json(eval_file_name):
+    """reader json files"""
     print("loading examples from {0}".format(eval_file_name))
     with open(eval_file_name) as reader:
         lines = json.load(reader)
@@ -166,12 +190,14 @@ def read_json(eval_file_name):
 
 
 def write_json(data, out_file_name):
+    """write json files"""
     print("writing {0} examples to {1}".format(len(data), out_file_name))
     with open(out_file_name, 'w') as writer:
         json.dump(data, writer, indent=4)
 
 
 def get_edges(sentence):
+    """get edges"""
     EDGE_XY = re.compile(r'<a href="(?!http|<a)(.*?)">(.*?)<\/a>')
     # ret = EDGE_XY.findall(sentence)
     ret = EDGE_XY.findall(sentence)
@@ -180,6 +206,7 @@ def get_edges(sentence):
 
 def relocate_tok_span(orig_to_tok_index, orig_to_tok_back_index, word_tokens, subword_tokens,
                       orig_start_position, orig_end_position, orig_text, tokenizer, tok_to_orig_index=None):
+    """relocate tokens' span"""
     if orig_start_position is None:
         return 0, 0
 
@@ -200,6 +227,7 @@ def relocate_tok_span(orig_to_tok_index, orig_to_tok_back_index, word_tokens, su
 
 
 def generate_mapping(length, positions):
+    """generate mapping"""
     start_mapping = [0] * length
     end_mapping = [0] * length
     for idx, (start, end) in enumerate(positions):
@@ -232,6 +260,7 @@ def _improve_answer_span(doc_tokens, input_start, input_end, tokenizer, orig_ans
 
 
 def _largest_valid_index(spans, limit):
+    """return largest valid index"""
     for idx in range(len(spans)):
         if spans[idx][1] >= limit:
             return idx
@@ -239,6 +268,7 @@ def _largest_valid_index(spans, limit):
 
 
 def remove_punc(text):
+    """remove punctuation"""
     if text == " ":
         return ''
     exclude = set(string.punctuation)
@@ -246,25 +276,28 @@ def remove_punc(text):
 
 
 def check_text_include_ans(ans, text):
+    """check whether text include answer"""
     if normalize_answer(ans) in normalize_answer(text):
         return True
     return False
 
 
 def remove_articles(text):
+    """remove articles"""
     return re.sub(r'\b(a|an|the)\b', ' ', text)
 
 
 def white_space_fix(text):
+    """fix whitespace"""
     return ' '.join(text.split())
 
 
 def lower(text):
+    """lower text"""
     return text.lower()
 
 
 def normalize_answer(s):
     """Lower text and remove punctuation, articles and extra whitespace."""
-
     return white_space_fix(remove_articles(remove_punc(lower(s))))
 

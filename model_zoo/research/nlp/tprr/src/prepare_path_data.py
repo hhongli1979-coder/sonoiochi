@@ -1,3 +1,19 @@
+# Copyright 2021 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ============================================================================
+"""generate reranker data from retriever result"""
+
 from src.data_utils import read_json, make_wiki_id, convert_text_to_tokens, normalize_title, whitespace_tokenize
 from tqdm import tqdm
 import pickle
@@ -8,6 +24,7 @@ import gzip
 
 
 def judge(path, path_set, reverse=False, golds=None, mode='or'):
+    """judge function"""
     if path[0] == path[-1]:
         return False
     if path in path_set:
@@ -23,6 +40,7 @@ def judge(path, path_set, reverse=False, golds=None, mode='or'):
 
 
 def get_context_and_sents(path, doc_db):
+    """get context ans sentences"""
     context = {}
     sents = {}
     for title in path:
@@ -35,6 +53,7 @@ def get_context_and_sents(path, doc_db):
 
 
 def gen_dev_data(dev_file, db_path, topk_file):
+    """generate dev data"""
     # ----------------------------------------db info-----------------------------------------------
     topk_data = read_json(topk_file)  # path
     doc_db = DocDB(db_path)  # db get offset
@@ -102,6 +121,7 @@ def gen_dev_data(dev_file, db_path, topk_file):
 
 
 def get_rerank_data(args):
+    """function for generating reranker's data"""
     new_dev_data = gen_dev_data(dev_file=args.dev_gold_file,
                                 db_path=args.wiki_db_file,
                                 topk_file=args.retriever_result_file)

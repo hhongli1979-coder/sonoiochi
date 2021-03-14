@@ -1,12 +1,29 @@
+# Copyright 2021 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ============================================================================
+"""main file"""
+
+from mindspore import context
 from src.utils import get_parse, cal_reranker_metrics, select_reader_dev_data
 from src.run_reranker import rerank
 from src.run_reader import reader
-from src.hotpot_evaluate_v1 import eval
-from mindspore import context
+from src.hotpot_evaluate_v1 import hotpotqa_eval
 from src.prepare_path_data import get_rerank_data
 
 
-def run():
+def main():
+    """main function"""
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     parser = get_parse()
     args = parser.parse_args()
@@ -29,10 +46,9 @@ def run():
         reader(args)
 
     if args.cal_reader_metrics:
-        metrics = eval(args.reader_result_file, args.dev_gold_file)
+        metrics = hotpotqa_eval(args.reader_result_file, args.dev_gold_file)
         print(metrics)
 
 
 if __name__ == "__main__":
-    run()
-
+    main()

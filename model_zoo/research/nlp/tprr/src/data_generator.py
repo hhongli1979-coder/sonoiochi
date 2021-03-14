@@ -1,3 +1,19 @@
+# Copyright 2021 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ============================================================================
+"""define a data generator"""
+
 import gzip
 import pickle
 import numpy as np
@@ -9,8 +25,10 @@ np.random.seed(42)
 
 
 class DataGenerator():
+    """data generator for reranker and reader"""
     def __init__(self, feature_file_path, example_file_path, batch_size, seq_len,
                  para_limit=None, sent_limit=None, task_type=None):
+        """init function"""
         self.example_ptr = 0
         self.bsz = batch_size
         self.seq_length = seq_len
@@ -28,18 +46,21 @@ class DataGenerator():
         self.features = self.padding_feature(self.features, self.bsz)
 
     def load_features(self):
+        """load features from feature file"""
         with gzip.open(self.feature_file_path, 'rb') as fin:
             features = pickle.load(fin)
             print("load features successful !!!")
             return features
 
     def padding_feature(self, features, bsz):
+        """padding features as multiples of batch size"""
         padding_num = ((len(features) // bsz + 1) * bsz - len(features))
         print(f"features padding num is {padding_num}")
         new_features = features + features[:padding_num]
         return new_features
 
     def load_examples(self):
+        """laod examples from file"""
         if self.example_file_path:
             with gzip.open(self.example_file_path, 'rb') as fin:
                 examples = pickle.load(fin)
@@ -49,15 +70,18 @@ class DataGenerator():
             return None
 
     def get_feature_dict(self):
+        """build a feature dict"""
         return {f.unique_id: f for f in self.features}
 
     def get_example_dict(self):
+        """build a example dict"""
         if self.examples:
             return {e.unique_id: e for e in self.examples}
         else:
             return None
 
     def __iter__(self):
+        """iteration function"""
         while True:
             if self.example_ptr >= len(self.features):
                 break

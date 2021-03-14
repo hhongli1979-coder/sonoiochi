@@ -1,4 +1,19 @@
-import mindspore
+# Copyright 2021 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ============================================================================
+"""downstream Model for reader"""
+
 import numpy as np
 from mindspore import nn, ops
 from mindspore import Tensor, Parameter
@@ -12,7 +27,9 @@ dst_type2 = mstype.float32
 
 
 class Module15(nn.Cell):
+    """module of reader downstream"""
     def __init__(self, matmul_0_weight_shape, add_1_bias_shape):
+        """init function"""
         super(Module15, self).__init__()
         self.matmul_0 = nn.MatMul()
         self.matmul_0_w = Parameter(Tensor(np.random.uniform(0, 1, matmul_0_weight_shape).astype(np.float32)),
@@ -22,6 +39,7 @@ class Module15(nn.Cell):
         self.relu_2 = nn.ReLU()
 
     def construct(self, x):
+        """construct function"""
         opt_matmul_0 = self.matmul_0(ops.Cast()(x, dst_type), ops.Cast()(self.matmul_0_w, dst_type))
         opt_add_1 = self.add_1(ops.Cast()(opt_matmul_0, dst_type2), self.add_1_bias)
         opt_relu_2 = self.relu_2(opt_add_1)
@@ -29,7 +47,9 @@ class Module15(nn.Cell):
 
 
 class NormModule(nn.Cell):
+    """Normalization module of reader downstream"""
     def __init__(self, mul_8_w_shape, add_9_bias_shape):
+        """init function"""
         super(NormModule, self).__init__()
         self.reducemean_0 = P.ReduceMean(keep_dims=True)
         self.sub_1 = P.Sub()
@@ -47,6 +67,7 @@ class NormModule(nn.Cell):
         self.add_9_bias = Parameter(Tensor(np.random.uniform(0, 1, add_9_bias_shape).astype(np.float32)), name=None)
 
     def construct(self, x):
+        """construct function"""
         opt_reducemean_0 = self.reducemean_0(x, -1)
         opt_sub_1 = self.sub_1(x, opt_reducemean_0)
         opt_sub_2 = self.sub_2(x, opt_reducemean_0)
@@ -61,8 +82,10 @@ class NormModule(nn.Cell):
 
 
 class Module16(nn.Cell):
+    """module of reader downstream"""
     def __init__(self, module15_0_matmul_0_weight_shape, module15_0_add_1_bias_shape, normmodule_0_mul_8_w_shape,
                  normmodule_0_add_9_bias_shape):
+        """init function"""
         super(Module16, self).__init__()
         self.module15_0 = Module15(matmul_0_weight_shape=module15_0_matmul_0_weight_shape,
                                    add_1_bias_shape=module15_0_add_1_bias_shape)
@@ -72,6 +95,7 @@ class Module16(nn.Cell):
         self.matmul_0_w = Parameter(Tensor(np.random.uniform(0, 1, (8192, 1)).astype(np.float32)), name=None)
 
     def construct(self, x):
+        """construct function"""
         module15_0_opt = self.module15_0(x)
         normmodule_0_opt = self.normmodule_0(module15_0_opt)
         opt_matmul_0 = self.matmul_0(ops.Cast()(normmodule_0_opt, dst_type), ops.Cast()(self.matmul_0_w, dst_type))
@@ -79,8 +103,10 @@ class Module16(nn.Cell):
 
 
 class Module17(nn.Cell):
+    """module of reader downstream"""
     def __init__(self, module15_0_matmul_0_weight_shape, module15_0_add_1_bias_shape, normmodule_0_mul_8_w_shape,
                  normmodule_0_add_9_bias_shape):
+        """init function"""
         super(Module17, self).__init__()
         self.module15_0 = Module15(matmul_0_weight_shape=module15_0_matmul_0_weight_shape,
                                    add_1_bias_shape=module15_0_add_1_bias_shape)
@@ -92,6 +118,7 @@ class Module17(nn.Cell):
         self.add_1_bias = Parameter(Tensor(np.random.uniform(0, 1, (1, )).astype(np.float32)), name=None)
 
     def construct(self, x):
+        """construct function"""
         module15_0_opt = self.module15_0(x)
         normmodule_0_opt = self.normmodule_0(module15_0_opt)
         opt_matmul_0 = self.matmul_0(ops.Cast()(normmodule_0_opt, dst_type), ops.Cast()(self.matmul_0_w, dst_type))
@@ -100,7 +127,9 @@ class Module17(nn.Cell):
 
 
 class Module5(nn.Cell):
+    """module of reader downstream"""
     def __init__(self):
+        """init function"""
         super(Module5, self).__init__()
         self.sub_0 = P.Sub()
         self.sub_0_bias = 1.0
@@ -108,19 +137,23 @@ class Module5(nn.Cell):
         self.mul_1_w = 1.0000000150474662e+30
 
     def construct(self, x):
+        """construct function"""
         opt_sub_0 = self.sub_0(self.sub_0_bias, x)
         opt_mul_1 = self.mul_1(opt_sub_0, self.mul_1_w)
         return opt_mul_1
 
 
 class Module10(nn.Cell):
+    """module of reader downstream"""
     def __init__(self):
+        """init function"""
         super(Module10, self).__init__()
         self.squeeze_0 = P.Squeeze(2)
         self.module5_0 = Module5()
         self.sub_1 = P.Sub()
 
     def construct(self, x, x0):
+        """construct function"""
         opt_squeeze_0 = self.squeeze_0(x)
         module5_0_opt = self.module5_0(x0)
         opt_sub_1 = self.sub_1(opt_squeeze_0, module5_0_opt)
@@ -128,7 +161,9 @@ class Module10(nn.Cell):
 
 
 class Reader_Downstream(nn.Cell):
+    """Downstream model for reader"""
     def __init__(self):
+        """init function"""
         super(Reader_Downstream, self).__init__()
         self.module16_0 = Module16(module15_0_matmul_0_weight_shape=(4096, 8192),
                                    module15_0_add_1_bias_shape=(8192, ),
@@ -161,6 +196,7 @@ class Reader_Downstream(nn.Cell):
         self.dense_73 = nn.Dense(in_channels=4096, out_channels=3, has_bias=True)
 
     def construct(self, x, x0, x1, x2):
+        """construct function"""
         module16_0_opt = self.module16_0(x)
         opt_add_74 = self.add_74(module16_0_opt, self.add_74_bias)
         module16_1_opt = self.module16_1(x0)

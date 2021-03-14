@@ -1,3 +1,19 @@
+# Copyright 2021 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ============================================================================
+"""Reader model"""
+
 import mindspore.nn as nn
 from src.reader_albert_xxlarge import Reader_Albert
 from src.reader_downstream import Reader_Downstream
@@ -12,7 +28,9 @@ dst_type2 = mstype.float32
 
 
 class Reader(nn.Cell):
+    """Reader model"""
     def __init__(self, batch_size, encoder_ck_file, downstream_ck_file):
+        """init function"""
         super(Reader, self).__init__(auto_prefix=False)
 
         self.encoder = Reader_Albert(batch_size)
@@ -30,6 +48,7 @@ class Reader(nn.Cell):
     def construct(self, input_ids, attn_mask, token_type_ids,
                   context_mask, square_mask, packing_mask, cache_mask,
                   para_start_mapping, sent_end_mapping):
+        """construct function"""
         state = self.encoder(attn_mask, input_ids, token_type_ids)
 
         para_state = self.bmm(ops.Cast()(para_start_mapping, dst_type), ops.Cast()(state, dst_type))  # [B, 2, D]

@@ -1,3 +1,19 @@
+# Copyright 2021 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ============================================================================
+"""execute reader"""
+
 from collections import defaultdict
 import random
 from time import time
@@ -11,12 +27,13 @@ from mindspore import Tensor, ops
 from mindspore import dtype as mstype
 
 from src.data_generator import DataGenerator
-from src.utils import convert_to_tokens_for_HGN_reader, make_wiki_id
+from src.utils import convert_to_tokens, make_wiki_id
 from src.READER import Reader
 from src.doc_db import DocDB
 
 
 def reader(args):
+    """reader function"""
     db_file = args.wiki_db_file
     reader_feature_file = args.reader_feature_file
     reader_example_file = args.reader_example_file
@@ -79,17 +96,16 @@ def reader(args):
 
         type_prob = ops.Softmax()(q_type).asnumpy()
 
-        answer_dict_ = convert_to_tokens_for_HGN_reader(example_dict,
-                                                        feature_dict,
-                                                        batch['ids'],
-                                                        y1.asnumpy().tolist(),
-                                                        y2.asnumpy().tolist(),
-                                                        type_prob,
-                                                        tokenizer,
-                                                        sent_logit.asnumpy(),
-                                                        sent_names,
-                                                        unique_ids)
-
+        answer_dict_ = convert_to_tokens(example_dict,
+                                         feature_dict,
+                                         batch['ids'],
+                                         y1.asnumpy().tolist(),
+                                         y2.asnumpy().tolist(),
+                                         type_prob,
+                                         tokenizer,
+                                         sent_logit.asnumpy(),
+                                         sent_names,
+                                         unique_ids)
         for q_id in answer_dict_:
             answer_dict[q_id] = answer_dict_[q_id]
 

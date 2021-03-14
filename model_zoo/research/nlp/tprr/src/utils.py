@@ -1,20 +1,36 @@
-import numpy as np
 from collections import defaultdict
 import collections
 import logging
-from transformers import BasicTokenizer
 import unicodedata
 import json
 from tqdm import tqdm
 import argparse
 import pickle
-import gzip
+import numpy as np
+from transformers import BasicTokenizer
+# Copyright 2021 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ============================================================================
+"""utils"""
 
+import gzip
 
 logger = logging.getLogger(__name__)
 
 
 def get_parse():
+    """get parse function"""
     parser = argparse.ArgumentParser()
 
     # Environment
@@ -115,6 +131,7 @@ def get_parse():
 
 
 def select_reader_dev_data(args):
+    """select reader dev data from result of retriever based on result of reranker"""
     rerank_result_file = args.rerank_result_file
     rerank_feature_file = args.rerank_feature_file
     rerank_example_file = args.rerank_example_file
@@ -231,6 +248,7 @@ def get_final_text(pred_text, orig_text, do_lower_case, verbose_logging=False):
 
 
 def get_ans_from_pos(tokenizer, examples, features, y1, y2, unique_id):
+    """get answer text from predicted position"""
     feature = features[unique_id]
     example = examples[unique_id]
     tok_to_orig_map = feature.token_to_orig_map
@@ -253,7 +271,9 @@ def get_ans_from_pos(tokenizer, examples, features, y1, y2, unique_id):
     return final_text
 
 
-def convert_to_tokens_for_HGN_reader(examples, features, ids, y1, y2, q_type_prob, tokenizer, sent, sent_names, unique_ids):
+def convert_to_tokens(examples, features, ids, y1, y2, q_type_prob, tokenizer, sent, sent_names,
+                      unique_ids):
+    """get raw answer text and supporting sentences"""
     answer_dict = defaultdict(list)
 
     q_type = np.argmax(q_type_prob, 1)
@@ -284,11 +304,13 @@ def normalize_title(text):
 
 
 def make_wiki_id(title, para_index):
+    """make wiki id"""
     title_id = "{0}_{1}".format(normalize_title(title), para_index)
     return title_id
 
 
 def cal_reranker_metrics(dev_gold_file, rerank_result_file):
+    """function for calculating reranker's metrics"""
     with open(dev_gold_file, 'rb') as f:
         gt = json.load(f)
     with open(rerank_result_file, 'rb') as f:

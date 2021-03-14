@@ -1,3 +1,19 @@
+# Copyright 2021 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ============================================================================
+"""downstream Model for reranker"""
+
 import numpy as np
 from mindspore import nn
 from mindspore import Tensor, Parameter
@@ -5,7 +21,9 @@ from mindspore.ops import operations as P
 
 
 class Rerank_Downstream(nn.Cell):
+    """Downstream model for rerank"""
     def __init__(self):
+        """init function"""
         super(Rerank_Downstream, self).__init__()
         self.dense_0 = nn.Dense(in_channels=4096, out_channels=8192, has_bias=True)
         self.relu_1 = nn.ReLU()
@@ -26,6 +44,7 @@ class Rerank_Downstream(nn.Cell):
         self.dense_12 = nn.Dense(in_channels=8192, out_channels=2, has_bias=True)
 
     def construct(self, x):
+        """construct function"""
         opt_dense_0 = self.dense_0(x)
         opt_relu_1 = self.relu_1(opt_dense_0)
         opt_reducemean_2 = self.reducemean_2(opt_relu_1, -1)
