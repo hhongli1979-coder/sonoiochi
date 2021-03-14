@@ -122,6 +122,49 @@ def add_sub_token(sub_tokens, idx, tok_to_orig_index, all_query_tokens):
     return tok_to_orig_index, all_query_tokens
 
 
+def get_sent_spans(example, orig_to_tok_index, orig_to_tok_back_index):
+    sentence_spans = []
+    for sent_span in example.sent_start_end_position:
+        sent_start_position = orig_to_tok_index[sent_span[0]]
+        sent_end_position = orig_to_tok_back_index[sent_span[1]]
+        sentence_spans.append((sent_start_position, sent_end_position + 1))
+        return sentence_spans
+
+
+def get_para_spans(example, orig_to_tok_index, orig_to_tok_back_index, all_doc_tokens, marker):
+    para_spans = []
+    for title_span, para_span in zip(example.title_start_end_position, example.para_start_end_position):
+        para_start_position = orig_to_tok_index[title_span[0]]
+        para_end_position = orig_to_tok_back_index[para_span[1]]
+        if para_end_position + 1 < len(all_doc_tokens) and all_doc_tokens[para_end_position + 1] == \
+                marker['sent'][0]:
+            para_spans.append((para_start_position - 1, para_end_position + 1, para_span[2]))
+        else:
+            para_spans.append((para_start_position - 1, para_end_position, para_span[2]))
+    return para_spans
+
+
+def build_feature(example, all_doc_tokens, doc_input_ids, doc_input_mask, doc_segment_ids, all_query_tokens,
+                  query_input_ids, query_input_mask, query_segment_ids, para_spans, sentence_spans, tok_to_orig_index):
+    feature = InputFeatures(
+                qas_id=example.qas_id,
+                path=example.path,
+                unique_id=example.qas_id + '_' + '_'.join(example.path),
+                sent_names=example.sent_names,
+                doc_tokens=all_doc_tokens,
+                doc_input_ids=doc_input_ids,
+                doc_input_mask=doc_input_mask,
+                doc_segment_ids=doc_segment_ids,
+                query_tokens=all_query_tokens,
+                query_input_ids=query_input_ids,
+                query_input_mask=query_input_mask,
+                query_segment_ids=query_segment_ids,
+                para_spans=para_spans,
+                sent_spans=sentence_spans,
+                token_to_orig_map=tok_to_orig_index)
+    return feature
+
+
 def convert_example_to_features(tokenizer, args, examples):
     features = []
     failed = 0
@@ -181,25 +224,10 @@ def convert_example_to_features(tokenizer, args, examples):
                 tok_to_orig_index.append(-1)
 
         # -----------------------------------for sentence-------------------------------------------------
-        sentence_spans = []
-        for sent_span in example.sent_start_end_position:
-            sent_start_position = orig_to_tok_index[sent_span[0]]
-            sent_end_position = orig_to_tok_back_index[sent_span[1]]
-            # including marker
-            sentence_spans.append((sent_start_position, sent_end_position + 1))
+        sentence_spans = get_sent_spans(example, orig_to_tok_index, orig_to_tok_back_index)
 
         # -----------------------------------for para-------------------------------------------------------
-        para_spans = []
-        for title_span, para_span in zip(example.title_start_end_position, example.para_start_end_position):
-            para_start_position = orig_to_tok_index[title_span[0]]
-            para_end_position = orig_to_tok_back_index[para_span[1]]
-            # including [t] [s]
-
-            if para_end_position + 1 < len(all_doc_tokens) and all_doc_tokens[para_end_position + 1] == \
-                    marker['sent'][0]:
-                para_spans.append((para_start_position - 1, para_end_position + 1, para_span[2]))
-            else:
-                para_spans.append((para_start_position - 1, para_end_position, para_span[2]))
+        para_spans = get_para_spans(example, orig_to_tok_index, orig_to_tok_back_index, all_doc_tokens, marker)
 
         # -----------------------------------remove sent > max seq length-----------------------------------------
         sent_max_index = _largest_valid_index(sentence_spans, args.seq_len)
@@ -254,27 +282,10 @@ def convert_example_to_features(tokenizer, args, examples):
         query_input_mask += [0] * query_pad_length
         query_segment_ids += [0] * query_pad_length
 
-        # -----------------------------------for sp & para---------------------------------------------------
-        # padding -> no answer
-
-        features.append(
-            InputFeatures(
-                qas_id=example.qas_id,
-                path=example.path,
-                unique_id=example.qas_id + '_' + '_'.join(example.path),
-                sent_names=example.sent_names,
-                doc_tokens=all_doc_tokens,
-                doc_input_ids=doc_input_ids,
-                doc_input_mask=doc_input_mask,
-                doc_segment_ids=doc_segment_ids,
-                query_tokens=all_query_tokens,
-                query_input_ids=query_input_ids,
-                query_input_mask=query_input_mask,
-                query_segment_ids=query_segment_ids,
-                para_spans=para_spans,
-                sent_spans=sentence_spans,
-                token_to_orig_map=tok_to_orig_index)
-        )
+        feature = build_feature(example, all_doc_tokens, doc_input_ids, doc_input_mask, doc_segment_ids,
+                                all_query_tokens, query_input_ids, query_input_mask, query_segment_ids, para_spans,
+                                sentence_spans, tok_to_orig_index)
+        features.append(feature)
     return features
 
 
