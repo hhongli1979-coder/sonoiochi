@@ -18,10 +18,12 @@
 
 int Deconv2dInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                        OpParameter *parameter) {
+#ifdef Debug
   int check_ret = CheckAugmentNull(inputs, inputs_size, outputs, outputs_size, parameter);
   if (check_ret != NNACL_OK) {
     return check_ret;
   }
+#endif
 
   const TensorC *input = inputs[0];
   const TensorC *weight = inputs[1];
@@ -67,8 +69,8 @@ int Deconv2dInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC
     return NNACL_ERR;
   }
 
-  output_h += param->output_padding_h;
-  output_w += param->output_padding_w;
+  output_h += param->output_padding_h_;
+  output_w += param->output_padding_w_;
 
   output->shape_size_ = 4;
   output->shape_[0] = output_n;

@@ -121,7 +121,7 @@
 #include "nnacl/infer/merge_infer.h"
 #include "nnacl/infer/switch_infer.h"
 #include "nnacl/infer/assert_op_infer.h"
-#include "nnacl/infer/sparse_softmax_cross_entropy_infer.h"
+#include "nnacl/infer/sparse_softmax_cross_entropy_with_logits_infer.h"
 #include "nnacl/infer/dropout_infer.h"
 #include "nnacl/infer/prior_box_infer.h"
 

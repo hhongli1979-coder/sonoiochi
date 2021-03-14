@@ -370,7 +370,7 @@ class GradOperation(GradOperation_):
                     self._pynative_forward_run(args, kwargs, fn)
                     _pynative_exec.grad(grad_, fn, weights, *args, **kwargs)
                     out = _pynative_exec(fn, *args, **kwargs)
-                    _pynative_exec.clear()
+                    _pynative_exec.clear_grad(fn, *args, **kwargs)
                     return out
             self.grad_fn = after_grad
             self.fn = fn
@@ -487,6 +487,10 @@ class HyperMap(HyperMap_):
     Outputs:
         Sequence or nested sequence, the sequence of output after applying the function.
         e.g. `operation(args[0][i], args[1][i])`.
+
+    Raises:
+        TypeError: If `ops` is neither MultitypeFuncGraph nor None.
+        TypeError: If `args` is not a Tuple.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``

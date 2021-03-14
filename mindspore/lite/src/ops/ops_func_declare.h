@@ -149,7 +149,7 @@
 #include "ops/space_to_batch.h"
 #include "ops/space_to_batch_nd.h"
 #include "ops/space_to_depth.h"
-#include "ops/sparse_softmax_cross_entropy.h"
+#include "ops/sparse_softmax_cross_entropy_with_logits.h"
 #include "ops/sparse_to_dense.h"
 #include "ops/split.h"
 #include "ops/square.h"

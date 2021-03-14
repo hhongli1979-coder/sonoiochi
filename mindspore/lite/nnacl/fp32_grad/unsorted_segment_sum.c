@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
+#include "nnacl/fp32_grad/unsorted_segment_sum.h"
 #include "nnacl/errorcode.h"
 
 int UnsortedSegmentSum(const float *input, int unit_num, int input_dim1, const int *indices, float *output,
