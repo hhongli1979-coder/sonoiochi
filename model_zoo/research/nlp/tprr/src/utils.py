@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
 def get_parse():
     parser = argparse.ArgumentParser()
 
-    # Enviroment
+    # Environment
     parser.add_argument('--seed', type=int, default=42,
                         help="random seed for initialization")
     parser.add_argument('--seq_len', type=int, default=512,
