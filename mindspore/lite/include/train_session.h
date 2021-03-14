@@ -135,7 +135,7 @@ class TrainSession : public session::LiteSession {
 
   /// \brief Set part of the name that identify a loss kernel
   /// \param[in] loss_name Identifucation name for loss kernels
-  void SetLossName(std::string loss_name) { loss_name_ = loss_name; }
+  virtual void SetLossName(std::string loss_name) { loss_name_ = loss_name; }
 
  protected:
   bool train_mode_ = false;
@@ -143,6 +143,7 @@ class TrainSession : public session::LiteSession {
 
  private:
   std::string loss_name_ = "_loss_fn";
+
 };
 }  // namespace session
 }  // namespace mindspore
