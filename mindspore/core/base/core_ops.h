@@ -194,7 +194,7 @@ inline const PrimitivePtr kPrimSoftmax = std::make_shared<Primitive>("Softmax");
 inline const PrimitivePtr kPrimSparseSoftmaxCrossEntropy = std::make_shared<Primitive>("SparseSoftmaxCrossEntropy");
 inline const PrimitivePtr kPrimLogSoftmax = std::make_shared<Primitive>("LogSoftmax");
 inline const PrimitivePtr kPrimLogSoftmaxGrad = std::make_shared<Primitive>("LogSoftmaxGrad");
-inline const PrimitivePtr kPrimLstm = std::make_shared<Primitive>("Lstm");
+inline const PrimitivePtr kPrimLstm = std::make_shared<Primitive>("LSTM");
 inline const PrimitivePtr kPrimTan = std::make_shared<Primitive>("Tan");
 inline const PrimitivePtr kPrimAtan2 = std::make_shared<Primitive>("Atan2");
 inline const PrimitivePtr kPrimAtan = std::make_shared<Primitive>("Atan");
@@ -404,7 +404,7 @@ inline const PrimitivePtr kPrimWhere = std::make_shared<Primitive>("Where");
 
 // Statements
 inline const PrimitivePtr kPrimReturn = std::make_shared<Primitive>("Return");
-inline const PrimitivePtr kPrimSwitch = std::make_shared<Primitive>("switch");
+inline const PrimitivePtr kPrimSwitch = std::make_shared<Primitive>("Switch");
 inline const PrimitivePtr kPrimSwitchLayer = std::make_shared<Primitive>("switch_layer");
 inline const PrimitivePtr kPrimAssign = std::make_shared<Primitive>("Assign");
 inline const PrimitivePtr kPrimAssignAdd = std::make_shared<Primitive>("AssignAdd");

@@ -58,7 +58,8 @@ int SplitOpenCLKernel::RunAxis0() {
 }
 
 int SplitOpenCLKernel::CheckSpecs() {
-  if (out_tensors_.size() != 2 || in_tensors_.size() != 1) {
+  auto param = reinterpret_cast<SplitParameter *>(this->op_parameter_);
+  if ((out_tensors_.size() != 2 || (out_tensors_.size() != 3 && param->split_dim_ == 0)) && in_tensors_.size() != 1) {
     MS_LOG(ERROR) << "in size: " << in_tensors_.size() << ", out size: " << out_tensors_.size();
     return RET_ERROR;
   }
@@ -72,9 +73,9 @@ int SplitOpenCLKernel::CheckSpecs() {
       return RET_ERROR;
     }
   }
-  auto param = reinterpret_cast<SplitParameter *>(this->op_parameter_);
-  if (param->num_split_ != 2 && param->num_split_ != 1) {
-    MS_LOG(ERROR) << "num_split_ only supported 1 or 2 yet";
+
+  if (param->num_split_ != 2 && (param->num_split_ != 3 && param->split_dim_ == 0)) {
+    MS_LOG(ERROR) << "num_split_ only supported 2 or (3 && split_dim_ = 0) yet";
     return RET_ERROR;
   }
   if (param->split_dim_ < 0 || param->split_dim_ > 3) {

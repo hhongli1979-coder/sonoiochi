@@ -6,6 +6,7 @@ import com.mindspore.lite.Model;
 import com.mindspore.lite.DataType;
 import com.mindspore.lite.Version;
 import com.mindspore.lite.config.MSConfig;
+import com.mindspore.lite.config.DeviceType;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -37,8 +38,8 @@ public class Main {
     }
 
     private static boolean compile() {
-        MSConfig msConfig = new MSConfig(DeviceType.DT_CPU, 2);
-        boolean ret = msConfig.init();
+        MSConfig msConfig = new MSConfig();
+        boolean ret = msConfig.init(DeviceType.DT_CPU, 2);
         if (!ret) {
             System.err.println("Init context failed");
             return false;
