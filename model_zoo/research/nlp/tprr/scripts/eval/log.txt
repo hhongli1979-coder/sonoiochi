@@ -1,0 +1,4 @@
+Traceback (most recent call last):
+  File "retriever_eval.py", line 24, in <module>
+    from mindspore import Tensor
+ModuleNotFoundError: No module named 'mindspore'
