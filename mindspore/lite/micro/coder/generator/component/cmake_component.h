@@ -27,8 +27,7 @@
 #include "coder/context.h"
 
 namespace mindspore::lite::micro {
-void CodeCMakeNetLibrary(std::ofstream &ofs, const std::string &module_name, const std::unique_ptr<CoderContext> &ctx,
-                         Target target);
+void CodeCMakeNetLibrary(std::ofstream &ofs, const std::unique_ptr<CoderContext> &ctx, const Configurator *config);
 
 }  // namespace mindspore::lite::micro
 
