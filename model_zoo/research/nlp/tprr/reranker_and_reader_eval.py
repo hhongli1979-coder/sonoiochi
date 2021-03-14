@@ -47,7 +47,8 @@ def rerank_and_retriever_eval():
 
     if args.cal_reader_metrics:
         metrics = hotpotqa_eval(args.reader_result_file, args.dev_gold_file)
-        print(metrics)
+        for k in metrics:
+            print(f"{k}: {metrics[k]}")
 
 
 if __name__ == "__main__":
