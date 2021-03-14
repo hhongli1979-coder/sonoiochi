@@ -71,6 +71,7 @@
 #include "ops/sigmoid.h"
 #include "ops/stack.h"
 #include "ops/tanh.h"
+#include "ops/sparse_softmax_cross_entropy.h"
 
 using mindspore::ops::kNameAdd;
 using mindspore::ops::kNameAdder;
@@ -115,6 +116,7 @@ using mindspore::ops::kNameSub;
 using mindspore::ops::kNameTanh;
 using mindspore::ops::kNameTile;
 using mindspore::ops::kNameTopK;
+using mindspore::ops::kNameSparseSoftmaxCrossEntropy;
 
 namespace mindspore {
 namespace opt {
@@ -582,5 +584,7 @@ REGIST_PRIMITIVE_ADJUST(kNameSub, MoveAttrMapCommon<ops::SubFusion>)
 REGIST_PRIMITIVE_ADJUST(kNameTanh, MoveAttrMapActivation)
 REGIST_PRIMITIVE_ADJUST(kNameTile, MoveAttrMapCommon<ops::TileFusion>)
 REGIST_PRIMITIVE_ADJUST(kNameTopK, MoveAttrMapCommon<ops::TopKFusion>)
+REGIST_PRIMITIVE_ADJUST(kNameSparseSoftmaxCrossEntropy,
+                        MoveAttrMapCommon<ops::SparseSoftmaxCrossEntropyWithLogits>)
 }  // namespace opt
 }  // namespace mindspore

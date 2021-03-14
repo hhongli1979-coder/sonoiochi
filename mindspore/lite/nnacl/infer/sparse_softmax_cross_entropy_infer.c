@@ -15,8 +15,9 @@
  */
 
 #include "nnacl/infer/sparse_softmax_cross_entropy_infer.h"
+#include "nnacl/fp32_grad/softmax_grad.h"
 
-int SparseSoftmaxCrossEntropyInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs,
+int SparseSoftmaxCrossEntropyWithLogitsInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs,
                                         size_t outputs_size, OpParameter *parameter) {
   int check_ret = CheckAugmentNullSize(inputs, inputs_size, outputs, outputs_size, parameter, 2, 1);
   if (check_ret != NNACL_OK) {
@@ -25,8 +26,8 @@ int SparseSoftmaxCrossEntropyInferShape(const TensorC *const *inputs, size_t inp
   const TensorC *in0 = inputs[0];
   TensorC *out = outputs[0];
 
-  SparseSoftmaxCrossEntropyParameter *param = (SparseSoftmaxCrossEntropyParameter *)parameter;
-  if (param->is_grad_ != 0) {
+  SoftmaxCrossEntropyParameter *param = (SoftmaxCrossEntropyParameter *)parameter;
+  if (param->is_grad != 0) {
     SetShapeTensor(out, in0);
     SetDataTypeFormat(out, in0);
   } else {

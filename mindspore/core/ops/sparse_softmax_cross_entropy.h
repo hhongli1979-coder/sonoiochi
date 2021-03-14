@@ -24,19 +24,19 @@
 
 namespace mindspore {
 namespace ops {
-constexpr auto kNameSparseSoftmaxCrossEntropy = "SparseSoftmaxCrossEntropy";
-class SparseSoftmaxCrossEntropy : public PrimitiveC {
+constexpr auto kNameSparseSoftmaxCrossEntropy = "SparseSoftmaxCrossEntropyWithLogits";
+class SparseSoftmaxCrossEntropyWithLogits : public PrimitiveC {
  public:
-  SparseSoftmaxCrossEntropy() : PrimitiveC(kNameSparseSoftmaxCrossEntropy) {}
-  ~SparseSoftmaxCrossEntropy() = default;
-  MS_DECLARE_PARENT(SparseSoftmaxCrossEntropy, PrimitiveC);
+  SparseSoftmaxCrossEntropyWithLogits() : PrimitiveC(kNameSparseSoftmaxCrossEntropy) {}
+  ~SparseSoftmaxCrossEntropyWithLogits() = default;
+  MS_DECLARE_PARENT(SparseSoftmaxCrossEntropyWithLogits, PrimitiveC);
   void Init(const bool is_grad = false);
-  void set_grad(const bool is_grad);
-  bool get_grad() const;
+  void set_is_grad(const bool is_grad);
+  bool get_is_grad() const;
 };
 AbstractBasePtr SparseSoftmaxCrossEntropyInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                                const std::vector<AbstractBasePtr> &input_args);
-using PrimSparseSoftmaxCrossEntropyPtr = std::shared_ptr<SparseSoftmaxCrossEntropy>;
+using PrimSparseSoftmaxCrossEntropyPtr = std::shared_ptr<SparseSoftmaxCrossEntropyWithLogits>;
 }  // namespace ops
 }  // namespace mindspore
 

@@ -23,12 +23,7 @@
 extern "C" {
 #endif
 
-typedef struct SparseSoftmaxCrossEntropyParameter {
-  OpParameter op_parameter_;
-  bool is_grad_;
-} SparseSoftmaxCrossEntropyParameter;
-
-int SparseSoftmaxCrossEntropyInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs,
+int SparseSoftmaxCrossEntropyWithLogitsInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs,
                                         size_t outputs_size, OpParameter *parameter);
 
 #ifdef __cplusplus
