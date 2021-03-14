@@ -15,7 +15,6 @@
 """albert-xxlarge Model for reader"""
 
 import numpy as np
-import mindspore
 from mindspore import nn, ops
 from mindspore import Tensor, Parameter
 from mindspore.ops import operations as P
@@ -64,7 +63,8 @@ class Linear(nn.Cell):
         """init function"""
         super(Linear, self).__init__()
         self.matmul_0 = nn.MatMul()
-        self.matmul_0_w = Parameter(Tensor(np.random.uniform(0, 1, matmul_0_weight_shape).astype(np.float32)), name=None)
+        self.matmul_0_w = Parameter(Tensor(np.random.uniform(0, 1, matmul_0_weight_shape).astype(np.float32)),
+                                    name=None)
         self.add_1 = P.Add()
         self.add_1_bias = Parameter(Tensor(np.random.uniform(0, 1, add_1_bias_shape).astype(np.float32)), name=None)
 
@@ -176,8 +176,9 @@ class NewGeLU(nn.Cell):
 
 class TransformerLayer(nn.Cell):
     """Transformer layer"""
-    def __init__(self, batch_size, layernorm1_0_mul_7_w_shape, layernorm1_0_add_8_bias_shape, linear3_0_matmul_0_weight_shape,
-                 linear3_0_add_1_bias_shape, linear3_1_matmul_0_weight_shape, linear3_1_add_1_bias_shape):
+    def __init__(self, batch_size, layernorm1_0_mul_7_w_shape, layernorm1_0_add_8_bias_shape,
+                 linear3_0_matmul_0_weight_shape, linear3_0_add_1_bias_shape, linear3_1_matmul_0_weight_shape,
+                 linear3_1_add_1_bias_shape):
         """init function"""
         super(TransformerLayer, self).__init__()
         self.multiheadattn_0 = MultiHeadAttn(batch_size)
@@ -213,7 +214,7 @@ class Reader_Albert(nn.Cell):
         self.expanddims_3 = P.ExpandDims()
         self.expanddims_3_axis = 2
         self.cast_5 = P.Cast()
-        self.cast_5_to = mindspore.float32
+        self.cast_5_to = mstype.float32
         self.sub_7 = P.Sub()
         self.sub_7_bias = 1.0
         self.mul_9 = P.Mul()
@@ -260,6 +261,3 @@ class Reader_Albert(nn.Cell):
             out = self.module34_0(out, opt_mul_9)
             out = self.layernorm1_1(out)
         return out
-
-
-

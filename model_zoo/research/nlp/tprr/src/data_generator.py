@@ -16,15 +16,15 @@
 
 import gzip
 import pickle
-import numpy as np
 import random
+import numpy as np
 
 
 random.seed(42)
 np.random.seed(42)
 
 
-class DataGenerator():
+class DataGenerator:
     """data generator for reranker and reader"""
     def __init__(self, feature_file_path, example_file_path, batch_size, seq_len,
                  para_limit=None, sent_limit=None, task_type=None):
@@ -67,7 +67,7 @@ class DataGenerator():
                 print("load examples successful !!!")
                 return examples
         else:
-            return None
+            return {}
 
     def get_feature_dict(self):
         """build a feature dict"""
@@ -75,8 +75,10 @@ class DataGenerator():
 
     def get_example_dict(self):
         """build a example dict"""
-        if self.examples:
+        if self.example_file_path:
             return {e.unique_id: e for e in self.examples}
+        else:
+            return {}
 
     def __iter__(self):
         """iteration function"""
@@ -124,7 +126,7 @@ class DataGenerator():
                                 square_mask[i, prev_position + 1: cur_position, prev_position + 1: cur_position] = 1.0
                             prev_position = cur_position
 
-                    if len(case.sent_spans) > 0:
+                    if case.sent_spans:
                         for j in range(case.sent_spans[0][0] - 1):
                             query_mapping[i, j] = 1
                     ques_start_mapping[i, 0, 1] = 1

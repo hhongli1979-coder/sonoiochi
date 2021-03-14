@@ -13,14 +13,15 @@
 # limitations under the License.
 # ============================================================================
 """generate reranker data from retriever result"""
+import pickle
+import gzip
+from tqdm import tqdm
 
 from src.data_utils import read_json, make_wiki_id, convert_text_to_tokens, normalize_title, whitespace_tokenize
-from tqdm import tqdm
-import pickle
 from src.doc_db import DocDB
 from src.build_rerank_data import read_hotpot_examples, convert_example_to_features
+
 from transformers import AutoTokenizer
-import gzip
 
 
 def judge(path, path_set, reverse=False, golds=None, mode='or'):
@@ -37,6 +38,7 @@ def judge(path, path_set, reverse=False, golds=None, mode='or'):
         return any(gold not in path for gold in golds)
     if mode == 'and':
         return all(gold not in path for gold in golds)
+    return False
 
 
 def get_context_and_sents(path, doc_db):
@@ -136,6 +138,3 @@ def get_rerank_data(args):
         pickle.dump(examples, f)
     with gzip.open(args.rerank_feature_file, "wb") as f:
         pickle.dump(features, f)
-
-
-

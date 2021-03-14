@@ -18,9 +18,9 @@ import sqlite3
 from src.utils import normalize_title
 
 
-class DocDB(object):
-    """Sqlite backed document storage.
-
+class DocDB:
+    """
+    Sqlite backed document storage.
     Implements get_doc_text(doc_id).
     """
 
@@ -61,4 +61,3 @@ class DocDB(object):
         result = cursor.fetchall()
         cursor.close()
         return result if result is None else result[0]
-

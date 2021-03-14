@@ -15,7 +15,6 @@
 """albert-xxlarge Model for reranker"""
 
 import numpy as np
-import mindspore
 from mindspore import nn, ops
 from mindspore import Tensor, Parameter
 from mindspore.ops import operations as P
