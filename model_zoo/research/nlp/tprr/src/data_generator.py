@@ -77,15 +77,12 @@ class DataGenerator():
         """build a example dict"""
         if self.examples:
             return {e.unique_id: e for e in self.examples}
-        else:
-            return None
 
     def __iter__(self):
         """iteration function"""
         while True:
             if self.example_ptr >= len(self.features):
                 break
-
             start_id = self.example_ptr
             cur_bsz = min(self.bsz, len(self.features) - start_id)
             cur_batch = self.features[start_id: start_id + cur_bsz]
@@ -108,8 +105,7 @@ class DataGenerator():
                 square_mask = np.zeros((cur_bsz, self.seq_length, self.seq_length))
                 sent_names = []
 
-            for i in range(len(cur_batch)):
-                case = cur_batch[i]
+            for i, case in enumerate(cur_batch):
                 context_idxs[i] = np.array(case.doc_input_ids)
                 context_mask[i] = np.array(case.doc_input_mask)
                 segment_idxs[i] = np.array(case.doc_segment_ids)
@@ -119,10 +115,7 @@ class DataGenerator():
                 unique_ids.append(case.unique_id)
 
                 if self.task_type == "reader":
-                    try:
-                        sent_names.append(case.sent_names)
-                    except:
-                        print("if training, no sent_names!!! if evlauating, maybe something error !!!")
+                    sent_names.append(case.sent_names)
 
                     prev_position = None
                     for cur_position, token_id in enumerate(case.doc_input_ids):
@@ -176,6 +169,3 @@ class DataGenerator():
                 }
             else:
                 print(f"data generator received a error type: {self.task_type} !!!")
-
-
-

@@ -15,12 +15,12 @@
 """Reader model"""
 
 import mindspore.nn as nn
-from src.reader_albert_xxlarge import Reader_Albert
-from src.reader_downstream import Reader_Downstream
 from mindspore import load_checkpoint, load_param_into_net
 from mindspore.ops import BatchMatMul
 from mindspore import ops
 from mindspore import dtype as mstype
+from src.reader_albert_xxlarge import Reader_Albert
+from src.reader_downstream import Reader_Downstream
 
 
 dst_type = mstype.float16

@@ -24,7 +24,7 @@ MULTI_SEP_TOKENS_TOKENIZERS_SET = {"roberta", "camembert", "bart"}
 
 def judge_para(data):
     """judge whether is valid para"""
-    for para, para_tokens in data["context"].items():
+    for _, para_tokens in data["context"].items():
         if len(para_tokens) == 1:
             return False
     return True
@@ -194,7 +194,7 @@ def convert_example_to_features(tokenizer, args, examples):
     failed = 0
     marker = {'q': ['[q]', '[/q]'], 'para': ['<t>', '</t>'], 'sent': ['[s]']}
 
-    for (example_index, example) in enumerate(tqdm(examples)):
+    for (_, example) in enumerate(tqdm(examples)):
 
         all_query_tokens = [tokenizer.cls_token, marker['q'][0]]
         tok_to_orig_index = [-1, -1]  # orig: query + doc tokens
@@ -222,7 +222,7 @@ def convert_example_to_features(tokenizer, args, examples):
         orig_to_tok_back_index = []
         title_start_mapping, title_end_mapping = generate_mapping(len(example.doc_tokens),
                                                                   example.title_start_end_position)
-        sent_start_mapping, sent_end_mapping = generate_mapping(len(example.doc_tokens),
+        _, sent_end_mapping = generate_mapping(len(example.doc_tokens),
                                                                 example.sent_start_end_position)
         all_doc_tokens += all_query_tokens
 
@@ -255,7 +255,7 @@ def convert_example_to_features(tokenizer, args, examples):
 
         # -----------------------------------remove sent > max seq length-----------------------------------------
         sent_max_index = _largest_valid_index(sentence_spans, args.seq_len)
-        max_sent_cnt, max_para_cnt = len(sentence_spans), len(para_spans)
+        max_sent_cnt = len(sentence_spans)
 
         if sent_max_index != len(sentence_spans):
             if sent_max_index == 0:
@@ -282,7 +282,7 @@ def convert_example_to_features(tokenizer, args, examples):
 
         # ----------------------------------------Padding Document-----------------------------------------------------
         if len(all_doc_tokens) > args.seq_len:
-            st, en, title = para_spans[-1]
+            st, _, title = para_spans[-1]
             para_spans[-1] = (st, args.seq_len - 1, title)
             all_doc_tokens = all_doc_tokens[:args.seq_len - 1] + [marker['sent'][0]]
 
@@ -311,8 +311,3 @@ def convert_example_to_features(tokenizer, args, examples):
                                 sentence_spans, tok_to_orig_index)
         features.append(feature)
     return features
-
-
-
-
-
