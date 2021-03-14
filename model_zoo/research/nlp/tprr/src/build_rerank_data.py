@@ -117,6 +117,13 @@ def read_hotpot_examples(path_data):
     return examples
 
 
+def add_sub_token(sub_tokens, idx, tok_to_orig_index, all_query_tokens):
+    for sub_token in sub_tokens:
+        tok_to_orig_index.append(idx)
+        all_query_tokens.append(sub_token)
+    return tok_to_orig_index, all_query_tokens
+
+
 def convert_example_to_features(tokenizer, args, examples):
     features = []
     failed = 0
@@ -145,17 +152,13 @@ def convert_example_to_features(tokenizer, args, examples):
                 sub_tokens = tokenizer.tokenize(token)
 
             ques_orig_to_tok_index.append(len(all_query_tokens))
-            for sub_token in sub_tokens:
-                tok_to_orig_index.append(idx)
-                all_query_tokens.append(sub_token)
+            tok_to_orig_index, all_query_tokens = add_sub_token(sub_tokens, idx, tok_to_orig_index, all_query_tokens)
             ques_orig_to_tok_back_index.append(len(all_query_tokens) - 1)
 
         all_query_tokens = all_query_tokens[:63]
         tok_to_orig_index = tok_to_orig_index[:63]
-        assert len(tok_to_orig_index) == len(all_query_tokens)
         all_query_tokens.append(marker['q'][-1])
         tok_to_orig_index.append(-1)
-        assert len(tok_to_orig_index) == len(all_query_tokens)
         q_spans.append((1, len(all_query_tokens) - 1))
 
         # ---------------------------------------add doc tokens------------------------------------------------
@@ -164,12 +167,9 @@ def convert_example_to_features(tokenizer, args, examples):
         orig_to_tok_back_index = []
         title_start_mapping, title_end_mapping = generate_mapping(len(example.doc_tokens),
                                                                   example.title_start_end_position)
-        assert title_start_mapping[0] == 1
         sent_start_mapping, sent_end_mapping = generate_mapping(len(example.doc_tokens),
                                                                 example.sent_start_end_position)
-
         all_doc_tokens += all_query_tokens
-        assert len(tok_to_orig_index) == len(all_doc_tokens)
 
         for (idx, token) in enumerate(example.doc_tokens):
             if tokenizer.__class__.__name__ in [
@@ -207,8 +207,6 @@ def convert_example_to_features(tokenizer, args, examples):
                 all_doc_tokens.append(marker['sent'][0])
                 tok_to_orig_index.append(-1)
                 assert len(tok_to_orig_index) == len(all_doc_tokens)
-
-        assert len(tok_to_orig_index) == len(all_doc_tokens)
 
         # -----------------------------------for sentence-------------------------------------------------
         sentence_spans = []
