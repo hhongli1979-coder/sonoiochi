@@ -80,11 +80,11 @@ def gen_dev_data(dev_file, db_path, topk_file):
         qid = data['q_id']
         question = data['question']
         topk_titles = data['topk_titles']
-        gold_path = list(map(lambda x: normalize_title(x), qid2path[qid])) if qid2path[qid] else None
+        gold_path = list(map(normalize_title, qid2path[qid])) if qid2path[qid] else None
 
         all_titles = []
         for titles in topk_titles:
-            titles = list(map(lambda x: normalize_title(x), titles))
+            titles = list(map(normalize_title, titles))
             if len(titles) == 1:
                 continue
             path = titles[:2]

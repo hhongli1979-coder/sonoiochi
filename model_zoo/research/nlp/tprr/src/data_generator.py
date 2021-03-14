@@ -79,6 +79,7 @@ class DataGenerator:
         return {}
 
     def common_process_single_case(self, i, case, context_idxs, context_mask, segment_idxs, ids, path, unique_ids):
+        """common process for a single case"""
         context_idxs[i] = np.array(case.doc_input_ids)
         context_mask[i] = np.array(case.doc_input_mask)
         segment_idxs[i] = np.array(case.doc_segment_ids)
@@ -91,6 +92,7 @@ class DataGenerator:
 
     def reader_process_single_case(self, i, case, sent_names, square_mask, query_mapping, ques_start_mapping,
                                    para_start_mapping, sent_end_mapping):
+        """process for a single case about reader"""
         sent_names.append(case.sent_names)
         prev_position = None
         for cur_position, token_id in enumerate(case.doc_input_ids):

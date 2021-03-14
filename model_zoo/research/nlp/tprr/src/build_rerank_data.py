@@ -53,7 +53,7 @@ def read_hotpot_examples(path_data):
         question = data['question']
         question = " ".join(whitespace_tokenize(question))
         question = question.strip()
-        path = list(map(lambda x: normalize_title(x), data["context"].keys()))
+        path = list(map(normalize_title, data["context"].keys()))
         qid = data['qid']
         q_tokens = data['q_tokens']
 
