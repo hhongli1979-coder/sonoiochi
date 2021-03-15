@@ -556,9 +556,6 @@ TEST_F(NetworkTest, mobileface_net) {
 }
 
 TEST_F(NetworkTest, setname) {
-  char *buf = nullptr;
-  size_t net_size = 0;
-
   std::string net = "./test_data/nets/lenet_train.ms";
   lite::Context context;
   context.device_list_[0].device_info_.cpu_device_info_.cpu_bind_mode_ = lite::NO_BIND;
