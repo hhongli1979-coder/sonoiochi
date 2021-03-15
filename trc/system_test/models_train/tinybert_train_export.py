@@ -10,7 +10,7 @@ from mindspore.common import dtype as mstype
 from mindspore.train.serialization import export
 
 sys.path.append('../utils')
-from train_utils import saveInOut, TrainWrap
+from train_utils import saveInOut, TrainWrap,saveT
 
 model_zoo_path = os.environ['CLOUD_MODEL_ZOO']
 sys.path.append(model_zoo_path)
@@ -146,6 +146,8 @@ net.set_train(True)
 y = net(input_ids,token_type_id,input_mask,label)
 print(y)
 export(net, *input_data, label, file_name="tinybert_train", file_format='MINDIR')
+saveT(input_ids, '../train_io/tinybert_input1.bin')
+saveT(token_type_id, '../train_io/tinybert_input2.bin')
+saveT(input_mask, '../train_io/tinybert_input3.bin')
 
-
-#saveInOut("../train_io/tiny_bert", x, label, n, net, epoch=epoch_num)
+#saveInOut("../train_io/tiny_bert", x, label, net, epoch=epoch_num)

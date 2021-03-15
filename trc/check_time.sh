@@ -60,11 +60,12 @@ function run_pc() {
    --modelFile=${model_path} \
    --inDataFile="${in_folder}/${model_name}_input1.bin,${in_folder}/${model_name}_input2.bin" \
    --expectedDataFile="${in_folder}/${model_name}_output" \
+   --layerCheckSum=true \
    --timeProfiling=true \
    --numThreads=${threads}
 }
 platform="arm"
-while getopts "fht:pdve:m:" opt; do
+while getopts "fhi:t:pdve:m:" opt; do
     case ${opt} in
         e)
            epoch_num=${OPTARG}
@@ -79,6 +80,10 @@ while getopts "fht:pdve:m:" opt; do
             echo "gdb mode"
             platform="pc"
             ;;
+        i)
+           in_folder=${OPTARG}
+           echo "in folder is {in_folder}"
+           ;;
         v)
            debug="valgrind --leak-check=full --track-origins=yes" # --vgdb=yes --vgdb-error=0"
            echo "debug is valgrind"

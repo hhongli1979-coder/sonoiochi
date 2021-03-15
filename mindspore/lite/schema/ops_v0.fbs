@@ -1213,30 +1213,3 @@ table Reciprocal {
 
 table Merge {
 }
-
-table AbsGrad {
-}
-
-table EluGrad {
-    alpha: float = 1.0;
-}
-
-table GeluGrad {
-}
-
-table RsqrtGrad {
-}
-
-table SqrtGrad {
-}
-
-table LayerNormGrad {
-   begin_params_axis : int;
-   begin_norm_axis : int;
-}
-
-table ResizeGrad {
-    method: ResizeMethod;
-    align_corners :bool;
-}
-

@@ -63,8 +63,10 @@ class ModelProcess {
   Status CheckAndInitInput(const std::vector<MSTensor> &inputs);
   Status ConstructTensors(const std::vector<AclTensorInfo> &acl_tensor_list, std::vector<MSTensor> *tensor_list);
   Status BuildOutputs(std::vector<MSTensor> *outputs);
+  Status SetBatchSize(const std::vector<MSTensor> &inputs);
   Status InitInputsBuffer();
   Status InitOutputsBuffer();
+  Status ResetOutputSize();
 
   void DestroyInputsDataset();
   void DestroyInputsDataMem();
@@ -81,6 +83,7 @@ class ModelProcess {
   std::vector<AclTensorInfo> output_infos_;
   std::vector<MSTensor> input_tensors_;
   std::vector<MSTensor> output_tensors_;
+  size_t GetDynamicDims(const std::vector<AclTensorInfo> &);
 };
 }  // namespace mindspore
 

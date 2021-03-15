@@ -121,7 +121,7 @@
 #include "nnacl/infer/merge_infer.h"
 #include "nnacl/infer/switch_infer.h"
 #include "nnacl/infer/assert_op_infer.h"
-#include "nnacl/infer/sparse_softmax_cross_entropy_infer.h"
+#include "nnacl/infer/sparse_softmax_cross_entropy_with_logits_infer.h"
 #include "nnacl/infer/dropout_infer.h"
 #include "nnacl/infer/prior_box_infer.h"
 
@@ -331,13 +331,11 @@ static RegistryInferShape g_CosInferShape(mindspore::schema::PrimitiveType_Cos, 
 static RegistryInferShape g_SinInferShape(mindspore::schema::PrimitiveType_Sin, CommonInferShape);
 static RegistryInferShape g_DependInferShape(mindspore::schema::PrimitiveType_Depend, CommonInferShape);
 // note : no Primitive_Dequant
-static RegistryInferShape g_EluGradInferShape(mindspore::schema::PrimitiveType_EluGrad, CommonInferShape);
 static RegistryInferShape g_EluInferShape(mindspore::schema::PrimitiveType_Elu, CommonInferShape);
 static RegistryInferShape g_ExpInferShape(mindspore::schema::PrimitiveType_ExpFusion, CommonInferShape);
 static RegistryInferShape g_FakeQuantWithMinMaxVarsInferShape(mindspore::schema::PrimitiveType_FakeQuantWithMinMaxVars,
                                                               CommonInferShape);
 static RegistryInferShape g_FloorInferShape(mindspore::schema::PrimitiveType_Floor, CommonInferShape);
-static RegistryInferShape g_GeluGradInferShape(mindspore::schema::PrimitiveType_GeluGrad, CommonInferShape);
 static RegistryInferShape g_InstanceNormInferShape(mindspore::schema::PrimitiveType_InstanceNorm, CommonInferShape);
 static RegistryInferShape g_L2NormInferShape(mindspore::schema::PrimitiveType_L2NormalizeFusion, CommonInferShape);
 static RegistryInferShape g_LeakyReluInferShape(mindspore::schema::PrimitiveType_LeakyRelu, CommonInferShape);
@@ -401,8 +399,8 @@ static RegistryInferShape g_PartialInferShape(mindspore::schema::PrimitiveType_P
 static RegistryInferShape g_MergeInferShape(mindspore::schema::PrimitiveType_Merge, MergeInferShape);
 static RegistryInferShape g_SwitchInferShape(mindspore::schema::PrimitiveType_Switch, SwitchInferShape);
 static RegistryInferShape g_AssertOpInferShape(mindspore::schema::PrimitiveType_Assert, AssertOpInferShape);
-static RegistryInferShape g_SparseSoftmaxCrossEntropyInferShape(
-  mindspore::schema::PrimitiveType_SparseSoftmaxCrossEntropy, SparseSoftmaxCrossEntropyInferShape);
+static RegistryInferShape g_SparseSoftmaxCrossEntropyWithLogitsInferShape(
+  mindspore::schema::PrimitiveType_SparseSoftmaxCrossEntropyWithLogits, SparseSoftmaxCrossEntropyWithLogitsInferShape);
 static RegistryInferShape g_DropoutInferShape(mindspore::schema::PrimitiveType_Dropout, DropoutInferShape);
 static RegistryInferShape g_PriorBoxInferShape(mindspore::schema::PrimitiveType_PriorBox, PriorBoxInferShape);
 static RegistryInferShape g_MinimumGradInferShape(mindspore::schema::PrimitiveType_MinimumGrad, MaximumGradInferShape);

@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2020 Huawei Technologies Co., Ltd
+ * Copyright 2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,7 +25,6 @@ int LayerNormGradInferShape(const TensorC *const *inputs, size_t inputs_size, Te
   }
   LayerNormGradParameter *param = (LayerNormGradParameter *)parameter;
   const TensorC *input_x = inputs[0];
-  // auto input_x_shape = input_x->shape();
   TensorC *output_dx = outputs[0];
   TensorC *output_dg = outputs[1];
   TensorC *output_db = outputs[2];

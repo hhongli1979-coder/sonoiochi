@@ -115,6 +115,7 @@ if(BUILD_MINDDATA STREQUAL "full")
         ${MINDDATA_DIR}/kernels/data/data_utils.cc
         ${MINDDATA_DIR}/api/samplers.cc
         ${MINDDATA_DIR}/api/iterator.cc
+        ${MINDDATA_DIR}/api/data_helper.cc
         ${MINDDATA_DIR}/api/execute.cc
         ${MINDDATA_DIR}/core/de_tensor.cc
         ${MINDDATA_DIR}/core/tensor_shape.cc
@@ -125,6 +126,8 @@ if(BUILD_MINDDATA STREQUAL "full")
         ${MINDDATA_DIR}/core/tensor.cc
         ${MINDDATA_DIR}/core/global_context.cc
         ${MINDDATA_DIR}/core/client.cc
+        ${MINDDATA_DIR}/engine/tree_adapter_lite.cc
+        ${MINDDATA_DIR}/engine/consumers/pull_based_tree_consumer.cc
         ${MINDDATA_DIR}/engine/consumers/tree_consumer.cc
         ${MINDDATA_DIR}/engine/ir/datasetops/dataset_node.cc
         ${MINDDATA_DIR}/engine/ir/datasetops/epoch_ctrl_node.cc
@@ -185,17 +188,18 @@ if(BUILD_MINDDATA STREQUAL "full")
         ${MINDDATA_DIR}/util/path.cc
         ${MINDDATA_DIR}/util/status.cc
         ${MINDDATA_DIR}/util/service.cc
-        ${MINDDATA_DIR}/util/data_helper.cc
+        ${MINDDATA_DIR}/util/json_helper.cc
         ${MINDDATA_DIR}/util/cond_var.cc
         ${MINDDATA_DIR}/engine/data_schema.cc
         ${MINDDATA_DIR}/kernels/tensor_op.cc
+        ${MINDDATA_DIR}/kernels/image/affine_op.cc
         ${MINDDATA_DIR}/kernels/image/lite_image_utils.cc
         ${MINDDATA_DIR}/kernels/image/center_crop_op.cc
         ${MINDDATA_DIR}/kernels/image/crop_op.cc
         ${MINDDATA_DIR}/kernels/image/decode_op.cc
         ${MINDDATA_DIR}/kernels/image/normalize_op.cc
-        ${MINDDATA_DIR}/kernels/image/affine_op.cc
         ${MINDDATA_DIR}/kernels/image/resize_op.cc
+        ${MINDDATA_DIR}/kernels/image/rgb_to_gray_op.cc
         ${MINDDATA_DIR}/kernels/image/rotate_op.cc
         ${MINDDATA_DIR}/kernels/image/random_affine_op.cc
         ${MINDDATA_DIR}/kernels/image/math_utils.cc
@@ -264,11 +268,12 @@ elseif(BUILD_MINDDATA STREQUAL "wrapper")
             ${MINDDATA_DIR}/core/tensor_row.cc
             ${MINDDATA_DIR}/core/de_tensor.cc
             ${MINDDATA_DIR}/api/vision.cc
+            ${MINDDATA_DIR}/api/data_helper.cc
             ${MINDDATA_DIR}/api/execute.cc
             ${MINDDATA_DIR}/api/transforms.cc
             ${MINDDATA_DIR}/util/path.cc
             ${MINDDATA_DIR}/util/status.cc
-            ${MINDDATA_DIR}/util/data_helper.cc
+            ${MINDDATA_DIR}/util/json_helper.cc
             ${MINDDATA_DIR}/util/memory_pool.cc
             ${MINDDATA_DIR}/engine/data_schema.cc
             ${MINDDATA_DIR}/kernels/tensor_op.cc
@@ -277,6 +282,7 @@ elseif(BUILD_MINDDATA STREQUAL "wrapper")
             ${MINDDATA_DIR}/kernels/image/crop_op.cc
             ${MINDDATA_DIR}/kernels/image/normalize_op.cc
             ${MINDDATA_DIR}/kernels/image/resize_op.cc
+            ${MINDDATA_DIR}/kernels/image/rgb_to_gray_op.cc
             ${MINDDATA_DIR}/kernels/image/rotate_op.cc
             ${MINDDATA_DIR}/kernels/data/compose_op.cc
             ${MINDDATA_DIR}/kernels/data/duplicate_op.cc
@@ -375,6 +381,7 @@ elseif(BUILD_MINDDATA STREQUAL "lite")
         "${MINDDATA_DIR}/kernels/image/random_vertical_flip_with_bbox_op.cc"
         "${MINDDATA_DIR}/kernels/image/random_sharpness_op.cc"
         "${MINDDATA_DIR}/kernels/image/rescale_op.cc"
+        "${MINDDATA_DIR}/kernels/image/rgb_to_gray_op.cc"
         "${MINDDATA_DIR}/kernels/image/rgba_to_bgr_op.cc"
         "${MINDDATA_DIR}/kernels/image/rgba_to_rgb_op.cc"
         "${MINDDATA_DIR}/kernels/image/sharpness_op.cc"

@@ -315,7 +315,7 @@ epoch time: 150753.701, per step time: 329.157
 
 You can train your own model based on either pretrained classification model or pretrained detection model. You can perform transfer training by following steps.
 
-1. Convert your own dataset to COCO or VOC style. Otherwise you havet to add your own data preprocess code.
+1. Convert your own dataset to COCO or VOC style. Otherwise you have to add your own data preprocess code.
 2. Change config.py according to your own dataset, especially the `num_classes`.
 3. Set argument `filter_weight` to `True` while calling `train.py`, this will filter the final detection box weight from the pretrained model.
 4. Build your own bash scripts using new config and arguments for further convenient.
@@ -410,10 +410,11 @@ Current batch_Size can only be set to 1. The precision calculation process needs
 
 ```shell
 # Ascend310 inference
-bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [DEVICE_ID]
+bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [DVPP] [DEVICE_ID]
 ```
 
-`DEVICE_ID` is optional, default value is 0.
+- `DVPP` is mandatory, and must choose from ["DVPP", "CPU"], it's case-insensitive. Note that the image shape of ssd_vgg16 inference is [300, 300], The DVPP hardware restricts width 16-alignment and height even-alignment. Therefore, the network needs to use the CPU operator to process images.
+- `DEVICE_ID` is optional, default value is 0.
 
 ### result
 

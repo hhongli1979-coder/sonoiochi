@@ -42,7 +42,7 @@ int MergeInfer(const TensorC *const *inputs, size_t inputs_size, TensorC **outpu
 
       output_tensorlist->element_num_ = input_tensorlist->element_num_;
       for (size_t j = 0; j < output_tensorlist->element_num_; j++) {
-        memcpy(output_tensorlist->tensors_[j], input_tensorlist->tensors_[j], sizeof(TensorC));
+        memcpy(&output_tensorlist->tensors_[j], &input_tensorlist->tensors_[j], sizeof(TensorC));
       }
     } else {
       SetShapeTensor(outputs[i], inputs[i]);
@@ -53,6 +53,7 @@ int MergeInfer(const TensorC *const *inputs, size_t inputs_size, TensorC **outpu
 
 int MergeInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                     OpParameter *parameter) {
+#ifdef Debug
   int check_ret = CheckAugmentNull(inputs, inputs_size, outputs, outputs_size, parameter);
   if (check_ret != NNACL_OK) {
     return check_ret;
@@ -60,6 +61,8 @@ int MergeInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **
   if (inputs_size != 2 * outputs_size) {
     return NNACL_ERR;
   }
+#endif
+
   if (!parameter->infer_flag_) {
     return NNACL_INFER_INVALID;
   }

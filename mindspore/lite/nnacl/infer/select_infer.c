@@ -19,11 +19,14 @@
 
 int SelectInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                      OpParameter *parameter) {
+#ifdef Debug
   int check_ret =
     CheckAugmentNullInputSize(inputs, inputs_size, outputs, outputs_size, parameter, 2 * outputs_size + 1);
   if (check_ret != NNACL_OK) {
     return check_ret;
   }
+#endif
+
   if (!parameter->infer_flag_) {
     return NNACL_INFER_INVALID;
   }
@@ -43,7 +46,7 @@ int SelectInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC *
       output_tensorlist->element_num_ = input_tensorlist->element_num_;
 
       for (size_t j = 0; j < output_tensorlist->element_num_; j++) {
-        memcpy(output_tensorlist->tensors_[j], input_tensorlist->tensors_[j], sizeof(TensorC));
+        memcpy(&output_tensorlist->tensors_[j], &input_tensorlist->tensors_[j], sizeof(TensorC));
       }
     } else {
       SetShapeTensor(output, input);

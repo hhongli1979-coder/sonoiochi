@@ -24,7 +24,7 @@
 #include <utility>
 
 #include "minddata/dataset/callback/callback_manager.h"
-#include "minddata/dataset/core/constants.h"
+#include "minddata/dataset/include/constants.h"
 #include "minddata/dataset/engine/db_connector.h"
 #include "minddata/dataset/util/status.h"
 
@@ -128,6 +128,8 @@ class DatasetOp : public std::enable_shared_from_this<DatasetOp> {
   /// \param out - The output stream to write output to
   /// \param show_all - A bool to control if you want to show all info or just a summary
   virtual void Print(std::ostream &out, bool show_all) const;
+
+  virtual Status GetNextRow(TensorRow *row);
 
   /// \brief << Stream output operator overload
   /// \notes This allows you to write the debug print info using stream operators

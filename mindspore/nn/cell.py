@@ -267,7 +267,7 @@ class Cell(Cell_):
 
     def __del__(self):
         if context.get_context is not None and context.get_context("mode") == context.PYNATIVE_MODE:
-            _pynative_exec.clear(str(id(self)))
+            _pynative_exec.del_cell(str(id(self)))
         if hasattr(self, "_create_time"):
             _executor.del_net_res(str(self._create_time))
 
@@ -1147,16 +1147,20 @@ class Cell(Cell_):
     def recompute(self, mode=True):
         """
         Set the cell recomputed. All the primitive in the cell will be set recomputed. If a primitive
-        set recomputed feeds into a gradient node, we will compute it again for the gradient node
-        after the forward computation.
+        set recomputed feeds into some backward nodes for computing gradient, rather than storing the
+        intermediate activation computed in forward pass, we will recompute it in backward pass.
 
         Note:
-            If the recompute api of a primtive in this cell is also called, the recompute mode of this
+            - If the computation involves something like randomization or global variable, the equivalence
+            is not guaranteed currently.
+            - If the recompute api of a primitive in this cell is also called, the recompute mode of this
             primitive is subject to the recompute api of the primitive.
 
         Args:
             mode (bool): Specifies whether the cell is recomputed. Default: True.
         """
+        if context.get_context("mode") == context.PYNATIVE_MODE:
+            raise TypeError("Recompute is not supported in pynative mode currently.")
         Validator.check_bool(mode)
         self._set_recompute_scope(mode)
         for cell in self.cells():

@@ -340,6 +340,7 @@ void TrainSession::CompileTrainKernels() {
 }
 
 void TrainSession::CompileInferenceKernels() {
+  inference_kernels_.clear();
   for (auto item : eval_output_node_map_) {
     std::string kernel_name = item.first;
     auto kernel = TSFindKernel(train_kernels_, kernel_name);
@@ -454,7 +455,7 @@ int TrainSession::OptimizerStep() {
 
 bool TrainSession::IsLossKernel(const kernel::LiteKernel *kernel) const {
   return (kernel->Type() == schema::PrimitiveType_SoftmaxCrossEntropyWithLogits ||
-          kernel->Type() == schema::PrimitiveType_SparseSoftmaxCrossEntropy ||
+          kernel->Type() == schema::PrimitiveType_SparseSoftmaxCrossEntropyWithLogits ||
           kernel->Type() == schema::PrimitiveType_SmoothL1Loss ||
           kernel->Type() == schema::PrimitiveType_SmoothL1LossGrad ||
           kernel->Type() == schema::PrimitiveType_SigmoidCrossEntropyWithLogits ||
@@ -478,6 +479,12 @@ bool TrainSession::IsMaskOutput(kernel::LiteKernel *kernel) const {
 bool TrainSession::IsBN(kernel::LiteKernel *kernel) const {
   return ((kernel->Type() == schema::PrimitiveType_BatchNorm) ||
           (kernel->Type() == schema::PrimitiveType_FusedBatchNorm));
+}
+
+void TrainSession::SetLossName(std::string loss_name) {
+  session::TrainSession::SetLossName(loss_name);
+  CompileEvalOutputs();
+  CompileInferenceKernels();
 }
 
 }  // namespace lite

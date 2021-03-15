@@ -481,8 +481,8 @@ def _save_graph(network, file_name):
     graph_pb = network.get_func_graph_proto()
     if graph_pb:
         with open(file_name, "wb") as f:
+            os.chmod(file_name, stat.S_IRUSR | stat.S_IWUSR)
             f.write(graph_pb)
-        os.chmod(file_name, stat.S_IRUSR)
 
 
 def _get_merged_param_data(net, param_name, param_data, integrated_save):
@@ -637,7 +637,7 @@ def _export(net, file_name, file_format, *inputs):
         if not file_name.endswith('.onnx'):
             file_name += ".onnx"
         with open(file_name, 'wb') as f:
-            os.chmod(file_name, stat.S_IWUSR | stat.S_IRUSR)
+            os.chmod(file_name, stat.S_IRUSR | stat.S_IWUSR)
             f.write(onnx_stream)
     elif file_format == 'MINDIR':
         _save_mindir(net, file_name, *inputs)
@@ -660,13 +660,18 @@ def _save_mindir(net, file_name, *inputs):
     net_dict = net.parameters_dict()
     data_total = 0
     save_together = True
-    for i in net_dict.values():
-        data_total += sys.getsizeof(i.data.asnumpy().tobytes())/1024
+
+    model.ParseFromString(mindir_stream)
+    for param_proto in model.graph.parameter:
+        name = param_proto.name[param_proto.name.find(":") + 1:]
+        if name in net_dict.keys():
+            data_total += sys.getsizeof(net_dict[name].data.asnumpy().tobytes()) / 1024
+        else:
+            raise RuntimeError('Graph parameter: {} Undefined in network.'.format(param_proto.name))
         if data_total > TOTAL_SAVE:
             save_together = False
             break
 
-    model.ParseFromString(mindir_stream)
     if save_together:
         for param_proto in model.graph.parameter:
             param_name = param_proto.name[param_proto.name.find(":")+1:]
@@ -682,7 +687,7 @@ def _save_mindir(net, file_name, *inputs):
         dirname = os.path.dirname(current_path)
         os.makedirs(dirname, exist_ok=True)
         with open(file_name, 'wb') as f:
-            os.chmod(file_name, stat.S_IWUSR | stat.S_IRUSR)
+            os.chmod(file_name, stat.S_IRUSR | stat.S_IWUSR)
             f.write(model.SerializeToString())
     else:
         logger.warning("Parameters in the net capacity exceeds 1G, save MindIR model and parameters separately.")
@@ -696,25 +701,27 @@ def _save_mindir(net, file_name, *inputs):
         if os.path.exists(data_path):
             shutil.rmtree(data_path)
         os.makedirs(data_path, exist_ok=True)
+        os.chmod(data_path, stat.S_IRUSR | stat.S_IWUSR | stat.S_IXUSR)
         index = 0
         graphproto = graph_proto()
         data_size = 0
+
         for name, param in net_dict.items():
-            byte_data = param.data.asnumpy().tobytes()
-            data_size += sys.getsizeof(byte_data)/1024
-            parameter = graphproto.parameter.add()
             for param_proto in model.graph.parameter:
                 if name == param_proto.name[param_proto.name.find(":") + 1:]:
+                    parameter = graphproto.parameter.add()
                     parameter.name = param_proto.name
                     parameter.data_type = param_proto.data_type
                     for dim in param_proto.dims:
                         parameter.dims.append(dim)
+                    byte_data = param.data.asnumpy().tobytes()
+                    parameter.raw_data = byte_data
+                    data_size += sys.getsizeof(byte_data) / 1024
                     break
-
-            parameter.raw_data = byte_data
             if data_size > TOTAL_SAVE:
                 data_file_name = data_path + "/" + "data_" + str(index)
                 with open(data_file_name, "ab") as f:
+                    os.chmod(file_name, stat.S_IRUSR | stat.S_IWUSR)
                     f.write(graphproto.SerializeToString())
                 index += 1
                 data_size = 0
@@ -723,13 +730,14 @@ def _save_mindir(net, file_name, *inputs):
         if graphproto.parameter:
             data_file_name = data_path + "/" + "data_" + str(index)
             with open(data_file_name, "ab") as f:
+                os.chmod(file_name, stat.S_IRUSR | stat.S_IWUSR)
                 f.write(graphproto.SerializeToString())
 
         # save graph
         del model.graph.parameter[:]
         graph_file_name = dirname + "/" + file_prefix + "_graph.mindir"
         with open(graph_file_name, 'wb') as f:
-            os.chmod(graph_file_name, stat.S_IWUSR | stat.S_IRUSR)
+            os.chmod(graph_file_name, stat.S_IRUSR | stat.S_IWUSR)
             f.write(model.SerializeToString())
 
 

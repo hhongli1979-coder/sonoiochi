@@ -19,6 +19,7 @@
 
 int SwitchInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                      OpParameter *parameter) {
+#ifdef Debug
   int check_ret = CheckAugmentNull(inputs, inputs_size, outputs, outputs_size, parameter);
   if (check_ret != NNACL_OK) {
     return check_ret;
@@ -26,6 +27,7 @@ int SwitchInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC *
   if (2 * (inputs_size - 1) != outputs_size) {
     return NNACL_ERR;
   }
+#endif
 
   for (size_t i = 0; i < outputs_size / 2; i++) {
     const TensorC *input = inputs[i + 1];
@@ -51,8 +53,8 @@ int SwitchInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC *
 
       // note: need delete below?
       for (size_t j = 0; j < output_false_tensorlist->element_num_; j++) {
-        memcpy(output_true_tensorlist->tensors_[j], input_tensorlist->tensors_[j], sizeof(TensorC));
-        memcpy(output_false_tensorlist->tensors_[j], input_tensorlist->tensors_[j], sizeof(TensorC));
+        memcpy(&output_true_tensorlist->tensors_[j], &input_tensorlist->tensors_[j], sizeof(TensorC));
+        memcpy(&output_false_tensorlist->tensors_[j], &input_tensorlist->tensors_[j], sizeof(TensorC));
       }
 
     } else {
@@ -89,8 +91,8 @@ int SwitchInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC *
       output_true_tensorlist->element_num_ = input_tensorlist->element_num_;
 
       for (size_t j = 0; j < output_false_tensorlist->element_num_; j++) {
-        memcpy(output_true_tensorlist->tensors_[j], input_tensorlist->tensors_[j], sizeof(TensorC));
-        memcpy(output_false_tensorlist->tensors_[j], input_tensorlist->tensors_[j], sizeof(TensorC));
+        memcpy(&output_true_tensorlist->tensors_[j], &input_tensorlist->tensors_[j], sizeof(TensorC));
+        memcpy(&output_false_tensorlist->tensors_[j], &input_tensorlist->tensors_[j], sizeof(TensorC));
       }
 
     } else {

@@ -128,3 +128,22 @@ def saveInOutInference(name, x, net):
     y_name = name + "_output1.bin"
     saveT(y, y_name)
     # print(y)
+
+
+def myGradPrint(name, grad_input, grad_output):
+    for i, grad in enumerate(grad_input):
+        print("layer {} in{} shape {} sum {}".format(name, i, grad.shape, grad.asnumpy().sum()))
+    for i, grad in enumerate(grad_output):
+        print("layer {} out{} shape {} sum {}".format(name, i, grad.shape, grad.asnumpy().sum()))
+
+def setupGradPrint(net):
+  for _, cell in net.network._backbone.cells_and_names():
+    cell.register_backward_hook(myGradPrint)
+
+def printConvWeight(net):
+  for _, m in net.cells_and_names():
+    if isinstance(m, (M.nn.Conv2d)):
+      print (m)
+      w = m.weight.asnumpy().transpose(0,2,3,1)
+      print("sum weight{}" .format(w.sum()))
+      print (w[0])

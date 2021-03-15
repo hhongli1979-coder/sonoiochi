@@ -125,7 +125,8 @@ int NetTrain::ReadInputFile() {
     return RET_ERROR;
   } else {
     if (ms_inputs_.size() > flags_->input_data_list_.size()) {
-      MS_LOG(ERROR) << "missing input files";
+      MS_LOG(ERROR) << "missing input files expecting " << ms_inputs_.size() << ",got "
+                    << flags_->input_data_list_.size();
       return RET_ERROR;
     }
     for (size_t i = 0; i < ms_inputs_.size(); i++) {
@@ -524,7 +525,7 @@ int NetTrain::InitCallbackParameter() {
       float *output = reinterpret_cast<float *>(after_outputs.at(0)->MutableData());
       float sum = 0;
       for (int i = 0; i < after_outputs.at(0)->ElementsNum(); i++) sum += output[i];
-      std::cout << call_param.node_type << " sum=" << sum << "\n";
+      std::cout << call_param.node_type << " shape= " << after_outputs.at(0)->shape() << " sum=" << sum << "\n";
     }
     return true;
   };

@@ -38,17 +38,17 @@ function Run_Converter() {
     cd ${x86_path} || exit 1
     tar -zxf mindspore-lite-${version}-train-linux-x64.tar.gz || exit 1
 
-    tar -zxf mindspore-lite-${version}-train-converter-linux-x64.tar.gz || exit 1
-    cd ${x86_path}/mindspore-lite-${version}-train-converter-linux-x64 || exit 1
+    tar -zxf mindspore-lite-${version}-converter-linux-x64.tar.gz || exit 1
+    cd ${x86_path}/mindspore-lite-${version}-converter-linux-x64 || exit 1
     cp converter/converter_lite ./ || exit 1
     
 
     # Convert the models
-    cd ${x86_path}/mindspore-lite-${version}-train-converter-linux-x64 || exit 1
+    cd ${x86_path}/mindspore-lite-${version}-converter-linux-x64 || exit 1
 
     rm -rf ${ms_models_path}
     mkdir -p ${ms_models_path}
-
+    fail=0
     # Convert mindspore train models:
     while read line; do
         LFS=" " read -r -a line_array <<< ${line}
@@ -66,8 +66,10 @@ function Run_Converter() {
             converter_result='converter mindspore '${model_name}'_train pass';echo ${converter_result} >> ${run_converter_result_file}
         else
             converter_result='converter mindspore '${model_name}'_train failed';echo ${converter_result} >> ${run_converter_result_file}
+            fail=1
         fi
     done < ${models_mindspore_train_config}
+    return ${fail}
 }
 
 # Run on x86 platform:

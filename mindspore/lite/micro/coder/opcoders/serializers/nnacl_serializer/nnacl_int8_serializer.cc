@@ -20,7 +20,6 @@
 #include "coder/log.h"
 
 namespace mindspore::lite::micro::nnacl {
-
 void NNaclInt8Serializer::CodeStruct(const std::string &name, const ConvParameter &conv_parameter) {
   const ConvQuantArg &quant_arg = conv_parameter.conv_quant_arg_;
   std::string quant_arg_in = name + "_quant_arg_in";
@@ -107,15 +106,19 @@ void NNaclInt8Serializer::CodeStruct(const std::string &name, const PoolingParam
        << " &" << in_quant_name << ", "
        << " &" << out_quant_name << "};\n";
 
-  CodeBaseStruct("PoolingParameter", name, pooling_parameter.op_parameter_, pooling_parameter.pool_mode_,
-                 pooling_parameter.round_mode_, pooling_parameter.pad_mode_, pooling_parameter.act_type_,
-                 pooling_parameter.avg_mode_, pooling_parameter.global_, pooling_parameter.window_w_,
-                 pooling_parameter.window_h_, pooling_parameter.stride_w_, pooling_parameter.stride_h_,
+  CodeBaseStruct("PoolingParameter", name,
+                 // Primitive parameter
+                 pooling_parameter.op_parameter_, pooling_parameter.pool_mode_, pooling_parameter.round_mode_,
+                 pooling_parameter.pad_mode_, pooling_parameter.act_type_, pooling_parameter.avg_mode_,
+                 pooling_parameter.global_, pooling_parameter.window_w_, pooling_parameter.window_h_,
+                 pooling_parameter.stride_w_, pooling_parameter.stride_h_,
+                 // shape correlative
                  pooling_parameter.input_w_, pooling_parameter.input_h_, pooling_parameter.input_batch_,
                  pooling_parameter.input_channel_, pooling_parameter.output_w_, pooling_parameter.output_h_,
                  pooling_parameter.output_batch_, pooling_parameter.output_channel_, pooling_parameter.pad_u_,
                  pooling_parameter.pad_d_, pooling_parameter.pad_l_, pooling_parameter.pad_r_,
-                 pooling_parameter.op_parameter_.thread_num_, quant_name, pooling_parameter.quantize_);
+                 // other parameter
+                 pooling_parameter.thread_num_, quant_name, pooling_parameter.quantize_);
 }
 
 void NNaclInt8Serializer::CodeStruct(const std::string &name, const SoftmaxParameter &softmax_parameter) {
@@ -195,10 +198,11 @@ void NNaclInt8Serializer::CodeStruct(const std::string &name, const ReshapeQuant
                  reshape_quant_arg.output_activation_min_, reshape_quant_arg.output_activation_max_);
 }
 
-void NNaclInt8Serializer::CodeStruct(const std::string &name, const MatmulQuantArg &matmul_quant_arg) {
-  CodeBaseStruct("MatmulQuantArg", name, matmul_quant_arg.input, matmul_quant_arg.weight, matmul_quant_arg.output,
-                 matmul_quant_arg.out_act_min, matmul_quant_arg.out_act_max, matmul_quant_arg.left_shift,
-                 matmul_quant_arg.right_shift, matmul_quant_arg.quant_multiplier);
+void NNaclInt8Serializer::CodeStruct(const std::string &name, const MatmulQuantParameter &matmul_quant_arg) {
+  CodeBaseStruct("MatmulQuantParameter", name, matmul_quant_arg.input_, matmul_quant_arg.weight_,
+                 matmul_quant_arg.output_, matmul_quant_arg.out_act_min_, matmul_quant_arg.out_act_max_,
+                 matmul_quant_arg.left_shift_[0], matmul_quant_arg.right_shift_[0],
+                 matmul_quant_arg.quant_multiplier_[0]);
 }
 
 void NNaclInt8Serializer::CodeStruct(const std::string &name, const SubQuantArg &sub_quant_arg) {
