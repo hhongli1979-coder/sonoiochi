@@ -394,7 +394,8 @@ float TrainSession::GetLearningRate() {
   return 0.0;
 }
 
-int TrainSession::SetupVirtualBatch(int virtual_batch_multiplier, float lr, float momentum) {
+
+int TrainSession::AdminSetupVirtualBatch(int virtual_batch_multiplier, float lr, float momentum) {
   auto mod = (virtual_batch_multiplier <= 1) ? kernel::OptimizerKernel::WeightUpdateMode::NORMAL
                                              : kernel::OptimizerKernel::WeightUpdateMode::VIRTUAL_BATCH;
   virtual_batch_multiplier_ = (virtual_batch_multiplier <= 1) ? 0 : virtual_batch_multiplier;
@@ -436,6 +437,13 @@ int TrainSession::SetupVirtualBatch(int virtual_batch_multiplier, float lr, floa
     }
   }
   return RET_OK;
+}
+int TrainSession::SetupVirtualBatch(int virtual_batch_multiplier, float lr, float momentum) {
+  int tmp = (virtual_batch_multiplier <= 1) ? 0 : virtual_batch_multiplier;
+  if (tmp != 0 && virtual_batch_multiplier_ != 0) {
+    AdminSetupVirtualBatch(0, lr, momentum);
+  }
+  return AdminSetupVirtualBatch(virtual_batch_multiplier, lr, momentum);
 }
 
 int TrainSession::OptimizerStep() {
