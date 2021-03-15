@@ -15,13 +15,17 @@
  */
 
 #include "nnacl/infer/tensorlist_getitem_infer.h"
+#include "nnacl/infer/infer_register.h"
 
 int TensorListGetItemInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs,
                                 size_t outputs_size, OpParameter *parameter) {
+#ifdef Debug
   int check_ret = CheckAugmentNull(inputs, inputs_size, outputs, outputs_size, parameter);
   if (check_ret != NNACL_OK) {
     return check_ret;
   }
+#endif
+
   if (!parameter->infer_flag_) {
     return NNACL_INFER_INVALID;
   }
@@ -78,3 +82,5 @@ int TensorListGetItemInferShape(const TensorC *const *inputs, size_t inputs_size
   output->format_ = input0->tensors_[index].format_;
   return NNACL_OK;
 }
+
+REG_INFER(TensorListGetItem, PrimType_TensorListGetItem, TensorListGetItemInferShape)

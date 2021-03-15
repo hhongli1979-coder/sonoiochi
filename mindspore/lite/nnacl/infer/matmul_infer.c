@@ -15,13 +15,17 @@
  */
 
 #include "nnacl/infer/matmul_infer.h"
+#include "nnacl/infer/infer_register.h"
 
 int MatmulInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                      OpParameter *parameter) {
+#ifdef Debug
   int check_ret = CheckAugmentNull(inputs, inputs_size, outputs, outputs_size, parameter);
   if (check_ret != NNACL_OK) {
     return check_ret;
   }
+#endif
+
   TensorC *input0 = (TensorC *)inputs[0];
   TensorC *input1 = (TensorC *)inputs[1];
   TensorC *output = outputs[0];
@@ -81,3 +85,5 @@ int MatmulInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC *
   SetShapeArray(output, c_shape, c_shape_size);
   return NNACL_OK;
 }
+
+REG_INFER(MatMul, PrimType_MatMul, MatmulInferShape)

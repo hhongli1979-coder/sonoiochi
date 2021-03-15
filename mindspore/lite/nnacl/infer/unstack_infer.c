@@ -15,13 +15,17 @@
  */
 
 #include "nnacl/infer/unstack_infer.h"
+#include "nnacl/infer/infer_register.h"
 
 int UnstackInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                       OpParameter *parameter) {
+#ifdef Debug
   int check_ret = CheckAugmentNull(inputs, inputs_size, outputs, outputs_size, parameter);
   if (check_ret != NNACL_OK) {
     return check_ret;
   }
+#endif
+
   const TensorC *input = inputs[0];
   UnstackParameter *param = (UnstackParameter *)parameter;
   int axis = param->axis_ < 0 ? param->axis_ + input->shape_size_ : param->axis_;
@@ -50,3 +54,5 @@ int UnstackInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC 
   }
   return NNACL_OK;
 }
+
+REG_INFER(Unstack, PrimType_Unstack, UnstackInferShape)

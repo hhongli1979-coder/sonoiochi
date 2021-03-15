@@ -15,6 +15,7 @@
  */
 
 #include "nnacl/infer/reshape_infer.h"
+#include "nnacl/infer/infer_register.h"
 
 void CalShape(int *data, const TensorC *const *inputs, int *out_shape, size_t *out_shape_size, int shape_size) {
   int input_count = GetElementNum(inputs[0]);
@@ -129,10 +130,12 @@ int CalShapeByType(const TensorC *const *inputs, size_t shape_size, int *out_sha
 
 int ReshapeInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                       OpParameter *parameter) {
+#ifdef Debug
   int check_ret = CheckAugmentNull(inputs, inputs_size, outputs, outputs_size, parameter);
   if (check_ret != NNACL_OK) {
     return check_ret;
   }
+#endif
   const TensorC *input = inputs[0];
   TensorC *output = outputs[0];
   SetDataTypeFormat(output, input);
@@ -174,3 +177,5 @@ int ReshapeInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC 
   SetShapeArray(output, out_shape, out_shape_size);
   return NNACL_OK;
 }
+
+REG_INFER(Reshape, PrimType_Reshape, ReshapeInferShape)

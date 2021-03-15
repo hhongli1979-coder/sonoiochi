@@ -242,6 +242,7 @@ set(LITE_KERNEL_SRC
         ${LITE_DIR}/nnacl/infer/group_conv2d_grad_input_infer.c
         ${LITE_DIR}/nnacl/infer/gru_infer.c
         ${LITE_DIR}/nnacl/infer/hashtable_lookup_infer.c
+        ${LITE_DIR}/nnacl/infer/infer_register.c
         ${LITE_DIR}/nnacl/infer/invert_permutation_infer.c
         ${LITE_DIR}/nnacl/infer/layer_norm_infer.c
         ${LITE_DIR}/nnacl/infer/layer_norm_grad_infer.c
@@ -282,7 +283,7 @@ set(LITE_KERNEL_SRC
         ${LITE_DIR}/nnacl/infer/space_to_batch_infer.c
         ${LITE_DIR}/nnacl/infer/space_to_batch_nd_infer.c
         ${LITE_DIR}/nnacl/infer/space_to_depth_infer.c
-        ${LITE_DIR}/nnacl/infer/sparse_softmax_cross_entropy_infer.c
+        ${LITE_DIR}/nnacl/infer/sparse_softmax_cross_entropy_with_logits_infer.c
         ${LITE_DIR}/nnacl/infer/sparse_to_dense_infer.c
         ${LITE_DIR}/nnacl/infer/split_infer.c
         ${LITE_DIR}/nnacl/infer/squeeze_infer.c

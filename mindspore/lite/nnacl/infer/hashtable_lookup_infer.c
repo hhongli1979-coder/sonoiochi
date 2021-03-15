@@ -15,13 +15,17 @@
  */
 
 #include "nnacl/infer/hashtable_lookup_infer.h"
+#include "nnacl/infer/infer_register.h"
 
 int HashtableLoopupInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                               OpParameter *parameter) {
+#ifdef Debug
   int check_ret = CheckAugmentNull(inputs, inputs_size, outputs, outputs_size, parameter);
   if (check_ret != NNACL_OK) {
     return check_ret;
   }
+#endif
+
   const TensorC *input = inputs[0];
   const TensorC *values = inputs[2];
   TensorC *output = outputs[0];
@@ -39,3 +43,5 @@ int HashtableLoopupInferShape(const TensorC *const *inputs, size_t inputs_size, 
   }
   return NNACL_OK;
 }
+
+REG_INFER(HashtableLookup, PrimType_HashtableLookup, HashtableLoopupInferShape)

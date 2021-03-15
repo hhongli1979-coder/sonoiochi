@@ -16,6 +16,7 @@
 
 #include "nnacl/infer/merge_infer.h"
 #include <string.h>
+#include "nnacl/infer/infer_register.h"
 
 int MergeAbleToInfer(const TensorC *const *inputs, size_t inputs_size) {
   for (size_t i = 0; i < inputs_size; i++) {
@@ -53,6 +54,7 @@ int MergeInfer(const TensorC *const *inputs, size_t inputs_size, TensorC **outpu
 
 int MergeInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                     OpParameter *parameter) {
+#ifdef Debug
   int check_ret = CheckAugmentNull(inputs, inputs_size, outputs, outputs_size, parameter);
   if (check_ret != NNACL_OK) {
     return check_ret;
@@ -60,6 +62,8 @@ int MergeInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **
   if (inputs_size != 2 * outputs_size) {
     return NNACL_ERR;
   }
+#endif
+
   if (!parameter->infer_flag_) {
     return NNACL_INFER_INVALID;
   }
@@ -91,3 +95,5 @@ int MergeInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **
 
   return NNACL_INFER_INVALID;
 }
+
+REG_INFER(Merge, PrimType_Merge, MergeInferShape)

@@ -94,7 +94,6 @@ void printConvAttr(const Conv2DFusion *c) {
   PRINT_ATTR(c, out_channel);
 }
 
-
 void printNode(const CNode *node) {
   std::cout << "full name: " << node->name()->str() << "\n";
   std::cout << "primitive: " << EnumNamePrimitiveType(node->primitive()->value_type()) << "\n";
@@ -110,8 +109,8 @@ void printNode(const CNode *node) {
   }
   if (node->primitive()->value_type() == PrimitiveType_Conv2DFusion)
     printConvAttr(node->primitive()->value_as_Conv2DFusion());
-  //else if (node->primitive()->value_type() == PrimitiveType_Conv2DFusion)
-    //printDWConv(node->primitive()->value_as_Conv2DFusion());
+  // else if (node->primitive()->value_type() == PrimitiveType_Conv2DFusion)
+  // printDWConv(node->primitive()->value_as_Conv2DFusion());
 }
 
 void printTensor(const Tensor *tensor) {

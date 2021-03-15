@@ -72,6 +72,7 @@
 #include "minddata/dataset/kernels/image/rgba_to_bgr_op.h"
 #include "minddata/dataset/kernels/image/rgba_to_rgb_op.h"
 #endif
+#include "minddata/dataset/kernels/image/rgb_to_gray_op.h"
 #include "minddata/dataset/kernels/image/rotate_op.h"
 #ifndef ENABLE_ANDROID
 #include "minddata/dataset/kernels/image/soft_dvpp/soft_dvpp_decode_random_crop_resize_jpeg_op.h"
@@ -231,6 +232,11 @@ Status CenterCropOperation::to_json(nlohmann::json *out_json) {
   (*out_json)["size"] = size_;
   return Status::OK();
 }
+
+// RGB2GRAYOperation
+Status RgbToGrayOperation::ValidateParams() { return Status::OK(); }
+
+std::shared_ptr<TensorOp> RgbToGrayOperation::Build() { return std::make_shared<RgbToGrayOp>(); }
 
 // CropOperation.
 CropOperation::CropOperation(std::vector<int32_t> coordinates, std::vector<int32_t> size)
@@ -1204,6 +1210,8 @@ Status RandomSelectSubpolicyOperation::ValidateParams() {
         std::string err_msg = "RandomSelectSubpolicy: transform in policy" + transform_pos + " must not be null";
         MS_LOG(ERROR) << err_msg;
         RETURN_STATUS_SYNTAX_ERROR(err_msg);
+      } else {
+        RETURN_IF_NOT_OK(policy_[i][j].first->ValidateParams());
       }
       if (policy_[i][j].second < 0.0 || policy_[i][j].second > 1.0) {
         std::string transform_pos = "[" + std::to_string(i) + "]" + "[" + std::to_string(j) + "]";

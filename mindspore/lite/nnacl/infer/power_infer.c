@@ -15,13 +15,17 @@
  */
 
 #include "nnacl/infer/power_infer.h"
+#include "nnacl/infer/infer_register.h"
 
 int PowerInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                     OpParameter *parameter) {
+#ifdef Debug
   int check_ret = CheckAugmentNull(inputs, inputs_size, outputs, outputs_size, parameter);
   if (check_ret != NNACL_OK) {
     return check_ret;
   }
+#endif
+
   const TensorC *x_tensor = inputs[0];
   TensorC *exp_tensor = NULL;
   if (inputs_size == 2) {
@@ -49,3 +53,5 @@ int PowerInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **
   SetShapeTensor(output_tensor, x_tensor);
   return NNACL_OK;
 }
+
+REG_INFER(Pow, PrimType_PowFusion, PowerInferShape)

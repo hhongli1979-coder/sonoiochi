@@ -15,13 +15,17 @@
  */
 
 #include "nnacl/infer/tensorlist_reserve_infer.h"
+#include "nnacl/infer/infer_register.h"
 
 int TensorListReserveInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs,
                                 size_t outputs_size, OpParameter *parameter) {
+#ifdef Debug
   int check_ret = CheckAugmentNull(inputs, inputs_size, outputs, outputs_size, parameter);
   if (check_ret != NNACL_OK) {
     return check_ret;
   }
+#endif
+
   const TensorC *input0 = inputs[0];
   int ele_shape_type = input0->data_type_;
   if (ele_shape_type != kNumberTypeInt && ele_shape_type != kNumberTypeInt32) {
@@ -71,3 +75,5 @@ int TensorListReserveInferShape(const TensorC *const *inputs, size_t inputs_size
   free(tmp_shape.shape_);
   return NNACL_OK;
 }
+
+REG_INFER(TensorListReserve, PrimType_TensorListReserve, TensorListReserveInferShape)

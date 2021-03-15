@@ -1,6 +1,6 @@
 #!/bin/bash
 base=`git rev-parse --show-toplevel`
-image=mindspore/mindspore-gpu:1.1.1
+image=mindspore_build:210311
 models_path=${base}/trc/system_test/models_train
 docker run --user "$(id -u):$(id -g)" \
 --env CLOUD_MODEL_ZOO=${base}/model_zoo/ -w ${models_path} --runtime=nvidia -v /home/$USER:/home/$USER \

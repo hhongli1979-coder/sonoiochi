@@ -15,9 +15,11 @@
  */
 
 #include "nnacl/infer/layer_norm_infer.h"
+#include "nnacl/infer/infer_register.h"
 
 int LayerNormInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                         OpParameter *parameter) {
+#ifdef Debug
   if ((inputs_size != 1 && inputs_size != 3) || (outputs_size != 1 && outputs_size != 3)) {
     return NNACL_INPUT_TENSOR_ERROR;
   }
@@ -25,6 +27,8 @@ int LayerNormInferShape(const TensorC *const *inputs, size_t inputs_size, Tensor
   if (check_ret != NNACL_OK) {
     return check_ret;
   }
+#endif
+
   const TensorC *input = inputs[0];
   TensorC *output = outputs[0];
   SetDataTypeFormat(output, input);
@@ -52,3 +56,5 @@ int LayerNormInferShape(const TensorC *const *inputs, size_t inputs_size, Tensor
 
   return NNACL_OK;
 }
+
+REG_INFER(LayerNormFusion, PrimType_LayerNormFusion, LayerNormInferShape)

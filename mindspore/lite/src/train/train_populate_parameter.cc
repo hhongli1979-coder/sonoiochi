@@ -125,7 +125,7 @@ OpParameter *PopulateSgdParameter(const void *prim) {
   return reinterpret_cast<OpParameter *>(p);
 }
 
-OpParameter *PopulateSparseSoftmaxCrossEntropyParameter(const void *prim) {
+OpParameter *PopulateSparseSoftmaxCrossEntropyWithLogitsParameter(const void *prim) {
   SoftmaxCrossEntropyParameter *sce_param =
     reinterpret_cast<SoftmaxCrossEntropyParameter *>(malloc(sizeof(SoftmaxCrossEntropyParameter)));
   if (sce_param == nullptr) {
@@ -135,7 +135,7 @@ OpParameter *PopulateSparseSoftmaxCrossEntropyParameter(const void *prim) {
   auto primitive = static_cast<const schema::Primitive *>(prim);
   auto value = primitive->value_as_SparseSoftmaxCrossEntropyWithLogits();
   sce_param->op_parameter_.type_ = primitive->value_type();
-  sce_param->is_grad = value->is_grad();
+  sce_param->is_grad_ = value->is_grad();
   return reinterpret_cast<OpParameter *>(sce_param);
 }
 
@@ -148,7 +148,7 @@ OpParameter *PopulateSoftmaxCrossEntropyParameter(const void *prim) {
   }
   auto primitive = static_cast<const schema::Primitive *>(prim);
   sce_param->op_parameter_.type_ = primitive->value_type();
-  sce_param->is_grad = 0;
+  sce_param->is_grad_ = 0;
   return reinterpret_cast<OpParameter *>(sce_param);
 }
 
@@ -172,18 +172,6 @@ OpParameter *PopulateMaxPoolGradParameter(const void *prim) {
   pooling_param->pad_r_ = 0;
   pooling_param->stride_w_ = static_cast<int>(value->strides()->Get(1));
   pooling_param->stride_h_ = static_cast<int>(value->strides()->Get(0));
-
-  switch (value->pad_mode()) {
-    case schema::PadMode_SAME:
-      pooling_param->pad_mode_ = Pad_same;
-      break;
-    case schema::PadMode_VALID:
-      pooling_param->pad_mode_ = Pad_valid;
-      break;
-    default:
-      pooling_param->pad_mode_ = Pad_pad;
-      break;
-  }
   pooling_param->round_mode_ = RoundMode_No;
   pooling_param->pool_mode_ = PoolMode_MaxPool;
   switch (value->pad_mode()) {
@@ -235,7 +223,6 @@ OpParameter *PopulateAvgPoolGradParameter(const void *prim) {
   }
   pooling_param->round_mode_ = RoundMode_No;
   pooling_param->pool_mode_ = PoolMode_AvgPool;
-  pooling_param->pad_mode_ = Pad_same;
   switch (value->pad_mode()) {
     case schema::PadMode_SAME:
       pooling_param->pad_mode_ = Pad_same;
@@ -453,7 +440,6 @@ OpParameter *PopulateStridedSliceGradParameter(const void *prim) {
   memset(strided_slice_param, 0, sizeof(StridedSliceParameter));
 
   auto primitive = static_cast<const schema::Primitive *>(prim);
-  
   auto value = primitive->value_as_StridedSliceGrad();
   strided_slice_param->op_parameter_.type_ = primitive->value_type();
 
@@ -473,7 +459,7 @@ void PopulateTrainParameters() {
   lite::Registry SoftmaxCrossEntropyParameterRegistry(schema::PrimitiveType_SoftmaxCrossEntropyWithLogits,
                                                       PopulateSoftmaxCrossEntropyParameter, lite::SCHEMA_CUR);
   lite::Registry SparseSoftmaxCrossEntropyParameterRegistry(schema::PrimitiveType_SparseSoftmaxCrossEntropyWithLogits,
-                                                            PopulateSparseSoftmaxCrossEntropyParameter,
+                                                            PopulateSparseSoftmaxCrossEntropyWithLogitsParameter,
                                                             lite::SCHEMA_CUR);
   lite::Registry ActivationParameterRegistry(schema::PrimitiveType_ActivationGrad, PopulateActivationGradParameter,
                                              lite::SCHEMA_CUR);

@@ -16,13 +16,16 @@
 
 #include "nnacl/infer/maximum_grad_infer.h"
 #include "nnacl/arithmetic.h"
+#include "nnacl/infer/infer_register.h"
 
 int MaximumGradInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                           OpParameter *parameter) {
+#ifdef Debug
   int check_ret = CheckAugmentNullSize(inputs, inputs_size, outputs, outputs_size, parameter, 3, 2);
   if (check_ret != NNACL_OK) {
     return check_ret;
   }
+#endif
 
   const TensorC *x1 = inputs[0];
   const TensorC *x2 = inputs[1];
@@ -56,3 +59,5 @@ int MaximumGradInferShape(const TensorC *const *inputs, size_t inputs_size, Tens
   SetDataTypeFormat(dx2, dy);
   return NNACL_OK;
 }
+
+REG_INFER(MaximumGrad, PrimType_MaximumGrad, MaximumGradInferShape)

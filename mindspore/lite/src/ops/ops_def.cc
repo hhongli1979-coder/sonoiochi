@@ -421,6 +421,7 @@ OP_ATTR(group, long)
 OP_ATTR(in_channel, long)
 OP_ATTR(out_channel, long)
 OP_ATTR_ENUM_WITH_VALUE(activation_type, ActivationType, 0)
+OP_ATTR(output_paddings, [long])
 OP_SCHEMA_DEF_END(Conv2dTransposeFusion)
 
 OP_SCHEMA_DEF(Cos)
@@ -1005,11 +1006,6 @@ OP_SCHEMA_DEF(Unstack)
 OP_ATTR_WITH_VALUE(axis, long, 0)
 OP_SCHEMA_DEF_END(Unstack)
 
-OP_SCHEMA_DEF(While)
-OP_ATTR(cond_subgraph_index, long)
-OP_ATTR(body_subgraph_index, long)
-OP_SCHEMA_DEF_END(While)
-
 OP_SCHEMA_DEF(Where)
 OP_SCHEMA_DEF_END(Where)
 
@@ -1018,9 +1014,6 @@ OP_SCHEMA_DEF_END(ZerosLike)
 
 OP_SCHEMA_DEF(Select)
 OP_SCHEMA_DEF_END(Select)
-
-OP_SCHEMA_DEF(If)
-OP_SCHEMA_DEF_END(If)
 
 OP_SCHEMA_DEF(GRU)
 OP_ATTR_WITH_VALUE(bidirectional, bool, false)

@@ -16,12 +16,16 @@
 
 #include "nnacl/infer/space_to_depth_infer.h"
 #include <limits.h>
+#include "nnacl/infer/infer_register.h"
 
 int SpaceToDepthInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                            OpParameter *parameter) {
-  if (outputs_size != 1 || inputs_size != 1) {
-    return NNACL_ERR;
+#ifdef Debug
+  int check_ret = CheckAugmentNullSize(inputs, inputs_size, outputs, outputs_size, parameter, 1, 1);
+  if (check_ret != NNACL_OK) {
+    return check_ret;
   }
+#endif
 
   const TensorC *input = inputs[0];
   if (input->format_ != Format_NHWC) {
@@ -54,3 +58,5 @@ int SpaceToDepthInferShape(const TensorC *const *inputs, size_t inputs_size, Ten
   outputs[0]->shape_size_ = input->shape_size_;
   return NNACL_OK;
 }
+
+REG_INFER(SpaceToDepth, PrimType_SpaceToDepth, SpaceToDepthInferShape)

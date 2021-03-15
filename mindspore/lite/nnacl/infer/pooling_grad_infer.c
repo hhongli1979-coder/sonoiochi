@@ -16,13 +16,17 @@
 
 #include "nnacl/infer/pooling_grad_infer.h"
 #include <math.h>
+#include "nnacl/infer/infer_register.h"
 
 int PoolingGradInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                           OpParameter *parameter) {
+#ifdef Debug
   int check_ret = CheckAugmentNullSize(inputs, inputs_size, outputs, outputs_size, parameter, 3, 1);
   if (check_ret != NNACL_OK) {
     return check_ret;
   }
+#endif
+
   const TensorC *input = inputs[0];
   int input_h = input->shape_[1];
   int input_w = input->shape_[2];
@@ -57,3 +61,6 @@ int PoolingGradInferShape(const TensorC *const *inputs, size_t inputs_size, Tens
   SetShapeTensor(outputs[0], input);
   return NNACL_OK;
 }
+
+REG_INFER(AvgPoolGrad, PrimType_AvgPoolGrad, PoolingGradInferShape)
+REG_INFER(MaxPoolGrad, PrimType_MaxPoolGrad, PoolingGradInferShape)

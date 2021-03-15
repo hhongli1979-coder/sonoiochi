@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2020 Huawei Technologies Co., Ltd
+ * Copyright 2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,6 +16,7 @@
 #include "nnacl/infer/layer_norm_grad_infer.h"
 #include "nnacl/infer/common_infer.h"
 #include "nnacl/fp32_grad/layernormgrad_parameter.h"
+#include "nnacl/infer/infer_register.h"
 
 int LayerNormGradInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                             OpParameter *parameter) {
@@ -46,3 +47,5 @@ int LayerNormGradInferShape(const TensorC *const *inputs, size_t inputs_size, Te
   output_dg->shape_size_ = size;
   return NNACL_OK;
 }
+
+REG_INFER(LayerNormGrad, PrimType_LayerNormGrad, LayerNormGradInferShape)

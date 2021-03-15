@@ -30,7 +30,7 @@ from mindspore.ops.operations import _grad_ops as G
 scalar_add = Primitive(Constants.kScalarAdd)
 scalar_mul = Primitive(Constants.kScalarMul)
 tuple_getitem = Primitive(Constants.kTupleGetItem)
-switch = Primitive('switch')
+switch = Primitive('Switch')
 
 
 def test_sexp_conversion():
@@ -133,8 +133,8 @@ def cost(x):
 J = Primitive('J')
 
 
-def test_expendJ(x):
-    """ test_expendJ """
+def test_expandJ(x):
+    """ test_expandJ """
     return J(cost)(x)
 
 
