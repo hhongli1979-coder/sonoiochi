@@ -283,3 +283,4 @@ PYBIND_REGISTER(VOCNode, 2, ([](const py::module *m) {
 
 }  // namespace dataset
 }  // namespace mindspore
+
