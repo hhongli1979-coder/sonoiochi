@@ -251,6 +251,16 @@ def test_float_power():
 @pytest.mark.env_onecard
 def test_minimum():
     run_binop_test(mnp_minimum, onp_minimum, test_case)
+    x = onp.random.randint(-10, 10, 20).astype(onp.float32)
+    y = onp.random.randint(-10, 10, 20).astype(onp.float32)
+    x[onp.random.randint(0, 10, 3)] = onp.nan
+    y[onp.random.randint(0, 10, 3)] = onp.nan
+    x[onp.random.randint(0, 10, 3)] = onp.NINF
+    y[onp.random.randint(0, 10, 3)] = onp.NINF
+    x[onp.random.randint(0, 10, 3)] = onp.PINF
+    y[onp.random.randint(0, 10, 3)] = onp.PINF
+    match_res(mnp_minimum, onp_minimum, x, y)
+    match_res(mnp_minimum, onp_minimum, y, x)
 
 
 def mnp_tensordot(x, y):
@@ -924,6 +934,16 @@ def onp_maximum(x1, x2):
 @pytest.mark.env_onecard
 def test_maximum():
     run_binop_test(mnp_maximum, onp_maximum, test_case)
+    x = onp.random.randint(-10, 10, 20).astype(onp.float32)
+    y = onp.random.randint(-10, 10, 20).astype(onp.float32)
+    x[onp.random.randint(0, 10, 3)] = onp.nan
+    y[onp.random.randint(0, 10, 3)] = onp.nan
+    x[onp.random.randint(0, 10, 3)] = onp.NINF
+    y[onp.random.randint(0, 10, 3)] = onp.NINF
+    x[onp.random.randint(0, 10, 3)] = onp.PINF
+    y[onp.random.randint(0, 10, 3)] = onp.PINF
+    match_res(mnp_maximum, onp_maximum, x, y)
+    match_res(mnp_maximum, onp_maximum, y, x)
 
 
 def mnp_clip(x):
@@ -1503,7 +1523,7 @@ def test_arcsin():
     arr = onp.random.uniform(-1, 1, 12).astype('float32')
     onp_asin = onp_arcsin(arr)
     mnp_asin = mnp_arcsin(to_tensor(arr))
-    match_array(mnp_asin.asnumpy(), onp_asin, error=5)
+    match_array(mnp_asin.asnumpy(), onp_asin, error=3)
 
 
 def mnp_arccos(x):
@@ -1524,7 +1544,7 @@ def test_arccos():
     arr = onp.random.uniform(-1, 1, 12).astype('float32')
     onp_acos = onp_arccos(arr)
     mnp_acos = mnp_arccos(to_tensor(arr))
-    match_array(mnp_acos.asnumpy(), onp_acos, error=5)
+    match_array(mnp_acos.asnumpy(), onp_acos, error=2)
 
 
 def mnp_arctan(x):
@@ -1685,7 +1705,7 @@ def onp_arctan2(x, y):
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_arctan2():
-    run_binop_test(mnp_arctan2, onp_arctan2, test_case)
+    run_binop_test(mnp_arctan2, onp_arctan2, test_case, error=5)
 
 
 def mnp_convolve(mode):
@@ -1707,10 +1727,7 @@ def onp_convolve(mode):
 
 
 @pytest.mark.level1
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_convolve():
     for mode in ['full', 'same', 'valid']:

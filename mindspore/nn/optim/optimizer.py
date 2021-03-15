@@ -583,6 +583,8 @@ class Optimizer(Cell):
         new_param_group = []
         for root in range(self.dev_num):
             ops = P.Broadcast(root)
+            if root > 0:
+                param_group[root] = F.depend(param_group[root], new_param_group[root-1])
             next_params = ops(param_group[root])
             new_param_group.append(next_params)
             for i in range(F.tuple_len(next_params)):
@@ -618,6 +620,17 @@ def _tensor_apply_decay(weight_decay, if_apply, weight, gradient):
     """Get grad with weight_decay."""
     if if_apply:
         return op_add((op_mul(weight, F.cast(weight_decay, F.dtype(weight))), gradient))
+    return gradient
+
+
+@_apply_grad_centralization.register("Bool", "RowTensor")
+def _tensor_apply_grad_centralization_with_sparse(if_apply, gradient):
+    """Get grad with grad_centralization."""
+    if if_apply:
+        indices = gradient.indices
+        values = op_gc(gradient.values, -1)
+        shape = gradient.dense_shape
+        return RowTensor(indices, values, shape)
     return gradient
 
 

@@ -1054,7 +1054,7 @@ def roll(a, shift, axis=None):
         Tensor, with the same shape as a.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``GPU``
 
     Raises:
         TypeError: If input arguments have types not specified above.
@@ -1635,7 +1635,7 @@ def flip(m, axis=None):
         TypeError: if the input is not a tensor.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``GPU``
 
     Example:
         >>> import mindspore.numpy as np
@@ -1689,7 +1689,7 @@ def flipud(m):
         TypeError: if the input is not a tensor.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``GPU``
 
     Example:
         >>> import mindspore.numpy as np
@@ -1706,7 +1706,7 @@ def flipud(m):
 
 def fliplr(m):
     """
-    Flip the entries in each row in the left/right direction.
+    Flips the entries in each row in the left/right direction.
     Columns are preserved, but appear in a different order than before.
 
     Note:
@@ -1722,7 +1722,7 @@ def fliplr(m):
         TypeError: if the input is not a tensor.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``GPU``
 
     Example:
         >>> import mindspore.numpy as np
@@ -1809,10 +1809,7 @@ def _check_indices(size, indices, mode):
     out_of_lowerbounds = F.tensor_lt(indices, lowerbounds)
     out_of_upperbounds = F.tensor_gt(indices, upperbounds)
     if mode == 'raise':
-        # For mode raise, index-out-of-bounds checking is performed at backend since
-        # evaluation of a boolean scalar Tensor always returns true in graph mode
-        # regardless of the truth value contained
-        return indices
+        _raise_unimplemented_error('"raise" mode is not implemented')
     if mode == 'wrap':
         return _mod(indices, F.fill(dtype, shape, size))
     zeros = F.fill(dtype, shape, 0)
@@ -1821,7 +1818,7 @@ def _check_indices(size, indices, mode):
     return clipped
 
 
-def take(a, indices, axis=None, mode='raise'):
+def take(a, indices, axis=None, mode='clip'):
     """
     Takes elements from an array along an axis.
 
@@ -1832,6 +1829,7 @@ def take(a, indices, axis=None, mode='raise'):
 
     Note:
         Numpy argument out is not supported.
+        ``mode = 'raise'`` is not supported, and the default mode is 'clip' instead.
 
     Args:
         a (Tensor): Source array with shape `(Ni…, M, Nk…)`.
@@ -1991,7 +1989,7 @@ def rot90(a, k=1, axes=(0, 1)):
             the length of `axes` is not `2`.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``GPU``
 
     Examples:
         >>> import mindspore.numpy as np
