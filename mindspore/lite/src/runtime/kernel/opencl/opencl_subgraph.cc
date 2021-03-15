@@ -50,6 +50,7 @@ void OpenCLSubGraph::ReplaceOutTensorAndKernelToNull(const std::vector<lite::Ten
         kernels.begin(), kernels.end(),
         [this, &in_tensors, &i](kernel::LiteKernel *kv) {
           MS_ASSERT(kv);
+          if (kv == nullptr) return false;
           return std::find_if(kv->in_tensors().begin(), kv->in_tensors().end(),
                               [&in_tensors, &i](lite::Tensor *xv) { return xv == in_tensors.at(i); }) !=
                    kv->in_tensors().end() &&
@@ -238,10 +239,11 @@ int OpenCLSubGraph::Init() {
     MS_ASSERT(tensor);
     tensor->set_allocator(allocator_);
   }
-  std::map<std::string, std::function<int(void)>> pass_manager{
+  std::vector<std::pair<std::string, std::function<int(void)>>> pass_manager{
+    {"FusionPass", std::bind(&OpenCLSubGraph::FusionPass, this)},
     {"InsertOpsPass", std::bind(&OpenCLSubGraph::InsertOpsPass, this)},
     {"UpdateTensorDataTypePass", std::bind(&OpenCLSubGraph::UpdateTensorDataTypePass, this)},
-    {"FusionPass", std::bind(&OpenCLSubGraph::FusionPass, this)}};
+  };
   for (auto iv : pass_manager) {
     auto ret = iv.second();
     if (ret != RET_OK) {

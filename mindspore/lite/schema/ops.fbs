@@ -160,7 +160,7 @@ union PrimitiveType {
     SpaceToBatch,
     SpaceToBatchND,
     SpaceToDepth,
-    SparseSoftmaxCrossEntropy,
+    SparseSoftmaxCrossEntropyWithLogits,
     SparseToDense,
     Split,
     Sqrt,
@@ -422,6 +422,7 @@ table Conv2dTransposeFusion {
     in_channel: long;
     out_channel: long;
     activation_type: ActivationType = 0;
+    output_paddings: [long];
 }
 
 table Cos {
@@ -908,8 +909,8 @@ table SpaceToDepth {
     format: Format;
 }
 
-table SparseSoftmaxCrossEntropy {
-    grad: bool;
+table SparseSoftmaxCrossEntropyWithLogits {
+    is_grad: bool;
 }
 
 table SparseToDense {

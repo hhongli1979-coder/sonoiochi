@@ -62,6 +62,7 @@
 #include "transform/graph_ir/convert.h"
 #include "transform/graph_ir/df_graph_manager.h"
 #include "transform/graph_ir/op_adapter_map.h"
+#include "runtime/device/ascend/profiling/profiling_manager.h"
 #endif
 #ifdef ENABLE_DUMP_IR
 #include "debug/rdr/running_data_recorder.h"
@@ -78,6 +79,10 @@ using mindspore::abstract::AbstractTensor;
 using mindspore::abstract::AbstractTensorPtr;
 using mindspore::abstract::AbstractTuple;
 using mindspore::abstract::AbstractTuplePtr;
+
+#if (ENABLE_GE || ENABLE_D)
+using mindspore::device::ascend::ProfilingManager;
+#endif
 
 const char IR_TYPE_ANF[] = "anf_ir";
 const char IR_TYPE_ONNX[] = "onnx_ir";
@@ -629,6 +634,9 @@ bool ExecutorPy::Compile(const py::object &obj, const py::tuple &args, const py:
   } catch (const py::attribute_error &ex) {
     ReleaseResource(phase);
     throw py::attribute_error(ex);
+  } catch (const py::name_error &ex) {
+    ReleaseResource(phase);
+    throw py::name_error(ex);
   } catch (const std::exception &ex) {
     ReleaseResource(phase);
     // re-throw this exception to Python interpreter to handle it
@@ -1075,6 +1083,11 @@ void InitHccl() {
     }
   } else {
     (void)context::OpenTsd(ms_context);
+  }
+#endif
+#if (ENABLE_GE || ENABLE_D)
+  if (!ProfilingManager::GetInstance().IsProfiling()) {
+    ProfilingManager::GetInstance().SetHcclEnabledBefProfilingEnabled();
   }
 #endif
 }
