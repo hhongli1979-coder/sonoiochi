@@ -23,7 +23,7 @@ from ..common import Tensor
 from .._c_expression import typing
 
 from .array_creations import zeros, ones
-from .utils import _check_input_tensor
+from .utils import _check_input_tensor, _isnan
 
 
 def not_equal(x1, x2, out=None, where=True, dtype=None):
@@ -352,11 +352,6 @@ def isfinite(x, out=None, where=True, dtype=None):
         False
     """
     return _apply_tensor_op(F.isfinite, x, out=out, where=where, dtype=dtype)
-
-
-def _isnan(x):
-    """Computes isnan without applying keyword arguments."""
-    return F.not_equal(x, x)
 
 
 def isnan(x, out=None, where=True, dtype=None):

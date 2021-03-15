@@ -24,7 +24,6 @@ from ..ops.primitive import constexpr
 from ..nn.layer.basic import tril as nn_tril
 from ..nn.layer.basic import triu as nn_triu
 from .._c_expression import Tensor as Tensor_
-from .._c_expression.typing import Float
 
 from .utils import _check_input_for_asarray, _deep_list, _deep_tensor_to_nparray, \
     _broadcast_to_shape, _check_input_tensor, _convert_64_to_32, _get_dtype_from_scalar
@@ -1472,7 +1471,7 @@ def diag(v, k=0):
         prod = F.tensor_mul(v, e)
 
         cast_type = dtype
-        if not isinstance(dtype, Float):
+        if not _check_is_float(dtype):
             # reduce sum only supports float types
             cast_type = mstype.float32
             prod = F.cast(prod, cast_type)
