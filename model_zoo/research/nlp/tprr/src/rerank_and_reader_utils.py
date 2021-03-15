@@ -193,7 +193,7 @@ def get_parse():
     # Retriever
     parser.add_argument('--retriever_result_file',
                         type=str,
-                        default="retriever_result",
+                        default="./doc_path",
                         help='file of retriever result')
 
     # Rerank
@@ -201,15 +201,15 @@ def get_parse():
                         help="rerank batchsize for evaluating")
     parser.add_argument('--rerank_feature_file',
                         type=str,
-                        default="reranker_feature_file.pkl.gz",
+                        default="./scripts/reranker_feature_file.pkl.gz",
                         help='file of rerank feature')
     parser.add_argument('--rerank_example_file',
                         type=str,
-                        default="reranker_example_file.pkl.gz",
+                        default="./scripts/reranker_example_file.pkl.gz",
                         help='file of rerank example')
     parser.add_argument('--rerank_result_file',
                         type=str,
-                        default="rerank_result.json",
+                        default="./rerank_result.json",
                         help='file of rerank result')
     parser.add_argument('--rerank_encoder_ck_file',
                         type=str,
@@ -225,11 +225,11 @@ def get_parse():
                         help="reader batchsize for evaluating")
     parser.add_argument('--reader_feature_file',
                         type=str,
-                        default="reader_feature_file.pkl.gz",
+                        default="./scripts/reader_feature_file.pkl.gz",
                         help='file of reader feature')
     parser.add_argument('--reader_example_file',
                         type=str,
-                        default="reader_example_file.pkl.gz",
+                        default="./scripts/reader_example_file.pkl.gz",
                         help='file of reader example')
     parser.add_argument('--reader_encoder_ck_file',
                         type=str,
@@ -241,7 +241,7 @@ def get_parse():
                         help='checkpoint of reader downstream')
     parser.add_argument('--reader_result_file',
                         type=str,
-                        default="reader_result_file.json",
+                        default="./reader_result_file.json",
                         help='file of reader result')
     parser.add_argument('--sp_threshold', type=float, default=0.65,
                         help="threshold for selecting supporting sentences")
