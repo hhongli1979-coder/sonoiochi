@@ -139,3 +139,8 @@ def _get_dtype_from_scalar(*input_numbers):
     if int_flag:
         return mstype.int32
     return mstype.float32
+
+
+def _isnan(x):
+    """Computes isnan without applying keyword arguments."""
+    return F.not_equal(x, x)
