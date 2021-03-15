@@ -359,17 +359,17 @@ void TrainSession::CompileInferenceKernels() {
 }
 
 void TrainSession::CompileOptimizedKernels() {
-  std::vector<lite::Tensor *> ot;
+  std::vector<lite::Tensor *> out_tensor;
   for (auto kernel : this->train_kernels_) {
     if (IsOptimizer(kernel)) {
-      std::copy(kernel->in_tensors().begin(), kernel->in_tensors().end(), std::back_inserter(ot));
+      std::copy(kernel->in_tensors().begin(), kernel->in_tensors().end(), std::back_inserter(out_tensor));
     }
   }
 
   for (auto kernel : this->train_kernels_) {
     if (!IsOptimizer(kernel)) {
       for (auto it : kernel->in_tensors()) {
-        if (std::find(ot.begin(), ot.end(), it) != ot.end()) {
+        if (std::find(out_tensor.begin(), out_tensor.end(), it) != out_tensor.end()) {
           kernel->set_trainable(true);
           break;
         }
@@ -402,7 +402,8 @@ float TrainSession::GetLearningRate() {
   return 0.0;
 }
 
-int TrainSession::SetupVirtualBatch(int virtual_batch_multiplier, float lr, float momentum) {
+
+int TrainSession::AdminSetupVirtualBatch(int virtual_batch_multiplier, float lr, float momentum) {
   auto mod = (virtual_batch_multiplier <= 1) ? kernel::OptimizerKernel::WeightUpdateMode::NORMAL
                                              : kernel::OptimizerKernel::WeightUpdateMode::VIRTUAL_BATCH;
   virtual_batch_multiplier_ = (virtual_batch_multiplier <= 1) ? 0 : virtual_batch_multiplier;
@@ -444,6 +445,13 @@ int TrainSession::SetupVirtualBatch(int virtual_batch_multiplier, float lr, floa
     }
   }
   return RET_OK;
+}
+int TrainSession::SetupVirtualBatch(int virtual_batch_multiplier, float lr, float momentum) {
+  int tmp = (virtual_batch_multiplier <= 1) ? 0 : virtual_batch_multiplier;
+  if (tmp != 0 && virtual_batch_multiplier_ != 0) {
+    AdminSetupVirtualBatch(0, lr, momentum);
+  }
+  return AdminSetupVirtualBatch(virtual_batch_multiplier, lr, momentum);
 }
 
 int TrainSession::OptimizerStep() {

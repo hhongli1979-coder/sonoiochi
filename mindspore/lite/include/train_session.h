@@ -146,7 +146,6 @@ class TrainSession : public session::LiteSession {
 
  private:
   std::string loss_name_ = "_loss_fn";
-
 };
 }  // namespace session
 }  // namespace mindspore

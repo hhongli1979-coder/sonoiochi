@@ -126,6 +126,7 @@ class TrainSession : virtual public session::TrainSession, virtual public lite::
 
  private:
   void BuildInferenceKernelsRecursive(kernel::LiteKernel *ker, std::vector<kernel::LiteKernel *> *req_kernels);
+  int AdminSetupVirtualBatch(int virtual_batch_multiplier, float lr, float momentum);
   int OptimizerStep();
   int virtual_batch_idx_ = 0;
   int virtual_batch_multiplier_ = 0;
