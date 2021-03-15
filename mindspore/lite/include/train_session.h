@@ -136,7 +136,8 @@ class TrainSession : public session::LiteSession {
   /// \brief Set part of the name that identify a loss kernel
   /// \param[in] loss_name Identifucation name for loss kernels
   /// \return STATUS as an error code of the set operation, STATUS is defined in errorcode.h
-  virtual int SetLossName(std::string loss_name) { loss_name_ = loss_name;
+  virtual int SetLossName(std::string loss_name) {
+    loss_name_ = loss_name;
     return 0;
   }
 

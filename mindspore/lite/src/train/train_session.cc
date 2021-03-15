@@ -402,7 +402,6 @@ float TrainSession::GetLearningRate() {
   return 0.0;
 }
 
-
 int TrainSession::AdminSetupVirtualBatch(int virtual_batch_multiplier, float lr, float momentum) {
   auto mod = (virtual_batch_multiplier <= 1) ? kernel::OptimizerKernel::WeightUpdateMode::NORMAL
                                              : kernel::OptimizerKernel::WeightUpdateMode::VIRTUAL_BATCH;
@@ -501,12 +500,12 @@ int TrainSession::SetLossName(std::string loss_name) {
   CompileEvalOutputs();
   CompileInferenceKernels();
   if (IsEval()) {
-     output_node_map_ = eval_output_node_map_;
-     output_tensor_map_ = eval_output_tensor_map_;
-     output_tensor_names_ = eval_output_tensor_names_;
-    }
-    return RET_OK;
+    output_node_map_ = eval_output_node_map_;
+    output_tensor_map_ = eval_output_tensor_map_;
+    output_tensor_names_ = eval_output_tensor_names_;
   }
+  return RET_OK;
+}
 }  // namespace lite
 
 session::TrainSession *session::TrainSession::CreateSession(const char *model_buf, size_t size, lite::Context *context,
