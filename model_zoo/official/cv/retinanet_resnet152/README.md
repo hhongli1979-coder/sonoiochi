@@ -71,7 +71,7 @@ MSCOCO2017
 
 ```shell
 .
-└─Retinanet_resnet101
+└─Retinanet_resnet152
   ├─README.md
   ├─scripts
     ├─run_single_train.sh                     # 使用Ascend环境单卡训练
