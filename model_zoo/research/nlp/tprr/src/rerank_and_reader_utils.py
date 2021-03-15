@@ -179,21 +179,21 @@ def get_parse():
                         help="Set this flag if you want to calculate reader metrics")
     parser.add_argument('--dev_gold_file',
                         type=str,
-                        default="./scripts/hotpot_dev_fullwiki_v1.json",
+                        default="../hotpot_dev_fullwiki_v1.json",
                         help='file of dev ground truth')
     parser.add_argument('--wiki_db_file',
                         type=str,
-                        default="./scripts/enwiki_offset.db",
+                        default="../enwiki_offset.db",
                         help='wiki_database_file')
     parser.add_argument('--albert_model_path',
                         type=str,
-                        default="./scripts/albert-xxlarge/",
+                        default="../albert-xxlarge/",
                         help='model path of huggingface albert-xxlarge')
 
     # Retriever
     parser.add_argument('--retriever_result_file',
                         type=str,
-                        default="./doc_path",
+                        default="../doc_path",
                         help='file of retriever result')
 
     # Rerank
@@ -201,23 +201,23 @@ def get_parse():
                         help="rerank batchsize for evaluating")
     parser.add_argument('--rerank_feature_file',
                         type=str,
-                        default="./scripts/reranker_feature_file.pkl.gz",
+                        default="../reranker_feature_file.pkl.gz",
                         help='file of rerank feature')
     parser.add_argument('--rerank_example_file',
                         type=str,
-                        default="./scripts/reranker_example_file.pkl.gz",
+                        default="../reranker_example_file.pkl.gz",
                         help='file of rerank example')
     parser.add_argument('--rerank_result_file',
                         type=str,
-                        default="./rerank_result.json",
+                        default="../rerank_result.json",
                         help='file of rerank result')
     parser.add_argument('--rerank_encoder_ck_file',
                         type=str,
-                        default="./scripts/rerank_albert_12.ckpt",
+                        default="../rerank_albert_12.ckpt",
                         help='checkpoint of rerank albert-xxlarge')
     parser.add_argument('--rerank_downstream_ck_file',
                         type=str,
-                        default="./scripts/rerank_downstream.ckpt",
+                        default="../rerank_downstream.ckpt",
                         help='checkpoint of rerank downstream')
 
     # Reader
@@ -225,23 +225,23 @@ def get_parse():
                         help="reader batchsize for evaluating")
     parser.add_argument('--reader_feature_file',
                         type=str,
-                        default="./scripts/reader_feature_file.pkl.gz",
+                        default="../reader_feature_file.pkl.gz",
                         help='file of reader feature')
     parser.add_argument('--reader_example_file',
                         type=str,
-                        default="./scripts/reader_example_file.pkl.gz",
+                        default="../reader_example_file.pkl.gz",
                         help='file of reader example')
     parser.add_argument('--reader_encoder_ck_file',
                         type=str,
-                        default="./scripts/albert_12_layer.ckpt",
+                        default="../albert_12_layer.ckpt",
                         help='checkpoint of reader albert-xxlarge')
     parser.add_argument('--reader_downstream_ck_file',
                         type=str,
-                        default="./scripts/reader_downstream.ckpt",
+                        default="../reader_downstream.ckpt",
                         help='checkpoint of reader downstream')
     parser.add_argument('--reader_result_file',
                         type=str,
-                        default="./reader_result_file.json",
+                        default="../reader_result_file.json",
                         help='file of reader result')
     parser.add_argument('--sp_threshold', type=float, default=0.65,
                         help="threshold for selecting supporting sentences")
