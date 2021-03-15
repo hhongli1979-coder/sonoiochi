@@ -907,8 +907,7 @@ public class CipherClient {
                     e.printStackTrace();
                     return FLClientStatus.FAILED;
                 }
-                status = sendReconstructSecret();
-                return status;
+                return FLClientStatus.SUCCESS;
             case(ResponseCode.SucNotReady):
                 System.out.println("[PairWiseMask] server is not ready now, need wait and request GetClientList again!");
                 return FLClientStatus.WAIT;

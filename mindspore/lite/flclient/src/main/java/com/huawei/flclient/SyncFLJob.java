@@ -275,7 +275,7 @@ public class SyncFLJob {
 
     public static void main(String[] args) {  // todo for test
         SyncFLJob syncFLJob = new SyncFLJob();
-        syncFLJob.runMicro(args);    // for train in micro
-//        syncFLJob.run(args);         // for train in lite
+//        syncFLJob.runMicro(args);    // for train in micro
+        syncFLJob.run(args);         // for train in lite
     }
 }

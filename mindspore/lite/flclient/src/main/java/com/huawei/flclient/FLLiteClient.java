@@ -267,7 +267,7 @@ public class FLLiteClient {
         System.out.println("[train] ========================================================global train epoch " + iteration + "========================================================");
         try {
             LiteTrain train = LiteTrain.getInstance();
-            train.train(fl_name,train_batch_num, epochs * train_batch_num);
+            train.train(fl_name, train_batch_num, epochs * train_batch_num);
             return FLClientStatus.SUCCESS;
         } catch (Exception e) {
             e.printStackTrace();
@@ -462,6 +462,7 @@ public class FLLiteClient {
      */
     public void setInput(String dataset, int batch_num) {
         System.out.println("==========set input===========");
+        System.out.println("[set input] " + "data_path: " + dataset + " batch_num: " + batch_num);
         LiteTrain train = LiteTrain.getInstance();
         train.setInput(dataset, batch_num);
     }
@@ -472,7 +473,7 @@ public class FLLiteClient {
     public void evaluate() {
         System.out.println("===========evaluate=============");
         LiteTrain train = LiteTrain.getInstance();
-        int status = train.inference(fl_name,32,1);
+        int status = train.inference(fl_name, test_batch_num, test_batch_num);
         if (status != FLClientStatus.SUCCESS.ordinal()) {
             System.out.println("inference failed");
             throw new RuntimeException();
