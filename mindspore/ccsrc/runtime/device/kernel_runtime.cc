@@ -475,7 +475,6 @@ void KernelRuntime::AssignCommunicationNodeOutputMem(MemType type, const AnfNode
     }
   }
 
-  type = kDynamicMem;
   uint8_t *output_ptr = nullptr;
   for (size_t j = 0; j < align_size_list.size(); ++j) {
     std::string output_format = AnfAlgo::GetOutputFormat(node, j);
@@ -618,18 +617,17 @@ void KernelRuntime::AssignNodeOutputMem(MemType type, const AnfNodePtr &node, in
       MS_LOG(INFO) << "Already malloc index:" << i;
       continue;
     }
-    if (!output_indexs.empty() &&
-        (std::find(output_indexs.begin(), output_indexs.end(), i) != output_indexs.end())) {
-      type = kDynamicMem;
-      MS_LOG(INFO) << "Disable Memory Reuse for atomic node: " << node->fullname_with_scope()
-                   << "'s output index: " << i;
-    }
     MS_LOG(DEBUG) << "Assign Node:" << node->fullname_with_scope() << " output memory size:" << output_sizes[i];
     std::string output_format = AnfAlgo::GetOutputFormat(node, i);
     auto output_type = AnfAlgo::GetOutputDeviceDataType(node, i);
     auto device_address = CreateDeviceAddress(nullptr, output_sizes[i], output_format, output_type);
     MS_EXCEPTION_IF_NULL(device_address);
     uint8_t *ptr = mem_manager_->MallocOutputMem(node, i, type, output_sizes[i], device_address, false);
+    if (!output_indexs.empty() && (std::find(output_indexs.begin(), output_indexs.end(), i) != output_indexs.end())) {
+      ptr = mem_manager_->MallocOutputMem(node, i, kDynamicMem, output_sizes[i], device_address, false);
+      MS_LOG(DEBUG) << "Re-Assign Node: " << node->fullname_with_scope() << "'s output index: " << i
+                    << " output memory size: " << output_sizes[i];
+    }
     MS_EXCEPTION_IF_NULL(ptr);
     device_address->set_host_shape(trans::GetRuntimePaddingShape(node, i));
     AnfAlgo::SetOutputAddr(device_address, i, node.get());
@@ -831,13 +829,13 @@ void KernelRuntime::AssignWorkSpaceMem(MemType type, const AnfNodePtr &node) {
     }
   }
   for (auto &size : kernel_mod->GetWorkspaceSizeList()) {
+    auto ptr = mem_manager_->MallocWorkSpaceMem(node, index, type, size);
     if (!workspace_indexs.empty() &&
         (std::find(workspace_indexs.begin(), workspace_indexs.end(), size) != workspace_indexs.end())) {
-      type = kDynamicMem;
-      MS_LOG(INFO) << "Disable Memory Reuse for atomic node: " << node->fullname_with_scope()
+      ptr = mem_manager_->MallocWorkSpaceMem(node, index, kDynamicMem, size);
+      MS_LOG(INFO) << "Re-Assign Node: " << node->fullname_with_scope()
                    << "'s output index: " << size;
     }
-    auto ptr = mem_manager_->MallocWorkSpaceMem(node, index, type, size);
     AnfAlgo::SetWorkspaceAddr(CreateDeviceAddress(ptr, size, "", kTypeUnknown), index, node.get());
     index++;
   }
