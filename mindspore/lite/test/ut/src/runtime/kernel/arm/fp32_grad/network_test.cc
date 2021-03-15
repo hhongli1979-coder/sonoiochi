@@ -32,6 +32,7 @@
 #include "src/kernel_registry.h"
 #include "src/runtime/kernel/arm/fp32_grad/convolution.h"
 
+using mindspore::lite::RET_OK;
 namespace mindspore {
 class NetworkTest : public mindspore::CommonTest {
  public:
@@ -564,13 +565,27 @@ TEST_F(NetworkTest, setname) {
   context.thread_num_ = 1;
   auto session = mindspore::session::TrainSession::CreateSession(net, &context);
   ASSERT_NE(session, nullptr);
+
   auto tensors_map = session->GetOutputs();
+  auto tensor_names = session->GetOutputTensorNames();
   EXPECT_EQ(tensors_map.size(), 1);
   EXPECT_EQ(tensors_map.begin()->first, "24");
-  session->SetLossName("nhwc");
+  EXPECT_EQ(tensor_names.size(), 1);
+  EXPECT_EQ(tensor_names.at(0), "24");
+
+  auto res = session->SetLossName("nhwc");
+  EXPECT_EQ(res, RET_OK);
+  tensors_map = session->GetOutputs();
+  tensor_names = session->GetOutputTensorNames();
   EXPECT_EQ(tensors_map.begin()->first, "8");
-  session->SetLossName("loss");
+  EXPECT_EQ(tensor_names.at(0), "8");
+
+  res = session->SetLossName("loss");
+  EXPECT_EQ(res, RET_OK);
+  tensors_map = session->GetOutputs();
+  tensor_names = session->GetOutputTensorNames();
   EXPECT_EQ(tensors_map.begin()->first, "24");
+  EXPECT_EQ(tensor_names.at(0), "24");
   delete session;
 }
 
