@@ -554,4 +554,24 @@ TEST_F(NetworkTest, mobileface_net) {
   delete context;
 }
 
+TEST_F(NetworkTest, setname) {
+  char *buf = nullptr;
+  size_t net_size = 0;
+
+  std::string net = "./test_data/nets/lenet_train.ms";
+  lite::Context context;
+  context.device_list_[0].device_info_.cpu_device_info_.cpu_bind_mode_ = lite::NO_BIND;
+  context.thread_num_ = 1;
+  auto session = mindspore::session::TrainSession::CreateSession(net, &context);
+  ASSERT_NE(session, nullptr);
+  auto tensors_map = session->GetOutputs();
+  EXPECT_EQ(tensors_map.size(), 1);
+  EXPECT_EQ(tensors_map.begin()->first, "24");
+  session->SetLossName("nhwc");
+  EXPECT_EQ(tensors_map.begin()->first, "8");
+  session->SetLossName("loss");
+  EXPECT_EQ(tensors_map.begin()->first, "24");
+  delete session;
+}
+
 }  // namespace mindspore
