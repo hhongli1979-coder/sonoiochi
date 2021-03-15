@@ -15,7 +15,7 @@
 """main file"""
 
 from mindspore import context
-from src.rerank_and_reader_utils.py import get_parse, cal_reranker_metrics, select_reader_dev_data
+from src.rerank_and_reader_utils import get_parse, cal_reranker_metrics, select_reader_dev_data
 from src.reranker_eval import rerank
 from src.reader_eval import read
 from src.hotpot_evaluate_v1 import hotpotqa_eval

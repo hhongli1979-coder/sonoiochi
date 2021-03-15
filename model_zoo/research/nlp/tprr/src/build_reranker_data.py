@@ -17,7 +17,7 @@ import pickle
 import gzip
 from tqdm import tqdm
 
-from src.rerank_and_reader_utils.py import read_json, make_wiki_id, convert_text_to_tokens, normalize_title, \
+from src.rerank_and_reader_utils import read_json, make_wiki_id, convert_text_to_tokens, normalize_title, \
     whitespace_tokenize, DocDB, _largest_valid_index, generate_mapping, InputFeatures, Example
 
 from transformers import AutoTokenizer

@@ -27,7 +27,7 @@ from mindspore import Tensor, ops
 from mindspore import dtype as mstype
 
 from src.rerank_and_reader_data_generator import DataGenerator
-from src.rerank_and_reader_utils.py import convert_to_tokens, make_wiki_id, DocDB
+from src.rerank_and_reader_utils import convert_to_tokens, make_wiki_id, DocDB
 from src.reader import Reader
 
 
