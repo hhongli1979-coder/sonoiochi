@@ -105,7 +105,7 @@ def eval_score(eval_args):
         for i in range(idx, min(idx + args.batch_size, len(f_list))):
             item = f_list[i]
             img_filename = str(item).strip().split(',')[0][:-4]
-            img_path = os.path.join(eval_args.train_image_dir_name, img_filename) + '.jpg'
+            img_path = os.path.join(eval_args.data_dir, eval_args.train_image_dir_name, img_filename) + '.jpg'
 
             img = Image.open(img_path)
             d_wight, d_height = resize_image(img, eval_args.max_predict_img_size)
@@ -115,7 +115,7 @@ def eval_score(eval_args):
             img = img.transpose((2, 0, 1))
             x[i - idx] = img
             # predict(east, img_path, threshold, cfg.pixel_threshold)
-            gt_list.append(np.load(os.path.join(eval_args.train_label_dir_name, img_filename) + '.npy'))
+            gt_list.append(np.load(os.path.join(eval_args.data_dir, eval_args.train_label_dir_name, img_filename) + '.npy'))
 
         if idx + eval_args.batch_size >= len(f_list):
             x = x[:len(f_list) - idx]
