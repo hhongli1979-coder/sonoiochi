@@ -359,17 +359,17 @@ void TrainSession::CompileInferenceKernels() {
 }
 
 void TrainSession::CompileOptimizedKernels() {
-  std::vector<lite::Tensor *> ot;
+  std::vector<lite::Tensor *> out_tensor;
   for (auto kernel : this->train_kernels_) {
     if (IsOptimizer(kernel)) {
-      std::copy(kernel->in_tensors().begin(), kernel->in_tensors().end(), std::back_inserter(ot));
+      std::copy(kernel->in_tensors().begin(), kernel->in_tensors().end(), std::back_inserter(out_tensor));
     }
   }
 
   for (auto kernel : this->train_kernels_) {
     if (!IsOptimizer(kernel)) {
       for (auto it : kernel->in_tensors()) {
-        if (std::find(ot.begin(), ot.end(), it) != ot.end()) {
+        if (std::find(out_tensor.begin(), out_tensor.end(), it) != out_tensor.end()) {
           kernel->set_trainable(true);
           break;
         }
