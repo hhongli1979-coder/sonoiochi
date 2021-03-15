@@ -37,7 +37,7 @@
 #include "pybind11/stl.h"
 #endif
 
-#include "minddata/dataset/core/constants.h"
+#include "minddata/dataset/include/constants.h"
 #include "minddata/dataset/core/data_type.h"
 #include "minddata/dataset/core/tensor_helpers.h"
 #include "minddata/dataset/core/tensor_shape.h"
@@ -116,6 +116,11 @@ class Tensor {
   static Status CreateFromTensor(const TensorPtr &in, TensorPtr *out) {
     return CreateFromMemory(in->shape(), in->type(), in->GetBuffer(), in->SizeInBytes(), out);
   }
+
+  /// Create a copy of the input tensor
+  /// \param[in] MSTensor to create DETensorFrom
+  /// \return Status
+  static Status CreateFromMSTensor(const MSTensor &in, TensorPtr *out);
 
 #ifdef ENABLE_PYTHON
   /// Create a Tensor from a given py::array

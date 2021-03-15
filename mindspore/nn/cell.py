@@ -25,7 +25,7 @@ from mindspore import log as logger
 from mindspore.common.parameter import PARAMETER_NAME_DEFAULT
 from mindspore.context import ParallelMode
 from .. import context
-from .._c_expression import init_pipeline, Cell_
+from .._c_expression import init_pipeline, Cell_, FuncGraph
 from .._checkparam import Validator
 from ..common import dtype as mstype
 from ..common.api import _executor, _pynative_exec
@@ -267,7 +267,7 @@ class Cell(Cell_):
 
     def __del__(self):
         if context.get_context is not None and context.get_context("mode") == context.PYNATIVE_MODE:
-            _pynative_exec.clear(str(id(self)))
+            _pynative_exec.del_cell(str(id(self)))
         if hasattr(self, "_create_time"):
             _executor.del_net_res(str(self._create_time))
 
@@ -1147,16 +1147,20 @@ class Cell(Cell_):
     def recompute(self, mode=True):
         """
         Set the cell recomputed. All the primitive in the cell will be set recomputed. If a primitive
-        set recomputed feeds into a gradient node, we will compute it again for the gradient node
-        after the forward computation.
+        set recomputed feeds into some backward nodes for computing gradient, rather than storing the
+        intermediate activation computed in forward pass, we will recompute it in backward pass.
 
         Note:
-            If the recompute api of a primtive in this cell is also called, the recompute mode of this
+            - If the computation involves something like randomization or global variable, the equivalence
+            is not guaranteed currently.
+            - If the recompute api of a primitive in this cell is also called, the recompute mode of this
             primitive is subject to the recompute api of the primitive.
 
         Args:
             mode (bool): Specifies whether the cell is recomputed. Default: True.
         """
+        if context.get_context("mode") == context.PYNATIVE_MODE:
+            raise TypeError("Recompute is not supported in pynative mode currently.")
         Validator.check_bool(mode)
         self._set_recompute_scope(mode)
         for cell in self.cells():
@@ -1191,3 +1195,39 @@ class GraphKernel(Cell):
 
     def construct(self):
         raise NotImplementedError
+
+
+class GraphCell(Cell):
+    """
+    Base class for running the graph loaded from a MindIR.
+
+    This feature is still under development. Currently `GraphCell` do not support modifying the structure of the
+    diagram, and can only use data that shape and type are the same as the input when exporting the MindIR.
+
+    Args:
+        graph (object): A compiled graph loaded from MindIR.
+
+    Examples:
+        >>> import numpy as np
+        >>> import mindspore.nn as nn
+        >>> from mindspore import Tensor
+        >>> from mindspore.train import export, load
+        >>>
+        >>> net = nn.Conv2d(1, 1, kernel_size=3)
+        >>> input = Tensor(np.ones([1, 1, 3, 3]).astype(np.float32))
+        >>> export(net, input, file_name="net", file_format="MINDIR")
+        >>> graph = load("net.mindir")
+        >>> net = nn.GraphCell(graph)
+        >>> output = net(input)
+    """
+    def __init__(self, graph):
+        super(GraphCell, self).__init__(auto_prefix=True)
+        if not isinstance(graph, FuncGraph):
+            raise TypeError(f"graph must be a FuncGraph loaded from MindIR, but got {type(graph)}.")
+        self.graph = graph
+
+    def construct(self, *inputs):
+        return self.graph(*inputs)
+
+    def __call__(self, *inputs):
+        return self.compile_and_run(*inputs)

@@ -14,12 +14,11 @@
  * limitations under the License.
  */
 
+#include "tools/optimizer/graph/functionalize_control_op_pass.h"
 #include <algorithm>
 #include <deque>
-#include "tools/optimizer/graph/functionalize_control_op_pass.h"
 #include "tools/optimizer/graph/functionalize_while.h"
-#include "mindspore/lite/include/errorcode.h"
-#include "src/ops/primitive_c.h"
+#include "include/errorcode.h"
 
 namespace mindspore::opt {
 
@@ -49,6 +48,9 @@ std::string FunctionalizeControlOpPass::NodeClusterName(const AnfNodePtr &node) 
 
 void FunctionalizeControlOpPass::InitNodeClusters(const FuncGraphPtr &func_graph) {
   for (auto &node : func_graph->nodes()) {
+    if (!utils::isa<CNodePtr>(node)) {
+      continue;
+    }
     auto cluster_name = NodeClusterName(node);
     auto cluster_pos = WhichCluster(cluster_name);
     if (cluster_pos == node_clusters_.size()) {
@@ -91,6 +93,7 @@ STATUS FunctionalizeControlOpPass::BuildWhileSubgraph(const FuncGraphPtr &func_g
           MS_LOG(ERROR) << "run functionalize while failed, ret: " << ret;
           return ret;
         }
+        break;
       }
     }
   }

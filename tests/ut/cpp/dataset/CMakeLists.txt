@@ -12,7 +12,6 @@ SET(DE_UT_SRCS
         btree_test.cc
         buddy_test.cc
         build_vocab_test.cc
-        c_api_affine_test.cc
         c_api_cache_test.cc
         c_api_dataset_album_test.cc
         c_api_dataset_cifar_test.cc
@@ -31,12 +30,14 @@ SET(DE_UT_SRCS
         c_api_dataset_voc_test.cc
         c_api_datasets_test.cc
         c_api_epoch_ctrl_test.cc
+        c_api_pull_based_test.cc
         c_api_repeat_test.cc
         c_api_samplers_test.cc
         c_api_text_sentence_piece_vocab_test.cc
         c_api_text_vocab_test.cc
         c_api_transforms_test.cc
         c_api_vision_a_to_q_test.cc
+        c_api_vision_affine_test.cc
         c_api_vision_bounding_box_augment_test.cc
         c_api_vision_random_subselect_policy_test.cc
         c_api_vision_random_test.cc
@@ -74,8 +75,10 @@ SET(DE_UT_SRCS
         image_process_test.cc
         interrupt_test.cc
         ir_callback_test.cc
+        ir_sampler_test.cc
         ir_tensor_op_fusion_pass_test.cc
         ir_tree_adapter_test.cc
+        ir_vision_random_test.cc
         ir_vision_test.cc
         jieba_tokenizer_op_test.cc
         main_test.cc

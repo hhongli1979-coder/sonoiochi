@@ -59,10 +59,10 @@
 #include "proto/comm.pb.h"
 #include "proto/ps.pb.h"
 #include "ps/core/server_node.h"
+#include "ps/core/node.h"
 
 namespace mindspore {
 namespace ps {
-
 class ParameterServer {
  public:
   static ParameterServer &GetInstance() {
@@ -76,13 +76,13 @@ class ParameterServer {
   ParameterServer()
       : pserver_num_(0),
         worker_num_(0),
-        rank_id_(0),
         grad_accum_count_(0),
         handler_(nullptr),
         func_graph_(nullptr),
         sess_(nullptr),
         running_(true),
-        thread_(nullptr) {}
+        thread_(nullptr),
+        server_node_(nullptr) {}
   ~ParameterServer() = default;
   ParameterServer(const ParameterServer &) = delete;
   ParameterServer &operator=(const ParameterServer &) = delete;
@@ -110,6 +110,7 @@ class ParameterServer {
     ParameterServer *ps_;
     typedef void (ServerHandler::*RequestHandler)(DataPtr data, size_t size, VectorPtr res);
     std::unordered_map<int, RequestHandler> handlers_;
+    std::unordered_map<int, std::string> commands_;
     std::unordered_map<Key, bool> init_weights_;
     std::unordered_map<Key, bool> init_weight_to_optim_;
     std::unordered_map<Key, bool> init_optim_info_;
@@ -142,7 +143,6 @@ class ParameterServer {
 
   size_t pserver_num_;
   size_t worker_num_;
-  size_t rank_id_;
   size_t grad_accum_count_;
   std::unique_ptr<ServerHandler> handler_;
   FuncGraphPtr func_graph_;
@@ -167,7 +167,7 @@ class ParameterServer {
   std::condition_variable apply_grads_cv_;
 
   std::unique_ptr<std::thread> thread_;
-  core::ServerNode server_node_;
+  std::shared_ptr<core::ServerNode> server_node_;
   std::map<Key, ParameterPtr> embedding_tables_;
 
   friend class ServerHandler;

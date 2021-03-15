@@ -74,8 +74,18 @@ BatchOp::BatchOp(int32_t batch_size, bool drop, bool pad, int32_t op_queue_size,
       out_col_names_(out_col),
       batch_size_func_(batch_size_func),
       batch_map_func_(batch_map_func),
-      pad_info_(pad_map) {
-  worker_queues_.Init(num_workers, op_queue_size);
+      pad_info_(pad_map),
+      batch_num_(0),
+      batch_cnt_(0) {
+  // Adjust connector queue size.  After batch each row is batch_size times larger
+  int32_t queue_size;
+  queue_size = std::max(1, op_queue_size / start_batch_size_);
+  if (num_workers == 1) {
+    // ensure there is at least 2 queue slots for whole operation..  If only 1 worker, incrase it to 2
+    queue_size = std::max(2, queue_size);
+  }
+
+  worker_queues_.Init(num_workers, queue_size);
 }
 // if PYTHON is disabled. per_batch_map can't be used
 #else
@@ -86,8 +96,16 @@ BatchOp::BatchOp(int32_t batch_size, bool drop, bool pad, int32_t op_queue_size,
       drop_(drop),
       pad_(pad),
       in_col_names_(cols_to_map),
-      pad_info_(pad_map) {
-  worker_queues_.Init(num_workers, op_queue_size);
+      pad_info_(pad_map),
+      batch_num_(0),
+      batch_cnt_(0) {
+  int32_t queue_size;
+  queue_size = std::max(1, op_queue_size / start_batch_size_);
+  if (num_workers == 1) {
+    // ensure there is at least 2 queue slots for whole operation..  If only 1 worker, incrase it to 2
+    queue_size = std::max(2, queue_size);
+  }
+  worker_queues_.Init(num_workers, queue_size);
 }
 #endif
 
@@ -387,12 +405,9 @@ Status BatchOp::InvokeBatchMapFunc(TensorTable *input, TensorTable *output, CBat
       for (size_t i = 0; i < ret_tuple.size(); i++) {
         TensorRow output_batch;
         // If user returns a type that is neither a list nor an array, issue a error msg.
-        if (py::isinstance<py::array>(ret_tuple[i])) {
+        if (!py::isinstance<py::list>(ret_tuple[i])) {
           MS_LOG(INFO) << "column: " << out_col_names_[i]
-                       << " returned by per_batch_map is a np.array. Please use list instead.";
-        } else if (!py::isinstance<py::list>(ret_tuple[i])) {
-          MS_LOG(ERROR) << "column: " << out_col_names_[i]
-                        << " returned by per_batch_map is not a list, this could lead to conversion failure.";
+                       << " returned by per_batch_map is not a list, this could lead to conversion failure.";
         }
 
         py::list output_list = py::cast<py::list>(ret_tuple[i]);
@@ -558,6 +573,36 @@ int64_t BatchOp::GetTreeBatchSize() {
   }
 #endif
   return start_batch_size_;
+}
+
+Status BatchOp::GetNextRow(TensorRow *row) {
+  std::unique_ptr<TensorQTable> table = std::make_unique<TensorQTable>();
+  child_iterator_ = std::make_unique<ChildIterator>(this, 0, 0);
+  int32_t cur_batch_size = 0;
+  RETURN_IF_NOT_OK(GetBatchSize(&cur_batch_size, CBatchInfo(0, batch_num_, batch_cnt_)));
+  for (int i = 0; i < cur_batch_size; i++) {
+    TensorRow new_row;
+    RETURN_IF_NOT_OK(child_[0]->GetNextRow(&new_row));
+    if (!new_row.empty()) {
+      table->emplace_back(new_row);
+      if (table->size() == static_cast<size_t>(cur_batch_size)) break;
+    } else {
+      if (drop_ || table->empty()) {
+        table = std::make_unique<TensorQTable>();  // this drops when drop == true
+      }
+    }
+  }
+  std::unique_ptr<TensorQTable> out = std::make_unique<TensorQTable>();
+  RETURN_UNEXPECTED_IF_NULL(table);
+  if (pad_) RETURN_IF_NOT_OK(PadColumns(&table, pad_info_, column_name_id_map_));  // do padding if needed
+  if (!table->empty()) {
+    RETURN_IF_NOT_OK(BatchRows(&table, &out, table->size()));
+    CHECK_FAIL_RETURN_UNEXPECTED(out->size() == 1, "Batch returned 2 rows while 1 row was expected.");
+    *row = out->back();
+    batch_cnt_++;
+    batch_num_++;
+  }
+  return Status::OK();
 }
 
 }  // namespace dataset

@@ -173,7 +173,7 @@ TEST_F(TestOps, HasTypeTest) {
 
 // Data structures
 TEST_F(TestOps, MakeTupleTest) {
-  auto prim = std::make_shared<Primitive>("make_tuple");
+  auto prim = std::make_shared<Primitive>("MakeTuple");
   ASSERT_EQ(prim->name(), kPrimMakeTuple->name());
 }
 
@@ -310,12 +310,12 @@ TEST_F(TestOps, Col2ImV1Test) {
 
 // Statements
 TEST_F(TestOps, SwitchTest) {
-  auto prim = std::make_shared<Primitive>("switch");
+  auto prim = std::make_shared<Primitive>("Switch");
   ASSERT_EQ(prim->name(), kPrimSwitch->name());
 }
 
 TEST_F(TestOps, ReturnTest) {
-  auto prim = std::make_shared<Primitive>("return");
+  auto prim = std::make_shared<Primitive>("Return");
   ASSERT_EQ(prim->name(), kPrimReturn->name());
 }
 

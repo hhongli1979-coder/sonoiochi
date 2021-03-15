@@ -29,7 +29,7 @@
 namespace mindspore {
 class GraphCell::GraphImpl {
  public:
-  GraphImpl() = default;
+  GraphImpl() : graph_(nullptr) {}
   virtual ~GraphImpl() = default;
 
   std::shared_ptr<Graph::GraphData> &MutableGraphData() const { return graph_->graph_data_; }

@@ -21,7 +21,7 @@
 #include "minddata/dataset/core/device_resource.h"
 #include "minddata/dataset/core/device_tensor.h"
 #include "minddata/dataset/core/tensor_row.h"
-#include "minddata/dataset/include/tensor.h"
+#include "minddata/dataset/core/tensor.h"
 #include "minddata/dataset/include/type_id.h"
 #include "minddata/dataset/kernels/ir/tensor_operation.h"
 #include "minddata/dataset/kernels/tensor_op.h"
@@ -32,6 +32,7 @@
 #endif
 #ifdef ENABLE_ACL
 #include "minddata/dataset/core/ascend_resource.h"
+#include "minddata/dataset/kernels/image/dvpp/utils/CommonDataType.h"
 #include "minddata/dataset/kernels/ir/vision/ascend_vision_ir.h"
 #endif
 
@@ -41,6 +42,16 @@ namespace dataset {
 using json = nlohmann::json;
 struct Execute::ExtraInfo {
   std::multimap<std::string, std::vector<uint32_t>> aipp_cfg_;
+  bool init_with_shared_ptr_ = true;  // Initial execute object with shared_ptr as default
+#ifdef ENABLE_ACL
+  std::multimap<std::string, std::string> op2para_map_ = {{vision::kDvppCropJpegOperation, "size"},
+                                                          {vision::kDvppDecodeResizeOperation, "size"},
+                                                          {vision::kDvppDecodeResizeCropOperation, "crop_size"},
+                                                          {vision::kDvppDecodeResizeCropOperation, "resize_size"},
+                                                          {vision::kDvppNormalizeOperation, "mean"},
+                                                          {vision::kDvppNormalizeOperation, "std"},
+                                                          {vision::kDvppResizeJpegOperation, "size"}};
+#endif
 };
 
 // FIXME - Temporarily overload Execute to support both TensorOperation and TensorTransform
@@ -61,15 +72,10 @@ Execute::Execute(std::shared_ptr<TensorOperation> op, MapTargetDevice deviceType
 }
 
 Execute::Execute(std::shared_ptr<TensorTransform> op, MapTargetDevice deviceType) {
-  // Convert op from TensorTransform to TensorOperation
-  std::shared_ptr<TensorOperation> operation;
+  // Initialize the op and other context
+  transforms_.emplace_back(op);
+
   info_ = std::make_shared<ExtraInfo>();
-  if (deviceType == MapTargetDevice::kCpu) {
-    operation = op->Parse();
-  } else {
-    operation = op->Parse(deviceType);
-  }
-  ops_.emplace_back(std::move(operation));
   device_type_ = deviceType;
 #ifdef ENABLE_ACL
   if (device_type_ == MapTargetDevice::kAscend310) {
@@ -83,11 +89,13 @@ Execute::Execute(std::shared_ptr<TensorTransform> op, MapTargetDevice deviceType
 #endif
 }
 
-/*
-Execute::Execute(TensorTransform op, MapTargetDevice deviceType) {
-  // Convert op from TensorTransform to TensorOperation
-  std::shared_ptr<TensorOperation> operation = op.Parse();
+Execute::Execute(std::reference_wrapper<TensorTransform> op, MapTargetDevice deviceType) {
+  // Initialize the transforms_ and other context
+  std::shared_ptr<TensorOperation> operation = op.get().Parse();
   ops_.emplace_back(std::move(operation));
+
+  info_ = std::make_shared<ExtraInfo>();
+  info_->init_with_shared_ptr_ = false;
   device_type_ = deviceType;
 #ifdef ENABLE_ACL
   if (device_type_ == MapTargetDevice::kAscend310) {
@@ -100,19 +108,14 @@ Execute::Execute(TensorTransform op, MapTargetDevice deviceType) {
   }
 #endif
 }
-*/
 
 // Execute function for the example case: auto decode(new vision::Decode());
 Execute::Execute(TensorTransform *op, MapTargetDevice deviceType) {
-  // Convert op from TensorTransform to TensorOperation
-  std::shared_ptr<TensorOperation> operation;
+  // Initialize the transforms_ and other context
+  std::shared_ptr<TensorTransform> smart_ptr_op(op);
+  transforms_.emplace_back(smart_ptr_op);
+
   info_ = std::make_shared<ExtraInfo>();
-  if (deviceType == MapTargetDevice::kCpu) {
-    operation = op->Parse();
-  } else {
-    operation = op->Parse(deviceType);
-  }
-  ops_.emplace_back(std::move(operation));
   device_type_ = deviceType;
 #ifdef ENABLE_ACL
   if (device_type_ == MapTargetDevice::kAscend310) {
@@ -142,18 +145,10 @@ Execute::Execute(std::vector<std::shared_ptr<TensorOperation>> ops, MapTargetDev
 }
 
 Execute::Execute(std::vector<std::shared_ptr<TensorTransform>> ops, MapTargetDevice deviceType) {
-  // Convert ops from TensorTransform to TensorOperation
+  // Initialize the transforms_ and other context
+  transforms_ = ops;
+
   info_ = std::make_shared<ExtraInfo>();
-  if (deviceType == MapTargetDevice::kCpu) {
-    (void)std::transform(ops.begin(), ops.end(), std::back_inserter(ops_),
-                         [](std::shared_ptr<TensorTransform> operation) -> std::shared_ptr<TensorOperation> {
-                           return operation->Parse();
-                         });
-  } else {
-    for (auto &op : ops) {
-      ops_.emplace_back(op->Parse(deviceType));
-    }
-  }
   device_type_ = deviceType;
 #ifdef ENABLE_ACL
   if (device_type_ == MapTargetDevice::kAscend310) {
@@ -168,8 +163,7 @@ Execute::Execute(std::vector<std::shared_ptr<TensorTransform>> ops, MapTargetDev
 }
 
 Execute::Execute(const std::vector<std::reference_wrapper<TensorTransform>> ops, MapTargetDevice deviceType) {
-  // Convert ops from TensorTransform to TensorOperation
-  info_ = std::make_shared<ExtraInfo>();
+  // Initialize the transforms_ and other context
   if (deviceType == MapTargetDevice::kCpu) {
     (void)std::transform(
       ops.begin(), ops.end(), std::back_inserter(ops_),
@@ -179,6 +173,9 @@ Execute::Execute(const std::vector<std::reference_wrapper<TensorTransform>> ops,
       ops_.emplace_back(op.get().Parse(deviceType));
     }
   }
+
+  info_ = std::make_shared<ExtraInfo>();
+  info_->init_with_shared_ptr_ = false;
   device_type_ = deviceType;
 #ifdef ENABLE_ACL
   if (device_type_ == MapTargetDevice::kAscend310) {
@@ -194,17 +191,13 @@ Execute::Execute(const std::vector<std::reference_wrapper<TensorTransform>> ops,
 
 // Execute function for the example vector case: auto decode(new vision::Decode());
 Execute::Execute(std::vector<TensorTransform *> ops, MapTargetDevice deviceType) {
-  // Convert ops from TensorTransform to TensorOperation
-  info_ = std::make_shared<ExtraInfo>();
-  if (deviceType == MapTargetDevice::kCpu) {
-    (void)std::transform(
-      ops.begin(), ops.end(), std::back_inserter(ops_),
-      [](TensorTransform *operation) -> std::shared_ptr<TensorOperation> { return operation->Parse(); });
-  } else {
-    for (auto &op : ops) {
-      ops_.emplace_back(op->Parse(deviceType));
-    }
+  // Initialize the transforms_ and other context
+  for (auto &op : ops) {
+    std::shared_ptr<TensorTransform> smart_ptr_op(op);
+    transforms_.emplace_back(smart_ptr_op);
   }
+
+  info_ = std::make_shared<ExtraInfo>();
   device_type_ = deviceType;
 #ifdef ENABLE_ACL
   if (device_type_ == MapTargetDevice::kAscend310) {
@@ -233,8 +226,15 @@ Execute::~Execute() {
 Status Execute::operator()(const mindspore::MSTensor &input, mindspore::MSTensor *output) {
   // Validate input tensor
   CHECK_FAIL_RETURN_UNEXPECTED(input.DataSize() > 0, "Input Tensor has no data");
-  CHECK_FAIL_RETURN_UNEXPECTED(!ops_.empty(), "Input TensorOperation should be provided");
   CHECK_FAIL_RETURN_UNEXPECTED(validate_device_(), "Device Type should be 'Ascend310' or 'CPU'");
+
+  // Parse TensorTransform transforms_ into TensorOperation ops_
+  if (info_->init_with_shared_ptr_) {
+    RETURN_IF_NOT_OK(ParseTransforms_());
+    info_->init_with_shared_ptr_ = false;
+  }
+  CHECK_FAIL_RETURN_UNEXPECTED(!ops_.empty(), "Input TensorOperation should be provided");
+
   // Validate and build runtime ops
   std::vector<std::shared_ptr<TensorOp>> transforms;  // record the transformations
 
@@ -296,11 +296,8 @@ Status Execute::operator()(const mindspore::MSTensor &input, mindspore::MSTensor
       device_input = std::move(device_output);
     }
     CHECK_FAIL_RETURN_UNEXPECTED(device_input->HasDeviceData(), "Apply transform failed, output tensor has no data");
-    std::shared_ptr<mindspore::dataset::Tensor> host_output;
-    // TODO(lizhenglong) waiting for computing department development, hence we pop data onto host temporarily.
-    RETURN_IF_NOT_OK(device_resource_->Pop(device_input, &host_output));
-    *output = mindspore::MSTensor(std::make_shared<DETensor>(host_output));
-    // *output = mindspore::MSTensor(std::make_shared<DETensor>(device_input, true)); Use in the future
+
+    *output = mindspore::MSTensor(std::make_shared<DETensor>(device_input, true));
 #endif
   }
   return Status::OK();
@@ -312,8 +309,14 @@ Status Execute::operator()(const std::vector<MSTensor> &input_tensor_list, std::
   for (auto &tensor : input_tensor_list) {
     CHECK_FAIL_RETURN_UNEXPECTED(tensor.DataSize() > 0, "Input Tensor has no data");
   }
-  CHECK_FAIL_RETURN_UNEXPECTED(!ops_.empty(), "Input TensorOperation should be provided");
   CHECK_FAIL_RETURN_UNEXPECTED(validate_device_(), "Device Type should be 'Ascend310' or 'CPU'");
+
+  // Parse TensorTransform transforms_ into TensorOperation ops_
+  if (info_->init_with_shared_ptr_) {
+    RETURN_IF_NOT_OK(ParseTransforms_());
+    info_->init_with_shared_ptr_ = false;
+  }
+  CHECK_FAIL_RETURN_UNEXPECTED(!ops_.empty(), "Input TensorOperation should be provided");
 
   std::map<MapTargetDevice, std::string> env_list = {
     {MapTargetDevice::kCpu, "kCpu"}, {MapTargetDevice::kGpu, "kGpu"}, {MapTargetDevice::kAscend310, "kAscend310"}};
@@ -392,13 +395,22 @@ Status Execute::operator()(const std::vector<MSTensor> &input_tensor_list, std::
 
 std::vector<uint32_t> AippSizeFilter(const std::vector<uint32_t> &resize_para, const std::vector<uint32_t> &crop_para) {
   std::vector<uint32_t> aipp_size;
+
+  // Special condition where (no Crop and no Resize) or (no Crop and resize with fixed ratio) will lead to dynamic input
+  if ((resize_para.size() == 0 || resize_para.size() == 1) && crop_para.size() == 0) {
+    aipp_size = {0, 0};
+    MS_LOG(WARNING) << "Dynamic input shape is not supported, incomplete aipp config file will be generated. Please "
+                       "checkout your TensorTransform input, both src_image_size_h and src_image_size will be 0";
+    return aipp_size;
+  }
+
   if (resize_para.size() == 0) {  // If only Crop operator exists
     aipp_size = crop_para;
-  } else if (crop_para.size() == 0) {  // If only Resize operator exists
+  } else if (crop_para.size() == 0) {  // If only Resize operator with 2 parameters exists
     aipp_size = resize_para;
   } else {  // If both of them exist
     if (resize_para.size() == 1) {
-      aipp_size = *min_element(crop_para.begin(), crop_para.end()) < *resize_para.begin() ? crop_para : resize_para;
+      aipp_size = crop_para;
     } else {
       aipp_size =
         *min_element(resize_para.begin(), resize_para.end()) < *min_element(crop_para.begin(), crop_para.end())
@@ -406,6 +418,11 @@ std::vector<uint32_t> AippSizeFilter(const std::vector<uint32_t> &resize_para, c
           : crop_para;
     }
   }
+
+#ifdef ENABLE_ACL
+  aipp_size[0] = DVPP_ALIGN_UP(aipp_size[0], VPC_HEIGHT_ALIGN);  // H
+  aipp_size[1] = DVPP_ALIGN_UP(aipp_size[1], VPC_WIDTH_ALIGN);   // W
+#endif
   return aipp_size;
 }
 
@@ -442,7 +459,7 @@ Status AippInfoCollection(std::map<std::string, std::string> *aipp_options, cons
   // Several aipp config parameters
   aipp_options->insert(std::make_pair("related_input_rank", "0"));
   aipp_options->insert(std::make_pair("src_image_size_w", std::to_string(aipp_size[1])));
-  aipp_options->insert(std::make_pair("src_image_size_h", std::to_string(aipp_size[1])));
+  aipp_options->insert(std::make_pair("src_image_size_h", std::to_string(aipp_size[0])));
   aipp_options->insert(std::make_pair("crop", "false"));
   aipp_options->insert(std::make_pair("input_format", "YUV420SP_U8"));
   aipp_options->insert(std::make_pair("aipp_mode", "static"));
@@ -485,6 +502,10 @@ Status AippInfoCollection(std::map<std::string, std::string> *aipp_options, cons
 std::string Execute::AippCfgGenerator() {
   std::string config_location = "./aipp.cfg";
 #ifdef ENABLE_ACL
+  if (info_->init_with_shared_ptr_) {
+    ParseTransforms_();
+    info_->init_with_shared_ptr_ = false;
+  }
   std::vector<uint32_t> paras;  // Record the parameters value of each Ascend operators
   for (int32_t i = 0; i < ops_.size(); i++) {
     // Validate operator ir
@@ -493,21 +514,12 @@ std::string Execute::AippCfgGenerator() {
       MS_LOG(ERROR) << "Input TensorOperation[" + std::to_string(i) + "] is null";
       return "";
     }
-    if (ops_[i]->ValidateParams() != Status::OK()) {
-      MS_LOG(ERROR) << "Input TensorOperation[" + std::to_string(i) + "] has wrong parameters";
-      return "";
-    }
+
     // Define map between operator name and parameter name
     ops_[i]->to_json(&ir_info);
-    std::multimap<std::string, std::string> op_list = {{vision::kDvppCropJpegOperation, "size"},
-                                                       {vision::kDvppDecodeResizeOperation, "size"},
-                                                       {vision::kDvppDecodeResizeCropOperation, "crop_size"},
-                                                       {vision::kDvppDecodeResizeCropOperation, "resize_size"},
-                                                       {vision::kDvppNormalizeOperation, "mean"},
-                                                       {vision::kDvppNormalizeOperation, "std"},
-                                                       {vision::kDvppResizeJpegOperation, "size"}};
+
     // Collect the information of operators
-    for (auto pos = op_list.equal_range(ops_[i]->Name()); pos.first != pos.second; ++pos.first) {
+    for (auto pos = info_->op2para_map_.equal_range(ops_[i]->Name()); pos.first != pos.second; ++pos.first) {
       auto paras_key_word = pos.first->second;
       paras = ir_info[paras_key_word].get<std::vector<uint32_t>>();
       info_->aipp_cfg_.insert(std::make_pair(ops_[i]->Name(), paras));
@@ -528,18 +540,27 @@ std::string Execute::AippCfgGenerator() {
     // Process resize parameters and crop parameters to find out the final size of input data
     std::vector<uint32_t> resize_paras;
     std::vector<uint32_t> crop_paras;
+
     // Find resize parameters
-    auto iter = info_->aipp_cfg_.find(vision::kDvppResizeJpegOperation);
-    if (iter != info_->aipp_cfg_.end()) {
+    std::map<std::string, std::vector<uint32_t>>::iterator iter;
+    if (info_->aipp_cfg_.find(vision::kDvppResizeJpegOperation) != info_->aipp_cfg_.end()) {
+      iter = info_->aipp_cfg_.find(vision::kDvppResizeJpegOperation);
+      resize_paras = iter->second;
+    } else if (info_->aipp_cfg_.find(vision::kDvppDecodeResizeOperation) != info_->aipp_cfg_.end()) {
+      iter = info_->aipp_cfg_.find(vision::kDvppDecodeResizeOperation);
       resize_paras = iter->second;
     }
+
     // Find crop parameters
-    iter = info_->aipp_cfg_.find(vision::kDvppCropJpegOperation);
-    if (iter != info_->aipp_cfg_.end()) {
+    if (info_->aipp_cfg_.find(vision::kDvppCropJpegOperation) != info_->aipp_cfg_.end()) {
+      iter = info_->aipp_cfg_.find(vision::kDvppCropJpegOperation);
       crop_paras = iter->second;
-      if (crop_paras.size() == 1) {
-        crop_paras.emplace_back(crop_paras[0]);
-      }
+    } else if (info_->aipp_cfg_.find(vision::kDvppDecodeResizeCropOperation) != info_->aipp_cfg_.end()) {
+      iter = info_->aipp_cfg_.find(vision::kDvppDecodeResizeCropOperation);
+      crop_paras = iter->second;
+    }
+    if (crop_paras.size() == 1) {
+      crop_paras.emplace_back(crop_paras[0]);
     }
 
     std::vector<uint32_t> aipp_size = AippSizeFilter(resize_paras, crop_paras);
@@ -567,14 +588,44 @@ std::string Execute::AippCfgGenerator() {
     }
     outfile << "}";
     outfile.close();
+  } else {  // For case GPU or CPU
+    outfile << "aipp_op {" << std::endl << "}";
+    outfile.close();
+    MS_LOG(WARNING) << "Your runtime environment is not Ascend310, this config file will lead to undefined behavior on "
+                       "computing result. Please check that.";
   }
 #endif
   return config_location;
 }
 
+bool IsEmptyPtr(std::shared_ptr<TensorTransform> api_ptr) { return api_ptr == nullptr; }
+
+Status Execute::ParseTransforms_() {
+  auto iter = std::find_if(transforms_.begin(), transforms_.end(), IsEmptyPtr);
+  if (iter != transforms_.end()) {
+    std::string err_msg = "Your input TensorTransforms contain at least one nullptr, please check your input";
+    MS_LOG(ERROR) << err_msg;
+    RETURN_STATUS_UNEXPECTED(err_msg);
+  }
+
+  if (device_type_ == MapTargetDevice::kCpu) {
+    (void)std::transform(transforms_.begin(), transforms_.end(), std::back_inserter(ops_),
+                         [](std::shared_ptr<TensorTransform> operation) -> std::shared_ptr<TensorOperation> {
+                           return operation->Parse();
+                         });
+  } else {
+    for (auto &transform_ : transforms_) {
+      ops_.emplace_back(transform_->Parse(device_type_));
+    }
+  }
+
+  return Status::OK();
+}
+
 Status Execute::validate_device_() {
-  if (device_type_ != MapTargetDevice::kCpu && device_type_ != MapTargetDevice::kAscend310) {
-    std::string err_msg = "Your input device is not supported. (Option: CPU or Ascend310)";
+  if (device_type_ != MapTargetDevice::kCpu && device_type_ != MapTargetDevice::kAscend310 &&
+      device_type_ != MapTargetDevice::kGpu) {
+    std::string err_msg = "Your input device is not supported. (Option: CPU or GPU or Ascend310)";
     MS_LOG(ERROR) << err_msg;
     RETURN_STATUS_UNEXPECTED(err_msg);
   }

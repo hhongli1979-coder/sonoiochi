@@ -63,27 +63,11 @@ class ImageTensorOperation(TensorOperation):
     Base class of Image Tensor Ops
     """
 
-    def __call__(self, input_tensor):
-        if not isinstance(input_tensor, list):
-            input_list = [input_tensor]
-        else:
-            input_list = input_tensor
-        tensor_list = []
-        for tensor in input_list:
+    def __call__(self, *input_tensor_list):
+        for tensor in input_tensor_list:
             if not isinstance(tensor, (np.ndarray, Image.Image)):
                 raise TypeError("Input should be NumPy or PIL image, got {}.".format(type(tensor)))
-            tensor_list.append(cde.Tensor(np.asarray(tensor)))
-        callable_op = cde.Execute(self.parse())
-        output_list = callable_op(tensor_list)
-        for i, element in enumerate(output_list):
-            arr = element.as_array()
-            if arr.dtype.char == 'S':
-                output_list[i] = np.char.decode(arr)
-            else:
-                output_list[i] = arr
-        if not isinstance(input_tensor, list) and len(output_list) == 1:
-            output_list = output_list[0]
-        return output_list
+        return super().__call__(*input_tensor_list)
 
     def parse(self):
         raise NotImplementedError("ImageTensorOperation has to implement parse() method.")
@@ -120,7 +104,8 @@ class AutoContrast(ImageTensorOperation):
     Apply automatic contrast on input image.
 
     Args:
-        cutoff (float, optional): Percent of pixels to cut off from the histogram (default=0.0).
+        cutoff (float, optional): Percent of pixels to cut off from the histogram,
+            the value must be in the range [0.0, 50.0) (default=0.0).
         ignore (Union[int, sequence], optional): Pixel values to ignore (default=None).
 
     Examples:
@@ -288,10 +273,8 @@ class Decode(ImageTensorOperation):
             img (NumPy), Decoded image.
         """
         if not isinstance(img, np.ndarray) or img.ndim != 1 or img.dtype.type is np.str_:
-            raise TypeError("Input should be an encoded image with 1-D NumPy type, got {}.".format(type(img)))
-        decode = cde.Execute(cde.DecodeOperation(self.rgb))
-        img = decode(cde.Tensor(np.asarray(img)))
-        return img.as_array()
+            raise TypeError("Input should be an encoded image in 1-D NumPy format, got {}.".format(type(img)))
+        return super().__call__(img)
 
     def parse(self):
         return cde.DecodeOperation(self.rgb)
@@ -782,6 +765,14 @@ class RandomCropDecodeResize(ImageTensorOperation):
                                                    DE_C_INTER_MODE[self.interpolation],
                                                    self.max_attempts)
 
+    def __call__(self, img):
+        if not isinstance(img, np.ndarray):
+            raise TypeError("Input should be an encoded image in 1-D NumPy format, got {}.".format(type(img)))
+        if img.ndim != 1 or img.dtype.type is not np.uint8:
+            raise TypeError("Input should be an encoded image with uint8 type in 1-D NumPy format, " +
+                            "got format:{}, dtype:{}.".format(type(img), img.dtype.type))
+        return super().__call__(img)
+
 
 class RandomCropWithBBox(ImageTensorOperation):
     """
@@ -1153,8 +1144,8 @@ class RandomSelectSubpolicy(ImageTensorOperation):
         ...            (c_vision.RandomColorAdjust(), 0.8)],
         ...           [(c_vision.RandomRotation((90, 90)), 1),
         ...            (c_vision.RandomColorAdjust(), 0.2)]]
-        >>> image_folder_dataset_1 = image_folder_dataset.map(operations=c_vision.RandomSelectSubpolicy(policy),
-        ...                                                   input_columns=["image"])
+        >>> image_folder_dataset = image_folder_dataset.map(operations=c_vision.RandomSelectSubpolicy(policy),
+        ...                                                 input_columns=["image"])
     """
 
     @check_random_select_subpolicy_op
@@ -1183,8 +1174,8 @@ class RandomSharpness(ImageTensorOperation):
     degree of 1.0 gives the original image, and degree of 2.0 gives a sharpened image.
 
     Args:
-        degrees (tuple, optional): Range of random sharpness adjustment degrees. It should be in (min, max) format.
-            If min=max, then it is a single fixed magnitude operation (default = (0.1, 1.9)).
+        degrees (Union[list, tuple], optional): Range of random sharpness adjustment degrees. It should be in
+            (min, max) format. If min=max, then it is a single fixed magnitude operation (default = (0.1, 1.9)).
 
     Raises:
         TypeError : If degrees is not a list or tuple.
@@ -1207,12 +1198,13 @@ class RandomSharpness(ImageTensorOperation):
 
 class RandomSolarize(ImageTensorOperation):
     """
-    Invert all pixel values with given range.
+    Randomly invert the pixel values of input image within given range.
 
     Args:
-        threshold (tuple, optional): Range of random solarize threshold. Threshold values should always be
-            in the range (0, 255), include at least one integer value in the given range and be in
-            (min, max) format. If min=max, then invert all pixel values above min(max) (default=(0, 255)).
+        threshold (tuple, optional): Range of random solarize threshold (default=(0, 255)).
+            Threshold values should always be in (min, max) format,
+            where min <= max, min and max are integers in the range (0, 255).
+            If min=max, then invert all pixel values above min(max).
 
     Examples:
         >>> transforms_list = [c_vision.Decode(), c_vision.RandomSolarize(threshold=(10,100))]

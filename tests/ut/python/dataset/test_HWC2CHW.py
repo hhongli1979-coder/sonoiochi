@@ -16,6 +16,7 @@
 Testing HWC2CHW op in DE
 """
 import numpy as np
+import pytest
 import mindspore.dataset as ds
 import mindspore.dataset.transforms.py_transforms
 import mindspore.dataset.vision.c_transforms as c_vision
@@ -34,13 +35,22 @@ def test_HWC2CHW_callable():
     Test HWC2CHW is callable
     """
     logger.info("Test HWC2CHW callable")
-    img = np.fromfile("../data/dataset/apple.jpg", dtype=np.uint8)
-    logger.info("Image.type: {}, Image.shape: {}".format(type(img), img.shape))
+    img = np.zeros([50, 50, 3])
+    assert img.shape == (50, 50, 3)
 
-    img = c_vision.Decode()(img)
-    img = c_vision.HWC2CHW()(img)
-    logger.info("Image.type: {}, Image.shape: {}".format(type(img), img.shape))
-    assert img.shape == (3, 2268, 4032)
+    # test one tensor
+    img1 = c_vision.HWC2CHW()(img)
+    assert img1.shape == (3, 50, 50)
+
+    # test input multiple tensors
+    with pytest.raises(RuntimeError) as info:
+        imgs = [img, img]
+        _ = c_vision.HWC2CHW()(*imgs)
+    assert "The op is OneToOne, can only accept one tensor as input." in str(info.value)
+
+    with pytest.raises(RuntimeError) as info:
+        _ = c_vision.HWC2CHW()(img, img)
+    assert "The op is OneToOne, can only accept one tensor as input." in str(info.value)
 
 
 def test_HWC2CHW(plot=False):

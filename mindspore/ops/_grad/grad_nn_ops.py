@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -15,7 +15,6 @@
 
 """Define the grad rules of neural network related operations."""
 import os
-import numpy as np
 from mindspore.ops import _selected_grad_ops as SG
 from mindspore.ops.primitive import constexpr
 from mindspore.common.tensor import Tensor
@@ -250,149 +249,69 @@ def get_bprop_max_pool_grad(self):
     return bprop
 
 
-def _windowed_output_size(input_size, ksize, stride, pad_mode):
-    """
-    helper func for AvgPoolGrad
-    """
+@bprop_getters.register(P.MaxPool3D)
+def get_bprop_max_pool3d_grad(self):
+    """Grad definition for `MaxPool3D` operation."""
+    max_pool3d_grad = G.MaxPool3DGrad(
+        kernel_size=self.kernel_size,
+        strides=self.strides,
+        pad_mode=self.pad_mode,
+        data_format=self.data_format)
 
-    tmp_output = 0
-    tmp_pad_need = 0
-    tmp_pad_before = 0
-    tmp_pad_after = 0
-    if pad_mode == 'VALID':
-        tmp_output = (input_size - ksize + stride) // stride
-        tmp_pad_before = 0
-        tmp_pad_after = 0
-    elif pad_mode == 'SAME':
-        tmp_output = (input_size + stride - 1) // stride
-        tmp_pad_need = max(0, (tmp_output - 1) * stride + ksize - input_size)
-        tmp_pad_before = tmp_pad_need // 2
-        tmp_pad_after = tmp_pad_need - tmp_pad_before
-    return tmp_output, tmp_pad_before, tmp_pad_after
+    def bprop(x, out, dout):
+        dx = max_pool3d_grad(x, out, dout)
+        return (dx,)
+
+    return bprop
 
 
-@constexpr
-def _get_mean_matrix(x_shape, ksize, stride, pad_mode, x_dtype):
-    """
-    helper func for AvgPoolGrad.
+@bprop_getters.register(G.MaxPool3DGrad)
+def get_bprop_max_pool3d_grad_grad(self):
+    """Grad definition for `MaxPool3Grad` operation."""
+    max_pool3d_grad_grad = G.MaxPool3DGradGrad(
+        kernel_size=self.kernel_size,
+        strides=self.strides,
+        pad_mode=self.pad_mode,
+        data_format=self.data_format)
 
-    `assist_input_matrix` is a 2d matrix with input_shape after padding,
-    the value of element which is padded is 0, else are 1.
-    For each element of output, it is mapped for slide window: `[h*h_stride : h*h_stride + h_ksize,
-    w*w_stride : w*w_stride + w_ksize]` of `assist_input_matrix`, so the sum of slide window is the
-    number of input that associate with output element.
-    """
+    def bprop(x, y, grad, out, dout):
+        dgrad = max_pool3d_grad_grad(x, y, dout)
+        return zeros_like(x), zeros_like(y), dgrad
 
-    n_input, c_input, h_input, w_input = x_shape
-    h_ksize, w_ksize = ksize[2], ksize[3]
-    h_stride, w_stride = stride[2], stride[3]
-    n_output = n_input
-    c_output = c_input
-    h_output, w_output = 0, 0
-    pad_top, pad_bottom, pad_left, pad_right = 0, 0, 0, 0
-    h_output, pad_top, pad_bottom = _windowed_output_size(h_input, h_ksize,
-                                                          h_stride, pad_mode)
-    w_output, pad_left, pad_right = _windowed_output_size(w_input, w_ksize,
-                                                          w_stride, pad_mode)
-
-    output_size = n_output * c_output * h_output * w_output
-    output_shape = (n_output, c_output, h_output, w_output)
-    output = np.array([0.0] * output_size)
-    output = np.reshape(output, output_shape)
-
-    in_shape_after_padding_2d = (h_input + pad_top + pad_bottom, w_input + pad_left + pad_right)
-    assist_input_matrix = np.ones(in_shape_after_padding_2d).astype(np.float32)
-    if pad_top > 0:
-        assist_input_matrix[:pad_top, :] = 0
-    if pad_bottom > 0:
-        assist_input_matrix[-pad_bottom:, :] = 0
-    if pad_left > 0:
-        assist_input_matrix[:, :pad_left] = 0
-    if pad_right > 0:
-        assist_input_matrix[:, -pad_right:] = 0
-
-    for h in range(h_output):
-        for w in range(w_output):
-            curr_input = assist_input_matrix[h * h_stride: h * h_stride + h_ksize, w * w_stride: w * w_stride + w_ksize]
-            curr_sum = np.sum(curr_input)
-            if curr_sum > 0:
-                output[:, :, h, w] = 1. / curr_sum
-    return Tensor(output, x_dtype)
+    return bprop
 
 
-@constexpr
-def _get_kernel_matrix(x_shape_nchw, kernel_matrix_shape, pad_mode, x_dtype):
-    kernel_matrix = np.ones(kernel_matrix_shape)
-    return Tensor(kernel_matrix, x_dtype)
+@bprop_getters.register(G.MaxPool3DGradGrad)
+def get_bprop_max_pool3d_grad_grad_grad(self):
+    """Grad definition for `MaxPool3GradGrad` operation."""
+
+    max_pool3d_grad = G.MaxPool3DGrad(
+        kernel_size=self.kernel_size,
+        strides=self.strides,
+        pad_mode=self.pad_mode,
+        data_format=self.data_format)
+
+    def bprop(x, y, grad, out, dout):
+        dgrad = max_pool3d_grad(x, y, dout)
+        return zeros_like(x), zeros_like(y), dgrad
+
+    return bprop
 
 
 @bprop_getters.register(P.AvgPool)
 def get_bprop_avg_pool_grad(self):
     """Grad definition for `AvgPool` operation."""
+    avgpool_grad = G.AvgPoolGrad(
+        kernel_size=self.kernel_size,
+        strides=self.strides,
+        pad_mode=self.pad_mode,
+        data_format=self.format)
 
-    # the parameter of AvgPoolGrad in GPU and TBE/CPU is not same
-    if self.target == "GPU":
-        avgpool_grad_gpu = G.AvgPoolGradGpu(
-            kernel_size=self.kernel_size,
-            strides=self.strides,
-            pad_mode=self.pad_mode,
-            data_format=self.format)
+    def bprop(x, out, dout):
+        dx = avgpool_grad(x, out, dout)
+        return (dx,)
 
-        def bprop_gpu(x, out, dout):
-            dx = avgpool_grad_gpu(x, out, dout)
-            return (dx,)
-
-        bprop_fn = bprop_gpu
-
-    elif self.target == "CPU":
-        avgpool_grad_cpu = G.AvgPoolGradCpu(
-            kernel_size=self.kernel_size,
-            strides=self.strides,
-            pad_mode=self.pad_mode,
-            data_format=self.format)
-
-        def bprop_cpu(x, out, dout):
-            dx = avgpool_grad_cpu(x, out, dout)
-            return (dx,)
-
-        bprop_fn = bprop_cpu
-
-    elif self.target == "GE":
-        avgpool_grad_ge = G.AvgPoolGrad(
-            kernel_size=self.kernel_size,
-            strides=self.strides,
-            pad_mode=self.pad_mode)
-        shape_op = P.Shape()
-
-        def bprop_ge(x, out, dout):
-            dx = avgpool_grad_ge(shape_op(x), dout)
-            return (dx,)
-
-        bprop_fn = bprop_ge
-
-    else:
-        avgpool_grad_vm = G.AvgPoolGradVm(
-            kernel_size=self.kernel_size,
-            strides=self.strides,
-            pad_mode=self.pad_mode)
-        k_size_nchw = avgpool_grad_vm.kernel_size
-        stride_nchw = avgpool_grad_vm.strides
-        pad_mode = self.pad_mode
-
-        def bprop_vm(x, out, dout):
-            x_shape_nchw = F.shape(x)
-            x_dtype = F.dtype(x)
-            kernel_matrix_shape = (1, x_shape_nchw[1],
-                                   k_size_nchw[2],
-                                   k_size_nchw[3])
-            mean_matrix = _get_mean_matrix(x_shape_nchw, k_size_nchw, stride_nchw, pad_mode, x_dtype)
-            kernel_matrix = _get_kernel_matrix(x_shape_nchw, kernel_matrix_shape, pad_mode, x_dtype)
-            dx = avgpool_grad_vm(x_shape_nchw, dout, mean_matrix, kernel_matrix)
-            return (dx,)
-
-        bprop_fn = bprop_vm
-
-    return bprop_fn
+    return bprop
 
 
 @bprop_getters.register(P.DropoutGenMask)
@@ -793,7 +712,7 @@ def get_bprop_instance_norm(self):
 def get_bprop_batch_norm(self):
     """Grad definition for `BatchNorm` operation."""
     is_training = self.is_training
-    input_grad = G.BatchNormGrad(is_training, self.epsilon)
+    input_grad = G.BatchNormGrad(is_training, self.epsilon, self.data_format)
 
     def bprop(x, scale, b, mean, variance, out, dout):
         if is_training:
@@ -1220,19 +1139,25 @@ def get_bprop_ce_with_logits_loss(self):
     add = P.Add()
     sub = P.Sub()
     size = P.Size()
+    neg = P.Neg()
+    log = P.Log()
 
     def bprop(predict, target, weight, pos_weight, out, dout):
         sigmoid_input = sigmoid(predict)
         if pos_weight is not None:
             t = mul(target, pos_weight)
             dx = mul(sub(mul(sub(add(t, 1), target), sigmoid_input), t), dout)
+            grad_target = mul(sub(log(sub(1, sigmoid_input)), mul(pos_weight, log(sigmoid_input))), dout)
         else:
             dx = mul((sigmoid_input - target), dout)
+            grad_target = mul(predict, neg(dout))
         if weight is not None:
             dx = mul(dx, weight)
+            grad_target = mul(grad_target, weight)
         if reduction == 'mean':
             dx = dx / size(dx)
-        return dx, zeros_like(target), zeros_like(weight), zeros_like(pos_weight)
+            grad_target = grad_target / size(target)
+        return dx, grad_target, zeros_like(weight), zeros_like(pos_weight)
 
     return bprop
 
@@ -1259,6 +1184,46 @@ def get_bprop_dropout(self):
         dy, _ = dout
         dx = grad(dy, mask)
         return (dx,)
+
+    return bprop
+
+
+@bprop_getters.register(P.Dropout2D)
+def get_bprop_dropout2d(self):
+    """Grad definition for `Dropout2D` operation."""
+    dtype = P.DType()
+    cast = P.Cast()
+    mul = P.Mul()
+    keep_prob = self.keep_prob
+
+    def bprop(x, out, dout):
+        _, mask = dout
+        y = cast(mask, mstype.float32)
+        if keep_prob != 0:
+            y = y * (1 / keep_prob)
+        y = mul(x, y)
+        y = cast(y, dtype(x))
+        return (y,)
+
+    return bprop
+
+
+@bprop_getters.register(P.Dropout3D)
+def get_bprop_dropout3d(self):
+    """Grad definition for `Dropout3D` operation."""
+    dtype = P.DType()
+    cast = P.Cast()
+    mul = P.Mul()
+    keep_prob = self.keep_prob
+
+    def bprop(x, out, dout):
+        _, mask = dout
+        y = cast(mask, mstype.float32)
+        if keep_prob != 0:
+            y = y * (1 / keep_prob)
+        y = mul(x, y)
+        y = cast(y, dtype(x))
+        return (y,)
 
     return bprop
 

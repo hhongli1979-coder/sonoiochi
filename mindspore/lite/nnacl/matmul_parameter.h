@@ -59,10 +59,13 @@ typedef struct MatMulParameter {
   bool a_const_;
   bool b_const_;
   ActType act_type_;
+  bool use_axis_;
+  int axis_;
 } MatMulParameter;
 
 typedef struct MatmulQuantParameter {
   QuantArg input_;
+  QuantArg weight_;
   QuantArg output_;
   int32_t out_act_min_;
   int32_t out_act_max_;
@@ -72,16 +75,5 @@ typedef struct MatmulQuantParameter {
   int32_t *right_shift_;
   int32_t *quant_multiplier_;
 } MatmulQuantParameter;
-
-typedef struct MatmulQuantArg {
-  QuantArg input;
-  QuantArg weight;
-  QuantArg output;
-  int32_t out_act_min;
-  int32_t out_act_max;
-  int32_t left_shift;
-  int32_t right_shift;
-  int32_t quant_multiplier;
-} MatmulQuantArg;
 
 #endif  // MINDSPORE_LITE_NNACL_MATMUL_H_

@@ -90,6 +90,7 @@ class Flatten(PrimitiveWithInfer):
         the product of the remaining dimension.
 
     Raises:
+        TypeError: If `input_x` is not a Tensor.
         ValueError: If length of shape of `input_x` is less than 1.
 
     Supported Platforms:
@@ -140,7 +141,7 @@ class Softmax(PrimitiveWithInfer):
         Tensor, with the same type and shape as the logits.
 
     Raises:
-        TypeError: If `axis` is neither an int not a tuple.
+        TypeError: If `axis` is neither an int nor a tuple.
         TypeError: If dtype of `logits` is neither float16 nor float32.
         ValueError: If `axis` is a tuple whose length is less than 1.
         ValueError: If `axis` is a tuple whose elements are not all in range [-len(logits), len(logits)).
@@ -202,7 +203,7 @@ class LogSoftmax(PrimitiveWithInfer):
     Raises:
         TypeError: If `axis` is not an int.
         TypeError: If dtype of `logits` is neither float16 nor float32.
-        ValueError: If `axis` is not in range [-len(logits), len(logits)).
+        ValueError: If `axis` is not in range [-len(logits), len(logits)].
 
     Supported Platforms:
         ``Ascend`` ``GPU``
@@ -245,6 +246,10 @@ class Softplus(PrimitiveWithInfer):
     Outputs:
         Tensor, with the same type and shape as the `input_x`.
 
+    Raises:
+        TypeError: If `input_x` is not a Tensor.
+        TypeError: If dtype of `input_x` is not float.
+
     Supported Platforms:
         ``Ascend``  ``GPU``
 
@@ -285,6 +290,10 @@ class Softsign(PrimitiveWithInfer):
     Outputs:
         Tensor, with the same type and shape as the `input_x`.
 
+    Raises:
+        TypeError: If `input_x` is not a Tensor.
+        TypeError: If dtype of `input_x` is neither float16 nor float32.
+
     Supported Platforms:
         ``Ascend``
 
@@ -322,7 +331,8 @@ class ReLU(PrimitiveWithCheck):
         Tensor, with the same type and shape as the `input_x`.
 
     Raises:
-        TypeError: If dtype of `input_x` is not a number.
+        TypeError: If dtype of `input_x` is not number.
+        TypeError: If `input_x` is not a Tensor.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -459,6 +469,7 @@ class ReLU6(PrimitiveWithCheck):
 
     Raises:
         TypeError: If dtype of `input_x` is neither float16 nor float32.
+        TypeError: If `input_x` is not a Tensor.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -496,6 +507,11 @@ class ReLUV2(PrimitiveWithInfer):
     Outputs:
         - **output** (Tensor) - Has the same type and shape as the `input_x`.
         - **mask** (Tensor) - A tensor whose data type must be uint8.
+
+    Raises:
+        TypeError: If `input_x`, `output` or `mask` is not a Tensor.
+        TypeError: If dtype of `output` is not same as `input_x.
+        TypeError: If dtype of `mask` is not unit8.
 
     Supported Platforms:
         ``Ascend``
@@ -627,6 +643,7 @@ class HSwish(PrimitiveWithInfer):
         Tensor, with the same type and shape as the `input_data`.
 
     Raises:
+        TypeError: If `input_data` is not a Tensor.
         TypeError: If dtype of `input_data` is neither float16 nor float32.
 
     Supported Platforms:
@@ -671,6 +688,7 @@ class Sigmoid(PrimitiveWithInfer):
 
     Raises:
         TypeError: If dtype of `input_x` is neither float16 nor float32.
+        TypeError: If `input_x` is not a Tensor.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
@@ -715,6 +733,7 @@ class HSigmoid(PrimitiveWithInfer):
         Tensor, with the same type and shape as the `input_data`.
 
     Raises:
+        TypeError: If `input_data` is not a Tensor.
         TypeError: If dtype of `input_data` is neither float16 nor float32.
 
     Supported Platforms:
@@ -759,6 +778,7 @@ class Tanh(PrimitiveWithInfer):
 
     Raises:
         TypeError: If dtype of `input_x` is neither float16 nor float32.
+        TypeError: If `input_x` is not a Tensor.
 
     Supported Platforms:
         ``Ascend`` ``GPU``  ``CPU``
@@ -821,6 +841,12 @@ class FusedBatchNorm(Primitive):
         - **updated_bias** (Tensor) - Tensor of shape :math:`(C,)`.
         - **updated_moving_mean** (Tensor) - Tensor of shape :math:`(C,)`.
         - **updated_moving_variance** (Tensor) - Tensor of shape :math:`(C,)`.
+
+    Raises:
+        TypeError: If `mode` is not an int.
+        TypeError: If `epsilon` or `momentum` is not a float.
+        TypeError: If `output_x`, `updated_scale`, `updated_bias`, `updated_moving_mean` or
+        `updated_moving_variance` is a Tensor.
 
     Supported Platforms:
         ``CPU``
@@ -919,6 +945,13 @@ class FusedBatchNormEx(PrimitiveWithCheck):
         - **updated_moving_variance** (Tensor) - Updated variance value, Tensor of shape :math:`(C,)`,
           data type: float32.
         - **reserve** (Tensor) - reserve space, Tensor of shape :math:`(C,)`, data type: float32.
+
+    Raises:
+        TypeError: If `mode` is not an int.
+        TypeError: If neither `epsilon` nor `momentum` is a float.
+        TypeError: If `data_format` is not a str.
+        TypeError: If `input_x` is not a Tensor.
+        TypeError: If dtype of `scale`, `bias`, `mean` or `variance` is not float32.
 
     Supported Platforms:
         ``GPU``
@@ -1114,6 +1147,10 @@ class BNTrainingReduce(PrimitiveWithInfer):
         - **sum** (Tensor) - A 1-D Tensor with float32 data type. Tensor of shape :math:`(C,)`.
         - **square_sum** (Tensor) - A 1-D Tensor with float32 data type. Tensor of shape :math:`(C,)`.
 
+    Raises:
+        TypeError: If `x`, `sum` or `square_sum` is not a Tensor.
+        TypeError: If dtype of `square_sum` is neither float16 nor float32.
+
     Supported Platforms:
         ``Ascend``
 
@@ -1174,6 +1211,13 @@ class BNTrainingUpdate(PrimitiveWithInfer):
           Has the same shape as `variance`.
         - **batch_variance** (Tensor) - Tensor for the mean of `variance`, with float32 data type.
           Has the same shape as `variance`.
+
+    Raises:
+        TypeError: If `isRef` is not a bool.
+        TypeError: If dtype of `epsilon` or `factor` is not float.
+        TypeError: If `x`, `sum`, `square_sum`, `scale`, `offset`, `mean` or `variance` is not a Tensor.
+        TypeError: If dtype of `x`, `sum`, `square_sum`, `scale`, `offset`, `mean` or `variance` is neither float16 nor
+        float32.
 
     Supported Platforms:
         ``Ascend``
@@ -1267,11 +1311,19 @@ class BatchNorm(PrimitiveWithInfer):
             Default: "NCHW".
 
     Inputs:
+        If `is_training` is False, inputs are Tensors.
         - **input_x** (Tensor) - Tensor of shape :math:`(N, C)`, with float16 or float32 data type.
         - **scale** (Tensor) - Tensor of shape :math:`(C,)`, with float16 or float32 data type.
         - **bias** (Tensor) - Tensor of shape :math:`(C,)`, has the same data type with `scale`.
         - **mean** (Tensor) - Tensor of shape :math:`(C,)`, with float16 or float32 data type.
         - **variance** (Tensor) - Tensor of shape :math:`(C,)`, has the same data type with `mean`.
+
+        If `is_training` is True, `scale`, `bias`, `mean` and `variance` are Parameters.
+        - **input_x** (Tensor) - Tensor of shape :math:`(N, C)`, with float16 or float32 data type.
+        - **scale** (Parameter) - Parameter of shape :math:`(C,)`, with float16 or float32 data type.
+        - **bias** (Parameter) - Parameter of shape :math:`(C,)`, has the same data type with `scale`.
+        - **mean** (Parameter) - Parameter of shape :math:`(C,)`, with float16 or float32 data type.
+        - **variance** (Parameter) - Parameter of shape :math:`(C,)`, has the same data type with `mean`.
 
     Outputs:
         Tuple of 5 Tensor, the normalized inputs and the updated parameters.
@@ -1281,6 +1333,13 @@ class BatchNorm(PrimitiveWithInfer):
         - **updated_bias** (Tensor) - Tensor of shape :math:`(C,)`.
         - **reserve_space_1** (Tensor) - Tensor of shape :math:`(C,)`.
         - **reserve_space_2** (Tensor) - Tensor of shape :math:`(C,)`.
+
+    Raises:
+        TypeError: If `is_training` is not a bool.
+        TypeError: If dtype of `epsilon` or `momentum` is not float.
+        TypeError: If `data_format` is not a str.
+        TypeError: If `input_x`, `scale`, `bias`, `mean` or `variance` is not a Tensor.
+        TypeError: If dtype of `input_x`, `scale` or `mean` is neither float16 nor float32.
 
     Supported Platforms:
         ``Ascend``
@@ -1303,23 +1362,35 @@ class BatchNorm(PrimitiveWithInfer):
          [ 1.00000000e+00, 1.00000000e+00]))
     """
 
+    __mindspore_signature__ = (
+        sig.make_sig('input_x', dtype=sig.sig_dtype.T1),
+        sig.make_sig('scale', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T2),
+        sig.make_sig('bias', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T2),
+        sig.make_sig('mean', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T3),
+        sig.make_sig('variance', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T3)
+    )
+
     @prim_attr_register
     def __init__(self, is_training=False, epsilon=1e-5, momentum=0.1, data_format="NCHW"):
+        if is_training is False:
+            self.set_signatures(tuple())
         validator.check_value_type('is_training', is_training, (bool,), self.name)
         validator.check_float_range(epsilon, 0, 1, Rel.INC_RIGHT, 'epsilon', self.name)
         validator.check_float_range(momentum, 0, 1, Rel.INC_BOTH, 'momentum', self.name)
-        self.format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.name)
+        self.format = validator.check_string(data_format, ['NCHW', 'NHWC', "NCDHW"], 'format', self.name)
         if context.get_context("device_target") != "GPU" and self.format == "NHWC":
             raise ValueError("NHWC format only support in GPU target.")
+        if context.get_context("device_target") != "Ascend" and self.format == "NCDHW":
+            raise ValueError("NCDHW format only support in Ascend target.")
         self.add_prim_attr('data_format', self.format)
         self.init_prim_io_names(inputs=['x', 'scale', 'offset', 'mean', 'variance'],
                                 outputs=['y', 'batch_mean', 'batch_variance', 'reserve_space_1', 'reserve_space_2'])
 
     def infer_shape(self, input_x, scale, bias, mean, variance):
-        input_shape_norm = input_x if self.format == "NCHW" else (input_x[0], input_x[3], input_x[1], input_x[2])
+        input_x_channel = input_x[-1] if self.format == "NHWC" else input_x[1]
         validator.check_equal_int(len(scale), 1, "scale rank", self.name)
         validator.check("scale shape", scale, "bias shape", bias, Rel.EQ, self.name)
-        validator.check("scale shape[0]", scale[0], "input_x channel", input_shape_norm[1], Rel.EQ, self.name)
+        validator.check("scale shape[0]", scale[0], "input_x channel", input_x_channel, Rel.EQ, self.name)
         if not self.is_training:
             validator.check_equal_int(len(mean), 1, "mean rank", self.name)
             validator.check("mean shape", mean, "variance shape", variance, Rel.EQ, self.name)
@@ -1394,7 +1465,7 @@ class Conv2D(PrimitiveWithCheck):
         Tensor, the value that applied 2D convolution. The shape is :math:`(N, C_{out}, H_{out}, W_{out})`.
 
     Raises:
-        TypeError: If `kernel_size`, `stride`, `pad` or `dilation` is neither an int not a tuple.
+        TypeError: If `kernel_size`, `stride`, `pad` or `dilation` is neither an int nor a tuple.
         TypeError: If `out_channel` or `group` is not an int.
         ValueError: If `kernel_size`, `stride` or `dilation` is less than 1.
         ValueError: If `pad_mode` is not one of 'same', 'valid', 'pad'.
@@ -1500,6 +1571,13 @@ class DepthwiseConv2dNative(PrimitiveWithInfer):
 
     Outputs:
         Tensor of shape :math:`(N, C_{in} * \text{channel_multiplier}, H_{out}, W_{out})`.
+
+    Raises:
+        TypeError: If `kernel_size`, `stride`, `pad` or `dilation` is neither an int nor a tuple.
+        TypeError: If `channel_multiplier` or `group` is not an int.
+        ValueError: If `stride` or `dilation` is less than 1.
+        ValueError: If `pad_mode` is not one of the following:'same', 'valid' or 'pad'.
+        ValueError: If `pad_mode` it not equal to 'pad' and `pad` is not equal to (0, 0, 0, 0).
 
     Supported Platforms:
         ``Ascend``
@@ -1702,7 +1780,7 @@ class MaxPool(_Pool):
             represent height and width of movement respectively. Default: 1.
         pad_mode (str): The optional value for pad mode, is "same" or "valid", not case sensitive.
             Default: "valid".
-        format (str) : The optional value for data format, is 'NHWC' or 'NCHW'.
+        data_format (str) : The optional value for data format, is 'NHWC' or 'NCHW'.
             Default: 'NCHW'.
 
             - same: Adopts the way of completion. The height and width of the output will be the same as
@@ -1718,6 +1796,13 @@ class MaxPool(_Pool):
 
     Outputs:
         Tensor, with shape :math:`(N, C_{out}, H_{out}, W_{out})`.
+
+    Raises:
+        TypeError: If `kernel_size` or `strides` is neither int nor tuple.
+        ValueError: If `pad_mode` is neither 'valid' nor 'same' with not case sensitive.
+        ValueError: If `data_format` is neither 'NCHW' nor 'NHWC'.
+        ValueError: If `kernel_size` or `strides` is less than 1.
+        ValueError: If length of shape of `input` is not equal to 4.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -1784,6 +1869,8 @@ class MaxPoolWithArgmax(_Pool):
 
     Raises:
         TypeError: If the input data type is not float16 or float32.
+        TypeError: If `kernel_size` or `strides` is neither an int nor a tuple.
+        TypeError: If `input` is not a Tensor.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
@@ -1801,10 +1888,9 @@ class MaxPoolWithArgmax(_Pool):
            [33. 34. 35.]]]]
     """
 
+    @prim_attr_register
     def __init__(self, kernel_size=1, strides=1, pad_mode="valid", data_format="NCHW"):
         super(MaxPoolWithArgmax, self).__init__(kernel_size, strides, pad_mode, data_format)
-        self.is_tbe = context.get_context("device_target") == "Ascend"
-        self.is_gpu = context.get_context("device_target") == "GPU"
 
     def infer_shape(self, x_shape):
         out_shape = _Pool.infer_shape(self, x_shape)
@@ -1814,6 +1900,105 @@ class MaxPoolWithArgmax(_Pool):
         validator.check_tensor_dtype_valid("x", x_dtype, (mstype.float16, mstype.float32), self.name)
         argmax_dtype = mstype.int32
         return x_dtype, argmax_dtype
+
+
+class MaxPool3D(PrimitiveWithInfer):
+    r"""
+    Max pooling operation.
+
+    Applies a 3D max pooling over an input Tensor which can be regarded as a composition of 3D planes.
+
+    Typically the input is of shape :math:`(N_{in}, C_{in}, D_{in}, H_{in}, W_{in})`, MaxPool outputs
+    regional maximum in the :math:`(D_{in}, H_{in}, W_{in})`-dimension. Given kernel size
+    :math:`ks = (d_{ker}, h_{ker}, w_{ker})` and stride :math:`s = (s_0, s_1, s_2)`, the operation is as follows.
+
+    .. math::
+        \text{output}(N_i, C_j, d, h, w) =
+        \max_{l=0, \ldots, d_{ker}-1} \max_{m=0, \ldots, h_{ker}-1} \max_{n=0, \ldots, w_{ker}-1}
+        \text{input}(N_i, C_j, s_0 \times d + l, s_1 \times h + m, s_2 \times w + n)
+
+    Args:
+        kernel_size (Union[int, tuple[int]]): The size of kernel used to take the maximum value,
+            is an int number that represents height and width are both kernel_size, or a tuple
+            of three int numbers that represent depth, height and width respectively. Default: 1.
+        strides (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents
+            the depth, height and width of movement are both strides, or a tuple of three int numbers that
+            represent depth, height and width of movement respectively. Default: 1.
+        pad_mode (str): The optional value for pad mode, is "same" or "valid", not case sensitive.
+            Default: "valid".
+
+            - same: Adopts the way of completion. The height and width of the output will be the same as
+              the input. The total number of padding will be calculated in horizontal and vertical
+              directions and evenly distributed to top and bottom, left and right if possible.
+              Otherwise, the last extra padding will be done from the bottom and the right side.
+
+            - valid: Adopts the way of discarding. The possible largest height and width of output
+              will be returned without padding. Extra pixels will be discarded.
+        data_format (str) : The optional value for data format. Currently only support 'NCDHW'. Default: 'NCDHW'.
+
+    Inputs:
+        - **input** (Tensor) - Tensor of shape :math:`(N, C, D_{in}, H_{in}, W_{in})`. Data type must be float16.
+
+    Outputs:
+        Tensor, with shape :math:`(N, C, D_{out}, H_{out}, W_{out})`. Has the data type with `input`.
+
+    Raises:
+        TypeError: If `kernel_size` or `strides` is neither an int not a tuple.
+        TypeError: If `pad_mode` or `data_format` is not a string.
+        ValueError: If numbers in `kernel_size` or `strides` are not positive.
+        ValueError: If `pad_mode` is not one of 'same', 'valid'.
+        ValueError: If `kernel_size` or `strides` is a tuple whose length is not equal to 3 or 5.
+        ValueError: If `data_format` is not 'NCDHW'.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> input = Tensor(np.arange(1 * 2 * 2 * 2 * 3).reshape((1, 2, 2, 2, 3)), mindspore.float32)
+        >>> max_pool3d = ops.MaxPool3D(kernel_size=2, strides=1, pad_mode="valid")
+        >>> output = max_pool3d(input)
+        >>> print(output)
+        [[[[[10. 11.]]]
+          [[[22. 23.]]]]]
+    """
+
+    @prim_attr_register
+    def __init__(self, kernel_size=1, strides=1, pad_mode="VALID", data_format="NCDHW"):
+        self.init_prim_io_names(inputs=['x'], outputs=['output'])
+        validator.check_value_type('kernel_size', kernel_size, [int, tuple], self.name)
+        validator.check_value_type('strides', strides, [int, tuple], self.name)
+        validator.check_value_type('pad_mode', pad_mode, [str], self.name)
+        self.pad_mode = validator.check_string(pad_mode.upper(), ['VALID', 'SAME'], 'pad_mode', self.name)
+        self.add_prim_attr("pad_mode", self.pad_mode)
+        self.data_format = validator.check_string(data_format, ['NCDHW'], 'data_format', self.name)
+        self.kernel_size = _check_3d_int_or_tuple("kernel_size", kernel_size, self.name, allow_five=True, ret_five=True)
+        self.add_prim_attr("kernel_size", self.kernel_size)
+        self.strides = _check_3d_int_or_tuple("strides", strides, self.name, allow_five=True, ret_five=True)
+        self.add_prim_attr("strides", self.strides)
+
+    def infer_shape(self, x_shape):
+        validator.check_equal_int(len(x_shape), 5, "x rank", self.name)
+        batch, channel, input_d, input_h, input_w = x_shape
+        self.add_prim_attr("x_shape", x_shape)
+        _, _, kernel_d, kernel_h, kernel_w = self.kernel_size
+        _, _, stride_d, stride_h, stride_w = self.strides
+
+        if self.pad_mode == "VALID":
+            out_d = math.ceil((input_d - (kernel_d - 1)) / stride_d)
+            out_h = math.ceil((input_h - (kernel_h - 1)) / stride_h)
+            out_w = math.ceil((input_w - (kernel_w - 1)) / stride_w)
+        elif self.pad_mode == "SAME":
+            out_d = math.ceil(input_d / stride_d)
+            out_h = math.ceil(input_h / stride_h)
+            out_w = math.ceil(input_w / stride_w)
+        out_shape = [batch, channel, out_d, out_h, out_w]
+
+        _check_shape('output', out_shape, self.name)
+        return out_shape
+
+    def infer_dtype(self, x_dtype):
+        validator.check_tensor_dtype_valid("x", x_dtype, [mstype.float16, mstype.float32], self.name)
+        return x_dtype
 
 
 class AvgPool(_Pool):
@@ -1855,6 +2040,13 @@ class AvgPool(_Pool):
     Outputs:
         Tensor, with shape :math:`(N, C_{out}, H_{out}, W_{out})`.
 
+    Raises:
+        TypeError: If `kernel_size` or `strides` is neither int nor tuple.
+        ValueError: If `pad_mode` is neither 'valid' nor 'same' with not case sensitive.
+        ValueError: If `data_format` is neither 'NCHW' nor 'NHWC'.
+        ValueError: If `kernel_size` or `strides` is less than 1.
+        ValueError: If length of shape of `input` is not equal to 4.
+
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
@@ -1887,14 +2079,6 @@ class AvgPool(_Pool):
 
     @prim_attr_register
     def __init__(self, kernel_size=1, strides=1, pad_mode="valid", data_format="NCHW"):
-        if context.get_context("device_target") == "GPU":
-            self.target = "GPU"
-        elif context.get_context("device_target") == "CPU":
-            self.target = "CPU"
-        elif context.get_context("enable_ge"):
-            self.target = "GE"
-        else:
-            self.target = "OTHER"
         super(AvgPool, self).__init__(kernel_size, strides, pad_mode, data_format)
 
 
@@ -1930,7 +2114,7 @@ class Conv2DBackpropInput(PrimitiveWithInfer):
         Tensor, the gradients w.r.t the input of convolution. It has the same shape as the input.
 
     Raises:
-        TypeError: If `kernel_size`, `stride`, `pad` or `dilation` is neither an int not a tuple.
+        TypeError: If `kernel_size`, `stride`, `pad` or `dilation` is neither an int nor a tuple.
         TypeError: If `out_channel` or `group` is not an int.
         ValueError: If `kernel_size`, `stride` or `dilation` is less than 1.
         ValueError: If `pad_mode` is not one of 'same', 'valid', 'pad'.
@@ -1972,7 +2156,7 @@ class Conv2DBackpropInput(PrimitiveWithInfer):
         self.init_prim_io_names(inputs=['out_backprop', 'filter', 'input_sizes'], outputs=['output'])
         self.out_channel = validator.check_positive_int(out_channel, 'out_channel', self.name)
         self.kernel_size = _check_positive_int_or_tuple('kernel_size', kernel_size, self.name)
-        self.stride = _check_positive_int_or_tuple('stride', stride, self.name, allow_four=True, ret_four=False)
+        self.stride = _check_positive_int_or_tuple('stride', stride, self.name, allow_four=True, ret_four=True)
         self.add_prim_attr('stride', self.stride)
         self.dilation = _check_positive_int_or_tuple('dilation', dilation, self.name, allow_four=True, ret_four=True)
         self.add_prim_attr('dilation', self.dilation)
@@ -2019,8 +2203,8 @@ class Conv2DBackpropInput(PrimitiveWithInfer):
             [dout_shape[0], dout_shape[2], dout_shape[3], dout_shape[1]]
         kernel_h = self.kernel_size[0]
         kernel_w = self.kernel_size[1]
-        stride_h = self.stride[0]
-        stride_w = self.stride[1]
+        stride_h = self.stride[2]
+        stride_w = self.stride[3]
         dilation_h = self.dilation[2]
         dilation_w = self.dilation[3]
         # default pad mode is valid
@@ -2055,16 +2239,19 @@ class BiasAdd(PrimitiveWithCheck):
     except for the channel axis.
 
     Args:
-        data_format (str): The format of input and output data. It should be 'NHWC' or 'NCHW'，
+        data_format (str): The format of input and output data. It should be 'NHWC', 'NCHW' or 'NCDHW'，
             default is 'NCHW'.
 
     Inputs:
-        - **input_x** (Tensor) - The input tensor. The shape can be 2-4 dimensions.
+        - **input_x** (Tensor) - The input tensor. The shape can be 2-5 dimensions.
         - **bias** (Tensor) - The bias tensor, with shape :math:`(C)`. The shape of
           `bias` must be the same as `input_x`'s channel dimension.
 
     Outputs:
         Tensor, with the same shape and type as `input_x`.
+
+    Raises:
+        TypeError: If `data_format`, `input_x` or `bias` is not a Tensor.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -2081,15 +2268,17 @@ class BiasAdd(PrimitiveWithCheck):
     @prim_attr_register
     def __init__(self, data_format="NCHW"):
         self.init_prim_io_names(inputs=['x', 'b'], outputs=['output'])
-        self.format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.name)
+        self.format = validator.check_string(data_format, ['NCHW', 'NHWC', 'NCDHW'], 'format', self.name)
         if context.get_context("device_target") != "GPU" and self.format == "NHWC":
             raise ValueError("NHWC format only support in GPU target.")
         self.add_prim_attr('data_format', self.format)
 
     def check_shape(self, x_shape, b_shape):
         validator.check_int(len(x_shape), 2, Rel.GE, "x rank", self.name)
+        if self.format == "NCDHW" and (len(x_shape) != 5 or context.get_context("device_target") != "Ascend"):
+            raise ValueError("NCDHW format only support 5-dims input in Ascend target.")
         validator.check_equal_int(len(b_shape), 1, "bias rank", self.name)
-        x_channel = x_shape[1] if self.format == "NCHW" else x_shape[-1]
+        x_channel = x_shape[-1] if self.format == "NHWC" else x_shape[1]
         if np.all(np.array(x_shape) != -1):
             validator.check("b_shape[0]", b_shape[0], "x_channel", x_channel, Rel.EQ, self.name)
 
@@ -2115,6 +2304,12 @@ class TopK(PrimitiveWithInfer):
 
         - **values** (Tensor) - The `k` largest elements in each slice of the last dimensional.
         - **indices** (Tensor) - The indices of values within the last dimension of input.
+
+    Raises:
+        TypeError: If `sorted` is not a bool.
+        TypeError: If `input_x` is not a Tensor.
+        TypeError: If `k` is not an int.
+        TypeError: If dtype of `input_x` is not one of the following: float16, float32 or int32.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -2265,6 +2460,7 @@ class SoftmaxCrossEntropyWithLogits(PrimitiveWithInfer):
 
     Raises:
         TypeError: If dtype of `logits` or `labels` is neither float16 nor float32.
+        TypeError: If `logits` or `labels` is not a Tensor.
         ValueError: If shape of `logits` is not the same as `labels`.
 
     Supported Platforms:
@@ -2535,7 +2731,8 @@ class SmoothL1Loss(PrimitiveWithInfer):
 
     Raises:
         TypeError: If `beta` is not a float.
-        TypeError: If dtype of `prediction` or `target` is neither float16 not float32.
+        TypeError: If `prediction` or `target` is not a Tensor.
+        TypeError: If dtype of `prediction` or `target` is neither float16 nor float32.
         ValueError: If `beta` is less than or equal to 0.
         ValueError: If shape of `prediction` is not the same as `target`.
 
@@ -2582,6 +2779,10 @@ class L2Loss(PrimitiveWithInfer):
     Outputs:
         Tensor, has the same dtype as `input_x`. The output tensor is the value of loss which is a scalar tensor.
 
+    Raises:
+        TypeError: If `input_x` not a Tensor.
+        TypeError: If dtype of `input_x` is neither float16 nor float32.
+
     Supported Platforms:
         ``Ascend`` ``GPU``
 
@@ -2621,6 +2822,10 @@ class DataFormatDimMap(PrimitiveWithInfer):
 
     Outputs:
         Tensor, has the same type as the `input_x`.
+
+    Raises:
+        TypeError: If `src_format` or `dst_format` is not a str.
+        TypeError: If `input_x` is not a Tensor whose dtype is not int32.
 
     Supported Platforms:
         ``Ascend``
@@ -2665,6 +2870,11 @@ class RNNTLoss(PrimitiveWithInfer):
     Outputs:
         - **costs** (Tensor[int32]) - Tensor of shape :math:`(B,)`.
         - **grads** (Tensor[int32]) - Has the same shape as `acts`.
+
+    Raises:
+        TypeError: If `acts`, `labels`, `input_lengths` or `label_lengths` is not a Tensor.
+        TypeError: If dtype of `acts` is neither float16 nor float32.
+        TypeError: If dtype of `labels`, `input_lengths` or `label_lengths` is not int32.
 
     Supported Platforms:
         ``Ascend``
@@ -2738,6 +2948,13 @@ class SGD(PrimitiveWithCheck):
 
     Outputs:
         Tensor, parameters to be updated.
+
+    Raises:
+        TypeError: If `dampening` or `weight_decay` is not a float.
+        TypeError: If `nesterov` is not a bool.
+        TypeError: If `parameters`, `gradient`, `learning_rate`, `accum`, `momentum` or `stat` is not a Tensor.
+        TypeError: If dtype of `parameters`, `gradient`, `learning_rate`, `accum`, `momentum` or `stat` is neither
+        float16 nor float32.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
@@ -2823,6 +3040,14 @@ class ApplyRMSProp(PrimitiveWithInfer):
 
     Outputs:
         Tensor, parameters to be update.
+
+    Raises:
+        TypeError: If `use_locking` is not a bool.
+        TypeError: If `var, `mean_square`, `moment` or `decay` is not a Tensor.
+        TypeError: If `learning_rate` is neither a Number nor a Tensor.
+        TypeError: If dtype of `decay`, `momentum` or `epsilon` is not float.
+        TypeError: If dtype of `learning_rate` is neither float16 nor float32.
+        ValueError: If `decay`, `momentum` or `epsilon` is not a constant value.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
@@ -2920,6 +3145,13 @@ class ApplyCenteredRMSProp(PrimitiveWithInfer):
     Outputs:
         Tensor, parameters to be update.
 
+    Raises:
+        TypeError: If `use_locking` is not a bool.
+        TypeError: If `var`, `mean_gradient`, `mean_square`, `moment` or `grad` is not a Tensor.
+        TypeError: If `learing_rate` is neither a Number nor a Tensor.
+        TypeError: If dtype of `learing_rate` is neither float16 nor float32.
+        TypeError: If dtype of `decay`, `momentum` or `epsilon` is not float.
+
     Supported Platforms:
         ``Ascend`` ``GPU``
 
@@ -3007,6 +3239,7 @@ class LayerNorm(Primitive):
     Raises:
         TypeError: If `begin_norm_axis` or `begin_params_axis` is not an int.
         TypeError: If `epsilon` is not a float.
+        TypeError: If `input_x`, `gamma` or `beta` is not a Tensor.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
@@ -3057,8 +3290,14 @@ class L2Normalize(PrimitiveWithInfer):
     Outputs:
         Tensor, with the same type and shape as the input.
 
+    Raises:
+        TypeError: If `axis` is not one of the following: list, tuple or int.
+        TypeError: If `epsilon` is not a float.
+        TypeError: If `input_x` is not a Tensor.
+        TypeError: If dtype of `input_x` is neither float16 nor float32.
+
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> l2_normalize = ops.L2Normalize()
@@ -3105,6 +3344,11 @@ class DropoutGenMask(Primitive):
     Outputs:
         Tensor, the value of generated mask for input shape.
 
+    Raises:
+        TypeError: If neither `seed0` nor `seed1` is an int.
+        TypeError: If `shape` is not a tuple.
+        TypeError: If `keep_prob` is not a Tensor.
+
     Supported Platforms:
         ``Ascend``
 
@@ -3143,6 +3387,11 @@ class DropoutDoMask(PrimitiveWithInfer):
 
     Outputs:
         Tensor, the value that applied dropout on.
+
+    Raises:
+        TypeError: If `input_x`, `mask` or `keep_prob` is not a Tensor.
+        TypeError: If `keep_prob` is not a float.
+        ValueError: If value of `keep_prob` is not same as `DropoutGenMaks`.
 
     Supported Platforms:
         ``Ascend``
@@ -3219,10 +3468,11 @@ class ResizeBilinear(PrimitiveWithInfer):
         TypeError: If `size` is neither a tuple nor list.
         TypeError: If `align_corners` is not a bool.
         TypeError: If dtype of `input` is neither float16 nor float32.
+        TypeError: If `input` is not a Tensor.
         ValueError: If length of shape of `input` is not equal to 4.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> tensor = Tensor([[[[1, 2, 3, 4, 5], [1, 2, 3, 4, 5]]]], mindspore.float32)
@@ -3281,14 +3531,15 @@ class OneHot(PrimitiveWithInfer):
     Outputs:
         Tensor, one-hot tensor. Tensor of shape :math:`(X_0, \ldots, X_{axis}, \text{depth} ,X_{axis+1}, \ldots, X_n)`.
 
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
     Raises:
         TypeError: If `axis` or `depth` is not an int.
         TypeError: If dtype of `indices` is neither int32 nor int64.
+        TypeError: If `indices`, `on_value` or `off_value` is not a Tensor.
         ValueError: If `axis` is not in range [-1, len(indices_shape)].
         ValueError: If `depth` is less than 0.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> indices = Tensor(np.array([0, 1, 2]), mindspore.int32)
@@ -3367,6 +3618,7 @@ class GeLU(PrimitiveWithInfer):
         Tensor, with the same type and shape as input.
 
     Raises:
+        TypeError: If `input_x` is not a Tensor.
         TypeError: If dtype of `input_x` is neither float16 nor float32.
 
     Supported Platforms:
@@ -3538,6 +3790,7 @@ class PReLU(PrimitiveWithInfer):
 
     Raises:
         TypeError: If dtype of `input_x` or `weight` is neither float16 nor float32.
+        TypeError: If `input_x` or `weight` is not a Tensor.
         ValueError: If length of shape of `input_x` is equal to 1.
         ValueError: If length of shape of `weight` is not equal to 1.
 
@@ -3752,6 +4005,9 @@ class SigmoidCrossEntropyWithLogits(PrimitiveWithInfer):
     Outputs:
         Tensor, with the same shape and type as input `logits`.
 
+    Raises:
+        TypeError: If `logits` or `label` is not a Tensor.
+
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
@@ -3857,7 +4113,7 @@ class BCEWithLogitsLoss(PrimitiveWithInfer):
         for i, v in enumerate(reversed_pos_shape):
             if v not in (reversed_target[i], 1):
                 raise ValueError(f"For {self.name}, shapes can not broadcast. "
-                                 f"predict: {tuple(predict)}, weight shape {tuple(pos_weight)}.")
+                                 f"predict: {tuple(predict)}, pos_weight shape {tuple(pos_weight)}.")
 
         if self.reduction in ('mean', 'sum'):
             shape = []
@@ -3891,6 +4147,7 @@ class Pad(PrimitiveWithInfer):
 
     Raises:
         TypeError: If `paddings` is not a tuple.
+        TypeError: If `input_x` is not a Tensor.
         ValueError: If shape of `paddings` is not (n, 2).
 
     Supported Platforms:
@@ -3960,6 +4217,10 @@ class MirrorPad(PrimitiveWithInfer):
           according to the symmetry axis, except that it includes the symmetry axis. If the `input_x`
           is [[1,2,3], [4,5,6], [7,8,9]] and `paddings` is [[1,1], [2,2]], then the Outputs is
           [[2,1,1,2,3,3,2], [2,1,1,2,3,3,2], [5,4,4,5,6,6,5], [8,7,7,8,9,9,8], [8,7,7,8,9,9,8]].
+
+    Raises:
+        TypeError: If `input_x` or `paddings` is not a Tensor.
+        TypeError: If `mode` is not a str.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
@@ -4039,6 +4300,11 @@ class ComputeAccidentalHits(PrimitiveWithCheck):
         - **ids** (Tensor) - A Tensor with shape (num_accidental_hits,), with the same type as `true_classes`.
         - **weights** (Tensor) - A Tensor with shape (num_accidental_hits,), with the type float32.
 
+    Raises:
+        TypeError: If dtype of `num_true` is not int.
+        TypeError: If `true_classes` or `sampled_candidates` is not a Tensor.
+        TypeError: If dtype of `true_classes` or `sampled_candidates` is neither int32 nor int64.
+
     Supported Platforms:
         ``Ascend``
 
@@ -4109,6 +4375,11 @@ class ROIAlign(PrimitiveWithInfer):
 
     Outputs:
         Tensor, the shape is `(rois_n, C, pooled_height, pooled_width)`.
+
+    Raises:
+        TypeError: If `pooled_height`, `pooled_width`, `sample_num` or `roi_end_mode` is not an int.
+        TypeError: If `spatial_scale` is not a float.
+        TypeError: If `features` or `rois` is not a Tensor.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
@@ -4198,6 +4469,11 @@ class Adam(PrimitiveWithInfer):
         - **var** (Tensor) - The same shape and data type as `var`.
         - **m** (Tensor) - The same shape and data type as `m`.
         - **v** (Tensor) - The same shape and data type as `v`.
+
+    Raises:
+        TypeError: If neither `use_locking` nor `use_nesterov` is a bool.
+        TypeError: If `var`, `m` or `v` is not a Tensor.
+        TypeError: If `beta1_power`, `beta2_power1, `lr`, `beta1`, `beta2`, `epsilon` or `gradient` is not a Tensor.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
@@ -4304,6 +4580,11 @@ class AdamNoUpdateParam(PrimitiveWithInfer):
     Outputs:
         Tensor, whose shape and data type are the same with `gradient`, is a value that should be added to the
         parameter to be updated.
+
+    Raises:
+        TypeError: If neither `use_locking` nor `use_nesterov` is a bool.
+        TypeError: If `m`,  `v`, `beta1_power`, `beta2_power1, `lr`,
+        `beta1`, `beta2`, `epsilon` or `gradient` is a Tensor.
 
     Supported Platforms:
         ``CPU``
@@ -4419,6 +4700,11 @@ class FusedSparseAdam(PrimitiveWithInfer):
         - **var** (Tensor) - A Tensor with shape (1,).
         - **m** (Tensor) - A Tensor with shape (1,).
         - **v** (Tensor) - A Tensor with shape (1,).
+
+    Raises:
+        TypeError: If neither `use_locking` nor `use_neserov` is a bool.
+        TypeError: If dtype of `var`, `m`, `v`, `beta1_power`, `beta2_power`, `lr`, `beta1`, `beta2`, `epsilon`,
+        `gradient` or `indices` is not float32.
 
     Supported Platforms:
         ``CPU``
@@ -4559,6 +4845,12 @@ class FusedSparseLazyAdam(PrimitiveWithInfer):
         - **m** (Tensor) - A Tensor with shape (1,).
         - **v** (Tensor) - A Tensor with shape (1,).
 
+    Raises:
+        TypeError: If neither `use_locking` nor `use_nestrov` is a bool.
+        TypeError: If dtype of `var`, `m`, `v`, `beta1_power`, `beta2_power`, `lr`, `beta1`, `beta2`, `epsilon` or
+        gradient is not float32.
+        TypeError: If dtype of `indices` is not int32.
+
     Supported Platforms:
         ``CPU``
 
@@ -4672,6 +4964,14 @@ class FusedSparseFtrl(PrimitiveWithInfer):
         - **accum** (Tensor) - A Tensor with shape (1,).
         - **linear** (Tensor) - A Tensor with shape (1,).
 
+    Raises:
+        TypeError: If `lr`, `l1`, `l2` or `lr_power` is not a float.
+        ValueError: If shape of `lr_power` less than or equal to zero.
+        TypeError: If dtype of `var` is not float32.
+        TypeError: If dtype of `indices` is not int32.
+        TypeError: If shape of `accum`, `linear` or `grad` is not same as `var`.
+        TypeError: If shape of `indices` is not same as shape of first dimension of `grad`.
+
     Supported Platforms:
         ``Ascend`` ``CPU``
 
@@ -4781,6 +5081,11 @@ class FusedSparseProximalAdagrad(PrimitiveWithInfer):
         - **var** (Tensor) - A Tensor with shape (1,).
         - **accum** (Tensor) - A Tensor with shape (1,).
 
+    Raises:
+        TypeError: If `use_locking` is not a bool.
+        TypeError: If dtype of `var`, `accum`, `lr`, `l1`, `l2` or `grad` is not float32.
+        TypeError: If dtype of `indices` is not int32.
+
     Supported Platforms:
         ``CPU``
 
@@ -4880,6 +5185,11 @@ class KLDivLoss(PrimitiveWithInfer):
         Tensor or Scalar, if `reduction` is 'none', then output is a tensor and has the same shape as `input_x`.
         Otherwise it is a scalar.
 
+    Raises:
+        TypeError: If `reduction` is not a str.
+        TypeError: If neither `input_x` nor `input_y` is a Tensor.
+        TypeError: If dtype of `input_x` or `input_y` is not float32.
+
     Supported Platforms:
         ``GPU``
 
@@ -4962,6 +5272,7 @@ class BinaryCrossEntropy(PrimitiveWithInfer):
         TypeError: If dtype of `input_x`, `input_y` or `weight` (if given) is neither float16 not float32.
         ValueError: If `reduction` is not one of 'none', 'mean', 'sum'.
         ValueError: If shape of `input_y` is not the same as `input_x` or `weight` (if given).
+        TypeError: If `input_x`, `input_y` or `weight` is not a Tensor.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -5063,6 +5374,12 @@ class ApplyAdaMax(PrimitiveWithInfer):
         - **var** (Tensor) - The same shape and data type as `var`.
         - **m** (Tensor) - The same shape and data type as `m`.
         - **v** (Tensor) - The same shape and data type as `v`.
+
+    Raises:
+        TypeError: If dtype of `var`, `m`, `v`, `beta_power`, `lr`, `beta1`,
+        `beta2`, `epsilon` or `grad` is neither float16 nor float32.
+        TypeError: If `beta_power`, `lr`, `beta1`, `beta2` or `epsilon` is neither a Number nor a Tensor.
+        TypeError: If `grad` is not a Tensor.
 
     Supported Platforms:
         ``Ascend``
@@ -5198,6 +5515,11 @@ class ApplyAdadelta(PrimitiveWithInfer):
         - **accum** (Tensor) - The same shape and data type as `accum`.
         - **accum_update** (Tensor) - The same shape and data type as `accum_update`.
 
+    Raises:
+        TypeError: If dtype of `var`, `accum`, `accum_update`,
+        `lr`, `rho`, `epsilon` or `grad` is neither float16 nor float32.
+        TypeError: If `accum_update`, `lr`, `rho` or `epsilon` is neither a Number nor a Tensor.
+
     Supported Platforms:
         ``Ascend``
 
@@ -5312,6 +5634,10 @@ class ApplyAdagrad(PrimitiveWithInfer):
         - **var** (Tensor) - The same shape and data type as `var`.
         - **accum** (Tensor) - The same shape and data type as `accum`.
 
+    Raises:
+        TypeError: If dtype of `var`, `accum`, `lr` or `grad` is neither float16 nor float32.
+        TypeError: If `lr` is neither a Number nor a Tensor.
+
     Supported Platforms:
         ``Ascend`` ``CPU`` ``GPU``
 
@@ -5406,6 +5732,10 @@ class ApplyAdagradV2(PrimitiveWithInfer):
 
         - **var** (Tensor) - The same shape and data type as `var`.
         - **accum** (Tensor) - The same shape and data type as `m`.
+
+    Raises:
+        TypeError: If dtype of `var`, `accum`, `lr` or `grad` is neither float16 nor float32.
+        TypeError: If `lr` is neither a Number nor a Tensor.
 
     Supported Platforms:
         ``Ascend``
@@ -5503,6 +5833,13 @@ class SparseApplyAdagrad(PrimitiveWithInfer):
         - **var** (Tensor) - The same shape and data type as `var`.
         - **accum** (Tensor) - The same shape and data type as `accum`.
 
+    Raises:
+        TypeError: If `lr` is not a float.
+        TypeError: If neither `update_slots` nor `use_locking` is a bool.
+        TypeError: If dtype of `var`, `accum` or `grad` is neither float16 nor float32.
+        TypeError: If dtype of `indices` is not int32.
+
+
     Supported Platforms:
         ``Ascend``
 
@@ -5599,6 +5936,12 @@ class SparseApplyAdagradV2(PrimitiveWithInfer):
 
         - **var** (Tensor) - The same shape and data type as `var`.
         - **accum** (Tensor) - The same shape and data type as `accum`.
+
+    Raises:
+        TypeError: If neither `lr` nor `epsilon` is a float.
+        TypeError: If neither `update_slots` nor `use_locking` is a bool.
+        TypeError: If dtype of `var`, `accum` or `grad` is neither float16 nor float32.
+        TypeError: If dtype of `indices` is not int32.
 
     Supported Platforms:
         ``Ascend``
@@ -5699,6 +6042,12 @@ class ApplyProximalAdagrad(PrimitiveWithInfer):
 
         - **var** (Tensor) - The same shape and data type as `var`.
         - **accum** (Tensor) - The same shape and data type as `accum`.
+
+    Raises:
+        TypeError: If `use_blocking` is not a bool.
+        TypeError: If dtype of `var`, `lr`, `l1` or `l2` is neither float16 nor float32.
+        TypeError: If `lr`, `l1` or `l2` is neither a Number nor a Tensor.
+        TypeError: If `grad` is not a Tensor.
 
     Supported Platforms:
         ``Ascend``
@@ -5818,6 +6167,12 @@ class SparseApplyProximalAdagrad(PrimitiveWithCheck):
         - **var** (Tensor) - The same shape and data type as `var`.
         - **accum** (Tensor) - The same shape and data type as `accum`.
 
+    Raises:
+        TypeError: If `use_locking` is not a bool.
+        TypeError: If dtype of `var`, `accum`, `lr`, `l1`, `l2`, `scalar` or `grad` is neither float16
+        nor float32.
+        TypeError: If dtype of `indices` is neither int32 nor int64.
+
     Supported Platforms:
         ``Ascend`` ``GPU``
 
@@ -5920,6 +6275,11 @@ class ApplyAddSign(PrimitiveWithInfer):
 
         - **var** (Tensor) - The same shape and data type as `var`.
         - **m** (Tensor) - The same shape and data type as `m`.
+
+    Raises:
+        TypeError: If dtype of `var`, `lr`, `alpha`, `sign_decay` or `beta` is neither float16 nor float32.
+        TypeError: If `lr`, `alpha` or `sign_decay` is neither a Number nor a Tensor.
+        TypeError: If `grad` is not a Tensor.
 
     Supported Platforms:
         ``Ascend``
@@ -6043,6 +6403,11 @@ class ApplyPowerSign(PrimitiveWithInfer):
         - **var** (Tensor) - The same shape and data type as `var`.
         - **m** (Tensor) - The same shape and data type as `m`.
 
+    Raises:
+        TypeError: If dtype of `var`, `lr`, `logbase`, `sign_decay`, `beta` or `grad` is neither float16 nor float32.
+        TypeError: If `lr`, `logbase`, `sign_decay` or `beta` is neither a Number nor a Tensor.
+        TypeError: If `grad` is not a Tensor.
+
     Supported Platforms:
         ``Ascend``
 
@@ -6147,6 +6512,11 @@ class ApplyGradientDescent(PrimitiveWithInfer):
     Outputs:
         Tensor, represents the updated `var`.
 
+    Raises:
+        TypeError: If dtype of `var` or `alpha` is neither float16 nor float32.
+        TypeError: If `delta` is not a Tensor.
+        TypeError: If `alpha` is neither a Number nor a Tensor.
+
     Supported Platforms:
         ``Ascend``
 
@@ -6224,6 +6594,11 @@ class ApplyProximalGradientDescent(PrimitiveWithInfer):
 
     Outputs:
         Tensor, represents the updated `var`.
+
+    Raises:
+        TypeError: If dtype of `var`, `alpha`, `l1` or `l2` is neither float16 nor float32.
+        TypeError: If `alpha`, `l1` or `l2` is neither a Number nor a Tensor.
+        TypeError: If `delta` is not a Tensor.
 
     Supported Platforms:
         ``Ascend``
@@ -6310,6 +6685,13 @@ class LARSUpdate(PrimitiveWithInfer):
 
     Outputs:
         Tensor, represents the new gradient.
+
+    Raises:
+        TypeError: If neither `epsilon` nor `hyperpara` is a float.
+        TypeError: If `use_clip` is a bool.
+        TypeError: If `weight`, `gradient`, `norm_weight` or `norm_gradient` is not a Tensor.
+        TypeError: If `weight_decay` or `learning_rate` is neither a Number nor a Tensor.
+        TypeError: If shape of `gradient` is not same as `weight`.
 
     Supported Platforms:
         ``Ascend``
@@ -6402,6 +6784,12 @@ class ApplyFtrl(PrimitiveWithInfer):
     Outputs:
         - **var** (Tensor) - represents the updated `var`. As the input parameters has been updated in-place, this
           value is always zero when the platforms is GPU.
+
+    Raises:
+        TypeError: If `use_locking` is not a bool.
+        TypeError: If dtype of `var`, `grad`, `lr`, `l1`, `l2` or `lr_power` is neither float16 nor float32.
+        TypeError: If `lr`, `l1`, `l2` or `lr_power` is neither a Number nor a Tensor.
+        TypeError: If `grad` is not a Tensor.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
@@ -6496,6 +6884,13 @@ class SparseApplyFtrl(PrimitiveWithCheck):
         - **var** (Tensor) - Tensor, has the same shape and data type as `var`.
         - **accum** (Tensor) - Tensor, has the same shape and data type as `accum`.
         - **linear** (Tensor) - Tensor, has the same shape and data type as `linear`.
+
+    Raises:
+        TypeError: If `lr`, `l1`, `l2` or `lr_power` is not a float.
+        TypeError: If `use_locking` is not a bool.
+        TypeError: If dtype of `var`, `accum`, `linear` or `grad` is neither float16 nor float32.
+        TypeError: If dtype of `indices` is neither int32 nor int64.
+
 
     Supported Platforms:
         ``Ascend`` ``GPU``
@@ -6604,6 +6999,12 @@ class SparseApplyFtrlV2(PrimitiveWithInfer):
         - **accum** (Tensor) - Tensor, has the same shape and data type as `accum`.
         - **linear** (Tensor) - Tensor, has the same shape and data type as `linear`.
 
+    Raises:
+        TypeError: If `lr`, `l1`, `l2`, `lr_power` or`use_locking` is not a float.
+        TypeError: If `use_locking` is not a bool.
+        TypeError: If dtype of `var`, `accum`, `linear` or `grad` is neither float16 nor float32.
+        TypeError: If dtype of `indices` is not int32.
+
     Supported Platforms:
         ``Ascend``
 
@@ -6698,9 +7099,8 @@ class Dropout(PrimitiveWithCheck):
     Raises:
         TypeError: If `keep_prob` is not a float.
         TypeError: If `Seed0` or `Seed1` is not an int.
-        TypeError: If dtype of `input` is not neither float16 nor float32.
-        ValueError: If `keep_prob` is not in range (0, 1].
-        ValueError: If length of shape of `input` is less than 1.
+        TypeError: If dtype of `input` is neither float16 nor float32.
+        TypeError: If `input` is not a Tensor.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -6729,22 +7129,77 @@ class Dropout(PrimitiveWithCheck):
         validator.check_tensor_dtype_valid("x", x_dtype, valid_dtypes, self.name)
 
 
-class Dropout3d(PrimitiveWithInfer):
+class Dropout2D(PrimitiveWithInfer):
     """
     During training, randomly zeroes some of the channels of the input tensor
-    with probability keep_prob from a Bernoulli distribution.
+    with probability 1-`keep_prob` from a Bernoulli distribution.
 
     Args:
         keep_prob (float): The keep probability of a channel, between 0 and 1, e.g. `keep_prob` = 0.8,
-            means dropping out %20 of channels. Default: 0.5.
-        inplace (bool): When `inplace` is True, this operation will be done in-place. Default: False.
+            means dropping out 20% of channels. Default: 0.5.
+
+    Inputs:
+        - **input** (Tensor) - A 4-D tensor with shape :math:`(N, C, H, W)`.
+
+    Outputs:
+        - **output** (Tensor) - with the same shape and data type as the input tensor.
+        - **mask** (Tensor[bool]) - with the same shape as the input tensor.
+
+    Raises:
+        TypeError: If the data type of `keep_prob` is not float.
+        ValueError: If `keep_prob` is out of the range [0.0, 1.0];
+                    or if the dim of input is not 4-D.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> dropout = ops.Dropout2D(keep_prob=0.5)
+        >>> x = Tensor(np.random.randn(2, 1, 2, 3), mindspore.float32)
+        >>> output, mask = dropout(x)
+        >>> print(output)
+        [[[[0. 0. 0.]
+           [0. 0. 0.]]]
+         [[[0.88 -2.98 -0.01]
+           [2.16 -0.34 1.57]]]]
+        >>> print(mask)
+        [[[[False False False]
+           [False False False]]]
+         [[[True True True]
+           [True True True]]]]
+    """
+
+    @prim_attr_register
+    def __init__(self, keep_prob=0.5):
+        self.keep_prob = validator.check_value_type("keep_prob", keep_prob, [float], self.name)
+        self.keep_prob = validator.check_float_range(keep_prob, 0.0, 1.0, Rel.INC_BOTH, "keep_prob", self.name)
+
+    def infer_shape(self, x_shape):
+        validator.check_int(len(x_shape), 4, Rel.EQ, "dim of input", self.name)
+        return x_shape, x_shape
+
+    def infer_dtype(self, x_dtype):
+        valid_dtypes = mstype.int_type + (mstype.float16, mstype.float32)
+        validator.check_tensor_dtype_valid("x", x_dtype, valid_dtypes, self.name)
+        mask_dtype = mstype.tensor_type(mstype.bool_)
+        return x_dtype, mask_dtype
+
+
+class Dropout3D(PrimitiveWithInfer):
+    """
+    During training, randomly zeroes some of the channels of the input tensor
+    with probability 1-`keep_prob` from a Bernoulli distribution.
+
+    Args:
+        keep_prob (float): The keep probability of a channel, between 0 and 1, e.g. `keep_prob` = 0.8,
+            means dropping out 20% of channels. Default: 0.5.
 
     Inputs:
         - **input** (Tensor) - A 5-D tensor with shape :math:`(N, C, D, H, W)`.
-            When `inplace` is True, `input` should be Parameter.
 
     Outputs:
-        - **output** (Tensor) - with the same shape as the input tensor.
+        - **output** (Tensor) - with the same shape and data type as the input tensor.
+        - **mask** (Tensor[bool]) - with the same shape as the input tensor.
 
     Raises:
         TypeError: If the data type of `keep_prob` is not float.
@@ -6755,30 +7210,35 @@ class Dropout3d(PrimitiveWithInfer):
         ``Ascend``
 
     Examples:
-        >>> dropout = ops.Dropout3d(keep_prob=0.5)
+        >>> dropout = ops.Dropout3D(keep_prob=0.5)
         >>> x = Tensor(np.random.randn(2, 1, 2, 1, 2), mindspore.float32)
-        >>> output = dropout(x)
+        >>> output, mask = dropout(x)
         >>> print(output)
         [[[[[0. 0.]]
            [[0. 0.]]]]
          [[[[-2.98 -0.01]]
            [[-0.34 1.57]]]]]
+        >>> print(mask)
+        [[[[[False False]]
+           [[False False]]]]
+         [[[[True True]]
+           [[True True]]]]]
     """
 
     @prim_attr_register
-    def __init__(self, keep_prob=0.5, inplace=False):
-        self.inplace = validator.check_value_type("inplace", inplace, [bool], self.name)
+    def __init__(self, keep_prob=0.5):
         self.keep_prob = validator.check_value_type("keep_prob", keep_prob, [float], self.name)
         self.keep_prob = validator.check_float_range(keep_prob, 0.0, 1.0, Rel.INC_BOTH, "keep_prob", self.name)
 
     def infer_shape(self, x_shape):
-        validator.check_int(len(x_shape), 5, Rel.GE, "dim of input", self.name)
-        return x_shape
+        validator.check_int(len(x_shape), 5, Rel.EQ, "dim of input", self.name)
+        return x_shape, x_shape
 
     def infer_dtype(self, x_dtype):
-        valid_dtypes = mstype.number_type + (mstype.bool_,)
+        valid_dtypes = mstype.int_type + (mstype.float16, mstype.float32)
         validator.check_tensor_dtype_valid("x", x_dtype, valid_dtypes, self.name)
-        return x_dtype
+        mask_dtype = mstype.tensor_type(mstype.bool_)
+        return x_dtype, mask_dtype
 
 
 class CTCLoss(PrimitiveWithInfer):
@@ -6810,6 +7270,14 @@ class CTCLoss(PrimitiveWithInfer):
         - **loss** (Tensor) - A tensor containing log-probabilities, the shape is (`batch_size`). The tensor has
           the same type with `inputs`.
         - **gradient** (Tensor) - The gradient of `loss`, has the same type and shape with `inputs`.
+
+    Raises:
+        TypeError: If `preprocess_collapse_repeated`, `ctc_merge_repeated` or `ignore_longer_outputs_than_inputs` is
+        not a bool.
+        TypeError: If `inputs`, `labels_indices`, `labels_values` or `sequence_length` is not a Tensor.
+        TypeError: If dtype of `inputs` is not one of the following: float16, float32 or float64.
+        TypeError: If dtype of `labels_indices` is not int64.
+        TypeError: If dtype of `labels_values` or `sequence_length` is not int32.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
@@ -6992,6 +7460,13 @@ class BasicLSTMCell(PrimitiveWithInfer):
         - **tanhct** (Tensor) - Forward :math:`tanh c_t` cache at moment `t`.
           Tensor of shape (`batch_size`, `hidden_size`), has the same type with input `c`.
 
+    Raises:
+        TypeError: If dtype of `keep_prob` or `forget_bias` is not float.
+        TypeError: If `state_is_tuple` is not a bool.
+        TypeError: If `activation` is not a str.
+        TypeError: If `x`, `h`, `c`, `w` or `b` is not a Tensor.
+        TypeError: If dtype of `x`, `h`, `c` or `w` is neither float16 nor float32.
+
     Supported Platforms:
         ``Ascend``
 
@@ -7058,7 +7533,22 @@ class BasicLSTMCell(PrimitiveWithInfer):
 
 class DynamicRNN(PrimitiveWithInfer):
     r"""
-    DynamicRNN Operator.
+    Applies a recurrent neural network to the input.
+    Only long short-term memory (LSTM) currently supported.
+
+    .. math::
+        \begin{array}{ll} \\
+            i_t = \sigma(W_{ix} x_t + b_{ix} + W_{ih} h_{(t-1)} + b_{ih}) \\
+            f_t = \sigma(W_{fx} x_t + b_{fx} + W_{fh} h_{(t-1)} + b_{fh}) \\
+            \tilde{c}_t = \tanh(W_{cx} x_t + b_{cx} + W_{ch} h_{(t-1)} + b_{ch}) \\
+            o_t = \sigma(W_{ox} x_t + b_{ox} + W_{oh} h_{(t-1)} + b_{oh}) \\
+            c_t = f_t * c_{(t-1)} + i_t * \tilde{c}_t \\
+            h_t = o_t * \tanh(c_t) \\
+        \end{array}
+
+    Here :math:`\sigma` is the sigmoid function, and :math:`*` is the Hadamard product. :math:`W, b`
+    are learnable weights between the output and the input in the formula. For instance,
+    :math:`W_{ix}, b_{ix}` are the weight and bias used to transform from input :math:`x` to :math:`i`.
 
     Args:
         cell_type (str): A string identifying the cell type in the op. Default: 'LSTM'.
@@ -7108,6 +7598,15 @@ class DynamicRNN(PrimitiveWithInfer):
           Has the same type with input `b`.
         - **tanhct** (Tensor) - A Tensor of shape (`num_step`, `batch_size`, `hidden_size`).
           Has the same type with input `b`.
+
+    Raises:
+        TypeError: If `cell_type`, `direction` or `activation` is not a str.
+        TypeError: If `cell_depth` or `num_proj` is not an int.
+        TypeError: If `keep_prob`, `cell_clip` or `forget_bias` is not a float.
+        TypeError: If `use_peehpole`, `time_major` or `is_training` is not a bool.
+        TypeError: If `x`, `w`, `b`, `seq_length`, `init_h` or `init_c` is not a Tensor.
+        TypeError: If dtype of `x`, `w`, `init_h` or `nit_c` is not float16.
+        TypeError: If dtype of `b` is neither float16 nor float32.
 
     Supported Platforms:
         ``Ascend``
@@ -7261,6 +7760,16 @@ class DynamicGRUV2(PrimitiveWithInfer):
         - If `bias_input` is not `None`, `bias_type` is the date type of `bias_input`.
         - If `bias_input` is `None` and `bias_hidden` is not `None, `bias_type` is the date type of `bias_hidden`.
 
+    Raises:
+        TypeError: If `direction`, `activation` or `gate_order` is not a str.
+        TypeError: If `cell_depth` or `num_proj` is not an int.
+        TypeError: If `keep_prob` or `cell_clip` is not a float.
+        TypeError: If `time_major`, `reset_after` or `is_training` is not a bool.
+        TypeError: If `x`, `weight_input`, `weight_hidden`, `bias_input`, `bias_hidden`, `seq_length` or `ini_h` is
+        not a Tensor.
+        TypeError: If dtype of `x`, `weight_input` or `weight_hidden` is not float16.
+        TypeError: If dtype of `init_h` is neither float16 nor float32.
+
     Supported Platforms:
         ``Ascend``
 
@@ -7375,6 +7884,11 @@ class InTopK(PrimitiveWithInfer):
         Tensor has 1 dimension of type bool and the same shape with `x2`. For labeling sample `i` in `x2`,
         if the label in the first `k` predictions for sample `i` is in `x1`, then the value is True, otherwise False.
 
+    Raises:
+        TypeError: If `k` is not an int.
+        TypeError: If `x1` or `x2` is not a Tensor.
+        TypeError: If dtype of `x1` is neither float16 nor float32.
+
     Supported Platforms:
         ``Ascend``
 
@@ -7427,6 +7941,12 @@ class LRN(PrimitiveWithInfer):
 
     Outputs:
         Tensor, with the same shape and data type as the input tensor.
+
+    Raises:
+        TypeError: If `depth_radius` is not an int.
+        TypeError: If `bias`, `alpha` or `beta` is not a float.
+        TypeError: If `norm_region` is not a str.
+        TypeError: If `x` is not a Tensor.
 
     Supported Platforms:
         ``Ascend``
@@ -7493,23 +8013,23 @@ class Conv3D(PrimitiveWithInfer):
             width of the kernel.
         mode (int): Modes for different convolutions. Not currently used.
         stride (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents
-            the depth, height and width of movement are both strides, or a tuple of two int numbers that
+            the depth, height and width of movement are both strides, or a tuple of three int numbers that
             represent depth, height and width of movement respectively. Default: 1.
         pad_mode (str): Specifies padding mode. The optional values are
-            "same", "valid", "pad". Default: "same".
+            "same", "valid", "pad". Default: "valid".
 
             - same: Adopts the way of completion. The depth, height and width of the output will be the same as
               the input. The total number of padding will be calculated in depth, horizontal and vertical
               directions and evenly distributed to head and tail, top and bottom, left and right if possible.
               Otherwise, the last extra padding will be done from the tail, bottom and the right side.
-              If this mode is set, `padding` must be 0.
+              If this mode is set, `pad` must be 0.
 
             - valid: Adopts the way of discarding. The possible largest depth, height and width of output
-              will be returned without padding. Extra pixels will be discarded. If this mode is set, `padding`
+              will be returned without padding. Extra pixels will be discarded. If this mode is set, `pad`
               must be 0.
 
-            - pad: Implicit paddings on both sides of the input. The number of `padding` will be padded to the input
-              Tensor borders. `padding` must be greater than or equal to 0.
+            - pad: Implicit paddings on both sides of the input in depth, height, width. The number of `pad` will
+              be padded to the input Tensor borders. `pad` must be greater than or equal to 0.
 
         pad (Union(int, tuple[int])): The pad value to be filled. Default: 0. If `pad` is an integer, the paddings of
                     head, tail, top, bottom, left and right are the same, equal to pad. If `pad` is a tuple of six
@@ -7536,9 +8056,6 @@ class Conv3D(PrimitiveWithInfer):
     Outputs:
         Tensor, the value that applied 3D convolution. The shape is :math:`(N, C_{out}, D_{out}, H_{out}, W_{out})`.
 
-    Supported Platforms:
-        ``Ascend``
-
     Raises:
         TypeError: If `out_channel` or `group` is not an int.
         TypeError: If `kernel_size`, `stride`, `pad` or `dilation` is neither an int not a tuple.
@@ -7548,6 +8065,9 @@ class Conv3D(PrimitiveWithInfer):
         ValueError: If `pad` is a tuple whose length is not equal to 6.
         ValueError: If `pad_mode` is not equal to 'pad' and `pad` is not equal to (0, 0, 0, 0, 0, 0).
         ValueError: If `data_format` is not 'NCDHW'.
+
+    Supported Platforms:
+        ``Ascend``
 
     Examples:
         >>> input = Tensor(np.ones([16, 3, 10, 32, 32]), mindspore.float16)
@@ -7572,7 +8092,8 @@ class Conv3D(PrimitiveWithInfer):
         """Initialize Conv3D"""
         self.init_prim_io_names(inputs=['x', 'w'], outputs=['output'])
         self.kernel_size = _check_3d_int_or_tuple('kernel_size', kernel_size, self.name)
-        self.stride = _check_3d_int_or_tuple('stride', stride, self.name, allow_five=True, ret_five=True)
+        self.stride = _check_3d_int_or_tuple('stride', stride, self.name, allow_five=True,
+                                             ret_five=True)
         self.add_prim_attr('strides', self.stride)
         self.dilation = _check_3d_int_or_tuple('dilation', dilation, self.name, allow_five=True,
                                                ret_five=True, third_one=True)
@@ -7580,7 +8101,9 @@ class Conv3D(PrimitiveWithInfer):
         validator.check_value_type('pad', pad, (int, tuple), self.name)
         if isinstance(pad, int):
             pad = (pad,) * 6
-        validator.check_equal_int(len(pad), 6, 'pad size', self.name)
+        if len(pad) != 6:
+            raise ValueError(f"For `conv3d` attr 'pad' should be an positive int number or a tuple of "
+                             f"six positive int numbers, but got `{len(pad)}`.")
         self.add_prim_attr("pad", pad)
         self.padding = pad
         validator.check_int_range(self.padding[0], 0, self.kernel_size[0], Rel.INC_LEFT,
@@ -7713,9 +8236,6 @@ class Conv3DBackpropInput(PrimitiveWithInfer):
     Outputs:
         Tensor, the gradients w.r.t the input of convolution 3D. It has the same shape as the input.
 
-    Supported Platforms:
-        ``Ascend``
-
     Raises:
         TypeError: If `out_channel` or `group` is not an int.
         TypeError: If `kernel_size`, `stride`, `pad` or `dilation` is neither an int not a tuple.
@@ -7725,6 +8245,9 @@ class Conv3DBackpropInput(PrimitiveWithInfer):
         ValueError: If `pad` is a tuple whose length is not equal to 6.
         ValueError: If `pad_mode` is not equal to 'pad' and `pad` is not equal to (0, 0, 0, 0, 0, 0).
         ValueError: If `data_format` is not 'NCDHW'.
+
+    Supported Platforms:
+        ``Ascend``
 
     Examples:
         >>> dout = Tensor(np.ones([16, 32, 10, 32, 32]), mindspore.float16)
@@ -7921,15 +8444,18 @@ class Conv3DTranspose(PrimitiveWithInfer):
         self.out_channel = validator.check_positive_int(out_channel, 'out_channel', self.name)
         self.add_prim_attr('out_channel', self.out_channel)
         self.kernel_size = _check_3d_int_or_tuple('kernel_size', kernel_size, self.name)
-        self.stride = _check_3d_int_or_tuple('stride', stride, self.name, allow_five=True, ret_five=True)
+        self.stride = _check_3d_int_or_tuple('stride', stride, self.name, allow_five=True,
+                                             ret_five=True)
         self.add_prim_attr('strides', self.stride)
-        self.dilation = _check_3d_int_or_tuple('dilation', dilation, self.name,
-                                               allow_five=True, ret_five=True, third_one=True)
+        self.dilation = _check_3d_int_or_tuple('dilation', dilation, self.name, allow_five=True,
+                                               ret_five=True, third_one=True)
         self.add_prim_attr('dilations', self.dilation)
         validator.check_value_type('pad', pad, (int, tuple), self.name)
         if isinstance(pad, int):
             pad = (pad,) * 6
-        validator.check_equal_int(len(pad), 6, 'pad size', self.name)
+        if len(pad) != 6:
+            raise ValueError(f"For `conv3d` attr 'pad' should be an positive int number or a tuple of "
+                             f"six positive int numbers, but got `{len(pad)}`.")
         self.pad_list = pad
         for item in self.pad_list:
             validator.check_non_negative_int(item, 'pad item', self.name)

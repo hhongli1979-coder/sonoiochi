@@ -81,6 +81,7 @@ constexpr auto kFreezeBn = "freeze_bn";
 constexpr auto kGateOrder = "gate_order";
 constexpr auto kGlobal = "global";
 constexpr auto kGrad = "grad";
+constexpr auto kIsGrad = "is_grad";
 constexpr auto kGradientScale = "gradient_scale";
 constexpr auto kGradX = "grad_x";
 constexpr auto kGradY = "grad_y";
@@ -136,8 +137,7 @@ constexpr auto kOutChannel = "out_channel";
 constexpr auto kOutMaxValue = "out_max_value";
 constexpr auto kOutputChannel = "output_channel";
 constexpr auto kOutputNum = "output_num";
-constexpr auto koutputPaddingH = "outputPaddingH";
-constexpr auto koutputPaddingW = "outputPaddingW";
+constexpr auto koutputPaddings = "output_paddings";
 constexpr auto kOutputType = "output_type";
 constexpr auto kOutQuantized = "out_quantized";
 constexpr auto kP = "p";
@@ -226,7 +226,8 @@ constexpr auto kReduceToEnd = "reduce_to_end";
 constexpr auto kResetAfter = "reset_after";
 constexpr auto kCoeff = "coeff";
 constexpr auto kIsDepthWise = "is_depth_wise";
-constexpr auto kIsDepthWiseNative = "is_depth_wise_native";
+constexpr auto kZoneoutCell = "zoneout_cell";
+constexpr auto kZoneoutHidden = "zoneout_hidden";
 
 const std::set<TypeId> common_valid_types = {
   kNumberTypeInt8,   kNumberTypeInt16,  kNumberTypeInt32,   kNumberTypeInt64,   kNumberTypeUInt8,  kNumberTypeUInt16,

@@ -34,7 +34,7 @@ namespace vision {
 
 /* ##################################### API class ###########################################*/
 
-class DvppDecodeResizeJpeg : public TensorTransform {
+class DvppDecodeResizeJpeg final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] resize A vector of int value for each dimension, w.r.t H,W order.
@@ -43,6 +43,7 @@ class DvppDecodeResizeJpeg : public TensorTransform {
   /// \brief Destructor.
   ~DvppDecodeResizeJpeg() = default;
 
+ protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
   /// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
@@ -50,10 +51,11 @@ class DvppDecodeResizeJpeg : public TensorTransform {
   std::shared_ptr<TensorOperation> Parse(const MapTargetDevice &env) override;
 
  private:
-  std::vector<uint32_t> resize_;
+  struct Data;
+  std::shared_ptr<Data> data_;
 };
 
-class DvppDecodeResizeCropJpeg : public TensorTransform {
+class DvppDecodeResizeCropJpeg final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] crop A vector of int value for each dimension after final crop, w.r.t H,W order.
@@ -63,6 +65,7 @@ class DvppDecodeResizeCropJpeg : public TensorTransform {
   /// \brief Destructor.
   ~DvppDecodeResizeCropJpeg() = default;
 
+ protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
   /// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
@@ -70,11 +73,11 @@ class DvppDecodeResizeCropJpeg : public TensorTransform {
   std::shared_ptr<TensorOperation> Parse(const MapTargetDevice &env) override;
 
  private:
-  std::vector<uint32_t> crop_;
-  std::vector<uint32_t> resize_;
+  struct Data;
+  std::shared_ptr<Data> data_;
 };
 
-class DvppDecodePng : public TensorTransform {
+class DvppDecodePng final : public TensorTransform {
  public:
   /// \brief Constructor.
   DvppDecodePng();
@@ -82,6 +85,7 @@ class DvppDecodePng : public TensorTransform {
   /// \brief Destructor.
   ~DvppDecodePng() = default;
 
+ protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
   /// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;

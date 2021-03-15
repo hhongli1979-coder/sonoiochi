@@ -20,11 +20,12 @@
 #include <memory>
 #include <vector>
 
-// FIXME - This internal IR header will be removed when external API classes are provided
-#include "minddata/dataset/engine/ir/datasetops/source/samplers/samplers_ir.h"
-
 namespace mindspore {
 namespace dataset {
+
+// Forward declare
+class SamplerObj;
+
 // Abstract class to represent a sampler in the data pipeline.
 /// \class Sampler samplers.h
 /// \brief An abstract base class to represent a sampler in the data pipeline.
@@ -67,7 +68,7 @@ class Sampler : std::enable_shared_from_this<Sampler> {
 
 /// \brief A class to represent a Distributed Sampler in the data pipeline.
 /// \notes A Sampler that accesses a shard of the dataset.
-class DistributedSampler : public Sampler {
+class DistributedSampler final : public Sampler {
   friend std::shared_ptr<SamplerObj> SelectSampler(int64_t, bool, int32_t, int32_t);
 
  public:
@@ -103,7 +104,7 @@ class DistributedSampler : public Sampler {
 /// \brief A class to represent a PK Sampler in the data pipeline.
 /// \notes Samples K elements for each P class in the dataset.
 ///        This will sample all classes.
-class PKSampler : public Sampler {
+class PKSampler final : public Sampler {
   friend std::shared_ptr<SamplerObj> SelectSampler(int64_t, bool, int32_t, int32_t);
 
  public:
@@ -129,7 +130,7 @@ class PKSampler : public Sampler {
 
 /// \brief A class to represent a Random Sampler in the data pipeline.
 /// \notes Samples the elements randomly.
-class RandomSampler : public Sampler {
+class RandomSampler final : public Sampler {
   friend std::shared_ptr<SamplerObj> SelectSampler(int64_t, bool, int32_t, int32_t);
 
  public:
@@ -153,7 +154,7 @@ class RandomSampler : public Sampler {
 
 /// \brief A class to represent a Sequential Sampler in the data pipeline.
 /// \notes Samples the dataset elements sequentially, same as not having a sampler.
-class SequentialSampler : public Sampler {
+class SequentialSampler final : public Sampler {
   friend std::shared_ptr<SamplerObj> SelectSampler(int64_t, bool, int32_t, int32_t);
 
  public:
@@ -200,7 +201,7 @@ class SubsetSampler : public Sampler {
 
 /// \brief A class to represent a Subset Random Sampler in the data pipeline.
 /// \notes Samples the elements randomly from a sequence of indices.
-class SubsetRandomSampler : public SubsetSampler {
+class SubsetRandomSampler final : public SubsetSampler {
   friend std::shared_ptr<SamplerObj> SelectSampler(int64_t, bool, int32_t, int32_t);
 
  public:
@@ -221,7 +222,7 @@ class SubsetRandomSampler : public SubsetSampler {
 /// \brief A class to represent a Weighted Random Sampler in the data pipeline.
 /// \notes Samples the elements from [0, len(weights) - 1] randomly with the given
 ///        weights (probabilities).
-class WeightedRandomSampler : public Sampler {
+class WeightedRandomSampler final : public Sampler {
   friend std::shared_ptr<SamplerObj> SelectSampler(int64_t, bool, int32_t, int32_t);
 
  public:

@@ -17,11 +17,8 @@
 #include <utility>
 #include "debug/rdr/base_recorder.h"
 #include "debug/env_config_parser.h"
-#include "mindspore/core/base/base.h"
-#include "mindspore/core/ir/func_graph.h"
 
 namespace mindspore {
-
 void RecorderManager::UpdateRdrEnable() {
   static bool updated = false;
   if (updated) {
@@ -51,7 +48,7 @@ bool RecorderManager::RecordObject(const BaseRecorderPtr &recorder) {
   }
 
   if (recorder == nullptr) {
-    MS_LOG(ERROR) << "register recorder module with nullptr.";
+    MS_LOG(ERROR) << "Register recorder module with nullptr.";
     return false;
   }
   std::string module = recorder->GetModule();
@@ -78,5 +75,8 @@ void RecorderManager::TriggerAll() {
   }
 }
 
-void RecorderManager::ClearAll() { recorder_container_.clear(); }
+void RecorderManager::ClearAll() {
+  std::lock_guard<std::mutex> lock(mtx_);
+  recorder_container_.clear();
+}
 }  // namespace mindspore

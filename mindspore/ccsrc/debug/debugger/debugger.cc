@@ -73,7 +73,14 @@ Debugger::Debugger()
       not_dataset_graph_sum_(0),
       version_("") {
   CheckDebuggerEnabledParam();
-  if (CheckDebuggerEnabled()) {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  device_target_ = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  MS_LOG(INFO) << "Debugger got device_target: " << device_target_;
+  CheckDebuggerEnabledParam();
+  if (device_target_ == kCPUDevice) {
+    MS_LOG(WARNING) << "Not enabling debugger. Debugger does not support CPU.";
+  } else if (CheckDebuggerEnabled()) {
     // configure partial memory reuse
     partial_memory_ = CheckDebuggerPartialMemoryEnabled();
 
@@ -94,14 +101,12 @@ Debugger::Debugger()
   }
 }
 
-void Debugger::Init(const uint32_t device_id, const std::string device_target) {
+void Debugger::Init(const uint32_t device_id) {
   // access lock for public method
   std::lock_guard<std::mutex> a_lock(access_lock_);
   // save device_id
   MS_LOG(INFO) << "Debugger got device_id: " << device_id;
   device_id_ = device_id;
-  MS_LOG(INFO) << "Debugger got device_target: " << device_target;
-  device_target_ = device_target;
   version_ = "1.2.0";
 }
 
@@ -227,7 +232,7 @@ bool Debugger::CheckDebuggerEnabled() {
   if (env_enable_char != nullptr) {
     std::string env_enable_str = env_enable_char;
     (void)std::transform(env_enable_str.begin(), env_enable_str.end(), env_enable_str.begin(), ::tolower);
-    if (env_enable_str == "1" || env_enable_str == "true") {
+    if ((env_enable_str == "1" || env_enable_str == "true") && device_target_ != kCPUDevice) {
       return true;
     }
   }
@@ -1135,6 +1140,9 @@ void Debugger::LoadSingleAnfnode(const AnfNodePtr &anf_node, const size_t output
   auto addr = AnfAlgo::GetOutputAddr(anf_node, output_index);
   MS_EXCEPTION_IF_NULL(addr);
   auto type = AnfAlgo::GetOutputInferDataType(anf_node, output_index);
+  if (type == kObjectTypeUMonad) {
+    return;
+  }
   auto format = kOpFormat_DEFAULT;
   string tensor_name = node_name + ':' + "0";
   ShapeVector int_shapes;
@@ -1197,6 +1205,9 @@ void Debugger::LoadGraphOutputs() {
       auto addr = AnfAlgo::GetOutputAddr(node, j);
       MS_EXCEPTION_IF_NULL(addr);
       auto type = AnfAlgo::GetOutputInferDataType(node, j);
+      if (type == kObjectTypeUMonad) {
+        continue;
+      }
       auto format = kOpFormat_DEFAULT;
       string tensor_name = kernel_name + ':' + std::to_string(j);
       ShapeVector int_shapes;

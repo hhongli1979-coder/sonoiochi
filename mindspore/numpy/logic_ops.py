@@ -17,7 +17,9 @@
 
 from .math_ops import _apply_tensor_op
 from ..ops import functional as F
+from ..ops.primitive import constexpr
 from ..common import dtype as mstype
+from ..common import Tensor
 from .._c_expression import typing
 
 from .array_creations import zeros, ones
@@ -95,7 +97,7 @@ def less_equal(x1, x2, out=None, where=True, dtype=None):
 
     Returns:
        Tensor or scalar, element-wise comparison of `x1` and `x2`. Typically of type
-       bool, unless ``dtype=object`` is passed. This is a scalar if both `x1` and `x2` are
+       bool, unless `dtype` is passed. This is a scalar if both `x1` and `x2` are
        scalars.
 
     Raises:
@@ -105,6 +107,7 @@ def less_equal(x1, x2, out=None, where=True, dtype=None):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> output = np.less_equal(np.array([4, 2, 1]), np.array([2, 2, 2]))
         >>> print(output)
         [False  True  True]
@@ -142,7 +145,7 @@ def less(x1, x2, out=None, where=True, dtype=None):
 
     Returns:
        Tensor or scalar, element-wise comparison of `x1` and `x2`. Typically of type
-       bool, unless ``dtype=object`` is passed. This is a scalar if both `x1` and `x2` are
+       bool, unless `dtype` is passed. This is a scalar if both `x1` and `x2` are
        scalars.
 
     Raises:
@@ -152,6 +155,7 @@ def less(x1, x2, out=None, where=True, dtype=None):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> output = np.less(np.array([1, 2]), np.array([2, 2]))
         >>> print(output)
         [ True False]
@@ -188,7 +192,7 @@ def greater_equal(x1, x2, out=None, where=True, dtype=None):
 
     Returns:
        Tensor or scalar, element-wise comparison of `x1` and `x2`. Typically of type
-       bool, unless ``dtype=object`` is passed. This is a scalar if both `x1` and `x2` are
+       bool, unless `dtype` is passed. This is a scalar if both `x1` and `x2` are
        scalars.
 
     Raises:
@@ -198,6 +202,7 @@ def greater_equal(x1, x2, out=None, where=True, dtype=None):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> output = np.greater_equal(np.array([4, 2, 1]), np.array([2, 2, 2]))
         >>> print(output)
         [ True  True False]
@@ -234,7 +239,7 @@ def greater(x1, x2, out=None, where=True, dtype=None):
 
     Returns:
        Tensor or scalar, element-wise comparison of `x1` and `x2`. Typically of type
-       bool, unless ``dtype=object`` is passed. This is a scalar if both `x1` and `x2` are
+       bool, unless `dtype` is passed. This is a scalar if both `x1` and `x2` are
        scalars.
 
     Raises:
@@ -244,6 +249,7 @@ def greater(x1, x2, out=None, where=True, dtype=None):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> output = np.greater(np.array([4, 2]), np.array([2, 2]))
         >>> print(output)
         [ True False]
@@ -280,7 +286,7 @@ def equal(x1, x2, out=None, where=True, dtype=None):
 
     Returns:
        Tensor or scalar, element-wise comparison of `x1` and `x2`. Typically of type
-       bool, unless ``dtype=object`` is passed. This is a scalar if both `x1` and `x2` are
+       bool, unless `dtype` is passed. This is a scalar if both `x1` and `x2` are
        scalars.
 
     Raises:
@@ -290,6 +296,7 @@ def equal(x1, x2, out=None, where=True, dtype=None):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> output = np.equal(np.array([0, 1, 3]), np.arange(3))
         >>> print(output)
         [ True  True False]
@@ -336,6 +343,7 @@ def isfinite(x, out=None, where=True, dtype=None):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> output = np.isfinite(np.array([np.inf, 1., np.nan]).astype('float32'))
         >>> print(output)
         [False  True False]
@@ -388,6 +396,7 @@ def isnan(x, out=None, where=True, dtype=None):
         ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> output = np.isnan(np.array(np.nan, np.float32))
         >>> print(output)
         True
@@ -449,6 +458,7 @@ def isinf(x, out=None, where=True, dtype=None):
         ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> output = np.isinf(np.array(np.inf, np.float32))
         >>> print(output)
         True
@@ -493,6 +503,7 @@ def isposinf(x):
         ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> output = np.isposinf(np.array([-np.inf, 0., np.inf], np.float32))
         >>> print(output)
         [False False  True]
@@ -523,11 +534,19 @@ def isneginf(x):
         ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> output = np.isneginf(np.array([-np.inf, 0., np.inf], np.float32))
         >>> print(output)
         [ True False False]
     """
     return _is_sign_inf(x, F.tensor_lt)
+
+
+@constexpr
+def _isscalar(x):
+    """Returns True if x is a scalar type"""
+    return isinstance(x, (typing.Number, typing.Int, typing.UInt, typing.Float,
+                          typing.Bool, typing.String))
 
 
 def isscalar(element):
@@ -552,6 +571,7 @@ def isscalar(element):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> output = np.isscalar(3.1)
         >>> print(output)
         True
@@ -565,5 +585,5 @@ def isscalar(element):
         >>> print(output)
         True
     """
-    return isinstance(F.typeof(element), (typing.Number, typing.Int, typing.UInt,
-                                          typing.Float, typing.Bool, typing.String))
+    obj_type = F.typeof(element)
+    return not isinstance(obj_type, Tensor) and _isscalar(obj_type)

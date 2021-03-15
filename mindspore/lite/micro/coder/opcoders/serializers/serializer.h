@@ -20,8 +20,8 @@
 #include <vector>
 #include <string>
 #include <sstream>
-#include "micro/coder/allocator/allocator.h"
-#include "micro/coder/opcoders/serializers/nnacl_serializer/nnacl_stream_utils.h"
+#include "coder/allocator/allocator.h"
+#include "coder/opcoders/serializers/nnacl_serializer/nnacl_stream_utils.h"
 
 namespace mindspore::lite::micro {
 
@@ -121,6 +121,10 @@ class Serializer {
 
   template <typename T>
   void CodeMallocExpression(T t, size_t size) {
+    if (size == 0) {
+      MS_LOG(ERROR) << "CodeMallocExpression size is zero";
+      exit(1);
+    }
     GenCode(t);
     code << " = malloc(" << size << ");\n";
     code << "if (";
@@ -164,9 +168,13 @@ class Serializer {
    *    "int pointer_gen[4] = {1 ,3, 2, 42};\n
    *    const Foo foo_gen = {{1, 2, 3}, pointer_gen, 4};\n"
    */
-  template <typename... PARAMETERS>
+  template <bool immutable = true, typename... PARAMETERS>
   void CodeBaseStruct(const std::string &type, const std::string &name, PARAMETERS... parameters) {
-    code << "const " << type << " " << name << " = {";
+    if constexpr (immutable) {
+      code << "const " << type << " " << name << " = {";
+    } else {
+      code << type << " " << name << " = {";
+    }
     GenCode(parameters...);
     code << "};\n";
   }

@@ -29,6 +29,7 @@
 #include "src/train/optimizer_kernel.h"
 #include "src/sub_graph_kernel.h"
 #include "src/train/train_populate_parameter.h"
+#include "src/train/train_populate_parameter_v0.h"
 #include "src/runtime/runtime_api.h"
 #include "src/executor.h"
 #include "src/kernel_registry.h"
@@ -92,7 +93,16 @@ static kernel::LiteKernel *TSFindKernel(const std::vector<kernel::LiteKernel *> 
                          [&searchParameter](const kernel::LiteKernel *k) { return (k->name() == searchParameter); });
   return *it;
 }
-TrainSession::TrainSession() { kernel::PopulateTrainParameters(); }
+TrainSession::TrainSession() {
+#ifdef ENABLE_V0
+  if (VersionManager::GetInstance()->CheckV0Schema()) {
+    kernel::PopulateTrainV0Parameters();
+  }
+#endif
+  if (!VersionManager::GetInstance()->CheckV0Schema()) {
+    kernel::PopulateTrainParameters();
+  }
+}
 
 std::vector<CreatorOp> TrainSession::ReplaceOps() {
   const std::vector<CreatorOp> replace = {
@@ -262,7 +272,7 @@ void TrainSession::CompileEvalOutputs() {
   eval_output_node_map_.clear();
   eval_output_tensor_map_.clear();
   for (auto kernel : this->train_kernels_) {
-    if (IsLossKernel(kernel)) {
+    if (IsLossKernel(kernel) && !(IsGradKernel(kernel))) {
       for (auto in_kernel : kernel->in_kernels()) {
         if (IsLossKernel(in_kernel) || IsGradKernel(in_kernel)) continue;
         // insert if not already in
@@ -443,8 +453,8 @@ int TrainSession::OptimizerStep() {
 }
 
 bool TrainSession::IsLossKernel(const kernel::LiteKernel *kernel) const {
-  return (kernel->Type() == schema::PrimitiveType_SoftmaxCrossEntropy ||
-          kernel->Type() == schema::PrimitiveType_SparseSoftmaxCrossEntropy ||
+  return (kernel->Type() == schema::PrimitiveType_SoftmaxCrossEntropyWithLogits ||
+          kernel->Type() == schema::PrimitiveType_SparseSoftmaxCrossEntropyWithLogits ||
           kernel->Type() == schema::PrimitiveType_SmoothL1Loss ||
           kernel->Type() == schema::PrimitiveType_SmoothL1LossGrad ||
           kernel->Type() == schema::PrimitiveType_SigmoidCrossEntropyWithLogits ||
@@ -457,7 +467,7 @@ bool TrainSession::IsGradKernel(const kernel::LiteKernel *kernel) const {
 }
 
 bool TrainSession::IsOptimizer(kernel::LiteKernel *kernel) const {
-  return ((kernel->Type() == schema::PrimitiveType_Adam) || (kernel->Type() == schema::PrimitiveType_Sgd) ||
+  return ((kernel->Type() == schema::PrimitiveType_Adam) || (kernel->Type() == schema::PrimitiveType_SGD) ||
           (kernel->Type() == schema::PrimitiveType_ApplyMomentum));
 }
 

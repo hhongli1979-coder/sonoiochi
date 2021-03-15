@@ -261,6 +261,7 @@ def rad2deg(x, out=None, where=True, dtype=None):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> x = np.asarray([1, 2, 3, -4, -5])
         >>> output = np.rad2deg(x)
         >>> print(output)
@@ -310,6 +311,7 @@ def add(x1, x2, out=None, where=True, dtype=None):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> x1 = np.full((3, 2), [1, 2])
         >>> x2 = np.full((3, 2), [3, 4])
         >>> output = np.add(x1, x2)
@@ -363,6 +365,7 @@ def subtract(x1, x2, out=None, where=True, dtype=None):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> x1 = np.full((3, 2), [1, 2])
         >>> x2 = np.full((3, 2), [3, 4])
         >>> output = np.subtract(x1, x2)
@@ -411,6 +414,7 @@ def multiply(x1, x2, out=None, where=True, dtype=None):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> x1 = np.full((3, 2), [1, 2])
         >>> x2 = np.full((3, 2), [3, 4])
         >>> output = np.multiply(x1, x2)
@@ -468,6 +472,7 @@ def divide(x1, x2, out=None, where=True, dtype=None):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> x1 = np.full((3, 2), [1, 2])
         >>> x2 = np.full((3, 2), [3, 4])
         >>> output = np.divide(x1, x2)
@@ -520,6 +525,7 @@ def true_divide(x1, x2, out=None, where=True, dtype=None):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> x1 = np.full((3, 2), [1, 2])
         >>> x2 = np.full((3, 2), [3, 4])
         >>> output = np.true_divide(x1, x2)
@@ -571,6 +577,7 @@ def power(x1, x2, out=None, where=True, dtype=None):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> x1 = np.full((3, 2), [1, 2]).astype('float32')
         >>> x2 = np.full((3, 2), [3, 4]).astype('float32')
         >>> output = np.power(x1, x2)
@@ -627,6 +634,7 @@ def float_power(x1, x2, out=None, where=True, dtype=None):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> x1 = np.arange(6)
         >>> x2 = np.array(3)
         >>> output = np.float_power(x1, x2)
@@ -690,12 +698,16 @@ def minimum(x1, x2, out=None, where=True, dtype=None):
         [[1 2]
         [1 2]]
     """
-    if isinstance(x1, (int, float, bool, list, tuple, Tensor)) and \
-       isinstance(x2, (int, float, bool, list, tuple, Tensor)):
+    if isinstance(x1, (int, float, bool, list, tuple)):
         x1 = asarray_const(x1)
+    elif not isinstance(x1, Tensor):
+        _raise_type_error("Input x1 is expected to be array_like")
+
+    if isinstance(x2, (int, float, bool, list, tuple)):
         x2 = asarray_const(x2)
-    else:
-        _raise_type_error("Input x1 and x2 are expected to be array_like")
+    elif not isinstance(x2, Tensor):
+        _raise_type_error("Input x2 is expected to be array_like")
+
     # if both are scalars, expand x1 to 1d tensor, since cpu kernel doesn't support
     # comparisons with 2 scalars
     if x1.ndim == 0 and x2.ndim == 0:
@@ -1003,6 +1015,7 @@ def tensordot(a, b, axes=2):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> a = np.ones((3, 4, 5))
         >>> b = np.ones((4, 3, 2))
         >>> output = np.tensordot(a, b, axes=([1,0],[0,1]))
@@ -1054,6 +1067,8 @@ def std(x, axis=None, ddof=0, keepdims=False):
 
     if not isinstance(ddof, int):
         _raise_type_error("integer argument expected, but got ", ddof)
+    if not isinstance(keepdims, int):
+        _raise_type_error("integer argument expected, but got ", keepdims)
     if axis is None:
         axis = ()
     else:
@@ -1149,11 +1164,13 @@ def ptp(x, axis=None, out=None, keepdims=False):
         [2. 0. 5. 2.]
     """
     _check_input_tensor(x)
+    if not isinstance(keepdims, bool):
+        _raise_type_error('keepdims should be boolean')
     if axis is None:
         axis = ()
     else:
         _check_axis_type(axis, True, True, False)
-        axis = _canonicalize_axis(axis, x.ndim)
+        axis = _check_axis_valid(axis, x.ndim)
 
     if keepdims:
         x_min = _reduce_min_keepdims(x, axis)
@@ -1173,7 +1190,7 @@ def average(x, axis=None, weights=None, returned=False):
         axis (Union[None, int, tuple(int)]): Axis along which to average `x`. Default: `None`.
             If the axis is `None`, it will average over all of the elements of the tensor `x`.
             If the axis is negative, it counts from the last to the first axis.
-        weights (Tensor): Weights associated with the values in `x`. Default: `None`.
+        weights (Union[None, Tensor]): Weights associated with the values in `x`. Default: `None`.
             If `weights` is `None`, all the data in `x` are assumed to have a weight equal to one.
             If `weights` is 1-D tensor, the length must be the same as the given axis.
             Otherwise, `weights` should have the same shape as `x`.
@@ -1195,6 +1212,7 @@ def average(x, axis=None, weights=None, returned=False):
         (Tensor(shape=[2], dtype=Float32, value= [ 2.50000000e+00,  3.33333325e+00]),
          Tensor(shape=[2], dtype=Float32, value= [ 4.00000000e+00,  6.00000000e+00]))
     """
+    _check_input_tensor(x)
     if axis is None:
         axis = ()
     else:
@@ -1219,6 +1237,7 @@ def average(x, axis=None, weights=None, returned=False):
                     fill_value *= x.shape[ax]
             sum_of_weights = full_like(x_avg, fill_value, F.dtype(x))
     else:
+        _check_input_tensor(weights)
         if x.shape == weights.shape:
             x_avg, sum_of_weights = comput_avg(x, axis, weights)
         elif F.rank(weights) == 1:
@@ -1274,6 +1293,7 @@ def matmul(x1, x2, dtype=None):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> x1 = np.arange(2*3*4).reshape(2, 3, 4).astype('float32')
         >>> x2 = np.arange(4*5).reshape(4, 5).astype('float32')
         >>> output = np.matmul(x1, x2)
@@ -1325,6 +1345,7 @@ def square(x, out=None, where=True, dtype=None):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> x = np.square(np.arange(6).reshape(2, 3).astype('float32'))
         >>> print(x)
         [[ 0.  1.  4.]
@@ -1371,6 +1392,7 @@ def sqrt(x, out=None, where=True, dtype=None):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> x = np.arange(6).reshape(2, 3).astype('float32')
         >>> x_squared = np.square(x)
         >>> output = np.sqrt(x_squared)
@@ -1420,6 +1442,7 @@ def reciprocal(x, out=None, where=True, dtype=None):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> x = np.arange(1, 7).reshape(2, 3).astype('float32')
         >>> output = np.reciprocal(x)
         >>> print(output)
@@ -1472,10 +1495,11 @@ def log(x, out=None, where=True, dtype=None):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> x = np.array([1, 2, 3]).astype('float32')
+        >>> import mindspore.numpy as np
+        >>> x = np.array([2, 3, 4]).astype('float32')
         >>> output = np.log(x)
         >>> print(output)
-        [1.09861   1.3862929 1.6094407]
+        [0.69314575 1.09861    1.3862929 ]
     """
     return _apply_tensor_op(F.log, x, out=out, where=where, dtype=dtype)
 
@@ -1524,16 +1548,21 @@ def maximum(x1, x2, out=None, where=True, dtype=None):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> output = np.maximum(np.array([2, 3, 4]), np.array([1, 5, 2]))
         >>> print(output)
         [2 5 4]
     """
-    if isinstance(x1, (int, float, bool, list, tuple, Tensor)) and \
-       isinstance(x2, (int, float, bool, list, tuple, Tensor)):
+    if isinstance(x1, (int, float, bool, list, tuple)):
         x1 = asarray_const(x1)
+    elif not isinstance(x1, Tensor):
+        _raise_type_error("Input x1 is expected to be array_like")
+
+    if isinstance(x2, (int, float, bool, list, tuple)):
         x2 = asarray_const(x2)
-    else:
-        _raise_type_error("Input x1 and x2 are expected to be array_like")
+    elif not isinstance(x2, Tensor):
+        _raise_type_error("Input x2 is expected to be array_like")
+
     # F.maximum does not support when both operands are scalar
     if x1.ndim == 0 and x2.ndim == 0:
         x1 = expand_dims(x1, 0)
@@ -1584,6 +1613,7 @@ def heaviside(x1, x2, out=None, where=True, dtype=None):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> output = np.heaviside(np.array([-1.5, 0, 2.0]), np.array(0.5))
         >>> print(output)
         [0.  0.5 1. ]
@@ -1652,6 +1682,7 @@ def amax(a, axis=None, keepdims=False, initial=None, where=True):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> a = np.arange(4).reshape((2,2)).astype('float32')
         >>> output = np.amax(a)
         >>> print(output)
@@ -1682,7 +1713,7 @@ def amin(a, axis=None, keepdims=False, initial=None, where=True):
         a (Tensor): Input data.
         axis (None or int or tuple of ints, optional): defaults to None. Axis or
             axes along which to operate. By default, flattened input is used. If
-            this is a tuple of ints, the maximum is selected over multiple axes,
+            this is a tuple of ints, the minimum is selected over multiple axes,
             instead of a single axis or all the axes as before.
         keepdims (boolean, optional): defaults to False.
             If this is set to True, the axes which are reduced are left in the
@@ -1707,6 +1738,7 @@ def amin(a, axis=None, keepdims=False, initial=None, where=True):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> a = np.arange(4).reshape((2,2)).astype('float32')
         >>> output = np.amin(a)
         >>> print(output)
@@ -1716,8 +1748,8 @@ def amin(a, axis=None, keepdims=False, initial=None, where=True):
         [0. 1.]
         >>> output = np.amin(a, axis=1)
         >>> print(output)
-        [1. 3.]
-        >>> output = np.amax(a, where=np.array([False, True]), initial=10, axis=0)
+        [0, 2]
+        >>> output = np.amin(a, where=np.array([False, True]), initial=10, axis=0)
         >>> print(output)
         [10.  1.]
     """
@@ -1770,6 +1802,7 @@ def hypot(x1, x2, out=None, where=True, dtype=None):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> output = np.hypot(3*np.ones((3, 3)), 4*np.ones((3, 3)))
         >>> print(output)
         [[5. 5. 5.]
@@ -1833,6 +1866,7 @@ def floor(x, out=None, where=True, dtype=None):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> output = np.floor(np.array([-1.7, -1.5, -0.2, 0.2, 1.5, 1.7, 2.0]))
         >>> print(output)
         [-2. -2. -1.  0.  1.  1.  2.]
@@ -1878,6 +1912,7 @@ def floor_divide(x1, x2, out=None, where=True, dtype=None):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> output = np.floor_divide(np.array([1., 2., 3., 4.]), np.array(2.5))
         >>> print(output)
         [0. 0. 1. 1.]
@@ -1950,6 +1985,7 @@ def remainder(x1, x2, out=None, where=True, dtype=None):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> output = np.remainder(np.array([4, 7]), np.array([2, 3]))
         >>> print(output)
         [0 1]
@@ -1983,6 +2019,7 @@ def fix(x):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> output = np.fix(np.array([2.1, 2.9, -2.1, -2.9]))
         >>> print(output)
         [ 2.  2. -2. -2.]
@@ -2038,6 +2075,7 @@ def fmod(x1, x2, out=None, where=True, dtype=None):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> output = np.fmod(np.array([-3, -2, -1, 1, 2, 3]), np.array(2))
         >>> print(output)
         [-1  0 -1  1  0  1]
@@ -2085,6 +2123,7 @@ def trunc(x, out=None, where=True, dtype=None):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> output = np.trunc(np.array([-1.7, -1.5, -0.2, 0.2, 1.5, 1.7, 2.0]))
         >>> print(output)
         [-1. -1. -0.  0.  1.  1.  2.]
@@ -2130,6 +2169,7 @@ def exp(x, out=None, where=True, dtype=None):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> output = np.exp(np.arange(5).astype(np.float32))
         >>> print(output)
         [ 1.         2.718282   7.3890557 20.085537  54.598145 ]
@@ -2175,9 +2215,10 @@ def expm1(x, out=None, where=True, dtype=None):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> output = np.expm1(np.arange(5).astype(np.float32))
         >>> print(output)
-       [ 0.         1.7182819  6.389056  19.085537  53.59815  ]
+        [ 0.         1.7182819  6.389056  19.085537  53.59815  ]
     """
     return _apply_tensor_op(F.tensor_expm1, x, out=out, where=where, dtype=dtype)
 
@@ -2227,6 +2268,10 @@ def _reduce(a, reduce_fn, cmp_fn, axis=None, keepdims=False, initial=None, where
     ndim = F.rank(a)
     dtype = F.dtype(a)
     axes = _check_axis_valid(axis, ndim)
+    if initial is not None:
+        if ((isinstance(initial, Tensor) and F.rank(initial) > 0) or
+                not isinstance(initial, (int, float, bool, Tensor))):
+            _raise_type_error('initial should be scalar')
 
     if _is_shape_empty(shape):
         if not axes:
@@ -2286,10 +2331,10 @@ def positive(a, out=None, where=True, dtype=None):
 
     Examples:
         >>> import mindspore.numpy as np
-        >>> a = np.asarray([1, -1])
+        >>> a = np.asarray([1, -1]).astype('float32')
         >>> output = np.positive(a)
         >>> print(output)
-        [1, -1]
+        [1. -1.]
     """
     _check_input_tensor(a)
     neg_tensor = F.neg_tensor(a)
@@ -2326,10 +2371,10 @@ def negative(a, out=None, where=True, dtype=None):
 
     Examples:
         >>> import mindspore.numpy as np
-        >>> a = np.asarray([1, -1])
+        >>> a = np.asarray([1, -1]).astype('float32')
         >>> output = np.negative(a)
         >>> print(output)
-        [-1, 1]
+        [-1. 1.]
     """
     _check_input_tensor(a)
     return _apply_tensor_op(F.neg_tensor, a, out=out, where=where, dtype=dtype)
@@ -2359,6 +2404,7 @@ def cumsum(a, axis=None, dtype=None):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> output = np.cumsum(np.ones((3,3)), axis=0)
         >>> print(output)
         [[1. 1. 1.]

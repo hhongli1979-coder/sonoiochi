@@ -48,6 +48,7 @@
 #include "pybind_api/pybind_patch.h"
 #include "utils/shape_utils.h"
 #include "utils/info.h"
+#include "load_mindir/load_model.h"
 #if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
 #include "ps/constants.h"
 #include "ps/util.h"
@@ -61,9 +62,11 @@
 #include "transform/graph_ir/convert.h"
 #include "transform/graph_ir/df_graph_manager.h"
 #include "transform/graph_ir/op_adapter_map.h"
+#include "runtime/device/ascend/profiling/profiling_manager.h"
 #endif
 #ifdef ENABLE_DUMP_IR
 #include "debug/rdr/running_data_recorder.h"
+#include "debug/rdr/recorder_manager.h"
 #endif
 
 namespace mindspore {
@@ -76,6 +79,10 @@ using mindspore::abstract::AbstractTensor;
 using mindspore::abstract::AbstractTensorPtr;
 using mindspore::abstract::AbstractTuple;
 using mindspore::abstract::AbstractTuplePtr;
+
+#if (ENABLE_GE || ENABLE_D)
+using mindspore::device::ascend::ProfilingManager;
+#endif
 
 const char IR_TYPE_ANF[] = "anf_ir";
 const char IR_TYPE_ONNX[] = "onnx_ir";
@@ -486,7 +493,7 @@ bool IsPhaseExportAir(const std::string &phase_s) {
   return phase_s.rfind(phase_to_export) != std::string::npos;
 }
 
-std::vector<ActionItem> GetPipline(const ResourcePtr &resource, const std::string &phase_s, bool use_vm) {
+std::vector<ActionItem> GetPipeline(const ResourcePtr &resource, const std::string &phase_s, bool use_vm) {
   bool is_air = IsPhaseExportAir(phase_s);
 
   std::string backend = MsContext::GetInstance()->backend_policy();
@@ -534,7 +541,7 @@ bool ExecutorPy::CompileInner(const py::object &obj, const py::tuple &args, cons
   MS_LOG(INFO) << "ExecutorPy compile phase:" << phase_s << "!";
   ResourcePtr resource = std::make_shared<Resource>(obj);
 
-  auto p_actions = GetPipline(resource, phase_s, use_vm);
+  auto p_actions = GetPipeline(resource, phase_s, use_vm);
   std::shared_ptr<Pipeline> pip = std::make_shared<Pipeline>(resource, FilterActions(p_actions, phase_s));
 
   // get the parameters items and add the value to args_spec
@@ -627,6 +634,9 @@ bool ExecutorPy::Compile(const py::object &obj, const py::tuple &args, const py:
   } catch (const py::attribute_error &ex) {
     ReleaseResource(phase);
     throw py::attribute_error(ex);
+  } catch (const py::name_error &ex) {
+    ReleaseResource(phase);
+    throw py::name_error(ex);
   } catch (const std::exception &ex) {
     ReleaseResource(phase);
     // re-throw this exception to Python interpreter to handle it
@@ -722,38 +732,40 @@ void Pipeline::Run() {
       if (!result) {
         MS_LOG(EXCEPTION) << "Pipeline running to end, failed in step:" << action.first;
       }
-#ifdef ENABLE_DUMP_IR
-      MS_LOG(INFO) << "Clone func_graph.";
-      std::string tag = GetBaseNameForIR(i, action.first);
-      if (resource_->func_graph() != nullptr) {
-        auto graph_clone = BasicClone(resource_->func_graph());
-        if (graph_clone != nullptr) {
-          mindspore::RDR::RecordAnfGraph(SUBMODULE_ID, tag, graph_clone, false, ".ir");
-        } else {
-          MS_LOG(WARNING) << "Clone func_graph failed in pipeline, no func_graph recording in RDR.";
-        }
-      } else {
-        MS_LOG(WARNING) << "Resource's func_graph is empty in pipeline, no func_graph recording in RDR";
-      }
-      MS_LOG(INFO) << "Clone func_graph end.";
-#endif
-      if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG) && resource_->func_graph() != nullptr) {
-        auto graph = resource_->func_graph();
-        if (graph != nullptr) {
-          user_graph = graph;
-          std::string base_name = GetBaseNameForIR(i, action.first);
 
-          // generate IR file in dot format, which can be converted to svg file using graphviz dot command
-          draw::Draw(base_name + ".dot", graph);
-          // generate IR file in human readable format
-          if (i == actions_.size() - 1) {
-            DumpIR(base_name + ".ir", graph, false, kWholeStack);
+      FuncGraphPtr graph = resource_->func_graph();
+#ifdef ENABLE_DUMP_IR
+      if (mindspore::RecorderManager::Instance().RdrEnable()) {
+        MS_LOG(INFO) << "Recording FuncGraph in pipeline using RDR.";
+        std::string tag = GetBaseNameForIR(i, action.first);
+        if (graph != nullptr) {
+          auto graph_clone = BasicClone(graph);
+          if (graph_clone != nullptr) {
+            mindspore::RDR::RecordAnfGraph(SUBMODULE_ID, tag, graph_clone, false, ".ir");
           } else {
-            DumpIR(base_name + ".ir", graph, false, kTopStack);
+            MS_LOG(WARNING) << "Clone FuncGraph failed in pipeline, no FuncGraph recording in RDR.";
           }
-          // generate IR file in a heavily commented format, which can also be reloaded
-          ExportIR(base_name + ".dat", std::to_string(i), graph);
+        } else {
+          MS_LOG(WARNING) << "Pipeline Resource has no FuncGraph, no FuncGraph recording in RDR";
         }
+        MS_LOG(INFO) << "Recording FuncGraph in pipeline end.";
+      }
+#endif
+
+      if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG) && graph != nullptr) {
+        user_graph = graph;
+        std::string base_name = GetBaseNameForIR(i, action.first);
+
+        // generate IR file in dot format, which can be converted to svg file using graphviz dot command
+        draw::Draw(base_name + ".dot", graph);
+        // generate IR file in human readable format
+        if (i == actions_.size() - 1) {
+          DumpIR(base_name + ".ir", graph, false, kWholeStack);
+        } else {
+          DumpIR(base_name + ".ir", graph, false, kTopStack);
+        }
+        // generate IR file in a heavily commented format, which can also be reloaded
+        ExportIR(base_name + ".dat", std::to_string(i), graph);
       }
       i++;
 #ifdef ENABLE_TIMELINE
@@ -1067,11 +1079,15 @@ void InitHccl() {
     runtime_instance->PreInit();
     (void)context::OpenTsd(ms_context);
     if (!runtime_instance->Init()) {
-      MS_LOG(ERROR) << "Kernel runtime init error.";
-      return;
+      MS_LOG(EXCEPTION) << "Runtime init failed.";
     }
   } else {
     (void)context::OpenTsd(ms_context);
+  }
+#endif
+#if (ENABLE_GE || ENABLE_D)
+  if (!ProfilingManager::GetInstance().IsProfiling()) {
+    ProfilingManager::GetInstance().SetHcclEnabledBefProfilingEnabled();
   }
 #endif
 }
@@ -1092,6 +1108,8 @@ void ExportGraph(const std::string &file_name, const std::string &, const std::s
   MS_EXCEPTION(ValueError) << "Only support export file in 'AIR' format with Ascend backend.";
 #endif
 }
+
+FuncGraphPtr LoadMindIR(const std::string &file_name) { return mindspore::LoadMindIR(file_name); }
 
 void ReleaseGeTsd() {
   auto context_ptr = MsContext::GetInstance();
@@ -1153,7 +1171,7 @@ void ClearResAtexit() {
       ps::ps_cache_instance.Finalize();
     }
     MS_LOG(INFO) << "ps::worker.Finalize";
-    ps::worker.Finalize();
+    ps::Worker::GetInstance().Finalize();
   }
 #endif
   ad::g_k_prims.clear();

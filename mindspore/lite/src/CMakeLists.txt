@@ -28,6 +28,10 @@ set(API_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/tensor/tensor_impl.cc
 )
 
+if(SUPPORT_NPU)
+    include_directories(${DDK_PATH})
+endif()
+
 set(LITE_SRC
         ${API_SRC}
         ${CMAKE_CURRENT_SOURCE_DIR}/common/file_utils.cc
@@ -35,9 +39,12 @@ set(LITE_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/common/graph_util.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/common/log_adapter.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/common/string_util.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/common/prim_util.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/common/tensor_util.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/allocator.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/runtime_api.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/thread_pool.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/runtime/infer_manager.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/tensor.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/tensorlist.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/executor.cc
@@ -104,14 +111,21 @@ if(SUPPORT_TRAIN)
             ${CMAKE_CURRENT_SOURCE_DIR}/train/accuracy_monitor.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/train/classification_train_accuracy_monitor.cc
             )
+    if(ENABLE_V0)
+      set(LITE_SRC
+              ${LITE_SRC}
+              ${CMAKE_CURRENT_SOURCE_DIR}/train/train_populate_parameter_v0.cc
+              )
+    endif()
 endif()
 
 if(ENABLE_MINDRT)
+    add_subdirectory(${CORE_DIR}/mindrt mindspore_mindrt)
     set(LITE_SRC
-            ${LITE_SRC}
-            ${CMAKE_CURRENT_SOURCE_DIR}/lite_mindrt.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/mindrt_executor.cc
-            )
+        ${LITE_SRC}
+        ${CMAKE_CURRENT_SOURCE_DIR}/lite_mindrt.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/mindrt_executor.cc
+        )
 endif()
 
 add_subdirectory(ops)
@@ -135,19 +149,23 @@ endif()
 
 if(SUPPORT_GPU STREQUAL opencl)
     add_subdirectory(runtime/kernel/opencl)
-    target_link_libraries(mindspore-lite cpu_kernel_mid opencl_kernel_mid nnacl cpu_ops_mid)
-    target_link_libraries(mindspore-lite_static cpu_kernel_mid opencl_kernel_mid nnacl_mid cpu_ops_mid)
+    target_link_libraries(mindspore-lite cpu_kernel_mid opencl_kernel_mid
+                          -Wl,--whole-archive nnacl -Wl,--no-whole-archive cpu_ops_mid)
+    target_link_libraries(mindspore-lite_static cpu_kernel_mid opencl_kernel_mid
+                          -Wl,--whole-archive nnacl_mid -Wl,--no-whole-archive cpu_ops_mid)
 elseif(SUPPORT_GPU STREQUAL cuda)
         add_subdirectory(runtime/kernel/cuda)
-        target_link_libraries(mindspore-lite cpu_kernel_mid cuda_kernel_mid nnacl cpu_ops_mid)
-        target_link_libraries(mindspore-lite_static cpu_kernel_mid cuda_kernel_mid nnacl_mid cpu_ops_mid)
+        target_link_libraries(mindspore-lite cpu_kernel_mid cuda_kernel_mid
+                              -Wl,--whole-archive nnacl -Wl,--no-whole-archive cpu_ops_mid)
+        target_link_libraries(mindspore-lite_static cpu_kernel_mid cuda_kernel_mid
+                              -Wl,--whole-archive nnacl_mid -Wl,--no-whole-archive cpu_ops_mid)
 else()
-    target_link_libraries(mindspore-lite cpu_kernel_mid nnacl cpu_ops_mid)
-    target_link_libraries(mindspore-lite_static cpu_kernel_mid nnacl_mid cpu_ops_mid)
+    target_link_libraries(mindspore-lite cpu_kernel_mid -Wl,--whole-archive nnacl -Wl,--no-whole-archive cpu_ops_mid)
+    target_link_libraries(mindspore-lite_static cpu_kernel_mid -Wl,--whole-archive nnacl_mid -Wl,--no-whole-archive
+                          cpu_ops_mid)
 endif()
 if(SUPPORT_NPU)
     add_subdirectory(runtime/agent/npu)
-    include_directories(${DDK_PATH})
     target_link_libraries(mindspore-lite npu_kernel_mid)
     target_link_libraries(mindspore-lite_static npu_kernel_mid)
 endif()

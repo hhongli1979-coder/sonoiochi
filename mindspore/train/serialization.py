@@ -38,6 +38,7 @@ from mindspore._checkparam import check_input_data, Validator
 from mindspore.compression.export import quant_export
 from mindspore.parallel._tensor import _load_tensor
 from mindspore.parallel._utils import _infer_rank_list, _remove_repeated_slices
+from .._c_expression import load_mindir
 
 
 tensor_to_ms_type = {"Int8": mstype.int8, "Uint8": mstype.uint8, "Int16": mstype.int16, "Uint16": mstype.uint16,
@@ -153,16 +154,17 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True, async_save=F
     Saves checkpoint info to a specified file.
 
     Args:
-        save_obj (nn.Cell or list): The cell object or data list(each element is a dictionary, like
-                                    [{"name": param_name, "data": param_data},...], the type of param_name would
-                                    be string, and the type of param_data would be parameter or tensor).
+        save_obj (Union[Cell, list]): The cell object or data list(each element is a dictionary, like
+                                      [{"name": param_name, "data": param_data},...], the type of
+                                      param_name would be string, and the type of param_data would
+                                      be parameter or `Tensor`).
         ckpt_file_name (str): Checkpoint file name. If the file name already exists, it will be overwritten.
         integrated_save (bool): Whether to integrated save in automatic model parallel scene. Default: True
         async_save (bool): Whether asynchronous execution saves the checkpoint to a file. Default: False
 
     Raises:
-        TypeError: If the parameter save_obj is not nn.Cell or list type.And if the parameter integrated_save and
-                   async_save are not bool type.
+        TypeError: If the parameter save_obj is not `nn.Cell` or list type. And if the parameter
+                   `integrated_save` and `async_save` are not bool type.
     """
 
     if not isinstance(save_obj, nn.Cell) and not isinstance(save_obj, list):
@@ -228,6 +230,49 @@ def _check_param_prefix(filter_prefix, param_name):
     return False
 
 
+def load(file_name):
+    """
+    Load MindIR.
+
+    The returned object can be executed by a `GraphCell`. However, there are some limitations to the current use
+    of `GraphCell`, see class :class:`mindspore.nn.GraphCell` for more details.
+
+    Args:
+        file_name (str): MindIR file name.
+
+    Returns:
+        Object, a compiled graph that can executed by `GraphCell`.
+
+    Raises:
+        ValueError: MindIR file is incorrect.
+
+    Examples:
+        >>> import numpy as np
+        >>> import mindspore.nn as nn
+        >>> from mindspore import Tensor
+        >>> from mindspore.train import export, load
+        >>>
+        >>> net = nn.Conv2d(1, 1, kernel_size=3)
+        >>> input = Tensor(np.ones([1, 1, 3, 3]).astype(np.float32))
+        >>> export(net, input, file_name="net", file_format="MINDIR")
+        >>> graph = load("net.mindir")
+        >>> net = nn.GraphCell(graph)
+        >>> output = net(input)
+    """
+    if not isinstance(file_name, str):
+        raise ValueError("The file name must be string.")
+    if not os.path.exists(file_name):
+        raise ValueError("The file is not exist.")
+    if not file_name.endswith(".mindir"):
+        raise ValueError("The MindIR should end with mindir, please input the correct file name.")
+
+    logger.info("Execute the process of loading mindir.")
+    graph = load_mindir(file_name)
+    if graph is None:
+        raise RuntimeError("Load MindIR failed.")
+    return graph
+
+
 def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=None):
     """
     Loads checkpoint info from a specified file.
@@ -247,6 +292,8 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
         ValueError: Checkpoint file is incorrect.
 
     Examples:
+        >>> from mindspore import load_checkpoint
+        >>>
         >>> ckpt_file_name = "./checkpoint/LeNet5-1_32.ckpt"
         >>> param_dict = load_checkpoint(ckpt_file_name, filter_prefix="conv1")
     """
@@ -349,6 +396,8 @@ def load_param_into_net(net, parameter_dict, strict_load=False):
         TypeError: Argument is not a Cell, or parameter_dict is not a Parameter dictionary.
 
     Examples:
+        >>> from mindspore import load_checkpoint, load_param_into_net
+        >>>
         >>> net = Net()
         >>> ckpt_file_name = "./checkpoint/LeNet5-1_32.ckpt"
         >>> param_dict = load_checkpoint(ckpt_file_name, filter_prefix="conv1")
@@ -432,8 +481,8 @@ def _save_graph(network, file_name):
     graph_pb = network.get_func_graph_proto()
     if graph_pb:
         with open(file_name, "wb") as f:
+            os.chmod(file_name, stat.S_IRUSR | stat.S_IWUSR)
             f.write(graph_pb)
-        os.chmod(file_name, stat.S_IRUSR)
 
 
 def _get_merged_param_data(net, param_name, param_data, integrated_save):
@@ -588,7 +637,7 @@ def _export(net, file_name, file_format, *inputs):
         if not file_name.endswith('.onnx'):
             file_name += ".onnx"
         with open(file_name, 'wb') as f:
-            os.chmod(file_name, stat.S_IWUSR | stat.S_IRUSR)
+            os.chmod(file_name, stat.S_IRUSR | stat.S_IWUSR)
             f.write(onnx_stream)
     elif file_format == 'MINDIR':
         _save_mindir(net, file_name, *inputs)
@@ -611,13 +660,18 @@ def _save_mindir(net, file_name, *inputs):
     net_dict = net.parameters_dict()
     data_total = 0
     save_together = True
-    for i in net_dict.values():
-        data_total += sys.getsizeof(i.data.asnumpy().tobytes())/1024
+
+    model.ParseFromString(mindir_stream)
+    for param_proto in model.graph.parameter:
+        name = param_proto.name[param_proto.name.find(":") + 1:]
+        if name in net_dict.keys():
+            data_total += sys.getsizeof(net_dict[name].data.asnumpy().tobytes()) / 1024
+        else:
+            raise RuntimeError('Graph parameter: {} Undefined in network.'.format(param_proto.name))
         if data_total > TOTAL_SAVE:
             save_together = False
             break
 
-    model.ParseFromString(mindir_stream)
     if save_together:
         for param_proto in model.graph.parameter:
             param_name = param_proto.name[param_proto.name.find(":")+1:]
@@ -633,36 +687,41 @@ def _save_mindir(net, file_name, *inputs):
         dirname = os.path.dirname(current_path)
         os.makedirs(dirname, exist_ok=True)
         with open(file_name, 'wb') as f:
-            os.chmod(file_name, stat.S_IWUSR | stat.S_IRUSR)
+            os.chmod(file_name, stat.S_IRUSR | stat.S_IWUSR)
             f.write(model.SerializeToString())
     else:
         logger.warning("Parameters in the net capacity exceeds 1G, save MindIR model and parameters separately.")
         # save parameter
+        file_prefix = file_name.split("/")[-1]
+        if file_prefix.endswith(".mindir"):
+            file_prefix = file_prefix[:-7]
         current_path = os.path.abspath(file_name)
         dirname = os.path.dirname(current_path)
-        data_path = dirname + "/variables"
+        data_path = dirname + "/" + file_prefix + "_variables"
         if os.path.exists(data_path):
             shutil.rmtree(data_path)
         os.makedirs(data_path, exist_ok=True)
+        os.chmod(data_path, stat.S_IRUSR | stat.S_IWUSR | stat.S_IXUSR)
         index = 0
         graphproto = graph_proto()
         data_size = 0
+
         for name, param in net_dict.items():
-            byte_data = param.data.asnumpy().tobytes()
-            data_size += sys.getsizeof(byte_data)/1024
-            parameter = graphproto.parameter.add()
             for param_proto in model.graph.parameter:
                 if name == param_proto.name[param_proto.name.find(":") + 1:]:
+                    parameter = graphproto.parameter.add()
                     parameter.name = param_proto.name
                     parameter.data_type = param_proto.data_type
                     for dim in param_proto.dims:
                         parameter.dims.append(dim)
+                    byte_data = param.data.asnumpy().tobytes()
+                    parameter.raw_data = byte_data
+                    data_size += sys.getsizeof(byte_data) / 1024
                     break
-
-            parameter.raw_data = byte_data
             if data_size > TOTAL_SAVE:
                 data_file_name = data_path + "/" + "data_" + str(index)
                 with open(data_file_name, "ab") as f:
+                    os.chmod(file_name, stat.S_IRUSR | stat.S_IWUSR)
                     f.write(graphproto.SerializeToString())
                 index += 1
                 data_size = 0
@@ -671,13 +730,14 @@ def _save_mindir(net, file_name, *inputs):
         if graphproto.parameter:
             data_file_name = data_path + "/" + "data_" + str(index)
             with open(data_file_name, "ab") as f:
+                os.chmod(file_name, stat.S_IRUSR | stat.S_IWUSR)
                 f.write(graphproto.SerializeToString())
 
         # save graph
         del model.graph.parameter[:]
-        graph_file_name = file_name + "_graph.mindir"
+        graph_file_name = dirname + "/" + file_prefix + "_graph.mindir"
         with open(graph_file_name, 'wb') as f:
-            os.chmod(graph_file_name, stat.S_IWUSR | stat.S_IRUSR)
+            os.chmod(graph_file_name, stat.S_IRUSR | stat.S_IWUSR)
             f.write(model.SerializeToString())
 
 
@@ -925,11 +985,9 @@ def merge_sliced_parameter(sliced_parameters, strategy=None):
 
     Args:
         sliced_parameters (list[Parameter]): Parameter slices in order of rank_id.
-        strategy (dict): Parameter slice strategy, the default is None.
-            If strategy is None, just merge parameter slices in 0 axis order.
-
-            - key (str): Parameter name.
-            - value (<class 'node_strategy_pb2.ParallelLayouts'>): Slice strategy of this parameter.
+        strategy (Optional[dict]): Parameter slice strategy, whose key is parameter name and
+            value is slice strategy of this parameter. If strategy is None, just merge
+            parameter slices in 0 axis order. Default: None.
 
     Returns:
         Parameter, the merged parameter which has the whole data.
@@ -940,6 +998,9 @@ def merge_sliced_parameter(sliced_parameters, strategy=None):
         KeyError: The parameter name is not in keys of strategy.
 
     Examples:
+        >>> from mindspore.common.parameter import Parameter
+        >>> from mindspore.train import merge_sliced_parameter
+        >>>
         >>> sliced_parameters = [
         ...                      Parameter(Tensor(np.array([0.00023915, 0.00013939, -0.00098059])),
         ...                                "network.embedding_table"),
@@ -1007,10 +1068,13 @@ def load_distributed_checkpoint(network, checkpoint_filenames, predict_strategy=
 
     Args:
         network (Cell): Network for distributed predication.
-        checkpoint_filenames (list[str]): The name of Checkpoint files in order of rank id.
-        predict_strategy (dict): Strategy of predication process, whose key is parameter name, and value is a list or
-            a tuple that the first four elements are [dev_matrix, tensor_map, param_split_shape, field]. If None,
-            it means that the predication process just uses single device. Default: None.
+        checkpoint_filenames (list(str)): The name of Checkpoint files
+            in order of rank id.
+        predict_strategy (Optional(dict)): Strategy of predication process, whose key
+            is parameter name, and value is a list or a tuple that the first four
+            elements are [dev_matrix, tensor_map, param_split_shape, field]. If None,
+            it means that the predication process just uses single device.
+            Default: None.
 
     Raises:
         TypeError: The type of inputs do not match the requirements.
@@ -1147,7 +1211,6 @@ def _merge_and_split(sliced_params, train_strategy, predict_strategy):
 
 def _load_single_param(ckpt_file_name, param_name):
     """Load a parameter from checkpoint."""
-    logger.info("Execute the process of loading checkpoint files.")
     checkpoint_list = Checkpoint()
 
     try:
@@ -1155,7 +1218,8 @@ def _load_single_param(ckpt_file_name, param_name):
             pb_content = f.read()
         checkpoint_list.ParseFromString(pb_content)
     except BaseException as e:
-        logger.error("Failed to read the checkpoint file `%s`, please check the correct of the file.", ckpt_file_name)
+        logger.error("Failed to read the checkpoint file `%s` during load single parameter,"
+                     " please check the correct of the file.", ckpt_file_name)
         raise ValueError(e.__str__())
 
     parameter = None
@@ -1189,8 +1253,7 @@ def _load_single_param(ckpt_file_name, param_name):
                         param_dim.append(dim)
                     param_value = param_data.reshape(param_dim)
                     parameter = Parameter(Tensor(param_value, ms_type), name=element.tag)
-            break
-        logger.info("Loading checkpoint files process is finished.")
+                break
 
     except BaseException as e:
         logger.error("Failed to load the checkpoint file `%s`.", ckpt_file_name)

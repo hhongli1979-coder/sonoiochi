@@ -51,7 +51,7 @@ Status GPUGraphImpl::InitEnv() {
   ms_context->set_param<int>(MS_CTX_EXECUTION_MODE, kGraphMode);
   ms_context->set_param<uint32_t>(MS_CTX_DEVICE_ID, device_id_);
   ms_context->set_param<std::string>(MS_CTX_DEVICE_TARGET, kGPUDevice);
-  ms_context->set_param<bool>(MS_CTX_ENABLE_INFER_OPT, true);
+  ms_context->set_param<bool>(MS_CTX_ENABLE_INFER_OPT, false);
 
   session_impl_ = session::SessionFactory::Get().Create(kGpuInferenceDevice);
   if (session_impl_ == nullptr) {
@@ -245,6 +245,9 @@ std::vector<MSTensor> GPUGraphImpl::GetOutputs() {
     void *data = nullptr;
     size_t data_size = tensor->Size();
     if (i < last_outputs_.size()) {
+      if (last_outputs_[i]->NeedSyncDeviceToHost()) {
+        last_outputs_[i]->data_sync(false);
+      }
       data = last_outputs_[i]->data_c();
       data_size = last_outputs_[i]->Size();
     }

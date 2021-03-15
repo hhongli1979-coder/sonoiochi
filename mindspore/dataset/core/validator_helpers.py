@@ -16,13 +16,11 @@
 General Validators.
 """
 import inspect
-import numbers
 from multiprocessing import cpu_count
 import os
 import numpy as np
 
 import mindspore._c_dataengine as cde
-from ..engine import samplers
 
 # POS_INT_MIN is used to limit values from starting from 0
 POS_INT_MIN = 1
@@ -47,6 +45,23 @@ valid_detype = [
 ]
 
 
+def is_iterable(obj):
+    """
+    Helper function to check if object is iterable.
+
+    Args:
+        obj (any): object to check if iterable
+
+    Returns:
+        bool, true if object iteratable
+    """
+    try:
+        iter(obj)
+    except TypeError:
+        return False
+    return True
+
+
 def pad_arg_name(arg_name):
     if arg_name != "":
         arg_name = arg_name + " "
@@ -57,24 +72,32 @@ def check_value(value, valid_range, arg_name=""):
     arg_name = pad_arg_name(arg_name)
     if value < valid_range[0] or value > valid_range[1]:
         raise ValueError(
-            "Input {0}is not within the required interval of ({1} to {2}).".format(arg_name, valid_range[0],
-                                                                                   valid_range[1]))
+            "Input {0}is not within the required interval of [{1}, {2}].".format(arg_name, valid_range[0],
+                                                                                 valid_range[1]))
+
+
+def check_value_cutoff(value, valid_range, arg_name=""):
+    arg_name = pad_arg_name(arg_name)
+    if value < valid_range[0] or value >= valid_range[1]:
+        raise ValueError(
+            "Input {0}is not within the required interval of [{1}, {2}).".format(arg_name, valid_range[0],
+                                                                                 valid_range[1]))
 
 
 def check_value_normalize_std(value, valid_range, arg_name=""):
     arg_name = pad_arg_name(arg_name)
     if value <= valid_range[0] or value > valid_range[1]:
         raise ValueError(
-            "Input {0}is not within the required interval of ({1} to {2}).".format(arg_name, valid_range[0],
-                                                                                   valid_range[1]))
+            "Input {0}is not within the required interval of ({1}, {2}].".format(arg_name, valid_range[0],
+                                                                                 valid_range[1]))
 
 
 def check_range(values, valid_range, arg_name=""):
     arg_name = pad_arg_name(arg_name)
     if not valid_range[0] <= values[0] <= values[1] <= valid_range[1]:
         raise ValueError(
-            "Input {0}is not within the required interval of ({1} to {2}).".format(arg_name, valid_range[0],
-                                                                                   valid_range[1]))
+            "Input {0}is not within the required interval of [{1}, {2}].".format(arg_name, valid_range[0],
+                                                                                 valid_range[1]))
 
 
 def check_positive(value, arg_name=""):
@@ -389,37 +412,12 @@ def check_tensor_op(param, param_name):
         raise TypeError("{0} is neither a c_transform op (TensorOperation) nor a callable pyfunc.".format(param_name))
 
 
-def check_sampler(sampler):
-    """
-    Check if the sampler is of valid input.
-
-    Args:
-        param(Union[list, samplers.Sampler, samplers.BuiltinSampler, None]): sampler
-
-    Returns:
-        Exception: TypeError if error
-    """
-    builtin = False
-    base_sampler = False
-    list_num = False
-    if sampler is not None:
-        if isinstance(sampler, samplers.BuiltinSampler):
-            builtin = True
-        elif isinstance(sampler, samplers.Sampler):
-            base_sampler = True
-        else:
-            # check for list of numbers
-            list_num = True
-            # subset sampler check
-            subset_sampler = sampler
-            if not isinstance(sampler, list):
-                subset_sampler = [sampler]
-
-            for _, item in enumerate(subset_sampler):
-                if not isinstance(item, numbers.Number):
-                    list_num = False
-        if not (builtin or base_sampler or list_num):
-            raise TypeError("Argument sampler is not of type Sampler, BuiltinSamplers, or list of numbers")
+def check_c_tensor_op(param, param_name):
+    """check whether param is a tensor op or a callable Python function but not a py_transform"""
+    if callable(param) and str(param).find("py_transform") >= 0:
+        raise TypeError("{0} is a py_transform op which is not allow to use.".format(param_name))
+    if not isinstance(param, cde.TensorOp) and not callable(param) and not getattr(param, 'parse', None):
+        raise TypeError("{0} is neither a c_transform op (TensorOperation) nor a callable pyfunc.".format(param_name))
 
 
 def replace_none(value, default):

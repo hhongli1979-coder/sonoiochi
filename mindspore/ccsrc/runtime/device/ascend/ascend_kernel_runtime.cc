@@ -56,6 +56,9 @@
 #include "tdt/tdt_host_interface.h"
 #include "tdt/status.h"
 #endif
+#ifdef ENABLE_DUMP_IR
+#include "debug/rdr/running_data_recorder.h"
+#endif
 
 using ge::model_runner::ModelRunner;
 using mindspore::device::ascend::ProfilingManager;
@@ -318,15 +321,6 @@ bool AscendKernelRuntime::LoadData(mindspore::session::KernelGraph *graph) {
   return true;
 }
 
-bool AscendKernelRuntime::NodeOutputDeviceAddressExist(const AnfNodePtr &kernel, size_t index) {
-  if (AnfAlgo::OutputAddrExist(kernel, index)) {
-    auto address = AnfAlgo::GetOutputAddr(kernel, index);
-    MS_EXCEPTION_IF_NULL(address);
-    return address->DeviceType() == DeviceAddressType::kAscend;
-  }
-  return false;
-}
-
 bool AscendKernelRuntime::KernelMemNotReuse(const AnfNodePtr &node) {
   bool need_dump = false;
   auto &dump_json_parser = DumpJsonParser::GetInstance();
@@ -480,6 +474,9 @@ bool AscendKernelRuntime::LoadTask(const session::KernelGraph *graph) {
 
   status = ModelRunner::Instance().DistributeTask(model_iter->first);
   if (!status) {
+#ifdef ENABLE_DUMP_IR
+    mindspore::RDR::TriggerAll();
+#endif
     MS_LOG(EXCEPTION) << "Distribute Task Failed";
   }
 
@@ -718,6 +715,10 @@ bool AscendKernelRuntime::SyncStream() {
     MS_LOG(ERROR) << "Call runtime rtStreamSynchronize error.";
     return false;
   }
+  if (RT_ERROR_NONE != rtStreamSynchronize(communication_stream_)) {  // o for switch stream
+    MS_LOG(ERROR) << "Call runtime rtStreamSynchronize error.";
+    return false;
+  }
   FreeAndClearBufferPtrs();
   return true;
 }
@@ -782,9 +783,13 @@ bool AscendKernelRuntime::InitDevice() {
     return false;
   }
 
-  ret = rtStreamCreate(&stream_, 0);
+  ret = rtStreamCreateWithFlags(&stream_, 0, RT_STREAM_HUGE);
   if (ret != RT_ERROR_NONE) {
     MS_LOG(EXCEPTION) << "Call rtStreamCreate, ret[" << ret << "]";
+  }
+  ret = rtStreamCreate(&communication_stream_, 0);
+  if (ret != RT_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "create communication stream failed, ret:" << ret;
   }
   return true;
 }
@@ -797,6 +802,14 @@ bool AscendKernelRuntime::ResetDevice(uint32_t device_id) {
       MS_LOG(EXCEPTION) << "Call rtStreamDestroy, ret[" << ret << "]";
     }
     stream_ = nullptr;
+  }
+
+  if (communication_stream_ != nullptr) {
+    auto ret = rtStreamDestroy(communication_stream_);
+    if (ret != RT_ERROR_NONE) {
+      MS_LOG(EXCEPTION) << "Call rtStreamDestroy, ret[" << ret << "]";
+    }
+    communication_stream_ = nullptr;
   }
 
   auto ret = rtDeviceReset(device_id);
@@ -919,4 +932,5 @@ uint64_t AscendKernelRuntime::GetAvailableMemMaxSize() const {
   auto ascend_mem_manager = dynamic_pointer_cast<AscendMemoryManager>(mem_manager_);
   return ascend_mem_manager->GetDeviceMemSize();
 }
+
 }  // namespace mindspore::device::ascend

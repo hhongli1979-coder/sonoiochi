@@ -6,7 +6,7 @@
 #
 # http://www.apache.org/licenses/LICENSE-2.0
 #
-# less required by applicable law or agreed to in writing, software
+# Unless required by applicable law or agreed to in writing, software
 # distributed under the License is distributed on an "AS IS" BASIS,
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
@@ -32,6 +32,8 @@ cfg_unet_medical = {
 
     'resume': False,
     'resume_ckpt': './',
+    'transfer_training': False,
+    'filter_weight': ['outc.weight', 'outc.bias']
 }
 
 cfg_unet_nested = {
@@ -50,9 +52,41 @@ cfg_unet_nested = {
     'weight_decay': 0.0005,
     'loss_scale': 1024.0,
     'FixedLossScaleManager': 1024.0,
+    'use_bn': True,
+    'use_ds': True,
+    'use_deconv': True,
 
     'resume': False,
     'resume_ckpt': './',
+    'transfer_training': False,
+    'filter_weight': ['final1.weight', 'final2.weight', 'final3.weight', 'final4.weight']
+}
+
+cfg_unet_nested_cell = {
+    'model': 'unet_nested',
+    'dataset': 'Cell_nuclei',
+    'crop': None,
+    'img_size': [96, 96],
+    'lr': 3e-4,
+    'epochs': 200,
+    'distribute_epochs': 1600,
+    'batchsize': 16,
+    'cross_valid_ind': 1,
+    'num_classes': 2,
+    'num_channels': 3,
+
+    'keep_checkpoint_max': 10,
+    'weight_decay': 0.0005,
+    'loss_scale': 1024.0,
+    'FixedLossScaleManager': 1024.0,
+    'use_bn': True,
+    'use_ds': True,
+    'use_deconv': True,
+
+    'resume': False,
+    'resume_ckpt': './',
+    'transfer_training': False,
+    'filter_weight': ['final1.weight', 'final2.weight', 'final3.weight', 'final4.weight']
 }
 
 cfg_unet_simple = {
@@ -74,6 +108,8 @@ cfg_unet_simple = {
 
     'resume': False,
     'resume_ckpt': './',
+    'transfer_training': False,
+    'filter_weight': ["final.weight"]
 }
 
 cfg_unet = cfg_unet_medical

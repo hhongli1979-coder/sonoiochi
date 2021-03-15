@@ -15,7 +15,6 @@
  */
 #include "src/runtime/kernel/arm/fp32/arithmetic_fp32.h"
 #include "src/kernel_registry.h"
-#include "src/ops/arithmetic.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -25,7 +24,24 @@ using mindspore::schema::PrimitiveType_Eltwise;
 
 namespace mindspore::kernel {
 int ArithmeticCPUKernel::Init() {
-  InitRunFunction();
+  auto primitive_type = param_->op_parameter_.type_;
+  if (primitive_type == schema::PrimitiveType_Eltwise) {
+    switch (param_->eltwise_mode_) {
+      case schema::EltwiseMode_PROD:
+        primitive_type = schema::PrimitiveType_MulFusion;
+        break;
+      case schema::EltwiseMode_SUM:
+        primitive_type = schema::PrimitiveType_AddFusion;
+        break;
+      case schema::EltwiseMode_MAXIMUM:
+        primitive_type = schema::PrimitiveType_Maximum;
+        break;
+      default:
+        MS_LOG(ERROR) << "Eltwise mode not support, mode:" << param_->eltwise_mode_;
+        return RET_ERROR;
+    }
+  }
+  InitRunFunction(primitive_type);
   if (!InferShapeDone()) {
     return RET_OK;
   }
@@ -33,19 +49,6 @@ int ArithmeticCPUKernel::Init() {
 }
 
 int ArithmeticCPUKernel::ReSize() {
-  if (CheckDataType() != RET_OK) {
-    MS_LOG(ERROR) << "ArithmeticCPUKernel resize failed.";
-    return RET_ERROR;
-  }
-  auto prim = reinterpret_cast<const lite::Arithmetic *>(primitive_);
-  param_->broadcasting_ = prim->Broadcasting();
-  param_->ndim_ = prim->NDims();
-  param_->in_elements_num0_ = in_tensors_[0]->ElementsNum();
-  param_->in_elements_num1_ = in_tensors_[1]->ElementsNum();
-  param_->out_elements_num_ = out_tensors_[0]->ElementsNum();
-  memcpy(param_->in_shape0_, prim->InShape0().data(), prim->InShape0().size() * sizeof(int));
-  memcpy(param_->in_shape1_, prim->InShape1().data(), prim->InShape1().size() * sizeof(int));
-  memcpy(param_->out_shape_, prim->OutputShape().data(), prim->OutputShape().size() * sizeof(int));
   CalcMultiplesAndStrides(param_);
   if (param_->broadcasting_) {
     outside_ = 1;
@@ -57,7 +60,11 @@ int ArithmeticCPUKernel::ReSize() {
       outside_ *= param_->out_shape_[i];
     }
   }
-  return ConstTensorBroadCast();
+  int ret = RET_OK;
+  if (!isScalarClac() && !isBatchScalarCalc() && !isBiasCalc()) {
+    ret = ConstTensorBroadCast();
+  }
+  return ret;
 }
 
 int ArithmeticCPUKernel::CheckDataType() {
@@ -68,6 +75,47 @@ int ArithmeticCPUKernel::CheckDataType() {
     return RET_ERROR;
   }
   return RET_OK;
+}
+
+bool ArithmeticCPUKernel::isScalarClac() {  // 2 32 240 240, 1 1 1 1
+  if ((param_->in_elements_num0_ == 1 || param_->in_elements_num1_ == 1) && (arithmetic_opt_run_ != nullptr)) {
+    return true;
+  } else {
+    return false;
+  }
+}
+
+bool ArithmeticCPUKernel::isBatchScalarCalc() {  // 2 32 240 240,  2 32 1 1
+  if (arithmetic_opt_run_ == nullptr) {
+    return false;
+  }
+  size_t break_axis = 0;
+  for (size_t i = 0; i < param_->ndim_; i++) {
+    if (param_->in_shape0_[i] != param_->in_shape1_[i]) {
+      break_axis = i;
+      break;
+    }
+  }
+  if (break_axis < param_->ndim_) {
+    for (size_t i = break_axis; i < param_->ndim_; i++) {
+      if (param_->in_shape1_[i] != 1) {
+        return false;
+      }
+    }
+  }
+  break_pos_ = break_axis;
+  return true;
+}
+
+bool ArithmeticCPUKernel::isBiasCalc() {  // 2 240 240 32,    1 1 1 32
+  int last_shape0 = param_->in_shape0_[param_->ndim_ - 1];
+  int last_shape1 = param_->in_shape1_[param_->ndim_ - 1];
+  if (param_->in_elements_num0_ > param_->in_elements_num1_) {
+    return param_->in_elements_num1_ == last_shape1 && last_shape0 == last_shape1;
+  } else if (param_->in_elements_num0_ < param_->in_elements_num1_) {
+    return param_->in_elements_num0_ == last_shape0 && last_shape0 == last_shape1;
+  }
+  return false;
 }
 
 int ArithmeticCPUKernel::ConstTensorBroadCast() {
@@ -83,15 +131,9 @@ int ArithmeticCPUKernel::ConstTensorBroadCast() {
       param_->in_elements_num1_ != param_->out_elements_num_) {
     return RET_OK;
   }
-  if ((param_->in_elements_num0_ == 1 || param_->in_elements_num1_ == 1) &&
-      (arithmetic_opt_run_ != nullptr && arithmetic_opt_run_int_ != nullptr)) {
-    /* run opt function
-     * one of input is scalar */
-    return RET_OK;
-  }
 
   FreeConstTileBuff();
-  if (in_tensors_[0]->data_c() != nullptr && param_->in_elements_num0_ != param_->out_elements_num_) {
+  if (in_tensors_[0]->IsConst() && param_->in_elements_num0_ != param_->out_elements_num_) {
     input0_ptr_ = malloc(param_->out_elements_num_ * data_type_len_);
     if (input0_ptr_ == nullptr) {
       return RET_ERROR;
@@ -102,7 +144,7 @@ int ArithmeticCPUKernel::ConstTensorBroadCast() {
     param_->in_elements_num0_ = param_->out_elements_num_;
     param_->broadcasting_ = false;
   }
-  if (in_tensors_[1]->data_c() != nullptr && param_->in_elements_num1_ != param_->out_elements_num_) {
+  if (in_tensors_[1]->IsConst() && param_->in_elements_num1_ != param_->out_elements_num_) {
     input1_ptr_ = malloc(param_->out_elements_num_ * data_type_len_);
     if (input1_ptr_ == nullptr) {
       FreeConstTileBuff();
@@ -137,25 +179,31 @@ void ArithmeticCPUKernel::FreeConstTileBuff() {
   return;
 }
 
-void ArithmeticCPUKernel::InitRunFunction() {
+void ArithmeticCPUKernel::InitRunFunction(int primitive_type) {
   ARITHMETIC_FUNC_INFO_FP32 fun_table[] = {
-    {PrimitiveType_Mul, schema::ActivationType_RELU, ElementMulRelu, ElementMulReluInt, nullptr, ElementOptMulRelu,
-     ElementOptMulReluInt},
-    {PrimitiveType_Mul, schema::ActivationType_RELU6, ElementMulRelu6, ElementMulRelu6Int, nullptr, ElementOptMulRelu6,
-     ElementOptMulRelu6Int},
-    {PrimitiveType_Mul, schema::ActivationType_NO_ACTIVATION, ElementMul, ElementMulInt, nullptr, ElementOptMul,
+    {PrimitiveType_MulFusion, schema::ActivationType_RELU, ElementMulRelu, ElementMulReluInt, nullptr,
+     ElementOptMulRelu, ElementOptMulReluInt},
+    {PrimitiveType_MulFusion, schema::ActivationType_RELU6, ElementMulRelu6, ElementMulRelu6Int, nullptr,
+     ElementOptMulRelu6, ElementOptMulRelu6Int},
+    {PrimitiveType_MulFusion, schema::ActivationType_NO_ACTIVATION, ElementMul, ElementMulInt, nullptr, ElementOptMul,
      ElementOptMulInt},
-    {PrimitiveType_Add, schema::ActivationType_RELU, ElementAddRelu, nullptr, nullptr, ElementOptAddRelu, nullptr},
-    {PrimitiveType_Add, schema::ActivationType_RELU6, ElementAddRelu6, nullptr, nullptr, ElementOptAddRelu6, nullptr},
-    {PrimitiveType_Add, schema::ActivationType_NO_ACTIVATION, ElementAdd, ElementAddInt, nullptr, ElementOptAdd,
+    {PrimitiveType_AddFusion, schema::ActivationType_RELU, ElementAddRelu, nullptr, nullptr, ElementOptAddRelu,
+     nullptr},
+    {PrimitiveType_AddFusion, schema::ActivationType_RELU6, ElementAddRelu6, nullptr, nullptr, ElementOptAddRelu6,
+     nullptr},
+    {PrimitiveType_AddFusion, schema::ActivationType_NO_ACTIVATION, ElementAdd, ElementAddInt, nullptr, ElementOptAdd,
      ElementOptAddInt},
-    {PrimitiveType_Sub, schema::ActivationType_RELU, ElementSubRelu, nullptr, nullptr, ElementOptSubRelu, nullptr},
-    {PrimitiveType_Sub, schema::ActivationType_RELU6, ElementSubRelu6, nullptr, nullptr, ElementOptSubRelu6, nullptr},
-    {PrimitiveType_Sub, schema::ActivationType_NO_ACTIVATION, ElementSub, ElementSubInt, nullptr, ElementOptSub,
+    {PrimitiveType_SubFusion, schema::ActivationType_RELU, ElementSubRelu, nullptr, nullptr, ElementOptSubRelu,
+     nullptr},
+    {PrimitiveType_SubFusion, schema::ActivationType_RELU6, ElementSubRelu6, nullptr, nullptr, ElementOptSubRelu6,
+     nullptr},
+    {PrimitiveType_SubFusion, schema::ActivationType_NO_ACTIVATION, ElementSub, ElementSubInt, nullptr, ElementOptSub,
      ElementOptSubInt},
-    {PrimitiveType_Div, schema::ActivationType_RELU, ElementDivRelu, nullptr, nullptr, ElementOptDivRelu, nullptr},
-    {PrimitiveType_Div, schema::ActivationType_RELU6, ElementDivRelu6, nullptr, nullptr, ElementOptDivRelu6, nullptr},
-    {PrimitiveType_Div, schema::ActivationType_NO_ACTIVATION, ElementDiv, nullptr, nullptr, ElementOptDiv,
+    {PrimitiveType_DivFusion, schema::ActivationType_RELU, ElementDivRelu, nullptr, nullptr, ElementOptDivRelu,
+     nullptr},
+    {PrimitiveType_DivFusion, schema::ActivationType_RELU6, ElementDivRelu6, nullptr, nullptr, ElementOptDivRelu6,
+     nullptr},
+    {PrimitiveType_DivFusion, schema::ActivationType_NO_ACTIVATION, ElementDiv, nullptr, nullptr, ElementOptDiv,
      ElementOptDivInt},
     {PrimitiveType_RealDiv, schema::ActivationType_RELU, ElementDivRelu, nullptr, nullptr, ElementOptDivRelu, nullptr},
     {PrimitiveType_RealDiv, schema::ActivationType_RELU6, ElementDivRelu6, nullptr, nullptr, ElementOptDivRelu6,
@@ -181,8 +229,7 @@ void ArithmeticCPUKernel::InitRunFunction() {
 
   size_t length = sizeof(fun_table) / sizeof(ARITHMETIC_FUNC_INFO_FP32);
   for (size_t i = 0; i < length; i++) {
-    if (fun_table[i].primitive_type_ == param_->op_parameter_.type_ &&
-        fun_table[i].activation_type_ == param_->activation_type_) {
+    if (fun_table[i].primitive_type_ == primitive_type && fun_table[i].activation_type_ == param_->activation_type_) {
       arithmetic_run_ = fun_table[i].func_;
       arithmetic_run_int_ = fun_table[i].int_func_;
       arithmetic_run_bool_ = fun_table[i].bool_func_;
@@ -245,32 +292,6 @@ int ArithmeticCPUKernel::BroadcastRun(void *input0, void *input1, void *output, 
   return RET_OK;
 }
 
-bool ArithmeticCPUKernel::CanBatchScalar() {  // 2 32 240 240,  2 32 1 1
-  if (input0_broadcast_ || input1_broadcast_) {
-    return false;
-  }
-  if (param_->in_elements_num0_ == param_->in_elements_num1_ || param_->in_elements_num0_ == 1 ||
-      param_->in_elements_num1_ == 1) {
-    return false;
-  }
-  size_t break_axis = 0;
-  for (size_t i = 0; i < param_->ndim_; i++) {
-    if (param_->in_shape0_[i] != param_->in_shape1_[i]) {
-      break_axis = i;
-      break;
-    }
-  }
-  if (break_axis < param_->ndim_) {
-    for (size_t i = break_axis; i < param_->ndim_; i++) {
-      if (param_->in_shape1_[i] != 1) {
-        return false;
-      }
-    }
-  }
-  break_pos_ = break_axis;
-  return true;
-}
-
 int ArithmeticCPUKernel::BatchScalarCalc(int task_id) {
   if (break_pos_ < 1) {
     return RET_ERROR;
@@ -301,6 +322,40 @@ int ArithmeticCPUKernel::BatchScalarCalc(int task_id) {
   return ret;
 }
 
+int ArithmeticCPUKernel::BiasCalc(int task_id) {
+  int last_shape = param_->out_shape_[param_->ndim_ - 1];
+  int batch = param_->out_elements_num_ / last_shape;
+  int batch_per_thread = UP_DIV(batch, context_->thread_num_);
+
+  int start_batch = batch_per_thread * task_id;
+  int end_batch = MSMIN(start_batch + batch_per_thread, batch);
+  int batch_size = end_batch - start_batch;
+
+  int stride = last_shape * data_type_len_;
+  int offset = stride * start_batch;
+  int ret = RET_OK;
+  if (param_->in_elements_num0_ > param_->in_elements_num1_) {
+    for (int i = 0; i < batch_size; i++) {
+      ret = Execute(static_cast<uint8_t *>(input0_ptr_) + offset, static_cast<uint8_t *>(input1_ptr_),
+                    static_cast<uint8_t *>(output_ptr_) + offset, last_shape, false);
+      if (ret != RET_OK) {
+        return ret;
+      }
+      offset += stride;
+    }
+  } else {
+    for (int i = 0; i < batch_size; i++) {
+      ret = Execute(static_cast<uint8_t *>(input0_ptr_), static_cast<uint8_t *>(input1_ptr_) + offset,
+                    static_cast<uint8_t *>(output_ptr_) + offset, last_shape, false);
+      if (ret != RET_OK) {
+        return ret;
+      }
+      offset += stride;
+    }
+  }
+  return ret;
+}
+
 int ArithmeticCPUKernel::DoArithmetic(int task_id) {
   auto element_num = out_tensors_[0]->ElementsNum();
   int stride = UP_DIV(element_num, context_->thread_num_);
@@ -308,14 +363,9 @@ int ArithmeticCPUKernel::DoArithmetic(int task_id) {
   if (count <= 0) {
     return RET_OK;
   }
-  /* run opt function, every batch one of input is scalar */
-  if (CanBatchScalar()) {
-    return BatchScalarCalc(task_id);
-  }
   int offset = stride * task_id * data_type_len_;
   /* run opt function, one of input is scalar */
-  if ((param_->in_elements_num0_ == 1 || param_->in_elements_num1_ == 1) &&
-      (arithmetic_opt_run_ != nullptr && arithmetic_opt_run_int_ != nullptr)) {
+  if (isScalarClac()) {  // 2 32 240 240, 1 1 1 1
     if (param_->in_elements_num0_ == 1) {
       return Execute(input0_ptr_, static_cast<uint8_t *>(input1_ptr_) + offset,
                      static_cast<uint8_t *>(output_ptr_) + offset, count, true);
@@ -323,6 +373,14 @@ int ArithmeticCPUKernel::DoArithmetic(int task_id) {
       return Execute(static_cast<uint8_t *>(input0_ptr_) + offset, input1_ptr_,
                      static_cast<uint8_t *>(output_ptr_) + offset, count, true);
     }
+  }
+  /* run opt function, every batch one of input is scalar */
+  if (isBatchScalarCalc()) {  // 2 32 240 240,  2 32 1 1
+    return BatchScalarCalc(task_id);
+  }
+  /* each batch is eltwise calculation */
+  if (isBiasCalc()) {  // 2 240 240 32,    1 1 1 32
+    return BiasCalc(task_id);
   }
   /* need broadcast in runtime */
   if (param_->broadcasting_) {
@@ -333,7 +391,7 @@ int ArithmeticCPUKernel::DoArithmetic(int task_id) {
     }
     return BroadcastRun(input0_ptr_, input1_ptr_, output_ptr_, 0, out_count, stride * task_id);
   }
-  /* no broadcast in runtime */
+  /* all elements eltwise calculation */
   return Execute(static_cast<uint8_t *>(input0_ptr_) + offset, static_cast<uint8_t *>(input1_ptr_) + offset,
                  static_cast<uint8_t *>(output_ptr_) + offset, count, false);
 }
@@ -348,6 +406,10 @@ int ArithmeticsRun(void *cdata, int task_id) {
 }
 
 int ArithmeticCPUKernel::Run() {
+  if (CheckDataType() != RET_OK) {
+    MS_LOG(ERROR) << "ArithmeticCPUKernel check dataType failed.";
+    return RET_ERROR;
+  }
   if (!input0_broadcast_) {
     input0_ptr_ = in_tensors_[0]->data_c();
   }
@@ -358,13 +420,13 @@ int ArithmeticCPUKernel::Run() {
   return ParallelLaunch(this->context_->thread_pool_, ArithmeticsRun, this, context_->thread_num_);
 }
 
-REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Mul, LiteKernelCreator<ArithmeticCPUKernel>)
-REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_Mul, LiteKernelCreator<ArithmeticCPUKernel>)
-REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Add, LiteKernelCreator<ArithmeticCPUKernel>)
-REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_Add, LiteKernelCreator<ArithmeticCPUKernel>)
-REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Sub, LiteKernelCreator<ArithmeticCPUKernel>)
-REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_Sub, LiteKernelCreator<ArithmeticCPUKernel>)
-REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Div, LiteKernelCreator<ArithmeticCPUKernel>)
+REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_MulFusion, LiteKernelCreator<ArithmeticCPUKernel>)
+REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_MulFusion, LiteKernelCreator<ArithmeticCPUKernel>)
+REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_AddFusion, LiteKernelCreator<ArithmeticCPUKernel>)
+REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_AddFusion, LiteKernelCreator<ArithmeticCPUKernel>)
+REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_SubFusion, LiteKernelCreator<ArithmeticCPUKernel>)
+REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_SubFusion, LiteKernelCreator<ArithmeticCPUKernel>)
+REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_DivFusion, LiteKernelCreator<ArithmeticCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_RealDiv, LiteKernelCreator<ArithmeticCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Mod, LiteKernelCreator<ArithmeticCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_Mod, LiteKernelCreator<ArithmeticCPUKernel>)
@@ -382,5 +444,5 @@ REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_FloorDiv, LiteKernelCreator<Ari
 REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_FloorMod, LiteKernelCreator<ArithmeticCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_SquaredDifference, LiteKernelCreator<ArithmeticCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Eltwise, LiteKernelCreator<ArithmeticCPUKernel>)
-REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_Div, LiteKernelCreator<ArithmeticCPUKernel>)
+REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_DivFusion, LiteKernelCreator<ArithmeticCPUKernel>)
 }  // namespace mindspore::kernel

@@ -140,6 +140,9 @@ class Add(_MathBinaryOp):
         Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with higher precision or higher digits among the two inputs.
 
+    Raises:
+        TypeError: If neither `input_x` nor `input_y` is one of the following: Tensor, Number, bool.
+
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
@@ -397,6 +400,11 @@ class ReduceMean(_Reduce):
         - If axis is tuple(int), set as (2, 3), and keep_dims is False,
           the shape of output is :math:`(x_1, x_4, ..., x_R)`.
 
+    Raises:
+        TypeError: If `keep_dims` is not a bool.
+        TypeError: If `input_x` is not a Tensor.
+        ValueError: If `axis` is not one of the following: int, tuple or list.
+
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
@@ -434,6 +442,11 @@ class ReduceSum(_Reduce):
           the shape of output is :math:`(x_1, x_3, ..., x_R)`.
         - If axis is tuple(int), set as (2, 3), and keep_dims is False,
           the shape of output is :math:`(x_1, x_4, ..., x_R)`.
+
+    Raises:
+        TypeError: If `keep_dims` is not a bool.
+        TypeError: If `input_x` is not a Tensor.
+        ValueError: If `axis` is None.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -479,6 +492,11 @@ class ReduceAll(_Reduce):
         - If axis is tuple(int), set as (2, 3), and keep_dims is False,
           the shape of output is :math:`(x_1, x_4, ..., x_R)`.
 
+    Raises:
+        TypeError: If `keep_dims` is not a bool.
+        TypeError: If `input_x` is not a Tensor.
+        ValueError: If `axis` is not one of the following: int, tuple or list.
+
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
@@ -521,6 +539,11 @@ class ReduceAny(_Reduce):
         - If axis is tuple(int), set as (2, 3), and keep_dims is False,
           the shape of output is :math:`(x_1, x_4, ..., x_R)`.
 
+    Raises:
+        TypeError: If `keep_dims` is not a bool.
+        TypeError: If `input_x` is not a Tensor.
+        ValueError: If `axis` is not one of the following: int, tuple or list.
+
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
@@ -562,6 +585,11 @@ class ReduceMax(_Reduce):
           the shape of output is :math:`(x_1, x_3, ..., x_R)`.
         - If axis is tuple(int), set as (2, 3), and keep_dims is False,
           the shape of output is :math:`(x_1, x_4, ..., x_R)`.
+
+    Raises:
+        TypeError: If `keep_dims` is not a bool.
+        TypeError: If `input_x` is not a Tensor.
+        ValueError: If `axis` is not one of the following: int, tuple or list.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -611,6 +639,11 @@ class ReduceMin(_Reduce):
         - If axis is tuple(int), set as (2, 3), and keep_dims is False,
           the shape of output is :math:`(x_1, x_4, ..., x_R)`.
 
+    Raises:
+        TypeError: If `keep_dims` is not a bool.
+        TypeError: If `input_x` is not a Tensor.
+        ValueError: If `axis` is not one of the following: int, tuple or list.
+
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
@@ -649,6 +682,11 @@ class ReduceProd(_Reduce):
           the shape of output is :math:`(x_1, x_3, ..., x_R)`.
         - If axis is tuple(int), set as (2, 3), and keep_dims is False,
           the shape of output is :math:`(x_1, x_4, ..., x_R)`.
+
+    Raises:
+        TypeError: If `keep_dims` is not a bool.
+        TypeError: If `input_x` is not a Tensor.
+        ValueError: If `axis` is not one of the following: int, tuple or list.
 
     Supported Platforms:
         ``Ascend``
@@ -747,6 +785,12 @@ class MatMul(PrimitiveWithCheck):
     Outputs:
         Tensor, the shape of the output tensor is :math:`(N, M)`.
 
+    Raises:
+        TypeError: If `transpose_a` or `transpose_b` is not a bool.
+        ValueError: If the column of matrix dimensions of `input_x` is not equal to
+                    the row of matrix dimensions of `input_y`.
+        ValueError: If length of shape of `input_x` or `input_y` is not equal to 2.
+
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
@@ -800,7 +844,7 @@ class MatMul(PrimitiveWithCheck):
 
 
 class BatchMatMul(MatMul):
-    """
+    r"""
     Computes matrix multiplication between two tensors by batch.
 
     .. math::
@@ -827,7 +871,8 @@ class BatchMatMul(MatMul):
 
     Raises:
         TypeError: If `transpose_a` or `transpose_b` is not a bool.
-        ValueError: If length of shape of `input_x` is less than 3 or not equal to length of shape of `input_y`.
+        ValueError: If length of shape of `input_x` is not equal to length of shape of `input_y` or
+                    length of shape of `input_x` is less than 3.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -1101,6 +1146,9 @@ class Neg(PrimitiveWithInfer):
     Outputs:
         Tensor, has the same shape and dtype as input.
 
+    Raises:
+        TypeError: If `input_x` is not a Tensor.
+
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
@@ -1288,6 +1336,9 @@ class Sub(_MathBinaryOp):
         Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with higher precision or higher digits among the two inputs.
 
+    Raises:
+        TypeError: If neither `input_x` nor `input_y` is a Number or a bool or a Tensor.
+
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
@@ -1335,6 +1386,10 @@ class Mul(_MathBinaryOp):
         Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with higher precision or higher digits among the two inputs.
 
+    Raises:
+        TypeError: If neither `input_x` nor `input_y` is one of the following: Tensor, Number, bool.
+        ValueError: If `input_x` and `input_y` are not the same shape.
+
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
@@ -1378,6 +1433,9 @@ class SquaredDifference(_MathBinaryOp):
         Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with higher precision or higher digits among the two inputs.
 
+    Raises:
+        TypeError: if neither `input_x` nor `input_y` is a Number or a bool or a Tensor.
+
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
@@ -1404,6 +1462,9 @@ class Square(PrimitiveWithCheck):
 
     Outputs:
         Tensor, has the same shape and dtype as the `input_x`.
+
+    Raises:
+        TypeError: If `input_x` is not a Tensor.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -1443,6 +1504,9 @@ class Rsqrt(PrimitiveWithInfer):
 
     Outputs:
         Tensor, has the same type and shape as `input_x`.
+
+    Raises:
+        TypeError: If dtype of `input_x` is neither float16 nor float32.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
@@ -1487,6 +1551,9 @@ class Sqrt(PrimitiveWithCheck):
     Outputs:
         Tensor, has the same shape as the `input_x`.
 
+    Raises:
+        TypeError: If `input_x` is not a Tensor.
+
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
@@ -1524,6 +1591,9 @@ class Reciprocal(PrimitiveWithInfer):
 
     Outputs:
         Tensor, has the same shape as the `input_x`.
+
+    Raises:
+        TypeError: If `input_x` is not a Tensor.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -1581,6 +1651,10 @@ class Pow(_MathBinaryOp):
     Outputs:
         Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with higher precision or higher digits among the two inputs.
+
+    Raises:
+        TypeError: If neither `input_x` nor `input_y` is one of the following: Tensor, Number, bool.
+        ValueError: If `input_x` and `input_y` are not the same shape.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -1938,6 +2012,10 @@ class Minimum(_MathBinaryOp):
         Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with higher precision or higher digits among the two inputs.
 
+    Raises:
+        TypeError: If neither `input_x` nor `input_y` is one of the following: Tensor, Number, bool.
+        ValueError: If `input_x` and `input_y` are not the same shape.
+
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
@@ -1981,6 +2059,10 @@ class Maximum(_MathBinaryOp):
         Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with higher precision or higher digits among the two inputs.
 
+    Raises:
+        TypeError: If neither `input_x` nor `input_y` is one of the following: Tensor, Number, bool.
+        ValueError: If `input_x` and `input_y` are not the same shape.
+
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
@@ -2023,6 +2105,10 @@ class RealDiv(_MathBinaryOp):
     Outputs:
         Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with higher precision or higher digits among the two inputs.
+
+    Raises:
+        TypeError: If neither `input_x` nor `input_y` is one of the following: Tensor, Number, bool.
+        ValueError: If `input_x` and `input_y` are not the same shape.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -2259,6 +2345,9 @@ class TruncateDiv(_MathBinaryOp):
         Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with higher precision or higher digits among the two inputs.
 
+    Raises:
+        TypeError: If neither `input_x` nor `input_y` is one of the following: Tensor, Number, bool.
+
     Supported Platforms:
         ``Ascend``
 
@@ -2292,6 +2381,9 @@ class TruncateMod(_MathBinaryOp):
     Outputs:
         Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with higher precision or higher digits among the two inputs.
+
+    Raises:
+        TypeError: If neither `input_x` nor `input_y` is one of the following: Tensor, Number, bool.
 
     Supported Platforms:
         ``Ascend``
@@ -2486,6 +2578,9 @@ class Xdivy(_MathBinaryOp):
         Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with higher precision or higher digits among the two inputs.
 
+    Raises:
+        TypeError: If neither `input_x` nor `input_y` is one of the following: Tensor, Number, bool.
+
     Supported Platforms:
         ``Ascend``
 
@@ -2524,6 +2619,9 @@ class Xlogy(_MathBinaryOp):
     Outputs:
         Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with higher precision or higher digits among the two inputs.
+
+    Raises:
+        TypeError: If neither `input_x` nor `input_y` is one of the following: Tensor, Number, bool.
 
     Supported Platforms:
         ``Ascend``
@@ -2668,6 +2766,9 @@ class Sinh(PrimitiveWithInfer):
 
     Outputs:
         Tensor, has the same shape as `input_x`.
+
+    Raises:
+        TypeError: If `input_x` is not a Tensor.
 
     Supported Platforms:
         ``Ascend`` ``CPU``
@@ -2873,6 +2974,10 @@ class NotEqual(_LogicBinaryOp):
     Outputs:
         Tensor, the shape is the same as the one after broadcasting,and the data type is bool.
 
+    Raises:
+        TypeError: If neither `input_x` nor `input_y` is one of the following: Tensor, Number, bool.
+        TypeError: If neither `input_x` nor `input_y` is a Tensor.
+
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
@@ -3004,7 +3109,7 @@ class Less(_LogicBinaryOp):
         Tensor, the shape is the same as the one after broadcasting,and the data type is bool.
 
     Raises:
-        TypeError: If neither `input_x` nor `input_y` is a Tensor.
+        TypeError: If neither `input_x` nor `input_y` is one of the following: Tensor, Number, bool.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -3401,6 +3506,10 @@ class NPUGetFloatStatus(PrimitiveWithInfer):
     Outputs:
         Tensor, has the same shape as `input_x`. All the elements in the tensor will be zero.
 
+    Raises:
+        TypeError: If `input_x` is not a Tensor.
+        TypeError: If dtype of `input_x` is neither float16 nor float32.
+
     Supported Platforms:
         ``Ascend``
 
@@ -3566,6 +3675,9 @@ class Sin(PrimitiveWithInfer):
     Outputs:
         Tensor, has the same shape as `input_x`.
 
+    Raises:
+        TypeError: If `input_x` is not a Tensor.
+
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
@@ -3637,11 +3749,6 @@ class NMSWithMask(PrimitiveWithInfer):
         iou_threshold (float): Specifies the threshold of overlap boxes with respect to
             IOU. Default: 0.5.
 
-    Raises:
-        ValueError: If the iou_threshold is not a float number, or if the first dimension
-            of input Tensor is less than or equal to 0, or if the data type of the input
-            Tensor is not float16 or float32.
-
     Inputs:
         - **bboxes** (Tensor) - The shape of tensor is :math:`(N, 5)`. Input bounding boxes.
           `N` is the number of input bounding boxes. Every bounding box
@@ -3658,6 +3765,11 @@ class NMSWithMask(PrimitiveWithInfer):
           valid input bounding boxes.
         - **selected_mask** (Tensor) - The shape of tensor is :math:`(N,)`. A mask list of
           valid output bounding boxes.
+
+    Raises:
+        ValueError: If the `iou_threshold` is not a float number, or if the first dimension
+            of input Tensor is less than or equal to 0, or if the data type of the input
+            Tensor is not float16 or float32.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
@@ -3758,6 +3870,9 @@ class Sign(PrimitiveWithInfer):
     Outputs:
         Tensor, has the same shape and type as the `input_x`.
 
+    Raises:
+        TypeError: If `input_x` is not a Tensor.
+
     Supported Platforms:
         ``Ascend`` ``CPU``
 
@@ -3790,6 +3905,9 @@ class Round(PrimitiveWithInfer):
 
     Outputs:
         Tensor, has the same shape and type as the `input_x`.
+
+    Raises:
+        TypeError: If `input_x` is not a Tensor.
 
     Supported Platforms:
         ``Ascend``
@@ -3827,7 +3945,8 @@ class Tan(PrimitiveWithInfer):
         Tensor, has the same shape as `input_x`.
 
     Raises:
-        TypeError: If dtype of `input_x` is not one of float16, float32, int32.
+        TypeError: If dtype of `input_x` is not one of the following: float16, float32, int32.
+        TypeError: If `input_x` is not a Tensor.
 
     Supported Platforms:
         ``Ascend`` ``CPU``
@@ -3978,6 +4097,10 @@ class SquareSumAll(PrimitiveWithInfer):
     Outputs:
         - **output_y1** (Tensor) - The same type as the `input_x1`.
         - **output_y2** (Tensor) - The same type as the `input_x1`.
+
+    Raises:
+        TypeError: If neither `input_x1` nor `input_x2` is a Tensor.
+        ValueError: If `input_x1` and `input_x2` are not the same shape.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
@@ -4403,7 +4526,7 @@ class IndexAdd(PrimitiveWithInfer):
         axis (int): The dimension along which to index.
 
     Inputs:
-        - **input_x** (Tensor) - The input tensor to add to, with data type float64, float32, float16, int32, int16,
+        - **input_x** (Parameter) - The input tensor to add to, with data type float64, float32, float16, int32, int16,
           int8, uint8.
         - **indices** (Tensor) - The index of `input_x` on the `axis`th dimension to add to, with data type int32.
           The `indices` must be 1D with the size same as the size of the `axis`th dimension of `input_y`. The values
@@ -4428,21 +4551,26 @@ class IndexAdd(PrimitiveWithInfer):
          [ 5.   5.   7.5]
          [ 8.   7.  10.5]]
     """
+    __mindspore_signature__ = (
+        sig.make_sig('input_x', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('indices', dtype=sig.sig_dtype.T1),
+        sig.make_sig('input_y', dtype=sig.sig_dtype.T)
+    )
 
     @prim_attr_register
     def __init__(self, axis, use_lock=True, check_index_bound=True):
         """Initialize InplaceAdd"""
-        self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
+        self.init_prim_io_names(inputs=['input_x', 'indices', 'input_y'], outputs=['output'])
         self.axis = axis
         validator.check_value_type('axis', axis, [int], self.name)
 
     def infer_dtype(self, x_dtype, idx_type, y_dtype):
-        args = {'x': x_dtype, 'y': y_dtype}
+        args = {'input_x': x_dtype, 'input_y': y_dtype}
         valid_type = [mstype.float64, mstype.float32, mstype.float16, mstype.int32, mstype.int16, mstype.int8,
                       mstype.uint8]
         validator.check_tensors_dtypes_same_and_valid(args, valid_type, self.name)
         valid_idx_type = [mstype.int32]
-        validator.check_tensor_dtype_valid("idx_type", idx_type, valid_idx_type, self.name)
+        validator.check_tensor_dtype_valid('indices', idx_type, valid_idx_type, self.name)
         return x_dtype
 
     def infer_shape(self, x_shape, idx_shape, y_shape):

@@ -24,7 +24,7 @@ using mindspore::lite::RET_NULL_PTR;
 using mindspore::lite::RET_OK;
 
 using mindspore::lite::KernelRegistrar;
-using mindspore::schema::PrimitiveType_Pad;
+using mindspore::schema::PrimitiveType_PadFusion;
 namespace mindspore::kernel {
 
 namespace {
@@ -274,7 +274,11 @@ int PadInt8CPUKernel::Run() {
     }
   } else {
     // mirror pad case
-    HandleMirrorPad();
+    error_code = HandleMirrorPad();
+    if (error_code != RET_OK) {
+      MS_LOG(ERROR) << "Handle mirror pad failed, error_code[" << error_code << "]";
+      return error_code;
+    }
 
     error_code = ParallelLaunch(this->context_->thread_pool_, MirrorPadImplInt8, this, context_->thread_num_);
     if (error_code != RET_OK) {
@@ -286,5 +290,5 @@ int PadInt8CPUKernel::Run() {
   return RET_OK;
 }
 
-REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_Pad, LiteKernelCreator<PadInt8CPUKernel>)
+REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_PadFusion, LiteKernelCreator<PadInt8CPUKernel>)
 }  // namespace mindspore::kernel

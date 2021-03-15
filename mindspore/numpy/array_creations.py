@@ -27,12 +27,12 @@ from .._c_expression import Tensor as Tensor_
 from .._c_expression.typing import Float
 
 from .utils import _check_input_for_asarray, _deep_list, _deep_tensor_to_nparray, \
-    _expand, _broadcast_to_shape, _check_input_tensor, _convert_64_to_32, _get_dtype_from_scalar
+    _broadcast_to_shape, _check_input_tensor, _convert_64_to_32, _get_dtype_from_scalar
 from .utils_const import _raise_value_error, _empty, _check_axis_valid, _max, _min, \
     _check_same_type, _is_shape_empty, _check_shape, _check_dtype, _tile_size, _abs, \
     _raise_type_error, _expanded_shape, _check_is_float, _iota, \
     _type_convert, _canonicalize_axis, _list_comprehensions, _ceil
-from .array_ops import transpose, ravel, concatenate, broadcast_arrays, reshape
+from .array_ops import transpose, ravel, concatenate, broadcast_arrays, reshape, broadcast_to
 from .dtypes import nan
 
 # According to official numpy reference, the dimension of a numpy array must be less
@@ -355,9 +355,7 @@ def full(shape, fill_value, dtype=None):
             return F.fill(dtype, shape, fill_value)
         if isinstance(fill_value, (list, tuple)):
             fill_value = asarray_const(fill_value)
-        if isinstance(fill_value, Tensor):
-            fill_value = _expand(fill_value, len(shape))
-        return F.tile(fill_value, _tile_size(fill_value.shape, shape, len(shape)))
+        return broadcast_to(fill_value, shape)
     # if shape contains zero, use c.Tensor()
     return _convert_64_to_32(empty_compile(dtype, shape))
 
@@ -365,9 +363,6 @@ def full(shape, fill_value, dtype=None):
 def arange(start, stop=None, step=None, dtype=None):
     """
     Returns evenly spaced values within a given interval.
-
-    Returns `num` evenly spaced samples, calculated over the interval :math:`[start, stop]`.
-    The endpoint of the interval can optionally be excluded.
 
     Args:
         start(Union[int, float]): Start of interval. The interval includes this value.
@@ -516,7 +511,7 @@ def linspace(start, stop, num=50, endpoint=True, retstep=False, dtype=None, axis
         out = reshape(start, bounds_shape)
     else:  # num == 0
         delta = nan
-        out = _type_convert([], Tensor).astype(dtype)
+        out = _type_convert(Tensor, []).astype(dtype)
     if retstep:
         return out.astype(dtype), delta
     return out.astype(dtype)
@@ -530,11 +525,12 @@ def logspace(start, stop, num=50, endpoint=True, base=10.0, dtype=None, axis=0):
     start) and ends with base ** stop (see endpoint below).
 
     Args:
-        start (Union[int, list(int), tuple(int), tensor]): The starting value of the sequence.
-        stop (Union[int, list(int), tuple(int), tensor]): The end value of the sequence,
-            unless `endpoint` is set to False. In that case, the sequence consists
-            of all but the last of `num + 1` evenly spaced samples, so that `stop`
-            is excluded.  Note that the step size changes when `endpoint` is False.
+        start (Union[int, list(int), tuple(int), tensor]): ``base ** start`` is the starting
+            value of the sequence.
+        stop (Union[int, list(int), tuple(int), tensor]): ``base ** stop`` is the final value of
+            the sequence, unless `endpoint` is False. In that case, ``num + 1`` values are spaced
+            over the interval in log-space, of which all but the last (a sequence of length num)
+            are returned.
         num (int, optional): Number of samples to generate. Default is 50.
         endpoint (bool, optional): If True, `stop` is the last sample. Otherwise, it is
             not included. Default is True.
@@ -692,6 +688,7 @@ def empty(shape, dtype=mstype.float32):
         >>> import mindspore.numpy as np
         >>> output = np.empty((2, 3))
         >>> print(output)
+        # result may vary
         Tensor(shape=[2, 3], dtype=Float32, value=
         <uninitialized>)
     """
@@ -760,9 +757,10 @@ def empty_like(prototype, dtype=None, shape=None):
 
     Examples:
         >>> import mindspore.numpy as np
-        >>> a = [[(1, 2)], onp.ones((1, 2)), [[2, 3]], onp.ones((1, 2))]
+        >>> a = [[(1, 2)], np.ones((1, 2)), [[2, 3]], np.ones((1, 2))]
         >>> output = np.empty_like(a)
         >>> print(output)
+        # result may vary
         Tensor(shape=[4, 1, 2], dtype=Float32, value=
         <uninitialized>)
     """
@@ -873,7 +871,7 @@ def full_like(a, fill_value, dtype=None, shape=None):
 
     Examples:
         >>> import mindspore.numpy as np
-        >>> a = [[(1, 2)], onp.ones((1, 2)), [[2, 3]], onp.ones((1, 2))]
+        >>> a = [[(1, 2)], np.ones((1, 2)), [[2, 3]], np.ones((1, 2))]
         >>> output = np.full_like(a, 0.5)
         >>> print(output)
         [[[0.5 0.5]]
@@ -1032,6 +1030,7 @@ def diagonal(a, offset=0, axis1=0, axis2=1):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> a = np.arange(4).reshape(2,2)
         >>> print(a)
         [[0 1]
@@ -1140,6 +1139,7 @@ def trace(a, offset=0, axis1=0, axis2=1, dtype=None):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> output = np.trace(np.eye(3))
         >>> print(output)
         3.0
@@ -1220,6 +1220,7 @@ def meshgrid(*xi, sparse=False, indexing='xy'):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> x = np.linspace(0, 1, 3)
         >>> y = np.linspace(0, 1, 2)
         >>> xv, yv = np.meshgrid(x, y)
@@ -1443,6 +1444,7 @@ def diag(v, k=0):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> x = np.arange(9).reshape((3,3))
         >>> print(x)
         [[0 1 2]
@@ -1509,6 +1511,7 @@ def diagflat(v, k=0):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> output = np.diagflat(np.asarray([[1,2], [3,4]]))
         >>> print(output)
         [[1 0 0 0]
@@ -1568,6 +1571,7 @@ def diag_indices(n, ndim=2):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> output = np.diag_indices(5, 3)
         >>> print(output)
         (Tensor(shape=[5], dtype=Int32, value= [0, 1, 2, 3, 4]),
@@ -1595,7 +1599,7 @@ def ix_(*args):
         Boolean masks are not supported.
 
     Args:
-        *args (Tensor): 1-D, each sequence should be of integer type.
+        *args (Tensor): 1-D sequences.
 
     Returns:
         Tuple of Tensor, `N` arrays with `N` dimensions each, with `N` the
@@ -1609,6 +1613,7 @@ def ix_(*args):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> ixgrid = np.ix_(np.array([0, 1]), np.array([2, 4]))
         >>> print(ixgrid)
         [Tensor(shape=[2, 1], dtype=Int32, value=

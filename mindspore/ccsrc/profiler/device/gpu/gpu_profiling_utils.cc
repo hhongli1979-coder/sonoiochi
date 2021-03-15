@@ -40,6 +40,8 @@ ProfilingTraceInfo ProfilingUtils::GetProfilingTraceFromEnv(NotNull<const sessio
     return profiling_trace;
   }
 
+  ProfilingTraceInfo empty_info;
+  profiling_trace = empty_info;
   SetTraceIterEnd(cnode_exec_order);
   SetTraceFpStart(cnode_exec_order);
   SetTraceBpEnd(cnode_exec_order);
@@ -92,7 +94,7 @@ void ProfilingUtils::SetTraceFpStart(const std::vector<CNodePtr> &cnode_exec_ord
     if (cnode_exec_order.size() > 1) {
       profiling_trace.trace_fp_start = cnode_exec_order.at(1)->fullname_with_scope();
     } else {
-      MS_LOG(ERROR) << "No Op Behind the GetNext Op" << std::endl;
+      MS_LOG(WARNING) << "No Op Behind the GetNext Op" << std::endl;
     }
   } else {
     profiling_trace.trace_fp_start = first_node->fullname_with_scope();
@@ -172,8 +174,9 @@ std::string ProfilingUtils::GetGraphSecondLastKernelName(const std::vector<CNode
 
 bool ProfilingUtils::IsFirstStep(const uint32_t graph_id) {
   auto iter = is_first_step_map_.find(graph_id);
-  if (iter != is_first_step_map_.end()) {
-    is_first_step_map_[graph_id] = true;
+  if (iter == is_first_step_map_.end()) {
+    is_first_step_map_[graph_id] = false;
+    return true;
   }
   return is_first_step_map_[graph_id];
 }

@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -60,8 +60,7 @@ bool SymbolResolver::Resolve() {
   py::object obj = namespace_->obj();
   std::string symbol = symbol_->symbol();
   if (py::isinstance<py::none>(obj)) {
-    MS_LOG(ERROR) << "Unresolved symbol: " << symbol;
-    return false;
+    MS_EXCEPTION(NameError) << "The name \'" << symbol << "\' is not defined.";
   }
   result_ = python_adapter::CallPyModFn(mod, PYTHON_MOD_RESOLVE_FUNCTION, obj, common::SafeCStr(symbol));
   return true;
@@ -113,6 +112,49 @@ AnfNodePtr ResolveParameterObj(const FuncGraphPtr &func_graph, const py::object 
   return para_node;
 }
 
+void BroadenCNodeAbstract(const FuncGraphPtr &func_graph) {
+  std::vector<AnfNodePtr> nodes = TopoSort(func_graph->get_return(), SuccIncoming, AlwaysInclude);
+  for (const AnfNodePtr &node : nodes) {
+    if (!node->isa<CNode>()) {
+      continue;
+    }
+    auto abstract = node->abstract();
+    if (abstract != nullptr) {
+      node->set_abstract(abstract->Broaden());
+    }
+  }
+}
+
+void ConvertLoadedGraph(const FuncGraphPtr &func_graph, const ValuePtr &value) {
+  if (!value->isa<FuncGraph>()) {
+    return;
+  }
+  auto resolved_graph = value->cast<FuncGraphPtr>();
+  MS_EXCEPTION_IF_NULL(resolved_graph);
+  if (!resolved_graph->has_attr("is_load")) {
+    return;
+  }
+  auto top_graph = Parser::GetTopFuncGraph();
+  std::vector<AnfNodePtr> input_params;
+  for (auto const &param : resolved_graph->parameters()) {
+    auto param_ptr = dyn_cast<Parameter>(param);
+    MS_EXCEPTION_IF_NULL(param_ptr);
+    if (param_ptr->has_default()) {
+      param_ptr->set_func_graph(top_graph);
+      func_graph->add_used_global_parameters(param_ptr);
+
+      // update top_graph
+      top_graph->add_parameter(param_ptr);
+      size_t hyper_param_count = top_graph->hyper_param_count();
+      top_graph->set_hyper_param_count(hyper_param_count + 1);
+    } else {
+      input_params.push_back(param_ptr);
+    }
+  }
+  resolved_graph->set_parameters(input_params);
+  BroadenCNodeAbstract(resolved_graph);
+}
+
 bool ResolveObjectToNode(const FuncGraphPtr &func_graph, const py::object &obj, AnfNodePtr *const node) {
   AnfNodePtr output = nullptr;
   if (py::hasattr(obj, "__parameter__") && py::isinstance<tensor::MetaTensor>(obj)) {
@@ -146,6 +188,7 @@ bool ResolveObjectToNode(const FuncGraphPtr &func_graph, const py::object &obj, 
       return false;
     }
     MS_EXCEPTION_IF_NULL(convert_result);
+    ConvertLoadedGraph(func_graph, convert_result);
     output = NewValueNode(convert_result);
     if (convert_result->isa<tensor::Tensor>()) {
       output = GetMixedPrecisionCastHelp(func_graph, output);
@@ -197,7 +240,7 @@ AnfNodePtr TransformToMakeTupleNodes(const FuncGraphManagerPtr &manager, const F
   return cnode;
 }
 
-// transform the ValueTuple or ValueList of graph/primitive node to make tuple of const graph/primitive node
+// Transform the ValueTuple or ValueList of graph/primitive node to make tuple of const graph/primitive node
 bool TransformVectorFuncValueNode(const FuncGraphManagerPtr &manager, const FuncGraphPtr &func_graph,
                                   const ValueNodePtr &value_node, AnfNodePtr *const transformed) {
   MS_EXCEPTION_IF_NULL(value_node);
@@ -208,18 +251,18 @@ bool TransformVectorFuncValueNode(const FuncGraphManagerPtr &manager, const Func
 
   // (1) The celllist or ordered_cell will be parsed as valuetuple of const graph in it,
   // So if has graph in list, try to replace the node with make tuple of graph value node.
-  // we do this because the graph manager won't investigate the graph inside valuetuple,
+  // We do this because the graph manager won't investigate the graph inside valuetuple,
   // change the vector of graph to be make_tuple of graph value node.
   // (2) the primitive valuetuple or valuelist may encounter to abstract error, make it all
   // independent nodes.
   auto node_tuple_graphs = TransformToMakeTupleNodes(manager, func_graph, value_vec);
-  // replace the ret ptr to be make tuple of graph value node
+  // Replace the ret ptr to be make tuple of graph value node
   *transformed = node_tuple_graphs;
 
   return true;
 }
 
-// resolve the python obj, and if the resovled node is valuenode with graphs, add the graphs to manager
+// Resolve the python obj, and if the resovled node is valuenode with graphs, add the graphs to manager.
 AnfNodePtr ResolveObjectAndAddToManager(const FuncGraphManagerPtr &manager, const py::object &obj,
                                         const AnfNodePtr &node) {
   ScopeGuard scope_guard(node->scope());
@@ -233,7 +276,7 @@ AnfNodePtr ResolveObjectAndAddToManager(const FuncGraphManagerPtr &manager, cons
     manager->AddFuncGraph(new_fg);
   }
 
-  // if the constant node is constant of vector of graph ,add graph to manager
+  // If the constant node is constant of vector of graph, add graph to manager.
   if (IsValueNode<ValueTuple>(resolved_node) || IsValueNode<ValueList>(resolved_node)) {
     (void)TransformVectorFuncValueNode(manager, node->func_graph(), resolved_node->cast<ValueNodePtr>(),
                                        &resolved_node);
@@ -250,10 +293,7 @@ AnfNodePtr ResolveSymbol(const FuncGraphManagerPtr &manager, const NameSpacePtr 
     MS_LOG(EXCEPTION) << "Node " << node->DebugString() << " graph or manager is nullptr";
   }
   SymbolResolver symbol_resolver(name_space, symbol, node);
-  if (!symbol_resolver.Resolve()) {
-    MS_EXCEPTION(TypeError) << "Parse Resolve node failed NodeInfo.";
-  }
-
+  symbol_resolver.Resolve();
   py::object obj = symbol_resolver.result();
   AnfNodePtr resolved_node = ResolveObjectAndAddToManager(manager, obj, node);
   TraceManager::ClearParseOrResolveDebugInfo();

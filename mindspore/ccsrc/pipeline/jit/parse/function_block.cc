@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,14 +17,17 @@
  */
 
 #include "pipeline/jit/parse/function_block.h"
+
 #include <string>
 #include <memory>
+
+#include "pybind11/pybind11.h"
 #include "pipeline/jit/parse/resolve.h"
 #include "pipeline/jit/parse/parse.h"
 #include "frontend/operator/ops.h"
 #include "utils/info.h"
 #include "debug/trace.h"
-#include "pybind11/pybind11.h"
+#include "utils/utils.h"
 
 namespace mindspore {
 namespace py = pybind11;
@@ -37,7 +40,7 @@ FunctionBlock::FunctionBlock(const Parser &parser) : parser_(parser) {
 
 void FunctionBlock::AddPrevBlock(const FunctionBlockPtr &block) { prev_blocks_.push_back(block.get()); }
 
-static bool CanBeIsolateNode(const std::string &var_name, const AnfNodePtr &node) {
+static bool CanBeIsolatedNode(const std::string &var_name, const AnfNodePtr &node) {
   auto cnode = dyn_cast<CNode>(node);
   if (cnode == nullptr || cnode->inputs().empty()) {
     // Not a valid cnode, can not be isolate node.
@@ -46,7 +49,7 @@ static bool CanBeIsolateNode(const std::string &var_name, const AnfNodePtr &node
   auto prim = GetValueNode<PrimitivePtr>(cnode->inputs().at(0));
   if (prim == nullptr) {
     // Not a primitive cnode, it may have side effects or not,
-    // we add it as an isolate node if its name is not '_' or empty.
+    // We add it as an isolate node if its name is not '_' or empty.
     // this means that code like:
     //    _ = func_call()
     // will be ignored even if func_call() has side effects.
@@ -58,7 +61,7 @@ static bool CanBeIsolateNode(const std::string &var_name, const AnfNodePtr &node
   return has_effects;
 }
 
-// write variable records the variable name to corresponding node
+// Write variable records the variable name to corresponding node
 void FunctionBlock::WriteVariable(const std::string &var_name, const AnfNodePtr &node) {
   MS_LOG(DEBUG) << func_graph_->ToString() << " write var " << var_name << " with node " << node->DebugString();
   auto [iter, is_new_name] = vars_.emplace(var_name, std::make_pair(node, false));
@@ -67,18 +70,25 @@ void FunctionBlock::WriteVariable(const std::string &var_name, const AnfNodePtr 
     // add it as an isolate node. for example:
     //   a = print(x)
     //   a = print(y)
-    // when we write variable 'a = print(y)',
+    // When we write variable 'a = print(y)',
     // the cnode 'print(x)' should added as an isolate node.
-    if (!iter->second.second && CanBeIsolateNode(var_name, iter->second.first)) {
-      func_graph_->AddIsolateNode(iter->second.first);
+    auto is_used = iter->second.second;
+    auto hidden_node = iter->second.first;
+    auto is_isolated = CanBeIsolatedNode(var_name, hidden_node);
+    if (!is_used && is_isolated) {
+      MS_LOG(INFO) << "Isolated node found(Hidden), hidden_node: " << hidden_node->DebugString(2) << " is hidden by "
+                   << node->DebugString(2) << " with the same name, var_name: " << var_name << ", block: " << this
+                   << "/" << (func_graph() ? func_graph()->ToString() : "FG(Null)")
+                   << ", Line: " << trace::GetDebugInfo(hidden_node->debug_info(), "", kSourceLineTipDiscard);
+      AddIsolatedNode(hidden_node);
     }
     iter->second = std::make_pair(node, false);
   }
 }
 
-// read variable from predecessors
+// Read variable from predecessors
 AnfNodePtr FunctionBlock::ReadVariable(const std::string &var) {
-  // get var node if it is found
+  // Get var node if it is found
   auto found = vars_.find(var);
   if (found != vars_.end()) {
     auto &node = found->second.first;
@@ -91,7 +101,7 @@ AnfNodePtr FunctionBlock::ReadVariable(const std::string &var) {
     }
     return node;
   }
-  // get var from predecessor block ,if can't get the make a resolve node to it
+  // Get var from predecessor block ,if can't get the make a resolve node to it
   if (matured_) {
     // If only one predecessor block, read the definition of var from it.
     if (prev_blocks_.size() == 1) {
@@ -99,7 +109,7 @@ AnfNodePtr FunctionBlock::ReadVariable(const std::string &var) {
       MS_EXCEPTION_IF_NULL(block);
       return block->ReadVariable(var);
     } else if (prev_blocks_.empty()) {
-      // get namespace and make Resolve
+      // Get namespace and make Resolve
       auto it = var_to_resolve_.find(var);
       if (it != var_to_resolve_.end()) {
         return it->second;
@@ -181,7 +191,7 @@ AnfNodePtr FunctionBlock::MakeResolve(const NameSpacePtr &name_space, const Symb
   return node;
 }
 
-// add input for the block's phi parameter
+// Add input for the block's phi parameter
 void FunctionBlock::SetPhiArgument(const ParameterPtr &phi) {
   std::string var = phi_nodes_[phi];
   MS_LOG(DEBUG) << "graph " << func_graph_->ToString() << " set phi " << phi->ToString() << " for var " << var;
@@ -227,7 +237,7 @@ AnfNodePtr FunctionBlock::SearchReplaceNode(const std::string &var, const Parame
 }
 
 // Check if there is removable unnecessary phi node in this graph.
-// as per the FIRM TR 3.2, a phi node can be remove if:
+// As per the FIRM TR 3.2, a phi node can be remove if:
 // <Quote>
 //    If all arguments of a φ-function are the same value s or the φfunction itself,
 //    then we remove the φ-function and let all users directly uses. We call such a
@@ -255,7 +265,7 @@ bool FunctionBlock::CollectRemovablePhi(const ParameterPtr &phi) {
   if (arg_node != nullptr) {
     MS_LOG(DEBUG) << "graph " << func_graph_->ToString() << " phi " << phi->ToString() << " can be replaced with "
                   << arg_node->DebugString();
-    // replace var with new one. This equal to statement in TR "v0 is immediately replaced by v1."
+    // Replace var with new one. This equal to statement in TR "v0 is immediately replaced by v1."
     WriteVariable(var, arg_node);
     removable_phis_[phi] = arg_node;
     resolve_to_removable_phis_[arg_node] = phi;
@@ -349,11 +359,14 @@ void FunctionBlock::SetStateAssign(const AnfNodePtr &target, const AnfNodePtr &s
   const std::string primitive_name("assign");
   const std::string module_name("mindspore.ops.functional");
   ValueNodePtr assign_op = NewValueNode(prim::GetPythonOps(primitive_name, module_name, true));
-  auto assign = func_graph_->NewCNodeInOrder({assign_op, target, source});
-  func_graph_->AddIsolateNode(assign);
+  auto assign_node = func_graph_->NewCNodeInOrder({assign_op, target, source});
+  MS_LOG(DEBUG) << "Isolated node found(Assign), assign_node: " << assign_node->DebugString(2) << ", block: " << this
+                << "/" << (func_graph() ? func_graph()->ToString() : "FG(Null)")
+                << ", Line: " << trace::GetDebugInfo(assign_node->debug_info(), "", kSourceLineTipDiscard);
+  AddIsolatedNode(assign_node);
 }
 
-void FunctionBlock::FindIsolateVariables() {
+void FunctionBlock::FindIsolatedNodes() {
   //
   // Search isolate nodes from variables, for example,
   // variable 'a' is an isolate node in below code:
@@ -374,7 +387,7 @@ void FunctionBlock::FindIsolateVariables() {
       used.emplace(node);
     }
   }
-  // Add isolate nodes which is unused var but not found in used set.
+  // Add isolated nodes which is unused var but not found in used set.
   for (const auto &var : vars_) {
     auto &node = var.second.first;
     bool is_used = var.second.second;
@@ -382,11 +395,64 @@ void FunctionBlock::FindIsolateVariables() {
       continue;
     }
     auto &var_name = var.first;
-    if (used.find(node) == used.end() && CanBeIsolateNode(var_name, node)) {
-      func_graph_->AddIsolateNode(node);
+    if (used.find(node) == used.end() && CanBeIsolatedNode(var_name, node)) {
+      MS_LOG(INFO) << "Isolated node found(NoUse), node: " << node->DebugString(2) << ", var_name: " << var_name
+                   << ", block: " << this << "/" << (func_graph() ? func_graph()->ToString() : "FG(Null)")
+                   << ", Line: " << trace::GetDebugInfo(node->debug_info(), "", kSourceLineTipDiscard);
+      AddIsolatedNode(node);
     }
   }
 }
 
+void FunctionBlock::AddIsolatedNode(const AnfNodePtr &target) { isolated_nodes_.add(target); }
+
+void FunctionBlock::AttachIsolatedNodesBeforeReturn() {
+  if (isolated_nodes_.size() == 0) {
+    return;
+  }
+
+  std::vector<AnfNodePtr> states;
+  states.emplace_back(NewValueNode(prim::kPrimMakeTuple));
+  for (auto &node : isolated_nodes_) {
+    MS_LOG(DEBUG) << "Adding dependency, node: " << node->DebugString(2) << " in " << func_graph()->ToString();
+    if (node->func_graph() == func_graph()) {
+      states.emplace_back(node);
+    } else {
+      MS_LOG(INFO) << "Ignored FV dependency, node: " << node->DebugString(2) << " in " << func_graph()->ToString();
+    }
+  }
+  isolated_nodes_.clear();
+
+  AnfNodePtr state = nullptr;
+  if (states.size() == 1) {
+    // Only MakeTuple, no state left.
+    return;
+  } else if (states.size() == 2) {
+    // If there are only MakeTuple and another node in states(the states size is 2),
+    // do not need to MakeTuple, just use the node.
+    state = states[1];
+  } else {
+    state = func_graph()->NewCNode(states);
+  }
+
+  AnfNodePtr old_output = nullptr;
+  auto return_node = func_graph()->get_return();
+  if (return_node) {
+    if (return_node->inputs().size() < 1) {
+      MS_LOG(EXCEPTION) << "Length of inputs of output node is less than 2";
+    }
+    old_output = return_node->input(1);
+  } else {
+    old_output = NewValueNode(kNone);
+  }
+  AnfNodePtr stop_grad_node = func_graph()->NewCNode({NewValueNode(prim::kPrimStopGradient), state});
+  CNodePtr depend_node = func_graph()->NewCNode({NewValueNode(prim::kPrimDepend), old_output, stop_grad_node});
+  // We add this attribute for @constexpr use scene, since we must infer them before other nodes.
+  // That means isolated nodes will be evaluated first. It's not complete, but works in most scenes.
+  depend_node->AddAttr(kAttrTopoSortRhsFirst, MakeValue(true));
+  MS_LOG(INFO) << "Attached for side-effect nodes, depend_node: " << depend_node->DebugString()
+               << ", state: " << state->DebugString(2);
+  func_graph()->set_output(depend_node, true);
+}
 }  // namespace parse
 }  // namespace mindspore

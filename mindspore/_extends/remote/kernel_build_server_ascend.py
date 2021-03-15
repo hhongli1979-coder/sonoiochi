@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -14,15 +14,19 @@
 # ============================================================================
 """kernel build server for ascend"""
 import sys
-from mindspore._extends.remote.kernel_build_server import Messager, get_logger
-from mindspore._extends.parallel_compile.tbe_compiler.tbe_process import create_tbe_parallel_process, op_select_format, check_supported
-from mindspore._extends.parallel_compile.akg_compiler.akg_process import create_akg_parallel_process
+import warnings
+from mindspore._extends.remote.kernel_build_server import Messager, get_logger, AkgBuilder
+from mindspore._extends.parallel_compile.tbe_compiler.tbe_process import create_tbe_parallel_process, op_select_format
+from mindspore._extends.parallel_compile.tbe_compiler.tbe_process import check_supported
 
 class TbeBuilder:
     """Tbe building wrapper"""
 
     def __init__(self):
         self.tbe_builder = create_tbe_parallel_process()
+
+    def init_auto_tune_env(self, mode):
+        return self.tbe_builder.init_auto_tune_env(mode)
 
     def create(self):
         return self.tbe_builder.init_process_num()
@@ -38,21 +42,6 @@ class TbeBuilder:
 
     def exit(self):
         self.tbe_builder.exit()
-
-class AkgBuilder:
-    """Akg building wrapper"""
-
-    def __init__(self):
-        pass
-
-    def create(self, process_num, waitime):
-        self.akg_builder = create_akg_parallel_process(process_num, waitime)
-
-    def accept_json(self, json):
-        return self.akg_builder.accept_json(json)
-
-    def compile(self):
-        return self.akg_builder.compile()
 
 class AscendMessager(Messager):
     '''
@@ -74,6 +63,11 @@ class AscendMessager(Messager):
         arg = self.get_message()
         if arg == 'TBE/PRE':
             ans = self.tbe_builder.create()
+            self.send_res(ans)
+        elif arg == "TBE/TUNE":
+            self.send_ack()
+            tune_mode = self.get_message()
+            ans = self.tbe_builder.init_auto_tune_env(tune_mode)
             self.send_res(ans)
         elif arg == 'TBE/START':
             self.send_ack()
@@ -104,7 +98,7 @@ class AscendMessager(Messager):
             process_num_str = self.get_message()
             self.send_ack()
             wait_time_str = self.get_message()
-            self.akg_builder.create(int(process_num_str), int(wait_time_str))
+            self.akg_builder.create(int(process_num_str), int(wait_time_str), "ASCEND")
             self.send_ack()
         elif arg == 'AKG/DATA':
             self.send_ack()
@@ -147,6 +141,7 @@ class AscendMessager(Messager):
         exit()
 
 if __name__ == '__main__':
+    warnings.simplefilter("ignore")
     if len(sys.argv) != 3:
         raise Exception('Incorrect argv: {}'.format(sys.argv))
     get_logger().debug(f"[TRACE] argv: {str(sys.argv)}")

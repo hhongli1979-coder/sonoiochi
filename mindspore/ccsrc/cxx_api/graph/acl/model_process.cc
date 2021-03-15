@@ -102,7 +102,7 @@ Status ModelProcess::ConstructTensors(const std::vector<AclTensorInfo> &acl_tens
   for (size_t i = 0; i < acl_tensor_list.size(); ++i) {
     tensor_list->emplace_back(names[i], data_types[i], shapes[i], nullptr, mem_sizes[i]);
     auto ret = aclrtMemcpy((*tensor_list)[i].MutableData(), (*tensor_list)[i].DataSize(),
-                           acl_tensor_list[i].device_data, acl_tensor_list[i].buffer_size, kind);
+                           acl_tensor_list[i].cur_device_data, acl_tensor_list[i].buffer_size, kind);
     if (ret != ACL_ERROR_NONE) {
       MS_LOG(ERROR) << "Memcpy input " << i << " from " << (is_run_on_device_ ? "host" : "device")
                     << " to host failed, memory size " << acl_tensor_list[i].buffer_size;
@@ -164,7 +164,8 @@ Status ModelProcess::InitInputsBuffer() {
       MS_LOG(WARNING) << "Get name of input " << i << " failed.";
     }
     MS_LOG(INFO) << "Name of input " << i << " is " << input_name;
-    input_infos_.emplace_back(AclTensorInfo{data_mem_buffer, buffer_size, data_type, shape, input_name});
+    input_infos_.emplace_back(
+      AclTensorInfo{data_mem_buffer, data_mem_buffer, buffer_size, data_type, shape, input_name});
   }
   MS_LOG(INFO) << "Create model inputs success";
   return kSuccess;
@@ -246,7 +247,8 @@ Status ModelProcess::InitOutputsBuffer() {
       MS_LOG(WARNING) << "Get name of output " << i << " failed.";
     }
     MS_LOG(INFO) << "Name of input " << i << " is " << output_name;
-    output_infos_.emplace_back(AclTensorInfo{data_mem_buffer, buffer_size, data_type, shape, output_name});
+    output_infos_.emplace_back(
+      AclTensorInfo{data_mem_buffer, data_mem_buffer, buffer_size, data_type, shape, output_name});
   }
   MS_LOG(INFO) << "Create model output success";
   return kSuccess;
@@ -319,46 +321,85 @@ Status ModelProcess::UnLoad() {
   return kSuccess;
 }
 
+size_t ModelProcess::GetDynamicDims(const std::vector<AclTensorInfo> &inputs) {
+  size_t max_num = 0;
+  for (auto input : inputs) {
+    size_t cur_num = std::count(input.dims.begin(), input.dims.end(), -1);
+    if (cur_num > max_num) {
+      max_num = cur_num;
+    }
+  }
+  return max_num;
+}
+
+Status ModelProcess::SetBatchSize(const std::vector<MSTensor> &inputs) {
+  size_t index;
+  aclError ret;
+  for (size_t i = 0; i < inputs.size(); i++) {
+    input_infos_[i].buffer_size = inputs[i].DataSize();
+  }
+  auto *p = reinterpret_cast<const float *>(inputs[inputs.size() - 1].Data().get());
+  MS_EXCEPTION_IF_NULL(p);
+  auto dynamicBatchSize = p[0];
+  ret = aclmdlGetInputIndexByName(model_desc_, ACL_DYNAMIC_TENSOR_NAME, &index);
+  if (ret != ACL_ERROR_NONE) {
+    MS_LOG(ERROR) << "get index failed";
+    return kMCDeviceError;
+  }
+  ret = aclmdlSetDynamicBatchSize(model_id_, inputs_, index, dynamicBatchSize);
+  if (ret != ACL_ERROR_NONE) {
+    MS_LOG(ERROR) << "dynamic batch set failed, modelId is " << model_id_;
+    return kMCDeviceError;
+  }
+  return kSuccess;
+}
+
 Status ModelProcess::CheckAndInitInput(const std::vector<MSTensor> &inputs) {
   aclError ret;
   inputs_ = aclmdlCreateDataset();
+  size_t dynamic_nums = GetDynamicDims(input_infos_);
   // check inputs
   if (inputs.size() != input_infos_.size()) {
     MS_LOG(ERROR) << "Inputs count not match, required count " << input_infos_.size() << ", given count "
                   << inputs.size();
     return kMCInvalidInput;
   }
-  for (size_t i = 0; i < input_infos_.size(); ++i) {
-    if (inputs[i].Shape() != input_infos_[i].dims) {
-      MS_LOG(INFO) << "Note: input " << i << " shape not match, required " << ShapeToString(input_infos_[i].dims)
-                   << ", given " << ShapeToString(inputs[i].Shape());
-    }
-
-    if (inputs[i].DataType() != TransToApiType(input_infos_[i].data_type)) {
-      MS_LOG(INFO) << "Note: input " << i << " data type not match, required "
-                   << TransToApiType(input_infos_[i].data_type) << ", given " << inputs[i].DataType();
-    }
-
-    if (inputs[i].DataSize() != input_infos_[i].buffer_size) {
-      MS_LOG(ERROR) << "Input " << i << " data size not match, required size " << input_infos_[i].buffer_size
-                    << ", given count " << inputs[i].DataSize();
-      return kMCInvalidInput;
+  if (dynamic_nums == 0) {
+    for (size_t i = 0; i < input_infos_.size(); ++i) {
+      if (inputs[i].Shape() != input_infos_[i].dims) {
+        MS_LOG(INFO) << "Note: input " << i << " shape not match, required " << ShapeToString(input_infos_[i].dims)
+                     << ", given " << ShapeToString(inputs[i].Shape());
+      }
+      if (inputs[i].DataType() != TransToApiType(input_infos_[i].data_type)) {
+        MS_LOG(INFO) << "Note: input " << i << " data type not match, required "
+                     << TransToApiType(input_infos_[i].data_type) << ", given " << inputs[i].DataType();
+      }
+      if (inputs[i].DataSize() != input_infos_[i].buffer_size) {
+        MS_LOG(ERROR) << "Input " << i << " data size not match, required size " << input_infos_[i].buffer_size
+                      << ", given count " << inputs[i].DataSize();
+        return kMCInvalidInput;
+      }
     }
   }
   // copy inputs
   for (size_t i = 0; i < input_infos_.size(); ++i) {
-    const auto &info = input_infos_[i];
+    auto &info = input_infos_[i];
     auto input = inputs[i];
-    const void *data = input.MutableData();
-
+    void *data = input.MutableData();
     void *input_buffer = nullptr;
     if (!is_run_on_device_) {
-      ret = aclrtMemcpy(info.device_data, info.buffer_size, data, input.DataSize(), ACL_MEMCPY_HOST_TO_DEVICE);
-      if (ret != ACL_ERROR_NONE) {
-        MS_LOG(ERROR) << "Acl memcpy input " << i << " data to device failed, buffer size " << input.DataSize();
-        return kMCDeviceError;
+      if (input.IsDevice()) {
+        info.cur_device_data = data;
+        input_buffer = info.cur_device_data;
+      } else {
+        info.cur_device_data = info.device_data;
+        ret = aclrtMemcpy(info.cur_device_data, info.buffer_size, data, input.DataSize(), ACL_MEMCPY_HOST_TO_DEVICE);
+        if (ret != ACL_ERROR_NONE) {
+          MS_LOG(ERROR) << "Acl memcpy input " << i << " data to device failed, buffer size " << input.DataSize();
+          return kMCDeviceError;
+        }
+        input_buffer = info.cur_device_data;
       }
-      input_buffer = info.device_data;
     } else {
       input_buffer = const_cast<void *>(data);
     }
@@ -373,6 +414,40 @@ Status ModelProcess::CheckAndInitInput(const std::vector<MSTensor> &inputs) {
       aclDestroyDataBuffer(data_buffer);
       return kMCDeviceError;
     }
+  }
+  if (dynamic_nums == 1) {
+    if (SetBatchSize(inputs) != kSuccess) {
+      MS_LOG(ERROR) << "failed to convert dynamic batch size";
+      return kMCDeviceError;
+    }
+    if (ResetOutputSize() != kSuccess) {
+      MS_LOG(ERROR) << "reset output size failed";
+      return kMCDeviceError;
+    }
+  } else if (dynamic_nums == 2) {
+    MS_LOG(ERROR) << "only dynamic batch size is supported";
+    return kMCInvalidInput;
+  }
+  return kSuccess;
+}
+
+Status ModelProcess::ResetOutputSize() {
+  aclDataType output_type;
+  aclError ret;
+  size_t output_size = aclmdlGetNumOutputs(model_desc_);
+  for (size_t index = 0; index < output_size; index++) {
+    size_t dims = 1;
+    struct aclmdlIODims output_dims;
+    ret = aclmdlGetCurOutputDims(model_desc_, index, &output_dims);
+    if (ret != ACL_ERROR_NONE) {
+      MS_LOG(ERROR) << "get output dim error.";
+      return kMCDeviceError;
+    }
+    for (size_t i = 0; i < output_dims.dimCount; i++) {
+      dims *= output_dims.dims[i];
+    }
+    output_type = aclmdlGetOutputDataType(model_desc_, index);
+    output_infos_[index].buffer_size = dims * aclDataTypeSize(output_type);
   }
   return kSuccess;
 }

@@ -21,23 +21,21 @@ namespace ps {
 void ParameterServer::Run(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_LOG(INFO) << "PServer starts connecting to scheduler and workers...";
-  core::ClusterMetadata::instance()->Init(
-    PSContext::instance()->initial_worker_num(), PSContext::instance()->initial_server_num(),
-    PSContext::instance()->scheduler_host(), PSContext::instance()->scheduler_port());
+  server_node_ = std::make_shared<core::ServerNode>();
+
   MS_LOG(INFO) << "PServer connected successfully.";
   if (!PSContext::instance()->is_server()) {
     MS_LOG(INFO) << "This is not the Server node.";
     return;
   }
   Init(func_graph);
-  server_node_.Start();
-  rank_id_ = server_node_.rank_id();
-  PSContext::instance()->SetPSRankId(rank_id_);
+  server_node_->Start();
+  PSContext::instance()->SetPSRankId(server_node_->rank_id());
   thread_->join();
   SyncEmbeddingTables();
   MS_LOG(INFO) << "PServer finished updating models, starts finalizing...";
-  server_node_.Finish();
-  server_node_.Stop();
+  server_node_->Finish();
+  server_node_->Stop();
   MS_LOG(INFO) << "PServer finalized successfully.";
 }
 
@@ -49,7 +47,14 @@ bool ParameterServer::Init(const FuncGraphPtr &func_graph) {
   handler_->Init();
 
   InitOptimInfoBuilders();
-  server_node_.set_handler(*handler_);
+  server_node_->set_handler(*handler_);
+  server_node_->set_event_callback([&](const core::NodeEvent &event) {
+    if ((event == core::NodeEvent::CLUSTER_TIMEOUT) ||
+        (event == core::NodeEvent::SCHEDULER_TIMEOUT || (event == core::NodeEvent::NODE_TIMEOUT))) {
+      MS_LOG(ERROR) << "Trigger timeout event:" << event << " begin to exit the system!";
+      Finalize();
+    }
+  });
   thread_.reset(new std::thread(&ParameterServer::UpdateWeights, this));
   GetEmbeddingTableParamPtr();
   return true;
@@ -109,22 +114,22 @@ void ParameterServer::InitOptimInputsShape(const Keys &keys, const Values &value
       MS_EXCEPTION_IF_NULL(cnode);
       if (optim_name == kSparseAdam) {
         std::shared_ptr<PServerKernel> optimizer =
-          std::make_shared<kernel::ps::SparseApplyAdamPSKernel>(rank_id_, pserver_num_, worker_num_);
+          std::make_shared<kernel::ps::SparseApplyAdamPSKernel>(server_node_->rank_id(), pserver_num_, worker_num_);
         optimizer->InitKernel(cnode, optim_inputs_shape_[key]);
         optimizers_[key] = optimizer;
       } else if (optim_name == kSparseLazyAdam) {
         std::shared_ptr<PServerKernel> optimizer =
-          std::make_shared<kernel::ps::SparseApplyLazyAdamPSKernel>(rank_id_, pserver_num_, worker_num_);
+          std::make_shared<kernel::ps::SparseApplyLazyAdamPSKernel>(server_node_->rank_id(), pserver_num_, worker_num_);
         optimizer->InitKernel(cnode, optim_inputs_shape_[key]);
         optimizers_[key] = optimizer;
       } else if (optim_name == kApplyMomentum) {
         std::shared_ptr<PServerKernel> optimizer =
-          std::make_shared<kernel::ps::ApplyMomentumPSKernel>(rank_id_, pserver_num_, worker_num_);
+          std::make_shared<kernel::ps::ApplyMomentumPSKernel>(server_node_->rank_id(), pserver_num_, worker_num_);
         optimizer->InitKernel(cnode, optim_inputs_shape_[key]);
         optimizers_[key] = optimizer;
       } else if (optim_name == kSparseFtrl) {
         std::shared_ptr<PServerKernel> optimizer =
-          std::make_shared<kernel::ps::SparseApplyFtrlPSKernel>(rank_id_, pserver_num_, worker_num_);
+          std::make_shared<kernel::ps::SparseApplyFtrlPSKernel>(server_node_->rank_id(), pserver_num_, worker_num_);
         optimizer->InitKernel(cnode, optim_inputs_shape_[key]);
         optimizers_[key] = optimizer;
       }
@@ -135,7 +140,7 @@ void ParameterServer::InitOptimInputsShape(const Keys &keys, const Values &value
 void ParameterServer::InitWeight(const Key &key, const WeightPtr &weight) {
   MS_EXCEPTION_IF_NULL(weight);
   if ((weights_.count(key) == 0) || (is_embedding_[key] && weights_.count(key) != 0)) {
-    MS_LOG(INFO) << "Initializing weight for key " << key << ", server rank " << rank_id_;
+    MS_LOG(INFO) << "Initializing weight for key " << key << ", server rank " << server_node_->rank_id();
     weights_[key] = weight;
     tokens_[key] = 0;
     is_embedding_[key] = false;
@@ -156,7 +161,7 @@ void ParameterServer::InitEmbeddingTable(
   MS_EXCEPTION_IF_NULL(shapes);
   if (weights_.count(key) == 0) {
     std::shared_ptr<PServerKernel> lookup =
-      std::make_shared<kernel::ps::EmbeddingLookUpPSKernel>(rank_id_, pserver_num_, worker_num_);
+      std::make_shared<kernel::ps::EmbeddingLookUpPSKernel>(server_node_->rank_id(), pserver_num_, worker_num_);
     lookup->InitKernel(shapes);
     embedding_lookup_ops_[key] = lookup;
 
@@ -235,7 +240,7 @@ void ParameterServer::UpdateWeights() {
             [](std::shared_ptr<std::vector<size_t>> input_shapes) -> std::vector<size_t> { return *input_shapes; });
         }
         optimizer->ReInit(shapes);
-        optim_info->ComputeMean(shapes, worker_num_, pserver_num_, rank_id_);
+        optim_info->ComputeMean(shapes, worker_num_, pserver_num_, server_node_->rank_id());
         optimizer->Execute(inputs, workspaces, outputs);
         optim_info->Reset();
       }
@@ -287,7 +292,6 @@ WeightPtr ParameterServer::weight(const Key &key) {
     MS_LOG(EXCEPTION) << "Invalid weight key " << key;
   }
   WeightPtr weight_ptr = weights_[key];
-  MS_LOG(DEBUG) << "The weight ptr size is:" << weight_ptr->size();
   MS_EXCEPTION_IF_NULL(weight_ptr);
   WeightPtr copy_weight_ptr = std::make_shared<std::vector<float>>(weight_ptr->size(), 0);
   MS_EXCEPTION_IF_NULL(copy_weight_ptr);
@@ -484,28 +488,39 @@ void ParameterServer::ServerHandler::Init() {
   handlers_[kFinalizeCmd] = &ServerHandler::HandleFinalize;
   handlers_[kPushCmd] = &ServerHandler::HandlePushReq;
   handlers_[kPullCmd] = &ServerHandler::HandlePullReq;
+  commands_[kInitWeightsCmd] = "kInitWeightsCmd";
+  commands_[kInitWeightToOptimIdCmd] = "kInitWeightToOptimIdCmd";
+  commands_[kInitOptimInputsShapeCmd] = "kInitOptimInputsShapeCmd";
+  commands_[kInitEmbeddingsCmd] = "kInitEmbeddingsCmd";
+  commands_[kCheckReadyForPushCmd] = "kCheckReadyForPushCmd";
+  commands_[kCheckReadyForPullCmd] = "kCheckReadyForPullCmd";
+  commands_[kEmbeddingLookupCmd] = "kEmbeddingLookupCmd";
+  commands_[kUpdateEmbeddingsCmd] = "kUpdateEmbeddingsCmd";
+  commands_[kFinalizeCmd] = "kFinalizeCmd";
+  commands_[kPushCmd] = "kPushCmd";
+  commands_[kPullCmd] = "kPullCmd";
 }
 
 void ParameterServer::ServerHandler::operator()(std::shared_ptr<core::TcpConnection> conn,
                                                 std::shared_ptr<core::MessageMeta> meta, DataPtr data, size_t size) {
   auto output = std::make_shared<std::vector<unsigned char>>();
-  MS_LOG(INFO) << "The command is:" << meta->user_cmd();
-  if (handlers_.count(meta->user_cmd()) == 0) {
+  if (commands_.count(meta->user_cmd()) == 0) {
     MS_LOG(EXCEPTION) << "The command:" << meta->user_cmd() << " is not supported!";
   }
+  MS_LOG(INFO) << "The command is:" << commands_[meta->user_cmd()];
 
   auto &handler_ptr = handlers_[meta->user_cmd()];
   (this->*handler_ptr)(data, size, output);
-  std::shared_ptr<unsigned char> res(new unsigned char[output->size()]);
   MS_LOG(DEBUG) << "The output size is:" << output->size();
-  if (output->size() > 0) {
-    int ret = memcpy_s(res.get(), output->size(), output->data(), output->size());
-    if (ret != 0) {
-      MS_LOG(EXCEPTION) << "The memcpy_s error, errorno(" << ret << ")";
-    }
-  }
 
-  ps_->server_node_.Response(conn, meta, res, output->size());
+  if (output->size() > 0) {
+    ps_->server_node_->Response(conn, meta, output->data(), output->size());
+  } else {
+    // If the size of the output is 0, then constructed an empty string, Because the Response function is a synchronous,
+    // the res variable  will be automatically recycled after calling the Response function
+    std::string res;
+    ps_->server_node_->Response(conn, meta, res.data(), res.length());
+  }
   MS_LOG(DEBUG) << "The request id is:" << meta->request_id() << " the current time is:"
                 << std::chrono::time_point_cast<std::chrono::microseconds>(std::chrono::high_resolution_clock::now())
                      .time_since_epoch()
@@ -682,6 +697,7 @@ void ParameterServer::ServerHandler::HandleEmbeddingLookup(DataPtr data, size_t 
   *res_data.mutable_keys() = {input.keys().begin(), input.keys().end()};
 
   ps_->DoEmbeddingLookup(key, keys, &res_data);
+
   res->resize(res_data.ByteSizeLong());
   int ret =
     memcpy_s(res->data(), res_data.ByteSizeLong(), res_data.SerializeAsString().data(), res_data.ByteSizeLong());

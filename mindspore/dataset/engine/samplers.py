@@ -25,7 +25,6 @@ import mindspore._c_dataengine as cde
 import mindspore.dataset as ds
 from ..core import validator_helpers as validator
 
-
 def select_sampler(num_samples, input_sampler, shuffle, num_shards, shard_id):
     """
     Create sampler based on user input.
@@ -40,22 +39,6 @@ def select_sampler(num_samples, input_sampler, shuffle, num_shards, shard_id):
     Returns:
         Sampler, sampler selected based on user input.
     """
-
-    def _is_iterable(obj):
-        try:
-            iter(obj)
-        except TypeError:
-            return False
-        return True
-
-    def _get_sample_ids_as_list(sampler, number_of_samples=None):
-        if number_of_samples is None:
-            return list(sampler)
-
-        if isinstance(sampler, list):
-            return sampler[:number_of_samples]
-
-        return [sample_id for sample_id, _ in zip(sampler, range(number_of_samples))]
 
     if input_sampler is not None:
         # If the user provided a sampler, then it doesn't matter what the other args are because
@@ -73,8 +56,11 @@ def select_sampler(num_samples, input_sampler, shuffle, num_shards, shard_id):
                 ' shard_id: {}, shuffle: {}.'.format(num_samples, num_shards, shard_id, shuffle))
         if isinstance(input_sampler, BuiltinSampler):
             return input_sampler
-        if not isinstance(input_sampler, str) and _is_iterable(input_sampler):
-            return SubsetSampler(_get_sample_ids_as_list(input_sampler, num_samples))
+        if not isinstance(input_sampler, str) and isinstance(input_sampler, (np.ndarray, list)):
+            return SubsetSampler(input_sampler, num_samples)
+        if not isinstance(input_sampler, str) and validator.is_iterable(input_sampler):
+            # in this case, the user passed in their own sampler object that's not of type BuiltinSampler
+            return IterSampler(input_sampler, num_samples)
         if isinstance(input_sampler, int):
             return SubsetSampler([input_sampler])
         raise TypeError('Unsupported sampler object of type ({})'.format(type(input_sampler)))
@@ -222,14 +208,12 @@ class Sampler(BuiltinSampler):
     dataset_size and num_samples will be set by dataset once a dataset iterator is created.
 
     Examples:
-        >>> import mindspore.dataset as ds
+        >>> class ReverseSampler(ds.Sampler):
+        ...     def __iter__(self):
+        ...         for i in range(self.dataset_size - 1, -1, -1):
+        ...             yield i
         >>>
-        >>> class ReverseSampler(ds,Sampler):
-        >>>     def __iter__(self):
-        >>>         for i in range(self.dataset_size - 1, -1, -1):
-        >>>             yield i
-        >>>
-        >>> ds = ds.ImageFolderDataset(path, sampler=ReverseSampler())
+        >>> ds = ds.ImageFolderDataset(image_folder_dataset_dir, sampler=ReverseSampler())
     """
 
     def __init__(self, num_samples=None):
@@ -258,6 +242,7 @@ class Sampler(BuiltinSampler):
 
     # Indices fetcher
     # Do not override this method!
+    # pylint: disable=missing-docstring
     def _get_indices(self):
         sampler_iter = iter(self)
         ret = []
@@ -267,7 +252,10 @@ class Sampler(BuiltinSampler):
                 ret.append(idx)
             except StopIteration:
                 break
-        return np.array(ret)
+        indices = np.array(ret)
+        if indices.dtype == object:
+            raise RuntimeError("Fetched indices can not be converted to a valid ndarray.")
+        return indices
 
     # Instance fetcher
     # Do not override this method!
@@ -621,7 +609,7 @@ class SubsetSampler(BuiltinSampler):
     Samples the elements from a sequence of indices.
 
     Args:
-        indices (list[int]): A sequence of indices.
+        indices (Any iterable python object but string): A sequence of indices.
         num_samples (int, optional): Number of elements to sample (default=None, all elements).
 
     Examples:
@@ -640,13 +628,14 @@ class SubsetSampler(BuiltinSampler):
     """
 
     def __init__(self, indices, num_samples=None):
-        if not isinstance(indices, list):
-            indices = [indices]
+        def _get_sample_ids_as_list(sampler, number_of_samples=None):
+            if number_of_samples is None:
+                return list(sampler)
 
-        for i, item in enumerate(indices):
-            if not isinstance(item, int):
-                raise TypeError("SubsetSampler: Type of indices element must be int, "
-                                "but got list[{}]: {}, type: {}.".format(i, item, type(item)))
+            if isinstance(sampler, list):
+                return sampler[:number_of_samples]
+
+            return [sample_id for sample_id, _ in zip(sampler, range(number_of_samples))]
 
         if num_samples is not None:
             if not isinstance(num_samples, int):
@@ -654,6 +643,18 @@ class SubsetSampler(BuiltinSampler):
             if num_samples < 0 or num_samples > validator.INT64_MAX:
                 raise ValueError("num_samples exceeds the boundary between {} and {}(INT64_MAX)!"
                                  .format(0, validator.INT64_MAX))
+
+        if not isinstance(indices, str) and validator.is_iterable(indices):
+            indices = _get_sample_ids_as_list(indices, num_samples)
+        elif isinstance(indices, int):
+            indices = [indices]
+        else:
+            raise TypeError('Unsupported sampler object of type ({})'.format(type(indices)))
+
+        for i, item in enumerate(indices):
+            if not isinstance(item, (int, np.integer)):
+                raise TypeError("SubsetSampler: Type of indices element must be int, "
+                                "but got list[{}]: {}, type: {}.".format(i, item, type(item)))
 
         self.indices = indices
         super().__init__(num_samples)
@@ -697,15 +698,11 @@ class SubsetRandomSampler(SubsetSampler):
         num_samples (int, optional): Number of elements to sample (default=None, all elements).
 
     Examples:
-        >>> import mindspore.dataset as ds
-        >>>
-        >>> dataset_dir = "path/to/imagefolder_directory"
-        >>>
         >>> indices = [0, 1, 2, 3, 7, 88, 119]
         >>>
-        >>> # creates a SubsetRandomSampler, will sample from the provided indices
+        >>> # create a SubsetRandomSampler, will sample from the provided indices
         >>> sampler = ds.SubsetRandomSampler(indices)
-        >>> data = ds.ImageFolderDataset(dataset_dir, num_parallel_workers=8, sampler=sampler)
+        >>> data = ds.ImageFolderDataset(image_folder_dataset_dir, num_parallel_workers=8, sampler=sampler)
 
     Raises:
         TypeError: If type of indices element is not a number.
@@ -728,6 +725,42 @@ class SubsetRandomSampler(SubsetSampler):
         c_child_sampler = self.parse_child_for_minddataset()
         c_sampler.add_child(c_child_sampler)
         return c_sampler
+
+
+class IterSampler(Sampler):
+    """
+    User provided an iterable object without inheriting from our Sampler class.
+
+    Note:
+        This class exists to allow handshake logic between dataset operators and user defined samplers.
+        By constructing this object we avoid the user having to inherit from our Sampler class.
+
+    Args:
+        sampler (iterable object): an user defined iterable object.
+        num_samples (int, optional): Number of elements to sample (default=None, all elements).
+
+    Examples:
+        >>> class MySampler():
+        >>>     def __iter__(self):
+        >>>         for i in range(99, -1, -1):
+        >>>             yield i
+
+        >>> # creates an IterSampler
+        >>> sampler = ds.IterSampler(sampler=MySampler())
+        >>> dataset = ds.ImageFolderDataset(image_folder_dataset_dir,
+        ...                                 num_parallel_workers=8,
+        ...                                 sampler=sampler)
+
+     """
+
+    def __init__(self, sampler, num_samples=None):
+        if num_samples is None:
+            num_samples = len(list(sampler))
+        super().__init__(num_samples=num_samples)
+        self.sampler = sampler
+
+    def __iter__(self):
+        return iter(self.sampler)
 
 
 class WeightedRandomSampler(BuiltinSampler):

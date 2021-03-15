@@ -21,14 +21,21 @@
 
 constexpr auto kGlobalContextDeviceTarget = "mindspore.ascend.globalcontext.device_target";
 constexpr auto kGlobalContextDeviceID = "mindspore.ascend.globalcontext.device_id";
+constexpr auto kGlobalContextDumpCfgPath = "mindspore.ascend.globalcontext.dump_config_file_path";
 constexpr auto kModelOptionInsertOpCfgPath = "mindspore.option.insert_op_config_file_path";  // aipp config file
 constexpr auto kModelOptionInputFormat = "mindspore.option.input_format";                    // nchw or nhwc
+constexpr auto kModelOptionInputShapeMap = "mindspore.option.input_shape_map";
 constexpr auto kModelOptionInputShape = "mindspore.option.input_shape";
 // Mandatory while dynamic batch: e.g. "input_op_name1: n1,c2,h3,w4;input_op_name2: n4,c3,h2,w1"
 constexpr auto kModelOptionOutputType = "mindspore.option.output_type";  // "FP32", "UINT8" or "FP16", default as "FP32"
 constexpr auto kModelOptionPrecisionMode = "mindspore.option.precision_mode";
 // "force_fp16", "allow_fp32_to_fp16", "must_keep_origin_dtype" or "allow_mix_precision", default as "force_fp16"
 constexpr auto kModelOptionOpSelectImplMode = "mindspore.option.op_select_impl_mode";
+constexpr auto KModelOptionFusionSwitchCfgPath = "mindspore.option.fusion_switch_config_file_path";
+// "False": Inference with native backend, "True": Inference with Tensor-RT engine, default as "False"
+constexpr auto kModelOptionGpuTrtInferMode = "mindspore.option.gpu_trt_infer_mode";
+constexpr auto kModelOptionDynamicBatchSize = "mindspore.option.dynamic_batch_size";
+constexpr auto kModelOptionDynamicImageSize = "mindspore.option.dynamic_image_size";
 
 namespace mindspore {
 struct Context::Data {
@@ -93,6 +100,23 @@ uint32_t GlobalContext::GetGlobalDeviceID() {
   return GetValue<uint32_t>(global_context, kGlobalContextDeviceID);
 }
 
+void GlobalContext::SetGlobalDumpConfigPath(const std::vector<char> &cfg_path) {
+  auto global_context = GetGlobalContext();
+  MS_EXCEPTION_IF_NULL(global_context);
+  if (global_context->data == nullptr) {
+    global_context->data = std::make_shared<Data>();
+    MS_EXCEPTION_IF_NULL(global_context->data);
+  }
+  global_context->data->params[kGlobalContextDumpCfgPath] = CharToString(cfg_path);
+}
+
+std::vector<char> GlobalContext::GetGlobalDumpConfigPathChar() {
+  auto global_context = GetGlobalContext();
+  MS_EXCEPTION_IF_NULL(global_context);
+  const std::string &ref = GetValue<std::string>(global_context, kGlobalContextDumpCfgPath);
+  return StringToChar(ref);
+}
+
 void ModelContext::SetInsertOpConfigPath(const std::shared_ptr<Context> &context, const std::vector<char> &cfg_path) {
   MS_EXCEPTION_IF_NULL(context);
   if (context->data == nullptr) {
@@ -138,6 +162,17 @@ std::vector<char> ModelContext::GetInputShapeChar(const std::shared_ptr<Context>
   return StringToChar(ref);
 }
 
+void ModelContext::SetInputShapeMap(const std::shared_ptr<Context> &context,
+                                    const std::map<int, std::vector<int>> &shape) {
+  MS_EXCEPTION_IF_NULL(context);
+  context->data->params[kModelOptionInputShapeMap] = shape;
+}
+
+std::map<int, std::vector<int>> ModelContext::GetInputShapeMap(const std::shared_ptr<Context> &context) {
+  MS_EXCEPTION_IF_NULL(context);
+  return GetValue<std::map<int, std::vector<int>>>(context, kModelOptionInputShapeMap);
+}
+
 void ModelContext::SetOutputType(const std::shared_ptr<Context> &context, enum DataType output_type) {
   MS_EXCEPTION_IF_NULL(context);
   if (context->data == nullptr) {
@@ -180,6 +215,57 @@ void ModelContext::SetOpSelectImplMode(const std::shared_ptr<Context> &context,
 std::vector<char> ModelContext::GetOpSelectImplModeChar(const std::shared_ptr<Context> &context) {
   MS_EXCEPTION_IF_NULL(context);
   const std::string &ref = GetValue<std::string>(context, kModelOptionOpSelectImplMode);
+  return StringToChar(ref);
+}
+
+void ModelContext::SetFusionSwitchConfigPath(const std::shared_ptr<Context> &context,
+                                             const std::vector<char> &cfg_path) {
+  MS_EXCEPTION_IF_NULL(context);
+  if (context->data == nullptr) {
+    context->data = std::make_shared<Data>();
+    MS_EXCEPTION_IF_NULL(context->data);
+  }
+  context->data->params[KModelOptionFusionSwitchCfgPath] = CharToString(cfg_path);
+}
+
+std::vector<char> ModelContext::GetFusionSwitchConfigPathChar(const std::shared_ptr<Context> &context) {
+  MS_EXCEPTION_IF_NULL(context);
+  const std::string &ref = GetValue<std::string>(context, KModelOptionFusionSwitchCfgPath);
+  return StringToChar(ref);
+}
+
+void ModelContext::SetGpuTrtInferMode(const std::shared_ptr<Context> &context,
+                                      const std::vector<char> &gpu_trt_infer_mode) {
+  MS_EXCEPTION_IF_NULL(context);
+  if (context->data == nullptr) {
+    context->data = std::make_shared<Data>();
+    MS_EXCEPTION_IF_NULL(context->data);
+  }
+  context->data->params[kModelOptionGpuTrtInferMode] = CharToString(gpu_trt_infer_mode);
+}
+
+std::vector<char> ModelContext::GetGpuTrtInferModeChar(const std::shared_ptr<Context> &context) {
+  MS_EXCEPTION_IF_NULL(context);
+  const std::string &ref = GetValue<std::string>(context, kModelOptionGpuTrtInferMode);
+  return StringToChar(ref);
+}
+
+void ModelContext::SetDynamicBatchSize(const std::shared_ptr<Context> &context, const std::vector<size_t> &batch_size) {
+  MS_EXCEPTION_IF_NULL(context);
+  if (context->data == nullptr) {
+    context->data = std::make_shared<Data>();
+    MS_EXCEPTION_IF_NULL(context->data);
+  }
+  std::string batchs = "";
+  for (auto bs : batch_size) {
+    batchs += std::to_string(bs) + ",";
+  }
+  context->data->params[kModelOptionDynamicBatchSize] = batchs;
+}
+
+std::vector<char> ModelContext::GetDynamicBatchSizeChar(const std::shared_ptr<Context> &context) {
+  MS_EXCEPTION_IF_NULL(context);
+  const std::string &ref = GetValue<std::string>(context, kModelOptionDynamicBatchSize);
   return StringToChar(ref);
 }
 }  // namespace mindspore

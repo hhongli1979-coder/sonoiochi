@@ -30,19 +30,21 @@
 
 namespace mindspore {
 static std::map<std::string, int64_t> DataFormatToEnumMap = {
-  {"NCHW", Format::NCHW}, {"NHWC", Format::NHWC},     {"NHWC4", Format::NHWC4},
-  {"HWKC", Format::HWKC}, {"HWCK", Format::HWCK},     {"KCHW", Format::KCHW},
-  {"CKHW", Format::CKHW}, {"KHWC", Format::KHWC},     {"CHWK", Format::CHWK},
-  {"HW", Format::HW},     {"HW4", Format::HW4},       {"NC", Format::NC},
-  {"NC4", Format::NC4},   {"NC4HW4", Format::NC4HW4}, {"NUM_OF_FORMAT", Format::NUM_OF_FORMAT},
+  {"NCHW", Format::NCHW},   {"NHWC", Format::NHWC},     {"NHWC4", Format::NHWC4},
+  {"HWKC", Format::HWKC},   {"HWCK", Format::HWCK},     {"KCHW", Format::KCHW},
+  {"CKHW", Format::CKHW},   {"KHWC", Format::KHWC},     {"CHWK", Format::CHWK},
+  {"HW", Format::HW},       {"HW4", Format::HW4},       {"NC", Format::NC},
+  {"NC4", Format::NC4},     {"NC4HW4", Format::NC4HW4}, {"NUM_OF_FORMAT", Format::NUM_OF_FORMAT},
+  {"NCDHW", Format::NCDHW},
 };
 
 static std::map<int64_t, std::string> DataFormatToStrMap = {
-  {Format::NCHW, "NCHW"}, {Format::NHWC, "NHWC"},     {Format::NHWC4, "NHWC4"},
-  {Format::HWKC, "HWKC"}, {Format::HWCK, "HWCK"},     {Format::KCHW, "KCHW"},
-  {Format::CKHW, "CKHW"}, {Format::KHWC, "KHWC"},     {Format::CHWK, "CHWK"},
-  {Format::HW, "HW"},     {Format::HW4, "HW4"},       {Format::NC, "NC"},
-  {Format::NC4, "NC4"},   {Format::NC4HW4, "NC4HW4"}, {Format::NUM_OF_FORMAT, "NUM_OF_FORMAT"},
+  {Format::NCHW, "NCHW"},   {Format::NHWC, "NHWC"},     {Format::NHWC4, "NHWC4"},
+  {Format::HWKC, "HWKC"},   {Format::HWCK, "HWCK"},     {Format::KCHW, "KCHW"},
+  {Format::CKHW, "CKHW"},   {Format::KHWC, "KHWC"},     {Format::CHWK, "CHWK"},
+  {Format::HW, "HW"},       {Format::HW4, "HW4"},       {Format::NC, "NC"},
+  {Format::NC4, "NC4"},     {Format::NC4HW4, "NC4HW4"}, {Format::NUM_OF_FORMAT, "NUM_OF_FORMAT"},
+  {Format::NCDHW, "NCDHW"},
 };
 
 static std::map<std::string, int64_t> ReductionToEnumMap = {
@@ -301,16 +303,6 @@ std::vector<int64_t> CheckAndConvertUtils::CheckPositiveVector(const std::string
       raise_message();
     }
   }
-  if (arg_value.size() == 1) {
-    return ret_four ? std::vector<int64_t>{1, 1, arg_value[0], arg_value[0]}
-                    : std::vector<int64_t>{arg_value[0], arg_value[0]};
-  }
-  if (arg_value.size() == 2) {
-    return ret_four ? std::vector<int64_t>{1, 1, arg_value[0], arg_value[1]} : arg_value;
-  } else if (arg_value.size() == 4 && allow_four) {
-    return ret_four ? arg_value : std::vector<int64_t>{arg_value[2], arg_value[3]};
-  }
-  raise_message();
   return arg_value;
 }
 

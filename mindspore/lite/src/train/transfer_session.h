@@ -20,7 +20,6 @@
 #include <tuple>
 #include <unordered_map>
 #include <utility>
-#include "src/ops/primitive_c.h"
 #include "include/train_session.h"
 #include "src/train/train_model.h"
 #include "src/lite_session.h"
@@ -73,6 +72,8 @@ class TransferSession : public lite::TrainSession {
   bool is_valid_;
 
  private:
+  bool CompileFormatTransform(tensor::MSTensor *out, tensor::MSTensor *in, int *mask);
+  bool nchw2nhwc_ = false;
 };
 }  // namespace lite
 }  // namespace mindspore

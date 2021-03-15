@@ -52,6 +52,8 @@ class OptimizeIRPassLib {
   SubstitutionPtr depend_value_elim_;
   SubstitutionPtr all_reduce_const_elim_;
   SubstitutionPtr mirror_mini_step_elim_;
+  SubstitutionPtr virtual_add_elim_;
+  SubstitutionPtr mini_step_allgather_replace_;
 
   // Env Item Eliminate
   SubstitutionPtr env_get_item_eliminate_;
@@ -83,7 +85,6 @@ class OptimizeIRPassLib {
   SubstitutionPtr accumulaten_eliminater_;
 
   // Gradient irpasses
-  SubstitutionPtr expand_jprim_;
   SubstitutionPtr minmaximum_grad_;
 
   // inline

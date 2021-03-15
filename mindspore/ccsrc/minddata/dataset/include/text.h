@@ -23,6 +23,7 @@
 #include <utility>
 #include <vector>
 
+#include "include/api/dual_abi_helper.h"
 #include "include/api/status.h"
 #include "minddata/dataset/include/constants.h"
 #include "minddata/dataset/include/transforms.h"
@@ -40,7 +41,7 @@ namespace text {
 #ifndef _WIN32
 /// \brief Tokenize a scalar tensor of UTF-8 string by specific rules.
 /// \notes BasicTokenizer is not supported on Windows platform yet.
-class BasicTokenizer : public TensorTransform {
+class BasicTokenizer final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] lower_case If true, apply CaseFold, NormalizeUTF8(NFD mode), RegexReplace operation on input text to
@@ -59,21 +60,19 @@ class BasicTokenizer : public TensorTransform {
   /// \brief Destructor
   ~BasicTokenizer() = default;
 
+ protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
   /// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
 
  private:
-  bool lower_case_;
-  bool keep_whitespace_;
-  NormalizeForm normalize_form_;
-  bool preserve_unused_token_;
-  bool with_offsets_;
+  struct Data;
+  std::shared_ptr<Data> data_;
 };
 
 /// \brief Tokenizer used for Bert text process.
 /// \notes BertTokenizer is not supported on Windows platform yet.
-class BertTokenizer : public TensorTransform {
+class BertTokenizer final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] vocab A Vocab object.
@@ -94,30 +93,31 @@ class BertTokenizer : public TensorTransform {
                          int32_t max_bytes_per_token = 100, const std::string &unknown_token = "[UNK]",
                          bool lower_case = false, bool keep_whitespace = false,
                          const NormalizeForm normalize_form = NormalizeForm::kNone, bool preserve_unused_token = true,
-                         bool with_offsets = false);
+                         bool with_offsets = false)
+      : BertTokenizer(vocab, StringToChar(suffix_indicator), max_bytes_per_token, StringToChar(unknown_token),
+                      lower_case, keep_whitespace, normalize_form, preserve_unused_token, with_offsets) {}
+
+  explicit BertTokenizer(const std::shared_ptr<Vocab> &vocab, const std::vector<char> &suffix_indicator,
+                         int32_t max_bytes_per_token, const std::vector<char> &unknown_token, bool lower_case,
+                         bool keep_whitespace, const NormalizeForm normalize_form, bool preserve_unused_token,
+                         bool with_offsets);
 
   /// \brief Destructor
   ~BertTokenizer() = default;
 
+ protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
   /// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
 
  private:
-  std::shared_ptr<Vocab> vocab_;
-  std::string suffix_indicator_;
-  int32_t max_bytes_per_token_;
-  std::string unknown_token_;
-  bool lower_case_;
-  bool keep_whitespace_;
-  NormalizeForm normalize_form_;
-  bool preserve_unused_token_;
-  bool with_offsets_;
+  struct Data;
+  std::shared_ptr<Data> data_;
 };
 
 /// \brief Apply case fold operation on UTF-8 string tensor.
 /// \return Shared pointer to the current TensorOperation.
-class CaseFold : public TensorTransform {
+class CaseFold final : public TensorTransform {
  public:
   /// \brief Constructor.
   CaseFold();
@@ -125,6 +125,7 @@ class CaseFold : public TensorTransform {
   /// \brief Destructor
   ~CaseFold() = default;
 
+ protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
   //// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
@@ -133,7 +134,7 @@ class CaseFold : public TensorTransform {
 
 /// \brief Tokenize Chinese string into words based on dictionary.
 /// \notes The integrity of the HMMSEgment algorithm and MPSegment algorithm files must be confirmed.
-class JiebaTokenizer : public TensorTransform {
+class JiebaTokenizer final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] hmm_path Dictionary file is used by HMMSegment algorithm. The dictionary can be obtained on the
@@ -146,27 +147,29 @@ class JiebaTokenizer : public TensorTransform {
   ///   - JiebaMode.kMIX, tokenize with a mix of MPSegment and HMMSegment algorithm.
   /// \param[in] with_offsets If or not output offsets of tokens (default=false).
   explicit JiebaTokenizer(const std::string &hmm_path, const std::string &mp_path,
-                          const JiebaMode &mode = JiebaMode::kMix, bool with_offsets = false);
+                          const JiebaMode &mode = JiebaMode::kMix, bool with_offsets = false)
+      : JiebaTokenizer(StringToChar(hmm_path), StringToChar(mp_path), mode, with_offsets) {}
+
+  explicit JiebaTokenizer(const std::vector<char> &hmm_path, const std::vector<char> &mp_path, const JiebaMode &mode,
+                          bool with_offsets);
 
   /// \brief Destructor
   ~JiebaTokenizer() = default;
 
+  Status AddWord(const std::string &word, int64_t freq = 0);
+
+ protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
   /// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
 
-  Status AddWord(const std::string &word, int64_t freq = 0);
-
  private:
-  std::string hmm_path_;
-  std::string mp_path_;
-  JiebaMode mode_;
-  bool with_offsets_;
-  std::vector<std::pair<std::string, int64_t>> words_list_;
+  struct Data;
+  std::shared_ptr<Data> data_;
 };
 
 /// \brief Look up a word into an id according to the input vocabulary table.
-class Lookup : public TensorTransform {
+class Lookup final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] vocab a Vocab object.
@@ -175,23 +178,27 @@ class Lookup : public TensorTransform {
   ///    specify unknown_token when word being out of Vocabulary (default={}).
   /// \param[in] data_type type of the tensor after lookup, typically int32.
   explicit Lookup(const std::shared_ptr<Vocab> &vocab, const std::optional<std::string> &unknown_token = {},
-                  const std::string &data_type = "int32");
+                  const std::string &data_type = "int32")
+      : Lookup(vocab, OptionalStringToChar(unknown_token), StringToChar(data_type)) {}
+
+  explicit Lookup(const std::shared_ptr<Vocab> &vocab, const std::optional<std::vector<char>> &unknown_token,
+                  const std::vector<char> &data_type);
 
   /// \brief Destructor
   ~Lookup() = default;
 
+ protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
   /// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
 
  private:
-  std::shared_ptr<Vocab> vocab_;
-  std::optional<std::string> unknown_token_;
-  std::string data_type_;
+  struct Data;
+  std::shared_ptr<Data> data_;
 };
 
 /// \brief TensorOp to generate n-gram from a 1-D string Tensor.
-class Ngram : public TensorTransform {
+class Ngram final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] ngrams ngrams is a vector of positive integers. For example, if ngrams={4, 3}, then the result
@@ -203,25 +210,28 @@ class Ngram : public TensorTransform {
   ///   be capped at n-1. right_pad=("-":2) would pad right side of the sequence with "--" (default={"", 0}}).
   /// \param[in] separator Symbol used to join strings together (default=" ").
   explicit Ngram(const std::vector<int32_t> &ngrams, const std::pair<std::string, int32_t> &left_pad = {"", 0},
-                 const std::pair<std::string, int32_t> &right_pad = {"", 0}, const std::string &separator = " ");
+                 const std::pair<std::string, int32_t> &right_pad = {"", 0}, const std::string &separator = " ")
+      : Ngram(ngrams, PairStringToChar(left_pad), PairStringToChar(right_pad), StringToChar(separator)) {}
+
+  explicit Ngram(const std::vector<int32_t> &ngrams, const std::pair<std::vector<char>, int32_t> &left_pad,
+                 const std::pair<std::vector<char>, int32_t> &right_pad, const std::vector<char> &separator);
 
   /// \brief Destructor
   ~Ngram() = default;
 
+ protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
   /// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
 
  private:
-  std::vector<int32_t> ngrams_;
-  std::pair<std::string, int32_t> left_pad_;
-  std::pair<std::string, int32_t> right_pad_;
-  std::string separator_;
+  struct Data;
+  std::shared_ptr<Data> data_;
 };
 
 #ifndef _WIN32
 /// \brief Apply normalize operation on UTF-8 string tensor.
-class NormalizeUTF8 : public TensorTransform {
+class NormalizeUTF8 final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] normalize_form Valid values can be any of [NormalizeForm::kNone,NormalizeForm::kNfc,
@@ -238,39 +248,44 @@ class NormalizeUTF8 : public TensorTransform {
   /// \brief Destructor
   ~NormalizeUTF8() = default;
 
+ protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
   /// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
 
  private:
-  NormalizeForm normalize_form_;
+  struct Data;
+  std::shared_ptr<Data> data_;
 };
 
 /// \brief Replace UTF-8 string tensor with 'replace' according to regular expression 'pattern'.
-class RegexReplace : public TensorTransform {
+class RegexReplace final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] pattern The regex expression patterns.
   /// \param[in] replace The string to replace matched element.
   /// \param[in] replace_all Confirm whether to replace all. If false, only replace first matched element;
   ///   if true, replace all matched elements (default=true).
-  explicit RegexReplace(std::string pattern, std::string replace, bool replace_all = true);
+  explicit RegexReplace(std::string pattern, std::string replace, bool replace_all = true)
+      : RegexReplace(StringToChar(pattern), StringToChar(replace), replace_all) {}
+
+  explicit RegexReplace(const std::vector<char> &pattern, const std::vector<char> &replace, bool replace_all);
 
   /// \brief Destructor
   ~RegexReplace() = default;
 
+ protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
   /// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
 
  private:
-  std::string pattern_;
-  std::string replace_;
-  bool replace_all_;
+  struct Data;
+  std::shared_ptr<Data> data_;
 };
 
 /// \brief Tokenize a scalar tensor of UTF-8 string by regex expression pattern.
-class RegexTokenizer : public TensorTransform {
+class RegexTokenizer final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] delim_pattern The pattern of regex delimiters.
@@ -278,24 +293,28 @@ class RegexTokenizer : public TensorTransform {
   ///   matched by 'keep_delim_pattern'. The default value is an empty string ("")
   ///   which means that delimiters will not be kept as an output token (default="").
   /// \param[in] with_offsets If or not output offsets of tokens (default=false).
-  explicit RegexTokenizer(std::string delim_pattern, std::string keep_delim_pattern = "", bool with_offsets = false);
+  explicit RegexTokenizer(std::string delim_pattern, std::string keep_delim_pattern = "", bool with_offsets = false)
+      : RegexTokenizer(StringToChar(delim_pattern), StringToChar(keep_delim_pattern), with_offsets) {}
+
+  explicit RegexTokenizer(const std::vector<char> &delim_pattern, const std::vector<char> &keep_delim_pattern,
+                          bool with_offsets);
 
   /// \brief Destructor
   ~RegexTokenizer() = default;
 
+ protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
   /// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
 
  private:
-  std::string delim_pattern_;
-  std::string keep_delim_pattern_;
-  bool with_offsets_;
+  struct Data;
+  std::shared_ptr<Data> data_;
 };
 #endif
 
 /// \brief Tokenize scalar token or 1-D tokens to tokens by sentencepiece.
-class SentencePieceTokenizer : public TensorTransform {
+class SentencePieceTokenizer final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] vocab a SentencePieceVocab object.
@@ -306,25 +325,27 @@ class SentencePieceTokenizer : public TensorTransform {
   /// \brief Constructor.
   /// \param[in] vocab_path vocab model file path.
   /// \param[in] out_type The type of output.
-  SentencePieceTokenizer(const std::string &vocab_path, mindspore::dataset::SPieceTokenizerOutType out_type);
+  SentencePieceTokenizer(const std::string &vocab_path, mindspore::dataset::SPieceTokenizerOutType out_type)
+      : SentencePieceTokenizer(StringToChar(vocab_path), out_type) {}
+
+  SentencePieceTokenizer(const std::vector<char> &vocab_path, mindspore::dataset::SPieceTokenizerOutType out_type);
 
   /// \brief Destructor
   ~SentencePieceTokenizer() = default;
 
+ protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
   /// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
 
  private:
-  std::shared_ptr<SentencePieceVocab> vocab_;
-  std::string vocab_path_;
-  SPieceTokenizerLoadType load_type_;
-  SPieceTokenizerOutType out_type_;
+  struct Data;
+  std::shared_ptr<Data> data_;
 };
 
 /// \brief TensorOp to construct a tensor from data (only 1-D for now), where each element in the dimension
 ///   axis is a slice of data starting at the corresponding position, with a specified width.
-class SlidingWindow : public TensorTransform {
+class SlidingWindow final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] width The width of the window. It must be an integer and greater than zero.
@@ -335,13 +356,14 @@ class SlidingWindow : public TensorTransform {
   /// \brief Destructor
   ~SlidingWindow() = default;
 
+ protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
   /// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
 
  private:
-  int32_t width_;
-  int32_t axis_;
+  struct Data;
+  std::shared_ptr<Data> data_;
 };
 
 /// \brief Tensor operation to convert every element of a string tensor to a number.
@@ -349,25 +371,29 @@ class SlidingWindow : public TensorTransform {
 ///   https://en.cppreference.com/w/cpp/string/basic_string/stof,
 ///   https://en.cppreference.com/w/cpp/string/basic_string/stoul,
 ///   except that any strings which represent negative numbers cannot be cast to an unsigned integer type.
-class ToNumber : public TensorTransform {
+class ToNumber final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] data_type of the tensor to be casted to. Must be a numeric type.
-  explicit ToNumber(const std::string &data_type);
+  explicit ToNumber(const std::string &data_type) : ToNumber(StringToChar(data_type)) {}
+
+  explicit ToNumber(const std::vector<char> &data_type);
 
   /// \brief Destructor
   ~ToNumber() = default;
 
+ protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
   /// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
 
  private:
-  std::string data_type_;
+  struct Data;
+  std::shared_ptr<Data> data_;
 };
 
 /// \brief Truncate a pair of rank-1 tensors such that the total length is less than max_length.
-class TruncateSequencePair : public TensorTransform {
+class TruncateSequencePair final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] max_length Maximum length required.
@@ -376,16 +402,18 @@ class TruncateSequencePair : public TensorTransform {
   /// \brief Destructor
   ~TruncateSequencePair() = default;
 
+ protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
   /// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
 
  private:
-  int32_t max_length_;
+  struct Data;
+  std::shared_ptr<Data> data_;
 };
 
 /// \brief Tokenize a scalar tensor of UTF-8 string to Unicode characters.
-class UnicodeCharTokenizer : public TensorTransform {
+class UnicodeCharTokenizer final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] with_offsets If or not output offsets of tokens (default=false).
@@ -394,17 +422,19 @@ class UnicodeCharTokenizer : public TensorTransform {
   /// \brief Destructor
   ~UnicodeCharTokenizer() = default;
 
+ protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
   /// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
 
  private:
-  bool with_offsets_;
+  struct Data;
+  std::shared_ptr<Data> data_;
 };
 
 #ifndef _WIN32
 /// \brief Tokenize a scalar tensor of UTF-8 string on Unicode script boundaries.
-class UnicodeScriptTokenizer : public TensorTransform {
+class UnicodeScriptTokenizer final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] keep_whitespace If or not emit whitespace tokens (default=false).
@@ -414,17 +444,18 @@ class UnicodeScriptTokenizer : public TensorTransform {
   /// \brief Destructor
   ~UnicodeScriptTokenizer() = default;
 
+ protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
   /// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
 
  private:
-  bool keep_whitespace_;
-  bool with_offsets_;
+  struct Data;
+  std::shared_ptr<Data> data_;
 };
 
 /// \brief Tokenize a scalar tensor of UTF-8 string on ICU4C defined whitespaces.
-class WhitespaceTokenizer : public TensorTransform {
+class WhitespaceTokenizer final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] with_offsets If or not output offsets of tokens (default=false).
@@ -433,12 +464,14 @@ class WhitespaceTokenizer : public TensorTransform {
   /// \brief Destructor
   ~WhitespaceTokenizer() = default;
 
+ protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.
   /// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
 
  private:
-  bool with_offsets_;
+  struct Data;
+  std::shared_ptr<Data> data_;
 };
 #endif
 }  // namespace text

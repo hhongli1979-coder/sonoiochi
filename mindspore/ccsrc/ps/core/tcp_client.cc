@@ -30,8 +30,6 @@
 #include <string>
 #include <utility>
 
-#include "ps/core/comm_util.h"
-
 namespace mindspore {
 namespace ps {
 namespace core {
@@ -220,12 +218,12 @@ void TcpClient::EventCallback(struct bufferevent *bev, std::int16_t events, void
     SetTcpNoDelay(fd);
     MS_LOG(INFO) << "Client connected!";
   } else if (events & BEV_EVENT_ERROR) {
-    MS_LOG(ERROR) << "Client connected error!";
+    MS_LOG(WARNING) << "Client connected BEV_EVENT_ERROR!";
     if (tcp_client->disconnected_callback_) {
       tcp_client->disconnected_callback_();
     }
   } else if (events & BEV_EVENT_EOF) {
-    MS_LOG(ERROR) << "Client connected end of file";
+    MS_LOG(WARNING) << "Client connected end of file";
   }
 }
 
@@ -311,7 +309,8 @@ bool TcpClient::SendMessage(std::shared_ptr<MessageMeta> meta, const Protos &pro
   }
   int result = bufferevent_flush(buffer_event_, EV_READ | EV_WRITE, BEV_FLUSH);
   if (result < 0) {
-    MS_LOG(EXCEPTION) << "Bufferevent flush failed!";
+    MS_LOG(ERROR) << "Bufferevent flush failed!";
+    res = false;
   }
   bufferevent_unlock(buffer_event_);
   return res;
@@ -334,7 +333,6 @@ void TcpClient::StartTimer(const uint32_t &time) {
 void TcpClient::set_timer_callback(const OnTimer &timer) { on_timer_callback_ = timer; }
 
 const event_base &TcpClient::eventbase() { return *event_base_; }
-
 }  // namespace core
 }  // namespace ps
 }  // namespace mindspore

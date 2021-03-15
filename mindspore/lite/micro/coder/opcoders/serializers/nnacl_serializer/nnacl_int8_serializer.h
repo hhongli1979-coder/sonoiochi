@@ -19,7 +19,8 @@
 #include <string>
 #include "nnacl/pooling_parameter.h"
 #include "nnacl/softmax_parameter.h"
-#include "micro/coder/opcoders/serializers/serializer.h"
+#include "coder/opcoders/serializers/serializer.h"
+#include "nnacl/op_base.h"
 #include "nnacl/int8/add_int8.h"
 #include "nnacl/int8/arithmetic_int8.h"
 #include "nnacl/conv_parameter.h"
@@ -27,9 +28,11 @@
 #include "nnacl/int8/concat_int8.h"
 #include "nnacl/int8/quantize.h"
 #include "nnacl/reshape_parameter.h"
+#include "nnacl/slice_parameter.h"
+#include "nnacl/batchnorm_parameter.h"
+#include "nnacl/int8/relux_int8.h"
 
 namespace mindspore::lite::micro::nnacl {
-
 class NNaclInt8Serializer : public Serializer {
  public:
   NNaclInt8Serializer() = default;
@@ -40,13 +43,19 @@ class NNaclInt8Serializer : public Serializer {
   void CodeStruct(const std::string &name, const ArithmeticParameter &arithmetic_parameter);
   void CodeStruct(const std::string &name, const PoolingParameter &pooling_parameter);
   void CodeStruct(const std::string &name, const SoftmaxParameter &softmax_parameter);
+  void CodeStruct(const std::string &name, const SliceParameter &slice_parameter);
+  void CodeStruct(const std::string &name, const BatchNormParameter &batchnorm_parameter);
   void CodeStruct(const std::string &name, const SoftmaxQuantArg &softmax_quant_parameter);
   void CodeStruct(const std::string &name, const ConcatParameter &concat_parameter, int input_tensors, int in_shape,
                   int out_shape);
+  void CodeStruct(const std::string &name, const ::QuantArg &quant_arg);
+  void CodeStruct(const std::string &name, const ::QuantMulArg &quant_mul_arg);
   void CodeStruct(const std::string &name, const ReduceQuantArg &reduce_quant_arg);
   void CodeStruct(const std::string &name, const ReshapeQuantArg &reshape_quant_arg);
-  void CodeStruct(const std::string &name, const MatmulQuantArg &matmul_quant_arg);
+  void CodeStruct(const std::string &name, const MatmulQuantParameter &matmul_quant_arg);
+  void CodeStruct(const std::string &name, const SubQuantArg &sub_quant_arg);
+  void CodeStruct(const std::string &name, const DivQuantArg &div_quant_arg);
+  void CodeStruct(const std::string &name, const ReluXQuantArg &relu_quant_arg);
 };
-
 }  // namespace mindspore::lite::micro::nnacl
 #endif  // MINDSPORE_LITE_MICRO_CODER_OPCODERS_SERIALIZERS_NNACL_INT8_SERIALIZER_H_

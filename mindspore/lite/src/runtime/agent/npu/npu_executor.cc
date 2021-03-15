@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,12 +21,19 @@
 namespace mindspore::lite {
 NPUExecutor::~NPUExecutor() {
   client_.reset();
+  for (auto t : npu_input_tensors_) {
+    t.reset();
+  }
   npu_input_tensors_.clear();
+  for (auto t : npu_output_tensors_) {
+    t.reset();
+  }
   npu_output_tensors_.clear();
 }
 
 int NPUExecutor::Prepare(const std::vector<kernel::LiteKernel *> &kernels) {
-  this->client_ = mindspore::lite::NPUManager::GetInstance()->GetClient(model_name_);
+  MS_ASSERT(npu_manager_ != nullptr);
+  this->client_ = npu_manager_->GetClient(model_name_);
   if (this->client_ == nullptr) {
     MS_LOG(ERROR) << "client is nullptr.";
     return RET_ERROR;
@@ -136,11 +143,11 @@ int NPUExecutor::Run(const std::vector<Tensor *> &in_tensors, const std::vector<
         outputs_visited[index] = true;
         break;
       }
-      if (index == out_tensors.size()) {
-        MS_LOG(ERROR) << "Can't find corresponding ms lite tensor of " << i << " output tensor for npu executor "
-                      << model_name_;
-        return RET_ERROR;
-      }
+    }
+    if (index == out_tensors.size()) {
+      MS_LOG(ERROR) << "Can't find corresponding ms lite tensor of " << i << " output tensor for npu executor "
+                    << model_name_;
+      return RET_ERROR;
     }
   }
   return RET_OK;

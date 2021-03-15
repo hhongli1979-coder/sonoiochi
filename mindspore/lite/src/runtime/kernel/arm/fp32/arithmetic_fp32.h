@@ -13,15 +13,15 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_ARITHMETIC_H_
-#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_ARITHMETIC_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_ARITHMETIC_FP32_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_ARITHMETIC_FP32_H_
 
 #include <vector>
 #include "src/lite_kernel.h"
 #include "nnacl/fp32/arithmetic_fp32.h"
 
-using mindspore::schema::PrimitiveType_Add;
-using mindspore::schema::PrimitiveType_Div;
+using mindspore::schema::PrimitiveType_AddFusion;
+using mindspore::schema::PrimitiveType_DivFusion;
 using mindspore::schema::PrimitiveType_Equal;
 using mindspore::schema::PrimitiveType_FloorDiv;
 using mindspore::schema::PrimitiveType_FloorMod;
@@ -34,11 +34,19 @@ using mindspore::schema::PrimitiveType_LogicalOr;
 using mindspore::schema::PrimitiveType_Maximum;
 using mindspore::schema::PrimitiveType_Minimum;
 using mindspore::schema::PrimitiveType_Mod;
-using mindspore::schema::PrimitiveType_Mul;
+using mindspore::schema::PrimitiveType_MulFusion;
 using mindspore::schema::PrimitiveType_NotEqual;
 using mindspore::schema::PrimitiveType_RealDiv;
 using mindspore::schema::PrimitiveType_SquaredDifference;
-using mindspore::schema::PrimitiveType_Sub;
+using mindspore::schema::PrimitiveType_SubFusion;
+
+#define CHECK_NULL_RETURN(ptr, errcode)         \
+  do {                                          \
+    if (ptr == nullptr) {                       \
+      MS_LOG(ERROR) << "ptr must not be null."; \
+      return errcode;                           \
+    }                                           \
+  } while (0);
 
 #define CHECK_NULL_RETURN(ptr, errcode)         \
   do {                                          \
@@ -70,9 +78,8 @@ class ArithmeticCPUKernel : public LiteKernel {
 
  public:
   ArithmeticCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
-                      const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx,
-                      const mindspore::lite::PrimitiveC *primitive)
-      : LiteKernel(parameter, inputs, outputs, ctx, primitive) {
+                      const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
+      : LiteKernel(parameter, inputs, outputs, ctx) {
     param_ = reinterpret_cast<ArithmeticParameter *>(parameter);
   }
   ~ArithmeticCPUKernel() { FreeConstTileBuff(); }
@@ -84,7 +91,7 @@ class ArithmeticCPUKernel : public LiteKernel {
   virtual int BroadcastRun(void *input0, void *input1, void *output, int dim, int out_count, int out_thread_stride);
 
  protected:
-  virtual void InitRunFunction();
+  virtual void InitRunFunction(int primitive_type);
   virtual int CheckDataType();
   virtual int ConstTensorBroadCast();
   virtual void TileConstTensor(const void *in_data, void *out_data, size_t ndim, const int *in_shape,
@@ -101,9 +108,12 @@ class ArithmeticCPUKernel : public LiteKernel {
   int data_type_len_ = sizeof(float);
 
  private:
-  bool CanBatchScalar();
   int BatchScalarCalc(int task_id);
+  int BiasCalc(int task_id);
   void FreeConstTileBuff();
+  bool isScalarClac();
+  bool isBatchScalarCalc();
+  bool isBiasCalc();
   ArithmeticRun arithmetic_run_ = nullptr;
   ArithmeticOptRun arithmetic_opt_run_ = nullptr;
   ArithmeticIntRun arithmetic_run_int_ = nullptr;
@@ -112,4 +122,4 @@ class ArithmeticCPUKernel : public LiteKernel {
 };
 int ArithmeticsRun(void *cdata, int task_id);
 }  // namespace mindspore::kernel
-#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_ARITHMETIC_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_ARITHMETIC_FP32_H_
