@@ -416,3 +416,38 @@ def create_retinanet_dataset(mindrecord_file, batch_size, repeat_num, device_num
     ds = ds.batch(batch_size, drop_remainder=True)
     ds = ds.repeat(repeat_num)
     return ds
+
+
+def create_mindrecord(dataset="coco", prefix="retinanet.mindrecord", is_training=True):
+    print("Start create dataset!")
+
+    # It will generate mindrecord file in config.mindrecord_dir,
+    # and the file name is retinanet.mindrecord0, 1, ... file_num.
+
+    mindrecord_dir = config.mindrecord_dir
+    mindrecord_file = os.path.join(mindrecord_dir, prefix + "0")
+    if not os.path.exists(mindrecord_file):
+        if not os.path.isdir(mindrecord_dir):
+            os.makedirs(mindrecord_dir)
+        if dataset == "coco":
+            if os.path.isdir(config.coco_root):
+                print("Create Mindrecord.")
+                data_to_mindrecord_byte_image("coco", is_training, prefix)
+                print("Create Mindrecord Done, at {}".format(mindrecord_dir))
+            else:
+                print("coco_root not exits.")
+        elif dataset == "voc":
+            if os.path.isdir(config.voc_dir):
+                print("Create Mindrecord.")
+                voc_data_to_mindrecord(mindrecord_dir, is_training, prefix)
+                print("Create Mindrecord Done, at {}".format(mindrecord_dir))
+            else:
+                print("voc_dir not exits.")
+        else:
+            if os.path.isdir(config.image_dir) and os.path.exists(config.anno_path):
+                print("Create Mindrecord.")
+                data_to_mindrecord_byte_image("other", is_training, prefix)
+                print("Create Mindrecord Done, at {}".format(mindrecord_dir))
+            else:
+                print("image_dir or anno_path not exits.")
+    return mindrecord_file
