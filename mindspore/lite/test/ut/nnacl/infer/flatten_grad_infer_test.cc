@@ -33,7 +33,7 @@ TEST_F(FlattenGradInferTest, FlattenGradInferTest0) {
   inputs[1]->shape_size_ = 1;
   inputs[1]->shape_[0] = 2;
   std::vector<int> nchw_shape = {32, 15};
-  inputs[1]->data_ = static_cast<void*>(nchw_shape.data());
+  inputs[1]->data_ = static_cast<void *>(nchw_shape.data());
 
   std::vector<TensorC *> outputs(1, NULL);
   outputs[0] = new TensorC;

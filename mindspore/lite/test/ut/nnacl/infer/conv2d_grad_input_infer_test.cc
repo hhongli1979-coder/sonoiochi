@@ -35,7 +35,7 @@ TEST_F(Conv2dGradInputInferTest, Conv2dGradInputInferTest0) {
   std::vector<int> nchw_shape = {32, 3, 15, 15};
   inputs[2]->shape_size_ = 1;
   inputs[2]->shape_[0] = 4;
-  inputs[2]->data_ = static_cast<void*>(nchw_shape.data());
+  inputs[2]->data_ = static_cast<void *>(nchw_shape.data());
   std::vector<TensorC *> outputs(1, NULL);
   outputs[0] = new TensorC;
   ConvParameter *parameter = new ConvParameter;
