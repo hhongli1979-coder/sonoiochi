@@ -188,6 +188,8 @@ class Profiler:
         """
         Collect and analyse performance data, called after training or during training. The example shows above.
         """
+        from mindspore.dataset.engine.iterators import _cleanup
+        _cleanup()
         self._cpu_profiler.stop()
         if self._device_target and self._device_target == "GPU":
             self._gpu_analyse()
