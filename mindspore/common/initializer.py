@@ -97,7 +97,7 @@ class Zero(Initializer):
     Initialize the array to zero.
 
     Args:
-        arr (Array): The array to be assigned.
+        kwargs (dict): Keyword arguments for Initializer.
 
     Returns:
         Array, an array after being assigned.
@@ -112,7 +112,7 @@ class One(Initializer):
     Initialize the array to one.
 
     Args:
-        arr (Array): The array to be assigned.
+        kwargs (dict): Keyword arguments for Initializer.
 
     Returns:
         Array, assigned array.
