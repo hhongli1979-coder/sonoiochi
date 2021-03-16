@@ -1035,7 +1035,8 @@ void Somas::ComputeMultiTensorConflicts(const std::vector<SomasTensorPtr> &calc_
   MS_LOG(INFO) << "Start Computing Conflicts Pairs, tensors list size is " << calc_tensors_list.size();
   for (size_t i = 0; i < calc_tensors_list.size(); i++) {
     auto calc_tensor = calc_tensors_list[i];
-    if (calc_tensor->IsLifelong() || calc_tensor->IsRefOverlap() || calc_tensor->GetAlignedSize() == 0) {
+    if (calc_tensor->IsLifelong() || calc_tensor->IsSemiLifelongEnd() || calc_tensor->IsRefOverlap() ||
+        calc_tensor->GetAlignedSize() == 0) {
       continue;
     }
 
@@ -1052,8 +1053,8 @@ void Somas::ComputeOneTensorConflicts(const std::shared_ptr<SomasTensor> &calc_t
                                       std::vector<DynamicBitSet> *tensor_relation) const {
   for (size_t j = 0; j < all_tensors_list.size(); j++) {
     auto target_tensor = all_tensors_list[j];
-    if (calc_tensor == target_tensor || target_tensor->IsLifelong() || target_tensor->IsRefOverlap() ||
-        target_tensor->GetAlignedSize() == 0) {
+    if (calc_tensor == target_tensor || target_tensor->IsLifelong() || target_tensor->IsSemiLifelongStart() ||
+        target_tensor->IsRefOverlap() || target_tensor->GetAlignedSize() == 0) {
       continue;
     }
     size_t calc_src_node = calc_tensor->GetSourceNode()->GetId();
