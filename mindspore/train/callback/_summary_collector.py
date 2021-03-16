@@ -149,6 +149,7 @@ class SummaryCollector(Callback):
     Examples:
         >>> # Simple usage:
         >>> from mindspore.train import Model
+        >>> from mindspore.train.callback import SummaryCollector
         >>> summary_collector = SummaryCollector(summary_dir='./summary_dir')
         >>> dataset = get_dataset('/path/to/MNIST')
         >>> network = LeNet5()

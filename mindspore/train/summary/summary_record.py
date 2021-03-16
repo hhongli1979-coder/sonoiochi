@@ -212,6 +212,7 @@ class SummaryRecord:
             ValueError: When the mode is not recognized.
 
         Examples:
+            >>> from mindspore.train.summary import SummaryRecord
             >>> with SummaryRecord(log_dir="./summary_dir", file_prefix="xxx_", file_suffix="_yyy") as summary_record:
             ...     summary_record.set_mode('eval')
         """
@@ -249,6 +250,7 @@ class SummaryRecord:
             TypeError: If the parameter type is error.
 
         Examples:
+            >>> from mindspore.train.summary import SummaryRecord
             >>> with SummaryRecord(log_dir="./summary_dir", file_prefix="xxx_", file_suffix="_yyy") as summary_record:
             ...     summary_record.add_value('scalar', 'loss', Tensor(0.1))
         """
@@ -297,6 +299,7 @@ class SummaryRecord:
             RuntimeError: If the disk space is insufficient.
 
         Examples:
+            >>> from mindspore.train.summary import SummaryRecord
             >>> with SummaryRecord(log_dir="./summary_dir", file_prefix="xxx_", file_suffix="_yyy") as summary_record:
             ...     summary_record.record(step=2)
             ...
@@ -364,6 +367,7 @@ class SummaryRecord:
             str, the full path of log file.
 
         Examples:
+            >>> from mindspore.train.summary import SummaryRecord
             >>> with SummaryRecord(log_dir="./summary_dir", file_prefix="xxx_", file_suffix="_yyy") as summary_record:
             ...     log_dir = summary_record.log_dir
         """
@@ -376,6 +380,7 @@ class SummaryRecord:
         Call it to make sure that all pending events have been written to disk.
 
         Examples:
+            >>> from mindspore.train.summary import SummaryRecord
             >>> with SummaryRecord(log_dir="./summary_dir", file_prefix="xxx_", file_suffix="_yyy") as summary_record:
             ...     summary_record.flush()
         """
@@ -389,6 +394,7 @@ class SummaryRecord:
         Flush all events and close summary records. Please use the statement to autoclose.
 
         Examples:
+            >>> from mindspore.train.summary import SummaryRecord
             >>> try:
             ...     summary_record = SummaryRecord(log_dir="./summary_dir")
             ... finally:
