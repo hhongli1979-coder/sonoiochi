@@ -130,7 +130,6 @@ class CPUKernel : public kernel::KernelMod {
 
  protected:
   virtual void InitInputOutputSize(const CNodePtr &kernel_node);
-  virtual void InitServerKernelInputOutputSize(const CNodePtr &kernel_node);
   std::vector<size_t> input_size_list_;
   std::vector<size_t> output_size_list_;
   std::vector<size_t> workspace_size_list_;

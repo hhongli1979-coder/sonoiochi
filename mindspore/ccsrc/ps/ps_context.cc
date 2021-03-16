@@ -35,12 +35,32 @@ std::shared_ptr<PSContext> PSContext::instance() {
 
 void PSContext::SetPSEnable(bool enabled) {
   ps_enabled_ = enabled;
-  if (!ps_enabled_) {
+  if (ps_enabled_) {
+    std::string ms_role = common::GetEnv(kEnvRole);
+    MS_LOG(INFO) << "PS mode is enabled. MS_ROLE is " << ms_role;
+    if (ms_role == kEnvRoleOfWorker) {
+      is_worker_ = true;
+    } else if (ms_role == kEnvRoleOfPServer) {
+      is_pserver_ = true;
+    } else if (ms_role == kEnvRoleOfScheduler) {
+      is_sched_ = true;
+    } else {
+      MS_LOG(WARNING) << "MS_ROLE is " << ms_role << ", which is invalid.";
+    }
+
+    worker_num_ = std::strtol(common::GetEnv(kEnvWorkerNum).c_str(), nullptr, 10);
+    server_num_ = std::strtol(common::GetEnv(kEnvPServerNum).c_str(), nullptr, 10);
+    scheduler_host_ = common::GetEnv(kEnvSchedulerHost);
+    scheduler_port_ = std::strtol(common::GetEnv(kEnvSchedulerPort).c_str(), nullptr, 10);
+  } else {
     MS_LOG(INFO) << "PS mode is disabled.";
+    is_worker_ = false;
+    is_pserver_ = false;
+    is_sched_ = false;
   }
 }
 
-bool PSContext::is_ps_enabled() const { return ps_enabled_; }
+bool PSContext::is_ps_mode() const { return ps_enabled_; }
 
 void PSContext::Reset() {
   ps_enabled_ = false;
@@ -55,11 +75,23 @@ void PSContext::Reset() {
 #endif
 }
 
-bool PSContext::is_worker() const { return ps_enabled_ && role_ == kEnvRoleOfWorker; }
+std::string PSContext::ms_role() const {
+  if (is_worker_) {
+    return kEnvRoleOfWorker;
+  } else if (is_pserver_) {
+    return kEnvRoleOfPServer;
+  } else if (is_sched_) {
+    return kEnvRoleOfScheduler;
+  } else {
+    return kEnvRoleOfNotPS;
+  }
+}
 
-bool PSContext::is_server() const { return ps_enabled_ && role_ == kEnvRoleOfServer; }
+bool PSContext::is_worker() const { return is_worker_; }
 
-bool PSContext::is_scheduler() const { return ps_enabled_ && role_ == kEnvRoleOfScheduler; }
+bool PSContext::is_server() const { return is_pserver_; }
+
+bool PSContext::is_scheduler() const { return is_sched_; }
 
 uint32_t PSContext::initial_worker_num() { return worker_num_; }
 
