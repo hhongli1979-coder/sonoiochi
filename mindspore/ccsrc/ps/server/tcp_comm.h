@@ -17,6 +17,10 @@
 #ifndef MINDSPORE_CCSRC_PS_SERVER_TCP_COMM_H_
 #define MINDSPORE_CCSRC_PS_SERVER_TCP_COMM_H_
 
+#include <map>
+#include <string>
+#include <vector>
+#include <memory>
 #include <unordered_map>
 #include "proto/ps.pb.h"
 #include "ps/ps_context.h"
@@ -39,7 +43,7 @@ const std::unordered_map<CommandCode, std::string> kTcpCmdToName = {
 
 class TcpComm : public Communicator {
  public:
-  TcpComm(const std::shared_ptr<ThreadPool> &thread_pool)
+  explicit TcpComm(const std::shared_ptr<ThreadPool> &thread_pool)
       : Communicator(thread_pool),
         running_(false),
         server_num_(0),
@@ -52,6 +56,8 @@ class TcpComm : public Communicator {
   void Stop() override;
   void SetMsgHandler(const std::string &name, MsgHandler handler) override;
   void Respond(unsigned char *rsp_data, size_t rsp_len, std::shared_ptr<Message> req_msg) override;
+
+  void RegisterEventCallBack(const NodeEvent &event, const CertainEventCallBack &event_cb);
   std::shared_ptr<ServerNode> server_node();
   template <class T>
   bool SendPbRequest(const T &pb_msg, const uint32_t &rank_id, int command,
@@ -75,6 +81,8 @@ class TcpComm : public Communicator {
 
  private:
   ServerTcpMsgHandlerFunc tcp_msg_handler_;
+  OnNodeEventCallback event_callback_;
+  std::map<NodeEvent, CertainEventCallBack> certain_event_to_callback_;
   bool running_;
   uint32_t server_num_;
   uint32_t worker_num_;

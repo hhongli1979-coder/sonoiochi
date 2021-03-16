@@ -25,7 +25,15 @@
 namespace mindspore {
 namespace ps {
 namespace core {
-enum NodeEvent { CLUSTER_TIMEOUT = 0, NODE_TIMEOUT = 1, SCHEDULER_TIMEOUT = 2 };
+enum NodeEvent {
+  CLUSTER_TIMEOUT = 0,
+  NODE_TIMEOUT = 1,
+  SCHEDULER_TIMEOUT = 2,
+  GET_READY_FOR_SCALE_OUT = 3,
+  GET_READY_FOR_SCALE_IN = 4,
+  SCALE_OUT_DONE = 5,
+  SCALE_IN_DONE = 6
+};
 
 struct NodeInfo {
   NodeInfo() : port_(0), node_role_(NodeRole::SCHEDULER), rank_id_(0) {}

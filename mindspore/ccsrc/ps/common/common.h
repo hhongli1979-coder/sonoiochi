@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CCSRC_PS_COMMON_COMMON_H_
 #define MINDSPORE_CCSRC_PS_COMMON_COMMON_H_
 
+#include <map>
 #include <string>
 #include <numeric>
 #include <climits>
@@ -26,6 +27,7 @@
 #include "ps/ps_context.h"
 #include "ps/core/http_message_handler.h"
 #include "ps/core/tcp_server.h"
+#include "ps/core/node_info.h"
 #include "ir/anf.h"
 #include "utils/utils.h"
 #include "ir/dtype/type_id.h"
@@ -51,6 +53,13 @@ enum CommType {
 
 enum AggregationType { FedAvg = 0, FedAdam, FedAdagarg, FedMeta, qffl, DenseGradAccum, SparseGradAccum };
 
+enum class ElasticScalingState {
+  kInit = 0,
+  kGettingReady,  // This indicates the module is trying to get ready for elastic scaling.
+  kReady,
+  kDone
+};
+
 typedef struct {
   int code;
   std::string reason;
@@ -75,6 +84,11 @@ using FinalizeCb = std::function<void(void)>;
 using ServerHttpMsgHandlerFunc = std::function<void(std::shared_ptr<HttpMessageHandler>)>;
 using ServerTcpMsgHandlerFunc = std::function<void(std::shared_ptr<TcpConnection> conn,
                                                    std::shared_ptr<MessageMeta> meta, DataPtr data, size_t size)>;
+using OnNodeEventCallback = std::function<void(const NodeEvent &)>;
+using CertainEventCallBack = std::function<void(void)>;
+using ModuleScalingBarrier = std::function<void(void)>;
+using ModuleScalingHandler = std::function<void(void)>;
+using ServerStoppedHandler = std::function<void(void)>;
 
 using NameToIndex = std::map<std::string, std::map<std::string, size_t>>;
 const NameToIndex kMomentumNameToIdx = {
@@ -120,6 +134,7 @@ constexpr size_t kCipherMgrThreadPoolSize = 32;
 constexpr size_t kCipherMgrMaxTaskNum = 64;
 constexpr size_t kTrainEngineThreadPoolSize = 32;
 constexpr size_t kTrainEngineMaxTaskNum = 32;
+constexpr size_t kElasticScalingTimeWindow = 300;
 constexpr int kHttpSuccess = 200;
 constexpr auto PB_SER = "PB";
 constexpr auto FBS_SER = "FBS";
@@ -134,6 +149,12 @@ constexpr auto kCtxUpdateModelThld = "update_model_threshold";
 
 #define CURRENT_TIME_MILLI \
   std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch())
+
+#define RETURN_VOID_IF_NULL(expr)             \
+  if (expr == nullptr) {                      \
+    MS_LOG(ERROR) << #expr << " is nullptr."; \
+    return;                                   \
+  }
 
 #define RETURN_IF_NULL(expr, ret)             \
   if (expr == nullptr) {                      \

@@ -17,12 +17,17 @@
 #ifndef MINDSPORE_CCSRC_PS_SERVER_COLLECTIVE_HANDLER_H_
 #define MINDSPORE_CCSRC_PS_SERVER_COLLECTIVE_HANDLER_H_
 
+#include <memory>
+#include <string>
+#include <vector>
+#include <functional>
 #include "proto/ps.pb.h"
 #include "ps/common/common.h"
 #include "ps/ps_context.h"
 #include "ps/core/server_node.h"
 #include "ps/server/tcp_comm.h"
 #include "ps/server/internal_comm.h"
+#include "ps/server/elastic_scaling.h"
 
 namespace mindspore {
 namespace ps {
@@ -90,7 +95,6 @@ class CollHandler : public InternalComm {
         return false;
       }
       memcpy_s(tmp_recv_chunk, chunk_sizes[recv_chunk_index] * sizeof(T), recv_str->data(), recv_str->size());
-      // Deserialize(recv_str, tmp_recv_chunk, chunk_sizes[recv_chunk_index] * sizeof(T));
 
       // Step 3: Reduce the data so we can overlap the time cost of send.
       for (size_t i = 0; i < chunk_sizes[recv_chunk_index]; i++) {
@@ -126,7 +130,6 @@ class CollHandler : public InternalComm {
         return false;
       }
       memcpy_s(recv_chunk, chunk_sizes[recv_chunk_index] * sizeof(T), recv_str->data(), recv_str->size());
-      // Deserialize(recv_str, recv_chunk, chunk_sizes[recv_chunk_index] * sizeof(T));
       if (!server_node_->Wait(send_req_id, 1)) {
         MS_LOG(ERROR) << "CollectiveWait " << send_req_id << " failed.";
         return false;
@@ -135,6 +138,7 @@ class CollHandler : public InternalComm {
     MS_LOG(DEBUG) << "End Ring AllGather.";
     return true;
   }
+
   template <typename T>
   bool ReduceBroadcastAllReduce(const void *sendbuff, void *recvbuff, size_t count) {
     uint32_t rank_size = server_num_;
@@ -160,7 +164,6 @@ class CollHandler : public InternalComm {
           return false;
         }
         memcpy_s(tmp_recv_buff, count * sizeof(T), recv_str->data(), recv_str->size());
-        // Deserialize(recv_str, tmp_recv_buff, count * sizeof(T));
         for (size_t i = 0; i < count; i++) {
           output_buff[i] += tmp_recv_buff[i];
         }
@@ -196,11 +199,11 @@ class CollHandler : public InternalComm {
         return false;
       }
       memcpy_s(output_buff, count * sizeof(T), recv_str->data(), recv_str->size());
-      // Deserialize(recv_str, output_buff, count * sizeof(T));
     }
     MS_LOG(DEBUG) << "End broadcast.";
     return true;
   }
+
   template <typename T>
   bool CollAllReduce(const void *sendbuff, void *recvbuff, size_t count) {
     // The collective communication API does not support calling Send and Recv concurrently with multiple threads;
@@ -223,10 +226,14 @@ class CollHandler : public InternalComm {
   CollHandler(const CollHandler &) = delete;
   CollHandler &operator=(const CollHandler &) = delete;
 
-  std::string Serialize(void *data, size_t size);
-  void Deserialize(const std::string &input, void *data, size_t size);
+  void OnElasticScalingDone() {
+    local_rank_ = server_node_->rank_id();
+    server_num_ = ClusterMetadata::instance()->total_server_num();
+    return;
+  }
 
   std::mutex mtx_;
+  ModuleScalingHandler scaling_handler_;
 };
 }  // namespace ps
 }  // namespace mindspore

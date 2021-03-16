@@ -35,6 +35,7 @@ class IterationTimer {
   void SetTimeOutCallBack(TimeOutCb timeout_cb);
   // Judge whether current time is out of range of this IterationTimer.
   bool IsTimeOut(const std::chrono::milliseconds &time_stamp);
+  bool IsRunning();
 
  private:
   std::atomic<bool> running_;

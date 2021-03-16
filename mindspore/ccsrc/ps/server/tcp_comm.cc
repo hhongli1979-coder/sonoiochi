@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+#include <string>
+#include <memory>
 #include <thread>
 #include "proto/ps.pb.h"
 #include "proto/comm.pb.h"
@@ -41,6 +43,8 @@ void TcpComm::Start() {
     return;
   }
   MS_EXCEPTION_IF_NULL(server_node_);
+
+  // Set message callback. For example, message of push/pull, etc.
   tcp_msg_handler_ = std::bind(
     [&](std::shared_ptr<TcpConnection> conn, std::shared_ptr<MessageMeta> meta, std::shared_ptr<unsigned char[]> data,
         size_t size) -> void {
@@ -58,9 +62,18 @@ void TcpComm::Start() {
     },
     std::placeholders::_1, std::placeholders::_2, std::placeholders::_3, std::placeholders::_4);
   server_node_->set_handler(tcp_msg_handler_);
+
+  // Set event callback. For example, event of scaling out/int event, etc.
+  event_callback_ = std::bind(
+    [&](const NodeEvent &event) -> void {
+      MS_LOG(INFO) << "Server receives event " << event;
+      certain_event_to_callback_[event]();
+    },
+    std::placeholders::_1);
+  server_node_->set_event_callback(event_callback_);
+
   server_node_->Start();
   running_ = true;
-
   running_thread_ = std::thread([&]() {
     while (running_) {
       std::this_thread::sleep_for(std::chrono::milliseconds(5));
@@ -84,6 +97,10 @@ void TcpComm::SetMsgHandler(const std::string &name, MsgHandler handler) {
   }
   msg_handlers_[name] = handler;
   return;
+}
+
+void TcpComm::RegisterEventCallBack(const NodeEvent &event, const CertainEventCallBack &event_cb) {
+  certain_event_to_callback_.try_emplace(event, event_cb);
 }
 
 void TcpComm::Respond(unsigned char *rsp_data, size_t rsp_len, std::shared_ptr<Message> req_msg) {

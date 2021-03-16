@@ -19,10 +19,16 @@
 #include <queue>
 #include <chrono>
 #include <thread>
+#include <utility>
+#include <string>
+#include <vector>
 
 namespace mindspore {
 namespace ps {
-RoundKernel::RoundKernel() : reason_("") {
+RoundKernel::RoundKernel()
+    : reason_(""),
+      duration_for_scaling_(kElasticScalingTimeWindow),
+      elastic_scaling_state_(ElasticScalingState::kInit) {
   release_thread_ = std::thread([&]() {
     while (true) {
       std::unique_lock<std::mutex> release_lock(release_mtx_);
@@ -52,7 +58,7 @@ void RoundKernel::OnFirstCnt(std::shared_ptr<Message> msg) { return; }
 void RoundKernel::OnLastCnt(std::shared_ptr<Message> msg) { return; }
 
 void RoundKernel::Release(const AddressPtr addr_ptr) {
-  RETURN_IF_NULL(addr_ptr, );
+  RETURN_VOID_IF_NULL(addr_ptr);
   std::unique_lock<std::mutex> lock(release_mtx_);
   heap_data_to_release_.push(addr_ptr);
   return;
@@ -98,7 +104,7 @@ void RoundKernel::GenOutput(const std::vector<AddressPtr> &outputs, void *data, 
     return;
   }
   std::unique_ptr<unsigned char[]> heap_array = std::make_unique<unsigned char[]>(len);
-  RETURN_IF_NULL(heap_array, );
+  RETURN_VOID_IF_NULL(heap_array);
   int ret = memcpy_s(heap_array.get(), len, data, len);
   if (ret != 0) {
     MS_LOG(ERROR) << "ConvertToAddrPtr memcpy_s failed.";
@@ -110,6 +116,13 @@ void RoundKernel::GenOutput(const std::vector<AddressPtr> &outputs, void *data, 
   std::unique_lock<std::mutex> lock(heap_data_mtx_);
   heap_data_.insert(std::make_pair(outputs[0], std::move(heap_array)));
   return;
+}
+
+void RoundKernel::Barrier() { return; }
+
+bool RoundKernel::IsInScalingProcess() {
+  return elastic_scaling_state_.load() == ElasticScalingState::kGettingReady ||
+         elastic_scaling_state_.load() == ElasticScalingState::kReady;
 }
 }  // namespace ps
 }  // namespace mindspore

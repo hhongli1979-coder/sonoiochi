@@ -106,7 +106,7 @@ void Counter::SetMsgHandler() {
 }
 
 void Counter::HandleFollowerReportCntMsg(std::shared_ptr<Message> msg) {
-  RETURN_IF_NULL(msg, );
+  RETURN_VOID_IF_NULL(msg);
   ReportCntRsp report_cnt_rsp;
   ReportCntReq report_cnt_req;
   report_cnt_req.ParseFromArray(msg->data(), msg->len());
@@ -142,7 +142,7 @@ void Counter::HandleFollowerReportCntMsg(std::shared_ptr<Message> msg) {
 }
 
 void Counter::HandleFollowerIsCountEnoughMsg(std::shared_ptr<Message> msg) {
-  RETURN_IF_NULL(msg, );
+  RETURN_VOID_IF_NULL(msg);
   IsCountEnoughReq query_cnt_enough_req;
   query_cnt_enough_req.ParseFromArray(msg->data(), msg->len());
   std::string name = query_cnt_enough_req.name();
@@ -213,7 +213,7 @@ void Counter::ActivateLastCntEvent(const std::string &name) {
 }
 
 void Counter::HandleCounterEvent(std::shared_ptr<Message> msg) {
-  RETURN_IF_NULL(msg, );
+  RETURN_VOID_IF_NULL(msg);
   std::string couter_event_rsp_msg = "success";
   comm_->Respond(reinterpret_cast<unsigned char *>(couter_event_rsp_msg.data()), couter_event_rsp_msg.size(), msg);
 

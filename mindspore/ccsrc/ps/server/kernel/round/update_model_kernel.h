@@ -17,7 +17,10 @@
 #ifndef MINDSPORE_CCSRC_PS_SERVER_KERNEL_UPDATE_MODEL_KERNEL_H_
 #define MINDSPORE_CCSRC_PS_SERVER_KERNEL_UPDATE_MODEL_KERNEL_H_
 
-#include <unordered_map>
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
 #include "ps/common/common.h"
 #include "ps/server/kernel/round/round_kernel.h"
 #include "ps/server/kernel/round/round_kernel_factory.h"
@@ -35,6 +38,7 @@ class UpdateModelKernel : public RoundKernel {
               const std::vector<AddressPtr> &outputs);
   bool Reset() override;
   void OnLastCnt(std::shared_ptr<Message> msg) override;
+  void Barrier() override;
 
  private:
   TrainEngine *train_engine_;
