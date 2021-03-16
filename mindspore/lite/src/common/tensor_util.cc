@@ -161,109 +161,6 @@ void TensorListC2TensorList(TensorListC *src, TensorList *dst) {
   dst->set_max_elements_num(src->max_elements_num_);
 }
 
-int GenerateMergeOutTensorC(const std::vector<lite::Tensor *> &inputs, std::vector<lite::Tensor *> *outputs,
-                            std::vector<TensorC *> *out_tensor_c) {
-  int ret = RET_OK;
-  for (size_t i = 0; i < outputs->size(); i++) {
-    if (inputs.at(i)->data_type() == kObjectTypeTensorType) {
-      auto *output_tensorlist = reinterpret_cast<TensorListC *>(malloc(sizeof(TensorListC)));
-      if (output_tensorlist == nullptr) {
-        return RET_ERROR;
-      }
-      memset(output_tensorlist, 0, sizeof(TensorListC));
-      output_tensorlist->element_num_ = inputs[i]->shape().empty() ? 0 : inputs[i]->shape().at(0);
-      if (output_tensorlist->element_num_ != 0) {
-        output_tensorlist->tensors_ =
-          reinterpret_cast<TensorC *>(malloc(output_tensorlist->element_num_ * sizeof(TensorC)));
-        if (output_tensorlist->tensors_ == nullptr) {
-          free(output_tensorlist);
-          output_tensorlist = nullptr;
-          return RET_ERROR;
-        }
-        memset(output_tensorlist->tensors_, 0, output_tensorlist->element_num_ * sizeof(TensorC));
-      }
-
-      out_tensor_c->push_back(reinterpret_cast<TensorC *const>(output_tensorlist));
-    } else {
-      auto *output_tensor = NewTensorC();
-      if (output_tensor == nullptr) {
-        MS_LOG(ERROR) << "malloc tensor_c failed";
-        ret = RET_ERROR;
-        break;
-      }
-      out_tensor_c->push_back(reinterpret_cast<TensorC *const>(output_tensor));
-    }
-  }
-  return ret;
-}
-
-int GenerateSwitchOutTensorC(const std::vector<lite::Tensor *> &inputs, std::vector<lite::Tensor *> *outputs,
-                             std::vector<TensorC *> *out_tensor_c) {
-  int ret = RET_OK;
-  MS_ASSERT(inputs.size() == outputs->size() / 2 + 1);
-  out_tensor_c->resize(outputs->size());
-  for (size_t i = 0; i < outputs->size() / 2; i++) {
-    if (inputs.at(i + 1)->data_type() == kObjectTypeTensorType) {
-      auto *output_tensorlist1 = reinterpret_cast<TensorListC *>(malloc(sizeof(TensorListC)));
-      if (output_tensorlist1 == nullptr) {
-        MS_LOG(ERROR) << "malloc tensorlist_c failed";
-        ret = RET_ERROR;
-        break;
-      }
-
-      memset(output_tensorlist1, 0, sizeof(TensorListC));
-      output_tensorlist1->element_num_ = inputs[i + 1]->shape().empty() ? 0 : inputs[i + 1]->shape().at(0);
-      if (output_tensorlist1->element_num_ != 0) {
-        output_tensorlist1->tensors_ =
-          reinterpret_cast<TensorC *>(malloc(output_tensorlist1->element_num_ * sizeof(TensorC)));
-        if (output_tensorlist1->tensors_ == nullptr) {
-          free(output_tensorlist1);
-          output_tensorlist1 = nullptr;
-          return RET_ERROR;
-        }
-        memset(output_tensorlist1->tensors_, 0, output_tensorlist1->element_num_ * sizeof(TensorC));
-      }
-
-      out_tensor_c->at(i) = reinterpret_cast<TensorC *const>(output_tensorlist1);
-
-      auto *output_tensorlist2 = reinterpret_cast<TensorListC *>(malloc(sizeof(TensorListC)));
-      if (output_tensorlist2 == nullptr) {
-        return RET_ERROR;
-      }
-      memset(output_tensorlist2, 0, sizeof(TensorListC));
-      output_tensorlist2->element_num_ = inputs[i + 1]->shape().empty() ? 0 : inputs[i + 1]->shape().at(0);
-      if (output_tensorlist2->element_num_ != 0) {
-        output_tensorlist2->tensors_ =
-          reinterpret_cast<TensorC *>(malloc(output_tensorlist2->element_num_ * sizeof(TensorC)));
-        if (output_tensorlist2->tensors_ == nullptr) {
-          free(output_tensorlist2);
-          output_tensorlist2 = nullptr;
-          return RET_ERROR;
-        }
-        memset(output_tensorlist2->tensors_, 0, output_tensorlist2->element_num_ * sizeof(TensorC));
-      }
-
-      out_tensor_c->at(i + outputs->size() / 2) = reinterpret_cast<TensorC *const>(output_tensorlist2);
-    } else {
-      auto *output_tensor1 = NewTensorC();
-      if (output_tensor1 == nullptr) {
-        MS_LOG(ERROR) << "malloc tensor_c failed";
-        ret = RET_ERROR;
-        break;
-      }
-      out_tensor_c->at(i) = reinterpret_cast<TensorC *const>(output_tensor1);
-      auto *output_tensor2 = NewTensorC();
-      if (output_tensor2 == nullptr) {
-        MS_LOG(ERROR) << "malloc tensor_c failed";
-        ret = RET_ERROR;
-        break;
-      }
-      out_tensor_c->at(i + outputs->size() / 2) = reinterpret_cast<TensorC *const>(output_tensor2);
-    }
-  }
-  return ret;
-}
-
 int GenerateOutTensorC(const OpParameter *const parameter, const std::vector<lite::Tensor *> &inputs,
                        std::vector<lite::Tensor *> *outputs, std::vector<TensorC *> *out_tensor_c) {
   int ret = RET_OK;
@@ -278,9 +175,15 @@ int GenerateOutTensorC(const OpParameter *const parameter, const std::vector<lit
     memset(tensor_list_c, 0, sizeof(TensorListC));
     out_tensor_c->push_back(reinterpret_cast<TensorC *const>(tensor_list_c));
   } else if (parameter->type_ == mindspore::schema::PrimitiveType_Merge) {
-    ret = GenerateMergeOutTensorC(inputs, outputs, out_tensor_c);
+    for (size_t i = 0; i < inputs.size(); ++i) {
+      TensorC *tensor_c = nullptr;
+      out_tensor_c->push_back(tensor_c);
+    }
   } else if (parameter->type_ == mindspore::schema::PrimitiveType_Switch) {
-    ret = GenerateSwitchOutTensorC(inputs, outputs, out_tensor_c);
+    for (size_t i = 0; i < inputs.size() - 1; ++i) {
+      TensorC *tensor_c = nullptr;
+      out_tensor_c->push_back(tensor_c);
+    }
   } else {
     ret = OutputTensor2TensorC(*outputs, out_tensor_c);
   }
