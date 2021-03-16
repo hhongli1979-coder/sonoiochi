@@ -953,6 +953,14 @@ table StridedSlice {
     shrink_axis_mask: long;
 }
 
+table StridedSliceGrad {
+    begin_mask: long;
+    end_mask: long;
+    ellipsis_mask: long;
+    new_axis_mask: long;
+    shrink_axis_mask: long;
+}
+
 table SubFusion {
     activation_type: ActivationType = 0;
 }
@@ -1056,14 +1064,6 @@ table CropAndResize {
 table Erf {
 }
 
-table StridedSliceGrad {
-    begin_mask: long;
-    end_mask: long;
-    ellipsis_mask: long;
-    new_axis_mask: long;
-    shrink_axis_mask: long;
-}
-
 table IsFinite {
 }
 
@@ -1077,3 +1077,4 @@ table UniformReal {
 
 table AbsGrad {
 }
+

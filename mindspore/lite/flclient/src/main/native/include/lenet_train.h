@@ -24,7 +24,7 @@ using mindspore::session::TrainFeatureParam;
 
 int fl_lenet_lite_Train(const std::string &ms_file, const int batch_num, const int iterations);
 
-int fl_lenet_lite_Inference(const std::string &ms_file, int batch_num, int test_nums);
+float fl_lenet_lite_Inference(const std::string &ms_file, int batch_num, int test_nums);
 
 int fl_lenet_lite_GetFeatures(const std::string &update_ms_file, mindspore::session::TrainFeatureParam ***features,
                               int *size);

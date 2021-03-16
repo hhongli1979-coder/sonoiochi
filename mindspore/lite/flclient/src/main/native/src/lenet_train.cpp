@@ -21,6 +21,7 @@
 #include "include/context.h"
 #include "include/errorcode.h"
 #include "src/common/log_adapter.h"
+#include "limits.h"
 
 static char *fl_lenet_I0 = 0;
 static char *fl_lenet_I1 = 0;
@@ -33,16 +34,16 @@ std::vector<int> FillInputData(mindspore::session::TrainSession *train_session, 
   static unsigned int idx = 1;
   int data_size = inputs[0]->ElementsNum() / batch_size;
   int num_classes = inputs[1]->shape()[1];
-  char *input_data = reinterpret_cast<char *>(inputs.at(0)->MutableData());
+  float* input_data = reinterpret_cast<float *>(inputs.at(0)->MutableData());
   auto labels = reinterpret_cast<float *>(inputs.at(1)->MutableData());
   std::fill(labels, labels + inputs.at(1)->ElementsNum(), 0.f);
   for (int i = 0; i < batch_size; i++) {
     if (serially) {
-      idx = ++idx % batch_num;
+      idx = ++idx % (batch_num*batch_size);
     } else {
-      idx = rand_r(&seed_) % batch_num;
+      idx = rand_r(&seed_) % (batch_num*batch_size);
     }
-    std::memcpy(input_data + i * data_size, fl_lenet_I0 + idx * data_size, data_size);
+    std::memcpy(input_data + i * data_size, (float*)fl_lenet_I0 + idx * data_size, data_size*sizeof(float));
     int label_idx = *(reinterpret_cast<int *>(fl_lenet_I1) + idx);
     labels[i * num_classes + label_idx] = 1.0;  // Model expects labels in onehot representation
     labels_vec.push_back(label_idx);
@@ -75,41 +76,46 @@ mindspore::session::TrainSession *GetSession(const std::string &ms_file, bool tr
   return mindspore::session::TrainSession::CreateSession(ms_file, &context, train_mode);
 }
 
-// net training function
-int fl_lenet_lite_Inference(const std::string &ms_file, int batch_num, int test_nums) {
-  auto session = GetSession(ms_file, false);
-  char *origin_input[] = {fl_lenet_I0, fl_lenet_I1};
-  float accuracy = 0.0;
+float CalculateAccuracy(mindspore::session::TrainSession *session,int batch_num) {
   session->Eval();
+  auto labels = FillInputData(session, batch_num, false);
+  session->RunGraph();
   auto inputs = session->GetInputs();
-  if (inputs[1]->shape().size() != 2) {
-    return mindspore::lite::RET_ERROR;
-  }
   auto batch_size = inputs[1]->shape()[0];
   auto num_of_class = inputs[1]->shape()[1];
-  for (int j = 0; j < test_nums; ++j) {
-    auto labels = FillInputData(session, batch_num, true);
-    session->RunGraph();
-    auto outputsv = SearchOutputsForSize(session, batch_size * num_of_class);
-    auto scores = reinterpret_cast<float *>(outputsv->MutableData());
-    for (int b = 0; b < batch_size; b++) {
-      int max_idx = 0;
-      float max_score = scores[num_of_class * b];
-      for (int c = 0; c < num_of_class; c++) {
-        if (scores[num_of_class * b + c] > max_score) {
-          max_score = scores[num_of_class * b + c];
-          max_idx = c;
-        }
+  auto outputsv = SearchOutputsForSize(session, batch_size * num_of_class);
+  auto scores = reinterpret_cast<float *>(outputsv->MutableData());
+  float accuracy = 0.0;
+  for (int b = 0; b < batch_size; b++) {
+    int max_idx = 0;
+    float max_score = scores[num_of_class * b];
+    for (int c = 0; c < num_of_class; c++) {
+      if (scores[num_of_class * b + c] > max_score) {
+        max_score = scores[num_of_class * b + c];
+        max_idx = c;
       }
-      if (labels[b] == max_idx) accuracy += 1.0;
     }
+    if (labels[b] == max_idx) accuracy += 1.0;
+  }
+  return accuracy/batch_size;
+}
+
+
+// net training function
+float fl_lenet_lite_Inference(const std::string &ms_file, int batch_num, int test_nums) {
+  auto session = GetSession(ms_file, false);
+  char *origin_input[] = {fl_lenet_I0, fl_lenet_I1};
+  float sum_acc = 0.0f;
+  for (int j = 0; j < test_nums; ++j) {
+    auto acc_per_test = CalculateAccuracy(session,batch_num);
+    sum_acc+=acc_per_test;
+    std::cout << "infer:"<< j <<"times,acc is " << acc_per_test << std::endl;
   }
   fl_lenet_I0 = origin_input[0];
   fl_lenet_I1 = origin_input[1];
-  accuracy /= static_cast<float>(batch_size * test_nums);
-  MS_LOG(INFO) << "accuracy  is " << accuracy;
-  return mindspore::lite::RET_OK;
+  return sum_acc/test_nums;
 }
+
 
 // net training function
 int fl_lenet_lite_Train(const std::string &ms_file, const int batch_num, const int iterations) {
@@ -121,15 +127,15 @@ int fl_lenet_lite_Train(const std::string &ms_file, const int batch_num, const i
   }
   MS_LOG(INFO) << "total iterations :" << iterations << "batch_num:" << batch_num;
   char *origin_input[] = {fl_lenet_I0, fl_lenet_I1};
-  float min_loss = 1000.;
-  for (int j = 0; j < iterations; ++j) {
-    FillInputData(session, batch_num, false);
-    session->RunGraph(nullptr, nullptr);
-    float loss = GetLoss(session);
-    if (min_loss > loss) min_loss = loss;
-    if (j % 50 == 0) {
-      MS_LOG(INFO) << "iteration:" << j << ",Loss is" << loss << " [min=" << min_loss << "]";
+  for (int j = 0; j < iterations/batch_num; ++j) {
+    float sum_loss_per_epoch = 0.0f;
+    for(int k=0;k<batch_num;++k) {
+      FillInputData(session, batch_num, false);
+      session->RunGraph(nullptr, nullptr);
+      sum_loss_per_epoch+=GetLoss(session);
     }
+    std::cout << "epoch " << "[" <<j<<"]" << ",mean Loss " << sum_loss_per_epoch/batch_num <<",train acc "<< CalculateAccuracy(session,batch_num) <<std::endl;
+    session->Train();
   }
   session->SaveToFile(ms_file);
   fl_lenet_I0 = origin_input[0];
