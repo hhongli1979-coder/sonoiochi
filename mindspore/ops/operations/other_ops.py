@@ -631,34 +631,20 @@ class PopulationCount(PrimitiveWithInfer):
 
 class Push(PrimitiveWithInfer):
     """
-    Pushes the inputs of the corresponding optimizer to parameter server.
-
-    Args:
-        optim_type (string): The optimizer type. Default: 'ApplyMomentum'.
-        only_shape_indices (list): The indices of input of which only shape
-                                   will be pushed to parameter server. Default: None.
-
-    Inputs:
-        - **optim_inputs** (tuple) - The inputs for this kind of optimizer.
-        - **optim_input_shapes** (tuple) - The shapes of the inputs.
-
-    Outputs:
-        Tensor, the key of the weight which needs to be updated.
+    Push gradients to parameter server.
     """
-
     @prim_attr_register
-    def __init__(self, optim_type='ApplyMomentum', only_shape_indices=None):
+    def __init__(self, param_names):
         """Initialize Push"""
         self.add_prim_attr("primitive_target", "CPU")
         self.add_prim_attr("_side_effect", True)
-        self.init_prim_io_names(inputs=['optim_inputs', 'optim_input_shapes'], outputs=['key'])
+        self.init_prim_io_names(inputs=['params', "ps_key", "index"], outputs=['output'])
 
-    def infer_shape(self, inputs, shapes):
+    def infer_shape(self, params, ps_key, index):
         return [1]
 
-    def infer_dtype(self, inputs, shapes):
+    def infer_dtype(self, params, ps_key, index):
         return mstype.uint64
-
 
 class Pull(PrimitiveWithInfer):
     """
@@ -676,14 +662,58 @@ class Pull(PrimitiveWithInfer):
     def __init__(self):
         """Initialize Pull"""
         self.add_prim_attr("primitive_target", "CPU")
-        self.init_prim_io_names(inputs=['key', 'weight'], outputs=['output'])
+        self.init_prim_io_names(inputs=['push', 'weight', "ps_key", "index"], outputs=['output'])
 
-    def infer_shape(self, key_shape, weight_shape):
+    def infer_shape(self, push, weight, ps_key, index):
         return [1]
 
-    def infer_dtype(self, key_dtype, weight_dtype):
+    def infer_dtype(self, push, weight, ps_key, index):
         return mstype.float32
 
+class StartFLJob(PrimitiveWithInfer):
+    """
+    StartFLJob for federated learning client.
+    """
+    @prim_attr_register
+    def __init__(self):
+        self.add_prim_attr("primitive_target", "CPU")
+        self.init_prim_io_names(inputs=[], outputs=[])
+
+    def infer_shape(self):
+        return [1]
+
+    def infer_dtype(self):
+        return mstype.float32
+
+class UpdateModel(PrimitiveWithInfer):
+    """
+    UpdateModel for federated learning client.
+    """
+    @prim_attr_register
+    def __init__(self):
+        self.add_prim_attr("primitive_target", "CPU")
+        self.init_prim_io_names(inputs=['weights'], outputs=[])
+
+    def infer_shape(self):
+        return [1]
+
+    def infer_dtype(self):
+        return mstype.float32
+
+class GetModel(PrimitiveWithInfer):
+    """
+    GetModel for federated learning client.
+    """
+    @prim_attr_register
+    def __init__(self):
+        self.add_prim_attr("primitive_target", "CPU")
+        self.init_prim_io_names(inputs=['weights'], outputs=[])
+
+    def infer_shape(self):
+        return [1]
+
+    def infer_dtype(self):
+        return mstype.float32
 
 class identity(Primitive):
     """

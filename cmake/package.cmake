@@ -196,13 +196,11 @@ if(ENABLE_GPU)
     )
 endif()
 
-if(ENABLE_CPU AND (ENABLE_D OR ENABLE_GPU))
-    install(
-        TARGETS ps_cache
-        DESTINATION ${INSTALL_LIB_DIR}
-        COMPONENT mindspore
-    )
-endif()
+install(
+    TARGETS ps_cache
+    DESTINATION ${INSTALL_LIB_DIR}
+    COMPONENT mindspore
+)
 
 if(ENABLE_TESTCASES)
     file(GLOB_RECURSE LIBEVENT_LIB_LIST

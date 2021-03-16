@@ -33,6 +33,12 @@ enum CommandCode {
   EMBEDDING_LOOKUP = 8;
   UPDATE_EMBEDDING = 9;
   FINALIZE = 10;
+  REPORT_CNT = 11;
+  QUERY_CNT_ENOUGH = 12;
+  RESET_CNT = 13;
+  GET_VALUE = 14;
+  PUT_VALUE = 15;
+  COUNTER_EVENT = 16;
 }
 
 message ParamInitInfoMessage {
@@ -60,4 +66,147 @@ message EmbeddingTableLookup {
   uint64 key = 2;
   repeated int32 keys = 3;
   repeated float values = 4;
+}
+
+message PushMsg {
+  string key = 1;
+  repeated PushKeyValue kv = 2;
+}
+
+message PushKeyValue{
+  string name = 1;
+  bytes value = 2;
+}
+
+message PullReqMsg {
+  string key = 1;
+}
+
+message PullRspMsg {
+  bytes value = 1;
+}
+
+message CollectiveData{
+  bytes data = 1;
+}
+
+message ReportCntReq{
+  string name = 1;
+  string worker_id = 2;
+}
+
+message ReportCntRsp{
+  bool result = 1;
+  string reason = 2;
+}
+
+message IsCountEnoughReq{
+  string name = 1;
+}
+
+message IsCountEnoughRsp{
+  bool is_enough = 1;
+}
+
+message ResetCountReq{
+  string name = 1;
+}
+
+message PutValueReq{
+  string name = 1;
+  bytes value = 2;
+}
+
+message GetValueReq{
+  string name = 1;
+}
+
+message GetValueRsp{
+  bytes value = 1;
+}
+
+enum CounterEventType {
+  FIRST_CNT = 0;
+  LAST_CNT = 1;
+}
+
+message CounterEvent {
+  CounterEventType type = 1;
+  string name = 2;
+  bytes data = 3;
+}
+
+message FLId {
+  string fl_id = 1;
+}
+
+message UpdateModelClientList {
+  repeated string fl_id = 1;
+}
+
+message DeviceMeta{
+  string fl_name = 1;
+  string fl_id = 2;
+  uint64 data_size = 3;
+}
+
+message FLIdToDeviceMeta{
+  map<string, DeviceMeta> fl_id_to_meta = 1;
+}
+
+message UpdateModelThld {
+  uint64 threshold = 1;
+}
+
+message ClientShares{
+  map<string, SharesPb> client_secret_shares = 1;
+}
+
+message PairClientShares{
+  string fl_id = 1;
+  SharesPb client_shares = 2;
+}
+
+message ClientKeys{
+  map<string, KeysPb> client_keys = 1;
+}
+
+message PairClientKeys{
+  string fl_id = 1;
+  KeysPb client_keys = 2;
+}
+
+message ClientShareStr{
+  string fl_id = 1;
+  bytes share = 2; // todo: verify the correctness
+  int32 index = 3;
+}
+
+message SharesPb{
+  repeated ClientShareStr clientsharestrs = 1;
+}
+
+message KeysPb{
+  repeated bytes key = 1;
+}
+
+message ClusterTransValue {
+  string name = 1;
+  oneof value {
+    DeviceMeta device_meta = 2;
+    FLId fl_id = 3;
+    UpdateModelThld update_model_threshold = 4;
+    PairClientShares pair_client_shares = 5;
+    PairClientKeys pair_client_keys = 6;
+  }
+}
+
+message ClusterStoredValue {
+  oneof value {
+    FLIdToDeviceMeta device_metas = 1;
+    UpdateModelClientList client_list = 2;
+    UpdateModelThld update_model_threshold = 3;
+    ClientShares client_shares = 4;
+    ClientKeys client_keys = 5;
+  }
 }

@@ -49,13 +49,11 @@
 #include "utils/shape_utils.h"
 #include "utils/info.h"
 #include "load_mindir/load_model.h"
-#if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
 #include "ps/constants.h"
 #include "ps/util.h"
 #include "ps/worker.h"
 #include "ps/ps_cache/ps_data/ps_data_prefetch.h"
 #include "ps/ps_cache/ps_cache_manager.h"
-#endif
 
 #if (ENABLE_GE || ENABLE_D)
 #include "pipeline/jit/pipeline_ge.h"
@@ -493,15 +491,12 @@ std::vector<ActionItem> GetPipline(const ResourcePtr &resource, const std::strin
 
   std::string backend = MsContext::GetInstance()->backend_policy();
 
-#if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
   if (ps::PSContext::instance()->is_server()) {
-    resource->results()[kBackend] = compile::CreateBackend();
-    return PServerPipeline();
+    return ServerPipeline();
   }
   if (ps::PSContext::instance()->is_scheduler()) {
-    return PSchedulerPipeline();
+    return SchedulerPipeline();
   }
-#endif
 
   if (use_vm && backend != "ge" && !is_air) {
     // Create backend and session
@@ -978,11 +973,10 @@ bool InitExecDataset(const std::string &queue_name, int64_t iter_num, int64_t ba
 bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batch_size,
                        const std::vector<TypePtr> &types, const std::vector<std::vector<int64_t>> &shapes,
                        const std::vector<int64_t> &input_indexes, bool need_run) {
-#if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
-  if ((ps::PSContext::instance()->is_ps_mode()) && (!ps::PSContext::instance()->is_worker())) {
+  if ((ps::PSContext::instance()->is_ps_enabled()) && (!ps::PSContext::instance()->is_worker())) {
     return true;
   }
-#endif
+
   MS_LOG(INFO) << "Start InitDataSet Entry";
   ShapeVector int_input_indexes;
   (void)std::transform(input_indexes.begin(), input_indexes.end(), std::back_inserter(int_input_indexes),
@@ -1029,13 +1023,12 @@ bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batc
     backend->Link(runner.graph_id);
   }
   ConfigManager::GetInstance().set_iter_num(size);
+
   // PS cache does not support loop sink.
-#if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
   if (ps::PSContext::instance()->is_worker() && ps::PsDataPrefetch::GetInstance().cache_enable()) {
     ps::PsDataPrefetch::GetInstance().CreateDataChannel(queue_name, LongToSize(size));
     ConfigManager::GetInstance().set_iter_num(1);
   }
-#endif
 
   if (!(*runner.run)) {
     // empty function
@@ -1152,15 +1145,15 @@ void ClearResAtexit() {
   MS_LOG(DEBUG) << "Pipeline clear all resource";
   pynative::ClearPyNativeSession();
   session::ClearPythonParasMap();
-#if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
-  if (ps::PSContext::instance()->is_ps_mode() && ps::PSContext::instance()->is_worker()) {
+
+  if (ps::PSContext::instance()->is_ps_enabled() && ps::PSContext::instance()->is_worker()) {
     if (ps::PsDataPrefetch::GetInstance().cache_enable()) {
       ps::ps_cache_instance.Finalize();
     }
     MS_LOG(INFO) << "ps::worker.Finalize";
     ps::Worker::GetInstance().Finalize();
   }
-#endif
+
   ad::g_k_prims.clear();
 
   abstract::ClearPrimEvaluatorMap();

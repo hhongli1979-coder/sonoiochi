@@ -26,6 +26,7 @@ from ...ops import operations as P
 from ...ops.operations.comm_ops import _VirtualDataset
 from ..cell import Cell
 from .grad_reducer import DistributedGradReducer
+# from mindspore.parallel._ps_context import _is_fl_mode
 
 _get_datatype = C.MultitypeFuncGraph("_get_datatype")
 
@@ -342,6 +343,17 @@ class TrainOneStepCell(Cell):
             mean = _get_gradients_mean()
             degree = _get_device_num()
             self.grad_reducer = DistributedGradReducer(self.weights, mean, degree)
+        self.start_fl_job = P.StartFLJob()
+        self.update_model = P.UpdateModel()
+        self.get_model = P.GetModel()
+
+    def _fed_computation(self):
+        result = self.start_fl_job()
+        result = F.depend(self.weights, result)
+        result = self.update_model(result)
+        result = F.depend(self.weights, result)
+        result = self.get_model(result)
+        return result
 
     def construct(self, *inputs):
         weights = self.weights
@@ -349,6 +361,9 @@ class TrainOneStepCell(Cell):
         sens = P.Fill()(P.DType()(loss), P.Shape()(loss), self.sens)
         grads = self.grad(self.network, weights)(*inputs, sens)
         grads = self.grad_reducer(grads)
+        # if _is_fl_mode:
+        #     result = _fed_computation()
+        #     return F.depend(loss, F.depend(result, self.optimizer(grads)))
         loss = F.depend(loss, self.optimizer(grads))
         return loss
 
