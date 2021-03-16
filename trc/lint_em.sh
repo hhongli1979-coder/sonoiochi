@@ -5,14 +5,13 @@ cpplint --linelength=120 --extensions=h,cc --filter=-build/header_guards,-build/
 cpplint --linelength=120 --extensions=h,cc --filter=-build/header_guards,-build/c++11 --quiet ${MYDIR}/mindspore/lite/include/train/*  
 cpplint --linelength=120 --extensions=h,cc --filter=-build/header_guards,-build/c++11 --quiet ${MYDIR}/mindspore/lite/src/train/*  
 cpplint --linelength=120 --extensions=h,cc --filter=-build/header_guards,-build/c++11 --quiet ${MYDIR}/mindspore/core/ops/grad/*
-cpplint --linelength=120 --extensions=h,cc --filter=-build/header_guards,-build/c++11 --quiet ${MYDIR}/mindspore/lite/src/ops/*_grad_* 
 cpplint --linelength=120 --extensions=h,cc --filter=-build/header_guards,-build/c++11 --quiet ${MYDIR}/mindspore/lite/src/runtime/kernel/arm/fp32_grad/* 
 cpplint --linelength=120 --extensions=h,cc --filter=-build/header_guards,-build/c++11 --quiet ${MYDIR}/mindspore/lite/test/ut/src/runtime/kernel/arm/fp32_grad/* 
 cpplint --linelength=120 --extensions=h,cc --recursive --filter=-build/header_guards,-build/c++11 --quiet ${MYDIR}/mindspore/lite/tools/benchmark_train/*
 cpplint --linelength=120 --extensions=h,cpp --recursive --filter=-build/header_guards,-build/c++11 --quiet ${MYDIR}/trc/utils/*
 cpplint --linelength=120 --extensions=h,cc --recursive --filter=-build/header_guards,-build/c++11 --quiet ${MYDIR}/mindspore/lite/examples/train_lenet/src/*
 cpplint --linelength=120 --extensions=h,cc --filter=-build/header_guards,-build/c++11 --quiet ${MYDIR}/mindspore/lite/examples/transfer_learning/src/*
-cpplint --linelength=120 --extensions=h,cpp --filter=-build/header_guards,-build/c++11 --quiet ${MYDIR}/mindspore/lite/java/java/app/src/main/native/runtime/train_session.cpp
+cpplint --linelength=120 --extensions=h,cpp --filter=-build/header_guards,-build/c++11 --quiet ${MYDIR}/mindspore/lite/java/native/runtime/train_session.cpp
 popd
 mdl -s markdownlint_mindspore.rb  ${MYDIR}/mindspore/lite/examples/*/*.md
 mdl -s markdownlint_mindspore.rb  /home/emir/Work/Documentation/docs/tutorials/lite/source_en/*/*.md
