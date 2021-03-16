@@ -1,0 +1,13 @@
+source activate lzu
+
+sed -i 's/\r//g' javaInstall.sh
+
+bash run_distribute_train.sh hccl_8p_01234567_127.0.0.1.json /data/dataset/ImageNet/imagenet_original
+
+
+
+
+
+
+bash run_eval.sh /data/dataset/ImageNet/imagenet_original /data/lzu_ywm/Scripts/device0/resnet-90_625.ckpt
+
