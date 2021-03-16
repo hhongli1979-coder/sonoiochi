@@ -169,9 +169,11 @@ if __name__ == '__main__':
         if args.rank == 0:
             callbacks.extend([time_cb, loss_cb])
             callbacks.append(ckpt_cb)
-        model.train(args.epoch_num, train_dataset=train_dataset, callbacks=callbacks, dataset_sink_mode=args.ds_sink_mode)
+        model.train(args.epoch_num, train_dataset=train_dataset, callbacks=callbacks,
+                    dataset_sink_mode=args.ds_sink_mode)
     else:
         callbacks.extend([time_cb, loss_cb])
         callbacks.append(ckpt_cb)
-        model.train(args.epoch_num, train_dataset=train_dataset, callbacks=callbacks, dataset_sink_mode=args.ds_sink_mode)
+        model.train(args.epoch_num, train_dataset=train_dataset, callbacks=callbacks,
+                    dataset_sink_mode=args.ds_sink_mode)
     print('\n\n\n\nTotal time is {:.4f}'.format(time.time() - start))
