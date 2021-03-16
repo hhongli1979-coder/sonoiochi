@@ -18,31 +18,31 @@
 #include <string.h>
 #include "nnacl/infer/infer_register.h"
 
-int MallocTensorListData(TensorListC *tensor_list, TypeIdC dtype, vvector *tensor_shape) {
-  // This function will create a new tensors_
-  // Your must to set shape(param2: tensor_shape) and data_type_(tensors_data_type_ = param1: dtype) of each tensor in
-  // tensors_. After that, you need to call function:MallocData to malloc data buf of each tensor in tensors_.
-
-  if (tensor_list->element_num_ == 0) {
-    return NNACL_OK;
-  }
-  if (((size_t)(tensor_list->element_num_)) != tensor_shape->size_) {
-    return NNACL_ERR;
-  }
-  tensor_list->tensors_data_type_ = dtype;
-  tensor_list->tensors_ = (TensorC *)malloc(tensor_list->element_num_ * sizeof(TensorC));  // free in infer_manager
-  if (tensor_list->tensors_ == NULL) {
-    return NNACL_NULL_PTR;
-  }
-  memset(tensor_list->tensors_, 0, tensor_list->element_num_ * sizeof(TensorC));
-  for (int i = 0; i < tensor_list->element_num_; ++i) {
-    tensor_list->tensors_[i].format_ = Format_NHWC;
-    tensor_list->tensors_[i].data_type_ = dtype;
-    ShapeSet(tensor_list->tensors_[i].shape_, &(tensor_list->tensors_[i].shape_size_), tensor_shape->shape_[i],
-             tensor_shape->shape_size_[i]);
-  }
-  return NNACL_OK;
-}
+//int MallocTensorListData(TensorListC *tensor_list, TypeIdC dtype, vvector *tensor_shape) {
+//  // This function will create a new tensors_
+//  // Your must to set shape(param2: tensor_shape) and data_type_(tensors_data_type_ = param1: dtype) of each tensor in
+//  // tensors_. After that, you need to call function:MallocData to malloc data buf of each tensor in tensors_.
+//
+//  if (tensor_list->element_num_ == 0) {
+//    return NNACL_OK;
+//  }
+//  if (((size_t)(tensor_list->element_num_)) != tensor_shape->size_) {
+//    return NNACL_ERR;
+//  }
+//  tensor_list->tensors_data_type_ = dtype;
+//  tensor_list->tensors_ = (TensorC *)malloc(tensor_list->element_num_ * sizeof(TensorC));  // free in infer_manager
+//  if (tensor_list->tensors_ == NULL) {
+//    return NNACL_NULL_PTR;
+//  }
+//  memset(tensor_list->tensors_, 0, tensor_list->element_num_ * sizeof(TensorC));
+//  for (int i = 0; i < tensor_list->element_num_; ++i) {
+//    tensor_list->tensors_[i].format_ = Format_NHWC;
+//    tensor_list->tensors_[i].data_type_ = dtype;
+//    ShapeSet(tensor_list->tensors_[i].shape_, &(tensor_list->tensors_[i].shape_size_), tensor_shape->shape_[i],
+//             tensor_shape->shape_size_[i]);
+//  }
+//  return NNACL_OK;
+//}
 
 int TensorListMergeShape(int *element_shape, size_t *element_shape_size, const int *tmp, size_t tmp_size) {
   if (*element_shape_size >= 255 || element_shape[0] == -1) {
@@ -437,6 +437,16 @@ bool VectorCEqual(VectorC *vc1, VectorC *vc2) {
 void VectorCFree(VectorC *vc) {
   free(vc->data_);
   vc->data_ = NULL;
+}
+
+void MoveTensorListShape(vvector *tensor_shape_in, vvector *tensor_shape_out) {
+  tensor_shape_out->size_ = tensor_shape_in->size_;
+  tensor_shape_out->shape_ = tensor_shape_in->shape_;
+  tensor_shape_out->shape_size_ = tensor_shape_in->shape_size_;
+
+  tensor_shape_in->shape_ = NULL;
+  tensor_shape_in->shape_size_ = NULL;
+  tensor_shape_in->size_ = 0;
 }
 
 REG_INFER(Abs, PrimType_Abs, CommonInferShape)

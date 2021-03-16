@@ -42,6 +42,8 @@ int GenerateInTensorC(const OpParameter *const parameter, const std::vector<lite
                       std::vector<lite::Tensor *> *outputs, std::vector<TensorC *> *in_tensor_c);
 int GenerateOutTensorC(const OpParameter *const parameter, const std::vector<lite::Tensor *> &inputs,
                        std::vector<lite::Tensor *> *outputs, std::vector<TensorC *> *out_tensor_c);
+void SetTensorListCTensorsShape(const std::vector<std::vector<int>> &tensors_shape_in, vvector *tensors_shape_out);
+void SetTensorListTensorsShape(const vvector &tensors_shape_in, std::vector<std::vector<int>> *tensors_shape_out);
 }  // namespace lite
 }  // namespace mindspore
 

@@ -28,16 +28,12 @@ TensorList::TensorList(std::vector<int> shape, std::vector<int> element_shape, C
     : Tensor(kObjectTypeTensorType, std::move(shape), schema::Format::Format_NHWC, category),
       element_shape_(std::move(element_shape)) {}
 
-TensorList::~TensorList() {
-  if (!this->tensors_.empty()) {
-    this->TensorList::FreeData();
-    this->FreeTensorListData();
-  }
-}
+TensorList::~TensorList() { FreeData(); }
 
 int TensorList::CopyTensorList(const TensorList &src, bool copy_data) {
   this->data_type_ = src.data_type_;
   this->tensors_data_type_ = src.tensors_data_type_;
+  this->tensors_shape_ = src.tensors_shape_;
   this->shape_ = src.shape_;
   this->element_shape_ = src.element_shape_;
   this->max_elements_num_ = src.max_elements_num_;
@@ -81,44 +77,36 @@ int TensorList::CopyTensorData(const TensorList &src) {
   return RET_OK;
 }
 
-int TensorList::MallocTensorListData(TypeId dtype, const std::vector<std::vector<int> > &tensor_shape) {
+int TensorList::MallocData(const mindspore::lite::Allocator *allocator) {
   // This function will create a new tensors_
-  // Your must to set shape(param2: tensor_shape) and data_type_(tensors_data_type_ = param1: dtype) of each tensor in
-  // tensors_. After that, you need to call function:MallocData to malloc data buf of each tensor in tensors_.
+  // Your must to set tensor's shape and tensor's data_type_ of each tensor in tensors_.
+  // Which means set_tensors_shape() and set_tensors_data_type() must be called before call this function.
   if (!this->tensors_.empty()) {
-    // If tensors_ is not empty then clear this tensors_ and rebuild a new tensors_.
-    auto ret = FreeTensorListData();
-    if (ret != RET_OK) {
-      return RET_ERROR;
-    }
+    this->FreeData();
   }
-  if (this->shape().size() != 1) {
-    MS_LOG(ERROR) << "tensorlist shape:" << this->shape().size() << " must be one-dimensional";
+  if (tensors_shape_.empty() || shape_.empty()) {
+    MS_LOG(DEBUG) << "no need to malloc tensors";
+    return RET_OK;
+  }
+  if (shape_.size() != 1) {
+    MS_LOG(ERROR) << "tensorlist shape:" << shape_.size() << " must be one-dimensional";
     return RET_ERROR;
   }
-  if (static_cast<size_t>(this->ElementsNum()) != tensor_shape.size()) {
-    MS_LOG(ERROR) << "tensorlist ElementsNum():" << this->ElementsNum()
-                  << " must be equal to param2:tensor_shape.size():" << tensor_shape.size();
-    return RET_ERROR;
-  }
-  this->tensors_data_type_ = dtype;
-  for (int i = 0; i < this->ElementsNum(); ++i) {
-    auto tensor_ptr = new (std::nothrow) Tensor(dtype, tensor_shape[i]);
+
+  for (size_t i = 0; i < tensors_shape_.size(); ++i) {
+    auto tensor_ptr = new (std::nothrow) Tensor(tensors_data_type_, tensors_shape_[i]);
     if (tensor_ptr == nullptr) {
       MS_LOG(ERROR) << "new tensors_[" << i << "] is failed!";
       return RET_ERROR;
     }
     this->tensors_.push_back(tensor_ptr);
   }
-  return RET_OK;
-}
 
-int TensorList::MallocData(const mindspore::lite::Allocator *allocator) {
   if (allocator != nullptr) {
     allocator_ = const_cast<mindspore::lite::Allocator *>(allocator);
   }
   // malloc data buf of each tensor in tensors_
-  for (int i = 0; i < this->ElementsNum(); ++i) {
+  for (size_t i = 0; i < tensors_shape_.size(); ++i) {
     if (tensors_.empty()) {
       return RET_OK;
     }
@@ -139,26 +127,17 @@ int TensorList::MallocData(const mindspore::lite::Allocator *allocator) {
   return RET_OK;
 }
 
-void TensorList::FreeData() {
+void TensorList::FreeTensors() {
   // free data buf of each tensor in tensors_
-  for (auto tensor : tensors_) {
-    tensor->FreeData();
-  }
-}
-
-int TensorList::FreeTensorListData() {
-  // del each tensor in tensors_ and clear tensors_
-  if (this->tensors_.empty()) {
-    return RET_OK;
-  }
-  for (int i = 0; i < this->ElementsNum(); ++i) {
-    if (this->tensors_[i] != nullptr) {
-      delete this->tensors_[i];
-      this->tensors_[i] = nullptr;
-    }
+  for (auto &tensor : tensors_) {
+    delete tensor;
   }
   tensors_.clear();
-  return RET_OK;
+}
+
+void TensorList::FreeData() {
+  // del each tensor in tensors_ and clear tensors_
+  FreeTensors();
 }
 
 int TensorList::SetTensor(int index, Tensor *src_tensor) {
@@ -233,7 +212,8 @@ Tensor *TensorList::GetTensor(int index) {
     return root_tensorlist->tensors_[index];
   }
   if (index < 0 || index >= static_cast<int>(this->tensors_.size())) {
-    MS_LOG(ERROR) << "index:" << index << " must in [0, " << this->ElementsNum() - 1 << "]!";
+    MS_LOG(ERROR) << "tensor name: " << this->tensor_name();
+    MS_LOG(ERROR) << "index:" << index << " must in [0, " << this->tensors_.size() << ")!";
     return nullptr;
   }
   return this->tensors_[index];
@@ -244,10 +224,13 @@ bool TensorList::IsCompatibleShape(const std::vector<int> &shape) {
     return true;
   }
   if (shape.size() != this->element_shape_.size()) {
+    MS_LOG(ERROR) << " element shape size: " << this->element_shape_.size() << " shape size: " << shape.size();
     return false;
   }
   for (size_t i = 0; i < shape.size(); ++i) {
     if (this->element_shape_[i] >= 0 && shape[i] >= 0 && this->element_shape_[i] != shape[i]) {
+      MS_LOG(ERROR) << " i: " << i << " this->element_shape_[i] " << this->element_shape_[i] << " shape[i] "
+                    << shape[i];
       return false;
     }
   }

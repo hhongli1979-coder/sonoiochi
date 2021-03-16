@@ -187,6 +187,7 @@ int Scheduler::InferSubGraphShape(size_t subgraph_index, bool *infer_shape_inter
                    << ", set infer flag to false.";
       *infer_shape_interrupt = true;
     } else if (ret != RET_OK) {
+      MS_LOG(ERROR) << "ret is: " << ret;
       MS_LOG(ERROR) << "InferShape failed, name: " << node->name_ << ", type: " << PrimitiveTypeName(type);
       return RET_INFER_ERR;
     }

@@ -33,6 +33,7 @@ int InputTensor2TensorC(const std::vector<lite::Tensor *> &tensors_in, std::vect
       MS_LOG(ERROR) << "malloc tensor fail!";
       return RET_ERROR;
     }
+    tensor_c->is_ready_ = tensors_in[i]->IsReady();
     tensor_c->format_ = tensors_in[i]->format();
     tensor_c->data_type_ = tensors_in[i]->data_type();
     tensor_c->shape_size_ = shape_size;
@@ -89,10 +90,12 @@ void FreeAllTensorC(std::vector<TensorC *> *tensors_in) {
 }
 
 void FreeTensorListC(TensorListC *tensorlist_c) {
-  if (tensorlist_c->tensors_ != nullptr) {
-    free(tensorlist_c->tensors_);
-    tensorlist_c->tensors_ = nullptr;
+  for (int i = 0; i < tensorlist_c->tensors_shape_.size_; ++i) {
+    free(tensorlist_c->tensors_shape_.shape_[i]);
   }
+  free(tensorlist_c->tensors_shape_.shape_size_);
+  free(tensorlist_c->tensors_shape_.shape_);
+  free(tensorlist_c->tensors_);
   free(tensorlist_c);
 }
 
@@ -120,6 +123,29 @@ void Tensor2TensorC(Tensor *src, TensorC *dst) {
   }
 }
 
+void SetTensorListCTensorsShape(const std::vector<std::vector<int>> &tensors_shape_in, vvector *tensors_shape_out) {
+  tensors_shape_out->size_ = tensors_shape_in.size();
+  tensors_shape_out->shape_size_ = reinterpret_cast<int *>(malloc(tensors_shape_out->size_ * sizeof(int)));
+  tensors_shape_out->shape_ = reinterpret_cast<int **>(malloc(tensors_shape_out->size_ * sizeof(int *)));
+  for (int i = 0; i < tensors_shape_out->size_; ++i) {
+    tensors_shape_out->shape_size_[i] = tensors_shape_in[i].size();
+    tensors_shape_out->shape_[i] = reinterpret_cast<int *>(malloc(tensors_shape_out->shape_size_[i] * sizeof(int)));
+    for (int j = 0; j < tensors_shape_out->shape_size_[i]; ++j) {
+      tensors_shape_out->shape_[i][j] = tensors_shape_in[i][j];
+    }
+  }
+}
+
+void SetTensorListTensorsShape(const vvector &tensors_shape_in, std::vector<std::vector<int>> *tensors_shape_out) {
+  tensors_shape_out->resize(tensors_shape_in.size_);
+  for (int i = 0; i < tensors_shape_out->size(); ++i) {
+    (*tensors_shape_out)[i].resize(tensors_shape_in.shape_size_[i]);
+    for (int j = 0; j < (*tensors_shape_out)[i].size(); ++j) {
+      (*tensors_shape_out)[i][j] = (tensors_shape_in.shape_)[i][j];
+    }
+  }
+}
+
 void TensorC2Tensor(TensorC *src, Tensor *dst) {
   dst->set_format(static_cast<schema::Format>(src->format_));
   dst->set_data_type(static_cast<TypeId>(src->data_type_));  // get data during the runtime period
@@ -131,6 +157,8 @@ int TensorList2TensorListC(TensorList *src, TensorListC *dst) {
   dst->data_type_ = static_cast<TypeIdC>(src->data_type());
   dst->format_ = src->format();
   dst->element_num_ = src->shape().empty() ? 0 : src->tensors().size();
+
+  SetTensorListCTensorsShape(src->tensors_shape(), &(dst->tensors_shape_));
 
   dst->tensors_ = reinterpret_cast<TensorC *>(malloc(dst->element_num_ * sizeof(TensorC)));
   if (dst->tensors_ == nullptr) {
@@ -156,9 +184,12 @@ void TensorListC2TensorList(TensorListC *src, TensorList *dst) {
   dst->set_shape(std::vector<int>(1, src->element_num_));
   dst->set_tensors_data_type(static_cast<TypeId>(src->tensors_data_type_));
 
+  std::vector<std::vector<int>> tmp_tensor_shape{};
+  SetTensorListTensorsShape(src->tensors_shape_, &(tmp_tensor_shape));
+
   // Set Tensors
   for (size_t i = 0; i < src->element_num_; i++) {
-    TensorC2Tensor(&src->tensors_[i], dst->GetTensor(i));
+    TensorC2Tensor(&(src->tensors_[i]), dst->GetTensor(i));
   }
 
   dst->set_element_shape(std::vector<int>(src->element_shape_, src->element_shape_ + src->element_shape_size_));
@@ -167,11 +198,10 @@ void TensorListC2TensorList(TensorListC *src, TensorList *dst) {
 
 int GenerateMergeOutTensorC(const std::vector<lite::Tensor *> &inputs, std::vector<lite::Tensor *> *outputs,
                             std::vector<TensorC *> *out_tensor_c) {
-  int ret = RET_OK;
   for (size_t i = 0; i < outputs->size(); i++) {
     out_tensor_c->push_back(nullptr);
   }
-  return ret;
+  return RET_OK;
 }
 
 int GenerateSwitchOutTensorC(const std::vector<lite::Tensor *> &inputs, std::vector<lite::Tensor *> *outputs,
@@ -253,6 +283,7 @@ int GenerateOutTensorC(const OpParameter *const parameter, const std::vector<lit
       return RET_ERROR;
     }
     memset(tensor_list_c, 0, sizeof(TensorListC));
+    //    TensorList2TensorListC(reinterpret_cast<TensorList *>(&outputs[0]), tensor_list_c);
     out_tensor_c->push_back(reinterpret_cast<TensorC *const>(tensor_list_c));
   } else if (parameter->type_ == mindspore::schema::PrimitiveType_Merge) {
     ret = GenerateMergeOutTensorC(inputs, outputs, out_tensor_c);

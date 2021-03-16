@@ -70,9 +70,11 @@ int TensorListReserveInferShape(const TensorC *const *inputs, size_t inputs_size
     tmp_shape.shape_size_[i] = 0;
     tmp_shape.shape_[i] = NULL;
   }
-  MallocTensorListData(output, kTypeUnknown, &tmp_shape);
-  free(tmp_shape.shape_size_);
-  free(tmp_shape.shape_);
+//  MallocTensorListData(output, kTypeUnknown, &tmp_shape);
+//  free(tmp_shape.shape_size_);
+//  free(tmp_shape.shape_);
+
+  output->tensors_shape_ = tmp_shape;
   return NNACL_OK;
 }
 

@@ -46,12 +46,12 @@ namespace mindspore::lite {
  *                                                                          (std::vector<int> {5, 99},
  *                                                                           std::vector<int> {1, 99}));
  *  // tensor_shape[0] and tensor_shape[1] is not equal in dim0, but dim1 is must be equal to 99.
- *  t1->MallocTensorListData(kNumberTypeFloat, tensor_shape);
+ *  t1->set_tensors_data_type(kNumberTypeFloat);
+ *  t1->set_tensors_shape(tensor_shape);
  *  t1->MallocData();
  *  t1->...
  *  ...
  *  t1->FreeData();
- *  t1->FreeTensorListData();
  *
  *  See the code for other constructors.
  */
@@ -75,11 +75,9 @@ class TensorList : public Tensor {
 
   int max_elements_num() const { return max_elements_num_; }
 
-  int MallocTensorListData(TypeId dtype, const std::vector<std::vector<int> > &tensor_shape);
-
   int MallocData(const mindspore::lite::Allocator *allocator = nullptr) override;
 
-  int FreeTensorListData();
+  void FreeTensors();
 
   void FreeData() override;
 
@@ -94,6 +92,10 @@ class TensorList : public Tensor {
   void set_tensors_data_type(TypeId type) { tensors_data_type_ = type; }
 
   TypeId tensors_data_type() const { return tensors_data_type_; }
+
+  void set_tensors_shape(const std::vector<std::vector<int> > &tensors_shape) { tensors_shape_ = tensors_shape; }
+
+  std::vector<std::vector<int> > tensors_shape() const { return tensors_shape_; }
 
   std::vector<Tensor *> &tensors() { return tensors_; }
 
@@ -117,6 +119,7 @@ class TensorList : public Tensor {
   void *data_c() const override { return nullptr; }
   void *MutableData() override { return nullptr; }
   size_t Size() const override { return 0; }
+  std::vector<std::vector<int> > tensors_shape_{};
   std::vector<Tensor *> tensors_{};
   TypeId tensors_data_type_ = kTypeUnknown;
   std::vector<int> element_shape_{};

@@ -173,6 +173,8 @@ class LiteKernel {
 
   virtual std::string ToString() const;
 
+  bool ContainTensorListInput();
+
 #ifdef SUPPORT_TRAIN
   void set_workspace_size(size_t value) { workspace_size_ = value; }
   size_t workspace_size() { return workspace_size_; }

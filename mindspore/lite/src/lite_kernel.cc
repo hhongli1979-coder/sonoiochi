@@ -87,8 +87,13 @@ int LiteKernel::FreeInWorkTensor() const {
   return RET_OK;
 }
 
+bool LiteKernel::ContainTensorListInput() {
+  return std::any_of(in_tensors_.begin(), in_tensors_.end(),
+                     [](lite::Tensor *in_tensor) { return in_tensor->data_type() == kObjectTypeTensorType; });
+}
+
 int LiteKernel::PreProcess() {
-  if (!InferShapeDone()) {
+  if (!InferShapeDone() || ContainTensorListInput()) {
     op_parameter_->infer_flag_ = true;
     auto ret = lite::KernelInferShape(in_tensors_, &out_tensors_, op_parameter_);
     if (ret != 0) {

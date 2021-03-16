@@ -93,18 +93,7 @@ int TensorListSetItemInferShape(const TensorC *const *inputs, size_t inputs_size
     output0->element_num_ = 1;
   } else {
     output0->element_num_ = input0->element_num_;
-    for (int i = 0; i < input0->element_num_; ++i) {
-      TensorC *src_ptr = &input0->tensors_[i];
-      if (src_ptr->data_type_ != kTypeUnknown) {
-        out_shape.shape_[out_shape.size_] = src_ptr->shape_;
-        out_shape.shape_size_[out_shape.size_] = src_ptr->shape_size_;
-        out_shape.size_++;
-      } else {
-        out_shape.shape_[out_shape.size_] = NULL;
-        out_shape.shape_size_[out_shape.size_] = 0;
-        out_shape.size_++;
-      }
-    }
+    MoveTensorListShape(&out_shape, &(input0->tensors_shape_));
   }
 
   if (input0->tensors_data_type_ == kTypeUnknown) {
@@ -113,9 +102,7 @@ int TensorListSetItemInferShape(const TensorC *const *inputs, size_t inputs_size
 
   out_shape.shape_[index] = (int *)(value_tensor->shape_);
   out_shape.shape_size_[index] = value_tensor->shape_size_;
-  MallocTensorListData(output0, input0->tensors_data_type_, &out_shape);
-  free(out_shape.shape_);
-  free(out_shape.shape_size_);
+  output0->tensors_shape_ = out_shape;
   return NNACL_OK;
 }
 
