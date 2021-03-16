@@ -1,0 +1,501 @@
+[WARNING] ME(4755:281473185695552,MainProcess):2021-03-16-12:03:24.489.23 [mindspore/_check_version.py:207] MindSpore version 1.1.0.20210202 and "te" wheel package version 1.0 does not match, reference to the match info on: https://www.mindspore.cn/install
+MindSpore version 1.1.0.20210202 and "topi" wheel package version 0.6.0 does not match, reference to the match info on: https://www.mindspore.cn/install
+[WARNING] HCCL_ADPT(4755,python):2021-03-16-12:03:27.812.289 [mindspore/ccsrc/runtime/hccl_adapter/hccl_adapter.cc:40] GenHcclOptions] DEPLOY_MODE is not set in ENV. Now set to default value 0
+Start create dataset!
+[WARNING] ME(4755:281473185695552,MainProcess):2021-03-16-12:03:29.495.469 [mindspore/ops/operations/math_ops.py:166] WARN_DEPRECATED: The usage of TensorAdd is deprecated. Please use Add.
+[WARNING] ME(4755:281473185695552,MainProcess):2021-03-16-12:03:29.517.193 [mindspore/ops/operations/math_ops.py:166] WARN_DEPRECATED: The usage of TensorAdd is deprecated. Please use Add.
+[WARNING] ME(4755:281473185695552,MainProcess):2021-03-16-12:03:29.539.270 [mindspore/ops/operations/math_ops.py:166] WARN_DEPRECATED: The usage of TensorAdd is deprecated. Please use Add.
+[WARNING] ME(4755:281473185695552,MainProcess):2021-03-16-12:03:29.572.239 [mindspore/ops/operations/math_ops.py:166] WARN_DEPRECATED: The usage of TensorAdd is deprecated. Please use Add.
+[WARNING] ME(4755:281473185695552,MainProcess):2021-03-16-12:03:29.596.462 [mindspore/ops/operations/math_ops.py:166] WARN_DEPRECATED: The usage of TensorAdd is deprecated. Please use Add.
+[WARNING] ME(4755:281473185695552,MainProcess):2021-03-16-12:03:29.620.356 [mindspore/ops/operations/math_ops.py:166] WARN_DEPRECATED: The usage of TensorAdd is deprecated. Please use Add.
+[WARNING] ME(4755:281473185695552,MainProcess):2021-03-16-12:03:29.645.348 [mindspore/ops/operations/math_ops.py:166] WARN_DEPRECATED: The usage of TensorAdd is deprecated. Please use Add.
+[WARNING] ME(4755:281473185695552,MainProcess):2021-03-16-12:03:29.692.156 [mindspore/ops/operations/math_ops.py:166] WARN_DEPRECATED: The usage of TensorAdd is deprecated. Please use Add.
+[WARNING] ME(4755:281473185695552,MainProcess):2021-03-16-12:03:29.725.550 [mindspore/ops/operations/math_ops.py:166] WARN_DEPRECATED: The usage of TensorAdd is deprecated. Please use Add.
+[WARNING] ME(4755:281473185695552,MainProcess):2021-03-16-12:03:29.758.885 [mindspore/ops/operations/math_ops.py:166] WARN_DEPRECATED: The usage of TensorAdd is deprecated. Please use Add.
+[WARNING] ME(4755:281473185695552,MainProcess):2021-03-16-12:03:29.793.554 [mindspore/ops/operations/math_ops.py:166] WARN_DEPRECATED: The usage of TensorAdd is deprecated. Please use Add.
+[WARNING] ME(4755:281473185695552,MainProcess):2021-03-16-12:03:29.827.211 [mindspore/ops/operations/math_ops.py:166] WARN_DEPRECATED: The usage of TensorAdd is deprecated. Please use Add.
+[WARNING] ME(4755:281473185695552,MainProcess):2021-03-16-12:03:29.860.888 [mindspore/ops/operations/math_ops.py:166] WARN_DEPRECATED: The usage of TensorAdd is deprecated. Please use Add.
+[WARNING] ME(4755:281473185695552,MainProcess):2021-03-16-12:03:29.894.420 [mindspore/ops/operations/math_ops.py:166] WARN_DEPRECATED: The usage of TensorAdd is deprecated. Please use Add.
+[WARNING] ME(4755:281473185695552,MainProcess):2021-03-16-12:03:29.928.498 [mindspore/ops/operations/math_ops.py:166] WARN_DEPRECATED: The usage of TensorAdd is deprecated. Please use Add.
+[WARNING] ME(4755:281473185695552,MainProcess):2021-03-16-12:03:29.961.763 [mindspore/ops/operations/math_ops.py:166] WARN_DEPRECATED: The usage of TensorAdd is deprecated. Please use Add.
+[WARNING] ME(4755:281473185695552,MainProcess):2021-03-16-12:03:29.995.504 [mindspore/ops/operations/math_ops.py:166] WARN_DEPRECATED: The usage of TensorAdd is deprecated. Please use Add.
+[WARNING] ME(4755:281473185695552,MainProcess):2021-03-16-12:03:30.293.74 [mindspore/ops/operations/math_ops.py:166] WARN_DEPRECATED: The usage of TensorAdd is deprecated. Please use Add.
+[WARNING] ME(4755:281473185695552,MainProcess):2021-03-16-12:03:30.667.23 [mindspore/ops/operations/math_ops.py:166] WARN_DEPRECATED: The usage of TensorAdd is deprecated. Please use Add.
+[WARNING] ME(4755:281473185695552,MainProcess):2021-03-16-12:03:30.102.773 [mindspore/ops/operations/math_ops.py:166] WARN_DEPRECATED: The usage of TensorAdd is deprecated. Please use Add.
+[WARNING] ME(4755:281473185695552,MainProcess):2021-03-16-12:03:30.137.356 [mindspore/ops/operations/math_ops.py:166] WARN_DEPRECATED: The usage of TensorAdd is deprecated. Please use Add.
+[WARNING] ME(4755:281473185695552,MainProcess):2021-03-16-12:03:30.173.120 [mindspore/ops/operations/math_ops.py:166] WARN_DEPRECATED: The usage of TensorAdd is deprecated. Please use Add.
+[WARNING] ME(4755:281473185695552,MainProcess):2021-03-16-12:03:30.207.168 [mindspore/ops/operations/math_ops.py:166] WARN_DEPRECATED: The usage of TensorAdd is deprecated. Please use Add.
+[WARNING] ME(4755:281473185695552,MainProcess):2021-03-16-12:03:30.240.580 [mindspore/ops/operations/math_ops.py:166] WARN_DEPRECATED: The usage of TensorAdd is deprecated. Please use Add.
+[WARNING] ME(4755:281473185695552,MainProcess):2021-03-16-12:03:30.275.333 [mindspore/ops/operations/math_ops.py:166] WARN_DEPRECATED: The usage of TensorAdd is deprecated. Please use Add.
+[WARNING] ME(4755:281473185695552,MainProcess):2021-03-16-12:03:30.309.052 [mindspore/ops/operations/math_ops.py:166] WARN_DEPRECATED: The usage of TensorAdd is deprecated. Please use Add.
+[WARNING] ME(4755:281473185695552,MainProcess):2021-03-16-12:03:30.342.698 [mindspore/ops/operations/math_ops.py:166] WARN_DEPRECATED: The usage of TensorAdd is deprecated. Please use Add.
+[WARNING] ME(4755:281473185695552,MainProcess):2021-03-16-12:03:30.377.287 [mindspore/ops/operations/math_ops.py:166] WARN_DEPRECATED: The usage of TensorAdd is deprecated. Please use Add.
+[WARNING] ME(4755:281473185695552,MainProcess):2021-03-16-12:03:30.413.406 [mindspore/ops/operations/math_ops.py:166] WARN_DEPRECATED: The usage of TensorAdd is deprecated. Please use Add.
+[WARNING] ME(4755:281473185695552,MainProcess):2021-03-16-12:03:30.447.746 [mindspore/ops/operations/math_ops.py:166] WARN_DEPRECATED: The usage of TensorAdd is deprecated. Please use Add.
+[WARNING] ME(4755:281473185695552,MainProcess):2021-03-16-12:03:30.555.317 [mindspore/ops/operations/math_ops.py:166] WARN_DEPRECATED: The usage of TensorAdd is deprecated. Please use Add.
+[WARNING] ME(4755:281473185695552,MainProcess):2021-03-16-12:03:30.638.710 [mindspore/ops/operations/math_ops.py:166] WARN_DEPRECATED: The usage of TensorAdd is deprecated. Please use Add.
+[WARNING] ME(4755:281473185695552,MainProcess):2021-03-16-12:03:30.717.257 [mindspore/ops/operations/math_ops.py:166] WARN_DEPRECATED: The usage of TensorAdd is deprecated. Please use Add.
+Create dataset done!
+Start train retinanet, the first epoch will be slower because of the graph compilation.
+[WARNING] ME(32016:281473353926464,MainProcess):2021-03-16-12:04:35.954.570 [mindspore/_check_version.py:207] MindSpore version 1.1.0.20210202 and "te" wheel package version 1.0 does not match, reference to the match info on: https://www.mindspore.cn/install
+MindSpore version 1.1.0.20210202 and "topi" wheel package version 0.6.0 does not match, reference to the match info on: https://www.mindspore.cn/install
+[WARNING] ME(32056:281473457080128,MainProcess):2021-03-16-12:04:39.478.43 [mindspore/_check_version.py:207] MindSpore version 1.1.0.20210202 and "te" wheel package version 1.0 does not match, reference to the match info on: https://www.mindspore.cn/install
+MindSpore version 1.1.0.20210202 and "topi" wheel package version 0.6.0 does not match, reference to the match info on: https://www.mindspore.cn/install
+[WARNING] SESSION(4755,python):2021-03-16-12:04:53.670.348 [mindspore/ccsrc/backend/session/ascend_session.cc:1349] SelectKernel] There are 476 node/nodes used raise precision to selected the kernel!
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:43.004.452 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 43, stream_id: 520, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:43.004.998 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 75, stream_id: 520, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:43.005.716 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 107, stream_id: 520, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:43.006.541 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 139, stream_id: 520, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:43.007.367 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 171, stream_id: 520, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:43.008.324 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 203, stream_id: 520, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:43.009.240 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 235, stream_id: 520, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:43.010.089 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 267, stream_id: 520, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:43.020.157 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 299, stream_id: 520, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:43.021.162 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 331, stream_id: 520, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:43.022.359 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 33, stream_id: 521, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:43.023.184 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 65, stream_id: 521, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:43.024.023 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 97, stream_id: 521, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:43.024.705 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 129, stream_id: 521, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:43.025.419 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 161, stream_id: 521, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:43.026.240 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 193, stream_id: 521, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:43.027.232 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 225, stream_id: 521, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:43.028.053 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 257, stream_id: 521, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:43.029.143 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 289, stream_id: 521, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:43.040.090 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 321, stream_id: 521, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:43.042.081 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 33, stream_id: 522, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:43.043.044 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 65, stream_id: 522, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:43.044.390 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 97, stream_id: 522, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:43.045.064 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 129, stream_id: 522, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:43.045.831 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 161, stream_id: 522, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:43.057.073 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 193, stream_id: 522, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:43.057.867 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 225, stream_id: 522, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:43.058.583 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 257, stream_id: 522, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:43.059.669 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 289, stream_id: 522, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:43.060.410 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 321, stream_id: 522, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:43.062.159 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 33, stream_id: 523, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:43.062.890 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 65, stream_id: 523, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:43.063.624 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 97, stream_id: 523, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:43.075.122 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 129, stream_id: 523, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:43.075.849 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 161, stream_id: 523, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:43.076.553 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 193, stream_id: 523, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:43.077.254 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 225, stream_id: 523, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:43.077.954 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 257, stream_id: 523, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:43.078.703 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 289, stream_id: 523, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:43.079.809 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 321, stream_id: 523, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:43.081.173 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 33, stream_id: 524, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:43.081.843 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 65, stream_id: 524, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:43.082.531 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 97, stream_id: 524, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:43.083.215 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 129, stream_id: 524, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:43.083.954 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 161, stream_id: 524, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:43.085.184 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 193, stream_id: 524, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:43.085.865 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 225, stream_id: 524, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:43.086.541 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 257, stream_id: 524, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:43.097.249 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 289, stream_id: 524, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:43.097.960 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 321, stream_id: 524, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:43.100.089 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 33, stream_id: 525, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:43.100.745 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 65, stream_id: 525, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:43.101.503 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 97, stream_id: 525, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:43.102.418 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 129, stream_id: 525, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:43.103.098 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 161, stream_id: 525, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:43.104.021 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 193, stream_id: 525, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:48.271.201 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 231, stream_id: 525, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:48.351.663 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 263, stream_id: 525, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:48.352.436 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 295, stream_id: 525, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:48.353.130 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 327, stream_id: 525, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:48.354.517 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 33, stream_id: 526, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:48.355.264 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 65, stream_id: 526, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:48.355.980 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 97, stream_id: 526, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:48.356.745 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 129, stream_id: 526, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:48.357.587 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 161, stream_id: 526, tid: 29856, device_id: 5, retcode: 0
+[WARNING] DEVICE(4755,python):2021-03-16-12:06:48.358.342 [mindspore/ccsrc/runtime/device/ascend/ascend_kernel_runtime.cc:558] TaskFailCallback] Task fail infos task_id: 193, stream_id: 526, tid: 29856, device_id: 5, retcode: 0
+TotalTime = 180.934, [13]
+[parse]: 0.100058
+[symbol_resolve]: 8.65806, [1]
+    [Cycle 1]: 8.64582, [1]
+        [resolve]: 8.64577
+[combine_like_graphs]: 0.225544
+[inference_opt_prepare]: 0.057775
+[abstract_specialize]: 12.6063
+[inline]: 1.71661e-05
+[py_pre_ad]: 2.14577e-06
+[pipeline_split]: 3.09944e-06
+[optimize]: 17.64, [14]
+    [simplify_data_structures]: 0.327428
+    [opt_a]: 16.6281, [3]
+        [Cycle 1]: 11.7632, [12]
+            [a_1]: 2.81295
+            [a_2]: 0.160154
+            [auto_parallel]: 0.000212908
+            [parallel]: 0.0127358
+            [allreduce_fusion]: 1.90735e-06
+            [virtual_dataset]: 0.00669193
+            [grad]: 1.17931
+            [resolve]: 0.613888
+            [a_after_grad]: 0.085737
+            [renormalize]: 5.90866
+            [cse]: 0.390258
+            [a_3]: 0.59228
+        [Cycle 2]: 3.86808, [12]
+            [a_1]: 2.1428
+            [a_2]: 0.198883
+            [auto_parallel]: 0.000216961
+            [parallel]: 5.00679e-06
+            [allreduce_fusion]: 2.14577e-06
+            [virtual_dataset]: 0.0178449
+            [grad]: 0.0118752
+            [resolve]: 0.0508828
+            [a_after_grad]: 0.0120361
+            [renormalize]: 1.25855
+            [cse]: 0.121778
+            [a_3]: 0.052958
+        [Cycle 3]: 0.993085, [12]
+            [a_1]: 0.160655
+            [a_2]: 0.0903242
+            [auto_parallel]: 5.00679e-06
+            [parallel]: 9.53674e-07
+            [allreduce_fusion]: 9.53674e-07
+            [virtual_dataset]: 0.00760698
+            [grad]: 0.00757599
+            [resolve]: 0.031611
+            [a_after_grad]: 0.00775099
+            [renormalize]: 0.567074
+            [cse]: 0.067729
+            [a_3]: 0.052583
+    [clean_after_opta]: 0.0403881
+    [opt_b]: 0.415546, [2]
+        [Cycle 1]: 0.260975, [4]
+            [b_1]: 0.206311
+            [b_2]: 0.026861
+            [renormalize]: 9.53674e-07
+            [cse]: 0.027745
+        [Cycle 2]: 0.154553, [4]
+            [b_1]: 0.101283
+            [b_2]: 0.0267651
+            [renormalize]: 9.53674e-07
+            [cse]: 0.0264509
+    [cconv]: 0.00417495
+    [opt_after_cconv]: 0.0417001, [1]
+        [Cycle 1]: 0.0416901, [3]
+            [c_1]: 0.0155828
+            [cse]: 0.0260699
+            [renormalize]: 0
+    [remove_dup_value]: 0.0993891
+    [tuple_transform]: 0.0289791, [1]
+        [Cycle 1]: 0.0289679, [2]
+            [d_1]: 0.028945
+            [renormalize]: 0
+    [opt_graph_kernel_a]: 3.09944e-06
+    [opt_graph_kernel_b]: 9.53674e-07
+    [add_cache_embedding]: 0.00704813
+    [add_control_depend]: 1.50204e-05
+    [add_recomputation]: 0.032043
+    [cse_after_recomputation]: 0.015017, [1]
+        [Cycle 1]: 0.015003, [1]
+            [cse]: 0.0149829
+[py_opt]: 1.90735e-06
+[validate]: 0.00464082
+[task_emit]: 141.638
+[execute]: 1.21593e-05
+Sums
+    parse                                :     0.100058s :  0.06%
+    symbol_resolve.resolve               :     8.645773s :  4.78%
+    combine_like_graphs                  :     0.225544s :  0.12%
+    inference_opt_prepare                :     0.057775s :  0.03%
+    abstract_specialize                  :    12.606332s :  6.97%
+    inline                               :     0.000017s :  0.00%
+    py_pre_ad                            :     0.000002s :  0.00%
+    pipeline_split                       :     0.000003s :  0.00%
+    optimize.simplify_data_structures    :     0.327428s :  0.18%
+    optimize.opt_a.a_1                   :     5.116404s :  2.83%
+    optimize.opt_a.a_2                   :     0.449361s :  0.25%
+    optimize.opt_a.auto_parallel         :     0.000435s :  0.00%
+    optimize.opt_a.parallel              :     0.012742s :  0.01%
+    optimize.opt_a.allreduce_fusion      :     0.000005s :  0.00%
+    optimize.opt_a.virtual_dataset       :     0.032144s :  0.02%
+    optimize.opt_a.grad                  :     1.198759s :  0.66%
+    optimize.opt_a.resolve               :     0.696382s :  0.38%
+    optimize.opt_a.a_after_grad          :     0.105524s :  0.06%
+    optimize.opt_a.renormalize           :     7.734278s :  4.28%
+    optimize.opt_a.cse                   :     0.579765s :  0.32%
+    optimize.opt_a.a_3                   :     0.697821s :  0.39%
+    optimize.clean_after_opta            :     0.040388s :  0.02%
+    optimize.opt_b.b_1                   :     0.307594s :  0.17%
+    optimize.opt_b.b_2                   :     0.053626s :  0.03%
+    optimize.opt_b.renormalize           :     0.000002s :  0.00%
+    optimize.opt_b.cse                   :     0.054196s :  0.03%
+    optimize.cconv                       :     0.004175s :  0.00%
+    optimize.opt_after_cconv.c_1         :     0.015583s :  0.01%
+    optimize.opt_after_cconv.cse         :     0.026070s :  0.01%
+    optimize.opt_after_cconv.renormalize :     0.000000s :  0.00%
+    optimize.remove_dup_value            :     0.099389s :  0.05%
+    optimize.tuple_transform.d_1         :     0.028945s :  0.02%
+    optimize.tuple_transform.renormalize :     0.000000s :  0.00%
+    optimize.opt_graph_kernel_a          :     0.000003s :  0.00%
+    optimize.opt_graph_kernel_b          :     0.000001s :  0.00%
+    optimize.add_cache_embedding         :     0.007048s :  0.00%
+    optimize.add_control_depend          :     0.000015s :  0.00%
+    optimize.add_recomputation           :     0.032043s :  0.02%
+    optimize.cse_after_recomputation.cse :     0.014983s :  0.01%
+    py_opt                               :     0.000002s :  0.00%
+    validate                             :     0.004641s :  0.00%
+    task_emit                            :   141.637594s : 78.29%
+    execute                              :     0.000012s :  0.00%
+
+Time group info:
+------[substitution.]  10.763356155213
+ 0.02% :     0.002478s :    954: substitution.addn_zero_filter
+ 0.04% :     0.004120s :   1116: substitution.adjust_all_reduce_mul_add
+ 0.22% :     0.023942s :   5242: substitution.arithmetic_simplify
+ 0.05% :     0.004963s :   1990: substitution.arithmetic_simplify2
+ 0.21% :     0.022304s :   9997: substitution.cast_eliminate
+ 0.01% :     0.001179s :   1430: substitution.depend_value_elim
+ 0.89% :     0.095520s :   1880: substitution.env_get_item_eliminate
+ 8.01% :     0.861694s :      1: substitution.expand_jprim
+ 0.01% :     0.000779s :    740: substitution.float_env_getitem_switch
+ 0.05% :     0.005135s :   4404: substitution.float_tuple_getitem_switch
+ 0.20% :     0.021196s :  10903: substitution.grad_var_prepare
+ 0.08% :     0.008666s :   4845: substitution.graph_param_transorm
+ 0.00% :     0.000088s :    172: substitution.incorporate_call
+ 0.00% :     0.000054s :    172: substitution.incorporate_call_switch
+ 0.01% :     0.000592s :    740: substitution.incorporate_env_get_item
+ 0.00% :     0.000537s :    740: substitution.incorporate_env_getitem_switch
+ 0.12% :     0.012753s :   2520: substitution.incorporate_getitem_set
+10.43% :     1.122720s :  28304: substitution.inline
+ 1.14% :     0.122568s :  22872: substitution.item_tuple_or_list_eliminate
+ 0.02% :     0.001884s :    678: substitution.merge_addn
+ 0.06% :     0.006655s :   6123: substitution.minmaximum_grad
+ 0.01% :     0.000646s :    740: substitution.new_env_get_item
+ 0.08% :     0.009133s :   4438: substitution.partial_eliminate
+ 0.01% :     0.000867s :   1170: substitution.reduce_all_const_elim
+ 0.00% :     0.000344s :     75: substitution.reduce_eliminate
+ 0.18% :     0.019212s :  15641: substitution.replace_applicator
+ 0.02% :     0.001861s :   6852: substitution.replace_old_param
+ 0.01% :     0.000720s :    252: substitution.reshape_eliminate
+ 0.18% :     0.019677s :    114: substitution.resolver_getattr
+ 1.91% :     0.205162s :   1620: substitution.resolver_resolve
+75.57% :     8.133916s :   9929: substitution.resolver_resolve_and_getattr
+ 0.00% :     0.000007s :      1: substitution.special_op_eliminate
+ 0.46% :     0.048999s :   7000: substitution.specialize_transform
+ 0.02% :     0.002595s :   1340: substitution.switch_simplify
+ 0.00% :     0.000097s :     28: substitution.tile_eliminate
+ 0.00% :     0.000296s :    190: substitution.transpose_eliminate
+------[renormalize.]   7.732529     6
+65.65% :     5.076267s :      3: renormalize.infer
+34.35% :     2.656262s :      3: renormalize.specialize
+------[replace.]   1.938401 48143
+ 0.43% :     0.008363s :    162: replace.adjust_all_reduce_mul_add
+ 0.94% :     0.018168s :    610: replace.arithmetic_simplify
+ 1.27% :     0.024525s :   1109: replace.cast_eliminate
+ 0.20% :     0.003942s :    208: replace.depend_value_elim
+ 1.22% :     0.023614s :    370: replace.env_get_item_eliminate
+14.12% :     0.273767s :      1: replace.expand_jprim
+ 0.00% :     0.000094s :      1: replace.grad_var_prepare
+32.28% :     0.625756s :  16675: replace.inline
+21.72% :     0.420940s :  12953: replace.item_tuple_or_list_eliminate
+ 0.02% :     0.000322s :      3: replace.merge_addn
+ 4.21% :     0.081650s :   2250: replace.partial_eliminate
+ 0.63% :     0.012154s :    288: replace.replace_applicator
+ 0.02% :     0.000309s :      9: replace.reshape_eliminate
+ 0.15% :     0.002885s :     92: replace.resolver_getattr
+ 2.47% :     0.047974s :   1620: replace.resolver_resolve
+15.96% :     0.309378s :   9692: replace.resolver_resolve_and_getattr
+ 0.00% :     0.000056s :      1: replace.special_op_eliminate
+ 2.60% :     0.050415s :   1140: replace.specialize_transform
+ 1.76% :     0.034090s :    959: replace.switch_simplify
+------[match.]  10.484143 48143
+ 0.02% :     0.001988s :    162: match.adjust_all_reduce_mul_add
+ 0.03% :     0.003643s :    610: match.arithmetic_simplify
+ 0.02% :     0.002053s :   1109: match.cast_eliminate
+ 0.00% :     0.000176s :    208: match.depend_value_elim
+ 0.87% :     0.091209s :    370: match.env_get_item_eliminate
+ 8.22% :     0.861694s :      1: match.expand_jprim
+ 0.00% :     0.000022s :      1: match.grad_var_prepare
+10.27% :     1.076872s :  16675: match.inline
+ 0.43% :     0.044909s :  12953: match.item_tuple_or_list_eliminate
+ 0.00% :     0.000040s :      3: match.merge_addn
+ 0.07% :     0.007510s :   2250: match.partial_eliminate
+ 0.01% :     0.000862s :    288: match.replace_applicator
+ 0.00% :     0.000015s :      9: match.reshape_eliminate
+ 0.19% :     0.019632s :     92: match.resolver_getattr
+ 1.96% :     0.205162s :   1620: match.resolver_resolve
+77.56% :     8.131782s :   9692: match.resolver_resolve_and_getattr
+ 0.00% :     0.000007s :      1: match.special_op_eliminate
+ 0.33% :     0.034434s :   1140: match.specialize_transform
+ 0.02% :     0.002132s :    959: match.switch_simplify
+------[func_graph_cloner_run.]   1.892375 19883
+50.83% :     0.961965s :   4908: func_graph_cloner_run.FuncGraphClonerGraph
+20.78% :     0.393308s :   6509: func_graph_cloner_run.FuncGraphClonerNode
+28.38% :     0.537102s :   8466: func_graph_cloner_run.FuncGraphSpecializer
+------[meta_graph.]   0.000000     0
+------[manager.]   0.000000     0
+------[pynative]   0.000000     0
+------[others.]  17.401252   327
+ 0.33% :     0.057725s :      2: opt.transform.inference_prepare
+47.67% :     8.295730s :    272: opt.transform.opt_a
+ 0.09% :     0.015576s :      2: opt.transform.opt_after_cconv
+ 2.08% :     0.361126s :     47: opt.transform.opt_b
+49.66% :     8.642157s :      2: opt.transform.opt_resolve
+ 0.17% :     0.028938s :      2: opt.transform.opt_trans_graph
+WARNING: 'ControlDepend' is deprecated from version 1.1 and will be removed in a future version, use 'Depend' instead.
+epoch: 1 step: 458, loss is 227.28491
+lr:[0.000002]
+epoch time: 500757.024 ms, per step time: 1093.356 ms
+epoch: 2 step: 458, loss is 140.02501
+lr:[0.000003]
+epoch time: 313924.600 ms, per step time: 685.425 ms
+epoch: 3 step: 458, loss is 14.584326
+lr:[0.000028]
+epoch time: 313724.419 ms, per step time: 684.988 ms
+epoch: 4 step: 458, loss is 11.8012
+lr:[0.000046]
+epoch time: 313574.821 ms, per step time: 684.661 ms
+epoch: 5 step: 458, loss is 10.852207
+lr:[0.000064]
+epoch time: 313505.595 ms, per step time: 684.510 ms
+epoch: 6 step: 458, loss is 4.0176053
+lr:[0.000082]
+epoch time: 314215.582 ms, per step time: 686.060 ms
+epoch: 7 step: 458, loss is 3.6071699
+lr:[0.000100]
+epoch time: 313575.712 ms, per step time: 684.663 ms
+epoch: 8 step: 458, loss is 3.5789704
+lr:[0.000139]
+epoch time: 313551.846 ms, per step time: 684.611 ms
+epoch: 9 step: 458, loss is 3.3701477
+lr:[0.000178]
+epoch time: 313838.858 ms, per step time: 685.238 ms
+epoch: 10 step: 458, loss is 3.5097437
+lr:[0.000217]
+epoch time: 313661.632 ms, per step time: 684.851 ms
+epoch: 11 step: 458, loss is 3.2237337
+lr:[0.000256]
+epoch time: 313967.207 ms, per step time: 685.518 ms
+epoch: 12 step: 458, loss is 3.2213748
+lr:[0.000296]
+epoch time: 313717.196 ms, per step time: 684.972 ms
+epoch: 13 step: 458, loss is 3.1062717
+lr:[0.000335]
+epoch time: 313412.739 ms, per step time: 684.307 ms
+epoch: 14 step: 458, loss is 2.9553933
+lr:[0.000374]
+epoch time: 313644.662 ms, per step time: 684.814 ms
+epoch: 15 step: 458, loss is 3.1235235
+lr:[0.000413]
+epoch time: 313696.069 ms, per step time: 684.926 ms
+epoch: 16 step: 458, loss is 3.0723805
+lr:[0.000452]
+epoch time: 313618.658 ms, per step time: 684.757 ms
+epoch: 17 step: 458, loss is 2.8264399
+lr:[0.000491]
+epoch time: 313857.557 ms, per step time: 685.279 ms
+epoch: 18 step: 458, loss is 2.7999682
+lr:[0.000530]
+epoch time: 313528.107 ms, per step time: 684.559 ms
+epoch: 19 step: 458, loss is 2.7552106
+lr:[0.000569]
+epoch time: 313629.586 ms, per step time: 684.781 ms
+epoch: 20 step: 458, loss is 2.8343983
+lr:[0.000609]
+epoch time: 313786.450 ms, per step time: 685.123 ms
+epoch: 21 step: 458, loss is 2.8316267
+lr:[0.000648]
+epoch time: 313537.049 ms, per step time: 684.579 ms
+epoch: 22 step: 458, loss is 2.7186775
+lr:[0.000687]
+epoch time: 313823.481 ms, per step time: 685.204 ms
+epoch: 23 step: 458, loss is 2.57872
+lr:[0.000726]
+epoch time: 313565.953 ms, per step time: 684.642 ms
+epoch: 24 step: 458, loss is 2.4792514
+lr:[0.000765]
+epoch time: 313475.730 ms, per step time: 684.445 ms
+epoch: 25 step: 458, loss is 2.3884418
+lr:[0.000804]
+epoch time: 313565.834 ms, per step time: 684.642 ms
+epoch: 26 step: 458, loss is 2.661768
+lr:[0.000843]
+epoch time: 314184.540 ms, per step time: 685.992 ms
+epoch: 27 step: 458, loss is 2.3947206
+lr:[0.000883]
+epoch time: 313483.735 ms, per step time: 684.462 ms
+epoch: 28 step: 458, loss is 2.2595139
+lr:[0.000922]
+epoch time: 313514.775 ms, per step time: 684.530 ms
+epoch: 29 step: 458, loss is 2.3797734
+lr:[0.000961]
+epoch time: 313571.637 ms, per step time: 684.654 ms
+epoch: 30 step: 458, loss is 2.3912718
+lr:[0.001000]
+epoch time: 313359.642 ms, per step time: 684.191 ms
+epoch: 31 step: 458, loss is 2.267126
+lr:[0.001150]
+epoch time: 313514.946 ms, per step time: 684.530 ms
+epoch: 32 step: 458, loss is 2.329102
+lr:[0.001300]
+epoch time: 313454.042 ms, per step time: 684.397 ms
+epoch: 33 step: 458, loss is 2.2910705
+lr:[0.001450]
+epoch time: 313468.215 ms, per step time: 684.428 ms
+epoch: 34 step: 458, loss is 2.0201378
+lr:[0.001600]
+epoch time: 313348.344 ms, per step time: 684.167 ms
+epoch: 35 step: 458, loss is 1.8767571
+lr:[0.001750]
+epoch time: 313531.342 ms, per step time: 684.566 ms
+epoch: 36 step: 458, loss is 2.232288
+lr:[0.001900]
+epoch time: 313534.019 ms, per step time: 684.572 ms
+epoch: 37 step: 458, loss is 2.0351877
+lr:[0.002050]
+epoch time: 313346.827 ms, per step time: 684.163 ms
+epoch: 38 step: 458, loss is 2.277073
+lr:[0.002200]
+epoch time: 313500.537 ms, per step time: 684.499 ms
+epoch: 39 step: 458, loss is 1.8400277
+lr:[0.002350]
+epoch time: 313552.153 ms, per step time: 684.612 ms
+epoch: 40 step: 458, loss is 1.9650514
+lr:[0.002500]
+epoch time: 313552.811 ms, per step time: 684.613 ms
+epoch: 41 step: 458, loss is 1.8857293
+lr:[0.002650]
+epoch time: 313538.769 ms, per step time: 684.582 ms
+epoch: 42 step: 458, loss is 2.043295
+lr:[0.002800]
+epoch time: 313454.726 ms, per step time: 684.399 ms
+epoch: 43 step: 458, loss is 1.903621
+lr:[0.002950]
+epoch time: 313360.363 ms, per step time: 684.193 ms
+epoch: 44 step: 458, loss is 1.846971
+lr:[0.003100]
+epoch time: 313532.149 ms, per step time: 684.568 ms
+epoch: 45 step: 458, loss is 1.7523651
+lr:[0.003250]
+epoch time: 313583.780 ms, per step time: 684.681 ms
+epoch: 46 step: 458, loss is 1.7311139
+lr:[0.003400]
+epoch time: 313548.441 ms, per step time: 684.604 ms
+epoch: 47 step: 458, loss is 1.6601442
+lr:[0.003550]
+epoch time: 313464.947 ms, per step time: 684.421 ms
+epoch: 48 step: 458, loss is 1.6094674
+lr:[0.003700]
+epoch time: 313558.596 ms, per step time: 684.626 ms
+epoch: 49 step: 458, loss is 1.5879052
+lr:[0.003850]
+epoch time: 313329.094 ms, per step time: 684.125 ms
+epoch: 50 step: 458, loss is 1.433222
+lr:[0.004000]
+epoch time: 313442.648 ms, per step time: 684.373 ms
+epoch: 51 step: 458, loss is 1.7940584
+lr:[0.004150]
+epoch time: 313539.845 ms, per step time: 684.585 ms
+epoch: 52 step: 458, loss is 1.5341666
+lr:[0.004300]
+epoch time: 313525.144 ms, per step time: 684.553 ms
+epoch: 53 step: 458, loss is 1.4688773
+lr:[0.004450]
+epoch time: 313489.753 ms, per step time: 684.475 ms
+epoch: 54 step: 458, loss is 1.5189104
+lr:[0.004600]
+epoch time: 313527.675 ms, per step time: 684.558 ms
