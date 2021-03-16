@@ -42,6 +42,7 @@
 #endif
 #ifdef ENABLE_DUMP_IR
 #include "debug/rdr/running_data_recorder.h"
+#include "debug/rdr/recorder_manager.h"
 #include "debug/rdr/mem_address_recorder.h"
 #endif
 
@@ -694,10 +695,12 @@ bool GPUKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph, bo
       return false;
     }
 #ifdef ENABLE_DUMP_IR
-    GPUMemInfo mem_info = {&kernel_inputs, &kernel_workspaces, &kernel_outputs};
-    std::string tag = "mem_address_list";
-    std::string op_name = kernel->fullname_with_scope();
-    mindspore::RDR::RecordMemAddressInfo(SubModuleId::SM_KERNEL, tag, op_name, mem_info);
+    if (mindspore::RecorderManager::Instance().RdrEnable()) {
+      GPUMemInfo mem_info = {&kernel_inputs, &kernel_workspaces, &kernel_outputs};
+      std::string tag = "mem_address_list";
+      std::string op_name = kernel->fullname_with_scope();
+      mindspore::RDR::RecordMemAddressInfo(SubModuleId::SM_KERNEL, tag, op_name, mem_info);
+    }
 #endif
     if (!mock) {
       if (!profiling) {
