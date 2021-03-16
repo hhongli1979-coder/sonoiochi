@@ -285,7 +285,11 @@ void TrainSession::CompileEvalOutputs() {
             auto index = TSFindTensor(tensors_, ms_tensor);
             if (index != tensors_.size()) {
               eval_output_tensor_map_.insert(std::make_pair(std::to_string(index), ms_tensor));
-              eval_output_tensor_names_.emplace_back(std::to_string(index));
+              if (!ms_tensor->tensor_name().empty()) {
+                eval_output_tensor_names_.emplace_back(ms_tensor->tensor_name());
+              } else {
+                eval_output_tensor_names_.emplace_back(std::to_string(index));
+              }
             }
           }
         }
@@ -313,7 +317,11 @@ void TrainSession::CompileTrainOutputs() {
         auto index = TSFindTensor(tensors_, ms_tensor);
         if (index != tensors_.size()) {
           train_output_tensor_map_.insert(std::make_pair(std::to_string(index), ms_tensor));
-          train_output_tensor_names_.emplace_back(std::to_string(index));
+          if (!ms_tensor->tensor_name().empty()) {
+            train_output_tensor_names_.emplace_back(ms_tensor->tensor_name());
+          } else {
+            train_output_tensor_names_.emplace_back(std::to_string(index));
+          }
         }
       }
     }

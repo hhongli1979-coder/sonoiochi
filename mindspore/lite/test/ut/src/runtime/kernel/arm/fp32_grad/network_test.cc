@@ -568,21 +568,21 @@ TEST_F(NetworkTest, setname) {
   EXPECT_EQ(tensors_map.size(), 1);
   EXPECT_EQ(tensors_map.begin()->first, "24");
   EXPECT_EQ(tensor_names.size(), 1);
-  EXPECT_EQ(tensor_names.at(0), "24");
+  EXPECT_EQ(tensor_names.at(0), "Default/network-WithLossCell/_backbone-LeNet5/fc3-Dense/BiasAdd-op107");
 
   auto res = session->SetLossName("nhwc");
   EXPECT_EQ(res, RET_OK);
   tensors_map = session->GetOutputs();
   tensor_names = session->GetOutputTensorNames();
   EXPECT_EQ(tensors_map.begin()->first, "8");
-  EXPECT_EQ(tensor_names.at(0), "8");
+  EXPECT_EQ(tensor_names.at(0), "Default/network-WithLossCell/_backbone-LeNet5/max_pool2d-MaxPool2d/MaxPool-op88");
 
   res = session->SetLossName("loss");
   EXPECT_EQ(res, RET_OK);
   tensors_map = session->GetOutputs();
   tensor_names = session->GetOutputTensorNames();
   EXPECT_EQ(tensors_map.begin()->first, "24");
-  EXPECT_EQ(tensor_names.at(0), "24");
+  EXPECT_EQ(tensor_names.at(0), "Default/network-WithLossCell/_backbone-LeNet5/fc3-Dense/BiasAdd-op107");
   delete session;
 }
 
