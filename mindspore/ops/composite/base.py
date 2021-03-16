@@ -114,6 +114,7 @@ class GradOperation(GradOperation_):
     To generate a gradient function that returns gradients with respect to the first input
     (see `GradNetWrtX` in Examples).
 
+    Note:
         1. Construct a `GradOperation` higher-order function with default arguments:
            `grad_op = GradOperation()`.
 
@@ -124,6 +125,7 @@ class GradOperation(GradOperation_):
 
     To generate a gradient function that returns gradients with respect to all inputs (see `GradNetWrtXY` in Examples).
 
+    Note:
         1. Construct a `GradOperation` higher-order function with `get_all=True` which
            indicates getting gradients with respect to all inputs, they are `x` and `y` in example function `Net()`:
            `grad_op = GradOperation(get_all=True)`.
@@ -136,6 +138,7 @@ class GradOperation(GradOperation_):
     To generate a gradient function that returns gradients with respect to given parameters
     (see `GradNetWithWrtParams` in Examples).
 
+    Note:
         1. Construct a `GradOperation` higher-order function with `get_by_list=True`:
            `grad_op = GradOperation(get_by_list=True)`.
 
@@ -152,6 +155,7 @@ class GradOperation(GradOperation_):
     To generate a gradient function that returns gradients with respect to all inputs and given parameters
     in the format of ((dx, dy), (dz))(see `GradNetWrtInputsAndParams` in Examples).
 
+    Note:
         1. Construct a `GradOperation` higher-order function with `get_all=True` and `get_by_list=True`:
            `grad_op = GradOperation(get_all=True, get_by_list=True)`.
 
@@ -168,6 +172,7 @@ class GradOperation(GradOperation_):
     passing an extra sensitivity input to the gradient function, the sensitivity input should has the
     same shape and type with input function's output(see `GradNetWrtXYWithSensParam` in Examples).
 
+    Note:
         1. Construct a `GradOperation` higher-order function with `get_all=True` and `sens_param=True`:
            `grad_op = GradOperation(get_all=True, sens_param=True)`.
 
