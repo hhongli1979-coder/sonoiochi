@@ -135,11 +135,7 @@ Status ModelImpl::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTen
         MS_LOG(ERROR) << "Tensor " << user_input.Name() << " has wrong data size.";
         return kLiteInputTensorError;
       }
-      if (user_input.impl_->need_copy()) {
-        ::memcpy(input->MutableData(), user_input.MutableData(), input->Size());
-      } else {
-        input->set_data(user_input.MutableData());
-      }
+      input->set_data(user_input.MutableData());
     }
   }
   auto ret = session_->RunGraph();
@@ -176,7 +172,7 @@ std::vector<MSTensor> ModelImpl::GetInputs() {
   res.resize(inputs.size());
   for (size_t i = 0; i < inputs.size(); i++) {
     auto impl = std::shared_ptr<MSTensor::Impl>(new (std::nothrow) MSTensor::Impl(inputs[i]));
-    if (impl == nullptr) {
+    if (impl == nullptr || impl->lite_tensor() == nullptr) {
       MS_LOG(ERROR) << "Create tensor failed.";
       return empty;
     }
@@ -214,7 +210,7 @@ std::vector<MSTensor> ModelImpl::GetOutputs() {
   res.resize(names.size());
   for (size_t i = 0; i < names.size(); i++) {
     auto impl = std::shared_ptr<MSTensor::Impl>(new (std::nothrow) MSTensor::Impl(outputs[names[i]]));
-    if (impl == nullptr) {
+    if (impl == nullptr || impl->lite_tensor() == nullptr) {
       MS_LOG(ERROR) << "Create tensor failed.";
       return empty;
     }
