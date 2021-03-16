@@ -44,14 +44,18 @@ fi
  pushd ${base}/mindspore/lite/test
 
 if [[ "${create_pb}" == "1" ]]; then
-    ./run_net_export.sh -m ${base}/trc/system_test ${epoch_num}
+#    ./run_net_export.sh -m ${base}/trc/system_test -c ${base}/trc/models_ms_train.cfg ${epoch_num}
+    cd ${base}/mindspore/lite/examples/export_models
+    ./prepare.sh -i -d mindspore_build:210311 -c ${base}/trc/models_ms_train.cfg
+    cd -
 fi
 
 function run_script() {
-./run_net_train.sh -r ${base}/trc/system_test/release \
-   -m ${base}/trc/system_test \
-   -i ${base}/trc/system_test/train_io \
-  -d 66J0218B22000854 -q 2 ${epoch_num} ${valgrind}
+  ./run_net_train.sh -r ${base}/trc/system_test/release \
+    -M ${base}/mindspore/lite/examples/export_models/mindir \
+    -c ${base}/trc/models_ms_train.cfg \
+    -i ${base}//mindspore/lite/examples/export_models/train_io \
+    -d 66J0218B22000854 -q 2 ${epoch_num} ${valgrind}
   if [ "$?" == 0 ] ; then
     echo "Execution Success"
   else
@@ -61,15 +65,14 @@ function run_script() {
 
 if [ "${valgrind}" = "" ]; then
 (
-echo "wait for lock..."
-flock 200
-run_script
+  echo "wait for lock..."
+  flock 200
+  run_script
 ) 200> /var/lock/mylock
 else
-run_script 
+  run_script 
 fi
  
  popd
  popd
-
 
