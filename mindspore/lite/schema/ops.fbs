@@ -1007,6 +1007,11 @@ table Unstack {
     axis: long = 0;
 }
 
+table While {
+    cond_subgraph_index: long;
+    body_subgraph_index: long;
+}
+
 table Where {
 }
 
@@ -1014,6 +1019,9 @@ table ZerosLike {
 }
 
 table Select {
+}
+
+table If {
 }
 
 table GRU {
@@ -1079,4 +1087,3 @@ table ResizeGrad {
     method: ResizeMethod;
     align_corners: bool;
 }
-
