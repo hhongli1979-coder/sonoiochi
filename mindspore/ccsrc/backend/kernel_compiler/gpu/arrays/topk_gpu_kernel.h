@@ -28,7 +28,7 @@ namespace kernel {
 template <typename T, typename S>
 class TopKGpuKernel : public GpuKernel {
  public:
-  TopKGpuKernel() : sorted_(false), outer_size_(1), inner_size_(1), k_(1), input_shape_size_(0) {}
+  TopKGpuKernel() : sorted_(false), outer_size_(1), inner_size_(1), k_(1), k_value_(0), input_shape_size_(0) {}
   ~TopKGpuKernel() override = default;
 
   const std::vector<size_t> &GetInputSizeList() const override { return input_size_list_; }
@@ -38,17 +38,10 @@ class TopKGpuKernel : public GpuKernel {
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspaces,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
     T *input_addr = GetDeviceAddress<T>(inputs, 0);
-    S *k = GetDeviceAddress<S>(inputs, 1);
     T *output_addr = GetDeviceAddress<T>(outputs, 0);
     S *indices = GetDeviceAddress<S>(outputs, 1);
     const T init_k = std::numeric_limits<T>::lowest();
-    S k_cut = 0;
-    CHECK_CUDA_RET_WITH_EXCEPT(
-      kernel_node_,
-      cudaMemcpyAsync(&k_cut, k, sizeof(S), cudaMemcpyDeviceToHost, reinterpret_cast<cudaStream_t>(stream_ptr)),
-      "cudaMemcpyAsync k_cut failed");
-    CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_, cudaDeviceSynchronize(), "cudaDeviceSyncFailed - TopK");
-    FastTopK(outer_size_, inner_size_, input_addr, k_cut, output_addr, indices, init_k,
+    FastTopK(outer_size_, inner_size_, input_addr, k_value_, output_addr, indices, init_k,
              reinterpret_cast<cudaStream_t>(stream_ptr));
     return true;
   }
@@ -58,6 +51,14 @@ class TopKGpuKernel : public GpuKernel {
     auto input_shapes = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
     auto output_shapes = AnfAlgo::GetOutputInferShape(kernel_node, 0);
     input_shape_size_ = input_shapes.size();
+    int64_t k_value = GetAttr<int64_t>(kernel_node, "k");
+    if (std::is_same<S, int64_t>::value) {
+      k_value_ = k_value;
+    } else if (std::is_same<S, int>::value) {
+      k_value_ = LongToInt(k_value);
+    } else {
+      MS_LOG(EXCEPTION) << "TopK only supports int32 or int64 k.";
+    }
     for (size_t i = 0; i < input_shapes.size() - 1; i++) {
       outer_size_ *= input_shapes[i];
     }
@@ -73,7 +74,6 @@ class TopKGpuKernel : public GpuKernel {
  protected:
   void InitSizeLists() override {
     input_size_list_.push_back(outer_size_ * inner_size_ * sizeof(T));
-    input_size_list_.push_back(sizeof(S));
     output_size_list_.push_back(outer_size_ * k_ * sizeof(T));
     output_size_list_.push_back(outer_size_ * k_ * sizeof(S));
   }
@@ -83,6 +83,7 @@ class TopKGpuKernel : public GpuKernel {
   size_t outer_size_;
   size_t inner_size_;
   size_t k_;
+  S k_value_;
   int input_shape_size_;
 
   std::vector<size_t> input_size_list_;
