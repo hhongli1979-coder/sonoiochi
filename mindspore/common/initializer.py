@@ -97,7 +97,7 @@ class Zero(Initializer):
     Initialize the array to zero.
 
     Args:
-        arr (Array): The array to be assigned.
+        kwargs (Array): The array to be assigned.
 
     Returns:
         Array, an array after being assigned.
@@ -112,7 +112,7 @@ class One(Initializer):
     Initialize the array to one.
 
     Args:
-        arr (Array): The array to be assigned.
+        kwargs (Array): The array to be assigned.
 
     Returns:
         Array, assigned array.
@@ -229,6 +229,7 @@ class XavierUniform(Initializer):
     Initialize the array with xavier uniform algorithm, and from a uniform distribution collect samples within
     U[-boundary, boundary] The boundary is defined as:
 
+    Note:
     .. math::
         boundary = gain * \sqrt{\frac{6}{n_{in} + n_{out}}}
 
@@ -260,6 +261,7 @@ class HeUniform(Initializer):
     Initialize the array with He kaiming uniform algorithm, and from a uniform distribution collect samples within
     U[-boundary, boundary] The boundary is defined as:
 
+    Note:
     .. math::
         boundary = \sqrt{\frac{6}{(1 + a^2) \times \text{fan_in}}}
 
