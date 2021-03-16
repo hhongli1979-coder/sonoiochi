@@ -17,13 +17,8 @@
 #ifndef MINDSPORE_CCSRC_PS_SERVER_ROUND_KERNEL_H_
 #define MINDSPORE_CCSRC_PS_SERVER_ROUND_KERNEL_H_
 
-#include <map>
-#include <memory>
-#include <string>
-#include <vector>
 #include <mutex>
 #include <queue>
-#include <utility>
 #include <chrono>
 #include <thread>
 #include <unordered_map>
@@ -32,7 +27,6 @@
 #include "ps/common/common.h"
 #include "ps/server/kernel_context.h"
 #include "ps/server/counter.h"
-#include "ps/server/elastic_scaling.h"
 #include "ps/server/meta_storage.h"
 
 namespace mindspore {
@@ -64,6 +58,8 @@ class RoundKernel : virtual public kernel::CPUKernel {
   KernelContext &kernel_context();
 
  protected:
+  void GenOutput(const std::vector<AddressPtr> &outputs, void *data, size_t len);
+
   std::string name_;
   StopTimerCb stop_timer_cb_;
   FinishIterCb finish_iter_cb_;
@@ -72,21 +68,12 @@ class RoundKernel : virtual public kernel::CPUKernel {
   size_t required_cnt_;
   size_t iter_duration_;
   std::string reason_;
-  size_t duration_for_scaling_;
 
-  // Members below are used for allocating and releasing response data on heap.
   std::mutex release_mtx_;
   std::thread release_thread_;
   std::queue<AddressPtr> heap_data_to_release_;
   std::mutex heap_data_mtx_;
   std::unordered_map<AddressPtr, std::unique_ptr<unsigned char[]>> heap_data_;
-  void GenOutput(const std::vector<AddressPtr> &outputs, void *data, size_t len);
-
-  // Members below are used for elastic scaling logic.
-  std::atomic<ElasticScalingState> elastic_scaling_state_;
-  ModuleScalingBarrier barrier_;
-  virtual void Barrier();
-  bool IsInScalingProcess();
 };
 }  // namespace ps
 }  // namespace mindspore

@@ -14,10 +14,6 @@
  * limitations under the License.
  */
 
-#include <map>
-#include <memory>
-#include <string>
-#include <vector>
 #include "ps/server/kernel/round/update_model_kernel.h"
 
 namespace mindspore {
@@ -44,13 +40,11 @@ void UpdateModelKernel::Init(size_t threshold) {
   comm_value.set_name(kCtxUpdateModelThld);
   *comm_value.mutable_update_model_threshold() = update_model_threshold;
   MetaStorage::GetInstance().UpdateValue(comm_value);
-
-  barrier_ = std::bind(&UpdateModelKernel::Barrier, this);
-  ElasticScaling::GetInstance().RegisterBarrier(name_, barrier_);
 }
 
 bool UpdateModelKernel::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                                const std::vector<AddressPtr> &outputs) {
+  MS_LOG(INFO) << "Launching UpdateModelKernel kernel.";
   if (inputs.size() != 1 || outputs.size() != 1) {
     MS_LOG(ERROR) << "inputs or outputs size is invalid.";
     return false;
@@ -62,14 +56,6 @@ bool UpdateModelKernel::Launch(const std::vector<AddressPtr> &inputs, const std:
     return false;
   }
 
-  if (IsInScalingProcess()) {
-    BuildUpdateModelRsp(fbb, ResponseCode_SucNotReady, "Server UpdateModelKernel is in the elastic scaling process.",
-                        std::to_string(CURRENT_TIME_MILLI.count() + iter_duration_));
-    GenOutput(outputs, fbb->GetBufferPointer(), fbb->GetSize());
-    return false;
-  }
-
-  MS_LOG(INFO) << "Launching UpdateModelKernel kernel.";
   if (!JudgeUpdateModelCntIsEnough(fbb)) {
     GenOutput(outputs, fbb->GetBufferPointer(), fbb->GetSize());
     return false;
@@ -196,15 +182,6 @@ void UpdateModelKernel::BuildUpdateModelRsp(std::shared_ptr<FBBuilder> fbb, cons
   rsp_update_model_builder.add_next_req_time(fbs_next_req_time);
   auto rsp_update_model = rsp_update_model_builder.Finish();
   fbb->Finish(rsp_update_model);
-  return;
-}
-
-void UpdateModelKernel::Barrier() {
-  elastic_scaling_state_ = ElasticScalingState::kGettingReady;
-  while (!train_engine_->IsAllWeightAggrDone()) {
-    std::this_thread::yield();
-  }
-  elastic_scaling_state_ = ElasticScalingState::kReady;
   return;
 }
 

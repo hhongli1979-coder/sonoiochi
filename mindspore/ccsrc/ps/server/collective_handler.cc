@@ -20,10 +20,29 @@ namespace mindspore {
 namespace ps {
 void CollHandler::Init(std::shared_ptr<TcpComm> comm) {
   InternalComm::Init(comm);
-  scaling_handler_ = std::bind(&CollHandler::OnElasticScalingDone, this);
-  ElasticScaling::GetInstance().RegisterScaleOutHandler("CollHandler", scaling_handler_);
-  ElasticScaling::GetInstance().RegisterScaleInHandler("CollHandler", scaling_handler_);
   return;
+}
+
+std::string CollHandler::Serialize(void *data, size_t size) {
+  CollectiveData coll_data;
+  coll_data.set_data(reinterpret_cast<char *>(data), size);
+  return coll_data.SerializeAsString();
+}
+
+void CollHandler::Deserialize(const std::string &input, void *data, size_t size) {
+  CollectiveData coll_data;
+  coll_data.ParseFromString(input);
+  auto &tmp_data = coll_data.data();
+  if (tmp_data.size() != size) {
+    MS_LOG(EXCEPTION) << "Deserailize data size is not matched:collective data size is " << tmp_data.size()
+                      << ", expected size is " << size;
+    return;
+  }
+  int ret = memcpy_s(data, size, const_cast<char *>(tmp_data.c_str()), tmp_data.size());
+  if (ret != 0) {
+    MS_LOG(EXCEPTION) << "Deserailize data size memcpy_s failed.";
+    return;
+  }
 }
 }  // namespace ps
 }  // namespace mindspore

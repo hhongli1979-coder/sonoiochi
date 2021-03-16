@@ -88,7 +88,7 @@ void MetaStorage::SetMsgHandler() {
 }
 
 void MetaStorage::HandleFollowerPutValueMsg(std::shared_ptr<Message> msg) {
-  RETURN_VOID_IF_NULL(msg);
+  RETURN_IF_NULL(msg, );
   ClusterTransValue insert_value;
   insert_value.ParseFromArray(msg->data(), msg->len());
 
@@ -102,7 +102,7 @@ void MetaStorage::HandleFollowerPutValueMsg(std::shared_ptr<Message> msg) {
 }
 
 void MetaStorage::HandleFollowerGetValueMsg(std::shared_ptr<Message> msg) {
-  RETURN_VOID_IF_NULL(msg);
+  RETURN_IF_NULL(msg, );
   GetValueReq select_val_req;
   select_val_req.ParseFromArray(msg->data(), msg->len());
 

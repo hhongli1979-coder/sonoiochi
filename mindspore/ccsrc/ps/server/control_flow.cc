@@ -72,7 +72,7 @@ void ControlFlow::LaunchAggregator() {
   bool all_aggregation_done = true;
   for (auto aggregator : aggregator_param_list_) {
     auto aggr_kernel = aggregator.first;
-    RETURN_VOID_IF_NULL(aggr_kernel);
+    RETURN_IF_NULL(aggr_kernel, );
     auto params = aggregator.second;
     bool ret = aggr_kernel->Launch(params.inputs, params.workspace, params.outputs);
     if (!ret) {
@@ -93,7 +93,7 @@ void ControlFlow::LaunchAggregator() {
 void ControlFlow::LaunchOptimizer() {
   for (auto optimizer : optimizer_param_list_) {
     auto optim_kernel = optimizer.first;
-    RETURN_VOID_IF_NULL(optim_kernel);
+    RETURN_IF_NULL(optim_kernel, );
     auto params = optimizer.second;
     bool ret = optim_kernel->Launch(params.inputs, params.workspace, params.outputs);
     if (!ret) {

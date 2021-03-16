@@ -47,7 +47,5 @@ bool IterationTimer::IsTimeOut(const std::chrono::milliseconds &time_stamp) {
   }
   return false;
 }
-
-bool IterationTimer::IsRunning() { return running_; }
 }  // namespace ps
 }  // namespace mindspore
