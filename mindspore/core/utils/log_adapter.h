@@ -127,7 +127,6 @@ enum SubModuleId : int {
   SM_LITE,         // LITE
   SM_HCCL_ADPT,    // Hccl Adapter
   SM_MINDQUANTUM,  // MindQuantum
-  SM_ARMOUR,       // Mind Armour
   NUM_SUBMODUES    // number of submodules
 };
 

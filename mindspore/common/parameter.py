@@ -25,7 +25,7 @@ from .._checkparam import Validator
 from .._c_expression import Tensor as Tensor_
 from ..parallel._tensor import _get_slice_index
 from ..parallel._auto_parallel_context import auto_parallel_context
-from ..parallel._ps_context import _is_ps_enabled, _is_ps_mode, _is_role_worker, _is_role_sched, _clone_hash_table
+from ..parallel._ps_context import _is_role_worker, _is_role_pserver, _is_role_sched, _clone_hash_table
 from ..parallel._ps_context import _reinsert_hash_table_size
 from ..parallel._ps_context import _insert_weight_init_info, _insert_accumu_init_info
 from .seed import _get_global_and_op_seed
@@ -221,7 +221,7 @@ class Parameter(Tensor_):
             init_in_server (bool): Whether trainable parameter updated by parameter server is
                 initialized on server. Default: False.
         """
-        if not _is_ps_enabled() or not _is_ps_mode():
+        if not(_is_role_worker() or _is_role_pserver() or _is_role_sched()):
             raise RuntimeError("Must complete following two steps before calling set_param_ps: \
                                1. set_ps_context(enable_ps=True) \
                                2. export MS_ROLE environment variable.")

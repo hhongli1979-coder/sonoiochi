@@ -495,10 +495,11 @@ std::vector<ActionItem> GetPipline(const ResourcePtr &resource, const std::strin
 
 #if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
   if (ps::PSContext::instance()->is_server()) {
-    return ServerPipeline();
+    resource->results()[kBackend] = compile::CreateBackend();
+    return PServerPipeline();
   }
   if (ps::PSContext::instance()->is_scheduler()) {
-    return SchedulerPipeline();
+    return PSchedulerPipeline();
   }
 #endif
 
@@ -978,7 +979,7 @@ bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batc
                        const std::vector<TypePtr> &types, const std::vector<std::vector<int64_t>> &shapes,
                        const std::vector<int64_t> &input_indexes, bool need_run) {
 #if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
-  if ((ps::PSContext::instance()->is_ps_enabled()) && (!ps::PSContext::instance()->is_worker())) {
+  if ((ps::PSContext::instance()->is_ps_mode()) && (!ps::PSContext::instance()->is_worker())) {
     return true;
   }
 #endif
@@ -1152,7 +1153,7 @@ void ClearResAtexit() {
   pynative::ClearPyNativeSession();
   session::ClearPythonParasMap();
 #if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
-  if (ps::PSContext::instance()->is_ps_enabled() && ps::PSContext::instance()->is_worker()) {
+  if (ps::PSContext::instance()->is_ps_mode() && ps::PSContext::instance()->is_worker()) {
     if (ps::PsDataPrefetch::GetInstance().cache_enable()) {
       ps::ps_cache_instance.Finalize();
     }
