@@ -18,7 +18,6 @@
 import argparse
 import datetime
 import os
-import time
 
 from mindspore import context, Model
 from mindspore.communication.management import init, get_rank, get_group_size
