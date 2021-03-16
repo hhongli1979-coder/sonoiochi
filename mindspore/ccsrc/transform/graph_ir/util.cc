@@ -176,6 +176,7 @@ GeTensorPtr TransformUtil::ConvertTensor(const MeTensorPtr &tensor, const std::s
   if (UINT_MAX / type_size < elements_num) {
     MS_LOG(ERROR) << "The required Me Tensor data buff size " << elements_num << " x " << type_size
                   << " overflowed UINT_MAX: " << UINT_MAX << ".";
+    MS_LOG(EXCEPTION) << "Overflowed maximum memory limit, convert Tensor failed.";
     return nullptr;
   }
 
