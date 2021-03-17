@@ -171,7 +171,7 @@ sh  run_eval.sh  /data/dataset/ImageNet/imagenet_original  Resnet34-90_625.ckpt
 - 使用ImageNet2012数据集评估Resnet34
 
 ```text
-result: {'top_5_accuracy': 0.9147235576923077, 'top_1_accuracy': 0.736758814102564} ckpt= /data/lzu_ywm/Scripts/device2/resnet-90_625.ckpt
+result: {'top_5_accuracy': 0.9147235576923077, 'top_1_accuracy': 0.736758814102564} ckpt= resnet-90_625.ckpt
 ```
 
 # 模型描述
