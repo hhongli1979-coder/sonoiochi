@@ -17,22 +17,23 @@
 
 InferShape *g_infer_func;
 
+#define MAX_NUM_OF_PRIM (PrimType_MAX + 1)
 __attribute__((constructor(101))) void InitInferFuncBuf() {
-  g_infer_func = malloc(PrimType_MAX * sizeof(InferShape));
+  g_infer_func = malloc(MAX_NUM_OF_PRIM * sizeof(InferShape));
   if (g_infer_func != NULL) {
-    memset(g_infer_func, 0, PrimType_MAX * sizeof(InferShape));
+    memset(g_infer_func, 0, MAX_NUM_OF_PRIM * sizeof(InferShape));
   }
 }
 
 InferShape GetInferFunc(int prim_type) {
-  if (g_infer_func != NULL && prim_type < PrimType_MAX) {
+  if (g_infer_func != NULL && prim_type < MAX_NUM_OF_PRIM) {
     return g_infer_func[prim_type];
   }
   return NULL;
 }
 
 void RegInfer(int prim_type, InferShape func) {
-  if (g_infer_func != NULL && prim_type < PrimType_MAX) {
+  if (g_infer_func != NULL && prim_type < MAX_NUM_OF_PRIM) {
     g_infer_func[prim_type] = func;
   }
 }
