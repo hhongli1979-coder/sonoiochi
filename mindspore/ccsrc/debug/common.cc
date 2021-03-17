@@ -273,21 +273,20 @@ bool Common::IsFilenameValid(const std::string &filename, const int &length_limi
   return true;
 }
 
-std::string Common::AddId(const std::string &filename, const std::string &suffix) {
-  static size_t g_id = 0;
+std::string Common::AddId(const std::string &filename, const std::string &suffix, DumpType type) {
   std::ostringstream s;
   auto i = filename.rfind(suffix);
   if (i >= filename.size()) {
     s << filename;
-    s << "_" << std::setfill('0') << std::setw(4) << g_id;
+    s << "_" << std::setfill('0') << std::setw(4) << dumpTypeMap[type];
   } else {
     s << filename.substr(0, i);
-    s << "_" << std::setfill('0') << std::setw(4) << g_id;
+    s << "_" << std::setfill('0') << std::setw(4) << dumpTypeMap[type];
     if (i + 1 < filename.size()) {
       s << filename.substr(i);
     }
   }
-  g_id++;
+  dumpTypeMap[type]++;
   return s.str();
 }
 }  // namespace mindspore

@@ -546,7 +546,7 @@ void DumpIR(const std::string &filename, const FuncGraphPtr &graph, bool dump_fu
   if (graph == nullptr) {
     return;
   }
-  auto path = pipeline::GetSaveGraphsPathName(Common::AddId(filename, ".ir"));
+  auto path = pipeline::GetSaveGraphsPathName(Common::AddId(filename, ".ir", IR));
   if (!target_file.empty()) {
     path = target_file;
   }
@@ -591,7 +591,7 @@ void DumpIRForRDR(const std::string &filename, const FuncGraphPtr &graph, bool d
   if (graph == nullptr) {
     return;
   }
-  auto path = Common::AddId(filename, ".ir");
+  auto path = Common::AddId(filename, ".ir", IR);
   auto realpath = Common::GetRealPath(path);
   if (!realpath.has_value()) {
     MS_LOG(ERROR) << "Get real path failed. path=" << path;

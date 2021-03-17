@@ -18,10 +18,14 @@
 #define MINDSPORE_CCSRC_DEBUG_COMMON_H_
 
 #include <string>
+#include <map>
 #include <optional>
 #include "utils/contract.h"
 
 namespace mindspore {
+enum DumpType { IR = 0, DAT, DOT };
+static std::map<DumpType, size_t> dumpTypeMap = {{DumpType::IR, 0}, {DumpType::DAT, 0}, {DumpType::DOT, 0}};
+
 static const int maxDirectoryLength = 1024;
 static const int maxFilenameLength = 128;
 static const int maxOSFilenameLength = 255;
@@ -40,7 +44,7 @@ class Common {
                               const std::string &error_message = "");
   static bool CreateNotExistDirs(const std::string &path);
 
-  static std::string AddId(const std::string &filename, const std::string &suffix);
+  static std::string AddId(const std::string &filename, const std::string &suffix, DumpType type);
 
  private:
   static bool IsEveryFilenameValid(const std::string &path, const int &length_limit, const std::string &error_message);
