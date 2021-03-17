@@ -1114,8 +1114,29 @@ def load_distributed_checkpoint(network, checkpoint_filenames, predict_strategy=
             continue
         param_rank = rank_list[param.name][0]
         skip_merge_split = rank_list[param.name][1]
+        shard_stride = train_strategy[param.name][4]
+        shard_size = train_strategy[param.name][5]
         for rank in param_rank:
-            sliced_param = _load_single_param(checkpoint_filenames[rank], param.name)
+            param_total_list = list(range(0, len(checkpoint_filenames)))
+            if shard_size > 0:
+                shard_total_list = [param_total_list[i:i + shard_size] for i in
+                                    range(0, len(checkpoint_filenames), shard_size)]
+                param_total_list = shard_total_list[rank // shard_size]
+            if shard_stride > 0:
+                param_stride = []
+                # merge pre parameter
+                list_param = param_total_list[0:param_total_list.index(rank)+1][::-1][::shard_size]
+                list_param.extend(param_total_list[param_total_list.index(rank):][::shard_size])
+                list_param = list(set(list_param))
+                list_param.sort()
+
+                for rank_num in list_param:
+                    param_stride.append(_load_single_param(checkpoint_filenames[rank_num], param.name).data.asnumpy())
+
+                sliced_param = Parameter(Tensor(np.concatenate(param_stride)), name=param.name)
+            else:
+                sliced_param = _load_single_param(checkpoint_filenames[rank], param.name)
+
             sliced_params.append(sliced_param)
         if skip_merge_split:
             split_param = sliced_params[0]
@@ -1164,7 +1185,9 @@ def _convert_to_list(strategy):
             tensor_map = list(layout.tensor_map[0].dim)
             param_split_shape = list(layout.param_split_shape[0].dim)
             field_size = int(layout.field)
-            train_map[param_name] = [dev_mat, tensor_map, param_split_shape, field_size]
+            shard_step = int(layout.opt_weight_shard_step)
+            shard_size = int(layout.opt_weight_shard_size)
+            train_map[param_name] = [dev_mat, tensor_map, param_split_shape, field_size, shard_step, shard_size]
         except BaseException as e:
             raise ValueError(f"{e.__str__()}. Please make sure that strategy matches the node_strategy.proto.")
     return train_map
@@ -1188,6 +1211,10 @@ def _convert_to_layout(param_name, tensor_layout):
         param_split_shape = layout.param_split_shape.add()
         for item in tensor_layout[2]:
             param_split_shape.dim.append(item)
+
+        layout.opt_weight_shard_step = tensor_layout[4]
+        layout.opt_weight_shard_size = tensor_layout[5]
+
     except BaseException as e:
         raise ValueError("Convert failed. " + e.__str__())
 
