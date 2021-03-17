@@ -55,7 +55,7 @@ class HcclKernel : public AscendKernelMod {
   mutable std::vector<size_t> input_size_list_;
   mutable std::vector<size_t> output_size_list_;
   mutable std::vector<size_t> workspace_size_list_;
-  AnfNodePtr anf_node_;
+  AnfNodeWeakPtr anf_node_;
   std::string op_name_;
   std::string group_;
 };
@@ -68,7 +68,7 @@ class HcclKernelFactory {
 
  public:
   static HcclKernelFactory &Get();
-  void Registe(const string &name, HcclKernelCreater &&fun);
+  void Register(const string &name, HcclKernelCreater &&fun);
   static std::shared_ptr<HcclKernel> Get(const string &name);
 
  private:
@@ -78,7 +78,7 @@ class HcclKernelFactory {
 class _HcclKernelRegister {
  public:
   _HcclKernelRegister(const string &name, HcclKernelCreater &&fun) {
-    HcclKernelFactory::Get().Registe(name, std::move(fun));
+    HcclKernelFactory::Get().Register(name, std::move(fun));
   }
   ~_HcclKernelRegister() = default;
 };
