@@ -74,7 +74,7 @@ int Scheduler::Schedule(std::vector<kernel::LiteKernel *> *dst_kernels) {
   this->graph_output_node_indexes_ = GetGraphOutputNodes(src_model_);
 
 #ifdef SUBGRAPH_SPLIT
-  auto search_sub_graph = SearchSubGraph(src_model_, this->graph_output_node_indexes_);
+  auto search_sub_graph = SearchSubGraph(context_, src_model_, this->graph_output_node_indexes_);
   search_sub_graph.SubGraphSplitByOutput();
 #endif
 
@@ -352,6 +352,7 @@ kernel::LiteKernel *Scheduler::FindGpuKernel(const std::vector<Tensor *> &in_ten
                                              const std::vector<Tensor *> &out_tensors, OpParameter *op_parameter,
                                              const kernel::KernelKey &desc) {
   MS_ASSERT(op_parameter != nullptr);
+
   if (context_->IsGpuEnabled()) {
     // support more data type like int32
     kernel::KernelKey gpu_desc{kGPU, kNumberTypeFloat32, desc.type};
@@ -440,34 +441,38 @@ kernel::LiteKernel *Scheduler::FindBackendKernel(const std::vector<Tensor *> &in
   kernel::KernelKey desc{kCPU, data_type, static_cast<schema::PrimitiveType>(op_parameter->type_)};
   kernel::LiteKernel *kernel = nullptr;
 #ifdef SUPPORT_GPU
-  kernel = FindGpuKernel(in_tensors, out_tensors, op_parameter, desc);
-  if (kernel != nullptr) {
-    return kernel;
-  } else {
-    MS_LOG(DEBUG) << "Get gpu op failed, scheduler to cpu: " << PrimitiveCurVersionTypeName(desc.type) << " "
-                  << node->name_;
-    auto ret = InferNodeShape(node, &infer_shape_interrupt);
-    if (ret == RET_INFER_INVALID || ret == RET_OK) {
-      op_parameter = op_parameters_[node->output_indices_.at(0)];
+  if (node->device_type_ == DT_GPU || node->device_type_ == DEFAULT) {
+    kernel = FindGpuKernel(in_tensors, out_tensors, op_parameter, desc);
+    if (kernel != nullptr) {
+      return kernel;
     } else {
-      MS_LOG(ERROR) << "Try repeat infer fail: " << node->name_;
-      return nullptr;
+      MS_LOG(DEBUG) << "Get gpu op failed, scheduler to cpu: " << PrimitiveCurVersionTypeName(desc.type) << " "
+                    << node->name_;
+      auto ret = InferNodeShape(node, &infer_shape_interrupt);
+      if (ret == RET_INFER_INVALID || ret == RET_OK) {
+        op_parameter = op_parameters_[node->output_indices_.at(0)];
+      } else {
+        MS_LOG(ERROR) << "Try repeat infer fail: " << node->name_;
+        return nullptr;
+      }
     }
   }
 #endif
 #ifdef SUPPORT_NPU
-  kernel = FindNpuKernel(in_tensors, out_tensors, op_parameter, desc);
-  if (kernel != nullptr) {
-    return kernel;
-  } else {
-    MS_LOG(DEBUG) << "Get npu op failed, scheduler to cpu: " << PrimitiveCurVersionTypeName(desc.type) << " "
-                  << node->name_;
-    auto ret = InferNodeShape(node, &infer_shape_interrupt);
-    if (ret == RET_INFER_INVALID || ret == RET_OK) {
-      op_parameter = op_parameters_[node->output_indices_.at(0)];
+  if (node->device_type_ == DT_NPU || node->device_type_ == DEFAULT) {
+    kernel = FindNpuKernel(in_tensors, out_tensors, op_parameter, desc);
+    if (kernel != nullptr) {
+      return kernel;
     } else {
-      MS_LOG(ERROR) << "Try repeat infer fail: " << node->name_;
-      return nullptr;
+      MS_LOG(DEBUG) << "Get npu op failed, scheduler to cpu: " << PrimitiveCurVersionTypeName(desc.type) << " "
+                    << node->name_;
+      auto ret = InferNodeShape(node, &infer_shape_interrupt);
+      if (ret == RET_INFER_INVALID || ret == RET_OK) {
+        op_parameter = op_parameters_[node->output_indices_.at(0)];
+      } else {
+        MS_LOG(ERROR) << "Try repeat infer fail: " << node->name_;
+        return nullptr;
+      }
     }
   }
 #endif
@@ -686,6 +691,9 @@ int Scheduler::ConstructSubGraphs(std::vector<kernel::LiteKernel *> src_kernel,
     if (head_kernel->subgraph_type() != kernel::kNotSubGraph) {
       (*is_kernel_finish)[head_kernel] = true;
       dst_kernel->push_back(head_kernel);
+
+      /* npu support split  */
+      /* ConstructSubGraphs(head_kernel->nodes(), dst_kernel, is_kernel_finish); */
       continue;
     }
     if (head_kernel->desc().arch == mindspore::kernel::kAPU) {

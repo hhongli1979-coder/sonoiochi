@@ -35,15 +35,7 @@ static constexpr int kPerTensor = 1;
 static constexpr size_t kPerBatch = 3;
 
 namespace mindspore::kernel {
-enum KERNEL_ARCH {
-  kCPU,
-  kGPU,
-  kAPU,
-  kNPU,
-  kALL, /* Support GPU NPU CPU */
-  kKernelArch_MIN = kCPU,
-  kKernelArch_MAX = kALL
-};
+enum KERNEL_ARCH { kCPU, kGPU, kAPU, kNPU, kKernelArch_MIN = kCPU, kKernelArch_MAX = kNPU };
 
 struct KernelKey {
   KERNEL_ARCH arch;

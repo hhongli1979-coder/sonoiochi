@@ -37,6 +37,9 @@ class LiteOpActor : public OpActor<lite::Tensor> {
   explicit LiteOpActor(kernel::LiteKernel *kernel) : OpActor<lite::Tensor>(kernel->name()), kernel_(kernel) {}
   virtual ~LiteOpActor() = default;
   virtual void RunOpData(OpDataPtr<Tensor> inputs, OpContext<Tensor> *context = nullptr) {
+    if (kernel_->desc().arch == kernel::kCPU) {
+      BindThreads(this->kernel_->context()->thread_pool_, true, 2);
+    }
     auto op_uuid = context->sequential_num_;
     input_op_datas_[op_uuid].push_back(inputs);
     if (input_op_datas_[op_uuid].size() < kernel_->in_tensors().size()) {
@@ -51,6 +54,9 @@ class LiteOpActor : public OpActor<lite::Tensor> {
     }
     input_op_datas_.erase(op_uuid);
     AsyncOutput(context);
+    if (kernel_->desc().arch == kernel::kCPU) {
+      BindThreads(this->kernel_->context()->thread_pool_, false, 2);
+    }
     SetOutputData(context);
   }
   void Init() {
@@ -82,11 +88,15 @@ class LiteOpActor : public OpActor<lite::Tensor> {
     return ret;
   }
 
+ public:
+  void AddResultIndex(size_t index);
+
  private:
   void SetOutputData(OpContext<Tensor> *context);
   void AsyncOutput(OpContext<Tensor> *context);
 
   kernel::LiteKernel *kernel_;
+  std::vector<size_t> results_index_;
 };
 
 int MindrtInit();
