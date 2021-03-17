@@ -693,8 +693,7 @@ def get_bprop_fused_batch_norm_ex(self):
 @bprop_getters.register(P.InstanceNorm)
 def get_bprop_instance_norm(self):
     """Grad definition for `InstanceNorm` operation."""
-    is_training = self.is_training
-    input_grad = G.InstanceNormGrad(is_training, self.epsilon, self.momentum)
+    input_grad = G.InstanceNormGrad(self.epsilon, self.momentum)
 
     def bprop(x, gamma, beta, mean, variance, out, dout):
         saved_mean = out[1]
@@ -1184,6 +1183,46 @@ def get_bprop_dropout(self):
         dy, _ = dout
         dx = grad(dy, mask)
         return (dx,)
+
+    return bprop
+
+
+@bprop_getters.register(P.Dropout2D)
+def get_bprop_dropout2d(self):
+    """Grad definition for `Dropout2D` operation."""
+    dtype = P.DType()
+    cast = P.Cast()
+    mul = P.Mul()
+    keep_prob = self.keep_prob
+
+    def bprop(x, out, dout):
+        _, mask = dout
+        y = cast(mask, mstype.float32)
+        if keep_prob != 0:
+            y = y * (1 / keep_prob)
+        y = mul(x, y)
+        y = cast(y, dtype(x))
+        return (y,)
+
+    return bprop
+
+
+@bprop_getters.register(P.Dropout3D)
+def get_bprop_dropout3d(self):
+    """Grad definition for `Dropout3D` operation."""
+    dtype = P.DType()
+    cast = P.Cast()
+    mul = P.Mul()
+    keep_prob = self.keep_prob
+
+    def bprop(x, out, dout):
+        _, mask = dout
+        y = cast(mask, mstype.float32)
+        if keep_prob != 0:
+            y = y * (1 / keep_prob)
+        y = mul(x, y)
+        y = cast(y, dtype(x))
+        return (y,)
 
     return bprop
 
