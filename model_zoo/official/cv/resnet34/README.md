@@ -97,7 +97,7 @@ Resnet34的总体网络架构如下：[链接](https://arxiv.org/pdf/1512.03385.
 "save_checkpoint_epochs":5,      # 两个检查点之间的周期间隔；默认情况下，最后一个检查点将在最后一个周期完成后保存
 "keep_checkpoint_max":10,        # 只保存最后一个keep_checkpoint_max检查点
 "save_checkpoint_path":"./",     # 检查点相对于执行路径的保存路径
-"warmup_epochs":0,               # 热身周期数 
+"warmup_epochs":0,               # 热身周期数
 "optimizer": 'Momentum',         # 优化器
 "use_label_smooth":True,         # 标签平滑
 "label_smooth_factor":0.1,       # 标签平滑因子
