@@ -195,10 +195,10 @@ result: {'top_5_accuracy': 0.9147235576923077, 'top_1_accuracy': 0.7367588141025
 | 输出  | 概率 |
 |  损失 | 1.9575993  |
 |速度|109.498毫秒/步（8卡） |
-|总时长   |  分钟 |
+|总时长   |  102.65分钟 |
 |参数(M)   | xx.xx |
 |  微调检查点 | 166M（.ckpt文件）  |
-| 脚本  | [链接](https://gitee.com/xxxxxxxxxxxxxxx)  |
+| 脚本  | [链接](https://gitee.com/yangwm19/mindspore/tree/master/model_zoo/official/cv/resnet34)  |
 
 # 随机情况说明
 
