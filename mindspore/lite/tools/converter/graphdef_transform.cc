@@ -136,7 +136,7 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
     auto old_nodes = GetGraphNodes();
     Optimizer formatTransOptimizer;
     if (!ctx.trainModel && ctx.fmk != converter::FmkType_ONNX) {
-      formatTransOptimizer.AddPass(new (std::nothrow) GlobalFormatTransformPass());
+      // formatTransOptimizer.AddPass(new (std::nothrow) GlobalFormatTransformPass());
       formatTransOptimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
       formatTransOptimizer.AddPass(new (std::nothrow) SubgraphNodePass(old_nodes));
     }

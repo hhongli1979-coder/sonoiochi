@@ -90,20 +90,8 @@ bool TransOpInsertPass::CanFusion(schema::MetaGraphT *graph, const std::unique_p
   auto output_size = output_node_indexes.empty() ? 1 : output_node_indexes.size();
   auto total_node_count = input_node_indexes.size() + output_size;
   size_t half_count = total_node_count / 2;
-  if (GetCNodeTType(*node) == schema::PrimitiveType_Activation) {
-    MS_ASSERT(node != nullptr);
-    MS_ASSERT(node->primitive != nullptr);
-    MS_ASSERT(node->primitive->value != nullptr);
-    MS_ASSERT(node->primitive->value.AsActivation() != nullptr);
-    if (node->primitive->value.AsActivation() != nullptr &&
-        node->primitive->value.AsActivation()->activation_type == schema::ActivationType_LEAKY_RELU) {
-      return has_trans_count >= half_count;
-    }
-  }
-  if (GetCNodeTType(*node) == schema::PrimitiveType_Split) {
-    return has_trans_count >= half_count;
-  }
-  return has_trans_count > half_count;
+  // single input and output would make more fusion prob
+  return (total_node_count == 2 && has_trans_count >= half_count) || has_trans_count > half_count;
 }
 STATUS TransOpInsertPass::FindOutTransType() {
   pre_insert_trans_type_ = kNHWC2NCHW;
