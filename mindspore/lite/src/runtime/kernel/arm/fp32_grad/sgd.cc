@@ -56,10 +56,9 @@ int DoSgd(float *weight, float *accumulate, float *gradient, float learning_rate
 
 int DoSgdInit(float *weight, float *accumulate, float *gradient, float *stat, float learning_rate, float dampening,
               float moment, bool nesterov, int start, int end) {
-  
   std::copy(&(gradient[start]), &(gradient[end]), &(accumulate[start]));
   if (nesterov) {
-    for (int  i = start; i < end; ++i) {
+    for (int i = start; i < end; ++i) {
       weight[i] -= (accumulate[i] * moment + gradient[i]) * learning_rate;
     }
   } else {
@@ -108,7 +107,7 @@ int SgdCPUKernel::ExecuteInit(int task_id) {
 
   if (count > 0) {
     DoSgdInit(weight, accumulate, gradient, stat, learning_rate, sgd_param_->dampening_, moment,
-            sgd_param_->use_nesterov_, start, end);
+              sgd_param_->use_nesterov_, start, end);
   }
   return RET_OK;
 }
