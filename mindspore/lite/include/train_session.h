@@ -19,6 +19,7 @@
 #include <string>
 #include <tuple>
 #include "include/lite_session.h"
+#include "include/errorcode.h"
 
 namespace mindspore {
 namespace session {
@@ -138,7 +139,7 @@ class TrainSession : public session::LiteSession {
   /// \return STATUS as an error code of the set operation, STATUS is defined in errorcode.h
   virtual int SetLossName(std::string loss_name) {
     loss_name_ = loss_name;
-    return 0;
+    return mindspore::lite::RET_OK;
   }
 
  protected:

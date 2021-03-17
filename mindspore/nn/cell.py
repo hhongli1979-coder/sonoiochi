@@ -1129,7 +1129,18 @@ class Cell(Cell_):
             param.set_param_ps(init_in_server)
 
     def set_comm_fusion(self, fusion_type, recurse=True):
-        Validator.check_is_int(fusion_type)
+        """
+        Set `comm_fusion` for all the parameters in the Net. Please refer to the description of
+        `mindspore.common.parameter.comm_fusion`.
+
+        Note:
+            The value of attribute will be overwritten when the function is called multiply.
+
+        Args:
+            fusion_type (int): The value of `comm_fusion`.
+            recurse (bool): Whether sets the trainable parameters of subcells. Default: True.
+        """
+        Validator.check_non_negative_int(fusion_type)
         for param in self.trainable_params(recurse):
             param.comm_fusion = fusion_type
         return self
@@ -1151,10 +1162,11 @@ class Cell(Cell_):
         intermediate activation computed in forward pass, we will recompute it in backward pass.
 
         Note:
+
             - If the computation involves something like randomization or global variable, the equivalence
-            is not guaranteed currently.
+              is not guaranteed currently.
             - If the recompute api of a primitive in this cell is also called, the recompute mode of this
-            primitive is subject to the recompute api of the primitive.
+              primitive is subject to the recompute api of the primitive.
 
         Args:
             mode (bool): Specifies whether the cell is recomputed. Default: True.

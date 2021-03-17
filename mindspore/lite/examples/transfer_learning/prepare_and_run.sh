@@ -51,7 +51,7 @@ if [ "$TARBALL" == "" ]; then
   else
     file=$(ls ../../../../output/mindspore-lite-*-train-linux-x64.tar.gz)
   fi
-  if [ -f ${file} ]; then
+  if [[ ${file} != "" ]] && [[ -f ${file} ]]; then
     TARBALL=${file}
   else
     echo "release.tar.gz was not found"
@@ -80,7 +80,7 @@ cp scripts/*.sh ${PACKAGE}/
 # Copy the shared MindSpore ToD library
 tar -xzf ${TARBALL} --wildcards --no-anchored libmindspore-lite.so
 tar -xzf ${TARBALL} --wildcards --no-anchored include
-mv mindspore-*/lib ${PACKAGE}/
+mv mindspore-*/train/lib ${PACKAGE}/
 rm -rf msl
 mkdir msl
 mv mindspore-*/* msl/
