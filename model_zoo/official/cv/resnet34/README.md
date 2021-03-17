@@ -186,7 +186,7 @@ result: {'top_5_accuracy': 0.9147235576923077, 'top_1_accuracy': 0.7367588141025
 |---|---|
 | 模型版本  | Resnet34  |
 | 资源  |  Ascend 910；CPU：2.60GHz，192核；内存：755G |
-| 上传日期  |2021-02-10 ;  |
+| 上传日期  |2021-03-17 ;  |
 | MindSpore版本  | 1.1.1 |
 | 数据集  |  ImageNet2012 |
 | 训练参数  | epoch=90, steps per epoch=625, batch_size = 256  |
