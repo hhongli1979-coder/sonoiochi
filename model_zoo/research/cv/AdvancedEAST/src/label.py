@@ -189,8 +189,8 @@ def process_label(data_dir=cfg.data_dir):
                 imax = np.minimum(height // cfg.pixel_size, ji_max[1])
                 jmin = np.maximum(0, ji_min[0])
                 jmax = np.minimum(width // cfg.pixel_size, ji_max[0])
-                gt = precess_list(shrink_xy_list, xy_list, shrink_1, imin, imax, jmin, jmax, p_min, p_max, gt, long_edge,
-                     draw)
+                gt = precess_list(shrink_xy_list, xy_list, shrink_1, imin, imax, jmin, jmax,
+                                  p_min, p_max, gt, long_edge, draw)
             act_image_dir = os.path.join(cfg.data_dir,
                                          cfg.show_act_image_dir_name)
             if cfg.draw_act_quad:

@@ -282,4 +282,3 @@ def get_AdvancedEast_net(configure=None, steps=1, mode=True):
     loss_net = EastWithLossCell(AdvancedEast_net, configure)
     train_net = TrainStepWrap(loss_net, steps, configure)
     return loss_net, train_net
-

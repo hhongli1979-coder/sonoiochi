@@ -19,7 +19,6 @@ import argparse
 
 import numpy as np
 from PIL import Image, ImageDraw
-import mindspore
 from mindspore import Tensor
 
 from src.label import point_inside_of_quad
