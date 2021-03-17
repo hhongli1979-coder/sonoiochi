@@ -196,9 +196,9 @@ result: {'top_5_accuracy': 0.9147235576923077, 'top_1_accuracy': 0.7367588141025
 |  损失 | 1.9575993  |
 |速度|109.498毫秒/步（8卡） |
 |总时长   |  分钟 |
-|参数(M)   |  |
-|  微调检查点 | M（.ckpt文件）  |
-| 脚本  | [链接](https://gitee.com/panpanrui/mindspore/tree/master/model_zoo/official/cv/resnet152)  |
+|参数(M)   | xx.xx |
+|  微调检查点 | 166M（.ckpt文件）  |
+| 脚本  | [链接](https://gitee.com/xxxxxxxxxxxxxxx)  |
 
 # 随机情况说明
 
