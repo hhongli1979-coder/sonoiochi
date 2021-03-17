@@ -1,58 +1,36 @@
-import os
-import sys
 import numpy as np
-import mindspore as M
-import mindspore.nn as nn
+from mindspore import context, nn, Tensor
+import mindspore.common.dtype as mstype
 from mindspore.ops import operations as P
-from mindspore.train.serialization import export, save_checkpoint, load_checkpoint
-from train_utils import TrainStepWrap, NetWithLossClass, saveInOut, createCalibOutputFile, TrainWrap
-from mindspore import Tensor
 from mindspore.common.parameter import Parameter
-from mindspore.common.initializer import TruncatedNormal, initializer
+from mindspore.common.initializer import initializer
+from ops_utils import WrapAndExport, SingleLayer
 
-BATCH = 2
-CHANNELS = 3
-HEIGHT = 32
-WIDTH = 32
+BATCH, CHANNELS, HEIGHT, WIDTH = 2, 3, 32, 32
 
-class SingleLayer(nn.Cell):
+class SqueezeLayer(nn.Cell):
     def __init__(self):
-        super(SingleLayer, self).__init__()
-        bias_init = M.Tensor(np.random.randn(CHANNELS), M.float32)
+        super().__init__()
+        bias_init = Tensor(np.random.randn(CHANNELS), mstype.float32)
         self.bias = Parameter(initializer(bias_init, CHANNELS), name="bias")
         self.bias_add = P.BiasAdd()
-        self.ones = P.Ones()
-        self.layer = P.AddN()
         self.squeeze = P.Squeeze(3)
+        self.addn = P.AddN()
         self.mean = P.ReduceMean(keep_dims=False)
 
     def construct(self, x):
-        x = self.bias_add(x, self.bias)
-        x = self.squeeze(x)
-        ones = self.ones(x.shape, M.float32)
-        x = self.layer((x, ones))
+        y = self.bias_add(x, self.bias)
+        x = self.squeeze(y)
+        x = self.addn((x, y))
         x = self.mean(x, (2))
         return x
 
-M.context.set_context(mode=M.context.PYNATIVE_MODE,device_target="GPU", save_graphs=False)
-n = SingleLayer()
+def export(epoch_num=1):
+    context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU", save_graphs=False)
 
-x=M.Tensor(np.random.randn(BATCH,CHANNELS,HEIGHT,1), M.float32)
-output = n(x)
-label=M.Tensor(np.random.normal(0., 1., output.shape), M.float32)
-print(label.shape)
+    x = Tensor(np.random.randn(BATCH, CHANNELS, HEIGHT, WIDTH), mstype.float32)
+    WrapAndExport(SqueezeLayer(), None, None, x, "squeeze", epoch_num)
 
-epoch_num = 1
-if (len(sys.argv) > 1):
-    epoch_num = int(sys.argv[1])
-
-loss_fn = M.nn.SoftmaxCrossEntropyWithLogits(sparse=False)
-optimizer = M.nn.SGD(n.trainable_params(), learning_rate=1e-2, momentum=0.9, dampening=0.1, weight_decay=0.0, nesterov=False, loss_scale=1.0)
-net = TrainWrap(n, loss_fn, optimizer)
-
-export(net, x, label, file_name="squeeze_train", file_format='MINDIR')
-
-saveInOut("../train_io/squeeze", x, label, n, net, epoch=epoch_num)
-print("after InOut")
-createCalibOutputFile("../train_io/squeeze", x, n, "7", 2, BATCH, 3, 1, 1)
+if __name__ == "__main__":
+    export()
 

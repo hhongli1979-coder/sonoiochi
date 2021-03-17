@@ -1,3 +1,4 @@
 *.ms
 *.bin
 train_io
+mindir

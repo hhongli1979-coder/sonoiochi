@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copyright 2019 Huawei Technologies Co., Ltd
+# Copyright 2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -14,23 +14,26 @@
 # limitations under the License.
 # ============================================================================
 
-set -e
+# eval script
 
-CURRPATH=$(cd $(dirname $0); pwd)
+ulimit -u unlimited
+export DEVICE_NUM=1
+export RANK_SIZE=$DEVICE_NUM
+export RANK_ID=0
 
-if [ $# -gt 0 ]; then
-    if [ $1 == "python" ]; then
-        echo "run python ut"
-        bash ${CURRPATH}/ut/python/runtest.sh $2
-    elif [ $1 == "cpp" ]; then
-        echo "run cpp ut"
-        bash ${CURRPATH}/ut/cpp/runtest.sh
-    fi
-else
-    echo "run all ut"
-    # 1.run python testcases
-    bash ${CURRPATH}/ut/python/runtest.sh $2
-
-    # 2.run c++ ut testcases
-    bash ${CURRPATH}/ut/cpp/runtest.sh
+if [ -d "eval" ];
+then
+    rm -rf ./eval
 fi
+mkdir ./eval
+
+cp ../*.py ./eval
+cp *.sh ./eval
+cp -r ../src ./eval
+cd ./eval || exit
+env > env.log
+echo "start evaluation"
+
+python reranker_and_reader_eval.py --get_reranker_data --run_reranker --cal_reranker_metrics --select_reader_data --run_reader --cal_reader_metrics > log_reranker_and_reader.txt 2>&1 &
+
+cd ..

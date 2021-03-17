@@ -1,5 +1,6 @@
 @startuml
 
+!pragma teoz true
 skinparam roundcorner 10
 skinparam SequenceBoxFontName Arial
 skinparam ParticipantFontName  Arial
@@ -14,42 +15,43 @@ skinparam sequence {
 
 
 participant User order 10         #e0ffff
-participant DataLoader order 20   #e0ffff
-box "              MindSpore ToD              "
-participant TrainSession order 30  #ff0000
-participant TrainModel order 40 #ff0000
+box "              MindSpore Lite              "
+participant ToD order 20  #ff0000
+participant MindData order 30   #e0ffff
 end box
 participant OS order 50 #e0ffff
 
 
-User -> TrainSession : CreateSession("model.ms")
-TrainSession -> OS : Read（model.ms)
-TrainSession -> TrainSession : CompileTrainGraph()
-User -> DataLoader: InitDB()
-DataLoader -> OS : ReadDB()
-User -> TrainSession : Train() // Set to Train Mode
+User -> ToD : CreateTrainSession("model.ms")
+& ToD -> OS : Read（model.ms)
+User -> ToD : CreateTrainLoop(train_session)
+
+User -> MindData: InitDataset(train_data, transformations_map)
+
+User -> ToD : train_loop->Train(train_dataset, Callbacks)
 loop epochs
 loop batch
-  User -> DataLoader : GetTrainData()
+ToD -> MindData : GetNextRow()
+& MindData -> OS : ReadData()
+ToD -> ToD : RunGraph() //train
+ToD -> User : Callbacks
 end
-User -> TrainSession : FillDataInInputTensor(train_tensors, train_labels)
-User -> TrainSession : RunGraph()
-User -> TrainSession : GetLoss()
-User -> TrainSession : SaveToFile("train.ckpt")
-TrainSession -> OS : SaveFile("train.ckpt") 
 end
-User -> TrainSession : Eval() // Set to Eval Mode
 
-loop test data
+User -> MindData: InitDataset(test_data, transformations_map)
+User -> ToD : train_loop->Eval(test_dataset, callbacks)
+loop epochs
 loop batch
-  User -> DataLoader : GetTestData()
+ToD -> MindData : GetNextRow()
+& MindData -> OS : ReadData()
+ToD -> ToD : RunGraph() //inference
+ToD -> ToD : Compare the predicted output with dataset labels
+ToD -> User : Callbacks
 end
-User -> TrainSession : FillDataInInputTensor(test_tensors)
-User -> TrainSession : RunGraph()
-User -> TrainSession : GetPredictedOutput()
-User -> User : Compare(predicted, test_labels)
 end
-User -> TrainSession : SaveToFile("trained_model.ms")
-TrainSession -> OS : SaveFile("trained_model.ms")
+
+User -> ToD : SaveToFile("trained_model.ms")
+& ToD -> OS : SaveFile("trained_model.ms")
+
 
 @enduml

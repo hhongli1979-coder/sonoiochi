@@ -21,16 +21,16 @@ export DEVICE_NUM=1
 export RANK_SIZE=$DEVICE_NUM
 export RANK_ID=0
 
-if [ -d "eval" ];
+if [ -d "eval_tr" ];
 then
-    rm -rf ./eval
+    rm -rf ./eval_tr
 fi
-mkdir ./eval
+mkdir ./eval_tr
 
-cp ../*.py ./eval
-cp *.sh ./eval
-cp -r ../src ./eval
-cd ./eval || exit
+cp ../*.py ./eval_tr
+cp *.sh ./eval_tr
+cp -r ../src ./eval_tr
+cd ./eval_tr || exit
 env > env.log
 echo "start evaluation"
 
