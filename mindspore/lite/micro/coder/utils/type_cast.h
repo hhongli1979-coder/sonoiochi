@@ -36,6 +36,14 @@ std::string EnumMicroTensorFormat(schema::Format format);
 
 std::string EnumMicroTensorDataType(TypeId type);
 
+std::string EnumActType(enum ActType type);
+
+std::string EnumPadMode(enum PadMode type);
+
+std::string TypeCast(const std::string &type);
+
+std::string wrap(const std::string &a);
+
 /**
  * @tparam T
  * @param t, basic data type variable, or tensor
