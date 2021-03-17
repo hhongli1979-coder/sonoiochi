@@ -126,4 +126,37 @@ std::string EnumMicroTensorDataType(TypeId type) {
       return "DataType_DT_UNDEFINED";
   }
 }
+
+std::string EnumActType(enum ActType type) {
+  switch (type) {
+    case ActType_Relu:
+      return "ActType_Relu";
+    case ActType_Sigmod:
+      return "ActType_Sigmod";
+    case ActType_Relu6:
+      return "ActType_Relu6";
+    case ActType_Prelu:
+      return "ActType_Prelu";
+    case ActType_No:
+    default:
+      return "ActType_No";
+  }
+}
+
+std::string EnumPadMode(enum PadMode type) {
+  switch (type) {
+    case Pad_pad:
+      return "Pad_pad";
+    case Pad_same:
+      return "Pad_same";
+    case Pad_valid:
+    default:
+      return "Pad_valid";
+  }
+}
+
+std::string TypeCast(const std::string &type) { return "static_cast<" + type + ">"; }
+
+std::string wrap(const std::string &a) { return "(" + a + ")"; }
+
 }  // namespace mindspore::lite::micro
