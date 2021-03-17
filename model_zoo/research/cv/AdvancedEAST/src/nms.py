@@ -36,9 +36,9 @@ def region_group(region_list):
     """
     S = [i for i in range(len(region_list))]
     D = []
-    while len(S) > 0:
+    while S:
         m = S.pop(0)
-        if len(S) == 0:
+        if S:
             # S has only one element, put it to D
             D.append([m])
         else:

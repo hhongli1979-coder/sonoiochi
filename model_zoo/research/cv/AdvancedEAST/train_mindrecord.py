@@ -86,7 +86,6 @@ if __name__ == '__main__':
         if args.device_target == "Ascend":
             device_num = int(os.environ.get("RANK_SIZE"))
             rank = int(os.environ.get("RANK_ID"))
-            print(device_num,rank)
             args.rank = args.device_id
         elif args.device_target == "GPU":
             context.set_context(device_target=args.device_target)
@@ -94,9 +93,7 @@ if __name__ == '__main__':
             args.rank = get_rank()
         args.group_size = device_num
         context.reset_auto_parallel_context()
-        print(device_num)
         context.set_auto_parallel_context(device_num=8, gradients_mean=True, parallel_mode=ParallelMode.DATA_PARALLEL)
-
     else:
         context.set_context(device_id=args.device_id)
 

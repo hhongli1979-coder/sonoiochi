@@ -17,16 +17,20 @@
 """
 import os
 import random
-
+from tqdm import tqdm
 import numpy as np
 from PIL import Image, ImageDraw
-from src.label import shrink
-from tqdm import tqdm
 
+from src.label import shrink
 from src.config import config as cfg
 
 
 def batch_reorder_vertexes(xy_list_array):
+    """
+    batch_reorder_vertexes
+    :param xy_list_array:
+    :return:
+    """
     reorder_xy_list_array = np.zeros_like(xy_list_array)
     for xy_list, i in zip(xy_list_array, range(len(xy_list_array))):
         reorder_xy_list_array[i] = reorder_vertexes(xy_list)
@@ -34,6 +38,12 @@ def batch_reorder_vertexes(xy_list_array):
 
 
 def reorder_vertexes(xy_list):
+    """
+    reorder_vertexes
+    :param xy_list:
+    :return:
+    """
+
     reorder_xy_list = np.zeros_like(xy_list)
     # determine the first point with the smallest x,
     # if two has same x, choose that with smallest y,
@@ -77,7 +87,7 @@ def reorder_vertexes(xy_list):
     # compare slope of 13 and 24, determine the final order
     k13 = k[k_mid]
     k24 = (xy_list[second_v, 1] - xy_list[fourth_v, 1]) / (
-            xy_list[second_v, 0] - xy_list[fourth_v, 0] + cfg.epsilon)
+        xy_list[second_v, 0] - xy_list[fourth_v, 0] + cfg.epsilon)
     if k13 < k24:
         tmp_x, tmp_y = reorder_xy_list[3, 0], reorder_xy_list[3, 1]
         for i in range(2, -1, -1):
@@ -87,6 +97,12 @@ def reorder_vertexes(xy_list):
 
 
 def resize_image(im, max_img_size=cfg.max_train_img_size):
+    """
+    resize_image
+    :param im:
+    :param max_img_size:
+    :return:
+    """
     im_width = np.minimum(im.width, max_img_size)
     if im_width == max_img_size < im.width:
         im_height = int((im_width / im.width) * im.height)
@@ -103,6 +119,10 @@ def resize_image(im, max_img_size=cfg.max_train_img_size):
 
 
 def preprocess():
+    """
+    preprocess
+    :return:
+    """
     data_dir = cfg.data_dir
     origin_image_dir = os.path.join(data_dir, cfg.origin_image_dir_name)
     origin_txt_dir = os.path.join(data_dir, cfg.origin_txt_dir_name)
@@ -177,7 +197,7 @@ def preprocess():
             np.save(os.path.join(
                 train_label_dir,
                 o_img_fname[:-4] + '.npy'),
-                xy_list_array)
+                    xy_list_array)
             if draw_gt_quad:
                 show_gt_im.save(os.path.join(show_gt_image_dir, o_img_fname))
             train_val_set.append('{},{},{}\n'.format(o_img_fname,
@@ -198,6 +218,10 @@ def preprocess():
 
 
 def preprocess_size(width=256):
+    """
+    preprocess_size
+    :return:
+    """
     if width not in cfg.train_img_size:
         raise NotImplementedError
     data_dir = cfg.data_dir
@@ -276,7 +300,7 @@ def preprocess_size(width=256):
             np.save(os.path.join(
                 train_label_dir,
                 o_img_fname[:-4] + '.npy'),
-                xy_list_array)
+                    xy_list_array)
             if draw_gt_quad:
                 show_gt_im.save(os.path.join(show_gt_image_dir, o_img_fname))
             train_val_set.append('{},{},{}\n'.format(o_img_fname,

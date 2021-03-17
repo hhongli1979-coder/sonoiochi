@@ -47,6 +47,9 @@ class AdvancedEast(nn.Cell):
             return filters, biases
 
         class VGG_Conv(nn.Cell):
+            """
+            VGG16 network definition.
+            """
             def __init__(self, name):
                 super(VGG_Conv, self).__init__()
                 filters, conv_biases = get_conv_var(name)
@@ -96,6 +99,9 @@ class AdvancedEast(nn.Cell):
         self.relu = P.ReLU()
 
     def merging(self, i=2):
+        """
+        def  merge layer
+        """
         in_size = {'2': 1024, '3': 384, '4': 192}
         layers = [
             nn.Conv2d(in_size[str(i)], 128 // 2 ** (i - 2), kernel_size=1, stride=1, has_bias=True,
@@ -109,6 +115,9 @@ class AdvancedEast(nn.Cell):
         return nn.SequentialCell(layers)
 
     def construct(self, x):
+        """
+        def  forward func
+        """
         f4 = self.conv1_1(x)
         f4 = self.conv1_2(f4)
         f4 = self.pool1(f4)
@@ -150,7 +159,7 @@ class AdvancedEast(nn.Cell):
 
 def dice_loss(gt_score, pred_score):
     """
-    dice_loss
+    dice_loss1
     """
     inter = P.ReduceSum()(gt_score * pred_score)
     union = P.ReduceSum()(gt_score) + P.ReduceSum()(pred_score) + 1e-5
@@ -159,7 +168,7 @@ def dice_loss(gt_score, pred_score):
 
 def dice_loss2(gt_score, pred_score, mask):
     """
-    dice_loss
+    dice_loss2
     """
     inter = P.ReduceSum()(gt_score * pred_score * mask)
     union = P.ReduceSum()(gt_score * mask) + P.ReduceSum()(pred_score * mask) + 1e-5
@@ -247,7 +256,6 @@ class TrainStepWrap(nn.Cell):
     """
     train net
     """
-
     def __init__(self, network, steps, config=None):
         super(TrainStepWrap, self).__init__()
         self.network = network
@@ -266,33 +274,6 @@ class TrainStepWrap(nn.Cell):
         return F.depend(loss, self.optimizer(grads))
 
 
-class TrainingWrapper(nn.Cell):
-    """
-    TrainingWrapper
-    """
-
-    def __init__(self, network, optimizer, sens=1.0):
-        super(TrainingWrapper, self).__init__(auto_prefix=False)
-        self.network = network
-        self.network.set_grad()
-        self.weights = optimizer.parameters
-        self.optimizer = optimizer
-        self.grad = C.GradOperation(get_by_list=True, sens_param=True)
-        self.sens = sens
-        self.reducer_flag = False
-        self.grad_reducer = None
-        self.parallel_mode = context.get_auto_parallel_context("parallel_mode")
-
-    def construct(self, *args):
-        weights = self.weights
-        loss = self.network(*args)
-        sens = P.Fill()(P.DType()(loss), P.Shape()(loss), self.sens)
-        grads = self.grad(self.network, weights)(*args, sens)
-        if self.reducer_flag:
-            grads = self.grad_reducer(grads)
-        return F.depend(loss, self.optimizer(grads))
-
-
 def get_AdvancedEast_net(configure=None, steps=1, mode=True):
     """
     Get network of wide&deep model.
@@ -307,9 +288,3 @@ if __name__ == '__main__':
     import numpy as np
     from mindspore import Tensor
     import mindspore
-    import mindspore.context as context
-
-    # context = context.set_context(mode=context.GRAPH_MODE, device_target='CPU')
-    s = np.ones((4, 3, 256, 256))
-    loss_net, train_net = get_AdvancedEast_net()
-    print(train_net.optimizer.eps)

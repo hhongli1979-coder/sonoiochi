@@ -20,7 +20,7 @@ import datetime
 import os
 
 from mindspore import context, Model
-from mindspore.communication.management import init,  get_group_size
+from mindspore.communication.management import init, get_group_size
 from mindspore.train.callback import ModelCheckpoint, CheckpointConfig, LossMonitor, TimeMonitor
 from mindspore.context import ParallelMode
 from mindspore.train.serialization import load_param_into_net, load_checkpoint

@@ -21,8 +21,8 @@ import mindspore
 import numpy as np
 from PIL import Image, ImageDraw
 from mindspore import Tensor
-from src.label import point_inside_of_quad
 
+from src.label import point_inside_of_quad
 from src.config import config as cfg
 from src.nms import nms
 from src.preprocess import resize_image
@@ -119,7 +119,7 @@ def predict(east_detect, img_path, pixel_threshold, quiet=True):
             elif not quiet:
                 print('quad invalid with vertex num less then 4.')
         quad_im.save(img_path + '_predict.jpg')
-        if cfg.predict_write2txt and len(txt_items) > 0:
+        if cfg.predict_write2txt and txt_items:
             with open(img_path[:-4] + '.txt', 'w') as f_txt:
                 f_txt.writelines(txt_items)
 
@@ -158,7 +158,7 @@ def predict_txt(east_detect, img_path, txt_path, pixel_threshold, quiet=False):
             txt_items.append(txt_item + '\n')
         elif not quiet:
             print('quad invalid with vertex num less then 4.')
-    if cfg.predict_write2txt and len(txt_items) > 0:
+    if cfg.predict_write2txt and txt_items:
         with open(txt_path, 'w') as f_txt:
             f_txt.writelines(txt_items)
 

@@ -24,7 +24,7 @@ from src.nms import nms
 
 # from src.preprocess import resize_image
 
-class Averager(object):
+class Averager():
     """Compute average for torch.Tensor, used for loss average."""
 
     def __init__(self):
@@ -47,7 +47,7 @@ class Averager(object):
         return res
 
 
-class eval_pre_rec_f1(object):
+class eval_pre_rec_f1():
     '''输入每个batch的预测结果跟图片真实矩形框，计算查准率precision/召回率recall/F1 score'''
 
     def __init__(self):
@@ -71,6 +71,7 @@ class eval_pre_rec_f1(object):
         return 1 / (1 + np.exp(-x))
 
     def get_iou(self, g, p):
+        """`get_iou`"""
         g = Polygon(g)
         p = Polygon(p)
         if not g.is_valid or not p.is_valid:
@@ -79,10 +80,10 @@ class eval_pre_rec_f1(object):
         union = g.area + p.area - inter
         if union == 0:
             return 0
-        else:
-            return inter / union
+        return inter / union
 
     def eval_one(self, quad_scores, quad_after_nms, gt_xy, quiet=cfg.quiet):
+        """`eval_one`"""
         num_gts = len(gt_xy)
         quad_scores_no_zero = []  # 剔除残缺quad，并储存每个quad的score
         quad_after_nms_no_zero = []  # 剔除残缺quad
@@ -125,6 +126,7 @@ class eval_pre_rec_f1(object):
         return pre, rec, f1_score
 
     def add(self, out, gt_xy_list):
+        """`add`"""
         self.img_num += len(gt_xy_list)
         ys = out.asnumpy()  # (N, 7, 64, 64)
         print(ys.shape)
@@ -138,7 +140,7 @@ class eval_pre_rec_f1(object):
             # nms返回的quad_scores为：[[a, a, b, b], [c, c, d, d]...]
             # 每个矩形框返回四个score，四个score中头两个相同，后两个相同分别代表头部跟尾部的分数
             print(quad_scores)
-            if (len(quad_after_nms) == 0) or (sum(sum(quad_scores)) == 0):
+            if (not quad_after_nms) or (sum(sum(quad_scores)) == 0):
                 if not cfg.quiet:
                     print('NMS后不存在矩形框！！')
                 continue
