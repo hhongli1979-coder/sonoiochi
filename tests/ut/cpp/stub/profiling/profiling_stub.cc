@@ -51,6 +51,6 @@ void* ProfMgrStartUp(const ProfMgrCfg* cfg) { return const_cast<void*>(reinterpr
  */
 int ProfMgrStop(void* handle) { return 0; }
 
-namespace Analysis::Dvvp::ProfilerSpecial {
+namespace Analysis::Dvvp::ProfilerCommon {
 uint32_t MsprofilerInit() { return 0; }
 }
