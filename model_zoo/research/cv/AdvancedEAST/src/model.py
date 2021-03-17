@@ -206,7 +206,7 @@ def quad_loss(y_true, y_pred,
     # vertex_weights=y_true[:, :, :,1]
     pixel_wise_smooth_l1norm = smooth_l1_loss(g_hat, g_true, vertex_weights)
     side_vertex_coord_loss = P.ReduceSum()(pixel_wise_smooth_l1norm) / (
-            P.ReduceSum()(vertex_weights) + epsilon)
+        P.ReduceSum()(vertex_weights) + epsilon)
     side_vertex_coord_loss = side_vertex_coord_loss * lambda_side_vertex_coord_loss
     # print(inside_score_loss, side_vertex_code_loss, side_vertex_coord_loss)
     return inside_score_loss + side_vertex_code_loss + side_vertex_coord_loss
@@ -286,5 +286,4 @@ def get_AdvancedEast_net(configure=None, steps=1, mode=True):
 
 if __name__ == '__main__':
     import numpy as np
-    from mindspore import Tensor
-    import mindspore
+

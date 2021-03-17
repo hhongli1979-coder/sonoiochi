@@ -79,7 +79,7 @@ def parse_args(cloud_args=None):
 
 if __name__ == '__main__':
     args = parse_args()
-    context.set_context(device_target=args.device_target, device_id=args.device_id,mode=context.GRAPH_MODE)
+    context.set_context(device_target=args.device_target, device_id=args.device_id, mode=context.GRAPH_MODE)
     workers = 32
     if args.is_distributed:
         init()
@@ -89,7 +89,7 @@ if __name__ == '__main__':
             args.rank = args.device_id
         elif args.device_target == "GPU":
             context.set_context(device_target=args.device_target)
-            device_num=get_group_size()
+            device_num = get_group_size()
             args.rank = get_rank()
         args.group_size = device_num
         context.reset_auto_parallel_context()

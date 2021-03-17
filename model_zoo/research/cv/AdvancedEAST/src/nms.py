@@ -71,8 +71,8 @@ def nms(predict, activation_pixels, threshold=cfg.side_vertex_pixel_threshold):
     region_list = []
     for i, j in zip(activation_pixels[0], activation_pixels[1]):
         merge = False
-        for k in range(len(region_list)):
-            if should_merge(region_list[k], i, j):
+        for k,value in enumerate(region_list):
+            if should_merge(value, i, j):
                 region_list[k].add((i, j))
                 merge = True
         if not merge:

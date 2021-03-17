@@ -102,6 +102,61 @@ def shrink_edge(xy_list, new_xy_list, edge, r, theta, ratio=cfg.shrink_ratio):
         long_end_sign_y * ratio * r[end_point] * np.sin(theta[start_point])
 
 
+def precess_list(shrink_xy_list,xy_list,shrink_1,imin, imax,jmin, jmax,p_min, p_max,gt,long_edge,draw):
+    """
+    precess_list
+    :param shrink_xy_list:
+    :param xy_list:
+    :param shrink_1:
+    :param imin:
+    :param imax:
+    :param jmin:
+    :param jmax:
+    :param p_min:
+    :param p_max:
+    :param gt:
+    :param long_edge:
+    :param draw:
+    :return:
+    """
+    for i in range(imin, imax):
+        for j in range(jmin, jmax):
+            px = (j + 0.5) * cfg.pixel_size
+            py = (i + 0.5) * cfg.pixel_size
+            if point_inside_of_quad(px, py,
+                                    shrink_xy_list, p_min, p_max):
+                gt[i, j, 0] = 1
+                line_width, line_color = 1, 'red'
+                ith = point_inside_of_nth_quad(px, py,
+                                               xy_list,
+                                               shrink_1,
+                                               long_edge)
+                vs = [[[3, 0], [1, 2]], [[0, 1], [2, 3]]]
+                if ith in range(2):
+                    gt[i, j, 1] = 1
+                    if ith == 0:
+                        line_width, line_color = 2, 'yellow'
+                    else:
+                        line_width, line_color = 2, 'green'
+                    gt[i, j, 2:3] = ith
+                    gt[i, j, 3:5] = \
+                        xy_list[vs[long_edge][ith][0]] - [px, py]
+                    gt[i, j, 5:] = \
+                        xy_list[vs[long_edge][ith][1]] - [px, py]
+                draw.line([(px - 0.5 * cfg.pixel_size,
+                            py - 0.5 * cfg.pixel_size),
+                           (px + 0.5 * cfg.pixel_size,
+                            py - 0.5 * cfg.pixel_size),
+                           (px + 0.5 * cfg.pixel_size,
+                            py + 0.5 * cfg.pixel_size),
+                           (px - 0.5 * cfg.pixel_size,
+                            py + 0.5 * cfg.pixel_size),
+                           (px - 0.5 * cfg.pixel_size,
+                            py - 0.5 * cfg.pixel_size)],
+                          width=line_width, fill=line_color)
+    return gt
+
+
 def process_label(data_dir=cfg.data_dir):
     """process_label"""
     with open(os.path.join(data_dir, cfg.val_fname), 'r') as f_val:
@@ -133,41 +188,8 @@ def process_label(data_dir=cfg.data_dir):
                 imax = np.minimum(height // cfg.pixel_size, ji_max[1])
                 jmin = np.maximum(0, ji_min[0])
                 jmax = np.minimum(width // cfg.pixel_size, ji_max[0])
-                for i in range(imin, imax):
-                    for j in range(jmin, jmax):
-                        px = (j + 0.5) * cfg.pixel_size
-                        py = (i + 0.5) * cfg.pixel_size
-                        if point_inside_of_quad(px, py,
-                                                shrink_xy_list, p_min, p_max):
-                            gt[i, j, 0] = 1
-                            line_width, line_color = 1, 'red'
-                            ith = point_inside_of_nth_quad(px, py,
-                                                           xy_list,
-                                                           shrink_1,
-                                                           long_edge)
-                            vs = [[[3, 0], [1, 2]], [[0, 1], [2, 3]]]
-                            if ith in range(2):
-                                gt[i, j, 1] = 1
-                                if ith == 0:
-                                    line_width, line_color = 2, 'yellow'
-                                else:
-                                    line_width, line_color = 2, 'green'
-                                gt[i, j, 2:3] = ith
-                                gt[i, j, 3:5] = \
-                                    xy_list[vs[long_edge][ith][0]] - [px, py]
-                                gt[i, j, 5:] = \
-                                    xy_list[vs[long_edge][ith][1]] - [px, py]
-                            draw.line([(px - 0.5 * cfg.pixel_size,
-                                        py - 0.5 * cfg.pixel_size),
-                                       (px + 0.5 * cfg.pixel_size,
-                                        py - 0.5 * cfg.pixel_size),
-                                       (px + 0.5 * cfg.pixel_size,
-                                        py + 0.5 * cfg.pixel_size),
-                                       (px - 0.5 * cfg.pixel_size,
-                                        py + 0.5 * cfg.pixel_size),
-                                       (px - 0.5 * cfg.pixel_size,
-                                        py - 0.5 * cfg.pixel_size)],
-                                      width=line_width, fill=line_color)
+                gt = precess_list(shrink_xy_list, xy_list, shrink_1, imin, imax, jmin, jmax, p_min, p_max, gt, long_edge,
+                             draw)
             act_image_dir = os.path.join(cfg.data_dir,
                                          cfg.show_act_image_dir_name)
             if cfg.draw_act_quad:
@@ -208,41 +230,9 @@ def process_label_size(width=256, data_dir=cfg.data_dir):
                 imax = np.minimum(height // cfg.pixel_size, ji_max[1])
                 jmin = np.maximum(0, ji_min[0])
                 jmax = np.minimum(width // cfg.pixel_size, ji_max[0])
-                for i in range(imin, imax):
-                    for j in range(jmin, jmax):
-                        px = (j + 0.5) * cfg.pixel_size
-                        py = (i + 0.5) * cfg.pixel_size
-                        if point_inside_of_quad(px, py,
-                                                shrink_xy_list, p_min, p_max):
-                            gt[i, j, 0] = 1
-                            line_width, line_color = 1, 'red'
-                            ith = point_inside_of_nth_quad(px, py,
-                                                           xy_list,
-                                                           shrink_1,
-                                                           long_edge)
-                            vs = [[[3, 0], [1, 2]], [[0, 1], [2, 3]]]
-                            if ith in range(2):
-                                gt[i, j, 1] = 1
-                                if ith == 0:
-                                    line_width, line_color = 2, 'yellow'
-                                else:
-                                    line_width, line_color = 2, 'green'
-                                gt[i, j, 2:3] = ith
-                                gt[i, j, 3:5] = \
-                                    xy_list[vs[long_edge][ith][0]] - [px, py]
-                                gt[i, j, 5:] = \
-                                    xy_list[vs[long_edge][ith][1]] - [px, py]
-                            draw.line([(px - 0.5 * cfg.pixel_size,
-                                        py - 0.5 * cfg.pixel_size),
-                                       (px + 0.5 * cfg.pixel_size,
-                                        py - 0.5 * cfg.pixel_size),
-                                       (px + 0.5 * cfg.pixel_size,
-                                        py + 0.5 * cfg.pixel_size),
-                                       (px - 0.5 * cfg.pixel_size,
-                                        py + 0.5 * cfg.pixel_size),
-                                       (px - 0.5 * cfg.pixel_size,
-                                        py - 0.5 * cfg.pixel_size)],
-                                      width=line_width, fill=line_color)
+                gt = precess_list(shrink_xy_list, xy_list, shrink_1, imin, imax, jmin, jmax, p_min, p_max, gt,
+                                  long_edge,
+                                  draw)
             act_image_dir = os.path.join(cfg.data_dir,
                                          cfg.show_act_image_dir_name)
             if cfg.draw_act_quad:
