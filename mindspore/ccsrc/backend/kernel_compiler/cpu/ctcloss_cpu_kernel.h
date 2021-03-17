@@ -88,6 +88,16 @@ MS_REG_CPU_KERNEL(CTCLoss,
                     .AddOutputAttr(kNumberTypeFloat32),
                   CTCLossCPUKernel);
 
+MS_REG_CPU_KERNEL(CTCLoss,
+                  KernelAttr()
+                    .AddInputAttr(kNumberTypeFloat64)
+                    .AddInputAttr(kNumberTypeInt64)
+                    .AddInputAttr(kNumberTypeInt32)
+                    .AddInputAttr(kNumberTypeInt32)
+                    .AddOutputAttr(kNumberTypeFloat64)
+                    .AddOutputAttr(kNumberTypeFloat64),
+                  CTCLossCPUKernel);
+
 }  // namespace kernel
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_CTCLOSS_CPU_KERNEL_H_
