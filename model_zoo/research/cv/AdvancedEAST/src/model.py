@@ -283,7 +283,3 @@ def get_AdvancedEast_net(configure=None, steps=1, mode=True):
     train_net = TrainStepWrap(loss_net, steps, configure)
     return loss_net, train_net
 
-
-if __name__ == '__main__':
-    import numpy as np
-

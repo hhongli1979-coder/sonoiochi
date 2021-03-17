@@ -102,7 +102,8 @@ def shrink_edge(xy_list, new_xy_list, edge, r, theta, ratio=cfg.shrink_ratio):
         long_end_sign_y * ratio * r[end_point] * np.sin(theta[start_point])
 
 
-def precess_list(shrink_xy_list,xy_list,shrink_1,imin, imax,jmin, jmax,p_min, p_max,gt,long_edge,draw):
+def precess_list(shrink_xy_list, xy_list, shrink_1, imin, imax,
+                 jmin, jmax, p_min, p_max, gt, long_edge, draw):
     """
     precess_list
     :param shrink_xy_list:
@@ -189,7 +190,7 @@ def process_label(data_dir=cfg.data_dir):
                 jmin = np.maximum(0, ji_min[0])
                 jmax = np.minimum(width // cfg.pixel_size, ji_max[0])
                 gt = precess_list(shrink_xy_list, xy_list, shrink_1, imin, imax, jmin, jmax, p_min, p_max, gt, long_edge,
-                             draw)
+                     draw)
             act_image_dir = os.path.join(cfg.data_dir,
                                          cfg.show_act_image_dir_name)
             if cfg.draw_act_quad:
