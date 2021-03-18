@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_ADAGRAD_GPU_KERNEL_H
 #define MINDSPORE_ADAGRAD_GPU_KERNEL_H
 
+#include <cuda_runtime_api.h>
 #include <vector>
 #include "backend/kernel_compiler/gpu/gpu_kernel.h"
 #include "backend/kernel_compiler/gpu/gpu_kernel_factory.h"
@@ -46,6 +47,18 @@ class AdagradGpuKernel : public GpuKernel {
     T *accumulation_out = GetDeviceAddress<T>(outputs, 1);
     ApplyAdagrad(inputs[0]->size / sizeof(T), update_slots, learning_rate, gradient, variable, accumulation,
                  variable_out, accumulation_out, reinterpret_cast<cudaStream_t>(stream_ptr));
+    auto ret1 = copyToOutput(variable_out, variable, variable_size_);
+    auto ret2 = copyToOutput(accumulation_out, accumulation, accumulation_size_);
+
+    if (ret1) {
+      MS_LOG(ERROR) << "cuda Memcpy error, error code = " << ret1;
+      return false;
+    }
+
+    if (ret2) {
+      MS_LOG(ERROR) << "cuda Memcpy error, error code = " << ret2;
+      return false;
+    }
     return true;
   }
 
@@ -95,6 +108,11 @@ class AdagradGpuKernel : public GpuKernel {
   size_t learning_rate_size_;
   size_t gradient_size_;
   bool update_slots;
+  auto copyToOutput(T val_in, T val_out, size_t inputSize) {
+    cudaError_t ret = cudaMemcpyAsync(val_out, val_in, inputSize,
+                                      cudaMemcpyToDevice, reinterpret_cast<cudaStream_t>(stream_ptr));
+    return ret;
+  }
 
   std::vector<size_t> input_size_list_;
   std::vector<size_t> output_size_list_;
