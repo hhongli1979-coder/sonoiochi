@@ -5,7 +5,7 @@
 
 Resnet由何凯明等人于2015年提出，Resnet使用了一个新思想，即假设我们设计一个网络，存在最优的网络层次，往往我们设计的深层次网络是有很多网络层为冗余层的。我们希望这些冗余层能够完成恒等映射，保证经过该恒等层的输入和输出完全相同，残差块就实现了这一功能。Resnet网络模型在一定程度上能够很好地解决网络退化、梯度消失、梯度爆炸等问题。
 
-如下为MindSpore使用ImageNet2012数据集对Resnet34进行训练的示例。
+如下为MindSpore使用ImageNet2012数据集对ResNet34进行训练的示例。
 
 ## 论文
 
@@ -171,7 +171,7 @@ sh  run_eval.sh  /data/dataset/ImageNet/imagenet_original  Resnet34-90_625.ckpt
 - 使用ImageNet2012数据集评估Resnet34
 
 ```text
-result: {'top_5_accuracy': 0.9147235576923077, 'top_1_accuracy': 0.736758814102564} ckpt= resnet-90_625.ckpt
+result: {'top_5_accuracy': 0.9147235576923077, 'top_1_accuracy': 0.736758814102564} ckpt= /data/lzu_ywm/Scripts/device2/resnet-90_625.ckpt
 ```
 
 # 模型描述
@@ -186,7 +186,7 @@ result: {'top_5_accuracy': 0.9147235576923077, 'top_1_accuracy': 0.7367588141025
 |---|---|
 | 模型版本  | Resnet34  |
 | 资源  |  Ascend 910；CPU：2.60GHz，192核；内存：755G |
-| 上传日期  |2021-03-17 ;  |
+| 上传日期  |2021-02-10 ;  |
 | MindSpore版本  | 1.1.1 |
 | 数据集  |  ImageNet2012 |
 | 训练参数  | epoch=90, steps per epoch=625, batch_size = 256  |
@@ -195,10 +195,10 @@ result: {'top_5_accuracy': 0.9147235576923077, 'top_1_accuracy': 0.7367588141025
 | 输出  | 概率 |
 |  损失 | 1.9575993  |
 |速度|109.498毫秒/步（8卡） |
-|总时长   |  102.65分钟 |
-|参数(M)   | 20.78 |
-|  微调检查点 | 166M（.ckpt文件）  |
-| 脚本  | [链接](https://gitee.com/yangwm19/mindspore/tree/master/model_zoo/official/cv/resnet34)  |
+|总时长   |  分钟 |
+|参数(M)   |  |
+|  微调检查点 | M（.ckpt文件）  |
+| 脚本  | [链接](https://gitee.com/panpanrui/mindspore/tree/master/model_zoo/official/cv/resnet152)  |
 
 # 随机情况说明
 
