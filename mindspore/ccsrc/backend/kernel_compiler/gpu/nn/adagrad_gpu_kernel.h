@@ -108,7 +108,7 @@ class AdagradGpuKernel : public GpuKernel {
   size_t learning_rate_size_;
   size_t gradient_size_;
   bool update_slots;
-  auto copyToOutput(T val_in, T val_out, size_t inputSize) {
+  auto copyToOutput(T* val_in, T* val_out, size_t inputSize) {
     cudaError_t ret = cudaMemcpyAsync(val_out, val_in, inputSize,
                                       cudaMemcpyToDevice, reinterpret_cast<cudaStream_t>(stream_ptr));
     return ret;
