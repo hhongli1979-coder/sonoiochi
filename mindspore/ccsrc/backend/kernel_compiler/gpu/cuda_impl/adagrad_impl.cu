@@ -110,7 +110,7 @@ void ApplyAdagrad(const size_t size,
                   T *accumulation,
                   cudaStream_t cuda_stream) {
   ApplyAdagradKernel<<< GET_BLOCKS(size), GET_THREADS, 0, cuda_stream>>>(
-          size, update_slots, learning_rate, gradient, variable, accumulation, variable_out, accumulation_out);
+          size, update_slots, learning_rate, gradient, variable, accumulation);
 }
 
 template void ApplyAdagrad<float, float, float>(const size_t size,
