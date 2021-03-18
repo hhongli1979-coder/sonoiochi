@@ -76,9 +76,83 @@ public class SecureProtocol {
         return status;
     }
 
+    public int[] microPwMaskModel(FlatBufferBuilder builder) {
+        System.out.println("[Encrypt] feature mask size: "+featureMask.length);
+        // get feature map
+        Train train = Train.getInstance();
+        Map<String, float[]> map = train.deserializeFeatureMap();
+        int featureSize = map.size();
+        int[] featuresMap = new int[featureSize];
+        int i = 0;
+        int maskIndex = 0;
+        Iterator<String> iterator = map.keySet().iterator();
+        while (iterator.hasNext()) {
+            String key = iterator.next();
+            float[] data = map.get(key);
+            System.out.println("[Encrypt] feature name: " + key + " feature size: " + data.length);
+            for (int j = 0; j < data.length; j++) {
+                float rawData = data[j];
+                float maskData = rawData + featureMask[maskIndex];
+                maskIndex += 1;
+                data[j] = maskData;
+                if (j <= 10) {
+                    System.out.print("[Encrypt] ");
+                    System.out.print("the feature before mask: " + rawData);
+                    System.out.print("  the mask: " + featureMask[maskIndex-1]);
+                    System.out.print("  the feature after mask: " + data[j]);
+                    System.out.println();
+                }
+
+            }
+            int featureName = builder.createString(key);
+            int weight = FeatureMap.createDataVector(builder, data);
+            int featureMap = FeatureMap.createFeatureMap(builder, featureName, weight);
+            featuresMap[i] = featureMap;
+            i += 1;
+        }
+        return featuresMap;
+    }
 
 
-    public void pwMaskModel(FlatBufferBuilder builder) {
+    public int[] pwMaskModel(FlatBufferBuilder builder, String modelName) {
+        System.out.println("[Encrypt] feature mask size: "+featureMask.length);
+        // get feature map
+        LiteTrain liteTrain = LiteTrain.getInstance();
+        Map<String, float[]> map = liteTrain.deserializeFeatureMap(modelName);
+        int featureSize = map.size();
+        int[] featuresMap = new int[featureSize];
+        int i = 0;
+        int maskIndex = 0;
+        Iterator<String> iterator = map.keySet().iterator();
+        while (iterator.hasNext()) {
+            String key = iterator.next();
+            float[] data = map.get(key);
+            System.out.println("[Encrypt] feature name: " + key + " feature size: " + data.length);
+            for (int j = 0; j < data.length; j++) {
+                float rawData = data[j];
+                float maskData = rawData + featureMask[maskIndex];
+                maskIndex += 1;
+                data[j] = maskData;
+                if (j <= 10) {
+                    System.out.print("[Encrypt] ");
+                    System.out.print("the feature before mask: " + rawData);
+                    System.out.print("  the mask: " + featureMask[maskIndex-1]);
+                    System.out.print("  the feature after mask: " + data[j]);
+                    System.out.println();
+                }
+
+            }
+            int featureName = builder.createString(key);
+            int weight = FeatureMap.createDataVector(builder, data);
+            int featureMap = FeatureMap.createFeatureMap(builder, featureName, weight);
+            featuresMap[i] = featureMap;
+            i += 1;
+        }
+        return featuresMap;
+    }
+
+
+    public void pwMaskModelOld(FlatBufferBuilder builder) {
         System.out.println("[Encrypt] feature mask size: "+featureMask.length);
         ByteBuffer buf = builder.dataBuffer();
         RequestUpdateModel dataBuf = RequestUpdateModel.getRootAsRequestUpdateModel(buf);
@@ -115,5 +189,11 @@ public class SecureProtocol {
         return status;
     }
 
+
+    public int[] dpMaskModel(FlatBufferBuilder builder) {
+        // need todo jxl
+        int[] featuresMap = new int[0];
+        return featuresMap;
+    }
 
 }

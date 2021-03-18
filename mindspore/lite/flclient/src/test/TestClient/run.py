@@ -30,34 +30,47 @@ ifAsync = args.ifAsync
 encryptLevel = args.encryptLevel
 use_elb = args.use_elb
 
-users = ["f0049_32", "f0137_14", "f0141_43", "f0178_39", "f0222_06"]
-train_batch_nums = [11, 11, 10, 9, 9]
-test_batch_nums = [1, 1, 1, 1, 1]
+# users = ["f0049_32", "f0137_14", "f0141_43", "f0178_39", "f0222_06"]
+# train_batch_nums = [11, 11, 10, 9, 9]
+# test_batch_nums = [1, 1, 1, 1, 1]
+users = os.listdir(data_root_path)
+def get_client_data_path(data_root_path, user):
+    use_path = os.path.join(data_root_path, user)
+    bin_file_paths = os.listdir(use_path)
 
+    train_data_path = ""
+    train_label_path = ""
+    train_batch_num = ""
 
-def generate_port():
-    random_port = random.randint(0, 100000) % server_num + port
-    return random_port
+    test_data_path = ""
+    test_label_path = ""
+    test_batch_num = ""
+
+    for file in bin_file_paths:
+        info = file.split(".")[0].split("_")
+        if info[4] == "train" and info[5] == "data":
+            train_data_path = os.path.join(use_path, file)
+            train_batch_num = info[3]
+        elif info[4] == "train" and info[5] == "label":
+            train_label_path = os.path.join(use_path, file)
+        elif info[4] == "test" and info[5] == "data":
+            test_data_path = os.path.join(use_path, file)
+            test_batch_num = info[3]
+        elif info[4] == "test" and info[5] == "label":
+            test_label_path = os.path.join(use_path, file)
+    train_path = train_data_path + "," + train_label_path
+    test_path = test_data_path + "," + test_label_path
+
+    return train_path, test_path, train_batch_num, test_batch_num
 
 
 for i in range(worker_num):
     flId = "f"+str(i)
     num = i % 5
-    train_data_name = users[num]+"_train_data.bin"
-    train_label_name = users[num]+"_train_label.bin"
-    train_data_path = os.path.join(data_root_path, users[num], train_data_name)
-    train_label_path = os.path.join(data_root_path, users[num], train_label_name)
-    train_path = train_data_path+","+train_label_path
-    train_batch_num = str(train_batch_nums[num])
+    user = users[num]
+    train_path, test_path, train_batch_num, test_batch_num = get_client_data_path(data_root_path, user)
 
-    test_data_name = users[num]+"_test_data.bin"
-    test_label_name = users[num]+"_test_label.bin"
-    test_data_path = os.path.join(data_root_path, users[num], test_data_name)
-    test_label_path = os.path.join(data_root_path, users[num], test_label_name)
-    test_path = test_data_path+","+test_label_path
-    test_batch_num = str(test_batch_nums[num])
-
-    train_data_size = str(train_batch_nums[num] * 32)
+    train_data_size = str(int(train_batch_num) * 32)
 
     cmd_client = "execute_path=$(pwd) && self_path=$(dirname \"${script_self}\") && "
     cmd_client += "rm -rf ${execute_path}/client_" + str(i) + "/ &&"
