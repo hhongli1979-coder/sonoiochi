@@ -20,7 +20,7 @@
 #include <memory>
 #include <algorithm>
 #include "include/errorcode.h"
-#include "include/train_session.h"
+#include "include/train/train_session.h"
 #include "include/iterator.h"
 #include "src/common/log_adapter.h"
 
