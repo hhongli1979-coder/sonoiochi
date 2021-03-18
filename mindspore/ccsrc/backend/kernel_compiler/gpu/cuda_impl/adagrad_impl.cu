@@ -38,10 +38,10 @@ __global__ void ApplyAdagradKernel(const size_t size,
   for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < size; i += gridDim.x * blockDim.x) {
     if (update_slots) {
       accumulation[i] += gradient[i] * gradient[i];
-      accumulation_out[i] += gradient[i] * gradient[i];
+      accumulation_out[i] = accumulation[i];
     }
     variable[i] -= learning_rate[0] * gradient[i] / SqrtFunc(accumulation[i]);
-    variable_out[i] -= learning_rate[0] * gradient[i] / SqrtFunc(accumulation_out[i]);
+    variable_out[i] = variable[i]
   }
 }
 
@@ -57,10 +57,10 @@ __global__ void ApplyAdagradKernel(const size_t size,
   for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < size; i += gridDim.x * blockDim.x) {
     if (update_slots) {
       accumulation[i] += gradient[i] * gradient[i];
-      accumulation_out[i] += gradient[i] * gradient[i];
+      accumulation_out[i] = accumulation[i];
     }
     variable[i] -= __float2half(learning_rate[0]) * gradient[i] / SqrtFunc(accumulation[i]);
-    variable_out[i] = __float2half(learning_rate[0]) * gradient[i] / SqrtFunc(accumulation_out[i]);
+    variable_out[i] = variable[i]
   }
 }
 
@@ -76,10 +76,10 @@ __global__ void ApplyAdagradKernel(const size_t size,
   for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < size; i += gridDim.x * blockDim.x) {
     if (update_slots) {
       accumulation[i] += __half2float(gradient[i]) * __half2float(gradient[i]);
-      accumulation_out[i] += __half2float(gradient[i]) * __half2float(gradient[i]);
+      accumulation_out[i] = accumulation[i];
     }
     variable[i] -= learning_rate[0] * __half2float(gradient[i]) / SqrtFunc(accumulation[i]);
-    variable_out[i] = learning_rate[0] * __half2float(gradient[i]) / SqrtFunc(accumulation_out[i]);
+    variable_out[i] = variable[i]
   }
 }
 
@@ -95,10 +95,10 @@ __global__ void ApplyAdagradKernel(const size_t size,
   for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < size; i += gridDim.x * blockDim.x) {
     if (update_slots) {
       accumulation[i] += gradient[i] * gradient[i];
-      accumulation_out[i] += gradient[i] * gradient[i];
+      accumulation_out[i] = accumulation[i];
     }
     variable[i] -= __half2float(learning_rate[0]) * gradient[i] / SqrtFunc(accumulation[i]);
-    variable_out[i] = __half2float(learning_rate[0]) * gradient[i] / SqrtFunc(accumulation_out[i]);
+    variable_out[i] = variable[i];
   }
 }
 
@@ -114,10 +114,10 @@ __global__ void ApplyAdagradKernel(const size_t size,
   for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < size; i += gridDim.x * blockDim.x) {
     if (update_slots) {
       accumulation[i] += __float2half(gradient[i]) * __float2half(gradient[i]);
-      accumulation_out[i] += __float2half(gradient[i]) * __float2half(gradient[i]);
+      accumulation_out[i] = accumulation[i];
     }
     variable[i] -= __float2half(learning_rate[0]) * __float2half(gradient[i]) / SqrtFunc(accumulation[i]);
-    variable_out[i] -= __float2half(learning_rate[0]) * __float2half(gradient[i]) / SqrtFunc(accumulation_out[i]);
+    variable_out[i] = variable[i];
   }
 }
 
