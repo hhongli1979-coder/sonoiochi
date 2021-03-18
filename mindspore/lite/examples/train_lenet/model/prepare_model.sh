@@ -27,7 +27,6 @@ if [ ! -f "$CONVERTER" ]; then
   fi
 fi
 
-
 echo "============Converting========="
 LD_LIBRARY_PATH=./ $CONVERTER --fmk=MINDIR --trainModel=true --modelFile=lenet_tod.mindir --outputFile=lenet_tod
 
