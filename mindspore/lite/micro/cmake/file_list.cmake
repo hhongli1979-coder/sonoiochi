@@ -19,6 +19,7 @@ set(CODER_GENERATOR_SRC
         ${MICRO_DIR}/coder/generator/generator.cc
         ${MICRO_DIR}/coder/generator/inference/inference_generator.cc
         ${MICRO_DIR}/coder/generator/train/train_generator.cc
+        ${MICRO_DIR}/coder/generator/component/component.cc
         ${MICRO_DIR}/coder/generator/component/benchmark_component.cc
         ${MICRO_DIR}/coder/generator/component/common_component.cc
         ${MICRO_DIR}/coder/generator/component/weight_component.cc
@@ -27,8 +28,11 @@ set(CODER_GENERATOR_SRC
         ${MICRO_DIR}/coder/generator/component/parallel_component.cc
         ${MICRO_DIR}/coder/generator/component/const_blocks/cmake_lists.cc
         ${MICRO_DIR}/coder/generator/component/const_blocks/debug_utils.cc
+        ${MICRO_DIR}/coder/generator/component/const_blocks/msession.cc
+        ${MICRO_DIR}/coder/generator/component/const_blocks/mtensor.cc
         ${MICRO_DIR}/coder/generator/component/const_blocks/license.cc
         ${MICRO_DIR}/coder/generator/component/const_blocks/load_input.cc
+        ${MICRO_DIR}/coder/generator/component/const_blocks/benchmark.cc
         ${MICRO_DIR}/coder/generator/component/const_blocks/micro_tensor.cc
         ${MICRO_DIR}/coder/generator/component/const_blocks/thread_pool.cc
         )
@@ -54,6 +58,7 @@ set(CODER_OPCODERS_SRC
         ${MICRO_DIR}/coder/opcoders/base/quant_dtype_cast_coder.cc
         ${MICRO_DIR}/coder/opcoders/base/reduce_base_coder.cc
         ${MICRO_DIR}/coder/opcoders/base/resize_base_coder.cc
+        ${MICRO_DIR}/coder/opcoders/base/reshape_base_coder.cc
         ${MICRO_DIR}/coder/opcoders/base/softmax_base_coder.cc
         ${MICRO_DIR}/coder/opcoders/base/detection_post_process_base_coder.cc
         #### cmsis int8 coder
@@ -78,7 +83,6 @@ set(CODER_OPCODERS_SRC
         ${MICRO_DIR}/coder/opcoders/nnacl/fp32/convolution_fp32_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/fp32/convolution_winograd_fp32_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/fp32/convolution_depthwise_fp32_coder.cc
-        ${MICRO_DIR}/coder/opcoders/nnacl/fp32/expand_dims_fp32_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/fp32/full_connection_fp32_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/fp32/gather_fp32_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/fp32/matmul_fp32_base_coder.cc
@@ -87,22 +91,23 @@ set(CODER_OPCODERS_SRC
         ${MICRO_DIR}/coder/opcoders/nnacl/fp32/pooling_fp32_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/fp32/power_fp32_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/fp32/reduce_fp32_coder.cc
-        ${MICRO_DIR}/coder/opcoders/nnacl/fp32/reshape_fp32_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/fp32/scale_fp32_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/fp32/softmax_fp32_coder.cc
-        ${MICRO_DIR}/coder/opcoders/nnacl/fp32/squeeze_dims_fp32_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/fp32/tile_fp32_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/fp32/transpose_fp32_coder.cc
+        ${MICRO_DIR}/coder/opcoders/nnacl/fp32/splice_fp32_coder.cc
         #### nnacl int8 coder
         ${MICRO_DIR}/coder/opcoders/nnacl/int8/activation_int8_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/int8/add_int8_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/int8/batchnorm_int8_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/int8/concat_int8_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/int8/fullconnection_int8_coder.cc
+        ${MICRO_DIR}/coder/opcoders/nnacl/int8/matmul_base_int8_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/int8/matmul_int8_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/int8/conv2d_1x1_int8_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/int8/conv2d_3x3_int8_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/int8/conv2d_int8_coder.cc
+        ${MICRO_DIR}/coder/opcoders/nnacl/int8/convolution_depthwise_int8_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/int8/deconvolution_int8_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/int8/pooling_int8_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/int8/resize_int8_coder.cc
@@ -141,6 +146,7 @@ set(LITE_SRC
         ${LITE_DIR}/src/common/log_adapter.cc
         ${LITE_DIR}/src/common/utils.cc
         ### populate operator parameter
+        ${LITE_DIR}/src/ops/ops_utils.cc
         ${LITE_DIR}/src/ops/populate/conv2d_populate.cc
         ${LITE_DIR}/src/ops/populate/arithmetic_populate.cc
         ${LITE_DIR}/src/ops/populate/add_populate.cc
@@ -159,6 +165,8 @@ set(LITE_SRC
         ${LITE_DIR}/src/ops/populate/matmul_populate.cc
         ${LITE_DIR}/src/ops/populate/bias_add_populate.cc
         ${LITE_DIR}/src/ops/populate/activation_populate.cc
+        ${LITE_DIR}/src/ops/populate/softmax_populate.cc
+        ${LITE_DIR}/src/ops/populate/splice_populate.cc
         ### tools
         ${LITE_DIR}/tools/common/flag_parser.cc
         )
@@ -200,10 +208,8 @@ set(LITE_KERNEL_SRC
         ${LITE_DIR}/nnacl/infer/arithmetic_compare_infer.c
         ${LITE_DIR}/nnacl/infer/arithmetic_grad_infer.c
         ${LITE_DIR}/nnacl/infer/arithmetic_infer.c
-        ${LITE_DIR}/nnacl/infer/assert_op_infer.c
         ${LITE_DIR}/nnacl/infer/assign_add_infer.c
         ${LITE_DIR}/nnacl/infer/assign_infer.c
-        ${LITE_DIR}/nnacl/infer/audio_spectrogram_infer.c
         ${LITE_DIR}/nnacl/infer/batch_to_space_infer.c
         ${LITE_DIR}/nnacl/infer/bias_grad_infer.c
         ${LITE_DIR}/nnacl/infer/binary_cross_entropy_infer.c
@@ -216,30 +222,18 @@ set(LITE_KERNEL_SRC
         ${LITE_DIR}/nnacl/infer/conv2d_grad_filter_infer.c
         ${LITE_DIR}/nnacl/infer/conv2d_grad_input_infer.c
         ${LITE_DIR}/nnacl/infer/conv2d_infer.c
-        ${LITE_DIR}/nnacl/infer/crop_and_resize_infer.c
-        ${LITE_DIR}/nnacl/infer/crop_infer.c
-        ${LITE_DIR}/nnacl/infer/custom_extract_features_infer.c
-        ${LITE_DIR}/nnacl/infer/custom_normalize_infer.c
-        ${LITE_DIR}/nnacl/infer/custom_predict_infer.c
         ${LITE_DIR}/nnacl/infer/deconv2d_infer.c
         ${LITE_DIR}/nnacl/infer/dedepthwise_conv2d_infer.c
-        ${LITE_DIR}/nnacl/infer/depth_to_space_infer.c
         ${LITE_DIR}/nnacl/infer/depthwise_conv2d_infer.c
         ${LITE_DIR}/nnacl/infer/detection_post_process_infer.c
-        ${LITE_DIR}/nnacl/infer/dropout_grad_infer.c
-        ${LITE_DIR}/nnacl/infer/dropout_infer.c
-        ${LITE_DIR}/nnacl/infer/embedding_lookup_infer.c
         ${LITE_DIR}/nnacl/infer/expand_dims_infer.c
-        ${LITE_DIR}/nnacl/infer/fft_imag_infer.c
-        ${LITE_DIR}/nnacl/infer/fft_real_infer.c
         ${LITE_DIR}/nnacl/infer/fill_infer.c
-        ${LITE_DIR}/nnacl/infer/flatten_grad_infer.c
-        ${LITE_DIR}/nnacl/infer/flatten_infer.c
         ${LITE_DIR}/nnacl/infer/full_connection_infer.c
         ${LITE_DIR}/nnacl/infer/fused_batchnorm_infer.c
         ${LITE_DIR}/nnacl/infer/gather_infer.c
         ${LITE_DIR}/nnacl/infer/gather_nd_infer.c
         ${LITE_DIR}/nnacl/infer/group_conv2d_grad_input_infer.c
+<<<<<<< HEAD
         ${LITE_DIR}/nnacl/infer/gru_infer.c
         ${LITE_DIR}/nnacl/infer/hashtable_lookup_infer.c
         ${LITE_DIR}/nnacl/infer/infer_register.c
@@ -247,36 +241,27 @@ set(LITE_KERNEL_SRC
         ${LITE_DIR}/nnacl/infer/layer_norm_infer.c
         ${LITE_DIR}/nnacl/infer/layer_norm_grad_infer.c
         ${LITE_DIR}/nnacl/infer/lin_space_infer.c
+=======
+        ${LITE_DIR}/nnacl/infer/infer_register.c
+>>>>>>> 4a54caa72159d74aab281eeb08fac3c32c36ec37
         ${LITE_DIR}/nnacl/infer/lsh_projection_infer.c
         ${LITE_DIR}/nnacl/infer/lstm_infer.c
         ${LITE_DIR}/nnacl/infer/matmul_infer.c
         ${LITE_DIR}/nnacl/infer/maximum_grad_infer.c
         ${LITE_DIR}/nnacl/infer/mean_infer.c
-        ${LITE_DIR}/nnacl/infer/merge_infer.c
-        ${LITE_DIR}/nnacl/infer/mfcc_infer.c
-        ${LITE_DIR}/nnacl/infer/non_max_suppression_infer.c
-        ${LITE_DIR}/nnacl/infer/one_hot_infer.c
-        ${LITE_DIR}/nnacl/infer/pad_infer.c
-        ${LITE_DIR}/nnacl/infer/partial_infer.c
         ${LITE_DIR}/nnacl/infer/pooling_grad_infer.c
         ${LITE_DIR}/nnacl/infer/pooling_infer.c
         ${LITE_DIR}/nnacl/infer/power_infer.c
-        ${LITE_DIR}/nnacl/infer/prior_box_infer.c
         ${LITE_DIR}/nnacl/infer/quant_dtype_cast_infer.c
-        ${LITE_DIR}/nnacl/infer/random_standard_normal_infer.c
         ${LITE_DIR}/nnacl/infer/range_infer.c
         ${LITE_DIR}/nnacl/infer/rank_infer.c
         ${LITE_DIR}/nnacl/infer/reduce_infer.c
         ${LITE_DIR}/nnacl/infer/reshape_infer.c
         ${LITE_DIR}/nnacl/infer/resize_infer.c
-        ${LITE_DIR}/nnacl/infer/rfft_infer.c
         ${LITE_DIR}/nnacl/infer/roi_pooling_infer.c
-        ${LITE_DIR}/nnacl/infer/scatter_nd_infer.c
         ${LITE_DIR}/nnacl/infer/select_infer.c
         ${LITE_DIR}/nnacl/infer/sgd_infer.c
         ${LITE_DIR}/nnacl/infer/shape_infer.c
-        ${LITE_DIR}/nnacl/infer/size_infer.c
-        ${LITE_DIR}/nnacl/infer/skip_gram_infer.c
         ${LITE_DIR}/nnacl/infer/slice_infer.c
         ${LITE_DIR}/nnacl/infer/softmax_cross_entropy_infer.c
         ${LITE_DIR}/nnacl/infer/softmax_infer.c
@@ -287,23 +272,13 @@ set(LITE_KERNEL_SRC
         ${LITE_DIR}/nnacl/infer/sparse_to_dense_infer.c
         ${LITE_DIR}/nnacl/infer/split_infer.c
         ${LITE_DIR}/nnacl/infer/squeeze_infer.c
-        ${LITE_DIR}/nnacl/infer/stack_infer.c
         ${LITE_DIR}/nnacl/infer/strided_slice_grad_infer.c
         ${LITE_DIR}/nnacl/infer/strided_slice_infer.c
-        ${LITE_DIR}/nnacl/infer/switch_infer.c
-        ${LITE_DIR}/nnacl/infer/tensorlist_fromtensor_infer.c
-        ${LITE_DIR}/nnacl/infer/tensorlist_getitem_infer.c
-        ${LITE_DIR}/nnacl/infer/tensorlist_reserve_infer.c
-        ${LITE_DIR}/nnacl/infer/tensorlist_setitem_infer.c
-        ${LITE_DIR}/nnacl/infer/tensorlist_stack_infer.c
         ${LITE_DIR}/nnacl/infer/tile_infer.c
         ${LITE_DIR}/nnacl/infer/topk_infer.c
         ${LITE_DIR}/nnacl/infer/transpose_infer.c
-        ${LITE_DIR}/nnacl/infer/uniform_real_infer.c
-        ${LITE_DIR}/nnacl/infer/unique_infer.c
         ${LITE_DIR}/nnacl/infer/unsorted_segment_sum_infer.c
         ${LITE_DIR}/nnacl/infer/unsqueeze_infer.c
-        ${LITE_DIR}/nnacl/infer/unstack_infer.c
         ${LITE_DIR}/nnacl/infer/where_infer.c
         ${LITE_DIR}/nnacl/infer/while_infer.c
         ${LITE_DIR}/nnacl/infer/splice_infer.c

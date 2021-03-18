@@ -57,7 +57,8 @@ void NNaclInt8Serializer::CodeStruct(const std::string &name, const ConvParamete
                  conv_parameter.input_batch_, conv_parameter.input_h_, conv_parameter.input_w_,
                  conv_parameter.input_channel_, conv_parameter.output_batch_, conv_parameter.output_h_,
                  conv_parameter.output_w_, conv_parameter.output_channel_, "thread_num", conv_parameter.input_unit_,
-                 conv_parameter.output_unit_, conv_parameter.pad_mode_, conv_parameter.act_type_);
+                 conv_parameter.output_unit_, conv_parameter.pad_mode_, conv_parameter.act_type_,
+                 conv_parameter.channel_multiplie_, conv_parameter.output_padding_w_, conv_parameter.output_padding_h_);
 }
 
 void NNaclInt8Serializer::CodeStruct(const std::string &name, const MatMulParameter &matmul_parameter) {
@@ -198,11 +199,16 @@ void NNaclInt8Serializer::CodeStruct(const std::string &name, const ReshapeQuant
                  reshape_quant_arg.output_activation_min_, reshape_quant_arg.output_activation_max_);
 }
 
-void NNaclInt8Serializer::CodeStruct(const std::string &name, const MatmulQuantParameter &matmul_quant_arg) {
+void NNaclInt8Serializer::CodeStruct(const std::string &name, const MatmulQuantParameter &matmul_quant_arg,
+                                     int weight_quant_num) {
+  CodeArray("filter_scale", matmul_quant_arg.filter_scale_, weight_quant_num);
+  CodeArray("filter_zp", matmul_quant_arg.filter_zp_, weight_quant_num);
+  CodeArray("left_shift", matmul_quant_arg.left_shift_, weight_quant_num);
+  CodeArray("right_shift", matmul_quant_arg.right_shift_, weight_quant_num);
+  CodeArray("multiplier", matmul_quant_arg.quant_multiplier_, weight_quant_num);
   CodeBaseStruct("MatmulQuantParameter", name, matmul_quant_arg.input_, matmul_quant_arg.weight_,
-                 matmul_quant_arg.output_, matmul_quant_arg.out_act_min_, matmul_quant_arg.out_act_max_,
-                 matmul_quant_arg.left_shift_[0], matmul_quant_arg.right_shift_[0],
-                 matmul_quant_arg.quant_multiplier_[0]);
+                 matmul_quant_arg.output_, matmul_quant_arg.out_act_min_, matmul_quant_arg.out_act_max_, "filter_scale",
+                 "filter_zp", "left_shift", "right_shift", "multiplier");
 }
 
 void NNaclInt8Serializer::CodeStruct(const std::string &name, const SubQuantArg &sub_quant_arg) {

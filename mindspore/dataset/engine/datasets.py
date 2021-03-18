@@ -857,12 +857,10 @@ class Dataset:
                 original dataset.
                 If after rounding:
 
-                    - Any size equals 0, an error will occur.
-
-                    - The sum of split sizes < K, the difference will be added to the first split.
-
-                    - The sum of split sizes > K, the difference will be removed from the first large
-                      enough split such that it will have at least 1 row after removing the difference.
+                - Any size equals 0, an error will occur.
+                - The sum of split sizes < K, the difference will be added to the first split.
+                - The sum of split sizes > K, the difference will be removed from the first large
+                  enough split such that it will have at least 1 row after removing the difference.
 
             randomize (bool, optional): Determines whether or not to split the data randomly (default=True).
                 If True, the data will be randomly split. Otherwise, each split will be created with
@@ -1751,12 +1749,10 @@ class MappableDataset(SourceDataset):
                 original dataset.
                 If after rounding:
 
-                    - Any size equals 0, an error will occur.
-
-                    - The sum of split sizes < K, the difference will be added to the first split.
-
-                    - The sum of split sizes > K, the difference will be removed from the first large
-                      enough split such that it will have at least 1 row after removing the difference.
+                - Any size equals 0, an error will occur.
+                - The sum of split sizes < K, the difference will be added to the first split.
+                - The sum of split sizes > K, the difference will be removed from the first large
+                  enough split such that it will have at least 1 row after removing the difference.
 
             randomize (bool, optional): Determines whether or not to split the data randomly (default=True).
                 If True, the data will be randomly split. Otherwise, each split will be created with
@@ -2195,16 +2191,16 @@ def _pyfunc_worker_exec(index, op_id, mapping, lock, record, *args):
     """
     Internal function for call certain pyfunc in python process.
     """
-    try:
-        if record:
-            pid = os.getpid()
-            with lock:
-                data = mapping[op_id]
-                data[1].add(pid)
-                mapping[op_id] = data
-        return _GLOBAL_PYFUNC_LIST[index](*args)
-    except KeyboardInterrupt:
-        raise Exception("Multiprocess MapOp worker receives KeyboardInterrupt")
+    # Some threads in multiprocess.pool can't process sigint signal,
+    # and will occur hang problem, so ctrl+c will pass to parent process.
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+    if record:
+        pid = os.getpid()
+        with lock:
+            data = mapping[op_id]
+            data[1].add(pid)
+            mapping[op_id] = data
+    return _GLOBAL_PYFUNC_LIST[index](*args)
 
 
 # PythonCallable wrapper for multiprocess pyfunc
@@ -2722,10 +2718,11 @@ class TransferDataset(Dataset):
 
     def parse(self, children=None):
         total_batch = 0
+        device_id = context.get_context("device_id")
         if hasattr(self.children[0], "__total_batch__"):
             total_batch = self.children[0].__total_batch__
-        return cde.TransferNode(children[0], self.queue_name, self.device_type, self._send_epoch_end, total_batch,
-                                self._create_data_info_queue)
+        return cde.TransferNode(children[0], self.queue_name, self.device_type, device_id, self._send_epoch_end,
+                                total_batch, self._create_data_info_queue)
 
     def create_dict_iterator(self, num_epochs=-1, output_numpy=False):
         raise RuntimeError("TransferDataset is not iterable.")
@@ -3261,6 +3258,10 @@ def _generator_worker_loop(dataset, idx_queue, result_queue, eof, is_multiproces
         try:
             idx = idx_queue.get(timeout=1)
         except KeyboardInterrupt:
+            if is_multiprocessing:
+                eof.set()
+                idx_queue.cancel_join_thread()
+                result_queue.cancel_join_thread()
             raise Exception("Generator worker receives KeyboardInterrupt.")
         except queue.Empty:
             if eof.is_set():
@@ -3287,6 +3288,10 @@ def _generator_worker_loop(dataset, idx_queue, result_queue, eof, is_multiproces
             try:
                 result_queue.put(result, timeout=5)
             except KeyboardInterrupt:
+                if is_multiprocessing:
+                    eof.set()
+                    idx_queue.cancel_join_thread()
+                    result_queue.cancel_join_thread()
                 raise Exception("Generator worker receives KeyboardInterrupt.")
             except queue.Full:
                 if eof.is_set():
@@ -4113,9 +4118,9 @@ class VOCDataset(MappableDataset):
 
     The generated dataset has multiple columns :
 
-        - task='Detection', column: [['image', dtype=uint8], ['bbox', dtype=float32], ['label', dtype=uint32],
-          ['difficult', dtype=uint32], ['truncate', dtype=uint32]].
-        - task='Segmentation', column: [['image', dtype=uint8], ['target',dtype=uint8]].
+    - task='Detection', column: [['image', dtype=uint8], ['bbox', dtype=float32], ['label', dtype=uint32],
+      ['difficult', dtype=uint32], ['truncate', dtype=uint32]].
+    - task='Segmentation', column: [['image', dtype=uint8], ['target',dtype=uint8]].
 
     This dataset can take in a sampler. 'sampler' and 'shuffle' are mutually exclusive. The table
     below shows what input arguments are allowed and their expected behavior.
@@ -4269,13 +4274,13 @@ class CocoDataset(MappableDataset):
 
     The generated dataset has multi-columns :
 
-        - task='Detection', column: [['image', dtype=uint8], ['bbox', dtype=float32], ['category_id', dtype=uint32],
-          ['iscrowd', dtype=uint32]].
-        - task='Stuff', column: [['image', dtype=uint8], ['segmentation',dtype=float32], ['iscrowd',dtype=uint32]].
-        - task='Keypoint', column: [['image', dtype=uint8], ['keypoints', dtype=float32],
-          ['num_keypoints', dtype=uint32]].
-        - task='Panoptic', column: [['image', dtype=uint8], ['bbox', dtype=float32], ['category_id', dtype=uint32],
-          ['iscrowd', dtype=uint32], ['area', dtype=uint32]].
+    - task='Detection', column: [['image', dtype=uint8], ['bbox', dtype=float32], ['category_id', dtype=uint32],
+      ['iscrowd', dtype=uint32]].
+    - task='Stuff', column: [['image', dtype=uint8], ['segmentation',dtype=float32], ['iscrowd',dtype=uint32]].
+    - task='Keypoint', column: [['image', dtype=uint8], ['keypoints', dtype=float32],
+      ['num_keypoints', dtype=uint32]].
+    - task='Panoptic', column: [['image', dtype=uint8], ['bbox', dtype=float32], ['category_id', dtype=uint32],
+      ['iscrowd', dtype=uint32], ['area', dtype=uint32]].
 
     This dataset can take in a sampler. 'sampler' and 'shuffle' are mutually exclusive. CocoDataset doesn't support
     PKSampler. The table below shows what input arguments are allowed and their expected behavior.
@@ -4812,7 +4817,7 @@ class _NumpySlicesDataset:
 
 class NumpySlicesDataset(GeneratorDataset):
     """
-    Create a dataset with given data slices, mainly for loading Python data into dataset.
+    Creates a dataset with given data slices, mainly for loading Python data into dataset.
 
     This dataset can take in a sampler. 'sampler' and 'shuffle' are mutually exclusive. The table
     below shows what input arguments are allowed and their expected behavior.
@@ -4911,7 +4916,7 @@ class _PaddedDataset:
 
 class PaddedDataset(GeneratorDataset):
     """
-    Create a dataset with filler data provided by user. Mainly used to add to the original data set
+    Creates a dataset with filler data provided by user. Mainly used to add to the original data set
     and assign it to the corresponding shard.
 
     Args:

@@ -45,13 +45,11 @@ constexpr auto kBias = "bias";
 constexpr auto kBidirectional = "bidirectional";
 constexpr auto kBlockSize = "block_size";
 constexpr auto kBlockShape = "block_shape";
-constexpr auto kBodySubgraphIndex = "body_subgraph_index";
 constexpr auto kCellClip = "cell_clip";
 constexpr auto kCellDepth = "cell_depth";
 constexpr auto kCenterPointBox = "center_point_box";
 constexpr auto kClip = "clip";
 constexpr auto kCondition = "condition";
-constexpr auto kCondSubgraphIndex = "cond_subgraph_index";
 constexpr auto kCrops = "crops";
 constexpr auto kCustom = "custom";
 constexpr auto kDampening = "dampening";
@@ -228,6 +226,9 @@ constexpr auto kCoeff = "coeff";
 constexpr auto kIsDepthWise = "is_depth_wise";
 constexpr auto kZoneoutCell = "zoneout_cell";
 constexpr auto kZoneoutHidden = "zoneout_hidden";
+constexpr auto kSpliceContext = "context";
+constexpr auto kSpliceForwardIndexes = "forward_indexes";
+constexpr auto kSpliceOutputDims = "output_dim";
 
 const std::set<TypeId> common_valid_types = {
   kNumberTypeInt8,   kNumberTypeInt16,  kNumberTypeInt32,   kNumberTypeInt64,   kNumberTypeUInt8,  kNumberTypeUInt16,

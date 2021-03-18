@@ -127,12 +127,12 @@ std::shared_ptr<FuncGraph> LoadMindIR(const std::string &file_name, bool is_lite
   mind_ir::ModelProto origin_model;
 
   if (!input_graph || !origin_model.ParseFromIstream(&input_graph)) {
-    MS_LOG(ERROR) << "Load MindIR file failed.";
+    MS_LOG(ERROR) << "Load MindIR file failed, please check the correctness of the file.";
     return nullptr;
   }
 
   // Load parameter into graph
-  if (endsWith(abs_path_buff, "_graph.mindir")) {
+  if (endsWith(abs_path_buff, "_graph.mindir") && origin_model.graph().parameter_size() == 0) {
     int path_len = strlen(abs_path_buff) - strlen("graph.mindir");
     memcpy(abs_path, abs_path_buff, path_len);
     abs_path[path_len] = '\0';
@@ -143,7 +143,7 @@ std::shared_ptr<FuncGraph> LoadMindIR(const std::string &file_name, bool is_lite
       string path = abs_path;
       get_all_files(path, &files);
     } else {
-      MS_LOG(ERROR) << "MindIR graph has not variable path, load failed";
+      MS_LOG(ERROR) << "Load graph's variable folder failed, please check the correctness of variable folder.";
       return nullptr;
     }
 
@@ -153,7 +153,7 @@ std::shared_ptr<FuncGraph> LoadMindIR(const std::string &file_name, bool is_lite
       std::fstream input_param(files[file_index], std::ios::in | std::ios::binary);
       mind_ir::GraphProto param_graph;
       if (!input_param || !param_graph.ParseFromIstream(&input_param)) {
-        MS_LOG(ERROR) << "Load param proto file failed.";
+        MS_LOG(ERROR) << "Load variable file failed, please check the correctness of mindir's variable file.";
         return nullptr;
       }
 

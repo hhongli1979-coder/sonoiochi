@@ -619,8 +619,11 @@ class Squeeze(PrimitiveWithInfer):
     """
     Returns a tensor with the same type but dimensions of 1 are removed based on `axis`.
 
+    If `axis` is specified, it will remove the dimensions of size 1 in the given `axis`.
+    It `axis` is None, it will remove all the dimensions of size 1.
+
     Note:
-        The dimension index starts at 0 and must be in the range `[-input.ndim, input.ndim`.
+        The dimension index starts at 0 and must be in the range `[-input.ndim, input.ndim]`.
 
     Args:
         axis (Union[int, tuple(int)]): Specifies the dimension indexes of shape to be removed, which will remove
@@ -1004,6 +1007,9 @@ class UniqueWithPad(PrimitiveWithInfer):
 class Split(PrimitiveWithCheck):
     """
     Splits the input tensor into output_num of tensors along the given axis and output numbers.
+
+    The `input_x` tensor will be split into equally sized sub-tensors.
+    This requires that `input_x.shape(axis)` is divisible by `output_num`.
 
     Args:
         axis (int): Index of the split position. Default: 0.
@@ -1866,8 +1872,9 @@ class Tile(PrimitiveWithInfer):
     r"""
     Replicates a tensor with given multiples times.
 
-    Creates a new tensor by replicating input multiples times. The dimension of
-    output tensor is the larger of the input tensor dimension and the length of `multiples`.
+    Creates a new tensor by replicating `input_x` `multiples` times. The i'th dimension of
+    output tensor has `input_x.shape(i) * multiples[i]` elements, and the values of `input_x`
+    are replicated `multiples[i]` times along the i'th dimension.
 
     Inputs:
         - **input_x** (Tensor) - 1-D or higher Tensor. Set the shape of input tensor as
@@ -1880,7 +1887,6 @@ class Tile(PrimitiveWithInfer):
 
     Outputs:
         Tensor, has the same data type as the `input_x`.
-
         - If the length of `multiples` is the same as the length of shape of `input_x`,
           then the shape of their corresponding positions can be multiplied, and
           the shape of Outputs is :math:`(x_1*y_1, x_2*y_2, ..., x_S*y_R)`.
@@ -2391,6 +2397,7 @@ class Pack(PrimitiveWithInfer):
     Same as operator Stack. Pack will be deprecated in the future.
     Please use Stack instead.
     """
+
     @deprecated("1.1", "Stack", True)
     @prim_attr_register
     def __init__(self, axis=0):
@@ -2469,6 +2476,7 @@ class Unpack(PrimitiveWithInfer):
     Same as operator Unstack. Unpack will be deprecated in the future.
     Please use Unstack instead.
     """
+
     @deprecated("1.1", "Unstack", True)
     @prim_attr_register
     def __init__(self, axis=0):
@@ -2579,13 +2587,22 @@ class Slice(PrimitiveWithInfer):
     """
     Slices a tensor in the specified shape.
 
+    Slice the tensor 'input_x` in shape of `size` and starting at the location specified by `begin`,
+    The slice `begin` represents the offset in each dimension of `input_x`,
+    The slice `size` represents the size of the output tensor.
+
+    Note that `begin` is zero-based and `size` is one-based.
+
+    If `size[i]` is -1, all remaining elements in dimension i are included in the slice.
+    This is equivalent to setting :math:`size[i] = input_x.shape(i) - begin[i]`
+
     Inputs:
-        - **x** (Tensor): The target tensor.
+        - **input_x** (Tensor): The target tensor.
         - **begin** (tuple, list): The beginning of the slice. Only constant value is allowed.
         - **size** (tuple, list): The size of the slice. Only constant value is allowed.
 
     Outputs:
-        Tensor, the shape is : input `size`, the data type is the same as input `x`.
+        Tensor, the shape is : input `size`, the data type is the same as `input_x`.
 
     Raises:
         TypeError: If `begin` or `size` is neither tuple nor list.
@@ -2743,6 +2760,14 @@ class Select(PrimitiveWithInfer):
     selected from :math:`x` (if true) or :math:`y` (if false) based on the value of each
     element.
 
+    It can be defined as:
+
+    .. math::
+        out_i = \begin{cases}
+        x_i, & \text{if } condition_i \\
+        y_i, & \text{otherwise}
+        \end{cases}
+
     If condition is a vector, then :math:`x` and :math:`y` are higher-dimensional matrices, then it
     chooses to copy that row (external dimensions) from :math:`x` and :math:`y`. If condition has
     the same shape as :math:`x` and :math:`y`, you can choose to copy these elements from :math:`x`
@@ -2886,19 +2911,21 @@ class StridedSlice(PrimitiveWithInfer):
           before reaching the maximum location. Only constant value is allowed.
 
     Outputs:
-        Tensor.
-        The output is explained by following example.
+        Tensor, The output is explained by following example.
 
-            - In the 0th dimension, begin is 1, end is 2, and strides is 1,
-              because :math:`1+1=2\geq2`, the interval is :math:`[1,2)`.
-              Thus, return the element with :math:`index = 1` in 0th dimension, i.e., [[3, 3, 3], [4, 4, 4]].
-            - In the 1st dimension, similarly, the interval is :math:`[0,1)`.
-              Based on the return value of the 0th dimension, return the element with :math:`index = 0`,
-              i.e., [3, 3, 3].
-            - In the 2nd dimension, similarly, the interval is :math:`[0,3)`.
-              Based on the return value of the 1st dimension, return the element with :math:`index = 0,1,2`,
-              i.e., [3, 3, 3].
-            - Finally, the output is [3, 3, 3].
+        In the 0th dimension, begin is 1, end is 2, and strides is 1,
+        because :math:`1+1=2\geq2`, the interval is :math:`[1,2)`.
+        Thus, return the element with :math:`index = 1` in 0th dimension, i.e., [[3, 3, 3], [4, 4, 4]].
+
+        In the 1st dimension, similarly, the interval is :math:`[0,1)`.
+        Based on the return value of the 0th dimension, return the element with :math:`index = 0`,
+        i.e., [3, 3, 3].
+
+        In the 2nd dimension, similarly, the interval is :math:`[0,3)`.
+        Based on the return value of the 1st dimension, return the element with :math:`index = 0,1,2`,
+        i.e., [3, 3, 3].
+
+        Finally, the output is [3, 3, 3].
 
     Raises:
         TypeError: If `begin_mask`, `end_mask`, `ellipsis_mask`, `new_axis_mask` or `shrink_axis_mask` is not an int.
@@ -3380,7 +3407,7 @@ class TensorScatterUpdate(PrimitiveWithInfer):
     vectors. For each index vector, there must be a corresponding value in `update`. If
     the depth of each index tensor matches the rank of `input_x`, then each index
     vector corresponds to a scalar in `input_x` and each update updates a scalar. If
-    the depth of each index tensor is less than the rnak of `input_x`, then each index
+    the depth of each index tensor is less than the rank of `input_x`, then each index
     vector corresponds to a slice in `input_x`, and each update updates a slice.
 
     The order in which updates are applied is nondeterministic, meaning that if there
@@ -3489,7 +3516,6 @@ class ScatterUpdate(_ScatterOp_Dynamic):
         validator.check_value_type('use_locking', use_locking, [bool], self.name)
         self.init_prim_io_names(inputs=['x', 'indices', 'updates'], outputs=['y'])
         self.add_prim_attr('side_effect_mem', True)
-
 
 
 class ScatterNdUpdate(_ScatterNdOp):
@@ -4164,13 +4190,13 @@ class SpaceToBatch(PrimitiveWithInfer):
         :math:`block\_size` and :math:`paddings`. The shape of the output tensor will be :math:`(n', c', h', w')`,
         where
 
-            :math:`n' = n*(block\_size*block\_size)`
+        :math:`n' = n*(block\_size*block\_size)`
 
-            :math:`c' = c`
+        :math:`c' = c`
 
-            :math:`h' = (h+paddings[0][0]+paddings[0][1])//block\_size`
+        :math:`h' = (h+paddings[0][0]+paddings[0][1])//block\_size`
 
-            :math:`w' = (w+paddings[1][0]+paddings[1][1])//block\_size`
+        :math:`w' = (w+paddings[1][0]+paddings[1][1])//block\_size`
 
     Raises:
         TypeError: If `block_size` is not an int.
@@ -4247,13 +4273,13 @@ class BatchToSpace(PrimitiveWithInfer):
         Tensor, the output tensor with the same type as input. Assume input shape is (n, c, h, w) with block_size
         and crops. The output shape will be (n', c', h', w'), where
 
-                :math:`n' = n//(block\_size*block\_size)`
+        :math:`n' = n//(block\_size*block\_size)`
 
-                :math:`c' = c`
+        :math:`c' = c`
 
-                :math:`h' = h*block\_size-crops[0][0]-crops[0][1]`
+        :math:`h' = h*block\_size-crops[0][0]-crops[0][1]`
 
-                :math:`w' = w*block\_size-crops[1][0]-crops[1][1]`
+        :math:`w' = w*block\_size-crops[1][0]-crops[1][1]`
 
     Raises:
         TypeError: If `block_size` or element of `crops` is not an int.
@@ -4332,18 +4358,19 @@ class SpaceToBatchND(PrimitiveWithInfer):
 
     Inputs:
         - **input_x** (Tensor) - The input tensor. It must be a 4-D tensor.
+
     Outputs:
         Tensor, the output tensor with the same data type as input. Assume input shape is :math:`(n, c, h, w)` with
         :math:`block\_shape` and :math:`padddings`. The shape of the output tensor will be :math:`(n', c', h', w')`,
         where
 
-            :math:`n' = n*(block\_shape[0]*block\_shape[1])`
+        :math:`n' = n*(block\_shape[0]*block\_shape[1])`
 
-            :math:`c' = c`
+        :math:`c' = c`
 
-            :math:`h' = (h+paddings[0][0]+paddings[0][1])//block\_shape[0]`
+        :math:`h' = (h+paddings[0][0]+paddings[0][1])//block\_shape[0]`
 
-            :math:`w' = (w+paddings[1][0]+paddings[1][1])//block\_shape[1]`
+        :math:`w' = (w+paddings[1][0]+paddings[1][1])//block\_shape[1]`
 
     Raises:
         TypeError: If `block_shape` is not one of list, tuple, int.
@@ -4439,13 +4466,13 @@ class BatchToSpaceND(PrimitiveWithInfer):
         Tensor, the output tensor with the same type as input. Assume input shape is (n, c, h, w) with block_shape
         and crops. The output shape will be (n', c', h', w'), where
 
-                :math:`n' = n//(block\_shape[0]*block\_shape[1])`
+        :math:`n' = n//(block\_shape[0]*block\_shape[1])`
 
-                :math:`c' = c`
+        :math:`c' = c`
 
-                :math:`h' = h*block\_shape[0]-crops[0][0]-crops[0][1]`
+        :math:`h' = h*block\_shape[0]-crops[0][0]-crops[0][1]`
 
-                :math:`w' = w*block\_shape[1]-crops[1][0]-crops[1][1]`
+        :math:`w' = w*block\_shape[1]-crops[1][0]-crops[1][1]`
 
     Raises:
         TypeError: If `block_shape` is not one of list, tuple, int.
@@ -5015,7 +5042,7 @@ class Sort(PrimitiveWithInfer):
         return x_dtype, mstype.tensor_type(mstype.int32)
 
 
-class EmbeddingLookup(PrimitiveWithInfer):
+class EmbeddingLookup(PrimitiveWithCheck):
     """
     Returns a slice of input tensor based on the specified indices.
 
@@ -5061,28 +5088,13 @@ class EmbeddingLookup(PrimitiveWithInfer):
         self.init_prim_io_names(inputs=['params', 'indices', 'offset'],
                                 outputs=['output'])
 
-    def __infer__(self, params, indices, offset):
+    def __check__(self, params, indices, offset):
         validator.check_subclass("params", params['dtype'], mstype.tensor, self.name)
         validator.check_tensor_dtype_valid("indices", indices['dtype'], mstype.int_type, self.name)
         validator.check_subclass("offset", offset['dtype'], mstype.int_, self.name)
         params_shp = params['shape']
         if len(params_shp) > 2:
             raise ValueError("The dimension of 'params' in EmbeddingLookup must <= 2, but got %d." % len(params_shp))
-        out_shape = indices['shape'] + params_shp[1:]
-        if 'max_shape' in indices:
-            out_max_shape = indices['max_shape'] + params_shp[1:]
-        else:
-            out_max_shape = out_shape
-        if 'min_shape' in indices:
-            out_min_shape = indices['min_shape'] + params_shp[1:]
-        else:
-            out_min_shape = out_shape
-        out = {'shape': out_shape,
-               'dtype': params['dtype'],
-               'value': None,
-               'max_shape': out_max_shape,
-               'min_shape': out_min_shape}
-        return out
 
 
 class GatherD(PrimitiveWithInfer):
@@ -5250,3 +5262,11 @@ class Range(PrimitiveWithCheck):
         valid_dtypes = [mstype.int32, mstype.float32]
         inputs = {"start": start_dtype, "limit": limit_dtype, "delta": delta_dtype}
         validator.check_tensors_dtypes_same_and_valid(inputs, valid_dtypes, self.name)
+
+    def infer_value(self, start_value, limit_value, delat_value):
+        if start_value is not None and limit_value is not None and delat_value is not None:
+            start = np.asscalar(start_value.asnumpy())
+            limit = np.asscalar(limit_value.asnumpy())
+            delat = np.asscalar(delat_value.asnumpy())
+            return Tensor(np.arange(start, limit, delat), dtype=start_value.dtype)
+        return None

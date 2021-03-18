@@ -20,7 +20,9 @@
 #include "src/common/prim_util.h"
 #include "nnacl/pooling_parameter.h"
 #ifdef ENABLE_ARM64
+#if defined(__ANDROID__)
 #include <asm/hwcap.h>
+#endif
 #include "common/utils.h"
 #include "src/common/log_adapter.h"
 #include "src/common/utils.h"
@@ -64,7 +66,7 @@ int KernelRegistry::Init() {
 
 kernel::KernelCreator KernelRegistry::GetCreator(const KernelKey &desc) {
   int index = GetCreatorFuncIndex(desc);
-  if (index >= array_size_) {
+  if (index >= array_size_ || index < 0) {
     MS_LOG(ERROR) << "invalid kernel key, arch " << desc.arch << ", data_type" << desc.data_type << ",op type "
                   << desc.type;
     return nullptr;

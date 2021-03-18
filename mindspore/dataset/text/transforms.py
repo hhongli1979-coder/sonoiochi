@@ -299,7 +299,11 @@ class Ngram(TextTensorOperation):
             (default=None, which will use whitespace as separator).
 
     Examples:
-        >>> ngram_op = text.Ngram(3, separator="")
+        >>> ngram_op = text.Ngram(3, separator="-")
+        >>> output = ngram_op(["WildRose Country", "Canada's Ocean Playground", "Land of Living Skies"])
+        >>> # output
+        >>> # ["WildRose Country-Canada's Ocean Playground-Land of Living Skies"]
+        >>> # same ngram_op called through map
         >>> text_file_dataset = text_file_dataset.map(operations=ngram_op)
     """
 
@@ -529,7 +533,9 @@ class PythonTokenizer:
         self.random = False
 
     def __call__(self, in_array):
-        if not isinstance(in_array, str):
+        if not isinstance(in_array, np.ndarray):
+            raise TypeError("input should be a NumPy array. Got {}.".format(type(in_array)))
+        if in_array.dtype.type is np.bytes_:
             in_array = to_str(in_array)
         tokens = self.tokenizer(in_array)
         return tokens

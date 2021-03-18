@@ -20,7 +20,8 @@
 #include "include/api/status.h"
 #include "include/api/types.h"
 #include "minddata/dataset/core/tensor_shape.h"
-#include "minddata/dataset/include/type_id.h"
+#include "minddata/dataset/core/de_tensor.h"
+#include "minddata/dataset/core/type_id.h"
 #include "utils/log_adapter.h"
 
 using mindspore::Status;
@@ -70,6 +71,14 @@ do {                                                                            
     EXPECT_EQ(std::memcmp((const void *)_mstensor1.Data().get(), (const void *)_mstensor2.Data().get(),       \
                           _mstensor2.DataSize()), 0);                                                         \
 } while (false)
+
+// Macro to invoke MS_LOG for MSTensor
+#define TEST_MS_LOG_MSTENSOR(_loglevel, _msg, _mstensor)           \
+  do {                                                             \
+    std::shared_ptr<Tensor> _de_tensor;                            \
+    ASSERT_OK(Tensor::CreateFromMSTensor(_mstensor, &_de_tensor)); \
+    MS_LOG(_loglevel) << _msg << *_de_tensor;                      \
+  } while (false)
 
 namespace UT {
 class Common : public testing::Test {

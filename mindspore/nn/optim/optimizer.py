@@ -146,7 +146,8 @@ class Optimizer(Cell):
             self.global_step = Parameter(initializer(0, [1], mindspore.int32), name='global_step')
 
         if self.is_group_lr:
-            self.learning_rate = CellList(self.group_lr) if self.dynamic_lr else ParameterTuple(self.group_lr)
+            self.learning_rate = CellList(self.group_lr, auto_prefix=False) if self.dynamic_lr \
+                else ParameterTuple(self.group_lr)
         else:
             self.learning_rate = self._build_single_lr(learning_rate, 'learning_rate')
 
@@ -582,6 +583,10 @@ class Optimizer(Cell):
         new_param_group = []
         for root in range(self.dev_num):
             ops = P.Broadcast(root)
+            if root > 0:
+                param_group[root] = F.depend(param_group[root], new_param_group[root-1])
+            else:
+                param_group[root] = F.depend(param_group[root], optim_result)
             next_params = ops(param_group[root])
             new_param_group.append(next_params)
             for i in range(F.tuple_len(next_params)):
@@ -617,6 +622,17 @@ def _tensor_apply_decay(weight_decay, if_apply, weight, gradient):
     """Get grad with weight_decay."""
     if if_apply:
         return op_add((op_mul(weight, F.cast(weight_decay, F.dtype(weight))), gradient))
+    return gradient
+
+
+@_apply_grad_centralization.register("Bool", "RowTensor")
+def _tensor_apply_grad_centralization_with_sparse(if_apply, gradient):
+    """Get grad with grad_centralization."""
+    if if_apply:
+        indices = gradient.indices
+        values = op_gc(gradient.values, -1)
+        shape = gradient.dense_shape
+        return RowTensor(indices, values, shape)
     return gradient
 
 

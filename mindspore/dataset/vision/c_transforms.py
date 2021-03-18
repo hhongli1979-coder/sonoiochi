@@ -162,7 +162,7 @@ class BoundingBoxAugment(ImageTensorOperation):
 
 class CenterCrop(ImageTensorOperation):
     """
-    Crops the input image at the center to the given size.
+    Crop the input image at the center to the given size.
 
     Args:
         size (Union[int, sequence]): The output size of the cropped image.
@@ -417,7 +417,7 @@ class NormalizePad(ImageTensorOperation):
 
 class Pad(ImageTensorOperation):
     """
-    Pads the image according to padding parameters.
+    Pad the image according to padding parameters.
 
     Args:
         padding (Union[int, sequence]): The number of pixels to pad the image.
@@ -1114,6 +1114,13 @@ class RandomRotation(ImageTensorOperation):
 
     @check_random_rotation
     def __init__(self, degrees, resample=Inter.NEAREST, expand=False, center=None, fill_value=0):
+        if isinstance(degrees, numbers.Number):
+            degrees = degrees % 360
+        if isinstance(degrees, (list, tuple)):
+            degrees = [degrees[0] % 360, degrees[1] % 360]
+            if degrees[0] > degrees[1]:
+                degrees[1] += 360
+
         self.degrees = degrees
         self.resample = resample
         self.expand = expand
@@ -1121,6 +1128,8 @@ class RandomRotation(ImageTensorOperation):
         self.fill_value = fill_value
 
     def parse(self):
+        # pylint false positive
+        # pylint: disable=E1130
         degrees = (-self.degrees, self.degrees) if isinstance(self.degrees, numbers.Number) else self.degrees
         interpolation = DE_C_INTER_MODE[self.resample]
         expand = self.expand
