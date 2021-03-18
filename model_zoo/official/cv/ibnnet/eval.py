@@ -54,7 +54,6 @@ parser.add_argument('--device_num', type=int, default=1)
 parser.add_argument('--device_id', type=int, default=0)
 
 args = parser.parse_args()
-state = {k: v for k, v in args._get_kwargs()}
 
 
 if __name__ == "__main__":

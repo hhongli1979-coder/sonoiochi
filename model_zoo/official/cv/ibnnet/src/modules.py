@@ -26,6 +26,7 @@ class IBN(nn.Cell):
         planes (int): Number of channels for the input tensor
         ratio (float): Ratio of instance normalization in the IBN layer
     """
+
     def __init__(self, planes, ratio=0.5):
         super(IBN, self).__init__()
         self.half = int(planes * ratio)
@@ -47,12 +48,12 @@ class SELayer(nn.Cell):
         super(SELayer, self).__init__()
         self.avg_pool = ops.ReduceMean()
         self.fc = nn.SequentialCell(
-                [
-                nn.Dense(channel, int(channel/reduction), has_bias=False),
+            [
+                nn.Dense(channel, int(channel / reduction), has_bias=False),
                 nn.ReLU(),
-                nn.Dense(int(channel/reduction), channel, has_bias=False),
+                nn.Dense(int(channel / reduction), channel, has_bias=False),
                 nn.Sigmoid()
-                ]
+            ]
         )
 
     def construct(self, x):
@@ -62,4 +63,3 @@ class SELayer(nn.Cell):
         y = _reshape(self.fc(y), (b, c, 1, 1))
         broadcast = ops.BroadcastTo(x.shape)
         return x * broadcast(y)
-

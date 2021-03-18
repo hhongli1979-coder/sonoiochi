@@ -26,7 +26,7 @@ from mindspore.communication.management import init
 
 from src.loss import SoftmaxCrossEntropyExpand
 from src.resnet_ibn import resnet50_ibn_a
-from dataset import create_dataset_ImageNet as create_dataset
+from src.dataset import create_dataset_ImageNet as create_dataset
 from src.lr_generator import lr_generator
 from src.config import cfg
 
@@ -58,7 +58,6 @@ parser.add_argument('--device_num', type=int, default=1)
 parser.add_argument('--device_id', type=int, default=0)
 
 args = parser.parse_args()
-state = {k: v for k, v in args._get_kwargs()}
 
 
 class EvalCallBack(Callback):
