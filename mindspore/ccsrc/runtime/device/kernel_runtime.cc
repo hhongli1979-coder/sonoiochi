@@ -596,6 +596,14 @@ void KernelRuntime::AssignNodeOutputMem(MemType type, const AnfNodePtr &node, in
     }
   }
 
+  // Atomic node not reused
+  std::vector<size_t> output_indexs = {};
+  if (node->isa<CNode>()) {
+    if (AnfAlgo::HasNodeAttr(kAttrAtomicOutputIndexs, node->cast<CNodePtr>())) {
+      output_indexs = AnfAlgo::GetNodeAttr<std::vector<size_t>>(node, kAttrAtomicOutputIndexs);
+    }
+  }
+
   auto kernel_mod = AnfAlgo::GetKernelMod(node);
   MS_EXCEPTION_IF_NULL(kernel_mod);
   auto output_sizes = kernel_mod->GetOutputSizeList();
@@ -616,6 +624,11 @@ void KernelRuntime::AssignNodeOutputMem(MemType type, const AnfNodePtr &node, in
     auto device_address = CreateDeviceAddress(nullptr, output_sizes[i], output_format, output_type);
     MS_EXCEPTION_IF_NULL(device_address);
     uint8_t *ptr = mem_manager_->MallocOutputMem(node, i, type, output_sizes[i], device_address, false);
+    if (!output_indexs.empty() && (std::find(output_indexs.begin(), output_indexs.end(), i) != output_indexs.end())) {
+      ptr = mem_manager_->MallocOutputMem(node, i, kDynamicMem, output_sizes[i], device_address, false);
+      MS_LOG(DEBUG) << "Re-Assign Node: " << node->fullname_with_scope() << "'s output index: " << i
+                    << " output memory size: " << output_sizes[i];
+    }
     MS_EXCEPTION_IF_NULL(ptr);
     device_address->set_host_shape(trans::GetRuntimePaddingShape(node, i));
     AnfAlgo::SetOutputAddr(device_address, i, node.get());
@@ -809,8 +822,21 @@ void KernelRuntime::AssignWorkSpaceMem(MemType type, const AnfNodePtr &node) {
   auto kernel_mod = AnfAlgo::GetKernelMod(node);
   MS_EXCEPTION_IF_NULL(kernel_mod);
   size_t index = 0;
+  std::vector<size_t> workspace_indexs = {};
+
+  if (node->isa<CNode>()) {
+    if (AnfAlgo::HasNodeAttr(kAttrAtomicWorkspaceIndexs, node->cast<CNodePtr>())) {
+      workspace_indexs = AnfAlgo::GetNodeAttr<std::vector<size_t>>(node, kAttrAtomicWorkspaceIndexs);
+    }
+  }
   for (auto &size : kernel_mod->GetWorkspaceSizeList()) {
     auto ptr = mem_manager_->MallocWorkSpaceMem(node, index, type, size);
+    if (!workspace_indexs.empty() &&
+        (std::find(workspace_indexs.begin(), workspace_indexs.end(), size) != workspace_indexs.end())) {
+      ptr = mem_manager_->MallocWorkSpaceMem(node, index, kDynamicMem, size);
+      MS_LOG(INFO) << "Re-Assign Node: " << node->fullname_with_scope()
+                   << "'s output index: " << size;
+    }
     AnfAlgo::SetWorkspaceAddr(CreateDeviceAddress(ptr, size, "", kTypeUnknown), index, node.get());
     index++;
   }
