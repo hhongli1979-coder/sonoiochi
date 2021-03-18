@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,27 +13,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
-#ifndef LITE_MINDSPORE_LITE_TOOLS_CONVERTER_OPS_EXIT_H_
-#define LITE_MINDSPORE_LITE_TOOLS_CONVERTER_OPS_EXIT_H_
-
-#include <vector>
-#include <set>
-#include <cmath>
-#include "ops/primitive_c.h"
-
-using mindspore::ops::PrimitiveC;
+#ifndef MINDSPORE_CCSRC_CXXAPI_AKG_KERNEL_REGISTER_H_
+#define MINDSPORE_CCSRC_CXXAPI_AKG_KERNEL_REGISTER_H_
 
 namespace mindspore {
-namespace lite {
-constexpr auto kNameExit = "Exit";
-class Exit : public PrimitiveC {
- public:
-  Exit() : PrimitiveC(kNameExit) {}
-  ~Exit() = default;
-  MS_DECLARE_PARENT(Exit, PrimitiveC);
-};
-}  // namespace lite
+void RegAllOp();
 }  // namespace mindspore
-
-#endif  // LITE_MINDSPORE_LITE_TOOLS_CONVERTER_OPS_EXIT_H_
+#endif  // MINDSPORE_CCSRC_CXXAPI_AKG_KERNEL_REGISTER_H_

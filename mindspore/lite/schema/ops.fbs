@@ -205,6 +205,7 @@ union PrimitiveType {
     SqrtGrad,
     LayerNormGrad,
     ResizeGrad,
+    Splice,
 }
 
 table Abs {
@@ -1086,5 +1087,11 @@ table LayerNormGrad {
 table ResizeGrad {
     method: ResizeMethod;
     align_corners: bool;
+}
+
+table Splice {
+    context: [long];
+    forward_indexes: [long];
+    output_dim: long;
 }
 
