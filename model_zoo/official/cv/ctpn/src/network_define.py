@@ -135,6 +135,7 @@ class TrainOneStepCell(nn.Cell):
         self.network = network
         self.network.set_grad()
         self.backbone = network_backbone
+        self.backbone.add_flags(defer_line=True)
         self.weights = ParameterTuple(network.trainable_params())
         self.optimizer = optimizer
         self.grad = C.GradOperation(get_by_list=True,

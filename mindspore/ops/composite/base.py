@@ -19,6 +19,7 @@
 from functools import partial
 from types import FunctionType
 
+from mindspore import nn
 from mindspore import context
 from ..._c_expression import EnvInstance_, GradOperation_, HyperMap_, Map_, MultitypeFuncGraph_, Tail_, \
     TupleAdd_, TupleSlice_, UnpackCall_, ZipOperation_, ListAppend_, TupleGetItemTensor_
@@ -354,6 +355,8 @@ class GradOperation(GradOperation_):
         grad_ = GradOperation(self.get_all, self.get_by_list, self.sens_param)
         if self.grad_fn is None or self.fn != fn:
             if context.get_context("mode") == context.GRAPH_MODE:
+                if isinstance(fn, nn.Cell):
+                    fn.add_flags(defer_inline=True)
                 if self.get_by_list:
                     @ms_function(obj=fn)
                     def after_grad(*args):
