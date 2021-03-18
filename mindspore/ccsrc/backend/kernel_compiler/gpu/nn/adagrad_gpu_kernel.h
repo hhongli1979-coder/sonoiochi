@@ -48,7 +48,7 @@ class AdagradGpuKernel : public GpuKernel {
     ApplyAdagrad(inputs[0]->size / sizeof(T), update_slots, learning_rate, gradient, variable, accumulation,
                  variable_out, accumulation_out, reinterpret_cast<cudaStream_t>(stream_ptr));
 
-    std::vector<T> variable_host(10);
+    T* variable_host = new T[5];
     cudaMemcpyAsync(variable_host, variable_out, variable_size_, cudaMemcpyDeviceToHost,
                     reinterpret_cast<cudaStream_t>(stream_ptr));
 
