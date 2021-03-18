@@ -53,7 +53,7 @@ ResNet的总体网络架构如下：
  ```text
 └─imagenet_original
     ├─train              # 训练数据集
-    └─val # 评估数据集
+    └─val                # 评估数据集
 ```
 
 # 特性
@@ -128,7 +128,7 @@ ResNet的总体网络架构如下：
 "loss_scale":1024,               # 损失等级
 "momentum":0.9,                  # 动量优化器
 "weight_decay":1e-4,             # 权重衰减
-"epoch_size":120,                 # 此值仅适用于训练；应用于推理时固定为1
+"epoch_size":120,                # 此值仅适用于训练；应用于推理时固定为1
 "save_checkpoint":True,          # 是否保存检查点
 "save_checkpoint_epochs":5,      # 两个检查点之间的周期间隔；默认情况下，最后一个检查点将在最后一个周期完成后保存
 "keep_checkpoint_max":10,        # 只保存最后一个keep_checkpoint_max检查点
@@ -136,9 +136,9 @@ ResNet的总体网络架构如下：
 "warmup_epochs":0,               # 热身周期数
 "lr_decay_mode":"Linear",        # 用于生成学习率的衰减模式
 "use_label_smooth":True,         # 标签平滑
-"label_smooth_factor":0.05,       # 标签平滑因子
+"label_smooth_factor":0.05,      # 标签平滑因子
 "weight_init": "he_normal",      # 权重初始化方式,可选"he_normal", "he_uniform", "xavier_uniform"
-"train_with_eval": False,         # 是否在训练时推理
+"train_with_eval": False,        # 是否在训练时推理
 "use_autoaugment": True,         # 是否应用AutoAugment方法
 "use_randaugment": False,        # 是否应用RandAugment方法
 "lr_init":0,                     # 初始学习率
