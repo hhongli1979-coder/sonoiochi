@@ -36,12 +36,12 @@ int TensorListStackCPUKernel::CheckParam() {
                   << "param.data_type:[" << dtype_ << "]";
     return RET_ERROR;
   }
-  if (num_element_ != -1 && input0_->ElementsNum() != num_element_) {
-    MS_LOG(ERROR) << "in_tensors_[0].ElementsNum():[" << input0_->ElementsNum() << "] must be equal "
+  if (num_element_ != -1 && static_cast<int>(input0_->tensors().size()) != num_element_) {
+    MS_LOG(ERROR) << "in_tensors_[0].tensors().size():[" << input0_->tensors().size() << "] must be equal "
                   << "param.elements_num:[" << num_element_ << "]";
     return RET_ERROR;
   }
-  num_element_ = input0_->ElementsNum();
+  num_element_ = input0_->tensors().size();
   if (output0_->shape().size() < 1) {
     MS_LOG(ERROR) << "out_tensors_[0].shape().size():" << output0_->shape().size()
                   << " must be greater than or equal to 1!";
@@ -99,7 +99,7 @@ int TensorListStackCPUKernel::MergeElementShape() {
     return RET_ERROR;
   }
   if (!IsFullyDefined(input0_->element_shape())) {
-    for (int i = 0; i < input0_->ElementsNum(); ++i) {  // get tensorlist every tensor
+    for (size_t i = 0; i < input0_->tensors().size(); ++i) {  // get tensorlist every tensor
       auto tensor_ele = input0_->GetTensor(i);
       MS_ASSERT(tensor_ele != nullptr);
       if (tensor_ele->data_type() != kTypeUnknown) {
@@ -169,7 +169,8 @@ int TensorListStackCPUKernel::Run() {
   size_t in_ele_num = num_element_ * TypeUnknownSize;
   size_t out_ele_num = output0_->ElementsNum();
   if (in_ele_num != out_ele_num) {
-    MS_LOG(ERROR) << "out_tensors_[0]->ElementsNum():" << out_ele_num << "must be equal to in_ele_num:" << in_ele_num;
+    MS_LOG(ERROR) << "out_tensors_[0]->tensors().size():" << out_ele_num
+                  << "must be equal to in_ele_num:" << in_ele_num;
     return RET_ERROR;
   }
   auto out_data = reinterpret_cast<char *>(output0_->MutableData());

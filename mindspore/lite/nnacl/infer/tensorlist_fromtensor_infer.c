@@ -66,9 +66,8 @@ int TensorListFromTensorInferShape(const TensorC *const *inputs, size_t inputs_s
   output->element_num_ = dim0;
   output->data_type_ = kObjectTypeTensorType;
   output->format_ = Format_NHWC;
-  MallocTensorListData(output, input0->data_type_, &tensor_shape);
-  free(tensor_shape.shape_);
-  free(tensor_shape.shape_size_);
+  output->tensors_shape_ = tensor_shape;
+//  MallocTensorListData(output, input0->data_type_, &tensor_shape);
   return NNACL_OK;
 }
 

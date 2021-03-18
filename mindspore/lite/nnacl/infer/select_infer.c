@@ -46,9 +46,10 @@ int SelectInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC *
       output_tensorlist->tensors_data_type_ = input_tensorlist->tensors_data_type_;
       output_tensorlist->element_num_ = input_tensorlist->element_num_;
 
-      for (size_t j = 0; j < output_tensorlist->element_num_; j++) {
-        memcpy(&output_tensorlist->tensors_[j], &input_tensorlist->tensors_[j], sizeof(TensorC));
-      }
+      MoveTensorListShape(&(input_tensorlist->tensors_shape_), &(output_tensorlist->tensors_shape_));
+//      for (size_t j = 0; j < output_tensorlist->element_num_; j++) {
+//        memcpy(&output_tensorlist->tensors_[j], &input_tensorlist->tensors_[j], sizeof(TensorC));
+//      }
     } else {
       SetShapeTensor(output, input);
     }

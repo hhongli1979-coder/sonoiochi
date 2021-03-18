@@ -59,7 +59,9 @@ int KernelInferShape(const std::vector<lite::Tensor *> &inputs, std::vector<lite
           tensor_list_c->element_num_,
           std::vector<int>(tensor_list_c->element_shape_,
                            tensor_list_c->element_shape_ + tensor_list_c->element_shape_size_));
-        tensor_list->MallocTensorListData(static_cast<TypeId>(tensor_list_c->data_type_), tensor_shape);
+        tensor_list->set_tensors_shape(tensor_shape);
+        tensor_list->set_tensors_data_type(static_cast<TypeId>(tensor_list_c->data_type_));
+        tensor_list->MallocData();
         TensorListC2TensorList(tensor_list_c, tensor_list);
       } else {
         TensorC2Tensor(out_tensors.at(i), outputs->at(i));

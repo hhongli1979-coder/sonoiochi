@@ -143,7 +143,7 @@ typedef struct TensorListC {
   int element_shape_[8];
   size_t element_num_;
   size_t element_shape_size_;
-  TensorC *tensors_;
+  vvector tensors_shape_;
 } TensorListC;
 
 typedef struct VectorC {
@@ -153,7 +153,7 @@ typedef struct VectorC {
   size_t per_malloc_size_;
 } VectorC;
 
-int MallocTensorListData(TensorListC *tensor_list, TypeIdC dtype, vvector *tensor_shape);
+//int MallocTensorListData(TensorListC *tensor_list, TypeIdC dtype, vvector *tensor_shape);
 int TensorListMergeShape(int *element_shape, size_t *element_shape_size, const int *tmp, size_t tmp_size);
 bool TensorListIsFullyDefined(int *shape, size_t shape_size);
 
@@ -202,6 +202,8 @@ void VectorCInsert(VectorC *vc, int index, int value);
 void VectorCErase(VectorC *vc, int index);
 bool VectorCEqual(VectorC *vc1, VectorC *vc2);
 void VectorCFree(VectorC *vc);
+
+void MoveTensorListShape(vvector *tensor_shape_in, vvector *tensor_shape_out);
 
 #ifdef __cplusplus
 }

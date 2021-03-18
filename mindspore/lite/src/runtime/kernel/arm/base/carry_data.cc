@@ -55,10 +55,12 @@ int CarryDataKernel::MoveData(std::vector<lite::Tensor *>::iterator dst_begin,
 int CarryDataKernel::MoveTensorData(lite::Tensor *dst_tensor, lite::Tensor *src_tensor) {
   if (dst_tensor->data_type() != src_tensor->data_type() || dst_tensor->format() != src_tensor->format() ||
       !(dst_tensor->shape() == src_tensor->shape() || (dst_tensor->shape().empty() && src_tensor->shape().empty()))) {
+    MS_LOG(ERROR) << "in tensor name: " << src_tensor->tensor_name();
+    MS_LOG(ERROR) << "out tensor name: " << dst_tensor->tensor_name();
     MS_LOG(ERROR) << "input tensor and output tensor is incompatible.";
     MS_LOG(ERROR) << "input tensor data_type: " << src_tensor->data_type() << " vs "
                   << "output tensor data_type: " << dst_tensor->data_type()
-                  << "input tensor format: " << src_tensor->format() << " vs "
+                  << " input tensor format: " << src_tensor->format() << " vs "
                   << "output tensor format: " << dst_tensor->format() << " input tensor shape: " << src_tensor->shape()
                   << " vs "
                   << "output tensor shape: " << dst_tensor->shape();
@@ -99,8 +101,6 @@ int CarryDataKernel::MoveTensorListData(lite::TensorList *dst_tensor, lite::Tens
                   << "output tensor format: " << dst_tensor->format();
     return RET_ERROR;
   }
-  // when tensorlist malloc is done. this need to check element_shape compatibility
-  dst_tensor->set_element_shape(src_tensor->element_shape());
 
   auto update_data_type = kTypeUnknown;
   auto dst_tensor_data_type = dst_tensor->tensors_data_type();
@@ -121,6 +121,7 @@ int CarryDataKernel::MoveTensorListData(lite::TensorList *dst_tensor, lite::Tens
     src_tensor->set_tensors({});
   } else {
     dst_tensor->set_shape(src_tensor->shape());
+    dst_tensor->set_element_shape(src_tensor->element_shape());
     auto ret = dst_tensor->set_root_tensor(src_tensor->root_tensor());
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "Set root tensor for tensor(" << dst_tensor->tensor_name() << ") failed";
