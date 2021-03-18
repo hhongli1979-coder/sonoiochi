@@ -233,7 +233,17 @@ set(LITE_KERNEL_SRC
         ${LITE_DIR}/nnacl/infer/gather_infer.c
         ${LITE_DIR}/nnacl/infer/gather_nd_infer.c
         ${LITE_DIR}/nnacl/infer/group_conv2d_grad_input_infer.c
+<<<<<<< HEAD
+        ${LITE_DIR}/nnacl/infer/gru_infer.c
+        ${LITE_DIR}/nnacl/infer/hashtable_lookup_infer.c
         ${LITE_DIR}/nnacl/infer/infer_register.c
+        ${LITE_DIR}/nnacl/infer/invert_permutation_infer.c
+        ${LITE_DIR}/nnacl/infer/layer_norm_infer.c
+        ${LITE_DIR}/nnacl/infer/layer_norm_grad_infer.c
+        ${LITE_DIR}/nnacl/infer/lin_space_infer.c
+=======
+        ${LITE_DIR}/nnacl/infer/infer_register.c
+>>>>>>> 4a54caa72159d74aab281eeb08fac3c32c36ec37
         ${LITE_DIR}/nnacl/infer/lsh_projection_infer.c
         ${LITE_DIR}/nnacl/infer/lstm_infer.c
         ${LITE_DIR}/nnacl/infer/matmul_infer.c

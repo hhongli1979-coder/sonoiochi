@@ -15,6 +15,12 @@
  */
 #include "nnacl/infer/infer_register.h"
 
+<<<<<<< HEAD
+InferShape g_infer_func[PrimType_MAX];
+
+InferShape GetInferFunc(int prim_type) {
+  if (prim_type < PrimType_MAX) {
+=======
 InferShape *g_infer_func;
 
 __attribute__((constructor(101))) void InitInferFuncBuf() {
@@ -26,13 +32,18 @@ __attribute__((constructor(101))) void InitInferFuncBuf() {
 
 InferShape GetInferFunc(int prim_type) {
   if (g_infer_func != NULL && prim_type < PrimType_MAX) {
+>>>>>>> 4a54caa72159d74aab281eeb08fac3c32c36ec37
     return g_infer_func[prim_type];
   }
   return NULL;
 }
 
 void RegInfer(int prim_type, InferShape func) {
+<<<<<<< HEAD
+  if (prim_type < PrimType_MAX) {
+=======
   if (g_infer_func != NULL && prim_type < PrimType_MAX) {
+>>>>>>> 4a54caa72159d74aab281eeb08fac3c32c36ec37
     g_infer_func[prim_type] = func;
   }
 }

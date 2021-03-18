@@ -212,15 +212,24 @@ enum PrimType {
   PrimType_SqrtGrad = 185,
   PrimType_LayerNormGrad = 186,
   PrimType_ResizeGrad = 187,
+<<<<<<< HEAD
+  PrimType_MIN = PrimType_NONE,
+  PrimType_MAX = PrimType_ResizeGrad
+=======
   PrimType_Splice = 188,
   PrimType_MIN = PrimType_NONE,
   PrimType_MAX = PrimType_Splice
+>>>>>>> 4a54caa72159d74aab281eeb08fac3c32c36ec37
 };
 
 void RegInfer(int prim_type, InferShape func);
 
 #define REG_INFER(op, type, func) \
+<<<<<<< HEAD
+  __attribute__((constructor)) void Reg##op##Infer() { RegInfer(type, func); }
+=======
   __attribute__((constructor(102))) void Reg##op##Infer() { RegInfer(type, func); }
+>>>>>>> 4a54caa72159d74aab281eeb08fac3c32c36ec37
 #ifdef __cplusplus
 }
 #endif

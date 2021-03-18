@@ -16,7 +16,10 @@
 """Inner operators."""
 
 import numpy as np
+<<<<<<< HEAD
+=======
 from mindspore.common import Tensor
+>>>>>>> 4a54caa72159d74aab281eeb08fac3c32c36ec37
 from ..._checkparam import Rel
 from ..._checkparam import Validator as validator
 from ... import context

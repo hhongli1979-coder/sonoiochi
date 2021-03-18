@@ -103,4 +103,7 @@ int ArithmeticGradInferShape(const TensorC *const *inputs, size_t inputs_size, T
 
 REG_INFER(DivGrad, PrimType_DivGrad, ArithmeticGradInferShape)
 REG_INFER(MulGrad, PrimType_MulGrad, ArithmeticGradInferShape)
+<<<<<<< HEAD
+=======
 REG_INFER(MinimumGrad, PrimType_MinimumGrad, ArithmeticGradInferShape)
+>>>>>>> 4a54caa72159d74aab281eeb08fac3c32c36ec37

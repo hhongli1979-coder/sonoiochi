@@ -1088,6 +1088,8 @@ table ResizeGrad {
     method: ResizeMethod;
     align_corners: bool;
 }
+<<<<<<< HEAD
+=======
 
 table Splice {
     context: [long];
@@ -1095,3 +1097,4 @@ table Splice {
     output_dim: long;
 }
 
+>>>>>>> 4a54caa72159d74aab281eeb08fac3c32c36ec37
