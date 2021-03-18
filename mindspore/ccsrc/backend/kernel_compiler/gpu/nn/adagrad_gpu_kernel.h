@@ -47,8 +47,8 @@ class AdagradGpuKernel : public GpuKernel {
     T *accumulation_out = GetDeviceAddress<T>(outputs, 1);
     ApplyAdagrad(inputs[0]->size / sizeof(T), update_slots, learning_rate, gradient, variable, accumulation,
                  variable_out, accumulation_out, reinterpret_cast<cudaStream_t>(stream_ptr));
-    auto ret1 = copyToOutput(variable_out, variable, variable_size_);
-    auto ret2 = copyToOutput(accumulation_out, accumulation, accumulation_size_);
+    auto ret1 = copyToOutput(variable_out, variable, variable_size_, stream_ptr);
+    auto ret2 = copyToOutput(accumulation_out, accumulation, accumulation_size_, stream_ptr);
 
     if (ret1) {
       MS_LOG(ERROR) << "cuda Memcpy error, error code = " << ret1;
@@ -108,7 +108,7 @@ class AdagradGpuKernel : public GpuKernel {
   size_t learning_rate_size_;
   size_t gradient_size_;
   bool update_slots;
-  auto copyToOutput(T* val_in, T* val_out, size_t inputSize) {
+  auto copyToOutput(T *val_in, T *val_out, size_t inputSize, void *stream_ptr) {
     cudaError_t ret = cudaMemcpyAsync(val_out, val_in, inputSize,
                                       cudaMemcpyToDevice, reinterpret_cast<cudaStream_t>(stream_ptr));
     return ret;
