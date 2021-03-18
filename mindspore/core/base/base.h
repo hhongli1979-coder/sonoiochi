@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -56,19 +56,21 @@ class Base : public std::enable_shared_from_this<Base> {
 
   virtual std::string DumpText() const { return ToString(); }
 
-  virtual const bool IsFromTypeId(uint32_t tid) const;
-  virtual std::string type_name() const { return "Base"; }
-  static uint32_t GetTypeId(const char *const type_key);
-  virtual uint32_t tid() const {
-    static const uint32_t tid = GetTypeId(typeid(Base).name());
-    return tid;
+  static inline uint32_t ClassId() {
+    static const uint32_t class_id = GenClassId();
+    return class_id;
   }
+
+  virtual uint32_t tid() const { return Base::ClassId(); }
+
+  virtual bool IsFromTypeId(uint32_t tid) const { return tid == Base::ClassId(); }
+
+  virtual std::string type_name() const { return "Base"; }
 
   template <typename T,
             typename std::enable_if<!is_shared_ptr<T>::value && std::is_base_of<Base, T>::value, T>::type * = nullptr>
   inline bool isa() const {
-    static const uint32_t tid = GetTypeId(typeid(T).name());
-    return this->IsFromTypeId(tid);
+    return IsFromTypeId(T::ClassId());
   }
 
   template <typename T, typename U = typename std::enable_if<is_shared_ptr<T>::value, typename T::element_type>::type>
@@ -85,6 +87,10 @@ class Base : public std::enable_shared_from_this<Base> {
   std::shared_ptr<Derived> shared_from_base() {
     return std::static_pointer_cast<Derived>(shared_from_this());
   }
+  static uint32_t GenClassId() { return ++last_class_id_; }
+
+ private:
+  static inline uint32_t last_class_id_ = 0;
 };
 
 using BasePtr = std::shared_ptr<Base>;
@@ -110,18 +116,15 @@ inline std::shared_ptr<T> dyn_cast(const std::shared_ptr<U> &r) {
   }
 }
 
-#define MS_DECLARE_PARENT(current_t, parent_t)                             \
-  uint32_t tid() const override {                                          \
-    static const uint32_t tid = GetTypeId(typeid(current_t).name());       \
-    return tid;                                                            \
-  }                                                                        \
-  const bool IsFromTypeId(uint32_t from_tid) const override {              \
-    static const uint32_t tid = Base::GetTypeId(typeid(current_t).name()); \
-    if (tid == from_tid) {                                                 \
-      return true;                                                         \
-    }                                                                      \
-    return parent_t::IsFromTypeId(from_tid);                               \
-  }                                                                        \
+#define MS_DECLARE_PARENT(current_t, parent_t)                         \
+  static inline uint32_t ClassId() {                                   \
+    static const uint32_t class_id = Base::GenClassId();               \
+    return class_id;                                                   \
+  }                                                                    \
+  uint32_t tid() const override { return current_t::ClassId(); }       \
+  bool IsFromTypeId(uint32_t tid) const override {                     \
+    return tid == current_t::ClassId() || parent_t::IsFromTypeId(tid); \
+  }                                                                    \
   std::string type_name() const override { return #current_t; }
 
 class Type;
@@ -144,14 +147,6 @@ using AbstractAttribute = std::pair<std::string, AbstractBasePtr>;
 class AnalysisContext;
 using AnalysisContextPtr = std::shared_ptr<AnalysisContext>;
 }  // namespace abstract
-
-struct MS_EXPORT TypeIdManager {
-  std::mutex mutex;
-  std::atomic<uint32_t> type_counter{0};
-  std::unordered_map<std::string, uint32_t> map;
-  static TypeIdManager *Get();
-  TypeIdManager() : mutex(), type_counter(0), map() {}
-};
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_BASE_BASE_H_
