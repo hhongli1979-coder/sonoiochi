@@ -110,7 +110,7 @@ class AdagradGpuKernel : public GpuKernel {
   bool update_slots;
   auto copyToOutput(T *val_in, T *val_out, size_t inputSize, void *stream_ptr) {
     cudaError_t ret = cudaMemcpyAsync(val_out, val_in, inputSize,
-                                      cudaMemcpyHostToHost, reinterpret_cast<cudaStream_t>(stream_ptr));
+                                      cudaMemcpyHostToDevice, reinterpret_cast<cudaStream_t>(stream_ptr));
     return ret;
   }
 
