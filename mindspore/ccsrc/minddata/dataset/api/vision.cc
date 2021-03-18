@@ -774,6 +774,11 @@ std::shared_ptr<TensorOperation> ResizeWithBBox::Parse() {
   return std::make_shared<ResizeWithBBoxOperation>(data_->size_, data_->interpolation_);
 }
 
+// RgbToBgr Transform Operation.
+RGB2BGR::RGB2BGR() {}
+
+std::shared_ptr<TensorOperation> RGB2BGR::Parse() { return std::make_shared<RgbToBgrOperation>(); }
+
 // RgbaToBgr Transform Operation.
 RGBA2BGR::RGBA2BGR() {}
 

@@ -455,6 +455,17 @@ PYBIND_REGISTER(ResizeWithBBoxOperation, 1, ([](const py::module *m) {
                     }));
                 }));
 
+PYBIND_REGISTER(RgbToBgrOperation, 1, ([](const py::module *m) {
+                  (void)
+                    py::class_<vision::RgbToBgrOperation, TensorOperation, std::shared_ptr<vision::RgbToBgrOperation>>(
+                      *m, "RgbToBgrOperation")
+                      .def(py::init([]() {
+                        auto rgb_to_bgr = std::make_shared<vision::RgbToBgrOperation>();
+                        THROW_IF_ERROR(rgb_to_bgr->ValidateParams());
+                        return rgb_to_bgr;
+                      }));
+                }));
+
 PYBIND_REGISTER(SoftDvppDecodeRandomCropResizeJpegOperation, 1, ([](const py::module *m) {
                   (void)py::class_<vision::SoftDvppDecodeRandomCropResizeJpegOperation, TensorOperation,
                                    std::shared_ptr<vision::SoftDvppDecodeRandomCropResizeJpegOperation>>(

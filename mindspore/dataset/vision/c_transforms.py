@@ -1373,6 +1373,21 @@ class ResizeWithBBox(ImageTensorOperation):
         return cde.ResizeWithBBoxOperation(size, DE_C_INTER_MODE[self.interpolation])
 
 
+class RGB2BGR(ImageTensorOperation):
+    """
+    Change the color order of input image from RGB to BGR.
+
+    Examples:
+        >>> transforms_list = [c_vision.Decode(),
+        ...                    c_vision.RGB2BGR()]
+        >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
+        ...                                                 input_columns=["image"])
+    """
+
+    def parse(self):
+        return cde.RgbToBgrOperation()
+
+
 class SoftDvppDecodeRandomCropResizeJpeg(ImageTensorOperation):
     """
     Tensor operation to decode, random crop and resize JPEG image using the simulation algorithm of

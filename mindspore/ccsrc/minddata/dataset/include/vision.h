@@ -802,6 +802,22 @@ class ResizeWithBBox final : public TensorTransform {
   std::shared_ptr<Data> data_;
 };
 
+/// \brief RgbToBgr TensorTransform.
+/// \notes Changes the input 3 channel RGB tensor to 3 channel BGR.
+class RGB2BGR final : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  RGB2BGR();
+
+  /// \brief Destructor.
+  ~RGB2BGR() = default;
+
+ protected:
+  /// \brief Function to convert TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+};
+
 /// \brief RgbaToBgr TensorTransform.
 /// \notes Changes the input 4 channel RGBA tensor to 3 channel BGR.
 class RGBA2BGR final : public TensorTransform {

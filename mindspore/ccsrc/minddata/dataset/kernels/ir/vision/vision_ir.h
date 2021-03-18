@@ -73,6 +73,7 @@ constexpr char kRescaleOperation[] = "Rescale";
 constexpr char kResizeOperation[] = "Resize";
 constexpr char kResizePreserveAROperation[] = "ResizePreserveAR";
 constexpr char kResizeWithBBoxOperation[] = "ResizeWithBBox";
+constexpr char kRgbToBgrOperation[] = "RgbToBgr";
 constexpr char kRgbaToBgrOperation[] = "RgbaToBgr";
 constexpr char kRgbaToRgbOperation[] = "RgbaToRgb";
 constexpr char kRgbToGrayOperation[] = "RgbToGray";
@@ -163,19 +164,6 @@ class CenterCropOperation : public TensorOperation {
 
  private:
   std::vector<int32_t> size_;
-};
-
-class RgbToGrayOperation : public TensorOperation {
- public:
-  RgbToGrayOperation() = default;
-
-  ~RgbToGrayOperation() = default;
-
-  std::shared_ptr<TensorOp> Build() override;
-
-  Status ValidateParams() override;
-
-  std::string Name() const override { return kRgbToGrayOperation; }
 };
 
 class CropOperation : public TensorOperation {
@@ -819,6 +807,31 @@ class ResizeWithBBoxOperation : public TensorOperation {
  private:
   std::vector<int32_t> size_;
   InterpolationMode interpolation_;
+};
+
+class RgbToBgrOperation : public TensorOperation {
+ public:
+  RgbToBgrOperation();
+
+  ~RgbToBgrOperation() = default;
+  std::shared_ptr<TensorOp> Build() override;
+
+  Status ValidateParams() override;
+
+  std::string Name() const override { return kRgbToBgrOperation; }
+};
+
+class RgbToGrayOperation : public TensorOperation {
+ public:
+  RgbToGrayOperation() = default;
+
+  ~RgbToGrayOperation() = default;
+
+  std::shared_ptr<TensorOp> Build() override;
+
+  Status ValidateParams() override;
+
+  std::string Name() const override { return kRgbToGrayOperation; }
 };
 
 class RgbaToBgrOperation : public TensorOperation {
