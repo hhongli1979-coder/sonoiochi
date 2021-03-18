@@ -52,8 +52,9 @@ class AdagradGpuKernel : public GpuKernel {
     cudaMemcpyAsync(variable_host, variable_out, variable_size_, cudaMemcpyDeviceToHost,
                     reinterpret_cast<cudaStream_t>(stream_ptr));
 
-    std::cout << variable_host[0] << std::endl;
-    std::cout << variable_host[1] << std::endl;
+    for (int i = 0; i < variable_size_; i++) {
+      std::cout << "zhuyuxiao: the "<< i << "val is " << variable_host[i] << std::endl;
+    }
 
     return true;
   }
