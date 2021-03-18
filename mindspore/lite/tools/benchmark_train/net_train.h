@@ -156,7 +156,6 @@ class MS_API NetTrain {
       std::cout << refOutput[j] << " ";
     }
     for (int j = 0; j < size; j++) {
-      std::cout << std::endl;
       if (std::isnan(msTensorData[j]) || std::isinf(msTensorData[j])) {
         std::cerr << "Output tensor has nan or inf data, compare fail" << std::endl;
         MS_LOG(ERROR) << "Output tensor has nan or inf data, compare fail";
