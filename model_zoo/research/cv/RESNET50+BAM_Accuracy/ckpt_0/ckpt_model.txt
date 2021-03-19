@@ -1,4 +1,0 @@
-用于存放训练过程中保存的模型。
-目前得到的分类准确率最高的模型见百度网盘链接：https://pan.baidu.com/s/17P1UGCTbFwcYn8rX4S1XzQ 
-提取码：ff8i 
-。top1精度76.85%，top5精度93.37%。
