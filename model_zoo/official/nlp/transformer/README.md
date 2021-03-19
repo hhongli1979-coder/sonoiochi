@@ -243,7 +243,7 @@ Parameters for learning rate:
 | Resource                   | Ascend 910                                                     |
 | uploaded Date              | 09/15/2020 (month/day/year)                                    |
 | MindSpore Version          | 1.0.0                                                          |
-| Dataset                    | WMT Englis-German                                              |
+| Dataset                    | WMT English-German                                              |
 | Training Parameters        | epoch=52, batch_size=96                                        |
 | Optimizer                  | Adam                                                           |
 | Loss Function              | Softmax Cross Entropy                                          |
