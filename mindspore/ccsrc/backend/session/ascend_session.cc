@@ -369,10 +369,10 @@ GraphId AscendSession::CompileGraphImpl(NotNull<FuncGraphPtr> func_graph) {
     InitRuntimeResource();
     return root_graph->graph_id();
   }
-
   // Handle control flow by auto-monad.
   HandleControlFlow(NOT_NULL(root_graph));
-
+  // insert stack ops for multi-call graphs and non-tail recurision graphs
+  // ControlFlowOptimize(NOT_NULL(root_graph));
   // resource initialize
   InitRuntimeResource();
 
@@ -1193,7 +1193,18 @@ void AscendSession::BackendOptimization(const std::vector<KernelGraphPtr> &all_g
 
 void AscendSession::LinkChildGraphs(NotNull<KernelGraphPtr> graph) { AscendControlParser::LinkGraph(graph); }
 
-bool AscendSession::IsMultiCallGraph(NotNull<KernelGraphPtr> graph, std::vector<GraphId> parent_graphs) {
+void AscendSession::ControlFlowOptimize(NotNull<KernelGraphPtr> graph) {
+  auto ms_ctx = MsContext::GetInstance();
+  if (!ms_ctx->get_param<bool>(MS_CTX_ENABLE_CONTROL_FLOW_OPT)) {
+    return;
+  }
+  MultiCallGraphOptimize(graph);
+  LoopCallGraphOptimize(graph);
+  NonTailRecurDataOptimize(graph);
+  LoopGraphDataOptimize();
+}
+
+bool AscendSession::IsMultiCallGraph(NotNull<KernelGraphPtr> graph, std::vector<KernelGraphPtr> parent_graphs) {
   std::stack<GraphId> post_graph;
   std::set<GraphId> memo;
   post_graph.push(graph->graph_id());
@@ -1204,8 +1215,12 @@ bool AscendSession::IsMultiCallGraph(NotNull<KernelGraphPtr> graph, std::vector<
     for (auto child_graph : graphs_[graph_id]->child_graph_order()) {
       std::shared_ptr<KernelGraph> child_graph_ptr = child_graph.lock();
       MS_EXCEPTION_IF_NULL(child_graph_ptr);
-      if (std::find(parent_graphs.begin(), parent_graphs.end(), child_graph_ptr->graph_id()) != parent_graphs.end()) {
+      if (std::find(parent_graphs.begin(), parent_graphs.end(), child_graph_ptr) != parent_graphs.end()) {
         MS_LOG(DEBUG) << "graph:" << graph->graph_id() << " will call its parent graph:" << child_graph_ptr->graph_id();
+        if (cycle_graphs_.find(graph->graph_id()) != cycle_graphs_.end()) {
+          MS_LOG(EXCEPTION) << "one graph has two cycles with different graphs";
+        }
+        cycle_graphs_[graph->graph_id()] = child_graph_ptr->graph_id();
         return false;
       } else if (memo.find(child_graph_ptr->graph_id()) == memo.end()) {
         MS_LOG(DEBUG) << "child graph:" << child_graph_ptr->graph_id() << " into deque, wait for check.";
@@ -1217,59 +1232,32 @@ bool AscendSession::IsMultiCallGraph(NotNull<KernelGraphPtr> graph, std::vector<
 }
 
 void AscendSession::MultiCallGraphOptimize(NotNull<KernelGraphPtr> root_graph) {
-  for (auto current : parent_graphs_) {
-    if (current.second.size() < 2) {
+  for (auto it = parent_graphs_.begin(); it != parent_graphs_.end();) {
+    if ((*it).second.size() < 2) {
+      parent_graphs_.erase(it++);
       continue;
     }
-    auto graph = graphs_[current.first];
-    auto parent_kernel_graphs = current.second;
+    auto graph = graphs_[(*it).first];
+    auto parent_kernel_graphs = (*it).second;
+    if (non_tail_graphs_.find(graph) != non_tail_graphs_.end()) {
+      MS_LOG(INFO) << "graph:" << graph->graph_id() << " non-tail recursion";
+      it++;
+      if (cycle_graphs_.find(graph->graph_id()) != cycle_graphs_.end()) {
+        MS_LOG(EXCEPTION) << "one graph has two cycles with different graphs";
+      }
+      cycle_graphs_[graph->graph_id()] = non_tail_graphs_[graph]->graph_id();
+      continue;
+    }
     if (!IsMultiCallGraph(NOT_NULL(graph), parent_kernel_graphs)) {
-      MS_LOG(DEBUG) << "graph:" << graph->graph_id() << " with it's parent graphs make up a cycle";
+      MS_LOG(INFO) << "graph:" << graph->graph_id() << " with it's parent graphs make up a cycle";
+      it++;
       continue;
     }
     MS_LOG(INFO) << "graph: " << graph->graph_id() << " has been called by more than two graphs";
-    int32_t index = 0;
-    std::vector<KernelGraphPtr> child_graphs;
-    auto start_label_id = AnfAlgo::GetNodeAttr<uint32_t>(graph->get_start_label(), kAttrLabelIndex);
-    auto end_node = graph->get_end_goto();
-    ParameterPtr post_label_param = graph->AddExtraParamAndTensor("label_param", 0);
-    std::vector<AnfNodePtr> new_inputs = {std::make_shared<ValueNode>(std::make_shared<Primitive>(kLabelSwitchOpName)),
-                                          post_label_param};
-    for (auto graph_id : parent_kernel_graphs) {
-      auto kg = graphs_[graph_id];
-      auto nodes = kg->execution_order();
-      for (uint32_t i = 0; i < nodes.size(); i++) {
-        if (AnfAlgo::IsLabelIndexInNode(nodes[i], start_label_id)) {
-          if (i < (nodes.size() - 1)) {
-            new_inputs.push_back(nodes[i + 1]);
-          } else {
-            MS_LOG(EXCEPTION) << "No labelset after labelgoto";
-          }
-          ParameterPtr pre_label_param = kg->AddExtraParamAndTensor("label_param", index++);
-          AscendControlParser::InsertMultipleAssignToGraph(NOT_NULL(kg), nodes[i], NOT_NULL(pre_label_param),
-                                                           NOT_NULL(post_label_param));
-        }
-      }
-      kg->SetExecOrderByDefault();
-      child_graphs.push_back(kg);
-    }
-    end_node->set_inputs(new_inputs);
-    AnfAlgo::SetNodeAttr(kAttrChildGraph, MakeValue<std::vector<KernelGraphPtr>>(child_graphs), end_node);
-    std::vector<uint32_t> label_list;
-    for (size_t i = kLabelSwitchLabelId; i < end_node->size(); ++i) {
-      auto input = end_node->input(i);
-      MS_EXCEPTION_IF_NULL(input);
-      if (!input->isa<CNode>() || AnfAlgo::GetCNodeName(input) != kLabelSetOpName) {
-        break;
-      }
-      uint32_t goto_label_id = AnfAlgo::GetNodeAttr<uint32_t>(input, kAttrLabelIndex);
-      label_list.push_back(goto_label_id);
-      MS_LOG(INFO) << "Switch " << end_node->DebugString() << " case " << i - kLabelSwitchLabelId << ": id "
-                   << goto_label_id;
-    }
-    AnfAlgo::SetNodeAttr(kAttrLabelSwitchList, MakeValue<std::vector<uint32_t>>(label_list), end_node);
-    end_node->set_inputs({end_node->input(kAnfPrimitiveIndex), end_node->input(kFirstDataInputIndex)});
+    auto end_node = AscendControlParser::ReplaceLabelGotoToLabelSwitch(NOT_NULL(graph), parent_kernel_graphs);
     graph->SetExecOrderByDefault();
+    graph->PrintGraphExecuteOrder();
+    parent_graphs_.erase(it++);
   }
 }
 
@@ -1292,6 +1280,91 @@ void AscendSession::SyncDataToExtraParams(NotNull<KernelGraphPtr> graph, NotNull
   }
   for (auto &child_graph : graph->child_graph_order()) {
     SyncDataToExtraParams(NOT_NULL(child_graph.lock()), memo);
+  }
+}
+
+void AscendSession::LoopCallGraphOptimize(NotNull<KernelGraphPtr> root_graph) {
+  if (parent_graphs_.empty()) {
+    return;
+  }
+  for (auto recursion : parent_graphs_) {
+    auto graph = graphs_[recursion.first];
+    MS_LOG(INFO) << "graph: " << graph->graph_id() << " has been called by more than two graphs and once";
+    auto parent_kernel_graphs = recursion.second;
+    std::vector<CNodePtr> back_labels;
+    ParameterPtr post_label_param = graph->AddExtraParamAndTensor("label_param", 0);
+    auto stack_pop = graph->NewCNode(
+      {std::make_shared<ValueNode>(std::make_shared<Primitive>(kStackPopOpName)), AnfAlgo::MakeMonadValueNode(graph)});
+    AnfAlgo::SetNodeAttr(kAttrIndex, MakeValue<int32_t>(graph->graph_id()), stack_pop);
+    auto end_node = AscendControlParser::ReplaceLabelGotoToLabelSwitch(NOT_NULL(graph), parent_kernel_graphs, stack_pop,
+                                                                       post_label_param);
+    AscendControlParser::InsertStackPopToGraph(NOT_NULL(graph), stack_pop, end_node);
+    AscendControlParser::InsertStackInitAndDestroyToGraph(root_graph, NOT_NULL(graph));
+    auto monad = AnfAlgo::MakeMonadValueNode(graph);
+    auto stack_push = graph->NewCNode(
+      {std::make_shared<ValueNode>(std::make_shared<Primitive>(kStackPushOpName)), post_label_param, monad});
+    AnfAlgo::SetNodeAttr(kAttrIndex, MakeValue<int32_t>(graph->graph_id()), stack_push);
+    // stack_push->set_abstract(std::make_shared<abstract::AbstractNone>());
+    stack_push->set_abstract(monad->abstract());  //  因为这个就是个常量，也不需要更新到monad_
+    stack_pop->set_abstract(post_label_param->abstract());
+    AscendControlParser::InsertStackPushForLabelIndex(NOT_NULL(graph), stack_push, graph->get_start_label());
+    // AnfAlgo::UpdateLabelSwitch(end_node);
+    MS_LOG(INFO) << "insert new switch op:" << end_node->DebugString();
+    graph->SetExecOrderByDefault();
+    graph->PrintGraphExecuteOrder();
+    root_graph->SetExecOrderByDefault();
+    root_graph->PrintGraphExecuteOrder();
+  }
+}
+
+void AscendSession::NonTailRecurDataOptimize(NotNull<KernelGraphPtr> root_graph) {
+  if (non_tail_graphs_.empty()) {
+    return;
+  }
+  MS_LOG(INFO) << "enter handle non-tail recursion ";
+  auto root_exec_order = root_graph->execution_order();
+  for (auto recursion : non_tail_graphs_) {
+    auto parent_kg = recursion.first;
+    auto non_tail_kg = recursion.second;
+    std::vector<CNodePtr> label_gotos;
+    std::vector<CNodePtr> stack_pushs;
+    AscendControlParser::SaveTempResultsForRecurision(NOT_NULL(non_tail_kg), parent_kg->get_start_label(), label_gotos,
+                                                      stack_pushs);
+    if (label_gotos.empty() || label_gotos.size() >= 2) {
+      MS_LOG(EXCEPTION) << "Not support " << label_gotos.size() << " callbacks in non_tail recursion graph";
+    }
+    AscendControlParser::InsertStackPushForData(NOT_NULL(non_tail_kg), stack_pushs, label_gotos[0]);
+    if (!stack_pushs.empty()) {
+      AscendControlParser::InsertStackInitAndDestroyToGraph(root_graph, NOT_NULL(non_tail_kg));
+    }
+    non_tail_kg->SetExecOrderByDefault();
+    non_tail_kg->PrintGraphExecuteOrder();
+    root_graph->SetExecOrderByDefault();
+    root_graph->PrintGraphExecuteOrder();
+  }
+}
+
+void AscendSession::LoopGraphDataOptimize() {
+  auto ms_ctx = MsContext::GetInstance();
+  if (!ms_ctx->get_param<bool>(MS_CTX_ENABLE_CONTROL_FLOW_OPT)) {
+    return;
+  }
+  if (cycle_graphs_.empty()) {
+    return;
+  }
+  MS_LOG(INFO) << "enter handle CycleGraphOptimize ";
+  for (auto recursion : cycle_graphs_) {
+    auto parent_kg = graphs_[recursion.first];
+    auto non_tail_kg = graphs_[recursion.second];
+    std::vector<CNodePtr> stack_pushs;
+    std::vector<CNodePtr> label_gotos;
+    AscendControlParser::SaveTempResultsForCycle(NOT_NULL(parent_kg), NOT_NULL(non_tail_kg), label_gotos, stack_pushs);
+    if (label_gotos.empty() || label_gotos.size() >= 2) {
+      MS_LOG(EXCEPTION) << "Not support " << label_gotos.size() << " callbacks in graph";
+    }
+    AscendControlParser::InsertStackPushForData(NOT_NULL(parent_kg), stack_pushs, label_gotos[0]);
+    parent_kg->SetExecOrderByDefault();
+    parent_kg->PrintGraphExecuteOrder();
   }
 }
 
@@ -1330,6 +1403,21 @@ void AscendSession::CreateMultiBranchOutput(NotNull<KernelGraphPtr> graph, NotNu
       auto child_graphs = AnfAlgo::GetCallSwitchKernelGraph(node);
       for (auto &child_graph : child_graphs) {
         MS_EXCEPTION_IF_NULL(child_graph);
+        auto find_parent = [graph](KernelGraphPtr parent_graph) -> bool {
+          if (parent_graph->graph_id() == graph->graph_id())
+            return true;
+          else
+            return false;
+        };
+        if (parent_graphs_.find(child_graph->graph_id()) != parent_graphs_.end() &&
+            (std::find_if(parent_graphs_[child_graph->graph_id()].begin(),
+                          parent_graphs_[child_graph->graph_id()].end(),
+                          find_parent) != parent_graphs_[child_graph->graph_id()].end())) {
+          AscendControlParser::InsertMultipleAssignToGraph(NOT_NULL(child_graph), nullptr,
+                                                           NOT_NULL(child_graph->output()), NOT_NULL(output_param));
+          continue;
+        }
+
         // If graph has no output, the graph is the true graph of while and will call condition graph, no need insert
         // assign from condition to true graph
         if (memo->find(child_graph) != memo->end()) {

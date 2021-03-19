@@ -137,6 +137,9 @@ struct CallSite {
   // Call/Switch/SwitchLayer
   CNodePtr cnode;
 
+  // New CNode after transfering Call/Switch/SwitchLayer
+  CNodePtr jump_node;
+
   // The last monad before call.
   AnfNodePtr last_monad = nullptr;
 
@@ -154,6 +157,9 @@ struct CallSite {
 
   // True if this is a tail call.
   bool tail = false;
+
+  // Flag if this is a loop call.
+  bool loop = false;
 };
 
 struct ReturnPoint {
@@ -269,6 +275,12 @@ class AscendAutoMonadContext : public BaseContext {
   // Map kernel_graph to its call info.
   OrderedMap<KernelGraphPtr, CallInfo> call_info_map;
 
+  // Has already created an stack.
+  const bool HasInitedStack() const { return inited_stack_; }
+
+  // Set flag to indicate whether has already created an stack or not.
+  void SetInitedStack(bool flag) { inited_stack_ = flag; }
+
  private:
   // The top graph.
   const KernelGraphPtr &top_graph_;
@@ -278,6 +290,9 @@ class AscendAutoMonadContext : public BaseContext {
 
   // Current label id.
   uint32_t label_id_ = 1;
+
+  // Create an stack for multi-call and non-tail recursion.
+  bool inited_stack_ = false;
 };
 
 //
@@ -297,6 +312,7 @@ class CallInfoFinder {
   void Run() {
     FindCallSites();
     FindCallReturns();
+    MarkLoopCallSites();
   }
 
   // Find all call sites.
@@ -354,6 +370,53 @@ class CallInfoFinder {
         }
       }
     }
+  }
+
+  // Mark loop call sites.
+  void MarkLoopCallSites() {
+    MS_LOG(ERROR) << "start";
+    for (auto &entry : context_.call_info_map) {
+      auto &caller = entry.first;
+      auto &call_info = entry.second;
+      for (auto &call_site : call_info.call_sites) {
+        if (!CanCallBack(caller, &call_site)) {
+          continue;
+        }
+        call_site.loop = true;
+        MS_LOG(ERROR) << "loop call_site: " << call_site.cnode->DebugString();
+      }
+    }
+    MS_LOG(ERROR) << "end";
+  }
+
+  bool CanCallBack(const KernelGraphPtr &caller, CallSite *call_site) {
+    std::stack<KernelGraphPtr> graphs;
+    std::set<KernelGraphPtr> memo;
+    MS_LOG(ERROR) << "start";
+    for (auto branch : call_site->callees) {
+      auto child_graph = branch.graph;
+      graphs.push(child_graph);
+    }
+    while (!graphs.empty()) {
+      auto &graph = graphs.top();
+      graphs.pop();
+      memo.insert(graph);
+      if (graph == caller) {
+        MS_LOG(ERROR) << "graph: " << caller->ToString() << " is in a loop.";
+        MS_LOG(ERROR) << "start";
+        return true;
+      } else {
+        auto child_graphs = graph->child_graph_order();
+        for (auto child_graph : child_graphs) {
+          std::shared_ptr<KernelGraph> child_graph_ptr = child_graph.lock();
+          if (memo.find(child_graph_ptr) == memo.end()) {
+            graphs.push(child_graph_ptr);
+          }
+        }
+      }
+    }
+    MS_LOG(ERROR) << "end";
+    return false;
   }
 
   // Create entry label for the given graph if not set.
@@ -516,10 +579,17 @@ class AscendAutoMonadConverter {
 
  private:
   AscendAutoMonadConverter(const KernelGraphPtr &kg, AscendAutoMonadContext *context, CallInfo *call_info)
-      : kernel_graph_(kg), context_(*context), call_info_(*call_info) {}
+      : kernel_graph_(kg),
+        context_(*context),
+        call_info_(*call_info),
+        name_index_(0),
+        need_stackops_(kernel_graph_->has_flag(mindspore::kFuncGraphFlagRecursive)) {}
   ~AscendAutoMonadConverter() = default;
 
   void Run() {
+    // Create an stack
+    InitStack();
+
     // Setup entry label if found.
     SetupEntryLabel();
 
@@ -533,9 +603,137 @@ class AscendAutoMonadConverter {
     if (monad_) {
       MakeMonadDepend();
     }
+
+    kernel_graph_->SetExecOrderByDefault();
+    kernel_graph_->PrintGraphExecuteOrder();
+    for (auto &call_site : call_info_.call_sites) {
+      if (need_stackops_ && call_site.loop) {
+        MS_LOG(ERROR) << "graph:" << kernel_graph_->ToString() << ", loop call_site:" << call_site.cnode->DebugString();
+        InsertStackOps(call_site);
+      }
+    }
+    kernel_graph_->SetExecOrderByDefault();
+    kernel_graph_->PrintGraphExecuteOrder();
   }
 
-  void HandleCallSite(const CallSite &call_site) {
+  void InitStack() {
+    if (!context_.HasInitedStack() && need_stackops_) {
+      auto top_graph = context_.TopGraph();
+      auto exec_order = top_graph->execution_order();
+      auto stack_init = StackInit(top_graph);
+      AnfAlgo::KeepOrder(top_graph, stack_init, *exec_order.begin());
+      auto stack_destroy = StackDestroy(top_graph);
+      AnfAlgo::KeepOrder(top_graph, *exec_order.rbegin(), stack_destroy);
+      top_graph->SetExecOrderByDefault();
+      top_graph->PrintGraphExecuteOrder();
+      context_.SetInitedStack(true);
+    }
+  }
+
+  void InsertStackOps(const CallSite &call_site) {
+    auto call_point = call_site.jump_node;
+    auto exec_order = kernel_graph_->execution_order();
+    std::vector<AnfNodePtr> before_nodes;
+    std::vector<CNodePtr> stack_pushs;
+    bool find_call_point = false;
+    for (auto &node : exec_order) {
+      MS_LOG(ERROR) << "node: " << node->DebugString();
+      auto node_name = AnfAlgo::GetCNodeName(node);
+      if (node == call_point) {
+        find_call_point = true;
+        MS_LOG(ERROR) << "find call_site";
+        continue;
+      }
+      if (!find_call_point) {
+        if (node_name == kLabelGotoOpName || node_name == kLabelSwitchOpName || node_name == kLabelSetOpName ||
+            node_name == prim::kPrimAssign->name()) {
+          MS_LOG(INFO) << "Ignore goto/switch/set/assign ops";
+        } else {
+          before_nodes.push_back(node);
+          MS_LOG(INFO) << "push back node:" << node->DebugString();
+        }
+        continue;
+      }
+      if (node->size() == 0 || node_name == kLabelGotoOpName || node_name == kLabelSetOpName ||
+          node_name == prim::kPrimAssign->name()) {
+        continue;
+      }
+      FindInputNode(before_nodes, node, stack_pushs);
+    }
+    InsertStackPush(kernel_graph_, call_point, stack_pushs);
+  }
+
+  void FindInputNode(const std::vector<AnfNodePtr> &before_nodes, const CNodePtr &node,
+                     std::vector<CNodePtr> &stack_pushs) {
+    uint32_t start_index = 1;
+    if (AnfAlgo::CheckPrimitiveType(node, prim::kPrimAssign)) {
+      start_index = 2;
+    }
+    // auto node_inputs = node->inputs();
+    for (uint32_t i = start_index; i < node->inputs().size(); i++) {
+      auto node_input = node->input(i);
+      if (HasAbstractMonad(node_input)) {
+        continue;  // not need to save monad.
+      }
+      MS_LOG(INFO) << "check node input[" << i << "]: " << node_input->DebugString();
+      if (node_input->isa<Parameter>()) {
+        MS_LOG(ERROR) << "node_input:" << node_input->DebugString() << " is a param";
+        CNodePtr stack_pop = InsertStackPop(kernel_graph_, node_input, stack_pushs);
+        node->set_input(i, stack_pop);
+        KeepOrderForStackPop(kernel_graph_, stack_pop, node);
+        continue;
+      }
+      for (auto before_node : before_nodes) {
+        MS_LOG(INFO) << ">>>>>> before_node: " << before_node->DebugString();
+        if (before_node == node_input) {
+          CNodePtr stack_pop = InsertStackPop(kernel_graph_, before_node, stack_pushs);
+          node->set_input(i, stack_pop);
+          KeepOrderForStackPop(kernel_graph_, stack_pop, node);
+          break;
+        }
+      }
+    }
+  }
+
+  CNodePtr InsertStackPop(const KernelGraphPtr &kg, AnfNodePtr &node_input, std::vector<CNodePtr> &stack_pushs) {
+    auto stack_push = StackPush(node_input);
+    stack_pushs.emplace_back(stack_push);
+    auto stack_pop = StackPop();
+    stack_pop->set_abstract(node_input->abstract());
+    return stack_pop;
+  }
+
+  void InsertStackPush(const KernelGraphPtr &kg, const CNodePtr &jump_node, std::vector<CNodePtr> &stack_pushs) {
+    MS_LOG(ERROR) << "There are " << stack_pushs.size() << " stack_push ops";
+    if (stack_pushs.size() < 1) {
+      return;
+    }
+    for (uint32_t i = 1; i < stack_pushs.size(); i++) {
+      AnfAlgo::KeepOrder(kg, stack_pushs[i], stack_pushs[i - 1]);
+    }
+    auto nodes = kg->execution_order();
+    auto node_iter = std::find(nodes.begin(), nodes.end(), jump_node);
+    AnfAlgo::KeepOrder(kg, stack_pushs[0], jump_node);
+    if (node_iter != nodes.begin()) {
+      AnfAlgo::KeepOrder(kg, *(node_iter - 1), *stack_pushs.rbegin());
+    }
+  }
+
+  void KeepOrderForStackPop(const KernelGraphPtr &kg, const CNodePtr &pop, const CNodePtr &jump_node) {
+    auto nodes = kg->execution_order();
+    auto node_iter = std::find(nodes.cbegin(), nodes.cend(), jump_node);
+    if (node_iter == nodes.cend()) {
+      MS_LOG(EXCEPTION) << "Cannot find node: " << jump_node->DebugString();
+    }
+    // Insert between jump_node-1 and jump_node.
+    if (node_iter != nodes.begin()) {
+      CNodePtr node = *(node_iter - 1);
+      AnfAlgo::KeepOrder(kg, node, pop);
+    }
+    AnfAlgo::KeepOrder(kg, pop, jump_node);
+  }
+
+  void HandleCallSite(CallSite &call_site) {
     // Update last_monad_.
     last_monad_ = call_site.last_monad;
 
@@ -575,6 +773,7 @@ class AscendAutoMonadConverter {
 
     // Create LabelGoto or LabelSwitch node.
     auto label_goto_switch = MakeLabelGotoSwitch(cnode, graphes, labels);
+    call_site.jump_node = label_goto_switch;
 
     // Setup return label and output if required.
     if (call_site.return_label != kNoLabel) {
@@ -918,6 +1117,50 @@ class AscendAutoMonadConverter {
     AnfAlgo::SetNodeAttr(kAttrChildGraph, MakeValue(graphs), node);
   }
 
+  // Make a StackInit node.
+  CNodePtr StackInit(const KernelGraphPtr &kg) {
+    auto monad = AnfAlgo::MakeMonadValueNode(kg);
+    auto stack_init = NewPrimitive(prim::kPrimStackInit);
+    auto cnode = kg->NewCNode({stack_init, monad});
+    AnfAlgo::SetNodeAttr(kAttrIndex, MakeValue(0), cnode);
+    cnode->set_abstract(monad->abstract());
+    return cnode;
+  }
+
+  // Make a StackDestroy node.
+  CNodePtr StackDestroy(const KernelGraphPtr &kg) {
+    auto monad = AnfAlgo::MakeMonadValueNode(kg);
+    auto stack_destroy = NewPrimitive(prim::kPrimStackDestroy);
+    auto cnode = kg->NewCNode({stack_destroy, monad});
+    AnfAlgo::SetNodeAttr(kAttrIndex, MakeValue(0), cnode);
+    cnode->set_abstract(monad->abstract());
+    return cnode;
+  }
+
+  // Make a StackPush node.
+  CNodePtr StackPush(const AnfNodePtr &input) {
+    auto monad = AnfAlgo::MakeMonadValueNode(kernel_graph_);
+    auto stack_push = NewPrimitive(prim::kPrimStackPush);
+    auto cnode = kernel_graph_->NewCNode({stack_push, input, monad});
+    AnfAlgo::SetNodeAttr(kAttrIndex, MakeValue(0), cnode);
+    auto op_name = std::to_string(kernel_graph_->graph_id()) + "_stack_push_" + std::to_string(name_index_++);
+    AnfAlgo::SetNodeAttr(kAttrStackOpName, MakeValue(op_name), cnode);
+    cnode->set_abstract(monad->abstract());
+    return cnode;
+  }
+
+  // Make a StackPop node.
+  CNodePtr StackPop() {
+    auto monad = AnfAlgo::MakeMonadValueNode(kernel_graph_);
+    auto stack_pop = NewPrimitive(prim::kPrimStackPop);
+    auto cnode = kernel_graph_->NewCNode({stack_pop, monad});
+    AnfAlgo::SetNodeAttr(kAttrIndex, MakeValue(0), cnode);
+    auto op_name = std::to_string(kernel_graph_->graph_id()) + "_stack_pop_" + std::to_string(name_index_++);
+    AnfAlgo::SetNodeAttr(kAttrStackOpName, MakeValue(op_name), cnode);
+    cnode->set_abstract(monad->abstract());  // need to refresh output's abstract().
+    return cnode;
+  }
+
  private:
   const KernelGraphPtr &kernel_graph_;
   AscendAutoMonadContext &context_;
@@ -934,8 +1177,14 @@ class AscendAutoMonadConverter {
   // The control flow monad const value node.
   AnfNodePtr monad_value_;
 
+  // The index of stackops name.
+  uint32_t name_index_;
+
   // Index value node cache for reuse.
   std::map<uint32_t, ValueNodePtr> index_nodes_;
+
+  // The flag which indicates to insert stackops.
+  bool need_stackops_;
 };
 
 constexpr size_t kAssignTargetIndex = 1;
@@ -1068,12 +1317,12 @@ class ExecuteOrderGenerator {
     RemoveSameInputsAssigns(&exec_order);
 
     // Get all nodes and all graphs
-    std::set<CNodePtr> all_nodes = GetAllNodes(&search_list);
-    auto &all_graphs = context_.visited_graphs();
+    // std::set<CNodePtr> all_nodes = GetAllNodes(&search_list);
+    // auto &all_graphs = context_.visited_graphs();
 
     // Count parameter write times by check all assign nodes.
     auto param_write_times = CountParameterAssigns(search_list);
-
+#if 0
     // Erase redundant assigns.
     for (auto iter = exec_order.begin(); iter != exec_order.end();) {
       auto &node = *iter;
@@ -1115,6 +1364,7 @@ class ExecuteOrderGenerator {
       // Go next node.
       ++iter;
     }
+#endif
     // Set new execution order with redundant assign removed.
     graph_->set_execution_order(std::move(exec_order));
   }

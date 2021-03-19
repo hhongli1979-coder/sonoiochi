@@ -91,10 +91,20 @@ class AscendSession : public SessionBasic {
 
   static void BackendOptimization(const std::vector<KernelGraphPtr> &all_graphs);
   static void LinkChildGraphs(NotNull<KernelGraphPtr> graph);
+  void ControlFlowOptimize(NotNull<KernelGraphPtr> graph);
   // replace labelgoto with labelswitch in subgraph called multiple times
   void MultiCallGraphOptimize(NotNull<KernelGraphPtr> root_graph);
-  bool IsMultiCallGraph(NotNull<KernelGraphPtr> graph, std::vector<GraphId> parent_graphs);
+  // judge whether there is a loop call
+  bool IsMultiCallGraph(NotNull<KernelGraphPtr> graph, std::vector<KernelGraphPtr> parent_graphs);
+  // init parameter which pass the back point
   void SyncDataToExtraParams(NotNull<KernelGraphPtr> graph, NotNull<std::set<KernelGraphPtr> *> memo);
+  // replace labelgoto with labelswitch and insert stackops in loop call cases
+  void LoopCallGraphOptimize(NotNull<KernelGraphPtr> root_graph);
+  // insert stackops to save temp data for subgraphs in loop call cases
+  void NonTailRecurDataOptimize(NotNull<KernelGraphPtr> root_graph);
+  // insert stackops to save temp data for parentgraphs in loop call cases
+  void LoopGraphDataOptimize();
+
   void RootGraphExecutorValidate(NotNull<KernelGraphPtr> graph);
   // merge execution order list of child graphs
   void MergeGraphExecOrder();

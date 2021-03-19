@@ -38,10 +38,13 @@ void AicpuMetadataInfo(const CNodePtr &kernel_node, std::vector<std::shared_ptr<
     return;
   }
   // For compatibility with the current framework
-  if (op_name == kPrint || op_name == kGetNext || op_name == kPack || op_name == kMeshgrid) {
+  if (op_name == kPrint || op_name == kGetNext || op_name == kPack || op_name == kMeshgrid ||
+      op_name == kStackInitOpName || op_name == kStackDestroyOpName || op_name == kStackPushOpName ||
+      op_name == kStackPopOpName) {
     std::vector<std::string> inputs_format{};
     std::vector<TypeId> inputs_type{};
-    if (op_name == kPrint || op_name == kPack || op_name == kMeshgrid) {
+    if (op_name == kPrint || op_name == kPack || op_name == kMeshgrid || op_name == kStackInitOpName ||
+        op_name == kStackDestroyOpName || op_name == kStackPushOpName || op_name == kStackPopOpName) {
       size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
       for (size_t input_index = 0; input_index < input_num; ++input_index) {
         inputs_format.emplace_back(kOpFormat_DEFAULT);

@@ -41,10 +41,31 @@ class AscendControlParser {
   static void ExecutorValidate(NotNull<KernelGraphPtr> root_graph);
   static void InsertMultipleAssignToGraph(NotNull<KernelGraphPtr> from_graph, const AnfNodePtr &jump_node,
                                           NotNull<AnfNodePtr> from, NotNull<AnfNodePtr> to);
+  static void InsertSingleAssignToGraph(NotNull<KernelGraphPtr> from_graph, const AnfNodePtr &jump_node,
+                                        NotNull<AnfNodePtr> from, NotNull<AnfNodePtr> to);
+  static void SaveTempResultsForRecurision(NotNull<KernelGraphPtr> kg, const AnfNodePtr parent_start_node,
+                                           std::vector<CNodePtr> &label_gotos, std::vector<CNodePtr> &stack_pushs);
+  static void SaveTempResultsForCycle(NotNull<KernelGraphPtr> parent_graph, NotNull<KernelGraphPtr> child_graph,
+                                      std::vector<CNodePtr> &label_gotos, std::vector<CNodePtr> &stack_pushs);
+  static void InsertStackInitAndDestroyToGraph(NotNull<KernelGraphPtr> root_graph, const NotNull<KernelGraphPtr> graph);
+  static void InsertStackPushForData(NotNull<KernelGraphPtr> kg, std::vector<CNodePtr> &stack_pushs,
+                                     const AnfNodePtr &jump_node);
+  static void InsertStackPushForLabelIndex(NotNull<KernelGraphPtr> kg, const AnfNodePtr &stack_push,
+                                           const AnfNodePtr &jump_node);
+  static void InsertStackPopToGraph(NotNull<KernelGraphPtr> kg, const AnfNodePtr &stack_pop,
+                                    const AnfNodePtr &jump_node);
+  static void FindInputNode(NotNull<KernelGraphPtr> kg, std::vector<AnfNodePtr> before_nodes, const CNodePtr &node,
+                            std::vector<CNodePtr> &stack_pushs);
+  static CNodePtr ReplaceLabelGotoToLabelSwitch(NotNull<KernelGraphPtr> child_graph,
+                                                const std::vector<KernelGraphPtr> &parent_kernel_graphs);
+  static CNodePtr ReplaceLabelGotoToLabelSwitch(NotNull<KernelGraphPtr> child_graph,
+                                                const std::vector<KernelGraphPtr> &parent_kernel_graphs,
+                                                AnfNodePtr condition_node, ParameterPtr &label_param);
+  static bool IsMakeUpCycle(const CNodePtr &node, const KernelGraphPtr &parent_graph,
+                            const KernelGraphPtr &non_tail_graph);
 
  private:
   class ReferenceCounter;
-
   static void EraseParameter(NotNull<KernelGraphPtr> root_graph, const std::set<KernelGraphPtr> &graph_list);
   static void EraseAssign(std::shared_ptr<ReferenceCounter> parameter_count, const std::set<CNodePtr> &all_nodes,
                           const std::map<AnfNodePtr, CNodePtr> &para_to_written_node,
