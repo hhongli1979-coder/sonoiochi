@@ -14,7 +14,6 @@
 # limitations under the License.
 # ============================================================================
 
-EXEC_PATH=$(pwd)
 PATH1=$1
 
 ulimit -u unlimited

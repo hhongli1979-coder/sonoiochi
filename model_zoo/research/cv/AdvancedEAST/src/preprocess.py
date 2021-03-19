@@ -27,7 +27,7 @@ from src.config import config as cfg
 
 def batch_reorder_vertexes(xy_list_array):
     """
-    batch xy to batch vertexes
+    batch xy to batch vertices
     """
     reorder_xy_list_array = np.zeros_like(xy_list_array)
     for xy_list, i in zip(xy_list_array, range(len(xy_list_array))):
@@ -37,7 +37,7 @@ def batch_reorder_vertexes(xy_list_array):
 
 def reorder_vertexes(xy_list):
     """
-    xy to vertexes
+    xy to vertices
     """
 
     reorder_xy_list = np.zeros_like(xy_list)

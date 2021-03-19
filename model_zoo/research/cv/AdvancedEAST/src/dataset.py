@@ -111,7 +111,7 @@ def transImage2Mind(mindrecord_filename, is_val=False):
 
 
 def transImage2Mind_size(mindrecord_filename, width=256, is_val=False):
-    """transfer the image to mindrecord at specifed size"""
+    """transfer the image to mindrecord at specified size"""
     mindrecord_filename = mindrecord_filename + str(width) + '.mindrecord'
     if os.path.exists(mindrecord_filename):
         os.remove(mindrecord_filename)
