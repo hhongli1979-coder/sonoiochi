@@ -27,7 +27,7 @@ imagenet_cfg = edict({
     'name': 'imagenet',
     'pre_trained': False,
     'num_classes': 1000,
-    'lr_init': 0.01,
+    'lr_init': 0.02,
     'batch_size': 128,
     # 'batch_size': 256,
     'epoch_size': 160,
