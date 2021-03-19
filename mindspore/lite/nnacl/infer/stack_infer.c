@@ -27,13 +27,14 @@ int StackInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **
   }
   const TensorC *input = inputs[0];
   SetDataTypeFormat(outputs[0], input);
-  StackParameter *param = (StackParameter *)parameter;
+
   if (!parameter->infer_flag_) {
     return NNACL_INFER_INVALID;
   }
   int32_t output_shape[MAX_SHAPE_SIZE];
   size_t output_shape_size = 0;
   ShapeSet(output_shape, &output_shape_size, input->shape_, input->shape_size_);
+  StackParameter *param = (StackParameter *)parameter;
   int axis = param->axis_ < 0 ? param->axis_ + input->shape_size_ + 1 : param->axis_;
   if (axis < 0 || axis > input->shape_size_) {
     return NNACL_PARAM_INVALID;

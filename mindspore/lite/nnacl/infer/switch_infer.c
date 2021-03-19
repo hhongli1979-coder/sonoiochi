@@ -31,10 +31,6 @@ int SwitchInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC *
   }
 #endif
 
-  if (!parameter->infer_flag_) {
-    return NNACL_INFER_INVALID;
-  }
-
   for (size_t i = 0; i < outputs_size / 2; i++) {
     outputs[i] = (TensorC *)inputs[i + 1];
     if (inputs[i + 1]->data_type_ == kObjectTypeTensorType) {
@@ -48,6 +44,7 @@ int SwitchInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC *
       TensorC *tensor_buffer = (TensorC *)malloc(input->element_num_ * sizeof(TensorC));
       if (tensor_buffer == NULL) {
         free(mirror_tensorlist);
+        mirror_tensorlist = NULL;
         return NNACL_ERR;
       }
       memcpy(tensor_buffer, input->tensors_, input->element_num_ * sizeof(TensorC));
