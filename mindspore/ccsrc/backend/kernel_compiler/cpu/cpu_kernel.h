@@ -63,6 +63,7 @@ enum OperateType {
   SUB,
   MUL,
   DIV,
+  PRELU,
   SQUARE,
   SQRT,
   POW,

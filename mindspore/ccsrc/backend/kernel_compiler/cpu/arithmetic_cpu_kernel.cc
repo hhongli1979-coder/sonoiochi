@@ -45,6 +45,22 @@ void ArithmeticCPUKernel::Add(const T *input1, const T *input2, T *out, size_t s
 }
 
 template <typename T>
+void ArithmeticCPUKernel::PRelu(const T *input1, const T *input2, T *out, size_t size) {
+  auto task = [&](size_t start, size_t end) {
+    for (size_t i = start; i < end; i++) {
+      std::vector<size_t> idx;
+      GenIndex(i, &idx);
+      if (input1[idx[0]] > 0) {
+        out[i] = input1[idx[0]];
+      } else {
+        out[i] = input1[idx[0]] * input2[idx[1]];
+      }
+    }
+  };
+  CPUKernelUtils::ParallelFor(task, size);
+}
+
+template <typename T>
 void ArithmeticCPUKernel::Sub(const T *input1, const T *input2, T *out, size_t size) {
   auto task = [&](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
@@ -302,25 +318,16 @@ void ArithmeticCPUKernel::Atan2(const T *input1, const T *input2, T *out, size_t
 }
 
 static const std::map<std::string, OperateType> kArithmeticBinOpTypeMap = {
-  {prim::kPrimGreater->name(), GREATER},
-  {prim::kPrimAdd->name(), ADD},
-  {prim::kPrimGreaterEqual->name(), GREATEREQUAL},
-  {prim::kPrimSub->name(), SUB},
-  {prim::kPrimLogicalAnd->name(), LOGICALAND},
-  {prim::kPrimMul->name(), MUL},
-  {prim::kPrimLessEqual->name(), LESSEQUAL},
-  {prim::kPrimDiv->name(), DIV},
-  {prim::kPrimLogicalOr->name(), LOGICALOR},
-  {prim::kPrimMod->name(), MOD},
-  {prim::kPrimAssignAdd->name(), ASSIGNADD},
-  {prim::kPrimPow->name(), POW},
-  {prim::kPrimFloorDiv->name(), FLOORDIV},
-  {prim::kPrimLess->name(), LESS},
-  {prim::kPrimNotEqual->name(), NOTEQUAL},
-  {prim::kPrimAtan2->name(), ATAN2},
-  {prim::kPrimRealDiv->name(), REALDIV},
-  {prim::kPrimEqual->name(), EQUAL},
-  {prim::kPrimSquaredDifference->name(), SQUAREDDIFFERENCE}};
+  {prim::kPrimGreater->name(), GREATER}, {prim::kPrimAdd->name(), ADD},
+  {prim::kPrimPRelu->name(), PRELU},     {prim::kPrimGreaterEqual->name(), GREATEREQUAL},
+  {prim::kPrimSub->name(), SUB},         {prim::kPrimLogicalAnd->name(), LOGICALAND},
+  {prim::kPrimMul->name(), MUL},         {prim::kPrimLessEqual->name(), LESSEQUAL},
+  {prim::kPrimDiv->name(), DIV},         {prim::kPrimLogicalOr->name(), LOGICALOR},
+  {prim::kPrimMod->name(), MOD},         {prim::kPrimAssignAdd->name(), ASSIGNADD},
+  {prim::kPrimPow->name(), POW},         {prim::kPrimFloorDiv->name(), FLOORDIV},
+  {prim::kPrimLess->name(), LESS},       {prim::kPrimNotEqual->name(), NOTEQUAL},
+  {prim::kPrimAtan2->name(), ATAN2},     {prim::kPrimRealDiv->name(), REALDIV},
+  {prim::kPrimEqual->name(), EQUAL},     {prim::kPrimSquaredDifference->name(), SQUAREDDIFFERENCE}};
 
 void ArithmeticCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
@@ -444,6 +451,8 @@ void ArithmeticCPUKernel::LaunchKernel(const std::vector<AddressPtr> &inputs, co
   size_t lens = outputs[0]->size > 0 ? static_cast<size_t>(outputs[0]->size / sizeof(T)) : 1;
   if (operate_type_ == ADD) {
     Add<T>(input1, input2, output, lens);
+  } else if (operate_type_ == PRELU) {
+    PRelu<T>(input1, input2, output, lens);
   } else if (operate_type_ == SUB) {
     Sub<T>(input1, input2, output, lens);
   } else if (operate_type_ == MUL) {

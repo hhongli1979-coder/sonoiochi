@@ -44,6 +44,8 @@ class ArithmeticCPUKernel : public CPUKernel {
   template <typename T>
   void Add(const T *input1, const T *input2, T *out, size_t size);
   template <typename T>
+  void PRelu(const T *input1, const T *input2, T *out, size_t size);
+  template <typename T>
   void Mul(const T *input1, const T *input2, T *out, size_t size);
   template <typename T>
   void RealDiv(const T *input1, const T *input2, T *out, size_t size);
@@ -283,6 +285,10 @@ MS_REG_CPU_KERNEL(
   ArithmeticCPUKernel);
 MS_REG_CPU_KERNEL(
   Atan2,
+  KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
+  ArithmeticCPUKernel);
+MS_REG_CPU_KERNEL(
+  PReLU,
   KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
   ArithmeticCPUKernel);
 }  // namespace kernel
