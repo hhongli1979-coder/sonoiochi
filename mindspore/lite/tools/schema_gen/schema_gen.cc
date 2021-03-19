@@ -26,19 +26,14 @@
 namespace mindspore::lite {
 using mindspore::lite::ops::SchemaRegisterImpl;
 
-int SchemaGen::Init() {
-  if (this->flags_ == nullptr) {
-    return RET_ERROR;
-  }
-  MS_LOG(INFO) << "Export Path = " << flags_->export_path_;
-
+int SchemaGen::Gen() {
   SchemaRegisterImpl *instance = SchemaRegisterImpl::Instance();
   if (instance == nullptr) {
     MS_LOG(ERROR) << "get instance fail!";
     return RET_ERROR;
   }
 
-  std::string path = flags_->export_path_ + "/ops.fbs";
+  std::string path = "./ops.fbs";
   if (access((path).c_str(), F_OK) == 0) {
     chmod((path).c_str(), S_IWUSR);
   }
@@ -76,21 +71,8 @@ int SchemaGen::Init() {
 }
 
 int RunSchemaGen(int argc, const char **argv) {
-  SchemaGenFlags flags;
-  Option<std::string> err = flags.ParseFlags(argc, argv);
-  if (err.IsSome()) {
-    std::cerr << err.Get() << std::endl;
-    std::cerr << flags.Usage() << std::endl;
-    return RET_ERROR;
-  }
-
-  if (flags.help) {
-    std::cerr << flags.Usage() << std::endl;
-    return 0;
-  }
-
-  SchemaGen gen(&flags);
-  int ret = gen.Init();
+  SchemaGen gen;
+  int ret = gen.Gen();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "schema gen fail!ret: " << ret;
   }
