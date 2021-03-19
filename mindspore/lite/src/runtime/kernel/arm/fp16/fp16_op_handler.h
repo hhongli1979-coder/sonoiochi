@@ -14,14 +14,14 @@
  * limitations under the License.
  */
 
-#ifdef ENABLE_ARM64
+#ifdef ENABLE_FP16
 #include <arm_neon.h>
 #endif
 
 #ifdef __cplusplus
 extern "C" {
 #endif
-#ifdef ENABLE_ARM64
+#ifdef ENABLE_FP16
 extern void Float32ToFloat16(const float *input, float16_t *output, int number);
 extern void Float16ToFloat32(const float16_t *input, float *output, int number);
 
