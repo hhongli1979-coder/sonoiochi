@@ -372,7 +372,7 @@ class ReLU(PrimitiveWithCheck):
 
 class Mish(PrimitiveWithInfer):
     r"""
-    Computes MISH of input tensors element-wise.
+    Converts the input elements to float32 and returns their tensor form.Computes the MISH of tensors element-wise.
 
     The function is shown as follows:
 
@@ -386,11 +386,11 @@ class Mish(PrimitiveWithInfer):
     Outputs:
         Tensor, with the same type and shape as the `x`.
 
+    Raise:
+        TypeError: If dtype of `x` is neither float16 nor float32.
+
     Supported Platforms:
         ``Ascend``
-
-    Raise:
-        TypeError: If num_features data type not float16 and float32 Tensor.
 
     Examples:
         >>> input_x = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
