@@ -4520,7 +4520,7 @@ class MatrixInverse(PrimitiveWithInfer):
 
 class IndexAdd(PrimitiveWithInfer):
     """
-    Adds tensor y to specified axis and indices of tensor x.
+    Add the tensor y to the indices axis of the tensor x.
 
     Args:
         axis (int): The dimension along which to index.
@@ -4529,7 +4529,7 @@ class IndexAdd(PrimitiveWithInfer):
         - **input_x** (Parameter) - The input tensor to add to, with data type float64, float32, float16, int32, int16,
           int8, uint8.
         - **indices** (Tensor) - The index of `input_x` on the `axis`th dimension to add to, with data type int32.
-          The `indices` must be 1D with the size same as the size of the `axis`th dimension of `input_y`. The values
+          The `indices` must be 1D with the same size as the size of the `axis`th dimension of `input_y`. The values
           of `indices` should be in the range of 0 to the size of the `axis`th dimension of `input_x`.
         - **input_y** (Tensor) - The input tensor with the value to add. Must have same data type as `input_x`.
           The shape must be the same as `input_x` except the `axis`th dimension.
@@ -4541,15 +4541,26 @@ class IndexAdd(PrimitiveWithInfer):
         ``GPU``
 
     Examples:
-        >>> input_x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [6, 7, 8]]), mindspore.float32)
-        >>> input_y = Tensor(np.array([[0.5, 1.0], [1.0, 1.5], [2.0, 2.5]]), mindspore.float32)
-        >>> indices = Tensor(np.array([0, 2]), mindspore.int32)
-        >>> index_add = ops.IndexAdd(axis=1)
-        >>> output = index_add(input_x, indices, input_y)
-        >>> print(output)
+        class Net(nn.Cell):
+            def __init_(self):
+                super(Net, self).__init__()
+                self.IndexAdd = ops.IndexAdd()
+
+            def construct(self, input_x, input_y, indices):
+                input_x = mindspore.Parameter(input_x)
+                input_y = mindspore.Parameter(input_y)
+                indices = mindspore.Parameter(indices)
+                return self.IndexAdd.index_add(input_x, indices, input_y)
+
+        input_x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), mindspore.float32)
+        input_y = Tensor(np.array([[0.5, 1.0], [1.0, 1.5], [2.0, 2.5]]), mindspore.float32)
+        indices = Tensor(np.array([0, 2]), mindspore.int32)
+        net = Net()
+        output = net(input_x, input_y, indices)
+        print(output)
         [[ 1.5  2.   4. ]
          [ 5.   5.   7.5]
-         [ 8.   7.  10.5]]
+         [ 9.   8.  11.5]]
     """
     __mindspore_signature__ = (
         sig.make_sig('input_x', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
