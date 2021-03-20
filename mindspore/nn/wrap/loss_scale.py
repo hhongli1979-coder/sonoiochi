@@ -378,7 +378,6 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
             bool, whether the overflow occurs or not.
         """
         if not self.gpu_target:
-            status = F.depend(status, compute_output)
             get_status = P.NPUGetFloatStatus()(status)
             status = F.depend(status, get_status)
             # sum overflow buffer elements, 0:not overflow , >0:overflow
