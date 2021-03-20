@@ -157,6 +157,7 @@ set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-unused-private-field")
 
 if(ENABLE_MINDRT)
     target_link_libraries(mindspore-lite mindrt_mid)
+    target_link_libraries(mindspore-lite atomic)
     target_link_libraries(mindspore-lite_static mindrt_mid)
 endif()
 

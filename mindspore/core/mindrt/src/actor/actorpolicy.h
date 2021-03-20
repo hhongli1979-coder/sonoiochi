@@ -31,7 +31,7 @@ class ShardedThread : public ActorPolicy {
  protected:
   virtual void Terminate(const ActorBase *actor);
   virtual int EnqueMessage(std::unique_ptr<MessageBase> &msg);
-  virtual std::list<std::unique_ptr<MessageBase>> *GetMsgs();
+  virtual std::list<std::unique_ptr<MessageBase>> GetMsgs();
   virtual void Notify();
 
  private:
@@ -48,7 +48,7 @@ class SingleThread : public ActorPolicy {
  protected:
   virtual void Terminate(const ActorBase *actor);
   virtual int EnqueMessage(std::unique_ptr<MessageBase> &msg);
-  virtual std::list<std::unique_ptr<MessageBase>> *GetMsgs();
+  virtual std::list<std::unique_ptr<MessageBase>> GetMsgs();
   virtual void Notify();
 
  private:

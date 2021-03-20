@@ -19,45 +19,34 @@
 
 #include <list>
 #include <memory>
+#include "lockfree_queue.h"
 
 namespace mindspore {
 
 class ActorPolicy {
  public:
-  ActorPolicy() : mailbox1(), mailbox2() {
-    enqueMailbox = &mailbox1;
-    dequeMailbox = &mailbox2;
-    msgCount = 0;
+  ActorPolicy() {
+    // msgCount = 0;
     start = false;
   }
   virtual ~ActorPolicy() {}
-  inline void SwapMailbox() {
-    std::list<std::unique_ptr<MessageBase>> *temp;
-    temp = enqueMailbox;
-    enqueMailbox = dequeMailbox;
-    dequeMailbox = temp;
-    msgCount = 0;
-  }
 
  protected:
   void SetRunningStatus(bool startRun);
   virtual void Terminate(const ActorBase *actor) = 0;
   virtual int EnqueMessage(std::unique_ptr<MessageBase> &msg) = 0;
-  virtual std::list<std::unique_ptr<MessageBase>> *GetMsgs() = 0;
+  virtual std::list<std::unique_ptr<MessageBase>> GetMsgs() = 0;
   virtual void Notify() = 0;
 
-  std::list<std::unique_ptr<MessageBase>> *enqueMailbox;
-  std::list<std::unique_ptr<MessageBase>> *dequeMailbox;
+  int GetMsgCount() { return mailbox.GetMsgCount(); }
+  lock_free_queue<MessageBase> mailbox;
 
-  int msgCount;
+  // int msgCount;
   bool start;
-  std::mutex mailboxLock;
+  // std::mutex mailboxLock;
 
  private:
   friend class ActorBase;
-
-  std::list<std::unique_ptr<MessageBase>> mailbox1;
-  std::list<std::unique_ptr<MessageBase>> mailbox2;
 };
 
 };  // end of namespace mindspore
