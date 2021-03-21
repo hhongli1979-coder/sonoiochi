@@ -294,7 +294,8 @@ std::string GetSingleOpGraphInfo(const OpExecInfoPtr &op_exec_info,
       if (input_tensors[index]->Dtype()->type_id() == kNumberTypeInt64) {
         (void)graph_info.append(std::to_string(*reinterpret_cast<int *>(input_tensors[index]->data_c())));
         graph_info += "_";
-      } else if (input_tensors[index]->Dtype()->type_id() == kNumberTypeFloat32) {
+      } else if (input_tensors[index]->Dtype()->type_id() == kNumberTypeFloat32 ||
+                 input_tensors[index]->Dtype()->type_id() == kNumberTypeFloat16) {
         (void)graph_info.append(std::to_string(*reinterpret_cast<float *>(input_tensors[index]->data_c())));
         graph_info += "_";
       } else {
@@ -896,6 +897,16 @@ py::object ForwardExecutor::DoParamMixPrecisionCast(bool *is_cast, const py::obj
         // Update input for cast struct
         auto cast_struct = cast_struct_pair->second;
         cast_struct->op_inputs[0] = obj;
+        auto grad = this->grad();
+        MS_EXCEPTION_IF_NULL(grad);
+        if (grad->grad_flag()) {
+          // Get forward op index
+          if (!grad->cell_op_info_stack().empty()) {
+            std::string &cell_op_info = grad->cell_op_info_stack().top();
+            cell_op_info += cast_struct->op_index;
+          }
+          grad->op_index_map()[cast_struct->op_name]++;
+        }
         py::object ret = py::none();
         RunOpInner(&ret, cast_struct);
         return ret;
@@ -1647,7 +1658,7 @@ bool GradExecutor::IsTopGraph(const std::string &cell_id) {
 
 bool GradExecutor::IsTopestGraph(const std::string &cell_id) {
   return std::any_of(top_cell_list_.begin(), top_cell_list_.end(), [&cell_id](const TopCellInfoPtr &value) {
-    return value->cell_id() == cell_id && value->is_topest();
+    return (value->cell_id() == cell_id || cell_id.find(value->cell_id()) != std::string::npos) && value->is_topest();
   });
 }
 
@@ -1764,7 +1775,7 @@ void GradExecutor::ClearResidualRes(const std::string &cell_id) {
     return;
   }
   auto is_real_dynamic = pre_top_cell_->is_real_dynamic();
-  if (is_real_dynamic) {
+  if (is_real_dynamic && cell_id == pre_top_cell_->cell_id()) {
     // Clear previous step resource
     auto resource = GetResource(cell_id);
     if (resource != nullptr && resource->results().find(pipeline::kBackend) != resource->results().end()) {

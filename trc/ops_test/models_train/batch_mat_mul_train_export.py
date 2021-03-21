@@ -14,26 +14,19 @@
 # ============================================================================
 """batch_mat_mul_train_export"""
 
-import sys
 import numpy as np
-from mindspore import Tensor, nn, context
+from mindspore import context, nn, Tensor
 import mindspore.common.dtype as mstype
-from mindspore.ops import composite as C
 from mindspore.ops import operations as P
-from mindspore.train.serialization import export, save_checkpoint, load_checkpoint
-from train_utils import TrainStepWrap, NetWithLossClass, saveInOut, createCalibOutputFile, TrainWrap
-from mindspore import Tensor
+from ops_utils import WrapAndExport, SingleLayer
 from mindspore.common.parameter import Parameter
-from mindspore.common.initializer import TruncatedNormal, initializer
+from mindspore.common.initializer import initializer
 
-BATCH = 2
-CHANNELS = 3
-HEIGHT = 32
-WIDTH = 32
+BATCH, CHANNELS, HEIGHT, WIDTH = 2, 3, 32, 32
 
-class SingleLayer(nn.Cell):
+class BatchMatMul(nn.Cell):
     def __init__(self):
-        super(SingleLayer, self).__init__()
+        super().__init__()
         bias_init = Tensor(np.random.randn(CHANNELS), mstype.float32)
         self.bias = Parameter(initializer(bias_init, CHANNELS), name="bias")
         self.bias_add = P.BiasAdd()
@@ -46,21 +39,14 @@ class SingleLayer(nn.Cell):
         x = self.mean(x, (2, 3))
         return x
 
-context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU", save_graphs=False)
-n = SingleLayer()
+def export(epoch_num=1):
+  context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU", save_graphs=False)
+  n = BatchMatMul()
 
-x = Tensor(np.random.normal(0., 5., (BATCH, CHANNELS, HEIGHT, WIDTH)), mstype.float32)
-output = n(x)
-label = Tensor(np.random.normal(0., 1., output.shape), mstype.float32)
-print(label.shape)
+  x = Tensor(np.random.normal(0., 5., (BATCH, CHANNELS, HEIGHT, WIDTH)), mstype.float32)
+  loss_fn = nn.L1Loss(reduction="mean")
+  WrapAndExport(n, loss_fn, None, x, "batch_mat_mul", epoch_num)
+  
+if __name__ == "__main__":
+  export()
 
-epoch_num = 1
-if (len(sys.argv) > 1):
-    epoch_num = int(sys.argv[1])
-
-loss_fn = nn.L1Loss(reduction="mean")
-optimizer = nn.SGD(n.trainable_params(), learning_rate=1e-2, momentum=0.9, dampening=0.1, weight_decay=0.0, nesterov=False, loss_scale=1.0)
-net = TrainWrap(n, loss_fn, optimizer)
-
-export(net, x, label, file_name="batch_mat_mul_train", file_format='MINDIR')
-saveInOut("../train_io/batch_mat_mul", x, label, n, net, epoch=epoch_num)

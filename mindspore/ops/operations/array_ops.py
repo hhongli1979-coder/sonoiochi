@@ -619,8 +619,11 @@ class Squeeze(PrimitiveWithInfer):
     """
     Returns a tensor with the same type but dimensions of 1 are removed based on `axis`.
 
+    If `axis` is specified, it will remove the dimensions of size 1 in the given `axis`.
+    It `axis` is None, it will remove all the dimensions of size 1.
+
     Note:
-        The dimension index starts at 0 and must be in the range `[-input.ndim, input.ndim`.
+        The dimension index starts at 0 and must be in the range `[-input.ndim, input.ndim]`.
 
     Args:
         axis (Union[int, tuple(int)]): Specifies the dimension indexes of shape to be removed, which will remove
@@ -1004,6 +1007,9 @@ class UniqueWithPad(PrimitiveWithInfer):
 class Split(PrimitiveWithCheck):
     """
     Splits the input tensor into output_num of tensors along the given axis and output numbers.
+
+    The `input_x` tensor will be split into equally sized sub-tensors.
+    This requires that `input_x.shape(axis)` is divisible by `output_num`.
 
     Args:
         axis (int): Index of the split position. Default: 0.
@@ -1866,8 +1872,9 @@ class Tile(PrimitiveWithInfer):
     r"""
     Replicates a tensor with given multiples times.
 
-    Creates a new tensor by replicating input multiples times. The dimension of
-    output tensor is the larger of the input tensor dimension and the length of `multiples`.
+    Creates a new tensor by replicating `input_x` `multiples` times. The i'th dimension of
+    output tensor has `input_x.shape(i) * multiples[i]` elements, and the values of `input_x`
+    are replicated `multiples[i]` times along the i'th dimension.
 
     Inputs:
         - **input_x** (Tensor) - 1-D or higher Tensor. Set the shape of input tensor as
@@ -2581,13 +2588,22 @@ class Slice(PrimitiveWithInfer):
     """
     Slices a tensor in the specified shape.
 
+    Slice the tensor 'input_x` in shape of `size` and starting at the location specified by `begin`,
+    The slice `begin` represents the offset in each dimension of `input_x`,
+    The slice `size` represents the size of the output tensor.
+
+    Note that `begin` is zero-based and `size` is one-based.
+
+    If `size[i]` is -1, all remaining elements in dimension i are included in the slice.
+    This is equivalent to setting :math:`size[i] = input_x.shape(i) - begin[i]`
+
     Inputs:
-        - **x** (Tensor): The target tensor.
+        - **input_x** (Tensor): The target tensor.
         - **begin** (tuple, list): The beginning of the slice. Only constant value is allowed.
         - **size** (tuple, list): The size of the slice. Only constant value is allowed.
 
     Outputs:
-        Tensor, the shape is : input `size`, the data type is the same as input `x`.
+        Tensor, the shape is : input `size`, the data type is the same as `input_x`.
 
     Raises:
         TypeError: If `begin` or `size` is neither tuple nor list.
@@ -2745,6 +2761,14 @@ class Select(PrimitiveWithInfer):
     selected from :math:`x` (if true) or :math:`y` (if false) based on the value of each
     element.
 
+    It can be defined as:
+
+    .. math::
+        out_i = \begin{cases}
+        x_i, & \text{if } condition_i \\
+        y_i, & \text{otherwise}
+        \end{cases}
+
     If condition is a vector, then :math:`x` and :math:`y` are higher-dimensional matrices, then it
     chooses to copy that row (external dimensions) from :math:`x` and :math:`y`. If condition has
     the same shape as :math:`x` and :math:`y`, you can choose to copy these elements from :math:`x`
@@ -2888,19 +2912,21 @@ class StridedSlice(PrimitiveWithInfer):
           before reaching the maximum location. Only constant value is allowed.
 
     Outputs:
-        Tensor.
-        The output is explained by following example.
+        Tensor, The output is explained by following example.
 
-        - In the 0th dimension, begin is 1, end is 2, and strides is 1,
-          because :math:`1+1=2\geq2`, the interval is :math:`[1,2)`.
-          Thus, return the element with :math:`index = 1` in 0th dimension, i.e., [[3, 3, 3], [4, 4, 4]].
-        - In the 1st dimension, similarly, the interval is :math:`[0,1)`.
-          Based on the return value of the 0th dimension, return the element with :math:`index = 0`,
-          i.e., [3, 3, 3].
-        - In the 2nd dimension, similarly, the interval is :math:`[0,3)`.
-          Based on the return value of the 1st dimension, return the element with :math:`index = 0,1,2`,
-          i.e., [3, 3, 3].
-        - Finally, the output is [3, 3, 3].
+        In the 0th dimension, begin is 1, end is 2, and strides is 1,
+        because :math:`1+1=2\geq2`, the interval is :math:`[1,2)`.
+        Thus, return the element with :math:`index = 1` in 0th dimension, i.e., [[3, 3, 3], [4, 4, 4]].
+
+        In the 1st dimension, similarly, the interval is :math:`[0,1)`.
+        Based on the return value of the 0th dimension, return the element with :math:`index = 0`,
+        i.e., [3, 3, 3].
+
+        In the 2nd dimension, similarly, the interval is :math:`[0,3)`.
+        Based on the return value of the 1st dimension, return the element with :math:`index = 0,1,2`,
+        i.e., [3, 3, 3].
+
+        Finally, the output is [3, 3, 3].
 
     Raises:
         TypeError: If `begin_mask`, `end_mask`, `ellipsis_mask`, `new_axis_mask` or `shrink_axis_mask` is not an int.
@@ -3382,7 +3408,7 @@ class TensorScatterUpdate(PrimitiveWithInfer):
     vectors. For each index vector, there must be a corresponding value in `update`. If
     the depth of each index tensor matches the rank of `input_x`, then each index
     vector corresponds to a scalar in `input_x` and each update updates a scalar. If
-    the depth of each index tensor is less than the rnak of `input_x`, then each index
+    the depth of each index tensor is less than the rank of `input_x`, then each index
     vector corresponds to a slice in `input_x`, and each update updates a slice.
 
     The order in which updates are applied is nondeterministic, meaning that if there
@@ -4525,7 +4551,9 @@ class BroadcastTo(PrimitiveWithInfer):
     the target dimension is -1. In case of -1 in target shape, it will be replaced by the input shape's value
     in that dimension.
 
-    When input shape is broadcast to target shape, it starts with the trailing dimensions.
+    When input shape is broadcast to target shape, it starts with the trailing
+    dimensions. If there is a -1 in the target shape, the -1 cannot be in a leading,
+    non-existing dimension.
 
     Args:
         shape (tuple): The target shape to broadcast. Can be fully specified, or have -1 in one position
@@ -4540,9 +4568,8 @@ class BroadcastTo(PrimitiveWithInfer):
 
     Raises:
         TypeError: If `shape` is not a tuple.
-        ValueError: Given a shape tuple, if it has several -1; or if the -1 is in an invalid position
-            such as one that does not have a opposing dimension in an input tensor; or if the target and
-            input shapes are incompatible.
+        ValueError: if the target and input shapes are incompatible, or if a -1 in the
+        target shape is in an invalid location.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
@@ -4556,13 +4583,13 @@ class BroadcastTo(PrimitiveWithInfer):
         [[1. 2. 3.]
          [1. 2. 3.]]
 
-        >>> shape = (2, -1)
-        >>> input_x = Tensor(np.array([1, 2, 3]).astype(np.float32))
+        >>> shape = (-1, 2)
+        >>> input_x = Tensor(np.array([[1], [2]]).astype(np.float32))
         >>> broadcast_to = ops.BroadcastTo(shape)
         >>> output = broadcast_to(input_x)
         >>> print(output)
-        [[1. 2. 3.]
-         [1. 2. 3.]]
+        [[1. 1.]
+         [2. 2.]]
     """
 
     @prim_attr_register
@@ -4574,35 +4601,30 @@ class BroadcastTo(PrimitiveWithInfer):
             validator.check_value_type('target shape index -> ' + str(ix), i, [int], self.name)
             validator.check("shape element", i, "shape element min limit", -1, Rel.GE, self.name)
         self.shape = shape
-        if -1 in self.shape:
-            undef_dims = self.shape.count(-1)
-            if undef_dims > 1:
-                raise ValueError(f'The shape can only has one -1 at most, but has {undef_dims}.')
-            self.dyn = True
-        else:
-            self.dyn = False
 
     def infer_shape(self, x_shape):
         validator.check("input_x shape length", len(x_shape), "target shape", len(self.shape), Rel.LE, self.name)
-        target_shape = list(self.shape)
-        outer_dim_offset = len(target_shape) - len(x_shape)
-        if self.dyn:
-            for i, v in enumerate(target_shape):
-                if v == -1:
-                    if i < outer_dim_offset:
-                        raise ValueError(f" -1 in init shape is in an incompatible location"
-                                         f" with given input tensor, -1 index in init shape: {i}"
-                                         f" but -1 can only be in index {len(x_shape)} onwards for this input.")
-                    target_shape[i] = x_shape[i - outer_dim_offset]
+
         reversed_x_shape = tuple(reversed(x_shape))
-        reversed_target = tuple(reversed(target_shape))
-        for i, v in enumerate(reversed_x_shape):
-            if v not in (reversed_target[i], 1):
-                raise ValueError(f"Not supported shapes for broadcast, "
-                                 f"x_shape: {tuple(x_shape)}, target shape {target_shape}.")
-        self.shape = tuple(target_shape)
+        reversed_filtered_target = []
+        for i, v in enumerate(tuple(reversed(self.shape))):
+            if v == -1:
+                if i >= len(reversed_x_shape):
+                    raise ValueError("-1 is not valid in a leading, non-existing dimension")
+
+                reversed_filtered_target.append(reversed_x_shape[i])
+            else:
+                reversed_filtered_target.append(v)
+
+        self.shape = tuple(reversed(reversed_filtered_target))
         self.add_prim_attr('shape', self.shape)
-        return target_shape
+
+        for i, v in enumerate(reversed_x_shape):
+            if v not in (reversed_filtered_target[i], 1):
+                raise ValueError(f"Not supported shapes for broadcast, "
+                                 f"x_shape: {tuple(x_shape)}, target shape {self.shape}.")
+
+        return self.shape
 
     def infer_dtype(self, x_dtype):
         validator.check_subclass("input_x", x_dtype, mstype.tensor, self.name)
@@ -5017,7 +5039,7 @@ class Sort(PrimitiveWithInfer):
         return x_dtype, mstype.tensor_type(mstype.int32)
 
 
-class EmbeddingLookup(PrimitiveWithInfer):
+class EmbeddingLookup(PrimitiveWithCheck):
     """
     Returns a slice of input tensor based on the specified indices.
 
@@ -5063,28 +5085,13 @@ class EmbeddingLookup(PrimitiveWithInfer):
         self.init_prim_io_names(inputs=['params', 'indices', 'offset'],
                                 outputs=['output'])
 
-    def __infer__(self, params, indices, offset):
+    def __check__(self, params, indices, offset):
         validator.check_subclass("params", params['dtype'], mstype.tensor, self.name)
         validator.check_tensor_dtype_valid("indices", indices['dtype'], mstype.int_type, self.name)
         validator.check_subclass("offset", offset['dtype'], mstype.int_, self.name)
         params_shp = params['shape']
         if len(params_shp) > 2:
             raise ValueError("The dimension of 'params' in EmbeddingLookup must <= 2, but got %d." % len(params_shp))
-        out_shape = indices['shape'] + params_shp[1:]
-        if 'max_shape' in indices:
-            out_max_shape = indices['max_shape'] + params_shp[1:]
-        else:
-            out_max_shape = out_shape
-        if 'min_shape' in indices:
-            out_min_shape = indices['min_shape'] + params_shp[1:]
-        else:
-            out_min_shape = out_shape
-        out = {'shape': out_shape,
-               'dtype': params['dtype'],
-               'value': None,
-               'max_shape': out_max_shape,
-               'min_shape': out_min_shape}
-        return out
 
 
 class GatherD(PrimitiveWithInfer):

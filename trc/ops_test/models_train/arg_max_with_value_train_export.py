@@ -14,24 +14,19 @@
 # ============================================================================
 """arg_max_with_value_train_export"""
 
-import sys
 import numpy as np
-from train_utils import saveInOut, TrainWrap
-from mindspore import Tensor, nn, context
+from mindspore import context, nn, Tensor
 import mindspore.common.dtype as mstype
 from mindspore.ops import operations as P
-from mindspore.train.serialization import export
 from mindspore.common.parameter import Parameter
 from mindspore.common.initializer import initializer
+from ops_utils import WrapAndExport, SingleLayer
 
-BATCH = 2
-CHANNELS = 3
-HEIGHT = 32
-WIDTH = 32
+BATCH, CHANNELS, HEIGHT, WIDTH = 2, 3, 32, 32
 
-class SingleLayer(nn.Cell):
+class ArgmaxWithValueLayer(nn.Cell):
     def __init__(self):
-        super(SingleLayer, self).__init__()
+        super().__init__()
         bias_init = Tensor(np.random.randn(CHANNELS), mstype.float32)
         self.bias = Parameter(initializer(bias_init, CHANNELS), name="bias")
         self.bias_add = P.BiasAdd()
@@ -45,23 +40,13 @@ class SingleLayer(nn.Cell):
         x = self.flatten(y)
         return x
 
-context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU", save_graphs=False)
-n = SingleLayer()
+def export(epoch_num=1):
+  context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU", save_graphs=False)
+  n = ArgmaxWithValueLayer()
 
-x = Tensor(np.random.normal(10., 1., (BATCH, CHANNELS, HEIGHT, WIDTH)), mstype.float32)
-output = n(x)
-label =  Tensor(np.zeros(output.shape).astype(np.float32))
-print(label.shape)
+  x = Tensor(np.random.randn(BATCH, CHANNELS, HEIGHT, WIDTH), mstype.float32)
+  optimizer = nn.Momentum(n.trainable_params(), 0.01, 0.9, use_nesterov=False)
+  WrapAndExport(n, None, optimizer, x, "arg_max_with_value", epoch_num)
 
-epoch_num = 1
-if (len(sys.argv) > 1):
-    epoch_num = int(sys.argv[1])
-
-loss_fn = nn.SoftmaxCrossEntropyWithLogits(sparse=False)
-optimizer = nn.Momentum(n.trainable_params(), 0.01, 0.9, use_nesterov=False)
-net = TrainWrap(n, loss_fn, optimizer)
-
-
-export(net, x, label, file_name="arg_max_with_value_train", file_format='MINDIR')
-
-saveInOut("../train_io/arg_max_with_value", x, label, n, net, epoch=epoch_num)
+if __name__ == "__main__":
+  export()

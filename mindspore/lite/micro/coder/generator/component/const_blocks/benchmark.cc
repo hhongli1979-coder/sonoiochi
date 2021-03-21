@@ -19,6 +19,7 @@
 namespace mindspore::lite::micro {
 
 const char *benchmark_source = R"RAW(
+
 /**
  * Copyright 2021 Huawei Technologies Co., Ltd
  *
@@ -43,7 +44,7 @@ const char *benchmark_source = R"RAW(
 #include "include/ms_tensor.h"
 #include "include/errorcode.h"
 
-#include "read_file.h"
+#include "load_input.h"
 
 using namespace mindspore;
 
@@ -56,6 +57,55 @@ void usage() {
     "args[3]: loop count for performance test\n"
     "args[4]: runtime thread num\n"
     "args[5]: runtime thread bind mode\n\n");
+}
+
+template <typename T>
+void PrintData(void *data, size_t data_number) {
+  if (data == nullptr) {
+    return;
+  }
+  auto casted_data = static_cast<T *>(data);
+  for (size_t i = 0; i < 10 && i < data_number; i++) {
+    std::cout << std::to_string(casted_data[i]) << ", ";
+  }
+  std::cout << std::endl;
+}
+
+void TensorToString(tensor::MSTensor *tensor) {
+  uint8_t i = 0;
+  std::cout << "uint8: " << i << std::endl;
+
+  std::cout << "Name: " << tensor->tensor_name();
+  std::cout << ", DataType: " << tensor->data_type();
+  std::cout << ", Size: " << tensor->Size();
+  std::cout << ", Shape:";
+  for (auto &dim : tensor->shape()) {
+    std::cout << " " << dim;
+  }
+  std::cout << ", Data:" << std::endl;
+  switch (tensor->data_type()) {
+    case kNumberTypeFloat32: {
+      PrintData<float>(tensor->MutableData(), tensor->ElementsNum());
+    } break;
+    case kNumberTypeFloat16: {
+      PrintData<int16_t>(tensor->MutableData(), tensor->ElementsNum());
+    } break;
+    case kNumberTypeInt32: {
+      PrintData<int32_t>(tensor->MutableData(), tensor->ElementsNum());
+    } break;
+    case kNumberTypeInt16: {
+      PrintData<int16_t>(tensor->MutableData(), tensor->ElementsNum());
+    } break;
+    case kNumberTypeInt8: {
+      PrintData<int8_t>(tensor->MutableData(), tensor->ElementsNum());
+    } break;
+    case kNumberTypeUInt8: {
+      PrintData<uint8_t>(tensor->MutableData(), tensor->ElementsNum());
+    } break;
+    default:
+      std::cout << "Unsupported data type to print" << std::endl;
+      break;
+  }
 }
 
 int main(int argc, const char **argv) {
@@ -86,12 +136,13 @@ int main(int argc, const char **argv) {
   for (size_t i = 0; i < inputs_num; ++i) {
     inputs_size[i] = inputs[i]->Size();
   }
-  int ret = ReadInputsFile(argv[1], inputs_binbuf, inputs_size, inputs_num);
+  int ret = ReadInputsFile(const_cast<char *>(argv[1]), inputs_binbuf, inputs_size, inputs_num);
   if (ret != lite::RET_OK) {
     return lite::RET_ERROR;
   }
   for (size_t i = 0; i < inputs_num; ++i) {
-    inputs[i]->set_data(inputs_binbuf[i]);
+    void *input_data = inputs[i]->MutableData();
+    memcpy(input_data, inputs_binbuf[i], inputs_size[i]);
   }
 
   ret = session->RunGraph();
@@ -100,7 +151,11 @@ int main(int argc, const char **argv) {
   }
 
   auto outputs = session->GetOutputs();
-  std::cout << outputs.size() << std::endl;
+  std::cout << "output size: " << outputs.size() << std::endl;
+  for (const auto &item : outputs) {
+    auto output = item.second;
+    TensorToString(output);
+  }
 
   std::cout << "run benchmark success" << std::endl;
   delete session;

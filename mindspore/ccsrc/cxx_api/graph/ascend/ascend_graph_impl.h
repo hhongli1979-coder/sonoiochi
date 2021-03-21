@@ -36,7 +36,7 @@ class AscendGraphImpl : public GraphCell::GraphImpl {
   ~AscendGraphImpl() override;
 
   Status Run(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs) override;
-  Status Load() override;
+  Status Load(uint32_t device_id) override;
   std::vector<MSTensor> GetInputs() override;
   std::vector<MSTensor> GetOutputs() override;
 
@@ -78,6 +78,18 @@ class AscendGraphImpl::MsEnvGuard {
 
   Status errno_;
   uint32_t device_id_;
+};
+
+class PythonEnvGuard {
+ public:
+  PythonEnvGuard();
+  ~PythonEnvGuard();
+
+ private:
+  bool PythonIsInited();
+  void InitPython();
+  void FinalizePython();
+  bool origin_init_status_;
 };
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_CXX_API_GRAPH_MS_ASCEND_GRAPH_IMPL_H

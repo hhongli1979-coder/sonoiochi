@@ -1,62 +1,18 @@
-import os
-import sys
 import numpy as np
-import mindspore as M
-import mindspore.nn as nn
+from mindspore import context, nn, Tensor
+import mindspore.common.dtype as mstype
 from mindspore.ops import operations as P
-from mindspore.train.serialization import export, save_checkpoint, load_checkpoint
-from train_utils import TrainStepWrap, NetWithLossClass, saveInOut, createCalibOutputFile, TrainWrap
-from mindspore import Tensor
-from mindspore.common.parameter import Parameter
-from mindspore.common.initializer import TruncatedNormal, initializer
+from ops_utils import WrapAndExport, SingleLayer
 
-BATCH = 2
-CHANNELS = 3
-HEIGHT = 32
-WIDTH = 32
+BATCH, CHANNELS, HEIGHT, WIDTH = 2, 3, 32, 32
 
-class SingleLayer(nn.Cell):
-    def __init__(self):
-        super(SingleLayer, self).__init__()
-        bias_init = M.Tensor(np.random.randn(CHANNELS), M.float32)
-        self.bias = Parameter(initializer(bias_init, CHANNELS), name="bias")
-        self.bias_add = P.BiasAdd()
-        self.layer = P.Reciprocal()
-        self.mean = P.ReduceMin(keep_dims=False)
-        #self.flatten = P.Flatten()
+def export(epoch_num=1):
+    context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU", save_graphs=False)
+    n = SingleLayer(P.Reciprocal(), CHANNELS)
 
-    def construct(self, x):
-        x = self.bias_add(x, self.bias)
-        x = self.layer(x)
-        x = self.mean(x, (2, 3))
-        #x = self.flatten(x)
-        return x
+    x = Tensor(np.random.randn(BATCH, CHANNELS, HEIGHT, WIDTH), mstype.float32)
+    WrapAndExport(n, None, None, x, "reciprocal", epoch_num)
 
-M.context.set_context(mode=M.context.PYNATIVE_MODE,device_target="GPU", save_graphs=False)
-n = SingleLayer()
-
-x=M.Tensor(np.random.randn(BATCH,CHANNELS,HEIGHT,WIDTH), M.float32)
-output = n(x)
-label=M.Tensor(np.random.normal(0., 1., output.shape), M.float32)
-print(label.shape)
-
-epoch_num = 1
-if (len(sys.argv) > 1):
-    epoch_num = int(sys.argv[1])
-
-loss_fn = M.nn.SoftmaxCrossEntropyWithLogits(sparse=False)
-optimizer = M.nn.SGD(n.trainable_params(), learning_rate=1e-2, momentum=0.9, dampening=0.1, weight_decay=0.0, nesterov=False, loss_scale=1.0)
-net = TrainWrap(n, loss_fn, optimizer)
-
-
-export(net, x, label, file_name="reciprocal_train", file_format='MINDIR')
-
-saveInOut("../train_io/reciprocal", x, label, n, net, epoch=epoch_num)
-print("after InOut")
-createCalibOutputFile("../train_io/reciprocal", x, n, "8", 2, BATCH, 3, 1, 1)  # output size = batch*num_of_classes
-#LEAKY 410
-
-
-
-#relu 357(avg) \\ 356(GAP) \\
+if __name__ == "__main__":
+    export()
 

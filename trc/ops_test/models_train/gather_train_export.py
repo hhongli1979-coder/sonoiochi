@@ -1,28 +1,21 @@
-import os
-import sys
 import numpy as np
-import mindspore as M
-from mindspore import nn, Tensor
+from mindspore import context, nn, Tensor
+import mindspore.common.dtype as mstype
 from mindspore.ops import operations as P
-from mindspore.train.serialization import export, save_checkpoint, load_checkpoint
-from train_utils import TrainStepWrap, NetWithLossClass, saveInOut, createCalibOutputFile, TrainWrap
-from mindspore import Tensor
+from ops_utils import WrapAndExport, SingleLayer
 from mindspore.common.parameter import Parameter
-from mindspore.common.initializer import TruncatedNormal, initializer
+from mindspore.common.initializer import initializer
 
-BATCH = 2
-CHANNELS = 3
-HEIGHT = 32
-WIDTH = 32
+BATCH, CHANNELS, HEIGHT, WIDTH = 2, 3, 32, 32
 
-class SingleLayer(nn.Cell):
+class GatherLayer(nn.Cell):
     def __init__(self):
-        super(SingleLayer, self).__init__()
-        bias_init = M.Tensor(np.random.randn(CHANNELS), M.float32)
+        super().__init__()
+        bias_init = Tensor(np.random.randn(CHANNELS), mstype.float32)
         self.bias = Parameter(initializer(bias_init, CHANNELS), name="bias")
         self.bias_add = P.BiasAdd()
         self.gather = P.Gather()
-        self.indices = Tensor(np.array([1, 2]), M.int32)
+        self.indices = Tensor(np.array([1, 2]), mstype.int32)
         self.flatten = P.Flatten()
 
     def construct(self, x):
@@ -31,26 +24,11 @@ class SingleLayer(nn.Cell):
         x = self.flatten(x)
         return x
 
-M.context.set_context(mode=M.context.PYNATIVE_MODE,device_target="GPU", save_graphs=False)
-n = SingleLayer()
+def export(epoch_num=1):
+    context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU", save_graphs=False)
+    x = Tensor(np.random.randn(BATCH, CHANNELS, HEIGHT, WIDTH), mstype.float32)
+    WrapAndExport(GatherLayer(), None, None, x, "gather", epoch_num)
 
-x=M.Tensor(np.random.randn(BATCH,CHANNELS,HEIGHT,WIDTH), M.float32)
-output = n(x)
-label=M.Tensor(np.random.normal(0., 1., output.shape), M.float32)
-print(label.shape)
-
-epoch_num = 1
-if (len(sys.argv) > 1):
-    epoch_num = int(sys.argv[1])
-
-loss_fn = M.nn.SoftmaxCrossEntropyWithLogits(sparse=False, reduction="mean")
-optimizer = M.nn.SGD(n.trainable_params(), learning_rate=1e-2, momentum=0.9, dampening=0.1, weight_decay=0.0, nesterov=False, loss_scale=1.0)
-net = TrainWrap(n, loss_fn, optimizer)
-
-
-export(net, x, label, file_name="gather_train", file_format='MINDIR')
-
-saveInOut("../train_io/gather", x, label, n, net, epoch=epoch_num)
-print("after InOut")
-createCalibOutputFile("../train_io/gather", x, n, "12", 2, BATCH, 2, 1, 1) 
+if __name__ == "__main__":
+    export()
 

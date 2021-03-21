@@ -134,7 +134,7 @@ def conver_training_shape(args):
 def network_init(args):
     devid = int(os.getenv('DEVICE_ID', '0'))
     context.set_context(mode=context.GRAPH_MODE, enable_auto_mixed_precision=True,
-                        device_target=args.device_target, save_graphs=True, device_id=devid)
+                        device_target=args.device_target, save_graphs=False, device_id=devid)
     # init distributed
     if args.is_distributed:
         if args.device_target == "Ascend":
@@ -171,7 +171,7 @@ def train():
     args = parse_args()
     network_init(args)
     if args.need_profiler:
-        from mindspore.profiler.profiling import Profiler
+        from mindspore.profiler import Profiler
         profiler = Profiler(output_path=args.outputs_dir, is_detail=True, is_show_op_path=True)
 
     loss_meter = AverageMeter('loss')

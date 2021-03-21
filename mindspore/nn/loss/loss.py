@@ -354,8 +354,7 @@ class SoftmaxCrossEntropyWithLogits(_Loss):
           `labels` is int32 or int64. If `sparse` is False, the type of `labels` is the same as the type of `logits`.
 
     Outputs:
-        Tensor, a tensor of the same shape as logits with the component-wise
-        logistic losses.
+        Tensor, a tensor of the same shape and type as logits with the component-wise logistic losses.
 
     Raises:
         TypeError: If `sparse` is not a bool.
@@ -490,9 +489,9 @@ class MultiClassDiceLoss(_Loss):
 
     Inputs:
         - **y_pred** (Tensor) - Tensor of shape (N, C, ...). The y_pred dimension should be greater than 1. The data
-            type must be float16 or float32.
+          type must be float16 or float32.
         - **y** (Tensor) - Tensor of shape (N, C, ...). The y dimension should be greater than 1. The data type must be
-            float16 or float32.
+          loat16 or float32.
 
     Outputs:
         Tensor, a tensor of shape with the per-example sampled MultiClass Dice Losses.
@@ -909,7 +908,7 @@ class CosineEmbeddingLoss(_Loss):
         prod_sum = self.reduce_sum(x1 * x2, (1,))
         square1 = self.reduce_sum(F.square(x1), (1,))
         square2 = self.reduce_sum(F.square(x2), (1,))
-        denom = F.sqrt(square1 * square2)
+        denom = F.sqrt(square1) * F.sqrt(square2)
         cosine = prod_sum / denom
 
         pos_value = 1.0 - cosine
