@@ -23,6 +23,9 @@ echo "======TABTEST======"
 git grep -I -n $'\t' -- ${list}
 echo "=======CODESPELL===="
 codespell ${list}
+echo "===== GIT ====="
+grep "<<< HEAD" ${list}
+
 if [ "$1" = "pr" ]; then
  echo "${list}" > tod_m.add
 fi
