@@ -27,7 +27,7 @@ set(API_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/cell.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/serialization.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/types.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/lite_context.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/context.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/model/model.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/model/model_impl.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/graph/graph.cc
@@ -65,6 +65,9 @@ set(LITE_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/dequant.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/huffman_decode.cc
         )
+if(DEFINED ARCHS)
+    list(APPEND LITE_SRC ${CMAKE_CURRENT_SOURCE_DIR}/reg_ops.cc)
+endif()
 
 if(SUPPORT_GPU STREQUAL opencl)
     file(GLOB_RECURSE OPENCL_RUNTIME_SRC

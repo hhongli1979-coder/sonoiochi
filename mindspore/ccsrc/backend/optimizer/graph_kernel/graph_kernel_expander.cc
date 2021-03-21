@@ -44,6 +44,7 @@ std::unordered_set<PrimitivePtr> GetExpandOps() {
     prim::kPrimTile,
     prim::kPrimSqrtGrad,
     prim::kPrimClipByNormNoDivSum,
+    prim::kLambApplyOptimizerAssign,
 #elif ENABLE_GPU
     prim::kPrimBiasAdd,
     prim::kPrimBiasAddGrad,
@@ -58,6 +59,12 @@ std::unordered_set<PrimitivePtr> GetExpandOps() {
     prim::kPrimSoftmax,
     prim::kPrimLayerNorm,
     prim::kPrimLayerNormGrad,
+    prim::kPrimSigmoid,
+    prim::kPrimSigmoidGrad,
+    prim::kPrimSigmoidCrossEntropyWithLogits,
+    prim::kPrimSigmoidCrossEntropyWithLogitsGrad,
+    prim::kPrimSoftmaxCrossEntropyWithLogits,
+    prim::kPrimAssignAdd,
 #endif
   };
   return expand_ops;
