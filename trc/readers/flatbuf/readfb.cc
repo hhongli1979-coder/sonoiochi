@@ -22,6 +22,8 @@ std::string fmt_str(int fmt) {
       return "ckhw";
     case Format_KHWC:
       return "khwc";
+    case Format_KCHW:
+      return "kchw";
     default:
       return std::to_string(fmt);
   }
@@ -51,36 +53,48 @@ std::string fmt_str(const MetaGraph *graph, int num) {
   return fmt_str(fmt);
 }
 
+std::string tensor_name(const MetaGraph *graph, int index) { return graph->allTensors()->Get(index)->name()->str(); }
+
 std::string trim(std::string name) { return name.substr(name.find_last_of("/") + 1); }
 
 void createDot(const MetaGraph *graph, std::fstream &outs) {
   std::map<int, std::string> tree_out;
   std::map<int, std::string> tree_in;
   outs << "digraph " << '"' << "fb" << '"' << " {\n";
+
   for (int i = 0; i < graph->nodes()->size(); i++) {
     auto node = graph->nodes()->Get(i);
     for (int j = 0; j < node->outputIndex()->size(); j++) tree_out[node->outputIndex()->Get(j)] = node->name()->str();
     for (int j = 0; j < node->inputIndex()->size(); j++) tree_in[node->inputIndex()->Get(j)] = node->name()->str();
+    outs << "\"" << node->name()->str() << "\"[label=\"" << EnumNamePrimitiveType(node->primitive()->value_type())
+         << "\"]\n";
   }
+  for (int i = 0; i < graph->allTensors()->size(); i++) {
+    if ((tree_out.find(i) == tree_out.end()) || (tree_in.find(i) == tree_in.end())) {
+      outs << "\"" << tensor_name(graph, i) << "\"[label=\"" << i << "\"]\n";
+    }
+  }
+
   for (int i = 0; i < graph->nodes()->size(); i++) {
     auto node = graph->nodes()->Get(i);
-    std::string node_name = trim(node->name()->str());
+    std::string node_name = node->name()->str();
     for (int j = 0; j < node->inputIndex()->size(); j++) {
       int in = node->inputIndex()->Get(j);
       auto it = tree_out.find(in);
       if (tree_out.find(in) == tree_out.end()) {
-        outs << "\"" << in << "\" [shape=box label=\"" << in << "\\n" << fmt_str(graph, in) << "\"]\n";
-        outs << "\"" << in << "\"";
+        outs << "\"" << tensor_name(graph, in) << "\" [shape=box label=\"" << in << "\\n"
+             << fmt_str(graph, in) << "\"]\n";
+        outs << "\"" << tensor_name(graph, in) << "\"";
       } else
-        outs << "\"" << trim(it->second) << "\"";
+        outs << "\"" << it->second << "\"";
       outs << "->\"" << node_name << "\" [label=\"" << in << "\"]\n";
     }
     // find all output without node
     for (int j = 0; j < node->outputIndex()->size(); j++) {
       int out = node->outputIndex()->Get(j);
       if (tree_in.find(out) == tree_in.end()) {
-        outs << "\"" << out << "\" [shape=box]\n";
-        outs << '"' << node_name << "\"->\"" << out << "\"\n";
+        outs << "\"" << tensor_name(graph, out) << "\" [shape=box]\n";
+        outs << '"' << node_name << "\"->\"" << tensor_name(graph, out) << "\"\n";
       }
     }
   }
