@@ -171,7 +171,7 @@ class MultiheadAttention(nn.Cell):
             key_out = self.matmul_dense(_w, tensor_k_2d)
 
             _start = self.hidden_width * 2
-            
+
             _end = None
             _w = self.in_proj_layer[_start:]
             # _b = None
@@ -661,6 +661,7 @@ class IPT(nn.Cell):
 
 
 class IPT_post():
+    """ipt"""
     def __init__(self, model, args):
         super(IPT_post, self).__init__()
         self.model = model
@@ -672,7 +673,7 @@ class IPT_post():
         self.cc_0 = P.Concat(axis=0)
         self.cc_2 = P.Concat(axis=2)
         self.cc_3 = P.Concat(axis=3)
-        
+ 
     def set_scale(self, scale_idx):
         """ipt"""
         self.body.query_idx = scale_idx
@@ -732,24 +733,24 @@ class IPT_post():
         else:
             y = self.cc_3((y_w_top, y[:, :, :, padsize * scale:]))
         y_unfold = y_unfold[:, :, int(shave / 2 * scale):padsize * scale - int(shave / 2 * scale),
-                            int(shave / 2 * scale):padsize * scale - int(shave / 2 * scale)]    
+                            int(shave / 2 * scale):padsize * scale - int(shave / 2 * scale)]
         fold_2 = _stride_fold_(padsize * scale - shave * scale,
                                output_shape=((h - h_cut - shave) *
                                              scale, (w - w_cut - shave) * scale),
                                stride=padsize * scale - shave * scale)
         y_inter = fold_2.compute(self.transpose(self.reshape(
             y_unfold, (y_unf_shape_0, -1, 1)), (2, 0, 1)))
-        concat1 = self.cc_2((y[:, :, :int(shave / 2 * scale), int(shave / 2 * scale):(w - w_cut) * scale - int(shave / 2 * scale)], y_inter))
-        concat2 = self.cc_2((concat1, y[:, :, (h - h_cut) * scale - int(shave / 2 * scale):, int(shave / 2 * scale):(w - w_cut) * scale - int(shave / 2 * scale)]))
+        concat1 = self.cc_2((y[:, :, :int(shave / 2 * scale), int(shave / 2 * scale):(w - w_cut) * scale - int(shave / 2 * scale)], y_inter)) #pylint: disable=line-too-long
+        concat2 = self.cc_2((concat1, y[:, :, (h - h_cut) * scale - int(shave / 2 * scale):, int(shave / 2 * scale):(w - w_cut) * scale - int(shave / 2 * scale)])) #pylint: disable=line-too-long
         concat3 = self.cc_3((y[:, :, :, :int(shave / 2 * scale)], concat2))
         y = self.cc_3((concat3, y[:, :, :, (w - w_cut) * scale - int(shave / 2 * scale):])) #pylint: disable=line-too-long
-        y = self.cc_2((y[:, :, :y.shape[2] - int((padsize - h_cut) / 2 * scale), :],
-                  y_h_cut[:, :, int((padsize - h_cut) / 2 * scale + 0.5):, :]))
+        y = self.cc_2((y[:, :, :y.shape[2] - int((padsize - h_cut) / 2 * scale), :], y_h_cut[:, :, int((padsize - h_cut) / 2 * scale + 0.5):, :])) #pylint: disable=line-too-long
+
         y_w_cat = self.cc_2((y_w_cut[:, :, :y_w_cut.shape[2] - int((padsize - h_cut) / 2 * scale), :],
-                        y_hw_cut[:, :, int((padsize - h_cut) / 2 * scale + 0.5):, :]))
+                             y_hw_cut[:, :, int((padsize - h_cut) / 2 * scale + 0.5):, :]))
         y = self.cc_3((y[:, :, :, :y.shape[3] - int((padsize - w_cut) / 2 * scale)],
-                  y_w_cat[:, :, :, int((padsize - w_cut) / 2 * scale + 0.5):]))
-        #pdb.set_trace()
+                       y_w_cat[:, :, :, int((padsize - w_cut) / 2 * scale + 0.5):]))
+
         return y
 
     def cut_h_new(self, x_h_cut, h, w, h_cut, w_cut, padsize, shave, scale, batchsize):
@@ -797,14 +798,14 @@ class IPT_post():
         x_w_cut_unfold = self.reshape(
             x_w_cut_unfold, (x_w_cut_unfold.shape[0], -1, padsize, padsize))
         x_range = x_w_cut_unfold.shape[0] // batchsize + \
-            (x_w_cut_unfold.shape[0] % batchsize != 0)        
+            (x_w_cut_unfold.shape[0] % batchsize != 0)
         for i in range(x_range):
             if i == 0:
                 y_w_cut_unfold = self.model(
                     x_w_cut_unfold[i * batchsize:(i + 1) * batchsize, :, :, :])
             else:
                 y_w_cut_unfold = self.cc_0((y_w_cut_unfold,
-                                       self.model(x_w_cut_unfold[i * batchsize:(i + 1) * batchsize, :, :, :])))
+                                            self.model(x_w_cut_unfold[i * batchsize:(i + 1) * batchsize, :, :, :])))
         y_w_cut_unfold_shape_0 = y_w_cut_unfold.shape[0]
         fold_1 = _stride_fold_(padsize * scale,
                                output_shape=((h - h_cut) * scale,
@@ -823,7 +824,7 @@ class IPT_post():
         concat1 = self.cc_2((y_w_cut[:, :, :int(shave / 2 * scale), :], y_w_cut_inter))
         y_w_cut = self.cc_2((concat1, y_w_cut[:, :, (h - h_cut) * scale - int(shave / 2 * scale):, :]))
         return y_w_cut
-        
+
 class _stride_unfold_():
     '''stride'''
 
@@ -864,7 +865,7 @@ class _stride_unfold_():
                 org_j = leftup_idx_y[j]
                 fills = x[:, :, org_i:org_i + self.kernel_size,
                           org_j:org_j + self.kernel_size]
-                zeros2 = np.zeros(unf_x[:, :, :unf_i, unf_j:unf_j + self.kernel_size].shape)    
+                zeros2 = np.zeros(unf_x[:, :, :unf_i, unf_j:unf_j + self.kernel_size].shape)
                 concat1 = np.concatenate((zeros2, fills), axis=2)
                 zeros3 = np.zeros(unf_x[:, :, unf_i + self.kernel_size:, unf_j:unf_j + self.kernel_size].shape)
                 concat2 = np.concatenate((concat1, zeros3), axis=2)
@@ -904,19 +905,19 @@ class _stride_fold_():
         self.fold = _fold_(self.kernel_size, self.large_shape)
 
     def compute(self, x):
-        '''stride''' 
+        '''stride'''
         NumBlock_x = self.NumBlock_x
         NumBlock_y = self.NumBlock_y
         large_x = self.fold(x)
         large_x = large_x.asnumpy()
-        N, C, H, _ = large_x.shape
+        N, C, _, _ = large_x.shape
         leftup_idx_x = []
         leftup_idx_y = []
         for i in range(NumBlock_x):
             leftup_idx_x.append(i * self.kernel_size[0])
         for i in range(NumBlock_y):
             leftup_idx_y.append(i * self.kernel_size[1])
-        fold_x = np.zeros((N, C, (NumBlock_x - 1) * self.stride + self.kernel_size[0], (NumBlock_y - 1) * self.stride + self.kernel_size[1]), dtype=np.float32)
+        fold_x = np.zeros((N, C, (NumBlock_x - 1) * self.stride + self.kernel_size[0], (NumBlock_y - 1) * self.stride + self.kernel_size[1]), dtype=np.float32) #pylint: disable=line-too-long
         for i in range(NumBlock_x):
             for j in range(NumBlock_y):
                 fold_i = i * self.stride
@@ -935,7 +936,7 @@ class _stride_fold_():
                 concat3 = np.concatenate((zeros1, concat2), axis=3)
                 t4 = fold_x[:, :, :, fold_j + self.kernel_size[1]:]
                 zeros4 = np.zeros(t4.shape)
-                concat4 = np.concatenate((concat3,zeros4), axis=3)           
+                concat4 = np.concatenate((concat3, zeros4), axis=3)
                 fold_x += concat4
         y = Tensor(fold_x, mstype.float32)
         return y
