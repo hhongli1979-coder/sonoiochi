@@ -32,4 +32,3 @@ config = EasyDict({
     "lr_end": 0.00001,
     "lr_max": 0.1
 })
-

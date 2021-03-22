@@ -20,7 +20,6 @@ from mindspore import dataset
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
 from mindspore.train import Model
 
-from easydict import EasyDict
 from src.dataset import create_dataset_ImageNet
 from src.HarDNet import HarDNet85
 from src.EntropyLoss import CrossEntropySmooth

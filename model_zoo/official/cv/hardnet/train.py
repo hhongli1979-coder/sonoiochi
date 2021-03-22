@@ -118,7 +118,7 @@ if __name__ == '__main__':
 
     loss_scale = FixedLossScaleManager(config.loss_scale, drop_overflow_update=False)
 
-    model = Model(network, loss_fn=loss, optimizer=net_opt, 
+    model = Model(network, loss_fn=loss, optimizer=net_opt,
                   loss_scale_manager=loss_scale, metrics={'acc'}, amp_level="O3")
 
     # define callbacks
@@ -139,5 +139,5 @@ if __name__ == '__main__':
     print("Batch size: {}".format(config.batch_size))
     print("Class num: {}".format(config.class_num))
     print("======= Multiple Training begin========")
-    model.train(config.epoch_size-config.pretrain_epoch_size, train_dataset, 
+    model.train(config.epoch_size-config.pretrain_epoch_size, train_dataset,
                 callbacks=cb, sink_size=step_size, dataset_sink_mode=True)

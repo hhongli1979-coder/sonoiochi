@@ -98,7 +98,6 @@ HarDNet指的是Harmonic DenseNet: A low memory traffic network，其突出的�
 
 - 默认使用ImageNet2012数据集。您也可以将`$dataset_type`传入脚本，以便选择其他数据集。如需查看更多详情，请参考指定脚本。
 
-
 # 脚本说明
 
 ## 脚本及样例代码
@@ -129,22 +128,22 @@ HarDNet指的是Harmonic DenseNet: A low memory traffic network，其突出的�
 - 配置ImageNet数据集。
 
   ```python
-  "class_num": 1000                                 #数据集类数
-  "batch_size": 256								  #训练批次大小
-  "loss_scale": 1024								  #损失量表的浮点值
-  "momentum": 0.9                                   #动量
-  "weight_decay": 6e-5							  #权重的衰减值
-  "epoch_size": 150								  #总计训练epoch数
-  "pretrain_epoch_size": 0						  #预训练批次
-  "save_checkpoint": True							  #是否保存checkpoint文件
-  "save_checkpoint_epochs": 5						  #保存checkpoint的epoch频率
-  "keep_checkpoint_max": 10						  #只存最后一个keep_checkpoint_max检查点
-  "save_checkpoint_path": "/home/hardnet/result/"   #checkpoint文件保存的绝对全路径
-  "warmup_epochs": 5								  #预热次数
-  "lr_decay_mode": "cosine"						  #学习速率衰减模式，包括步长、多边形或默认
-  "lr_init": 0.05									  #初始学习率
-  "lr_end": 0.00001								  #结束学习率
-  "lr_max": 0.1									  #最大学习率
+  "class_num": 1000                                                     #数据集类数
+  "batch_size": 256                                                     #训练批次大小
+  "loss_scale": 1024                                                    #损失量表的浮点值
+  "momentum": 0.9                                                       #动量
+  "weight_decay": 6e-5                                                  #权重的衰减值
+  "epoch_size": 150                                                     #总计训练epoch数
+  "pretrain_epoch_size": 0                                              #预训练批次
+  "save_checkpoint": True                                               #是否保存checkpoint文件
+  "save_checkpoint_epochs": 5                                           #保存checkpoint的epoch频率
+  "keep_checkpoint_max": 10                                             #只存最后一个keep_checkpoint_max检查点
+  "save_checkpoint_path": "/home/hardnet/result/HarDNet-150_625.ckpt"   #checkpoint文件保存的绝对全路径
+  "warmup_epochs": 5                                                    #预热次数
+  "lr_decay_mode": "cosine"                                             #学习速率衰减模式，包括步长、多边形或默认
+  "lr_init": 0.05                                                       #初始学习率
+  "lr_end": 0.00001                                                     #结束学习率
+  "lr_max": 0.1                                                         #最大学习率
   ```
 
 更多配置细节请参考脚本`config.py`。
@@ -302,6 +301,7 @@ HarDNet指的是Harmonic DenseNet: A low memory traffic network，其突出的�
   acc = model.eval(predict_data)
   print("==============Acc: {} ==============".format(acc))
   ```
+
 ### 迁移学习
 
 待补充
