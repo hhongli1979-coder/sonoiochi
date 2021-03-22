@@ -43,9 +43,7 @@ int BNGradCPUKernel::ReSize() {
   return RET_OK;
 }
 
-int BNGradCPUKernel::Init() {
-  return ReSize();
-}
+int BNGradCPUKernel::Init() { return ReSize(); }
 
 int BNGradCPUKernel::Execute(int task_id) {
   auto *input_yt = in_tensors_.at(0);
