@@ -23,16 +23,14 @@ from ops_utils import WrapAndExport, SingleLayer
 BATCH, CHANNELS, HEIGHT, WIDTH = 2, 3, 32, 32
 
 def export(epoch_num=1):
-
-    context.set_context(mode=context.PYNATIVE_MODE,
-                        device_target="GPU", save_graphs=False)
+    context.set_context(mode=context.PYNATIVE_MODE, device_target="CPU", save_graphs=False)
     n = SingleLayer(nn.BatchNorm2d(CHANNELS, eps=1e-4), CHANNELS)
 
     x = Tensor(np.random.normal(10., 1., (BATCH,CHANNELS,HEIGHT,WIDTH)), mstype.float32)
     #x = Tensor(np.random.randn(BATCH,CHANNELS,HEIGHT,WIDTH), mstype.float32)
     optimizer = nn.Adam(n.trainable_params(), learning_rate=1e-5, beta1=0.9, beta2=0.999, eps=1e-4, use_locking=False, 
                          use_nesterov=False, weight_decay=0.0, loss_scale=1.0)
-    optimizer = nn.Momentum(n.trainable_params(), 1e-1, 0.9)
+    optimizer = nn.Momentum(n.trainable_params(), 1e-2, 0.9)                         
     WrapAndExport(n, None, optimizer, x, "bn", epoch_num, echo_grad=True)
 
 if __name__ == "__main__":
