@@ -3780,7 +3780,7 @@ class NMSWithMask(PrimitiveWithInfer):
         >>> nms = ops.NMSWithMask(0.1)
         >>> output_boxes, indices, mask = nms(inputs)
         >>> indices_np = indices.asnumpy()
-        >>> print(indeces_np[mask.asnumpy()])
+        >>> print(indices_np[mask.asnumpy()])
         [0 1 2]
     """
 
