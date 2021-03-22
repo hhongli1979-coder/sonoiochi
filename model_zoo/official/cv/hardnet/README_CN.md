@@ -245,7 +245,7 @@ HarDNet指的是Harmonic DenseNet: A low memory traffic network，其突出的�
 | 总时长                 | 单卡：72小时50分钟;  8卡：9小时14分钟          |
 | 参数(M)             | 13.0                                                        |
 | 微调检查点 | 280M (.ckpt文件)                                      |
-| 脚本                    | [googlenet脚本](https://gitee.com/mindspore/mindspore/tree/r0.7/model_zoo/official/cv/googlenet) |
+| 脚本                    | [hardnet脚本](https://gitee.com/warrior0/mindspore/tree/hardnet) |
 
 ### 推理性能
 

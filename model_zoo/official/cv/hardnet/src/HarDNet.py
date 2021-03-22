@@ -222,53 +222,35 @@ class HarDNet(nn.Cell):
             drop_rate = 0.05
 
         blks = len(n_layers)
-        # layers = OrderedDict()
         self.layers = nn.CellList()
-
-        # First Layer: Standard Conv3x3, Stride=2
-        # layers['FirstLayer'] = _ConvLayer(3, first_ch[0], kernel=3, stride=2, bias=False)
         self.layers.append(_ConvLayer(3, first_ch[0], kernel=3, stride=2, bias=False))
-
-        # Second Layer
-        # layers['SecondLayer'] = _ConvLayer(first_ch[0], first_ch[1], kernel=second_kernel)
         self.layers.append(_ConvLayer(first_ch[0], first_ch[1], kernel=second_kernel))
 
-        # Maxpooling or DWConv3x3 downsamping
         if max_pool:
-            # layers['Maxpooling'] = nn.MaxPool2d(kernel_size=3, stride=2)  # ? mode
             self.layers.append(nn.MaxPool2d(kernel_size=3, stride=2))
         else:
-            # layers['DWConv3x3'] = _DWConvLayer(first_ch[1], first_ch[1], stride=2)
             self.layers.append(_DWConvLayer(first_ch[1], first_ch[1], stride=2))
 
-        # build all HarDNet blocks
         ch = first_ch[1]
         for i in range(blks):
             blk = _HarDBlock(ch, gr[i], grmul, n_layers[i], dwconv=depth_wise)
             ch = blk.get_out_ch()
-            # layers['HarDBlock%d' % (i + 1)] = blk
             self.layers.append(blk)
 
             if i == blks - 1 and arch == 85:
-                # layers['Drop%d' % (i + 1)] = nn.Dropout(keep_prob=0.1)
                 self.layers.append(nn.Dropout(keep_prob=0.9))
 
-            # layers['ConvLayer%d' % (i + 1)] = _ConvLayer(ch, ch_list[i], kernel=1)
             self.layers.append(_ConvLayer(ch, ch_list[i], kernel=1))
             ch = ch_list[i]
             if downSamp[i] == 1:
                 if max_pool:
-                    # layers['MaxPooling%d' % (i + 1)] = nn.MaxPool2d(kernel_size=2, stride=2)
                     self.layers.append(nn.MaxPool2d(kernel_size=2, stride=2))
                 else:
-                    # layers['DWConv%d' % (i + 1)] = _DWConvLayer(ch, ch, stride=2)
                     self.layers.append(_DWConvLayer(ch, ch, stride=2))
-        # self.layer_list = nn.SequentialCell(layers)
         self.out_channels = ch_list[blks - 1]
         self.droprate = drop_rate
 
     def construct(self, x):
-        # x = self.layer_list(x)
         for layer in self.layers:
             x = layer(x)
 
@@ -283,16 +265,11 @@ class HarDNet(nn.Cell):
 class HarDNet68(nn.Cell):
     def __init__(self, num_classes):
         super(HarDNet68, self).__init__()
-        # self.model = _HarDNet68()
         self.net = HarDNet(depth_wise=False, arch=68, pretrained=False)
         out_channels = self.net.get_out_channels()
         drop_rate = self.net.get_drop_rate()
 
         self.head = _CommenHead(num_classes, out_channels, drop_rate)
-
-        """
-        # ?
-        """
 
     def construct(self, x):
         x = self.net(x)
