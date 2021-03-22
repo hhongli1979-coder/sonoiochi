@@ -673,7 +673,7 @@ class IPT_post():
         self.cc_0 = P.Concat(axis=0)
         self.cc_2 = P.Concat(axis=2)
         self.cc_3 = P.Concat(axis=3)
- 
+
     def set_scale(self, scale_idx):
         """ipt"""
         self.body.query_idx = scale_idx
