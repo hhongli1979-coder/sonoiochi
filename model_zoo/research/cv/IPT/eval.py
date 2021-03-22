@@ -46,11 +46,12 @@ def main():
     net_m.set_train(False)
     num_imgs = train_de_dataset.get_dataset_size()
     psnrs = np.zeros((num_imgs, 1))
+    inference = ipt.IPT_post(net_m, args)
     for batch_idx, imgs in enumerate(train_loader):
         lr = imgs['LR']
         hr = imgs['HR']
         hr_np = np.float32(hr.asnumpy())
-        pred = net_m.infrc(lr)
+        pred = inference.forward(lr)
         pred_np = np.float32(pred.asnumpy())
         pred_np = quantize(pred_np, 255)
         psnr = calc_psnr(pred_np, hr_np, 4, 255.0, y_only=True)
