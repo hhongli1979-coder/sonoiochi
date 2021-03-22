@@ -1,0 +1,109 @@
+import os
+import argparse
+import random
+import numpy as np
+import mindspore.nn as nn
+import mindspore.ops as ops
+from mindspore import Tensor
+from mindspore import dtype as mstype
+from mindspore.nn.loss import SoftmaxCrossEntropyWithLogits
+from mindspore import context
+from mindspore import dataset
+from mindspore.train.serialization import load_checkpoint, load_param_into_net
+from mindspore.train import Model
+from mindspore.nn.metrics import Accuracy
+
+from easydict import EasyDict
+from src.dataset import create_dataset_ImageNet
+from src.HarDNet import HarDNet68, HarDNet85
+from src.EntropyLoss import CrossEntropySmooth
+
+config = EasyDict({
+    "class_num": 1000,
+    "batch_size": 256,
+    "loss_scale": 1024,
+    "momentum": 0.9,
+    "weight_decay": 6e-5,
+    "epoch_size": 1,
+    "pretrain_epoch_size": 0,
+    "save_checkpoint": True,
+    "save_checkpoint_epochs": 10,
+    "keep_checkpoint_max": 10,
+    "save_checkpoint_path": '/root/xidian_wks/kqzhang/multipleImagenet/result/momentum/HarDNet-100_625.ckpt',
+    "warmup_epochs": 5,
+    "lr_decay_mode": "cosine",
+    "lr_init": 0.05,
+    "lr_end": 0.00001,
+    "lr_max": 0.1
+})
+
+
+random.seed(1)
+np.random.seed(1)
+dataset.config.set_seed(1)
+
+parser = argparse.ArgumentParser(description='Image classification')
+parser.add_argument('--use_hardnet', type=bool, default=True, help='Enable HarnetUnit')
+parser.add_argument('--device_target', type=str, default='Ascend', help='Device target')
+
+parser.add_argument('--dataset_path', type=str, default='/data/imagenet_original/val/',
+                    help='Dataset path')
+"""
+parser.add_argument('--dataset_path', type=str, default='/root/xidian_wks/mmq/cifar10-test/',
+                    help='Dataset path')
+                    """
+parser.add_argument('--ckpt_path', type=str,
+                    default='/home/hardnet/result/HarDNet-150_625.ckpt',
+                    help='if mode is test, must provide path where the trained ckpt file')
+parser.add_argument('--label_smooth_factor', type=float, default=0.1, help='label_smooth_factor')
+args = parser.parse_args()
+
+
+def test(ckpt_path):
+    target = args.device_target
+    # init context
+    device_id = 0
+    context.set_context(mode=context.GRAPH_MODE,
+                        device_target=target,
+                        save_graphs=False,
+                        device_id=device_id)
+
+    # dataset
+    """
+    predict_data = create_dataset_Cifar10(dataset_path=args.dataset_path, do_train=True, repeat_num=1,
+                           batch_size=config.batch_size, target=target)
+    """
+    predict_data = create_dataset_ImageNet(dataset_path=args.dataset_path,
+                                           do_train=False,
+                                           repeat_num=1,
+                                           batch_size=config.batch_size,
+                                           target=target)
+    step_size = predict_data.get_dataset_size()
+    if step_size == 0:
+        raise ValueError("Please check dataset size > 0 and batch_size <= dataset size")
+
+    # define net
+    network = HarDNet85(num_classes=config.class_num)
+
+    # load checkpoint
+    param_dict = load_checkpoint(ckpt_path)
+    load_param_into_net(network, param_dict)
+
+    # define loss, model
+    
+    loss = CrossEntropySmooth(smooth_factor=args.label_smooth_factor,
+                              num_classes=config.class_num)
+
+    model = Model(network, loss_fn=loss, metrics={'top_1_accuracy', 'top_5_accuracy'})
+    print("Dataset path: {}".format(args.dataset_path))
+    print("Ckpt path :{}".format(ckpt_path))
+    print("Class num: {}".format(config.class_num))
+    print("Backbone hardnet")
+    print("============== Starting Testing ==============")
+    acc = model.eval(predict_data)
+    print("==============Acc: {} ==============".format(acc))
+
+
+if __name__ == '__main__':
+    path = args.ckpt_path
+    test(path)
