@@ -87,7 +87,7 @@ std::unique_ptr<OperatorCoder> CPUConvolutionFP32CoderSelect(const std::vector<T
   conv_param->output_w_ = out_tensors.at(kOutputIndex)->Width();
   conv_param->output_channel_ = out_tensors.at(kOutputIndex)->Channel();
   conv_param->op_parameter_.thread_num_ = 1;
-  CheckIfUseWinograd(&use_winograd, &out_unit, conv_param);
+  use_winograd = CheckIfUseWinograd(&out_unit, conv_param);
   free(conv_param);
   std::unique_ptr<OperatorCoder> coder;
   if (kernel_h == 1 && kernel_w == 1) {
