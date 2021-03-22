@@ -5230,6 +5230,9 @@ class Range(PrimitiveWithCheck):
     Outputs:
        A 1-D Tensor, with the same type as the inputs.
 
+    Supported Platforms:
+        ``GPU``
+
     Examples:
         >>> start = Tensor(0, mstype.int32)
         >>> limit = Tensor(10, mstype.int32)
@@ -5237,9 +5240,6 @@ class Range(PrimitiveWithCheck):
         >>> output = ops.Range()(start, limit, delta)
         >>> print(output)
         [0, 4, 8]
-
-    Supported Platforms:
-        ``GPU``
     """
 
     @prim_attr_register
