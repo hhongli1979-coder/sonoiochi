@@ -120,7 +120,6 @@ HarDNet指的是Harmonic DenseNet: A low memory traffic network，其突出的�
         |   ├──HarDNet85.ckpt          //预训练权重
         ├── train.py               // 训练脚本
         ├── eval.py               // 评估脚本
-        
 ```
 
 ## 脚本参数
@@ -131,8 +130,8 @@ HarDNet指的是Harmonic DenseNet: A low memory traffic network，其突出的�
 
   ```python
   "class_num": 1000                                 #数据集类数
-  "batch_size": 256								  #训练批次大小		
-  "loss_scale": 1024								  #损失量表的浮点值	
+  "batch_size": 256								  #训练批次大小
+  "loss_scale": 1024								  #损失量表的浮点值
   "momentum": 0.9                                   #动量
   "weight_decay": 6e-5							  #权重的衰减值
   "epoch_size": 150								  #总计训练epoch数
@@ -173,7 +172,6 @@ HarDNet指的是Harmonic DenseNet: A low memory traffic network，其突出的�
 
   模型检查点保存在当前目录下。
 
-
 ### 分布式训练
 
 - Ascend处理器环境运行
@@ -194,7 +192,6 @@ HarDNet指的是Harmonic DenseNet: A low memory traffic network，其突出的�
   ...
   ...
   ```
-
 
 ## 评估过程
 
@@ -250,8 +247,8 @@ HarDNet指的是Harmonic DenseNet: A low memory traffic network，其突出的�
 | 微调检查点 | 280M (.ckpt文件)                                      |
 | 脚本                    | [googlenet脚本](https://gitee.com/mindspore/mindspore/tree/r0.7/model_zoo/official/cv/googlenet) |
 
-
 ### 推理性能
+
 #### ImageNet上的HarDNet
 
 | 参数          | Ascend                      |
@@ -281,7 +278,7 @@ HarDNet指的是Harmonic DenseNet: A low memory traffic network，其突出的�
                           device_id=device_id)
   
   # 加载未知数据集进行推理
-  predict_data = create_dataset_ImageNet(dataset_path=args.dataset_path,
+  predict_data = create_dataset_ImageNet(dataset_path=args.dataset_path,  
                                              do_train=False,
                                              repeat_num=1,
                                              batch_size=config.batch_size,
@@ -305,8 +302,6 @@ HarDNet指的是Harmonic DenseNet: A low memory traffic network，其突出的�
   acc = model.eval(predict_data)
   print("==============Acc: {} ==============".format(acc))
   ```
-
-
 ### 迁移学习
 
 待补充

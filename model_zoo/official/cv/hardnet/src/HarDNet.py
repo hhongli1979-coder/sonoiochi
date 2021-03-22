@@ -119,7 +119,6 @@ class _HarDBlock(nn.Cell):
         for i in range(n_layers):
             outch, inch, link = self.get_link(i + 1, in_channels, growth_rate, grmul)
             self.links.append(link)
-            use_relu = residual_out
             if dwconv:
                 layer = _CombConvLayer(inch, outch)
                 self.layer_list.append(layer)
@@ -152,7 +151,7 @@ class _HarDBlock(nn.Cell):
 
         t = len(layers_)
         out_ = []
-        for j in range(len(layers_)):
+        for j in enumerate(layers_):
             if (j == 0 and self.keepBase) or (j == t - 1) or (j % 2 == 1):
                 out_.append(layers_[j])
 
