@@ -69,6 +69,7 @@
 #include "minddata/dataset/kernels/image/resize_op.h"
 #ifndef ENABLE_ANDROID
 #include "minddata/dataset/kernels/image/resize_with_bbox_op.h"
+#include "minddata/dataset/kernels/image/rgb_to_bgr_op.h"
 #include "minddata/dataset/kernels/image/rgba_to_bgr_op.h"
 #include "minddata/dataset/kernels/image/rgba_to_rgb_op.h"
 #endif
@@ -1480,6 +1481,16 @@ Status ResizeWithBBoxOperation::to_json(nlohmann::json *out_json) {
   args["interpolation"] = interpolation_;
   *out_json = args;
   return Status::OK();
+}
+
+// RgbToBgrOperation.
+RgbToBgrOperation::RgbToBgrOperation() {}
+
+Status RgbToBgrOperation::ValidateParams() { return Status::OK(); }
+
+std::shared_ptr<TensorOp> RgbToBgrOperation::Build() {
+  std::shared_ptr<RgbToBgrOp> tensor_op = std::make_shared<RgbToBgrOp>();
+  return tensor_op;
 }
 
 // RgbaToBgrOperation.

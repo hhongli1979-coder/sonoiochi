@@ -38,6 +38,16 @@ def test_eager_resize():
 
     assert img.shape == (32, 32, 3)
 
+def test_eager_rgb2bgr():
+    img = np.fromfile("../data/dataset/apple.jpg", dtype=np.uint8)
+    logger.info("Image.type: {}, Image.shape: {}".format(type(img), img.shape))
+
+    img = C.Decode()(img)
+    img = C.RGB2BGR()(img)
+    logger.info("Image.type: {}, Image.shape: {}".format(type(img), img.shape))
+
+    assert img.shape == (2268, 4032, 3)
+
 def test_eager_rescale():
     img = cv2.imread("../data/dataset/apple.jpg")
     logger.info("Image.type: {}, Image.shape: {}".format(type(img), img.shape))

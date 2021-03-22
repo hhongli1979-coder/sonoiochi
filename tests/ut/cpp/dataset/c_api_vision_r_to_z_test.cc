@@ -196,8 +196,45 @@ TEST_F(MindDataTestPipeline, TestResizeWithBBoxSuccess) {
   iter->Stop();
 }
 
+TEST_F(MindDataTestPipeline, TestRGB2BGRSuccess) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestRGB2BGRSuccess.";
+  // Create an ImageFolder Dataset
+  std::string folder_path = datasets_root_path_ + "/testPK/data/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, false, std::make_shared<RandomSampler>(0, 1));
+  EXPECT_NE(ds, nullptr);
+
+  // Create objects for the tensor ops
+  std::shared_ptr<TensorTransform> decode(new mindspore::dataset::vision::Decode());
+  std::shared_ptr<TensorTransform> rgb_to_bgr(new mindspore::dataset::vision::RGB2GRAY());
+
+  ds = ds->Map({decode, rgb_to_bgr});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  iter->GetNextRow(&row);
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    MS_LOG(INFO) << "Tensor image shape: " << image.Shape();
+    iter->GetNextRow(&row);
+  }
+
+  EXPECT_EQ(i, 1);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
 TEST_F(MindDataTestPipeline, TestRGB2GRAYSucess) {
-  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestRGB2GRAYSucess.";
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestRGB2GRAYSuccess.";
   // Create an ImageFolder Dataset
   std::string folder_path = datasets_root_path_ + "/testPK/data/";
   std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<SequentialSampler>(0, 1));
