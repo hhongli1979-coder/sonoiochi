@@ -3,9 +3,7 @@ import mindspore.common.dtype as mstype
 import mindspore.dataset.engine as de
 import mindspore.dataset.vision.c_transforms as C
 import mindspore.dataset.transforms.c_transforms as C2
-from mindspore.dataset.vision import Inter
 from mindspore.communication.management import init, get_rank, get_group_size
-import numpy as np
 
 def create_dataset_ImageNet(dataset_path, do_train, repeat_num=1, batch_size=32, target="Ascend"):
     """
@@ -81,4 +79,3 @@ def _get_rank_info():
         rank_id = 0
 
     return rank_size, rank_id
-

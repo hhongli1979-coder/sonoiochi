@@ -1,21 +1,14 @@
-import os
 import argparse
 import random
 import numpy as np
-import mindspore.nn as nn
-import mindspore.ops as ops
-from mindspore import Tensor
-from mindspore import dtype as mstype
-from mindspore.nn.loss import SoftmaxCrossEntropyWithLogits
 from mindspore import context
 from mindspore import dataset
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
 from mindspore.train import Model
-from mindspore.nn.metrics import Accuracy
 
 from easydict import EasyDict
 from src.dataset import create_dataset_ImageNet
-from src.HarDNet import HarDNet68, HarDNet85
+from src.HarDNet import HarDNet85
 from src.EntropyLoss import CrossEntropySmooth
 
 config = EasyDict({
@@ -48,10 +41,6 @@ parser.add_argument('--device_target', type=str, default='Ascend', help='Device 
 
 parser.add_argument('--dataset_path', type=str, default='/data/imagenet_original/val/',
                     help='Dataset path')
-"""
-parser.add_argument('--dataset_path', type=str, default='/root/xidian_wks/mmq/cifar10-test/',
-                    help='Dataset path')
-                    """
 parser.add_argument('--ckpt_path', type=str,
                     default='/home/hardnet/result/HarDNet-150_625.ckpt',
                     help='if mode is test, must provide path where the trained ckpt file')
@@ -69,10 +58,6 @@ def test(ckpt_path):
                         device_id=device_id)
 
     # dataset
-    """
-    predict_data = create_dataset_Cifar10(dataset_path=args.dataset_path, do_train=True, repeat_num=1,
-                           batch_size=config.batch_size, target=target)
-    """
     predict_data = create_dataset_ImageNet(dataset_path=args.dataset_path,
                                            do_train=False,
                                            repeat_num=1,
@@ -90,7 +75,6 @@ def test(ckpt_path):
     load_param_into_net(network, param_dict)
 
     # define loss, model
-    
     loss = CrossEntropySmooth(smooth_factor=args.label_smooth_factor,
                               num_classes=config.class_num)
 

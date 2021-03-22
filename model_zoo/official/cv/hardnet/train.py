@@ -1,29 +1,20 @@
-from mindspore import context
 import os
 import math
-import random
 import argparse
 import ast
-import numpy as np
+from mindspore import context
 from mindspore import Tensor
-from mindspore import dataset as de
-import mindspore.ops as ops
-from mindspore import dtype as mstype
-from mindspore.parallel._auto_parallel_context import auto_parallel_context
-from mindspore.nn.optim.momentum import Momentum
 from mindspore.train.model import Model, ParallelMode
 from mindspore.train.callback import ModelCheckpoint, CheckpointConfig, LossMonitor, TimeMonitor
-from mindspore.nn.loss import SoftmaxCrossEntropyWithLogits
 from mindspore.train.loss_scale_manager import FixedLossScaleManager
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
-from mindspore.communication.management import init, get_rank, get_group_size
+from mindspore.communication.management import init
 import mindspore.nn as nn
 import mindspore.common.initializer as weight_init
-from easydict import EasyDict
 
 from src.dataset import create_dataset_ImageNet
-from src.lr_scheduler import get_lr, power_lr
-from src.HarDNet import HarDNet68, HarDNet85
+from src.lr_scheduler import get_lr
+from src.HarDNet import HarDNet85
 from src.EntropyLoss import CrossEntropySmooth
 from src.config import config
 
@@ -49,7 +40,7 @@ if __name__ == '__main__':
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", save_graphs=False)
     context.set_context(device_id=device_id, enable_auto_mixed_precision=True)
     context.set_auto_parallel_context(parallel_mode=ParallelMode.DATA_PARALLEL,
-                                      gradients_mean=True)    
+                                      gradients_mean=True)
     init()
 
     # create dataset
@@ -72,7 +63,7 @@ if __name__ == '__main__':
     lr = Tensor(lr)
 
     # define net
-    network = HarDNet68(num_classes=config.class_num)
+    network = HarDNet85(num_classes=config.class_num)
     print("----network----")
 
     # init weight
@@ -113,8 +104,7 @@ if __name__ == '__main__':
 
     loss_scale = FixedLossScaleManager(config.loss_scale, drop_overflow_update=False)
 
-    model = Model(network, loss_fn=loss, optimizer=net_opt, loss_scale_manager=loss_scale, metrics={'acc'}, 
-                  amp_level="O3")
+    model = Model(network, loss_fn=loss, optimizer=net_opt, loss_scale_manager=loss_scale, metrics={'acc'}, amp_level="O3")
 
     # define callbacks
     time_cb = TimeMonitor(data_size=step_size)
@@ -134,5 +124,4 @@ if __name__ == '__main__':
     print("Batch size: {}".format(config.batch_size))
     print("Class num: {}".format(config.class_num))
     print("======= Multiple Training begin========")
-    model.train(config.epoch_size-config.pretrain_epoch_size, train_dataset,callbacks=cb, 
-                sink_size=step_size, dataset_sink_mode=True)
+    model.train(config.epoch_size-config.pretrain_epoch_size, train_dataset, callbacks=cb, sink_size=step_size, dataset_sink_mode=True)

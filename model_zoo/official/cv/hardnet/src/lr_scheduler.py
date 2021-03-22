@@ -19,9 +19,9 @@ import numpy as np
 
 def power_lr(lr_init, total_epochs, steps_per_epoch):
     lr_each_step = []
-    for i in range(steps_per_epoch):
+    for _ in range(steps_per_epoch):
         lr_each_step.append(lr_init)
-    for i in range(total_epochs - 1):
+    for _ in range(total_epochs - 1):
         lr_init = lr_init - lr_init * 0.1
         for _ in range(steps_per_epoch):
             lr_each_step.append(lr_init)

@@ -1,12 +1,5 @@
-import math
-import os
-import numpy as np
 import mindspore.nn as nn
-import mindspore.ops as ops
 from mindspore.ops import operations as P
-from collections import OrderedDict
-from mindspore.common import initializer as init
-
 
 class GlobalAvgpooling(nn.Cell):
     """
@@ -306,5 +299,4 @@ class HarDNet85(nn.Cell):
     def construct(self, x):
         x = self.net(x)
         x = self.head(x)
-
         return x
