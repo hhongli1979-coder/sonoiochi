@@ -25,7 +25,7 @@ config = EasyDict({
     "save_checkpoint": True,
     "save_checkpoint_epochs": 10,
     "keep_checkpoint_max": 10,
-    "save_checkpoint_path": '/home/hardnet/result/HarDNet-150_625.ckpt',
+    "save_checkpoint_path": '/home/hardnet/result/',
     "warmup_epochs": 5,
     "lr_decay_mode": "cosine",
     "lr_init": 0.05,

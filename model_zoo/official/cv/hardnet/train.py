@@ -34,16 +34,18 @@ from src.config import config
 
 parser = argparse.ArgumentParser(description='Image classification with HarDNet on Imagenet')
 
-parser.add_argument('--dataset_path', type=str, default='/opt_data/xidian_wks/imagenet_original/train/',
+parser.add_argument('--dataset_path', type=str, default='/home/hardnet/imagenet_original/train/',
                     help='Dataset path')
-parser.add_argument('--run_distribute', type=ast.literal_eval, default=True, help='Run distribute')
 parser.add_argument('--device_target', type=str, default='Ascend', help='Device target')
 parser.add_argument('--device_num', type=int, default=8, help='Device num')
 parser.add_argument('--pre_trained', type=str, default=True)
 parser.add_argument('--pre_ckpt_path', type=str, default='src/HarDNet68.ckpt')
 parser.add_argument('--label_smooth_factor', type=float, default=0.1, help='label_smooth_factor')
-
+parser.add_argument('--isModelArts', type=ast.literal_eval, default=True)
 args = parser.parse_args()
+
+if args.isModelArts:
+    import moxing as mox
 
 if __name__ == '__main__':
     target = args.device_target
@@ -57,8 +59,19 @@ if __name__ == '__main__':
                                       gradients_mean=True)
     init()
 
-    # create dataset
-    train_dataset = create_dataset_ImageNet(dataset_path=args.dataset_path,
+    if args.isModelArts:
+        import moxing as mox
+        # download dataset from obs to cache
+        mox.file.copy_parallel(src_url=args.data_url, dst_url='/cache/dataset/device_' + os.getenv('DEVICE_ID'))
+        train_dataset_path = '/cache/dataset'
+        # create dataset
+        train_dataset = create_dataset_ImageNet(dataset_path=train_dataset_path,
+                                            do_train=True,
+                                            repeat_num=1,
+                                            batch_size=config.batch_size,
+                                            target=target)
+    else:
+        train_dataset = create_dataset_ImageNet(dataset_path=args.dataset_path,
                                             do_train=True,
                                             repeat_num=1,
                                             batch_size=config.batch_size,
@@ -128,7 +141,11 @@ if __name__ == '__main__':
     if config.save_checkpoint:
         config_ck = CheckpointConfig(save_checkpoint_steps=config.save_checkpoint_epochs * step_size,
                                      keep_checkpoint_max=config.keep_checkpoint_max)
-        ckpt_cb = ModelCheckpoint(prefix="HarDNet68", directory=ckpt_save_dir, config=config_ck)
+        if args_opt.isModelArts:
+            save_checkpoint_path = '/cache/train_output/device_' + os.getenv('DEVICE_ID') + '/'
+        else:
+            save_checkpoint_path = config.save_checkpoint_path
+        ckpt_cb = ModelCheckpoint(prefix="HarDNet68", directory=save_checkpoint_path, config=config_ck)
         cb += [ckpt_cb]
     for m in network.cells_and_names():
         print(m[0])
@@ -141,3 +158,5 @@ if __name__ == '__main__':
     print("======= Multiple Training begin========")
     model.train(config.epoch_size-config.pretrain_epoch_size, train_dataset,
                 callbacks=cb, sink_size=step_size, dataset_sink_mode=True)
+    if args.isModelArts:
+        mox.file.copy_parallel(src_url='/cache/train_output', dst_url=args.train_url)
