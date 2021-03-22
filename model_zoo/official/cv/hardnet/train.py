@@ -66,16 +66,16 @@ if __name__ == '__main__':
         train_dataset_path = '/cache/dataset'
         # create dataset
         train_dataset = create_dataset_ImageNet(dataset_path=train_dataset_path,
-                                            do_train=True,
-                                            repeat_num=1,
-                                            batch_size=config.batch_size,
-                                            target=target)
+                                                do_train=True,
+                                                repeat_num=1,
+                                                batch_size=config.batch_size,
+                                                target=target)
     else:
         train_dataset = create_dataset_ImageNet(dataset_path=args.dataset_path,
-                                            do_train=True,
-                                            repeat_num=1,
-                                            batch_size=config.batch_size,
-                                            target=target)
+                                                do_train=True,
+                                                repeat_num=1,
+                                                batch_size=config.batch_size,
+                                                target=target)
 
     step_size = train_dataset.get_dataset_size()
 
