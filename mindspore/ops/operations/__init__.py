@@ -42,7 +42,7 @@ from .debug_ops import (ImageSummary, InsertGradientOf, HookBackward, ScalarSumm
                         TensorSummary, HistogramSummary, Print, Assert)
 from .control_ops import ControlDepend, GeSwitch, Merge
 from .inner_ops import (ScalarCast, Randperm, NoRepeatNGram, LambApplyOptimizerAssign, LambApplyWeightAssign, MakeRefKey,
-                        FusedWeightScaleApplyMomentum, AdamWeightDecay)
+                        FusedWeightScaleApplyMomentum, AdamWeightDecay, AdamWeightDecayWithCond)
 
 from .math_ops import (Abs, ACos, Asin, Asinh, AddN, AccumulateNV2, AssignAdd, AssignSub, Atan2, BatchMatMul,
                        BitwiseAnd, BitwiseOr,
@@ -150,6 +150,7 @@ __all__ = [
     'LinSpace',
     'Adam',
     'AdamWeightDecay',
+    'AdamWeightDecayWithCond',
     'FusedSparseAdam',
     'FusedSparseLazyAdam',
     'AdamNoUpdateParam',

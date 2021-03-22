@@ -25,21 +25,55 @@ from mindspore._checkparam import Rel
 from mindspore.nn.optim.optimizer import Optimizer
 
 _adam_opt = C.MultitypeFuncGraph("adam_opt")
+_adam_opt_with_cond = C.MultitypeFuncGraph("adam_opt_with_cond")
 _scaler_one = Tensor(1, mstype.int32)
 _scaler_ten = Tensor(10, mstype.float32)
 
 @_adam_opt.register("Tensor", "Tensor", "Tensor", "Tensor", "Number", "Tensor", "Tensor", "Tensor",
                     "Tensor", "Bool", "Bool")
-def _update_run_kernel(beta1, beta2, eps, lr, weight_decay, param, m, v, gradient, decay_flags, optim_filter):
+def _update_run_kernel(beta1, beta2, eps, lr, weight_decay, param, m, v, gradient, decay_flag, optim_filter):
     """
     Update parameters by AdamWeightDecay op.
     """
     if optim_filter:
         adam = P.AdamWeightDecay()
-        if decay_flags:
-            next_param = adam(param, m, v, lr, beta1, beta2, eps, Tensor(weight_decay, mstype.float32), gradient)
+        if decay_flag:
+            next_param = adam(param, m, v, lr, beta1, beta2, eps, weight_decay, gradient)
         else:
-            next_param = adam(param, m, v, lr, beta1, beta2, eps, Tensor(0.0, mstype.float32), gradient)
+            next_param = adam(param, m, v, lr, beta1, beta2, eps, 0.0, gradient)
+        return next_param
+    return gradient
+
+@_adam_opt_with_cond.register("Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Number", "Tensor", "Tensor",
+                              "Tensor", "Tensor", "Bool", "Bool")
+def _update_run_op_with_cond(beta1, beta2, eps, lr, overflow, weight_decay, param, m, v, gradient, decay_flag,
+                             optim_filter):
+    """
+    Update parameters.
+
+    Args:
+        beta1 (Tensor): The exponential decay rate for the 1st moment estimations. Should be in range (0.0, 1.0).
+        beta2 (Tensor): The exponential decay rate for the 2nd moment estimations. Should be in range (0.0, 1.0).
+        eps (Tensor): Term added to the denominator to improve numerical stability. Should be greater than 0.
+        lr (Tensor): Learning rate.
+        overflow (Tensor): Whether overflow occurs.
+        weight_decay (Number): Weight decay. Should be equal to or greater than 0.
+        param (Tensor): Parameters.
+        m (Tensor): m value of parameters.
+        v (Tensor): v value of parameters.
+        gradient (Tensor): Gradient of parameters.
+        decay_flag (bool): Applies weight decay or not.
+        optim_filter (bool): Applies parameter update or not.
+
+    Returns:
+        Tensor, the new value of v after updating.
+    """
+    if optim_filter:
+        adam = P.AdamWeightDecayWithCond()
+        if decay_flag:
+            next_param = adam(param, m, v, lr, beta1, beta2, eps, weight_decay, gradient, overflow)
+        else:
+            next_param = adam(param, m, v, lr, beta1, beta2, eps, 0.0, gradient, overflow)
         return next_param
     return gradient
 
@@ -252,6 +286,7 @@ class AdamWeightDecayForBert(Optimizer):
         eps (float): Term added to the denominator to improve numerical stability. Default: 1e-6.
             Should be greater than 0.
         weight_decay (float): Weight decay (L2 penalty). It must be equal to or greater than 0. Default: 0.0.
+        is_fused (bool): If true, use FusedWeightDecayWithCond. Default: False.
 
     Inputs:
         - **gradients** (tuple[Tensor]) - The gradients of `params`, the shape is the same as `params`.
@@ -282,7 +317,7 @@ class AdamWeightDecayForBert(Optimizer):
         >>> loss = nn.SoftmaxCrossEntropyWithLogits()
         >>> model = Model(net, loss_fn=loss, optimizer=optim)
    """
-    def __init__(self, params, learning_rate=1e-3, beta1=0.9, beta2=0.999, eps=1e-6, weight_decay=0.0):
+    def __init__(self, params, learning_rate=1e-3, beta1=0.9, beta2=0.999, eps=1e-6, weight_decay=0.0, is_fused=False):
         super(AdamWeightDecayForBert, self).__init__(learning_rate, params, weight_decay)
         _check_param_value(beta1, beta2, eps, self.cls_name)
         self.beta1 = Tensor(np.array([beta1]).astype(np.float32))
@@ -295,6 +330,7 @@ class AdamWeightDecayForBert(Optimizer):
         self.op_cast = P.Cast()
         self.op_reshape = P.Reshape()
         self.op_shape = P.Shape()
+        self.is_fused = is_fused
 
     def construct(self, gradients, overflow):
         """AdamWeightDecayForBert"""
@@ -303,17 +339,21 @@ class AdamWeightDecayForBert(Optimizer):
                             self.op_reshape(overflow, (())), mstype.bool_)
         beta1 = self.op_select(cond, self.op_cast(F.tuple_to_array((1.0,)), mstype.float32), self.beta1)
         beta2 = self.op_select(cond, self.op_cast(F.tuple_to_array((1.0,)), mstype.float32), self.beta2)
+        if self.is_fused:
+            func = _adam_opt_with_cond
+        else:
+            func = _adam_opt
         if self.is_group:
             if self.is_group_lr:
-                optim_result = self.hyper_map(F.partial(_adam_opt, self.beta1, self.beta2, self.eps),
+                optim_result = self.hyper_map(F.partial(func, self.beta1, self.beta2, self.eps),
                                               lr, self.weight_decay, self.parameters, self.moments1, self.moments2,
                                               gradients, self.decay_flags, self.optim_filter)
             else:
-                optim_result = self.hyper_map(F.partial(_adam_opt, beta1, beta2, self.eps, lr, overflow),
+                optim_result = self.hyper_map(F.partial(func, beta1, beta2, self.eps, lr, overflow),
                                               self.weight_decay, self.parameters, self.moments1, self.moments2,
                                               gradients, self.decay_flags, self.optim_filter)
         else:
-            optim_result = self.hyper_map(F.partial(_adam_opt, self.beta1, self.beta2, self.eps, lr, self.weight_decay),
+            optim_result = self.hyper_map(F.partial(func, self.beta1, self.beta2, self.eps, lr, self.weight_decay),
                                           self.parameters, self.moments1, self.moments2,
                                           gradients, self.decay_flags, self.optim_filter)
         if self.use_parallel:

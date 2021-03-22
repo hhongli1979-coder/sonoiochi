@@ -35,7 +35,8 @@ class AdamWeightDecayGpuKernel : public GpuKernel {
         beta2_size_(0),
         epsilon_size_(0),
         decay_size_(0),
-        gradient_size_(0) {}
+        gradient_size_(0),
+        cond_(false) {}
 
   ~AdamWeightDecayGpuKernel() override = default;
 
@@ -54,15 +55,30 @@ class AdamWeightDecayGpuKernel : public GpuKernel {
     float *epsilon = GetDeviceAddress<float>(inputs, 6);
     float *decay = GetDeviceAddress<float>(inputs, 7);
     T *gradient = GetDeviceAddress<T>(inputs, 8);
+    if (cond_) {
+      float *cond = GetDeviceAddress<float>(inputs, 9);
+      float cond_to_host = 0;
+      CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_,
+                                 cudaMemcpyAsync(&cond_to_host, cond, sizeof(float), cudaMemcpyDeviceToHost,
+                                                 reinterpret_cast<cudaStream_t>(stream_ptr)),
+                                 "cudaMemcpy failed.")
+      if (cond_to_host > 0.9) {
+        return true;
+      }
+    }
     AdamWeightDecayOp(inputs[0]->size / sizeof(T), gradient, lr, beta1, beta2, epsilon, decay, variable, m, v,
                       reinterpret_cast<cudaStream_t>(stream_ptr));
     return true;
   }
 
   bool Init(const CNodePtr &kernel_node) override {
+    kernel_node_ = kernel_node;
+    auto kernel_name = AnfAlgo::GetCNodeName(kernel_node);
+    cond_ = (kernel_name == "AdamWeightDecayWithCond");
     size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
-    if (input_num != 9) {
-      MS_LOG(ERROR) << "Input number is " << input_num << ", but adam needs 9 inputs.";
+    size_t expect_input_num = cond_ ? 10 : 9;
+    if (input_num != expect_input_num) {
+      MS_LOG(ERROR) << "Input number is " << input_num << ", but adam needs" << expect_input_num << " inputs.";
       return false;
     }
 
@@ -111,6 +127,9 @@ class AdamWeightDecayGpuKernel : public GpuKernel {
     input_size_list_.push_back(epsilon_size_);
     input_size_list_.push_back(decay_size_);
     input_size_list_.push_back(gradient_size_);
+    if (cond_) {
+      input_size_list_.push_back(sizeof(float));
+    }
     output_size_list_.push_back(0);
     output_size_list_.push_back(0);
     output_size_list_.push_back(0);
@@ -126,7 +145,7 @@ class AdamWeightDecayGpuKernel : public GpuKernel {
   size_t epsilon_size_;
   size_t decay_size_;
   size_t gradient_size_;
-
+  bool cond_;
   std::vector<size_t> input_size_list_;
   std::vector<size_t> output_size_list_;
   std::vector<size_t> workspace_size_list_;
