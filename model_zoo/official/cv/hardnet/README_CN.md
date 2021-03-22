@@ -275,7 +275,7 @@ HarDNet指的是Harmonic DenseNet: A low memory traffic network，其突出的�
                           device_target=target,
                         save_graphs=False,
                           device_id=device_id)
-  
+
   # 加载未知数据集进行推理
   predict_data = create_dataset_ImageNet(dataset_path=args.dataset_path,  
                                              do_train=False,
