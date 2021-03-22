@@ -3775,15 +3775,13 @@ class NMSWithMask(PrimitiveWithInfer):
         ``Ascend`` ``GPU``
 
     Examples:
-        >>> bbox = np.array([[0.4, 0.2, 0.4, 0.3, 0.1], [0.4, 0.3, 0.6, 0.8, 0.7]])
-        >>> bbox[:, 2] += bbox[:, 0]
-        >>> bbox[:, 3] += bbox[:, 1]
+        >>> bbox = np.array([[100.0, 100.0, 150.0, 168.0, 0.63], [166.0, 70.0, 312.0, 190.0, 0.55], [12.0, 190.0, 300.0, 389.0, 0.9], [28.0, 130.0, 134.0, 302.0, 0.3]])
         >>> inputs = Tensor(bbox, mindspore.float32)
-        >>> nms = ops.NMSWithMask(0.5)
+        >>> nms = ops.NMSWithMask(0.1)
         >>> output_boxes, indices, mask = nms(inputs)
         >>> indices_np = indices.asnumpy()
-        >>> print(indices_np[mask.asnumpy()])
-        [0 1]
+        >>> print(indeces_np[mask.asnumpy()])
+        [0 1 2]
     """
 
     @prim_attr_register
