@@ -24,6 +24,8 @@ config = EasyDict({
     "pretrain_epoch_size": 0,
     "save_checkpoint": True,
     "save_checkpoint_epochs": 10,
+    "image_height": 224,
+    "image_width": 224,
     "keep_checkpoint_max": 10,
     "save_checkpoint_path": '/home/hardnet/result/',
     "warmup_epochs": 5,

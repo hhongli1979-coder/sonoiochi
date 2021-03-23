@@ -1,7 +1,5 @@
 # 目录
 
-[View English](./README.md)
-
 <!-- TOC -->
 
 - [目录](#目录)
@@ -79,13 +77,13 @@ HarDNet指的是Harmonic DenseNet: A low memory traffic network，其突出的�
 
   ```python
   # 运行训练示例
-  python train.py > train.log 2>&1 &
+  python3 train.py > train.log 2>&1 &
 
   # 运行分布式训练示例
   sh scripts/run_train.sh rank_table.json
 
   # 运行评估示例
-  python eval.py > eval.log 2>&1 &
+  python3 eval.py > eval.log 2>&1 &
   或
   sh run_eval.sh
   ```
@@ -119,6 +117,7 @@ HarDNet指的是Harmonic DenseNet: A low memory traffic network，其突出的�
         |   ├──HarDNet85.ckpt          //预训练权重
         ├── train.py               // 训练脚本
         ├── eval.py               // 评估脚本
+        ├── export.py             //将checkpoint文件导出到air/onnx下
 ```
 
 ## 脚本参数
