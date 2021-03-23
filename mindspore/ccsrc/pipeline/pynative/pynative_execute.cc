@@ -1522,6 +1522,15 @@ py::object ForwardExecutor::RunOpInMs(const OpExecInfoPtr &op_exec_info, Pynativ
   auto result = BaseRefToPyData(outputs);
   ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, false);
   *status = PYNATIVE_SUCCESS;
+  auto target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  if (target == kCPUDevice && !(grad()->grad_flag() && grad()->in_grad_process())) {
+    auto output_value = PyAttrValue(result);
+    MS_EXCEPTION_IF_NULL(output_value);
+    std::vector<tensor::TensorPtr> output_tensors;
+    TensorValueToTensor(output_value, &output_tensors);
+    std::for_each(output_tensors.begin(), output_tensors.end(),
+                  [&](const tensor::TensorPtr &tensor) { tensor->set_device_address(nullptr); });
+  }
   MS_LOG(INFO) << "End run op [" << op_exec_info->op_name << "] with backend policy ms";
   return result;
 }
