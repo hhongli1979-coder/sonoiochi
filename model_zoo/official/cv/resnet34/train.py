@@ -31,6 +31,7 @@ if __name__ == '__main__':
                         help='training on modelart or not, default is False')
     parser.add_argument('--data_url', required=True, default=None, help='Location of data')
     parser.add_argument('--train_url', required=True, default=None, help='Location of training outputs.')
+    parser.add_argument('--ckpt_url', required=True, default=None, help='Location of ckpt.')
     args = parser.parse_args()
 
     target = "Ascend"
@@ -45,12 +46,14 @@ if __name__ == '__main__':
 
     if args.modelart:
         import moxing as mox
-        data_path = '/cache/data'
+        data_path = '/cache/data_path'
         mox.file.copy_parallel(src_url=args.data_url, dst_url=data_path)
-        data_path = '/cache/data/'
+        tar_command = "tar -xvf /cache/data_path/imagenet_original.tar.gz -C /cache/data_path/"
+        os.system(tar_command)
+        data_path = '/cache/data_path/imagenet_original/'
     else:
         data_path = args.data_url
-    data_path_train = os.path.join(data_path, "train")
+    data_path_train = os.path.join(data_path, 'train')
 
     # create dataset
     dataset_train = create_dataset(dataset_path=data_path_train, do_train=True,
@@ -84,7 +87,6 @@ if __name__ == '__main__':
                 warmup_epochs=config.warmup_epochs,
                 total_epochs=config.epoch_size,
                 steps_per_epoch=step_size)
-
     lr = Tensor(lr)
 
     decayed_params = []
@@ -121,3 +123,7 @@ if __name__ == '__main__':
 
     model.train(epoch=config.epoch_size, train_dataset=dataset_train, callbacks=cb,
                 dataset_sink_mode=dataset_sink_mode)
+
+    if args.modelart:
+        import moxing as mox
+        mox.file.copy_parallel(src_url=ckpt_save_dir, dst_url=args.ckpt_url)
