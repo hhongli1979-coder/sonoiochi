@@ -41,7 +41,6 @@ if args.device_target == "Ascend":
     context.set_context(device_id=args.device_id)
 
 if __name__ == '__main__':
-    
     net = HarDNet85(num_classes=config.class_num)
 
     assert config.checkpoint_path is not None, "config.checkpoint_path is None."
