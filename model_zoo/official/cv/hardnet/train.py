@@ -65,7 +65,7 @@ if __name__ == '__main__':
         import moxing as mox
         # download dataset from obs to cache
         mox.file.copy_parallel(src_url=args.data_url, dst_url='/cache/dataset/device_' + os.getenv('DEVICE_ID'))
-        train_dataset_path = '/cache/dataset'
+        train_dataset_path = '/cache/dataset/device_' + os.getenv('DEVICE_ID')
         # create dataset
         train_dataset = create_dataset_ImageNet(dataset_path=train_dataset_path,
                                                 do_train=True,
