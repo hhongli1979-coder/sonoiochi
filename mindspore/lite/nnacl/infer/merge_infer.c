@@ -48,10 +48,6 @@ int MergeInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **
   }
 #endif
 
-  if (!parameter->infer_flag_) {
-    return NNACL_INFER_INVALID;
-  }
-
   const TensorC *const *left_part_inputs = inputs;
   size_t left_part_inputs_size = inputs_size / 2;
 
