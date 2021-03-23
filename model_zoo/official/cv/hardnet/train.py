@@ -51,6 +51,7 @@ if args.isModelArts:
 
 if __name__ == '__main__':
     target = args.device_target
+    config.save_checkpoint_path = '/cache/train_output'
     ckpt_save_dir = config.save_checkpoint_path
 
     # init context
@@ -137,7 +138,7 @@ if __name__ == '__main__':
                   loss_scale_manager=loss_scale, metrics={'acc'}, amp_level="O3")
 
     # define callbacks
-    time_cb = TimeMonitor(data_size=step_size)
+    time_cb = TimeMonitor(data_size=train_dataset.get_dataset_size())
     loss_cb = LossMonitor()
     cb = [time_cb, loss_cb]
     if config.save_checkpoint:
@@ -147,10 +148,9 @@ if __name__ == '__main__':
             save_checkpoint_path = '/cache/train_output/device_' + os.getenv('DEVICE_ID') + '/'
         else:
             save_checkpoint_path = config.save_checkpoint_path
-        ckpt_cb = ModelCheckpoint(prefix="HarDNet85", directory=save_checkpoint_path, config=config_ck)
+        ckpt_cb = ModelCheckpoint(prefix="HarDNet85",
+                                  directory='/cache/train_output/device_' + os.getenv('DEVICE_ID') +'/', config=config_ck)
         cb += [ckpt_cb]
-    for m in network.cells_and_names():
-        print(m[0])
 
     print("\n\n========================")
     print("Dataset path: {}".format(args.dataset_path))
@@ -158,7 +158,7 @@ if __name__ == '__main__':
     print("Batch size: {}".format(config.batch_size))
     print("Class num: {}".format(config.class_num))
     print("======= Multiple Training begin========")
-    model.train(config.epoch_size-config.pretrain_epoch_size, train_dataset,
-                callbacks=cb, sink_size=step_size, dataset_sink_mode=True)
+    model.train(config.epoch_size, train_dataset,
+                callbacks=cb, dataset_sink_mode=True)
     if args.isModelArts:
         mox.file.copy_parallel(src_url='/cache/train_output', dst_url=args.train_url)
