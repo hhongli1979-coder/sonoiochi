@@ -149,7 +149,8 @@ if __name__ == '__main__':
         else:
             save_checkpoint_path = config.save_checkpoint_path
         ckpt_cb = ModelCheckpoint(prefix="HarDNet85",
-                                  directory='/cache/train_output/device_' + os.getenv('DEVICE_ID') +'/', config=config_ck)
+                                  directory='/cache/train_output/device_' + os.getenv('DEVICE_ID') +'/',
+                                  config=config_ck)
         cb += [ckpt_cb]
 
     print("\n\n========================")
