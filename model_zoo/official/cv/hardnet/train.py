@@ -143,7 +143,7 @@ if __name__ == '__main__':
     if config.save_checkpoint:
         config_ck = CheckpointConfig(save_checkpoint_steps=config.save_checkpoint_epochs * step_size,
                                      keep_checkpoint_max=config.keep_checkpoint_max)
-        if args_opt.isModelArts:
+        if args.isModelArts:
             save_checkpoint_path = '/cache/train_output/device_' + os.getenv('DEVICE_ID') + '/'
         else:
             save_checkpoint_path = config.save_checkpoint_path
