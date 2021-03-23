@@ -3267,6 +3267,16 @@ class ScatterNd(PrimitiveWithInfer):
         ``Ascend`` ``GPU``
 
     Examples:
+        + Example 1: Scatter [9, 0, 7, 3] by indices [3, 4, 1, 8] in a 1-D tensor
+        >>> op = ops.ScatterNd()
+        >>> indices = Tensor(np.array([3, 4, 1, 8]), mindspore.int32)
+        >>> updates = Tensor(np.array([8, 9, 7, 3]), mindspore.int32)
+        >>> shape = (10)
+        >>> output = op(indices, updates, shape)
+        >>> print(output)
+        [0 7 0 8 9 0 0 0 3 0]
+ 
+        + Example 2: Scatter [3.2, 1.1] by indices [[0, 1], [1, 1]] in a 2-D tensor
         >>> op = ops.ScatterNd()
         >>> indices = Tensor(np.array([[0, 1], [1, 1]]), mindspore.int32)
         >>> updates = Tensor(np.array([3.2, 1.1]), mindspore.float32)
