@@ -2891,16 +2891,16 @@ class StridedSlice(PrimitiveWithInfer):
         Tensor.
         The output is explained by following example.
 
-            - In the 0th dimension, begin is 1, end is 2, and strides is 1,
-              because :math:`1+1=2\geq2`, the interval is :math:`[1,2)`.
-              Thus, return the element with :math:`index = 1` in 0th dimension, i.e., [[3, 3, 3], [4, 4, 4]].
-            - In the 1st dimension, similarly, the interval is :math:`[0,1)`.
-              Based on the return value of the 0th dimension, return the element with :math:`index = 0`,
-              i.e., [3, 3, 3].
-            - In the 2nd dimension, similarly, the interval is :math:`[0,3)`.
-              Based on the return value of the 1st dimension, return the element with :math:`index = 0,1,2`,
-              i.e., [3, 3, 3].
-            - Finally, the output is [3, 3, 3].
+        - In the 0th dimension, begin is 1, end is 2, and strides is 1,
+          because :math:`1+1=2\geq2`, the interval is :math:`[1,2)`.
+          Thus, return the element with :math:`index = 1` in 0th dimension, i.e., [[3, 3, 3], [4, 4, 4]].
+        - In the 1st dimension, similarly, the interval is :math:`[0,1)`.
+          Based on the return value of the 0th dimension, return the element with :math:`index = 0`,
+          i.e., [3, 3, 3].
+        - In the 2nd dimension, similarly, the interval is :math:`[0,3)`.
+          Based on the return value of the 1st dimension, return the element with :math:`index = 0,1,2`,
+          i.e., [3, 3, 3].
+        - Finally, the output is [3, 3, 3].
 
     Raises:
         TypeError: If `begin_mask`, `end_mask`, `ellipsis_mask`, `new_axis_mask` or `shrink_axis_mask` is not an int.
@@ -3382,7 +3382,7 @@ class TensorScatterUpdate(PrimitiveWithInfer):
     vectors. For each index vector, there must be a corresponding value in `update`. If
     the depth of each index tensor matches the rank of `input_x`, then each index
     vector corresponds to a scalar in `input_x` and each update updates a scalar. If
-    the depth of each index tensor is less than the rnak of `input_x`, then each index
+    the depth of each index tensor is less than the rank of `input_x`, then each index
     vector corresponds to a slice in `input_x`, and each update updates a slice.
 
     The order in which updates are applied is nondeterministic, meaning that if there
@@ -5017,7 +5017,7 @@ class Sort(PrimitiveWithInfer):
         return x_dtype, mstype.tensor_type(mstype.int32)
 
 
-class EmbeddingLookup(PrimitiveWithInfer):
+class EmbeddingLookup(PrimitiveWithCheck):
     """
     Returns a slice of input tensor based on the specified indices.
 
@@ -5063,28 +5063,13 @@ class EmbeddingLookup(PrimitiveWithInfer):
         self.init_prim_io_names(inputs=['params', 'indices', 'offset'],
                                 outputs=['output'])
 
-    def __infer__(self, params, indices, offset):
+    def __check__(self, params, indices, offset):
         validator.check_subclass("params", params['dtype'], mstype.tensor, self.name)
         validator.check_tensor_dtype_valid("indices", indices['dtype'], mstype.int_type, self.name)
         validator.check_subclass("offset", offset['dtype'], mstype.int_, self.name)
         params_shp = params['shape']
         if len(params_shp) > 2:
             raise ValueError("The dimension of 'params' in EmbeddingLookup must <= 2, but got %d." % len(params_shp))
-        out_shape = indices['shape'] + params_shp[1:]
-        if 'max_shape' in indices:
-            out_max_shape = indices['max_shape'] + params_shp[1:]
-        else:
-            out_max_shape = out_shape
-        if 'min_shape' in indices:
-            out_min_shape = indices['min_shape'] + params_shp[1:]
-        else:
-            out_min_shape = out_shape
-        out = {'shape': out_shape,
-               'dtype': params['dtype'],
-               'value': None,
-               'max_shape': out_max_shape,
-               'min_shape': out_min_shape}
-        return out
 
 
 class GatherD(PrimitiveWithInfer):

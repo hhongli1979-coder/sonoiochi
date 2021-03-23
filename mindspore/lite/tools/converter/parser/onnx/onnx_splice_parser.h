@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,24 +14,21 @@
  * limitations under the License.
  */
 
-#ifndef LITE_MINDSPORE_LITE_TOOLS_CONVERTER_OPS_IF_H_
-#define LITE_MINDSPORE_LITE_TOOLS_CONVERTER_OPS_IF_H_
-#include <vector>
-#include <memory>
-#include "ops/primitive_c.h"
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_ONNX_SPLICE_PARSER_H
+#define MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_ONNX_SPLICE_PARSER_H
 
-using mindspore::ops::PrimitiveC;
+#include "tools/converter/parser/onnx/onnx_node_parser.h"
+#include "tools/converter/parser/onnx/onnx_node_parser_registry.h"
 
 namespace mindspore {
 namespace lite {
-constexpr auto kNameIf = "If";
-class If : public PrimitiveC {
+class OnnxSpliceParser : public OnnxNodeParser {
  public:
-  If() : PrimitiveC(kNameIf) {}
-  ~If() = default;
-  MS_DECLARE_PARENT(If, PrimitiveC);
+  OnnxSpliceParser() : OnnxNodeParser("Splice") {}
+  ~OnnxSpliceParser() override = default;
+
+  ops::PrimitiveC *Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) override;
 };
 }  // namespace lite
 }  // namespace mindspore
-
-#endif  // LITE_MINDSPORE_LITE_TOOLS_CONVERTER_OPS_IF_H_
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_ONNX_SPLICE_PARSER_H
