@@ -17,7 +17,7 @@
 #include "src/ops/adam.h"
 #include "src/ops/primitive_c.h"
 #include "src/ops/populate/populate_register.h"
-
+using mindspore::schema::PrimitiveType_Adam;
 namespace mindspore {
 namespace lite {
 OpParameter *PopulateAdamParameter(const mindspore::lite::PrimitiveC *primitive) {
@@ -31,6 +31,6 @@ OpParameter *PopulateAdamParameter(const mindspore::lite::PrimitiveC *primitive)
   return param;
 }
 
-Registry AdamParameterRegistry(schema::PrimitiveType_Adam, PopulateAdamParameter);
+REG_POPULATE(PrimitiveType_Adam, PopulateAdamParameter)
 }  // namespace lite
 }  // namespace mindspore
