@@ -201,8 +201,6 @@ class CpuSampling : public Sampling {
 
   Status SaveTimeStampToFile();
 
-  Status SaveSamplingItervalToFile();
-
   ExecutionTree *tree_ = nullptr;              // ExecutionTree pointer
   std::vector<std::shared_ptr<BaseCpu>> cpu_;  // CPU information of device/process/op
   TimeStamp time_stamp_;                       // Time stamp

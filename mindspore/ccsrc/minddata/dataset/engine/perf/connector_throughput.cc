@@ -15,6 +15,7 @@
  */
 
 #include <sys/stat.h>
+#include <sys/fcntl.h>
 #include <fstream>
 #include <iterator>
 #include <algorithm>
@@ -98,8 +99,12 @@ Status ConnectorThroughput::SaveToFile() {
   if (path.Exists()) {
     MS_LOG(DEBUG) << file_path_ << " exists";
     try {
+      int8_t fd = open(file_path_.c_str(), O_RDONLY);
+      fcntl(fd, LOCK_EX);
       std::ifstream file(file_path_);
       file >> output;
+      fcntl(fd, LOCK_UN);
+      close(fd);
     } catch (const std::exception &err) {
       RETURN_STATUS_UNEXPECTED("Invalid file, failed to open json file: " + file_path_ +
                                ", please delete it and try again!");
@@ -128,9 +133,13 @@ Status ConnectorThroughput::SaveToFile() {
     col++;
   }
 
+  int8_t fd = open(file_path_.c_str(), O_WRONLY);
+  fcntl(fd, LOCK_EX);
   // Discard the content of the file when opening.
   std::ofstream os(file_path_, std::ios::trunc);
   os << output;
+  fcntl(fd, LOCK_UN);
+  close(fd);
   return Status::OK();
 }
 

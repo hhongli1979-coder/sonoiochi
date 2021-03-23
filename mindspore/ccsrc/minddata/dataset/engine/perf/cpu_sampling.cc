@@ -16,6 +16,7 @@
 #include "minddata/dataset/engine/perf/cpu_sampling.h"
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID) && !defined(__APPLE__)
 #include <sys/syscall.h>
+#include <sys/fcntl.h>
 #endif
 #include <math.h>
 #include <algorithm>
@@ -162,10 +163,17 @@ Status DeviceCpu::SaveToFile(const std::string &file_path) {
   json output;
   if (path.Exists()) {
     MS_LOG(DEBUG) << file_path << " exists already";
-    std::ifstream file(file_path);
-    file >> output;
-  } else {
-    output["sampling_interval"] = GlobalContext::config_manager()->monitor_sampling_interval();
+    try {
+      int fd = open(file_path.c_str(), O_RDONLY);
+      fcntl(fd, LOCK_EX);
+      std::ifstream file(file_path);
+      file >> output;
+      fcntl(fd, LOCK_UN);
+      close(fd);
+    } catch (const std::exception &err) {
+      RETURN_STATUS_UNEXPECTED("Invalid file, failed to open json file: " + file_path +
+                               ", please delete it and try again!");
+    }
   }
 
   std::vector<int8_t> user_util;
@@ -188,10 +196,13 @@ Status DeviceCpu::SaveToFile(const std::string &file_path) {
                            {"runable_processes", running_process_},
                            {"context_switch_count", context_switch_count_}};
 
+  int fd = open(file_path.c_str(), O_WRONLY);
+  fcntl(fd, LOCK_EX);
   // Discard the content of the file when opening.
   std::ofstream os(file_path, std::ios::trunc);
   os << output;
-
+  fcntl(fd, LOCK_UN);
+  close(fd);
   MS_LOG(INFO) << "Save device CPU success.";
   return Status::OK();
 }
@@ -386,11 +397,20 @@ Status OperatorCpu::SaveToFile(const std::string &file_path) {
   json output;
   if (path.Exists()) {
     MS_LOG(DEBUG) << file_path << "already exist.";
-    std::ifstream file(file_path);
-    file >> output;
+    try {
+      int fd = open(file_path.c_str(), O_RDONLY);
+      fcntl(fd, LOCK_EX);
+      std::ifstream file(file_path);
+      file >> output;
+      fcntl(fd, LOCK_UN);
+      close(fd);
+    } catch (const std::exception &err) {
+      RETURN_STATUS_UNEXPECTED("Invalid file, failed to open json file: " + file_path +
+                               ", please delete it and try again!");
+    }
   }
 
-  uint8_t index = 0;
+  uint_8 index = 0;
   json OpWriter;
   for (auto op_id = -1; op_id < id_count; op_id++) {
     std::vector<uint16_t> user_util;
@@ -409,9 +429,13 @@ Status OperatorCpu::SaveToFile(const std::string &file_path) {
   }
   output["op_info"] = OpWriter;
 
+  int fd = open(file_path.c_str(), O_WRONLY);
+  fcntl(fd, LOCK_EX);
   // Discard the content of the file when opening.
   std::ofstream os(file_path, std::ios::trunc);
   os << output;
+  fcntl(fd, LOCK_UN);
+  close(fd);
 
   MS_LOG(INFO) << "Save device CPU success.";
   return Status::OK();
@@ -532,10 +556,17 @@ Status ProcessCpu::SaveToFile(const std::string &file_path) {
   json output;
   if (path.Exists()) {
     MS_LOG(DEBUG) << file_path << "already exist.";
-    std::ifstream file(file_path);
-    file >> output;
-  } else {
-    output["sampling_interval"] = GlobalContext::config_manager()->monitor_sampling_interval();
+    try {
+      int fd = open(file_path.c_str(), O_RDONLY);
+      fcntl(fd, LOCK_EX);
+      std::ifstream file(file_path);
+      file >> output;
+      fcntl(fd, LOCK_UN);
+      close(fd);
+    } catch (const std::exception &err) {
+      RETURN_STATUS_UNEXPECTED("Invalid file, failed to open json file: " + file_path +
+                               ", please delete it and try again!");
+    }
   }
 
   std::vector<int16_t> user_util;
@@ -547,9 +578,14 @@ Status ProcessCpu::SaveToFile(const std::string &file_path) {
 
   output["process_info"] = {{"user_utilization", user_util}, {"sys_utilization", sys_util}};
   output["cpu_processor_num"] = cpu_processor_num;
+
+  int fd = open(file_path.c_str(), O_WRONLY);
+  fcntl(fd, LOCK_EX);
   // Discard the content of the file when opening.
   std::ofstream os(file_path, std::ios::trunc);
   os << output;
+  fcntl(fd, LOCK_UN);
+  close(fd);
 
   MS_LOG(INFO) << "Save process CPU success.";
   return Status::OK();
@@ -578,28 +614,30 @@ Status CpuSampling::SaveTimeStampToFile() {
   Path path = Path(file_path_);
   json output;
   if (path.Exists()) {
-    std::ifstream file(file_path_);
-    file >> output;
+    try {
+      int fd = open(file_path_.c_str(), O_RDONLY);
+      fcntl(fd, LOCK_EX);
+      std::ifstream file(file_path_);
+      file >> output;
+      fcntl(fd, LOCK_UN);
+      close(fd);
+    } catch (const std::exception &err) {
+      RETURN_STATUS_UNEXPECTED("Invalid file, failed to open json file: " + file_path_ +
+                               ", please delete it and try again!");
+    }
+  } else {
+    // save sampling interval in the first time
+    output["sampling_interval"] = GlobalContext::config_manager()->monitor_sampling_interval();
   }
   output["time_stamp"] = time_stamp_;
+
+  int fd = open(file_path_.c_str(), O_WRONLY);
+  fcntl(fd, LOCK_EX);
+  // Discard the content of the file when opening.
   std::ofstream os(file_path_, std::ios::trunc);
   os << output;
-
-  return Status::OK();
-}
-
-Status CpuSampling::SaveSamplingItervalToFile() {
-  // If the file is already exist, simply add the data to corresponding field.
-  Path path = Path(file_path_);
-  json output;
-  if (path.Exists()) {
-    std::ifstream file(file_path_);
-    file >> output;
-  }
-  output["sampling_interval"] = GlobalContext::config_manager()->monitor_sampling_interval();
-  std::ofstream os(file_path_, std::ios::trunc);
-  os << output;
-
+  fcntl(fd, LOCK_UN);
+  close(fd);
   return Status::OK();
 }
 
@@ -636,11 +674,8 @@ Status CpuSampling::Analyze() {
 
 // Save profiling data to file
 Status CpuSampling::SaveToFile() {
-  // Save time stamp to json file
+  // Save time stamp and sampling interval to json file
   RETURN_IF_NOT_OK(SaveTimeStampToFile());
-
-  // Save time stamp to json file
-  RETURN_IF_NOT_OK(SaveSamplingItervalToFile());
 
   // Save cpu information to json file
   for (auto cpu : cpu_) {
