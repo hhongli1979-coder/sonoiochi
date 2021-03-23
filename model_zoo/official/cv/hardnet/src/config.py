@@ -20,7 +20,7 @@ config = EasyDict({
     "loss_scale": 1024,
     "momentum": 0.9,
     "weight_decay": 6e-5,
-    "epoch_size": 1,
+    "epoch_size": 150,
     "pretrain_epoch_size": 0,
     "save_checkpoint": True,
     "save_checkpoint_epochs": 10,
