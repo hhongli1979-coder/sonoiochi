@@ -33,8 +33,10 @@ class GlobalAvgpooling(nn.Cell):
 
         return x
 
-#convlayer
 class _ConvLayer(nn.Cell):
+    """
+    convlayer
+    """
     def __init__(self, in_channels, out_channels, kernel=3, stride=1, dropout=0.9, bias=False):
         super(_ConvLayer, self).__init__()
         self.ConvLayer_Conv = nn.Conv2d(in_channels, out_channels,
@@ -53,8 +55,10 @@ class _ConvLayer(nn.Cell):
 
         return out
 
-#dwconvlayer
 class _DWConvLayer(nn.Cell):
+    """
+    dwconvlayer
+    """
     def __init__(self, in_channels, out_channels, stride=1, bias=False):
         super(_DWConvLayer, self).__init__()
 
@@ -72,8 +76,10 @@ class _DWConvLayer(nn.Cell):
 
         return out
 
-#combconvlayer
 class _CombConvLayer(nn.Cell):
+    """
+    combconvlayer
+    """
     def __init__(self, in_channels, out_channels, kernel=1, stride=1, dropout=0.9, bias=False):
         super(CombConvLayer, self).__init__()
         self.CombConvLayer_Conv = _ConvLayer(in_channels, out_channels, kernel=kernel)
@@ -88,6 +94,9 @@ class _CombConvLayer(nn.Cell):
 class _HarDBlock(nn.Cell):
     """the HarDBlock function"""
     def get_link(self, layer, bash_ch, growth_rate, grmul):
+        """
+        link all layers
+        """
         if layer == 0:
             return bash_ch, 0, []
         out_channels = growth_rate
@@ -115,7 +124,6 @@ class _HarDBlock(nn.Cell):
         self.keepBase = keepBase
         self.links = []
         self.layer_list = nn.CellList()
-
         self.out_channels = 0
 
         for i in range(n_layers):
@@ -130,11 +138,13 @@ class _HarDBlock(nn.Cell):
 
             if (i % 2 == 0) or (i == n_layers - 1):
                 self.out_channels += outch
-
+ 
         self.concate = P.Concat(axis=1)
-    
-    #construct all parameters
+
     def construct(self, x):
+        """"
+        construct all parameters
+        """
         layers_ = [x]
 
         for layer in range(len(self.layer_list)):
@@ -265,8 +275,10 @@ class HarDNet(nn.Cell):
     def get_drop_rate(self):
         return self.droprate
 
-#harnet68
 class HarDNet68(nn.Cell):
+    """
+    hardnet68
+    """
     def __init__(self, num_classes):
         super(HarDNet68, self).__init__()
         self.net = HarDNet(depth_wise=False, arch=68, pretrained=False)
@@ -281,8 +293,10 @@ class HarDNet68(nn.Cell):
 
         return x
 
-#hardnet85
 class HarDNet85(nn.Cell):
+    """
+    hardnet85
+    """
     def __init__(self, num_classes):
         super(HarDNet85, self).__init__()
         self.net = HarDNet(depth_wise=False, arch=85, pretrained=False)

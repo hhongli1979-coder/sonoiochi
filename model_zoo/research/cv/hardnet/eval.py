@@ -45,8 +45,8 @@ parser.add_argument('--ckpt_path', type=str,
 parser.add_argument('--label_smooth_factor', type=float, default=0.1, help='label_smooth_factor')
 args = parser.parse_args()
 
-#run eval
 def test(ckpt_path):
+    """run eval"""
     target = args.device_target
     # init context
     device_id = 0
