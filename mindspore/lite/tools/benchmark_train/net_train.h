@@ -67,6 +67,7 @@ class MS_API NetTrainFlags : public virtual FlagParser {
     AddFlag(&NetTrainFlags::accuracy_threshold_, "accuracyThreshold", "Threshold of accuracy", 0.5);
     AddFlag(&NetTrainFlags::layer_checksum_, "layerCheckSum", "layer output checksum print (debug)", false);
     AddFlag(&NetTrainFlags::enable_fp16_, "enableFp16", "Enable float16", false);
+    AddFlag(&NetTrainFlags::loss_name_, "lossName", "loss layer name", "");
   }
 
   ~NetTrainFlags() override = default;
@@ -98,6 +99,7 @@ class MS_API NetTrainFlags : public virtual FlagParser {
   std::string resize_dims_in_ = "";
   bool layer_checksum_ = false;
   std::vector<std::vector<int64_t>> resize_dims_;
+  std::string loss_name_ = "";
 };
 
 class MS_API NetTrain {

@@ -29,6 +29,24 @@ std::string fmt_str(int fmt) {
   }
 }
 
+std::string TensorType(int type) {
+  std::string res;
+  switch (type) {
+    case 0:
+      res = "ValueNode";
+      break;
+    case 1:
+      res = "ParamNode";
+      break;
+    case 2:
+      res = "CNode";
+      break;
+    default:
+      res = std::to_string(type);
+  }
+  return res;
+}
+
 std::string data_type_str(int datatype) {
   std::string res;
   switch (datatype) {
@@ -40,6 +58,9 @@ std::string data_type_str(int datatype) {
       break;
     case mindspore::kNumberTypeUInt8:
       res = "uint8";
+      break;
+    case mindspore::kNumberTypeInt32:
+      res = "int32";
       break;
     default:
       res = std::to_string(datatype);
@@ -134,7 +155,7 @@ void printTensor(const Tensor *tensor) {
     int i;
   } val;
 
-  std::cout << "tensor type: " << tensor->nodeType() << "\n";
+  std::cout << "tensor type: " << TensorType(tensor->nodeType()) << "\n";
   std::cout << "format:" << fmt_str(tensor->format()) << "\n";
   std::cout << "data type:" << data_type_str(tensor->dataType()) << "\n";
   std::cout << "dim: ";

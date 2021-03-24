@@ -73,6 +73,7 @@ class BertNetworkWithLoss_gd(M.nn.Cell):
             student_rep = selected_student_seq_output[0]
             rep_loss += self.loss_mse(student_rep, label)
             total_loss += rep_loss
+            print('total lost shape=',total_loss.shape)
         return self.cast(total_loss, mstype.float32)
 
 class BertTrainCell(M.nn.Cell):
@@ -144,10 +145,14 @@ input_data = [input_ids, token_type_id, input_mask]
 
 net.set_train(True)
 y = net(input_ids,token_type_id,input_mask,label)
-print(y)
-export(net, *input_data, label, file_name="tinybert_train", file_format='MINDIR')
+net.set_train(False)
+y=net(input_ids,token_type_id,input_mask,label)
+print('y=', y.shape)
+
+export(net, input_ids ,token_type_id,input_mask,label, file_name="tinybert_train", file_format='MINDIR')
 saveT(input_ids, '../train_io/tinybert_input1.bin')
 saveT(token_type_id, '../train_io/tinybert_input2.bin')
 saveT(input_mask, '../train_io/tinybert_input3.bin')
-
+saveT(label, '../train_io/tinybert_input4.bin')
+saveT(y,'../train_io/tinybert_output1.bin')
 #saveInOut("../train_io/tiny_bert", x, label, net, epoch=epoch_num)
