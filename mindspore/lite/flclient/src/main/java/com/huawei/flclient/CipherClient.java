@@ -1,49 +1,31 @@
 package com.huawei.flclient;
-//import java.awt.*;
-import java.io.IOException;
 import java.io.UnsupportedEncodingException;
 import java.nio.ByteBuffer;
 import java.security.NoSuchAlgorithmException;
-import java.security.Security;
 import java.security.spec.InvalidKeySpecException;
 import java.time.LocalDateTime;
 import java.util.*;
-
 import com.google.flatbuffers.FlatBufferBuilder;
-
 import com.huawei.flclient.cipher.*;
 import com.huawei.flclient.cipher.Random;
 import mindspore.schema.*;
-import org.omg.PortableInterceptor.SYSTEM_EXCEPTION;
-
 import java.math.BigInteger;
 import java.util.concurrent.TimeoutException;
-
-import javax.crypto.Cipher;
-import javax.xml.ws.Response;
-
+import static com.huawei.flclient.FLParameter.TIME_OUT;
 import static java.lang.Math.min;
-//import sun.misc.SharedSecrets;
 
-//import javax.swing.*;
 
 public class CipherClient {
-    private FLCommunication flCommunication;
-
-    private boolean ifAsync;
-    private boolean use_elb;
-    private String ip;
-    private int port;
-    private int serverNum;
-
-    private String fl_name;
-    private String fl_id;
-    private final int iteration;
-    private int featureSize;
-    private int seedSize = 32;
+    private static final int SEED_SIZE = 32;
+    private static final int IVEC_LEN = 16;
     private int getKeyTimes = 0;
     private int getShareSecretTimes = 0;
     private int maxGetTimes = 5;
+
+    private FLCommunication flCommunication;
+    private FLParameter flParameter = FLParameter.getInstance();
+    private final int iteration;
+    private int featureSize;
     private int t;                            // t-out-of-n in share secrets
     private List<byte[]> cKey = new ArrayList<>();
     private List<byte[]> sKey = new ArrayList<>();
@@ -67,33 +49,26 @@ public class CipherClient {
     private Random random = new Random();
 
 
-    public CipherClient(String fl_id, int iter, String ip, int port, int minSecretNum, byte[] prime, int featureSize, boolean ifAsync, boolean use_elb, int serverNum) {     // t: t-out-of-n
+    public CipherClient(int iter, int minSecretNum, byte[] prime, int featureSize) {     // t: t-out-of-n
         flCommunication = FLCommunication.getInstance();
         try {
-            flCommunication.setTimeOut(1200);
+            if (flParameter.getTimeOut() != 0)
+                flCommunication.setTimeOut(flParameter.getTimeOut());
+            else
+                flCommunication.setTimeOut(TIME_OUT);
         } catch (TimeoutException e) {
             System.out.println("catch time out for flCommunication! ");
             e.printStackTrace();
         }
-        this.fl_name = "hello";
-        this.fl_id = fl_id;
         this.iteration = iter;
-        this.featureSize = featureSize;  //need todo
-        this.ip = ip;
-        this.port = port;
+        this.featureSize = featureSize;
         this.t = minSecretNum;
-        this.ifAsync = ifAsync;
-        this.use_elb = use_elb;
-
-        this.serverNum = serverNum;
         this.prime = prime;
         this.featureMask = new float[this.featureSize];
     }
 
     //set private
-    public void setFl_id(String fl_id) {
-        this.fl_id = fl_id;
-    }
+
 
     public void setNextRequestTime(String nextRequestTime) {
         this.nextRequestTime = nextRequestTime;
@@ -122,9 +97,6 @@ public class CipherClient {
     }
 
     //get private
-    public String getFl_id() {
-        return fl_id;
-    }
 
     public String getNextRequestTime() {
         return nextRequestTime;
@@ -167,7 +139,7 @@ public class CipherClient {
     }
 
     public void genIndividualSecret() {
-        byte[] key = new byte[seedSize];
+        byte[] key = new byte[SEED_SIZE];
         random.GetRandomBytes(key);
         setB_u(key);
     }
@@ -190,7 +162,7 @@ public class CipherClient {
         int j = 0;
         for (int i=0; i<size; i++) {
             String v_fl_id = u1ClientList.get(i);
-            if (fl_id.equals(v_fl_id)) {
+            if (flParameter.getFlID().equals(v_fl_id)) {
                 continue;
             } else {
                 ShareSecret shareSecret = new ShareSecret();
@@ -218,7 +190,7 @@ public class CipherClient {
         for (String key : clientPublicKeyList.keySet()) {
             ClientPublicKey curPublicKey = clientPublicKeyList.get(key);
             String v_fl_id = curPublicKey.getFl_id();
-            if (fl_id.equals(v_fl_id)) {
+            if (flParameter.getFlID().equals(v_fl_id)) {
                 continue;
             } else {
                 byte[] secret1 = keyAgreement.keyAgreement(cKey.get(1), curPublicKey.getC_pk().getArray());
@@ -265,7 +237,7 @@ public class CipherClient {
             System.arraycopy(s_share, 0, allSecret, 4 + s_index.length + b_index.length, s_share.length);
             System.arraycopy(b_share, 0, allSecret, 4 + s_index.length + b_index.length + s_share.length, b_share.length);
             // encrypt:
-            byte[] ivec_in = new byte[16];
+            byte[] ivec_in = new byte[IVEC_LEN];
             AESEncrypt aesEncrypt = new AESEncrypt(c_uvKeys.get(v_fl_id), ivec_in, "CBC");
             byte[] encrypt_data = aesEncrypt.Encrypt(c_uvKeys.get(v_fl_id), allSecret);
             array.setSize(encrypt_data.length);
@@ -300,7 +272,7 @@ public class CipherClient {
         for (int i=0; i<size; i++) {
             String v_fl_id = u2_uClientList.get(i);
             ClientPublicKey curPublicKey = clientPublicKeyList.get(v_fl_id);
-            if (fl_id.equals(v_fl_id)) {
+            if (flParameter.getFlID().equals(v_fl_id)) {
                 continue;
             } else {
                 byte[] salt = new byte[0];
@@ -311,13 +283,13 @@ public class CipherClient {
                 random.RandomAESCTR(noise_s_uv, featureSize, secret);
 
                 int sign;
-                if (fl_id.compareTo(v_fl_id) > 0)
+                if (flParameter.getFlID().compareTo(v_fl_id) > 0)
                     sign = 1 ;
                 else
                     sign = -1;
 
                 //todo test:
-                System.out.println("[PairWiseMask] fl_id_u: "+fl_id+" fl_id_v: "+v_fl_id);
+                System.out.println("[PairWiseMask] fl_id_u: " + flParameter.getFlID() + " fl_id_v: " + v_fl_id);
                 System.out.print("[PairWiseMask] ");
                 int tag =0;
                 for (int j=0; j<noise_s_uv.size(); j++) {
@@ -372,7 +344,7 @@ public class CipherClient {
             String v_fl_id = encryptShare.getFl_id();
             byte[] share = encryptShare.getShare().getArray();
             //decrypt:
-            byte[] ivec_in = new byte[16];
+            byte[] ivec_in = new byte[IVEC_LEN];
             AESEncrypt aesEncrypt = new AESEncrypt(c_uvKeys.get(v_fl_id), ivec_in, "CBC");
             byte[] decryptShare = aesEncrypt.Decrypt(c_uvKeys.get(v_fl_id), share);
             int s_size = (int) decryptShare[0];
@@ -425,9 +397,9 @@ public class CipherClient {
 
     //round0: for requestExchangeKeys
     public FLClientStatus requestExchangeKeys() {
-        System.out.println("[PairWiseMask] ==============request fl_id: "+fl_id+"==============");
-        String url = Common.generateUrl(use_elb, ip, port, serverNum);
-        System.out.println("[PairWiseMask] ==============requestExchangeKeys url: "+url+"==============");
+        System.out.println("[PairWiseMask] ==============request fl_id: " + flParameter.getFlID() + "==============");
+        String url = Common.generateUrl(flParameter.isUseElb(), flParameter.getIp(), flParameter.getPort(), flParameter.getServerNum());
+        System.out.println("[PairWiseMask] ==============requestExchangeKeys url: " + url + "==============");
         genDHKeyPairs();
 
         // todo for test:
@@ -440,7 +412,7 @@ public class CipherClient {
         byte[] c_pk = cKey.get(0);
         byte[] s_pk = sKey.get(0);
         FlatBufferBuilder fbbuilder = new FlatBufferBuilder();
-        int id = fbbuilder.createString(fl_id);
+        int id = fbbuilder.createString(flParameter.getFlID());
         int cpk = RequestExchangeKeys.createCPkVector(fbbuilder, c_pk);
         int spk = RequestExchangeKeys.createSPkVector(fbbuilder, s_pk);
         String dateTime = LocalDateTime.now().toString();
@@ -448,43 +420,16 @@ public class CipherClient {
         int exchangeKeysRoot = RequestExchangeKeys.createRequestExchangeKeys(fbbuilder, id, cpk, spk, iteration, time);
         fbbuilder.finish(exchangeKeysRoot);
         byte[] msg = fbbuilder.sizedByteArray();
-        if (ifAsync) {
-            try {
-                flCommunication.asyncRequest(url + "/exchangeKeys", msg, new IAsyncCallBack() {
-                    @Override
-                    public FLClientStatus onFailure(IOException exception) {
-                        exception.printStackTrace();
-                        return FLClientStatus.FAILED;
-                    }
-
-                    @Override
-                    public FLClientStatus onResponse(byte[] msg) {
-                        ByteBuffer buffer = ByteBuffer.wrap(msg);
-                        ResponseExchangeKeys responseExchangeKeys = ResponseExchangeKeys.getRootAsResponseExchangeKeys(buffer);
-                        FLClientStatus status = judgeRequestExchangeKeys(responseExchangeKeys);
-                        return status;
-                    }
-                });
-            } catch (Exception e) {
-                e.printStackTrace();
-                return FLClientStatus.FAILED;
-
-            }
-        } else {
-            try{
-                byte[] responseData =  flCommunication.syncRequest(url + "/exchangeKeys", msg);
-                ByteBuffer buffer = ByteBuffer.wrap(responseData);
-                ResponseExchangeKeys responseExchangeKeys = ResponseExchangeKeys.getRootAsResponseExchangeKeys(buffer);
-                FLClientStatus status = judgeRequestExchangeKeys(responseExchangeKeys);
-                return status;
-            } catch (Exception e) {
-                e.printStackTrace();
-                return FLClientStatus.FAILED;
-            }
-
+        try{
+            byte[] responseData =  flCommunication.syncRequest(url + "/exchangeKeys", msg);
+            ByteBuffer buffer = ByteBuffer.wrap(responseData);
+            ResponseExchangeKeys responseExchangeKeys = ResponseExchangeKeys.getRootAsResponseExchangeKeys(buffer);
+            FLClientStatus status = judgeRequestExchangeKeys(responseExchangeKeys);
+            return status;
+        } catch (Exception e) {
+            e.printStackTrace();
+            return FLClientStatus.FAILED;
         }
-
-        return FLClientStatus.SUCCESS;
     }
 
     public FLClientStatus judgeRequestExchangeKeys(ResponseExchangeKeys bufData){
@@ -516,50 +461,25 @@ public class CipherClient {
 
     //round0: for getExchangeKeys
     public FLClientStatus getExchangeKeys() {
-        String url = Common.generateUrl(use_elb, ip, port, serverNum);
+        String url = Common.generateUrl(flParameter.isUseElb(), flParameter.getIp(), flParameter.getPort(), flParameter.getServerNum());
         System.out.println("[PairWiseMask] ==============getExchangeKeys url: "+url+"==============");
         FlatBufferBuilder fbbuilder = new FlatBufferBuilder();
-        int id = fbbuilder.createString(fl_id);
+        int id = fbbuilder.createString(flParameter.getFlID());
         String dateTime = LocalDateTime.now().toString();
         int time = fbbuilder.createString(dateTime);
         int getexchangeKeysRoot = GetExchangeKeys.createGetExchangeKeys(fbbuilder, id, iteration, time);
         fbbuilder.finish(getexchangeKeysRoot);
         byte[] msg = fbbuilder.sizedByteArray();
-        if (ifAsync) {
-            try {
-                flCommunication.asyncRequest(url + "/getKeys", msg, new IAsyncCallBack() {
-                    @Override
-                    public FLClientStatus onFailure(IOException exception) {
-                        exception.printStackTrace();
-                        return FLClientStatus.FAILED;
-                    }
-
-                    @Override
-                    public FLClientStatus onResponse(byte[] msg) {
-                        ByteBuffer buffer = ByteBuffer.wrap(msg);
-                        ReturnExchangeKeys returnExchangeKeys = ReturnExchangeKeys.getRootAsReturnExchangeKeys(buffer);
-                        FLClientStatus status = judgeGetExchangeKeys(returnExchangeKeys);
-                        return status;
-                    }
-                });
-            }catch (Exception e) {
-                e.printStackTrace();
-                return FLClientStatus.FAILED;
-            }
-        } else {
-            try{
-                byte[] responseData =  flCommunication.syncRequest(url + "/getKeys", msg);
-                ByteBuffer buffer = ByteBuffer.wrap(responseData);
-                ReturnExchangeKeys returnExchangeKeys = ReturnExchangeKeys.getRootAsReturnExchangeKeys(buffer);
-                FLClientStatus status = judgeGetExchangeKeys(returnExchangeKeys);
-                return status;
-            } catch (Exception e) {
-                e.printStackTrace();
-                return FLClientStatus.FAILED;
-            }
-
+        try{
+            byte[] responseData =  flCommunication.syncRequest(url + "/getKeys", msg);
+            ByteBuffer buffer = ByteBuffer.wrap(responseData);
+            ReturnExchangeKeys returnExchangeKeys = ReturnExchangeKeys.getRootAsReturnExchangeKeys(buffer);
+            FLClientStatus status = judgeGetExchangeKeys(returnExchangeKeys);
+            return status;
+        } catch (Exception e) {
+            e.printStackTrace();
+            return FLClientStatus.FAILED;
         }
-        return FLClientStatus.SUCCESS;
     }
 
     public FLClientStatus judgeGetExchangeKeys(ReturnExchangeKeys bufData){
@@ -617,7 +537,7 @@ public class CipherClient {
 
     //round1: for requestShareSecrets
     public FLClientStatus requestShareSecrets() throws Exception {
-        String url = Common.generateUrl(use_elb, ip, port, serverNum);
+        String url = Common.generateUrl(flParameter.isUseElb(), flParameter.getIp(), flParameter.getPort(), flParameter.getServerNum());
         System.out.println("[PairWiseMask] ==============requestShareSecrets url: "+url+"==============");
         genIndividualSecret();  // b_u
         genEncryptExchangedKeys(); //c_uv
@@ -636,7 +556,7 @@ public class CipherClient {
         }
 
         FlatBufferBuilder fbbuilder = new FlatBufferBuilder();
-        int id = fbbuilder.createString(fl_id);
+        int id = fbbuilder.createString(flParameter.getFlID());
         String dateTime = LocalDateTime.now().toString();
         int time = fbbuilder.createString(dateTime);
         int clientShareSize = clientShareList.size();
@@ -660,43 +580,17 @@ public class CipherClient {
             int requestShareSecretsRoot = RequestShareSecrets.createRequestShareSecrets(fbbuilder, id, encrypted_shares, iteration, time);
             fbbuilder.finish(requestShareSecretsRoot);
             byte[] msg = fbbuilder.sizedByteArray();
-            if (ifAsync) {
-                try {
-                    flCommunication.asyncRequest(url + "/shareSecrets", msg, new IAsyncCallBack() {
-                        @Override
-                        public FLClientStatus onFailure(IOException exception) {
-                            exception.printStackTrace();
-                            return FLClientStatus.FAILED;
-                        }
-
-                        @Override
-                        public FLClientStatus onResponse(byte[] msg) {
-                            ByteBuffer buffer = ByteBuffer.wrap(msg);
-                            ResponseShareSecrets responseShareSecrets = ResponseShareSecrets.getRootAsResponseShareSecrets(buffer);
-                            FLClientStatus status = judgeRequestShareSecrets(responseShareSecrets);
-                            return status;
-                        }
-                    });
-                } catch (Exception e) {
-                    e.printStackTrace();
-                    return FLClientStatus.FAILED;
-                }
-            } else {
-                try {
-                    byte[] responseData = flCommunication.syncRequest(url + "/shareSecrets", msg);
-                    ByteBuffer buffer = ByteBuffer.wrap(responseData);
-                    ResponseShareSecrets responseShareSecrets = ResponseShareSecrets.getRootAsResponseShareSecrets(buffer);
-                    FLClientStatus status = judgeRequestShareSecrets(responseShareSecrets);
-                    return status;
-                } catch (Exception e) {
-                    e.printStackTrace();
-                    return FLClientStatus.FAILED;
-                }
-
+            try {
+                byte[] responseData = flCommunication.syncRequest(url + "/shareSecrets", msg);
+                ByteBuffer buffer = ByteBuffer.wrap(responseData);
+                ResponseShareSecrets responseShareSecrets = ResponseShareSecrets.getRootAsResponseShareSecrets(buffer);
+                FLClientStatus status = judgeRequestShareSecrets(responseShareSecrets);
+                return status;
+            } catch (Exception e) {
+                e.printStackTrace();
+                return FLClientStatus.FAILED;
             }
         }
-
-        return FLClientStatus.SUCCESS;
     }
 
     public FLClientStatus judgeRequestShareSecrets(ResponseShareSecrets bufData) {
@@ -728,49 +622,25 @@ public class CipherClient {
 
     // for get share secrets
     public FLClientStatus getShareSecrets() {
-        String url = Common.generateUrl(use_elb, ip, port, serverNum);
+        String url = Common.generateUrl(flParameter.isUseElb(), flParameter.getIp(), flParameter.getPort(), flParameter.getServerNum());
         System.out.println("[PairWiseMask] ==============getShareSecrets url: "+url+"==============");
         FlatBufferBuilder fbbuilder = new FlatBufferBuilder();
-        int id = fbbuilder.createString(fl_id);
+        int id = fbbuilder.createString(flParameter.getFlID());
         String dateTime = LocalDateTime.now().toString();
         int time = fbbuilder.createString(dateTime);
         int getShareSecrets = GetShareSecrets.createGetShareSecrets(fbbuilder, id, iteration, time);
         fbbuilder.finish(getShareSecrets);
         byte[] msg = fbbuilder.sizedByteArray();
-        if (ifAsync) {
-            try {
-                flCommunication.asyncRequest(url + "/getSecrets", msg, new IAsyncCallBack() {
-                    @Override
-                    public FLClientStatus onFailure(IOException exception) {
-                        exception.printStackTrace();
-                        return FLClientStatus.FAILED;
-                    }
-
-                    @Override
-                    public FLClientStatus onResponse(byte[] msg) {
-                        ByteBuffer buffer = ByteBuffer.wrap(msg);
-                        ReturnShareSecrets returnShareSecrets = ReturnShareSecrets.getRootAsReturnShareSecrets(buffer);
-                        FLClientStatus status = judgeGetShareSecrets(returnShareSecrets);
-                        return status;
-                    }
-                });
-            } catch (Exception e) {
-                e.printStackTrace();
-                return FLClientStatus.FAILED;
-            }
-        } else {
-            try {
-                byte[] responseData = flCommunication.syncRequest(url + "/getSecrets", msg);
-                ByteBuffer buffer = ByteBuffer.wrap(responseData);
-                ReturnShareSecrets returnShareSecrets = ReturnShareSecrets.getRootAsReturnShareSecrets(buffer);
-                FLClientStatus status = judgeGetShareSecrets(returnShareSecrets);
-                return status;
-            } catch (Exception e) {
-                e.printStackTrace();
-                return FLClientStatus.FAILED;
-            }
+        try {
+            byte[] responseData = flCommunication.syncRequest(url + "/getSecrets", msg);
+            ByteBuffer buffer = ByteBuffer.wrap(responseData);
+            ReturnShareSecrets returnShareSecrets = ReturnShareSecrets.getRootAsReturnShareSecrets(buffer);
+            FLClientStatus status = judgeGetShareSecrets(returnShareSecrets);
+            return status;
+        } catch (Exception e) {
+            e.printStackTrace();
+            return FLClientStatus.FAILED;
         }
-        return FLClientStatus.SUCCESS;
     }
 
     public FLClientStatus judgeGetShareSecrets(ReturnShareSecrets bufData) {
@@ -825,50 +695,25 @@ public class CipherClient {
 
     //round3: for get client list
     public FLClientStatus getClientList() {
-        String url = Common.generateUrl(use_elb, ip, port, serverNum);
+        String url = Common.generateUrl(flParameter.isUseElb(), flParameter.getIp(), flParameter.getPort(), flParameter.getServerNum());
         System.out.println("[PairWiseMask] ==============getClientList url: "+url+"==============");
         FlatBufferBuilder builder = new FlatBufferBuilder();
-        int id = builder.createString(fl_id);
+        int id = builder.createString(flParameter.getFlID());
         String dateTime = LocalDateTime.now().toString();
         int time = builder.createString(dateTime);
         int clientListRoot = GetClientList.createGetClientList(builder, id, iteration, time);
         builder.finish(clientListRoot);
         byte[] msg = builder.sizedByteArray();
-        if (ifAsync) {
-            try {
-                flCommunication.asyncRequest(url + "/getClientList", msg, new IAsyncCallBack() {
-
-                    @Override
-                    public FLClientStatus onFailure(IOException exception) {
-                        exception.printStackTrace();
-                        return FLClientStatus.FAILED;
-                    }
-
-                    @Override
-                    public FLClientStatus onResponse(byte[] msg) {
-                        ByteBuffer buffer = ByteBuffer.wrap(msg);
-                        ReturnClientList clientListRsp = ReturnClientList.getRootAsReturnClientList(buffer);
-                        FLClientStatus status = judgeGetClientList(clientListRsp);
-                        return status;
-                    }
-                });
-            } catch (Exception e) {
-                e.printStackTrace();
-                return FLClientStatus.FAILED;
-            }
-        } else {
-            try {
-                byte[] responseData = flCommunication.syncRequest(url + "/getClientList", msg);
-                ByteBuffer buffer = ByteBuffer.wrap(responseData);
-                ReturnClientList clientListRsp = ReturnClientList.getRootAsReturnClientList(buffer);
-                FLClientStatus status = judgeGetClientList(clientListRsp);
-                return status;
-            } catch (Exception e) {
-                e.printStackTrace();
-                return FLClientStatus.FAILED;
-            }
+        try {
+            byte[] responseData = flCommunication.syncRequest(url + "/getClientList", msg);
+            ByteBuffer buffer = ByteBuffer.wrap(responseData);
+            ReturnClientList clientListRsp = ReturnClientList.getRootAsReturnClientList(buffer);
+            FLClientStatus status = judgeGetClientList(clientListRsp);
+            return status;
+        } catch (Exception e) {
+            e.printStackTrace();
+            return FLClientStatus.FAILED;
         }
-        return FLClientStatus.SUCCESS;
     }
 
     public FLClientStatus judgeGetClientList(ReturnClientList bufData){
@@ -928,10 +773,10 @@ public class CipherClient {
 
     // for send reconstruct secret
     public FLClientStatus sendReconstructSecret() {
-        String url = Common.generateUrl(use_elb, ip, port, serverNum);
+        String url = Common.generateUrl(flParameter.isUseElb(), flParameter.getIp(), flParameter.getPort(), flParameter.getServerNum());
         System.out.println("[PairWiseMask] ==============sendReconstructSecret url: "+url+"==============");
         FlatBufferBuilder builder = new FlatBufferBuilder();
-        int desFlId = builder.createString(fl_id);
+        int desFlId = builder.createString(flParameter.getFlID());
         String dateTime = LocalDateTime.now().toString();
         int time = builder.createString(dateTime);
         int shareSecretsSize = decryptShareSecretsList.size();
@@ -976,46 +821,18 @@ public class CipherClient {
                 NewArray<byte[]> byteArray = byteToArray(clientShare, share_size);
                 System.out.println("[PairWiseMask] fl_id_v: "+ data.reconstructSecretShares(k).flId()+"  string : "+BaseUtil.byte2HexString(byteArray.getArray())+" index: "+index);
             }
-
-            if (ifAsync) {
-                try {
-                    flCommunication.asyncRequest(url + "/reconstructSecrets", msg, new IAsyncCallBack() {
-
-                        @Override
-                        public FLClientStatus onFailure(IOException exception) {
-                            exception.printStackTrace();
-                            return FLClientStatus.FAILED;
-                        }
-
-                        @Override
-                        public FLClientStatus onResponse(byte[] msg) {
-                            ByteBuffer buffer = ByteBuffer.wrap(msg);
-                            ReconstructSecret reconstructSecretRsp = ReconstructSecret.getRootAsReconstructSecret(buffer);
-                            FLClientStatus status = judgeSendReconstructSecrets(reconstructSecretRsp);
-                            return status;
-                        }
-
-                    });
-                } catch (Exception e) {
-                    System.out.println("[PairWiseMask] un sloved error code in reconstruct");
-                    e.printStackTrace();
-                    return FLClientStatus.FAILED;
-                }
-            } else {
-                try {
-                    byte[] responseData = flCommunication.syncRequest(url + "/reconstructSecrets", msg);
-                    ByteBuffer buffer = ByteBuffer.wrap(responseData);
-                    ReconstructSecret reconstructSecretRsp = ReconstructSecret.getRootAsReconstructSecret(buffer);
-                    FLClientStatus status = judgeSendReconstructSecrets(reconstructSecretRsp);
-                    return status;
-                } catch (Exception e) {
-                    System.out.println("[PairWiseMask] un sloved error code in reconstruct");
-                    e.printStackTrace();
-                    return FLClientStatus.FAILED;
-                }
+            try {
+                byte[] responseData = flCommunication.syncRequest(url + "/reconstructSecrets", msg);
+                ByteBuffer buffer = ByteBuffer.wrap(responseData);
+                ReconstructSecret reconstructSecretRsp = ReconstructSecret.getRootAsReconstructSecret(buffer);
+                FLClientStatus status = judgeSendReconstructSecrets(reconstructSecretRsp);
+                return status;
+            } catch (Exception e) {
+                System.out.println("[PairWiseMask] un sloved error code in reconstruct");
+                e.printStackTrace();
+                return FLClientStatus.FAILED;
             }
         }
-        return FLClientStatus.SUCCESS;
     }
 
     public FLClientStatus judgeSendReconstructSecrets(ReconstructSecret bufData){

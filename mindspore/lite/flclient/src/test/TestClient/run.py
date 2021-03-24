@@ -9,30 +9,29 @@ parser = argparse.ArgumentParser(description="Run TestClient.java case")
 parser.add_argument("--jarPath", type=str, default="../out/artifacts/flclient_main_jar/flclient.main.jar")  # must be absolute path
 parser.add_argument("--data_root_path", type=str, default="../src/main/resources/client_data")   # must be absolute path
 parser.add_argument("--flName", type=str, default="lenet")
+parser.add_argument("--model_path", type=str, default="/ms_file/")    # must be absolute path of .ms files
 parser.add_argument("--ip", type=str, default="http://10.113.216.106:")
 parser.add_argument("--port", type=int, default=6668)
 parser.add_argument("--server_num", type=int, default=0)
 parser.add_argument("--worker_num", type=int, default=0)
-parser.add_argument("--ifAsync", type=str, default="false")
 parser.add_argument("--encryptLevel", type=str, default="NotEncrypt")
 parser.add_argument("--use_elb", type=str, default="false")
+parser.add_argument("--task", type=str, default="train")
 
 
 args, _ = parser.parse_known_args()
 jarPath = args.jarPath
 data_root_path = args.data_root_path
 flName = args.flName
+model_path = args.model_path
 ip = args.ip
 port = args.port
 server_num = args.server_num
 worker_num = args.worker_num
-ifAsync = args.ifAsync
 encryptLevel = args.encryptLevel
 use_elb = args.use_elb
+task = args.task
 
-# users = ["f0049_32", "f0137_14", "f0141_43", "f0178_39", "f0222_06"]
-# train_batch_nums = [11, 11, 10, 9, 9]
-# test_batch_nums = [1, 1, 1, 1, 1]
 users = os.listdir(data_root_path)
 def get_client_data_path(data_root_path, user):
     use_path = os.path.join(data_root_path, user)
@@ -66,11 +65,14 @@ def get_client_data_path(data_root_path, user):
 
 for i in range(worker_num):
     flId = "f"+str(i)
-    num = i % 5
-    user = users[num]
+    user = users[i]
     train_path, test_path, train_batch_num, test_batch_num = get_client_data_path(data_root_path, user)
-
     train_data_size = str(int(train_batch_num) * 32)
+
+    print("===========================")
+    print("fl id: ", flId)
+    print("train path: ", train_path)
+    print("test path: ", test_path)
 
     cmd_client = "execute_path=$(pwd) && self_path=$(dirname \"${script_self}\") && "
     cmd_client += "rm -rf ${execute_path}/client_" + str(i) + "/ &&"
@@ -85,12 +87,14 @@ for i in range(worker_num):
     cmd_client += test_batch_num + " "
     cmd_client += train_data_size+ " "
     cmd_client += flName + " "
+    cmd_client += model_path + "lenet_train.mindir" + str(i) + ".ms" + " "
+    print("model path: ", model_path)
     cmd_client += flId + " "
     cmd_client += ip + " "
     cmd_client += str(port) + " "
-    cmd_client += ifAsync + " "
     cmd_client += encryptLevel + " "
     cmd_client += use_elb + " "
-    cmd_client += str(server_num)
+    cmd_client += str(server_num) + " "
+    cmd_client += task + " "
     cmd_client += " > client" + ".log 2>&1 &"
     subprocess.call(['bash', '-c', cmd_client])

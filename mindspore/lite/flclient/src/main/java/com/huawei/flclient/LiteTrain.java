@@ -42,51 +42,6 @@ public  class LiteTrain {
         return train;
     }
 
-    public FlatBufferBuilder FeatureMapBuilder(String modelName){
-        FlatBufferBuilder builder = new FlatBufferBuilder();
-        int[] fmOffsets = getSeralizeFeaturesMap(modelName,builder);
-        int fmOffset = FeatureMapList.createFeatureMapVector(builder, fmOffsets);
-        RequestUpdateModel.startRequestUpdateModel(builder);
-        RequestUpdateModel.addFlName(builder, 0);
-        RequestUpdateModel.addFlId(builder, 0);
-        RequestUpdateModel.addTimestamp(builder, 0);
-        RequestUpdateModel.addIteration(builder, 0);
-        RequestUpdateModel.addFeatureMap(builder, fmOffset);
-        int root = RequestUpdateModel.endRequestUpdateModel(builder);
-        builder.finish(root);
-        return builder;
-    }
-
-    public Map deserializeFeatureMap(String modelName) {
-        Map<String, float[]> map = new TreeMap<>();
-        FlatBufferBuilder featureBuilder = FeatureMapBuilder(modelName);
-        ByteBuffer buf = featureBuilder.dataBuffer();
-        RequestUpdateModel dataBuf = RequestUpdateModel.getRootAsRequestUpdateModel(buf);
-        int featureSize = dataBuf.featureMapLength();
-        for (int i = 0; i < featureSize; i++) {
-            FeatureMap featureMap = dataBuf.featureMap(i);
-            String dataName = featureMap.weightFullname();
-            int dataLen = featureMap.dataLength();
-            float[] weights = new float[dataLen];
-            if ((dataName.indexOf("Default") < 0) && (dataName.indexOf("nhwc") < 0) && (dataName.indexOf("moment") < 0) && (dataName.indexOf("learning") < 0)) {
-                System.out.println("[train] before sort-->feature name: " + featureMap.weightFullname() + " feature size: " + dataLen);
-                for (int j = 0; j < dataLen; j++) {
-                    float weight = featureMap.data(j);
-                    weights[j] = weight;
-                }
-                map.put(dataName, weights);
-            }
-        }
-        // todo for test
-        Iterator<String> iterator = map.keySet().iterator();
-        while (iterator.hasNext()) {
-            String key = iterator.next();
-            System.out.println("[train] after sort-->feature name: " + key + " feature size: " + map.get(key).length);
-        }
-        return map;
-    }
-
-
 
     /**
      * set the Inference set or Train set

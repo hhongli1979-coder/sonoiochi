@@ -29,8 +29,8 @@ import javax.swing.JFrame;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 
-import com.huawei.flclient.FLClient;
 import com.huawei.flclient.FLClientStatus;
+import com.huawei.flclient.FLLiteClient;
 
 class Button extends JButton {
     private static final long serialVersionUID = 8928998285413354452L;
@@ -49,7 +49,7 @@ public class MultiLayout extends JFrame {
     private Button upModelButton;
     private Button startFLJobButton;
     private Button flRollButton;
-    private FLClient client;
+    private FLLiteClient client;
 
     public MultiLayout() throws HeadlessException {
         super("Fereral Learning Demo");
@@ -85,7 +85,7 @@ public class MultiLayout extends JFrame {
         super(title, gc);
     }
 
-    public void setClient(FLClient client) {
+    public void setClient(FLLiteClient client) {
         this.client = client;
     }
 

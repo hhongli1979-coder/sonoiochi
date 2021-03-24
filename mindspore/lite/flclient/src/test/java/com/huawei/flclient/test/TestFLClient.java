@@ -35,8 +35,7 @@ public class TestFLClient {
         EncryptLevel encryptLevel = EncryptLevel.valueOf(args[10]);
         boolean use_elb = Boolean.parseBoolean(args[11]);
         int serverNum = Integer.parseInt(args[12]);
-        FLLiteClient client = new FLLiteClient(ip, port, fl_name, fl_id, ifAsync, encryptLevel, use_elb, serverNum, train_batch_num, test_dataset, test_batch_num, trainDataSize);
-        client.initRuntimeResource();
+        FLLiteClient client = new FLLiteClient();
 
 //        String train_dataset = "/home/user1/gitdir/master/mindspore/lite/flclient/src/main/resources/data_mindir_case1_2/data_bin_new/f0049_32/f0049_32_train_data.bin," +
 //                "/home/user1/gitdir/master/mindspore/lite/flclient/src/main/resources/data_mindir_case1_2/data_bin_new/f0049_32/f0049_32_train_label.bin";
@@ -68,7 +67,7 @@ public class TestFLClient {
         int iterations = 100;
         client.setInput(train_dateset, train_batch_num);
         for (int i = 0; i < iterations; ++i) {
-            client.syncFLJob(epoch, train_batch_num);
+//            client.syncFLJob(epoch, train_batch_num);
         }
 
         client.setInput(test_dataset, test_batch_num);

@@ -25,63 +25,40 @@ import java.util.Date;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.concurrent.TimeoutException;
+import static com.huawei.flclient.FLParameter.TIME_OUT;
 
 public class FLLiteClient {
     private FLCommunication flCommunication;
 
     private FLClientStatus status;
 
-    private static int iteration = 0;
-
-    private int dataSize;
+    private static int iteration = 1;
     private int iterations;
     private int epochs;
     private int batchSize;
     private int minSecretNum;
     private byte[] prime;
     private int featureSize;
-    private double dp_eps = 100;
-    private double dp_delta = 0.01;
-    private double dp_norm_clip = 2.0;
+    private double dpEps = 100;
+    private double dpDelta = 0.01;
+    private double dpNormClip = 2.0;
 
-    private String fl_name;
-    private String fl_id;
-    private String ip;
-    private int port;
-    private boolean ifAsync;
-    private EncryptLevel encryptLevel;
-    private boolean use_elb;
-    private int serverNum;
-    private int train_batch_num;
-    private String test_dataset;
-    private int test_batch_num;
-
+    private FLParameter flParameter = FLParameter.getInstance();
     private SecureProtocol secureProtocol = new SecureProtocol();
     private static Map<String, float[]> mapBeforeTrain;
 
 
-    public FLLiteClient(String ip, int port, String fl_name, String fl_id, boolean ifAsync, EncryptLevel encryptLevel, boolean use_elb, int serverNum, int train_batch_num, String test_dataset, int test_batch_num, int dataSize) {
+    public FLLiteClient() {
         flCommunication = FLCommunication.getInstance();
         try {
-            flCommunication.setTimeOut(100);
+            if (flParameter.getTimeOut() != 0)
+                flCommunication.setTimeOut(flParameter.getTimeOut());
+            else
+                flCommunication.setTimeOut(TIME_OUT);
         } catch (TimeoutException e) {
             e.printStackTrace();
         }
-        this.ip = ip;
-        this.port = port;
-        this.fl_name = fl_name;
-        this.fl_id = fl_id;
-        this.ifAsync = ifAsync;
-        this.encryptLevel = encryptLevel;
-        this.use_elb = use_elb;
-        this.serverNum = serverNum;
-        this.train_batch_num = train_batch_num;
-        this.test_dataset = test_dataset;
-        this.test_batch_num = test_batch_num;
-        this.dataSize = dataSize;
-
     }
-
 
     public void setGlobalParameters(ResponseFLJob flJob) {
         FLPlan flPlan = flJob.flPlanConfig();
@@ -134,122 +111,36 @@ public class FLLiteClient {
         return this.status;
     }
 
-    public void syncFLJob(int epoch, int batch_num) {
-        String url = Common.generateUrl(use_elb, ip, port, serverNum);
-        // 1. verify server
-        {
-            System.out.println("[startFLJob] ========Verify server========");
-            StartFLJob startFLJob = StartFLJob.getInstance();
-            byte[] msg = startFLJob.getRequestStartFLJob(fl_name, fl_id, 100,iteration);
-            byte[] message = new byte[0];
-            try {
-                message = flCommunication.syncRequest(url + "/startFLJob", msg);
-            } catch (IOException e) {
-                e.printStackTrace();
-            }
-            ByteBuffer buffer = ByteBuffer.wrap(message);
-            ResponseFLJob flJob = ResponseFLJob.getRootAsResponseFLJob(buffer);
-            iteration = flJob.iteration();
-            FLClientStatus status = startFLJob.doResponse(fl_name,flJob);
-            if (status != FLClientStatus.SUCCESS) {
-                throw new RuntimeException();
-            }
-        }
-
-        // 2. update model, and push features map to server
-        {
-            System.out.println("[Train] ===========Training===========");
-            Train train = Train.getInstance();
-            train.train(epoch, batch_num);
-            UpdateModel updateModel = UpdateModel.getInstance();
-            byte[] updateModelBuffer = updateModel.getRequestUpdateFLJob(encryptLevel, fl_name, fl_id, iteration, secureProtocol);
-            byte[] message = new byte[0];
-            try {
-                message = flCommunication.syncRequest(url + "/updateModel", updateModelBuffer);
-            } catch (IOException e) {
-                e.printStackTrace();
-            }
-            ByteBuffer debugBuffer = ByteBuffer.wrap(message);
-            ResponseUpdateModel response = ResponseUpdateModel.getRootAsResponseUpdateModel(debugBuffer);
-            FLClientStatus status = updateModel.doResponse(response);
-            if (status != FLClientStatus.SUCCESS) {
-                throw new RuntimeException();
-            }
-        }
-
-        // 3. update featuresMap
-        {
-            System.out.println("[getModel] ===========getModel=============");
-            GetModel getModel = GetModel.getInstance();
-            byte[] buffer = getModel.getRequestGetModel(fl_name, iterations);
-            byte[] message = new byte[0];
-            try {
-                message = flCommunication.syncRequest(url + "/getModel", buffer);
-            } catch (IOException e) {
-                e.printStackTrace();
-            }
-            ByteBuffer debugBuffer = ByteBuffer.wrap(message);
-            ResponseGetModel rgm = ResponseGetModel.getRootAsResponseGetModel(debugBuffer);
-            FLClientStatus status = getModel.doResponse(fl_name,rgm);
-            if (status != FLClientStatus.SUCCESS) {
-                throw new RuntimeException();
-            }
-        }
-    }
-
-
 
     public FLClientStatus startFLJob() {
         System.out.println("[startFLJob] ====================================Verify server====================================");
-        String url = Common.generateUrl(use_elb, ip, port, serverNum);
+        String url = Common.generateUrl(flParameter.isUseElb(), flParameter.getIp(), flParameter.getPort(), flParameter.getServerNum());
         StartFLJob startFLJob = StartFLJob.getInstance();
-        byte[] msg = startFLJob.getRequestStartFLJob(fl_name, fl_id, dataSize, iteration);
-        if (ifAsync) {
-            try {
-                flCommunication.asyncRequest(url + "/startFLJob", msg, new IAsyncCallBack() {
+        byte[] msg = startFLJob.getRequestStartFLJob(flParameter.getFlName(), flParameter.getFlID(), flParameter.getTrainDataSize(), iteration);
+        try {
+            byte[] message = flCommunication.syncRequest(url + "/startFLJob", msg);
+            ByteBuffer buffer = ByteBuffer.wrap(message);
+            ResponseFLJob responseDataBuf = ResponseFLJob.getRootAsResponseFLJob(buffer);
+            status = judgeStartFLJob(startFLJob, responseDataBuf);
+            return status;
 
-                    @Override
-                    public FLClientStatus onResponse(byte[] msg) {
-                        ByteBuffer buffer = ByteBuffer.wrap(msg);
-                        ResponseFLJob responseDataBuf = ResponseFLJob.getRootAsResponseFLJob(buffer);
-                        status = judgeStartFLJob(startFLJob, responseDataBuf);
-                        return status;
-                    }
-
-                    @Override
-                    public FLClientStatus onFailure(IOException exception) {
-                        exception.printStackTrace();
-                        return FLClientStatus.FAILED;
-                    }
-                });
-            } catch (Exception e) {
-                e.printStackTrace();
-            }
-        } else {
-            try {
-                byte[] message = flCommunication.syncRequest(url + "/startFLJob", msg);
-                ByteBuffer buffer = ByteBuffer.wrap(message);
-                ResponseFLJob responseDataBuf = ResponseFLJob.getRootAsResponseFLJob(buffer);
-                status = judgeStartFLJob(startFLJob, responseDataBuf);
-                return status;
-
-            } catch (IOException e) {
-                System.out.println("[startFLJob] un sloved error code in StartFLJob");
-                e.printStackTrace();
-                status = FLClientStatus.FAILED;
-                return status;
-            }
+        } catch (IOException e) {
+            System.out.println("[startFLJob] un sloved error code in StartFLJob");
+            e.printStackTrace();
+            status = FLClientStatus.FAILED;
+            return status;
         }
-        return FLClientStatus.SUCCESS;
+
     }
 
     public FLClientStatus judgeStartFLJob(StartFLJob startFLJob, ResponseFLJob responseDataBuf) {
         iteration = responseDataBuf.iteration();
-        FLClientStatus response = startFLJob.doResponse(fl_name,responseDataBuf);
+        FLClientStatus response = startFLJob.doResponse(flParameter.getModelPath(),responseDataBuf);
         switch (response) {
             case SUCCESS:
                 System.out.println("[startFLJob] startFLJob success");
-                featureSize = startFLJob.getFeatureSize();    // todo get feature size
+                featureSize = startFLJob.getFeatureSize();
+                secureProtocol.setEncryptFeatureName(startFLJob.getEncryptFeatureName());
                 System.out.println("[startFLJob] ***the feature size get in ResponseFLJob***: " + featureSize);
                 setGlobalParameters(responseDataBuf);
                 break;
@@ -273,7 +164,7 @@ public class FLLiteClient {
         System.out.println("[train] ========================================================global train epoch " + iteration + "========================================================");
         try {
             LiteTrain train = LiteTrain.getInstance();
-            train.train(fl_name, train_batch_num, epochs * train_batch_num);
+            train.train(flParameter.getModelPath(), flParameter.getTrainBatchNum(), epochs * flParameter.getTrainBatchNum());
             return FLClientStatus.SUCCESS;
         } catch (Exception e) {
             e.printStackTrace();
@@ -283,93 +174,44 @@ public class FLLiteClient {
     }
 
     public FLClientStatus updateModel() {
-        String url = Common.generateUrl(use_elb, ip, port, serverNum);
+        String url = Common.generateUrl(flParameter.isUseElb(), flParameter.getIp(), flParameter.getPort(), flParameter.getServerNum());
         System.out.println("[updateModel] ==============updateModel url: " + url + "==============");
         UpdateModel updateModelBuf = UpdateModel.getInstance();
-        byte[] updateModelBuffer = updateModelBuf.getRequestUpdateFLJob(encryptLevel, fl_name, fl_id, iteration, secureProtocol);
-        if (ifAsync) {
-            try {
-                flCommunication.asyncRequest(url + "/updateModel", updateModelBuffer, new IAsyncCallBack() {
-                    @Override
-                    public FLClientStatus onResponse(byte[] msg) {
-                        ByteBuffer debugBuffer = ByteBuffer.wrap(msg);
-                        ResponseUpdateModel responseDataBuf = ResponseUpdateModel.getRootAsResponseUpdateModel(debugBuffer);
-                        status = updateModelBuf.doResponse(responseDataBuf);
-                        return status;
-                    }
-
-                    @Override
-                    public FLClientStatus onFailure(IOException exception) {
-                        exception.printStackTrace();
-                        return FLClientStatus.FAILED;
-                    }
-                });
-            } catch (Exception e) {
-                e.printStackTrace();
-            }
-        } else {
-            try {
-                byte[] message = flCommunication.syncRequest(url + "/updateModel", updateModelBuffer);
-                ByteBuffer debugBuffer = ByteBuffer.wrap(message);
-                ResponseUpdateModel responseDataBuf = ResponseUpdateModel.getRootAsResponseUpdateModel(debugBuffer);
-                status = updateModelBuf.doResponse(responseDataBuf);
-                System.out.println("[updateModel] get response from server ok!");
-                return status;
-            } catch (IOException e) {
-                System.out.println("[updateModel] unsolved error code in updateModel");
-                e.printStackTrace();
-                status = FLClientStatus.FAILED;
-                return status;
-            }
+        byte[] updateModelBuffer = updateModelBuf.getRequestUpdateFLJob(flParameter.getEncryptLevel(), flParameter.getFlName(), flParameter.getFlID(), flParameter.getModelPath(), iteration, secureProtocol, flParameter.getTrainDataSize());
+        try {
+            byte[] message = flCommunication.syncRequest(url + "/updateModel", updateModelBuffer);
+            ByteBuffer debugBuffer = ByteBuffer.wrap(message);
+            ResponseUpdateModel responseDataBuf = ResponseUpdateModel.getRootAsResponseUpdateModel(debugBuffer);
+            status = updateModelBuf.doResponse(responseDataBuf);
+            System.out.println("[updateModel] get response from server ok!");
+            return status;
+        } catch (IOException e) {
+            System.out.println("[updateModel] unsolved error code in updateModel");
+            e.printStackTrace();
+            status = FLClientStatus.FAILED;
+            return status;
         }
-        return FLClientStatus.SUCCESS;
     }
 
 
     public FLClientStatus getModel() {
-        String url = Common.generateUrl(use_elb, ip, port, serverNum);
+        String url = Common.generateUrl(flParameter.isUseElb(), flParameter.getIp(), flParameter.getPort(), flParameter.getServerNum());
         System.out.println("[getModel] ===========getModel url: " + url + "==============");
         GetModel getModelBuf = GetModel.getInstance();
-        byte[] buffer = getModelBuf.getRequestGetModel(fl_name, iteration);
-        if (ifAsync) {
-            try {
-
-                flCommunication.asyncRequest(url + "/getModel", buffer, new IAsyncCallBack() {
-                    @Override
-                    public FLClientStatus onResponse(byte[] msg) {
-                        ByteBuffer debugBuffer = ByteBuffer.wrap(msg);
-                        ResponseGetModel rgm = ResponseGetModel.getRootAsResponseGetModel(debugBuffer);
-                        status = getModelBuf.doResponse(fl_name, rgm);
-                        return status;
-                    }
-
-                    @Override
-                    public FLClientStatus onFailure(IOException exception) {
-                        exception.printStackTrace();
-                        return FLClientStatus.FAILED;
-                    }
-                });
-            } catch (Exception e) {
-                e.printStackTrace();
-                return FLClientStatus.FAILED;
-            }
-        } else {
-            try {
-                byte[] message = flCommunication.syncRequest(url + "/getModel", buffer);
-                System.out.println("[getModel] get model request success");
-                ByteBuffer debugBuffer = ByteBuffer.wrap(message);
-                ResponseGetModel responseDataBuf = ResponseGetModel.getRootAsResponseGetModel(debugBuffer);
-                status = getModelBuf.doResponse(fl_name,responseDataBuf);
-                return status;
-            } catch (IOException e) {
-                System.out.println("[getModel] un sloved error code");
-                e.printStackTrace();
-                status = FLClientStatus.FAILED;
-                return FLClientStatus.FAILED;
-            }
-
+        byte[] buffer = getModelBuf.getRequestGetModel(flParameter.getFlName(), iteration);
+        try {
+            byte[] message = flCommunication.syncRequest(url + "/getModel", buffer);
+            System.out.println("[getModel] get model request success");
+            ByteBuffer debugBuffer = ByteBuffer.wrap(message);
+            ResponseGetModel responseDataBuf = ResponseGetModel.getRootAsResponseGetModel(debugBuffer);
+            status = getModelBuf.doResponse(flParameter.getModelPath(),responseDataBuf);
+            return status;
+        } catch (IOException e) {
+            System.out.println("[getModel] un sloved error code");
+            e.printStackTrace();
+            status = FLClientStatus.FAILED;
+            return FLClientStatus.FAILED;
         }
-        return FLClientStatus.SUCCESS;
     }
 
     public static synchronized Map<String, float[]> getOldMapCopy(Map<String, float[]> map) {
@@ -406,19 +248,19 @@ public class FLLiteClient {
 
     public FLClientStatus getFeatureMask() {
         FLClientStatus curStatus;
-        switch (encryptLevel) {
+        switch (flParameter.getEncryptLevel()) {
             case PWEncrypt:
-                System.out.println("[Encrypt] creating feature mask of <" + encryptLevel.toString() + ">");
-                secureProtocol.setPWParameter(fl_id, iteration, ip, port, minSecretNum, prime, featureSize, ifAsync, use_elb, serverNum);
+                System.out.println("[Encrypt] creating feature mask of <" + flParameter.getEncryptLevel().toString() + ">");
+                secureProtocol.setPWParameter(iteration, minSecretNum, prime, featureSize);
                 curStatus = secureProtocol.pwCreateMask();
-                System.out.println("[Encrypt] the response of create mask for <" + encryptLevel.toString() + "> : " + curStatus);
+                System.out.println("[Encrypt] the response of create mask for <" + flParameter.getEncryptLevel().toString() + "> : " + curStatus);
                 return curStatus;
             case DPEncrypt:
                 // TODO jxl set parameters
                 LiteTrain liteTrain = LiteTrain.getInstance();
-                Map<String, float[]> map = liteTrain.getFeaturesMap(fl_name);
+                Map<String, float[]> map = liteTrain.getFeaturesMap(flParameter.getModelPath());
                 Map<String, float[]> copyMap = getOldMapCopy(map);
-                curStatus = secureProtocol.setDPParameter(fl_id, iteration, ip, port, ifAsync, use_elb, serverNum, dp_eps, dp_delta, dp_norm_clip, copyMap);
+                curStatus = secureProtocol.setDPParameter(iteration, dpEps, dpDelta, dpNormClip, copyMap);
                 if (curStatus != FLClientStatus.SUCCESS) {
                     System.out.println("---Differential privacy init failed---");
                     return FLClientStatus.FAILED;}
@@ -436,7 +278,7 @@ public class FLLiteClient {
 
     public FLClientStatus unMasking() {
         FLClientStatus curStatus;
-        switch (encryptLevel) {
+        switch (flParameter.getEncryptLevel()) {
             case PWEncrypt:
                 curStatus = secureProtocol.pwUnmasking();
                 System.out.println("[Encrypt] the response of unmasking : "+curStatus);
@@ -481,7 +323,7 @@ public class FLLiteClient {
     public FLClientStatus testCombineModel() {
         System.out.println("===================================test combine model from server===================================");
         try {
-            setInput(test_dataset, test_batch_num);
+            setInput(flParameter.getTestDataset(), flParameter.getTestBatchNum());
             evaluate();
         } catch (Exception e) {
             e.printStackTrace();
@@ -493,22 +335,14 @@ public class FLLiteClient {
 
 
     /**
-     * init runtime resource only needs to be called once per client
-     */
-    public void initRuntimeResource() {
-//        Train train = Train.getInstance();
-//        train.prepare();
-    }
-
-    /**
      * @param dataset,  train or test dataset and label set
-     * @param batch_num
+     * @param batchNum
      */
-    public void setInput(String dataset, int batch_num) {
+    public void setInput(String dataset, int batchNum) {
         System.out.println("==========set input===========");
-        System.out.println("[set input] " + "data_path: " + dataset + " batch_num: " + batch_num);
+        System.out.println("[set input] " + "dataPath: " + dataset + " batchNum: " + batchNum);
         LiteTrain train = LiteTrain.getInstance();
-        train.setInput(dataset, batch_num);
+        train.setInput(dataset, batchNum);
     }
 
     /**
@@ -518,8 +352,10 @@ public class FLLiteClient {
         System.out.println("===========evaluate=============");
         try {
             LiteTrain train = LiteTrain.getInstance();
-            float status = train.inference(fl_name, test_batch_num);}
-        catch (Exception e) {
+            float acc = train.inference(flParameter.getModelPath(), flParameter.getTestBatchNum());
+            System.out.println("[test] test acc: " + acc);
+        } catch (Exception e) {
+            e.printStackTrace();
             System.out.println("inference failed");
             throw new RuntimeException();
         }

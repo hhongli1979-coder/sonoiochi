@@ -69,6 +69,7 @@ public class StartFLJob {
     private FLClientStatus status;
 
     private int featureSize;
+    private ArrayList<String> encryptFeatureName = new ArrayList<String>();
 
     private StartFLJob() {
 
@@ -90,38 +91,29 @@ public class StartFLJob {
         return featureSize;
     }
 
-    private FLClientStatus microParseResponse(ResponseFLJob flJob) {
-        int fmCount = flJob.featureMapLength();
-        ArrayList<FeatureMap> featureMaps = new ArrayList<FeatureMap>();
-        for (int i = 0; i < fmCount; i++) {
-            FeatureMap feature = flJob.featureMap(i);
-            featureMaps.add(feature);
-            System.out.println("get [" + i + "] " + feature.weightFullname() + ", elenums: " + feature.dataLength());
-            featureSize += feature.dataLength();
-        }
-        if (true) {
-            Train train = Train.getInstance();
-            train.updateFeatures(featureMaps);       // load featureMaps to model
-        }
-        return FLClientStatus.SUCCESS;
+    public ArrayList<String> getEncryptFeatureName() {
+        return encryptFeatureName;
     }
 
-    private FLClientStatus parseResponse(String modelName,ResponseFLJob flJob) {
+    private FLClientStatus parseResponse(String modelPath, ResponseFLJob flJob) {
         int fmCount = flJob.featureMapLength();
         ArrayList<FeatureMap> featureMaps = new ArrayList<FeatureMap>();
+        encryptFeatureName.clear();
         for (int i = 0; i < fmCount; i++) {
             FeatureMap feature = flJob.featureMap(i);
             featureMaps.add(feature);
             System.out.println("get [" + i + "] " + feature.weightFullname() + ", elenums: " + feature.dataLength());
             featureSize += feature.dataLength();
+            encryptFeatureName.add(feature.weightFullname());
         }
         if (true) {
             LiteTrain train = LiteTrain.getInstance();
-            train.updateFeatures(modelName,featureMaps);       // load featureMaps to model
+            train.updateFeatures(modelPath,featureMaps);       // load featureMaps to model
         }
         return FLClientStatus.SUCCESS;
     }
-    public FLClientStatus microDoResponse(ResponseFLJob flJob) {
+
+    public FLClientStatus doResponse(String modelPath,ResponseFLJob flJob) {
         System.out.println("[startFLJob] return code: " + flJob.retcode());
         System.out.println("[startFLJob] reason: " + flJob.reason());
         System.out.println("[startFLJob] iteration: " + flJob.iteration());
@@ -134,39 +126,10 @@ public class StartFLJob {
 
         switch (retcode) {
             case (ResponseCode.SUCCEED):
-                microParseResponse(flJob);
+                parseResponse(modelPath,flJob);
                 return FLClientStatus.SUCCESS;
             case (ResponseCode.OutOfTime):
-//            case (ResponseCode.NotSelected):     // todo: need add to fl_job.fbs
                 return FLClientStatus.RESTRAT;
-            case (ResponseCode.SucNotMatch):
-            case (ResponseCode.SucNotReady):
-                System.out.println("[startFLJob] catch SucNotMatch or SystemError");
-                return FLClientStatus.FAILED;
-            default:
-                System.out.println("[startFLJob] nresolved error code");
-                return FLClientStatus.FAILED;
-        }
-    }
-
-    public FLClientStatus doResponse(String modelName,ResponseFLJob flJob) {
-        System.out.println("[startFLJob] return code: " + flJob.retcode());
-        System.out.println("[startFLJob] reason: " + flJob.reason());
-        System.out.println("[startFLJob] iteration: " + flJob.iteration());
-        System.out.println("[startFLJob] is selected: " + flJob.isSelected());
-        System.out.println("[startFLJob] next request time: " + flJob.nextReqTime());
-
-        // skip mind ir
-        System.out.println("[startFLJob] timestamp: " + flJob.timestamp());
-        int retcode = flJob.retcode();
-
-        switch (retcode) {
-            case (ResponseCode.SUCCEED):
-                parseResponse(modelName,flJob);
-                return FLClientStatus.SUCCESS;
-            case (ResponseCode.OutOfTime):
-//            case (ResponseCode.NotSelected):     // todo: need add to fl_job.fbs
-                return FLClientStatus.WAIT;
             case (ResponseCode.SucNotMatch):
             case (ResponseCode.SucNotReady):
                 System.out.println("[startFLJob] catch RequestError or SystemError");

@@ -40,9 +40,9 @@ public class KEYAgreement {
     private SecureRandom random = new SecureRandom();
 
     public byte[] generatePrivateKey() {
-        byte[] private_key = new byte[KEY_LEN];
-        X25519.generatePrivateKey(random, private_key);
-        return private_key;
+        byte[] privateKey = new byte[KEY_LEN];
+        X25519.generatePrivateKey(random, privateKey);
+        return privateKey;
     }
 
     public byte[] generatePublicKey(byte[] privatekey) {
@@ -59,12 +59,12 @@ public class KEYAgreement {
 
     public byte[] getEncryptedPassword(byte[] password, byte[] salt) {
 
-        byte[] salt_b = new byte[SALT_SIZE];
-//        KeySpec spec = new PBEKeySpec(password.toCharArray(), salt_b, PBKDF2_ITERATIONS, HASH_BIT_SIZE);
+        byte[] saltB = new byte[SALT_SIZE];
+//        KeySpec spec = new PBEKeySpec(password.toCharArray(), saltB, PBKDF2_ITERATIONS, HASH_BIT_SIZE);
 //        SecretKeyFactory f = SecretKeyFactory.getInstance(KEY_DERIVATION_AL);
 //        return BaseUtil.byte2HexString(f.generateSecret(spec).getEncoded());
         PKCS5S2ParametersGenerator gen = new PKCS5S2ParametersGenerator(new SHA256Digest());
-        gen.init(password, salt_b, PBKDF2_ITERATIONS);
+        gen.init(password, saltB, PBKDF2_ITERATIONS);
         byte[] dk = ((KeyParameter) gen.generateDerivedParameters(HASH_BIT_SIZE)).getKey();
         return dk;
     }

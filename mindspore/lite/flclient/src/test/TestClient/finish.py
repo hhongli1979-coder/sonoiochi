@@ -4,12 +4,12 @@ import argparse
 import subprocess
 
 parser = argparse.ArgumentParser(description="Finish test_mobile_lenet.py case")
-parser.add_argument("--scheduler_port", type=int, default=8113)
+parser.add_argument("--kill_tag", type=str, default="flclient.main.jar")
 
 args, _ = parser.parse_known_args()
-scheduler_port = args.scheduler_port
+kill_tag = args.kill_tag
 
-cmd = "pid=`ps -ef|grep \"flclient_main_jar\" "
+cmd = "pid=`ps -ef|grep " + kill_tag
 cmd += " |grep -v \"grep\" | grep -v \"finish\" |awk '{print $2}'` && "
 cmd += "for id in $pid; do kill -9 $id && echo \"killed $id\"; done"
 

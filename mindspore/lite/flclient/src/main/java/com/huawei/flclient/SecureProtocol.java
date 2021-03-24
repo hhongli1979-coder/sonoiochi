@@ -8,22 +8,20 @@ import java.security.SecureRandom;
 import java.util.*;
 
 public class SecureProtocol {
-    private String fl_id;
+    private FLParameter flParameter = FLParameter.getInstance();
     private int iteration;
-    private String ip;
     private Map<String,String> urls = new HashMap<String, String>();
-    private boolean ifAsync;
-    private boolean use_elb;
-    private int port;
-    private int serverNum;
     private CipherClient cipher;
     private FLClientStatus status;
     private float[] featureMask;
-    private double dp_eps;
-    private double dp_delta;
-    private double dp_norm_clip;
-    private static double delta_error = 1e-6;  // should be larger than 1e-7
+    private double dpEps;
+    private double dpDelta;
+    private double dpNormClip;
+    private static double deltaError = 1e-6;  // should be larger than 1e-7
     private static Map<String, float[]> modelMap;
+
+
+    private ArrayList<String> encryptFeatureName = new ArrayList<String>();
 
     public FLClientStatus getStatus() {
         return status;
@@ -35,31 +33,18 @@ public class SecureProtocol {
 
     public SecureProtocol(){}
 
-    public void setPWParameter(String fl_id, int iter, String ip, int port, int minSecretNum, byte[] prime, int featureSize, boolean ifAsync, boolean use_elb, int serverNum) {
-        this.fl_id = fl_id;
+    public void setPWParameter(int iter, int minSecretNum, byte[] prime, int featureSize) {
         this.iteration = iter;
-        this.ip = ip;
-        this.ifAsync = ifAsync;
-        this.use_elb = use_elb;
-        this.port = port;
-        this.serverNum = serverNum;
-
-        this.cipher = new CipherClient(fl_id, iteration, ip, port, minSecretNum, prime, featureSize, ifAsync, use_elb, serverNum);
+        this.cipher = new CipherClient(iteration, minSecretNum, prime, featureSize);
     }
 
-    public FLClientStatus setDPParameter(String fl_id, int iter, String ip, int port, boolean ifAsync, boolean use_elb, int serverNum, double diff_eps,
-                                         double diff_delta, double diff_norm, Map<String, float[]> map) {
+    public FLClientStatus setDPParameter(int iter, double diffEps,
+                                         double diffDelta, double diffNorm, Map<String, float[]> map) {
         try {
-            this.fl_id = fl_id;
             this.iteration = iter;
-            this.ip = ip;
-            this.ifAsync = ifAsync;
-            this.use_elb = use_elb;
-            this.port = port;
-            this.serverNum = serverNum;
-            this.dp_eps = diff_eps;
-            this.dp_delta = diff_delta;
-            this.dp_norm_clip = diff_norm;
+            this.dpEps = diffEps;
+            this.dpDelta = diffDelta;
+            this.dpNormClip = diffNorm;
             this.modelMap = map;
             status = FLClientStatus.SUCCESS;
         } catch (Exception e) {
@@ -69,15 +54,23 @@ public class SecureProtocol {
         return status;
     }
 
+    public ArrayList<String> getEncryptFeatureName() {
+        return encryptFeatureName;
+    }
+
+    public void setEncryptFeatureName(ArrayList<String> encryptFeatureName) {
+        this.encryptFeatureName = encryptFeatureName;
+    }
+
     public String getNextRequestTime() {
         return cipher.getNextRequestTime();
     }
 
     public FLClientStatus pwCreateMask() {
-        System.out.println("[PairWiseMask] ==============request fl_id: "+fl_id+"==============");
+        System.out.println("[PairWiseMask] ==============request flID: " + flParameter.getFlID() + "==============");
         // round 0
         status = cipher.exchangeKeys();
-        System.out.println("[Encrypt] ============= RequestExchangeKeys+GetExchangeKeys response: "+status+"============");
+        System.out.println("[Encrypt] ============= RequestExchangeKeys+GetExchangeKeys response: " + status + "============");
         if (status != FLClientStatus.SUCCESS) {
             return status;
         }
@@ -103,66 +96,27 @@ public class SecureProtocol {
         return status;
     }
 
-    public int[] microPwMaskModel(FlatBufferBuilder builder) {
-        System.out.println("[Encrypt] feature mask size: "+featureMask.length);
-        // get feature map
-        Train train = Train.getInstance();
-        Map<String, float[]> map = train.deserializeFeatureMap();
-        int featureSize = map.size();
-        int[] featuresMap = new int[featureSize];
-        int i = 0;
-        int maskIndex = 0;
-        Iterator<String> iterator = map.keySet().iterator();
-        while (iterator.hasNext()) {
-            String key = iterator.next();
-            float[] data = map.get(key);
-            System.out.println("[Encrypt] feature name: " + key + " feature size: " + data.length);
-            for (int j = 0; j < data.length; j++) {
-                float rawData = data[j];
-                float maskData = rawData + featureMask[maskIndex];
-                maskIndex += 1;
-                data[j] = maskData;
-                if (j <= 10) {
-                    System.out.print("[Encrypt] ");
-                    System.out.print("the feature before mask: " + rawData);
-                    System.out.print("  the mask: " + featureMask[maskIndex-1]);
-                    System.out.print("  the feature after mask: " + data[j]);
-                    System.out.println();
-                }
-
-            }
-            int featureName = builder.createString(key);
-            int weight = FeatureMap.createDataVector(builder, data);
-            int featureMap = FeatureMap.createFeatureMap(builder, featureName, weight);
-            featuresMap[i] = featureMap;
-            i += 1;
-        }
-        return featuresMap;
-    }
-
-
-    public int[] pwMaskModel(FlatBufferBuilder builder, String modelName) {
+    public int[] pwMaskModel(FlatBufferBuilder builder, String modelPath, int trainDataSize) {
         System.out.println("[Encrypt] feature mask size: "+featureMask.length);
         // get feature map
         LiteTrain liteTrain = LiteTrain.getInstance();
-        Map<String, float[]> map = liteTrain.deserializeFeatureMap(modelName);
-        int featureSize = map.size();
+        Map<String, float[]> map = liteTrain.getFeaturesMap(modelPath);
+        int featureSize = encryptFeatureName.size();
         int[] featuresMap = new int[featureSize];
-        int i = 0;
         int maskIndex = 0;
-        Iterator<String> iterator = map.keySet().iterator();
-        while (iterator.hasNext()) {
-            String key = iterator.next();
+        for (int i = 0; i < featureSize; i++) {
+            String key = encryptFeatureName.get(i);
             float[] data = map.get(key);
             System.out.println("[Encrypt] feature name: " + key + " feature size: " + data.length);
             for (int j = 0; j < data.length; j++) {
                 float rawData = data[j];
-                float maskData = rawData + featureMask[maskIndex];
+                float maskData = rawData * trainDataSize + featureMask[maskIndex];
                 maskIndex += 1;
                 data[j] = maskData;
                 if (j <= 10) {
                     System.out.print("[Encrypt] ");
-                    System.out.print("the feature before mask: " + rawData);
+                    System.out.print("the feature before mask <rawData>: " + rawData);
+                    System.out.print("the feature before mask <rawData * trainDataSize>: " + rawData * trainDataSize);
                     System.out.print("  the mask: " + featureMask[maskIndex-1]);
                     System.out.print("  the feature after mask: " + data[j]);
                     System.out.println();
@@ -173,42 +127,10 @@ public class SecureProtocol {
             int weight = FeatureMap.createDataVector(builder, data);
             int featureMap = FeatureMap.createFeatureMap(builder, featureName, weight);
             featuresMap[i] = featureMap;
-            i += 1;
         }
         return featuresMap;
     }
 
-
-    public void pwMaskModelOld(FlatBufferBuilder builder) {
-        System.out.println("[Encrypt] feature mask size: "+featureMask.length);
-        ByteBuffer buf = builder.dataBuffer();
-        RequestUpdateModel dataBuf = RequestUpdateModel.getRootAsRequestUpdateModel(buf);
-        int featureSize = dataBuf.featureMapLength();
-        int maskIndex = 0;
-        for (int i = 0; i < featureSize; i++) {
-            FeatureMap featureMap = dataBuf.featureMap(i);
-            String dataName = featureMap.weightFullname();
-            if ((dataName.indexOf("moment") <0) && (dataName.indexOf("learning") < 0)) {
-                int dataLen = featureMap.dataLength();
-                System.out.println("[Encrypt] feature name: " + featureMap.weightFullname() + " feature size: " + dataLen);
-                for (int j = 0; j < dataLen; j++) {
-                    float data = featureMap.data(j);
-                    float maskData = data + featureMask[maskIndex];
-                    maskIndex += 1;
-                    featureMap.mutateData(j, maskData);
-                    if (maskIndex <= 10) {
-                        System.out.print("[Encrypt] ");
-                        System.out.print("the feature before mask: " + data);
-                        System.out.print("  the first mask: " + featureMask[maskIndex-1]);
-                        System.out.print("  the feature after mask: " + featureMap.data(j));
-                        System.out.println();
-                    }
-
-                }
-            }
-        }
-        System.out.println("[Encrypt] total feature size in updateModel:"+maskIndex);
-    }
 
     public FLClientStatus pwUnmasking() {
         status = cipher.reconstructSecrets();   // round3
@@ -244,79 +166,77 @@ public class SecureProtocol {
         return calculatePhi(-Math.sqrt(eps * s)) - Math.exp(eps) * calculatePhi(-Math.sqrt(eps * (s + 2.0)));
     }
 
-    private static double calculateSPositive(double eps, double targetDelta, double s_inf, double s_sup) {
-        double delta_sup = calculateBPositive(eps, s_sup);
-        while (delta_sup <= targetDelta) {
-            s_inf = s_sup;
-            s_sup = 2 * s_inf;
-            delta_sup = calculateBPositive(eps, s_sup);
+    private static double calculateSPositive(double eps, double targetDelta, double sInf, double sSup) {
+        double deltaSup = calculateBPositive(eps, sSup);
+        while (deltaSup <= targetDelta) {
+            sInf = sSup;
+            sSup = 2 * sInf;
+            deltaSup = calculateBPositive(eps, sSup);
         }
 
-        double s_mid = s_inf + (s_sup - s_inf) / 2.0;
+        double sMid = sInf + (sSup - sInf) / 2.0;
         while (true) {
-            double b = calculateBPositive(eps, s_mid);
+            double b = calculateBPositive(eps, sMid);
             if (b <= targetDelta) {
-                if (targetDelta - b <= delta_error) {
+                if (targetDelta - b <= deltaError) {
                     break;
                 } else {
-                    s_inf = s_mid;
+                    sInf = sMid;
                 }
             } else {
-                s_sup = s_mid;
+                sSup = sMid;
             }
-            s_mid = s_inf + (s_sup - s_inf) / 2.0;
+            sMid = sInf + (sSup - sInf) / 2.0;
         }
-        return s_mid;
+        return sMid;
     }
 
-    private static double calculateSNegative(double eps, double targetDelta, double s_inf, double s_sup) {
-        double delta_sup = calculateBNegative(eps, s_sup);
-        while (delta_sup > targetDelta) {
-            s_inf = s_sup;
-            s_sup = 2 * s_inf;
-            delta_sup = calculateBNegative(eps, s_sup);
+    private static double calculateSNegative(double eps, double targetDelta, double sInf, double sSup) {
+        double deltaSup = calculateBNegative(eps, sSup);
+        while (deltaSup > targetDelta) {
+            sInf = sSup;
+            sSup = 2 * sInf;
+            deltaSup = calculateBNegative(eps, sSup);
         }
-        double s_mid = s_inf + (s_sup - s_inf) / 2.0;
+        double sMid = sInf + (sSup - sInf) / 2.0;
 
         while (true) {
-            double b = calculateBNegative(eps, s_mid);
+            double b = calculateBNegative(eps, sMid);
             if (b <= targetDelta) {
-                if (targetDelta - b <= delta_error) {
+                if (targetDelta - b <= deltaError) {
                     break;
                 } else {
-                    s_sup = s_mid;
+                    sSup = sMid;
                 }
             } else {
-                s_inf = s_mid;
+                sInf = sMid;
             }
-            s_mid = s_inf + (s_sup - s_inf) / 2.0;
+            sMid = sInf + (sSup - sInf) / 2.0;
         }
-        return s_mid;
+        return sMid;
     }
 
-    private static double calculateSigma(double clipNorm, double eps, double target_delta) {
+    private static double calculateSigma(double clipNorm, double eps, double targetDelta) {
         double deltaZero = calculateBPositive(eps, 0);
         double alpha = 1;
-        if (target_delta > deltaZero) {
-            double s = calculateSPositive(eps, target_delta, 0, 1);
+        if (targetDelta > deltaZero) {
+            double s = calculateSPositive(eps, targetDelta, 0, 1);
             alpha = Math.sqrt(1.0 + s / 2.0) - Math.sqrt(s / 2.0);
-        } else if (target_delta < deltaZero) {
-            double s = calculateSNegative(eps, target_delta, 0, 1);
+        } else if (targetDelta < deltaZero) {
+            double s = calculateSNegative(eps, targetDelta, 0, 1);
             alpha = Math.sqrt(1.0 + s / 2.0) + Math.sqrt(s / 2.0);
         }
         return alpha * clipNorm / Math.sqrt(2.0 * eps);
     }
 
-    public int[] dpMaskModel(FlatBufferBuilder builder, String modelName) {
+    public int[] dpMaskModel(FlatBufferBuilder builder, String modelName, int trainDataSize) {
         // get feature map
         LiteTrain liteTrain = LiteTrain.getInstance();
         Map<String, float[]> map = liteTrain.getFeaturesMap(modelName);
-        Iterator<String> iterator = map.keySet().iterator();
-
-
         Map<String, float[]> mapBeforeTrain = modelMap;
+        int featureSize = encryptFeatureName.size();
         // calculate sigma
-        double gaussianSigma = calculateSigma(dp_norm_clip, dp_eps, dp_delta);
+        double gaussianSigma = calculateSigma(dpNormClip, dpEps, dpDelta);
         System.out.println("----Sigma----:"+gaussianSigma);
 
         // prepare gaussian noise
@@ -326,108 +246,28 @@ public class SecureProtocol {
 
         // calculate l2-norm of all layers' update array
         double updateL2Norm = 0;
-        int layerNum = 0;
-        while (iterator.hasNext()) {
-            String key = iterator.next();
-            if ((key.indexOf("Default") < 0) && (key.indexOf("nhwc") < 0) && (key.indexOf("moment") < 0) && (key.indexOf("learning") < 0))
-            {
-                layerNum +=1;
-                float[] data = map.get(key);
-                float[] dataBeforeTrain = mapBeforeTrain.get(key);
-                for (int j = 0; j < data.length; j++) {
-                    float rawData = data[j];
-                    float rawDataBeforeTrain = dataBeforeTrain[j];
-                    float updateData = rawData - rawDataBeforeTrain;
-                    updateL2Norm += updateData * updateData;
-                }
-            }
-
-        }
-        updateL2Norm = Math.sqrt(updateL2Norm);
-        double clip_factor = Math.min(1.0, dp_norm_clip/updateL2Norm);
-
-        // clip and add noise
-        int[] featuresMap = new int[layerNum];
-        Iterator<String> iteratorNew = map.keySet().iterator();
-        int i = 0;
-        while (iteratorNew.hasNext()) {
-            String key = iteratorNew.next();
-            float[] data = map.get(key);
-            if ((key.indexOf("Default") < 0) && (key.indexOf("nhwc") < 0) && (key.indexOf("moment") < 0) && (key.indexOf("learning") < 0))
-            {
-                float[] data2 = new float[data.length];
-                float[] dataBeforeTrain = mapBeforeTrain.get(key);
-                for (int j = 0; j < data.length; j++) {
-                    float rawData = data[j];
-                    float rawDataBeforeTrain = dataBeforeTrain[j];
-                    float updateData = rawData - rawDataBeforeTrain;
-
-                    // clip
-                    updateData *= clip_factor;
-
-                    // add noise
-                    // simulate noise
-                    double simNoise = 0;
-                    for (int k = 0; k < 50; k++) {
-                        double gaussianNoise = r.nextGaussian() * gaussianSigma;
-                        simNoise += gaussianNoise;
-                    }
-                    double gaussianNoise = simNoise / 50.0;
-//                double gaussianNoise = r.nextGaussian()*gaussianSigma;
-                    updateData += gaussianNoise;
-                    data2[j] = rawDataBeforeTrain + updateData;
-                }
-                int featureName = builder.createString(key);
-                int weight = FeatureMap.createDataVector(builder, data2);
-                int featureMap = FeatureMap.createFeatureMap(builder, featureName, weight);
-                featuresMap[i] = featureMap;
-                i += 1;
-            }
-        }
-
-        return featuresMap;
-    }
-
-    public int[] microDPMaskModel(FlatBufferBuilder builder) {
-        // need todo jxl
-        // get feature map
-        Train train = Train.getInstance();
-        Map<String, float[]> map = train.deserializeFeatureMap();
-        int featureSize = map.size();
-        int[] featuresMap = new int[featureSize];
-        Iterator<String> iterator = map.keySet().iterator();
-        Map<String, float[]> mapBeforeTrain = modelMap;
-        // calculate sigma
-        double gaussianSigma = calculateSigma(dp_norm_clip, dp_eps, dp_delta);
-        System.out.println("----Sigma----:"+gaussianSigma);
-
-        // prepare gaussian noise
-        SecureRandom random = new SecureRandom();
-        int randomInt = random.nextInt();
-        Random r = new Random(randomInt);
-
-        // calculate l2-norm of all layers' update array
-        double updateL2Norm = 0;
-        while (iterator.hasNext()) {
-            String key = iterator.next();
+        for (int i = 0; i < featureSize; i++) {
+            String key = encryptFeatureName.get(i);
             float[] data = map.get(key);
             float[] dataBeforeTrain = mapBeforeTrain.get(key);
             for (int j = 0; j < data.length; j++) {
                 float rawData = data[j];
                 float rawDataBeforeTrain = dataBeforeTrain[j];
                 float updateData = rawData - rawDataBeforeTrain;
-                updateL2Norm += updateData*updateData;
+                updateL2Norm += updateData * updateData;
             }
+
+
         }
         updateL2Norm = Math.sqrt(updateL2Norm);
-        double clip_factor = Math.min(1.0, dp_norm_clip/updateL2Norm);
+        double clipFactor = Math.min(1.0, dpNormClip/updateL2Norm);
 
         // clip and add noise
-        Iterator<String> iteratorNew = map.keySet().iterator();
-        int i = 0;
-        while (iteratorNew.hasNext()) {
-            String key = iteratorNew.next();
+        int[] featuresMap = new int[featureSize];
+        for (int i = 0; i < featureSize; i++) {
+            String key = encryptFeatureName.get(i);
             float[] data = map.get(key);
+            float[] data2 = new float[data.length];
             float[] dataBeforeTrain = mapBeforeTrain.get(key);
             for (int j = 0; j < data.length; j++) {
                 float rawData = data[j];
@@ -435,18 +275,26 @@ public class SecureProtocol {
                 float updateData = rawData - rawDataBeforeTrain;
 
                 // clip
-                updateData *= clip_factor;
+                updateData *= clipFactor;
 
                 // add noise
-                double gaussianNoise = r.nextGaussian()*gaussianSigma;
+                // simulate noise
+                double simNoise = 0;
+                for (int k = 0; k < 50; k++) {
+                    double gaussianNoise = r.nextGaussian() * gaussianSigma;
+                    simNoise += gaussianNoise;
+                }
+                double gaussianNoise = simNoise / 50.0;
+//                double gaussianNoise = r.nextGaussian()*gaussianSigma;
                 updateData += gaussianNoise;
-                data[j] = rawDataBeforeTrain + updateData;
+                data2[j] = rawDataBeforeTrain + updateData;
+                data2[j] = data2[j] * trainDataSize;
             }
             int featureName = builder.createString(key);
-            int weight = FeatureMap.createDataVector(builder, data);
+            int weight = FeatureMap.createDataVector(builder, data2);
             int featureMap = FeatureMap.createFeatureMap(builder, featureName, weight);
             featuresMap[i] = featureMap;
-            i += 1;
+
         }
 
         return featuresMap;

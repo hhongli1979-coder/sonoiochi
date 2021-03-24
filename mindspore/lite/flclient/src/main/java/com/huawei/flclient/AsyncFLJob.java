@@ -4,39 +4,38 @@ public class AsyncFLJob {
     public AsyncFLJob() {}
     public void run(String[] args) {
         String url = args[0];
-        String fl_name = args[1];
-        String fl_id = args[2];
-        String framework = args[3];
+        String flName = args[1];
+        String modelPath = args[2];
+        String flID = args[3];
 
         int epochs = Integer.parseInt(args[4]);
         int iterations = Integer.parseInt(args[5]);
 
         int trainDataSize = Integer.parseInt(args[6]);
-        int train_batch_num = Integer.parseInt(args[7]);
-        String train_dataset = args[8];
-        String test_dataset = args[9];
-        int test_batch_num = Integer.parseInt(args[10]);
+        int trainBatchNum = Integer.parseInt(args[7]);
+        String trainDataset = args[8];
+        String testDataset = args[9];
+        int testBatchNum = Integer.parseInt(args[10]);
 
         // todo test
         System.out.println("[args] url: " + url);
-        System.out.println("[args] fl_name: " + fl_name);
-        System.out.println("[args] fl_id: " + fl_id);
-        System.out.println("[args] framework: " + framework);
+        System.out.println("[args] flName: " + flName);
+        System.out.println("[args] modelPath: " + modelPath);
+        System.out.println("[args] flID: " + flID);
         System.out.println("[args] epochs: " + epochs);
-        System.out.println("[args] fl_name: " + fl_name);
         System.out.println("[args] iterations: " + iterations);
         System.out.println("[args] trainDataSize: " + trainDataSize);
-        System.out.println("[args] train_batch_num: " + train_batch_num);
-        System.out.println("[args] train_dataset: " + train_dataset);
-        System.out.println("[args] test_dataset: " + test_dataset);
-        System.out.println("[args] test_batch_num: " + test_batch_num);
+        System.out.println("[args] trainBatchNum: " + trainBatchNum);
+        System.out.println("[args] trainDataset: " + trainDataset);
+        System.out.println("[args] testDataset: " + testDataset);
+        System.out.println("[args] testBatchNum: " + testBatchNum);
 
-        AsyncFLClient client = new AsyncFLClient(url, fl_name, fl_id, framework, trainDataSize, epochs, train_batch_num, test_dataset, test_batch_num);
-        client.initRuntimeResource();
+        AsyncFLClient client = new AsyncFLClient(url, flName, modelPath, flID, trainDataSize, epochs, trainBatchNum, testDataset, testBatchNum);
         int curIter = 0;
         FLClientStatus curStatus;
         do {
-            System.out.println("request fl_id: " + fl_id);
+            curIter += 1;
+            System.out.println("request flID: " + flID);
             // asyncGetModel
             {
                 curStatus = client.requestAsyncGetModel();
@@ -45,27 +44,28 @@ public class AsyncFLJob {
                     continue;
                 } else if (curStatus == FLClientStatus.FAILED) {
                     System.out.println("[AsyncGetModel] AsyncGetModel failed");
-                    System.out.println("========================================================the total response of " + curIter+1 + ": " + curStatus + "======================================================================");
+                    System.out.println("========================================================the total response of " + curIter + ": " + curStatus + "======================================================================");
                     break;
                 }
                 System.out.println("[AsyncGetModel] AsyncGetModel succeed");
             }
 
-            curIter = client.getIteration();
-            System.out.println(" curIter of getModel: " + curIter);
 
             //test combine model from server
-            curStatus = client.testCombineModel();
-            if (curStatus == FLClientStatus.FAILED) {
-                System.out.println("[test] test failed");
-                System.out.println("========================================================the total response of " + curIter + ": " + curStatus + "======================================================================");
-                break;
+            if (testDataset.equals("")){
+                System.out.println("[test] the testDataset is null, don't evaluate the combine model");
+            } else {
+                curStatus = client.testCombineModel();
+                if (curStatus == FLClientStatus.FAILED) {
+                    System.out.println("[test] test failed");
+                    System.out.println("========================================================the total response of " + curIter + ": " + curStatus + "======================================================================");
+                    break;
+                }
+                System.out.println("[test] test succeed");
             }
-            System.out.println("[test] test succeed");
-
 
             // local train
-            client.setInput(train_dataset, train_batch_num);
+            client.setInput(trainDataset, trainBatchNum);
             curStatus = client.localTrain();
             if (curStatus == FLClientStatus.FAILED) {
                 System.out.println("[train] train failed");
