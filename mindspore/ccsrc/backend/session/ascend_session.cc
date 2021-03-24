@@ -408,12 +408,16 @@ GraphId AscendSession::CompileGraphImpl(NotNull<FuncGraphPtr> func_graph) {
   // adjust kernel
   AdjustKernel(root_graph);
   // reorder send/recv
-  auto execution_order = root_graph->execution_order();
-  ReorderSendRecv(&execution_order);
-  root_graph->set_execution_order(execution_order);
+  auto exec_order = root_graph->execution_order();
+  ReorderSendRecv(&exec_order);
+  root_graph->set_execution_order(exec_order);
 #if ENABLE_CPU && ENABLE_D
   InitPsWorker(root_graph);
 #endif
+  // Reorder optimizer order
+  auto execution_order = root_graph->execution_order();
+  AnfAlgo::ReorderOptimizerExecList(NOT_NULL(&execution_order));
+  root_graph->set_execution_order(execution_order);
   // assign stream
   AssignStream(NOT_NULL(root_graph));
   // insert profiling point
@@ -501,6 +505,11 @@ void AscendSession::BuildGraphImpl(GraphId graph_id) {
 #if ENABLE_CPU && ENABLE_D
   InitPsWorker(graph);
 #endif
+  // Reorder optimizer order
+  auto execution_order = graph->execution_order();
+  AnfAlgo::ReorderOptimizerExecList(NOT_NULL(&execution_order));
+  graph->set_execution_order(execution_order);
+
   // Assign streams for control sink and hccl and so on
   AssignStream(NOT_NULL(graph));
 
