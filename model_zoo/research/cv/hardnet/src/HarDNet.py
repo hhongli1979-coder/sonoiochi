@@ -138,7 +138,7 @@ class _HarDBlock(nn.Cell):
 
             if (i % 2 == 0) or (i == n_layers - 1):
                 self.out_channels += outch
- 
+
         self.concate = P.Concat(axis=1)
 
     def construct(self, x):

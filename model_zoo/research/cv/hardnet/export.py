@@ -19,7 +19,6 @@ python export.py
 import argparse
 import numpy as np
 
-import mindspore as ms
 from mindspore import Tensor, load_checkpoint, load_param_into_net, export, context
 
 from src.config import config
