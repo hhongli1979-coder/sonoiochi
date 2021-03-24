@@ -24,7 +24,7 @@ config1 = EasyDict({
     "max_text_length": 23,
     "image_width": 100,
     "image_height": 32,
-    "batch_size": 64,
+    "batch_size": 32,
     "epoch_size": 10,
     "hidden_size": 256,
     "learning_rate": 0.02,
@@ -38,5 +38,6 @@ config1 = EasyDict({
     "input_size": 512,
     "num_step": 24,
     "use_dropout": True,
-    "blank": 36
+    "blank": 36,
+    "per_print_time": 1
 })
