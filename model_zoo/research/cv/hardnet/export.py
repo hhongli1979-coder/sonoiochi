@@ -47,5 +47,5 @@ if __name__ == '__main__':
     param_dict = load_checkpoint(args.ckpt_file)
     load_param_into_net(net, param_dict)
 
-    input_arr = Tensor(np.ones([args.batch_size, 3, config.image_height, config.image_width]), ms.float32)
+    input_arr = Tensor(np.ones([args.batch_size, 3, config.image_height, config.image_width]), ms.float16)
     export(net, input_arr, file_name=args.file_name, file_format=args.file_format)

@@ -12,6 +12,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+"""
+Data operations, will be used in train.py and eval.py
+"""
 import os
 import mindspore.common.dtype as mstype
 import mindspore.dataset.engine as de
@@ -21,7 +24,7 @@ from mindspore.communication.management import init, get_rank, get_group_size
 
 def create_dataset_ImageNet(dataset_path, do_train, repeat_num=1, batch_size=32, target="Ascend"):
     """
-        create a train or eval imagenet2012 dataset for glore_resnet50
+        create a train or eval imagenet2012 dataset for hardnet
 
         Args:
             dataset_path(string): the path of dataset.
@@ -81,8 +84,11 @@ def create_dataset_ImageNet(dataset_path, do_train, repeat_num=1, batch_size=32,
 
     return ds
 
-
 def _get_rank_info():
+    """
+    get rank size and rank id
+    """
+
     rank_size = int(os.environ.get("RANK_SIZE"))
 
     if rank_size > 1:

@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+"""HarDNet"""
 import mindspore.nn as nn
 from mindspore.ops import operations as P
 
@@ -32,6 +33,7 @@ class GlobalAvgpooling(nn.Cell):
 
         return x
 
+#convlayer
 class _ConvLayer(nn.Cell):
     def __init__(self, in_channels, out_channels, kernel=3, stride=1, dropout=0.9, bias=False):
         super(_ConvLayer, self).__init__()
@@ -51,6 +53,7 @@ class _ConvLayer(nn.Cell):
 
         return out
 
+#dwconvlayer
 class _DWConvLayer(nn.Cell):
     def __init__(self, in_channels, out_channels, stride=1, bias=False):
         super(_DWConvLayer, self).__init__()
@@ -69,6 +72,7 @@ class _DWConvLayer(nn.Cell):
 
         return out
 
+#combconvlayer
 class _CombConvLayer(nn.Cell):
     def __init__(self, in_channels, out_channels, kernel=1, stride=1, dropout=0.9, bias=False):
         super(CombConvLayer, self).__init__()
@@ -82,9 +86,7 @@ class _CombConvLayer(nn.Cell):
         return out
 
 class _HarDBlock(nn.Cell):
-    """
-    the HarDBlock function
-    """
+    """the HarDBlock function"""
     def get_link(self, layer, bash_ch, growth_rate, grmul):
         if layer == 0:
             return bash_ch, 0, []
@@ -130,7 +132,8 @@ class _HarDBlock(nn.Cell):
                 self.out_channels += outch
 
         self.concate = P.Concat(axis=1)
-
+    
+    #construct all parameters
     def construct(self, x):
         layers_ = [x]
 
@@ -262,6 +265,7 @@ class HarDNet(nn.Cell):
     def get_drop_rate(self):
         return self.droprate
 
+#harnet68
 class HarDNet68(nn.Cell):
     def __init__(self, num_classes):
         super(HarDNet68, self).__init__()
@@ -277,6 +281,7 @@ class HarDNet68(nn.Cell):
 
         return x
 
+#hardnet85
 class HarDNet85(nn.Cell):
     def __init__(self, num_classes):
         super(HarDNet85, self).__init__()

@@ -12,6 +12,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+"""
+##############test hardnet example on imagenet#################
+python3 eval.py
+"""
 import argparse
 import random
 import numpy as np
@@ -41,7 +45,7 @@ parser.add_argument('--ckpt_path', type=str,
 parser.add_argument('--label_smooth_factor', type=float, default=0.1, help='label_smooth_factor')
 args = parser.parse_args()
 
-
+#run eval
 def test(ckpt_path):
     target = args.device_target
     # init context
