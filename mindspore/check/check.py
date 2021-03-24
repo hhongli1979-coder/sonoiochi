@@ -11,6 +11,7 @@ import mindspore.nn as nn
 import mindspore.ops as ops
 from mindspore import Tensor
 from mindspore.ops import operations as P
+from mindspore import log as logger
 
 
 class Checker(nn.Cell):
@@ -56,7 +57,7 @@ class GPUChecker(Checker):
 
 def check_install():
     """Define the check install method."""
-    print("-----check mindspore env-----")
+    print("-----check mindspore env1-----")
     print("mindspore version:", mindspore.__version__)
 
 
@@ -64,7 +65,7 @@ def set_device_target(target):
     """Define the set device_target method."""
     valid_targets = ["CPU", "GPU", "Ascend"]
     if not target in valid_targets:
-        raise ValueError(f"Target device name {target} is invalid! It must be one of {valid_targets}")
+        logger.warning(f"Target device name {target} is invalid! It must be one of {valid_targets}")
     context.set_context(mode=context.GRAPH_MODE, device_target=target)
 
 
@@ -78,7 +79,7 @@ def check_install_and_mul():
     elif context.get_context("device_target") == "Ascend":
         checker = GPUChecker()
     else:
-        print(f"Package version device_target does not need to check any environment variable, skipping.")
+        logger.warning(f"Package version device_target does not need to check any environment variable, skipping.")
         return
 
     try:
