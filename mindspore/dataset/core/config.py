@@ -357,3 +357,14 @@ def load(file):
         >>> ds.config.load(config_file)
     """
     _config.load(file)
+
+
+def _stop_dataset_profiler():
+    """
+    Mainly for stop dataset profiler.
+
+    Returns:
+        bool, whether the profiler file has generated.
+    """
+    _config.stop_dataset_profiler(True)
+    return _config.get_profiler_file_status()
