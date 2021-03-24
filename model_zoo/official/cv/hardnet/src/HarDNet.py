@@ -151,7 +151,7 @@ class _HarDBlock(nn.Cell):
 
         t = len(layers_)
         out_ = []
-        for j in enumerate(layers_):
+        for j in range(t):
             if (j == 0 and self.keepBase) or (j == t - 1) or (j % 2 == 1):
                 out_.append(layers_[j])
 
