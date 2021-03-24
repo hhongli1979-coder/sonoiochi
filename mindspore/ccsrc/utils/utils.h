@@ -513,7 +513,8 @@ const std::set<std::string> kOptOperatorSet = {kMomentumOpName,
                                                kLARSUpdateName,
                                                kCombineMomentumWeightOpName,
                                                kCombineMomentumOpName,
-                                               kSparseApplyProximalAdagradOpName};
+                                               kSparseApplyProximalAdagradOpName,
+                                               kPullOpName};
 
 const std::set<std::string> kPosteriorOperatorSet = {kPullOpName};
 
