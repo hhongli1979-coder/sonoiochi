@@ -7,6 +7,10 @@ else
  repo=origin/${branch}
 fi
 list="$(git diff --name-only ${repo} mindspore/lite) $(git diff --name-only ${repo} mindspore/core)"
+if [ "${list}" == " " ]; then
+  echo "not change in files"
+  exit 0
+fi
 echo "=====CPPCHECK=========="
 cppcheck --quiet --force --enable=style --xml --inline-suppr --xml-version=2  $(ls ${list} | grep -v '**/*\.sh$') 
 echo "=====LIZARD=========="

@@ -7,8 +7,8 @@ model_name=tinybert
 
 inputs="${in_folder}/${model_name}_input1.bin,"
 inputs+="${in_folder}/${model_name}_input2.bin,"
-#inputs+="${in_folder}/${model_name}_input3.bin,"
-inputs+="${in_folder}/${model_name}_input4.bin"
+inputs+="${in_folder}/${model_name}_input3.bin,"
+#inputs+="${in_folder}/${model_name}_input4.bin"
 
 
 epoch_num=1

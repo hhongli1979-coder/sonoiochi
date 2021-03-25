@@ -90,11 +90,6 @@ void createDot(const MetaGraph *graph, std::fstream &outs) {
     outs << "\"" << node->name()->str() << "\"[label=\"" << EnumNamePrimitiveType(node->primitive()->value_type())
          << "\"]\n";
   }
-  for (int i = 0; i < graph->allTensors()->size(); i++) {
-    if ((tree_out.find(i) == tree_out.end()) || (tree_in.find(i) == tree_in.end())) {
-      outs << "\"" << tensor_name(graph, i) << "\"[label=\"" << i << "\"]\n";
-    }
-  }
 
   for (int i = 0; i < graph->nodes()->size(); i++) {
     auto node = graph->nodes()->Get(i);
@@ -114,8 +109,8 @@ void createDot(const MetaGraph *graph, std::fstream &outs) {
     for (int j = 0; j < node->outputIndex()->size(); j++) {
       int out = node->outputIndex()->Get(j);
       if (tree_in.find(out) == tree_in.end()) {
-        outs << "\"" << tensor_name(graph, out) << "\" [shape=box]\n";
-        outs << '"' << node_name << "\"->\"" << tensor_name(graph, out) << "\"\n";
+        outs << "\"" << out << "\" [shape=box]\n";
+        outs << '"' << node_name << "\"->\"" << out << "\"\n";
       }
     }
   }
@@ -155,6 +150,7 @@ void printTensor(const Tensor *tensor) {
     int i;
   } val;
 
+  std::cout << "tensor name: " << tensor->name()->str() << "\n";
   std::cout << "tensor type: " << TensorType(tensor->nodeType()) << "\n";
   std::cout << "format:" << fmt_str(tensor->format()) << "\n";
   std::cout << "data type:" << data_type_str(tensor->dataType()) << "\n";
@@ -217,8 +213,10 @@ int main(int argc, char **argv) {
   std::cout << "\n";
   std::cout << "print nodes \n ====================\n";
   for (int i = 0; i < metaGraph->nodes()->size(); i++) {
+    std::cout << "node #" << i << std::endl;
     auto node = metaGraph->nodes()->Get(i);
     printNode(node);
+    std::cout << std::endl;
   }
   std::cout << "print tensors \n ==================\n";
   for (int i = 0; i < metaGraph->allTensors()->size(); i++) {
