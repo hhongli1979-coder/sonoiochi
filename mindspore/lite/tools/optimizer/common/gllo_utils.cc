@@ -20,10 +20,13 @@
 #include <unordered_map>
 #include <functional>
 #include <string>
+#include "Eigen/Core"
 #include "ops/fusion/conv2d_fusion.h"
 #include "src/common/common.h"
 #include "frontend/operator/ops.h"
 #include "backend/optimizer/common/helper.h"
+
+using float16 = Eigen::half;
 
 namespace mindspore {
 namespace opt {
@@ -51,10 +54,10 @@ bool IsRealKernel(const AnfNodePtr &node) {
   auto input = cnode->inputs()[0];
   bool is_virtual_node = IsPrimitive(input, prim::kPrimImageSummary) || IsPrimitive(input, prim::kPrimScalarSummary) ||
                          IsPrimitive(input, prim::kPrimTensorSummary) ||
-                         IsPrimitive(input, prim::kPrimHistogramSummary) || IsPrimitive(input, kPrimMakeTuple) ||
+                         IsPrimitive(input, prim::kPrimHistogramSummary) || IsPrimitive(input, prim::kPrimMakeTuple) ||
                          IsPrimitive(input, prim::kPrimStateSetItem) || IsPrimitive(input, prim::kPrimDepend) ||
                          IsPrimitive(input, prim::kPrimTupleGetItem) || IsPrimitive(input, prim::kPrimControlDepend) ||
-                         IsPrimitive(input, kPrimReturn) || IsPrimitive(input, prim::kPrimPartial);
+                         IsPrimitive(input, prim::kPrimReturn) || IsPrimitive(input, prim::kPrimPartial);
   return !is_virtual_node;
 }
 
@@ -332,7 +335,7 @@ bool IsRealCNodeKernel(const AnfNodePtr &node) {
     return false;
   }
   // return considered as a real node
-  if (CheckPrimitiveType(node, kPrimReturn)) {
+  if (CheckPrimitiveType(node, prim::kPrimReturn)) {
     return true;
   }
   return IsRealKernel(node);
@@ -543,6 +546,12 @@ bool IsConvNode(const BaseRef &n) {
     if (prim == nullptr) {
       return false;
     }
+
+    if (prim->GetAttr(ops::kActivationType) != nullptr &&
+        GetValue<int64_t>(prim->GetAttr(ops::kActivationType)) != NO_ACTIVATION) {
+      return false;
+    }
+
     bool is_depth_wise =
       prim->GetAttr(ops::kIsDepthWise) != nullptr && GetValue<bool>(prim->GetAttr(ops::kIsDepthWise));
     return CheckPrimitiveType(anf_node, prim::kPrimConv2DFusion) ||

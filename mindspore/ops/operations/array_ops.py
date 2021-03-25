@@ -26,6 +26,7 @@ import numbers
 import numpy as np
 
 from mindspore import log as logger
+from mindspore.common.initializer import Zero
 from .._utils import get_concat_offset
 from ..operations.math_ops import _infer_shape_reduce
 from ..primitive import Primitive, PrimitiveWithInfer, PrimitiveWithCheck, prim_attr_register, _run_op
@@ -36,6 +37,7 @@ from ...common import dtype as mstype
 from ...common._decorator import deprecated
 from ...common.parameter import Parameter
 from ...common.tensor import Tensor
+
 
 
 class _ScatterOp(PrimitiveWithInfer):
@@ -806,8 +808,10 @@ class Unique(Primitive):
 
 
 class Gather(PrimitiveWithCheck):
-    """
+    r"""
     Returns a slice of the input tensor based on the specified indices and axis.
+
+    Slices the input tensor base on the indices at specified axis. See the following example for more clear.
 
     Inputs:
         - **input_params** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
@@ -818,7 +822,8 @@ class Gather(PrimitiveWithCheck):
         - **axis** (int) - Specifies the dimension index to gather indices.
 
     Outputs:
-        Tensor, the shape of tensor is :math:`(z_1, z_2, ..., z_N)`.
+        Tensor, the shape of tensor is
+        :math:`input\_params.shape[:axis] + input\_indices.shape + input\_params.shape[axis + 1:]`.
 
     Raises:
         TypeError: If `axis` is not an int.
@@ -835,6 +840,11 @@ class Gather(PrimitiveWithCheck):
         [[ 2.  7.]
          [ 4. 54.]
          [ 2. 55.]]
+        >>> axis = 0
+        >>> output = ops.Gather()(input_params, input_indices, axis)
+        >>> print(output)
+        [[3. 4. 54. 22.]
+         [2. 2. 55.  3.]]
     """
 
     @prim_attr_register
@@ -2546,8 +2556,7 @@ class Unstack(PrimitiveWithInfer):
         >>> input_x = Tensor(np.array([[1, 1, 1, 1], [2, 2, 2, 2]]))
         >>> output = unstack(input_x)
         >>> print(output)
-        (Tensor(shape=[4], dtype=Int32, value= [1, 1, 1, 1]),
-         Tensor(shape=[4], dtype=Int32, value= [2, 2, 2, 2]))
+        (Tensor(shape=[4], dtype=Int64, value= [1, 1, 1, 1]), Tensor(shape=[4], dtype=Int64, value= [2, 2, 2, 2]))
     """
 
     @prim_attr_register
@@ -2599,8 +2608,8 @@ class Slice(PrimitiveWithInfer):
 
     Inputs:
         - **input_x** (Tensor): The target tensor.
-        - **begin** (tuple, list): The beginning of the slice. Only constant value is allowed.
-        - **size** (tuple, list): The size of the slice. Only constant value is allowed.
+        - **begin** (Union[tuple, list]): The beginning of the slice. Only constant value is allowed.
+        - **size** (Union[tuple, list]): The size of the slice. Only constant value is allowed.
 
     Outputs:
         Tensor, the shape is : input `size`, the data type is the same as `input_x`.
@@ -2891,9 +2900,36 @@ class StridedSlice(PrimitiveWithInfer):
     Starting from the beginning position, the fragment continues adding stride to the index until
     all dimensions are not less than the ending position.
 
+    Given a `input_x[m1, m2, ..., mn]`, `begin`, `end` and `strides` will be vectors of length n.
+
+    In each mask field (`begin_mask`, `end_mask`, `ellipsis_mask`, `new_axis_mask`, `shrink_axis_mask`)
+    the ith bit will correspond to the ith m.
+
+    If the ith bit of `begin_mask` is set, `begin[i]` is ignored and the fullest possible range in that dimension
+    is used instead. `end_mask` is analogous, except with the end range.
+
+    As for a 5*6*7 tensor, `x[2:,:3,:]` is equivalent to `x[2:5,0:3,0:7]`.
+
+    If the ith bit of `ellipsis_mask` is set, as many unspecified dimensions as needed will be inserted between
+    other dimensions. Only one non-zero bit is allowed in `ellipsis_mask`.
+
+    As for a 5*6*7*8 tensor, `x[2:,...,:6]` is equivalent to `x[2:5,:,:,0:6]`.
+    `x[2:,...]` is equivalent to `x[2:5,:,:,:]`.
+
+    If the ith bit of `new_axis_mask` is set, `begin`, `end` and `strides` are ignored and a new length 1
+    dimension is added at the specified position in tthe output tensor.
+
+    As for a 5*6*7 tensor, `x[:2, newaxis, :6]` will produce a tensor with shape (2, 1, 7).
+
+    If the ith bit of `shrink_axis_mask` is set, ith size shrinks the dimension by 1, taking on the value
+    at index `begin[i]`, `end[i]` and `strides[i]` are ignored.
+
+    As for a 5*6*7 tensor, `x[:, 5, :]` will result in `shrink_axis_mask` equal to 4.
+
     Note:
         The stride may be negative value, which causes reverse slicing.
         The shape of `begin`, `end` and `strides` must be the same.
+        `begin` and `end` are zero-indexed. The element of `strides` must be non-zero.
 
     Args:
         begin_mask (int): Starting index of the slice. Default: 0.
@@ -2981,7 +3017,13 @@ class StridedSlice(PrimitiveWithInfer):
 
         ret_shape = self._compute_slicing_shape(x['shape'], begin_v, end_v, strides_v)
 
-        value = None if all(ret_shape) else Tensor(np.array([]).reshape(ret_shape), x['dtype'].element_type())
+        if all(ret_shape):
+            value = None
+        else:
+            init_func = Zero()
+            init_func.__enable_zero_dim__ = True
+            value = Tensor(dtype=x['dtype'].element_type(), shape=ret_shape, init=init_func)
+
         if "max_value" in x and "min_value" in x:
             validator.check_value_type("min_value", x["min_value"], [tuple, list], self.name)
             validator.check_value_type("max_value", x["max_value"], [tuple, list], self.name)
@@ -3361,6 +3403,15 @@ class GatherNd(PrimitiveWithInfer):
 
     Using given indices to gather slices from a tensor with a specified shape.
 
+    `indices` is an K-dimensional integer tensor. Supposes it as a (K-1)-dimensional tensor and each element of it
+    defines a slice of `input_x`:
+
+    .. math::
+        output[(i_0, ..., i_{K-2})] = input_x[indices[(i_0, ..., i_{K-2})]]
+
+    The last dimension of `indices` can not more than the rank of `input_x`:
+    :math:`indices.shape[-1] <= input_x.rank`.
+
     Inputs:
         - **input_x** (Tensor) - The target tensor to gather values.
         - **indices** (Tensor) - The index tensor, with int data type.
@@ -3559,15 +3610,25 @@ class ScatterNdUpdate(_ScatterNdOp):
         ``Ascend`` ``CPU``
 
     Examples:
-        >>> np_x = np.array([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]])
-        >>> input_x = mindspore.Parameter(Tensor(np_x, mindspore.float32), name="x")
-        >>> indices = Tensor(np.array([[0, 0], [1, 1]]), mindspore.int32)
-        >>> updates = Tensor(np.array([1.0, 2.2]), mindspore.float32)
-        >>> op = ops.ScatterNdUpdate()
-        >>> output = op(input_x, indices, updates)
+        >>> # Example 1: Scatter [9, 0, 7, 3] by indices [3, 4, 1, 8] in a 1-D tensor
+        >>> op = ops.ScatterNd()
+        >>> indices = Tensor(np.array([3, 4, 1, 8]), mindspore.int32)
+        >>> updates = Tensor(np.array([8, 9, 7, 3]), mindspore.int32)
+        >>> shape = (10, )
+        >>> output = op(indices, updates, shape)
         >>> print(output)
-        [[ 1.   0.3  3.6]
-         [ 0.4  2.2 -3.2]]
+        [0 7 0 8 9 0 0 0 3 0]
+
+        >>> # Example 2: Scatter [3.2, 1.1] by indices [[0, 1], [1, 1]] in a 2-D tensor
+        >>> op = ops.ScatterNd()
+        >>> indices = Tensor(np.array([[0, 1], [1, 1]]), mindspore.int32)
+        >>> updates = Tensor(np.array([3.2, 1.1]), mindspore.float32)
+        >>> shape = (3, 3)
+        >>> output = op(indices, updates, shape)
+        >>> print(output)
+        [[0.  3.2 0. ]
+         [0.  1.1 0. ]
+         [0.  0.  0. ]]
     """
 
     @prim_attr_register
@@ -5230,6 +5291,9 @@ class Range(PrimitiveWithCheck):
     Outputs:
        A 1-D Tensor, with the same type as the inputs.
 
+    Supported Platforms:
+        ``GPU`` `CPU`
+
     Examples:
         >>> start = Tensor(0, mstype.int32)
         >>> limit = Tensor(10, mstype.int32)
@@ -5237,9 +5301,6 @@ class Range(PrimitiveWithCheck):
         >>> output = ops.Range()(start, limit, delta)
         >>> print(output)
         [0, 4, 8]
-
-    Supported Platforms:
-        ``GPU`` ``CPU``
     """
 
     @prim_attr_register
