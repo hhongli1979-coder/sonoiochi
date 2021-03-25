@@ -159,6 +159,7 @@ bool GpuBufferMgr::Destroy() {
     }
   }
   name_queue_map_.clear();
+  handle_queue_map_.clear();
   return true;
 }
 
