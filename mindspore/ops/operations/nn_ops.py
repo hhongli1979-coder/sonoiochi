@@ -372,13 +372,16 @@ class ReLU(PrimitiveWithCheck):
 
 class Mish(PrimitiveWithInfer):
     r"""
-    Computes MISH of input tensors element-wise.
+    Computes MISH(A Self Regularized Non-Monotonic Neural Activation Function) of input tensors element-wise.
 
     The function is shown as follows:
 
     .. math::
 
         \text{output} = x * \tan(\log(1 + \exp(\text{x})))
+
+    See more details in `A Self Regularized Non-Monotonic Neural Activation Function
+    <https://arxiv.org/abs/1908.08681>`_.
 
     Inputs:
         - **x** (Tensor) - The input tensor. Only support float16 and float32.
@@ -390,7 +393,7 @@ class Mish(PrimitiveWithInfer):
         ``Ascend``
 
     Raise:
-        TypeError: If num_features data type not float16 and float32 Tensor.
+        TypeError: If dtype of `x` is neither float16 nor float32.
 
     Examples:
         >>> input_x = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
@@ -428,6 +431,11 @@ class SeLU(PrimitiveWithInfer):
         \text{alpha} * (\exp(x_i) - 1), &\text{otherwise.}
         \end{cases}
 
+    where :math:`alpha` and :math:`scale` are pre-defined constants(:math:`alpha=1.67326324`
+    and :math:`scale=1.05070098`).
+
+    See more details in `Self-Normalizing Neural Networks <https://arxiv.org/abs/1706.02515>`_.
+
     Inputs:
         - **input_x** (Tensor) - The input tensor.
 
@@ -438,7 +446,7 @@ class SeLU(PrimitiveWithInfer):
         ``Ascend``
 
     Raise:
-        TypeError: If num_features data type not int8, int32, float16 and float32 Tensor.
+        TypeError: If dtype of `input_x` is neither float16 nor float32.
 
     Examples:
         >>> input_x = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
@@ -458,7 +466,7 @@ class SeLU(PrimitiveWithInfer):
         return x_shape
 
     def infer_dtype(self, x_dtype):
-        valid_dtypes = [mstype.int8, mstype.int32, mstype.float16, mstype.float32]
+        valid_dtypes = [mstype.float16, mstype.float32]
         validator.check_tensor_dtype_valid('x', x_dtype, valid_dtypes, self.name)
         return x_dtype
 
@@ -970,9 +978,14 @@ class BNTrainingReduce(PrimitiveWithInfer):
         >>> bn_training_reduce = ops.BNTrainingReduce()
         >>> output = bn_training_reduce(input_x)
         >>> print(output)
-        (Tensor(shape=[3], dtype=Float32, value=
-        [ 1.22880000e+04,  1.22880000e+04,  1.22880000e+04]), Tensor(shape=[3], dtype=Float32, value=
-        [ 1.22880000e+04,  1.22880000e+04,  1.22880000e+04]))
+        (Tensor(shape=[1, 2, 2, 2], dtype=Float32, value=
+        [[[[ 2.73200464e+00, 2,73200464e+00],
+           [ 2.73200464e+00, 2,73200464e+00]],
+          [[ 2.73200464e+00, 2,73200464e+00],
+           [ 2.73200464e+00, 2,73200464e+00]]]]), Tensor(shape=[2], dtype=Float32, value= [ 9.24999952e-01,
+        9.24999952e-01]), Tensor(shape=[2], dtype=Float32, value= [ 9.24999952e-01, 9.24999952e-01]),
+        Tensor(shape=[2], dtype=Float32, value= [ 2.50000000e-01, 2.50000000e-01]), Tensor(shape=[2], dtype=Float32,
+        value= [ 1.87500000e-01, 1.87500000-01]))
     """
 
     @prim_attr_register
@@ -1028,7 +1041,7 @@ class BNTrainingUpdate(PrimitiveWithInfer):
         TypeError: If dtype of `epsilon` or `factor` is not float.
         TypeError: If `x`, `sum`, `square_sum`, `scale`, `offset`, `mean` or `variance` is not a Tensor.
         TypeError: If dtype of `x`, `sum`, `square_sum`, `scale`, `offset`, `mean` or `variance` is neither float16 nor
-        float32.
+                   float32.
 
     Supported Platforms:
         ``Ascend``
@@ -1188,11 +1201,9 @@ class BatchNorm(PrimitiveWithInfer):
         validator.check_value_type('is_training', is_training, (bool,), self.name)
         validator.check_float_range(epsilon, 0, 1, Rel.INC_RIGHT, 'epsilon', self.name)
         validator.check_float_range(momentum, 0, 1, Rel.INC_BOTH, 'momentum', self.name)
-        self.format = validator.check_string(data_format, ['NCHW', 'NHWC', "NCDHW"], 'format', self.name)
+        self.format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.name)
         if context.get_context("device_target") != "GPU" and self.format == "NHWC":
             raise ValueError("NHWC format only support in GPU target.")
-        if context.get_context("device_target") != "Ascend" and self.format == "NCDHW":
-            raise ValueError("NCDHW format only support in Ascend target.")
         self.add_prim_attr('data_format', self.format)
         self.init_prim_io_names(inputs=['x', 'scale', 'offset', 'mean', 'variance'],
                                 outputs=['y', 'batch_mean', 'batch_variance', 'reserve_space_1', 'reserve_space_2'])
@@ -2219,9 +2230,9 @@ class NLLLoss(PrimitiveWithInfer):
         >>> nll_loss = ops.NLLLoss(reduction="mean")
         >>> loss, weight = nll_loss(input, target, weight)
         >>> print(loss)
-        [-0.52507716]
+        -0.52507716
         >>> print(weight)
-        [1.1503246 0.79172504]
+        1.1503246
     """
 
     @prim_attr_register
@@ -2998,7 +3009,7 @@ class LayerNorm(Primitive):
          [2.]]
         >>> print(variance)
         [[0.6666667]
-         [0.6666667]])
+         [0.6666667]]
     """
 
     @prim_attr_register
@@ -3712,7 +3723,7 @@ class SigmoidCrossEntropyWithLogits(PrimitiveWithInfer):
 
     Inputs:
         - **logits** (Tensor) - Input logits.
-        - **label** (Tensor) - Ground truth label.
+        - **label** (Tensor) - Ground truth label. With the same shape and type as `logits`.
 
     Outputs:
         Tensor, with the same shape and type as input `logits`.
@@ -7211,7 +7222,6 @@ class BasicLSTMCell(PrimitiveWithInfer):
         self.forget_bias = validator.check_value_type("forget_bias", forget_bias, [float], self.name)
         self.state_is_tuple = validator.check_value_type("state_is_tuple", state_is_tuple, [bool], self.name)
         self.activation = validator.check_string(activation, ['tanh'], "activation", self.name)
-        self.add_prim_attr("io_format", "ND")
 
     def infer_shape(self, x_shape, h_shape, c_shape, w_shape, b_shape):
         validator.check_int(len(x_shape), 2, Rel.EQ, "x rank", self.name)
@@ -7362,7 +7372,6 @@ class DynamicRNN(PrimitiveWithInfer):
         self.cell_type = validator.check_string(cell_type, ['LSTM'], "cell_type", self.name)
         self.direction = validator.check_string(direction, ['UNIDIRECTIONAL'], "direction", self.name)
         self.activation = validator.check_string(activation, ['tanh'], "activation", self.name)
-        self.add_prim_attr("io_format", "ND")
 
     def infer_shape(self, x_shape, w_shape, b_shape, seq_shape, h_shape, c_shape):
         validator.check_int(len(x_shape), 3, Rel.EQ, "x_shape", self.name)
@@ -7522,7 +7531,6 @@ class DynamicGRUV2(PrimitiveWithInfer):
         self.activation = validator.check_string(activation, ['tanh'], "activation", self.name)
         self.gate_order = validator.check_string(gate_order, ['zrh', 'rzh'], "gate_order", self.name)
         self.reset_after = validator.check_value_type("reset_after", reset_after, [bool], self.name)
-        self.add_prim_attr("io_format", "ND")
 
     def infer_shape(self, x_shape, winput_shape, whidden_shape, binput_shape, bhidden_shape, seq_shape, h_shape):
         validator.check_int(len(x_shape), 3, Rel.EQ, "x shape", self.name)
@@ -8013,7 +8021,6 @@ class Conv3DBackpropInput(PrimitiveWithInfer):
         self.add_prim_attr('groups', self.group)
         self.format = validator.check_string(data_format, ['NCDHW'], 'format', self.name)
         self.add_prim_attr('data_format', self.format)
-        self.add_prim_attr('io_format', self.format)
 
     def __infer__(self, w, doutput, x_size):
         validator.check_equal_int(len(w['shape']), 5, 'The dimension of weight ', self.name)
@@ -8191,7 +8198,6 @@ class Conv3DTranspose(PrimitiveWithInfer):
         self.add_prim_attr('groups', self.group)
         self.format = validator.check_string(data_format, ['NCDHW'], 'format', self.name)
         self.add_prim_attr('data_format', self.format)
-        self.add_prim_attr('io_format', self.format)
 
         self.output_padding = _check_3d_int_or_tuple('output_padding', output_padding, self.name,
                                                      allow_five=True, ret_five=True, greater_zero=False)
