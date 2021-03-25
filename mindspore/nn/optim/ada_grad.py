@@ -50,7 +50,7 @@ class Adagrad(Optimizer):
             w = w - \alpha*\frac{1}{\sqrt{h}}*g
         \end{array}
 
-    :math:`h` represents the cumulative square gradient, :math:`g` represents `gradients`,
+    :math:`h` represents the cumulative sum of gradient squared :math:`g` represents `gradients`,
     :math:`\alpha` represents `learning_rate`, :math:`w` represents `params`,
 
     Note:
