@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include "nnacl/infer/conv2d_infer.h"
+#include "nnacl/infer/infer_register.h"
 
 void ConvInferShape(int input_h, int input_w, int *output_h, int *output_w, ConvParameter *param) {
   int kernel_w = param->kernel_w_;
@@ -50,10 +51,13 @@ void ConvInferShape(int input_h, int input_w, int *output_h, int *output_w, Conv
 
 int Conv2dInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                      OpParameter *parameter) {
+#ifdef Debug
   int check_ret = CheckAugmentNullSizeInputTwo(inputs, inputs_size, outputs, outputs_size, parameter, 2, 3, 1);
   if (check_ret != NNACL_OK) {
     return check_ret;
   }
+#endif
+
   const TensorC *input_tensor = inputs[0];
   const TensorC *weight_tensor = inputs[1];
   TensorC *out_tensor = outputs[0];
@@ -97,3 +101,6 @@ int Conv2dInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC *
 
   return NNACL_OK;
 }
+
+REG_INFER(Adder, PrimType_AdderFusion, Conv2dInferShape)
+REG_INFER(Conv2D, PrimType_Conv2DFusion, Conv2dInferShape)

@@ -14,15 +14,13 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_OPS_LAYER_NORM_GRAD_H_
-#define MINDSPORE_CORE_OPS_LAYER_NORM_GRAD_H_
-
-#include <map>
-#include <vector>
+#ifndef MINDSPORE_CORE_OPS_GRAD_LAYER_NORM_GRAD_H_
+#define MINDSPORE_CORE_OPS_GRAD_LAYER_NORM_GRAD_H_
 #include <string>
-#include <memory>
+
 #include "ops/primitive_c.h"
 #include "abstract/abstract_value.h"
+#include "utils/check_convert_utils.h"
 
 namespace mindspore {
 namespace ops {
@@ -30,15 +28,16 @@ constexpr auto kNameLayerNormGrad = "LayerNormGrad";
 class LayerNormGrad : public PrimitiveC {
  public:
   LayerNormGrad() : PrimitiveC(kNameLayerNormGrad) {}
+  explicit LayerNormGrad(const std::string k_name) : PrimitiveC(k_name) {}
   ~LayerNormGrad() = default;
   MS_DECLARE_PARENT(LayerNormGrad, PrimitiveC);
-  void Init(int64_t begin_norm_axis = 1, int64_t begin_params_axis = 1);
-  void set_begin_norm_axis(int64_t begin_norm_axis);
-  void set_begin_params_axis(int64_t begin_params_axis);
+  void Init(const int64_t begin_norm_axis = 1, const int64_t begin_params_axis = 1);
+  void set_begin_norm_axis(const int64_t begin_norm_axis);
+  void set_begin_params_axis(const int64_t begin_params_axis);
   int64_t get_begin_norm_axis() const;
   int64_t get_begin_params_axis() const;
 };
 }  // namespace ops
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_OPS_LAYER_NORM_GRAD_H_
+#endif  // MINDSPORE_CORE_OPS_GRAD_LAYER_NORM_GRAD_H_

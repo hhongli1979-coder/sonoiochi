@@ -71,9 +71,11 @@ constexpr char kRandomVerticalFlipOperation[] = "RandomVerticalFlip";
 constexpr char kRandomVerticalFlipWithBBoxOperation[] = "RandomVerticalFlipWithBBox";
 constexpr char kRescaleOperation[] = "Rescale";
 constexpr char kResizeOperation[] = "Resize";
+constexpr char kResizePreserveAROperation[] = "ResizePreserveAR";
 constexpr char kResizeWithBBoxOperation[] = "ResizeWithBBox";
 constexpr char kRgbaToBgrOperation[] = "RgbaToBgr";
 constexpr char kRgbaToRgbOperation[] = "RgbaToRgb";
+constexpr char kRgbToGrayOperation[] = "RgbToGray";
 constexpr char kRotateOperation[] = "Rotate";
 constexpr char kSoftDvppDecodeRandomCropResizeJpegOperation[] = "SoftDvppDecodeRandomCropResizeJpeg";
 constexpr char kSoftDvppDecodeResizeJpegOperation[] = "SoftDvppDecodeResizeJpeg";
@@ -161,6 +163,19 @@ class CenterCropOperation : public TensorOperation {
 
  private:
   std::vector<int32_t> size_;
+};
+
+class RgbToGrayOperation : public TensorOperation {
+ public:
+  RgbToGrayOperation() = default;
+
+  ~RgbToGrayOperation() = default;
+
+  std::shared_ptr<TensorOp> Build() override;
+
+  Status ValidateParams() override;
+
+  std::string Name() const override { return kRgbToGrayOperation; }
 };
 
 class CropOperation : public TensorOperation {
@@ -765,6 +780,26 @@ class ResizeOperation : public TensorOperation {
  private:
   std::vector<int32_t> size_;
   InterpolationMode interpolation_;
+};
+
+class ResizePreserveAROperation : public TensorOperation {
+ public:
+  ResizePreserveAROperation(int32_t height, int32_t width, int32_t img_orientation);
+
+  ~ResizePreserveAROperation() = default;
+
+  std::shared_ptr<TensorOp> Build() override;
+
+  Status ValidateParams() override;
+
+  std::string Name() const override { return kResizePreserveAROperation; }
+
+  Status to_json(nlohmann::json *out_json) override;
+
+ private:
+  int32_t height_;
+  int32_t width_;
+  int32_t img_orientation_;
 };
 
 class ResizeWithBBoxOperation : public TensorOperation {

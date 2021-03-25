@@ -15,13 +15,17 @@
  */
 
 #include "nnacl/infer/cast_infer.h"
+#include "nnacl/infer/infer_register.h"
 
 int CastInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                    OpParameter *parameter) {
+#ifdef Debug
   int check_ret = CheckAugmentNullOutputSize(inputs, inputs_size, outputs, outputs_size, parameter, 1);
   if (check_ret != NNACL_OK) {
     return check_ret;
   }
+#endif
+
   const TensorC *input = inputs[0];
   TensorC *output = outputs[0];
   output->format_ = input->format_;
@@ -32,10 +36,13 @@ int CastInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **o
   }
   if (input->data_type_ != kNumberTypeBool && input->data_type_ != kNumberTypeUInt8 &&
       input->data_type_ != kNumberTypeInt8 && input->data_type_ != kNumberTypeInt32 &&
-      input->data_type_ != kNumberTypeFloat32 && input->data_type_ != kNumberTypeFloat16) {
+      input->data_type_ != kNumberTypeInt64 && input->data_type_ != kNumberTypeFloat32 &&
+      input->data_type_ != kNumberTypeFloat16) {
     return NNACL_INPUT_TENSOR_ERROR;
   }
 
   SetShapeTensor(output, input);
   return NNACL_OK;
 }
+
+REG_INFER(Cast, PrimType_Cast, CastInferShape)

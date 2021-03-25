@@ -15,13 +15,17 @@
  */
 
 #include "nnacl/infer/softmax_infer.h"
+#include "nnacl/infer/infer_register.h"
 
 int SoftMaxInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                       OpParameter *parameter) {
+#ifdef Debug
   int check_ret = CheckAugmentNull(inputs, inputs_size, outputs, outputs_size, parameter);
   if (check_ret != NNACL_OK) {
     return check_ret;
   }
+#endif
+
   const TensorC *input = inputs[0];
   TensorC *output = outputs[0];
 
@@ -36,3 +40,5 @@ int SoftMaxInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC 
   SetShapeTensor(output, input);
   return NNACL_OK;
 }
+
+REG_INFER(Softmax, PrimType_Softmax, SoftMaxInferShape)

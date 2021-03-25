@@ -16,13 +16,17 @@
 
 #include "nnacl/infer/range_infer.h"
 #include <math.h>
+#include "nnacl/infer/infer_register.h"
 
 int RangeInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                     OpParameter *parameter) {
+#ifdef Debug
   int check_ret = CheckAugmentNull(inputs, inputs_size, outputs, outputs_size, parameter);
   if (check_ret != NNACL_OK) {
     return check_ret;
   }
+#endif
+
   const TensorC *input = inputs[0];
   TensorC *output = outputs[0];
   if (input == NULL || output == NULL) {
@@ -72,3 +76,5 @@ int RangeInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **
   output->shape_[0] = shape_size;
   return NNACL_OK;
 }
+
+REG_INFER(Range, PrimType_Range, RangeInferShape)

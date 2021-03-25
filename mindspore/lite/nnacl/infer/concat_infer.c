@@ -15,13 +15,16 @@
  */
 
 #include "nnacl/infer/concat_infer.h"
+#include "nnacl/infer/infer_register.h"
 
 int ConcatInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                      OpParameter *parameter) {
+#ifdef Debug
   int check_ret = CheckAugmentNullOutputSize(inputs, inputs_size, outputs, outputs_size, parameter, 1);
   if (check_ret != NNACL_OK) {
     return check_ret;
   }
+#endif
 
   const TensorC *input0 = inputs[0];
   TensorC *output = outputs[0];
@@ -71,3 +74,5 @@ int ConcatInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC *
   SetShapeArray(outputs[0], output_shape, output_shape_size);
   return NNACL_OK;
 }
+
+REG_INFER(Concat, PrimType_Concat, ConcatInferShape)

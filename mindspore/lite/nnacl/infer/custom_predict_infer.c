@@ -15,13 +15,17 @@
  */
 
 #include "nnacl/infer/custom_predict_infer.h"
+#include "nnacl/infer/infer_register.h"
 
 int CustomPredictInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                             OpParameter *parameter) {
+#ifdef Debug
   int check_ret = CheckAugmentNull(inputs, inputs_size, outputs, outputs_size, parameter);
   if (check_ret != NNACL_OK) {
     return check_ret;
   }
+#endif
+
   const TensorC *input = inputs[0];
   TensorC *output0 = outputs[0];
   TensorC *output1 = outputs[1];
@@ -37,3 +41,5 @@ int CustomPredictInferShape(const TensorC *const *inputs, size_t inputs_size, Te
   output1->format_ = input->format_;
   return NNACL_OK;
 }
+
+REG_INFER(CustomPredict, PrimType_CustomPredict, CustomPredictInferShape)

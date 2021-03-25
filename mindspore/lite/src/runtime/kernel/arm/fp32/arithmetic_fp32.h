@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_ARITHMETIC_H_
-#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_ARITHMETIC_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_ARITHMETIC_FP32_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_ARITHMETIC_FP32_H_
 
 #include <vector>
 #include "src/lite_kernel.h"
@@ -97,6 +97,8 @@ class ArithmeticCPUKernel : public LiteKernel {
   virtual void TileConstTensor(const void *in_data, void *out_data, size_t ndim, const int *in_shape,
                                const int *in_strides, const int *out_strides, const int *multiple);
   virtual int Execute(const void *input0, const void *input1, void *output, int size, bool is_opt);
+  virtual bool IsBatchScalarCalc();
+  virtual bool IsScalarClac();
   bool input0_broadcast_ = false;
   bool input1_broadcast_ = false;
   void *input0_ptr_ = nullptr;
@@ -108,9 +110,10 @@ class ArithmeticCPUKernel : public LiteKernel {
   int data_type_len_ = sizeof(float);
 
  private:
-  bool CanBatchScalar();
   int BatchScalarCalc(int task_id);
+  int BiasCalc(int task_id);
   void FreeConstTileBuff();
+  bool IsBiasCalc();
   ArithmeticRun arithmetic_run_ = nullptr;
   ArithmeticOptRun arithmetic_opt_run_ = nullptr;
   ArithmeticIntRun arithmetic_run_int_ = nullptr;
@@ -119,4 +122,4 @@ class ArithmeticCPUKernel : public LiteKernel {
 };
 int ArithmeticsRun(void *cdata, int task_id);
 }  // namespace mindspore::kernel
-#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_ARITHMETIC_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_ARITHMETIC_FP32_H_

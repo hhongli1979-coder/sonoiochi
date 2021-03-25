@@ -15,6 +15,7 @@
  */
 
 #include "nnacl/infer/tensorlist_setitem_infer.h"
+#include "nnacl/infer/infer_register.h"
 
 int PreJudge(const TensorC *get_index, TensorListC *input0, const TensorC *value_tensor) {
   if (get_index->data_ == NULL || value_tensor->data_ == NULL) {
@@ -35,10 +36,13 @@ int PreJudge(const TensorC *get_index, TensorListC *input0, const TensorC *value
 
 int TensorListSetItemInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs,
                                 size_t outputs_size, OpParameter *parameter) {
+#ifdef Debug
   int check_ret = CheckAugmentNull(inputs, inputs_size, outputs, outputs_size, parameter);
   if (check_ret != NNACL_OK) {
     return check_ret;
   }
+#endif
+
   TensorListC *input0 = (TensorListC *)(inputs[0]);
   const TensorC *get_index = inputs[1];
   const TensorC *value_tensor = inputs[2];
@@ -114,3 +118,5 @@ int TensorListSetItemInferShape(const TensorC *const *inputs, size_t inputs_size
   free(out_shape.shape_size_);
   return NNACL_OK;
 }
+
+REG_INFER(TensorListSetItem, PrimType_TensorListSetItem, TensorListSetItemInferShape)

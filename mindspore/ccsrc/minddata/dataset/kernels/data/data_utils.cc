@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -22,7 +22,7 @@
 #include <vector>
 #include <utility>
 
-#include "minddata/dataset/core/constants.h"
+#include "minddata/dataset/include/constants.h"
 #include "minddata/dataset/core/data_type.h"
 #ifdef ENABLE_PYTHON
 #include "minddata/dataset/core/pybind_support.h"
@@ -117,6 +117,102 @@ Status OneHotEncoding(std::shared_ptr<Tensor> input, std::shared_ptr<Tensor> *ou
   }
 }
 
+Status FillHelper(const std::shared_ptr<Tensor> input, std::shared_ptr<Tensor> *out,
+                  std::shared_ptr<Tensor> fill_output, std::shared_ptr<Tensor> fill_value) {
+  const DataType &input_type = input->type();
+  const TensorShape &input_shape = input->shape();
+  switch (input_type.value()) {
+    case DataType::DE_BOOL: {
+      bool value = 0;
+      RETURN_IF_NOT_OK(fill_output->GetItemAt(&value, {}));
+      (*out)->Fill<bool>(value);
+      break;
+    }
+    case DataType::DE_INT8: {
+      int8_t value = 0;
+      RETURN_IF_NOT_OK(fill_output->GetItemAt(&value, {}));
+      (*out)->Fill<int8_t>(value);
+      break;
+    }
+    case DataType::DE_UINT8: {
+      uint8_t value = 0;
+      RETURN_IF_NOT_OK(fill_output->GetItemAt(&value, {}));
+      (*out)->Fill<uint8_t>(value);
+      break;
+    }
+    case DataType::DE_UINT16: {
+      uint16_t value = 0;
+      RETURN_IF_NOT_OK(fill_output->GetItemAt(&value, {}));
+      (*out)->Fill<uint16_t>(value);
+      break;
+    }
+    case DataType::DE_INT16: {
+      int16_t value = 0;
+      RETURN_IF_NOT_OK(fill_output->GetItemAt(&value, {}));
+      (*out)->Fill<int16_t>(value);
+      break;
+    }
+    case DataType::DE_UINT32: {
+      uint32_t value = 0;
+      RETURN_IF_NOT_OK(fill_output->GetItemAt(&value, {}));
+      (*out)->Fill<uint32_t>(value);
+      break;
+    }
+    case DataType::DE_INT32: {
+      int32_t value = 0;
+      RETURN_IF_NOT_OK(fill_output->GetItemAt(&value, {}));
+      (*out)->Fill<int32_t>(value);
+      break;
+    }
+    case DataType::DE_UINT64: {
+      uint64_t value = 0;
+      RETURN_IF_NOT_OK(fill_output->GetItemAt(&value, {}));
+      (*out)->Fill<uint64_t>(value);
+      break;
+    }
+    case DataType::DE_INT64: {
+      int64_t value = 0;
+      RETURN_IF_NOT_OK(fill_output->GetItemAt(&value, {}));
+      (*out)->Fill<int64_t>(value);
+      break;
+    }
+    case DataType::DE_FLOAT16: {
+      int64_t value = 0;
+      RETURN_IF_NOT_OK(fill_output->GetItemAt(&value, {}));
+      (*out)->Fill<float>(value);
+      break;
+    }
+    case DataType::DE_FLOAT32: {
+      float value = 0;
+      RETURN_IF_NOT_OK(fill_output->GetItemAt(&value, {}));
+      (*out)->Fill<float>(value);
+      break;
+    }
+    case DataType::DE_FLOAT64: {
+      double value = 0;
+      RETURN_IF_NOT_OK(fill_output->GetItemAt(&value, {}));
+      (*out)->Fill<double>(value);
+      break;
+    }
+    case DataType::DE_STRING: {
+      std::vector<std::string> strings;
+      std::string_view fill_string_view;
+      RETURN_IF_NOT_OK(fill_value->GetItemAt(&fill_string_view, {}));
+      std::string fill_string = std::string(fill_string_view);
+      for (int i = 0; i < input_shape.NumOfElements(); i++) {
+        strings.emplace_back(fill_string);
+      }
+      RETURN_IF_NOT_OK(Tensor::CreateFromVector(strings, input_shape, out));
+      break;
+    }
+    case DataType::DE_UNKNOWN: {
+      RETURN_STATUS_UNEXPECTED("Fill: unknown input datatype.");
+      break;
+    }
+  }
+  return Status::OK();
+}
+
 Status Fill(const std::shared_ptr<Tensor> input, std::shared_ptr<Tensor> *output, std::shared_ptr<Tensor> fill_value) {
   const DataType &fill_type = fill_value->type();
   const DataType &input_type = input->type();
@@ -140,100 +236,11 @@ Status Fill(const std::shared_ptr<Tensor> input, std::shared_ptr<Tensor> *output
   if (input_type.IsNumeric()) {
     RETURN_IF_NOT_OK(Tensor::CreateEmpty(input_shape, input_type, &out));
   }
-
-  switch (input_type.value()) {
-    case DataType::DE_BOOL: {
-      bool value = 0;
-      RETURN_IF_NOT_OK(fill_output->GetItemAt(&value, {}));
-      out->Fill<bool>(value);
-      break;
-    }
-    case DataType::DE_INT8: {
-      int8_t value = 0;
-      RETURN_IF_NOT_OK(fill_output->GetItemAt(&value, {}));
-      out->Fill<int8_t>(value);
-      break;
-    }
-    case DataType::DE_UINT8: {
-      uint8_t value = 0;
-      RETURN_IF_NOT_OK(fill_output->GetItemAt(&value, {}));
-      out->Fill<uint8_t>(value);
-      break;
-    }
-    case DataType::DE_UINT16: {
-      uint16_t value = 0;
-      RETURN_IF_NOT_OK(fill_output->GetItemAt(&value, {}));
-      out->Fill<uint16_t>(value);
-      break;
-    }
-    case DataType::DE_INT16: {
-      int16_t value = 0;
-      RETURN_IF_NOT_OK(fill_output->GetItemAt(&value, {}));
-      out->Fill<int16_t>(value);
-      break;
-    }
-    case DataType::DE_UINT32: {
-      uint32_t value = 0;
-      RETURN_IF_NOT_OK(fill_output->GetItemAt(&value, {}));
-      out->Fill<uint32_t>(value);
-      break;
-    }
-    case DataType::DE_INT32: {
-      int32_t value = 0;
-      RETURN_IF_NOT_OK(fill_output->GetItemAt(&value, {}));
-      out->Fill<int32_t>(value);
-      break;
-    }
-    case DataType::DE_UINT64: {
-      uint64_t value = 0;
-      RETURN_IF_NOT_OK(fill_output->GetItemAt(&value, {}));
-      out->Fill<uint64_t>(value);
-      break;
-    }
-    case DataType::DE_INT64: {
-      int64_t value = 0;
-      RETURN_IF_NOT_OK(fill_output->GetItemAt(&value, {}));
-      out->Fill<int64_t>(value);
-      break;
-    }
-    case DataType::DE_FLOAT16: {
-      int64_t value = 0;
-      RETURN_IF_NOT_OK(fill_output->GetItemAt(&value, {}));
-      out->Fill<float>(value);
-      break;
-    }
-    case DataType::DE_FLOAT32: {
-      float value = 0;
-      RETURN_IF_NOT_OK(fill_output->GetItemAt(&value, {}));
-      out->Fill<float>(value);
-      break;
-    }
-    case DataType::DE_FLOAT64: {
-      double value = 0;
-      RETURN_IF_NOT_OK(fill_output->GetItemAt(&value, {}));
-      out->Fill<double>(value);
-      break;
-    }
-    case DataType::DE_STRING: {
-      std::vector<std::string> strings;
-      std::string_view fill_string_view;
-      RETURN_IF_NOT_OK(fill_value->GetItemAt(&fill_string_view, {}));
-      std::string fill_string = std::string(fill_string_view);
-      for (int i = 0; i < input_shape.NumOfElements(); i++) {
-        strings.emplace_back(fill_string);
-      }
-      RETURN_IF_NOT_OK(Tensor::CreateFromVector(strings, input_shape, &out));
-      break;
-    }
-    case DataType::DE_UNKNOWN: {
-      RETURN_STATUS_UNEXPECTED("Fill: unknown input datatype.");
-      break;
-    }
-  }
-
+  RETURN_IF_NOT_OK(FillHelper(input, &out, fill_output, fill_value));
   *output = out;
   return Status::OK();
 }
+
 template <typename FROM, typename TO>
 void Cast(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) {
   auto in_itr = input->begin<FROM>();
@@ -274,9 +281,11 @@ void CastFrom(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *out
     case DataType::DE_UINT64:
       Cast<T, uint64_t>(input, output);
       break;
+#ifndef ENABLE_MD_LITE_X86_64
     case DataType::DE_FLOAT16:
       Cast<T, float16>(input, output);
       break;
+#endif
     case DataType::DE_FLOAT32:
       Cast<T, float>(input, output);
       break;
@@ -321,9 +330,11 @@ Status TypeCast(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *o
     case DataType::DE_UINT64:
       CastFrom<uint64_t>(input, output);
       break;
+#ifndef ENABLE_MD_LITE_X86_64
     case DataType::DE_FLOAT16:
       CastFrom<float16>(input, output);
       break;
+#endif
     case DataType::DE_FLOAT32:
       CastFrom<float>(input, output);
       break;
@@ -337,6 +348,7 @@ Status TypeCast(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *o
   return Status::OK();
 }
 
+#ifndef ENABLE_MD_LITE_X86_64
 Status ToFloat16(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) {
   // initiate new tensor for type cast
   DataType new_type = DataType("float16");
@@ -360,6 +372,9 @@ Status ToFloat16(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *
 
   return Status::OK();
 }
+#else
+Status ToFloat16(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) { return Status::OK(); }
+#endif
 
 Status PadEnd(const std::shared_ptr<Tensor> &src, std::shared_ptr<Tensor> *dst, const std::vector<dsize_t> &pad_shape,
               const std::shared_ptr<Tensor> &pad_val) {
@@ -403,9 +418,13 @@ Status PadEndNumeric(const std::shared_ptr<Tensor> &src, std::shared_ptr<Tensor>
       RETURN_IF_NOT_OK((*dst)->Fill<uint8_t>(pad_val));
     } else if (tensor_type == DataType::DE_INT16) {
       RETURN_IF_NOT_OK((*dst)->Fill<int16_t>(pad_val));
-    } else if (tensor_type == DataType::DE_FLOAT16) {
+    }
+#ifndef ENABLE_MD_LITE_X86_64
+    else if (tensor_type == DataType::DE_FLOAT16) {  // NOLINT
       RETURN_IF_NOT_OK((*dst)->Fill<float16>(static_cast<float16>(pad_val)));
-    } else if (tensor_type == DataType::DE_UINT16) {
+    }
+#endif
+    else if (tensor_type == DataType::DE_UINT16) {  // NOLINT
       RETURN_IF_NOT_OK((*dst)->Fill<uint16_t>(pad_val));
     } else if (tensor_type == DataType::DE_INT32) {
       RETURN_IF_NOT_OK((*dst)->Fill<int32_t>(pad_val));
@@ -563,9 +582,11 @@ Status Mask(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *outpu
     case DataType::DE_INT64:
       RETURN_IF_NOT_OK(MaskHelper<int64_t>(input, *output, casted_value, op));
       break;
+#ifndef ENABLE_MD_LITE_X86_64
     case DataType::DE_FLOAT16:
       RETURN_IF_NOT_OK(MaskHelper<float16>(input, *output, casted_value, op));
       break;
+#endif
     case DataType::DE_FLOAT32:
       RETURN_IF_NOT_OK(MaskHelper<float>(input, *output, casted_value, op));
       break;
@@ -725,6 +746,7 @@ struct UniqueOpHashMap<float16> {
 };
 
 #else
+#ifndef ENABLE_MD_LITE_X86_64
 struct gn_hash {
   size_t operator()(const float16 &f) const { return static_cast<std::size_t>(f); }
 };
@@ -733,7 +755,7 @@ template <>
 struct UniqueOpHashMap<float16> {
   using map_type = std::unordered_map<float16, int32_t, gn_hash>;
 };
-
+#endif
 #endif
 
 template <>
@@ -802,9 +824,13 @@ Status Unique(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *out
     RETURN_IF_NOT_OK(UniqueHelper<uint16_t>(input, output, output_idx, output_cnt));
   } else if (input->type() == DataType::DE_UINT8) {
     RETURN_IF_NOT_OK(UniqueHelper<uint8_t>(input, output, output_idx, output_cnt));
-  } else if (input->type() == DataType::DE_FLOAT16) {
+  }
+#ifndef ENABLE_MD_LITE_X86_64
+  else if (input->type() == DataType::DE_FLOAT16) {  // NOLINT
     RETURN_IF_NOT_OK(UniqueHelper<float16>(input, output, output_idx, output_cnt));
-  } else if (input->type() == DataType::DE_FLOAT32) {
+  }
+#endif
+  else if (input->type() == DataType::DE_FLOAT32) {  // NOLINT
     RETURN_IF_NOT_OK(UniqueHelper<float>(input, output, output_idx, output_cnt));
   } else if (input->type() == DataType::DE_FLOAT64) {
     RETURN_IF_NOT_OK(UniqueHelper<double>(input, output, output_idx, output_cnt));

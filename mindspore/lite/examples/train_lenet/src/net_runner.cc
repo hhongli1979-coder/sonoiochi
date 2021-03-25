@@ -17,6 +17,7 @@
 #include "src/net_runner.h"
 #include <math.h>
 #include <getopt.h>
+#include <stdio.h>
 #include <cstring>
 #include <iostream>
 #include <fstream>
@@ -35,7 +36,9 @@
 using mindspore::dataset::Dataset;
 using mindspore::dataset::Mnist;
 using mindspore::dataset::TensorOperation;
+using mindspore::dataset::transforms::TypeCast;
 using mindspore::dataset::vision::Normalize;
+using mindspore::dataset::vision::Resize;
 using mindspore::lite::AccuracyMetrics;
 using mindspore::session::TrainLoopCallBack;
 using mindspore::session::TrainLoopCallBackData;
@@ -45,6 +48,7 @@ class Rescaler : public mindspore::session::TrainLoopCallBack {
   explicit Rescaler(float scale) : scale_(scale) {
     if (scale_ == 0) scale_ = 1.0;
   }
+  ~Rescaler() override = default;
   void StepBegin(const mindspore::session::TrainLoopCallBackData &cb_data) override {
     auto inputs = cb_data.session_->GetInputs();
     auto *input_data = reinterpret_cast<float *>(inputs.at(0)->MutableData());
@@ -95,9 +99,9 @@ void NetRunner::InitAndFigureInputs() {
   context.device_list_[0].device_type_ = mindspore::lite::DT_CPU;
   context.thread_num_ = 2;
 
-  loop_ = mindspore::session::TrainLoop::CreateTrainLoop(ms_file_, &context);
-  session_ = loop_->train_session();
+  session_ = mindspore::session::TrainSession::CreateSession(ms_file_, &context);
   MS_ASSERT(nullptr != session_);
+  loop_ = mindspore::session::TrainLoop::CreateTrainLoop(session_);
 
   acc_metrics_ = std::shared_ptr<AccuracyMetrics>(new AccuracyMetrics);
 
@@ -105,17 +109,22 @@ void NetRunner::InitAndFigureInputs() {
 
   auto inputs = session_->GetInputs();
   MS_ASSERT(inputs.size() > 1);
+  auto nhwc_input_dims = inputs.at(0)->shape();
+  MS_ASSERT(nhwc_input_dims.size() == 4);
+  batch_size_ = nhwc_input_dims.at(0);
+  h_ = nhwc_input_dims.at(1);
+  w_ = nhwc_input_dims.at(2);
 }
 
 float NetRunner::CalculateAccuracy(int max_tests) {
   test_ds_ = Mnist(data_dir_ + "/test", "all");
-  std::shared_ptr<TensorOperation> typecast_f = mindspore::dataset::transforms::TypeCast("float32");
-  std::shared_ptr<TensorOperation> resize = mindspore::dataset::vision::Resize({32, 32});
-  test_ds_ = test_ds_->Map({resize, typecast_f}, {"image"});
+  TypeCast typecast_f("float32");
+  Resize resize({h_, w_});
+  test_ds_ = test_ds_->Map({&resize, &typecast_f}, {"image"});
 
-  std::shared_ptr<TensorOperation> typecast = mindspore::dataset::transforms::TypeCast("int32");
-  test_ds_ = test_ds_->Map({typecast}, {"label"});
-  test_ds_ = test_ds_->Batch(32, true);
+  TypeCast typecast("int32");
+  test_ds_ = test_ds_->Map({&typecast}, {"label"});
+  test_ds_ = test_ds_->Batch(batch_size_, true);
 
   Rescaler rescale(255.0);
 
@@ -128,17 +137,15 @@ float NetRunner::CalculateAccuracy(int max_tests) {
 int NetRunner::InitDB() {
   train_ds_ = Mnist(data_dir_ + "/train", "all");
 
-  std::shared_ptr<TensorOperation> typecast_f = mindspore::dataset::transforms::TypeCast("float32");
-  std::shared_ptr<TensorOperation> resize = mindspore::dataset::vision::Resize({32, 32});
-  // std::shared_ptr<TensorOperation> rescale_op = Normalize({0.0, 0.0, 0.0}, {255.0, 255.0, 255.0});
-  // std::shared_ptr<TensorOperation> rescale_op = mindspore::dataset::vision::Rescale(255.0, 0.0);
-  train_ds_ = train_ds_->Map({resize, typecast_f}, {"image"});
+  TypeCast typecast_f("float32");
+  Resize resize({h_, w_});
+  train_ds_ = train_ds_->Map({&resize, &typecast_f}, {"image"});
 
-  std::shared_ptr<TensorOperation> typecast = mindspore::dataset::transforms::TypeCast("int32");
-  train_ds_ = train_ds_->Map({typecast}, {"label"});
+  TypeCast typecast("int32");
+  train_ds_ = train_ds_->Map({&typecast}, {"label"});
 
   train_ds_ = train_ds_->Shuffle(2);
-  train_ds_ = train_ds_->Batch(32, true);
+  train_ds_ = train_ds_->Batch(batch_size_, true);
 
   if (verbose_) {
     std::cout << "DatasetSize is " << train_ds_->GetDatasetSize() << std::endl;
@@ -152,8 +159,8 @@ int NetRunner::InitDB() {
 }
 
 int NetRunner::TrainLoop() {
-  struct mindspore::lite::StepLRLambda step_lr_lambda(1, 0.9);
-  mindspore::lite::LRScheduler step_lr_sched(mindspore::lite::StepLRLambda, static_cast<void *>(&step_lr_lambda), 100);
+  struct mindspore::lite::StepLRLambda step_lr_lambda(1, 0.7);
+  mindspore::lite::LRScheduler step_lr_sched(mindspore::lite::StepLRLambda, static_cast<void *>(&step_lr_lambda), 1);
 
   mindspore::lite::LossMonitor lm(100);
   mindspore::lite::ClassificationTrainAccuracyMonitor am(1);

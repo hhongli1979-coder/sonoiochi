@@ -1,6 +1,7 @@
-add_definitions(-DUSE_GLOG)
+if(NOT PLATFORM_ARM64 AND NOT PLATFORM_ARM32)
+    add_definitions(-DUSE_GLOG)
+endif()
 
-set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -Wl,--gc-sections ")
 set(3RD_DIR ${TOP_DIR}/third_party)
 set(LITE_DIR ${TOP_DIR}/mindspore/lite)
 set(MICRO_DIR ${LITE_DIR}/micro)
@@ -25,7 +26,7 @@ include(${MICRO_DIR}/cmake/file_list.cmake)
 include(${MICRO_DIR}/cmake/package_wrapper.cmake)
 add_subdirectory(operator_library)
 
-if(NOT PLATFORM_ARM32 AND NOT PLATFORM_ARM64)
+if(ENABLE_CONVERTER)
     add_executable(codegen main.cc ${FILE_SET})
     add_dependencies(codegen fbs_src)
     add_dependencies(codegen fbs_inner_src)

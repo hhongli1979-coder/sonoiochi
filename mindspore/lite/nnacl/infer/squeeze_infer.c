@@ -15,13 +15,16 @@
  */
 
 #include "nnacl/infer/squeeze_infer.h"
+#include "nnacl/infer/infer_register.h"
 
 int SqueezeInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                       OpParameter *parameter) {
+#ifdef Debug
   int check_ret = CheckAugmentNullSize(inputs, inputs_size, outputs, outputs_size, parameter, 1, 1);
   if (check_ret != NNACL_OK) {
     return check_ret;
   }
+#endif
 
   const TensorC *input = inputs[0];
   SqueezeParameter *param = (SqueezeParameter *)parameter;
@@ -57,3 +60,5 @@ int SqueezeInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC 
   SetShapeArray(outputs[0], out_shape, out_shape_size);
   return NNACL_OK;
 }
+
+REG_INFER(Squeeze, PrimType_Squeeze, SqueezeInferShape)

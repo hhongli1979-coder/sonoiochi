@@ -15,16 +15,22 @@
  */
 
 #include "nnacl/infer/non_max_suppression_infer.h"
+#include "nnacl/infer/infer_register.h"
 
 int NonMaxSuppressionInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs,
                                 size_t outputs_size, OpParameter *parameter) {
+#ifdef Debug
   int check_ret = CheckAugmentNull(inputs, inputs_size, outputs, outputs_size, parameter);
   if (check_ret != NNACL_OK) {
     return check_ret;
   }
+#endif
+
   const TensorC *input = inputs[0];
   TensorC *output = outputs[0];
   output->data_type_ = kNumberTypeInt32;
   output->format_ = input->format_;
   return NNACL_INFER_INVALID;
 }
+
+REG_INFER(NonMaxSuppression, PrimType_NonMaxSuppression, NonMaxSuppressionInferShape)

@@ -15,13 +15,17 @@
  */
 
 #include "nnacl/infer/gather_nd_infer.h"
+#include "nnacl/infer/infer_register.h"
 
 int GatherNdInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                        OpParameter *parameter) {
+#ifdef Debug
   int check_ret = CheckAugmentNullSize(inputs, inputs_size, outputs, outputs_size, parameter, 2, 1);
   if (check_ret != NNACL_OK) {
     return check_ret;
   }
+#endif
+
   const TensorC *input = inputs[0];
   const TensorC *indices = inputs[1];
   TensorC *output = outputs[0];
@@ -47,3 +51,5 @@ int GatherNdInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC
   SetShapeArray(output, out_shape, out_shape_size);
   return NNACL_OK;
 }
+
+REG_INFER(GatherNd, PrimType_GatherNd, GatherNdInferShape)

@@ -52,6 +52,10 @@ constexpr int kMainSubGraphIndex = 0;
 }  // namespace
 
 int Scheduler::Schedule(std::vector<kernel::LiteKernel *> *dst_kernels) {
+#ifdef MS_COMPILE_IOS
+  PopulateRegistry::GetInstance()->RegisterAllOps();
+  KernelRegistry::GetInstance()->RegisterAllKernels();
+#endif
   if (src_model_ == nullptr) {
     MS_LOG(ERROR) << "Input model is nullptr";
     return RET_PARAM_INVALID;
@@ -135,6 +139,8 @@ int Scheduler::InferNodeShape(const lite::Model::Node *node, bool *infer_shape_i
     MS_LOG(ERROR) << "PopulateParameter return nullptr, type: " << PrimitiveTypeName(GetPrimitiveType(primitive));
     return RET_ERROR;
   }
+  parameter->quant_type_ = node->quant_type_;
+
   op_parameters_[node->output_indices_.at(0)] = parameter;
   parameter->infer_flag_ = !(*infer_shape_interrupt);
   auto ret = KernelInferShape(inputs, &outputs, parameter);

@@ -15,13 +15,16 @@
  */
 
 #include "nnacl/infer/dropout_infer.h"
+#include "nnacl/infer/infer_register.h"
 
 int DropoutInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                       OpParameter *parameter) {
+#ifdef Debug
   int check_ret = CheckAugmentNull(inputs, inputs_size, outputs, outputs_size, parameter);
   if (check_ret != NNACL_OK) {
     return check_ret;
   }
+#endif
 
   const TensorC *input = inputs[0];
   TensorC *output0 = outputs[0];
@@ -37,3 +40,5 @@ int DropoutInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC 
   }
   return NNACL_OK;
 }
+
+REG_INFER(Dropout, PrimType_Dropout, DropoutInferShape)

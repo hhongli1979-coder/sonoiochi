@@ -15,16 +15,17 @@
  */
 
 #include "nnacl/infer/roi_pooling_infer.h"
+#include "nnacl/infer/infer_register.h"
 
 int ROIPoolingInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                          OpParameter *parameter) {
-  int check_ret = CheckAugmentNull(inputs, inputs_size, outputs, outputs_size, parameter);
+#ifdef Debug
+  int check_ret = CheckAugmentNullInputSize(inputs, inputs_size, outputs, outputs_size, parameter, 2);
   if (check_ret != NNACL_OK) {
     return check_ret;
   }
-  if (inputs_size != 2) {
-    return NNACL_INPUT_TENSOR_ERROR;
-  }
+#endif
+
   const TensorC *input = inputs[0];
   const TensorC *roi = inputs[1];
   TensorC *output = outputs[0];
@@ -41,3 +42,5 @@ int ROIPoolingInferShape(const TensorC *const *inputs, size_t inputs_size, Tenso
   output->shape_[3] = GetChannel(input);
   return NNACL_OK;
 }
+
+REG_INFER(ROIPooling, PrimType_ROIPooling, ROIPoolingInferShape)

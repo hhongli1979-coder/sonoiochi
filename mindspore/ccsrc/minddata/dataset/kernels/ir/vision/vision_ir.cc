@@ -72,6 +72,8 @@
 #include "minddata/dataset/kernels/image/rgba_to_bgr_op.h"
 #include "minddata/dataset/kernels/image/rgba_to_rgb_op.h"
 #endif
+#include "minddata/dataset/kernels/image/resize_preserve_ar_op.h"
+#include "minddata/dataset/kernels/image/rgb_to_gray_op.h"
 #include "minddata/dataset/kernels/image/rotate_op.h"
 #ifndef ENABLE_ANDROID
 #include "minddata/dataset/kernels/image/soft_dvpp/soft_dvpp_decode_random_crop_resize_jpeg_op.h"
@@ -231,6 +233,11 @@ Status CenterCropOperation::to_json(nlohmann::json *out_json) {
   (*out_json)["size"] = size_;
   return Status::OK();
 }
+
+// RGB2GRAYOperation
+Status RgbToGrayOperation::ValidateParams() { return Status::OK(); }
+
+std::shared_ptr<TensorOp> RgbToGrayOperation::Build() { return std::make_shared<RgbToGrayOp>(); }
 
 // CropOperation.
 CropOperation::CropOperation(std::vector<int32_t> coordinates, std::vector<int32_t> size)
@@ -1204,6 +1211,8 @@ Status RandomSelectSubpolicyOperation::ValidateParams() {
         std::string err_msg = "RandomSelectSubpolicy: transform in policy" + transform_pos + " must not be null";
         MS_LOG(ERROR) << err_msg;
         RETURN_STATUS_SYNTAX_ERROR(err_msg);
+      } else {
+        RETURN_IF_NOT_OK(policy_[i][j].first->ValidateParams());
       }
       if (policy_[i][j].second < 0.0 || policy_[i][j].second > 1.0) {
         std::string transform_pos = "[" + std::to_string(i) + "]" + "[" + std::to_string(j) + "]";
@@ -1413,6 +1422,25 @@ Status ResizeOperation::to_json(nlohmann::json *out_json) {
   return Status::OK();
 }
 
+// ResizePreserveAROperation
+ResizePreserveAROperation::ResizePreserveAROperation(int32_t height, int32_t width, int32_t img_orientation)
+    : height_(height), width_(width), img_orientation_(img_orientation) {}
+
+Status ResizePreserveAROperation::ValidateParams() { return Status::OK(); }
+
+std::shared_ptr<TensorOp> ResizePreserveAROperation::Build() {
+  return std::make_shared<ResizePreserveAROp>(height_, width_, img_orientation_);
+}
+
+Status ResizePreserveAROperation::to_json(nlohmann::json *out_json) {
+  nlohmann::json args;
+  args["height"] = height_;
+  args["width"] = width_;
+  args["img_orientation"] = img_orientation_;
+  *out_json = args;
+  return Status::OK();
+}
+
 // RotateOperation
 RotateOperation::RotateOperation() { rotate_op = std::make_shared<RotateOp>(0); }
 
@@ -1484,6 +1512,14 @@ SoftDvppDecodeRandomCropResizeJpegOperation::SoftDvppDecodeRandomCropResizeJpegO
 Status SoftDvppDecodeRandomCropResizeJpegOperation::ValidateParams() {
   // size
   RETURN_IF_NOT_OK(ValidateVectorSize("SoftDvppDecodeRandomCropResizeJpeg", size_));
+  for (int32_t i = 0; i < size_.size(); i++) {
+    if (size_[i] % 2 == 1) {
+      std::string err_msg = "SoftDvppDecodeRandomCropResizeJpeg: size[" + std::to_string(i) +
+                            "] must be even values, got: " + std::to_string(size_[i]);
+      MS_LOG(ERROR) << err_msg;
+      RETURN_STATUS_SYNTAX_ERROR(err_msg);
+    }
+  }
   // scale
   RETURN_IF_NOT_OK(ValidateVectorScale("SoftDvppDecodeRandomCropResizeJpeg", scale_));
   // ratio
@@ -1526,6 +1562,14 @@ SoftDvppDecodeResizeJpegOperation::SoftDvppDecodeResizeJpegOperation(std::vector
 
 Status SoftDvppDecodeResizeJpegOperation::ValidateParams() {
   RETURN_IF_NOT_OK(ValidateVectorSize("SoftDvppDecodeResizeJpeg", size_));
+  for (int32_t i = 0; i < size_.size(); i++) {
+    if (size_[i] % 2 == 1) {
+      std::string err_msg = "SoftDvppDecodeResizeJpeg: size[" + std::to_string(i) +
+                            "] must be even values, got: " + std::to_string(size_[i]);
+      MS_LOG(ERROR) << err_msg;
+      RETURN_STATUS_SYNTAX_ERROR(err_msg);
+    }
+  }
   return Status::OK();
 }
 
