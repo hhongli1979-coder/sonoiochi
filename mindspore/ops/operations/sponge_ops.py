@@ -53,8 +53,8 @@ class BondForce(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, bond_numbers, atom_numbers):
-        assert isinstance(bond_numbers, int)
-        assert isinstance(atom_numbers, int)
+        validator.check_value_type('bond_numbers', bond_numbers, (int), self.name)
+        validator.check_value_type('atom_numbers', atom_numbers, (int), self.name)
         self.bond_numbers = bond_numbers
         self.atom_numbers = atom_numbers
         self.add_prim_attr('bond_numbers', self.bond_numbers)
@@ -66,8 +66,8 @@ class BondForce(PrimitiveWithInfer):
         cls_name = self.name
         N = self.atom_numbers
         M = self.bond_numbers
-        validator.check_int(uint_crd_f_shape[0], N, Rel.EQ, "uint_crd_f", cls_name)
-        validator.check_int(uint_crd_f_shape[1], 3, Rel.EQ, "uint_crd_f", cls_name)
+        validator.check_int(uint_crd_f_shape[0], N, Rel.EQ, "uint_crd_f[0]", cls_name)
+        validator.check_int(uint_crd_f_shape[1], 3, Rel.EQ, "uint_crd_f[1]", cls_name)
         validator.check_int(scaler_f_shape[0], 3, Rel.EQ, "scaler_f", cls_name)
         validator.check_int(atom_a_shape[0], M, Rel.EQ, "uint_crd_f", cls_name)
         validator.check_int(atom_b_shape[0], M, Rel.EQ, "atom_b", cls_name)
@@ -117,8 +117,8 @@ class BondEnergy(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, bond_numbers, atom_numbers):
-        assert isinstance(bond_numbers, int)
-        assert isinstance(atom_numbers, int)
+        validator.check_value_type('bond_numbers', bond_numbers, (int), self.name)
+        validator.check_value_type('atom_numbers', atom_numbers, (int), self.name)
         self.bond_numbers = bond_numbers
         self.atom_numbers = atom_numbers
         self.add_prim_attr('bond_numbers', self.bond_numbers)
@@ -130,8 +130,8 @@ class BondEnergy(PrimitiveWithInfer):
         cls_name = self.name
         N = self.atom_numbers
         M = self.bond_numbers
-        validator.check_int(uint_crd_f_shape[0], N, Rel.EQ, "uint_crd_f", cls_name)
-        validator.check_int(uint_crd_f_shape[1], 3, Rel.EQ, "uint_crd_f", cls_name)
+        validator.check_int(uint_crd_f_shape[0], N, Rel.EQ, "uint_crd_f[0]", cls_name)
+        validator.check_int(uint_crd_f_shape[1], 3, Rel.EQ, "uint_crd_f[1]", cls_name)
         validator.check_int(scaler_f_shape[0], 3, Rel.EQ, "scaler_f", cls_name)
         validator.check_int(atom_a_shape[0], M, Rel.EQ, "uint_crd_f", cls_name)
         validator.check_int(atom_b_shape[0], M, Rel.EQ, "atom_b", cls_name)
@@ -179,8 +179,8 @@ class BondAtomEnergy(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, bond_numbers, atom_numbers):
-        assert isinstance(bond_numbers, int)
-        assert isinstance(atom_numbers, int)
+        validator.check_value_type('bond_numbers', bond_numbers, (int), self.name)
+        validator.check_value_type('atom_numbers', atom_numbers, (int), self.name)
         self.bond_numbers = bond_numbers
         self.atom_numbers = atom_numbers
         self.add_prim_attr('bond_numbers', self.bond_numbers)
@@ -192,8 +192,8 @@ class BondAtomEnergy(PrimitiveWithInfer):
         cls_name = self.name
         N = self.atom_numbers
         M = self.bond_numbers
-        validator.check_int(uint_crd_f_shape[0], N, Rel.EQ, "uint_crd_f", cls_name)
-        validator.check_int(uint_crd_f_shape[1], 3, Rel.EQ, "uint_crd_f", cls_name)
+        validator.check_int(uint_crd_f_shape[0], N, Rel.EQ, "uint_crd_f[0]", cls_name)
+        validator.check_int(uint_crd_f_shape[1], 3, Rel.EQ, "uint_crd_f[1]", cls_name)
         validator.check_int(scaler_f_shape[0], 3, Rel.EQ, "scaler_f", cls_name)
         validator.check_int(atom_a_shape[0], M, Rel.EQ, "uint_crd_f", cls_name)
         validator.check_int(atom_b_shape[0], M, Rel.EQ, "atom_b", cls_name)
@@ -240,8 +240,8 @@ class BondForceWithAtomEnergy(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, bond_numbers, atom_numbers):
-        assert isinstance(bond_numbers, int)
-        assert isinstance(atom_numbers, int)
+        validator.check_value_type('bond_numbers', bond_numbers, (int), self.name)
+        validator.check_value_type('atom_numbers', atom_numbers, (int), self.name)
         self.bond_numbers = bond_numbers
         self.atom_numbers = atom_numbers
         self.add_prim_attr('bond_numbers', self.bond_numbers)
@@ -253,8 +253,8 @@ class BondForceWithAtomEnergy(PrimitiveWithInfer):
         cls_name = self.name
         N = self.atom_numbers
         M = self.bond_numbers
-        validator.check_int(uint_crd_f_shape[0], N, Rel.EQ, "uint_crd_f", cls_name)
-        validator.check_int(uint_crd_f_shape[1], 3, Rel.EQ, "uint_crd_f", cls_name)
+        validator.check_int(uint_crd_f_shape[0], N, Rel.EQ, "uint_crd_f[0]", cls_name)
+        validator.check_int(uint_crd_f_shape[1], 3, Rel.EQ, "uint_crd_f[1]", cls_name)
         validator.check_int(scaler_f_shape[0], 3, Rel.EQ, "scaler_f", cls_name)
         validator.check_int(atom_a_shape[0], M, Rel.EQ, "uint_crd_f", cls_name)
         validator.check_int(atom_b_shape[0], M, Rel.EQ, "atom_b", cls_name)
@@ -311,8 +311,8 @@ class BondForceWithAtomVirial(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, bond_numbers, atom_numbers):
-        assert isinstance(bond_numbers, int)
-        assert isinstance(atom_numbers, int)
+        validator.check_value_type('bond_numbers', bond_numbers, (int), self.name)
+        validator.check_value_type('atom_numbers', atom_numbers, (int), self.name)
         self.bond_numbers = bond_numbers
         self.atom_numbers = atom_numbers
         self.add_prim_attr('bond_numbers', self.bond_numbers)
@@ -324,8 +324,8 @@ class BondForceWithAtomVirial(PrimitiveWithInfer):
         cls_name = self.name
         N = self.atom_numbers
         M = self.bond_numbers
-        validator.check_int(uint_crd_f_shape[0], N, Rel.EQ, "uint_crd_f", cls_name)
-        validator.check_int(uint_crd_f_shape[1], 3, Rel.EQ, "uint_crd_f", cls_name)
+        validator.check_int(uint_crd_f_shape[0], N, Rel.EQ, "uint_crd_f[0]", cls_name)
+        validator.check_int(uint_crd_f_shape[1], 3, Rel.EQ, "uint_crd_f[1]", cls_name)
         validator.check_int(scaler_f_shape[0], 3, Rel.EQ, "scaler_f", cls_name)
         validator.check_int(atom_a_shape[0], M, Rel.EQ, "uint_crd_f", cls_name)
         validator.check_int(atom_b_shape[0], M, Rel.EQ, "atom_b", cls_name)
@@ -405,7 +405,7 @@ class DihedralForce(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, dihedral_numbers):
-        assert isinstance(dihedral_numbers, int)
+        validator.check_value_type('dihedral_numbers', dihedral_numbers, (int), self.name)
         self.dihedral_numbers = dihedral_numbers
         self.init_prim_io_names(inputs=['uint_crd_f', 'scaler_f', 'atom_a', 'atom_b', 'atom_c', 'atom_d', 'ipn', 'pk',
                                         'gamc', 'gams', 'pn'],
@@ -415,8 +415,8 @@ class DihedralForce(PrimitiveWithInfer):
     def infer_shape(self, uint_crd_f_shape, scaler_f_shape, atom_a_shape, atom_b_shape, atom_c_shape, atom_d_shape,
                     ipn_shape, pk_shape, gamc_shape, gams_shape, pn_shape):
         cls_name = self.name
-        M = atom_a_shape[0]
-        validator.check_int(uint_crd_f_shape[1], 3, Rel.EQ, "uint_crd_f", cls_name)
+        M = self.dihedral_numbers
+        validator.check_int(uint_crd_f_shape[1], 3, Rel.EQ, "uint_crd_f[1]", cls_name)
         validator.check_int(scaler_f_shape[0], 3, Rel.EQ, "scaler_f", cls_name)
         validator.check_int(atom_a_shape[0], M, Rel.EQ, "atom_a", cls_name)
         validator.check_int(atom_b_shape[0], M, Rel.EQ, "atom_b", cls_name)
@@ -485,7 +485,7 @@ class DihedralEnergy(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, dihedral_numbers):
-        assert isinstance(dihedral_numbers, int)
+        validator.check_value_type('dihedral_numbers', dihedral_numbers, (int), self.name)
         self.dihedral_numbers = dihedral_numbers
         self.init_prim_io_names(inputs=['uint_crd_f', 'scaler_f', 'atom_a', 'atom_b', 'atom_c', 'atom_d', 'ipn', 'pk',
                                         'gamc', 'gams', 'pn'],
@@ -495,8 +495,8 @@ class DihedralEnergy(PrimitiveWithInfer):
     def infer_shape(self, uint_crd_f_shape, scaler_f_shape, atom_a_shape, atom_b_shape, atom_c_shape, atom_d_shape,
                     ipn_shape, pk_shape, gamc_shape, gams_shape, pn_shape):
         cls_name = self.name
-        M = atom_a_shape[0]
-        validator.check_int(uint_crd_f_shape[1], 3, Rel.EQ, "uint_crd_f", cls_name)
+        M = self.dihedral_numbers
+        validator.check_int(uint_crd_f_shape[1], 3, Rel.EQ, "uint_crd_f[1]", cls_name)
         validator.check_int(scaler_f_shape[0], 3, Rel.EQ, "scaler_f", cls_name)
         validator.check_int(atom_a_shape[0], M, Rel.EQ, "atom_a", cls_name)
         validator.check_int(atom_b_shape[0], M, Rel.EQ, "atom_b", cls_name)
@@ -563,7 +563,7 @@ class DihedralAtomEnergy(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, dihedral_numbers):
-        assert isinstance(dihedral_numbers, int)
+        validator.check_value_type('dihedral_numbers', dihedral_numbers, (int), self.name)
         self.dihedral_numbers = dihedral_numbers
         self.init_prim_io_names(inputs=['uint_crd_f', 'scaler_f', 'atom_a', 'atom_b', 'atom_c', 'atom_d', 'ipn', 'pk',
                                         'gamc', 'gams', 'pn'],
@@ -574,8 +574,8 @@ class DihedralAtomEnergy(PrimitiveWithInfer):
                     ipn_shape, pk_shape, gamc_shape, gams_shape, pn_shape):
         cls_name = self.name
         N = uint_crd_f_shape[0]
-        M = atom_a_shape[0]
-        validator.check_int(uint_crd_f_shape[1], 3, Rel.EQ, "uint_crd_f", cls_name)
+        M = self.dihedral_numbers
+        validator.check_int(uint_crd_f_shape[1], 3, Rel.EQ, "uint_crd_f[1]", cls_name)
         validator.check_int(scaler_f_shape[0], 3, Rel.EQ, "scaler_f", cls_name)
         validator.check_int(atom_a_shape[0], M, Rel.EQ, "atom_a", cls_name)
         validator.check_int(atom_b_shape[0], M, Rel.EQ, "atom_b", cls_name)
@@ -641,7 +641,7 @@ class DihedralForceWithAtomEnergy(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, dihedral_numbers):
-        assert isinstance(dihedral_numbers, int)
+        validator.check_value_type('dihedral_numbers', dihedral_numbers, (int), self.name)
         self.dihedral_numbers = dihedral_numbers
         self.init_prim_io_names(inputs=['uint_crd_f', 'scaler_f', 'atom_a', 'atom_b', 'atom_c', 'atom_d', 'ipn', 'pk',
                                         'gamc', 'gams', 'pn'],
@@ -652,8 +652,8 @@ class DihedralForceWithAtomEnergy(PrimitiveWithInfer):
                     ipn_shape, pk_shape, gamc_shape, gams_shape, pn_shape):
         cls_name = self.name
         N = uint_crd_f_shape[0]
-        M = atom_a_shape[0]
-        validator.check_int(uint_crd_f_shape[1], 3, Rel.EQ, "uint_crd_f", cls_name)
+        M = self.dihedral_numbers
+        validator.check_int(uint_crd_f_shape[1], 3, Rel.EQ, "uint_crd_f[1]", cls_name)
         validator.check_int(scaler_f_shape[0], 3, Rel.EQ, "scaler_f", cls_name)
         validator.check_int(atom_a_shape[0], M, Rel.EQ, "atom_a", cls_name)
         validator.check_int(atom_b_shape[0], M, Rel.EQ, "atom_b", cls_name)
@@ -722,7 +722,7 @@ class AngleForce(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, angle_numbers):
-        assert isinstance(angle_numbers, int)
+        validator.check_value_type('angle_numbers', angle_numbers, (int), self.name)
         self.angle_numbers = angle_numbers
         self.init_prim_io_names(inputs=['uint_crd_f', 'scaler_f', 'atom_a', 'atom_b', 'atom_c', 'angle_k',
                                         'angle_theta0'],
@@ -732,8 +732,8 @@ class AngleForce(PrimitiveWithInfer):
     def infer_shape(self, uint_crd_f_shape, scaler_f_shape, atom_a_shape, atom_b_shape, atom_c_shape, angle_k_shape,
                     angle_theta0_shape):
         cls_name = self.name
-        M = atom_a_shape[0]
-        validator.check_int(uint_crd_f_shape[1], 3, Rel.EQ, "uint_crd_f", cls_name)
+        M = self.angle_numbers
+        validator.check_int(uint_crd_f_shape[1], 3, Rel.EQ, "uint_crd_f[1]", cls_name)
         validator.check_int(scaler_f_shape[0], 3, Rel.EQ, "scaler_f", cls_name)
         validator.check_int(atom_a_shape[0], M, Rel.EQ, "atom_a", cls_name)
         validator.check_int(atom_b_shape[0], M, Rel.EQ, "atom_b", cls_name)
@@ -787,7 +787,7 @@ class AngleEnergy(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, angle_numbers):
-        assert isinstance(angle_numbers, int)
+        validator.check_value_type('angle_numbers', angle_numbers, (int), self.name)
         self.angle_numbers = angle_numbers
         self.init_prim_io_names(inputs=['uint_crd_f', 'scaler_f', 'atom_a', 'atom_b', 'atom_c', 'angle_k',
                                         'angle_theta0'],
@@ -797,8 +797,8 @@ class AngleEnergy(PrimitiveWithInfer):
     def infer_shape(self, uint_crd_f_shape, scaler_f_shape, atom_a_shape, atom_b_shape, atom_c_shape, angle_k_shape,
                     angle_theta0_shape):
         cls_name = self.name
-        M = atom_a_shape[0]
-        validator.check_int(uint_crd_f_shape[1], 3, Rel.EQ, "uint_crd_f", cls_name)
+        M = self.angle_numbers
+        validator.check_int(uint_crd_f_shape[1], 3, Rel.EQ, "uint_crd_f[1]", cls_name)
         validator.check_int(scaler_f_shape[0], 3, Rel.EQ, "scaler_f", cls_name)
         validator.check_int(atom_a_shape[0], M, Rel.EQ, "atom_a", cls_name)
         validator.check_int(atom_b_shape[0], M, Rel.EQ, "atom_b", cls_name)
@@ -848,7 +848,7 @@ class AngleAtomEnergy(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, angle_numbers):
-        assert isinstance(angle_numbers, int)
+        validator.check_value_type('angle_numbers', angle_numbers, (int), self.name)
         self.angle_numbers = angle_numbers
         self.init_prim_io_names(inputs=['uint_crd_f', 'scaler_f', 'atom_a', 'atom_b', 'atom_c', 'angle_k',
                                         'angle_theta0'],
@@ -859,8 +859,8 @@ class AngleAtomEnergy(PrimitiveWithInfer):
                     angle_theta0_shape):
         cls_name = self.name
         N = uint_crd_f_shape[0]
-        M = atom_a_shape[0]
-        validator.check_int(uint_crd_f_shape[1], 3, Rel.EQ, "uint_crd_f", cls_name)
+        M = self.angle_numbers
+        validator.check_int(uint_crd_f_shape[1], 3, Rel.EQ, "uint_crd_f[1]", cls_name)
         validator.check_int(scaler_f_shape[0], 3, Rel.EQ, "scaler_f", cls_name)
         validator.check_int(atom_a_shape[0], M, Rel.EQ, "atom_a", cls_name)
         validator.check_int(atom_b_shape[0], M, Rel.EQ, "atom_b", cls_name)
@@ -910,7 +910,7 @@ class AngleForceWithAtomEnergy(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, angle_numbers):
-        assert isinstance(angle_numbers, int)
+        validator.check_value_type('angle_numbers', angle_numbers, (int), self.name)
         self.angle_numbers = angle_numbers
         self.init_prim_io_names(inputs=['uint_crd_f', 'scaler_f', 'atom_a', 'atom_b', 'atom_c', 'angle_k',
                                         'angle_theta0'],
@@ -921,8 +921,8 @@ class AngleForceWithAtomEnergy(PrimitiveWithInfer):
                     angle_theta0_shape):
         cls_name = self.name
         N = uint_crd_f_shape[0]
-        M = atom_a_shape[0]
-        validator.check_int(uint_crd_f_shape[1], 3, Rel.EQ, "uint_crd_f", cls_name)
+        M = self.angle_numbers
+        validator.check_int(uint_crd_f_shape[1], 3, Rel.EQ, "uint_crd_f[1]", cls_name)
         validator.check_int(scaler_f_shape[0], 3, Rel.EQ, "scaler_f", cls_name)
         validator.check_int(atom_a_shape[0], M, Rel.EQ, "atom_a", cls_name)
         validator.check_int(atom_b_shape[0], M, Rel.EQ, "atom_b", cls_name)
@@ -983,8 +983,8 @@ class Dihedral14LJForce(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, nb14_numbers, atom_numbers):
-        assert isinstance(nb14_numbers, int)
-        assert isinstance(atom_numbers, int)
+        validator.check_value_type('nb14_numbers', nb14_numbers, (int), self.name)
+        validator.check_value_type('atom_numbers', atom_numbers, (int), self.name)
         self.dihedral_14_numbers = nb14_numbers
         self.atom_numbers = atom_numbers
         self.init_prim_io_names(
@@ -996,6 +996,19 @@ class Dihedral14LJForce(PrimitiveWithInfer):
 
     def infer_shape(self, uint_crd_f_shape, LJtype_shape, charge_shape, boxlength_f_shape, a_14_shape, b_14_shape,
                     lj_scale_factor_shape, LJ_type_A_shape, LJ_type_B_shape):
+        cls_name = self.name
+        N = self.atom_numbers
+        M = self.dihedral_14_numbers
+        Q = LJ_type_A_shape[0]
+        validator.check_int(uint_crd_f_shape[0], N, Rel.EQ, "uint_crd_f[0]", cls_name)
+        validator.check_int(uint_crd_f_shape[1], 3, Rel.EQ, "uint_crd_f[1]", cls_name)
+        validator.check_int(LJtype_shape[0], 3, Rel.EQ, "LJtype", cls_name)
+        validator.check_int(charge_shape[0], M, Rel.EQ, "charge", cls_name)
+        validator.check_int(boxlength_f_shape[0], 3, Rel.EQ, "boxlength_f", cls_name)
+        validator.check_int(a_14_shape[0], M, Rel.EQ, "a_14", cls_name)
+        validator.check_int(b_14_shape[0], M, Rel.EQ, "b_14", cls_name)
+        validator.check_int(lj_scale_factor_shape[0], M, Rel.EQ, "lj_scale_factor", cls_name)
+        validator.check_int(LJ_type_B_shape[0], Q, Rel.EQ, "LJ_type_B", cls_name)
         return uint_crd_f_shape
 
     def infer_dtype(self, uint_crd_f_dtype, LJtype_dtype, charge_dtype, boxlength_f_type, a_14_type, b_14_type,
@@ -1050,8 +1063,8 @@ class Dihedral14LJEnergy(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, nb14_numbers, atom_numbers):
-        assert isinstance(nb14_numbers, int)
-        assert isinstance(atom_numbers, int)
+        validator.check_value_type('nb14_numbers', nb14_numbers, (int), self.name)
+        validator.check_value_type('atom_numbers', atom_numbers, (int), self.name)
         self.dihedral_14_numbers = nb14_numbers
         self.atom_numbers = atom_numbers
 
@@ -1064,6 +1077,19 @@ class Dihedral14LJEnergy(PrimitiveWithInfer):
 
     def infer_shape(self, uint_crd_f_shape, LJtype_shape, charge_shape, boxlength_f_shape, a_14_shape, b_14_shape,
                     lj_scale_factor_shape, LJ_type_A_shape, LJ_type_B_shape):
+        cls_name = self.name
+        N = self.atom_numbers
+        M = self.dihedral_14_numbers
+        Q = LJ_type_A_shape[0]
+        validator.check_int(uint_crd_f_shape[0], N, Rel.EQ, "uint_crd_f[0]", cls_name)
+        validator.check_int(uint_crd_f_shape[1], 3, Rel.EQ, "uint_crd_f[1]", cls_name)
+        validator.check_int(LJtype_shape[0], 3, Rel.EQ, "LJtype", cls_name)
+        validator.check_int(charge_shape[0], M, Rel.EQ, "charge", cls_name)
+        validator.check_int(boxlength_f_shape[0], 3, Rel.EQ, "boxlength_f", cls_name)
+        validator.check_int(a_14_shape[0], M, Rel.EQ, "a_14", cls_name)
+        validator.check_int(b_14_shape[0], M, Rel.EQ, "b_14", cls_name)
+        validator.check_int(lj_scale_factor_shape[0], M, Rel.EQ, "lj_scale_factor", cls_name)
+        validator.check_int(LJ_type_B_shape[0], Q, Rel.EQ, "LJ_type_B", cls_name)
         return [self.dihedral_14_numbers,]
 
     def infer_dtype(self, uint_crd_f_dtype, LJtype_dtype, charge_dtype, boxlength_f_type, a_14_type, b_14_type,
@@ -1121,8 +1147,8 @@ class Dihedral14LJForceWithDirectCF(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, nb14_numbers, atom_numbers):
-        assert isinstance(nb14_numbers, int)
-        assert isinstance(atom_numbers, int)
+        validator.check_value_type('nb14_numbers', nb14_numbers, (int), self.name)
+        validator.check_value_type('atom_numbers', atom_numbers, (int), self.name)
         self.dihedral_14_numbers = nb14_numbers
         self.atom_numbers = atom_numbers
 
@@ -1136,6 +1162,20 @@ class Dihedral14LJForceWithDirectCF(PrimitiveWithInfer):
 
     def infer_shape(self, uint_crd_f_shape, LJtype_shape, charge_shape, boxlength_f_shape, a_14_shape, b_14_shape,
                     lj_scale_factor_shape, cf_scale_factor_shape, LJ_type_A_shape, LJ_type_B_shape):
+        cls_name = self.name
+        N = self.atom_numbers
+        M = self.dihedral_14_numbers
+        Q = LJ_type_A_shape[0]
+        validator.check_int(uint_crd_f_shape[0], N, Rel.EQ, "uint_crd_f[0]", cls_name)
+        validator.check_int(uint_crd_f_shape[1], 3, Rel.EQ, "uint_crd_f[1]", cls_name)
+        validator.check_int(LJtype_shape[0], 3, Rel.EQ, "LJtype", cls_name)
+        validator.check_int(charge_shape[0], M, Rel.EQ, "charge", cls_name)
+        validator.check_int(boxlength_f_shape[0], 3, Rel.EQ, "boxlength_f", cls_name)
+        validator.check_int(a_14_shape[0], M, Rel.EQ, "a_14", cls_name)
+        validator.check_int(b_14_shape[0], M, Rel.EQ, "b_14", cls_name)
+        validator.check_int(lj_scale_factor_shape[0], M, Rel.EQ, "lj_scale_factor", cls_name)
+        validator.check_int(cf_scale_factor_shape[0], M, Rel.EQ, "cf_scale_factor", cls_name)
+        validator.check_int(LJ_type_B_shape[0], Q, Rel.EQ, "LJ_type_B", cls_name)
         return [self.atom_numbers, 3]
 
     def infer_dtype(self, uint_crd_f_dtype, LJtype_dtype, charge_dtype, boxlength_f_type, a_14_type, b_14_type,
@@ -1192,8 +1232,8 @@ class Dihedral14LJCFForceWithAtomEnergy(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, nb14_numbers, atom_numbers):
-        assert isinstance(nb14_numbers, int)
-        assert isinstance(atom_numbers, int)
+        validator.check_value_type('nb14_numbers', nb14_numbers, (int), self.name)
+        validator.check_value_type('atom_numbers', atom_numbers, (int), self.name)
         self.dihedral_14_numbers = nb14_numbers
         self.atom_numbers = atom_numbers
 
@@ -1207,6 +1247,20 @@ class Dihedral14LJCFForceWithAtomEnergy(PrimitiveWithInfer):
 
     def infer_shape(self, uint_crd_f_shape, LJtype_shape, charge_shape, boxlength_f_shape, a_14_shape, b_14_shape,
                     lj_scale_factor_shape, cf_scale_factor_shape, LJ_type_A_shape, LJ_type_B_shape):
+        cls_name = self.name
+        N = self.atom_numbers
+        M = self.dihedral_14_numbers
+        Q = LJ_type_A_shape[0]
+        validator.check_int(uint_crd_f_shape[0], N, Rel.EQ, "uint_crd_f[0]", cls_name)
+        validator.check_int(uint_crd_f_shape[1], 3, Rel.EQ, "uint_crd_f[1]", cls_name)
+        validator.check_int(LJtype_shape[0], 3, Rel.EQ, "LJtype", cls_name)
+        validator.check_int(charge_shape[0], M, Rel.EQ, "charge", cls_name)
+        validator.check_int(boxlength_f_shape[0], 3, Rel.EQ, "boxlength_f", cls_name)
+        validator.check_int(a_14_shape[0], M, Rel.EQ, "a_14", cls_name)
+        validator.check_int(b_14_shape[0], M, Rel.EQ, "b_14", cls_name)
+        validator.check_int(lj_scale_factor_shape[0], M, Rel.EQ, "lj_scale_factor", cls_name)
+        validator.check_int(cf_scale_factor_shape[0], M, Rel.EQ, "cf_scale_factor", cls_name)
+        validator.check_int(LJ_type_B_shape[0], Q, Rel.EQ, "LJ_type_B", cls_name)
         return uint_crd_f_shape, charge_shape
 
     def infer_dtype(self, uint_crd_f_dtype, LJtype_dtype, charge_dtype, boxlength_f_type, a_14_type, b_14_type,
@@ -1257,8 +1311,8 @@ class Dihedral14LJAtomEnergy(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, nb14_numbers, atom_numbers):
-        assert isinstance(nb14_numbers, int)
-        assert isinstance(atom_numbers, int)
+        validator.check_value_type('nb14_numbers', nb14_numbers, (int), self.name)
+        validator.check_value_type('atom_numbers', atom_numbers, (int), self.name)
         self.dihedral_14_numbers = nb14_numbers
         self.atom_numbers = atom_numbers
 
@@ -1271,6 +1325,19 @@ class Dihedral14LJAtomEnergy(PrimitiveWithInfer):
 
     def infer_shape(self, uint_crd_f_shape, LJtype_shape, charge_shape, boxlength_f_shape, a_14_shape, b_14_shape,
                     lj_scale_factor_shape, LJ_type_A_shape, LJ_type_B_shape):
+        cls_name = self.name
+        N = self.atom_numbers
+        M = self.dihedral_14_numbers
+        Q = LJ_type_A_shape[0]
+        validator.check_int(uint_crd_f_shape[0], N, Rel.EQ, "uint_crd_f[0]", cls_name)
+        validator.check_int(uint_crd_f_shape[1], 3, Rel.EQ, "uint_crd_f[1]", cls_name)
+        validator.check_int(LJtype_shape[0], 3, Rel.EQ, "LJtype", cls_name)
+        validator.check_int(charge_shape[0], M, Rel.EQ, "charge", cls_name)
+        validator.check_int(boxlength_f_shape[0], 3, Rel.EQ, "boxlength_f", cls_name)
+        validator.check_int(a_14_shape[0], M, Rel.EQ, "a_14", cls_name)
+        validator.check_int(b_14_shape[0], M, Rel.EQ, "b_14", cls_name)
+        validator.check_int(lj_scale_factor_shape[0], M, Rel.EQ, "lj_scale_factor", cls_name)
+        validator.check_int(LJ_type_B_shape[0], Q, Rel.EQ, "LJ_type_B", cls_name)
         return LJtype_shape
 
     def infer_dtype(self, uint_crd_f_dtype, LJtype_dtype, charge_dtype, boxlength_f_type, a_14_type, b_14_type,
@@ -1322,8 +1389,8 @@ class Dihedral14CFEnergy(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, nb14_numbers, atom_numbers):
-        assert isinstance(nb14_numbers, int)
-        assert isinstance(atom_numbers, int)
+        validator.check_value_type('nb14_numbers', nb14_numbers, (int), self.name)
+        validator.check_value_type('atom_numbers', atom_numbers, (int), self.name)
         self.dihedral_14_numbers = nb14_numbers
         self.atom_numbers = atom_numbers
 
@@ -1335,6 +1402,17 @@ class Dihedral14CFEnergy(PrimitiveWithInfer):
 
     def infer_shape(self, uint_crd_f_shape, LJtype_shape, charge_shape, boxlength_f_shape, a_14_shape, b_14_shape,
                     cf_scale_factor_shape):
+        cls_name = self.name
+        N = self.atom_numbers
+        M = self.dihedral_14_numbers
+        validator.check_int(uint_crd_f_shape[0], N, Rel.EQ, "uint_crd_f[0]", cls_name)
+        validator.check_int(uint_crd_f_shape[1], 3, Rel.EQ, "uint_crd_f[1]", cls_name)
+        validator.check_int(LJtype_shape[0], 3, Rel.EQ, "LJtype", cls_name)
+        validator.check_int(charge_shape[0], M, Rel.EQ, "charge", cls_name)
+        validator.check_int(boxlength_f_shape[0], 3, Rel.EQ, "boxlength_f", cls_name)
+        validator.check_int(a_14_shape[0], M, Rel.EQ, "a_14", cls_name)
+        validator.check_int(b_14_shape[0], M, Rel.EQ, "b_14", cls_name)
+        validator.check_int(cf_scale_factor_shape[0], M, Rel.EQ, "cf_scale_factor", cls_name)
         return [self.dihedral_14_numbers,]
 
     def infer_dtype(self, uint_crd_f_dtype, LJtype_dtype, charge_dtype, boxlength_f_type, a_14_type, b_14_type,
@@ -1382,8 +1460,8 @@ class Dihedral14CFAtomEnergy(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, nb14_numbers, atom_numbers):
-        assert isinstance(nb14_numbers, int)
-        assert isinstance(atom_numbers, int)
+        validator.check_value_type('nb14_numbers', nb14_numbers, (int), self.name)
+        validator.check_value_type('atom_numbers', atom_numbers, (int), self.name)
         self.dihedral_14_numbers = nb14_numbers
         self.atom_numbers = atom_numbers
 
@@ -1395,6 +1473,17 @@ class Dihedral14CFAtomEnergy(PrimitiveWithInfer):
 
     def infer_shape(self, uint_crd_f_shape, LJtype_shape, charge_shape, boxlength_f_shape, a_14_shape, b_14_shape,
                     cf_scale_factor_shape):
+        cls_name = self.name
+        N = self.atom_numbers
+        M = self.dihedral_14_numbers
+        validator.check_int(uint_crd_f_shape[0], N, Rel.EQ, "uint_crd_f[0]", cls_name)
+        validator.check_int(uint_crd_f_shape[1], 3, Rel.EQ, "uint_crd_f[1]", cls_name)
+        validator.check_int(LJtype_shape[0], 3, Rel.EQ, "LJtype", cls_name)
+        validator.check_int(charge_shape[0], M, Rel.EQ, "charge", cls_name)
+        validator.check_int(boxlength_f_shape[0], 3, Rel.EQ, "boxlength_f", cls_name)
+        validator.check_int(a_14_shape[0], M, Rel.EQ, "a_14", cls_name)
+        validator.check_int(b_14_shape[0], M, Rel.EQ, "b_14", cls_name)
+        validator.check_int(cf_scale_factor_shape[0], M, Rel.EQ, "cf_scale_factor", cls_name)
         return LJtype_shape
 
     def infer_dtype(self, uint_crd_f_dtype, LJtype_dtype, charge_dtype, boxlength_f_type, a_14_type, b_14_type,
@@ -1450,13 +1539,13 @@ class MDIterationLeapFrog(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, float4_numbers, atom_numbers, half_dt, dt, exp_gamma, is_max_velocity, max_velocity):
-        assert isinstance(float4_numbers, int)
-        assert isinstance(atom_numbers, int)
-        assert isinstance(half_dt, float)
-        assert isinstance(dt, float)
-        assert isinstance(exp_gamma, float)
-        assert isinstance(is_max_velocity, int)
-        assert isinstance(max_velocity, float)
+        validator.check_value_type('float4_numbers', float4_numbers, (int), self.name)
+        validator.check_value_type('atom_numbers', atom_numbers, (int), self.name)
+        validator.check_value_type('half_dt', half_dt, (float), self.name)
+        validator.check_value_type('dt', dt, (float), self.name)
+        validator.check_value_type('exp_gamma', exp_gamma, (float), self.name)
+        validator.check_value_type('is_max_velocity', is_max_velocity, (int), self.name)
+        validator.check_value_type('max_velocity', max_velocity, (float), self.name)
         self.float4_numbers = float4_numbers
         self.atom_numbers = atom_numbers
         self.half_dt = half_dt
@@ -1477,6 +1566,10 @@ class MDIterationLeapFrog(PrimitiveWithInfer):
         self.add_prim_attr('max_velocity', self.max_velocity)
 
     def infer_shape(self, mass_inverse_shape, sqrt_mass_shape):
+        cls_name = self.name
+        N = self.atom_numbers
+        validator.check_int(mass_inverse_shape[0], N, Rel.EQ, "mass_inverse", cls_name)
+        validator.check_int(sqrt_mass_shape[0], N, Rel.EQ, "sqrt_mass", cls_name)
         return [self.atom_numbers, 3], [self.atom_numbers, 3], [self.atom_numbers, 3], [self.atom_numbers, 3]
 
     def infer_dtype(self, mass_inverse_dtype, sqrt_mass_dtype):
@@ -1517,11 +1610,11 @@ class PMEReciprocalForce(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, atom_numbers, beta, fftx, ffty, fftz):
-        assert isinstance(atom_numbers, int)
-        assert isinstance(beta, float)
-        assert isinstance(fftx, int)
-        assert isinstance(ffty, int)
-        assert isinstance(fftz, int)
+        validator.check_value_type('atom_numbers', atom_numbers, (int), self.name)
+        validator.check_value_type('beta', beta, (float), self.name)
+        validator.check_value_type('fftx', fftx, (int), self.name)
+        validator.check_value_type('ffty', ffty, (int), self.name)
+        validator.check_value_type('fftz', fftz, (int), self.name)
         self.atom_numbers = atom_numbers
         self.beta = beta
         self.fftx = fftx
@@ -1536,6 +1629,12 @@ class PMEReciprocalForce(PrimitiveWithInfer):
         self.add_prim_attr('fftz', self.fftz)
 
     def infer_shape(self, boxlength_shape, uint_crd_shape, charge_shape):
+        cls_name = self.name
+        N = self.atom_numbers
+        validator.check_int(uint_crd_shape[0], N, Rel.EQ, "uint_crd[0]", cls_name)
+        validator.check_int(uint_crd_shape[1], 3, Rel.EQ, "uint_crd[1]", cls_name)
+        validator.check_int(boxlength_shape[0], 3, Rel.EQ, "boxlength", cls_name)
+        validator.check_int(charge_shape[0], N, Rel.EQ, "charge", cls_name)
         return uint_crd_shape
 
     def infer_dtype(self, boxlength_type, uint_crd_type, charge_type):
@@ -1577,8 +1676,8 @@ class PMEExcludedForce(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, atom_numbers, beta):
-        assert isinstance(atom_numbers, int)
-        assert isinstance(beta, float)
+        validator.check_value_type('atom_numbers', atom_numbers, (int), self.name)
+        validator.check_value_type('beta', beta, (float), self.name)
         self.atom_numbers = atom_numbers
         self.beta = beta
         self.init_prim_io_names(
@@ -1589,6 +1688,14 @@ class PMEExcludedForce(PrimitiveWithInfer):
 
     def infer_shape(self, uint_crd_shape, sacler_shape, charge_shape, excluded_list_start_shape, excluded_list_shape,
                     excluded_atom_numbers_shape):
+        cls_name = self.name
+        N = self.atom_numbers
+        validator.check_int(uint_crd_shape[0], N, Rel.EQ, "uint_crd[0]", cls_name)
+        validator.check_int(uint_crd_shape[1], 3, Rel.EQ, "uint_crd[1]", cls_name)
+        validator.check_int(sacler_shape[0], 3, Rel.EQ, "sacler", cls_name)
+        validator.check_int(charge_shape[0], N, Rel.EQ, "charge", cls_name)
+        validator.check_int(excluded_list_start_shape[0], N, Rel.EQ, "excluded_list_start", cls_name)
+        validator.check_int(excluded_atom_numbers_shape[0], N, Rel.EQ, "excluded_atom_numbers", cls_name)
         return uint_crd_shape
 
     def infer_dtype(self, uint_crd_type, sacler_type, charge_type, excluded_list_start_type, excluded_list_type,
@@ -1648,11 +1755,11 @@ class PMEEnergy(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, atom_numbers, beta, fftx, ffty, fftz):
-        assert isinstance(atom_numbers, int)
-        assert isinstance(beta, float)
-        assert isinstance(fftx, int)
-        assert isinstance(ffty, int)
-        assert isinstance(fftz, int)
+        validator.check_value_type('atom_numbers', atom_numbers, (int), self.name)
+        validator.check_value_type('beta', beta, (float), self.name)
+        validator.check_value_type('fftx', fftx, (int), self.name)
+        validator.check_value_type('ffty', ffty, (int), self.name)
+        validator.check_value_type('fftz', fftz, (int), self.name)
         self.atom_numbers = atom_numbers
         self.beta = beta
         self.fftx = fftx
@@ -1670,6 +1777,18 @@ class PMEEnergy(PrimitiveWithInfer):
 
     def infer_shape(self, box_length, uint_crd, charge, nl_numbers, nl_serial, scaler, excluded_list_start,
                     excluded_list, excluded_atom_numbers):
+        cls_name = self.name
+        N = self.atom_numbers
+        validator.check_int(uint_crd[0], N, Rel.EQ, "uint_crd[0]", cls_name)
+        validator.check_int(uint_crd[1], 3, Rel.EQ, "uint_crd[1]", cls_name)
+        validator.check_int(box_length[0], 3, Rel.EQ, "box_length", cls_name)
+        validator.check_int(charge[0], N, Rel.EQ, "charge", cls_name)
+        validator.check_int(nl_numbers[0], N, Rel.EQ, "nl_numbers[0]", cls_name)
+        validator.check_int(nl_serial[0], N, Rel.LE, "nl_serial[0]", cls_name)
+        validator.check_int(nl_serial[1], 800, Rel.LE, "nl_serial[1]", cls_name)
+        validator.check_int(excluded_list_start[0], N, Rel.EQ, "excluded_list_start", cls_name)
+        validator.check_int(excluded_atom_numbers[0], N, Rel.EQ, "excluded_atom_numbers", cls_name)
+        validator.check_int(excluded_list[0], 0, Rel.GE, "excluded_list", cls_name)
         return (1,), (1,), (1,), (1,)
 
     def infer_dtype(self, box_length, uint_crd, charge, nl_numbers, nl_serial, scaler, excluded_list_start,
@@ -1728,8 +1847,8 @@ class LJEnergy(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, atom_numbers, cutoff_square):
-        assert isinstance(atom_numbers, int)
-        assert isinstance(cutoff_square, float)
+        validator.check_value_type('atom_numbers', atom_numbers, (int), self.name)
+        validator.check_value_type('cutoff_square', cutoff_square, (float), self.name)
         self.atom_numbers = atom_numbers
         self.cutoff_square = cutoff_square
         self.init_prim_io_names(
@@ -1739,6 +1858,19 @@ class LJEnergy(PrimitiveWithInfer):
         self.add_prim_attr('cutoff_square', self.cutoff_square)
 
     def infer_shape(self, uint_crd, LJtype, charge, scaler, nl_numbers, nl_serial, d_LJ_A, d_LJ_B):
+        cls_name = self.name
+        N = self.atom_numbers
+        Q = d_LJ_A[0]
+        validator.check_int(uint_crd[0], N, Rel.EQ, "uint_crd[0]", cls_name)
+        validator.check_int(uint_crd[1], 3, Rel.EQ, "uint_crd[1]", cls_name)
+        validator.check_int(LJtype[0], N, Rel.EQ, "LJtype", cls_name)
+        validator.check_int(charge[0], 3, Rel.EQ, "charge", cls_name)
+        validator.check_int(scaler[0], 3, Rel.EQ, "scaler", cls_name)
+        validator.check_int(nl_numbers[0], N, Rel.EQ, "nl_numbers", cls_name)
+        validator.check_int(nl_serial[0], N, Rel.EQ, "nl_serial[0]", cls_name)
+        validator.check_int(nl_serial[1], 800, Rel.LE, "nl_serial[1]", cls_name)
+        validator.check_int(scaler[0], 3, Rel.EQ, "scaler", cls_name)
+        validator.check_int(d_LJ_B[0], Q, Rel.EQ, "d_LJ_B[0]", cls_name)
         return charge
 
     def infer_dtype(self, uint_crd, LJtype, charge, scaler, nl_numbers, nl_serial, d_LJ_A, d_LJ_B):
@@ -1787,8 +1919,8 @@ class LJForce(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, atom_numbers, cutoff_square):
-        assert isinstance(atom_numbers, int)
-        assert isinstance(cutoff_square, float)
+        validator.check_value_type('atom_numbers', atom_numbers, (int), self.name)
+        validator.check_value_type('cutoff_square', cutoff_square, (float), self.name)
         self.atom_numbers = atom_numbers
         self.cutoff_square = cutoff_square
         self.init_prim_io_names(
@@ -1798,6 +1930,19 @@ class LJForce(PrimitiveWithInfer):
         self.add_prim_attr('cutoff_square', self.cutoff_square)
 
     def infer_shape(self, uint_crd, LJtype, charge, scaler, nl_numbers, nl_serial, d_LJ_A, d_LJ_B):
+        cls_name = self.name
+        N = self.atom_numbers
+        Q = d_LJ_A[0]
+        validator.check_int(uint_crd[0], N, Rel.EQ, "uint_crd[0]", cls_name)
+        validator.check_int(uint_crd[1], 3, Rel.EQ, "uint_crd[1]", cls_name)
+        validator.check_int(LJtype[0], N, Rel.EQ, "LJtype", cls_name)
+        validator.check_int(charge[0], 3, Rel.EQ, "charge", cls_name)
+        validator.check_int(scaler[0], 3, Rel.EQ, "scaler", cls_name)
+        validator.check_int(nl_numbers[0], N, Rel.EQ, "nl_numbers", cls_name)
+        validator.check_int(nl_serial[0], N, Rel.EQ, "nl_serial[0]", cls_name)
+        validator.check_int(nl_serial[1], 800, Rel.LE, "nl_serial[1]", cls_name)
+        validator.check_int(scaler[0], 3, Rel.EQ, "scaler", cls_name)
+        validator.check_int(d_LJ_B[0], Q, Rel.EQ, "d_LJ_B[0]", cls_name)
         return uint_crd
 
     def infer_dtype(self, uint_crd, LJtype, charge, scaler, nl_numbers, nl_serial, d_LJ_A, d_LJ_B):
@@ -1844,9 +1989,9 @@ class LJForceWithPMEDirectForce(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, atom_numbers, cutoff, pme_beta):
-        assert isinstance(atom_numbers, int)
-        assert isinstance(cutoff, float)
-        assert isinstance(pme_beta, float)
+        validator.check_value_type('atom_numbers', atom_numbers, (int), self.name)
+        validator.check_value_type('cutoff', cutoff, (float), self.name)
+        validator.check_value_type('pme_beta', pme_beta, (float), self.name)
         self.atom_numbers = atom_numbers
         self.cutoff = cutoff
         self.pme_beta = pme_beta
@@ -1858,6 +2003,19 @@ class LJForceWithPMEDirectForce(PrimitiveWithInfer):
         self.add_prim_attr('pme_beta', self.pme_beta)
 
     def infer_shape(self, uint_crd, LJtype, charge, scaler, nl_numbers, nl_serial, d_LJ_A, d_LJ_B):
+        cls_name = self.name
+        N = self.atom_numbers
+        Q = d_LJ_A[0]
+        validator.check_int(uint_crd[0], N, Rel.EQ, "uint_crd[0]", cls_name)
+        validator.check_int(uint_crd[1], 3, Rel.EQ, "uint_crd[1]", cls_name)
+        validator.check_int(LJtype[0], N, Rel.EQ, "LJtype", cls_name)
+        validator.check_int(charge[0], 3, Rel.EQ, "charge", cls_name)
+        validator.check_int(scaler[0], 3, Rel.EQ, "scaler", cls_name)
+        validator.check_int(nl_numbers[0], N, Rel.EQ, "nl_numbers", cls_name)
+        validator.check_int(nl_serial[0], N, Rel.EQ, "nl_serial[0]", cls_name)
+        validator.check_int(nl_serial[1], 800, Rel.LE, "nl_serial[1]", cls_name)
+        validator.check_int(scaler[0], 3, Rel.EQ, "scaler", cls_name)
+        validator.check_int(d_LJ_B[0], Q, Rel.EQ, "d_LJ_B[0]", cls_name)
         return uint_crd
 
     def infer_dtype(self, uint_crd, LJtype, charge, scaler, nl_numbers, nl_serial, d_LJ_A, d_LJ_B):
@@ -1882,6 +2040,8 @@ class GetCenterOfGeometry(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, center_numbers, center_numbers_inverse):
+        validator.check_value_type('center_numbers', center_numbers, (int), self.name)
+        validator.check_value_type('center_numbers_inverse', center_numbers_inverse, (float), self.name)
         self.center_numbers = center_numbers
         self.center_numbers_inverse = center_numbers_inverse
         self.add_prim_attr('center_numbers', self.center_numbers)
@@ -1894,8 +2054,8 @@ class GetCenterOfGeometry(PrimitiveWithInfer):
         cls_name = self.name
         N = self.center_numbers
         validator.check_int(center_atoms_shape[0], N, Rel.EQ, "center_atoms", cls_name)
-        validator.check_int(crd_f_shape[0], N, Rel.EQ, "crd_f", cls_name)
-        validator.check_int(crd_f_shape[1], 3, Rel.EQ, "crd_f", cls_name)
+        validator.check_int(crd_f_shape[0], N, Rel.EQ, "crd_f[0]", cls_name)
+        validator.check_int(crd_f_shape[1], 3, Rel.EQ, "crd_f[1]", cls_name)
         return [3,]
 
     def infer_dtype(self, center_atoms_dtype, crd_f_dtype):
@@ -2182,13 +2342,13 @@ class MDIterationLeapFrogWithRF(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, float4_numbers, atom_numbers, half_dt, dt, exp_gamma, is_max_velocity, max_velocity):
-        assert isinstance(float4_numbers, int)
-        assert isinstance(atom_numbers, int)
-        assert isinstance(half_dt, float)
-        assert isinstance(dt, float)
-        assert isinstance(exp_gamma, float)
-        assert isinstance(is_max_velocity, int)
-        assert isinstance(max_velocity, float)
+        validator.check_value_type('float4_numbers', float4_numbers, (int), self.name)
+        validator.check_value_type('atom_numbers', atom_numbers, (int), self.name)
+        validator.check_value_type('half_dt', half_dt, (float), self.name)
+        validator.check_value_type('dt', dt, (float), self.name)
+        validator.check_value_type('exp_gamma', exp_gamma, (float), self.name)
+        validator.check_value_type('is_max_velocity', is_max_velocity, (int), self.name)
+        validator.check_value_type('max_velocity', max_velocity, (float), self.name)
         self.float4_numbers = float4_numbers
         self.atom_numbers = atom_numbers
         self.half_dt = half_dt
