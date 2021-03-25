@@ -3020,8 +3020,9 @@ class L2Normalize(PrimitiveWithInfer):
 
     Args:
         axis (Union[list(int), tuple(int), int]): The starting axis for the input to apply the L2 normalization.
-        Default: 0.
+                                                  Default: 0.
         epsilon (float): A small value added for numerical stability. Default: 1e-4.
+
 
     Inputs:
         - **input_x** (Tensor) - Input to compute the normalization. Data type must be float16 or float32.
