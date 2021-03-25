@@ -11,7 +11,7 @@ def get_args(phase):
     """Define the common options that are used in both training and test."""
     parser = argparse.ArgumentParser(description='Cycle GAN.')
     # basic parameters
-    parser.add_argument("--device_id", type=int, default=4, help="device id, default is 0.")
+    parser.add_argument("--device_id", type=int, default=0, help="device id, default is 0.")
     parser.add_argument('--device_num', type=int, default=1, help='device num, default is 1.')
     parser.add_argument('--model', type=str, default="DepthResNet", choices=("DepthResNet", "ResNet"), \
                         help='generator model')
@@ -27,7 +27,7 @@ def get_args(phase):
     parser.add_argument("--lr", type=float, default=0.0002, help="learning rate, default is 0.0002.")
     parser.add_argument('--lr_policy', type=str, default='linear', choices=("linear", "constant"), \
                         help='learning rate policy, default is linear')
-    parser.add_argument('--max_epoch', type=int, default=300, help='epoch size for training, default is 200.')
+    parser.add_argument('--max_epoch', type=int, default=200, help='epoch size for training, default is 200.')
     parser.add_argument('--n_epochs', type=int, default=100, \
                         help='number of epochs with the initial learning rate, default is 100')
 
@@ -39,8 +39,8 @@ def get_args(phase):
     parser.add_argument('--dl_num', type=int, default=3, \
                         help='discriminator model residual block numbers, default is 3.')
     parser.add_argument('--slope', type=float, default=0.2, help='leakyrelu slope, default is 0.2.')
-    parser.add_argument('--norm_mode', type=str, default="instance", choices=("batch", "instance"), \
-                        help='norm mode, default is instance.')
+    parser.add_argument('--norm_mode', type=str, default="batch", choices=("batch", "instance"), \
+                        help='norm mode, default is batch.')
     parser.add_argument('--lambda_A', type=float, default=10.0, \
                         help='weight for cycle loss (A -> B -> A), default is 10.')
     parser.add_argument('--lambda_B', type=float, default=10.0, \
@@ -53,18 +53,18 @@ def get_args(phase):
     parser.add_argument('--gan_mode', type=str, default='lsgan', choices=("lsgan", "vanilla"), \
                         help='the type of GAN loss, default is lsgan.')
     parser.add_argument('--pad_mode', type=str, default='CONSTANT', choices=("CONSTANT", "REFLECT", "SYMMETRIC"), \
-                        help='the type of Pad, default is REFLECT.')
+                        help='the type of Pad, default is CONSTANT.')
 
     # additional parameters
-    parser.add_argument('--dataroot', default='./data/apple2orange/', \
+    parser.add_argument('--dataroot', default='./data/horse2zebra/', \
                         help='path of images (should have subfolders trainA, trainB, testA, testB, etc).')
-    parser.add_argument('--outputs_dir', type=str, default='./outputs_ao', \
+    parser.add_argument('--outputs_dir', type=str, default='./outputs', \
                         help='models are saved here, default is ./outputs.')
     parser.add_argument('--load_ckpt', type=ast.literal_eval, default=False, \
                         help='whether load pretrained ckpt')
-    parser.add_argument("--G_A_ckpt", type=str, default='./outputs_ao/ckpt/G_A_200.ckpt', \
+    parser.add_argument("--G_A_ckpt", type=str, default='./outputs/ckpt/G_A_200.ckpt', \
                         help="checkpoint file path of G_A.")
-    parser.add_argument("--G_B_ckpt", type=str, default='./outputs_ao/ckpt/G_B_200.ckpt', \
+    parser.add_argument("--G_B_ckpt", type=str, default='./outputs/ckpt/G_B_200.ckpt', \
                         help="checkpoint file path of G_B.")
     parser.add_argument("--D_A_ckpt", type=str, default='./outputs/ckpt/D_A_200.ckpt', \
                         help="checkpoint file path of D_A.")
@@ -93,7 +93,7 @@ def get_args(phase):
         context.set_auto_parallel_context(parallel_mode=ParallelMode.DATA_PARALLEL, gradients_mean=True,
                                           device_num=args.device_num)
         init()
-        args.rank = args.device_id % device_num
+        args.rank = args.device_id % args.device_num
     else:
         args.rank = 0
         args.device_num = 1
