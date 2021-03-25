@@ -15,8 +15,11 @@
  */
 
 #include "nnacl/infer/assert_op_infer.h"
+#include "nnacl/infer/infer_register.h"
 
 int AssertOpInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                        OpParameter *parameter) {
   return NNACL_OK;
 }
+
+REG_INFER(Assert, PrimType_Assert, AssertOpInferShape)

@@ -13,26 +13,28 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "nnacl/layer_norm_parameter.h"
-#include <cstdint>
+
+#include "nnacl/fp32_grad/layernormgrad_parameter.h"
 #include "src/ops/populate/populate_register.h"
+
 namespace mindspore {
 namespace lite {
 OpParameter *PopulateLayerNormGradParameter(const void *prim) {
-  auto layer_norm_parameter = reinterpret_cast<LayerNormParameter *>(malloc(sizeof(LayerNormParameter)));
-  if (layer_norm_parameter == nullptr) {
+  auto layer_norm_grad_parameter = reinterpret_cast<LayerNormGradParameter *>(malloc(sizeof(LayerNormGradParameter)));
+  if (layer_norm_grad_parameter == nullptr) {
     MS_LOG(ERROR) << "malloc LayerNormParameter failed.";
     return nullptr;
   }
-  memset(layer_norm_parameter, 0, sizeof(LayerNormParameter));
+  memset(layer_norm_grad_parameter, 0, sizeof(LayerNormGradParameter));
   auto *primitive = static_cast<const schema::Primitive *>(prim);
-  layer_norm_parameter->op_parameter_.type_ = primitive->value_type();
+  layer_norm_grad_parameter->op_parameter_.type_ = primitive->value_type();
   auto param = primitive->value_as_LayerNormGrad();
-  layer_norm_parameter->begin_norm_axis_ = static_cast<int>(param->begin_norm_axis());
-  return reinterpret_cast<OpParameter *>(layer_norm_parameter);
+  layer_norm_grad_parameter->begin_norm_axis_ = param->begin_norm_axis();
+  layer_norm_grad_parameter->begin_params_axis_ = param->begin_params_axis();
+  return reinterpret_cast<OpParameter *>(layer_norm_grad_parameter);
 }
 
-Registry LayerNormGradParameterRegistry(schema::PrimitiveType_LayerNormGrad, PopulateLayerNormGradParameter,
-                                        SCHEMA_CUR);
+Registry g_layerNormGradParameterRegistry(schema::PrimitiveType_LayerNormGrad, PopulateLayerNormGradParameter,
+                                          SCHEMA_CUR);
 }  // namespace lite
 }  // namespace mindspore

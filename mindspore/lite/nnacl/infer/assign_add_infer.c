@@ -15,13 +15,17 @@
  */
 
 #include "nnacl/infer/assign_add_infer.h"
+#include "nnacl/infer/infer_register.h"
 
 int AssignAddInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                         OpParameter *parameter) {
+#ifdef Debug
   int check_ret = CheckAugmentNull(inputs, inputs_size, outputs, outputs_size, parameter);
   if (check_ret != NNACL_OK) {
     return check_ret;
   }
+#endif
+
   const TensorC *x = inputs[0];
   const TensorC *y = inputs[1];
   TensorC *out = outputs[0];
@@ -32,3 +36,5 @@ int AssignAddInferShape(const TensorC *const *inputs, size_t inputs_size, Tensor
   SetShapeTensor(out, x);
   return NNACL_OK;
 }
+
+REG_INFER(AssignAdd, PrimType_AssignAdd, AssignAddInferShape)

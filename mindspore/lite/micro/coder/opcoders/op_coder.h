@@ -42,10 +42,10 @@ class OperatorCoder {
         node_(node),
         node_index_(node_index) {
     allocator_ = MemoryAllocator::GetInstance();
-    // vectors checked not empty in OpCoderBuilder::build
     input_tensor_ = input_tensors_.at(kInputIndex);
     output_tensor_ = output_tensors_.at(kOutputIndex);
   }
+
   std::string name() const { return node_->name_; }
 
   void set_input_tensor_indices(const std::vector<uint32_t> &input_indices);
@@ -61,6 +61,9 @@ class OperatorCoder {
   void AddOutputOp(OperatorCoder *op) { output_ops_.push_back(op); }
   const std::vector<OperatorCoder *> input_ops() const { return input_ops_; }
   const std::vector<OperatorCoder *> output_ops() const { return output_ops_; }
+
+  void set_type(int type) { type_ = type; }
+  const int type() const { return type_; }
 
   size_t node_index() const;
 
@@ -104,6 +107,7 @@ class OperatorCoder {
   std::vector<OperatorCoder *> input_ops_;
   std::vector<OperatorCoder *> output_ops_;
   std::vector<Tensor *> initial_parameters_;
+  int type_{schema::PrimitiveType_NONE};
 };
 
 // a template func for normal op_coder creator

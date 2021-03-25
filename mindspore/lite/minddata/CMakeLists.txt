@@ -110,11 +110,13 @@ if(BUILD_MINDDATA STREQUAL "full")
         ${TOP_DIR}/mindspore/lite/src/cxx_api/types.cc
         ${TOP_DIR}/mindspore/lite/src/cxx_api/tensor/tensor_impl.cc
         ${TOP_DIR}/mindspore/lite/src/tensor.cc
+        ${TOP_DIR}/mindspore/lite/src/common/string_util.cc
         ${CORE_DIR}/utils/status.cc
         ${MINDDATA_DIR}/api/datasets.cc
         ${MINDDATA_DIR}/kernels/data/data_utils.cc
         ${MINDDATA_DIR}/api/samplers.cc
         ${MINDDATA_DIR}/api/iterator.cc
+        ${MINDDATA_DIR}/api/data_helper.cc
         ${MINDDATA_DIR}/api/execute.cc
         ${MINDDATA_DIR}/core/de_tensor.cc
         ${MINDDATA_DIR}/core/tensor_shape.cc
@@ -187,17 +189,19 @@ if(BUILD_MINDDATA STREQUAL "full")
         ${MINDDATA_DIR}/util/path.cc
         ${MINDDATA_DIR}/util/status.cc
         ${MINDDATA_DIR}/util/service.cc
-        ${MINDDATA_DIR}/util/data_helper.cc
+        ${MINDDATA_DIR}/util/json_helper.cc
         ${MINDDATA_DIR}/util/cond_var.cc
         ${MINDDATA_DIR}/engine/data_schema.cc
         ${MINDDATA_DIR}/kernels/tensor_op.cc
+        ${MINDDATA_DIR}/kernels/image/affine_op.cc
         ${MINDDATA_DIR}/kernels/image/lite_image_utils.cc
         ${MINDDATA_DIR}/kernels/image/center_crop_op.cc
         ${MINDDATA_DIR}/kernels/image/crop_op.cc
         ${MINDDATA_DIR}/kernels/image/decode_op.cc
         ${MINDDATA_DIR}/kernels/image/normalize_op.cc
-        ${MINDDATA_DIR}/kernels/image/affine_op.cc
         ${MINDDATA_DIR}/kernels/image/resize_op.cc
+        ${MINDDATA_DIR}/kernels/image/resize_preserve_ar_op.cc
+        ${MINDDATA_DIR}/kernels/image/rgb_to_gray_op.cc
         ${MINDDATA_DIR}/kernels/image/rotate_op.cc
         ${MINDDATA_DIR}/kernels/image/random_affine_op.cc
         ${MINDDATA_DIR}/kernels/image/math_utils.cc
@@ -229,6 +233,8 @@ if(BUILD_MINDDATA STREQUAL "full")
     ${CORE_DIR}/utils/ms_utils.cc
     ${MINDDATA_FULL_SRC}
     )
+
+    add_dependencies(minddata-lite fbs_src)
 
     find_package(Threads REQUIRED)
     target_link_libraries(minddata-lite
@@ -266,11 +272,12 @@ elseif(BUILD_MINDDATA STREQUAL "wrapper")
             ${MINDDATA_DIR}/core/tensor_row.cc
             ${MINDDATA_DIR}/core/de_tensor.cc
             ${MINDDATA_DIR}/api/vision.cc
+            ${MINDDATA_DIR}/api/data_helper.cc
             ${MINDDATA_DIR}/api/execute.cc
             ${MINDDATA_DIR}/api/transforms.cc
             ${MINDDATA_DIR}/util/path.cc
             ${MINDDATA_DIR}/util/status.cc
-            ${MINDDATA_DIR}/util/data_helper.cc
+            ${MINDDATA_DIR}/util/json_helper.cc
             ${MINDDATA_DIR}/util/memory_pool.cc
             ${MINDDATA_DIR}/engine/data_schema.cc
             ${MINDDATA_DIR}/kernels/tensor_op.cc
@@ -279,6 +286,8 @@ elseif(BUILD_MINDDATA STREQUAL "wrapper")
             ${MINDDATA_DIR}/kernels/image/crop_op.cc
             ${MINDDATA_DIR}/kernels/image/normalize_op.cc
             ${MINDDATA_DIR}/kernels/image/resize_op.cc
+            ${MINDDATA_DIR}/kernels/image/resize_preserve_ar_op.cc.cc
+            ${MINDDATA_DIR}/kernels/image/rgb_to_gray_op.cc
             ${MINDDATA_DIR}/kernels/image/rotate_op.cc
             ${MINDDATA_DIR}/kernels/data/compose_op.cc
             ${MINDDATA_DIR}/kernels/data/duplicate_op.cc
@@ -298,7 +307,6 @@ elseif(BUILD_MINDDATA STREQUAL "wrapper")
     set(MINDSPORE_LITE_CXXAPI_SRC
             ${CORE_DIR}/utils/status.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/../src/cxx_api/types.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/../src/cxx_api/tensor/tensor_impl.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/../src/tensor.cc
             )
 
@@ -309,6 +317,8 @@ elseif(BUILD_MINDDATA STREQUAL "wrapper")
             ${MINDDATA_TODAPI_SRC}
             ${MINDSPORE_LITE_CXXAPI_SRC}
             )
+
+    add_dependencies(minddata-lite fbs_src)
 
     find_package(Threads REQUIRED)
     target_link_libraries(minddata-lite
@@ -377,6 +387,8 @@ elseif(BUILD_MINDDATA STREQUAL "lite")
         "${MINDDATA_DIR}/kernels/image/random_vertical_flip_with_bbox_op.cc"
         "${MINDDATA_DIR}/kernels/image/random_sharpness_op.cc"
         "${MINDDATA_DIR}/kernels/image/rescale_op.cc"
+        "${MINDDATA_DIR}/kernels/image/resize_preserve_ar_op.cc"
+        "${MINDDATA_DIR}/kernels/image/rgb_to_gray_op.cc"
         "${MINDDATA_DIR}/kernels/image/rgba_to_bgr_op.cc"
         "${MINDDATA_DIR}/kernels/image/rgba_to_rgb_op.cc"
         "${MINDDATA_DIR}/kernels/image/sharpness_op.cc"

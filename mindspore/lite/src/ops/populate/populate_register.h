@@ -25,6 +25,9 @@
 
 namespace mindspore {
 namespace lite {
+#ifdef MS_COMPILE_IOS
+void RegisterOps();
+#endif
 typedef OpParameter *(*ParameterGen)(const void *prim);
 class PopulateRegistry {
  public:
@@ -41,12 +44,19 @@ class PopulateRegistry {
     ParameterGen param_creator = nullptr;
     auto iter = parameters_.find(GenPrimVersionKey(type, version));
     if (iter == parameters_.end()) {
-      MS_LOG(ERROR) << "Unsupported parameter type in Create : " << type;
+      MS_LOG(ERROR) << "Unsupported parameter type in Create : "
+                    << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(type));
       return nullptr;
     }
     param_creator = iter->second;
     return param_creator;
   }
+#ifdef MS_COMPILE_IOS
+  void RegisterAllOps() {
+    static std::once_flag flag_ops;
+    std::call_once(flag_ops, [&]() { RegisterOps(); });
+  }
+#endif
 
  protected:
   // key:type * 1000 + schema_version
@@ -60,6 +70,16 @@ class Registry {
   }
   ~Registry() = default;
 };
+
+#ifdef MS_COMPILE_IOS
+#define REG_POPULATE(primitive_type, creator, version)                                     \
+  void _##primitive_type##version() {                                                      \
+    PopulateRegistry::GetInstance()->InsertParameterMap(primitive_type, creator, version); \
+  }
+#else
+#define REG_POPULATE(primitive_type, creator, version) \
+  static Registry g_##primitive_type##version(primitive_type, creator, version);
+#endif
 
 }  // namespace lite
 }  // namespace mindspore

@@ -19,12 +19,14 @@
 #include <string>
 #include "coder/generator/component/common_component.h"
 #include "coder/generator/component/parallel_component.h"
-#include "coder/generator/component/benchmark_component.h"
+#include "coder/generator/component/weight_component.h"
 #include "coder/generator/component/const_blocks/license.h"
+#include "coder/generator/component/component.h"
 
 namespace mindspore::lite::micro {
 int InferenceGenerator::CodeNetHFile() {
-  std::string net_include_file = net_inc_file_path_ + net_inc_hfile_;
+  std::string net_include_file;
+  net_include_file = net_src_file_path_ + net_inc_hfile_;
   std::ofstream ofs(net_include_file);
   MS_CHECK_TRUE(!ofs.bad(), "filed to open file");
   MS_LOG(INFO) << "write " << net_include_file;
@@ -32,19 +34,21 @@ int InferenceGenerator::CodeNetHFile() {
   if (config_->support_parallel()) {
     ofs << "#include \"thread_pool.h\"\n";
   }
-  ofs << "#include \"microtensor.h\"\n\n";
-  CodeInputAndOutputState(ofs, config_->module_name());
+  ofs << kExternCpp;
+  CodeInputState(ofs);
+  CodeCopyOutputsState(ofs);
   if (is_get_quant_args_) {
-    CodeGraphQuantArgsState(ofs, config_->module_name());
+    CodeGraphQuantArgsState(ofs);
   }
   if (config_->support_parallel()) {
-    CodeSetGlobalThreadPoolState(ofs, config_->module_name());
+    CodeSetGlobalThreadPoolState(ofs);
   }
-  if (config_->is_weight_file()) {
-    CodeInitWeightState(ofs, config_->module_name());
+  if (config_->target() != kARM32M) {
+    CodeInitWeightState(ofs);
   }
-  CodeManageResourceState(ofs, config_->module_name());
-  CodeInferenceState(ofs, config_->module_name());
+  CodeManageResourceState(ofs);
+  CodeInferenceState(ofs);
+  ofs << kEndExternCpp;
   return RET_OK;
 }
 
@@ -53,47 +57,23 @@ int InferenceGenerator::CodeNetCFile() {
   std::ofstream ofs(net_impl_file);
   MS_CHECK_TRUE(!ofs.bad(), "filed to open file");
   MS_LOG(INFO) << "write " << net_impl_file;
-  CodeSourceFileInclude(ofs, net_weight_hfile_, net_inc_hfile_);
-  if (config_->support_parallel()) {
-    CodeSetGlobalThreadPoolImplement(ofs, config_->module_name());
+  ofs << g_hwLicense << "\n"
+      << "#include \"" << net_weight_hfile_ << "\"\n"
+      << "#include \"" << net_inc_hfile_ << "\"\n\n";
+  if (config_->debug_mode()) {
+    ofs << "#include \"" << kDebugUtils << "\"\n";
   }
-  CodeInputAndOutputImplement(ofs, config_->module_name(), ctx_);
-  CodeInitResourceImplement(ofs, config_->module_name(), ctx_);
-  CodeFreeResourceImplement(ofs, config_->module_name(), ctx_);
+  if (config_->support_parallel()) {
+    CodeSetGlobalThreadPoolImplement(ofs);
+  }
+  CodeInputImplement(ofs, ctx_);
+  CodeCopyOutputsImplement(ofs, ctx_);
+  CodeInitResourceImplement(ofs, ctx_);
+  CodeFreeResourceImplement(ofs, ctx_);
   if (is_get_quant_args_) {
-    CodeGraphQuantArgsImplement(ofs, config_->module_name(), ctx_);
+    CodeGraphQuantArgsImplement(ofs, ctx_);
   }
   CodeNetRunFunc(ofs);
-  ofs.close();
-  return RET_OK;
-}
-
-int InferenceGenerator::CodeBenchmarkFile() {
-  std::string net_main_impl_file = net_main_file_path_ + net_main_cfile_;
-  std::ofstream ofs(net_main_impl_file);
-  MS_LOG(INFO) << "write " << net_main_impl_file;
-  MS_CHECK_TRUE(!ofs.bad(), "filed to open file");
-  std::vector<Tensor *> inputs = ctx_->graph_inputs();
-  size_t inputs_num = inputs.size();
-
-  CodeBenchmarkHeader(ofs, net_inc_hfile_);
-  CodeBenchmarkUsage(ofs);
-  CodeBenchmarkWarmup(ofs, config_->module_name());
-
-  CodeBenchmarkSetInputs(ofs, config_->module_name(), ctx_);
-  CodeBenchmarkSetBuffer(ofs, config_->module_name());
-  if (config_->is_weight_file()) {
-    CodeBenchmarkInitWeight(ofs, config_->module_name());
-  }
-  if (config_->support_parallel()) {
-    CodeCreateThreadPool(ofs, config_->module_name());
-  }
-  CodeBenchmarkInference(ofs, config_->module_name());
-  CodeBenchmarkPrintOutputs(ofs, config_->module_name());
-  if (config_->support_parallel()) {
-    CodeDestroyThreadPool(ofs);
-  }
-  CodeBenchmarkFreeResourse(ofs, config_->module_name(), inputs_num);
   ofs.close();
   return RET_OK;
 }

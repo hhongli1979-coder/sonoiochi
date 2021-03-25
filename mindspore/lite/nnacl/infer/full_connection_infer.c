@@ -15,13 +15,17 @@
  */
 
 #include "nnacl/infer/full_connection_infer.h"
+#include "nnacl/infer/infer_register.h"
 
 int FullConnectionInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                              OpParameter *parameter) {
+#ifdef Debug
   int check_ret = CheckAugmentNull(inputs, inputs_size, outputs, outputs_size, parameter);
   if (check_ret != NNACL_OK) {
     return check_ret;
   }
+#endif
+
   const TensorC *input0 = inputs[0];
   const TensorC *input1 = inputs[1];
   TensorC *output = outputs[0];
@@ -72,3 +76,5 @@ int FullConnectionInferShape(const TensorC *const *inputs, size_t inputs_size, T
 
   return NNACL_OK;
 }
+
+REG_INFER(FullConnection, PrimType_FullConnection, FullConnectionInferShape)

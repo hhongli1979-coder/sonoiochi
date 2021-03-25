@@ -15,13 +15,16 @@
  */
 
 #include "nnacl/infer/scatter_nd_infer.h"
+#include "nnacl/infer/infer_register.h"
 
 int ScatterNdInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                         OpParameter *parameter) {
+#ifdef Debug
   int check_ret = CheckAugmentNullSize(inputs, inputs_size, outputs, outputs_size, parameter, 3, 1);
   if (check_ret != NNACL_OK) {
     return check_ret;
   }
+#endif
 
   const TensorC *shape = inputs[0];
   if (shape->data_ == NULL) {
@@ -38,3 +41,5 @@ int ScatterNdInferShape(const TensorC *const *inputs, size_t inputs_size, Tensor
   SetShapeArray(output, shape_data, GetElementNum(shape));
   return NNACL_OK;
 }
+
+REG_INFER(ScatterNd, PrimType_ScatterNd, ScatterNdInferShape)

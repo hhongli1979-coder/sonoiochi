@@ -21,7 +21,7 @@
 #include <stdlib.h>
 #include <stdbool.h>
 #include <string.h>
-#if defined(ENBALE_AVX) || defined(ENABLE_SSE) || defined(ENABLE_ARM)
+#if defined(ENABLE_AVX) || defined(ENABLE_SSE) || defined(ENABLE_ARM)
 #include "nnacl/intrinsics/ms_simd_instructions.h"
 #endif
 
@@ -61,6 +61,7 @@
 #define kInputSize2 3
 #define MAX_AXIS_SIZE 6
 #define MAX_LEN 256
+#define FLT16_MAX 65504
 
 typedef enum LiteDataType {
   kDataTypeFloat,
@@ -80,6 +81,7 @@ typedef struct OpParameter {
   bool infer_flag_;
   int type_;
   int thread_num_;
+  int quant_type_;
 } OpParameter;
 
 typedef struct QuantArg {

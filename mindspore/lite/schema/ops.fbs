@@ -160,7 +160,7 @@ union PrimitiveType {
     SpaceToBatch,
     SpaceToBatchND,
     SpaceToDepth,
-    SparseSoftmaxCrossEntropy,
+    SparseSoftmaxCrossEntropyWithLogits,
     SparseToDense,
     Split,
     Sqrt,
@@ -201,8 +201,11 @@ union PrimitiveType {
     LinSpace,
     UniformReal,
     AbsGrad,
+    RsqrtGrad,
+    SqrtGrad,
     LayerNormGrad,
-    SparseSoftmaxCrossEntropyWithLogits,
+    ResizeGrad,
+    Splice,
 }
 
 table Abs {
@@ -420,6 +423,7 @@ table Conv2dTransposeFusion {
     in_channel: long;
     out_channel: long;
     activation_type: ActivationType = 0;
+    output_paddings: [long];
 }
 
 table Cos {
@@ -590,11 +594,6 @@ table LayerNormFusion {
     begin_norm_axis: long;
     epsilon: float = 0.00001;
     elementwise_affine: bool;
-    begin_params_axis: long;
-}
-
-table LayerNormGrad {
-    begin_norm_axis: long;
     begin_params_axis: long;
 }
 
@@ -911,12 +910,8 @@ table SpaceToDepth {
     format: Format;
 }
 
-table SparseSoftmaxCrossEntropy {
-    grad: bool;
-}
-
 table SparseSoftmaxCrossEntropyWithLogits {
-    grad: bool;
+    is_grad: bool;
 }
 
 table SparseToDense {
@@ -946,14 +941,6 @@ table Stack {
 }
 
 table StridedSlice {
-    begin_mask: long;
-    end_mask: long;
-    ellipsis_mask: long;
-    new_axis_mask: long;
-    shrink_axis_mask: long;
-}
-
-table StridedSliceGrad {
     begin_mask: long;
     end_mask: long;
     ellipsis_mask: long;
@@ -1064,6 +1051,14 @@ table CropAndResize {
 table Erf {
 }
 
+table StridedSliceGrad {
+    begin_mask: long;
+    end_mask: long;
+    ellipsis_mask: long;
+    new_axis_mask: long;
+    shrink_axis_mask: long;
+}
+
 table IsFinite {
 }
 
@@ -1078,3 +1073,24 @@ table UniformReal {
 table AbsGrad {
 }
 
+table RsqrtGrad {
+}
+
+table SqrtGrad {
+}
+
+table LayerNormGrad {
+    begin_norm_axis: long;
+    begin_params_axis: long;
+}
+
+table ResizeGrad {
+    method: ResizeMethod;
+    align_corners: bool;
+}
+
+table Splice {
+    context: [long];
+    forward_indexes: [long];
+    output_dim: long;
+}

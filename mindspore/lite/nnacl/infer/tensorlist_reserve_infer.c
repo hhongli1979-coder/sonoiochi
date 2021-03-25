@@ -15,18 +15,27 @@
  */
 
 #include "nnacl/infer/tensorlist_reserve_infer.h"
+#include "nnacl/infer/infer_register.h"
 
 int TensorListReserveInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs,
                                 size_t outputs_size, OpParameter *parameter) {
+#ifdef Debug
   int check_ret = CheckAugmentNull(inputs, inputs_size, outputs, outputs_size, parameter);
   if (check_ret != NNACL_OK) {
     return check_ret;
   }
+#endif
+
   const TensorC *input0 = inputs[0];
   int ele_shape_type = input0->data_type_;
   if (ele_shape_type != kNumberTypeInt && ele_shape_type != kNumberTypeInt32) {
     return NNACL_ERR;
   }
+
+  TensorListC *output = (TensorListC *)(outputs[0]);
+  output->data_type_ = kObjectTypeTensorType;
+  output->format_ = Format_NHWC;
+
   if (input0->data_ == NULL) {
     return NNACL_INFER_INVALID;
   }
@@ -44,9 +53,6 @@ int TensorListReserveInferShape(const TensorC *const *inputs, size_t inputs_size
     return NNACL_INFER_INVALID;
   }
   int num_elements = ((int *)(input1->data_))[0];
-  TensorListC *output = (TensorListC *)(outputs[0]);
-  output->data_type_ = kObjectTypeTensorType;
-  output->format_ = Format_NHWC;
   ShapeSet(output->element_shape_, &(output->element_shape_size_), ele_shape_ptr, GetElementNum(input0));
   output->element_num_ = num_elements;
 
@@ -71,3 +77,5 @@ int TensorListReserveInferShape(const TensorC *const *inputs, size_t inputs_size
   free(tmp_shape.shape_);
   return NNACL_OK;
 }
+
+REG_INFER(TensorListReserve, PrimType_TensorListReserve, TensorListReserveInferShape)

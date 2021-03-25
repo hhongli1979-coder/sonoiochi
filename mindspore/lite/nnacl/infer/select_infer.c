@@ -16,14 +16,18 @@
 
 #include "nnacl/infer/select_infer.h"
 #include <string.h>
+#include "nnacl/infer/infer_register.h"
 
 int SelectInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                      OpParameter *parameter) {
+#ifdef Debug
   int check_ret =
     CheckAugmentNullInputSize(inputs, inputs_size, outputs, outputs_size, parameter, 2 * outputs_size + 1);
   if (check_ret != NNACL_OK) {
     return check_ret;
   }
+#endif
+
   if (!parameter->infer_flag_) {
     return NNACL_INFER_INVALID;
   }
@@ -51,3 +55,5 @@ int SelectInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC *
   }
   return NNACL_OK;
 }
+
+REG_INFER(Select, PrimType_Select, SelectInferShape)

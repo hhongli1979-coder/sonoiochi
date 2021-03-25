@@ -42,7 +42,8 @@ ParamValueLitePtr NewParamValueLitePtr(lite::Tensor *tensor) {
 bool IsSpecialType(const CNodePtr &cnode) {
   if (CheckPrimitiveType(cnode, prim::kPrimTupleGetItem) || CheckPrimitiveType(cnode, prim::kPrimDepend) ||
       CheckPrimitiveType(cnode, prim::kPrimControlDepend) || CheckPrimitiveType(cnode, kPrimMakeTuple) ||
-      CheckPrimitiveType(cnode, kPrimReturn)) {
+      CheckPrimitiveType(cnode, kPrimReturn) || CheckPrimitiveType(cnode, std::make_shared<Primitive>("While")) ||
+      CheckPrimitiveType(cnode, std::make_shared<Primitive>("If"))) {
     return true;
   }
   return false;
@@ -388,7 +389,7 @@ bool InferShapePass::Run(const FuncGraphPtr &func_graph) {
     }
     auto prim_t = lite::GetPrimitiveT(cnode->input(0));
     if (prim_t == nullptr) {
-      MS_LOG(ERROR) << "prim_t is nullptr";
+      MS_LOG(DEBUG) << "prim_t is nullptr";
       FreeTensors(&input_tensors);
       FreeTensors(&output_tensors);
       return false;
@@ -396,6 +397,7 @@ bool InferShapePass::Run(const FuncGraphPtr &func_graph) {
 
     flatbuffers::FlatBufferBuilder fbb(INITIAL_SIZE);
     auto prim = lite::ConvertToPrimitive(prim_t, &fbb);
+    delete prim_t;
     if (prim == nullptr) {
       MS_LOG(ERROR) << "get primitive failed.";
       FreeTensors(&input_tensors);

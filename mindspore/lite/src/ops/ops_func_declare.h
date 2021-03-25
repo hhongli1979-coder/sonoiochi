@@ -17,7 +17,6 @@
 #define MINDSPORE_LITE_SRC_OPS_OPS_FUNC_DECLARE_H_
 
 #ifdef PRIMITIVE_WRITEABLE
-#include <mindspore/core/ops/sparse_softmax_cross_entropy_with_logits.h>
 #include "schema/inner/model_generated.h"
 #include "ops/abs.h"
 #include "ops/adam.h"
@@ -150,7 +149,6 @@
 #include "ops/space_to_batch.h"
 #include "ops/space_to_batch_nd.h"
 #include "ops/space_to_depth.h"
-#include "ops/sparse_softmax_cross_entropy.h"
 #include "ops/sparse_softmax_cross_entropy_with_logits.h"
 #include "ops/sparse_to_dense.h"
 #include "ops/split.h"
@@ -177,7 +175,6 @@
 #include "ops/unsqueeze.h"
 #include "ops/unsorted_segment_sum.h"
 #include "ops/where.h"
-#include "ops/while.h"
 #include "ops/zeros_like.h"
 #include "ops/grad/activation_grad.h"
 #include "ops/grad/add_grad.h"
@@ -199,9 +196,11 @@
 #include "ops/grad/neg_grad.h"
 #include "ops/grad/pooling_grad.h"
 #include "ops/grad/power_grad.h"
+#include "ops/grad/resize_grad.h"
+#include "ops/grad/rsqrt_grad.h"
 #include "ops/grad/sigmoid_cross_entropy_with_logits_grad.h"
 #include "ops/grad/smooth_l1_loss_grad.h"
-#include "ops/grad/strided_slice_grad.h"
+#include "ops/grad/sqrt_grad.h"
 #include "ops/grad/sub_grad.h"
 #include "ops/fusion/activation.h"
 #include "ops/fusion/add_fusion.h"
@@ -231,7 +230,6 @@
 #include "ops/fusion/sub_fusion.h"
 #include "ops/fusion/tile_fusion.h"
 #include "ops/fusion/topk_fusion.h"
-#include "ops/if.h"
 #include "ops/gru.h"
 #include "ops/non_zero.h"
 #include "ops/invert_permutation.h"
@@ -239,10 +237,12 @@
 #include "ops/random_standard_normal.h"
 #include "ops/crop_and_resize.h"
 #include "ops/erf.h"
+#include "ops/grad/strided_slice_grad.h"
 #include "ops/is_finite.h"
 #include "ops/lin_space.h"
 #include "ops/uniform_real.h"
 #include "ops/grad/abs_grad.h"
+#include "ops/splice.h"
 
 #define FUNC_MSOP2SCHEMAOP_DECLARE(OP)                                        \
   namespace mindspore::lite::ops {                                            \
@@ -333,7 +333,6 @@ FUNC_MSOP2SCHEMAOP_DECLARE(GreaterEqual);
 FUNC_MSOP2SCHEMAOP_DECLARE(GroupConv2DGradInput);
 FUNC_MSOP2SCHEMAOP_DECLARE(HashtableLookup);
 FUNC_MSOP2SCHEMAOP_DECLARE(InstanceNorm);
-FUNC_MSOP2SCHEMAOP_DECLARE(LayerNormGrad);
 FUNC_MSOP2SCHEMAOP_DECLARE(LayerNormFusion);
 FUNC_MSOP2SCHEMAOP_DECLARE(LeakyRelu);
 FUNC_MSOP2SCHEMAOP_DECLARE(Less);
@@ -409,7 +408,6 @@ FUNC_MSOP2SCHEMAOP_DECLARE(SoftmaxCrossEntropyWithLogits);
 FUNC_MSOP2SCHEMAOP_DECLARE(SpaceToBatch);
 FUNC_MSOP2SCHEMAOP_DECLARE(SpaceToBatchND);
 FUNC_MSOP2SCHEMAOP_DECLARE(SpaceToDepth);
-FUNC_MSOP2SCHEMAOP_DECLARE(SparseSoftmaxCrossEntropy);
 FUNC_MSOP2SCHEMAOP_DECLARE(SparseSoftmaxCrossEntropyWithLogits);
 FUNC_MSOP2SCHEMAOP_DECLARE(SparseToDense);
 FUNC_MSOP2SCHEMAOP_DECLARE(Split);
@@ -419,7 +417,6 @@ FUNC_MSOP2SCHEMAOP_DECLARE(SquaredDifference);
 FUNC_MSOP2SCHEMAOP_DECLARE(Squeeze);
 FUNC_MSOP2SCHEMAOP_DECLARE(Stack);
 FUNC_MSOP2SCHEMAOP_DECLARE(StridedSlice);
-FUNC_MSOP2SCHEMAOP_DECLARE(StridedSliceGrad);
 FUNC_MSOP2SCHEMAOP_DECLARE(Sub);
 FUNC_MSOP2SCHEMAOP_DECLARE(SubFusion);
 FUNC_MSOP2SCHEMAOP_DECLARE(SubGrad);
@@ -438,11 +435,9 @@ FUNC_MSOP2SCHEMAOP_DECLARE(Unique);
 FUNC_MSOP2SCHEMAOP_DECLARE(UnsortedSegmentSum);
 FUNC_MSOP2SCHEMAOP_DECLARE(Unsqueeze);
 FUNC_MSOP2SCHEMAOP_DECLARE(Unstack);
-FUNC_MSOP2SCHEMAOP_DECLARE(While);
 FUNC_MSOP2SCHEMAOP_DECLARE(Where);
 FUNC_MSOP2SCHEMAOP_DECLARE(ZerosLike);
 FUNC_MSOP2SCHEMAOP_DECLARE(Select);
-FUNC_MSOP2SCHEMAOP_DECLARE(If);
 FUNC_MSOP2SCHEMAOP_DECLARE(GRU);
 FUNC_MSOP2SCHEMAOP_DECLARE(NonZero);
 FUNC_MSOP2SCHEMAOP_DECLARE(InvertPermutation);
@@ -455,5 +450,10 @@ FUNC_MSOP2SCHEMAOP_DECLARE(IsFinite);
 FUNC_MSOP2SCHEMAOP_DECLARE(LinSpace);
 FUNC_MSOP2SCHEMAOP_DECLARE(UniformReal);
 FUNC_MSOP2SCHEMAOP_DECLARE(AbsGrad);
+FUNC_MSOP2SCHEMAOP_DECLARE(RsqrtGrad);
+FUNC_MSOP2SCHEMAOP_DECLARE(SqrtGrad);
+FUNC_MSOP2SCHEMAOP_DECLARE(LayerNormGrad);
+FUNC_MSOP2SCHEMAOP_DECLARE(ResizeGrad);
+FUNC_MSOP2SCHEMAOP_DECLARE(Splice);
 #endif
 #endif  // MINDSPORE_LITE_SRC_OPS_OPS_FUNC_DECLARE_H_

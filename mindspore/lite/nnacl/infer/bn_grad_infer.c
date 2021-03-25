@@ -15,13 +15,17 @@
  */
 
 #include "nnacl/infer/bn_grad_infer.h"
+#include "nnacl/infer/infer_register.h"
 
 int BnGradInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                      OpParameter *parameter) {
+#ifdef Debug
   int check_ret = CheckAugmentNullSize(inputs, inputs_size, outputs, outputs_size, parameter, 6, 3);
   if (check_ret != NNACL_OK) {
     return check_ret;
   }
+#endif
+
   const TensorC *in = inputs[1];
   const TensorC *scale = inputs[2];
   if (in->shape_size_ != 4) {
@@ -36,3 +40,5 @@ int BnGradInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC *
   SetDataTypeFormat(outputs[2], scale);
   return NNACL_OK;
 }
+
+REG_INFER(BatchNormGrad, PrimType_BatchNormGrad, BnGradInferShape)

@@ -15,6 +15,7 @@
  */
 
 #include "nnacl/infer/gather_infer.h"
+#include "nnacl/infer/infer_register.h"
 
 int GatherInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                      OpParameter *parameter) {
@@ -25,8 +26,7 @@ int GatherInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC *
   const TensorC *indices = inputs[1];
   TensorC *output = outputs[0];
   output->data_type_ = input->data_type_;
-  GatherParameter *param = (GatherParameter *)parameter;
-  if (param->quant_type_ == QuantType_WeightQuant) {
+  if (parameter->quant_type_ == QuantType_WeightQuant) {
     output->data_type_ = kNumberTypeFloat32;
   }
   output->format_ = input->format_;
@@ -58,3 +58,5 @@ int GatherInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC *
   SetShapeArray(output, out_shape, out_shape_size);
   return NNACL_OK;
 }
+
+REG_INFER(Gather, PrimType_Gather, GatherInferShape)
