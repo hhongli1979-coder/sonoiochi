@@ -43,9 +43,11 @@ PRE_TRAINED=$6
 PRE_TRAINED_EPOCH_SIZE=$7
 export RANK_TABLE_FILE=$5
 
+start_device=0
 for((i=0;i<RANK_SIZE;i++))
 do
-    export DEVICE_ID=$i
+    let device_id=i+start_device
+    export DEVICE_ID=$device_id
     rm -rf LOG$i
     mkdir ./LOG$i
     cp ./*.py ./LOG$i
