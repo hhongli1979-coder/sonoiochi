@@ -67,7 +67,6 @@ void PQCSimulator::Evolution(BasicCircuit const &circuit, ParameterResolver cons
 
 CalcType PQCSimulator::Measure(Index mask1, Index mask2, bool apply) {
   CalcType out = 0;
-#pragma omp parallel for reduction(+ : out) schedule(static)
   for (unsigned i = 0; i < (1UL << n_qubits_); i++) {
     if (((i & mask1) == mask1) && ((i | mask2) == mask2)) {
       out = out + std::real(vec_[i]) * std::real(vec_[i]) + std::imag(vec_[i]) * std::imag(vec_[i]);
@@ -105,7 +104,6 @@ std::vector<std::vector<float>> PQCSimulator::CalcGradient(const std::shared_ptr
   std::vector<float> grad(hamiltonians->size() * poi.size(), 0);
   std::vector<float> e0(hamiltonians->size(), 0);
 
-  // #pragma omp parallel for
   for (size_t h_index = 0; h_index < hamiltonians->size(); h_index++) {
     auto &hamiltonian = hamiltonians->at(h_index);
     s_right.set_wavefunction(vec_, ordering_);
@@ -182,7 +180,6 @@ CalcType PQCSimulator::GetExpectationValue(const Hamiltonian &ham) {
   return Simulator::get_expectation_value(ham.GetTD(), ordering_);
 }
 void PQCSimulator::SetZeroState() {
-#pragma omp parallel for schedule(static)
   for (size_t i = 0; i < len_; i++) {
     vec_[i] = {0, 0};
   }
