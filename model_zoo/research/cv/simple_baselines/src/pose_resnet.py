@@ -19,15 +19,27 @@ import mindspore.nn as nn
 import mindspore.common.initializer as init
 import mindspore.ops.operations as F
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
-from mindspore import ParameterTuple
 
 BN_MOMENTUM = 0.1
+
+class MPReverse(nn.Cell):
+    def __init__(self, kernel_size=1, stride=1, pad_mode="valid"):
+        super(MPReverse, self).__init__()
+        self.maxpool = nn.MaxPool2d(kernel_size=kernel_size, stride=stride, pad_mode=pad_mode)
+        self.reverse = F.ReverseV2(axis=[2, 3])
+
+    def construct(self, x):
+        x = self.reverse(x)
+        x = self.maxpool(x)
+        x = self.reverse(x)
+        return x
 
 class Bottleneck(nn.Cell):
     '''
     model part of network
     '''
     expansion = 4
+
     def __init__(self, inplanes, planes, stride=1, downsample=None):
         super(Bottleneck, self).__init__()
         self.conv1 = nn.Conv2d(inplanes, planes, kernel_size=1, has_bias=False)
@@ -66,15 +78,15 @@ class Bottleneck(nn.Cell):
 
 class PoseResNet(nn.Cell):
 
-    def __init__(self, block, layers, config):
+    def __init__(self, block, layers, cfg):
         self.inplanes = 64
-        self.deconv_with_bias = config.NETWORK.DECONV_WITH_BIAS
+        self.deconv_with_bias = cfg.NETWORK.DECONV_WITH_BIAS
 
         super(PoseResNet, self).__init__()
         self.conv1 = nn.Conv2d(3, 64, kernel_size=7, stride=2, padding=3, has_bias=False, pad_mode='pad')
         self.bn1 = nn.BatchNorm2d(64, momentum=BN_MOMENTUM)
         self.relu = nn.ReLU()
-        self.maxpool =  nn.MaxPool2d(kernel_size=3, stride=2, pad_mode='same')
+        self.maxpool = MPReverse(kernel_size=3, stride=2, pad_mode='same') 
         self.layer1 = self._make_layer(block, 64, layers[0])
         self.layer2 = self._make_layer(block, 128, layers[1], stride=2)
         self.layer3 = self._make_layer(block, 256, layers[2], stride=2)
@@ -82,18 +94,18 @@ class PoseResNet(nn.Cell):
 
         # used for deconv layers
         self.deconv_layers = self._make_deconv_layer(
-            config.NETWORK.NUM_DECONV_LAYERS,
-            config.NETWORK.NUM_DECONV_FILTERS,
-            config.NETWORK.NUM_DECONV_KERNELS,
+            cfg.NETWORK.NUM_DECONV_LAYERS,
+            cfg.NETWORK.NUM_DECONV_FILTERS,
+            cfg.NETWORK.NUM_DECONV_KERNELS,
         )
 
         self.final_layer = nn.Conv2d(
-            in_channels=config.NETWORK.NUM_DECONV_FILTERS[-1],
-            out_channels=config.MODEL.NUM_JOINTS,
-            kernel_size=config.NETWORK.FINAL_CONV_KERNEL,
+            in_channels=cfg.NETWORK.NUM_DECONV_FILTERS[-1],
+            out_channels=cfg.MODEL.NUM_JOINTS,
+            kernel_size=cfg.NETWORK.FINAL_CONV_KERNEL,
             stride=1,
+            padding=1 if cfg.NETWORK.FINAL_CONV_KERNEL == 3 else 0,
             pad_mode='pad',
-            padding=1 if config.NETWORK.FINAL_CONV_KERNEL == 3 else 0,
             has_bias=True,
             weight_init=init.Normal(0.001)
         )
@@ -101,54 +113,40 @@ class PoseResNet(nn.Cell):
     def _make_layer(self, block, planes, blocks, stride=1):
         downsample = None
         if stride != 1 or self.inplanes != planes * block.expansion:
-            downsample = nn.SequentialCell(OrderedDict([
-                ('0', nn.Conv2d(self.inplanes, planes * block.expansion,
-                                kernel_size=1, stride=stride, has_bias=False)),
-                ('1', nn.BatchNorm2d(planes * block.expansion, momentum=BN_MOMENTUM)),
-            ]))
+            downsample = nn.SequentialCell([nn.Conv2d(self.inplanes, planes * block.expansion, kernel_size=1, stride=stride, has_bias=False),
+                                            nn.BatchNorm2d(planes * block.expansion, momentum=BN_MOMENTUM)])
 
-        layers = OrderedDict()
-        layers['0'] = block(self.inplanes, planes, stride, downsample)
+        layers = []
+        layers.append(block(self.inplanes, planes, stride, downsample))
         self.inplanes = planes * block.expansion
         for i in range(1, blocks):
-            layers['{}'.format(i)] = block(self.inplanes, planes)
+            layers.append(block(self.inplanes, planes))
 
         return nn.SequentialCell(layers)
-
-    def _get_deconv_config(self, deconv_kernel):
-        if deconv_kernel == 4:
-            padding = 1
-        elif deconv_kernel == 3:
-            padding = 1
-        elif deconv_kernel == 2:
-            padding = 0
-        return deconv_kernel, padding
 
     def _make_deconv_layer(self, num_layers, num_filters, num_kernels):
         assert num_layers == len(num_filters), \
             'ERROR: num_deconv_layers is different len(num_deconv_filters)'
         assert num_layers == len(num_kernels), \
             'ERROR: num_deconv_layers is different len(num_deconv_filters)'
-        
-        layers = OrderedDict()
+        layers = []
         for i in range(num_layers):
-            kernel, padding = self._get_deconv_config(num_kernels[i])
-            
+            kernel = num_kernels[i]
+            padding = 1
             planes = num_filters[i]
-            layers['deconv_{}'.format(i)] = nn.SequentialCell(OrderedDict([
-                ('deconv', nn.Conv2dTranspose(
-                    in_channels=self.inplanes,
-                    out_channels=planes,
-                    kernel_size=kernel,
-                    stride=2,
-                    pad_mode='pad',
-                    padding=padding,
-                    has_bias=self.deconv_with_bias,
-                    weight_init=init.Normal(0.001),
-                )),
-                ('bn', nn.BatchNorm2d(planes, momentum=BN_MOMENTUM)),
-                ('relu', nn.ReLU()),
-            ]))
+            
+            layers.append(nn.Conv2dTranspose(
+                in_channels=self.inplanes,
+                out_channels=planes,
+                kernel_size=kernel,
+                stride=2,
+                padding=padding,
+                has_bias=self.deconv_with_bias,
+                pad_mode='pad',
+                weight_init=init.Normal(0.001)
+            ))
+            layers.append(nn.BatchNorm2d(planes, momentum=BN_MOMENTUM))
+            layers.append(nn.ReLU())
             self.inplanes = planes
 
         return nn.SequentialCell(layers)
@@ -184,17 +182,17 @@ resnet_spec = {50: (Bottleneck, [3, 4, 6, 3]),
                152: (Bottleneck, [3, 8, 36, 3])}
 
 
-def GetPoseResNet(config):
-    num_layers = config.NETWORK.NUM_LAYERS
+def GetPoseResNet(cfg):
+    num_layers = cfg.NETWORK.NUM_LAYERS
     block_class, layers = resnet_spec[num_layers]
-    network = PoseResNet(block_class, layers, config)
+    network = PoseResNet(block_class, layers, cfg)
 
-    if config.MODEL.IS_TRAINED and config.MODEL.INIT_WEIGHTS:
+    if cfg.MODEL.IS_TRAINED and cfg.MODEL.INIT_WEIGHTS:
         pretrained = ''
-        if config.MODELARTS.IS_MODEL_ARTS:
-            pretrained = config.MODELARTS.CACHE_INPUT + config.MODEL.PRETRAINED
+        if cfg.MODELARTS.IS_MODEL_ARTS:
+            pretrained = cfg.MODELARTS.CACHE_INPUT + cfg.MODEL.PRETRAINED
         else:
-            pretrained = config.TRAIN.CKPT_PATH + config.MODEL.PRETRAINED
+            pretrained = cfg.TRAIN.CKPT_PATH + cfg.MODEL.PRETRAINED
         network.init_weights(pretrained)
 
     return network

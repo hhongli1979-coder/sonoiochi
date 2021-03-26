@@ -46,7 +46,6 @@ def parse_args():
     return args
 
 def validate(cfg, val_dataset, model, output_dir, ann_path):
-
     model.set_train(False)
     num_samples = val_dataset.get_dataset_size() * cfg.TEST.BATCH_SIZE
     all_preds = np.zeros((num_samples, cfg.MODEL.NUM_JOINTS, 3),
@@ -67,7 +66,6 @@ def validate(cfg, val_dataset, model, output_dir, ann_path):
             if cfg.TEST.SHIFT_HEATMAP:
                 output_flipped[:, :, :, 1:] = \
                     output_flipped.copy()[:, :, :, 0:-1]
-                # output_flipped[:, :, :, 0] = 0
 
             output = (output + output_flipped) * 0.5
 
@@ -80,7 +78,6 @@ def validate(cfg, val_dataset, model, output_dir, ann_path):
         num_images, _ = preds.shape[:2]
         all_preds[idx:idx + num_images, :, 0:2] = preds[:, :, 0:2]
         all_preds[idx:idx + num_images, :, 2:3] = maxvals
-      
         all_boxes[idx:idx + num_images, 0] = np.prod(s * 200, 1)
         all_boxes[idx:idx + num_images, 1] = score
         image_id.extend(file_id)

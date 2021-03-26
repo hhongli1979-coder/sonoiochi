@@ -30,14 +30,13 @@ except ImportError:
 
 from src.utils.nms import oks_nms
 
-
 def _write_coco_keypoint_results(img_kpts, num_joints, res_file):
     results = []
+
     for img, items in img_kpts.items():
         item_size = len(items)
         if not items:
             continue
-        # keypoints array at coco format
         kpts = np.array([items[k]['keypoints']
                          for k in range(item_size)])
         keypoints = np.zeros((item_size, num_joints * 3), dtype=np.float)
@@ -107,7 +106,6 @@ def evaluate(cfg, preds, output_dir, all_boxes, img_id, ann_path):
                     valid_num = valid_num + 1
             if valid_num != 0:
                 kpt_score = kpt_score / valid_num
-            # rescoring
             item['score'] = kpt_score * item['score']
         keep = oks_nms(items, oks_thre)
         if not keep:

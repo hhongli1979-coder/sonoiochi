@@ -45,7 +45,6 @@ def get_lr(begin_epoch,
            factor=0.1,
            epoch_number_to_drop=(90, 120)
            ):
-
     lr_each_step = []
     total_steps = steps_per_epoch * total_epochs
     step_number_to_drop = [steps_per_epoch * x for x in epoch_number_to_drop]
@@ -97,11 +96,9 @@ def main():
                                   train_mode=True,
                                   num_parallel_workers=config.TRAIN.NUM_PARALLEL_WORKERS,
                                   )
-
     net = GetPoseResNet(config)
     loss = JointsMSELoss(config.LOSS.USE_TARGET_WEIGHT)
     net_with_loss = PoseResNetWithLoss(net, loss)
-
     dataset_size = dataset.get_dataset_size()
     lr = Tensor(get_lr(config.TRAIN.BEGIN_EPOCH,
                        config.TRAIN.END_EPOCH,
@@ -110,7 +107,6 @@ def main():
                        factor=config.TRAIN.LR_FACTOR,
                        epoch_number_to_drop=config.TRAIN.LR_STEP))
     opt = Adam(net.trainable_params(), learning_rate=lr)
-
     time_cb = TimeMonitor(data_size=dataset_size)
     loss_cb = LossMonitor()
     cb = [time_cb, loss_cb]
@@ -132,7 +128,6 @@ def main():
 
         ckpoint_cb = ModelCheckpoint(prefix=prefix, directory=directory, config=config_ck)
         cb.append(ckpoint_cb)
-        
     model = Model(net_with_loss, loss_fn=None, optimizer=opt, amp_level="O2")
     epoch_size = config.TRAIN.END_EPOCH - config.TRAIN.BEGIN_EPOCH
     print("************ Start training now ************")

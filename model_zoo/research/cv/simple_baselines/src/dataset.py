@@ -36,7 +36,6 @@ class CocoDatasetGenerator:
     About the specific operations of coco2017 data set processing
     '''
     def __init__(self, cfg, is_train=False):
-        # config file
         self.image_thre = cfg.TEST.IMAGE_THRE
         self.image_size = np.array(cfg.MODEL.IMAGE_SIZE, dtype=np.int32)
         self.image_width = cfg.MODEL.IMAGE_SIZE[0]
@@ -45,31 +44,22 @@ class CocoDatasetGenerator:
         self.heatmap_size = np.array(cfg.NETWORK.HEATMAP_SIZE, dtype=np.int32)
         self.sigma = cfg.NETWORK.SIGMA
         self.target_type = cfg.NETWORK.TARGET_TYPE
-
-        # data argumentation
         self.scale_factor = cfg.DATASET.SCALE_FACTOR
         self.rotation_factor = cfg.DATASET.ROT_FACTOR
         self.flip = cfg.DATASET.FLIP
-
-        # dataset information
         self.db = []
         self.is_train = is_train
-
-        # for coco dataset
         self.flip_pairs = [[1, 2], [3, 4], [5, 6], [7, 8],
                            [9, 10], [11, 12], [13, 14], [15, 16]]
         self.num_joints = 17
 
     def load_gt_dataset(self, image_path, ann_file):
-        # reset db
         self.db = []
 
-        # load json file and decode
         with open(ann_file, "rb") as f:
             lines = f.readlines()
         json_dict = json.loads(lines[0].decode("utf-8"))
 
-        # traversal all the ann items
         objs = {}
         cnt = 0
         for item in json_dict['annotations']:
@@ -92,16 +82,12 @@ class CocoDatasetGenerator:
 
         print('loaded %d records from coco dataset.' % cnt)
 
-        # traversal all the image items
         for item in json_dict['images']:
             image_id = item['id']
             width = item['width']
             height = item['height']
-            # exclude image not in records
             if image_id not in objs:
                 continue
-
-            # sanitize bboxes
             valid_objs = []
             for obj in objs[image_id]:
                 x, y, w, h = obj['bbox']
@@ -115,11 +101,9 @@ class CocoDatasetGenerator:
                     valid_objs.append(tmp_obj)
                 else:
                     assert False, 'invalid bbox!'
-            # rewrite
             objs[image_id] = valid_objs
 
             for obj in objs[image_id]:
-                # keypoints
                 joints_3d = np.zeros((self.num_joints, 3), dtype=np.float)
                 joints_3d_vis = np.zeros((self.num_joints, 3), dtype=np.float)
                 for ipt in range(self.num_joints):
@@ -135,7 +119,6 @@ class CocoDatasetGenerator:
 
                 scale, center = self._bbox2sc(obj['bbox'])
 
-                # reform and save
                 self.db.append({
                     'id': int(item['id']),
                     'image': os.path.join(image_path, item['file_name']),
@@ -146,10 +129,7 @@ class CocoDatasetGenerator:
                 })
 
     def load_detect_dataset(self, image_path, ann_file, bbox_file):
-        # reset self.db
         self.db = []
-
-        # open detect file
         all_boxes = None
         with open(bbox_file, 'r') as f:
             all_boxes = json.load(f)
@@ -157,21 +137,15 @@ class CocoDatasetGenerator:
         assert all_boxes, 'Loading %s fail!' % bbox_file
         print('Total boxes: {}'.format(len(all_boxes)))
 
-        # load json file and decode
         with open(ann_file, "rb") as f:
             lines = f.readlines()
         json_dict = json.loads(lines[0].decode("utf-8"))
-
-        # build a map from id to file name
         index_to_filename = {}
         for item in json_dict['images']:
             index_to_filename[item['id']] = item['file_name']
-
-        # load each item into db
         for det_res in all_boxes:
             if det_res['category_id'] != 1:
                 continue
-            # load image
             image = os.path.join(image_path,
                                  index_to_filename[det_res['image_id']])
 
@@ -322,7 +296,6 @@ def CreateDatasetCoco(config,
                      num_parallel_workers=8,
                      transform=None,
                      shuffle=None):
-
     per_batch_size = config.TRAIN.BATCH_SIZE if train_mode else config.TEST.BATCH_SIZE
     
     image_path = ''
@@ -348,7 +321,6 @@ def CreateDatasetCoco(config,
     print('loading dataset from {}'.format(image_path))
 
     shuffle = shuffle if shuffle is not None else train_mode
-    # gen dataset db
     dataset_generator = CocoDatasetGenerator(config, is_train=train_mode)
 
     if not train_mode and config.TEST.USE_GT_BBOX:
@@ -357,15 +329,12 @@ def CreateDatasetCoco(config,
     else:
         dataset_generator.load_gt_dataset(image_path, ann_file)
 
-    # construct dataset
     coco_dataset = ds.GeneratorDataset(dataset_generator,
                                      column_names=["image", "target", "weight", "scale", "center", "score", "id"],
                                      num_parallel_workers=num_parallel_workers,
                                      num_shards=group_size,
                                      shard_id=rank,
                                      shuffle=shuffle)
-
-    # inputs map functions
     if transform is None:
         transform_img = [
             C.Rescale(1.0 / 255.0, 0.0),
@@ -377,8 +346,6 @@ def CreateDatasetCoco(config,
     coco_dataset = coco_dataset.map(input_columns="image",
                                 num_parallel_workers=num_parallel_workers,
                                 operations=transform_img)
-
-    # batch
     coco_dataset = coco_dataset.batch(per_batch_size, drop_remainder=train_mode)
 
     return coco_dataset

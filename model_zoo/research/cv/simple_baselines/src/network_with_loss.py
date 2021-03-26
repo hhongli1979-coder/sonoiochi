@@ -56,9 +56,9 @@ class JointsMSELoss(_Loss):
         return loss / num_joints
         
 class PoseResNetWithLoss(nn.Cell):
-  """
-  Pack the model network and loss function together to calculate the loss value.
-  """
+    """
+    Pack the model network and loss function together to calculate the loss value.
+    """
   def __init__(self, network, loss):
     super(PoseResNetWithLoss, self).__init__()
     self.network = network

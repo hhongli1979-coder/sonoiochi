@@ -55,7 +55,6 @@ def get_final_preds(config, batch_heatmaps, center, scale):
 
     heatmap_height = batch_heatmaps.shape[2]
     heatmap_width = batch_heatmaps.shape[3]
-
     # post-processing
     if config.TEST.POST_PROCESS:
         for n in range(coords.shape[0]):
