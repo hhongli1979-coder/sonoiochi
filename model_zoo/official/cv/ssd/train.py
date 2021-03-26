@@ -25,7 +25,7 @@ from mindspore.train import Model
 from mindspore.context import ParallelMode
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
 from mindspore.common import set_seed, dtype
-from src.ssd import SSD300, SSDWithLossCell, TrainingWrapper, ssd_mobilenet_v2, ssd_mobilenet_v1_fpn, ssd_resnet50_fpn, ssd_vgg16
+from src.ssd import SSD300, SSDWithLossCell, TrainingWrapper, ssd_mobilenet_v2, ssd_mobilenet_v1_fpn, ssd_resnet50_fpn, ssd_vgg16, ssd_resnet50
 from src.config import config
 from src.dataset import create_ssd_dataset, create_mindrecord
 from src.lr_schedule import get_lr
@@ -97,6 +97,15 @@ def ssd_model_build(args_opt):
                 param_dict["network.backbone." + v + ".weight"] = param_dict[k + ".weight"]
                 del param_dict[k + ".weight"]
             load_param_into_net(ssd.backbone, param_dict)
+    elif config.model == "ssd_resnet50":
+        ssd = ssd_resnet50(config=config)
+        init_net_param(ssd)
+        if config.feature_extractor_base_param != "":
+            param_dict = load_checkpoint(config.feature_extractor_base_param)
+            for x in list(param_dict.keys()):
+                param_dict["network.feature_extractor.resnet." + x] = param_dict[x]
+                del param_dict[x]
+            load_param_into_net(ssd.feature_extractor.resnet, param_dict)
     else:
         raise ValueError(f'config.model: {config.model} is not supported')
     return ssd
@@ -115,7 +124,7 @@ def main():
             context.set_auto_parallel_context(parallel_mode=ParallelMode.DATA_PARALLEL, gradients_mean=True,
                                               device_num=device_num)
             init()
-            if config.model == "ssd_resnet50_fpn":
+            if config.model == "ssd_resnet50_fpn" or config.model == "ssd_resnet50":
                 context.set_auto_parallel_context(all_reduce_fusion_config=[90, 183, 279])
             if config.model == "ssd_vgg16":
                 context.set_auto_parallel_context(all_reduce_fusion_config=[20, 41, 62])
@@ -140,13 +149,15 @@ def main():
     dataset_size = dataset.get_dataset_size()
     print(f"Create dataset done! dataset size is {dataset_size}")
     ssd = ssd_model_build(args_opt)
+    print("finish ssd model building ...............")
+
     if ("use_float16" in config and config.use_float16) or args_opt.run_platform == "GPU":
         ssd.to_float(dtype.float16)
     net = SSDWithLossCell(ssd, config)
 
     # checkpoint
     ckpt_config = CheckpointConfig(save_checkpoint_steps=dataset_size * args_opt.save_checkpoint_epochs)
-    save_ckpt_path = './ckpt_' + str(rank) + '/'
+    save_ckpt_path = './ckpt_' + config.model + '_' + str(rank) + '/'
     ckpoint_cb = ModelCheckpoint(prefix="ssd", directory=save_ckpt_path, config=ckpt_config)
 
     if args_opt.pre_trained:

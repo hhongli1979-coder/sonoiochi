@@ -54,11 +54,11 @@ config = ed({
     "use_float16": True,
 
     # `mindrecord_dir` and `coco_root` are better to use absolute path.
-    "feature_extractor_base_param": "/ckpt/resnet50.ckpt",
+    "feature_extractor_base_param": "/home/szu/model/classification/resnet-90_625.ckpt",
     "checkpoint_filter_list": ['network.multi_box.cls_layers.0.weight', 'network.multi_box.cls_layers.0.bias',
                                'network.multi_box.loc_layers.0.weight', 'network.multi_box.loc_layers.0.bias'],
-    "mindrecord_dir": "/data/MindRecord_COCO",
-    "coco_root": "/data/coco2017",
+    "mindrecord_dir": "/home/szu/code/mindspore/model_zoo/official/cv/ssd/MindRecord_COCO",
+    "coco_root": "/opr/root/dengjian/COCO2017",
     "train_data_type": "train2017",
     "val_data_type": "val2017",
     "instances_set": "annotations/instances_{}.json",

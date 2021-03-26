@@ -107,3 +107,11 @@ mindspore/lite/test/do_test/
 
 # lite opencl compile file
 *.cl.inc
+
+#ssd
+model_zoo/official/cv/ssd/LOG*
+model_zoo/official/cv/ssd/kernel_meta
+model_zoo/official/cv/ssd/kpt*
+model_zoo/official/cv/ssd/MindRecord_COCO/
+model_zoo/official/cv/ssd/eval7/
+model_zoo/official/cv/ssd/hccl_8p_01234567_8.92.9.59.json
