@@ -371,6 +371,10 @@ GraphId GPUSession::CompileGraphImpl(KernelGraphPtr graph) {
   }
   // Build kernel if node is cnode
   BuildKernel(graph);
+  // Reorder optimizer order
+  auto execution_order = graph->execution_order();
+  AnfAlgo::ReorderOptimizerExecList(NOT_NULL(&execution_order));
+  graph->set_execution_order(execution_order);
 #ifdef ENABLE_DUMP_IR
   std::string name = "graph_build";
   DumpGraphParams dump_params = {true, static_cast<int>(kWholeStack)};
