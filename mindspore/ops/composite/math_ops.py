@@ -363,6 +363,9 @@ def _check_axes_for_batch_dot(x1_shape, x2_shape, axes):
             raise ValueError("Batch dim cannot be used as in axes.")
         if len(axes) != 2:
             raise ValueError("Require two axes inputs, given less")
+        if not (isinstance(axes[0], int) and isinstance(axes[1], int)):
+            raise ValueError(
+                "Axes type must be one of those: int, tuple(int), list(int).")
         if isinstance(axes, tuple):
             axes = list(axes)
         for sub_axes in axes:
@@ -373,6 +376,9 @@ def _check_axes_for_batch_dot(x1_shape, x2_shape, axes):
             axes[0] += len(x1_shape)
         if axes[1] < 0:
             axes[1] += len(x2_shape)
+        if axes[0] > len(x1_shape) or axes[1] > len(x2_shape):
+            raise ValueError(
+                "Axes value too high for given input arrays dimensions.")
     elif isinstance(axes, int):
         if axes == 0:
             raise ValueError("Batch dim cannot be used as in axes.")
