@@ -16,3 +16,7 @@ if(PLATFORM_ARM32 OR PLATFORM_ARM64)
 else()
     target_link_libraries(benchmark mindspore-lite pthread)
 endif()
+
+set(CORE_DIR ${TOP_DIR}/mindspore/core)
+include_directories(../../)
+include_directories(${CORE_DIR})
