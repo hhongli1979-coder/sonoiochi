@@ -84,6 +84,11 @@ void SchedulerNode::InitCommandHandler() {
   handlers_[NodeCommand::FETCH_SERVER] = &SchedulerNode::ProcessFetchServers;
 }
 
+void SchedulerNode::InitHttpHandler() {
+  http_handlers_["get"] = &SchedulerNode::ProcessScaleOut;
+  http_handlers_["post"] = &SchedulerNode::ProcessRegister;
+}
+
 void SchedulerNode::CreateTcpServer() {
   node_manager_.InitNodeNum();
 
@@ -189,7 +194,49 @@ void SchedulerNode::StartUpdateClusterStateTimer() {
   });
 }
 
-bool SchedulerNode::Stop() {
+void ProcessScaleOut(std::shared_ptr<HttpMessageHandler> resp) {
+  std::string host = resp->GetRequestHost();
+
+  std::string path_param = resp->GetPathParam("key1");
+  std::string header_param = resp->GetHeadParam("headerKey");
+  std::string post_param = resp->GetPostParam("postKey");
+
+  unsigned char *data = nullptr;
+  const uint64_t len = resp->GetPostMsg(&data);
+  char post_message[len + 1];
+  memset_s(post_message, len + 1, 0, len + 1);
+  if (memcpy_s(post_message, len, data, len) != 0) {
+  }
+
+  const std::string rBody("post request success!\n");
+  resp->AddRespString(rBody);
+
+  resp->SetRespCode(200);
+  resp->SendResponse();
+}
+
+void ProcessScaleIn(std::shared_ptr<HttpMessageHandler> resp) {
+  std::string host = resp->GetRequestHost();
+
+  std::string path_param = resp->GetPathParam("key1");
+  std::string header_param = resp->GetHeadParam("headerKey");
+  std::string post_param = resp->GetPostParam("postKey");
+
+  unsigned char *data = nullptr;
+  const uint64_t len = resp->GetPostMsg(&data);
+  char post_message[len + 1];
+  memset_s(post_message, len + 1, 0, len + 1);
+  if (memcpy_s(post_message, len, data, len) != 0) {
+  }
+
+  const std::string rBody("post request success!\n");
+  resp->AddRespString(rBody);
+
+  resp->SetRespCode(200);
+  resp->SendResponse();
+}
+
+  bool SchedulerNode::Stop() {
   MS_LOG(INFO) << "Stop scheduler node!";
   if (!is_already_stopped_) {
     is_already_stopped_ = true;

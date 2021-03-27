@@ -28,21 +28,24 @@
 #include <unordered_map>
 
 #include "ps/core/cluster_metadata.h"
-#include "ps/core/tcp_client.h"
-#include "ps/core/tcp_server.h"
+#include "ps/core/communicator/tcp_client.h"
+#include "ps/core/communicator/tcp_server.h"
 #include "ps/core/node_manager.h"
 #include "ps/core/node.h"
+#include "ps/core/communicator/http_server.h"
 
 namespace mindspore {
 namespace ps {
 namespace core {
 class SchedulerNode : public Node {
  public:
-  SchedulerNode() : server_(nullptr), scheduler_thread_(nullptr), update_state_thread_(nullptr) {}
+  SchedulerNode()
+      : server_(nullptr), scheduler_thread_(nullptr), update_state_thread_(nullptr), http_server_(nullptr) {}
   ~SchedulerNode() override;
 
   typedef void (SchedulerNode::*ResponseHandler)(std::shared_ptr<TcpServer> server, std::shared_ptr<TcpConnection> conn,
                                                  std::shared_ptr<MessageMeta> meta, const void *data, size_t size);
+  typedef void (SchedulerNode::*HttpResponseHandler)(std::shared_ptr<HttpMessageHandler> resp);
 
   bool Start(const uint32_t &timeout = ClusterMetadata::instance()->cluster_available_timeout()) override;
   bool Stop() override;
@@ -51,6 +54,7 @@ class SchedulerNode : public Node {
  private:
   void Initialize();
   void InitCommandHandler();
+  void InitHttpHandler();
   void CreateTcpServer();
   void ProcessHeartbeat(std::shared_ptr<TcpServer> server, std::shared_ptr<TcpConnection> conn,
                         std::shared_ptr<MessageMeta> meta, const void *data, size_t size);
@@ -61,6 +65,9 @@ class SchedulerNode : public Node {
                      std::shared_ptr<MessageMeta> meta, const void *data, size_t size);
   void ProcessFetchServers(std::shared_ptr<TcpServer> server, std::shared_ptr<TcpConnection> conn,
                            std::shared_ptr<MessageMeta> meta, const void *data, size_t size);
+                          
+  void ProcessScaleOut(std::shared_ptr<HttpMessageHandler> resp);
+  void ProcessScaleIn(std::shared_ptr<HttpMessageHandler> resp);
 
   std::shared_ptr<TcpServer> server_;
   std::unique_ptr<std::thread> scheduler_thread_;
@@ -68,6 +75,8 @@ class SchedulerNode : public Node {
   std::unordered_map<NodeCommand, ResponseHandler> handlers_;
 
   NodeManager node_manager_;
+  std::unique_ptr<HttpServer> http_server_;
+  std::unordered_map<std::string, HttpResponseHandler> http_handlers_;
 };
 }  // namespace core
 }  // namespace ps

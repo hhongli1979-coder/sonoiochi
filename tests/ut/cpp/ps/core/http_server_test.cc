@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "ps/core/http_server.h"
+#include "ps/core/communicator/http_server.h"
 #include "common/common_test.h"
 #include <gtest/gtest.h>
 #include <algorithm>

@@ -24,8 +24,8 @@
 #include <memory>
 
 #include "common/common_test.h"
-#include "ps/core/http_server.h"
-#include "ps/core/http_client.h"
+#include "ps/core/communicator/http_server.h"
+#include "ps/core/communicator/http_client.h"
 
 using namespace std;
 
