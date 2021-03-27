@@ -178,6 +178,10 @@ table SoftMax {
     axis: int = -1;
 }
 
+table LogSoftmax {
+    axis: int = -1;
+}
+
 table Activation {
     type: ActivationType = 0;
     alpha: float = 0.2;

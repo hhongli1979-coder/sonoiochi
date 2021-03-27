@@ -277,7 +277,8 @@ union PrimitiveType {
     IsFinite,
     LinSpace,
     UniformReal,
-    AbsGrad
+    AbsGrad,
+    LogSoftmax
 }
 
 enum QuantType: int {
