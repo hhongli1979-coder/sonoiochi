@@ -2208,13 +2208,23 @@ def _pyfunc_worker_exec(index, op_id, mapping, lock, record, *args):
     # Some threads in multiprocess.pool can't process sigint signal,
     # and will occur hang problem, so ctrl+c will pass to parent process.
     signal.signal(signal.SIGINT, signal.SIG_IGN)
-    if record:
-        pid = os.getpid()
-        with lock:
-            data = mapping[op_id]
-            data[1].add(pid)
-            mapping[op_id] = data
-    return _GLOBAL_PYFUNC_LIST[index](*args)
+    try:
+        if record:
+            pid = os.getpid()
+            with lock:
+                data = mapping[op_id]
+                data[1].add(pid)
+                mapping[op_id] = data
+    except TypeError as e:
+        logger.warning("Multi-manager closed unnormally, there is an error in multi-process internal, "
+                       "detail: %s.", str(e))
+    try:
+        return _GLOBAL_PYFUNC_LIST[index](*args)
+    except Exception as e:
+        python_name = "pyfunc"
+        if hasattr(_GLOBAL_PYFUNC_LIST[index], "__name__"):
+            python_name = _GLOBAL_PYFUNC_LIST[index].__name__
+        raise RuntimeError("{} execute failed, detail: {}".format(python_name, str(e)))
 
 
 # PythonCallable wrapper for multiprocess pyfunc
