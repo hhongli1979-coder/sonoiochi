@@ -67,11 +67,12 @@ download_mnist() {
 }
 
 gen_mnist() {
+
     local CODEGEN_PATH=${BASEPATH}/build/${MINDSPORE_FILE_NAME}/tools/codegen
     ${CODEGEN_PATH}/codegen --codePath=${BASEPATH}/build --modelPath=${BASEPATH}/build/${MNIST_FILE}
 }
 
-mkdir -p build
+mkdir -p ${BASEPATH}/build
 
 get_version
 download_inference
@@ -85,6 +86,7 @@ if [[ "${GEN}" == "ON" ]]; then
 fi
 
 # 1. build benchmark
+rm -rf ${BASEPATH}/build/benchmark
 mkdir -p ${BASEPATH}/build/benchmark && cd ${BASEPATH}/build/benchmark || exit 1
 cmake -DPKG_PATH=${PKG_PATH} ${BENCHMARK_PATH}
 make
