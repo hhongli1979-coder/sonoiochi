@@ -203,8 +203,7 @@ class EastWithLossCell(nn.Cell):
         positive_weights = P.Equal()(y_true[:, 0, :, :], 1) + 0.0
         # positive_weights =
         side_vertex_code_loss = \
-            P.ReduceSum()(P.ReduceSum()(pos + neg, 1) * positive_weights) / (
-                    P.ReduceSum()(positive_weights) + epsilon)
+            P.ReduceSum()(P.ReduceSum()(pos + neg, 1) * positive_weights) / (P.ReduceSum()(positive_weights) + epsilon)
         side_vertex_code_loss *= lambda_side_vertex_code_loss
 
         # loss for side_vertex_coord delta
@@ -212,8 +211,7 @@ class EastWithLossCell(nn.Cell):
         g_true = y_true[:, 3:, :, :]
         vertex_weights = P.Equal()(y_true[:, 1, :, :], 1) + 0.0
         pixel_wise_smooth_l1norm = self.smooth_l1_loss(g_hat, g_true, vertex_weights)
-        side_vertex_coord_loss = P.ReduceSum()(pixel_wise_smooth_l1norm) / (
-                P.ReduceSum()(vertex_weights) + epsilon)
+        side_vertex_coord_loss = P.ReduceSum()(pixel_wise_smooth_l1norm) / (P.ReduceSum()(vertex_weights) + epsilon)
         side_vertex_coord_loss *= lambda_side_vertex_coord_loss
         # print(inside_score_loss, side_vertex_code_loss, side_vertex_coord_loss)
         return inside_score_loss + side_vertex_code_loss + side_vertex_coord_loss

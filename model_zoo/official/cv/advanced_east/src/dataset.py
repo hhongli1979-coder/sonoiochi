@@ -38,7 +38,8 @@ def transImage2Mind(mindrecord_filename, is_val=False):
         os.remove(mindrecord_filename + ".db")
 
     writer = FileWriter(file_name=mindrecord_filename, shard_num=1)
-    cv_schema = {"image": {"type": "float32", "shape": [256, 256, 3]}, "label": {"type": "float32", "shape": [7, 64, 64]}}
+    cv_schema = {"image": {"type": "float32", "shape": [256, 256, 3]},
+                 "label": {"type": "float32", "shape": [7, 64, 64]}}
     writer.add_schema(cv_schema, "advancedEast dataset")
 
     if is_val:
@@ -71,22 +72,12 @@ def transImage2Mind(mindrecord_filename, is_val=False):
             writer.write_raw_data(data)
             data = []
 
-    if len(data) > 0:
+    if data:
         writer.write_raw_data(data)
     writer.commit()
 
 def load_adEAST_dataset(mindrecord_file, batch_size=64, device_num=8, rank_id=0,
-                              is_training=True, num_parallel_workers=8):
-    '''
-    dataset_generator = GetDatasetGenerator()
-    ds = de.GeneratorDataset(dataset_generator, column_names=['images', 'label'], num_shards=device_num,
-                             shard_id=rank_id, num_parallel_workers=num_parallel_workers, shuffle=is_training)
-
-    ds = ds.batch(batch_size, drop_remainder=True)
-    batch_num = ds.get_dataset_size()
-    return ds, batch_num
-
-    '''
+                        is_training=True, num_parallel_workers=8):
     ds = de.MindDataset(mindrecord_file, columns_list=["image", "label"], num_shards=device_num, shard_id=rank_id,
                         num_parallel_workers=8, shuffle=is_training)
     hwc_to_chw = vision.HWC2CHW()
