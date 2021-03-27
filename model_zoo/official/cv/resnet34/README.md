@@ -35,7 +35,7 @@ ResNet34的总体网络架构如下：[链接](https://arxiv.org/pdf/1512.03385.
 # 环境要求
 
 - 硬件
-    - 准备Ascend处理器搭建硬件环境。如需试用昇腾处理器，请发送[申请表](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx)至ascend@huawei.com，审核通过即可获得资源。
+    - 准备Ascend处理器搭建硬件环境。
 - 框架
     - [MindSpore](https://www.mindspore.cn/install/en)
 - 如需查看详情，请参见如下资源：
@@ -134,13 +134,13 @@ ResNet34的总体网络架构如下：[链接](https://arxiv.org/pdf/1512.03385.
 ```text
 # 分布式训练结果（8P）
 epoch: 2 step: 625, loss is 4.181185
-Epoch time: 74566.119, per step time: 119.306
+Epoch time: 74566.119, per step time: 113.306
 epoch: 3 step: 625, loss is 3.8856044
-Epoch time: 74905.800, per step time: 119.849
+Epoch time: 74905.800, per step time: 110.849
 epoch: 4 step: 625, loss is 3.423355
-Epoch time: 72514.884, per step time: 116.024
+Epoch time: 72514.884, per step time: 112.024
 epoch: 5 step: 625, loss is 3.506971
-Epoch time: 72518.934, per step time: 116.030
+Epoch time: 72518.934, per step time: 111.030
 epoch: 6 step: 625, loss is 3.1653929
 Epoch time: 69270.636, per step time: 110.833
 ...
@@ -186,7 +186,7 @@ result: {'top_5_accuracy': 0.9147235576923077, 'top_1_accuracy': 0.7367588141025
 |---|---|
 | 模型版本  | ResNet34  |
 | 资源  |  Ascend 910；CPU：2.60GHz，192核；内存：755G |
-| 上传日期  |2021-03-19 ;  |
+| 上传日期  |2021-03-27 ;  |
 | MindSpore版本  | 1.1.1 |
 | 数据集  |  ImageNet2012 |
 | 训练参数  | epoch=90, steps per epoch=625, batch_size = 256  |
@@ -194,11 +194,11 @@ result: {'top_5_accuracy': 0.9147235576923077, 'top_1_accuracy': 0.7367588141025
 | 损失函数  |Softmax交叉熵  |
 | 输出  | 概率 |
 |  损失 | 1.9575993  |
-|速度|109.498毫秒/步（8卡） |
-|总时长   |  102分钟 |
+|速度|111毫秒/步（8卡） |
+|总时长   |  104分钟 |
 |参数(M)   | 20.79 |
 |  微调检查点 | 166M（.ckpt文件）  |
-| 脚本  | [链接](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/resnet34)  |
+| 脚本  | [链接](https://gitee.com/mindspore/mindspore/tree/r1.1/model_zoo/official/cv/resnet34)  |
 
 # 随机情况说明
 
