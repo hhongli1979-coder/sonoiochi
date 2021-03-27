@@ -1,5 +1,5 @@
-set(Eigen3_CXXFLAGS "-D_FORTIFY_SOURCE=2 -O2")
-set(Eigen3_CFLAGS "-D_FORTIFY_SOURCE=2 -O2")
+set(Eigen3_CXXFLAGS "-m32 -D_FORTIFY_SOURCE=2 -O2")
+set(Eigen3_CFLAGS "-m32 -D_FORTIFY_SOURCE=2 -O2")
 
 if(ENABLE_GITEE)
     set(REQ_URL "https://gitee.com/mirrors/eigen-git-mirrorsource/repository/archive/3.3.7.tar.gz")
