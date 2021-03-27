@@ -96,7 +96,7 @@ def _get_optimizer(args_opt, network):
                         {'order_params': params}]
         if args_opt.enable_lossscale == "true" and args_opt.device_target == 'GPU':
             optimizer = AdamWeightDecayForBert(group_params, learning_rate=lr_schedule, eps=cfg.AdamWeightDecay.eps)
-        elif context.get_context("mode") == context.PYNATIVE_MODE and args_opt.device_target == 'GPU':
+        elif context.get_context("mode") == context.PYNATIVE_MODE and args_opt.device_target in ['GPU', 'Ascend']:
             optimizer = AdamWeightDecayOp(group_params, learning_rate=lr_schedule, eps=cfg.AdamWeightDecay.eps)
         else:
             optimizer = AdamWeightDecay(group_params, learning_rate=lr_schedule, eps=cfg.AdamWeightDecay.eps)

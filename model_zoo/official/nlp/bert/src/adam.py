@@ -362,7 +362,7 @@ class AdamWeightDecayOp(Optimizer):
         tuple[bool], all elements are True.
 
     Supported Platforms:
-        ``GPU``
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> net = Net()
