@@ -159,74 +159,7 @@ class AdvancedEast(nn.Cell):
 
         return east_detect
 
-def quad_loss(y_true, y_pred,
-              lambda_inside_score_loss=4.0,
-              lambda_side_vertex_code_loss=1.0,
-              lambda_side_vertex_coord_loss=1.0,
-              epsilon=1e-4):
-    # loss for inside_score
-    logits = y_pred[:, :1, :, :]
-    labels = y_true[:, :1, :, :]
-    # balance positive and negative samples in an image
-    beta = 1 - P.ReduceMean()(labels)
-    # first apply sigmoid activation
-    predicts = P.Sigmoid()(logits)
-    # log +epsilon for stable cal
-    inside_score_loss = P.ReduceMean()(
-        -1 * (beta * labels * P.Log()(predicts + epsilon) +
-              (1 - beta) * (1 - labels) * P.Log()(1 - predicts + epsilon)))
-    inside_score_loss *= lambda_inside_score_loss
 
-    # loss for side_vertex_code
-    vertex_logits = y_pred[:, 1:3, :, :]
-    vertex_labels = y_true[:, 1:3, :, :]
-    vertex_beta = 1 - (P.ReduceMean()(y_true[:, 1:2, :, :])
-                       / (P.ReduceMean()(labels) + epsilon))
-    vertex_predicts = P.Sigmoid()(vertex_logits)
-    pos = -1 * vertex_beta * vertex_labels * P.Log()(vertex_predicts +
-                                                     epsilon)
-    neg = -1 * (1 - vertex_beta) * (1 - vertex_labels) * P.Log()(
-        1 - vertex_predicts + epsilon)
-    positive_weights = P.Equal()(y_true[:, 0, :, :], 1) + 0.0
-    #positive_weights =
-    side_vertex_code_loss = \
-        P.ReduceSum()(P.ReduceSum()(pos + neg, 1) * positive_weights) / (
-            P.ReduceSum()(positive_weights) + epsilon)
-    side_vertex_code_loss *= lambda_side_vertex_code_loss
-
-    # loss for side_vertex_coord delta
-    g_hat = y_pred[:, 3:, :, :]
-    g_true = y_true[:, 3:, :, :]
-    vertex_weights = P.Equal()(y_true[:, 1, :, :], 1) + 0.0
-    pixel_wise_smooth_l1norm = smooth_l1_loss(g_hat, g_true, vertex_weights)
-    side_vertex_coord_loss = P.ReduceSum()(pixel_wise_smooth_l1norm) / (
-        P.ReduceSum()(vertex_weights) + epsilon)
-    side_vertex_coord_loss *= lambda_side_vertex_coord_loss
-    #print(inside_score_loss, side_vertex_code_loss, side_vertex_coord_loss)
-    return inside_score_loss + side_vertex_code_loss + side_vertex_coord_loss
-
-
-def smooth_l1_loss(prediction_tensor, target_tensor, weights):
-    n_q = P.Reshape()(quad_norm(target_tensor), weights.shape)
-    diff = prediction_tensor - target_tensor
-    abs_diff = P.Abs()(diff)
-    abs_diff_lt_1 = P.Less()(abs_diff, 1)
-    pixel1 = P.Mul()(0.5 * P.Square()(abs_diff), abs_diff_lt_1)
-    pixel2 = P.Mul()(abs_diff - 0.5, P.Neg()(abs_diff_lt_1-1.0))
-    pixel = P.ReduceSum()(pixel1+pixel2, 1)
-    pixel_wise_smooth_l1norm = pixel / n_q * weights
-    return pixel_wise_smooth_l1norm
-
-
-def quad_norm(g_true, epsilon=1e-4):
-    shape = g_true.shape
-    delta_xy_matrix = P.Reshape()(g_true, (shape[0], 2, 2, shape[2], shape[3]))
-    diff = delta_xy_matrix[:, 0:1, :, :, :] - delta_xy_matrix[:, 1:2, :, :, :]
-    square = P.Square()(diff)
-    distance = P.Sqrt()(P.ReduceSum()(square, 2))
-    distance *= 4.0
-    distance += epsilon
-    return P.Reshape()(distance, (shape[0], shape[2], shape[3]))
 
 
 
@@ -239,9 +172,76 @@ class EastWithLossCell(nn.Cell):
         self.East_network = network
         self.cat = P.Concat(axis=1)
 
+    def quad_loss(self, y_true, y_pred,
+                  lambda_inside_score_loss=4.0,
+                  lambda_side_vertex_code_loss=1.0,
+                  lambda_side_vertex_coord_loss=1.0,
+                  epsilon=1e-4):
+        # loss for inside_score
+        logits = y_pred[:, :1, :, :]
+        labels = y_true[:, :1, :, :]
+        # balance positive and negative samples in an image
+        beta = 1 - P.ReduceMean()(labels)
+        # first apply sigmoid activation
+        predicts = P.Sigmoid()(logits)
+        # log +epsilon for stable cal
+        inside_score_loss = P.ReduceMean()(
+            -1 * (beta * labels * P.Log()(predicts + epsilon) +
+                  (1 - beta) * (1 - labels) * P.Log()(1 - predicts + epsilon)))
+        inside_score_loss *= lambda_inside_score_loss
+
+        # loss for side_vertex_code
+        vertex_logits = y_pred[:, 1:3, :, :]
+        vertex_labels = y_true[:, 1:3, :, :]
+        vertex_beta = 1 - (P.ReduceMean()(y_true[:, 1:2, :, :])
+                           / (P.ReduceMean()(labels) + epsilon))
+        vertex_predicts = P.Sigmoid()(vertex_logits)
+        pos = -1 * vertex_beta * vertex_labels * P.Log()(vertex_predicts +
+                                                         epsilon)
+        neg = -1 * (1 - vertex_beta) * (1 - vertex_labels) * P.Log()(
+            1 - vertex_predicts + epsilon)
+        positive_weights = P.Equal()(y_true[:, 0, :, :], 1) + 0.0
+        # positive_weights =
+        side_vertex_code_loss = \
+            P.ReduceSum()(P.ReduceSum()(pos + neg, 1) * positive_weights) / (
+                    P.ReduceSum()(positive_weights) + epsilon)
+        side_vertex_code_loss *= lambda_side_vertex_code_loss
+
+        # loss for side_vertex_coord delta
+        g_hat = y_pred[:, 3:, :, :]
+        g_true = y_true[:, 3:, :, :]
+        vertex_weights = P.Equal()(y_true[:, 1, :, :], 1) + 0.0
+        pixel_wise_smooth_l1norm = self.smooth_l1_loss(g_hat, g_true, vertex_weights)
+        side_vertex_coord_loss = P.ReduceSum()(pixel_wise_smooth_l1norm) / (
+                P.ReduceSum()(vertex_weights) + epsilon)
+        side_vertex_coord_loss *= lambda_side_vertex_coord_loss
+        # print(inside_score_loss, side_vertex_code_loss, side_vertex_coord_loss)
+        return inside_score_loss + side_vertex_code_loss + side_vertex_coord_loss
+
+    def smooth_l1_loss(self, prediction_tensor, target_tensor, weights):
+        n_q = P.Reshape()(self.quad_norm(target_tensor), weights.shape)
+        diff = prediction_tensor - target_tensor
+        abs_diff = P.Abs()(diff)
+        abs_diff_lt_1 = P.Less()(abs_diff, 1)
+        pixel1 = P.Mul()(0.5 * P.Square()(abs_diff), abs_diff_lt_1)
+        pixel2 = P.Mul()(abs_diff - 0.5, P.Neg()(abs_diff_lt_1 - 1.0))
+        pixel = P.ReduceSum()(pixel1 + pixel2, 1)
+        pixel_wise_smooth_l1norm = pixel / n_q * weights
+        return pixel_wise_smooth_l1norm
+
+    def quad_norm(self, g_true, epsilon=1e-4):
+        shape = g_true.shape
+        delta_xy_matrix = P.Reshape()(g_true, (shape[0], 2, 2, shape[2], shape[3]))
+        diff = delta_xy_matrix[:, 0:1, :, :, :] - delta_xy_matrix[:, 1:2, :, :, :]
+        square = P.Square()(diff)
+        distance = P.Sqrt()(P.ReduceSum()(square, 2))
+        distance *= 4.0
+        distance += epsilon
+        return P.Reshape()(distance, (shape[0], shape[2], shape[3]))
+
     def construct(self, image, label):
         y_pred = self.East_network(image)
-        loss = quad_loss(label, y_pred)
+        loss = self.quad_loss(label, y_pred)
         return loss
 
 
