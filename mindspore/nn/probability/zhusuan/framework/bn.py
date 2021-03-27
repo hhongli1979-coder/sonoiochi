@@ -23,75 +23,53 @@ from mindspore.ops import operations as P
 
 class BayesianNet(nn.Cell):
     """
-    We currently support 3 types of variables: x = observation, z = latent, y = condition.
-    A Bayeisian Network models a generative process for certain variables: p(x,z|y) or p(z|x,y) or p(x|z,y)
+        Each network in Zhusuan is a BayesianNet, which consists of a set of 'stochastic nodes'.
+        Since the current mindspore version does not support storage in __init__(), the nodes
+        must be set as input in related functions.
     """
 
     def __init__(self):
         super().__init__()
         self.normal_dist = msd.Normal(dtype=mstype.float32)
         self.bernoulli_dist = msd.Bernoulli(dtype=mstype.float32)
-
+        self.fill = P.Fill()
         self.reduce_sum = P.ReduceSum(keep_dims=True)
+        self.support_non_tensor_inputs = True
 
-    def Normal(self,
-               name,
-               observation=None,
-               mean=None,
-               std=None,
-               seed=0,
-               dtype=mstype.float32,
-               shape=(),
-               reparameterize=True):
-        """ Normal distribution wrapper """
-
-        assert not name is None
-        assert not seed is None
-        assert not dtype is None
-
-        if observation is None:
-            if reparameterize:
-                epsilon = self.normal_dist('sample', shape, self.zeros(
-                    mean.shape), self.ones(std.shape))
-                sample = mean + std * epsilon
-            else:
-                sample = self.normal_dist('sample', shape, mean, std)
-        else:
-            sample = observation
-
-        log_prob = self.reduce_sum(self.normal_dist(
-            'log_prob', sample, mean, std), 1)
-        return sample, log_prob
-
-    def Bernoulli(self,
-                  name,
-                  observation=None,
-                  probs=None,
-                  seed=0,
-                  dtype=mstype.float32,
-                  shape=()):
+    def bernoulli(self, name, probs, sample_shape, observed, nodes):
         """ Bernoulli distribution wrapper """
 
-        assert not name is None
-        assert not seed is None
-        assert not dtype is None
-
-        if observation is None:
-            sample = self.bernoulli_dist('sample', shape, probs)
+        if name in observed:
+            node = observed[name]
         else:
-            sample = observation
+            node = self.bernoulli_dist('sample', sample_shape, probs)
+        logprob = self.reduce_sum(self.bernoulli_dist('log_prob', node, probs), 1)
+        nodes[name] = (node, logprob)
+        return nodes, nodes.keys()
 
-        log_prob = self.reduce_sum(
-            self.bernoulli_dist('log_prob', sample, probs), 1)
-        return sample, log_prob
+    def normal(self, name, mean, sd, sample_shape, observed, nodes, reparameterize=True):
+        """ Normal distribution wrapper """
 
-    def construct(self, *inputs, **kwargs):
+        if name in observed:
+            node = observed[name]
+        else:
+            if reparameterize:
+                ones = self.fill(mstype.float32, sample_shape, 1.)
+                zeros = self.fill(mstype.float32, sample_shape, 0.)
+                epsilon = self.normal_dist('sample', sample_shape, zeros, ones)
+                node = epsilon * sd + mean
+            else:
+                node = self.normal_dist('sample', sample_shape, mean, sd)
+
+        logprob = self.reduce_sum(self.normal_dist('log_prob', node, mean, sd), 1)
+        nodes[name] = (node, logprob)
+        return nodes, nodes.keys()
+
+    def construct(self, observed):
         """
-        We currently fix the parameters of the construct function.
+        Currently the BayesianNet supports any number of variables, which are storaged
+        in the `nodes` dict.
         Args:
-            the inputs must consist of 3 variables in order.
-            x: data sample, observation
-            z: latent variable
-            y: conditional information
+            observed: Dict type. The data sample, observation.
         """
         raise NotImplementedError
