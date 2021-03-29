@@ -26,6 +26,7 @@ template <typename T>
 void ReduceCPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   input_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
+  output_shape_ = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
   auto axis_addr = AnfAlgo::GetCNodePrimitive(kernel_node)->GetAttr(AXIS);
   if (axis_addr->isa<ValueTuple>() || axis_addr->isa<ValueList>()) {
     axis_ = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, AXIS);
@@ -55,8 +56,6 @@ void ReduceCPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
   } else {
     MS_LOG(EXCEPTION) << "unsupported reduce type: " << reduce_type_;
   }
-
-  CheckParameter();
 }
 
 template <typename T>
@@ -76,103 +75,41 @@ bool ReduceCPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inputs,
       *output_addr /= input_size;
     }
   } else {
-    // transpose->calculate strides->calculate ret
-    std::vector<size_t> out_shape;
-    std::vector<size_t> strides;
-    std::vector<size_t> back_strides;
-    size_t stride;
-    CalculateTransposeInfo(&out_shape, &strides, &back_strides, &stride);
+    // Calculate transpose axes and stride
     int dimension = input_shape_.size();
-    std::vector<size_t> coordinates(dimension);
-    auto get_next_pos = [&coordinates, &out_shape, &strides, &back_strides, &dimension](size_t &curr_pos) {
-      for (int i = dimension - 1; i >= 0; --i) {
-        if (coordinates[i] + 1 == out_shape[i]) {
-          coordinates[i] = 0;
-          curr_pos -= back_strides[i];
-        } else {
-          coordinates[i]++;
-          curr_pos += strides[i];
-          break;
-        }
+    size_t stride = 1;
+    std::vector<size_t> axes(input_shape_.size());
+    int j = 0;
+    int k = 0;
+    for (int i = 0; i < dimension; ++i) {
+      if (i != axis_[j]) {
+        axes[k] = i;
+        ++k;
+      } else {
+        stride *= input_shape_[i];
+        ++j;
       }
-    };
+    }
+    for (auto &it : axis_) {
+      axes[k] = it;
+      ++k;
+    }
     size_t output_size = outputs[0]->size / sizeof(T);
-    size_t pos = 0;
-    for (size_t i = 0; i < output_size; ++i) {
-      if (i != 0) {
-        get_next_pos(pos);
-      }
-      output_addr[i] = input_addr[pos];
+    auto task = [this, input_addr, output_addr, stride, &axes](size_t start, size_t end) {
+      TransposeIterator iter(output_shape_, axes, start * stride, input_shape_);
+      auto dst_addr = &output_addr[start];
+      *dst_addr = input_addr[iter.GetPos()];
       for (size_t j = 1; j < stride; ++j) {
-        get_next_pos(pos);
-        reduce_func_(input_addr, pos, &output_addr[i]);
+        iter.GenNextPos();
+        reduce_func_(input_addr, iter.GetPos(), dst_addr);
       }
       if (reduce_type_ == 4) {  // 4 is reduce mean
-        output_addr[i] /= stride;
+        *dst_addr /= stride;
       }
-    }
+    };
+    CPUKernelUtils::ParallelFor(task, output_size);
   }
   return true;
-}
-
-template <typename T>
-void ReduceCPUKernel<T>::CalculateTransposeInfo(std::vector<size_t> *new_shape, std::vector<size_t> *strides,
-                                                std::vector<size_t> *back_strides, size_t *stride) const {
-  int dimension = input_shape_.size();
-  std::vector<size_t> input_strides(dimension);
-  input_strides[dimension - 1] = 1;
-  for (int i = dimension - 2; i >= 0; --i) {
-    input_strides[i] = input_shape_[i + 1] * input_strides[i + 1];
-  }
-
-  // Calculate transpose axes and stride
-  std::vector<size_t> axes(dimension);
-  int j = 0;
-  int k = 0;
-  *stride = 1;
-  for (int i = 0; i < dimension; ++i) {
-    if (i != axis_[j]) {
-      axes[k] = i;
-      ++k;
-    } else {
-      *stride *= input_shape_[i];
-      ++j;
-    }
-  }
-  for (auto &it : axis_) {
-    axes[k] = it;
-    ++k;
-  }
-
-  // Calculate strides, new_shape, back strides
-  strides->resize(dimension);
-  new_shape->resize(dimension);
-  back_strides->resize(dimension);
-  for (int i = dimension - 1; i >= 0; --i) {
-    (*strides)[i] = input_strides[axes[i]];
-    (*new_shape)[i] = input_shape_[axes[i]];
-    (*back_strides)[i] = ((*new_shape)[i] - 1) * (*strides)[i];
-  }
-}
-
-template <typename T>
-void ReduceCPUKernel<T>::CheckParameter() const {
-  if (axis_.empty()) {
-    MS_LOG(INFO) << "axis is empty";
-    return;
-  }
-
-  std::unordered_set<int> checker(axis_.begin(), axis_.end());
-  if (checker.size() != axis_.size()) {
-    MS_LOG(EXCEPTION) << "Duplicate value in axis";
-  }
-
-  int maxDimension = input_shape_.size();
-  for (auto &axis : axis_) {
-    if (axis >= maxDimension) {
-      MS_LOG(EXCEPTION) << "Invalid value in axis: " << axis;
-    }
-  }
 }
 }  // namespace kernel
 }  // namespace mindspore

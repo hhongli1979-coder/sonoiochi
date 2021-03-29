@@ -214,20 +214,6 @@ TransposeIterator::TransposeIterator(std::vector<size_t> output_shape, std::vect
     pos_ += coordinates_[i] * strides_[i];
     pos /= shape_[i];
   }
-
-  auto print = [](const auto &val, const auto &name) {
-    std::string ret;
-    for (auto &i : val) {
-      ret += std::to_string(i) + ", ";
-    }
-    MS_LOG_WARNING << name << ": " << ret;
-  };
-
-  print(input_shape, "input_shape");
-  print(shape_, "output_shape");
-  print(axes_, "axes");
-  print(strides_, "strides");
-  print(back_strides_, "back strides");
 }
 
 void TransposeIterator::GenNextPos() {

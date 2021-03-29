@@ -64,21 +64,14 @@ void TransposeCPUFwdKernel::LaunchKernel(const std::vector<AddressPtr> &inputs,
   auto input_addr = reinterpret_cast<T *>(inputs[0]->addr);
   auto output_addr = reinterpret_cast<T *>(outputs[0]->addr);
   size_t size = IntToSize(inputs[0]->size / sizeof(T));
-  //  auto task = [this, input_addr, output_addr](size_t start, size_t end) {
-  //    TransposeIterator iter(output_shape_, axes_, start, input_shape_);
-  //    for (size_t i = start; i < end; ++i) {
-  //      output_addr[i] = input_addr[iter.GetPos()];
-  //      iter.GenNextPos();
-  //    }
-  //  };
-  //  CPUKernelUtils::ParallelFor(task, size);
-
-  TransposeIterator iter(output_shape_, axes_, 0, input_shape_);
-  for (size_t i = 0; i < size; ++i) {
-    MS_LOG_WARNING << "pos: " << i << ", input: " << iter.GetPos();
-    output_addr[i] = input_addr[iter.GetPos()];
-    iter.GenNextPos();
-  }
+  auto task = [this, input_addr, output_addr](size_t start, size_t end) {
+    TransposeIterator iter(output_shape_, axes_, start, input_shape_);
+    for (size_t i = start; i < end; ++i) {
+      output_addr[i] = input_addr[iter.GetPos()];
+      iter.GenNextPos();
+    }
+  };
+  CPUKernelUtils::ParallelFor(task, size);
 }
 }  // namespace kernel
 }  // namespace mindspore
