@@ -35,7 +35,6 @@ class ReduceCPUKernel : public CPUKernel {
 
  private:
   std::vector<size_t> input_shape_;
-  std::vector<size_t> output_shape_;
   std::vector<int64_t> axis_;
   int reduce_type_{0};
   std::function<void(const T *, size_t, T *)> reduce_func_;

@@ -26,7 +26,6 @@ template <typename T>
 void ReduceCPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   input_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
-  output_shape_ = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
   auto axis_addr = AnfAlgo::GetCNodePrimitive(kernel_node)->GetAttr(AXIS);
   if (axis_addr->isa<ValueTuple>() || axis_addr->isa<ValueList>()) {
     axis_ = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, AXIS);
@@ -94,16 +93,17 @@ bool ReduceCPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inputs,
       axes[k] = it;
       ++k;
     }
-    MS_LOG_WARNING << "stride: " << stride;
-    MS_LOG_WARNING << axes[0] << "," << axes[1];
+    // Calculate transpose shape
+    std::vector<size_t> transpose_shape(input_shape_.size());
+    for (int i = 0; i < dimension; ++i) {
+      transpose_shape[i] = input_shape_[axes[i]];
+    }
     size_t output_size = outputs[0]->size / sizeof(T);
-    TransposeIterator iter(output_shape_, std::move(axes), 0, input_shape_);
+    TransposeIterator iter(transpose_shape, std::move(axes), 0, input_shape_);
     for (size_t i = 0; i < output_size; ++i) {
-      MS_LOG_WARNING << "pos: " << i << ", input: " << iter.GetPos();
       output_addr[i] = input_addr[iter.GetPos()];
       iter.GenNextPos();
       for (size_t v = 1; v < stride; ++v) {
-        MS_LOG_WARNING << "pos: " << i << ", input: " << iter.GetPos();
         reduce_func_(input_addr, iter.GetPos(), &output_addr[i]);
         iter.GenNextPos();
       }
