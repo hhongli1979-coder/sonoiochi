@@ -94,6 +94,8 @@ bool ReduceCPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inputs,
       axes[k] = it;
       ++k;
     }
+    MS_LOG_WARNING << "stride: " << stride;
+    MS_LOG_WARNING << axes[0] << "," << axes[1];
     size_t output_size = outputs[0]->size / sizeof(T);
     TransposeIterator iter(output_shape_, std::move(axes), 0, input_shape_);
     for (size_t i = 0; i < output_size; ++i) {
