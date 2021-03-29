@@ -21,7 +21,6 @@ from mindspore.ops import operations as P
 from mindspore.common.tensor import Tensor
 from mindspore.common.initializer import initializer
 from mindspore.common.parameter import Parameter
-from mindspore import context
 
 
 class DenseNoTranpose(nn.Cell):
@@ -33,16 +32,9 @@ class DenseNoTranpose(nn.Cell):
 
         self.matmul = P.MatMul(transpose_b=False)
         self.bias_add = P.BiasAdd()
-        self.cast = P.Cast()
-        self.device_type = "Ascend" if context.get_context("device_target") == "Ascend" else "Others"
 
     def construct(self, x):
-        if self.device_type == "Ascend":
-            x = self.cast(x, mstype.float16)
-            weight = self.cast(self.weight, mstype.float16)
-            output = self.bias_add(self.cast(self.matmul(x, weight), mstype.float32), self.bias)
-        else:
-            output = self.bias_add(self.matmul(x, self.weight), self.bias)
+        output = self.bias_add(self.matmul(x, self.weight), self.bias)
         return output
 
 
@@ -75,10 +67,8 @@ class Rcnn(nn.Cell):
                  ):
         super(Rcnn, self).__init__()
         cfg = config
-        self.dtype = np.float32
-        self.ms_type = mstype.float32
-        self.rcnn_loss_cls_weight = Tensor(np.array(cfg.rcnn_loss_cls_weight).astype(self.dtype))
-        self.rcnn_loss_reg_weight = Tensor(np.array(cfg.rcnn_loss_reg_weight).astype(self.dtype))
+        self.rcnn_loss_cls_weight = Tensor(np.array(cfg.rcnn_loss_cls_weight).astype(np.float16))
+        self.rcnn_loss_reg_weight = Tensor(np.array(cfg.rcnn_loss_reg_weight).astype(np.float16))
         self.rcnn_fc_out_channels = cfg.rcnn_fc_out_channels
         self.target_means = target_means
         self.target_stds = target_stds
@@ -88,18 +78,21 @@ class Rcnn(nn.Cell):
         self.test_batch_size = cfg.test_batch_size
 
         shape_0 = (self.rcnn_fc_out_channels, representation_size)
-        weights_0 = initializer("XavierUniform", shape=shape_0[::-1], dtype=self.ms_type).to_tensor()
+        weights_0 = initializer("XavierUniform", shape=shape_0[::-1], dtype=mstype.float32)
         shape_1 = (self.rcnn_fc_out_channels, self.rcnn_fc_out_channels)
-        weights_1 = initializer("XavierUniform", shape=shape_1[::-1], dtype=self.ms_type).to_tensor()
-        self.shared_fc_0 = DenseNoTranpose(representation_size, self.rcnn_fc_out_channels, weights_0)
-        self.shared_fc_1 = DenseNoTranpose(self.rcnn_fc_out_channels, self.rcnn_fc_out_channels, weights_1)
+        weights_1 = initializer("XavierUniform", shape=shape_1[::-1], dtype=mstype.float32)
+        self.shared_fc_0 = DenseNoTranpose(representation_size, self.rcnn_fc_out_channels,
+                                           weights_0).to_float(mstype.float16)
+        self.shared_fc_1 = DenseNoTranpose(self.rcnn_fc_out_channels, self.rcnn_fc_out_channels,
+                                           weights_1).to_float(mstype.float16)
 
         cls_weight = initializer('Normal', shape=[num_classes, self.rcnn_fc_out_channels][::-1],
-                                 dtype=self.ms_type).to_tensor()
+                                 dtype=mstype.float32)
         reg_weight = initializer('Normal', shape=[num_classes * 4, self.rcnn_fc_out_channels][::-1],
-                                 dtype=self.ms_type).to_tensor()
-        self.cls_scores = DenseNoTranpose(self.rcnn_fc_out_channels, num_classes, cls_weight)
-        self.reg_scores = DenseNoTranpose(self.rcnn_fc_out_channels, num_classes * 4, reg_weight)
+                                 dtype=mstype.float32)
+        self.cls_scores = DenseNoTranpose(self.rcnn_fc_out_channels, num_classes, cls_weight).to_float(mstype.float16)
+        self.reg_scores = DenseNoTranpose(self.rcnn_fc_out_channels, num_classes * 4,
+                                          reg_weight).to_float(mstype.float16)
 
         self.flatten = P.Flatten()
         self.relu = P.ReLU()
@@ -119,13 +112,13 @@ class Rcnn(nn.Cell):
 
         self.on_value = Tensor(1.0, mstype.float32)
         self.off_value = Tensor(0.0, mstype.float32)
-        self.value = Tensor(1.0, self.ms_type)
+        self.value = Tensor(1.0, mstype.float16)
 
         self.num_bboxes = (cfg.num_expected_pos_stage2 + cfg.num_expected_neg_stage2) * batch_size
 
         rmv_first = np.ones((self.num_bboxes, self.num_classes))
         rmv_first[:, 0] = np.zeros((self.num_bboxes,))
-        self.rmv_first_tensor = Tensor(rmv_first.astype(self.dtype))
+        self.rmv_first_tensor = Tensor(rmv_first.astype(np.float16))
 
         self.num_bboxes_test = cfg.rpn_max_num * cfg.test_batch_size
 
@@ -143,7 +136,7 @@ class Rcnn(nn.Cell):
 
         if self.training:
             bbox_weights = self.cast(self.logicaland(self.greater(labels, 0), mask), mstype.int32) * labels
-            labels = self.cast(self.onehot(labels, self.num_classes, self.on_value, self.off_value), self.ms_type)
+            labels = self.cast(self.onehot(labels, self.num_classes, self.on_value, self.off_value), mstype.float16)
             bbox_targets = self.tile(self.expandims(bbox_targets, 1), (1, self.num_classes, 1))
 
             loss, loss_cls, loss_reg, loss_print = self.loss(x_cls, x_reg, bbox_targets, bbox_weights, labels, mask)
@@ -158,12 +151,12 @@ class Rcnn(nn.Cell):
         loss_print = ()
         loss_cls, _ = self.loss_cls(cls_score, labels)
 
-        weights = self.cast(weights, self.ms_type)
+        weights = self.cast(weights, mstype.float16)
         loss_cls = loss_cls * weights
         loss_cls = self.sum_loss(loss_cls, (0,)) / self.sum_loss(weights, (0,))
 
         bbox_weights = self.cast(self.onehot(bbox_weights, self.num_classes, self.on_value, self.off_value),
-                                 self.ms_type)
+                                 mstype.float16)
         bbox_weights = bbox_weights * self.rmv_first_tensor
 
         pos_bbox_pred = self.reshape(bbox_pred, (self.num_bboxes, -1, 4))

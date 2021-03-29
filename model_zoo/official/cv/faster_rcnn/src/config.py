@@ -23,6 +23,7 @@ config = ed({
     "keep_ratio": True,
     "flip_ratio": 0.5,
     "expand_ratio": 1.0,
+    "max_instance_count": 128,
 
     # anchor
     "feature_shapes": [(192, 320), (96, 160), (48, 80), (24, 40), (12, 20)],
