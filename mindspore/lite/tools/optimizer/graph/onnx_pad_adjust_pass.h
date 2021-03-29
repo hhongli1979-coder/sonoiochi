@@ -24,7 +24,7 @@
 namespace mindspore::opt {
 class OnnxPadAdjustPass : public Pass {
  public:
-  OnnxPadAdjustPass() : Pass("onnx_pad_adjust") {}
+  OnnxPadAdjustPass() : Pass("onnx_pad_adjust_pass") {}
   ~OnnxPadAdjustPass() override = default;
 
   bool Run(const FuncGraphPtr &func_graph) override;
