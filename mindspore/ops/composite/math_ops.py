@@ -24,7 +24,9 @@ from mindspore.ops import functional as F
 from .. import operations as P
 
 # count_nonzero
-
+"""
+build test
+"""
 
 @constexpr
 def _check_validate_axis(axis, name):
