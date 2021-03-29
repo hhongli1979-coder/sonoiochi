@@ -31,7 +31,6 @@ public  class LiteTrain {
     static {
         System.loadLibrary("fl");
     }
-
     private static LiteTrain train;
 
     private LiteTrain() {
@@ -45,7 +44,7 @@ public  class LiteTrain {
 
     public FlatBufferBuilder FeatureMapBuilder(String modelName){
         FlatBufferBuilder builder = new FlatBufferBuilder();
-        int[] fmOffsets = getFeaturesMap(modelName,builder);
+        int[] fmOffsets = getSeralizeFeaturesMap(modelName,builder);
         int fmOffset = FeatureMapList.createFeatureMapVector(builder, fmOffsets);
         RequestUpdateModel.startRequestUpdateModel(builder);
         RequestUpdateModel.addFlName(builder, 0);
@@ -103,7 +102,7 @@ public  class LiteTrain {
      *
      * @return status
      */
-    public native int inference(String modelName,int batch_num,int test_nums);
+    public native float inference(String modelName,int batch_num);
 
     /**
      * train
@@ -118,7 +117,15 @@ public  class LiteTrain {
      * @param builder FlatBufferBuilder
      * @return features offset
      */
-    native int[] getFeaturesMap(String modelName,FlatBufferBuilder builder);
+   native int[] getSeralizeFeaturesMap(String modelName, FlatBufferBuilder builder);
+
+         /**
+             * get the features map of training model
+             *
+             * @param modelName model name
+             * @return features map
+             */
+   native Map<String,float[]> getFeaturesMap(String modelName);
 
     /**
      * update the features map of training model

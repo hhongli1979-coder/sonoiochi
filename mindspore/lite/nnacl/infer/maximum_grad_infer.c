@@ -61,3 +61,4 @@ int MaximumGradInferShape(const TensorC *const *inputs, size_t inputs_size, Tens
 }
 
 REG_INFER(MaximumGrad, PrimType_MaximumGrad, MaximumGradInferShape)
+REG_INFER(MinimumGrad, PrimType_MinimumGrad, MaximumGradInferShape)
