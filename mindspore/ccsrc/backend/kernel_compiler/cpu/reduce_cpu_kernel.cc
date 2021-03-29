@@ -22,9 +22,6 @@
 
 namespace mindspore {
 namespace kernel {
-namespace {
-const size_t kMaxDim = 10;
-}  // namespace
 template <typename T>
 void ReduceCPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
@@ -37,6 +34,7 @@ void ReduceCPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
   } else {
     MS_LOG(EXCEPTION) << "Attribute is invalid";
   }
+
   int dimension = input_shape_.size();
   std::transform(axis_.begin(), axis_.end(), axis_.begin(),
                  [dimension](const auto &a) { return a < 0 ? dimension + a : a; });
@@ -68,7 +66,7 @@ bool ReduceCPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inputs,
   size_t input_size = inputs[0]->size / sizeof(T);
   auto input_addr = reinterpret_cast<T *>(inputs[0]->addr);
   auto output_addr = reinterpret_cast<T *>(outputs[0]->addr);
-  if (axis_.empty()) {
+  if (axis_.empty() || input_shape_.empty() || input_shape_.size() == 1) {
     // Get one ret
     *output_addr = input_addr[0];
     for (size_t i = 1; i < input_size; ++i) {
@@ -159,10 +157,6 @@ void ReduceCPUKernel<T>::CalculateTransposeInfo(std::vector<size_t> *new_shape, 
 
 template <typename T>
 void ReduceCPUKernel<T>::CheckParameter() const {
-  if (input_shape_.empty() || input_shape_.size() > kMaxDim) {
-    MS_LOG(EXCEPTION) << "Invalid input tensor of dimension: " << input_shape_.size();
-  }
-
   if (axis_.empty()) {
     MS_LOG(INFO) << "axis is empty";
     return;
