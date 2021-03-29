@@ -65,7 +65,7 @@ void TransposeCPUFwdKernel::LaunchKernel(const std::vector<AddressPtr> &inputs,
   size_t size = IntToSize(inputs[0]->size / sizeof(T));
   auto task = [this, input_addr, output_addr](size_t start, size_t end) {
     TransposeIterator iter(output_shape_, axes_, start, input_shape_);
-    for (int i = start; i < end; ++i) {
+    for (size_t i = start; i < end; ++i) {
       output_addr[i] = input_addr[iter.GetPos()];
       iter.GenNextPos();
     }
