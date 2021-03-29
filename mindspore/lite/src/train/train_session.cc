@@ -22,6 +22,7 @@
 #include <iostream>
 #include <fstream>
 #include <memory>
+#include <cstring>
 #include "include/errorcode.h"
 #include "src/common/utils.h"
 #include "src/tensor.h"
@@ -228,7 +229,7 @@ int TrainSession::SaveToFile(const std::string &filename) const {
   ofs.seekp(0, std::ios::beg);
   ofs.write(buf, fb_size);
   ofs.close();
-  return chmod(filename.c_str(), S_IRUSR);
+  return chmod(filename.c_str(), S_IRWXU);
 }
 
 int TrainSession::Train() {
@@ -516,6 +517,60 @@ int TrainSession::SetLossName(std::string loss_name) {
     output_tensor_map_ = eval_output_tensor_map_;
     output_tensor_names_ = eval_output_tensor_names_;
   }
+  return RET_OK;
+}
+
+int TrainSession::GetFeatureMaps(std::vector<mindspore::session::TrainFeatureParam *> *feature_maps) {
+  for (auto tensor : this->tensors_) {
+    if (tensor->IsConst()) {
+      auto param = new mindspore::session::TrainFeatureParam();
+      int len = tensor->tensor_name().length();
+      char* name = nullptr;
+      if(len>0) {
+        name = new char[len+1];
+        memcpy(name, tensor->tensor_name().c_str(), len);
+        name[len] = 0;
+      }
+      param->name =  name;
+//      param->data = new float[tensor->ElementsNum()];
+      param->data = malloc(tensor->ElementsNum() * sizeof(float));
+      memcpy(param->data, tensor->data_c(), tensor->ElementsNum()*sizeof(float));
+      param->elenums = tensor->ElementsNum();
+      param->type = tensor->data_type();
+      feature_maps->push_back(param);
+    }
+  }
+  MS_LOG(INFO) << "get feature map success";
+  return RET_OK;
+}
+int TrainSession::UpdateFeatureMaps(const std::string &update_ms_file,
+                                    mindspore::session::TrainFeatureParam *new_features, int size) {
+  bool find = false;
+  for (int i = 0; i < size; ++i) {
+    mindspore::session::TrainFeatureParam *new_feature = new_features + i;
+    for (auto tensor : this->tensors_) {
+      if (!tensor->IsConst()) {
+        continue;
+      }
+
+      if (strcmp(tensor->tensor_name().c_str(), new_feature->name) == 0) {
+        if (tensor->ElementsNum() != static_cast<int>(new_feature->elenums)) {
+          MS_LOG(ERROR) << "feature name:" << tensor->tensor_name() << ",len diff:"
+                        << "old is:" << new_feature->elenums << "new is:" << new_feature->elenums;
+          return RET_ERROR;
+        }
+        find = true;
+        memcpy(tensor->data_c(), new_feature->data, new_feature->elenums * sizeof(float));
+        break;
+      }
+    }
+    if (!find) {
+      MS_LOG(ERROR) << "cannot find feature:" << new_feature->name << ",update failed";
+      return RET_ERROR;
+    }
+  }
+  SaveToFile(update_ms_file);
+  MS_LOG(INFO) << "update model:" << update_ms_file << ",feature map success";
   return RET_OK;
 }
 }  // namespace lite
