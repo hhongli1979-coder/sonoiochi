@@ -108,6 +108,14 @@ void NNaclFp32Serializer::CodeStruct(const std::string &name, const TransposePar
                  transpose_parameter.data_size_);
 }
 
+void NNaclFp32Serializer::CodeStruct(const std::string &name, const LstmParameter &lstm_parameter) {
+  CodeBaseStruct("LstmParameter", name, lstm_parameter.op_parameter_, lstm_parameter.input_size_,
+                 lstm_parameter.hidden_size_, lstm_parameter.seq_len_, lstm_parameter.batch_,
+                 lstm_parameter.output_step_, lstm_parameter.bidirectional_, lstm_parameter.zoneout_cell_,
+                 lstm_parameter.zoneout_hidden_, lstm_parameter.input_row_align_, lstm_parameter.input_col_align_,
+                 lstm_parameter.state_row_align_, lstm_parameter.state_col_align_);
+}
+
 void NNaclFp32Serializer::CodeStruct(const std::string &name, const DeQuantArg &de_quant_arg) {
   // this clusters is meaningless which will be supported in future
   CodeBaseStruct("DeQuantArg", name, de_quant_arg.scale, de_quant_arg.zeroPoint, de_quant_arg.var_corr,
@@ -118,5 +126,21 @@ void NNaclFp32Serializer::CodeStruct(const std::string &name, const SpliceParame
   CodeBaseStruct("SpliceParameter", name, splice_parameter.op_parameter_, splice_parameter.context_dim_,
                  splice_parameter.forward_indexes_dim_, splice_parameter.src_to_dst_row_offset_, "splice_context",
                  nullptr, splice_parameter.output_dim_);
+}
+
+void NNaclFp32Serializer::CodeStruct(const std::string &name, const ExpParameter &exp_parameter) {
+  CodeBaseStruct("ExpParameter", name, exp_parameter.op_parameter_, exp_parameter.base_, exp_parameter.scale_,
+                 exp_parameter.shift_, exp_parameter.thread_num_, exp_parameter.in_scale_, exp_parameter.out_scale_,
+                 exp_parameter.element_num_);
+}
+
+void NNaclFp32Serializer::CodeStruct(const std::string &name, const StridedSliceParameter &strided_slice_parameter) {
+  CodeBaseStruct("StridedSliceParameter", name, strided_slice_parameter.op_parameter_,
+                 ToString(strided_slice_parameter.begins_), ToString(strided_slice_parameter.ends_),
+                 ToString(strided_slice_parameter.strides_), strided_slice_parameter.isScale,
+                 strided_slice_parameter.in_shape_length_, ToString(strided_slice_parameter.in_shape_),
+                 strided_slice_parameter.num_axes_, strided_slice_parameter.data_type,
+                 strided_slice_parameter.begins_mask_, strided_slice_parameter.ellipsisMask_,
+                 strided_slice_parameter.newAxisMask_, strided_slice_parameter.shrinkAxisMask_);
 }
 }  // namespace mindspore::lite::micro::nnacl

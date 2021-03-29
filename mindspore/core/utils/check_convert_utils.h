@@ -208,7 +208,7 @@ class CheckAndConvertUtils {
       MS_EXCEPTION(NotExistsError) << "compare_operator " << compare_operator << " cannot find in the compare map";
     }
     if (range.first >= range.second) {
-      MS_EXCEPTION(ArgumentError) << "the check range left must be larger than right number bug got [ " << range.first
+      MS_EXCEPTION(ArgumentError) << "the check range left must be smaller than right number bug got [ " << range.first
                                   << "," << range.second;
     }
     if (iter->second(arg_value, range)) {
@@ -227,7 +227,8 @@ class CheckAndConvertUtils {
                                    << " cannot find in the compare string map";
     }
     auto range_strng = iter_to_string->second;
-    buffer << range_strng.first << range.first << "," << range_strng.second << " , but got " << arg_value;
+    buffer << range_strng.first << range.first << "," << range.second << range_strng.second << " , but got "
+           << arg_value;
     MS_EXCEPTION(ValueError) << buffer.str();
   }
 
@@ -310,6 +311,9 @@ class CheckAndConvertUtils {
   static bool GetDataFormatEnumValue(const ValuePtr &value, int64_t *enum_value);
   static void GetPadModEnumValue(const ValuePtr &value, int64_t *enum_value, bool is_upper = false);
   static bool CheckIrAttrtoOpAttr(const std::string &op_type, const std::string &attr_name, ValuePtr *const value);
+  static void CheckSummaryParam(const AbstractBasePtr &name, const AbstractBasePtr &value,
+                                const std::string &class_name);
+  static void CheckMode(const std::string &class_name);
 
  private:
   static bool IsEqualVector(const std::vector<int64_t> &vec_1, const std::vector<int64_t> &vec_2);
