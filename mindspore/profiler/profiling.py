@@ -23,6 +23,7 @@ from enum import Enum
 from mindspore import log as logger, context
 from mindspore.communication.management import GlobalComm, release, get_rank
 import mindspore._c_expression as c_expression
+import mindspore.dataset as ds
 from mindspore.profiler.common.exceptions.exceptions import ProfilerFileNotFoundException, \
     ProfilerIOException, ProfilerException, ProfilerRawFileException
 from mindspore.profiler.common.util import get_file_names, fwrite_format
@@ -189,6 +190,9 @@ class Profiler:
         Collect and analyse performance data, called after training or during training. The example shows above.
         """
         self._cpu_profiler.stop()
+        while not ds.config._stop_dataset_profiler():
+            logger.info("Profiling: waiting for dataset part profiling stop.")
+            time.sleep(1)
         if self._device_target and self._device_target == "GPU":
             self._gpu_analyse()
 
