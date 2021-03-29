@@ -211,7 +211,7 @@ if("${CMAKE_BUILD_TYPE}" STREQUAL "Release")
 endif()
 
 ########################## build optimize and float16 library #################################
-if(PLATFORM_ARM64)
+if(PLATFORM_ARM64 OR PLATFORM_ARM32)
     target_link_libraries(mindspore-lite cpu_opt_kernel_mid nnacl_optimize_mid)
     target_link_libraries(mindspore-lite_static cpu_opt_kernel_mid nnacl_optimize_mid)
     if(ENABLE_FP16)

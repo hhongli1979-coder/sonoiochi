@@ -69,6 +69,6 @@ add_dependencies(nnacl fbs_src)
 add_dependencies(nnacl_mid fbs_src)
 
 ########################### arm64 build optimize library ########################
-if(PLATFORM_ARM64)
+if(PLATFORM_ARM64 OR PLATFORM_ARM32)
     add_subdirectory(${NNACL_DIR}/optimize)
 endif()
