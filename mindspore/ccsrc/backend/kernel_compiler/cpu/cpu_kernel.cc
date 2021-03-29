@@ -204,7 +204,7 @@ TransposeIterator::TransposeIterator(std::vector<size_t> output_shape, std::vect
   back_strides_.resize(dimension_);
   for (int i = dimension_ - 1; i >= 0; --i) {
     strides_[i] = strides[axes_[i]];
-    back_strides_[i] = (shape_[i] - 1) * strides[i];
+    back_strides_[i] = (shape_[i] - 1) * strides_[i];
   }
 
   // Calculate coordinate by pos
