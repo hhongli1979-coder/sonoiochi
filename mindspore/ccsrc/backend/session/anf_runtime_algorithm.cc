@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <map>
 #include <set>
+#include <queue>
 #include <unordered_set>
 #include "ir/anf.h"
 #include "ir/func_graph.h"
@@ -1886,6 +1887,35 @@ void AnfRuntimeAlgorithm::InferShape(const CNodePtr &node) {
   }
   auto eval_result = opt::CppInferShape(primitive, args_spec_list);
   node->set_abstract(eval_result);
+}
+
+bool AnfRuntimeAlgorithm::IsDependOn(const AnfNodePtr &target, const AnfNodePtr &source, const AnfNodePtr &skip) {
+  auto target_cnode = dyn_cast<CNode>(target);
+  if (target_cnode == nullptr) {
+    return false;
+  }
+  size_t seen = NewSeenGeneration();
+  std::queue<CNodePtr> q;
+  q.push(target_cnode);
+  target_cnode->seen_ = seen;
+  while (!q.empty()) {
+    auto cnode = q.front();
+    q.pop();
+    for (auto &input : cnode->inputs()) {
+      if (input == source) {
+        return true;
+      }
+      if (input == skip) {
+        continue;
+      }
+      auto input_cnode = dyn_cast<CNode>(input);
+      if (input_cnode != nullptr && (input_cnode->seen_ != seen)) {
+        input_cnode->seen_ = seen;
+        q.push(input_cnode);
+      }
+    }
+  }
+  return false;
 }
 }  // namespace session
 }  // namespace mindspore

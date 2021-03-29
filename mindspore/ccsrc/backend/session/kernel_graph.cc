@@ -950,6 +950,7 @@ void KernelGraph::UpdateNodeEdgeList(std::queue<AnfNodePtr> *seed_nodes) {
   node_input_edges_.clear();
   std::unordered_set<AnfNodePtr> visited_nodes;
   std::queue<AnfNodePtr> que;
+  std::vector<CNodePtr> update_state_nodes;
   que.push(get_return());
   while (!que.empty()) {
     auto node = que.front();
@@ -959,17 +960,94 @@ void KernelGraph::UpdateNodeEdgeList(std::queue<AnfNodePtr> *seed_nodes) {
       seed_nodes->push(node);
       continue;
     }
-    auto cnode = dyn_cast<CNode>(node);
+    auto cnode = node->cast<CNodePtr>();
+    if (cnode == nullptr) {
+      continue;
+    }
+    if (cnode->IsApply(prim::kPrimUpdateState) && HasAbstractUMonad(cnode->input(1))) {
+      update_state_nodes.emplace_back(cnode);
+    }
+    for (auto &input : cnode->inputs()) {
+      PushNoVisitedNode(input, &que, &visited_nodes);
+      AddDependEdge(node, input, 1);
+    }
+  }
+  AddDependEdgesForLoads(update_state_nodes);
+}
+
+void KernelGraph::AddDependEdgesForLoads(const std::vector<CNodePtr> &update_state_nodes) {
+  std::set<AnfNodePtr> processed_nodes;
+  for (auto &update_state : update_state_nodes) {
+    auto &attach = update_state->inputs().at(kDependAttachNodeIndex);
+    if (IsPrimitiveCNode(attach, prim::kPrimLoad)) {
+      AddDependEdgesForLoad(update_state, attach->cast<CNodePtr>(), &processed_nodes);
+    } else if (IsPrimitiveCNode(attach, prim::kPrimMakeTuple)) {
+      AddDependEdgesForTuple(update_state, attach->cast<CNodePtr>(), &processed_nodes);
+    }
+  }
+}
+
+void KernelGraph::AddDependEdgesForLoad(const CNodePtr &update_state, const CNodePtr &load,
+                                        std::set<AnfNodePtr> *processed_nodes) {
+  std::set<AnfNodePtr> load_users;
+  FindLoadUsers(load, update_state, &load_users, processed_nodes);
+  for (auto &load_user : load_users) {
+    if (!AnfAlgo::IsDependOn(load_user, update_state, load)) {
+      AddDependEdge(update_state, load_user, 1);
+    }
+  }
+}
+
+void KernelGraph::AddDependEdgesForTuple(const CNodePtr &update_state, const CNodePtr &make_tuple,
+                                         std::set<AnfNodePtr> *processed_nodes) {
+  std::map<AnfNodePtr, CNodePtr> load_user_map;
+  auto &inputs = make_tuple->inputs();
+  for (size_t i = 1; i < inputs.size(); ++i) {
+    auto &input = inputs.at(i);
+    if (!IsPrimitiveCNode(input, prim::kPrimLoad)) {
+      return;
+    }
+    auto load = input->cast<CNodePtr>();
+    std::set<AnfNodePtr> load_users;
+    FindLoadUsers(load, make_tuple, &load_users, processed_nodes);
+    for (auto &user : load_users) {
+      load_user_map[user] = load;
+    }
+  }
+  for (auto &[load_user, load] : load_user_map) {
+    if (!AnfAlgo::IsDependOn(load_user, update_state, load)) {
+      AddDependEdge(update_state, load_user, 1);
+    }
+  }
+}
+
+void KernelGraph::FindLoadUsers(const CNodePtr &load, const AnfNodePtr &exclude, std::set<AnfNodePtr> *load_users,
+                                std::set<AnfNodePtr> *processed_nodes) {
+  auto iter = node_output_edges_.find(load);
+  if (iter == node_output_edges_.end()) {
+    return;
+  }
+  auto &users = iter->second;
+  for (auto &user : users) {
+    auto &user_node = user.first;
+    if (user_node == exclude) {
+      continue;
+    }
+    auto cnode = dyn_cast<CNode>(user_node);
     if (cnode == nullptr) {
       continue;
     }
     auto &inputs = cnode->inputs();
-    // We push inputs from right to left, so that them can be evaluated from left to right.
-    for (auto iter = inputs.rbegin(); iter != inputs.rend(); ++iter) {
-      auto &input = *iter;
-      PushNoVisitedNode(input, &que, &visited_nodes);
-      AddDependEdge(node, input, 1);
+    const bool has_monad_input =
+      std::any_of(inputs.begin(), inputs.end(), [](const AnfNodePtr &input) { return HasAbstractUMonad(input); });
+    if (has_monad_input) {
+      continue;
     }
+    if (processed_nodes->find(cnode) != processed_nodes->end()) {
+      continue;
+    }
+    processed_nodes->insert(cnode);
+    load_users->insert(cnode);
   }
 }
 
