@@ -96,7 +96,7 @@ bool ReduceCPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inputs,
     }
     size_t output_size = outputs[0]->size / sizeof(T);
     TransposeIterator iter(output_shape_, std::move(axes), 0, input_shape_);
-    for (int i = 0; i < output_size; ++i) {
+    for (size_t i = 0; i < output_size; ++i) {
       output_addr[i] = input_addr[iter.GetPos()];
       for (size_t v = 1; v < stride; ++v) {
         iter.GenNextPos();
