@@ -53,7 +53,7 @@ void ReduceCPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
     reduce_type_ = 4;
     reduce_func_ = [](const T *input, size_t pos, T *out) { *out += input[pos]; };
   } else {
-    MS_LOG(EXCEPTION) << "unsupported reduce type: " << reduce_type_;
+    MS_LOG(EXCEPTION) << "unsupported reduce type:  " << reduce_type_;
   }
 }
 
