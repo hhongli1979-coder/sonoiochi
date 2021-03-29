@@ -152,8 +152,8 @@ void BroadcastIterator::GenNextPos() {
       input_pos_[1] -= input_back_strides_b_[i];
     } else {
       ++coordinates_[i];
-      input_pos_[0] += input_back_strides_a_[i];
-      input_pos_[1] += input_back_strides_b_[i];
+      input_pos_[0] += input_strides_a_[i];
+      input_pos_[1] += input_strides_b_[i];
       break;
     }
   }
