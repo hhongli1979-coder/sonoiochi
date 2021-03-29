@@ -188,23 +188,5 @@ void BroadcastIterator::InitStrides() {
   std::transform(input_strides_b_.begin(), input_strides_b_.end(), input_shape_b_.begin(), input_strides_b_.begin(),
                  [](const auto &a, const auto &b) { return b == 1 ? 0 : a; });
 }
-
-void BroadcastIterator::Debug() const
-{
-  auto print = [](const auto &val, const auto &name) {
-    std::string ret;
-    for (auto &i : val) {
-      ret += std::to_string(i) + ", ";
-    }
-    MS_LOG_WARNING << name << ": " << ret;
-  };
-  print(input_shape_a_, "input_shape_a");
-  print(input_shape_b_, "input_shape_b");
-  print(output_shape_, "output");
-  print(input_strides_a_, "input_strides_a");
-  print(input_strides_b_, "input_strides_b");
-  print(input_back_strides_a_, "input_back_strides_a");
-  print(input_back_strides_b_, "input_back_strides_b");
-}
 }  // namespace kernel
 }  // namespace mindspore

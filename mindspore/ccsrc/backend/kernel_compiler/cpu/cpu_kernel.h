@@ -146,12 +146,6 @@ class CPUKernelUtils {
   static std::vector<size_t> FlatShapeByAxis(const std::vector<size_t> &shape, int axis);
 };
 
-class TransposeIterator {
- public:
-  virtual void GenNextPos();
-};
-
-
 class BroadcastIterator {
  public:
   BroadcastIterator(std::vector<size_t> input_shape_a, std::vector<size_t> input_shape_b,
@@ -159,7 +153,6 @@ class BroadcastIterator {
   inline size_t GetInputPosA() const { return input_pos_[0]; }
   inline size_t GetInputPosB() const { return input_pos_[1]; }
   void GenNextPos();
-  void Debug() const;
 
  private:
   void BroadcastShape();

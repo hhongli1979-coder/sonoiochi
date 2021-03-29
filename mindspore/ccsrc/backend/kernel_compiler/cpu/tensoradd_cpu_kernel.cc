@@ -42,25 +42,16 @@ bool TensorAddCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
         output_addr[i] = input_addr_a[i] + input_addr_b[i];
       }
     };
-    CPUKernelUtils::ParallelFor(task, output_size);
   } else {  // Broadcast
-            //    task = [this, output_addr, input_addr_a, input_addr_b](size_t start, size_t end) {
-            //      BroadcastIterator iter(input_shape_a_, input_shape_b_, output_shape_, start);
-            //      for (size_t i = start; i < end; ++i) {
-            //        MS_LOG_WARNING << "pos: " << i << ", pos_a: " << iter.GetInputPosA() << ", pos_b: " <<
-    //        iter.GetInputPosB(); output_addr[i] = input_addr_a[iter.GetInputPosA()] +
-    //        input_addr_b[iter.GetInputPosB()]; iter.GenNextPos();
-    //      }
-    //    };
-    BroadcastIterator iter(input_shape_a_, input_shape_b_, output_shape_, 0);
-    iter.Debug();
-    for (size_t i = 0; i < output_size; ++i) {
-      MS_LOG_WARNING << "pos: " << i << ", pos_a: " << iter.GetInputPosA() << ", pos_b: " << iter.GetInputPosB();
-      output_addr[i] = input_addr_a[iter.GetInputPosA()] + input_addr_b[iter.GetInputPosB()];
-      iter.GenNextPos();
-    }
+    task = [this, output_addr, input_addr_a, input_addr_b](size_t start, size_t end) {
+      BroadcastIterator iter(input_shape_a_, input_shape_b_, output_shape_, start);
+      for (size_t i = start; i < end; ++i) {
+        output_addr[i] = input_addr_a[iter.GetInputPosA()] + input_addr_b[iter.GetInputPosB()];
+        iter.GenNextPos();
+      }
+    };
   }
-
+  CPUKernelUtils::ParallelFor(task, output_size);
   return true;
 }
 }  // namespace kernel
