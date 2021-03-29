@@ -191,7 +191,7 @@ void BroadcastIterator::InitStrides() {
 
 TransposeIterator::TransposeIterator(std::vector<size_t> output_shape, std::vector<size_t> axes, size_t pos,
                                      const std::vector<size_t> &input_shape)
-    : shape_(std::move(output_shape)), axes_(std::move(axes)), pos_{pos} {
+    : shape_(std::move(output_shape)), axes_(std::move(axes)) {
   // Calculate strides
   dimension_ = shape_.size();
   std::vector<uint32_t> strides(dimension_, 1);
@@ -211,6 +211,7 @@ TransposeIterator::TransposeIterator(std::vector<size_t> output_shape, std::vect
   coordinates_.resize(dimension_);
   for (int i = dimension_ - 1; i >= 0 && pos != 0; --i) {
     coordinates_[i] = pos % shape_[i];
+    pos_ += coordinates_[i] * strides_[i];
     pos /= shape_[i];
   }
 }
