@@ -169,6 +169,23 @@ class BroadcastIterator {
   std::array<size_t, 2> input_pos_{0};
   int output_dimension_{0};
 };
+
+class TransposeIterator {
+ public:
+  TransposeIterator(std::vector<size_t> output_shape, std::vector<size_t> axes, size_t pos,
+                    const std::vector<size_t> &input_shape);
+  inline size_t GetPos() const { return pos_; };
+  void GenNextPos();
+
+ private:
+  int dimension_{0};
+  std::vector<size_t> coordinates_;
+  std::vector<size_t> shape_;
+  std::vector<size_t> strides_;
+  std::vector<size_t> back_strides_;
+  std::vector<size_t> axes_;
+  size_t pos_{0};
+};
 }  // namespace kernel
 }  // namespace mindspore
 
