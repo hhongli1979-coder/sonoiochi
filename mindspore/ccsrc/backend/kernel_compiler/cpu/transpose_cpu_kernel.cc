@@ -22,10 +22,6 @@
 
 namespace mindspore {
 namespace kernel {
-namespace {
-const size_t kMaxDim = 10;
-}
-
 void TransposeCPUFwdKernel::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   input_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
@@ -64,10 +60,6 @@ bool TransposeCPUFwdKernel::Launch(const std::vector<kernel::AddressPtr> &inputs
 }
 
 void TransposeCPUFwdKernel::CheckParameter() const {
-  if (input_shape_.size() > kMaxDim) {
-    MS_LOG(EXCEPTION) << "Input tensor is " << input_shape_.size() << ", out of bound max dimension 10";
-  }
-
   if (input_shape_.empty()) {
     MS_LOG(EXCEPTION) << "Input tensor is empty";
   }
@@ -96,21 +88,21 @@ void TransposeCPUFwdKernel::LaunchKernel(const std::vector<AddressPtr> &inputs,
                                          const std::vector<AddressPtr> &outputs) {
   int dimension = input_shape_.size();
   // Calculate input tensor strides
-  std::array<uint32_t, kMaxDim> input_strides{0};
+  std::vector<uint32_t> input_strides(dimension);
   input_strides[dimension - 1] = 1;
   for (int i = dimension - 2; i >= 0; --i) {
     input_strides[i] = input_shape_[i + 1] * input_strides[i + 1];
   }
 
   // Calculate output strides and back strides
-  std::array<uint32_t, kMaxDim> strides{0};
-  std::array<uint32_t, kMaxDim> back_strides{0};
+  std::vector<uint32_t> strides(dimension);
+  std::vector<uint32_t> back_strides(dimension);
   for (int i = dimension - 1; i >= 0; --i) {
     strides[i] = input_strides[axes_[i]];
     back_strides[i] = (output_shape_[i] - 1) * strides[i];
   }
 
-  std::array<uint32_t, kMaxDim> coordinates{0};
+  std::vector<uint32_t> coordinates(dimension);
   auto get_next_pos = [&coordinates, &strides, &back_strides, &dimension, this](int curr_pos) {
     for (int i = dimension - 1; i >= 0; --i) {
       if (coordinates[i] + 1 == output_shape_[i]) {
