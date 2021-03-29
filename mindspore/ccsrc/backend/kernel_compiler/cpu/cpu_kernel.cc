@@ -174,20 +174,18 @@ void BroadcastIterator::BroadcastShape() {
 void BroadcastIterator::InitStrides() {
   input_strides_a_[output_dimension_ - 1] = 1;
   input_strides_b_[output_dimension_ - 1] = 1;
-  input_back_strides_a_[output_dimension_ - 1] = 1;
-  input_back_strides_b_[output_dimension_ - 1] = 1;
   for (int i = output_dimension_ - 2; i >= 0; --i) {
     input_strides_a_[i] = input_shape_a_[i + 1] * input_strides_a_[i + 1];
     input_strides_b_[i] = input_shape_b_[i + 1] * input_strides_b_[i + 1];
     input_back_strides_a_[i + 1] = (input_shape_a_[i + 1] - 1) * input_strides_a_[i + 1];
-    input_back_strides_b_[i + 1] = (input_shape_a_[i + 1] - 1) * input_strides_b_[i + 1];
+    input_back_strides_b_[i + 1] = (input_shape_b_[i + 1] - 1) * input_strides_b_[i + 1];
   }
 
   // Update strides for broadcast
   // While the axis value is 1, the stride is 0
   std::transform(input_strides_a_.begin(), input_strides_a_.end(), input_shape_a_.begin(), input_strides_a_.begin(),
                  [](const auto &a, const auto &b) { return b == 1 ? 0 : a; });
-  std::transform(input_strides_b_.begin(), input_strides_b_.end(), input_shape_b_.begin(), input_strides_a_.begin(),
+  std::transform(input_strides_b_.begin(), input_strides_b_.end(), input_shape_b_.begin(), input_strides_b_.begin(),
                  [](const auto &a, const auto &b) { return b == 1 ? 0 : a; });
 }
 
