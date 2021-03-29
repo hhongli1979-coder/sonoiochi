@@ -160,12 +160,14 @@ void BroadcastIterator::GenNextPos() {
 }
 
 void BroadcastIterator::BroadcastShape() {
-  if (input_shape_a_.size() < output_dimension_) {
-    input_shape_a_.insert(input_shape_a_.begin(), output_dimension_ - input_shape_a_.size(), 1);
+  int input_dimension_a = input_shape_a_.size();
+  if (input_dimension_a < output_dimension_) {
+    input_shape_a_.insert(input_shape_a_.begin(), output_dimension_ - input_dimension_a, 1);
   }
 
-  if (input_shape_b_.size() < output_dimension_) {
-    input_shape_b_.insert(input_shape_b_.begin(), output_dimension_ - input_shape_b_.size(), 1);
+  int input_dimension_b = input_shape_b_.size();
+  if (input_dimension_b < output_dimension_) {
+    input_shape_b_.insert(input_shape_b_.begin(), output_dimension_ - input_dimension_b, 1);
   }
 }
 
