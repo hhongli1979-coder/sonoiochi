@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """ test control ops """
+import pytest
 import numpy as np
 from mindspore import dtype as ms
 from mindspore import Tensor
@@ -30,8 +31,11 @@ grad_by_list = C.GradOperation(get_by_list=True)
 grad_all = C.GradOperation(get_all=True)
 
 
-def setup_module():
-    context.set_context(mode=context.PYNATIVE_MODE, enable_sparse=False)
+@pytest.fixture(scope="module", autouse=True)
+def setup_teardown():
+    context.set_context(mode=context.PYNATIVE_MODE, precompile_only=True)
+    yield
+    context.set_context(mode=context.GRAPH_MODE, precompile_only=False)
 
 
 def test_while_with_param_forward_with_const_branch():

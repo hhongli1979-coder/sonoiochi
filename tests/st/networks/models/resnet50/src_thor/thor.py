@@ -180,9 +180,6 @@ class THOR(Optimizer):
                 matrix_A = self.matrix_A[i]
                 matrix_G = self.matrix_G[i]
                 matrix_max = self.matrix_max_inv[i]
-                matrix_A = F.depend(matrix_A, g)
-                matrix_G = F.depend(matrix_G, g)
-                matrix_max = F.depend(matrix_max, g)
                 if i == 53:
                     g = self.cube_matmul_left_fc(matrix_G, g)
                     g = self.cube_matmul_right_fc(g, matrix_A, matrix_max)

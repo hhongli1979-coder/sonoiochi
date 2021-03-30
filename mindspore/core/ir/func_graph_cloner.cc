@@ -92,6 +92,7 @@ void Cloner::CloneCNode(const AnfNodePtr &node, const FuncGraphPtr &target) {
   new_node->set_inputs_value(old_node->inputs_value());
   ScopePtr scope = (node->scope() != kDefaultScope) ? node->scope() : this->scope();
   new_node->set_scope(scope);
+  new_node->CloneUserData(old_node);
   if (IsParallelConsiderCNode(old_node) && new_node->scope() == kDefaultScope) {
     new_node->set_fullname_with_scope(old_node->fullname_with_scope());
   }
@@ -467,6 +468,46 @@ void Cloner::CloneAllNodes(const FuncGraphPtr &func_graph, const FuncGraphPtr &t
   const AnfNodeSet &nodes = func_graph->nodes();
   for (auto &node : nodes) {
     CloneNode(node, target_func_graph);
+  }
+  // Only func_graph is inlined, it cannot be found in repl;
+  if (repl_func_graph_.find(func_graph) != repl_func_graph_.end()) {
+    CloneOrderList(func_graph, target_func_graph);
+    CloneIsolateNodes(func_graph, target_func_graph);
+  }
+}
+
+void Cloner::CloneOrderList(const FuncGraphPtr &func_graph, const FuncGraphPtr &target_func_graph) {
+  for (auto &cnode : func_graph->order_list()) {
+    AnfNodePtr repl_node = nullptr;
+    auto it = repl_node_.find(cnode);
+    if (it == repl_node_.end()) {
+      // If this cnode is generated in Analyze phase, such as Cast CNode generated in DoCast which
+      // is an input of a forward node, as it is being added into func_graph without using manager API,
+      // it cannot got from nodes API of func_graph, so it cannot be cloned in normal Clone API.
+      // It is also not a forward node, so there is no replicated origin node in the replicated order list
+      // to keep the order.
+      // If we ignore it, the order will be lost.
+      // Therefor we use CloneDisconnected to clone it and put repl_node to the order list of target
+      // func_graph to keep the order.
+      // If this disconnected repl_node is not used in target func_graph,
+      // it will be cleared after ProgramSpecialize;
+      repl_node = CloneDisconnected(cnode);
+    } else {
+      repl_node = it->second;
+    }
+    auto repl_cnode = dyn_cast<CNode>(repl_node);
+    if (repl_cnode) {
+      target_func_graph->AppendOrderList(repl_cnode);
+    }
+  }
+}
+
+void Cloner::CloneIsolateNodes(const FuncGraphPtr &func_graph, const FuncGraphPtr &target_func_graph) {
+  for (auto &node : func_graph->isolate_nodes()) {
+    auto it = repl_node_.find(node);
+    if (it != repl_node_.end()) {
+      target_func_graph->AddIsolateNode(it->second);
+    }
   }
 }
 

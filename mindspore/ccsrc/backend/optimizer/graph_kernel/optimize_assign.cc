@@ -101,17 +101,23 @@ bool IsPriorDependSatisfied(const AnfNodePtr &gk_node, const AnfNodePtr &par_use
   return std::any_of(users.begin(), users.end(), [par_user_node](AnfNodePtr user) { return user == par_user_node; });
 }
 
-void AddControlDepend(const FuncGraphPtr &func_graph, const AnfNodePtr &gk_node, const AnfNodePtr &par_user_node,
-                      const AnfNodePtr &par, const FuncGraphManagerPtr &mng) {
-  AnfNodePtrList cd_inputs = {NewValueNode(prim::kPrimControlDepend), gk_node, par_user_node};
-  auto cd_node = func_graph->NewCNode(cd_inputs);
-  func_graph->AddNode(cd_node);
-  AnfNodePtrList dep_inputs = {NewValueNode(prim::kPrimDepend), par_user_node, cd_node};
-  auto dp_node = func_graph->NewCNode(dep_inputs);
-  func_graph->AddNode(dp_node);
+void KeepExecOrder(const FuncGraphPtr &func_graph, const AnfNodePtr &gk_node, const AnfNodePtr &par_user_node,
+                   const FuncGraphManagerPtr &mng) {
+  // Insert update_state_node, need mount a monad node.
+  auto u = NewValueNode(kUMonad);
+  u->set_abstract(kUMonad->ToAbstract());
+  AnfNodePtrList update_state_inputs = {NewValueNode(prim::kPrimUpdateState), u, gk_node};
+  auto update_state_node = func_graph->NewCNode(update_state_inputs);
+  func_graph->AddNode(update_state_node);
+
+  // Insert load_node
+  AnfNodePtrList load_inputs = {NewValueNode(prim::kPrimLoad), par_user_node, update_state_node};
+  auto load_node = func_graph->NewCNode(load_inputs);
+  func_graph->AddNode(load_node);
+
   const auto &post_users = mng->node_users()[par_user_node];
   for (auto user : post_users) {
-    (user.first)->cast<CNodePtr>()->set_input(user.second, dp_node);
+    (user.first)->cast<CNodePtr>()->set_input(user.second, load_node);
   }
 }
 
@@ -146,7 +152,7 @@ void UpdateUsersOfGraphKernel(const FuncGraphPtr &func_graph, const AnfNodePtr &
       if (IsPriorDependSatisfied(cnode, getitem_user.first, getitem, mng)) {
         continue;
       }
-      AddControlDepend(func_graph, cnode, getitem_user.first, assign_to, mng);
+      KeepExecOrder(func_graph, cnode, getitem_user.first, mng);
       mng->RemoveRoots();
       mng->KeepRoots({func_graph});
     }

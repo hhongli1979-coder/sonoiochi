@@ -132,8 +132,8 @@ def _set_bert_all_reduce_split():
             auto_parallel_context().set_all_reduce_fusion_split_indices([30, 90, 150, 210, 270, 330, 390, 421],
                                                                         "hccl_world_groupsum3")
         else:
-            auto_parallel_context().set_all_reduce_fusion_split_indices([38, 77], "hccl_world_groupsum1")
-            auto_parallel_context().set_all_reduce_fusion_split_indices([38, 77], "hccl_world_groupsum3")
+            auto_parallel_context().set_all_reduce_fusion_split_indices([15, 77], "hccl_world_groupsum1")
+            auto_parallel_context().set_all_reduce_fusion_split_indices([15, 77], "hccl_world_groupsum3")
 
 
 def train_process_bert_thor(q, device_id, epoch_size, device_num):
