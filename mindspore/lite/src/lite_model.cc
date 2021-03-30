@@ -343,5 +343,45 @@ Model *ImportFromBuffer(const char *model_buf, size_t size, bool take_buf) {
   return model;
 }
 
+char *LiteModel::ExportModelToBuf(char *buffer, size_t *len) const {
+  if (len == nullptr) {
+    MS_LOG(ERROR) << "len is nullptr";
+    return nullptr;
+  }
+  if (buf_size_ == 0 || buf == nullptr) {
+    MS_LOG(ERROR) << "Model::Export is only available for Train Session";
+    return nullptr;
+  }
+  if (*len < buf_size_ && buffer != nullptr) {
+    MS_LOG(ERROR) << "Buffer is too small, Export Failed";
+    return nullptr;
+  }
+  if (buffer == nullptr) {
+    buffer = reinterpret_cast<char *>(malloc(buf_size_));
+    if (buffer == nullptr) {
+      MS_LOG(ERROR) << "allocated model buf fail!";
+      return nullptr;
+    }
+  }
+
+  memcpy(buffer, buf, buf_size_);
+  *len = buf_size_;
+  return buffer;
+}
+
+char *LiteModel::GetModelBuffer(size_t *len) const {
+  if (len == nullptr) {
+    MS_LOG(ERROR) << "len is nullptr";
+    return nullptr;
+  }
+  if (buf_size_ == 0 || buf == nullptr) {
+    MS_LOG(ERROR) << "Model::Export is only available for Train Session";
+    return nullptr;
+  }
+
+  *len = buf_size_;
+  return buf;
+}
+
 Model *Model::Import(const char *model_buf, size_t size) { return ImportFromBuffer(model_buf, size, false); }
 }  // namespace mindspore::lite

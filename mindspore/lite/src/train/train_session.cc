@@ -25,6 +25,7 @@
 #include "include/errorcode.h"
 #include "src/common/utils.h"
 #include "src/tensor.h"
+#include "src/lite_model.h"
 #include "src/train/loss_kernel.h"
 #include "src/train/optimizer_kernel.h"
 #include "src/sub_graph_kernel.h"
@@ -139,7 +140,7 @@ void TrainSession::AllocWorkSpace() {
 
 int TrainSession::CompileGraph(lite::Model *model) { return lite::RET_ERROR; }
 
-int TrainSession::CompileTrainGraph(mindspore::lite::TrainModel *model) {
+int TrainSession::CompileTrainGraph(mindspore::lite::Model *model) {
   model_ = model;
 
   auto restore = ReplaceOps();
@@ -171,7 +172,9 @@ TrainSession::~TrainSession() {
   }
 }
 
-void *TrainSession::ExportToBuf(char *buf, size_t *len) const { return model_->ExportBuf(buf, len); }
+void *TrainSession::ExportToBuf(char *buf, size_t *len) const {
+  return reinterpret_cast<LiteModel *>(model_)->ExportModelToBuf(buf, len);
+}
 
 int TrainSession::RunGraph(const KernelCallBack &before, const KernelCallBack &after) {
   this->outputs_.clear();
@@ -216,7 +219,7 @@ int TrainSession::RunGraph(const KernelCallBack &before, const KernelCallBack &a
 
 int TrainSession::SaveToFile(const std::string &filename) const {
   size_t fb_size = 0;
-  const auto *buf = reinterpret_cast<char *>(model_->GetBuffer(&fb_size));
+  const auto *buf = reinterpret_cast<LiteModel *>(model_)->GetModelBuffer(&fb_size);
   if (buf == nullptr) {
     MS_LOG(ERROR) << "Could not Export Trained model";
     return lite::RET_NULL_PTR;
@@ -524,7 +527,7 @@ int TrainSession::SetLossName(std::string loss_name) {
 
 session::TrainSession *session::TrainSession::CreateSession(const char *model_buf, size_t size, lite::Context *context,
                                                             bool train_mode) {
-  auto model = mindspore::lite::TrainModel::Import(model_buf, size);
+  auto model = mindspore::lite::Model::Import(model_buf, size);
   if (model == nullptr) {
     MS_LOG(ERROR) << "create model for  train session failed";
     return nullptr;
