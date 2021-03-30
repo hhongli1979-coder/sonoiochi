@@ -1,0 +1,434 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="ChangeListManager">
+    <list default="true" id="7cda7d12-20f5-4d5c-8508-d29e25aec716" name="Default Changelist" comment="" />
+    <option name="SHOW_DIALOG" value="false" />
+    <option name="HIGHLIGHT_CONFLICTS" value="true" />
+    <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
+    <option name="LAST_RESOLUTION" value="IGNORE" />
+  </component>
+  <component name="FileTemplateManagerImpl">
+    <option name="RECENT_TEMPLATES">
+      <list>
+        <option value="Python Script" />
+      </list>
+    </option>
+  </component>
+  <component name="ProjectId" id="1nyBMZTFsIEErD8lTdh45kK0xKG" />
+  <component name="ProjectViewState">
+    <option name="hideEmptyMiddlePackages" value="true" />
+    <option name="showLibraryContents" value="true" />
+  </component>
+  <component name="PropertiesComponent">
+    <property name="RunOnceActivity.OpenProjectViewOnStart" value="true" />
+    <property name="RunOnceActivity.ShowReadmeOnStart" value="true" />
+    <property name="WebServerToolWindowFactoryState" value="true" />
+    <property name="WebServerToolWindowPanel.toolwindow.highlight.mappings" value="true" />
+    <property name="WebServerToolWindowPanel.toolwindow.highlight.symlinks" value="true" />
+    <property name="WebServerToolWindowPanel.toolwindow.show.date" value="false" />
+    <property name="WebServerToolWindowPanel.toolwindow.show.permissions" value="false" />
+    <property name="WebServerToolWindowPanel.toolwindow.show.size" value="false" />
+    <property name="last_opened_file_path" value="$PROJECT_DIR$/../CenterNet-master" />
+    <property name="settings.editor.selected.configurable" value="com.jetbrains.python.configuration.PyActiveSdkModuleConfigurable" />
+  </component>
+  <component name="RecentsManager">
+    <key name="CopyFile.RECENT_KEYS">
+      <recent name="$PROJECT_DIR$" />
+      <recent name="$PROJECT_DIR$/src" />
+      <recent name="$PROJECT_DIR$/scripts" />
+    </key>
+  </component>
+  <component name="RunManager" selected="Python.dataset">
+    <configuration name="dataset" type="PythonConfigurationType" factoryName="Python" temporary="true" nameIsGenerated="true">
+      <module name="centernet_det" />
+      <option name="INTERPRETER_OPTIONS" value="" />
+      <option name="PARENT_ENVS" value="true" />
+      <envs>
+        <env name="PYTHONUNBUFFERED" value="1" />
+        <env name="LD_LIBRARY_PATH" value="/usr/local/Ascend/add-ons/:/usr/local/Ascend/fwkacllib/lib64:/usr/local/Ascend/driver/lib64:/usr/local/Ascend/opp/op_impl/built-in/ai_core/tbe/op_tiling:" />
+        <env name="TBE_IMPL_PATH" value="/usr/local/Ascend/opp/op_impl/built-in/ai_core/tbe" />
+        <env name="ASCEND_OPP_PATH" value="/usr/local/Ascend/opp" />
+        <env name="PYTHONPATH" value="/usr/local/Ascend/opp/op_impl/built-in/ai_core/tbe:" />
+        <env name="PATH" value="&quot;/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin&quot;" />
+      </envs>
+      <option name="SDK_HOME" value="" />
+      <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/src" />
+      <option name="IS_MODULE_SDK" value="true" />
+      <option name="ADD_CONTENT_ROOTS" value="true" />
+      <option name="ADD_SOURCE_ROOTS" value="true" />
+      <EXTENSION ID="PythonCoverageRunConfigurationExtension" runner="coverage.py" />
+      <option name="SCRIPT_NAME" value="$PROJECT_DIR$/src/dataset.py" />
+      <option name="PARAMETERS" value="" />
+      <option name="SHOW_COMMAND_LINE" value="false" />
+      <option name="EMULATE_TERMINAL" value="false" />
+      <option name="MODULE_MODE" value="false" />
+      <option name="REDIRECT_INPUT" value="false" />
+      <option name="INPUT_FILE" value="" />
+      <method v="2" />
+    </configuration>
+    <configuration name="dataset1" type="PythonConfigurationType" factoryName="Python" temporary="true" nameIsGenerated="true">
+      <module name="centernet_det" />
+      <option name="INTERPRETER_OPTIONS" value="" />
+      <option name="PARENT_ENVS" value="true" />
+      <envs>
+        <env name="PYTHONUNBUFFERED" value="1" />
+        <env name="LD_LIBRARY_PATH" value="/usr/local/Ascend/add-ons/:/usr/local/Ascend/fwkacllib/lib64:/usr/local/Ascend/driver/lib64:/usr/local/Ascend/opp/op_impl/built-in/ai_core/tbe/op_tiling:" />
+        <env name="TBE_IMPL_PATH" value="/usr/local/Ascend/opp/op_impl/built-in/ai_core/tbe" />
+        <env name="ASCEND_OPP_PATH" value="/usr/local/Ascend/opp" />
+        <env name="PYTHONPATH" value="/usr/local/Ascend/opp/op_impl/built-in/ai_core/tbe:" />
+        <env name="PATH" value="&quot;/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin&quot;" />
+      </envs>
+      <option name="SDK_HOME" value="" />
+      <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/src" />
+      <option name="IS_MODULE_SDK" value="true" />
+      <option name="ADD_CONTENT_ROOTS" value="true" />
+      <option name="ADD_SOURCE_ROOTS" value="true" />
+      <EXTENSION ID="PythonCoverageRunConfigurationExtension" runner="coverage.py" />
+      <option name="SCRIPT_NAME" value="$PROJECT_DIR$/src/dataset1.py" />
+      <option name="PARAMETERS" value="" />
+      <option name="SHOW_COMMAND_LINE" value="false" />
+      <option name="EMULATE_TERMINAL" value="false" />
+      <option name="MODULE_MODE" value="false" />
+      <option name="REDIRECT_INPUT" value="false" />
+      <option name="INPUT_FILE" value="" />
+      <method v="2" />
+    </configuration>
+    <configuration name="eval" type="PythonConfigurationType" factoryName="Python" temporary="true" nameIsGenerated="true">
+      <module name="centernet_det" />
+      <option name="INTERPRETER_OPTIONS" value="" />
+      <option name="PARENT_ENVS" value="true" />
+      <envs>
+        <env name="PYTHONUNBUFFERED" value="1" />
+        <env name="LD_LIBRARY_PATH" value="/usr/local/Ascend/add-ons/:/usr/local/Ascend/fwkacllib/lib64:/usr/local/Ascend/driver/lib64:/usr/local/Ascend/opp/op_impl/built-in/ai_core/tbe/op_tiling:" />
+        <env name="TBE_IMPL_PATH" value="/usr/local/Ascend/opp/op_impl/built-in/ai_core/tbe" />
+        <env name="ASCEND_OPP_PATH" value="/usr/local/Ascend/opp" />
+        <env name="PYTHONPATH" value="/usr/local/Ascend/opp/op_impl/built-in/ai_core/tbe:" />
+        <env name="PATH" value="&quot;/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin&quot;" />
+      </envs>
+      <option name="SDK_HOME" value="" />
+      <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$" />
+      <option name="IS_MODULE_SDK" value="true" />
+      <option name="ADD_CONTENT_ROOTS" value="true" />
+      <option name="ADD_SOURCE_ROOTS" value="true" />
+      <EXTENSION ID="PythonCoverageRunConfigurationExtension" runner="coverage.py" />
+      <option name="SCRIPT_NAME" value="$PROJECT_DIR$/eval.py" />
+      <option name="PARAMETERS" value="" />
+      <option name="SHOW_COMMAND_LINE" value="false" />
+      <option name="EMULATE_TERMINAL" value="false" />
+      <option name="MODULE_MODE" value="false" />
+      <option name="REDIRECT_INPUT" value="false" />
+      <option name="INPUT_FILE" value="" />
+      <method v="2" />
+    </configuration>
+    <configuration name="train" type="PythonConfigurationType" factoryName="Python" temporary="true" nameIsGenerated="true">
+      <module name="centernet_det" />
+      <option name="INTERPRETER_OPTIONS" value="" />
+      <option name="PARENT_ENVS" value="true" />
+      <envs>
+        <env name="PYTHONUNBUFFERED" value="1" />
+        <env name="LD_LIBRARY_PATH" value="/usr/local/Ascend/add-ons/:/usr/local/Ascend/fwkacllib/lib64:/usr/local/Ascend/driver/lib64:/usr/local/Ascend/opp/op_impl/built-in/ai_core/tbe/op_tiling:" />
+        <env name="TBE_IMPL_PATH" value="/usr/local/Ascend/opp/op_impl/built-in/ai_core/tbe" />
+        <env name="ASCEND_OPP_PATH" value="/usr/local/Ascend/opp" />
+        <env name="PYTHONPATH" value="/usr/local/Ascend/opp/op_impl/built-in/ai_core/tbe:" />
+        <env name="PATH" value="&quot;/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin&quot;" />
+      </envs>
+      <option name="SDK_HOME" value="sshConfig://root@183.129.171.130:7450 password/usr/bin/python" />
+      <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$" />
+      <option name="IS_MODULE_SDK" value="false" />
+      <option name="ADD_CONTENT_ROOTS" value="true" />
+      <option name="ADD_SOURCE_ROOTS" value="true" />
+      <EXTENSION ID="PythonCoverageRunConfigurationExtension" runner="coverage.py" />
+      <option name="SCRIPT_NAME" value="$PROJECT_DIR$/train.py" />
+      <option name="PARAMETERS" value="" />
+      <option name="SHOW_COMMAND_LINE" value="false" />
+      <option name="EMULATE_TERMINAL" value="false" />
+      <option name="MODULE_MODE" value="false" />
+      <option name="REDIRECT_INPUT" value="false" />
+      <option name="INPUT_FILE" value="" />
+      <method v="2" />
+    </configuration>
+    <configuration name="Doctests in get_distribute_train_cmd" type="tests" factoryName="Doctests" temporary="true" nameIsGenerated="true">
+      <module name="centernet_det" />
+      <option name="INTERPRETER_OPTIONS" value="" />
+      <option name="PARENT_ENVS" value="true" />
+      <option name="SDK_HOME" value="" />
+      <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/scripts/ascend_distributed_launcher" />
+      <option name="IS_MODULE_SDK" value="true" />
+      <option name="ADD_CONTENT_ROOTS" value="true" />
+      <option name="ADD_SOURCE_ROOTS" value="true" />
+      <EXTENSION ID="PythonCoverageRunConfigurationExtension" runner="coverage.py" />
+      <option name="SCRIPT_NAME" value="$PROJECT_DIR$/scripts/ascend_distributed_launcher/get_distribute_train_cmd.py" />
+      <option name="CLASS_NAME" value="" />
+      <option name="METHOD_NAME" value="" />
+      <option name="FOLDER_NAME" value="" />
+      <option name="TEST_TYPE" value="TEST_SCRIPT" />
+      <option name="PATTERN" value="" />
+      <option name="USE_PATTERN" value="false" />
+      <method v="2" />
+    </configuration>
+    <list>
+      <item itemvalue="Python.train" />
+      <item itemvalue="Python.eval" />
+      <item itemvalue="Python.dataset" />
+      <item itemvalue="Python.dataset1" />
+      <item itemvalue="Python tests.Doctests in get_distribute_train_cmd" />
+    </list>
+    <recent_temporary>
+      <list>
+        <item itemvalue="Python.dataset" />
+        <item itemvalue="Python tests.Doctests in get_distribute_train_cmd" />
+        <item itemvalue="Python.eval" />
+        <item itemvalue="Python.train" />
+        <item itemvalue="Python.dataset1" />
+      </list>
+    </recent_temporary>
+  </component>
+  <component name="SvnConfiguration">
+    <configuration />
+  </component>
+  <component name="TaskManager">
+    <task active="true" id="Default" summary="Default task">
+      <changelist id="7cda7d12-20f5-4d5c-8508-d29e25aec716" name="Default Changelist" comment="" />
+      <created>1612352402977</created>
+      <option name="number" value="Default" />
+      <option name="presentableId" value="Default" />
+      <updated>1612352402977</updated>
+      <workItem from="1612352416374" duration="102059000" />
+      <workItem from="1613632901230" duration="90015000" />
+      <workItem from="1614085159697" duration="14046000" />
+      <workItem from="1614168450576" duration="20408000" />
+      <workItem from="1614321103549" duration="45013000" />
+      <workItem from="1614602508035" duration="24934000" />
+      <workItem from="1614690368913" duration="767000" />
+      <workItem from="1614761773684" duration="4803000" />
+      <workItem from="1614834413781" duration="68000" />
+      <workItem from="1614846788429" duration="12102000" />
+      <workItem from="1615038188360" duration="19022000" />
+      <workItem from="1615110543326" duration="21765000" />
+      <workItem from="1615208016777" duration="40445000" />
+      <workItem from="1615585946071" duration="4147000" />
+      <workItem from="1615816264864" duration="264000" />
+      <workItem from="1615808070953" duration="2059000" />
+      <workItem from="1615983268128" duration="22708000" />
+      <workItem from="1616075071003" duration="599000" />
+      <workItem from="1616116705512" duration="4080000" />
+      <workItem from="1616132573257" duration="11143000" />
+      <workItem from="1616228113821" duration="28196000" />
+      <workItem from="1616313005714" duration="20146000" />
+      <workItem from="1616421525894" duration="11770000" />
+      <workItem from="1616481836202" duration="2692000" />
+      <workItem from="1616511476513" duration="12637000" />
+      <workItem from="1616588410518" duration="7192000" />
+      <workItem from="1616654021485" duration="14263000" />
+      <workItem from="1616730349300" duration="61662000" />
+      <workItem from="1617026693710" duration="4168000" />
+    </task>
+    <servers />
+  </component>
+  <component name="TypeScriptGeneratedFilesManager">
+    <option name="version" value="2" />
+  </component>
+  <component name="WindowStateProjectService">
+    <state x="577" y="187" key="#SSH_Configurations" timestamp="1613652451443">
+      <screen x="65" y="24" width="1855" height="1056" />
+    </state>
+    <state x="577" y="187" key="#SSH_Configurations/65.24.1855.1056@65.24.1855.1056" timestamp="1613652451443" />
+    <state x="382" y="121" key="#com.intellij.execution.impl.EditConfigurationsDialog" timestamp="1617024148642">
+      <screen x="65" y="24" width="1855" height="1056" />
+    </state>
+    <state x="382" y="121" key="#com.intellij.execution.impl.EditConfigurationsDialog/65.24.1855.1056@65.24.1855.1056" timestamp="1617024148642" />
+    <state x="454" y="332" key="#com.intellij.fileTypes.FileTypeChooser" timestamp="1616854236411">
+      <screen x="65" y="24" width="1855" height="1056" />
+    </state>
+    <state x="454" y="332" key="#com.intellij.fileTypes.FileTypeChooser/65.24.1855.1056@65.24.1855.1056" timestamp="1616854236411" />
+    <state width="1747" height="580" key="DebuggerActiveHint" timestamp="1616300831365">
+      <screen x="65" y="24" width="1855" height="1056" />
+    </state>
+    <state width="1747" height="580" key="DebuggerActiveHint/65.24.1855.1056@65.24.1855.1056" timestamp="1616300831365" />
+    <state x="65" y="24" width="1855" height="1056" key="EnvironmentVariablesDialog" timestamp="1612664816439">
+      <screen x="65" y="24" width="1855" height="1056" />
+    </state>
+    <state x="65" y="24" width="1855" height="1056" key="EnvironmentVariablesDialog/65.24.1855.1056@65.24.1855.1056" timestamp="1612664816439" />
+    <state x="678" y="309" width="424" height="482" key="FileChooserDialogImpl" timestamp="1617026412680">
+      <screen x="65" y="24" width="1855" height="1056" />
+    </state>
+    <state x="678" y="309" width="424" height="482" key="FileChooserDialogImpl/65.24.1855.1056@65.24.1855.1056" timestamp="1617026412680" />
+    <state width="1801" height="331" key="GridCell.Tab.-1.bottom" timestamp="1613811067549">
+      <screen x="65" y="24" width="1855" height="1056" />
+    </state>
+    <state width="1801" height="331" key="GridCell.Tab.-1.bottom/65.24.1855.1056@65.24.1855.1056" timestamp="1613811067549" />
+    <state width="1801" height="331" key="GridCell.Tab.-1.center" timestamp="1613811067549">
+      <screen x="65" y="24" width="1855" height="1056" />
+    </state>
+    <state width="1801" height="331" key="GridCell.Tab.-1.center/65.24.1855.1056@65.24.1855.1056" timestamp="1613811067549" />
+    <state width="1801" height="331" key="GridCell.Tab.-1.left" timestamp="1613811067548">
+      <screen x="65" y="24" width="1855" height="1056" />
+    </state>
+    <state width="1801" height="331" key="GridCell.Tab.-1.left/65.24.1855.1056@65.24.1855.1056" timestamp="1613811067548" />
+    <state width="1801" height="331" key="GridCell.Tab.-1.right" timestamp="1613811067549">
+      <screen x="65" y="24" width="1855" height="1056" />
+    </state>
+    <state width="1801" height="331" key="GridCell.Tab.-1.right/65.24.1855.1056@65.24.1855.1056" timestamp="1613811067549" />
+    <state width="1801" height="243" key="GridCell.Tab.0.bottom" timestamp="1617087884929">
+      <screen x="65" y="24" width="1855" height="1056" />
+    </state>
+    <state width="1801" height="243" key="GridCell.Tab.0.bottom/65.24.1855.1056@65.24.1855.1056" timestamp="1617087884929" />
+    <state width="1801" height="243" key="GridCell.Tab.0.center" timestamp="1617087884929">
+      <screen x="65" y="24" width="1855" height="1056" />
+    </state>
+    <state width="1801" height="243" key="GridCell.Tab.0.center/65.24.1855.1056@65.24.1855.1056" timestamp="1617087884929" />
+    <state width="1801" height="243" key="GridCell.Tab.0.left" timestamp="1617087884928">
+      <screen x="65" y="24" width="1855" height="1056" />
+    </state>
+    <state width="1801" height="243" key="GridCell.Tab.0.left/65.24.1855.1056@65.24.1855.1056" timestamp="1617087884928" />
+    <state width="1801" height="243" key="GridCell.Tab.0.right" timestamp="1617087884929">
+      <screen x="65" y="24" width="1855" height="1056" />
+    </state>
+    <state width="1801" height="243" key="GridCell.Tab.0.right/65.24.1855.1056@65.24.1855.1056" timestamp="1617087884929" />
+    <state width="1801" height="243" key="GridCell.Tab.1.bottom" timestamp="1617087842187">
+      <screen x="65" y="24" width="1855" height="1056" />
+    </state>
+    <state width="1801" height="243" key="GridCell.Tab.1.bottom/65.24.1855.1056@65.24.1855.1056" timestamp="1617087842187" />
+    <state width="1801" height="243" key="GridCell.Tab.1.center" timestamp="1617087842187">
+      <screen x="65" y="24" width="1855" height="1056" />
+    </state>
+    <state width="1801" height="243" key="GridCell.Tab.1.center/65.24.1855.1056@65.24.1855.1056" timestamp="1617087842187" />
+    <state width="1801" height="243" key="GridCell.Tab.1.left" timestamp="1617087842187">
+      <screen x="65" y="24" width="1855" height="1056" />
+    </state>
+    <state width="1801" height="243" key="GridCell.Tab.1.left/65.24.1855.1056@65.24.1855.1056" timestamp="1617087842187" />
+    <state width="1801" height="243" key="GridCell.Tab.1.right" timestamp="1617087842187">
+      <screen x="65" y="24" width="1855" height="1056" />
+    </state>
+    <state width="1801" height="243" key="GridCell.Tab.1.right/65.24.1855.1056@65.24.1855.1056" timestamp="1617087842187" />
+    <state x="523" y="94" key="SettingsEditor" timestamp="1617024512791">
+      <screen x="65" y="24" width="1855" height="1056" />
+    </state>
+    <state x="523" y="94" key="SettingsEditor/65.24.1855.1056@65.24.1855.1056" timestamp="1617024512791" />
+    <state width="927" height="541" key="XDebugger.FullValuePopup" timestamp="1616298105316">
+      <screen x="65" y="24" width="1855" height="1056" />
+    </state>
+    <state width="927" height="541" key="XDebugger.FullValuePopup/65.24.1855.1056@65.24.1855.1056" timestamp="1616298105316" />
+    <state x="524" y="200" key="com.intellij.xdebugger.impl.breakpoints.ui.BreakpointsDialogFactory$2" timestamp="1616119727627">
+      <screen x="65" y="24" width="1855" height="1056" />
+    </state>
+    <state x="524" y="200" key="com.intellij.xdebugger.impl.breakpoints.ui.BreakpointsDialogFactory$2/65.24.1855.1056@65.24.1855.1056" timestamp="1616119727627" />
+    <state x="761" y="433" key="com.jetbrains.plugins.remotesdk.ui.RemoteMappingsConfiguration" timestamp="1612353090588">
+      <screen x="65" y="24" width="1855" height="1056" />
+    </state>
+    <state x="761" y="433" key="com.jetbrains.plugins.remotesdk.ui.RemoteMappingsConfiguration/65.24.1855.1056@65.24.1855.1056" timestamp="1612353090588" />
+    <state x="385" y="505" width="950" height="551" maximized="true" key="dock-window-1" timestamp="1617028031609">
+      <screen x="65" y="24" width="1855" height="1056" />
+    </state>
+    <state x="385" y="505" width="950" height="551" maximized="true" key="dock-window-1/65.24.1855.1056@65.24.1855.1056" timestamp="1617028031609" />
+    <state x="722" y="446" key="vcs.readOnlyHandler.ReadOnlyStatusDialog" timestamp="1616829118795">
+      <screen x="65" y="24" width="1855" height="1056" />
+    </state>
+    <state x="722" y="446" key="vcs.readOnlyHandler.ReadOnlyStatusDialog/65.24.1855.1056@65.24.1855.1056" timestamp="1616829118795" />
+  </component>
+  <component name="XDebuggerManager">
+    <breakpoint-manager>
+      <breakpoints>
+        <line-breakpoint suspend="THREAD" type="python-line">
+          <url>file://$PROJECT_DIR$/src/utils.py</url>
+          <line>597</line>
+          <option name="timeStamp" value="57" />
+        </line-breakpoint>
+        <line-breakpoint enabled="true" suspend="THREAD" type="python-line">
+          <url>file://$PROJECT_DIR$/src/dataset.py</url>
+          <line>397</line>
+          <option name="timeStamp" value="80" />
+        </line-breakpoint>
+        <line-breakpoint enabled="true" suspend="THREAD" type="python-line">
+          <url>remoteDeploymentFS://&lt;e49fa279-337b-4931-bca0-6ab2b789ba81&gt;/home/hp/ubuntu/centernet_det/src/dataset1.py</url>
+          <line>364</line>
+          <option name="timeStamp" value="93" />
+        </line-breakpoint>
+        <line-breakpoint enabled="true" suspend="THREAD" type="python-line">
+          <url>remoteDeploymentFS://&lt;e49fa279-337b-4931-bca0-6ab2b789ba81&gt;/home/hp/ubuntu/centernet_det/src/dataset1.py</url>
+          <line>363</line>
+          <option name="timeStamp" value="94" />
+        </line-breakpoint>
+        <line-breakpoint enabled="true" suspend="THREAD" type="python-line">
+          <url>remoteDeploymentFS://&lt;e49fa279-337b-4931-bca0-6ab2b789ba81&gt;/home/hp/ubuntu/centernet_det/src/dataset1.py</url>
+          <line>362</line>
+          <option name="timeStamp" value="95" />
+        </line-breakpoint>
+        <line-breakpoint enabled="true" suspend="THREAD" type="python-line">
+          <url>remoteDeploymentFS://&lt;e49fa279-337b-4931-bca0-6ab2b789ba81&gt;/home/czh/centernet_det/src/dataset1.py</url>
+          <line>19</line>
+          <option name="timeStamp" value="96" />
+        </line-breakpoint>
+        <line-breakpoint enabled="true" suspend="THREAD" type="python-line">
+          <url>file://$PROJECT_DIR$/src/dataset.py</url>
+          <line>157</line>
+          <option name="timeStamp" value="100" />
+        </line-breakpoint>
+        <line-breakpoint enabled="true" suspend="THREAD" type="python-line">
+          <url>file://$PROJECT_DIR$/src/dataset.py</url>
+          <line>233</line>
+          <option name="timeStamp" value="110" />
+        </line-breakpoint>
+        <line-breakpoint enabled="true" suspend="THREAD" type="python-line">
+          <url>file://$PROJECT_DIR$/eval.py</url>
+          <line>153</line>
+          <option name="timeStamp" value="111" />
+        </line-breakpoint>
+        <line-breakpoint enabled="true" suspend="THREAD" type="python-line">
+          <url>file://$PROJECT_DIR$/eval.py</url>
+          <line>124</line>
+          <option name="timeStamp" value="112" />
+        </line-breakpoint>
+        <line-breakpoint enabled="true" suspend="THREAD" type="python-line">
+          <url>file://$PROJECT_DIR$/src/visual.py</url>
+          <line>134</line>
+          <option name="timeStamp" value="113" />
+        </line-breakpoint>
+        <line-breakpoint enabled="true" suspend="THREAD" type="python-line">
+          <url>file://$PROJECT_DIR$/src/visual.py</url>
+          <line>127</line>
+          <option name="timeStamp" value="115" />
+        </line-breakpoint>
+        <line-breakpoint enabled="true" suspend="THREAD" type="python-line">
+          <url>file://$PROJECT_DIR$/train.py</url>
+          <line>193</line>
+          <option name="timeStamp" value="116" />
+        </line-breakpoint>
+        <line-breakpoint enabled="true" suspend="THREAD" type="python-line">
+          <url>file://$PROJECT_DIR$/train.py</url>
+          <line>201</line>
+          <option name="timeStamp" value="117" />
+        </line-breakpoint>
+        <line-breakpoint enabled="true" suspend="THREAD" type="python-line">
+          <url>file://$PROJECT_DIR$/src/centernet_det.py</url>
+          <line>177</line>
+          <option name="timeStamp" value="120" />
+        </line-breakpoint>
+        <line-breakpoint enabled="true" suspend="THREAD" type="python-line">
+          <url>remoteDeploymentFS://&lt;e49fa279-337b-4931-bca0-6ab2b789ba81&gt;/home/czh/centernet_det/eval.py</url>
+          <line>18</line>
+          <option name="timeStamp" value="122" />
+        </line-breakpoint>
+        <line-breakpoint enabled="true" suspend="THREAD" type="python-line">
+          <url>file://$PROJECT_DIR$/src/dataset.py</url>
+          <line>143</line>
+          <option name="timeStamp" value="123" />
+        </line-breakpoint>
+      </breakpoints>
+    </breakpoint-manager>
+  </component>
+  <component name="com.intellij.coverage.CoverageDataManagerImpl">
+    <SUITE FILE_PATH="coverage/centernet_det$Doctest_parse_args.coverage" NAME="Doctest parse_args Coverage Results" MODIFIED="1612419847115" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="true" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$/src" />
+    <SUITE FILE_PATH="coverage/centernet_det$decode.coverage" NAME="decode Coverage Results" MODIFIED="1612355438573" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="true" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$/src" />
+    <SUITE FILE_PATH="coverage/centernet_det$centernet_hourglass_test.coverage" NAME="centernet_hourglass_test Coverage Results" MODIFIED="1614672625362" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="true" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$/src" />
+    <SUITE FILE_PATH="coverage/centernet_det$2.coverage" NAME="2 Coverage Results" MODIFIED="1614665914772" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="true" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$" />
+    <SUITE FILE_PATH="coverage/centernet_det$Doctests_in_get_distribute_train_cmd.coverage" NAME="Doctests in get_distribute_train_cmd Coverage Results" MODIFIED="1617024135439" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="true" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$/scripts/ascend_distributed_launcher" />
+    <SUITE FILE_PATH="coverage/centernet_det$centernet_det.coverage" NAME="centernet_det Coverage Results" MODIFIED="1614674397336" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="true" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$/src" />
+    <SUITE FILE_PATH="coverage/centernet_det$train_test.coverage" NAME="train Coverage Results" MODIFIED="1612418533866" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="true" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$" />
+    <SUITE FILE_PATH="coverage/centernet_det$train.coverage" NAME="train Coverage Results" MODIFIED="1616747566895" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="true" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$" />
+    <SUITE FILE_PATH="coverage/centernet_det$dataset1.coverage" NAME="dataset1 Coverage Results" MODIFIED="1616295670886" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="true" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$/src" />
+    <SUITE FILE_PATH="coverage/centernet_det$1.coverage" NAME="1 Coverage Results" MODIFIED="1616256249839" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="true" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$" />
+    <SUITE FILE_PATH="coverage/centernet_det$eval.coverage" NAME="eval Coverage Results" MODIFIED="1616856147293" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="true" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$" />
+    <SUITE FILE_PATH="coverage/centernet_det$dataset.coverage" NAME="dataset Coverage Results" MODIFIED="1617087842069" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="true" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$/src" />
+  </component>
+</project>
