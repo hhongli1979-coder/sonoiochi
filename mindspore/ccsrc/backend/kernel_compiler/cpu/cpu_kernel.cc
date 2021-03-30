@@ -83,7 +83,7 @@ void CPUKernelUtils::GetElementNumEveryDim(const std::vector<size_t> &shape, std
 
 void CPUKernelUtils::ParallelFor(const CTask &task, size_t count) {
   auto max_thread_num = common::ThreadPool::GetInstance().GetSyncRunThreadNum();
-  const float block_size = 128.0;
+  const float block_size = 2560.0;
   size_t thread_num = count < block_size * max_thread_num ? std::ceil(count / block_size) : max_thread_num;
   std::vector<common::Task> tasks;
   size_t start = 0;
