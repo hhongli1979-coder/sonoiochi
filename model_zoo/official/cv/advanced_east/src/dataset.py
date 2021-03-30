@@ -88,3 +88,7 @@ def load_adEAST_dataset(mindrecord_file, batch_size=64, device_num=8, rank_id=0,
     batch_num = ds.get_dataset_size()
     ds = ds.shuffle(batch_num)
     return ds, batch_num
+
+if __name__ == '__main__':
+    transImage2Mind(os.path.join(cfg.data_dir, cfg.mindsrecord_train_file))
+    transImage2Mind(os.path.join(cfg.data_dir, cfg.mindsrecord_test_file), is_val=True)

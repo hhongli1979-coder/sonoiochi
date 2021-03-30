@@ -35,12 +35,13 @@ This model contains features extractor, features merging branch, and output laye
     │   ├── dataset.py                        // dataset
     │   ├── label.py                          // label data
     │   ├── logging.py                        // logging
-    │   ├── losses.py                         // define network
+    │   ├── losses.py                         // define loss
     │   ├── model.py                          // define network
     │   ├── nms.py                            // nms
     │   ├── predict.py                        // predict verteices of image
-    │   ├── preprocess.py                     // pre-process data,  resize image
+    │   ├── preprocess.py                     // pre-process data, resize image
     │   ├── score.py                          // scoring
+    ├── data_preprocess.py                    // preprocess data
     ├── train.py                              // training
     ├── eval.py                               // evaluation
 ```
@@ -97,6 +98,7 @@ python eval.py --device_target="GPU" --device_id=[DEVICE_ID] --ckpt ckpt_filenam
 ### Data preprocess
 
 Resize all the images to fixed size, and convert the label information(the vertex of text box) into the format used in training and evaluation, then the Mindsrecord files are generated.
+To achieve this, you need to execute data_preprocess.py.
 
 ### Training
 

@@ -41,6 +41,7 @@ AdvancedEAST 由EAST [EAST:An Efficient and Accurate Scene Text Detector](https:
     │   ├── predict.py                        // 为图片计算预测的文字框
     │   ├── preprocess.py                     // 预处理数据
     │   ├── score.py                          // 计算准确率、召回率、F score
+    ├── data_preprocess.py                    // 输出预处理，生成Mindrecord
     ├── train.py                              // 训练脚本
     ├── eval.py                               // 评估脚本
 ```
@@ -95,7 +96,8 @@ python eval.py --device_target="GPU" --device_id=[DEVICE_ID] --ckpt ckpt_filenam
 
 ### 数据预处理
 
-将所有图片进行缩放，缩放到指定大小，将所有的标签信息（文本框顶点信息）制作成用于训练的格式，把训练集和验证集数据生成对应的mindsrecord文件。
+将所有图片进行缩放，缩放到指定大小，将所有的标签信息（文本框顶点信息）制作成用于训练的格式，把训练集和验证集数据生成对应的mindrecord文件。
+下载并解压数据以及配置好config之后，运行data_preprocess.py以生成mindrecord文件。
 
 ### 训练
 

@@ -28,11 +28,9 @@ from mindspore.train.serialization import load_param_into_net, load_checkpoint
 from mindspore.common import set_seed
 
 from src.logging import get_logger
-from src.dataset import load_adEAST_dataset, transImage2Mind
+from src.dataset import load_adEAST_dataset
 from src.model import get_AdvancedEast_net
 from src.config import config as cfg
-from src.preprocess import preprocess
-from src.label import process_label
 
 set_seed(1)
 
@@ -106,20 +104,6 @@ if __name__ == '__main__':
     args.outputs_dir = os.path.join(args.ckpt_path,
                                     datetime.datetime.now().strftime('%Y-%m-%d_time_%H_%M_%S'))
     args.logger = get_logger(args.outputs_dir, args.rank)
-
-
-    # create data
-
-    if not os.path.exists(os.path.join(args.data_dir, args.train_image_dir_name)):
-        print('{} doesn\'t exist'.format(os.path.join(args.data_dir, args.train_image_dir_name)))
-        preprocess()
-        process_label()
-    if not os.path.exists(os.path.join(args.data_dir, args.mindsrecord_train_file)):
-        print('{} doesn\'t exist'.format(os.path.join(args.data_dir, args.mindsrecord_train_file)))
-        transImage2Mind(os.path.join(cfg.data_dir, cfg.mindsrecord_train_file))
-    if not os.path.exists(os.path.join(args.data_dir, args.mindsrecord_test_file)):
-        print('{} doesn\'t exist'.format(os.path.join(args.data_dir, args.mindsrecord_test_file)))
-        transImage2Mind(os.path.join(cfg.data_dir, cfg.mindsrecord_test_file), is_val=True)
 
     # dataset
 
