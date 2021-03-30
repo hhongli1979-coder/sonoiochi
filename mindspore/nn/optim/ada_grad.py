@@ -42,6 +42,16 @@ class Adagrad(Optimizer):
     Adagrad is an online Learning and Stochastic Optimization.
     Refer to paper `Efficient Learning using Forward-Backward Splitting
     <https://proceedings.neurips.cc/paper/2009/file/621bf66ddb7c962aa0d22ac97d69b793-Paper.pdf>`_.
+    The updating formulas are as follows,
+
+    .. math::
+        \begin{array}{ll} \\
+            h = h + g^2\\
+            w_{t+1} = w_{t} - \alpha*\frac{1}{\sqrt{h}}*g
+        \end{array}
+
+    :math:`h` represents the cumulative sum of gradient squared, :math:`g` represents `gradients`.
+    :math:`\alpha` represents `learning_rate`, :math:`w` represents `params`.
 
     Note:
         When separating parameter groups, the weight decay in each group will be applied on the parameters if the
