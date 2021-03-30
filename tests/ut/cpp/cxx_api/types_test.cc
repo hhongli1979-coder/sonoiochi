@@ -141,6 +141,20 @@ TEST_F(TestCxxApiTypes, test_tensor_creator_function_SUCCESS) {
   MSTensor::DestroyTensorPtr(tensor);
 }
 
+TEST_F(TestCxxApiTypes, test_device_tensor_creator_function_SUCCESS) {
+  std::vector<int32_t> data = {1, 2, 3, 4};
+  MSTensor *tensor =
+    MSTensor::CreateDeviceTensor("", DataType::kNumberTypeInt32, {4}, data.data(), data.size() * sizeof(int32_t));
+  ASSERT_TRUE(tensor != nullptr);
+  data = {3, 4, 5, 6};
+  auto value = tensor->Data();
+  int32_t *p = (int32_t *)value.get();
+  for (size_t i = 0; i < data.size(); ++i) {
+    ASSERT_EQ(p[i], data[i]);
+  }
+  MSTensor::DestroyTensorPtr(tensor);
+}
+
 TEST_F(TestCxxApiTypes, test_tensor_string_tensor_SUCCESS) {
   std::string tensor_name = "tensor_name";
   std::vector<std::string> origin_strs;

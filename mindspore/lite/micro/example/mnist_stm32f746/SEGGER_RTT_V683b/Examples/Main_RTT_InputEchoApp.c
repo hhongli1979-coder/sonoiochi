@@ -63,11 +63,10 @@ volatile int _Delay;
 static char r;
 
 /*********************************************************************
-*
-*       main
-*/
+ *
+ *       main
+ */
 void main(void) {
-
   SEGGER_RTT_WriteString(0, "SEGGER Real-Time-Terminal Sample\r\n");
   SEGGER_RTT_ConfigUpBuffer(0, NULL, NULL, 0, SEGGER_RTT_MODE_NO_BLOCK_SKIP);
   do {

@@ -61,9 +61,9 @@ volatile int _Cnt;
 volatile int _Delay;
 
 /*********************************************************************
-*
-*       main
-*/
+ *
+ *       main
+ */
 void main(void) {
   int r;
   int CancelOp;
@@ -72,8 +72,10 @@ void main(void) {
     _Cnt = 0;
 
     SEGGER_RTT_WriteString(0, "SEGGER Real-Time-Terminal Sample\r\n");
-    SEGGER_RTT_WriteString(0, "Press <1> to continue in blocking mode (Application waits if necessary, no data lost)\r\n");
-    SEGGER_RTT_WriteString(0, "Press <2> to continue in non-blocking mode (Application does not wait, data lost if fifo full)\r\n");
+    SEGGER_RTT_WriteString(0,
+                           "Press <1> to continue in blocking mode (Application waits if necessary, no data lost)\r\n");
+    SEGGER_RTT_WriteString(
+      0, "Press <2> to continue in non-blocking mode (Application does not wait, data lost if fifo full)\r\n");
     do {
       r = SEGGER_RTT_WaitKey();
     } while ((r != '1') && (r != '2'));
@@ -86,7 +88,7 @@ void main(void) {
     }
     CancelOp = 0;
     do {
-      //for (_Delay = 0; _Delay < 10000; _Delay++);
+      // for (_Delay = 0; _Delay < 10000; _Delay++);
       SEGGER_RTT_printf(0, "Count: %d. Press <Space> to get back to menu.\r\n", _Cnt++);
       r = SEGGER_RTT_HasKey();
       if (r) {
