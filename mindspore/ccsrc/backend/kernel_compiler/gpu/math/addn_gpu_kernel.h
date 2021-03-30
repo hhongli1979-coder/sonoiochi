@@ -108,7 +108,7 @@ class AddNGpuFwdKernel : public GpuKernel {
     for (size_t i = input_shape.size(); i < 4; i++) {
       (void)input_shape.insert(input_shape.begin(), 1);
     }
-    int dimA[4];
+    int dimA[input_shape.size()];
     for (size_t i = 0; i < input_shape.size(); i++) {
       dimA[i] = SizeToInt(input_shape[i]);
     }
