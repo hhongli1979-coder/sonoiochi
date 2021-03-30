@@ -359,7 +359,11 @@ void FuncGraph::CopyFuncGraphCNodesIndex(const FuncGraphPtr &source) {
   auto &others = source->func_graph_cnodes_index();
   for (auto it = others.begin(); it != others.end(); it++) {
     // Ignore the user graph who may own itself.
-    auto fg = it->first->first->func_graph();
+    auto c_node = it->first->first.lock();
+    if (c_node == nullptr) {
+      continue;
+    }
+    auto fg = c_node->func_graph();
     MS_EXCEPTION_IF_NULL(fg);
     if (fg.get() != this) {
       AddFuncGraphCNodeIndex(it->first, it->second);
@@ -384,7 +388,7 @@ void FuncGraph::DropFuncGraphCNodeIndex(CNodeIndexPairPtr pair) {
     } else {
       func_graph_cnodes_index_[pair]--;
       if (func_graph_cnodes_index_[pair] < 0) {
-        MS_LOG(EXCEPTION) << "Count of CNode/Index '" << pair->first << "/" << pair->second
+        MS_LOG(EXCEPTION) << "Count of CNode/Index '" << pair->first.lock() << "/" << pair->second
                           << "' dec from 0. NodeInfo: " << trace::GetDebugInfo(debug_info());
       }
     }

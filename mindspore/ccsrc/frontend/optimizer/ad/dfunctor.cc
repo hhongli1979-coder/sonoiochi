@@ -829,7 +829,11 @@ static std::pair<CNodePtr, CNodePtr> FindPrimalJPair(const FuncGraphManagerPtr &
   auto &node_user_map = manager->node_users();
   // Search primal graph user cnodes.
   for (auto &entry : primal_graph->func_graph_cnodes_index()) {
-    auto cnode = entry.first->first->cast<CNodePtr>();
+    auto anf_node = entry.first->first.lock();
+    if (anf_node == nullptr) {
+      continue;
+    }
+    auto cnode = anf_node->cast<CNodePtr>();
     auto index = entry.first->second;
     if (index == 0) {
       // To find real calling.

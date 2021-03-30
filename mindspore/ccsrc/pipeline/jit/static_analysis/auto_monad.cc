@@ -745,7 +745,11 @@ class SideEffectFinder {
         continue;
       }
       // Caller cnode.
-      auto cnode = dyn_cast<CNode>(user.first->first);
+      auto anf_node = user.first->first.lock();
+      if (anf_node == nullptr) {
+        continue;
+      }
+      auto cnode = dyn_cast<CNode>(anf_node);
       if (cnode && input_index < cnode->size()) {
         handler(cnode->input(input_index));
       }

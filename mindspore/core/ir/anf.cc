@@ -38,6 +38,16 @@ CNode::CNode(const std::vector<AnfNodePtr> &inputs, const FuncGraphPtr &func_gra
       output_value_(std::make_pair(nullptr, "")),
       input_tensor_num_(-1) {}
 
+CNode::CNode(const std::vector<AnfNodePtr> &inputs, const VarPtr &func_graph_as_var)
+    : AnfNode(nullptr),
+      inputs_(inputs),
+      func_graph_as_var_(func_graph_as_var),
+      stop_gradient_(false),
+      input_tensor_num_(-1) {}
+
+CNode::~CNode() {
+}
+
 // Check if CNode is an apply with the specific Primitive.
 bool CNode::IsApply(const PrimitivePtr &value) const {
   if (value == nullptr) {
