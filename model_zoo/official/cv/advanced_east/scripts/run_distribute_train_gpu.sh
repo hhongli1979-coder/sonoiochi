@@ -20,7 +20,7 @@ echo "bash run_distribute_train_gpu.sh"
 echo "for example: bash run_distribute_train_gpu.sh"
 echo "=============================================================================================================="
 
-  mpirun -n 8 --output-filename log_output --merge-stderr-to-stdout \
+  mpirun -n 8 --output-filename log_output --merge-stderr-to-stdout --allow-run-as-root\
   python train.py  \
     --device_target="GPU" \
     --is_distributed=1 > output.train.log 2>&1 &
