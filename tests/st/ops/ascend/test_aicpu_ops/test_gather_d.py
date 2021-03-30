@@ -46,19 +46,21 @@ def test_net():
                          [465, 904, 521, 824, 607, 669],
                          [156, 539, 56, 159, 916, 566],
                          [122, 676, 714, 261, 19, 936]]), mindspore.int32)
-    index = Tensor(np.array([[0, 0, 0, 1, 1],
-                             [0, 0, 0, 1, 4],
-                             [0, 0, 0, 1, -1],
-                             [1, 1, 1, 0, 0]]), mindspore.int32)
+    index = Tensor(np.array([[0, 0, 0, 1, 1, 0],
+                             [0, 0, 0, 1, 4, 0],
+                             [0, 0, 0, 1, -1, 0],
+                             [0, 0, 0, 1, -1, 0],
+                             [1, 1, 1, 0, 0, 1]]), mindspore.int32)
     dim = 0
     net = Net(dim)
     out = net(x, index)
     print(out.asnumpy())
 
-    expect_out = np.array([[772, 231, 508, 696, 482],
-                           [772, 231, 508, 696, 19],
-                           [772, 231, 508, 696, 19],
-                           [923, 210, 480, 545, 615]])
+    expect_out = np.array([[772, 231, 508, 696, 482, 249],
+                           [772, 231, 508, 696, 19, 249],
+                           [772, 231, 508, 696, 19, 249],
+                           [772, 231, 508, 696, 19, 249],
+                           [923, 210, 480, 545, 615, 761]])
     assert np.array_equal(out.asnumpy(), expect_out)
 
 
@@ -68,19 +70,21 @@ def test_net_bool():
                          [0, 0, 1, 1, 0, 1],
                          [1, 0, 1, 1, 0, 0],
                          [1, 1, 1, 1, 0, 0]]), mindspore.bool_)
-    index = Tensor(np.array([[0, 0, 0, 1, 1],
-                             [0, 0, 0, 1, 4],
-                             [0, 0, 0, 1, -1],
-                             [1, 1, 1, 0, 0]]), mindspore.int32)
+    index = Tensor(np.array([[0, 0, 0, 1, 1, 0],
+                             [0, 0, 0, 1, 4, 0],
+                             [0, 0, 0, 1, -1, 0],
+                             [0, 0, 0, 1, -1, 0],
+                             [1, 1, 1, 0, 0, 1]]), mindspore.int32)
     dim = 0
     net = Net(dim)
     out = net(x, index)
     print(out.asnumpy())
 
-    expect_out = np.array([[0, 1, 0, 0, 1],
-                           [0, 1, 0, 0, 0],
-                           [0, 1, 0, 0, 0],
-                           [0, 1, 0, 0, 1]]).astype(np.bool)
+    expect_out = np.array([[0, 1, 0, 0, 1, 0],
+                           [0, 1, 0, 0, 0, 0],
+                           [0, 1, 0, 0, 0, 0],
+                           [0, 1, 0, 0, 0, 0],
+                           [0, 1, 0, 0, 1, 0]]).astype(np.bool)
     assert np.array_equal(out.asnumpy(), expect_out)
 
 

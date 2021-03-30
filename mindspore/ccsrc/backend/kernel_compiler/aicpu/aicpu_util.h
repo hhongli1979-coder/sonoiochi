@@ -58,9 +58,65 @@ constexpr auto kPadAndShift = "PadAndShift";
 constexpr auto kCustRunApi = "RunCpuKernel";
 constexpr auto kDropout2D = "Dropout2D";
 constexpr auto kDropout3D = "Dropout3D";
+constexpr auto kCast = "Cast";
+constexpr auto kComputeAccidentalHits = "ComputeAccidentalHits";
+constexpr auto kCropAndResize = "CropAndResize";
+constexpr auto kCTCGreedyDecoder = "CTCGreedyDecoder";
+constexpr auto kCTCLoss = "CTCLoss";
+constexpr auto kDropoutGenMask = "DropoutGenMask";
+constexpr auto kEmbeddingLookup = "EmbeddingLookup";
+constexpr auto kExpandDims = "ExpandDims";
+constexpr auto kFlatten = "Flatten";
+constexpr auto kFusedSparseAdam = "FusedSparseAdam";
+constexpr auto kFusedSparseFtrl = "FusedSparseFtrl";
+constexpr auto kFusedSparseLazyAdam = "FusedSparseLazyAdam";
+constexpr auto kFusedSparseProximalAdagrad = "FusedSparseProximalAdagrad";
+// constexpr auto kGatherD = "GatherD";
+constexpr auto kGatherDGrad = "GatherDGrad";
+// constexpr auto kIdentity = "Identity";
+constexpr auto kIsFinite = "IsFinite";
+constexpr auto kLogUniformCandidateSampler = "LogUniformCandidateSampler";
+// constexpr auto kMeshgrid = "Meshgrid";
+constexpr auto kMirrorPad = "MirrorPad";
+constexpr auto kMirrorPadGrad = "MirrorPadGrad";
+constexpr auto kNoRepeatNGram = "NoRepeatNGram";
+constexpr auto kPadding = "Padding";
+constexpr auto kRandomCategorical = "RandomCategorical";
+constexpr auto kRandomChoiceWithMask = "RandomChoiceWithMask";
+constexpr auto kRandperm = "Randperm";
+constexpr auto kReshape = "Reshape";
+constexpr auto kReverseSequence = "ReverseSequence";
+constexpr auto kRNNTLoss = "RNNTLoss";
+constexpr auto kScatter = "Scatter";
+constexpr auto kSqueeze = "Squeeze";
+// constexpr auto kStackInit = "StackInit";
+// constexpr auto kStackPush = "StackPush";
+// constexpr auto kStackPop = "StackPop";
+// constexpr auto kStackDestroy = "StackDestroy";
+// constexpr auto kStack = "Stack";
+constexpr auto kStridedSlice = "StridedSlice";
+constexpr auto kStridedSliceGrad = "StridedSliceGrad";
+// constexpr auto kTopK = "TopK";
+constexpr auto kTransData = "TransData";
+constexpr auto kUniformCandidateSampler = "UniformCandidateSampler";
+constexpr auto kUnique = "Unique";
+
 const std::set<std::string> kCustAiCpuKernelOps{kIdentity};
 const std::set<std::string> kCacheKernelOps{kUpdateCache, kCacheSwapTable, kSubAndFilter,
-                                            kPadAndShift, kDropout3D,      kDropout2D};
+                                            kPadAndShift, kDropout3D,      kDropout2D,
+                                            kCast, kComputeAccidentalHits, kCropAndResize,
+                                            kCTCGreedyDecoder, kCTCLoss, kDropoutGenMask,
+                                            kEmbeddingLookup, kExpandDims, kFlatten,
+                                            kFusedSparseAdam, kFusedSparseFtrl, kFusedSparseLazyAdam,
+                                            kFusedSparseProximalAdagrad, kGatherD, kGatherDGrad,
+                                            kIdentity, kIsFinite, kLogUniformCandidateSampler,
+                                            kMeshgrid, kMirrorPad, kMirrorPadGrad,
+                                            kNoRepeatNGram, kPadding, kRandomCategorical,
+                                            kRandomChoiceWithMask, kRandperm, kReshape,
+                                            kReverseSequence, kRNNTLoss, kSqueeze,
+                                            kStackInit, kStackPush, kStackPop, kStackDestroy,
+                                            kStridedSlice, kStridedSliceGrad, kTopK, kTopKV2,
+                                            kTransData, kUniformCandidateSampler, kUnique};
 
 struct AicpuParamHead {
   uint32_t length;         // Total length: include cunstom message
