@@ -152,6 +152,8 @@ if __name__ == '__main__':
             param_dict[key] = Parameter(tensor, key)
         load_param_into_net(net, param_dict)
 
+    net.to_float(mstype.float16)
+
     loss = LossNet()
     lr = Tensor(dynamic_lr(config, dataset_size), mstype.float32)
 

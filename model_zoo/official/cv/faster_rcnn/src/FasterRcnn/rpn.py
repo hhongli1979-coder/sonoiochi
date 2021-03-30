@@ -182,7 +182,7 @@ class RPN(nn.Cell):
         for i in range(num_layers):
             rpn_layer.append(RpnRegClsBlock(in_channels, feat_channels, num_anchors, cls_out_channels, \
                                             weight_conv, bias_conv, weight_cls, \
-                                            bias_cls, weight_reg, bias_reg))
+                                            bias_cls, weight_reg, bias_reg).to_float(mstype.float16))
 
         for i in range(1, num_layers):
             rpn_layer[i].rpn_conv.weight = rpn_layer[0].rpn_conv.weight
@@ -250,6 +250,7 @@ class RPN(nn.Cell):
                                                                                            mstype.bool_),
                                                                                  anchor_using_list, gt_valids_i)
 
+                bbox_target = self.cast(bbox_target, self.ms_type)
                 bbox_weight = self.cast(bbox_weight, self.ms_type)
                 label = self.cast(label, self.ms_type)
                 label_weight = self.cast(label_weight, self.ms_type)
@@ -286,8 +287,8 @@ class RPN(nn.Cell):
                 label_ = F.stop_gradient(label_with_batchsize)
                 label_weight_ = F.stop_gradient(label_weight_with_batchsize)
 
-                cls_score_i = rpn_cls_score[i]
-                reg_score_i = rpn_bbox_pred[i]
+                cls_score_i = self.cast(rpn_cls_score[i], self.ms_type)
+                reg_score_i = self.cast(rpn_bbox_pred[i], self.ms_type)
 
                 loss_cls = self.loss_cls(cls_score_i, label_)
                 loss_cls_item = loss_cls * label_weight_
