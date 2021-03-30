@@ -43,7 +43,6 @@ int LiteSession::CompileGraph(lite::Model *model) {
   return ret;
 }
 
-
 int LiteSession::RunGraph(const KernelCallBack &before, const KernelCallBack &after) {
   const void *inputs_data[inputs_.size()];
   for (size_t i = 0; i < inputs_.size(); ++i) {
@@ -147,4 +146,3 @@ session::LiteSession *session::LiteSession::CreateSession(const char *model_buf,
   return session;
 }
 }  // namespace mindspore
-

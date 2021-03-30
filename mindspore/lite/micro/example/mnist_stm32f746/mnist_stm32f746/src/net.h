@@ -19,30 +19,30 @@
 extern "C" {
 #endif
 /**
-  * set input tensors
-  * @param inputs, the input data ptr's array of the model, the tensors' count of input may be greater than one.
-  * @param num, the input data's number of the model.
-  **/
+ * set input tensors
+ * @param inputs, the input data ptr's array of the model, the tensors' count of input may be greater than one.
+ * @param num, the input data's number of the model.
+ **/
 int SetInputs(const void **inputs, int num);
 
 int CopyOutputsData(void **outputs, int num);
 
 /**
-  * get the memory space size of the inference.
-  **/
+ * get the memory space size of the inference.
+ **/
 int GetBufferSize();
 /**
-  * set the memory space for the inference
-  **/
+ * set the memory space for the inference
+ **/
 int SetBuffer(void *buffer);
 
 /**
-  * free the memory of packed weights, and set the membuf buffer and input address to NULL
-  **/
+ * free the memory of packed weights, and set the membuf buffer and input address to NULL
+ **/
 void FreeResource();
 /**
-  * net inference function
-  **/
+ * net inference function
+ **/
 void Inference();
 
 #ifdef __cplusplus
