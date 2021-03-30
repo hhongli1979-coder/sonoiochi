@@ -389,6 +389,7 @@ Status ModelProcess::CheckAndInitInput(const std::vector<MSTensor> &inputs) {
     void *input_buffer = nullptr;
     if (!is_run_on_device_) {
       if (input.IsDevice()) {
+        MS_LOG(INFO)<<"is device";
         info.cur_device_data = data;
         input_buffer = info.cur_device_data;
       } else {
