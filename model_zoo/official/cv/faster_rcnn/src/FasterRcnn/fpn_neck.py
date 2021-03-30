@@ -24,13 +24,13 @@ from mindspore.common.initializer import initializer
 
 def bias_init_zeros(shape):
     """Bias init method."""
-    return Tensor(np.array(np.zeros(shape).astype(np.float32)))
+    return Tensor(np.array(np.zeros(shape).astype(np.float32)), dtype=mstype.float32)
 
 
 def _conv(in_channels, out_channels, kernel_size=3, stride=1, padding=0, pad_mode='pad'):
     """Conv2D wrapper."""
     shape = (out_channels, in_channels, kernel_size, kernel_size)
-    weights = initializer("XavierUniform", shape=shape, dtype=mstype.float32).to_tensor()
+    weights = initializer("XavierUniform", shape=shape, dtype=mstype.float32)
     shape_bias = (out_channels,)
     biass = bias_init_zeros(shape_bias)
     return nn.Conv2d(in_channels, out_channels,
@@ -78,15 +78,18 @@ class FeatPyramidNeck(nn.Cell):
         self.fpn_convs_ = []
 
         for _, channel in enumerate(in_channels):
-            l_conv = _conv(channel, out_channels, kernel_size=1, stride=1, padding=0, pad_mode='valid')
-            fpn_conv = _conv(out_channels, out_channels, kernel_size=3, stride=1, padding=0, pad_mode='same')
+            l_conv = _conv(channel, out_channels, kernel_size=1, stride=1,
+                           padding=0, pad_mode='valid').to_float(mstype.float16)
+            fpn_conv = _conv(out_channels, out_channels, kernel_size=3, stride=1,
+                             padding=0, pad_mode='same').to_float(mstype.float16)
             self.lateral_convs_list_.append(l_conv)
             self.fpn_convs_.append(fpn_conv)
         self.lateral_convs_list = nn.layer.CellList(self.lateral_convs_list_)
         self.fpn_convs_list = nn.layer.CellList(self.fpn_convs_)
-        self.interpolate1 = P.ResizeNearestNeighbor((48, 80))
-        self.interpolate2 = P.ResizeNearestNeighbor((96, 160))
-        self.interpolate3 = P.ResizeNearestNeighbor((192, 320))
+        self.interpolate1 = P.ResizeBilinear((48, 80))
+        self.interpolate2 = P.ResizeBilinear((96, 160))
+        self.interpolate3 = P.ResizeBilinear((192, 320))
+        self.cast = P.Cast()
         self.maxpool = P.MaxPool(kernel_size=1, strides=2, pad_mode="same")
 
     def construct(self, inputs):
@@ -95,9 +98,9 @@ class FeatPyramidNeck(nn.Cell):
             x += (self.lateral_convs_list[i](inputs[i]),)
 
         y = (x[3],)
-        y = y + (x[2] + self.interpolate1(y[self.fpn_layer - 4]),)
-        y = y + (x[1] + self.interpolate2(y[self.fpn_layer - 3]),)
-        y = y + (x[0] + self.interpolate3(y[self.fpn_layer - 2]),)
+        y = y + (x[2] + self.cast(self.interpolate1(y[self.fpn_layer - 4]), mstype.float16),)
+        y = y + (x[1] + self.cast(self.interpolate2(y[self.fpn_layer - 3]), mstype.float16),)
+        y = y + (x[0] + self.cast(self.interpolate3(y[self.fpn_layer - 2]), mstype.float16),)
 
         z = ()
         for i in range(self.fpn_layer - 1, -1, -1):

@@ -226,15 +226,8 @@ def resize_column_test(img, img_shape, gt_bboxes, gt_label, gt_num):
     img_data = img
     img_data, w_scale, h_scale = mmcv.imresize(
         img_data, (config.img_width, config.img_height), return_scale=True)
-    scale_factor = np.array(
-        [w_scale, h_scale, w_scale, h_scale], dtype=np.float32)
     img_shape = np.append(img_shape, (h_scale, w_scale))
     img_shape = np.asarray(img_shape, dtype=np.float32)
-
-    gt_bboxes = gt_bboxes * scale_factor
-
-    gt_bboxes[:, 0::2] = np.clip(gt_bboxes[:, 0::2], 0, img_shape[1] - 1)
-    gt_bboxes[:, 1::2] = np.clip(gt_bboxes[:, 1::2], 0, img_shape[0] - 1)
 
     return (img_data, img_shape, gt_bboxes, gt_label, gt_num)
 
@@ -269,9 +262,9 @@ def flip_column(img, img_shape, gt_bboxes, gt_label, gt_num):
 def transpose_column(img, img_shape, gt_bboxes, gt_label, gt_num):
     """transpose operation for image"""
     img_data = img.transpose(2, 0, 1).copy()
-    img_data = img_data.astype(np.float32)
-    img_shape = img_shape.astype(np.float32)
-    gt_bboxes = gt_bboxes.astype(np.float32)
+    img_data = img_data.astype(np.float16)
+    img_shape = img_shape.astype(np.float16)
+    gt_bboxes = gt_bboxes.astype(np.float16)
     gt_label = gt_label.astype(np.int32)
     gt_num = gt_num.astype(np.bool)
 
@@ -294,9 +287,19 @@ def expand_column(img, img_shape, gt_bboxes, gt_label, gt_num):
     return (img, img_shape, gt_bboxes, gt_label, gt_num)
 
 
+def pad_to_max(img, img_shape, gt_bboxes, gt_label, gt_num, instance_count):
+    pad_max_number = config.max_instance_count
+    gt_box_new = np.pad(gt_bboxes, ((0, pad_max_number - instance_count), (0, 0)), mode="constant", constant_values=0)
+    gt_label_new = np.pad(gt_label, ((0, pad_max_number - instance_count)), mode="constant", constant_values=-1)
+    gt_iscrowd_new = np.pad(gt_num, ((0, pad_max_number - instance_count)), mode="constant", constant_values=1)
+    gt_iscrowd_new_revert = ~(gt_iscrowd_new.astype(np.bool))
+
+    return img, img_shape, gt_box_new, gt_label_new, gt_iscrowd_new_revert
+
+
 def preprocess_fn(image, box, is_training):
     """Preprocess function for dataset."""
-    def _infer_data(image_bgr, image_shape, gt_box_new, gt_label_new, gt_iscrowd_new_revert):
+    def _infer_data(image_bgr, image_shape, gt_box_new, gt_label_new, gt_iscrowd_new_revert, instance_count):
         image_shape = image_shape[:2]
         input_data = image_bgr, image_shape, gt_box_new, gt_label_new, gt_iscrowd_new_revert
 
@@ -305,7 +308,7 @@ def preprocess_fn(image, box, is_training):
         else:
             input_data = resize_column_test(*input_data)
         input_data = imnormalize_column(*input_data)
-
+        input_data = pad_to_max(*input_data, instance_count)
         output_data = transpose_column(*input_data)
         return output_data
 
@@ -316,22 +319,17 @@ def preprocess_fn(image, box, is_training):
         image_bgr[:, :, 1] = image[:, :, 1]
         image_bgr[:, :, 2] = image[:, :, 0]
         image_shape = image_bgr.shape[:2]
+        instance_count = box.shape[0]
         gt_box = box[:, :4]
         gt_label = box[:, 4]
         gt_iscrowd = box[:, 5]
 
-        pad_max_number = 128
-        gt_box_new = np.pad(gt_box, ((0, pad_max_number - box.shape[0]), (0, 0)), mode="constant", constant_values=0)
-        gt_label_new = np.pad(gt_label, ((0, pad_max_number - box.shape[0])), mode="constant", constant_values=-1)
-        gt_iscrowd_new = np.pad(gt_iscrowd, ((0, pad_max_number - box.shape[0])), mode="constant", constant_values=1)
-        gt_iscrowd_new_revert = (~(gt_iscrowd_new.astype(np.bool))).astype(np.int32)
-
         if not is_training:
-            return _infer_data(image_bgr, image_shape, gt_box_new, gt_label_new, gt_iscrowd_new_revert)
+            return _infer_data(image_bgr, image_shape, gt_box, gt_label, gt_iscrowd, instance_count)
 
         flip = (np.random.rand() < config.flip_ratio)
         expand = (np.random.rand() < config.expand_ratio)
-        input_data = image_bgr, image_shape, gt_box_new, gt_label_new, gt_iscrowd_new_revert
+        input_data = image_bgr, image_shape, gt_box, gt_label, gt_iscrowd
 
         if expand:
             input_data = expand_column(*input_data)
@@ -343,6 +341,7 @@ def preprocess_fn(image, box, is_training):
         if flip:
             input_data = flip_column(*input_data)
 
+        input_data = pad_to_max(*input_data, instance_count)
         output_data = transpose_column(*input_data)
         return output_data
 
