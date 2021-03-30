@@ -206,6 +206,7 @@ union PrimitiveType {
     LayerNormGrad,
     ResizeGrad,
     Splice,
+    Call,
 }
 
 table Abs {
@@ -1093,4 +1094,7 @@ table Splice {
     context: [long];
     forward_indexes: [long];
     output_dim: long;
+}
+
+table Call {
 }
