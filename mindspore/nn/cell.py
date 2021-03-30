@@ -94,6 +94,7 @@ class Cell(Cell_):
         self._create_time = int(time.time() * 1e9)
         self.phase_prefix = ""
         self.parameter_broadcast_done = False
+        self.phase_set = set()
         init_pipeline()
 
         # call gc to release GE session resources used by non-used cell objects
@@ -269,7 +270,8 @@ class Cell(Cell_):
         if context.get_context is not None and context.get_context("mode") == context.PYNATIVE_MODE:
             _pynative_exec.del_cell(str(id(self)))
         if hasattr(self, "_create_time"):
-            _executor.del_net_res(str(self._create_time))
+            for phase in self.phase_set:
+                _executor.del_net_res(phase)
 
     def __delattr__(self, name):
         if name in self._params:
@@ -592,7 +594,8 @@ class Cell(Cell_):
         Args:
             inputs (tuple): Input parameters.
         """
-        _executor.compile(self, *inputs, phase=self.phase, auto_parallel_mode=self._auto_parallel_mode)
+        phase, _ = _executor.compile(self, *inputs, phase=self.phase, auto_parallel_mode=self._auto_parallel_mode)
+        self.phase_set.add(phase)
 
     def compile_and_run(self, *inputs):
         """
