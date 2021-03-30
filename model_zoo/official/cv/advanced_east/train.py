@@ -28,9 +28,11 @@ from mindspore.train.serialization import load_param_into_net, load_checkpoint
 from mindspore.common import set_seed
 
 from src.logging import get_logger
-from src.dataset import load_adEAST_dataset
+from src.dataset import load_adEAST_dataset, transImage2Mind
 from src.model import get_AdvancedEast_net
 from src.config import config as cfg
+from src.preprocess import preprocess
+from src.label import process_label
 
 set_seed(1)
 
