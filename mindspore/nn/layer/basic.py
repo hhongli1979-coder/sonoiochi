@@ -422,10 +422,10 @@ class ClipByNorm(Cell):
             intermediate = x * clip_norm
 
         max_norm = self.max_op(l2norm, clip_norm)
-        if _need_reduce_all(self.axis):
-            max_norm = self.expand_dims(max_norm, -1)
+        # if _need_reduce_all(self.axis):
+        #     max_norm = self.expand_dims(max_norm, -1)
         values_clip = self.cast(intermediate, mstype.float32) / max_norm
-        values_clip = self.reshape(values_clip, self.shape(x))
+        # values_clip = self.reshape(values_clip, self.shape(x))
         values_clip = identity(values_clip)
         return values_clip
 
