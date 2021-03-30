@@ -103,10 +103,10 @@ bool ReduceCPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inputs,
     auto task = [this, &base_iter, input_addr, output_addr, stride](size_t start, size_t end) {
       auto iter = base_iter;
       iter.SetPos(start * stride);
-      for (int i = start; i < end; ++i) {
+      for (size_t i = start; i < end; ++i) {
         output_addr[i] = input_addr[iter.GetPos()];
         iter.GenNextPos();
-        for (size_t v = 1; v < stride; ++v) {
+        for (size_t j = 1; j < stride; ++j) {
           reduce_func_(input_addr, iter.GetPos(), &output_addr[i]);
           iter.GenNextPos();
         }
