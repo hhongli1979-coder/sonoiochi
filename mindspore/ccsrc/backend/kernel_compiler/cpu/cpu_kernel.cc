@@ -83,7 +83,7 @@ void CPUKernelUtils::GetElementNumEveryDim(const std::vector<size_t> &shape, std
 
 void CPUKernelUtils::ParallelFor(const CTask &task, size_t count) {
   auto max_thread_num = common::ThreadPool::GetInstance().GetSyncRunThreadNum();
-  const float block_size = 2560.0;
+  const float block_size = 128.0;
   size_t thread_num = count < block_size * max_thread_num ? std::ceil(count / block_size) : max_thread_num;
   std::vector<common::Task> tasks;
   size_t start = 0;
@@ -120,7 +120,7 @@ std::vector<size_t> CPUKernelUtils::FlatShapeByAxis(const std::vector<size_t> &s
 }
 
 BroadcastIterator::BroadcastIterator(std::vector<size_t> input_shape_a, std::vector<size_t> input_shape_b,
-                                     std::vector<size_t> output_shape, size_t pos)
+                                     std::vector<size_t> output_shape)
     : input_shape_a_(std::move(input_shape_a)),
       input_shape_b_(std::move(input_shape_b)),
       output_shape_(std::move(output_shape)) {
@@ -135,6 +135,9 @@ BroadcastIterator::BroadcastIterator(std::vector<size_t> input_shape_a, std::vec
 
   // Init output coordinate by pos and Calculate first input pos by coordinate
   coordinates_.resize(output_dimension_);
+}
+
+void BroadcastIterator::SetPos(size_t pos) {
   for (int i = output_dimension_ - 1; i >= 0 && pos != 0; --i) {
     coordinates_[i] = pos % output_shape_[i];
     input_pos_[0] += coordinates_[i] * input_strides_a_[i];
@@ -189,7 +192,7 @@ void BroadcastIterator::InitStrides() {
                  [](const auto &a, const auto &b) { return b == 1 ? 0 : a; });
 }
 
-TransposeIterator::TransposeIterator(std::vector<size_t> output_shape, std::vector<size_t> axes, size_t pos,
+TransposeIterator::TransposeIterator(std::vector<size_t> output_shape, std::vector<size_t> axes,
                                      const std::vector<size_t> &input_shape)
     : shape_(std::move(output_shape)), axes_(std::move(axes)) {
   // Calculate strides
@@ -209,6 +212,9 @@ TransposeIterator::TransposeIterator(std::vector<size_t> output_shape, std::vect
 
   // Calculate coordinate by pos
   coordinates_.resize(dimension_);
+}
+
+void TransposeIterator::SetPos(size_t pos) {
   for (int i = dimension_ - 1; i >= 0 && pos != 0; --i) {
     coordinates_[i] = pos % shape_[i];
     pos_ += coordinates_[i] * strides_[i];

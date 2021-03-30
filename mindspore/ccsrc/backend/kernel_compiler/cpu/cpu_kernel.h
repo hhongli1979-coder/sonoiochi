@@ -149,9 +149,10 @@ class CPUKernelUtils {
 class BroadcastIterator {
  public:
   BroadcastIterator(std::vector<size_t> input_shape_a, std::vector<size_t> input_shape_b,
-                    std::vector<size_t> output_shape, size_t pos);
+                    std::vector<size_t> output_shape);
   inline size_t GetInputPosA() const { return input_pos_[0]; }
   inline size_t GetInputPosB() const { return input_pos_[1]; }
+  void SetPos(size_t pos);
   void GenNextPos();
 
  private:
@@ -172,9 +173,9 @@ class BroadcastIterator {
 
 class TransposeIterator {
  public:
-  TransposeIterator(std::vector<size_t> output_shape, std::vector<size_t> axes, size_t pos,
-                    const std::vector<size_t> &input_shape);
+  TransposeIterator(std::vector<size_t> output_shape, std::vector<size_t> axes, const std::vector<size_t> &input_shape);
   inline size_t GetPos() const { return pos_; };
+  void SetPos(size_t pos);
   void GenNextPos();
 
  private:

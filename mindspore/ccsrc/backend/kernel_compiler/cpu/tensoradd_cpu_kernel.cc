@@ -43,8 +43,10 @@ bool TensorAddCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
       }
     };
   } else {  // Broadcast
-    task = [this, output_addr, input_addr_a, input_addr_b](size_t start, size_t end) {
-      BroadcastIterator iter(input_shape_a_, input_shape_b_, output_shape_, start);
+    BroadcastIterator base_iter(input_shape_a_, input_shape_b_, output_shape_);
+    task = [&base_iter, output_addr, input_addr_a, input_addr_b](size_t start, size_t end) {
+      auto iter = base_iter;
+      iter.SetPos(start);
       for (size_t i = start; i < end; ++i) {
         output_addr[i] = input_addr_a[iter.GetInputPosA()] + input_addr_b[iter.GetInputPosB()];
         iter.GenNextPos();

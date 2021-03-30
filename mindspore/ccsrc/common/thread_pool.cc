@@ -67,9 +67,9 @@ ThreadPool::ThreadPool() {
   if (max_thread_num_ < 1) {
     max_thread_num_ = 1;
   }
-//  if (max_thread_num_ > kMaxThreadNum) {
-//    max_thread_num_ = kMaxThreadNum;
-//  }
+  if (max_thread_num_ > kMaxThreadNum) {
+    max_thread_num_ = kMaxThreadNum;
+  }
 }
 
 bool ThreadPool::SetThreadPool(int config_thread_num) {

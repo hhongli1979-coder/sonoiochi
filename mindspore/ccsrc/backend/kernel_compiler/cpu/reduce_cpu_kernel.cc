@@ -99,18 +99,23 @@ bool ReduceCPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inputs,
       transpose_shape[i] = input_shape_[axes[i]];
     }
     size_t output_size = outputs[0]->size / sizeof(T);
-    TransposeIterator iter(transpose_shape, std::move(axes), 0, input_shape_);
-    for (size_t i = 0; i < output_size; ++i) {
-      output_addr[i] = input_addr[iter.GetPos()];
-      iter.GenNextPos();
-      for (size_t v = 1; v < stride; ++v) {
-        reduce_func_(input_addr, iter.GetPos(), &output_addr[i]);
+    TransposeIterator base_iter(transpose_shape, std::move(axes), input_shape_);
+    auto task = [this, &base_iter, input_addr, output_addr, stride](size_t start, size_t end) {
+      auto iter = base_iter;
+      iter.SetPos(start * stride);
+      for (int i = start; i < end; ++i) {
+        output_addr[i] = input_addr[iter.GetPos()];
         iter.GenNextPos();
+        for (size_t v = 1; v < stride; ++v) {
+          reduce_func_(input_addr, iter.GetPos(), &output_addr[i]);
+          iter.GenNextPos();
+        }
+        if (reduce_type_ == 4) {  // 4 is reduce mean
+          output_addr[i] /= stride;
+        }
       }
-      if (reduce_type_ == 4) {  // 4 is reduce mean
-        output_addr[i] /= stride;
-      }
-    }
+    };
+    CPUKernelUtils::ParallelFor(task, output_size);
   }
   return true;
 }
