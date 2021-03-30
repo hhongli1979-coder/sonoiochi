@@ -46,12 +46,12 @@ class Adagrad(Optimizer):
 
     .. math::
         \begin{array}{ll} \\
-            h = h + g*g\\
-            w = w - \alpha*\frac{1}{\sqrt{h}}*g
+            h = h + g^2\\
+            w_{t+1} = w_{t} - \alpha*\frac{1}{\sqrt{h}}*g
         \end{array}
 
-    :math:`h` represents the Cumulative square gradient, :math:`g` represents `gradients`,
-    :math:`\alpha` represents `learning_rate`, :math:`w` represents `params`,
+    :math:`h` represents the cumulative sum of gradient squared, :math:`g` represents `gradients`.
+    :math:`\alpha` represents `learning_rate`, :math:`w` represents `params`.
 
     Note:
         When separating parameter groups, the weight decay in each group will be applied on the parameters if the
