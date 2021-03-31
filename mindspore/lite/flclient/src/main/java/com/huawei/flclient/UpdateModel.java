@@ -81,7 +81,7 @@ public class UpdateModel {
                case DPEncrypt:
                    // todo jxl in secureProtocol.dpMaskModel()
                    try {
-                       int[] fmOffsetsPW = secureProtocol.dpMaskModel(builder);
+                       int[] fmOffsetsPW = secureProtocol.microDPMaskModel(builder);
                        this.fmOffset = RequestUpdateModel.createFeatureMapVector(builder, fmOffsetsPW);
                        System.out.println("[Encrypt] DP mask model ok!");
                        return this;
@@ -115,7 +115,7 @@ public class UpdateModel {
                 case DPEncrypt:
                     // todo jxl in secureProtocol.dpMaskModel()
                     try {
-                        int[] fmOffsetsPW = secureProtocol.dpMaskModel(builder);
+                        int[] fmOffsetsPW = secureProtocol.dpMaskModel(builder, modelName);
                         this.fmOffset = RequestUpdateModel.createFeatureMapVector(builder, fmOffsetsPW);
                         System.out.println("[Encrypt] DP mask model ok!");
                         return this;
@@ -126,7 +126,7 @@ public class UpdateModel {
                 case NotEncrypt:
                 default:
                     LiteTrain train = LiteTrain.getInstance();
-                    int[] fmOffsets = train.getFeaturesMap(modelName, this.builder);
+                    int[] fmOffsets = train.getSeralizeFeaturesMap(modelName, this.builder);
                     this.fmOffset = RequestUpdateModel.createFeatureMapVector(builder, fmOffsets);
                     return this;
             }

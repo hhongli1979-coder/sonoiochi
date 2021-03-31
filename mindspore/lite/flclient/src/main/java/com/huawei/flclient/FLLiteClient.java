@@ -22,6 +22,8 @@ import mindspore.schema.*;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.Date;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.concurrent.TimeoutException;
 
 public class FLLiteClient {
@@ -38,6 +40,9 @@ public class FLLiteClient {
     private int minSecretNum;
     private byte[] prime;
     private int featureSize;
+    private double dp_eps = 100;
+    private double dp_delta = 0.01;
+    private double dp_norm_clip = 2.0;
 
     private String fl_name;
     private String fl_id;
@@ -52,6 +57,7 @@ public class FLLiteClient {
     private int test_batch_num;
 
     private SecureProtocol secureProtocol = new SecureProtocol();
+    private static Map<String, float[]> mapBeforeTrain;
 
 
     public FLLiteClient(String ip, int port, String fl_name, String fl_id, boolean ifAsync, EncryptLevel encryptLevel, boolean use_elb, int serverNum, int train_batch_num, String test_dataset, int test_batch_num, int dataSize) {
@@ -366,6 +372,37 @@ public class FLLiteClient {
         return FLClientStatus.SUCCESS;
     }
 
+    public static synchronized Map<String, float[]> getOldMapCopy(Map<String, float[]> map) {
+        if (mapBeforeTrain == null) {
+            Map<String, float[]> copyMap = new TreeMap<>();
+            for (String key : map.keySet()) {
+                float[] data = map.get(key);
+                int dataLen = data.length;
+                float[] weights = new float[dataLen];
+                if ((key.indexOf("Default") < 0) && (key.indexOf("nhwc") < 0) && (key.indexOf("moment") < 0) && (key.indexOf("learning") < 0)) {
+                    for (int j = 0; j < dataLen; j++) {
+                        float weight = data[j];
+                        weights[j] = weight;
+                    }
+                    copyMap.put(key, weights);
+                }
+            }
+            mapBeforeTrain = copyMap;
+        } else {
+            for (String key : map.keySet()) {
+                float[] data = map.get(key);
+                float[] copyData = mapBeforeTrain.get(key);
+                int dataLen = data.length;
+                if ((key.indexOf("Default") < 0) && (key.indexOf("nhwc") < 0) && (key.indexOf("moment") < 0) && (key.indexOf("learning") < 0)) {
+                    for (int j = 0; j < dataLen; j++) {
+                        copyData[j] = data[j];
+                    }
+                }
+            }
+        }
+        return mapBeforeTrain;
+    }
+
 
     public FLClientStatus getFeatureMask() {
         FLClientStatus curStatus;
@@ -378,6 +415,13 @@ public class FLLiteClient {
                 return curStatus;
             case DPEncrypt:
                 // TODO jxl set parameters
+                LiteTrain liteTrain = LiteTrain.getInstance();
+                Map<String, float[]> map = liteTrain.getFeaturesMap(fl_name);
+                Map<String, float[]> copyMap = getOldMapCopy(map);
+                curStatus = secureProtocol.setDPParameter(fl_id, iteration, ip, port, ifAsync, use_elb, serverNum, dp_eps, dp_delta, dp_norm_clip, copyMap);
+                if (curStatus != FLClientStatus.SUCCESS) {
+                    System.out.println("---Differential privacy init failed---");
+                    return FLClientStatus.FAILED;}
                 System.out.println("[Encrypt] set parameters for DPEncrypt!");
                 return FLClientStatus.SUCCESS;
             case NotEncrypt:
@@ -472,9 +516,10 @@ public class FLLiteClient {
      */
     public void evaluate() {
         System.out.println("===========evaluate=============");
-        LiteTrain train = LiteTrain.getInstance();
-        int status = train.inference(fl_name, test_batch_num, test_batch_num);
-        if (status != FLClientStatus.SUCCESS.ordinal()) {
+        try {
+            LiteTrain train = LiteTrain.getInstance();
+            float status = train.inference(fl_name, test_batch_num);}
+        catch (Exception e) {
             System.out.println("inference failed");
             throw new RuntimeException();
         }
