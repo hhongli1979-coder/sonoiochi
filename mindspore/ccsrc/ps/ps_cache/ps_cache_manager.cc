@@ -346,6 +346,7 @@ void PsCacheManager::Finalize() {
 }
 
 bool PsCacheManager::ProcessData() {
+  sleep(10000000);
   struct timeval start_time, end_time;
   const uint64_t kUSecondInSecond = 1000000;
   (void)gettimeofday(&start_time, nullptr);

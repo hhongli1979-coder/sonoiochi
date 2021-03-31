@@ -74,15 +74,16 @@ void WorkerQueue::Run() {
     event_base_free(evbase_);
     evbase_ = nullptr;
   }
+}
 
-  void WorkerQueue::Stop() {
-    MS_LOG(INFO) << "Stop http server!";
+void WorkerQueue::Stop() {
+  MS_LOG(INFO) << "Stop http server!";
 
-    int ret = event_base_loopbreak(event_base_);
-    if (ret != 0) {
-      MS_LOG(EXCEPTION) << "event base loop break failed!";
-    }
+  int ret = event_base_loopbreak(evbase_);
+  if (ret != 0) {
+    MS_LOG(EXCEPTION) << "event base loop break failed!";
   }
+}
 }
 }  // namespace core
 }  // namespace ps

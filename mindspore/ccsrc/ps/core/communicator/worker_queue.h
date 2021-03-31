@@ -29,10 +29,10 @@ namespace ps {
 namespace core {
 using OnRequestReceive = std::function<void(std::shared_ptr<HttpMessageHandler>)>;
 class WorkerQueue {
-  explicit WorkerQueue() : evbase_(nullptr) {}
-  virtual ~WorkerQueue = default;
-
  public:
+  explicit WorkerQueue() : evbase_(nullptr) {}
+  virtual ~WorkerQueue() = default;
+
   bool Init(int fd, std::unordered_map<std::string, OnRequestReceive *> handlers);
   void Run();
   void Stop();

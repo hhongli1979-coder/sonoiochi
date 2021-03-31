@@ -49,13 +49,9 @@ class HttpServer {
   explicit HttpServer(const std::string &address, std::uint16_t port, size_t thread_num = 10)
       : server_address_(address),
         server_port_(port),
-        event_base_(nullptr),
-        event_http_(nullptr),
         is_stop_(true),
         request_timeout_(300),
         thread_num_(thread_num),
-        worker_threads_(nullptr),
-        worker_queues_(nullptr),
         backlog_(1024),
         fd_(-1) {}
 
