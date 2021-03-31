@@ -1,3 +1,8 @@
+"""
+mindspore.check
+
+The goal is to provide a convenient api to check if the installation is sucessful or failed.
+"""
 from abc import abstractmethod
 import numpy as np
 from importlib import import_module
