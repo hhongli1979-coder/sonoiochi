@@ -78,8 +78,8 @@ ConstInputToAttrInfoRegistry::ConstInputToAttrInfoRegistry() {
   Register(kCumprodOpName, {1});
   Register(kSpaceToBatchOpName, {1});
   Register(kBatchToSpaceOpName, {1});
-  Register(kPadOpName, {1});
-  Register(kPushOpName, {1});
+  Register(kPadOpName, {1, 2});
+  Register(kPushOpName, {2, 3});
 }
 
 ConstInputToAttrInfoRegistry &ConstInputToAttrInfoRegistry::Instance() {

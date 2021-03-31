@@ -51,9 +51,7 @@ class UniqueInfo : public OperatorInfo {
   Status InferMirrorOps() override;
   Status InferForwardCommunication() override { return SUCCESS; }
   Status InferAsLossDivisor() override { return SUCCESS; }
-#if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
   Status ComputeReplaceGraph(const CNodePtr &cnode);
-#endif
 
  private:
   std::string replace_op_name_ = UNIQUE;

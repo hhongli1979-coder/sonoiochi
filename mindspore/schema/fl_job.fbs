@@ -1,0 +1,132 @@
+// Example IDL file for our federated learning's schema.
+// Revision History
+// Version 0: Initial version.
+
+include "model.fbs";
+include "cipher.fbs";
+namespace mindspore.schema;
+
+// This corresponds to the version.
+file_identifier "FLJ0";
+// File extension of any written files.
+file_extension "fl";
+
+enum ResponseCode: int {
+    SUCCEED=200,  
+    SucNotReady=201,  
+    RepeatRequest=202,
+    SucNotMatch=204,
+    OutOfTime=300,
+    NotSelected=301,
+    RequestError=400, 
+    SystemError=500
+}
+
+enum AggregationType:byte {FedAvg=0, FedAdam = 1, FedAdagrag=2, FedMeta=3, qffl=4}
+enum Metrics:byte {accuracy = 0, precision = 1, recall = 2, AUC = 3,f1=4, fbeta=5}
+enum EarlyStopType:byte {loss_diff = 0, loss_abs = 1, weight_diff = 2}
+union Graph {MetaGraph}
+
+table Aggregation {
+  type:AggregationType;
+  weights:[float];
+}
+
+table EarlyStop {
+  early_stop_type:EarlyStopType;
+  weight:float;
+  rounds:int;    
+ }
+
+table FeatureMap{
+  weight_fullname:string;
+  data:[float];
+}
+table RequestFLJob{
+  fl_name:string;
+  fl_id:string;
+  iteration:int;
+  data_size:int;
+  timestamp:string;
+}
+table ResponseFLJob {
+  retcode:int ; // ��Ӧֵ��������.
+  reason:string;  // �ɹ�ʱ�޴��ֶΣ�ʧ��ʱ���س�����Ϣ.
+  iteration:int;
+  is_selected:bool = false;
+  next_req_time:string;  //���is_selected����false������ҪЯ���´ν����豸������ʱ���
+  fl_plan_config:FLPlan;  // ���is_selected����true������Ҫ��������ѧϰ����������ļ�.
+  mind_ir:Graph; // ANFͼ������������include����
+  feature_map:[FeatureMap];
+  timestamp:string; //�Ƿ�����
+}
+
+table FLPlan {
+  fl_name:string;
+  iterations:int;
+  epochs:int;
+  early_stop:EarlyStop;
+  mini_batch:int;
+  shuffle:bool = false;
+  lr:float;
+  aggregation:Aggregation;
+  metrics:[Metrics];
+  cipher:CipherPublicParams;
+}
+
+table RequestUpdateModel{
+  fl_name:string;
+  fl_id:string;
+  iteration:int;
+  feature_map:[FeatureMap];
+  timestamp:string;
+}
+table ResponseUpdateModel{
+  retcode:int;
+  reason:string;
+  feature_map:[FeatureMap];
+  next_req_time:string;
+  timestamp:string;
+}
+
+table RequestAsyncUpdateModel{
+  fl_name:string;
+  fl_id:string;
+  iteration:int;
+  data_size:int;
+  feature_map:[FeatureMap];
+}
+table ResponseAsyncUpdateModel{
+  retcode:int;
+  reason:string;
+  iteration:int;
+}
+
+table RequestGetModel{
+  fl_name:string;
+  iteration:int;
+  timestamp:string;
+}
+table ResponseGetModel{
+  retcode:int;
+  reason:string;
+  iteration:int;
+  feature_map:[FeatureMap];
+  timestamp:string;
+}
+
+table RequestAsyncGetModel{
+  fl_name:string;
+  iteration:int;
+}
+table ResponseAsyncGetModel{
+  retcode:int;
+  reason:string;
+  iteration:int;
+  feature_map:[FeatureMap];
+}
+
+// FeatureMapList refers to the whole trained model.
+table FeatureMapList {
+  feature_map:[FeatureMap];
+}

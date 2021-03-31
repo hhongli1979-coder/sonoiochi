@@ -19,6 +19,7 @@
 #include <unistd.h>
 #include <sys/time.h>
 #include <map>
+#include <thread>
 
 // namespace to support utils module definition
 namespace mindspore {
@@ -127,32 +128,33 @@ static std::string ExceptionTypeToString(ExceptionType type) {
 
 static const char *GetSubModuleName(SubModuleId module_id) {
   static const char *sub_module_names[NUM_SUBMODUES] = {
-    "UNKNOWN",     // SM_UNKNOWN
-    "CORE",        // SM_CORE
-    "ANALYZER",    // SM_ANALYZER
-    "COMMON",      // SM_COMMON
-    "DEBUG",       // SM_DEBUG
-    "DEVICE",      // SM_DEVICE
-    "GE_ADPT",     // SM_GE_ADPT
-    "IR",          // SM_IR
-    "KERNEL",      // SM_KERNEL
-    "MD",          // SM_MD
-    "ME",          // SM_ME
-    "EXPRESS",     // SM_EXPRESS
-    "OPTIMIZER",   // SM_OPTIMIZER
-    "PARALLEL",    // SM_PARALLEL
-    "PARSER",      // SM_PARSER
-    "PIPELINE",    // SM_PIPELINE
-    "PRE_ACT",     // SM_PRE_ACT
-    "PYNATIVE",    // SM_PYNATIVE
-    "SESSION",     // SM_SESSION
-    "UTILS",       // SM_UTILS
-    "VM",          // SM_VM
-    "PROFILER",    // SM_PROFILER
-    "PS",          // SM_PS
-    "LITE",        // SM_LITE
-    "HCCL_ADPT",   // SM_HCCL_ADPT
-    "MINDQUANTUM"  // SM_MINDQUANTUM
+    "UNKNOWN",      // SM_UNKNOWN
+    "CORE",         // SM_CORE
+    "ANALYZER",     // SM_ANALYZER
+    "COMMON",       // SM_COMMON
+    "DEBUG",        // SM_DEBUG
+    "DEVICE",       // SM_DEVICE
+    "GE_ADPT",      // SM_GE_ADPT
+    "IR",           // SM_IR
+    "KERNEL",       // SM_KERNEL
+    "MD",           // SM_MD
+    "ME",           // SM_ME
+    "EXPRESS",      // SM_EXPRESS
+    "OPTIMIZER",    // SM_OPTIMIZER
+    "PARALLEL",     // SM_PARALLEL
+    "PARSER",       // SM_PARSER
+    "PIPELINE",     // SM_PIPELINE
+    "PRE_ACT",      // SM_PRE_ACT
+    "PYNATIVE",     // SM_PYNATIVE
+    "SESSION",      // SM_SESSION
+    "UTILS",        // SM_UTILS
+    "VM",           // SM_VM
+    "PROFILER",     // SM_PROFILER
+    "PS",           // SM_PS
+    "LITE",         // SM_LITE
+    "HCCL_ADPT",    // SM_HCCL_ADPT
+    "MINDQUANTUM",  // SM_MINDQUANTUM
+    "ARMOUR",       // SM_MINDARMOUR
   };
 
   return sub_module_names[module_id % NUM_SUBMODUES];
@@ -161,8 +163,8 @@ void LogWriter::OutputLog(const std::ostringstream &msg) const {
 #ifdef USE_GLOG
   auto submodule_name = GetSubModuleName(submodule_);
   google::LogMessage("", 0, GetGlogLevel(log_level_)).stream()
-    << "[" << GetLogLevel(log_level_) << "] " << submodule_name << "(" << getpid() << "," << GetProcName()
-    << "):" << GetTimeString() << " "
+    << "[" << GetLogLevel(log_level_) << "] " << submodule_name << "(" << getpid() << "," << std::this_thread::get_id()
+    << "," << GetProcName() << "):" << GetTimeString() << " "
     << "[" << location_.file_ << ":" << location_.line_ << "] " << location_.func_ << "] " << msg.str() << std::endl;
 #else
   auto str_msg = msg.str();

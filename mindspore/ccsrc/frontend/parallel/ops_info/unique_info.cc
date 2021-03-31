@@ -28,9 +28,7 @@
 #include "frontend/parallel/strategy.h"
 #include "frontend/parallel/context.h"
 #include "frontend/parallel/tensor_layout/tensor_redistribution.h"
-#if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
 #include "ps/ps_cache/ps_cache_manager.h"
-#endif
 
 namespace mindspore {
 namespace parallel {
@@ -192,7 +190,6 @@ Status UniqueInfo::GenerateStrategies(int64_t stage_id) {
   return SUCCESS;
 }
 
-#if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
 Status UniqueInfo::ComputeReplaceGraph(const CNodePtr &cnode) {
   GenerateGraph gen_g = GenerateGraph();
   if (gen_g.Init(cnode) != SUCCESS) {
@@ -225,10 +222,8 @@ Status UniqueInfo::ComputeReplaceGraph(const CNodePtr &cnode) {
     std::make_pair(input_nodes, make_tuple));
   return SUCCESS;
 }
-#endif
 
 ReplaceGraphPtr UniqueInfo::replace_graph(const CNodePtr &cnode) {
-#if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
   if (ps::PsDataPrefetch::GetInstance().cache_enable()) {
     auto inputs = cnode->inputs();
     if (inputs.empty()) {
@@ -248,7 +243,6 @@ ReplaceGraphPtr UniqueInfo::replace_graph(const CNodePtr &cnode) {
     }
     return replace_graph_;
   }
-#endif
   return nullptr;
 }
 }  // namespace parallel

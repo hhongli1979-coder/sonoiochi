@@ -31,9 +31,7 @@
 #include "utils/shape_utils.h"
 #include "utils/utils.h"
 #include "frontend/parallel/context.h"
-#if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
 #include "ps/ps_cache/ps_cache_manager.h"
-#endif
 
 using mindspore::kernel::Address;
 using mindspore::kernel::AddressPtr;
@@ -329,9 +327,8 @@ void KernelRuntime::AssignStaticMemoryInput(const session::KernelGraph *graph) {
     }
     need_alloc_nodes.push_back(item);
   }
-#if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
+
   bool ps_cache_check = false;
-#endif
   for (auto &item : need_alloc_nodes) {
     auto output_size = AnfAlgo::GetOutputTensorNum(item);
     for (size_t index = 0; index < output_size; index++) {
@@ -342,7 +339,7 @@ void KernelRuntime::AssignStaticMemoryInput(const session::KernelGraph *graph) {
         continue;
       }
       DeviceAddressPtr device_address = nullptr;
-#if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
+
       const std::string &param_name = item->fullname_with_scope();
       if (ps::ps_cache_instance.IsHashTable(param_name)) {
         MS_LOG(INFO) << "Parameter(" << param_name << ")"
@@ -359,7 +356,7 @@ void KernelRuntime::AssignStaticMemoryInput(const session::KernelGraph *graph) {
         AnfAlgo::SetOutputAddr(device_address, index, item.get());
         continue;
       }
-#endif
+
       auto tensor_size = CountNodeDeviceMemorySize(item, index);
       device_address = CreateDeviceAddress(nullptr, tensor_size, AnfAlgo::GetOutputFormat(item, index), output_type_id);
       MS_LOG(DEBUG) << "Malloc static memory for " << item->fullname_with_scope();
@@ -1050,7 +1047,6 @@ DeviceAddressPtr KernelRuntime::AssignSingleOpLaunchMemory(size_t size, const st
   return device_address;
 }
 
-#if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
 void KernelRuntime::GetFirstPSEmbeddingCache(const session::KernelGraph *graph, AnfNodePtr *first_cache_input_index,
                                              size_t *first_cache_size) {
   MS_EXCEPTION_IF_NULL(graph);
@@ -1166,6 +1162,5 @@ void KernelRuntime::CheckIfSupportPSEmbeddingCache(const session::KernelGraph *g
     }
   }
 }
-#endif
 }  // namespace device
 }  // namespace mindspore

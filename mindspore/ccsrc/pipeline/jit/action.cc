@@ -42,11 +42,12 @@
 #include "vm/transform.h"
 #include "parse/python_adapter.h"
 #include "frontend/optimizer/py_pass_manager.h"
-#if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
 #include "ps/parameter_server.h"
 #include "ps/scheduler.h"
 #include "ps/worker.h"
-#endif
+#include "ps/server/server.h"
+#include "ps/ps_context.h"
+#include "ps/worker/worker.h"
 
 namespace mindspore {
 namespace pipeline {
@@ -542,9 +543,13 @@ bool ExecuteAction(const ResourcePtr &res) {
   return true;
 }
 
-#if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
 bool StartPSWorkerAction(const ResourcePtr &res) {
   ps::Worker::GetInstance().Run();
+  return true;
+}
+
+bool StartUworkerAction(const ResourcePtr &res) {
+  ps::Uworker::GetInstance().Run();
   return true;
 }
 
@@ -559,7 +564,17 @@ bool StartPSSchedulerAction(const ResourcePtr &res) {
   ps::Scheduler::GetInstance().Run();
   return true;
 }
-#endif
+
+bool StartServerAction(const ResourcePtr &res) {
+  FuncGraphPtr func_graph = res->func_graph();
+  ps::Server::GetInstance().Run(func_graph);
+  return true;
+}
+
+bool StartSchedulerAction(const ResourcePtr &res) {
+  ps::Scheduler::GetInstance().Run();
+  return true;
+}
 
 // The parallel primitive related valuenode might be partitioned so that its value changes by device,
 // that will result in a synchronization error due to different executing order.
@@ -715,11 +730,11 @@ std::vector<ActionItem> VmPipeline() {
   actions.emplace_back(std::make_pair("py_opt", OptActionVmPyStub));
 
   actions.emplace_back(std::make_pair("validate", ValidateAction));
-#if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
+
   if (ps::PSContext::instance()->is_worker()) {
-    actions.emplace_back(std::make_pair("worker", StartPSWorkerAction));
+    actions.emplace_back(std::make_pair("worker", StartUworkerAction));
   }
-#endif
+
   // compile the ANF graph
   actions.emplace_back(std::make_pair("task_emit", TaskEmitAction));
 
@@ -729,7 +744,6 @@ std::vector<ActionItem> VmPipeline() {
   return actions;
 }
 
-#if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
 std::vector<ActionItem> PServerPipeline() {
   auto actions = CommonPipeline();
   actions.emplace_back(std::make_pair("optimize", VmOptimizeAction));
@@ -743,6 +757,19 @@ std::vector<ActionItem> PSchedulerPipeline() {
   actions.emplace_back(std::make_pair("scheduler", StartPSSchedulerAction));
   return actions;
 }
-#endif
+
+std::vector<ActionItem> ServerPipeline() {
+  auto actions = CommonPipeline();
+  actions.emplace_back(std::make_pair("optimize", VmOptimizeAction));
+  actions.emplace_back(std::make_pair("validate", ValidateAction));
+  actions.emplace_back(std::make_pair("server", StartServerAction));
+  return actions;
+}
+
+std::vector<ActionItem> SchedulerPipeline() {
+  std::vector<ActionItem> actions;
+  actions.emplace_back(std::make_pair("scheduler", StartSchedulerAction));
+  return actions;
+}
 }  // namespace pipeline
 }  // namespace mindspore

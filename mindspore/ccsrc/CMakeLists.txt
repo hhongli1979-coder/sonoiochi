@@ -227,7 +227,7 @@ foreach(_comp ${SUB_COMP})
 endforeach()
 
 set_property(SOURCE ${SUB_OBJECTS_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_ME)
-add_library(mindspore STATIC ${SUB_OBJECTS_SRC})
+add_library(mindspore STATIC ${SUB_OBJECTS_SRC} $<TARGET_OBJECTS:_mindspore_armour_obj>)
 
 target_link_libraries(mindspore mindspore_core)
 
@@ -368,14 +368,9 @@ elseif(CMAKE_SYSTEM_NAME MATCHES "Darwin")
     target_link_libraries(mindspore mindspore_gvar)
     target_link_libraries(_c_expression PRIVATE -Wl,-force_load mindspore mindspore_core -Wl,-noall_load)
 else()
-    if(ENABLE_CPU AND (ENABLE_D OR ENABLE_GPU))
-        target_link_libraries(mindspore proto_input mindspore::protobuf
-            mindspore::event mindspore::event_pthreads)
-        target_link_libraries(mindspore -Wl,--no-as-needed mindspore::event_core ps_cache)
-        if(${ENABLE_IBVERBS} STREQUAL "ON")
-            target_link_libraries(mindspore ibverbs rdmacm)
-        endif()
-    endif()
+    target_link_libraries(mindspore proto_input mindspore::protobuf
+        mindspore::event mindspore::event_pthreads)
+    target_link_libraries(mindspore -Wl,--no-as-needed mindspore::event_core ps_cache)
     target_link_libraries(_c_expression PRIVATE -Wl,--whole-archive mindspore mindspore_core
         proto_input -Wl,--no-whole-archive)
     target_link_libraries(_c_expression PRIVATE mindspore::pybind11_module)
@@ -392,6 +387,18 @@ if(USE_GLOG)
     target_link_libraries(_c_expression PRIVATE mindspore::glog)
 endif()
 
+add_subdirectory(mindarmour)
+find_library(SSL_LIBRARY NAMES libssl.so HINTS /usr /usr/local PATH_SUFFIXES lib lib64 lib/x86_64-linux-gnu)
+find_library(CRYPTO_LIBRARY NAMES libcrypto.so HINTS /usr /usr/local PATH_SUFFIXES lib lib64 lib/x86_64-linux-gnu)
+
+find_library(gmp_LIB gmp)
+find_library(gmpxx_LIB gmpxx)
+
+find_library(ssl_LIB libssl.so)
+find_library(crypto_LIB libcrypto.so)
+
+target_link_libraries(mindspore ${gmp_LIB} ${gmpxx_LIB} ${SSL_LIBRARY} ${CRYPTO_LIBRARY})
+
 if(ENABLE_GPU)
     message("add gpu lib to c_expression")
     target_link_libraries(_c_expression PRIVATE gpu_cuda_lib gpu_queue cublas
@@ -400,7 +407,8 @@ if(ENABLE_GPU)
                           ${CUDA_PATH}/lib64/libcudart.so
                           ${CUDA_PATH}/lib64/stubs/libcuda.so
                           ${CUDA_PATH}/lib64/libcusolver.so
-                          ${CUDA_PATH}/lib64/libcufft.so)
+                          ${CUDA_PATH}/lib64/libcufft.so
+                          ${gmp_LIB} ${gmpxx_LIB} ${SSL_LIBRARY} ${CRYPTO_LIBRARY})
     if(ENABLE_MPI)
         set_target_properties(_ms_mpi PROPERTIES INSTALL_RPATH ${MINDSPORE_RPATH})
     endif()

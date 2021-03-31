@@ -24,15 +24,16 @@ from .optimizer import Optimizer
 _momentum_opt = C.MultitypeFuncGraph("momentum_opt")
 
 
-@_momentum_opt.register("Function", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Bool", "Bool")
-def _tensor_run_opt_ext(opt, momentum, learning_rate, gradient, weight, moment, ps_parameter, cache_enable):
+@_momentum_opt.register("Function", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor",
+                        "Bool", "String", "Number", "Bool")
+def _tensor_run_opt_ext(opt, momentum, learning_rate, gradient, weight, moment,
+                        ps_parameter, ps_param_name, ps_param_index, cache_enable):
     """Apply momentum optimizer to the weight parameter using Tensor."""
     if ps_parameter and not cache_enable:
-        op_shape = P.Shape()
         _ps_pull = P.Pull()
-        _ps_push = P.Push("ApplyMomentum", [])
-        shapes = (op_shape(learning_rate), op_shape(gradient), op_shape(momentum))
-        success = F.depend(True, _ps_pull(_ps_push((learning_rate, gradient, momentum), shapes), weight))
+        _ps_push = P.Push(["lr", "new_grad", "momentum"])
+        success = F.depend(True, _ps_pull(_ps_push((learning_rate, gradient, momentum), ps_param_name, ps_param_index),
+                                          weight, ps_param_name, ps_param_index))
     else:
         success = F.depend(True, opt(weight, moment, learning_rate, gradient, momentum))
     return success
@@ -155,8 +156,8 @@ class Momentum(Optimizer):
         lr = self.get_lr()
         if self.is_group_lr:
             success = self.hyper_map(F.partial(_momentum_opt, self.opt, self.momentum), lr, gradients, params, moments,
-                                     self.ps_parameters, self.cache_enable)
+                                     self.ps_parameters, self.ps_param_names, self.ps_param_indices, self.cache_enable)
         else:
             success = self.hyper_map(F.partial(_momentum_opt, self.opt, self.momentum, lr), gradients, params, moments,
-                                     self.ps_parameters, self.cache_enable)
+                                     self.ps_parameters, self.ps_param_names, self.ps_param_indices, self.cache_enable)
         return success

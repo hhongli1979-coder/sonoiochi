@@ -163,16 +163,13 @@ class Optimizer(Cell):
             if param.unique:
                 self._unique = False
                 break
-        ps_filter = lambda x: x.is_param_ps
-        self.ps_parameters = tuple(ps_filter(x) for x in self.parameters)
-        cache_filter = lambda x: x.cache_enable
-        self.cache_enable = tuple(cache_filter(x) for x in self.parameters)
         self.reciprocal_scale = Tensor(1.0 / loss_scale, mstype.float32)
         self.need_scale = loss_scale != 1.0
         self.global_step_increase_tensor = Tensor(1, mstype.int32)
         self.param_length = len(self.parameters)
         self.map_ = C.Map()
         self._use_parallel_optimizer()
+        self._init_for_ps()
 
     def _use_parallel_optimizer(self):
         """Indicates whether to use automatic parallelism."""
@@ -580,6 +577,28 @@ class Optimizer(Cell):
             for i in range(F.tuple_len(next_params)):
                 F.assign(key_group[root][i], next_params[i])
         return new_param_group
+
+    def _init_for_ps(self):
+        self.ps_filter = lambda x: x.is_param_ps and _is_role_worker()
+        self.ps_index = 0
+        self.ps_parameters = tuple(self.ps_filter(x) for x in self.parameters)
+        self.ps_param_names = tuple(self._get_ps_param_name(x) for x in self.parameters)
+        self.ps_param_indices = tuple(self._get_ps_param_index(x) for x in self.parameters)
+        cache_filter = lambda x: x.cache_enable
+        self.cache_enable = tuple(cache_filter(x) for x in self.parameters)
+
+    def _get_ps_param_name(self, x):
+        if self.ps_filter(x):
+            return x.name
+        return ""
+
+    def _get_ps_param_index(self, x):
+        if self.ps_filter(x):
+            index = self.ps_index
+            self.ps_index += 1
+        else:
+            index = -1
+        return index
 
     def construct(self, *hyper_params):
         raise NotImplementedError

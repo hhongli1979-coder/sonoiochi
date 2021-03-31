@@ -28,10 +28,8 @@
 #include "backend/optimizer/common/optimizer.h"
 #include "backend/optimizer/common/pass_manager.h"
 #include "backend/optimizer/pass/replace_node_by_proxy.h"
-#if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
 #include "ps/util.h"
 #include "ps/ps_context.h"
-#endif
 
 namespace mindspore {
 namespace session {
@@ -75,14 +73,14 @@ GraphId CPUSession::CompileGraphImpl(const AnfNodePtrList &lst, const AnfNodePtr
   graph->UpdateGraphDynamicAttr();
   MS_LOG(INFO) << "Set kernel info";
   SetKernelInfo(graph.get());
-#if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
-  if (ps::PSContext::instance()->is_ps_mode()) {
-    AssignParamKey(graph);
-    if (ps::PSContext::instance()->is_worker()) {
-      Optimize(graph);
-    }
-  }
-#endif
+  // #if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
+  //   if (ps::PSContext::instance()->is_ps_enabled()) {
+  //     AssignParamKey(graph);
+  //     if (ps::PSContext::instance()->is_worker()) {
+  //       Optimize(graph);
+  //     }
+  //   }
+  // #endif
   MS_LOG(INFO) << "Build kernel";
   BuildKernel(graph.get());
 
@@ -126,9 +124,7 @@ void CPUSession::RunGraphImpl(const GraphId &graph_id, const std::vector<tensor:
   MS_LOG(INFO) << "Bind input output address";
   runtime_.BindInputOutput(kernel_graph.get(), inputs, outputs);
 
-#if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
   InitPSParamAndOptim(kernel_graph, inputs);
-#endif
 
   MS_LOG(INFO) << "Run graph start";
 

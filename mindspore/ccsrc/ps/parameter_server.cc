@@ -65,14 +65,16 @@ bool ParameterServer::Init(const FuncGraphPtr &func_graph) {
 }
 
 void ParameterServer::InitOptimInfoBuilders() {
-  std::shared_ptr<OptimizerInfoBuilder> momentum_info_builder = std::make_shared<MomentumOptimInfoBuilder>(worker_num_);
-  std::shared_ptr<OptimizerInfoBuilder> sparse_adam_info_builder =
-    std::make_shared<SparseAdamOptimInfoBuilder>(worker_num_);
-  std::shared_ptr<OptimizerInfoBuilder> sparse_ftrl_info_builder =
-    std::make_shared<SparseFtrlOptimInfoBuilder>(worker_num_);
-  optim_info_builders_[kApplyMomentum] = momentum_info_builder;
-  optim_info_builders_[kSparseAdam] = sparse_adam_info_builder;
-  optim_info_builders_[kSparseFtrl] = sparse_ftrl_info_builder;
+  // std::shared_ptr<OptimizerInfoBuilder> momentum_info_builder =
+  // std::make_shared<MomentumOptimInfoBuilder>(worker_num_); std::shared_ptr<OptimizerInfoBuilder>
+  // sparse_adam_info_builder =
+  //   std::make_shared<SparseAdamOptimInfoBuilder>(worker_num_);
+  // std::shared_ptr<OptimizerInfoBuilder> sparse_ftrl_info_builder =
+  //   std::make_shared<SparseFtrlOptimInfoBuilder>(worker_num_);
+  // optim_info_builders_[kApplyMomentum] = momentum_info_builder;
+  // optim_info_builders_[kSparseAdam] = sparse_adam_info_builder;
+  // optim_info_builders_[kSparseFtrl] = sparse_ftrl_info_builder;
+  return;
 }
 
 void ParameterServer::InitWeightKeyToOptims(const Key &key, const int64_t &optim_id) {
@@ -110,35 +112,35 @@ void ParameterServer::InitOptimInputsShape(const Keys &keys, const Values &value
       original_shape->push_back(values[val_idx++]);
     }
   }
-  if (weight_key_to_optims_.count(key) > 0) {
-    const std::string &optim_name = weight_key_to_optims_[key];
-    const std::string &optim_op_name = weight_key_to_optim_op_[key];
-    if (optimizers_.count(key) == 0 && optim_inputs_shape_.count(key) > 0) {
-      const CNodePtr cnode = GetCNode(optim_op_name);
-      MS_EXCEPTION_IF_NULL(cnode);
-      if (optim_name == kSparseAdam) {
-        std::shared_ptr<PServerKernel> optimizer =
-          std::make_shared<kernel::ps::SparseApplyAdamPSKernel>(rank_id_, pserver_num_, worker_num_);
-        optimizer->InitKernel(cnode, optim_inputs_shape_[key]);
-        optimizers_[key] = optimizer;
-      } else if (optim_name == kSparseLazyAdam) {
-        std::shared_ptr<PServerKernel> optimizer =
-          std::make_shared<kernel::ps::SparseApplyLazyAdamPSKernel>(rank_id_, pserver_num_, worker_num_);
-        optimizer->InitKernel(cnode, optim_inputs_shape_[key]);
-        optimizers_[key] = optimizer;
-      } else if (optim_name == kApplyMomentum) {
-        std::shared_ptr<PServerKernel> optimizer =
-          std::make_shared<kernel::ps::ApplyMomentumPSKernel>(rank_id_, pserver_num_, worker_num_);
-        optimizer->InitKernel(cnode, optim_inputs_shape_[key]);
-        optimizers_[key] = optimizer;
-      } else if (optim_name == kSparseFtrl) {
-        std::shared_ptr<PServerKernel> optimizer =
-          std::make_shared<kernel::ps::SparseApplyFtrlPSKernel>(rank_id_, pserver_num_, worker_num_);
-        optimizer->InitKernel(cnode, optim_inputs_shape_[key]);
-        optimizers_[key] = optimizer;
-      }
-    }
-  }
+  // if (weight_key_to_optims_.count(key) > 0) {
+  //   const std::string &optim_name = weight_key_to_optims_[key];
+  //   const std::string &optim_op_name = weight_key_to_optim_op_[key];
+  //   if (optimizers_.count(key) == 0 && optim_inputs_shape_.count(key) > 0) {
+  //     const CNodePtr cnode = GetCNode(optim_op_name);
+  //     MS_EXCEPTION_IF_NULL(cnode);
+  //     if (optim_name == kSparseAdam) {
+  //       std::shared_ptr<PServerKernel> optimizer =
+  //         std::make_shared<kernel::ps::SparseApplyAdamPSKernel>(rank_id_, pserver_num_, worker_num_);
+  //       optimizer->InitKernel(cnode, optim_inputs_shape_[key]);
+  //       optimizers_[key] = optimizer;
+  //     } else if (optim_name == kSparseLazyAdam) {
+  //       std::shared_ptr<PServerKernel> optimizer =
+  //         std::make_shared<kernel::ps::SparseApplyLazyAdamPSKernel>(rank_id_, pserver_num_, worker_num_);
+  //       optimizer->InitKernel(cnode, optim_inputs_shape_[key]);
+  //       optimizers_[key] = optimizer;
+  //     } else if (optim_name == kApplyMomentum) {
+  //       std::shared_ptr<PServerKernel> optimizer =
+  //         std::make_shared<kernel::ps::ApplyMomentumPSKernel>(rank_id_, pserver_num_, worker_num_);
+  //       optimizer->InitKernel(cnode, optim_inputs_shape_[key]);
+  //       optimizers_[key] = optimizer;
+  //     } else if (optim_name == kSparseFtrl) {
+  //       std::shared_ptr<PServerKernel> optimizer =
+  //         std::make_shared<kernel::ps::SparseApplyFtrlPSKernel>(rank_id_, pserver_num_, worker_num_);
+  //       optimizer->InitKernel(cnode, optim_inputs_shape_[key]);
+  //       optimizers_[key] = optimizer;
+  //     }
+  //   }
+  // }
 }
 
 void ParameterServer::InitWeight(const Key &key, const WeightPtr &weight) {
@@ -162,42 +164,44 @@ void ParameterServer::InitGrad(const Key &key, const GradPtr &grad) {
 void ParameterServer::InitEmbeddingTable(
   const Key &key, const std::shared_ptr<std::vector<std::shared_ptr<std::vector<size_t>>>> &shapes,
   const ParamInitInfo &param_init_info) {
-  MS_EXCEPTION_IF_NULL(shapes);
-  if (weights_.count(key) == 0) {
-    std::shared_ptr<PServerKernel> lookup =
-      std::make_shared<kernel::ps::EmbeddingLookUpPSKernel>(rank_id_, pserver_num_, worker_num_);
-    lookup->InitKernel(shapes);
-    embedding_lookup_ops_[key] = lookup;
+  // MS_EXCEPTION_IF_NULL(shapes);
+  // if (weights_.count(key) == 0) {
+  //   std::shared_ptr<PServerKernel> lookup =
+  //     std::make_shared<kernel::ps::EmbeddingLookUpPSKernel>(rank_id_, pserver_num_, worker_num_);
+  //   lookup->InitKernel(shapes);
+  //   embedding_lookup_ops_[key] = lookup;
 
-    // Init embedding weight
-    const std::vector<size_t> &input_shapes = lookup->input_sizes();
-    size_t total_dims =
-      std::accumulate(input_shapes.begin(), input_shapes.end(), IntToSize(1), std::multiplies<size_t>());
-    WeightPtr embedding = std::make_shared<Weight>(total_dims, 0);
-    MS_EXCEPTION_IF_NULL(embedding);
-    float *embedding_data = embedding->data();
-    std::default_random_engine engine;
-    std::normal_distribution<float> random(0, 0.01);
-    if (ps::PsDataPrefetch::GetInstance().cache_enable()) {
-      if (param_init_info.param_type_ == kWeight) {
-        InitRandomNormal(0, 0.01, input_shapes, param_init_info.global_seed_, param_init_info.op_seed_, embedding_data);
-      } else if (param_init_info.param_type_ == kAccumulation) {
-        for (size_t i = 0; i < total_dims; i++) {
-          embedding_data[i] = param_init_info.init_val_;
-        }
-      }
-    } else {
-      for (size_t i = 0; i < total_dims; i++) {
-        embedding_data[i] = random(engine);
-      }
-    }
-    weights_[key] = embedding;
-    MS_LOG(DEBUG) << "The key:" << key << " the embedding:" << *embedding;
-    tokens_[key] = 0;
-    is_embedding_[key] = true;
+  //   // Init embedding weight
+  //   const std::vector<size_t> &input_shapes = lookup->input_sizes();
+  //   size_t total_dims =
+  //     std::accumulate(input_shapes.begin(), input_shapes.end(), IntToSize(1), std::multiplies<size_t>());
+  //   WeightPtr embedding = std::make_shared<Weight>(total_dims, 0);
+  //   MS_EXCEPTION_IF_NULL(embedding);
+  //   float *embedding_data = embedding->data();
+  //   std::default_random_engine engine;
+  //   std::normal_distribution<float> random(0, 0.01);
+  //   if (ps::PsDataPrefetch::GetInstance().cache_enable()) {
+  //     if (param_init_info.param_type_ == kWeight) {
+  //       InitRandomNormal(0, 0.01, input_shapes, param_init_info.global_seed_, param_init_info.op_seed_,
+  //       embedding_data);
+  //     } else if (param_init_info.param_type_ == kAccumulation) {
+  //       for (size_t i = 0; i < total_dims; i++) {
+  //         embedding_data[i] = param_init_info.init_val_;
+  //       }
+  //     }
+  //   } else {
+  //     for (size_t i = 0; i < total_dims; i++) {
+  //       embedding_data[i] = random(engine);
+  //     }
+  //   }
+  //   weights_[key] = embedding;
+  //   MS_LOG(DEBUG) << "The key:" << key << " the embedding:" << *embedding;
+  //   tokens_[key] = 0;
+  //   is_embedding_[key] = true;
 
-    grads_accum_counter_[key] = 0;
-  }
+  //   grads_accum_counter_[key] = 0;
+  // }
+  return;
 }
 
 bool ParameterServer::HasWeight(const Key &key) { return (weights_.count(key) > 0 && !is_embedding_.count(key)); }

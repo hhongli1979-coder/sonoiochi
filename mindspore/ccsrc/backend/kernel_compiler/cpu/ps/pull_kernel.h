@@ -19,69 +19,74 @@
 
 #include <vector>
 #include <string>
+#include <functional>
 #include "ps/worker.h"
 #include "ps/util.h"
 #include "backend/kernel_compiler/cpu/cpu_kernel.h"
 #include "backend/kernel_compiler/cpu/cpu_kernel_factory.h"
+#include "proto/ps.pb.h"
+#include "ps/ps_context.h"
+#include "ps/worker/worker.h"
 
 namespace mindspore {
 namespace kernel {
 template <typename T>
 class PullKernel : public CPUKernel {
  public:
-  PullKernel() : key_(UINT64_MAX), keys_size_(sizeof(size_t)), var_size_(sizeof(size_t)) {}
+  PullKernel() : weight_full_name_("") {}
   ~PullKernel() override = default;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &, const std::vector<AddressPtr> &) {
-    if (inputs.size() != 2) {
-      MS_LOG(EXCEPTION) << "Inputs size is " << inputs.size() << ", but PullKernel needs 2.";
+    ps::PullReqMsg pull_msg;
+    pull_msg.set_key(weight_full_name_);
+
+    std::string pull_rsp_data;
+    uint32_t server_rank = index_ % server_num_;
+    if (!ps::Uworker::GetInstance().SendToServerWithRsp(server_rank, pull_msg.SerializeAsString(), &pull_rsp_data)) {
+      MS_LOG(ERROR) << "Pull weight from server " << server_rank << " failed.";
+      return false;
     }
-    bool init_in_server = mindspore::ps::Worker::GetInstance().GetParamInitInServer(param_name_);
-    // If init_in_server, forward kernel should run in server too.
-    if (!init_in_server) {
-      mindspore::ps::Worker::GetInstance().Pull(key_, inputs[1]->addr, inputs[1]->size);
+
+    ps::PullRspMsg pull_rsp_msg;
+    pull_rsp_msg.ParseFromString(pull_rsp_data);
+    int ret = memcpy_s(inputs[1]->addr, inputs[1]->size, const_cast<char *>(pull_rsp_msg.value().c_str()),
+                       pull_rsp_msg.value().size());
+    if (ret != 0) {
+      MS_LOG(ERROR) << "memcpy_s error, errorno(" << ret << ")";
+      return false;
     }
     return true;
   }
+
   void Init(const CNodePtr &kernel_node) {
     size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
     if (input_num != 2) {
-      MS_LOG(ERROR) << "Input number is " << input_num << ", but pull needs 2 inputs.";
+      MS_LOG(ERROR) << "Input number is " << input_num << ", but Pull needs 2 inputs.";
       return;
     }
+    weight_full_name_ = AnfAlgo::GetNodeAttr<std::string>(kernel_node, kAttrPsKey);
+    index_ = static_cast<uint32_t>(AnfAlgo::GetNodeAttr<int64_t>(kernel_node, kAttrIndex));
+    MS_LOG(INFO) << "Weight full name as PS key " << weight_full_name_ << ", key count is " << index_;
 
-    auto key_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-    for (size_t i = 0; i < key_shape.size(); i++) {
-      keys_size_ *= key_shape[i];
-    }
-    auto var_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
-    for (size_t i = 0; i < var_shape.size(); i++) {
-      var_size_ *= var_shape[i];
-    }
-    auto param_node = AnfAlgo::GetInputNode(kernel_node, 1);
-    MS_EXCEPTION_IF_NULL(param_node);
-    param_name_ = param_node->fullname_with_scope();
+    input_size_list_.push_back(sizeof(size_t));
+    auto weight_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
+    size_t weight_size_ = std::accumulate(weight_shape.begin(), weight_shape.end(), sizeof(T), std::plus<T>());
+    input_size_list_.push_back(weight_size_);
+    output_size_list_.push_back(0);
 
-    if (mindspore::ps::PSContext::instance()->is_worker()) {
-      key_ = AnfAlgo::GetNodeAttr<size_t>(kernel_node, kAttrPsKey);
-    }
-    InitSizeLists();
+    server_num_ = ps::PSContext::instance()->server_num();
     return;
   }
+
   void InitKernel(const CNodePtr &kernel_node) { return; }
 
  protected:
-  void InitSizeLists() {
-    input_size_list_.push_back(keys_size_);
-    input_size_list_.push_back(var_size_);
-    output_size_list_.push_back(0);
-  }
+  void InitSizeLists() { return; }
 
  private:
-  size_t key_;
-  size_t keys_size_;
-  size_t var_size_;
-  std::string param_name_;
+  uint32_t index_;
+  std::string weight_full_name_;
+  uint32_t server_num_;
 };
 }  // namespace kernel
 }  // namespace mindspore
