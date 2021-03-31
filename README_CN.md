@@ -1,4 +1,4 @@
-![MindSpore标志](https://gitee.com/mindspore/mindspore/raw/master/docs/MindSpore-logo.png "MindSpore logo")
+![MindSpore标志](https://gitee.com/mindspore/mindspore/blob/master/docs/MindSpore-logo.png "MindSpore logo")
 
 [View English](./README.md)
 
