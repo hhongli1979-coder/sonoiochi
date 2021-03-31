@@ -375,7 +375,7 @@ char *LiteModel::GetModelBuffer(size_t *len) const {
     return nullptr;
   }
   if (buf_size_ == 0 || buf == nullptr) {
-    MS_LOG(ERROR) << "Model::Export is only available for Train Session";
+    MS_LOG(ERROR) << "model buf is invalid";
     return nullptr;
   }
 

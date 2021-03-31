@@ -225,7 +225,7 @@ int TrainSession::SaveToFile(const std::string &filename) const {
     return lite::RET_NULL_PTR;
   }
   std::ofstream ofs(filename);
-  if ((true != ofs.good()) || (true != ofs.is_open())) {
+  if (!ofs.good() || !ofs.is_open()) {
     MS_LOG(ERROR) << "Could not open file \"" << filename << "\" for writing";
     return RET_ERROR;
   }
