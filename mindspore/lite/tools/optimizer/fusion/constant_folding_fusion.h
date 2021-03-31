@@ -33,6 +33,7 @@ class ConstFoldPass : public PatternProcessPass {
       : PatternProcessPass("constfold_pass", multigraph), context(std::move(context_ptr)) {}
   ~ConstFoldPass() override = default;
   const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
+  static int GetConstFoldCallNum();
 
  private:
   std::shared_ptr<lite::InnerContext> context;

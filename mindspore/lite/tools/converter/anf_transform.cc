@@ -410,6 +410,10 @@ FuncGraphPtr AnfTransform::Transform(const FuncGraphPtr &main_graph, const conve
       return nullptr;
     }
   }
+  int const_fold_num = opt::ConstFoldPass::GetConstFoldCallNum();
+  if (const_fold_num > 0) {
+    MS_LOG(ERROR) << "Call const fold nums: " << const_fold_num << ", model name: " << config->modelFile;
+  }
   return main_graph;
 }
 }  // namespace mindspore::lite
