@@ -38,7 +38,7 @@ class TrainSession : public session::LiteSession {
   /// \param[in] train_mode training mode to initialize Session with
   ///
   /// \return Pointer of MindSpore Lite TrainSession
-  static TrainSession *CreateSession(const char *model_buf, size_t size, lite::Context *context,
+  static TrainSession *CreateSession(mindspore::lite::Model *model, lite::Context *context,
                                      bool train_mode = false);
 
   /// \brief Static method to create a TrainSession object
@@ -48,7 +48,7 @@ class TrainSession : public session::LiteSession {
   /// \param[in] train_mode training mode to initialize Session with
   ///
   /// \return Pointer of MindSpore Lite TrainSession
-  static TrainSession *CreateSession(const std::string &filename, lite::Context *context, bool train_mode = false);
+  //static TrainSession *CreateSession(const std::string &filename, lite::Context *context, bool train_mode = false);
 
   /// \brief Static method to create a transfer lernning support TrainSession object
   ///
@@ -81,14 +81,14 @@ class TrainSession : public session::LiteSession {
   /// \param[in,out] len Size of the pre-allocated buffer, and returned size of the exported buffer
   ///
   /// \return pointer to the export buffer
-  virtual void *ExportToBuf(char *buf, size_t *len) const = 0;
+  //virtual void *ExportToBuf(char *buf, size_t *len) const = 0;
 
   /// \brief Save the trained model into a flatbuffer file
   ///
   /// \param[in] filename Filename to save flatbuffer to
   ///
   /// \return 0 on success or -1 in case of error
-  virtual int SaveToFile(const std::string &filename) const = 0;
+  //virtual int SaveToFile(const std::string &filename) const = 0;
 
   /// \brief Set model to train mode
   /// \return STATUS as an error code of compiling graph, STATUS is defined in errorcode.h

@@ -43,6 +43,10 @@ class LiteModel : public Model {
 
   ~LiteModel() override { Destroy(); }
 
+  char *ExportModelToBuf(char *buf, size_t *len) const;
+
+  int SaveToFile(const std::string &filename) const;
+
  private:
 #ifdef ENABLE_V0
   int ConvertAttrs(Model::Node *node, std::vector<schema::Tensor *> *dst_tensor);
@@ -177,6 +181,8 @@ class LiteModel : public Model {
 #endif
     return RET_OK;
   }
+
+  char *GetModelBuffer(size_t *len) const;
 
   int VersionVerify(flatbuffers::Verifier *verify) const;
 
