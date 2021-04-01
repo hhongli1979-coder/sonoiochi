@@ -14,13 +14,11 @@
 # ============================================================================
 """ResNet."""
 import numpy as np
-import mindspore
 import mindspore.nn as nn
 from mindspore.ops import operations as P
 from mindspore import ops
 from mindspore.common.tensor import Tensor
 import mindspore.common.dtype as mstype
-import math
 
 
 def _weight_variable(shape, factor=0.01):
@@ -77,7 +75,7 @@ class MaskBlock(nn.Cell):
     """
 
     def __init__(self, in_channels, out_channels, num, thres=None):
-        super(MaskBlock, self).__init__() 
+        super(MaskBlock, self).__init__()
         #self.target_pruning_rate = gate_factor
         self.clamp_min = Tensor(0, mstype.float32)
         self.clamp_max = Tensor(1000, mstype.float32)
@@ -86,16 +84,17 @@ class MaskBlock(nn.Cell):
             squeeze_rate = 1
         else:
             squeeze_rate = 2
-            
+
         self.avg_pool = P.ReduceMean(keep_dims=False)
         self.fc1 = _fc(in_channels, out_channels // squeeze_rate, bias=False)
-        self.fc2 = _fc(out_channels // squeeze_rate, out_channels, bias=True) 
+        self.fc2 = _fc(out_channels // squeeze_rate, out_channels, bias=True)
         self.relu = P.ReLU()
 
         self.thre = thres[num]
         self.print = P.Print()
-    def construct(self, x):
 
+    def construct(self, x):
+        """construct"""
         x_averaged = self.avg_pool(x, (2, 3))
         y = self.fc1(x_averaged)
         y = self.relu(y)
@@ -105,7 +104,7 @@ class MaskBlock(nn.Cell):
         mask_before = ops.clip_by_value(mask_before, self.clamp_min, self.clamp_max)
         tmp = ops.Greater()(mask_before, self.thre)
         mask = mask_before * tmp
-        
+
         return mask
 
 
@@ -127,7 +126,7 @@ class MaskedBasicblock(nn.Cell):
 
     def __init__(self, inplanes, planes, stride=1, downsample=None, num=0, thres=None):
         super(MaskedBasicblock, self).__init__()
-        
+
         self.conv_a = _conv3x3(inplanes, planes, stride=stride)
         self.bn_a = _bn(planes)
 
@@ -135,32 +134,32 @@ class MaskedBasicblock(nn.Cell):
         self.bn_b = _bn(planes)
 
         self.downsample = downsample
- 
-        self.mb1=MaskBlock(inplanes, planes, num*2, thres)
-        self.mb2=MaskBlock(planes, planes, num*2+1, thres)
+
+        self.mb1 = MaskBlock(inplanes, planes, num*2, thres)
+        self.mb2 = MaskBlock(planes, planes, num*2+1, thres)
         self.relu = P.ReLU()
         self.expand_dims = ops.ExpandDims()
 
     def construct(self, x):
-        
+        """construct"""
         residual = x
 
         mask1 = self.mb1(x)
-            
+
         basicblock = self.conv_a(x)
         basicblock = self.bn_a(basicblock)
         basicblock = self.relu(basicblock)
-        
+
         basicblock = basicblock * self.expand_dims(self.expand_dims(mask1, -1), -1)
         mask2 = self.mb2(basicblock)
-        
+
         basicblock = self.conv_b(basicblock)  ## 只牵扯它的输入层怎么砍的问题
         basicblock = self.bn_b(basicblock)
-        
-            
+
+
         basicblock = basicblock* self.expand_dims(self.expand_dims(mask2, -1), -1)
 
-     
+
         if self.downsample is not None:
             residual = self.downsample(x)
         return self.relu(residual + basicblock)
@@ -197,6 +196,7 @@ class CifarResNet(nn.Cell):
         self.flatten = nn.Flatten()
 
     def _make_layer(self, block, planes, blocks, stride=1, s_num=0, thres=None):
+        """make layer"""
         downsample = None
         if stride != 1 or self.inplanes != planes * block.expansion:
             downsample = nn.SequentialCell([_conv1x1(self.inplanes, planes * block.expansion, stride=stride)])
@@ -209,12 +209,13 @@ class CifarResNet(nn.Cell):
         return nn.SequentialCell(layers)
 
     def construct(self, x):
+        """construct"""
         x = self.conv_1_3x3(x)
         x = self.relu(self.bn_1(x))
         x = self.stage_1(x)
         x = self.stage_2(x)
         x = self.stage_3(x)
-        
+
         x = self.avgpool(x)
         x = self.flatten(x)
         x = self.classifier(x)
