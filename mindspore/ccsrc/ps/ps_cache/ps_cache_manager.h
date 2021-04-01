@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CCSRC_PS_PS_CACHE_PS_CACHE_MANAGER_H_
 #define MINDSPORE_CCSRC_PS_PS_CACHE_PS_CACHE_MANAGER_H_
 
+#include <unistd.h>
 #include <map>
 #include <string>
 #include <vector>
