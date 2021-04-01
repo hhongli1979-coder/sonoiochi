@@ -159,6 +159,7 @@ constexpr auto kCtxClientsReconstructShares = "clients_restruct_shares";
 constexpr auto kCtxShareSecretsClientList = "share_secrets_client_list";
 constexpr auto kCtxReconstructClientList = "reconstruct_client_list";
 constexpr auto kCtxExChangeKeysClientList = "exchange_keys_client_list";
+constexpr auto kCtxFedAvgTotalDataSize = "fed_avg_total_data_size";
 
 #define CURRENT_TIME_MILLI \
   std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch())

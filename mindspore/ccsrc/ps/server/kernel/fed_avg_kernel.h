@@ -27,6 +27,7 @@
 #include "ps/server/kernel/aggr_kernel_factory.h"
 #include "ps/server/collective_handler.h"
 #include "ps/server/counter.h"
+#include "ps/server/kernel_context.h"
 
 namespace mindspore {
 namespace ps {
@@ -60,6 +61,7 @@ class FedAvgKernel : public AggregationKernel {
     name_ = cnode_name + "." + weight_node->fullname_with_scope();
     MS_LOG(INFO) << "Register counter for " << name_;
     auto first_cnt_handler = [&](std::shared_ptr<MessageHandler>) {
+      std::lock_guard<std::mutex> lock(weight_mutex_);
       if (!participated_) {
         ClearWeightAndDataSize();
       }
@@ -76,6 +78,7 @@ class FedAvgKernel : public AggregationKernel {
         MS_LOG(ERROR) << "Federated average allreduce failed.";
         return;
       }
+      KernelContext::GetInstance().put_value(kCtxFedAvgTotalDataSize, data_size_addr[0]);
       for (size_t i = 0; i < weight_size / sizeof(T); i++) {
         weight_addr[i] /= data_size_addr[0];
       }
@@ -88,6 +91,9 @@ class FedAvgKernel : public AggregationKernel {
   }
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override {
+    std::lock_guard<std::mutex> lock(weight_mutex_);
+    // The weight and new_weight values should be multiplied by clients already, so we don't need to do multiplication
+    // again.
     T *weight_addr = reinterpret_cast<T *>(inputs[0]->addr);
     S *data_size_addr = reinterpret_cast<S *>(inputs[1]->addr);
     T *new_weight_addr = reinterpret_cast<T *>(inputs[2]->addr);
@@ -96,11 +102,11 @@ class FedAvgKernel : public AggregationKernel {
       ClearWeightAndDataSize();
     }
 
-    std::unique_lock<std::mutex> lock(weight_mutex_);
-    MS_LOG(INFO) << "Launch FedAvgKernel new data size is " << new_data_size_addr[0] << ", current total data size is "
-                 << data_size_addr[0];
+    MS_LOG(DEBUG) << "Iteration: " << KernelContext::GetInstance().curr_iter_num() << " launching FedAvgKernel for "
+                  << name_ << " new data size is " << new_data_size_addr[0] << ", current total data size is "
+                  << data_size_addr[0];
     for (size_t i = 0; i < inputs[2]->size / sizeof(T); i++) {
-      weight_addr[i] += new_weight_addr[i] * new_data_size_addr[0];
+      weight_addr[i] += new_weight_addr[i];
     }
     data_size_addr[0] += new_data_size_addr[0];
     lock.unlock();
@@ -116,6 +122,7 @@ class FedAvgKernel : public AggregationKernel {
     done_ = false;
     participated_ = false;
     Counter::GetInstance().ResetCount(name_);
+    KernelContext::GetInstance().put_value(kCtxFedAvgTotalDataSize, 0);
     return;
   }
   bool Done() { return done_; }
@@ -149,7 +156,6 @@ class FedAvgKernel : public AggregationKernel {
 
  private:
   void ClearWeightAndDataSize() {
-    std::lock_guard<std::mutex> lock(weight_mutex_);
     int ret = memset_s(weight_addr_->addr, weight_addr_->size, 0x00, weight_addr_->size);
     if (ret != 0) {
       MS_LOG(ERROR) << "memset_s error, errorno(" << ret << ")";

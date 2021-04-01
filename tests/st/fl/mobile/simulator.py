@@ -76,10 +76,10 @@ def build_feature_map(builder, names, lengths):
         length = lengths[j]
         weight_full_name = builder.CreateString(name)
         FeatureMap.FeatureMapStartDataVector(builder, length)
-        weight = np.random.rand(length)
+        weight = np.random.rand(length) * 32
         np_data.append(weight)
         for idx in range(length - 1, -1, -1):
-            builder.PrependFloat32(weight[idx])
+            builder.PrependFloat32(weight[idx] * 32)
         data = builder.EndVector(length)
         FeatureMap.FeatureMapStart(builder)
         FeatureMap.FeatureMapAddData(builder, data)

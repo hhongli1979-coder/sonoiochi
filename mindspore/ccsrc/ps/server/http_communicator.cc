@@ -22,7 +22,7 @@ namespace mindspore {
 namespace ps {
 bool HttpCommunicator::Init(const std::string &ip, std::int16_t port) {
   MS_LOG(INFO) << "Initialize http server IP:" << ip << ", PORT:" << port;
-  http_server_ = std::make_shared<core::HttpServer>(ip, port);
+  http_server_ = std::make_shared<core::HttpServer>(ip, port, 32);
   http_server_->InitServer();
   MS_EXCEPTION_IF_NULL(http_server_);
   return true;
@@ -30,11 +30,14 @@ bool HttpCommunicator::Init(const std::string &ip, std::int16_t port) {
 
 bool HttpCommunicator::Start() {
   MS_EXCEPTION_IF_NULL(http_server_);
+  if (!http_server_->Start()) {
+    MS_LOG(EXCEPTION) << "Http server starting failed.";
+  }
+  MS_LOG(INFO) << "Http communicator started.";
+
   running_thread_ = std::thread([&]() {
     try {
-      if (!http_server_->Start()) {
-        MS_LOG(EXCEPTION) << "Http server starting failed.";
-      }
+      http_server_->Wait();
     } catch (const std::exception &e) {
       MsException::Instance().SetException();
     }

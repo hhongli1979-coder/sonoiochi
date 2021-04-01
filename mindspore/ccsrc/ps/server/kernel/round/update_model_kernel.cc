@@ -85,6 +85,8 @@ bool UpdateModelKernel::Reset() {
   Counter::GetInstance().ResetCount(name_);
   train_engine_->ResetAllAggrStatus();
   MetaStorage::GetInstance().ResetValue(kCtxUpdateModelClientList);
+  size_t &total_data_size = kernel_context().mutable_value<size_t>(kCtxFedAvgTotalDataSize);
+  total_data_size = 0;
   return true;
 }
 
@@ -92,6 +94,10 @@ void UpdateModelKernel::OnLastCnt(std::shared_ptr<MessageHandler>) {
   while (!train_engine_->IsAllWeightAggrDone()) {
     std::this_thread::sleep_for(std::chrono::milliseconds(5));
   }
+
+  size_t total_data_size = kernel_context().value<size_t>(kCtxFedAvgTotalDataSize);
+  MS_LOG(INFO) << "Total data size for iteration " << kernel_context().curr_iter_num() << " is " << total_data_size;
+
   if (!PSContext::instance()->fl_secure_enable()) {
     FinishIter();
   } else {
