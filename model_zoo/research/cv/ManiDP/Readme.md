@@ -3,17 +3,17 @@
 - [Manifold Dynamic Pruning Description](#manifold-dynamic-pruning-description)
 - [Dataset](#dataset)
 - [Features](#features)
-  - [Mixed Precision](#mixed-precision)
+    - [Mixed Precision](#mixed-precision(Ascend))
 - [Environment Requirements](#environment-requirements)
 - [Script Description](#script-description)
-  - [Script and Sample Code](#script-and-sample-code)
-    - [Training Process](#training-process)
-    - [Evaluation Process](#evaluation-process)
-      - [Evaluation](#evaluation)
+    - [Script and Sample Code](#script-and-sample-code)
+        - [Training Process](#training-process)
+        - [Evaluation Process](#evaluation-process)
+            - [Evaluation](#evaluation)
 - [Model Description](#model-description)
-  - [Performance](#performance)  
-    - [Training Performance](#evaluation-performance)
-    - [Inference Performance](#evaluation-performance)
+    - [Performance](#performance)  
+        - [Training Performance](#evaluation-performance)
+        - [Inference Performance](#evaluation-performance)
 - [Description of Random Situation](#description-of-random-situation)
 - [ModelZoo Homepage](#modelzoo-homepage)
 
@@ -28,10 +28,10 @@ Neural network pruning is an essential approach for reducing the computational c
 Dataset used: [CIFAR-10](https://www.cs.toronto.edu/~kriz/cifar.html)
 
 - Dataset size: 60000 colorful images in 10 classes
-  - Train:  50000 images
-  - Test: 10000 images
+    - Train:  50000 images
+    - Test: 10000 images
 - Data format: RGB images.
-	- Note: Data will be processed in src/dataset.py
+    - Note: Data will be processed in src/dataset.py
 
 # [Features](#contents)
 
@@ -43,12 +43,12 @@ For FP16 operators, if the input data type is FP32, the backend of MindSpore wil
 # [Environment Requirements](#contents)
 
 - Hardware（Ascend/GPU/CPU）
-  - Prepare hardware environment with Ascend、GPU or CPU processor. If you want to try Ascend, please send the [application form](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) to ascend@huawei.com. Once approved, you can get the resources.
+    - Prepare hardware environment with Ascend、GPU or CPU processor. If you want to try Ascend, please send the [application form](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) to ascend@huawei.com. Once approved, you can get the resources.
 - Framework
-  - [MindSpore](http://10.90.67.50/mindspore/archive/20200506/OpenSource/me_vm_x86/)
+    - [MindSpore](http://10.90.67.50/mindspore/archive/20200506/OpenSource/me_vm_x86/)
 - For more information, please check the resources below：
-  - [MindSpore tutorials](https://www.mindspore.cn/tutorial/zh-CN/master/index.html)
-  - [MindSpore API](https://www.mindspore.cn/api/zh-CN/master/index.html)
+    - [MindSpore tutorials](https://www.mindspore.cn/tutorial/zh-CN/master/index.html)
+    - [MindSpore API](https://www.mindspore.cn/api/zh-CN/master/index.html)
 
 # [Script description](#contents)
 
@@ -65,6 +65,7 @@ For FP16 operators, if the input data type is FP32, the backend of MindSpore wil
 ```
 
 ## [Training process](#contents)
+
 To Be Done
 
 ## [Eval process](#contents)
@@ -73,12 +74,11 @@ To Be Done
 
 After installing MindSpore via the official website, you can start evaluation as follows:
 
-
 ### Launch
 
-```
+```bash
 # infer example
-  
+
   Ascend: python eval.py --dataset_path path/to/cifar10 --platform Ascend --checkpoint_path [CHECKPOINT_PATH]
   GPU: python eval.py --dataset_path path/to/cifar10 --platform GPU --checkpoint_path [CHECKPOINT_PATH]
   CPU: python eval.py --dataset_path path/to/cifar10 --platform CPU --checkpoint_path [CHECKPOINT_PATH]
@@ -88,7 +88,7 @@ After installing MindSpore via the official website, you can start evaluation as
 
 ### Result
 
-```
+```bash
 result: {'acc': 0.9204727564102564}
 
 ```
@@ -97,9 +97,10 @@ result: {'acc': 0.9204727564102564}
 
 ## [Performance](#contents)
 
-#### Evaluation Performance
+### Evaluation Performance
 
-###### ResNet20 on CIFAR-10
+#### ResNet20 on CIFAR-10
+
 | Parameters                 |                                        |
 | -------------------------- | -------------------------------------- |
 | Model Version              | ResNet20                      |
@@ -109,8 +110,6 @@ result: {'acc': 0.9204727564102564}
 | Parameters (M)             | 0.27                                           |
 | FLOPs (M) | 18.74 |
 | Accuracy (Top1) | 92.05 |
-
-
 
 # [Description of Random Situation](#contents)
 
