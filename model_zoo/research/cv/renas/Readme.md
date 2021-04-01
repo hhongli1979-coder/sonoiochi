@@ -97,9 +97,9 @@ result: {'acc': 0.9411057692307693} ckpt= ./resnet50-imgnet-0.65x-80.24.ckpt
 
 ## [Performance](#contents)
 
-#### Evaluation Performance
+### Evaluation Performance
 
-###### NASBench101-Net on CIFAR-10
+#### NASBench101-Net on CIFAR-10
 
 | Parameters                 |                                        |
 | -------------------------- | -------------------------------------- |
