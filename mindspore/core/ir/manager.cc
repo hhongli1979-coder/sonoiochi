@@ -211,6 +211,9 @@ void FuncGraphManager::AddFuncGraph(FuncGraphPtr func_graph, bool is_root) {
 
 // Clear the all information in manager
 void FuncGraphManager::Clear() {
+  for (auto graph : func_graphs_) {
+    graph->ClearAllManagerInfo();
+  }
   func_graphs_.clear();
   all_nodes_.clear();
   node_users_.clear();
