@@ -14,10 +14,8 @@
 # ============================================================================
 """Inference Interface"""
 import sys
-import os
 import argparse
 import logging
-import sys
 
 from mindspore.train.model import Model
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
@@ -69,8 +67,8 @@ def main():
         "hournas"), "Only Tinynet models are supported."
     net = nasbenchnet()
     cfg = edict({
-      'image_height': 32,
-      'image_width': 32,
+        'image_height': 32,
+        'image_width': 32,
     })
     cfg.batch_size = args.batch_size
     val_data_url = args.data_path
