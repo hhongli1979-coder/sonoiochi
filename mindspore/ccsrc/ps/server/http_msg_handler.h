@@ -18,7 +18,7 @@
 #define MINDSPORE_CCSRC_PS_SERVER_HTTP_MSG_HANDLER_H_
 
 #include <memory>
-#include "ps/core/http_message_handler.h"
+#include "ps/core/communicator/http_message_handler.h"
 #include "ps/common/common.h"
 #include "ps/server/message_handler.h"
 

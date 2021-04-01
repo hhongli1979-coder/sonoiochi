@@ -20,8 +20,8 @@
 #include <string>
 #include <memory>
 #include <unordered_map>
-#include "ps/core/http_server.h"
-#include "ps/core/http_message_handler.h"
+#include "ps/core/communicator/http_server.h"
+#include "ps/core/communicator/http_message_handler.h"
 #include "ps/thread_pool/thread_pool.h"
 #include "ps/server/communicator_base.h"
 #include "ps/server/http_msg_handler.h"

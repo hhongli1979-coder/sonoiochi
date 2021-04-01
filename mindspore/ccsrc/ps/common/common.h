@@ -25,8 +25,8 @@
 #include <functional>
 #include "proto/ps.pb.h"
 #include "ps/ps_context.h"
-#include "ps/core/http_message_handler.h"
-#include "ps/core/tcp_server.h"
+#include "ps/core/communicator/http_message_handler.h"
+#include "ps/core/communicator/tcp_server.h"
 #include "ps/core/node_info.h"
 #include "ir/anf.h"
 #include "utils/utils.h"
