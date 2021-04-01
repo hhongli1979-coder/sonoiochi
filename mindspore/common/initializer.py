@@ -366,7 +366,7 @@ class Uniform(Initializer):
 @_register()
 class Normal(Initializer):
     """
-    Initialize a normal array, and obtain values N(mean, sigma) from the normal distribution
+    Initialize a normal array, and obtain values N(sigma, mean) from the normal distribution
     to fill the input tensor.
 
     Args:
