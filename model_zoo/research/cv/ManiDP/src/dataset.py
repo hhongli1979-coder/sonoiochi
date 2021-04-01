@@ -25,7 +25,6 @@ import mindspore.dataset as ds
 from mindspore.communication.management import get_rank, get_group_size
 from mindspore.dataset.vision import Inter
 import mindspore.dataset.vision.c_transforms as vision
-import mindspore.dataset.transforms.c_transforms as C
 
 
 # values that should remain constant
@@ -152,14 +151,13 @@ def _get_rank_info():
     rank_size = int(os.environ.get("RANK_SIZE", 1))
 
     if rank_size > 1:
-        from mindspore.communication.management import get_rank, get_group_size
         rank_size = get_group_size()
         rank_id = get_rank()
     else:
         rank_size = rank_id = None
 
     return rank_size, rank_id
-    
+
 def create_dataset_cifar10(data_home, repeat_num=1, training=True, cifar_cfg=None):
     """Data operations."""
     data_dir = os.path.join(data_home, "cifar-10-batches-bin")
@@ -182,7 +180,7 @@ def create_dataset_cifar10(data_home, repeat_num=1, training=True, cifar_cfg=Non
     rescale_op = vision.Rescale(1.0 / 255.0, 0.0)
     normalize_op = vision.Normalize((0.4914, 0.4822, 0.4465), (0.2471, 0.2435, 0.2616))
     changeswap_op = vision.HWC2CHW()
-    type_cast_op = C.TypeCast(mstype.int32)
+    type_cast_op = c_transforms.TypeCast(mstype.int32)
 
     c_trans = []
     if training:
