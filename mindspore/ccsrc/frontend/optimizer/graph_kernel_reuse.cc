@@ -114,7 +114,7 @@ bool GraphKernelReuse::DoReplace(const FuncGraphManagerPtr manager) {
 
         if (new_fg != nullptr) {
           // Replace current fg with existing fg
-          const auto& users = fg->func_graph_cnodes_index();
+          const auto &users = fg->func_graph_cnodes_index();
           for (auto &user : users) {
             auto anf_node = user.first->first.lock();
             auto cnode = anf_node->cast<CNodePtr>();
