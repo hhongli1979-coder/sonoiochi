@@ -18,7 +18,6 @@ import mindspore.nn as nn
 from mindspore import ops
 from mindspore.ops import operations as P
 from mindspore.common.tensor import Tensor
-import math
 
 
 def _weight_variable(shape, factor=0.01):
@@ -95,7 +94,7 @@ class BasicCell(nn.Cell):
         self.bn5 = _bn(64)
         self.proj6 = _conv1x1(128, 64)
         self.bn6 = _bn(64)
-        
+
         self.relu = P.ReLU()
         self.concat = ops.Concat(axis=1)
 
@@ -138,11 +137,12 @@ class NasBenchNet(nn.Cell):
 
     def _make_block(self, cell):
         layers = []
-        for i in range(3):
+        for _ in range(3):
             layers.append(cell())
         return nn.SequentialCell(layers)
 
     def construct(self, x):
+        """construct"""
         out = self.relu(self.bn1(self.conv1(x)))
         out = self.block1(out)
         out = self.mp(out)
