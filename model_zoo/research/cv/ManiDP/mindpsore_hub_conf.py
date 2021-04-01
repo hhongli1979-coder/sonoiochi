@@ -18,7 +18,7 @@ from mindspore import Tensor
 import numpy as np
 
 
-def create_network(name, thres_filename='thres.npy', *args, **kwargs):
+def create_network(name, thres_filename, *args, **kwargs):
     if name == 'resnet20':
         thres = np.load(thres_filename)
         thres = Tensor(thres.astype(np.float32))
