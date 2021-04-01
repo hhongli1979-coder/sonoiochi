@@ -14,7 +14,7 @@
 # ============================================================================
 """Inference Interface"""
 import sys
-import os
+import logging
 import argparse
 
 from mindspore.train.model import Model
@@ -29,8 +29,6 @@ from src.resnet import resnet20
 
 from easydict import EasyDict as edict
 
-import logging
-import sys
 import numpy as np
 
 root = logging.getLogger()
@@ -74,10 +72,10 @@ def main():
     thres = np.load('thres.npy')
     thres = Tensor(thres.astype(np.float32))
     net = resnet20(thres=thres)
-    
+
     cfg = edict({
-      'image_height': 32,
-      'image_width': 32,
+        'image_height': 32,
+        'image_width': 32,
     })
     #cfg.rank = 0
     #cfg.group_size = 1
