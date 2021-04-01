@@ -20,3 +20,4 @@ def create_network(name, *args, **kwargs):
     if name == 'nasbenchnet':
         return nasbenchnet(*args, **kwargs)
     raise NotImplementedError(f"{name} is not implemented in the repo")
+    
