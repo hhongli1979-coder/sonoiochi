@@ -52,6 +52,16 @@ struct MS_API Model {
   /// \return Pointer of MindSpore Lite Model.
   static Model *Import(const char *model_buf, size_t size);
 
+  /// \brief Static method to create a Model pointer.
+  ///
+  /// \param[in] model_buf Define the buffer read from a model file.
+  /// \param[in] size Define bytes number of model buffer.
+  ///
+  /// \return Pointer of MindSpore Lite Model.
+  static Model *Import(const std::string &filename);
+
+  virtual int SaveToFile(const std::string &filename) const = 0;
+
   /// \brief Free meta graph temporary buffer
   virtual void Free() = 0;
 

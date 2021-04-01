@@ -15,6 +15,9 @@
  */
 
 #include "src/lite_model.h"
+#include <sys/stat.h>
+#include <iostream>
+#include <fstream>
 #include <vector>
 #include <set>
 #include <unordered_map>
@@ -343,6 +346,47 @@ Model *ImportFromBuffer(const char *model_buf, size_t size, bool take_buf) {
   return model;
 }
 
+std::unique_ptr<char[]> ReadFileToBuf(const std::string &filename, size_t *size) {
+  std::ifstream ifs(filename);
+  if (!ifs.good()) {
+    MS_LOG(ERROR) << "File: " << filename << " does not exist";
+    return std::unique_ptr<char[]>(nullptr);
+  }
+
+  if (!ifs.is_open()) {
+    MS_LOG(ERROR) << "File: " << filename << " open failed";
+    return std::unique_ptr<char[]>(nullptr);
+  }
+
+  ifs.seekg(0, std::ios::end);
+  auto tellg_ret = ifs.tellg();
+  if (tellg_ret <= 0) {
+    MS_LOG(ERROR) << "Could not read file " << filename;
+    return std::unique_ptr<char[]>(nullptr);
+  }
+  size_t fsize = static_cast<size_t>(tellg_ret);
+
+  std::unique_ptr<char[]> buf(new (std::nothrow) char[fsize]);
+  if (buf == nullptr) {
+    MS_LOG(ERROR) << "malloc buf failed, file: " << filename;
+    ifs.close();
+    return std::unique_ptr<char[]>(nullptr);
+  }
+
+  ifs.seekg(0, std::ios::beg);
+  ifs.read(buf.get(), fsize);
+  if (!ifs) {
+    MS_LOG(ERROR) << "only read " << ifs.gcount() << "bytes in " << filename;
+    ifs.close();
+    return std::unique_ptr<char[]>(nullptr);
+  }
+  ifs.close();
+  if (size != nullptr) {
+    *size = fsize;
+  }
+  return buf;
+}
+
 char *LiteModel::ExportModelToBuf(char *buffer, size_t *len) const {
   if (len == nullptr) {
     MS_LOG(ERROR) << "len is nullptr";
@@ -383,5 +427,36 @@ char *LiteModel::GetModelBuffer(size_t *len) const {
   return buf;
 }
 
+  int LiteModel::SaveToFile(const std::string &filename) const {
+    size_t fb_size = 0;
+    //const auto *buf = reinterpret_cast<LiteModel *>(model_)->GetModelBuffer(&fb_size);
+    const auto *buf = GetModelBuffer(&fb_size);
+    if (buf == nullptr) {
+      MS_LOG(ERROR) << "Could not Export Trained model";
+      return lite::RET_NULL_PTR;
+    }
+    std::ofstream ofs(filename);
+    if (!ofs.good() || !ofs.is_open()) {
+      MS_LOG(ERROR) << "Could not open file \"" << filename << "\" for writing";
+      return RET_ERROR;
+    }
+
+    ofs.seekp(0, std::ios::beg);
+    ofs.write(buf, fb_size);
+    ofs.close();
+    return chmod(filename.c_str(), S_IRUSR);
+  }
+
+
 Model *Model::Import(const char *model_buf, size_t size) { return ImportFromBuffer(model_buf, size, false); }
+
+Model *Model::Import(const std::string &filename) {
+  size_t size = -1;
+  auto buf = ReadFileToBuf(filename, &size);
+  if (buf == nullptr) {
+    return nullptr;
+  }
+  return ImportFromBuffer(buf.get(), size, false);
+}
+
 }  // namespace mindspore::lite

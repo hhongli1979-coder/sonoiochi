@@ -43,20 +43,9 @@ class LiteModel : public Model {
 
   ~LiteModel() override { Destroy(); }
 
-  /// \brief Export Model into a buffer
-  ///
-  /// \param[in] buf The buffer to Export into. If equal to nullptr, buf will be allocated
-  /// \param[in,out] len Size of the pre-allocated buffer, and returned size of the exported buffer
-  ///
-  /// \return Pointer to buffer with exported model
   char *ExportModelToBuf(char *buf, size_t *len) const;
 
-  /// \brief Get Model buffer
-  ///
-  /// \param[in,out] len Return size of the buffer
-  ///
-  /// \return Pointer to model buffer
-  char *GetModelBuffer(size_t *len) const;
+  int SaveToFile(const std::string &filename) const;
 
  private:
 #ifdef ENABLE_V0
@@ -192,6 +181,8 @@ class LiteModel : public Model {
 #endif
     return RET_OK;
   }
+
+  char *GetModelBuffer(size_t *len) const;
 
   int VersionVerify(flatbuffers::Verifier *verify) const;
 
