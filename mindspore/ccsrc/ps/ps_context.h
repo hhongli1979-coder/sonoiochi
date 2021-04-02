@@ -21,6 +21,7 @@
 #include <memory>
 #include "utils/log_adapter.h"
 #include "ps/constants.h"
+#include "ps/core/cluster_metadata.h"
 
 namespace mindspore {
 namespace ps {

@@ -50,6 +50,9 @@ void AbstractNode::ProcessRegisterResp(std::shared_ptr<MessageMeta> meta, const 
                       << " is not match the current node id:" << node_info_.node_id_;
   }
 
+  if (register_resp_message.rank_id() < 0) {
+    MS_LOG(EXCEPTION) << "The rank id is wrong.";
+  }
   node_info_.rank_id_ = register_resp_message.rank_id();
 
   MS_LOG(INFO) << "The node id is:" << node_info_.node_id_ << ", and the rank id is:" << node_info_.rank_id_
@@ -392,8 +395,8 @@ bool AbstractNode::Disconnect(const std::shared_ptr<TcpClient> &client, const ui
 
   if (!SendMessageSync(client, meta, Protos::PROTOBUF, finish_message.SerializeAsString().data(),
                        finish_message.ByteSizeLong())) {
-    MS_LOG(ERROR) << "The node role:" << CommUtil::NodeRoleToString(node_info_.node_role_)
-                  << " the node id:" << node_info_.node_id_ << " send Finish Message timeout!";
+    MS_LOG(WARNING) << "The node role:" << CommUtil::NodeRoleToString(node_info_.node_role_)
+                    << " the node id:" << node_info_.node_id_ << " send Finish Message timeout!";
   }
   return WaitForDisconnect(timeout);
 }
@@ -415,14 +418,18 @@ bool AbstractNode::InitClientToScheduler() {
   client_to_scheduler_ = std::make_shared<TcpClient>(scheduler_host, scheduler_port);
   client_to_scheduler_->SetMessageCallback(
     [&](std::shared_ptr<MessageMeta> meta, const Protos &protos, const void *data, size_t size) {
-      if (handlers_.count(meta->cmd()) == 0) {
-        MS_LOG(EXCEPTION) << "The cmd:" << meta->cmd() << " is not supported!";
+      try {
+        if (handlers_.count(meta->cmd()) == 0) {
+          MS_LOG(EXCEPTION) << "The cmd:" << meta->cmd() << " is not supported!";
+        }
+        if (handlers_[meta->cmd()] != nullptr) {
+          const auto &handler_ptr = handlers_[meta->cmd()];
+          (this->*handler_ptr)(meta, data, size);
+        }
+        NotifyMessageArrival(meta);
+      } catch (const std::exception &e) {
+        MsException::Instance().SetException();
       }
-      if (handlers_[meta->cmd()] != nullptr) {
-        const auto &handler_ptr = handlers_[meta->cmd()];
-        (this->*handler_ptr)(meta, data, size);
-      }
-      NotifyMessageArrival(meta);
     });
 
   client_to_scheduler_->Init();

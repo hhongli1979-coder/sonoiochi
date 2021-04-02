@@ -23,9 +23,6 @@ void ParameterServer::Run(const FuncGraphPtr &func_graph) {
   MS_LOG(INFO) << "PServer starts connecting to scheduler and workers...";
   server_node_ = std::make_shared<core::ServerNode>();
 
-  core::ClusterMetadata::instance()->Init(
-    PSContext::instance()->initial_worker_num(), PSContext::instance()->initial_server_num(),
-    PSContext::instance()->scheduler_host(), PSContext::instance()->scheduler_port());
   MS_LOG(INFO) << "PServer connected successfully.";
   if (!PSContext::instance()->is_server()) {
     MS_LOG(INFO) << "This is not the Server node.";
@@ -33,8 +30,7 @@ void ParameterServer::Run(const FuncGraphPtr &func_graph) {
   }
   Init(func_graph);
   server_node_->Start();
-  rank_id_ = server_node_->rank_id();
-  PSContext::instance()->SetPSRankId(rank_id_);
+  PSContext::instance()->SetPSRankId(server_node_->rank_id());
   thread_->join();
   SyncEmbeddingTables();
   MS_LOG(INFO) << "PServer finished updating models, starts finalizing...";
@@ -146,7 +142,7 @@ void ParameterServer::InitOptimInputsShape(const Keys &keys, const Values &value
 void ParameterServer::InitWeight(const Key &key, const WeightPtr &weight) {
   MS_EXCEPTION_IF_NULL(weight);
   if ((weights_.count(key) == 0) || (is_embedding_[key] && weights_.count(key) != 0)) {
-    MS_LOG(INFO) << "Initializing weight for key " << key << ", server rank " << rank_id_;
+    MS_LOG(INFO) << "Initializing weight for key " << key << ", server rank " << server_node_->rank_id();
     weights_[key] = weight;
     tokens_[key] = 0;
     is_embedding_[key] = false;
@@ -248,7 +244,7 @@ void ParameterServer::UpdateWeights() {
             [](std::shared_ptr<std::vector<size_t>> input_shapes) -> std::vector<size_t> { return *input_shapes; });
         }
         optimizer->ReInit(shapes);
-        optim_info->ComputeMean(shapes, worker_num_, pserver_num_, rank_id_);
+        optim_info->ComputeMean(shapes, worker_num_, pserver_num_, server_node_->rank_id());
         optimizer->Execute(inputs, workspaces, outputs);
         optim_info->Reset();
       }
@@ -300,7 +296,6 @@ WeightPtr ParameterServer::weight(const Key &key) {
     MS_LOG(EXCEPTION) << "Invalid weight key " << key;
   }
   WeightPtr weight_ptr = weights_[key];
-  MS_LOG(DEBUG) << "The weight ptr size is:" << weight_ptr->size();
   MS_EXCEPTION_IF_NULL(weight_ptr);
   WeightPtr copy_weight_ptr = std::make_shared<std::vector<float>>(weight_ptr->size(), 0);
   MS_EXCEPTION_IF_NULL(copy_weight_ptr);
@@ -497,15 +492,26 @@ void ParameterServer::ServerHandler::Init() {
   handlers_[kFinalizeCmd] = &ServerHandler::HandleFinalize;
   handlers_[kPushCmd] = &ServerHandler::HandlePushReq;
   handlers_[kPullCmd] = &ServerHandler::HandlePullReq;
+  commands_[kInitWeightsCmd] = "kInitWeightsCmd";
+  commands_[kInitWeightToOptimIdCmd] = "kInitWeightToOptimIdCmd";
+  commands_[kInitOptimInputsShapeCmd] = "kInitOptimInputsShapeCmd";
+  commands_[kInitEmbeddingsCmd] = "kInitEmbeddingsCmd";
+  commands_[kCheckReadyForPushCmd] = "kCheckReadyForPushCmd";
+  commands_[kCheckReadyForPullCmd] = "kCheckReadyForPullCmd";
+  commands_[kEmbeddingLookupCmd] = "kEmbeddingLookupCmd";
+  commands_[kUpdateEmbeddingsCmd] = "kUpdateEmbeddingsCmd";
+  commands_[kFinalizeCmd] = "kFinalizeCmd";
+  commands_[kPushCmd] = "kPushCmd";
+  commands_[kPullCmd] = "kPullCmd";
 }
 
 void ParameterServer::ServerHandler::operator()(std::shared_ptr<core::TcpConnection> conn,
                                                 std::shared_ptr<core::MessageMeta> meta, DataPtr data, size_t size) {
   auto output = std::make_shared<std::vector<unsigned char>>();
-  MS_LOG(INFO) << "The command is:" << meta->user_cmd();
-  if (handlers_.count(meta->user_cmd()) == 0) {
+  if (commands_.count(meta->user_cmd()) == 0) {
     MS_LOG(EXCEPTION) << "The command:" << meta->user_cmd() << " is not supported!";
   }
+  MS_LOG(INFO) << "The command is:" << commands_[meta->user_cmd()];
 
   auto &handler_ptr = handlers_[meta->user_cmd()];
   (this->*handler_ptr)(data, size, output);

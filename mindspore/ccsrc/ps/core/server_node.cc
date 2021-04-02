@@ -40,6 +40,7 @@ bool ServerNode::Start(const uint32_t &timeout) {
     FetchServers(client_to_scheduler_);
     MS_LOG(INFO) << "Server node get all the servers address successful!";
   }
+  MsException::Instance().CheckException();
   MS_LOG(INFO) << "Start the node is successful!";
   return true;
 }
@@ -150,7 +151,6 @@ bool ServerNode::Stop() {
 }
 
 bool ServerNode::Finish(const uint32_t &timeout) {
-  std::lock_guard<std::mutex> lock(finish_mutex_);
   if (is_already_finished_) {
     MS_LOG(INFO) << "Server node already finish!";
     return true;
