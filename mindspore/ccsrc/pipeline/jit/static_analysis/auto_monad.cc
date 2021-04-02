@@ -745,7 +745,8 @@ class SideEffectFinder {
         continue;
       }
       // Caller cnode.
-      auto cnode = dyn_cast<CNode>(user.first->first);
+      auto cnode = dyn_cast<CNode>(user.first->first.lock());
+      // if cnode was free, ignore the using info
       if (cnode && input_index < cnode->size()) {
         handler(cnode->input(input_index));
       }
