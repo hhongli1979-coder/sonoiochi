@@ -28,6 +28,8 @@ constexpr auto kPathEnv = "MS_RDR_PATH";
 constexpr auto kRdrSettings = "rdr";
 constexpr auto kPath = "path";
 constexpr auto kEnable = "enable";
+constexpr auto kSysSettings = "sys";
+constexpr auto kMemReuse = "mem_reuse";
 }  // namespace
 
 namespace mindspore {
@@ -140,8 +142,16 @@ void EnvConfigParser::ParseFromFile() {
 
   // Parse rdr seetings from file
   ParseRdrSetting(j);
+  ParseMemReuseSetting(j);
 
   ConfigToString();
+}
+
+void EnvConfigParser::ParseFromContext() {
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  // switch memory reuse on or off
+  sys_memreuse_ = context_ptr->get_param<bool>(MS_CTX_ENABLE_MEM_REUSE);
 }
 
 void EnvConfigParser::Parse() {
@@ -151,7 +161,29 @@ void EnvConfigParser::Parse() {
   }
   already_parsed_ = true;
   ParseFromEnv();
+  ParseFromContext();
   ParseFromFile();
+}
+
+void EnvConfigParser::ParseMemReuseSetting(const nlohmann::json &content) {
+  auto sys_setting = content.find(kSysSettings);
+  if (sys_setting == content.end()) {
+    MS_LOG(INFO) << "The '" << kSysSettings << "' not exists. Please check the config file '" << config_file_
+                 << "' set by 'env_config_path' in context.";
+    return;
+  }
+  auto sys_memreuse = CheckJsonKeyExist(*sys_setting, kSysSettings, kMemReuse);
+  if (sys_memreuse.has_value()) {
+    ParseSysMemReuse(**sys_memreuse);
+  }
+}
+void EnvConfigParser::ParseSysMemReuse(const nlohmann::json &content) {
+  if (!content.is_boolean()) {
+    MS_LOG(INFO) << "Json parse failed. 'enable' in " << kSysSettings << " should be boolean."
+                 << " Please check the config file '" << config_file_ << "' set by 'env_config_path' in context.";
+    return;
+  }
+  sys_memreuse_ = content;
 }
 
 void EnvConfigParser::ParseRdrSetting(const nlohmann::json &content) {

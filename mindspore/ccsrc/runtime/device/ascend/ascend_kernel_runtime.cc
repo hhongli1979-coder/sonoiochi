@@ -36,6 +36,7 @@
 #include "runtime/device/ascend/profiling/profiling_utils.h"
 #include "runtime/device/ascend/ascend_memory_manager.h"
 #include "debug/data_dump/dump_json_parser.h"
+#include "debug/env_config_parser.h"
 #include "toolchain/adx_datadump_server.h"
 #include "utils/trace_base.h"
 #include "graphengine/inc/external/acl/error_codes/rt_error_codes.h"
@@ -397,7 +398,7 @@ bool AscendKernelRuntime::GenTask(const session::KernelGraph *graph) {
 #ifdef MEM_REUSE_DEBUG
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  if (!context_ptr->get_param<bool>(MS_CTX_ENABLE_MEM_REUSE)) {
+  if (!mindspore::EnvConfigParser::GetInstance().SysMemReuse()) {
     // Get normal graph ir for memreuse
     mindspore::memreuse::MemReuseChecker::GetInstance().CheckNormalIR(graph);
   }
