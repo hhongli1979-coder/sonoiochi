@@ -36,6 +36,11 @@ int StridedSliceNPUKernel::IsSupport(const std::vector<lite::Tensor *> &inputs,
       }
     }
   }
+  param_->begins_mask_ = strided_slice_->GetBeginMask();
+  param_->ends_mask_ = strided_slice_->GetEndMask();
+  param_->ellipsis_mask_ = strided_slice_->GetEllipsisMask();
+  param_->shrink_axis_mask_ = strided_slice_->GetShrinkAxisMask();
+  param_->new_axis_mask_ = strided_slice_->GetNewAxisMask();
   return RET_OK;
 }
 
@@ -58,11 +63,11 @@ int StridedSliceNPUKernel::SetNPUInputs(const std::vector<lite::Tensor *> &input
   } else {
     op_->set_input_strides(*npu_inputs[3]);
   }
-  op_->set_attr_begin_mask(strided_slice_->GetBeginMask());
-  op_->set_attr_ellipsis_mask(strided_slice_->GetEllipsisMask());
-  op_->set_attr_end_mask(strided_slice_->GetEndMask());
-  op_->set_attr_shrink_axis_mask(strided_slice_->GetShrinkAxisMask());
-  op_->set_attr_new_axis_mask(strided_slice_->GetNewAxisMask());
+  op_->set_attr_begin_mask(param_->begins_mask_);
+  op_->set_attr_ellipsis_mask(param_->ellipsis_mask_);
+  op_->set_attr_end_mask(param_->ends_mask_);
+  op_->set_attr_shrink_axis_mask(param_->shrink_axis_mask_);
+  op_->set_attr_new_axis_mask(param_->new_axis_mask_);
   return RET_OK;
 }
 
