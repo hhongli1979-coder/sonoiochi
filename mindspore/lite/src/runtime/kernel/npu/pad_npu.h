@@ -38,6 +38,7 @@ class PadNPUKernel : public NPUKernel {
 
  private:
   hiai::op::PadV2 *op_ = nullptr;
+  hiai::op::MirrorPad *mirror_op_ = nullptr;
   PadParameter *param_;
   hiai::op::Const *hiai_paddings_ = nullptr;
   hiai::op::Const *hiai_constant_ = nullptr;
