@@ -25,7 +25,6 @@ sparse::DequeSparseHam Hamiltonian::TransHamiltonianPhaseOne(int n_thread1, cons
   sparse::DequeSparseHam ham_sparse;
   ham_sparse.resize(ham.size());
   int step = 0;
-#pragma omp parallel for schedule(static) num_threads(n_thread1)
   for (Index i = 0; i < ham.size(); i++) {
     auto &gt = ham.at(i);
     if (gt.second[0].first.size() == 0) {
@@ -47,7 +46,6 @@ int Hamiltonian::TransHamiltonianPhaseTwo(sparse::DequeSparseHam &ham_sparse, in
     if (n < n_split) {
       break;
     }
-#pragma omp parallel for schedule(static) num_threads(half)
     for (int i = half; i < n; i++) {
       ham_sparse[i - half] += ham_sparse[i];
     }
