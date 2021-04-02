@@ -68,7 +68,7 @@ class AscendChecker(Checker):
         output = mul(input_x, input_y)
         print(output)
 
-def check_install(logger):
+def check_install():
     """Define the check install method."""
     logger.info("mindspore version:", mp.__version__)
 
@@ -95,7 +95,7 @@ def check():
         return
 
     try:
-        check_install(logger)
+        check_install()
         logger.info(f"mindspore mul operate {device_target} result:")
         checker.check_mul()
     except ValueError:
