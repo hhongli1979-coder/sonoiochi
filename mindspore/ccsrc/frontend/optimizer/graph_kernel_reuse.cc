@@ -114,21 +114,8 @@ bool GraphKernelReuse::DoReplace(const FuncGraphManagerPtr manager) {
 
         if (new_fg != nullptr) {
           // Replace current fg with existing fg
-          auto users = fg->func_graph_cnodes_index();
-          for (auto &iter : users) {
-            auto cnode = iter.first->first->cast<CNodePtr>();
-            auto new_input = cnode->inputs();
-            auto main_graph = cnode->func_graph();
-            MS_EXCEPTION_IF_NULL(main_graph);
-            if (IsPrimitiveCNode(cnode, prim::kPrimPartial)) {
-              new_input[1] = NewValueNode(new_fg);
-            } else {
-              new_input[0] = NewValueNode(new_fg);
-            }
-            auto new_cnode = main_graph->NewCNode(new_input);
-            manager->Replace(iter.first->first, new_cnode);
-            changed = true;
-          }
+          auto cur_changed_flg = ReplaceFuncGraph(manager, fg, new_fg);
+          changed = changed || cur_changed_flg;
         } else {
           // Add current fg to map
           graph_kernel_ops[key].push_back(fg);
@@ -139,6 +126,29 @@ bool GraphKernelReuse::DoReplace(const FuncGraphManagerPtr manager) {
     }
   }
 
+  return changed;
+}
+bool GraphKernelReuse::ReplaceFuncGraph(const FuncGraphManagerPtr &manager, const FuncGraphPtr &fg,
+                                        const FuncGraphPtr &new_fg) const {
+  bool changed = false;
+  auto users = fg->func_graph_cnodes_index();
+  for (auto &iter : users) {
+    auto cnode = dyn_cast<CNode>(iter.first->first.lock());
+    if (cnode == nullptr) {
+      continue;
+    }
+    auto new_input = cnode->inputs();
+    auto main_graph = cnode->func_graph();
+    MS_EXCEPTION_IF_NULL(main_graph);
+    if (IsPrimitiveCNode(cnode, prim::kPrimPartial)) {
+      new_input[1] = NewValueNode(new_fg);
+    } else {
+      new_input[0] = NewValueNode(new_fg);
+    }
+    auto new_cnode = main_graph->NewCNode(new_input);
+    manager->Replace(cnode, new_cnode);
+    changed = true;
+  }
   return changed;
 }
 

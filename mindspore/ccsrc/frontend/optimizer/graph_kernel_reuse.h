@@ -42,6 +42,9 @@ class GraphKernelReuse {
   bool ReuseGraphKernel(const FuncGraphPtr root, const FuncGraphManagerPtr manager);
 
  private:
+  bool ReplaceFuncGraph(const FuncGraphManagerPtr &manager, const FuncGraphPtr &fg, const FuncGraphPtr &new_fg) const;
+
+ private:
   std::unordered_map<std::string, std::vector<FuncGraphPtr>> graph_kernel_ops;
   int64_t count;
 };
