@@ -25,7 +25,15 @@
 #include "nnacl/op_base.h"
 
 namespace mindspore::lite::micro {
-void CodeSessionCompileGraph(std::ofstream &ofs, const std::unique_ptr<CoderContext> &ctx) {
+void CodeSessionCompileGraph(std::ofstream &ofs, const std::unique_ptr<CoderContext> &ctx, const Configurator *config) {
+  auto array_tostring = [&ofs](const std::vector<int> &array, const std::string &name) {
+    size_t num = array.size();
+    ofs << "  Vector<int32_t> " << name << ";\n";
+    ofs << "  " << name << ".resize(" << num << ");\n";
+    for (size_t i = 0; i < num; ++i) {
+      ofs << "  " << name << "[" << i << "] = " << array[i] << ";\n";
+    }
+  };
   std::vector<Tensor *> inputs = ctx->graph_inputs();
   std::vector<Tensor *> outputs = ctx->graph_outputs();
   size_t inputs_size = inputs.size();
@@ -36,22 +44,59 @@ void CodeSessionCompileGraph(std::ofstream &ofs, const std::unique_ptr<CoderCont
   ofs << "  inputs_.resize(" << inputs_size << ");\n";
   for (size_t i = 0; i < inputs_size; ++i) {
     Tensor *input = inputs[i];
-    ofs << "  inputs_[" << i << "] = new (std::nothrow) MTensor(\"" << input->tensor_name() << "\", "
-        << EnumNameDataType(input->data_type()) << ", " << ArrayToString(input->shape()) << ");\n";
+    std::string shape_i = "in_shape_" + std::to_string(i);
+    array_tostring(input->shape(), shape_i);
+    ofs << "  inputs_[" << i << "] = new (std::nothrow) MTensor(String(\"" << input->tensor_name() << "\"), "
+        << EnumNameDataType(input->data_type()) << ", " << shape_i << ");\n";
     ofs << "  MS_ERROR_IF_NULL(inputs_[" << i << "]);\n";
   }
   ofs << "  outputs_.resize(" << outputs_size << ");\n";
   for (size_t i = 0; i < outputs_size; ++i) {
     Tensor *output = outputs[i];
-    ofs << "  outputs_[" << i << "] = new (std::nothrow) MTensor(\"" << output->tensor_name() << "\", "
-        << EnumNameDataType(output->data_type()) << ", " << ArrayToString(output->shape()) << ");\n";
+    std::string shape_i = "out_shape_" + std::to_string(i);
+    array_tostring(output->shape(), shape_i);
+    ofs << "  outputs_[" << i << "] = new (std::nothrow) MTensor(String(\"" << output->tensor_name() << "\"), "
+        << EnumNameDataType(output->data_type()) << ", " << shape_i << ");\n";
     ofs << "  MS_ERROR_IF_NULL(outputs_[" << i << "]);\n";
   }
-  ofs << "  for (const auto &output: outputs_) {\n"
-         "    output_tensor_map_[output->tensor_name()] = output;\n"
-         "  }\n";
+  if (config->target() != kARM32M) {
+    ofs << "  int ret = Init(model->buf, static_cast<MModel *>(model)->buf_size());\n"
+           "  return ret;\n"
+           "}\n\n";
+    return;
+  }
   ofs << "  return RET_OK;\n";
   ofs << "}\n\n";
+}
+
+void CodeCreateSessionImplement(std::ofstream &ofs, const Configurator *config) {
+  ofs << "session::LiteSession *session::LiteSession::CreateSession(const lite::Context *context) {\n"
+         "  auto *session = new (std::nothrow) lite::LiteSession();\n"
+         "  MS_NULLPTR_IF_NULL(session);\n"
+         "  int ret = session->InitRuntimeBuffer();\n"
+         "  MS_NULLPTR_IF_ERROR(ret);\n";
+  if (config->support_parallel()) {
+    ofs << "  MS_NULLPTR_IF_NULL(context);\n"
+           "  struct ThreadPool *thread_pool =\n"
+           "    CreateThreadPool(context->thread_num_, "
+           "context->device_list_[0].device_info_.cpu_device_info_.cpu_bind_mode_);\n"
+           "  MS_NULLPTR_IF_NULL(thread_pool);\n"
+           "  ret = SetThreadPool(thread_pool);\n"
+           "  MS_NULLPTR_IF_ERROR(ret);\n";
+  }
+  ofs << "  return session;\n"
+         "}\n\n";
+  ofs << "session::LiteSession *session::LiteSession::CreateSession(const char *model_buf, size_t size,\n"
+         "                                                          const lite::Context *context) {\n"
+         "  session::LiteSession *session = CreateSession(context);\n"
+         "  MS_NULLPTR_IF_NULL(session);\n"
+         "  lite::Model *model = lite::Model::Import(model_buf, size);\n"
+         "  int ret = session->CompileGraph(model);\n"
+         "  MS_NULLPTR_IF_ERROR(ret);\n"
+         "  delete model;\n"
+         "  return session;\n"
+         "}\n"
+         "}  // namespace mindspore\n\n";
 }
 
 void CodeCopyOutputsState(std::ofstream &ofs) { ofs << "int CopyOutputsData(void **outputs, int num);\n\n"; }
@@ -187,7 +232,7 @@ void CodeFreeResourceImplement(std::ofstream &ofs, const std::unique_ptr<CoderCo
   for (const auto &item : ctx->tensors_map()) {
     Tensor *tensor = item.first;
     std::string name = item.second;
-    if (tensor->data_c() != nullptr && tensor->category() != Tensor::Category::CONST_TENSOR) {
+    if (tensor->data_c() != nullptr && !(CheckConstantTensor(tensor))) {
       ofs << name << ", ";
       num++;
     }

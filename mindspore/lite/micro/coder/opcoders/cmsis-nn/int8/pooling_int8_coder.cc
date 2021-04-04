@@ -42,18 +42,27 @@ int PoolingInt8Coder::DoCode(CoderContext *const context) {
   // init struct PoolingParameters
   std::string pooling_func;
 
-  std::vector<std::string> cFiles;
   if (pooling_parameter_->pool_mode_ == PoolMode_AvgPool) {
-    cFiles = {"arm_avgpool_s8.c"};
+    Collect(context, {},
+            {
+              "arm_avgpool_s8.c",
+            });
     pooling_func = "arm_avgpool_s8";
   } else if (pooling_parameter_->pool_mode_ == PoolMode_MaxPool) {
-    cFiles = {"arm_max_pool_s8.c"};
+    Collect(context, {},
+            {
+              "arm_max_pool_s8.c",
+            });
     pooling_func = "arm_max_pool_s8";
   } else {
     MS_LOG(ERROR) << "unsupported pad mode";
     return RET_ERROR;
   }
-  Collect(context, {"CMSIS/NN/Include/arm_nnfunctions.h"}, cFiles);
+  Collect(context,
+          {
+            "CMSIS/NN/Include/arm_nnfunctions.h",
+          },
+          {});
 
   Serializer code;
   code.precision(kPrecision);
@@ -69,7 +78,7 @@ int PoolingInt8Coder::SetParameters() {
   dim_src_height_ = input_tensor_->Height();
   dim_src_width_ = input_tensor_->Width();
   dim_dst_height_ = output_tensor_->DimensionSize(1);
-  dim_src_width_ = output_tensor_->DimensionSize(2);
+  dim_dst_width_ = output_tensor_->DimensionSize(2);
   ch_src_ = input_tensor_->Channel();
 
   stride_height_ = pooling_parameter_->stride_h_;

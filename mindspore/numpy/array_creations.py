@@ -451,6 +451,7 @@ def _type_checking_for_xspace(start, stop, num, endpoint, dtype, axis):
         dtype = _check_dtype(dtype)
     else:
         dtype = mstype.float32
+    start, stop = broadcast_arrays(start, stop)
     axis = _canonicalize_axis(axis, start.ndim+1)
     return start, stop, num, endpoint, dtype, axis
 
@@ -499,8 +500,6 @@ def linspace(start, stop, num=50, endpoint=True, retstep=False, dtype=None, axis
     start, stop, num, endpoint, dtype, axis = _type_checking_for_xspace(start, stop, num, endpoint, dtype, axis)
     if not isinstance(retstep, bool):
         _raise_type_error("retstep should be an boolean, but got ", retstep)
-    start, stop = broadcast_arrays(start, stop)
-    axis = _canonicalize_axis(axis, start.ndim+1)
     bounds_shape = start.shape
     bounds_shape = _tuple_slice(bounds_shape, None, axis) + (1,) + _tuple_slice(bounds_shape, axis, None)
     iota_shape = _list_comprehensions(start.ndim+1, 1, True)
@@ -1294,17 +1293,17 @@ def meshgrid(*xi, sparse=False, indexing='xy'):
         >>> y = np.linspace(0, 1, 2)
         >>> xv, yv = np.meshgrid(x, y)
         >>> print(xv)
-        [[0. , 0.5, 1. ],
-        [0. , 0.5, 1. ]]
+        [[0.  0.5 1. ]
+        [0.  0.5 1. ]]
         >>> print(yv)
-        [[0.,  0.,  0.],
-        [1.,  1.,  1.]]
+        [[0.  0.  0.]
+        [1.  1.  1.]]
         >>> xv, yv = np.meshgrid(x, y, sparse=True)
         >>> print(xv)
-        [[0. ,  0.5,  1. ]]
+        [[0.  0.5  1. ]]
         >>> print(yv)
-        [[0.],
-        [1.]
+        [[0.]
+        [1.]]
     """
     _check_input_tensor(*xi)
     if not isinstance(sparse, bool):
@@ -1410,6 +1409,7 @@ class mGridClass(nd_grid):
     stop values, where the stop value is inclusive.
 
     Note:
+        Not supported in graph mode.
         Unlike Numpy, if the step length is a complex number with a real
         component, the step length is handled as equivalent to
         ``int(abs(step))``.
@@ -1427,19 +1427,19 @@ class mGridClass(nd_grid):
         >>> from mindspore.numpy import mgrid
         >>> output = mgrid[0:5, 0:5]
         >>> print(output)
-        [[[0, 0, 0, 0, 0],
-        [1, 1, 1, 1, 1],
-        [2, 2, 2, 2, 2],
-        [3, 3, 3, 3, 3],
-        [4, 4, 4, 4, 4]],
-        [[0, 1, 2, 3, 4],
-        [0, 1, 2, 3, 4],
-        [0, 1, 2, 3, 4],
-        [0, 1, 2, 3, 4],
-        [0, 1, 2, 3, 4]]]
+        [[[0 0 0 0 0]
+        [1 1 1 1 1]
+        [2 2 2 2 2]
+        [3 3 3 3 3]
+        [4 4 4 4 4]]
+        [[0 1 2 3 4]
+        [0 1 2 3 4]
+        [0 1 2 3 4]
+        [0 1 2 3 4]
+        [0 1 2 3 4]]]
         >>> output = mgrid[-1:1:5j]
         >>> print(output)
-        [-1. , -0.5,  0. ,  0.5,  1. ]
+        [-1.  -0.5  0.   0.5  1. ]
     """
     def __init__(self):
         super(mGridClass, self).__init__(sparse=False)
@@ -1457,6 +1457,7 @@ class oGridClass(nd_grid):
     stop values, where the stop value is inclusive.
 
     Note:
+        Not supported in graph mode.
         Unlike Numpy, if the step length is a complex number with a real
         component, the step length is handled as equivalent to
         ``int(abs(step))``.
@@ -1474,13 +1475,13 @@ class oGridClass(nd_grid):
         [Tensor(shape=[5, 1], dtype=Int32, value=
         [[0],
         [1],
-        [2],
+        [2]
         [3],
         [4]]), Tensor(shape=[1, 5], dtype=Int32, value=
         [[0, 1, 2, 3, 4]])]
         >>> output = ogrid[-1:1:5j]
         >>> print(output)
-        [-1. , -0.5,  0. ,  0.5,  1. ]
+        [-1.  -0.5  0.   0.5  1. ]
     """
     def __init__(self):
         super(oGridClass, self).__init__(sparse=True)
@@ -1685,10 +1686,10 @@ def ix_(*args):
         >>> import mindspore.numpy as np
         >>> ixgrid = np.ix_(np.array([0, 1]), np.array([2, 4]))
         >>> print(ixgrid)
-        [Tensor(shape=[2, 1], dtype=Int32, value=
+        (Tensor(shape=[2, 1], dtype=Int32, value=
         [[0],
         [1]]), Tensor(shape=[1, 2], dtype=Int32, value=
-        [[2, 4]])]
+        [[2, 4]]))
     """
     # TODO boolean mask
     _check_input_tensor(*args)
@@ -1785,8 +1786,9 @@ def indices(dimensions, dtype=mstype.int32, sparse=False):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> grid = np.indices((2, 3))
-        >>> print(indices)
+        >>> print(grid)
         [Tensor(shape=[2, 3], dtype=Int32, value=
         [[0, 0, 0],
         [1, 1, 1]]), Tensor(shape=[2, 3], dtype=Int32, value=

@@ -22,6 +22,8 @@
 #include <set>
 #include <utility>
 #include <typeinfo>
+#include <memory>
+#include "abstract/param_validator.h"
 #include "base/base.h"
 #include "ir/anf.h"
 #include "ir/dtype/type_id.h"
@@ -60,7 +62,9 @@ enum Format : int64_t {
   NC4 = 12,
   NC4HW4 = 13,
   NUM_OF_FORMAT = 14,
-  NCDHW = 15
+  NCDHW = 15,
+  NWC = 16,
+  NCW = 17
 };
 enum ActivationType : int64_t {
   NO_ACTIVATION = 0,
@@ -162,8 +166,7 @@ const std::map<CompareRange, std::pair<std::string, std::string>> kCompareRangeT
 class CheckAndConvertUtils {
  public:
   static std::vector<int64_t> CheckPositiveVector(const std::string &arg_name, const std::vector<int64_t> &arg_value,
-                                                  const std::string &prim_name, bool allow_four = false,
-                                                  bool ret_four = false);
+                                                  const std::string &prim_name);
   static std::string CheckString(const std::string &arg_name, const std::string &arg_value,
                                  const std::set<std::string> &check_list, const std::string &prim_name);
 
@@ -205,7 +208,7 @@ class CheckAndConvertUtils {
       MS_EXCEPTION(NotExistsError) << "compare_operator " << compare_operator << " cannot find in the compare map";
     }
     if (range.first >= range.second) {
-      MS_EXCEPTION(ArgumentError) << "the check range left must be larger than right number bug got [ " << range.first
+      MS_EXCEPTION(ArgumentError) << "the check range left must be smaller than right number bug got [ " << range.first
                                   << "," << range.second;
     }
     if (iter->second(arg_value, range)) {
@@ -224,7 +227,8 @@ class CheckAndConvertUtils {
                                    << " cannot find in the compare string map";
     }
     auto range_strng = iter_to_string->second;
-    buffer << range_strng.first << range.first << "," << range_strng.second << " , but got " << arg_value;
+    buffer << range_strng.first << range.first << "," << range.second << range_strng.second << " , but got "
+           << arg_value;
     MS_EXCEPTION(ValueError) << buffer.str();
   }
 
@@ -271,17 +275,34 @@ class CheckAndConvertUtils {
     MS_EXCEPTION(exception_type) << buffer.str();
   }
 
-  static TypeId CheckTensorTypeSame(const std::map<std::string, TypePtr> &types, const std::set<TypeId> &check_list,
-                                    const std::string &prim_name);
-  static void CheckTensorTypeValid(const std::string &type_name, const TypePtr type, const std::set<TypeId> &check_list,
-                                   const std::string &prim_name);
-  static void CheckSubClass(const std::string &type_name, const TypePtr type, const std::set<TypePtr> &template_types,
-                            const std::string &prim_name);
-  static void CheckScalarOrTensorTypesSame(const std::map<std::string, TypePtr> &args,
-                                           const std::set<TypeId> &valid_values, const std::string &prim_name,
-                                           bool allow_mix = false);
-  static TypeId CheckTypeSame(const std::string &arg_name, const TypePtr arg_type, const std::set<TypeId> &valid_type,
-                              const std::string &prim_name);
+  template <typename T>
+  static std::shared_ptr<T> CheckArgs(const std::string &op, const AbstractBasePtrList &args_spec_list, size_t index) {
+    if (index >= args_spec_list.size()) {
+      MS_EXCEPTION(ValueError) << op << " evaluator args list index out of bound, size " << args_spec_list.size()
+                               << ", index " << index;
+    }
+    auto args_spec = args_spec_list[index];
+    MS_EXCEPTION_IF_NULL(args_spec);
+    auto arg = dyn_cast<T>(args_spec);
+    if (arg == nullptr) {
+      MS_EXCEPTION(TypeError) << "Operator " << op << " input[" << index << "] should be "
+                              << abstract::ReportNameTraits<T>::name << ", but got "
+                              << args_spec_list[index]->BuildType()->ToString() << ".";
+    }
+    return arg;
+  }
+
+  static TypePtr CheckTensorTypeSame(const std::map<std::string, TypePtr> &types, const std::set<TypePtr> &check_list,
+                                     const std::string &prim_name);
+  static TypePtr CheckTensorTypeValid(const std::string &type_name, const TypePtr &type,
+                                      const std::set<TypePtr> &check_list, const std::string &prim_name);
+  static TypePtr CheckSubClass(const std::string &type_name, const TypePtr &type,
+                               const std::set<TypePtr> &template_types, const std::string &prim_name);
+  static TypePtr CheckScalarOrTensorTypesSame(const std::map<std::string, TypePtr> &args,
+                                              const std::set<TypePtr> &valid_values, const std::string &prim_name,
+                                              bool allow_mix = false);
+  static TypePtr CheckTypeValid(const std::string &arg_name, const TypePtr &arg_type,
+                                const std::set<TypePtr> &valid_type, const std::string &prim_name);
   static bool ConvertAttrValueToInt(const std::string &op_type, const std::string &attr_name, ValuePtr *const value);
   static bool ConvertAttrValueToString(const std::string &op_type, const std::string &attr_name, ValuePtr *const value);
   static void ConvertAttrValueInExport(const std::string &op_type, const std::string &attr_name, ValuePtr *const value);
@@ -290,15 +311,14 @@ class CheckAndConvertUtils {
   static bool GetDataFormatEnumValue(const ValuePtr &value, int64_t *enum_value);
   static void GetPadModEnumValue(const ValuePtr &value, int64_t *enum_value, bool is_upper = false);
   static bool CheckIrAttrtoOpAttr(const std::string &op_type, const std::string &attr_name, ValuePtr *const value);
+  static void CheckSummaryParam(const AbstractBasePtr &name, const AbstractBasePtr &value,
+                                const std::string &class_name);
+  static void CheckMode(const std::string &class_name);
 
  private:
   static bool IsEqualVector(const std::vector<int64_t> &vec_1, const std::vector<int64_t> &vec_2);
-  static std::map<std::string, TypePtr> _CheckArgumentType(const std::map<std::string, TypePtr> &arg,
-                                                           const std::set<TypeId> &valid_values,
-                                                           const std::string &prim_name);
-  static std::map<std::string, TypePtr> _CheckTypeSame(const std::map<std::string, TypePtr> &arg1,
-                                                       const std::map<std::string, TypePtr> &arg2,
-                                                       const std::string &prim_name, const bool allow_mix);
+  static TypePtr _CheckTypeSame(const std::map<std::string, TypePtr> &args, const std::string &prim_name,
+                                const bool allow_mix);
 };
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_UTILS_CHECK_CONVERT_UTILS_H_

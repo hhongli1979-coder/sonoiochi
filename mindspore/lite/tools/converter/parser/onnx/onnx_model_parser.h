@@ -31,7 +31,6 @@
 #include "tools/converter/model_parser.h"
 #include "tools/converter/parser/onnx/onnx_node_parser_registry.h"
 #include "proto/onnx.pb.h"
-#include "src/param_value_lite.h"
 
 namespace mindspore {
 namespace lite {
@@ -44,8 +43,8 @@ class OnnxModelParser : public ModelParser {
   FuncGraphPtr Parse(const std::string &model_file, const std::string &weight_file,
                      const QuantType &quant_type) override;
   static TypeId GetDataTypeFromOnnx(onnx::TensorProto_DataType onnx_type);
-  static STATUS CopyOnnxTensorData(const onnx::TensorProto &onnx_const_value,
-                                   const ParamValueLitePtr &param_value_lite);
+  static STATUS CopyOnnxTensorData(const onnx::TensorProto &onnx_const_tensor,
+                                   const tensor::TensorPtr &param_value_lite);
 
  private:
   STATUS InitOriginModel(const std::string &model_file);
@@ -69,21 +68,11 @@ class OnnxModelParser : public ModelParser {
                     ops::PrimitiveC *primitive_c, std::string loop_name);
   static STATUS BuildOpOutputs(const onnx::NodeProto &onnx_node, const FuncGraphPtr &func_graph_ptr,
                                std::unordered_map<std::string, AnfNodePtr> *anf_nodes_map, const CNodePtr &cnode);
-  static STATUS ConvertSpecialOnnxNode(const onnx::NodeProto &onnx_node, const FuncGraphPtr &func_graph_ptr,
-                                       std::unordered_map<std::string, AnfNodePtr> *anf_nodes_map,
-                                       ops::PrimitiveC *primitive_c);
-  static STATUS ConvertOnnxGemmNode(const onnx::NodeProto &onnx_node, const FuncGraphPtr &func_graph_ptr,
-                                    std::unordered_map<std::string, AnfNodePtr> *anf_nodes_map,
-                                    ops::PrimitiveC *primitive_c);
-  static STATUS BuildCNodeForGemm(const onnx::NodeProto &onnx_node, const FuncGraphPtr &func_graph_ptr,
-                                  std::unordered_map<std::string, AnfNodePtr> *anf_nodes_map,
-                                  ops::PrimitiveC *primitive_c, const std::string &name);
   STATUS ConvertOpQuantParams(const onnx::NodeProto &onnx_node, ops::PrimitiveC *primitive_c);
   STATUS ParseQuantParam(const onnx::NodeProto &onnx_node);
   STATUS SetTensorQuantParam(const std::string &tensor_name, std::vector<QuantParamT> *quant_params);
   STATUS SetTensorQuantParamFromNode(const std::string &tensor_name, std::vector<QuantParamT> *quant_params);
   STATUS CopyTensorQuantParam(const std::string &tensor_name, QuantParamT *quant_param, bool scale_or_not);
-  static bool IsSpecialOnnxNode(const onnx::NodeProto &onnx_node);
   STATUS ConvertLoopOnnxNode(const onnx::NodeProto &onnx_node,
                              std::unordered_map<std::string, AnfNodePtr> *anf_nodes_map,
                              const std::string &root_node_name);

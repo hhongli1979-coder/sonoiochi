@@ -112,6 +112,9 @@ def _partial_init(cls_or_self, **kwargs):
     constructor arguments, but different instances.
 
     Examples:
+        >>> class Foo:
+        ...     def __init__(self, a, b, answer):
+        ...         pass
         >>> Foo.partial_init = classmethod(_partial_init)
         >>> foo_builder = Foo.partial_init(a=3, b=4).partial_init(answer=42)
         >>> foo_instance1 = foo_builder()
@@ -293,7 +296,7 @@ class FakeQuantWithMinMaxObserver(UniformQuantObserver):
         TypeError: If `quant_delay` is not greater than or equal to 0.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> fake_quant = nn.FakeQuantWithMinMaxObserver()
@@ -448,7 +451,7 @@ class Conv2dBnFoldQuantOneConv(Cell):
         ValueError: If `pad_mode` is not one of 'same', 'valid', 'pad'.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> qconfig = compression.quant.create_quant_config()
@@ -1381,11 +1384,14 @@ class QuantBlock(Cell):
         self.activation = activation
         self.has_act = activation is not None
         self.bias_add = P.BiasAdd()
+        self.sub = P.Sub()
+        self.weight_offset = Parameter(np.zeros(shape=weight.shape, dtype=np.int8), name='weight_offset')
 
     def construct(self, x):
         x = self.quant(x)
         if self.has_bias:
-            x = self.core_op(x, self.weight)
+            weight = self.sub(self.weight, self.weight_offset)
+            x = self.core_op(x, weight)
             x = self.bias_add(x, self.bias)
         else:
             x = self.core_op(x, self.weight)

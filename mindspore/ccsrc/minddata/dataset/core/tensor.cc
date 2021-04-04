@@ -210,9 +210,24 @@ Status Tensor::CreateFromNpArray(const py::array &arr, std::shared_ptr<Tensor> *
   if (is_strided) {
     RETURN_IF_NOT_OK(CopyStridedArray((*out)->data_, data, shape, strides, (*out)->type_.SizeInBytes()));
   } else {
-    int ret_code = memcpy_s((*out)->data_, byte_size, data, byte_size);
-    if (ret_code != 0) {
-      RETURN_STATUS_UNEXPECTED("Failed to copy data into Tensor.");
+    // fix: memcpy_s will fail when byte_size > 2^31 - 1
+    uint32_t step = 1;
+    while (byte_size > (step * kDeMaxDim)) {
+      int ret_code =
+        memcpy_s((*out)->data_ + (step - 1) * kDeMaxDim, kDeMaxDim, data + (step - 1) * kDeMaxDim, kDeMaxDim);
+      if (ret_code != 0) {
+        RETURN_STATUS_UNEXPECTED("Failed to copy data into Tensor.");
+      }
+      step++;
+    }
+
+    // copy the last
+    if (byte_size > ((step - 1) * kDeMaxDim) && byte_size <= (step * kDeMaxDim)) {
+      int ret_code = memcpy_s((*out)->data_ + (step - 1) * kDeMaxDim, byte_size - ((step - 1) * kDeMaxDim),
+                              data + (step - 1) * kDeMaxDim, byte_size - ((step - 1) * kDeMaxDim));
+      if (ret_code != 0) {
+        RETURN_STATUS_UNEXPECTED("Failed to copy data into Tensor.");
+      }
     }
   }
 
@@ -396,9 +411,9 @@ void Tensor::PrintItemAt(const std::vector<dsize_t> &index, std::ostream &out) c
     CASE_PRINT(DataType::DE_INT64, int64_t)
 
     CASE_PRINT(DataType::DE_UINT64, uint64_t)
-
+#ifndef ENABLE_MD_LITE_X86_64
     CASE_PRINT(DataType::DE_FLOAT16, float16)
-
+#endif
     CASE_PRINT(DataType::DE_FLOAT32, float)
 
     CASE_PRINT(DataType::DE_FLOAT64, double)
@@ -825,12 +840,14 @@ Status Tensor::GetFloatAt(T *o, const std::vector<dsize_t> &index) const {
     RETURN_STATUS_UNEXPECTED(err);
   }
   switch (type_.value()) {
+#ifndef ENABLE_MD_LITE_X86_64
     case DataType::DE_FLOAT16: {
       float16 *ptr = nullptr;
       RETURN_IF_NOT_OK(GetItemPtr<float16>(&ptr, index));
       *o = static_cast<T>(*ptr);
       break;
     }
+#endif
     case DataType::DE_FLOAT32: {
       float *ptr = nullptr;
       RETURN_IF_NOT_OK(GetItemPtr<float>(&ptr, index));

@@ -20,6 +20,8 @@
 #include <memory>
 
 #include "mindspore/core/utils/log_adapter.h"
+#include "debug/rdr/graph_recorder.h"
+
 namespace mindspore {
 class FuncGraph;
 class CNode;
@@ -44,14 +46,15 @@ using TaskDebugInfoPtr = std::shared_ptr<device::ascend::tasksink::TaskDebugInfo
 #endif  // ENABLE_D
 
 namespace RDR {
-bool RecordAnfGraph(const SubModuleId module, const std::string &name, const FuncGraphPtr &graph, bool full_name,
-                    const std::string &file_type = ".ir;.pb;.dat");
+bool RecordAnfGraph(const SubModuleId module, const std::string &name, const FuncGraphPtr &graph,
+                    const DumpGraphParams &info, const std::string &file_type = ".ir;.pb;.dat");
 bool RecordGraphExecOrder(const SubModuleId module, const std::string &name,
                           const std::vector<CNodePtr> &final_exec_order);
 bool RecordString(SubModuleId module, const std::string &name, const std::string &data);
 bool RecordStreamExecOrder(const SubModuleId module, const std::string &name, const std::vector<CNodePtr> &exec_order);
-bool RecordMemAddressInfo(const SubModuleId module, const std::string &name, const std::string &op_name,
-                          const GPUMemInfo &mem_info);
+bool RecordGPUMemAddressInfo(const SubModuleId module, const std::string &name, size_t nsize);
+bool UpdateGPUMemAddressInfo(const SubModuleId module, const std::string &name, const std::string &op_name,
+                             const GPUMemInfo &mem_info, size_t id);
 #ifdef ENABLE_D
 bool RecordTaskDebugInfo(SubModuleId module, const std::string &name,
                          const std::vector<TaskDebugInfoPtr> &task_debug_info_list);

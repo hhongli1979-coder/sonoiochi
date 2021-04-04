@@ -30,7 +30,10 @@
 #include "nnacl/pooling_parameter.h"
 #include "nnacl/softmax_parameter.h"
 #include "nnacl/splice_parameter.h"
+#include "nnacl/lstm_parameter.h"
 #include "wrapper/fp32/dequant_int8_to_fp32_wrapper.h"
+#include "nnacl/fp32/exp_fp32.h"
+#include "nnacl/fp32/strided_slice_fp32.h"
 namespace mindspore::lite::micro::nnacl {
 
 class NNaclFp32Serializer : public Serializer {
@@ -43,12 +46,15 @@ class NNaclFp32Serializer : public Serializer {
   void CodeStruct(const std::string &name, const ArithmeticParameter &arithmetic_parameter);
   void CodeStruct(const std::string &name, const ConvParameter &conv_parameter);
   void CodeStruct(const std::string &name, const MatMulParameter &mat_mul_parameter);
+  void CodeStruct(const std::string &name, const LstmParameter &lstm_parameter);
   void CodeStruct(const std::string &name, const ScaleParameter &scale_parameter);
   void CodeStruct(const std::string &name, const SliceParameter &slice_parameter);
   void CodeStruct(const std::string &name, const TileParameter &tile_parameter);
   void CodeStruct(const std::string &name, const TransposeParameter &transpose_parameter);
   void CodeStruct(const std::string &name, const DeQuantArg &de_quant_arg);
   void CodeStruct(const std::string &name, const SpliceParameter &splice_parameter);
+  void CodeStruct(const std::string &name, const ExpParameter &exp_parameter);
+  void CodeStruct(const std::string &name, const StridedSliceParameter &strided_slice_parameter);
 };
 
 }  // namespace mindspore::lite::micro::nnacl

@@ -69,6 +69,7 @@
 #include "utils/ms_utils.h"
 #include "utils/config_manager.h"
 #include "utils/ms_context.h"
+#include "utils/context/graph_kernel_flags.h"
 #include "utils/utils.h"
 #if ENABLE_CPU && ENABLE_GPU
 #include "ps/util.h"
@@ -94,7 +95,7 @@ void GPUSession::Init(uint32_t device_id) {
     MS_EXCEPTION_IF_NULL(get_local_rank_funcptr);
     device_id = IntToUint((*get_local_rank_funcptr)());
   }
-  bool ret = device::gpu::CudaDriver::set_current_device(UintToInt(device_id));
+  bool ret = device::gpu::CudaDriver::SetDevice(UintToInt(device_id));
   if (!ret) {
     MS_LOG(EXCEPTION) << "GPUSession failed to set current device id:" << device_id;
   }
@@ -127,8 +128,6 @@ void GPUSession::StartKernelRT() const {
 
 void GPUSession::Optimize(const std::shared_ptr<KernelGraph> &kernel_graph) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto pm = std::make_shared<opt::PassManager>();
   pm->AddPass(std::make_shared<opt::AdamWeightDecayFusion>());
@@ -136,7 +135,7 @@ void GPUSession::Optimize(const std::shared_ptr<KernelGraph> &kernel_graph) {
   pm->AddPass(std::make_shared<opt::ApplyMomentumWeightDecayScaleFusion>());
   pm->AddPass(std::make_shared<opt::ApplyMomentumScaleFusion>());
   pm->AddPass(std::make_shared<opt::ApplyMomentumWeightDecayFusion>());
-  if (!(context_ptr->get_param<bool>(MS_CTX_ENABLE_GRAPH_KERNEL))) {
+  if (!context::GraphKernelFlags::GetInstance().IsEnableGraphKernel()) {
     pm->AddPass(std::make_shared<opt::CastAllFusion>("cast_all"));
   }
   pm->AddPass(std::make_shared<opt::CombineMomentumFusion>("combine_momentum"));
@@ -181,9 +180,7 @@ void GPUSession::RunOpHardwareOptimize(const std::shared_ptr<KernelGraph> &kerne
 }
 
 void GPUSession::GraphKernelOptimize(const std::shared_ptr<KernelGraph> &kernel_graph) {
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  if (!(context_ptr->get_param<bool>(MS_CTX_ENABLE_GRAPH_KERNEL))) {
+  if (!context::GraphKernelFlags::GetInstance().IsEnableGraphKernel()) {
     return;
   }
   opt::GraphKernelOptimize(kernel_graph);
@@ -374,7 +371,11 @@ GraphId GPUSession::CompileGraphImpl(KernelGraphPtr graph) {
   BuildKernel(graph);
 #ifdef ENABLE_DUMP_IR
   std::string name = "graph_build";
-  mindspore::RDR::RecordAnfGraph(SubModuleId::SM_SESSION, name, graph, false, ".ir,.pb");
+  DumpGraphParams dump_params = {true, static_cast<int>(kWholeStack)};
+  mindspore::RDR::RecordAnfGraph(SubModuleId::SM_SESSION, name, graph, dump_params, ".ir,.pb");
+  auto &kernels = graph->execution_order();
+  std::string exec_order_name = "graph_exec_order." + std::to_string(graph->graph_id());
+  mindspore::RDR::RecordGraphExecOrder(SubModuleId::SM_SESSION, exec_order_name, kernels);
 #endif
   // Get summary nodes.
   SetSummaryNodes(graph.get());
@@ -424,8 +425,6 @@ void GPUSession::RunGraphImpl(const GraphId &graph_id, const std::vector<tensor:
   MS_LOG(INFO) << "RunGraph graph_id: " << graph_id;
   // In pynative mode, device addresses of tensors in value nodes change.
   SyncValueNodeDeviceAddr(kernel_graph);
-  // Load input data from user input
-  LoadInputData(kernel_graph, inputs);
   if (debugger_) {
     debugger_->PreExecute(kernel_graph, graph_sum_);
   }
