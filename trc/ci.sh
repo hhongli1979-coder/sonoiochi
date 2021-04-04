@@ -11,6 +11,8 @@ if [ "${list}" == " " ]; then
   echo "not change in files"
   exit 0
 fi
+echo "=====CLANG========="
+clang-format -i $(ls ${list} | grep '**/*\.cc$\|**/*\.c$|**/*\.h$|**/*\.cpp$'})
 echo "=====CPPCHECK=========="
 cppcheck --quiet --force --enable=style --xml --inline-suppr --xml-version=2  $(ls ${list} | grep -v '**/*\.sh$') 
 echo "=====LIZARD=========="
@@ -18,7 +20,7 @@ lizard -L 100 -C 50 -w ${list}
 echo "=====CPPLINT========="
 cpplint --linelength=120 --extensions=h,cc,c --filter=-build/header_guards,-build/c++11 --quiet \
 --exclude="mindspore/lite/src/ops/ops_def.cc" ${list}
-
+echo "=====CMAKELINT========"
 cmakelint --filter=+convention/filename,+linelength,+package/consistency,+readability/logic,-readability/mixedcase,\
 -readability/wonkycase,-syntax,+whitespace/eol,+whitespace/extra,+whitespace/indent\
 ,+whitespace/mismatch,+whitespace/newline,+whitespace/tabs \
