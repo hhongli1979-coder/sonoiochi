@@ -11,18 +11,22 @@ if [ "$?" != "0" ]; then
   echo "fail in export"
   exit 1
 fi
-
-if [ "$?" = "0" ]; then
-    trc/run_converter.sh ${models_path}/$1_train.mindir
+trc/run_converter.sh ${models_path}/$1_train.mindir
+if [ "$?" != "0" ]; then
+  echo "failed convert on ${models_path}/$1_train.mindir"
+  exit 1
 fi
-if [ "$?" = "0" ]; then
  echo "copy file"
  rm -f ${base}/mindspore/lite/test/benchmark_train_test/$1_train.ms
  cp ${models_path}/$1_train.mindir.ms ${base}/mindspore/lite/test/benchmark_train_test/$1_train.ms
 fi
-if [ "$?" = "0" ]; then
- trc/check_time.sh -e 1 -t 1 -m $1 -p 
+if [ "$?" != "0" ]; then
+echo "copy failed"
+exit 1
 fi
+trc/check_time.sh -e 1 -t 1 -m $1 -p 
+exit 0
+
 
 
 
