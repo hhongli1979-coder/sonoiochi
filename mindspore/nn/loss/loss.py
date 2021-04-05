@@ -436,7 +436,7 @@ class DiceLoss(_Loss):
         >>> y = Tensor(np.array([[0, 1], [1, 0], [0, 1]]), mstype.float32)
         >>> output = loss(y_pred, y)
         >>> print(output)
-        [0.38596618]
+        0.38596618
     """
     def __init__(self, smooth=1e-5):
         super(DiceLoss, self).__init__()
@@ -452,7 +452,7 @@ class DiceLoss(_Loss):
         single_dice_coeff = (2 * intersection) / (unionset + self.smooth)
         dice_loss = 1 - single_dice_coeff
 
-        return dice_loss.mean()
+        return dice_loss
 
 
 @constexpr
@@ -512,7 +512,7 @@ class MultiClassDiceLoss(_Loss):
         >>> y = Tensor(np.array([[0, 1], [1, 0], [0, 1]]), mstype.float32)
         >>> output = loss(y_pred, y)
         >>> print(output)
-        [0.3283009]
+        0.3283009
     """
     def __init__(self, weights=None, ignore_indiex=None, activation="softmax"):
         super(MultiClassDiceLoss, self).__init__()
@@ -1027,11 +1027,21 @@ def _check_channel_and_shape(predict, target):
                          f"inferred from 'predict': C={predict}.")
 
 
+@constexpr
+def _check_input_dtype(targets_dtype, cls_name):
+    validator.check_type_name("targets", targets_dtype, [mstype.int32, mstype.int64, mstype.float16,
+                                                         mstype.float32], cls_name)
+
+
 class FocalLoss(_Loss):
     r"""
     The loss function proposed by Kaiming team in their paper ``Focal Loss for Dense Object Detection`` improves the
     effect of image object detection. It is a loss function to solve the imbalance of categories and the difference of
-    classification difficulty.
+    classification difficulty. If you want to learn more, please refer to the paper.
+    `https://arxiv.org/pdf/1708.02002.pdf`. The function is shown as follows:
+
+    .. math::
+        FL(p_t) = -(1-p_t)^\gamma log(p_t)
 
     Args:
         gamma (float): Gamma is used to adjust the steepness of weight curve in focal loss. Default: 2.0.
@@ -1042,25 +1052,25 @@ class FocalLoss(_Loss):
 
     Inputs:
         - **predict** (Tensor) - Tensor of shape should be (B, C) or (B, C, H) or (B, C, H, W). Where C is the number
-            of classes. Its value is greater than 1. If the shape is (B, C, H, W) or (B, C, H), the H or product of H
-            and W should be the same as target.
+          of classes. Its value is greater than 1. If the shape is (B, C, H, W) or (B, C, H), the H or product of H
+          and W should be the same as target.
         - **target** (Tensor) - Tensor of shape should be (B, C) or (B, C, H) or (B, C, H, W). The value of C is 1 or
-            it needs to be the same as predict's C. If C is not 1, the shape of target should be the same as that of
-            predict, where C is the number of classes. If the shape is (B, C, H, W) or (B, C, H), the H or product of H
-            and W should be the same as predict.
+          it needs to be the same as predict's C. If C is not 1, the shape of target should be the same as that of
+          predict, where C is the number of classes. If the shape is (B, C, H, W) or (B, C, H), the H or product of H
+          and W should be the same as predict.
 
     Outputs:
         Tensor, it's a tensor with the same shape and type as input `predict`.
 
     Raises:
-        TypeError: If the data type of ``gamma`` is not float..
-        TypeError: If ``weight`` is not a Parameter.
+        TypeError: If the data type of ``gamma`` is not float.
+        TypeError: If ``weight`` is not a Tensor.
         ValueError: If ``target`` dim different from ``predict``.
         ValueError: If ``target`` channel is not 1 and ``target`` shape is different from ``predict``.
         ValueError: If ``reduction`` is not one of 'none', 'mean', 'sum'.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend``
 
     Example:
         >>> predict = Tensor([[0.8, 1.4], [0.5, 0.9], [1.2, 0.9]], mstype.float32)
@@ -1068,7 +1078,7 @@ class FocalLoss(_Loss):
         >>> focalloss = nn.FocalLoss(weight=Tensor([1, 2]), gamma=2.0, reduction='mean')
         >>> output = focalloss(predict, target)
         >>> print(output)
-        1.6610543
+        0.12516622
     """
 
     def __init__(self, weight=None, gamma=2.0, reduction='mean'):
@@ -1085,11 +1095,14 @@ class FocalLoss(_Loss):
         self.squeeze = P.Squeeze(axis=1)
         self.tile = P.Tile()
         self.cast = P.Cast()
+        self.dtype = P.DType()
+        self.logsoftmax = nn.LogSoftmax(1)
 
     def construct(self, predict, target):
         targets = target
         _check_ndim(predict.ndim, targets.ndim)
         _check_channel_and_shape(predict.shape[1], targets.shape[1])
+        _check_input_dtype(self.dtype(targets), self.cls_name)
 
         if predict.ndim > 2:
             predict = predict.view(predict.shape[0], predict.shape[1], -1)
@@ -1098,7 +1111,7 @@ class FocalLoss(_Loss):
             predict = self.expand_dims(predict, 2)
             targets = self.expand_dims(targets, 2)
 
-        log_probability = nn.LogSoftmax(1)(predict)
+        log_probability = self.logsoftmax(predict)
 
         if target.shape[1] == 1:
             log_probability = self.gather_d(log_probability, 1, self.cast(targets, mindspore.int32))
@@ -1112,7 +1125,7 @@ class FocalLoss(_Loss):
             if target.shape[1] == 1:
                 convert_weight = self.gather_d(convert_weight, 1, self.cast(targets, mindspore.int32))
                 convert_weight = self.squeeze(convert_weight)
-            probability = log_probability * convert_weight
+            log_probability = log_probability * convert_weight
 
         weight = F.pows(-probability + 1.0, self.gamma)
         if target.shape[1] == 1:

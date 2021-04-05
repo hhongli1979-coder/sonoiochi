@@ -67,6 +67,7 @@ class AscendKernelRuntime : public KernelRuntime {
   bool KernelMemNotReuse(const AnfNodePtr &node) override;
 
   void KernelLaunchProfiling(const std::string &kernel_name) override;
+  void GenKernelEvents(const session::KernelGraph *graph) override;
 
  private:
   bool InitDevice();
@@ -75,7 +76,7 @@ class AscendKernelRuntime : public KernelRuntime {
   static bool NeedDestroyHccl();
   static bool DestroyHccl();
   static bool DestroySingleOpHccl();
-  void InnerSetContext();
+  void SetCurrentContext();
 
   void ClearGraphModelMap();
   void ReleaseDeviceRes() override;

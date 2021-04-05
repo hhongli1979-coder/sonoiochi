@@ -15,7 +15,7 @@
  */
 #ifndef MINDSPORE_LITE_INCLUDE_MODEL_H_
 #define MINDSPORE_LITE_INCLUDE_MODEL_H_
-#include <vector>
+
 #include "include/lite_utils.h"
 
 namespace mindspore::lite {
@@ -28,7 +28,7 @@ struct MS_API Model {
     Uint32Vector output_indices_;
     int quant_type_;
   };
-  using NodePtrVector = std::vector<Node *>;
+  using NodePtrVector = Vector<Node *>;
   struct SubGraph {
     String name_;
     Uint32Vector input_indices_;
@@ -36,7 +36,7 @@ struct MS_API Model {
     Uint32Vector node_indices_;
     Uint32Vector tensor_indices_;
   };
-  using SubGraphPtrVector = std::vector<SubGraph *>;
+  using SubGraphPtrVector = Vector<SubGraph *>;
   String name_;
   String version_;
   TensorPtrVector all_tensors_;
@@ -45,12 +45,16 @@ struct MS_API Model {
   SubGraphPtrVector sub_graphs_;
 
   /// \brief Static method to create a Model pointer.
-  ///
-  /// \param[in] model_buf Define the buffer read from a model file.
-  /// \param[in] size Define bytes number of model buffer.
-  ///
-  /// \return Pointer of MindSpore Lite Model.
   static Model *Import(const char *model_buf, size_t size);
+
+  /// \brief Static method to create a Model pointer.
+  static Model *Import(const char *filename);
+
+  /// \brief  method to export model to file.
+  static int Export(Model *model, const char *filename);
+
+  /// \brief  method to export model to buffer.
+  static int Export(Model *model, char *buf, size_t *size);
 
   /// \brief Free meta graph temporary buffer
   virtual void Free() = 0;

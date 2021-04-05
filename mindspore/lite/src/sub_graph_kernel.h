@@ -33,9 +33,10 @@ namespace mindspore::kernel {
 // store origin data and allocator of input tensor of subgraph for PreProcess and PostProcess
 struct DataStore {
   void *data_ = nullptr;
-  mindspore::Allocator *allocator_ = nullptr;
-  static DataStore *CreateDataStore(void *data = nullptr, mindspore::Allocator *data_allocator = nullptr,
-                                    mindspore::Allocator *allocator = nullptr) {
+  Allocator *allocator_ = nullptr;
+  bool own_data_ = true;
+  static DataStore *CreateDataStore(void *data = nullptr, bool own_data = true, Allocator *data_allocator = nullptr,
+                                    Allocator *allocator = nullptr) {
     DataStore *data_store = nullptr;
     if (allocator == nullptr) {
       data_store = static_cast<DataStore *>(malloc(sizeof(DataStore)));
@@ -47,6 +48,7 @@ struct DataStore {
       return nullptr;
     }
     data_store->data_ = data;
+    data_store->own_data_ = own_data;
     data_store->allocator_ = data_allocator;
     return data_store;
   }
@@ -92,7 +94,7 @@ class SubGraphKernel : public LiteKernel {
   // called before Run
   int PreProcess() override { return mindspore::lite::RET_OK; }
 
-  int Run() override;
+  int Run() override { return Run(nullptr, nullptr); }
 
   int Run(const KernelCallBack &before, const KernelCallBack &after) override;
   // called after Run
@@ -132,10 +134,8 @@ class CpuSubGraph : public SubGraphKernel {
   int Prepare() override;
   int Init() override { return SubGraphKernel::Init(); }
   int PreProcess() override { return SubGraphKernel::PreProcess(); }
-  int Run() override { return SubGraphKernel::Run(); }
-  int Run(const KernelCallBack &before, const KernelCallBack &after) override {
-    return SubGraphKernel::Run(before, after);
-  };
+  int Run() override { return Run(nullptr, nullptr); }
+  int Run(const KernelCallBack &before, const KernelCallBack &after) override;
   int PostProcess() override { return SubGraphKernel::PostProcess(); }
 };
 

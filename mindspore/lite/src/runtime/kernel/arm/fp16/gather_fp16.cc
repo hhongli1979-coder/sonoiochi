@@ -45,7 +45,7 @@ int GatherFp16CPUKernel::Init() {
       reinterpret_cast<float16_t *>(context_->allocator->Malloc(input_tensor->ElementsNum() * sizeof(float16_t)));
     Float32ToFloat16(reinterpret_cast<float *>(input_tensor->data_c()), input_data_, input_tensor->ElementsNum());
   }
-
+  (reinterpret_cast<GatherParameter *>(op_parameter_))->axis_ = *(reinterpret_cast<int *>(in_tensors_.at(2)->data_c()));
   if (!InferShapeDone()) {
     return RET_OK;
   }
@@ -119,8 +119,8 @@ int GatherFp16CPUKernel::DoGather(int task_id) {
   }
   int8_t *int8_out = reinterpret_cast<int8_t *>(out_tensor->data_c());
   int data_size = lite::DataTypeSize(kNumberTypeFloat16);
-  int8_in += thread_stride * limit * data_size;
-  int8_out += thread_stride * indices_element_size * data_size;
+  int8_in += thread_stride * limit * inner_size * data_size;
+  int8_out += thread_stride * indices_element_size * inner_size * data_size;
   int error_code = Gather(int8_in, count, inner_size, limit, indices_data_, indices_element_size, int8_out, data_size);
   return error_code;
 }

@@ -63,7 +63,6 @@ bool IsSameServer(const std::vector<uint32_t> &rank_ids) {
 
 string DoGetHcomGroup(const string &original_group) {
   string communi_parallel_mode = parallel::ParallelContext::GetInstance()->communi_parallel_mode();
-
   if (communi_parallel_mode == parallel::ALL_GROUP_PARALLEL) {
     return original_group;
   }
@@ -541,6 +540,9 @@ void AscendStreamAssign::TrailingTimeOptimizationByReorder(const NotNull<KernelG
 
   vector<CNodePtr> subgraph_cnodes;
   while (pos < cnode_ptr_list.end() && AnfAlgo::GetGraphId((*pos).get()) == subgraph_id) {
+    if (AnfAlgo::GetCNodeName(*pos) == kLabelGotoOpName) {
+      break;
+    }
     if (*pos != first_output_ptr) {
       subgraph_cnodes.emplace_back(*pos);
     } else {
@@ -1377,7 +1379,7 @@ vector<CNodePtr> AscendStreamAssign::GetLastInputCnode(const NotNull<KernelGraph
   }
 
   vector<CNodePtr> final_inputs;
-  uint32_t max = 0;
+  const uint32_t max = 0;
   CNodePtr max_common_cnode = nullptr;
   for (const auto &item : result) {
     if (IsHcom(item.second.first)) {

@@ -17,9 +17,7 @@
 #include <memory>
 #include "ops/fusion/layer_norm_fusion.h"
 #include "ops/fusion/reduce_fusion.h"
-#include "ops/rsqrt.h"
 #include "mindspore/core/ops/instance_norm.h"
-#include "src/param_value_lite.h"
 #include "utils/utils.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "securec/include/securec.h"
@@ -27,60 +25,6 @@
 namespace mindspore {
 namespace opt {
 namespace {
-inline bool IsAddNode(const BaseRef &n) {
-  if (utils::isa<AnfNodePtr>(n)) {
-    return CheckPrimitiveType(utils::cast<AnfNodePtr>(n), prim::kPrimAddFusion);
-  }
-  return false;
-}
-
-inline bool IsSquaredDifferenceNode(const BaseRef &n) {
-  if (utils::isa<AnfNodePtr>(n)) {
-    return CheckPrimitiveType(utils::cast<AnfNodePtr>(n), prim::kPrimSquaredDifference);
-  }
-  return false;
-}
-
-inline bool IsRsqrtNode(const BaseRef &n) {
-  if (utils::isa<AnfNodePtr>(n)) {
-    return CheckPrimitiveType(utils::cast<AnfNodePtr>(n), prim::kPrimRsqrt);
-  }
-  return false;
-}
-
-inline bool IsMulNode(const BaseRef &n) {
-  if (utils::isa<AnfNodePtr>(n)) {
-    return CheckPrimitiveType(utils::cast<AnfNodePtr>(n), prim::kPrimMulFusion);
-  }
-  return false;
-}
-
-inline bool IsSubNode(const BaseRef &n) {
-  if (utils::isa<AnfNodePtr>(n)) {
-    return CheckPrimitiveType(utils::cast<AnfNodePtr>(n), prim::kPrimSubFusion);
-  }
-  return false;
-}
-inline bool IsPowNode(const BaseRef &n) {
-  if (utils::isa<AnfNodePtr>(n)) {
-    return CheckPrimitiveType(utils::cast<AnfNodePtr>(n), prim::kPrimPowFusion);
-  }
-  return false;
-}
-inline bool IsSqrtNode(const BaseRef &n) {
-  if (utils::isa<AnfNodePtr>(n)) {
-    return CheckPrimitiveType(utils::cast<AnfNodePtr>(n), prim::kPrimSqrt);
-  }
-  return false;
-}
-inline bool IsDivNode(const BaseRef &n) {
-  if (utils::isa<AnfNodePtr>(n)) {
-    return CheckPrimitiveType(utils::cast<AnfNodePtr>(n), prim::kPrimDiv) ||
-           CheckPrimitiveType(utils::cast<AnfNodePtr>(n), std::make_shared<Primitive>("DivFusion"));
-  }
-  return false;
-}
-
 STATUS GetReduceAxes(const BaseRef &n, std::vector<int> *axes) {
   MS_ASSERT(node != nullptr);
   if (utils::isa<ParameterPtr>(n)) {
@@ -88,13 +32,12 @@ STATUS GetReduceAxes(const BaseRef &n, std::vector<int> *axes) {
     if (!axes_param->has_default() || axes_param->default_param() == nullptr) {
       return lite::RET_NOT_SUPPORT;
     }
-    auto axes_value = axes_param->default_param()->cast<ParamValueLitePtr>();
+    auto axes_value = axes_param->default_param()->cast<tensor::TensorPtr>();
     if (axes_value == nullptr) {
       return lite::RET_ERROR;
     }
-    axes->resize(axes_value->tensor_shape()[0]);
-    if (memcpy_s(axes->data(), axes_value->tensor_size(), axes_value->tensor_addr(), axes_value->tensor_size()) ==
-        EOK) {
+    axes->resize(axes_value->shape()[0]);
+    if (memcpy_s(axes->data(), axes_value->Size(), axes_value->data_c(), axes_value->Size()) == EOK) {
       return lite::RET_OK;
     }
   }
@@ -195,7 +138,7 @@ bool NormFusion::GetNormTypeAndAxis(const CNodePtr &input_cnode, const std::vect
     }
   }
   if (mean_axes.back() >= 0 && mean_axes.back() + 1 != static_cast<int>(shape.size())) {
-    MS_LOG(DEBUG) << "mean node is not reduce to last axis";
+    MS_LOG(DEBUG) << "mean node is not reduce to last axis.";
     return false;
   }
 
@@ -229,8 +172,10 @@ bool NormFusion::CheckPattern(const EquivPtr &equiv, schema::PrimitiveType *type
     return false;
   }
   auto beta_param = beta_node->cast<ParameterPtr>()->default_param();
-  auto beta_tensor = std::dynamic_pointer_cast<ParamValueLite>(beta_param);
-  auto beta_shape = beta_tensor->tensor_shape();
+  auto beta_tensor = std::dynamic_pointer_cast<tensor::Tensor>(beta_param);
+  std::vector<int> beta_shape;
+  std::transform(beta_tensor->shape().begin(), beta_tensor->shape().end(), std::back_inserter(beta_shape),
+                 [](int64_t val) { return static_cast<int>(val); });
   // gamma
   auto gamma_node = utils::cast<AnfNodePtr>((*equiv)[gamma_]);
   MS_ASSERT(gamma_node != nullptr);
@@ -238,8 +183,10 @@ bool NormFusion::CheckPattern(const EquivPtr &equiv, schema::PrimitiveType *type
     return false;
   }
   auto gamma_param = gamma_node->cast<ParameterPtr>()->default_param();
-  auto gamma_tensor = std::dynamic_pointer_cast<ParamValueLite>(gamma_param);
-  auto gamma_shape = gamma_tensor->tensor_shape();
+  auto gamma_tensor = std::dynamic_pointer_cast<tensor::Tensor>(gamma_param);
+  std::vector<int> gamma_shape;
+  std::transform(gamma_tensor->shape().begin(), gamma_tensor->shape().end(), std::back_inserter(gamma_shape),
+                 [](int64_t val) { return static_cast<int>(val); });
   // epsilon
   auto epsilon_node = utils::cast<AnfNodePtr>((*equiv)[epsilon_]);
   MS_ASSERT(epsilon_node != nullptr);
@@ -247,9 +194,9 @@ bool NormFusion::CheckPattern(const EquivPtr &equiv, schema::PrimitiveType *type
     return false;
   }
   auto epsilon_param = epsilon_node->cast<ParameterPtr>()->default_param();
-  auto epsilon_tensor = std::dynamic_pointer_cast<ParamValueLite>(epsilon_param);
-  auto epsilon_data = reinterpret_cast<float *>(epsilon_tensor->tensor_addr());
-  auto epsilon_shape = epsilon_tensor->tensor_shape();
+  auto epsilon_tensor = std::dynamic_pointer_cast<tensor::Tensor>(epsilon_param);
+  auto epsilon_data = reinterpret_cast<float *>(epsilon_tensor->data_c());
+  auto epsilon_shape = epsilon_tensor->shape();
   // mean2
   std::vector<int> mean2_axes;
   if (!IsReduceNode(equiv, mean2_, mean2_axes_, &mean2_axes)) {
@@ -318,37 +265,42 @@ const AnfNodePtr NormFusion::Process(const FuncGraphPtr &func_graph, const AnfNo
 
 const BaseRef TfNormFusion::DefinePattern() const {
   VectorRef mean1_ref = VectorRef({mean1_, input_, mean1_axes_});
-  auto squared_diffference1 = std::make_shared<CondVar>(IsSquaredDifferenceNode);
+  auto squared_diffference1 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimSquaredDifference>);
   VectorRef squared_diffference1_ref = VectorRef({squared_diffference1, input_, mean1_ref});
-  auto mul1 = std::make_shared<CondVar>(IsMulNode);
+  auto mul1 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMulFusion>);
   VectorRef mean2_ref = VectorRef({mean2_, squared_diffference1_ref, mean2_axes_});
-  auto add1 = std::make_shared<CondVar>(IsAddNode);
+  auto add1 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimAddFusion>);
   VectorRef add1_ref = VectorRef({add1, mean2_ref, epsilon_});
-  auto rsqrt1 = std::make_shared<CondVar>(IsRsqrtNode);
+  auto rsqrt1 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimRsqrt>);
   VectorRef rsqrt1_ref = VectorRef({rsqrt1, add1_ref});
-  auto mul2 = std::make_shared<CondVar>(IsMulNode);
+  auto mul2 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMulFusion>);
   VectorRef mul2_ref = VectorRef({mul2, rsqrt1_ref, gamma_});
   VectorRef mul1_ref = VectorRef({mul1, input_, mul2_ref});
-  auto mul3 = std::make_shared<CondVar>(IsMulNode);
+  auto mul3 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMulFusion>);
   VectorRef mul3_ref = VectorRef({mul3, mean1_ref, mul2_ref});
-  auto sub1 = std::make_shared<CondVar>(IsSubNode);
+  auto sub1 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimSubFusion>);
   VectorRef sub1_ref = VectorRef({sub1, beta_, mul3_ref});
-  auto add2 = std::make_shared<CondVar>(IsAddNode);
+  auto add2 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimAddFusion>);
   VectorRef add2_ref = VectorRef({add2, mul1_ref, sub1_ref});
   return add2_ref;
 }
 
 const BaseRef OnnxLayerNormFusion::DefinePattern() const {
   VectorRef mean1_ref = VectorRef({mean1_, input_, mean1_axes_});
-  VectorRef sub1_ref = VectorRef({std::make_shared<CondVar>(IsSubNode), input_, mean1_ref});
-  VectorRef sub2_ref = VectorRef({std::make_shared<CondVar>(IsSubNode), input_, mean1_ref});
-  VectorRef pow_ref = VectorRef({std::make_shared<CondVar>(IsPowNode), sub2_ref, std::make_shared<Var>()});
+  VectorRef sub1_ref =
+    VectorRef({std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimSubFusion>), input_, mean1_ref});
+  VectorRef sub2_ref =
+    VectorRef({std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimSubFusion>), input_, mean1_ref});
+  VectorRef pow_ref =
+    VectorRef({std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimPowFusion>), sub2_ref, std::make_shared<Var>()});
   VectorRef mean2_ref = VectorRef({mean2_, pow_ref, mean2_axes_});
-  VectorRef add1_ref = VectorRef({std::make_shared<CondVar>(IsAddNode), mean2_ref, epsilon_});
-  VectorRef sqrt_ref = VectorRef({std::make_shared<CondVar>(IsSqrtNode), add1_ref});
-  VectorRef div_ref = VectorRef({std::make_shared<CondVar>(IsDivNode), sub1_ref, sqrt_ref});
-  VectorRef mul_ref = VectorRef({std::make_shared<CondVar>(IsMulNode), gamma_, div_ref});
-  VectorRef add2_ref = VectorRef({std::make_shared<CondVar>(IsAddNode), mul_ref, beta_});
+  VectorRef add1_ref =
+    VectorRef({std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimAddFusion>), mean2_ref, epsilon_});
+  VectorRef sqrt_ref = VectorRef({std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimSqrt>), add1_ref});
+  VectorRef div_ref =
+    VectorRef({std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimDivFusion>), sub1_ref, sqrt_ref});
+  VectorRef mul_ref = VectorRef({std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMulFusion>), gamma_, div_ref});
+  VectorRef add2_ref = VectorRef({std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimAddFusion>), mul_ref, beta_});
   return add2_ref;
 }
 }  // namespace opt

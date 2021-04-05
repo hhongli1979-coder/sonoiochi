@@ -23,17 +23,28 @@ void RegisterInfer() {
   _ReshapePrimType_Reshape();
 }
 #endif
-InferShape *g_infer_func;
+InferShape *g_infer_func = NULL;
 
 #define MAX_NUM_OF_PRIM (PrimType_MAX + 1)
 __attribute__((constructor(101))) void InitInferFuncBuf() {
-  g_infer_func = malloc(MAX_NUM_OF_PRIM * sizeof(InferShape));
+  if (g_infer_func != NULL) {
+    return;
+  }
+  g_infer_func = malloc(MAX_NUM_OF_PRIM  * sizeof(InferShape));
   if (g_infer_func != NULL) {
     memset(g_infer_func, 0, MAX_NUM_OF_PRIM * sizeof(InferShape));
   }
 #ifdef MS_COMPILE_IOS
   RegisterInfer();
 #endif
+}
+
+__attribute__((destructor)) void DestroyInferFuncBuf() {
+  if (g_infer_func == NULL) {
+    return;
+  }
+  free(g_infer_func);
+  g_infer_func = NULL;
 }
 
 InferShape GetInferFunc(int prim_type) {

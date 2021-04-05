@@ -18,6 +18,8 @@ import sys
 import stat
 import math
 import shutil
+import time
+import copy
 from threading import Thread, Lock
 import numpy as np
 
@@ -575,6 +577,10 @@ def export(net, *inputs, file_name, file_format='AIR', **kwargs):
     """
     Export the MindSpore prediction model to a file in the specified format.
 
+    Notes:
+        When exporting to AIR format, the size of a single tensor can not exceed 2GB.
+        Otherwise, a small wrong air file will be exported.
+
     Args:
         net (Cell): MindSpore network.
         inputs (Tensor): Inputs of the `net`.
@@ -752,6 +758,9 @@ def _quant_export(network, *inputs, file_format, **kwargs):
     supported_formats = ['AIR', 'MINDIR']
     quant_mode_formats = ['AUTO', 'MANUAL']
 
+    quant_net = copy.deepcopy(network)
+    quant_net._create_time = int(time.time() * 1e9)
+
     mean = 127.5 if kwargs.get('mean', None) is None else kwargs['mean']
     std_dev = 127.5 if kwargs.get('std_dev', None) is None else kwargs['std_dev']
 
@@ -768,17 +777,17 @@ def _quant_export(network, *inputs, file_format, **kwargs):
     if file_format not in supported_formats:
         raise ValueError('Illegal file format {}.'.format(file_format))
 
-    network.set_train(False)
+    quant_net.set_train(False)
     if file_format == "MINDIR":
         if quant_mode == 'MANUAL':
-            exporter = quant_export.ExportManualQuantNetwork(network, mean, std_dev, *inputs, is_mindir=True)
+            exporter = quant_export.ExportManualQuantNetwork(quant_net, mean, std_dev, *inputs, is_mindir=True)
         else:
-            exporter = quant_export.ExportToQuantInferNetwork(network, mean, std_dev, *inputs, is_mindir=True)
+            exporter = quant_export.ExportToQuantInferNetwork(quant_net, mean, std_dev, *inputs, is_mindir=True)
     else:
         if quant_mode == 'MANUAL':
-            exporter = quant_export.ExportManualQuantNetwork(network, mean, std_dev, *inputs)
+            exporter = quant_export.ExportManualQuantNetwork(quant_net, mean, std_dev, *inputs)
         else:
-            exporter = quant_export.ExportToQuantInferNetwork(network, mean, std_dev, *inputs)
+            exporter = quant_export.ExportToQuantInferNetwork(quant_net, mean, std_dev, *inputs)
     deploy_net = exporter.run()
     return deploy_net
 
@@ -826,13 +835,10 @@ def parse_print(print_file_name):
                 np_type = tensor_to_np_type[data_type]
                 param_data = np.fromstring(data, np_type)
                 ms_type = tensor_to_ms_type[data_type]
-                param_dim = []
-                for dim in dims:
-                    param_dim.append(dim)
-                if param_dim:
-                    param_value = param_data.reshape(param_dim)
+                if dims and dims != [0]:
+                    param_value = param_data.reshape(dims)
                     tensor_list.append(Tensor(param_value, ms_type))
-                # Scale type
+                # Scalar type
                 else:
                     data_type_ = data_type.lower()
                     if 'float' in data_type_:

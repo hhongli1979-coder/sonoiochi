@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -29,6 +29,7 @@
 #include "backend/kernel_compiler/akg/akg_kernel_json_decoder.h"
 #include "backend/optimizer/graph_kernel/graph_kernel_helper.h"
 #include "debug/anf_ir_dump.h"
+#include "utils/context/graph_kernel_flags.h"
 
 namespace mindspore {
 namespace opt {
@@ -286,7 +287,7 @@ class AreaGraph {
       }
     }
     auto new_main_cnode = main_func_graph->NewCNode(main_cnode_inputs);
-    new_main_cnode->set_abstract(sub_func_graph->get_return()->abstract());
+    new_main_cnode->set_abstract(sub_func_graph->output()->abstract());
     return new_main_cnode;
   }
 
@@ -483,7 +484,7 @@ class Splitter {
       AnfNodePtrList inputs(cnode->inputs().begin() + 1, cnode->inputs().end());
       AnfNodePtrList outputs;
       kernel::GetFuncGraphOutputNodes(sub_func_graph, &outputs);
-      SetNewKernelInfo(cnode, sub_func_graph, inputs, outputs, AnfAlgo::GetProcessor(old_subgraph_cnode_));
+      SetNewKernelInfo(cnode, sub_func_graph, inputs, outputs);
     }
   }
 
@@ -572,17 +573,19 @@ class CostModelSplitSchemer : public Splitter::SplitSchemer {
 
     // call costmodel split function.
     auto json_desc_str = json_desc.dump();
-    MS_LOG(DEBUG) << "CallPyFn: [" << kGraphKernelSplitFunc << "] with input json:\n" << json_desc_str;
-    auto ret = parse::python_adapter::CallPyFn(kGraphKernelModule, kGraphKernelSplitFunc, json_desc_str);
+    auto flags_str = CollectSplitFlags();
+    MS_LOG(DEBUG) << "CallPyFn: [" << kGraphKernelSplitFunc << "] with input json: " << json_desc_str
+                  << ". flag: " << flags_str;
+    auto ret = parse::python_adapter::CallPyFn(kGraphKernelModule, kGraphKernelSplitFunc, json_desc_str, flags_str);
     if (py::isinstance<py::none>(ret)) {
       MS_LOG(ERROR) << "CallPyFn: [" << kGraphKernelSplitFunc << "] return invalid result. input json:\n"
-                    << json_desc_str;
+                    << json_desc_str << ". flag: " << flags_str;
       return false;
     }
     std::string split_graphs_str = py::cast<std::string>(ret);
     if (split_graphs_str.empty()) {
       MS_LOG(ERROR) << "CallPyFn: [" << kGraphKernelSplitFunc << "] return invalid result. input json:\n"
-                    << json_desc_str;
+                    << json_desc_str << ". flag: " << flags_str;
       return false;
     }
 
@@ -639,7 +642,7 @@ class CostModelSplitSchemer : public Splitter::SplitSchemer {
       need_inline_.clear();
       return;
     } else {
-      MS_LOG(INFO) << "CostModel split successed. The kernel is split to " << split_plan_.size() << " parts.";
+      MS_LOG(INFO) << "CostModel split succeeded. The kernel is split to " << split_plan_.size() << " parts.";
     }
     MapNodeGroup();
     GroupReturnNode();
@@ -713,6 +716,13 @@ class CostModelSplitSchemer : public Splitter::SplitSchemer {
     }
   }
 
+  virtual std::string CollectSplitFlags() {
+    const auto &flags = context::GraphKernelFlags::GetInstance();
+    nlohmann::json flag_json;
+    flag_json["dump_as_text"] = flags.dump_as_text;
+    return flag_json.dump();
+  }
+
   std::shared_ptr<FuncGraph> func_graph_;
   AnfNodePtrList topo_all_nodes_;
   AnfNodePtrList topo_valid_nodes_;
@@ -740,7 +750,7 @@ bool GraphKernelSplitter::Run(const FuncGraphPtr &func_graph) {
   auto todos = TopoSort(func_graph->get_return());
 
   // Split subgraphs in reversed topo order,
-  // since the nodes behind the processing node may be modified when spliting.
+  // since the nodes behind the processing node may be modified when splitting.
   bool changed = false;
   for (auto iter = todos.crbegin(); iter != todos.crend(); ++iter) {
     auto node = (*iter)->cast<CNodePtr>();

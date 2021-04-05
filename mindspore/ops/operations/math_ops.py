@@ -886,12 +886,11 @@ class BatchMatMul(MatMul):
         [[[[3. 3. 3. 3.]]
           [[3. 3. 3. 3.]]
           [[3. 3. 3. 3.]]
-          [[3. 3. 3. 3.]]],
+          [[3. 3. 3. 3.]]]
          [[[3. 3. 3. 3.]]
           [[3. 3. 3. 3.]]
           [[3. 3. 3. 3.]]
           [[3. 3. 3. 3.]]]]
-        >>>
         >>> input_x = Tensor(np.ones(shape=[2, 4, 3, 1]), mindspore.float32)
         >>> input_y = Tensor(np.ones(shape=[2, 4, 3, 4]), mindspore.float32)
         >>> batmatmul = ops.BatchMatMul(transpose_a=True)
@@ -900,7 +899,7 @@ class BatchMatMul(MatMul):
         [[[[3. 3. 3. 3.]]
           [[3. 3. 3. 3.]]
           [[3. 3. 3. 3.]]
-          [[3. 3. 3. 3.]]],
+          [[3. 3. 3. 3.]]]
          [[[3. 3. 3. 3.]]
           [[3. 3. 3. 3.]]
           [[3. 3. 3. 3.]]
@@ -1832,6 +1831,9 @@ class Log(PrimitiveWithInfer):
     """
     Returns the natural logarithm of a tensor element-wise.
 
+    .. math::
+        y_i = log_e(x_i)
+
     Inputs:
         - **input_x** (Tensor) - The input tensor. The value must be greater than 0.
 
@@ -2658,7 +2660,7 @@ class Acosh(PrimitiveWithInfer):
         TypeError: If `input_x` is not a Tensor.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> acosh = ops.Acosh()
@@ -2735,7 +2737,7 @@ class Asinh(PrimitiveWithInfer):
         TypeError: If `input_x` is not a Tensor.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> asinh = ops.Asinh()
@@ -3593,6 +3595,9 @@ class Cos(PrimitiveWithInfer):
     """
     Computes cosine of input element-wise.
 
+    .. math::
+        out_i = cos(x_i)
+
     Inputs:
         - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
 
@@ -3742,8 +3747,14 @@ class Asin(PrimitiveWithInfer):
 
 
 class NMSWithMask(PrimitiveWithInfer):
-    """
-    Selects some bounding boxes in descending order of score.
+    r"""
+    When object detection problem is performed in the computer vision field, object detection algorithm generates
+    a plurality of bounding boxes. Selects some bounding boxes in descending order of score. Use the box with the
+    highest score calculate the overlap between other boxes and the current box, and delete the box based on a
+    certain threshold(IOU). The IOU is as follows,
+
+    .. math::
+        \text{IOU} = \frac{\text{Area of Overlap}}{\text{Area of Union}}
 
     Args:
         iou_threshold (float): Specifies the threshold of overlap boxes with respect to
@@ -3775,15 +3786,16 @@ class NMSWithMask(PrimitiveWithInfer):
         ``Ascend`` ``GPU``
 
     Examples:
-        >>> bbox = np.array([[0.4, 0.2, 0.4, 0.3, 0.1], [0.4, 0.3, 0.6, 0.8, 0.7]])
+        >>> bbox = np.array([[100.0, 100.0, 50.0, 68.0, 0.63], [150.0, 75.0, 165.0, 115.0, 0.55],
+        ...                  [12.0, 190.0, 288.0, 200.0, 0.9], [28.0, 130.0, 106.0, 172.0, 0.3]])
         >>> bbox[:, 2] += bbox[:, 0]
         >>> bbox[:, 3] += bbox[:, 1]
         >>> inputs = Tensor(bbox, mindspore.float32)
-        >>> nms = ops.NMSWithMask(0.5)
+        >>> nms = ops.NMSWithMask(0.1)
         >>> output_boxes, indices, mask = nms(inputs)
         >>> indices_np = indices.asnumpy()
         >>> print(indices_np[mask.asnumpy()])
-        [0 1]
+        [0 1 2]
     """
 
     @prim_attr_register
@@ -3858,11 +3870,10 @@ class Sign(PrimitiveWithInfer):
     r"""
     Performs sign on the tensor element-wise.
 
-    Note:
-        .. math::
-            sign(x) = \begin{cases} -1, &if\ x < 0 \cr
-            0, &if\ x = 0 \cr
-            1, &if\ x > 0\end{cases}
+    .. math::
+        sign(x) = \begin{cases} -1, &if\ x < 0 \cr
+        0, &if\ x = 0 \cr
+        1, &if\ x > 0\end{cases}
 
     Inputs:
         - **input_x** (Tensor) - The input tensor.
@@ -4471,7 +4482,7 @@ class LinSpace(PrimitiveWithInfer):
 class MatrixInverse(PrimitiveWithInfer):
     """
     Returns the inverse of the input matrix. If the matrix is irreversible, an error may be reported or an unknown
-    result may be returned
+    result may be returned.
 
     Note:
         The parameter 'adjoint' is only supporting False right now. Because complex number is not supported at present.
@@ -4485,6 +4496,10 @@ class MatrixInverse(PrimitiveWithInfer):
 
     Outputs:
         Tensor, has the same type and shape as input `x`.
+
+    Raises:
+        TypeError: If `adjoint` is not a bool.
+        TypeError: If dtype of `x` is neither float32 nor double.
 
     Supported Platforms:
         ``GPU``
@@ -4520,7 +4535,8 @@ class MatrixInverse(PrimitiveWithInfer):
 
 class IndexAdd(PrimitiveWithInfer):
     """
-    Adds tensor y to specified axis and indices of tensor x.
+    Adds tensor y to specified axis and indices of tensor x. The axis should be in the range from 0 to len(x.dim) - 1,
+    and indices should be in the range from 0 to the size of x at the axis dimension.
 
     Args:
         axis (int): The dimension along which to index.
@@ -4529,7 +4545,7 @@ class IndexAdd(PrimitiveWithInfer):
         - **input_x** (Parameter) - The input tensor to add to, with data type float64, float32, float16, int32, int16,
           int8, uint8.
         - **indices** (Tensor) - The index of `input_x` on the `axis`th dimension to add to, with data type int32.
-          The `indices` must be 1D with the size same as the size of the `axis`th dimension of `input_y`. The values
+          The `indices` must be 1D with the same size as the size of the `axis`th dimension of `input_y`. The values
           of `indices` should be in the range of 0 to the size of the `axis`th dimension of `input_x`.
         - **input_y** (Tensor) - The input tensor with the value to add. Must have same data type as `input_x`.
           The shape must be the same as `input_x` except the `axis`th dimension.
@@ -4537,19 +4553,36 @@ class IndexAdd(PrimitiveWithInfer):
     Outputs:
         Tensor, has the same shape and dtype as input_x.
 
+    Raises:
+        TypeError: If dtype of `input_x` is not one of: float64, float32, float16, int32, int16, int8, uint8.
+        TypeError: If neither `indices` nor `input_y` is a Tensor.
+        TypeError: If shape of `input_y` is not same as the `input_x`.
+        ValueError: If axis is out of `input_x` rank's range.
+        ValueError: If `input_x` rank is not the same as `input_y` rank.
+        ValueError: If size of `indices` is not equal to dimension of y[axis].
+        ValueError: If `input_y`'s shape is not the same as `input_x` except the `axis`th dimension.
+
     Supported Platforms:
         ``GPU``
 
     Examples:
-        >>> input_x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [6, 7, 8]]), mindspore.float32)
+        >>> class Net(nn.Cell):
+        ...     def __init__(self):
+        ...         super(Net, self).__init__()
+        ...         self.index_add = ops.IndexAdd(axis=1)
+        ...         self.input_x = Parameter(Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), mindspore.float32))
+        ...         self.indices = Tensor(np.array([0, 2]), mindspore.int32)
+        ...
+        ...     def construct(self, input_y):
+        ...         return self.index_add(self.input_x, self.indices, input_y)
+        ...
         >>> input_y = Tensor(np.array([[0.5, 1.0], [1.0, 1.5], [2.0, 2.5]]), mindspore.float32)
-        >>> indices = Tensor(np.array([0, 2]), mindspore.int32)
-        >>> index_add = ops.IndexAdd(axis=1)
-        >>> output = index_add(input_x, indices, input_y)
+        >>> net = Net()
+        >>> output = net(input_y)
         >>> print(output)
         [[ 1.5  2.   4. ]
          [ 5.   5.   7.5]
-         [ 8.   7.  10.5]]
+         [ 9.   8.  11.5]]
     """
     __mindspore_signature__ = (
         sig.make_sig('input_x', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
@@ -4575,10 +4608,11 @@ class IndexAdd(PrimitiveWithInfer):
 
     def infer_shape(self, x_shape, idx_shape, y_shape):
         validator.check("x rank", len(x_shape), "y rank", len(y_shape), Rel.EQ, self.name)
+        x_rank = len(x_shape)
+        validator.check_int_range(self.axis, -x_rank - 1, x_rank, Rel.INC_NEITHER, 'axis', self.name)
+        validator.check_equal_int(len(idx_shape), 1, "rank of idx_shape", self.name)
         validator.check("size of indices", idx_shape[0], "dimension of y[axis]", y_shape[self.axis],
                         Rel.EQ, self.name)
-        x_rank = len(x_shape)
-        validator.check_int_range(self.axis, -x_rank - 1, x_rank, Rel.INC_BOTH, 'axis', self.name)
         axis = self.axis if self.axis >= 0 else x_rank + self.axis
         for dim in range(x_rank):
             if dim != axis:

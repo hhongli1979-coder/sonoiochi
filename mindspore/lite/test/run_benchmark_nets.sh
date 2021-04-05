@@ -15,12 +15,10 @@ function Run_Converter() {
 
     # Convert tf models:
     while read line; do
-        tf_line_info=${line}
-        if [[ $tf_line_info == \#* ]]; then
+        model_name=${line%;*}
+        if [[ $model_name == \#* ]]; then
           continue
         fi
-        model_name=`echo ${tf_line_info}|awk -F ' ' '{print $1}'`
-        input_num=`echo ${tf_line_info}|awk -F ' ' '{print $2}'`
         echo ${model_name} >> "${run_converter_log_file}"
         echo './converter_lite  --fmk=TF --modelFile='${models_path}'/'${model_name}' --outputFile='${ms_models_path}'/'${model_name}'' >> "${run_converter_log_file}"
         ./converter_lite  --fmk=TF --modelFile=$models_path/${model_name} --outputFile=${ms_models_path}/${model_name}
@@ -167,53 +165,6 @@ function Run_Converter() {
         fi
     done < ${models_tflite_awaretraining_config}
 
-    # Copy fp16 ms models:
-    while read line; do
-        fp16_line_info=${line}
-        if [[ $fp16_line_info == \#* ]]; then
-          continue
-        fi
-        model_info=`echo ${fp16_line_info}|awk -F ' ' '{print $1}'`
-        model_name=${model_info%%;*}
-        echo 'cp '${ms_models_path}'/'${model_name}'.ms' ${ms_models_path}'/'${model_name}'.fp16.ms'
-        cp ${ms_models_path}/${model_name}.ms ${ms_models_path}/${model_name}.fp16.ms
-        if [ $? = 0 ]; then
-            converter_result='converter fp16 '${model_name}' pass';echo ${converter_result} >> ${run_converter_result_file}
-        else
-            converter_result='converter fp16 '${model_name}' failed';echo ${converter_result} >> ${run_converter_result_file};return 1
-        fi
-    done < ${models_onnx_fp16_config}
-
-    while read line; do
-        fp16_line_info=${line}
-        if [[ $fp16_line_info == \#* ]]; then
-          continue
-        fi
-        model_name=`echo ${fp16_line_info}|awk -F ' ' '{print $1}'`
-        echo 'cp '${ms_models_path}'/'${model_name}'.ms' ${ms_models_path}'/'${model_name}'.fp16.ms'
-        cp ${ms_models_path}/${model_name}.ms ${ms_models_path}/${model_name}.fp16.ms
-        if [ $? = 0 ]; then
-            converter_result='converter fp16 '${model_name}' pass';echo ${converter_result} >> ${run_converter_result_file}
-        else
-            converter_result='converter fp16 '${model_name}' failed';echo ${converter_result} >> ${run_converter_result_file};return 1
-        fi
-    done < ${models_caffe_fp16_config}
-
-    while read line; do
-        fp16_line_info=${line}
-        if [[ $fp16_line_info == \#* ]]; then
-          continue
-        fi
-        model_name=`echo ${fp16_line_info}|awk -F ' ' '{print $1}'`
-        echo 'cp '${ms_models_path}'/'${model_name}'.ms' ${ms_models_path}'/'${model_name}'.fp16.ms'
-        cp ${ms_models_path}/${model_name}.ms ${ms_models_path}/${model_name}.fp16.ms
-        if [ $? = 0 ]; then
-            converter_result='converter fp16 '${model_name}' pass';echo ${converter_result} >> ${run_converter_result_file}
-        else
-            converter_result='converter fp16 '${model_name}' failed';echo ${converter_result} >> ${run_converter_result_file};return 1
-        fi
-    done < ${models_tflite_fp16_config}
-
     # Convert tflite weightquant models:
     while read line; do
         weight_quant_line_info=${line}
@@ -355,6 +306,85 @@ function Run_Converter() {
             converter_result='converter '${model_type}' '${model_name}' failed';echo ${converter_result} >> ${run_converter_result_file};return 1
         fi
     done < ${models_for_process_only_config}
+
+    # Copy fp16 ms models:
+    while read line; do
+        fp16_line_info=${line}
+        if [[ $fp16_line_info == \#* ]]; then
+          continue
+        fi
+        model_info=`echo ${fp16_line_info}|awk -F ' ' '{print $1}'`
+        model_name=${model_info%%;*}
+        echo 'cp '${ms_models_path}'/'${model_name}'.ms' ${ms_models_path}'/'${model_name}'.fp16.ms'
+        cp ${ms_models_path}/${model_name}.ms ${ms_models_path}/${model_name}.fp16.ms
+        if [ $? = 0 ]; then
+            converter_result='converter fp16 '${model_name}' pass';echo ${converter_result} >> ${run_converter_result_file}
+        else
+            converter_result='converter fp16 '${model_name}' failed';echo ${converter_result} >> ${run_converter_result_file};return 1
+        fi
+    done < ${models_onnx_fp16_config}
+
+    while read line; do
+        fp16_line_info=${line}
+        if [[ $fp16_line_info == \#* ]]; then
+          continue
+        fi
+        model_name=`echo ${fp16_line_info}|awk -F ' ' '{print $1}'`
+        echo 'cp '${ms_models_path}'/'${model_name}'.ms' ${ms_models_path}'/'${model_name}'.fp16.ms'
+        cp ${ms_models_path}/${model_name}.ms ${ms_models_path}/${model_name}.fp16.ms
+        if [ $? = 0 ]; then
+            converter_result='converter fp16 '${model_name}' pass';echo ${converter_result} >> ${run_converter_result_file}
+        else
+            converter_result='converter fp16 '${model_name}' failed';echo ${converter_result} >> ${run_converter_result_file};return 1
+        fi
+    done < ${models_caffe_fp16_config}
+
+    while read line; do
+        fp16_line_info=${line}
+        if [[ $fp16_line_info == \#* ]]; then
+          continue
+        fi
+        model_name=`echo ${fp16_line_info}|awk -F ' ' '{print $1}'`
+        echo 'cp '${ms_models_path}'/'${model_name}'.ms' ${ms_models_path}'/'${model_name}'.fp16.ms'
+        cp ${ms_models_path}/${model_name}.ms ${ms_models_path}/${model_name}.fp16.ms
+        if [ $? = 0 ]; then
+            converter_result='converter fp16 '${model_name}' pass';echo ${converter_result} >> ${run_converter_result_file}
+        else
+            converter_result='converter fp16 '${model_name}' failed';echo ${converter_result} >> ${run_converter_result_file};return 1
+        fi
+    done < ${models_tflite_fp16_config}
+
+    while read line; do
+        fp16_line_info=${line}
+        if [[ $fp16_line_info == \#* ]]; then
+          continue
+        fi
+        model_info=`echo ${fp16_line_info}|awk -F ' ' '{print $1}'`
+        model_name=${model_info%%;*}
+        echo 'cp '${ms_models_path}'/'${model_name}'.ms' ${ms_models_path}'/'${model_name}'.fp16.ms'
+        cp ${ms_models_path}/${model_name}.ms ${ms_models_path}/${model_name}.fp16.ms
+        if [ $? = 0 ]; then
+            converter_result='converter fp16 '${model_name}' pass';echo ${converter_result} >> ${run_converter_result_file}
+        else
+            converter_result='converter fp16 '${model_name}' failed';echo ${converter_result} >> ${run_converter_result_file};return 1
+        fi
+    done < ${models_tf_fp16_config}
+
+    while read line; do
+      fp16_line_info=${line}
+      if [[ $fp16_line_info == \#* ]]; then
+        continue
+      fi
+      model_info=`echo ${fp16_line_info}|awk -F ' ' '{print $1}'`
+      model_name=${model_info%%;*}
+      echo 'cp '${ms_models_path}'/'${model_name}'.ms' ${ms_models_path}'/'${model_name}'.fp16.ms'
+      cp ${ms_models_path}/${model_name}.ms ${ms_models_path}/${model_name}.fp16.ms
+      if [ $? = 0 ]; then
+          converter_result='converter fp16 '${model_name}' pass';echo ${converter_result} >> ${run_converter_result_file}
+      else
+          converter_result='converter fp16 '${model_name}' failed';echo ${converter_result} >> ${run_converter_result_file};return 1
+      fi
+    done < ${models_multiple_inputs_fp16_config}
 }
 
 # Run on x86 platform:
@@ -366,31 +396,15 @@ function Run_x86() {
 
     # Run tf converted models:
     while read line; do
-        model_name_and_input_num=${line%;*}
-        length=${#model_name_and_input_num}
+        model_name=${line%;*}
+        length=${#model_name}
         input_shapes=${line:length+1}
-        tf_line_info=${model_name_and_input_num}
-        if [[ $tf_line_info == \#* ]]; then
+        if [[ $model_name == \#* ]]; then
           continue
         fi
-        model_name=`echo ${tf_line_info}|awk -F ' ' '{print $1}'`
-        input_num=`echo ${tf_line_info}|awk -F ' ' '{print $2}'`
-        input_files=''
-        for i in $(seq 1 $input_num)
-        do
-          input_files=$input_files'/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/'$model_name'.ms_'$i'.bin,'
-        done
         echo ${model_name} >> "${run_x86_log_file}"
-        echo './benchmark --modelFile='${ms_models_path}'/'${model_name}'.ms --inDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/'${input_files}' --inputShapes='${input_shapes}' --benchmarkDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/'${model_name}'.ms.out' >> "${run_x86_log_file}"
-        ./benchmark --modelFile=${ms_models_path}/${model_name}.ms --inDataFile=${input_files} --inputShapes=${input_shapes} --benchmarkDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/${model_name}.ms.out >> "${run_x86_log_file}"
-        if [ $? = 0 ]; then
-            run_result='x86: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
-        else
-            run_result='x86: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
-        fi
-        # run benchmark test with input data
-        echo './benchmark --modelFile='${ms_models_path}'/'${model_name}'.ms --inDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/'${input_files}' --inputShapes='${input_shapes} >> "${run_x86_log_file}"
-        ./benchmark --modelFile=${ms_models_path}/${model_name}.ms --inDataFile=${input_files} --inputShapes=${input_shapes} >> "${run_x86_log_file}"
+        echo './benchmark --modelFile='${ms_models_path}'/'${model_name}'.ms --inDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/'${model_name}'.ms.bin --inputShapes='${input_shapes}' --benchmarkDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/'${model_name}'.ms.out' >> "${run_x86_log_file}"
+        ./benchmark --modelFile=${ms_models_path}/${model_name}.ms --inDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/${model_name}.ms.bin --inputShapes=${input_shapes} --benchmarkDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/${model_name}.ms.out >> "${run_x86_log_file}"
         if [ $? = 0 ]; then
             run_result='x86: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
@@ -1264,34 +1278,27 @@ function Run_arm64() {
 
     # Run tf converted models:
     while read line; do
-        model_name_and_input_num=${line%;*}
-        length=${#model_name_and_input_num}
+        model_name=${line%;*}
+        length=${#model_name}
         input_shapes=${line:length+1}
-        tf_line_info=${model_name_and_input_num}
-        if [[ $tf_line_info == \#* ]]; then
+        if [[ $model_name == \#* ]]; then
           continue
         fi
-        model_name=`echo ${tf_line_info}|awk -F ' ' '{print $1}'`
-        input_num=`echo ${tf_line_info}|awk -F ' ' '{print $2}'`
-        input_files=''
-        for i in $(seq 1 $input_num)
-        do
-          input_files=$input_files'/data/local/tmp/input_output/input/'$model_name'.ms_'$i'.bin,'
-        done
         echo ${model_name} >> "${run_arm64_fp32_log_file}"
         echo 'cd  /data/local/tmp/benchmark_test' > adb_run_cmd.txt
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --inputShapes='${input_shapes}' --modelFile='${model_name}'.ms --inDataFile='${input_files}' --benchmarkDataFile=/data/local/tmp/input_output/output/'${model_name}'.ms.out' >> "${run_arm64_fp32_log_file}"
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --inputShapes='${input_shapes}' --modelFile='${model_name}'.ms --inDataFile='${input_files}' --benchmarkDataFile=/data/local/tmp/input_output/output/'${model_name}'.ms.out' >> adb_run_cmd.txt
+        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelFile='${model_name}'.ms --inDataFile=/data/local/tmp/input_output/input/'${model_name}'.ms.bin --inputShapes='${input_shapes}' --benchmarkDataFile=/data/local/tmp/input_output/output/'${model_name}'.ms.out' >> "${run_arm64_fp32_log_file}"
+        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelFile='${model_name}'.ms --inDataFile=/data/local/tmp/input_output/input/'${model_name}'.ms.bin --inputShapes='${input_shapes}' --benchmarkDataFile=/data/local/tmp/input_output/output/'${model_name}'.ms.out' >> adb_run_cmd.txt
         adb -s ${device_id} shell < adb_run_cmd.txt >> "${run_arm64_fp32_log_file}"
         if [ $? = 0 ]; then
             run_result='arm64: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
             run_result='arm64: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
         fi
-        # run benchmark test with input data
+        # run benchmark test without clib data
+        echo ${model_name} >> "${run_arm64_fp32_log_file}"
         echo 'cd  /data/local/tmp/benchmark_test' > adb_run_cmd.txt
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --inputShapes='${input_shapes}' --modelFile='${model_name}'.ms --inDataFile='${input_files}' --warmUpLoopCount=1 --loopCount=2' >> "${run_arm64_fp32_log_file}"
-        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --inputShapes='${input_shapes}' --modelFile='${model_name}'.ms --inDataFile='${input_files}' --warmUpLoopCount=1 --loopCount=2' >> adb_run_cmd.txt
+        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelFile='${model_name}'.ms --inputShapes='${input_shapes}' --warmUpLoopCount=1 --loopCount=2' >> "{run_arm64_fp32_log_file}"
+        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelFile='${model_name}'.ms --inputShapes='${input_shapes}' --warmUpLoopCount=1 --loopCount=2' >> adb_run_cmd.txt
         adb -s ${device_id} shell < adb_run_cmd.txt >> "${run_arm64_fp32_log_file}"
         if [ $? = 0 ]; then
             run_result='arm64: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
@@ -1595,6 +1602,17 @@ function Run_arm64() {
         else
             run_result='arm64: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
         fi
+        # run benchmark test without clib data
+        echo ${model_name} >> "${run_arm64_fp32_log_file}"
+        echo 'cd  /data/local/tmp/benchmark_test' > adb_run_cmd.txt
+        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelFile='${model_name}'.ms --inDataFile='${input_files}' --inputShapes='${input_shapes} ' --warmUpLoopCount=1 --loopCount=2' >> "${run_arm64_fp32_log_file}"
+        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test;./benchmark --modelFile='${model_name}'.ms --inDataFile='${input_files}' --inputShapes='${input_shapes} ' --warmUpLoopCount=1 --loopCount=2' >> adb_run_cmd.txt
+        adb -s ${device_id} shell < adb_run_cmd.txt >> "${run_arm64_fp32_log_file}"
+        if [ $? = 0 ]; then
+            run_result='arm64: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
+        else
+            run_result='arm64: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+        fi
     done < ${models_with_multiple_inputs_config}
 
     # Run converted models which does not need to be cared about the accuracy:
@@ -1778,6 +1796,74 @@ function Run_arm64_fp16() {
             run_result='arm64_fp16: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
         fi
     done < ${models_tflite_fp16_config}
+
+    # Run fp16 converted models:
+    while read line; do
+        fp16_line_info=${line}
+        if [[ $fp16_line_info == \#* ]]; then
+          continue
+        fi
+        model_info=`echo ${fp16_line_info}|awk -F ' ' '{print $1}'`
+        accuracy_limit=`echo ${fp16_line_info}|awk -F ' ' '{print $2}'`
+        model_name=${model_info%%;*}
+        length=${#model_name}
+        input_shapes=${model_info:length+1}
+        echo "---------------------------------------------------------" >> "${run_arm64_fp16_log_file}"
+        echo "fp16 run: ${model_name}, accuracy limit:${accuracy_limit}" >> "${run_arm64_fp16_log_file}"
+
+        echo 'cd  /data/local/tmp/benchmark_test' > adb_run_cmd.txt
+        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test' >> adb_run_cmd.txt
+        if [[ $accuracy_limit == "-1" ]]; then
+          echo './benchmark --modelFile='${model_name}'.fp16.ms --inDataFile=/data/local/tmp/input_output/input/'${model_name}'.ms.bin --enableFp16=true --inputShapes='${input_shapes} >> adb_run_cmd.txt
+        else
+          echo './benchmark --modelFile='${model_name}'.fp16.ms --inDataFile=/data/local/tmp/input_output/input/'${model_name}'.ms.bin --benchmarkDataFile=/data/local/tmp/input_output/output/'${model_name}'.ms.out --enableFp16=true --accuracyThreshold='${accuracy_limit} ' --inputShapes='${input_shapes} >> adb_run_cmd.txt
+        fi
+        cat adb_run_cmd.txt >> "${run_arm64_fp16_log_file}"
+        adb -s ${device_id} shell < adb_run_cmd.txt >> "${run_arm64_fp16_log_file}"
+        if [ $? = 0 ]; then
+            run_result='arm64_fp16: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
+        else
+            run_result='arm64_fp16: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+        fi
+    done < ${models_tf_fp16_config}
+
+    # Run converted models which has multiple inputs in fp16 mode:
+    while read line; do
+        fp16_line_info=${line}
+        if [[ $fp16_line_info == \#* ]]; then
+          continue
+        fi
+        model_info=`echo ${fp16_line_info}|awk -F ' ' '{print $1}'`
+        accuracy_limit=`echo ${fp16_line_info}|awk -F ' ' '{print $2}'`
+        model_name=`echo ${model_info}|awk -F ';' '{print $1}'`
+        input_num=`echo ${model_info} | awk -F ';' '{print $2}'`
+        input_shapes=`echo ${model_info} | awk -F ';' '{print $3}'`
+        input_files=''
+        output_file=''
+        data_path="/data/local/tmp/input_output/"
+        for i in $(seq 1 $input_num)
+        do
+          input_files=$input_files${data_path}'input/'$model_name'.ms.bin_'$i','
+        done
+        output_file=${data_path}'output/'${model_name}'.ms.out'
+        if [[ ${model_name##*.} == "caffemodel" ]]; then
+          model_name=${model_name%.*}
+        fi
+        echo "---------------------------------------------------------" >> "${run_arm64_fp16_log_file}"
+        echo "fp16 run: ${model_name}, accuracy limit:${accuracy_limit}" >> "${run_arm64_fp16_log_file}"
+
+        echo 'cd  /data/local/tmp/benchmark_test' > adb_run_cmd.txt
+        echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/data/local/tmp/benchmark_test' >> adb_run_cmd.txt
+        echo './benchmark --modelFile='${model_name}'.fp16.ms --inDataFile='${input_files}' --inputShapes='${input_shapes}' --benchmarkDataFile='${output_file} '--enableFp16=true --accuracyThreshold='${accuracy_limit} >> adb_run_cmd.txt
+
+        cat adb_run_cmd.txt >> "${run_arm64_fp16_log_file}"
+        adb -s ${device_id} shell < adb_run_cmd.txt >> "${run_arm64_fp16_log_file}"
+        if [ $? = 0 ]; then
+            run_result='arm64_fp16: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
+        else
+            run_result='arm64_fp16: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+        fi
+    done < ${models_multiple_inputs_fp16_config}
 }
 # Run on gpu platform:
 function Run_gpu() {
@@ -1922,6 +2008,38 @@ function Run_npu() {
     done < ${models_npu_config}
 }
 
+# Run on x86 java platform:
+function Run_x86_java() {
+    cd ${x86_java_path} || exit 1
+    tar -zxf mindspore-lite-${version}-inference-linux-x64-jar.tar.gz || exit 1
+    export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:${x86_java_path}/mindspore-lite-${version}-inference-linux-x64-jar/jar
+    # compile benchmark
+    echo "javac -cp ${x86_java_path}/mindspore-lite-${version}-inference-linux-x64-jar/jar/mindspore-lite-java.jar ${basepath}/st/java/src/main/java/Benchmark.java -d ."
+    javac -cp ${x86_java_path}/mindspore-lite-${version}-inference-linux-x64-jar/jar/mindspore-lite-java.jar ${basepath}/st/java/src/main/java/Benchmark.java -d .
+
+    count=0
+    # Run tflite converted models:
+    while read line; do
+        # only run top5.
+        count=`expr ${count}+1`
+        if [[ ${count} -gt 5 ]]; then
+            break
+        fi
+        model_name=${line}
+        if [[ $model_name == \#* ]]; then
+          continue
+        fi
+        echo ${model_name} >> "${run_x86_java_log_file}"
+        echo "java -classpath .:${x86_java_path}/mindspore-lite-${version}-inference-linux-x64-jar/jar/mindspore-lite-java.jar Benchmark ${ms_models_path}/${model_name}.ms /home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/${model_name}.ms.bin /home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/${model_name}.ms.out 1" >> "${run_x86_java_log_file}"
+        java -classpath .:${x86_java_path}/mindspore-lite-${version}-inference-linux-x64-jar/jar/mindspore-lite-java.jar Benchmark ${ms_models_path}/${model_name}.ms /home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/${model_name}.ms.bin /home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/${model_name}.ms.out 1
+        if [ $? = 0 ]; then
+            run_result='x86_java: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
+        else
+            run_result='x86_java: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+        fi
+    done < ${models_tflite_config}
+}
+
 # Print start msg before run testcase
 function MS_PRINT_TESTCASE_START_MSG() {
     echo ""
@@ -1982,26 +2100,13 @@ while getopts "r:m:d:e:" opt; do
     esac
 done
 
-mkdir train
-arm64_path=${release_path}/android_aarch64
-mv ${arm64_path}/*train-android-aarch64* ./train
-file_name=$(ls ${arm64_path}/*inference-android-aarch64.tar.gz)
-IFS="-" read -r -a file_name_array <<< "$file_name"
-version=${file_name_array[2]}
-
-arm32_path=${release_path}/android_aarch32
-mv ${arm32_path}/*train-android-aarch32* ./train
-file_name=$(ls ${arm32_path}/*inference-android-aarch32.tar.gz)
-IFS="-" read -r -a file_name_array <<< "$file_name"
+# mkdir train
 
 x86_path=${release_path}/ubuntu_x86
-mv ${x86_path}/*train-linux-x64* ./train
+# mv ${x86_path}/*train-linux-x64* ./train
 file_name=$(ls ${x86_path}/*inference-linux-x64.tar.gz)
 IFS="-" read -r -a file_name_array <<< "$file_name"
-
-x86_path=${release_path}/ubuntu_x86
-file_name=$(ls ${x86_path}/*inference-linux-x64-sse.tar.gz)
-IFS="-" read -r -a file_name_array <<< "$file_name"
+version=${file_name_array[2]}
 
 # Set models config filepath
 models_tflite_config=${basepath}/models_tflite.cfg
@@ -2015,6 +2120,8 @@ models_onnx_config=${basepath}/models_onnx.cfg
 models_onnx_fp16_config=${basepath}/models_onnx_fp16.cfg
 models_caffe_fp16_config=${basepath}/models_caffe_fp16.cfg
 models_tflite_fp16_config=${basepath}/models_tflite_fp16.cfg
+models_tf_fp16_config=${basepath}/models_tf_fp16.cfg
+models_multiple_inputs_fp16_config=${basepath}/models_with_multiple_inputs_fp16.cfg
 models_mindspore_config=${basepath}/models_mindspore.cfg
 models_mindspore_train_config=${basepath}/models_mindspore_train.cfg
 models_mindspore_mixbit_config=${basepath}/models_mindspore_mixbit.cfg
@@ -2070,6 +2177,9 @@ echo 'run x86 sse logs: ' > ${run_x86_sse_log_file}
 run_x86_avx_log_file=${basepath}/run_x86_avx_log.txt
 echo 'run x86 avx logs: ' > ${run_x86_avx_log_file}
 
+run_x86_java_log_file=${basepath}/run_x86_java_log.txt
+echo 'run x86 java logs: ' > ${run_x86_java_log_file}
+
 run_arm64_fp32_log_file=${basepath}/run_arm64_fp32_log.txt
 echo 'run arm64_fp32 logs: ' > ${run_arm64_fp32_log_file}
 
@@ -2097,21 +2207,21 @@ cp -a ${models_path}/compatibility_test/*.ms ${benchmark_test_path} || exit 1
 backend=${backend:-"all"}
 isFailed=0
 
-if [[ $backend == "all" || $backend == "x86" ]]; then
+if [[ $backend == "all" || $backend == "x86-all" || $backend == "x86" ]]; then
     # Run on x86
     echo "start Run x86 ..."
     Run_x86 &
     Run_x86_PID=$!
     sleep 1
 fi
-if [[ $backend == "all" || $backend == "x86-sse" ]]; then
+if [[ $backend == "all" || $backend == "x86-all" || $backend == "x86-sse" ]]; then
     # Run on x86-sse
     echo "start Run x86 sse ..."
     Run_x86_sse &
     Run_x86_sse_PID=$!
     sleep 1
 fi
-if [[ $backend == "all" || $backend == "x86-avx" ]]; then
+if [[ $backend == "all" || $backend == "x86-all" || $backend == "x86-avx" ]]; then
     # Run on x86-avx
     echo "start Run x86 avx ..."
     Run_x86_avx &
@@ -2119,57 +2229,85 @@ if [[ $backend == "all" || $backend == "x86-avx" ]]; then
     sleep 1
 fi
 
-if [[ $backend == "all" || $backend == "arm64_fp32" ]]; then
+if [[ $backend == "all" || $backend == "x86-all" || $backend == "x86-java" ]]; then
+    # Run on x86-java
+    echo "start Run x86 java ..."
+    x86_java_path=${release_path}/aar
+    Run_x86_java`` &
+    Run_x86_java_PID=$!
+    sleep 1
+fi
+
+if [[ $backend == "all" || $backend == "arm_cpu" || $backend == "arm64_fp32" ]]; then
     # Run on arm64
+    arm64_path=${release_path}/android_aarch64
+    # mv ${arm64_path}/*train-android-aarch64* ./train
+    file_name=$(ls ${arm64_path}/*inference-android-aarch64.tar.gz)
+    IFS="-" read -r -a file_name_array <<< "$file_name"
+    version=${file_name_array[2]}
+
     echo "start Run arm64 ..."
     Run_arm64
     Run_arm64_fp32_status=$?
     sleep 1
 fi
 
-if [[ $backend == "all" || $backend == "arm64_fp16" ]]; then
+if [[ $backend == "all" || $backend == "arm_cpu" || $backend == "arm64_fp16" ]]; then
     # Run on arm64-fp16
+    arm64_path=${release_path}/android_aarch64
+    # mv ${arm64_path}/*train-android-aarch64* ./train
+    file_name=$(ls ${arm64_path}/*inference-android-aarch64.tar.gz)
+    IFS="-" read -r -a file_name_array <<< "$file_name"
+    version=${file_name_array[2]}
+
     echo "start Run arm64-fp16 ..."
     Run_arm64_fp16
     Run_arm64_fp16_status=$?
     sleep 1
 fi
 
-if [[ $backend == "all" || $backend == "arm32" ]]; then
+if [[ $backend == "all" || $backend == "arm_cpu" || $backend == "arm32" ]]; then
     # Run on arm32
+    arm32_path=${release_path}/android_aarch32
+    # mv ${arm32_path}/*train-android-aarch32* ./train
+    file_name=$(ls ${arm32_path}/*inference-android-aarch32.tar.gz)
+    IFS="-" read -r -a file_name_array <<< "$file_name"
+    version=${file_name_array[2]}
+
     echo "start Run arm32 ..."
     Run_arm32
     Run_arm32_status=$?
     sleep 1
 fi
 
-if [[ $backend == "all" || $backend == "gpu" ]]; then
+if [[ $backend == "all" || $backend == "gpu_npu" || $backend == "gpu" ]]; then
     # Run on gpu
+    arm64_path=${release_path}/android_aarch64
+    # mv ${arm64_path}/*train-android-aarch64* ./train
+    file_name=$(ls ${arm64_path}/*inference-android-aarch64.tar.gz)
+    IFS="-" read -r -a file_name_array <<< "$file_name"
+    version=${file_name_array[2]}
+
     echo "start Run gpu ..."
     Run_gpu
     Run_gpu_status=$?
     sleep 1
 fi
-if [[ $backend == "all" || $backend == "npu" ]]; then
+if [[ $backend == "all" || $backend == "gpu_npu" || $backend == "npu" ]]; then
     # Run on npu
+    arm64_path=${release_path}/android_aarch64
+    # mv ${arm64_path}/*train-android-aarch64* ./train
+    file_name=$(ls ${arm64_path}/*inference-android-aarch64.tar.gz)
+    IFS="-" read -r -a file_name_array <<< "$file_name"
+    version=${file_name_array[2]}
+
     echo "start Run npu ..."
     Run_npu
     Run_npu_status=$?
     sleep 1
 fi
 
-if [[ $backend == "all" || $backend == "x86" ]]; then
-    wait ${Run_x86_PID}
-    Run_x86_status=$?
-
-    # Check benchmark result and return value
-    if [[ ${Run_x86_status} != 0 ]];then
-        echo "Run_x86 failed"
-        cat ${run_x86_log_file}
-        isFailed=1
-    fi
-fi
-if [[ $backend == "all" || $backend == "x86-sse" ]]; then
+if [[ $backend == "all" || $backend == "x86-all" || $backend == "x86-sse" ]]; then
     wait ${Run_x86_sse_PID}
     Run_x86_sse_status=$?
 
@@ -2179,7 +2317,7 @@ if [[ $backend == "all" || $backend == "x86-sse" ]]; then
         isFailed=1
     fi
 fi
-if [[ $backend == "all" || $backend == "x86-avx" ]]; then
+if [[ $backend == "all" || $backend == "x86-all" || $backend == "x86-avx" ]]; then
     wait ${Run_x86_avx_PID}
     Run_x86_avx_status=$?
 
@@ -2190,35 +2328,57 @@ if [[ $backend == "all" || $backend == "x86-avx" ]]; then
     fi
 fi
 
-if [[ $backend == "all" || $backend == "arm64_fp32" ]]; then
+if [[ $backend == "all" || $backend == "x86-all" || $backend == "x86" ]]; then
+    wait ${Run_x86_PID}
+    Run_x86_status=$?
+
+    # Check benchmark result and return value
+    if [[ ${Run_x86_status} != 0 ]];then
+        echo "Run_x86 failed"
+        cat ${run_x86_log_file}
+        isFailed=1
+    fi
+fi
+if [[ $backend == "all" || $backend == "x86-all" || $backend == "x86-java" ]]; then
+    wait ${Run_x86_java_PID}
+    Run_x86_java_status=$?
+
+    if [[ ${Run_x86_java_status} != 0 ]];then
+        echo "Run_x86 java failed"
+        cat ${run_x86_java_log_file}
+        isFailed=1
+    fi
+fi
+
+if [[ $backend == "all" || $backend == "arm_cpu" || $backend == "arm64_fp32" ]]; then
     if [[ ${Run_arm64_fp32_status} != 0 ]];then
         echo "Run_arm64_fp32 failed"
         cat ${run_arm64_fp32_log_file}
         isFailed=1
     fi
 fi
-if [[ $backend == "all" || $backend == "arm64_fp16" ]]; then
+if [[ $backend == "all" || $backend == "arm_cpu" || $backend == "arm64_fp16" ]]; then
     if [[ ${Run_arm64_fp16_status} != 0 ]];then
         echo "Run_arm64_fp16 failed"
         cat ${run_arm64_fp16_log_file}
         isFailed=1
     fi
 fi
-if [[ $backend == "all" || $backend == "arm32" ]]; then
+if [[ $backend == "all" || $backend == "arm_cpu" || $backend == "arm32" ]]; then
     if [[ ${Run_arm32_status} != 0 ]];then
         echo "Run_arm32 failed"
         cat ${run_arm32_log_file}
         isFailed=1
     fi
 fi
-if [[ $backend == "all" || $backend == "gpu" ]]; then
+if [[ $backend == "all" || $backend == "gpu_npu" || $backend == "gpu" ]]; then
     if [[ ${Run_gpu_status} != 0 ]];then
         echo "Run_gpu failed"
         cat ${run_gpu_log_file}
         isFailed=1
     fi
 fi
-if [[ $backend == "all" || $backend == "npu" ]]; then
+if [[ $backend == "all" || $backend == "gpu_npu" || $backend == "npu" ]]; then
     if [[ ${Run_npu_status} != 0 ]];then
         echo "Run_npu failed"
         cat ${run_npu_log_file}

@@ -26,21 +26,24 @@ base=`git rev-parse --show-toplevel`
 export CLOUD_MODEL_ZOO=${base}/model_zoo/
 pushd ${base}
 if [[ "${no_compile}" != "1" ]]; then
-rm -rf third_party/libjpeg-turbo
-./build.sh -I arm64  -T on -n full -j 30 || exit 1
-rm -rf third_party/libjpeg-turbo
-./build.sh -I arm32 -T on -n full -j 30 || exit 1
-rm -rf third_party/libjpeg-turbo
-./build.sh -I x86_64 -T on -n full -j 30 || exit 1
+  rm -rf third_party/libjpeg-turbo
+  ./build.sh -I arm64  -T on -n full -j 30 || exit 1
+  mkdir -p ${base}/trc/system_test/release/android_aarch64 || exit 1
+  cp output/mindspore-lite-${version}-train-android-aarch64.tar.gz ${base}/trc/system_test/release/android_aarch64 || exit 1
+  rm -rf third_party/libjpeg-turbo
+  ./build.sh -I arm32 -T on -n full -j 30 || exit 1
+  mkdir -p ${base}/trc/system_test/release/android_aarch32 || exit 1
+  cp output/mindspore-lite-${version}-train-android-aarch32.tar.gz ${base}/trc/system_test/release/android_aarch32 || exit 1
+  rm -rf third_party/libjpeg-turbo
+  ./build.sh -I x86_64 -T on -n full -j 30 || exit 1
+  mkdir -p ${base}/trc/system_test/release/ubuntu_x86 || exit 1
+  cp output/mindspore-lite-${version}-train-linux-x64.tar.gz ${base}/trc/system_test/release/ubuntu_x86 || exit 1
+  #cp output/mindspore-lite-${version}-converter-linux-x64.tar.gz  ${base}/trc/system_test/release/ubuntu_x86 || exit 1
 fi
- mkdir -p ${base}/trc/system_test/release/android_aarch64 || exit 1
- mkdir -p ${base}/trc/system_test/release/android_aarch32 || exit 1
- mkdir -p ${base}/trc/system_test/release/ubuntu_x86 || exit 1
- mkdir -p ${base}/trc/system_test/train_io
- cp output/mindspore-lite-${version}-train-android-aarch64.tar.gz ${base}/trc/system_test/release/android_aarch64 || exit 1
- cp output/mindspore-lite-${version}-train-android-aarch32.tar.gz ${base}/trc/system_test/release/android_aarch32 || exit 1
- cp output/mindspore-lite-${version}-train-linux-x64.tar.gz ${base}/trc/system_test/release/ubuntu_x86 || exit 1
- cp output/mindspore-lite-${version}-converter-linux-x64.tar.gz  ${base}/trc/system_test/release/ubuntu_x86 || exit 1
+mkdir -p ${base}/trc/system_test/train_io
+ 
+ 
+ 
  pushd ${base}/mindspore/lite/test
 
 if [[ "${create_pb}" == "1" ]]; then

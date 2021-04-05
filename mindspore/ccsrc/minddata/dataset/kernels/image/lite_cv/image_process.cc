@@ -1412,21 +1412,21 @@ void CalculationMatrix(int n, int m, std::vector<double> &W, LiteMat &A, LiteMat
   }
 
   for (int i = 0; i < n - 1; i++) {
-    int j = i;
-    for (int k = i + 1; k < n; k++) {
-      if (W[j] < W[k]) {
-        j = k;
+    int mid = i;
+    for (int j = i + 1; j < n; j++) {
+      if (W[mid] < W[j]) {
+        mid = j;
       }
     }
 
-    if (i != j) {
-      std::swap(W[i], W[j]);
-      for (int k = 0; k < m; k++) {
-        std::swap(A.ptr<T>(i)[k], A.ptr<T>(j)[k]);
+    if (i != mid) {
+      std::swap(W[i], W[mid]);
+      for (int j = 0; j < m; j++) {
+        std::swap(A.ptr<T>(i)[j], A.ptr<T>(mid)[j]);
       }
 
-      for (int k = 0; k < n; k++) {
-        std::swap(V.ptr<T>(i)[k], V.ptr<T>(j)[k]);
+      for (int j = 0; j < n; j++) {
+        std::swap(V.ptr<T>(i)[j], V.ptr<T>(mid)[j]);
       }
     }
   }
@@ -1451,8 +1451,8 @@ void JacobiSVD(LiteMat &A, LiteMat &_W, LiteMat &V) {
   std::uniform_int_distribution<unsigned int> dis(0, 4294967294);
 
   for (int i = 0; i < urows; i++) {
-    double sd = i < n ? W[i] : 0;
-    for (int ii = 0; ii < 100 && sd <= min_val; ii++) {
+    double mid = i < n ? W[i] : 0;
+    for (int ii = 0; ii < 100 && mid <= min_val; ii++) {
       const T val0 = (T)(1. / m);
       for (int k = 0; k < m; k++) {
         unsigned int rng = dis(gen);
@@ -1460,15 +1460,15 @@ void JacobiSVD(LiteMat &A, LiteMat &_W, LiteMat &V) {
         A.ptr<T>(i)[k] = val;
       }
 
-      for (int iter = 0; iter < 2; iter++) {
+      for (int inner = 0; inner < 2; inner++) {
         for (int j = 0; j < i; j++) {
-          sd = 0;
+          mid = 0;
           for (int k = 0; k < m; k++) {
-            sd += A.ptr<T>(i)[k] * A.ptr<T>(j)[k];
+            mid += A.ptr<T>(i)[k] * A.ptr<T>(j)[k];
           }
           T asum = 0;
           for (int k = 0; k < m; k++) {
-            T t = (T)(A.ptr<T>(i)[k] - sd * A.ptr<T>(j)[k]);
+            T t = (T)(A.ptr<T>(i)[k] - mid * A.ptr<T>(j)[k]);
             A.ptr<T>(i)[k] = t;
             asum += std::abs(t);
           }
@@ -1480,15 +1480,15 @@ void JacobiSVD(LiteMat &A, LiteMat &_W, LiteMat &V) {
         }
       }
 
-      sd = 0;
+      mid = 0;
       for (int k = 0; k < m; k++) {
         T t = A.ptr<T>(i)[k];
-        sd += static_cast<double>(t * t);
+        mid += static_cast<double>(t * t);
       }
-      sd = std::sqrt(sd);
+      mid = std::sqrt(mid);
     }
 
-    T s = (T)(sd > min_val ? 1 / sd : 0.);
+    T s = (T)(mid > min_val ? 1 / mid : 0.);
     for (int k = 0; k < m; k++) {
       A.ptr<T>(i)[k] *= s;
     }
@@ -1581,17 +1581,15 @@ bool GetPerspectiveTransform(std::vector<Point> src_point, std::vector<Point> ds
     n[i + 4] = dst_point[i].y;
   }
 
-  double x[9] = {0};
-  LiteMat dst(1, 8, x, LDataType(LDataType::DOUBLE));
+  M.Init(3, 3, LDataType(LDataType::DOUBLE));
+  LiteMat dst(1, 8, M.data_ptr_, LDataType(LDataType::DOUBLE));
 
   GetPerspectiveTransformImpl(src1, src2, dst);
   dst.ptr<double>(8)[0] = 1;
-  M.Init(3, 3, dst.data_ptr_, dst.data_type_);
-
   return true;
 }
 
-bool GetAffineTransformImpl(LiteMat src, LiteMat dst) {
+bool GetAffineTransformImpl(LiteMat &src, LiteMat &dst) {
   int m = src.height_;
   int n = dst.width_;
   for (int i = 0; i < m; i++) {
@@ -1603,6 +1601,8 @@ bool GetAffineTransformImpl(LiteMat src, LiteMat dst) {
     }
 
     if (std::abs(src.ptr<double>(k)[i]) < DBL_EPSILON * 100) {
+      double x[6] = {0};
+      dst.Init(1, 6, x, LDataType(LDataType::DOUBLE));
       return false;
     }
     if (k != i) {
@@ -1669,7 +1669,7 @@ bool GetAffineTransform(std::vector<Point> src_point, std::vector<Point> dst_poi
   }
 
   GetAffineTransformImpl(src1, src2);
-  M.Init(3, 2, LDataType(LDataType::DOUBLE));
+  M.Init(3, 2, 1, LDataType(LDataType::DOUBLE));
   for (int i = 0; i < M.height_; i++) {
     for (int j = 0; j < M.width_; j++) {
       M.ptr<double>(i)[j] = src2.ptr<double>(i * M.width_ + j)[0];
@@ -1680,8 +1680,17 @@ bool GetAffineTransform(std::vector<Point> src_point, std::vector<Point> dst_poi
 
 bool ConvertRgbToGray(const LiteMat &src, LDataType data_type, int w, int h, LiteMat &mat) {
   if (data_type == LDataType::UINT8) {
+    if (src.IsEmpty()) {
+      return false;
+    }
     if (mat.IsEmpty()) {
       mat.Init(w, h, 1, LDataType::UINT8);
+    }
+    if (mat.channel_ != 1) {
+      return false;
+    }
+    if ((src.width_ != w) || (src.height_ != h)) {
+      return false;
     }
     unsigned char *ptr = mat;
     const unsigned char *data_ptr = src;
@@ -1933,6 +1942,12 @@ int ImageWarpAffineHWC(imageToolsImage_t image, imageToolsImage_t warped_image, 
 
 bool ResizePreserveARWithFiller(LiteMat &src, LiteMat &dst, int h, int w, float (*ratioShiftWShiftH)[3],
                                 float (*invM)[2][3], int img_orientation) {
+  if (src.IsEmpty() || src.channel_ != 3 || h <= 0 || w <= 0 || h > 10000 || w > 10000) {
+    return false;
+  }
+  if (ratioShiftWShiftH == nullptr || invM == nullptr) {
+    return false;
+  }
   if (dst.IsEmpty()) {
     dst.Init(w, h, src.channel_, LDataType::FLOAT32);
   }

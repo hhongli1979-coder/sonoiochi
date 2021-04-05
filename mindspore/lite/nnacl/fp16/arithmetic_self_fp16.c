@@ -59,9 +59,6 @@ int ElementSqrtFp16(float16_t *input, float16_t *output, int element_size) {
 
 int ElementRsqrtFp16(float16_t *input, float16_t *output, int element_size) {
   for (int i = 0; i < element_size; i++) {
-    if (input[i] <= 0) {
-      return NNACL_ERRCODE_RSQRT_NEGATIVE_OR_ZERO;
-    }
     output[i] = 1.f / sqrtf(input[i]);
   }
   return NNACL_OK;
@@ -115,6 +112,13 @@ int ElementReciprocalFp16(float16_t *input, float16_t *output, int element_size)
       return NNACL_ERR;
     }
     output[i] = 1.f / input[i];
+  }
+  return NNACL_OK;
+}
+
+int ElementErfFp16(float16_t *input, float16_t *output, int element_size) {
+  for (int i = 0; i < element_size; i++) {
+    output[i] = erff(input[i]);
   }
   return NNACL_OK;
 }

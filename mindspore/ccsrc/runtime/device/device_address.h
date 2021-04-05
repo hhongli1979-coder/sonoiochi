@@ -44,6 +44,7 @@ class TaskGenerator;
 namespace gpu {
 class GPUKernelRuntime;
 class GPUMemoryManager;
+class GPUDeviceContext;
 }  // namespace gpu
 }  // namespace device
 }  // namespace mindspore
@@ -68,6 +69,11 @@ class DeviceAddress : public mindspore::DeviceSync {
   virtual DeviceAddressStatus status() const { return DeviceAddressStatus::kInDevice; }
   virtual DeviceAddressType DeviceType() const { return DeviceAddressType::kUnknown; }
   void *GetMutablePtr() const override { return ptr_; }
+  void set_ref_count(size_t ref_count) { ref_count_ = ref_count; }
+  void IncreaseRefCount() { ref_count_++; }
+  void DecreaseRefCountUsed() { ref_count_dynamic_used_--; }
+  void ResetRefCountUsed() { ref_count_dynamic_used_ = ref_count_; }
+  size_t ref_count_dynamic_used() const { return ref_count_dynamic_used_; }
   virtual bool DumpMemToFile(bool dump_mode, const std::string &filepath, const std::string &host_fmt,
                              const ShapeVector &host_shape, TypeId host_type) const {
     return true;
@@ -85,7 +91,9 @@ class DeviceAddress : public mindspore::DeviceSync {
   void set_ptr(void *ptr) { ptr_ = ptr; }
   void *ptr_{nullptr};
   size_t size_{0};
-  size_t ref_count_{0};
+  size_t ref_count_{1};
+  // It will be decreased in the running, and reset by ref_count_ when it is zero.
+  size_t ref_count_dynamic_used_{1};
   string format_{"DefaultFormat"};
   TypeId type_id_{kNumberTypeFloat16};
   bool from_mem_pool_{false};
@@ -100,6 +108,7 @@ class DeviceAddress : public mindspore::DeviceSync {
   friend class mindspore::device::cpu::CPUDeviceContext;
   friend class mindspore::device::gpu::GPUKernelRuntime;
   friend class mindspore::device::gpu::GPUMemoryManager;
+  friend class mindspore::device::gpu::GPUDeviceContext;
   friend class mindspore::device::ascend::AscendKernelRuntime;
   friend class mindspore::device::ascend::AscendMemoryManager;
   friend class mindspore::device::ascend::DataDumper;
