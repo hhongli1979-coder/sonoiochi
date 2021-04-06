@@ -153,7 +153,7 @@ class MaskedBasicblock(nn.Cell):
         basicblock = basicblock * self.expand_dims(self.expand_dims(mask1, -1), -1)
         mask2 = self.mb2(basicblock)
 
-        basicblock = self.conv_b(basicblock)  ## 只牵扯它的输入层怎么砍的问题
+        basicblock = self.conv_b(basicblock)
         basicblock = self.bn_b(basicblock)
 
 
