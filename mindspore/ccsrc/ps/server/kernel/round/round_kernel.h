@@ -46,8 +46,8 @@ class RoundKernel : virtual public kernel::CPUKernel {
   virtual bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                       const std::vector<AddressPtr> &outputs) = 0;
   virtual bool Reset() = 0;
-  virtual void OnFirstCnt(std::shared_ptr<MessageHandler> msg);
-  virtual void OnLastCnt(std::shared_ptr<MessageHandler> msg);
+  virtual void OnFirstCnt(std::shared_ptr<core::MessageHandler> msg);
+  virtual void OnLastCnt(std::shared_ptr<core::MessageHandler> msg);
 
   void Release(const AddressPtr addr_ptr);
   void set_name(const std::string &name);

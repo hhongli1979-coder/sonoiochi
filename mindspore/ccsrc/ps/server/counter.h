@@ -22,7 +22,9 @@
 #include <memory>
 #include <unordered_map>
 #include "proto/ps.pb.h"
-#include "ps/server/internal_comm.h"
+#include "ps/common/common.h"
+#include "ps/core/server_node.h"
+#include "ps/core/communicator/tcp_communicator.h"
 
 namespace mindspore {
 namespace ps {
@@ -31,32 +33,37 @@ typedef struct {
   MessageCallBack last_cnt_handler;
 } CounterHandlers;
 
-class Counter : public InternalComm {
+class Counter {
  public:
   static Counter &GetInstance() {
     static Counter instance;
     return instance;
   }
-  void Init(std::shared_ptr<TcpCommunicator> comm);
+  void Init(std::shared_ptr<core::ServerNode> server_node);
   void RegisterCounter(const std::string &name, size_t global_required_cnt, const CounterHandlers &counter_handlers);
   void ResetCount(const std::string &name);
   bool ReportCount(const std::string &name, const std::string &worker_id);
   bool IsCountEnough(const std::string &name);
+  uint32_t local_rank() { return local_rank_; }
 
  private:
   Counter() = default;
-  ~Counter() override = default;
+  ~Counter() = default;
   Counter(const Counter &) = delete;
   Counter &operator=(const Counter &) = delete;
 
-  void RegisterMsgCallBack() override;
-  void HandleFollowerReportCntMsg(std::shared_ptr<MessageHandler> msg);
-  void HandleFollowerIsCountEnoughMsg(std::shared_ptr<MessageHandler> msg);
+  void RegisterMsgCallBack();
+  void HandleFollowerReportCntMsg(std::shared_ptr<core::MessageHandler> msg);
+  void HandleFollowerIsCountEnoughMsg(std::shared_ptr<core::MessageHandler> msg);
   void ActivateCounterEvent(const std::string &name);
   void ActivateFirstCntEvent(const std::string &name);
   void ActivateLastCntEvent(const std::string &name);
-  void HandleCounterEvent(std::shared_ptr<MessageHandler> msg);
+  void HandleCounterEvent(std::shared_ptr<core::MessageHandler> msg);
 
+  std::shared_ptr<core::ServerNode> server_node_;
+  std::shared_ptr<core::TcpCommunicator> comm_;
+  uint32_t local_rank_;
+  uint32_t server_num_;
   std::string reason_;
   // Key: count type name, e.g, StartFLJobCount.
   // Value: a set of worker_id without repeatation because every work may report multiple times.

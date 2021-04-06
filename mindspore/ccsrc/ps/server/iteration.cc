@@ -29,7 +29,8 @@ void Iteration::AddRound(std::shared_ptr<Round> round) {
   rounds_.push_back(round);
 }
 
-void Iteration::InitRounds(std::shared_ptr<CommunicatorBase> comm, TimeOutCb time_out_cb, FinishIterCb finish_iter_cb) {
+void Iteration::InitRounds(std::shared_ptr<core::CommunicatorBase> comm, TimeOutCb time_out_cb,
+                           FinishIterCb finish_iter_cb) {
   MS_EXCEPTION_IF_NULL(comm);
   for (auto round : rounds_) {
     if (round == nullptr) {

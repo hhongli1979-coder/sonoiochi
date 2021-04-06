@@ -26,6 +26,7 @@
 #include "proto/ps.pb.h"
 #include "ps/ps_context.h"
 #include "ps/core/communicator/http_message_handler.h"
+#include "ps/core/communicator/message_handler.h"
 #include "ps/core/communicator/tcp_server.h"
 #include "ps/core/node_info.h"
 #include "ir/anf.h"
@@ -36,9 +37,7 @@
 #include "schema/cipher_generated.h"
 #include "schema/model_generated.h"
 #include "schema/ops_generated.h"
-#include "ps/server/message.h"
 #include "ps/server/device_meta.h"
-#include "ps/server/message_handler.h"
 
 namespace mindspore {
 namespace ps {
@@ -76,7 +75,7 @@ using TimeOutCb = std::function<void(void)>;
 using StopTimerCb = std::function<void(void)>;
 using FinishIterCb = std::function<void(void)>;
 using FinalizeCb = std::function<void(void)>;
-using MessageCallBack = std::function<void(std::shared_ptr<MessageHandler>)>;
+using MessageCallBack = std::function<void(std::shared_ptr<core::MessageHandler>)>;
 using HttpMsgCallBack = std::function<void(std::shared_ptr<core::HttpMessageHandler>)>;
 using TcpMsgCallBack = std::function<void(std::shared_ptr<core::TcpConnection> conn,
                                           std::shared_ptr<core::MessageMeta> meta, DataPtr data, size_t size)>;

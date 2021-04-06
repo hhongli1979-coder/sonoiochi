@@ -28,10 +28,10 @@ Round::Round(const std::string &name, bool check_timeout, size_t timeout_duratio
       required_cnt_(required_cnt),
       check_cnt_(check_cnt) {}
 
-void Round::Init(std::shared_ptr<CommunicatorBase> comm, TimeOutCb timeout_cb, FinishIterCb finish_iter_cb) {
+void Round::Init(std::shared_ptr<core::CommunicatorBase> comm, TimeOutCb timeout_cb, FinishIterCb finish_iter_cb) {
   MS_EXCEPTION_IF_NULL(comm);
   comm_ = comm;
-  comm_->RegisterMsgCallBack(name_, [&](std::shared_ptr<MessageHandler> msg) { Run(msg); });
+  comm_->RegisterMsgCallBack(name_, [&](std::shared_ptr<core::MessageHandler> msg) { Run(msg); });
 
   if (check_timeout_) {
     iter_timer_ = std::make_shared<IterationTimer>();
@@ -66,7 +66,7 @@ void Round::RegistKernel(std::shared_ptr<RoundKernel> kernel) {
   return;
 }
 
-void Round::Run(std::shared_ptr<MessageHandler> msg) {
+void Round::Run(std::shared_ptr<core::MessageHandler> msg) {
   AddressPtr input = std::make_shared<Address>();
   input->addr = msg->data();
   input->size = msg->len();
@@ -88,7 +88,7 @@ size_t Round::required_cnt() { return required_cnt_; }
 
 size_t Round::timeout_duration() { return timeout_duration_; }
 
-void Round::OnFirstCnt(std::shared_ptr<MessageHandler>) {
+void Round::OnFirstCnt(std::shared_ptr<core::MessageHandler>) {
   MS_LOG(INFO) << "Round " << name_ << " first count.";
   if (check_timeout_) {
     iter_timer_->Start(std::chrono::milliseconds(timeout_duration_));
@@ -96,7 +96,7 @@ void Round::OnFirstCnt(std::shared_ptr<MessageHandler>) {
   return;
 }
 
-void Round::OnEnoughCnt(std::shared_ptr<MessageHandler> msg) {
+void Round::OnEnoughCnt(std::shared_ptr<core::MessageHandler> msg) {
   MS_LOG(INFO) << "Round " << name_ << " count is enough.";
   if (check_timeout_) {
     iter_timer_->Stop();

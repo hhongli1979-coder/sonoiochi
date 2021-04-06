@@ -21,7 +21,7 @@
 #include <vector>
 #include "ps/common/common.h"
 #include "ps/server/round.h"
-#include "ps/server/communicator_base.h"
+#include "ps/core/communicator/communicator_base.h"
 #include "ps/server/kernel_context.h"
 #include "ps/thread_pool/thread_pool.h"
 
@@ -32,7 +32,7 @@ class Iteration {
   Iteration();
   ~Iteration() = default;
   void AddRound(std::shared_ptr<Round> round);
-  void InitRounds(std::shared_ptr<CommunicatorBase> comm, TimeOutCb time_out_cb, FinishIterCb finish_iter_cb);
+  void InitRounds(std::shared_ptr<core::CommunicatorBase> comm, TimeOutCb time_out_cb, FinishIterCb finish_iter_cb);
   void Next();
   std::vector<std::shared_ptr<Round>> &rounds();
 

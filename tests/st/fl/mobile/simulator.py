@@ -79,7 +79,7 @@ def build_feature_map(builder, names, lengths):
         weight = np.random.rand(length) * 32
         np_data.append(weight)
         for idx in range(length - 1, -1, -1):
-            builder.PrependFloat32(weight[idx] * 32)
+            builder.PrependFloat32(weight[idx])
         data = builder.EndVector(length)
         FeatureMap.FeatureMapStart(builder)
         FeatureMap.FeatureMapAddData(builder, data)
@@ -188,10 +188,10 @@ while True:
     for i in range(0, 1):
         print(rsp_get_model.FeatureMap(i).WeightFullname())
         origin = update_model_np_data[weight_name_to_idx[rsp_get_model.FeatureMap(i).WeightFullname().decode('utf-8')]]
-        after = rsp_get_model.FeatureMap(i).DataAsNumpy()
-        print("origin", args.pid, origin)
+        after = rsp_get_model.FeatureMap(i).DataAsNumpy() * 32
+        print("origin update model", args.pid, origin)
         sys.stdout.flush()
-        print("after", args.pid, after)
+        print("after get model", args.pid, after)
         sys.stdout.flush()
         assert np.allclose(origin, after, rtol=1e-05, atol=1e-05)
     current_iteration += 1

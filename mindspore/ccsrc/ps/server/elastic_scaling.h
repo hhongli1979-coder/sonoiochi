@@ -21,7 +21,8 @@
 #include <memory>
 #include <string>
 #include "ps/common/common.h"
-#include "ps/server/tcp_communicator.h"
+#include "ps/core/server_node.h"
+#include "ps/core/communicator/tcp_communicator.h"
 
 namespace mindspore {
 namespace ps {
@@ -31,8 +32,9 @@ class ElasticScaling {
     static ElasticScaling instance;
     return instance;
   }
-  void Init(std::shared_ptr<TcpCommunicator> tcp_comm) {
-    tcp_comm_ = tcp_comm;
+  void Init(std::shared_ptr<core::ServerNode> server_node) {
+    server_node_ = server_node;
+    comm_ = std::dynamic_pointer_cast<core::TcpCommunicator>(server_node_->GetOrCreateTcpComm("", 0, 0, 0, nullptr));
     RegisterScalingOutEventCbToComm();
     RegisterScalingInEventCbToComm();
     return;
@@ -66,7 +68,7 @@ class ElasticScaling {
   ElasticScaling &operator=(const ElasticScaling &) = delete;
 
   void RegisterScalingOutEventCbToComm() {
-    MS_EXCEPTION_IF_NULL(tcp_comm_);
+    MS_EXCEPTION_IF_NULL(comm_);
     get_ready_for_scale_out_callback_ = std::bind([&]() -> void {
       for (auto &barrier : barriers_) {
         MS_LOG(INFO) << "Launch barrier before scaling out for module " << barrier.first;
@@ -74,7 +76,7 @@ class ElasticScaling {
       }
       // Inform core that this node is ready for elastic scaling out.
     });
-    tcp_comm_->RegisterEventCallback(core::GET_READY_FOR_SCALE_OUT, get_ready_for_scale_out_callback_);
+    comm_->RegisterEventCallback(core::GET_READY_FOR_SCALE_OUT, get_ready_for_scale_out_callback_);
 
     scale_out_done_event_callback_ = std::bind([&]() -> void {
       for (auto &handler : scaling_out_handlers) {
@@ -83,12 +85,12 @@ class ElasticScaling {
       }
       // Inform core that this node adapts to scaling out.
     });
-    tcp_comm_->RegisterEventCallback(core::SCALE_OUT_DONE, scale_out_done_event_callback_);
+    comm_->RegisterEventCallback(core::SCALE_OUT_DONE, scale_out_done_event_callback_);
     return;
   }
 
   void RegisterScalingInEventCbToComm() {
-    MS_EXCEPTION_IF_NULL(tcp_comm_);
+    MS_EXCEPTION_IF_NULL(comm_);
     get_ready_for_scale_in_callback_ = std::bind([&]() -> void {
       for (auto &barrier : barriers_) {
         MS_LOG(INFO) << "Launch barrier before scaling in for module " << barrier.first;
@@ -96,7 +98,7 @@ class ElasticScaling {
       }
       // Inform core that this node is ready for elastic scaling in.
     });
-    tcp_comm_->RegisterEventCallback(core::GET_READY_FOR_SCALE_IN, get_ready_for_scale_in_callback_);
+    comm_->RegisterEventCallback(core::GET_READY_FOR_SCALE_IN, get_ready_for_scale_in_callback_);
 
     scale_in_done_event_callback_ = std::bind([&]() -> void {
       bool to_be_stopped = false;
@@ -113,11 +115,12 @@ class ElasticScaling {
       // Inform core that this node adapts to scaling in.
       return;
     });
-    tcp_comm_->RegisterEventCallback(core::SCALE_IN_DONE, scale_in_done_event_callback_);
+    comm_->RegisterEventCallback(core::SCALE_IN_DONE, scale_in_done_event_callback_);
     return;
   }
 
-  std::shared_ptr<TcpCommunicator> tcp_comm_;
+  std::shared_ptr<core::ServerNode> server_node_;
+  std::shared_ptr<core::TcpCommunicator> comm_;
   CertainEventCallBack get_ready_for_scale_out_callback_;
   CertainEventCallBack get_ready_for_scale_in_callback_;
   CertainEventCallBack scale_out_done_event_callback_;

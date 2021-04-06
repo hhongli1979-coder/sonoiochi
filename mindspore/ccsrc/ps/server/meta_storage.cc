@@ -21,18 +21,27 @@
 
 namespace mindspore {
 namespace ps {
-void MetaStorage::Init(std::shared_ptr<TcpCommunicator> comm, std::shared_ptr<ConsistentHashRing> router) {
-  InternalComm::Init(comm);
+void MetaStorage::Init(std::shared_ptr<core::ServerNode> server_node) {
+  server_node_ = server_node;
+  MS_EXCEPTION_IF_NULL(server_node);
+
+  comm_ = std::dynamic_pointer_cast<core::TcpCommunicator>(server_node_->GetOrCreateTcpComm("", 0, 0, 0, nullptr));
+  MS_EXCEPTION_IF_NULL(comm_);
+
+  local_rank_ = server_node_->rank_id();
+  server_num_ = PSContext::instance()->initial_server_num();
+
+  InitStorageRouter();
   RegisterMsgCallBack();
-  router_ = router;
   return;
 }
 
 void MetaStorage::RegisterValue(const std::string &name, const ClusterStoredValue &value) {
-  // if (local_rank_ == kLeaderServerRank) {
-  //   data_[name] = value;
-  //   mutex_[name];
-  // }
+  if (router_ == nullptr) {
+    MS_LOG(ERROR) << "The consistent hash ring is not initialized yet.";
+    return;
+  }
+
   uint32_t storer_rank = router_->Find(name);
   if (local_rank_ == storer_rank) {
     MS_LOG(INFO) << "Rank " << local_rank_ << " register storage in leader server for " << name;
@@ -43,11 +52,11 @@ void MetaStorage::RegisterValue(const std::string &name, const ClusterStoredValu
 }
 
 void MetaStorage::ResetValue(const std::string &name) {
-  // if (local_rank_ == kLeaderServerRank) {
-  //   std::unique_lock<std::mutex> lock(mutex_[name]);
-  //   ClusterStoredValue empty_value;
-  //   data_[name] = empty_value;
-  // }
+  if (router_ == nullptr) {
+    MS_LOG(ERROR) << "The consistent hash ring is not initialized yet.";
+    return;
+  }
+
   uint32_t storer_rank = router_->Find(name);
   if (local_rank_ == storer_rank) {
     MS_LOG(INFO) << "Rank " << local_rank_ << " reset value for " << name;
@@ -59,18 +68,28 @@ void MetaStorage::ResetValue(const std::string &name) {
 }
 
 void MetaStorage::UpdateValue(const ClusterTransValue &insert_value) {
+  if (router_ == nullptr) {
+    MS_LOG(ERROR) << "The consistent hash ring is not initialized yet.";
+    return;
+  }
+
   std::string name = insert_value.name();
   uint32_t storer_rank = router_->Find(name);
   MS_LOG(INFO) << "Rank " << local_rank_ << " update value for " << name << " which is stored in rank " << storer_rank;
   if (local_rank_ == storer_rank) {
     LeaderUpdateValue(name, insert_value);
   } else {
-    (void)comm_->SendPbRequest(insert_value, storer_rank, TcpUserCommand::kPutValue);
+    (void)comm_->SendPbRequest(insert_value, storer_rank, core::TcpUserCommand::kPutValue);
   }
   return;
 }
 
 ClusterStoredValue MetaStorage::GetValue(const std::string &name) {
+  if (router_ == nullptr) {
+    MS_LOG(ERROR) << "The consistent hash ring is not initialized yet.";
+    return {};
+  }
+
   uint32_t storer_rank = router_->Find(name);
   MS_LOG(INFO) << "Rank " << local_rank_ << " get value for " << name << " which is stored in rank " << storer_rank;
   if (local_rank_ == storer_rank) {
@@ -82,14 +101,23 @@ ClusterStoredValue MetaStorage::GetValue(const std::string &name) {
     ClusterStoredValue get_value_rsp;
 
     std::shared_ptr<std::vector<unsigned char>> get_value_rsp_msg;
-    (void)comm_->SendPbRequest(get_val_req, storer_rank, TcpUserCommand::kGetValue, &get_value_rsp_msg);
-    // if (!server_node_->Send(core::NodeRole::SERVER, storer_rank, get_val_req_msg, &get_value_rsp_msg)) {
-    //   MS_LOG(ERROR) << "Get value from leader server failed.";
-    //   return get_value_rsp;
-    // }
+    (void)comm_->SendPbRequest(get_val_req, storer_rank, core::TcpUserCommand::kGetValue, &get_value_rsp_msg);
     get_value_rsp.ParseFromArray(get_value_rsp_msg->data(), get_value_rsp_msg->size());
     return get_value_rsp;
   }
+}
+
+void MetaStorage::InitStorageRouter() {
+  router_ = std::make_shared<ConsistentHashRing>(32);
+  MS_EXCEPTION_IF_NULL(router_);
+  for (uint32_t i = 0; i < server_num_; i++) {
+    bool ret = router_->Insert(i);
+    if (!ret) {
+      MS_LOG(EXCEPTION) << "Add node " << i << " to router of meta storage failed.";
+      return;
+    }
+  }
+  return;
 }
 
 void MetaStorage::RegisterMsgCallBack() {
@@ -100,7 +128,7 @@ void MetaStorage::RegisterMsgCallBack() {
   return;
 }
 
-void MetaStorage::HandleFollowerPutValueMsg(std::shared_ptr<MessageHandler> msg) {
+void MetaStorage::HandleFollowerPutValueMsg(std::shared_ptr<core::MessageHandler> msg) {
   RETURN_VOID_IF_NULL(msg);
   ClusterTransValue insert_value;
   insert_value.ParseFromArray(msg->data(), msg->len());
@@ -114,7 +142,7 @@ void MetaStorage::HandleFollowerPutValueMsg(std::shared_ptr<MessageHandler> msg)
   return;
 }
 
-void MetaStorage::HandleFollowerGetValueMsg(std::shared_ptr<MessageHandler> msg) {
+void MetaStorage::HandleFollowerGetValueMsg(std::shared_ptr<core::MessageHandler> msg) {
   RETURN_VOID_IF_NULL(msg);
   GetValueReq select_val_req;
   select_val_req.ParseFromArray(msg->data(), msg->len());

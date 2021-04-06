@@ -37,7 +37,7 @@ class UpdateModelKernel : public RoundKernel {
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs);
   bool Reset() override;
-  void OnLastCnt(std::shared_ptr<MessageHandler> msg) override;
+  void OnLastCnt(std::shared_ptr<core::MessageHandler> msg) override;
   void Barrier() override;
 
  private:

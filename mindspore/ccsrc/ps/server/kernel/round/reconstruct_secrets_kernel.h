@@ -37,7 +37,7 @@ class ReconstructSecretsKernel : public RoundKernel {
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
   bool Reset() override;
-  void OnLastCnt(std::shared_ptr<MessageHandler>) override;
+  void OnLastCnt(std::shared_ptr<core::MessageHandler>) override;
 
  private:
   mindarmour::CipherMgr *cipher_mgr;

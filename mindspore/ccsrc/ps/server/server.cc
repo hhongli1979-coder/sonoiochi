@@ -20,16 +20,13 @@
 #include <csignal>
 #include "mindarmour/cipher/cipher_mgr.h"
 #include "ps/server/round.h"
-#include "ps/server/communicator_base.h"
-#include "ps/server/http_communicator.h"
-#include "ps/server/tcp_communicator.h"
 #include "ps/server/counter.h"
 #include "ps/server/meta_storage.h"
 #include "ps/server/model_storage.h"
 
 namespace mindspore {
 namespace ps {
-static std::shared_ptr<CommunicatorBase> g_server_comm = nullptr;
+static std::shared_ptr<core::CommunicatorBase> g_server_comm = nullptr;
 void SignalHandler(int signal) {
   MS_LOG(INFO) << "Signal captured: " << signal;
   if (g_server_comm != nullptr) {
@@ -66,8 +63,8 @@ void Server::Run(const FuncGraphPtr &func_graph) {
 
   MS_LOG(INFO) << "Server started successfully.";
   // Wait internal and external communicator to stop.
-  exter_comm_->CommunicatorBase::WaitUntilCommStop();
-  inter_comm_->WaitUntilCommStop();
+  worker_server_comm_->CommunicatorBase::WaitUntilCommStop();
+  cross_server_comm_->WaitUntilCommStop();
   MsException::Instance().CheckException();
   return;
 }
@@ -75,10 +72,13 @@ void Server::Run(const FuncGraphPtr &func_graph) {
 void Server::LoadServerContext() {
   thread_pool_ = std::make_shared<ThreadPool>(32, 32);
   server_mode_ = PSContext::instance()->server_mode();
-  worker_num_ = PSContext::instance()->worker_num();
   fl_server_port_ = PSContext::instance()->fl_server_port();
+  scheduler_ip_ = PSContext::instance()->scheduler_host();
+  scheduler_port_ = PSContext::instance()->scheduler_port();
+  worker_num_ = PSContext::instance()->initial_worker_num();
+  server_num_ = PSContext::instance()->initial_server_num();
   start_fl_job_cnt_ = PSContext::instance()->start_fl_job_cnt();
-  float percent_for_update_model_ = 0.7;
+  float percent_for_update_model_ = 1;
   float percent_for_get_model_ = 1;
   update_model_cnt_ = static_cast<size_t>(std::ceil(start_fl_job_cnt_ * percent_for_update_model_));
   get_model_cnt_ = static_cast<size_t>(std::ceil(update_model_cnt_ * percent_for_get_model_));
@@ -95,23 +95,17 @@ void Server::LoadServerContext() {
 void Server::BuildNetwork() {
   // Need to initialize TCP communicator for inner-cluster communication for every mode.
   // Inner-cluster communication is used for ensuring distributed consistency and AllReduce.
-  inter_comm_ = std::make_shared<TcpCommunicator>(thread_pool_);
-  MS_EXCEPTION_IF_NULL(inter_comm_);
-  inter_comm_->Init();
 
-  if (server_mode_ == kServerModeFL) {
-    MS_LOG(INFO) << "This Server is in Federated Learning mode.";
-    auto http_comm = std::make_shared<HttpCommunicator>(thread_pool_);
-    MS_EXCEPTION_IF_NULL(http_comm);
-    http_comm->Init("0.0.0.0", fl_server_port_);
-    exter_comm_ = http_comm;
-  } else if (server_mode_ == kServerModePS) {
-    MS_LOG(INFO) << "This Server is in Parameter Server mode.";
-    exter_comm_ = inter_comm_;
-  } else {
-    MS_LOG(EXCEPTION) << "Server does not support mode " << server_mode_;
+  server_node_ = std::make_shared<core::ServerNode>();
+  if (!InitCrossServerCommunicator()) {
+    MS_LOG(EXCEPTION) << "Initializing cross-server communicator failed.";
+    return;
   }
-  g_server_comm = exter_comm_;
+  if (!InitWorkerServerCommunicator()) {
+    MS_LOG(EXCEPTION) << "Initializing worker-server communicator failed.";
+    return;
+  }
+  g_server_comm = worker_server_comm_;
   return;
 }
 
@@ -180,10 +174,10 @@ void Server::InitIteration() {
     iteration_->AddRound(ps_handle_pull_round);
   }
 
-  MS_EXCEPTION_IF_NULL(exter_comm_);
+  MS_EXCEPTION_IF_NULL(worker_server_comm_);
   TimeOutCb time_out_cb = std::bind(&Iteration::Next, iteration_);
   FinishIterCb finish_iter_cb = std::bind(&Iteration::Next, iteration_);
-  iteration_->InitRounds(exter_comm_, time_out_cb, finish_iter_cb);
+  iteration_->InitRounds(worker_server_comm_, time_out_cb, finish_iter_cb);
   return;
 }
 
@@ -260,19 +254,19 @@ void Server::RegisterRoundKernel() {
 }
 
 void Server::StartCommunicator() {
-  MS_EXCEPTION_IF_NULL(inter_comm_);
-  MS_EXCEPTION_IF_NULL(exter_comm_);
+  MS_EXCEPTION_IF_NULL(cross_server_comm_);
+  MS_EXCEPTION_IF_NULL(worker_server_comm_);
 
   // Must start communicators after message handlers are set.
-  MS_LOG(INFO) << "Start internal communicator.";
-  inter_comm_->Start();
+  MS_LOG(INFO) << "Start cross-server communicator.";
+  cross_server_comm_->Start();
   InitStorageRouter();
-  MetaStorage::GetInstance().Init(inter_comm_, router_);
-  CollHandler::GetInstance().Init(inter_comm_);
-  Counter::GetInstance().Init(inter_comm_);
+  MetaStorage::GetInstance().Init(server_node_);
+  CollHandler::GetInstance().Init(server_node_);
+  Counter::GetInstance().Init(server_node_);
 
-  MS_LOG(INFO) << "Start external communicator.";
-  exter_comm_->Start();
+  MS_LOG(INFO) << "Start worker-server communicator.";
+  worker_server_comm_->Start();
 }
 }  // namespace ps
 }  // namespace mindspore

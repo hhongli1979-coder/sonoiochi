@@ -216,16 +216,21 @@ bool ControlFlow::GenerateAggrParamList(std::shared_ptr<AggregationKernel> aggr_
 }
 
 std::vector<std::string> ControlFlow::SelectAggrAlgo(const CNodePtr &cnode) {
+  std::vector<std::string> aggr_algorithm = {};
   if (PSContext::instance()->server_mode() == kServerModeFL) {
     if (PSContext::instance()->use_async_fed_avg()) {
-      return {"AsyncFedAvg"};
+      aggr_algorithm.push_back("AsyncFedAvg");
+    } else {
+      aggr_algorithm.push_back("FedAvg");
     }
-    return {"FedAvg"};
   } else if (PSContext::instance()->server_mode() == kServerModePS) {
-    return {"DenseGradAccum"};
+    aggr_algorithm.push_back("DenseGradAccum");
   } else {
-    return {};
+    MS_LOG(ERROR) << "Server doesn't support mode " << PSContext::instance()->server_mode();
   }
+
+  MS_LOG(INFO) << "Aggregation algorithm selection result: " << aggr_algorithm;
+  return aggr_algorithm;
 }
 }  // namespace ps
 }  // namespace mindspore

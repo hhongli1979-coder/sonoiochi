@@ -18,8 +18,11 @@
 
 namespace mindspore {
 namespace ps {
-void CollHandler::Init(std::shared_ptr<TcpCommunicator> comm) {
-  InternalComm::Init(comm);
+void CollHandler::Init(std::shared_ptr<core::ServerNode> server_node) {
+  MS_EXCEPTION_IF_NULL(server_node);
+  server_node_ = server_node;
+  local_rank_ = server_node_->rank_id();
+  server_num_ = PSContext::instance()->initial_server_num();
   scaling_handler_ = std::bind(&CollHandler::OnElasticScalingDone, this);
   ElasticScaling::GetInstance().RegisterScaleOutHandler("CollHandler", scaling_handler_);
   ElasticScaling::GetInstance().RegisterScaleInHandler("CollHandler", scaling_handler_);
