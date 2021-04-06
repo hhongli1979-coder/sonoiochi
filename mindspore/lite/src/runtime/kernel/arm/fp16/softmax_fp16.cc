@@ -59,13 +59,15 @@ int SoftmaxFp16CPUKernel::ReSize() {
   for (int i = axis + 1; i < n_dim; i++) {
     in_plane_size_ *= in_shape[i];
   }
-  if (sum_data_ != nullptr) {
-    free(sum_data_);
-  }
-  sum_data_ = reinterpret_cast<float16_t *>(malloc(out_plane_size_ * in_plane_size_ * sizeof(float16_t)));
-  if (sum_data_ == nullptr) {
-    MS_LOG(ERROR) << "malloc data for softmax fail!";
-    return RET_ERROR;
+  if (in_plane_size_ > 1) {
+    if (sum_data_ != nullptr) {
+      free(sum_data_);
+    }
+    sum_data_ = reinterpret_cast<float16_t *>(malloc(out_plane_size_ * in_plane_size_ * sizeof(float16_t)));
+    if (sum_data_ == nullptr) {
+      MS_LOG(ERROR) << "malloc data for softmax fail!";
+      return RET_ERROR;
+    }
   }
   return RET_OK;
 }
@@ -92,14 +94,6 @@ int SoftmaxLastAxisFp16Run(void *cdata, int task_id) {
 }
 
 int SoftmaxFp16CPUKernel::Run() {
-  auto input_tensor = in_tensors_.at(0);
-  MS_ASSERT(input_tensor);
-  auto output_tensor = out_tensors_.at(0);
-  MS_ASSERT(output_tensor);
-  input_fp16_ = reinterpret_cast<float16_t *>(input_tensor->data_c());
-  MS_ASSERT(input_fp16_);
-  output_fp16_ = reinterpret_cast<float16_t *>(output_tensor->data_c());
-  MS_ASSERT(output_fp16_);
   if (in_plane_size_ == 1) {
     auto ret = ParallelLaunch(this->context_->thread_pool_, SoftmaxLastAxisFp16Run, this, context_->thread_num_);
     if (ret != RET_OK) {
@@ -107,8 +101,15 @@ int SoftmaxFp16CPUKernel::Run() {
     }
     return ret;
   } else {
+    auto input_tensor = in_tensors_.at(0);
+    MS_ASSERT(input_tensor);
+    auto output_tensor = out_tensors_.at(0);
+    MS_ASSERT(output_tensor);
+    input_fp16_ = reinterpret_cast<float16_t *>(input_tensor->data_c());
+    MS_ASSERT(input_fp16_);
+    output_fp16_ = reinterpret_cast<float16_t *>(output_tensor->data_c());
+    MS_ASSERT(output_fp16_);
     MS_ASSERT(sum_data_);
-    memset(sum_data_, 0, out_plane_size_ * in_plane_size_ * sizeof(float16_t));
     SoftmaxFp16(input_fp16_, output_fp16_, sum_data_, softmax_param_);
   }
   return RET_OK;

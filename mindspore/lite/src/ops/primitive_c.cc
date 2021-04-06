@@ -205,6 +205,7 @@
 #include "src/ops/sigmoid_cross_entropy_with_logits.h"
 #include "src/ops/sigmoid_cross_entropy_with_logits_grad.h"
 #include "src/ops/strided_slice_grad.h"
+#include "src/ops/log_softmax.h"
 #endif
 namespace mindspore {
 namespace lite {
@@ -607,6 +608,8 @@ std::shared_ptr<PrimitiveC> PrimitiveC::Create(const Primitive &prim, const std:
     return NewPrimitiveC<TupleGetItem>(prim, inputs, quantType);
   } else if (op_type == "Softmax") {
     return NewPrimitiveC<SoftMax>(prim, inputs, quantType);
+  } else if (op_type == "LogSoftmax") {
+    return NewPrimitiveC<LogSoftmax>(prim, inputs, quantType);
   } else if (op_type == "StridedSlice") {
     return NewPrimitiveC<StridedSlice>(prim, inputs, quantType);
   } else if (op_type == "Cast") {
@@ -757,6 +760,8 @@ PrimitiveC *PrimitiveC::Create(mindspore::schema::PrimitiveT *primitive) {
   switch (op_type) {
     case schema::PrimitiveType_SoftMax:
       return new (std::nothrow) SoftMax(primitive);
+    case schema::PrimitiveType_LogSoftmax:
+      return new (std::nothrow) LogSoftmax(primitive);
     case schema::PrimitiveType_Activation:
       return new (std::nothrow) Activation(primitive);
     case schema::PrimitiveType_Conv2D:
