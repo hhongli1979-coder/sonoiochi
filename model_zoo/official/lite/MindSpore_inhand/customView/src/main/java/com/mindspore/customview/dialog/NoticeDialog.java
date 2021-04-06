@@ -33,7 +33,7 @@ import com.mindspore.customview.R;
 
 public class NoticeDialog extends Dialog {
 
-    private Context context;
+    private final Context context;
     private TextView title;
     private TextView content;
 

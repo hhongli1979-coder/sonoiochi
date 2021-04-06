@@ -16,10 +16,10 @@
 package com.mindspore.himindspore.ui.college.bean;
 
 public class CollegeItemBean {
-    private int itemType;
-    private int imageUncheck;
-    private int imagechecked;
-    private String title;
+    private final int itemType;
+    private final int imageUncheck;
+    private final int imagechecked;
+    private final String title;
     private boolean isHasChecked;
 
     public static final int TYPE_LEFT_IMAGE_RIGHT_TEXT = 1;

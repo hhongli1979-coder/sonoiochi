@@ -24,14 +24,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class RecognitionObjectBean {
-    private String rectID;
-    private String imgID;
-    private String objectName;
-    private float score;
-    private float left;
-    private float top;
-    private float right;
-    private float bottom;
+    private final String rectID;
+    private final String imgID;
+    private final String objectName;
+    private final float score;
+    private final float left;
+    private final float top;
+    private final float right;
+    private final float bottom;
 
     private RecognitionObjectBean(Builder builder) {
         this.rectID = builder.rectID;

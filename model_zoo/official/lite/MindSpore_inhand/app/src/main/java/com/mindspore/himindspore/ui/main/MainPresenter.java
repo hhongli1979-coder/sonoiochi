@@ -41,8 +41,8 @@ public class MainPresenter extends BasePresenter<MainActivity> implements MainCo
 
     private static final String TAG = "MainPresenter";
 
-    private MainContract.View mView;
-    private RetrofitHelper retrofitHelper;
+    private final MainContract.View mView;
+    private final RetrofitHelper retrofitHelper;
 
     public MainPresenter(MainContract.View androidView) {
         this.mView = androidView;

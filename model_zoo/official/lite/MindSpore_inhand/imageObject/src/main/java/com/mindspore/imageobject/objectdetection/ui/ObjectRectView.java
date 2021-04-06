@@ -42,14 +42,14 @@ public class ObjectRectView extends View {
 
     private final String TAG = "ObjectRectView";
 
-    private List<RecognitionObjectBean> mRecognitions = new ArrayList<>();
+    private final List<RecognitionObjectBean> mRecognitions = new ArrayList<>();
     private Paint mPaint = null;
     private Paint mPaintText = null;
 
     // Frame area
     private RectF mObjRectF;
 
-    private Context context;
+    private final Context context;
 
     public ObjectRectView(Context context) {
         this(context, null);

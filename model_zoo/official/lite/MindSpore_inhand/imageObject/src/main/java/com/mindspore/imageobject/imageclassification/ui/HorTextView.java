@@ -29,14 +29,14 @@ import com.mindspore.imageobject.R;
 
 
 public class HorTextView extends LinearLayout {
-    private TextView tvLeftTitle;
+    private final TextView tvLeftTitle;
 
     public TextView getTvRightContent() {
         return tvRightContent;
     }
 
-    private TextView tvRightContent;
-    private View viewBottomLine;
+    private final TextView tvRightContent;
+    private final View viewBottomLine;
 
     public HorTextView(Context context) {
         this(context, null);

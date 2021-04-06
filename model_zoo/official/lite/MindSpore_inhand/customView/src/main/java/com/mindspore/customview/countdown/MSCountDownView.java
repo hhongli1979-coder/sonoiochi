@@ -41,7 +41,7 @@ import com.mindspore.customview.R;
 public class MSCountDownView extends View {
 
     private static final int HALF = 2;
-    private Context mContext;
+    private final Context mContext;
     private Paint mPaintBackGround, mPaintArc, mPaintText;
 
     private int mRetreatType;

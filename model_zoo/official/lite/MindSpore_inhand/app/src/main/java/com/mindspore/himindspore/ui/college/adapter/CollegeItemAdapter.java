@@ -36,7 +36,7 @@ import java.util.List;
 
 public class CollegeItemAdapter extends RecyclerView.Adapter {
 
-    private List<CollegeItemBean> collegeDataList;
+    private final List<CollegeItemBean> collegeDataList;
     private CollegeItemClickListener collegeItemClickListener;
 
     private boolean isHasCheckedTrain;
@@ -211,10 +211,10 @@ public class CollegeItemAdapter extends RecyclerView.Adapter {
 
     private class LeftImageViewHolder extends RecyclerView.ViewHolder {
 
-        private ImageView icon;
-        private TextView title;
-        private ImageView dot;
-        private View lineView;
+        private final ImageView icon;
+        private final TextView title;
+        private final ImageView dot;
+        private final View lineView;
 
         public LeftImageViewHolder(@NonNull View itemView) {
             super(itemView);
@@ -227,23 +227,23 @@ public class CollegeItemAdapter extends RecyclerView.Adapter {
 
     private class MixViewHolder extends RecyclerView.ViewHolder {
 
-        private ImageView icon;
-        private TextView title;
-        private ImageView dot;
-        private View lineView;
+        private final ImageView icon;
+        private final TextView title;
+        private final ImageView dot;
+        private final View lineView;
 
-        private RelativeLayout trainLayout;
-        private ImageView iconTrain;
-        private TextView textTrain;
-        private RelativeLayout executeLayout;
-        private ImageView iconExecute;
-        private TextView textExecute;
-        private RelativeLayout appLayout;
-        private ImageView iconApp;
-        private TextView textApp;
-        private RelativeLayout videoLayout;
-        private ImageView iconVideo;
-        private TextView textVideo;
+        private final RelativeLayout trainLayout;
+        private final ImageView iconTrain;
+        private final TextView textTrain;
+        private final RelativeLayout executeLayout;
+        private final ImageView iconExecute;
+        private final TextView textExecute;
+        private final RelativeLayout appLayout;
+        private final ImageView iconApp;
+        private final TextView textApp;
+        private final RelativeLayout videoLayout;
+        private final ImageView iconVideo;
+        private final TextView textVideo;
 
         public MixViewHolder(@NonNull View itemView) {
             super(itemView);
@@ -272,7 +272,7 @@ public class CollegeItemAdapter extends RecyclerView.Adapter {
 
     private class PureTextViewHolder extends RecyclerView.ViewHolder {
 
-        private TextView title;
+        private final TextView title;
 
         public PureTextViewHolder(@NonNull View itemView) {
             super(itemView);

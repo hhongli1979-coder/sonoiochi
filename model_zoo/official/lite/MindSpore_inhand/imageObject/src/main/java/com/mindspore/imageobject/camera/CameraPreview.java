@@ -83,7 +83,7 @@ public class CameraPreview extends TextureView {
     private int mSensorOrientation;
     private boolean mFlashSupported;
 
-    private Semaphore mCameraOpenCloseLock = new Semaphore(1);//Multithreading task scheduling using Semaphore 
+    private final Semaphore mCameraOpenCloseLock = new Semaphore(1);//Multithreading task scheduling using Semaphore
     private Activity activity;
     private File mFile;
     private HandlerThread mBackgroundThread;
@@ -212,7 +212,7 @@ public class CameraPreview extends TextureView {
     /**
      * Handle events related to photo capture
      */
-    private CameraCaptureSession.CaptureCallback mCaptureCallback = new CameraCaptureSession.CaptureCallback() {
+    private final CameraCaptureSession.CaptureCallback mCaptureCallback = new CameraCaptureSession.CaptureCallback() {
 
         private void process(CaptureResult result) {
             switch (mState) {
@@ -308,7 +308,7 @@ public class CameraPreview extends TextureView {
     /**
      * Detect time-consuming threads
      */
-    private Runnable classifyRunnable = new Runnable() {
+    private final Runnable classifyRunnable = new Runnable() {
         public void run() {
             synchronized (this) {
                 Bitmap bitmap = getBitmap();

@@ -29,7 +29,7 @@ import com.mindspore.customview.R;
 
 public class UpdateDialog extends Dialog {
 
-    private Context context;
+    private final Context context;
     private TextView title, content;
 
 

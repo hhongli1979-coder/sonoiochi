@@ -41,7 +41,7 @@ public class StyleTransferModelExecutor {
     private static final int STYLE_IMAGE_SIZE = 256;
     private static final int CONTENT_IMAGE_SIZE = 384;
 
-    private Context mContext;
+    private final Context mContext;
 
     private MSConfig msConfig;
     private LiteSession Predict_session;

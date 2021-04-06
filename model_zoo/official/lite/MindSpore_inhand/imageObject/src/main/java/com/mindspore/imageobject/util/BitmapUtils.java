@@ -106,7 +106,7 @@ public class BitmapUtils {
     }
 
     public static File getFileFromMediaUri(Context ac, Uri uri) {
-        if (uri.getScheme().toString().compareTo("content") == 0) {
+        if (uri.getScheme().compareTo("content") == 0) {
             ContentResolver cr = ac.getContentResolver();
             Cursor cursor = cr.query(uri, null, null, null, null);
             if (cursor != null) {
@@ -117,7 +117,7 @@ public class BitmapUtils {
                     return new File(filePath);
                 }
             }
-        } else if (uri.getScheme().toString().compareTo("file") == 0) {
+        } else if (uri.getScheme().compareTo("file") == 0) {
             return new File(uri.toString().replace("file://", ""));
         }
         return null;
