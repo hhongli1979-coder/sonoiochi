@@ -50,7 +50,7 @@ STATUS TFMergeParser::Parse(const tensorflow::NodeDef &tf_op,
     return RET_ERROR;
   }
 
-  *output_size = tf_op.input_size();
+  *output_size = 1;
   for (int i = 0; i < tf_op.input_size(); i++) {
     inputs->emplace_back(tf_op.input(i));
   }

@@ -18,6 +18,8 @@
 #include <memory>
 #include <string>
 #include "src/common/log_adapter.h"
+#include "tools/optimizer/common/gllo_utils.h"
+#include "mindspore/core/ir/primitive.h"
 #include "tools/optimizer/fusion/conv_biasadd_fusion.h"
 #include "tools/optimizer/fusion/conv_activation_fusion.h"
 #include "tools/optimizer/fusion/conv_tuple_activation_fusion.h"
@@ -31,7 +33,8 @@
 #include "tools/optimizer/fusion/conv_conv_fusion.h"
 #include "tools/optimizer/fusion/tflite_lstm_cell_fusion.h"
 #include "tools/optimizer/fusion/tf_lstm_cell_fusion.h"
-#include "tools/optimizer/fusion/bidirection_tf_gru_cell_fusion.h"
+#include "tools/optimizer/fusion/tf_bidirection_gru_fusion.h"
+#include "tools/optimizer/fusion/tf_bidirection_gru_cf_fusion.h"
 #include "tools/optimizer/fusion/matmul_add_fusion.h"
 #include "tools/optimizer/fusion/tf_gelu_fusion.h"
 #include "tools/optimizer/fusion/onnx_gelu_fusion.h"
@@ -49,6 +52,7 @@
 #include "tools/optimizer/graph/onnx_inputs_adjust_pass.h"
 #include "tools/optimizer/graph/onnx_pad_adjust_pass.h"
 #include "tools/optimizer/graph/update_conv2d_param_pass.h"
+#include "tools/optimizer/graph/unused_node_remove_pass.h"
 #include "tools/optimizer/graph/unused_cast_node_remove_pass.h"
 #include "tools/optimizer/graph/unused_transpose_node_remove_pass.h"
 #include "tools/optimizer/graph/infershape_pass.h"
@@ -89,7 +93,7 @@ int AnfTransform::AddFusionPass(const std::shared_ptr<opt::GraphOptimizer> &opti
     fusion_pm->AddPass(std::make_shared<opt::ConvTupleActivationFusion>());
     fusion_pm->AddPass(std::make_shared<opt::TfliteLstmCellFusion>());
     fusion_pm->AddPass(std::make_shared<opt::TfLstmCellFusion>());
-    fusion_pm->AddPass(std::make_shared<opt::BiDirectionTfGruCellFusion>());
+    fusion_pm->AddPass(std::make_shared<opt::TfBidirectionGruFusion>());
     fusion_pm->AddPass(std::make_shared<opt::TfGeLUFusion>());
     fusion_pm->AddPass(std::make_shared<opt::OnnxGeLUFusion>());
   }
@@ -256,6 +260,25 @@ int AnfTransform::RunTFAdjustPass(const FuncGraphPtr &old_graph, const converter
   return RET_OK;
 }
 
+int AnfTransform::RunPrecedingPass(const FuncGraphPtr &old_graph, const converter::Flags &config) {
+  MS_ASSERT(old_graph != nullptr);
+  // fuse tf1.x bidirection_gru into GRU, must be placed here because graph is cyclic
+  std::shared_ptr<opt::NodePass> tf_bidirection_gru_cf_fusion = std::make_shared<opt::TfBidirectionGruCfFusion>();
+  if (tf_bidirection_gru_cf_fusion == nullptr) {
+    MS_LOG(ERROR) << "tf_bidirection_gru_cf_fusion is nullptr";
+    return RET_ERROR;
+  }
+  tf_bidirection_gru_cf_fusion->Run(old_graph);
+  // remove remaining cyclic nodes
+  auto unused_node_remove_pass = std::make_shared<opt::UnusedNodeRemovePass>();
+  if (unused_node_remove_pass == nullptr) {
+    MS_LOG(ERROR) << "unused_node_remove_pass is nullptr";
+    return RET_ERROR;
+  }
+  unused_node_remove_pass->Run(old_graph);
+  return RET_OK;
+}
+
 int AnfTransform::DoQuantize(const FuncGraphPtr &old_graph, const converter::Flags *config,
                              const FuncGraphPtr &new_graph) {
   // quant
@@ -297,7 +320,13 @@ FuncGraphPtr AnfTransform::TransformSingleFuncGraph(const FuncGraphPtr &old_grap
     return old_graph;
   }
 
-  auto status = RunAdjustPass(old_graph, config);
+  auto status = RunPrecedingPass(old_graph, *config);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "Run Preceding pass failed.";
+    return nullptr;
+  }
+
+  status = RunAdjustPass(old_graph, config);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Run Adjust pass failed.";
     return nullptr;

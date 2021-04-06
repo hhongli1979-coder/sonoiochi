@@ -16,6 +16,10 @@
 
 #ifndef LITE_MINDSPORE_LITE_TOOLS_CONVERTER_OPS_OPS_DEF_H_
 #define LITE_MINDSPORE_LITE_TOOLS_CONVERTER_OPS_OPS_DEF_H_
+#include <vector>
+#include <set>
+#include <cmath>
+#include "src/ops/primitive_c.h"
 #include "schema/inner/model_generated.h"
 
 namespace mindspore {
@@ -26,7 +30,34 @@ enum ConverterPrimitiveType {
   ConverterPrimitiveType_LoopCond,
   ConverterPrimitiveType_NextIteration,
   ConverterPrimitiveType_Exit,
+  ConverterPrimitiveType_TensorArrayV3,
+  ConverterPrimitiveType_TensorArraySizeV3,
+  ConverterPrimitiveType_TensorArrayReadV3,
+  ConverterPrimitiveType_TensorArrayWriteV3,
+  ConverterPrimitiveType_TensorArrayGatherV3,
+  ConverterPrimitiveType_TensorArrayScatterV3,
 };
+
+#define ADD_CONVERTER_ONLY_OP(name)                                         \
+  class name : public PrimitiveC {                                          \
+   public:                                                                  \
+    name() { op_type_ = ConverterPrimitiveType_##name; }                    \
+    ~name() = default;                                                      \
+    MS_DECLARE_PARENT(name, PrimitiveC);                                    \
+    explicit name(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {} \
+  };
+
+ADD_CONVERTER_ONLY_OP(Enter);
+ADD_CONVERTER_ONLY_OP(LoopCond);
+ADD_CONVERTER_ONLY_OP(NextIteration);
+ADD_CONVERTER_ONLY_OP(Exit);
+ADD_CONVERTER_ONLY_OP(TensorArrayV3);
+ADD_CONVERTER_ONLY_OP(TensorArraySizeV3);
+ADD_CONVERTER_ONLY_OP(TensorArrayReadV3);
+ADD_CONVERTER_ONLY_OP(TensorArrayWriteV3);
+ADD_CONVERTER_ONLY_OP(TensorArrayGatherV3);
+ADD_CONVERTER_ONLY_OP(TensorArrayScatterV3);
+
 }  // namespace lite
 }  // namespace mindspore
 

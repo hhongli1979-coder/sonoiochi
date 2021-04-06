@@ -13,26 +13,25 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
-#ifndef LITE_MINDSPORE_LITE_C_OPS_LOOPCOND_H_
-#define LITE_MINDSPORE_LITE_C_OPS_LOOPCOND_H_
-
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_TF_TF_TENSOR_ARRAY_WRITE_PARSER_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_TF_TF_TENSOR_ARRAY_WRITE_PARSER_H_
+#include <string>
+#include <memory>
+#include <map>
 #include <vector>
-#include <set>
-#include <cmath>
-#include "src/ops/primitive_c.h"
+#include "tools/converter/parser/tf/tf_node_parser.h"
 
 namespace mindspore {
 namespace lite {
-
-class LoopCond : public PrimitiveC {
+class TFTensorArrayWriteParser : public TFNodeParser {
  public:
-  LoopCond() { op_type_ = ConverterPrimitiveType_LoopCond; }
-  ~LoopCond() = default;
-  MS_DECLARE_PARENT(LoopCond, PrimitiveC);
-  explicit LoopCond(schema::PrimitiveT *primitive) : PrimitiveC(primitive) {}
+  TFTensorArrayWriteParser() = default;
+  ~TFTensorArrayWriteParser() override = default;
+
+  STATUS Parse(const tensorflow::NodeDef &tf_op, const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
+               PrimitiveC **primitiveC, std::vector<std::string> *inputs, int *output_size) override;
 };
 }  // namespace lite
 }  // namespace mindspore
 
-#endif  // LITE_MINDSPORE_LITE_C_OPS_LOOPCOND_H_
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_TF_TF_TENSOR_ARRAY_WRITE_PARSER_H_
