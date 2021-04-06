@@ -122,7 +122,6 @@ class FedAvgKernel : public AggregationKernel {
     done_ = false;
     participated_ = false;
     Counter::GetInstance().ResetCount(name_);
-    KernelContext::GetInstance().put_value(kCtxFedAvgTotalDataSize, 0);
     return;
   }
   bool Done() { return done_; }
