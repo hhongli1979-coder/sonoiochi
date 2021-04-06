@@ -43,7 +43,7 @@ cmd_sched += " --server_mode=" + server_mode
 cmd_sched += " --ms_role=MS_SCHED"
 cmd_sched += " --worker_num=" + str(worker_num)
 cmd_sched += " --server_num=" + str(server_num)
-cmd_sched += " --scheduler_ip=127.0.0.1"
+cmd_sched += " --scheduler_ip=" + scheduler_ip
 cmd_sched += " --scheduler_port=" + str(scheduler_port)
 cmd_sched += " --fl_server_port=" + str(fl_server_port)
 cmd_sched += " > scheduler.log 2>&1 &"

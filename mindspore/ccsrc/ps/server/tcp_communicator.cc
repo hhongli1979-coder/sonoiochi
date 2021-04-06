@@ -64,6 +64,10 @@ bool TcpCommunicator::Start() {
   event_callback_ = std::bind(
     [&](const core::NodeEvent &event) -> void {
       MS_LOG(INFO) << "Server receives event of " << event;
+      if (certain_event_to_callback_.count(event) == 0) {
+        MS_LOG(ERROR) << "Callback for event " << event << " is not set.";
+        return;
+      }
       certain_event_to_callback_[event]();
     },
     std::placeholders::_1);

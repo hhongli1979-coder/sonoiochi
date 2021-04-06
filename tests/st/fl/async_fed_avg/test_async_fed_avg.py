@@ -24,7 +24,7 @@ from mindspore import Tensor
 from mindspore.nn import TrainOneStepCell, WithLossCell
 
 parser = argparse.ArgumentParser(description="test_fl_lenet")
-parser.add_argument("--device_target", type=str, default="GPU")
+parser.add_argument("--device_target", type=str, default="CPU")
 parser.add_argument("--server_mode", type=str, default="FEDERATED_LEARNING")
 parser.add_argument("--ms_role", type=str, default="MS_WORKER")
 parser.add_argument("--worker_num", type=int, default=0)

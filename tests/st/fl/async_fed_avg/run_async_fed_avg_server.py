@@ -18,7 +18,7 @@ import argparse
 import subprocess
 
 parser = argparse.ArgumentParser(description="Run test_async_fed_avg.py case")
-parser.add_argument("--device_target", type=str, default="GPU")
+parser.add_argument("--device_target", type=str, default="CPU")
 parser.add_argument("--server_mode", type=str, default="FEDERATED_LEARNING")
 parser.add_argument("--worker_num", type=int, default=0)
 parser.add_argument("--server_num", type=int, default=2)
@@ -68,7 +68,7 @@ for i in range(server_num):
     cmd_server += " --ms_role=MS_SERVER"
     cmd_server += " --worker_num=" + str(worker_num)
     cmd_server += " --server_num=" + str(server_num)
-    cmd_server += " --scheduler_ip=127.0.0.1"
+    cmd_server += " --scheduler_ip=" + scheduler_ip
     cmd_server += " --scheduler_port=" + str(scheduler_port)
     cmd_server += " --fl_server_port=" + str(fl_server_port + i)
     cmd_server += " --start_fl_job_cnt=" + str(start_fl_job_cnt)

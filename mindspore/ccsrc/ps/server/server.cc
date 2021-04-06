@@ -37,18 +37,34 @@ void SignalHandler(int signal) {
   }
 }
 
+// Each step of the server pipeline may have dependency on other steps, which includes:
+
+// LoadServerContext must be the first step to set contexts for later steps.
+
+// Server Running relies on Route Register:
+// StartCommunicator---->InitIteration
+
+// Metadata Register relies on Hash Ring of Servers which relies on Network Building Completion:
+// RegisterRoundKernel---->StartCommunicator
+
+// Kernel Initialization relies on TrainEngine Initialization:
+// RegisterRoundKernel---->InitTrainEngine
+
+// Getting Model Size relies on ModelStorage Initialization which relies on TrainEngine Initialization:
+// InitCipher---->InitTrainEngine
 void Server::Run(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
   func_graph_ = func_graph;
   signal(SIGINT, SignalHandler);
   LoadServerContext();
   BuildNetwork();
-  StartCommunicator();
   InitCipher();
   InitIteration();
+  StartCommunicator();
   InitTrainEngine();
   RegisterRoundKernel();
 
+  MS_LOG(INFO) << "Server started successfully.";
   // Wait internal and external communicator to stop.
   exter_comm_->CommunicatorBase::WaitUntilCommStop();
   inter_comm_->WaitUntilCommStop();

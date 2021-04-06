@@ -41,7 +41,7 @@ cmd_sched += " --server_mode=" + server_mode
 cmd_sched += " --ms_role=MS_SCHED"
 cmd_sched += " --worker_num=" + str(worker_num)
 cmd_sched += " --server_num=" + str(server_num)
-cmd_sched += " --scheduler_ip=127.0.0.1"
+cmd_sched += " --scheduler_ip=" + scheduler_ip
 cmd_sched += " --scheduler_port=" + str(scheduler_port)
 cmd_sched += " > scheduler.log 2>&1 &"
 
@@ -58,7 +58,7 @@ cmd_server += " --server_mode=" + server_mode
 cmd_server += " --ms_role=MS_SERVER"
 cmd_server += " --worker_num=" + str(worker_num)
 cmd_server += " --server_num=" + str(server_num)
-cmd_server += " --scheduler_ip=127.0.0.1"
+cmd_server += " --scheduler_ip=" + scheduler_ip
 cmd_server += " --scheduler_port=" + str(scheduler_port)
 cmd_server += " > server.log 2>&1 &"
 cmd_server += " done"
@@ -75,7 +75,7 @@ cmd_worker += " --server_mode=" + server_mode
 cmd_worker += " --ms_role=MS_WORKER"
 cmd_worker += " --worker_num=" + str(worker_num)
 cmd_worker += " --server_num=" + str(server_num)
-cmd_worker += " --scheduler_ip=127.0.0.1"
+cmd_worker += " --scheduler_ip=" + scheduler_ip
 cmd_worker += " --scheduler_port=" + str(scheduler_port)
 cmd_worker += " > worker.log 2>&1 &"
 cmd_worker += " done"

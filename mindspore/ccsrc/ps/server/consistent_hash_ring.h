@@ -69,6 +69,16 @@ class ConsistentHashRing {
     for (auto &vnode : ring_) {
       MS_LOG(INFO) << "Virtual node hash value: " << vnode.first << ", physical node: " << vnode.second;
     }
+    size_t total_load = 0;
+    size_t last_node_position = 0;
+    for (auto iter = ring_.begin(); iter != ring_.end(); iter++) {
+      size_t load = iter->first - last_node_position;
+      last_node_position = iter->first;
+      total_load += load;
+      MS_LOG(INFO) << "Virtual node hash value: " << iter->first << ", physical node: " << iter->second
+                   << ", load of this node is " << load;
+    }
+    MS_LOG(INFO) << "Ring total load is " << total_load << ", UINT64_MAX is " << UINT64_MAX;
     return;
   }
 

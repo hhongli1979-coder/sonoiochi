@@ -34,6 +34,7 @@ parser.add_argument("--enable_fl_secure", type=ast.literal_eval, default=False)
 parser.add_argument("--cipher_t", type=int, default=3)
 parser.add_argument("--cipher_client_num", type=int, default=1)
 parser.add_argument("--share_client_ratio", type=float, default=1.0)
+parser.add_argument("--local_server_num", type=int, default=-1)
 
 args, _ = parser.parse_known_args()
 device_target = args.device_target
@@ -52,8 +53,14 @@ enable_fl_secure = args.enable_fl_secure
 cipher_t = args.cipher_t
 cipher_client_num = args.cipher_client_num
 share_client_ratio = args.share_client_ratio
+local_server_num = args.local_server_num
 
-for i in range(server_num):
+if local_server_num == -1:
+    local_server_num = server_num
+
+assert local_server_num <= server_num, "The local server number should not be bigger than total server number."
+
+for i in range(local_server_num):
     cmd_server = "execute_path=$(pwd) && self_path=$(dirname \"${script_self}\") && "
     cmd_server += "rm -rf ${execute_path}/server_" + str(i) + "/ &&"
     cmd_server += "mkdir ${execute_path}/server_" + str(i) + "/ &&"
@@ -64,7 +71,7 @@ for i in range(server_num):
     cmd_server += " --ms_role=MS_SERVER"
     cmd_server += " --worker_num=" + str(worker_num)
     cmd_server += " --server_num=" + str(server_num)
-    cmd_server += " --scheduler_ip=127.0.0.1"
+    cmd_server += " --scheduler_ip=" + scheduler_ip
     cmd_server += " --scheduler_port=" + str(scheduler_port)
     cmd_server += " --fl_server_port=" + str(fl_server_port + i)
     cmd_server += " --start_fl_job_cnt=" + str(start_fl_job_cnt)
