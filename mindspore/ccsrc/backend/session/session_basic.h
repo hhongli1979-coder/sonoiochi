@@ -164,6 +164,7 @@ class SessionBasic : public std::enable_shared_from_this<SessionBasic> {
                                    std::map<tensor::TensorPtr, session::KernelWithIndex> *tensor_to_node);
   virtual void UnifyMindIR(const KernelGraphPtr &graph) = 0;
   virtual GraphId CompileGraphImpl(const AnfNodePtrList &lst, const AnfNodePtrList &outputs) = 0;
+  virtual void FinalOptimize(const KernelGraphPtr &graph) const;
   virtual GraphId CompileGraphImpl(NotNull<FuncGraphPtr> func_graph) { return kInvalidGraphId; }
   virtual GraphId CompileGraphImpl(NotNull<FuncGraphPtr> func_graph, const std::vector<tensor::TensorPtr> &inputs) {
     MS_EXCEPTION(NotExistsError) << "Call an empty function";
