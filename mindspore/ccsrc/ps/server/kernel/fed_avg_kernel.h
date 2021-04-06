@@ -61,7 +61,7 @@ class FedAvgKernel : public AggregationKernel {
     name_ = cnode_name + "." + weight_node->fullname_with_scope();
     MS_LOG(INFO) << "Register counter for " << name_;
     auto first_cnt_handler = [&](std::shared_ptr<MessageHandler>) {
-      std::lock_guard<std::mutex> lock(weight_mutex_);
+      std::unique_lock<std::mutex> lock(weight_mutex_);
       if (!participated_) {
         ClearWeightAndDataSize();
       }
@@ -91,7 +91,7 @@ class FedAvgKernel : public AggregationKernel {
   }
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override {
-    std::lock_guard<std::mutex> lock(weight_mutex_);
+    std::unique_lock<std::mutex> lock(weight_mutex_);
     // The weight and new_weight values should be multiplied by clients already, so we don't need to do multiplication
     // again.
     T *weight_addr = reinterpret_cast<T *>(inputs[0]->addr);
