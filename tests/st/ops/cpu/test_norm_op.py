@@ -28,10 +28,10 @@ class NetNorm(nn.Cell):
     def __init__(self):
         super(NetNorm, self).__init__()
 
-        self.norm_1 = nn.Norm(axis = 0)
-        self.norm_2 = nn.Norm(axis = 1)
-        self.norm_3 = nn.Norm(axis = -1)
-        self.norm_4 = nn.Norm(axis = -1, keep_dims = True)
+        self.norm_1 = nn.Norm(axis=0)
+        self.norm_2 = nn.Norm(axis=1)
+        self.norm_3 = nn.Norm(axis=-1)
+        self.norm_4 = nn.Norm(axis=-1, keep_dims=True)
 
     @ms_function
     def construct(self, indices):
