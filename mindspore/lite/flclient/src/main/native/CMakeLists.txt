@@ -20,6 +20,7 @@ set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++17")
 
 include_directories(${CMAKE_CURRENT_SOURCE_DIR})
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/linux)
+include_directories(${CMAKE_CURRENT_SOURCE_DIR}/dataset)
 
 
 include_directories(${LITE_DIR}) ## lite include
@@ -28,17 +29,18 @@ include_directories(${TOP_DIR}/mindspore/core/) ## core include
 include_directories(${LITE_DIR}/build) ## flatbuffers
 
 set(OP_SRC
-        lite_train.cpp
-        data_prepare.cpp
-            )
-
-set(SRC_FILES
         lite_train_jni.cpp
-        )
+        util.cpp
+        bert_train.cpp
+        lenet_train.cpp
+        dataset/CustomizedTokenizer.cc
+            )
 find_library(log-lib glog)
 
-add_library(fl SHARED ${SRC_FILES} ${OP_SRC})
-target_link_libraries(fl mindspore-lite  glog)
+add_library(fl SHARED ${OP_SRC})
+
 link_directories(${CMAKE_CURRENT_SOURCE_DIR}/lib/)
 
 install(TARGETS fl LIBRARY DESTINATION ${CMAKE_CURRENT_SOURCE_DIR}/lib)
+add_executable(test test_train.cc ${OP_SRC} )
+target_link_libraries(test mindspore-lite  glog)

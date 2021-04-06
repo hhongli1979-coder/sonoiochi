@@ -1,59 +1,7 @@
-/**
- * Copyright 2020 Huawei Technologies Co., Ltd
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- * http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- */
-
-
-#include <fstream>
-#include <iostream>
-#include <cstdio>
-#include <vector>
-#include <map>
-#include <ctime>
-//#include <cstring>
-//#include <algorithm>
-//#include <cstdlib>
-using namespace std;
-#define MAX_SEQ_LENGTH 256
-
-class CustomizedTokenizer
-{
- public:
-  CustomizedTokenizer();
-  ~CustomizedTokenizer();
-
-  void init(const string &vocab_file, bool do_lower_case);
-  void tokenize(const string &text, string output_tokens[MAX_SEQ_LENGTH], int &seq_length);
-  void tokenize(const string &text, int input_ids[MAX_SEQ_LENGTH],
-                int attention_mask[MAX_SEQ_LENGTH], int token_type_ids[MAX_SEQ_LENGTH], int &seq_length);
-
-//private:
-  string _text;
-  string _tokens[MAX_SEQ_LENGTH];
-  int _tokens_length = 0;
-  int _text_length = 0;
-
-  map<string, int> _vocab;
-  bool _do_lower_case = true;
-  int _max_input_chars_per_word = 100;
-
-  static void _lower_token(const string &token, string &new_token);
-  void _split_text();
-  void _clean_text();
-  void _fixed_matching(int &pos, string &token);
-  void _load_vocab(const string &vocab_file);
-};
+//
+// Created by meng on 3/30/21.
+//
+#include "CustomizedTokenizer.h"
 
 CustomizedTokenizer::CustomizedTokenizer() = default;
 
@@ -476,42 +424,4 @@ void CustomizedTokenizer::_split_text() {
       _tokens[_tokens_length++] = token;
     }
   }
-}
-
-int main()
-{
-  cout << "-----------" << endl;
-  string vocab_file = "/home/lizheng/tcwu/model_save/nlp/albert_chinese_tiny/vocab.txt";
-  bool do_lower_case = true;
-  CustomizedTokenizer customized_tokenizer;
-  customized_tokenizer.init(vocab_file, do_lower_case);
-  clock_t startTime = clock();
-
-  string text = "";
-  string tokens[MAX_SEQ_LENGTH];
-  int input_ids[MAX_SEQ_LENGTH];
-  int attention_mask[MAX_SEQ_LENGTH];
-  int token_type_ids[MAX_SEQ_LENGTH];
-  int seq_length;
-  for (int i = 0; i < 10000; ++i) {
-    customized_tokenizer.tokenize(text, input_ids, attention_mask, token_type_ids, seq_length);
-//    for (int input_id : input_ids) {
-//      cout << input_id << ' ';
-//    }
-//    cout << endl;
-//    for (int j : attention_mask) {
-//      cout << j << ' ';
-//    }
-//    cout << endl;
-//    for (int token_type_id : token_type_ids) {
-//      cout << token_type_id << ' ';
-//    }
-//    cout << endl;
-
-    if (i == 1)
-      break;
-  }
-  cout << "The run time is: " << (double)(clock() - startTime) / CLOCKS_PER_SEC << endl;
-  cout << "-----------" << endl;
-  return 0;
 }
