@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,9 +25,23 @@ using mindspore::schema::PrimitiveType_Pad;
 namespace mindspore::kernel {
 int PadNPUKernel::IsSupport(const std::vector<lite::Tensor *> &inputs, const std::vector<lite::Tensor *> &outputs,
                             OpParameter *opParameter) {
-  if (pad_->GetPaddingMode() != schema::PaddingMode_CONSTANT) {
-    MS_LOG(WARNING) << "NPU only support CONSTANT padding mode";
+  if (inputs.size() == 1 &&
+      (pad_->GetPaddingMode() != schema::PaddingMode_CONSTANT || pad_->GetPaddings().size() != 8)) {
+    MS_LOG(WARNING) << "NPU only support CONSTANT padding mode and paddings size 8";
     return RET_ERROR;
+  }
+  if (inputs.size() == 2) {
+    if (inputs[1]->data_c() == nullptr) {
+      MS_LOG(ERROR) << "pad input 2 nullptr";
+      return RET_ERROR;
+    }
+    for (int i = 0; i < inputs[1]->ElementsNum(); i++) {
+      param_->paddings_[i] = static_cast<int *>(inputs[1]->data_c())[i];
+    }
+  } else {
+    for (int i = 0; i < pad_->GetPaddings().size(); i++) {
+      param_->paddings_[i] = pad_->GetPaddings()[i];
+    }
   }
   return RET_OK;
 }
@@ -39,23 +53,28 @@ int PadNPUKernel::SetNPUInputs(const std::vector<lite::Tensor *> &inputs, const 
     MS_LOG(ERROR) << name_ << " op is nullptr";
     return RET_ERROR;
   }
-  int size = static_cast<int>(pad_->GetPaddings().size() / 2);
+  int size = 0;
+  if (inputs.size() == 2) {
+    size = inputs[1]->ElementsNum() / 2;
+  } else {
+    size = static_cast<int>(pad_->GetPaddings().size() / 2);
+  }
   ge::TensorDesc padding_tensor_desc(ge::Shape({size, 2}), ge::FORMAT_NCHW, ge::DT_INT32);
   ge::TensorPtr padding_tensor = std::make_shared<hiai::Tensor>(padding_tensor_desc);
-  padding_tensor->SetData(reinterpret_cast<uint8_t *>(pad_->GetPaddings().data()), 2 * size * sizeof(int));
-  paddings_ = new hiai::op::Const(name_ + "paddings");
-  paddings_->set_attr_value(padding_tensor);
+  padding_tensor->SetData(reinterpret_cast<uint8_t *>(param_->paddings_), 2 * size * sizeof(int));
+  hiai_paddings_ = new hiai::op::Const(name_ + "paddings");
+  hiai_paddings_->set_attr_value(padding_tensor);
 
   ge::TensorDesc constant_values_tensor_desc(ge::Shape({1}), ge::FORMAT_NCHW, ge::DT_FLOAT);
   ge::TensorPtr constant_values_tensor = std::make_shared<hiai::Tensor>(constant_values_tensor_desc);
   vector<float> constant_values_data_value = {pad_->GetConstantValue()};
   constant_values_tensor->SetData(reinterpret_cast<uint8_t *>(constant_values_data_value.data()), 1 * sizeof(float));
-  constant_ = new hiai::op::Const(name_ + "constant");
-  constant_->set_attr_value(constant_values_tensor);
+  hiai_constant_ = new hiai::op::Const(name_ + "constant");
+  hiai_constant_->set_attr_value(constant_values_tensor);
 
   op_->set_input_x(*npu_inputs[0]);
-  op_->set_input_constant_values(*constant_);
-  op_->set_input_paddings(*paddings_);
+  op_->set_input_constant_values(*hiai_constant_);
+  op_->set_input_paddings(*hiai_paddings_);
 
   return RET_OK;
 }
@@ -67,13 +86,13 @@ PadNPUKernel::~PadNPUKernel() {
     delete op_;
     op_ = nullptr;
   }
-  if (paddings_ != nullptr) {
-    delete paddings_;
-    paddings_ = nullptr;
+  if (hiai_paddings_ != nullptr) {
+    delete hiai_paddings_;
+    hiai_paddings_ = nullptr;
   }
-  if (constant_ != nullptr) {
-    delete constant_;
-    constant_ = nullptr;
+  if (hiai_constant_ != nullptr) {
+    delete hiai_constant_;
+    hiai_constant_ = nullptr;
   }
 }
 

@@ -29,6 +29,7 @@ class StridedSliceNPUKernel : public NPUKernel {
                         const mindspore::lite::PrimitiveC *primitive)
       : NPUKernel(parameter, inputs, outputs, ctx, primitive) {
     strided_slice_ = reinterpret_cast<const mindspore::lite::StridedSlice *>(primitive);
+    param_ = reinterpret_cast<StridedSliceParameter *>(parameter);
   }
   ~StridedSliceNPUKernel() override;
 
@@ -41,6 +42,7 @@ class StridedSliceNPUKernel : public NPUKernel {
  private:
   hiai::op::StridedSlice *op_ = nullptr;
   const mindspore::lite::StridedSlice *strided_slice_;
+  StridedSliceParameter *param_ = nullptr;
 };
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_NPU_STRIDEDSLICE_NPU_H_

@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -32,6 +32,12 @@
 namespace mindspore::kernel {
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
+
+std::set<mindspore::schema::PrimitiveType> npu_specific_weight_nodes = {
+  schema::PrimitiveType_Conv2D,          schema::PrimitiveType_DeConv2D,
+  schema::PrimitiveType_DepthwiseConv2D, schema::PrimitiveType_DeDepthwiseConv2D,
+  schema::PrimitiveType_Scale,           schema::PrimitiveType_BatchNorm,
+  schema::PrimitiveType_FullConnection,  schema::PrimitiveType_InstanceNorm};
 
 SubGraphNpuKernel::~SubGraphNpuKernel() {
   subgraph_input_op_.clear();
@@ -125,7 +131,7 @@ int SubGraphNpuKernel::BuildNPUInputOp() {
 
       // weight tensor
       if (is_weight_tensor) {
-        if (lite::npu_trans_nodes.find(node->Type()) == lite::npu_trans_nodes.end()) {
+        if (npu_specific_weight_nodes.find(node->Type()) == npu_specific_weight_nodes.end()) {
           auto name = node->name() + "_" + std::to_string(count++);
           auto weight_const = new (std::nothrow) hiai::op::Const(node->name() + "_" + std::to_string(count++));
           if (weight_const == nullptr) {

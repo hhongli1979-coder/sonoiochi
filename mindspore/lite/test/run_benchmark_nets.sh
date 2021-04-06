@@ -2072,7 +2072,7 @@ function Run_npu() {
         if [ $? = 0 ]; then
             run_result='arm64_npu: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='arm64_npu: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='arm64_npu: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_npu_config}
 

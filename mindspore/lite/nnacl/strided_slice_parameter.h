@@ -24,6 +24,11 @@ typedef struct StridedSliceParameter {
   int begins_[MAX_SHAPE_SIZE];
   int ends_[MAX_SHAPE_SIZE];
   int strides_[MAX_SHAPE_SIZE];
+  int begins_mask_;
+  int ends_mask_;
+  int ellipsis_mask_;
+  int new_axis_mask_;
+  int shrink_axis_mask_;
   int isScale;
 
   // shape correlative

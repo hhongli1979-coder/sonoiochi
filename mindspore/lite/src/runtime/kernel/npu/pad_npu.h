@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -29,6 +29,7 @@ class PadNPUKernel : public NPUKernel {
                const mindspore::lite::PrimitiveC *primitive)
       : NPUKernel(parameter, inputs, outputs, ctx, primitive) {
     pad_ = reinterpret_cast<const mindspore::lite::Pad *>(primitive);
+    param_ = reinterpret_cast<PadParameter *>(parameter);
   }
   ~PadNPUKernel() override;
 
@@ -40,8 +41,9 @@ class PadNPUKernel : public NPUKernel {
 
  private:
   hiai::op::PadV2 *op_ = nullptr;
-  hiai::op::Const *paddings_ = nullptr;
-  hiai::op::Const *constant_ = nullptr;
+  PadParameter *param_;
+  hiai::op::Const *hiai_paddings_ = nullptr;
+  hiai::op::Const *hiai_constant_ = nullptr;
   const mindspore::lite::Pad *pad_;
 };
 }  // namespace mindspore::kernel
