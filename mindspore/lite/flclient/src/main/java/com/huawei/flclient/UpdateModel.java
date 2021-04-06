@@ -16,10 +16,13 @@
 
 package com.huawei.flclient;
 
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.Map;
 
 import com.google.flatbuffers.FlatBufferBuilder;
 
+import mindspore.schema.FeatureMap;
 import mindspore.schema.RequestUpdateModel;
 import mindspore.schema.ResponseCode;
 import mindspore.schema.ResponseUpdateModel;
@@ -66,45 +69,12 @@ public class UpdateModel {
             return this;
         }
 
-       public RequestUpdateModelBuilder microFeaturesmap(SecureProtocol secureProtocol) {
-           switch (encryptLevel) {
-               case PWEncrypt:
-                   try {
-                       int[] fmOffsetsPW = secureProtocol.microPwMaskModel(builder);
-                       this.fmOffset = RequestUpdateModel.createFeatureMapVector(builder, fmOffsetsPW);
-                       System.out.println("[Encrypt] pairwise mask model ok!");
-                       return this;
-                   } catch (Exception e) {
-                       System.out.println("[Encrypt] catch error in maskModel");
-                       e.printStackTrace();
-                   }
-               case DPEncrypt:
-                   // todo jxl in secureProtocol.dpMaskModel()
-                   try {
-                       int[] fmOffsetsPW = secureProtocol.microDPMaskModel(builder);
-                       this.fmOffset = RequestUpdateModel.createFeatureMapVector(builder, fmOffsetsPW);
-                       System.out.println("[Encrypt] DP mask model ok!");
-                       return this;
-                   } catch (Exception e) {
-                       System.out.println("[Encrypt] catch error in maskModel");
-                       e.printStackTrace();
-                   }
-               case NotEncrypt:
-               default:
-                   Train train = Train.getInstance();
-                   int[] fmOffsets = train.getFeaturesMap(this.builder);
-                   this.fmOffset = RequestUpdateModel.createFeatureMapVector(builder, fmOffsets);
-                   System.out.println("[Encrypt] don't  mask model");
-                   return this;
-           }
-
-       }
-
-        public RequestUpdateModelBuilder featuresmap(String modelName, SecureProtocol secureProtocol) {
+        public RequestUpdateModelBuilder featuresmap(String modelPath, SecureProtocol secureProtocol, int trainDataSize) {
+            ArrayList<String> encryptFeatureName = secureProtocol.getEncryptFeatureName();
             switch (encryptLevel) {
                 case PWEncrypt:
                     try {
-                        int[] fmOffsetsPW = secureProtocol.pwMaskModel(builder, modelName);
+                        int[] fmOffsetsPW = secureProtocol.pwMaskModel(builder, modelPath, trainDataSize);
                         this.fmOffset = RequestUpdateModel.createFeatureMapVector(builder, fmOffsetsPW);
                         System.out.println("[Encrypt] pairwise mask model ok!");
                         return this;
@@ -115,7 +85,7 @@ public class UpdateModel {
                 case DPEncrypt:
                     // todo jxl in secureProtocol.dpMaskModel()
                     try {
-                        int[] fmOffsetsPW = secureProtocol.dpMaskModel(builder, modelName);
+                        int[] fmOffsetsPW = secureProtocol.dpMaskModel(builder, modelPath, trainDataSize);
                         this.fmOffset = RequestUpdateModel.createFeatureMapVector(builder, fmOffsetsPW);
                         System.out.println("[Encrypt] DP mask model ok!");
                         return this;
@@ -125,8 +95,28 @@ public class UpdateModel {
                     }
                 case NotEncrypt:
                 default:
-                    LiteTrain train = LiteTrain.getInstance();
-                    int[] fmOffsets = train.getSeralizeFeaturesMap(modelName, this.builder);
+                    LiteTrain liteTrain = LiteTrain.getInstance();
+                    Map<String, float[]> map = liteTrain.getFeaturesMap(modelPath);
+                    int featureSize = encryptFeatureName.size();
+                    int[] fmOffsets = new int[featureSize];
+                    for (int i = 0; i < featureSize; i++) {
+                        String key = encryptFeatureName.get(i);
+                        float[] data = map.get(key);
+                        System.out.println("[updateModel build featuresMap] feature name: " + key + " feature size: " + data.length);
+                        for (int j = 0; j < data.length; j++) {
+                            float rawData = data[j];
+                            data[j] = data[j] * trainDataSize;
+                            if (j <= 10) {
+                                System.out.print("[updateModel build featuresMap] <rawData>: " + rawData);
+                                System.out.print("[updateModel build featuresMap] <rawData * trainDataSize>: " + data[j]);
+                                System.out.println();
+                            }
+                        }
+                        int featureName = builder.createString(key);
+                        int weight = FeatureMap.createDataVector(builder, data);
+                        int featureMap = FeatureMap.createFeatureMap(builder, featureName, weight);
+                        fmOffsets[i] = featureMap;
+                    }
                     this.fmOffset = RequestUpdateModel.createFeatureMapVector(builder, fmOffsets);
                     return this;
             }
@@ -157,14 +147,9 @@ public class UpdateModel {
         return updateModel;
     }
 
-    public byte[] microGetRequestUpdateFLJob(EncryptLevel encryptLevel, String name, String id, int iteration, SecureProtocol secureProtocol) {
+    public byte[] getRequestUpdateFLJob(EncryptLevel encryptLevel, String flName, String id, String modelPath, int iteration, SecureProtocol secureProtocol, int trainDataSize) {
         RequestUpdateModelBuilder builder = new RequestUpdateModelBuilder(encryptLevel);
-        return builder.flName(name).time().id(id).microFeaturesmap(secureProtocol).iteration(iteration).build();
-    }
-
-    public byte[] getRequestUpdateFLJob(EncryptLevel encryptLevel, String name, String id, int iteration, SecureProtocol secureProtocol) {
-        RequestUpdateModelBuilder builder = new RequestUpdateModelBuilder(encryptLevel);
-        return builder.flName(name).time().id(id).featuresmap(name, secureProtocol).iteration(iteration).build();
+        return builder.flName(flName).time().id(id).featuresmap(modelPath, secureProtocol, trainDataSize).iteration(iteration).build();
     }
 
     public FLClientStatus doResponse(ResponseUpdateModel response) {

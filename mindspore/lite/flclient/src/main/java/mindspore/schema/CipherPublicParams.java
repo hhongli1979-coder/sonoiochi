@@ -28,13 +28,29 @@ public final class CipherPublicParams extends Table {
   public ByteBuffer primeAsByteBuffer() { return __vector_as_bytebuffer(10, 1); }
   public ByteBuffer primeInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 10, 1); }
   public boolean mutatePrime(int j, int prime) { int o = __offset(10); if (o != 0) { bb.put(__vector(o) + j * 1, (byte)prime); return true; } else { return false; } }
+  public float dpEps() { int o = __offset(12); return o != 0 ? bb.getFloat(o + bb_pos) : 0.0f; }
+  public boolean mutateDpEps(float dp_eps) { int o = __offset(12); if (o != 0) { bb.putFloat(o + bb_pos, dp_eps); return true; } else { return false; } }
+  public float dpDelta() { int o = __offset(14); return o != 0 ? bb.getFloat(o + bb_pos) : 0.0f; }
+  public boolean mutateDpDelta(float dp_delta) { int o = __offset(14); if (o != 0) { bb.putFloat(o + bb_pos, dp_delta); return true; } else { return false; } }
+  public float dpNormClip() { int o = __offset(16); return o != 0 ? bb.getFloat(o + bb_pos) : 0.0f; }
+  public boolean mutateDpNormClip(float dp_norm_clip) { int o = __offset(16); if (o != 0) { bb.putFloat(o + bb_pos, dp_norm_clip); return true; } else { return false; } }
+  public int encryptType() { int o = __offset(18); return o != 0 ? bb.getInt(o + bb_pos) : 0; }
+  public boolean mutateEncryptType(int encrypt_type) { int o = __offset(18); if (o != 0) { bb.putInt(o + bb_pos, encrypt_type); return true; } else { return false; } }
 
   public static int createCipherPublicParams(FlatBufferBuilder builder,
       int t,
       int pOffset,
       int g,
-      int primeOffset) {
-    builder.startObject(4);
+      int primeOffset,
+      float dp_eps,
+      float dp_delta,
+      float dp_norm_clip,
+      int encrypt_type) {
+    builder.startObject(8);
+    CipherPublicParams.addEncryptType(builder, encrypt_type);
+    CipherPublicParams.addDpNormClip(builder, dp_norm_clip);
+    CipherPublicParams.addDpDelta(builder, dp_delta);
+    CipherPublicParams.addDpEps(builder, dp_eps);
     CipherPublicParams.addPrime(builder, primeOffset);
     CipherPublicParams.addG(builder, g);
     CipherPublicParams.addP(builder, pOffset);
@@ -42,7 +58,7 @@ public final class CipherPublicParams extends Table {
     return CipherPublicParams.endCipherPublicParams(builder);
   }
 
-  public static void startCipherPublicParams(FlatBufferBuilder builder) { builder.startObject(4); }
+  public static void startCipherPublicParams(FlatBufferBuilder builder) { builder.startObject(8); }
   public static void addT(FlatBufferBuilder builder, int t) { builder.addInt(0, t, 0); }
   public static void addP(FlatBufferBuilder builder, int pOffset) { builder.addOffset(1, pOffset, 0); }
   public static int createPVector(FlatBufferBuilder builder, byte[] data) { builder.startVector(1, data.length, 1); for (int i = data.length - 1; i >= 0; i--) builder.addByte(data[i]); return builder.endVector(); }
@@ -51,6 +67,10 @@ public final class CipherPublicParams extends Table {
   public static void addPrime(FlatBufferBuilder builder, int primeOffset) { builder.addOffset(3, primeOffset, 0); }
   public static int createPrimeVector(FlatBufferBuilder builder, byte[] data) { builder.startVector(1, data.length, 1); for (int i = data.length - 1; i >= 0; i--) builder.addByte(data[i]); return builder.endVector(); }
   public static void startPrimeVector(FlatBufferBuilder builder, int numElems) { builder.startVector(1, numElems, 1); }
+  public static void addDpEps(FlatBufferBuilder builder, float dpEps) { builder.addFloat(4, dpEps, 0.0f); }
+  public static void addDpDelta(FlatBufferBuilder builder, float dpDelta) { builder.addFloat(5, dpDelta, 0.0f); }
+  public static void addDpNormClip(FlatBufferBuilder builder, float dpNormClip) { builder.addFloat(6, dpNormClip, 0.0f); }
+  public static void addEncryptType(FlatBufferBuilder builder, int encryptType) { builder.addInt(7, encryptType, 0); }
   public static int endCipherPublicParams(FlatBufferBuilder builder) {
     int o = builder.endObject();
     return o;

@@ -40,10 +40,10 @@ public class AESEncrypt {
 
     private static final int RANDOM_LEN = KEY_SIZE / 8;
 
-    private String ivec_s = "1111111111111111";
-    private byte[] ivec = ivec_s.getBytes("utf-8");
+    private String ivecS = "1111111111111111";
+    private byte[] ivec = ivecS.getBytes("utf-8");
 
-    public AESEncrypt(byte[] key, byte[] ivec_in, String mode) throws UnsupportedEncodingException {
+    public AESEncrypt(byte[] key, byte[] ivecIn, String mode) throws UnsupportedEncodingException {
         if (key == null) {
             System.out.print("Key is null");
             return;
@@ -61,9 +61,9 @@ public class AESEncrypt {
             return;
         }
 //        Random random = new Random();
-//        random.GetRandomBytes(ivec_in);
-        if (ivec_in == null || ivec_in.length != ivecLen) return;
-        ivec = ivec_in;
+//        random.GetRandomBytes(ivecIn);
+        if (ivecIn == null || ivecIn.length != ivecLen) return;
+        ivec = ivecIn;
 
     }
 
@@ -90,13 +90,13 @@ public class AESEncrypt {
 //        return new Base64().encode(encrypted);
     }
 
-    public byte[] Decrypt(byte[] key, byte[] encrypt_data) throws Exception {
-//        byte[] decryptFrom = BaseUtil.hexString2ByteArray(encrypt_data);
+    public byte[] Decrypt(byte[] key, byte[] encryptData) throws Exception {
+//        byte[] decryptFrom = BaseUtil.hexString2ByteArray(encryptData);
         SecretKeySpec skeySpec = new SecretKeySpec(key, ALGORITHM);
         Cipher cipher = Cipher.getInstance(CIPHER_MODE);
         IvParameterSpec iv = new IvParameterSpec(ivec);
         cipher.init(Cipher.DECRYPT_MODE, skeySpec, iv);
-        byte[] origin = cipher.doFinal(encrypt_data);
+        byte[] origin = cipher.doFinal(encryptData);
         return origin;
 //        return new String(origin, "utf-8");
     }
@@ -108,15 +108,15 @@ public class AESEncrypt {
         byte[] data = s.getBytes();
         System.out.println(new String(data));
 
-        byte[] ivec_in = new byte[16];
+        byte[] ivecIn = new byte[16];
         String iv = new String();
         Random random = new Random();
-        random.GetRandomBytes(ivec_in);
-        AESEncrypt aesEncrypt = new AESEncrypt(key, ivec_in, "CBC");
-        byte[] encrypt_data = aesEncrypt.Encrypt(key, data);
-        System.out.println(BaseUtil.byte2HexString(encrypt_data));
-        byte[] decrypt_data = aesEncrypt.Decrypt(key, encrypt_data);
-        System.out.println(new String(decrypt_data, "utf-8"));
+        random.GetRandomBytes(ivecIn);
+        AESEncrypt aesEncrypt = new AESEncrypt(key, ivecIn, "CBC");
+        byte[] encryptData = aesEncrypt.Encrypt(key, data);
+        System.out.println(BaseUtil.byte2HexString(encryptData));
+        byte[] decryptData = aesEncrypt.Decrypt(key, encryptData);
+        System.out.println(new String(decryptData, "utf-8"));
 
     }
 

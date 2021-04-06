@@ -67,45 +67,7 @@ public class GetModel {
         return builder.iteration(iteration).flName(name).time().build();
     }
 
-    public FLClientStatus microDoResponse(ResponseGetModel responseDataBuf) {
-        //Debug code
-        System.out.println("[getModel] ==========get model content is:================");
-        System.out.println("[getModel] ==========retcode: " + responseDataBuf.retcode());
-        System.out.println("[getModel] ==========reason: " + responseDataBuf.reason());
-        System.out.println("[getModel] ==========iteration: " + responseDataBuf.iteration());
-        System.out.println("[getModel] ==========time: " + responseDataBuf.timestamp());
-
-        int retcode = responseDataBuf.retcode();
-        switch (retcode) {
-            case (ResponseCode.SUCCEED):
-                System.out.println("[getModel] getModel success");
-                int num = responseDataBuf.featureMapLength();
-                ArrayList<FeatureMap> fms = new ArrayList<FeatureMap>();
-                for (int i = 0; i < num; i++) {
-                    FeatureMap feature = responseDataBuf.featureMap(i);
-                    fms.add(feature);
-                    System.out.println("get [" + i + "] " + feature.weightFullname() + ", elenums: " + feature.dataLength());
-                }
-                Train train = Train.getInstance();
-                train.updateFeatures(fms);
-                return FLClientStatus.SUCCESS;
-            case (ResponseCode.SucNotReady):
-                System.out.println("[getModel] server is not ready now: need wait and request getModel again");
-                return FLClientStatus.WAIT;
-            case (ResponseCode.OutOfTime):
-                System.out.println("[getModel] out of time: need wait and request startFLJob again");
-                return FLClientStatus.RESTRAT;
-            case (ResponseCode.RequestError):
-            case (ResponseCode.SystemError):
-                System.out.println("[getModel] catch RequestError or SystemError");
-                return FLClientStatus.FAILED;
-            default:
-                System.out.println("[getModel] unsolved error code");
-                return FLClientStatus.FAILED;
-        }
-    }
-
-    public FLClientStatus doResponse(String modelName,ResponseGetModel responseDataBuf) {
+    public FLClientStatus doResponse(String modelPath,ResponseGetModel responseDataBuf) {
         //Debug code
         System.out.println("[getModel] ==========get model content is:================");
         System.out.println("[getModel] ==========retcode: " + responseDataBuf.retcode());
@@ -125,7 +87,7 @@ public class GetModel {
                     System.out.println("get [" + i + "] " + feature.weightFullname() + ", elenums: " + feature.dataLength());
                 }
                 LiteTrain train = LiteTrain.getInstance();
-                train.updateFeatures(modelName,fms);
+                train.updateFeatures(modelPath,fms);
                 return FLClientStatus.SUCCESS;
             case (ResponseCode.SucNotReady):
                 System.out.println("[getModel] server is not ready now: need wait and request getModel again");

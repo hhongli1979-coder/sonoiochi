@@ -11,17 +11,17 @@ import java.util.concurrent.TimeoutException;
 public class AsyncFLClient {
     private FLCommunication flCommunication;
     private String url;
-    private String fl_name;
-    private String fl_id;
+    private String flName;
+    private String modelPath;
+    private String flID;
     private int iteration = 0;
-    private String  framework;
     private int trainDataSize;
     private int epochs;
-    private int train_batch_num;
-    private String test_dataset;
-    private int test_batch_num;
+    private int trainBatchNum;
+    private String testDataset;
+    private int testBatchNum;
 
-    public AsyncFLClient(String url, String fl_name, String fl_id, String framework, int trainDataSize, int epochs, int train_batch_num, String test_dataset, int test_batch_num) {
+    public AsyncFLClient(String url, String flName, String modelPath, String flID, int trainDataSize, int epochs, int trainBatchNum, String testDataset, int testBatchNum) {
         flCommunication = FLCommunication.getInstance();
         try {
             flCommunication.setTimeOut(100);
@@ -29,14 +29,14 @@ public class AsyncFLClient {
             e.printStackTrace();
         }
         this.url = url;
-        this.fl_name = fl_name;
-        this.fl_id = fl_id;
-        this.framework = framework;
+        this.flName = flName;
+        this.modelPath = modelPath;
+        this.flID = flID;
         this.trainDataSize = trainDataSize;
         this.epochs = epochs;
-        this.train_batch_num = train_batch_num;
-        this.test_dataset = test_dataset;
-        this.train_batch_num = test_batch_num;
+        this.trainBatchNum = trainBatchNum;
+        this.testDataset = testDataset;
+        this.testBatchNum = testBatchNum;
     }
 
     public int getIteration() {
@@ -45,19 +45,14 @@ public class AsyncFLClient {
 
     public FLClientStatus requestAsyncUpdateModel() {
         FlatBufferBuilder builder = new FlatBufferBuilder();
-        int flName = builder.createString(fl_name);
-        int flID = builder.createString(fl_id);
+        int flNameOffset = builder.createString(flName);
+        int flIDOffset = builder.createString(flID);
         int fmOffset = 0;
-        if (framework.equals("micro")) {
-            Train train = Train.getInstance();
-            int[] fmOffsets = train.getFeaturesMap(builder);
-            fmOffset = RequestAsyncUpdateModel.createFeatureMapVector(builder, fmOffsets);
-        } else if (framework.equals("lite")) {
-            LiteTrain train = LiteTrain.getInstance();
-            int[] fmOffsets = train.getFeaturesMap(fl_name, builder);
-            fmOffset = RequestAsyncUpdateModel.createFeatureMapVector(builder, fmOffsets);
-        }
-        int requestAsyncUpdateModel = RequestAsyncUpdateModel.createRequestAsyncUpdateModel(builder, flName, flID, iteration, trainDataSize, fmOffset);
+        LiteTrain train = LiteTrain.getInstance();
+        int[] fmOffsets = train.getSeralizeFeaturesMap(modelPath, builder);
+        fmOffset = RequestAsyncUpdateModel.createFeatureMapVector(builder, fmOffsets);
+
+        int requestAsyncUpdateModel = RequestAsyncUpdateModel.createRequestAsyncUpdateModel(builder, flNameOffset, flIDOffset, iteration, trainDataSize, fmOffset);
         builder.finish(requestAsyncUpdateModel);
         byte[] msg = builder.sizedByteArray();
         try {
@@ -102,8 +97,8 @@ public class AsyncFLClient {
 
     public FLClientStatus requestAsyncGetModel() {
         FlatBufferBuilder builder = new FlatBufferBuilder();
-        int flName = builder.createString(fl_name);
-        int requestAsyncGetModelRoot = RequestAsyncGetModel.createRequestAsyncGetModel(builder, flName, iteration);
+        int flNameOffset = builder.createString(flName);
+        int requestAsyncGetModelRoot = RequestAsyncGetModel.createRequestAsyncGetModel(builder, flNameOffset, iteration);
         builder.finish(requestAsyncGetModelRoot);
         byte[] msg = builder.sizedByteArray();
         try {
@@ -137,13 +132,8 @@ public class AsyncFLClient {
                     fms.add(feature);
                     System.out.println("get [" + i + "] " + feature.weightFullname() + ", elenums: " + feature.dataLength());
                 }
-                if (framework.equals("micro")) {
-                    Train train = Train.getInstance();
-                    train.updateFeatures(fms);
-                } else if (framework.equals("lite")) {
-                    LiteTrain train = LiteTrain.getInstance();
-                    train.updateFeatures(fl_name,fms);
-                }
+                LiteTrain train = LiteTrain.getInstance();
+                train.updateFeatures(modelPath,fms);
                 return FLClientStatus.SUCCESS;
             case (ResponseCode.SucNotReady):
                 System.out.println("[AsyncGetModel] server is not ready now: need wait and request getModel again");
@@ -165,13 +155,8 @@ public class AsyncFLClient {
     public FLClientStatus localTrain() {
         System.out.println("[train] ========================================================global train epoch " + iteration + "========================================================");
         try {
-            if (framework.equals("micro")) {
-                Train train = Train.getInstance();
-                train.train(epochs, train_batch_num);
-            } else if (framework.equals("lite")) {
-                LiteTrain train = LiteTrain.getInstance();
-                train.train(fl_name, train_batch_num, epochs * train_batch_num);
-            }
+            LiteTrain train = LiteTrain.getInstance();
+            train.train(modelPath, trainBatchNum, epochs * trainBatchNum);
             return FLClientStatus.SUCCESS;
         } catch (Exception e) {
             e.printStackTrace();
@@ -183,7 +168,7 @@ public class AsyncFLClient {
     public FLClientStatus testCombineModel() {
         System.out.println("===================================test combine model from server===================================");
         try {
-            setInput(test_dataset, test_batch_num);
+            setInput(testDataset, testBatchNum);
             evaluate();
         } catch (Exception e) {
             e.printStackTrace();
@@ -194,15 +179,6 @@ public class AsyncFLClient {
     }
 
 
-    /**
-     * init runtime resource only needs to be called once per client
-     */
-    public void initRuntimeResource() {
-        if (framework.equals("micro")) {
-            Train train = Train.getInstance();
-            train.prepare();
-        }
-    }
 
     /**
      * @param dataset,  train or test dataset and label set
@@ -210,14 +186,8 @@ public class AsyncFLClient {
      */
     public void setInput(String dataset, int batch_num) {
         System.out.println("==========set input===========");
-        if (framework.equals("micro")) {
-            Train train = Train.getInstance();
-            train.setInput(dataset, batch_num);
-        } else if (framework.equals("lite")) {
             LiteTrain train = LiteTrain.getInstance();
             train.setInput(dataset, batch_num);
-        }
-
     }
 
     /**
@@ -225,15 +195,12 @@ public class AsyncFLClient {
      */
     public void evaluate() {
         System.out.println("===========evaluate=============");
-        int status = 0;
-        if (framework.equals("micro")) {
-            Train train = Train.getInstance();
-            status = train.inference();
-        } else if (framework.equals("lite")) {
+        try {
             LiteTrain train = LiteTrain.getInstance();
-            status = train.inference(fl_name,32, test_batch_num);
-        }
-        if (status != FLClientStatus.SUCCESS.ordinal()) {
+            float acc = train.inference(modelPath, testBatchNum);
+            System.out.println("[test] test acc: " + acc);
+        } catch (Exception e) {
+            e.printStackTrace();
             System.out.println("inference failed");
             throw new RuntimeException();
         }
@@ -241,12 +208,7 @@ public class AsyncFLClient {
 
     @Override
     protected void finalize() {
-        if (framework.equals("micro")) {
-            Train train = Train.getInstance();
-            train.free();
-        } else if (framework.equals("lite")) {
             LiteTrain train = LiteTrain.getInstance();
             train.free();
-        }
     }
 }
