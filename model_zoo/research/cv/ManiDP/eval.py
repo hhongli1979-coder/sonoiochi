@@ -55,6 +55,8 @@ parser.add_argument('--dataset_sink', action='store_true', default=False,
                     help='Data sink (default: False)')
 parser.add_argument('--device_id', type=int, default=0,
                     help='Device ID (default: 0)')
+parser.add_argument('--image-size', type=int, default=32, metavar='N',
+                    help='input image size (default: 32)')
 
 def main():
     """Main entrance for training"""
@@ -76,8 +78,8 @@ def main():
     net = resnet20(thres=thres)
 
     cfg = edict({
-        'image_height': 32,
-        'image_width': 32,
+        'image_height': args.image_size,
+        'image_width': args.image_size,
     })
     #cfg.rank = 0
     #cfg.group_size = 1
