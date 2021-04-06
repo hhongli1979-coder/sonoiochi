@@ -52,6 +52,10 @@ int ReshapeNPUKernel::SetNPUInputs(const std::vector<lite::Tensor *> &inputs,
   op_->set_input_x(*npu_inputs[0]);
   if (inputs.size() == 1) {
     shape_op_ = new (std::nothrow) hiai::op::Const(name_ + "_shape");
+    if (shape_op_ == nullptr) {
+      MS_LOG(ERROR) << name_ << " new shape op failed";
+      return RET_ERROR;
+    }
     std::vector<int> shape;
     for (int i = 0; i < reshape_param_->shape_dim_; i++) {
       shape.push_back(reshape_param_->shape_[i]);
