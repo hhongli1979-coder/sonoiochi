@@ -1,5 +1,5 @@
-set(nlohmann_json_CXXFLAGS "-D_FORTIFY_SOURCE=2 -O2")
-set(nlohmann_json_CFLAGS "-D_FORTIFY_SOURCE=2 -O2")
+set(nlohmann_json_CXXFLAGS "-m32 -D_FORTIFY_SOURCE=2 -O2")
+set(nlohmann_json_CFLAGS "-m32 -D_FORTIFY_SOURCE=2 -O2")
 
 if(ENABLE_GITEE)
     set(REQ_URL "https://gitee.com/mirrors/JSON-for-Modern-CPP/repository/archive/v3.6.1.zip")

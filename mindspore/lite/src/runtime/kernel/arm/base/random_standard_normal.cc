@@ -15,7 +15,7 @@
  */
 
 #include "src/runtime/kernel/arm/base/random_standard_normal.h"
-#include <random>
+// #include <random>
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
 #include "src/tensorlist.h"
@@ -32,23 +32,23 @@ int RandomStandardNormalCPUKernel::Init() { return RET_OK; }
 int RandomStandardNormalCPUKernel::ReSize() { return RET_OK; }
 
 int RandomStandardNormalCPUKernel::Run() {
-  size_t random_seed = 0;
-  if (param_->seed2_ != 0) {
-    random_seed = static_cast<size_t>(param_->seed2_);
-  } else if (param_->seed_ != 0) {
-    random_seed = static_cast<size_t>(param_->seed_);
-  } else {
-    random_seed = static_cast<size_t>(clock());
-  }
-  std::default_random_engine engine{static_cast<unsigned int>(random_seed)};
-  std::normal_distribution<double> nums(0, 1.0);
-  auto all_data_nums = out_tensors_[0]->ElementsNum();
-  auto out_data = out_tensors_[0]->data_c();
-  MS_ASSERT(out_data != nullptr);
-  auto output = reinterpret_cast<float *>(out_data);
-  for (int i = 0; i < all_data_nums; ++i) {
-    output[i] = nums(engine);
-  }
+  // size_t random_seed = 0;
+  // if (param_->seed2_ != 0) {
+  //   random_seed = static_cast<size_t>(param_->seed2_);
+  // } else if (param_->seed_ != 0) {
+  //   random_seed = static_cast<size_t>(param_->seed_);
+  // } else {
+  //   random_seed = static_cast<size_t>(clock());
+  // }
+  // std::default_random_engine engine{static_cast<unsigned int>(random_seed)};
+  // std::normal_distribution<double> nums(0, 1.0);
+  // auto all_data_nums = out_tensors_[0]->ElementsNum();
+  // auto out_data = out_tensors_[0]->data_c();
+  // MS_ASSERT(out_data != nullptr);
+  // auto output = reinterpret_cast<float *>(out_data);
+  // for (int i = 0; i < all_data_nums; ++i) {
+  //   output[i] = nums(engine);
+  // }
   return RET_OK;
 }
 

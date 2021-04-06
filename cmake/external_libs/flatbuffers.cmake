@@ -1,5 +1,5 @@
-set(flatbuffers_CXXFLAGS "-D_FORTIFY_SOURCE=2 -O2")
-set(flatbuffers_CFLAGS "-D_FORTIFY_SOURCE=2 -O2")
+set(flatbuffers_CXXFLAGS "-m32 -D_FORTIFY_SOURCE=2 -O2")
+set(flatbuffers_CFLAGS "-m32 -D_FORTIFY_SOURCE=2 -O2")
 if(WIN32)
     set(flatbuffers_USE_STATIC_LIBS ON)
 endif()
