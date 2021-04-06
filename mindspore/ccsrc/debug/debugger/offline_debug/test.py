@@ -1,0 +1,82 @@
+#export PYTHONPATH=mindspore_dir
+import dbg_services as d
+import numpy as np
+a = d.DbgServices("/home/jtzanaka/e2e_dumpfiles_reduced/dump_20210128", verbose=True)
+print("Debug Services Version is ", a.version)
+ret = a.initialize()
+print(ret)
+param1 = d.Parameter("param1", False, 1.0, True, 2.0)
+param2 = d.Parameter("param2", True, 3.0, False, 4.0)
+ret = a.add_watchpoint(1, 2, {"node1" : {"device_id": [1, 2], "is_parameter": False}, "node2" : {"device_id": [4, 5], "is_parameter": True}}, [param1, param2])
+print(ret)
+ret = a.check_watchpoints(2)
+print(ret)
+ret = a.remove_watchpoint(1)
+print(ret)
+info1 = d.TensorInfo("Default/network-WithLossCell/_backbone-AlexNet/conv3-Conv2d/Conv2D-op107", 0, 8, 5, False)
+#info1 = d.TensorInfo("Default/network-WithLossCell/_backbone-AlexNet/conv2-Conv2d/BiasAdd-op109", 0, 8, 5, False)
+#info1 = d.TensorInfo("Default/AllReduce-op795", 0, 8, 5, False)
+info2 = d.TensorInfo("Default/network-WithLossCell/_backbone-AlexNet/conv3-Conv2d/Cast-op106", 0, 8, 5, False)
+ret = a.read_tensors([info1, info2])
+print(ret)
+
+#How to access members:
+
+#create a TensorData object and print its attributes
+
+print("info1 attributes: ")
+print("node name ", info1.node_name)
+print("slot ", info1.slot)
+print("iteration ", info1.iteration)
+print("device_id ", info1.device_id)
+print("is parameter ", info1.is_parameter)
+
+print("info2 attributes: ")
+print("node name ", info2.node_name)
+print("slot ", info2.slot)
+print("iteration ", info2.iteration)
+print("device_id ", info2.device_id)
+print("is parameter ", info2.is_parameter)
+
+tensor = ret[0]
+print("TensorData_1 attributes: ")
+print(np.frombuffer(tensor.data_ptr, np.uint8, tensor.data_size))
+print("len(tensor.data_ptr) ", len(tensor.data_ptr))
+print("data size ", tensor.data_size)
+print("tensor dtype ", tensor.dtype)
+print("tensor shape ", tensor.shape)
+
+tensor = ret[1]
+print("TensorData_2 attributes: ")
+print(np.frombuffer(tensor.data_ptr, np.uint8, tensor.data_size))
+print("len(tensor.data_ptr) ", len(tensor.data_ptr))
+print("data size ", tensor.data_size)
+print("tensor dtype ", tensor.dtype)
+print("tensor shape ", tensor.shape)
+
+print("parameter1 attributes: ")
+print("name ", param1.name)
+print("disabled ", param1.disabled)
+print("value ", param1.value)
+print("hit ", param1.hit)
+print("actual value ", param1.actual_value)
+
+#create a WatchpointHit object and print its attributes
+watchpoint_hit = d.WatchpointHit("hit1", 1, 2, 3, [param1, param2], 0, 1)
+print("Watchpoint hit attributes: ")
+print("name ", watchpoint_hit.name)
+print("slot ", watchpoint_hit.slot)
+print("condition ", watchpoint_hit.condition)
+print("watchpoint id ", watchpoint_hit.watchpoint_id)
+print("parameters ", watchpoint_hit.parameters)
+print("parameter 1 name ", watchpoint_hit.parameters[0].name)
+print("error code ", watchpoint_hit.error_code)
+print("device id ", watchpoint_hit.device_id)
+
+#test if python can create tensor data
+tensor = d.TensorData(b'\xba\xd0\xba\xd0', 4, 0, [2, 2])
+print("TensorData attributes: ")
+print("data ptr ", tensor.data_ptr)
+print("data size ", tensor.data_size)
+print("tensor dtype ", tensor.dtype)
+print("tensor shape ", tensor.shape)

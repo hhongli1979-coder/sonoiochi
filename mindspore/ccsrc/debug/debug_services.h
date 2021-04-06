@@ -16,6 +16,17 @@
 #ifndef MINDSPORE_CCSRC_DEBUG_DEBUG_SERVICES_H_
 #define MINDSPORE_CCSRC_DEBUG_DEBUG_SERVICES_H_
 
+#ifndef OFFLINE_DBG_MODE 
+#define ONLINE_DBG_MODE
+#endif
+
+#ifdef OFFLINE_DBG_MODE 
+#include "Eigen/Core"
+#include "Eigen/src/Core/arch/CUDA/Half.h"
+using float16  = Eigen::half;
+#include "debugger/offline_debug/offline_logger.h"
+#endif
+
 #include <math.h>
 #include <vector>
 #include <string>
@@ -28,9 +39,11 @@
 #include <limits>
 #include "debug/tensor_load.h"
 #include "debug/tensor_data.h"
-#include "ir/dtype.h"
 
+
+#ifdef ONLINE_DBG_MODE 
 namespace mindspore {
+#endif
 class DebugServices {
  public:
   DebugServices();
@@ -178,15 +191,19 @@ class DebugServices {
                         std::vector<int32_t> *error_code, const std::vector<std::string> &op_overflows,
                         const std::vector<std::shared_ptr<TensorData>> &tensor_list, bool init_dbg_suspend,
                         const bool step_end, const bool recheck);
-
+#ifdef OFFLINE_DBG_MODE
+  void ReadDumpedTensor(std::vector<std::string> name, std::vector<std::string> backend_name,
+                        std::vector<unsigned int> slot, std::vector<unsigned int> device_id,
+                        std::vector<unsigned int> iteration, std::vector<std::shared_ptr<TensorData>> *result_list);
+#endif
   void ReadNodesTensors(std::vector<std::string> name, std::vector<std::string> *ret_name,
-                        std::vector<char *> *data_ptr, std::vector<ssize_t> *data_size, std::vector<TypePtr> *dtype,
+                        std::vector<char *> *data_ptr, std::vector<ssize_t> *data_size, std::vector<unsigned int> *dtype,
                         std::vector<std::vector<int64_t>> *shape);
-
+#ifdef ONLINE_DBG_MODE
   bool IsWatchPoint(const std::string &kernel_name, const CNodePtr &kernel = nullptr) const;
 
   bool IsWatchPointNodeInput(const std::string &w_name, const CNodePtr &kernel) const;
-
+#endif
   void EmptyTensor();
 
   std::vector<std::shared_ptr<TensorData>> GetTensor() const;
@@ -201,21 +218,28 @@ class DebugServices {
 
   void EmptyCurrentTensor();
 
+#ifdef ONLINE_DBG_MODE 
   bool DumpTensorToFile(const std::string &tensor_name, bool trans_flag, const std::string &filepath,
                         const std::string &host_fmt, const std::vector<int64_t> &host_shape, TypeId host_type,
                         TypeId addr_type_id, const std::string &addr_format, size_t slot) const;
+#endif
 
   bool LoadNewTensor(const std::shared_ptr<TensorData> &tensor, bool keep_prev);
 
   std::unordered_map<unsigned int, watchpoint_t> GetWatchpointTable();
 
   void ResetLoadedTensors();
-
+#ifdef ONLINE_DBG_MODE
   std::vector<std::shared_ptr<TensorData>> GetNodeTensor(const CNodePtr &kernel);
+#endif
 
   bool TensorExistsInCurrent(std::string tensor_name);
 
   void MoveTensorCurrentToPrev(std::string tensor_name);
+
+  void SetDumpDir(std::string dump_dir);
+
+  std::string GetDumpDir();
 
  private:
   std::mutex lock_;
@@ -223,9 +247,12 @@ class DebugServices {
   // to keep track of watchpoints that have been checked already for a tensor in current step
   std::unordered_map<std::string, std::set<int32_t>> wp_id_cache;
   std::unordered_map<unsigned int, watchpoint_t> watchpoint_table;
+  std::string dump_dir;
 
   TensorLoader *tensor_loader_;
 };
+#ifdef ONLINE_DBG_MODE 
 }  // namespace mindspore
+#endif
 
 #endif  // MINDSPORE_CCSRC_DEBUG_DEBUG_SERVICES_H_

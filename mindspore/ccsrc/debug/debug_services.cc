@@ -15,12 +15,16 @@
  */
 #include <algorithm>
 #include <map>
-#include "backend/session/anf_runtime_algorithm.h"
 #include "debug/debug_services.h"
+#ifdef ONLINE_DBG_MODE 
+#include "backend/session/anf_runtime_algorithm.h"
+#endif
 #include "debug/debugger/tensor_summary.h"
-
+#include <dirent.h>
+#include <fstream>
+#ifdef ONLINE_DBG_MODE 
 namespace mindspore {
-
+#endif
 DebugServices::DebugServices() {
   tensor_loader_ = new TensorLoader();
   uint32_t iter_num = -1;
@@ -74,10 +78,10 @@ void DebugServices::CheckWatchpoints(std::vector<std::string> *name, std::vector
     const auto tensor_name = tensor->GetName();
     const auto tensor_name_no_slot = tensor_name.substr(0, tensor_name.find_first_of(':'));
     const auto tensor_slot = std::to_string(tensor->GetSlot());
-    mindspore::tensor::TensorPtr tensor_ptr = tensor->GetTensor();
+    //mindspore::tensor::TensorPtr tensor_ptr = tensor->GetTensor();
     // no elements to analyze
-    if (tensor_ptr->DataSize() == 0) continue;
-    int tensor_dtype = tensor_ptr->data_type_c();
+    if (tensor->GetByteSize() == 0) continue;
+    int tensor_dtype = tensor->GetType();
     std::vector<watchpoint_t> watchpoints_to_check;
     std::string qualified_tensor_name;
     for (auto w_table_item : watchpoint_table) {
@@ -101,73 +105,73 @@ void DebugServices::CheckWatchpoints(std::vector<std::string> *name, std::vector
     // no wp set on current tensor
     if (watchpoints_to_check.empty()) continue;
 
-    uint32_t num_elements = tensor_ptr->DataSize();
+    uint32_t num_elements = tensor->GetNumElements();
     void *previous_tensor_ptr = tensor_loader_->GetPrevTensor(tensor_name)
-                                  ? tensor_loader_->GetPrevTensor(tensor_name)->GetTensor()->data_c()
+                                  ? tensor_loader_->GetPrevTensor(tensor_name)->GetDataPtr()
                                   : nullptr;
     std::unique_ptr<ITensorSummary> base_summary_ptr;
     if (!(watchpoints_to_check.size() == 1 && watchpoints_to_check[0].condition.type == IS_OVERFLOW)) {
       switch (tensor_dtype) {
-        case kNumberTypeUInt8: {
+        case DbgDataType::DT_UINT8: {
           base_summary_ptr =
-            std::make_unique<TensorSummary<uint8_t>>(tensor_ptr->data_c(), previous_tensor_ptr, num_elements);
+            std::make_unique<TensorSummary<uint8_t>>(tensor->GetDataPtr(), previous_tensor_ptr, num_elements);
           break;
         }
-        case kNumberTypeInt8: {
+        case DbgDataType::DT_INT8: {
           base_summary_ptr =
-            std::make_unique<TensorSummary<int8_t>>(tensor_ptr->data_c(), previous_tensor_ptr, num_elements);
+            std::make_unique<TensorSummary<int8_t>>(tensor->GetDataPtr(), previous_tensor_ptr, num_elements);
           break;
         }
-        case kNumberTypeUInt16: {
+        case DbgDataType::DT_UINT16: {
           base_summary_ptr =
-            std::make_unique<TensorSummary<uint16_t>>(tensor_ptr->data_c(), previous_tensor_ptr, num_elements);
+            std::make_unique<TensorSummary<uint16_t>>(tensor->GetDataPtr(), previous_tensor_ptr, num_elements);
           break;
         }
-        case kNumberTypeInt16: {
+        case DbgDataType::DT_INT16: {
           base_summary_ptr =
-            std::make_unique<TensorSummary<int16_t>>(tensor_ptr->data_c(), previous_tensor_ptr, num_elements);
+            std::make_unique<TensorSummary<int16_t>>(tensor->GetDataPtr(), previous_tensor_ptr, num_elements);
           break;
         }
-        case kNumberTypeUInt32: {
+        case DbgDataType::DT_UINT32: {
           base_summary_ptr =
-            std::make_unique<TensorSummary<uint32_t>>(tensor_ptr->data_c(), previous_tensor_ptr, num_elements);
+            std::make_unique<TensorSummary<uint32_t>>(tensor->GetDataPtr(), previous_tensor_ptr, num_elements);
           break;
         }
-        case kNumberTypeInt32:
-        case kNumberTypeInt: {
+        case DbgDataType::DT_INT32:
+        case DbgDataType::DT_BASE_INT: {
           base_summary_ptr =
-            std::make_unique<TensorSummary<int32_t>>(tensor_ptr->data_c(), previous_tensor_ptr, num_elements);
+            std::make_unique<TensorSummary<int32_t>>(tensor->GetDataPtr(), previous_tensor_ptr, num_elements);
           break;
         }
-        case kNumberTypeUInt64: {
+        case DbgDataType::DT_UINT64: {
           base_summary_ptr =
-            std::make_unique<TensorSummary<uint64_t>>(tensor_ptr->data_c(), previous_tensor_ptr, num_elements);
+            std::make_unique<TensorSummary<uint64_t>>(tensor->GetDataPtr(), previous_tensor_ptr, num_elements);
           break;
         }
-        case kNumberTypeInt64: {
+        case DbgDataType::DT_INT64: {
           base_summary_ptr =
-            std::make_unique<TensorSummary<int64_t>>(tensor_ptr->data_c(), previous_tensor_ptr, num_elements);
+            std::make_unique<TensorSummary<int64_t>>(tensor->GetDataPtr(), previous_tensor_ptr, num_elements);
           break;
         }
-        case kNumberTypeFloat16: {
+        case DbgDataType::DT_FLOAT16: {
           base_summary_ptr =
-            std::make_unique<TensorSummary<float16>>(tensor_ptr->data_c(), previous_tensor_ptr, num_elements);
+            std::make_unique<TensorSummary<float16>>(tensor->GetDataPtr(), previous_tensor_ptr, num_elements);
           break;
         }
-        case kNumberTypeFloat32:
-        case kNumberTypeFloat: {
+        case DbgDataType::DT_FLOAT32:
+        case DbgDataType::DT_BASE_FLOAT: {
           base_summary_ptr =
-            std::make_unique<TensorSummary<float>>(tensor_ptr->data_c(), previous_tensor_ptr, num_elements);
+            std::make_unique<TensorSummary<float>>(tensor->GetDataPtr(), previous_tensor_ptr, num_elements);
           break;
         }
-        case kNumberTypeFloat64: {
+        case DbgDataType::DT_FLOAT64: {
           base_summary_ptr =
-            std::make_unique<TensorSummary<double>>(tensor_ptr->data_c(), previous_tensor_ptr, num_elements);
+            std::make_unique<TensorSummary<double>>(tensor->GetDataPtr(), previous_tensor_ptr, num_elements);
           break;
         }
-        case kNumberTypeBool: {
+        case DbgDataType::DT_BOOL: {
           base_summary_ptr =
-            std::make_unique<TensorSummary<bool>>(tensor_ptr->data_c(), previous_tensor_ptr, num_elements);
+            std::make_unique<TensorSummary<bool>>(tensor->GetDataPtr(), previous_tensor_ptr, num_elements);
           break;
         }
         default:
@@ -206,9 +210,117 @@ void DebugServices::CheckWatchpoints(std::vector<std::string> *name, std::vector
   }
 }
 
+#ifdef OFFLINE_DBG_MODE
+void DebugServices::ReadDumpedTensor(std::vector<std::string> name, std::vector<std::string> backend_name,
+                                   std::vector<unsigned int> slot, std::vector<unsigned int> device_id,
+                                   std::vector<unsigned int> iteration, std::vector<std::shared_ptr<TensorData>> *result_list) {
+  for (unsigned int i = 0; i < name.size(); i++) {
+    // form prefix of the tensor file to read from graph pb node name
+    std::string dump_style_kernel_name = name[i];
+    const std::string strsrc = "/";
+    const std::string strdst = "--";
+    std::string::size_type pos = 0;
+    std::string::size_type srclen = strsrc.size();
+    std::string::size_type dstlen = strdst.size();
+    while ((pos = dump_style_kernel_name.find(strsrc, pos)) != std::string::npos) {
+      dump_style_kernel_name.replace(pos, srclen, strdst);
+      pos += dstlen;
+    }
+
+    std::string specific_dump_dir = dump_dir + "/device_" + std::to_string(device_id[i]) + "/iteration_" + std::to_string(iteration[i]);
+    std::string prefix_dump_file_name =  dump_style_kernel_name + "_output_" + std::to_string(slot[i]);
+
+    // search files in dir for the one that meets the filename prefix and read the file into memory
+    DIR *d;
+    d = opendir(specific_dump_dir.c_str());
+    std::vector<char> *buffer = NULL;
+    std::string type_name = "";
+    std::vector<int64_t> shape;
+    unsigned long data_size = 0;
+    if (d != nullptr) {
+      struct dirent *dir = nullptr;
+      while ((dir = readdir(d)) != NULL) {
+        if (dir->d_type == DT_REG) {
+          std::string file_name = dir->d_name;
+          std::size_t found = file_name.rfind(prefix_dump_file_name, 0);
+          if (found != 0) {
+            continue;
+          }
+
+          // found a file, now get the shape and type
+          // find "_shape_" in the filename
+          std::string shape_delimiter = "_shape_";
+          unsigned int str_pos = file_name.find(shape_delimiter) + shape_delimiter.length();
+
+          // read numbers with '_' delimter until you read a non-number, that will be the type name
+          bool number_found = true;
+          std::string delimiter = "_";
+          while(number_found) {
+            unsigned int end_pos = file_name.find(delimiter, str_pos);
+            std::string item = file_name.substr(str_pos, end_pos-str_pos);
+            bool is_number = !item.empty() && std::find_if(item.begin(), 
+                              item.end(), [](unsigned char c) { return !std::isdigit(c); }) == item.end();
+            
+            if(is_number) {
+              shape.push_back(std::stoul(item));
+              str_pos = end_pos + 1;
+            } else {
+              type_name = item;
+              number_found = false;
+            }
+          }
+
+          // read the tensor data from the file
+          std::string file_path = specific_dump_dir + "/" + file_name;
+          std::ifstream infile;
+          infile.open(file_path.c_str(), std::ios::binary | std::ios::ate);
+          if (!infile.is_open()) {
+            MS_LOG(ERROR) << "Failed to open bin file " << file_name;
+            break;
+          }
+          unsigned long file_size = infile.tellg();
+          infile.seekg(0, std::ios::beg);
+          buffer = new std::vector<char>(file_size);
+          if (!infile.read(buffer->data(), file_size)) {
+            MS_LOG(ERROR) << "Failed to read in bin file " << file_name;
+            break;
+          }
+          data_size = file_size;
+          infile.close();
+        }
+      }
+    } else {
+      MS_LOG(INFO) << "directory does not exist!";
+    }
+    closedir(d);
+
+    // call LoadNewTensor to store tensor in internal cache
+    auto tensor_data = std::make_shared<TensorData>();
+    tensor_data->SetName(backend_name[i]);
+    tensor_data->SetExecutionOrder(0);
+    tensor_data->SetSlot(slot[i]);
+    if (data_size) {
+      tensor_data->SetDataPtr(buffer->data());
+    }
+    else {
+      tensor_data->SetDataPtr(NULL);
+    }
+    tensor_data->SetByteSize(data_size);
+    tensor_data->SetType(type_name);
+    tensor_data->SetShape(shape);
+    if (data_size) {
+      tensor_loader_->LoadNewTensor(tensor_data, false);
+    }
+
+    // add to result_list
+    result_list->push_back(tensor_data);  
+  }                           
+}
+#endif
+
 void DebugServices::ReadNodesTensors(std::vector<std::string> name, std::vector<std::string> *ret_name,
                                      std::vector<char *> *data_ptr, std::vector<ssize_t> *data_size,
-                                     std::vector<TypePtr> *dtype, std::vector<std::vector<int64_t>> *shape) {
+                                     std::vector<unsigned int> *dtype, std::vector<std::vector<int64_t>> *shape) {
   std::vector<std::tuple<std::string, std::shared_ptr<TensorData>>> result_list;
   tensor_loader_->SearchTensors(name, &result_list);
 
@@ -217,13 +329,14 @@ void DebugServices::ReadNodesTensors(std::vector<std::string> name, std::vector<
       continue;
     }
     ret_name->push_back(std::get<0>(result));
-    data_ptr->push_back(reinterpret_cast<char *>(std::get<1>(result)->GetTensor()->data_c()));
-    data_size->push_back(std::get<1>(result)->GetTensor()->data().nbytes());
-    dtype->push_back(std::get<1>(result)->GetTensor()->Dtype());
-    shape->push_back(std::get<1>(result)->GetTensor()->shape());
+    data_ptr->push_back(reinterpret_cast<char *>(std::get<1>(result)->GetDataPtr()));
+    data_size->push_back(std::get<1>(result)->GetByteSize());
+    dtype->push_back(std::get<1>(result)->GetType());
+    shape->push_back(std::get<1>(result)->GetShape());
   }
 }
 
+#ifdef ONLINE_DBG_MODE
 bool DebugServices::IsWatchPoint(const std::string &kernel_name, const CNodePtr &kernel) const {
   bool ret = false;
   for (auto w_table_item : watchpoint_table) {
@@ -256,6 +369,7 @@ bool DebugServices::IsWatchPointNodeInput(const std::string &w_name, const CNode
     return false;
   }
 }
+#endif
 
 void DebugServices::EmptyTensor() { tensor_loader_->EmptyTensor(); }
 
@@ -273,6 +387,7 @@ void DebugServices::EmptyPrevTensor() { tensor_loader_->EmptyPrevTensor(); }
 
 void DebugServices::EmptyCurrentTensor() { tensor_loader_->EmptyCurrentTensor(); }
 
+#ifdef ONLINE_DBG_MODE 
 bool DebugServices::DumpTensorToFile(const std::string &tensor_name, bool trans_flag, const std::string &filepath,
                                      const std::string &host_fmt, const std::vector<int64_t> &host_shape,
                                      TypeId host_type, TypeId addr_type_id, const std::string &addr_format,
@@ -280,6 +395,7 @@ bool DebugServices::DumpTensorToFile(const std::string &tensor_name, bool trans_
   return tensor_loader_->DumpTensorToFile(tensor_name, trans_flag, filepath, host_fmt, host_shape, host_type,
                                           addr_type_id, addr_format, slot);
 }
+#endif
 
 bool DebugServices::LoadNewTensor(const std::shared_ptr<TensorData> &tensor, bool keep_prev) {
   return tensor_loader_->LoadNewTensor(tensor, keep_prev);
@@ -298,6 +414,7 @@ void DebugServices::ResetLoadedTensors() {
   tensor_loader_->SwapCurrentPrev();
 }
 
+#ifdef ONLINE_DBG_MODE
 std::vector<std::shared_ptr<TensorData>> DebugServices::GetNodeTensor(const CNodePtr &kernel) {
   MS_EXCEPTION_IF_NULL(kernel);
   std::vector<std::shared_ptr<TensorData>> result;
@@ -310,6 +427,8 @@ std::vector<std::shared_ptr<TensorData>> DebugServices::GetNodeTensor(const CNod
   }
   return result;
 }
+#endif
+
 bool DebugServices::TensorExistsInCurrent(std::string tensor_name) {
   return tensor_loader_->TensorExistsInCurrent(tensor_name);
 }
@@ -317,4 +436,14 @@ void DebugServices::MoveTensorCurrentToPrev(std::string tensor_name) {
   tensor_loader_->MoveTensorCurrentToPrev(tensor_name);
 }
 
+void DebugServices::SetDumpDir(std::string dump_dir) {
+  this->dump_dir = dump_dir;
+}
+
+std::string DebugServices::GetDumpDir() {
+  return dump_dir;
+}
+
+#ifdef ONLINE_DBG_MODE 
 }  // namespace mindspore
+#endif

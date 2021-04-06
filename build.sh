@@ -641,6 +641,10 @@ build_lite()
     fi
 }
 
+build_offline_debugger() {
+  g++ -Wall -shared -std=c++17 -fPIC -fvisibility=hidden $(python3 -m pybind11 --includes) ${BASEPATH}/mindspore/ccsrc/debug/debugger/offline_debug/offline_logger.cc  ${BASEPATH}/mindspore/ccsrc/debug/debugger/offline_debug/dbg_services.cc ${BASEPATH}/mindspore/ccsrc/debug/debugger/offline_debug/mi_pybind_register.cc ${BASEPATH}/mindspore/ccsrc/debug/debugger/tensor_summary.cc ${BASEPATH}/mindspore/ccsrc/debug/debug_services.cc -I${BASEPATH}/mindspore/ccsrc -I${BASEPATH}/mindspore/ccsrc/debug -I${BASEPATH}/mindspore/core/base  -I${BASEPATH}/build/mindspore/_deps/eigen3-src -DOFFLINE_DBG_MODE -o ${BASEPATH}/mindspore/ccsrc/debug/debugger/offline_debug/_c_dbg_services$(python3-config --extension-suffix)
+}
+
 build_lite_java_arm64() {
     # build mindspore-lite arm64
     local JTARBALL=mindspore-lite-${VERSION_STR}-inference-android-aarch64
@@ -902,6 +906,7 @@ if [[ "X$COMPILE_LITE" = "Xon" ]]; then
   fi
 else
     build_mindspore
+    build_offline_debugger
 fi
 
 if [[ "X$ENABLE_MAKE_CLEAN" = "Xon" ]]; then
