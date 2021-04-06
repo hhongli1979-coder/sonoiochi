@@ -14,15 +14,15 @@
  * limitations under the License.
  */
 #include "bert_train.h"
-#include "util.h"
+#include <climits>
 #include <cstring>
 #include <fstream>
 #include <iostream>
+#include "dataset/CustomizedTokenizer.h"
 #include "include/context.h"
 #include "include/errorcode.h"
 #include "src/common/log_adapter.h"
-#include "dataset/CustomizedTokenizer.h"
-#include <climits>
+#include "util.h"
 
 static int *lable_ids = 0;
 static int *input_ids = 0;
@@ -37,8 +37,7 @@ static int total_size = 0;
 
 unsigned int seed_ = time(NULL);
 
-std::vector<int> FillBertInput(mindspore::session::TrainSession *train_session, int batch_idx,
-                               bool train_mode = true) {
+std::vector<int> FillBertInput(mindspore::session::TrainSession *train_session, int batch_idx, bool train_mode = true) {
   auto inputs = train_session->GetInputs();
   int batch_size = inputs[0]->shape()[0];
 
@@ -61,21 +60,21 @@ std::vector<int> FillBertInput(mindspore::session::TrainSession *train_session, 
       labels_vec[i] = lable_ids[batch_idx * batch_size + i];
     }
   }
-    std::ofstream  ofs("model_input_mask.bin", std::ios::binary | std::ios::out);
-    ofs.write((const char*)model_input_mask, sizeof(int) * inputs[0]->ElementsNum());
-    ofs.close();
-
-    std::ofstream  ofs1("model_input_ids.bin", std::ios::binary | std::ios::out);
-    ofs1.write((const char*)model_input_ids, sizeof(int) * inputs[1]->ElementsNum());
-    ofs1.close();
-
-    std::ofstream  ofs3("model_label_ids.bin", std::ios::binary | std::ios::out);
-    ofs3.write((const char*)model_label_ids, sizeof(int) * inputs[3]->ElementsNum());
-    ofs3.close();
-
-    std::ofstream  ofs2("model_token_id.bin", std::ios::binary | std::ios::out);
-    ofs2.write((const char*)model_token_id, sizeof(int) * inputs[2]->ElementsNum());
-    ofs2.close();
+  //  std::ofstream ofs("model_input_mask.bin", std::ios::binary | std::ios::out);
+  //  ofs.write((const char *)model_input_mask, sizeof(int) * inputs[0]->ElementsNum());
+  //  ofs.close();
+  //
+  //  std::ofstream ofs1("model_input_ids.bin", std::ios::binary | std::ios::out);
+  //  ofs1.write((const char *)model_input_ids, sizeof(int) * inputs[1]->ElementsNum());
+  //  ofs1.close();
+  //
+  //  std::ofstream ofs3("model_label_ids.bin", std::ios::binary | std::ios::out);
+  //  ofs3.write((const char *)model_label_ids, sizeof(int) * inputs[3]->ElementsNum());
+  //  ofs3.close();
+  //
+  //  std::ofstream ofs2("model_token_id.bin", std::ios::binary | std::ios::out);
+  //  ofs2.write((const char *)model_token_id, sizeof(int) * inputs[2]->ElementsNum());
+  //  ofs2.close();
   return labels_vec;
 }
 
@@ -91,6 +90,57 @@ float InferBert(TrainSession *session) {
 std::vector<int> GetBertInferRes(TrainSession *session) {
   (void)FillBertInput(session, 0, false);
   return GetInferResult(session, LABEL_CLASS);
+}
+
+int InferOnline(TrainSession *session, const std::string &input_str, const std::string &vocab_file) {
+  CustomizedTokenizer customized_tokenizer;
+  bool do_lower_case = true;
+  customized_tokenizer.init(vocab_file, do_lower_case);
+  int s_input_ids[MAX_SEQ_LENGTH];
+  int s_attention_mask[MAX_SEQ_LENGTH];
+  int s_token_type_ids[MAX_SEQ_LENGTH];
+  int len = 0;
+  customized_tokenizer.tokenize(input_str, s_input_ids, s_attention_mask, s_token_type_ids, len);
+  //  std::vector<std::vector<int>> resize_dims;
+  //  resize_dims.push_back({1, MAX_SEQ_LENGTH});
+  //  resize_dims.push_back({1, MAX_SEQ_LENGTH});
+  //  resize_dims.push_back({1, MAX_SEQ_LENGTH});
+  //  resize_dims.push_back({1});
+  //  auto ret = session->Resize(session->GetInputs(), resize_dims);
+  //  if (ret != mindspore::lite::RET_OK) {
+  //    MS_LOG(ERROR) << "Input tensor resize failed.";
+  //    std::cout << "Input tensor resize failed.";
+  //    return ret;
+  //  }
+  // not support one input,need pad to one batch
+  auto ms_inputs = session->GetInputs();
+  auto model_input_mask = reinterpret_cast<int *>(ms_inputs.at(0)->MutableData());
+  auto model_input_ids = reinterpret_cast<int *>(ms_inputs.at(1)->MutableData());
+  auto model_token_id = reinterpret_cast<int *>(ms_inputs.at(2)->MutableData());
+  auto model_label_ids = reinterpret_cast<int *>(ms_inputs.at(3)->MutableData());
+  for (int i = 0; i < BATCH_SIZE; i++) {
+    std::memcpy(model_input_mask + i * MAX_SEQ_LENGTH, s_attention_mask, MAX_SEQ_LENGTH * sizeof(int));
+    std::memcpy(model_input_ids + i * MAX_SEQ_LENGTH, s_input_ids, MAX_SEQ_LENGTH * sizeof(int));
+    std::memcpy(model_token_id + i * MAX_SEQ_LENGTH, s_token_type_ids, MAX_SEQ_LENGTH * sizeof(int));
+  }
+  std::fill(model_label_ids, model_label_ids + ms_inputs.at(3)->ElementsNum(), 0.f);
+
+  session->Eval();
+  session->RunGraph();
+  auto inputs = session->GetInputs();
+  auto outputsv = SearchOutputsForSize(session, BATCH_SIZE * LABEL_CLASS);
+  std::cout << "ouput tensor name:" << outputsv->tensor_name() << std::endl;
+  auto scores = reinterpret_cast<float *>(outputsv->MutableData());
+
+  int max_idx = 0;
+  float max_score = scores[0];
+  for (int c = 0; c < LABEL_CLASS; c++) {
+    if (scores[c] > max_score) {
+      max_score = scores[c];
+      max_idx = c;
+    }
+  }
+  return max_idx;
 }
 
 // net training function
@@ -111,7 +161,7 @@ int TrainBert(TrainSession *session, const std::string &ms_file, int batch_size,
       session->RunGraph(nullptr, nullptr);
       auto loss = GetLoss(session);
       sum_loss_per_epoch += loss;
-//      std::cout << "batch:" << k << ",loss:" << loss << std::endl;
+      //      std::cout << "batch:" << k << ",loss:" << loss << std::endl;
       sum_acc_per_epoch += CalculateAccuracy(session, lables, LABEL_CLASS);
     }
     std::cout << "epoch "
@@ -186,23 +236,23 @@ int SetBertInputs(const std::string &train_file, const std::string &vocab_file, 
     if (i >= train_size) {
       idx = rand_r(&seed_) % train_size;
     }
-    size_t pos = train_data[idx].find("\t",0);
+    size_t pos = train_data[idx].find("\t", 0);
     if (pos != std::string::npos) {
-      dataset_tuple.push_back(train_data[idx].substr(0,pos));
-      dataset_tuple.push_back(train_data[idx].substr(pos+1,train_data[idx].size()));
+      dataset_tuple.push_back(train_data[idx].substr(0, pos));
+      dataset_tuple.push_back(train_data[idx].substr(pos + 1, train_data[idx].size()));
     }
     if (dataset_tuple.size() != 2) {
-      std::cout << "train data error,must 2 word.idx::" << idx<< std::endl;
+      std::cout << "train data error,must 2 word.idx::" << idx << std::endl;
       return -1;
     }
     customized_tokenizer.tokenize(dataset_tuple[1], s_input_ids, s_attention_mask, s_token_type_ids, seq_length);
-    memcpy(input_ids + i * MAX_SEQ_LENGTH, s_input_ids, MAX_SEQ_LENGTH*sizeof(int));
-    memcpy(input_mask + i * MAX_SEQ_LENGTH, s_attention_mask, MAX_SEQ_LENGTH*sizeof(int));
-    memcpy(token_type_ids + i * MAX_SEQ_LENGTH, s_token_type_ids, MAX_SEQ_LENGTH*sizeof(int));
+    memcpy(input_ids + i * MAX_SEQ_LENGTH, s_input_ids, MAX_SEQ_LENGTH * sizeof(int));
+    memcpy(input_mask + i * MAX_SEQ_LENGTH, s_attention_mask, MAX_SEQ_LENGTH * sizeof(int));
+    memcpy(token_type_ids + i * MAX_SEQ_LENGTH, s_token_type_ids, MAX_SEQ_LENGTH * sizeof(int));
     std::string key = dataset_tuple[0];
     lable_ids[i] = labels_map[key];
   }
-std::cout<< "total train size :"<<std::endl<<std::endl;
+  std::cout << "total train size :" << std::endl << std::endl;
   return total_size;
 }
 

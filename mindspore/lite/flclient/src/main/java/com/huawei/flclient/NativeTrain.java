@@ -32,7 +32,9 @@ public  class NativeTrain {
 
     static native float infer(long sessionPtr);
 
-    static native int[]  getInferLables(long sessionPtr);
+    static native int[]  getInferLabels(long sessionPtr);
+
+    static native int getInferLabel(long sessionPtr,String inputStr,String vocabFile);
 
     static native int train(long sessionPtr,int batch_size,int epoches,int earlyStopMod);
 

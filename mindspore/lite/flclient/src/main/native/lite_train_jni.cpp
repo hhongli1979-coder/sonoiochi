@@ -256,7 +256,7 @@ extern "C" JNIEXPORT jfloat JNICALL Java_com_huawei_flclient_NativeTrain_infer(J
   return InferBert(reinterpret_cast<mindspore::session::TrainSession *>(session_ptr));
 }
 
-extern "C" JNIEXPORT jintArray JNICALL Java_com_huawei_flclient_NativeTrain_getInferLables(JNIEnv *env, jclass, jlong session_ptr) {
+extern "C" JNIEXPORT jintArray JNICALL Java_com_huawei_flclient_NativeTrain_getInferLabels(JNIEnv *env, jclass, jlong session_ptr) {
 
   std::string model_name = JstringToChar(env, model_path);
   std::vector<int> infer_result;
@@ -272,6 +272,11 @@ extern "C" JNIEXPORT jintArray JNICALL Java_com_huawei_flclient_NativeTrain_getI
   }
   env->SetIntArrayRegion(jArray, 0, infer_result.size(), jnum);
   return jArray;
+}
+
+extern "C" JNIEXPORT jint JNICALL Java_com_huawei_flclient_NativeTrain_getInferLabel(JNIEnv *env, jclass, jlong session_ptr,jstring input_str ,jstring vocab_file) {
+
+  return InferOnline(reinterpret_cast<mindspore::session::TrainSession *>(session_ptr),JstringToChar(env, input_str),JstringToChar(env, vocab_file));
 }
 
 extern "C" JNIEXPORT jint JNICALL Java_com_huawei_flclient_NativeTrain_free(JNIEnv *env, jclass, jlong session_ptr) {
