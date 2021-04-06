@@ -43,16 +43,18 @@ parser.add_argument('--num-classes', type=int, default=10, metavar='N',
                     help='number of label classes (default: 10)')
 parser.add_argument('--smoothing', type=float, default=0.1,
                     help='label smoothing (default: 0.1)')
-parser.add_argument('-b', '--batch-size', type=int, default=64, metavar='N',
+parser.add_argument('-b', '--batch-size', type=int, default=32, metavar='N',
                     help='input batch size for training (default: 32)')
 parser.add_argument('-j', '--workers', type=int, default=4, metavar='N',
                     help='how many training processes to use (default: 1)')
 parser.add_argument('--ckpt', type=str, default='./resnet20.ckpt',
                     help='model checkpoint to load')
-parser.add_argument('--GPU', action='store_true', default=True,
-                    help='Use GPU for training (default: True)')
-parser.add_argument('--dataset_sink', action='store_true', default=True)
-
+parser.add_argument('--GPU', action='store_true', default=False,
+                    help='Use GPU for training (default: False)')
+parser.add_argument('--dataset_sink', action='store_true', default=False,
+                    help='Data sink (default: False)')
+parser.add_argument('--device_id', type=int, default=0,
+                    help='Device ID (default: 0)')
 
 def main():
     """Main entrance for training"""
@@ -63,7 +65,7 @@ def main():
     # context.set_context(mode=context.PYNATIVE_MODE)
 
     if args.GPU:
-        context.set_context(device_target='GPU', device_id=1)
+        context.set_context(device_target='GPU', device_id=args.device_id)
 
     # parse model argument
     assert args.model.startswith(
