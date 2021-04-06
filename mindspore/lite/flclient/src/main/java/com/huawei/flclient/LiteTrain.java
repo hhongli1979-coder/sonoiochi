@@ -45,7 +45,11 @@ public class LiteTrain {
     }
 
     public int[] getInferLabels() {
-        return NativeTrain.getInferLables(sessionPtr);
+        return NativeTrain.getInferLabels(sessionPtr);
+    }
+
+    public int[] getInferLabel(String input_str,String vocab_file) {
+        return NativeTrain.getInferLabel(sessionPtr,input_str,vocab_file);
     }
 
     public Map<String, float[]> getFeaturesMap() {
