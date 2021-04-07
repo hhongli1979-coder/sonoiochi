@@ -35,7 +35,7 @@ parser = argparse.ArgumentParser(description='Evaluation')
 parser.add_argument('--data_path', type=str, default='/home/workspace/mindspore_dataset/',
                     metavar='DIR', help='path to dataset')
 parser.add_argument('--model', default='hournas_f_c10', type=str, metavar='MODEL',
-                    help='Name of model to train (default: "tinynet_c"')
+                    help='Name of model to train (default: "hournas_f_c10"')
 parser.add_argument('--num-classes', type=int, default=10, metavar='N',
                     help='number of label classes (default: 10)')
 parser.add_argument('--smoothing', type=float, default=0.1,
@@ -43,7 +43,7 @@ parser.add_argument('--smoothing', type=float, default=0.1,
 parser.add_argument('-b', '--batch-size', type=int, default=32, metavar='N',
                     help='input batch size for training (default: 32)')
 parser.add_argument('-j', '--workers', type=int, default=4, metavar='N',
-                    help='how many training processes to use (default: 1)')
+                    help='how many training processes to use (default: 4)')
 parser.add_argument('--ckpt', type=str, default='./nasmodel.ckpt',
                     help='model checkpoint to load')
 parser.add_argument('--GPU', action='store_true', default=False,
