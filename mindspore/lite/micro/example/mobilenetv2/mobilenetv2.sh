@@ -93,11 +93,9 @@ gen_mobile() {
     local CODEGEN_FILE="${CODEGEN_FILE_NAME}.tar.gz"
     local CODEGEN_LITE_DOWNLOAD_URL="https://ms-release.obs.cn-north-4.myhuaweicloud.com/${VERSION_STR}/MindSpore/lite/release/linux/${CODEGEN_FILE}"
 
-#    if [ ! -e ${BASEPATH}/build/${CODEGEN_FILE} ]; then
-#      wget -c -O ${BASEPATH}/build/${CODEGEN_FILE} --no-check-certificate ${CODEGEN_LITE_DOWNLOAD_URL}
-#    fi
-
-    cp ${OUTPUT_DIR}/${CODEGEN_FILE} ${BASEPATH}/build || exit 1
+    if [ ! -e ${BASEPATH}/build/${CODEGEN_FILE} ]; then
+      wget -c -O ${BASEPATH}/build/${CODEGEN_FILE} --no-check-certificate ${CODEGEN_LITE_DOWNLOAD_URL}
+    fi
 
     tar xzvf ${BASEPATH}/build/${CODEGEN_FILE} -C ${BASEPATH}/build/ || exit 1
     rm ${BASEPATH}/build/${CODEGEN_FILE} || exit 1
@@ -132,7 +130,7 @@ if [[ "${LITE_PLATFORM}" == "arm64" ]]; then
           -DANDROID_ABI="arm64-v8a" \
           -DANDROID_TOOLCHAIN_NAME="aarch64-linux-android-clang" \
           -DANDROID_NATIVE_API_LEVEL="19" \
-          -DMICRO_BUILD_ARM64=ON \
+          -DPLATFORM_ARM64=ON \
           -DPKG_PATH=${PKG_PATH} ${BENCHMARK_PATH}
 else
     cmake -DCMAKE_BUILD_TYPE=Release \

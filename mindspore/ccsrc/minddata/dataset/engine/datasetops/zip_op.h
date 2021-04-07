@@ -29,8 +29,6 @@
 
 namespace mindspore {
 namespace dataset {
-// forward declare
-class DataBuffer;
 
 class ZipOp : public PipelineOp {
  public:
@@ -76,9 +74,8 @@ class ZipOp : public PipelineOp {
   };
 
   // Constructor for ZipOp
-  // @param rows_per_buffer - number of rows in output buffer
   // @param op_connector_size - connector size
-  ZipOp(int32_t rows_per_buffer, int32_t op_connector_size);
+  explicit ZipOp(int32_t op_connector_size);
 
   // Destructor
   ~ZipOp();
@@ -110,11 +107,7 @@ class ZipOp : public PipelineOp {
 
  private:
   // Handles preprocessing of the main loop, used when starting new epoch
-  Status prepare(TensorQTable *const table);
-
-  // This function calls takes a table repeatedly adds rows to it.
-  // @param table a table of tensors to be moved into a buffer
-  Status fillBuffer(TensorQTable *const table);
+  Status prepare();
 
   // Special handle case where an empty row has been received from child iterator
   // @note - we need to drain eoe signals from all children connectors.
@@ -140,8 +133,6 @@ class ZipOp : public PipelineOp {
   Status ComputeColMap() override;
 
   int32_t children_num_;
-  int32_t rows_per_buffer_;
-  int32_t buffer_id_;
   bool draining_;
   bool eof_;
   std::vector<std::unique_ptr<ChildIterator>> child_iterators_;

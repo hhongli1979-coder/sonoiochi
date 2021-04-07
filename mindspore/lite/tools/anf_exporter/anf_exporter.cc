@@ -18,6 +18,7 @@
 #include <list>
 #include <memory>
 #include <string>
+#include <functional>
 #include <utility>
 #include <vector>
 #include <algorithm>
@@ -33,6 +34,7 @@
 #include "ops/tuple_get_item.h"
 #include "tools/converter/quant_param_holder.h"
 #include "tools/optimizer/common/gllo_utils.h"
+#include "tools/converter/quantizer/bitpacking.h"
 #include "src/tensor.h"
 #include "src/common/utils.h"
 #include "ops/op_utils.h"
@@ -233,6 +235,28 @@ void AnfExporter::RemoveIfDepend(const CNodePtr &cnode) {
   }
 }
 
+int AnfExporter::SetQuantOutputTensorType(const std::unique_ptr<schema::MetaGraphT> &meta_graph,
+                                          const std::shared_ptr<mindspore::Primitive> &primitive,
+                                          const std::unique_ptr<schema::CNodeT> &dst_node) {
+  auto first_output_index = dst_node->outputIndex[0];
+  auto first_tensor_output = meta_graph->allTensors[first_output_index].get();
+  if (dst_node->quantType == schema::QuantType_PostTraining) {
+    if (primitive->name() != mindspore::ops::kNameQuantDTypeCast) {
+      first_tensor_output->dataType = kNumberTypeInt8;
+    } else {
+      auto primc = primitive->cast<std::shared_ptr<mindspore::ops::QuantDTypeCast>>();
+      if (primc == nullptr) {
+        MS_LOG(ERROR) << "primitive is nullptr.";
+        return RET_ERROR;
+      }
+      if (primc->get_dst_t() != kNumberTypeFloat32) {
+        first_tensor_output->dataType = kNumberTypeInt8;
+      }
+    }
+  }
+  return RET_OK;
+}
+
 int AnfExporter::ConvertQuantParam(const std::unique_ptr<schema::MetaGraphT> &meta_graph,
                                    const std::shared_ptr<mindspore::Primitive> &primitive,
                                    const std::unique_ptr<schema::CNodeT> &dst_node) {
@@ -268,12 +292,21 @@ int AnfExporter::ConvertQuantParam(const std::unique_ptr<schema::MetaGraphT> &me
       auto tensor_input = meta_graph->allTensors[activate_index].get();
       if (tensor_input->quantParams.empty()) {
         for (auto input_quant_param : input_quant_params[i]) {
-          std::unique_ptr<schema::QuantParamT> input_quant_param_ptr =
-            std::make_unique<schema::QuantParamT>(input_quant_param);
+          auto input_quant_param_ptr = std::make_unique<schema::QuantParamT>(input_quant_param);
           MS_LOG(DEBUG) << "[input][" << i << "]node: " << dst_node->name << " scale: " << input_quant_param_ptr->scale
                         << " zp: " << input_quant_param_ptr->zeroPoint;
           input_quant_param_ptr->dstDtype = tensor_input->dataType;
           tensor_input->quantParams.emplace_back(std::move(input_quant_param_ptr));
+        }
+      }
+      if (!tensor_input->quantParams.empty()) {
+        int bit_num = tensor_input->quantParams.at(0)->numBits;
+        if (bit_num != 8 && bit_num != 16) {
+          auto status = DoBitPack(bit_num, tensor_input);
+          if (status != RET_OK) {
+            MS_LOG(ERROR) << "do bit pack failed. " << status;
+            return RET_ERROR;
+          }
         }
       }
     }
@@ -308,18 +341,10 @@ int AnfExporter::ConvertQuantParam(const std::unique_ptr<schema::MetaGraphT> &me
     }
   }
 
-  auto first_output_index = dst_node->outputIndex[0];
-  auto first_tensor_output = meta_graph->allTensors[first_output_index].get();
-  if (dst_node->quantType == schema::QuantType_PostTraining) {
-    if (primitive->name() != mindspore::ops::kNameQuantDTypeCast) {
-      first_tensor_output->dataType = kNumberTypeInt8;
-    } else {
-      auto primc = primitive->cast<std::shared_ptr<mindspore::ops::QuantDTypeCast>>();
-      MS_ASSERT(primc != nullptr);
-      if (primc->get_dst_t() != kNumberTypeFloat32) {
-        first_tensor_output->dataType = kNumberTypeInt8;
-      }
-    }
+  auto status = SetQuantOutputTensorType(meta_graph, primitive, dst_node);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "set quant output tensor data type failed.";
+    return RET_ERROR;
   }
   return RET_OK;
 }

@@ -32,7 +32,6 @@ endif()
 
 if(MICRO_BUILD_ARM64)
   add_compile_definitions(ENABLE_ARM64)
-  set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -march=armv8.2-a+dotprod")
 endif()
 
 if(MICRO_BUILD_ARM32A)
