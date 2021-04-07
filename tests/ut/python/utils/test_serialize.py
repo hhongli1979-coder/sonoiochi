@@ -299,6 +299,35 @@ def test_load_checkpoint_empty_file():
         load_checkpoint("empty.ckpt")
 
 
+def test_save_checkpoint_for_network_with_encryption():
+    """ test save_checkpoint for network with encryption"""
+    net = Net()
+    loss = SoftmaxCrossEntropyWithLogits(sparse=True)
+    opt = Momentum(net.trainable_params(), 0.0, 0.9, 0.0001, 1024)
+
+    loss_net = WithLossCell(net, loss)
+    train_network = TrainOneStepCell(loss_net, opt)
+    enc_key = os.urandom(16)
+    enc_mode = "AES-GCM"
+    save_checkpoint(train_network, ckpt_file_name="./encrypt_ckpt.ckpt", enc_key=enc_key, enc_mode=enc_mode)
+    with open("key.txt", "wb") as f:
+        f.write(enc_key)
+
+
+def test_load_checkpoint_with_decryption():
+    """test load cipher checkpoint"""
+    ckpt_path = "./encrypt_ckpt.ckpt"
+    key_path = "./key.txt"
+    if os.path.exists(ckpt_path) and os.path.exists(key_path):
+        net = Net()
+        with open(key_path, "rb") as f:
+            key = f.read()
+        param_dict = load_checkpoint(ckpt_path, dec_key=key, dec_mode="AES-GCM")
+        load_param_into_net(net, param_dict)
+        os.remove(ckpt_path)
+        os.remove(key_path)
+
+
 class MYNET(nn.Cell):
     """ NET definition """
 
