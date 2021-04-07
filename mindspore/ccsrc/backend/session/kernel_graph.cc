@@ -180,8 +180,8 @@ std::vector<AnfNodePtr> KernelGraph::outputs() const {
   return std::vector<AnfNodePtr>(1, graph_output);
 }
 
-void KernelGraph::VisitNodeDescendants(const AnfNodePtr &node, std::queue<AnfNodePtr> *visit_queue,
-                                       std::unordered_set<AnfNodePtr> *visited_nodes, bool comm_first) {
+void KernelGraph::EnqueueActiveNodes(const AnfNodePtr &node, std::queue<AnfNodePtr> *visit_queue,
+                                     std::unordered_set<AnfNodePtr> *visited_nodes, bool comm_first) {
   MS_EXCEPTION_IF_NULL(visit_queue);
   MS_EXCEPTION_IF_NULL(visited_nodes);
   auto it = node_output_edges_.find(node);
@@ -241,7 +241,7 @@ void KernelGraph::SetExecOrderByDefault() {
   while (!seed_nodes.empty() || !delay_comm_stack.empty()) {
     // seed nodes first, then delay comm nodes
     if (seed_nodes.empty()) {
-      VisitNodeDescendants(delay_comm_stack.top(), &communication_descendants, &visited_nodes, false);
+      EnqueueActiveNodes(delay_comm_stack.top(), &communication_descendants, &visited_nodes, false);
       delay_comm_stack.pop();
     } else {
       zero_input_nodes.push(seed_nodes.front());
@@ -272,16 +272,16 @@ void KernelGraph::SetExecOrderByDefault() {
       }
       if (optimize_comm) {
         while (!delay_comm_stack.empty()) {
-          VisitNodeDescendants(delay_comm_stack.top(), &communication_descendants, &visited_nodes, false);
+          EnqueueActiveNodes(delay_comm_stack.top(), &communication_descendants, &visited_nodes, false);
           delay_comm_stack.pop();
         }
         delay_comm_stack.push(node);
       } else if (is_fused_comm) {
         delay_comm_stack.push(node);
       } else if (is_communication_descendant) {
-        VisitNodeDescendants(node, &communication_descendants, &visited_nodes);
+        EnqueueActiveNodes(node, &communication_descendants, &visited_nodes);
       } else {
-        VisitNodeDescendants(node, &zero_input_nodes, &visited_nodes);
+        EnqueueActiveNodes(node, &zero_input_nodes, &visited_nodes);
       }
     }
   }
@@ -429,31 +429,6 @@ void KernelGraph::CheckLoop() {
   }
 }
 
-void ReSetParameterValueNodeFormatAndType(const AnfNodePtr &node, const std::string &format) {
-  MS_EXCEPTION_IF_NULL(node);
-  if (AnfAlgo::OutputAddrExist(node, 0)) {
-    return;
-  }
-  auto kernel_build_info_builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
-  MS_EXCEPTION_IF_NULL(kernel_build_info_builder);
-  kernel_build_info_builder->SetOutputsFormat({format});
-  kernel_build_info_builder->SetOutputsDeviceType({AnfAlgo::GetOutputInferDataType(node, 0)});
-  AnfAlgo::SetSelectKernelBuildInfo(kernel_build_info_builder->Build(), node.get());
-}
-
-void KernelGraph::ResetInFormat(const AnfNodePtr &node, const std::string &format) const {
-  MS_EXCEPTION_IF_NULL(node);
-  size_t input_num = AnfAlgo::GetInputTensorNum(node);
-  for (size_t i = 0; i < input_num; i++) {
-    auto in_node = AnfAlgo::GetInputNode(node->cast<CNodePtr>(), i);
-    MS_EXCEPTION_IF_NULL(in_node);
-    if ((in_node->isa<Parameter>() || in_node->isa<ValueNode>()) &&
-        AnfAlgo::GetOutputInferShape(in_node, 0).size() == k5dDims) {
-      ReSetParameterValueNodeFormatAndType(in_node, format);
-    }
-  }
-}
-
 CNodePtr KernelGraph::NewCNode(const std::vector<AnfNodePtr> &inputs) {
   auto cnode = FuncGraph::NewCNode(inputs);
   MS_EXCEPTION_IF_NULL(cnode);
@@ -463,17 +438,6 @@ CNodePtr KernelGraph::NewCNode(const std::vector<AnfNodePtr> &inputs) {
     AnfAlgo::SetNodeAttr(kIsBackendCast, MakeValue(false), cnode);
   }
   SetKernelInfoForNode(cnode);
-  if (AnfAlgo::HasNodeAttr(kAttrFormat, cnode)) {
-    auto primitive_ptr = GetCNodePrimitive(cnode);
-    MS_EXCEPTION_IF_NULL(primitive_ptr);
-    auto data_format_ptr = primitive_ptr->GetAttr(kAttrFormat);
-    MS_EXCEPTION_IF_NULL(data_format_ptr);
-    int64_t data_format;
-    bool result = CheckAndConvertUtils::GetDataFormatEnumValue(data_format_ptr, &data_format);
-    if (result && data_format == Format::NCDHW) {
-      ResetInFormat(cnode, kOpFormat_NCDHW);
-    }
-  }
   AnfAlgo::SetGraphId(graph_id_, cnode.get());
   return cnode;
 }

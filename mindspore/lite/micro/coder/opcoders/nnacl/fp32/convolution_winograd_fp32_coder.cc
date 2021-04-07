@@ -17,6 +17,7 @@
 #include <array>
 #include "nnacl/base/minimal_filtering_generator.h"
 #include "coder/log.h"
+#include "coder/opcoders/parallel.h"
 #include "coder/opcoders/file_collector.h"
 #include "coder/opcoders/serializers/nnacl_serializer/nnacl_fp32_serializer.h"
 
@@ -160,8 +161,7 @@ int ConvolutionWinogradFP32Coder::InitWeightBias() {
   MS_CHECK_RET_CODE(ret, "memset_s failed!");
   if (input_tensors_.size() == kInputSize2) {
     auto ori_bias_addr = reinterpret_cast<float *>(bias_tensor_->data_c());
-    MS_CHECK_RET_CODE(memcpy_s(new_bias_, static_cast<size_t>(out_channel_size * sizeof(float)), ori_bias_addr,
-                               static_cast<size_t>(out_channel_size * sizeof(float))),
+    MS_CHECK_RET_CODE(memcpy_s(new_bias_, new_bias_ele_size, ori_bias_addr, out_channel_size * sizeof(float)),
                       "memset_s failed!");
   } else {
     return RET_ERROR;
@@ -213,20 +213,46 @@ std::string ConvolutionWinogradFP32Coder::GetOutputTransFunc(int input_unit, int
 }
 
 int ConvolutionWinogradFP32Coder::DoCode(CoderContext *const context) {
-  std::vector<std::string> asmFiles;
+  Collect(context,
+          {
+            "nnacl/fp32/conv_winograd_fp32.h",
+            "nnacl/common_func.h",
+          },
+          {
+            "common_func.c",
+            "conv_int8.c",
+            "matmul_int8.c",
+            "pack_fp32.c",
+            "conv_winograd_fp32.c",
+            "winograd_transform.c",
+            "common_func_fp32.c",
+            "fixed_point.c",
+            "winograd_utils.c",
+            "minimal_filtering_generator.c",
+          });
   if (target_ == kARM32A) {
-    asmFiles = {
-      "MatmulFp32.S", "MatmulFp32Opt.S", "PreSum4x16Int8Peroc.S", "PreSum4x16Int8Pert.S", "IndirectGemmInt16to32_8x4.S",
-      "MatmulInt8.S"};
+    Collect(context, {}, {},
+            {
+              "MatmulFp32.S",
+              "MatmulFp32Opt.S",
+              "PreSum4x16Int8Peroc.S",
+              "PreSum4x16Int8Pert.S",
+              "IndirectGemmInt16to32_8x4.S",
+              "MatmulInt8.S",
+            });
   } else if (target_ == kARM64) {
-    asmFiles = {"MatmulFp32.S",          "MatmulFp32Opt.S",      "PreSum4x16Int8Peroc.S",       "MatVecMulFp32.S",
-                "PreSum4x16Int8Peroc.S", "PreSum4x16Int8Pert.S", "IndirectGemmInt16to32_8x4.S", "MatmulInt8.S"};
+    Collect(context, {}, {},
+            {
+              "MatmulFp32.S",
+              "MatmulFp32Opt.S",
+              "PreSum4x16Int8Peroc.S",
+              "MatVecMulFp32.S",
+              "PreSum4x16Int8Peroc.S",
+              "PreSum4x16Int8Pert.S",
+              "IndirectGemmInt16to32_8x4.S",
+              "MatmulInt8.S",
+            });
   }
-  Collect(
-    context, {"nnacl/fp32/conv_winograd_fp32.h", "nnacl/common_func.h"},
-    {"common_func.c", "conv_int8.c", "matmul_int8.c", "pack_fp32.c", "conv_winograd_fp32.c", "winograd_transform.c",
-     "common_func_fp32.c", "fixed_point.c", "winograd_utils.c", "minimal_filtering_generator.c"},
-    asmFiles);
 
   NNaclFp32Serializer code;
   // call the op function
@@ -239,9 +265,8 @@ int ConvolutionWinogradFP32Coder::DoCode(CoderContext *const context) {
        << allocator_->GetRuntimeAddr(col_buffer_) << "};\n";
   code.CodeStruct("conv_parameter", *conv_param_);
   // code operator func
-  int task_id = 0;
   code.CodeFunction("ConvWinogardFp32", input_tensor_, trans_weight_, new_bias_, output_tensor_,
-                    "tmp_buffer_address_list", task_id, "&conv_parameter", in_func_, out_func_);
+                    "tmp_buffer_address_list", kDefaultTaskId, "&conv_parameter", in_func_, out_func_);
   context->AppendCode(code.str());
   return RET_OK;
 }

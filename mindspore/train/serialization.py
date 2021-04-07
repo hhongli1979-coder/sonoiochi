@@ -18,6 +18,8 @@ import sys
 import stat
 import math
 import shutil
+import time
+import copy
 from threading import Thread, Lock
 import numpy as np
 
@@ -788,6 +790,9 @@ def _quant_export(network, *inputs, file_format, **kwargs):
     supported_formats = ['AIR', 'MINDIR']
     quant_mode_formats = ['AUTO', 'MANUAL']
 
+    quant_net = copy.deepcopy(network)
+    quant_net._create_time = int(time.time() * 1e9)
+
     mean = 127.5 if kwargs.get('mean', None) is None else kwargs['mean']
     std_dev = 127.5 if kwargs.get('std_dev', None) is None else kwargs['std_dev']
 
@@ -804,17 +809,17 @@ def _quant_export(network, *inputs, file_format, **kwargs):
     if file_format not in supported_formats:
         raise ValueError('Illegal file format {}.'.format(file_format))
 
-    network.set_train(False)
+    quant_net.set_train(False)
     if file_format == "MINDIR":
         if quant_mode == 'MANUAL':
-            exporter = quant_export.ExportManualQuantNetwork(network, mean, std_dev, *inputs, is_mindir=True)
+            exporter = quant_export.ExportManualQuantNetwork(quant_net, mean, std_dev, *inputs, is_mindir=True)
         else:
-            exporter = quant_export.ExportToQuantInferNetwork(network, mean, std_dev, *inputs, is_mindir=True)
+            exporter = quant_export.ExportToQuantInferNetwork(quant_net, mean, std_dev, *inputs, is_mindir=True)
     else:
         if quant_mode == 'MANUAL':
-            exporter = quant_export.ExportManualQuantNetwork(network, mean, std_dev, *inputs)
+            exporter = quant_export.ExportManualQuantNetwork(quant_net, mean, std_dev, *inputs)
         else:
-            exporter = quant_export.ExportToQuantInferNetwork(network, mean, std_dev, *inputs)
+            exporter = quant_export.ExportToQuantInferNetwork(quant_net, mean, std_dev, *inputs)
     deploy_net = exporter.run()
     return deploy_net
 
@@ -862,13 +867,10 @@ def parse_print(print_file_name):
                 np_type = tensor_to_np_type[data_type]
                 param_data = np.fromstring(data, np_type)
                 ms_type = tensor_to_ms_type[data_type]
-                param_dim = []
-                for dim in dims:
-                    param_dim.append(dim)
-                if param_dim:
-                    param_value = param_data.reshape(param_dim)
+                if dims and dims != [0]:
+                    param_value = param_data.reshape(dims)
                     tensor_list.append(Tensor(param_value, ms_type))
-                # Scale type
+                # Scalar type
                 else:
                     data_type_ = data_type.lower()
                     if 'float' in data_type_:
@@ -919,7 +921,6 @@ def _merge_param_with_strategy(sliced_data, parameter_name, strategy, is_even):
         raise ValueError(f"The sliced_parameters length should be equal to device_count. "
                          f"the sliced_parameters length is {len(sliced_data)} but device_count is {device_count}.")
 
-    merged_tensor = None
     if not param_split_shape:
         if not is_even:
             raise ValueError("The shape of every parameter in sliced_parameters should be the same "
@@ -1082,7 +1083,6 @@ def merge_sliced_parameter(sliced_parameters, strategy=None):
     layerwise_parallel = sliced_parameters[0].layerwise_parallel
     requires_grad = sliced_parameters[0].requires_grad
     sliced_data = [parameter.data.asnumpy() for parameter in sliced_parameters]
-    merged_parameter = None
 
     if not strategy:
         merged_tensor = Tensor(np.concatenate(sliced_data))
@@ -1158,7 +1158,7 @@ def load_distributed_checkpoint(network, checkpoint_filenames, predict_strategy=
         param_rank = rank_list[param.name][0]
         skip_merge_split = rank_list[param.name][1]
         for rank in param_rank:
-            sliced_param = _load_single_param(checkpoint_filenames[rank], param.name, dec_key, dec_mode)
+            sliced_param = load_checkpoint(checkpoint_filenames[rank], dec_key=dec_key, dec_mode=dec_mode)[param.name]
             sliced_params.append(sliced_param)
         if skip_merge_split:
             split_param = sliced_params[0]
@@ -1250,62 +1250,3 @@ def _merge_and_split(sliced_params, train_strategy, predict_strategy):
     layerwise_parallel = merged_param.layerwise_parallel
     split_param = Parameter(split_tensor, param_name, requires_grad, layerwise_parallel)
     return split_param
-
-
-def _load_single_param(ckpt_file_name, param_name, dec_key=None, dec_mode='AES-GCM'):
-    """Load a parameter from checkpoint."""
-    checkpoint_list = Checkpoint()
-
-    try:
-        if dec_key is None:
-            with open(ckpt_file_name, "rb") as f:
-                pb_content = f.read()
-        else:
-            pb_content = _decrypt(ckpt_file_name, dec_key, len(dec_key), dec_mode)
-        checkpoint_list.ParseFromString(pb_content)
-    except BaseException as e:
-        logger.error("Failed to read the checkpoint file `%s` during load single parameter,"
-                     " please check the correct of the file.", ckpt_file_name)
-        raise ValueError(e.__str__())
-
-    parameter = None
-    try:
-        param_data_list = []
-        for element_id, element in enumerate(checkpoint_list.value):
-            if element.tag != param_name:
-                continue
-            data = element.tensor.tensor_content
-            data_type = element.tensor.tensor_type
-            np_type = tensor_to_np_type[data_type]
-            ms_type = tensor_to_ms_type[data_type]
-            element_data = np.frombuffer(data, np_type)
-            param_data_list.append(element_data)
-            if (element_id == len(checkpoint_list.value) - 1) or \
-                    (element.tag != checkpoint_list.value[element_id + 1].tag):
-                param_data = np.concatenate((param_data_list), axis=0)
-                param_data_list.clear()
-                dims = element.tensor.dims
-                if dims == [0]:
-                    if 'Float' in data_type:
-                        param_data = float(param_data[0])
-                    elif 'Int' in data_type:
-                        param_data = int(param_data[0])
-                    parameter = Parameter(Tensor(param_data, ms_type), name=element.tag)
-                elif dims == [1]:
-                    parameter = Parameter(Tensor(param_data, ms_type), name=element.tag)
-                else:
-                    param_dim = []
-                    for dim in dims:
-                        param_dim.append(dim)
-                    param_value = param_data.reshape(param_dim)
-                    parameter = Parameter(Tensor(param_value, ms_type), name=element.tag)
-                break
-
-    except BaseException as e:
-        logger.error("Failed to load the checkpoint file `%s`.", ckpt_file_name)
-        raise RuntimeError(e.__str__())
-
-    if parameter is None:
-        raise ValueError(f"There is no parameter named {param_name} in this checkpoint file {ckpt_file_name}, "
-                         f"please check parameter name or checkpoint file.")
-    return parameter

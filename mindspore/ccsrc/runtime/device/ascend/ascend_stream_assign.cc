@@ -63,7 +63,6 @@ bool IsSameServer(const std::vector<uint32_t> &rank_ids) {
 
 string DoGetHcomGroup(const string &original_group) {
   string communi_parallel_mode = parallel::ParallelContext::GetInstance()->communi_parallel_mode();
-
   if (communi_parallel_mode == parallel::ALL_GROUP_PARALLEL) {
     return original_group;
   }
@@ -1380,7 +1379,7 @@ vector<CNodePtr> AscendStreamAssign::GetLastInputCnode(const NotNull<KernelGraph
   }
 
   vector<CNodePtr> final_inputs;
-  uint32_t max = 0;
+  const uint32_t max = 0;
   CNodePtr max_common_cnode = nullptr;
   for (const auto &item : result) {
     if (IsHcom(item.second.first)) {

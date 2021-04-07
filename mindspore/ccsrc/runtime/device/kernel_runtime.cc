@@ -31,6 +31,7 @@
 #include "utils/shape_utils.h"
 #include "utils/utils.h"
 #include "frontend/parallel/context.h"
+
 #if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
 #include "ps/ps_cache/ps_cache_manager.h"
 #endif
@@ -453,14 +454,18 @@ void KernelRuntime::AssignCommunicationNodeOutputMem(MemType type, const AnfNode
   std::vector<size_t> align_size_list;
   for (uint64_t mem_size : output_sizes) {
     if (AnfAlgo::OutputAddrExist(node, output_index++)) {
-      MS_LOG(INFO) << "communication op addr exist";
-      continue;
+      MS_LOG(INFO) << "Communication op " << node->fullname_with_scope() << " has output device address";
+      return;
     }
     if (context_ptr->get_param<bool>(MS_CTX_ENABLE_HCCL)) {
       mem_size = mem_manager_->GetCommonAlignSize(mem_size);
     }
     total_size += mem_size;
     align_size_list.emplace_back(mem_size);
+  }
+
+  if (align_size_list.empty()) {
+    return;
   }
 
   if (type == kReuseDynamicMem) {
@@ -532,6 +537,10 @@ void KernelRuntime::AssignCommunicationNodeInputMem(MemType type, const AnfNodeP
   for (size_t i = 0; i < input_num; ++i) {
     auto input_node_with_index = AnfAlgo::GetPrevNodeOutput(node, i);
     auto input_node = input_node_with_index.first;
+    if (AnfAlgo::OutputAddrExist(input_node, input_node_with_index.second)) {
+      MS_LOG(INFO) << "Communication op " << input_node->fullname_with_scope() << " has input device address";
+      return;
+    }
     DeviceAddressPtr address = nullptr;
     if (input_node->isa<CNode>()) {
       address = PreAssignCNodeMemory(input_node, input_node_with_index.second);
@@ -679,7 +688,14 @@ void KernelRuntime::AssignStaticMemoryValueNode(session::KernelGraph *graph) {
   MS_LOG(INFO) << "AssignStaticMemoryValueNode start";
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  for (auto &value_node : graph->graph_value_nodes()) {
+  // order the value nodes
+  std::map<std::string, ValueNodePtr> value_nodes_map;
+  for (auto &node : graph->graph_value_nodes()) {
+    value_nodes_map[node->fullname_with_scope()] = node;
+  }
+
+  for (auto &item : value_nodes_map) {
+    auto value_node = item.second;
     MS_EXCEPTION_IF_NULL(value_node);
     if (NodeOutputDeviceAddressExist(value_node, 0)) {
       MS_LOG(DEBUG) << "value_node[" << value_node->DebugString() << "] address already exist";
@@ -810,6 +826,10 @@ void KernelRuntime::AssignWorkSpaceMem(MemType type, const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(kernel_mod);
   size_t index = 0;
   for (auto &size : kernel_mod->GetWorkspaceSizeList()) {
+    if (AnfAlgo::WorkspaceAddrExist(node, index)) {
+      MS_LOG(INFO) << "Op " << node->fullname_with_scope() << " has workspace device address";
+      return;
+    }
     auto ptr = mem_manager_->MallocWorkSpaceMem(node, index, type, size);
     AnfAlgo::SetWorkspaceAddr(CreateDeviceAddress(ptr, size, "", kTypeUnknown), index, node.get());
     index++;
@@ -920,6 +940,16 @@ void KernelRuntime::GenAddrCleanLaunchArgs(const CNodePtr &cnode, AddressPtrList
   }
 }
 
+void KernelRuntime::LaunchKernelEvent(const std::vector<std::vector<std::function<void()>>> &kernel_events,
+                                      size_t index) {
+  if (index >= kernel_events.size()) {
+    return;
+  }
+  for (auto &event : kernel_events[index]) {
+    event();
+  }
+}
+
 bool KernelRuntime::LaunchKernelMod(const session::KernelGraph &graph) {
   const auto &kernels = graph.execution_order();
   std::vector<DynamicKernelPtr> dynamic_kernel_list;
@@ -931,12 +961,21 @@ bool KernelRuntime::LaunchKernelMod(const session::KernelGraph &graph) {
     MS_LOG(EXCEPTION) << "The size of dynamic kernels " << dynamic_kernel_list.size()
                       << " should be equal to the size of kernels " << kernels.size();
   }
+  std::vector<std::vector<std::function<void()>>> kernel_pre_run_events;
+  std::vector<std::vector<std::function<void()>>> kernel_post_run_events;
+  auto events_iter = graph_kernel_events_map_.find(graph.graph_id());
+  if (events_iter != graph_kernel_events_map_.end()) {
+    kernel_pre_run_events = events_iter->second.first;
+    kernel_post_run_events = events_iter->second.second;
+  }
   for (size_t i = 0; i < kernels.size(); ++i) {
+    LaunchKernelEvent(kernel_pre_run_events, i);
     if (!dynamic_kernel_list.empty() && dynamic_kernel_list[i] != nullptr &&
         dynamic_kernel_list[i]->is_dynamic_shape()) {
       dynamic_kernel_list[i]->InferShape();
       dynamic_kernel_list[i]->UpdateArgs();
       dynamic_kernel_list[i]->Execute();
+
       if (!SyncStream()) {
         MS_LOG(ERROR) << "SyncStream failed";
         return false;
@@ -958,20 +997,23 @@ bool KernelRuntime::LaunchKernelMod(const session::KernelGraph &graph) {
         }
         continue;
       }
-
       AddressPtrList kernel_inputs;
       AddressPtrList kernel_workspaces;
       AddressPtrList kernel_outputs;
       GenLaunchArgs(*kernel_mod, kernel, &kernel_inputs, &kernel_workspaces, &kernel_outputs);
-
-      auto ret = kernel_mod->Launch(kernel_inputs, kernel_workspaces, kernel_outputs, stream_);
+      bool ret;
+      if (AnfAlgo::IsCommunicationOp(kernel)) {
+        ret = kernel_mod->Launch(kernel_inputs, kernel_workspaces, kernel_outputs, communication_stream_);
+      } else {
+        ret = kernel_mod->Launch(kernel_inputs, kernel_workspaces, kernel_outputs, stream_);
+      }
       if (!ret) {
         MS_LOG(ERROR) << "Launch kernel failed.";
         return false;
       }
-
       KernelLaunchProfiling(kernels[i]->fullname_with_scope());
     }
+    LaunchKernelEvent(kernel_post_run_events, i);
   }
   return true;
 }

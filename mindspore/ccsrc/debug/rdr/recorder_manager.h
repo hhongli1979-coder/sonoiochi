@@ -25,14 +25,14 @@
 #include <utility>
 
 namespace mindspore {
+// The number is the reciprocal of the golden ratio.
+const unsigned int magicConstant = 0x9e3779b9;
+const unsigned int hashShiftLeft = 6;
+const unsigned int hashShiftRight = 2;
+
 template <typename T>
 inline void hash_combine(std::size_t *seed, const T &val) {
-  // The number is the reciprocal of the golden ratio.
-  unsigned int magic_constant = 0x9e3779b9;
-
-  int shift_left = 6;
-  int shift_right = 2;
-  *seed ^= std::hash<T>()(val) + magic_constant + (*seed << shift_left) + (*seed >> shift_right);
+  *seed ^= std::hash<T>()(val) + magicConstant + (*seed << hashShiftLeft) + (*seed >> hashShiftRight);
 }
 
 template <typename T1, typename T2>
@@ -62,7 +62,8 @@ class RecorderManager {
 
   void UpdateRdrEnable();
   bool RdrEnable() const { return rdr_enable_; }
-  bool RecordObject(const BaseRecorderPtr &recorder, const bool &replace = true);
+  bool RecordObject(const BaseRecorderPtr &recorder);
+  BaseRecorderPtr GetRecorder(std::string module, std::string name);
   void TriggerAll();
   void ClearAll();
 

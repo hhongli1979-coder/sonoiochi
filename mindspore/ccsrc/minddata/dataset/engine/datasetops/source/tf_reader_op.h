@@ -31,6 +31,7 @@
 #include "minddata/dataset/core/tensor.h"
 #include "minddata/dataset/engine/data_schema.h"
 #include "minddata/dataset/engine/datasetops/parallel_op.h"
+#include "minddata/dataset/engine/datasetops/source/nonmappable_leaf_op.h"
 
 namespace dataengine {
 class Example;
@@ -51,7 +52,7 @@ class FilenameBlock;
 
 using StringIndex = AutoIndexObj<std::string>;
 
-class TFReaderOp : public ParallelOp {
+class TFReaderOp : public NonMappableLeafOp {
  public:
   class Builder {
    public:
@@ -172,7 +173,6 @@ class TFReaderOp : public ParallelOp {
   // @note The builder class should be used to call this constructor.
   // @param num_workers - number of worker threads reading data from tf_file files.
   // @param worker_connector_size - size of each internal queue.
-  // @param rows_per_buffer - number of rows that a full buffer will contain.
   // @param total_num_rows - Number of rows to read
   // @param dataset_files_list - list of filepaths for the dataset files.
   // @param data_schema - the data schema object.
@@ -180,7 +180,7 @@ class TFReaderOp : public ParallelOp {
   // @param columns_to_load - the names of the columns to load data from.
   // @param shuffle_files - whether or not to shuffle the files before reading data.
   // @param equal_rows_per_shard - whether or not to get equal rows for each process.
-  TFReaderOp(int32_t num_workers, int32_t worker_connector_size, int64_t rows_per_buffer, int64_t total_num_rows,
+  TFReaderOp(int32_t num_workers, int32_t worker_connector_size, int64_t total_num_rows,
              std::vector<std::string> dataset_files_list, std::unique_ptr<DataSchema> data_schema,
              int32_t op_connector_size, std::vector<std::string> columns_to_load, bool shuffle_files,
              int32_t num_devices, int32_t device_id, bool equal_rows_per_shard);
@@ -195,21 +195,7 @@ class TFReaderOp : public ParallelOp {
 
   // Instantiates the internal queues and connectors.
   // @return Status - the error code returned.
-  Status Init();
-
-  // Class functor operator () override.
-  // All dataset operators operate by launching a thread (see ExecutionTree). This class functor will
-  // provide the master loop that drives the logic for performing the work
-  // @return Status - the error code returned.
-  Status operator()() override;
-
-  // Overrides base class reset method. Cleans up any state info from it's previous execution and
-  // reinitializes itself so that it can be executed again, as if it was just created.
-  // @return Status - the error code returned.
-  Status Reset() override;
-
-  // Getter method
-  int64_t rows_per_buffer() const { return rows_per_buffer_; }
+  Status Init() override;
 
   // Reads all the provided tf_file files and counts the total number of rows. filenames will
   // first be sectioned into equal parts, then sections are read in parallel. If threads is
@@ -233,63 +219,28 @@ class TFReaderOp : public ParallelOp {
   static bool ValidateFirstRowCrc(const std::string &filename);
 
  private:
-  // The entry point for when workers are launched.
-  // @param worker_id - the id of the worker that is executing this function.
-  // @return Status - the error code returned.
-  Status WorkerEntry(int32_t worker_id) override;
-
-  // Pushes a control indicator onto the IOBlockQueue for each worker to consume.
-  // When the worker pops this control indicator, it will shut itself down gracefully.
-  // @return Status - the error code returned.
-  Status PostEndOfData();
-
-  // Pushes a control indicator onto the IOBlockQueue for each worker to consume. When the worker
-  // pops this control indicator, it will wait until the next epoch starts and then resume execution.
-  // @return Status - the error code returned.
-  Status PostEndOfEpoch(int32_t queue_index);
-
-  // Called asynchronously by another thread. Will wait until notified to fill the IOBlockQueue.
-  // @return Status - the error code returned.
-  Status WaitToFillIOBlockQueue();
-
-  // Notifies the thread which called WaitToFillIOBlockQueue to resume execution.
-  void NotifyToFillIOBlockQueue();
-
-  // Pops an element from a queue in IOBlockQueue.
-  // @param index - the index of the queue to pop from.
-  // @param out_block - the popped element.
-  // @return Status - the error code returned.
-  Status PopIoBlockQueue(int32_t index, std::unique_ptr<FilenameBlock> *out_block);
-
-  // Pushes an element to a queue in IOBlockQueue.
-  // @param index - the index of the queue to push to.
-  // @param io_block - the element to push onto the queue.
-  // @return Status - the error code returned.
-  Status PushIoBlockQueue(int32_t index, std::unique_ptr<FilenameBlock> &&io_block);
-
   // Reads a tf_file file and loads the data into multiple buffers.
   // @param filename - the tf_file file to read.
   // @param start_offset - the start offset of file.
   // @param end_offset - the end offset of file.
   // @param worker_id - the id of the worker that is executing this function.
   // @return Status - the error code returned.
-  Status LoadFile(const std::string &filename, const int64_t start_offset, const int64_t end_offset,
-                  const int32_t &worker_id);
+  Status LoadFile(const std::string &filename, int64_t start_offset, int64_t end_offset, int32_t worker_id) override;
 
   // Parses a single row and puts the data into a tensor table.
   // @param tf_file - the row to be parsed.
   // @param tensor_table - the tensor table to put the parsed data in.
   // @param row - the id of the row filled in the tensor table.
   // @return Status - the error code returned.
-  Status LoadExample(const dataengine::Example *tf_file, std::unique_ptr<TensorQTable> *tensor_table, int64_t row);
+  Status LoadExample(const dataengine::Example *tf_file, TensorRow *out_row);
 
   // Parses a single cell and puts the data into a tensor table.
   // @param tensor_table - the tensor table to put the parsed data in.
   // @param column_values_list - the cell to parse.
   // @param current_col - the column descriptor containing the expected shape and type of the data.
   // @return Status - the error code returned.
-  Status LoadFeature(const std::unique_ptr<TensorQTable> *tensor_table, const dataengine::Feature &column_values_list,
-                     const ColDescriptor &current_col, int64_t row, int32_t col);
+  Status LoadFeature(TensorRow *tensor_row, const dataengine::Feature &column_values_list,
+                     const ColDescriptor &current_col, int32_t col);
 
   // Reads values from a bytes list
   // @param current_col - the column descriptor containing the expected shape and type of the data.
@@ -339,6 +290,11 @@ class TFReaderOp : public ParallelOp {
   // @return int63_t - the total number of rows of files read.
   static int64_t CountTotalRowsSectioned(const std::vector<std::string> &filenames, const int64_t begin,
                                          const int64_t end);
+
+ protected:
+  Status FillIOBlockQueue(const std::vector<int64_t> &i_keys) override;
+
+ private:
   // Fill IO block queue if shuffle is true
   // @param i_keys - shuffle keys.
   // @return Status - the error code returned.
@@ -351,43 +307,18 @@ class TFReaderOp : public ParallelOp {
    */
   Status FillIOBlockNoShuffle();
 
-  // Select file and push it to the block queue.
-  // @param file_name - File name.
-  // @param start_file - If file contains the first sample of data.
-  // @param end_file - If file contains the end sample of data.
-  // @param pre_count - Total rows of previous files.
-  // @return Status - the error code returned.
-  bool NeedPushFileToBlockQueue(const std::string &file_name, int64_t *start_offset, int64_t *end_offset,
-                                const int64_t &pre_count);
-
   // Calculate number of rows in each shard.
   // @return Status - the error code returned.
-  Status CalculateNumRowsPerShard();
+  Status CalculateNumRowsPerShard() override;
 
   // Private function for computing the assignment of the column name map.
   // @return - Status
   Status ComputeColMap() override;
 
-  int32_t device_id_;
-  int32_t num_devices_;
-  int64_t rows_per_buffer_;
-  int64_t total_rows_;
   std::vector<std::string> dataset_files_list_;
   std::vector<std::string> columns_to_load_;
-  bool finished_reading_dataset_;
-  bool shuffle_files_;
   std::unique_ptr<DataSchema> data_schema_;
-  std::unique_ptr<StringIndex> filename_index_;
-  bool load_io_block_queue_;
-  bool load_jagged_connector_;
 
-  std::unique_ptr<JaggedConnector> jagged_buffer_connector_;
-  QueueList<std::unique_ptr<FilenameBlock>> io_block_queues_;
-  WaitPost io_block_queue_wait_post_;
-  std::mutex load_io_block_queue_mutex_;
-  std::map<std::string, int64_t> filename_numrows_;
-  int64_t num_rows_;
-  int64_t num_rows_per_shard_;
   bool equal_rows_per_shard_;
 };
 }  // namespace dataset

@@ -51,7 +51,8 @@ from .utils import JiebaMode, NormalizeForm, to_str, SPieceTokenizerOutType, SPi
 from .validators import check_lookup, check_jieba_add_dict, \
     check_jieba_add_word, check_jieba_init, check_with_offsets, check_unicode_script_tokenizer, \
     check_wordpiece_tokenizer, check_regex_replace, check_regex_tokenizer, check_basic_tokenizer, check_ngram, \
-    check_pair_truncate, check_to_number, check_bert_tokenizer, check_python_tokenizer, check_slidingwindow
+    check_pair_truncate, check_to_number, check_bert_tokenizer, check_python_tokenizer, check_slidingwindow, \
+    check_sentence_piece_tokenizer
 from ..core.datatypes import mstype_to_detype
 from ..core.validator_helpers import replace_none
 from ..transforms.c_transforms import TensorOperation
@@ -101,7 +102,7 @@ class JiebaTokenizer(TextTensorOperation):
             - JiebaMode.MP, tokenize with MPSegment algorithm.
             - JiebaMode.HMM, tokenize with Hiddel Markov Model Segment algorithm.
             - JiebaMode.MIX, tokenize with a mix of MPSegment and HMMSegment algorithm.
-        with_offsets (bool, optional): If or not output offsets of tokens (default=False).
+        with_offsets (bool, optional): Whether or not output offsets of tokens (default=False).
 
     Examples:
         >>> from mindspore.dataset.text import JiebaMode
@@ -185,6 +186,9 @@ class JiebaTokenizer(TextTensorOperation):
                     word2 None
                     word3 freq3
 
+                Only valid word-freq pairs in user provided file will be added into the dictionary.
+                Rows containing invalid input will be ignored. No error nor warning Status is returned.
+
         Examples:
             >>> from mindspore.dataset.text import JiebaMode
             >>> jieba_hmm_file = "/path/to/jieba/hmm/file"
@@ -220,16 +224,16 @@ class JiebaTokenizer(TextTensorOperation):
                 "user dict file {} is not exist.".format(file_path))
         real_file_path = os.path.realpath(file_path)
         file_dict = open(real_file_path)
-        data_re = re.compile('^(.+?)( [0-9]+)?$', re.U)
+        data_re = re.compile('^\\s*([^\\s*]+?)\\s*([0-9]+)?\\s*$', re.U)
         words_list = []
         for item in file_dict:
             data = item.strip()
             if not isinstance(data, str):
                 data = self.__decode(data)
-            words = data_re.match(data).groups()
-            if len(words) != 2:
-                raise ValueError(
-                    "user dict file {} format error.".format(real_file_path))
+            tmp = data_re.match(data)
+            if not tmp:
+                continue
+            words = tmp.groups()
             words_list.append(words)
         file_dict.close()
         return words_list
@@ -325,7 +329,7 @@ class SentencePieceTokenizer(TextTensorOperation):
     Args:
         mode (Union[str, SentencePieceVocab]): If the input parameter is a file, then it is of type string.
             If the input parameter is a SentencePieceVocab object, then it is of type SentencePieceVocab.
-        out_type (Union[str, int]): The type of output.
+        out_type (SPieceTokenizerOutType): The type of output, the type is int or string
 
     Examples:
         >>> from mindspore.dataset.text import SentencePieceModel, SPieceTokenizerOutType
@@ -335,7 +339,7 @@ class SentencePieceTokenizer(TextTensorOperation):
         >>> tokenizer = text.SentencePieceTokenizer(vocab, out_type=SPieceTokenizerOutType.STRING)
         >>> text_file_dataset = text_file_dataset.map(operations=tokenizer)
     """
-
+    @check_sentence_piece_tokenizer
     def __init__(self, mode, out_type):
         self.mode = mode
         self.out_type = out_type
@@ -383,18 +387,18 @@ class ToNumber(TextTensorOperation):
     """
     Tensor operation to convert every element of a string tensor to a number.
 
-    Strings are casted according to the rules specified in the following links:
+    Strings are cast according to the rules specified in the following links:
     https://en.cppreference.com/w/cpp/string/basic_string/stof,
     https://en.cppreference.com/w/cpp/string/basic_string/stoul,
     except that any strings which represent negative numbers cannot be cast to an
     unsigned integer type.
 
     Args:
-        data_type (mindspore.dtype): mindspore.dtype to be casted to. Must be
+        data_type (mindspore.dtype): mindspore.dtype to be cast to. Must be
             a numeric type.
 
     Raises:
-        RuntimeError: If strings are invalid to cast, or are out of range after being casted.
+        RuntimeError: If strings are invalid to cast, or are out of range after being cast.
 
     Examples:
         >>> import mindspore.common.dtype as mstype
@@ -451,7 +455,7 @@ class UnicodeCharTokenizer(TextTensorOperation):
     Tokenize a scalar tensor of UTF-8 string to Unicode characters.
 
     Args:
-        with_offsets (bool, optional): If or not output offsets of tokens (default=False).
+        with_offsets (bool, optional): Whether or not output offsets of tokens (default=False).
 
     Examples:
         >>> # If with_offsets=False, default output one column {["text", dtype=str]}
@@ -473,8 +477,7 @@ class UnicodeCharTokenizer(TextTensorOperation):
         return cde.UnicodeCharTokenizerOperation(self.with_offsets)
 
 
-# TODO(alexyuyue): Need to decouple WordpieceTokenizerOp to WordpieceTokenizerOperation after it's supported in C++
-class WordpieceTokenizer(cde.WordpieceTokenizerOp):
+class WordpieceTokenizer(TextTensorOperation):
     """
     Tokenize scalar token or 1-D tokens to 1-D subword tokens.
 
@@ -484,7 +487,7 @@ class WordpieceTokenizer(cde.WordpieceTokenizerOp):
         max_bytes_per_token (int, optional): Tokens exceeding this length will not be further split (default=100).
         unknown_token (str, optional): When a token cannot be found: if 'unknown_token' is empty string,
             return the token directly, else return 'unknown_token' (default='[UNK]').
-        with_offsets (bool, optional): If or not output offsets of tokens (default=False).
+        with_offsets (bool, optional): Whether or not output offsets of tokens (default=False).
 
     Examples:
         >>> vocab_list = ["book", "cholera", "era", "favor", "##ite", "my", "is", "love", "dur", "##ing", "the"]
@@ -510,8 +513,10 @@ class WordpieceTokenizer(cde.WordpieceTokenizerOp):
         self.max_bytes_per_token = max_bytes_per_token
         self.unknown_token = unknown_token
         self.with_offsets = with_offsets
-        super().__init__(self.vocab, self.suffix_indicator, self.max_bytes_per_token,
-                         self.unknown_token, self.with_offsets)
+
+    def parse(self):
+        return cde.WordpieceTokenizerOperation(self.vocab, self.suffix_indicator, self.max_bytes_per_token,
+                                               self.unknown_token, self.with_offsets)
 
 
 class PythonTokenizer:
@@ -529,6 +534,7 @@ class PythonTokenizer:
 
     @check_python_tokenizer
     def __init__(self, tokenizer):
+        self.pyfunc = tokenizer
         self.tokenizer = np.vectorize(lambda x: np.array(tokenizer(x), dtype='U'), signature='()->(n)')
         self.random = False
 
@@ -537,7 +543,10 @@ class PythonTokenizer:
             raise TypeError("input should be a NumPy array. Got {}.".format(type(in_array)))
         if in_array.dtype.type is np.bytes_:
             in_array = to_str(in_array)
-        tokens = self.tokenizer(in_array)
+        try:
+            tokens = self.tokenizer(in_array)
+        except Exception as e:
+            raise RuntimeError("Error occurred in Pyfunc [" + str(self.pyfunc.__name__) + "], error message: " + str(e))
         return tokens
 
 
@@ -567,7 +576,7 @@ if platform.system().lower() != 'windows':
                 only effective when `lower_case` is False. See NormalizeUTF8 for details (default=NormalizeForm.NONE).
             preserve_unused_token (bool, optional): If True, do not split special tokens like
                 '[CLS]', '[SEP]', '[UNK]', '[PAD]', '[MASK]' (default=True).
-            with_offsets (bool, optional): If or not output offsets of tokens (default=False).
+            with_offsets (bool, optional): Whether or not output offsets of tokens (default=False).
 
         Examples:
             >>> from mindspore.dataset.text import NormalizeForm
@@ -633,7 +642,7 @@ if platform.system().lower() != 'windows':
                 only effective when `lower_case` is False. See NormalizeUTF8 for details (default=NormalizeForm.NONE).
             preserve_unused_token (bool, optional): If True, do not split special tokens like
                 '[CLS]', '[SEP]', '[UNK]', '[PAD]', '[MASK]' (default=True).
-            with_offsets (bool, optional): If or not output offsets of tokens (default=False).
+            with_offsets (bool, optional): Whether or not output offsets of tokens (default=False).
 
         Examples:
             >>> from mindspore.dataset.text import NormalizeForm
@@ -788,7 +797,7 @@ if platform.system().lower() != 'windows':
             keep_delim_pattern (str, optional): The string matched by 'delim_pattern' can be kept as a token
                 if it can be matched by 'keep_delim_pattern'. The default value is an empty str ('')
                 which means that delimiters will not be kept as an output token (default='').
-            with_offsets (bool, optional): If or not output offsets of tokens (default=False).
+            with_offsets (bool, optional): Whether or not output offsets of tokens (default=False).
 
         Examples:
             >>> # If with_offsets=False, default output one column {["text", dtype=str]}
@@ -824,8 +833,8 @@ if platform.system().lower() != 'windows':
             UnicodeScriptTokenizer is not supported on Windows platform yet.
 
         Args:
-            keep_whitespace (bool, optional): If or not emit whitespace tokens (default=False).
-            with_offsets (bool, optional): If or not output offsets of tokens (default=False).
+            keep_whitespace (bool, optional): Whether or not emit whitespace tokens (default=False).
+            with_offsets (bool, optional): Whether or not output offsets of tokens (default=False).
 
         Examples:
             >>> # If with_offsets=False, default output one column {["text", dtype=str]}
@@ -860,7 +869,7 @@ if platform.system().lower() != 'windows':
             WhitespaceTokenizer is not supported on Windows platform yet.
 
         Args:
-            with_offsets (bool, optional): If or not output offsets of tokens (default=False).
+            with_offsets (bool, optional): Whether or not output offsets of tokens (default=False).
 
         Examples:
             >>> # If with_offsets=False, default output one column {["text", dtype=str]}

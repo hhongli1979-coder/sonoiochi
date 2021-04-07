@@ -30,6 +30,10 @@
 #include "utils/log_adapter.h"
 namespace mindspore {
 typedef std::pair<std::map<std::string, int64_t>, std::map<int64_t, std::string>> AttrConverterPair;
+typedef std::map<std::string, std::vector<int64_t>> ShapeMap;
+constexpr auto kShape = "shape";
+constexpr auto kMinShape = "min_shape";
+constexpr auto kMaxShape = "max_shape";
 
 enum CompareEnum : int64_t {
   kEqual = 1,         // ==
@@ -62,7 +66,9 @@ enum Format : int64_t {
   NC4 = 12,
   NC4HW4 = 13,
   NUM_OF_FORMAT = 14,
-  NCDHW = 15
+  NCDHW = 15,
+  NWC = 16,
+  NCW = 17
 };
 enum ActivationType : int64_t {
   NO_ACTIVATION = 0,
@@ -206,7 +212,7 @@ class CheckAndConvertUtils {
       MS_EXCEPTION(NotExistsError) << "compare_operator " << compare_operator << " cannot find in the compare map";
     }
     if (range.first >= range.second) {
-      MS_EXCEPTION(ArgumentError) << "the check range left must be larger than right number bug got [ " << range.first
+      MS_EXCEPTION(ArgumentError) << "the check range left must be smaller than right number bug got [ " << range.first
                                   << "," << range.second;
     }
     if (iter->second(arg_value, range)) {
@@ -225,12 +231,16 @@ class CheckAndConvertUtils {
                                    << " cannot find in the compare string map";
     }
     auto range_strng = iter_to_string->second;
-    buffer << range_strng.first << range.first << "," << range_strng.second << " , but got " << arg_value;
+    buffer << range_strng.first << range.first << "," << range.second << range_strng.second << " , but got "
+           << arg_value;
     MS_EXCEPTION(ValueError) << buffer.str();
   }
 
   static std::vector<int64_t> ConvertShapePtrToShape(const std::string &arg_name, const BaseShapePtr &shape,
                                                      const std::string &prim_name);
+
+  static ShapeMap ConvertShapePtrToShapeMap(const BaseShapePtr &shape);
+
   static void Check(const std::string &arg_name, int64_t arg_value, CompareEnum compare_type,
                     const std::string &value_name, int64_t value, const std::string &prim_name = "",
                     ExceptionType exception_type = ValueError);
@@ -308,6 +318,9 @@ class CheckAndConvertUtils {
   static bool GetDataFormatEnumValue(const ValuePtr &value, int64_t *enum_value);
   static void GetPadModEnumValue(const ValuePtr &value, int64_t *enum_value, bool is_upper = false);
   static bool CheckIrAttrtoOpAttr(const std::string &op_type, const std::string &attr_name, ValuePtr *const value);
+  static void CheckSummaryParam(const AbstractBasePtr &name, const AbstractBasePtr &value,
+                                const std::string &class_name);
+  static void CheckMode(const std::string &class_name);
 
  private:
   static bool IsEqualVector(const std::vector<int64_t> &vec_1, const std::vector<int64_t> &vec_2);

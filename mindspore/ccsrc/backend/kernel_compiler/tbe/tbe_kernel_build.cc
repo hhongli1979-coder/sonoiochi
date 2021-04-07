@@ -29,6 +29,7 @@
 #include "utils/ms_context.h"
 #include "runtime/dev.h"
 #include "utils/trace_base.h"
+#include "utils/ms_utils.h"
 
 namespace mindspore {
 namespace kernel {
@@ -216,6 +217,9 @@ void TbeKernelJsonCreator::GenValidInputDescJson(const std::shared_ptr<AnfNode> 
   auto ori_shape = AnfAlgo::GetPrevNodeOutputInferShape(anf_node, real_input_index);
   if (anf_node->isa<CNode>() && IsNeedChangeDefaultFormat(anf_node->cast<CNodePtr>())) {
     def_format = kOpFormat_NCDHW;
+  }
+  if (def_format == kOpFormat_NCDHW && k3DFormatSet.find(format) == k3DFormatSet.end()) {
+    format = kOpFormat_NCDHW;
   }
   if (ori_shape.empty()) {
     ori_shape.emplace_back(1);
@@ -445,6 +449,9 @@ void TbeKernelJsonCreator::GenOutputList(const std::shared_ptr<AnfNode> &anf_nod
     std::vector<int64_t> ori_shape;
     AnfAlgo::GetRealDynamicShape(AnfAlgo::GetOutputInferShape(anf_node, *output_idx), NOT_NULL(&ori_shape));
     // std::vector<size_t> ori_shape = AnfAlgo::GetOutputInferShape(anf_node, *output_idx);
+    if (def_format == kOpFormat_NCDHW && k3DFormatSet.find(format) == k3DFormatSet.end()) {
+      format = kOpFormat_NCDHW;
+    }
     if (ori_shape.empty()) {
       ori_shape.emplace_back(1);
     }
@@ -523,7 +530,11 @@ string TbeKernelJsonCreator::GetSocVersion() {
       MS_LOG(EXCEPTION) << "GetSocVersion failed.";
     }
     // Get soc version from env value.
-    const char *soc_version_env = getenv(kSOC_VERSION);
+    const char *soc_version_env = nullptr;
+    std::string str_soc_version_env = common::GetEnv(kSOC_VERSION);
+    if (!str_soc_version_env.empty()) {
+      soc_version_env = common::SafeCStr(str_soc_version_env);
+    }
     if (soc_version_env != nullptr) {
       if (std::strcmp(soc_version, soc_version_env) != 0) {
         MS_LOG(WARNING) << "SocVerison will be change.";
@@ -621,7 +632,7 @@ void TbeKernelJsonCreator::ParseAttrDefaultValue(const std::string &type, const 
   } else if (type == kVTypeStr) {
     (*attr_obj)[kJValue] = value;
   } else if (type == kVTypeBool) {
-    bool attr_value;
+    bool attr_value = false;
     std::istringstream(value) >> std::boolalpha >> attr_value;
     (*attr_obj)[kJValue] = attr_value;
   } else if (type == kVTypeFloat) {

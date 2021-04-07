@@ -90,8 +90,15 @@ int ConcatInt8Coder::DoCode(CoderContext *const context) {
   count_unit_ = thread_num_ > 1 ? UP_DIV(before_axis_size, thread_num_) : before_axis_size;
   concat_param_->count_unit_ = count_unit_;
 
-  Collect(context, {"nnacl/int8/concat_int8.h", "wrapper/int8/concat_int8_wrapper.h"},
-          {"concat_int8.c", "concat_int8_wrapper.c"});
+  Collect(context,
+          {
+            "nnacl/int8/concat_int8.h",
+            "wrapper/int8/concat_int8_wrapper.h",
+          },
+          {
+            "concat_int8.c",
+            "concat_int8_wrapper.c",
+          });
   NNaclInt8Serializer code;
 
   int in_tensor_count = input_tensors().size();
@@ -103,8 +110,8 @@ int ConcatInt8Coder::DoCode(CoderContext *const context) {
   }
   code.CodeStruct("concat_param", *concat_param_, in_tensor_count, input_tensor_->shape().size(),
                   output_tensor_->shape().size());
-  code.CodeBaseStruct("ConcatInt8Args", kRunArgs, "input_data", output_tensor_, "&concat_param", axis_,
-                      before_axis_size, count_unit_);
+  code.CodeBaseStruct<false>("ConcatInt8Args", kRunArgs, "input_data", output_tensor_, "&concat_param", axis_,
+                             before_axis_size, count_unit_);
   if (support_parallel_) {
     code.CodeFunction(kParallelLaunch, gThreadPool, "ConcatInt8Run", kRunArgsAddr, gThreadNum);
   } else {

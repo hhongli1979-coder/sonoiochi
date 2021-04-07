@@ -884,42 +884,25 @@ class BatchMatMul(MatMul):
         >>> output = batmatmul(input_x, input_y)
         >>> print(output)
         [[[[3. 3. 3. 3.]]
-
           [[3. 3. 3. 3.]]
-
           [[3. 3. 3. 3.]]
-
           [[3. 3. 3. 3.]]]
-
-
          [[[3. 3. 3. 3.]]
-
           [[3. 3. 3. 3.]]
-
           [[3. 3. 3. 3.]]
-
           [[3. 3. 3. 3.]]]]
-        >>>
         >>> input_x = Tensor(np.ones(shape=[2, 4, 3, 1]), mindspore.float32)
         >>> input_y = Tensor(np.ones(shape=[2, 4, 3, 4]), mindspore.float32)
         >>> batmatmul = ops.BatchMatMul(transpose_a=True)
         >>> output = batmatmul(input_x, input_y)
         >>> print(output)
         [[[[3. 3. 3. 3.]]
-
           [[3. 3. 3. 3.]]
-
           [[3. 3. 3. 3.]]
-
           [[3. 3. 3. 3.]]]
-
-
          [[[3. 3. 3. 3.]]
-
           [[3. 3. 3. 3.]]
-
           [[3. 3. 3. 3.]]
-
           [[3. 3. 3. 3.]]]]
     """
 
@@ -3764,8 +3747,14 @@ class Asin(PrimitiveWithInfer):
 
 
 class NMSWithMask(PrimitiveWithInfer):
-    """
-    Selects some bounding boxes in descending order of score.
+    r"""
+    When object detection problem is performed in the computer vision field, object detection algorithm generates
+    a plurality of bounding boxes. Selects some bounding boxes in descending order of score. Use the box with the
+    highest score calculate the overlap between other boxes and the current box, and delete the box based on a
+    certain threshold(IOU). The IOU is as follows,
+
+    .. math::
+        \text{IOU} = \frac{\text{Area of Overlap}}{\text{Area of Union}}
 
     Args:
         iou_threshold (float): Specifies the threshold of overlap boxes with respect to
@@ -3798,7 +3787,7 @@ class NMSWithMask(PrimitiveWithInfer):
 
     Examples:
         >>> bbox = np.array([[100.0, 100.0, 50.0, 68.0, 0.63], [150.0, 75.0, 165.0, 115.0, 0.55],
-        [12.0, 190.0, 288.0, 200.0, 0.9], [28.0, 130.0, 106.0, 172.0, 0.3]])
+        ...                  [12.0, 190.0, 288.0, 200.0, 0.9], [28.0, 130.0, 106.0, 172.0, 0.3]])
         >>> bbox[:, 2] += bbox[:, 0]
         >>> bbox[:, 3] += bbox[:, 1]
         >>> inputs = Tensor(bbox, mindspore.float32)
@@ -3881,11 +3870,10 @@ class Sign(PrimitiveWithInfer):
     r"""
     Performs sign on the tensor element-wise.
 
-    Note:
-        .. math::
-            sign(x) = \begin{cases} -1, &if\ x < 0 \cr
-            0, &if\ x = 0 \cr
-            1, &if\ x > 0\end{cases}
+    .. math::
+        sign(x) = \begin{cases} -1, &if\ x < 0 \cr
+        0, &if\ x = 0 \cr
+        1, &if\ x > 0\end{cases}
 
     Inputs:
         - **input_x** (Tensor) - The input tensor.
@@ -4494,7 +4482,7 @@ class LinSpace(PrimitiveWithInfer):
 class MatrixInverse(PrimitiveWithInfer):
     """
     Returns the inverse of the input matrix. If the matrix is irreversible, an error may be reported or an unknown
-    result may be returned
+    result may be returned.
 
     Note:
         The parameter 'adjoint' is only supporting False right now. Because complex number is not supported at present.
@@ -4503,25 +4491,33 @@ class MatrixInverse(PrimitiveWithInfer):
         adjoint (bool) : An optional bool. Default: False.
 
     Inputs:
-        - **x** (Tensor) - A matrix to be calculated.
-          types: float32, double.
+        - **x** (Tensor) - A matrix to be calculated. The matrix must be at least two dimensions, and the last two
+                           dimensions must be the same size. types: float32, float64.
 
     Outputs:
         Tensor, has the same type and shape as input `x`.
+
+    Raises:
+        TypeError: If `adjoint` is not a bool.
+        TypeError: If dtype of `x` is neither float32 nor float64.
+        ValueError: If the last two dimensions of `x` is not same size.
+        ValueError: If the dimension of `x` is less than 2.
 
     Supported Platforms:
         ``GPU``
 
     Examples:
-        >>> mindspore.set_seed(1)
-        >>> x = Tensor(np.random.uniform(-2, 2, (2, 2, 2)), mindspore.float32)
-        >>> matrix_inverse = P.MatrixInverse(adjoint=False)
+        >>> x = Tensor(np.array([[[-0.710504  , -1.1207525],
+        ...                       [-1.7651395 , -1.7576632]],
+        ...                      [[ 0.52412605,  1.9070215],
+        ...                       [ 1.3384849 ,  1.4274558]]]), mindspore.float32)
+        >>> matrix_inverse = MatrixInverse(adjoint=False)
         >>> output = matrix_inverse(x)
         >>> print(output)
-        [[[-0.39052644 -0.43528939]
-          [ 0.98761106 -0.16393748]]
-         [[ 0.52641493 -1.3895369 ]
-          [-1.0693996   1.2040523 ]]]
+        [[[ 2.408438   -1.535711  ]
+          [-2.4190936   0.97356814]]
+         [[-0.79111797  1.0569006 ]
+          [ 0.74180895 -0.2904787 ]]]
     """
 
     @prim_attr_register
@@ -4565,6 +4561,10 @@ class IndexAdd(PrimitiveWithInfer):
         TypeError: If dtype of `input_x` is not one of: float64, float32, float16, int32, int16, int8, uint8.
         TypeError: If neither `indices` nor `input_y` is a Tensor.
         TypeError: If shape of `input_y` is not same as the `input_x`.
+        ValueError: If axis is out of `input_x` rank's range.
+        ValueError: If `input_x` rank is not the same as `input_y` rank.
+        ValueError: If size of `indices` is not equal to dimension of y[axis].
+        ValueError: If `input_y`'s shape is not the same as `input_x` except the `axis`th dimension.
 
     Supported Platforms:
         ``GPU``
@@ -4612,10 +4612,11 @@ class IndexAdd(PrimitiveWithInfer):
 
     def infer_shape(self, x_shape, idx_shape, y_shape):
         validator.check("x rank", len(x_shape), "y rank", len(y_shape), Rel.EQ, self.name)
+        x_rank = len(x_shape)
+        validator.check_int_range(self.axis, -x_rank - 1, x_rank, Rel.INC_NEITHER, 'axis', self.name)
+        validator.check_equal_int(len(idx_shape), 1, "rank of idx_shape", self.name)
         validator.check("size of indices", idx_shape[0], "dimension of y[axis]", y_shape[self.axis],
                         Rel.EQ, self.name)
-        x_rank = len(x_shape)
-        validator.check_int_range(self.axis, -x_rank - 1, x_rank, Rel.INC_BOTH, 'axis', self.name)
         axis = self.axis if self.axis >= 0 else x_rank + self.axis
         for dim in range(x_rank):
             if dim != axis:

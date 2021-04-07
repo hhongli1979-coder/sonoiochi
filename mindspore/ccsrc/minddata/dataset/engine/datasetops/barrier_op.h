@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -28,7 +28,6 @@
 namespace mindspore {
 namespace dataset {
 // Forward declare
-class DataBuffer;
 class ExecutionTree;
 
 // BarrierOp class implements the Barrier operator. It will block sending of rows until a signal has
@@ -98,16 +97,13 @@ class BarrierOp : public PipelineOp {
   };
 
   // Constructor for BarrierOp
-  // @param rows_per_buffer - number of rows in output buffer
   // @param op_connector_size - connector size
   // @param condition_name - the condition name associated with this operator
   // @param condition_func - the blocking condition check per row
-  // @note - currently rows_per_buffer should = 1 for barrier.
   // The reason for this is having other values would complicate how the pipeline behaves with other operators
   // One example of such case is having batch after barrier. Batch would be waiting for data and having
   // rows per buffer in this case can result in hanging
-  BarrierOp(int32_t rows_per_buffer, int32_t op_connector_size, const std::string &condition_name,
-            py::function condition_func);
+  BarrierOp(int32_t op_connector_size, const std::string &condition_name, py::function condition_func);
 
   // Destructor
   ~BarrierOp();
@@ -139,7 +135,7 @@ class BarrierOp : public PipelineOp {
 
   // Handles preprocessing of the main loop, used when starting new epoch
   // @param table - a table of tensors to be moved into a buffer
-  Status prepare(TensorQTable *const table);
+  Status prepare();
 
   // This function calls takes a table repeatedly adds rows to it.
   // @param table - a table of tensors to be moved into a buffer
@@ -152,14 +148,10 @@ class BarrierOp : public PipelineOp {
   Status blockCond();
 
  private:
-  // clean up variable to return imcomplete buffer
+  // clean up variable to return incomplete buffer
   bool clean_up_;
   // end of file state, we stop reading data and shut down
   bool eof_;
-  // rows per buffer
-  int32_t rows_per_buffer_;
-  // buffer_id
-  int32_t buffer_id_;
   // iterator to pull new rows, we only have one child
   std::unique_ptr<ChildIterator> child_iterator_;
   // condition name, to support multiple barriers

@@ -16,6 +16,7 @@
 #ifndef MINDSPORE_CCSRC_MINDDATA_DATASET_CORE_CONFIG_MANAGER_H_
 #define MINDSPORE_CCSRC_MINDDATA_DATASET_CORE_CONFIG_MANAGER_H_
 
+#include <atomic>
 #include <ostream>
 #include <sstream>
 #include <string>
@@ -74,10 +75,6 @@ class ConfigManager {
   Status LoadFile(const std::string &settingsFile);
 
   // getter function
-  // @return The rows per buffer setting
-  int32_t rows_per_buffer() const { return rows_per_buffer_; }
-
-  // getter function
   // @return The number of workers setting
   int32_t num_parallel_workers() const { return num_parallel_workers_; }
 
@@ -110,10 +107,6 @@ class ConfigManager {
   /// getter function
   /// \return auto_num_workers_
   bool auto_num_workers() const { return auto_num_workers_; }
-
-  // setter function
-  // @param rows_per_buffer - The setting to apply to the config
-  void set_rows_per_buffer(int32_t rows_per_buffer);
 
   // setter function
   // @param num_parallel_workers - The setting to apply to the config
@@ -179,6 +172,22 @@ class ConfigManager {
   int32_t monitor_sampling_interval() const { return monitor_sampling_interval_; }
 
   // setter function
+  // @param stop_profiler - The setting to apply to the config
+  void stop_dataset_profiler(bool stop_profiler);
+
+  // getter function
+  // @return The status of stop profiler
+  bool stop_profiler_status() const { return stop_profiler_; }
+
+  // setter function
+  // @param file_ready - The setting to apply to the config
+  void set_profiler_file_status(bool file_ready);
+
+  // getter function
+  // @return The status of profiler file, whether generated
+  bool get_profiler_file_status() const { return file_ready_; }
+
+  // setter function
   // @param auto_num_workers - whether assign threads to each op automatically
   void set_auto_num_workers(bool auto_num_workers) { auto_num_workers_ = auto_num_workers; }
 
@@ -213,7 +222,6 @@ class ConfigManager {
   void set_auto_worker_config_(uint8_t cfg) { auto_worker_config_ = cfg; }
 
  private:
-  int32_t rows_per_buffer_;
   int32_t num_parallel_workers_;
   int32_t worker_connector_size_;
   int32_t op_connector_size_;
@@ -223,6 +231,8 @@ class ConfigManager {
   int32_t rank_id_;
   uint32_t seed_;
   uint32_t monitor_sampling_interval_;
+  std::atomic_bool stop_profiler_;
+  std::atomic_bool file_ready_;
   uint32_t callback_timout_;
   std::string cache_host_;
   int32_t cache_port_;

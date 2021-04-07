@@ -29,7 +29,6 @@
 #include "pipeline/jit/remove_value_node_dup.h"
 #include "frontend/optimizer/optimizer.h"
 #include "frontend/optimizer/cse_pass.h"
-#include "frontend/optimizer/graph_kernel_reuse.h"
 #include "frontend/optimizer/clean.h"
 #include "frontend/optimizer/irpass.h"
 #include "frontend/optimizer/graph_transform.h"
@@ -113,8 +112,18 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
     irpass.replace_applicator_,
 
     // Miscellaneous
-    irpass.item_tuple_or_list_eliminate_,
+    irpass.tuple_list_get_item_eliminator_,
+    irpass.tuple_list_get_item_const_eliminator_,
+    irpass.tuple_list_set_item_eliminator_,
+    irpass.tuple_list_get_set_item_eliminator_,
+    irpass.tuple_list_get_item_depend_reorder_,
+    irpass.tuple_list_convert_item_index_to_positive_,
+
     irpass.env_get_item_eliminate_,
+    irpass.env_get_item_add_eliminate_,
+    irpass.env_get_set_item_eliminate_,
+    irpass.env_get_item_depend_swap_,
+
     irpass.cast_eliminate_,
     irpass.reshape_eliminate_,
     irpass.reduce_eliminate_,
@@ -147,7 +156,7 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
       irpass.incorporate_call_switch_,
       irpass.incorporate_env_getitem_bypass_recursive_,
       irpass.incorporate_env_getitem_switch_,
-      irpass.new_env_get_item_,
+      irpass.env_get_item_eliminate_,
       irpass.depend_value_elim_,
       irpass.all_reduce_const_elim_,
     },
@@ -155,16 +164,21 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
   opt::OptPassConfig a_after_grad = opt::OptPassConfig({
     irpass.inline_without_move_,
   });
-  opt::OptPassConfig a_3 = opt::OptPassConfig({
-    irpass.arithmetic_simplify2_,
-    irpass.same_eliminate_,
-    irpass.check_bprop_eliminate_,
-    irpass.switch_layer_defer_inline_,
-    irpass.replace_applicator_,
-    irpass.mirror_mini_step_elim_,
-    irpass.virtual_add_elim_,
-    irpass.row_tensor_add_zeros_like_,
-    irpass.mini_step_allgather_replace_,
+  opt::OptPassConfig a_3 = opt::OptPassConfig(
+    {
+      irpass.arithmetic_simplify2_,
+      irpass.same_eliminate_,
+      irpass.check_bprop_eliminate_,
+      irpass.switch_layer_defer_inline_,
+      irpass.replace_applicator_,
+      irpass.mirror_mini_step_elim_,
+      irpass.virtual_add_elim_,
+      irpass.row_tensor_add_zeros_like_,
+      irpass.mini_step_allgather_replace_,
+    },
+    false, true);
+  opt::OptPassConfig accelerated_algorithm = opt::OptPassConfig({
+    irpass.less_batch_normalization_,
   });
   opt::OptPassConfig virtual_dataset = opt::OptPassConfig({irpass.virtual_dataset_eliminate_});
   opt::irpass::ResolveIRPassLib resolve_irpass;
@@ -176,6 +190,7 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
   // Before adjusting map_a, check GetA1A2() and GetOptPynativeGradEpiloguePhases().
   OptPassGroupMap map_a({{"a_1", a_1},
                          {"a_2", a_2},
+                         {"accelerated_algorithm", accelerated_algorithm},
                          {"auto_parallel", opt::OptPassConfig(parallel::StepAutoParallel)},
                          {"parallel", opt::OptPassConfig(parallel::StepParallel)},
                          {"allreduce_fusion", opt::OptPassConfig(parallel::StepAllreduceFusion)},
@@ -219,7 +234,10 @@ OptPassGroupMap GetOptPassesAfterCconv(const opt::irpass::OptimizeIRPassLib &irp
 OptPassGroupMap GetOptPassesTransformGraph(const opt::irpass::OptimizeIRPassLib &irpass) {
   opt::OptPassConfig d_1 =
     opt::OptPassConfig({// Safe inlining
-                        irpass.call_graph_tuple_transform_, irpass.item_tuple_or_list_eliminate_});
+                        irpass.call_graph_tuple_transform_, irpass.tuple_list_get_item_eliminator_,
+                        irpass.tuple_list_get_item_const_eliminator_, irpass.tuple_list_set_item_eliminator_,
+                        irpass.tuple_list_get_set_item_eliminator_, irpass.tuple_list_get_item_depend_reorder_,
+                        irpass.tuple_list_convert_item_index_to_positive_});
 
   OptPassGroupMap map_a({{"d_1", d_1}, {"renormalize", opt::OptPassConfig::Renormalize()}});
 
@@ -227,13 +245,31 @@ OptPassGroupMap GetOptPassesTransformGraph(const opt::irpass::OptimizeIRPassLib 
 }
 
 OptPassGroupMap GetOptPassesB(const opt::irpass::OptimizeIRPassLib &irpass) {
-  opt::OptPassConfig b_1 = opt::OptPassConfig(
-    {irpass.zero_like_fill_zero_, irpass.item_tuple_or_list_eliminate_, irpass.float_tuple_getitem_switch_,
-     irpass.reset_defer_inline_, irpass.inline_, irpass.updatestate_eliminater_, irpass.load_eliminater_,
-     irpass.stopgrad_eliminater_, irpass.special_op_eliminate_, irpass.get_make_ref_eliminate_,
-     irpass.incorporate_env_getitem_, irpass.incorporate_env_getitem_switch_, irpass.env_get_item_eliminate_,
-     irpass.incorporate_env_getitem_switch_layer_, irpass.value_based_eliminate_, irpass.receive_eliminate_},
-    false, true);
+  opt::OptPassConfig b_1 = opt::OptPassConfig({irpass.zero_like_fill_zero_,
+                                               irpass.tuple_list_get_item_eliminator_,
+                                               irpass.tuple_list_get_item_const_eliminator_,
+                                               irpass.tuple_list_set_item_eliminator_,
+                                               irpass.tuple_list_get_set_item_eliminator_,
+                                               irpass.tuple_list_get_item_depend_reorder_,
+                                               irpass.tuple_list_convert_item_index_to_positive_,
+                                               irpass.float_tuple_getitem_switch_,
+                                               irpass.reset_defer_inline_,
+                                               irpass.inline_,
+                                               irpass.updatestate_eliminater_,
+                                               irpass.load_eliminater_,
+                                               irpass.stopgrad_eliminater_,
+                                               irpass.special_op_eliminate_,
+                                               irpass.get_make_ref_eliminate_,
+                                               irpass.incorporate_env_getitem_,
+                                               irpass.incorporate_env_getitem_switch_,
+                                               irpass.env_get_item_eliminate_,
+                                               irpass.env_get_item_add_eliminate_,
+                                               irpass.env_get_set_item_eliminate_,
+                                               irpass.env_get_item_depend_swap_,
+                                               irpass.incorporate_env_getitem_switch_layer_,
+                                               irpass.value_based_eliminate_,
+                                               irpass.receive_eliminate_},
+                                              false, true);
   opt::OptPassConfig b_2 = opt::OptPassConfig({
     irpass.replace_refkey_by_param_,
     irpass.make_ref_eliminate_,
@@ -261,12 +297,7 @@ OptPassGroupMap GetOptPassesPynativeElim(const opt::irpass::OptimizeIRPassLib &i
 }
 
 OptPassGroupMap GetOptPassesGraphKernelA(const opt::irpass::OptimizeIRPassLib &irpass) {
-  opt::OptPassConfig interface_fusion = opt::OptPassConfig({
-    irpass.mark_interface_fusion_,
-  });
   OptPassGroupMap map({
-    {"graph_kernel_reuse", opt::OptPassConfig(opt::GraphKernelReuse())},
-    {"interface_fusion", interface_fusion},
     {"renormalize", opt::OptPassConfig::Renormalize()},
     {"cse", opt::OptPassConfig(opt::CSEPass(false))},
   });

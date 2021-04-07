@@ -24,9 +24,10 @@
 #include <vector>
 
 #include "minddata/dataset/core/tensor.h"
-#include "minddata/dataset/engine/data_buffer.h"
+
 #include "minddata/dataset/engine/data_schema.h"
 #include "minddata/dataset/engine/datasetops/parallel_op.h"
+#include "minddata/dataset/engine/datasetops/source/mappable_leaf_op.h"
 #include "minddata/dataset/engine/datasetops/source/sampler/sampler.h"
 #ifndef ENABLE_ANDROID
 #include "minddata/dataset/kernels/image/image_utils.h"
@@ -46,7 +47,7 @@ class Queue;
 
 using CoordinateRow = std::vector<std::vector<float>>;
 
-class CocoOp : public ParallelOp, public RandomAccessOp {
+class CocoOp : public MappableLeafOp {
  public:
   enum class TaskType { Detection = 0, Stuff = 1, Panoptic = 2, Keypoint = 3 };
 
@@ -109,14 +110,6 @@ class CocoOp : public ParallelOp, public RandomAccessOp {
     }
 
     // Setter method.
-    // @param int32_t rows_per_buffer
-    // @return Builder setter method returns reference to the builder.
-    Builder &SetRowsPerBuffer(int32_t rows_per_buffer) {
-      builder_rows_per_buffer_ = rows_per_buffer;
-      return *this;
-    }
-
-    // Setter method.
     // @param std::shared_ptr<Sampler> sampler
     // @return Builder setter method returns reference to the builder.
     Builder &SetSampler(std::shared_ptr<SamplerRT> sampler) {
@@ -158,29 +151,17 @@ class CocoOp : public ParallelOp, public RandomAccessOp {
   // @param std::string image_folder_path - image folder path of Coco
   // @param std::string annotation_path - annotation json path of Coco
   // @param int32_t num_workers - number of workers reading images in parallel
-  // @param int32_t rows_per_buffer - number of images (rows) in each buffer
   // @param int32_t queue_size - connector queue size
   // @param int64_t num_samples - number of samples to read
   // @param bool decode - whether to decode images
   // @param std::unique_ptr<DataSchema> data_schema - the schema of the Coco dataset
   // @param std::shared_ptr<Sampler> sampler - sampler tells CocoOp what to read
   CocoOp(const TaskType &task_type, const std::string &image_folder_path, const std::string &annotation_path,
-         int32_t num_workers, int32_t rows_per_buffer, int32_t queue_size, bool decode,
-         std::unique_ptr<DataSchema> data_schema, std::shared_ptr<SamplerRT> sampler);
+         int32_t num_workers, int32_t queue_size, bool decode, std::unique_ptr<DataSchema> data_schema,
+         std::shared_ptr<SamplerRT> sampler);
 
   // Destructor
   ~CocoOp() = default;
-
-  // Worker thread pulls a number of IOBlock from IOBlock Queue, make a buffer and push it to Connector
-  // @param int32_t workerId - id of each worker
-  // @return Status The status code returned
-  Status WorkerEntry(int32_t worker_id) override;
-
-  // Main Loop of CocoOp
-  // Master thread: Fill IOBlockQueue, then goes to sleep
-  // Worker thread: pulls IOBlock from IOBlockQueue, work on it the put buffer to mOutConnector
-  // @return Status The status code returned
-  Status operator()() override;
 
   // A print method typically used for debugging
   // @param out
@@ -212,16 +193,12 @@ class CocoOp : public ParallelOp, public RandomAccessOp {
   Status GetClassIndexing(std::vector<std::pair<std::string, std::vector<int32_t>>> *output_class_indexing) override;
 
  private:
-  // Initialize Sampler, calls sampler->Init() within
-  // @return Status The status code returned
-  Status InitSampler();
-
   // Load a tensor row according to image id
   // @param row_id_type row_id - id for this tensor row
   // @param std::string image_id - image id
   // @param TensorRow row - image & target read into this tensor row
   // @return Status The status code returned
-  Status LoadTensorRow(row_id_type row_id, const std::string &image_id, TensorRow *row);
+  Status LoadTensorRow(row_id_type row_id, TensorRow *row) override;
 
   // Load a tensor row with vector which a vector to a tensor
   // @param row_id_type row_id - id for this tensor row
@@ -259,27 +236,13 @@ class CocoOp : public ParallelOp, public RandomAccessOp {
   // @return Status The status code returned
   Status ReadImageToTensor(const std::string &path, const ColDescriptor &col, std::shared_ptr<Tensor> *tensor);
 
-  // @param const std::vector<uint64_t> &keys - keys in ioblock
-  // @param std::unique_ptr<DataBuffer> db
-  // @return Status The status code returned
-  Status LoadBuffer(const std::vector<int64_t> &keys, std::unique_ptr<DataBuffer> *db);
-
   // Read annotation from Annotation folder
   // @return Status The status code returned
   Status ParseAnnotationIds();
 
-  // @param const std::shared_ptr<Tensor> &sample_ids - sample ids of tensor
-  // @param std::vector<int64_t> *keys - image id
-  // @return Status The status code returned
-  Status TraverseSampleIds(const std::shared_ptr<Tensor> &sample_ids, std::vector<int64_t> *keys);
-
   // Called first when function is called
   // @return Status The status code returned
-  Status LaunchThreadsAndInitOp();
-
-  // Reset dataset state
-  // @return Status The status code returned
-  Status Reset() override;
+  Status LaunchThreadsAndInitOp() override;
 
   // @param nlohmann::json image_tree - image tree of json
   // @param std::vector<std::string> *image_vec - image id list of json
@@ -323,12 +286,9 @@ class CocoOp : public ParallelOp, public RandomAccessOp {
   Status ComputeColMap() override;
 
   bool decode_;
-  int64_t row_cnt_;
-  int64_t buf_cnt_;
   std::string image_folder_path_;
   std::string annotation_path_;
   TaskType task_type_;
-  int32_t rows_per_buffer_;
   std::unique_ptr<DataSchema> data_schema_;
 
   std::vector<std::string> image_ids_;

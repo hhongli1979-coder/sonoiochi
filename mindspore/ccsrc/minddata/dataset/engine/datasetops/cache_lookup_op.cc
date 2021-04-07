@@ -31,7 +31,6 @@ namespace dataset {
 CacheLookupOp::Builder::Builder() : build_cache_client_(nullptr), build_sampler_(nullptr) {
   std::shared_ptr<ConfigManager> cfg = GlobalContext::config_manager();
   build_num_workers_ = cfg->num_parallel_workers();
-  rows_per_buffer_ = cfg->rows_per_buffer();
   build_op_connector_size_ = cfg->op_connector_size();
 }
 
@@ -52,8 +51,8 @@ Status CacheLookupOp::Builder::SanityCheck() const {
 // The builder "build" method creates the final object and does some init on it
 Status CacheLookupOp::Builder::Build(std::shared_ptr<CacheLookupOp> *ptr) {
   RETURN_IF_NOT_OK(SanityCheck());
-  *ptr = std::make_shared<CacheLookupOp>(build_num_workers_, build_op_connector_size_, rows_per_buffer_,
-                                         build_cache_client_, build_sampler_);
+  *ptr =
+    std::make_shared<CacheLookupOp>(build_num_workers_, build_op_connector_size_, build_cache_client_, build_sampler_);
   return Status::OK();
 }
 Status CacheLookupOp::operator()() {
@@ -96,7 +95,7 @@ void CacheLookupOp::SamplerPrint(std::ostream &out, bool show_all) const {
     // Then add our own info if any
   }
 }
-Status CacheLookupOp::GetNextSample(std::unique_ptr<DataBuffer> *out_buffer) {
+Status CacheLookupOp::GetNextSample(TensorRow *out) {
   std::vector<row_id_type> cache_miss;
   RETURN_IF_NOT_OK(keys_miss_->Pop(0, &cache_miss));
   // Ignore the case we have no cache miss, we can't return empty samples.
@@ -105,19 +104,16 @@ Status CacheLookupOp::GetNextSample(std::unique_ptr<DataBuffer> *out_buffer) {
   }
   // Special code for eoe
   if (cache_miss.at(0) == eoe_row_id) {
-    *out_buffer = std::make_unique<DataBuffer>(0, DataBuffer::kDeBFlagEOE);
+    *out = std::move(TensorRow(TensorRow::kFlagEOE));
   } else {
     std::shared_ptr<Tensor> sample_ts;
     RETURN_IF_NOT_OK(CreateSamplerTensor(&sample_ts, cache_miss.size()));
-    (*out_buffer) = std::make_unique<DataBuffer>(0, DataBuffer::kDeBFlagNone);
     auto idPtr = sample_ts->begin<int64_t>();
     for (auto i = 0; i < cache_miss.size(); ++i) {
       *idPtr = cache_miss.at(i);
       ++idPtr;
     }
-    TensorRow row;
-    row.push_back(sample_ts);
-    (*out_buffer)->set_tensor_table(std::make_unique<TensorQTable>(1, row));
+    *out = {sample_ts};
   }
   return Status::OK();
 }

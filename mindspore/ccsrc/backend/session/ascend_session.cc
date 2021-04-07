@@ -42,6 +42,7 @@
 #include "backend/optimizer/ascend/mindir/sparse_softmax_cross_entropy_with_logits_unify_mindir.h"
 #include "backend/optimizer/ascend/mindir/slice_grad_unify_mindir.h"
 #include "backend/optimizer/ascend/mindir/avg_pool_grad_unify_mindir.h"
+#include "backend/optimizer/ascend/mindir/bn_grad_unify_mindir.h"
 #include "runtime/device/kernel_adjust.h"
 #include "runtime/device/ascend/ascend_stream_assign.h"
 #include "backend/session/anf_runtime_algorithm.h"
@@ -53,6 +54,7 @@
 #include "debug/data_dump/dump_json_parser.h"
 #include "debug/tensor_load.h"
 #include "debug/anf_ir_utils.h"
+#include "backend/optimizer/graph_kernel/shape_ops_splitter.h"
 #include "backend/optimizer/graph_kernel/graph_kernel_optimization.h"
 #include "backend/session/ascend_auto_monad.h"
 #include "debug/data_dump/e2e_dump_util.h"
@@ -249,6 +251,7 @@ void AscendSession::UnifyMindIR(const KernelGraphPtr &graph) {
   }
   unify_mindir_pm->AddPass(std::make_shared<opt::DropoutUnifyMindIR1>());
   unify_mindir_pm->AddPass(std::make_shared<opt::DropoutGradUnifyMindIR>());
+  unify_mindir_pm->AddPass(std::make_shared<opt::BatchNormGradUnifyMindIR>());
 
   optimizer->AddPassManager(unify_mindir_pm);
   (void)optimizer->Optimize(graph);
@@ -569,8 +572,6 @@ void AscendSession::RunGraphImpl(const GraphId &graph_id, const std::vector<tens
   std::set<KernelGraphPtr> memo;
   SyncDataToExtraParams(NOT_NULL(kernel_graph), NOT_NULL(&memo));
   memo.clear();
-  // load input data from user input
-  LoadInputData(kernel_graph, inputs);
   if (debugger_) {
     debugger_->PreExecute(kernel_graph, graph_sum_);
   }
@@ -1513,11 +1514,6 @@ void AscendSession::UpdateRefOutputMap(NotNull<KernelGraphPtr> graph,
       graph->AddRefCorrespondPairs(item.first, item.second);
     }
   }
-}
-
-GraphId AscendSession::CompileGraphImpl(NotNull<FuncGraphPtr> func_graph, const vector<tensor::TensorPtr> &inputs) {
-  RunInfer(func_graph, inputs);
-  return CompileGraphImpl(func_graph);
 }
 
 void AscendSession::SyncStream() {

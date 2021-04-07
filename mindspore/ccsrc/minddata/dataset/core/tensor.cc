@@ -210,9 +210,21 @@ Status Tensor::CreateFromNpArray(const py::array &arr, std::shared_ptr<Tensor> *
   if (is_strided) {
     RETURN_IF_NOT_OK(CopyStridedArray((*out)->data_, data, shape, strides, (*out)->type_.SizeInBytes()));
   } else {
-    int ret_code = memcpy_s((*out)->data_, byte_size, data, byte_size);
-    if (ret_code != 0) {
-      RETURN_STATUS_UNEXPECTED("Failed to copy data into Tensor.");
+    // fix: memcpy_s will fail when byte_size > 2^31 - 1
+    uint32_t step = 0;
+    while (byte_size >= kDeMaxDim) {
+      int ret_code = memcpy_s((*out)->data_ + step * kDeMaxDim, kDeMaxDim, data + step * kDeMaxDim, kDeMaxDim);
+      if (ret_code != 0) {
+        RETURN_STATUS_UNEXPECTED("Failed to copy data into Tensor.");
+      }
+      byte_size -= kDeMaxDim;
+      step++;
+    }
+    if (byte_size > 0) {
+      int ret_code = memcpy_s((*out)->data_ + step * kDeMaxDim, byte_size, data + step * kDeMaxDim, byte_size);
+      if (ret_code != 0) {
+        RETURN_STATUS_UNEXPECTED("Failed to copy data into Tensor.");
+      }
     }
   }
 

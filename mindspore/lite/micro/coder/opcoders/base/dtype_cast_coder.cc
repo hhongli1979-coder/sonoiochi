@@ -16,9 +16,10 @@
 
 #include <string>
 #include "coder/opcoders/op_coder.h"
-#include "micro/coder/opcoders/file_collector.h"
-#include "micro/coder/opcoders/base/dtype_cast_coder.h"
-#include "micro/coder/opcoders/serializers/serializer.h"
+#include "coder/opcoders/file_collector.h"
+#include "coder/opcoders/base/dtype_cast_coder.h"
+#include "coder/opcoders/serializers/serializer.h"
+#include "coder/opcoders/parallel.h"
 
 using mindspore::schema::PrimitiveType_Cast;
 namespace mindspore::lite::micro {
@@ -35,21 +36,34 @@ int DTypeCastCoder::Prepare(CoderContext *const context) {
 }
 
 int DTypeCastCoder::DoCode(CoderContext *const context) {
-  int task_id = 0;
-  int data_num = MSMIN(stride_, data_num_ - task_id * stride_);
+  int data_num = MSMIN(stride_, data_num_ - kDefaultTaskId * stride_);
   if (data_num <= 0) {
     return RET_OK;
   }
   TypeId input_data_type = input_tensor_->data_type();
   TypeId output_data_type = output_tensor_->data_type();
 
-  std::vector<std::string> asmFiles;
+  Collect(context,
+          {
+            "nnacl/fp32/cast.h",
+          },
+          {
+            "nnacl/fp32/cast.c",
+            "nnacl/fp32/common_func.c",
+          });
   if (target_ == kARM32A) {
-    asmFiles = {"nnacl/assembly/arm32/PostFuncBiasReluC8.S", "nnacl/assembly/arm32/PostFuncBiasReluC4.S"};
+    Collect(context, {}, {},
+            {
+              "nnacl/assembly/arm32/PostFuncBiasReluC8.S",
+              "nnacl/assembly/arm32/PostFuncBiasReluC4.S",
+            });
   } else if (target_ == kARM64) {
-    asmFiles = {"nnacl/assembly/arm64/PostFuncBiasReluC8.S", "nnacl/assembly/arm64/PostFuncBiasReluC4.S"};
+    Collect(context, {}, {},
+            {
+              "nnacl/assembly/arm64/PostFuncBiasReluC8.S",
+              "nnacl/assembly/arm64/PostFuncBiasReluC4.S",
+            });
   }
-  Collect(context, {"nnacl/fp32/cast.h"}, {"nnacl/fp32/cast.c", "nnacl/fp32/common_func.c"}, asmFiles);
   Serializer code;
   if (output_data_type != kNumberTypeFloat32) {
     if (input_data_type == kNumberTypeFloat32 && output_data_type == kNumberTypeInt32) {

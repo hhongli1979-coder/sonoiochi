@@ -37,10 +37,6 @@ using mindspore::lite::RET_OK;
 
 Status ModelImpl::Build() {
   MS_LOG(DEBUG) << "Start build model.";
-  if (session_ != nullptr) {
-    MS_LOG(DEBUG) << "Model has been already built.";
-    return kSuccess;
-  }
   auto model = graph_->graph_data_->lite_model();
   if (graph_ == nullptr || graph_->graph_data_ == nullptr || model == nullptr) {
     MS_LOG(ERROR) << "Invalid graph.";
@@ -152,6 +148,11 @@ Status ModelImpl::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTen
       ResetTensorData(old_data, input_tensors);
       MS_LOG(ERROR) << "Tensor " << user_input.Name() << " has a different data type from input" << input->tensor_name()
                     << ".";
+      return kLiteInputTensorError;
+    }
+    if (user_input.Data() == nullptr) {
+      ResetTensorData(old_data, input_tensors);
+      MS_LOG(ERROR) << "Tensor " << user_input.Name() << " has no data.";
       return kLiteInputTensorError;
     }
     if (user_input.Name() != input->tensor_name()) {
@@ -388,5 +389,4 @@ Status ModelImpl::Resize(const std::vector<MSTensor> &inputs, const std::vector<
   auto ret = session_->Resize(inner_input, truncated_shape);
   return static_cast<StatusCode>(ret);
 }
-
 }  // namespace mindspore

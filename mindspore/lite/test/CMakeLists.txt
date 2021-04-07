@@ -152,11 +152,7 @@ set(TEST_LITE_SRC
         ${LITE_DIR}/src/common/file_utils.cc
         ${LITE_DIR}/src/common/utils.cc
         ${LITE_DIR}/src/common/string_util.cc
-        ${LITE_DIR}/tools/common/graph_util.cc
-        ${LITE_DIR}/tools/common/tensor_util.cc
-        ${LITE_DIR}/tools/common/node_util.cc
         ${LITE_DIR}/tools/common/flag_parser.cc
-        ${LITE_DIR}/tools/common/storage.cc
         ${LITE_DIR}/tools/benchmark/benchmark.cc
         ${LITE_DIR}/test/st/benchmark_test.cc
         ${LITE_DIR}/src/errorcode.cc
@@ -246,8 +242,11 @@ if(ENABLE_CONVERTER)
             ${LITE_DIR}/tools/optimizer/fusion/gelu_fusion.cc
             ${LITE_DIR}/tools/optimizer/fusion/tf_gelu_fusion.cc
             ${LITE_DIR}/tools/optimizer/fusion/onnx_gelu_fusion.cc
+            ${LITE_DIR}/tools/optimizer/fusion/squeeze_fusion.cc
+            ${LITE_DIR}/tools/optimizer/graph/conv1d_inout_adjust_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/weight_format_transform_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/weight_format_hardcode_pass.cc
+            ${LITE_DIR}/tools/optimizer/graph/conv1d_weight_expanding_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/clip_convert_activation_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/group_depthwise_op_convert_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/tflite_inputs_adjust_pass.cc
@@ -268,6 +267,10 @@ if(ENABLE_CONVERTER)
             ${LITE_DIR}/tools/optimizer/graph/functionalize_cond.cc
             ${LITE_DIR}/tools/optimizer/graph/inputs_adjust_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/primitive_adjust_pass.cc
+            ${LITE_DIR}/tools/common/graph_util.cc
+            ${LITE_DIR}/tools/common/tensor_util.cc
+            ${LITE_DIR}/tools/common/node_util.cc
+            ${LITE_DIR}/tools/common/storage.cc
             )
 endif()
 ### train
@@ -278,7 +281,6 @@ if(SUPPORT_TRAIN)
             ${LITE_DIR}/src/train/train_populate_parameter_v0.cc
             ${LITE_DIR}/src/train/train_session.cc
             ${LITE_DIR}/src/train/transfer_session.cc
-            ${LITE_DIR}/src/train/train_model.cc
             ${LITE_DIR}/src/lite_session.cc
             )
 else()

@@ -15,6 +15,7 @@
  */
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/softmax_parameter.h"
+using mindspore::schema::PrimitiveType_Softmax;
 
 namespace mindspore {
 namespace lite {
@@ -31,6 +32,7 @@ OpParameter *PopulateSoftmaxParameter(const void *prim) {
   auto prim_softmax = primitive->value_as_Softmax();
   if (prim_softmax->axis()->size() != 1) {
     MS_LOG(ERROR) << "axis number invalid!number: " << prim_softmax->axis()->size();
+    free(softmax_param);
     return nullptr;
   }
   softmax_param->axis_ = prim_softmax->axis()->data()[0];
@@ -38,6 +40,6 @@ OpParameter *PopulateSoftmaxParameter(const void *prim) {
 }
 }  // namespace
 
-Registry g_softmaxParameterRegistry(schema::PrimitiveType_Softmax, PopulateSoftmaxParameter, SCHEMA_CUR);
+REG_POPULATE(PrimitiveType_Softmax, PopulateSoftmaxParameter, SCHEMA_CUR)
 }  // namespace lite
 }  // namespace mindspore

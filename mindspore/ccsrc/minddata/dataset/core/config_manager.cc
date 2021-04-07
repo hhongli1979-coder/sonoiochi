@@ -31,14 +31,15 @@
 namespace mindspore {
 namespace dataset {
 ConfigManager::ConfigManager()
-    : rows_per_buffer_(kCfgRowsPerBuffer),
-      num_parallel_workers_(kCfgParallelWorkers),
+    : num_parallel_workers_(kCfgParallelWorkers),
       worker_connector_size_(kCfgWorkerConnectorSize),
       op_connector_size_(kCfgOpConnectorSize),
       rank_id_(kCfgDefaultRankId),
       seed_(kCfgDefaultSeed),
       numa_enable_(false),
       monitor_sampling_interval_(kCfgMonitorSamplingInterval),
+      stop_profiler_(false),
+      file_ready_(true),
       callback_timout_(kCfgCallbackTimeout),
       cache_host_(kCfgDefaultCacheHost),
       cache_port_(kCfgDefaultCachePort),
@@ -68,7 +69,6 @@ void ConfigManager::Print(std::ostream &out) const {
   // Don't show the test/internal ones.  Only display the main ones here.
   // fyi, boolalpha tells the output stream to write "true" and "false" for bools
   out << "\nClient config settings :"
-      << "\nDataCache Rows per buffer    : " << rows_per_buffer_
       << "\nParallelOp workers           : " << num_parallel_workers_
       << "\nParallelOp worker connector size    : " << worker_connector_size_
       << "\nSize of each Connector : " << op_connector_size_ << std::endl;
@@ -76,7 +76,6 @@ void ConfigManager::Print(std::ostream &out) const {
 
 // Private helper function that takes a nlohmann json format and populates the settings
 Status ConfigManager::FromJson(const nlohmann::json &j) {
-  set_rows_per_buffer(j.value("rowsPerBuffer", rows_per_buffer_));
   set_num_parallel_workers(j.value("numParallelWorkers", num_parallel_workers_));
   set_worker_connector_size(j.value("workerConnectorSize", worker_connector_size_));
   set_op_connector_size(j.value("opConnectorSize", op_connector_size_));
@@ -114,9 +113,6 @@ Status ConfigManager::LoadFile(const std::string &settingsFile) {
 }
 
 // Setter function
-void ConfigManager::set_rows_per_buffer(int32_t rows_per_buffer) { rows_per_buffer_ = rows_per_buffer; }
-
-// Setter function
 void ConfigManager::set_num_parallel_workers(int32_t num_parallel_workers) {
   num_parallel_workers_ = num_parallel_workers;
 }
@@ -138,6 +134,10 @@ void ConfigManager::set_numa_enable(bool numa_enable) { numa_enable_ = numa_enab
 void ConfigManager::set_seed(uint32_t seed) { seed_ = seed; }
 
 void ConfigManager::set_monitor_sampling_interval(uint32_t interval) { monitor_sampling_interval_ = interval; }
+
+void ConfigManager::stop_dataset_profiler(bool stop_profiler) { stop_profiler_ = stop_profiler; }
+
+void ConfigManager::set_profiler_file_status(bool file_ready) { file_ready_ = file_ready; }
 
 void ConfigManager::set_callback_timeout(uint32_t timeout) { callback_timout_ = timeout; }
 

@@ -26,6 +26,7 @@ import numbers
 import numpy as np
 
 from mindspore import log as logger
+from mindspore.common.initializer import Zero
 from .._utils import get_concat_offset
 from ..operations.math_ops import _infer_shape_reduce
 from ..primitive import Primitive, PrimitiveWithInfer, PrimitiveWithCheck, prim_attr_register, _run_op
@@ -36,6 +37,7 @@ from ...common import dtype as mstype
 from ...common._decorator import deprecated
 from ...common.parameter import Parameter
 from ...common.tensor import Tensor
+
 
 
 class _ScatterOp(PrimitiveWithInfer):
@@ -2067,16 +2069,16 @@ class UnsortedSegmentMin(PrimitiveWithCheck):
     """
     Computes the minimum of a tensor along segments.
 
+    Note:
+        If the segment_id i is absent in the segment_ids, then output[i] will be filled with
+        the maximum value of the input_x's type.
+
     Inputs:
         - **input_x** (Tensor) - The shape is :math:`(x_1, x_2, ..., x_R)`.
           The data type must be float16, float32 or int32.
         - **segment_ids** (Tensor) - A `1-D` tensor whose shape is :math:`(x_1)`, the value must be >= 0.
           The data type must be int32.
         - **num_segments** (int) - The value specifies the number of distinct `segment_ids`.
-
-    Note:
-        If the segment_id i is absent in the segment_ids, then output[i] will be filled with
-        the maximum value of the input_x's type.
 
     Outputs:
         Tensor, set the number of `num_segments` as `N`, the shape is :math:`(N, x_2, ..., x_R)`.
@@ -2126,16 +2128,16 @@ class UnsortedSegmentMax(PrimitiveWithCheck):
     """
     Computes the maximum along segments of a tensor.
 
+    Note:
+        If the segment_id i is absent in the segment_ids, then output[i] will be filled with
+        the minimum value of the input_x's type.
+
     Inputs:
         - **input_x** (Tensor) - The shape is :math:`(x_1, x_2, ..., x_R)`.
           The data type must be float16, float32 or int32.
         - **segment_ids** (Tensor) - A `1-D` tensor whose shape is :math:`(x_1)`, the value must be >= 0.
           The data type must be int32.
         - **num_segments** (int) - The value specifies the number of distinct `segment_ids`.
-
-    Note:
-        If the segment_id i is absent in the segment_ids, then output[i] will be filled with
-        the minimum value of the input_x's type.
 
     Outputs:
         Tensor, set the number of `num_segments` as `N`, the shape is :math:`(N, x_2, ..., x_R)`.
@@ -3015,8 +3017,13 @@ class StridedSlice(PrimitiveWithInfer):
 
         ret_shape = self._compute_slicing_shape(x['shape'], begin_v, end_v, strides_v)
 
-        value = None if all(ret_shape) else Tensor(np.array([]).reshape(ret_shape), x['dtype'].element_type(),
-                                                   check_zero_dims=False)
+        if all(ret_shape):
+            value = None
+        else:
+            init_func = Zero()
+            init_func.__enable_zero_dim__ = True
+            value = Tensor(dtype=x['dtype'].element_type(), shape=ret_shape, init=init_func)
+
         if "max_value" in x and "min_value" in x:
             validator.check_value_type("min_value", x["min_value"], [tuple, list], self.name)
             validator.check_value_type("max_value", x["max_value"], [tuple, list], self.name)
@@ -3391,7 +3398,7 @@ class ResizeNearestNeighbor(PrimitiveWithInfer):
 
 
 class GatherNd(PrimitiveWithInfer):
-    """
+    r"""
     Gathers slices from a tensor by indices.
 
     Using given indices to gather slices from a tensor with a specified shape.
@@ -3400,10 +3407,10 @@ class GatherNd(PrimitiveWithInfer):
     defines a slice of `input_x`:
 
     .. math::
-        output[(i_0, ..., i_{K-2})] = input_x[indices[(i_0, ..., i_{K-2})]]
+        output[(i_0, ..., i_{K-2})] = input\_x[indices[(i_0, ..., i_{K-2})]]
 
     The last dimension of `indices` can not more than the rank of `input_x`:
-    :math:`indices.shape[-1] <= input_x.rank`.
+    :math:`indices.shape[-1] <= input\_x.rank`.
 
     Inputs:
         - **input_x** (Tensor) - The target tensor to gather values.
@@ -3603,25 +3610,15 @@ class ScatterNdUpdate(_ScatterNdOp):
         ``Ascend`` ``CPU``
 
     Examples:
-        >>> # Example 1: Scatter [9, 0, 7, 3] by indices [3, 4, 1, 8] in a 1-D tensor
-        >>> op = ops.ScatterNd()
-        >>> indices = Tensor(np.array([3, 4, 1, 8]), mindspore.int32)
-        >>> updates = Tensor(np.array([8, 9, 7, 3]), mindspore.int32)
-        >>> shape = (10, )
-        >>> output = op(indices, updates, shape)
+        >>> np_x = np.array([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]])
+        >>> input_x = mindspore.Parameter(Tensor(np_x, mindspore.float32), name="x")
+        >>> indices = Tensor(np.array([[0, 0], [1, 1]]), mindspore.int32)
+        >>> updates = Tensor(np.array([1.0, 2.2]), mindspore.float32)
+        >>> op = ops.ScatterNdUpdate()
+        >>> output = op(input_x, indices, updates)
         >>> print(output)
-        [0 7 0 8 9 0 0 0 3 0]
-
-        >>> # Example 2: Scatter [3.2, 1.1] by indices [[0, 1], [1, 1]] in a 2-D tensor
-        >>> op = ops.ScatterNd()
-        >>> indices = Tensor(np.array([[0, 1], [1, 1]]), mindspore.int32)
-        >>> updates = Tensor(np.array([3.2, 1.1]), mindspore.float32)
-        >>> shape = (3, 3)
-        >>> output = op(indices, updates, shape)
-        >>> print(output)
-        [[0.  3.2 0. ]
-         [0.  1.1 0. ]
-         [0.  0.  0. ]]
+        [[1.   0.3   3.6]
+         [0.4  2.2  -3.2]]
     """
 
     @prim_attr_register
@@ -4622,11 +4619,11 @@ class BroadcastTo(PrimitiveWithInfer):
 
     Raises:
         TypeError: If `shape` is not a tuple.
-        ValueError: if the target and input shapes are incompatible, or if a -1 in the
-        target shape is in an invalid location.
+        ValueError: if the target and input shapes are incompatible, or if a - 1 in the target shape is in an invalid
+                    location.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> shape = (2, 3)
@@ -5153,6 +5150,9 @@ class GatherD(PrimitiveWithInfer):
     Gathers values along an axis specified by dim.
 
     For a 3-D tensor, the output is:
+
+    .. code-block::
+
         output[i][j][k] = x[index[i][j][k]][j][k]  # if dim == 0
 
         output[i][j][k] = x[i][index[i][j][k]][k]  # if dim == 1
@@ -5285,7 +5285,7 @@ class Range(PrimitiveWithCheck):
        A 1-D Tensor, with the same type as the inputs.
 
     Supported Platforms:
-        ``GPU`` `CPU`
+        ``GPU``
 
     Examples:
         >>> start = Tensor(0, mstype.int32)

@@ -25,10 +25,11 @@
 namespace mindspore::device::ascend {
 class AscendLaunchMul : public AscendLaunchKernel, public LaunchMul {
  public:
-  AscendLaunchMul(void *stream, TypeId dtype, size_t total_size, uint8_t *input1_addr)
-      : AscendLaunchKernel(stream), LaunchMul(dtype, total_size, input1_addr) {}
+  AscendLaunchMul(void *stream, TypeId dtype, size_t total_size)
+      : AscendLaunchKernel(stream), LaunchMul(dtype, total_size) {}
   ~AscendLaunchMul() override = default;
 
+  void SetInputAddr(uint8_t *input1_addr) override { input1_addr_ = input1_addr; }
   void FreeDeviceMem(void *addr) override;
   size_t AlignSizeForLaunchKernel(size_t size) override;
   uint8_t *AllocDeviceMem(size_t size) override;

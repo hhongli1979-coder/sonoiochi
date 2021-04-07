@@ -29,19 +29,16 @@
 namespace mindspore::lite {
 class DequantUtil {
  public:
-  static float *DequantWeight(lite::Tensor *input_tensor, bool);
+  static int UnPackToInt(const schema::Tensor &src_tensor, lite::Tensor *dst_tensor);
 
-  static int UnPackToInt(const schema::Tensor *input_tensor, void *weight_unpack_data);
+  static int DecodeHuffmanCode(const schema::Tensor &src_tensor, lite::Tensor *dst_tensor);
 
-  static std::map<Tensor *, std::pair<TypeId, void *>> DequantTensor(OpParameter *op_param,
-                                                                     const std::vector<Tensor *> &in_tensors,
-                                                                     TypeId data_type, bool need_restore = true);
-
-  static void RestoreTensorData(const std::map<Tensor *, std::pair<TypeId, void *>> &tensor_origin_data_map);
+  static Tensor *DequantTensor(Tensor *tensor, TypeId data_type, bool channel_first = true,
+                               TypeId dst_data_type = kNumberTypeFloat32);
 
   template <typename ST, typename DT = float>
   static DT *DequantData(lite::Tensor *input_tensor, bool channel_first = true) {
-    const auto *quant_datas = static_cast<const ST *>(input_tensor->MutableData());
+    const auto *quant_datas = static_cast<const ST *>(input_tensor->data_c());
     if (quant_datas == nullptr) {
       MS_LOG(ERROR) << "Get quant tensor failed.";
       return nullptr;
@@ -51,35 +48,19 @@ class DequantUtil {
       MS_LOG(ERROR) << "Malloc failed.";
       return nullptr;
     }
-    if (input_tensor->shape().size() == kPerBatch &&
-        input_tensor->quant_params().size() == static_cast<size_t>(input_tensor->shape().at(0))) {  // per batch matmul
-      auto per_batch_size = input_tensor->shape().at(0);
-      auto quant_param = input_tensor->quant_params();
-      for (int i = 0; i < per_batch_size; i++) {
-        auto param = quant_param.at(i);
-        auto scale = param.scale;
-        auto zero_point = param.zeroPoint;
-        auto matrix_size = input_tensor->ElementsNum() / per_batch_size;
-        for (int64_t j = 0; j < matrix_size; j++) {
-          dequant_datas[i * matrix_size + j] = static_cast<DT>((quant_datas[i * matrix_size + j] - zero_point) * scale);
-        }
-      }
-    } else if (input_tensor->quant_params().size() != kPerTensor) {
-      auto channels = static_cast<size_t>(input_tensor->Batch());
+    auto quant_param = input_tensor->quant_params();
+    if (quant_param.size() != kPerTensor) {
+      auto shapes = input_tensor->shape();
+      auto channels = quant_param.size();
       if (!channel_first) {
-        if (input_tensor->shape().size() != 2) {
-          MS_LOG(ERROR) << "unexpected shape size: " << input_tensor->shape().size();
+        if (static_cast<int>(shapes.size()) != 2 || shapes[1] != static_cast<int>(channels)) {
+          MS_LOG(ERROR) << "shape size: " << shapes.size() << " quant params size: " << channels;
+          free(dequant_datas);
           return nullptr;
         }
-        channels = input_tensor->shape()[1];
       }
-      if (input_tensor->quant_params().size() != channels) {
-        MS_LOG(ERROR) << "Quant param not equal channel num " << input_tensor->quant_params().size() << channels;
-        free(dequant_datas);
-        return nullptr;
-      }
+
       size_t per_channel_size = input_tensor->ElementsNum() / channels;
-      auto quant_param = input_tensor->quant_params();
       for (size_t i = 0; i < channels; i++) {
         auto param = quant_param.at(i);
         auto scale = param.scale;
@@ -100,7 +81,6 @@ class DequantUtil {
         }
       }
     } else {
-      auto quant_param = input_tensor->quant_params();
       auto quant_clusters = input_tensor->quant_clusters();
       auto param = quant_param.front();
       auto scale = param.scale;
@@ -138,6 +118,8 @@ class DequantUtil {
   }
 
  private:
+  static int DequantWeight(lite::Tensor *input_tensor, bool channel_first, TypeId dst_data_type = kNumberTypeFloat32);
+
   template <typename T1, typename T2>
   static void UnPackData(int origin_bit, const T2 &packed_data, std::queue<bool> *unpack_bit_data, void *unpack_int,
                          size_t *count, bool is_last) {

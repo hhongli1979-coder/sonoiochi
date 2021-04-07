@@ -39,10 +39,13 @@
 #include "tools/optimizer/graph/primitive_adjust_pass.h"
 #include "tools/optimizer/fusion/tf_gelu_fusion.h"
 #include "tools/optimizer/fusion/onnx_gelu_fusion.h"
+#include "tools/optimizer/fusion/squeeze_fusion.h"
+#include "tools/optimizer/graph/conv1d_inout_adjust_pass.h"
 #include "tools/optimizer/graph/mindir_adjust_pass.h"
 #include "tools/optimizer/graph/redundant_op_remove_pass.h"
 #include "tools/optimizer/graph/weight_format_hardcode_pass.h"
 #include "tools/optimizer/graph/weight_format_transform_pass.h"
+#include "tools/optimizer/graph/conv1d_weight_expanding_pass.h"
 #include "tools/optimizer/graph/clip_convert_activation_pass.h"
 #include "tools/optimizer/graph/group_depthwise_op_convert_pass.h"
 #include "tools/optimizer/graph/tflite_inputs_adjust_pass.h"
@@ -131,6 +134,8 @@ int AnfTransform::AddGraphPass(const std::shared_ptr<opt::GraphOptimizer> &optim
   weight_format_hardcode_pass->SetFmkType(config->fmk);
   weight_format_hardcode_pass->SetQuantType(config->quantType);
   graph_pm->AddPass(weight_format_hardcode_pass);
+  auto conv1d_weight_expanding_pass = std::make_shared<opt::Conv1DWeightExpandingPass>();
+  graph_pm->AddPass(conv1d_weight_expanding_pass);
   auto weight_format_transform_pass = std::make_shared<opt::WeightFormatTransformPass>();
   weight_format_transform_pass->SetFmkType(config->fmk);
   weight_format_transform_pass->SetQuantType(config->quantType);
@@ -196,6 +201,15 @@ int AnfTransform::RunAdjustPass(const FuncGraphPtr &old_graph, const converter::
     default:
       return RET_OK;
   }
+}
+
+int AnfTransform::AddConv1DAdjustPass(const std::shared_ptr<opt::GraphOptimizer> &optimizer,
+                                      const converter::Flags *config) {
+  auto conv1d_pm = std::make_shared<opt::PassManager>("conv1d adjust pass manager", true);
+  conv1d_pm->AddPass(std::make_shared<opt::Conv1DInOutAdjustPass>());
+  conv1d_pm->AddPass(std::make_shared<opt::SqueezeFusion>());
+  optimizer->AddPassManager(conv1d_pm);
+  return RET_OK;
 }
 
 int AnfTransform::RunMindirAdjustPass(const FuncGraphPtr &old_graph, const converter::Flags *config) {
@@ -298,10 +312,6 @@ FuncGraphPtr AnfTransform::TransformSingleFuncGraph(const FuncGraphPtr &old_grap
     MS_LOG(ERROR) << "config should be specified";
     return nullptr;
   }
-  if (old_graph->has_flag("HasTransformed")) {
-    old_graph->set_flag("HasTransformed", false);
-    return old_graph;
-  }
 
   auto status = RunPrecedingPass(old_graph, *config);
   if (status != RET_OK) {
@@ -341,6 +351,12 @@ FuncGraphPtr AnfTransform::TransformSingleFuncGraph(const FuncGraphPtr &old_grap
     return nullptr;
   }
 
+  status = AddConv1DAdjustPass(optimizer, config);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "Add conv1d adjust pass failed.";
+    return nullptr;
+  }
+
   auto new_graph = optimizer->Optimize(old_graph);
   if (new_graph == nullptr) {
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_NULL_PTR);
@@ -356,43 +372,44 @@ FuncGraphPtr AnfTransform::TransformSingleFuncGraph(const FuncGraphPtr &old_grap
   return new_graph;
 }
 
-STATUS AnfTransform::GetAllFuncGraph(const FuncGraphPtr &main_graph, FuncGraphVector *subgraphs,
-                                     std::vector<ValueNodePtr> *vnodes) {
-  auto nodes = TopoSort(main_graph->get_return());
+void AnfTransform::GetAllFuncGraph(const FuncGraphPtr &func_graph) {
+  if (func_graphs_.find(func_graph) == func_graphs_.end()) {
+    func_graphs_.insert(func_graph);
+  } else {
+    return;
+  }
+
+  auto nodes = func_graph->nodes();
   for (auto &node : nodes) {
-    auto fg = GetValueNode<FuncGraphPtr>(node);
-    if (fg) {
-      vnodes->push_back(utils::cast<ValueNodePtr>(node));
-      subgraphs->push_back(fg);
+    if (IsValueNode<FuncGraph>(node)) {
+      auto new_fg = (node->cast<ValueNodePtr>()->value())->cast<FuncGraphPtr>();
+      GetAllFuncGraph(new_fg);
+    }
+    if (utils::isa<CNodePtr>(node)) {
+      auto cnode = node->cast<CNodePtr>();
+      for (auto &input : cnode->inputs()) {
+        if (input->isa<ValueNode>()) {
+          if (IsValueNode<FuncGraph>(input)) {
+            auto new_fg = (input->cast<ValueNodePtr>()->value())->cast<FuncGraphPtr>();
+            GetAllFuncGraph(new_fg);
+          }
+        }
+      }
     }
   }
-  return RET_OK;
 }
 
 FuncGraphPtr AnfTransform::Transform(const FuncGraphPtr &main_graph, const converter::Flags *config) {
-  // transform main_graph
-  auto new_main_graph = TransformSingleFuncGraph(main_graph, config);
-  if (new_main_graph == nullptr) {
-    MS_LOG(ERROR) << "TransformSingleFuncGraph failed.";
-    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
-    return nullptr;
-  }
+  GetAllFuncGraph(main_graph);
 
-  // transform sub_graph
-  FuncGraphVector subgraphs{};
-  std::vector<ValueNodePtr> vnodes{};
-  int ret = GetAllFuncGraph(main_graph, &subgraphs, &vnodes);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "GetAllFuncGraph failed " << ret;
-    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(ret);
-    return nullptr;
+  for (auto &fg : func_graphs_) {
+    auto new_main_graph = TransformSingleFuncGraph(fg, config);
+    if (new_main_graph == nullptr) {
+      MS_LOG(ERROR) << "TransformSingleFuncGraph failed.";
+      ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
+      return nullptr;
+    }
   }
-  for (size_t i = 0; i < subgraphs.size(); i++) {
-    auto new_graph = Transform(subgraphs.at(i), config);
-    new_graph->set_flag("HasTransformed", true);
-    vnodes.at(i)->set_value(new_graph);
-  }
-
-  return new_main_graph;
+  return main_graph;
 }
 }  // namespace mindspore::lite
