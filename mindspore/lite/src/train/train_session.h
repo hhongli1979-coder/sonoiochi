@@ -22,6 +22,7 @@
 #include <memory>
 #include "include/train/train_session.h"
 #include "src/lite_session.h"
+#include "schema/inner/model_generated.h"
 
 /*
                  Inheritance Diagram
@@ -87,6 +88,9 @@ class TrainSession : virtual public session::TrainSession, virtual public lite::
     }
     return outputs;
   }
+  Model *model() const { return model_; }
+  std::vector<kernel::LiteKernel *> inference_kernels() const {return inference_kernels_; }
+  std::vector<Tensor *> tensors() const { return tensors_ ; }
 
  protected:
   void AllocWorkSpace();
