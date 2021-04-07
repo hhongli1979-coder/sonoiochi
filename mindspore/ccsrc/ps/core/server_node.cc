@@ -88,8 +88,6 @@ void ServerNode::CreateTcpServer() {
 }
 
 void ServerNode::Initialize() {
-  thread_pool_ = std::make_shared<ThreadPool>(32, 32);
-  BuildNetwork();
   CreateTcpServer();
   is_already_stopped_ = false;
   node_info_.node_id_ = CommUtil::GenerateUUID();
@@ -130,26 +128,36 @@ void ServerNode::ProcessCollectiveSendData(std::shared_ptr<TcpConnection> conn, 
   MS_EXCEPTION_IF_NULL(meta);
   server_->SendMessage(conn, meta, Protos::RAW, data, size);
 }
-void ServerNode::BuildNetwork() {
-  // Need to initialize TCP communicator for inner-cluster communication for every mode.
-  // Inner-cluster communication is used for ensuring distributed consistency and AllReduce.
-  inter_comm_ = std::make_shared<TcpCommunicator>(thread_pool_, this);
-  MS_EXCEPTION_IF_NULL(inter_comm_);
-  inter_comm_->Init("0.0.0.0", 0);
 
-  if (server_mode_ == kServerModeFL) {
-    MS_LOG(INFO) << "This Server is in Federated Learning mode.";
-    auto http_comm = std::make_shared<HttpCommunicator>(thread_pool_);
+std::shared_ptr<CommunicatorBase> ServerNode::GetOrCreateHttpComm(const std::string &ip, std::int16_t port,
+                                                                  const std::shared_ptr<ThreadPool> &thread_pool) {
+  std::lock_guard<std::mutex> lock(communicator_mutex_);
+  if (!communicators_.count(kHttpCommunicator)) {
+    MS_LOG(INFO) << "Create Http communicator.";
+    auto http_comm = std::make_shared<HttpCommunicator>(thread_pool);
     MS_EXCEPTION_IF_NULL(http_comm);
-    http_comm->Init("0.0.0.0", fl_server_port_);
-    exter_comm_ = http_comm;
-  } else if (server_mode_ == kServerModePS) {
-    MS_LOG(INFO) << "This Server is in Parameter Server mode.";
-    exter_comm_ = inter_comm_;
-  } else {
-    MS_LOG(EXCEPTION) << "Server does not support mode " << server_mode_;
+    http_comm->Init(ip, port);
+    communicators_[kHttpCommunicator] = http_comm;
   }
-  return;
+  return communicators_[kHttpCommunicator];
+}
+
+std::shared_ptr<CommunicatorBase> ServerNode::GetOrCreateTcpComm(const std::string &scheduler_ip,
+                                                                 std::int16_t scheduler_port, uint32_t worker_num,
+                                                                 uint32_t server_num,
+                                                                 const std::shared_ptr<ThreadPool> &thread_pool) {
+  std::lock_guard<std::mutex> lock(communicator_mutex_);
+  if (!communicators_.count(kTcpCommunicator)) {
+    MS_LOG(INFO) << "Create Tcp communicator.";
+    auto tcp_comm = std::make_shared<TcpCommunicator>(thread_pool, this);
+    MS_EXCEPTION_IF_NULL(tcp_comm);
+    ClusterMetadata::instance()->Init(worker_num, server_num, scheduler_ip, scheduler_port);
+    MS_LOG(INFO) << "Initialize cluster metadata for server. Worker number:" << worker_num
+                 << ", Server number:" << server_num << ", Scheduler ip:" << scheduler_ip
+                 << ", Scheduler port:" << scheduler_port;
+    communicators_[kTcpCommunicator] = tcp_comm;
+  }
+  return communicators_[kTcpCommunicator];
 }
 
 bool ServerNode::Stop() {

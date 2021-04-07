@@ -20,18 +20,6 @@
 namespace mindspore {
 namespace ps {
 namespace core {
-bool TcpCommunicator::Init(const std::string &, std::int16_t) {
-  worker_num_ = PSContext::instance()->initial_worker_num();
-  server_num_ = PSContext::instance()->initial_server_num();
-  scheduler_ip_ = PSContext::instance()->scheduler_host();
-  scheduler_port_ = PSContext::instance()->scheduler_port();
-  core::ClusterMetadata::instance()->Init(worker_num_, server_num_, scheduler_ip_, scheduler_port_);
-  MS_LOG(INFO) << "Initialize cluster metadata for server. Worker number:" << worker_num_
-               << ", Server number:" << server_num_ << ", Scheduler ip:" << scheduler_ip_
-               << ", Scheduler port:" << scheduler_port_;
-  return true;
-}
-
 bool TcpCommunicator::Start() {
   if (running_) {
     MS_LOG(INFO) << "The TCP communicator has already started.";

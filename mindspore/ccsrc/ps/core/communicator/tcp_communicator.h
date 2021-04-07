@@ -66,7 +66,6 @@ class TcpCommunicator : public CommunicatorBase {
         server_node_(node) {}
   ~TcpCommunicator() = default;
 
-  bool Init(const std::string &ip = "0.0.0.0", std::int16_t port = 0) override;
   bool Start() override;
   bool Stop() override;
   void RegisterMsgCallBack(const std::string &msg_type, const MessageCallBack &cb) override;
