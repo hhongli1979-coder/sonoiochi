@@ -12,22 +12,28 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-'''Bond'''
+"""bond class"""
+
+
 class Bond:
-    '''Bond'''
+    """bond class"""
+
     def __init__(self, controller, md_info):
+        super(Bond, self).__init__()
 
         self.atom_numbers = md_info.atom_numbers
+        self.bond_with_hydrogen = 0
+        self.bond_numbers = 0
+        self.bond_type_numbers = 0
+        self.bond_type_k = 0
+        self.bond_type_r = 0
 
         if controller.amber_parm is not None:
             file_path = controller.amber_parm
             self.read_information_from_amberfile(file_path)
 
-    def read_information_from_amberfile(self, file_path):
-        '''read amber file'''
-        file = open(file_path, 'r')
-        context = file.readlines()
-        file.close()
+    def process1(self, context):
+        """process1: read information from amberfile"""
         for idx, val in enumerate(context):
             if idx < len(context) - 1:
                 if "%FLAG POINTERS" in val + context[idx + 1] and "%FORMAT(10I8)" in val + context[idx + 1]:
@@ -64,6 +70,8 @@ class Bond:
                 self.bond_type_k = information[:self.bond_type_numbers]
                 break
 
+    def process2(self, context):
+        """process1: read information from amberfile"""
         for idx, val in enumerate(context):
             if "%FLAG BOND_EQUIL_VALUE" in val:
                 count = 0
@@ -79,10 +87,15 @@ class Bond:
                         count += len(value)
                 self.bond_type_r = information[:self.bond_type_numbers]
                 break
-        self.processor(context)
 
-    def processor(self, context):
-        '''processor'''
+    def read_information_from_amberfile(self, file_path):
+        """read information from amberfile"""
+        file = open(file_path, 'r')
+        context = file.readlines()
+        file.close()
+        self.process1(context)
+        self.process2(context)
+
         for idx, val in enumerate(context):
             if "%FLAG BONDS_INC_HYDROGEN" in val:
                 self.h_atom_a = [0] * self.bond_numbers
@@ -112,7 +125,6 @@ class Bond:
 
         for idx, val in enumerate(context):
             if "%FLAG BONDS_WITHOUT_HYDROGEN" in val:
-
                 count = 0
                 start_idx = idx
                 information = []

@@ -31,7 +31,7 @@ class md_information:
         self.step_limit = 1000 if "step_limit" not in controller.Command_Set else int(
             controller.Command_Set["step_limit"])
         self.netfrc = 0 if "net_force" not in controller.Command_Set else int(controller.Command_Set["net_force"])
-        self.ntwx = 1000 if "write_information_interval" not in controller.Command_Set else int(
+        self.ntwx = 4000 if "write_information_interval" not in controller.Command_Set else int(
             controller.Command_Set["write_information_interval"])
         self.ntce = self.step_limit + 1 if "calculate_energy_interval" not in controller.Command_Set else int(
             controller.Command_Set["calculate_energy_interval"])
@@ -146,7 +146,7 @@ class md_information:
         if atom_numbers != self.atom_numbers:
             print("ERROR")
         else:
-            print("check atom_numbers")
+            print("check atom_numbers correct! ", self.atom_numbers)
         information = []
         count = 0
         start_idx = 1
