@@ -100,7 +100,7 @@ public class SecureProtocol {
         System.out.println("[Encrypt] feature mask size: "+featureMask.length);
         // get feature map
         LiteTrain liteTrain = LiteTrain.getInstance();
-        Map<String, float[]> map = liteTrain.getFeaturesMap(modelPath);
+        Map<String, float[]> map = liteTrain.getFeaturesMap();
         int featureSize = encryptFeatureName.size();
         int[] featuresMap = new int[featureSize];
         int maskIndex = 0;
@@ -232,7 +232,7 @@ public class SecureProtocol {
     public int[] dpMaskModel(FlatBufferBuilder builder, String modelName, int trainDataSize) {
         // get feature map
         LiteTrain liteTrain = LiteTrain.getInstance();
-        Map<String, float[]> map = liteTrain.getFeaturesMap(modelName);
+        Map<String, float[]> map = liteTrain.getFeaturesMap();
         Map<String, float[]> mapBeforeTrain = modelMap;
         int featureSize = encryptFeatureName.size();
         // calculate sigma

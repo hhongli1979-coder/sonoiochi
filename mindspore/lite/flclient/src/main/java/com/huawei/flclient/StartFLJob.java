@@ -68,6 +68,8 @@ public class StartFLJob {
 
     private FLClientStatus status;
 
+    private FLParameter flParameter = FLParameter.getInstance();
+
     private int featureSize;
     private ArrayList<String> encryptFeatureName = new ArrayList<String>();
 
@@ -82,9 +84,9 @@ public class StartFLJob {
         return startFLJob;
     }
 
-    public byte[] getRequestStartFLJob(String name, String id, int dataSize, int iteration) {
+    public byte[] getRequestStartFLJob(int dataSize, int iteration) {
         RequestStartFLJobBuilder builder = new RequestStartFLJobBuilder();
-        return builder.flName(name).time().id(id).dataSize(dataSize).iteration(iteration).build();
+        return builder.flName(flParameter.getFlName()).time().id(flParameter.getFlID()).dataSize(dataSize).iteration(iteration).build();
     }
 
     public int getFeatureSize() {
@@ -95,7 +97,7 @@ public class StartFLJob {
         return encryptFeatureName;
     }
 
-    private FLClientStatus parseResponse(String modelPath, ResponseFLJob flJob) {
+    private FLClientStatus parseResponse(ResponseFLJob flJob) {
         int fmCount = flJob.featureMapLength();
         ArrayList<FeatureMap> featureMaps = new ArrayList<FeatureMap>();
         encryptFeatureName.clear();
@@ -108,12 +110,12 @@ public class StartFLJob {
         }
         if (true) {
             LiteTrain train = LiteTrain.getInstance();
-            train.updateFeatures(modelPath,featureMaps);       // load featureMaps to model
+            train.updateFeatures(featureMaps);       // load featureMaps to model
         }
         return FLClientStatus.SUCCESS;
     }
 
-    public FLClientStatus doResponse(String modelPath,ResponseFLJob flJob) {
+    public FLClientStatus doResponse(ResponseFLJob flJob) {
         System.out.println("[startFLJob] return code: " + flJob.retcode());
         System.out.println("[startFLJob] reason: " + flJob.reason());
         System.out.println("[startFLJob] iteration: " + flJob.iteration());
@@ -126,7 +128,7 @@ public class StartFLJob {
 
         switch (retcode) {
             case (ResponseCode.SUCCEED):
-                parseResponse(modelPath,flJob);
+                parseResponse(flJob);
                 return FLClientStatus.SUCCESS;
             case (ResponseCode.OutOfTime):
                 return FLClientStatus.RESTRAT;

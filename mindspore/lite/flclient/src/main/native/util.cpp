@@ -111,7 +111,6 @@ int UpdateFeatures(TrainSession *train_session,const std::string &update_ms_file
   if (status != mindspore::lite::RET_OK) {
     MS_LOG(ERROR) << "update model feature map failed" << update_ms_file;
   }
-  delete train_session;
   return status;
 }
 

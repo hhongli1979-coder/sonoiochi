@@ -324,7 +324,6 @@ extern "C" JNIEXPORT jint JNICALL Java_com_huawei_flclient_NativeTrain_getInferL
 
 extern "C" JNIEXPORT jint JNICALL Java_com_huawei_flclient_NativeTrain_free(JNIEnv *env, jclass, jlong session_ptr) {
   env->DeleteGlobalRef(jmap);
-  env->DeleteGlobalRef(model_path);
   jmap = NULL;
   if (0 != session_ptr) {
     delete (reinterpret_cast<mindspore::session::TrainSession *>(session_ptr));
@@ -335,5 +334,6 @@ extern "C" JNIEXPORT jint JNICALL Java_com_huawei_flclient_NativeTrain_free(JNIE
   } else {
     FreeBertInput();
   }
+  env->DeleteGlobalRef(model_path);
   return 0;
 }

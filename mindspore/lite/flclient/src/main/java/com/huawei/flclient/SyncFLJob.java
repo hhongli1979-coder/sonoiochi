@@ -1,5 +1,9 @@
 package com.huawei.flclient;
 
+import java.io.FileInputStream;
+import java.io.InputStream;
+import java.nio.ByteBuffer;
+
 import static com.huawei.flclient.FLParameter.SLEEP_TIME;
 
 public class SyncFLJob {
@@ -7,11 +11,15 @@ public class SyncFLJob {
 
     public void flJObRun() {
         FLLiteClient client = new FLLiteClient();
+        client.initRuntimeResource();
 
         FLClientStatus curStatus;
         do {
             System.out.println("request flID: " + flParameter.getFlID());
-            client.setInput(flParameter.getTrainDataset(), flParameter.getTrainBatchNum());
+            int trainDataSize = client.setInput(flParameter.getTrainDataset());
+            System.out.println("train path: " + flParameter.getTrainDataset());
+            System.out.println("train data size: " + trainDataSize);
+            client.setTrainDataSize(trainDataSize);
 
             // startFLJob
             {
@@ -109,6 +117,8 @@ public class SyncFLJob {
             System.out.println("========================================================the total response of " + client.getIteration() + ": " + curStatus + "======================================================================");
 
         } while (client.getIteration() < client.getIterations());
+        client.finalize();
+        System.out.println("train finish");
     }
 
 
@@ -128,60 +138,124 @@ public class SyncFLJob {
     }
 
 
-    public void modelInference(String dataPath, String modelPath, int batchNum) {
-        System.out.println("==========set input===========");
-        System.out.println("[set input] " + "dataPath: " + dataPath + " batchNum: " + batchNum);
+    public int[] modelInference(String dataPath, String modelPath) {
         LiteTrain train = LiteTrain.getInstance();
-        train.setInput(dataPath, batchNum);
+        System.out.println("==========initial model===========");
+        train.init(modelPath);
+        System.out.println("==========set input===========");
+        int dataSize = train.setInput(dataPath);
+        System.out.println("[set input] " + "dataPath: " + dataPath + " dataSize: " + dataSize);
         System.out.println("===========model inference=============");
         try {
-            float acc = train.inference(modelPath, batchNum);
-            System.out.println("[model inference] acc: " + acc);
+            int[] labels = train.getInferLabels();
+            System.out.println("[model inference] the predicted labels: ");
+            for (int i = 0; i < labels.length; i++) {
+                System.out.print(labels[i] + " ");
+            }
+            System.out.println();
+            train.free();
+            System.out.println("inference finish");
+            return labels;
         } catch (Exception e) {
             e.printStackTrace();
             System.out.println("inference failed");
             throw new RuntimeException();
         }
-
-
     }
+
+
+    public int modelInferenceSingleData(String data, String modelPath, String vocal_file) {
+        LiteTrain train = LiteTrain.getInstance();
+        System.out.println("==========initial model===========");
+        train.init(modelPath);
+        System.out.println("data: " + data);
+        System.out.println("===========model inference=============");
+        try {
+            int labels = train.getInferLabel(data, vocal_file);
+            System.out.println("[model inference] the predicted labels: " + labels);
+            train.free();
+            System.out.println("inference finish");
+            return labels;
+        } catch (Exception e) {
+            e.printStackTrace();
+            System.out.println("inference failed");
+            throw new RuntimeException();
+        }
+    }
+
+    public int modelInferenceSingleDataFromBuffer(String data, ByteBuffer modelPath, String[] vocal_file, int numThreads) {
+        LiteTrain train = LiteTrain.getInstance();
+        System.out.println("==========initial model===========");
+        train.initFromBuffer(modelPath, numThreads);
+        System.out.println("data: " + data);
+        System.out.println("===========model inference=============");
+        try {
+            int labels = train.getInferLabelFromVocab(data, vocal_file);
+            System.out.println("[model inference] the predicted labels: " + labels);
+            train.free();
+            System.out.println("inference finish");
+            return labels;
+        } catch (Exception e) {
+            e.printStackTrace();
+            System.out.println("inference failed");
+            throw new RuntimeException();
+        }
+    }
+
+    public ByteBuffer loadModelFile(String modelPath) {
+        InputStream input = null;
+        try {
+            input = new FileInputStream(modelPath);
+            byte[] bytes = new byte[input.available()];
+            input.read(bytes);
+            return ByteBuffer.allocateDirect(bytes.length).put(bytes);
+        } catch (Exception e) {
+            e.printStackTrace();
+            System.out.println("loadModelFile error");
+        }
+        return null;
+    }
+
 
     public static void main(String[] args) {  // todo for test
         String trainDataset = args[0];
-        int trainBatchNum = Integer.parseInt(args[1]);
-        String testDataset = args[2];
-        int testBatchNum = Integer.parseInt(args[3]);
-        int trainDataSize = Integer.parseInt(args[4]);
-        String flName = args[5];
-        String modelPath = args[6];
-        String flID = args[7];
-        String ip = args[8];
-        int port = Integer.parseInt(args[9]);
-        String encryptLevel = args[10];
-        boolean useElb = Boolean.parseBoolean(args[11]);
-        int serverNum = Integer.parseInt(args[12]);
-        String task = args[13];
+        String testDataset = args[1];
+        int batchSize = Integer.parseInt(args[2]);
+        String flName = args[3];
+        String modelPath = args[4];
+        String flID = args[5];
+        String ip = args[6];
+        int port = Integer.parseInt(args[7]);
+        String encryptLevel = args[8];
+        String earlyStopMod = args[9];
+        boolean useElb = Boolean.parseBoolean(args[10]);
+        int serverNum = Integer.parseInt(args[11]);
+        String task = args[12];
         System.out.println("task: " + task);
 
         SyncFLJob syncFLJob = new SyncFLJob();
         if (task.equals("train")) {
             FLParameter flParameter = FLParameter.getInstance();
             flParameter.setTrainDataset(trainDataset);
-            flParameter.setTrainBatchNum(trainBatchNum);
             flParameter.setTestDataset(testDataset);
-            flParameter.setTestBatchNum(testBatchNum);
-            flParameter.setTrainDataSize(trainDataSize);
+            flParameter.setBatchSize(batchSize);
             flParameter.setFlName(flName);
             flParameter.setModelPath(modelPath);
             flParameter.setFlID(flID);
             flParameter.setIp(ip);
             flParameter.setPort(port);
             flParameter.setEncryptLevel(encryptLevel);
+            flParameter.setEarlyStopMod(earlyStopMod);
             flParameter.setUseElb(useElb);
             flParameter.setServerNum(serverNum);
             syncFLJob.flJObRun();                                                  // for train in lite
         } else if (task.equals("inference")) {
-            syncFLJob.modelInference(testDataset, modelPath, testBatchNum);        // for inference in lite
+            syncFLJob.modelInference(testDataset, modelPath);        // for inference in lite
+        } else {
+            String[] vocal = {"hello1", "hello2"};
+            ByteBuffer modelPathBuf = syncFLJob.loadModelFile(modelPath);
+            syncFLJob.modelInferenceSingleDataFromBuffer("hello", modelPathBuf, vocal, 1);
         }
+
     }
 }

@@ -67,7 +67,7 @@ public class GetModel {
         return builder.iteration(iteration).flName(name).time().build();
     }
 
-    public FLClientStatus doResponse(String modelPath,ResponseGetModel responseDataBuf) {
+    public FLClientStatus doResponse(ResponseGetModel responseDataBuf) {
         //Debug code
         System.out.println("[getModel] ==========get model content is:================");
         System.out.println("[getModel] ==========retcode: " + responseDataBuf.retcode());
@@ -87,7 +87,7 @@ public class GetModel {
                     System.out.println("get [" + i + "] " + feature.weightFullname() + ", elenums: " + feature.dataLength());
                 }
                 LiteTrain train = LiteTrain.getInstance();
-                train.updateFeatures(modelPath,fms);
+                train.updateFeatures(fms);
                 return FLClientStatus.SUCCESS;
             case (ResponseCode.SucNotReady):
                 System.out.println("[getModel] server is not ready now: need wait and request getModel again");

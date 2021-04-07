@@ -118,8 +118,12 @@ public class MockFLearning extends Dispatcher {
                 int p = builder.createString("unknown");
                 int g = 0;
                 byte prime = 0;
-                int cipherOffset = CipherPublicParams.createCipherPublicParams(builder, t, p, g, prime);
-                int iterations = 10;
+                float dp_eps = 0;
+                float dp_delta = 0;
+                float dp_norm_clip = 0;
+                int encrypt_type = 0;
+                int cipherOffset = CipherPublicParams.createCipherPublicParams(builder, t, p, g, prime, dp_eps, dp_delta, dp_norm_clip, encrypt_type);
+               int iterations = 10;
                 int flPlanOffset = FLPlan.createFLPlan(builder, nameOffset, iterations, epochs, earlyStopOffset, miniBatch, shuffle, lr, agOffset, metricsOffset, cipherOffset);
                 //mind ir
                 int weight_fullnameOffset = builder.createString("weight");

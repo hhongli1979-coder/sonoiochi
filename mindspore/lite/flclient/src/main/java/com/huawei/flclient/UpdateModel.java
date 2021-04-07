@@ -96,7 +96,7 @@ public class UpdateModel {
                 case NotEncrypt:
                 default:
                     LiteTrain liteTrain = LiteTrain.getInstance();
-                    Map<String, float[]> map = liteTrain.getFeaturesMap(modelPath);
+                    Map<String, float[]> map = liteTrain.getFeaturesMap();
                     int featureSize = encryptFeatureName.size();
                     int[] fmOffsets = new int[featureSize];
                     for (int i = 0; i < featureSize; i++) {
@@ -135,6 +135,7 @@ public class UpdateModel {
         }
     }
 
+    private FLParameter flParameter = FLParameter.getInstance();
     private static UpdateModel updateModel;
 
     private UpdateModel() {
@@ -147,9 +148,9 @@ public class UpdateModel {
         return updateModel;
     }
 
-    public byte[] getRequestUpdateFLJob(EncryptLevel encryptLevel, String flName, String id, String modelPath, int iteration, SecureProtocol secureProtocol, int trainDataSize) {
-        RequestUpdateModelBuilder builder = new RequestUpdateModelBuilder(encryptLevel);
-        return builder.flName(flName).time().id(id).featuresmap(modelPath, secureProtocol, trainDataSize).iteration(iteration).build();
+    public byte[] getRequestUpdateFLJob(int iteration, SecureProtocol secureProtocol, int trainDataSize) {
+        RequestUpdateModelBuilder builder = new RequestUpdateModelBuilder(flParameter.getEncryptLevel());
+        return builder.flName(flParameter.getFlName()).time().id(flParameter.getFlID()).featuresmap(flParameter.getModelPath(), secureProtocol, trainDataSize).iteration(iteration).build();
     }
 
     public FLClientStatus doResponse(ResponseUpdateModel response) {

@@ -14,14 +14,15 @@ public class AsyncFLClient {
     private String flName;
     private String modelPath;
     private String flID;
+    private int batchSize;
+    private int epochs;
+    private String testDataset;
+    private EarlyStopMod earlyStopMod;
+
+
     private int iteration = 0;
     private int trainDataSize;
-    private int epochs;
-    private int trainBatchNum;
-    private String testDataset;
-    private int testBatchNum;
-
-    public AsyncFLClient(String url, String flName, String modelPath, String flID, int trainDataSize, int epochs, int trainBatchNum, String testDataset, int testBatchNum) {
+    public AsyncFLClient(String url, String flName, String modelPath, String flID, int batchSize, int epochs, String testDataset, EarlyStopMod earlyStopMod) {
         flCommunication = FLCommunication.getInstance();
         try {
             flCommunication.setTimeOut(100);
@@ -32,15 +33,22 @@ public class AsyncFLClient {
         this.flName = flName;
         this.modelPath = modelPath;
         this.flID = flID;
-        this.trainDataSize = trainDataSize;
+        this.batchSize = batchSize;
         this.epochs = epochs;
-        this.trainBatchNum = trainBatchNum;
         this.testDataset = testDataset;
-        this.testBatchNum = testBatchNum;
+        this.earlyStopMod = earlyStopMod;
+
     }
+
+
 
     public int getIteration() {
         return iteration;
+    }
+
+    public void setTrainDataSize(int trainDataSize) {
+        this.trainDataSize = trainDataSize;
+        System.out.println("[set trainDataSize] data size: " + this.trainDataSize);
     }
 
     public FLClientStatus requestAsyncUpdateModel() {
@@ -49,7 +57,7 @@ public class AsyncFLClient {
         int flIDOffset = builder.createString(flID);
         int fmOffset = 0;
         LiteTrain train = LiteTrain.getInstance();
-        int[] fmOffsets = train.getSeralizeFeaturesMap(modelPath, builder);
+        int[] fmOffsets = train.getSeralizeFeaturesMap(builder);
         fmOffset = RequestAsyncUpdateModel.createFeatureMapVector(builder, fmOffsets);
 
         int requestAsyncUpdateModel = RequestAsyncUpdateModel.createRequestAsyncUpdateModel(builder, flNameOffset, flIDOffset, iteration, trainDataSize, fmOffset);
@@ -133,7 +141,7 @@ public class AsyncFLClient {
                     System.out.println("get [" + i + "] " + feature.weightFullname() + ", elenums: " + feature.dataLength());
                 }
                 LiteTrain train = LiteTrain.getInstance();
-                train.updateFeatures(modelPath,fms);
+                train.updateFeatures(fms);
                 return FLClientStatus.SUCCESS;
             case (ResponseCode.SucNotReady):
                 System.out.println("[AsyncGetModel] server is not ready now: need wait and request getModel again");
@@ -153,10 +161,9 @@ public class AsyncFLClient {
 
 
     public FLClientStatus localTrain() {
-        System.out.println("[train] ========================================================global train epoch " + iteration + "========================================================");
         try {
             LiteTrain train = LiteTrain.getInstance();
-            train.train(modelPath, trainBatchNum, epochs * trainBatchNum);
+            train.train(batchSize, epochs, earlyStopMod.ordinal());
             return FLClientStatus.SUCCESS;
         } catch (Exception e) {
             e.printStackTrace();
@@ -168,7 +175,7 @@ public class AsyncFLClient {
     public FLClientStatus testCombineModel() {
         System.out.println("===================================test combine model from server===================================");
         try {
-            setInput(testDataset, testBatchNum);
+            setInput(testDataset);
             evaluate();
         } catch (Exception e) {
             e.printStackTrace();
@@ -178,16 +185,23 @@ public class AsyncFLClient {
         return FLClientStatus.SUCCESS;
     }
 
-
+    /**
+     * initialize model
+     */
+    public void initRuntimeResource() {
+        LiteTrain train = LiteTrain.getInstance();
+        train.init(modelPath);
+    }
 
     /**
      * @param dataset,  train or test dataset and label set
-     * @param batch_num
      */
-    public void setInput(String dataset, int batch_num) {
+    public int setInput(String dataset) {
         System.out.println("==========set input===========");
-            LiteTrain train = LiteTrain.getInstance();
-            train.setInput(dataset, batch_num);
+        LiteTrain train = LiteTrain.getInstance();
+        int dataSize = train.setInput(dataset);
+        System.out.println("[set input] " + "dataPath: " + dataset + " dataSize: " + dataSize);
+        return dataSize;
     }
 
     /**
@@ -197,7 +211,7 @@ public class AsyncFLClient {
         System.out.println("===========evaluate=============");
         try {
             LiteTrain train = LiteTrain.getInstance();
-            float acc = train.inference(modelPath, testBatchNum);
+            float acc = train.infer();
             System.out.println("[test] test acc: " + acc);
         } catch (Exception e) {
             e.printStackTrace();

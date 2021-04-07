@@ -8,28 +8,38 @@ import random
 parser = argparse.ArgumentParser(description="Run TestClient.java case")
 parser.add_argument("--jarPath", type=str, default="../out/artifacts/flclient_main_jar/flclient.main.jar")  # must be absolute path
 parser.add_argument("--data_root_path", type=str, default="../src/main/resources/client_data")   # must be absolute path
+parser.add_argument("--vocal_file", type=str, default="vocab.txt")   # must be absolute path
+parser.add_argument("--label_file", type=str, default="label.tsv")   # must be absolute path
+parser.add_argument("--flName", type=str, default="albert")
+parser.add_argument("--model_path", type=str, default="/ms_file/")    # must be absolute path of .ms files
 parser.add_argument("--ip", type=str, default="http://10.113.216.106:")
 parser.add_argument("--port", type=int, default=6668)
-parser.add_argument("--flName", type=str, default="lenet")
-parser.add_argument("--framework", type=str, default="micro")
+parser.add_argument("--batchSize", type=int, default=32)
 parser.add_argument("--epochs", type=int, default=20)
-parser.add_argument("--iterations", type=int, default=50)
-parser.add_argument("--worker_num", type=int, default=0)
+parser.add_argument("--iterations", type=int, default=25)
+parser.add_argument("--worker_num", type=int, default=1)
+parser.add_argument("--earlyStopMod", type=str, default="NotEarlyStop")
+parser.add_argument("--task", type=str, default="train")
+parser.add_argument("--ifInteract", type=str, default="false")
 
 
 args, _ = parser.parse_known_args()
 jarPath = args.jarPath
 data_root_path = args.data_root_path
-
+vocal_file = args.vocal_file
+label_file = args.label_file
+flName = args.flName
+model_path = args.model_path
 ip = args.ip
 port = args.port
 url = ip + str(port)
-flName = args.flName
-framework = args.framework
+batchSize = str(args.batchSize)
 epochs = str(args.epochs)
 iterations = str(args.iterations)
 worker_num = args.worker_num
-
+earlyStopMod = args.earlyStopMod
+task = args.task
+ifInteract = args.ifInteract
 
 # users = ["f0049_32", "f0137_14", "f0141_43", "f0178_39", "f0222_06"]
 # train_batch_nums = [11, 11, 10, 9, 9]
@@ -67,10 +77,17 @@ def get_client_data_path(data_root_path, user_name):
 
 for i in range(worker_num):
     flId = "f"+str(i)
-    user_name = users[i]
-    train_path, test_path, train_batch_num, test_batch_num = get_client_data_path(data_root_path, user_name)
-
-    train_data_size = str(int(train_batch_num) * 32)
+    user = users[i]
+    train_path, test_path = "", ""
+    if flName == "lenet" :
+        train_path, test_path, _, _= get_client_data_path(data_root_path, user)
+    else:
+        train_path = os.path.join(data_root_path, str(i) + ".tsv") + "," + vocal_file + "," + label_file
+        test_path = "null"
+    print("===========================")
+    print("fl id: ", flId)
+    print("train path: ", train_path)
+    print("test path: ", test_path)
 
     cmd_client = "execute_path=$(pwd) && self_path=$(dirname \"${script_self}\") && "
     cmd_client += "rm -rf ${execute_path}/client_" + str(i) + "/ &&"
@@ -81,14 +98,20 @@ for i in range(worker_num):
     cmd_client += jarPath + " "
     cmd_client += url + " "
     cmd_client += flName + " "
+    if flName == "lenet" :
+        cmd_client += model_path + "lenet_train.mindir" + str(i) + ".ms" + " "
+        print("model path: ", model_path + "lenet_train.mindir" + str(i) + ".ms" + " ")
+    else:
+        cmd_client += model_path + "albert.mindir" + str(i) + ".ms" + " "
+        print("model path: ", model_path + "albert.mindir" + str(i) + ".ms" + " ")
     cmd_client += flId + " "
-    cmd_client += framework + " "
+    cmd_client += batchSize + " "
     cmd_client += epochs + " "
     cmd_client += iterations + " "
-    cmd_client += train_data_size+ " "
-    cmd_client += train_batch_num + " "
     cmd_client += train_path + " "
     cmd_client += test_path + " "
-    cmd_client += test_batch_num + " "
+    cmd_client += earlyStopMod + " "
+    cmd_client += task + " "
+    cmd_client += ifInteract
     cmd_client += " > client" + ".log 2>&1 &"
     subprocess.call(['bash', '-c', cmd_client])

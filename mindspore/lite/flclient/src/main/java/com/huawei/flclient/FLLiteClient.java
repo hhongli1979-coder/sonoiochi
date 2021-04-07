@@ -39,6 +39,7 @@ public class FLLiteClient {
     private int minSecretNum;
     private byte[] prime;
     private int featureSize;
+    private int trainDataSize;
     private double dpEps = 100;
     private double dpDelta = 0.01;
     private double dpNormClip = 2.0;
@@ -107,16 +108,21 @@ public class FLLiteClient {
         return batchSize;
     }
 
+    public void setTrainDataSize(int trainDataSize) {
+        this.trainDataSize = trainDataSize;
+    }
+
     public FLClientStatus checkStatus() {
         return this.status;
     }
+
 
 
     public FLClientStatus startFLJob() {
         System.out.println("[startFLJob] ====================================Verify server====================================");
         String url = Common.generateUrl(flParameter.isUseElb(), flParameter.getIp(), flParameter.getPort(), flParameter.getServerNum());
         StartFLJob startFLJob = StartFLJob.getInstance();
-        byte[] msg = startFLJob.getRequestStartFLJob(flParameter.getFlName(), flParameter.getFlID(), flParameter.getTrainDataSize(), iteration);
+        byte[] msg = startFLJob.getRequestStartFLJob(trainDataSize, iteration);
         try {
             byte[] message = flCommunication.syncRequest(url + "/startFLJob", msg);
             ByteBuffer buffer = ByteBuffer.wrap(message);
@@ -135,7 +141,7 @@ public class FLLiteClient {
 
     public FLClientStatus judgeStartFLJob(StartFLJob startFLJob, ResponseFLJob responseDataBuf) {
         iteration = responseDataBuf.iteration();
-        FLClientStatus response = startFLJob.doResponse(flParameter.getModelPath(),responseDataBuf);
+        FLClientStatus response = startFLJob.doResponse(responseDataBuf);
         switch (response) {
             case SUCCESS:
                 System.out.println("[startFLJob] startFLJob success");
@@ -164,7 +170,7 @@ public class FLLiteClient {
         System.out.println("[train] ========================================================global train epoch " + iteration + "========================================================");
         try {
             LiteTrain train = LiteTrain.getInstance();
-            train.train(flParameter.getModelPath(), flParameter.getTrainBatchNum(), epochs * flParameter.getTrainBatchNum());
+            train.train(flParameter.getBatchSize(), epochs, flParameter.getEarlyStopMod().ordinal());
             return FLClientStatus.SUCCESS;
         } catch (Exception e) {
             e.printStackTrace();
@@ -177,7 +183,7 @@ public class FLLiteClient {
         String url = Common.generateUrl(flParameter.isUseElb(), flParameter.getIp(), flParameter.getPort(), flParameter.getServerNum());
         System.out.println("[updateModel] ==============updateModel url: " + url + "==============");
         UpdateModel updateModelBuf = UpdateModel.getInstance();
-        byte[] updateModelBuffer = updateModelBuf.getRequestUpdateFLJob(flParameter.getEncryptLevel(), flParameter.getFlName(), flParameter.getFlID(), flParameter.getModelPath(), iteration, secureProtocol, flParameter.getTrainDataSize());
+        byte[] updateModelBuffer = updateModelBuf.getRequestUpdateFLJob(iteration, secureProtocol, trainDataSize);
         try {
             byte[] message = flCommunication.syncRequest(url + "/updateModel", updateModelBuffer);
             ByteBuffer debugBuffer = ByteBuffer.wrap(message);
@@ -204,7 +210,7 @@ public class FLLiteClient {
             System.out.println("[getModel] get model request success");
             ByteBuffer debugBuffer = ByteBuffer.wrap(message);
             ResponseGetModel responseDataBuf = ResponseGetModel.getRootAsResponseGetModel(debugBuffer);
-            status = getModelBuf.doResponse(flParameter.getModelPath(),responseDataBuf);
+            status = getModelBuf.doResponse(responseDataBuf);
             return status;
         } catch (IOException e) {
             System.out.println("[getModel] un sloved error code");
@@ -258,7 +264,7 @@ public class FLLiteClient {
             case DPEncrypt:
                 // TODO jxl set parameters
                 LiteTrain liteTrain = LiteTrain.getInstance();
-                Map<String, float[]> map = liteTrain.getFeaturesMap(flParameter.getModelPath());
+                Map<String, float[]> map = liteTrain.getFeaturesMap();
                 Map<String, float[]> copyMap = getOldMapCopy(map);
                 curStatus = secureProtocol.setDPParameter(iteration, dpEps, dpDelta, dpNormClip, copyMap);
                 if (curStatus != FLClientStatus.SUCCESS) {
@@ -304,7 +310,6 @@ public class FLLiteClient {
 
     }
 
-
     public void sleep(long millis) {
         try {
             Thread.sleep(millis);                 //1000 milliseconds is one second.
@@ -323,7 +328,7 @@ public class FLLiteClient {
     public FLClientStatus testCombineModel() {
         System.out.println("===================================test combine model from server===================================");
         try {
-            setInput(flParameter.getTestDataset(), flParameter.getTestBatchNum());
+            setInput(flParameter.getTestDataset());
             evaluate();
         } catch (Exception e) {
             e.printStackTrace();
@@ -333,16 +338,23 @@ public class FLLiteClient {
         return FLClientStatus.SUCCESS;
     }
 
+    /**
+     * initialize model
+     */
+    public void initRuntimeResource() {
+        LiteTrain train = LiteTrain.getInstance();
+        train.init(flParameter.getModelPath());
+    }
 
     /**
      * @param dataset,  train or test dataset and label set
-     * @param batchNum
      */
-    public void setInput(String dataset, int batchNum) {
+    public int setInput(String dataset) {
         System.out.println("==========set input===========");
-        System.out.println("[set input] " + "dataPath: " + dataset + " batchNum: " + batchNum);
         LiteTrain train = LiteTrain.getInstance();
-        train.setInput(dataset, batchNum);
+        int dataSize = train.setInput(dataset);
+        System.out.println("[set input] " + "dataPath: " + dataset + " dataSize: " + dataSize);
+        return dataSize;
     }
 
     /**
@@ -352,7 +364,7 @@ public class FLLiteClient {
         System.out.println("===========evaluate=============");
         try {
             LiteTrain train = LiteTrain.getInstance();
-            float acc = train.inference(flParameter.getModelPath(), flParameter.getTestBatchNum());
+            float acc = train.infer();
             System.out.println("[test] test acc: " + acc);
         } catch (Exception e) {
             e.printStackTrace();
