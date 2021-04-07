@@ -36,7 +36,7 @@ class HttpCommunicator : public CommunicatorBase {
       : thread_pool_(thread_pool), http_server_(nullptr) {}
   ~HttpCommunicator() = default;
 
-  bool Init(const std::string &ip, std::int16_t port) override;
+  bool Init(const std::string &ip, std::int16_t port);
   bool Start() override;
   bool Stop() override;
   void RegisterMsgCallBack(const std::string &msg_type, const MessageCallBack &cb) override;

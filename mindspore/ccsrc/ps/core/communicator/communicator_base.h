@@ -45,7 +45,6 @@ class CommunicatorBase {
   using CertainEventCallBack = std::function<void(void)>;
   CommunicatorBase() = default;
   virtual ~CommunicatorBase() = default;
-  virtual bool Init(const std::string &ip, std::int16_t port) = 0;
   virtual bool Start() = 0;
   virtual bool Stop() = 0;
   virtual void RegisterMsgCallBack(const std::string &msg_type, const MessageCallBack &cb) = 0;

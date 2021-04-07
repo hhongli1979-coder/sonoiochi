@@ -36,19 +36,12 @@
 namespace mindspore {
 namespace ps {
 namespace core {
-constexpr char kServerModePS[] = "PARAMETER_SERVER";
-constexpr char kServerModeFL[] = "FEDERATED_LEARNING";
+constexpr char kTcpCommunicator[] = "TCP";
+constexpr char kHttpCommunicator[] = "HTTP";
 
 class ServerNode : public AbstractNode {
  public:
-  ServerNode(const std::string &server_mode = kServerModePS, uint16_t fl_server_port = 0)
-      : server_(nullptr),
-        server_thread_(nullptr),
-        thread_pool_(nullptr),
-        exter_comm_(nullptr),
-        inter_comm_(nullptr),
-        server_mode_(server_mode),
-        fl_server_port_(fl_server_port) {}
+  ServerNode() : server_(nullptr), server_thread_(nullptr) {}
   ~ServerNode() override;
 
   bool Start(const uint32_t &timeout = ClusterMetadata::instance()->cluster_available_timeout()) override;
@@ -61,6 +54,12 @@ class ServerNode : public AbstractNode {
   void set_handler(const RequestHandler &handler);
   void Response(std::shared_ptr<TcpConnection> conn, std::shared_ptr<MessageMeta> meta, void *data, size_t size);
 
+  std::shared_ptr<CommunicatorBase> GetOrCreateHttpComm(const std::string &ip, std::int16_t port,
+                                                        const std::shared_ptr<ThreadPool> &thread_pool);
+  std::shared_ptr<CommunicatorBase> GetOrCreateTcpComm(const std::string &scheduler_ip, std::int16_t scheduler_port,
+                                                       uint32_t worker_num, uint32_t server_num,
+                                                       const std::shared_ptr<ThreadPool> &thread_pool);
+
  private:
   void CreateTcpServer();
   void Initialize();
@@ -68,16 +67,12 @@ class ServerNode : public AbstractNode {
                        const void *data, size_t size);
   void ProcessCollectiveSendData(std::shared_ptr<TcpConnection> conn, std::shared_ptr<MessageMeta> meta,
                                  const void *data, size_t size);
-  void BuildNetwork();
 
   std::shared_ptr<TcpServer> server_;
   std::unique_ptr<std::thread> server_thread_;
   RequestHandler request_handler_;
-  std::shared_ptr<ThreadPool> thread_pool_;
-  std::shared_ptr<CommunicatorBase> exter_comm_;
-  std::shared_ptr<CommunicatorBase> inter_comm_;
-  std::string server_mode_;
-  uint16_t fl_server_port_;
+  std::unordered_map<std::string, std::shared_ptr<CommunicatorBase>> communicators_;
+  std::mutex communicator_mutex_;
 };
 }  // namespace core
 }  // namespace ps
