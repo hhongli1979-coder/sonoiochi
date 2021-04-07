@@ -80,7 +80,7 @@ function Run_x86() {
         echo ${model_name}'_train' >> "${run_x86_log_file}"
         ${run_valgrind}./tools/benchmark_train/benchmark_train \
         --modelFile=${ms_models_path}/${model_name}_train.ms \
-        --inDataFile=${train_io_path}/${model_name}_input1.bin,${train_io_path}/${model_name}_input2.bin \
+        --inDataFile=${train_io_path}/${model_name}_input \
         --expectedDataFile=${train_io_path}/${model_name}_output >> "${run_x86_log_file}" \
         --epochs=${epoch_num} --numThreads=${threads}
         if [ $? = 0 ]; then
@@ -176,7 +176,7 @@ function Run_arm() {
         export LD_LIBRARY_PATH=./:/data/local/tmp/:/data/local/tmp/benchmark_train_test;./benchmark_train \
         --epochs=${epoch_num} \
         --modelFile=${model_name}_train.ms \
-        --inDataFile=${tmp_dir}/${model_name}_input1.bin,${tmp_dir}/${model_name}_input2.bin \
+        --inDataFile=${tmp_dir}/${model_name}_input \
         --expectedDataFile=${tmp_dir}/${model_name}_output \
         --numThreads=${threads}
 ENDM

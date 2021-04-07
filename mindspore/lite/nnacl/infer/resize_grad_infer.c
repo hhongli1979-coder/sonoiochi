@@ -30,9 +30,6 @@ int ResizeGradInferShape(const TensorC *const *inputs, size_t inputs_size, Tenso
   if (input->shape_size_ != 4) {
     return NNACL_ERR;
   }
-  if (input->format_ != Format_NHWC) {
-    return NNACL_ERR;
-  }
   TensorC *output = outputs[0];
   SetDataTypeFormat(output, input);
   if (!parameter->infer_flag_) {
