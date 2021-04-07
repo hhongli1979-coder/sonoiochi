@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 #include "ps/core/server_node.h"
+#include "ps/core/communicator/tcp_communicator.h"
+#include "ps/core/communicator/http_communicator.h"
 
 namespace mindspore {
 namespace ps {
@@ -86,6 +88,8 @@ void ServerNode::CreateTcpServer() {
 }
 
 void ServerNode::Initialize() {
+  thread_pool_ = std::make_shared<ThreadPool>(32, 32);
+  BuildNetwork();
   CreateTcpServer();
   is_already_stopped_ = false;
   node_info_.node_id_ = CommUtil::GenerateUUID();
@@ -125,6 +129,27 @@ void ServerNode::ProcessCollectiveSendData(std::shared_ptr<TcpConnection> conn, 
   MS_EXCEPTION_IF_NULL(conn);
   MS_EXCEPTION_IF_NULL(meta);
   server_->SendMessage(conn, meta, Protos::RAW, data, size);
+}
+void ServerNode::BuildNetwork() {
+  // Need to initialize TCP communicator for inner-cluster communication for every mode.
+  // Inner-cluster communication is used for ensuring distributed consistency and AllReduce.
+  inter_comm_ = std::make_shared<TcpCommunicator>(thread_pool_, this);
+  MS_EXCEPTION_IF_NULL(inter_comm_);
+  inter_comm_->Init("0.0.0.0", 0);
+
+  if (server_mode_ == kServerModeFL) {
+    MS_LOG(INFO) << "This Server is in Federated Learning mode.";
+    auto http_comm = std::make_shared<HttpCommunicator>(thread_pool_);
+    MS_EXCEPTION_IF_NULL(http_comm);
+    http_comm->Init("0.0.0.0", fl_server_port_);
+    exter_comm_ = http_comm;
+  } else if (server_mode_ == kServerModePS) {
+    MS_LOG(INFO) << "This Server is in Parameter Server mode.";
+    exter_comm_ = inter_comm_;
+  } else {
+    MS_LOG(EXCEPTION) << "Server does not support mode " << server_mode_;
+  }
+  return;
 }
 
 bool ServerNode::Stop() {

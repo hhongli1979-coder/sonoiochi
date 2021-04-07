@@ -29,13 +29,26 @@
 #include "ps/core/communicator/tcp_client.h"
 #include "ps/core/communicator/tcp_server.h"
 #include "ps/core/abstract_node.h"
+#include "ps/core/abstract_node.h"
+#include "ps/thread_pool/thread_pool.h"
+#include "ps/core/communicator/communicator_base.h"
 
 namespace mindspore {
 namespace ps {
 namespace core {
+constexpr char kServerModePS[] = "PARAMETER_SERVER";
+constexpr char kServerModeFL[] = "FEDERATED_LEARNING";
+
 class ServerNode : public AbstractNode {
  public:
-  ServerNode() : server_(nullptr), server_thread_(nullptr) {}
+  ServerNode(const std::string &server_mode = kServerModePS, uint16_t fl_server_port = 0)
+      : server_(nullptr),
+        server_thread_(nullptr),
+        thread_pool_(nullptr),
+        exter_comm_(nullptr),
+        inter_comm_(nullptr),
+        server_mode_(server_mode),
+        fl_server_port_(fl_server_port) {}
   ~ServerNode() override;
 
   bool Start(const uint32_t &timeout = ClusterMetadata::instance()->cluster_available_timeout()) override;
@@ -55,10 +68,16 @@ class ServerNode : public AbstractNode {
                        const void *data, size_t size);
   void ProcessCollectiveSendData(std::shared_ptr<TcpConnection> conn, std::shared_ptr<MessageMeta> meta,
                                  const void *data, size_t size);
+  void BuildNetwork();
 
   std::shared_ptr<TcpServer> server_;
   std::unique_ptr<std::thread> server_thread_;
   RequestHandler request_handler_;
+  std::shared_ptr<ThreadPool> thread_pool_;
+  std::shared_ptr<CommunicatorBase> exter_comm_;
+  std::shared_ptr<CommunicatorBase> inter_comm_;
+  std::string server_mode_;
+  uint16_t fl_server_port_;
 };
 }  // namespace core
 }  // namespace ps
