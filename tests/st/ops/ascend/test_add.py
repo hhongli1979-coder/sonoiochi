@@ -40,4 +40,5 @@ def test_net():
     output = add(Tensor(x), Tensor(y))
     print(x)
     print(y)
+    print("+++++++++++++++++++++")
     print(output.asnumpy())
