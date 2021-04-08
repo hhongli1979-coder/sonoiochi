@@ -44,7 +44,13 @@ int CreateOperator(const std::unique_ptr<schema::PrimitiveT> &primitive, schema:
 using STATUS = int;
 STATUS BroadCastQuantParam(schema::MetaGraphT *graphT, const std::unique_ptr<schema::CNodeT> &node);
 
-inline schema::PrimitiveType GetCNodeTType(const schema::CNodeT &cNodeT) { return cNodeT.primitive->value.type; }
+inline schema::PrimitiveType GetCNodeTType(const schema::CNodeT &cNodeT) {
+  if (cNodeT.primitive) {
+    return cNodeT.primitive->value.type;
+  } else {
+    return schema::PrimitiveType_NONE;
+  }
+}
 
 inline std::string GetCNodeTTypeName(const schema::CNodeT &cNodeT) {
   return schema::EnumNamePrimitiveType(GetCNodeTType(cNodeT));

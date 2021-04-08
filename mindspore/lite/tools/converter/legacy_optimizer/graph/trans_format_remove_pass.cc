@@ -32,6 +32,9 @@ STATUS TransOpRemovePass::Run(MetaGraphT *graph) {
   MS_ASSERT(graph != nullptr);
   for (auto iter = graph->nodes.begin(); iter != graph->nodes.end(); iter++) {
     auto &node = *iter;
+    if (!node->primitive) {
+      continue;
+    }
     auto type = node->primitive->value.type;
     auto perm = GetTransposePerm(graph, node);
     if (type == schema::PrimitiveType_Transpose && (perm == nchw2nhwc_perm || perm == nhwc2nchw_perm)) {

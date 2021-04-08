@@ -36,6 +36,9 @@ STATUS InferQuantParamPass::Run(schema::MetaGraphT *graph) {
     if (node->quantType == schema::QuantType_AwareTraining) {
       continue;
     }
+    if (!node->primitive) {
+      continue;
+    }
     if (GetCNodeTType(*node) == schema::PrimitiveType_FakeQuantWithMinMaxVars) {
       MS_ASSERT(false);
     }

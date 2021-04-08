@@ -28,6 +28,12 @@ namespace mindspore {
 namespace lite {
 STATUS IsolatedNodeRemovePass::Run(schema::MetaGraphT *graph) {
   MS_ASSERT(graph != nullptr);
+  for (auto &node : graph->nodes) {
+    if (!node->primitive) {
+      node->inputIndex.clear();
+      node->outputIndex.clear();
+    }
+  }
   bool ifChanged = false;
   for (auto iter = graph->nodes.begin(); iter != graph->nodes.end();) {
     if ((*iter)->inputIndex.empty() && (*iter)->outputIndex.empty()) {
