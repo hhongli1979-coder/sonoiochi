@@ -175,7 +175,8 @@ BuiltInTypeMap &GetMethodMap() {
                                          {"__setitem__", prim::kPrimArraySetItem},        // P.array_setitem,
                                          {"__ms_iter__", std::string("array_iter")},      // C.array_iter
                                          {"__ms_to_array__", prim::kPrimIdentity},        // P.identity,
-                                         {"item", prim::kPrimArrayToScalar},              // P.array_to_scalar,
+                                         {"item", std::string("item")},                   // P.item,
+                                         {"itemset", std::string("itemset")},             // P.itemset,
                                          {"transpose", std::string("transpose")},         // P.transpose
                                          {"flatten", std::string("flatten")},             // P.reshape(,-1)
                                          {"reshape", std::string("reshape")},             // P.reshape()

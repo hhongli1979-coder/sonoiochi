@@ -28,6 +28,7 @@ from ...ops.composite import tail, core, MultitypeFuncGraph, env_get, hyper_add,
     zeros_like, ones_like
 from ...ops.composite.base import _append
 from ...ops.primitive import constexpr
+from ...ops.composite.multitype_ops import _compile_utils as compile_utils
 
 __all__ = ['MultitypeFuncGraph', 'env_get', 'hyper_add', 'zeros_like', 'ones_like']
 
@@ -220,10 +221,10 @@ def swapaxes(x, axis1, axis2):
     new_perm = None
     if axis2 + 1 < x.ndim:
         new_perm = perm[0:axis1] + perm[axis2:axis2 + 1] + \
-                   perm[axis1 + 1:axis2] + perm[axis1:axis1 + 1] + perm[axis2 + 1:]
+            perm[axis1 + 1:axis2] + perm[axis1:axis1 + 1] + perm[axis2 + 1:]
     else:
         new_perm = perm[0:axis1] + perm[axis2:axis2 + 1] + \
-                   perm[axis1 + 1:axis2] + perm[axis1:axis1 + 1]
+            perm[axis1 + 1:axis2] + perm[axis1:axis1 + 1]
 
     return F.transpose(x, new_perm)
 
@@ -246,14 +247,24 @@ def squeeze(x, axis=None):
     return F.reshape(x, new_shape)
 
 
-def getitem(data, item):
+def getitem(data, index):
     """Implementation of `getitem`."""
-    return data.__getitem__(item)
+    return data.__getitem__(index)
 
 
-def setitem(data, item, value):
+def setitem(data, index, value):
     """Implementation of `setitem`."""
-    return data.__setitem__(item, value)
+    return data.__setitem__(index, value)
+
+
+def item(data, *args):
+    """Implementation of `item`."""
+    return compile_utils.tensor_item(data, *args)
+
+
+def itemset(data, *args):
+    """Implementation of `itemset`."""
+    return compile_utils.tensor_itemset(data, *args)
 
 
 def ms_iter(xs):
@@ -595,8 +606,8 @@ def list_hasnext(xs):
     return len(xs) > 0
 
 
-def list_append(self_, item):
-    return _append(self_, item)
+def list_append(self_, obj):
+    return _append(self_, obj)
 
 
 #################

@@ -355,6 +355,16 @@ class Tensor(Tensor_):
         """Convert numpy array to Tensor without copy data."""
         return Tensor(Tensor_.from_numpy(array))
 
+    def item(self, index=None):
+        """Getitem from the Tensor with the index."""
+        output = tensor_operator_registry.get('item')(self, index)
+        return output
+
+    def itemset(self, *args):
+        """Setitem from the Tensor with the index."""
+        output = tensor_operator_registry.get('itemset')(self, *args)
+        return output
+
     def asnumpy(self):
         """Convert tensor to numpy array."""
         self.init_check()

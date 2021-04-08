@@ -224,8 +224,7 @@ def is_same_type(inst, type_):
 @constexpr
 def check_valid_dim(dim, name):
     if dim not in (1, 2):
-        raise ValueError(
-            f"For {name}, inputs dim must be 1d or 2d")
+        raise ValueError(f"For {name}, inputs dim must be 1d or 2d")
 
 
 @constexpr
@@ -239,8 +238,12 @@ def judge_index_type(index_type, target_type):
 def judge_indexes_types(dtypes, target_type):
     """Check a tuple of tensor data type."""
     for dtype in dtypes:
-        if dtype != target_type and (isinstance(target_type, (list, tuple)) and dtype not in target_type):
-            return False
+        if isinstance(target_type, (list, tuple)):
+            if dtype not in target_type:
+                return False
+        else:
+            if dtype != target_type:
+                return False
     return True
 
 
@@ -536,8 +539,11 @@ def compute_new_shape(origin_shape, indexes_shapes_info):
 
 
 @constexpr
-def convert_int_to_slice(tuple_index):
-    tuple_index_new = tuple(slice(i, i+1, 1) for i in tuple_index)
+def convert_int_to_slice(tuple_index, data_shape, op_name):
+    tuple_index_new = ()
+    for int_index, dim_size in zip(tuple_index, data_shape):
+        int_index = check_and_transform_int_index(int_index, dim_size, op_name)
+        tuple_index_new += (slice(int_index, int_index+1, 1),)
     return tuple_index_new
 
 
@@ -669,6 +675,7 @@ def generate_index_info_from_tuple_of_mixed_tensors(tensor_positions, tensor_ind
 
     return broadcast_shape, index_tensor_new_shape, final_shape, fancy_position
 
+
 def _judge_order_continuous(order_sequence):
     if not order_sequence:
         return False
@@ -723,7 +730,7 @@ def get_stride_info_from_integer(data_shape, number):
     return tuple(begin_strides), tuple(end_strides), tuple(step_strides)
 
 
-def get_slice_stride(dim_size, index_slice):
+def get_slice_stride(index_slice, dim_size):
     """Get slice stride info"""
     step = 1 if index_slice.step is None else index_slice.step
     start_default = 0
@@ -743,20 +750,20 @@ def get_stride_info_from_tuple(data_shape, tuple_index):
     tuple_index_len = len(tuple_index)
     data_rank = len(data_shape)
     shrink_axis, index_count, ellipsis_count = 0, 0, 0
-    for idx, item in enumerate(tuple_index):
-        if isinstance(item, slice):
-            start, stop, step = get_slice_stride(data_shape[idx], item)
+    for index, dim_size in zip(tuple_index, data_shape):
+        if isinstance(index, slice):
+            start, stop, step = get_slice_stride(index, dim_size)
             begin_strides.append(start)
             end_strides.append(stop)
             step_strides.append(step)
             index_count = index_count + 1
-        elif isinstance(item, int):
-            begin_strides.append(item)
-            end_strides.append(item + 1)
+        elif isinstance(index, int):
+            begin_strides.append(index)
+            end_strides.append(index + 1)
             step_strides.append(1)
             shrink_axis = shrink_axis + (1 << index_count)
             index_count = index_count + 1
-        elif item is ...:
+        elif index is ...:
             ellipsis_count = ellipsis_count + 1
             if ellipsis_count > 1:
                 raise IndexError("An index can have only one ellipsis (...)")
@@ -768,10 +775,10 @@ def get_stride_info_from_tuple(data_shape, tuple_index):
             index_count = index_count + ellipsis_range_size
         else:
             raise IndexError("Not supported index data type, got ",
-                             item, " type is ", type(item))
-    for item in range(index_count, data_rank):
+                             index, " type is ", type(index))
+    for index in range(index_count, data_rank):
         begin_strides.append(0)
-        end_strides.append(data_shape[item])
+        end_strides.append(data_shape[index])
         step_strides.append(1)
     return tuple(begin_strides), tuple(end_strides), tuple(step_strides), shrink_axis
 
@@ -830,3 +837,8 @@ def normalize_stop(stop, dim_size):
 @constexpr
 def is_ellipsis(x):
     return x is Ellipsis
+
+
+@constexpr
+def is_tuple(x):
+    return isinstance(x, tuple)
