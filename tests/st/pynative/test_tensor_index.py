@@ -17,18 +17,12 @@ import numpy as np
 import pytest
 
 from mindspore import Tensor, Parameter
-from mindspore import context
 from mindspore import dtype as mstype
 from mindspore.nn import Cell
 from mindspore.common.parameter import ParameterTuple
 from mindspore.ops import composite as C
 
-
 grad_by_list_with_sens = C.GradOperation(get_by_list=True, sens_param=True)
-
-
-def setup_module():
-    context.set_context(mode=context.PYNATIVE_MODE, device_target="Ascend")
 
 
 class NetWorkSlicePositive(Cell):
@@ -50,6 +44,7 @@ class NetWorkSlicePositive(Cell):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_slice_positive():
     net = NetWorkSlicePositive()
@@ -153,6 +148,7 @@ class TensorGetItemByThreeTensors(Cell):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def Xtest_getitem_by_tensors():
     """This testcase may encounter a sync stream error occasionally"""
@@ -194,6 +190,7 @@ class TensorGetItemByMixedTensorsBasicCase(Cell):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_getitem_by_mixed_tensors():
     const0 = np.ones((3, 4, 5, 3), np.float32)
@@ -236,6 +233,7 @@ class TensorSetItemByMixedTensors_0(Cell):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_setitem_by_mixed_tensors_0():
     value = 88.0
@@ -270,6 +268,7 @@ class TensorSetItemByMixedTensors_1(Cell):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_setitem_by_mixed_tensors_1():
     value = 88.0
@@ -304,6 +303,7 @@ class TensorSetItemByMixedTensors_2(Cell):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_setitem_by_mixed_tensors_2():
     value = 88.0
@@ -327,7 +327,7 @@ class TensorGetItemByMixedTensorsIndexError(Cell):
         return ret
 
 
-def test_getitem_by_mixedtensor_exception():
+def test_getitem_by_mixed_tensor_exception():
     input_ms = Tensor(np.arange(3 * 4 * 5 * 6 * 7 * 8 * 9).reshape((3, 4, 5, 6, 7, 8, 9)), mstype.int32)
     index_0 = Tensor(np.random.randint(3, size=(3, 4, 5)), mstype.int32)
     index_1 = Tensor(np.random.randint(4, size=(3, 4, 5)), mstype.int32)
@@ -352,6 +352,7 @@ class TensorSetItemByOneTensorWithNumber(Cell):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_setitem_one_tensor_with_number():
     value = 0.0
@@ -380,6 +381,7 @@ class TensorSetItemByOneTensorWithTensor(Cell):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_setitem_by_one_tensor_with_tensor():
     net = TensorSetItemByOneTensorWithTensor()
@@ -410,6 +412,7 @@ class TensorSetItemByOneTensorWithTupleOfNumber(Cell):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_setitem_by_one_tensor_with_tuple_number():
     value = (0.0, 1.1, 2.2, 3.3, 4.4, 5.5, 6.6, 7.7)
@@ -438,6 +441,7 @@ class TensorSetItemByOneTensorWithTupleOfTensor(Cell):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_setitem_by_one_tensor_with_tuple_tensors():
     net = TensorSetItemByOneTensorWithTupleOfTensor()
@@ -472,6 +476,7 @@ class TensorSetItemByTensorsWithNumber(Cell):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_setitem_by_tensors_with_number():
     value = 0.0
@@ -504,6 +509,7 @@ class TensorSetItemByTensorsWithTensor(Cell):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_setitem_by_tensors_with_tensor():
     net = TensorSetItemByTensorsWithTensor()
@@ -537,6 +543,7 @@ class TensorSetItemByTensorsWithTensorNumberError(Cell):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_setitem_by_tensors_with_tensor_error():
     index_0 = Tensor(np.random.randint(6, size=(3, 4, 5)), mstype.int32)
@@ -565,6 +572,7 @@ class TensorSetItemByTensorsWithTupleOfNumber(Cell):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_setitem_by_tensors_with_tuple_of_number():
     value = (0.0, 1.1, 2.2, 3.3, 4.4)
@@ -634,6 +642,7 @@ class TensorSetItemByTensorsWithTupleOfTensorNumberError(Cell):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_setitem_by_tensor_with_tuple_of_tensor_error():
     net = TensorSetItemByTensorsWithTupleOfTensorNumberError()
@@ -720,6 +729,7 @@ class TensorAssignWithSlice(Cell):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_tensor_assign_slice_value_1():
     net = TensorAssignWithSlice()
@@ -745,6 +755,7 @@ def test_tensor_assign_slice_value_1():
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_tensor_assign_slice_value_2():
     net2 = TensorAssignWithSlice2()
@@ -768,6 +779,7 @@ def test_tensor_assign_slice_value_2():
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_tensor_assign_exception():
     net = TensorAssignWithSlice()
@@ -936,6 +948,7 @@ class TensorAssignWithBoolTensorIndex2Error(Cell):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_tensor_assign_bool_index_0():
     a = np.arange(60).reshape(3, 4, 5)
@@ -957,6 +970,7 @@ def test_tensor_assign_bool_index_0():
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_tensor_assign_bool_index_1():
     a = np.arange(60).reshape(3, 4, 5)
@@ -1050,6 +1064,7 @@ def Xtest_tensor_slice_reduce_out_of_bounds_positive():
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_tensor_range():
     a = np.arange(4*5*6).reshape(4, 5, 6).astype(np.float32)
