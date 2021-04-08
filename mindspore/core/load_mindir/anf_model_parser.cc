@@ -270,6 +270,7 @@ bool MSANFModelParser::BuildParameterForFuncGraph(const ParameterPtr &node,
   auto ret = memcpy_s(tensor_data_buf, tensor_info->data().nbytes(), initial_data.data(), initial_data.size());
   if (ret != 0) {
     MS_LOG(EXCEPTION) << "memcpy_s error for build parameter, errorno " << ret;
+    return false;
   }
 
   node->set_default_param(tensor_info);
@@ -543,6 +544,7 @@ bool MSANFModelParser::ObtainValueNodeInTensorForm(const std::string &value_node
   auto ret = memcpy_s(tensor_data_buf, tensor_info->data().nbytes(), tensor_buf.data(), tensor_buf.size());
   if (ret != 0) {
     MS_LOG(EXCEPTION) << "memcpy_s error, errorno" << ret;
+    return false;
   }
 
   auto new_value_node = NewValueNode(MakeValue(tensor_info));
