@@ -66,10 +66,6 @@ void MetaStorage::UpdateValue(const ClusterTransValue &insert_value) {
     LeaderUpdateValue(name, insert_value);
   } else {
     (void)comm_->SendPbRequest(insert_value, storer_rank, TcpUserCommand::kPutValue);
-    // if (!server_node_->Send(core::NodeRole::SERVER, storer_rank, insert_val_req_msg)) {
-    //   MS_LOG(ERROR) << "Put value to leader server failed.";
-    //   return;
-    // }
   }
   return;
 }
@@ -193,6 +189,14 @@ bool MetaStorage::LeaderUpdateValue(const std::string &name, const ClusterTransV
     if (add_flag) {
       client_shares_map[fl_id] = client_shares;
     }
+  } else if (insert_value.has_one_client_noises()) {
+    auto &client_noises = *data_[name].mutable_client_noises();
+    if (client_noises.has_one_client_noises()) {
+      MS_LOG(ERROR) << "Leader server updating value for " << name
+                    << " failed: The Protobuffer of this value already exists.";
+      client_noises.Clear();
+    }
+    client_noises.mutable_one_client_noises()->MergeFrom(insert_value.one_client_noises());
   } else {
     MS_LOG(ERROR) << "Leader server updating value for " << name
                   << " failed: The Protobuffer of this value is not defined.";

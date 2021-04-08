@@ -154,6 +154,7 @@ constexpr auto kCtxUpdateModelClientList = "update_model_client_list";
 constexpr auto kCtxUpdateModelThld = "update_model_threshold";
 constexpr auto kCtxUpdateModelClientNum = "update_model_client_num";
 constexpr auto kCtxClientsKeys = "clients_keys";
+constexpr auto kCtxClientNoises = "clients_noises";
 constexpr auto kCtxClientsEncryptedShares = "clients_encrypted_shares";
 constexpr auto kCtxClientsReconstructShares = "clients_restruct_shares";
 constexpr auto kCtxShareSecretsClientList = "share_secrets_client_list";

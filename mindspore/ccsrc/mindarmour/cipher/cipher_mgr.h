@@ -18,7 +18,6 @@
 #define MINDSPORE_CIPHER_MGR_H
 
 #include <gmp.h>
-#include <semaphore.h>
 #include <utility>
 #include <algorithm>
 #include <map>
@@ -67,10 +66,8 @@ class CipherMgr {
     return instance;
   }
 
-  std::map<std::string, std::vector<float>> &GetNoiseMasks();
-  // bool GetNoiseMasksSum(std::vector<float> &result);
-  bool Init(const CipherPublicPara &param, size_t time_out_mutex_ = 10000000000, size_t client_num_need_ = 6,
-            float share_clients_ratio_ = 0.9, float clientlist_num_ratio_ = 0.7);
+  bool Init(const CipherPublicPara &param, size_t time_out_mutex, size_t client_num_need, size_t share_clients_num_need,
+            size_t reconstruct_clients_num_need);
   void Cipher(const std::string &url);
   bool Check_Parames();
   bool ExchangeKeys(const int cur_iterator, const std::string &next_req_time,
@@ -104,12 +101,10 @@ class CipherMgr {
                           const std::vector<std::string> &client_list);
   void BuildReconstructSecretsRsp(std::shared_ptr<ps::FBBuilder> fbb, const schema::ResponseCode retcode,
                                   const std::string &reason, const int iteration, const std::string &next_req_time);
-  // size_t getReconstructSecretsNum();
   void ClearReconstructSecrets();
   bool ReconstructSecretsGenNoise(const std::vector<string> &client_list);
-
+  bool UnMask(const std::map<std::string, AddressPtr> &data);
   CipherPublicPara *GetPublicParams() { return &publicparam_; }
-  float GetClientNumRatio() { return clientlist_num_ratio_; }
 
   size_t share_clients_num_need_;
   size_t reconstruct_clients_num_need_;
@@ -127,9 +122,12 @@ class CipherMgr {
   void GetClientListFromServer(const char *list_name, std::vector<std::string> *clients_list);
   void GetClientKeysFromServer(const char *list_name,
                                std::map<std::string, std::vector<std::vector<unsigned char>>> *clients_keys_list);
+  bool GetClientNoisesFromServer(const char *list_name, std::vector<float> *cur_public_noise);
   void UpdateClientToServer(const char *list_name, const std::string &fl_id);
   void UpdateClientKeyToServer(const char *list_name, const std::string &fl_id,
                                const std::vector<std::vector<unsigned char>> &cur_public_key);
+  void UpdateClientNoiseToServer(const char *list_name, const std::vector<float> &cur_public_noise);
+  void GetNoiseMasksSum(std::vector<float> *result, const std::map<std::string, std::vector<float>> &client_keys);
   void UpdateClientShareToServer(
     const char *list_name, const std::string &fl_id,
     const flatbuffers::Vector<flatbuffers::Offset<mindspore::schema::ClientShare>> *shares);
@@ -148,18 +146,13 @@ class CipherMgr {
   int encrypt_type_;
 
   size_t secrets_minnums_;
-  float clientlist_num_ratio_;
   size_t featuremap_;
-
-  std::map<std::string, std::vector<float>> client_keys_;
 
   std::mutex share_mutex_;
   std::mutex exchange_mutex_;
   std::mutex restruct_mutex_;
   std::mutex client_mutex_;
   std::mutex mtx_;
-  std::condition_variable cv_;
-  bool keys_ready_;
   size_t time_out_mutex_;
 
   CipherPublicPara publicparam_;

@@ -43,6 +43,13 @@ bool ClientListKernel::Launch(const std::vector<AddressPtr> &inputs, const std::
                        std::to_string(CURRENT_TIME_MILLI.count()), iter_num);
     response = false;
   } else {
+    if (Counter::GetInstance().IsCountEnough(name_)) {
+      MS_LOG(ERROR) << "Current amount for GetClientList is enough.";
+      BuildClientListRsp(fbb, schema::ResponseCode_OutOfTime, "ClientListKernel num is enough", client_list,
+                         std::to_string(CURRENT_TIME_MILLI.count()), iter_num);
+      GenOutput(outputs, fbb->GetBufferPointer(), fbb->GetSize());
+      return false;
+    }
     // get client list from memory server.
     void *req_data = inputs[0]->addr;
     const schema::GetClientList *get_clients_req = flatbuffers::GetRoot<schema::GetClientList>(req_data);
@@ -69,6 +76,12 @@ bool ClientListKernel::Launch(const std::vector<AddressPtr> &inputs, const std::
     uint64_t update_model_client_num = 0;
     if (kernel_context().has_value(kCtxUpdateModelThld)) {
       update_model_client_num = kernel_context().value<uint64_t>(kCtxUpdateModelThld);
+    } else {
+      MS_LOG(ERROR) << "update_model_client_num is zero.";
+      BuildClientListRsp(fbb, schema::ResponseCode_SystemError, "update_model_client_num is zero.", client_list,
+                         std::to_string(CURRENT_TIME_MILLI.count()), iter_num);
+      GenOutput(outputs, fbb->GetBufferPointer(), fbb->GetSize());
+      return false;
     }
     ClusterStoredValue client_list_pb_out = MetaStorage::GetInstance().GetValue(kCtxUpdateModelClientList);
     const UpdateModelClientList &client_list_pb = client_list_pb_out.client_list();
@@ -100,13 +113,9 @@ bool ClientListKernel::Launch(const std::vector<AddressPtr> &inputs, const std::
                          std::to_string(CURRENT_TIME_MILLI.count()), iter_num);
       response = false;
     }
-
     if (response) {
       Counter::GetInstance().ReportCount(name_, get_clients_req->fl_id()->str());
     }
-
-    GenOutput(outputs, fbb->GetBufferPointer(), fbb->GetSize());
-    return response;
   }
   GenOutput(outputs, fbb->GetBufferPointer(), fbb->GetSize());
   return response;

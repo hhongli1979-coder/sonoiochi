@@ -60,8 +60,15 @@ bool ReconstructSecretsKernel::Launch(const std::vector<AddressPtr> &inputs, con
     uint64_t update_model_client_num = 0;
     if (kernel_context().has_value(kCtxUpdateModelThld)) {
       update_model_client_num = kernel_context().value<uint64_t>(kCtxUpdateModelThld);
+    } else {
+      MS_LOG(ERROR) << "update_model_client_num is zero.";
+      cipher_mgr->BuildReconstructSecretsRsp(fbb, schema::ResponseCode_SystemError, "update_model_client_num is zero.",
+                                             iter_num, std::to_string(CURRENT_TIME_MILLI.count()));
+      GenOutput(outputs, fbb->GetBufferPointer(), fbb->GetSize());
+      return false;
     }
     const ClusterStoredValue client_list_pb_out = MetaStorage::GetInstance().GetValue(kCtxUpdateModelClientList);
+
     const UpdateModelClientList &client_list_pb = client_list_pb_out.client_list();
     int client_list_actual_size = client_list_pb.fl_id_size();
     if (client_list_actual_size < 0) {
@@ -81,16 +88,13 @@ bool ReconstructSecretsKernel::Launch(const std::vector<AddressPtr> &inputs, con
     response = cipher_mgr->ReconstructSecrets(iter_num, std::to_string(CURRENT_TIME_MILLI.count()),
                                               reconstruct_secret_req, fbb, client_list);
     if (response) {
+      MS_LOG(INFO) << "start ReconstructSecretsKernel Success. fl_id : " << reconstruct_secret_req->fl_id()->str();
       Counter::GetInstance().ReportCount(name_, reconstruct_secret_req->fl_id()->str());
+      MS_LOG(INFO) << "end ReconstructSecretsKernel Success. fl_id : " << reconstruct_secret_req->fl_id()->str();
     }
   }
-  // size_t cur_clients_num = cipher_mgr->getReconstructSecretsNum();
+
   GenOutput(outputs, fbb->GetBufferPointer(), fbb->GetSize());
-  // MS_LOG(INFO) << "cur_client_num: " << cur_clients_num;
-  //  if (cur_clients_num >= need_clients_num){
-  //    StopTimer();
-  //    MS_LOG(INFO) << "stop timer ";
-  //  }
   return response;
 }
 
@@ -100,6 +104,9 @@ void ReconstructSecretsKernel::OnLastCnt(std::shared_ptr<MessageHandler>) {
     while (!TrainEngine::GetInstance().IsAllWeightAggrDone()) {
       std::this_thread::sleep_for(std::chrono::milliseconds(5));
     }
+    MS_LOG(INFO) << "start unmask";
+    TrainEngine::GetInstance().Unmask();
+    MS_LOG(INFO) << "end unmask";
     FinishIter();
   }
 }
