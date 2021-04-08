@@ -76,7 +76,6 @@ int DecompressTensor(const schema::Tensor &src_tensor, Tensor *dst_tensor) {
 }  // namespace
 
 LiteSession::LiteSession() { this->is_running_.store(false); }
-
 void LiteSession::ConvertTensorsQuantParam(const schema::Tensor *src_tensor, lite::Tensor *dst_tensor) {
   MS_ASSERT(src_tensor != nullptr);
   MS_ASSERT(dst_tensor != nullptr);
