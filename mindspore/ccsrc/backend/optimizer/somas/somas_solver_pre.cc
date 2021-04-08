@@ -28,8 +28,8 @@
 namespace mindspore {
 namespace somas {
 constexpr auto kSolNumThresholdMultiThread = 8;
-Status SomasSolverPre::checkTensors(TensorsDescMap *pTensors, uint32_t index1, uint32_t index2) {
-  auto &tensors = *pTensors;
+Status SomasSolverPre::checkTensors(const TensorsDescMap *pTensors, uint32_t index1, uint32_t index2) {
+  auto tensors = *pTensors;
   if (nullptr == tensors[index1]) {
     MS_LOG(WARNING) << "NULL tensor received in continuous constraint (tensor index " << index1 << ")";
     return FAILED;
@@ -64,7 +64,8 @@ Status SomasSolverPre::addContiguousInfoInMap(const vector<vector<size_t>> &cont
   return SUCCESS;
 }
 Status SomasSolverPre::addContiguousInfoInMultiMaps(const vector<vector<size_t>> &continuous_v,
-                                                    vector<TensorsDescMap> *vecTensorsMap, TensorsDescMap *pTensors) {
+                                                    vector<TensorsDescMap> *vecTensorsMap,
+                                                    const TensorsDescMap *pTensors) {
   // creating S Lists
   for (auto &aux : continuous_v) {
     for (uint32_t i = 0; i < aux.size() - 1; i++) {
