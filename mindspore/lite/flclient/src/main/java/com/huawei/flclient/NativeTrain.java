@@ -18,6 +18,8 @@ package com.huawei.flclient;
 
 import com.google.flatbuffers.FlatBufferBuilder;
 import mindspore.schema.FeatureMap;
+
+import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Map;
 
@@ -28,6 +30,8 @@ public  class NativeTrain {
 
     static native int setInput(String fileSet);
 
+    static native long createSessionFromBuffer(ByteBuffer modelBuffer,int numThread);
+
     static native long createSession(String modelPath,long msConfigPtr);
 
     static native float infer(long sessionPtr);
@@ -35,6 +39,8 @@ public  class NativeTrain {
     static native int[]  getInferLabels(long sessionPtr);
 
     static native int getInferLabel(long sessionPtr,String inputStr,String vocabFile);
+
+    static native int getInferLabelFromVocab(long sessionPtr,String inputStr,String[] vocabArray);
 
     static native int train(long sessionPtr,int batch_size,int epoches,int earlyStopMod);
 

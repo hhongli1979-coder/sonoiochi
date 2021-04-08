@@ -27,6 +27,7 @@ int GetFeatures(TrainSession *train_session, TrainFeatureParam ***features,
                               int *size);
 int UpdateFeatures(TrainSession *train_session,const std::string &update_ms_file, TrainFeatureParam *new_features, int size);
 TrainSession *CreateSession(const std::string &ms_file);
+TrainSession *CreateSession(char* model_buffer,size_t buffen_len);
 MSTensor *SearchOutputsForSize(TrainSession *train_session, size_t size);
 float GetLoss(TrainSession *train_session);
 std::vector<int> GetInferResult(TrainSession *session,int num_of_class);

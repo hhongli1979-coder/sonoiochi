@@ -23,6 +23,8 @@
 #include "bert_train.h"
 #include "src/common/log_adapter.h"
 
+#define MS_PRINT(format, ...) __android_log_print(ANDROID_LOG_INFO, "MSJNI", format, ##__VA_ARGS__)
+
 static jobject fbb;
 static jmethodID create_string_char;
 static jobject jmap;
@@ -79,8 +81,35 @@ extern "C" JNIEXPORT jint JNICALL Java_com_huawei_flclient_NativeTrain_train(JNI
 
 extern "C" jlong JNICALL Java_com_huawei_flclient_NativeTrain_createSession(JNIEnv *env, jclass, jstring ms_file,
                                                                             jlong) {
-  model_path = ms_file;
+  model_path = (jstring)env->NewGlobalRef(ms_file);
   return reinterpret_cast<jlong>(CreateSession(JstringToChar(env, ms_file)));
+}
+char *CreateLocalModelBuffer(JNIEnv *env, jobject modelBuffer) {
+  jbyte *modelAddr = static_cast<jbyte *>(env->GetDirectBufferAddress(modelBuffer));
+  int modelLen = static_cast<int>(env->GetDirectBufferCapacity(modelBuffer));
+  char *buffer(new char[modelLen]);
+  memcpy(buffer, modelAddr, modelLen);
+  return buffer;
+}
+
+extern "C" jlong JNICALL Java_com_huawei_flclient_NativeTrain_createSessionFromBuffer(JNIEnv *env, jclass,jobject model_buffer,jint num_thread) {
+
+  if (nullptr == model_buffer) {
+//    MS_PRINT("error, buffer is nullptr!");
+    return (jlong) nullptr;
+  }
+  jlong bufferLen = env->GetDirectBufferCapacity(model_buffer);
+  if (0 == bufferLen) {
+//    MS_PRINT("error, bufferLen is 0!");
+    return (jlong) nullptr;
+  }
+
+  char *modelBuffer = CreateLocalModelBuffer(env, model_buffer);
+  if (modelBuffer == nullptr) {
+//    MS_PRINT("modelBuffer create failed!");
+    return (jlong) nullptr;
+  }
+  return reinterpret_cast<jlong>(CreateSession(modelBuffer,bufferLen));
 }
 
 extern "C" JNIEXPORT jobject JNICALL Java_com_huawei_flclient_NativeTrain_getFeaturesMap(JNIEnv *env, jclass,
@@ -241,7 +270,7 @@ extern "C" JNIEXPORT jint JNICALL Java_com_huawei_flclient_NativeTrain_setInput(
   if (res.size() == 2) {
     return SetLenetInputs(res[0], res[1]);
   } else if (res.size() == 3) {
-    return SetBertInputs(res[0], res[1], res[1]);
+    return SetBertInputs(res[0], res[1], res[2]);
   }
   std::cout << "input files error" << std::endl;
   return -1;
@@ -275,12 +304,27 @@ extern "C" JNIEXPORT jintArray JNICALL Java_com_huawei_flclient_NativeTrain_getI
 }
 
 extern "C" JNIEXPORT jint JNICALL Java_com_huawei_flclient_NativeTrain_getInferLabel(JNIEnv *env, jclass, jlong session_ptr,jstring input_str ,jstring vocab_file) {
+  return InferFromVocabFile(reinterpret_cast<mindspore::session::TrainSession *>(session_ptr),JstringToChar(env, input_str),JstringToChar(env, vocab_file));
+}
 
-  return InferOnline(reinterpret_cast<mindspore::session::TrainSession *>(session_ptr),JstringToChar(env, input_str),JstringToChar(env, vocab_file));
+extern "C" JNIEXPORT jint JNICALL Java_com_huawei_flclient_NativeTrain_getInferLabelFromVocab(JNIEnv *env, jclass, jlong session_ptr,jstring input_str ,jobjectArray vocab_array) {
+
+  jsize size = env->GetArrayLength(vocab_array);
+  std::string c_vocab_array[size];
+  for(int i=0;i<size;i++) {
+    jstring jstr = (jstring)env->GetObjectArrayElement(vocab_array, i);
+    const jsize strLen = env->GetStringUTFLength(jstr);
+    const char *charBuffer = env->GetStringUTFChars(jstr, 0);
+    c_vocab_array[i] = std::string (charBuffer, strLen);
+    env->ReleaseStringUTFChars(jstr, charBuffer);
+    env->DeleteLocalRef(jstr);
+  }
+  return InferFromVocabArr(reinterpret_cast<mindspore::session::TrainSession *>(session_ptr),JstringToChar(env, input_str),c_vocab_array);
 }
 
 extern "C" JNIEXPORT jint JNICALL Java_com_huawei_flclient_NativeTrain_free(JNIEnv *env, jclass, jlong session_ptr) {
   env->DeleteGlobalRef(jmap);
+  env->DeleteGlobalRef(model_path);
   jmap = NULL;
   if (0 != session_ptr) {
     delete (reinterpret_cast<mindspore::session::TrainSession *>(session_ptr));

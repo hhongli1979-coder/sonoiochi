@@ -92,7 +92,7 @@ std::vector<int> GetBertInferRes(TrainSession *session) {
   return GetInferResult(session, LABEL_CLASS);
 }
 
-int InferOnline(TrainSession *session, const std::string &input_str, const std::string &vocab_file) {
+int InferFromVocabFile(TrainSession *session, const std::string &input_str, const std::string &vocab_file) {
   CustomizedTokenizer customized_tokenizer;
   bool do_lower_case = true;
   customized_tokenizer.init(vocab_file, do_lower_case);
@@ -101,17 +101,46 @@ int InferOnline(TrainSession *session, const std::string &input_str, const std::
   int s_token_type_ids[MAX_SEQ_LENGTH];
   int len = 0;
   customized_tokenizer.tokenize(input_str, s_input_ids, s_attention_mask, s_token_type_ids, len);
-  //  std::vector<std::vector<int>> resize_dims;
-  //  resize_dims.push_back({1, MAX_SEQ_LENGTH});
-  //  resize_dims.push_back({1, MAX_SEQ_LENGTH});
-  //  resize_dims.push_back({1, MAX_SEQ_LENGTH});
-  //  resize_dims.push_back({1});
-  //  auto ret = session->Resize(session->GetInputs(), resize_dims);
-  //  if (ret != mindspore::lite::RET_OK) {
-  //    MS_LOG(ERROR) << "Input tensor resize failed.";
-  //    std::cout << "Input tensor resize failed.";
-  //    return ret;
-  //  }
+  // not support one input,need pad to one batch
+  auto ms_inputs = session->GetInputs();
+  auto model_input_mask = reinterpret_cast<int *>(ms_inputs.at(0)->MutableData());
+  auto model_input_ids = reinterpret_cast<int *>(ms_inputs.at(1)->MutableData());
+  auto model_token_id = reinterpret_cast<int *>(ms_inputs.at(2)->MutableData());
+  auto model_label_ids = reinterpret_cast<int *>(ms_inputs.at(3)->MutableData());
+  for (int i = 0; i < BATCH_SIZE; i++) {
+    std::memcpy(model_input_mask + i * MAX_SEQ_LENGTH, s_attention_mask, MAX_SEQ_LENGTH * sizeof(int));
+    std::memcpy(model_input_ids + i * MAX_SEQ_LENGTH, s_input_ids, MAX_SEQ_LENGTH * sizeof(int));
+    std::memcpy(model_token_id + i * MAX_SEQ_LENGTH, s_token_type_ids, MAX_SEQ_LENGTH * sizeof(int));
+  }
+  std::fill(model_label_ids, model_label_ids + ms_inputs.at(3)->ElementsNum(), 0.f);
+
+  session->Eval();
+  session->RunGraph();
+  auto inputs = session->GetInputs();
+  auto outputsv = SearchOutputsForSize(session, BATCH_SIZE * LABEL_CLASS);
+  std::cout << "ouput tensor name:" << outputsv->tensor_name() << std::endl;
+  auto scores = reinterpret_cast<float *>(outputsv->MutableData());
+
+  int max_idx = 0;
+  float max_score = scores[0];
+  for (int c = 0; c < LABEL_CLASS; c++) {
+    if (scores[c] > max_score) {
+      max_score = scores[c];
+      max_idx = c;
+    }
+  }
+  return max_idx;
+}
+
+int InferFromVocabArr(TrainSession *session, const std::string &input_str, std::string vocab_array[]) {
+  CustomizedTokenizer customized_tokenizer;
+  bool do_lower_case = true;
+  customized_tokenizer.initFromVocab(vocab_array, do_lower_case);
+  int s_input_ids[MAX_SEQ_LENGTH];
+  int s_attention_mask[MAX_SEQ_LENGTH];
+  int s_token_type_ids[MAX_SEQ_LENGTH];
+  int len = 0;
+  customized_tokenizer.tokenize(input_str, s_input_ids, s_attention_mask, s_token_type_ids, len);
   // not support one input,need pad to one batch
   auto ms_inputs = session->GetInputs();
   auto model_input_mask = reinterpret_cast<int *>(ms_inputs.at(0)->MutableData());

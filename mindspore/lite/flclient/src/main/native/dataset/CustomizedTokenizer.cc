@@ -315,6 +315,17 @@ void CustomizedTokenizer::_fixed_matching(int &pos, string &token) {
   pos++;
 }
 
+void CustomizedTokenizer::initFromVocab(string vocab_array[], bool do_lower_case) {
+  _do_lower_case = do_lower_case;
+  _load_vocabFromVocab(vocab_array);
+}
+
+void CustomizedTokenizer::_load_vocabFromVocab(string vocab_file[]) {
+  for(int i=0;i<vocab_file->length();i++) {
+    _vocab[vocab_file[i]] = i;
+  }
+}
+
 void CustomizedTokenizer::_split_text() {
   // Performs invalid character removal and whitespace cleanup on text.
   _clean_text();
