@@ -37,6 +37,7 @@ class EnvConfigParser {
   bool HasRdrSetting() const { return has_rdr_setting_; }
   bool RdrEnabled() const { return rdr_enabled_; }
   std::string RdrPath() const { return rdr_path_; }
+  bool SysMemReuse() const { return sys_memreuse_; }
 
  private:
   EnvConfigParser() {}
@@ -49,9 +50,11 @@ class EnvConfigParser {
   bool rdr_enabled_{false};
   bool has_rdr_setting_{false};
   std::string rdr_path_{"./rdr/"};
+  bool sys_memreuse_{true};
 
   void ParseFromFile();
   void ParseFromEnv();
+  void ParseFromContext();
   std::string GetIfstreamString(const std::ifstream &ifstream);
   void ParseRdrSetting(const nlohmann::json &content);
 
@@ -62,6 +65,8 @@ class EnvConfigParser {
 
   void ParseRdrPath(const nlohmann::json &content);
   void ParseRdrEnable(const nlohmann::json &content);
+  void ParseMemReuseSetting(const nlohmann::json &content);
+  void ParseSysMemReuse(const nlohmann::json &content);
 
   void ConfigToString();
 };

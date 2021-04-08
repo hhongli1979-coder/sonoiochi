@@ -20,7 +20,6 @@
 #include <fstream>
 #include "ir/tensor.h"
 #include "utils/ms_utils.h"
-
 namespace mindspore {
 std::atomic<bool> thread_1_must_end(false);
 
@@ -30,7 +29,6 @@ std::map<std::string, MsBackendPolicy> MsContext::policy_map_ = {{"ge", kMsBacke
                                                                  {"ms", kMsBackendMsPrior},
                                                                  {"ge_only", kMsBackendGeOnly},
                                                                  {"vm_prior", kMsBackendVmPrior}};
-
 MsContext::MsContext(const std::string &policy, const std::string &target) {
   set_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG, false);
   set_param<std::string>(MS_CTX_SAVE_GRAPHS_PATH, ".");
