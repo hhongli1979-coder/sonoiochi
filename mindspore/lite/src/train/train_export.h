@@ -15,28 +15,43 @@
  */
 #ifndef MINDSPORE_LITE_SRC_TRAIN_TRAIN_EXPORT_H_
 #define MINDSPORE_LITE_SRC_TRAIN_TRAIN_EXPORT_H_
+#include <string>
+#include <vector>
 #include "schema/inner/model_generated.h"
-#include "src/train/train_session.h"
+#include "src/lite_kernel.h"
 #include "src/lite_model.h"
 
 namespace mindspore {
+#ifndef _STUB
+namespace schema {
+struct CNodeT;
+struct TensorT;
+struct MetaGraphT;
+}  // namespace schema
+#endif
 namespace lite {
 
 class TrainExport {
-  public:
-  TrainExport();
+ public:
+  TrainExport(const std::string file_name, const mindspore::lite::Model *model)
+      : file_name_(file_name), model_(model) {}
   virtual ~TrainExport() {}
-  schema::TensorT *CreateTensor(const mindspore::lite::Tensor *tensor);
-  schema::CNodeT *CreateCNode(const mindspore::kernel::LiteKernel *kernel,
-                                           std::vector<uint32_t> inputIndex, std::vector<uint32_t> outputIndex);
+  int Export(const std::vector<mindspore::kernel::LiteKernel *> &kernels,
+             const std::vector<mindspore::lite::Tensor *> &tensors);
+
+ protected:
+  virtual std::vector<uint8_t> CreateData(const mindspore::lite::Tensor *tensor);
+
+ private:
+  const Model *model_;
+  std::string file_name_;
   mindspore::lite::Model::Node *FindNode(const mindspore::kernel::LiteKernel *kernel);
-  schema::MetaGraphT *ExportFwd(const TrainSession *session);
-  schema::MetaGraphT *Export(const std::vector<mindspore::kernel::LiteKernel *> &kernels,
-                             const std::vector<mindspore::lite::Tensor *> &tensors);
-  private:
-   Model *model_;
+  schema::TensorT *CreateTensor(const mindspore::lite::Tensor *tensor);
+  schema::CNodeT *CreateCNode(const mindspore::kernel::LiteKernel *kernel, std::vector<uint32_t> inputIndex,
+                              std::vector<uint32_t> outputIndex);
+  int SaveToFile(const schema::MetaGraphT *graph, const std::string &outputPath);
 };
-}; // namespace lite
+};  // namespace lite
 }  // namespace mindspore
 
 #endif  // MINDSPORE_LITE_SRC_TRAIN_TRAIN_EXPORT_H_

@@ -38,6 +38,7 @@
 #include "src/runtime/kernel/arm/fp32/batchnorm_fp32.h"
 #include "src/common/tensor_util.h"
 #include "src/train/train_utils.h"
+#include "src/train/train_export.h"
 
 namespace mindspore {
 namespace lite {
@@ -463,7 +464,10 @@ int TrainSession::SetLossName(std::string loss_name) {
   }
   return RET_OK;
 }
-
+int TrainSession::Save2Fb(std::string file_name) {
+  TrainExport texport(file_name, model_);
+  return texport.Export(inference_kernels_, tensors_);
+}
 
 }  // namespace lite
 
@@ -503,4 +507,7 @@ session::TrainSession *session::TrainSession::CreateSession(mindspore::lite::Mod
 
   return session;
 }
+
+
+
 }  // namespace mindspore

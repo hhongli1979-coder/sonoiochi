@@ -13,16 +13,29 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
+#define _STUB
 #include "src/train/train_export.h"
+#include <unistd.h>
+#include <sys/stat.h>
+#include <fstream>
 #include <utility>
 #include <memory>
 #include <vector>
 #include <map>
+#include <string>
+#include "schema/inner/model_generated.h"
 #include "src/train/train_utils.h"
 
 namespace mindspore {
 namespace lite {
+
+
+std::vector<uint8_t> TrainExport::CreateData(const mindspore::lite::Tensor *tensor) {
+  uint8_t *tensor_data = reinterpret_cast<uint8_t *>(tensor->data_c());
+  auto size = tensor->Size();
+  std::vector<uint8_t> data(tensor_data, tensor_data+size);
+  return data;
+}
 
 schema::TensorT *TrainExport::CreateTensor(const mindspore::lite::Tensor *tensor) {
   auto tensorT = std::make_unique<schema::TensorT>();
@@ -32,6 +45,8 @@ schema::TensorT *TrainExport::CreateTensor(const mindspore::lite::Tensor *tensor
   tensorT->name = tensor->tensor_name();
   tensorT->refCount = 0;
   tensorT->offset = 0;
+  tensorT->enableHuffmanCode = false;
+  tensorT->data = CreateData(tensor);
   for (auto quant_param : tensor->quant_params()) {
     auto quantParamT = std::make_unique<schema::QuantParamT>();
     quantParamT->scale = quant_param.scale;
@@ -75,7 +90,7 @@ schema::CNodeT *TrainExport::CreateCNode(const mindspore::kernel::LiteKernel *ke
   return cnodeT.release();
 }
 
-schema::MetaGraphT *TrainExport::Export(const std::vector<mindspore::kernel::LiteKernel *> &kernels,
+int TrainExport::Export(const std::vector<mindspore::kernel::LiteKernel *> &kernels,
                                         const std::vector<mindspore::lite::Tensor *> &tensors) {
   std::map<int, int> remap;
   std::vector<int> map_index;
@@ -118,16 +133,38 @@ schema::MetaGraphT *TrainExport::Export(const std::vector<mindspore::kernel::Lit
     auto tensorT = CreateTensor(tensor);
     meta_graph->allTensors.emplace_back(tensorT);
   }
-  return meta_graph.release();
+  auto graph = meta_graph.release();
+  int err = SaveToFile(graph, file_name_);
+  delete graph;
+  return err;
 }
 
-schema::MetaGraphT *TrainExport::ExportFwd(const TrainSession *session) {
-  model_ = session->model();
-  // copy and optimize model here **
-  const auto fwd_kernels = session->inference_kernels();
-  auto tensors = session->tensors();
-  return Export(fwd_kernels, tensors);
+int TrainExport::SaveToFile(const schema::MetaGraphT *graph, const std::string &outputPath) {
+  flatbuffers::FlatBufferBuilder builder(1024);
+  auto offset = schema::MetaGraph::Pack(builder, graph);
+  builder.Finish(offset);
+  schema::FinishMetaGraphBuffer(builder, offset);
+  int size = builder.GetSize();
+  auto content = builder.GetBufferPointer();
+  if (content == nullptr) {
+    MS_LOG(ERROR) << "GetBufferPointer nullptr";
+    return RET_ERROR;
+  }
+  if (access((outputPath + ".ms").c_str(), F_OK) == 0) {
+    chmod((outputPath + ".ms").c_str(), S_IWUSR);
+  }
+  std::ofstream output(outputPath + ".ms", std::ofstream::binary);
+  if (!output.is_open()) {
+    MS_LOG(ERROR) << "Can not open output file: " << outputPath << ".ms";
+    return RET_ERROR;
+  }
+
+  output.write((const char *)content, size);
+  output.close();
+  chmod((outputPath + ".ms").c_str(), S_IRUSR);
+  return RET_OK;
 }
+
 
 }  // namespace lite
 }  // namespace mindspore
