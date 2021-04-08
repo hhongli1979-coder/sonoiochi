@@ -7654,6 +7654,130 @@ class LRN(PrimitiveWithInfer):
         return x_shape
 
 
+def get_same_mode_pad(origin_shape, ksize, stride):
+    tail = origin_shape % stride
+    pad = (ksize - tail) if tail > 0 else (ksize - stride)
+    pad = max(pad, 0)
+    pad1 = int(pad / 2)
+    pad2 = int(pad / 2) + pad % 2
+    return pad1, pad2
+
+class AvgPool3D(PrimitiveWithInfer):
+    r"""
+    3D Average pooling operation.
+
+    Applies a 3D average pooling over an input Tensor which can be regarded as a composition of 2D input planes.
+    Typically the input is of shape :math:`(N_{in}, C_{in}, D_{in}, H_{in}, W_{in})`, AvgPool2d outputs
+    regional average in the :math:`(D_{in}, H_{in}, W_{in})`-dimension. Given kernel size
+    :math:`ks = (d_{ker}, h_{ker}, w_{ker})` and stride :math:`s = (s_0, s_1, s_2)`, the operation is as follows.
+
+    .. math::
+        \text{output}(N_i, C_j, h, w) = \frac{1}{h_{ker} * w_{ker}} \sum_{m=0}^{h_{ker}-1} \sum_{n=0}^{w_{ker}-1}
+        \text{input}(N_i, C_j, s_0 \times h + m, s_1 \times w + n)
+
+    Args:
+        kernel_size (Union[int, tuple[int]]): The size of kernel used to take the average value,
+            is an int number that represents height and width are both ksize, or a tuple
+            of two int numbers that represent height and width respectively. Default: 1.
+        strides (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents
+            the height and width of movement are both strides, or a tuple of two int numbers that
+            represent height and width of movement respectively. Default: 1.
+        pad_mode (str): The optional value for pad mode, is "same", "valid", "pad", not case sensitive.
+            Default: "valid".
+
+            - same: Adopts the way of completion. The height and width of the output will be the same as
+              the input. The total number of padding will be calculated in horizontal and vertical
+              directions and evenly distributed to top and bottom, left and right if possible.
+              Otherwise, the last extra padding will be done from the bottom and the right side.
+
+            - valid: Adopts the way of discarding. The possible largest height and width of output
+              will be returned without padding. Extra pixels will be discarded.
+        pad (Union[int, tuple[int]]):
+        ceil_mode (bool): Default: False.
+        count_include_pad (bool): Default: True.
+        divisor_override (int): Default: 0.
+        data_format (str) - The format of input and output data. It should be 'NCDHW'.
+
+    Inputs:
+        - **input** (Tensor) - Tensor of shape :math:`(N, C_{in}, D_{out}, H_{in}, W_{in})`.
+
+    Outputs:
+        Tensor, with shape :math:`(N, C_{out}, D_{out}, H_{out}, W_{out})`.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+    """
+    @prim_attr_register
+    def __init__(self, kernel_size=1, strides=1, pad_mode="valid", pad=0, ceil_mode=False,
+                 count_include_pad=True, divisor_override=0, data_format="NCDHW"):
+        """Initialize AvgPool3D"""
+        self.init_prim_io_names(inputs=['input'], outputs=['output'])
+        self.kernel_size = _check_3d_int_or_tuple('kernel_size', kernel_size, self.name)
+        self.strides = _check_3d_int_or_tuple('strides', strides, self.name)
+        validator.check_value_type('pad', pad, (int, tuple), self.name)
+        if isinstance(pad, int):
+            pad = (pad,) * 6
+        validator.check_equal_int(len(pad), 6, 'pad size', self.name)
+        self.padding = pad
+        self.pad_mode = validator.check_string(pad_mode.upper(), ['VALID', 'SAME', 'PAD'], 'pad_mode', self.name)
+        self.add_prim_attr('pad_mode', self.pad_mode)
+
+        if self.pad_mode != 'PAD' and pad != (0, 0, 0, 0, 0, 0):
+            raise ValueError(f"For '{self.name}', when pad is not 0, pad_mode should be set as 'pad'.")
+        if self.pad_mode == 'PAD':
+            for item in pad:
+                validator.check_non_negative_int(item, 'pad item', self.name)
+        self.ceil_mode = validator.check_value_type('ceil_mode', ceil_mode, bool, self.name)
+        self.count_include_pad = validator.check_value_type('count_include_pad', count_include_pad, bool, self.name)
+        self.divisor_override = validator.check_value_type('divisor_override', divisor_override, int, self.name)
+        self.format = validator.check_string(data_format, ['NCDHW'], 'format', self.name)
+
+    def infer_shape(self, input_shape):
+        validator.check_equal_int(len(input_shape), 5, "x rank", self.name)
+
+        n, c, input_d, input_h, input_w = input_shape
+        kernel_d, kernel_h, kernel_w = self.kernel_size
+        stride_d, stride_h, stride_w = self.strides
+
+        pad_list = (0, 0, 0, 0, 0, 0)
+        if self.padding == "SAME":
+            pad_d = get_same_mode_pad(input_d, kernel_d, stride_d)
+            pad_h = get_same_mode_pad(input_h, kernel_h, stride_h)
+            pad_w = get_same_mode_pad(input_w, kernel_w, stride_w)
+            pad_list = pad_d + pad_h + pad_w
+            self.count_include_pad = False
+            self.add_prim_attr("count_include_pad", self.count_include_pad)
+        elif self.padding == "PAD":
+            pad_list = self.padding
+
+        if self.ceil_mode:
+            d_out = math.floor((input_d + pad_list[0] + pad_list[1] - kernel_d + stride_d - 1) / stride_d + 1)
+            if (d_out - 1) * stride_d >= (input_d + pad_list[0]):
+                d_out = d_out - 1
+            h_out = math.floor((input_h + pad_list[3] + pad_list[4] - kernel_h + stride_h - 1) / stride_h + 1)
+            if (h_out - 1) * stride_h >= (input_h + pad_list[0]):
+                h_out = h_out - 1
+            w_out = math.floor((input_w + pad_list[5] + pad_list[6] - kernel_w + stride_w - 1) / stride_w + 1)
+            if (w_out - 1) * stride_w >= (input_w + pad_list[0]):
+                w_out = h_out - 1
+        else:
+            d_out = math.floor((input_d + pad_list[0] + pad_list[1] - kernel_d) / stride_d + 1)
+            h_out = math.floor((input_h + pad_list[2] + pad_list[3] - kernel_h) / stride_h + 1)
+            w_out = math.floor((input_w + pad_list[4] + pad_list[5] - kernel_w) / stride_w + 1)
+
+        out_shape = [n, c, d_out, h_out, w_out]
+        self.add_prim_attr("pad_list", pad_list)
+        _check_shape('output', out_shape, self.name)
+        return out_shape
+
+    def infer_dtype(self, input_dtype):
+        valid_dtypes = [mstype.float16, mstype.float32]
+        validator.check_tensor_dtype_valid('input dtype', input_dtype, valid_dtypes, self.name)
+        return input_dtype
+
+
 class Conv3D(PrimitiveWithInfer):
     r"""
     3D convolution layer.
