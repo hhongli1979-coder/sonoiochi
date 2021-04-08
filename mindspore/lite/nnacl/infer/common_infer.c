@@ -451,7 +451,6 @@ REG_INFER(BinaryCrossEntropyGrad, PrimType_BinaryCrossEntropyGrad, CommonInferSh
 REG_INFER(BiasAdd, PrimType_BiasAdd, CommonInferShape)
 REG_INFER(Ceil, PrimType_Ceil, CommonInferShape)
 REG_INFER(Clip, PrimType_Clip, CommonInferShape)
-REG_INFER(ControlDepend, PrimType_ControlDepend, CommonInferShape)
 REG_INFER(Cos, PrimType_Cos, CommonInferShape)
 REG_INFER(Depend, PrimType_Depend, CommonInferShape)
 REG_INFER(Elu, PrimType_Elu, CommonInferShape)

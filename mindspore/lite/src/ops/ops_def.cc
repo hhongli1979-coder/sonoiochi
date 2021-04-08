@@ -363,9 +363,9 @@ OP_SCHEMA_DEF(Concat)
 OP_ATTR(axis, long)
 OP_SCHEMA_DEF_END(Concat)
 
-OP_SCHEMA_DEF(ControlDepend)
-OP_ATTR(depend_mode, long)
-OP_SCHEMA_DEF_END(ControlDepend)
+OP_SCHEMA_DEF_ONLY(ControlDepend)
+OP_ATTR_ONLY(depend_mode, long)
+OP_SCHEMA_DEF_ONLY_END(ControlDepend)
 
 OP_SCHEMA_DEF(Conv2DBackpropFilterFusion)
 OP_ATTR_ENUM_WITH_VALUE(format, Format, 0)

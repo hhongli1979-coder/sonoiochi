@@ -49,7 +49,6 @@ union PrimitiveType {
     Ceil,
     Clip,
     Concat,
-    ControlDepend,
     Conv2DBackpropFilterFusion,
     Conv2DBackpropInputFusion,
     Conv2DFusion,
@@ -362,10 +361,6 @@ table Clip {
 
 table Concat {
     axis: long;
-}
-
-table ControlDepend {
-    depend_mode: long;
 }
 
 table Conv2DBackpropFilterFusion {

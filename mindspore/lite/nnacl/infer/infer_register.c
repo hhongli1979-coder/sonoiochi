@@ -98,7 +98,6 @@ extern void _BinaryCrossEntropyGradPrimType_BinaryCrossEntropyGrad();
 extern void _BiasAddPrimType_BiasAdd();
 extern void _CeilPrimType_Ceil();
 extern void _ClipPrimType_Clip();
-extern void _ControlDependPrimType_ControlDepend();
 extern void _CosPrimType_Cos();
 extern void _DependPrimType_Depend();
 extern void _EluPrimType_Elu();
@@ -278,7 +277,6 @@ void RegisterInfer() {
   _BiasAddPrimType_BiasAdd();
   _CeilPrimType_Ceil();
   _ClipPrimType_Clip();
-  _ControlDependPrimType_ControlDepend();
   _CosPrimType_Cos();
   _DependPrimType_Depend();
   _EluPrimType_Elu();
