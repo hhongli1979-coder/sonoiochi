@@ -24,11 +24,13 @@
 #include <sstream>
 #include <algorithm>
 #include "runtime/device/gpu/trt_loader.h"
+#include "runtime/device/gpu/cuda_driver.h"
 #include "backend/optimizer/trt_pass/trt_op_factory.h"
 #include "backend/kernel_compiler/gpu/trt/trt_utils.h"
 #include "utils/convert_utils.h"
 #include "utils/utils.h"
 #include "utils/singleton.h"
+#include "utils/ms_context.h"
 
 namespace mindspore::opt {
 namespace {
@@ -42,7 +44,7 @@ void GetRealOutputRecursively(const AnfNodePtr &node, size_t output_index,
   // Skip control node
   if (AnfAlgo::CheckPrimitiveType(node, prim::kPrimDepend) || AnfAlgo::CheckPrimitiveType(node, prim::kPrimLoad) ||
       AnfAlgo::CheckPrimitiveType(node, prim::kPrimUpdateState)) {
-    return GetRealOutputRecursive(node->cast<CNodePtr>()->input(kRealInputIndexInDepend), 0, inputs);
+    return GetRealOutputRecursively(node->cast<CNodePtr>()->input(kRealInputIndexInDepend), 0, inputs);
   }
 
   // Bypass TupleGetItem
@@ -57,11 +59,11 @@ void GetRealOutputRecursively(const AnfNodePtr &node, size_t output_index,
       auto make_tuple = input->cast<CNodePtr>();
       MS_EXCEPTION_IF_NULL(make_tuple);
       auto real_input = AnfAlgo::GetInputNode(make_tuple, index);
-      return GetRealOutputRecursive(real_input, 0, inputs);
+      return GetRealOutputRecursively(real_input, 0, inputs);
     }
 
     // Skip TupleGetItem.
-    return GetRealOutputRecursive(input, index, inputs);
+    return GetRealOutputRecursively(input, index, inputs);
   }
 
   // Flatten MakeTuple inputs.
@@ -71,7 +73,7 @@ void GetRealOutputRecursively(const AnfNodePtr &node, size_t output_index,
     size_t input_num = AnfAlgo::GetInputTensorNum(make_tuple);
     for (size_t input_index = 0; input_index < input_num; ++input_index) {
       auto input_node = AnfAlgo::GetInputNode(make_tuple, input_index);
-      GetRealOutputRecursive(input_node, 0, inputs);
+      GetRealOutputRecursively(input_node, 0, inputs);
     }
     return;
   }
@@ -121,6 +123,15 @@ void GetRealInputs(const AnfNodePtr &node, std::vector<session::KernelWithIndex>
 }  // namespace
 
 bool TrtConverterContext::Init() {
+  // Set device id before invoke trt api as cudaSetDevice is thread level config.
+  const auto &context = MsContext::GetInstance();
+  const auto &device_id = context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  bool ret = device::gpu::CudaDriver::SetDevice(UintToInt(device_id));
+  if (!ret) {
+    MS_LOG(ERROR) << "Failed to set device id:" << device_id;
+    return false;
+  }
+
   auto trt_loader = Singleton<device::gpu::TrtLoader>::Instance();
   builder_ = trt_loader.CreateInferBuilder(&Singleton<TrtLogger>::Instance());
   MS_EXCEPTION_IF_NULL(builder_);
