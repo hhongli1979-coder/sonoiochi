@@ -100,8 +100,6 @@ void UpdateModelKernel::OnLastCnt(std::shared_ptr<MessageHandler>) {
 
   if (!PSContext::instance()->fl_secure_enable()) {
     FinishIter();
-  } else {
-    train_engine_->Unmask();
   }
 }
 

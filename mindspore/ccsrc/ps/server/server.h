@@ -70,6 +70,9 @@ class Server {
   size_t start_fl_job_cnt_;
   size_t update_model_cnt_;
   size_t get_model_cnt_;
+  size_t cipher_client_num_need_;
+  size_t cipher_share_clients_num_need_;
+  size_t cipher_reconstruct_clients_num_need_;
 
   float percent_for_update_model_;
   float percent_for_get_model_;

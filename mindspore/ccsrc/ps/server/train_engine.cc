@@ -18,6 +18,7 @@
 #include <set>
 #include <memory>
 #include <string>
+#include "mindarmour/cipher/cipher_mgr.h"
 
 namespace mindspore {
 namespace ps {
@@ -198,12 +199,7 @@ std::map<std::string, AddressPtr> TrainEngine::GetModel() {
 
 bool TrainEngine::Unmask() {
   auto model = GetModel();
-  if (model.empty()) {
-    MS_LOG(ERROR) << "Unmasking failed because the model is empty.";
-    return false;
-  }
-  return true;
-  // return CipherMgr::GetInstance().Unmask(model);
+  return mindarmour::CipherMgr::GetInstance().UnMask(model);
 }
 
 std::set<std::string> TrainEngine::weight_keys() const { return weight_keys_; }

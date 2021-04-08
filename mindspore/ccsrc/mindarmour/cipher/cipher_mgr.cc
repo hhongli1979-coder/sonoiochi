@@ -15,23 +15,27 @@
  */
 
 #include "mindarmour/cipher/cipher_mgr.h"
-#include <openssl/rand.h>
 #include <utility>
 #include <algorithm>
 #include <map>
 #include <vector>
 #include <string>
 #include <memory>
+#include "openssl/rand.h"
 #include "mindarmour/secure_protocol/random.h"
 #include "mindarmour/secure_protocol/key_agreement.h"
 #include "ps/server/meta_storage.h"
 #include "proto/ps.pb.h"
+#include "ps/common/common.h"
+#include "ps/server/model_storage.h"
+#include "ps/server/kernel/round/round_kernel.h"
+#include "ps/server/kernel/round/round_kernel_factory.h"
 
 namespace mindspore {
 namespace mindarmour {
 
 bool CipherMgr::Init(const CipherPublicPara &param, size_t time_out_mutex, size_t client_num_need,
-                     float share_clients_ratio, float clientlist_num_ratio) {
+                     size_t share_clients_num_need, size_t reconstruct_clients_num_need) {
   MS_LOG(INFO) << "CipherMgr::Init START";
   int return_num = 0;
   return_num = memcpy_s(publicparam_.prime, PRIME_MAX_LEN, param.prime, PRIME_MAX_LEN);
@@ -46,12 +50,10 @@ bool CipherMgr::Init(const CipherPublicPara &param, size_t time_out_mutex, size_
   publicparam_.t = param.t;
   secrets_minnums_ = param.t;
   client_num_need_ = client_num_need;
-  share_clients_num_need_ = size_t(client_num_need * share_clients_ratio);
-  clientlist_num_ratio_ = clientlist_num_ratio;
-  reconstruct_clients_num_need_ = secrets_minnums_ + 1;
+  featuremap_ = ps::ModelStorage::GetInstance().model_size() / sizeof(float);
+  share_clients_num_need_ = share_clients_num_need;
+  reconstruct_clients_num_need_ = reconstruct_clients_num_need;
   time_out_mutex_ = time_out_mutex;
-  keys_ready_ = false;
-  featuremap_ = 10;  // todo change.
   dp_eps_ = param.dp_eps;
   dp_delta_ = param.dp_delta;
   dp_norm_clip_ = param.dp_norm_clip;
@@ -66,6 +68,7 @@ bool CipherMgr::Init(const CipherPublicPara &param, size_t time_out_mutex, size_
   MS_LOG(INFO) << " CipherMgr client_num_need_ : " << client_num_need_;
   MS_LOG(INFO) << " CipherMgr share_clients_num_need_ : " << share_clients_num_need_;
   MS_LOG(INFO) << " CipherMgr reconstruct_clients_num_need_ : " << reconstruct_clients_num_need_;
+  MS_LOG(INFO) << " CipherMgr featuremap_ : " << featuremap_;
 
   MS_LOG(INFO) << " CipherMgr::Init Success";
   return true;
@@ -123,32 +126,6 @@ void CipherMgr::Cipher(const std::string &uri) {
   sleep(3);
   return;
 }
-
-std::map<std::string, std::vector<float>> &CipherMgr::GetNoiseMasks() {
-  std::unique_lock<std::mutex> lck(mtx_);
-  while (!keys_ready_) cv_.wait(lck);
-  return client_keys_;
-}
-
-// definition a null vector
-/*
-bool CipherMgr::GetNoiseMasksSum(std::vector<float> &result) {
-  std::unique_lock<std::mutex> lck(mtx_);
-  while (!keys_ready_) cv_.wait(lck);
-
-  float sum[featuremap_] = {0.0};
-  std::map<std::string, std::vector<float>>::iterator iter;
-  for (iter = client_keys_.begin(); iter != client_keys_.end(); iter++) {
-    for (size_t i = 0; i < featuremap_; i++) {
-      sum[i] += iter->second[i];
-    }
-  }
-  for (size_t i = 0; i < featuremap_; i++) {
-    result.push_back(sum[i]);
-  }
-
-  return true;
-}*/
 
 void CipherMgr::BuildShareSecretsRsp(std::shared_ptr<ps::FBBuilder> share_secrets_resp_builder,
                                      const schema::ResponseCode retcode, const string &reason,
@@ -218,6 +195,17 @@ void CipherMgr::GetClientKeysFromServer(
   }
 }
 
+bool CipherMgr::GetClientNoisesFromServer(const char *list_name, std::vector<float> *cur_public_noise) {
+  const ps::ClusterStoredValue &clients_noises_pb_out = ps::MetaStorage::GetInstance().GetValue(list_name);
+  const ps::ClientNoises &clients_noises_pb = clients_noises_pb_out.client_noises();
+  if (clients_noises_pb.has_one_client_noises() == false) {
+    return false;
+  }
+  cur_public_noise->assign(clients_noises_pb.one_client_noises().noise().begin(),
+                           clients_noises_pb.one_client_noises().noise().end());
+  return true;
+}
+
 void CipherMgr::UpdateClientToServer(const char *list_name, const std::string &fl_id) {
   ps::FLId fl_id_pb;
   fl_id_pb.set_fl_id(fl_id);
@@ -240,6 +228,16 @@ void CipherMgr::UpdateClientKeyToServer(const char *list_name, const std::string
   client_and_keys_pb.set_name(list_name);
   client_and_keys_pb.mutable_pair_client_keys()->MergeFrom(pair_client_keys_pb);
   ps::MetaStorage::GetInstance().UpdateValue(client_and_keys_pb);
+}
+
+void CipherMgr::UpdateClientNoiseToServer(const char *list_name, const std::vector<float> &cur_public_noise) {
+  // update new item to memory server.
+  ps::OneClientNoises noises_pb;
+  *noises_pb.mutable_noise() = {cur_public_noise.begin(), cur_public_noise.end()};
+  ps::ClusterTransValue client_noises_pb;
+  client_noises_pb.set_name(list_name);
+  client_noises_pb.mutable_one_client_noises()->MergeFrom(noises_pb);
+  ps::MetaStorage::GetInstance().UpdateValue(client_noises_pb);
 }
 
 void CipherMgr::UpdateClientShareToServer(
@@ -451,9 +449,11 @@ bool CipherMgr::ExchangeKeys(const int cur_iterator, const std::string &next_req
   GetClientKeysFromServer(ps::kCtxClientsKeys, &record_public_keys);
 
   // step2: process new item data. and update new item data to memory server.
+  size_t cur_clients_num_list = client_list.size();
+  MS_LOG(INFO) << "000 cur_clients_num_list " << cur_clients_num_list;
   size_t cur_clients_num = record_public_keys.size();
-  MS_LOG(INFO) << "client_num_need_ " << client_num_need_;
-  MS_LOG(INFO) << "cur_clients_num " << cur_clients_num;
+  MS_LOG(INFO) << "000 client_num_need_ " << client_num_need_;
+  MS_LOG(INFO) << "000 cur_clients_num " << cur_clients_num;
   // int iterator = exchange_keys_req->iteration();
   std::string fl_id = exchange_keys_req->fl_id()->str();
   if (cur_clients_num >= client_num_need_) {  // the client num is enough, return false.
@@ -714,6 +714,52 @@ void CipherMgr::GetSuvNoise(const std::vector<std::string> &clients_share_list,
   }
 }
 
+// definition a null vector
+void CipherMgr::GetNoiseMasksSum(std::vector<float> *result,
+                                 const std::map<std::string, std::vector<float>> &client_keys) {
+  float sum[featuremap_] = {0.0};
+  for (auto iter = client_keys.begin(); iter != client_keys.end(); iter++) {
+    for (size_t i = 0; i < featuremap_; i++) {
+      sum[i] += iter->second[i];
+    }
+  }
+  for (size_t i = 0; i < featuremap_; i++) {
+    result->push_back(sum[i]);
+  }
+}
+
+bool CipherMgr::UnMask(const std::map<std::string, AddressPtr> &data) {
+  MS_LOG(INFO) << "CipherMgr::UnMask START";
+  std::vector<float> noise;
+
+  if (GetClientNoisesFromServer(ps::kCtxClientNoises, &noise) == false) {
+    MS_LOG(ERROR) << " CipherMgr UnMask ERROR";
+  }
+
+  size_t data_size = ps::KernelContext::GetInstance().value<size_t>(ps::kCtxFedAvgTotalDataSize);
+  int sum_size = 0;
+  for (auto iter = data.begin(); iter != data.end(); ++iter) {
+    int size_data = iter->second->size / sizeof(float);
+    float *in_data = reinterpret_cast<float *>(iter->second->addr);
+    MS_LOG(INFO) << " weight name : " << iter->first;
+    for (size_t i = 0; i < data.size(); ++i) {
+      MS_LOG(INFO) << " index : " << i << " in_data has mask: " << in_data[i] * data_size;
+    }
+    for (int i = 0; i < size_data; ++i) {
+      in_data[i] = in_data[i] + noise[i + sum_size] / data_size;
+    }
+    sum_size += size_data;
+    for (size_t i = 0; i < data.size(); ++i) {
+      MS_LOG(INFO) << " index : " << i << " in_data unmask: " << in_data[i] * data_size;
+    }
+  }
+
+  MS_LOG(INFO) << "CipherMgr::UnMask sum_size : " << sum_size;
+  MS_LOG(INFO) << "CipherMgr::UnMask feature_map : " << featuremap_;
+  MS_LOG(INFO) << "CipherMgr::UnMask END";
+  return true;
+}
+
 bool CipherMgr::ReconstructSecretsGenNoise(const std::vector<string> &client_list) {
   // get reconstruct_secret_list_ori from memory server
   MS_LOG(INFO) << "CipherMgr::ReconstructSecretsGenNoise START";
@@ -736,6 +782,7 @@ bool CipherMgr::ReconstructSecretsGenNoise(const std::vector<string> &client_lis
   }
 
   MS_LOG(INFO) << "Reconstruct secrets shares: ";
+  std::map<std::string, std::vector<float>> client_keys;
   for (auto iter = reconstruct_secret_list.begin(); iter != reconstruct_secret_list.end(); ++iter) {
     // define flag_share: judge we need b or s
     bool flag_share = true;
@@ -751,10 +798,8 @@ bool CipherMgr::ReconstructSecretsGenNoise(const std::vector<string> &client_lis
     mpz_t prime;
     mpz_init(prime);
     mpz_import(prime, PRIME_MAX_LEN, 1, 1, 0, 0, publicparam_.prime);
-    if (iter->second.size() >= secrets_minnums_) {
-      // combine private key seed.
+    if (iter->second.size() >= secrets_minnums_) {  // combine private key seed.
       MS_LOG(INFO) << "start assign secrets shares to public shares ";
-
       for (int i = 0; i < static_cast<int>(secrets_minnums_); ++i) {
         shares_tmp[i]->index = (iter->second)[i].index;
         shares_tmp[i]->len = (iter->second)[i].share.size();
@@ -767,8 +812,6 @@ bool CipherMgr::ReconstructSecretsGenNoise(const std::vector<string> &client_lis
 
       size_t length;
       char secret[SECRET_MAX_LEN] = {0};
-      // int noise_length = featuremap_;
-
       SecretSharing combine(prime);
       combine.Combine(static_cast<int>(secrets_minnums_), shares_tmp, secret, &length);
       length = SECRET_MAX_LEN;
@@ -778,29 +821,32 @@ bool CipherMgr::ReconstructSecretsGenNoise(const std::vector<string> &client_lis
         MS_LOG(INFO) << "start get complete s_uv.";
         std::vector<float> noise(featuremap_, 0.0);
         GetSuvNoise(clients_share_list, record_public_keys, fl_id, &noise, secret, length);
-        client_keys_[fl_id] = noise;
+        client_keys[fl_id] = noise;
         MS_LOG(INFO) << " fl_id : " << fl_id;
-        for (size_t i = 0; i < noise.size(); ++i) {
-          MS_LOG(INFO) << " index : " << i << " noise_suv: " << noise[i];
+        for (size_t i = 0; i < 10; ++i) {
+          MS_LOG(INFO) << " mask index : " << i << " noise_suv: " << noise[i];
         }
         MS_LOG(INFO) << "end get complete s_uv.";
       } else {
         std::vector<float> noise;
         Random::RandomAESCTR(&noise, featuremap_, (const unsigned char *)secret, SECRET_MAX_LEN);
-        client_keys_[fl_id] = noise;
+        for (size_t index_noise = 0; index_noise < featuremap_; index_noise++) {
+          noise[index_noise] *= -1;
+        }
+        client_keys[fl_id] = noise;
         MS_LOG(INFO) << " fl_id : " << fl_id;
-        for (size_t i = 0; i < noise.size(); ++i) {
+        for (size_t i = 0; i < 10; ++i) {
           MS_LOG(INFO) << " index : " << i << " noise_bu: " << noise[i];
         }
       }
     }
   }
-
   DeleteShares(&shares_tmp);
-
-  keys_ready_ = true;
-  cv_.notify_all();
-
+  std::vector<float> noise;
+  GetNoiseMasksSum(&noise, client_keys);
+  client_keys.clear();
+  MS_LOG(INFO) << " ReconstructSecretsGenNoise updata noise to server";
+  UpdateClientNoiseToServer(ps::kCtxClientNoises, noise);
   MS_LOG(INFO) << " ReconstructSecretsGenNoise Success";
   return true;
 }
@@ -891,7 +937,7 @@ bool CipherMgr::ReconstructSecrets(const int cur_iterator, const std::string &ne
                                "Clients' number is full.", cur_iterator, next_req_time);
     MS_LOG(INFO) << "Success,the secret has been reconstructed.";
     MS_LOG(INFO) << "CipherMgr::ReconstructSecrets" << fl_id << " Success : no need reconstruct.";
-    return false;
+    return true;
   }
 }
 
@@ -914,6 +960,7 @@ void CipherMgr::ClearReconstructSecrets() {
   MS_LOG(INFO) << "CipherMgr::ClearReconstructSecrets START";
   ps::MetaStorage::GetInstance().ResetValue(ps::kCtxReconstructClientList);
   ps::MetaStorage::GetInstance().ResetValue(ps::kCtxClientsReconstructShares);
+  ps::MetaStorage::GetInstance().ResetValue(ps::kCtxClientNoises);
   MS_LOG(INFO) << "CipherMgr::ClearReconstructSecrets Success";
 }
 

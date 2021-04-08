@@ -171,9 +171,17 @@ message ClientKeys{
   map<string, KeysPb> client_keys = 1;
 }
 
+message ClientNoises{
+  OneClientNoises one_client_noises = 1;
+}
+
 message PairClientKeys{
   string fl_id = 1;
   KeysPb client_keys = 2;
+}
+
+message OneClientNoises{
+  repeated float noise = 1;
 }
 
 message ClientShareStr{
@@ -198,6 +206,7 @@ message ClusterTransValue {
     UpdateModelThld update_model_threshold = 4;
     PairClientShares pair_client_shares = 5;
     PairClientKeys pair_client_keys = 6;
+    OneClientNoises one_client_noises = 7;
   }
 }
 
@@ -208,5 +217,6 @@ message ClusterStoredValue {
     UpdateModelThld update_model_threshold = 3;
     ClientShares client_shares = 4;
     ClientKeys client_keys = 5;
+    ClientNoises client_noises = 6;
   }
 }

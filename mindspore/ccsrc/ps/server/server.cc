@@ -58,10 +58,10 @@ void Server::Run(const FuncGraphPtr &func_graph) {
   signal(SIGINT, SignalHandler);
   LoadServerContext();
   BuildNetwork();
-  InitCipher();
   InitIteration();
   StartCommunicator();
   InitTrainEngine();
+  InitCipher();
   RegisterRoundKernel();
 
   MS_LOG(INFO) << "Server started successfully.";
@@ -78,10 +78,17 @@ void Server::LoadServerContext() {
   worker_num_ = PSContext::instance()->worker_num();
   fl_server_port_ = PSContext::instance()->fl_server_port();
   start_fl_job_cnt_ = PSContext::instance()->start_fl_job_cnt();
-  float percent_for_update_model_ = 1;
+  float percent_for_update_model_ = 0.7;
   float percent_for_get_model_ = 1;
   update_model_cnt_ = static_cast<size_t>(std::ceil(start_fl_job_cnt_ * percent_for_update_model_));
   get_model_cnt_ = static_cast<size_t>(std::ceil(update_model_cnt_ * percent_for_get_model_));
+  cipher_client_num_need_ = PSContext::instance()->cipher_client_num();
+  float share_client_ratio = PSContext::instance()->share_client_ratio();
+  cipher_share_clients_num_need_ = size_t(cipher_client_num_need_ * share_client_ratio);
+  cipher_reconstruct_clients_num_need_ = PSContext::instance()->cipher_t() + 1;
+
+  MS_LOG(INFO) << "Initializing cipher cipher_client_num:" << cipher_client_num_need_
+               << ", share_client_ratio:" << share_client_ratio;
   return;
 }
 
@@ -142,18 +149,18 @@ void Server::InitIteration() {
   iteration_->AddRound(async_get_model_round);
 
   std::shared_ptr<Round> exchange_keys_round =
-    std::make_shared<Round>("exchangeKeys", false, 3000, cipher_mgr_->client_num_need_, true);
+    std::make_shared<Round>("exchangeKeys", false, 3000, cipher_client_num_need_, true);
   iteration_->AddRound(exchange_keys_round);
 
   std::shared_ptr<Round> get_keys_round =
-    std::make_shared<Round>("getKeys", false, 3000, cipher_mgr_->client_num_need_, true);
+    std::make_shared<Round>("getKeys", false, 3000, cipher_client_num_need_, true);
   iteration_->AddRound(get_keys_round);
 
   std::shared_ptr<Round> share_secrets_round =
-    std::make_shared<Round>("shareSecrets", false, 3000, cipher_mgr_->share_clients_num_need_, true);
+    std::make_shared<Round>("shareSecrets", false, 3000, cipher_share_clients_num_need_, true);
   iteration_->AddRound(share_secrets_round);
   std::shared_ptr<Round> get_secrets_round =
-    std::make_shared<Round>("getSecrets", false, 3000, cipher_mgr_->share_clients_num_need_, true);
+    std::make_shared<Round>("getSecrets", false, 3000, cipher_share_clients_num_need_, true);
   iteration_->AddRound(get_secrets_round);
 
   std::shared_ptr<Round> client_list_round =
@@ -161,7 +168,7 @@ void Server::InitIteration() {
   iteration_->AddRound(client_list_round);
 
   std::shared_ptr<Round> reconstruct_secret_round =
-    std::make_shared<Round>("reconstructSecrets", false, 3000, cipher_mgr_->reconstruct_clients_num_need_, true);
+    std::make_shared<Round>("reconstructSecrets", false, 3000, get_model_cnt_, true);
   iteration_->AddRound(reconstruct_secret_round);
 
   if (server_mode_ == kServerModePS) {
@@ -183,7 +190,6 @@ void Server::InitIteration() {
 void Server::InitCipher() {
   cipher_mgr_ = &mindarmour::CipherMgr::GetInstance();
 
-  // int cipher_t = 3;
   int cipher_t = PSContext::instance()->cipher_t();
   unsigned char cipher_p[SECRET_MAX_LEN] = {0};
   int cipher_g = 1;
@@ -212,11 +218,8 @@ void Server::InitCipher() {
   param.dp_norm_clip = dp_norm_clip;
   param.encrypt_type = encrypt_type;
 
-  int cipher_client_num = PSContext::instance()->cipher_client_num();
-  float share_client_ratio = PSContext::instance()->share_client_ratio();
-  MS_LOG(INFO) << "Initializing cipher cipher_t:" << cipher_t << ", cipher_client_num:" << cipher_client_num
-               << ", share_client_ratio:" << share_client_ratio;
-  cipher_mgr_->Init(param, 10000000000, cipher_client_num, share_client_ratio, 1.0);
+  cipher_mgr_->Init(param, 10000000000, cipher_client_num_need_, cipher_share_clients_num_need_,
+                    cipher_reconstruct_clients_num_need_);
 }
 
 void Server::InitTrainEngine() {
