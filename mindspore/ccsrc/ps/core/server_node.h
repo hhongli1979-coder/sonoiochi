@@ -36,7 +36,7 @@ namespace core {
 class ServerNode : public AbstractNode {
  public:
   ServerNode() : server_(nullptr), server_thread_(nullptr) {}
-  ~ServerNode() override;
+  ~ServerNode() override = default;
 
   bool Start(const uint32_t &timeout = ClusterMetadata::instance()->cluster_available_timeout()) override;
   bool Stop() override;
@@ -46,7 +46,7 @@ class ServerNode : public AbstractNode {
                                             DataPtr data, size_t size)>;
 
   void set_handler(const RequestHandler &handler);
-  void Response(std::shared_ptr<TcpConnection> conn, std::shared_ptr<MessageMeta> meta, void *data, size_t size);
+  void Response(std::shared_ptr<TcpConnection> conn, std::shared_ptr<MessageMeta> meta, const void *data, size_t size);
 
  private:
   void CreateTcpServer();

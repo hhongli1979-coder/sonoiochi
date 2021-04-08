@@ -52,7 +52,7 @@ TEST_F(MindDataTestPipeline, TestComposeSuccess) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
   uint64_t i = 0;
   while (row.size() != 0) {
@@ -63,7 +63,7 @@ TEST_F(MindDataTestPipeline, TestComposeSuccess) {
     MS_LOG(INFO) << "Label shape: " << label.Shape();
     EXPECT_EQ(image.Shape()[0], 777);
     EXPECT_EQ(image.Shape()[1], 777);
-    iter->GetNextRow(&row);
+    ASSERT_OK(iter->GetNextRow(&row));
   }
 
   EXPECT_EQ(i, 3);
@@ -137,6 +137,70 @@ TEST_F(MindDataTestPipeline, TestComposeFail3) {
   EXPECT_EQ(iter, nullptr);
 }
 
+TEST_F(MindDataTestPipeline, TestConcatenateSuccess) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestConcatenateSuccess.";
+
+  // Create a RandomDataset
+  u_int32_t curr_seed = GlobalContext::config_manager()->seed();
+  GlobalContext::config_manager()->set_seed(246);
+  std::shared_ptr<SchemaObj> schema = Schema();
+  ASSERT_OK(schema->add_column("col1", mindspore::DataType::kNumberTypeInt16, {1}));
+  std::shared_ptr<Dataset> ds = RandomData(4, schema);
+  EXPECT_NE(ds, nullptr);
+  ds = ds->SetNumWorkers(2);
+  EXPECT_NE(ds, nullptr);
+
+  // Create Concatenate op
+  std::vector<std::int16_t> prepend_vector = {1, 2};
+  std::shared_ptr<Tensor> prepend_tensor;
+  ASSERT_OK(Tensor::CreateFromVector(prepend_vector, &prepend_tensor));
+  mindspore::MSTensor prepend_MSTensor =
+    mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(prepend_tensor));
+
+  std::vector<std::int16_t> append_vector = {3};
+  std::shared_ptr<Tensor> append_tensor;
+  ASSERT_OK(Tensor::CreateFromVector(append_vector, &append_tensor));
+  mindspore::MSTensor append_MSTensor =
+    mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(append_tensor));
+
+  transforms::Concatenate concatenate = transforms::Concatenate(0, prepend_MSTensor, append_MSTensor);
+
+  // Create a Map operation on ds
+  ds = ds->Map({concatenate}, {"col1"});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  std::vector<std::vector<std::int16_t>> expected = {
+    {1, 2, 31354, 3}, {1, 2, -5655, 3}, {1, 2, -17734, 3}, {1, 2, -17220, 3}};
+
+  // Check concatnate results
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    auto ind = row["col1"];
+    std::shared_ptr<Tensor> de_expected_tensor;
+    ASSERT_OK(Tensor::CreateFromVector(expected[i], &de_expected_tensor));
+    mindspore::MSTensor expected_tensor =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tensor));
+    EXPECT_MSTENSOR_EQ(ind, expected_tensor);
+    ASSERT_OK(iter->GetNextRow(&row));
+    i++;
+  }
+
+  EXPECT_EQ(i, 4);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+  GlobalContext::config_manager()->set_seed(curr_seed);
+}
+
 TEST_F(MindDataTestPipeline, TestDuplicateSuccess) {
   MS_LOG(INFO) << "Doing MindDataTestPipeline-TestDuplicateSuccess.";
 
@@ -159,7 +223,7 @@ TEST_F(MindDataTestPipeline, TestDuplicateSuccess) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
   uint64_t i = 0;
   while (row.size() != 0) {
@@ -168,13 +232,494 @@ TEST_F(MindDataTestPipeline, TestDuplicateSuccess) {
     auto image_copy = row["image_copy"];
     MS_LOG(INFO) << "Tensor image shape: " << image.Shape();
     EXPECT_MSTENSOR_EQ(image, image_copy);
-    iter->GetNextRow(&row);
+    ASSERT_OK(iter->GetNextRow(&row));
   }
 
   EXPECT_EQ(i, 10);
 
   // Manually terminate the pipeline
   iter->Stop();
+}
+
+TEST_F(MindDataTestPipeline, TestFillSuccessInt) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestFillSuccessInt.";
+
+  // Create a RandomDataset with Int32 numbers for given shape
+  u_int32_t curr_seed = GlobalContext::config_manager()->seed();
+  GlobalContext::config_manager()->set_seed(864);
+  std::shared_ptr<SchemaObj> schema = Schema();
+  ASSERT_OK(schema->add_column("col1", mindspore::DataType::kNumberTypeInt32, {6}));
+  std::shared_ptr<Dataset> ds = RandomData(5, schema);
+  EXPECT_NE(ds, nullptr);
+  ds = ds->SetNumWorkers(3);
+  EXPECT_NE(ds, nullptr);
+
+  // Create Fill op - to fill with 3
+  std::shared_ptr<Tensor> fill_value_tensor;
+  ASSERT_OK(Tensor::CreateScalar(3, &fill_value_tensor));
+  mindspore::MSTensor fill_value_MSTensor =
+    mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(fill_value_tensor));
+  transforms::Fill mask = transforms::Fill(fill_value_MSTensor);
+  ds = ds->Map({mask}, {"col1"});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  std::vector<std::vector<int32_t>> expected = {
+    {3, 3, 3, 3, 3, 3}, {3, 3, 3, 3, 3, 3}, {3, 3, 3, 3, 3, 3}, {3, 3, 3, 3, 3, 3}, {3, 3, 3, 3, 3, 3}};
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    auto ind = row["col1"];
+    TEST_MS_LOG_MSTENSOR(INFO, "ind: ", ind);
+    std::shared_ptr<Tensor> de_expected_tensor;
+    ASSERT_OK(Tensor::CreateFromVector(expected[i], &de_expected_tensor));
+    mindspore::MSTensor expected_tensor =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tensor));
+    EXPECT_MSTENSOR_EQ(ind, expected_tensor);
+
+    ASSERT_OK(iter->GetNextRow(&row));
+    i++;
+  }
+
+  EXPECT_EQ(i, 5);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+  GlobalContext::config_manager()->set_seed(curr_seed);
+}
+
+TEST_F(MindDataTestPipeline, TestFillSuccessBool) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestFillSuccessBool.";
+
+  // Create a RandomDataset with bool values for given shape
+  u_int32_t curr_seed = GlobalContext::config_manager()->seed();
+  GlobalContext::config_manager()->set_seed(963);
+  std::shared_ptr<SchemaObj> schema = Schema();
+  ASSERT_OK(schema->add_column("col1", mindspore::DataType::kNumberTypeBool, {4}));
+  std::shared_ptr<Dataset> ds = RandomData(3, schema);
+  EXPECT_NE(ds, nullptr);
+  ds = ds->SetNumWorkers(2);
+  EXPECT_NE(ds, nullptr);
+
+  // Create Fill op - to fill with zero
+  std::shared_ptr<Tensor> fill_value_tensor;
+  ASSERT_OK(Tensor::CreateScalar((bool)true, &fill_value_tensor));
+  mindspore::MSTensor fill_value_MSTensor =
+    mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(fill_value_tensor));
+  transforms::Fill mask = transforms::Fill(fill_value_MSTensor);
+  ds = ds->Map({mask}, {"col1"});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  std::vector<std::vector<bool>> expected = {
+    {true, true, true, true}, {true, true, true, true}, {true, true, true, true}};
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    auto ind = row["col1"];
+    TEST_MS_LOG_MSTENSOR(INFO, "ind: ", ind);
+    std::shared_ptr<Tensor> de_expected_tensor;
+    ASSERT_OK(Tensor::CreateFromVector(expected[i], &de_expected_tensor));
+    mindspore::MSTensor expected_tensor =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tensor));
+    EXPECT_MSTENSOR_EQ(ind, expected_tensor);
+
+    ASSERT_OK(iter->GetNextRow(&row));
+    i++;
+  }
+
+  EXPECT_EQ(i, 3);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+  GlobalContext::config_manager()->set_seed(curr_seed);
+}
+
+TEST_F(MindDataTestPipeline, TestFillSuccessDownTypecast) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestFillSuccessDownTypecast.";
+
+  // Create a RandomDataset with UInt8 numbers for given shape
+  u_int32_t curr_seed = GlobalContext::config_manager()->seed();
+  GlobalContext::config_manager()->set_seed(963);
+  std::shared_ptr<SchemaObj> schema = Schema();
+  ASSERT_OK(schema->add_column("col1", mindspore::DataType::kNumberTypeUInt8, {4}));
+  std::shared_ptr<Dataset> ds = RandomData(3, schema);
+  EXPECT_NE(ds, nullptr);
+  ds = ds->SetNumWorkers(2);
+  EXPECT_NE(ds, nullptr);
+
+  // Create Fill op - to fill with -3
+  std::shared_ptr<Tensor> fill_value_tensor;
+  ASSERT_OK(Tensor::CreateScalar(-3, &fill_value_tensor));
+  mindspore::MSTensor fill_value_MSTensor =
+    mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(fill_value_tensor));
+  transforms::Fill mask = transforms::Fill(fill_value_MSTensor);
+  ds = ds->Map({mask}, {"col1"});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  // Note: 2**8 -3 = 256 -3 = 253
+  std::vector<std::vector<uint8_t>> expected = {{253, 253, 253, 253}, {253, 253, 253, 253}, {253, 253, 253, 253}};
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    auto ind = row["col1"];
+    TEST_MS_LOG_MSTENSOR(INFO, "ind: ", ind);
+    std::shared_ptr<Tensor> de_expected_tensor;
+    ASSERT_OK(Tensor::CreateFromVector(expected[i], &de_expected_tensor));
+    mindspore::MSTensor expected_tensor =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tensor));
+    EXPECT_MSTENSOR_EQ(ind, expected_tensor);
+
+    ASSERT_OK(iter->GetNextRow(&row));
+    i++;
+  }
+
+  EXPECT_EQ(i, 3);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+  GlobalContext::config_manager()->set_seed(curr_seed);
+}
+
+TEST_F(MindDataTestPipeline, TestFillSuccessDownTypecastZero) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestFillSuccessDownTypecastZero.";
+
+  // Create a RandomDataset with UInt8 numbers for given shape
+  u_int32_t curr_seed = GlobalContext::config_manager()->seed();
+  GlobalContext::config_manager()->set_seed(963);
+  std::shared_ptr<SchemaObj> schema = Schema();
+  ASSERT_OK(schema->add_column("col1", mindspore::DataType::kNumberTypeUInt8, {4}));
+  std::shared_ptr<Dataset> ds = RandomData(3, schema);
+  EXPECT_NE(ds, nullptr);
+  ds = ds->SetNumWorkers(2);
+  EXPECT_NE(ds, nullptr);
+
+  // Create Fill op - to fill with zero
+  std::shared_ptr<Tensor> fill_value_tensor;
+  ASSERT_OK(Tensor::CreateScalar(0, &fill_value_tensor));
+  mindspore::MSTensor fill_value_MSTensor =
+    mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(fill_value_tensor));
+  transforms::Fill mask = transforms::Fill(fill_value_MSTensor);
+  ds = ds->Map({mask}, {"col1"});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  // Note: 2**8 = 256
+  std::vector<std::vector<uint8_t>> expected = {{0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}};
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    auto ind = row["col1"];
+    TEST_MS_LOG_MSTENSOR(INFO, "ind: ", ind);
+    std::shared_ptr<Tensor> de_expected_tensor;
+    ASSERT_OK(Tensor::CreateFromVector(expected[i], &de_expected_tensor));
+    mindspore::MSTensor expected_tensor =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tensor));
+    EXPECT_MSTENSOR_EQ(ind, expected_tensor);
+
+    ASSERT_OK(iter->GetNextRow(&row));
+    i++;
+  }
+
+  EXPECT_EQ(i, 3);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+  GlobalContext::config_manager()->set_seed(curr_seed);
+}
+
+TEST_F(MindDataTestPipeline, TestFillSuccessDownTypecast16) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestFillSuccessDownTypecast16.";
+
+  // Create a RandomDataset with UInt16 numbers for given shape
+  u_int32_t curr_seed = GlobalContext::config_manager()->seed();
+  GlobalContext::config_manager()->set_seed(963);
+  std::shared_ptr<SchemaObj> schema = Schema();
+  ASSERT_OK(schema->add_column("col1", mindspore::DataType::kNumberTypeUInt16, {4}));
+  std::shared_ptr<Dataset> ds = RandomData(3, schema);
+  EXPECT_NE(ds, nullptr);
+  ds = ds->SetNumWorkers(2);
+  EXPECT_NE(ds, nullptr);
+
+  // Create Fill op - to fill with -3
+  std::shared_ptr<Tensor> fill_value_tensor;
+  ASSERT_OK(Tensor::CreateScalar(-3, &fill_value_tensor));
+  mindspore::MSTensor fill_value_MSTensor =
+    mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(fill_value_tensor));
+  transforms::Fill mask = transforms::Fill(fill_value_MSTensor);
+  ds = ds->Map({mask}, {"col1"});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  // Note: 2**16 -3 = 65536 -3 = 65533
+  std::vector<std::vector<uint16_t>> expected = {
+    {65533, 65533, 65533, 65533}, {65533, 65533, 65533, 65533}, {65533, 65533, 65533, 65533}};
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    auto ind = row["col1"];
+    TEST_MS_LOG_MSTENSOR(INFO, "ind: ", ind);
+    std::shared_ptr<Tensor> de_expected_tensor;
+    ASSERT_OK(Tensor::CreateFromVector(expected[i], &de_expected_tensor));
+    mindspore::MSTensor expected_tensor =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tensor));
+    EXPECT_MSTENSOR_EQ(ind, expected_tensor);
+
+    ASSERT_OK(iter->GetNextRow(&row));
+    i++;
+  }
+
+  EXPECT_EQ(i, 3);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+  GlobalContext::config_manager()->set_seed(curr_seed);
+}
+
+TEST_F(MindDataTestPipeline, TestFillSuccessUpTypecast) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestFillSuccessUpTypecast.";
+
+  // Create a RandomDataset with Float numbers for given shape
+  u_int32_t curr_seed = GlobalContext::config_manager()->seed();
+  GlobalContext::config_manager()->set_seed(963);
+  std::shared_ptr<SchemaObj> schema = Schema();
+  ASSERT_OK(schema->add_column("col1", mindspore::DataType::kNumberTypeFloat32, {2}));
+  std::shared_ptr<Dataset> ds = RandomData((float)4.0, schema);
+  EXPECT_NE(ds, nullptr);
+  ds = ds->SetNumWorkers(2);
+  EXPECT_NE(ds, nullptr);
+
+  // Create Fill op - to fill with zeroes
+  std::shared_ptr<Tensor> fill_value_tensor;
+  ASSERT_OK(Tensor::CreateScalar(0, &fill_value_tensor));
+  mindspore::MSTensor fill_value_MSTensor =
+    mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(fill_value_tensor));
+  transforms::Fill mask = transforms::Fill(fill_value_MSTensor);
+  ds = ds->Map({mask}, {"col1"});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  std::vector<std::vector<float_t>> expected = {{0.0, 0.0}, {0.0, 0.0}, {0.0, 0.0}, {0.0, 0.0}};
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    auto ind = row["col1"];
+    TEST_MS_LOG_MSTENSOR(INFO, "ind: ", ind);
+    std::shared_ptr<Tensor> de_expected_tensor;
+    ASSERT_OK(Tensor::CreateFromVector(expected[i], &de_expected_tensor));
+    mindspore::MSTensor expected_tensor =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tensor));
+    EXPECT_MSTENSOR_EQ(ind, expected_tensor);
+
+    ASSERT_OK(iter->GetNextRow(&row));
+    i++;
+  }
+
+  EXPECT_EQ(i, 4);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+  GlobalContext::config_manager()->set_seed(curr_seed);
+}
+
+TEST_F(MindDataTestPipeline, TestFillSuccessString) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestFillSuccessString.";
+
+  // Create a TextFile dataset
+  std::string data_file = datasets_root_path_ + "/testTokenizerData/basic_tokenizer.txt";
+  std::shared_ptr<Dataset> ds = TextFile({data_file}, 0, ShuffleMode::kFalse);
+  EXPECT_NE(ds, nullptr);
+
+  // Create Skip operation on ds
+  ds = ds->Skip(6);
+  EXPECT_NE(ds, nullptr);
+
+  // Create BasicTokenizer operation on ds
+  std::shared_ptr<TensorTransform> basic_tokenizer = std::make_shared<text::BasicTokenizer>(true);
+  EXPECT_NE(basic_tokenizer, nullptr);
+
+  // Create Map operation on ds
+  ds = ds->Map({basic_tokenizer}, {"text"});
+  EXPECT_NE(ds, nullptr);
+
+  // Create Fill op - to fill with string
+  std::shared_ptr<Tensor> fill_value_tensor;
+  ASSERT_OK(Tensor::CreateScalar<std::string>("Hello", &fill_value_tensor));
+  mindspore::MSTensor fill_value_MSTensor =
+    mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(fill_value_tensor));
+  transforms::Fill mask = transforms::Fill(fill_value_MSTensor);
+  ds = ds->Map({mask}, {"text"});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  std::vector<std::string> expected = {"Hello", "Hello", "Hello", "Hello", "Hello"};
+  std::shared_ptr<Tensor> de_expected_tensor;
+  ASSERT_OK(Tensor::CreateFromVector(expected, &de_expected_tensor));
+  mindspore::MSTensor expected_tensor =
+    mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tensor));
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    auto ind = row["text"];
+    TEST_MS_LOG_MSTENSOR(INFO, "ind: ", ind);
+    EXPECT_MSTENSOR_EQ(ind, expected_tensor);
+    ASSERT_OK(iter->GetNextRow(&row));
+    i++;
+  }
+
+  EXPECT_EQ(i, 1);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+TEST_F(MindDataTestPipeline, TestFillFailFillValueNotScalar) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestFillFailFillValueNotScalar.";
+  // Test BasicTokenizer with lower_case true
+
+  // Create a TextFile dataset
+  std::string data_file = datasets_root_path_ + "/testTokenizerData/basic_tokenizer.txt";
+  std::shared_ptr<Dataset> ds = TextFile({data_file}, 0, ShuffleMode::kFalse);
+  EXPECT_NE(ds, nullptr);
+
+  // Create Skip operation on ds
+  ds = ds->Skip(6);
+  EXPECT_NE(ds, nullptr);
+
+  // Create BasicTokenizer operation on ds
+  std::shared_ptr<TensorTransform> basic_tokenizer = std::make_shared<text::BasicTokenizer>(true);
+  EXPECT_NE(basic_tokenizer, nullptr);
+
+  // Create Map operation on ds
+  ds = ds->Map({basic_tokenizer}, {"text"});
+  EXPECT_NE(ds, nullptr);
+
+  // Create Fill op - with wrongful vector shape instead of scalar
+  std::vector<std::string> fill_string = {"ERROR"};
+  std::shared_ptr<Tensor> fill_value_tensor;
+  ASSERT_OK(Tensor::CreateFromVector(fill_string, &fill_value_tensor));
+  mindspore::MSTensor fill_value_MSTensor =
+    mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(fill_value_tensor));
+  transforms::Fill mask = transforms::Fill(fill_value_MSTensor);
+  ds = ds->Map({mask}, {"text"});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+
+  // Expect failure: invalid Fill parameter (the shape of fill_value is not a scalar)
+  EXPECT_EQ(iter, nullptr);
+}
+
+TEST_F(MindDataTestPipeline, TestMaskSuccess) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestMaskSuccess.";
+
+  // Create a RandomDataset
+  u_int32_t curr_seed = GlobalContext::config_manager()->seed();
+  GlobalContext::config_manager()->set_seed(246);
+  std::shared_ptr<SchemaObj> schema = Schema();
+  ASSERT_OK(schema->add_column("col1", mindspore::DataType::kNumberTypeInt16, {4}));
+  std::shared_ptr<Dataset> ds = RandomData(4, schema);
+  EXPECT_NE(ds, nullptr);
+  ds = ds->SetNumWorkers(2);
+  EXPECT_NE(ds, nullptr);
+
+  // Create Mask op
+  std::shared_ptr<Tensor> constant_tensor;
+  ASSERT_OK(Tensor::CreateScalar(0, &constant_tensor));
+  mindspore::MSTensor constant_MSTensor =
+    mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(constant_tensor));
+  transforms::Mask mask = transforms::Mask(RelationalOp::kGreater, constant_MSTensor);
+  ds = ds->Map({mask}, {"col1"});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  std::vector<std::vector<bool>> expected = {
+    {true, true, true, true}, {false, false, false, false}, {false, false, false, false}, {false, false, false, false}};
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    auto ind = row["col1"];
+    std::shared_ptr<Tensor> de_expected_tensor;
+    ASSERT_OK(Tensor::CreateFromVector(expected[i], &de_expected_tensor));
+    mindspore::MSTensor expected_tensor =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tensor));
+    EXPECT_MSTENSOR_EQ(ind, expected_tensor);
+    ASSERT_OK(iter->GetNextRow(&row));
+    i++;
+  }
+
+  EXPECT_EQ(i, 4);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+  GlobalContext::config_manager()->set_seed(curr_seed);
 }
 
 TEST_F(MindDataTestPipeline, TestOneHotSuccess1) {
@@ -219,7 +764,7 @@ TEST_F(MindDataTestPipeline, TestOneHotSuccess1) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
   uint64_t i = 0;
   while (row.size() != 0) {
@@ -233,7 +778,7 @@ TEST_F(MindDataTestPipeline, TestOneHotSuccess1) {
               true);
     EXPECT_EQ(label.Shape().size() == 2 && batch_size == label.Shape()[0] && number_of_classes == label.Shape()[1],
               true);
-    iter->GetNextRow(&row);
+    ASSERT_OK(iter->GetNextRow(&row));
   }
 
   EXPECT_EQ(i, 2);
@@ -274,14 +819,14 @@ TEST_F(MindDataTestPipeline, TestOneHotSuccess2) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
   uint64_t i = 0;
   while (row.size() != 0) {
     i++;
     auto image = row["image"];
     MS_LOG(INFO) << "Tensor image shape: " << image.Shape();
-    iter->GetNextRow(&row);
+    ASSERT_OK(iter->GetNextRow(&row));
   }
 
   EXPECT_EQ(i, 2);
@@ -330,6 +875,59 @@ TEST_F(MindDataTestPipeline, TestOneHotFail2) {
   EXPECT_EQ(iter, nullptr);
 }
 
+TEST_F(MindDataTestPipeline, TestPadEndSuccess) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestPadEndSuccess.";
+
+  // Create a RandomDataset
+  u_int32_t curr_seed = GlobalContext::config_manager()->seed();
+  GlobalContext::config_manager()->set_seed(246);
+  std::shared_ptr<SchemaObj> schema = Schema();
+  ASSERT_OK(schema->add_column("col1", mindspore::DataType::kNumberTypeInt16, {1}));
+  std::shared_ptr<Dataset> ds = RandomData(4, schema);
+  EXPECT_NE(ds, nullptr);
+  ds = ds->SetNumWorkers(2);
+  EXPECT_NE(ds, nullptr);
+
+  // Create PadEnd op
+  std::shared_ptr<Tensor> pad_value;
+  ASSERT_OK(Tensor::CreateScalar(0, &pad_value));
+  mindspore::MSTensor pad_value_MSTensor =
+    mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(pad_value));
+
+  transforms::PadEnd pad_end = transforms::PadEnd({3}, pad_value_MSTensor);
+  ds = ds->Map({pad_end}, {"col1"});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  std::vector<std::vector<std::int16_t>> expected = {{31354, 0, 0}, {-5655, 0, 0}, {-17734, 0, 0}, {-17220, 0, 0}};
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    auto ind = row["col1"];
+    std::shared_ptr<Tensor> de_expected_tensor;
+    ASSERT_OK(Tensor::CreateFromVector(expected[i], &de_expected_tensor));
+    mindspore::MSTensor expected_tensor =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tensor));
+    EXPECT_MSTENSOR_EQ(ind, expected_tensor);
+    ASSERT_OK(iter->GetNextRow(&row));
+    i++;
+  }
+
+  EXPECT_EQ(i, 4);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+  GlobalContext::config_manager()->set_seed(curr_seed);
+}
+
 TEST_F(MindDataTestPipeline, TestRandomApplySuccess) {
   MS_LOG(INFO) << "Doing MindDataTestPipeline-TestRandomApplySuccess.";
 
@@ -353,7 +951,7 @@ TEST_F(MindDataTestPipeline, TestRandomApplySuccess) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
   uint64_t i = 0;
   while (row.size() != 0) {
@@ -362,7 +960,7 @@ TEST_F(MindDataTestPipeline, TestRandomApplySuccess) {
     auto label = row["label"];
     MS_LOG(INFO) << "Tensor image shape: " << image.Shape();
     MS_LOG(INFO) << "Label shape: " << label.Shape();
-    iter->GetNextRow(&row);
+    ASSERT_OK(iter->GetNextRow(&row));
   }
 
   EXPECT_EQ(i, 5);
@@ -481,7 +1079,7 @@ TEST_F(MindDataTestPipeline, TestRandomChoiceSuccess) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
   uint64_t i = 0;
   while (row.size() != 0) {
@@ -490,7 +1088,7 @@ TEST_F(MindDataTestPipeline, TestRandomChoiceSuccess) {
     auto label = row["label"];
     MS_LOG(INFO) << "Tensor image shape: " << image.Shape();
     MS_LOG(INFO) << "Label shape: " << label.Shape();
-    iter->GetNextRow(&row);
+    ASSERT_OK(iter->GetNextRow(&row));
   }
 
   EXPECT_EQ(i, 3);
@@ -565,6 +1163,69 @@ TEST_F(MindDataTestPipeline, TestRandomChoiceFail3) {
   EXPECT_EQ(iter, nullptr);
 }
 
+TEST_F(MindDataTestPipeline, TestSliceSuccess) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestSliceSuccess.";
+
+  // Create a RandomDataset
+  u_int32_t curr_seed = GlobalContext::config_manager()->seed();
+  GlobalContext::config_manager()->set_seed(246);
+  std::shared_ptr<SchemaObj> schema = Schema();
+  ASSERT_OK(schema->add_column("col1", mindspore::DataType::kNumberTypeInt16, {1}));
+  std::shared_ptr<Dataset> ds = RandomData(4, schema);
+  EXPECT_NE(ds, nullptr);
+  ds = ds->SetNumWorkers(2);
+  EXPECT_NE(ds, nullptr);
+
+  // Create concatenate op
+  std::vector<std::int16_t> prepend_vector = {1, 2, 3};
+  std::shared_ptr<Tensor> prepend_tensor;
+  ASSERT_OK(Tensor::CreateFromVector(prepend_vector, &prepend_tensor));
+  mindspore::MSTensor prepend_MSTensor =
+    mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(prepend_tensor));
+
+  transforms::Concatenate concatenate = transforms::Concatenate(0, prepend_MSTensor);
+
+  // Create a Map operation on ds
+  ds = ds->Map({concatenate}, {"col1"});
+  EXPECT_NE(ds, nullptr);
+
+  // Apply Slice op on ds, get the first and third elements in each row.
+  SliceOption slice_option = SliceOption(Slice(0, 3, 2));
+  transforms::Slice slice = transforms::Slice({slice_option});
+  ds = ds->Map({slice}, {"col1"});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  std::vector<std::vector<std::int16_t>> expected = {{1, 3}, {1, 3}, {1, 3}, {1, 3}};
+
+  // Check slice results
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    auto ind = row["col1"];
+    std::shared_ptr<Tensor> de_expected_tensor;
+    ASSERT_OK(Tensor::CreateFromVector(expected[i], &de_expected_tensor));
+    mindspore::MSTensor expected_tensor =
+      mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_expected_tensor));
+    EXPECT_MSTENSOR_EQ(ind, expected_tensor);
+    ASSERT_OK(iter->GetNextRow(&row));
+    i++;
+  }
+
+  EXPECT_EQ(i, 4);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+  GlobalContext::config_manager()->set_seed(curr_seed);
+}
+
 TEST_F(MindDataTestPipeline, TestTypeCastSuccess) {
   MS_LOG(INFO) << "Doing MindDataTestPipeline-TestTypeCastSuccess.";
 
@@ -580,7 +1241,7 @@ TEST_F(MindDataTestPipeline, TestTypeCastSuccess) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
   // Check original data type of dataset
   auto image = row["image"];
@@ -592,7 +1253,8 @@ TEST_F(MindDataTestPipeline, TestTypeCastSuccess) {
   iter->Stop();
 
   // Create objects for the tensor ops
-  std::shared_ptr<TensorTransform> type_cast = std::make_shared<transforms::TypeCast>("uint16");
+  std::shared_ptr<TensorTransform> type_cast =
+    std::make_shared<transforms::TypeCast>(mindspore::DataType::kNumberTypeUInt16);
 
   // Create a Map operation on ds
   std::shared_ptr<Dataset> ds2 = ds->Map({type_cast}, {"image"});
@@ -604,7 +1266,7 @@ TEST_F(MindDataTestPipeline, TestTypeCastSuccess) {
   EXPECT_NE(iter2, nullptr);
 
   // Check current data type of dataset
-  iter2->GetNextRow(&row);
+  ASSERT_OK(iter2->GetNextRow(&row));
   auto image2 = row["image"];
   auto cur_type = image2.DataType();
   MS_LOG(INFO) << "Current data type id: " << cur_type;
@@ -615,7 +1277,7 @@ TEST_F(MindDataTestPipeline, TestTypeCastSuccess) {
 }
 
 TEST_F(MindDataTestPipeline, TestTypeCastFail) {
-  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestTypeCastFail with invalid params.";
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestTypeCastFail with invalid param.";
 
   // Create a Cifar10 Dataset
   std::string folder_path = datasets_root_path_ + "/testCifar10Data/";
@@ -623,7 +1285,7 @@ TEST_F(MindDataTestPipeline, TestTypeCastFail) {
   EXPECT_NE(ds, nullptr);
 
   // incorrect data type
-  std::shared_ptr<TensorTransform> type_cast = std::make_shared<transforms::TypeCast>("char");
+  std::shared_ptr<TensorTransform> type_cast = std::make_shared<transforms::TypeCast>(mindspore::DataType::kTypeUnknown);
 
   // Create a Map operation on ds
   ds = ds->Map({type_cast}, {"image", "label"});

@@ -131,6 +131,7 @@ crnn
 │   ├── crnn.py                                 # crnn network definition
 │   ├── crnn_for_train.py                       # crnn network with grad, loss and gradient clip
 │   ├── dataset.py                              # Data preprocessing for training and evaluation
+│   ├── eval_callback.py  
 │   ├── ic03_dataset.py                         # Data preprocessing for IC03
 │   ├── ic13_dataset.py                         # Data preprocessing for IC13
 │   ├── iiit5k_dataset.py                       # Data preprocessing for IIIT5K
@@ -225,6 +226,10 @@ Check the `eval/log.txt` and you will get outputs as following:
 result: {'CRNNAccuracy': (0.806)}
 ```
 
+### Evaluation while training
+
+You can add `run_eval` to start shell and set it True.You need also add `eval_dataset` to select which dataset to eval, and add eval_dataset_path to start shell if you want evaluation while training. And you can set argument option: `save_best_ckpt`, `eval_start_epoch`, `eval_interval` when `run_eval` is True.
+
 ## [Inference Process](#contents)
 
 ### [Export MindIR](#contents)
@@ -270,7 +275,7 @@ result CRNNAccuracy is: 0.806666666666
 | Parameters                 | Ascend 910                                        |
 | -------------------------- | --------------------------------------------------|
 | Model Version              | v1.0                                              |
-| Resource                   | Ascend 910, CPU 2.60GHz 192cores, Memory 755G     |
+| Resource                   | Ascend 910; CPU 2.60GHz, 192cores; Memory 755G; OS Euler2.8     |
 | uploaded Date              | 12/15/2020 (month/day/year)                       |
 | MindSpore Version          | 1.0.1                                             |
 | Dataset                    | Synth                                             |
@@ -290,7 +295,7 @@ result CRNNAccuracy is: 0.806666666666
 | Parameters          | SVT                         | IIIT5K                      |
 | ------------------- | --------------------------- | --------------------------- |
 | Model Version       | V1.0                        | V1.0                        |
-| Resource            | Ascend 910                  | Ascend 910                  |
+| Resource            | Ascend 910; OS Euler2.8                  | Ascend 910                  |
 | Uploaded Date       | 12/15/2020 (month/day/year) | 12/15/2020 (month/day/year) |
 | MindSpore Version   | 1.0.1                       | 1.0.1                       |
 | Dataset             | SVT                         | IIIT5K                      |
