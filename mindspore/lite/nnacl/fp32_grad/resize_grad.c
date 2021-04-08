@@ -127,12 +127,12 @@ void ResizeBiLinearGrad(float *in_addr, float *out_addr, int batch_size, int cha
             const float x_lerp = in_x - floorf(in_x);
             const float inverse_x_lerp = 1.0 - x_lerp;
             out_addr[top_y_index * out_width + left_x_index] +=
-              in_addr[h * in_width + w] * T(inverse_y_lerp * inverse_x_lerp);
+              in_addr[h * in_width + w] * (float)(inverse_y_lerp * inverse_x_lerp);
             out_addr[top_y_index * out_width + right_x_index] +=
-              in_addr[h * in_width + w] * T(inverse_y_lerp * x_lerp);
+              in_addr[h * in_width + w] * (float)(inverse_y_lerp * x_lerp);
             out_addr[bottom_y_index * out_width + left_x_index] +=
-              in_addr[h * in_width + w] * T(y_lerp * inverse_x_lerp);
-            out_addr[bottom_y_index * out_width + right_x_index] += in_addr[h * in_width + w] * T(y_lerp * x_lerp);
+              in_addr[h * in_width + w] * (float)(y_lerp * inverse_x_lerp);
+            out_addr[bottom_y_index * out_width + right_x_index] += in_addr[h * in_width + w] * (float)(y_lerp * x_lerp);
           }
         }
         out_addr += out_hw_size;

@@ -73,7 +73,7 @@ int SelectCPUKernel::Run() {
     auto input1 = static_cast<float *>(in_tensors_.at(1)->MutableData());
     auto input2 = static_cast<float *>(in_tensors_.at(2)->MutableData());
     auto output = static_cast<float *>(out_tensors_.at(0)->MutableData());
-    for (size_t i = 0; i < size; i++) output[i] = condition[i] ? input1[i] : input2[i];
+    for (int i = 0; i < size; i++) output[i] = condition[i] ? input1[i] : input2[i];
   }
   return RET_OK;
 }
