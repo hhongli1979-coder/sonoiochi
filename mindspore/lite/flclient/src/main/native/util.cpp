@@ -46,6 +46,17 @@ mindspore::session::TrainSession *CreateSession(const std::string &ms_file) {
   return mindspore::session::TrainSession::CreateSession(ms_file, &context, train_mode);
 }
 
+TrainSession *CreateSession(char* model_buffer,size_t buffen_len) {
+  // create model file
+  mindspore::lite::Context context;
+  context.device_list_[0].device_info_.cpu_device_info_.cpu_bind_mode_ = mindspore::lite::NO_BIND;
+  context.thread_num_ = 1;
+  bool train_mode = false;
+  size_t size=0;
+//  auto *model = mindspore::lite::Model::Import(ms_file.c_str(),size);
+  return mindspore::session::TrainSession::CreateSession(model_buffer,buffen_len,&context, train_mode);
+}
+
 // net inference function
 std::vector<int> GetInferResult(TrainSession *session,int num_of_class) {
   session->Eval();

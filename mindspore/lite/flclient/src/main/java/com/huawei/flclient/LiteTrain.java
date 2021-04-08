@@ -32,6 +32,11 @@ public class LiteTrain {
          return 0;
     }
 
+    public int initFromBuffer(ByteBuffer modelBuffer,int numThreads) {
+        sessionPtr = NativeTrain.createSessionFromBuffer(modelBuffer,numThreads);
+        return 0;
+   }
+
     public int setInput(String fileSet) {
         return NativeTrain.setInput(fileSet);
     }
@@ -48,8 +53,12 @@ public class LiteTrain {
         return NativeTrain.getInferLabels(sessionPtr);
     }
 
-    public int[] getInferLabel(String input_str,String vocab_file) {
+    public int getInferLabel(String input_str,String vocab_file) {
         return NativeTrain.getInferLabel(sessionPtr,input_str,vocab_file);
+    }
+
+    public int getInferLabelFromVocab(String input_str,String[] vocab_arr) {
+        return NativeTrain.getInferLabelFromVocab(sessionPtr,input_str,vocab_arr);
     }
 
     public Map<String, float[]> getFeaturesMap() {

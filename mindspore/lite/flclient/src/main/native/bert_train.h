@@ -25,5 +25,6 @@ void FreeBertInput();
 std::vector<int> GetBertInferRes(TrainSession *session);
 int TrainBert( TrainSession*session,const std::string &ms_file,int batch_size ,int epoches);
 float InferBert(TrainSession *session);
-int InferOnline(TrainSession *session, const std::string &input_str, const std::string &vocab_file);
+int InferFromVocabFile(TrainSession *session, const std::string &input_str, const std::string &vocab_file);
+int InferFromVocabArr(TrainSession *session, const std::string &input_str, std::string vocab_array[]);
 #endif  // MSLITE_FL_BERT_TRAIN_H
