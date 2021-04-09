@@ -293,7 +293,7 @@ void InputTransform6x6UnitFp16(const float16_t *src_data, float16_t *dst_data, i
     }
     j = 4;
   }
-  for (; j < real_c; ++j) {
+  for (int j = 0; j < real_c; ++j) {
     float16_t src[36];
     float16_t t[36];
     float16_t m[36];

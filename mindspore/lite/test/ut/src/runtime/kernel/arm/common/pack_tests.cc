@@ -20,7 +20,7 @@
 #include "common/common_test.h"
 #include "mindspore/lite/src/common/file_utils.h"
 #include "mindspore/lite/nnacl/pack.h"
-#ifdef ENABLE_FP16
+#if defined(ENABLE_FP16) && defined(ENABLE_ARM64)
 #include "mindspore/lite/nnacl/fp16/pack_fp16.h"
 #endif
 
@@ -110,7 +110,7 @@ TEST_F(TestPack, PackInputFp32) {
   MS_LOG(INFO) << "TestPackInputFp32 passed";
 }
 
-#ifdef ENABLE_FP16
+#if defined(ENABLE_FP16) && defined(ENABLE_ARM64)
 TEST_F(TestPack, PackInputFp16) {
   size_t input_size;
   std::string input_path = "./test_data/conv/convfp32_input_1_28_28_3.bin";
