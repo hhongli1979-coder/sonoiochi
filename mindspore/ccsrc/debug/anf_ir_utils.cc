@@ -704,7 +704,7 @@ void ExportIR(const std::string &filename, const std::string &id, const FuncGrap
     return;
   }
 
-  auto real_filename = pipeline::GetSaveGraphsPathName(Common::AddId(filename, ".dat"));
+  auto real_filename = pipeline::GetSaveGraphsPathName(Common::AddId(filename, ".dat", DAT));
   AnfExporter exporter(id);
   ChangeFileMode(real_filename, S_IRWXU);
   exporter.ExportFuncGraph(real_filename, func_graph);
@@ -713,7 +713,7 @@ void ExportIR(const std::string &filename, const std::string &id, const FuncGrap
 }
 
 void ExportIR(const std::string &filename, const std::vector<TaggedGraph> &graphs) {
-  auto real_filename = pipeline::GetSaveGraphsPathName(Common::AddId(filename, ".dat"));
+  auto real_filename = pipeline::GetSaveGraphsPathName(Common::AddId(filename, ".dat", DAT));
   AnfExporter exporter("", false);
   ChangeFileMode(real_filename, S_IRWXU);
   exporter.ExportFuncGraph(real_filename, graphs);
