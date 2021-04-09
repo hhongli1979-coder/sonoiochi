@@ -21,8 +21,12 @@
 
 namespace mindspore {
 namespace ps {
-void Counter::Init(std::shared_ptr<TcpCommunicator> comm) {
-  InternalComm::Init(comm);
+void Counter::Init(std::shared_ptr<core::ServerNode> server_node) {
+  MS_EXCEPTION_IF_NULL(server_node);
+  server_node_ = server_node;
+  comm_ = std::dynamic_pointer_cast<core::TcpCommunicator>(server_node_->GetOrCreateTcpComm("", 0, 0, 0, nullptr));
+  local_rank_ = server_node_->rank_id();
+  server_num_ = PSContext::instance()->initial_server_num();
   RegisterMsgCallBack();
   return;
 }
@@ -70,7 +74,8 @@ bool Counter::ReportCount(const std::string &name, const std::string &worker_id)
     report_cnt_req.set_worker_id(worker_id);
     std::shared_ptr<std::vector<unsigned char>> report_cnt_rsp_msg;
 
-    (void)comm_->SendPbRequest(report_cnt_req, kLeaderServerRank, TcpUserCommand::kReportCount, &report_cnt_rsp_msg);
+    (void)comm_->SendPbRequest(report_cnt_req, kLeaderServerRank, core::TcpUserCommand::kReportCount,
+                               &report_cnt_rsp_msg);
     ReportCntRsp report_cnt_rsp;
     report_cnt_rsp.ParseFromArray(report_cnt_rsp_msg->data(), report_cnt_rsp_msg->size());
     if (!report_cnt_rsp.result()) {
@@ -90,7 +95,7 @@ bool Counter::IsCountEnough(const std::string &name) {
     IsCountEnoughReq query_cnt_enough_req;
     query_cnt_enough_req.set_name(name);
     std::shared_ptr<std::vector<unsigned char>> query_cnt_enough_rsp_msg;
-    (void)comm_->SendPbRequest(query_cnt_enough_req, kLeaderServerRank, TcpUserCommand::kQueryCntEnough,
+    (void)comm_->SendPbRequest(query_cnt_enough_req, kLeaderServerRank, core::TcpUserCommand::kQueryCntEnough,
                                &query_cnt_enough_rsp_msg);
 
     IsCountEnoughRsp query_cnt_enough_rsp;
@@ -109,7 +114,7 @@ void Counter::RegisterMsgCallBack() {
   comm_->RegisterMsgCallBack("counterEvent", std::bind(&Counter::HandleCounterEvent, this, std::placeholders::_1));
 }
 
-void Counter::HandleFollowerReportCntMsg(std::shared_ptr<MessageHandler> msg) {
+void Counter::HandleFollowerReportCntMsg(std::shared_ptr<core::MessageHandler> msg) {
   RETURN_VOID_IF_NULL(msg);
   ReportCntRsp report_cnt_rsp;
   ReportCntReq report_cnt_req;
@@ -142,7 +147,7 @@ void Counter::HandleFollowerReportCntMsg(std::shared_ptr<MessageHandler> msg) {
   return;
 }
 
-void Counter::HandleFollowerIsCountEnoughMsg(std::shared_ptr<MessageHandler> msg) {
+void Counter::HandleFollowerIsCountEnoughMsg(std::shared_ptr<core::MessageHandler> msg) {
   RETURN_VOID_IF_NULL(msg);
   IsCountEnoughReq query_cnt_enough_req;
   query_cnt_enough_req.ParseFromArray(msg->data(), msg->len());
@@ -182,7 +187,7 @@ void Counter::ActivateFirstCntEvent(const std::string &name) {
 
   // Broadcast to all follower servers.
   for (uint32_t i = 1; i < server_num_; i++) {
-    (void)comm_->SendPbRequest(first_cnt_event, i, TcpUserCommand::kCounterEvent);
+    (void)comm_->SendPbRequest(first_cnt_event, i, core::TcpUserCommand::kCounterEvent);
     // if (!server_node_->Send(core::NodeRole::SERVER, i, req)) {
     //   MS_LOG(ERROR) << "Activate first count event to server " << i << " failed.";
     //   return;
@@ -201,7 +206,7 @@ void Counter::ActivateLastCntEvent(const std::string &name) {
 
   // Broadcast to all follower servers.
   for (uint32_t i = 1; i < server_num_; i++) {
-    (void)comm_->SendPbRequest(last_cnt_event, i, TcpUserCommand::kCounterEvent);
+    (void)comm_->SendPbRequest(last_cnt_event, i, core::TcpUserCommand::kCounterEvent);
     // if (!server_node_->Send(core::NodeRole::SERVER, i, req)) {
     //   MS_LOG(ERROR) << "Activate last count event to all servers failed.";
     //   return;
@@ -212,7 +217,7 @@ void Counter::ActivateLastCntEvent(const std::string &name) {
   return;
 }
 
-void Counter::HandleCounterEvent(std::shared_ptr<MessageHandler> msg) {
+void Counter::HandleCounterEvent(std::shared_ptr<core::MessageHandler> msg) {
   RETURN_VOID_IF_NULL(msg);
   std::string couter_event_rsp_msg = "success";
   comm_->SendResponse(couter_event_rsp_msg.data(), couter_event_rsp_msg.size(), msg);

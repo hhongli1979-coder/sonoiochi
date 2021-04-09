@@ -21,18 +21,20 @@
 #include <memory>
 #include <unordered_map>
 #include "proto/ps.pb.h"
-#include "ps/server/internal_comm.h"
+#include "ps/common/common.h"
+#include "ps/core/server_node.h"
+#include "ps/core/communicator/tcp_communicator.h"
 #include "ps/server/consistent_hash_ring.h"
 
 namespace mindspore {
 namespace ps {
-class MetaStorage : public InternalComm {
+class MetaStorage {
  public:
   static MetaStorage &GetInstance() {
     static MetaStorage instance;
     return instance;
   }
-  void Init(std::shared_ptr<TcpCommunicator> comm, std::shared_ptr<ConsistentHashRing> router);
+  void Init(std::shared_ptr<core::ServerNode> server_node);
   void RegisterValue(const std::string &name, const ClusterStoredValue &value);
   void ResetValue(const std::string &name);
   void UpdateValue(const ClusterTransValue &insert_value);
@@ -40,16 +42,22 @@ class MetaStorage : public InternalComm {
 
  private:
   MetaStorage() = default;
-  ~MetaStorage() override = default;
+  ~MetaStorage() = default;
   MetaStorage(const MetaStorage &) = delete;
   MetaStorage &operator=(const MetaStorage &) = delete;
 
-  void RegisterMsgCallBack() override;
-  void HandleFollowerPutValueMsg(std::shared_ptr<MessageHandler> msg);
-  void HandleFollowerGetValueMsg(std::shared_ptr<MessageHandler> msg);
+  void InitStorageRouter();
+  void RegisterMsgCallBack();
+  void HandleFollowerPutValueMsg(std::shared_ptr<core::MessageHandler> msg);
+  void HandleFollowerGetValueMsg(std::shared_ptr<core::MessageHandler> msg);
   bool LeaderUpdateValue(const std::string &name, const ClusterTransValue &insert_value);
 
   std::shared_ptr<ConsistentHashRing> router_;
+  std::shared_ptr<core::ServerNode> server_node_;
+  std::shared_ptr<core::TcpCommunicator> comm_;
+  uint32_t local_rank_;
+  uint32_t server_num_;
+
   // We store cluster data which is serialized by ProtoBuffer.
   // Key: data name.
   // Value: ProtoBuffer Struct.

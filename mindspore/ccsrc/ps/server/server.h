@@ -22,9 +22,8 @@
 #include "mindarmour/cipher/cipher_mgr.h"
 #include "ps/common/common.h"
 #include "ps/server/train_engine.h"
-#include "ps/server/communicator_base.h"
-#include "ps/server/http_communicator.h"
-#include "ps/server/tcp_communicator.h"
+#include "ps/core/communicator/communicator_base.h"
+#include "ps/core/communicator/tcp_communicator.h"
 #include "ps/server/iteration.h"
 #include "ps/server/round.h"
 #include "ps/server/kernel/round/round_kernel_factory.h"
@@ -42,7 +41,7 @@ class Server {
   void Run(const FuncGraphPtr &func_graph);
 
  private:
-  Server() : train_engine_(nullptr), exter_comm_(nullptr), inter_comm_(nullptr) {}
+  Server() : server_node_(nullptr), train_engine_(nullptr) {}
   ~Server() = default;
   Server(const Server &) = delete;
   Server &operator=(const Server &) = delete;
@@ -55,16 +54,63 @@ class Server {
   void RegisterRoundKernel();
   void StartCommunicator();
   void InitStorageRouter();
+  bool InitCrossServerCommunicator() {
+    MS_EXCEPTION_IF_NULL(server_node_);
+    MS_EXCEPTION_IF_NULL(thread_pool_);
 
+    cross_server_comm_ =
+      server_node_->GetOrCreateTcpComm(scheduler_ip_, scheduler_port_, worker_num_, server_num_, thread_pool_);
+    MS_EXCEPTION_IF_NULL(cross_server_comm_);
+    auto tcp_comm = std::dynamic_pointer_cast<core::TcpCommunicator>(cross_server_comm_);
+    MS_EXCEPTION_IF_NULL(tcp_comm);
+    tcp_comm->RegisterEventCallback(core::CLUSTER_TIMEOUT, [&]() {
+      MS_LOG(ERROR) << "Event CLUSTER_TIMEOUT is captured. This is because some nodes(Scheduler/Server/Worker) are not "
+                       "started during network building phase.";
+      cross_server_comm_->Stop();
+    });
+    tcp_comm->RegisterEventCallback(core::SCHEDULER_TIMEOUT, [&]() {
+      MS_LOG(ERROR) << "Event SCHEDULER_TIMEOUT is captured. This is because scheduler node is finalized or crashed.";
+      cross_server_comm_->Stop();
+    });
+    tcp_comm->RegisterEventCallback(core::NODE_TIMEOUT, [&]() {
+      MS_LOG(ERROR)
+        << "Event NODE_TIMEOUT is captured. This is because some server nodes are finalized or crashed after the "
+           "network building phase.";
+      cross_server_comm_->Stop();
+    });
+    return true;
+  }
+
+  bool InitWorkerServerCommunicator() {
+    MS_EXCEPTION_IF_NULL(server_node_);
+    MS_EXCEPTION_IF_NULL(thread_pool_);
+
+    if (server_mode_ == kServerModeFL) {
+      MS_LOG(INFO) << "This Server is in Federated Learning mode.";
+      worker_server_comm_ = server_node_->GetOrCreateHttpComm("0.0.0.0", fl_server_port_, thread_pool_);
+      MS_EXCEPTION_IF_NULL(worker_server_comm_);
+    } else if (server_mode_ == kServerModePS) {
+      MS_LOG(INFO) << "This Server is in Parameter Server mode.";
+      worker_server_comm_ = cross_server_comm_;
+    } else {
+      MS_LOG(EXCEPTION) << "Server does not support mode " << server_mode_;
+    }
+    return true;
+  }
+
+  std::shared_ptr<core::ServerNode> server_node_;
   mindarmour::CipherMgr *cipher_mgr_;
   TrainEngine *train_engine_;
   FuncGraphPtr func_graph_;
   std::shared_ptr<ConsistentHashRing> router_;
   std::shared_ptr<ThreadPool> thread_pool_;
-  std::shared_ptr<CommunicatorBase> exter_comm_;
-  std::shared_ptr<TcpCommunicator> inter_comm_;
+  std::shared_ptr<core::CommunicatorBase> cross_server_comm_;
+  std::shared_ptr<core::CommunicatorBase> worker_server_comm_;
   std::shared_ptr<Iteration> iteration_;
   std::string server_mode_;
+  std::string scheduler_ip_;
+  uint16_t scheduler_port_;
+  uint32_t server_num_;
   uint32_t worker_num_;
   uint16_t fl_server_port_;
   size_t start_fl_job_cnt_;

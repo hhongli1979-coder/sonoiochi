@@ -53,9 +53,9 @@ RoundKernel::RoundKernel()
   release_thread_.detach();
 }
 
-void RoundKernel::OnFirstCnt(std::shared_ptr<MessageHandler> msg) { return; }
+void RoundKernel::OnFirstCnt(std::shared_ptr<core::MessageHandler> msg) { return; }
 
-void RoundKernel::OnLastCnt(std::shared_ptr<MessageHandler> msg) { return; }
+void RoundKernel::OnLastCnt(std::shared_ptr<core::MessageHandler> msg) { return; }
 
 void RoundKernel::Release(const AddressPtr addr_ptr) {
   RETURN_VOID_IF_NULL(addr_ptr);

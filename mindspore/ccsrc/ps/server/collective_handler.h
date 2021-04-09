@@ -25,19 +25,17 @@
 #include "ps/common/common.h"
 #include "ps/ps_context.h"
 #include "ps/core/server_node.h"
-#include "ps/server/tcp_communicator.h"
-#include "ps/server/internal_comm.h"
 #include "ps/server/elastic_scaling.h"
 
 namespace mindspore {
 namespace ps {
-class CollHandler : public InternalComm {
+class CollHandler {
  public:
   static CollHandler &GetInstance() {
     static CollHandler instance;
     return instance;
   }
-  void Init(std::shared_ptr<TcpCommunicator> comm);
+  void Init(std::shared_ptr<core::ServerNode> server_node);
 
   template <typename T>
   bool RingAllReduce(const void *sendbuff, void *recvbuff, size_t count) {
@@ -48,7 +46,7 @@ class CollHandler : public InternalComm {
     }
 
     uint32_t rank_size = server_num_;
-    uint32_t local_rank = server_node_->rank_id();
+    uint32_t local_rank_ = server_node_->rank_id();
     size_t chunk_size = count / rank_size;
     size_t remainder_size = count % rank_size;
     std::vector<size_t> chunk_sizes(rank_size, chunk_size);
@@ -65,9 +63,9 @@ class CollHandler : public InternalComm {
     }
 
     T *output_buff = reinterpret_cast<T *>(recvbuff);
-    uint32_t send_to_rank = (local_rank + 1) % rank_size;
-    uint32_t recv_from_rank = (local_rank - 1 + rank_size) % rank_size;
-    MS_LOG(INFO) << "CollAllReduce count:" << count << ", rank_size:" << rank_size << ", local_rank:" << local_rank
+    uint32_t send_to_rank = (local_rank_ + 1) % rank_size;
+    uint32_t recv_from_rank = (local_rank_ - 1 + rank_size) % rank_size;
+    MS_LOG(INFO) << "CollAllReduce count:" << count << ", rank_size:" << rank_size << ", local_rank_:" << local_rank_
                  << ", chunk_size:" << chunk_size << ", remainder_size:" << remainder_size
                  << ", chunk_sizes:" << chunk_sizes << ", send_to_rank:" << send_to_rank
                  << ", recv_from_rank:" << recv_from_rank;
@@ -77,12 +75,12 @@ class CollHandler : public InternalComm {
     T *tmp_recv_chunk = new T[chunk_sizes[0]];
     for (size_t i = 0; i < rank_size - 1; i++) {
       // Step 1: Async send data to next rank.
-      size_t send_chunk_index = (local_rank - i + rank_size) % rank_size;
+      size_t send_chunk_index = (local_rank_ - i + rank_size) % rank_size;
       T *send_chunk = output_buff + chunk_offset[send_chunk_index];
       auto send_req_id = server_node_->CollectiveSendAsync(core::NodeRole::SERVER, send_to_rank, send_chunk,
                                                            chunk_sizes[send_chunk_index] * sizeof(T));
       // Step 2: Async receive data to next rank and wait until it's done.
-      size_t recv_chunk_index = (local_rank - i - 1 + rank_size) % rank_size;
+      size_t recv_chunk_index = (local_rank_ - i - 1 + rank_size) % rank_size;
       T *recv_chunk = output_buff + chunk_offset[recv_chunk_index];
       MS_LOG(DEBUG) << "Ring ReduceScatter send_to_rank:" << send_to_rank << ", recv_from_rank:" << recv_from_rank
                     << ", send count:" << chunk_sizes[send_chunk_index]
@@ -112,11 +110,11 @@ class CollHandler : public InternalComm {
     // Ring AllGather.
     MS_LOG(DEBUG) << "Start Ring AllGather.";
     for (size_t i = 0; i < rank_size - 1; i++) {
-      size_t send_chunk_index = (local_rank - i + 1 + rank_size) % rank_size;
+      size_t send_chunk_index = (local_rank_ - i + 1 + rank_size) % rank_size;
       T *send_chunk = output_buff + chunk_offset[send_chunk_index];
       auto send_req_id = server_node_->CollectiveSendAsync(core::NodeRole::SERVER, send_to_rank, send_chunk,
                                                            chunk_sizes[send_chunk_index] * sizeof(T));
-      size_t recv_chunk_index = (local_rank - i + rank_size) % rank_size;
+      size_t recv_chunk_index = (local_rank_ - i + rank_size) % rank_size;
       T *recv_chunk = output_buff + chunk_offset[recv_chunk_index];
       MS_LOG(DEBUG) << "Ring AllGather send_to_rank:" << send_to_rank << ", recv_from_rank:" << recv_from_rank
                     << ", send count:" << chunk_sizes[send_chunk_index]
@@ -142,8 +140,8 @@ class CollHandler : public InternalComm {
   template <typename T>
   bool ReduceBroadcastAllReduce(const void *sendbuff, void *recvbuff, size_t count) {
     uint32_t rank_size = server_num_;
-    uint32_t local_rank = server_node_->rank_id();
-    MS_LOG(DEBUG) << "Reduce Broadcast AllReduce rank_size:" << rank_size << ", local_rank:" << local_rank
+    uint32_t local_rank_ = server_node_->rank_id();
+    MS_LOG(DEBUG) << "Reduce Broadcast AllReduce rank_size:" << rank_size << ", local_rank_:" << local_rank_
                   << ", count:" << count;
     int ret = memcpy_s(recvbuff, count * sizeof(T), sendbuff, count * sizeof(T));
     if (ret != 0) {
@@ -153,7 +151,7 @@ class CollHandler : public InternalComm {
     T *output_buff = reinterpret_cast<T *>(recvbuff);
     // Reduce data to rank 0 process.
     MS_LOG(DEBUG) << "Start Reduce to rank 0 process.";
-    if (local_rank == 0) {
+    if (local_rank_ == 0) {
       T *tmp_recv_buff = new T[count];
       for (uint32_t i = 1; i < rank_size; i++) {
         std::shared_ptr<std::vector<unsigned char>> recv_str;
@@ -181,7 +179,7 @@ class CollHandler : public InternalComm {
 
     // Broadcast data to not 0 rank process.
     MS_LOG(DEBUG) << "Start broadcast from rank 0 to other processes.";
-    if (local_rank == 0) {
+    if (local_rank_ == 0) {
       for (uint32_t i = 1; i < rank_size; i++) {
         MS_LOG(DEBUG) << "Broadcast data to process " << i;
         auto send_req_id = server_node_->CollectiveSendAsync(core::NodeRole::SERVER, i, output_buff, count * sizeof(T));
@@ -232,6 +230,9 @@ class CollHandler : public InternalComm {
     return;
   }
 
+  std::shared_ptr<core::ServerNode> server_node_;
+  uint32_t local_rank_;
+  uint32_t server_num_;
   std::mutex mtx_;
   ModuleScalingHandler scaling_handler_;
 };

@@ -60,13 +60,13 @@ class FedAvgKernel : public AggregationKernel {
     MS_EXCEPTION_IF_NULL(weight_node);
     name_ = cnode_name + "." + weight_node->fullname_with_scope();
     MS_LOG(INFO) << "Register counter for " << name_;
-    auto first_cnt_handler = [&](std::shared_ptr<MessageHandler>) {
+    auto first_cnt_handler = [&](std::shared_ptr<core::MessageHandler>) {
       std::unique_lock<std::mutex> lock(weight_mutex_);
       if (!participated_) {
         ClearWeightAndDataSize();
       }
     };
-    auto last_cnt_handler = [&](std::shared_ptr<MessageHandler>) {
+    auto last_cnt_handler = [&](std::shared_ptr<core::MessageHandler>) {
       T *weight_addr = reinterpret_cast<T *>(weight_addr_->addr);
       size_t weight_size = weight_addr_->size;
       S *data_size_addr = reinterpret_cast<S *>(data_size_addr_->addr);

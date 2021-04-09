@@ -21,8 +21,7 @@
 #include <string>
 #include "ps/common/common.h"
 #include "ps/server/iteration_timer.h"
-#include "ps/server/message.h"
-#include "ps/server/communicator_base.h"
+#include "ps/core/communicator/communicator_base.h"
 #include "ps/server/kernel/round/round_kernel.h"
 #include "ps/thread_pool/thread_pool.h"
 
@@ -34,17 +33,17 @@ class Round {
         bool check_cnt = false);
   ~Round() = default;
 
-  void Init(std::shared_ptr<CommunicatorBase> comm, TimeOutCb timeout_cb, FinishIterCb finish_iter_cb);
+  void Init(std::shared_ptr<core::CommunicatorBase> comm, TimeOutCb timeout_cb, FinishIterCb finish_iter_cb);
   void RegistKernel(std::shared_ptr<RoundKernel> kernel);
-  void Run(std::shared_ptr<MessageHandler> msg);
+  void Run(std::shared_ptr<core::MessageHandler> msg);
   void Reset();
   std::string &name();
   size_t required_cnt();
   size_t timeout_duration();
 
  private:
-  void OnFirstCnt(std::shared_ptr<MessageHandler> msg);
-  void OnEnoughCnt(std::shared_ptr<MessageHandler> msg);
+  void OnFirstCnt(std::shared_ptr<core::MessageHandler> msg);
+  void OnEnoughCnt(std::shared_ptr<core::MessageHandler> msg);
 
   std::string name_;
   bool check_timeout_;
@@ -52,7 +51,7 @@ class Round {
   size_t cnt_;
   size_t required_cnt_;
   bool check_cnt_;
-  std::shared_ptr<CommunicatorBase> comm_;
+  std::shared_ptr<core::CommunicatorBase> comm_;
   std::shared_ptr<RoundKernel> kernel_;
   std::shared_ptr<IterationTimer> iter_timer_;
   StopTimerCb stop_timer_cb_;

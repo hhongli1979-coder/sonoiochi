@@ -90,7 +90,7 @@ bool UpdateModelKernel::Reset() {
   return true;
 }
 
-void UpdateModelKernel::OnLastCnt(std::shared_ptr<MessageHandler>) {
+void UpdateModelKernel::OnLastCnt(std::shared_ptr<core::MessageHandler>) {
   while (!train_engine_->IsAllWeightAggrDone()) {
     std::this_thread::sleep_for(std::chrono::milliseconds(5));
   }

@@ -98,7 +98,7 @@ bool ReconstructSecretsKernel::Launch(const std::vector<AddressPtr> &inputs, con
   return response;
 }
 
-void ReconstructSecretsKernel::OnLastCnt(std::shared_ptr<MessageHandler>) {
+void ReconstructSecretsKernel::OnLastCnt(std::shared_ptr<core::MessageHandler>) {
   MS_LOG(INFO) << "CIPHER all kernel reset!";
   if (PSContext::instance()->fl_secure_enable()) {
     while (!TrainEngine::GetInstance().IsAllWeightAggrDone()) {
