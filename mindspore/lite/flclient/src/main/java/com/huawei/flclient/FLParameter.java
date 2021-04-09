@@ -4,16 +4,15 @@ public class FLParameter {
     public static final int TIME_OUT = 100;
     public static final int SLEEP_TIME = 300;
     private String trainDataset;
-    private int trainBatchNum;
     private String testDataset;
-    private int testBatchNum;
-    private int trainDataSize;
+    private int batchSize;
     private String flName;
     private String modelPath;
     private String flID;
     private String ip;
     private int port;
     private String encryptLevel = "NotEncrypt";
+    private String earlyStopMod = "NotEarlyStop";
     private int timeOut;
     private int sleepTime;
     private boolean useElb = false;
@@ -43,18 +42,6 @@ public class FLParameter {
         this.trainDataset = trainDataset;
     }
 
-    public int getTrainBatchNum() {
-        if (trainBatchNum == 0){
-            System.out.println("[flParameter] the parameter of <trainBatchNum> is null, please set it before use");
-            throw new RuntimeException();
-        }
-        return trainBatchNum;
-    }
-
-    public void setTrainBatchNum(int trainBatchNum) {
-        this.trainBatchNum = trainBatchNum;
-    }
-
     public String getTestDataset() {
         return testDataset;
     }
@@ -63,24 +50,12 @@ public class FLParameter {
         this.testDataset = testDataset;
     }
 
-    public int getTestBatchNum() {
-        return testBatchNum;
+    public int getBatchSize() {
+        return batchSize;
     }
 
-    public void setTestBatchNum(int testBatchNum) {
-        this.testBatchNum = testBatchNum;
-    }
-
-    public int getTrainDataSize() {
-        if (trainDataSize == 0){
-            System.out.println("[flParameter] the parameter of <trainDataSize> is null, please set it before use");
-            throw new RuntimeException();
-        }
-        return trainDataSize;
-    }
-
-    public void setTrainDataSize(int trainDataSize) {
-        this.trainDataSize = trainDataSize;
+    public void setBatchSize(int batchSize) {
+        this.batchSize = batchSize;
     }
 
     public String getFlName() {
@@ -149,6 +124,14 @@ public class FLParameter {
 
     public void setEncryptLevel(String encryptLevel) {
         this.encryptLevel = encryptLevel;
+    }
+
+    public EarlyStopMod getEarlyStopMod() {
+        return EarlyStopMod.valueOf(earlyStopMod);
+    }
+
+    public void setEarlyStopMod(String earlyStopMod) {
+        this.earlyStopMod = earlyStopMod;
     }
 
     public int getTimeOut() {

@@ -40,7 +40,7 @@ find_library(log-lib glog)
 add_library(fl SHARED ${OP_SRC})
 
 link_directories(${CMAKE_CURRENT_SOURCE_DIR}/lib/)
-
+target_link_libraries(fl mindspore-lite glog)
 install(TARGETS fl LIBRARY DESTINATION ${CMAKE_CURRENT_SOURCE_DIR}/lib)
 add_executable(test test_train.cc ${OP_SRC} )
 target_link_libraries(test mindspore-lite  glog)

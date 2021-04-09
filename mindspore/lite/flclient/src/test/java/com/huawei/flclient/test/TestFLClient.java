@@ -65,12 +65,12 @@ public class TestFLClient {
     private static void syncFLJobTest(FLLiteClient client, String train_dateset, int epoch, int train_batch_num,
                                       String test_dataset, int test_batch_num) {
         int iterations = 100;
-        client.setInput(train_dateset, train_batch_num);
+        client.setInput(train_dateset);
         for (int i = 0; i < iterations; ++i) {
 //            client.syncFLJob(epoch, train_batch_num);
         }
 
-        client.setInput(test_dataset, test_batch_num);
+        client.setInput(test_dataset);
         client.evaluate();
     }
 
@@ -84,9 +84,9 @@ public class TestFLClient {
      */
     private static void asyncFLJobTest(FLLiteClient client, String train_dateset, int epoch, int train_batch_num,
                                        String test_dataset, int test_batch_num) {
-        client.setInput(train_dateset, train_batch_num);
+        client.setInput(train_dateset);
         client.startFLJob();
-        client.setInput(test_dataset, test_batch_num);
+        client.setInput(test_dataset);
         client.evaluate();
     }
 }
