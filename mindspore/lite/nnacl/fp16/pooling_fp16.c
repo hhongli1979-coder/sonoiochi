@@ -16,6 +16,7 @@
 #include "nnacl/fp16/pooling_fp16.h"
 #include <float.h>
 #include "nnacl/errorcode.h"
+#include "nnacl/intrinsics/ms_simd_instructions_fp16.h"
 
 int AvgPoolingFp16(const float16_t *input_ptr, float16_t *output_ptr, PoolingParameter *pooling_param, int task_id,
                    float16_t min, float16_t max) {
@@ -70,9 +71,9 @@ int AvgPoolingFp16(const float16_t *input_ptr, float16_t *output_ptr, PoolingPar
           int in_channel_offset = in_batch_offset + j * C8NUM;
           int out_channel_offset = out_plane_offset + j * C8NUM;
 #ifdef ENABLE_NEON
-          float16x8_t tmp_avg = vdupq_n_f16(0);
+          float16x8_t tmp_avg = vdupq_n_f16(0.0f);
 #else
-          float16_t tmp_avg[8]{0};
+          float16_t tmp_avg[8] = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
 #endif
           int real_count = 0;
           for (int h = real_win_h_start; h < real_win_h_end; h++) {
@@ -95,15 +96,15 @@ int AvgPoolingFp16(const float16_t *input_ptr, float16_t *output_ptr, PoolingPar
             return NNACL_ERR;
           }
 #ifdef ENABLE_NEON
-          tmp_avg = vdivq_f16(tmp_avg, vdupq_n_f16(real_count));
+          tmp_avg = MS_DIVQ_F16(tmp_avg, vdupq_n_f16(real_count));
           tmp_avg = vmaxq_f16(tmp_avg, min_value);
           tmp_avg = vminq_f16(tmp_avg, max_value);
           vst1q_f16(output_ptr + out_channel_offset, tmp_avg);
 #else
           for (int t = 0; t < C8NUM; ++t) {
             float16_t tmp_value = tmp_avg[t] / (float16_t)real_count;
-            tmp_value = fmax(tmp_value, min);
-            tmp_value = fmin(tmp_value, max);
+            tmp_value = fmaxf(tmp_value, min);
+            tmp_value = fminf(tmp_value, max);
             output_ptr[out_channel_offset + t] = tmp_value;
           }
 #endif
@@ -114,9 +115,9 @@ int AvgPoolingFp16(const float16_t *input_ptr, float16_t *output_ptr, PoolingPar
           int in_channel_offset = in_batch_offset + c4_offset + l * C4NUM;
           int out_channel_offset = out_plane_offset + c4_offset + l * C4NUM;
 #ifdef ENABLE_NEON
-          float16x4_t tmp_avg = vdup_n_f16(0);
+          float16x4_t tmp_avg = vdup_n_f16(0.0f);
 #else
-          float16_t tmp_avg[4]{0};
+          float16_t tmp_avg[4] = {0.0f, 0.0f, 0.0f, 0.0f};
 #endif
           int real_count = 0;
           for (int h = real_win_h_start; h < real_win_h_end; h++) {
@@ -139,15 +140,15 @@ int AvgPoolingFp16(const float16_t *input_ptr, float16_t *output_ptr, PoolingPar
             return NNACL_ERR;
           }
 #ifdef ENABLE_NEON
-          tmp_avg = vdiv_f16(tmp_avg, vdup_n_f16(real_count));
+          tmp_avg = MS_DIV_F16(tmp_avg, vdup_n_f16(real_count));
           tmp_avg = vmax_f16(tmp_avg, min_value2);
           tmp_avg = vmin_f16(tmp_avg, max_value2);
           vst1_f16(output_ptr + out_channel_offset, tmp_avg);
 #else
           for (int t = 0; t < C4NUM; ++t) {
             float16_t tmp_value = tmp_avg[t] / (float16_t)real_count;
-            tmp_value = fmax(tmp_value, min);
-            tmp_value = fmin(tmp_value, max);
+            tmp_value = fmaxf(tmp_value, min);
+            tmp_value = fminf(tmp_value, max);
             output_ptr[out_channel_offset + t] = tmp_value;
           }
 #endif
@@ -170,8 +171,8 @@ int AvgPoolingFp16(const float16_t *input_ptr, float16_t *output_ptr, PoolingPar
             return NNACL_ERR;
           }
           float16_t tmp_value = tmp_avg / (float16_t)real_count;
-          tmp_value = fmax(tmp_value, min);
-          tmp_value = fmin(tmp_value, max);
+          tmp_value = fmaxf(tmp_value, min);
+          tmp_value = fminf(tmp_value, max);
           output_ptr[out_channel_offset] = tmp_value;
         }  // channel_res loop
       }    // real_cal_num loop
@@ -231,9 +232,10 @@ void MaxPoolingFp16(const float16_t *input_ptr, float16_t *output_ptr, PoolingPa
           int in_channel_offset = in_batch_offset + j * C8NUM;
           int out_channel_offset = out_plane_offset + j * C8NUM;
 #ifdef ENABLE_NEON
-          float16x8_t tmp_max = vdupq_n_f16(-FLT_MAX);
+          float16x8_t tmp_max = vdupq_n_f16(-FLT16_MAX);
 #else
-          float16_t tmp_max[8]{-FLT_MAX};
+          float16_t tmp_max[8] = {-FLT16_MAX, -FLT16_MAX, -FLT16_MAX, -FLT16_MAX,
+                                  -FLT16_MAX, -FLT16_MAX, -FLT16_MAX, -FLT16_MAX};
 #endif
           for (int h = real_win_h_start; h < real_win_h_end; h++) {
             for (int w = real_win_w_start; w < real_win_w_end; w++) {
@@ -242,7 +244,7 @@ void MaxPoolingFp16(const float16_t *input_ptr, float16_t *output_ptr, PoolingPa
               tmp_max = vmaxq_f16(tmp_max, vld1q_f16(input_ptr + in_offset));
 #else
               for (int k = 0; k < C8NUM; k++) {
-                tmp_max[k] = fmax(tmp_max[k], *(input_ptr + in_offset + k));
+                tmp_max[k] = fmaxf(tmp_max[k], *(input_ptr + in_offset + k));
               }
 #endif
             }  // win_w loop
@@ -253,8 +255,8 @@ void MaxPoolingFp16(const float16_t *input_ptr, float16_t *output_ptr, PoolingPa
           vst1q_f16(output_ptr + out_channel_offset, tmp_max);
 #else
           for (int l = 0; l < C8NUM; ++l) {
-            tmp_max[l] = fmax(tmp_max[l], min);
-            tmp_max[l] = fmin(tmp_max[l], max);
+            tmp_max[l] = fmaxf(tmp_max[l], min);
+            tmp_max[l] = fminf(tmp_max[l], max);
             *(output_ptr + out_channel_offset + l) = tmp_max[l];
           }
 #endif
@@ -265,9 +267,9 @@ void MaxPoolingFp16(const float16_t *input_ptr, float16_t *output_ptr, PoolingPa
           int in_channel_offset = in_batch_offset + c4_offset + j * C4NUM;
           int out_channel_offset = out_plane_offset + c4_offset + j * C4NUM;
 #ifdef ENABLE_NEON
-          float16x4_t tmp_max = vdup_n_f16(-FLT_MAX);
+          float16x4_t tmp_max = vdup_n_f16(-FLT16_MAX);
 #else
-          float16_t tmp_max[4]{-FLT_MAX};
+          float16_t tmp_max[4] = {-FLT16_MAX, -FLT16_MAX, -FLT16_MAX, -FLT16_MAX};
 #endif
           for (int h = real_win_h_start; h < real_win_h_end; h++) {
             for (int w = real_win_w_start; w < real_win_w_end; w++) {
@@ -276,7 +278,7 @@ void MaxPoolingFp16(const float16_t *input_ptr, float16_t *output_ptr, PoolingPa
               tmp_max = vmax_f16(tmp_max, vld1_f16(input_ptr + in_offset));
 #else
               for (int k = 0; k < C4NUM; k++) {
-                tmp_max[k] = fmax(tmp_max[k], *(input_ptr + in_offset + k));
+                tmp_max[k] = fmaxf(tmp_max[k], *(input_ptr + in_offset + k));
               }
 #endif
             }  // win_w loop
@@ -287,8 +289,8 @@ void MaxPoolingFp16(const float16_t *input_ptr, float16_t *output_ptr, PoolingPa
           vst1_f16(output_ptr + out_channel_offset, tmp_max);
 #else
           for (int l = 0; l < C4NUM; ++l) {
-            tmp_max[l] = fmax(tmp_max[l], min);
-            tmp_max[l] = fmin(tmp_max[l], max);
+            tmp_max[l] = fmaxf(tmp_max[l], min);
+            tmp_max[l] = fminf(tmp_max[l], max);
             output_ptr[out_channel_offset + l] = tmp_max[l];
           }
 #endif
@@ -298,15 +300,15 @@ void MaxPoolingFp16(const float16_t *input_ptr, float16_t *output_ptr, PoolingPa
         for (int k = channel_s; k < channel; k++) {
           int in_channel_offset = in_batch_offset + k;
           int out_channel_offset = out_plane_offset + k;
-          float16_t tmp_max = -FLT_MAX;
+          float16_t tmp_max = -FLT16_MAX;
           for (int h = real_win_h_start; h < real_win_h_end; h++) {
             for (int w = real_win_w_start; w < real_win_w_end; w++) {
               int in_offset = in_channel_offset + ((in_h_index + h) * in_w + in_w_index + w) * channel;
-              tmp_max = fmax(tmp_max, *(input_ptr + in_offset));
+              tmp_max = fmaxf(tmp_max, *(input_ptr + in_offset));
             }  // win_w loop
           }    // win_h loop
-          tmp_max = fmax(tmp_max, min);
-          tmp_max = fmin(tmp_max, max);
+          tmp_max = fmaxf(tmp_max, min);
+          tmp_max = fminf(tmp_max, max);
           output_ptr[out_channel_offset] = tmp_max;
         }  // channel_res loop
       }    // real_cal_num loop

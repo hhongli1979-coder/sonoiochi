@@ -315,6 +315,7 @@ int LstmFp16CPUKernel::Run() {
   FreeRunBuffer();
   return RET_OK;
 }
-
+#ifdef ENABLE_ARM64
 REG_KERNEL(kCPU, kNumberTypeFloat16, PrimitiveType_LSTM, LiteKernelCreator<LstmFp16CPUKernel>)
+#endif
 }  // namespace mindspore::kernel

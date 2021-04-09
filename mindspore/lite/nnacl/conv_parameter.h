@@ -20,6 +20,9 @@
 #ifdef ENABLE_NEON
 #include <arm_neon.h>
 #endif
+
+
+
 #include "nnacl/op_base.h"
 #include "nnacl/int8/quantize.h"
 
