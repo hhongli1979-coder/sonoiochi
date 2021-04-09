@@ -275,9 +275,11 @@ BGCF包含两个主要模块。首先是抽样，它生成基于节点复制的�
 
 ## 性能
 
+### Training Performance
+
 | 参数                       | BGCF Ascend                                | BGCF GPU                                   |
 | -------------------------- | ------------------------------------------ | ------------------------------------------ |
-| 资源                       | Ascend 910                                 | Tesla V100-PCIE                            |
+| 资源                       | Ascend 910；系统 Euler2.8                    | Tesla V100-PCIE                            |
 | 上传日期                   | 09/23/2020(月/日/年)                       | 01/28/2021(月/日/年)                       |
 | MindSpore版本              | 1.0.0                                      | Master(4b3e53b4)                           |
 | 数据集                     | Amazon-Beauty                              | Amazon-Beauty                              |
@@ -288,6 +290,21 @@ BGCF包含两个主要模块。首先是抽样，它生成基于节点复制的�
 | NDCG@20                    | 0.0912                                     | 0.09249                                    |
 | 训练成本                   | 25min                                      | 60min                                      |
 | 脚本                       | [bgcf脚本](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/gnn/bgcf) | [bgcf脚本](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/gnn/bgcf) |
+
+
+### Inference Performance
+
+| Parameter                      | BGCF Ascend                  | BGCF GPU                     |
+| ------------------------------ | ---------------------------- | ---------------------------- |
+| 模型版本               | Inception V1                 | Inception V1                 |
+| 资源                       | Ascend 910；系统 Euler2.8      | Tesla V100-PCIE              |
+| 上传日期                  | 09/23/2020(月/日/年)   | 01/28/2021(月/日/年)   |
+| MindSpore版本              | 1.0.0                        | Master(4b3e53b4)             |
+| 数据集                        | Amazon-Beauty                | Amazon-Beauty                |
+| Batch_size                     | 5000                         | 5000                         |
+| 输出                         | 概率                  | 概率                  |
+| Recall@20                      | 0.1534                       | 0.15524                      |
+| NDCG@20                        | 0.0912                       | 0.09249                      |
 
 # 随机情况说明
 

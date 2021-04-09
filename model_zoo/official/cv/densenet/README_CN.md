@@ -330,7 +330,7 @@ DenseNet-100使用的数据集： Cifar-10
 | 参数                | Ascend                     | GPU                        |
 | ------------------- | -------------------------- | -------------------------- |
 | 模型版本            | DenseNet-121               | DenseNet-121               |
-| 资源                | Ascend 910                 | Tesla V100-PCIE            |
+| 资源                | Ascend 910；系统 Euler2.8                 | Tesla V100-PCIE            |
 | 上传日期            | 2020/9/15                  | 2021/2/4                   |
 | MindSpore版本       | 1.0.0                      | 1.1.1                      |
 | 数据集              | ImageNet                   | ImageNet                   |
@@ -343,7 +343,7 @@ DenseNet-100使用的数据集： Cifar-10
 | 参数                | Ascend                           | GPU                              |
 | ------------------- | -------------------------------- | -------------------------------- |
 | 模型版本            | DenseNet-121                    | DenseNet-121                     |
-| 资源                | Ascend 910                       | Tesla V100-PCIE                  |
+| 资源                | Ascend 910；系统 Euler2.8                       | Tesla V100-PCIE                  |
 | 上传日期            | 2020/9/15                        | 2021/2/4                         |
 | MindSpore版本       | 1.0.0                            | 1.1.1                            |
 | 数据集              | ImageNet                         | ImageNet                         |

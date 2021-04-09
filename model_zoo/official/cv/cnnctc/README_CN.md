@@ -264,7 +264,7 @@ bash scripts/run_eval_ascend.sh $TRAINED_CKPT
 | 参数 | CNNCTC |
 | -------------------------- | ----------------------------------------------------------- |
 | 模型版本 | V1 |
-| 资源 | Ascend 910；CPU 2.60GHz，192核；内存：755G |
+| 资源 | Ascend 910；CPU 2.60GHz，192核；内存 755G；系统 Euler2.8|
 | 上传日期 | 2020-09-28 |
 | MindSpore版本 | 1.0.0 |
 | 数据集 | MJSynth、SynthText |
@@ -281,7 +281,7 @@ bash scripts/run_eval_ascend.sh $TRAINED_CKPT
 | 参数 | CNNCTC |
 | ------------------- | --------------------------- |
 | 模型版本 | V1 |
-| 资源 | Ascend 910 |
+| 资源 | Ascend 910；系统 Euler2.8 |
 | 上传日期 | 2020-09-28 |
 | MindSpore版本 | 1.0.0 |
 | 数据集 | IIIT5K |
