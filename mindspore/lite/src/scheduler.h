@@ -29,6 +29,15 @@
 
 namespace mindspore::lite {
 class Scheduler {
+  enum SplitTensorType { NORMAL, CONST, INPUT };
+
+  struct SpliteTensor {
+    std::vector<uint32_t> in_nodes_; /* used current tensor as input */
+    std::vector<uint32_t> out_nodes_;
+    SplitTensorType type_;
+    bool is_infer_;
+  };
+
  public:
   Scheduler(const InnerContext *ctx, Model *src_model, std::vector<Tensor *> *src_tensors)
       : context_(ctx), src_model_(src_model), src_tensors_(src_tensors) {}
@@ -103,6 +112,11 @@ class Scheduler {
 
   int RunPass(std::vector<kernel::LiteKernel *> *dst_kernels);
 
+  void InitSearchTensor();
+
+  void AddNextInferShapeNode(Model::Node *output_tensor_node, std::vector<uint32_t> output_tensor_node_indexes,
+                             size_t index);
+
  protected:
   const InnerContext *context_ = nullptr;
   Model *src_model_ = nullptr;
@@ -113,6 +127,8 @@ class Scheduler {
 #endif
   std::vector<size_t> graph_output_node_indexes_;
   std::map<int, OpParameter *> op_parameters_;
+  std::vector<SpliteTensor> tensors_;
+  std::vector<uint32_t> infer_node_indexes;
 };
 }  // namespace mindspore::lite
 
