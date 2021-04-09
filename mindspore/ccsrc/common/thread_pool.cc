@@ -213,7 +213,7 @@ bool ThreadPool::InnerSyncRun(const std::vector<Task> &tasks) {
     return false;
   }
   error_info_.clear();
-  bool succ_flag;
+  bool succ_flag = false;
   for (int task_id = 0, queue_index = 0; task_id < SizeToInt(tasks.size()); ++task_id) {
     do {
       succ_flag = true;
@@ -280,8 +280,9 @@ void ThreadPool::ClearThreadPool() {
     }
   }
   thread_list_.clear();
-  for (const auto &it : activate_list_) {
+  for (auto &it : activate_list_) {
     delete it;
+    it == nullptr;
   }
   activate_list_.clear();
 }
