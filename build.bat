@@ -78,13 +78,14 @@ IF NOT EXIST "%BUILD_PATH%/mindspore" (
 
 cd %BUILD_PATH%/mindspore
 IF "%1%" == "lite" (
+    rem cmake --build "%BUILD_PATH%\mindspore" --target clean
     (git log -1 | findstr "^commit") > %BUILD_PATH%\.commit_id
     cmake -DPLATFORM_ARM64=off -DSUPPORT_TRAIN=off ^
-    -DENABLE_TOOLS=on -DENABLE_CONVERTER=on -DBUILD_TESTCASES=off ^
-    -DCMAKE_BUILD_TYPE=Release -DSUPPORT_GPU=off -DBUILD_MINDDATA=off -DOFFLINE_COMPILE=off ^
+    -DENABLE_TOOLS=off -DENABLE_CONVERTER=off -DBUILD_TESTCASES=off ^
+    -DCMAKE_BUILD_TYPE=Debug -DSUPPORT_GPU=off -DBUILD_MINDDATA=off -DOFFLINE_COMPILE=off ^
     -DMS_VERSION_MAJOR=%VERSION_MAJOR% -DMS_VERSION_MINOR=%VERSION_MINOR% -DMS_VERSION_REVISION=%VERSION_REVISION% ^
     -DX86_64_SIMD=%X86_64_SIMD% ^
-    -G "CodeBlocks - MinGW Makefiles" "%BASE_PATH%/mindspore/lite"
+    -G "CodeBlocks - MinGW Makefiles" -DCMAKE_GNUtoMS:BOOL=ON "%BASE_PATH%/mindspore/lite"
 ) ELSE (
     cmake -DCMAKE_BUILD_TYPE=Release -DENABLE_CPU=ON -DENABLE_MINDDATA=ON -DUSE_GLOG=ON -DENABLE_GITEE=%ENABLE_GITEE% ^
     -G "CodeBlocks - MinGW Makefiles" ../..
