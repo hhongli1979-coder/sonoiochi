@@ -1,0 +1,25 @@
+set MSLIBS_SERVER=114.116.244.255
+http://59.36.11.51/dataset/workspace/mindspore_dataset/mslite/models/hiai/
+
+
+converter_lite.exe --fmk=TFLITE --modelFile=mnist.tflite --outputFile=mnist.tflite
+
+benchmark.exe --modelFile=mnist.tflite.ms --inDataFile=mnist.tflite.ms.bin --benchmarkDataFile=mnist.tflite.ms.out --numThreads=1
+
+
+
+-DCMAKE_GNUtoMS:BOOL=ON
+
+
+visual studio 2017 密钥：
+专业版（rofessional）:KBJFW-NXHK6-W4WJM-CRMQB-G3CDH
+企业版（enterprise）:NJVYC-BMHX2-G77MM-4XJMR-6Q8QF 
+
+
+dll生成lib:
+https://blog.csdn.net/u010945181/article/details/45031799
+https://blog.csdn.net/u011573853/article/details/78634781
+vcvarsall.bat
+"C:\Program Files\Microsoft Visual Studio\2017\Community\VC\Tools\MSVC\14.16.27023\bin\Hostx86\x86\dumpbin.exe" /EXPORTS /out:libmindspore-lite.def libmindspore-lite.dll
+
+"C:\Program Files\Microsoft Visual Studio\2017\Community\VC\Tools\MSVC\14.16.27023\bin\Hostx86\x86\lib.exe" /def:libmindspore-lite.def /machine:X86 /out:libmindspore-lite.lib
