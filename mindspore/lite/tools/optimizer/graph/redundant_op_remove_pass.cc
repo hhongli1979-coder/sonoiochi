@@ -175,7 +175,7 @@ bool RemoveRedundantOpPass::Run(const FuncGraphPtr &func_graph) {
     }
   }
   for (auto &node : remove_cnode_) {
-    func_graph->DropNode(node);
+    RemoveNode(func_graph, node);
   }
   return true;
 }

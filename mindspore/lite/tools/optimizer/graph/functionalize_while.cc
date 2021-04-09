@@ -335,7 +335,7 @@ STATUS FunctionalizeWhile::IdentifyCondSubgraphInput() {
 
   // drop node from cond_func_graph
   for (const auto &node : nodes_need_drop) {
-    cond_sub_func_graph_->DropNode(node);
+    RemoveNode(cond_sub_func_graph_, node);
   }
   return RET_OK;
 }
@@ -461,7 +461,7 @@ STATUS FunctionalizeWhile::IdentifyBodySubgraphInput() {
 
   // drop node from cond_func_graph
   for (const auto &node : nodes_need_drop) {
-    body_sub_func_graph_->DropNode(node);
+    RemoveNode(body_sub_func_graph_, node);
   }
   return RET_OK;
 }
@@ -559,7 +559,7 @@ STATUS FunctionalizeWhile::InsertFuncGraphToWhileInput() {
 STATUS FunctionalizeWhile::DropUselessNodesInMainGraph() {
   // fg_ drop cluster node
   for (auto &node : node_cluster_) {
-    fg_->DropNode(node);
+    RemoveNode(fg_, node);
   }
   return RET_OK;
 }

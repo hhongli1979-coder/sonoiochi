@@ -1351,5 +1351,22 @@ ParameterPtr BuildFloatValueParameterNode(const FuncGraphPtr &func_graph, const 
   }
   return param_node;
 }
+
+bool RemoveNode(const FuncGraphPtr &graph, AnfNodePtr node) {
+  graph->DropNode(node);
+  auto manager = graph->manager();
+  auto while_node_users = graph->manager()->node_users()[node];
+  std::shared_ptr<FuncGraphTransaction> tr = std::make_shared<FuncGraphTransaction>(manager.get());
+  if (tr == nullptr) {
+    MS_LOG(ERROR) << "create FuncGraphTransaction failed";
+    return false;
+  }
+  for (auto &node_user : while_node_users) {
+    tr->SetEdge(node_user.first, node_user.second, node);
+  }
+  tr->Commit();
+  return true;
+}
+
 }  // namespace opt
 }  // namespace mindspore

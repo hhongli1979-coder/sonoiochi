@@ -53,7 +53,7 @@ STATUS UnusedNodeRemovePass::ProcessGraph(const FuncGraphPtr &func_graph) {
   auto nodes = func_graph->nodes();
   for (auto &node : nodes) {
     if (vis.find(node) == vis.end()) {
-      func_graph->DropNode(node);
+      RemoveNode(func_graph, node);
     }
   }
   return RET_OK;
