@@ -1018,11 +1018,7 @@ table ToFormat {
     dstT: int;
 }
 
-
 table Depend {
-}
-
-table ControlDepend {
 }
 
 table Return {

@@ -230,7 +230,6 @@ union PrimitiveType {
     Identity,
     LayerNorm,
     While,
-    ControlDepend,
     UnsortedSegmentSum,
     AssignAdd,
     OnesLike,
