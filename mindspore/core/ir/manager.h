@@ -301,6 +301,7 @@ class FuncGraphManager : public std::enable_shared_from_this<FuncGraphManager> {
     if (is_manage_) {
       RemoveRoots();
     }
+    Clear();
   }
 
   void Reset();
