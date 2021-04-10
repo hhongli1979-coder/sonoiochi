@@ -41,8 +41,16 @@ public class LiteTrain {
         return NativeTrain.setInput(fileSet);
     }
 
+    public int  setAlbertInput(String trainFile,String[] vocabArray) {
+        return NativeTrain.setBertInputFromArr(trainFile,vocabArray);
+    }
+
     public int train(int batchSize,int epoches, int earlyStopMod) {
         return NativeTrain.train(sessionPtr, batchSize,epoches, earlyStopMod);
+    }
+
+    public int trainAlbert(int batchSize, int epoches, int earlyStopMod) {
+        return NativeTrain.trainFromBuffer(sessionPtr, batchSize,epoches, earlyStopMod);
     }
 
     public float infer() {

@@ -30,6 +30,8 @@ public  class NativeTrain {
 
     static native int setInput(String fileSet);
 
+    static native int setBertInputFromArr(String trainFile,String[] vocabArray);
+
     static native long createSessionFromBuffer(ByteBuffer modelBuffer,int numThread);
 
     static native long createSession(String modelPath,long msConfigPtr);
@@ -43,6 +45,8 @@ public  class NativeTrain {
     static native int getInferLabelFromVocab(long sessionPtr,String inputStr,String[] vocabArray);
 
     static native int train(long sessionPtr,int batch_size,int epoches,int earlyStopMod);
+
+    static native int trainFromBuffer(long sessionPtr,int batch_size,int epoches,int earlyStopMod);
 
    static native int[] getSeralizeFeaturesMap(long sessionPtr, FlatBufferBuilder builder);
 

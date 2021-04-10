@@ -37,13 +37,15 @@ float GetLoss(mindspore::session::TrainSession *train_session) {
   auto loss = reinterpret_cast<float *>(outputsv->MutableData());
   return loss[0];
 }
-mindspore::session::TrainSession *CreateSession(const std::string &ms_file) {
+TrainSession *CreateSession(const std::string &ms_file) {
   // create model file
   mindspore::lite::Context context;
   context.device_list_[0].device_info_.cpu_device_info_.cpu_bind_mode_ = mindspore::lite::NO_BIND;
   context.thread_num_ = 1;
   bool train_mode = false;
-  return mindspore::session::TrainSession::CreateSession(ms_file, &context, train_mode);
+  size_t size=0;
+//  auto *model = mindspore::lite::Model::Import(ms_file.c_str(),size);
+  return mindspore::session::TrainSession::CreateSession(ms_file,&context, train_mode);
 }
 
 TrainSession *CreateSession(char* model_buffer,size_t buffen_len) {
@@ -64,7 +66,7 @@ std::vector<int> GetInferResult(TrainSession *session,int num_of_class) {
   auto inputs = session->GetInputs();
   auto batch_size = inputs[1]->shape()[0];
   auto outputsv = SearchOutputsForSize(session, batch_size * num_of_class);
-  std::cout<< "ouput tensor name:"<< outputsv->tensor_name()<<std::endl;
+//  std::cout<< "ouput tensor name:"<< outputsv->tensor_name()<<std::endl;
   auto scores = reinterpret_cast<float *>(outputsv->MutableData());
   std::vector<int> infer_result(batch_size);
   for (int b = 0; b < batch_size; b++) {

@@ -23,10 +23,10 @@ class CustomizedTokenizer
   ~CustomizedTokenizer();
 
   void init(const std::string &vocab_file, bool do_lower_case);
+  void initFromVocab(string vocab_array[], int vocab_size,bool do_lower_case);
   void tokenize(const string &text, string output_tokens[MAX_SEQ_LENGTH], int &seq_length);
   void tokenize(const string &text, int input_ids[MAX_SEQ_LENGTH],
                 int attention_mask[MAX_SEQ_LENGTH], int token_type_ids[MAX_SEQ_LENGTH], int &seq_length);
-                void initFromVocab(string vocab_array[], bool do_lower_case);
 
 //private:
   string _text;
@@ -42,8 +42,8 @@ class CustomizedTokenizer
   void _split_text();
   void _clean_text();
   void _fixed_matching(int &pos, string &token);
+  void _load_vocabFromVocab(string vocab_file[],int vocab_size);
   void _load_vocab(const string &vocab_file);
-  void _load_vocabFromVocab(string vocab_file[]);
 };
 
 
