@@ -22,6 +22,7 @@
 #include <iostream>
 #include <fstream>
 #include <memory>
+#include <map>
 #include "include/errorcode.h"
 #include "src/common/utils.h"
 #include "src/tensor.h"
@@ -37,6 +38,7 @@
 #include "src/runtime/kernel/arm/fp32_grad/convolution.h"
 #include "src/runtime/kernel/arm/fp32/batchnorm_fp32.h"
 #include "src/common/tensor_util.h"
+#include "src/runtime/kernel/arm/fp16/fp16_op_handler.h"
 
 namespace mindspore {
 namespace lite {
@@ -100,8 +102,43 @@ void TrainSession::AllocWorkSpace() {
 
 int TrainSession::CompileGraph(lite::Model *model) { return lite::RET_ERROR; }
 
+void TrainSession::CompileMixBitTraining(lite::Model *model) {
+  auto node_size = model->all_nodes_.size();
+  for (size_t j = 0; j < node_size; ++j) {
+    auto node = model->all_nodes_[j];
+    MS_ASSERT(node != nullptr);
+    if (node->node_type_ == schema::PrimitiveType_Cast) continue;
+
+    TensorPtrVector inputs;
+    auto in_size = node->input_indices_.size();
+    inputs.reserve(in_size);
+    for (size_t j = 0; j < in_size; ++j) {
+      inputs.emplace_back(model->all_tensors_.at(node->input_indices_[j]));
+    }
+    bool force_fp16 = (inputs.size() > 0 && std::any_of(inputs.begin(), inputs.end(), [&](schema::Tensor *tensor) {
+                       return (tensor->dataType() == kNumberTypeFloat16); })) ? true: false;
+    auto node_name = node->name_;
+
+    // in mix bit training all kernels should execute in FP16 except from loss and optimizer
+    if ((node_name.find("optimizer") != std::string::npos ||
+        node_name.find(get_loss_name()) != std::string::npos) &&
+        force_fp16 == false) {
+      node->prefer_type_ = kNumberTypeFloat32;
+    } else {
+      node->prefer_type_ = kNumberTypeFloat16;
+    }
+    // std::cout << "Debug: " << node_name << ((node->prefer_type_ == kNumberTypeFloat16)? " fp16" : " fp32") << std::endl;
+    inputs.clear();
+  }
+  return;
+}
+
 int TrainSession::CompileTrainGraph(mindspore::lite::Model *model) {
   model_ = model;
+
+  if (mindspore::lite::IsSupportFloat16() && context_->IsCpuFloat16Enabled()) {
+    CompileMixBitTraining(model);
+  }
 
   auto restore = ReplaceOps();
   auto ret = lite::LiteSession::CompileGraph(model);
@@ -132,29 +169,15 @@ TrainSession::~TrainSession() {
   }
 }
 
-int TrainSession::RunGraph(const KernelCallBack &before, const KernelCallBack &after) {
-  this->outputs_.clear();
-
-  // build out tensor
-  for (auto ms_tensors : output_node_map_) {
-    for (auto ms_tensor : ms_tensors.second) {
-      this->outputs_.push_back((static_cast<lite::Tensor *>(ms_tensor)));
-    }
-  }
-
-  if (this->context_ == nullptr) {
-    MS_LOG(ERROR) << "context is null";
-    return lite::RET_NULL_PTR;
-  }
-  auto run_kernel = (train_mode_) ? train_kernels_ : inference_kernels_;
-
+int TrainSession::ExecKernels(const KernelCallBack &before, const KernelCallBack &after,
+                              std::vector<kernel::LiteKernel *> run_kernels) {
   auto ret = CheckTensorsInvalid(inputs_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "CheckInputs failed";
     return ret;
   }
 
-  for (auto *kernel : run_kernel) {
+  for (auto *kernel : run_kernels) {
     MS_ASSERT(nullptr != kernel);
     ret = kernel->PreProcess();
     if (RET_OK != ret) {
@@ -172,12 +195,150 @@ int TrainSession::RunGraph(const KernelCallBack &before, const KernelCallBack &a
       return ret;
     }
   }
+  return RET_OK;
+}
+
+
+int TrainSession::CopyTensor(Tensor *tensor, TypeId dst_data_type) {
+#ifdef ENABLE_ARM64
+  MS_ASSERT(tensor != nullptr);
+  std::vector<TypeId> valid_type = {kNumberTypeFloat32, kNumberTypeFloat16};
+  if (!IsContain(valid_type, tensor->data_type())) {
+    return RET_OK;
+  }
+
+  if (dst_data_type != kNumberTypeFloat32 && dst_data_type != kNumberTypeFloat16) {
+    MS_LOG(ERROR) << "Only support fp32 or fp16 as dst_data_type.";
+    return RET_PARAM_INVALID;
+  }
+  auto origin_data = tensor->data_c();
+  MS_ASSERT(origin_data != nullptr);
+  auto restore_tensor = Tensor::CopyTensor(*tensor, false);
+  restore_tensor->set_data(origin_data);
+  restore_tensor->set_own_data(tensor->own_data());
+  if (tensor->data_type() == kNumberTypeFloat32 && dst_data_type == kNumberTypeFloat16) {
+    tensor->set_data(nullptr);
+    tensor->set_data_type(kNumberTypeFloat16);
+    auto ret = tensor->MallocData();
+    auto new_tensor_data = tensor->data_c();
+    MS_ASSERT(new_tensor_data != nullptr);
+    if (RET_OK != ret) {
+      MS_LOG(ERROR) << "malloc data failed";
+      return ret;
+    }
+    // std::cout << "Debug: " << "Convert tensor to fp16 " << tensor->tensor_name() << std::endl;
+    Float32ToFloat16_fp16_handler(origin_data, new_tensor_data, tensor->ElementsNum());
+  } else {
+    tensor->set_data(nullptr);
+    tensor->set_data_type(kNumberTypeFloat32);
+    auto ret = tensor->MallocData();
+    if (RET_OK != ret) {
+      MS_LOG(ERROR) << "malloc data failed";
+      return ret;
+    }
+    auto new_tensor_data = tensor->data_c();
+    MS_ASSERT(new_tensor_data != nullptr);
+    std::cout << "Debug: " << "Convert tensor to fp32 " << tensor->tensor_name() << std::endl;
+    Float16ToFloat32_fp16_handler(origin_data, new_tensor_data, tensor->ElementsNum());
+  }
+  restored_origin_tensors_[tensor] = restore_tensor;
+  return RET_OK;
+#else
+  return RET_ERROR;
+#endif
+}
+
+void TrainSession::RestoreTensorData() {
+  for (auto &restored_origin_tensor : restored_origin_tensors_) {
+    auto *origin_tensor = restored_origin_tensor.first;
+    auto *restored_tensor = restored_origin_tensor.second;
+    MS_ASSERT(origin_tensor != nullptr);
+    MS_ASSERT(restored_tensor != nullptr);
+    origin_tensor->FreeData();
+    origin_tensor->set_data_type(restored_tensor->data_type());
+    origin_tensor->set_data(restored_tensor->data_c());
+    origin_tensor->set_own_data(restored_tensor->own_data());
+  }
+}
+
+void TrainSession::FreeRestoreTensors() {
+  for (auto &restored_origin_tensor : restored_origin_tensors_) {
+    restored_origin_tensor.second->set_data(nullptr);
+    delete (restored_origin_tensor.second);
+  }
+  restored_origin_tensors_.clear();
+}
+
+int TrainSession::MixBitExecKernels(const KernelCallBack &before, const KernelCallBack &after,
+                              std::vector<kernel::LiteKernel *> run_kernels) {
+  auto ret = CheckTensorsInvalid(inputs_);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "CheckInputs failed";
+    return ret;
+  }
+
+  for (auto *kernel : run_kernels) {
+    MS_ASSERT(nullptr != kernel);
+
+    auto kernel_type = kernel->desc().data_type;
+    for (auto &tensor : kernel->in_tensors()) {
+      if (tensor->data_type() != kernel_type) {
+        CopyTensor(tensor, kernel_type);
+      }
+    }
+
+    ret = kernel->PreProcess();
+    if (RET_OK != ret) {
+      MS_LOG(ERROR) << "PreProcess kernel failed, name: " << kernel->name();
+      return ret;
+    }
+    ret = kernel->Run(before, after);
+    if (RET_OK != ret) {
+      MS_LOG(ERROR) << "run kernel failed, name: " << kernel->name();
+      return ret;
+    }
+    ret = kernel->PostProcess();
+    if (RET_OK != ret) {
+      MS_LOG(ERROR) << "PostProcess kernel failed, name: " << kernel->name();
+      return ret;
+    }
+    RestoreTensorData();
+    FreeRestoreTensors();
+  }
+  return RET_OK;
+}
+
+int TrainSession::RunGraph(const KernelCallBack &before, const KernelCallBack &after) {
+  this->outputs_.clear();
+
+  // build out tensor
+  for (auto ms_tensors : output_node_map_) {
+    for (auto ms_tensor : ms_tensors.second) {
+      this->outputs_.push_back((static_cast<lite::Tensor *>(ms_tensor)));
+    }
+  }
+
+  if (this->context_ == nullptr) {
+    MS_LOG(ERROR) << "context is null";
+    return lite::RET_NULL_PTR;
+  }
+  auto run_kernels = (train_mode_) ? train_kernels_ : inference_kernels_;
+  auto ret = RET_OK;
+  if (mindspore::lite::IsSupportFloat16() && context_->IsCpuFloat16Enabled()) {
+    ret = MixBitExecKernels(before, after, run_kernels);
+  } else {
+    ret = ExecKernels(before, after, run_kernels);
+  }
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "failed to run model kernels";
+    return ret;
+  }
 
   if (train_mode_ && virtual_batch_multiplier_) {
     virtual_batch_idx_++;
     if (virtual_batch_idx_ >= virtual_batch_multiplier_) {
       virtual_batch_idx_ = 0;
-      ret = OptimizerStep();
+      auto ret = OptimizerStep();
       if (ret != RET_OK) {
         MS_LOG(ERROR) << "failed to optimize model weights";
         return ret;

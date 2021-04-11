@@ -17,11 +17,11 @@ ${adb} -s ${device_id} push ${app_path} ${work_dir}
 #push input data
 ${adb} -s ${device_id} push "${in_folder}/${model_name}_input1.bin" ${work_dir}
 ${adb} -s ${device_id} push "${in_folder}/${model_name}_input2.bin" ${work_dir}
-${adb} -s ${device_id} push "${in_folder}/${model_name}_output*.bin" ${work_dir}
+${adb} -s ${device_id} push "${in_folder}/${model_name}_output1.bin" ${work_dir}
 #push model
 ${adb} -s ${device_id} push ${model_path} ${work_dir}
 #push libraries
-${adb} -s ${device_id} push ${base}/mindspore/lite/build/src/libmindspore-lite.so ${work_dir}
+${adb} -s ${device_id} push ${base}/mindspore/lite/build/src/libmindspore-lite-train.so ${work_dir}
 ${adb} -s ${device_id} push ${base}/mindspore/lite/build//minddata/libminddata-lite.so ${work_dir}
 ${adb} -s ${device_id} push ${base}/mindspore/lite/build/.mslib/jpeg_turbo_7a2b5ac23170d850936a3bd006fc2ac0/lib/libjpeg.so ${work_dir}
 ${adb} -s ${device_id} push ${base}/mindspore/lite/build/.mslib/jpeg_turbo_7a2b5ac23170d850936a3bd006fc2ac0/lib/libturbojpeg.so ${work_dir}
@@ -38,6 +38,7 @@ adb_cmd=$(cat <<-ENDM
         --expectedDataFile=${model_name}_output \
         --exportFile=${tmp_dir}/${model_name}_train_exported.ms \
         --timeProfiling=true \
+	    --enableFp16=${enableFp16}
         --numThreads=${threads}
 ENDM
    )
@@ -65,7 +66,8 @@ function run_pc() {
    --numThreads=${threads}
 }
 platform="arm"
-while getopts "fhi:t:pdve:m:" opt; do
+enableFp16="false"
+while getopts "fhi:t:pdve:m:o" opt; do
     case ${opt} in
         e)
            epoch_num=${OPTARG}
@@ -105,6 +107,10 @@ while getopts "fhi:t:pdve:m:" opt; do
            model_name=${OPTARG}
            echo " model name is ${model_name}"
            ;;
+   	    o)
+	       enableFp16="true"
+	       echo "enable fp16"
+	       ;;
         ?)
             echo "unknown para"
             exit 1;;

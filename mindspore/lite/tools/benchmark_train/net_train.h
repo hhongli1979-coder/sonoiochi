@@ -173,7 +173,7 @@ class MS_API NetTrain {
       }
 
       auto tolerance = absoluteTolerance + relativeTolerance * fabs(refOutput[j]);
-      auto absoluteError = std::fabs(msTensorData[j] - refOutput[j]);
+      auto absoluteError = std::fabs(static_cast<float>(msTensorData[j]) - refOutput[j]);
       if (absoluteError > tolerance) {
         if (fabs(refOutput[j]) == 0) {
           if (absoluteError > 1e-5) {
