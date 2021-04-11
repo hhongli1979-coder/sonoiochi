@@ -5,6 +5,7 @@
 
 CustomizedTokenizer::CustomizedTokenizer() = default;
 
+
 CustomizedTokenizer::~CustomizedTokenizer() {
   _vocab.clear();
 }
@@ -12,6 +13,11 @@ CustomizedTokenizer::~CustomizedTokenizer() {
 void CustomizedTokenizer::init(const string &vocab_file, bool do_lower_case) {
   _do_lower_case = do_lower_case;
   _load_vocab(vocab_file);
+}
+
+void CustomizedTokenizer::initFromVocab(string vocab_array[], int vocab_size,bool do_lower_case) {
+  _do_lower_case = do_lower_case;
+  _load_vocabFromVocab(vocab_array,vocab_size);
 }
 
 void CustomizedTokenizer::tokenize(const string &text, string output_tokens[MAX_SEQ_LENGTH], int &seq_length) {
@@ -254,6 +260,12 @@ void CustomizedTokenizer::_clean_text() {
   }
 }
 
+void CustomizedTokenizer::_load_vocabFromVocab(string vocab_file[],int vocab_size) {
+  for(int i=0;i<vocab_size;i++) {
+    _vocab[vocab_file[i]] = i;
+  }
+}
+
 void CustomizedTokenizer::_load_vocab(const string &vocab_file) {
   int index = 0;
   fstream fin;
@@ -313,17 +325,6 @@ void CustomizedTokenizer::_fixed_matching(int &pos, string &token) {
     return;
   }
   pos++;
-}
-
-void CustomizedTokenizer::initFromVocab(string vocab_array[], bool do_lower_case) {
-  _do_lower_case = do_lower_case;
-  _load_vocabFromVocab(vocab_array);
-}
-
-void CustomizedTokenizer::_load_vocabFromVocab(string vocab_file[]) {
-  for(int i=0;i<vocab_file->length();i++) {
-    _vocab[vocab_file[i]] = i;
-  }
 }
 
 void CustomizedTokenizer::_split_text() {

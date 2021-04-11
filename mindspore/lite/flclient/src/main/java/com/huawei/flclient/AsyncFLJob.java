@@ -1,8 +1,13 @@
 package com.huawei.flclient;
 
-import java.io.FileInputStream;
-import java.io.InputStream;
+import java.io.*;
 import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.List;
 
 public class AsyncFLJob {
     public AsyncFLJob() {}
@@ -130,6 +135,33 @@ public class AsyncFLJob {
         }
     }
 
+    public int modeTrainFromBuffer(String trainFile,String vocabFile,String modelPath,int batchSize,int epoches,EarlyStopMod earlyStopMod,int numThreads) {
+        LiteTrain train = LiteTrain.getInstance();
+        System.out.println("==========initial model===========");
+        ByteBuffer modelBuffer = loadModelFile(modelPath);
+        train.initFromBuffer(modelBuffer, numThreads);
+        System.out.println("trainFilePath: " + trainFile);
+        System.out.println("===========model train=============");
+        try {
+            Path path = Paths.get(vocabFile);
+            List<String> allLines = Files.readAllLines(path, StandardCharsets.UTF_8);
+            String vocal[] = new String[allLines.size()];
+            for(int i=0;i<allLines.size();i++) {
+                vocal[i] = allLines.get(i);
+            }
+            int trainSize = train.setAlbertInput(trainFile,vocal);
+            int status = train.trainAlbert(batchSize, epoches,earlyStopMod.ordinal());
+            // update modelBuffer to msfile
+            updateModelFile(modelPath,modelBuffer);
+            train.free();
+            System.out.println("train finish");
+            return status;
+        } catch (Exception e) {
+            e.printStackTrace();
+            System.out.println("train failed");
+            throw new RuntimeException();
+        }
+    }
     public int modelInferenceSingleDataFromBuffer(String data, ByteBuffer modelPath, String[] vocal_file, int numThreads) {
         LiteTrain train = LiteTrain.getInstance();
         System.out.println("==========initial model===========");
@@ -149,7 +181,7 @@ public class AsyncFLJob {
         }
     }
 
-    public ByteBuffer loadModelFile(String modelPath) {
+    public static ByteBuffer loadModelFile(String modelPath) {
         InputStream input = null;
         try {
             input = new FileInputStream(modelPath);
@@ -163,7 +195,15 @@ public class AsyncFLJob {
         return null;
     }
 
-    public static void main(String[] args) {
+    public static void updateModelFile(String modelPath,ByteBuffer modelBuffer) throws IOException {
+        File file = new File(modelPath);
+        FileChannel wChannel = new FileOutputStream(file, false).getChannel();
+        modelBuffer.flip();
+        wChannel.write(modelBuffer);
+        wChannel.close();
+    }
+
+    public static void main(String[] args) throws IOException {
         String url = args[0];
         String flName = args[1];
         String modelPath = args[2];
@@ -176,6 +216,20 @@ public class AsyncFLJob {
         EarlyStopMod earlyStopMod = EarlyStopMod.valueOf(args[9]);
         String task = args[10];
         boolean ifInteract = Boolean.parseBoolean(args[11]);
+
+//        String url = "null";
+//        String flName = "/home/meng/zj10/fl/mindspore/mindspore/lite/albert.ms";
+//        String modelPath = "/home/meng/zj10/fl/mindspore/mindspore/lite/albert.ms";
+//        String flID = "32";
+//        int batchSize = 16;
+//        int epochs = 1;
+//        int iterations = 2;
+//        String trainDataset =  "/home/meng/zj10/fl/mindspore/mindspore/lite/flclient/src/main/native/dataset/0.tsv";
+//        String testDataset =  "/home/meng/zj10/fl/mindspore/mindspore/lite/flclient/src/main/native/dataset/0.tsv";
+//        EarlyStopMod earlyStopMod = EarlyStopMod.NotEarlyStop;
+//        String task = "train";
+//        boolean ifInteract = false;
+        String vocabFile =  "/home/meng/zj10/fl/mindspore/mindspore/lite/flclient/src/main/native/dataset/vocab.txt";
 
         // todo test
         System.out.println("[args] url: " + url);
@@ -191,14 +245,21 @@ public class AsyncFLJob {
         System.out.println("[args] task: " + task);
         System.out.println("[args] ifInteract: " + ifInteract);
         AsyncFLJob asyncFLJob = new AsyncFLJob();
+
         if (task.equals("train")) {
-            asyncFLJob.asyncFLJobRun(url, flName, modelPath, flID, batchSize, epochs, iterations, trainDataset, testDataset, earlyStopMod, ifInteract);
+//            asyncFLJob.asyncFLJobRun(url, flName, modelPath, flID, batchSize, epochs, iterations, trainDataset, testDataset, earlyStopMod, ifInteract);
+            asyncFLJob.modeTrainFromBuffer(trainDataset,vocabFile,modelPath,batchSize,epochs,EarlyStopMod.NotEarlyStop,1);
         } else if (task.equals("inference")) {
             asyncFLJob.modelInference(trainDataset, modelPath);
         } else {
-            String[] vocal = {"hello1", "hello2"};
-            ByteBuffer modelPathBuf = asyncFLJob.loadModelFile(modelPath);
-            asyncFLJob.modelInferenceSingleDataFromBuffer("hello", modelPathBuf, vocal, 1);
+            Path path = Paths.get(vocabFile);
+            List<String> allLines = Files.readAllLines(path, StandardCharsets.UTF_8);
+            String[] vocal = new String[allLines.size()];
+            for(int i=0;i<allLines.size();i++) {
+                vocal[i] = allLines.get(i);
+            }
+            ByteBuffer modelPathBuf = loadModelFile(modelPath);
+            asyncFLJob.modelInferenceSingleDataFromBuffer("", modelPathBuf, vocal, 1);
         }
       
 

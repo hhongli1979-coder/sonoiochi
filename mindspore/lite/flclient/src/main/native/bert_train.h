@@ -20,11 +20,14 @@
 #include "include/train/train_session.h"
 #include <string>
 using mindspore::session::TrainSession;
-int SetBertInputs(const std::string &train_file,const std::string &vocab_file,const std::string &labels_file);
+int SetBertInputs(const std::string &train_file, const std::string &vocab_file);
+int SetBertInputsFromArray(const std::string &train_file, std::string vocab_file[],int vocab_size);
 void FreeBertInput();
 std::vector<int> GetBertInferRes(TrainSession *session);
-int TrainBert( TrainSession*session,const std::string &ms_file,int batch_size ,int epoches);
+int InferFromVocabArr(TrainSession *session, const std::string &input_str, std::string vocab_array[],int vocab_size);
+int TrainBert(TrainSession *session, const std::string &ms_file, int batch_size, int epoches);
+int TrainBertFromBuffer(TrainSession *session, int batch_size, int epoches,
+                        char *model_buffer, size_t *model_len);
 float InferBert(TrainSession *session);
 int InferFromVocabFile(TrainSession *session, const std::string &input_str, const std::string &vocab_file);
-int InferFromVocabArr(TrainSession *session, const std::string &input_str, std::string vocab_array[]);
 #endif  // MSLITE_FL_BERT_TRAIN_H

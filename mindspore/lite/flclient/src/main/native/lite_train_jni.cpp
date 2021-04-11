@@ -29,6 +29,7 @@ static jobject fbb;
 static jmethodID create_string_char;
 static jobject jmap;
 static jstring model_path;
+static jobject jmodel_buffer;
 
 char *JstringToChar(JNIEnv *env, jstring jstr) {
   char *rtn = nullptr;
@@ -45,6 +46,30 @@ char *JstringToChar(JNIEnv *env, jstring jstr) {
   }
   env->ReleaseByteArrayElements(barr, ba, 0);
   return rtn;
+}
+
+void CastJstringArrayToC(JNIEnv *env,jobjectArray vocab_array,std::string c_array[],int size) {
+  for (int i = 0; i < size; i++) {
+    jstring jstr = (jstring)env->GetObjectArrayElement(vocab_array, i);
+    const jsize strLen = env->GetStringUTFLength(jstr);
+    const char *charBuffer = env->GetStringUTFChars(jstr, 0);
+    c_array[i] = std::string(charBuffer, strLen);
+    env->ReleaseStringUTFChars(jstr, charBuffer);
+    env->DeleteLocalRef(jstr);
+  }
+}
+
+char *CreateLocalModelBuffer(JNIEnv *env, jobject modelBuffer) {
+  jbyte *modelAddr = static_cast<jbyte *>(env->GetDirectBufferAddress(modelBuffer));
+  int modelLen = static_cast<int>(env->GetDirectBufferCapacity(modelBuffer));
+  char *buffer(new char[modelLen]);
+  memcpy(buffer, modelAddr, modelLen);
+  return buffer;
+}
+
+void UpdateModelBuffer(JNIEnv *env,char* updated_buffer,int size) {
+  jbyte *modelAddr = static_cast<jbyte *>(env->GetDirectBufferAddress(jmodel_buffer));
+  memcpy(modelAddr, updated_buffer ,size);
 }
 
 extern "C" jint CreateFeatureMap(JNIEnv *env, const char *name, float *data, size_t size) {
@@ -66,17 +91,34 @@ extern "C" jint CreateFeatureMap(JNIEnv *env, const char *name, float *data, siz
 }
 
 extern "C" JNIEXPORT jint JNICALL Java_com_huawei_flclient_NativeTrain_train(JNIEnv *env, jobject thiz,
-                                                                             jlong session_ptr,
-                                                                             jint batch_size, jint epoches,
-                                                                             jint early_stop_type) {
+                                                                             jlong session_ptr, jint batch_size,
+                                                                             jint epoches, jint early_stop_type) {
   std::string model_name = JstringToChar(env, model_path);
-  if(model_name.find("lenet") != std::string::npos){
+  if (model_name.find("lenet") != std::string::npos) {
     return TrainLenet(reinterpret_cast<mindspore::session::TrainSession *>(session_ptr), JstringToChar(env, model_path),
                       batch_size, epoches);
+  } else {
+    return TrainBert(reinterpret_cast<mindspore::session::TrainSession *>(session_ptr), JstringToChar(env, model_path),
+                     batch_size, epoches);
   }
-  return TrainBert(reinterpret_cast<mindspore::session::TrainSession *>(session_ptr), JstringToChar(env, model_path),
-                   batch_size, epoches);
+}
 
+extern "C" JNIEXPORT jint JNICALL Java_com_huawei_flclient_NativeTrain_trainFromBuffer(JNIEnv *env, jobject thiz,
+                                                                             jlong session_ptr, jint batch_size,
+                                                                             jint epoches, jint early_stop_type) {
+
+  int model_len = static_cast<int>(env->GetDirectBufferCapacity(jmodel_buffer));
+  std::cout<< "model len:"<< model_len<<std::endl;
+  char* temp_buffer = new char[model_len];
+  size_t model_size = model_len;
+  auto status = TrainBertFromBuffer(reinterpret_cast<mindspore::session::TrainSession *>(session_ptr),batch_size, epoches,temp_buffer,&model_size);
+  if(model_size != model_len) {
+    std::cout<< "java local bytebuffer size not equal model size"<<std::endl;
+    return -1;
+  }
+  UpdateModelBuffer(env,temp_buffer,model_size);
+  delete[] temp_buffer;
+  return status;
 }
 
 extern "C" jlong JNICALL Java_com_huawei_flclient_NativeTrain_createSession(JNIEnv *env, jclass, jstring ms_file,
@@ -84,32 +126,27 @@ extern "C" jlong JNICALL Java_com_huawei_flclient_NativeTrain_createSession(JNIE
   model_path = (jstring)env->NewGlobalRef(ms_file);
   return reinterpret_cast<jlong>(CreateSession(JstringToChar(env, ms_file)));
 }
-char *CreateLocalModelBuffer(JNIEnv *env, jobject modelBuffer) {
-  jbyte *modelAddr = static_cast<jbyte *>(env->GetDirectBufferAddress(modelBuffer));
-  int modelLen = static_cast<int>(env->GetDirectBufferCapacity(modelBuffer));
-  char *buffer(new char[modelLen]);
-  memcpy(buffer, modelAddr, modelLen);
-  return buffer;
-}
 
-extern "C" jlong JNICALL Java_com_huawei_flclient_NativeTrain_createSessionFromBuffer(JNIEnv *env, jclass,jobject model_buffer,jint num_thread) {
 
+extern "C" jlong JNICALL Java_com_huawei_flclient_NativeTrain_createSessionFromBuffer(JNIEnv *env, jclass,
+                                                                                      jobject model_buffer,
+                                                                                      jint num_thread) {
   if (nullptr == model_buffer) {
-//    MS_PRINT("error, buffer is nullptr!");
+    //    MS_PRINT("error, buffer is nullptr!");
     return (jlong) nullptr;
   }
   jlong bufferLen = env->GetDirectBufferCapacity(model_buffer);
   if (0 == bufferLen) {
-//    MS_PRINT("error, bufferLen is 0!");
+    //    MS_PRINT("error, bufferLen is 0!");
     return (jlong) nullptr;
   }
-
+  jmodel_buffer = env->NewGlobalRef(model_buffer);
   char *modelBuffer = CreateLocalModelBuffer(env, model_buffer);
   if (modelBuffer == nullptr) {
-//    MS_PRINT("modelBuffer create failed!");
+    //    MS_PRINT("modelBuffer create failed!");
     return (jlong) nullptr;
   }
-  return reinterpret_cast<jlong>(CreateSession(modelBuffer,bufferLen));
+  return reinterpret_cast<jlong>(CreateSession(modelBuffer, bufferLen));
 }
 
 extern "C" JNIEXPORT jobject JNICALL Java_com_huawei_flclient_NativeTrain_getFeaturesMap(JNIEnv *env, jclass,
@@ -251,11 +288,12 @@ extern "C" JNIEXPORT jint JNICALL Java_com_huawei_flclient_NativeTrain_updateFea
     param->type = mindspore::kNumberTypeFloat32;
     MS_LOG(INFO) << "get feature:" << param->name << ",elenums:" << param->elenums;
   }
-  return UpdateFeatures(reinterpret_cast<mindspore::session::TrainSession *>(session_ptr), JstringToChar(env, model_path),
-                        features_param, size);
+  return UpdateFeatures(reinterpret_cast<mindspore::session::TrainSession *>(session_ptr),
+                        JstringToChar(env, model_path), features_param, size);
 }
 
-extern "C" JNIEXPORT jint JNICALL Java_com_huawei_flclient_NativeTrain_setInput(JNIEnv *env, jobject, jstring files) {
+extern "C" JNIEXPORT jint JNICALL Java_com_huawei_flclient_NativeTrain_setInput(JNIEnv *env, jobject,
+                                                                                     jstring files) {
   std::string input_files = JstringToChar(env, files);
   std::string pattern = ",";
   std::string strs = input_files + pattern;
@@ -267,59 +305,73 @@ extern "C" JNIEXPORT jint JNICALL Java_com_huawei_flclient_NativeTrain_setInput(
     strs = strs.substr(pos + 1, strs.size());
     pos = strs.find(pattern);
   }
-  if (res.size() == 2) {
+  if (res[0].find("bin") != std::string::npos) {
     return SetLenetInputs(res[0], res[1]);
-  } else if (res.size() == 3) {
-    return SetBertInputs(res[0], res[1], res[2]);
+  } else {
+    return SetBertInputs(res[0], res[1]);
   }
-  std::cout << "input files error" << std::endl;
-  return -1;
+}
+
+extern "C" JNIEXPORT jint JNICALL Java_com_huawei_flclient_NativeTrain_setBertInputFromArr(JNIEnv *env, jobject,
+                                                                                           jstring train_file,
+                                                                                           jobjectArray vocab_array) {
+  jsize size = env->GetArrayLength(vocab_array);
+  std::string c_vocab_array[size];
+  CastJstringArrayToC(env,vocab_array,c_vocab_array,size);
+  return SetBertInputsFromArray(JstringToChar(env, train_file), c_vocab_array,size);
 }
 
 extern "C" JNIEXPORT jfloat JNICALL Java_com_huawei_flclient_NativeTrain_infer(JNIEnv *env, jclass, jlong session_ptr) {
-
   std::string model_name = JstringToChar(env, model_path);
-  if(model_name.find("lenet") != std::string::npos){
+  if (model_name.find("lenet") != std::string::npos) {
     return InferLenet(reinterpret_cast<mindspore::session::TrainSession *>(session_ptr));
   }
   return InferBert(reinterpret_cast<mindspore::session::TrainSession *>(session_ptr));
 }
 
-extern "C" JNIEXPORT jintArray JNICALL Java_com_huawei_flclient_NativeTrain_getInferLabels(JNIEnv *env, jclass, jlong session_ptr) {
-
+extern "C" JNIEXPORT jintArray JNICALL Java_com_huawei_flclient_NativeTrain_getInferLabels(JNIEnv *env, jclass,
+                                                                                           jlong session_ptr) {
   std::string model_name = JstringToChar(env, model_path);
   std::vector<int> infer_result;
-  if(model_name.find("lenet") != std::string::npos){
-   infer_result = GetLenetInferRes(reinterpret_cast<mindspore::session::TrainSession *>(session_ptr));
+  if (model_name.find("lenet") != std::string::npos) {
+    infer_result = GetLenetInferRes(reinterpret_cast<mindspore::session::TrainSession *>(session_ptr));
   } else {
     infer_result = GetBertInferRes(reinterpret_cast<mindspore::session::TrainSession *>(session_ptr));
   }
   jintArray jArray = env->NewIntArray(infer_result.size());
   jint *jnum = new jint[infer_result.size()];
-  for(int i=0;i<infer_result.size();i++) {
-    *(jnum+i) = infer_result[i];
+  for (int i = 0; i < infer_result.size(); i++) {
+    *(jnum + i) = infer_result[i];
   }
   env->SetIntArrayRegion(jArray, 0, infer_result.size(), jnum);
   return jArray;
 }
 
-extern "C" JNIEXPORT jint JNICALL Java_com_huawei_flclient_NativeTrain_getInferLabel(JNIEnv *env, jclass, jlong session_ptr,jstring input_str ,jstring vocab_file) {
-  return InferFromVocabFile(reinterpret_cast<mindspore::session::TrainSession *>(session_ptr),JstringToChar(env, input_str),JstringToChar(env, vocab_file));
+extern "C" JNIEXPORT jint JNICALL Java_com_huawei_flclient_NativeTrain_getInferLabel(JNIEnv *env, jclass,
+                                                                                     jlong session_ptr,
+                                                                                     jstring input_str,
+                                                                                     jstring vocab_file) {
+  return InferFromVocabFile(reinterpret_cast<mindspore::session::TrainSession *>(session_ptr),
+                            JstringToChar(env, input_str), JstringToChar(env, vocab_file));
 }
 
-extern "C" JNIEXPORT jint JNICALL Java_com_huawei_flclient_NativeTrain_getInferLabelFromVocab(JNIEnv *env, jclass, jlong session_ptr,jstring input_str ,jobjectArray vocab_array) {
 
+
+extern "C" JNIEXPORT jint JNICALL Java_com_huawei_flclient_NativeTrain_getInferLabelFromVocab(
+  JNIEnv *env, jclass, jlong session_ptr, jstring input_str, jobjectArray vocab_array) {
+  if(input_str == NULL) {
+    std::cout<< "input cannot empty" << std::endl;
+    return -1;
+  }
+  auto c_input = JstringToChar(env, input_str);
+  if(c_input == nullptr) {
+    std::cout<< "input cannot empty" << std::endl;
+    return -1;
+  }
   jsize size = env->GetArrayLength(vocab_array);
   std::string c_vocab_array[size];
-  for(int i=0;i<size;i++) {
-    jstring jstr = (jstring)env->GetObjectArrayElement(vocab_array, i);
-    const jsize strLen = env->GetStringUTFLength(jstr);
-    const char *charBuffer = env->GetStringUTFChars(jstr, 0);
-    c_vocab_array[i] = std::string (charBuffer, strLen);
-    env->ReleaseStringUTFChars(jstr, charBuffer);
-    env->DeleteLocalRef(jstr);
-  }
-  return InferFromVocabArr(reinterpret_cast<mindspore::session::TrainSession *>(session_ptr),JstringToChar(env, input_str),c_vocab_array);
+  CastJstringArrayToC(env,vocab_array,c_vocab_array,size);
+  return InferFromVocabArr(reinterpret_cast<mindspore::session::TrainSession *>(session_ptr),c_input, c_vocab_array,size);
 }
 
 extern "C" JNIEXPORT jint JNICALL Java_com_huawei_flclient_NativeTrain_free(JNIEnv *env, jclass, jlong session_ptr) {
@@ -328,9 +380,13 @@ extern "C" JNIEXPORT jint JNICALL Java_com_huawei_flclient_NativeTrain_free(JNIE
   if (0 != session_ptr) {
     delete (reinterpret_cast<mindspore::session::TrainSession *>(session_ptr));
   }
-  std::string model_name = JstringToChar(env, model_path);
-  if(model_name.find("lenet") != std::string::npos){
-    FreeLenetInput();
+  if (model_path != NULL) {
+    std::string model_name = JstringToChar(env, model_path);
+    if (model_name.find("lenet") != std::string::npos) {
+      FreeLenetInput();
+    } else {
+      FreeBertInput();
+    }
   } else {
     FreeBertInput();
   }
