@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -29,16 +29,17 @@
 namespace mindspore {
 namespace lite {
 
-
 std::vector<uint8_t> TrainExport::CreateData(const mindspore::lite::Tensor *tensor) {
   uint8_t *tensor_data = reinterpret_cast<uint8_t *>(tensor->data_c());
   auto size = tensor->Size();
-  std::vector<uint8_t> data(tensor_data, tensor_data+size);
+  std::vector<uint8_t> data(tensor_data, tensor_data + size);
   return data;
 }
 
-schema::TensorT *TrainExport::CreateTensor(const mindspore::lite::Tensor *tensor) {
+std::unique_ptr<schema::TensorT> TrainExport::CreateTensor(const mindspore::lite::Tensor *tensor,
+                                                           schema::Tensor *scTensor) {
   auto tensorT = std::make_unique<schema::TensorT>();
+  tensorT->nodeType = scTensor->nodeType();
   tensorT->dataType = tensor->data_type();
   tensorT->dims = tensor->shape();
   tensorT->format = tensor->format();
@@ -46,7 +47,9 @@ schema::TensorT *TrainExport::CreateTensor(const mindspore::lite::Tensor *tensor
   tensorT->refCount = 0;
   tensorT->offset = 0;
   tensorT->enableHuffmanCode = false;
-  tensorT->data = CreateData(tensor);
+  if ((tensorT->nodeType == NodeType_ValueNode) && (scTensor->data() != nullptr) && (scTensor->data()->size() > 0)) {
+    tensorT->data = CreateData(tensor);
+  }
   for (auto quant_param : tensor->quant_params()) {
     auto quantParamT = std::make_unique<schema::QuantParamT>();
     quantParamT->scale = quant_param.scale;
@@ -64,34 +67,38 @@ schema::TensorT *TrainExport::CreateTensor(const mindspore::lite::Tensor *tensor
     tensorT->quantParams.emplace_back(std::move(quantParamT));
   }
   tensorT->quantClusters = tensor->quant_clusters();
-  return tensorT.release();
+  return tensorT;
 }
 
 mindspore::lite::Model::Node *TrainExport::FindNode(const mindspore::kernel::LiteKernel *kernel) {
   auto nodes = model_->all_nodes_;
   auto it = std::find_if(nodes.begin(), nodes.end(),
                          [&kernel](mindspore::lite::Model::Node *n) { return (kernel->name() == n->name_); });
+  if (it == nodes.end()) return nullptr;
   return *it;
 }
 
-schema::CNodeT *TrainExport::CreateCNode(const mindspore::kernel::LiteKernel *kernel, std::vector<uint32_t> inputIndex,
-                                         std::vector<uint32_t> outputIndex) {
+std::unique_ptr<schema::CNodeT> TrainExport::CreateCNode(const mindspore::kernel::LiteKernel *kernel,
+                                                         std::vector<uint32_t> inputIndex,
+                                                         std::vector<uint32_t> outputIndex) {
   auto cnodeT = std::make_unique<schema::CNodeT>();
   cnodeT->inputIndex = inputIndex;
   cnodeT->outputIndex = outputIndex;
   cnodeT->name = kernel->name();
-  // cnodeT->quantType = kernel->;
-  auto primitiveT = std::make_unique<schema::PrimitiveT>();
+  cnodeT->quantType = schema::QuantType_QUANT_NONE;
   // find kernel in model
   auto *node = FindNode(kernel);
+  if (node == nullptr) {
+    MS_LOG(ERROR) << "cannot find kernel " + kernel->name() + " in model";
+    return nullptr;
+  }
   auto primitive = reinterpret_cast<schema::Primitive *>(const_cast<void *>(node->primitive_));
-  primitiveT->value.type = primitive->value_type();
-  primitiveT->value.value = primitive->mutable_value();
-  return cnodeT.release();
+  cnodeT->primitive = std::unique_ptr<schema::PrimitiveT>(primitive->UnPack());
+  return cnodeT;
 }
 
 int TrainExport::Export(const std::vector<mindspore::kernel::LiteKernel *> &kernels,
-                                        const std::vector<mindspore::lite::Tensor *> &tensors) {
+                        const std::vector<mindspore::lite::Tensor *> &tensors) {
   std::map<int, int> remap;
   std::vector<int> map_index;
   int tensor_idx = 0;
@@ -103,6 +110,10 @@ int TrainExport::Export(const std::vector<mindspore::kernel::LiteKernel *> &kern
     std::vector<uint32_t> in_idx, out_idx;
     for (const auto tensor : kernel->in_tensors()) {
       int id = TSFindTensor(tensors, tensor);
+      if (id == tensors.size()) {
+        MS_LOG(WARNING) << "cannot find tensor " + tensor->ToString() + " in model";
+        return RET_ERROR;
+      }
       auto it = remap.find(id);
       if (it == remap.end()) {
         remap[id] = tensor_idx;
@@ -126,12 +137,13 @@ int TrainExport::Export(const std::vector<mindspore::kernel::LiteKernel *> &kern
       }
     }
     auto cnode = CreateCNode(kernel, in_idx, out_idx);
-    meta_graph->nodes.emplace_back(cnode);
+    meta_graph->nodes.emplace_back(std::move(cnode));
   }
   for (auto id : map_index) {
     mindspore::lite::Tensor *tensor = tensors.at(id);
-    auto tensorT = CreateTensor(tensor);
-    meta_graph->allTensors.emplace_back(tensorT);
+    schema::Tensor *scTensor = model_->all_tensors_.at(id);
+    auto tensorT = CreateTensor(tensor, scTensor);
+    meta_graph->allTensors.emplace_back(std::move(tensorT));
   }
   auto graph = meta_graph.release();
   int err = SaveToFile(graph, file_name_);
@@ -164,7 +176,6 @@ int TrainExport::SaveToFile(const schema::MetaGraphT *graph, const std::string &
   chmod((outputPath + ".ms").c_str(), S_IRUSR);
   return RET_OK;
 }
-
 
 }  // namespace lite
 }  // namespace mindspore

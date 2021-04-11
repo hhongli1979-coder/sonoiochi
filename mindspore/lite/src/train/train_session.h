@@ -88,7 +88,7 @@ class TrainSession : virtual public session::TrainSession, virtual public lite::
     }
     return outputs;
   }
-  int Save2Fb(std::string file_name);
+  int Save2Fb(std::string file_name) override;
 
  protected:
   void AllocWorkSpace();

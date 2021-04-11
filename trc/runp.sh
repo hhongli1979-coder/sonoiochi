@@ -16,10 +16,9 @@ if [ "$?" != "0" ]; then
   echo "failed convert on ${models_path}/$1_train.mindir"
   exit 1
 fi
- echo "copy file"
- rm -f ${base}/mindspore/lite/test/benchmark_train_test/$1_train.ms
- cp ${models_path}/$1_train.mindir.ms ${base}/mindspore/lite/test/benchmark_train_test/$1_train.ms
-fi
+echo "copy file"
+rm -f ${base}/mindspore/lite/test/benchmark_train_test/$1_train.ms
+cp ${models_path}/$1_train.mindir.ms ${base}/mindspore/lite/test/benchmark_train_test/$1_train.ms
 if [ "$?" != "0" ]; then
 echo "copy failed"
 exit 1

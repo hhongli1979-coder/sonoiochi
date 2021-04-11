@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -46,8 +46,8 @@ class TrainExport {
   const Model *model_;
   std::string file_name_;
   mindspore::lite::Model::Node *FindNode(const mindspore::kernel::LiteKernel *kernel);
-  schema::TensorT *CreateTensor(const mindspore::lite::Tensor *tensor);
-  schema::CNodeT *CreateCNode(const mindspore::kernel::LiteKernel *kernel, std::vector<uint32_t> inputIndex,
+  std::unique_ptr<schema::TensorT> CreateTensor(const mindspore::lite::Tensor *tensor, schema::Tensor *scTensor);
+  std::unique_ptr<schema::CNodeT> CreateCNode(const mindspore::kernel::LiteKernel *kernel, std::vector<uint32_t> inputIndex,
                               std::vector<uint32_t> outputIndex);
   int SaveToFile(const schema::MetaGraphT *graph, const std::string &outputPath);
 };

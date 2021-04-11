@@ -62,10 +62,13 @@ function run_pc() {
    --expectedDataFile="${in_folder}/${model_name}_output" \
    --layerCheckSum=true \
    --timeProfiling=true \
-   --numThreads=${threads}
+   --numThreads=${threads} \
+   --inferenceFile=${inference}
 }
+
 platform="arm"
-while getopts "fhi:t:pdve:m:" opt; do
+inference=""
+while getopts "fhi:t:pdve:m:F" opt; do
     case ${opt} in
         e)
            epoch_num=${OPTARG}
@@ -101,6 +104,9 @@ while getopts "fhi:t:pdve:m:" opt; do
             platform="pc"
             debug="perf record -e cycles"
             ;; 
+        F)
+           inference="${base}/mindspore/lite/test/benchmark_train_test/${model_name}_infer"
+           ;;
         m)
            model_name=${OPTARG}
            echo " model name is ${model_name}"

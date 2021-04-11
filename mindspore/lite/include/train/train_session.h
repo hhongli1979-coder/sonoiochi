@@ -115,6 +115,10 @@ class TrainSession : public session::LiteSession {
     loss_name_ = loss_name;
     return mindspore::lite::RET_OK;
   }
+  /// \brief Save model for inference (LiteSession)
+  /// \param[in] fb_name pretrained model in flatbuffer format
+  /// \return STATUS as an error code of the set operation, STATUS is defined in errorcode.h
+  virtual int Save2Fb(std::string fb_name) { return mindspore::lite::RET_OK; }
 
  protected:
   bool train_mode_ = false;
