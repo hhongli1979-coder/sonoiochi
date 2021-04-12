@@ -19,6 +19,7 @@
 #include <set>
 #include <unordered_map>
 #include <utility>
+#include <stack>
 
 #include "ops/primitive_c.h"
 #include "ir/manager.h"
@@ -213,27 +214,46 @@ BaseRef CreateNodeOutputTensors(const AnfNodePtr &anf, const KernelGraphPtr &gra
                                 std::map<tensor::TensorPtr, session::KernelWithIndex> *tensor_to_node) {
   MS_EXCEPTION_IF_NULL(anf);
   MS_EXCEPTION_IF_NULL(tensor_to_node);
-  MS_LOG(INFO) << "Create tensor for output[" << anf->DebugString() << "]";
-  auto item_with_index = AnfAlgo::VisitKernelWithReturnType(anf, 0);
-  MS_EXCEPTION_IF_NULL(item_with_index.first);
-  MS_LOG(INFO) << "Create tensor for output after visit:" << item_with_index.first->DebugString();
-  // special handle for maketuple
-  if (AnfAlgo::CheckPrimitiveType(item_with_index.first, prim::kPrimMakeTuple)) {
-    auto cnode = item_with_index.first->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(cnode);
-    VectorRef ret;
-    for (size_t i = 1; i < cnode->inputs().size(); ++i) {
-      auto out = CreateNodeOutputTensors(cnode->input(i), graph, input_tensors, tensor_to_node);
-      ret.push_back(out);
+  std::stack<KernelWithIndex> output_nodes;
+  std::stack<VectorRefPtr> outputs;
+  output_nodes.push({anf, 0});
+  VectorRefPtr cur_output = std::make_shared<VectorRef>();
+  while (!output_nodes.empty()) {
+    const auto &item_with_index = output_nodes.top();
+    const auto &cur_anf = item_with_index.first;
+    const auto output_index = item_with_index.second;
+    output_nodes.pop();
+    if (cur_anf == nullptr) {
+      outputs.top()->push_back(*(cur_output.get()));
+      cur_output = outputs.top();
+      outputs.pop();
+      continue;
     }
-    return ret;
+    MS_LOG(INFO) << "Create tensor for output[" << cur_anf->DebugString() << "]";
+    const auto &real_item_with_index = AnfAlgo::VisitKernelWithReturnType(cur_anf, output_index);
+    MS_EXCEPTION_IF_NULL(real_item_with_index.first);
+    MS_LOG(INFO) << "Create tensor for output after visit:" << real_item_with_index.first->DebugString();
+    // if this graph return nothing, the function should return an empty anylist
+    size_t size = AnfAlgo::GetOutputTensorNum(real_item_with_index.first);
+    if (size == 0) {
+      return VectorRef();
+    }
+    if (AnfAlgo::CheckPrimitiveType(real_item_with_index.first, prim::kPrimMakeTuple)) {
+      output_nodes.push(std::make_pair(nullptr, 0));
+      auto cnode = cur_anf->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(cnode);
+      for (size_t i = cnode->inputs().size() - 1; i > 0; --i) {
+        output_nodes.push({cnode->inputs()[i], 0});
+      }
+      outputs.push(cur_output);
+      cur_output = std::make_shared<VectorRef>();
+    } else {
+      const auto &node_output_tensor =
+        CreateNodeOutputTensor(real_item_with_index, graph, input_tensors, tensor_to_node);
+      cur_output->push_back(node_output_tensor);
+    }
   }
-  // if is graph return nothing ,the function should return a null anylist
-  size_t size = AnfAlgo::GetOutputTensorNum(item_with_index.first);
-  if (size == 0) {
-    return VectorRef();
-  }
-  return CreateNodeOutputTensor(item_with_index, graph, input_tensors, tensor_to_node);
+  return *cur_output;
 }
 
 ValueNodePtr CreateNewValueNode(const AnfNodePtr &anf, KernelGraph *graph) {
@@ -445,40 +465,63 @@ BaseRef CreateNodeOutputPlaceholder(const session::KernelWithIndex &node_output_
   return output_placeholder;
 }
 
-BaseRef CreateNodeOutputPlaceholder(const AnfNodePtr &anf, const KernelGraphPtr &graph,
-                                    const std::vector<tensor::TensorPtr> &input_tensors,
-                                    const std::vector<size_t> &indexes,
-                                    std::map<KernelWithIndex, std::vector<std::vector<size_t>>> *output_indexes) {
+BaseRef CreateNodeOutputPlaceholders(const AnfNodePtr &anf, const KernelGraphPtr &graph,
+                                     const std::vector<tensor::TensorPtr> &input_tensors, size_t index,
+                                     std::map<KernelWithIndex, std::vector<std::vector<size_t>>> *output_indexes) {
   MS_EXCEPTION_IF_NULL(anf);
   MS_EXCEPTION_IF_NULL(output_indexes);
-  MS_LOG(INFO) << "Create placeholder for output[" << anf->DebugString() << "]";
-  auto item_with_index = AnfAlgo::VisitKernelWithReturnType(anf, 0);
-  MS_EXCEPTION_IF_NULL(item_with_index.first);
-  MS_LOG(INFO) << "Create placeholder for output after visit:" << item_with_index.first->DebugString();
-  // special handle for maketuple
-  if (AnfAlgo::CheckPrimitiveType(item_with_index.first, prim::kPrimMakeTuple)) {
-    auto cnode = item_with_index.first->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(cnode);
-    VectorRef ret;
-    for (size_t i = 1; i < cnode->inputs().size(); ++i) {
-      std::vector<size_t> cur_index = indexes;
-      cur_index.emplace_back(i - 1);
-      auto out = CreateNodeOutputPlaceholder(cnode->input(i), graph, input_tensors, cur_index, output_indexes);
-      ret.push_back(out);
+  std::stack<std::pair<KernelWithIndex, size_t>> output_nodes;
+  std::stack<VectorRefPtr> outputs;
+  output_nodes.push({{anf, 0}, index});
+  VectorRefPtr cur_output = std::make_shared<VectorRef>();
+  std::vector<size_t> cur_indexes;
+  while (!output_nodes.empty()) {
+    const auto &item_with_index = output_nodes.top().first;
+    const auto &cur_anf = item_with_index.first;
+    const auto output_index = item_with_index.second;
+    const auto vector_ref_index = output_nodes.top().second;
+    output_nodes.pop();
+    if (cur_anf == nullptr) {
+      outputs.top()->push_back(*(cur_output.get()));
+      cur_output = outputs.top();
+      outputs.pop();
+      cur_indexes.pop_back();
+      continue;
     }
-    return ret;
+    MS_LOG(INFO) << "Create placeholder for output[" << cur_anf->DebugString() << "]";
+    const auto &real_item_with_index = AnfAlgo::VisitKernelWithReturnType(cur_anf, output_index);
+    MS_EXCEPTION_IF_NULL(item_with_index.first);
+    MS_LOG(INFO) << "Create placeholder for output after visit:" << real_item_with_index.first->DebugString() << "-"
+                 << real_item_with_index.second;
+    // if this graph return nothing, the function should return an empty anylist
+    size_t size = AnfAlgo::GetOutputTensorNum(real_item_with_index.first);
+    if (size == 0) {
+      return VectorRef();
+    }
+    if (AnfAlgo::CheckPrimitiveType(cur_anf, prim::kPrimMakeTuple)) {
+      output_nodes.push({{nullptr, 0}, 0});
+      auto cnode = cur_anf->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(cnode);
+      for (size_t i = cnode->inputs().size() - 1; i > 0; --i) {
+        output_nodes.push({{cnode->inputs()[i], 0}, i - 1});
+      }
+      outputs.push(cur_output);
+      cur_output = std::make_shared<VectorRef>();
+      cur_indexes.emplace_back(vector_ref_index);
+    } else {
+      cur_indexes.emplace_back(vector_ref_index);
+      const auto &node_output_tensor =
+        CreateNodeOutputPlaceholder(real_item_with_index, graph, input_tensors, cur_indexes, output_indexes);
+      cur_output->push_back(node_output_tensor);
+      cur_indexes.pop_back();
+    }
   }
-  // if is graph return nothing ,the function should return a null anylist
-  size_t size = AnfAlgo::GetOutputTensorNum(item_with_index.first);
-  if (size == 0) {
-    return VectorRef();
-  }
-  return CreateNodeOutputPlaceholder(item_with_index, graph, input_tensors, indexes, output_indexes);
+  return *cur_output;
 }
 
-void CreateOutputPlaceholder(const KernelGraphPtr &kernel_graph, const std::vector<tensor::TensorPtr> &input_tensors,
-                             VectorRef *outputs,
-                             std::map<KernelWithIndex, std::vector<std::vector<size_t>>> *output_indexes) {
+void CreateOutputPlaceholders(const KernelGraphPtr &kernel_graph, const std::vector<tensor::TensorPtr> &input_tensors,
+                              VectorRef *outputs,
+                              std::map<KernelWithIndex, std::vector<std::vector<size_t>>> *output_indexes) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   MS_EXCEPTION_IF_NULL(outputs);
   MS_EXCEPTION_IF_NULL(output_indexes);
@@ -487,8 +530,7 @@ void CreateOutputPlaceholder(const KernelGraphPtr &kernel_graph, const std::vect
   for (auto &item : anf_outputs) {
     MS_EXCEPTION_IF_NULL(item);
     MS_LOG(INFO) << "Create node output placeholder[" << item->DebugString() << "]";
-    std::vector<size_t> indexes{index++};
-    outputs->emplace_back(CreateNodeOutputPlaceholder(item, kernel_graph, input_tensors, indexes, output_indexes));
+    outputs->emplace_back(CreateNodeOutputPlaceholders(item, kernel_graph, input_tensors, index++, output_indexes));
   }
 }
 
@@ -2138,7 +2180,7 @@ void SessionBasic::RunOpsInGraphImpl(const GraphId &graph_id, const std::vector<
   std::map<AnfNodePtr, size_t> parameter_index;
   GetParameterIndex(kernel_graph.get(), inputs, &parameter_index);
   std::map<KernelWithIndex, std::vector<std::vector<size_t>>> output_indexes;
-  CreateOutputPlaceholder(kernel_graph, inputs, outputs, &output_indexes);
+  CreateOutputPlaceholders(kernel_graph, inputs, outputs, &output_indexes);
   std::map<KernelWithIndex, size_t> cnode_refcount;
   GetRefCount(kernel_graph.get(), &cnode_refcount);
   BuildOpsInGraph(graph_id, parameter_index, inputs, cnode_refcount);
