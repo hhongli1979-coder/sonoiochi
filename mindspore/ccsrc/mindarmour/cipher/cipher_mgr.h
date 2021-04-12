@@ -67,7 +67,7 @@ class CipherMgr {
   }
 
   bool Init(const CipherPublicPara &param, size_t time_out_mutex, size_t client_num_need, size_t share_clients_num_need,
-            size_t reconstruct_clients_num_need);
+            size_t reconstruct_clients_num_need, size_t get_model_num_need);
   void Cipher(const std::string &url);
   bool Check_Parames();
   bool ExchangeKeys(const int cur_iterator, const std::string &next_req_time,
@@ -109,6 +109,7 @@ class CipherMgr {
   size_t share_clients_num_need_;
   size_t reconstruct_clients_num_need_;
   size_t client_num_need_;
+  size_t get_model_num_need_;
 
  private:
   CipherMgr() = default;
@@ -148,11 +149,6 @@ class CipherMgr {
   size_t secrets_minnums_;
   size_t featuremap_;
 
-  std::mutex share_mutex_;
-  std::mutex exchange_mutex_;
-  std::mutex restruct_mutex_;
-  std::mutex client_mutex_;
-  std::mutex mtx_;
   size_t time_out_mutex_;
 
   CipherPublicPara publicparam_;

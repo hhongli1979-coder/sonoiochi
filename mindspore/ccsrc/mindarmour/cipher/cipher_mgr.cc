@@ -35,7 +35,7 @@ namespace mindspore {
 namespace mindarmour {
 
 bool CipherMgr::Init(const CipherPublicPara &param, size_t time_out_mutex, size_t client_num_need,
-                     size_t share_clients_num_need, size_t reconstruct_clients_num_need) {
+                     size_t share_clients_num_need, size_t reconstruct_clients_num_need, size_t get_model_num_need) {
   MS_LOG(INFO) << "CipherMgr::Init START";
   int return_num = 0;
   return_num = memcpy_s(publicparam_.prime, PRIME_MAX_LEN, param.prime, PRIME_MAX_LEN);
@@ -53,6 +53,7 @@ bool CipherMgr::Init(const CipherPublicPara &param, size_t time_out_mutex, size_
   featuremap_ = ps::ModelStorage::GetInstance().model_size() / sizeof(float);
   share_clients_num_need_ = share_clients_num_need;
   reconstruct_clients_num_need_ = reconstruct_clients_num_need;
+  get_model_num_need_ = get_model_num_need;
   time_out_mutex_ = time_out_mutex;
   dp_eps_ = param.dp_eps;
   dp_delta_ = param.dp_delta;
@@ -884,7 +885,6 @@ bool CipherMgr::ReconstructSecrets(const int cur_iterator, const std::string &ne
   size_t count_client_num = clients_reconstruct_list.size();
   int iterator = reconstruct_secret_req->iteration();
   std::string fl_id = reconstruct_secret_req->fl_id()->str();
-  // std::unique_lock<std::mutex> lock(restruct_mutex_);
 
   // iterator is not same.
   if (iterator != cur_iterator) {
