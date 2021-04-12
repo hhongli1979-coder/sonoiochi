@@ -223,10 +223,8 @@ BaseRef CreateNodeOutputTensors(const AnfNodePtr &anf, const KernelGraphPtr &gra
     MS_EXCEPTION_IF_NULL(cnode);
     VectorRef ret;
     for (size_t i = 1; i < cnode->inputs().size(); ++i) {
-      if (!AnfAlgo::CheckPrimitiveType(cnode->input(i), prim::kPrimControlDepend)) {
-        auto out = CreateNodeOutputTensors(cnode->input(i), graph, input_tensors, tensor_to_node);
-        ret.push_back(out);
-      }
+      auto out = CreateNodeOutputTensors(cnode->input(i), graph, input_tensors, tensor_to_node);
+      ret.push_back(out);
     }
     return ret;
   }
@@ -386,23 +384,7 @@ bool ExistSummaryNode(const KernelGraph *graph) {
   return false;
 }
 
-bool IgnoreCreateParameterForMakeTuple(const AnfNodePtr &node) {
-  MS_EXCEPTION_IF_NULL(node);
-  if (!AnfAlgo::CheckPrimitiveType(node, prim::kPrimMakeTuple)) {
-    return false;
-  }
-  auto cnode = node->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(cnode);
-  const auto &node_inputs = cnode->inputs();
-  for (size_t i = 1; i < node_inputs.size(); ++i) {
-    if (!AnfAlgo::CheckPrimitiveType(node_inputs[i], prim::kPrimControlDepend)) {
-      return false;
-    }
-  }
-  return true;
-}
-
-void GetParameterIndex(KernelGraph *graph, const std::vector<tensor::TensorPtr> &inputs,
+void GetParameterIndex(const KernelGraph *graph, const std::vector<tensor::TensorPtr> &inputs,
                        std::map<AnfNodePtr, size_t> *parameter_index) {
   size_t index = 0;
   for (const auto &input_node : graph->inputs()) {
@@ -510,7 +492,7 @@ void CreateOutputPlaceholder(const KernelGraphPtr &kernel_graph, const std::vect
   }
 }
 
-void GetRefCount(KernelGraph *graph, std::map<KernelWithIndex, size_t> *ref_count) {
+void GetRefCount(const KernelGraph *graph, std::map<KernelWithIndex, size_t> *ref_count) {
   MS_EXCEPTION_IF_NULL(graph);
   for (const auto &kernel : graph->execution_order()) {
     for (size_t i = 1; i < kernel->inputs().size(); i += 1) {
@@ -692,9 +674,6 @@ void SessionBasic::InitInternalOutputParameter(const AnfNodePtr &out_node, const
 AnfNodePtr SessionBasic::CreateParameterFromTuple(const AnfNodePtr &node, KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(graph);
-  if (IgnoreCreateParameterForMakeTuple(node)) {
-    return nullptr;
-  }
   auto new_parameter = graph->TransTupleToMakeTuple(graph->NewParameter(node->abstract()));
   auto parameters = AnfAlgo::GetAllOutput(new_parameter);
   std::vector<AnfNodePtr> pre_graph_out = {node};
@@ -913,8 +892,8 @@ std::vector<AnfNodePtr> SessionBasic::CreateCallSwitchInputs(const CNodePtr &cno
   return cnode_inputs;
 }
 
-void SessionBasic::CreateCallNodeReturnFunction(const CNodePtr &cnode, KernelGraph *graph,
-                                                const std::vector<AnfNodePtr> &real_inputs) {
+void SessionBasic::ProcessNodeRetFunc(const CNodePtr &cnode, KernelGraph *graph,
+                                      const std::vector<AnfNodePtr> &real_inputs) {
   MS_EXCEPTION_IF_NULL(cnode);
   // func1 =switch(branch1, branch2)
   // func2 = func1(param1)
@@ -1018,7 +997,7 @@ std::vector<AnfNodePtr> SessionBasic::CreateCallSwitchLayerInputs(const CNodePtr
     MS_EXCEPTION_IF_NULL(ret);
     auto return_input = ret->input(kFirstDataInputIndex);
     if (AnfAlgo::CheckPrimitiveType(return_input, prim::kPrimPartial) || return_input->isa<ValueNode>()) {
-      CreateCallNodeReturnFunction(cnode, partial_kernel_graph.get(), real_inputs);
+      ProcessNodeRetFunc(cnode, partial_kernel_graph.get(), real_inputs);
     }
     // partial node add input args
     new_partial_inputs.insert(new_partial_inputs.end(), real_inputs.begin(), real_inputs.end());
@@ -1027,7 +1006,11 @@ std::vector<AnfNodePtr> SessionBasic::CreateCallSwitchLayerInputs(const CNodePtr
     new_make_tuple_inputs.emplace_back(new_partial);
   }
   auto new_make_tuple = graph->NewCNode(new_make_tuple_inputs);
-  new_make_tuple->set_abstract(make_tuple_node->abstract());
+  auto abstract = make_tuple_node->abstract();
+  if (abstract == nullptr) {
+    abstract = std::make_shared<abstract::AbstractTuple>(AbstractBasePtrList());
+  }
+  new_make_tuple->set_abstract(abstract);
   switch_layer_inputs.emplace_back(new_make_tuple);
   auto new_switch_layer = graph->NewCNode(switch_layer_inputs);
   cnode_inputs.emplace_back(new_switch_layer);
@@ -1872,9 +1855,6 @@ std::vector<AnfNodePtr> ExtendNodeUsers(const FuncGraphManagerPtr &front_func_gr
   auto &users = front_func_graph_manager->node_users()[front_node];
   std::vector<AnfNodePtr> result;
   for (auto &user : users) {
-    if (IsPrimitiveCNode(user.first, prim::kPrimControlDepend)) {
-      continue;
-    }
     if (IsPrimitiveCNode(user.first, prim::kPrimDepend)) {
       auto depend_cnode = user.first->cast<CNodePtr>();
       if (depend_cnode == nullptr) {
@@ -2313,9 +2293,36 @@ std::vector<uint32_t> GenerateBucketSizeList(const KernelGraphPtr &graph, const 
   return bucket_size_list;
 }
 
+void PreProcessOnSplitIndex(const KernelGraphPtr &graph, vector<uint32_t> *split_index) {
+  MS_EXCEPTION_IF_NULL(split_index);
+  if (split_index->empty()) {
+    return;
+  }
+  // calculate split index num
+  auto split_index_len = split_index->size();
+  uint32_t split_index_num = (*split_index)[split_index_len - 1];
+  // obtain graph output tensor num
+  auto grads_count = GetBpropGraphGradsCount(graph);
+  if (split_index_num == 0 || split_index_num >= grads_count) {
+    MS_LOG(EXCEPTION) << "invalid AllReduce split index " << split_index_num << " and grads count " << grads_count;
+  }
+  if (split_index_num < grads_count - 1) {
+    split_index->push_back(grads_count - 1);
+  }
+}
+
 void SessionBasic::InitAllBucket(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_LOG(INFO) << "Init Bucket start, graph_id:" << graph->graph_id();
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  const bool pynative_mode = (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode);
+  auto parallel_context = parallel::ParallelContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(parallel_context);
+  auto parallel_mode = parallel_context->parallel_mode();
+  if (!pynative_mode || parallel_mode != parallel::DATA_PARALLEL) {
+    return;
+  }
   SetGraphBpropAttr(graph);
 
   if (!graph->is_bprop()) {
@@ -2325,6 +2332,7 @@ void SessionBasic::InitAllBucket(const KernelGraphPtr &graph) {
   std::vector<std::shared_ptr<device::Bucket>> bucket_list;
   // Create bucket for every split allreduce ops
   auto split_index = GetAllReduceSplitIndex();
+  PreProcessOnSplitIndex(graph, &split_index);
   auto bucket_size_list = GenerateBucketSizeList(graph, split_index);
   uint32_t bucket_id = 0;
   for (auto bucket_size : bucket_size_list) {

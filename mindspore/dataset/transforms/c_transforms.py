@@ -21,7 +21,7 @@ import numpy as np
 import mindspore.common.dtype as mstype
 import mindspore._c_dataengine as cde
 
-from .validators import check_num_classes, check_de_type, check_fill_value, check_slice_option, check_slice_op, \
+from .validators import check_num_classes, check_ms_type, check_fill_value, check_slice_option, check_slice_op, \
     check_mask_op, check_pad_end, check_concat_type, check_random_transform_ops
 from ..core.datatypes import mstype_to_detype
 
@@ -52,7 +52,7 @@ class TensorOperation:
         raise NotImplementedError("TensorOperation has to implement parse() method.")
 
 
-class OneHot(cde.OneHotOp):
+class OneHot(TensorOperation):
     """
     Tensor operation to apply one hot encoding.
 
@@ -72,7 +72,9 @@ class OneHot(cde.OneHotOp):
     @check_num_classes
     def __init__(self, num_classes):
         self.num_classes = num_classes
-        super().__init__(num_classes)
+
+    def parse(self):
+        return cde.OneHotOperation(self.num_classes)
 
 
 class Fill(cde.FillOp):
@@ -102,7 +104,7 @@ class Fill(cde.FillOp):
         super().__init__(cde.Tensor(np.array(fill_value)))
 
 
-class TypeCast(cde.TypeCastOp):
+class TypeCast(TensorOperation):
     """
     Tensor operation to cast to a given MindSpore data type.
 
@@ -123,11 +125,13 @@ class TypeCast(cde.TypeCastOp):
         >>> dataset = dataset.map(operations=type_cast_op)
     """
 
-    @check_de_type
+    @check_ms_type
     def __init__(self, data_type):
         data_type = mstype_to_detype(data_type)
         self.data_type = str(data_type)
-        super().__init__(data_type)
+
+    def parse(self):
+        return cde.TypeCastOperation(self.data_type)
 
 
 class _SliceOption(cde.SliceOption):
@@ -156,7 +160,7 @@ class _SliceOption(cde.SliceOption):
         super().__init__(slice_option)
 
 
-class Slice(cde.SliceOp):
+class Slice():
     """
     Slice operation to extract a tensor out using the given n slices.
 
@@ -196,7 +200,10 @@ class Slice(cde.SliceOp):
     def __init__(self, *slices):
         slice_input_ = list(slices)
         slice_input_ = [_SliceOption(slice_dim) for slice_dim in slice_input_]
-        super().__init__(slice_input_)
+        self.slice_input_ = slice_input_
+
+    def parse(self):
+        return cde.SliceOperation(self.slice_input_)
 
 
 class Relational(IntEnum):
@@ -216,7 +223,7 @@ DE_C_RELATIONAL = {Relational.EQ: cde.RelationalOp.EQ,
                    Relational.LE: cde.RelationalOp.LE}
 
 
-class Mask(cde.MaskOp):
+class Mask():
     """
     Mask content of the input tensor with the given predicate.
     Any element of the tensor that matches the predicate will be evaluated to True, otherwise False.
@@ -246,12 +253,15 @@ class Mask(cde.MaskOp):
 
     @check_mask_op
     def __init__(self, operator, constant, dtype=mstype.bool_):
-        dtype = mstype_to_detype(dtype)
-        constant = cde.Tensor(np.array(constant))
-        super().__init__(DE_C_RELATIONAL[operator], constant, dtype)
+        self.operator = operator
+        self.dtype = mstype_to_detype(dtype)
+        self.constant = cde.Tensor(np.array(constant))
+
+    def parse(self):
+        return cde.MaskOperation(DE_C_RELATIONAL[self.operator], self.constant, self.dtype)
 
 
-class PadEnd(cde.PadEndOp):
+class PadEnd():
     """
     Pad input tensor according to pad_shape, need to have same rank.
 
@@ -280,12 +290,14 @@ class PadEnd(cde.PadEndOp):
 
     @check_pad_end
     def __init__(self, pad_shape, pad_value=None):
-        if pad_value is not None:
-            pad_value = cde.Tensor(np.array(pad_value))
-        super().__init__(cde.TensorShape(pad_shape), pad_value)
+        self.pad_shape = cde.TensorShape(pad_shape)
+        self.pad_value = cde.Tensor(np.array(pad_value)) if pad_value is not None else pad_value
+
+    def parse(self):
+        return cde.PadEndOperation(self.pad_shape, self.pad_value)
 
 
-class Concatenate(cde.ConcatenateOp):
+class Concatenate():
     """
     Tensor operation that concatenates all columns into a single tensor.
 
@@ -307,14 +319,15 @@ class Concatenate(cde.ConcatenateOp):
 
     @check_concat_type
     def __init__(self, axis=0, prepend=None, append=None):
-        if prepend is not None:
-            prepend = cde.Tensor(np.array(prepend))
-        if append is not None:
-            append = cde.Tensor(np.array(append))
-        super().__init__(axis, prepend, append)
+        self.axis = axis
+        self.prepend = cde.Tensor(np.array(prepend)) if prepend is not None else prepend
+        self.append = cde.Tensor(np.array(append)) if append is not None else append
+
+    def parse(self):
+        return cde.ConcatenateOperation(self.axis, self.prepend, self.append)
 
 
-class Duplicate(cde.DuplicateOp):
+class Duplicate(TensorOperation):
     """
     Duplicate the input tensor to output, only support transform one column each time.
 
@@ -337,8 +350,11 @@ class Duplicate(cde.DuplicateOp):
         >>> # +---------+---------+
     """
 
+    def parse(self):
+        return cde.DuplicateOperation()
 
-class Unique(cde.UniqueOp):
+
+class Unique(TensorOperation):
     """
     Perform the unique operation on the input tensor, only support transform one column each time.
 
@@ -373,9 +389,11 @@ class Unique(cde.UniqueOp):
         >>> # +---------+-----------------+---------+
 
     """
+    def parse(self):
+        return cde.UniqueOperation()
 
 
-class Compose():
+class Compose(TensorOperation):
     """
     Compose a list of transforms into a single transform.
 
@@ -401,7 +419,7 @@ class Compose():
         return cde.ComposeOperation(operations)
 
 
-class RandomApply():
+class RandomApply(TensorOperation):
     """
     Randomly perform a series of transforms with a given probability.
 
@@ -429,7 +447,7 @@ class RandomApply():
         return cde.RandomApplyOperation(self.prob, operations)
 
 
-class RandomChoice():
+class RandomChoice(TensorOperation):
     """
     Randomly select one transform from a list of transforms to perform operation.
 

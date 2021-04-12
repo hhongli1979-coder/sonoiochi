@@ -40,9 +40,9 @@ using mindspore::dataset::transforms::TypeCast;
 using mindspore::dataset::vision::Normalize;
 using mindspore::dataset::vision::Resize;
 using mindspore::lite::AccuracyMetrics;
+using mindspore::lite::Model;
 using mindspore::session::TrainLoopCallBack;
 using mindspore::session::TrainLoopCallBackData;
-using mindspore::lite::Model;
 
 class Rescaler : public mindspore::session::TrainLoopCallBack {
  public:
@@ -170,7 +170,7 @@ int NetRunner::TrainLoop() {
 
   mindspore::lite::LossMonitor lm(100);
   mindspore::lite::ClassificationTrainAccuracyMonitor am(1);
-  mindspore::lite::CkptSaver cs(1000, std::string("lenet"));
+  mindspore::lite::CkptSaver cs(1000, std::string("lenet"), model_);
   Rescaler rescale(255.0);
 
   loop_->Train(epochs_, train_ds_.get(), std::vector<TrainLoopCallBack *>{&rescale, &lm, &cs, &am, &step_lr_sched});

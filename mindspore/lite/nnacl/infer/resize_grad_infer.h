@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_NNACL_RESIZE_GRAD_INFER_H
-#define MINDSPORE_LITE_NNACL_RESIZE_GRAD_INFER_H
+#ifndef MINDSPORE_LITE_NNACL_INFER_RESIZE_GRAD_INFER_H_
+#define MINDSPORE_LITE_NNACL_INFER_RESIZE_GRAD_INFER_H_
 
 #include "nnacl/infer/common_infer.h"
 #include "nnacl/fp32_grad/resize_grad.h"
@@ -29,4 +29,4 @@ int ResizeGradInferShape(const TensorC *const *inputs, size_t inputs_size, Tenso
 #ifdef __cplusplus
 }
 #endif
-#endif  // MINDSPORE_LITE_NNACL_RESIZE_GRAD_INFER_H
+#endif  // MINDSPORE_LITE_NNACL_INFER_RESIZE_GRAD_INFER_H_

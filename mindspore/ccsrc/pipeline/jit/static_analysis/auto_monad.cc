@@ -41,8 +41,11 @@ using RefInputs = OrderedMap<AnfNodePtr, std::vector<size_t>>;
 // Add or get a monad parameter.
 AnfNodePtr AddMonadParameter(const FuncGraphPtr &func_graph, const std::string &name,
                              const abstract::AbstractBasePtr &abs) {
+  size_t params_size = func_graph->parameters().size();
+  size_t io_monad_location = params_size;
   // Search for existed parameters, return it if found.
-  for (auto &node : func_graph->parameters()) {
+  for (size_t i = 0; i < params_size; i++) {
+    auto &node = func_graph->parameters()[i];
     auto para = dyn_cast<Parameter>(node);
     if (para == nullptr) {
       continue;
@@ -51,13 +54,23 @@ AnfNodePtr AddMonadParameter(const FuncGraphPtr &func_graph, const std::string &
     if (para_abs && *para_abs == *abs) {
       return para;
     }
+    if (HasAbstractIOMonad(para)) {
+      io_monad_location = i;
+    }
   }
   // Create a new parameter if not existed.
   auto para = std::make_shared<Parameter>(func_graph);
   para->set_name(name);
   para->debug_info()->set_name(name);
   para->set_abstract(abs);
-  func_graph->add_parameter(para);
+  // If io monad parameter added before u monad parameter, should insert u monad before io monad in parameters
+  if (io_monad_location != params_size && abs->isa<abstract::AbstractUMonad>()) {
+    std::vector<AnfNodePtr> params = func_graph->parameters();
+    params.insert(params.begin() + io_monad_location, para);
+    func_graph->set_parameters(params);
+  } else {
+    func_graph->add_parameter(para);
+  }
   return para;
 }
 
@@ -203,7 +216,7 @@ class SccFinder {
   explicit SccFinder(FuncGraphPtr root) : root_(root) {}
   ~SccFinder() = default;
   void Run() { (void)Search(root_); }
-  SccMap &scc_map() { return scc_map_; }
+  const SccMap &scc_map() { return scc_map_; }
 
  private:
   // Save state of a func graph.
@@ -520,7 +533,7 @@ class SideEffectFinder {
   EffectInfo TraceTupleEffectInfo(const AnfNodePtr &tuple_node, std::stack<int64_t> *tuple_indexes) {
     auto para = dyn_cast<Parameter>(tuple_node);
     if (para != nullptr) {
-      return TraceTupleParaEffectInfo(para, tuple_indexes);
+      return TraceTupleParaEffectInfo(para, *tuple_indexes);
     }
     auto tuple_cnode = dyn_cast<CNode>(tuple_node);
     if (tuple_cnode != nullptr) {
@@ -530,11 +543,11 @@ class SideEffectFinder {
     MS_LOG(EXCEPTION) << "Side effects untraceable: " << tuple_node->DebugString();
   }
 
-  EffectInfo TraceTupleParaEffectInfo(const ParameterPtr &para, std::stack<int64_t> *tuple_indexes) {
+  EffectInfo TraceTupleParaEffectInfo(const ParameterPtr &para, const std::stack<int64_t> &tuple_indexes) {
     EffectInfo info{EffectInfo::kDetected, false, false, false};
     ForEachRealArguments(para, [this, &info, tuple_indexes](const AnfNodePtr &arg) {
       // Merge real argument effect info.
-      auto tuple_indexes_copy = *tuple_indexes;
+      auto tuple_indexes_copy = tuple_indexes;
       auto arg_info = TraceTupleEffectInfo(arg, &tuple_indexes_copy);
       info.Merge(arg_info);
     });

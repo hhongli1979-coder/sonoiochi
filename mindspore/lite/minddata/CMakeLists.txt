@@ -181,7 +181,6 @@ if(BUILD_MINDDATA STREQUAL "full")
         ${MINDDATA_DIR}/engine/datasetops/source/sampler/weighted_random_sampler.cc
         ${MINDDATA_DIR}/engine/runtime_context.cc
         ${MINDDATA_DIR}/engine/tree_adapter.cc
-        ${MINDDATA_DIR}/engine/data_buffer.cc
         ${MINDDATA_DIR}/engine/execution_tree.cc
         ${MINDDATA_DIR}/engine/dataset_iterator.cc
         ${MINDDATA_DIR}/core/tensor_row.cc
@@ -287,7 +286,7 @@ elseif(BUILD_MINDDATA STREQUAL "wrapper")
             ${MINDDATA_DIR}/kernels/image/crop_op.cc
             ${MINDDATA_DIR}/kernels/image/normalize_op.cc
             ${MINDDATA_DIR}/kernels/image/resize_op.cc
-            ${MINDDATA_DIR}/kernels/image/resize_preserve_ar_op.cc.cc
+            ${MINDDATA_DIR}/kernels/image/resize_preserve_ar_op.cc
             ${MINDDATA_DIR}/kernels/image/rgb_to_gray_op.cc
             ${MINDDATA_DIR}/kernels/image/rotate_op.cc
             ${MINDDATA_DIR}/kernels/data/compose_op.cc
