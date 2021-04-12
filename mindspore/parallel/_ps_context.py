@@ -1,17 +1,17 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+#Copyright 2020 Huawei Technologies Co., Ltd
 #
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
+#Licensed under the Apache License, Version 2.0(the "License");
+#you may not use this file except in compliance with the License.
+#You may obtain a copy of the License at
 #
-# http://www.apache.org/licenses/LICENSE-2.0
+#http:  // www.apache.org/licenses/LICENSE-2.0
 #
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-# ============================================================================
+#Unless required by applicable law or agreed to in writing, software
+#distributed under the License is distributed on an "AS IS" BASIS,
+#WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+#See the License for the specific language governing permissions and
+#limitations under the License.
+#== == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == ==
 """Context for parameter server training mode"""
 
 import os
@@ -53,6 +53,11 @@ _set_ps_context_func_map = {
     "cipher_t": ps_context().set_cipher_t,
     "cipher_client_num": ps_context().set_cipher_client_num,
     "share_client_ratio": ps_context().set_share_client_ratio,
+    "dp_eps": ps_context().set_dp_eps,
+    "dp_delta": ps_context().set_dp_delta,
+    "dp_norm_clip": ps_context().set_dp_norm_clip,
+    "encrypt_type": ps_context().set_encrypt_type,
+
     "use_async_fed_avg": ps_context().set_use_async_fed_avg,
     "async_fed_avg_alpha": ps_context().set_async_fed_avg_alpha
 }
@@ -84,9 +89,9 @@ def _set_ps_context(**kwargs):
             MS_SCHED_HOST  # Scheduler IP address
             MS_SCHED_PORT  # Scheduler port
             MS_ROLE        # The role of this process:
-                           # MS_SCHED represents the scheduler,
-                           # MS_WORKER represents the worker,
-                           # MS_PSERVER represents the Server
+#MS_SCHED represents the scheduler,
+#MS_WORKER represents the worker,
+#MS_PSERVER represents the Server
 
 
     Args:
@@ -167,8 +172,8 @@ def _clone_hash_table(dest_param_name, src_param_name):
     ps_context().clone_hash_table(dest_param_name, src_param_name)
 
 def _set_cache_enable(cache_enable):
-    # Environment variables are used to specify a maximum number of OpenBLAS threads:
-    # In ubuntu(GPU) environment, numpy will use too many threads for computing,
+#Environment variables are used to specify a maximum number of OpenBLAS threads:
+#In ubuntu(GPU) environment, numpy will use too many threads for computing,
     if cache_enable:
         os.environ['OPENBLAS_NUM_THREADS'] = '2'
         os.environ['GOTO_NUM_THREADS'] = '2'

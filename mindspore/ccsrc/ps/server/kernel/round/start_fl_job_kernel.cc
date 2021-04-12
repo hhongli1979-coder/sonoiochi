@@ -158,9 +158,13 @@ void StartFLJobKernel::BuildStartFLJobRsp(std::shared_ptr<FBBuilder> fbb, const 
   auto p = fbb->CreateVector(param->p, SECRET_MAX_LEN);
   int32_t t = param->t;
   int32_t g = param->g;
-  auto cipher_public_params = schema::CreateCipherPublicParams(
-    *fbb.get(), t, p, g, prime);  //, cipher_mgr->GetPublicParams()->dp_eps, cipher_mgr->GetPublicParams()->dp_delta,
-  // cipher_mgr->GetPublicParams()->dp_norm_clip, cipher_mgr->GetPublicParams()->encrypt_type);
+  float dp_eps = param->dp_eps;
+  float dp_delta = param->dp_delta;
+  float dp_norm_clip = param->dp_norm_clip;
+  auto encrypt_type = fbb->CreateString(param->encrypt_type);
+
+  auto cipher_public_params =
+    schema::CreateCipherPublicParams(*fbb.get(), t, p, g, prime, dp_eps, dp_delta, dp_norm_clip, encrypt_type);
   schema::FLPlanBuilder fl_plan_builder(*(fbb.get()));
   fl_plan_builder.add_fl_name(fbs_fl_name);
   fl_plan_builder.add_iterations(PSContext::instance()->iteration_num());

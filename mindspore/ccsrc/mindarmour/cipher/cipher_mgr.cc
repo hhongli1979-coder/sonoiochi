@@ -55,10 +55,10 @@ bool CipherMgr::Init(const CipherPublicPara &param, size_t time_out_mutex, size_
   reconstruct_clients_num_need_ = reconstruct_clients_num_need;
   get_model_num_need_ = get_model_num_need;
   time_out_mutex_ = time_out_mutex;
-  dp_eps_ = param.dp_eps;
-  dp_delta_ = param.dp_delta;
-  dp_norm_clip_ = param.dp_norm_clip;
-  encrypt_type_ = param.encrypt_type;
+  publicparam_.dp_eps = param.dp_eps;
+  publicparam_.dp_delta = param.dp_delta;
+  publicparam_.dp_norm_clip = param.dp_norm_clip;
+  publicparam_.encrypt_type = param.encrypt_type;
 
   if (Check_Parames() == false) {
     MS_LOG(ERROR) << "Cipher parameters are illegal.";

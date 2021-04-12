@@ -48,7 +48,7 @@ struct CipherPublicPara {
   float dp_eps;
   float dp_delta;
   float dp_norm_clip;
-  int encrypt_type;
+  string encrypt_type;
 };
 
 template <typename T1>
@@ -144,7 +144,7 @@ class CipherMgr {
   float dp_eps_;
   float dp_delta_;
   float dp_norm_clip_;
-  int encrypt_type_;
+  string encrypt_type_;
 
   size_t secrets_minnums_;
   size_t featuremap_;

@@ -34,8 +34,9 @@ public final class CipherPublicParams extends Table {
   public boolean mutateDpDelta(float dp_delta) { int o = __offset(14); if (o != 0) { bb.putFloat(o + bb_pos, dp_delta); return true; } else { return false; } }
   public float dpNormClip() { int o = __offset(16); return o != 0 ? bb.getFloat(o + bb_pos) : 0.0f; }
   public boolean mutateDpNormClip(float dp_norm_clip) { int o = __offset(16); if (o != 0) { bb.putFloat(o + bb_pos, dp_norm_clip); return true; } else { return false; } }
-  public int encryptType() { int o = __offset(18); return o != 0 ? bb.getInt(o + bb_pos) : 0; }
-  public boolean mutateEncryptType(int encrypt_type) { int o = __offset(18); if (o != 0) { bb.putInt(o + bb_pos, encrypt_type); return true; } else { return false; } }
+  public String encryptType() { int o = __offset(18); return o != 0 ? __string(o + bb_pos) : null; }
+  public ByteBuffer encryptTypeAsByteBuffer() { return __vector_as_bytebuffer(18, 1); }
+  public ByteBuffer encryptTypeInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 18, 1); }
 
   public static int createCipherPublicParams(FlatBufferBuilder builder,
       int t,
@@ -45,9 +46,9 @@ public final class CipherPublicParams extends Table {
       float dp_eps,
       float dp_delta,
       float dp_norm_clip,
-      int encrypt_type) {
+      int encrypt_typeOffset) {
     builder.startObject(8);
-    CipherPublicParams.addEncryptType(builder, encrypt_type);
+    CipherPublicParams.addEncryptType(builder, encrypt_typeOffset);
     CipherPublicParams.addDpNormClip(builder, dp_norm_clip);
     CipherPublicParams.addDpDelta(builder, dp_delta);
     CipherPublicParams.addDpEps(builder, dp_eps);
@@ -70,7 +71,7 @@ public final class CipherPublicParams extends Table {
   public static void addDpEps(FlatBufferBuilder builder, float dpEps) { builder.addFloat(4, dpEps, 0.0f); }
   public static void addDpDelta(FlatBufferBuilder builder, float dpDelta) { builder.addFloat(5, dpDelta, 0.0f); }
   public static void addDpNormClip(FlatBufferBuilder builder, float dpNormClip) { builder.addFloat(6, dpNormClip, 0.0f); }
-  public static void addEncryptType(FlatBufferBuilder builder, int encryptType) { builder.addInt(7, encryptType, 0); }
+  public static void addEncryptType(FlatBufferBuilder builder, int encryptTypeOffset) { builder.addOffset(7, encryptTypeOffset, 0); }
   public static int endCipherPublicParams(FlatBufferBuilder builder) {
     int o = builder.endObject();
     return o;

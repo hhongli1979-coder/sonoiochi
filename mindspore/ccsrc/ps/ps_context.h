@@ -33,6 +33,9 @@ constexpr char kEnvRoleOfWorker[] = "MS_WORKER";
 constexpr char kEnvRoleOfScheduler[] = "MS_SCHED";
 constexpr char kEnvRoleOfServer[] = "MS_SERVER";
 constexpr char kEnvRoleOfNotPS[] = "MS_NOT_PS";
+constexpr char kNotEncryptType[] = "NotEncrypt";
+constexpr char kPWEncryptType[] = "PWEncrypt";
+constexpr char kDPEncryptType[] = "DPEncrypt";
 
 class PSContext {
  public:
@@ -72,6 +75,15 @@ class PSContext {
     server_mode_ = server_mode;
   }
   std::string server_mode() const { return server_mode_; }
+  void set_encrypt_type(const std::string &encrypt_type) {
+    if (encrypt_type != kNotEncryptType && encrypt_type != kDPEncryptType && encrypt_type != kPWEncryptType) {
+      MS_LOG(EXCEPTION) << encrypt_type << " is invalid. Encrypt type must be " << kNotEncryptType << " or "
+                        << kDPEncryptType << " or " << kPWEncryptType;
+      return;
+    }
+    encrypt_type_ = encrypt_type;
+  }
+  std::string encrypt_type() const { return encrypt_type_; }
   void set_ms_role(const std::string &role) {
     if (!ps_enabled_) {
       MS_LOG(WARNING) << "ps_context is not enabled. Role is not set:" << role;
@@ -120,6 +132,14 @@ class PSContext {
   int cipher_client_num() { return cipher_client_num_; }
   void set_share_client_ratio(float share_client_ratio) { share_client_ratio_ = share_client_ratio; }
   float share_client_ratio() { return share_client_ratio_; }
+
+  void set_dp_eps(float dp_eps) { dp_eps_ = dp_eps; }
+  float dp_eps() { return dp_eps_; }
+  void set_dp_delta(float dp_delta) { dp_delta_ = dp_delta; }
+  float dp_delta() { return dp_delta_; }
+  void set_dp_norm_clip(float dp_norm_clip) { dp_norm_clip_ = dp_norm_clip; }
+  float dp_norm_clip() { return dp_norm_clip_; }
+
   void set_use_async_fed_avg(bool use_async_fed_avg) { use_async_fed_avg_ = use_async_fed_avg; }
   bool use_async_fed_avg() { return use_async_fed_avg_; }
   void set_async_fed_avg_alpha(float alpha) { async_fed_avg_alpha_ = alpha; }
@@ -149,6 +169,12 @@ class PSContext {
         cipher_t_(0),
         cipher_client_num_(0),
         share_client_ratio_(0),
+
+        dp_eps_(50),
+        dp_delta_(0.01),
+        dp_norm_clip_(1.0),
+        encrypt_type_(kNotEncryptType),
+
         use_async_fed_avg_(false),
         async_fed_avg_alpha_(1.0) {}
   bool ps_enabled_;
@@ -175,6 +201,10 @@ class PSContext {
   int cipher_t_;
   int cipher_client_num_;
   float share_client_ratio_;
+  float dp_eps_;
+  float dp_delta_;
+  float dp_norm_clip_;
+  std::string encrypt_type_;
   bool use_async_fed_avg_;
   float async_fed_avg_alpha_;
 };
