@@ -17,6 +17,7 @@
 #define MINDSPORE_LITE_SRC_TRAIN_TRAIN_EXPORT_H_
 #include <string>
 #include <vector>
+#include <memory>
 #include "schema/inner/model_generated.h"
 #include "src/lite_kernel.h"
 #include "src/lite_model.h"
@@ -34,7 +35,7 @@ namespace lite {
 class TrainExport {
  public:
   TrainExport(const std::string file_name, const mindspore::lite::Model *model)
-      : file_name_(file_name), model_(model) {}
+      : model_(model), file_name_(file_name) {}
   virtual ~TrainExport() {}
   int Export(const std::vector<mindspore::kernel::LiteKernel *> &kernels,
              const std::vector<mindspore::lite::Tensor *> &tensors);
@@ -47,8 +48,8 @@ class TrainExport {
   std::string file_name_;
   mindspore::lite::Model::Node *FindNode(const mindspore::kernel::LiteKernel *kernel);
   std::unique_ptr<schema::TensorT> CreateTensor(const mindspore::lite::Tensor *tensor, schema::Tensor *scTensor);
-  std::unique_ptr<schema::CNodeT> CreateCNode(const mindspore::kernel::LiteKernel *kernel, std::vector<uint32_t> inputIndex,
-                              std::vector<uint32_t> outputIndex);
+  std::unique_ptr<schema::CNodeT> CreateCNode(const mindspore::kernel::LiteKernel *kernel,
+                                              std::vector<uint32_t> inputIndex, std::vector<uint32_t> outputIndex);
   int SaveToFile(const schema::MetaGraphT *graph, const std::string &outputPath);
 };
 };  // namespace lite

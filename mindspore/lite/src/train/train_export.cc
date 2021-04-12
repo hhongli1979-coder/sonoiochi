@@ -19,7 +19,6 @@
 #include <sys/stat.h>
 #include <fstream>
 #include <utility>
-#include <memory>
 #include <vector>
 #include <map>
 #include <string>
@@ -57,7 +56,7 @@ std::unique_ptr<schema::TensorT> TrainExport::CreateTensor(const mindspore::lite
     quantParamT->min = 0;
     quantParamT->max = 0;
     quantParamT->narrowRange = true;
-    quantParamT->numBits - quant_param.bitNum;
+    quantParamT->numBits = quant_param.bitNum;
     quantParamT->inited = quant_param.inited;
     quantParamT->varCorr = quant_param.var_corr;
     quantParamT->meanCorr = quant_param.mean_corr;
@@ -101,11 +100,13 @@ int TrainExport::Export(const std::vector<mindspore::kernel::LiteKernel *> &kern
                         const std::vector<mindspore::lite::Tensor *> &tensors) {
   std::map<int, int> remap;
   std::vector<int> map_index;
+  std::set<int> out_set;
+  std::set<int> in_set;
   int tensor_idx = 0;
   auto meta_graph = std::make_unique<schema::MetaGraphT>();
   meta_graph->fmkType = 0;
   meta_graph->name = model_->name_;
-  meta_graph->version = model_->version_;
+  meta_graph->version = model_->version_; 
   for (const auto kernel : kernels) {
     std::vector<uint32_t> in_idx, out_idx;
     for (const auto tensor : kernel->in_tensors()) {
@@ -114,6 +115,7 @@ int TrainExport::Export(const std::vector<mindspore::kernel::LiteKernel *> &kern
         MS_LOG(WARNING) << "cannot find tensor " + tensor->ToString() + " in model";
         return RET_ERROR;
       }
+      in_set.insert(id);
       auto it = remap.find(id);
       if (it == remap.end()) {
         remap[id] = tensor_idx;
@@ -126,14 +128,21 @@ int TrainExport::Export(const std::vector<mindspore::kernel::LiteKernel *> &kern
     }
     for (const auto tensor : kernel->out_tensors()) {
       int id = TSFindTensor(tensors, tensor);
+      if (id == tensors.size()) {
+        MS_LOG(WARNING) << "cannot find tensor " + tensor->ToString() + " in model";
+        return RET_ERROR;
+      }
+      out_set.insert(id);
       auto it = remap.find(id);
       if (it == remap.end()) {
         remap[id] = tensor_idx;
         map_index.push_back(id);
         out_idx.push_back(tensor_idx);
+        out_set.insert(tensor_idx);
         tensor_idx++;
       } else {
         out_idx.push_back(it->second);
+        out_set.insert(it->second);
       }
     }
     auto cnode = CreateCNode(kernel, in_idx, out_idx);
@@ -143,6 +152,16 @@ int TrainExport::Export(const std::vector<mindspore::kernel::LiteKernel *> &kern
     mindspore::lite::Tensor *tensor = tensors.at(id);
     schema::Tensor *scTensor = model_->all_tensors_.at(id);
     auto tensorT = CreateTensor(tensor, scTensor);
+    // find a tensor which is not an output
+    if (out_set.find(id) == out_set.end()) {
+       if ((tensorT->nodeType == NodeType_ValueNode) && (tensorT->data.size() == 0)) {
+         meta_graph->inputIndex.push_back(remap[id]);
+       }
+    }
+    // find tensor which is not input
+    if (in_set.find(id) == in_set.end()) {
+       meta_graph->outputIndex.push_back(remap[id]);
+    }
     meta_graph->allTensors.emplace_back(std::move(tensorT));
   }
   auto graph = meta_graph.release();

@@ -467,7 +467,7 @@ int NetTrain::RunNetTrain() {
     }
   }
   if (!flags_->inference_file_.empty()) {
-    auto ret = session_->Save2Fb(flags_->inference_file_);
+    status = session_->Save2Fb(flags_->inference_file_);
     if (status != RET_OK) {
       MS_LOG(ERROR) << "Save model error: " << status;
       std::cout << "Save model error: " << status << std::endl;
