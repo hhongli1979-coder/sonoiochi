@@ -114,10 +114,9 @@ bool GraphKernelReuse::DoReplace(const FuncGraphManagerPtr manager) {
 
         if (new_fg != nullptr) {
           // Replace current fg with existing fg
-          const auto &users = fg->func_graph_cnodes_index();
-          for (auto &user : users) {
-            auto anf_node = user.first->first.lock();
-            auto cnode = anf_node->cast<CNodePtr>();
+          auto users = fg->func_graph_cnodes_index();
+          for (auto &iter : users) {
+            auto cnode = iter.first->first->cast<CNodePtr>();
             auto new_input = cnode->inputs();
             auto main_graph = cnode->func_graph();
             MS_EXCEPTION_IF_NULL(main_graph);
@@ -127,7 +126,7 @@ bool GraphKernelReuse::DoReplace(const FuncGraphManagerPtr manager) {
               new_input[0] = NewValueNode(new_fg);
             }
             auto new_cnode = main_graph->NewCNode(new_input);
-            manager->Replace(anf_node, new_cnode);
+            manager->Replace(iter.first->first, new_cnode);
             changed = true;
           }
         } else {
