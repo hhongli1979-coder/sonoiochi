@@ -12,16 +12,20 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-'''Lennard Jones'''
+"""lennard jones"""
+
+
 class Lennard_Jones_Information:
-    '''Lennard Jones'''
+    """class Lennard Jones Information"""
+
     def __init__(self, controller):
+        super(Lennard_Jones_Information, self).__init__()
         if controller.amber_parm is not None:
             file_path = controller.amber_parm
             self.read_information_from_amberfile(file_path)
 
     def read_information_from_amberfile(self, file_path):
-        '''read amber file'''
+        """read information from amberfile"""
         file = open(file_path, 'r')
         context = file.readlines()
         file.close()
@@ -34,8 +38,7 @@ class Lennard_Jones_Information:
                     value = list(map(int, context[start_idx].strip().split()))
                     self.atom_numbers = value[0]
                     self.atom_type_numbers = value[1]
-                    self.pair_type_numbers = int(
-                        self.atom_type_numbers * (self.atom_type_numbers + 1) / 2)  # TODO 这个地方有问题啊
+                    self.pair_type_numbers = int(self.atom_type_numbers * (self.atom_type_numbers + 1) / 2)
                     break
         self.atom_LJ_type = [0] * self.atom_numbers
         for idx, val in enumerate(context):

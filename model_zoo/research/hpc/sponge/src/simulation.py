@@ -21,19 +21,20 @@ from mindspore import nn
 from mindspore.common.parameter import Parameter
 from mindspore.ops import functional as F
 from mindspore.ops import operations as P
-from src.angle import Angle
-from src.bond import Bond
-from src.dihedral import Dihedral
-from src.langevin_liujian_md import Langevin_Liujian
-from src.lennard_jones import Lennard_Jones_Information
-from src.md_information import md_information
-from src.nb14 import NON_BOND_14
-from src.neighbor_list import neighbor_list
-from src.particle_mesh_ewald import Particle_Mesh_Ewald
+from .angle import Angle
+from .bond import Bond
+from .dihedral import Dihedral
+from .langevin_liujian_md import Langevin_Liujian
+from .lennard_jones import Lennard_Jones_Information
+from .md_information import md_information
+from .nb14 import NON_BOND_14
+from .neighbor_list import neighbor_list
+from .particle_mesh_ewald import Particle_Mesh_Ewald
 
 
 class controller:
     '''controller'''
+
     def __init__(self, args_opt):
         self.input_file = args_opt.i
         self.initial_coordinates_file = args_opt.c
@@ -67,6 +68,7 @@ class controller:
 
 class Simulation(nn.Cell):
     '''simulation'''
+
     def __init__(self, args_opt):
         super(Simulation, self).__init__()
         self.control = controller(args_opt)
@@ -119,6 +121,7 @@ class Simulation(nn.Cell):
         self.exp_gamma = self.liujian_info.exp_gamma
         self.init_Tensor()
         self.op_define()
+        self.update = False
 
     def init_Tensor(self):
         '''init tensor'''
@@ -340,6 +343,62 @@ class Simulation(nn.Cell):
         vel = F.depend(self.velocity, crd)
         acc = F.depend(self.acc, crd)
         return vel, crd, acc
+
+    def Main_Print(self, *args):
+        """compute the temperature"""
+        steps, temperature, total_potential_energy, sigma_of_bond_ene, sigma_of_angle_ene, sigma_of_dihedral_ene, \
+        nb14_lj_energy_sum, nb14_cf_energy_sum, LJ_energy_sum, ee_ene = list(args)
+        if steps == 0:
+            print("_steps_ _TEMP_ _TOT_POT_ENE_ _BOND_ENE_ "
+                  "_ANGLE_ENE_ _DIHEDRAL_ENE_ _14LJ_ENE_ _14CF_ENE_ _LJ_ENE_ _CF_PME_ENE_")
+
+        temperature = temperature.asnumpy()
+        total_potential_energy = total_potential_energy.asnumpy()
+        print("{:>7.0f} {:>7.3f} {:>11.3f}".format(steps, float(temperature), float(total_potential_energy)),
+              end=" ")
+        if self.bond.bond_numbers > 0:
+            sigma_of_bond_ene = sigma_of_bond_ene.asnumpy()
+            print("{:>10.3f}".format(float(sigma_of_bond_ene)), end=" ")
+        if self.angle.angle_numbers > 0:
+            sigma_of_angle_ene = sigma_of_angle_ene.asnumpy()
+            print("{:>11.3f}".format(float(sigma_of_angle_ene)), end=" ")
+        if self.dihedral.dihedral_numbers > 0:
+            sigma_of_dihedral_ene = sigma_of_dihedral_ene.asnumpy()
+            print("{:>14.3f}".format(float(sigma_of_dihedral_ene)), end=" ")
+        if self.nb14.nb14_numbers > 0:
+            nb14_lj_energy_sum = nb14_lj_energy_sum.asnumpy()
+            nb14_cf_energy_sum = nb14_cf_energy_sum.asnumpy()
+            print("{:>10.3f} {:>10.3f}".format(float(nb14_lj_energy_sum), float(nb14_cf_energy_sum)), end=" ")
+        LJ_energy_sum = LJ_energy_sum.asnumpy()
+        ee_ene = ee_ene.asnumpy()
+        print("{:>7.3f}".format(float(LJ_energy_sum)), end=" ")
+        print("{:>12.3f}".format(float(ee_ene)))
+        if self.file is not None:
+            self.file.write("{:>7.0f} {:>7.3f} {:>11.3f} {:>10.3f} {:>11.3f} {:>14.3f} {:>10.3f} {:>10.3f} {:>7.3f}"
+                            " {:>12.3f}\n".format(steps, float(temperature), float(total_potential_energy),
+                                                  float(sigma_of_bond_ene), float(sigma_of_angle_ene),
+                                                  float(sigma_of_dihedral_ene), float(nb14_lj_energy_sum),
+                                                  float(nb14_cf_energy_sum), float(LJ_energy_sum), float(ee_ene)))
+        if self.datfile is not None:
+            self.datfile.write(self.crd.asnumpy())
+
+    def Main_Initial(self):
+        """main initial"""
+        if self.control.mdout:
+            self.file = open(self.control.mdout, 'w')
+            self.file.write("_steps_ _TEMP_ _TOT_POT_ENE_ _BOND_ENE_ "
+                            "_ANGLE_ENE_ _DIHEDRAL_ENE_ _14LJ_ENE_ _14CF_ENE_ _LJ_ENE_ _CF_PME_ENE_\n")
+        if self.control.mdcrd:
+            self.datfile = open(self.control.mdcrd, 'wb')
+
+    def Main_Destroy(self):
+        """main destroy"""
+        if self.file is not None:
+            self.file.close()
+            print("Save .out file successfully!")
+        if self.datfile is not None:
+            self.datfile.close()
+            print("Save .dat file successfully!")
 
     def construct(self, step, print_step):
         '''construct'''

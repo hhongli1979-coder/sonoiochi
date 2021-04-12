@@ -46,10 +46,7 @@ class PMEReciprocalForceGpuKernel : public GpuKernel {
     float box_length_0 = static_cast<float>(GetAttr<float_t>(kernel_node, "box_length_0"));
     float box_length_1 = static_cast<float>(GetAttr<float_t>(kernel_node, "box_length_1"));
     float box_length_2 = static_cast<float>(GetAttr<float_t>(kernel_node, "box_length_2"));
-    std::vector<float> h_box_length(3);
-    h_box_length[0] = box_length_0;
-    h_box_length[1] = box_length_1;
-    h_box_length[2] = box_length_2;
+    std::vector<float> h_box_length{box_length_0, box_length_1, box_length_2};
     VECTOR *box_length = reinterpret_cast<VECTOR *>(h_box_length.data());
     PME_inverse_box_vector.x = static_cast<float>(fftx) / box_length[0].x;
     PME_inverse_box_vector.y = static_cast<float>(ffty) / box_length[0].y;
@@ -170,14 +167,60 @@ class PMEReciprocalForceGpuKernel : public GpuKernel {
     res.y *= t;
     return res;
   }
+
+  float compu(float u) {
+    if (u > 2 || u < 0) {
+      return 0;
+    } else {
+      return 1 - abs(u - 1);
+    }
+  }
+
+  std::vector<float> compun(std::vector<float> v) {
+    std::vector<float> s1;
+    for (size_t i = 0; i < v.size(); i++) {
+      s1.push_back(v[i]);
+      s1.push_back(v[i] - 1);
+    }
+    return s1;
+  }
+
+  std::vector<std::vector<float>> SM(float u, int n) {
+    std::vector<std::vector<float>> un;
+    //   int i=0,j=0;
+    std::vector<float> x = {u};
+    un.push_back(x);
+    for (int i = 0; i < n - 2; i++) {
+      un.push_back(compun(un[i]));
+    }
+    return un;
+  }
+
   float M_(float u, int n) {
     if (n == 2) {
       if (u > 2 || u < 0) return 0;
       return 1 - abs(u - 1);
-    } else {
-      return u / (n - 1) * M_(u, n - 1) + (n - u) / (n - 1) * M_(u - 1, n - 1);
     }
+    if (n < 2 || n == 3) {
+      return 0;
+    }
+    std::vector<std::vector<float>> y = SM(u, n);
+    std::vector<std::vector<float>> sum(y);
+    size_t m = y.size() - 1;
+    std::vector<float> k = y[m];
+    for (size_t j = 0; j < k.size(); j++) {
+      sum[m][j] = compu(y[m][j]);
+    }
+    for (size_t i = y.size() - 2; i >= 0; i--) {
+      std::vector<float> k = y[i];
+      for (size_t j = 0; j < k.size(); j++) {
+        sum[i][j] = y[i + 1][2 * j] / (n - i - 1) * sum[i + 1][2 * j] +
+                    ((n - i - 1) - y[i + 1][2 * j + 1]) / (n - i - 1) * sum[i + 1][2 * j + 1];
+      }
+    }
+    return sum[0][0];
   }
+
   float getb(int k, int NFFT, int B_order) {
     cufftComplex tempc, tempc2, res;
     float tempf;
@@ -190,7 +233,12 @@ class PMEReciprocalForceGpuKernel : public GpuKernel {
 
     for (int kk = 0; kk < (B_order - 1); kk++) {
       tempc.x = 0;
-      tempc.y = 2 * PI * k / NFFT * kk;
+      if (NFFT != 0) {
+        tempc.y = 2 * PI * k / NFFT * kk;
+      } else {
+        printf("divisiong by zero!");
+        break;
+      }
       tempc = expc(tempc);
       tempf = M_(kk + 1, B_order);
       tempc2.x += tempf * tempc.x;
