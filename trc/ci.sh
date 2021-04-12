@@ -6,7 +6,9 @@ else
  git fetch origin ${branch}
  repo=origin/${branch}
 fi
-list="$(git diff --name-only ${repo} mindspore/lite) $(git diff --name-only ${repo} mindspore/core)"
+list="$(git diff --name-only ${repo} mindspore/lite)"
+list+="$(git diff --name-only ${repo} mindspore/core)"
+list+="$(git diff --name-only ${repo} mindspore/ccsrc)"
 if [ "${list}" == " " ]; then
   echo "not change in files"
   exit 0
