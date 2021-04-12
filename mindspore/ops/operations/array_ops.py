@@ -549,7 +549,7 @@ class Reshape(PrimitiveWithInfer):
         return out
 
 
-class Shape(PrimitiveWithInfer):
+class Shape(Primitive):
     """
     Returns the shape of the input tensor.
 
@@ -577,13 +577,6 @@ class Shape(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """Initialize Shape"""
-
-    def __infer__(self, x):
-        validator.check_subclass("input_x", x['dtype'], mstype.tensor, self.name)
-        out = {'shape': (),
-               'dtype': mstype.tuple_,
-               'value': tuple(x['shape'])}
-        return out
 
 
 class DynamicShape(Primitive):
