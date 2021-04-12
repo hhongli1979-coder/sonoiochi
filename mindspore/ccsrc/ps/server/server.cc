@@ -212,8 +212,8 @@ void Server::InitCipher() {
   param.dp_norm_clip = dp_norm_clip;
   param.encrypt_type = encrypt_type;
 
-  cipher_mgr_->Init(param, 10000000000, cipher_client_num_need_, cipher_share_clients_num_need_,
-                    cipher_reconstruct_clients_num_need_);
+  cipher_mgr_->Init(param, 0, cipher_client_num_need_, cipher_share_clients_num_need_,
+                    cipher_reconstruct_clients_num_need_, get_model_cnt_);
 }
 
 void Server::InitTrainEngine() {

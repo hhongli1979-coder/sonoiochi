@@ -19,6 +19,7 @@
 
 #include <vector>
 #include <memory>
+#include <string>
 #include "ps/common/common.h"
 #include "ps/server/kernel/round/round_kernel.h"
 #include "ps/server/kernel/round/round_kernel_factory.h"
@@ -33,14 +34,15 @@ class ReconstructSecretsKernel : public RoundKernel {
   ReconstructSecretsKernel() = default;
   ~ReconstructSecretsKernel() override = default;
 
-  void Init(size_t required_cnt) override { cipher_mgr = &mindarmour::CipherMgr::GetInstance(); }
+  void Init(size_t required_cnt) override;
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
   bool Reset() override;
   void OnLastCnt(std::shared_ptr<core::MessageHandler>) override;
 
  private:
-  mindarmour::CipherMgr *cipher_mgr;
+  mindarmour::CipherMgr *cipher_mgr_;
+  std::string name_unmask_;
 };
 }  // namespace ps
 }  // namespace mindspore
