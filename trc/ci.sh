@@ -14,7 +14,7 @@ if [ "${list}" == " " ]; then
   exit 0
 fi
 echo "=====CLANG========="
-clang-format -i $(ls ${list} | grep '**/*\.cc$\|**/*\.c$|**/*\.h$|**/*\.cpp$'})
+clang-format --verbose -i $(ls ${list} | grep '**/*\.cc$\|**/*\.c$\|**/*\.h$\|**/*\.cpp$')
 echo "=====CPPCHECK=========="
 cppcheck --quiet --force --enable=style --xml --inline-suppr --xml-version=2  $(ls ${list} | grep -v '**/*\.sh$') 
 echo "=====LIZARD=========="
