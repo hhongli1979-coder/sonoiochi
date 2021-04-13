@@ -224,6 +224,7 @@ set(SUB_COMP
         pipeline/jit
         pipeline/pynative
         common debug pybind_api utils vm profiler ps mindquantum
+        crypto
 )
 
 foreach(_comp ${SUB_COMP})
