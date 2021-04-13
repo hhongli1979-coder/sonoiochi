@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_NNACL_FP32_GRAD_RESIZE_GRAD_H_
-#define MINDSPORE_NNACL_FP32_GRAD_RESIZE_GRAD_H_
+#ifndef MINDSPORE_LITE_NNACL_FP32_GRAD_RESIZE_GRAD_H_
+#define MINDSPORE_LITE_NNACL_FP32_GRAD_RESIZE_GRAD_H_
 
 #include "nnacl/op_base.h"
 
@@ -35,10 +35,11 @@ typedef struct ResizeGradParameter {
   float width_scale_;
 } ResizeGradParameter;
 
-void ResizeNearestNeighborGrad(float *in_addr, float *out_addr, int batch_size, int channel,
+void ResizeNearestNeighborGrad(float *in_addr, float *out_addr, int batch_size, int channel, int format,
                                ResizeGradParameter *param);
-void ResizeBiLinearGrad(float *in_addr, float *out_addr, int batch_size, int channel, ResizeGradParameter *param);
+void ResizeBiLinearGrad(float *in_addr, float *out_addr, int batch_size, int channel, int format,
+                        ResizeGradParameter *param);
 #ifdef __cplusplus
 }
 #endif
-#endif  //  MINDSPORE_NNACL_FP32_GRAD_RESIZE_GRAD_H_
+#endif  //  MINDSPORE_LITE_NNACL_FP32_GRAD_RESIZE_GRAD_H_
