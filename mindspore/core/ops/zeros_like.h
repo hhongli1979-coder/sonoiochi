@@ -25,16 +25,13 @@
 
 namespace mindspore {
 namespace ops {
-constexpr auto kNameZerosLike = "ZerosLike";
 class ZerosLike : public PrimitiveC {
  public:
-  ZerosLike() : PrimitiveC(kNameZerosLike) { InitIOName({"x"}, {"y"}); }
+  ZerosLike() : PrimitiveC(prim::kPrimZerosLike->name()) { InitIOName({"x"}, {"y"}); }
   ~ZerosLike() = default;
   MS_DECLARE_PARENT(ZerosLike, PrimitiveC);
   void Init() {}
 };
-AbstractBasePtr ZerosLikeInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                               const std::vector<AbstractBasePtr> &input_args);
 using PrimZerosLike = std::shared_ptr<ZerosLike>;
 }  // namespace ops
 }  // namespace mindspore

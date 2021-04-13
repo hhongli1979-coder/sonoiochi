@@ -26,18 +26,15 @@
 
 namespace mindspore {
 namespace ops {
-constexpr auto kNameExp = "Exp";
+constexpr auto kNameExp = prim::kExp;
 class Exp : public PrimitiveC {
  public:
-  Exp() : PrimitiveC(kNameExp) { InitIOName({"x"}, {"y"}); }
+  Exp() : PrimitiveC(prim::kPrimExp->name()) { InitIOName({"x"}, {"y"}); }
   explicit Exp(const std::string k_name) : PrimitiveC(k_name) { InitIOName({"x"}, {"y"}); }
   ~Exp() = default;
   MS_DECLARE_PARENT(Exp, PrimitiveC);
   void Init() {}
 };
-
-AbstractBasePtr ExpInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                         const std::vector<AbstractBasePtr> &input_args);
 using PrimExpPtr = std::shared_ptr<Exp>;
 }  // namespace ops
 }  // namespace mindspore

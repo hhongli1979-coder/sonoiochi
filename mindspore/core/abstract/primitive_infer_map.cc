@@ -122,7 +122,6 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimBiasAdd, {InferImplBiasAdd, nullptr, true}},
     {prim::kPrimRelu, {InferImplRelu, nullptr, true}},
     {prim::kPrimRelu6, {InferImplRelu, nullptr, true}},
-    {prim::kPrimZerosLike, {InferImplZerosLike, nullptr, true}},
     {prim::kPrimBpropCut, {InferImplBpropCut, nullptr, true}},
     {prim::kPrimLayerNorm, {InferImplLayerNorm, nullptr, true}},
     {prim::kPrimLayerNormGrad, {InferImplLayerNormGrad, nullptr, true}},
