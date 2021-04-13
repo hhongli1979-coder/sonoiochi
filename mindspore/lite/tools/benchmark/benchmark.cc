@@ -411,8 +411,8 @@ int Benchmark::MarkPerformance() {
 
   for (int i = 0; i < flags_->loop_count_; i++) {
     auto inputs = session_->GetInputs();
-    for(auto tensor : inputs){
-        tensor->MutableData(); //prepare data
+    for (auto tensor : inputs) {
+      tensor->MutableData();  // prepare data
     }
     session_->BindThread(true);
     auto start = GetTimeUs();
