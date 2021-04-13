@@ -38,6 +38,12 @@
 #endif
 
 namespace mindspore {
+namespace runtime {
+class GraphCompiler;
+}  // namespace runtime
+}  // namespace mindspore
+
+namespace mindspore {
 using GraphId = uint32_t;
 using GraphInfo = std::string;
 namespace session {
@@ -156,6 +162,11 @@ class SessionBasic : public std::enable_shared_from_this<SessionBasic> {
                          std::unordered_map<AnfNodePtr, AnfNodePtr> *other_graph_cnode);
   std::vector<AnfNodePtr> CreateCallSwitchLayerInputs(const CNodePtr &cnode, KernelGraph *graph);
   void ProcessNodeRetFunc(const CNodePtr &cnode, KernelGraph *graph, const std::vector<AnfNodePtr> &real_inputs);
+  void GetParameterIndex(const KernelGraph *graph, const std::vector<tensor::TensorPtr> &inputs,
+                         std::map<AnfNodePtr, size_t> *parameter_index);
+  void CreateOutputPlaceholder(const KernelGraphPtr &kernel_graph, const std::vector<tensor::TensorPtr> &input_tensors,
+                               VectorRef *outputs,
+                               std::map<KernelWithIndex, std::vector<std::vector<size_t>>> *output_indexes);
 
  protected:
   friend class Executor;
@@ -165,6 +176,7 @@ class SessionBasic : public std::enable_shared_from_this<SessionBasic> {
   friend class RunGraphTask;
   friend class RunOpTask;
   friend class RunOpsInGraphTask;
+  friend class mindspore::runtime::GraphCompiler;
   virtual bool IsSupportSummary() { return true; }
   virtual void CreateOutputTensors(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &input_tensors,
                                    VectorRef *outputs,

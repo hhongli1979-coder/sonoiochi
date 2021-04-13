@@ -86,6 +86,15 @@ void KernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *context) {
   SendOutput(context);
 }
 
+void KernelActor::LinkActorAndSendOutput(const OpArrowPtr &op_arrow, OpContext<DeviceTensor> *context) {
+  output_op_arrows_.emplace_back(op_arrow);
+
+  // Send one output of new op arrow.
+  auto device_address = output_device_tensors_[op_arrow->from_output_index_];
+  auto data = std::make_shared<OpData<DeviceTensor>>(op_arrow->to_op_id_, device_address, op_arrow->to_input_index_);
+  Async(op_arrow->to_op_id_, &KernelActor::RunOpData, data, context);
+}
+
 bool KernelActor::CheckLaunchCondition(OpContext<DeviceTensor> *context) const {
   MS_EXCEPTION_IF_NULL(context);
   if (input_datas_num_ != 0) {

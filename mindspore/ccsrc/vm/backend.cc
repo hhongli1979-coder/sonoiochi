@@ -260,8 +260,7 @@ GraphId MindRTBackend::CompileGraphs(const FuncGraphPtr &func_graph) {
     graphs.emplace_back(runtime::GraphCompiler::GetInstance().Fetch(graph_id_to_context.first));
     device_contexts.emplace_back(graph_id_to_context.second);
   }
-  const auto &actor_set =
-    runtime::GraphScheduler::GetInstance().Transform(graphs, device_contexts, nullptr, &control_nodes_);
+  const auto &actor_set = runtime::GraphScheduler::GetInstance().Transform(graphs, device_contexts, &control_nodes_);
   runtime::GraphScheduler::GetInstance().Schedule(actor_set);
 
   return root_graph_id;
@@ -313,6 +312,44 @@ GraphId MindRTBackend::CompileGraph(const FuncGraphPtr &func_graph) {
   return graph_to_device_context_.begin()->first;
 }
 
+GraphId MindRTBackend::CompileGraph(const OpRunInfo &op_run_info, const GraphInfo &graph_info,
+                                    const std::vector<int64_t> &tensors_mask,
+                                    std::vector<tensor::TensorPtr> *input_tensors) {
+  static DeviceContext *device_context = nullptr;
+  if (!device_context) {
+    device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name_, device_id_});
+    device_context->Initialize();
+    runtime::GraphCompiler::GetInstance().set_device_context(device_context);
+  }
+  return runtime::GraphCompiler::GetInstance().CompileGraph(op_run_info, graph_info, tensors_mask, input_tensors);
+}
+
+void MindRTBackend::RunGraphBySingleOp(const KernelGraphPtr &graph, const std::vector<tensor::TensorPtr> &inputs,
+                                       VectorRef *outputs) {
+  std::map<AnfNodePtr, size_t> parameter_index;
+  std::map<KernelWithIndex, std::vector<std::vector<size_t>>> output_indexes;
+  std::map<KernelWithIndex, tensor::TensorPtr> op_output_map;
+
+  runtime::GraphCompiler::GetInstance().GetParamAndOutputIndex(graph, inputs, outputs, &parameter_index,
+                                                               &output_indexes);
+
+  for (const auto &kernel : graph->execution_order()) {
+    OpRunInfo op_run_info;
+    GraphInfo graph_info;
+    InputTensorInfo input_tensor_info;
+    runtime::GraphCompiler::GetInstance().GetSingleOpInputTensors(kernel, op_output_map, parameter_index, inputs,
+                                                                  &input_tensor_info);
+    runtime::GraphCompiler::GetInstance().GetSingleOpRunInfoAndGraphInfo(kernel, input_tensor_info.input_tensors,
+                                                                         &op_run_info, &graph_info);
+
+    CompileGraph(op_run_info, graph_info, input_tensor_info.input_tensors_mask, &input_tensor_info.input_tensors);
+    VectorRef op_outputs = RunGraph(graph_info, &input_tensor_info.input_tensors);
+
+    runtime::GraphCompiler::GetInstance().RecoverGraphOutput(kernel, op_outputs, output_indexes, &op_output_map,
+                                                             outputs);
+  }
+}
+
 VectorRef MindRTBackend::RunGraph(GraphId graph_id, const VectorRef &args) {
   MS_LOG(INFO) << "Run graph begin, graph id: " << graph_id;
   const auto &context_ptr = MsContext::GetInstance();
@@ -341,13 +378,22 @@ VectorRef MindRTBackend::RunGraph(GraphId graph_id, const VectorRef &args) {
     PushInputTensor(args[position], &inputs);
   }
 
+  VectorRef outputs;
+
+  auto ms_context = MsContext::GetInstance();
+  const bool pynative_mode = (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode);
+  if (pynative_mode) {
+    RunGraphBySingleOp(kernel_graph, inputs, &outputs);
+    return outputs;
+  }
+
   // Fetch the actor DAG.
   const auto &actor_set = runtime::GraphScheduler::GetInstance().Fetch(kernel_graph);
   MS_EXCEPTION_IF_NULL(actor_set);
 
   // Run actor DAG.
   mindspore::ScopedLongRunning long_running;
-  VectorRef outputs;
+
   runtime::GraphScheduler::GetInstance().PrepareRun(kernel_graph, &inputs, &outputs);
   if (!runtime::GraphScheduler::GetInstance().Run(actor_set)) {
     MS_LOG(EXCEPTION) << "The graph runs failed, graph id: " << graph_id
@@ -355,6 +401,23 @@ VectorRef MindRTBackend::RunGraph(GraphId graph_id, const VectorRef &args) {
   }
 
   MS_LOG(INFO) << "Run graph end, graph id: " << graph_id;
+  return outputs;
+}
+
+VectorRef MindRTBackend::RunGraph(const GraphInfo &graph_info, const std::vector<tensor::TensorPtr> *input_tensors) {
+  const auto &kernel_graph = runtime::GraphCompiler::GetInstance().Fetch(graph_info);
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+
+  const auto &actor_set = runtime::GraphScheduler::GetInstance().Fetch(kernel_graph);
+  MS_EXCEPTION_IF_NULL(actor_set);
+
+  mindspore::ScopedLongRunning long_running;
+  VectorRef outputs;
+  runtime::GraphScheduler::GetInstance().PrepareRun(kernel_graph, input_tensors, &outputs);
+  if (!runtime::GraphScheduler::GetInstance().Run(actor_set, runtime::GraphExecutionStrategy::kStep)) {
+    MS_LOG(EXCEPTION) << "The single op graph runs failed, graph id: " << kernel_graph->graph_id()
+                      << ", graph name: " << kernel_graph->ToString();
+  }
   return outputs;
 }
 }  // namespace compile

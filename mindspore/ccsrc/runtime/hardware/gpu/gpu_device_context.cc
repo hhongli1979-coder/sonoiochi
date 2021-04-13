@@ -38,8 +38,11 @@ static thread_local bool cur_thread_device_inited{false};
 
 bool GPUDeviceContext::Initialize() {
   if (initialized_ == true) {
-    CHECK_OP_RET_WITH_EXCEPT(CudaDriver::SetDevice(UintToInt(device_context_key_.device_id_)),
-                             "Failed to set device id");
+    if (!cur_thread_device_inited) {
+      CHECK_OP_RET_WITH_EXCEPT(CudaDriver::SetDevice(UintToInt(device_context_key_.device_id_)),
+                               "Failed to set device id");
+      cur_thread_device_inited = true;
+    }
     GPUMemoryAllocator::GetInstance().CheckMaxDeviceMemory();
     return true;
   }

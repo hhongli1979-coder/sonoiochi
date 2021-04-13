@@ -100,17 +100,22 @@ class MindRTBackend : public Backend {
   GraphId CompileGraphs(const FuncGraphPtr &root_graph);
   // Compile single op kernel graph in the pyNative mode.
   GraphId CompileGraph(const OpRunInfo &op_run_info, const GraphInfo &graph_info,
-                       const std::vector<tensor::TensorPtr> &input_tensors, const std::vector<int64_t> &tensors_mask);
+                       const std::vector<int64_t> &tensors_mask, std::vector<tensor::TensorPtr> *input_tensors);
 
   // Run Graph in the graph mode.
   VectorRef RunGraph(GraphId graph_id, const VectorRef &args);
   // Run Graph in the pyNative mode.
-  VectorRef RunGraph(const GraphInfo &graph_info, const VectorRef &args);
+  VectorRef RunGraph(const GraphInfo &graph_info, const std::vector<tensor::TensorPtr> *input_tensors);
 
  private:
   // The parameter func_graph is a graph, it can be either a root graph or a sub graph,
   // the return is the corresponding kernelGraph id of the graph.
   GraphId CompileGraph(const FuncGraphPtr &func_graph);
+
+  // Split complete kernel graph to single op graph in PyNative back
+  // propagation, then compile and run single op graph.
+  void RunGraphBySingleOp(const KernelGraphPtr &graph, const std::vector<tensor::TensorPtr> &inputs,
+                          VectorRef *outputs);
 
   // When compiling FuncGraph, it is divided according to the control nodes, and obtain the control nodes and several
   // node segments. Node segments will be compiled into kernelGraphs which are expressed as GraphId and bound to
