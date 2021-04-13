@@ -32,9 +32,8 @@ def _cumulative_gard(grad_sum, grad):
 @_clear_op.register("Tensor", "Tensor")
 def _clear_grad_sum(grad_sum, zero):
     """Apply zero to clear grad_sum."""
-    success = True
-    success = F.depend(success, F.assign(grad_sum, zero))
-    return success
+    F.assign(grad_sum, zero)
+    return True
 
 
 class LeNet5(nn.Cell):

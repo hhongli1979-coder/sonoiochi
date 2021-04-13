@@ -133,7 +133,7 @@ class GPT2FinetuneCell(nn.Cell):
             init = self.alloc_status()
             init = F.depend(init, loss)
             clear_before_grad = self.clear_before_grad(init)
-            self.depend_parameter_use(clear_before_grad, scaling_sens)
+            scaling_sens = F.depend(scaling_sens, clear_before_grad)
         grads = self.grad(self.network, weights)(input_ids,
                                                  input_mask,
                                                  label_ids,
@@ -160,12 +160,9 @@ class GPT2FinetuneCell(nn.Cell):
         overflow = cond
         if sens is None:
             overflow = self.loss_scaling_manager(self.loss_scale, cond)
-        if overflow:
-            succ = False
-        else:
-            succ = self.optimizer(grads)
-        ret = (loss, cond)
-        return F.depend(ret, succ)
+        if not overflow:
+            self.optimizer(grads)
+        return (loss, cond)
 
 
 class GPT2LM(nn.Cell):

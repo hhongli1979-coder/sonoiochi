@@ -40,9 +40,8 @@ def _tensor_apply_decay(weight_decay, if_apply, weight, gradient):
 @_momentum_opt.register("Function", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor")
 def _tensor_run_opt_ext(opt, momentum, learning_rate, gradient, weight, moment):
     """Apply momentum optimizer to the weight parameter using Tensor."""
-    success = True
-    success = F.depend(success, opt(weight, moment, learning_rate, gradient, momentum))
-    return success
+    opt(weight, moment, learning_rate, gradient, momentum)
+    return True
 
 
 class THOR_GPU(Optimizer):

@@ -20,7 +20,6 @@ import numpy as np
 from mindspore import nn
 from mindspore import Tensor
 from mindspore.ops import composite as C
-from mindspore.ops import functional as F
 from mindspore.ops import operations as P
 from mindspore.common import dtype as mstype
 from mindspore.common.parameter import ParameterTuple
@@ -306,7 +305,8 @@ class TrainOneStepCell(nn.Cell):
                                                  neg_neighs,
                                                  neg_gnew_neighs,
                                                  sens)
-        return F.depend(loss, self.optimizer(grads))
+        self.optimizer(grads)
+        return loss
 
 
 class TrainBGCF(nn.Cell):

@@ -285,7 +285,8 @@ class TrainingWrapper(nn.Cell):
             cond = self.less_equal(self.base, flag_sum)
 
         ret = (loss, cond, sens)
-        return F.depend(ret, self.optimizer(grads))
+        self.optimizer(grads)
+        return ret
 
 
 class CenterFaceWithNms(nn.Cell):

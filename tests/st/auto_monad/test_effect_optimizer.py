@@ -779,16 +779,14 @@ def test_sgd():
 class ApplyProximalAdagradConstantNet(nn.Cell):
     def __init__(self, var, accum):
         super().__init__()
-        self.depend = P.Depend()
         self.sparse_apply_proximal_adagrad = P.SparseApplyProximalAdagrad()
         self.var = Parameter(var, name="var")
         self.accum = Parameter(accum, name="accum")
         self.const = Tensor(9999, mstype.float32)
 
     def construct(self, lr, l1, l2, grad, indices):
-        optimizer = self.sparse_apply_proximal_adagrad(
-            self.var, self.accum, lr, l1, l2, grad, indices)
-        return self.depend(self.const, optimizer)
+        self.sparse_apply_proximal_adagrad(self.var, self.accum, lr, l1, l2, grad, indices)
+        return self.const
 
 
 @pytest.mark.level0

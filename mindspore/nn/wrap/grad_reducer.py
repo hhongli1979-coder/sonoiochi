@@ -306,7 +306,8 @@ class DistributedGradReducer(Cell):
         ...         if self.reducer_flag:
         ...             # apply grad reducer on grads
         ...             grads = self.grad_reducer(grads)
-        ...         return F.depend(loss, self.optimizer(grads))
+        ...         self.optimizer(grads)
+        ...         return loss
         >>>
         >>> class Net(nn.Cell):
         ...     def __init__(self, in_features, out_features):

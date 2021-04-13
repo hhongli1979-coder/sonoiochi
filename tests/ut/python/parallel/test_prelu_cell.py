@@ -22,7 +22,6 @@ from mindspore.common.initializer import initializer
 from mindspore.common.parameter import Parameter
 from mindspore.nn.loss import SoftmaxCrossEntropyWithLogits
 from mindspore.nn.optim.momentum import Momentum
-from mindspore.ops import functional as F
 from mindspore.ops import operations as P
 from mindspore.train import Model
 from mindspore.context import ParallelMode
@@ -77,7 +76,7 @@ class PReLU(nn.Cell):
     def construct(self, x):
         u = self.relu(self.w)
         tmp = self.sub(self.w, u)
-        x = F.depend(x, self.assign_sub(self.w, tmp))
+        self.assign_sub(self.w, tmp)
         v = self.prelu(x, u)
         return v
 

@@ -19,7 +19,6 @@ from mindspore.common import dtype as mstype
 from mindspore.ops import operations as P
 from mindspore.common.parameter import ParameterTuple
 from mindspore.ops import composite as C
-from mindspore.ops import functional as F
 
 
 class Loss(nn.Cell):
@@ -159,7 +158,8 @@ class TrainOneStepCell(nn.Cell):
         loss = self.network(adj, feature)
         sens = P.Fill()(P.DType()(loss), P.Shape()(loss), self.sens)
         grads = self.grad(self.network, weights)(adj, feature, sens)
-        return F.depend(loss, self.optimizer(grads))
+        self.optimizer(grads)
+        return loss
 
 
 class TrainNetWrapper(nn.Cell):
