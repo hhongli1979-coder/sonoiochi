@@ -236,6 +236,7 @@ void Executor::WorkerLoop() {
       done_tasks_.emplace_back(task);
     }
     if (task->type_ != kRunGraph || task->sync_run_) {
+      std::lock_guard<std::mutex> lock(task_mutex_);
       sync_run_task_finished_ = true;
       sync_cond_var_.notify_all();
     }
@@ -312,9 +313,9 @@ void Executor::ClearDoneTasks() {
 void Executor::RunTask(const std::shared_ptr<Task> &task, bool sync, bool long_run) {
   {
     std::lock_guard<std::mutex> lock(task_mutex_);
+    sync_run_task_finished_ = false;
     ready_tasks_.push(task);
   }
-  sync_run_task_finished_ = false;
   task_cond_var_.notify_all();
   if (sync && !sync_run_task_finished_) {
     std::unique_lock<std::mutex> lock(task_mutex_);

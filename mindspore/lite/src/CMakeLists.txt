@@ -2,9 +2,7 @@ add_compile_definitions(USE_ANDROID_LOG)
 if(ENABLE_V0)
     add_definitions(-DENABLE_V0)
 endif()
-set(LITE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/..)
-include_directories(${LITE_DIR}/nnacl/)
-include_directories(${LITE_DIR}/nnacl/optimize)
+include_directories(${CCSRC_DIR}/backend/kernel_compiler/cpu)
 
 if(PLATFORM_ARM32 OR PLATFORM_ARM64)
     #for performance
@@ -59,14 +57,15 @@ set(LITE_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/kernel_registry.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/lite_kernel.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/sub_graph_kernel.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/sub_graph_split.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/scheduler.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/lite_session.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/errorcode.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/dequant.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/weight_decoder.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/huffman_decode.cc
         )
 if(DEFINED ARCHS)
-    list(APPEND LITE_SRC ${CMAKE_CURRENT_SOURCE_DIR}/reg_ops.cc)
+    list(APPEND LITE_SRC ${CMAKE_CURRENT_SOURCE_DIR}/ios_reg_ops.cc)
 endif()
 
 if(SUPPORT_GPU STREQUAL opencl)
@@ -111,7 +110,6 @@ if(SUPPORT_TRAIN)
             ${CMAKE_CURRENT_SOURCE_DIR}/train/train_populate_parameter.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/train/train_session.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/train/transfer_session.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/train/train_model.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/train/train_loop.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/train/train_utils.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/train/loss_monitor.cc

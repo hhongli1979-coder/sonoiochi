@@ -170,7 +170,6 @@ class TensorAdd(_MathBinaryOp):
     Same as operator Add. TensorAdd will be deprecated in the future.
     Please use Add instead.
     """
-    #deprecate_new_name = "Add"
 
     @deprecated("1.1", "Add", True)
     @prim_attr_register
@@ -2238,29 +2237,31 @@ class DivNoNan(_MathBinaryOp):
 
 class MulNoNan(_MathBinaryOp):
     r"""
-    Computes x * y element-wise. if y is zero, No matter what x is, it will return 0.
+    Computes `input_x` * `input_y` element-wise. If `input_y` is zero, no matter what `input_x` is, it will return 0.
 
     Inputs of `input_x` and `input_y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar.
-    When the inputs are two tensors, the shapes of them could be broadcast.
+    When the inputs are two tensors, the shapes of them could be broadcasted.
     When the inputs are one tensor and one scalar, the scalar could only be a constant.
 
     Note:
-        The shapes of X and y should be same or can be broadcasting.
+        The shapes of `input_x` and `input_y` should be same or can be broadcasted.
 
     Inputs:
-        - **input_x** (Union[Tensor]) - The first input is a tensor whose data type is number.
-        - **input_y** (Union[Tensor]) - The second input is a tensor whose data type is number.
+        - **input_x** (Union[Tensor]) - The first input is a tensor whose data type is one of
+          flota16, float32, int32, int64 currently or scalar.
+        - **input_y** (Union[Tensor]) - The second input is a tensor whose data type is one of
+          flota16, float32, int32, int64 currently or scalar.
 
     Outputs:
-        Tensor, the shape is the same as the one after broadcasting,
-        and the data type is the one with higher precision or higher digits among the two inputs.
+        Tensor, the shape is same to the shape after broadcasting,
+        the data type is the number with higher precision or higher digits in the two inputs.
 
     Supported Platforms:
         ``Ascend``
 
-    Raise:
-        TypeError: If x or y is a bool tensor.
+    Raises:
+        TypeError: If neither `input_x` nor `input_y` is a bool Tensor.
 
     Examples:
         >>> x = Tensor(np.array([[-1.0, 6.0, np.inf], [np.nan, -7.0, 4.0]]), ms.float32)
@@ -4491,29 +4492,33 @@ class MatrixInverse(PrimitiveWithInfer):
         adjoint (bool) : An optional bool. Default: False.
 
     Inputs:
-        - **x** (Tensor) - A matrix to be calculated.
-          types: float32, double.
+        - **x** (Tensor) - A matrix to be calculated. The matrix must be at least two dimensions, and the last two
+          dimensions must be the same size. types: float32, float64.
 
     Outputs:
         Tensor, has the same type and shape as input `x`.
 
     Raises:
         TypeError: If `adjoint` is not a bool.
-        TypeError: If dtype of `x` is neither float32 nor double.
+        TypeError: If dtype of `x` is neither float32 nor float64.
+        ValueError: If the last two dimensions of `x` is not same size.
+        ValueError: If the dimension of `x` is less than 2.
 
     Supported Platforms:
         ``GPU``
 
     Examples:
-        >>> mindspore.set_seed(1)
-        >>> x = Tensor(np.random.uniform(-2, 2, (2, 2, 2)), mindspore.float32)
-        >>> matrix_inverse = P.MatrixInverse(adjoint=False)
+        >>> x = Tensor(np.array([[[-0.710504  , -1.1207525],
+        ...                       [-1.7651395 , -1.7576632]],
+        ...                      [[ 0.52412605,  1.9070215],
+        ...                       [ 1.3384849 ,  1.4274558]]]), mindspore.float32)
+        >>> matrix_inverse = ops.MatrixInverse(adjoint=False)
         >>> output = matrix_inverse(x)
         >>> print(output)
-        [[[-0.39052644 -0.43528939]
-          [ 0.98761106 -0.16393748]]
-         [[ 0.52641493 -1.3895369 ]
-          [-1.0693996   1.2040523 ]]]
+        [[[ 2.408438   -1.535711  ]
+          [-2.4190936   0.97356814]]
+         [[-0.79111797  1.0569006 ]
+          [ 0.74180895 -0.2904787 ]]]
     """
 
     @prim_attr_register

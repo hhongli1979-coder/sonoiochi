@@ -25,7 +25,7 @@
 #include "src/lite_kernel.h"
 #include "include/errorcode.h"
 #include "src/runtime/gpu/opencl/opencl_runtime.h"
-#include "mindspore/lite/src/dequant.h"
+#include "mindspore/lite/src/weight_decoder.h"
 #include "src/runtime/kernel/opencl/utils.h"
 #include "nnacl/resize_parameter.h"
 
@@ -49,16 +49,16 @@ void Broadcast2GpuShape(DstT *dst, const SrcT *src, int src_num) {
   auto *H = dst + 1;
   auto *W = dst + 2;
   auto *C = dst + 3;
-  if (src_num == 1) {
+  if (src_num == 1) {  // 1 1 1 C
     *C = src[0];
-  } else if (src_num == 2) {
+  } else if (src_num == 2) {  // N 1 1 C
     *N = src[0];
     *C = src[1];
-  } else if (src_num == 3) {
+  } else if (src_num == 3) {  // N 1 W C
     *N = src[0];
     *W = src[1];
     *C = src[2];
-  } else if (src_num == 4) {
+  } else if (src_num == 4) {  // N H W C
     *N = src[0];
     *H = src[1];
     *W = src[2];
@@ -202,8 +202,6 @@ class OpenCLKernel : public LiteKernel {
   void SetMemType(lite::opencl::MemType mem_type) { out_mem_type_ = mem_type; }
   OpParameter *GetParameter() { return op_parameter_; }
   virtual double GetProfilingTimeMs();
-  int DequantWeight();
-  void FreeDequantedWeight();
   virtual int InferShape();
 
  protected:

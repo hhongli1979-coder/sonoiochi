@@ -177,17 +177,6 @@ class Softmax(PrimitiveWithInfer):
         for item in self.axis:
             validator.check_value_type("item of axis", item, [int], self.name)
 
-    def infer_shape(self, logits):
-        validator.check_int(len(self.axis), 1, Rel.GE, "length of axis", self.name)
-        rank = len(logits)
-        for axis_v in self.axis:
-            validator.check_int_range(axis_v, -rank, rank, Rel.INC_LEFT, "axis", self.name)
-        return logits
-
-    def infer_dtype(self, logits):
-        validator.check_tensor_dtype_valid("logits", logits, mstype.float_type, self.name)
-        return logits
-
 
 class LogSoftmax(PrimitiveWithInfer):
     r"""
@@ -2350,7 +2339,17 @@ class SparseSoftmaxCrossEntropyWithLogits(PrimitiveWithInfer):
         ``GPU`` ``CPU``
 
     Examples:
-        Please refer to :class:`mindspore.nn.SparseSoftmaxCrossEntropyWithLogits`
+        >>> logits = Tensor([[2, 4, 1, 4, 5], [2, 1, 2, 4, 3]], mindspore.float32)
+        >>> labels = Tensor([0, 1], mindspore.int32)
+        >>> sparse_softmax_cross = ops.SparseSoftmaxCrossEntropyWithLogits()
+        >>> loss = sparse_softmax_cross(logits, labels)
+        >>> print(loss)
+        3.4878292
+        >>> sparse_softmax_cross_grad = ops.SparseSoftmaxCrossEntropyWithLogits(is_grad=True)
+        >>> loss_grad = sparse_softmax_cross_grad(logits, labels)
+        >>> print(loss_grad)
+        [[-0.48415753  0.04306427  0.00582811  0.11706084  0.3182043 ]
+         [ 0.04007946 -0.4852556   0.04007946  0.2961494   0.10894729]]
     """
 
     @prim_attr_register
@@ -2755,8 +2754,8 @@ class ApplyRMSProp(PrimitiveWithInfer):
 
     .. math::
         \begin{array}{ll} \\
-            s_{t} = \\rho s_{t-1} + (1 - \\rho)(\\nabla Q_{i}(w))^2 \\
-            m_{t} = \\beta m_{t-1} + \\frac{\\eta} {\\sqrt{s_{t} + \\epsilon}} \\nabla Q_{i}(w) \\
+            s_{t} = \rho s_{t-1} + (1 - \rho)(\nabla Q_{i}(w))^2 \\
+            m_{t} = \beta m_{t-1} + \frac{\eta} {\sqrt{s_{t} + \epsilon}} \nabla Q_{i}(w) \\
             w = w - m_{t}
         \end{array}
 
@@ -2850,12 +2849,12 @@ class ApplyCenteredRMSProp(PrimitiveWithInfer):
     The updating formulas of ApplyCenteredRMSProp algorithm are as follows,
 
     .. math::
-        /begin{array}{ll} \\
-            g_{t} = \\rho g_{t-1} + (1 - \\rho)\\nabla Q_{i}(w) \\
-            s_{t} = \\rho s_{t-1} + (1 - \\rho)(\\nabla Q_{i}(w))^2 \\
-            m_{t} = \\beta m_{t-1} + \\frac{\\eta} {\\sqrt{s_{t} - g_{t}^2 + \\epsilon}} \\nabla Q_{i}(w) \\
+        \begin{array}{ll} \\
+            g_{t} = \rho g_{t-1} + (1 - \rho)\nabla Q_{i}(w) \\
+            s_{t} = \rho s_{t-1} + (1 - \rho)(\nabla Q_{i}(w))^2 \\
+            m_{t} = \beta m_{t-1} + \frac{\eta} {\sqrt{s_{t} - g_{t}^2 + \epsilon}} \nabla Q_{i}(w) \\
             w = w - m_{t}
-        /end{array}
+        \end{array}
 
     where :math:`w` represents `var`, which will be updated.
     :math:`g_{t}` represents `mean_gradient`, :math:`g_{t-1}` is the last momentent of :math:`g_{t}`.
@@ -3036,7 +3035,7 @@ class L2Normalize(PrimitiveWithInfer):
         TypeError: If dtype of `input_x` is neither float16 nor float32.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> l2_normalize = ops.L2Normalize()
@@ -4208,7 +4207,7 @@ class Adam(PrimitiveWithInfer):
         ...
         >>> net = Net()
         >>> gradient = Tensor(np.ones([2, 2]).astype(np.float32))
-        >>> net(0.9, 0.999, 0.001, 0.9, 0.999, 1e-8, gradient)
+        >>> output = net(0.9, 0.999, 0.001, 0.9, 0.999, 1e-8, gradient)
         >>> print(net.var.asnumpy())
         [[0.9996838 0.9996838]
          [0.9996838 0.9996838]]
@@ -4410,7 +4409,7 @@ class FusedSparseAdam(PrimitiveWithInfer):
                    `gradient` or `indices` is not float32.
 
     Supported Platforms:
-        ``CPU``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> import numpy as np
@@ -4558,7 +4557,7 @@ class FusedSparseLazyAdam(PrimitiveWithInfer):
         TypeError: If dtype of `indices` is not int32.
 
     Supported Platforms:
-        ``CPU``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> import numpy as np
@@ -4871,7 +4870,7 @@ class KLDivLoss(PrimitiveWithInfer):
         L = \{l_1,\dots,l_N\}^\top, \quad
         l_n = y_n \cdot (\log y_n - x_n)
 
-        Then,
+    Then,
 
     .. math::
         \ell(x, y) = \begin{cases}
@@ -6386,7 +6385,7 @@ class LARSUpdate(PrimitiveWithInfer):
         use_clip (bool): Whether to use clip operation for calculating the local learning rate. Default: False.
 
     Inputs:
-        - **weight** (Tensor) - The weight to be updated.
+        - **weight** (Tensor) - A tensor, representing the weight.
         - **gradient** (Tensor) - The gradient of weight, which has the same shape and dtype with weight.
         - **norm_weight** (Tensor) - A scalar tensor, representing the sum of squares of weight.
         - **norm_gradient** (Tensor) - A scalar tensor, representing the sum of squares of gradient.
@@ -7717,7 +7716,7 @@ class Conv3D(PrimitiveWithInfer):
 
     Args:
         out_channels (int): The number of output channel :math:`C_{out}`.
-        kernel_size (Union[int, tuple[int]]): The data type is int or a tuple of 3 integers. Specifies the height
+        kernel_size (Union[int, tuple[int]]): The data type is int or a tuple of 3 integers. Specifies the depth, height
             and width of the 3D convolution window. Single int means the value is for the depth, height and the width
             of the kernel. A tuple of 3 ints means the first value is for the depth, height and the other is for the
             width of the kernel.
@@ -7759,8 +7758,8 @@ class Conv3D(PrimitiveWithInfer):
     Inputs:
         - **input** (Tensor) - Tensor of shape :math:`(N, C_{in}, D_{in}, H_{in}, W_{in})`.
           Currently input data type only support float16 and float32.
-        - **weight** (Tensor) - Set size of kernel is :math:`(D_in, K_h, K_w)`, then the shape is
-          :math:`(C_{out}, C_{in}, D_{in}, K_h, K_w)`. Currently weight data type only support float16 and float32.
+        - **weight** (Tensor) - Set size of kernel is :math:`(k_d, K_h, K_w)`, then the shape is
+          :math:`(C_{out}, C_{in}//groups, k_d, K_h, K_w)`. Currently weight data type only support float16 and float32.
         - **bias** (Tensor) - Tensor of shape :math:`C_{in}`. Currently, only support none.
 
     Outputs:
@@ -7768,7 +7767,7 @@ class Conv3D(PrimitiveWithInfer):
 
     Raises:
         TypeError: If `out_channel` or `group` is not an int.
-        TypeError: If `kernel_size`, `stride`, `pad` or `dilation` is neither an int not a tuple.
+        TypeError: If `kernel_size`, `stride`, `pad` or `dilation` is neither an int nor a tuple of six.
         ValueError: If `out_channel`, `kernel_size`, `stride` or `dilation` is less than 1.
         ValueError: If `pad` is less than 0.
         ValueError: If `pad_mode` is not one of 'same', 'valid', 'pad'.
@@ -7815,18 +7814,7 @@ class Conv3D(PrimitiveWithInfer):
                              f"six positive int numbers, but got `{len(pad)}`.")
         self.add_prim_attr("pad", pad)
         self.padding = pad
-        validator.check_int_range(self.padding[0], 0, self.kernel_size[0], Rel.INC_LEFT,
-                                  'pad_d belonging [0, kernel_size_d)', self.name)
-        validator.check_int_range(self.padding[1], 0, self.kernel_size[0], Rel.INC_LEFT,
-                                  'pad_d belonging [0, kernel_size_d)', self.name)
-        validator.check_int_range(self.padding[2], 0, self.kernel_size[1], Rel.INC_LEFT,
-                                  'pad_h belonging [0, kernel_size_h)', self.name)
-        validator.check_int_range(self.padding[3], 0, self.kernel_size[1], Rel.INC_LEFT,
-                                  'pad_h belonging [0, kernel_size_h)', self.name)
-        validator.check_int_range(self.padding[4], 0, self.kernel_size[2], Rel.INC_LEFT,
-                                  'pad_w belonging [0, kernel_size_w)', self.name)
-        validator.check_int_range(self.padding[5], 0, self.kernel_size[2], Rel.INC_LEFT,
-                                  'pad_w belonging [0, kernel_size_w)', self.name)
+        validator.check_value_type('pad_mode', pad_mode, [str], self.name)
         self.pad_mode = validator.check_string(pad_mode.lower(), ['valid', 'same', 'pad'], 'pad_mode', self.name)
         self.add_prim_attr('pad_mode', self.pad_mode)
 
@@ -7902,6 +7890,21 @@ class Conv3D(PrimitiveWithInfer):
             w_out = math.floor(w_out)
 
         self.pad_list = [pad_head, pad_tail, pad_top, pad_bottom, pad_left, pad_right]
+        filter_d = (self.kernel_size[0] - 1) * dilation_d + 1
+        filter_h = (self.kernel_size[1] - 1) * dilation_h + 1
+        filter_w = (self.kernel_size[2] - 1) * dilation_w + 1
+        validator.check_int_range(self.pad_list[0], 0, filter_d, Rel.INC_LEFT,
+                                  'pad_d belonging [0, filter_d)', self.name)
+        validator.check_int_range(self.pad_list[1], 0, filter_d, Rel.INC_LEFT,
+                                  'pad_d belonging [0, filter_d)', self.name)
+        validator.check_int_range(self.pad_list[2], 0, filter_h, Rel.INC_LEFT,
+                                  'pad_h belonging [0, filter_h)', self.name)
+        validator.check_int_range(self.pad_list[3], 0, filter_h, Rel.INC_LEFT,
+                                  'pad_h belonging [0, filter_h)', self.name)
+        validator.check_int_range(self.pad_list[4], 0, filter_w, Rel.INC_LEFT,
+                                  'pad_w belonging [0, filter_w)', self.name)
+        validator.check_int_range(self.pad_list[5], 0, filter_w, Rel.INC_LEFT,
+                                  'pad_w belonging [0, filter_w)', self.name)
         self.add_prim_attr('pad_list', (pad_head, pad_tail, pad_top, pad_bottom, pad_left, pad_right))
         out_channel = self.out_channel
         out_shape = [x_shape[0], out_channel, d_out, h_out, w_out]
@@ -8124,8 +8127,8 @@ class Conv3DTranspose(PrimitiveWithInfer):
         - **dout** (Tensor) - the gradients w.r.t the output of the convolution. The shape conforms to the default
           data_format :math:`(N, C_{in}, D_{out}, H_{out}, W_{out})`. Currently dout data type only support float16
           and float32.
-        - **weight** (Tensor) - Set size of kernel is :math:`(D_in, K_h, K_w)`, then the shape is
-          :math:`(C_{in}//groups, C_{out}, D_{in}, K_h, K_w)`. Currently weight data type only support float16
+        - **weight** (Tensor) - Set size of kernel is :math:`(k_d, K_h, K_w)`, then the shape is
+          :math:`(C_{in}, C_{out}//groups, k_d, K_h, K_w)`. Currently weight data type only support float16
           and float32.
         - **bias** (Tensor) - Tensor of shape :math:`C_{out}`. Currently, only support none.
 
@@ -8189,6 +8192,7 @@ class Conv3DTranspose(PrimitiveWithInfer):
             raise ValueError(f"For `conv3d` attr 'pad' should be an positive int number or a tuple of "
                              f"six positive int numbers, but got `{len(pad)}`.")
         self.pad_list = pad
+        validator.check_value_type('pad_mode', pad_mode, [str], self.name)
         self.pad_mode = validator.check_string(pad_mode.lower(), ['valid', 'same', 'pad'], 'pad_mode', self.name)
         self.add_prim_attr('pad_mode', self.pad_mode)
 
@@ -8198,21 +8202,9 @@ class Conv3DTranspose(PrimitiveWithInfer):
         if self.pad_mode == 'pad':
             for item in self.pad_list:
                 validator.check_non_negative_int(item, 'pad item', self.name)
-        validator.check_int_range(self.pad_list[0], 0, self.kernel_size[0], Rel.INC_LEFT,
-                                  'pad_d belonging [0, kernel_size_d)', self.name)
-        validator.check_int_range(self.pad_list[1], 0, self.kernel_size[0], Rel.INC_LEFT,
-                                  'pad_d belonging [0, kernel_size_d)', self.name)
-        validator.check_int_range(self.pad_list[2], 0, self.kernel_size[1], Rel.INC_LEFT,
-                                  'pad_h belonging [0, kernel_size_h)', self.name)
-        validator.check_int_range(self.pad_list[3], 0, self.kernel_size[1], Rel.INC_LEFT,
-                                  'pad_h belonging [0, kernel_size_h)', self.name)
-        validator.check_int_range(self.pad_list[4], 0, self.kernel_size[2], Rel.INC_LEFT,
-                                  'pad_w belonging [0, kernel_size_w)', self.name)
-        validator.check_int_range(self.pad_list[5], 0, self.kernel_size[2], Rel.INC_LEFT,
-                                  'pad_w belonging [0, kernel_size_w)', self.name)
         self.mode = validator.check_equal_int(mode, 1, 'mode', self.name)
         self.add_prim_attr('mode', self.mode)
-        self.mode = validator.check_equal_int(group, 1, 'group', self.name)
+        self.group = validator.check_equal_int(group, 1, 'group', self.name)
         self.add_prim_attr('groups', self.group)
         self.format = validator.check_string(data_format, ['NCDHW'], 'format', self.name)
         self.add_prim_attr('data_format', self.format)

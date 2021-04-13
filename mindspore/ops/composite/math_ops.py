@@ -280,6 +280,17 @@ def _check_invalid_input(x1_shape, x2_shape):
 
 
 @constexpr
+def _typecheck_input_dot(x1_type, x2_type):
+    """
+    Check input tensor types to be valid and confirm they are the same type for dot and batch dot ops.
+    """
+    const_utils.check_type_valid(x1_type, [mstype.float16, mstype.float32], 'x1')
+    const_utils.check_type_valid(x2_type, [mstype.float16, mstype.float32], 'x2')
+    if x1_type != x2_type:
+        raise TypeError(f'Both Inputs must be the same Type. x1 is \'{x1_type}\' and x2 is \'{x2_type}\' ')
+
+
+@constexpr
 def _get_transpose_shape(x2_shape):
     x2_shape_range = tuple(range(len(x2_shape)))
     x2_shape_transpose = x2_shape_range[-2:-1] + x2_shape_range[:-2] + x2_shape_range[-1:]
@@ -296,6 +307,11 @@ def dot(x1, x2):
 
     Outputs:
         Tensor, dot product of x1 and x2.
+
+    Raises:
+        TypeError: If type of x1 and x2 are not the same.
+        TpyeError: If dtype of x1 or x2 is not float16 or float32.
+        ValueError: If rank of x1 or x2 less than 2.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -314,6 +330,9 @@ def dot(x1, x2):
     matmul_op = P.MatMul(False, False)
     x1_shape = shape_op(x1)
     x2_shape = shape_op(x2)
+    x1_type = F.dtype(x1)
+    x2_type = F.dtype(x2)
+    _typecheck_input_dot(x1_type, x2_type)
     _check_invalid_input(x1_shape, x2_shape)
 
     if len(x1_shape) > 2 or len(x2_shape) > 2:
@@ -372,6 +391,8 @@ def _check_axes_for_batch_dot(x1_shape, x2_shape, axes):
             axes[0] += len(x1_shape)
         if axes[1] < 0:
             axes[1] += len(x2_shape)
+        validator.check_non_negative_int(axes[0], 'reversed axes[0]', 'batch_dot')
+        validator.check_non_negative_int(axes[1], 'reversed axes[1]', 'batch_dot')
         if axes[0] > len(x1_shape) or axes[1] > len(x2_shape):
             raise ValueError(
                 "Axes value too high for given input arrays dimensions.")
@@ -380,6 +401,7 @@ def _check_axes_for_batch_dot(x1_shape, x2_shape, axes):
             raise ValueError("Batch dim cannot be used as in axes.")
         if axes < 0:
             axes = [axes + len(x1_shape), axes + len(x2_shape)]
+            validator.check_non_negative_int(axes[0], 'reversed axes', 'batch_dot')
         elif axes > len(x1_shape) or axes > len(x2_shape):
             raise ValueError(
                 "Axes value too high for given input arrays dimensions.")
@@ -448,11 +470,12 @@ def batch_dot(x1, x2, axes=None):
 
     Raises:
         TypeError: If type of x1 and x2 are not the same.
+        TpyeError: If dtype of x1 or x2 is not float32.
         ValueError: If rank of x1 or x2 less than 2.
         ValueError: If batch dim used in axes.
-        ValueError: If dtype of x1 or x2 is not float32.
         ValueError: If len(axes) less than 2.
         ValueError: If axes is not one of those: None, int, (int, int).
+        ValueError: If axes reversed from negative int is too low for dimensions of input arrays.
         ValueError: If axes value is too high for dimensions of input arrays.
         ValueError: If batch size of x1 and x2 are not the same.
 

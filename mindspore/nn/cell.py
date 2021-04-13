@@ -1036,9 +1036,34 @@ class Cell(Cell_):
         self.add_flags_recursive(**flags)
         return self
 
+    def set_acc(self, acc_type):
+        """
+        In order to improve the network performance, configure the network auto enable to
+        accelerate the algorithm in the algorithm library.
+
+        If `acc_type is not in the algorithm library`, Please view the algorithm in the algorithm library
+        through `algorithm library`.
+
+        Note:
+            Some acceleration algorithms may affect the accuracy of the network, please choose carefully.
+
+        Args:
+            acc_type (:str:`less_bn`): accelerate algorithm.
+
+        Raises:
+            ValueError: If acc_type is not in the algorithm library.
+        """
+        if acc_type not in ("less_bn",):
+            raise ValueError("acc_type is not in the algorithm library.")
+        flags = {"less_bn": acc_type == "less_bn"}
+        self.add_flags_recursive(**flags)
+        return self
+
     def set_grad(self, requires_grad=True):
         """
-        Sets the cell flag for gradient.
+        Sets the cell flag for gradient. In pynative mode, this parameter specifies whether the network require
+        gradients. If True, the backward network needed to compute the gradients will be generated when the forward
+        network is executed.
 
         Args:
             requires_grad (bool): Specifies if the net need to grad, if it is
@@ -1052,7 +1077,8 @@ class Cell(Cell_):
         Sets the cell to training mode.
 
         The cell itself and all children cells will be set to training mode. Layers that have different constructions
-        for training and predicting , such as `BatchNorm`, will distinguish between the branches by this attribute.
+        for training and predicting, such as `BatchNorm`, will distinguish between the branches by this attribute. If
+        set to True, the training branch will be executed, otherwise another branch.
 
         Args:
             mode (bool): Specifies whether the model is training. Default: True.
@@ -1191,6 +1217,9 @@ class GraphKernel(Cell):
         auto_prefix (bool): Recursively generate namespaces. Default: True.
         flags (dict) : Set graph flags. Default: None.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> class Relu(nn.GraphKernel):
         ...    def __init__(self):
@@ -1219,6 +1248,9 @@ class GraphCell(Cell):
 
     Args:
         graph (object): A compiled graph loaded from MindIR.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import numpy as np

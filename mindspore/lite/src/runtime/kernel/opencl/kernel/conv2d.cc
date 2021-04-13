@@ -144,9 +144,7 @@ void Conv2DOpenCLKernel::BuildKernel() {
     kernel_name << "_Img";
   }
   ocl_runtime_->LoadSource(program_name, GetActDefines() + conv2d_source);
-  std::string build_option =
-    (OW_ * CO_SLICES_ <= ocl_runtime_->GetMaxImage2DWidth()) ? "" : " -DEXCEDD_MAX_IMAGE2D_WIDTH";
-  ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name.str(), {build_option});
+  ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name.str());
 }
 
 void Conv2DOpenCLKernel::SetBlockSize() {
@@ -245,11 +243,6 @@ void ConvertFilter(void *src, void *dst, TypeId src_dtype, TypeId dst_dtype, Fil
 void Conv2DOpenCLKernel::InitFilter() {
   auto allocator = ocl_runtime_->GetAllocator();
 
-  auto ret = DequantWeight();
-  if (ret != RET_OK) {
-    return;
-  }
-
   // allocate opencl memory: buffer or image2d
   size_t size = 0;
   int Ogroup = block_size_.C;
@@ -285,7 +278,6 @@ void Conv2DOpenCLKernel::InitFilter() {
     allocator->UnmapBuffer(packed_filter_);
   }
 
-  FreeDequantedWeight();
   FreeTmpWeight(in_tensors_.at(kWeightIndex)->data_c());
 }
 

@@ -25,6 +25,14 @@
 #include "common/common_test.h"
 namespace mindspore {
 namespace opt {
+class TestAttr : public ops::PrimitiveC {
+ public:
+  TestAttr() : PrimitiveC("") {}
+};
+class TestDynamicInput : public ops::PrimitiveC {
+ public:
+  TestDynamicInput() : PrimitiveC("") {}
+};
 constexpr auto kAttrConvertTestName = "attr_convert_test";
 constexpr auto kDynamicInputTestName = "dynamic_input_test";
 inline const PrimitivePtr kPrimAttrConvertTest = std::make_shared<Primitive>(kAttrConvertTestName);
@@ -36,7 +44,7 @@ AbstractBasePtr InferImplAttrTest(const abstract::AnalysisEnginePtr &, const Pri
   EXPECT_EQ(args_spec_list[1]->isa<abstract::AbstractTuple>(), true);
   return args_spec_list[0];
 }
-REGISTER_PRIMITIVE_EVAL_IMPL(TestAttr,kPrimAttrConvertTest,InferImplAttrTest);
+REGISTER_PRIMITIVE_EVAL_IMPL(TestAttr, kPrimAttrConvertTest, InferImplAttrTest, nullptr, true);
 AbstractBasePtr InferImplDynamicInputTest(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                           const AbstractBasePtrList &args_spec_list) {
   EXPECT_EQ(args_spec_list.size(), 3);
@@ -45,7 +53,7 @@ AbstractBasePtr InferImplDynamicInputTest(const abstract::AnalysisEnginePtr &, c
   auto item = args_spec_list[1]->cast<abstract::AbstractTuplePtr>();
   return args_spec_list[0];
 }
-REGISTER_PRIMITIVE_EVAL_IMPL(TestDynamicInput,kPrimDynamicInputTest,InferImplDynamicInputTest);
+REGISTER_PRIMITIVE_EVAL_IMPL(TestDynamicInput, kPrimDynamicInputTest, InferImplDynamicInputTest, nullptr, true);
 class TestAttrAndDynamicBackendInfer : public UT::Common {
  public:
   TestAttrAndDynamicBackendInfer() {}

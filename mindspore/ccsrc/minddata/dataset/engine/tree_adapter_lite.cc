@@ -54,9 +54,9 @@ Status TreeAdapterLite::BuildTree(std::shared_ptr<DatasetNode> root_ir) {
   return Status::OK();
 }
 
-Status TreeAdapterLite::GetNextRow(TensorRow *row) {
+Status TreeAdapterLite::GetNextRow(TensorRow *const row) {
   RETURN_UNEXPECTED_IF_NULL(root_);
-  RETURN_IF_NOT_OK(root_->GetNextRow(row));
+  RETURN_IF_NOT_OK(root_->GetNextRowPullMode(row));
   return Status::OK();
 }
 

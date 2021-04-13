@@ -18,13 +18,14 @@ include_directories(${3RD_DIR}/flatbuffers/include)
 #include ms
 include_directories(${TOP_DIR}/)
 include_directories(${TOP_DIR}/mindspore/core/)
+include_directories(${TOP_DIR}/mindspore/ccsrc/backend/kernel_compiler/cpu)
 include_directories(${LITE_DIR})
 include_directories(${MICRO_DIR})
 #include coder
 include(${TOP_DIR}/cmake/external_libs/cmsis.cmake)
 include(${MICRO_DIR}/cmake/file_list.cmake)
 include(${MICRO_DIR}/cmake/package_wrapper.cmake)
-add_subdirectory(operator_library)
+add_subdirectory(wrapper)
 
 if(ENABLE_CONVERTER)
     add_executable(codegen main.cc ${FILE_SET})

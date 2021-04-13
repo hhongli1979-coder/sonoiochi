@@ -34,6 +34,7 @@
 #include "utils/shape_utils.h"
 #include "utils/profile.h"
 #include "utils/trace_base.h"
+#include "debug/data_dump/cpu_e2e_dump.h"
 #ifdef MEM_REUSE_DEBUG
 #include "backend/optimizer/mem_reuse/mem_reuse_checker.h"
 #endif
@@ -196,20 +197,18 @@ tensor::TensorPtr CPUKernelRuntime::CreatTensorForOutput(
     }
   }
   tensor->set_device_address(address);
-  if (bound_addresses_.find(address) != bound_addresses_.end()) {
-    tensor->set_sync_status(kNeedSyncDeviceToHostImmediately);
-  } else {
+  if (bound_addresses_.find(address) == bound_addresses_.end()) {
     if (infer_type_id != device_type_id) {
       size_t type_size = GetTypeByte(TypeIdToType(device_type_id));
       ShapeVector data_shape = tensor->shape();
       size_t tensor_size = std::accumulate(data_shape.begin(), data_shape.end(), type_size, std::multiplies<size_t>());
       address->ptr_ = static_cast<CPUMemoryManager *>(mem_manager_.get())->StaticMemMalloc(tensor_size);
-      tensor->set_sync_status(kNeedSyncDeviceToHostImmediately);
     } else {
-      tensor->set_sync_status(kNoNeedSync);
+      address->ptr_ = nullptr;
     }
     (void)bound_addresses_.insert(address);
   }
+  tensor->set_sync_status(kNeedSyncDeviceToHostImmediately);
   session::KernelWithIndex node_index(node, index);
   tensor->SetNeedWait(true);
   tensor->SetIsGraphOutput();
@@ -329,7 +328,7 @@ void CPUKernelRuntime::BindOutputTensorAddressPtr(const VectorRef *outputs) {
         continue;
       }
       auto address_ptr = std::dynamic_pointer_cast<device::DeviceAddress>(address);
-      if (tensor->sync_status() == kNoNeedSync) {
+      if (address_ptr->ptr_ == nullptr || tensor->sync_status() == kNoNeedSync) {
         address_ptr->ptr_ = tensor->data_c();
       }
       address_ptr->ref_count_ = INIT_NODE_REF;
@@ -373,6 +372,11 @@ bool CPUKernelRuntime::Run(session::KernelGraph *kernel_graph, bool is_task_sink
   auto kernels = kernel_graph->execution_order();
   auto profiler_inst = profiler::cpu::CPUProfiler::GetInstance();
   MS_EXCEPTION_IF_NULL(profiler_inst);
+
+  auto &dump_json_parser = DumpJsonParser::GetInstance();
+  dump_json_parser.UpdateDumpIter();
+  bool iter_dump_flag = dump_json_parser.GetIterDumpFlag();
+
   for (const auto &kernel : kernels) {
 #ifdef ENABLE_PROFILE
     double start_time = GetTime();
@@ -412,6 +416,9 @@ bool CPUKernelRuntime::Run(session::KernelGraph *kernel_graph, bool is_task_sink
     } catch (std::exception &e) {
       MS_LOG(EXCEPTION) << e.what() << "\nTrace:" << trace::DumpSourceLines(kernel);
     }
+    if (iter_dump_flag) {
+      CPUE2eDump::DumpCNodeData(kernel);
+    }
     if (profiler_inst->GetEnableFlag()) {
       profiler_inst->OpDataProducerEnd();
     }
@@ -423,6 +430,9 @@ bool CPUKernelRuntime::Run(session::KernelGraph *kernel_graph, bool is_task_sink
     double cost_time = GetTime() - start_time;
     MS_LOG(INFO) << "cpu kernel: " << kernel->fullname_with_scope() << "  costs " << cost_time * 1e6 << " us";
 #endif
+  }
+  if (iter_dump_flag) {
+    CPUE2eDump::DumpParametersAndConst(kernel_graph);
   }
   return true;
 }
