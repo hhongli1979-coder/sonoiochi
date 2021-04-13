@@ -1,4 +1,4 @@
-package com.huawei.flclient;
+package com.huawei.flAndroid;
 
 import android.content.Context;
 
