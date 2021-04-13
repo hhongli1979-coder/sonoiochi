@@ -18,13 +18,14 @@
 namespace mindspore {
 namespace kernel {
 template <typename T>
-void BinaryCrossEntropyCpuKernel::LaunchToScalar(const int &input_size, const int &reduction, T *loss, T *tmp_loss) {
+void BinaryCrossEntropyCpuKernel::LaunchToScalar(const int &input_size, const int &reduction, T *loss,
+                                                 T *const tmp_loss) {
   if (input_size % 2 == 1) {
     tmp_loss[0] += tmp_loss[input_size - 1];
   }
 
-  for (int stride = input_size / 2; stride > 0; stride >>= 1) {
-    for (int i = 0; i < stride; i++) {
+  for (size_t stride = input_size / 2; stride > 0; stride >>= 1) {
+    for (size_t i = 0; i < stride; i++) {
       tmp_loss[i] += tmp_loss[i + stride];
     }
     if (stride > 2 && stride % 2 == 1) {
