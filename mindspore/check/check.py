@@ -1,84 +1,76 @@
 """
 mindspore.check
 
-The goal is to provide a convenient api to check if the installation is sucessful or failed.
+The goal is to provide a convenient api to check if the installation is successful or failed.
 """
 from abc import abstractmethod
-import numpy as np
 from importlib import import_module
+import numpy as np
 
 try:
-    mp = import_module("mindspore")
+    ms = import_module("mindspore")
     logger = import_module("mindspore.log")
 except ModuleNotFoundError:
-    mp = None
+    ms = None
     logger = None
 
-class Checker(mp.nn.Cell):
+class Checker(ms.nn.Cell):
     """basic class for  check"""
     @abstractmethod
     def check_mul(self):
         pass
 
-    @abstractmethod
-    def check_install(self):
-        pass
-
 class CPUChecker(Checker):
     """cpu environment check"""
-
     def __init__(self):
         super(CPUChecker, self).__init__()
-        self.mul = mp.ops.operations.Mul()
+        self.mul = ms.ops.operations.Mul()
 
-    def construct(self, x, y):
-        return self.mul(x, y)
+    def construct(self, input1, input2):
+        return self.mul(input1, input2)
 
     def check_mul(self):
         """Define the cpu mul method."""
-        input_x = mp.Tensor(np.array([1.0, 2.0, 3.0]), mp.float32)
-        input_y = mp.Tensor(np.array([4.0, 5.0, 6.0]), mp.float32)
+        input_x = ms.Tensor(np.array([1.0, 2.0, 3.0]), ms.float32)
+        input_y = ms.Tensor(np.array([4.0, 5.0, 6.0]), ms.float32)
         mul = CPUChecker()
         print(mul(input_x, input_y))
 
 
 class GPUChecker(Checker):
     """gpu environment check"""
-    def __init__(self):
-        super(GPUChecker, self).__init__()
-
     def check_mul(self):
         """Define the gpu mul method."""
-        input_x = mp.Tensor(np.array([1.0, 2.0, 3.0]), mp.float32)
-        input_y = mp.Tensor(np.array([4.0, 5.0, 6.0]), mp.float32)
-        mul = mp.ops.Mul()
+        input_x = ms.Tensor(np.array([1.0, 2.0, 3.0]), ms.float32)
+        input_y = ms.Tensor(np.array([4.0, 5.0, 6.0]), ms.float32)
+        mul = ms.ops.Mul()
         output = mul(input_x, input_y)
         print(output)
 
 class AscendChecker(Checker):
     """gpu environment check"""
-    def __init__(self):
-        super(AscendChecker, self).__init__()
-
     def check_mul(self):
         """Define the gpu mul method."""
-        input_x = mp.Tensor(np.array([1.0, 2.0, 3.0]), mp.float32)
-        input_y = mp.Tensor(np.array([4.0, 5.0, 6.0]), mp.float32)
-        mul = mp.ops.Mul()
+        input_x = ms.Tensor(np.array([1.0, 2.0, 3.0]), ms.float32)
+        input_y = ms.Tensor(np.array([4.0, 5.0, 6.0]), ms.float32)
+        mul = ms.ops.Mul()
         output = mul(input_x, input_y)
         print(output)
 
+
 def check_install():
     """Define the check install method."""
-    logger.info("mindspore version:", mp.__version__)
+    logger.info("mindspore version:", ms.__version__)
+
 
 def check():
+    """Define the check function."""
     try:
         context = import_module("mindspore.context")
     except ModuleNotFoundError:
         context = None
 
-    device_target = input("please imput device_target['Ascend', 'GPU', 'CPU']):")
+    device_target = input("please input device_target['Ascend', 'GPU', 'CPU']):")
     valid_targets = ["CPU", "GPU", "Ascend"]
     if not device_target in valid_targets:
         raise ValueError(f"Target device name {device_target} is invalid! It must be one of {valid_targets}")
