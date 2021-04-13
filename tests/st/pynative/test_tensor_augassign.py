@@ -24,10 +24,10 @@ def setup_module():
     context.set_context(mode=context.PYNATIVE_MODE)
 
 
-# GPU: does not supported op "FloorMod"
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_tesnsor_augassign_by_slice():
     input_np_3d = np.arange(120).reshape(4, 5, 6).astype(np.float32)
@@ -72,10 +72,10 @@ def test_tesnsor_augassign_by_slice():
         input_tensor_3d[index_slice_8] /= value_list_much_ele
 
 
-# GPU: does not supported op "FloorMod"
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_tesnsor_augassign_by_ellipsis():
     input_np_3d = np.arange(24).reshape(2, 3, 4).astype(np.float32)
@@ -133,10 +133,10 @@ def test_tesnsor_augassign_by_ellipsis():
     assert np.allclose(input_tensor_3d.asnumpy(), input_np_3d, 0.0001, 0.0001)
 
 
-# GPU: does not supported op "FloorMod"
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_tesnsor_augassign_by_bool():
     input_np_3d = np.arange(120).reshape(4, 5, 6).astype(np.float32)
@@ -202,10 +202,10 @@ def test_tesnsor_augassign_by_bool():
         input_tensor_3d[index_bool_2] *= value_tensor_2
 
 
-# GPU: does not supported op "FloorMod"
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_tesnsor_augassign_by_number():
     input_np_1d = np.arange(4).astype(np.float32)
@@ -229,7 +229,6 @@ def test_tesnsor_augassign_by_number():
     value_tuple_1_ele = (100,)
     value_tuple_mul_ele = (10, 20, 30, 40)
     value_tuple_much_ele = (10, 20, 30, 40, 10)
-    value_tuple_empty = ()
 
     value_list_1_ele = [101]
     value_list_mul_ele = [11, 21, 31, 41]
@@ -309,8 +308,6 @@ def test_tesnsor_augassign_by_number():
         input_tensor_1d[number_index_1] *= value_tuple_mul_ele
     with pytest.raises(ValueError):
         input_tensor_3d[number_index_1] *= value_tuple_much_ele
-    with pytest.raises(RuntimeError):
-        input_tensor_1d[number_index_1] /= value_tuple_empty
 
     with pytest.raises(ValueError):
         input_tensor_3d[number_index_2] //= value_list_much_ele
@@ -318,19 +315,19 @@ def test_tesnsor_augassign_by_number():
         input_tensor_3d[number_index_2] *= value_list_empty
 
 
-# GPU: does not supported op "FloorMod"
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_tesnsor_augassign_by_tensor():
     input_np_3d = np.arange(120).reshape(4, 5, 6).astype(np.float32)
     input_tensor_3d = Tensor(input_np_3d, mstype.float32)
 
     index_np_1d_1ele = np.random.randint(4, size=1)
-    index_np_1d = np.random.randint(4, size=6)
-    index_np_2d = np.random.randint(4, size=(5, 6))
-    index_np_3d = np.random.randint(4, size=(4, 5, 6))
+    index_np_1d = np.random.randint(4, size=2)
+    index_np_2d = np.random.randint(4, size=(3, 2))
+    index_np_3d = np.random.randint(4, size=(4, 3, 2))
 
     index_tensor_1d_1ele = Tensor(index_np_1d_1ele, mstype.int32)
     index_tensor_1d = Tensor(index_np_1d, mstype.int32)
@@ -342,7 +339,7 @@ def test_tesnsor_augassign_by_tensor():
     value_np_1 = np.array([1])
     value_np_2 = np.array([1, 2, 3, 4, 5, 6])
     value_np_3 = np.arange(1, 31).reshape(5, 6)
-    value_np_4 = np.arange(1, 181).reshape(6, 5, 6)
+    value_np_4 = np.arange(1, 61).reshape(2, 5, 6)
     value_tensor_1 = Tensor(value_np_1)
     value_tensor_2 = Tensor(value_np_2)
     value_tensor_3 = Tensor(value_np_3)
@@ -427,10 +424,10 @@ def test_tesnsor_augassign_by_tensor():
     assert np.allclose(input_tensor_3d.asnumpy(), input_np_3d, 0.0001, 0.0001)
 
 
-# GPU: does not supported op "FloorMod"
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_tesnsor_augassign_by_list():
     input_np_3d = np.arange(120).reshape(4, 5, 6).astype(np.float32)
@@ -603,10 +600,10 @@ def test_tesnsor_augassign_by_list():
         input_tensor_3d[list_index_bool_1] += value_number
 
 
-# GPU: does not supported op "FloorMod"
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_tesnsor_augassign_by_tuple():
     input_np_3d = np.arange(120).reshape(4, 5, 6).astype(np.float32)
