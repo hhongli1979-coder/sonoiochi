@@ -20,12 +20,16 @@
 
 #include <algorithm>
 #include <exception>
+#include <iostream>
 #include "frontend/operator/ops.h"
 #include "frontend/operator/composite/do_signature.h"
 #include "abstract/abstract_function.h"
 #include "ir/graph_utils.h"
 #include "utils/log_adapter.h"
 #include "debug/trace.h"
+#include "debug/anf_ir_dump.h"
+
+using namespace std;
 
 namespace mindspore {
 namespace abstract {
@@ -212,6 +216,12 @@ void FuncGraphSpecializer::FirstPass() {
       parent_->FirstPass();
       AnfNodePtr new_node = parent_->GetReplicatedNode(node);
       if (node->isa<CNode>()) {
+        auto tmp_cnode = node->cast<CNodePtr>();
+        auto tmp_new_cnode = new_node->cast<CNodePtr>();
+        cout << tmp_new_cnode->input(0)->ToString() << endl;
+        if (tmp_cnode->HasAttr("fprop_test")) {
+          tmp_new_cnode->AddAttr("fprop_test", tmp_cnode->GetAttr("fprop_test"));
+        }
         parent_->ProcessCNode(new_node->cast<CNodePtr>());
       }
       continue;
@@ -277,6 +287,17 @@ void FuncGraphSpecializer::ProcessNode(const AnfNodePtr &node) {
       } else {
         MS_LOG(DEBUG) << "Build possible value node for node: " << node_input->DebugString()
                       << ", ival: " << ival->ToString() << ", replace_node: " << replace_node->ToString();
+      }
+      if (node_input->isa<ValueNode>() && replace_node->isa<ValueNode>()) {
+        auto value_node_input = node_input->cast<ValueNodePtr>();
+        auto value_node_input_prim = GetValueNode<PrimitivePtr>(value_node_input);
+        if (value_node_input_prim != nullptr && value_node_input_prim->HasAttr("fprop_test")) {
+          auto replace_value_node = replace_node->cast<ValueNodePtr>();
+          auto replace_value_node_prim = GetValueNode<PrimitivePtr>(replace_value_node);
+          if (replace_value_node_prim != nullptr) {
+            replace_value_node_prim->AddAttr("fprop_test", value_node_input_prim->GetAttr("fprop_test"));
+          }
+        }
       }
       if (new_inputs[i] != replace_node) {
         new_inputs[i] = replace_node;

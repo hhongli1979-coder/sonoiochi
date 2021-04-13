@@ -302,6 +302,11 @@ class CNode : public AnfNode, public EffectInfoHolder {
   // Set effect handled or not.
   void SetEffectHandled(bool handled) { effect_handled_ = handled; }
 
+  // For bprop attribute setting
+  void set_bprop_flag(bool is_bprop) { bprop_flag_ = is_bprop; }
+  bool get_bprop_flag() { return bprop_flag_; }
+  void set_fprop_node
+
  private:
   std::vector<AnfNodePtr> inputs_;
   VarPtr func_graph_as_var_;
@@ -315,6 +320,11 @@ class CNode : public AnfNode, public EffectInfoHolder {
   std::pair<ValuePtr, std::string> output_value_;
   std::unordered_map<std::string, ValuePtr> attrs_;
   ssize_t input_tensor_num_ = -1;
+
+  // record bprop
+  bool bprop_flag_ = false; // Whether CNode is a bprop node
+  std::vector<CNodePtr> bprop_nodes_; // Store the bprop node if it is a forward node.
+  CNodePtr fprop_node_; // Store the forward node if it is a bprop node.
 };
 
 // ANode represents the atomic node. It's derived Parameter and ValueNode.

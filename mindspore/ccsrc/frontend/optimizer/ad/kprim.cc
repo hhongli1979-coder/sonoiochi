@@ -19,6 +19,7 @@
 #include <memory>
 #include <string>
 #include <utility>
+#include <iostream>
 #include "ir/anf.h"
 #include "pybind_api/ir/primitive_py.h"
 #include "ir/meta_func_graph.h"
@@ -34,6 +35,9 @@
 #include "utils/ms_context.h"
 #include "utils/info.h"
 #include "debug/trace.h"
+#include "debug/anf_ir_dump.h"
+
+using namespace std;
 
 namespace mindspore {
 namespace ad {
@@ -176,8 +180,13 @@ FuncGraphPtr KPrim::KPrimitive(const CNodePtr &cnode, const ValueNodePtr &value_
       } else {
         bprop_fg = FakeBprop(value_node, resources);
       }
+      auto tmp = bprop_fg->GetOrderedCnodes();
+      for (auto tmp_cnode : tmp) {
+        tmp_cnode->AddAttr("fprop_test", MakeValue(prim->name()));
+      }
     }
   }
+  DumpIR("bprop_fg", bprop_fg);
   AdjustForAutoMonad(prim, bprop_fg);
   auto expanded_fg = BpropToK(prim, bprop_fg, nullptr, cnode);
   if (expanded_fg == nullptr) {

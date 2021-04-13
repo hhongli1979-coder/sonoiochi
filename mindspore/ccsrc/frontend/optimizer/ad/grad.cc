@@ -20,6 +20,11 @@
 #include "utils/ms_context.h"
 #include "utils/symbolic.h"
 
+#include "debug/anf_ir_dump.h"
+#include <iostream>
+
+using namespace std;
+
 namespace mindspore {
 namespace ad {
 FuncGraphPtr Grad(const FuncGraphPtr &func_graph, const pipeline::ResourceBasePtr &resources, bool is_top) {
@@ -56,6 +61,11 @@ FuncGraphPtr Grad(const FuncGraphPtr &func_graph, const pipeline::ResourceBasePt
   f->Finish();
   auto res = f->k_graph();
   auto tape = f->tape();
+  cout << "^^^^^^^^^^^^^^^^^^^^^" << endl;
+  cout << res->ToString() << endl;
+  cout << tape->ToString() << endl;
+  DumpIR("testing_k_graph", res);
+  DumpIR("testing_tape", tape);
   tape->set_flag(mindspore::kFuncGraphFlagBackPropEntry, true);
   if (is_top) {
     DFunctor::Clear();
