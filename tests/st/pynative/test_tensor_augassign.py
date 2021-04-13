@@ -36,6 +36,8 @@ def test_tesnsor_augassign_by_slice():
     index_slice_2 = slice(None, 4, None)
     index_slice_3 = slice(-3, 4, None)
     index_slice_4 = slice(2, -1, None)
+    index_slice_5 = slice(4, 0, -1)
+    index_slice_6 = slice(-1, -4, -1)
     index_slice_7 = slice(1, 5, None)
     index_slice_8 = slice(-5, 3, None)
 
@@ -58,6 +60,14 @@ def test_tesnsor_augassign_by_slice():
 
     input_tensor_3d[index_slice_4] /= value_number
     input_np_3d[index_slice_4] /= value_number
+    assert np.allclose(input_tensor_3d.asnumpy(), input_np_3d, 0.0001, 0.0001)
+
+    input_tensor_3d[index_slice_5] //= value_list_1_ele
+    input_np_3d[index_slice_5] //= value_list_1_ele
+    assert np.allclose(input_tensor_3d.asnumpy(), input_np_3d, 0.0001, 0.0001)
+
+    input_tensor_3d[index_slice_6] *= value_list_mul_ele
+    input_np_3d[index_slice_6] *= value_list_mul_ele
     assert np.allclose(input_tensor_3d.asnumpy(), input_np_3d, 0.0001, 0.0001)
 
     input_tensor_3d[index_slice_7] /= value_number
@@ -614,10 +624,12 @@ def test_tesnsor_augassign_by_tuple():
 
     index_tuple_1 = (slice(1, 3, 1), ..., [1, 3, 2])
     index_tuple_2 = (2, 3, 4)
+    index_tuple_3 = (2, slice(1, 3, None), True)
     index_tuple_4 = ([2, 3], True)
     index_tuple_5 = (False, 3)
     index_tuple_6 = (False, slice(3, 1, -1))
     index_tuple_7 = (..., slice(None, 6, 2))
+    index_tuple_8 = (..., slice(-1, -7, -2))
 
     value_number = 2
 
@@ -636,12 +648,20 @@ def test_tesnsor_augassign_by_tuple():
     input_np_3d[index_tuple_2] *= value_np_scalar
     assert np.allclose(input_tensor_3d.asnumpy(), input_np_3d, 0.0001, 0.0001)
 
+    input_tensor_3d[index_tuple_3] /= value_number
+    input_np_3d[index_tuple_3] /= value_number
+    assert np.allclose(input_tensor_3d.asnumpy(), input_np_3d, 0.0001, 0.0001)
+
     input_tensor_3d[index_tuple_4] //= value_number
     input_np_3d[index_tuple_4] //= value_number
     assert np.allclose(input_tensor_3d.asnumpy(), input_np_3d, 0.0001, 0.0001)
 
     input_tensor_3d[index_tuple_7] += value_number
     input_np_3d[index_tuple_7] += value_number
+    assert np.allclose(input_tensor_3d.asnumpy(), input_np_3d, 0.0001, 0.0001)
+
+    input_tensor_3d[index_tuple_8] *= value_number
+    input_np_3d[index_tuple_8] *= value_number
     assert np.allclose(input_tensor_3d.asnumpy(), input_np_3d, 0.0001, 0.0001)
 
     with pytest.raises(IndexError):
