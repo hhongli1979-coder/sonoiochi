@@ -3012,6 +3012,7 @@ class L2Normalize(PrimitiveWithInfer):
                                                   Default: 0.
         epsilon (float): A small value added for numerical stability. Default: 1e-4.
 
+
     Inputs:
         - **input_x** (Tensor) - Input to compute the normalization. Data type must be float16 or float32.
 
