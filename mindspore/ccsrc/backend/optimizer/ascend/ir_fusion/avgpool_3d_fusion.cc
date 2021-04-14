@@ -28,16 +28,7 @@ namespace mindspore {
 namespace opt {
 namespace {
 constexpr size_t k5DInferDims = 5;
-template <typename T>
-void SetTensorData(void *data, T num, size_t data_length) {
-  MS_EXCEPTION_IF_NULL(data);
-  auto tensor_data = reinterpret_cast<T *>(data);
-  MS_EXCEPTION_IF_NULL(tensor_data);
-  for (size_t index = 0; index < data_length; ++index) {
-    *tensor_data = num;
-    ++tensor_data;
-  }
-}
+constexpr size_t kC0 = 16;
 
 int64_t GetInterSection(int64_t start_1, int64_t end_1, int64_t start_2, int64_t end_2) {
   if (end_1 <= start_2) {
@@ -134,28 +125,42 @@ bool IsVectorImpl(int64_t fh, int64_t fw, int64_t kh, int64_t kw, const std::vec
 }
 
 bool IsZeroPads(const std::vector<int64_t> &pad_list) {
-  return std::all_of(pad_list.begin(), pad_list.end(), [] (int64_t item) { return item == 0; });
+  return std::all_of(pad_list.begin(), pad_list.end(), [](int64_t item) { return item == 0; });
 }
 
 AnfNodePtr ConstructFilter(const FuncGraphPtr &func_graph, const std::vector<int64_t> &pad_list, int64_t fc, int64_t kd,
-                           int64_t kh, int64_t kw, int64_t divisor_override) {
+                           int64_t kh, int64_t kw, bool ceil_mode, int64_t divisor_override) {
   MS_EXCEPTION_IF_NULL(func_graph);
   //  assit tensor 1
-  std::vector<int64_t> assit_shape = {1, fc, kd, kh, kw};  // NCDHW
+  int64_t c1 = (fc + kC0 - 1) / kC0;
+  std::vector<int64_t> assist_shape = {c1 * kd * kh * kw, 1, kC0, kC0};  // frac_z_3d
   auto infer_shape = {IntToSize(1), LongToSize(fc), LongToSize(kd), LongToSize(kh), LongToSize(kw)};
   float val = 1.0 / (kd * kh * kw);
   if (divisor_override) {
     val = 1.0 / divisor_override;
-  } else if (!IsZeroPads(pad_list)) {
+  } else if (!IsZeroPads(pad_list) || ceil_mode) {
     val = 1.0;
   }
   // create value node
-  tensor::TensorPtr tensor = std::make_shared<tensor::Tensor>(kNumberTypeFloat16, assit_shape);
-  auto mem_size = tensor->ElementsNum();
-  SetTensorData<float16>(tensor->data_c(), float16(val), mem_size);
-  auto x_abstract = std::make_shared<abstract::AbstractTensor>(kFloat16, assit_shape);
+  tensor::TensorPtr assist_tensor = std::make_shared<tensor::Tensor>(kNumberTypeFloat16, assist_shape);
+  auto tensor_data = reinterpret_cast<float16 *>(assist_tensor->data_c());
+  auto data_ptr = assist_tensor->data_c();
+  MS_EXCEPTION_IF_NULL(data_ptr);
+  std::vector<float16> half_data;
+  int64_t cnt = c1 * kd * kh * kw;
+  for (int64_t i = 0; i < cnt; ++i) {
+    for (size_t j = 0; j < kC0; ++j) {
+      for (size_t k = 0; k < kC0; ++k) {
+        float t = j == k ? val : 0;
+        *tensor_data = float16(t);
+        ++tensor_data;
+      }
+    }
+  }
+
+  auto x_abstract = std::make_shared<abstract::AbstractTensor>(kFloat16, assist_shape);
   auto kernel_graph = func_graph->cast<KernelGraphPtr>();
-  auto value_node = kernel_graph->NewValueNode(x_abstract, tensor);
+  auto value_node = kernel_graph->NewValueNode(x_abstract, assist_tensor);
   kernel_graph->AddValueNodeToGraph(value_node);
   AnfAlgo::SetOutputInferTypeAndShape({kNumberTypeFloat16}, {infer_shape}, value_node.get());
   return value_node;
@@ -163,13 +168,13 @@ AnfNodePtr ConstructFilter(const FuncGraphPtr &func_graph, const std::vector<int
 
 AnfNodePtr ConstructMultiplier(const FuncGraphPtr &func_graph, int64_t fn, int64_t fc, int64_t fd, int64_t fh,
                                int64_t fw, int64_t dd, int64_t dh, int64_t dw, int64_t kd, int64_t kh, int64_t kw,
-                               int64_t sd, int64_t sh, int64_t sw,const std::vector<int64_t> &pad_list, bool ceil_mode,
+                               int64_t sd, int64_t sh, int64_t sw, const std::vector<int64_t> &pad_list, bool ceil_mode,
                                bool count_include_pad) {
   MS_EXCEPTION_IF_NULL(func_graph);
-  //  assit tensor 1
-  std::vector<int64_t> assit_shape = {fn, fc, dd, dh, dw};  // NCDHW
+  //  assist tensor 2
+  std::vector<int64_t> assist_shape = {fn, fc, dd, dh, dw};  // NCDHW
   auto infer_shape = {LongToSize(fn), LongToSize(fc), LongToSize(dd), LongToSize(dh), LongToSize(dw)};
-  tensor::TensorPtr tensor = std::make_shared<tensor::Tensor>(kNumberTypeFloat16, assit_shape);
+  tensor::TensorPtr tensor = std::make_shared<tensor::Tensor>(kNumberTypeFloat16, assist_shape);
   auto tensor_data = reinterpret_cast<float16 *>(tensor->data_c());
   auto pad_d = pad_list[0] + pad_list[1];
   auto pad_h = pad_list[2] + pad_list[3];
@@ -178,7 +183,7 @@ AnfNodePtr ConstructMultiplier(const FuncGraphPtr &func_graph, int64_t fn, int64
   auto len_h = fh + pad_h;
   auto len_w = fw + pad_w;
   for (int64_t nn = 0; nn < fn; nn++) {
-    for (int64_t cc = 0; cc < fc; cc ++) {
+    for (int64_t cc = 0; cc < fc; cc++) {
       int64_t start_d = 0;
       for (int64_t di = 0; di < dd; di++) {
         auto v_kd = start_d + kd <= len_d ? kd : len_d - start_d;
@@ -186,7 +191,7 @@ AnfNodePtr ConstructMultiplier(const FuncGraphPtr &func_graph, int64_t fn, int64
         for (int64_t hi = 0; hi < dh; hi++) {
           auto v_kh = start_h + kh <= len_h ? kh : len_h - start_h;
           int64_t start_w = 0;
-          for (int64_t wi = 0; wi < dw ; wi++) {
+          for (int64_t wi = 0; wi < dw; wi++) {
             auto v_kw = start_w + kw < len_w ? kw : len_w - start_w;
             auto vaild_d = GetInterSection(start_d, start_d + kd, pad_list[0], pad_list[0] + fd);
             auto vaild_h = GetInterSection(start_h, start_h + kh, pad_list[2], pad_list[2] + fh);
@@ -198,13 +203,13 @@ AnfNodePtr ConstructMultiplier(const FuncGraphPtr &func_graph, int64_t fn, int64
             ++tensor_data;
             start_w += sw;
           }
+          start_h += sh;
         }
-        start_h += sh;
+        start_d += sd;
       }
-      start_d += sd;
     }
   }
-  auto x_abstract = std::make_shared<abstract::AbstractTensor>(kFloat16, assit_shape);
+  auto x_abstract = std::make_shared<abstract::AbstractTensor>(kFloat16, assist_shape);
   auto kernel_graph = func_graph->cast<KernelGraphPtr>();
   auto value_node = kernel_graph->NewValueNode(x_abstract, tensor);
   kernel_graph->AddValueNodeToGraph(value_node);
@@ -244,7 +249,7 @@ const AnfNodePtr AvgPool3DFusion::Process(const FuncGraphPtr &func_graph, const 
   if (!GetKernelSize(avg_pool_3d_node, &kd, &kh, &kw)) {
     MS_LOG(EXCEPTION) << "GetK kernel size failed";
   }
-  //strides
+  // strides
   int64_t sd;
   int64_t sh;
   int64_t sw;
@@ -261,14 +266,15 @@ const AnfNodePtr AvgPool3DFusion::Process(const FuncGraphPtr &func_graph, const 
     return nullptr;
   }
   std::vector<AnfNodePtr> new_inputs{NewValueNode(std::make_shared<Primitive>(prim::kPrimAvgPool3D->name()))};
+  (void)new_inputs.insert(new_inputs.end(), avg_pool_3d_node->inputs().begin() + 1, avg_pool_3d_node->inputs().end());
   // assit node 1
-  auto filter_node = ConstructFilter(func_graph, pad_list, fc, kd, kh, kw, divisor_override);
+  auto filter_node = ConstructFilter(func_graph, pad_list, fc, kd, kh, kw, ceil_mode, divisor_override);
   new_inputs.push_back(filter_node);
   MS_EXCEPTION_IF_NULL(filter_node);
   // assit node 2
-  if (!IsZeroPads(pad_list) && !divisor_override) {
-    auto multiplier = ConstructMultiplier(func_graph, fn, fc, fd, fh, fw, dout, dh, dw, kd, kh, kw, sd, sh,
-                                          sw, pad_list, ceil_mode, count_include_pad);
+  if ((!IsZeroPads(pad_list) || ceil_mode) && !divisor_override) {
+    auto multiplier = ConstructMultiplier(func_graph, fn, fc, fd, fh, fw, dout, dh, dw, kd, kh, kw, sd, sh, sw,
+                                          pad_list, ceil_mode, count_include_pad);
     new_inputs.push_back(multiplier);
   }
   auto new_3d = func_graph->NewCNode(new_inputs);
