@@ -25,8 +25,9 @@
 #include "src/ops/populate/populate_register.h"
 #include "src/runtime/infer_manager.h"
 #include "tools/common/node_util.h"
-
+#include "tools/converter/converter_flags.h"
 using mindspore::lite::Tensor;
+using mindspore::lite::converter::FmkType_TF;
 namespace mindspore {
 namespace lite {
 namespace {
@@ -117,7 +118,7 @@ std::vector<Tensor *> ConvertTensorToLiteTensor(MetaGraphT *graph, const std::ve
 }
 
 STATUS NodeInferShape(const std::unique_ptr<schema::CNodeT> &node, const std::vector<Tensor *> &inputs,
-                      std::vector<Tensor *> *outputs) {
+                      std::vector<Tensor *> *outputs, bool is_unknown_input_shape) {
   flatbuffers::FlatBufferBuilder fbb(kInitialSize);
   auto prim = ConvertToPrimitive(node->primitive.get(), &fbb);
   if (prim == nullptr) {
@@ -138,7 +139,11 @@ STATUS NodeInferShape(const std::unique_ptr<schema::CNodeT> &node, const std::ve
     return RET_ERROR;
   }
   parameter->quant_type_ = node->quantType;
-  parameter->infer_flag_ = true;
+  if (is_unknown_input_shape) {
+    parameter->infer_flag_ = false;
+  } else {
+    parameter->infer_flag_ = true;
+  }
   auto ret = KernelInferShape(inputs, outputs, parameter);
   fbb.Clear();
   free(parameter);
@@ -165,7 +170,40 @@ void PrintTensorShape(const std::vector<Tensor *> &input_tensors, const std::vec
 }
 }  // namespace
 
+void InferShapePass::InitSearchTensor(MetaGraphT *graph) {
+  std::vector<uint32_t> all_node_output_tensor_indexes = {};
+  tensors_.resize(graph->allTensors.size());
+  for (size_t i = 0; i < graph->nodes.size(); i++) {
+    auto &node = graph->nodes.at(i);
+    auto node_input_indexes = node->inputIndex;
+    //  init in_nodes index
+    for (size_t j = 0; j < node_input_indexes.size(); j++) {
+      tensors_[node_input_indexes[j]].in_nodes_.push_back(i);
+    }
+    auto node_output_indexes = node->outputIndex;
+    for (size_t j = 0; j < node_output_indexes.size(); j++) {
+      tensors_[node_output_indexes[j]].out_nodes_.push_back(i);
+      all_node_output_tensor_indexes.insert(all_node_output_tensor_indexes.end(), node_output_indexes.begin(),
+                                            node_output_indexes.end());
+    }
+  }
+  for (size_t i = 0; i < graph->nodes.size(); i++) {
+    auto &node = graph->nodes[i];
+    if (std::all_of(node->inputIndex.begin(), node->inputIndex.end(),
+                    [&](uint32_t index) { return !IsContain(all_node_output_tensor_indexes, index); })) {
+      infer_node_indexes_.push_back(i);
+    }
+  }
+  for (size_t i = 0; i < tensors_.size(); i++) {
+    if (tensors_[i].out_nodes_.empty()) {
+      tensors_[i].is_infer_ = true;
+    }
+  }
+}
+
 STATUS InferShapePass::Run(MetaGraphT *graph) {
+  graph_ = graph;
+  InitSearchTensor(graph);
   MS_ASSERT(graph != nullptr);
   for (auto idx : graph->inputIndex) {
     auto input_tensor = graph->allTensors[idx].get();
@@ -178,51 +216,120 @@ STATUS InferShapePass::Run(MetaGraphT *graph) {
   }
   for (auto g_input_idx : graph->inputIndex) {
     auto g_input_shape = graph->allTensors.at(g_input_idx)->dims;
-    if (std::find(g_input_shape.begin(), g_input_shape.end(), -1) != g_input_shape.end()) {
-      MS_LOG(INFO) << "InferShape shouldn't be done before runtime";
-      return RET_OK;
+    if (std::find(g_input_shape.begin(), g_input_shape.end(), -1) != g_input_shape.end() || fmk_type_ == FmkType_TF) {
+      is_unknown_input_shape_ = true;
+      if (before_switch_pass_) {
+        return RET_OK;
+      }
     }
   }
-  for (auto iter = graph->nodes.begin(); iter != graph->nodes.end(); iter++) {
-    auto &node = *iter;
+  while (!infer_node_indexes_.empty()) {
+    auto infer_node_index = infer_node_indexes_.front();
+    auto &node = graph->nodes.at(infer_node_index);
+    infer_node_indexes_.erase(infer_node_indexes_.begin());
     auto input_tensors = ConvertTensorToLiteTensor(graph, node->inputIndex, node->primitive->value.type);
-    std::vector<Tensor *> output_tensors;
-    if (input_tensors.empty() || input_tensors.size() != node->inputIndex.size()) {
-      MS_LOG(ERROR) << "convert input lite tensor error";
+    auto output_tensors = ConvertTensorToLiteTensor(graph, node->outputIndex, node->primitive->value.type);
+    if (output_tensors.empty() || output_tensors.size() != node->outputIndex.size() || input_tensors.empty() ||
+        input_tensors.size() != node->inputIndex.size()) {
+      MS_LOG(ERROR) << "convert lite tensor error";
       FreeTensors(input_tensors, output_tensors);
       return RET_INFER_ERR;
     }
-    output_tensors = ConvertTensorToLiteTensor(graph, node->outputIndex, node->primitive->value.type);
-    if (output_tensors.empty() || output_tensors.size() != node->outputIndex.size()) {
-      MS_LOG(ERROR) << "convert output lite tensor error";
-      FreeTensors(input_tensors, output_tensors);
-      return RET_INFER_ERR;
-    }
-    auto status = NodeInferShape(node, input_tensors, &output_tensors);
+    auto status = NodeInferShape(node, input_tensors, &output_tensors, is_unknown_input_shape_);
     MS_LOG(DEBUG) << "cur node:" << node->name;
-    if (status == RET_INFER_INVALID) {
+
+    if (status == RET_OK) {
+      PrintTensorShape(input_tensors, output_tensors);
+      // copy output shape to tensorT
+      for (size_t i = 0; i < output_tensors.size(); i++) {
+        auto output_dims = output_tensors[i]->shape();
+        auto &output_tensor = graph->allTensors.at(node->outputIndex[i]);
+        output_tensor->dims.swap(output_dims);
+        output_tensor->format = output_tensors[i]->format();
+        output_tensor->dataType = output_tensors[i]->data_type();
+      }
+      FreeTensors(input_tensors, output_tensors);
+    } else if (status == RET_INFER_INVALID) {
       MS_LOG(INFO) << "InferShape shouldn't be done before runtime, name: " << node->name
                    << ", type: " << schema::EnumNamePrimitiveType(node->primitive->value.type) << "flag set to false.";
+      for (size_t i = 0; i < output_tensors.size(); i++) {
+        auto &output_tensor = graph->allTensors.at(node->outputIndex[i]);
+        output_tensor->format = output_tensors[i]->format();
+        output_tensor->dataType = output_tensors[i]->data_type();
+      }
       FreeTensors(input_tensors, output_tensors);
-      return RET_INFER_INVALID;
-    } else if (status != RET_OK) {
+    } else {
       MS_LOG(WARNING) << "InferShape failed, name: " << node->name
                       << ", type: " << schema::EnumNamePrimitiveType(node->primitive->value.type);
       FreeTensors(input_tensors, output_tensors);
       return RET_INFER_ERR;
     }
-    PrintTensorShape(input_tensors, output_tensors);
-    // copy output shape to tensorT
-    for (size_t i = 0; i < output_tensors.size(); i++) {
-      auto output_dims = output_tensors[i]->shape();
-      auto &output_tensor = graph->allTensors.at(node->outputIndex[i]);
-      output_tensor->dims.swap(output_dims);
-      output_tensor->format = output_tensors[i]->format();
-      output_tensor->dataType = output_tensors[i]->data_type();
-    }
-    FreeTensors(input_tensors, output_tensors);
+
+    AddOutputNode(infer_node_index);
   }
   return RET_OK;
 }
+void InferShapePass::AddOutputNode(uint32_t infer_node_index) {
+  auto &node = graph_->nodes[infer_node_index];
+  for (size_t i = 0; i < node->outputIndex.size(); i++) {
+    auto output_tensor_node_indexes = tensors_[node->outputIndex[i]].in_nodes_;
+    tensors_[node->outputIndex[i]].is_infer_ = true;
+    for (size_t j = 0; j < output_tensor_node_indexes.size(); j++) {
+      bool flag = false;
+      auto &output_tensor_node = graph_->nodes[output_tensor_node_indexes[j]];
+      auto output_tensor_node_tensors =
+        ConvertTensorToLiteTensor(graph_, output_tensor_node->outputIndex, output_tensor_node->primitive->value.type);
+      for (size_t k = 0; k < output_tensor_node->outputIndex.size(); k++) {
+        if (graph_->allTensors.at(output_tensor_node->outputIndex[k])->dataType != kObjectTypeTensorType) {
+          if (graph_->allTensors.at(output_tensor_node->outputIndex[k])->dataType == kTypeUnknown ||
+              tensors_[output_tensor_node->outputIndex[k]].is_infer_ == false) {
+            flag = true;
+            break;
+          }
+        } else {
+          auto tensor = output_tensor_node_tensors[k];
+          auto tensor_list = reinterpret_cast<TensorList *>(tensor);
+          if (tensor_list->tensors_data_type() == kTypeUnknown) {
+            flag = true;
+            break;
+          }
+        }
+      }
+      if (flag) {
+        AddNextInferShapeNode(output_tensor_node_indexes, j);
+      }
+    }
+  }
+}
+
+void InferShapePass::AddNextInferShapeNode(std::vector<uint32_t> output_tensor_node_indexes, size_t index) {
+  auto &output_tensor_node = graph_->nodes.at(output_tensor_node_indexes[index]);
+  if (find(infer_node_indexes_.begin(), infer_node_indexes_.end(), output_tensor_node_indexes[index]) ==
+      infer_node_indexes_.end()) {
+    flatbuffers::FlatBufferBuilder fbb(kInitialSize);
+    auto prim = ConvertToPrimitive(output_tensor_node->primitive.get(), &fbb);
+    if (prim->value_type() == schema::PrimitiveType_Merge) {
+      if (std::all_of(output_tensor_node->inputIndex.begin(),
+                      output_tensor_node->inputIndex.begin() + output_tensor_node->inputIndex.size() / 2,
+                      [&](uint32_t k) { return tensors_[k].is_infer_; }) ||
+          std::all_of(output_tensor_node->inputIndex.begin() + output_tensor_node->inputIndex.size() / 2,
+                      output_tensor_node->inputIndex.end(), [&](uint32_t k) { return tensors_[k].is_infer_; })) {
+        infer_node_indexes_.push_back(output_tensor_node_indexes[index]);
+      }
+    } else {
+      bool flag = true;
+      for (size_t i = 0; i < output_tensor_node->inputIndex.size(); i++) {
+        if (!(tensors_[output_tensor_node->inputIndex[i]].is_infer_)) {
+          flag = false;
+          break;
+        }
+      }
+      if (flag) {
+        infer_node_indexes_.push_back(output_tensor_node_indexes[index]);
+      }
+    }
+  }
+}
+
 }  // namespace lite
 }  // namespace mindspore

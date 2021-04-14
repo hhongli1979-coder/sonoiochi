@@ -25,7 +25,7 @@ function Run_Converter() {
         if [ $? = 0 ]; then
             converter_result='converter tf '${model_name}' pass';echo ${converter_result} >> ${run_converter_result_file}
         else
-            converter_result='converter tf '${model_name}' failed';echo ${converter_result} >> ${run_converter_result_file};return 1
+            converter_result='converter tf '${model_name}' failed';echo ${converter_result} >> ${run_converter_result_file}
         fi
     done < ${models_tf_config}
 
@@ -41,7 +41,7 @@ function Run_Converter() {
         if [ $? = 0 ]; then
             converter_result='converter tflite '${model_name}' pass';echo ${converter_result} >> ${run_converter_result_file}
         else
-            converter_result='converter tflite '${model_name}' failed';echo ${converter_result} >> ${run_converter_result_file};return 1
+            converter_result='converter tflite '${model_name}' failed';echo ${converter_result} >> ${run_converter_result_file}
         fi
     done < ${models_tflite_config}
 
@@ -57,7 +57,7 @@ function Run_Converter() {
         if [ $? = 0 ]; then
             converter_result='converter caffe '${model_name}' pass';echo ${converter_result} >> ${run_converter_result_file}
         else
-            converter_result='converter caffe '${model_name}' failed';echo ${converter_result} >> ${run_converter_result_file};return 1
+            converter_result='converter caffe '${model_name}' failed';echo ${converter_result} >> ${run_converter_result_file}
         fi
     done < ${models_caffe_config}
 
@@ -73,7 +73,7 @@ function Run_Converter() {
         if [ $? = 0 ]; then
             converter_result='converter onnx '${model_name}' pass';echo ${converter_result} >> ${run_converter_result_file}
         else
-            converter_result='converter onnx '${model_name}' failed';echo ${converter_result} >> ${run_converter_result_file};return 1
+            converter_result='converter onnx '${model_name}' failed';echo ${converter_result} >> ${run_converter_result_file}
         fi
     done < ${models_onnx_config}
 
@@ -91,7 +91,7 @@ function Run_Converter() {
         if [ $? = 0 ]; then
             converter_result='converter mindspore '${model_name}' pass';echo ${converter_result} >> ${run_converter_result_file}
         else
-            converter_result='converter mindspore '${model_name}' failed';echo ${converter_result} >> ${run_converter_result_file};return 1
+            converter_result='converter mindspore '${model_name}' failed';echo ${converter_result} >> ${run_converter_result_file}
         fi
     done < ${models_mindspore_config}
 
@@ -107,7 +107,7 @@ function Run_Converter() {
         if [ $? = 0 ]; then
             converter_result='converter mindspore '${model_name}'_train pass';echo ${converter_result} >> ${run_converter_result_file}
         else
-            converter_result='converter mindspore '${model_name}'_train failed';echo ${converter_result} >> ${run_converter_result_file};return 1
+            converter_result='converter mindspore '${model_name}'_train failed';echo ${converter_result} >> ${run_converter_result_file}
         fi
     done < ${models_mindspore_train_config}
 
@@ -126,7 +126,7 @@ function Run_Converter() {
         if [ $? = 0 ]; then
             converter_result='converter post_training '${model_name}' pass';echo ${converter_result} >> ${run_converter_result_file}
         else
-            converter_result='converter post_training '${model_name}' failed';echo ${converter_result} >> ${run_converter_result_file};return 1
+            converter_result='converter post_training '${model_name}' failed';echo ${converter_result} >> ${run_converter_result_file}
         fi
     done < ${models_tflite_posttraining_config}
 
@@ -145,7 +145,7 @@ function Run_Converter() {
         if [ $? = 0 ]; then
             converter_result='converter post_training '${model_name}' pass';echo ${converter_result} >> ${run_converter_result_file}
         else
-            converter_result='converter post_training '${model_name}' failed';echo ${converter_result} >> ${run_converter_result_file};return 1
+            converter_result='converter post_training '${model_name}' failed';echo ${converter_result} >> ${run_converter_result_file}
         fi
     done < ${models_caffe_posttraining_config}
 
@@ -161,7 +161,7 @@ function Run_Converter() {
         if [ $? = 0 ]; then
             converter_result='converter aware_training '${model_name}' pass';echo ${converter_result} >> ${run_converter_result_file}
         else
-            converter_result='converter aware_training '${model_name}' failed';echo ${converter_result} >> ${run_converter_result_file};return 1
+            converter_result='converter aware_training '${model_name}' failed';echo ${converter_result} >> ${run_converter_result_file}
         fi
     done < ${models_tflite_awaretraining_config}
 
@@ -178,7 +178,7 @@ function Run_Converter() {
         if [ $? = 0 ]; then
             converter_result='converter weight_quant '${model_name}' pass';echo ${converter_result} >> ${run_converter_result_file}
         else
-            converter_result='converter weight_quant '${model_name}' failed';echo ${converter_result} >> ${run_converter_result_file};return 1
+            converter_result='converter weight_quant '${model_name}' failed';echo ${converter_result} >> ${run_converter_result_file}
         fi
     done < ${models_tflite_weightquant_config}
 
@@ -195,7 +195,7 @@ function Run_Converter() {
         if [ $? = 0 ]; then
             converter_result='converter weight_quant '${model_name}' pass';echo ${converter_result} >> ${run_converter_result_file}
         else
-            converter_result='converter weight_quant '${model_name}' failed';echo ${converter_result} >> ${run_converter_result_file};return 1
+            converter_result='converter weight_quant '${model_name}' failed';echo ${converter_result} >> ${run_converter_result_file}
         fi
     done < ${models_mindspore_weightquant_config}
 
@@ -230,7 +230,7 @@ function Run_Converter() {
         if [ $? = 0 ]; then
             converter_result='converter mindspore '${model_name}'_7bit pass';echo ${converter_result} >> ${run_converter_result_file}
         else
-            converter_result='converter mindspore '${model_name}'_7bit failed';echo ${converter_result} >> ${run_converter_result_file};return 1
+            converter_result='converter mindspore '${model_name}'_7bit failed';echo ${converter_result} >> ${run_converter_result_file}
         fi
         echo ${model_name}'_9bit' >> "${run_converter_log_file}"
         echo './converter_lite  --fmk=MINDIR --modelFile='${models_path}'/'${model_name}' --outputFile='${ms_models_path}'/'${model_name}'_9bit  --quantType=WeightQuant --bitNum=9 --quantWeightSize=0 --quantWeightChannel=0' >> "${run_converter_log_file}"
@@ -238,7 +238,7 @@ function Run_Converter() {
         if [ $? = 0 ]; then
             converter_result='converter mindspore '${model_name}'_9bit pass';echo ${converter_result} >> ${run_converter_result_file}
         else
-            converter_result='converter mindspore '${model_name}'_9bit failed';echo ${converter_result} >> ${run_converter_result_file};return 1
+            converter_result='converter mindspore '${model_name}'_9bit failed';echo ${converter_result} >> ${run_converter_result_file}
         fi
     done < ${models_mindspore_mixbit_config}
 
@@ -279,7 +279,7 @@ function Run_Converter() {
         if [ $? = 0 ]; then
             converter_result='converter '${model_type}' '${model_name}' pass';echo ${converter_result} >> ${run_converter_result_file}
         else
-            converter_result='converter '${model_type}' '${model_name}' failed';echo ${converter_result} >> ${run_converter_result_file};return 1
+            converter_result='converter '${model_type}' '${model_name}' failed';echo ${converter_result} >> ${run_converter_result_file}
         fi
     done < ${models_with_multiple_inputs_config}
 
@@ -320,7 +320,7 @@ function Run_Converter() {
         if [ $? = 0 ]; then
             converter_result='converter '${model_type}' '${model_name}' pass';echo ${converter_result} >> ${run_converter_result_file}
         else
-            converter_result='converter '${model_type}' '${model_name}' failed';echo ${converter_result} >> ${run_converter_result_file};return 1
+            converter_result='converter '${model_type}' '${model_name}' failed';echo ${converter_result} >> ${run_converter_result_file}
         fi
     done < ${models_for_process_only_config}
 
@@ -337,7 +337,7 @@ function Run_Converter() {
         if [ $? = 0 ]; then
             converter_result='converter fp16 '${model_name}' pass';echo ${converter_result} >> ${run_converter_result_file}
         else
-            converter_result='converter fp16 '${model_name}' failed';echo ${converter_result} >> ${run_converter_result_file};return 1
+            converter_result='converter fp16 '${model_name}' failed';echo ${converter_result} >> ${run_converter_result_file}
         fi
     done < ${models_onnx_fp16_config}
 
@@ -352,7 +352,7 @@ function Run_Converter() {
         if [ $? = 0 ]; then
             converter_result='converter fp16 '${model_name}' pass';echo ${converter_result} >> ${run_converter_result_file}
         else
-            converter_result='converter fp16 '${model_name}' failed';echo ${converter_result} >> ${run_converter_result_file};return 1
+            converter_result='converter fp16 '${model_name}' failed';echo ${converter_result} >> ${run_converter_result_file}
         fi
     done < ${models_caffe_fp16_config}
 
@@ -367,7 +367,7 @@ function Run_Converter() {
         if [ $? = 0 ]; then
             converter_result='converter fp16 '${model_name}' pass';echo ${converter_result} >> ${run_converter_result_file}
         else
-            converter_result='converter fp16 '${model_name}' failed';echo ${converter_result} >> ${run_converter_result_file};return 1
+            converter_result='converter fp16 '${model_name}' failed';echo ${converter_result} >> ${run_converter_result_file}
         fi
     done < ${models_tflite_fp16_config}
 
@@ -383,7 +383,7 @@ function Run_Converter() {
         if [ $? = 0 ]; then
             converter_result='converter fp16 '${model_name}' pass';echo ${converter_result} >> ${run_converter_result_file}
         else
-            converter_result='converter fp16 '${model_name}' failed';echo ${converter_result} >> ${run_converter_result_file};return 1
+            converter_result='converter fp16 '${model_name}' failed';echo ${converter_result} >> ${run_converter_result_file}
         fi
     done < ${models_tf_fp16_config}
 
@@ -399,7 +399,7 @@ function Run_Converter() {
       if [ $? = 0 ]; then
           converter_result='converter fp16 '${model_name}' pass';echo ${converter_result} >> ${run_converter_result_file}
       else
-          converter_result='converter fp16 '${model_name}' failed';echo ${converter_result} >> ${run_converter_result_file};return 1
+          converter_result='converter fp16 '${model_name}' failed';echo ${converter_result} >> ${run_converter_result_file}
       fi
     done < ${models_multiple_inputs_fp16_config}
 }
@@ -425,7 +425,7 @@ function Run_x86() {
         if [ $? = 0 ]; then
             run_result='x86: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='x86: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='x86: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_tf_config}
 
@@ -441,7 +441,7 @@ function Run_x86() {
         if [ $? = 0 ]; then
             run_result='x86: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='x86: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='x86: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_tflite_config}
 
@@ -457,7 +457,7 @@ function Run_x86() {
         if [ $? = 0 ]; then
             run_result='x86: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='x86: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='x86: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_caffe_config}
 
@@ -475,7 +475,7 @@ function Run_x86() {
         if [ $? = 0 ]; then
             run_result='x86: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='x86: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='x86: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_onnx_config}
 
@@ -494,7 +494,7 @@ function Run_x86() {
         if [ $? = 0 ]; then
             run_result='x86: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='x86: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='x86: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_mindspore_config}
 
@@ -510,7 +510,7 @@ function Run_x86() {
         if [ $? = 0 ]; then
             run_result='x86: '${model_name}'_train pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='x86: '${model_name}'_train failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='x86: '${model_name}'_train failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_mindspore_train_config}
 
@@ -539,7 +539,7 @@ function Run_x86() {
         if [ $? = 0 ]; then
             run_result='x86: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='x86: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='x86: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_tflite_posttraining_config}
 
@@ -557,7 +557,7 @@ function Run_x86() {
         if [ $? = 0 ]; then
             run_result='x86: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='x86: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='x86: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_caffe_posttraining_config}
 
@@ -573,7 +573,7 @@ function Run_x86() {
         if [ $? = 0 ]; then
             run_result='x86: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='x86: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='x86: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_tflite_awaretraining_config}
 
@@ -591,7 +591,7 @@ function Run_x86() {
         if [ $? = 0 ]; then
             run_result='x86: '${model_name}_weightquant' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='x86: '${model_name}_weightquant' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='x86: '${model_name}_weightquant' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_tflite_weightquant_config}
 
@@ -627,7 +627,7 @@ function Run_x86() {
         if [ $? = 0 ]; then
             run_result='x86: '${model_name}'_weightquant pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='x86: '${model_name}'_weightquant failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='x86: '${model_name}'_weightquant failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_mindspore_weightquant_config}
 
@@ -647,14 +647,14 @@ function Run_x86() {
         if [ $? = 0 ]; then
             run_result='x86: '${model_name}'_7bit pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='x86: '${model_name}'_7bit failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='x86: '${model_name}'_7bit failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
         echo './benchmark --modelFile='${ms_models_path}'/'${model_name}'_9bit.ms --inDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/'${model_name}'.ms.bin --benchmarkDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/'${model_name}'.ms.out --accuracyThreshold=${accuracy_limit_9bit}' >> "${run_x86_log_file}"
         ./benchmark --modelFile=${ms_models_path}/${model_name}_9bit.ms --inDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/${model_name}.ms.bin --benchmarkDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/${model_name}.ms.out --accuracyThreshold=${accuracy_limit_9bit} >> "${run_x86_log_file}"
         if [ $? = 0 ]; then
             run_result='x86: '${model_name}'_9bit pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='x86: '${model_name}'_9bit failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='x86: '${model_name}'_9bit failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_mindspore_mixbit_config}
 
@@ -683,7 +683,7 @@ function Run_x86() {
         if [ $? = 0 ]; then
             run_result='x86: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='x86: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='x86: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_with_multiple_inputs_config}
 
@@ -707,7 +707,7 @@ function Run_x86() {
         if [ $? = 0 ]; then
             run_result='x86: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='x86: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='x86: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_for_process_only_config}
 }
@@ -732,7 +732,7 @@ function Run_x86_sse() {
         if [ $? = 0 ]; then
             run_result='x86_sse: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='x86_sse: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='x86_sse: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_tflite_config}
 
@@ -748,7 +748,7 @@ function Run_x86_sse() {
         if [ $? = 0 ]; then
             run_result='x86_sse: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='x86_sse: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='x86_sse: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_caffe_config}
 
@@ -766,7 +766,7 @@ function Run_x86_sse() {
         if [ $? = 0 ]; then
             run_result='x86_sse: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='x86_sse: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='x86_sse: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_onnx_config}
 
@@ -785,7 +785,7 @@ function Run_x86_sse() {
         if [ $? = 0 ]; then
             run_result='x86_sse: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='x86_sse: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='x86_sse: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_mindspore_config}
 
@@ -801,7 +801,7 @@ function Run_x86_sse() {
         if [ $? = 0 ]; then
             run_result='x86_sse: '${model_name}'_train pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='x86_sse: '${model_name}'_train failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='x86_sse: '${model_name}'_train failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_mindspore_train_config}
 
@@ -830,7 +830,7 @@ function Run_x86_sse() {
         if [ $? = 0 ]; then
             run_result='x86_sse: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='x86_sse: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='x86_sse: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_tflite_posttraining_config}
 
@@ -848,7 +848,7 @@ function Run_x86_sse() {
         if [ $? = 0 ]; then
             run_result='x86_sse: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='x86_sse: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='x86_sse: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_caffe_posttraining_config}
 
@@ -864,7 +864,7 @@ function Run_x86_sse() {
         if [ $? = 0 ]; then
             run_result='x86_sse: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='x86_sse: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='x86_sse: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_tflite_awaretraining_config}
 
@@ -882,7 +882,7 @@ function Run_x86_sse() {
         if [ $? = 0 ]; then
             run_result='x86_sse: '${model_name}_weightquant' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='x86_sse: '${model_name}_weightquant' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='x86_sse: '${model_name}_weightquant' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_tflite_weightquant_config}
 
@@ -900,7 +900,7 @@ function Run_x86_sse() {
         if [ $? = 0 ]; then
             run_result='x86_sse: '${model_name}'_weightquant pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='x86_sse: '${model_name}'_weightquant failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='x86_sse: '${model_name}'_weightquant failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_mindspore_weightquant_config}
 
@@ -920,14 +920,14 @@ function Run_x86_sse() {
         if [ $? = 0 ]; then
             run_result='x86_sse: '${model_name}'_7bit pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='x86_sse: '${model_name}'_7bit failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='x86_sse: '${model_name}'_7bit failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
         echo './benchmark --modelFile='${ms_models_path}'/'${model_name}'_9bit.ms --inDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/'${model_name}'.ms.bin --benchmarkDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/'${model_name}'.ms.out --accuracyThreshold=${accuracy_limit_9bit}' >> "${run_x86_sse_log_file}"
         ./benchmark --modelFile=${ms_models_path}/${model_name}_9bit.ms --inDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/${model_name}.ms.bin --benchmarkDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/${model_name}.ms.out --accuracyThreshold=${accuracy_limit_9bit} >> "${run_x86_sse_log_file}"
         if [ $? = 0 ]; then
             run_result='x86_sse: '${model_name}'_9bit pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='x86_sse: '${model_name}'_9bit failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='x86_sse: '${model_name}'_9bit failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_mindspore_mixbit_config}
 
@@ -957,7 +957,7 @@ function Run_x86_sse() {
         if [ $? = 0 ]; then
             run_result='x86_sse: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='x86_sse: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='x86_sse: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_with_multiple_inputs_config}
 
@@ -979,7 +979,7 @@ function Run_x86_sse() {
         if [ $? = 0 ]; then
             run_result='x86_sse: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='x86_sse: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='x86_sse: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_for_process_only_config}
 }
@@ -1004,7 +1004,7 @@ function Run_x86_avx() {
         if [ $? = 0 ]; then
             run_result='x86_avx: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='x86_avx: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='x86_avx: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_tflite_config}
 
@@ -1020,7 +1020,7 @@ function Run_x86_avx() {
         if [ $? = 0 ]; then
             run_result='x86_avx: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='x86_avx: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='x86_avx: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_caffe_config}
 
@@ -1038,7 +1038,7 @@ function Run_x86_avx() {
         if [ $? = 0 ]; then
             run_result='x86_avx: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='x86_avx: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='x86_avx: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_onnx_config}
 
@@ -1057,7 +1057,7 @@ function Run_x86_avx() {
         if [ $? = 0 ]; then
             run_result='x86_avx: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='x86_avx: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='x86_avx: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_mindspore_config}
 
@@ -1073,7 +1073,7 @@ function Run_x86_avx() {
         if [ $? = 0 ]; then
             run_result='x86_avx: '${model_name}'_train pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='x86_avx: '${model_name}'_train failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='x86_avx: '${model_name}'_train failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_mindspore_train_config}
 
@@ -1102,7 +1102,7 @@ function Run_x86_avx() {
         if [ $? = 0 ]; then
             run_result='x86_avx: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='x86_avx: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='x86_avx: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_tflite_posttraining_config}
 
@@ -1120,7 +1120,7 @@ function Run_x86_avx() {
         if [ $? = 0 ]; then
             run_result='x86_avx: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='x86_avx: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='x86_avx: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_caffe_posttraining_config}
 
@@ -1136,7 +1136,7 @@ function Run_x86_avx() {
         if [ $? = 0 ]; then
             run_result='x86_avx: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='x86_avx: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='x86_avx: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_tflite_awaretraining_config}
 
@@ -1154,7 +1154,7 @@ function Run_x86_avx() {
         if [ $? = 0 ]; then
             run_result='x86_avx: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='x86_avx: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='x86_avx: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_tflite_weightquant_config}
 
@@ -1172,7 +1172,7 @@ function Run_x86_avx() {
         if [ $? = 0 ]; then
             run_result='x86_avx: '${model_name}'_weightquant pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='x86_avx: '${model_name}'_weightquant failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='x86_avx: '${model_name}'_weightquant failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_mindspore_weightquant_config}
 
@@ -1192,14 +1192,14 @@ function Run_x86_avx() {
         if [ $? = 0 ]; then
             run_result='x86_avx: '${model_name}'_7bit pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='x86_avx: '${model_name}'_7bit failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='x86_avx: '${model_name}'_7bit failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
         echo './benchmark --modelFile='${ms_models_path}'/'${model_name}'_9bit.ms --inDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/'${model_name}'.ms.bin --benchmarkDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/'${model_name}'.ms.out --accuracyThreshold=${accuracy_limit_9bit}' >> "${run_x86_avx_log_file}"
         ./benchmark --modelFile=${ms_models_path}/${model_name}_9bit.ms --inDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/input/${model_name}.ms.bin --benchmarkDataFile=/home/workspace/mindspore_dataset/mslite/models/hiai/input_output/output/${model_name}.ms.out --accuracyThreshold=${accuracy_limit_9bit} >> "${run_x86_avx_log_file}"
         if [ $? = 0 ]; then
             run_result='x86_avx: '${model_name}'_9bit pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='x86_avx: '${model_name}'_9bit failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='x86_avx: '${model_name}'_9bit failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_mindspore_mixbit_config}
 
@@ -1229,7 +1229,7 @@ function Run_x86_avx() {
         if [ $? = 0 ]; then
             run_result='x86_avx: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='x86_avx: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='x86_avx: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_with_multiple_inputs_config}
 
@@ -1251,7 +1251,7 @@ function Run_x86_avx() {
         if [ $? = 0 ]; then
             run_result='x86_avx: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='x86_avx: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='x86_avx: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_for_process_only_config}
 }
@@ -1297,7 +1297,7 @@ function Run_arm64() {
         if [ $? = 0 ]; then
             run_result='arm64: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='arm64: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='arm64: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
         # run benchmark test without clib data
         echo 'cd  /data/local/tmp/benchmark_test' > adb_run_cmd.txt
@@ -1307,7 +1307,7 @@ function Run_arm64() {
         if [ $? = 0 ]; then
             run_result='arm64: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='arm64: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='arm64: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_compatibility_config}
 
@@ -1327,7 +1327,7 @@ function Run_arm64() {
         if [ $? = 0 ]; then
             run_result='arm64: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='arm64: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='arm64: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
         # run benchmark test without clib data
         echo ${model_name} >> "${run_arm64_fp32_log_file}"
@@ -1338,7 +1338,7 @@ function Run_arm64() {
         if [ $? = 0 ]; then
             run_result='arm64: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='arm64: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='arm64: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_tf_config}
 
@@ -1356,7 +1356,7 @@ function Run_arm64() {
         if [ $? = 0 ]; then
             run_result='arm64: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='arm64: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='arm64: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
         # run benchmark test without clib data
         echo 'cd  /data/local/tmp/benchmark_test' > adb_run_cmd.txt
@@ -1366,7 +1366,7 @@ function Run_arm64() {
         if [ $? = 0 ]; then
             run_result='arm64: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='arm64: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='arm64: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_tflite_config}
 
@@ -1384,7 +1384,7 @@ function Run_arm64() {
         if [ $? = 0 ]; then
             run_result='arm64: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='arm64: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='arm64: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
         # run benchmark test without clib data
         echo ${model_name} >> "${run_arm64_fp32_log_file}"
@@ -1395,7 +1395,7 @@ function Run_arm64() {
         if [ $? = 0 ]; then
             run_result='arm64: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='arm64: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='arm64: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_caffe_config}
 
@@ -1415,7 +1415,7 @@ function Run_arm64() {
         if [ $? = 0 ]; then
             run_result='arm64: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='arm64: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='arm64: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
         # run benchmark test without clib data
         echo ${model_name} >> "${run_arm64_fp32_log_file}"
@@ -1426,7 +1426,7 @@ function Run_arm64() {
         if [ $? = 0 ]; then
             run_result='arm64: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='arm64: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='arm64: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_onnx_config}
 
@@ -1446,7 +1446,7 @@ function Run_arm64() {
         if [ $? = 0 ]; then
             run_result='arm64: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='arm64: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='arm64: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
         # run benchmark test without clib data
         echo ${model_name} >> "${run_arm64_fp32_log_file}"
@@ -1457,7 +1457,7 @@ function Run_arm64() {
         if [ $? = 0 ]; then
             run_result='arm64: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='arm64: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='arm64: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_mindspore_config}
 
@@ -1475,7 +1475,7 @@ function Run_arm64() {
         if [ $? = 0 ]; then
             run_result='arm64: '${model_name}'_train pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='arm64: '${model_name}'_train failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='arm64: '${model_name}'_train failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
         # run benchmark test without clib data
         echo ${model_name} >> "${run_arm64_fp32_log_file}"
@@ -1486,7 +1486,7 @@ function Run_arm64() {
         if [ $? = 0 ]; then
             run_result='arm64: '${model_name}'_train pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='arm64: '${model_name}'_train failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='arm64: '${model_name}'_train failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_mindspore_train_config}
 
@@ -1512,7 +1512,7 @@ function Run_arm64() {
         if [ $? = 0 ]; then
             run_result='arm64: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='arm64: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='arm64: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
         # run benchmark test without clib data
         echo ${model_name} >> "${run_arm64_fp32_log_file}"
@@ -1523,7 +1523,7 @@ function Run_arm64() {
         if [ $? = 0 ]; then
             run_result='arm64: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='arm64: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='arm64: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_tflite_posttraining_config}
 
@@ -1543,7 +1543,7 @@ function Run_arm64() {
         if [ $? = 0 ]; then
             run_result='arm64: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='arm64: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='arm64: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
         # run benchmark test without clib data
         echo ${model_name} >> "${run_arm64_fp32_log_file}"
@@ -1554,7 +1554,7 @@ function Run_arm64() {
         if [ $? = 0 ]; then
             run_result='arm64: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='arm64: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='arm64: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_caffe_posttraining_config}
 
@@ -1572,7 +1572,7 @@ function Run_arm64() {
         if [ $? = 0 ]; then
             run_result='arm64: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='arm64: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='arm64: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
         # run benchmark test without clib data
         echo ${model_name} >> "${run_arm64_fp32_log_file}"
@@ -1583,7 +1583,7 @@ function Run_arm64() {
         if [ $? = 0 ]; then
             run_result='arm64_awq: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='arm64_awq: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='arm64_awq: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_tflite_awaretraining_config}
 
@@ -1603,7 +1603,7 @@ function Run_arm64() {
         if [ $? = 0 ]; then
             run_result='arm64: '${model_name}'_weightquant pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='arm64: '${model_name}'_weightquant failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='arm64: '${model_name}'_weightquant failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_mindspore_weightquant_config}
 
@@ -1635,7 +1635,7 @@ function Run_arm64() {
         if [ $? = 0 ]; then
             run_result='arm64: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='arm64: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='arm64: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
         # run benchmark test without clib data
         echo ${model_name} >> "${run_arm64_fp32_log_file}"
@@ -1646,7 +1646,7 @@ function Run_arm64() {
         if [ $? = 0 ]; then
             run_result='arm64: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='arm64: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='arm64: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_with_multiple_inputs_config}
 
@@ -1670,7 +1670,7 @@ function Run_arm64() {
         if [ $? = 0 ]; then
             run_result='arm64: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='arm64: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='arm64: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_for_process_only_config}
 }
@@ -1713,7 +1713,7 @@ function Run_arm32() {
         if [ $? = 0 ]; then
             run_result='arm32: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='arm32: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='arm32: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
         # run benchmark test without clib data
         echo ${model_name} >> "${run_arm32_log_file}"
@@ -1724,7 +1724,7 @@ function Run_arm32() {
         if [ $? = 0 ]; then
             run_result='arm32: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='arm32: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='arm32: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_arm32_config}
 }
@@ -1782,7 +1782,7 @@ function Run_arm64_fp16() {
         if [ $? = 0 ]; then
             run_result='arm64_fp16: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='arm64_fp16: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='arm64_fp16: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_onnx_fp16_config}
 
@@ -1805,7 +1805,7 @@ function Run_arm64_fp16() {
         if [ $? = 0 ]; then
             run_result='arm64_fp16: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='arm64_fp16: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='arm64_fp16: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_caffe_fp16_config}
 
@@ -1828,7 +1828,7 @@ function Run_arm64_fp16() {
         if [ $? = 0 ]; then
             run_result='arm64_fp16: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='arm64_fp16: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='arm64_fp16: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_tflite_fp16_config}
 
@@ -1858,7 +1858,7 @@ function Run_arm64_fp16() {
         if [ $? = 0 ]; then
             run_result='arm64_fp16: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='arm64_fp16: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='arm64_fp16: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_tf_fp16_config}
 
@@ -1896,7 +1896,7 @@ function Run_arm64_fp16() {
         if [ $? = 0 ]; then
             run_result='arm64_fp16: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='arm64_fp16: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='arm64_fp16: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_multiple_inputs_fp16_config}
 }
@@ -1954,7 +1954,7 @@ function Run_gpu() {
         if [ $? = 0 ]; then
             run_result='arm64_gpu: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='arm64_gpu: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='arm64_gpu: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_gpu_fp32_config}
 
@@ -1972,7 +1972,7 @@ function Run_gpu() {
         if [ $? = 0 ]; then
             run_result='arm64_gpu_fp16: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='arm64_gpu_fp16: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='arm64_gpu_fp16: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     #sleep 1
     done < ${models_gpu_fp16_config}
@@ -1991,7 +1991,7 @@ function Run_gpu() {
         if [ $? = 0 ]; then
             run_result='arm64_gpu_weightquant: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='arm64_gpu_weightquant: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='arm64_gpu_weightquant: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     #sleep 1
     done < ${models_gpu_weightquant_config}
@@ -2051,7 +2051,7 @@ function Run_npu() {
         if [ $? = 0 ]; then
             run_result='arm64_npu: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='arm64_npu: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='arm64_npu: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_npu_config}
 }
@@ -2083,7 +2083,7 @@ function Run_x86_java() {
         if [ $? = 0 ]; then
             run_result='x86_java: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_result_file}
         else
-            run_result='x86_java: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}; return 1
+            run_result='x86_java: '${model_name}' failed'; echo ${run_result} >> ${run_benchmark_result_file}
         fi
     done < ${models_tflite_config}
 }
