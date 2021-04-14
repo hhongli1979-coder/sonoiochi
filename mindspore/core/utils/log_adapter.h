@@ -134,6 +134,7 @@ enum SubModuleId : int {
   SM_HCCL_ADPT,          // Hccl Adapter
   SM_MINDQUANTUM,        // MindQuantum
   SM_RUNTIME_FRAMEWORK,  // Runtime framework
+  SM_CXX_GRAPH_API,      // cxx graph api
   NUM_SUBMODUES          // number of submodules
 };
 

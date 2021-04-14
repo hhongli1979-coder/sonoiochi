@@ -141,7 +141,8 @@ static const char *GetSubModuleName(SubModuleId module_id) {
     "LITE",              // SM_LITE
     "HCCL_ADPT",         // SM_HCCL_ADPT
     "MINDQUANTUM",       // SM_MINDQUANTUM
-    "RUNTIME_FRAMEWORK"  // SM_RUNTIME_FRAMEWORK
+    "RUNTIME_FRAMEWORK", // SM_RUNTIME_FRAMEWORK
+    "CXX_GRAPH_API"      // SM_CXX_GRAPH_API
   };
 
   return sub_module_names[module_id % NUM_SUBMODUES];
