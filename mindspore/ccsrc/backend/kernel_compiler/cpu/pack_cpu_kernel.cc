@@ -15,7 +15,7 @@
  */
 
 #include "backend/kernel_compiler/cpu/pack_cpu_kernel.h"
-#include <thread>
+#include <common/thread_pool.h>
 #include <algorithm>
 
 namespace mindspore {
@@ -47,6 +47,10 @@ void PackCpuFwdKernel<T>::InitKernel(const CNodePtr &kernel_node) {
   for (size_t i = 0; i < output_shape.size(); i++) {
     output_size_ *= output_shape[i];
   }
+
+  if (output_size_ <= 0) {
+    MS_LOG(EXCEPTION) << "Unsupported Shape";
+  }
 }
 
 template <typename T>
@@ -62,30 +66,30 @@ bool PackCpuFwdKernel<T>::Launch(const std::vector<AddressPtr> &inputs, const st
     inputs_host_[i] = reinterpret_cast<T *>(inputs[i]->addr);
   }
 
-  // multi-threading
-  size_t input_size = output_size_;
-  size_t max_thread_num = std::max(std::thread::hardware_concurrency(), static_cast<unsigned int>(1));
-  size_t use_thread_num =
-    input_size < 128 * max_thread_num ? std::ceil(static_cast<float>(input_size / 128.0)) : max_thread_num;
-  std::vector<std::thread> threads;
-
-  if (use_thread_num < 1) {
-    use_thread_num = 1;
-  }
-
-  threads.reserve(use_thread_num);
+  // multi-threading using default thread pool
+  size_t count = output_size_;
+  size_t maxThreadNum = common::ThreadPool::GetInstance().GetSyncRunThreadNum();
+  const float blockSize = 128.0;
+  size_t threadNum = count < blockSize * maxThreadNum ? std::ceil(count / blockSize) : maxThreadNum;
+  std::vector<common::Task> tasks;
   size_t start = 0;
-  size_t batch_size = (input_size + use_thread_num - 1) / use_thread_num;
+  size_t step = (count + threadNum - 1) / threadNum;
 
-  while (start < input_size) {
-    size_t end = (start + batch_size) > input_size ? input_size : (start + batch_size);
-    threads.emplace_back(std::thread(&PackCpuFwdKernel::PackTensor, this, output, start, end));
-    start += batch_size;
+  while (start < count) {
+    size_t end = (start + step) > count ? count : start - step;
+    auto unitTask = [&, start, end]() {
+      for (size_t pos = start; pos < end; ++pos) {
+        size_t cur_input_index = pos / dims_behind_axis_ % input_num_;
+        size_t cycle_len = input_num_ * dims_behind_axis_;
+        size_t local_index = pos / cycle_len * dims_behind_axis_ + pos % cycle_len % dims_behind_axis_;
+        output[pos] = inputs_host_[cur_input_index][local_index];
+      }
+      return common::SUCCESS;
+    };
+    tasks.emplace_back(unitTask);
+    start += step;
   }
-
-  for (auto &it : threads) {
-    it.join();
-  }
+  common::ThreadPool::GetInstance().SyncRun(tasks);
   return true;
 }
 
@@ -96,16 +100,6 @@ bool PackCpuFwdKernel<T>::CheckParam(const std::vector<AddressPtr> &outputs) {
     return false;
   }
   return true;
-}
-
-template <typename T>
-void PackCpuFwdKernel<T>::PackTensor(T *output, size_t start, size_t end) {
-  for (size_t pos = start; pos < end; ++pos) {
-    size_t cur_input_index = pos / dims_behind_axis_ % input_num_;
-    size_t cycle_len = input_num_ * dims_behind_axis_;
-    size_t local_index = pos / cycle_len * dims_behind_axis_ + pos % cycle_len % dims_behind_axis_;
-    output[pos] = inputs_host_[cur_input_index][local_index];
-  }
 }
 }  // namespace kernel
 }  // namespace mindspore
