@@ -513,7 +513,7 @@ AbstractBasePtr InferImplExpandDims(const AnalysisEnginePtr &, const PrimitivePt
 
   std::vector<int64_t> shape;
   std::vector<int64_t> x_shape = x->shape()->shape();
-  shape.insert(shape.end(), x_shape.begin(), x_shape.end());
+  (void)shape.insert(shape.end(), x_shape.begin(), x_shape.end());
   auto axis = primitive->GetAttr("axis");
   auto value = GetValue<int64_t>(axis);
   if (value < -(SizeToInt(x_shape.size()) + 1) || value > SizeToInt(x_shape.size())) {
@@ -523,7 +523,7 @@ AbstractBasePtr InferImplExpandDims(const AnalysisEnginePtr &, const PrimitivePt
   if (value < 0) {
     value = value + SizeToInt(x_shape.size()) + 1;
   }
-  shape.insert(shape.begin() + value, 1);
+  (void)shape.insert(shape.begin() + value, 1);
 
   auto ret = std::make_shared<AbstractTensor>(x->element(), std::make_shared<Shape>(shape));
   return ret;
@@ -543,22 +543,6 @@ AbstractBasePtr InferImplGpuConvertToDynamicShape(const AnalysisEnginePtr &, con
 
   ShapePtr shape = std::make_shared<Shape>(inferred_shape, min_shape, max_shape);
   return std::make_shared<AbstractTensor>(input->element(), shape);
-}
-
-AbstractBasePtr InferImplDType(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                               const AbstractBasePtrList &args_spec_list) {
-  MS_EXCEPTION_IF_NULL(primitive);
-  auto op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, 1);
-  MS_EXCEPTION_IF_NULL(args_spec_list[0]);
-  auto type = args_spec_list[0]->BuildType();
-  MS_EXCEPTION_IF_NULL(type);
-  auto tensor_type = type->cast<TensorTypePtr>();
-  MS_EXCEPTION_IF_NULL(tensor_type);
-  auto value = tensor_type->element();
-  auto abstract = std::make_shared<abstract::AbstractType>(value);
-  abstract->set_value(value);
-  return abstract;
 }
 
 AbstractBasePtr InferImplLoad(const AnalysisEnginePtr &, const PrimitivePtr &primitive,

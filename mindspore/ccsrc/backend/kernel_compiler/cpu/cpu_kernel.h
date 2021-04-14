@@ -57,6 +57,7 @@ const char GROUP[] = "group";
 const char START[] = "start";
 const char LIMIT[] = "limit";
 const char DELTA[] = "delta";
+const char SORTED[] = "sorted";
 
 enum OperateType {
   ADD = 0,
@@ -69,6 +70,7 @@ enum OperateType {
   REALDIV,
   FLOORDIV,
   MOD,
+  FLOORMOD,
   NEG,
   LESS,
   ASSIGNADD,
@@ -111,6 +113,8 @@ enum OperateType {
   ASINHGRAD,
   ACOSHGRAD,
   ATAN2,
+  RINT,
+  ROUND,
 };
 
 class CPUKernel : public kernel::KernelMod {

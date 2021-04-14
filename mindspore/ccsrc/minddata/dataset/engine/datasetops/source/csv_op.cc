@@ -103,9 +103,7 @@ CsvOp::CsvParser::CsvParser(int32_t worker_id, JaggedConnector *connector, char 
       total_rows_(0),
       start_offset_(0),
       end_offset_(std::numeric_limits<int64_t>::max()),
-      err_message_("unknown") {
-  InitCsvParser();
-}
+      err_message_("unknown") {}
 
 void CsvOp::CsvParser::Reset() {
   cur_state_ = START_OF_FILE;
@@ -154,15 +152,28 @@ int CsvOp::CsvParser::PutRecord(int c) {
     err_message_ = "Number of file columns does not match the default records";
     return -1;
   }
+  Status rc;
   switch (column_default_[cur_col_]->type) {
     case CsvOp::INT:
-      Tensor::CreateScalar(std::stoi(s), &t);
+      rc = Tensor::CreateScalar(std::stoi(s), &t);
+      if (rc.IsError()) {
+        err_message_ = rc.ToString();
+        return -1;
+      }
       break;
     case CsvOp::FLOAT:
-      Tensor::CreateScalar(std::stof(s), &t);
+      rc = Tensor::CreateScalar(std::stof(s), &t);
+      if (rc.IsError()) {
+        err_message_ = rc.ToString();
+        return -1;
+      }
       break;
     default:
-      Tensor::CreateScalar(s, &t);
+      rc = Tensor::CreateScalar(s, &t);
+      if (rc.IsError()) {
+        err_message_ = rc.ToString();
+        return -1;
+      }
       break;
   }
   if (cur_col_ >= cur_row_.size()) {
@@ -200,7 +211,12 @@ int CsvOp::CsvParser::PutRow(int c) {
   total_rows_++;
   cur_col_ = 0;
 
-  rows_connector_->Add(worker_id_, std::move(cur_row_));
+  Status s = rows_connector_->Add(worker_id_, std::move(cur_row_));
+  if (s.IsError()) {
+    err_message_ = s.ToString();
+    if (s.StatusCode() == kMDInterrupted) return -2;
+    return -1;
+  }
 
   return 0;
 }
@@ -468,6 +484,7 @@ Status CsvOp::CsvParser::InitCsvParser() {
 
 Status CsvOp::LoadFile(const std::string &file, int64_t start_offset, int64_t end_offset, int32_t worker_id) {
   CsvParser csv_parser(worker_id, jagged_rows_connector_.get(), field_delim_, column_default_list_, file);
+  RETURN_IF_NOT_OK(csv_parser.InitCsvParser());
   csv_parser.SetStartOffset(start_offset);
   csv_parser.SetEndOffset(end_offset);
   std::ifstream ifs;
@@ -486,7 +503,9 @@ Status CsvOp::LoadFile(const std::string &file, int64_t start_offset, int64_t en
       // which is a 32-bit -1, it's not equal to the 8-bit -1 on Euler OS. So instead of char, we use
       // int to receive its return value.
       int chr = ifs.get();
-      if (csv_parser.ProcessMessage(chr) != 0) {
+      int err = csv_parser.ProcessMessage(chr);
+      if (err != 0) {
+        if (err == -2) return Status(kMDInterrupted);
         RETURN_STATUS_UNEXPECTED("Invalid file, failed to parse file: " + file + ":" +
                                  std::to_string(csv_parser.GetTotalRows() + 1) +
                                  ". Error message: " + csv_parser.GetErrorMessage());
@@ -589,6 +608,11 @@ Status CsvOp::CalculateNumRowsPerShard() {
 
 int64_t CsvOp::CountTotalRows(const std::string &file) {
   CsvParser csv_parser(0, jagged_rows_connector_.get(), field_delim_, column_default_list_, file);
+  Status rc = csv_parser.InitCsvParser();
+  if (rc.IsError()) {
+    MS_LOG(ERROR) << "Failed to initialize CSV Parser. Error:" << rc;
+    return 0;
+  }
   std::ifstream ifs;
   ifs.open(file, std::ifstream::in);
   if (!ifs.is_open()) {

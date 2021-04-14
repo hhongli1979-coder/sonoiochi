@@ -16,7 +16,7 @@
 
 #include <utility>
 #include "src/lite_mindrt.h"
-#include "mindrt/include/litebus.hpp"
+#include "mindrt/include/mindrt.hpp"
 
 namespace mindspore::lite {
 int LiteOpActor::CompileArrow() {
@@ -35,7 +35,7 @@ int LiteOpActor::CompileArrow() {
         continue;
       }
       auto id = out->name() + this->GetAID().Url();
-      auto arrow = std::make_shared<OpArrow>(i, id, to_input_index);
+      auto arrow = std::make_shared<OpArrow>(i, AID(id), to_input_index);
       if (arrow == nullptr) {
         MS_LOG(ERROR) << "create OpArrow failed, out kernel: " << out->name();
         return RET_ERROR;
@@ -48,21 +48,20 @@ int LiteOpActor::CompileArrow() {
 
 void LiteOpActor::AsyncOutput(OpContext<Tensor> *context) {
   for (auto op_arrow : output_op_arrows_) {
-    auto data = context->outputData_->at(op_arrow->from_output_index_);
+    auto data = context->output_data_->at(op_arrow->from_output_index_);
     Async(op_arrow->to_op_id_, &mindspore::OpActor<Tensor>::RunOpData, data, context);
   }
   return;
 }
 
+void LiteOpActor::AddResultIndex(size_t index) {
+  results_index_.push_back(index);
+  return;
+}
+
 void LiteOpActor::SetOutputData(OpContext<Tensor> *context) {
-  auto size = context->outputData_->size();
-  MS_ASSERT(size == context->results_->size());
-  for (size_t i = 0; i < size; i++) {
-    auto outputData = context->outputData_->at(i);
-    if (GetAID() == outputData->op_id_) {
-      outputData->data_ = kernel_->out_tensors()[outputData->index_];
-      context->SetResult(i, RET_OK);
-    }
+  for (auto index : results_index_) {
+    context->SetResult(index, RET_OK);
   }
 }
 

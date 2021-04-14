@@ -15,6 +15,7 @@
  */
 
 #include <vector>
+#include "tools/common/tensor_util.h"
 #include "tools/converter/ops/while.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
@@ -52,12 +53,12 @@ AbstractBasePtr WhileInfer(const abstract::AnalysisEnginePtr &, const PrimitiveP
   MS_EXCEPTION_IF_NULL(primitive);
   auto While_prim = primitive->cast<PrimWhilePtr>();
   MS_EXCEPTION_IF_NULL(While_prim);
-  auto op_name = While_prim->name();
   AbstractBasePtrList output;
   for (int64_t i = 0; i < (int64_t)input_args.size(); i++) {
-    auto shape = CheckAndConvertUtils::ConvertShapePtrToShape("input_shape" + std::to_string(i),
-                                                              input_args[i]->BuildShape(), op_name);
-    output.push_back(std::make_shared<abstract::AbstractTensor>(input_args[i]->BuildType(), shape));
+    auto shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[i]->BuildShape())[kShape];
+    auto abstract_tensor = lite::CreateTensorAbstract(shape, input_args[i]->BuildType()->type_id());
+    MS_EXCEPTION_IF_NULL(abstract_tensor);
+    output.push_back(abstract_tensor);
   }
   return std::make_shared<abstract::AbstractTuple>(output);
 }

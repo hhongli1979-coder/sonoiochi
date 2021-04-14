@@ -32,6 +32,7 @@
 #include "pipeline/jit/parse/parse_base.h"
 #include "pipeline/jit/parse/data_converter.h"
 #include "pipeline/jit/static_analysis/auto_monad.h"
+#include "pipeline/jit/static_analysis/order_enforce.h"
 #include "abstract/abstract_value.h"
 #include "pipeline/jit/static_analysis/static_analysis.h"
 #include "pipeline/jit/static_analysis/program_specialize.h"
@@ -58,10 +59,8 @@ void TaskEmitActionForMindRT(const ResourcePtr &res) {
   auto mindrt_bc_ptr = std::dynamic_pointer_cast<compile::MindRTBackend>(bc_ptr);
   MS_EXCEPTION_IF_NULL(mindrt_bc_ptr);
 
-  auto cut_list = compile::GetMsNonlinearOps();
-  auto mindrt_compile = std::make_shared<compile::GraphCompiler>(mindrt_bc_ptr, cut_list);
   // The output of graph compiler is graph id.
-  res->results()[kOutput] = mindrt_compile->CompileGraphs(res->func_graph());
+  res->results()[kOutput] = mindrt_bc_ptr->CompileGraphs(res->func_graph());
 }
 
 void ExecuteActionForMindRT(const ResourcePtr &res) {
@@ -345,6 +344,18 @@ bool AutoMonadAction(const ResourcePtr &res) {
   return true;
 }
 
+bool OrderEnforceAction(const ResourcePtr &res) {
+  if (res->manager() == nullptr) {
+    MS_LOG(EXCEPTION) << "Order-Enforce error, manager is null";
+  }
+  auto func_graph = res->func_graph();
+  if (func_graph == nullptr) {
+    MS_LOG(EXCEPTION) << "Order-Enforce error, graph is null";
+  }
+  pipeline::OrderEnforce(func_graph);
+  return true;
+}
+
 bool InferenceOptPrepareAction(const ResourcePtr &res) {
   if (res->manager() == nullptr) {
     MS_LOG(EXCEPTION) << "InferenceOptPrepare error, manager is null.";
@@ -423,7 +434,7 @@ bool OptimizeAction(const ResourcePtr &res, const std::vector<PassItem> &passes)
         MS_EXCEPTION_IF_NULL(func_graph);
         func_graph->DumpFuncGraph(fg_name);
         DumpIR(fg_name + ".ir", func_graph);
-        ExportIR(fg_name + ".dat", "", func_graph);
+        ExportIR(fg_name + ".dat", func_graph);
         MS_LOG(DEBUG) << "Dump " << fg_name << " func graph.";
       }
       counter++;
@@ -754,6 +765,7 @@ std::vector<ActionItem> GePipeline() {
   // Add opt-stage python pass stub
   actions.emplace_back(std::make_pair("py_opt", OptActionGePyStub));
   actions.emplace_back(std::make_pair("remove_value_node_duplications", RemoveValueNodeDuplicationsAction));
+  actions.emplace_back(std::make_pair("auto_monad_reorder", OrderEnforceAction));
   actions.emplace_back(std::make_pair("validate", ValidateAction));
   return actions;
 }
@@ -766,6 +778,8 @@ std::vector<ActionItem> VmPipeline() {
 
   // Add opt-stage python pass stub
   actions.emplace_back(std::make_pair("py_opt", OptActionVmPyStub));
+
+  actions.emplace_back(std::make_pair("auto_monad_reorder", OrderEnforceAction));
 
   actions.emplace_back(std::make_pair("validate", ValidateAction));
 #if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
@@ -786,6 +800,7 @@ std::vector<ActionItem> VmPipeline() {
 std::vector<ActionItem> PServerPipeline() {
   auto actions = CommonPipeline();
   actions.emplace_back(std::make_pair("optimize", VmOptimizeAction));
+  actions.emplace_back(std::make_pair("auto_monad_reorder", OrderEnforceAction));
   actions.emplace_back(std::make_pair("validate", ValidateAction));
   actions.emplace_back(std::make_pair("pserver", StartPSServerAction));
   return actions;

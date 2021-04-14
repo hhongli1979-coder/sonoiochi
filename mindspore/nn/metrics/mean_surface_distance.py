@@ -16,7 +16,7 @@
 from scipy.ndimage import morphology
 import numpy as np
 from mindspore._checkparam import Validator as validator
-from .metric import Metric
+from .metric import Metric, rearrange_inputs
 
 
 class MeanSurfaceDistance(Metric):
@@ -84,6 +84,7 @@ class MeanSurfaceDistance(Metric):
 
         return surface_distance
 
+    @rearrange_inputs
     def update(self, *inputs):
         """
         Updates the internal evaluation result 'y_pred', 'y' and 'label_idx'.
@@ -93,7 +94,7 @@ class MeanSurfaceDistance(Metric):
                     predicted binary image. 'y' is the actual binary image. 'label_idx', the data type of `label_idx`
                     is int.
 
-         Raises:
+        Raises:
             ValueError: If the number of the inputs is not 3.
         """
         if len(inputs) != 3:

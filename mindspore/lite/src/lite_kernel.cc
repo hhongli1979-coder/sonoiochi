@@ -121,25 +121,11 @@ int LiteKernel::PreProcess() {
 }
 
 int LiteKernel::PostProcess() {
-#ifdef SUPPORT_TRAIN
-  for (auto input_kernel : this->in_kernels()) {
-    MS_ASSERT(input_kernel != nullptr);
-    if (input_kernel->is_model_output()) {
-      continue;
-    }
-    auto ret = input_kernel->DecOutTensorRefCount();
-    if (0 != ret) {
-      MS_LOG(WARNING) << "DecOutTensorRefCount for kernel" << this->name() << " failed";
-    }
-  }
-  return RET_OK;
-#else
   for (auto *output : this->out_tensors()) {
     MS_ASSERT(output != nullptr);
     output->ResetRefCount();
   }
   return FreeInWorkTensor();
-#endif
 }
 
 int LiteKernel::Run(const KernelCallBack &before, const KernelCallBack &after) {
@@ -202,23 +188,25 @@ void LiteKernel::FindInoutKernels(const std::vector<kernel::LiteKernel *> &scope
   // clean io kernels
   this->in_kernels_.clear();
   this->out_kernels_.clear();
-  // find io kernels
-  for (auto *scope_kernel : scope_kernels) {
-    if (scope_kernel == this) {
-      continue;
-    }
-    for (auto *tensor : this->in_tensors_) {
-      if (lite::IsContain(scope_kernel->out_tensors(), tensor)) {
-        if (!lite::IsContain(this->in_kernels(), scope_kernel)) {
-          this->AddInKernel(scope_kernel);
-        }
+  // find io kernels, need optimize time
+  for (auto *tensor : this->in_tensors_) {
+    for (auto *scope_kernel : scope_kernels) {
+      if (scope_kernel == this) {
+        continue;
+      }
+      if (lite::IsContain(scope_kernel->out_tensors(), tensor) && !lite::IsContain(this->in_kernels(), scope_kernel)) {
+        this->AddInKernel(scope_kernel);
       }
     }
-    for (auto *tensor : this->out_tensors_) {
-      if (lite::IsContain(scope_kernel->in_tensors(), tensor)) {
-        if (!lite::IsContain(this->out_kernels(), scope_kernel)) {
-          this->AddOutKernel(scope_kernel);
-        }
+  }
+
+  for (auto *tensor : this->out_tensors_) {
+    for (auto *scope_kernel : scope_kernels) {
+      if (scope_kernel == this) {
+        continue;
+      }
+      if (lite::IsContain(scope_kernel->in_tensors(), tensor) && !lite::IsContain(this->out_kernels(), scope_kernel)) {
+        this->AddOutKernel(scope_kernel);
       }
     }
   }

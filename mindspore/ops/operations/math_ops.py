@@ -1421,6 +1421,10 @@ class SquaredDifference(_MathBinaryOp):
     When the inputs are one tensor and one scalar,
     the scalar could only be a constant.
 
+    .. math::
+
+        out_{i} = (x_{i} - y_{i}) * (x_{i} - y_{i}) = (x_{i} - y_{i})^2
+
     Inputs:
         - **input_x** (Union[Tensor, Number, bool]) - The first input is a number, or a bool,
           or a tensor whose data type is float16, float32, int32 or bool.
@@ -2237,7 +2241,7 @@ class MulNoNan(_MathBinaryOp):
     When the inputs are one tensor and one scalar, the scalar could only be a constant.
 
     Note:
-        The shapes of `input_x` and `input_y` should be same or can be broadcasted.
+        The shapes of `input_x` and `input_y` should be the same or can be broadcasted.
 
     Inputs:
         - **input_x** (Union[Tensor]) - The first input is a tensor whose data type is one of
@@ -2246,8 +2250,9 @@ class MulNoNan(_MathBinaryOp):
           flota16, float32, int32, int64 currently or scalar.
 
     Outputs:
-        Tensor, the shape is same to the shape after broadcasting,
-        the data type is the number with higher precision or higher digits in the two inputs.
+        Tensor, the shape is the same as the shape after broadcasting,
+        and the data type is the one with higher precision among the two inputs.
+
 
     Supported Platforms:
         ``Ascend``
@@ -2500,7 +2505,7 @@ class FloorMod(_MathBinaryOp):
         TypeError: If neither `input_x` nor `input_y` is a Tensor.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.array([2, 4, -1]), mindspore.int32)
@@ -2653,7 +2658,7 @@ class Acosh(PrimitiveWithInfer):
         TypeError: If `input_x` is not a Tensor.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> acosh = ops.Acosh()
@@ -2730,7 +2735,7 @@ class Asinh(PrimitiveWithInfer):
         TypeError: If `input_x` is not a Tensor.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> asinh = ops.Asinh()
@@ -3914,7 +3919,7 @@ class Round(PrimitiveWithInfer):
         TypeError: If `input_x` is not a Tensor.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
          >>> input_x = Tensor(np.array([0.8, 1.5, 2.3, 2.5, -4.5]), mindspore.float32)
@@ -3940,6 +3945,10 @@ class Round(PrimitiveWithInfer):
 class Tan(PrimitiveWithInfer):
     """
     Computes tangent of `input_x` element-wise.
+
+    .. math::
+
+        out_i = tan(x_i)
 
     Inputs:
         - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`. Data type must be
@@ -4507,8 +4516,8 @@ class MatrixInverse(PrimitiveWithInfer):
         >>> matrix_inverse = ops.MatrixInverse(adjoint=False)
         >>> output = matrix_inverse(x)
         >>> print(output)
-        [[[ 2.408438   -1.535711  ]
-          [-2.4190936   0.97356814]]
+        [[[ 2.4095483  -1.536419  ]
+          [-2.4197974   0.97401696]]
          [[-0.79111797  1.0569006 ]
           [ 0.74180895 -0.2904787 ]]]
     """
@@ -4541,11 +4550,11 @@ class IndexAdd(PrimitiveWithInfer):
     Inputs:
         - **input_x** (Parameter) - The input tensor to add to, with data type float64, float32, float16, int32, int16,
           int8, uint8.
-        - **indices** (Tensor) - The index of `input_x` on the `axis`th dimension to add to, with data type int32.
-          The `indices` must be 1D with the same size as the size of the `axis`th dimension of `input_y`. The values
-          of `indices` should be in the range of 0 to the size of the `axis`th dimension of `input_x`.
+        - **indices** (Tensor) - The index of `input_x` on the `axis` th dimension to add to, with data type int32.
+          The `indices` must be 1D with the same size as the size of the `axis` th dimension of `input_y`. The values
+          of `indices` should be in the range of 0 to the size of the `axis` th dimension of `input_x`.
         - **input_y** (Tensor) - The input tensor with the value to add. Must have same data type as `input_x`.
-          The shape must be the same as `input_x` except the `axis`th dimension.
+          The shape must be the same as `input_x` except the `axis` th dimension.
 
     Outputs:
         Tensor, has the same shape and dtype as input_x.
@@ -4557,7 +4566,7 @@ class IndexAdd(PrimitiveWithInfer):
         ValueError: If axis is out of `input_x` rank's range.
         ValueError: If `input_x` rank is not the same as `input_y` rank.
         ValueError: If size of `indices` is not equal to dimension of y[axis].
-        ValueError: If `input_y`'s shape is not the same as `input_x` except the `axis`th dimension.
+        ValueError: If `input_y`'s shape is not the same as `input_x` except the `axis` th dimension.
 
     Supported Platforms:
         ``GPU``

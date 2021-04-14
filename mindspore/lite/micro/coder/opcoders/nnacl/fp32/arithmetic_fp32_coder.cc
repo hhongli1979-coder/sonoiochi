@@ -74,7 +74,6 @@ void ArithmeticFP32Coder::InitRunFunction(int primitive_type) {
       arithmetic_run_bool_ = fun_table[i].bool_func_;
       arithmetic_opt_run_ = fun_table[i].opt_func_;
       arithmetic_opt_run_int_ = fun_table[i].opt_int_func_;
-      return;
     }
   }
   TypeId input_type_id = input_tensor_->data_type();
@@ -94,7 +93,11 @@ int ArithmeticFP32Coder::ReSize(CoderContext *const context) {
   CalcMultiplesAndStrides(arithmetic_parameter_);
   if (arithmetic_parameter_->broadcasting_) {
     outside_ = 1;
-    for (auto i = arithmetic_parameter_->ndim_ - 1; i >= 0; --i) {
+    int resize_n_index = static_cast<int>(arithmetic_parameter_->ndim_) - 1;
+    if (resize_n_index < 0) {
+      return RET_ERROR;
+    }
+    for (auto i = resize_n_index; i >= 0; --i) {
       if (arithmetic_parameter_->in_shape0_[i] != arithmetic_parameter_->in_shape1_[i]) {
         break_pos_ = i;
         break;
