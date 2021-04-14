@@ -577,6 +577,9 @@ FuncGraphPtr DFunctor::KUserDefined(const FuncGraphPtr &primal) {
 // Construct representation graph for {CNode, Index} of Primitive.
 AnfNodePtr DFunctor::MapPrimitiveToK(const CNodePtr &primitive_user, size_t index) {
   auto primal = primitive_user->input(index);
+  if (HasAbstractMonad(primal)) {
+    return primal;
+  }
   if (!IsValueNode<Primitive>(primal)) {
     MS_LOG(EXCEPTION) << "Primal graph \"" << primal->ToString() << "\" is not a ValueNode of Primitive.";
   }

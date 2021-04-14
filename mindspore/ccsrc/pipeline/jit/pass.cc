@@ -474,7 +474,7 @@ bool TransformTopGraphPass(const ResourcePtr &res) {
 
 bool PipelineSplitPass(const ResourcePtr &res) { return PipelineSplit(res); }
 
-void UpdateFuncGraphParameter(const FuncGraphPtr &func_graph) {
+void UpdateFuncGraphParameter(FuncGraphPtr func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
   std::vector<AnfNodePtr> new_paras;
   for (const auto &param : func_graph->parameters()) {
@@ -484,7 +484,7 @@ void UpdateFuncGraphParameter(const FuncGraphPtr &func_graph) {
       continue;
     }
     AbstractBasePtr par_abs = param_node->abstract();
-    if (par_abs->isa<abstract::AbstractUndetermined>() ||
+    if (par_abs->isa<abstract::AbstractUndetermined>() || par_abs->isa<abstract::AbstractMonad>() ||
         (MsContext::GetInstance()->get_param<bool>(MS_CTX_GRAD_FOR_SCALAR) && par_abs->BuildType() != nullptr &&
          par_abs->BuildType()->isa<Number>())) {
       new_paras.push_back(param_node);
@@ -493,11 +493,18 @@ void UpdateFuncGraphParameter(const FuncGraphPtr &func_graph) {
   func_graph->set_parameters(new_paras);
 }
 
+void UpdateEachFuncGraphParameter(const FuncGraphPtr &func_graph) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  for (auto &fg : func_graph->func_graphs_used_total()) {
+    UpdateFuncGraphParameter(fg);
+  }
+}
+
 bool ValidatePass(const ResourcePtr &res) {
   MS_EXCEPTION_IF_NULL(res->func_graph());
   FuncGraphPtr func_graph = res->func_graph();
   Validate(func_graph);
-  UpdateFuncGraphParameter(func_graph);
+  UpdateEachFuncGraphParameter(func_graph);
   return true;
 }
 

@@ -511,7 +511,9 @@ AbstractBasePtr InferImplMakeRange(const AnalysisEnginePtr &, const PrimitivePtr
     }
   }
 
-  return std::make_shared<AbstractTuple>(args);
+  auto abs = std::make_shared<AbstractTuple>(args);
+  abs->set_range_tuple_flag(true);
+  return abs;
 }
 
 AbstractBasePtr InferImplStopGradient(const AnalysisEnginePtr &, const PrimitivePtr &primitive,

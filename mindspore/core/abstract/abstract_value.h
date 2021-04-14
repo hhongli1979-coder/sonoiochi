@@ -379,8 +379,12 @@ class AbstractTuple : public AbstractSequeue {
   bool operator==(const AbstractTuple &other) const;
   bool operator==(const AbstractBase &other) const override;
 
+  void set_range_tuple_flag(bool range_tuple_flag) { range_tuple_flag_ = range_tuple_flag; }
+  bool range_tuple_flag() { return range_tuple_flag_; }
+
  protected:
   ValuePtr RealBuildValue() const override { return ElementsBuildValue<ValueTuple>(); }
+  bool range_tuple_flag_ = false;
 };
 using AbstractTuplePtr = std::shared_ptr<AbstractTuple>;
 

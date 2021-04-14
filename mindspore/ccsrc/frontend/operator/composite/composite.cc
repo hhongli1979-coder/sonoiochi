@@ -387,7 +387,8 @@ REGISTER_PYBIND_DEFINE(HyperMap_, ([](const py::module *m) {
                            .def(py::init<>());
                        }));
 
-FuncGraphPtr Tail::GenerateSequeueFuncGraph(const abstract::AbstractSequeuePtr &sequeue) const {
+FuncGraphPtr Tail::GenerateSequeueFuncGraph(abstract::AbstractBasePtr abstract_base) {
+  auto sequeue = abstract_base->cast<abstract::AbstractSequeuePtr>();
   MS_EXCEPTION_IF_NULL(sequeue);
 
   FuncGraphPtr ret = std::make_shared<FuncGraph>();
@@ -418,6 +419,7 @@ FuncGraphPtr Tail::GenerateSequeueFuncGraph(const abstract::AbstractSequeuePtr &
     return ret;
   }
 
+  abstract::AbstractBasePtrList abstract_list{};
   for (size_t i = 1; i < sequeue->size(); ++i) {
     if (tail_type_ == kGradAll) {
       MS_EXCEPTION_IF_NULL((*sequeue)[i]);
@@ -429,9 +431,23 @@ FuncGraphPtr Tail::GenerateSequeueFuncGraph(const abstract::AbstractSequeuePtr &
     } else {
       elems.push_back(ret->NewCNodeInOrder({NewValueNode(op), ptrTup, NewValueNode(SizeToLong(i))}));
     }
+    if (abstract_base->isa<AbstractTuple>()) {
+      auto abstract_tuple = dyn_cast<AbstractTuple>(abstract_base);
+      abstract_list.emplace_back(abstract_tuple->elements()[i]);
+    }
   }
 
-  ret->set_output(ret->NewCNodeInOrder(elems));
+  auto new_node = ret->NewCNodeInOrder(elems);
+  if (abstract_base->isa<AbstractTuple>()) {
+    auto abstract_tuple = dyn_cast<AbstractTuple>(abstract_base);
+    if (abstract_tuple->range_tuple_flag()) {
+      auto new_abstract_tuple = std::make_shared<abstract::AbstractTuple>(abstract_list);
+      MS_EXCEPTION_IF_NULL(new_abstract_tuple);
+      new_abstract_tuple->set_range_tuple_flag(true);
+      new_node->set_abstract(new_abstract_tuple);
+    }
+  }
+  ret->set_output(new_node);
   return ret;
 }
 
@@ -442,7 +458,7 @@ FuncGraphPtr Tail::GenerateFuncGraph(const AbstractBasePtrList &args_spec_list) 
 
   AbstractBasePtr a = args_spec_list[0];
   if (a->isa<AbstractTuple>() || a->isa<AbstractList>()) {
-    return GenerateSequeueFuncGraph(a->cast<abstract::AbstractSequeuePtr>());
+    return GenerateSequeueFuncGraph(a);
   }
 
   MS_LOG(EXCEPTION) << "arg0 must be AbstractTuple or AbstractList, but: " << a->ToString();

@@ -22,8 +22,78 @@
 
 namespace mindspore {
 namespace ad {
+void RemoveRangeInputs(const FuncGraphPtr &fg) {
+  FuncGraphManagerPtr mgr = Manage(fg, false);
+  MS_EXCEPTION_IF_NULL(mgr);
+  AnfNodeSet &all_nodes = mgr->all_nodes();
+  for (auto &node : all_nodes) {
+    std::vector<AnfNodePtr> new_inputs;
+    if (node->isa<CNode>()) {
+      auto cnode = node->cast<CNodePtr>();
+      auto inputs = cnode->inputs();
+      for (auto &input : inputs) {
+        AbstractBasePtr ptrBase = input->abstract();
+        if (ptrBase != nullptr && IsValueNode<FuncGraph>(inputs[0])) {
+          if (IsValueNode<prim::DoSignaturePrimitive>(input)) {
+            MS_LOG(DEBUG) << "Eliminate for range input:" << input->DebugString();
+            continue;
+          }
+          auto value = ptrBase->BuildValue();
+          auto abstract_tuple = dyn_cast<abstract::AbstractTuple>(ptrBase);
+          if (abstract_tuple != nullptr && abstract_tuple->range_tuple_flag() && value != nullptr &&
+              value->isa<ValueTuple>()) {
+            MS_LOG(DEBUG) << "Eliminate for range input:" << input->DebugString();
+            continue;
+          }
+        }
+        new_inputs.emplace_back(input);
+      }
+      cnode->set_inputs(new_inputs);
+      new_inputs.clear();
+    }
+  }
+}
+
+void UpdateFuncGraphParameter(FuncGraphPtr func_graph) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  std::vector<AnfNodePtr> new_paras;
+  for (const auto &param : func_graph->parameters()) {
+    AbstractBasePtr ptrBase = param->abstract();
+    if (ptrBase != nullptr) {
+      auto value = ptrBase->BuildValue();
+      if (value != nullptr && value->isa<ValueTuple>()) {
+        MS_LOG(DEBUG) << "Eliminate for range input:" << param->DebugString();
+        continue;
+      }
+    }
+    auto param_node = param->cast<ParameterPtr>();
+    if (param_node->has_default()) {
+      new_paras.push_back(param_node);
+      continue;
+    }
+    AbstractBasePtr par_abs = param_node->abstract();
+    if (par_abs->isa<abstract::AbstractUndetermined>() || par_abs->isa<abstract::AbstractMonad>() ||
+        (MsContext::GetInstance()->get_param<bool>(MS_CTX_GRAD_FOR_SCALAR) && par_abs->BuildType() != nullptr &&
+         par_abs->BuildType()->isa<Number>())) {
+      new_paras.push_back(param_node);
+    }
+  }
+  func_graph->set_parameters(new_paras);
+}
+
+void UpdateEachFuncGraphParameter(const FuncGraphPtr &func_graph) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  for (auto &fg : func_graph->func_graphs_used_total()) {
+    UpdateFuncGraphParameter(fg);
+  }
+}
+
 FuncGraphPtr Grad(const FuncGraphPtr &func_graph, const pipeline::ResourceBasePtr &resources, bool is_top) {
   MS_EXCEPTION_IF_NULL(func_graph);
+
+  RemoveRangeInputs(func_graph);
+  UpdateEachFuncGraphParameter(func_graph);
+
   auto gradkv = func_graph->transforms().find("grad");
   if (gradkv != func_graph->transforms().end()) {
     return gradkv->second.func_graph();

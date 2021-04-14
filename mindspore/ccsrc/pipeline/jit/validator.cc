@@ -125,13 +125,35 @@ void ValidateAbstract(const AnfNodePtr &node) {
   MS_LOG(EXCEPTION) << "Illegal type in the graph: " << ptrBase->ToString();
 }
 
+void RemoveRangeInputs(AnfNodePtr node) {
+  std::vector<AnfNodePtr> new_inputs;
+  if (node->isa<CNode>()) {
+    auto cnode = node->cast<CNodePtr>();
+    auto inputs = cnode->inputs();
+    for (const auto &input : inputs) {
+      AbstractBasePtr ptrBase = input->abstract();
+      if (ptrBase != nullptr && IsValueNode<FuncGraph>(inputs[0])) {
+        auto value = ptrBase->BuildValue();
+        if (ptrBase->isa<AbstractError>() || (value != nullptr && value->isa<Int64Imm>())) {
+          MS_LOG(DEBUG) << "Eliminate for range input:" << input->DebugString();
+          continue;
+        }
+      }
+      new_inputs.emplace_back(input);
+    }
+    cnode->set_inputs(new_inputs);
+    new_inputs.clear();
+  }
+}
+
 void Validate(const FuncGraphPtr &fg) {
   FuncGraphManagerPtr mgr = Manage(fg, false);
   MS_EXCEPTION_IF_NULL(mgr);
   AnfNodeSet &all_nodes = mgr->all_nodes();
-  for (const auto &anf_node : all_nodes) {
+  for (auto &anf_node : all_nodes) {
     ValidateOperation(anf_node);
     ValidateAbstract(anf_node);
+    RemoveRangeInputs(anf_node);
   }
 }
 }  // namespace validator
