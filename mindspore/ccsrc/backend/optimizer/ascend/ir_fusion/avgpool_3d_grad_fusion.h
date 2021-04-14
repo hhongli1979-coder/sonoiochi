@@ -26,8 +26,7 @@ namespace mindspore {
 namespace opt {
 class AvgPool3DGradFusion : public PatternProcessPass {
  public:
-  explicit AvgPool3DGradFusion(bool multigraph = true)
-      : PatternProcessPass("avg_pool_3d_grad_fusion", multigraph) {}
+  explicit AvgPool3DGradFusion(bool multigraph = true) : PatternProcessPass("avg_pool_3d_grad_fusion", multigraph) {}
   ~AvgPool3DGradFusion() override = default;
   const BaseRef DefinePattern() const override;
   const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
