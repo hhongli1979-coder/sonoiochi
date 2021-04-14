@@ -207,6 +207,7 @@ union PrimitiveType {
     ResizeGrad,
     Splice,
     LogSoftmax,
+    Custom,
 }
 
 table Abs {
@@ -1098,4 +1099,9 @@ table Splice {
 
 table LogSoftmax {
     axis: long;
+}
+
+table Custom {
+    type: string;
+    attr: [Attribute];
 }

@@ -966,6 +966,29 @@ RegistryMSOps g_zerosLikePrimitiveCreatorRegistry("ZerosLike", ZerosLikePrimitiv
 RegistryMSOps g_erfPrimitiveCreatorRegistry("Erf", ErfPrimitiveCreator);
 RegistryMSOps g_SplicePrimitiveCreatorRegistry("Splice", SplicePrimitiveCreator);
 RegistryMSOps g_LogSoftmaxPrimitiveCreatorRegistry("LogSoftmax", LogSoftmaxPrimitiveCreator);
+
+schema::PrimitiveT *CustomPrimitiveCreator(const AnfNodePtr &node) {
+  auto ms_primc = GetValueNode<std::shared_ptr<Custom>>(node);
+  auto *schema_op = new (std::nothrow) schema::CustomT();
+  if (schema_op == nullptr) {
+    return nullptr;
+  }
+  if (ms_primc->GetAttr("type") != nullptr) {
+    schema_op->type = ms_primc->get_type();
+  }
+  if (ms_primc->GetAttr("attr") != nullptr) {
+    schema_op->attr = ms_primc->get_attr();
+  }
+  auto *prim = new (std::nothrow) schema::PrimitiveT();
+  if (prim == nullptr) {
+    return nullptr;
+  }
+  prim->value.value = schema_op;
+  prim->value.type = schema::PrimitiveType_Custom;
+  return prim;
+}
+
+RegistryMSOps g_CustomPrimitiveCreatorRegistry("Custom", CustomPrimitiveCreator);
 }  // namespace lite
 }  // namespace mindspore
 
