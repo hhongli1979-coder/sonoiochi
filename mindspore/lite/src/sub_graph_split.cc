@@ -28,15 +28,136 @@ const schema::Primitive *SearchSubGraph::CreatePartialPrimitive(int64_t subgraph
   auto val_offset = schema::CreatePartialFusion(fbb, subgraph_index);
   auto prim_offset = schema::CreatePrimitive(fbb, schema::PrimitiveType_PartialFusion, val_offset.o);
   fbb.Finish(prim_offset);
-  auto tmp_buf = fbb.GetBufferPointer();
+  auto tmp_buf = fbb.GetBufferPointer(); /* free by fbb.Clear */
   auto prim_buf = reinterpret_cast<char *>(malloc(fbb.GetSize()));
+  if (prim_buf == nullptr) {
+    MS_LOG(ERROR) << "malloc primitive_buf_ failed";
+    fbb.Clear();
+    return nullptr;
+  }
   memcpy(prim_buf, tmp_buf, fbb.GetSize());
 
   auto primitive = flatbuffers::GetRoot<schema::Primitive>(prim_buf);
   fbb.Clear();
 
-  model_->node_bufs_.push_back(prim_buf);
+  model_->extra_bufs_.push_back(prim_buf);
   return std::move(primitive);
+}
+
+const schema::Primitive *SearchSubGraph::CreateTranspose() {
+  flatbuffers::FlatBufferBuilder fbb(1024);
+  auto val_offset = schema::CreateTranspose(fbb);
+  auto prim_offset = schema::CreatePrimitive(fbb, schema::PrimitiveType_Transpose, val_offset.o);
+  fbb.Finish(prim_offset);
+  auto tmp_buf = fbb.GetBufferPointer();
+  auto prim_buf = reinterpret_cast<char *>(malloc(fbb.GetSize()));
+  if (prim_buf == nullptr) {
+    MS_LOG(ERROR) << "malloc primitive_buf_ failed";
+    fbb.Clear();
+    return nullptr;
+  }
+  memcpy(prim_buf, tmp_buf, fbb.GetSize());
+
+  auto primitive = flatbuffers::GetRoot<schema::Primitive>(prim_buf);
+  fbb.Clear();
+
+  model_->extra_bufs_.push_back(prim_buf);
+  return std::move(primitive);
+}
+
+schema::Tensor *SearchSubGraph::CreateNewTensor() {
+  std::vector<uint8_t> transpose_param_data;
+  transpose_param_data.resize(16);
+  int32_t *fp32_data = reinterpret_cast<int32_t *>(transpose_param_data.data());
+  for (int i = 0; i < 4; i++) {
+    fp32_data[i] = i;
+  }
+  std::vector<int32_t> shape = {4};
+  flatbuffers::FlatBufferBuilder fbb(1024);
+  auto tensor_offset = schema::CreateTensorDirect(fbb, NodeType_ValueNode, kNumberTypeInt32, &shape,
+                                                  schema::Format_NHWC, 0, 0, &transpose_param_data);
+  fbb.Finish(tensor_offset);
+  auto buf = fbb.GetBufferPointer();
+  auto tensor_buf = reinterpret_cast<char *>(malloc(fbb.GetSize()));
+  if (tensor_buf == nullptr) {
+    MS_LOG(ERROR) << "malloc primitive_buf_ failed";
+    fbb.Clear();
+    return nullptr;
+  }
+  memcpy(tensor_buf, buf, fbb.GetSize());
+  auto tensor = flatbuffers::GetRoot<schema::Tensor>(tensor_buf);
+  fbb.Clear();
+
+  model_->extra_bufs_.push_back(tensor_buf);
+  return const_cast<schema::Tensor *>(tensor);
+}
+
+bool SearchSubGraph::NeedInsertTranspose(uint32_t input_tensor_index) {
+  if (tensors_[input_tensor_index].in_nodes_.size() == 1) {
+    return false;
+  }
+
+  int subgraph_use_in_tensor_as_input = 0;
+  for (auto subgraph : model_->sub_graphs_) {
+    std::vector<uint32_t> subgraph_inputs = subgraph->input_indices_;
+    if (std::find(subgraph_inputs.begin(), subgraph_inputs.end(), input_tensor_index) != subgraph_inputs.end()) {
+      subgraph_use_in_tensor_as_input++;
+    }
+  }
+
+  bool multi_subgraph_as_input = subgraph_use_in_tensor_as_input > 1;
+  return multi_subgraph_as_input;
+}
+
+void SearchSubGraph::InitPartialNode(Subgraph *subgraph, Model::SubGraph *main_graphs, Model::SubGraph *new_sub_graph,
+                                     Model::Node *new_partial_node) {
+  DeviceType device = subgraph->device_;
+  while (!subgraph->nodes_.empty()) {
+    uint32_t node_index = subgraph->nodes_.front();
+    new_sub_graph->node_indices_.push_back(node_index);
+    VectorErase(&main_graphs->node_indices_, node_index);
+    VectorErase(&subgraph->nodes_, node_index);
+    model_->all_nodes_[node_index]->device_type_ = device;
+  }
+
+  for (uint32_t head_index : subgraph->heads_) {
+    Model::Node *head_node = model_->all_nodes_[head_index];
+    std::vector<uint32_t> inputs = head_node->input_indices_;
+    for (auto input : inputs) {
+      if (tensors_[input].type_ == CONST) {
+        continue;
+      }
+      if (std::find(new_sub_graph->input_indices_.begin(), new_sub_graph->input_indices_.end(), input) !=
+          new_sub_graph->input_indices_.end()) {
+        continue;
+      }
+      new_sub_graph->input_indices_.insert(new_sub_graph->input_indices_.end(), input);
+      new_partial_node->input_indices_.insert(new_partial_node->input_indices_.end(), input);
+    }
+  }
+
+  for (uint32_t end_index : subgraph->ends_) {
+    Model::Node *end_node = model_->all_nodes_[end_index];
+    std::vector<uint32_t> outputs = end_node->output_indices_;
+    new_sub_graph->output_indices_.insert(new_sub_graph->output_indices_.end(), outputs.begin(), outputs.end());
+    new_partial_node->output_indices_.insert(new_partial_node->output_indices_.end(), outputs.begin(), outputs.end());
+  }
+  return;
+}
+
+void SearchSubGraph::InitTransposeNode(Model::SubGraph *new_sub_graph, Model::Node *new_partial_node) {
+  Model::SubGraph *main_graphs = model_->sub_graphs_.front();
+
+  /* init new tensor as subgraph input, partial input main subgraph output
+   * */
+
+  /* init new transpose node
+   * transpose has two input one is  shared input
+   * second   tobe  init
+   * output  is  new init tensor
+   * */
+
+  /**/
 }
 
 void SearchSubGraph::ConvertSubGraphToModel() {
@@ -46,61 +167,38 @@ void SearchSubGraph::ConvertSubGraphToModel() {
     if (subgraph.nodes_.empty()) {
       continue;
     }
-    mindspore::kernel::KERNEL_ARCH device = subgraph.device_;
 
     int new_sub_index = model_->sub_graphs_.size();
     int partial_index = model_->all_nodes_.size();
 
     Model::SubGraph *new_sub_graph = new (std::nothrow) Model::SubGraph();
     if (new_sub_graph == nullptr) {
-      MS_LOG(ERROR) << "New sub graph failed!";
+      MS_LOG(DEBUG) << "New sub graph failed!";
       return;
     }
     new_sub_graph->name_ = "Subgraph-split-" + std::to_string(new_sub_index);
 
     Model::Node *new_partial_node = new (std::nothrow) Model::Node();
     if (new_partial_node == nullptr) {
-      MS_LOG(ERROR) << "New partial node failed!";
+      MS_LOG(DEBUG) << "New partial node failed!";
       return;
-    }
-    new_partial_node->name_ = "Partial-subgraph-split-" + std::to_string(new_sub_index);
-    new_partial_node->node_type_ = mindspore::lite::NodeType_ValueNode;
-    new_partial_node->primitive_ = CreatePartialPrimitive(new_sub_index);
-
-    while (!subgraph.nodes_.empty()) {
-      uint32_t node_index = subgraph.nodes_.front();
-      new_sub_graph->node_indices_.push_back(node_index);
-      VectorErase(&main_graphs->node_indices_, node_index);
-      VectorErase(&subgraph.nodes_, node_index);
-      model_->all_nodes_[node_index]->device_type_ = device;
-    }
-
-    for (uint32_t head_index : subgraph.heads_) {
-      Model::Node *head_node = model_->all_nodes_[head_index];
-      std::vector<uint32_t> inputs = head_node->input_indices_;
-      for (auto input : inputs) {
-        if (tensors_[input].type_ == CONST) {
-          continue;
-        }
-        if (std::find(new_sub_graph->input_indices_.begin(), new_sub_graph->input_indices_.end(), input) !=
-            new_sub_graph->input_indices_.end()) {
-          continue;
-        }
-        new_sub_graph->input_indices_.insert(new_sub_graph->input_indices_.end(), input);
-        new_partial_node->input_indices_.insert(new_partial_node->input_indices_.end(), input);
-      }
-    }
-
-    for (uint32_t end_index : subgraph.ends_) {
-      Model::Node *end_node = model_->all_nodes_[end_index];
-      std::vector<uint32_t> outputs = end_node->output_indices_;
-      new_sub_graph->output_indices_.insert(new_sub_graph->output_indices_.end(), outputs.begin(), outputs.end());
-      new_partial_node->output_indices_.insert(new_partial_node->output_indices_.end(), outputs.begin(), outputs.end());
     }
 
     main_graphs->node_indices_.push_back(partial_index);
     model_->all_nodes_.push_back(std::move(new_partial_node));
     model_->sub_graphs_.push_back(std::move(new_sub_graph));
+
+    new_partial_node->name_ = "Partial-subgraph-split-" + std::to_string(new_sub_index);
+    new_partial_node->node_type_ = mindspore::lite::NodeType_ValueNode;
+    new_partial_node->primitive_ = CreatePartialPrimitive(new_sub_index);
+
+    InitPartialNode(&subgraph, main_graphs, new_sub_graph, new_partial_node);
+
+    for (uint32_t input_tensor_index : new_partial_node->input_indices_) {
+      if (NeedInsertTranspose(input_tensor_index)) {
+        InitTransposeNode();
+      }
+    }
   }
   return;
 }
@@ -134,7 +232,7 @@ void SearchSubGraph::InsertNode(uint32_t index, Subgraph *subgraph) {
   /* remove const node */
   for (int i = input.size() - 1; i >= 0; i--) {
     if (tensors_[input[i]].type_ == CONST) {
-      input.erase(input.begin() + i);
+      VectorErase(&input, input[i]);
     }
   }
 
@@ -223,12 +321,14 @@ void SearchSubGraph::InitSearchTensor() {
 }
 
 void SearchSubGraph::InitSubgraphDevice() {
-  sub_graphs_[0].device_ = kernel::KERNEL_ARCH::kCPU;
-  sub_graphs_[1].device_ = kernel::KERNEL_ARCH::kALL;
+  for (int i = 0; i < sub_graphs_.size(); i++) {
+    sub_graphs_[i].device_ = (i % 2 == 0) ? DT_CPU : DT_GPU;
+  }
+  return;
 }
 
 void SearchSubGraph::InitMainGraphDevice() {
-  kernel::KERNEL_ARCH main_device = kernel::KERNEL_ARCH::kALL;
+  DeviceType main_device = DT_GPU;
   Model::SubGraph *main_graph = model_->sub_graphs_.front();
   for (uint32_t node_index : main_graph->node_indices_) {
     Model::Node *node = model_->all_nodes_[node_index];
@@ -237,22 +337,64 @@ void SearchSubGraph::InitMainGraphDevice() {
 }
 
 void SearchSubGraph::SubgraphFusion() {
-  Subgraph new_npu_sub;
-  Subgraph &npu_sub1 = sub_graphs_[1];
-  Subgraph &npu_sub2 = sub_graphs_[2];
-  new_npu_sub.nodes_.insert(new_npu_sub.nodes_.end(), npu_sub1.nodes_.begin(), npu_sub1.nodes_.end());
-  new_npu_sub.nodes_.insert(new_npu_sub.nodes_.end(), npu_sub2.nodes_.begin(), npu_sub2.nodes_.end());
-  new_npu_sub.heads_.insert(new_npu_sub.heads_.end(), npu_sub1.heads_.begin(), npu_sub1.heads_.end());
-  new_npu_sub.heads_.insert(new_npu_sub.heads_.end(), npu_sub2.heads_.begin(), npu_sub2.heads_.end());
-  new_npu_sub.ends_.insert(new_npu_sub.ends_.end(), npu_sub1.ends_.begin(), npu_sub1.ends_.end());
-  new_npu_sub.ends_.insert(new_npu_sub.ends_.end(), npu_sub2.ends_.begin(), npu_sub2.ends_.end());
-  sub_graphs_.erase(sub_graphs_.begin() + 2);
-  sub_graphs_.erase(sub_graphs_.begin() + 1);
-  sub_graphs_.insert(sub_graphs_.end(), std::move(new_npu_sub));
+  while (sub_graphs_.size() > 2) {
+    int sub1_index = -1;
+    int sub2_index = -1;
+    for (int i = 0; i < sub_graphs_.size(); i++) {
+      sub1_index = i;
+      for (int j = i + 1; j < sub_graphs_.size(); j++) {
+        if (sub_graphs_[i].device_ == sub_graphs_[j].device_) {
+          sub2_index = j;
+          break;
+        }
+      }
+      if (sub2_index != -1) {
+        break;
+      }
+    }
+
+    MS_ASSERT(sub2_index > sub1_index);
+
+    Subgraph new_npu_sub;
+    Subgraph &npu_sub1 = sub_graphs_[sub1_index];
+    Subgraph &npu_sub2 = sub_graphs_[sub2_index];
+    new_npu_sub.nodes_.insert(new_npu_sub.nodes_.end(), npu_sub1.nodes_.begin(), npu_sub1.nodes_.end());
+    new_npu_sub.nodes_.insert(new_npu_sub.nodes_.end(), npu_sub2.nodes_.begin(), npu_sub2.nodes_.end());
+    new_npu_sub.heads_.insert(new_npu_sub.heads_.end(), npu_sub1.heads_.begin(), npu_sub1.heads_.end());
+    new_npu_sub.heads_.insert(new_npu_sub.heads_.end(), npu_sub2.heads_.begin(), npu_sub2.heads_.end());
+    new_npu_sub.ends_.insert(new_npu_sub.ends_.end(), npu_sub1.ends_.begin(), npu_sub1.ends_.end());
+    new_npu_sub.ends_.insert(new_npu_sub.ends_.end(), npu_sub2.ends_.begin(), npu_sub2.ends_.end());
+    sub_graphs_.erase(sub_graphs_.begin() + 2);
+    sub_graphs_.erase(sub_graphs_.begin() + 1);
+    sub_graphs_.insert(sub_graphs_.end(), std::move(new_npu_sub));
+  }
+
   return;
 }
 
+void SearchSubGraph::InitDeviceType() {
+  DeviceType perfer_device = DT_CPU;
+
+  if (context_->IsGpuEnabled()) {
+    perfer_device = DT_GPU;
+  }
+
+  if (context_->IsNpuEnabled()) {
+    perfer_device = DT_NPU;
+  }
+
+  for (auto &node : model_->all_nodes_) {
+    node->device_type_ = perfer_device;
+  }
+  return;
+}
 void SearchSubGraph::SubGraphSplitByOutput() {
+  InitDeviceType();
+
+  if (!context_->IsGpuEnabled()) {
+    return;
+  }
+
   InitSearchTensor();
 
   InitSearchSubGraph();

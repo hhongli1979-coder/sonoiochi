@@ -39,11 +39,11 @@ class SearchSubGraph {
     std::vector<uint32_t> heads_;
     std::vector<uint32_t> ends_;
     bool search_terminate_ = false;
-    mindspore::kernel::KERNEL_ARCH device_;
+    DeviceType device_;
   };
 
  public:
-  SearchSubGraph(Model *model, std::vector<size_t> output_nodes) {
+  SearchSubGraph(const InnerContext *context, Model *model, std::vector<size_t> output_nodes) : context_(context) {
     output_nodes_.insert(output_nodes_.end(), output_nodes.begin(), output_nodes.end());
     node_list_ = model->all_nodes_;
     model_ = reinterpret_cast<LiteModel *>(model);
@@ -55,16 +55,26 @@ class SearchSubGraph {
 
  private:
   void InitSearchTensor();
+  void InitDeviceType();
   void InitSearchSubGraph();
   void ConvertSubGraphToModel();
   void InsertNode(uint32_t index, Subgraph *subgraph);
   bool IsNodeSubGraphHead(uint32_t node_index, const std::vector<uint32_t> &ready_nodes);
-  const schema::Primitive *CreatePartialPrimitive(int64_t subgraph_index);
   void InitSubgraphDevice();
   void SubgraphFusion();
   void InitMainGraphDevice();
+  void InitTransposeNode();
+  bool NeedInsertTranspose(uint32_t input_tensor_index);
+  void InitPartialNode(Subgraph *subgraph, Model::SubGraph *main_graphs, Model::SubGraph *new_sub_graph,
+                       Model::Node *new_partial_node);
 
  private:
+  const schema::Primitive *CreatePartialPrimitive(int64_t subgraph_index);
+  const schema::Primitive *CreateNewTensor();
+  const schema::Primitive *CreateTranspose();
+
+ private:
+  const InnerContext *context_ = nullptr;
   LiteModel *model_ = nullptr;
   std::vector<Tensor> tensors_;
   std::vector<Subgraph> sub_graphs_;
