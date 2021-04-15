@@ -111,6 +111,13 @@ enum OperateType {
   ASINHGRAD,
   ACOSHGRAD,
   ATAN2,
+  SCATTERADD,
+  SCATTERSUB,
+  SCATTERMUL,
+  SCATTERDIV,
+  SCATTERMAX,
+  SCATTERMIN,
+  SCATTERUPDATE
 };
 
 class CPUKernel : public kernel::KernelMod {
