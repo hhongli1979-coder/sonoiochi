@@ -57,6 +57,49 @@ namespace {
 constexpr int kMainSubGraphIndex = 0;
 }  // namespace
 
+void Scheduler::InitSearchTensor() {
+  tensors_.resize(src_model_->all_tensors_.size());
+
+  /* Set Tensor Type */
+  for (size_t i = 0; i < tensors_.size(); i++) {
+    tensors_[i].type_ = NORMAL;
+    mindspore::schema::Tensor *src_tensor = src_model_->all_tensors_[i];
+    auto category = TensorCategory(src_tensor);
+    if (category == mindspore::lite::Tensor::Category::CONST_TENSOR ||
+        category == mindspore::lite::Tensor::Category::CONST_SCALAR) {
+      tensors_[i].type_ = CONST;
+    }
+  }
+  std::vector<uint32_t> graph_input = src_model_->sub_graphs_[0]->input_indices_;
+  for (auto in : graph_input) {
+    tensors_[in].type_ = INPUT;
+  }
+
+  /* Set Tensor In and out Node */
+  std::vector<uint32_t> all_node_output_tensor_indexes;
+  for (size_t index = 0; index < src_model_->all_nodes_.size(); index++) {
+    Model::Node *node = src_model_->all_nodes_[index];
+    std::vector<uint32_t> input = node->input_indices_;
+    for (uint32_t in : input) {
+      tensors_[in].in_nodes_.push_back(index);
+    }
+    std::vector<uint32_t> output = node->output_indices_;
+    for (uint32_t out : output) {
+      tensors_[out].out_nodes_.push_back(index);
+    }
+    all_node_output_tensor_indexes.insert(all_node_output_tensor_indexes.end(), node->output_indices_.begin(),
+                                          node->output_indices_.end());
+  }
+  for (size_t i = 0; i < src_model_->all_nodes_.size(); i++) {
+    auto node = src_model_->all_nodes_[i];
+    if (std::all_of(node->input_indices_.begin(), node->input_indices_.end(),
+                    [&](uint32_t index) { return !IsContain(all_node_output_tensor_indexes, index); })) {
+      infer_node_indexes.push_back(i);
+    }
+  }
+  return;
+}
+
 int Scheduler::Schedule(std::vector<kernel::LiteKernel *> *dst_kernels) {
 #ifdef MS_COMPILE_IOS
   PopulateRegistry::GetInstance()->IosRegisterAllOps();
@@ -79,6 +122,7 @@ int Scheduler::Schedule(std::vector<kernel::LiteKernel *> *dst_kernels) {
 #endif
 
   bool infer_shape_interrupt = false;
+  InitSearchTensor();
   auto ret = InferSubGraphShape(kMainSubGraphIndex, &infer_shape_interrupt);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "op infer shape failed.";
@@ -186,14 +230,49 @@ int Scheduler::InferPartialShape(const lite::Model::Node *node, bool *infer_shap
   return InferSubGraphShape(GetPartialGraphIndex(node->primitive_), infer_shape_interrupt);
 }
 
+void Scheduler::AddNextInferShapeNode(Model::Node *output_tensor_node, std::vector<uint32_t> output_tensor_node_indexes,
+                                      size_t index) {
+  if (find(infer_node_indexes.begin(), infer_node_indexes.end(), output_tensor_node_indexes[index]) ==
+      infer_node_indexes.end()) {
+    if (GetPrimitiveType(output_tensor_node->primitive_) == schema::PrimitiveType_Merge) {
+      if (std::all_of(output_tensor_node->input_indices_.begin(),
+                      output_tensor_node->input_indices_.begin() + output_tensor_node->input_indices_.size() / 2,
+                      [&](uint32_t k) {
+                        return tensors_[k].is_infer_ || src_tensors_->at(k)->IsConst() ||
+                               src_tensors_->at(k)->IsGraphInput();
+                      }) ||
+          std::all_of(output_tensor_node->input_indices_.begin() + output_tensor_node->input_indices_.size() / 2,
+                      output_tensor_node->input_indices_.end(), [&](uint32_t k) {
+                        return tensors_[k].is_infer_ || src_tensors_->at(k)->IsConst() ||
+                               src_tensors_->at(k)->IsGraphInput();
+                      })) {
+        infer_node_indexes.push_back(output_tensor_node_indexes[index]);
+      }
+    } else {
+      bool flag = true;
+      for (size_t i = 0; i < output_tensor_node->input_indices_.size(); i++) {
+        if (!(tensors_[index].is_infer_ || src_tensors_->at(index)->IsConst() ||
+              src_tensors_->at(index)->IsGraphInput())) {
+          flag = false;
+          break;
+        }
+      }
+      if (flag) {
+        infer_node_indexes.push_back(output_tensor_node_indexes[index]);
+      }
+    }
+  }
+}
+
 int Scheduler::InferSubGraphShape(size_t subgraph_index, bool *infer_shape_interrupt) {
   MS_ASSERT(infer_shape_interrupt != nullptr);
   MS_ASSERT(src_model_ != nullptr);
   MS_ASSERT(!src_model_->sub_graphs_.empty());
   MS_ASSERT(src_model_->sub_graphs_.size() > subgraph_index);
-  auto subgraph = src_model_->sub_graphs_.at(subgraph_index);
-  for (auto node_index : subgraph->node_indices_) {
-    auto node = src_model_->all_nodes_[node_index];
+  while (!infer_node_indexes.empty()) {
+    auto infer_node_index = infer_node_indexes.front();
+    infer_node_indexes.erase(infer_node_indexes.begin());
+    auto node = src_model_->all_nodes_[infer_node_index];
     MS_ASSERT(node != nullptr);
     auto *primitive = node->primitive_;
     if (primitive == nullptr) {
@@ -209,6 +288,32 @@ int Scheduler::InferSubGraphShape(size_t subgraph_index, bool *infer_shape_inter
     } else if (ret != RET_OK) {
       MS_LOG(ERROR) << "InferShape failed, name: " << node->name_ << ", type: " << PrimitiveTypeName(type);
       return RET_INFER_ERR;
+    }
+    for (size_t i = 0; i < node->output_indices_.size(); i++) {
+      auto output_tensor_node_indexes = tensors_[node->output_indices_[i]].in_nodes_;
+      tensors_[node->output_indices_[i]].is_infer_ = true;
+      for (size_t j = 0; j < output_tensor_node_indexes.size(); j++) {
+        bool flag = false;
+        auto output_tensor_node = src_model_->all_nodes_[output_tensor_node_indexes[j]];
+        for (size_t k = 0; k < output_tensor_node->output_indices_.size(); k++) {
+          if (src_tensors_->at(output_tensor_node->output_indices_[k])->data_type() != kObjectTypeTensorType) {
+            if (src_tensors_->at(output_tensor_node->output_indices_[k])->data_type() == kTypeUnknown ||
+                tensors_[output_tensor_node->output_indices_[k]].is_infer_ == false) {
+              flag = true;
+              break;
+            }
+          } else {
+            auto tensor_list = reinterpret_cast<TensorList *>(src_tensors_->at(output_tensor_node->output_indices_[k]));
+            if (tensor_list->tensors_data_type() == kTypeUnknown) {
+              flag = true;
+              break;
+            }
+          }
+        }
+        if (flag) {
+          AddNextInferShapeNode(output_tensor_node, output_tensor_node_indexes, j);
+        }
+      }
     }
   }
   return RET_OK;
