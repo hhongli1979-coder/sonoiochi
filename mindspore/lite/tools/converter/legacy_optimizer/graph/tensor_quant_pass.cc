@@ -73,7 +73,6 @@ STATUS ComputeDataToInt8(const std::unique_ptr<TensorT> &tensor, int32_t index) 
     weightQauntParam->zeroPoint -= 128;
     tensor->quantParams.clear();
     tensor->quantParams.emplace_back(weightQauntParam.release());
-    TensorDataType::GetInstance()->UpdateTensorType(index, TypeId::kNumberTypeUInt8);
   }
   tensor->dataType = TypeId::kNumberTypeInt8;
   if (tensor->data.empty()) {
@@ -181,7 +180,7 @@ STATUS TensorQuantPass::Run(schema::MetaGraphT *graph) {
   }
   int32_t index = 0;
   for (auto &tensor : graph->allTensors) {
-    if (tensor->quantParams.empty() || !tensor->quantParams.front()->inited) {
+    if (!quant::TensorQuantParamsInited(*tensor)) {
       index++;
       continue;
     }
@@ -190,7 +189,7 @@ STATUS TensorQuantPass::Run(schema::MetaGraphT *graph) {
       index++;
       continue;
     }
-    if (tensor->quantParams.size() != 1) {  // perchannel
+    if (tensor->quantParams.size() > 1) {  // perchannel
       status = ComputeQuantTensorPerChannel(tensor.get(), index, *graph);
       if (status != RET_OK) {
         MS_LOG(ERROR) << "compute tensor to int8 prechannel failed.";

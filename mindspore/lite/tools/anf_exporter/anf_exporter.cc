@@ -39,6 +39,9 @@
 #include "ops/op_utils.h"
 #include "tools/common/graph_util.h"
 #include "src/ops/ops_utils.h"
+#include "tools/common/node_util.h"
+#include "tools/converter/quantizer/quantize_util.h"
+#include "tools/converter/converter_context.h"
 
 using mindspore::ops::PrimitiveC;
 
@@ -51,7 +54,7 @@ std::list<CNodePtr> GetOrderedCNodes(const FuncGraphPtr fg) {
     if (node == nullptr) {
       return vecs;
     }
-    if (node->isa<CNode>()) {
+    if (node->isa<mindspore::CNode>()) {
       auto cnode = node->cast<CNodePtr>();
       auto &inputs = cnode->inputs();
       // Check if free variables used.
@@ -73,7 +76,7 @@ std::list<CNodePtr> GetOrderedCNodes(const FuncGraphPtr fg) {
   std::list<CNodePtr> cnodes;
   auto nodes = TopoSort(fg->get_return(), succ_include_fv, BelongSameGraph);
   for (const auto &node : nodes) {
-    auto cnode = dyn_cast<CNode>(node);
+    auto cnode = dyn_cast<mindspore::CNode>(node);
     if (cnode) {
       cnodes.push_back(cnode);
     }
@@ -169,7 +172,7 @@ void AnfExporter::RemoveIfMakeTuple(const CNodePtr &cnode) {
   inputs.emplace_back(cnode->input(0));
   for (size_t i = 1; i < cnode->inputs().size(); ++i) {
     AnfNodePtr input_node = cnode->input(i);
-    if (!input_node->isa<CNode>()) {
+    if (!input_node->isa<mindspore::CNode>()) {
       inputs.emplace_back(cnode->input(i));
       continue;
     }
@@ -202,7 +205,7 @@ void AnfExporter::RemoveIfDepend(const CNodePtr &cnode) {
   inputs.emplace_back(cnode->input(0));
   for (size_t i = 1; i < cnode->inputs().size(); ++i) {
     AnfNodePtr inputNode = cnode->input(i);
-    if (!inputNode->isa<CNode>()) {
+    if (!inputNode->isa<mindspore::CNode>()) {
       inputs.emplace_back(cnode->input(i));
       continue;
     }
@@ -217,7 +220,7 @@ void AnfExporter::RemoveIfDepend(const CNodePtr &cnode) {
       bool mask_out = (depend_node->inputs().size() == 3);
       for (size_t j = 1; j < depend_node->inputs().size(); ++j) {
         AnfNodePtr depend_input_node = depend_node->input(j);
-        if (depend_input_node->isa<CNode>()) {
+        if (depend_input_node->isa<mindspore::CNode>()) {
           inputs.emplace_back(depend_input_node);
           if (mask_out) {
             break;
@@ -233,9 +236,9 @@ void AnfExporter::RemoveIfDepend(const CNodePtr &cnode) {
   }
 }
 
-int AnfExporter::SetQuantOutputTensorType(const std::unique_ptr<schema::MetaGraphT> &meta_graph,
-                                          const std::shared_ptr<mindspore::Primitive> &primitive,
-                                          const std::unique_ptr<schema::CNodeT> &dst_node) {
+int AnfExporter::SetPostTrainOutputTensorType(const std::unique_ptr<schema::MetaGraphT> &meta_graph,
+                                              const std::shared_ptr<mindspore::Primitive> &primitive,
+                                              const std::unique_ptr<schema::CNodeT> &dst_node) {
   auto first_output_index = dst_node->outputIndex[0];
   auto first_tensor_output = meta_graph->allTensors[first_output_index].get();
   if (dst_node->quantType == schema::QuantType_PostTraining) {
@@ -268,81 +271,76 @@ int AnfExporter::ConvertQuantParam(const std::unique_ptr<schema::MetaGraphT> &me
   QuantParamsVector output_quant_params;
   dst_node->quantType = schema::QuantType_QUANT_NONE;
   auto quant_tensor_info_ptr = primitive->GetAttr("quant_params");
-  if (quant_tensor_info_ptr != nullptr) {
-    auto quant_param_holder = quant_tensor_info_ptr->cast<QuantParamHolderPtr>();
-    if (quant_param_holder == nullptr) {
-      MS_LOG(ERROR) << "quant param is invalid.";
-      return RET_ERROR;
-    }
-    input_quant_params = quant_param_holder->get_input_quant_params();
-    output_quant_params = quant_param_holder->get_output_quant_params();
-    dst_node->quantType = quant_param_holder->quant_type();
+  QuantParamHolderPtr quant_param_holder = nullptr;
+  if (quant_tensor_info_ptr == nullptr ||
+      (quant_param_holder = quant_tensor_info_ptr->cast<QuantParamHolderPtr>()) == nullptr) {
+    quant_param_holder = std::make_shared<QuantParamHolder>(dst_node->inputIndex.size(), dst_node->outputIndex.size());
   }
-  // add quant param
-  if (!input_quant_params.empty()) {
-    for (size_t i = 0; i < input_quant_params.size(); i++) {
-      if (i >= dst_node->inputIndex.size()) {
-        MS_LOG(INFO) << "node: " << dst_node->name << " input has " << input_quant_params.size()
-                     << " quant_params; but only " << dst_node->inputIndex.size() << " input";
-        break;
+
+  input_quant_params = quant_param_holder->get_input_quant_params();
+  output_quant_params = quant_param_holder->get_output_quant_params();
+  dst_node->quantType = quant_param_holder->quant_type();
+
+  if (dst_node->inputIndex.size() != input_quant_params.size()) {
+    MS_LOG(ERROR) << "input tensors size and quant params size are not same, " << dst_node->inputIndex.size() << " vs "
+                  << input_quant_params.size();
+    return RET_ERROR;
+  }
+
+  // convert input quant param
+  for (size_t i = 0; i < input_quant_params.size(); i++) {
+    auto activate_index = dst_node->inputIndex[i];
+    auto tensor_input = meta_graph->allTensors[activate_index].get();
+    if (tensor_input->quantParams.empty()) {
+      for (auto input_quant_param : input_quant_params[i]) {
+        auto input_quant_param_ptr = std::make_unique<schema::QuantParamT>(input_quant_param);
+        MS_LOG(DEBUG) << "[input][" << i << "]node: " << dst_node->name << " scale: " << input_quant_param_ptr->scale
+                      << " zp: " << input_quant_param_ptr->zeroPoint;
+        input_quant_param_ptr->dstDtype = tensor_input->dataType;
+        tensor_input->quantParams.emplace_back(std::move(input_quant_param_ptr));
       }
-      auto activate_index = dst_node->inputIndex[i];
-      auto tensor_input = meta_graph->allTensors[activate_index].get();
-      if (tensor_input->quantParams.empty()) {
-        for (auto input_quant_param : input_quant_params[i]) {
-          auto input_quant_param_ptr = std::make_unique<schema::QuantParamT>(input_quant_param);
-          MS_LOG(DEBUG) << "[input][" << i << "]node: " << dst_node->name << " scale: " << input_quant_param_ptr->scale
-                        << " zp: " << input_quant_param_ptr->zeroPoint;
-          input_quant_param_ptr->dstDtype = tensor_input->dataType;
-          tensor_input->quantParams.emplace_back(std::move(input_quant_param_ptr));
+    } else {
+      // reused tensor situation, check if two quant_param array are same
+      if (tensor_input->quantParams.size() != input_quant_params[i].size()) {
+        MS_LOG(ERROR) << "reused tensors quant_params size are not same, " << tensor_input->quantParams.size() << " vs "
+                      << input_quant_params.size();
+        return RET_ERROR;
+      }
+
+      for (size_t j = 0; j < tensor_input->quantParams.size(); j++) {
+        if (!quant::QuantParamEqual(*tensor_input->quantParams.at(j), input_quant_params[i][j])) {
+          MS_LOG(ERROR) << "reused tensors quant_params value are not same.";
+          return RET_ERROR;
         }
       }
-      if (!tensor_input->quantParams.empty()) {
-        int bit_num = tensor_input->quantParams.at(0)->numBits;
-        if (bit_num != 8 && bit_num != 16) {
-          auto status = DoBitPack(bit_num, tensor_input);
-          if (status != RET_OK) {
-            MS_LOG(ERROR) << "do bit pack failed. " << status;
-            return RET_ERROR;
-          }
-        }
-      }
     }
-  } else {
-    MS_LOG(DEBUG) << "node: " << dst_node->name << " input quant params is empty";
-  }
-  // output
-  if (output_quant_params.empty()) {
-    if (primitive->name() != mindspore::ops::kNameQuantDTypeCast) {
-      MS_LOG(DEBUG) << "node: " << dst_node->name << " output quant params is empty";
-    }
-  } else {
-    if (dst_node->outputIndex.size() != output_quant_params.size()) {
-      MS_LOG(INFO) << "node: " << dst_node->name << " output has " << output_quant_params.size()
-                   << " quant_params; but only " << dst_node->outputIndex.size() << " output";
-      return RET_ERROR;
-    }
-    int output_idx = 0;
-    for (const auto &output_quant_param : output_quant_params) {
-      auto output_tensor = meta_graph->allTensors[dst_node->outputIndex[output_idx]].get();
-      output_idx++;
-      for (const auto &channel_quant_param : output_quant_param) {
-        if (output_tensor->quantParams.empty() && dst_node->quantType != schema::QuantType_WeightQuant) {
-          std::unique_ptr<schema::QuantParamT> output_quant_param_ptr =
-            std::make_unique<schema::QuantParamT>(channel_quant_param);
-          MS_LOG(DEBUG) << "[output]node: " << dst_node->name << " scale: " << output_quant_param_ptr->scale
-                        << " zp: " << output_quant_param_ptr->zeroPoint;
-          output_quant_param_ptr->dstDtype = output_tensor->dataType;
-          output_tensor->quantParams.emplace_back(std::move(output_quant_param_ptr));
+    if (!tensor_input->quantParams.empty()) {
+      int bit_num = tensor_input->quantParams.at(0)->numBits;
+      if (bit_num != 8 && bit_num != 16) {
+        auto status = DoBitPack(bit_num, tensor_input);
+        if (status != RET_OK) {
+          MS_LOG(ERROR) << "do bit pack failed. " << status;
+          return RET_ERROR;
         }
       }
     }
   }
 
-  auto status = SetQuantOutputTensorType(meta_graph, primitive, dst_node);
-  if (status != RET_OK) {
-    MS_LOG(ERROR) << "set quant output tensor data type failed.";
-    return RET_ERROR;
+  // output
+  int output_idx = 0;
+  for (const auto &output_quant_param : output_quant_params) {
+    auto output_tensor = meta_graph->allTensors[dst_node->outputIndex[output_idx]].get();
+    output_idx++;
+    for (const auto &channel_quant_param : output_quant_param) {
+      if (output_tensor->quantParams.empty() && dst_node->quantType != schema::QuantType_WeightQuant) {
+        std::unique_ptr<schema::QuantParamT> output_quant_param_ptr =
+          std::make_unique<schema::QuantParamT>(channel_quant_param);
+        MS_LOG(DEBUG) << "[output]node: " << dst_node->name << " scale: " << output_quant_param_ptr->scale
+                      << " zp: " << output_quant_param_ptr->zeroPoint;
+        output_quant_param_ptr->dstDtype = output_tensor->dataType;
+        output_tensor->quantParams.emplace_back(std::move(output_quant_param_ptr));
+      }
+    }
   }
   return RET_OK;
 }
@@ -371,11 +369,12 @@ int AnfExporter::SetGraphInputIndex(const std::unique_ptr<schema::MetaGraphT> &m
   for (auto &node : subgraph_input_nodes) {
     for (auto input : node->inputIndex) {
       auto tensor = meta_graphT->allTensors[input].get();
-      if (tensor->nodeType != NodeType_CNode && tensor->data.empty()) {
-        tensor->nodeType = NodeType_ValueNode;
+      if (tensor->nodeType != lite::NodeType_CNode && tensor->data.empty()) {
+        tensor->nodeType = lite::NodeType_ValueNode;
         tensor->format = schema::Format_NHWC;
         if (!IsContain(subgraph->inputIndices, input)) {
           if (subgraph_index == kMainGraphIndex) {
+            TensorDataType::GetInstance()->UpdateGraphInputDType(meta_graphT->inputIndex.size(), tensor->dataType);
             meta_graphT->inputIndex.push_back(input);
           }
           subgraph->inputIndices.push_back(input);
@@ -398,7 +397,7 @@ int AnfExporter::SetGraphoutputIndex(const CNodePtr &cnode, const size_t subgrap
     if (input_node == nullptr) {
       MS_LOG(ERROR) << "output node is nullptr";
       return RET_NULL_PTR;
-    } else if (input_node->isa<CNode>()) {
+    } else if (input_node->isa<mindspore::CNode>()) {
       auto ret = ConvertInputCNode(input_node, return_node);
       if (ret != RET_OK) {
         MS_LOG(ERROR) << "obtain outputs failed";
@@ -414,6 +413,8 @@ int AnfExporter::SetGraphoutputIndex(const CNodePtr &cnode, const size_t subgrap
   }
   for (unsigned int &i : return_node->inputIndex) {
     if (subgraph_index == kMainGraphIndex) {
+      auto &tensor = meta_graphT->allTensors.at(i);
+      TensorDataType::GetInstance()->UpdateGraphOutputDType(meta_graphT->inputIndex.size(), tensor->dataType);
       meta_graphT->outputIndex.push_back(i);
     }
     meta_graphT->subGraph.at(subgraph_index)->outputIndices.push_back(i);
@@ -433,13 +434,13 @@ int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<sc
   int ret = RET_OK;
   auto cnodes = GetOrderedCNodes(func_graph);
   for (const auto &cnode : cnodes) {
-    auto prim = GetValueNode<std::shared_ptr<Primitive>>(cnode->input(0));
+    auto prim = GetValueNode<std::shared_ptr<mindspore::Primitive>>(cnode->input(0));
     schema::PrimitiveT *primT = nullptr;
     if (prim == nullptr) {
       auto fg = GetValueNode<FuncGraphPtr>(cnode->input(0));
       if (fg != nullptr) {
         auto partial_cnode = CreatePartialCnode(fg, cnode);
-        prim = GetValueNode<std::shared_ptr<Primitive>>(partial_cnode->input(0));
+        prim = GetValueNode<std::shared_ptr<mindspore::Primitive>>(partial_cnode->input(0));
         primT = GetPrimitiveT(partial_cnode->input(0));
         MS_ASSERT(primT != nullptr);
         auto pos = fg_subgraph_map_.find(fg);
@@ -504,6 +505,13 @@ int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<sc
       MS_LOG(ERROR) << "ConvertQuantParam failed";
       break;
     }
+
+    auto status = SetPostTrainOutputTensorType(meta_graphT, prim, node);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "set quant output tensor data type failed.";
+      break;
+    }
+
     meta_graphT->nodes.push_back(std::move(node));
     meta_graphT->subGraph.at(subgraph_index)->nodeIndices.push_back(node_idx_++);
   }
@@ -740,7 +748,7 @@ int AnfExporter::ProcessTensor(const ValueNodePtr &value_node, std::unique_ptr<s
                        [](const int64_t &value) { return static_cast<int32_t>(value); });
   (*schema_tensor)->dims = dims;
   if (train_flag_ && (*schema_tensor)->dims.empty()) (*schema_tensor)->dims = {1};
-  (*schema_tensor)->nodeType = NodeType_ValueNode;
+  (*schema_tensor)->nodeType = lite::NodeType_ValueNode;
   auto data = value->cast<tensor::TensorPtr>();
   (*schema_tensor)->data.resize(data->Size());
   (*schema_tensor)->format = schema::Format_NHWC;
@@ -775,7 +783,7 @@ int AnfExporter::ProcessInt32OrInt64Imm(const ValueNodePtr &value_node, std::uni
   // data of int64 is converted to int32 here.
   (*schema_tensor)->dataType = kNumberTypeInt32;
   (*schema_tensor)->dims = {1};
-  (*schema_tensor)->nodeType = NodeType_ValueNode;
+  (*schema_tensor)->nodeType = lite::NodeType_ValueNode;
   int real_data = opt::CastToInt(value).front();
   (*schema_tensor)->data.resize(sizeof(int32_t));
   ret = memcpy_s((*schema_tensor)->data.data(), sizeof(int32_t), &real_data, sizeof(int32_t));
@@ -796,7 +804,7 @@ void AnfExporter::ProcessBoolImm(const ValueNodePtr &value_node, std::unique_ptr
   auto typePtr = abstractScalar->GetTypeTrack();
   (*schema_tensor)->dataType = typePtr->type_id();
   (*schema_tensor)->dims = {1};
-  (*schema_tensor)->nodeType = NodeType_ValueNode;
+  (*schema_tensor)->nodeType = lite::NodeType_ValueNode;
   auto data = value->cast<mindspore::BoolImmPtr>();
   (*schema_tensor)->data.emplace_back(data->value());
   node_id_map_[value_node->fullname_with_scope()] = meta_graphT->allTensors.size();
@@ -814,7 +822,7 @@ int AnfExporter::ProcessNumber(const ValueNodePtr &value_node, schema::TensorT *
   }
   schema_tensor->dataType = kNumberTypeInt32;
   schema_tensor->dims = {1};
-  schema_tensor->nodeType = NodeType_ValueNode;
+  schema_tensor->nodeType = lite::NodeType_ValueNode;
   node_id_map_[value_node->fullname_with_scope()] = meta_graphT->allTensors.size();
   output_cnode->inputIndex.emplace_back(meta_graphT->allTensors.size());
   meta_graphT->allTensors.emplace_back(schema_tensor);
@@ -824,7 +832,7 @@ void AnfExporter::ProcessInt(const ValueNodePtr &value_node, std::unique_ptr<sch
                              schema::CNodeT *output_cnode, const std::unique_ptr<schema::MetaGraphT> &meta_graphT) {
   (*schema_tensor)->dataType = kNumberTypeInt32;
   (*schema_tensor)->dims = {1};
-  (*schema_tensor)->nodeType = NodeType_ValueNode;
+  (*schema_tensor)->nodeType = lite::NodeType_ValueNode;
   (*schema_tensor)->data.emplace_back(kNumberTypeInt32);
   node_id_map_[value_node->fullname_with_scope()] = meta_graphT->allTensors.size();
   output_cnode->inputIndex.emplace_back(meta_graphT->allTensors.size());
@@ -854,7 +862,7 @@ int AnfExporter::ProcessValueSequence(const ValueNodePtr &value_node, std::uniqu
     }
     (*schema_tensor)->dataType = kNumberTypeInt32;
     (*schema_tensor)->dims = {static_cast<int32_t>(shape.size())};
-    (*schema_tensor)->nodeType = NodeType_ValueNode;
+    (*schema_tensor)->nodeType = lite::NodeType_ValueNode;
     (*schema_tensor)->data.resize(shape.size() * sizeof(int));
     ret = memcpy_s((*schema_tensor)->data.data(), shape.size() * sizeof(int32_t), shape.data(),
                    shape.size() * sizeof(int32_t));
@@ -946,7 +954,7 @@ int AnfExporter::SetOpInputNode(const CNodePtr &cnode, const std::unique_ptr<sch
   bool is_graph_input = false;
   for (size_t i = 1; i < cnode->inputs().size(); i++) {
     auto input_node = cnode->input(i);
-    if (input_node->isa<CNode>()) {
+    if (input_node->isa<mindspore::CNode>()) {
       auto ret = ConvertInputCNode(input_node, fb_node);
       if (ret != RET_OK) {
         MS_LOG(ERROR) << "ConvertInputCNode failed";
@@ -989,20 +997,18 @@ void AnfExporter::SetOpOutputNode(const CNodePtr &cnode, const std::unique_ptr<s
       return;
     }
     auto elements = tuple->elements();
-    for (size_t i = 0; i < elements.size(); i++) {
+    for (size_t i = 0; i < lite::GetCNodeOutputsSize(cnode, train_flag_); i++) {
       auto msTensor = new (std::nothrow) schema::TensorT();
       if (msTensor == nullptr) {
         MS_LOG(ERROR) << "new msTensor failed";
         return;
       }
-      msTensor->nodeType = NodeType_CNode;
+      msTensor->nodeType = lite::NodeType_ValueNode;
       fb_node->outputIndex.emplace_back(meta_graphT->allTensors.size());
       if (train_flag_) {
         std::string name = cnode_name + "_o:" + std::to_string(i);
         node_id_map_[name] = meta_graphT->allTensors.size();
         meta_graphT->allTensors.emplace_back(msTensor);
-        if (opt::CheckPrimitiveType(cnode, prim::kPrimConv2DFusion) || opt::CheckPrimitiveType(cnode, prim::kPrimAdam))
-          break;
       } else {
         if (elements.size() == 1) {
           node_id_map_[cnode_name] = meta_graphT->allTensors.size();
@@ -1045,7 +1051,7 @@ void AnfExporter::SetOpOutputNode(const CNodePtr &cnode, const std::unique_ptr<s
       type = typePtr->type_id();
     }
     ms_tensor->dataType = type;
-    ms_tensor->nodeType = NodeType_CNode;
+    ms_tensor->nodeType = lite::NodeType_ValueNode;
     ms_tensor->name = cnode_name;
     fb_node->outputIndex.emplace_back(meta_graphT->allTensors.size());
     node_id_map_[cnode_name] = meta_graphT->allTensors.size();

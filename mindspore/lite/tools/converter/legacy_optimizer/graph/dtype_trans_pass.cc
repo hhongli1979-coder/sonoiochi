@@ -23,6 +23,7 @@
 #include "tools/converter/converter_context.h"
 #include "src/common/common.h"
 #include "src/common/utils.h"
+#include "tools/converter/quantizer/quantize_util.h"
 
 namespace mindspore {
 namespace lite {
@@ -61,15 +62,16 @@ STATUS DTypeTransPass::DoModelInputDTypeTrans(schema::MetaGraphT *graph) {
     MS_LOG(ERROR) << "Invalid inputDataType: " << this->input_data_dtype;
     return RET_ERROR;
   }
-  for (auto graph_in_idx : graph_in_idxes) {
+  for (size_t i = 0; i < graph_in_idxes.size(); i++) {
+    size_t graph_in_idx = graph_in_idxes.at(i);
     MS_ASSERT(graph_in_idx < graph->allTensors.size());
     auto &tensor = graph->allTensors.at(graph_in_idx);
-    if (tensor->quantParams.empty() || !tensor->quantParams.front()->inited) {
+    if (!quant::TensorQuantParamsInited(*tensor)) {
       continue;
     }
     int32_t tensor_data_type = this->input_data_dtype != TypeId::kTypeUnknown
                                  ? this->input_data_dtype
-                                 : TensorDataType::GetInstance()->GetTensorType(graph_in_idx);
+                                 : TensorDataType::GetInstance()->GetGraphInputDType(i);
     for (auto iter = graph->nodes.begin(); iter != graph->nodes.end(); iter++) {
       auto node_name = (*iter)->name;
       for (size_t input_indexidx = 0; input_indexidx < (*iter)->inputIndex.size(); input_indexidx++) {
@@ -101,7 +103,8 @@ STATUS DTypeTransPass::DoModelOutputDTypeTrans(schema::MetaGraphT *graph) {
     return RET_ERROR;
   }
   auto &graph_out_idxes = graph->outputIndex;
-  for (auto graph_out_idx : graph_out_idxes) {
+  for (size_t i = 0; i < graph_out_idxes.size(); i++) {
+    size_t graph_out_idx = graph_out_idxes.at(i);
     MS_ASSERT(graph_out_idx < graph->allTensors.size());
     auto &tensor = graph->allTensors.at(graph_out_idx);
     if (tensor->quantParams.empty() || !tensor->quantParams.front()->inited) {
@@ -109,7 +112,7 @@ STATUS DTypeTransPass::DoModelOutputDTypeTrans(schema::MetaGraphT *graph) {
     }
     int32_t tensor_data_type = this->output_data_dtype != TypeId::kTypeUnknown
                                  ? this->output_data_dtype
-                                 : TensorDataType::GetInstance()->GetTensorType(graph_out_idx);
+                                 : TensorDataType::GetInstance()->GetGraphOutputDType(i);
     for (auto iter = graph->nodes.begin(); iter != graph->nodes.end(); iter++) {
       auto node_name = (*iter)->name;
       MS_ASSERT(node != nullptr);
@@ -139,6 +142,7 @@ STATUS DTypeTransPass::InsetDTypeTransNodeForWrongDtypeQuantOp(schema::MetaGraph
   // insert fp32 to int8 before
   for (size_t i = 0; i < (**iter)->inputIndex.size(); i++) {
     auto &pre_tensor = graph->allTensors.at((**iter)->inputIndex.at(i));
+    // insert quant cast op for tensor which should be int8
     if (pre_tensor->dataType == kNumberTypeFloat32 && !pre_tensor->quantParams.empty() &&
         pre_tensor->quantParams.front()->inited) {
       *iter = InsertDTypeTransNode(graph, *iter, kBefore, i, kNumberTypeFloat32, kNumberTypeInt8, &status);
@@ -152,6 +156,8 @@ STATUS DTypeTransPass::InsetDTypeTransNodeForWrongDtypeQuantOp(schema::MetaGraph
   // insert int8 to fp32 after
   for (size_t i = 0; i < (**iter)->outputIndex.size(); i++) {
     auto &post_tensor = graph->allTensors.at((**iter)->outputIndex.at(i));
+    // insert quant cast op for tensor which should be int8
+    // e.g: reshape's shape tensor don't need insert quant op so its quant param isn't inited
     if (post_tensor->dataType == kNumberTypeFloat32 && !post_tensor->quantParams.empty() &&
         post_tensor->quantParams.front()->inited) {
       *iter = InsertDTypeTransNode(graph, *iter, kAfter, i, kNumberTypeInt8, kNumberTypeFloat32, &status);
