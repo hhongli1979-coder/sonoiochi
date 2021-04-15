@@ -54,11 +54,14 @@
 
 #define DEFAULT_SPIN_COUNT (30000)
 
+enum TaskType { TYPE_NORMAL = 0, TYPE_PARALLEL = 1 };
+
 typedef struct {
   int (*func)(void *arg, int);
   void *content;
   int *return_code;
   int task_num;
+  int type;
 } Task;
 
 typedef struct Thread {
@@ -72,6 +75,7 @@ typedef struct Thread {
   atomic_int tail;
   atomic_bool activate;
   atomic_bool is_running;
+  atomic_bool idle;
   sem_t sem;
   sem_t sem_inited;
 } Thread;
@@ -612,8 +616,37 @@ int BindThreads(struct ThreadPool *thread_pool, bool is_bind, int mode) {
 #endif
 }
 
+Thread *GetIdleThread(struct ThreadPool *thread_pool) {
+  Thread *thread = NULL;
+  // get idle thread
+  while (thread == NULL) {
+    thread = thread_pool->thread_list->head;
+    do {
+      bool idle = atomic_load_explicit(&thread->idle, memory_order_acquire);
+      if (!idle) {
+        thread = thread->next;
+      } else {
+        atomic_store_explicit(&thread->idle, false, memory_order_release);
+        break;
+      }
+    } while (thread != NULL);
+    if (thread != NULL) {
+      break;
+    }
+
+    sched_yield();
+  }
+  return thread;
+}
+
 bool PushTaskToQueue(struct ThreadPool *thread_pool, int thread_id, Task *task) {
-  Thread *thread = GetThread(thread_pool, thread_id);
+  Thread *thread = NULL;
+  if (thread_id == -1) {
+    thread = GetIdleThread(thread_pool);
+  } else {
+    thread = GetThread(thread_pool, thread_id);
+  }
+
   if (thread == NULL) {
     LOG_ERROR("get thread failed, thread_id: %d", thread_id);
     return false;
@@ -731,6 +764,7 @@ int AddTask(struct ThreadPool *thread_pool, int func(void *, int), void *content
   task.content = content;
   task.return_code = (int *)malloc(sizeof(int) * task_num);
   task.task_num = task_num;
+  task.type = TYPE_PARALLEL;
   if (task.return_code == NULL) {
     LOG_ERROR("malloc return code return nullptr");
     return RET_TP_ERROR;
@@ -743,6 +777,29 @@ int AddTask(struct ThreadPool *thread_pool, int func(void *, int), void *content
 
 int ParallelLaunch(struct ThreadPool *thread_pool, int (*func)(void *, int), void *content, int task_num) {
   return AddTask(thread_pool, func, content, task_num);
+}
+
+int NormalLaunch(struct ThreadPool *thread_pool, int (*func)(void *, int), void *content) {
+  if (thread_pool == NULL) {
+    LOG_ERROR("get thread pool instance failed");
+    return RET_TP_ERROR;
+  }
+  Task task;
+  task.func = func;
+  task.content = content;
+  task.return_code = (int *)malloc(sizeof(int));
+  task.task_num = 1;
+  task.type = TYPE_NORMAL;
+  if (task.return_code == NULL) {
+    LOG_ERROR("malloc return code return nullptr");
+    return RET_TP_ERROR;
+  }
+  memset(task.return_code, 0, sizeof(int));
+  if (!PushTaskToQueue(thread_pool, -1, &task)) {
+    return RET_TP_ERROR;
+  }
+  free(task.return_code);
+  return RET_TP_OK;
 }
 
 void ThreadRun(Thread *thread) {
@@ -764,11 +821,17 @@ void ThreadRun(Thread *thread) {
           LOG_ERROR("task->func is nullptr");
           return;
         }
-        if (task->task_num <= thread_id) {
-          LOG_ERROR("task_num out of range in worker thread");
-          return;
+        if (task->type == TYPE_PARALLEL) {
+          if (task->task_num <= thread_id) {
+            LOG_ERROR("task_num out of range in worker thread");
+            return;
+          }
+          task->return_code[thread_id] = task->func(task->content, thread_id);
+        } else {
+          task->return_code[0] = task->func(task->content, thread_id);
+          atomic_store_explicit(&thread->idle, true, memory_order_release);
         }
-        task->return_code[thread_id] = task->func(task->content, thread_id);
+
         atomic_fetch_sub_explicit(&thread->task_size, 1, memory_order_release);
         spin_count = 0;
         sem_trywait(&thread->sem);
@@ -823,6 +886,7 @@ int CreateNewThread(struct ThreadPool *thread_pool, int thread_id) {
   thread->task_size = ATOMIC_VAR_INIT(0);
   thread->activate = ATOMIC_VAR_INIT(true);
   thread->is_running = ATOMIC_VAR_INIT(true);
+  thread->idle = ATOMIC_VAR_INIT(true);
   thread->next = NULL;
   sem_init(&thread->sem, 0, 0);
   sem_init(&thread->sem_inited, 0, 0);

@@ -42,6 +42,14 @@ struct ThreadPool *CreateThreadPool(int thread_num, int mode);
 int ParallelLaunch(struct ThreadPool *thread_pool, int (*job)(void *, int), void *content, int task_num);
 
 /**
+ *
+ * launch a job without parallel
+ * @param job
+ * @param content
+ */
+int NormalLaunch(struct ThreadPool *thread_pool, int (*job)(void *, int), void *content);
+
+/**
  * bind each thread to specified cpu core
  * @param is_bind
  * @param mode
