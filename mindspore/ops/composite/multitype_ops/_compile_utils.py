@@ -36,7 +36,7 @@ def _tensor_getitem(self, index):
         return tensor_index_by_tuple(self, (index,))
     raise IndexError(f"Only support integers, slices(`:`), ellipsis(`...`), None, bool, tensor with int, "
                      f"list and tuple ,but got {index} with type {type(index)}.")
-tensor_operator_registry.register("__getitem__", _tensor_getitem)
+
 
 def _tensor_setitem(self, index, value):
     """Handle tensor setitem"""
@@ -63,23 +63,89 @@ def _tensor_setitem(self, index, value):
         return tensor_setitem_by_ellipsis(self, index, value)
 
     raise IndexError("Tensor setitem index only support integers, slices(`:`), ellipsis(`...`), None, bool\
-                         and tensor with int32, got {} with type{}".format(index, type(index)))
+                         and tensor with int32, got {} with type{} ".format(index, type(index)))
+
+
+tensor_operator_registry.register("__getitem__", _tensor_getitem)
 tensor_operator_registry.register("__setitem__", _tensor_setitem)
 
-def _broadcast(broadcast_shape, x):
+
+def tensor_item(data, *args):
+    """Tensor getitem by index whose dtype is int or tuple with int."""
+    # transform a.item(tuple(int)) -> a.item(int1,int2...intN)
+    if len(args) == 1 and const_utils.is_tuple(args[0]):
+        args = args[0]
+
+    args_types = hyper_map(F.typeof, args)
+    if not args or const_utils.judge_index_type(args_types[0], mstype.type_none):
+        if data.shape == (1,):
+            return data
+        const_utils.raise_value_error("Can only convert an array of size 1 to a Python scalar")
+
+    if not const_utils.judge_indexes_types(args_types, mstype.int64):
+        const_utils.raise_type_error("The index object cannot be interpreted as an integer")
+
+    if len(args) == data.ndim:
+        return _tensor_getitem_by_tuple_slice(data, args)
+    if len(args) > 1:
+        const_utils.raise_value_error("Incorrect number of indices for array")
+    return _tensor_index_by_integer(F.reshape(data, (-1,)), args[0])
+
+
+def tensor_itemset(data, *args):
+    """Tensor setitem by index and value."""
+    if not args:
+        const_utils.raise_value_error("itemset must have at least one argument")
+    if len(args) == 2:
+        if const_utils.judge_index_type(F.typeof(args[0]), mstype.int64):
+            return tensor_itemset_by_number_with_number(data, args[0], args[1])
+        if const_utils.is_tuple(args[0]):
+            return tensor_itemset_by_tuple_with_number(data, args[0], args[1])
+        const_utils.raise_type_error("The index object cannot be interpreted as an integer")
+    if len(args) > 2:
+        const_utils.raise_value_error("incorrect number of indices for array")
+    return tensor_itemset_with_number(data, args[0])
+
+
+tensor_operator_registry.register("item", tensor_item)
+tensor_operator_registry.register("itemset", tensor_itemset)
+
+
+def tensor_itemset_with_number(data, number_value):
+    if not const_utils.judge_index_type(F.typeof(number_value), mstype.number_type):
+        const_utils.raise_index_error("The Tensor could only use the number value for itemset")
+    if data.shape != (1,):
+        const_utils.raise_index_error("The Tensor without shape (1,) could not use the itemset api with only one args")
+    return const_utils.make_tensor((number_value,), F.dtype(data))
+
+
+def tensor_itemset_by_number_with_number(data, int_index, number_value):
+    flatten_data = F.reshape(data, (-1,))
+    itemset_data = tensor_setitem_by_number_with_number(flatten_data, int_index, number_value)
+    res_data = F.reshape(itemset_data, F.shape(data))
+    return res_data
+
+
+def tensor_itemset_by_tuple_with_number(data, tuple_index, nubmer_value):
+    if len(tuple_index) != data.ndim:
+        const_utils.raise_value_error("incorrect number of indices for array")
+    return tensor_setitem_by_tuple_with_number(data, tuple_index, nubmer_value)
+
+
+def _broadcast(broadcast_shape, item):
     """Broadcast tensor to the required shape."""
-    if F.shape(x) == broadcast_shape:
-        return x
-    multiples = const_utils.compute_multiples(F.shape(x), broadcast_shape)
+    if F.shape(item) == broadcast_shape:
+        return item
+    multiples = const_utils.compute_multiples(F.shape(item), broadcast_shape)
     if multiples:
-        return F.tile(x, multiples)
-    return x
+        return F.tile(item, multiples)
+    return item
 
 
-def _transform_indexing_tensor(broadcast_shape, final_shape, new_shape, x):
+def _transform_indexing_tensor(broadcast_shape, final_shape, new_shape, item):
     """Transform indexing tensor to the required."""
-    x = _broadcast(broadcast_shape, x)
-    return _broadcast(final_shape, F.reshape(x, new_shape))
+    item = _broadcast(broadcast_shape, item)
+    return _broadcast(final_shape, F.reshape(item, new_shape))
 
 
 def _transform_ellipsis_to_slice(data, tuple_index, op_name):
@@ -569,20 +635,21 @@ def tensor_setitem_by_tuple_with_number(data, tuple_index, value):
     if len(tuple_index) == 1:
         data[tuple_index[0]] = value
         return data
-    op_name = const_utils.TENSOR_GETITEM
+    op_name = const_utils.TENSOR_SETITEM
     tuple_index = _transform_ellipsis_to_slice(data, tuple_index, op_name)
     data, tuple_index = _expand_data_dims(data, tuple_index)
 
     indexes_types = hyper_map(F.typeof, tuple_index)
-    contain_type = const_utils.tuple_index_type_cnt(indexes_types, const_utils.TENSOR_SETITEM)
+    data_shape = F.shape(data)
+    contain_type = const_utils.tuple_index_type_cnt(indexes_types, op_name)
 
     if contain_type == const_utils.ALL_TENSOR:
-        indices = _generate_indices_from_tuple_of_tensor(tuple_index, const_utils.TENSOR_SETITEM)
+        indices = _generate_indices_from_tuple_of_tensor(tuple_index, op_name)
     else:
-        int_cnt = const_utils.tuple_index_int_cnt(indexes_types, const_utils.TENSOR_SETITEM)
+        int_cnt = const_utils.tuple_index_int_cnt(indexes_types, op_name)
         if int_cnt == const_utils.ALL_INT:
-            tuple_index = const_utils.convert_int_to_slice(tuple_index)
-        indices = _generate_indices_from_tuple(data, tuple_index, const_utils.TENSOR_SETITEM)
+            tuple_index = const_utils.convert_int_to_slice(tuple_index, data_shape, op_name)
+        indices = _generate_indices_from_tuple(data, tuple_index, op_name)
         if indices is None:
             return data
     updates = _generate_updates_from_scalar(data, indices, value, const_utils.SET_ITEM_BY_TUPLE_OF_TENSOR)
@@ -645,9 +712,10 @@ def tensor_setitem_by_tuple_with_tensor(data, tuple_index, value):
     if len(tuple_index) == 1:
         data[tuple_index[0]] = value
         return data
-    op_name = const_utils.TENSOR_GETITEM
+    op_name = const_utils.TENSOR_SETITEM
     tuple_index = _transform_ellipsis_to_slice(data, tuple_index, op_name)
     data, tuple_index = _expand_data_dims(data, tuple_index)
+    data_shape = F.shape(data)
 
     indexes_types = hyper_map(F.typeof, tuple_index)
     contain_type = const_utils.tuple_index_type_cnt(indexes_types, const_utils.TENSOR_SETITEM)
@@ -657,7 +725,7 @@ def tensor_setitem_by_tuple_with_tensor(data, tuple_index, value):
     else:
         int_cnt = const_utils.tuple_index_int_cnt(indexes_types, const_utils.TENSOR_SETITEM)
         if int_cnt == const_utils.ALL_INT:
-            tuple_index = const_utils.convert_int_to_slice(tuple_index)
+            tuple_index = const_utils.convert_int_to_slice(tuple_index, data_shape, op_name)
             new_shape = ()
             for _ in tuple_index:
                 new_shape += (1,)
