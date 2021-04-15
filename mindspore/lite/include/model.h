@@ -17,6 +17,7 @@
 #define MINDSPORE_LITE_INCLUDE_MODEL_H_
 
 #include "include/lite_utils.h"
+#include "include/lite_types.h"
 
 namespace mindspore::lite {
 struct MS_API Model {
@@ -27,6 +28,7 @@ struct MS_API Model {
     Uint32Vector input_indices_;
     Uint32Vector output_indices_;
     int quant_type_;
+    DeviceType device_type_;
   };
   using NodePtrVector = Vector<Node *>;
   struct SubGraph {
