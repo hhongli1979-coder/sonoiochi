@@ -31,6 +31,8 @@ class Perplexity(Metric):
     Args:
         ignore_label (int): Index of an invalid label to be ignored when counting. If set to `None`, it will include all
                             entries. Default: -1.
+        indexes (list[int])): Customized to get the input indexes that need to be calculated.
+            Default: [0, 1].
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -46,13 +48,17 @@ class Perplexity(Metric):
         2.231443166940565
     """
 
-    def __init__(self, ignore_label=None):
+    def __init__(self, ignore_label=None, indexes=[0, 1]):
         super(Perplexity, self).__init__()
 
         if ignore_label is None:
             self.ignore_label = ignore_label
         else:
             self.ignore_label = validator.check_value_type("ignore_label", ignore_label, [int])
+
+        if len(indexes) != 2:
+            raise ValueError(f'The length of indexes needs to be 2 such as [0, 1], but got {len(indexes)}')
+        self.indexes = indexes
         self.clear()
 
     def clear(self):
@@ -72,11 +78,12 @@ class Perplexity(Metric):
         Raises:
             ValueError: If the number of the inputs is not 2.
         """
-        if len(inputs) != 2:
-            raise ValueError('Perplexity needs 2 inputs (preds, labels), but got {}.'.format(len(inputs)))
-
-        preds = [self._convert_data(inputs[0])]
-        labels = [self._convert_data(inputs[1])]
+        if len(inputs) < 2:
+            raise ValueError('The length of Perplexity needs to be greater than or equal 2 and we select two '
+                             'of them according to the indexes attribute in the actual calculation. And they '
+                             'are respectively representing for (preds, labels), but got {}'.format(len(inputs)))
+        preds = [self._convert_data(inputs[self.indexes[0]])]
+        labels = [self._convert_data(inputs[self.indexes[1]])]
 
         if len(preds) != len(labels):
             raise RuntimeError('preds and labels should have the same length, but the length of preds is{}, '

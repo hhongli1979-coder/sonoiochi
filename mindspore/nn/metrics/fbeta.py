@@ -31,6 +31,8 @@ class Fbeta(Metric):
 
     Args:
         beta (Union[float, int]): The weight of precision.
+        indexes (list[int])): Customized to get the input indexes that need to be calculated.
+            Default: [0, 1].
 
     Examples:
         >>> x = Tensor(np.array([[0.2, 0.5], [0.3, 0.1], [0.9, 0.6]]))
@@ -42,12 +44,16 @@ class Fbeta(Metric):
         >>> print(fbeta)
         [0.66666667 0.66666667]
     """
-    def __init__(self, beta):
+    def __init__(self, beta, indexes=[0, 1]):
         super(Fbeta, self).__init__()
         self.eps = sys.float_info.min
         if not beta > 0:
             raise ValueError('`beta` must greater than zero, but got {}'.format(beta))
         self.beta = beta
+
+        if len(indexes) != 2:
+            raise ValueError(f'The length of `indexes` needs to be 2 such as [0, 1], but got {len(indexes)}')
+        self.indexes = indexes
         self.clear()
 
     def clear(self):
@@ -68,10 +74,12 @@ class Fbeta(Metric):
                 is the number of categories. y contains values of integers. The shape is :math:`(N, C)`
                 if one-hot encoding is used. Shape can also be :math:`(N,)` if category index is used.
         """
-        if len(inputs) != 2:
-            raise ValueError('Fbeta need 2 inputs (y_pred, y), but got {}'.format(len(inputs)))
-        y_pred = self._convert_data(inputs[0])
-        y = self._convert_data(inputs[1])
+        if len(inputs) < 2:
+            raise ValueError('The length of Fbeta needs to be greater than or equal 2 and we select two '
+                             'of them according to the indexes attribute in the actual calculation. And they '
+                             'are respectively representing for (y_pred, y), but got {}'.format(len(inputs)))
+        y_pred = self._convert_data(inputs[self.indexes[0]])
+        y = self._convert_data(inputs[self.indexes[1]])
         if y_pred.ndim == y.ndim and self._check_onehot_data(y):
             y = y.argmax(axis=1)
 
@@ -127,6 +135,10 @@ class F1(Fbeta):
     .. math::
         F_1=\frac{2\cdot true\_positive}{2\cdot true\_positive + false\_negative + false\_positive}
 
+    Args:
+        indexes (list[int])): Customized to get the input indexes that need to be calculated.
+            Default: [0, 1].
+
     Examples:
         >>> x = Tensor(np.array([[0.2, 0.5], [0.3, 0.1], [0.9, 0.6]]))
         >>> y = Tensor(np.array([1, 0, 1]))
@@ -136,5 +148,5 @@ class F1(Fbeta):
         >>> print(result)
         [0.66666667 0.66666667]
     """
-    def __init__(self):
-        super(F1, self).__init__(1.0)
+    def __init__(self, indexes=[0, 1]):
+        super(F1, self).__init__(1.0, indexes=indexes)

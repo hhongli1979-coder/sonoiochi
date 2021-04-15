@@ -39,6 +39,8 @@ class Precision(EvaluationBase):
     Args:
         eval_type (str): Metric to calculate accuracy over a dataset, for classification or
                          multilabel. Default: 'classification'.
+        indexes (list[int])): Customized to get the input indexes that need to be calculated.
+            Default: [0, 1].
 
     Examples:
         >>> x = Tensor(np.array([[0.2, 0.5], [0.3, 0.1], [0.9, 0.6]]))
@@ -51,9 +53,13 @@ class Precision(EvaluationBase):
         [0.5 1. ]
 
     """
-    def __init__(self, eval_type='classification'):
+    def __init__(self, eval_type='classification', indexes=[0, 1]):
         super(Precision, self).__init__(eval_type)
         self.eps = sys.float_info.min
+
+        if len(indexes) != 2:
+            raise ValueError(f'The length of indexes needs to be 2 such as [0, 1], but got {len(indexes)}')
+        self.indexes = indexes
         self.clear()
 
     def clear(self):
@@ -86,10 +92,14 @@ class Precision(EvaluationBase):
         Raises:
             ValueError: If the number of input is not 2.
         """
-        if len(inputs) != 2:
-            raise ValueError('Precision need 2 inputs (y_pred, y), but got {}'.format(len(inputs)))
-        y_pred = self._convert_data(inputs[0])
-        y = self._convert_data(inputs[1])
+        if len(inputs) < 2:
+            raise ValueError('The length of Precision needs to be greater than or equal 2 and we select two '
+                             'of them according to the indexes attribute in the actual calculation. And they '
+                             'are respectively representing for (y_pred, y), but got {}'.format(len(inputs)))
+
+        y_pred = self._convert_data(inputs[self.indexes[0]])
+        y = self._convert_data(inputs[self.indexes[1]])
+
         if self._type == 'classification' and y_pred.ndim == y.ndim and self._check_onehot_data(y):
             y = y.argmax(axis=1)
         self._check_shape(y_pred, y)

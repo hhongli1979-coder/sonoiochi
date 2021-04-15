@@ -29,6 +29,10 @@ class MAE(Metric):
 
     Here :math:`y_i` is the prediction and :math:`x_i` is the true value.
 
+    Args:
+        indexes (list[int])): Customized to get the input indexes that need to be calculated.
+            Default: [0, 1].
+
     Note:
         The method `update` must be called with the form `update(y_pred, y)`.
 
@@ -42,8 +46,11 @@ class MAE(Metric):
         >>> print(result)
         0.037499990314245224
     """
-    def __init__(self):
+    def __init__(self, indexes=[0, 1]):
         super(MAE, self).__init__()
+        if len(indexes) != 2:
+            raise ValueError(f'The length of indexes needs to be 2 such as [0, 1], but got {len(indexes)}')
+        self.indexes = indexes
         self.clear()
 
     def clear(self):
@@ -62,10 +69,13 @@ class MAE(Metric):
         Raises:
             ValueError: If the number of the input is not 2.
         """
-        if len(inputs) != 2:
-            raise ValueError('Mean absolute error need 2 inputs (y_pred, y), but got {}'.format(len(inputs)))
-        y_pred = self._convert_data(inputs[0])
-        y = self._convert_data(inputs[1])
+        if len(inputs) < 2:
+            raise ValueError('The length of Mean absolute error needs to be greater than or equal 2 '
+                             'and we select two of them according to the indexes attribute in the actual '
+                             'calculation. And they are respectively representing '
+                             'for (y_pred, y), but got {}'.format(len(inputs)))
+        y_pred = self._convert_data(inputs[self.indexes[0]])
+        y = self._convert_data(inputs[self.indexes[1]])
         abs_error_sum = np.abs(y.reshape(y_pred.shape) - y_pred)
         self._abs_error_sum += abs_error_sum.sum()
         self._samples_num += y.shape[0]
@@ -97,6 +107,10 @@ class MSE(Metric):
 
     where :math:`n` is batch size.
 
+    Args:
+        indexes (list[int])): Customized to get the input indexes that need to be calculated.
+            Default: [0, 1].
+
     Examples:
         >>> x = Tensor(np.array([0.1, 0.2, 0.6, 0.9]), mindspore.float32)
         >>> y = Tensor(np.array([0.1, 0.25, 0.5, 0.9]), mindspore.float32)
@@ -105,8 +119,11 @@ class MSE(Metric):
         >>> error.update(x, y)
         >>> result = error.eval()
     """
-    def __init__(self):
+    def __init__(self, indexes=[0, 1]):
         super(MSE, self).__init__()
+        if len(indexes) != 2:
+            raise ValueError(f'The length of indexes needs to be 2 such as [0, 1], but got {len(indexes)}')
+        self.indexes = indexes
         self.clear()
 
     def clear(self):
@@ -125,11 +142,13 @@ class MSE(Metric):
         Raises:
             ValueError: If the number of input is not 2.
         """
-        if len(inputs) != 2:
-            raise ValueError('Mean squared error need 2 inputs (y_pred, y), but got {}'.format(len(inputs)))
-
-        y_pred = self._convert_data(inputs[0])
-        y = self._convert_data(inputs[1])
+        if len(inputs) < 2:
+            raise ValueError('The length of Mean squared error needs to be greater than or equal 2 '
+                             'and we select two of them according to the indexes attribute in the actual '
+                             'calculation. And they are respectively representing '
+                             'for (y_pred, y), but got {}'.format(len(inputs)))
+        y_pred = self._convert_data(inputs[self.indexes[0]])
+        y = self._convert_data(inputs[self.indexes[1]])
         squared_error_sum = np.power(y.reshape(y_pred.shape) - y_pred, 2)
         self._squared_error_sum += squared_error_sum.sum()
         self._samples_num += y.shape[0]
