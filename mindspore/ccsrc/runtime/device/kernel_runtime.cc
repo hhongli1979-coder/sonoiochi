@@ -727,6 +727,7 @@ void KernelRuntime::AssignDynamicMemory(session::KernelGraph *graph) {
     MS_LOG(INFO) << "Disable Memory Reuse when e2e dump is enable and dump mode is set to dump all kernels";
   }
 
+  is_enable_mem_reuse = false;
   if (is_enable_mem_reuse) {
     MS_LOG(INFO) << "Memory Reuse is enable...";
 #ifdef MEM_REUSE_DEBUG
