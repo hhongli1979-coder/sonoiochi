@@ -245,7 +245,13 @@ def get_bprop_tile(self):
         r_shape = _tile_shape(multiples, shapex)
         # 0 represents the start index, and 2 represents the step
         axis = F.make_range(0, len(r_shape), 2)
-        dx = reduce_sum(reshape(dout, r_shape), axis)
+        dout_type = P.DType()(dout)
+        if dout_type == mstype.int32:
+            dout = P.Cast()(dout, mstype.float32)
+            dx = reduce_sum(reshape(dout, r_shape), axis)
+            dx = P.Cast()(dx, dout_type)
+        else:
+            dx = reduce_sum(reshape(dout, r_shape), axis)
         dx = reshape(dx, shapex)
         return dx, zeros_like(multiples)
 
