@@ -27,9 +27,10 @@ typedef enum {
 
 /// \brief DeviceType defined for holding user's preferred backend.
 typedef enum {
-  DT_CPU, /**< CPU device type */
-  DT_GPU, /**< GPU device type */
-  DT_NPU  /**< NPU device type */
+  DEFAULT, /**< no preferred backend */
+  DT_CPU,  /**< CPU device type */
+  DT_GPU,  /**< GPU device type */
+  DT_NPU   /**< NPU device type */
 } DeviceType;
 
 }  // namespace mindspore::lite
