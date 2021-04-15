@@ -80,7 +80,7 @@ def scalar_lt(x, y):
     return x < y
 
 
-def identity(x):
+def VirtualIdentity(x):
     """Implement `identity`."""
     return x
 

@@ -153,7 +153,7 @@ def bprop_list_getitem(data, idx, out, dout):
     return F.list_setitem(C.zeros_like(data), idx, dout), C.zeros_like(idx)
 
 
-@bprops.register("identity")
+@bprops.register("VirtualIdentity")
 def bprop_identity(x, out, dout):
     """Backpropagator for primitive `identity`."""
     return (dout,)

@@ -322,7 +322,7 @@ TEST_F(TestPrim, test_switch2) {
 }
 
 TEST_F(TestPrim, test_identity) {
-  PrimitivePtr identity = std::make_shared<Primitive>("identity");
+  PrimitivePtr identity = std::make_shared<Primitive>("VirtualIdentity");
   FuncGraphPtr func_graph = MakeFuncGraph(identity, 1);
 
   AbstractBasePtr abstract_v1 = FromValue(static_cast<int64_t>(1), false);

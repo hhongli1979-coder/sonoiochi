@@ -714,7 +714,7 @@ class Pull(PrimitiveWithInfer):
         return mstype.float32
 
 
-class identity(Primitive):
+class VirtualIdentity(Primitive):
     """
     Makes a identify primitive, used for pynative mode.
 
