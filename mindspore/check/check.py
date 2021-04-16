@@ -64,7 +64,11 @@ def _check_install():
 
 
 def check():
-    """Define the check function."""
+    """
+    Define the check function.
+    Examples:
+        mindspore.check()
+    """
     try:
         context = import_module("mindspore.context")
     except ModuleNotFoundError:
