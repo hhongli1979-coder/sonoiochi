@@ -21,7 +21,8 @@
 
 namespace mindspore {
 namespace kernel {
-void AddNCPUKernel::InitKernel(const CNodePtr &kernel_node) {
+template <typename T>
+void AddNCPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   input_num_ = AnfAlgo::GetInputTensorNum(kernel_node);
   CheckParam(kernel_node);
@@ -39,9 +40,10 @@ void AddNCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   AddArgument(DNNL_ARG_DST, dst_mem_desc);
 }
 
-bool AddNCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                           const std::vector<kernel::AddressPtr> & /*workspace*/,
-                           const std::vector<kernel::AddressPtr> &outputs) {
+template <typename T>
+bool AddNCPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inputs,
+                              const std::vector<kernel::AddressPtr> & /*workspace*/,
+                              const std::vector<kernel::AddressPtr> &outputs) {
   SetArgumentHandle(DNNL_ARG_SRC_0, inputs[0]->addr);
   SetArgumentHandle(DNNL_ARG_SRC_1, inputs[1]->addr);
   SetArgumentHandle(DNNL_ARG_DST, outputs[0]->addr);
@@ -55,7 +57,8 @@ bool AddNCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
   return true;
 }
 
-void AddNCPUKernel::CheckParam(const CNodePtr &kernel_node) {
+template <typename T>
+void AddNCPUKernel<T>::CheckParam(const CNodePtr &kernel_node) {
   auto src0_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
   auto dst_shape = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
   if (src0_shape != dst_shape) {

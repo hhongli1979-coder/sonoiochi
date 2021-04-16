@@ -22,6 +22,7 @@
 
 namespace mindspore {
 namespace kernel {
+template <typename T>
 class AddNCPUKernel : public MKLCPUKernel {
  public:
   AddNCPUKernel() : input_num_(0) {}
@@ -38,9 +39,12 @@ class AddNCPUKernel : public MKLCPUKernel {
   std::vector<size_t> output_shape_;
 };
 
-MS_REG_CPU_KERNEL(AddN,
-                  KernelAttr().SetAllSameAttr(true).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-                  AddNCPUKernel);
+MS_REG_CPU_KERNEL_T(
+  AddN, KernelAttr().SetAllSameAttr(true).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
+  AddNCPUKernel, float);
+MS_REG_CPU_KERNEL_T(AddN,
+                    KernelAttr().SetAllSameAttr(true).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
+                    AddNCPUKernel, int);
 }  // namespace kernel
 }  // namespace mindspore
 
