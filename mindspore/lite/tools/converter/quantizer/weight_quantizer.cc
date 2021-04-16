@@ -73,7 +73,7 @@ STATUS WeightQuantizer::SetAbstract(const tensor::TensorPtr &tensor_info, const 
   auto abstract_tensor = utils::cast<abstract::AbstractTensorPtr>(abstract_base);
   abstract_tensor->element()->set_type(TypeIdToType(type_id_));
   auto quant_param_holder = GetCNodeQuantHolder(primitive);
-  quant_param_holder->set_quant_type(schema::QuantType_WeightQuant);
+  quant_param_holder->set_quant_type(schema::QuantType_QUANT_WEIGHT);
 
   return RET_OK;
 }
@@ -100,8 +100,8 @@ STATUS WeightQuantizer::DoConvQuantize(const CNodePtr &cnode) {
   }
 
   if (tensor_info->data_type() != mindspore::kNumberTypeFloat32) {
-    MS_LOG(ERROR) << "model weight data type invalid which is " << tensor_info->data_type();
-    return RET_ERROR;
+    MS_LOG(WARNING) << cnode->fullname_with_scope() << " weight data type is not fp32 but " << tensor_info->data_type();
+    return RET_OK;
   }
   auto status = RET_ERROR;
   if (type_id_ == kNumberTypeInt8) {

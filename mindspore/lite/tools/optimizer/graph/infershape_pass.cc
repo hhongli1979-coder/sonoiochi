@@ -43,8 +43,8 @@ tensor::TensorPtr NewTensorInfo(lite::Tensor *tensor) {
 
 bool IsSpecialType(const CNodePtr &cnode) {
   if (CheckPrimitiveType(cnode, prim::kPrimTupleGetItem) || CheckPrimitiveType(cnode, prim::kPrimDepend) ||
-      CheckPrimitiveType(cnode, prim::kPrimControlDepend) || CheckPrimitiveType(cnode, prim::kPrimMakeTuple) ||
-      CheckPrimitiveType(cnode, prim::kPrimReturn) || CheckPrimitiveType(cnode, std::make_shared<Primitive>("While")) ||
+      CheckPrimitiveType(cnode, prim::kPrimMakeTuple) || CheckPrimitiveType(cnode, prim::kPrimReturn) ||
+      CheckPrimitiveType(cnode, std::make_shared<Primitive>("While")) ||
       CheckPrimitiveType(cnode, std::make_shared<Primitive>("If"))) {
     return true;
   }
@@ -193,7 +193,7 @@ STATUS InferShapePass::GetCNodeInputTensors(const CNodePtr &cnode, std::vector<l
     tensor::TensorPtr tensor_info;
     auto status = GetTensorInfoFromAbstract(&tensor_info, cnode, i);
     if (status != RET_OK) {
-      MS_LOG(ERROR) << "get tensor info failed.";
+      MS_LOG(DEBUG) << "get tensor info failed.";
       return RET_ERROR;
     }
     std::unique_ptr<lite::Tensor> tensor = nullptr;

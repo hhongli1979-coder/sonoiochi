@@ -26,7 +26,7 @@ from ...common import dtype as mstype
 from ...common.tensor import Tensor
 from ...common._decorator import deprecated
 from .._utils import get_broadcast_shape
-from ..primitive import PrimitiveWithInfer, PrimitiveWithCheck, prim_attr_register, _run_op
+from ..primitive import Primitive, PrimitiveWithInfer, PrimitiveWithCheck, prim_attr_register, _run_op
 
 
 def _infer_shape_reduce(x, axis, keep_dims, prim_name):
@@ -170,7 +170,6 @@ class TensorAdd(_MathBinaryOp):
     Same as operator Add. TensorAdd will be deprecated in the future.
     Please use Add instead.
     """
-    #deprecate_new_name = "Add"
 
     @deprecated("1.1", "Add", True)
     @prim_attr_register
@@ -1874,7 +1873,7 @@ class Log(PrimitiveWithInfer):
         return None
 
 
-class Log1p(PrimitiveWithInfer):
+class Log1p(Primitive):
     """
     Returns the natural logarithm of one plus the input tensor element-wise.
 
@@ -1901,14 +1900,6 @@ class Log1p(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
-
-    def infer_shape(self, x_shape):
-        return x_shape
-
-    def infer_dtype(self, x_dtype):
-        validator.check_subclass("x", x_dtype, mstype.tensor, self.name)
-        validator.check_tensor_dtype_valid("x", x_dtype, [mstype.float16, mstype.float32], self.name)
-        return x_dtype
 
 
 class Erf(PrimitiveWithInfer):
@@ -2238,29 +2229,32 @@ class DivNoNan(_MathBinaryOp):
 
 class MulNoNan(_MathBinaryOp):
     r"""
-    Computes x * y element-wise. if y is zero, No matter what x is, it will return 0.
+    Computes `input_x` * `input_y` element-wise. If `input_y` is zero, no matter what `input_x` is, it will return 0.
 
     Inputs of `input_x` and `input_y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar.
-    When the inputs are two tensors, the shapes of them could be broadcast.
+    When the inputs are two tensors, the shapes of them could be broadcasted.
     When the inputs are one tensor and one scalar, the scalar could only be a constant.
 
     Note:
-        The shapes of X and y should be same or can be broadcasting.
+        The shapes of `input_x` and `input_y` should be the same or can be broadcasted.
 
     Inputs:
-        - **input_x** (Union[Tensor]) - The first input is a tensor whose data type is number.
-        - **input_y** (Union[Tensor]) - The second input is a tensor whose data type is number.
+        - **input_x** (Union[Tensor]) - The first input is a tensor whose data type is one of
+          flota16, float32, int32, int64 currently or scalar.
+        - **input_y** (Union[Tensor]) - The second input is a tensor whose data type is one of
+          flota16, float32, int32, int64 currently or scalar.
 
     Outputs:
-        Tensor, the shape is the same as the one after broadcasting,
-        and the data type is the one with higher precision or higher digits among the two inputs.
+        Tensor, the shape is the same as the shape after broadcasting,
+        and the data type is the one with higher precision among the two inputs.
+
 
     Supported Platforms:
         ``Ascend``
 
-    Raise:
-        TypeError: If x or y is a bool tensor.
+    Raises:
+        TypeError: If neither `input_x` nor `input_y` is a bool Tensor.
 
     Examples:
         >>> x = Tensor(np.array([[-1.0, 6.0, np.inf], [np.nan, -7.0, 4.0]]), ms.float32)
@@ -4492,7 +4486,7 @@ class MatrixInverse(PrimitiveWithInfer):
 
     Inputs:
         - **x** (Tensor) - A matrix to be calculated. The matrix must be at least two dimensions, and the last two
-                           dimensions must be the same size. types: float32, float64.
+          dimensions must be the same size. types: float32, float64.
 
     Outputs:
         Tensor, has the same type and shape as input `x`.
@@ -4511,11 +4505,11 @@ class MatrixInverse(PrimitiveWithInfer):
         ...                       [-1.7651395 , -1.7576632]],
         ...                      [[ 0.52412605,  1.9070215],
         ...                       [ 1.3384849 ,  1.4274558]]]), mindspore.float32)
-        >>> matrix_inverse = MatrixInverse(adjoint=False)
+        >>> matrix_inverse = ops.MatrixInverse(adjoint=False)
         >>> output = matrix_inverse(x)
         >>> print(output)
-        [[[ 2.408438   -1.535711  ]
-          [-2.4190936   0.97356814]]
+        [[[ 2.4095483  -1.536419  ]
+          [-2.4197974   0.97401696]]
          [[-0.79111797  1.0569006 ]
           [ 0.74180895 -0.2904787 ]]]
     """
@@ -4548,11 +4542,11 @@ class IndexAdd(PrimitiveWithInfer):
     Inputs:
         - **input_x** (Parameter) - The input tensor to add to, with data type float64, float32, float16, int32, int16,
           int8, uint8.
-        - **indices** (Tensor) - The index of `input_x` on the `axis`th dimension to add to, with data type int32.
-          The `indices` must be 1D with the same size as the size of the `axis`th dimension of `input_y`. The values
-          of `indices` should be in the range of 0 to the size of the `axis`th dimension of `input_x`.
+        - **indices** (Tensor) - The index of `input_x` on the `axis` th dimension to add to, with data type int32.
+          The `indices` must be 1D with the same size as the size of the `axis` th dimension of `input_y`. The values
+          of `indices` should be in the range of 0 to the size of the `axis` th dimension of `input_x`.
         - **input_y** (Tensor) - The input tensor with the value to add. Must have same data type as `input_x`.
-          The shape must be the same as `input_x` except the `axis`th dimension.
+          The shape must be the same as `input_x` except the `axis` th dimension.
 
     Outputs:
         Tensor, has the same shape and dtype as input_x.
@@ -4564,7 +4558,7 @@ class IndexAdd(PrimitiveWithInfer):
         ValueError: If axis is out of `input_x` rank's range.
         ValueError: If `input_x` rank is not the same as `input_y` rank.
         ValueError: If size of `indices` is not equal to dimension of y[axis].
-        ValueError: If `input_y`'s shape is not the same as `input_x` except the `axis`th dimension.
+        ValueError: If `input_y`'s shape is not the same as `input_x` except the `axis` th dimension.
 
     Supported Platforms:
         ``GPU``

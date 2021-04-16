@@ -197,7 +197,7 @@ class ExpandDims(PrimitiveWithInfer):
         return out
 
 
-class DType(PrimitiveWithInfer):
+class DType(Primitive):
     """
     Returns the data type of the input tensor as mindspore.dtype.
 
@@ -223,14 +223,6 @@ class DType(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """Initialize DType"""
-
-    def __infer__(self, x):
-        addition_error_info = 'Perhaps you are using a mixture of tensors and scalars to operate.'
-        validator.check_subclass("input_x", x['dtype'], mstype.tensor, self.name, addition_error_info)
-        out = {'shape': (),
-               'dtype': mstype.type_type,
-               'value': x['dtype'].element_type()}
-        return out
 
 
 class SameTypeShape(PrimitiveWithInfer):
@@ -549,7 +541,7 @@ class Reshape(PrimitiveWithInfer):
         return out
 
 
-class Shape(PrimitiveWithInfer):
+class Shape(Primitive):
     """
     Returns the shape of the input tensor.
 
@@ -577,13 +569,6 @@ class Shape(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """Initialize Shape"""
-
-    def __infer__(self, x):
-        validator.check_subclass("input_x", x['dtype'], mstype.tensor, self.name)
-        out = {'shape': (),
-               'dtype': mstype.tuple_,
-               'value': tuple(x['shape'])}
-        return out
 
 
 class DynamicShape(Primitive):
@@ -1306,7 +1291,7 @@ class Ones(PrimitiveWithInfer):
         return out
 
 
-class Zeros(PrimitiveWithInfer):
+class Zeros(Primitive):
     r"""
     Creates a tensor filled with value zeros.
 
@@ -1341,27 +1326,6 @@ class Zeros(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """Initialize Zeros"""
-
-    def __infer__(self, dims, dtype):
-        if isinstance(dims['value'], int):
-            shape = (dims['value'],)
-        else:
-            shape = dims['value']
-        validator.check_value_type("shape", shape, [tuple], self.name)
-        for i, item in enumerate(shape):
-            validator.check_non_negative_int(item, shape[i], self.name)
-        valid_types = [mstype.bool_, mstype.int8, mstype.int16, mstype.int32, mstype.int64,
-                       mstype.uint8, mstype.uint16, mstype.uint32, mstype.uint64,
-                       mstype.float16, mstype.float32, mstype.float64]
-        validator.check_types_same_and_valid({"value": dtype['value']}, valid_types, self.name)
-        x_nptype = mstype.dtype_to_nptype(dtype['value'])
-        ret = np.zeros(shape, x_nptype)
-        out = {
-            'value': Tensor(ret),
-            'shape': shape,
-            'dtype': x_nptype,
-        }
-        return out
 
 
 class OnesLike(PrimitiveWithInfer):
@@ -2752,15 +2716,12 @@ class Select(PrimitiveWithInfer):
     Returns the selected elements, either from input :math:`x` or input :math:`y`, depending on the `condition`.
 
     Given a tensor as input, this operation inserts a dimension of 1 at the dimension,
-    if both :math:`x` and :math:`y` are none, the operation returns the coordinates of the true
-    element in the `condition`, the coordinates are returned as a two-dimensional
-    tensor, where the first dimension (row) represents the number of true elements
-    and the second dimension (columns) represents the coordinates of the true
-    elements. Keep in mind that the shape of the output tensor can vary depending
+    it was invalid when both math: 'x' and math: 'y' are none.
+    Keep in mind that the shape of the output tensor can vary depending
     on how many true values are in the input. Indexes are output in row-first
     order.
 
-    If neither is None, :math:`x` and :math:`y` must have the same shape. If :math:`x` and :math:`y` are
+    If neither is None, math:`x` and :math:`y` must have the same shape. If :math:`x` and :math:`y` are
     scalars, the conditional tensor must be a scalar. If :math:`x` and :math:`y` are
     higher-dimensional vectors, the `condition` must be a vector whose size matches the
     first dimension of :math:`x`, or must have the same shape as :math:`y`.
@@ -4594,7 +4555,7 @@ class BatchToSpaceND(PrimitiveWithInfer):
         return out_shape
 
 
-class BroadcastTo(PrimitiveWithInfer):
+class BroadcastTo(Primitive):
     """
     Broadcasts input tensor to a given shape.
 
@@ -4652,34 +4613,6 @@ class BroadcastTo(PrimitiveWithInfer):
             validator.check_value_type('target shape index -> ' + str(ix), i, [int], self.name)
             validator.check("shape element", i, "shape element min limit", -1, Rel.GE, self.name)
         self.shape = shape
-
-    def infer_shape(self, x_shape):
-        validator.check("input_x shape length", len(x_shape), "target shape", len(self.shape), Rel.LE, self.name)
-
-        reversed_x_shape = tuple(reversed(x_shape))
-        reversed_filtered_target = []
-        for i, v in enumerate(tuple(reversed(self.shape))):
-            if v == -1:
-                if i >= len(reversed_x_shape):
-                    raise ValueError("-1 is not valid in a leading, non-existing dimension")
-
-                reversed_filtered_target.append(reversed_x_shape[i])
-            else:
-                reversed_filtered_target.append(v)
-
-        self.shape = tuple(reversed(reversed_filtered_target))
-        self.add_prim_attr('shape', self.shape)
-
-        for i, v in enumerate(reversed_x_shape):
-            if v not in (reversed_filtered_target[i], 1):
-                raise ValueError(f"Not supported shapes for broadcast, "
-                                 f"x_shape: {tuple(x_shape)}, target shape {self.shape}.")
-
-        return self.shape
-
-    def infer_dtype(self, x_dtype):
-        validator.check_subclass("input_x", x_dtype, mstype.tensor, self.name)
-        return x_dtype
 
 
 class Meshgrid(PrimitiveWithInfer):
@@ -5145,7 +5078,7 @@ class EmbeddingLookup(PrimitiveWithCheck):
             raise ValueError("The dimension of 'params' in EmbeddingLookup must <= 2, but got %d." % len(params_shp))
 
 
-class GatherD(PrimitiveWithInfer):
+class GatherD(Primitive):
     """
     Gathers values along an axis specified by dim.
 
@@ -5193,30 +5126,6 @@ class GatherD(PrimitiveWithInfer):
     def __init__(self):
         """Initialize GatherD"""
         self.init_prim_io_names(inputs=['x', 'dim', 'index'], outputs=['output'])
-
-    def __infer__(self, x, dim, index):
-        validator.check_subclass("x", x['dtype'], mstype.tensor, self.name)
-        validator.check_tensor_dtype_valid("index", index['dtype'], [mstype.int32, mstype.int64], self.name)
-        validator.check_subclass("dim", dim['dtype'], [mstype.int32, mstype.int64], self.name)
-        x_shp = x['shape']
-        idx_shp = index['shape']
-        x_rank = len(x_shp)
-        idx_rank = len(idx_shp)
-        validator.check("x_rank, idx_rank", x_rank, "expected", idx_rank, Rel.EQ, self.name)
-        dim_v = dim['value']
-        validator.check("dim value", dim_v, "expected", -x_rank, Rel.GE, self.name)
-        validator.check("dim value", dim_v, "expected", x_rank, Rel.LT, self.name)
-        if dim_v < 0:
-            dim['value'] = dim_v + x_rank
-        for i in range(x_rank):
-            if i == dim['value']:
-                continue
-            validator.check("x_shp[{0}], idx_shp[{0}]".format(i), x_shp[i], "expected", idx_shp[i], Rel.EQ, self.name)
-
-        out = {'shape': index['shape'],
-               'dtype': x['dtype'],
-               'value': None}
-        return out
 
 
 class Identity(PrimitiveWithInfer):

@@ -37,13 +37,18 @@
 namespace mindspore {
 namespace opt {
 namespace {
-std::set<int64_t> GetUniqReduceAxes(const AnfNodePtr &node) {
+std::set<int64_t> GetUniqReduceAxes(const AnfNodePtr &node, bool is_ascend = false) {
   if (!IsPrimitiveCNode(node, prim::kPrimReduceSum)) {
     MS_LOG(EXCEPTION) << "Only process for reduce sum!";
   }
 
   auto input = node->cast<CNodePtr>()->input(kFirstDataInputIndex);
-  auto src_shape_vec = GetShape(input);
+  ShapeVector src_shape_vec;
+  if (is_ascend) {
+    src_shape_vec = GetDeviceShape(input);
+  } else {
+    src_shape_vec = GetShape(input);
+  }
   auto axis_vec = GetReduceAxis(node);
   if (axis_vec.empty()) {
     for (size_t i = 0; i < src_shape_vec.size(); ++i) {
@@ -140,7 +145,8 @@ bool AtomicAddChecker::CanActivateAtomicAdd(const AnfNodePtr &anf_node) {
   //    which mean it should be in output list.
   // 2. The reduce axis and reduce number should meet condition:
   //    (GPU) all-reduce or reduce-x when fuse number is greater than or equal to 1024, or reduce-y.
-  //    (Ascend) all-reduce or non-reduce axes with dimension 1
+  //    (Ascend) The first valid axis of the input data is the reduce axis or the non-reduce axis
+  //    cannot make full use of multi-core.
   // 3. No other ReduceSum as output ReduceSum's predecessors (reduce compile limitation).
 
   // Rule 1.
@@ -180,11 +186,46 @@ bool AtomicAddCheckerGPU::SuitableForAtomicAdd(const AnfNodePtr &node) {
 }
 
 bool AtomicAddCheckerAscend::SuitableForAtomicAdd(const AnfNodePtr &node) {
-  auto dst_shape_vec = AnfAlgo::GetOutputDeviceShape(node, 0);
+  auto input = node->cast<CNodePtr>()->input(kFirstDataInputIndex);
 
-  // all reduce
-  // non-reduce axes with dimension 1
-  return std::all_of(dst_shape_vec.cbegin(), dst_shape_vec.cend(), [](const size_t &dim) { return dim == 1; });
+  // Atomic addition is enabled only when the data type is fp32
+  auto type = AnfAlgo::GetOutputDeviceDataType(input, 0);
+  if (type != kNumberTypeFloat32) {
+    return false;
+  }
+
+  // If the first valid axis of the input data is the reduce axis, enable atomic addition
+  auto src_shape_vec = GetDeviceShape(input);
+  std::set<int64_t> reduce_axis_set = GetUniqReduceAxes(node, true);
+  auto start_with_reduce = false;
+  for (size_t i = 0; i < src_shape_vec.size(); ++i) {
+    auto dim = src_shape_vec[i];
+    if (dim != 1) {
+      if (reduce_axis_set.count(i)) {
+        start_with_reduce = true;
+      }
+      break;
+    }
+  }
+  if (start_with_reduce) {
+    return true;
+  }
+
+  // If the non-reduce axis cannot make full use of multi-core, enable atomic addition
+  auto processor_core_num = 32;
+  auto start_non_reduce_dim = 1;
+  for (size_t i = 0; i < src_shape_vec.size(); ++i) {
+    auto dim = src_shape_vec[i];
+    if (reduce_axis_set.count(i)) {
+      break;
+    }
+    start_non_reduce_dim = start_non_reduce_dim * dim;
+  }
+  if (start_non_reduce_dim < processor_core_num) {
+    return true;
+  }
+
+  return false;
 }
 
 void AtomicCleanInsertter::CorrectKernelBuildInfo(const AnfNodePtr &composite_node, const AnfNodePtr &new_input) {
@@ -327,7 +368,7 @@ void AtomicCleanInsertter::ProcessOriginCNode(const AnfNodePtr &composite_node, 
 
 void AtomicCleanInsertter::AddDepend(const FuncGraphPtr &main_graph, const AnfNodePtr &clean_node,
                                      const AnfNodePtr &composite_node, const AnfNodePtr &user_node, int index) {
-  // Create depend node to hold new control depend node.
+  // Create depend node to hold execution order.
   AnfNodePtrList d_inputs = {NewValueNode(prim::kPrimDepend), clean_node, composite_node};
   auto depend_cnode = main_graph->NewCNode(d_inputs);
   depend_cnode->set_abstract(clean_node->abstract());
@@ -370,13 +411,15 @@ CNodePtr AtomicCleanInsertter::CreateAtomicCleanCompositeNode(const KernelGraphP
   // Create composite op's sub-graph.
   auto new_sub_graph = std::make_shared<FuncGraph>();
 
-  AnfNodePtr broadcast_input_node = value_node;
+  AnfNodePtr broadcast_input_node;
   if (dst_type == kNumberTypeFloat16) {
     AnfNodePtrList cast_inputs = {NewValueNode(prim::kPrimCast), value_node};
     auto cast_node_inner =
       CreateCNode(cast_inputs, new_sub_graph, {.format = format, .shape = {1}, .type = TypeIdToType(dst_type)});
     SetNodeAttrSafely("dst_type", MakeValue("float32"), cast_node_inner);
     broadcast_input_node = cast_node_inner;
+  } else {
+    broadcast_input_node = value_node;
   }
 
   // Create broadcast basic op.
@@ -501,18 +544,17 @@ bool AtomicCleanInsertter::IsExistStructuralObstacle(const KernelGraphPtr &main_
                                                      const FuncGraphManagerPtr &mng) {
   auto reduce_users = FindOriginCNodeUsers(main_graph, node, mng, false);
   // If reduce user is MakeTuple and not last node, there is no cheap method to set right running order between reduce
-  // node and user node. If reduce is Depend or ControlDepend node, the origin node may be wrong!
-  return std::all_of(reduce_users.cbegin(), reduce_users.cend(),
-                     [&main_graph](const std::pair<AnfNodePtr, int> &user_info) -> bool {
-                       auto &user = user_info.first;
-                       if ((IsPrimitiveCNode(user, prim::kPrimMakeTuple) || IsPrimitiveCNode(user, prim::kPrimDepend) ||
-                            IsPrimitiveCNode(user, prim::kPrimControlDepend)) &&
-                           !(IsPrimitiveCNode(user, prim::kPrimReturn) || user == main_graph->output())) {
-                         return false;
-                       } else {
-                         return true;
-                       }
-                     });
+  // node and user node. If reduce is Depend node, the origin node may be wrong!
+  return std::all_of(
+    reduce_users.cbegin(), reduce_users.cend(), [&main_graph](const std::pair<AnfNodePtr, int> &user_info) -> bool {
+      auto &user = user_info.first;
+      if ((IsPrimitiveCNode(user, prim::kPrimMakeTuple) || IsPrimitiveCNode(user, prim::kPrimDepend)) &&
+          !(IsPrimitiveCNode(user, prim::kPrimReturn) || user == main_graph->output())) {
+        return false;
+      } else {
+        return true;
+      }
+    });
 }
 
 bool AtomicCleanInsertter::Run(const FuncGraphPtr &func_graph) {

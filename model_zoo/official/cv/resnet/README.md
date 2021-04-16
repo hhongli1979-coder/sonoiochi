@@ -12,6 +12,10 @@
     - [Script Parameters](#script-parameters)
     - [Training Process](#training-process)
     - [Evaluation Process](#evaluation-process)
+- [Inference Process](#inference-process)
+    - [Export MindIR](#export-mindir)
+    - [Infer on Ascend310](#infer-on-ascend310)
+    - [result](#result)
 - [Model Description](#model-description)
     - [Performance](#performance)
         - [Evaluation Performance](#evaluation-performance)
@@ -479,6 +483,37 @@ result: {'top_5_accuracy': 0.9342589628681178, 'top_1_accuracy': 0.7680657810499
 
 ```
 
+## Inference Process
+
+### [Export MindIR](#contents)
+
+```shell
+python export.py --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT]
+```
+
+The ckpt_file parameter is required,
+`EXPORT_FORMAT` should be in ["AIR", "MINDIR"]
+
+### Infer on Ascend310
+
+Before performing inference, the mindir file must bu exported by `export.py` script. We only provide an example of inference using MINDIR model.
+Current batch_Size can only be set to 1. The precision calculation process needs about 70G+ memory space, otherwise the process will be killed for execeeding memory limits.
+
+```shell
+# Ascend310 inference
+bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [DEVICE_ID]
+```
+
+- `DEVICE_ID` is optional, default value is 0.
+
+### result
+
+Inference result is saved in current path, you can find result like this in acc.log file.
+
+```bash
+top1_accuracy:70.42, top5_accuracy:89.7
+```
+
 # [Model Description](#contents)
 
 ## [Performance](#contents)
@@ -490,7 +525,7 @@ result: {'top_5_accuracy': 0.9342589628681178, 'top_1_accuracy': 0.7680657810499
 | Parameters                 | Ascend 910                                                   |
 | -------------------------- | -------------------------------------- |
 | Model Version              | ResNet18                                                |
-| Resource                   | Ascend 910，CPU 2.60GHz 192cores，Memory 755G  |
+| Resource                   | Ascend 910; CPU 2.60GHz, 192cores; Memory 755G; OS Euler2.8  |
 | uploaded Date              | 02/25/2021 (month/day/year)                          |
 | MindSpore Version          | 1.1.1-alpha                                                       |
 | Dataset                    | CIFAR-10                                                    |
@@ -510,7 +545,7 @@ result: {'top_5_accuracy': 0.9342589628681178, 'top_1_accuracy': 0.7680657810499
 | Parameters                 | Ascend 910                                                   |
 | -------------------------- | -------------------------------------- |
 | Model Version              | ResNet18                                                |
-| Resource                   | Ascend 910，CPU 2.60GHz 192cores，Memory 755G  |
+| Resource                   | Ascend 910; CPU 2.60GHz, 192cores; Memory 755G; OS Euler2.8  |
 | uploaded Date              | 02/25/2021 (month/day/year)  ；                        |
 | MindSpore Version          | 1.1.1-alpha                                                       |
 | Dataset                    | ImageNet2012                                                    |
@@ -530,7 +565,7 @@ result: {'top_5_accuracy': 0.9342589628681178, 'top_1_accuracy': 0.7680657810499
 | Parameters                 | Ascend 910                                                   |   GPU |
 | -------------------------- | -------------------------------------- |---------------------------------- |
 | Model Version              | ResNet50-v1.5                                                |ResNet50-v1.5|
-| Resource                   | Ascend 910，CPU 2.60GHz 192cores，Memory 755G  | GPU(Tesla V100 SXM2)，CPU 2.1GHz 24cores，Memory 128G
+| Resource                   | Ascend 910; CPU 2.60GHz, 192cores; Memory 755G; OS Euler2.8  | GPU(Tesla V100 SXM2)，CPU 2.1GHz 24cores，Memory 128G
 | uploaded Date              | 04/01/2020 (month/day/year)                          | 08/01/2020 (month/day/year)
 | MindSpore Version          | 0.1.0-alpha                                                       |0.6.0-alpha   |
 | Dataset                    | CIFAR-10                                                    | CIFAR-10
@@ -550,7 +585,7 @@ result: {'top_5_accuracy': 0.9342589628681178, 'top_1_accuracy': 0.7680657810499
 | Parameters                 | Ascend 910                                                   |   GPU |
 | -------------------------- | -------------------------------------- |---------------------------------- |
 | Model Version              | ResNet50-v1.5                                                |ResNet50-v1.5|
-| Resource                   | Ascend 910，CPU 2.60GHz 192cores，Memory 755G  |  GPU(Tesla V100 SXM2)，CPU 2.1GHz 24cores，Memory 128G
+| Resource                   | Ascend 910; CPU 2.60GHz, 192cores; Memory 755G; OS Euler2.8  |  GPU(Tesla V100 SXM2)，CPU 2.1GHz 24cores，Memory 128G
 | uploaded Date              | 04/01/2020 (month/day/year)  ；                        | 08/01/2020 (month/day/year)
 | MindSpore Version          | 0.1.0-alpha                                                       |0.6.0-alpha   |
 | Dataset                    | ImageNet2012                                                    | ImageNet2012|
@@ -570,7 +605,7 @@ result: {'top_5_accuracy': 0.9342589628681178, 'top_1_accuracy': 0.7680657810499
 | Parameters                 | Ascend 910                                                   |   GPU |
 | -------------------------- | -------------------------------------- |---------------------------------- |
 | Model Version              | ResNet101                                                |ResNet101|
-| Resource                   | Ascend 910，CPU 2.60GHz 192cores，Memory 755G  |  GPU(Tesla V100 SXM2)，CPU 2.1GHz 24cores，Memory 128G
+| Resource                   | Ascend 910; CPU 2.60GHz, 192cores; Memory 755G; OS Euler2.8  |  GPU(Tesla V100 SXM2)，CPU 2.1GHz 24cores，Memory 128G
 | uploaded Date              | 04/01/2020 (month/day/year)                          | 08/01/2020 (month/day/year)
 | MindSpore Version          | 0.1.0-alpha                                                       |0.6.0-alpha   |
 | Dataset                    | ImageNet2012                                                    | ImageNet2012|
@@ -590,7 +625,7 @@ result: {'top_5_accuracy': 0.9342589628681178, 'top_1_accuracy': 0.7680657810499
 | Parameters                 | Ascend 910
 | -------------------------- | ------------------------------------------------------------------------ |
 | Model Version              | SE-ResNet50                                               |
-| Resource                   | Ascend 910，CPU 2.60GHz 192cores，Memory 755G  |
+| Resource                   | Ascend 910; CPU 2.60GHz, 192cores; Memory 755G; OS Euler2.8  |
 | uploaded Date              | 08/16/2020 (month/day/year)                         |
 | MindSpore Version          | 0.7.0-alpha                                                 |
 | Dataset                    | ImageNet2012                                                |
@@ -612,7 +647,7 @@ result: {'top_5_accuracy': 0.9342589628681178, 'top_1_accuracy': 0.7680657810499
 | Parameters          | Ascend                      |
 | ------------------- | --------------------------- |
 | Model Version       | ResNet18               |
-| Resource            | Ascend 910                  |
+| Resource            | Ascend 910; OS Euler2.8                   |
 | Uploaded Date       | 02/25/2021 (month/day/year) |
 | MindSpore Version   | 1.1.1-alpha                 |
 | Dataset             | CIFAR-10                    |
@@ -626,7 +661,7 @@ result: {'top_5_accuracy': 0.9342589628681178, 'top_1_accuracy': 0.7680657810499
 | Parameters          | Ascend                      |
 | ------------------- | --------------------------- |
 | Model Version       | ResNet18               |
-| Resource            | Ascend 910                  |
+| Resource            | Ascend 910; OS Euler2.8                   |
 | Uploaded Date       | 02/25/2021 (month/day/year) |
 | MindSpore Version   | 1.1.1-alpha                |
 | Dataset             | ImageNet2012                |
@@ -640,7 +675,7 @@ result: {'top_5_accuracy': 0.9342589628681178, 'top_1_accuracy': 0.7680657810499
 | Parameters          | Ascend                      | GPU                         |
 | ------------------- | --------------------------- | --------------------------- |
 | Model Version       | ResNet50-v1.5               | ResNet50-v1.5               |
-| Resource            | Ascend 910                  | GPU                         |
+| Resource            | Ascend 910; OS Euler2.8                   | GPU                         |
 | Uploaded Date       | 04/01/2020 (month/day/year) | 08/01/2020 (month/day/year) |
 | MindSpore Version   | 0.1.0-alpha                 | 0.6.0-alpha                 |
 | Dataset             | CIFAR-10                    | CIFAR-10                    |
@@ -654,7 +689,7 @@ result: {'top_5_accuracy': 0.9342589628681178, 'top_1_accuracy': 0.7680657810499
 | Parameters          | Ascend                      | GPU                         |
 | ------------------- | --------------------------- | --------------------------- |
 | Model Version       | ResNet50-v1.5               | ResNet50-v1.5               |
-| Resource            | Ascend 910                  | GPU                         |
+| Resource            | Ascend 910; OS Euler2.8                | GPU                         |
 | Uploaded Date       | 04/01/2020 (month/day/year) | 08/01/2020 (month/day/year) |
 | MindSpore Version   | 0.1.0-alpha                 | 0.6.0-alpha                 |
 | Dataset             | ImageNet2012                | ImageNet2012                |
@@ -668,7 +703,7 @@ result: {'top_5_accuracy': 0.9342589628681178, 'top_1_accuracy': 0.7680657810499
 | Parameters          | Ascend                      | GPU                         |
 | ------------------- | --------------------------- | --------------------------- |
 | Model Version       | ResNet101                   | ResNet101                    |
-| Resource            | Ascend 910                  | GPU                         |
+| Resource            | Ascend 910; OS Euler2.8                | GPU                         |
 | Uploaded Date       | 04/01/2020 (month/day/year) | 08/01/2020 (month/day/year) |
 | MindSpore Version   | 0.1.0-alpha                 | 0.6.0-alpha                 |
 | Dataset             | ImageNet2012                | ImageNet2012                |
@@ -682,7 +717,7 @@ result: {'top_5_accuracy': 0.9342589628681178, 'top_1_accuracy': 0.7680657810499
 | Parameters          | Ascend                      |
 | ------------------- | --------------------------- |
 | Model Version       | SE-ResNet50                 |
-| Resource            | Ascend 910                  |
+| Resource            | Ascend 910; OS Euler2.8             |
 | Uploaded Date       | 08/16/2020 (month/day/year) |
 | MindSpore Version   | 0.7.0-alpha                 |
 | Dataset             | ImageNet2012                |
