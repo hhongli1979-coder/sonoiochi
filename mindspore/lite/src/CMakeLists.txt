@@ -10,8 +10,13 @@ include_directories(${LITE_DIR}/nnacl/optimize)
 if(PLATFORM_ARM32 OR PLATFORM_ARM64)
     #for performance
     if("${CMAKE_BUILD_TYPE}" STREQUAL "Release" AND NOT APPLE)
-        set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS}  -fomit-frame-pointer -fstrict-aliasing -ffunction-sections \
-        -fdata-sections -ffast-math -fno-rtti -fno-exceptions")
+        if(TARGET_HI3516)
+            set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS}  -fomit-frame-pointer -fstrict-aliasing -ffunction-sections \
+            -fdata-sections -ffast-math -fno-exceptions")
+        else()
+            set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS}  -fomit-frame-pointer -fstrict-aliasing -ffunction-sections \
+            -fdata-sections -ffast-math -fno-rtti -fno-exceptions")
+        endif()
         set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}  -fomit-frame-pointer -fstrict-aliasing -ffunction-sections \
         -fdata-sections -ffast-math -fno-rtti -fno-exceptions")
     endif()
@@ -22,19 +27,21 @@ if(PLATFORM_ARM32 OR PLATFORM_ARM64)
         -fdata-sections -ffast-math -fno-rtti -fno-exceptions -Wno-shorten-64-to-32")
     endif()
 endif()
-
-set(API_SRC
-        ${CORE_DIR}/utils/status.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/cell.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/serialization.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/types.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/context.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/model/model.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/model/model_impl.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/graph/graph.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/tensor/tensor_impl.cc
-)
-
+if(TARGET_HI3516)
+    set(API_SRC)
+else()
+    set(API_SRC
+            ${CORE_DIR}/utils/status.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/cell.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/serialization.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/types.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/context.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/model/model.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/model/model_impl.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/graph/graph.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/tensor/tensor_impl.cc
+    )
+endif()
 if(SUPPORT_NPU)
     include_directories(${DDK_PATH})
 endif()
@@ -142,7 +149,10 @@ endif()
 
 add_subdirectory(ops)
 add_subdirectory(runtime/kernel/arm)
-
+if(TARGET_HI3516)
+    set(CMAKE_SKIP_BUILD_RPATH on)
+    link_directories(${LITE_DIR}/../../third_party/hi3516_sdk/lib)
+endif()
 add_library(mindspore-lite SHARED ${LITE_SRC})
 add_dependencies(mindspore-lite fbs_src)
 set_target_properties(mindspore-lite PROPERTIES CLEAN_DIRECT_OUTPUT 1)
@@ -181,7 +191,14 @@ if(SUPPORT_NPU)
     target_link_libraries(mindspore-lite npu_kernel_mid)
     target_link_libraries(mindspore-lite_static npu_kernel_mid)
 endif()
-if(PLATFORM_ARM32 OR PLATFORM_ARM64)
+if(TARGET_HI3516)
+    add_subdirectory(runtime/agent/nnie)
+    include_directories(../../../third_party/hi3516_sdk/include)
+    target_link_libraries(mindspore-lite nnie_rt)
+    target_link_libraries(mindspore-lite_static nnie_rt)
+    set(STRIP_PATH /opt/hisi-linux/x86-arm/arm-himix200-linux/arm-linux-gnueabi/bin/strip)
+endif()
+if(PLATFORM_ARM32 OR PLATFORM_ARM64 AND NOT TARGET_HI3516)
     target_link_libraries(mindspore-lite log)
     target_link_libraries(mindspore-lite_static log)
 endif()
@@ -195,8 +212,13 @@ endif()
 
 
 if(NOT APPLE AND PLATFORM_ARM)
-    set(NDK_STRIP
-            "${ANDROID_NDK}/toolchains/aarch64-linux-android-4.9/prebuilt/linux-x86_64/aarch64-linux-android/bin/strip")
+    if(TARGET_HI3516)
+        set(NDK_STRIP
+                "${STRIP_PATH}")
+    else()
+        set(NDK_STRIP
+                "${ANDROID_NDK}/toolchains/aarch64-linux-android-4.9/prebuilt/linux-x86_64/aarch64-linux-android/bin/strip")
+    endif()
 endif()
 
 if(NOT APPLE AND "${CMAKE_BUILD_TYPE}" STREQUAL "Release" AND PLATFORM_ARM)

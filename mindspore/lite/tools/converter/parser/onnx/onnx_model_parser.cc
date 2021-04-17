@@ -1142,5 +1142,7 @@ TypeId OnnxModelParser::GetDataTypeFromOnnx(onnx::TensorProto_DataType onnx_type
   }
   return iter->second;
 }
+
+REG_MODEL_PARSER(Builtin, ONNX, OnnxModelParser)
 }  // namespace lite
 }  // namespace mindspore

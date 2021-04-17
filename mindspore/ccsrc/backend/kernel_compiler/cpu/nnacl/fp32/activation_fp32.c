@@ -87,7 +87,7 @@ int LRelu(const float *src, int length, float *dst, float alpha) {
     MS_FLOAT32X4 src_tmp = MS_LDQ_F32(src + i);
     MS_FLOAT32X4 mul_tmp = MS_MULQ_N_F32(src_tmp, alpha);
     MS_FLOAT32X4 mask = MS_CMPGTQ_F32(src_tmp, MS_MOVQ_F32(0.0f));
-    MS_STQ_F32(dst + i, MS_BLENDQ_F32(mul_tmp, src_tmp, mask));
+    MS_STQ_F32(dst + i, MS_BLENDQ_F32(mul_tmp, src_tmp, vreinterpretq_u32_f32(mask)));
   }
 #endif
   for (; i < length; ++i) {

@@ -16,6 +16,7 @@
 
 #include "src/inner_context.h"
 #include "include/errorcode.h"
+#include <algorithm>
 #include "src/common/log_adapter.h"
 #include "src/common/utils.h"
 #ifdef SUPPORT_NPU
@@ -70,6 +71,9 @@ int InnerContext::Init() {
   if (IsGpuEnabled()) {
     MS_LOG(DEBUG) << "GPU enabled.";
   }
+  if (IsNnieEnabled()) {
+    MS_LOG(DEBUG) << "NNIE enabled.";
+  }
   return RET_OK;
 }
 
@@ -99,6 +103,12 @@ int InnerContext::IsValid() const {
 #ifndef SUPPORT_NPU
   if (IsUserSetNpu()) {
     MS_LOG(ERROR) << "NPU is not supported.";
+    return RET_NOT_SUPPORT;
+  }
+#endif
+#ifndef SUPPORT_NNIE_RT
+  if (IsNnieEnabled()) {
+    MS_LOG(ERROR) << "NNIE is not supported.";
     return RET_NOT_SUPPORT;
   }
 #endif
@@ -162,6 +172,16 @@ bool InnerContext::IsUserSetNpu() const {
                       [](const DeviceContext &device) { return device.device_type_ == DT_NPU; });
 }
 
+bool InnerContext::IsNnieEnabled() const {
+#ifdef SUPPORT_NNIE_RT
+  return this->device_list_.end() !=
+         std::find_if(this->device_list_.begin(), this->device_list_.end(),
+                      [](const DeviceContext &device) { return device.device_type_ == DT_NNIE; });
+#else
+  return false;
+#endif
+}
+
 CpuDeviceInfo InnerContext::GetCpuInfo() const {
   auto iter = std::find_if(this->device_list_.begin(), this->device_list_.end(),
                            [](const DeviceContext &device) { return device.device_type_ == DT_CPU; });
@@ -192,4 +212,13 @@ NpuDeviceInfo InnerContext::GetNpuInfo() const {
   }
 }
 
+NnieDeviceInfo InnerContext::GetNnieInfo() const {
+  auto iter = std::find_if(this->device_list_.begin(), this->device_list_.end(),
+                           [](const DeviceContext &device) { return device.device_type_ == DT_NNIE; });
+  if (iter == this->device_list_.end()) {
+    return {};
+  } else {
+    return iter->device_info_.nnie_device_info_;
+  }
+}
 }  // namespace mindspore::lite

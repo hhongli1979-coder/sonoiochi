@@ -48,11 +48,15 @@ struct InnerContext : public Context {
 
   bool IsNpuEnabled() const;
 
+  bool IsNnieEnabled() const;
+
   CpuDeviceInfo GetCpuInfo() const;
 
   GpuDeviceInfo GetGpuInfo() const;
 
   NpuDeviceInfo GetNpuInfo() const;
+
+  NnieDeviceInfo GetNnieInfo() const;
 
   int IsValid() const;
 

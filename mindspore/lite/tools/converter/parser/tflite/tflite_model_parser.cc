@@ -465,4 +465,6 @@ STATUS TfliteModelParser::ConvertOutputTensor(const tflite::OperatorT *op, const
   }
   return RET_OK;
 }
+
+REG_MODEL_PARSER(Builtin, TFLITE, TfliteModelParser)
 }  // namespace mindspore::lite

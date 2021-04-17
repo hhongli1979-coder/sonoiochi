@@ -1035,5 +1035,7 @@ STATUS TFModelParser::MakeAnfGraphOutputs(std::vector<AnfNodePtr> *output_nodes,
   }
   return RET_OK;
 }
+
+REG_MODEL_PARSER(Builtin, TF, TFModelParser)
 }  // namespace lite
 }  // namespace mindspore

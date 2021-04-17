@@ -284,6 +284,21 @@ else()
                 COMPONENT ${RUNTIME_COMPONENT_NAME} FILES_MATCHING PATTERN "*.h")
         install(TARGETS cmsis_nn ARCHIVE DESTINATION ${CODEGEN_ROOT_DIR}/third_party/lib
                 COMPONENT ${RUNTIME_COMPONENT_NAME})
+        install(FILES ${TOP_DIR}/third_party/libnnie_mapper/lib/libnnie_mapper_12.so
+                DESTINATION ${CONVERTER_ROOT_DIR}/third_party/libnnie_mapper/lib RENAME libnnie_mapper_12.so
+                COMPONENT ${RUNTIME_COMPONENT_NAME})
+        install(FILES ${TOP_DIR}/third_party/opencv-4.2.0/lib/libopencv_core.so.4.2
+                DESTINATION ${CONVERTER_ROOT_DIR}/third_party/opencv-4.2.0/lib RENAME libopencv_core.so.4.2
+                COMPONENT ${RUNTIME_COMPONENT_NAME})
+        install(FILES ${TOP_DIR}/third_party/opencv-4.2.0/lib/libopencv_imgcodecs.so.4.2
+                DESTINATION ${CONVERTER_ROOT_DIR}/third_party/opencv-4.2.0/lib RENAME libopencv_imgcodecs.so.4.2
+                COMPONENT ${RUNTIME_COMPONENT_NAME})
+        install(FILES ${TOP_DIR}/third_party/opencv-4.2.0/lib/libopencv_imgproc.so.4.2.0
+                DESTINATION ${CONVERTER_ROOT_DIR}/third_party/opencv-4.2.0/lib RENAME libopencv_imgproc.so.4.2
+                COMPONENT ${RUNTIME_COMPONENT_NAME})
+        install(FILES ${TOP_DIR}/third_party/protobuf-3.9.0/lib/libprotobuf.so.3.9.0.0
+                DESTINATION ${CONVERTER_ROOT_DIR}/third_party/protobuf-3.9.0/lib RENAME libprotobuf.so.3.9.0.0
+                COMPONENT ${RUNTIME_COMPONENT_NAME})
         install(TARGETS codegen RUNTIME DESTINATION ${CODEGEN_ROOT_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
     endif()
     if(ENABLE_TOOLS)

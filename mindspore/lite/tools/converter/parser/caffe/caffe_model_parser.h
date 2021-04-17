@@ -22,7 +22,11 @@
 #include <set>
 #include <unordered_map>
 #include "tools/converter/model_parser.h"
+#ifdef CONVERT_NNIE
+#include "proto/nnie_caffe.pb.h"
+#else
 #include "proto/caffe.pb.h"
+#endif
 #include "ops/primitive_c.h"
 
 namespace mindspore::lite {

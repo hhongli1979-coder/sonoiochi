@@ -20,19 +20,21 @@
 #include <string>
 #include <vector>
 #include "google/protobuf/message.h"
+#ifdef CONVERT_NNIE
+#include "proto/nnie_caffe.pb.h"
+#else
 #include "proto/caffe.pb.h"
+#endif
 #include "include/errorcode.h"
 #include "schema/inner/model_generated.h"
 
-namespace mindspore {
-namespace lite {
+namespace mindspore::lite {
 bool ReadProtoFromCodedInputStream(google::protobuf::io::CodedInputStream *coded_stream,
                                    google::protobuf::Message *proto);
 
 STATUS ReadProtoFromText(const char *file, google::protobuf::Message *message);
 
 STATUS ReadProtoFromBinaryFile(const char *file, google::protobuf::Message *message);
-}  // namespace lite
-}  // namespace mindspore
+}  // namespace mindspore::lite
 
 #endif  // MINDSPORE_LITE_TOOLS_COMMON_PROTOBUF_UTILS_H

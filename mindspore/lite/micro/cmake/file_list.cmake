@@ -282,6 +282,7 @@ set(LITE_KERNEL_SRC
         ${NNACL_DIR}/infer/where_infer.c
         ${NNACL_DIR}/infer/while_infer.c
         ${NNACL_DIR}/infer/splice_infer.c
+        ${NNACL_DIR}/infer/custom_infer.c
         )
 
 #### sse

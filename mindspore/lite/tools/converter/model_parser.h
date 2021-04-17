@@ -19,6 +19,7 @@
 #include <google/protobuf/message.h>
 #include <string>
 #include <memory>
+#include <unordered_map>
 #include "schema/inner/model_generated.h"
 #include "ir/anf.h"
 #include "ir/func_graph.h"
@@ -31,12 +32,34 @@ using namespace schema;
 class ModelParser {
  public:
   ModelParser() = default;
-
   virtual ~ModelParser() = default;
 
   virtual FuncGraphPtr Parse(const std::string &model_file, const std::string &weight_file,
                              const QuantType &quant_type) = 0;
 };
+
+class ModelParserRegistry {
+ public:
+  ModelParserRegistry() = default;
+  ~ModelParserRegistry();
+
+  static ModelParserRegistry *GetInstance();
+  ModelParser *GetModelParser(const std::string &fmk);
+  void RegParser(const std::string &type, const std::string &fmk, ModelParser *parser);
+
+  std::unordered_map<std::string, ModelParser *> parsers_;
+};
+
+class ModelRegistrar {
+ public:
+  ModelRegistrar(const std::string &type, const std::string &fmk, ModelParser *parser) {
+    ModelParserRegistry::GetInstance()->RegParser(type, fmk, parser);
+  }
+  ~ModelRegistrar() = default;
+};
+
+#define REG_MODEL_PARSER(type, fmk, parser) \
+  static ModelRegistrar g_##type##fmk##ModelParserReg(#type, #fmk, new parser());
 }  // namespace mindspore::lite
 
 #endif

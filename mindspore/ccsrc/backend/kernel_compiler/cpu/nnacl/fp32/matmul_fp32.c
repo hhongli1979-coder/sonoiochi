@@ -424,7 +424,7 @@ void RowMajor2Col8Major_arm32(const float *src_c, float *dst_c, size_t col) {
   size_t stride = col * sizeof(float);
   asm volatile(
     "mov r10, %[src_c]\n"
-    "mov r11, %[dst_c]\n"
+    "mov r7, %[dst_c]\n"
 
     "vld1.32 {q0}, [r10], %[stride]\n"
     "vld1.32 {q2}, [r10], %[stride]\n"
@@ -452,14 +452,14 @@ void RowMajor2Col8Major_arm32(const float *src_c, float *dst_c, size_t col) {
     "vswp d3, d10\n"
     "vswp d7, d14\n"
 
-    "vst1.32 {q0, q1}, [r11]!\n"
-    "vst1.32 {q2, q3}, [r11]!\n"
-    "vst1.32 {q4, q5}, [r11]!\n"
-    "vst1.32 {q6, q7}, [r11]!\n"
+    "vst1.32 {q0, q1}, [r7]!\n"
+    "vst1.32 {q2, q3}, [r7]!\n"
+    "vst1.32 {q4, q5}, [r7]!\n"
+    "vst1.32 {q6, q7}, [r7]!\n"
 
     :
     : [ dst_c ] "r"(dst_c), [ src_c ] "r"(src_c), [ stride ] "r"(stride)
-    : "r10", "r11", "q0", "q1", "q2", "q3", "q4", "q5", "q6", "q7");
+    : "r10", "r7", "q0", "q1", "q2", "q3", "q4", "q5", "q6", "q7");
   return;
 }
 #endif

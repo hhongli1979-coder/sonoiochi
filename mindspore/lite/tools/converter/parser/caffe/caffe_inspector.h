@@ -21,7 +21,11 @@
 #include <string>
 #include <unordered_map>
 #include <memory>
+#ifdef CONVERT_NNIE
+#include "proto/nnie_caffe.pb.h"
+#else
 #include "proto/caffe.pb.h"
+#endif
 #include "include/errorcode.h"
 
 namespace mindspore {

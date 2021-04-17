@@ -22,7 +22,9 @@ mindspore_add_pkg(flatbuffers
 
 include_directories(${flatbuffers_INC})
 add_library(mindspore::flatbuffers ALIAS flatbuffers::flatbuffers)
-add_executable(mindspore::flatc ALIAS flatbuffers::flatc)
+if(NOT TARGET_HI3516)
+    add_executable(mindspore::flatc ALIAS flatbuffers::flatc)
+endif()
 function(ms_build_flatbuffers source_schema_files
                               source_schema_dirs
                               custom_target_name
@@ -30,7 +32,12 @@ function(ms_build_flatbuffers source_schema_files
 
     set(total_schema_dirs "")
     set(total_generated_files "")
-    set(FLATC mindspore::flatc)
+    if(TARGET_HI3516)
+        set(FLATC  "${CMAKE_CURRENT_SOURCE_DIR}/../../flatc")
+    else()
+        set(FLATC mindspore::flatc)
+    endif()
+
     foreach(schema_dir ${source_schema_dirs})
         set(total_schema_dirs -I ${schema_dir} ${total_schema_dirs})
     endforeach()
@@ -68,7 +75,11 @@ function(ms_build_flatbuffers_lite
 
     set(total_schema_dirs "")
     set(total_generated_files "")
-    set(FLATC mindspore::flatc)
+    if(TARGET_HI3516)
+        set(FLATC  "${CMAKE_CURRENT_SOURCE_DIR}/../../flatc")
+    else()
+        set(FLATC mindspore::flatc)
+    endif()
     foreach(schema_dir ${source_schema_dirs})
         set(total_schema_dirs -I ${schema_dir} ${total_schema_dirs})
     endforeach()
