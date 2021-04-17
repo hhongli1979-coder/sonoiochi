@@ -214,9 +214,6 @@ def _tensor_setitem_by_tuple_with_number(data, tuple_index, value):
     Outputs:
         Tensor, element type and shape is same as data.
     """
-    if compile_utils.tuple_indices_have_false(tuple_index):
-        return data
-    tuple_index = compile_utils.format_tuple_indices(tuple_index)
     return compile_utils.tensor_setitem_by_tuple_with_number(data, tuple_index, value)
 
 
@@ -238,9 +235,6 @@ def _tensor_setitem_by_tuple_with_tensor(data, tuple_index, value):
     Outputs:
         Tensor, element type and shape is same as data.
     """
-    if compile_utils.tuple_indices_have_false(tuple_index):
-        return data
-    tuple_index = compile_utils.format_tuple_indices(tuple_index)
     return compile_utils.tensor_setitem_by_tuple_with_tensor(data, tuple_index, value)
 
 
@@ -263,9 +257,6 @@ def _tensor_setitem_by_tuple_with_tuple(data, tuple_index, value):
     Outputs:
         Tensor, element type and shape is same as data.
     """
-    if compile_utils.tuple_indices_have_false(tuple_index):
-        return data
-    tuple_index = compile_utils.format_tuple_indices(tuple_index)
     return compile_utils.tensor_setitem_by_tuple_with_sequence(data, tuple_index, value)
 
 
@@ -288,9 +279,6 @@ def _tensor_setitem_by_tuple_with_list(data, tuple_index, value):
     Outputs:
         Tensor, element type and shape is same as data.
     """
-    if compile_utils.tuple_indices_have_false(tuple_index):
-        return data
-    tuple_index = compile_utils.format_tuple_indices(tuple_index)
     return compile_utils.tensor_setitem_by_tuple_with_sequence(data, tuple_index, value)
 
 
@@ -608,9 +596,6 @@ def _tensor_setitem_by_list_with_number(data, index, value):
     index = compile_utils.format_list_indices(index, data.shape[0])
     if isinstance(index, Tensor):
         return compile_utils.tensor_setitem_by_tensor_with_number(data, index, value)
-    if compile_utils.tuple_indices_have_false(index):
-        return data
-    index = compile_utils.format_tuple_indices(index)
     return compile_utils.tensor_setitem_by_tuple_with_number(data, index, value)
 
 
@@ -635,9 +620,6 @@ def _tensor_setitem_by_list_with_tensor(data, index, value):
     index = compile_utils.format_list_indices(index, data.shape[0])
     if isinstance(index, Tensor):
         return compile_utils.tensor_setitem_by_tensor_with_tensor(data, index, value)
-    if compile_utils.tuple_indices_have_false(index):
-        return data
-    index = compile_utils.format_tuple_indices(index)
     return compile_utils.tensor_setitem_by_tuple_with_tensor(data, index, value)
 
 
@@ -662,9 +644,6 @@ def _tensor_setitem_by_list_with_tuple(data, index, value):
     index = compile_utils.format_list_indices(index, data.shape[0])
     if isinstance(index, Tensor):
         return compile_utils.tensor_setitem_by_tensor_with_sequence(data, index, value)
-    if compile_utils.tuple_indices_have_false(index):
-        return data
-    index = compile_utils.format_tuple_indices(index)
     return compile_utils.tensor_setitem_by_tuple_with_sequence(data, index, value)
 
 
@@ -689,7 +668,4 @@ def _tensor_setitem_by_list_with_list(data, index, value):
     index = compile_utils.format_list_indices(index, data.shape[0])
     if isinstance(index, Tensor):
         return compile_utils.tensor_setitem_by_tensor_with_sequence(data, index, value)
-    if compile_utils.tuple_indices_have_false(index):
-        return data
-    index = compile_utils.format_tuple_indices(index)
     return compile_utils.tensor_setitem_by_tuple_with_sequence(data, index, value)
