@@ -62,6 +62,7 @@
 #define MAX_AXIS_SIZE 6
 #define MAX_LEN 256
 #define FLT16_MAX 65504
+#define MAX_SIZE 1024
 
 typedef enum LiteDataType {
   kDataTypeFloat,

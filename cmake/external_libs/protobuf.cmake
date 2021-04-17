@@ -32,18 +32,24 @@ else()
     set(MD5 "3d9e32700639618a4d2d342c99d4507a")
 endif()
 
-mindspore_add_pkg(protobuf
-        VER 3.8.0
-        LIBS protobuf
-        EXE protoc
-        URL ${REQ_URL}
-        MD5 ${MD5}
-        CMAKE_PATH cmake/
-        CMAKE_OPTION -Dprotobuf_BUILD_TESTS=OFF -Dprotobuf_BUILD_SHARED_LIBS=OFF)
+if(CONVERT_NNIE)
+    include_directories(${TOP_DIR}/third_party/protobuf-3.9.0/include)
+    set(PROTOC_DIR ${TOP_DIR}/third_party/protobuf-3.9.0/bin/protoc)
+else()
+    mindspore_add_pkg(protobuf
+            VER 3.8.0
+            LIBS protobuf
+            EXE protoc
+            URL ${REQ_URL}
+            MD5 ${MD5}
+            CMAKE_PATH cmake/
+            CMAKE_OPTION -Dprotobuf_BUILD_TESTS=OFF -Dprotobuf_BUILD_SHARED_LIBS=OFF)
 
-include_directories(${protobuf_INC})
-add_library(mindspore::protobuf ALIAS protobuf::protobuf)
-set(CMAKE_CXX_FLAGS  ${_ms_tmp_CMAKE_CXX_FLAGS})
+    include_directories(${protobuf_INC})
+    add_library(mindspore::protobuf ALIAS protobuf::protobuf)
+    set(CMAKE_CXX_FLAGS  ${_ms_tmp_CMAKE_CXX_FLAGS})
+    set(PROTOC_DIR protobuf::protoc)
+endif()
 
 function(ms_protobuf_generate c_var h_var)
     if(NOT ARGN)
@@ -68,8 +74,8 @@ function(ms_protobuf_generate c_var h_var)
                 "${CMAKE_BINARY_DIR}/proto/${file_name}.pb.h"
                 WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}
                 COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/proto"
-                COMMAND protobuf::protoc -I${file_dir} --cpp_out=${CMAKE_BINARY_DIR}/proto ${abs_file}
-                DEPENDS protobuf::protoc ${abs_file}
+                COMMAND ${PROTOC_DIR} -I${file_dir} --cpp_out=${CMAKE_BINARY_DIR}/proto ${abs_file}
+                DEPENDS ${PROTOC_DIR} ${abs_file}
                 COMMENT "Running C++ protocol buffer compiler on ${file}" VERBATIM)
     endforeach()
 
@@ -103,14 +109,14 @@ function(ms_protobuf_generate_py c_var h_var py_var)
                     "${CMAKE_BINARY_DIR}/proto/${file_name}_pb2.py"
                     WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}
                     COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/proto"
-                    COMMAND protobuf::protoc -I${file_dir} --cpp_out=${CMAKE_BINARY_DIR}/proto ${abs_file}
-                    COMMAND protobuf::protoc -I${file_dir} --python_out=${CMAKE_BINARY_DIR}/proto ${abs_file}
-                    COMMAND protobuf::protoc -I${file_dir} --python_out=${CMAKE_BINARY_DIR}/proto ${abs_file}
+                    COMMAND ${PROTOC_DIR} -I${file_dir} --cpp_out=${CMAKE_BINARY_DIR}/proto ${abs_file}
+                    COMMAND ${PROTOC_DIR} -I${file_dir} --python_out=${CMAKE_BINARY_DIR}/proto ${abs_file}
+                    COMMAND ${PROTOC_DIR} -I${file_dir} --python_out=${CMAKE_BINARY_DIR}/proto ${abs_file}
                     COMMAND perl -pi.bak -e "s/import (.+_pb2.*)/from . import \\1/"
                             "${CMAKE_BINARY_DIR}/proto/${file_name}_pb2.py"
                     COMMAND ${CMAKE_COMMAND} -E copy "${CMAKE_BINARY_DIR}/proto/${file_name}_pb2.py"
                             "${PROJECT_SOURCE_DIR}/mindspore/train/"
-                    DEPENDS protobuf::protoc ${abs_file}
+                    DEPENDS ${PROTOC_DIR} ${abs_file}
                     COMMENT "Running C++ protocol buffer compiler on ${file}" VERBATIM)
         else()
             add_custom_command(
@@ -119,13 +125,13 @@ function(ms_protobuf_generate_py c_var h_var py_var)
                     "${CMAKE_BINARY_DIR}/proto/${file_name}_pb2.py"
                     WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}
                     COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/proto"
-                    COMMAND protobuf::protoc -I${file_dir} --cpp_out=${CMAKE_BINARY_DIR}/proto ${abs_file}
-                    COMMAND protobuf::protoc -I${file_dir} --python_out=${CMAKE_BINARY_DIR}/proto ${abs_file}
-                    COMMAND protobuf::protoc -I${file_dir} --python_out=${CMAKE_BINARY_DIR}/proto ${abs_file}
+                    COMMAND ${PROTOC_DIR} -I${file_dir} --cpp_out=${CMAKE_BINARY_DIR}/proto ${abs_file}
+                    COMMAND ${PROTOC_DIR} -I${file_dir} --python_out=${CMAKE_BINARY_DIR}/proto ${abs_file}
+                    COMMAND ${PROTOC_DIR} -I${file_dir} --python_out=${CMAKE_BINARY_DIR}/proto ${abs_file}
                     COMMAND perl -pi -e "s/import (.+_pb2.*)/from . import \\1/"
                             "${CMAKE_BINARY_DIR}/proto/${file_name}_pb2.py"
                     COMMAND cp "${CMAKE_BINARY_DIR}/proto/${file_name}_pb2.py" "${PROJECT_SOURCE_DIR}/mindspore/train/"
-                    DEPENDS protobuf::protoc ${abs_file}
+                    DEPENDS ${PROTOC_DIR} ${abs_file}
                     COMMENT "Running C++ protocol buffer compiler on ${file}" VERBATIM)
         endif()
     endforeach()

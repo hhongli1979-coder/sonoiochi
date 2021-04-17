@@ -1639,7 +1639,15 @@ inline std::shared_ptr<VOCDataset> VOC(const std::string &dataset_dir, const std
   return std::make_shared<VOCDataset>(StringToChar(dataset_dir), StringToChar(task), StringToChar(usage),
                                       MapStringToChar(class_indexing), decode, sampler, cache);
 }
+inline std::optional<std::vector<char>> OptionalStringToChar(const std::optional<std::string> &s) {
+  std::optional<std::vector<char>> ret = std::vector<char>(s->begin(), s->end());
+  return (s == std::nullopt) ? std::nullopt : ret;
+}
 
+inline std::optional<std::string> OptionalCharToString(const std::optional<std::vector<char>> &c) {
+  std::optional<std::string> ret = std::string(c->begin(), c->end());
+  return (c == std::nullopt) ? std::nullopt : ret;
+}
 std::shared_ptr<DatasetCache> CreateDatasetCacheCharIF(session_id_type id, uint64_t mem_sz, bool spill,
                                                        std::optional<std::vector<char>> hostname = std::nullopt,
                                                        std::optional<int32_t> port = std::nullopt,

@@ -15,6 +15,7 @@
  */
 
 #include "tools/benchmark/benchmark.h"
+#include "tools/common/nnie_util.h"
 #define __STDC_FORMAT_MACROS
 #include <cinttypes>
 #undef __STDC_FORMAT_MACROS
@@ -1008,7 +1009,9 @@ int Benchmark::Init() {
     std::cerr << "Init callback Parameter failed." << std::endl;
     return RET_ERROR;
   }
-
+#ifdef SUPPORT_NNIE_RT
+  SvpSysInit();
+#endif
   return RET_OK;
 }
 
@@ -1151,6 +1154,9 @@ Benchmark::~Benchmark() {
   }
   this->benchmark_data_.clear();
   delete (session_);
+#ifdef SUPPORT_NNIE_RT
+  SvpSysExit();
+#endif
 }
 
 int RunBenchmark(int argc, const char **argv) {

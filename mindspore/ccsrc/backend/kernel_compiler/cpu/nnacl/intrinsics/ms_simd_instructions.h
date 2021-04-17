@@ -62,7 +62,8 @@ static inline float32x4_t vrecp(float32x4_t v) {
 #define MS_SLLIQ_EPI32(src1, src2) vshlq_s32(src1, vmovq_n_s32(src2))
 #define MS_CVTQPS_EPI32(src) vcvtq_s32_f32(src)
 #define MS_CVTQEPI32_PS(src) vcvtq_f32_s32(src)
-#define MS_CMPGTQ_F32(src1, src2) vcgtq_f32(src1, src2)
+#define MS_CMPGTQ_F32(src1, src2) vreinterpretq_f32_u32(vcgtq_f32(src1, src2))
+#define MS_CMPGTQ_U32_F32(src1, src2) vcgtq_f32(src1, src2)
 #define MS_CMPGTQ_EPI32(src1, src2) vcgtq_s32(src1, src2)
 // Note: Compared with X86, the vbslq_f32 parameters are the opposite with _mm_blendv_f32
 #define MS_BLENDQ_F32(src1, src2, src3) vbslq_f32(src3, src2, src1)

@@ -38,6 +38,11 @@ typedef struct {
   int frequency_ = 3; /**< npu frequency inference */
 } NpuDeviceInfo;
 
+/// \brief NnieDeviceInfo defined for NNIE's configuration information.
+typedef struct {
+  int version = 0;
+} NnieDeviceInfo;
+
 /// \brief DeviceInfo defined for backend's configuration information.
 #ifdef NOT_USE_STL
 // DeviceInfo() is implicitly deleted because
@@ -50,6 +55,7 @@ union DeviceInfo {
   CpuDeviceInfo cpu_device_info_;
   GpuDeviceInfo gpu_device_info_;
   NpuDeviceInfo npu_device_info_;
+  NnieDeviceInfo nnie_device_info_;
 };
 #endif  // NOT_USE_STL
 

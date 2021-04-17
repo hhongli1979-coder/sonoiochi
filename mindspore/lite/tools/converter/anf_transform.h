@@ -35,6 +35,9 @@ class AnfTransform {
   AnfTransform();
   virtual ~AnfTransform();
   FuncGraphPtr Transform(const FuncGraphPtr &old_graph, const converter::Flags *config = nullptr);
+#ifdef CONVERT_NNIE
+  FuncGraphPtr TransformSingleFuncGraphForNnie(const FuncGraphPtr &old_graph, const converter::Flags *config = nullptr);
+#endif
 
  private:
   std::unique_ptr<quant::Quantizer> m_quantizer_ = nullptr;
@@ -66,6 +69,10 @@ class AnfTransform {
   void GetAllFuncGraph(const FuncGraphPtr &func_graph);
 
   std::set<FuncGraphPtr> func_graphs_{};
+
+#ifdef CONVERT_NNIE
+  STATUS RunNniePass(const FuncGraphPtr &old_graph, const converter::Flags *config);
+#endif
 };
 }  // namespace lite
 }  // namespace mindspore

@@ -147,7 +147,7 @@ class CpuFp32SubGraph : public CpuSubGraph {
                   std::vector<LiteKernel *> nodes, const lite::InnerContext *ctx)
       : CpuSubGraph(inputs, outputs, std::move(in_kernels), std::move(out_kernels), std::move(nodes), ctx) {
     subgraph_type_ = kCpuFP32SubGraph;
-    static std::atomic_int index = 0;
+    static std::atomic_int index = {0};
     this->name_ = "CpuFP32SubGraph" + std::to_string(index++);
   }
 

@@ -1,6 +1,12 @@
 add_definitions(-DPRIMITIVE_WRITEABLE)
 add_definitions(-DUSE_GLOG)
 
+if(CONVERT_NNIE)
+    include_directories(${TOP_DIR}/third_party/opencv-4.2.0/include/opencv4/)
+    link_directories(${TOP_DIR}/third_party/opencv-4.2.0/lib)
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -D_GLIBCXX_USE_CXX11_ABI=0")
+endif()
+
 set(CCSRC_SRC
         ${CCSRC_DIR}/backend/optimizer/common/pattern_engine.cc
         ${CCSRC_DIR}/backend/optimizer/common/visit.cc
@@ -19,6 +25,7 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/converter.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/converter_flags.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/anf_transform.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/model_parser.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/graphdef_transform.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/optimizer.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../src/common/file_utils.cc
@@ -87,6 +94,18 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ../optimizer/graph/transpose_strategy.cc
         )
 
+if(CONVERT_NNIE)
+    file(GLOB NNIE_SRC
+            nnie/mindir_to_wk_pass.cc
+            nnie/nnie_inplace_fusion_pass.cc
+            nnie/nnie_pass.cc
+            nnie/nnie_segdata_gener.cc
+            nnie/utils.cc
+            nnie/deparser/*.cc
+            nnie/checker/*.cc
+            )
+endif()
+
 add_subdirectory(../anf_exporter anf_exporter)
 add_subdirectory(parser/caffe)
 add_subdirectory(parser/tflite)
@@ -95,6 +114,14 @@ add_subdirectory(parser/tf)
 add_subdirectory(legacy_optimizer)
 add_subdirectory(quantizer)
 add_subdirectory(${CORE_DIR} mindspore_core)
+
+if(CONVERT_NNIE)
+    include_directories(${TOP_DIR}/third_party/libnnie_mapper/include)
+    include_directories(${TOP_DIR}/third_party/protobuf-3.9.0/include)
+    link_directories(${TOP_DIR}/third_party/libnnie_mapper/lib
+            ${TOP_DIR}/third_party/protobuf-3.9.0/lib
+            ${TOP_DIR}/third_party/opencv-4.2.0/lib)
+endif()
 
 set(SRC_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../src)
 set(LITE_SRC
@@ -168,10 +195,14 @@ if(PLATFORM_ARM64)
 endif()
 
 file(GLOB PROTO_FILE ""
-        ${CMAKE_CURRENT_SOURCE_DIR}/parser/caffe/caffe.proto
         ${CMAKE_CURRENT_SOURCE_DIR}/parser/tf/proto/*.proto
         ${CMAKE_CURRENT_SOURCE_DIR}/parser/onnx/onnx.proto
         ${CCSRC_DIR}/utils/mind_ir.proto)
+if(CONVERT_NNIE)
+    set(PROTO_FILE ${PROTO_FILE} ${CMAKE_CURRENT_SOURCE_DIR}/parser/caffe/nnie_caffe.proto)
+else()
+    set(PROTO_FILE ${PROTO_FILE} ${CMAKE_CURRENT_SOURCE_DIR}/parser/caffe/caffe.proto)
+endif()
 
 ms_protobuf_generate(PROTO_SRCS PROTO_HDRS ${PROTO_FILE})
 add_library(proto_mid OBJECT ${PROTO_SRCS})
@@ -187,6 +218,8 @@ set_property(SOURCE ${OPS_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspo
 set_property(SOURCE ${KERNEL_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_LITE)
 set_property(SOURCE ${LITE_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_LITE)
 set_property(SOURCE ${MINDRT_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_LITE)
+set_property(SOURCE ${NNIE_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_LITE)
+
 add_executable(converter_lite
         main.cc
         ${CCSRC_SRC}
@@ -195,9 +228,20 @@ add_executable(converter_lite
         ${KERNEL_SRC}
         ${LITE_SRC}
         ${MINDRT_SRC}
+        ${NNIE_SRC}
         )
 add_dependencies(converter_lite fbs_src)
 add_dependencies(converter_lite fbs_inner_src)
+
+if(ENABLE_MINDRT)
+    target_link_libraries(converter_lite PRIVATE mindrt_mid)
+endif()
+
+if(CONVERT_NNIE)
+    target_link_libraries(converter_lite PRIVATE nnie_mapper_12 protobuf)
+elseif()
+    target_link_libraries(converter_lite PRIVATE mindspore::protobuf)
+endif()
 
 target_link_libraries(converter_lite PRIVATE
         tflite_parser_mid
@@ -214,7 +258,7 @@ target_link_libraries(converter_lite PRIVATE
         mindspore::eigen
         -Wl,--whole-archive mindspore_core -Wl,--no-whole-archive
         mindspore::glog
-        mindspore::protobuf
         mindspore::flatbuffers
         pthread
+        opencv_imgcodecs  opencv_imgproc opencv_core
         )

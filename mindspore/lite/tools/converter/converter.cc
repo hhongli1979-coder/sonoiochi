@@ -20,36 +20,32 @@
 #include "tools/converter/converter_flags.h"
 #include "src/common/log_adapter.h"
 #include "tools/common/storage.h"
-#include "parser/caffe/caffe_converter.h"
-#include "parser/tflite/tflite_converter.h"
-#include "parser/onnx/onnx_converter.h"
-#include "parser/tf/tf_converter.h"
 #include "tools/anf_exporter/anf_exporter.h"
 #include "include/version.h"
 #include "src/train/train_populate_parameter.h"
 
 namespace mindspore {
 namespace lite {
-using FmkType = converter::FmkType;
-
-MindsporeImporter::MindsporeImporter() { kernel::PopulateTrainParameters(); }
-
-std::unique_ptr<Converter> Converter::CreateConverter(converter::FmkType fmk) {
-  switch (fmk) {
-    case FmkType::FmkType_MS:
-      return std::make_unique<MindsporeImporter>();
-    case FmkType::FmkType_CAFFE:
-      return std::make_unique<CaffeConverter>();
-    case FmkType::FmkType_TFLITE:
-      return std::make_unique<TfliteConverter>();
-    case FmkType::FmkType_ONNX:
-      return std::make_unique<OnnxConverter>();
-    case FmkType::FmkType_TF:
-      return std::make_unique<TFConverter>();
-    default: {
+FuncGraphPtr Converter::BuildFuncGraph(const std::string &model_file, const std::string &weight_file,
+                                       schema::QuantType quant_type, const std::string &fmk) {
+  if (fmk == "MINDIR") {
+    kernel::PopulateTrainParameters();
+    auto func_graph = LoadMindIR(model_file);
+    if (func_graph == nullptr) {
+      MS_LOG(ERROR) << "get funcgraph failed.";
       return nullptr;
     }
+    func_graph->set_attr("graph_name", MakeValue("main_graph"));
+    func_graph->set_attr("fmk", MakeValue(static_cast<int>(converter::FmkType_MS)));
+    return func_graph;
+  } else {
+    auto parser = ModelParserRegistry::GetInstance()->GetModelParser(fmk);
+    if (parser != nullptr) {
+      return parser->Parse(model_file, weight_file, quant_type);
+    }
   }
+  MS_LOG(ERROR) << "get funcGraph failed for fmk:" << fmk;
+  return nullptr;
 }
 
 MetaGraphT *Converter::Convert(const std::unique_ptr<converter::Flags> &flag) {
@@ -57,7 +53,7 @@ MetaGraphT *Converter::Convert(const std::unique_ptr<converter::Flags> &flag) {
     MS_LOG(ERROR) << "Input flag is nullptr";
     return nullptr;
   }
-  auto graph = BuildFuncGraph(flag->modelFile, flag->weightFile, flag->quantType);
+  auto graph = BuildFuncGraph(flag->modelFile, flag->weightFile, flag->quantType, flag->fmkIn);
   if (graph == nullptr) {
     MS_LOG(ERROR) << "Parser/Import model return nullptr";
     return nullptr;

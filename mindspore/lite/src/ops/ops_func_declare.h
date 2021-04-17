@@ -39,13 +39,11 @@
 #include "ops/batch_to_space_nd.h"
 #include "ops/bias_add.h"
 #include "ops/binary_cross_entropy.h"
-#include "ops/black_box.h"
 #include "ops/broadcast_to.h"
 #include "ops/broadcast.h"
 #include "ops/cast.h"
 #include "ops/ceil.h"
 #include "ops/clip.h"
-#include "ops/custom.h"
 #include "ops/custom_normalize.h"
 #include "ops/custom_predict.h"
 #include "ops/custom_extract_features.h"
@@ -244,6 +242,7 @@
 #include "ops/grad/abs_grad.h"
 #include "ops/splice.h"
 #include "ops/log_softmax.h"
+#include "ops/custom.h"
 
 #define FUNC_MSOP2SCHEMAOP_DECLARE(OP)                                        \
   namespace mindspore::lite::ops {                                            \

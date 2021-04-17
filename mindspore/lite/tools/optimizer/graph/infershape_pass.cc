@@ -45,7 +45,8 @@ bool IsSpecialType(const CNodePtr &cnode) {
   if (CheckPrimitiveType(cnode, prim::kPrimTupleGetItem) || CheckPrimitiveType(cnode, prim::kPrimDepend) ||
       CheckPrimitiveType(cnode, prim::kPrimMakeTuple) || CheckPrimitiveType(cnode, prim::kPrimReturn) ||
       CheckPrimitiveType(cnode, std::make_shared<Primitive>("While")) ||
-      CheckPrimitiveType(cnode, std::make_shared<Primitive>("If"))) {
+      CheckPrimitiveType(cnode, std::make_shared<Primitive>("If")) ||
+      CheckPrimitiveType(cnode, std::make_shared<Primitive>("Custom"))) {
     return true;
   }
   return false;

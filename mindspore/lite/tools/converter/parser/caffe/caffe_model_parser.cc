@@ -457,4 +457,6 @@ std::string CaffeModelParser::GetOriginLayerName(const std::string &layer_name) 
   }
   return layer.name();
 }
+
+REG_MODEL_PARSER(Builtin, CAFFE, CaffeModelParser)
 }  // namespace mindspore::lite

@@ -36,6 +36,9 @@
 #include "src/runtime/agent/npu/npu_manager.h"
 #include "src/runtime/agent/npu/optimizer/npu_pass_manager.h"
 #endif
+#ifdef SUPPORT_NNIE_RT
+#include "src/runtime/agent/nnie/nnie_manager.h"
+#endif
 #if GPU_OPENCL
 #include "src/runtime/kernel/opencl/opencl_subgraph.h"
 #endif

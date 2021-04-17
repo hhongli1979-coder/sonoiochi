@@ -66,6 +66,11 @@
 #include "tools/converter/quantizer/quant_cast.h"
 #include "tools/converter/quantizer/weight_quantizer.h"
 
+#ifdef CONVERT_NNIE
+#include "tools/converter/nnie/nnie_pass.h"
+#include "tools/converter/nnie/mindir_to_wk_pass.h"
+#endif
+
 using std::string;
 namespace mindspore::lite {
 AnfTransform::AnfTransform() = default;
@@ -290,6 +295,20 @@ int AnfTransform::RunPrecedingPass(const FuncGraphPtr &old_graph, const converte
   return RET_OK;
 }
 
+#ifdef CONVERT_NNIE
+STATUS AnfTransform::RunNniePass(const FuncGraphPtr &old_graph, const converter::Flags *config) {
+  auto nnie_pass = std::make_shared<opt::NniePass>();
+  nnie_pass->SetConfigFile(config, config->configFile);
+  nnie_pass->SetFmkType(config->fmk);
+  if (!nnie_pass->Run(old_graph)) {
+    MS_LOG(ERROR) << "run nnie pass failed.";
+    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+#endif
+
 int AnfTransform::DoQuantize(const FuncGraphPtr &old_graph, const converter::Flags *config) {
   // quant
   if (config->quantType == schema::QuantType_PostTraining) {
@@ -371,6 +390,20 @@ FuncGraphPtr AnfTransform::TransformFuncGraph(const FuncGraphPtr &old_graph, con
     return nullptr;
   }
 
+#ifdef CONVERT_NNIE
+  status = RunNniePass(old_graph, config);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "Run NNIE pass failed.";
+    return nullptr;
+  }
+#endif
+
+  status = AddFusionPass(optimizer, config);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "Add fusion pass failed.";
+    return nullptr;
+  }
+
   for (auto &fg : func_graphs_) {
     status = RunGraphPass(fg, config);
     if (status != RET_OK) {
@@ -413,6 +446,32 @@ void AnfTransform::GetAllFuncGraph(const FuncGraphPtr &func_graph) {
     }
   }
 }
+
+#ifdef CONVERT_NNIE
+FuncGraphPtr AnfTransform::TransformSingleFuncGraphForNnie(const FuncGraphPtr &old_graph,
+                                                           const converter::Flags *config) {
+  MS_ASSERT(nullptr != old_graph);
+  if (config == nullptr) {
+    MS_LOG(ERROR) << "config should be specified";
+    return nullptr;
+  }
+
+  auto optimizer = std::make_shared<opt::GraphOptimizer>();
+
+  auto status = AddGraphPass(optimizer, config);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "Add graph pass failed.";
+    return nullptr;
+  }
+
+  auto new_graph = optimizer->Optimize(old_graph);
+  if (new_graph == nullptr) {
+    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_NULL_PTR);
+    return nullptr;
+  }
+  return new_graph;
+}
+#endif
 
 FuncGraphPtr AnfTransform::Transform(const FuncGraphPtr &main_graph, const converter::Flags *config) {
   GetAllFuncGraph(main_graph);
