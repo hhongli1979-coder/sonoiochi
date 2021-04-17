@@ -188,10 +188,10 @@ void Server::InitCipher() {
   unsigned char cipher_p[SECRET_MAX_LEN] = {0};
   int cipher_g = 1;
   unsigned char cipher_prime[PRIME_MAX_LEN] = {0};
-  float dp_eps = 10;
-  float dp_delta = 0.01;
-  float dp_norm_clip = 1.0;
-  int encrypt_type = 0;
+  float dp_eps = PSContext::instance()->dp_eps();
+  float dp_delta = PSContext::instance()->dp_delta();
+  float dp_norm_clip = PSContext::instance()->dp_norm_clip();
+  std::string encrypt_type = PSContext::instance()->encrypt_type();
 
   mpz_t prim;
   mpz_init(prim);

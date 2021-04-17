@@ -78,6 +78,11 @@ public class FLLiteClient {
             for (int i = 0; i < primeLength; i++) {
                 prime[i] = (byte) cipherPublicParams.prime(i);
             }
+            dpEps = cipherPublicParams.dpEps():
+            dpDelta = cipherPublicParams.dpDelta();
+            dpNormClip = cipherPublicParams.dpNormClip();
+            int encrypt_level = cipherPublicParams.encrypt_level();
+            flParameter.setEncryptLevel(EncryptLevel.values()[encrypt_level].toString());
             System.out.println("[Encrypt] the minSecretNum from server: " + minSecretNum);
             System.out.println("[Encrypt] the prime from server: " + BaseUtil.byte2HexString(prime));
         } else {  //todo for test
@@ -358,7 +363,7 @@ public class FLLiteClient {
     }
 
     /**
-     * evalute trained model performance
+     * evaluate trained model performance
      */
     public void evaluate() {
         System.out.println("===========evaluate=============");

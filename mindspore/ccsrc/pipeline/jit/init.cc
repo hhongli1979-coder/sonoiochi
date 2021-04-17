@@ -345,6 +345,12 @@ PYBIND11_MODULE(_c_expression, m) {
          "Set cipher client number for federated learning secure aggregation.")
     .def("set_share_client_ratio", &PSContext::set_share_client_ratio,
          "Set share client ratio for federated learning secure aggregation.")
+    .def("set_dp_eps", &PSContext::set_dp_eps, "Set dp epsilon for federated learning secure aggregation.")
+    .def("set_dp_delta", &PSContext::set_dp_delta, "Set dp delta for federated learning secure aggregation.")
+    .def("set_dp_norm_clip", &PSContext::set_dp_norm_clip,
+         "Set dp norm clip for federated learning secure aggregation.")
+    .def("set_encrypt_type", &PSContext::set_encrypt_type,
+         "Set encrypt type for federated learning secure aggregation.")
     .def("set_use_async_fed_avg", &PSContext::set_use_async_fed_avg, "Set using AsyncFedAvg algorithm.")
     .def("set_async_fed_avg_alpha", &PSContext::set_async_fed_avg_alpha, "Set hyperparameter α for AsyncFedAvgKernel.");
 

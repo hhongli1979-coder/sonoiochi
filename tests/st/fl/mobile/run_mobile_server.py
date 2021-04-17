@@ -34,6 +34,10 @@ parser.add_argument("--enable_fl_secure", type=ast.literal_eval, default=False)
 parser.add_argument("--cipher_t", type=int, default=3)
 parser.add_argument("--cipher_client_num", type=int, default=1)
 parser.add_argument("--share_client_ratio", type=float, default=1.0)
+parser.add_argument("--dp_eps", type=float, default=50.0)
+parser.add_argument("--dp_delta", type=float, default=0.01)  # 1/worker_num
+parser.add_argument("--dp_norm_clip", type=float, default=1.0)
+parser.add_argument("--encrypt_type", type=str, default="NotEncrypt")
 parser.add_argument("--local_server_num", type=int, default=-1)
 
 args, _ = parser.parse_known_args()
@@ -53,6 +57,10 @@ enable_fl_secure = args.enable_fl_secure
 cipher_t = args.cipher_t
 cipher_client_num = args.cipher_client_num
 share_client_ratio = args.share_client_ratio
+dp_eps = args.dp_eps
+dp_delta = args.dp_delta
+dp_norm_clip = args.dp_norm_clip
+encrypt_type = args.encrypt_type
 local_server_num = args.local_server_num
 
 if local_server_num == -1:
@@ -83,6 +91,10 @@ for i in range(local_server_num):
     cmd_server += " --cipher_t=" + str(cipher_t)
     cmd_server += " --cipher_client_num=" + str(cipher_client_num)
     cmd_server += " --share_client_ratio=" + str(share_client_ratio)
+    cmd_server += " --dp_eps=" + str(dp_eps)
+    cmd_server += " --dp_delta=" + str(dp_delta)
+    cmd_server += " --dp_norm_clip=" + str(dp_norm_clip)
+    cmd_server += " --encrypt_type=" + str(encrypt_type)
     cmd_server += " > server.log 2>&1 &"
 
     import time

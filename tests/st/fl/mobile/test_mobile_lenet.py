@@ -43,6 +43,11 @@ parser.add_argument("--cipher_t", type=int, default=3)
 parser.add_argument("--cipher_client_num", type=int, default=1)
 parser.add_argument("--share_client_ratio", type=float, default=1.0)
 
+parser.add_argument("--dp_eps", type=float, default=50.0)
+parser.add_argument("--dp_delta", type=float, default=0.01)
+parser.add_argument("--dp_norm_clip", type=float, default=1.0)
+parser.add_argument("--encrypt_type", type=str, default="NotEncrypt")
+
 args, _ = parser.parse_known_args()
 device_target = args.device_target
 server_mode = args.server_mode
@@ -62,6 +67,11 @@ cipher_t = args.cipher_t
 cipher_client_num = args.cipher_client_num
 share_client_ratio = args.share_client_ratio
 
+dp_eps = args.dp_eps
+dp_delta = args.dp_delta
+dp_norm_clip = args.dp_norm_clip
+encrypt_type = args.encrypt_type
+
 ctx = {
     "enable_ps": True,
     "server_mode": server_mode,
@@ -80,6 +90,10 @@ ctx = {
     "cipher_t": cipher_t,
     "cipher_client_num": cipher_client_num,
     "share_client_ratio": share_client_ratio,
+    "dp_eps": dp_eps,
+    "dp_delta": dp_delta,
+    "dp_norm_clip": dp_norm_clip,
+    "encrypt_type": encrypt_type,
 }
 
 context.set_context(mode=context.GRAPH_MODE, device_target=device_target, save_graphs=False)
