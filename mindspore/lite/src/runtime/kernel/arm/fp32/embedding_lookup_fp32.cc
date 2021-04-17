@@ -26,7 +26,7 @@ using mindspore::schema::PrimitiveType_EmbeddingLookupFusion;
 
 namespace mindspore::kernel {
 int EmbeddingLookupCPUKernel::Init() {
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   return ReSize();

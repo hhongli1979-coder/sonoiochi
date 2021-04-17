@@ -28,7 +28,7 @@ namespace {
 constexpr size_t kDoubleInputsSize = 2;
 }
 int TileCPUKernel::Init() {
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   return ReSize();

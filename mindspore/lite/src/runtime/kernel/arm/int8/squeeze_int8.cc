@@ -78,7 +78,7 @@ int SqueezeInt8CPUKernel::Init() {
   }
   quant_squeeze_param_->out_quant_args_->scale_ = quant_args.front().scale;
   quant_squeeze_param_->out_quant_args_->zp_ = quant_args.front().zeroPoint;
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
 

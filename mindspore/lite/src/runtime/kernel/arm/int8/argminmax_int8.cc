@@ -60,7 +60,7 @@ int ArgMinMaxInt8CPUKernel::Init() {
     MS_LOG(ERROR) << "Malloc QuantArg for argmin or argmax int8 op failed!";
     return RET_ERROR;
   }
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   return ReSize();

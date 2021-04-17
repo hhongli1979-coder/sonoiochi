@@ -117,7 +117,7 @@ int PadInt8CPUKernel::Init() {
     MS_LOG(ERROR) << "SetQuantParam failed. errorcode: " << error_code;
     return error_code;
   }
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   return ReSize();

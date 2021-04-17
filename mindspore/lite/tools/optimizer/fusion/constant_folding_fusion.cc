@@ -166,7 +166,7 @@ kernel::LiteKernel *GetLiteKernel(std::vector<Tensor *> inputs, std::vector<Tens
     return nullptr;
   }
   parameter->infer_flag_ = true;
-  auto ret = KernelInferShape(inputs, outputs, parameter);
+  auto ret = KernelInferShape(inputs, *outputs, parameter);
   if (ret != lite::RET_OK) {
     free(parameter);
     MS_LOG(ERROR) << "infershape failed.";
@@ -174,9 +174,8 @@ kernel::LiteKernel *GetLiteKernel(std::vector<Tensor *> inputs, std::vector<Tens
   }
   auto data_type = inputs.front()->data_type();
   kernel::KernelKey desc{kernel::KERNEL_ARCH::kCPU, data_type, static_cast<schema::PrimitiveType>(parameter->type_)};
-  auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
-  if (creator != nullptr) {
-    auto lite_kernel = creator(inputs, *outputs, parameter, context, desc);
+  auto lite_kernel = lite::KernelRegistry::GetInstance()->GetKernel(inputs, *outputs, context, desc, parameter);
+  if (lite_kernel != nullptr) {
     return lite_kernel;
   }
   free(parameter);

@@ -155,7 +155,7 @@ int Scheduler::InferNodeShape(const lite::Model::Node *node, bool *infer_shape_i
 
   op_parameters_[node->output_indices_.at(0)] = parameter;
   parameter->infer_flag_ = !(*infer_shape_interrupt);
-  auto ret = KernelInferShape(inputs, &outputs, parameter);
+  auto ret = KernelInferShape(inputs, outputs, parameter);
   if (ret == RET_INFER_INVALID) {
     parameter->infer_flag_ = false;
     *infer_shape_interrupt = true;
@@ -664,7 +664,7 @@ std::vector<kernel::LiteKernel *> Scheduler::FindAllSubGraphKernels(
   for (kernel::LiteKernel *head_kernel : head_kernels) {
     MS_ASSERT(head_kernel != nullptr);
     MS_ASSERT(sinked_kernel_map != nullptr);
-    if (head_kernel->Type() == schema::PrimitiveType_Switch || head_kernel->Type() == schema::PrimitiveType_Merge) {
+    if (head_kernel->type() == schema::PrimitiveType_Switch || head_kernel->type() == schema::PrimitiveType_Merge) {
       (*sinked_kernel_map)[head_kernel] = true;
       sub_kernels.emplace_back(head_kernel);
       return sub_kernels;
@@ -680,7 +680,7 @@ std::vector<kernel::LiteKernel *> Scheduler::FindAllSubGraphKernels(
       auto post_kernels = cur_kernel->out_kernels();
       for (auto post_kernel : post_kernels) {
         if (post_kernel->subgraph_type() != kernel::kNotSubGraph ||
-            post_kernel->Type() == schema::PrimitiveType_Merge || post_kernel->Type() == schema::PrimitiveType_Switch) {
+            post_kernel->type() == schema::PrimitiveType_Merge || post_kernel->type() == schema::PrimitiveType_Switch) {
           continue;
         }
         if (cur_sub_graph_type == mindspore::lite::Scheduler::GetKernelSubGraphType(post_kernel)) {
@@ -713,7 +713,7 @@ int Scheduler::ConstructSubGraphs(std::vector<kernel::LiteKernel *> src_kernel,
         return false;
       }
       // when merge is removed, this if is removed automatically
-      if (kernel->Type() == schema::PrimitiveType_Merge) {
+      if (kernel->type() == schema::PrimitiveType_Merge) {
         return MergeOpIsReady(kernel, (*is_kernel_finish));
       } else {
         return std::all_of(kernel_inputs.begin(), kernel_inputs.end(),
@@ -775,9 +775,10 @@ bool Scheduler::MergeOpIsReady(const kernel::LiteKernel *kernel,
     }
   }
   auto kernel_in_tensors_num = kernel->in_tensors().size();
-  return std::all_of(kernel->in_tensors().begin(), kernel->in_tensors().begin() + kernel_in_tensors_num / 2,
+  auto &in_tensors = kernel->in_tensors();
+  return std::all_of(in_tensors.begin(), in_tensors.begin() + kernel_in_tensors_num / 2,
                      [&](lite::Tensor *in_tensor) { return merge_in_tensors_map[in_tensor]; }) ||
-         std::all_of(kernel->in_tensors().begin() + kernel_in_tensors_num / 2, kernel->in_tensors().end(),
+         std::all_of(in_tensors.begin() + kernel_in_tensors_num / 2, in_tensors.end(),
                      [&](lite::Tensor *in_tensor) { return merge_in_tensors_map[in_tensor]; });
 }
 

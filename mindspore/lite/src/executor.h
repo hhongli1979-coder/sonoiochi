@@ -29,7 +29,7 @@ class Executor {
   virtual ~Executor() = default;
 
   virtual int Prepare(const std::vector<kernel::LiteKernel *> &kernels) {
-    ctx_ = static_cast<const lite::InnerContext *>(kernels[0]->context());
+    ctx_ = static_cast<const lite::InnerContext *>(kernels[0]->Context());
     return RET_OK;
   }
 

@@ -53,7 +53,7 @@ int BroadcastToCPUKernel::Init() {
     MS_LOG(ERROR) << "Malloc BroadcastShapeInfo failed!";
     return RET_ERROR;
   }
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   return ReSize();

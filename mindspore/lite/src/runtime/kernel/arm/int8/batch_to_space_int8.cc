@@ -56,7 +56,7 @@ int BatchToSpaceInt8CPUKernel::Init() {
   auto out_quant_args = out_tensor->quant_params();
   out_quant_arg_->scale_ = out_quant_args.front().scale;
   out_quant_arg_->zp_ = out_quant_args.front().zeroPoint;
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   return ReSize();

@@ -52,7 +52,7 @@ int ArithmeticSelfInt8CPUKernel::Init() {
     para_->quant_arg_.shift_right_ = right_shift > 0 ? right_shift : 0;
   }
 
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   return ReSize();

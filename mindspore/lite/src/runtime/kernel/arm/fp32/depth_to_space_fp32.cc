@@ -27,7 +27,7 @@ using mindspore::schema::PrimitiveType_DepthToSpace;
 namespace mindspore::kernel {
 int DepthToSpaceCPUKernel::Init() {
   param_->data_type_size_ = sizeof(float);
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   return ReSize();

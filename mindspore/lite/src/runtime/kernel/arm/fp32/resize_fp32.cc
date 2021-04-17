@@ -42,7 +42,7 @@ int ResizeCPUKernel::Init() {
   if (ret != RET_OK) {
     return ret;
   }
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   return ReSize();

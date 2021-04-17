@@ -58,7 +58,7 @@ int MatMulFP32Coder::InitShapeB() {
   return RET_OK;
 }
 
-// this function is a temporary for inferShapeDone
+// this function is a temporary for infer_flag
 int MatMulFP32Coder::ReSize() {
   MS_CHECK_RET_CODE(InitShapeA(), "MatMulFP32Coder init_shape_a failed");
   MS_CHECK_RET_CODE(InitShapeB(), "MatMulFP32Coder init_shape_b failed");

@@ -32,7 +32,7 @@ constexpr size_t kMirrorPadInputSize = 2;
 constexpr size_t kPadMaxInputSize = 2;
 }  // namespace
 int PadCPUKernel::Init() {
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   return ReSize();

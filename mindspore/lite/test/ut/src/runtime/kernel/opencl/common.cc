@@ -110,8 +110,15 @@ void TestMain(const std::vector<ArgsTupleWithDtype> &input_infos, const std::vec
     free(op_parameter);
     FAIL();
   }
-  auto *kernel = creator(kernel_inputs, outputs, op_parameter, nullptr, key);
+  auto *inner_kernel = creator(kernel_inputs, outputs, op_parameter, nullptr, key);
+  if (inner_kernel == nullptr) {
+    std::cerr << "call registry function error: " << schema::EnumNamePrimitiveType(primitive_type) << std::endl;
+    free(op_parameter);
+    FAIL();
+  }
+  auto *kernel = new (std::nothrow) kernel::LiteKernel(inner_kernel);
   if (kernel == nullptr) {
+    delete inner_kernel;
     std::cerr << "call registry function error: " << schema::EnumNamePrimitiveType(primitive_type) << std::endl;
     free(op_parameter);
     FAIL();
@@ -253,8 +260,15 @@ void TestMain(const std::vector<ArgsTupleWithDtype> &input_infos, std::tuple<std
     free(op_parameter);
     FAIL();
   }
-  auto *kernel = creator(kernel_inputs, {&output}, op_parameter, nullptr, key);
+  auto *inner_kernel = creator(kernel_inputs, {&output}, op_parameter, nullptr, key);
+  if (inner_kernel == nullptr) {
+    std::cerr << "call registry function error: " << schema::EnumNamePrimitiveType(primitive_type) << std::endl;
+    free(op_parameter);
+    FAIL();
+  }
+  auto *kernel = new (std::nothrow) kernel::LiteKernel(inner_kernel);
   if (kernel == nullptr) {
+    delete inner_kernel;
     std::cerr << "call registry function error: " << schema::EnumNamePrimitiveType(primitive_type) << std::endl;
     free(op_parameter);
     FAIL();

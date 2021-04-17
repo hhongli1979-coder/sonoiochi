@@ -40,7 +40,7 @@ int SpaceToDepthCPUKernel::Init() {
     return RET_PARAM_INVALID;
   }
 
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   return ReSize();

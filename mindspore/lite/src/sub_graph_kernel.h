@@ -150,7 +150,7 @@ class CpuFp32SubGraph : public CpuSubGraph {
       : CpuSubGraph(inputs, outputs, std::move(in_kernels), std::move(out_kernels), std::move(nodes), ctx) {
     subgraph_type_ = kCpuFP32SubGraph;
     static std::atomic_int index = 0;
-    this->name_ = "CpuFP32SubGraph" + std::to_string(index++);
+    this->set_name("CpuFP32SubGraph" + std::to_string(index++));
   }
 
   ~CpuFp32SubGraph() override = default;
@@ -172,7 +172,7 @@ class CpuFp16SubGraph : public CpuSubGraph {
       : CpuSubGraph(inputs, outputs, std::move(in_kernels), std::move(out_kernels), std::move(nodes), ctx) {
     subgraph_type_ = kCpuFP16SubGraph;
     static std::atomic_int index = 0;
-    this->name_ = "CpuFP16SubGraph" + std::to_string(index++);
+    this->set_name("CpuFP16SubGraph" + std::to_string(index++));
   }
 
   ~CpuFp16SubGraph() override = default;
@@ -182,7 +182,7 @@ class CpuFp16SubGraph : public CpuSubGraph {
   int Run(const KernelCallBack &before, const KernelCallBack &after) override {
 #ifdef Debug
     for (const auto *node : nodes_) {
-      if (node->Type() == schema::PrimitiveType_PartialFusion) {
+      if (node->type() == schema::PrimitiveType_PartialFusion) {
         continue;
       }
       for (const auto *in_tensor : node->in_tensors()) {

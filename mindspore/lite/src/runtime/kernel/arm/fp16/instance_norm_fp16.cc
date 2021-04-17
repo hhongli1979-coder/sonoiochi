@@ -72,7 +72,7 @@ int InstanceNormFp16CPUKernel::Init() {
     MS_LOG(ERROR) << "Unsupported data type of beta tensor for instance norm.";
     return RET_ERROR;
   }
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   return ReSize();

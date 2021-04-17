@@ -74,7 +74,7 @@ int QuantizedAddCPUKernel::Init() {
   CalculateActivationRangeQuantized(act == ActType_Relu, act == ActType_Relu6, para_->out_zp_,
                                     static_cast<float>(out_scale), &(para_->min_), &(para_->max_));
 
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   return ReSize();

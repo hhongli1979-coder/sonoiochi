@@ -42,7 +42,7 @@ int ArithmeticCPUKernel::Init() {
     }
   }
   InitRunFunction(primitive_type);
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   return ReSize();

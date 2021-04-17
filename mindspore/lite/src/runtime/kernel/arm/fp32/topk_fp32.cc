@@ -26,7 +26,7 @@ using mindspore::schema::PrimitiveType_TopKFusion;
 namespace mindspore::kernel {
 int TopKCPUKernel::Init() {
   topk_param_->topk_node_list_ = nullptr;
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   return ReSize();

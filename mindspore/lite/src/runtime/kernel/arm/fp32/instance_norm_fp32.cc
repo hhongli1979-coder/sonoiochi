@@ -27,7 +27,7 @@ using mindspore::schema::PrimitiveType_InstanceNorm;
 
 namespace mindspore::kernel {
 int InstanceNormCPUKernel::Init() {
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   return ReSize();

@@ -55,7 +55,7 @@ int OneHotCPUKernel::Init() {
   }
   axis_ = param->axis_;
 
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   return ReSize();

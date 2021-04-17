@@ -74,7 +74,7 @@ int MatmulFP16CPUKernel::Init() {
     return ret;
   }
 
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   return ReSize();

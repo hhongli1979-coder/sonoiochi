@@ -32,7 +32,7 @@ namespace {
 const int kMaxThreadNum = 8;
 }
 int L2NormCPUKernel::Init() {
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   return ReSize();

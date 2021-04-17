@@ -105,7 +105,7 @@ int ConvolutionDepthwiseSWCPUKernel::Init() {
     MS_LOG(ERROR) << "Convolution depthwise fp32 InitWeightBias failed.";
     return RET_ERROR;
   }
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   return ReSize();
@@ -194,7 +194,7 @@ void ConvolutionDepthwiseSWCPUKernel::PackWeight() {
 }
 
 int ConvolutionDepthwiseSWCPUKernel::Eval() {
-  LiteKernel::Eval();
+  InnerKernel::Eval();
   if (is_trainable()) {
     PackWeight();
   }

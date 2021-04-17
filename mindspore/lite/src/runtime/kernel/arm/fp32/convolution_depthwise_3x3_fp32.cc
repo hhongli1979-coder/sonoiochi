@@ -72,7 +72,7 @@ int ConvolutionDepthwise3x3CPUKernel::Init() {
     MS_LOG(ERROR) << "Convolution depthwise 3x3 fp32 InitWeightBias failed.";
     return RET_ERROR;
   }
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   return ReSize();
@@ -137,7 +137,7 @@ int ConvolutionDepthwise3x3CPUKernel::Run() {
 }
 
 int ConvolutionDepthwise3x3CPUKernel::Eval() {
-  LiteKernel::Eval();
+  InnerKernel::Eval();
   if (is_trainable()) {
     InitWeightBias();
   }

@@ -32,7 +32,7 @@ using mindspore::schema::PrimitiveType_UnsortedSegmentSum;
 namespace mindspore::kernel {
 
 int UnsortedSegmentSumCPUKernel::Init() {
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   auto input_shape = in_tensors_.at(0)->shape();

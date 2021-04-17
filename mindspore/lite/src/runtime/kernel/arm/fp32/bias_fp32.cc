@@ -65,7 +65,7 @@ int BiasCPUKernel::Run() {
 }
 
 int BiasCPUKernel::Init() {
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
 

@@ -31,7 +31,7 @@ using mindspore::schema::PrimitiveType_ROIPooling;
 namespace mindspore::kernel {
 
 int ROIPoolingCPUKernel::Init() {
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   return ReSize();

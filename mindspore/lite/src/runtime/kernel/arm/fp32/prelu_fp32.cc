@@ -43,7 +43,7 @@ int PReluCPUKernel::Init() {
   } else {
     prelu_param_->channelShared = false;
   }
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   return ReSize();

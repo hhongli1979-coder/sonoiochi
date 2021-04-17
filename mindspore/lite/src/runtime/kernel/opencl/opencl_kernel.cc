@@ -100,7 +100,7 @@ void OpenCLKernel::PrintOutput(int print_num, const std::string &out_file) {
   if (out_tensors().empty()) {
     return;
   }
-  auto *tensor = out_tensors()[0];
+  auto *tensor = static_cast<lite::Tensor *>(out_tensors()[0]);
   auto mem_type = GetMemType();
   if (tensor == nullptr || tensor->data_c() == nullptr) {
     return;
@@ -185,23 +185,15 @@ int OpenCLKernel::PreProcess() {
   return RET_OK;
 }
 
-int OpenCLKernel::PostProcess() {
-  for (auto *output : this->out_tensors()) {
-    MS_ASSERT(output != nullptr);
-    output->ResetRefCount();
-  }
-  return FreeInWorkTensor();
-}
-
 int OpenCLKernel::InferShape() {
   if (op_parameter_->infer_flag_) {
     return RET_OK;
   }
   op_parameter_->infer_flag_ = true;
-  auto ret = lite::KernelInferShape(in_tensors_, &out_tensors_, op_parameter_);
+  auto ret = lite::KernelInferShape(in_tensors_, out_tensors_, op_parameter_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "InferShape failed, type: "
-                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(Type()));
+                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(type()));
     op_parameter_->infer_flag_ = false;
     return ret;
   }

@@ -66,7 +66,7 @@ int StackBaseCPUKernel::ReSize() {
 
 int StackBaseCPUKernel::Init() {
   data_type_size_ = sizeof(float);
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   return ReSize();

@@ -30,7 +30,7 @@ int ExpCPUKernel::Init() {
   exp_parameter_ = reinterpret_cast<ExpParameter *>(op_parameter_);
   exp_parameter_->thread_num_ = thread_count_;
 
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
 

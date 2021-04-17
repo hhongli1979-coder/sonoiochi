@@ -29,7 +29,7 @@ using mindspore::schema::PrimitiveType_NonZero;
 
 namespace mindspore::kernel {
 int NonZeroCPUKernel::Init() {
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   return ReSize();

@@ -161,7 +161,7 @@ int GruCPUKernel::InitStateWeightBias() {
 }
 
 int GruCPUKernel::Init() {
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   return ReSize();

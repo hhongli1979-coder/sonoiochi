@@ -28,7 +28,7 @@ using mindspore::schema::PrimitiveType_Range;
 
 namespace mindspore::kernel {
 int RangeCPUKernel::Init() {
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   return ReSize();

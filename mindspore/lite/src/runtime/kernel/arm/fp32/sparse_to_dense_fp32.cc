@@ -40,7 +40,7 @@ int SparseToDenseCPUKernel::Init() {
   if (input2->ElementsNum() == 1) {
     isScalar = true;
   }
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   return ReSize();
