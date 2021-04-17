@@ -271,7 +271,7 @@ int Benchmark::CompareOutput() {
   }
   float mean_bias;
   if (total_size != 0) {
-    mean_bias = total_bias / float_t(total_size) * 100;
+    mean_bias = total_bias / static_cast<float>((total_size)*100);
   } else {
     mean_bias = 0;
   }
@@ -948,7 +948,8 @@ int Benchmark::PrintResult(const std::vector<std::string> &title,
     }
     columns.push_back(iter.first);
 
-    len = snprintf(stringBuf[1], sizeof(stringBuf[1]), "%f", iter.second.second / float_t(flags_->loop_count_));
+    len =
+      snprintf(stringBuf[1], sizeof(stringBuf[1]), "%f", iter.second.second / static_cast<float>(flags_->loop_count_));
     if (len > columnLenMax.at(1)) {
       columnLenMax.at(1) = len + 4;
     }
@@ -1013,7 +1014,8 @@ int Benchmark::PrintPerfResult(const std::vector<std::string> &title,
     }
     columns.push_back(iter.first);
 
-    float tmp = float_t(flags_->num_threads_) * iter.second.second.value[0] / float_t(flags_->loop_count_) / 1000.0f;
+    float tmp = static_cast<float>(flags_->num_threads_) * iter.second.second.value[0] /
+                static_cast<float>(flags_->loop_count_) / 1000.0f;
     len = snprintf(stringBuf[1], sizeof(stringBuf[1]), "%.2f", tmp);
     if (len > columnLenMax.at(1)) {
       columnLenMax.at(1) = len + 4;
@@ -1026,7 +1028,8 @@ int Benchmark::PrintPerfResult(const std::vector<std::string> &title,
     }
     columns.emplace_back(stringBuf[2]);
 
-    tmp = float_t(flags_->num_threads_) * iter.second.second.value[1] / float_t(flags_->loop_count_) / 1000.0f;
+    tmp = static_cast<float>(flags_->num_threads_) * iter.second.second.value[1] /
+          static_cast<float>(flags_->loop_count_) / 1000.0f;
     len = snprintf(stringBuf[3], sizeof(stringBuf[3]), "%.2f", tmp);
     if (len > columnLenMax.at(3)) {
       columnLenMax.at(3) = len + 4;
