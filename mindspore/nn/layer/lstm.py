@@ -53,25 +53,25 @@ class LSTM(Cell):
     Apply LSTM layer to the input.
 
     There are two pipelines connecting two consecutive cells in a LSTM model; one is cell state pipeline
-    and the other is hidden state pipeline. Denote two consecutive time nodes as :math:`t-1` and :math:`t`.
-    Given an input :math:`x_t` at time :math:`t`, an hidden state :math:`h_{t-1}` and an cell
-    state :math:`c_{t-1}` of the layer at time :math:`{t-1}`, the cell state and hidden state at
-    time :math:`t` is computed using an gating mechanism. Input gate :math:`i_t` is designed to protect the cell
-    from perturbation by irrelevant inputs. Forget gate :math:`f_t` affords protection of the cell by forgetting
-    some information in the past, which is stored in :math:`h_{t-1}`. Output gate :math:`o_t` protects other
-    units from perturbation by currently irrelevant memory contents. Candidate cell state :math:`\tilde{c}_t` is
+    and the other is hidden state pipeline. Denote two consecutive time nodes as :math:`t` and :math:`t+1`.
+    Given an input :math:`x_{t+1}` at time :math:`t+1`, an hidden state :math:`h_{t}` and an cell
+    state :math:`c_{t}` of the layer at time :math:`{t}`, the cell state and hidden state at
+    time :math:`t+1` is computed using an gating mechanism. Input gate :math:`i_{t+1}` is designed to protect the cell
+    from perturbation by irrelevant inputs. Forget gate :math:`f_{t+1}` affords protection of the cell by forgetting
+    some information in the past, which is stored in :math:`h_{t}`. Output gate :math:`o_{t+1}` protects other
+    units from perturbation by currently irrelevant memory contents. Candidate cell state :math:`\tilde{c}_{t+1}` is
     calculated with the current input, on which the input gate will be applied. Finally, current cell state
-    :math:`c_{t}` and hidden state :math:`h_{t}` are computed with the calculated gates and cell states. The complete
+    :math:`c_{t+1}` and hidden state :math:`h_{t+1}` are computed with the calculated gates and cell states. The complete
     formulation is as follows.
 
     .. math::
         \begin{array}{ll} \\
-            i_t = \sigma(W_{ix} x_t + b_{ix} + W_{ih} h_{(t-1)} + b_{ih}) \\
-            f_t = \sigma(W_{fx} x_t + b_{fx} + W_{fh} h_{(t-1)} + b_{fh}) \\
-            \tilde{c}_t = \tanh(W_{cx} x_t + b_{cx} + W_{ch} h_{(t-1)} + b_{ch}) \\
-            o_t = \sigma(W_{ox} x_t + b_{ox} + W_{oh} h_{(t-1)} + b_{oh}) \\
-            c_t = f_t * c_{(t-1)} + i_t * \tilde{c}_t \\
-            h_t = o_t * \tanh(c_t) \\
+            i_{t+1} = \sigma(W_{ix} x_{t+1} + b_{ix} + W_{ih} h_{(t)} + b_{ih}) \\
+            f_{t+1} = \sigma(W_{fx} x_{t+1} + b_{fx} + W_{fh} h_{(t)} + b_{fh}) \\
+            \tilde{c}_{t+1} = \tanh(W_{cx} x_{t+1} + b_{cx} + W_{ch} h_{(t)} + b_{ch}) \\
+            o_{t+1} = \sigma(W_{ox} x_{t+1} + b_{ox} + W_{oh} h_{(t)} + b_{oh}) \\
+            c_{t+1} = f_{t+1} * c_{(t)} + i_{t+1} * \tilde{c}_{t+1} \\
+            h_{t+1} = o_{t+1} * \tanh(c_{t+1}) \\
         \end{array}
 
     Here :math:`\sigma` is the sigmoid function, and :math:`*` is the Hadamard product. :math:`W, b`
@@ -285,25 +285,25 @@ class LSTMCell(Cell):
     Apply LSTM layer to the input.
 
     There are two pipelines connecting two consecutive cells in a LSTM model; one is cell state pipeline
-    and the other is hidden state pipeline. Denote two consecutive time nodes as :math:`t-1` and :math:`t`.
-    Given an input :math:`x_t` at time :math:`t`, an hidden state :math:`h_{t-1}` and an cell
-    state :math:`c_{t-1}` of the layer at time :math:`{t-1}`, the cell state and hidden state at
-    time :math:`t` is computed using an gating mechanism. Input gate :math:`i_t` is designed to protect the cell
-    from perturbation by irrelevant inputs. Forget gate :math:`f_t` affords protection of the cell by forgetting
-    some information in the past, which is stored in :math:`h_{t-1}`. Output gate :math:`o_t` protects other
-    units from perturbation by currently irrelevant memory contents. Candidate cell state :math:`\tilde{c}_t` is
+    and the other is hidden state pipeline. Denote two consecutive time nodes as :math:`t` and :math:`t+1`.
+    Given an input :math:`x_{t+1}` at time :math:`{t+1}`, an hidden state :math:`h_{t}` and an cell
+    state :math:`c_{t}` of the layer at time :math:`{t}`, the cell state and hidden state at
+    time :math:`t+1` is computed using an gating mechanism. Input gate :math:`i_{t+1}` is designed to protect the cell
+    from perturbation by irrelevant inputs. Forget gate :math:`f_{t+1}` affords protection of the cell by forgetting
+    some information in the past, which is stored in :math:`h_{t}`. Output gate :math:`o_{t+1}` protects other
+    units from perturbation by currently irrelevant memory contents. Candidate cell state :math:`\tilde{c}_{t+1}` is
     calculated with the current input, on which the input gate will be applied. Finally, current cell state
-    :math:`c_{t}` and hidden state :math:`h_{t}` are computed with the calculated gates and cell states. The complete
+    :math:`c_{t+1}` and hidden state :math:`h_{t+1}` are computed with the calculated gates and cell states. The complete
     formulation is as follows.
 
     .. math::
         \begin{array}{ll} \\
-            i_t = \sigma(W_{ix} x_t + b_{ix} + W_{ih} h_{(t-1)} + b_{ih}) \\
-            f_t = \sigma(W_{fx} x_t + b_{fx} + W_{fh} h_{(t-1)} + b_{fh}) \\
-            \tilde{c}_t = \tanh(W_{cx} x_t + b_{cx} + W_{ch} h_{(t-1)} + b_{ch}) \\
-            o_t = \sigma(W_{ox} x_t + b_{ox} + W_{oh} h_{(t-1)} + b_{oh}) \\
-            c_t = f_t * c_{(t-1)} + i_t * \tilde{c}_t \\
-            h_t = o_t * \tanh(c_t) \\
+            i_{t+1} = \sigma(W_{ix} x_{t+1} + b_{ix} + W_{ih} h_{(t)} + b_{ih}) \\
+            f_{t+1} = \sigma(W_{fx} x_{t+1} + b_{fx} + W_{fh} h_{(t)} + b_{fh}) \\
+            \tilde{c}_{t+1} = \tanh(W_{cx} x_{t+1} + b_{cx} + W_{ch} h_{(t)} + b_{ch}) \\
+            o_{t+1} = \sigma(W_{ox} x_{t+1} + b_{ox} + W_{oh} h_{(t)} + b_{oh}) \\
+            c_{t+1} = f_{t+1} * c_{(t)} + i_{t+1} * \tilde{c}_{t+1} \\
+            h_{t+1} = o_{t+1} * \tanh(c_{t+1}) \\
         \end{array}
 
     Here :math:`\sigma` is the sigmoid function, and :math:`*` is the Hadamard product. :math:`W, b`
