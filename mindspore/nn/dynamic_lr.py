@@ -27,7 +27,7 @@ def piecewise_constant_lr(milestone, learning_rates):
     `milestone`. Let the output learning rate be `y`.
 
     .. math::
-        y[i] = x_t,\ for\ i \in [M_{t-1}, M_t)
+        y[i] = x_{t+1},\ for\ i \in [M_{t}, M_{t+1})
 
     Args:
         milestone (Union[list[int], tuple[int]]): A list of milestone. This list is a monotone increasing list.
