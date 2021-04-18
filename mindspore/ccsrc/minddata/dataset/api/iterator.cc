@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 #include "minddata/dataset/include/iterator.h"
-#include "minddata/dataset/core/client.h"
 #include "minddata/dataset/engine/consumers/pull_based_tree_consumer.h"
 #include "minddata/dataset/engine/consumers/tree_consumer.h"
 #include "minddata/dataset/engine/runtime_context.h"
@@ -28,7 +27,7 @@ Iterator::~Iterator() { Stop(); }
 
 // Get the next row from the data pipeline.
 Status Iterator::GetNextRowCharIF(MSTensorMapChar *row) {
-  // Clean data buffer
+  // Clean data row
   row->clear();
   std::unordered_map<std::string, std::shared_ptr<dataset::Tensor>> md_map;
   Status rc = consumer_->GetNextAsMap(&md_map);
@@ -47,7 +46,7 @@ Status Iterator::GetNextRowCharIF(MSTensorMapChar *row) {
 
 // Get the next row from the data pipeline.
 Status Iterator::GetNextRow(MSTensorVec *row) {
-  // Clean data buffer
+  // Clean data row
   row->clear();
   // create a dataset tensor row and fetch. Then we convert the output to MSTensor
   std::vector<std::shared_ptr<dataset::Tensor>> md_row;
@@ -131,5 +130,30 @@ Status PullIterator::BuildAndLaunchTree(std::shared_ptr<Dataset> ds) {
   return Status::OK();
 }
 
+Iterator::_Iterator::_Iterator(Iterator *lt) : lt_{lt}, cur_row_{nullptr} {
+  if (lt_) {
+    cur_row_ = new MSTensorMap();
+    Status rc = lt_->GetNextRow(cur_row_);
+    if (rc.IsError()) {
+      MS_LOG(ERROR) << "Error getting next row. Message: " << rc;
+      cur_row_ = nullptr;
+    }
+  }
+}
+Iterator::_Iterator &Iterator::_Iterator::operator++() {
+  if (lt_) {
+    ++ind_;
+    Status rc = lt_->GetNextRow(cur_row_);
+    if (rc.IsError()) {
+      MS_LOG(ERROR) << "Error getting next row. Message: " << rc;
+      cur_row_ = nullptr;
+    }
+  }
+  if (cur_row_ && cur_row_->size() == 0) {
+    delete cur_row_;
+    cur_row_ = nullptr;
+  }
+  return *this;
+}
 }  // namespace dataset
 }  // namespace mindspore

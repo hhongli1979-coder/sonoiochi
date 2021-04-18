@@ -133,7 +133,6 @@ set(LITE_SRC
         ${LITE_DIR}/src/common/tensor_util.cc
         ${LITE_DIR}/src/runtime/infer_manager.cc
         ${LITE_DIR}/src/lite_model.cc
-        ${LITE_DIR}/src/sub_graph_split.cc
         ${LITE_DIR}/src/tensorlist.cc
         ${LITE_DIR}/src/tensor.cc
         ${LITE_DIR}/src/weight_decoder.cc
@@ -287,7 +286,6 @@ set(LITE_KERNEL_SRC
 #### sse
 if("${X86_64_SIMD}" STREQUAL "sse")
     set(SSE_SRC
-            ${NNACL_DIR}/intrinsics/sse/sse_common.c
             ${NNACL_DIR}/intrinsics/sse/MatMul_Sse.c
             )
     set_property(SOURCE ${SSE_SRC} PROPERTY LANGUAGE C)
@@ -299,7 +297,6 @@ if("${X86_64_SIMD}" STREQUAL "avx")
     set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -msse4.1 -mavx -mavx2")
     set(AVX_SRC
             ${NNACL_DIR}/intrinsics/avx/common_utils.c
-            ${NNACL_DIR}/intrinsics/sse/sse_common.c
             ${NNACL_DIR}/intrinsics/sse/MatMul_Sse.c
             ${NNACL_DIR}/assembly/avx/MatmulAvx.S
             )

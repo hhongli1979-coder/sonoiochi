@@ -140,23 +140,6 @@ void FusedBatchNormCheckDim(const PrimitivePtr &primitive, const AbstractBasePtr
   }
 }
 
-AbstractBasePtr InferImplSparseSoftmaxCrossEntropyWithLogits(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                                             const AbstractBasePtrList &args_spec_list) {
-  MS_EXCEPTION_IF_NULL(primitive);
-  auto is_grad = GetValue<bool>(primitive->GetAttr("is_grad"));
-  CheckArgsSize(primitive->name(), args_spec_list, 2);
-  std::shared_ptr<BaseShape> shape = std::make_shared<abstract::Shape>(std::vector<int64_t>{});
-  MS_EXCEPTION_IF_NULL(args_spec_list[0]);
-  if (is_grad) {
-    shape = args_spec_list[0]->BuildShape();
-  }
-  auto type = args_spec_list[0]->BuildType();
-  MS_EXCEPTION_IF_NULL(type);
-  auto type_tensor = type->cast<TensorTypePtr>();
-  MS_EXCEPTION_IF_NULL(type_tensor);
-  return std::make_shared<abstract::AbstractTensor>(type_tensor->element(), shape);
-}
-
 AbstractBasePtr InferImplBatchNorm(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                    const AbstractBasePtrList &args_spec_list) {
   // Inputs: five tensors(x, gamma, beta, mean, variance).
@@ -296,7 +279,7 @@ AbstractBasePtr InferImplConv2D(const AnalysisEnginePtr &, const PrimitivePtr &p
   CheckShapeAnyAndPositive(op_name + " w_shape", w_shape);
   CheckShapeAllPositive(op_name + " w_min_shape", w_min_shape);
   CheckShapeAllPositive(op_name + " w_max_shape", w_max_shape);
-  int64_t n_axis = 0;
+  const int64_t n_axis = 0;
   int64_t c_axis = 1;
   int64_t h_axis = 2;
   int64_t w_axis = 3;

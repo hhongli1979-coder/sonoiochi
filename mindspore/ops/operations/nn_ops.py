@@ -129,7 +129,7 @@ class Flatten(PrimitiveWithInfer):
         return input_x
 
 
-class Softmax(PrimitiveWithInfer):
+class Softmax(Primitive):
     r"""
     Softmax operation.
 
@@ -178,7 +178,7 @@ class Softmax(PrimitiveWithInfer):
             validator.check_value_type("item of axis", item, [int], self.name)
 
 
-class LogSoftmax(PrimitiveWithInfer):
+class LogSoftmax(Primitive):
     r"""
     Log Softmax activation function.
 
@@ -220,17 +220,8 @@ class LogSoftmax(PrimitiveWithInfer):
     def __init__(self, axis=-1):
         validator.check_value_type("axis", axis, [int], self.name)
 
-    def infer_shape(self, logits):
-        rank = len(logits)
-        validator.check_int_range(self.axis, -rank, rank, Rel.INC_LEFT, 'axis', self.name)
-        return logits
 
-    def infer_dtype(self, logits):
-        validator.check_tensor_dtype_valid("logits", logits, (mstype.float16, mstype.float32), self.name)
-        return logits
-
-
-class Softplus(PrimitiveWithInfer):
+class Softplus(Primitive):
     r"""
     Softplus activation function.
 
@@ -266,13 +257,6 @@ class Softplus(PrimitiveWithInfer):
     def __init__(self):
         """Initialize Softplus"""
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
-
-    def infer_shape(self, x_shape):
-        return x_shape
-
-    def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid('x', x_dtype, mstype.float_type, self.name)
-        return x_dtype
 
 
 class Softsign(PrimitiveWithInfer):
@@ -1145,7 +1129,7 @@ class BatchNorm(PrimitiveWithInfer):
         TypeError: If dtype of `input_x`, `scale` or `mean` is neither float16 nor float32.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``CPU`` ``GPU``
 
     Examples:
         >>> input_x = Tensor(np.ones([2, 2]), mindspore.float32)
@@ -2339,7 +2323,7 @@ class SparseSoftmaxCrossEntropyWithLogits(PrimitiveWithInfer):
         ``GPU`` ``CPU``
 
     Examples:
-        >>> logits = Tensor([[2, 4, 1, 4, 5], [2, 1, 2, 4, 3]], mindspore.float32)
+        >>> logits = Tensor([[2, 3, 1, 4, 5], [2, 1, 2, 4, 3]], mindspore.float32)
         >>> labels = Tensor([0, 1], mindspore.int32)
         >>> sparse_softmax_cross = ops.SparseSoftmaxCrossEntropyWithLogits()
         >>> loss = sparse_softmax_cross(logits, labels)
@@ -2703,7 +2687,7 @@ class SGD(PrimitiveWithCheck):
                    float16 nor float32.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> sgd = ops.SGD()
@@ -3533,7 +3517,7 @@ class PReLU(PrimitiveWithInfer):
         ValueError: If length of shape of `weight` is not equal to 1.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> import mindspore
@@ -7277,8 +7261,11 @@ class DynamicRNN(PrimitiveWithInfer):
         self.use_peephole = validator.check_value_type("use_peephole", use_peephole, [bool], self.name)
         self.time_major = validator.check_value_type("time_major", time_major, [bool], self.name)
         self.is_training = validator.check_value_type("is_training", is_training, [bool], self.name)
+        validator.check_value_type("cell_type", cell_type, [str], self.name)
         self.cell_type = validator.check_string(cell_type, ['LSTM'], "cell_type", self.name)
+        validator.check_value_type("direction", direction, [str], self.name)
         self.direction = validator.check_string(direction, ['UNIDIRECTIONAL'], "direction", self.name)
+        validator.check_value_type("activation", activation, [str], self.name)
         self.activation = validator.check_string(activation, ['tanh'], "activation", self.name)
 
     def infer_shape(self, x_shape, w_shape, b_shape, seq_shape, h_shape, c_shape):

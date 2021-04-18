@@ -61,16 +61,6 @@ int OutputTensor2TensorC(const std::vector<lite::Tensor *> &tensors, std::vector
   return RET_OK;
 }
 
-void SetOutputTensorAttr(const std::vector<TensorC *> &tensors_in, std::vector<lite::Tensor *> *tensors_out) {
-  for (size_t i = 0; i < tensors_in.size(); ++i) {
-    if (tensors_in[i] != nullptr) {
-      tensors_out->at(i)->set_format(static_cast<schema::Format>(tensors_in[i]->format_));
-      tensors_out->at(i)->set_data_type(static_cast<TypeId>(tensors_in[i]->data_type_));
-      tensors_out->at(i)->set_shape({tensors_in[i]->shape_, tensors_in[i]->shape_ + tensors_in[i]->shape_size_});
-    }
-  }
-}
-
 void FreeAllTensorC(std::vector<TensorC *> *tensors_in) {
   for (auto &i : *tensors_in) {
     if (i == nullptr) {
@@ -218,11 +208,11 @@ int GenerateInTensorC(const OpParameter *const parameter, const std::vector<lite
 int CheckTensorsInvalid(const std::vector<Tensor *> &tensors) {
   for (auto &tensor : tensors) {
     if (tensor == nullptr) {
-      MS_LOG(ERROR) << "check tensor is nullptr";
+      MS_LOG(ERROR) << "Graph input tensor is nullptr";
       return RET_ERROR;
     }
     if (tensor->data_type() != kObjectTypeTensorType && tensor->data_c() == nullptr) {
-      MS_LOG(ERROR) << "check tensor data is nullptr " << tensors;
+      MS_LOG(ERROR) << "Graph input tensor is nullptr " << tensors;
       return RET_ERROR;
     }
     auto shape = tensor->shape();
