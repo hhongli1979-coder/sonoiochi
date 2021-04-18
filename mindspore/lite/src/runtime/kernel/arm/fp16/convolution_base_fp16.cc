@@ -44,7 +44,9 @@ int ConvolutionBaseFP16CPUKernel::GetExecuteFilter(lite::Tensor *weight_tensor, 
     float *origin_weight = reinterpret_cast<float *>(origin_data);
     size_t fp16_weight_size = weight_tensor->Channel() * weight_tensor->Batch() * weight_tensor->Height() *
                               weight_tensor->Width() * sizeof(float16_t);
-    fp16_weight_ = reinterpret_cast<float16_t *>(malloc(fp16_weight_size));
+    if (fp16_weight_ == nullptr) {
+      fp16_weight_ = reinterpret_cast<float16_t *>(malloc(fp16_weight_size));
+    }
     if (fp16_weight_ == nullptr) {
       MS_LOG(ERROR) << "malloc fp16_weight_ failed.";
       return RET_ERROR;

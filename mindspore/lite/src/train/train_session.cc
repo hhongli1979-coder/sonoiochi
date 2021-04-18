@@ -202,15 +202,21 @@ int TrainSession::ExecKernels(const KernelCallBack &before, const KernelCallBack
 int TrainSession::CopyTensor(Tensor *tensor, TypeId dst_data_type) {
 #ifdef ENABLE_ARM64
   MS_ASSERT(tensor != nullptr);
-  std::vector<TypeId> valid_type = {kNumberTypeFloat32, kNumberTypeFloat16};
+  std::vector<TypeId> valid_type = {kNumberTypeFloat32, kNumberTypeFloat16, kNumberTypeFloat32};
   if (!IsContain(valid_type, tensor->data_type())) {
+    MS_LOG(ERROR) << "source data type must be fp32 or fp16";
+    return RET_PARAM_INVALID;
+  }
+
+  if (!IsContain(valid_type, dst_data_type)) {
+    MS_LOG(ERROR) << "destination data type must be fp32 or fp16";
+    return RET_PARAM_INVALID;
+  }
+
+  if (tensor->IsConst()) {
     return RET_OK;
   }
 
-  if (dst_data_type != kNumberTypeFloat32 && dst_data_type != kNumberTypeFloat16) {
-    MS_LOG(ERROR) << "Only support fp32 or fp16 as dst_data_type.";
-    return RET_PARAM_INVALID;
-  }
   auto origin_data = tensor->data_c();
   MS_ASSERT(origin_data != nullptr);
   auto restore_tensor = Tensor::CopyTensor(*tensor, false);
@@ -226,7 +232,7 @@ int TrainSession::CopyTensor(Tensor *tensor, TypeId dst_data_type) {
       MS_LOG(ERROR) << "malloc data failed";
       return ret;
     }
-    // std::cout << "Debug: " << "Convert tensor to fp16 " << tensor->tensor_name() << std::endl;
+    // std::cout << "\tDebug: " << "Convert tensor to fp16 " << tensor->tensor_name() << std::endl;
     Float32ToFloat16_fp16_handler(origin_data, new_tensor_data, tensor->ElementsNum());
   } else {
     tensor->set_data(nullptr);
@@ -238,7 +244,7 @@ int TrainSession::CopyTensor(Tensor *tensor, TypeId dst_data_type) {
     }
     auto new_tensor_data = tensor->data_c();
     MS_ASSERT(new_tensor_data != nullptr);
-    std::cout << "Debug: " << "Convert tensor to fp32 " << tensor->tensor_name() << std::endl;
+    // std::cout << "\tDebug: " << "Convert tensor to fp32 " << tensor->tensor_name() << std::endl;
     Float16ToFloat32_fp16_handler(origin_data, new_tensor_data, tensor->ElementsNum());
   }
   restored_origin_tensors_[tensor] = restore_tensor;
@@ -276,17 +282,17 @@ int TrainSession::MixBitExecKernels(const KernelCallBack &before, const KernelCa
     MS_LOG(ERROR) << "CheckInputs failed";
     return ret;
   }
+float *w_addr = nullptr;
 
   for (auto *kernel : run_kernels) {
     MS_ASSERT(nullptr != kernel);
-
+    // std::cout << "Debug: " << kernel->name() << " inputs convertion:"  << std::endl;
     auto kernel_type = kernel->desc().data_type;
     for (auto &tensor : kernel->in_tensors()) {
       if (tensor->data_type() != kernel_type) {
         CopyTensor(tensor, kernel_type);
       }
     }
-
     ret = kernel->PreProcess();
     if (RET_OK != ret) {
       MS_LOG(ERROR) << "PreProcess kernel failed, name: " << kernel->name();

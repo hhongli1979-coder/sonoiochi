@@ -21,6 +21,19 @@ class SingleLayer(nn.Cell):
         x = self.flatten(x)
         return x
 
+class SingleFlatLayer(nn.Cell):
+    def __init__(self, layer, channels):
+        super().__init__()
+        bias_init = Tensor(np.random.randn(channels), mstype.float32)
+        self.bias = Parameter(initializer(bias_init, channels), name="bias")
+        self.bias_add = P.BiasAdd()
+        self.layer = layer
+
+    def construct(self, x):
+        x = self.bias_add(x, self.bias)
+        x = self.layer(x)
+        return x
+
 class SingleLayerTwoInputs(nn.Cell):
     def __init__(self, layer, channels):
         super().__init__()
@@ -60,7 +73,10 @@ def SaveInOut(name, x, l, net, net_train, sparse=False, epoch=1):
   x_name = name + "_input1.bin"  
   if (sparse==True):
     x_name = name + "_input2.bin"
-  SaveT(Tensor(x.asnumpy().transpose(0,2,3,1)), x_name)
+  if len(x.shape) == 4:  
+    SaveT(Tensor(x.asnumpy().transpose(0,2,3,1)), x_name)
+  else:
+    SaveT(Tensor(x.asnumpy()), x_name)
 
   l_name = name + "_input2.bin"
   if (sparse==True):

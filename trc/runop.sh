@@ -26,7 +26,7 @@ if [ "$?" = "0" ]; then
  cp ${mindir_path}/$1_train.mindir.ms ${base}/mindspore/lite/test/benchmark_train_test/$1_train.ms
 fi
 if [ "$?" = "0" ]; then
- ${base}/trc/check_time.sh -i ${base}/trc/ops_test/train_io -e 1 -t 1 -m $1
+ ${base}/trc/check_time.sh -i ${base}/trc/ops_test/train_io -e 1 -t 1 -m $1 $2
 fi
 
 

@@ -38,7 +38,8 @@ adb_cmd=$(cat <<-ENDM
         --expectedDataFile=${model_name}_output \
         --exportFile=${tmp_dir}/${model_name}_train_exported.ms \
         --timeProfiling=true \
-	    --enableFp16=${enableFp16}
+        --layerCheckSum=false \
+	    --enableFp16=${enableFp16} \
         --numThreads=${threads}
 ENDM
    )

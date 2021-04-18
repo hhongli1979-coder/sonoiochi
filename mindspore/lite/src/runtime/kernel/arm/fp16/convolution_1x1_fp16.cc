@@ -83,15 +83,22 @@ int Convolution1x1FP16CPUKernel::InitWeightBias() {
   if (in_tensors_.size() == 3) {
     size_t size = UP_ROUND(output_channel, C8NUM) * sizeof(float16_t);
     size_t weight_size = output_channel * sizeof(float16_t);
-    bias_data_ = malloc(size);
+    if (bias_data_ == nullptr) {
+      bias_data_ = malloc(size);
+    }
     if (bias_data_ == nullptr) {
       MS_LOG(ERROR) << "Conv1x1 Malloc bias_ptr_ error!";
       return RET_ERROR;
     }
+#ifdef SUPPORT_TRAIN
+    auto bias_origin_tmp = reinterpret_cast<float*>(in_tensors_.at(2)->data_c());
+#else
+    auto bias_origin_tmp = origin_bias_;
+#endif
     if (origin_bias_data_type_ == kNumberTypeFloat16) {
-      memcpy(bias_data_, origin_bias_, output_channel * sizeof(float16_t));
+      memcpy(bias_data_, bias_origin_tmp, output_channel * sizeof(float16_t));
     } else {
-      Float32ToFloat16(reinterpret_cast<float *>(origin_bias_), reinterpret_cast<float16_t *>(bias_data_),
+      Float32ToFloat16(reinterpret_cast<float *>(bias_origin_tmp), reinterpret_cast<float16_t *>(bias_data_),
                        output_channel);
     }
     memset(reinterpret_cast<char *>(bias_data_) + weight_size, 0, size - weight_size);
@@ -99,13 +106,20 @@ int Convolution1x1FP16CPUKernel::InitWeightBias() {
 
   size_t size = input_channel * UP_ROUND(output_channel, C8NUM) * sizeof(float16_t);
   size_t down_size = input_channel * DOWN_DIV(output_channel, C8NUM) * C8NUM * sizeof(float16_t);
-  weight_ptr_ = reinterpret_cast<float16_t *>(malloc(size));
+  if (weight_ptr_ == nullptr) {
+    weight_ptr_ = reinterpret_cast<float16_t *>(malloc(size));
+  }
   if (weight_ptr_ == nullptr) {
     MS_LOG(ERROR) << "Conv1x1 Malloc weight_ptr_ error!";
     return RET_ERROR;
   }
+#ifdef SUPPORT_TRAIN
+    auto weight_origin_tmp = reinterpret_cast<float*>(in_tensors_.at(1)->data_c());
+#else
+    auto weight_origin_tmp = origin_weight_;
+#endif
   memset(reinterpret_cast<char *>(weight_ptr_) + down_size, 0, size - down_size);
-  ColMajor2Row8MajorFp16(origin_weight_, weight_ptr_, input_channel, output_channel,
+  ColMajor2Row8MajorFp16(weight_origin_tmp, weight_ptr_, input_channel, output_channel,
                          origin_weight_data_type_ == kNumberTypeFloat16);
   return RET_OK;
 }
@@ -209,7 +223,9 @@ static int Convolution1x1Fp16RunHw(void *cdata, int task_id) {
 
 int Convolution1x1FP16CPUKernel::Run() {
   ConvolutionBaseFP16CPUKernel::GetExecuteTensor();
-
+  if (IsTrain() && is_trainable()) {
+    InitWeightBias();
+  }
   pack_input_ = reinterpret_cast<float16_t *>(
     ctx_->allocator->Malloc(matmul_param_->row_16_ * matmul_param_->deep_ * sizeof(float16_t)));
   if (pack_input_ == nullptr) {
@@ -246,4 +262,13 @@ int Convolution1x1FP16CPUKernel::Run() {
   pack_input_ = nullptr;
   return RET_OK;
 }
+
+int Convolution1x1FP16CPUKernel::Eval() {
+  LiteKernel::Eval();
+  if (is_trainable()) {
+    InitWeightBias();
+  }
+  return RET_OK;
+}
+
 }  // namespace mindspore::kernel
