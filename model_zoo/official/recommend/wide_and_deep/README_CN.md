@@ -318,7 +318,7 @@ python eval.py
 
 | 参数               |  Ascend单机             | GPU单机                 | 数据并行模式-8卡                | 主机设备模式-8卡             |
 | ------------------------ | ------------------------------- | ------------------------------- | ------------------------------- | ------------------------------- |
-| 资源                 | Ascend 910                      | Tesla V100-PCIE 32G             | Ascend 910                      | Ascend 910                      |
+| 资源                 |Ascend 910；系统 Euler2.8                | Tesla V100-PCIE 32G             | Ascend 910；系统 Euler2.8                      | Ascend 910；系统 Euler2.8                      |
 | 上传日期            | 2020-08-21     |  2020-08-21    | 2020-08-21   | 2020-08-21     |
 | MindSpore版本        | 0.6.0-beta                      | master                          | 0.6.0-beta                      | 0.6.0-beta                      |
 | 数据集                  | [1]                             | [1]                             | [1]                             | [1]                             |
@@ -339,13 +339,29 @@ python eval.py
 
 | 参数        | Wide&Deep                   |
 | ----------------- | --------------------------- |
-| 资源          | Ascend 910                  |
+| 资源          | Ascend 910；系统 Euler2.8                 |
 | 上传日期     | 2020-08-21 |
 | MindSpore版本 | 0.6.0-beta                  |
 | 数据集           | [1]                         |
 | 批次大小        | 16000                       |
 | 输出           | AUC                         |
 | 准确率          | AUC=0.809                   |
+
+### 极致性能体验
+
+MindSpore从1.1.1版本之后，支持通过开启numa亲和获得极致的性能，需要安装numa库：
+
+- ubuntu : sudo apt-get install libnuma-dev
+- centos/euleros : sudo yum install numactl-devel
+
+1.1.1版本支持设置config的方式开启numa亲和：
+
+import mindspore.dataset as de
+de.config.set_numa_enable(True)
+
+1.2.0版本进一步支持了环境变量开启numa亲和：
+
+export DATASET_ENABLE_NUMA=True
 
 # 随机情况说明
 

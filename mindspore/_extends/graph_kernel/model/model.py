@@ -176,7 +176,6 @@ class PrimLib:
         'ReduceMin': Prim(REDUCE),
         'Assign': Prim(ELEMWISE),
         'Tanh': Prim(ELEMWISE),
-        'ExpandDims': Prim(RESHAPE),
         'InplaceAssign': Prim(ELEMWISE),
         '@ReduceInit': Prim(ELEMWISE),
         'Reshape': Prim(RESHAPE),
@@ -187,6 +186,7 @@ class PrimLib:
         'Tile': Prim(BROADCAST),
         'BroadcastTo': Prim(BROADCAST),
         'MatMul': Prim(OPAQUE),
+        'TransData': Prim(OPAQUE),
     }
 
     default_primtive = Prim(UNKNOWN)

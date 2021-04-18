@@ -102,10 +102,6 @@ int DepthwiseConv2dOpenCLKernel::Prepare() {
 }
 
 int DepthwiseConv2dOpenCLKernel::InitWeights() {
-  auto ret = DequantWeight();
-  if (ret != RET_OK) {
-    return ret;
-  }
   auto parameter = reinterpret_cast<ConvParameter *>(op_parameter_);
   auto allocator = ocl_runtime_->GetAllocator();
   bool is_fp16 = ocl_runtime_->GetFp16Enable();
@@ -162,7 +158,6 @@ int DepthwiseConv2dOpenCLKernel::InitWeights() {
   } else {
     packed_weight_ = allocator->Malloc(pack_weight_size, temp_filter.data());
   }
-  FreeDequantedWeight();
   if (packed_weight_ == nullptr) {
     return RET_ERROR;
   }
@@ -243,7 +238,7 @@ void DepthwiseConv2dOpenCLKernel::SetGlobalLocal() {
   // set global
   size_t CO4 = UP_DIV(out_info.C, C4NUM * block_size_.C);
   global_size_ = {CO4, (size_t)UP_DIV(out_info.W, block_size_.W),
-                  (size_t)UP_DIV(out_info.H * out_info.N, block_size_.H)};
+                  (size_t)UP_DIV(out_info.H, block_size_.H) * out_info.N};
   // set local
   const int max_group_size = ocl_runtime_->DeviceMaxWorkGroupSize();
   int z = global_size_[0];

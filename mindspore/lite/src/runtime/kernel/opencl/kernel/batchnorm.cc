@@ -90,10 +90,10 @@ int BatchNormOpenCLKernel::Initweight() {
   auto weight_tensor = in_tensors_.at(1);
   size_t weight_size = img_info.OriginSize;
   // allocated memory for weight and init value
-  scale_ = allocator->Malloc(weight_size);
-  offset_ = allocator->Malloc(weight_size);
-  mean_ = allocator->Malloc(weight_size);
-  variance_ = allocator->Malloc(weight_size);
+  scale_ = allocator->Malloc(weight_size, lite::opencl::MemType::BUF);
+  offset_ = allocator->Malloc(weight_size, lite::opencl::MemType::BUF);
+  mean_ = allocator->Malloc(weight_size, lite::opencl::MemType::BUF);
+  variance_ = allocator->Malloc(weight_size, lite::opencl::MemType::BUF);
 
   allocator->MapBuffer(scale_, CL_MAP_WRITE, nullptr, true);
   allocator->MapBuffer(offset_, CL_MAP_WRITE, nullptr, true);
@@ -186,7 +186,7 @@ int BatchNormOpenCLKernel::Run() {
   int arg_cn = 0;
   ocl_runtime_->SetKernelArg(kernel_, arg_cn++, in_tensors_.at(0)->data_c());            // input tensor
   ocl_runtime_->SetKernelArg(kernel_, arg_cn++, scale_, lite::opencl::MemType::BUF);     // scale
-  ocl_runtime_->SetKernelArg(kernel_, arg_cn++, offset_, lite::opencl::MemType::BUF);    // offest
+  ocl_runtime_->SetKernelArg(kernel_, arg_cn++, offset_, lite::opencl::MemType::BUF);    // offset
   ocl_runtime_->SetKernelArg(kernel_, arg_cn++, mean_, lite::opencl::MemType::BUF);      // mean
   ocl_runtime_->SetKernelArg(kernel_, arg_cn++, variance_, lite::opencl::MemType::BUF);  // variance
   ocl_runtime_->SetKernelArg(kernel_, arg_cn++, out_tensors_.at(0)->data_c());           // out tensor

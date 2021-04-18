@@ -46,6 +46,7 @@ endif()
 
 if(PLATFORM_ARM32)
   add_compile_definitions(ENABLE_ARM32)
+  add_definitions(-mfloat-abi=softfp -mfpu=neon)
 endif()
 
 set(CMAKE_C_FLAGS "${CMAKE_ENABLE_C99} ${CMAKE_C_FLAGS}")
@@ -71,6 +72,7 @@ include_directories(${CMAKE_CURRENT_SOURCE_DIR})
 include_directories(${HEADER_PATH})
 set(SRC_FILES
         benchmark/benchmark.cc
+        benchmark/calib_output.cc
         benchmark/load_input.c
 )
 add_executable(benchmark ${SRC_FILES})
@@ -123,6 +125,7 @@ endif()
 
 if(PLATFORM_ARM32)
   add_compile_definitions(ENABLE_ARM32)
+  add_definitions(-mfloat-abi=softfp -mfpu=neon)
 endif()
 
 set(CMAKE_C_FLAGS "${CMAKE_ENABLE_C99} ${CMAKE_C_FLAGS}")

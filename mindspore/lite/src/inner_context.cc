@@ -17,6 +17,7 @@
 #include "src/inner_context.h"
 #include "include/errorcode.h"
 #include "src/common/log_adapter.h"
+#include "src/common/utils.h"
 #ifdef SUPPORT_NPU
 #include "src/runtime/agent/npu/npu_manager.h"
 #endif
@@ -37,7 +38,15 @@ InnerContext::InnerContext(const Context *context, NPUManager *npu_manager) {
   this->thread_num_ = context->thread_num_;
   this->device_list_.clear();
   for (auto &device_ctx : context->device_list_) {
-    this->device_list_.push_back(device_ctx);
+    // npu server would use one core so we don't bind core to avoid competition.
+    // If user does not set npu device, we still bind core.
+    if (device_ctx.device_type_ == DT_CPU && IsUserSetNpu()) {
+      auto cpu_ctx = device_ctx;
+      cpu_ctx.device_info_.cpu_device_info_.cpu_bind_mode_ = NO_BIND;
+      this->device_list_.push_back(cpu_ctx);
+    } else {
+      this->device_list_.push_back(device_ctx);
+    }
   }
   this->npu_manager_ = npu_manager;
 }
@@ -85,18 +94,18 @@ int InnerContext::IsValid() const {
     MS_LOG(ERROR) << "Device list is empty.";
     return RET_NOT_SUPPORT;
   }
-  if (!IsCpuEnabled()) {
-    MS_LOG(ERROR) << "CPU is not supported.";
+  if (!IsUserSetCpu()) {
+    MS_LOG(ERROR) << "CPU context should be set.";
     return RET_NOT_SUPPORT;
   }
 #ifndef SUPPORT_GPU
-  if (IsGpuEnabled()) {
+  if (IsUserSetGpu()) {
     MS_LOG(ERROR) << "GPU is not supported.";
     return RET_NOT_SUPPORT;
   }
 #endif
 #ifndef SUPPORT_NPU
-  if (IsNpuEnabled()) {
+  if (IsUserSetNpu()) {
     MS_LOG(ERROR) << "NPU is not supported.";
     return RET_NOT_SUPPORT;
   }
@@ -108,6 +117,9 @@ bool InnerContext::IsCpuFloat16Enabled() const {
   if (!IsCpuEnabled()) {
     return false;
   }
+  if (!IsSupportFloat16()) {
+    return false;
+  }
   return GetCpuInfo().enable_float16_;
 }
 
@@ -115,31 +127,47 @@ bool InnerContext::IsGpuFloat16Enabled() const {
   if (!IsGpuEnabled()) {
     return false;
   }
+  if (!IsSupportFloat16()) {
+    return false;
+  }
   return GetGpuInfo().enable_float16_;
 }
 
-bool InnerContext::IsCpuEnabled() const {
-  return this->device_list_.end() !=
-         std::find_if(this->device_list_.begin(), this->device_list_.end(),
-                      [](const DeviceContext &device) { return device.device_type_ == DT_CPU; });
-}
+bool InnerContext::IsCpuEnabled() const { return IsUserSetCpu(); }
 
 bool InnerContext::IsGpuEnabled() const {
-  return this->device_list_.end() !=
-         std::find_if(this->device_list_.begin(), this->device_list_.end(),
-                      [](const DeviceContext &device) { return device.device_type_ == DT_GPU; });
+#ifdef SUPPORT_GPU
+  return IsUserSetGpu();
+#else
+  return false;
+#endif
 }
 
 bool InnerContext::IsNpuEnabled() const {
 #ifdef SUPPORT_NPU
   MS_ASSERT(npu_manager_ != nullptr);
-  return this->device_list_.end() !=
-           std::find_if(this->device_list_.begin(), this->device_list_.end(),
-                        [](const DeviceContext &device) { return device.device_type_ == DT_NPU; }) &&
-         npu_manager_->IsSupportNPU();
+  return IsUserSetNpu() && npu_manager_->IsSupportNPU();
 #else
   return false;
 #endif
+}
+
+bool InnerContext::IsUserSetCpu() const {
+  return this->device_list_.end() !=
+         std::find_if(this->device_list_.begin(), this->device_list_.end(),
+                      [](const DeviceContext &device) { return device.device_type_ == DT_CPU; });
+}
+
+bool InnerContext::IsUserSetGpu() const {
+  return this->device_list_.end() !=
+         std::find_if(this->device_list_.begin(), this->device_list_.end(),
+                      [](const DeviceContext &device) { return device.device_type_ == DT_GPU; });
+}
+
+bool InnerContext::IsUserSetNpu() const {
+  return this->device_list_.end() !=
+         std::find_if(this->device_list_.begin(), this->device_list_.end(),
+                      [](const DeviceContext &device) { return device.device_type_ == DT_NPU; });
 }
 
 CpuDeviceInfo InnerContext::GetCpuInfo() const {

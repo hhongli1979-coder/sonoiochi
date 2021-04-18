@@ -39,18 +39,23 @@ namespace mindspore {
 namespace opt {
 namespace {
 constexpr size_t kAssignInputIdx = 1;
-constexpr size_t kLambInputIdx = 12;
+constexpr size_t kLambOptimizerInputIdx = 12;
+constexpr size_t kLambWeightInputIdx = 4;
 
 std::vector<PrimitivePtr> GetExpandOps() {
   std::vector<PrimitivePtr> expand_ops = {
     prim::kPrimSquare,
     prim::kPrimGeLUGrad,
     prim::kPrimAssignAdd,
+    prim::kPrimLayerNorm,
+    prim::kPrimLayerNormGrad,
+    prim::kPrimExpandDims,
 #if ENABLE_D
     prim::kPrimTile,
     prim::kPrimSqrtGrad,
     prim::kPrimClipByNormNoDivSum,
     prim::kLambApplyOptimizerAssign,
+    prim::kLambApplyWeightAssign,
 #elif ENABLE_GPU
     prim::kPrimBiasAdd,
     prim::kPrimBiasAddGrad,
@@ -65,8 +70,6 @@ std::vector<PrimitivePtr> GetExpandOps() {
     prim::kPrimDropout,
     prim::kPrimDropoutGrad,
     prim::kPrimSoftmax,
-    prim::kPrimLayerNorm,
-    prim::kPrimLayerNormGrad,
     prim::kPrimRelu,
     prim::kPrimReluGrad,
     prim::kPrimSigmoid,
@@ -74,6 +77,7 @@ std::vector<PrimitivePtr> GetExpandOps() {
     prim::kPrimSigmoidCrossEntropyWithLogits,
     prim::kPrimSigmoidCrossEntropyWithLogitsGrad,
     prim::kPrimSoftmaxCrossEntropyWithLogits,
+    prim::kPrimSqueeze,
 #endif
   };
   const auto &flags = context::GraphKernelFlags::GetInstance();
@@ -176,7 +180,8 @@ ExpanderPtr GraphKernelExpander::GetExpander(const AnfNodePtr &node) {
     {prim::kPrimDropout, std::make_shared<DropoutExpander>()},
     {prim::kPrimAssignAdd, std::make_shared<OpUMonadExpander>(kAssignInputIdx)},
     {prim::kPrimAssignSub, std::make_shared<OpUMonadExpander>(kAssignInputIdx)},
-    {prim::kLambApplyOptimizerAssign, std::make_shared<OpUMonadExpander>(kLambInputIdx)},
+    {prim::kLambApplyOptimizerAssign, std::make_shared<OpUMonadExpander>(kLambOptimizerInputIdx)},
+    {prim::kLambApplyWeightAssign, std::make_shared<OpUMonadExpander>(kLambWeightInputIdx)},
   };
 
   for (auto &e : expanders) {

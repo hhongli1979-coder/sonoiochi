@@ -29,8 +29,11 @@ if(ENABLE_D)
 endif()
 
 if(ENABLE_CPU)
-    file(GLOB_RECURSE CPU_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
+    file(GLOB CPU_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "cpu/*.cc"
+        "cpu/mkldnn/*.cc"
+        "cpu/ps/*.cc"
+        "cpu/quantum/*.cc"
     )
 
     if(NOT ENABLE_MPI)

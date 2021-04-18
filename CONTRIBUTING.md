@@ -38,6 +38,15 @@ Please follow this style to make MindSpore easy to review, maintain and develop.
 
     The *Python* unittest style suggested by [pytest](http://www.pytest.org/en/latest/) and *C++* unittest style suggested by [Googletest Primer](https://github.com/google/googletest/blob/master/docs/primer.md) are used in MindSpore community.
 
+- Document guidelines
+
+    We use *MarkdownLint* to check the format of markdown documents. MindSpore CI modifies the following rules based on the default configuration.
+    - MD007 (unordered list indentation): The **indent** parameter is set to **4**, indicating that all content in the unordered list needs to be indented using four spaces.
+    - MD009 (spaces at the line end): The **br_spaces** parameter is set to **2**, indicating that there can be 0 or 2 spaces at the end of a line.
+    - MD029 (sequence numbers of an ordered list): The **style** parameter is set to **ordered**, indicating that the sequence numbers of the ordered list are in ascending order.
+
+    For details, please refer to [RULES](https://github.com/markdownlint/markdownlint/blob/master/docs/RULES.md).
+
 ### Fork-Pull development model
 
 - Fork MindSpore repository
@@ -91,6 +100,7 @@ When reporting issues, refer to this format:
 
 - What version of env (mindspore, os, python etc) are you using?
 - Is this a BUG REPORT or FEATURE REQUEST?
+- What kind of issue is, add the labels to highlight it on the issue dashboard.
 - What happened?
 - What you expected to happen?
 - How to reproduce it?(as minimally and precisely as possible)
@@ -101,6 +111,7 @@ When reporting issues, refer to this format:
 - **If you find an unclosed issue, which is exactly what you are going to solve,** please put some comments on that issue to tell others you would be in charge of it.
 - **If an issue is opened for a while,** it's recommended for contributors to precheck before working on solving that issue.
 - **If you resolve an issue which is reported by yourself,** it's also required to let others know before closing that issue.
+- **If you want the issue to be responded as quickly as possible,** please try to label it, you can find kinds of labels on [Label List](https://gitee.com/mindspore/community/blob/master/sigs/dx/docs/labels.md)
 
 ### Propose PRs
 

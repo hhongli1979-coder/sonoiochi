@@ -23,7 +23,7 @@
  * @attention context is passed in as a parameter after being created in ResourceManager::InitResource
  */
 AclProcess::AclProcess(int deviceId, const std::string &om_path, uint32_t width, uint32_t height)
-    : deviceId_(deviceId), stream_(nullptr), modelProcess_(nullptr), dvppCommon_(nullptr), keepRatio_(false) {
+    : deviceId_(deviceId), stream_(nullptr), modelProcess_(nullptr), dvppCommon_(nullptr), keepRatio_(true) {
     modelInfo_.modelPath = om_path;
     modelInfo_.modelWidth = width;
     modelInfo_.modelHeight = height;
@@ -142,7 +142,7 @@ int AclProcess::WriteResult(const std::string& imageFile) {
     void *resHostBuf = nullptr;
     for (size_t i = 0; i < outputBuffers_.size(); ++i) {
         size_t output_size;
-        void * netOutput;
+        void *netOutput;
         netOutput = outputBuffers_[i];
         output_size =  outputSizes_[i];
         int ret = aclrtMallocHost(&resHostBuf, output_size);
@@ -164,7 +164,7 @@ int AclProcess::WriteResult(const std::string& imageFile) {
 
         std::string outFileName = homePath + "/" + fileName;
         try {
-            FILE * outputFile = fopen(outFileName.c_str(), "wb");
+            FILE *outputFile = fopen(outFileName.c_str(), "wb");
             if (outputFile == nullptr) {
                 std::cout << "open result file " << outFileName << " failed" << std::endl;
                 return INVALID_POINTER;
@@ -253,7 +253,7 @@ int AclProcess::Preprocess(const std::string& imageFile) {
     resizeOutData.height = modelInfo_.modelHeight;
     resizeOutData.width = modelInfo_.modelWidth;
     resizeOutData.format = PIXEL_FORMAT_YUV_SEMIPLANAR_420;
-    ret = dvppCommon_->CombineResizeProcess(decodeOutData, resizeOutData, true, VPC_PT_DEFAULT);
+    ret = dvppCommon_->CombineResizeProcess(decodeOutData, resizeOutData, true, VPC_PT_PADDING);
     if (ret != OK) {
         std::cout << "Failed to execute image resized of preprocess module, ret = " << ret << "." << std::endl;
         return ret;
@@ -304,7 +304,7 @@ int AclProcess::ModelInfer(std::map<double, double> *costTime_map) {
     }
 
     std::vector<void *> inputBuffers({resizeOutData->data, imInfo_dst});
-    std::vector<size_t> inputSizes({resizeOutData->dataSize, 4*2});
+    std::vector<size_t> inputSizes({resizeOutData->dataSize, 4 * 4});
 
     for (size_t i = 0; i < modelInfo_.outputNum; i++) {
         aclrtMemset(outputBuffers_[i], outputSizes_[i], 0, outputSizes_[i]);

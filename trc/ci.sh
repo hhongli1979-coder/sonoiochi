@@ -6,13 +6,15 @@ else
  git fetch origin ${branch}
  repo=origin/${branch}
 fi
-list="$(git diff --name-only ${repo} mindspore/lite) $(git diff --name-only ${repo} mindspore/core)"
+list="$(git diff --name-only ${repo} mindspore/lite) "
+list+="$(git diff --name-only ${repo} mindspore/core) "
+list+="$(git diff --name-only ${repo} mindspore/ccsrc)"
 if [ "${list}" == " " ]; then
   echo "not change in files"
   exit 0
 fi
 echo "=====CLANG========="
-clang-format -i $(ls ${list} | grep '**/*\.cc$\|**/*\.c$|**/*\.h$|**/*\.cpp$'})
+clang-format --verbose -i $(ls ${list} | grep '**/*\.cc$\|**/*\.c$\|**/*\.h$\|**/*\.cpp$')
 echo "=====CPPCHECK=========="
 cppcheck --quiet --force --enable=style --xml --inline-suppr --xml-version=2  $(ls ${list} | grep -v '**/*\.sh$') 
 echo "=====LIZARD=========="

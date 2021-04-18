@@ -74,8 +74,8 @@ if (g_Weight15 == NULL) {
   return RET_ERROR;
 }
 memset(g_Weight15, 0, 6080);
-int init_filter_zp[20] = {1, 12, 3, 2, -10, -5, -11, 5, 12, 22, 16, 1, -5, 15, 13, 5, -10, -5, -6, 0};
-InitInt8MatrixB(g_Weight6, g_Weight16, g_Weight15, 1, 300, 20, 20, 304, 0, init_filter_zp, g_Weight14, true, true);
+int init_filter_zp[1] = {0};
+InitInt8MatrixB(g_Weight6, g_Weight16, g_Weight15, 1, 300, 20, 20, 304, 31, init_filter_zp, g_Weight14, true, false);
 }
 {
 g_Weight17 = malloc(48);
@@ -94,8 +94,8 @@ if (g_Weight18 == NULL) {
   return RET_ERROR;
 }
 memset(g_Weight18, 0, 384);
-int init_filter_zp[10] = {7, -2, 9, 2, -6, 21, 16, 10, -19, 8};
-InitInt8MatrixB(g_Weight8, g_Weight19, g_Weight18, 1, 20, 10, 12, 32, 0, init_filter_zp, g_Weight17, true, true);
+int init_filter_zp[1] = {0};
+InitInt8MatrixB(g_Weight8, g_Weight19, g_Weight18, 1, 20, 10, 12, 32, 11, init_filter_zp, g_Weight17, true, false);
 }
   return RET_OK;
 }

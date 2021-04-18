@@ -32,7 +32,6 @@ namespace dataset {
 AlbumOp::Builder::Builder() : builder_decode_(false), builder_sampler_(nullptr) {
   std::shared_ptr<ConfigManager> cfg = GlobalContext::config_manager();
   builder_num_workers_ = cfg->num_parallel_workers();
-  builder_rows_per_buffer_ = cfg->rows_per_buffer();
   builder_op_connector_size_ = cfg->op_connector_size();
 }
 
@@ -50,11 +49,10 @@ Status AlbumOp::Builder::Build(std::shared_ptr<AlbumOp> *ptr) {
     RETURN_STATUS_UNEXPECTED("Invalid file, schema_file is invalid or not set: " + builder_schema_file_);
   } else {
     MS_LOG(INFO) << "Schema file provided: " << builder_schema_file_ << ".";
-    builder_schema_->LoadSchemaFile(builder_schema_file_, builder_columns_to_load_);
+    RETURN_IF_NOT_OK(builder_schema_->LoadSchemaFile(builder_schema_file_, builder_columns_to_load_));
   }
-  *ptr = std::make_shared<AlbumOp>(builder_num_workers_, builder_rows_per_buffer_, builder_dir_,
-                                   builder_op_connector_size_, builder_decode_, builder_extensions_,
-                                   std::move(builder_schema_), std::move(builder_sampler_));
+  *ptr = std::make_shared<AlbumOp>(builder_num_workers_, builder_dir_, builder_op_connector_size_, builder_decode_,
+                                   builder_extensions_, std::move(builder_schema_), std::move(builder_sampler_));
   return Status::OK();
 }
 
@@ -69,10 +67,10 @@ Status AlbumOp::Builder::SanityCheck() {
   return err_msg.empty() ? Status::OK() : Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__, err_msg);
 }
 
-AlbumOp::AlbumOp(int32_t num_wkrs, int32_t rows_per_buffer, std::string file_dir, int32_t queue_size, bool do_decode,
+AlbumOp::AlbumOp(int32_t num_wkrs, std::string file_dir, int32_t queue_size, bool do_decode,
                  const std::set<std::string> &exts, std::unique_ptr<DataSchema> data_schema,
                  std::shared_ptr<SamplerRT> sampler)
-    : MappableLeafOp(num_wkrs, queue_size, std::move(sampler), rows_per_buffer),
+    : MappableLeafOp(num_wkrs, queue_size, std::move(sampler)),
       folder_path_(file_dir),
       decode_(do_decode),
       extensions_(exts),
@@ -345,7 +343,7 @@ Status AlbumOp::LoadIntTensor(const nlohmann::json &json_obj, uint32_t col_num, 
   return Status::OK();
 }
 
-// Load 1 TensorRow (image,label) using 1 ImageColumns. 1 function call produces 1 TensorRow in a DataBuffer
+// Load 1 TensorRow (image,label) using 1 ImageColumns. 1 function call produces 1 TensorRow
 // possible optimization: the helper functions of LoadTensorRow should be optimized
 // to take a reference to a column descriptor?
 // the design of this class is to make the code more readable, forgoing minor performance gain like
@@ -465,7 +463,7 @@ Status AlbumOp::LaunchThreadsAndInitOp() {
   // registers QueueList and individual Queues for interrupt services
   RETURN_IF_NOT_OK(io_block_queues_.Register(tree_->AllTasks()));
   RETURN_IF_NOT_OK(wait_for_workers_post_.Register(tree_->AllTasks()));
-  // launch main workers that load DataBuffers by reading all images
+  // launch main workers that load TensorRows by reading all images
   RETURN_IF_NOT_OK(
     tree_->LaunchWorkers(num_workers_, std::bind(&AlbumOp::WorkerEntry, this, std::placeholders::_1), "", id()));
   TaskManager::FindMe()->Post();
@@ -485,14 +483,12 @@ Status AlbumOp::ComputeColMap() {
   return Status::OK();
 }
 
-Status AlbumOp::GetNextRowPullMode(TensorRow *row) {
-  if (image_rows_.empty()) PrescanEntry();
+Status AlbumOp::GetNextRowPullMode(TensorRow *const row) {
+  if (image_rows_.empty()) RETURN_IF_NOT_OK(PrescanEntry());
   if (sample_ids_ == nullptr) {
     RETURN_IF_NOT_OK(this->InitSampler());
-    std::unique_ptr<DataBuffer> sample_buffer;
     TensorRow sample_row;
-    RETURN_IF_NOT_OK(sampler_->GetNextSample(&sample_buffer));
-    RETURN_IF_NOT_OK(sample_buffer->PopRow(&sample_row));
+    RETURN_IF_NOT_OK(sampler_->GetNextSample(&sample_row));
     sample_ids_ = sample_row[0];
   }
   if (curr_row_ + 1 > sample_ids_->Size()) {
