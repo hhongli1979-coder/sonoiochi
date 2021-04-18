@@ -56,6 +56,7 @@ class Somas {
 
   static bool NodeSort(SomasNodePtr, SomasNodePtr);
   std::vector<DynamicBitSet> reuse_matrix_;
+  std::vector<DynamicBitSet> forbid_reuse_;
   void ConvertToProfilingNode(uint32_t graph_id);
 
  private:
@@ -136,11 +137,11 @@ class Somas {
   void ComputeOneTensorConflicts(const std::shared_ptr<SomasTensor> &calc_tensor,
                                  const std::vector<SomasTensorPtr> &all_tensors_list,
                                  const vector<DynamicBitSet> &nodes_dependency,
-                                 std::vector<DynamicBitSet> *tensor_relation) const;
+                                 std::vector<DynamicBitSet> *tensor_relation);
   void ComputeMultiTensorConflicts(const std::vector<SomasTensorPtr> &calc_tensors_list,
                                    const std::vector<SomasTensorPtr> &all_tensors_list,
                                    const vector<DynamicBitSet> &nodes_dependency,
-                                   std::vector<DynamicBitSet> *tensor_relation) const;
+                                   std::vector<DynamicBitSet> *tensor_relation);
   void UpdateTensorDestinations();
   void UpdateRefTensorsConflict();
   void UpdateRefOverlapTensorsConflicts();

@@ -946,12 +946,19 @@ void Somas::ComputeConflictPairs() {
       Union(&nodes_dependency[node->GetId()], &nodes_dependency[ancestor->GetId()]);
     }
   }
+  for (const auto &node : nodes_list_) {
+    for (const auto &ancestor : node->ancestor_nodes_) {
+      Union(&nodes_dependency[node->GetId()], &nodes_dependency[ancestor->GetId()]);
+    }
+    nodes_dependency[node->GetId()].SetBitFalse(node->GetId());
+  }
   MS_LOG(INFO) << "End Path Computing";
 
   MS_LOG(INFO) << "Start Tensor Relation Computing";
   count = tensors_list_.back()->GetId() + 1;
   for (size_t i = 0; i < count; i++) {
     reuse_matrix_.emplace_back(count);
+    forbid_reuse_.emplace_back(count);
   }
 
   if (tensors_list_.size() < kParallelComputeSizeThreshold) {
@@ -1041,7 +1048,7 @@ void Somas::UpdateTensorDestinations() {
 void Somas::ComputeMultiTensorConflicts(const std::vector<SomasTensorPtr> &calc_tensors_list,
                                         const std::vector<SomasTensorPtr> &all_tensors_list,
                                         const vector<DynamicBitSet> &nodes_dependency,
-                                        std::vector<DynamicBitSet> *tensor_relation) const {
+                                        std::vector<DynamicBitSet> *tensor_relation) {
   auto start = std::chrono::system_clock::now();
   MS_LOG(INFO) << "Start Computing Conflicts Pairs, tensors list size is " << calc_tensors_list.size();
   for (size_t i = 0; i < calc_tensors_list.size(); i++) {
@@ -1060,7 +1067,7 @@ void Somas::ComputeMultiTensorConflicts(const std::vector<SomasTensorPtr> &calc_
 void Somas::ComputeOneTensorConflicts(const std::shared_ptr<SomasTensor> &calc_tensor,
                                       const std::vector<SomasTensorPtr> &all_tensors_list,
                                       const vector<DynamicBitSet> &nodes_dependency,
-                                      std::vector<DynamicBitSet> *tensor_relation) const {
+                                      std::vector<DynamicBitSet> *tensor_relation) {
   for (size_t j = 0; j < all_tensors_list.size(); j++) {
     auto target_tensor = all_tensors_list[j];
     if (calc_tensor == target_tensor || target_tensor->IsLifelong() || target_tensor->IsRefOverlap() ||
@@ -1072,22 +1079,23 @@ void Somas::ComputeOneTensorConflicts(const std::shared_ptr<SomasTensor> &calc_t
     if (calc_src_node == target_src_node) {
       continue;
     }
-    if ((*tensor_relation)[calc_tensor->GetId()].IsBitTrue(target_tensor->GetId()) ||
-        (*tensor_relation)[target_tensor->GetId()].IsBitTrue(calc_tensor->GetId())) {
+    if (forbid_reuse_[target_tensor->GetId()].IsBitTrue(calc_tensor->GetId())) {
       continue;
     }
-
     bool reuse = true;
     // check calc_tensor's all consumers is target_tensor's source node's dependency or not
     for (const auto &dst_map : calc_tensor->max_destinations_) {
       const auto &dst_node = dst_map.second;
-      if (nodes_dependency[target_src_node].IsBitTrue(dst_node->GetId()) == false) {
+      if (target_src_node == dst_node->GetId()) {
+        // calc_tensor is target_tensor's source node's input, can't reuse
+        reuse = false;
+        forbid_reuse_[calc_tensor->GetId()].SetBitTrue(target_tensor->GetId());
+        (*tensor_relation)[calc_tensor->GetId()].SetBitFalse(target_tensor->GetId());
+        (*tensor_relation)[target_tensor->GetId()].SetBitFalse(calc_tensor->GetId());
+        break;
+      } else if (nodes_dependency[target_src_node].IsBitTrue(dst_node->GetId()) == false) {
         // calc_tensor's consumer is not in target_tensor's source node's dependency, not sure this consumer is done or
         // not when target_tensor produced
-        reuse = false;
-        break;
-      } else if (target_src_node == dst_node->GetId()) {
-        // calc_tensor is target_tensor's source node's input, can't reuse
         reuse = false;
         break;
       } else {
