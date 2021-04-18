@@ -52,9 +52,9 @@ struct MS_API CheckTensor {
 
 template<typename T> T TensorSum(void *data, int size) {
   T *typed_data = reinterpret_cast<T *>(data);
-  T sum = static_cast<T>(0);
+  float sum = 0;
   for (int i = 0; i < size; i++) {
-    sum += typed_data[i];
+    sum += static_cast<float>(typed_data[i]);
   }
   return sum;
 }

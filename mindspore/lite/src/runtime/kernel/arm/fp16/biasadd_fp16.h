@@ -33,9 +33,11 @@ class BiasAddCPUFp16Kernel : public LiteKernel {
   int Init() override;
   int ReSize() override;
   int Run() override;
+  int Eval() override;
 
  private:
   int GetBiasData();
+  void PackWeight();
   ArithmeticParameter *bias_param_ = nullptr;
   float16_t *bias_data_ = nullptr;
   lite::Tensor *bias_tensor_ = nullptr;

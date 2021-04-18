@@ -37,6 +37,8 @@ class ConvolutionBaseFP16CPUKernel : public ConvolutionBaseCPUKernel {
   int Init() override { return mindspore::lite::RET_OK; }
   int ReSize() override { return mindspore::lite::RET_OK; }
   int Run() override { return mindspore::lite::RET_OK; }
+  int Eval() override { return LiteKernel::Eval(); }
+  int Train() override { return LiteKernel::Train(); }
   int RunImpl(int task_id) { return mindspore::lite::RET_OK; }
   virtual int GetExecuteTensor();
   // origin_data may not be the same as the data in the weight tensor,
