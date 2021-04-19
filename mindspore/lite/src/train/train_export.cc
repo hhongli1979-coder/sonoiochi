@@ -97,11 +97,11 @@ std::unique_ptr<schema::CNodeT> TrainExport::CreateCNode(const mindspore::kernel
 }
 
 int TrainExport::Export(const std::vector<mindspore::kernel::LiteKernel *> &kernels,
-                        const std::vector<mindspore::lite::Tensor *> &tensors) {
+                        const std::vector<mindspore::lite::Tensor *> &tensors,
+                        const std::vector<std::string> output_names) {
   std::map<int, int> remap;
   std::vector<int> map_index;
   std::set<int> out_set;
-  std::set<int> in_set;
   int tensor_idx = 0;
   auto meta_graph = std::make_unique<schema::MetaGraphT>();
   meta_graph->fmkType = 0;
@@ -115,7 +115,6 @@ int TrainExport::Export(const std::vector<mindspore::kernel::LiteKernel *> &kern
         MS_LOG(WARNING) << "cannot find tensor " + tensor->ToString() + " in model";
         return RET_ERROR;
       }
-      in_set.insert(id);
       auto it = remap.find(id);
       if (it == remap.end()) {
         remap[id] = tensor_idx;
@@ -158,9 +157,9 @@ int TrainExport::Export(const std::vector<mindspore::kernel::LiteKernel *> &kern
          meta_graph->inputIndex.push_back(remap[id]);
        }
     }
-    // find tensor which is not input
-    if (in_set.find(id) == in_set.end()) {
-       meta_graph->outputIndex.push_back(remap[id]);
+    // find output tensor 
+    if (std::find(output_names.begin(),output_names.end(),tensor->tensor_name()) != output_names.end()) {
+         meta_graph->outputIndex.push_back(remap[id]);
     }
     meta_graph->allTensors.emplace_back(std::move(tensorT));
   }

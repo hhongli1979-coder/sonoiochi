@@ -38,7 +38,8 @@ class TrainExport {
       : model_(model), file_name_(file_name) {}
   virtual ~TrainExport() {}
   int Export(const std::vector<mindspore::kernel::LiteKernel *> &kernels,
-             const std::vector<mindspore::lite::Tensor *> &tensors);
+               const std::vector<mindspore::lite::Tensor *> &tensors,
+               const std::vector<std::string> output_names);
 
  protected:
   virtual std::vector<uint8_t> CreateData(const mindspore::lite::Tensor *tensor);

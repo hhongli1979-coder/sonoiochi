@@ -463,10 +463,10 @@ int TrainSession::SetLossName(std::string loss_name) {
   return RET_OK;
 }
 int TrainSession::Save2Fb(std::string file_name) {
+  Eval();
   TrainExport texport(file_name, model_);
-  return texport.Export(inference_kernels_, tensors_);
+  return texport.Export(inference_kernels_, tensors_, GetOutputTensorNames());
 }
-
 }  // namespace lite
 
 session::TrainSession *session::TrainSession::CreateSession(mindspore::lite::Model *model, lite::Context *context,

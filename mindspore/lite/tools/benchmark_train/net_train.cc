@@ -222,7 +222,7 @@ int NetTrain::CompareOutput() {
   }
 }
 int NetTrain::CompareOutputLite(const std::unique_ptr<session::LiteSession> &lite_session) {
-  std::cout << "================ Comparing Output data ================" << std::endl;
+  std::cout << "================ Comparing Forward Output data ================" << std::endl;
   float total_bias = 0;
   int total_size = 0;
   bool has_error = false;
@@ -501,7 +501,7 @@ int NetTrain::RunExportedNetLite(std::string file_name) {
 
   auto *model = mindspore::lite::Model::Import(file_name.c_str());
   if (model == nullptr) {
-    MS_LOG(ERROR) << "create model for train session failed";
+    MS_LOG(ERROR) << "create model for lite session failed";
     return RET_ERROR;
   }
   auto lite_session = std::unique_ptr<session::LiteSession>(session::LiteSession::CreateSession(context.get()));
