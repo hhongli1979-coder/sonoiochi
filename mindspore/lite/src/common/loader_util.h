@@ -25,8 +25,8 @@ namespace lite {
 
 class SoLoader {
  public:
-  int Open(const char *SoPath, int mode = RTLD_LAZY);
-  void *GetFunc(const char *FuncName);
+  int Open(const char *so_path, int mode = RTLD_LAZY);
+  void *GetFunc(const char *func_name);
   int Close();
 
  private:
