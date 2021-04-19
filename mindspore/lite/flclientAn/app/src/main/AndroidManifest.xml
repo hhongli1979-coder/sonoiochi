@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.huawei.flclient">
+    package="com.huawei.flAndroid">
 
     <uses-permission android:name= "com.huawei.permission.ACCESS_HW_KEYSTORE" />
 
@@ -11,7 +11,7 @@
 
         <uses-library android:name="hwkeystore" android:required="false" />
 
-        <activity android:name=".activity.MainActivity">
+        <activity android:name="com.huawei.flAndroid.activity.MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 

@@ -1,4 +1,4 @@
-package com.huawei.flclient.activity;
+package com.huawei.flAndroid.activity;
 
 import android.os.Build;
 import android.os.Bundle;
@@ -6,22 +6,55 @@ import android.os.Bundle;
 import androidx.annotation.RequiresApi;
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.huawei.flAndroid.pki.PkiFLClient;
+import com.huawei.flAndroid.pki.PkiKeyProvider;
+import com.huawei.flAndroid.utils.AssetCopyer;
 import com.huawei.flclient.AsyncFLJob;
 import com.huawei.flclient.EarlyStopMod;
 
+import java.nio.charset.StandardCharsets;
+import java.security.cert.Certificate;
+import java.security.cert.CertificateEncodingException;
+import java.util.Base64;
+import java.util.UUID;
+
+@RequiresApi(api = Build.VERSION_CODES.P)
 public class MainActivity extends AppCompatActivity {
 
     private String parentPath;
 
-    @RequiresApi(api = Build.VERSION_CODES.M)
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         this.parentPath = this.getExternalFilesDir(null).getAbsolutePath();
 
         AssetCopyer.copyAllAssets(this.getApplicationContext(), parentPath);
+        try {
+//            if (!initPkiVerify()) {
+//                throw new Exception("init pki verify failed");
+//            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
         trainUnitTest();
-//        predictUnitTet();
+        predictUnitTet();
+    }
+
+    private boolean initPkiVerify() throws CertificateEncodingException {
+        String url = "http://127.0.0.1:8080/cert/verify";
+        String fl_id = UUID.randomUUID().toString();
+        String challenge = "123aaa";
+        PkiKeyProvider pkiKeyProvider = PkiKeyProvider.getInstance();
+        pkiKeyProvider.generatePair(fl_id, challenge);
+
+        String timeStamp = String.valueOf(System.currentTimeMillis());
+        String sourceData = fl_id + " " + timeStamp;
+        byte[] signDataBytes = pkiKeyProvider.signData(fl_id, sourceData.getBytes(StandardCharsets.UTF_8));
+
+        Certificate[] certificates = pkiKeyProvider.getCertificateChain(fl_id);
+        PkiFLClient pkiFLClient = new PkiFLClient(url, fl_id, timeStamp,
+                Base64.getEncoder().encodeToString(signDataBytes), certificates);
+        return pkiFLClient.requestAsyncUpdateModel();
     }
 
     public void trainUnitTest() {

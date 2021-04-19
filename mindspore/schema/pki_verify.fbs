@@ -1,0 +1,24 @@
+// Example IDL file for our federated learning's schema.
+// Revision History
+// Version 0: Initial version.
+
+table VerifyData {
+  fl_id:string;
+  timeStamp:string;
+  certificateChain:CertificateChain;
+  signData:string;
+}
+
+table CertificateChain {
+  keyAttestation:string;
+  equipCert:string;
+  equipCACert:string;
+  rootCert:string;
+}
+
+table ResponsePkiVerify{
+  retcode:int;
+  reason:string;
+}
+
+root_type VerifyData;
