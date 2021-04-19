@@ -9,6 +9,7 @@
     - [脚本说明](#脚本说明)
         - [脚本和样例代码](#脚本和样例代码)
         - [脚本参数](#脚本参数)
+        - [预训练模型](#预训练模型)
         - [训练过程](#训练过程)
             - [分布式训练](#分布式训练)
         - [评估过程](#评估过程)
@@ -57,10 +58,10 @@
 
 ```python
 # 分布式训练运行示例
-sh scripts/run_distribute_train.sh pretrained_model.ckpt
+sh scripts/run_distribute_train.sh /path/dataset /path/evalset pretrained_model.ckpt rank_size
 
 # 单机训练运行示例
-sh scripts/run_standalone_train.sh pretrained_model.ckpt
+sh scripts/run_standalone_train.sh /path/dataset /path/evalset pretrained_model.ckpt
 
 # 运行评估示例
 sh scripts/run_eval.sh
@@ -84,6 +85,8 @@ sh scripts/run_eval.sh
   ├──config.py                       // 参数配置
   ├──dataset.py                      // 创建数据集
   ├──resnet_ibn.py                  // IBNNet架构
+ ├──utils
+  ├── pth2ckpt.py                       //转换pth文件为ckpt文件
  ├──eval.py                             // 测试脚本
  ├──train.py                            // 训练脚本
 
@@ -105,12 +108,17 @@ train.py和config.py中主要参数如下：
 
 ```
 
+## 预训练模型
+
+可以使用utils/pth2ckpt.py将预训练的pth文件转换为ckpt文件。
+pth预训练模型文件获取路径如下：[预训练模型](https://github.com/XingangPan/IBN-Net/releases/download/v1.0/resnet50_ibn_a-d9d0bb7b.pth)
+
 ## 训练过程
 
 ### 分布式训练
 
 ```shell
-sh scripts/run_distribute_train.sh pretrained_model.ckpt
+sh scripts/run_distribute_train.sh /path/dataset /path/evalset pretrained_model.ckpt rank_size
 ```
 
 上述shell脚本将在后台运行分布训练。可以通过`device[X]/test_*.log`文件查看结果。
@@ -179,7 +187,7 @@ epoch time: 331689.239 ms, per step time: 132.570 ms
 | 总时间 | 1卡：65小时；8卡：9.5小时 |
 | 参数(M) | 46.15 |
 | 微调检查点 | 293M （.ckpt file） |
-| 脚本 | <https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/ibnnet> |
+| 脚本 | [脚本路径](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/research/cv/ibnnet) |
 
 ### 推理性能
 

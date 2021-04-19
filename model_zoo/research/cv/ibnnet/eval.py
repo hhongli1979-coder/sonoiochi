@@ -65,7 +65,7 @@ if __name__ == "__main__":
     context.set_context(device_id=args.device_id, enable_auto_mixed_precision=True)
 
     lr = lr_generator(cfg.lr, train_epoch, steps_per_epoch=step)
-    net = resnet50_ibn_a(num_classes=cfg.class_num, pretrained=False)
+    net = resnet50_ibn_a(num_classes=cfg.class_num)
     criterion = SoftmaxCrossEntropyExpand(sparse=True)
     optimizer = nn.SGD(params=net.trainable_params(), learning_rate=lr,
                        momentum=cfg.momentum, weight_decay=cfg.weight_decay)

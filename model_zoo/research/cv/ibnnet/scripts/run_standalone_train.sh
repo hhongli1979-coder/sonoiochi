@@ -14,15 +14,22 @@
 # limitations under the License.
 # ============================================================================
 
+echo "=============================================================================================================="
+echo "Please run the script as: "
+echo "bash run.sh DATA_PATH EVAL_PATH CKPT_PATH"
+echo "For example: bash run.sh /path/dataset /path/evalset /path/ckpt"
+echo "It is better to use the absolute path."
+echo "=============================================================================================================="
 EXE_PATH=$(pwd)
-DATA_PATH="/home/imagenet_original/train/"
-EVAL_PATH="/home/imagenet_original/val/"
+DATA_PATH=$1
+EVAL_PATH=$2
+CKPT_PATH=$3
 
 echo "start training"
 python train.py  \
     --epochs 100 \
     --train_url "$EXE_PATH" \
-    --data_url $DATA_PATH \
-    --eval_url $EVAL_PATH \
-    --ckpt_url "$EXE_PATH/resnet50_ibn_a.ckpt" \
+    --data_url "$DATA_PATH" \
+    --eval_url "$EVAL_PATH" \
+    --ckpt_url "$CKPT_PATH" \
     > log.txt 2>&1
