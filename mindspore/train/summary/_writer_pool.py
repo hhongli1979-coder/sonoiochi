@@ -18,6 +18,7 @@ import time
 import signal
 import queue
 from collections import deque
+import multiprocessing as mp
 
 import psutil
 
@@ -30,10 +31,14 @@ from ._explain_adapter import package_explain_event
 from .writer import LineageWriter, SummaryWriter, ExplainWriter, ExportWriter
 
 try:
-    from multiprocessing import get_context
-    ctx = get_context('forkserver')
+    forkserver_ctx = mp.get_context('forkserver')
 except ValueError:
-    import multiprocessing as ctx
+    forkserver_ctx = mp
+
+try:
+    fork_ctx = mp.get_context('fork')
+except ValueError:
+    fork_ctx = mp
 
 
 def _pack_data(datadict, wall_time):
@@ -62,7 +67,7 @@ def _pack_data(datadict, wall_time):
     return result
 
 
-class WriterPool(ctx.Process):
+class WriterPool(fork_ctx.Process):
     """
     Use a set of pooled resident processes for writing a list of file.
 
@@ -78,7 +83,7 @@ class WriterPool(ctx.Process):
     def __init__(self, base_dir, max_file_size, raise_exception=False, **filedict) -> None:
         super().__init__()
         self._base_dir, self._filedict = base_dir, filedict
-        self._queue, self._writers_ = ctx.Queue(ctx.cpu_count() * 2), None
+        self._queue, self._writers_ = fork_ctx.Queue(fork_ctx.cpu_count() * 2), None
         self._max_file_size = max_file_size
         self._raise_exception = raise_exception
         self._training_pid = os.getpid()
@@ -97,13 +102,11 @@ class WriterPool(ctx.Process):
         # Prevent the multiprocess from capturing KeyboardInterrupt,
         # which causes the main process to fail to exit.
         signal.signal(signal.SIGINT, signal.SIG_IGN)
-
-        with ctx.Pool(min(ctx.cpu_count(), 32)) as pool:
+        with forkserver_ctx.Pool(processes=min(forkserver_ctx.cpu_count(), 32)) as pool:
             deq = deque()
             while True:
                 if self._check_heartbeat():
-                    self._close()
-                    return
+                    break
 
                 while deq and deq[0].ready():
                     for plugin, data in deq.popleft().get():
@@ -124,7 +127,7 @@ class WriterPool(ctx.Process):
                 for plugin, data in result.get():
                     self._write(plugin, data)
 
-            self._close()
+        self._close()
 
     @property
     def _writers(self):
