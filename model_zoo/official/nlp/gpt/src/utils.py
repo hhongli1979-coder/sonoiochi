@@ -41,6 +41,7 @@ class GPTConfig:
                  expand_ratio=4,
                  post_layernorm_residual=False,
                  dropout_rate=0.1,
+                 use_relative_position=False,
                  compute_dtype=mstype.float16,
                  use_past=False):
         self.batch_size = batch_size
@@ -54,6 +55,7 @@ class GPTConfig:
         self.dropout_rate = dropout_rate
         self.compute_dtype = compute_dtype
         self.use_past = use_past
+        self.use_relative_position = use_relative_position
 
 
 

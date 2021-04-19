@@ -77,6 +77,7 @@ def run_train():
                        expand_ratio=4,
                        post_layernorm_residual=False,
                        dropout_rate=0.1,
+                       use_relative_position=True,
                        compute_dtype=mstype.float16,
                        use_past=False)
     gpt = GPT(config)
