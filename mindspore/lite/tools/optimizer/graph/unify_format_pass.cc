@@ -20,7 +20,6 @@
 #include "ops/op_utils.h"
 #include "src/common/common.h"
 #include "src/common/utils.h"
-#include "tools/anf_exporter/anf_exporter.h"
 
 using mindspore::lite::NCHW_SHAPE;
 namespace mindspore {
@@ -218,7 +217,7 @@ STATUS UnifyFormatPass::InsertPreTransNode(const FuncGraphPtr &func_graph, const
   MS_ASSERT(trans_insert_info != nullptr);
   TransTypePair trans_info;
   auto origin_inputs = cnode->inputs();
-  lite::AnfExporter::RemoveIfMakeTuple(cnode);
+  RemoveIfMakeTuple(cnode);
   RemoveIfMonad(cnode);
   if (!transpose_strategy_.CanFusionIfInsert(func_graph, cnode, &trans_info, trans_insert_info)) {
     cnode->set_inputs(origin_inputs);
@@ -482,8 +481,8 @@ void UnifyFormatPass::SetSubGraphOutput(const CNodePtr &cnode, const FuncGraphPt
   MS_ASSERT(cnode != nullptr && sub_graph != nullptr);
   auto return_node = sub_graph->get_return();
   auto origin_input = return_node->inputs();
-  lite::AnfExporter::RemoveIfDepend(return_node);
-  lite::AnfExporter::RemoveIfMakeTuple(return_node);
+  RemoveIfDepend(return_node);
+  RemoveIfMakeTuple(return_node);
   for (size_t i = 1; i < return_node->size(); ++i) {
     if (!CheckPrimitiveType(return_node->input(i), prim::kPrimTranspose)) {
       continue;
@@ -511,8 +510,8 @@ void UnifyFormatPass::SetSubGraphAbstract(const CNodePtr &cnode, const FuncGraph
   MS_ASSERT(cnode != nullptr && sub_graph != nullptr);
   auto return_node = sub_graph->get_return();
   auto origin_inputs = return_node->inputs();
-  lite::AnfExporter::RemoveIfDepend(return_node);
-  lite::AnfExporter::RemoveIfMakeTuple(return_node);
+  RemoveIfDepend(return_node);
+  RemoveIfMakeTuple(return_node);
   AbstractBasePtrList abstract_list;
   bool infer_done = true;
   for (size_t i = 1; i < return_node->size(); ++i) {

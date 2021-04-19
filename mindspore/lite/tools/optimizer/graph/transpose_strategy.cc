@@ -180,6 +180,7 @@ STATUS TransposeStrategy::ChangeOpAxis(const FuncGraphPtr &func_graph, const CNo
     } else {
       offsets.push_back(0);
     }
+    crop_prim->set_axis(new_axis);
     crop_prim->set_offsets(offsets);
   }
   if (CheckPrimitiveType(cnode, prim::kPrimSliceFusion)) {
