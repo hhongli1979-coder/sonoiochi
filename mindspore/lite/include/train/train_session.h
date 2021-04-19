@@ -116,7 +116,7 @@ class TrainSession : public session::LiteSession {
     return mindspore::lite::RET_OK;
   }
   /// \brief Save model for inference (LiteSession)
-  /// \param[in] fb_name pretrained model in flatbuffer format
+  /// \param[in] fb_name pretrained model file name prefix. '.ms' is added as extension.
   /// \return STATUS as an error code of the set operation, STATUS is defined in errorcode.h
   virtual int Save2Fb(std::string fb_name) { return mindspore::lite::RET_OK; }
 

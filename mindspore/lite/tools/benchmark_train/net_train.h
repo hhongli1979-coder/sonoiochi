@@ -122,6 +122,7 @@ class MS_API NetTrain {
   int Init();
   int RunNetTrain();
   int RunExportedNet();
+  
 
  private:
   // call GenerateInputData or ReadInputFile to init inputTensors
@@ -210,6 +211,9 @@ class MS_API NetTrain {
   int MarkAccuracy();
 
  private:
+  int RunExportedNetLite(std::string file_name);
+  int MarkAccuracyLite(const std::unique_ptr<session::LiteSession> &lite_session);
+  int CompareOutputLite(const std::unique_ptr<session::LiteSession> &lite_session);
   NetTrainFlags *flags_;
   session::TrainSession *session_ = nullptr;
   std::vector<mindspore::tensor::MSTensor *> ms_inputs_;
