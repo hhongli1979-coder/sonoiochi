@@ -41,9 +41,9 @@ from src.yolo_dataset import create_yolo_dataset
 from src.initializer import default_recurisive_init, load_yolov4_params
 from src.config import ConfigYOLOV4CspDarkNet53
 from src.util import keep_loss_fp32
+from src.eval_utils import apply_eval, EvalCallBack, DetectionEngine
 
 set_seed(1)
-
 
 parser = argparse.ArgumentParser('mindspore coco training')
 
@@ -62,7 +62,7 @@ parser.add_argument('--resume_yolov4', default='', type=str,
                     help='The ckpt file of YOLOv4, which used to fine tune. Default: ""')
 parser.add_argument('--pretrained_checkpoint', default='', type=str,
                     help='The ckpt file of YoloV4CspDarkNet53. Default: "".')
-parser.add_argument("--filter_weight", type=ast.literal_eval, default=False,
+parser.add_argument("--filter_weight", type=ast.literal_eval, default=True,
                     help="Filter the last weight parameters, default is False.")
 
 # optimizer and lr related
@@ -109,13 +109,31 @@ parser.add_argument('--training_shape', type=str, default="", help='Fix training
 parser.add_argument('--resize_rate', type=int, default=10,
                     help='Resize rate for multi-scale training. Default: None')
 
+parser.add_argument("--run_eval", type=ast.literal_eval, default=True,
+                    help="Run evaluation when training, default is False.")
+parser.add_argument("--save_best_ckpt", type=ast.literal_eval, default=True,
+                    help="Save best checkpoint when run_eval is True, default is True.")
+parser.add_argument("--eval_start_epoch", type=int, default=0,
+                    help="Evaluation start epoch when run_eval is True, default is 40.")
+parser.add_argument("--eval_interval", type=int, default=1,
+                    help="Evaluation interval when run_eval is True, default is 1.")
+parser.add_argument('--ann_file', type=str, default='', help='path to annotation')
+
 args, _ = parser.parse_known_args()
+
 if args.lr_scheduler == 'cosine_annealing' and args.max_epoch > args.t_max:
     args.t_max = args.max_epoch
 
 args.lr_epochs = list(map(int, args.lr_epochs.split(',')))
 args.data_root = os.path.join(args.data_dir, 'train2017')
 args.annFile = os.path.join(args.data_dir, 'annotations/instances_train2017.json')
+
+args.data_val_root = os.path.join(args.data_dir, 'val2017')
+args.ann_val_file = os.path.join(args.data_dir, 'annotations/instances_val2017.json')
+
+config = ConfigYOLOV4CspDarkNet53()
+args.nms_thresh = config.nms_thresh
+args.ignore_threshold = config.eval_ignore_threshold
 
 device_id = int(os.getenv('DEVICE_ID', '0'))
 context.set_context(mode=context.GRAPH_MODE, enable_auto_mixed_precision=True,
@@ -141,7 +159,7 @@ if args.is_save_on_master:
 else:
     args.rank_save_ckpt_flag = 1
 
- # logger
+# logger
 args.outputs_dir = os.path.join(args.ckpt_path,
                                 datetime.datetime.now().strftime('%Y-%m-%d_time_%H_%M_%S'))
 args.logger = get_logger(args.outputs_dir, args.rank)
@@ -176,9 +194,9 @@ if __name__ == "__main__":
         degree = get_group_size()
     context.set_auto_parallel_context(parallel_mode=parallel_mode, gradients_mean=True, device_num=degree)
 
-    network = YOLOV4CspDarkNet53(is_training=True)
+    network = YOLOV4CspDarkNet53()
+    network_eval = network
     # default is kaiming-normal
-    config = ConfigYOLOV4CspDarkNet53()
     args.checkpoint_filter_list = config.checkpoint_filter_list
     default_recurisive_init(network)
     load_yolov4_params(args, network)
@@ -238,11 +256,31 @@ if __name__ == "__main__":
         run_context = RunContext(cb_params)
         ckpt_cb.begin(run_context)
 
+    if args.run_eval:
+        rank_id = int(os.environ.get('RANK_ID')) if os.environ.get('RANK_ID') else 0
+        data_val_root = args.data_val_root
+        ann_val_file = args.ann_val_file
+        save_ckpt_path = os.path.join(args.outputs_dir, 'ckpt_' + str(args.rank) + '/')
+        input_val_shape = Tensor(tuple(config.test_img_shape), ms.float32)
+        # init detection engine
+        detection = DetectionEngine(args)
+        eval_dataset, eval_data_size = create_yolo_dataset(data_val_root, ann_val_file, is_training=False,
+                                                           batch_size=args.per_batch_size, max_epoch=1, device_num=1,
+                                                           rank=0, shuffle=False, config=config)
+        eval_param_dict = {"net": network_eval, "dataset": eval_dataset, "data_size": eval_data_size,
+                           "anno_json": ann_val_file, "detection": detection,
+                           "input_shape": input_val_shape, "args": args}
+        eval_cb = EvalCallBack(apply_eval, eval_param_dict, interval=args.eval_interval,
+                               eval_start_epoch=args.eval_start_epoch, save_best_ckpt=True,
+                               ckpt_directory=save_ckpt_path, besk_ckpt_name="best_map.ckpt",
+                               metrics_name="mAP")
+
     old_progress = -1
     t_end = time.time()
     data_loader = ds.create_dict_iterator(output_numpy=True, num_epochs=1)
 
     for i, data in enumerate(data_loader):
+        network.set_train()
         images = data["image"]
         input_shape = images.shape[2:4]
         args.logger.info('iter[{}], shape{}'.format(i, input_shape[0]))
@@ -277,6 +315,9 @@ if __name__ == "__main__":
             t_end = time.time()
             loss_meter.reset()
             old_progress = i
+
+        if args.run_eval and args.rank_save_ckpt_flag and (i + 1) % args.steps_per_epoch == 0:
+            eval_cb.epoch_end(run_context)
 
         if (i + 1) % args.steps_per_epoch == 0 and args.rank_save_ckpt_flag:
             cb_params.cur_epoch_num += 1

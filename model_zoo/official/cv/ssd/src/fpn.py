@@ -24,16 +24,21 @@ class FpnTopDown(nn.Cell):
     """
     Fpn to extract features
     """
+
     def __init__(self, in_channel_list, out_channels):
         super(FpnTopDown, self).__init__()
         self.lateral_convs_list_ = []
         self.fpn_convs_ = []
-        for channel in in_channel_list:
+        for channel in in_channel_list[:-1]:
             l_conv = nn.Conv2d(channel, out_channels, kernel_size=1, stride=1,
                                has_bias=True, padding=0, pad_mode='same')
             fpn_conv = conv_bn_relu(out_channels, out_channels, kernel_size=3, stride=1, depthwise=False)
             self.lateral_convs_list_.append(l_conv)
             self.fpn_convs_.append(fpn_conv)
+        l_conv = nn.Conv2d(in_channel_list[-1], out_channels, kernel_size=1, stride=1,
+                           has_bias=True, padding=0, pad_mode='same')
+        self.lateral_convs_list_.append(l_conv)
+
         self.lateral_convs_list = nn.layer.CellList(self.lateral_convs_list_)
         self.fpn_convs_list = nn.layer.CellList(self.fpn_convs_)
         self.num_layers = len(in_channel_list)
@@ -54,8 +59,9 @@ class FpnTopDown(nn.Cell):
 
         extract_features = ()
         num_features = len(features)
-        for i in range(num_features):
+        for i in range(num_features - 1):
             extract_features = extract_features + (self.fpn_convs_list[i](features[num_features - i - 1]),)
+        extract_features = extract_features + (features[0],)
 
         return extract_features
 
@@ -64,6 +70,7 @@ class BottomUp(nn.Cell):
     """
     Bottom Up feature extractor
     """
+
     def __init__(self, levels, channels, kernel_size, stride):
         super(BottomUp, self).__init__()
         self.levels = levels
@@ -82,6 +89,7 @@ class FeatureSelector(nn.Cell):
     """
     Select specific layers from an entire feature list
     """
+
     def __init__(self, feature_idxes):
         super(FeatureSelector, self).__init__()
         self.feature_idxes = feature_idxes
@@ -97,6 +105,7 @@ class MobileNetV1Fpn(nn.Cell):
     """
     MobileNetV1 with FPN as SSD backbone.
     """
+
     def __init__(self, config):
         super(MobileNetV1Fpn, self).__init__()
         self.mobilenet_v1 = MobileNetV1(features_only=True)
@@ -114,10 +123,12 @@ class MobileNetV1Fpn(nn.Cell):
         features = self.bottom_up(features)
         return features
 
+
 class ResNetV1Fpn(nn.Cell):
     """
     ResNet with FPN as SSD backbone.
     """
+
     def __init__(self, resnet):
         super(ResNetV1Fpn, self).__init__()
         self.resnet = resnet
@@ -133,6 +144,7 @@ class ResNetV1Fpn(nn.Cell):
 
 def mobilenet_v1_fpn(config):
     return MobileNetV1Fpn(config)
+
 
 def resnet50_fpn():
     resnet = resnet50()

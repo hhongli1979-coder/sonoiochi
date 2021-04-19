@@ -19,6 +19,7 @@ import os
 import argparse
 import ast
 import mindspore.nn as nn
+import mindspore.nn.dynamic_lr as dynamic_lr
 from mindspore import context, Tensor
 from mindspore.communication.management import init, get_rank
 from mindspore.train.callback import CheckpointConfig, ModelCheckpoint, LossMonitor, TimeMonitor
@@ -168,11 +169,18 @@ def main():
             filter_checkpoint_parameter_by_list(param_dict, config.checkpoint_filter_list)
         load_param_into_net(net, param_dict, True)
 
-    lr = Tensor(get_lr(global_step=args_opt.pre_trained_epoch_size * dataset_size,
-                       lr_init=config.lr_init, lr_end=config.lr_end_rate * args_opt.lr, lr_max=args_opt.lr,
-                       warmup_epochs=config.warmup_epochs,
-                       total_epochs=args_opt.epoch_size,
-                       steps_per_epoch=dataset_size))
+    if config.learning_rate.type == "exponential":
+        lr = dynamic_lr.exponential_decay_lr(learning_rate=config.learning_rate.init_lr,
+                                             decay_rate=config.learning_rate.decay_factor,
+                                             total_step=args_opt.epoch_size * dataset_size,
+                                             step_per_epoch=dataset_size,
+                                             decay_epoch=args_opt.epoch_size)
+    else:
+        lr = Tensor(get_lr(global_step=args_opt.pre_trained_epoch_size * dataset_size,
+                           lr_init=config.lr_init, lr_end=config.lr_end_rate * args_opt.lr, lr_max=args_opt.lr,
+                           warmup_epochs=config.warmup_epochs,
+                           total_epochs=args_opt.epoch_size,
+                           steps_per_epoch=dataset_size))
 
     if "use_global_norm" in config and config.use_global_norm:
         opt = nn.Momentum(filter(lambda x: x.requires_grad, net.get_parameters()), lr,
