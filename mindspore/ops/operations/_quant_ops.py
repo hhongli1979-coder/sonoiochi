@@ -687,7 +687,7 @@ class FakeQuantPerChannelGrad(PrimitiveWithInfer):
 
 class BatchNormFold(PrimitiveWithInfer):
     """
-    Batch Normalization folded.
+    Batch normalization folded.
 
     Args:
         momentum (float): Momentum value must be [0, 1]. Default: 0.9.

@@ -70,7 +70,7 @@ def avg_pool_grad(dout, origin_shape, pool_h, pool_w, stride):
 
 def _batch_norm(x, scale, shift, running_mean=None, running_var=None,
                 eps=1e-05, momentum=0.1, is_training=True):
-    """Batch Normalization over an array."""
+    """Batch normalization over an array."""
     _, c_h_w = x.shape
     # Handle running_mean and running_var are not None
     # if running_mean is None:
@@ -106,7 +106,7 @@ def _batch_norm(x, scale, shift, running_mean=None, running_var=None,
 
 def batch_norm(x, scale=1, shift=0, mean=None, variance=None,
                eps=1e-05, momentum=0.1, is_training=True):
-    """Batch Normalization over an array."""
+    """Batch normalization over an array."""
     input_shape = x.shape
     if x.ndim != 2:
         batch_num = x.shape[0]
@@ -120,7 +120,7 @@ def batch_norm(x, scale=1, shift=0, mean=None, variance=None,
 
 def _batch_norm_grad(dout, x, scale, save_mean, save_inv_variance, \
                      eps=1e-05, momentum=0.1, is_training=True):
-    """Batch Normalization over an array."""
+    """Batch normalization over an array."""
     if x.ndim != 2:
         batch_num = x.shape[0]
         x = x.reshape(batch_num, -1)
@@ -141,7 +141,7 @@ def _batch_norm_grad(dout, x, scale, save_mean, save_inv_variance, \
 
 
 def batch_norm_grad(dy, x, scale, save_mean, save_inv_variance):
-    """Batch Normalization over an array."""
+    """Batch normalization over an array."""
     if dy.ndim != 2:
         batch_size = dy.shape[0]
         dy = dy.reshape(batch_size, -1)

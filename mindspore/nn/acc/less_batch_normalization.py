@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-"""less Batch Normalization"""
+"""less batch normalization"""
 import numpy as np
 from mindspore import nn
 from mindspore.ops import operations as P
