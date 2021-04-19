@@ -57,7 +57,7 @@ def avg_pool_grad(dout, origin_shape, pool_h, pool_w, stride):
         stride (int): The stride of the sliding window.
 
     Returns:
-        numpy.ndarray, grad of avgerage pooling.
+        numpy.ndarray, grad of average pooling.
     """
     # pylint: disable=unused-argument
     _, _, height, width = dout.shape
