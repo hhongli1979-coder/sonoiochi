@@ -90,11 +90,7 @@ int Convolution1x1FP16CPUKernel::InitWeightBias() {
       MS_LOG(ERROR) << "Conv1x1 Malloc bias_ptr_ error!";
       return RET_ERROR;
     }
-#ifdef SUPPORT_TRAIN
-    auto bias_origin_tmp = reinterpret_cast<float*>(in_tensors_.at(2)->data_c());
-#else
-    auto bias_origin_tmp = origin_bias_;
-#endif
+    void* bias_origin_tmp = is_trainable() ? in_tensors_.at(2)->data_c() : origin_bias_;
     if (origin_bias_data_type_ == kNumberTypeFloat16) {
       memcpy(bias_data_, bias_origin_tmp, output_channel * sizeof(float16_t));
     } else {
@@ -113,11 +109,7 @@ int Convolution1x1FP16CPUKernel::InitWeightBias() {
     MS_LOG(ERROR) << "Conv1x1 Malloc weight_ptr_ error!";
     return RET_ERROR;
   }
-#ifdef SUPPORT_TRAIN
-    auto weight_origin_tmp = reinterpret_cast<float*>(in_tensors_.at(1)->data_c());
-#else
-    auto weight_origin_tmp = origin_weight_;
-#endif
+  void* weight_origin_tmp = is_trainable() ? weight_tensor->data_c() : origin_weight_;
   memset(reinterpret_cast<char *>(weight_ptr_) + down_size, 0, size - down_size);
   ColMajor2Row8MajorFp16(weight_origin_tmp, weight_ptr_, input_channel, output_channel,
                          origin_weight_data_type_ == kNumberTypeFloat16);
@@ -224,7 +216,11 @@ static int Convolution1x1Fp16RunHw(void *cdata, int task_id) {
 int Convolution1x1FP16CPUKernel::Run() {
   ConvolutionBaseFP16CPUKernel::GetExecuteTensor();
   if (IsTrain() && is_trainable()) {
-    InitWeightBias();
+    auto ret = InitWeightBias();
+    if (ret != 0) {
+      MS_LOG(ERROR) << "Convolution 1x1 fp16 repack weight failure";
+      return RET_ERROR;
+    }
   }
   pack_input_ = reinterpret_cast<float16_t *>(
     ctx_->allocator->Malloc(matmul_param_->row_16_ * matmul_param_->deep_ * sizeof(float16_t)));
@@ -266,7 +262,11 @@ int Convolution1x1FP16CPUKernel::Run() {
 int Convolution1x1FP16CPUKernel::Eval() {
   LiteKernel::Eval();
   if (is_trainable()) {
-    InitWeightBias();
+    auto ret = InitWeightBias();
+    if (ret != 0) {
+      MS_LOG(ERROR) << "Convolution 1x1 fp16 repack weight failure";
+      return RET_ERROR;
+    }
   }
   return RET_OK;
 }

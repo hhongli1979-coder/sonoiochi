@@ -165,6 +165,7 @@ class MS_API NetTrain {
     for (int j = 0; j < std::min(50, size); j++) {
       std::cout << refOutput[j] << " ";
     }
+    std::cout << std::endl;
     for (int j = 0; j < size; j++) {
       if (std::isnan(msTensorData[j]) || std::isinf(msTensorData[j])) {
         std::cerr << "Output tensor has nan or inf data, compare fail" << std::endl;
@@ -184,8 +185,8 @@ class MS_API NetTrain {
           }
         } else {
           // just assume that atol = rtol
-          meanError += absoluteError / (fabs(refOutput[j]) + FLT_MIN);
-          errorCount++;
+            meanError += absoluteError / (fabs(refOutput[j]) + FLT_MIN);
+            errorCount++;
         }
       }
     }

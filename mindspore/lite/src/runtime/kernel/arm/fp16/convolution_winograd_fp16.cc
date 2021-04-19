@@ -45,7 +45,9 @@ int ConvolutionWinogradFP16CPUKernel::InitWeightBias() {
   // init weight
   // set data
   auto trans_matrix_data_size = input_unit_ * input_unit_ * in_channel * oc_block_num * oc_block * sizeof(float16_t);
-  trans_weight_ = reinterpret_cast<float16_t *>(malloc(trans_matrix_data_size));
+  if (trans_weight_ == nullptr) {
+    trans_weight_ = reinterpret_cast<float16_t *>(malloc(trans_matrix_data_size));
+  }
   if (trans_weight_ == nullptr) {
     MS_LOG(ERROR) << "malloc trans_weight_ failed.";
     return RET_ERROR;
@@ -68,7 +70,8 @@ int ConvolutionWinogradFP16CPUKernel::InitWeightBias() {
     MS_LOG(ERROR) << "get matrix g from CookToomFilter failed.";
     return ret;
   }
-  ret = GetExecuteFilter(filter_tensor, origin_weight_);
+  void* weight_origin_tmp = is_trainable() ? filter_tensor->data_c() : origin_weight_;
+  ret = GetExecuteFilter(filter_tensor, weight_origin_tmp);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "get execute filter failed.";
     return ret;
@@ -85,7 +88,9 @@ int ConvolutionWinogradFP16CPUKernel::InitWeightBias() {
   }
 
   // init bias
-  bias_data_ = malloc(oc_block_num * oc_block * sizeof(float16_t));
+  if (bias_data_ == nullptr) {
+    bias_data_ = malloc(oc_block_num * oc_block * sizeof(float16_t));
+  }
   if (bias_data_ == nullptr) {
     MS_LOG(ERROR) << "malloc bias_data_ failed.";
     return RET_ERROR;
@@ -93,10 +98,13 @@ int ConvolutionWinogradFP16CPUKernel::InitWeightBias() {
   memset(bias_data_, 0, oc_block_num * oc_block * sizeof(float16_t));
 
   if (in_tensors_.size() == kInputSize2) {
+    auto bias_tensor = in_tensors_.at(kBiasIndex);
+    void *bias_origin_tmp = is_trainable() ? bias_tensor->data_c() : origin_bias_;
     if (origin_bias_data_type_ == kNumberTypeFloat16) {
-      memcpy(bias_data_, origin_bias_, out_channel * sizeof(float16_t));
+      memcpy(bias_data_, bias_origin_tmp, out_channel * sizeof(float16_t));
     } else {
-      Float32ToFloat16(reinterpret_cast<float *>(origin_bias_), reinterpret_cast<float16_t *>(bias_data_), out_channel);
+      Float32ToFloat16(reinterpret_cast<float *>(bias_origin_tmp), reinterpret_cast<float16_t *>(bias_data_),
+                       out_channel);
     }
   } else {
     MS_ASSERT(in_tensors_.size() == kInputSize1);
@@ -224,13 +232,30 @@ int ConvolutionWinogradFP16CPUKernel::Run() {
     FreeTmpBuffer();
     return RET_ERROR;
   }
-
+  if (IsTrain() && is_trainable()) {
+    auto ret = InitWeightBias();
+    if (ret != 0) {
+      MS_LOG(ERROR) << "ConvolutionWinogradFP16 repack weight failure";
+      return RET_ERROR;
+    }
+  }
   ret = ParallelLaunch(this->context_->thread_pool_, ConvolutionWinogradFp16Impl, this, thread_count_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "conv winograd error error_code[" << ret << "]";
   }
-
   FreeTmpBuffer();
   return ret;
+}
+
+int ConvolutionWinogradFP16CPUKernel::Eval() {
+  LiteKernel::Eval();
+  if (is_trainable()) {
+    auto ret = InitWeightBias();
+    if (ret != 0) {
+      MS_LOG(ERROR) << "ConvolutionWinogradFP16 repack weight failure";
+      return RET_ERROR;
+    }
+  }
+  return RET_OK;
 }
 }  // namespace mindspore::kernel

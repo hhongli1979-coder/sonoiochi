@@ -36,25 +36,32 @@ int ConvolutionDepthwiseFp16CPUKernel::InitWeightBias() {
   auto weight_tensor = in_tensors_.at(kWeightIndex);
   int channel = weight_tensor->Batch();
   int pack_weight_size = channel * weight_tensor->Height() * weight_tensor->Width();
-
-  packed_weight_ = reinterpret_cast<float16_t *>(malloc(pack_weight_size * sizeof(float16_t)));
+  if (packed_weight_ == nullptr) {
+    packed_weight_ = reinterpret_cast<float16_t *>(malloc(pack_weight_size * sizeof(float16_t)));
+  }
   if (packed_weight_ == nullptr) {
     MS_LOG(ERROR) << "Malloc buffer failed.";
     return RET_ERROR;
   }
-  auto ret = ConvolutionBaseFP16CPUKernel::GetExecuteFilter(weight_tensor, origin_weight_);
+
+  void* weight_origin_tmp = is_trainable() ? weight_tensor->data_c() : origin_weight_;
+  auto ret = ConvolutionBaseFP16CPUKernel::GetExecuteFilter(weight_tensor, weight_origin_tmp);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "get execute filter data failed.";
     return ret;
   }
-  PackNCHWToNHWCFp16(fp16_weight_, packed_weight_, 1, weight_tensor->Height() * weight_tensor->Width(),
+  void *tmp = fp16_weight_ ? fp16_weight_ : execute_weight_;
+  PackNCHWToNHWCFp16(tmp, packed_weight_, 1, weight_tensor->Height() * weight_tensor->Width(),
                      weight_tensor->Batch());
+  // if fp16_weight is malloced, free it. It will not be used in runtime anymore.
   if (fp16_weight_ != nullptr) {
     free(fp16_weight_);
     fp16_weight_ = nullptr;
   }
 
-  bias_data_ = reinterpret_cast<float16_t *>(malloc(channel * sizeof(float16_t)));
+  if (bias_data_ == nullptr) {
+    bias_data_ = reinterpret_cast<float16_t *>(malloc(channel * sizeof(float16_t)));
+  }
   if (bias_data_ == nullptr) {
     MS_LOG(ERROR) << "Malloc buffer failed.";
     return RET_ERROR;
@@ -63,10 +70,18 @@ int ConvolutionDepthwiseFp16CPUKernel::InitWeightBias() {
   auto bias_fp16 = reinterpret_cast<float16_t *>(bias_data_);
   if (in_tensors_.size() == kInputSize2) {
     auto bias_tensor = in_tensors_.at(kBiasIndex);
-    MS_ASSERT(origin_bias_);
-    auto ori_bias = reinterpret_cast<float *>(origin_bias_);
-    for (int i = 0; i < bias_tensor->ElementsNum(); i++) {
-      bias_fp16[i] = (float16_t)ori_bias[i];
+    void* bias_origin_tmp = is_trainable() ? bias_tensor->data_c() : origin_bias_;
+    MS_ASSERT(bias_origin_tmp);
+    if (bias_tensor->data_type() == kNumberTypeFloat16) {
+      auto ori_bias = reinterpret_cast<float16_t *>(bias_origin_tmp);
+      for (int i = 0; i < bias_tensor->ElementsNum(); i++) {
+        bias_fp16[i] = ori_bias[i];
+      }
+    } else {
+      auto ori_bias = reinterpret_cast<float *>(bias_origin_tmp);
+      for (int i = 0; i < bias_tensor->ElementsNum(); i++) {
+        bias_fp16[i] = (float16_t)ori_bias[i];
+      }
     }
   }
   return RET_OK;
@@ -112,7 +127,13 @@ static int ConvDwFp16Run(void *cdata, int task_id) {
 
 int ConvolutionDepthwiseFp16CPUKernel::Run() {
   ConvolutionBaseFP16CPUKernel::GetExecuteTensor();
-
+  if (IsTrain() && is_trainable()) {
+    auto ret = InitWeightBias();
+    if (ret != 0) {
+      MS_LOG(ERROR) << "Convolution depthwise fp16 repack weight failure";
+      return RET_ERROR;
+    }
+  }
   auto ret = ParallelLaunch(this->context_->thread_pool_, ConvDwFp16Run, this, conv_param_->thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ConvDwFp16Run error: error_code[" << ret << "]";
@@ -121,4 +142,15 @@ int ConvolutionDepthwiseFp16CPUKernel::Run() {
   return ret;
 }
 
+int ConvolutionDepthwiseFp16CPUKernel::Eval() {
+  LiteKernel::Eval();
+  if (is_trainable()) {
+    auto ret = InitWeightBias();
+    if (ret != 0) {
+      MS_LOG(ERROR) << "Convolution depthwise fp16 repack weight failure";
+      return RET_ERROR;
+    }
+  }
+  return RET_OK;
+}
 }  // namespace mindspore::kernel
