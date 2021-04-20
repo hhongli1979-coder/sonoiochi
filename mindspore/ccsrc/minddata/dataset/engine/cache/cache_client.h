@@ -34,7 +34,7 @@
 #else
 #include "minddata/dataset/engine/cache/stub/cache_grpc_client.h"
 #endif
-#include "minddata/dataset/engine/data_buffer.h"
+
 #include "minddata/dataset/util/lock.h"
 #include "minddata/dataset/util/cond_var.h"
 #include "minddata/dataset/util/queue_map.h"
@@ -338,6 +338,9 @@ class CacheClient {
     /// \brief Release the shared memory during shutdown
     /// /note but needs comm layer to be alive.
     Status ReleaseBuffer();
+    /// \brief Reset the AsyncBufferStream into its initial state
+    /// \return Status object
+    Status Reset();
 
    private:
     Status flush_rc_;
@@ -347,7 +350,6 @@ class CacheClient {
     int64_t offset_addr_;
     AsyncWriter buf_arr_[kNumAsyncBuffer];
     int32_t cur_;
-    std::atomic<int64_t> next_addr_;
   };
   std::shared_ptr<AsyncBufferStream> async_buffer_stream_;
 };

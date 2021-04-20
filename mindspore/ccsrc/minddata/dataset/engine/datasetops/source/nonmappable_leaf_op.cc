@@ -36,13 +36,12 @@
 namespace mindspore {
 namespace dataset {
 
-NonMappableLeafOp::NonMappableLeafOp(int32_t num_workers, int32_t worker_connector_size, int64_t rows_per_buffer,
-                                     int64_t total_num_rows, int32_t op_connector_size, bool shuffle_files,
-                                     int32_t num_devices, int32_t device_id)
+NonMappableLeafOp::NonMappableLeafOp(int32_t num_workers, int32_t worker_connector_size, int64_t total_num_rows,
+                                     int32_t op_connector_size, bool shuffle_files, int32_t num_devices,
+                                     int32_t device_id)
     : ParallelOp(num_workers, op_connector_size),
       device_id_(device_id),
       num_devices_(num_devices),
-      rows_per_buffer_(rows_per_buffer),
       filename_index_(std::make_unique<StringIndex>()),
       load_io_block_queue_(true),
       load_jagged_connector_(true),
@@ -67,7 +66,7 @@ Status NonMappableLeafOp::operator()() {
   RETURN_IF_NOT_OK(tree_->LaunchWorkers(1, std::bind(&NonMappableLeafOp::WaitToFillIOBlockQueue, this), "", id()));
 
   // launch num_workers_ worker threads, responsible for pulling from the IOBlockQueue and reading
-  // data from disk into buffers
+  // data from disk into TensorRows
   RETURN_IF_NOT_OK(tree_->LaunchWorkers(
     num_workers_, std::bind(&NonMappableLeafOp::WorkerEntry, this, std::placeholders::_1), "", id()));
 
@@ -86,7 +85,7 @@ Status NonMappableLeafOp::operator()() {
 
     while (workers_done < num_workers_) {
       TensorRow fetched_row;
-      RETURN_IF_NOT_OK(jagged_buffer_connector_->Pop(0, &fetched_row));
+      RETURN_IF_NOT_OK(jagged_rows_connector_->Pop(0, &fetched_row));
       if (fetched_row.eoe()) {
         workers_done++;
       } else if (total_rows_ == 0 || rows_read < total_rows_) {
@@ -123,7 +122,7 @@ Status NonMappableLeafOp::operator()() {
       finished_reading_dataset_ = true;
       NotifyToFillIOBlockQueue();
     } else {
-      jagged_buffer_connector_->DoReset();
+      jagged_rows_connector_->DoReset();
       // Self-reset to start a new iteration
       RETURN_IF_NOT_OK(Reset());
     }
@@ -157,7 +156,7 @@ Status NonMappableLeafOp::WorkerEntry(int32_t worker_id) {
       }
     } else {
       TensorRow eoe = TensorRow(TensorRow::kFlagEOE);
-      RETURN_IF_NOT_OK(jagged_buffer_connector_->Add(worker_id, std::move(eoe)));
+      RETURN_IF_NOT_OK(jagged_rows_connector_->Add(worker_id, std::move(eoe)));
     }
 
     RETURN_IF_NOT_OK(PopIoBlockQueue(worker_id, &io_block));

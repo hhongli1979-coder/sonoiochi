@@ -45,7 +45,7 @@ get_version() {
 }
 
 download_inference() {
-    MINDSPORE_FILE_NAME="mindspore-lite-${VERSION_STR}-inference-linux-x64"
+    MINDSPORE_FILE_NAME="mindspore-lite-${VERSION_STR}-linux-x64"
     local MINDSPORE_FILE="${MINDSPORE_FILE_NAME}.tar.gz"
     local MINDSPORE_LITE_DOWNLOAD_URL="https://ms-release.obs.cn-north-4.myhuaweicloud.com/${VERSION_STR}/MindSpore/lite/release/linux/${MINDSPORE_FILE}"
 

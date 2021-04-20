@@ -16,7 +16,7 @@
 #include "minddata/dataset/engine/datasetops/source/generator_op.h"
 #include <iomanip>
 #include "minddata/dataset/core/global_context.h"
-#include "minddata/dataset/engine/data_buffer.h"
+
 #include "minddata/dataset/engine/execution_tree.h"
 #include "minddata/dataset/util/task_manager.h"
 
@@ -53,7 +53,6 @@ GeneratorOp::GeneratorOp(py::function generator_function, std::vector<std::strin
       column_names_(column_names),
       column_types_(column_types),
       prefetch_size_(prefetch_size),
-      buffer_id_(0),
       generator_counter_(0) {}
 
 void GeneratorOp::Print(std::ostream &out, bool show_all) const {
@@ -81,7 +80,7 @@ Status GeneratorOp::InitSampler() {
 
 // Invoke the generatorFunction to get generator object
 Status GeneratorOp::CreateGeneratorObject() {
-  Status ret = Status::OK();
+  Status ret;
   {
     // Acquire Python GIL
     py::gil_scoped_acquire gil_acquire;
@@ -108,7 +107,6 @@ Status GeneratorOp::CreateGeneratorObject() {
 
 // Reentrant init method.
 Status GeneratorOp::Init() {
-  buffer_id_ = 0;
   RETURN_IF_NOT_OK(InitSampler());
   return CreateGeneratorObject();
 }
@@ -150,7 +148,7 @@ Status GeneratorOp::PyRowToTensorRow(py::object py_data, TensorRow *tensor_row) 
 //
 // while !eof:
 //      Try:
-//          Prepare one data buffer                                   GIL, Can throw
+//          Prepare one data row                                   GIL, Can throw
 //      Catch:
 //          Fetch Python Exception                                    GIL
 //          Check if Exception is StopIteration (EOE)                 GIL
@@ -219,12 +217,10 @@ Status GeneratorOp::operator()() {
     if (eoe) {
       // Push out EOE upon StopIteration exception from generator
       MS_LOG(DEBUG) << "Generator operator sends out EOE.";
-      std::unique_ptr<DataBuffer> eoe_buffer = std::make_unique<DataBuffer>(0, DataBuffer::kDeBFlagEOE);
       RETURN_IF_NOT_OK(out_connector_->SendEOE());
       if (IsLastIteration()) {
         // If last repeat or not repeated, push out EOF and exit master loop
         MS_LOG(DEBUG) << "Generator operator sends out EOF.";
-        std::unique_ptr<DataBuffer> eof_buffer = std::make_unique<DataBuffer>(0, DataBuffer::kDeBFlagEOF);
         RETURN_IF_NOT_OK(out_connector_->SendEOF());
         MS_LOG(DEBUG) << "Generator operator main execution loop complete.";
         eof = true;
@@ -250,8 +246,6 @@ Status GeneratorOp::operator()() {
 Status GeneratorOp::Reset() {
   // Reset Op state
   MS_LOG(DEBUG) << Name() << " performing a self-reset.";
-  // Reset BufferID
-  buffer_id_ = 0;
   // Create new generator object
   RETURN_IF_NOT_OK(CreateGeneratorObject());
   if (this->op_total_repeats() < 0) {

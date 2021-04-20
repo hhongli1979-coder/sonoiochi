@@ -87,12 +87,7 @@ class Iterator {
 
   class _Iterator {
    public:
-    explicit _Iterator(Iterator *lt) : lt_{lt}, cur_row_{nullptr} {
-      if (lt_) {
-        cur_row_ = new MSTensorMap();
-        lt_->GetNextRow(cur_row_);
-      }
-    }
+    explicit _Iterator(Iterator *lt);
 
     // Destructor
     ~_Iterator() {
@@ -101,17 +96,7 @@ class Iterator {
       }
     }
 
-    _Iterator &operator++() {
-      if (lt_) {
-        ++ind_;
-        lt_->GetNextRow(cur_row_);
-      }
-      if (cur_row_ && cur_row_->size() == 0) {
-        delete cur_row_;
-        cur_row_ = nullptr;
-      }
-      return *this;
-    }                                               // prefix ++ overload
+    _Iterator &operator++();                        // prefix ++ overload
     MSTensorMap &operator*() { return *cur_row_; }  // dereference operator
     MSTensorMap *operator->() { return cur_row_; }
 
@@ -137,11 +122,14 @@ class PullIterator : public Iterator {
   /// \brief Constructor
   PullIterator();
 
+  /// \brief Destructor
+  ~PullIterator() = default;
+
   /// \brief Function to get next row from the data pipeline.
   /// \note Type of return data is a vector(without column name).
   /// \param[out] row - the output tensor row.
   /// \return Returns true if no error encountered else false.
-  Status GetNextRow(MSTensorVec *row) override;
+  Status GetNextRow(MSTensorVec *const row) override;
 
   /// \brief Function to get specified rows from the data pipeline.
   /// \note Type of return data is a vector(without column name).
@@ -149,7 +137,7 @@ class PullIterator : public Iterator {
   /// \param[in] num_rows - the number of rows to fetch.
   /// \param[out] row - the output tensor row.
   /// \return Returns true if no error encountered else false.
-  Status GetRows(int32_t num_rows, std::vector<MSTensorVec> *row);
+  Status GetRows(int32_t num_rows, std::vector<MSTensorVec> *const row);
 
   /// \brief Method for building and launching the pipeline.
   /// \note Consider making this function protected.

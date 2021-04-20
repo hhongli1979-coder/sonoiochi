@@ -50,7 +50,8 @@ struct MS_API CheckTensor {
   std::vector<float> data;
 };
 
-template<typename T> T TensorSum(void *data, int size) {
+template <typename T>
+T TensorSum(void *data, int size) {
   T *typed_data = reinterpret_cast<T *>(data);
   float sum = 0;
   for (int i = 0; i < size; i++) {

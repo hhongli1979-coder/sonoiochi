@@ -16,6 +16,7 @@
 #include "nnacl/arithmetic.h"
 #include "src/ops/populate/populate_register.h"
 #include "src/ops/populate/arithmetic_populate.h"
+using mindspore::schema::PrimitiveType_MulFusion;
 
 namespace mindspore {
 namespace lite {
@@ -28,12 +29,10 @@ OpParameter *PopulateMulParameter(const void *prim) {
   }
   auto *primitive = static_cast<const schema::Primitive *>(prim);
   param->op_parameter_.type_ = primitive->value_type();
-  // auto mul_prim = primitive->value_as_Mul();
-  // param->activation_type_ = mul_prim->activationType();
   return reinterpret_cast<OpParameter *>(param);
 }
 }  // namespace
 
-Registry g_mulParameterRegistry(schema::PrimitiveType_MulFusion, PopulateMulParameter, SCHEMA_CUR);
+REG_POPULATE(PrimitiveType_MulFusion, PopulateMulParameter, SCHEMA_CUR)
 }  // namespace lite
 }  // namespace mindspore

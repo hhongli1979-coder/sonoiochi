@@ -25,12 +25,6 @@
 
 using json = nlohmann::json;
 
-constexpr auto kAttrNodeName = "node_name";
-constexpr auto kAttrLogicId = "logic_id";
-constexpr auto kAttrNodeInfo = "node_info";
-constexpr auto kAttrLabelId = "label_id";
-constexpr auto kAttrActiveStreamId = "active_stream_id";
-
 namespace mindspore {
 class ExecNode {
  public:
@@ -50,7 +44,7 @@ class ExecNode {
   uint32_t logic_id_;
   uint32_t stream_id_;
   std::string node_info_;
-  uint32_t event_id_;
+  uint32_t event_id_{0};
   std::vector<uint32_t> label_ids_;
   std::vector<uint32_t> active_stream_ids_;
 };

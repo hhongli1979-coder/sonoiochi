@@ -128,6 +128,7 @@ class CpuSubGraph : public SubGraphKernel {
               std::vector<LiteKernel *> nodes, const lite::InnerContext *ctx)
       : SubGraphKernel(inputs, outputs, std::move(in_kernels), std::move(out_kernels), std::move(nodes), ctx) {
     subgraph_type_ = kCpuFP32SubGraph;
+    desc_.arch = kernel::KERNEL_ARCH::kCPU;
   }
 
   ~CpuSubGraph() override { delete this->executor_; }
@@ -177,6 +178,19 @@ class CpuFp16SubGraph : public CpuSubGraph {
   int PreProcess() override;
   int Run() override { return CpuSubGraph::Run(); }
   int Run(const KernelCallBack &before, const KernelCallBack &after) override {
+#ifdef Debug
+    for (const auto *node : nodes_) {
+      if (node->Type() == schema::PrimitiveType_PartialFusion) {
+        continue;
+      }
+      for (const auto *in_tensor : node->in_tensors()) {
+        if (in_tensor->data_type() == kNumberTypeFloat32) {
+          MS_LOG(ERROR) << "FP16 kernel can not accept float32 input";
+          return lite::RET_ERROR;
+        }
+      }
+    }
+#endif
     return CpuSubGraph::Run(before, after);
   };
   int PostProcess() override;

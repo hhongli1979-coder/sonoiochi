@@ -5,6 +5,7 @@ include(GNUInstallDirs)
 # set package information
 set(CPACK_PACKAGE_NAME ${PROJECT_NAME})
 set(CPACK_GENERATOR "External")
+set(CPACK_CMAKE_GENERATOR "Ninja")
 set(CPACK_EXTERNAL_PACKAGE_SCRIPT ${CMAKE_SOURCE_DIR}/cmake/package_script.cmake)
 set(CPACK_EXTERNAL_ENABLE_STAGING true)
 set(CPACK_TEMPORARY_PACKAGE_FILE_NAME ${CMAKE_SOURCE_DIR}/build/package/mindspore)
@@ -62,6 +63,16 @@ install(
     DESTINATION ${INSTALL_BASE_DIR}
     COMPONENT mindspore
 )
+
+if(CMAKE_SYSTEM_NAME MATCHES "Windows")
+    message("offline debugger does not support windows system temporarily")
+else()
+    install(
+        TARGETS _mindspore_offline_debug
+        DESTINATION ${INSTALL_BASE_DIR}
+        COMPONENT mindspore
+    )
+endif()
 
 install(
     TARGETS mindspore_shared_lib
@@ -162,6 +173,11 @@ if(ENABLE_CPU)
         DESTINATION ${INSTALL_LIB_DIR}
         COMPONENT mindspore
     )
+    install(
+        TARGETS nnacl
+        DESTINATION ${INSTALL_LIB_DIR}
+        COMPONENT mindspore
+    )
 endif()
 
 if(ENABLE_MPI)
@@ -253,6 +269,19 @@ if(NOT ENABLE_GE)
     endif()
 endif()
 
+if(MS_BUILD_GRPC)
+    install(FILES ${grpc_LIBPATH}/libgrpc++.so.1.27.3
+      DESTINATION ${INSTALL_LIB_DIR} RENAME libgrpc++.so.1 COMPONENT mindspore)
+    install(FILES ${grpc_LIBPATH}/libgrpc.so.9.0.0
+      DESTINATION ${INSTALL_LIB_DIR} RENAME libgrpc.so.9 COMPONENT mindspore)
+    install(FILES ${grpc_LIBPATH}/libgpr.so.9.0.0
+      DESTINATION ${INSTALL_LIB_DIR} RENAME libgpr.so.9 COMPONENT mindspore)
+    install(FILES ${grpc_LIBPATH}/libupb.so.9.0.0
+      DESTINATION ${INSTALL_LIB_DIR} RENAME libupb.so.9 COMPONENT mindspore)
+    install(FILES ${grpc_LIBPATH}/libaddress_sorting.so.9.0.0
+      DESTINATION ${INSTALL_LIB_DIR} RENAME libaddress_sorting.so.9 COMPONENT mindspore)
+endif()
+
 if(CMAKE_SYSTEM_NAME MATCHES "Windows")
     get_filename_component(CXX_DIR ${CMAKE_CXX_COMPILER} PATH)
     file(GLOB CXX_LIB_LIST ${CXX_DIR}/*.dll)
@@ -315,6 +344,18 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/mindspore/dataset)
         DESTINATION ${INSTALL_PY_DIR}
         COMPONENT mindspore
     )
+endif()
+
+if(CMAKE_SYSTEM_NAME MATCHES "Windows")
+    message("offline debugger does not support windows system temporarily")
+else()
+    if(EXISTS ${CMAKE_SOURCE_DIR}/mindspore/offline_debug)
+        install(
+            DIRECTORY ${CMAKE_SOURCE_DIR}/mindspore/offline_debug
+            DESTINATION ${INSTALL_PY_DIR}
+            COMPONENT mindspore
+        )
+    endif()
 endif()
 
 ## Public header files

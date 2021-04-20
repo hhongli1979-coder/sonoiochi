@@ -127,7 +127,7 @@ void TrainSession::CompileMixBitTraining(lite::Model *model) {
     } else {
       node->prefer_type_ = kNumberTypeFloat16;
     }
-    // std::cout << "Debug: " << node_name << ((node->prefer_type_ == kNumberTypeFloat16)? " fp16" : " fp32") << std::endl;
+    MS_LOG(DEBUG) << "Debug: " << node_name << ((node->prefer_type_ == kNumberTypeFloat16)? " fp16" : " fp32") << std::endl;
     inputs.clear();
   }
   return;
@@ -202,7 +202,8 @@ int TrainSession::ExecKernels(const KernelCallBack &before, const KernelCallBack
 int TrainSession::CopyTensor(Tensor *tensor, TypeId dst_data_type) {
 #ifdef ENABLE_ARM64
   MS_ASSERT(tensor != nullptr);
-  std::vector<TypeId> valid_type = {kNumberTypeFloat32, kNumberTypeFloat16, kNumberTypeFloat32};
+  std::vector<TypeId> valid_type = {kNumberTypeFloat32, kNumberTypeFloat16, kNumberTypeFloat};
+  std::vector<TypeId> fp32_type = {kNumberTypeFloat32, kNumberTypeFloat};
   if (!IsContain(valid_type, tensor->data_type())) {
     MS_LOG(ERROR) << "source data type must be fp32 or fp16";
     return RET_PARAM_INVALID;
@@ -213,16 +214,16 @@ int TrainSession::CopyTensor(Tensor *tensor, TypeId dst_data_type) {
     return RET_PARAM_INVALID;
   }
 
-  if (tensor->IsConst()) {
-    return RET_OK;
-  }
+  // if (tensor->IsConst()) {
+  //   return RET_OK;
+  // }
 
   auto origin_data = tensor->data_c();
   MS_ASSERT(origin_data != nullptr);
   auto restore_tensor = Tensor::CopyTensor(*tensor, false);
   restore_tensor->set_data(origin_data);
   restore_tensor->set_own_data(tensor->own_data());
-  if (tensor->data_type() == kNumberTypeFloat32 && dst_data_type == kNumberTypeFloat16) {
+  if (IsContain(fp32_type, tensor->data_type())  && dst_data_type == kNumberTypeFloat16) {
     tensor->set_data(nullptr);
     tensor->set_data_type(kNumberTypeFloat16);
     auto ret = tensor->MallocData();
@@ -232,7 +233,7 @@ int TrainSession::CopyTensor(Tensor *tensor, TypeId dst_data_type) {
       MS_LOG(ERROR) << "malloc data failed";
       return ret;
     }
-    // std::cout << "\tDebug: " << "Convert tensor to fp16 " << tensor->tensor_name() << std::endl;
+    MS_LOG(DEBUG) << "\tDebug: " << "Convert tensor to fp16 " << tensor->tensor_name() << std::endl;
     Float32ToFloat16_fp16_handler(origin_data, new_tensor_data, tensor->ElementsNum());
   } else {
     tensor->set_data(nullptr);
@@ -244,7 +245,7 @@ int TrainSession::CopyTensor(Tensor *tensor, TypeId dst_data_type) {
     }
     auto new_tensor_data = tensor->data_c();
     MS_ASSERT(new_tensor_data != nullptr);
-    // std::cout << "\tDebug: " << "Convert tensor to fp32 " << tensor->tensor_name() << std::endl;
+    MS_LOG(DEBUG) << "\tDebug: " << "Convert tensor to fp32 " << tensor->tensor_name() << std::endl;
     Float16ToFloat32_fp16_handler(origin_data, new_tensor_data, tensor->ElementsNum());
   }
   restored_origin_tensors_[tensor] = restore_tensor;
@@ -286,7 +287,7 @@ float *w_addr = nullptr;
 
   for (auto *kernel : run_kernels) {
     MS_ASSERT(nullptr != kernel);
-    // std::cout << "Debug: " << kernel->name() << " inputs convertion:"  << std::endl;
+    MS_LOG(DEBUG) << "Debug: " << kernel->name() << " inputs convertion:"  << std::endl;
     auto kernel_type = kernel->desc().data_type;
     for (auto &tensor : kernel->in_tensors()) {
       if (tensor->data_type() != kernel_type) {

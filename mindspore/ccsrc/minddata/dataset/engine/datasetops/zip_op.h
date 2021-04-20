@@ -29,8 +29,6 @@
 
 namespace mindspore {
 namespace dataset {
-// forward declare
-class DataBuffer;
 
 class ZipOp : public PipelineOp {
  public:
@@ -38,7 +36,6 @@ class ZipOp : public PipelineOp {
   //  the arguments for constructing it.  Use the builder by setting each argument
   //  with the provided set methods, and then finally call the build method to execute
   //  the actual construction.
-  //  NOTE: the rows per buffer with initial value 0 means to default to the number of rows from the first child
 
   class Builder {
    public:
@@ -76,9 +73,8 @@ class ZipOp : public PipelineOp {
   };
 
   // Constructor for ZipOp
-  // @param rows_per_buffer - number of rows in output buffer
   // @param op_connector_size - connector size
-  ZipOp(int32_t rows_per_buffer, int32_t op_connector_size);
+  explicit ZipOp(int32_t op_connector_size);
 
   // Destructor
   ~ZipOp();
@@ -136,8 +132,6 @@ class ZipOp : public PipelineOp {
   Status ComputeColMap() override;
 
   int32_t children_num_;
-  int32_t rows_per_buffer_;
-  int32_t buffer_id_;
   bool draining_;
   bool eof_;
   std::vector<std::unique_ptr<ChildIterator>> child_iterators_;

@@ -16,7 +16,6 @@
 #include "tools/optimizer/graph/weight_format_hardcode_pass.h"
 #include <memory>
 #include "ops/fusion/conv2d_fusion.h"
-#include "ops/fusion/conv2d_backprop_input_fusion.h"
 #include "tools/optimizer/common/gllo_utils.h"
 
 using mindspore::lite::converter::FmkType_CAFFE;
@@ -26,12 +25,13 @@ using mindspore::lite::converter::FmkType_TF;
 using mindspore::lite::converter::FmkType_TFLITE;
 using mindspore::schema::QuantType_AwareTraining;
 using mindspore::schema::QuantType_PostTraining;
+using mindspore::schema::QuantType_QUANT_ALL;
 using mindspore::schema::QuantType_QUANT_NONE;
+using mindspore::schema::QuantType_QUANT_WEIGHT;
 using mindspore::schema::QuantType_WeightQuant;
 namespace mindspore::opt {
 namespace {
 constexpr size_t kConvWeightIndex = 2;
-const PrimitivePtr kPrimConv2DBackpropInputFusion = std::make_shared<Primitive>(ops::kNameConv2DBackpropInputFusion);
 }  // namespace
 void WeightFormatHardCodePass::SetQuantType(QuantType type) { this->quant_type = type; }
 void WeightFormatHardCodePass::SetFmkType(FmkType type) { this->fmk_type = type; }
@@ -122,9 +122,10 @@ lite::STATUS WeightFormatHardCodePass::HardCodeMS(const CNodePtr &conv_node,
   }
   auto weight_node = conv_node->input(kConvWeightIndex);
   switch (this->quant_type) {
-    case QuantType_AwareTraining:
-    case QuantType_PostTraining:
     case QuantType_WeightQuant:
+    case QuantType_PostTraining:
+    case QuantType_QUANT_WEIGHT:
+    case QuantType_QUANT_ALL:
     case QuantType_QUANT_NONE: {
       // sum up from current ms quant models
       prim->AddAttr(opt::kWeightFormat, MakeValue<int64_t>(Format::KCHW));

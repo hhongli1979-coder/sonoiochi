@@ -19,11 +19,10 @@
 #include <algorithm>
 #include "utils/ms_utils.h"
 #include "minddata/dataset/core/config_manager.h"
-#include "minddata/dataset/engine/data_buffer.h"
+
 #include "minddata/dataset/engine/dataset_iterator.h"
 #include "minddata/dataset/engine/datasetops/take_op.h"
 #include "minddata/dataset/engine/db_connector.h"
-#include "minddata/dataset/engine/execution_tree.h"
 
 namespace mindspore {
 namespace dataset {
@@ -94,7 +93,7 @@ Status TakeOp::operator()() {
   }
 
   take_count_ = 0;
-  MS_LOG(DEBUG) << "Meet the end and push-back eof buffer.";
+  MS_LOG(DEBUG) << "Meet the end and push-back eof row.";
   RETURN_IF_NOT_OK(out_connector_->SendEOF());
   return Status::OK();
 }

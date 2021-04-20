@@ -316,7 +316,7 @@ python eval.py
 
 | Parameters               | Single <br />Ascend             | Single<br />GPU                 | Data-Parallel-8P                | Host-Device-mode-8P             |
 | ------------------------ | ------------------------------- | ------------------------------- | ------------------------------- | ------------------------------- |
-| Resource                 | Ascend 910                      | Tesla V100-PCIE 32G             | Ascend 910                      | Ascend 910                      |
+| Resource                 | Ascend 910; OS Euler2.8                      | Tesla V100-PCIE 32G             | Ascend 910; OS Euler2.8                     | Ascend 910; OS Euler2.8                      |
 | Uploaded Date            | 08/21/2020 (month/day/year)     | 08/21/2020 (month/day/year)     | 08/21/2020 (month/day/year)     | 08/21/2020 (month/day/year)     |
 | MindSpore Version        | 1.0                             | 1.0                             | 1.0                             | 1.0                             |
 | Dataset                  | [1]                             | [1]                             | [1]                             | [1]                             |
@@ -337,13 +337,29 @@ Note: The result of GPU is tested under the master version. The parameter server
 
 | Parameters        | Wide&Deep                   |
 | ----------------- | --------------------------- |
-| Resource          | Ascend 910                  |
+| Resource          | Ascend 910; OS Euler2.8                 |
 | Uploaded Date     | 10/27/2020 (month/day/year) |
 | MindSpore Version | 1.0                 |
 | Dataset           | [1]                         |
 | Batch Size        | 16000                       |
 | Outputs           | AUC                         |
 | Accuracy          | AUC=0.809                   |
+
+### Ultimate performance experience
+
+MindSpore support numa bind feature to get better performance from v1.1.1. Need to install numa library:
+
+- ubuntu : sudo apt-get install libnuma-dev
+- centos/euleros : sudo yum install numactl-devel
+
+v1.1.1 support config interface to open numa bind feature：
+
+import mindspore.dataset as de
+de.config.set_numa_enable(True)
+
+v1.2.0 support environment variable further to open numa bind feature：
+
+export DATASET_ENABLE_NUMA=True
 
 # [Description of Random Situation](#contents)
 
