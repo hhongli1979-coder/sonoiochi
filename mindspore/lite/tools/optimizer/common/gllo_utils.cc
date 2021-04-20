@@ -1375,5 +1375,77 @@ CNodePtr GenTupleGetItemNode(const FuncGraphPtr &func_graph, const CNodePtr &inp
   tuple_cnode->set_fullname_with_scope(input->fullname_with_scope() + "_getitem_" + std::to_string(index));
   return tuple_cnode;
 }
+
+void RemoveIfDepend(const CNodePtr &cnode) {
+  bool has_depend = false;
+  std::vector<AnfNodePtr> inputs;
+  inputs.clear();
+
+  inputs.emplace_back(cnode->input(0));
+  for (size_t i = 1; i < cnode->inputs().size(); ++i) {
+    AnfNodePtr inputNode = cnode->input(i);
+    if (!inputNode->isa<CNode>()) {
+      inputs.emplace_back(cnode->input(i));
+      continue;
+    }
+    auto depend_node = utils::cast<CNodePtr>(inputNode);
+    auto value_node = depend_node->input(0)->cast<ValueNodePtr>();
+    if (value_node == nullptr) {
+      MS_LOG(ERROR) << "value node is invalid.";
+      return;
+    }
+    if (value_node->value() != nullptr && opt::CheckPrimitiveType(depend_node, prim::kPrimDepend)) {
+      has_depend = true;
+      bool mask_out = (depend_node->inputs().size() == 3);
+      for (size_t j = 1; j < depend_node->inputs().size(); ++j) {
+        AnfNodePtr depend_input_node = depend_node->input(j);
+        if (depend_input_node->isa<CNode>()) {
+          inputs.emplace_back(depend_input_node);
+          if (mask_out) {
+            break;
+          }
+        }
+      }
+    } else {
+      inputs.emplace_back(cnode->input(i));
+    }
+  }
+  if (has_depend) {
+    cnode->set_inputs(inputs);
+  }
+}
+
+void RemoveIfMakeTuple(const CNodePtr &cnode) {
+  bool has_make_tuple = false;
+  std::vector<AnfNodePtr> inputs;
+  inputs.clear();
+
+  inputs.emplace_back(cnode->input(0));
+  for (size_t i = 1; i < cnode->inputs().size(); ++i) {
+    AnfNodePtr input_node = cnode->input(i);
+    if (!input_node->isa<CNode>()) {
+      inputs.emplace_back(cnode->input(i));
+      continue;
+    }
+    auto make_tuple_node = utils::cast<CNodePtr>(input_node);
+    auto value_node = make_tuple_node->input(0)->cast<ValueNodePtr>();
+    if (value_node == nullptr) {
+      MS_LOG(ERROR) << "value node is invalid.";
+      return;
+    }
+    if (value_node->value() != nullptr && (opt::CheckPrimitiveType(make_tuple_node, prim::kPrimMakeTuple) ||
+                                           opt::CheckPrimitiveType(make_tuple_node, opt::kPrimMakeTupleV2))) {
+      has_make_tuple = true;
+      for (size_t j = 1; j < make_tuple_node->inputs().size(); ++j) {
+        inputs.emplace_back(make_tuple_node->input(j));
+      }
+    } else {
+      inputs.emplace_back(cnode->input(i));
+    }
+  }
+  if (has_make_tuple) {
+    cnode->set_inputs(inputs);
+  }
+}
 }  // namespace opt
 }  // namespace mindspore
