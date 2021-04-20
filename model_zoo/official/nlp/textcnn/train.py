@@ -26,37 +26,29 @@ from mindspore.train.callback import ModelCheckpoint, CheckpointConfig, LossMoni
 from mindspore.train.model import Model
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
 
-from src.config import cfg_mr, cfg_subj, cfg_sst2
+from src.moxing_adapter import moxing_wrapper
+from src.config import config as cfg
+from src.device_adapter import get_device_id
 from src.textcnn import TextCNN
 from src.textcnn import SoftmaxCrossEntropyExpand
 from src.dataset import MovieReview, SST2, Subjectivity
 
-parser = argparse.ArgumentParser(description='TextCNN')
-parser.add_argument('--device_target', type=str, default="Ascend", choices=['Ascend', 'GPU', 'CPU'],
-                    help='device where the code will be implemented (default: Ascend)')
-parser.add_argument('--device_id', type=int, default=5, help='device id of GPU or Ascend.')
-parser.add_argument('--dataset', type=str, default="MR", choices=['MR', 'SUBJ', 'SST2'])
-args_opt = parser.parse_args()
-
-if __name__ == '__main__':
+def train_net():
     rank = 0
     # set context
-    context.set_context(mode=context.GRAPH_MODE, device_target=args_opt.device_target)
-    context.set_context(device_id=args_opt.device_id)
-    if args_opt.dataset == 'MR':
-        cfg = cfg_mr
+    context.set_context(mode=context.GRAPH_MODE, device_target=cfg.device_target)
+    context.set_context(device_id=get_device_id())
+    if cfg.dataset == 'MR':
         instance = MovieReview(root_dir=cfg.data_path, maxlen=cfg.word_len, split=0.9)
-    elif args_opt.dataset == 'SUBJ':
-        cfg = cfg_subj
+    elif cfg.dataset == 'SUBJ':
         instance = Subjectivity(root_dir=cfg.data_path, maxlen=cfg.word_len, split=0.9)
-    elif args_opt.dataset == 'SST2':
-        cfg = cfg_sst2
+    elif cfg.dataset == 'SST2':
         instance = SST2(root_dir=cfg.data_path, maxlen=cfg.word_len, split=0.9)
 
     dataset = instance.create_train_dataset(batch_size=cfg.batch_size, epoch_size=cfg.epoch_size)
     batch_num = dataset.get_dataset_size()
 
-    base_lr = cfg.base_lr
+    base_lr =float(cfg.base_lr)
     learning_rate = []
     warm_up = [base_lr / math.floor(cfg.epoch_size / 5) * (i + 1) for _ in range(batch_num) for i in
                range(math.floor(cfg.epoch_size / 5))]
@@ -72,7 +64,8 @@ if __name__ == '__main__':
         param_dict = load_checkpoint(cfg.checkpoint_path)
         load_param_into_net(net, param_dict)
 
-    opt = nn.Adam(filter(lambda x: x.requires_grad, net.get_parameters()), learning_rate=learning_rate, weight_decay=cfg.weight_decay)
+    opt = nn.Adam(filter(lambda x: x.requires_grad, net.get_parameters()), \
+                                    learning_rate=learning_rate, weight_decay=float(cfg.weight_decay))
     loss = SoftmaxCrossEntropyExpand(sparse=True)
 
     model = Model(net, loss_fn=loss, optimizer=opt, metrics={'acc': Accuracy()})
@@ -85,3 +78,6 @@ if __name__ == '__main__':
     loss_cb = LossMonitor()
     model.train(cfg.epoch_size, dataset, callbacks=[time_cb, ckpoint_cb, loss_cb])
     print("train success")
+
+if __name__ == '__main__':
+    train_net()

@@ -24,24 +24,16 @@ from mindspore import context
 from mindspore.train.model import Model
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
 
-from src.config import cfg_mr, cfg_subj, cfg_sst2
+from src.config import config as cfg
 from src.textcnn import TextCNN
 from src.dataset import MovieReview, SST2, Subjectivity
 
-parser = argparse.ArgumentParser(description='TextCNN')
-parser.add_argument('--checkpoint_path', type=str, default=None, help='Checkpoint file path')
-parser.add_argument('--dataset', type=str, default="MR", choices=['MR', 'SUBJ', 'SST2'])
-args_opt = parser.parse_args()
-
-if __name__ == '__main__':
-    if args_opt.dataset == 'MR':
-        cfg = cfg_mr
+def eval_net():
+    if cfg.dataset == 'MR':
         instance = MovieReview(root_dir=cfg.data_path, maxlen=cfg.word_len, split=0.9)
-    elif args_opt.dataset == 'SUBJ':
-        cfg = cfg_subj
+    elif cfg.dataset == 'SUBJ':
         instance = Subjectivity(root_dir=cfg.data_path, maxlen=cfg.word_len, split=0.9)
-    elif args_opt.dataset == 'SST2':
-        cfg = cfg_sst2
+    elif cfg.dataset == 'SST2':
         instance = SST2(root_dir=cfg.data_path, maxlen=cfg.word_len, split=0.9)
     device_target = cfg.device_target
     context.set_context(mode=context.GRAPH_MODE, device_target=cfg.device_target)
@@ -54,9 +46,9 @@ if __name__ == '__main__':
     opt = nn.Adam(filter(lambda x: x.requires_grad, net.get_parameters()), learning_rate=0.001,
                   weight_decay=cfg.weight_decay)
 
-    if args_opt.checkpoint_path is not None:
-        param_dict = load_checkpoint(args_opt.checkpoint_path)
-        print("load checkpoint from [{}].".format(args_opt.checkpoint_path))
+    if cfg.checkpoint_path is not None:
+        param_dict = load_checkpoint(cfg.checkpoint_path)
+        print("load checkpoint from [{}].".format(cfg.checkpoint_path))
     else:
         param_dict = load_checkpoint(cfg.checkpoint_path)
         print("load checkpoint from [{}].".format(cfg.checkpoint_path))
@@ -67,3 +59,6 @@ if __name__ == '__main__':
 
     acc = model.eval(dataset)
     print("accuracy: ", acc)
+
+    if __name__ == '__main__':
+        eval_net()
