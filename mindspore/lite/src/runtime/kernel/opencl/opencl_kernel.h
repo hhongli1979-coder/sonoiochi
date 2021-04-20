@@ -239,23 +239,23 @@ kernel::LiteKernel *OpenCLKernelCreator(const std::vector<lite::Tensor *> &input
   auto *kernel = new (std::nothrow)
     T(reinterpret_cast<OpParameter *>(opParameter), inputs, outputs, static_cast<const lite::InnerContext *>(ctx));
   if (kernel == nullptr) {
-    MS_LOG(ERROR) << "kernel " << opParameter->name_ << "is nullptr.";
+    MS_LOG(ERROR) << "kernel " << kernel->name() << "is nullptr.";
     free(opParameter);
     return nullptr;
   }
   if (!opParameter->infer_flag_) {
-    MS_LOG(WARNING) << "kernel " << opParameter->name_ << "don't infer shape yet!";
+    MS_LOG(WARNING) << "kernel " << kernel->name() << "don't infer shape yet!";
     return kernel;
   }
   auto ret = kernel->CheckSpecs();
   if (ret != mindspore::lite::RET_OK) {
-    MS_LOG(ERROR) << "Check " << opParameter->name_ << " specification failed!";
+    MS_LOG(ERROR) << "Check " << kernel->name() << " specification failed!";
     delete kernel;
     return nullptr;
   }
   ret = kernel->OpenCLKernel::CheckSpecs();
   if (ret != mindspore::lite::RET_OK) {
-    MS_LOG(ERROR) << "Check " << opParameter->name_ << " specification failed!";
+    MS_LOG(ERROR) << "Check " << kernel->name() << " specification failed!";
     delete kernel;
     return nullptr;
   }
