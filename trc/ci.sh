@@ -9,7 +9,8 @@ fi
 list="$(git diff --name-only ${repo} mindspore/lite) "
 list+="$(git diff --name-only ${repo} mindspore/core) "
 list+="$(git diff --name-only ${repo} mindspore/ccsrc)"
-if [ "${list}" == " " ]; then
+echo "list=${list}"
+if [ -z "${list// }" ]; then
   echo "not change in files"
   exit 0
 fi
