@@ -1,0 +1,36 @@
+# Builtin Configurations(DO NOT CHANGE THESE CONFIGURATIONS unless you know exactly what you are doing)
+enable_modelarts: False
+# Url for modelarts
+data_url: ""
+train_url: ""
+# Path for local
+data_path: "/cache/data"
+output_path: "/cache/train"
+device_target: Ascend
+enable_profiling: False
+
+# ==============================================================================
+# Training options
+dataset: 'MR',       
+pre_trained: False,
+num_classes: 2,
+batch_size: 64,
+epoch_size: 4,
+weight_decay: 3e-5,
+data_path: './data/',
+device_target: 'Ascend',
+keep_checkpoint_max: 1,
+checkpoint_path: './ckpt/train_textcnn-4_149.ckpt',
+word_len: 51,
+vec_length: 40,
+base_lr: 1e-3
+
+
+---
+# Help description for each configuration
+enable_modelarts: 'Whether training on modelarts, default: False'
+data_url: 'Dataset url for obs'
+train_url: 'Training output url for obs'
+data_path: 'Dataset path for local'
+output_path: 'Training output path for local'
+device_target: 'Target device type, available: [Ascend, GPU, CPU]'
