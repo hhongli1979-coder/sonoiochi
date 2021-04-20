@@ -346,11 +346,11 @@ class TensorDataImpl : public TensorData {
         }
         SummaryStringRecursive(ss, shape, cursor, depth + 1, use_comma, max_width);
       }
+      if (use_comma && num > kThreshold / 2) {
+        ss << ',';
+      }
       // Handle the ignored part.
       if (num > kThreshold) {
-        if (use_comma) {
-          ss << ',';
-        }
         ss << '\n';
         ss << std::setw(depth + 1) << ' ';  // Add the indent.
         ss << kEllipsis;
