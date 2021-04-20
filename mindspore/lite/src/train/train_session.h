@@ -23,7 +23,6 @@
 #include "include/train/train_session.h"
 #include "src/lite_session.h"
 
-
 /*
                  Inheritance Diagram
 

@@ -32,8 +32,7 @@ size_t TSFindTensor(const std::vector<lite::Tensor *> &where, const lite::Tensor
   return where.size();
 }
 
-kernel::LiteKernel *TSFindKernel(const std::vector<kernel::LiteKernel *> &where,
-                                        const std::string &searchParameter) {
+kernel::LiteKernel *TSFindKernel(const std::vector<kernel::LiteKernel *> &where, const std::string &searchParameter) {
   auto it = std::find_if(where.begin(), where.end(),
                          [&searchParameter](const kernel::LiteKernel *k) { return (k->name() == searchParameter); });
   return *it;

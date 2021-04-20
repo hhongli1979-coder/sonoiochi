@@ -353,7 +353,7 @@ int NetTrain::MarkAccuracy() {
     }
   }
   session_->Eval();
-  
+
   auto status = session_->RunGraph();
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Inference error " << status;
@@ -511,7 +511,7 @@ int NetTrain::RunExportedNetLite(std::string file_name) {
     return RET_ERROR;
   }
   if (lite_session->CompileGraph(model) != RET_OK) {
-    MS_LOG(ERROR) << "Cannot complile model";
+    MS_LOG(ERROR) << "Cannot compile model";
     delete model;
     return RET_ERROR;
   }

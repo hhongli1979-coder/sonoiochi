@@ -122,7 +122,6 @@ class MS_API NetTrain {
   int Init();
   int RunNetTrain();
   int RunExportedNet();
-  
 
  private:
   // call GenerateInputData or ReadInputFile to init inputTensors

@@ -43,7 +43,6 @@
 namespace mindspore {
 namespace lite {
 
-
 TrainSession::TrainSession() {
 #ifdef ENABLE_V0
   if (VersionManager::GetInstance()->CheckV0Schema()) {
@@ -505,7 +504,5 @@ session::TrainSession *session::TrainSession::CreateSession(mindspore::lite::Mod
 
   return session;
 }
-
-
 
 }  // namespace mindspore
