@@ -93,3 +93,9 @@ def test_broadcast_dyn_invalid_init():
     x_np = np.random.rand(4, 5).astype(np.float32)
     with pytest.raises(ValueError):
         P.BroadcastTo(ms_shape)(Tensor(x_np))
+    # add invalid shape check
+    context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
+    ms_shape = (2, 2)
+    x_np = np.random.rand(4, 5).astype(np.float32)
+    with pytest.raises(ValueError):
+        P.BroadcastTo(ms_shape)(Tensor(x_np))

@@ -48,6 +48,13 @@ abstract::ShapePtr BroadcastToInferShape(const PrimitivePtr &primitive,
       }
     }
   }
+  // add check for invalid shape broadcasting
+  for (int64_t i = 0; i < static_cast<int64_t>(x_shape.size()); i++) {
+    if (x_shape[i] != 1 && x_shape[i] != input_x[i + outer_dim_offset]) {
+      MS_EXCEPTION(ValueError) << " Not supported shapes for broadcast, x_shape: " << x_shape[i]
+                               << ", target shape: " << input_x[i + outer_dim_offset];
+    }
+  }
   return std::make_shared<abstract::Shape>(input_x);
 }
 
