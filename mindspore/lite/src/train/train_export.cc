@@ -19,9 +19,8 @@
 #include <sys/stat.h>
 #include <fstream>
 #include <utility>
-#include <vector>
 #include <map>
-#include <string>
+#include <set>
 #include "schema/inner/model_generated.h"
 #include "src/train/train_utils.h"
 
@@ -99,20 +98,20 @@ std::unique_ptr<schema::CNodeT> TrainExport::CreateCNode(const mindspore::kernel
 int TrainExport::Export(const std::vector<mindspore::kernel::LiteKernel *> &kernels,
                         const std::vector<mindspore::lite::Tensor *> &tensors,
                         const std::vector<std::string> output_names) {
-  std::map<int, int> remap;
-  std::vector<int> map_index;
-  std::set<int> out_set;
+  std::map<size_t, size_t> remap;
+  std::vector<size_t> map_index;
+  std::set<size_t> out_set;
   int tensor_idx = 0;
   auto meta_graph = std::make_unique<schema::MetaGraphT>();
   meta_graph->fmkType = 0;
   meta_graph->name = model_->name_;
-  meta_graph->version = model_->version_; 
+  meta_graph->version = model_->version_;
   for (const auto kernel : kernels) {
     std::vector<uint32_t> in_idx, out_idx;
     for (const auto tensor : kernel->in_tensors()) {
-      int id = TSFindTensor(tensors, tensor);
+      size_t id = TSFindTensor(tensors, tensor);
       if (id == tensors.size()) {
-        MS_LOG(WARNING) << "cannot find tensor " + tensor->ToString() + " in model";
+        MS_LOG(ERROR) << "cannot find tensor " + tensor->ToString() + " in model";
         return RET_ERROR;
       }
       auto it = remap.find(id);
@@ -126,9 +125,9 @@ int TrainExport::Export(const std::vector<mindspore::kernel::LiteKernel *> &kern
       }
     }
     for (const auto tensor : kernel->out_tensors()) {
-      int id = TSFindTensor(tensors, tensor);
+      size_t id = TSFindTensor(tensors, tensor);
       if (id == tensors.size()) {
-        MS_LOG(WARNING) << "cannot find tensor " + tensor->ToString() + " in model";
+        MS_LOG(ERROR) << "cannot find tensor " + tensor->ToString() + " in model";
         return RET_ERROR;
       }
       out_set.insert(id);
@@ -153,18 +152,21 @@ int TrainExport::Export(const std::vector<mindspore::kernel::LiteKernel *> &kern
     auto tensorT = CreateTensor(tensor, scTensor);
     // find a tensor which is not an output
     if (out_set.find(id) == out_set.end()) {
-       if ((tensorT->nodeType == NodeType_ValueNode) && (tensorT->data.size() == 0)) {
-         meta_graph->inputIndex.push_back(remap[id]);
-       }
+      if ((tensorT->nodeType == NodeType_ValueNode) && (tensorT->data.size() == 0)) {
+        meta_graph->inputIndex.push_back(remap[id]);
+      }
     }
-    // find output tensor 
-    if (std::find(output_names.begin(),output_names.end(),tensor->tensor_name()) != output_names.end()) {
-         meta_graph->outputIndex.push_back(remap[id]);
+    // find output tensor
+    if (std::find(output_names.begin(), output_names.end(), tensor->tensor_name()) != output_names.end()) {
+      meta_graph->outputIndex.push_back(remap[id]);
     }
     meta_graph->allTensors.emplace_back(std::move(tensorT));
   }
   auto graph = meta_graph.release();
   int err = SaveToFile(graph, file_name_);
+  if (err != RET_OK) {
+    MS_LOG(ERROR) << "failed to save flatbuffer file " << file_name_;
+  }
   delete graph;
   return err;
 }

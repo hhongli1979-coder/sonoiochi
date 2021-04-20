@@ -70,6 +70,9 @@ function Run_x86() {
     export LD_LIBRARY_PATH=${LD_LIBRARY_PATH}:./train/lib:./train/minddata/lib:./train/minddata/third_party/libjpeg-turbo/lib
     # Run mindspore converted train models:
     fail=0
+    if [[ $save_lite == 1 ]]; then
+      export_lite="--inferenceFile=${ms_models_path}/${model_name}_infer"
+    fi
     while read line; do
         LFS=" " read -r -a line_array <<< ${line}
         model_name=${line_array[0]}
@@ -82,7 +85,7 @@ function Run_x86() {
         --modelFile=${ms_models_path}/${model_name}_train.ms \
         --inDataFile=${train_io_path}/${model_name}_input1.bin,${train_io_path}/${model_name}_input2.bin \
         --expectedDataFile=${train_io_path}/${model_name}_output >> "${run_x86_log_file}" \
-        --epochs=${epoch_num} --numThreads=${threads}
+        --epochs=${epoch_num} --numThreads=${threads} ${export_lite}
         if [ $? = 0 ]; then
             run_result='x86: '${model_name}'_train pass'; echo ${run_result} >> ${run_benchmark_train_result_file}
         else
@@ -97,6 +100,9 @@ function Run_x86() {
 # Gets a parameter - arm64/arm32
 function Run_arm() {
     tmp_dir=/data/local/tmp/benchmark_train_test
+    if [[ $save_lite == 1 ]]; then
+      export_lite="--inferenceFile=${tmp_dir}/${model_name}_infer"
+    fi
     if [ "$1" == arm64 ]; then
         arm_path=${arm64_path}
         process_unit="aarch64"
@@ -178,7 +184,7 @@ function Run_arm() {
         --modelFile=${model_name}_train.ms \
         --inDataFile=${tmp_dir}/${model_name}_input1.bin,${tmp_dir}/${model_name}_input2.bin \
         --expectedDataFile=${tmp_dir}/${model_name}_output \
-        --numThreads=${threads}
+        --numThreads=${threads} ${export_lite}
 ENDM
         )
         echo "${adb_cmd}" >> ${run_arm_log_file}
@@ -229,7 +235,7 @@ models_mindspore_train_config=${basepath}/models_ms_train.cfg
 epoch_num=1
 threads=2
 train_io_path=""
-while getopts "r:M:c:m:d:i:e:vt:q:D" opt; do
+while getopts "r:M:c:m:d:i:e:vt:q:DF" opt; do
     case ${opt} in
         r)
            release_path=${OPTARG}
@@ -271,6 +277,8 @@ while getopts "r:M:c:m:d:i:e:vt:q:D" opt; do
         t)
             epoch_num=${OPTARG}
             echo "train epoch num is ${epoch_num}"
+            ;;
+        F)  save_lite=1
             ;;                          
         ?)
             echo "unknown para"
@@ -322,7 +330,7 @@ if [[ $enable_export == 1 ]]; then
     Run_Export
     Print_Result ${export_result_file}
 
-fi    
+fi 
 
 # Write converter result to temp file
 run_converter_log_file=${logs_path}/run_converter_log.txt

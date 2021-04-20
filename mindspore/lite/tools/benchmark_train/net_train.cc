@@ -642,7 +642,7 @@ int NetTrain::RunNetTrain() {
     }
   }
   if (!flags_->inference_file_.empty()) {
-    status = session_->Save2Fb(flags_->inference_file_);
+    status = session_->ExportLite(flags_->inference_file_);
     if (status != RET_OK) {
       MS_LOG(ERROR) << "Save model error: " << status;
       std::cout << "Save model error: " << status << std::endl;
@@ -653,7 +653,7 @@ int NetTrain::RunNetTrain() {
     status = RunExportedNetLite(flags_->inference_file_ + ".ms");
     if (status != RET_OK) {
       MS_LOG(ERROR) << "Running saved model error: " << status;
-      std::cout << "Save model error: " << status << std::endl;
+      std::cout << "Running saved model error: " << status << std::endl;
       return status;
     }
   }
