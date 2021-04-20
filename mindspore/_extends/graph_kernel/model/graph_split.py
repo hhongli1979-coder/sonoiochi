@@ -483,6 +483,8 @@ class GraphSplitByPattern:
         def _find_cheap_regions(dom):
             sub = self.to_subgraph(dom)
             inputs, outputs = sub.deduce_parameters()
+            if not inputs:
+                return list()
             cheap_regions = []
             for output in outputs:
                 #  tensor should have user other than user_area to be fused

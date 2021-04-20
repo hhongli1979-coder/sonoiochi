@@ -38,9 +38,13 @@ __global__ void MD_Iteration_Leap_Frog_With_LiuJian_kernel(const int atom_number
     output[i].y = crd[i].y + half_dt * vel[i].y;
     output[i].z = crd[i].z + half_dt * vel[i].z;
 
-    vel[i].x = exp_gamma * vel[i].x + sqrt_mass_inverse[i] * random_frc[i].x;
-    vel[i].y = exp_gamma * vel[i].y + sqrt_mass_inverse[i] * random_frc[i].y;
-    vel[i].z = exp_gamma * vel[i].z + sqrt_mass_inverse[i] * random_frc[i].z;
+    //vel[i].x = exp_gamma * vel[i].x + sqrt_mass_inverse[i] * random_frc[i].x;
+    //vel[i].y = exp_gamma * vel[i].y + sqrt_mass_inverse[i] * random_frc[i].y;
+    //vel[i].z = exp_gamma * vel[i].z + sqrt_mass_inverse[i] * random_frc[i].z;
+
+    vel[i].x = exp_gamma * vel[i].x + sqrt_mass_inverse[i];
+    vel[i].y = exp_gamma * vel[i].y + sqrt_mass_inverse[i];
+    vel[i].z = exp_gamma * vel[i].z + sqrt_mass_inverse[i];
 
     output[i].x = output[i].x + half_dt * vel[i].x;
     output[i].y = output[i].y + half_dt * vel[i].y;

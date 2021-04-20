@@ -16,6 +16,8 @@
 import argparse
 import time
 
+from src.simulation_np import Simulation
+from src.mdnn import Mdnn, TransCrdToCV
 import mindspore.context as context
 from mindspore import Tensor
 from mindspore import load_checkpoint
@@ -35,8 +37,7 @@ parser.add_argument('--u', type=bool, default=False, help='If use mdnn to update
 parser.add_argument('--checkpoint', type=str, default="", help='Checkpoint file')
 args_opt = parser.parse_args()
 
-context.set_context(mode=context.GRAPH_MODE, device_target="GPU", device_id=args_opt.device_id, save_graphs=False)
-# context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU", device_id=args_opt.device_id, save_graphs=False)
+context.set_context(mode=context.GRAPH_MODE, device_target="GPU", device_id=args_opt.device_id, save_graphs=False, enable_graph_kernel=True)
 
 if __name__ == "__main__":
     simulation = Simulation(args_opt)

@@ -56,9 +56,12 @@ from .softmax_cross_entropy_with_logits import SoftmaxCrossEntropyWithLogits
 from .softmax_grad_ext import SoftmaxGradExt
 from .sqrt_grad import SqrtGrad
 from .square import Square
+from .squared_difference import SquaredDifference
 from .square_sum_v1 import SquareSumV1
 from .squared_difference import SquaredDifference
 from .square_sum_all import SquareSumAll
 from .squeeze import Squeeze
 from .tanh_grad import TanhGrad
 from .tile import Tile
+from .erfc import Erfc
+from .equal_count import EqualCount

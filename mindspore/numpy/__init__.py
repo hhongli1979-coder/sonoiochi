@@ -32,7 +32,7 @@ from .array_ops import (transpose, expand_dims, squeeze, rollaxis, swapaxes, res
                         tile, broadcast_to, broadcast_arrays, roll, append, split, vsplit,
                         flip, flipud, fliplr, hsplit, dsplit, take_along_axis, take, repeat,
                         rot90, select, array_split, choose, size, array_str, apply_along_axis,
-                        piecewise, unravel_index, apply_over_axes)
+                        piecewise, unravel_index, apply_over_axes, sort, argsort)
 from .array_creations import copy_ as copy
 from .array_creations import (array, asarray, asfarray, ones, zeros, full, arange,
                               linspace, logspace, eye, identity, empty, empty_like,

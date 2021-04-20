@@ -2513,3 +2513,97 @@ def apply_over_axes(func, a, axes):
         if res.ndim != a.ndim:
             _raise_value_error("function is not returning a tensor of the correct shape")
     return res
+
+
+def sort(a, axis=-1):
+    """
+    Returns a sorted copy of an array.
+
+    Note:
+        Numpy argument `kind` and `order` are not supported.
+
+    Args:
+        a (Union[list, tuple, Tensor]): Array to be sorted.
+        axis (Union[int, None], optional): Axis along which to sort. If None, the array is
+            flattened before sorting. The default is -1, which sorts along the last axis.
+
+    Returns:
+        Tensor.
+
+    Raises:
+        ValueError: If axis is out of range.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
+    Examples:
+        >>> import mindspore.numpy as np
+        >>> a = np.array([[1., 4.],[3., 1.]])
+        >>> print(np.sort(a))
+        [[1. 4.]
+        [1. 3.]]
+        >>> print(np.sort(a, axis=None))
+        [1. 1. 3. 4.]
+        >>> print(np.sort(a, axis=0))
+        [[1. 1.]
+        [3. 4.]]
+    """
+    a = _to_tensor(a)
+    dtype = a.dtype
+    if not _check_is_float(dtype):
+        a = a.astype(mstype.float32)
+    if axis is None:
+        a = a.ravel()
+        axis = -1
+    axis = _check_axis_in_range(axis, F.rank(a))
+    if axis != F.rank(a) - 1:
+        a = moveaxis(a, axis, -1)
+        res = F.sort(a)[0]
+        res = moveaxis(res, -1, axis)
+    else:
+        res = F.sort(a)[0]
+    return res.astype(dtype)
+
+
+def argsort(a, axis=-1):
+    """
+    Returns the indices that would sort an array.
+
+    Note:
+        Numpy argument `kind` and `order` are not supported.
+
+    Args:
+        a (Union[list, tuple, Tensor]): Array to be sorted.
+        axis (Union[int, None], optional): Axis along which to sort. If None, the array is
+            flattened before sorting. The default is -1, which sorts along the last axis.
+
+    Returns:
+        Tensor. The number of dimensions is the same as `a`, but the shape can be different.
+        This depends on whether `func` changes the shape of its output with respect to its input.
+
+    Raises:
+        ValueError: If axis is out of range.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
+    Examples:
+        >>> import mindspore.numpy as np
+        >>> x = np.array([3., 1., 2.])
+        >>> print(np.argsort(x))
+        [1 2 0]
+    """
+    a = _to_tensor(a)
+    if not _check_is_float(a.dtype):
+        a = a.astype(mstype.float32)
+    if axis is None:
+        a = a.ravel()
+        axis = -1
+    axis = _check_axis_in_range(axis, F.rank(a))
+    if axis != F.rank(a) - 1:
+        a = moveaxis(a, axis, -1)
+        res = F.sort(a)[1]
+        res = moveaxis(res, -1, axis)
+    else:
+        res = F.sort(a)[1]
+    return res
