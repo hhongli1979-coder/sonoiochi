@@ -1,5 +1,4 @@
-# Copyright 2021 Huawei Technologies Co., Ltd
-#
+# Copyright 2021 Huawei Technologies Co., Ltd"
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
@@ -12,15 +11,19 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-"""hub config."""
-from src.vitm import ViT
 
+import os
+from data import srdata
 
-def IPT(*args, **kwargs):
-    return ViT(*args, **kwargs)
+class Benchmark(srdata.SRData):
+    def __init__(self, args, name='', train=True):
+        super(Benchmark, self).__init__(args, name=name, train=train, benchmark=True)
 
-
-def create_network(name, *args, **kwargs):
-    if name == 'IPT':
-        return IPT(*args, **kwargs)
-    raise NotImplementedError(f"{name} is not implemented in the repo")
+    def _set_filesystem(self, dir_data):
+        self.path = os.path.join(dir_data, 'benchmark', self.name)
+        self.dir_hr = os.path.join(self.path, 'HR')
+        if self.input_large:
+            self.dir_lr = os.path.join(self.path, 'LR_bicubicL')
+        else:
+            self.dir_lr = os.path.join(self.path, 'LR_bicubic')
+        self.ext = ('', '.png')
