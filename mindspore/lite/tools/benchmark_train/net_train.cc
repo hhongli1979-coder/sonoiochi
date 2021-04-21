@@ -374,7 +374,7 @@ int NetTrain::MarkAccuracy() {
   }
   session_->Eval();
 
-  auto status = session_->RunGraph();
+  auto status = session_->RunGraph(before_call_back_, after_call_back_);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Inference error " << status;
     std::cerr << "Inference error " << status << std::endl;
@@ -766,9 +766,11 @@ int NetTrain::InitCallbackParameter() {
         case kNumberTypeInt32:
           std::cout << TensorSum<int>(output, tensor_size);
           break;
+#ifdef  ENABLE_FP16
         case kNumberTypeFloat16:
           std::cout << TensorSum<float16_t>(output, tensor_size);
           break;
+#endif
         default:
           std::cout << "unsupported type:" << type;
           break;
