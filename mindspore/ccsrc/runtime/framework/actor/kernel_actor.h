@@ -78,6 +78,9 @@ class KernelActor : public MemoryInterfaceActor {
   void FetchOutputDeviceTensor();
   void FetchWorkspaceDeviceTensor();
 
+  // Link to the actor which relys on the current kernel actor's output, used in schedule DAG dynamicly.
+  void LinkActorAndSendOutput(const OpArrowPtr &op_arrow, OpContext<DeviceTensor> *context);
+
   CNodePtr kernel_;
   // The device interface of kernel launch.
   const DeviceContext *device_context_;
