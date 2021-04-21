@@ -21,7 +21,6 @@
 namespace mindspore {
 
 void ActorPolicy::SetRunningStatus(bool startRun) {
-  std::lock_guard<std::mutex> lock(mailboxLock);
   this->start = startRun;
   Notify();
 }
@@ -37,34 +36,30 @@ void SingleThread::Terminate(const ActorBase *actor) {
 }
 
 int SingleThread::EnqueMessage(std::unique_ptr<MessageBase> &msg) {
-  int result;
-  {
-    std::lock_guard<std::mutex> lock(mailboxLock);
-    enqueMailbox->push_back(std::move(msg));
-    result = ++msgCount;
-  }
+  mailbox.push(std::move(msg));
 
   // Notify when the count of message  is from  empty to one.
+  int result = GetMsgCount();
   if (start && result == 1) {
-    conditionVar.notify_one();
+    // conditionVar.notify_one();
   }
 
   return result;
 }
 void SingleThread::Notify() {
-  if (start && msgCount > 0) {
-    conditionVar.notify_one();
+  if (start && GetMsgCount() > 0) {
+    // conditionVar.notify_one();
   }
 }
 
-std::list<std::unique_ptr<MessageBase>> *SingleThread::GetMsgs() {
-  std::list<std::unique_ptr<MessageBase>> *result;
-  std::unique_lock<std::mutex> lock(mailboxLock);
-  conditionVar.wait(lock, [this] { return (!this->enqueMailbox->empty()); });
-  SwapMailbox();
+std::list<std::unique_ptr<MessageBase>> SingleThread::GetMsgs() {
+  std::list<std::unique_ptr<MessageBase>> result;
+  // conditionVar.wait(lock, [this] { return (this->GetMsgCount() > 0); });
 
   // REF_PRIVATE_MEMBER
-  result = dequeMailbox;
+  while (GetMsgCount() > 0) {
+    result.push_back(mailbox.pop());
+  }
 
   return result;
 }
@@ -79,48 +74,37 @@ void ShardedThread::Terminate(const ActorBase *aActor) {
   // remove actor from actorMgr
   ActorMgr::GetActorMgrRef()->RemoveActor(actorName);
 
-  mailboxLock.lock();
   terminated = true;
   this->actor = nullptr;
-  mailboxLock.unlock();
 }
 
 int ShardedThread::EnqueMessage(std::unique_ptr<MessageBase> &msg) {
-  int result;
-  mailboxLock.lock();
-  enqueMailbox->push_back(std::move(msg));
+  mailbox.push(std::move(msg));
   // true : The actor is running. else  the actor will  be  ready to run.
   if (start && ready == false && terminated == false) {
     ActorMgr::GetActorMgrRef()->SetActorReady(actor);
     ready = true;
   }
-  result = ++msgCount;
-  mailboxLock.unlock();
-  return result;
+  return 0;
 }
 
 void ShardedThread::Notify() {
-  if (start && ready == false && terminated == false && msgCount > 0) {
+  if (start && ready == false && terminated == false && GetMsgCount() > 0) {
     ActorMgr::GetActorMgrRef()->SetActorReady(actor);
     ready = true;
   }
 }
 
-std::list<std::unique_ptr<MessageBase>> *ShardedThread::GetMsgs() {
-  std::list<std::unique_ptr<MessageBase>> *result;
-  mailboxLock.lock();
-
-  if (enqueMailbox->empty()) {
+std::list<std::unique_ptr<MessageBase>> ShardedThread::GetMsgs() {
+  std::list<std::unique_ptr<MessageBase>> result;
+  if (GetMsgCount() == 0) {
     ready = false;
-    result = nullptr;
   } else {
     ready = true;
-    SwapMailbox();
-    result = dequeMailbox;
+    while (GetMsgCount() > 0) {
+      result.push_back(mailbox.pop());
+    }
   }
-
-  mailboxLock.unlock();
-
   return result;
 }
 

@@ -71,10 +71,10 @@ void ActorBase::Quit() {
 void ActorBase::Run() {
   for (;;) {
     auto msgs = actorThread->GetMsgs();
-    if (msgs == nullptr) {
+    if (msgs.empty()) {
       return;
     }
-    for (auto it = msgs->begin(); it != msgs->end(); ++it) {
+    for (auto it = msgs.begin(); it != msgs.end(); ++it) {
       std::unique_ptr<MessageBase> &msg = *it;
       if (msg == nullptr) {
         continue;
@@ -112,7 +112,7 @@ void ActorBase::Run() {
         }
       }
     }
-    msgs->clear();
+    msgs.clear();
   }
 }
 
