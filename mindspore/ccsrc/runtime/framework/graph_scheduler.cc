@@ -308,23 +308,29 @@ void GraphScheduler::Initialize() {
   (void)actorMgr->Spawn(base_actor, false);
 }
 
-ActorSet *GraphScheduler::Transform(const KernelGraphPtr &graph, const DeviceContext *device_context,
+ActorSet *GraphScheduler::Transform(const std::vector<KernelGraphPtr> &graphs,
+                                    const std::vector<DeviceContext *> device_contexts,
                                     const std::vector<tensor::TensorPtr> *input_tensors,
-                                    GraphExecutionStrategy strategy) {
-  MS_EXCEPTION_IF_NULL(graph);
-  MS_LOG(INFO) << "Graph(" << graph->ToString() << ") transforms actor begin.";
+                                    GraphExecutionStrategy strategy, const std::vector<AnfNodePtr> &control_nodes) {
+  ActorSetPtr actor_set;
+  for (unsigned int i = 0; i < graphs.size(); ++i) {
+    auto graph = graphs[i];
+    auto device_context = device_contexts[i];
+    MS_EXCEPTION_IF_NULL(graph);
+    MS_LOG(INFO) << "Graph(" << graph->ToString() << ") transforms actor begin.";
 
-  Initialize();
-  PersistDeviceTensor(graph);
-  auto actor_set = Build(graph, device_context);
-  graph_to_actors_.emplace(graph, actor_set);
-  Link(actor_set.get(), graph, strategy);
+    Initialize();
+    PersistDeviceTensor(graph);
+    actor_set = Build(graph, device_context, control_nodes);
+    graph_to_actors_.emplace(graph, actor_set);
+    Link(actor_set.get(), graph, strategy);
 
-  if (!CheckActorValid(actor_set.get())) {
-    MS_LOG(EXCEPTION) << "The actor set of " << graph->ToString() << " is invalid.";
+    if (!CheckActorValid(actor_set.get())) {
+      MS_LOG(EXCEPTION) << "The actor set of " << graph->ToString() << " is invalid.";
+    }
+
+    MS_LOG(INFO) << "Graph(" << graph->ToString() << ") transforms actor end.";
   }
-
-  MS_LOG(INFO) << "Graph(" << graph->ToString() << ") transforms actor end.";
   return actor_set.get();
 }
 
@@ -463,7 +469,8 @@ ActorSet *GraphScheduler::Fetch(const KernelGraphPtr &graph) const {
   }
 }
 
-ActorSetPtr GraphScheduler::Build(const KernelGraphPtr &graph, const DeviceContext *device_context) {
+ActorSetPtr GraphScheduler::Build(const KernelGraphPtr &graph, const DeviceContext *device_context,
+                                  const std::vector<AnfNodePtr> &control_nodes) {
   auto actor_set = std::make_shared<ActorSet>();
   MS_EXCEPTION_IF_NULL(actor_set);
 
@@ -532,6 +539,17 @@ void GraphScheduler::Link(ActorSet *actor_set, const KernelGraphPtr &graph, Grap
 
   // Link the control arrows of loop count actor, which depends on the no input kernel actors.
   LinkControlArrowForLoopCountActor(actor_set->loop_count_actor_.get(), graph);
+}
+
+std::vector<AnfNodePtr> GraphScheduler::GetFrontInputNodes(const std::vector<AnfNodePtr> &control_nodes) {
+  for (const auto &node : control_nodes) {
+    if (IsPrimitive(node, prim::kPrimReturn)) {
+      auto func_graph = node->func_graph();
+      MS_EXCEPTION_IF_NULL(func_graph);
+      return func_graph->get_inputs();
+    }
+  }
+  return std::vector<AnfNodePtr>();
 }
 
 std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(const KernelGraphPtr &graph,

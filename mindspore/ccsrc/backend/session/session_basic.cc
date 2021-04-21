@@ -57,6 +57,7 @@ void ClearPythonParasMap() { python_paras = nullptr; }
 namespace {
 const int kSummaryGetItem = 2;
 const size_t max_depth = 128;
+
 bool IsShapeDynamic(const abstract::ShapePtr &shape) {
   if (shape == nullptr) {
     return false;
@@ -1197,6 +1198,13 @@ KernelGraphPtr SessionBasic::ConstructKernelGraph(const AnfNodePtrList &lst, con
     // record map relations between anf from ME and new anf node used in backend
     graph->FrontBackendlMapAdd(node, new_cnode);
   }
+
+  std::unordered_map<AnfNodePtr, AnfNodePtr> other_graph_cnodes_back_to_front;
+  std::for_each(other_graph_cnode.begin(), other_graph_cnode.end(),
+                [&other_graph_cnodes_back_to_front](const std::pair<AnfNodePtr, AnfNodePtr> &pair) {
+                  other_graph_cnodes_back_to_front[pair.second] = pair.first;
+                });
+  graph->set_other_graph_nodes(other_graph_cnodes_back_to_front);
   // add a make_tuple at the end of graph as output
   graph->set_output(ConstructOutput(outputs, graph));
   MS_EXCEPTION_IF_NULL(context_);

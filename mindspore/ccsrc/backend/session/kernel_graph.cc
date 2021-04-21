@@ -763,6 +763,28 @@ AnfNodePtr KernelGraph::GetFrontAnfByBackendAnf(const AnfNodePtr &backend_anf) {
   return backend_front_anf_map_[backend_anf];
 }
 
+std::pair<AnfNodePtr, int> KernelGraph::GetFrontAnfWithIndexByBackendAnf(const AnfNodePtr &backend_anf) {
+  auto front_node = GetFrontAnfByBackendAnf(backend_anf);
+  if (front_node) {
+    return std::pair<AnfNodePtr, int>(front_node, 0);
+  }
+  if (other_graph_backend_front_anf_map_.find(backend_anf) != other_graph_backend_front_anf_map_.end()) {
+    return std::pair<AnfNodePtr, int>(other_graph_backend_front_anf_map_[backend_anf], 0);
+  }
+  for (auto node : other_graph_backend_front_anf_map_) {
+    if (AnfAlgo::CheckPrimitiveType(node.first, prim::kPrimMakeTuple)) {
+      auto cnode = node.first->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(cnode);
+      for (size_t i = 1; i < cnode->inputs().size(); ++i) {
+        if (cnode->input(i) == backend_anf) {
+          return std::pair<AnfNodePtr, int>(node.second, i);
+        }
+      }
+    }
+  }
+  return std::pair<AnfNodePtr, int>();
+}
+
 bool KernelGraph::BackendNodeExistInFrontBackendMap(const AnfNodePtr &backend_anf) {
   return backend_front_anf_map_.find(backend_anf) != backend_front_anf_map_.end();
 }

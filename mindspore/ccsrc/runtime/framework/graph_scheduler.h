@@ -69,9 +69,10 @@ class GraphScheduler {
   void Initialize();
 
   // Transform graph to actor DAG, contains build and link.
-  ActorSet *Transform(const KernelGraphPtr &graph, const DeviceContext *device_context,
+  ActorSet *Transform(const std::vector<KernelGraphPtr> &graphs, const std::vector<DeviceContext *> device_contexts,
                       const std::vector<TensorPtr> *input_tensors = nullptr,
-                      GraphExecutionStrategy strategy = GraphExecutionStrategy::kPipeline);
+                      GraphExecutionStrategy strategy = GraphExecutionStrategy::kPipeline,
+                      const std::vector<AnfNodePtr> &control_nodes = std::vector<AnfNodePtr>());
 
   // Schedule actors in the actor runtime. Single machine scheduling is supported currently, and distributed scheduling
   // will be supported in the future.
@@ -95,7 +96,8 @@ class GraphScheduler {
   DISABLE_COPY_AND_ASSIGN(GraphScheduler);
 
   // Transform the nodes of graph to actors.
-  ActorSetPtr Build(const KernelGraphPtr &graph, const DeviceContext *device_context);
+  ActorSetPtr Build(const KernelGraphPtr &graph, const DeviceContext *device_context,
+                    const std::vector<AnfNodePtr> &control_nodes);
   // Link actors to DAG through the edge connection of graph and graph execution strategy.
   void Link(ActorSet *actor_set, const KernelGraphPtr &graph, GraphExecutionStrategy strategy);
 
@@ -136,6 +138,9 @@ class GraphScheduler {
   void DumpDSActor(const DataSourceActor *actor, std::ofstream &ofs) const;
   void DumpLoopCountActor(const LoopCountActor *actor, std::ofstream &ofs) const;
   void DumpKernelActor(const KernelActor *actor, std::ofstream &ofs) const;
+
+  // Get all the front parameters through the first return node in control_nodes which belongs to the root funcgraph.
+  std::vector<AnfNodePtr> GetFrontInputNodes(const std::vector<AnfNodePtr> &control_nodes);
 
   std::unordered_map<KernelGraphPtr, ActorSetPtr> graph_to_actors_;
   std::unordered_map<KernelGraphPtr, HostTensorQueuePtr> graph_to_host_queue_;

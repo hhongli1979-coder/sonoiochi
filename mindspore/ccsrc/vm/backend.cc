@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <vector>
 
+#include "vm/transform.h"
 #include "backend/session/session_factory.h"
 #include "pipeline/pynative/pynative_execute.h"
 #include "ir/anf.h"
@@ -230,13 +231,85 @@ void MsBackend::SetDebugger() { target_sess_->SetDebugger(); }
 #endif
 
 MindRTBackend::MindRTBackend(const std::string &backend_name, const std::string &device_name, uint32_t device_id)
-    : Backend(backend_name), device_name_(device_name), device_id_(device_id) {}
+    : Backend(backend_name), device_name_(device_name), device_id_(device_id) {
+  auto cut_list = compile::GetMsNonlinearOps();
+  graph_partition_ = std::make_shared<GraphPartition>(cut_list, backend_name);
+}
 
-GraphId MindRTBackend::CompileGraph(const AnfNodePtrList &nodes) {
+GraphId MindRTBackend::CompileGraph(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+
+  // Compile graph.
+  std::pair<GraphId, DeviceContext *> graph_id_to_context = CompileGraph(AnfNodePtrList({node}));
+  auto graph = runtime::GraphCompiler::GetInstance().Fetch(graph_id_to_context.first);
+
+  // Transform graph to actor DAG, contains build and link.
+  const auto &actor_set = runtime::GraphScheduler::GetInstance().Transform({graph}, {graph_id_to_context.second});
+  runtime::GraphScheduler::GetInstance().Schedule(actor_set);
+  return graph_id_to_context.first;
+}
+
+GraphId MindRTBackend::CompileGraph(const FuncGraphPtr &func_graph) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  MS_EXCEPTION_IF_NULL(graph_partition_);
+
+  // get all funcgraph.
+  std::vector<FuncGraphPtr> func_graphs = GetFuncGraphs(func_graph);
+
+  // Split graphs to segments.
+  std::vector<GraphSegmentPtr> segments;
+  for (const auto &graph : func_graphs) {
+    const auto &sub_segments = graph_partition_->Partition(graph);
+    segments.insert(segments.end(), sub_segments.begin(), sub_segments.end());
+  }
+
+  // Compile all segments, which compile the normal nodes to kernel graphs and collect the control nodes.
+  std::vector<KernelGraphPtr> kernel_graphs;
+  std::vector<DeviceContext *> device_contexts;
+  std::vector<AnfNodePtr> control_nodes;
+  std::tie(kernel_graphs, device_contexts, control_nodes) = CompileSegments(segments);
+
+  // Transform graph to actor DAG, contains build and link.
+  const auto &actor_set = runtime::GraphScheduler::GetInstance().Transform(
+    kernel_graphs, device_contexts, nullptr, runtime::GraphExecutionStrategy::kPipeline, control_nodes);
+  runtime::GraphScheduler::GetInstance().Schedule(actor_set);
+  return kernel_graphs[0]->graph_id();
+}
+
+CompileSegmentResultTuple MindRTBackend::CompileSegments(const std::vector<GraphSegmentPtr> &segments) {
+  std::vector<KernelGraphPtr> kernel_graphs;
+  std::vector<DeviceContext *> device_contexts;
+  std::vector<AnfNodePtr> control_nodes;
+
+  for (const auto &segment : segments) {
+    MS_EXCEPTION_IF_NULL(segment);
+    // Compile the normal nodes, which doesn't contain the cut node.
+    if (!segment->is_cut_) {
+      if (segment->nodes_.size() == 0) {
+        MS_LOG(EXCEPTION) << "The segments size is 0.";
+      }
+      MS_LOG(INFO) << "Compile normal segment, the first node: " << segment->nodes_[0]->fullname_with_scope();
+
+      // Compile the anfNodes list to kernelGraph, return the graph id of kernelGraph.
+      std::pair<GraphId, DeviceContext *> kernel_graph_with_context = CompileGraph(segment->nodes_);
+      kernel_graphs.emplace_back(runtime::GraphCompiler::GetInstance().Fetch(kernel_graph_with_context.first));
+      device_contexts.emplace_back(kernel_graph_with_context.second);
+    } else {
+      // Collect the cut node.
+      auto cut_node = segment->nodes_[0];
+      MS_EXCEPTION_IF_NULL(cut_node);
+      MS_LOG(INFO) << "Compile cut segment, the cut node: " << cut_node->fullname_with_scope();
+      control_nodes.emplace_back(cut_node);
+    }
+  }
+  return std::make_tuple(kernel_graphs, device_contexts, control_nodes);
+}
+
+std::pair<GraphId, DeviceContext *> MindRTBackend::CompileGraph(const AnfNodePtrList &nodes) {
   MS_LOG(INFO) << "Compile graph begin.";
   // Get and set the device context.
   const auto &cur_device_name = GetCNodeTarget(nodes[0]);
-  const auto &device_context =
+  auto device_context =
     device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({cur_device_name, device_id_});
   device_context->Initialize();
   runtime::GraphCompiler::GetInstance().set_device_context(device_context);
@@ -248,9 +321,23 @@ GraphId MindRTBackend::CompileGraph(const AnfNodePtrList &nodes) {
   std::tie(fg, inputs, outputs) = TransformSegmentToAnfGraph(nodes);
 
   // Compile graph.
-  auto graph_id = runtime::GraphCompiler::GetInstance().CompileGraph(nodes, outputs);
-  MS_LOG(INFO) << "Compile graph end, graph id: " << graph_id;
-  return graph_id;
+  return std::make_pair(runtime::GraphCompiler::GetInstance().CompileGraph(nodes, outputs), device_context);
+}
+
+std::vector<FuncGraphPtr> MindRTBackend::GetFuncGraphs(const FuncGraphPtr &func_graph) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+
+  std::vector<FuncGraphPtr> func_graphs;
+  // get root funcgraph.
+  FuncGraphPtr root_graph = WrapPrimitives(func_graph);
+  MS_EXCEPTION_IF_NULL(root_graph);
+  func_graphs.emplace_back(func_graph);
+
+  // get all sub graphs.
+  FuncGraphSet sub_graphs = root_graph->manager()->func_graphs();
+  std::copy_if(sub_graphs.begin(), sub_graphs.end(), std::back_inserter(func_graphs),
+               [func_graph](FuncGraphPtr graph) { return graph != func_graph && graph != nullptr; });
+  return func_graphs;
 }
 
 VectorRef MindRTBackend::RunGraph(GraphId graph_id, const VectorRef &args) {
