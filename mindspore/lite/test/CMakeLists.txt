@@ -204,6 +204,7 @@ if(ENABLE_MINDRT)
             ${CORE_DIR}/mindrt/src/async/uuid_base.cc
             ${CORE_DIR}/mindrt/src/async/uuid_generator.cc
             )
+    target_link_libraries(mindspore-lite atomic)
 endif()
 
 
