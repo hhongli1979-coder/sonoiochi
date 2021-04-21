@@ -24,7 +24,10 @@ fi
  echo "copy file"
  rm -f ${base}/mindspore/lite/test/benchmark_train_test/$1_train.ms
  cp ${models_path}/$1_train.mindir.ms ${base}/mindspore/lite/test/benchmark_train_test/$1_train.ms
+<<<<<<< HEAD
 
+=======
+>>>>>>> origin/tod
 if [ "$?" != "0" ]; then
 echo "copy failed"
 exit 1

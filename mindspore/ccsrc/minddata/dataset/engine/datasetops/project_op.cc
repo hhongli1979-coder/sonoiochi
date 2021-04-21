@@ -16,13 +16,11 @@
 
 #include "minddata/dataset/engine/datasetops/project_op.h"
 #include <algorithm>
-#include <iomanip>
 #include <iostream>
 #include <string>
 #include <unordered_map>
-#include <utility>
 #include <vector>
-#include "minddata/dataset/engine/data_buffer.h"
+
 #include "minddata/dataset/engine/execution_tree.h"
 #include "minddata/dataset/util/log_adapter.h"
 
@@ -66,7 +64,7 @@ void ProjectOp::Print(std::ostream &out, bool show_all) const {
   }
 }
 
-// Gets a buffer from the child operator and projects the buffer.
+// Gets a row from the child operator and projects the buffer.
 Status ProjectOp::GetNextRow(TensorRow *row, int32_t worker_id, bool retry_if_eoe) {
   RETURN_IF_NOT_OK(child_[0]->GetNextRow(row, worker_id, retry_if_eoe));
   if (!row->eoe() && !row->eof()) {
@@ -145,8 +143,8 @@ Status ProjectOp::ComputeColMap() {
   return Status::OK();
 }
 
-Status ProjectOp::GetNextRowPullMode(TensorRow *row) {
-  ComputeColMap();
+Status ProjectOp::GetNextRowPullMode(TensorRow *const row) {
+  RETURN_IF_NOT_OK(ComputeColMap());
   TensorRow new_row;
   RETURN_IF_NOT_OK(child_[0]->GetNextRowPullMode(&new_row));
   (void)std::transform(projected_column_indices_.begin(), projected_column_indices_.end(), std::back_inserter(*row),

@@ -54,8 +54,9 @@ int BiasAddCPUFp16Kernel::Run() {
     }
   }
 
-  if (IsTrain() && is_trainable()) {
+  if (is_trainable() && (IsTrain() || repack_)) {
     PackWeight();
+    repack_ = false;
   }
 
   auto in = reinterpret_cast<float16_t *>(in_tensors_.at(0)->MutableData());
@@ -129,19 +130,20 @@ int BiasAddCPUFp16Kernel::Init() {
 
 void BiasAddCPUFp16Kernel::PackWeight() {
   if (bias_data_type_ == kNumberTypeFloat || bias_data_type_ == kNumberTypeFloat32) {
-    auto bias = reinterpret_cast<float *>(bias_tensor_->MutableData());
+    auto bias = reinterpret_cast<float *>(bias_tensor_->data_c());
     for (int i = 0; i < bias_tensor_->ElementsNum(); ++i) {
       bias_data_[i] = static_cast<float16_t>(bias[i]);
     }
   } else {
-    bias_data_ = reinterpret_cast<float16_t *>(bias_tensor_->MutableData());
+    bias_data_ = reinterpret_cast<float16_t *>(bias_tensor_->data_c());
   }
 }
 
 int BiasAddCPUFp16Kernel::Eval() {
   LiteKernel::Eval();
   if (is_trainable()) {
-    PackWeight();
+    // PackWeight();
+    repack_ = true;
   }
   return RET_OK;
 }

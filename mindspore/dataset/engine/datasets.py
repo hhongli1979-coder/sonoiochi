@@ -27,6 +27,7 @@ import signal
 import time
 import uuid
 import multiprocessing
+from multiprocessing.pool import RUN
 import queue
 from enum import Enum
 from functools import partial
@@ -1299,8 +1300,6 @@ class Dataset:
             file_type (str, optional): Dataset format (default='mindrecord').
 
         """
-        # todo(CRC) warning("Used shuffle, repeat, batch before save operator.")
-
         ir_tree, api_tree = self.create_ir_tree()
 
         runtime_context = cde.PythonRuntimeContext()
@@ -1997,10 +1996,12 @@ class BatchDataset(Dataset):
             self.per_batch_map = _PythonCallable(self.per_batch_map, idx, self.process_pool)
             self.hook = _ExceptHookHandler()
             atexit.register(_mp_pool_exit_preprocess)
+            # If python version greater than 3.8, we need to close ThreadPool in atexit for unclean pool teardown.
+            if sys.version_info >= (3, 8):
+                atexit.register(self.process_pool.close)
 
     def __del__(self):
         if hasattr(self, 'process_pool') and self.process_pool is not None:
-            logger.info("Batch process pool is being terminated.")
             self.process_pool.close()
 
 
@@ -2207,7 +2208,7 @@ def _pyfunc_worker_init(pyfunc_list):
 # All exceptions will be raised to main processes
 def _pyfunc_worker_exec(index, *args):
     """
-    Internal function for call certain pyfunc in python process.
+    Internal function for call certain pyfunc in Python process.
     """
     # Some threads in multiprocess.pool can't process sigint signal,
     # and will occur hang problem, so ctrl+c will pass to parent process.
@@ -2230,7 +2231,11 @@ class _PythonCallable:
         self.idx = idx
 
     def __call__(self, *args):
-        if self.pool is not None and self.pool._state == 0 and check_iterator_cleanup() is False:  # pylint: disable=W0212
+        # note here: the RUN state of python3.7 and python3.8 is different:
+        # python3.7: RUN = 0
+        # python3.8: RUN = "RUN"
+        # so we use self.pool._state == RUN instead and we can't use _state == 0 any more.
+        if self.pool is not None and self.pool._state == RUN and check_iterator_cleanup() is False:  # pylint: disable=W0212
             # This call will send the tensors along with Python callable index to the process pool.
             # Block, yield GIL. Current thread will reacquire GIL once result is returned.
             result = self.pool.apply_async(_pyfunc_worker_exec, [self.idx, *args])
@@ -2352,7 +2357,7 @@ class MapDataset(Dataset):
 
             # Pass #1, look for Python callables and build list
             for op in self.operations:
-                # our c transforms is now callable and should not be run in python multithreading
+                # our c transforms is now callable and should not be run in Python multithreading
                 if callable(op) and str(op).find("c_transform") < 0:
                     callable_list.append(op)
 
@@ -2373,7 +2378,7 @@ class MapDataset(Dataset):
                 with _LOCK:
                     _OP_PROCESS.update(process_id)
                 for op in self.operations:
-                    # our c transforms is now callable and should not be run in python multithreading
+                    # our c transforms is now callable and should not be run in Python multithreading
                     if callable(op) and str(op).find("c_transform") < 0:
                         # Wrap Python callable into _PythonCallable
                         iter_specific_operations.append(_PythonCallable(op, idx, self.process_pool))
@@ -2384,10 +2389,12 @@ class MapDataset(Dataset):
                 self.operations = iter_specific_operations
                 self.hook = _ExceptHookHandler()
                 atexit.register(_mp_pool_exit_preprocess)
+                # If python version greater than 3.8, we need to close ThreadPool in atexit for unclean pool teardown.
+                if sys.version_info >= (3, 8):
+                    atexit.register(self.process_pool.close)
 
     def __del__(self):
         if hasattr(self, 'process_pool') and self.process_pool is not None:
-            logger.info("Map process pool is being terminated.")
             self.process_pool.close()
             self.process_pool.join()
 
@@ -3236,7 +3243,6 @@ class SamplerFn:
 
 
 def _subprocess_handle(eof, signum, frame):
-    logger.info("The subprocess receives a termination signal.")
     eof.set()
 
 

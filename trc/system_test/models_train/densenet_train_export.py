@@ -6,7 +6,7 @@ from train_utils import saveInOut, TrainWrap
 import os
 
 model_zoo_path=os.environ['CLOUD_MODEL_ZOO']
-sys.path.append(model_zoo_path + 'official/cv/densenet121/')
+sys.path.append(model_zoo_path + '/official/cv/densenet/')
 
 from src.network.densenet import DenseNet121
 

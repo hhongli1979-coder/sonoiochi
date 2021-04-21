@@ -20,7 +20,7 @@ from mindspore import context
 from ..._checkparam import Validator as validator
 from ..._checkparam import Rel
 from ...common import dtype as mstype
-from ..primitive import prim_attr_register, PrimitiveWithInfer
+from ..primitive import prim_attr_register, Primitive, PrimitiveWithInfer
 
 
 def _check_mode(class_name):
@@ -50,7 +50,7 @@ def _check_summary_param(name, value, class_name):
 SUMMARY_RETURN_VALUE = {'dtype': mstype.int32, 'shape': [1], 'value': None}
 
 
-class ScalarSummary(PrimitiveWithInfer):
+class ScalarSummary(Primitive):
     """
     Outputs a scalar to a protocol buffer through a scalar summary operator.
 
@@ -88,17 +88,6 @@ class ScalarSummary(PrimitiveWithInfer):
     def __init__(self):
         """init"""
         self.add_prim_attr("side_effect_io", True)
-
-    def __infer__(self, name, value):
-        _check_summary_param(name, value, self.__class__.__name__)
-
-        v_shape = value['shape']
-        # In the summary, the value whose shape is [1] is also considered as a scalar.
-        if v_shape and v_shape != [1]:
-            raise ValueError(f"For 'value' the type should be scalar, "
-                             f"shape should be [] or [1] in {self.__class__.__name__}, but got {v_shape}.")
-
-        return SUMMARY_RETURN_VALUE
 
 
 class ImageSummary(PrimitiveWithInfer):
@@ -152,7 +141,7 @@ class ImageSummary(PrimitiveWithInfer):
         return SUMMARY_RETURN_VALUE
 
 
-class TensorSummary(PrimitiveWithInfer):
+class TensorSummary(Primitive):
     """
     Outputs a tensor to a protocol buffer through a tensor summary operator.
 
@@ -190,17 +179,6 @@ class TensorSummary(PrimitiveWithInfer):
     def __init__(self):
         """init"""
         self.add_prim_attr("side_effect_io", True)
-
-    def __infer__(self, name, value):
-        _check_summary_param(name, value, self.__class__.__name__)
-
-        v_shape = value['shape']
-        # In the summary, the value whose shape is [] is not considered as a tensor.
-        if not v_shape:
-            raise ValueError(f"For 'value' the type should be tensor in {self.__class__.__name__}, "
-                             f"shape should not be [].")
-
-        return SUMMARY_RETURN_VALUE
 
 
 class HistogramSummary(PrimitiveWithInfer):

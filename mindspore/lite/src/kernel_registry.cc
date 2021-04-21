@@ -18,8 +18,8 @@
 #include "src/ops/populate/populate_register.h"
 #include "src/common/version_manager.h"
 #include "nnacl/pooling_parameter.h"
-#include "src/reg_kernels.h"
-#ifdef ENABLE_ARM64
+#include "src/ios_reg_kernels.h"
+#if defined(ENABLE_FP16) && defined(ENABLE_ARM)
 #if defined(__ANDROID__)
 #include <asm/hwcap.h>
 #endif
@@ -39,11 +39,11 @@ KernelRegistry *KernelRegistry::GetInstance() {
 
   std::unique_lock<std::mutex> malloc_creator_array(instance.lock_);
   if (instance.creator_arrays_ == nullptr) {
-    instance.creator_arrays_ = reinterpret_cast<KernelCreator *>(malloc(array_size_ * sizeof(KernelRegistry)));
+    instance.creator_arrays_ = reinterpret_cast<KernelCreator *>(malloc(array_size_ * sizeof(KernelCreator)));
     if (instance.creator_arrays_ == nullptr) {
       return nullptr;
     }
-    memset(instance.creator_arrays_, 0, array_size_ * sizeof(KernelRegistry));
+    memset(instance.creator_arrays_, 0, array_size_ * sizeof(KernelCreator));
   }
   return &instance;
 }
@@ -55,6 +55,8 @@ int KernelRegistry::Init() {
   } else {
     MS_LOG(INFO) << "The current device NOT supports Sdot.";
   }
+#endif
+#ifdef ENABLE_FP16
   if (mindspore::lite::IsSupportFloat16()) {
     MS_LOG(INFO) << "The current device supports float16.";
   } else {
@@ -140,9 +142,9 @@ kernel::LiteKernel *KernelRegistry::GetKernel(const std::vector<Tensor *> &in_te
 }
 
 #ifdef MS_COMPILE_IOS
-void KernelRegistry::RegisterAllKernels() {
+void KernelRegistry::IosRegisterAllKernels() {
   static std::once_flag flag_kernels;
-  std::call_once(flag_kernels, [&]() { kernel::RegisterKernels(); });
+  std::call_once(flag_kernels, [&]() { kernel::IosRegisterKernels(); });
 }
 #endif
 }  // namespace mindspore::lite

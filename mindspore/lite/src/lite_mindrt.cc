@@ -32,7 +32,7 @@ int LiteOpActor::CompileArrow() {
         }
       }
       if (to_input_index == -1) {
-        break;
+        continue;
       }
       auto id = out->name() + this->GetAID().Url();
       auto arrow = std::make_shared<OpArrow>(i, id, to_input_index);
@@ -41,25 +41,31 @@ int LiteOpActor::CompileArrow() {
         return RET_ERROR;
       }
       output_op_arrows_.emplace_back(std::move(arrow));
-      break;
     }
   }
   return RET_OK;
 }
 
+void LiteOpActor::AsyncOutput(OpContext<Tensor> *context) {
+  for (auto op_arrow : output_op_arrows_) {
+    auto data = context->outputData_->at(op_arrow->from_output_index_);
+    Async(op_arrow->to_op_id_, &mindspore::OpActor<Tensor>::RunOpData, data, context);
+  }
+  return;
+}
+
+void LiteOpActor::AddResultIndex(size_t index) {
+  results_index_.push_back(index);
+  return;
+}
+
 void LiteOpActor::SetOutputData(OpContext<Tensor> *context) {
-  auto size = context->outputData_->size();
-  MS_ASSERT(size == context->results_->size());
-  for (size_t i = 0; i < size; i++) {
-    auto outputData = context->outputData_->at(i);
-    if (GetAID() == outputData->op_id_) {
-      outputData->data_ = kernel_->out_tensors()[outputData->index_];
-      context->SetResult(i, RET_OK);
-    }
+  for (auto index : results_index_) {
+    context->SetResult(index, RET_OK);
   }
 }
 
-int MindrtInit() { return mindspore::Initialize("tcp://127.0.0.1:8080", "", "", "", 1); }
+int MindrtInit() { return mindspore::Initialize("tcp://127.0.0.1:8080", "", "", "", 2); }
 
 void MindrtTerminate(std::vector<std::shared_ptr<LiteOpActor>> actor_list) {
   for (auto actor : actor_list) {

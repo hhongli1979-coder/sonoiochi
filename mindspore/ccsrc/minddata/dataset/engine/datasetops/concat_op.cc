@@ -19,7 +19,7 @@
 #include <utility>
 
 #include "minddata/dataset/core/config_manager.h"
-#include "minddata/dataset/engine/data_buffer.h"
+
 #include "minddata/dataset/engine/db_connector.h"
 #include "utils/ms_utils.h"
 
@@ -144,7 +144,7 @@ Status ConcatOp::operator()() {
       }
     }
 
-    // 4. Add eoe buffer after get buffer from all child
+    // 4. Add eoe row after get rows from all child
     if (eof_count == 0) {
       RETURN_IF_NOT_OK(out_connector_->SendEOE());
     }
@@ -152,8 +152,8 @@ Status ConcatOp::operator()() {
   }
   CHECK_FAIL_RETURN_UNEXPECTED(eof_count == children_num_,
                                "Something went wrong, eof count does not match the number of children.");
-  // 5. Add eof buffer in the end manually
-  MS_LOG(DEBUG) << "Add the eof buffer manually in the end.";
+  // 5. Add eof row in the end manually
+  MS_LOG(DEBUG) << "Add the eof row manually in the end.";
   RETURN_IF_NOT_OK(out_connector_->SendEOF());
   return Status::OK();
 }
@@ -203,7 +203,7 @@ Status ConcatOp::GetNumClasses(int64_t *num_classes) {
   for (const auto &child : child_) {
     // Choose a dataset which can get valid num_classes
     int64_t tmp_num_classes = -1;
-    child->GetNumClasses(&tmp_num_classes);
+    RETURN_IF_NOT_OK(child->GetNumClasses(&tmp_num_classes));
     if (tmp_num_classes > max_num_classes) {
       max_num_classes = tmp_num_classes;
     }

@@ -32,7 +32,6 @@ CsvOp::Builder::Builder()
   std::shared_ptr<ConfigManager> config_manager = GlobalContext::config_manager();
   builder_num_workers_ = config_manager->num_parallel_workers();
   builder_op_connector_size_ = config_manager->op_connector_size();
-  builder_rows_per_buffer_ = config_manager->rows_per_buffer();
   builder_worker_connector_size_ = config_manager->worker_connector_size();
 }
 
@@ -59,8 +58,8 @@ Status CsvOp::Builder::Build(std::shared_ptr<CsvOp> *op) {
 
   std::shared_ptr<CsvOp> csv_op = std::make_shared<CsvOp>(
     builder_csv_files_list_, builder_field_delim_, builder_column_default_list_, builder_column_name_list_,
-    builder_num_workers_, builder_rows_per_buffer_, builder_num_samples_, builder_worker_connector_size_,
-    builder_op_connector_size_, builder_shuffle_files_, builder_num_devices_, builder_device_id_);
+    builder_num_workers_, builder_num_samples_, builder_worker_connector_size_, builder_op_connector_size_,
+    builder_shuffle_files_, builder_num_devices_, builder_device_id_);
   RETURN_IF_NOT_OK(csv_op->Init());
   *op = std::move(csv_op);
 
@@ -69,11 +68,11 @@ Status CsvOp::Builder::Build(std::shared_ptr<CsvOp> *op) {
 
 CsvOp::CsvOp(const std::vector<std::string> &csv_files_list, char field_delim,
              const std::vector<std::shared_ptr<BaseRecord>> &column_default,
-             const std::vector<std::string> &column_name, int32_t num_workers, int64_t rows_per_buffer,
-             int64_t num_samples, int32_t worker_connector_size, int32_t op_connector_size, bool shuffle_files,
-             int32_t num_devices, int32_t device_id)
-    : NonMappableLeafOp(num_workers, worker_connector_size, rows_per_buffer, num_samples, op_connector_size,
-                        shuffle_files, num_devices, device_id),
+             const std::vector<std::string> &column_name, int32_t num_workers, int64_t num_samples,
+             int32_t worker_connector_size, int32_t op_connector_size, bool shuffle_files, int32_t num_devices,
+             int32_t device_id)
+    : NonMappableLeafOp(num_workers, worker_connector_size, num_samples, op_connector_size, shuffle_files, num_devices,
+                        device_id),
       csv_files_list_(std::move(csv_files_list)),
       field_delim_(field_delim),
       column_default_list_(column_default),
@@ -86,16 +85,15 @@ Status CsvOp::Init() {
   io_block_queues_.Init(num_workers_, safe_queue_size);
 
   RETURN_IF_NOT_OK(ParallelOp::CreateWorkerConnector(worker_connector_size_));
-  jagged_buffer_connector_ = std::make_unique<JaggedConnector>(num_workers_, 1, worker_connector_size_);
+  jagged_rows_connector_ = std::make_unique<JaggedConnector>(num_workers_, 1, worker_connector_size_);
 
   return Status::OK();
 }
 
-CsvOp::CsvParser::CsvParser(int32_t worker_id, JaggedConnector *connector, int64_t rows_per_buffer, char field_delim,
+CsvOp::CsvParser::CsvParser(int32_t worker_id, JaggedConnector *connector, char field_delim,
                             std::vector<std::shared_ptr<CsvOp::BaseRecord>> column_default, std::string file_path)
     : worker_id_(worker_id),
-      buffer_connector_(connector),
-      csv_rows_per_buffer_(rows_per_buffer),
+      rows_connector_(connector),
       csv_field_delim_(field_delim),
       column_default_(column_default),
       file_path_(file_path),
@@ -105,9 +103,7 @@ CsvOp::CsvParser::CsvParser(int32_t worker_id, JaggedConnector *connector, int64
       total_rows_(0),
       start_offset_(0),
       end_offset_(std::numeric_limits<int64_t>::max()),
-      err_message_("unknown") {
-  InitCsvParser();
-}
+      err_message_("unknown") {}
 
 void CsvOp::CsvParser::Reset() {
   cur_state_ = START_OF_FILE;
@@ -156,15 +152,28 @@ int CsvOp::CsvParser::PutRecord(int c) {
     err_message_ = "Number of file columns does not match the default records";
     return -1;
   }
+  Status rc;
   switch (column_default_[cur_col_]->type) {
     case CsvOp::INT:
-      Tensor::CreateScalar(std::stoi(s), &t);
+      rc = Tensor::CreateScalar(std::stoi(s), &t);
+      if (rc.IsError()) {
+        err_message_ = rc.ToString();
+        return -1;
+      }
       break;
     case CsvOp::FLOAT:
-      Tensor::CreateScalar(std::stof(s), &t);
+      rc = Tensor::CreateScalar(std::stof(s), &t);
+      if (rc.IsError()) {
+        err_message_ = rc.ToString();
+        return -1;
+      }
       break;
     default:
-      Tensor::CreateScalar(s, &t);
+      rc = Tensor::CreateScalar(s, &t);
+      if (rc.IsError()) {
+        err_message_ = rc.ToString();
+        return -1;
+      }
       break;
   }
   if (cur_col_ >= cur_row_.size()) {
@@ -202,7 +211,11 @@ int CsvOp::CsvParser::PutRow(int c) {
   total_rows_++;
   cur_col_ = 0;
 
-  buffer_connector_->Add(worker_id_, std::move(cur_row_));
+  Status s = rows_connector_->Add(worker_id_, std::move(cur_row_));
+  if (s.IsError()) {
+    err_message_ = s.ToString();
+    return -1;
+  }
 
   return 0;
 }
@@ -469,8 +482,8 @@ Status CsvOp::CsvParser::InitCsvParser() {
 }
 
 Status CsvOp::LoadFile(const std::string &file, int64_t start_offset, int64_t end_offset, int32_t worker_id) {
-  CsvParser csv_parser(worker_id, jagged_buffer_connector_.get(), rows_per_buffer_, field_delim_, column_default_list_,
-                       file);
+  CsvParser csv_parser(worker_id, jagged_rows_connector_.get(), field_delim_, column_default_list_, file);
+  RETURN_IF_NOT_OK(csv_parser.InitCsvParser());
   csv_parser.SetStartOffset(start_offset);
   csv_parser.SetEndOffset(end_offset);
   std::ifstream ifs;
@@ -516,8 +529,7 @@ void CsvOp::Print(std::ostream &out, bool show_all) const {
     // Call the super class for displaying any common detailed info
     ParallelOp::Print(out, show_all);
     // Then show any custom derived-internal stuff
-    out << "\nRows per buffer: " << rows_per_buffer_ << "\nSample count: " << total_rows_
-        << "\nDevice id: " << device_id_ << "\nNumber of devices: " << num_devices_
+    out << "\nSample count: " << total_rows_ << "\nDevice id: " << device_id_ << "\nNumber of devices: " << num_devices_
         << "\nShuffle files: " << ((shuffle_files_) ? "yes" : "no") << "\nCsv files list:\n";
     for (int i = 0; i < csv_files_list_.size(); ++i) {
       out << " " << csv_files_list_[i];
@@ -592,7 +604,12 @@ Status CsvOp::CalculateNumRowsPerShard() {
 }
 
 int64_t CsvOp::CountTotalRows(const std::string &file) {
-  CsvParser csv_parser(0, jagged_buffer_connector_.get(), rows_per_buffer_, field_delim_, column_default_list_, file);
+  CsvParser csv_parser(0, jagged_rows_connector_.get(), field_delim_, column_default_list_, file);
+  Status rc = csv_parser.InitCsvParser();
+  if (rc.IsError()) {
+    MS_LOG(ERROR) << "Failed to initialize CSV Parser. Error:" << rc;
+    return 0;
+  }
   std::ifstream ifs;
   ifs.open(file, std::ifstream::in);
   if (!ifs.is_open()) {

@@ -183,7 +183,7 @@ int FusionEltwiseOpenCLKernel::InitWeights() {
         auto tensor_info = GpuTensorInfo(tensor);
         size_t num = tensor_info.ElementsNum;
         size_t size = tensor_info.Image2DSize;
-        void *buffer = allocator->Malloc(size);
+        void *buffer = allocator->Malloc(size, lite::opencl::MemType::BUF);
         allocator->MapBuffer(buffer, CL_MAP_WRITE, nullptr, true);
         memset(buffer, 0x00, size);
         if (tensor->data_type() == kNumberTypeFloat16) {
@@ -379,7 +379,7 @@ std::string FusionEltwiseOpenCLKernel::CodegenCore(FusionEltwiseParameter *param
       code << cl_prefix << "FLT4 " << exp0 << " =  exp(" + var0 + ");\n";
       code << cl_prefix << "FLT4 " << exp1 << " =  exp(-" + var0 + ");\n";
       code << cl_prefix << "FLT4 " << out_name << " =  (" << exp0 << " - " << exp1 << ") / (" << exp0 << " + " << exp1
-           << "));\n";
+           << ");\n";
     }
   }
 

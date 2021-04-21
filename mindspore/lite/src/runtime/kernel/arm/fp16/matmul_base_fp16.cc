@@ -78,7 +78,8 @@ int MatmulBaseFP16CPUKernel::InitBias() {
     }
     memset(bias_ptr_, 0, max_bias_data * sizeof(float16_t));
     if (in_tensors_[2]->data_type() == kNumberTypeFloat32) {
-      Float32ToFloat16(reinterpret_cast<float *>(in_tensors_[2]->data_c()), bias_ptr_, bias_tensor->ElementsNum());
+      MS_LOG(ERROR) << "Matmul fp16 only support fp16 weight";
+      return RET_ERROR;
     } else if (in_tensors_[2]->data_type() == kNumberTypeFloat16) {
       memcpy(bias_ptr_, in_tensors_[2]->data_c(), max_bias_data * sizeof(float16_t));
     } else {
@@ -285,7 +286,8 @@ int MatmulBaseFP16CPUKernel::Run() {
       batch_b_ptr_ = b_pack_ptr_ + i * params_->deep_ * params_->col_align_;
       batch_c_ptr_ = c_ptr + i * params_->row_ * params_->col_;
     }
-    auto ret = ParallelLaunch(this->context_->thread_pool_, MatmulBaseFP16Run, this, thread_count_);
+    auto ret = ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_, MatmulBaseFP16Run,
+                              this, thread_count_);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "MatmulBaseFloatRun failed";
       return ret;

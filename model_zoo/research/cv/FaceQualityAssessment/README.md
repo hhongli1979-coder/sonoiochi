@@ -205,7 +205,7 @@ sh run_export.sh [BATCH_SIZE] [USE_DEVICE_ID] [PRETRAINED_BACKBONE]
 | Parameters                 | Face Quality Assessment                                     |
 | -------------------------- | ----------------------------------------------------------- |
 | Model Version              | V1                                                          |
-| Resource                   | Ascend 910; CPU 2.60GHz, 192cores; Memory, 755G             |
+| Resource                   | Ascend 910; CPU 2.60GHz, 192cores; Memory 755G; OS Euler2.8                 |
 | uploaded Date              | 09/30/2020 (month/day/year)                                 |
 | MindSpore Version          | 1.0.0                                                       |
 | Dataset                    | 122K images                                                 |
@@ -213,7 +213,7 @@ sh run_export.sh [BATCH_SIZE] [USE_DEVICE_ID] [PRETRAINED_BACKBONE]
 | Optimizer                  | Momentum                                                    |
 | Loss Function              | MSELoss, Softmax Cross Entropy                              |
 | outputs                    | probability and point                                       |
-| Speed                      | 1pc: 200~240 ms/step; 8pcs: 35~40 ms/step                   |
+| Speed                      | 1pc: 200-240 ms/step; 8pcs: 35-40 ms/step                   |
 | Total time                 | 1ps: 2.5 hours; 8pcs: 0.5 hours                             |
 | Checkpoint for Fine tuning | 16M (.ckpt file)                                            |
 
@@ -222,7 +222,7 @@ sh run_export.sh [BATCH_SIZE] [USE_DEVICE_ID] [PRETRAINED_BACKBONE]
 | Parameters          | Face Quality Assessment     |
 | ------------------- | --------------------------- |
 | Model Version       | V1                          |
-| Resource            | Ascend 910                  |
+| Resource            | Ascend 910; OS Euler2.8                      |
 | Uploaded Date       | 09/30/2020 (month/day/year) |
 | MindSpore Version   | 1.0.0                       |
 | Dataset             | 2K images                   |

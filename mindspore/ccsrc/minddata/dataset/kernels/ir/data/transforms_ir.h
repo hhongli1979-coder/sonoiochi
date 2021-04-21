@@ -22,19 +22,26 @@
 #include <string>
 #include <vector>
 
+#include "minddata/dataset/core/data_type.h"
 #include "minddata/dataset/kernels/ir/tensor_operation.h"
 
 namespace mindspore {
 namespace dataset {
 // Char arrays storing name of corresponding classes (in alphabetical order)
 constexpr char kComposeOperation[] = "Compose";
+constexpr char kConcatenateOperation[] = "Concatenate";
 constexpr char kDuplicateOperation[] = "Duplicate";
+constexpr char kFillOperation[] = "Fill";
+constexpr char kMaskOperation[] = "Mask";
 constexpr char kOneHotOperation[] = "OneHot";
+constexpr char kPadEndOperation[] = "PadEnd";
 constexpr char kPreBuiltOperation[] = "PreBuilt";
+constexpr char kSliceOperation[] = "Slice";
 constexpr char kRandomApplyOperation[] = "RandomApply";
 constexpr char kRandomChoiceOperation[] = "RandomChoice";
 constexpr char kTypeCastOperation[] = "TypeCast";
 constexpr char kUniqueOperation[] = "Unique";
+constexpr char kPluginOperation[] = "Plugin";
 
 // Transform operations for performing data transformation.
 namespace transforms {
@@ -56,6 +63,25 @@ class ComposeOperation : public TensorOperation {
   std::vector<std::shared_ptr<TensorOperation>> transforms_;
 };
 
+class ConcatenateOperation : public TensorOperation {
+ public:
+  explicit ConcatenateOperation(int8_t axis, const std::shared_ptr<Tensor> &prepend,
+                                const std::shared_ptr<Tensor> &append);
+
+  ~ConcatenateOperation() = default;
+
+  std::shared_ptr<TensorOp> Build() override;
+
+  Status ValidateParams() override;
+
+  std::string Name() const override { return kConcatenateOperation; }
+
+ private:
+  int8_t axis_;
+  std::shared_ptr<Tensor> prepend_;
+  std::shared_ptr<Tensor> append_;
+};
+
 class DuplicateOperation : public TensorOperation {
  public:
   DuplicateOperation() = default;
@@ -67,6 +93,42 @@ class DuplicateOperation : public TensorOperation {
   Status ValidateParams() override;
 
   std::string Name() const override { return kDuplicateOperation; }
+};
+
+class FillOperation : public TensorOperation {
+ public:
+  explicit FillOperation(std::shared_ptr<Tensor> fill_value);
+
+  ~FillOperation() = default;
+
+  std::shared_ptr<TensorOp> Build() override;
+
+  Status ValidateParams() override;
+
+  std::string Name() const override { return kFillOperation; }
+
+  Status to_json(nlohmann::json *out_json) override;
+
+ private:
+  std::shared_ptr<Tensor> fill_value_;
+};
+
+class MaskOperation : public TensorOperation {
+ public:
+  explicit MaskOperation(RelationalOp op, const std::shared_ptr<Tensor> &constant, DataType dtype);
+
+  ~MaskOperation() = default;
+
+  std::shared_ptr<TensorOp> Build() override;
+
+  Status ValidateParams() override;
+
+  std::string Name() const override { return kMaskOperation; }
+
+ private:
+  RelationalOp op_;
+  std::shared_ptr<Tensor> constant_;
+  DataType dtype_;
 };
 
 class OneHotOperation : public TensorOperation {
@@ -81,8 +143,27 @@ class OneHotOperation : public TensorOperation {
 
   std::string Name() const override { return kOneHotOperation; }
 
+  Status to_json(nlohmann::json *out_json) override;
+
  private:
-  float num_classes_;
+  int32_t num_classes_;
+};
+
+class PadEndOperation : public TensorOperation {
+ public:
+  explicit PadEndOperation(const TensorShape &pad_shape, const std::shared_ptr<Tensor> &pad_value);
+
+  ~PadEndOperation() = default;
+
+  std::shared_ptr<TensorOp> Build() override;
+
+  Status ValidateParams() override;
+
+  std::string Name() const override { return kPadEndOperation; }
+
+ private:
+  TensorShape pad_shape_;
+  std::shared_ptr<Tensor> pad_value_;
 };
 
 class PreBuiltOperation : public TensorOperation {
@@ -135,9 +216,27 @@ class RandomChoiceOperation : public TensorOperation {
  private:
   std::vector<std::shared_ptr<TensorOperation>> transforms_;
 };
+
+class SliceOperation : public TensorOperation {
+ public:
+  explicit SliceOperation(const std::vector<SliceOption> &slice_input);
+
+  ~SliceOperation() = default;
+
+  std::shared_ptr<TensorOp> Build() override;
+
+  Status ValidateParams() override;
+
+  std::string Name() const override { return kSliceOperation; }
+
+ private:
+  std::vector<SliceOption> slice_input_;
+};
+
 class TypeCastOperation : public TensorOperation {
  public:
-  explicit TypeCastOperation(std::string data_type);
+  explicit TypeCastOperation(DataType data_type);     // Used for C++ API
+  explicit TypeCastOperation(std::string data_type);  // Used for Pybind
 
   ~TypeCastOperation() = default;
 
@@ -147,8 +246,10 @@ class TypeCastOperation : public TensorOperation {
 
   std::string Name() const override { return kTypeCastOperation; }
 
+  Status to_json(nlohmann::json *out_json) override;
+
  private:
-  std::string data_type_;
+  DataType data_type_;
 };
 
 #ifndef ENABLE_ANDROID
@@ -164,7 +265,28 @@ class UniqueOperation : public TensorOperation {
 
   std::string Name() const override { return kUniqueOperation; }
 };
+
+class PluginOperation : public TensorOperation {
+ public:
+  explicit PluginOperation(const std::string &lib_path, const std::string &func_name, const std::string &user_args)
+      : lib_path_(lib_path), func_name_(func_name), user_args_(user_args) {}
+
+  ~PluginOperation() = default;
+
+  std::shared_ptr<TensorOp> Build() override;
+
+  Status ValidateParams() override;
+
+  std::string Name() const override { return kPluginOperation; }
+
+ private:
+  std::string lib_path_;
+  std::string func_name_;
+  std::string user_args_;
+};
+
 #endif
+
 }  // namespace transforms
 }  // namespace dataset
 }  // namespace mindspore

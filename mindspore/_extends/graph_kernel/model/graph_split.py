@@ -145,9 +145,10 @@ class GraphSplitByPattern:
                         return True
             return False
 
-    def __init__(self, graph):
+    def __init__(self, graph, flags):
         self.graph = graph
         self.areas = []
+        self.flags = flags
         area_map = {}
         _, outputs = graph.deduce_parameters()
         for op in graph.ops:
@@ -450,6 +451,7 @@ class GraphSplitGpu(GraphSplitByPattern):
                     fused.append(a)
             return fused, True
 
+        enable_stitch_fusion = self.flags.get("enable_stitch_fusion", False)
         changed = True
         while changed:
             changed = self.fuse(_reshape)
@@ -461,7 +463,8 @@ class GraphSplitGpu(GraphSplitByPattern):
             changed = self.fuse(_broadcast_width) or changed
             if use_poly_reduce:
                 changed = self.fuse(_reduce_output) or changed
-                changed = self.fuse(_reduce_stitch) or changed
+                if enable_stitch_fusion:
+                    changed = self.fuse(_reduce_stitch) or changed
         self.fuse(_transpose)
 
 class GraphSplitAscend(GraphSplitByPattern):
@@ -472,7 +475,7 @@ class GraphSplitAscend(GraphSplitByPattern):
     def get_default_mode(self, op):
         if op.prim == "MatMul":
             return self.Area.MODE_COMPOSITE if op.inputs[0].dtype == "float16" else self.Area.MODE_BASIC
-        if op.prim in ("Tile", "BroadcastTo"):
+        if op.prim in ("Tile", "BroadcastTo", "ExpandDims"):
             return self.Area.MODE_COMPOSITE
         return self.Area.MODE_BASIC
 
@@ -572,6 +575,48 @@ class GraphSplitAscend(GraphSplitByPattern):
                     fused.append(a)
             return fused, True
 
+        def _matmul_depth(dom):
+            if dom.dom_op().prim != "MatMul":
+                return None
+            fused = []
+            for a, _ in dom.out_relations.items():
+                if a.pattern == PrimLib.ELEMWISE and a.check_acyclic(dom):
+                    fused.append(a)
+            return fused, False
+
+        def _transdata_pattern_support(dom, a):
+            transdata_op = dom.dom_op()
+
+            # Currently, if transdata has the pad, it is not used to fuse
+            def _has_pad():
+                res = False
+                input_shape = transdata_op.inputs[0].shape
+                output_shape = transdata_op.output.shape
+                cube_size = 16
+                for dim in input_shape[-2:]:
+                    if dim % cube_size != 0:
+                        res = True
+                for dim in output_shape[-2:]:
+                    if dim % cube_size != 0:
+                        res = True
+                return res
+            has_pad = _has_pad()
+            if has_pad:
+                return False
+
+            if a.dom_op().prim == "MatMul" and len(dom.ops) == 1:
+                return True
+            return False
+
+        def _transdata(dom):
+            if dom.dom_op().prim != "TransData":
+                return None
+            fused = []
+            for a, _ in dom.in_relations.items():
+                if _transdata_pattern_support(dom, a) and a.check_acyclic(dom):
+                    fused.append(a)
+            return fused, True
+
         changed = True
         while changed:
             changed = self.fuse(_reshape)
@@ -581,12 +626,15 @@ class GraphSplitAscend(GraphSplitByPattern):
             changed = self.fuse(_reduce_width) or changed
             changed = self.fuse(_broadcast_depth) or changed
             changed = self.fuse(_broadcast_width) or changed
+            changed = self.fuse(_matmul_depth) or changed
+        self.fuse(_transdata)
 
-def split(graph, target):
+
+def split(graph, target, flags):
     """Split graph"""
     result = None
     if target == "cuda":
-        result = GraphSplitGpu(graph).split()
+        result = GraphSplitGpu(graph, flags).split()
     else:
-        result = GraphSplitAscend(graph).split()
+        result = GraphSplitAscend(graph, flags).split()
     return result

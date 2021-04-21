@@ -19,7 +19,7 @@
 #include "minddata/dataset/core/data_type.h"
 #include "minddata/dataset/core/tensor.h"
 #include "minddata/dataset/core/tensor_shape.h"
-#include "minddata/dataset/engine/data_buffer.h"
+
 #include "minddata/dataset/engine/execution_tree.h"
 #include "minddata/dataset/util/status.h"
 #include "minddata/dataset/engine/datasetops/dataset_op.h"
@@ -98,19 +98,17 @@ Status DatasetIterator::FetchNextTensorRow(TensorRow *out_row) {
     RETURN_STATUS_UNEXPECTED(err);
   }
 
-  // Check if we need to get a new DataBuffer to iterate.
-
   if (tracing_ != nullptr) {
     cur_connector_size_ = root_->ConnectorSize();
     cur_connector_capacity_ = root_->ConnectorCapacity();
   }
   RETURN_IF_NOT_OK(root_->GetNextRow(out_row));
 
-  // Since GetNextBuffer was used rather than GetNextInput(), it means we need to manually
+  // Since GetNextRow was used rather than GetNextInput(), it means we need to manually
   // handle eoe and eof messages here.
   //
-  // An eoe buffer means we have iterated an epoch.
-  // The next buffer in the pipeline might be an EOF or a databuffer for next epoch
+  // An eoe row means we have iterated an epoch.
+  // The next row in the pipeline might be an EOF or a TensorRow for next epoch
   if (out_row->eoe()) {
     MS_LOG(INFO) << "End of data iteration.";
     if (isProfilingEnable) {
@@ -131,8 +129,8 @@ Status DatasetIterator::FetchNextTensorRow(TensorRow *out_row) {
 
   if (tracing_ != nullptr) {
     cur_batch_num_++;
-    tracing_->Record(CONNECTOR_DEPTH, cur_connector_capacity_, cur_batch_num_, cur_connector_size_,
-                     ProfilingTime::GetCurMilliSecond());
+    RETURN_IF_NOT_OK(tracing_->Record(CONNECTOR_DEPTH, cur_connector_capacity_, cur_batch_num_, cur_connector_size_,
+                                      ProfilingTime::GetCurMilliSecond()));
   }
   return Status::OK();
 }

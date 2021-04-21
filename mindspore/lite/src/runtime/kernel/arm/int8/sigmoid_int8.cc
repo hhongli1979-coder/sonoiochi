@@ -18,7 +18,7 @@
 #include <limits>
 #include <algorithm>
 #include "nnacl/int8/sigmoid_int8.h"
-#include "mindspore/lite/nnacl/int8/quantize.h"
+#include "nnacl/int8/quantize.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "src/runtime/runtime_api.h"
@@ -89,7 +89,8 @@ int SigmoidInt8Run(void *cdata, int task_id) {
 }
 
 int SigmoidInt8CPUKernel::Run() {
-  int error_code = ParallelLaunch(this->context_->thread_pool_, SigmoidInt8Run, this, op_parameter_->thread_num_);
+  int error_code = ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_, SigmoidInt8Run,
+                                  this, op_parameter_->thread_num_);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "SigmoidInt8Run function error error_code[" << error_code << "]";
     return RET_ERROR;

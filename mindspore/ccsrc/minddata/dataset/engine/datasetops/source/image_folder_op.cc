@@ -28,7 +28,6 @@ namespace dataset {
 ImageFolderOp::Builder::Builder() : builder_decode_(false), builder_recursive_(false), builder_sampler_(nullptr) {
   std::shared_ptr<ConfigManager> cfg = GlobalContext::config_manager();
   builder_num_workers_ = cfg->num_parallel_workers();
-  builder_rows_per_buffer_ = cfg->rows_per_buffer();
   builder_op_connector_size_ = cfg->op_connector_size();
 }
 
@@ -45,10 +44,9 @@ Status ImageFolderOp::Builder::Build(std::shared_ptr<ImageFolderOp> *ptr) {
     builder_schema_->AddColumn(ColDescriptor("image", DataType(DataType::DE_UINT8), TensorImpl::kFlexible, 1)));
   RETURN_IF_NOT_OK(builder_schema_->AddColumn(
     ColDescriptor("label", DataType(DataType::DE_INT32), TensorImpl::kFlexible, 0, &scalar)));
-  *ptr = std::make_shared<ImageFolderOp>(builder_num_workers_, builder_rows_per_buffer_, builder_dir_,
-                                         builder_op_connector_size_, builder_recursive_, builder_decode_,
-                                         builder_extensions_, builder_labels_to_read_, std::move(builder_schema_),
-                                         std::move(builder_sampler_));
+  *ptr = std::make_shared<ImageFolderOp>(
+    builder_num_workers_, builder_dir_, builder_op_connector_size_, builder_recursive_, builder_decode_,
+    builder_extensions_, builder_labels_to_read_, std::move(builder_schema_), std::move(builder_sampler_));
   return Status::OK();
 }
 
@@ -64,11 +62,10 @@ Status ImageFolderOp::Builder::SanityCheck() {
   return err_msg.empty() ? Status::OK() : Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__, err_msg);
 }
 
-ImageFolderOp::ImageFolderOp(int32_t num_wkrs, int32_t rows_per_buffer, std::string file_dir, int32_t queue_size,
-                             bool recursive, bool do_decode, const std::set<std::string> &exts,
-                             const std::map<std::string, int32_t> &map, std::unique_ptr<DataSchema> data_schema,
-                             std::shared_ptr<SamplerRT> sampler)
-    : MappableLeafOp(num_wkrs, queue_size, std::move(sampler), rows_per_buffer),
+ImageFolderOp::ImageFolderOp(int32_t num_wkrs, std::string file_dir, int32_t queue_size, bool recursive, bool do_decode,
+                             const std::set<std::string> &exts, const std::map<std::string, int32_t> &map,
+                             std::unique_ptr<DataSchema> data_schema, std::shared_ptr<SamplerRT> sampler)
+    : MappableLeafOp(num_wkrs, queue_size, std::move(sampler)),
       folder_path_(file_dir),
       recursive_(recursive),
       decode_(do_decode),
@@ -122,7 +119,7 @@ Status ImageFolderOp::PrescanMasterEntry(const std::string &filedir) {
   return Status::OK();
 }
 
-// Load 1 TensorRow (image,label) using 1 ImageLabelPair. 1 function call produces 1 TensorTow in a DataBuffer
+// Load 1 TensorRow (image,label) using 1 ImageLabelPair. 1 function call produces 1 TensorTow
 Status ImageFolderOp::LoadTensorRow(row_id_type row_id, TensorRow *trow) {
   ImageLabelPair pairPtr = image_label_pairs_[row_id];
   std::shared_ptr<Tensor> image, label;
@@ -265,7 +262,7 @@ Status ImageFolderOp::LaunchThreadsAndInitOp() {
   // The following code launch 3 threads group
   // 1) A thread that walks all folders and push the folder names to a util:Queue folder_name_queue_.
   // 2) Workers that pull foldername from folder_name_queue_, walk it and return the sorted images to image_name_queue
-  // 3) Launch main workers that load DataBuffers by reading all images
+  // 3) Launch main workers that load TensorRows by reading all images
   RETURN_IF_NOT_OK(
     tree_->AllTasks()->CreateAsyncTask("walk dir", std::bind(&ImageFolderOp::StartAsyncWalk, this), nullptr, id()));
   RETURN_IF_NOT_OK(tree_->LaunchWorkers(num_workers_,

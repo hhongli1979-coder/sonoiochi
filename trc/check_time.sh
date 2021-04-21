@@ -37,9 +37,9 @@ adb_cmd=$(cat <<-ENDM
         --inDataFile=${model_name}_input1.bin,${model_name}_input2.bin \
         --expectedDataFile=${model_name}_output \
         --exportFile=${tmp_dir}/${model_name}_train_exported.ms \
-        --timeProfiling=true \
+        --timeProfiling=false \
         --layerCheckSum=false \
-	    --enableFp16=${enableFp16} \
+	--enableFp16=${enableFp16} \
         --numThreads=${threads}
 ENDM
    )

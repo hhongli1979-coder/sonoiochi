@@ -8,7 +8,7 @@ set(CCSRC_SRC
         )
 
 include(${TOP_DIR}/cmake/external_libs/glog.cmake)
-
+include_directories(${TOP_DIR}/mindspore/ccsrc/backend/kernel_compiler/cpu)
 file(GLOB OPS_SRC ${CMAKE_CURRENT_SOURCE_DIR}/../../src/ops/*.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../src/ops/populate/*.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/ops/*.cc
@@ -35,6 +35,7 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ../optimizer/common/node_pass_extends.cc
         ../optimizer/common/pass_manager_extends.cc
         ../optimizer/common/gllo_utils.cc
+        ../optimizer/common/format_utils.cc
         ../optimizer/fusion/conv_biasadd_fusion.cc
         ../optimizer/fusion/conv_activation_fusion.cc
         ../optimizer/fusion/conv_tuple_activation_fusion.cc
@@ -81,6 +82,9 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ../optimizer/graph/functionalize_cond.cc
         ../optimizer/graph/inputs_adjust_pass.cc
         ../optimizer/graph/primitive_adjust_pass.cc
+        ../optimizer/graph/unify_format_pass.cc
+        ../optimizer/graph/node_infershape.cc
+        ../optimizer/graph/transpose_strategy.cc
         )
 
 add_subdirectory(../anf_exporter anf_exporter)
@@ -107,13 +111,15 @@ set(LITE_SRC
         ${SRC_DIR}/tensorlist.cc
         ${SRC_DIR}/kernel_registry.cc
         ${SRC_DIR}/lite_kernel.cc
+        ${SRC_DIR}/lite_kernel_util.cc
         ${SRC_DIR}/scheduler.cc
         ${SRC_DIR}/sub_graph_kernel.cc
+        ${SRC_DIR}/sub_graph_split.cc
         ${SRC_DIR}/lite_session.cc
         ${SRC_DIR}/executor.cc
         ${SRC_DIR}/lite_model.cc
         ${SRC_DIR}/errorcode.cc
-        ${SRC_DIR}/dequant.cc
+        ${SRC_DIR}/weight_decoder.cc
         ${SRC_DIR}/huffman_decode.cc
         ${SRC_DIR}/ops/ops_utils.cc
         ${SRC_DIR}/ops/ops_def.cc
@@ -143,20 +149,20 @@ endif()
 set(ARM_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../src/runtime/kernel/arm)
 file(GLOB KERNEL_SRC
         ${ARM_DIR}/base/*.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../nnacl/*.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../nnacl/fp32/*.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../nnacl/infer/*.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../nnacl/int8/*.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../nnacl/base/*.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../nnacl/quantization/*.c
+        ${NNACL_DIR}/*.c
+        ${NNACL_DIR}/fp32/*.c
+        ${NNACL_DIR}/infer/*.c
+        ${NNACL_DIR}/int8/*.c
+        ${NNACL_DIR}/base/*.c
+        ${NNACL_DIR}/quantization/*.c
         ${ARM_DIR}/fp32/*.cc
         ${ARM_DIR}/int8/*.cc
         )
 
 if(PLATFORM_ARM64)
     # assembly
-    file(GLOB ASSEMBLY_SRC ${CMAKE_CURRENT_SOURCE_DIR}/../../nnacl/assembly/arm64/*.s
-            ${CMAKE_CURRENT_SOURCE_DIR}/../../nnacl/assembly/arm64/*.S)
+    file(GLOB ASSEMBLY_SRC ${NNACL_DIR}/assembly/arm64/*.s
+            ${NNACL_DIR}/assembly/arm64/*.S)
     set_property(SOURCE ${ASSEMBLY_SRC} PROPERTY LANGUAGE C)
     set(KERNEL_SRC ${KERNEL_SRC} ${ASSEMBLY_SRC})
 endif()

@@ -18,15 +18,13 @@
 #include <algorithm>
 #include <cstdint>
 #include <iomanip>
-#include <limits>
 #include <utility>
 
 #include "utils/ms_utils.h"
 #include "minddata/dataset/core/config_manager.h"
 #include "minddata/dataset/include/constants.h"
 #include "minddata/dataset/core/global_context.h"
-#include "minddata/dataset/engine/data_buffer.h"
-#include "minddata/dataset/engine/datasetops/dataset_op.h"
+
 #include "minddata/dataset/engine/datasetops/source/sampler/sequential_sampler.h"
 #include "minddata/dataset/engine/db_connector.h"
 #include "minddata/dataset/engine/execution_tree.h"
@@ -50,7 +48,6 @@ MindRecordOp::Builder::Builder() : build_dataset_file_({}) {
 
   std::shared_ptr<ConfigManager> cfg = GlobalContext::config_manager();
   build_num_mind_record_workers_ = kDefaultMindRecordWorkers;
-  build_rows_per_buffer_ = cfg->rows_per_buffer();
   build_op_connector_queue_size_ = cfg->op_connector_size();
   builder_num_workers_ = 0;
   build_load_dataset_ = false;
@@ -114,13 +111,12 @@ MindRecordOp::MindRecordOp(int32_t num_mind_record_workers, std::vector<std::str
                            int32_t op_connector_queue_size, const std::vector<std::string> &columns_to_load,
                            const std::vector<std::shared_ptr<ShardOperator>> &operators, int64_t num_padded,
                            const mindrecord::json &sample_json, const std::map<std::string, std::string> &sample_bytes)
-    : MappableLeafOp(num_mind_record_workers, op_connector_queue_size, std::make_shared<SequentialSamplerRT>(0, 0), 1),
+    : MappableLeafOp(num_mind_record_workers, op_connector_queue_size, std::make_shared<SequentialSamplerRT>(0, 0)),
       dataset_file_(dataset_file),
       load_dataset_(load_dataset),
       columns_to_load_(columns_to_load),
       operators_(operators),
       num_mind_record_workers_(num_mind_record_workers),
-      buffers_needed_(0),
       ended_worker_(0),
       num_padded_(num_padded),
       sample_json_(sample_json),
@@ -208,8 +204,8 @@ void MindRecordOp::Print(std::ostream &out, bool show_all) const {
     for (auto &file : dataset_file_) {
       out << file << " ";
     }
-    out << "\nNumber of rows : " << num_rows_ << "\nNumber of buffers : " << buffers_needed_
-        << "\nNumber of ShardReader workers : " << num_mind_record_workers_ << "\n\n";
+    out << "\nNumber of rows : " << num_rows_ << "\nNumber of ShardReader workers : " << num_mind_record_workers_
+        << "\n\n";
   }
 }
 
@@ -238,7 +234,7 @@ Status MindRecordOp::WorkerEntry(int32_t worker_id) {
       continue;
     }
 
-    // load data buffer
+    // load TensorRow
     std::vector<int64_t> keys;
     RETURN_IF_NOT_OK(io_block->GetKeys(&keys));
     if (keys.empty() == true) {
@@ -253,7 +249,7 @@ Status MindRecordOp::WorkerEntry(int32_t worker_id) {
     const uint64_t row_id = keys[0];
     TensorRow fetched_row;
 
-    // Get the next buffer. Push it up to the output connector.
+    // Get the next row. Push it up to the output connector.
     if (row_id % LOG_INTERVAL == 0) {
       MS_LOG(DEBUG) << "MindRecord operator consumed row " << row_id << " by worker " << worker_id << ".";
     }
@@ -383,7 +379,7 @@ Status MindRecordOp::LaunchThreadsAndInitOp() {
   if (shard_reader_->Launch(true) == MSRStatus::FAILED) {
     RETURN_STATUS_UNEXPECTED("MindRecordOp launch failed.");
   }
-  // Launch main workers that load DataBuffers by reading all images
+  // Launch main workers that load TensorRows by reading all images
   RETURN_IF_NOT_OK(
     tree_->LaunchWorkers(num_workers_, std::bind(&MindRecordOp::WorkerEntry, this, std::placeholders::_1), "", id()));
   num_rows_ = shard_reader_->GetNumRows();

@@ -476,7 +476,7 @@ STATUS TFModelParser::ConvertGraphInputsAndConsts(
 FuncGraphPtr paserTfFuction() { return nullptr; }
 FuncGraphPtr TFModelParser::Parse(const std::string &modelFile, const std::string &weightFile,
                                   const QuantType &quantType) {
-  NoSupportOp::GetInstance()->SetFmkType("TF");
+  NotSupportOp::GetInstance()->set_fmk_type("TF");
   auto status = ValidateFileStr(modelFile, ".pb");
   if (status != RET_OK) {
     MS_LOG(ERROR) << "INPUT ILLEGAL: modelFile must be *.pb";
@@ -888,7 +888,7 @@ STATUS TFModelParser::ConvertOps(const tensorflow::NodeDef &node_def,
   MS_LOG(INFO) << "parse op : " << op_type;
   auto node_parser = TFNodeParserRegistry::GetInstance()->GetNodeParser(op_type);
   if (node_parser == nullptr) {
-    NoSupportOp::GetInstance()->InsertOp(op_type);
+    NotSupportOp::GetInstance()->InsertOp(op_type);
     MS_LOG(ERROR) << "cannot find node parser: " << node_def.name() << " in "
                   << func_graph_ptr->get_attr("graph_name")->ToString();
     return RET_NOT_FIND_OP;
@@ -953,7 +953,23 @@ STATUS TFModelParser::ConvertOps(const tensorflow::NodeDef &node_def,
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Convert output tensors for " << anf_node->fullname_with_scope() << " failed.";
   }
+
+  status = ConvertQuantParams(inputs.size() - 1, output_size, primitiveC);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "Convert quant params for " << anf_node->fullname_with_scope() << " failed.";
+  }
   return status;
+}
+
+STATUS TFModelParser::ConvertQuantParams(const size_t &input_size, const size_t &output_size,
+                                         ops::PrimitiveC *primitive_c) {
+  if (primitive_c == nullptr) {
+    MS_LOG(ERROR) << "primitive_c is null, get quant params failed.";
+    return RET_NULL_PTR;
+  }
+  auto quant_params_holder = std::make_shared<QuantParamHolder>(input_size, output_size);
+  primitive_c->AddAttr("quant_params", quant_params_holder);
+  return RET_OK;
 }
 
 STATUS TFModelParser::ConvertRootGraphOutputs() {
