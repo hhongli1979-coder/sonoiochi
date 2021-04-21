@@ -200,7 +200,7 @@ int TrainSession::ExecKernels(const KernelCallBack &before, const KernelCallBack
 
 
 int TrainSession::CopyTensor(Tensor *tensor, TypeId dst_data_type) {
-#ifdef ENABLE_ARM64
+#ifdef ENABLE_FP16
   MS_ASSERT(tensor != nullptr);
   std::vector<TypeId> valid_type = {kNumberTypeFloat32, kNumberTypeFloat16, kNumberTypeFloat};
   std::vector<TypeId> fp32_type = {kNumberTypeFloat32, kNumberTypeFloat};
@@ -283,7 +283,6 @@ int TrainSession::MixBitExecKernels(const KernelCallBack &before, const KernelCa
     MS_LOG(ERROR) << "CheckInputs failed";
     return ret;
   }
-float *w_addr = nullptr;
 
   for (auto *kernel : run_kernels) {
     MS_ASSERT(nullptr != kernel);
