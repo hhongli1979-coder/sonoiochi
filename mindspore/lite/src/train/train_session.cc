@@ -461,7 +461,7 @@ int TrainSession::SetLossName(std::string loss_name) {
   }
   return RET_OK;
 }
-int TrainSession::ExportLite(std::string file_name) {
+int TrainSession::ExportLiteInferenceModel(std::string file_name) {
   Eval();
   TrainExport texport(file_name, model_);
   return texport.Export(inference_kernels_, tensors_, GetOutputTensorNames());

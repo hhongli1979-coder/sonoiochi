@@ -87,7 +87,7 @@ class TrainSession : virtual public session::TrainSession, virtual public lite::
     }
     return outputs;
   }
-  int ExportLite(std::string file_name) override;
+  int ExportLiteInferenceModel(std::string file_name) override;
 
  protected:
   void AllocWorkSpace();

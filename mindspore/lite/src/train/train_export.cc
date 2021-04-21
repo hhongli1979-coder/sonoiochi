@@ -97,13 +97,13 @@ std::unique_ptr<schema::CNodeT> TrainExport::CreateCNode(const mindspore::kernel
 
 int TrainExport::Export(const std::vector<mindspore::kernel::LiteKernel *> &kernels,
                         const std::vector<mindspore::lite::Tensor *> &tensors,
-                        const std::vector<std::string> output_names) {
+                        const std::vector<std::string> &output_names) {
   std::map<size_t, size_t> remap;
   std::vector<size_t> map_index;
   std::set<size_t> out_set;
   int tensor_idx = 0;
   auto meta_graph = std::make_unique<schema::MetaGraphT>();
-  meta_graph->fmkType = 0;
+  meta_graph->fmkType = 3;
   meta_graph->name = model_->name_;
   meta_graph->version = model_->version_;
   for (const auto kernel : kernels) {

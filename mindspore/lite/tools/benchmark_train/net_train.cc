@@ -481,7 +481,7 @@ int NetTrain::RunExportedNetLite(std::string file_name) {
   std::string model_name = file_name.substr(file_name.find_last_of(DELIM_SLASH) + 1);
 
   MS_LOG(INFO) << "start reading exported model file";
-  std::cout << "start reading exported model file" << std::endl;
+  std::cout << "reading " << file_name << std::endl;
   auto context = std::make_shared<Context>();
   if (context == nullptr) {
     MS_LOG(ERROR) << "New context failed while running " << model_name.c_str();
@@ -640,21 +640,22 @@ int NetTrain::RunNetTrain() {
       std::cout << "Run Exported model error: " << status << std::endl;
       return status;
     }
-  }
-  if (!flags_->inference_file_.empty()) {
-    status = session_->ExportLite(flags_->inference_file_);
-    if (status != RET_OK) {
-      MS_LOG(ERROR) << "Save model error: " << status;
-      std::cout << "Save model error: " << status << std::endl;
-      return status;
-    }
-    delete session_;
-    session_ = nullptr;
-    status = RunExportedNetLite(flags_->inference_file_ + ".ms");
-    if (status != RET_OK) {
-      MS_LOG(ERROR) << "Running saved model error: " << status;
-      std::cout << "Running saved model error: " << status << std::endl;
-      return status;
+  } else {
+    if (!flags_->inference_file_.empty()) {
+      status = session_->ExportLiteInferenceModel(flags_->inference_file_);
+      if (status != RET_OK) {
+        MS_LOG(ERROR) << "Save model error: " << status;
+        std::cout << "Save model error: " << status << std::endl;
+        return status;
+      }
+      delete session_;
+      session_ = nullptr;
+      status = RunExportedNetLite(flags_->inference_file_ + ".ms");
+      if (status != RET_OK) {
+        MS_LOG(ERROR) << "Running saved model error: " << status;
+        std::cout << "Running saved model error: " << status << std::endl;
+        return status;
+      }
     }
   }
   return RET_OK;

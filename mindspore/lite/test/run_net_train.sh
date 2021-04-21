@@ -70,16 +70,15 @@ function Run_x86() {
     export LD_LIBRARY_PATH=${LD_LIBRARY_PATH}:./train/lib:./train/minddata/lib:./train/minddata/third_party/libjpeg-turbo/lib
     # Run mindspore converted train models:
     fail=0
-    if [[ $save_lite == 1 ]]; then
-      export_lite="--inferenceFile=${ms_models_path}/${model_name}_infer"
-    fi
     while read line; do
         LFS=" " read -r -a line_array <<< ${line}
         model_name=${line_array[0]}
         if [[ $model_name == \#* ]]; then
           continue
         fi
-        
+        if [[ $save_lite == 1 ]]; then
+          export_lite="--inferenceFile=${ms_models_path}/${model_name}_infer"
+        fi
         echo ${model_name}'_train' >> "${run_x86_log_file}"
         ${run_valgrind}./tools/benchmark_train/benchmark_train \
         --modelFile=${ms_models_path}/${model_name}_train.ms \
@@ -100,9 +99,6 @@ function Run_x86() {
 # Gets a parameter - arm64/arm32
 function Run_arm() {
     tmp_dir=/data/local/tmp/benchmark_train_test
-    if [[ $save_lite == 1 ]]; then
-      export_lite="--inferenceFile=${tmp_dir}/${model_name}_infer"
-    fi
     if [ "$1" == arm64 ]; then
         arm_path=${arm64_path}
         process_unit="aarch64"
@@ -160,12 +156,13 @@ function Run_arm() {
         if [[ $model_name == \#* ]]; then
           continue
         fi
-    if [[ "${line_array[1]}" == "noarm32" ]] && [[ "$1" == arm32 ]]; then
+        if [[ "${line_array[1]}" == "noarm32" ]] && [[ "$1" == arm32 ]]; then
           run_result=$1': '${model_name}'_train irrelevant'; echo ${run_result} >> ${run_benchmark_train_result_file}
           continue
-    fi
-  
-
+        fi
+        if [[ $save_lite == 1 ]]; then
+          export_lite="--inferenceFile=${tmp_dir}/${model_name}_infer"
+        fi
         # run benchmark_train test without clib data
         echo ${model_name}'_train' >> "${run_arm_log_file}"
         adb -s ${device_id} push ${train_io_path}/${model_name}_input*.bin ${train_io_path}/${model_name}_output*.bin  /data/local/tmp/benchmark_train_test >> ${adb_push_log_file}
