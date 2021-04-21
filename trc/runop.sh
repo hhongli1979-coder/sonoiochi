@@ -1,6 +1,6 @@
 #!/bin/bash
 base=`git rev-parse --show-toplevel`
-image=mindspore_build:210311
+image=mindspore/mindspore-gpu:1.2.0
 models_path=${base}/trc/ops_test/models_train
 mindir_path=${base}/trc/ops_test/mindir
 docker run --user "$(id -u):$(id -g)" \
