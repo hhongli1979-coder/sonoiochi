@@ -21,6 +21,7 @@ if [ "$?" != "0" ]; then
   echo "failed convert on ${model_name}"
   exit 1
 fi
+<<<<<<< HEAD
  echo "copy file"
  rm -f ${base}/mindspore/lite/test/benchmark_train_test/$1_train.ms
  cp ${models_path}/$1_train.mindir.ms ${base}/mindspore/lite/test/benchmark_train_test/$1_train.ms
@@ -28,6 +29,11 @@ fi
 
 =======
 >>>>>>> origin/tod
+=======
+echo "copy file"
+rm -f ${base}/mindspore/lite/test/benchmark_train_test/$1_train.ms
+cp ${models_path}/$1_train.mindir.ms ${base}/mindspore/lite/test/benchmark_train_test/$1_train.ms
+>>>>>>> fbd0e29d777d60e52986de28cb3b7503cd842e93
 if [ "$?" != "0" ]; then
 echo "copy failed"
 exit 1

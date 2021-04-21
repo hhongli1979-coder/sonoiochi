@@ -165,14 +165,11 @@ void printTensor(const Tensor *tensor) {
   int size = (tensor->data()) ? tensor->data()->size() : 0;
   int min = std::min(size / static_cast<int>(sizeof(float)), 5);
   std::cout << "size: " << size << std::endl;
-  for (int i = 0; i < min; i++) {
-    for (int j = 0; j < 4; j++) val.b[j] = tensor->data()->Get(i * 4 + j);
-    if (tensor->dataType() == mindspore::kNumberTypeFloat32)
-      std::cout << val.x << " ";
-    else
-      std::cout << val.i << " ";
-  }
-  std::cout << "\n";
+    if (tensor->dataType() == mindspore::kNumberTypeFloat32) {
+      const auto val = reinterpret_cast<const float *>(tensor->data()->data());
+      for (int i = 0; i < min; i++) std::cout << val[i] << " ";
+      std::cout << "\n";
+    }
 }
 
 int main(int argc, char **argv) {
@@ -195,6 +192,8 @@ int main(int argc, char **argv) {
   auto metaGraph = mindspore::schema::GetMetaGraph(data);
 
   std::cout << "network : =========\n ";
+  std::cout << "name :" << metaGraph->name() << "\n";
+  std::cout << "format: " << metaGraph->fmkType() << "\n";
   std::cout << "inputs:";
   if (metaGraph->inputIndex() != nullptr) {
     std::cout << "#" << metaGraph->inputIndex()->size() << "\n";
@@ -206,6 +205,7 @@ int main(int argc, char **argv) {
   }
   std::cout << "\noutputs:";
   if (metaGraph->outputIndex()) {
+    std::cout << "#" << metaGraph->outputIndex()->size() << "\n";
     for (int i = 0; i < metaGraph->outputIndex()->size(); i++) {
       std::cout << " " << metaGraph->outputIndex()->Get(i);
     }

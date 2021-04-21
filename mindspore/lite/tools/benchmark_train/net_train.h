@@ -77,6 +77,7 @@ class MS_API NetTrainFlags : public virtual FlagParser {
     AddFlag(&NetTrainFlags::layer_checksum_, "layerCheckSum", "layer output checksum print (debug)", false);
     AddFlag(&NetTrainFlags::enable_fp16_, "enableFp16", "Enable float16", false);
     AddFlag(&NetTrainFlags::loss_name_, "lossName", "loss layer name", "");
+    AddFlag(&NetTrainFlags::inference_file_, "inferenceFile", "MS file to export inference model", "");
   }
 
   ~NetTrainFlags() override = default;
@@ -109,6 +110,7 @@ class MS_API NetTrainFlags : public virtual FlagParser {
   bool layer_checksum_ = false;
   std::vector<std::vector<int64_t>> resize_dims_;
   std::string loss_name_ = "";
+  std::string inference_file_ = "";
 };
 
 class MS_API NetTrain {
@@ -209,6 +211,9 @@ class MS_API NetTrain {
   int MarkAccuracy();
 
  private:
+  int RunExportedNetLite(std::string file_name);
+  int MarkAccuracyLite(const std::unique_ptr<session::LiteSession> &lite_session);
+  int CompareOutputLite(const std::unique_ptr<session::LiteSession> &lite_session);
   NetTrainFlags *flags_;
   session::TrainSession *session_ = nullptr;
   std::vector<mindspore::tensor::MSTensor *> ms_inputs_;

@@ -115,6 +115,10 @@ class TrainSession : public session::LiteSession {
     loss_name_ = loss_name;
     return mindspore::lite::RET_OK;
   }
+  /// \brief Save model for inference (LiteSession)
+  /// \param[in] fb_name pretrained model file name prefix. '.ms' is added as extension.
+  /// \return STATUS as an error code of the set operation, STATUS is defined in errorcode.h
+  virtual int ExportLiteInferenceModel(std::string fb_name) { return mindspore::lite::RET_OK; }
 
  protected:
   bool train_mode_ = false;

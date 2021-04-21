@@ -11,9 +11,9 @@ sys.path.append('../utils')
 from train_utils import saveInOut, TrainWrap
 
 model_zoo_path=os.environ['CLOUD_MODEL_ZOO']
-sys.path.append(model_zoo_path + 'official/cv/lenet/src/')
+sys.path.append(model_zoo_path)
 
-from lenet import LeNet5
+from official.cv.lenet.src.lenet import LeNet5
 
 M.context.set_context(mode=M.context.PYNATIVE_MODE,device_target="GPU", save_graphs=False)
 
@@ -137,7 +137,7 @@ optimizer = M.nn.Adam(n.trainable_params(),eps=1e-2)
 
 net = TrainWrap(n, loss_fn, optimizer)
 
-
+export(n,x,file_name="lenet_fwd", file_format='MINDIR')
 export(net, x, label, file_name="lenet_train", file_format='MINDIR')
 
 saveInOut("../train_io/lenet", x, label, n, net, sparse=False, epoch=epoch_num)

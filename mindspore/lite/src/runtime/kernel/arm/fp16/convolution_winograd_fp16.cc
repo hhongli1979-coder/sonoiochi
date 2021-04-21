@@ -240,11 +240,6 @@ int ConvolutionWinogradFP16CPUKernel::Eval() {
   LiteKernel::Eval();
   if (is_trainable()) {
     repack_ = true;
-    // auto ret = InitWeightBias();
-    // if (ret != 0) {
-    //   MS_LOG(ERROR) << "ConvolutionWinogradFP16 repack weight failure";
-    //   return RET_ERROR;
-    // }
   }
   return RET_OK;
 }
