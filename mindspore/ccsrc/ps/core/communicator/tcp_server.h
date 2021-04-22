@@ -22,6 +22,8 @@
 #include <event2/event.h>
 #include <event2/listener.h>
 #include <event2/thread.h>
+#include <event2/bufferevent_ssl.h>
+#include "ps/core/communicator/ssl_wrapper.h"
 
 #include <exception>
 #include <functional>
@@ -38,6 +40,7 @@
 #include "ps/core/cluster_metadata.h"
 #include "utils/convert_utils_base.h"
 #include "ps/core/comm_util.h"
+#include "ps/constants.h"
 
 namespace mindspore {
 namespace ps {
