@@ -120,6 +120,8 @@ class PlateauLRReduce(Callback):
             self.is_plateau = lambda current, last: np.less(current, last + self.min_delta)
             self.last_value = -np.Inf
             self.mode = 'max'
+        if self.is_train and self.mode == 'max' and self.model is None:
+            raise ValueError('No model provided.')
 
     def _reduce_learn_rate(self, cb_params):
         self.curr_lr = self.curr_lr * self.factor
