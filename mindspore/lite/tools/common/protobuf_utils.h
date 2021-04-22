@@ -31,7 +31,7 @@ bool ReadProtoFromCodedInputStream(google::protobuf::io::CodedInputStream *coded
 
 STATUS ReadProtoFromText(const char *file, google::protobuf::Message *message);
 
-STATUS ReadProtoFromBinaryFile(const char *file, google::protobuf::Message *message);
+STATUS ReadProtoFromBinaryFile(const char *file, google::protobuf::MessageLite *message);
 }  // namespace lite
 }  // namespace mindspore
 

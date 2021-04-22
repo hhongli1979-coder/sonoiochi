@@ -28,7 +28,7 @@ static const int PROTO_READ_BYTES_LIMIT = INT_MAX;  // Max size of 2 GB minus 1 
 static const int WARNING_THRESHOLD = 536870912 * 2;
 
 bool ReadProtoFromCodedInputStream(google::protobuf::io::CodedInputStream *coded_stream,
-                                   google::protobuf::Message *proto) {
+                                   google::protobuf::MessageLite *proto) {
   if (proto == nullptr) {
     MS_LOG(ERROR) << "incorrect parameter. nullptr == proto";
     return false;
@@ -67,7 +67,7 @@ STATUS ReadProtoFromText(const char *file, google::protobuf::Message *message) {
   return RET_OK;
 }
 
-STATUS ReadProtoFromBinaryFile(const char *file, google::protobuf::Message *message) {
+STATUS ReadProtoFromBinaryFile(const char *file, google::protobuf::MessageLite *message) {
   if (file == nullptr || message == nullptr) {
     return RET_ERROR;
   }
