@@ -121,6 +121,9 @@ class PlateauLRReduce(Callback):
     def in_cool_down_term(self):
         return self.cool_down_num > 0
 
+    def begin(self, run_context):
+        self._check_and_init()
+
     def epoch_end(self, run_context):
         cb_params = run_context.original_args()
         self.curr_lr = float(np.array2string(cb_params.optimizer.learning_rate.asnumpy()))
