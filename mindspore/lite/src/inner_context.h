@@ -28,6 +28,7 @@ namespace mindspore::lite {
 struct InnerContext : public Context {
  public:
   struct ThreadPool *thread_pool_ = nullptr;
+  bool subgraph_split_ = false;
 
  public:
   InnerContext() = default;

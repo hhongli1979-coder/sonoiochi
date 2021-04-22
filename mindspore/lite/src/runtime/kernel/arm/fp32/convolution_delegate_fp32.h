@@ -38,7 +38,10 @@ class ConvolutionDelegateCPUKernel : public InnerKernel {
   };
   int Init() override;
   int ReSize() override;
-  int Run() override { return conv_kernel_->Run(); }
+  int Run() override {
+    conv_kernel_->set_in_tensor(in_tensors_.at(0), 0);
+    return conv_kernel_->Run();
+  }
 
  protected:
   int GetWeightAndBias();

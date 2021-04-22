@@ -63,7 +63,7 @@ void MindrtExecutor::PrepareOutputData(const std::vector<kernel::LiteKernel *> &
 
 int MindrtExecutor::Prepare(const std::vector<kernel::LiteKernel *> &kernels, const std::vector<Tensor *> &inputs,
                             const std::vector<Tensor *> &outputs) {
-  auto ret = MindrtInit();
+  auto ret = MindrtInit(kernels[0]->Context()->subgraph_split_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "MindrtInit failed";
     return ret;
@@ -77,6 +77,10 @@ int MindrtExecutor::Prepare(const std::vector<kernel::LiteKernel *> &kernels, co
   PrepareInputData(kernels, inputs);
 
   PrepareOutputData(kernels, outputs);
+
+  for (auto actor : op_actors_) {
+    actor->LiteActorInit(&op_actors_);
+  }
 
   return RET_OK;
 }
@@ -99,5 +103,4 @@ int MindrtExecutor::Run(const std::vector<Tensor *> &in_tensors, const std::vect
 
   return MindrtRun<Tensor>(input_data_, &output_data_, &before, &after);
 }
-
 }  // namespace mindspore::lite
