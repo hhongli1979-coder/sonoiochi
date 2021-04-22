@@ -313,13 +313,13 @@ ActorSet *GraphScheduler::Transform(const std::vector<KernelGraphPtr> &graphs,
                                     const std::vector<tensor::TensorPtr> *input_tensors,
                                     GraphExecutionStrategy strategy, const std::vector<AnfNodePtr> &control_nodes) {
   ActorSetPtr actor_set;
+  Initialize();
   for (unsigned int i = 0; i < graphs.size(); ++i) {
     auto graph = graphs[i];
     auto device_context = device_contexts[i];
     MS_EXCEPTION_IF_NULL(graph);
     MS_LOG(INFO) << "Graph(" << graph->ToString() << ") transforms actor begin.";
 
-    Initialize();
     PersistDeviceTensor(graph);
     actor_set = Build(graph, device_context, control_nodes);
     graph_to_actors_.emplace(graph, actor_set);
@@ -469,7 +469,8 @@ ActorSet *GraphScheduler::Fetch(const KernelGraphPtr &graph) const {
   }
 }
 
-ActorSetPtr GraphScheduler::Build(const KernelGraphPtr &graph, const DeviceContext *device_context,
+ActorSetPtr GraphScheduler::Build(const std::vector<KernelGraphPtr> &graph,
+                                  const std::vector<DeviceContext *> device_context,
                                   const std::vector<AnfNodePtr> &control_nodes) {
   auto actor_set = std::make_shared<ActorSet>();
   MS_EXCEPTION_IF_NULL(actor_set);

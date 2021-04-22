@@ -96,7 +96,7 @@ class GraphScheduler {
   DISABLE_COPY_AND_ASSIGN(GraphScheduler);
 
   // Transform the nodes of graph to actors.
-  ActorSetPtr Build(const KernelGraphPtr &graph, const DeviceContext *device_context,
+  ActorSetPtr Build(const std::vector<KernelGraphPtr> &graph, const std::vector<DeviceContext *> device_context,
                     const std::vector<AnfNodePtr> &control_nodes);
   // Link actors to DAG through the edge connection of graph and graph execution strategy.
   void Link(ActorSet *actor_set, const KernelGraphPtr &graph, GraphExecutionStrategy strategy);
