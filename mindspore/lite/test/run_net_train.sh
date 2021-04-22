@@ -76,13 +76,15 @@ function Run_x86() {
         if [[ $model_name == \#* ]]; then
           continue
         fi
-        
+        if [[ $save_lite == 1 ]]; then
+          export_lite="--inferenceFile=${ms_models_path}/${model_name}_infer"
+        fi
         echo ${model_name}'_train' >> "${run_x86_log_file}"
         ${run_valgrind}./tools/benchmark_train/benchmark_train \
         --modelFile=${ms_models_path}/${model_name}_train.ms \
         --inDataFile=${train_io_path}/${model_name}_input1.bin,${train_io_path}/${model_name}_input2.bin \
         --expectedDataFile=${train_io_path}/${model_name}_output >> "${run_x86_log_file}" \
-        --epochs=${epoch_num} --numThreads=${threads}
+        --epochs=${epoch_num} --numThreads=${threads} ${export_lite}
         if [ $? = 0 ]; then
             run_result='x86: '${model_name}'_train pass'; echo ${run_result} >> ${run_benchmark_train_result_file}
         else
@@ -154,12 +156,13 @@ function Run_arm() {
         if [[ $model_name == \#* ]]; then
           continue
         fi
-    if [[ "${line_array[1]}" == "noarm32" ]] && [[ "$1" == arm32 ]]; then
+        if [[ "${line_array[1]}" == "noarm32" ]] && [[ "$1" == arm32 ]]; then
           run_result=$1': '${model_name}'_train irrelevant'; echo ${run_result} >> ${run_benchmark_train_result_file}
           continue
-    fi
-  
-
+        fi
+        if [[ $save_lite == 1 ]]; then
+          export_lite="--inferenceFile=${tmp_dir}/${model_name}_infer"
+        fi
         # run benchmark_train test without clib data
         echo ${model_name}'_train' >> "${run_arm_log_file}"
         adb -s ${device_id} push ${train_io_path}/${model_name}_input*.bin ${train_io_path}/${model_name}_output*.bin  /data/local/tmp/benchmark_train_test >> ${adb_push_log_file}
@@ -178,7 +181,7 @@ function Run_arm() {
         --modelFile=${model_name}_train.ms \
         --inDataFile=${tmp_dir}/${model_name}_input1.bin,${tmp_dir}/${model_name}_input2.bin \
         --expectedDataFile=${tmp_dir}/${model_name}_output \
-        --numThreads=${threads}
+        --numThreads=${threads} ${export_lite}
 ENDM
         )
         echo "${adb_cmd}" >> ${run_arm_log_file}
@@ -229,7 +232,7 @@ models_mindspore_train_config=${basepath}/models_ms_train.cfg
 epoch_num=1
 threads=2
 train_io_path=""
-while getopts "r:M:c:m:d:i:e:vt:q:D" opt; do
+while getopts "r:M:c:m:d:i:e:vt:q:DF" opt; do
     case ${opt} in
         r)
            release_path=${OPTARG}
@@ -271,6 +274,8 @@ while getopts "r:M:c:m:d:i:e:vt:q:D" opt; do
         t)
             epoch_num=${OPTARG}
             echo "train epoch num is ${epoch_num}"
+            ;;
+        F)  save_lite=1
             ;;                          
         ?)
             echo "unknown para"
@@ -322,7 +327,7 @@ if [[ $enable_export == 1 ]]; then
     Run_Export
     Print_Result ${export_result_file}
 
-fi    
+fi 
 
 # Write converter result to temp file
 run_converter_log_file=${logs_path}/run_converter_log.txt

@@ -38,26 +38,15 @@
 #include "src/runtime/kernel/arm/fp32_grad/convolution.h"
 #include "src/runtime/kernel/arm/fp32/batchnorm_fp32.h"
 #include "src/common/tensor_util.h"
+#ifdef ENABLE_FP16
 #include "src/runtime/kernel/arm/fp16/fp16_op_handler.h"
+#endif
+#include "src/train/train_utils.h"
+#include "src/train/train_export.h"
 
 namespace mindspore {
 namespace lite {
 
-static size_t TSFindTensor(const std::vector<lite::Tensor *> &where, const lite::Tensor *searchParameter) {
-  for (size_t i = 0; i < where.size(); i++) {
-    if (where[i] == searchParameter) {
-      return i;
-    }
-  }
-  return where.size();
-}
-
-static kernel::LiteKernel *TSFindKernel(const std::vector<kernel::LiteKernel *> &where,
-                                        const std::string &searchParameter) {
-  auto it = std::find_if(where.begin(), where.end(),
-                         [&searchParameter](const kernel::LiteKernel *k) { return (k->name() == searchParameter); });
-  return *it;
-}
 TrainSession::TrainSession() {
 #ifdef ENABLE_V0
   if (VersionManager::GetInstance()->CheckV0Schema()) {
@@ -127,7 +116,8 @@ void TrainSession::CompileMixBitTraining(lite::Model *model) {
     } else {
       node->prefer_type_ = kNumberTypeFloat16;
     }
-    MS_LOG(DEBUG) << "Debug: " << node_name << ((node->prefer_type_ == kNumberTypeFloat16)? " fp16" : " fp32") << std::endl;
+    MS_LOG(DEBUG) << "Debug: " << node_name << ((node->prefer_type_ == kNumberTypeFloat16) ? " fp16" : " fp32")
+                  << std::endl;
     inputs.clear();
   }
   return;
@@ -641,6 +631,11 @@ int TrainSession::SetLossName(std::string loss_name) {
   }
   return RET_OK;
 }
+int TrainSession::ExportLiteInferenceModel(std::string file_name) {
+  Eval();
+  TrainExport texport(file_name, model_);
+  return texport.Export(inference_kernels_, tensors_, GetOutputTensorNames());
+}
 }  // namespace lite
 
 session::TrainSession *session::TrainSession::CreateSession(mindspore::lite::Model *model, lite::Context *context,
@@ -679,4 +674,5 @@ session::TrainSession *session::TrainSession::CreateSession(mindspore::lite::Mod
 
   return session;
 }
+
 }  // namespace mindspore

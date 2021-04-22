@@ -160,13 +160,6 @@ int ConvolutionFP16CPUKernel::Run() {
       }
       repack_ = false;
   }
-  // if (IsTrain() && is_trainable()) {
-  //   auto ret = InitWeightBias();
-  //   if (ret != 0) {
-  //     MS_LOG(ERROR) << "ConvolutionFp16 repack weight failure";
-  //     return RET_ERROR;
-  //   }
-  // }
   ret = ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_, ConvolutionFp16Impl, this,
                        thread_count_);
   if (ret != RET_OK) {
@@ -181,11 +174,6 @@ int ConvolutionFP16CPUKernel::Eval() {
   LiteKernel::Eval();
   if (is_trainable()) {
     repack_ = true;
-    // auto ret = InitWeightBias();
-    // if (ret != 0) {
-    //   MS_LOG(ERROR) << "ConvolutionFp16 repack weight failure";
-    //   return RET_ERROR;
-    // }
   }
   return RET_OK;
 }

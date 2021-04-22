@@ -239,14 +239,7 @@ int Convolution1x1FP16CPUKernel::Run() {
       }
       repack_ = false;
   }
-  // if (IsTrain() && is_trainable()) {
-  //   auto ret = InitWeightBias();
-  //   if (ret != 0) {
-  //     MS_LOG(ERROR) << "Convolution 1x1 fp16 repack weight failure";
-  //     return RET_ERROR;
-  //   }
-  // }
-
+  
   for (int batch_index = 0; batch_index < conv_param_->input_batch_; batch_index++) {
     output_ptr_ = output_data + batch_index * matmul_param_->row_ * matmul_param_->col_;
     float16_t *batch_in =
@@ -286,11 +279,6 @@ int Convolution1x1FP16CPUKernel::Eval() {
   LiteKernel::Eval();
   if (is_trainable()) {
     repack_ = true;
-    // auto ret = InitWeightBias();
-    // if (ret != 0) {
-    //   MS_LOG(ERROR) << "Convolution 1x1 fp16 repack weight failure";
-    //   return RET_ERROR;
-    // }
   }
   return RET_OK;
 }

@@ -40,12 +40,9 @@ if [[ "${no_compile}" != "1" ]]; then
   cp output/mindspore-lite-${version}-train-linux-x64.tar.gz ${base}/trc/system_test/release/ubuntu_x86 || exit 1
   #cp output/mindspore-lite-${version}-converter-linux-x64.tar.gz  ${base}/trc/system_test/release/ubuntu_x86 || exit 1
 fi
-mkdir -p ${base}/trc/system_test/train_io
- 
- 
- 
- pushd ${base}/mindspore/lite/test
 
+mkdir -p ${base}/trc/system_test/train_io
+pushd ${base}/mindspore/lite/test
 if [[ "${create_pb}" == "1" ]]; then
 #    ./run_net_export.sh -m ${base}/trc/system_test -c ${base}/trc/models_ms_train.cfg ${epoch_num}
     cd ${base}/mindspore/lite/examples/export_models
@@ -58,7 +55,7 @@ function run_script() {
     -M ${base}/mindspore/lite/examples/export_models/mindir \
     -c ${base}/trc/models_ms_train.cfg \
     -i ${base}//mindspore/lite/examples/export_models/train_io \
-    -d 66J0218B22000854 -q 2 ${epoch_num} ${valgrind}
+    -d 66J0218B22000854 -q 2 -F ${epoch_num} ${valgrind}
   if [ "$?" == 0 ] ; then
     echo "Execution Success"
   else
