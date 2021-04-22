@@ -232,7 +232,7 @@ HarDNet指的是Harmonic DenseNet: A low memory traffic network，其突出的�
 
   ```bash
   # grep "accuracy:" eval.log
-  accuracy:{'acc':0.777}
+  accuracy:{'acc':0.775}
   ```
 
   注：对于分布式训练后评估，请将checkpoint_path设置为最后保存的检查点文件，如“username/hardnet/result/train_hardnet-150-625.ckpt”。测试数据集的准确性如下：
@@ -281,7 +281,7 @@ HarDNet指的是Harmonic DenseNet: A low memory traffic network，其突出的�
 | 数据集             | ImageNet2012    |
 | batch_size          | 256                         |
 | 输出             | 概率                 |
-| 准确性            | 8卡: 77.71%           |
+| 准确性            | 8卡: 77.7%           |
 
 ## 使用流程
 
