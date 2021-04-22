@@ -442,13 +442,27 @@ class Validator:
 
     @staticmethod
     def check_file_name_by_regular(target, reg=None, flag=re.ASCII, prim_name=None):
-        """Check whether file name is legitimate."""
-        if reg is None:
-            reg = r"^[0-9a-zA-Z\_\-\.\:\/\\]+$"
-        if re.match(reg, target, flag) is None:
+        """
+        Check whether file name is legitimate.
+
+        Args:
+            target (str): The file name need to be verified.
+            reg (str): Type of file name need to be verified, s[None "prefix" "path"]. Default: None
+        """
+        if not isinstance(target, str):
+            raise ValueError("Args file_name {} must be string, please check it".format(target))
+
+        if reg == "prefix":
+            regular = r"^[0-9a-zA-Z\_\-\.\:]+$"
+        else:
+            regular = r"^[0-9a-zA-Z\_\-\.\:\/\\]+$"
+
+        if re.match(regular, target, flag) is None:
             prim_name = f'in `{prim_name}`' if prim_name else ""
             raise ValueError("'{}' {} is illegal, it should be match regular'{}' by flags'{}'".format(
-                target, prim_name, reg, flag))
+                target, prim_name, regular, flag))
+        if reg != "path" and (target.endswith("\\") or target.endswith("/")):
+            raise ValueError("File name cannot be a directory path.")
         return True
 
     @staticmethod

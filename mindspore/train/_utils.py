@@ -77,10 +77,6 @@ def _exec_datagraph(exec_dataset, dataset_size, phase='dataset', create_data_inf
 
 def _make_directory(path: str):
     """Make directory."""
-    if path is None or not isinstance(path, str) or path.strip() == "":
-        logger.error("The path(%r) is invalid type.", path)
-        raise TypeError("Input path is invalid type")
-
     path = os.path.realpath(path)
     logger.debug("The abs path is %r", path)
 

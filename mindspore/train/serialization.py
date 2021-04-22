@@ -602,8 +602,6 @@ def export(net, *inputs, file_name, file_format='AIR', **kwargs):
     """
     logger.info("exporting model file:%s format:%s.", file_name, file_format)
     check_input_data(*inputs, data_class=Tensor)
-    if not isinstance(file_name, str):
-        raise ValueError("Args file_name {} must be string, please check it".format(file_name))
 
     Validator.check_file_name_by_regular(file_name)
     net = _quant_export(net, *inputs, file_format=file_format, **kwargs)
