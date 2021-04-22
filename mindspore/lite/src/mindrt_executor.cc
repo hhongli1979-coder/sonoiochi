@@ -19,16 +19,13 @@
 #include "src/lite_mindrt.h"
 #include "include/errorcode.h"
 #include "src/common/tensor_util.h"
+#include "nnacl/base/cast_base.h"
 
 namespace mindspore::lite {
-
 void MindrtExecutor::PrepareInputData(const std::vector<kernel::LiteKernel *> &kernels,
                                       const std::vector<Tensor *> &inputs) {
   for (size_t i = 0; i < inputs.size(); ++i) {
     for (size_t j = 0; j < kernels.size(); ++j) {
-      if (!kernels[j]->in_kernels().empty()) {
-        continue;
-      }
       auto in_tensor_size = kernels[j]->in_tensors().size();
       for (size_t k = 0; k < in_tensor_size; ++k) {
         if (inputs[i] != kernels[j]->in_tensors()[k]) {
@@ -78,7 +75,27 @@ int MindrtExecutor::Prepare(const std::vector<kernel::LiteKernel *> &kernels, co
 
   PrepareOutputData(kernels, outputs);
 
+  for (auto actor : op_actors_) {
+    actor->LiteActorInit(&op_actors_);
+  }
+
   return RET_OK;
+}
+
+void MindrtExecutor::TransferGraphOutput() {
+  for (auto tensor_map : *output_tensor_map_) {
+    auto dst_tensor = tensor_map.second;
+    auto src_tensor = tensor_map.first;
+    dst_tensor->set_shape(src_tensor->shape());
+    if (src_tensor->data_type() == kNumberTypeFloat16) {
+      Fp16ToFloat32(reinterpret_cast<uint16_t *>(src_tensor->MutableData()),
+                    reinterpret_cast<float *>(dst_tensor->data_c()), dst_tensor->ElementsNum());
+    } else {
+      memcpy(dst_tensor->data_c(), src_tensor->MutableData(), dst_tensor->Size());
+      src_tensor->DecRefCount();
+    }
+  }
+  return;
 }
 
 int MindrtExecutor::Run(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
@@ -97,7 +114,14 @@ int MindrtExecutor::Run(const std::vector<Tensor *> &in_tensors, const std::vect
     tensor->set_ref_count(0);
   }
 
-  return MindrtRun<Tensor>(input_data_, &output_data_, &before, &after);
-}
+  auto ret = MindrtRun<Tensor>(input_data_, &output_data_, &before, &after);
+  if (RET_OK != ret) {
+    MS_LOG(ERROR) << "MindrtRun failed";
+    return ret;
+  }
 
+  TransferGraphOutput();
+
+  return RET_OK;
+}
 }  // namespace mindspore::lite

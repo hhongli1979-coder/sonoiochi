@@ -37,68 +37,12 @@ const constexpr int kSwitchFalsePartialInputIndex = 2;
 
 class LiteOpActor : public OpActor<lite::Tensor> {
  public:
-  explicit LiteOpActor(kernel::LiteKernel *kernel) : OpActor<lite::Tensor>(kernel->name()), kernel_(kernel) {}
+  explicit LiteOpActor(kernel::LiteKernel *kernel) : OpActor<lite::Tensor>(kernel->name()), kernel_(kernel) {
+    inputs_data_.resize(kernel_->in_tensors().size());
+  }
   ~LiteOpActor() override = default;
-  void RunOpData(OpDataPtr<Tensor> inputs, OpContext<Tensor> *context = nullptr) override {
-    auto op_uuid = context->sequential_num_;
-    input_op_datas_[op_uuid].push_back(inputs);
-    inputs_data_.push_back(inputs->data_);
-    if (input_op_datas_[op_uuid].size() < kernel_->in_tensors().size()) {
-      return;
-    }
-
-    CpuBindMode cpu_bind_mode = kernel_->Context()->device_list_.front().device_info_.cpu_device_info_.cpu_bind_mode_;
-    BindThreads(static_cast<const lite::InnerContext *>(kernel_->Context())->thread_pool_, true, cpu_bind_mode);
-
-    int ret = CheckInputData();
-    if (ret != RET_OK) {
-      input_op_datas_.erase(op_uuid);
-      context->SetFailed(ret);
-      return;
-    }
-
-    ret = SetInputData();
-    if (ret != RET_OK) {
-      input_op_datas_.erase(op_uuid);
-      context->SetFailed(ret);
-      return;
-    }
-    for (auto &arrow : output_op_arrows_) {
-      kernel_->out_tensors().at(arrow->from_output_index_)->IncRefCount();
-    }
-
-    ret = RunKernel(*(reinterpret_cast<const KernelCallBack *>(context->kernel_call_back_before_)),
-                    *(reinterpret_cast<const KernelCallBack *>(context->kernel_call_back_after_)));
-    if (ret != RET_OK) {
-      input_op_datas_.erase(op_uuid);
-      context->SetFailed(ret);
-      return;
-    }
-    input_op_datas_.erase(op_uuid);
-    inputs_data_.clear();
-    AsyncOutput(context);
-
-    BindThreads(static_cast<const lite::InnerContext *>(kernel_->Context())->thread_pool_, false, cpu_bind_mode);
-    SetOutputData(context);
-
-    for (auto &input_data : inputs_data_) {
-      input_data->DecRefCount();
-    }
-  }
+  void RunOpData(OpDataPtr<Tensor> inputs, OpContext<Tensor> *context = nullptr) override;
   int CastTensorData(Tensor *dst, Tensor *src);
-  void Init() override {
-    auto ret = CompileArrow();
-    if (ret != RET_OK) {
-      MS_LOG(ERROR) << "CompileArrow failed, name: " << kernel_->name();
-      // do not support return error
-    }
-
-    ret = PrepareOutputData();
-    if (ret != RET_OK) {
-      MS_LOG(ERROR) << "PrepareOutputData failed, name: " << kernel_->name();
-      // do not support return error
-    }
-  }
   virtual int CompileArrow();
   int RunKernel(const KernelCallBack &before, const KernelCallBack &after) {
     auto ret = kernel_->Execute(before, after);
@@ -108,6 +52,7 @@ class LiteOpActor : public OpActor<lite::Tensor> {
     }
     return ret;
   }
+  int LiteActorInit(std::vector<std::shared_ptr<LiteOpActor>> *actors);
 
  public:
   void AddResultIndex(size_t index);
@@ -225,7 +170,7 @@ class LiteSwitchOpActor : public LiteOpActor {
   std::vector<OpDataPtr<Tensor>> false_branch_outputs_data_;
 };
 
-int MindrtInit();
+int MindrtInit(bool subgraph_split = false);
 void MindrtTerminate(const std::vector<std::shared_ptr<LiteOpActor>> &);
 
 std::vector<std::shared_ptr<LiteOpActor>> CreateOpActor(const std::vector<kernel::LiteKernel *> &kernels);
