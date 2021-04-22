@@ -27,6 +27,7 @@ from ._loss_monitor import LossMonitor
 from ._time_monitor import TimeMonitor
 from ._summary_collector import SummaryCollector
 from ._lr_scheduler_callback import LearningRateScheduler
+from ._plateau_lr_reduce import PlateauLRReduce
 
 __all__ = ["Callback", "LossMonitor", "TimeMonitor", "ModelCheckpoint",
-           "SummaryCollector", "CheckpointConfig", "RunContext", "LearningRateScheduler"]
+           "SummaryCollector", "CheckpointConfig", "RunContext", "LearningRateScheduler", "PlateauLRReduce"]
