@@ -128,6 +128,59 @@ class Flatten(PrimitiveWithInfer):
         validator.check_subclass("input_x", input_x, mstype.tensor, self.name)
         return input_x
 
+class AdaptiveAvgPool2D(PrimitiveWithInfer):
+    r"""
+    AdaptiveAvgPool2d operation.
+
+    Applies the AdaptiveAvgPool2d operation to the input.
+
+    Args:
+        output_size (Union[int, tuple]): The traget output size is H x W. ouput_size can be a tulpe, or a single H for H x H, and H x W can be int or None
+        which means the output size is the same as the input.
+
+    Inputs:
+        - **input_x** (Tensor, int) - The input of AdaptiveAvgPool2d, with int data type.
+
+    Outputs:
+        Tensor, with the same type as the input_x.
+
+    Raises:
+        TypeError: If `input_x` is neither an int nor a tuple.
+        ValueError: If `input_x` dimension is less than output_size dimension.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> input_x = Tensor(np.array([1, 2, 3, 4, 5]), mindspore.float32)
+        >>> softmax = ops.Softmax()
+        >>> output = softmax(input_x)
+        >>> print(output)
+        [0.01165623 0.03168492 0.08612854 0.23412167 0.6364086 ]
+    """
+
+    @prim_attr_register
+    def __init__(self, output_size):
+        self.output_size = output_size
+        validator.check_value_type("output_size", output_size, [int, tuple], self.name)
+        if isinstance(output_size, int):
+            self.add_prim_attr('output_size', (output_size,))
+        for item in self.axis:
+            validator.check_value_type("item of output_size", item, [int], self.name)
+
+    def infer_shape(self, input_x):
+        if (len(input_x) <= len(self.output_size)):
+            raise ValueError("{} dimension should be larger than {} dimension".format(input_x, self.output_size))
+        for input_x_dimension in input_x:
+            validator.check_int(input_x_dimension, 0, Rel.GT, 'input_x dimension', self.name)
+        zipped = zip(self.output_size, input_x)
+        out = [i if i else j for i, j in zipped]
+        return out
+
+    def infer_dtype(self, input_x):
+        validator.check_subclass("input_x", input_x, mstype.tensor, self.name)
+        return input_x
+
 
 class Softmax(Primitive):
     r"""
