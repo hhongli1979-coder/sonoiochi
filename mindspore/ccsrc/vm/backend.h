@@ -22,6 +22,7 @@
 #include <unordered_map>
 #include <utility>
 #include <vector>
+#include <tuple>
 
 #include "utils/contract.h"
 #include "ir/anf.h"
@@ -29,11 +30,14 @@
 #include "vm/graph_partition.h"
 #include "vm/vm.h"
 #include "backend/session/session_basic.h"
+#include "runtime/hardware/device_context.h"
 
 namespace mindspore {
 namespace compile {
 using OpRunInfo = session::OpRunInfo;
-
+using DeviceContext = device::DeviceContext;
+using CompileSegmentResultTuple =
+  std::tuple<std::vector<KernelGraphPtr>, std::vector<DeviceContext *>, std::vector<AnfNodePtr>>;
 enum SwitchCondStatus {
   kCondOk = 0,
   kCondAlreadyRun,
@@ -94,8 +98,11 @@ class MindRTBackend : public Backend {
   MindRTBackend(const std::string &backend_name, const std::string &device_name, uint32_t device_id);
   ~MindRTBackend() override = default;
 
-  // Compile kernel graph from anf nodes list in the graph mode.
-  GraphId CompileGraph(const AnfNodePtrList &nodes);
+  // The parameter root_graph is a root graph, and the root graph maybe contain multiple sub graphs,
+  // the return is the kernelGraph id of the root graph. It will traverse all subgraphs to call CompileGraph.
+  GraphId CompileGraph(const FuncGraphPtr &func_graph);
+  // Compile single node in queue mode to init dataset queue.
+  GraphId CompileGraph(const AnfNodePtr &node);
   // Compile single op kernel graph in the pyNative mode.
   GraphId CompileGraph(const OpRunInfo &op_run_info, const GraphInfo &graph_info,
                        const std::vector<tensor::TensorPtr> &input_tensors, const std::vector<int64_t> &tensors_mask);
@@ -106,6 +113,15 @@ class MindRTBackend : public Backend {
   VectorRef RunGraph(const GraphInfo &graph_info, const VectorRef &args);
 
  private:
+  // Compile all segments in the graph mode.
+  CompileSegmentResultTuple CompileSegments(const std::vector<GraphSegmentPtr> &segments);
+  // Compile kernel graph from anf nodes list in the graph mode.
+  std::pair<GraphId, DeviceContext *> CompileGraph(const AnfNodePtrList &nodes);
+  // Get all funcgraph by a root graph.
+  std::vector<FuncGraphPtr> GetFuncGraphs(const FuncGraphPtr &func_graph);
+
+  GraphPartitionPtr graph_partition_;
+  std::unordered_map<GraphId, DeviceContext *> graph_id_to_context_;
   std::string device_name_;
   uint32_t device_id_;
 };

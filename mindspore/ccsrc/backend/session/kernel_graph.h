@@ -112,6 +112,9 @@ class KernelGraph : public FuncGraph {
   // trans tuple output to maketuple + no_tuple out
   AnfNodePtr TransTupleToMakeTuple(const AnfNodePtr &node);
   void set_execution_order(const std::vector<CNodePtr> &order) { execution_order_ = order; }
+  void set_other_graph_nodes(std::unordered_map<AnfNodePtr, AnfNodePtr> nodes) {
+    other_graph_backend_front_anf_map_ = nodes;
+  }
   void set_execution_order(std::vector<CNodePtr> &&order) { execution_order_ = std::move(order); }
   const std::vector<CNodePtr> &execution_order() const { return execution_order_; }
   // Set new exec_order for mem_reuse
@@ -129,6 +132,8 @@ class KernelGraph : public FuncGraph {
   AnfNodePtr GetBackendAnfByFrontAnf(const AnfNodePtr &front_anf);
   // get front anf by backend anf
   AnfNodePtr GetFrontAnfByBackendAnf(const AnfNodePtr &backend_anf);
+  // get front anf with index by backend anf
+  std::pair<AnfNodePtr, int> GetFrontAnfWithIndexByBackendAnf(const AnfNodePtr &backend_anf);
   // check backend node whether exist in map
   bool BackendNodeExistInFrontBackendMap(const AnfNodePtr &backend_anf);
   // get value node by tensor
@@ -321,6 +326,9 @@ class KernelGraph : public FuncGraph {
   std::vector<AnfNodePtr> child_graph_result_;
   std::vector<CNodePtr> execution_order_;
   std::vector<CNodePtr> mem_reuse_exec_order_;
+  // The mapp between nodes that do not belong to this kernel graph and the nodes in the graph,
+  // these nodes are usually the output of other kernel graphs.
+  std::unordered_map<AnfNodePtr, AnfNodePtr> other_graph_backend_front_anf_map_;
   // extra params and tensors for control flow
   std::vector<std::pair<ParameterPtr, tensor::TensorPtr>> extra_param_tensor_;
   uint32_t graph_id_;
