@@ -154,7 +154,7 @@ class PlateauLRReduce(Callback):
             if self.is_train:
                 curr_loss = get_train_loss(cb_params)
             if self.is_eval:
-                curr_loss = self.model.eval(self.eval_dataset)['loss']
+                curr_loss = self.model.eval(self.eval_dataset, dataset_sink_mode=False)['loss']
             if self.is_plateau(curr_loss, self.last_value):
                 self.work_num += 1
             else:
@@ -163,9 +163,9 @@ class PlateauLRReduce(Callback):
         if self.mode == 'max':
             curr_acc = 0
             if self.is_train:
-                curr_acc = self.model.eval(cb_params.train_dataset)['Accuracy']
+                curr_acc = self.model.eval(cb_params.train_dataset, dataset_sink_mode=False)['Accuracy']
             if self.is_eval:
-                curr_acc = self.model.eval(self.eval_dataset)['Accuracy']
+                curr_acc = self.model.eval(self.eval_dataset, dataset_sink_mode=False)['Accuracy']
             if self.is_plateau(curr_acc, self.last_value):
                 self.work_num += 1
             else:
