@@ -85,6 +85,7 @@ class HausdorffDistance(Metric):
         crop (bool): Crop input images and only keep the foregrounds. In order to maintain two inputs' shapes,
                      here the bounding box is achieved by (y_pred | y) which represents the union set of two images.
                      Default: True.
+        indexes (list[int])): Customized to get the input indexes that need to be calculated. Default: [0, 1, 2].
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -99,7 +100,12 @@ class HausdorffDistance(Metric):
         >>> print(mean_average_distance)
         1.4142135623730951
     """
-    def __init__(self, distance_metric="euclidean", percentile=None, directed=False, crop=True):
+    def __init__(self,
+                 distance_metric="euclidean",
+                 percentile=None,
+                 directed=False,
+                 crop=True,
+                 indexes=[0, 1, 2]):
         super(HausdorffDistance, self).__init__()
         string_list = ["euclidean", "chessboard", "taxicab"]
         distance_metric = validator.check_value_type("distance_metric", distance_metric, [str])
@@ -108,6 +114,10 @@ class HausdorffDistance(Metric):
                                                                                            percentile, [float])
         self.directed = directed if directed is None else validator.check_value_type("directed", directed, [bool])
         self.crop = crop if crop is None else validator.check_value_type("crop", crop, [bool])
+
+        if len(indexes) != 3:
+            raise ValueError(f'The length of indexes needs to be 3 such as [0, 1, 2], but got {len(indexes)}')
+        self.indexes = indexes
         self.clear()
 
     def _is_tuple_rep(self, tup, dim):
@@ -263,12 +273,15 @@ class HausdorffDistance(Metric):
         """
         self._is_update = True
 
-        if len(inputs) != 3:
-            raise ValueError('HausdorffDistance need 3 inputs (y_pred, y, label), but got {}'.format(len(inputs)))
+        if len(inputs) < 3:
+            raise ValueError('The length of HausdorffDistance needs to be greater than or equal 3 and we'
+                             ' select three of them according to the indexes attribute in the actual calculation. '
+                             'And they are respectively representing for (y_pred, y, label), '
+                             'but got {}'.format(len(inputs)))
 
-        y_pred = self._convert_data(inputs[0])
-        y = self._convert_data(inputs[1])
-        label_idx = inputs[2]
+        y_pred = self._convert_data(inputs[self.indexes[0]])
+        y = self._convert_data(inputs[self.indexes[1]])
+        label_idx = inputs[self.indexes[2]]
 
         if not isinstance(label_idx, (int, float)):
             raise TypeError("The data type of label_idx must be int or float, but got {}.".format(type(label_idx)))

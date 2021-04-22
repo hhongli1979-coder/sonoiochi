@@ -26,6 +26,8 @@ class BleuScore(Metric):
     Args:
         n_gram (int): The n_gram value ranged from 1 to 4. Default: 4.
         smooth (bool): Whether or not to apply smoothing. Default: False.
+        indexes (list[int])): Customized to get the input indexes that
+            need to be calculated. Default: [0, 1].
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -41,13 +43,17 @@ class BleuScore(Metric):
         >>> print(bleu_score)
         0.5946035575013605
     """
-    def __init__(self, n_gram=4, smooth=False):
+    def __init__(self, n_gram=4, smooth=False, indexes=[0, 1]):
         super().__init__()
         self.n_gram = validator.check_value_type("n_gram", n_gram, [int])
         if self.n_gram > 4 or self.n_gram < 1:
             raise ValueError('The n_gram value ranged from 1 to 4, but got {}'.format(n_gram))
 
         self.smooth = validator.check_value_type("smooth", smooth, [bool])
+
+        if len(indexes) != 2:
+            raise ValueError('The length of indexes needs to be 2, but got {}'.format(len(indexes)))
+        self.indexes = indexes
         self.clear()
 
     def clear(self):
@@ -94,11 +100,12 @@ class BleuScore(Metric):
         Raises:
             ValueError: If the number of input is not 2.
         """
-        if len(inputs) != 2:
-            raise ValueError('The bleu_score need 2 inputs (candidate_corpus, reference_corpus), '
-                             'but got {}'.format(len(inputs)))
-        candidate_corpus = inputs[0]
-        reference_corpus = inputs[1]
+        if len(inputs) < 2:
+            raise ValueError('The length of bleu_score needs to be greater than or equal 2 and we select two '
+                             'of them according to the indexes attribute in the actual calculation. And they are'
+                             'representing for (candidate_corpus, reference_corpus), but got {}'.format(len(inputs)))
+        candidate_corpus = inputs[self.indexes[0]]
+        reference_corpus = inputs[self.indexes[1]]
         if len(candidate_corpus) != len(reference_corpus):
             raise ValueError('translate_corpus and reference_corpus should be equal in length, '
                              'but got {} {}'.format(len(candidate_corpus), len(reference_corpus)))

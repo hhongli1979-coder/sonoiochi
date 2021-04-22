@@ -38,6 +38,7 @@ class ConfusionMatrix(Metric):
             - **'all'** (str) - Normalization over the whole matrix.
 
         threshold (float): A threshold, which is used to compare with the input tensor. Default: 0.5.
+        indexes (list[int])): Customized to get the input indexes that need to be calculated. Default: [0, 1].
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -58,7 +59,7 @@ class ConfusionMatrix(Metric):
     ALL = "all"
     NO_NORM = "no_norm"
 
-    def __init__(self, num_classes, normalize=NO_NORM, threshold=0.5):
+    def __init__(self, num_classes, normalize=NO_NORM, threshold=0.5, indexes=[0, 1]):
         super(ConfusionMatrix, self).__init__()
 
         self.num_classes = validator.check_value_type("num_classes", num_classes, [int])
@@ -70,6 +71,10 @@ class ConfusionMatrix(Metric):
 
         self.normalize = normalize
         self.threshold = validator.check_value_type("threshold", threshold, [float])
+
+        if len(indexes) != 2:
+            raise ValueError(f'The length of indexes needs to be 2 such as [0, 1], but got {len(indexes)}')
+        self.indexes = indexes
         self.clear()
 
     def clear(self):
@@ -90,11 +95,13 @@ class ConfusionMatrix(Metric):
         Raises:
             ValueError: If the number of the inputs is not 2.
         """
-        if len(inputs) != 2:
-            raise ValueError('ConfusionMatrix need 2 inputs (y_pred, y), but got {}.'.format(len(inputs)))
+        if len(inputs) < 2:
+            raise ValueError('The length of ConfusionMatrix needs to be greater than or equal 2 and we select two '
+                             'of them according to the indexes attribute in the actual calculation. And they '
+                             'are respectively representing for (y_pred, y), but got {}'.format(len(inputs)))
 
-        y_pred = self._convert_data(inputs[0])
-        y = self._convert_data(inputs[1])
+        y_pred = self._convert_data(inputs[self.indexes[0]])
+        y = self._convert_data(inputs[self.indexes[1]])
 
         if not (y_pred.ndim == y.ndim or y_pred.ndim == y.ndim + 1):
             raise ValueError("y_pred and y should have the same number of dimensions, or the dimension of y_pred "
@@ -167,6 +174,7 @@ class ConfusionMatrixMetric(Metric):
         decrease (str): Define the mode to reduce the calculation result of one batch of data. Decrease is used only if
                         calculation_method is True. Default: "mean". Choose from:
                         ["none", "mean", "sum", "mean_batch", "sum_batch", "mean_channel", "sum_channel"].
+        indexes (list[int])): Customized to get the input indexes that need to be calculated. Default: [0, 1].
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -188,7 +196,8 @@ class ConfusionMatrixMetric(Metric):
                  skip_channel=True,
                  metric_name="sensitivity",
                  calculation_method=False,
-                 decrease="mean"):
+                 decrease="mean",
+                 indexes=[0, 1]):
         super(ConfusionMatrixMetric, self).__init__()
 
         self.confusion_matrix = _ConfusionMatrix(skip_channel=skip_channel, metric_name=metric_name,
@@ -199,6 +208,10 @@ class ConfusionMatrixMetric(Metric):
         decrease_list = ["none", "mean", "sum", "mean_batch", "sum_batch", "mean_channel", "sum_channel"]
         decrease = validator.check_value_type("decrease", decrease, [str])
         self.decrease = validator.check_string(decrease, decrease_list, "decrease")
+
+        if len(indexes) != 2:
+            raise ValueError(f'The length of indexes needs to be 2 such as [0, 1], but got {len(indexes)}')
+        self.indexes = indexes
         self.clear()
 
     def clear(self):
@@ -227,11 +240,13 @@ class ConfusionMatrixMetric(Metric):
         Raises:
             ValueError: If the number of the inputs is not 2.
         """
-        if len(inputs) != 2:
-            raise ValueError('ConfusionMatrixMetric need 2 inputs (y_pred, y), but got {}.'.format(len(inputs)))
+        if len(inputs) < 2:
+            raise ValueError('The length of ConfusionMatrixMetric needs to be greater than or equal 2 and we '
+                             'select two of them according to the indexes attribute in the actual calculation. '
+                             'And they are respectively representing for (y_pred, y), but got {}'.format(len(inputs)))
 
-        y_pred = self._convert_data(inputs[0])
-        y = self._convert_data(inputs[1])
+        y_pred = self._convert_data(inputs[self.indexes[0]])
+        y = self._convert_data(inputs[self.indexes[1]])
 
         if self.calculation_method is True:
             score, not_nans = self.confusion_matrix(y_pred, y)

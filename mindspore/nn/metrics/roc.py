@@ -29,6 +29,7 @@ class ROC(Metric):
         pos_label (int): Determine the integer of positive class. Default: None. For binary problems, it is translated
             to 1. For multiclass problems, this argument should not be set, as it is iteratively changed in the
             range [0,num_classes-1]. Default: None.
+        indexes (list[int])): Customized to get the input indexes that need to be calculated. Default: [0, 1].
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -65,10 +66,14 @@ class ROC(Metric):
         [array([1.28, 0.28, 0.2, 0.1, 0.05]), array([1.55, 0.55, 0.2, 0.05]), array([1.15, 0.15, 0.05]),
         array([1.75, 0.75, 0.05])]
     """
-    def __init__(self, class_num=None, pos_label=None):
+    def __init__(self, class_num=None, pos_label=None, indexes=[0, 1]):
         super().__init__()
         self.class_num = class_num if class_num is None else validator.check_value_type("class_num", class_num, [int])
         self.pos_label = pos_label if pos_label is None else validator.check_value_type("pos_label", pos_label, [int])
+
+        if len(indexes) != 2:
+            raise ValueError(f'The length of indexes needs to be 2 such as [0, 1], but got {len(indexes)}')
+        self.indexes = indexes
         self.clear()
 
     def clear(self):
@@ -117,10 +122,13 @@ class ROC(Metric):
                 and the shape is :math:`(N, C)`, where :math:`N` is the number of cases and :math:`C`
                 is the number of categories. y contains values of integers.
         """
-        if len(inputs) != 2:
-            raise ValueError('ROC need 2 inputs (y_pred, y), but got {}'.format(len(inputs)))
-        y_pred = self._convert_data(inputs[0])
-        y = self._convert_data(inputs[1])
+        if len(inputs) < 2:
+            raise ValueError('The length of ROC needs to be greater than or equal 2 and we select two '
+                             'of them according to the indexes attribute in the actual calculation. And they '
+                             'are respectively representing for (y_pred, y), but got {}'.format(len(inputs)))
+
+        y_pred = self._convert_data(inputs[self.indexes[0]])
+        y = self._convert_data(inputs[self.indexes[1]])
 
         y_pred, y, class_num, pos_label = self._precision_recall_curve_update(y_pred, y, self.class_num, self.pos_label)
 

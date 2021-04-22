@@ -31,6 +31,8 @@ class Dice(Metric):
     Args:
         smooth (float): A term added to the denominator to improve numerical stability. Should be greater than 0.
                         Default: 1e-5.
+        indexes (list[int])): Customized to get the input indexes that need to be calculated.
+            Default: [0, 1].
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -46,10 +48,15 @@ class Dice(Metric):
         0.20467791371802546
     """
 
-    def __init__(self, smooth=1e-5):
+    def __init__(self, smooth=1e-5, indexes=[0, 1]):
         super(Dice, self).__init__()
 
         self.smooth = validator.check_positive_float(smooth, "smooth")
+
+        if len(indexes) != 2:
+            raise ValueError(f'The length of indexes needs to be 2 such as [0, 1], but got {len(indexes)}')
+        self.indexes = indexes
+
         self._dice_coeff_sum = 0
         self._samples_num = 0
         self.clear()
@@ -70,11 +77,13 @@ class Dice(Metric):
         Raises:
             ValueError: If the number of the inputs is not 2.
         """
-        if len(inputs) != 2:
-            raise ValueError('Dice need 2 inputs (y_pred, y), but got {}'.format(len(inputs)))
+        if len(inputs) < 2:
+            raise ValueError('The length of Dice needs to be greater than or equal 2 and we select two '
+                             'of them according to the indexes attribute in the actual calculation. And they '
+                             'are respectively representing for (y_pred, y), but got {}'.format(len(inputs)))
 
-        y_pred = self._convert_data(inputs[0])
-        y = self._convert_data(inputs[1])
+        y_pred = self._convert_data(inputs[self.indexes[0]])
+        y = self._convert_data(inputs[self.indexes[1]])
         self._samples_num += y.shape[0]
 
         if y_pred.shape != y.shape:

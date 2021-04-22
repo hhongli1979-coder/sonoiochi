@@ -27,6 +27,8 @@ class TopKCategoricalAccuracy(Metric):
 
     Args:
         k (int): Specifies the top-k categorical accuracy to compute.
+        indexes (list[int])): Customized to get the input indexes that need to be calculated.
+            Default: [0, 1].
 
     Raises:
         TypeError: If `k` is not int.
@@ -43,13 +45,17 @@ class TopKCategoricalAccuracy(Metric):
         >>> print(output)
         0.6666666666666666
     """
-    def __init__(self, k):
+    def __init__(self, k, indexes=[0, 1]):
         super(TopKCategoricalAccuracy, self).__init__()
         if not isinstance(k, int):
             raise TypeError('k should be integer type, but got {}'.format(type(k)))
         if k < 1:
             raise ValueError('k must be at least 1, but got {}'.format(k))
         self.k = k
+
+        if len(indexes) != 2:
+            raise ValueError(f'The length of indexes needs to be 2 such as [0, 1], but got {len(indexes)}')
+        self.indexes = indexes
         self.clear()
 
     def clear(self):
@@ -68,11 +74,15 @@ class TopKCategoricalAccuracy(Metric):
                 is the number of categories. y contains values of integers. The shape is :math:`(N, C)`
                 if one-hot encoding is used. Shape can also be :math:`(N,)` if category index is used.
         """
-        if len(inputs) != 2:
-            raise ValueError('Topk need 2 inputs (y_pred, y), but got {}'.format(len(inputs)))
+        if len(inputs) < 2:
+            raise ValueError('The length of TopK needs to be greater than or equal 2 '
+                             'and we select two of them according to the indexes attribute in the actual '
+                             'calculation. And they are respectively representing for (y_pred, y), '
+                             'but got {}'.format(len(inputs)))
 
-        y_pred = self._convert_data(inputs[0])
-        y = self._convert_data(inputs[1])
+        y_pred = self._convert_data(inputs[self.indexes[0]])
+        y = self._convert_data(inputs[self.indexes[1]])
+
         if y_pred.ndim == y.ndim and self._check_onehot_data(y):
             y = y.argmax(axis=1)
         indices = np.argsort(-y_pred, axis=1)[:, :self.k]
@@ -98,6 +108,10 @@ class Top1CategoricalAccuracy(TopKCategoricalAccuracy):
     Calculates the top-1 categorical accuracy. This class is a specialized class for TopKCategoricalAccuracy.
     Refer to :class:`TopKCategoricalAccuracy` for more details.
 
+    Args:
+        indexes (list[int])): Customized to get the input indexes that need to be calculated.
+            Default: [0, 1].
+
     Examples:
         >>> x = Tensor(np.array([[0.2, 0.5, 0.3, 0.6, 0.2], [0.1, 0.35, 0.5, 0.2, 0.],
         ...         [0.9, 0.6, 0.2, 0.01, 0.3]]), mindspore.float32)
@@ -109,14 +123,20 @@ class Top1CategoricalAccuracy(TopKCategoricalAccuracy):
         >>> print(output)
         0.0
     """
-    def __init__(self):
-        super(Top1CategoricalAccuracy, self).__init__(1)
+    def __init__(self, indexes=[0, 1]):
+        if len(indexes) != 2:
+            raise ValueError(f'The length of indexes needs to be 2 such as [0, 1], but got {len(indexes)}')
+        super(Top1CategoricalAccuracy, self).__init__(1, indexes=indexes)
 
 
 class Top5CategoricalAccuracy(TopKCategoricalAccuracy):
     """
     Calculates the top-5 categorical accuracy. This class is a specialized class for TopKCategoricalAccuracy.
     Refer to :class:`TopKCategoricalAccuracy` for more details.
+
+    Args:
+        indexes (list[int])): Customized to get the input indexes that need to be calculated.
+            Default: [0, 1].
 
     Examples:
         >>> x = Tensor(np.array([[0.2, 0.5, 0.3, 0.6, 0.2], [0.1, 0.35, 0.5, 0.2, 0.],
@@ -129,5 +149,7 @@ class Top5CategoricalAccuracy(TopKCategoricalAccuracy):
         >>> print(output)
         1.0
     """
-    def __init__(self):
+    def __init__(self, indexes=[0, 1]):
+        if len(indexes) != 2:
+            raise ValueError(f'The length of indexes needs to be 2 such as [0, 1], but got {len(indexes)}')
         super(Top5CategoricalAccuracy, self).__init__(5)
