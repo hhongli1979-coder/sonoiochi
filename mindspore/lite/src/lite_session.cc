@@ -145,7 +145,8 @@ lite::Tensor *LiteSession::ConvertTensor(const schema::Tensor &src_tensor) {
   if (src_tensor.dims() == nullptr) {
     MS_LOG(DEBUG) << "Dims of src_tensor is nullptr";
   }
-  if (src_tensor.dims() != nullptr && src_category == Tensor::Category::CONST_TENSOR) {
+  if (src_tensor.dims() != nullptr &&
+      (src_category == Tensor::Category::CONST_TENSOR || src_category == Tensor::Category::GRAPH_INPUT)) {
     if (src_tensor.dataType() == kObjectTypeString && src_tensor.data() != nullptr) {
       shape.push_back(src_tensor.data()->size());
     } else {
@@ -362,6 +363,39 @@ void LiteSession::InitGraphInOutTensors(const lite::Model *model) {
   }
 }
 
+void LiteSession::IsolateOutputTensor() {
+  for (Tensor *src_tensor : outputs_) {
+    Tensor *new_tensor =
+      new Tensor(src_tensor->data_type(), src_tensor->shape(), src_tensor->format(), Tensor::GRAPH_OUTPUT);
+    new_tensor->set_allocator(src_tensor->allocator()); /* GPU use opencl allocator */
+    new_tensor->set_tensor_name(src_tensor->tensor_name() + "_duplicate");
+
+    /* src tensor set for graph calculate */
+    if (src_tensor->data_type() == kNumberTypeFloat16) {
+      src_tensor->set_data_type(kNumberTypeFloat32);
+    }
+    src_tensor->MallocData();
+    src_tensor->set_ref_count(1);
+
+    graph_output_map_.insert(std::make_pair(new_tensor, src_tensor));
+
+    /* set new tensor for calculate */
+    for (auto subgraph : kernels_) {
+      auto output_nodes = reinterpret_cast<kernel::SubGraphKernel *>(subgraph)->out_nodes();
+      for (size_t i = 0; i < output_nodes.size(); i++) {
+        auto out_node = output_nodes[i];
+        //        kernel::InnerKernel *out_node = reinterpret_cast<kernel::InnerKernel *>(output_nodes[i]);
+        for (size_t j = 0; j < out_node->out_tensors().size(); j++) {
+          if (out_node->out_tensors()[j] == src_tensor) {
+            out_node->set_out_tensor(new_tensor, j);
+          }
+        }
+      }
+    }
+  }
+  return;
+}
+
 void LiteSession::FreePackOpWeight(const std::vector<kernel::LiteKernel *> &kernels) {
   for (auto *kernel : kernels) {
     MS_ASSERT(kernel != nullptr);
@@ -376,7 +410,7 @@ void LiteSession::FreePackOpWeight(const std::vector<kernel::LiteKernel *> &kern
     auto inputs = kernel->in_tensors();
     for (auto *tensor : inputs) {
       MS_ASSERT(tensor != nullptr);
-      if (!tensor->IsConst() || tensor->init_ref_count() != 1) {
+      if (!tensor->IsConst()) {
         continue;
       }
       tensor->FreeData();
@@ -444,14 +478,23 @@ int LiteSession::CompileGraph(Model *model) {
   }
 
 #ifdef ENABLE_MINDRT
-  if (kernels_.size() == 1) {
-    executor_ = new (std::nothrow) MindrtExecutor();
-  } else {
-    executor_ = new (std::nothrow) Executor();
+  bool use_mindrt_run = true;
+  for (auto kernel : kernels_) {
+    auto sub_graph = reinterpret_cast<kernel::SubGraphKernel *>(kernel);
+    if (sub_graph->nodes()[0]->type() == schema::PrimitiveType_Merge) {
+      use_mindrt_run = false; /* control-flow model */
+    }
   }
-#else
-  executor_ = new (std::nothrow) Executor();
+  if (use_mindrt_run) {
+    IsolateOutputTensor();
+    executor_ = new (std::nothrow) MindrtExecutor(&graph_output_map_);
+  } else {
 #endif
+    executor_ = new (std::nothrow) Executor();
+#ifdef ENABLE_MINDRT
+  }
+#endif
+
   if (nullptr == executor_) {
     MS_LOG(ERROR) << "New Executor failed";
     is_running_.store(false);
@@ -482,10 +525,7 @@ int LiteSession::PrepareKernels(Model *model) {
     auto kernel_in_subgraph = sub_graph->nodes();
     all_kernels.insert(all_kernels.end(), kernel_in_subgraph.begin(), kernel_in_subgraph.end());
   }
-  // find in_kernels and out_kernels for kernels
-  for (auto *kernel : all_kernels) {
-    kernel->FindInoutKernels(all_kernels);
-  }
+
   // init init_ref_count for subgraphs and kernels
   for (auto *kernel : this->kernels_) {
     kernel->InitOutTensorInitRefCount();
@@ -609,11 +649,20 @@ LiteSession::~LiteSession() {
     }
     delete tensor;
   }
+
+  for (auto item : graph_output_map_) {
+    auto isolate_output_tensor = item.first;
+    isolate_output_tensor->set_data(nullptr);
+    delete isolate_output_tensor;
+  }
+
   // Tensor * in input_map output_map are freed in tensors
   input_map_.clear();
   output_node_map_.clear();
   output_tensor_map_.clear();
   input_vec_.clear();
+  graph_output_map_.clear();
+
   delete this->context_;
   delete this->executor_;
   this->executor_ = nullptr;

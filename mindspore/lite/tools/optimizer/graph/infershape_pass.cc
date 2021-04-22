@@ -285,6 +285,7 @@ STATUS InferShapePass::GetCNodeOutputTensors(const CNodePtr &cnode, std::vector<
 STATUS InferShapePass::SetCNodeAbstract(const std::vector<lite::Tensor *> &output_tensors,
                                         const std::shared_ptr<CNode> &cnode) {
   MS_ASSERT(cnode != nullptr);
+  auto old_abstract = cnode->abstract();
   if (output_tensors.size() == 0) {
     MS_LOG(ERROR) << "empty output_tensors";
     return RET_ERROR;
@@ -295,6 +296,7 @@ STATUS InferShapePass::SetCNodeAbstract(const std::vector<lite::Tensor *> &outpu
     if (new_abstract == nullptr) {
       return RET_ERROR;
     }
+    new_abstract->set_value_desc(old_abstract->value_desc());
     cnode->set_abstract(new_abstract);
   } else {
     AbstractBasePtrList abstract_list;

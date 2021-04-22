@@ -327,7 +327,7 @@ STATUS TFModelParser::ConvertConstVariant(const tensorflow::TensorProto &tensor_
   tensorflow::TensorShapeProto element_shape_proto;
   element_shape_proto.ParseFromString(std::string(str_view.data(), str_view.size()));
   auto dim_size = element_shape_proto.dim_size();
-  std::vector<int> tensor_list_data(dim_size + 2);
+  std::vector<int> tensor_list_data(dim_size + 3);
   tensor_list_data[0] = TensorFlowUtils::GetTFDataType(tensorflow::DataType(element_dtype));
   tensor_list_data[1] = element_shape_proto.dim_size();
   for (int i = 0; i < dim_size; i++) {
@@ -339,7 +339,7 @@ STATUS TFModelParser::ConvertConstVariant(const tensorflow::TensorProto &tensor_
       tensor_list_data[i + 2] = static_cast<int>(dim);
     }
   }
-  tensor_list_data.emplace_back(variant.tensors_size());
+  tensor_list_data[dim_size + 2] = static_cast<int>(variant.tensors_size());
   for (const auto &tensor : variant.tensors()) {
     std::vector<int> single_tensor_data;
     single_tensor_data.emplace_back(tensor.tensor_shape().dim_size());
@@ -763,6 +763,8 @@ STATUS TFModelParser::ControlFlowNodePostProcess(const std::map<CNodePtr, FuncGr
     auto &second_sub_graph = second_func_map.at(control_flow_node);
     first_sub_graph->set_manager(root_func_manager);
     second_sub_graph->set_manager(root_func_manager);
+    MS_EXCEPTION_IF_NULL(first_sub_graph->manager());
+    MS_EXCEPTION_IF_NULL(second_sub_graph->manager());
     auto first_value_node = NewValueNode(first_sub_graph);
     auto second_value_node = NewValueNode(second_sub_graph);
     auto inputs = control_flow_node->inputs();
@@ -1039,13 +1041,33 @@ STATUS TFModelParser::ConvertRootGraphOutputs() {
     MS_LOG(ERROR) << "make anf graph outputs node error";
     return status;
   }
+
+  MarkRootGraphOutput(&output_nodes);
+
   return RET_OK;
 }
+
+void TFModelParser::MarkRootGraphOutput(std::vector<AnfNodePtr> *output_nodes) {
+  // mark output tensors
+  int vaule_node_num = 0;
+  for (size_t i = 0; i < output_nodes->size(); ++i) {
+    if (utils::isa<ValueNodePtr>((*output_nodes)[i])) {
+      vaule_node_num++;
+      continue;
+    }
+    MS_ASSERT(output_nodes[i]->abstract() != nullptr);
+    ((*output_nodes)[i])->abstract()->set_value_desc(opt::kGraphOutput);
+    MS_LOG(ERROR) << "kGraphOutput " << ((*output_nodes)[i])->fullname_with_scope()
+                  << " abstract desc: " << ((*output_nodes)[i])->abstract()->value_desc();
+  }
+}
+
 STATUS TFModelParser::MakeAnfGraphOutputs(std::vector<AnfNodePtr> *output_nodes, const FuncGraphPtr &anf_graph) {
   if (output_nodes->empty() || anf_graph == nullptr) {
     MS_LOG(ERROR) << "anf output nodes empty or  null anf graph";
     return RET_ERROR;
   }
+
   if (output_nodes->size() > 1) {
     std::vector<AnfNodePtr> *make_tuple_inputs = output_nodes;
     auto make_tuple_prim_ptr = std::make_shared<lite::MakeTuple>();

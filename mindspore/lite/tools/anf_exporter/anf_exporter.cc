@@ -27,6 +27,8 @@
 #include "mindspore/core/ir/primitive.h"
 #include "mindspore/core/ops/op_utils.h"
 #include "ops/fusion/partial_fusion.h"
+#include "ops/call.h"
+#include "ops/control_depend.h"
 #include "ops/depend.h"
 #include "tools/converter/ops/ops_def.h"
 #include "ops/quant_dtype_cast.h"
@@ -39,6 +41,7 @@
 #include "tools/common/node_util.h"
 #include "tools/converter/converter_context.h"
 #include "tools/converter/quantizer/quantize_util.h"
+#include "tools/optimizer/common/gllo_utils.h"
 
 using mindspore::ops::PrimitiveC;
 
@@ -204,40 +207,31 @@ std::vector<schema::CNodeT *> AnfExporter::GetSubgraphNodes(const std::unique_pt
   return subgraph_nodes;
 }
 
-int AnfExporter::SetGraphInputIndex(const std::unique_ptr<schema::MetaGraphT> &meta_graphT,
-                                    const size_t &subgraph_index) {
+int AnfExporter::SetSubGraphInputIndex(const std::unique_ptr<schema::MetaGraphT> &meta_graphT,
+                                       const size_t &subgraph_index) {
   auto &subgraph = meta_graphT->subGraph.at(subgraph_index);
-  auto subgraph_nodes = GetSubgraphNodes(meta_graphT, subgraph_index);
-  std::vector<schema::CNodeT *> subgraph_input_nodes{};
-  for (auto &node : subgraph_nodes) {
-    if (IsContain(graph_input_nodes_, node)) {
-      subgraph_input_nodes.push_back(node);
+  FuncGraphPtr fg;
+  for (const auto &item : fg_subgraph_map_) {
+    if (item.second == subgraph_index) {
+      fg = item.first;
     }
   }
-  std::vector<schema::TensorT *> subgraph_inputs{};
-  for (auto &node : subgraph_input_nodes) {
-    for (auto input : node->inputIndex) {
-      auto tensor = meta_graphT->allTensors[input].get();
-      if (tensor->nodeType != NodeType_CNode && tensor->data.empty()) {
-        tensor->nodeType = NodeType_ValueNode;
-        tensor->format = schema::Format_NHWC;
-        if (!IsContain(subgraph->inputIndices, input)) {
-          if (subgraph_index == kMainGraphIndex) {
-            meta_graphT->inputIndex.push_back(input);
-          }
-          subgraph->inputIndices.push_back(input);
-          subgraph_inputs.push_back(tensor);
-        }
-      }
+
+  auto inputs = fg->get_inputs();
+  for (auto &input : inputs) {
+    auto key = std::make_pair(input, 0);
+    subgraph->inputIndices.push_back(node_id_map_.at(key));
+    if (subgraph_index == kMainGraphIndex) {
+      meta_graphT->inputIndex.push_back(node_id_map_.at(key));
     }
   }
 
   return RET_OK;
 }
 
-int AnfExporter::SetGraphoutputIndex(const CNodePtr &cnode, const size_t subgraph_index,
-                                     const std::unique_ptr<schema::MetaGraphT> &meta_graphT,
-                                     schema::CNodeT *return_node) {
+int AnfExporter::SetSubGraphOutputIndex(const CNodePtr &cnode, const size_t subgraph_index,
+                                        const std::unique_ptr<schema::MetaGraphT> &meta_graphT,
+                                        schema::CNodeT *return_node) {
   MS_ASSERT(nullptr != meta_graphT);
   MS_ASSERT(nullptr != return_node);
   for (size_t i = 1; i < cnode->inputs().size(); i++) {
@@ -252,19 +246,29 @@ int AnfExporter::SetGraphoutputIndex(const CNodePtr &cnode, const size_t subgrap
         return ret;
       }
     } else if (input_node->isa<Parameter>()) {
-      MS_LOG(INFO) << "the node " << input_node->fullname_with_scope().c_str() << "is parameter node";
-      continue;
+      //      if (input_node->fullname_with_scope() == "model/inference/Decoder_LSTMs/LSTM_0/while_getitem_4_parameter")
+      //      {
+      //        continue;
+      //      }
+      //      MS_LOG(INFO) << "the node " << input_node->fullname_with_scope().c_str() << "is parameter node";
+      //      continue;
+      auto key = std::make_pair(input_node, 0);
+      auto iter = node_id_map_.find(key);
+      if (iter != node_id_map_.end()) {
+        return_node->inputIndex.emplace_back(iter->second);
+      } else {
+        MS_LOG(ERROR) << "Can not find output tensor " << input_node->fullname_with_scope();
+        for (auto pair : node_id_map_) {
+          MS_LOG(ERROR) << pair.first << " " << pair.second;
+        }
+        return RET_ERROR;
+      }
     } else {
       MS_LOG(ERROR) << "the node " << input_node->fullname_with_scope().c_str() << "is not output node";
       return RET_ERROR;
     }
   }
   for (unsigned int &i : return_node->inputIndex) {
-    if (subgraph_index == kMainGraphIndex) {
-      auto &tensor = meta_graphT->allTensors.at(i);
-      TensorDataType::GetInstance()->UpdateGraphOutputDType(meta_graphT->outputIndex.size(), tensor->dataType);
-      meta_graphT->outputIndex.push_back(i);
-    }
     meta_graphT->subGraph.at(subgraph_index)->outputIndices.push_back(i);
   }
   return RET_OK;
@@ -277,39 +281,120 @@ bool AnfExporter::HasExported(const FuncGraphPtr &func_graph) {
   return false;
 }
 
+int AnfExporter::ExportCallCNodeCNode(const FuncGraphPtr &func_graph, CNodePtr call_cnode) {
+  auto manager = func_graph->manager();
+  auto node_users = manager->node_users()[call_cnode];
+  MS_ASSERT(call_cnode->inputs().size() >= kCallCNodeOneInput);
+  auto callee_cnode = call_cnode->input(kFirstDataIndex)->cast<CNodePtr>();
+  //  if (call_cnode->inputs().size() > 1) {
+  //    if (callee_cnode->inputs().size() != call_cnode->inputs().size()) {
+  //      MS_LOG(ERROR) << "callee node inputs size: " << callee_cnode->inputs().size() << " vs "
+  //                    << "call node inputs size: " << call_cnode->inputs().size();
+  //      return RET_PARAM_INVALID;
+  //    }
+  //  }
+  // remove call cnode
+  //  for (auto &node_user : node_users) {
+  //    manager->SetEdge(node_user.first, node_user.second, callee_cnode);
+  //  }
+  return RET_OK;
+}
+
+int AnfExporter::ExportCallFuncGraphCNode(const FuncGraphPtr &fg,
+                                          const std::unique_ptr<schema::MetaGraphT> &meta_graphT,
+                                          const bool &keep_graph, const bool &copy_primitive, CNodePtr call_cnode) {
+  if (fg_subgraph_map_.find(fg) != fg_subgraph_map_.end()) {
+    auto graph_index_vnode = NewValueNode(static_cast<int>(fg_subgraph_map_.at(fg)));
+    auto inputs = call_cnode->inputs();
+    inputs.insert(inputs.begin() + kFirstDataIndex, {graph_index_vnode});
+    call_cnode->set_inputs(inputs);
+  } else {
+    size_t next_subgraph_index = meta_graphT->subGraph.size();
+    auto graph_index_vnode = NewValueNode(static_cast<int>(next_subgraph_index));
+    auto inputs = call_cnode->inputs();
+    inputs.insert(inputs.begin() + kFirstDataIndex, {graph_index_vnode});
+    call_cnode->set_inputs(inputs);
+    int ret = ExportSubgraph(fg, meta_graphT, keep_graph, copy_primitive, call_cnode);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "ExportSubgraph failed";
+      return ret;
+    }
+  }
+  return RET_OK;
+}
+
+int AnfExporter::ExportPartialNode(const std::unique_ptr<schema::MetaGraphT> &meta_graphT, const bool &keep_graph,
+                                   const bool &copy_primitive, CNodePtr partial_cnode) {
+  auto prim = GetValueNode<std::shared_ptr<mindspore::Primitive>>(partial_cnode->input(0));
+  if (prim->name() != mindspore::ops::kNamePartialFusion) {
+    MS_LOG(INFO) << "not is partial";
+    return RET_OK;
+  }
+  auto prim_vnode = partial_cnode->input(kPrimIndex)->cast<ValueNodePtr>();
+  MS_ASSERT(prim_vnode != nullptr);
+  auto partial_fusion_primc = GetValueNode<std::shared_ptr<mindspore::ops::PartialFusion>>(prim_vnode);
+  MS_ASSERT(partial_fusion_primc != nullptr);
+
+  auto vnode = partial_cnode->input(kFirstDataIndex)->cast<ValueNodePtr>();
+  MS_ASSERT(vnode != nullptr);
+  auto fg = vnode->value()->cast<FuncGraphPtr>();
+
+  if (fg_subgraph_map_.find(fg) != fg_subgraph_map_.end()) {
+    partial_fusion_primc->set_sub_graph_index(fg_subgraph_map_.at(fg));
+    return RET_OK;
+  }
+
+  size_t next_subgraph_index = meta_graphT->subGraph.size();
+  partial_fusion_primc->set_sub_graph_index(next_subgraph_index);
+  auto ret = ExportSubgraph(fg, meta_graphT, keep_graph, copy_primitive, partial_cnode);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "ExportSubgraph failed";
+    return ret;
+  }
+  return RET_OK;
+}
+
+std::list<CNodePtr> AnfExporter::InsertCallNode(const FuncGraphPtr &func_graph) {
+  auto cnodes = GetOrderedCNodes(func_graph);
+  for (auto it = cnodes.begin(); it != cnodes.end();) {
+    auto cnode = *it;
+    auto prim = GetValueNode<std::shared_ptr<mindspore::Primitive>>(cnode->input(kPrimIndex));
+    if (prim == nullptr) {
+      auto fg = GetValueNode<FuncGraphPtr>(cnode->input(kPrimIndex));
+      if (fg != nullptr) {
+        auto partial_cnode = CreatePartialCnode(fg, cnode);
+        auto call_cnode = CreateCallCnode(fg, partial_cnode);
+        it++;
+        it = cnodes.insert(it, call_cnode);
+        continue;
+      } else {
+        auto call_anf_prim_vnode = GetCallAnfPrim();
+        auto cnode_input = cnode->inputs();
+        cnode_input.insert(cnode_input.begin(), call_anf_prim_vnode);
+        cnode->set_inputs(cnode_input);
+      }
+    }
+    it++;
+  }
+  return cnodes;
+}
+
 int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<schema::MetaGraphT> &meta_graphT,
                         const size_t &subgraph_index, const bool &keep_graph, const bool &copy_primitive) {
   int ret = RET_OK;
-  auto cnodes = GetOrderedCNodes(func_graph);
+  auto cnodes = InsertCallNode(func_graph);
   for (const auto &cnode : cnodes) {
-    auto prim = GetValueNode<std::shared_ptr<mindspore::Primitive>>(cnode->input(0));
+    auto prim = GetValueNode<std::shared_ptr<mindspore::Primitive>>(cnode->input(kPrimIndex));
     std::unique_ptr<schema::PrimitiveT> primT;
     if (prim == nullptr) {
-      auto fg = GetValueNode<FuncGraphPtr>(cnode->input(0));
-      if (fg != nullptr) {
-        auto partial_cnode = CreatePartialCnode(fg, cnode);
-        prim = GetValueNode<std::shared_ptr<mindspore::Primitive>>(partial_cnode->input(0));
-        primT = GetPrimitiveT(partial_cnode->input(0));
-        MS_ASSERT(primT != nullptr);
-        auto pos = fg_subgraph_map_.find(fg);
-        if (pos != fg_subgraph_map_.end()) {
-          MS_ASSERT(primT->value.AsPartialFusion() != nullptr);
-          primT->value.AsPartialFusion()->sub_graph_index = fg_subgraph_map_.at(fg);
-        } else {
-          size_t next_subgraph_index = meta_graphT->subGraph.size();
-          MS_ASSERT(primT->value.AsPartialFusion() != nullptr);
-          primT->value.AsPartialFusion()->sub_graph_index = next_subgraph_index;
-          ret = ExportSubgraph(fg, meta_graphT, keep_graph, copy_primitive, cnode);
-          if (ret != RET_OK) {
-            MS_LOG(ERROR) << "ExportSubgraph failed";
-            return ret;
-          }
-        }
-      } else {
-        MS_LOG(ERROR) << "primitive_c is nullptr";
-        ret = RET_MEMORY_FAILED;
-        break;
-      }
+      MS_LOG(ERROR) << "prim is nullptr.";
+      return RET_ERROR;
+    }
+
+    ret = ExportPartialNode(meta_graphT, keep_graph, copy_primitive, cnode);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "ExportPartialNode failed.";
+      return ret;
     }
 
     RemoveIfDepend(cnode);
@@ -321,7 +406,6 @@ int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<sc
       continue;
     }
     RemoveIfMakeTuple(cnode);
-
     auto node = std::make_unique<schema::CNodeT>();
     if (node == nullptr) {
       MS_LOG(ERROR) << "object failed to be constructed";
@@ -330,7 +414,7 @@ int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<sc
     }
     if (opt::CheckPrimitiveType(cnode, prim::kPrimReturn)) {
       node->name = mindspore::lite::kNameReturn;
-      ret = SetGraphoutputIndex(cnode, subgraph_index, meta_graphT, node.get());
+      ret = SetSubGraphOutputIndex(cnode, subgraph_index, meta_graphT, node.get());
       if (ret != RET_OK) {
         MS_LOG(ERROR) << "SetOpOutputN failed";
         break;
@@ -338,7 +422,7 @@ int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<sc
       continue;
     }
     if (primT == nullptr) {
-      primT = GetPrimitiveT(cnode->input(0));
+      primT = GetPrimitiveT(cnode->input(kPrimIndex));
     }
     node->name = cnode->fullname_with_scope();
     node->primitive = std::move(primT);
@@ -368,6 +452,35 @@ int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<sc
   return ret;
 }
 
+int AnfExporter::CreateGraphInputTensors(const FuncGraphPtr &func_graph,
+                                         const std::unique_ptr<schema::MetaGraphT> &meta_graphT) {
+  int ret = RET_OK;
+  auto fg_inputs = func_graph->get_inputs();
+  for (size_t i = 0; i < fg_inputs.size(); ++i) {
+    auto key = std::make_pair(fg_inputs[i], 0);
+    if (node_id_map_.find(key) != node_id_map_.end()) {
+      continue;
+    }
+    lite::DataInfo data_info;
+    auto param_node = fg_inputs[i]->cast<ParameterPtr>();
+    if (FetchFromDefaultParam(param_node, converter::FmkType(meta_graphT->fmkType), &data_info) != RET_OK) {
+      MS_LOG(ERROR) << "FetchFromDefaultParam failed.";
+      return RET_ERROR;
+    }
+    auto schema_tensor = std::make_unique<schema::TensorT>();
+    schema_tensor->format = static_cast<schema::Format>(data_info.format_);
+    schema_tensor->name = param_node->name();
+    schema_tensor->dims = data_info.shape_;
+    schema_tensor->dataType = data_info.data_type_;
+    schema_tensor->data = data_info.data_;
+    schema_tensor->enableHuffmanCode = data_info.enable_huffman_code_;
+    schema_tensor->nodeType = NodeType_Parameter;
+    node_id_map_[key] = meta_graphT->allTensors.size();
+    meta_graphT->allTensors.emplace_back(std::move(schema_tensor));
+  }
+  return ret;
+}
+
 int AnfExporter::ExportSubgraph(const FuncGraphPtr &func_graph, const std::unique_ptr<schema::MetaGraphT> &meta_graphT,
                                 bool keep_graph, bool copy_primitive, const std::shared_ptr<AnfNode> &partial_anode) {
   if (HasExported(func_graph)) {
@@ -382,16 +495,23 @@ int AnfExporter::ExportSubgraph(const FuncGraphPtr &func_graph, const std::uniqu
   MS_ASSERT(subgraph_name != nullptr);
   meta_graphT->subGraph.back()->name = GetValue<std::string>(subgraph_name);
 
-  int ret = Anf2Fb(func_graph, meta_graphT, subgraph_index, keep_graph, copy_primitive);
+  // converter inputs of func_graph to tensors of meta_graphT
+  int ret = CreateGraphInputTensors(func_graph, meta_graphT);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "CreateGraphInputOutputTensors failed";
+    return ret;
+  }
+
+  ret = Anf2Fb(func_graph, meta_graphT, subgraph_index, keep_graph, copy_primitive);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Anf2Fb failed";
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(ret);
     return ret;
   }
 
-  ret = SetGraphInputIndex(meta_graphT, subgraph_index);
+  ret = SetSubGraphInputIndex(meta_graphT, subgraph_index);
   if (ret != RET_OK) {
-    MS_LOG(ERROR) << "SetGraphInputIndex failed";
+    MS_LOG(ERROR) << "SetSubGraphInputIndex failed";
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(ret);
     return ret;
   }
@@ -406,6 +526,76 @@ int AnfExporter::ExportSubgraph(const FuncGraphPtr &func_graph, const std::uniqu
   return RET_OK;
 }
 
+bool AnfExporter::IsCall(const AnfNodePtr node) {
+  if (!utils::isa<CNodePtr>(node)) {
+    return false;
+  }
+  auto cnode = node->cast<CNodePtr>();
+  if (cnode->inputs().empty()) {
+    return false;
+  }
+  auto cnode_first_input = cnode->input(kPrimIndex);
+  if (utils::isa<CNodePtr>(cnode_first_input)) {
+    return true;
+  }
+
+  return false;
+}
+
+bool IsPartialFusion(const AnfNodePtr &node) {
+  if (node == nullptr) {
+    lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
+    return false;
+  }
+  if (node->isa<mindspore::CNode>()) {
+    auto cnode = node->cast<CNodePtr>();
+    auto vnode_value = cnode->input(0)->cast<ValueNodePtr>()->value();
+    return GetValue<NamedPtr>(vnode_value)->name() == "PartialFusion";
+  }
+  return false;
+}
+
+int AnfExporter::SetMetaGraphOutput(const FuncGraphPtr &func_graph,
+                                    const std::unique_ptr<schema::MetaGraphT> &meta_graphT) {
+  meta_graphT->outputIndex.clear();
+  meta_graphT->subGraph.front()->outputIndices.clear();
+  std::unordered_set<AnfNodePtr> seen_node;
+  std::deque<AnfNodePtr> to_process{};
+  (void)to_process.insert(to_process.end(), func_graph->nodes().begin(), func_graph->nodes().end());
+  while (!to_process.empty()) {
+    AnfNodePtr node = to_process.front();
+    to_process.pop_front();
+    if (seen_node.count(node) > 0 || node == nullptr) {
+      continue;
+    }
+    (void)seen_node.insert(node);
+
+    if (node->isa<mindspore::CNode>()) {
+      for (auto &input : node->cast<CNodePtr>()->inputs()) {
+        if (IsValueNode<FuncGraph>(input)) {
+          auto sub_func_graph = GetValueNode<FuncGraphPtr>(input);
+          if (sub_func_graph == nullptr) {
+            return RET_NULL_PTR;
+          }
+          (void)to_process.insert(to_process.end(), sub_func_graph->nodes().begin(), sub_func_graph->nodes().end());
+        }
+      }
+    }
+
+    auto abstract_tensor = node->abstract();
+    if (abstract_tensor && abstract_tensor->value_desc() == opt::kGraphOutput) {
+      auto key = std::make_pair(node, 0);
+      if (node_id_map_.find(key) == node_id_map_.end()) {
+        continue;
+      }
+      auto index = node_id_map_.at(key);
+      meta_graphT->outputIndex.push_back(node_id_map_.at(key));
+      meta_graphT->subGraph.front()->outputIndices.push_back(node_id_map_.at(key));
+    }
+  }
+  return RET_OK;
+}
+
 schema::MetaGraphT *AnfExporter::Export(const FuncGraphPtr &func_graph, bool keep_graph, bool copy_primitive,
                                         bool train_flag) {
   this->train_flag_ = train_flag;
@@ -413,12 +603,16 @@ schema::MetaGraphT *AnfExporter::Export(const FuncGraphPtr &func_graph, bool kee
   auto fmk = func_graph->get_attr("fmk");
   MS_ASSERT(fmk != nullptr);
   meta_graphT->fmkType = GetValue<int>(fmk);
+
   int ret = ExportSubgraph(func_graph, meta_graphT, keep_graph, copy_primitive);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Export subgraph failed.";
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(ret);
     return nullptr;
   }
+
+  SetMetaGraphOutput(func_graph, meta_graphT);
+
   return meta_graphT.release();
 }
 
@@ -455,11 +649,21 @@ int AnfExporter::ConvertInputCNodeCommonOp(const AnfNodePtr &input_anode, schema
 
 int AnfExporter::ConvertInputCNode(const std::shared_ptr<AnfNode> &input_anode, schema::CNodeT *output_cnode) {
   auto input_cnode = utils::cast<CNodePtr>(input_anode);
-  auto input_value_node = input_cnode->input(0)->cast<ValueNodePtr>();
+  auto input_value_node = input_cnode->input(kPrimIndex)->cast<ValueNodePtr>();
   if (input_value_node == nullptr) {
-    MS_LOG(ERROR) << "value node is invalid.";
-    return RET_ERROR;
+    if (!IsCall(input_cnode)) {
+      MS_LOG(ERROR) << "value node is invalid.";
+      return RET_ERROR;
+    } else {
+      auto call_anf_prim_vnode = GetCallAnfPrim();
+      auto cnode_input = input_cnode->inputs();
+      cnode_input.insert(cnode_input.begin(), call_anf_prim_vnode);
+      input_cnode->set_inputs(cnode_input);
+    }
   }
+
+  input_value_node = input_cnode->input(kPrimIndex)->cast<ValueNodePtr>();
+
   if (input_value_node->value() == nullptr || !opt::CheckPrimitiveType(input_cnode, prim::kPrimTupleGetItem)) {
     return ConvertInputCNodeCommonOp(input_anode, output_cnode);
   } else {
@@ -566,7 +770,6 @@ int AnfExporter::SetOpInputNode(const CNodePtr &cnode, const std::unique_ptr<sch
     MS_LOG(ERROR) << "primitive_c is nullptr: " << cnode->fullname_with_scope();
     return RET_ERROR;
   }
-  bool is_graph_input = false;
   for (size_t i = 1; i < cnode->inputs().size(); i++) {
     auto input_node = cnode->input(i);
     if (input_node->isa<mindspore::CNode>()) {
@@ -581,9 +784,6 @@ int AnfExporter::SetOpInputNode(const CNodePtr &cnode, const std::unique_ptr<sch
         MS_LOG(ERROR) << "ConvertInputParameter failed";
         return ret;
       }
-      if (!input_node->cast<ParameterPtr>()->has_default()) {
-        is_graph_input = true;
-      }
     } else if (input_node->isa<ValueNode>()) {
       auto ret = ConvertInputValueNode(cnode, i, primitive_c, meta_graphT, fb_node);
       if (ret != RET_OK) {
@@ -593,9 +793,6 @@ int AnfExporter::SetOpInputNode(const CNodePtr &cnode, const std::unique_ptr<sch
     }
   }
   fb_node->name = cnode->fullname_with_scope();
-  if (is_graph_input) {
-    graph_input_nodes_.emplace_back(fb_node);
-  }
   return RET_OK;
 }
 
@@ -678,10 +875,24 @@ ValueNodePtr AnfExporter::GetPartialAnfPrim() {
   return partial_anf_prim;
 }
 
-CNodePtr AnfExporter::CreatePartialCnode(const FuncGraphPtr &fg, AnfNodePtr node) {
+ValueNodePtr AnfExporter::GetCallAnfPrim() {
+  auto call_prim = std::make_shared<mindspore::ops::Call>();
+  ValueNodePtr call_anf_prim = NewValueNode(call_prim);
+  return call_anf_prim;
+}
+
+CNodePtr AnfExporter::CreateCallCnode(const FuncGraphPtr &fg, const AnfNodePtr &node) {
+  auto call_anf_prim_vnode = GetCallAnfPrim();
+  std::vector<AnfNodePtr> inputs{call_anf_prim_vnode, node};
+  auto cnode = fg->NewCNodeInOrder(inputs);
+  cnode->set_func_graph(fg);
+  return cnode;
+}
+
+CNodePtr AnfExporter::CreatePartialCnode(const FuncGraphPtr &fg, const AnfNodePtr &node) {
   if (utils::isa<CNodePtr>(node)) {
     auto cnode = utils::cast<CNodePtr>(node);
-    auto primitive_c = GetValueNode<std::shared_ptr<PrimitiveC>>(cnode->input(0));
+    auto primitive_c = GetValueNode<std::shared_ptr<PrimitiveC>>(cnode->input(kPrimIndex));
     if (primitive_c != nullptr) {
       return cnode;
     }

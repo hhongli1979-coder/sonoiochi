@@ -35,6 +35,10 @@ using mindspore::ops::PrimitiveC;
 namespace mindspore::lite {
 
 constexpr const int kMainGraphIndex = 0;
+constexpr const int kFirstDataIndex = 1;
+constexpr const int kSecondDataIndex = 2;
+constexpr const int kPrimIndex = 0;
+constexpr const int kSwitchFalseIndex = 3;
 
 class AnfExporter {
  public:
@@ -55,8 +59,8 @@ class AnfExporter {
                             const std::unique_ptr<schema::MetaGraphT> &meta_graphT, schema::CNodeT *op_node);
   int ConvertInputValueNode(const CNodePtr &cnode, size_t index, const PrimitivePtr &primitive,
                             const std::unique_ptr<schema::MetaGraphT> &meta_graphT, schema::CNodeT *op_node);
-  int SetGraphInputIndex(const std::unique_ptr<schema::MetaGraphT> &meta_graphT, const size_t &subgraph_index);
-  int SetGraphoutputIndex(const CNodePtr &cnode, size_t subgraph_index,
+  int SetSubGraphInputIndex(const std::unique_ptr<schema::MetaGraphT> &meta_graphT, const size_t &subgraph_index);
+  int SetSubGraphOutputIndex(const CNodePtr &cnode, size_t subgraph_index,
                           const std::unique_ptr<schema::MetaGraphT> &meta_graphT, schema::CNodeT *return_node);
   static int SetPostTrainOutputTensorType(const std::unique_ptr<schema::MetaGraphT> &meta_graph,
                                           const std::shared_ptr<mindspore::Primitive> &primitive,
@@ -69,17 +73,29 @@ class AnfExporter {
   int ExportSubgraph(const FuncGraphPtr &func_graph, const std::unique_ptr<schema::MetaGraphT> &meta_graphT,
                      bool keep_graph, bool copy_primitive, const std::shared_ptr<AnfNode> &partial_anode = nullptr);
   static ValueNodePtr GetPartialAnfPrim();
-  static CNodePtr CreatePartialCnode(const FuncGraphPtr &fg, AnfNodePtr cnode);
+  static ValueNodePtr GetCallAnfPrim();
+  static CNodePtr CreateCallCnode(const FuncGraphPtr &fg, const AnfNodePtr &cnode);
+  static CNodePtr CreatePartialCnode(const FuncGraphPtr &fg, const AnfNodePtr &node);
   static std::vector<schema::CNodeT *> GetSubgraphNodes(const std::unique_ptr<schema::MetaGraphT> &meta_graphT,
                                                         const size_t &subgraph_index);
   bool HasExported(const FuncGraphPtr &func_graph);
+  int ExportPartialNode(const std::unique_ptr<schema::MetaGraphT> &meta_graphT, const bool &keep_graph,
+                        const bool &copy_primitive, CNodePtr partial_cnode);
+  int ExportCallCNodeCNode(const FuncGraphPtr &func_graph, CNodePtr call_cnode);
+  int ExportCallFuncGraphCNode(const FuncGraphPtr &fg, const std::unique_ptr<schema::MetaGraphT> &meta_graphT,
+                               const bool &keep_graph, const bool &copy_primitive, CNodePtr call_cnode);
+  //todo open
+  int CreateGraphInputTensors(const FuncGraphPtr &func_graph, const std::unique_ptr<schema::MetaGraphT> &meta_graphT);
+  std::list<CNodePtr> InsertCallNode(const FuncGraphPtr &func_graph);
+  int SetMetaGraphOutput(const FuncGraphPtr &func_graph, const std::unique_ptr<schema::MetaGraphT> &meta_graphT);
+  bool IsCall(const AnfNodePtr node);
 
  private:
   std::map<std::pair<AnfNodePtr, int>, int> node_id_map_;
   // Key is a pair of node and its output id. Value is the mapped tensor id of meta_graph.
   std::vector<schema::CNodeT *> graph_input_nodes_;
   // The first item is FuncGraph which has been exported, the second item is the subgraph index in meta_graph
-  std::map<FuncGraphPtr, int> fg_subgraph_map_;
+  std::map<FuncGraphPtr, size_t> fg_subgraph_map_;
   uint32_t node_idx_ = 0;
   bool train_flag_ = false;
 };

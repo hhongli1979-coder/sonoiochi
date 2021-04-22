@@ -62,9 +62,13 @@ int KernelInferShape(const std::vector<lite::Tensor *> &inputs, const std::vecto
                      OpParameter *parameter) {
   std::vector<TensorC *> in_tensors;
   std::vector<TensorC *> out_tensors;
-  int ret = 0;
+  if (parameter->type_ == schema::PrimitiveType_PartialFusion || parameter->type_ == schema::PrimitiveType_Switch ||
+      parameter->type_ == schema::PrimitiveType_Call) {
+    MS_LOG(INFO) << "no need infer shape.";
+    return RET_OK;
+  }
 
-  ret = GenerateInTensorC(parameter, inputs, outputs, &in_tensors);
+  int ret = GenerateInTensorC(parameter, inputs, outputs, &in_tensors);
   if (ret != RET_OK) {
     FreeAllTensorC(&in_tensors);
     return RET_ERROR;

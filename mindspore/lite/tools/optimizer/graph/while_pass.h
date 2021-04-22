@@ -31,11 +31,15 @@ class WhilePass : public Pass {
   bool Run(const FuncGraphPtr &graph) override;
 
  private:
-  ValueNodePtr GetSwitchAnfPrim();
+  static ValueNodePtr GetSwitchAnfPrim();
+  static ValueNodePtr GetPartialAnfPrim();
+  CNodePtr CreateBodyPartialNode(const FuncGraphPtr &cond_graph, CNodePtr while_cnode);
+  CNodePtr CreateAfterPartialNode(const FuncGraphPtr &main_graph, const FuncGraphPtr &cond_graph, CNodePtr while_cnode);
+  bool RemoveNode(const FuncGraphPtr &graph, AnfNodePtr while_cnode);
 
   const size_t kWhileMinInputSize = 3;
   const size_t kWhileCondIndex = 1;
   const size_t kWhileBodyIndex = 2;
 };
-}  // namespace mindspore::opt
-#endif  // MINDSPORE_LITE_SRC_PASS_REMOVE_IDENTITY_PASS_H_
+}
+#endif

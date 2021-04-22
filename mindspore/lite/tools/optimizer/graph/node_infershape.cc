@@ -487,6 +487,7 @@ STATUS NodeInferShape::SetCNodeAbstract(const std::shared_ptr<CNode> &cnode, con
       }
       new_abstract->set_shape(std::make_shared<abstract::Shape>(shape));
     }
+    new_abstract->set_value_desc(origin_abstract->value_desc());
     cnode->set_abstract(new_abstract);
   } else {
     AbstractBasePtrList abstract_list;

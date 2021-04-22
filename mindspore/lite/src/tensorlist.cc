@@ -280,6 +280,7 @@ STATUS TensorList::Decode(const int *data) {
   if (this->ElementsNum() != tensors_num) {
     MS_LOG(WARNING) << "Input tensorlist data is invalid: shape size(" << this->ElementsNum() << ") != tensors_num("
                     << tensors_num << ").";
+    MS_LOG(WARNING) << "tensor name: " << this->tensor_name_;
   }
   tensors_.reserve(tensors_num);
   int tensor_index = 2 + data[1] + 1;
