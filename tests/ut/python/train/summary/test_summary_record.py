@@ -59,7 +59,7 @@ class TestSummaryRecord:
 
     @pytest.mark.parametrize("log_dir", ["", None, 32])
     def test_log_dir_with_type_error(self, log_dir):
-        with pytest.raises(TypeError):
+        with pytest.raises(ValueError):
             with SummaryRecord(log_dir):
                 pass
 

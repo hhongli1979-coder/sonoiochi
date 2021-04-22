@@ -150,7 +150,7 @@ class SummaryRecord:
 
         Validator.check_str_by_regular(file_prefix)
         Validator.check_str_by_regular(file_suffix)
-
+        Validator.check_file_name_by_regular(log_dir, reg="path")
         self.log_path = _make_directory(log_dir)
 
         if not isinstance(max_file_size, (int, type(None))):
