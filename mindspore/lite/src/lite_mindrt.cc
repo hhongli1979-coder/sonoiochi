@@ -21,8 +21,39 @@
 #include "nnacl/partial_fusion_parameter.h"
 #include "src/common/tensor_util.h"
 #include "nnacl/base/cast_base.h"
+#ifdef ENABLE_FP16
+#include "src/runtime/kernel/arm/fp16/fp16_op_handler.h"
+#endif
 
 namespace mindspore::lite {
+int LiteOpActor::LiteActorInit(std::vector<std::shared_ptr<LiteOpActor>> *actors) {
+  /* Init output arrow */
+  CompileArrow();
+
+  /* subgraph transaction isolation */
+  size_t in_tensor_size = kernel_->in_tensors().size();
+  for (size_t i = 0; i < in_tensor_size; i++) {
+    Tensor *old_tensor = kernel_->in_tensors()[i];
+
+    Tensor *new_tensor =
+      new Tensor(kernel_->desc().data_type, old_tensor->shape(), old_tensor->format(), Tensor::GRAPH_INPUT);
+    new_tensor->set_allocator(old_tensor->allocator()); /* GPU use opencl allocator */
+    new_tensor->MallocData();
+    new_tensor->set_tensor_name(kernel_->name() + "_duplicate_" + old_tensor->tensor_name());
+
+    /* set op input for calculate */
+    for (auto in_node : reinterpret_cast<kernel::SubGraphKernel *>(kernel_)->in_nodes()) {
+      for (size_t node_in_index = 0; node_in_index < in_node->in_tensors().size(); node_in_index++) {
+        if (old_tensor == in_node->in_tensors()[node_in_index]) {
+          in_node->set_in_tensor(new_tensor, node_in_index);
+        }
+      }
+    }
+    /* set subgraph input for copy data */
+    kernel_->set_in_tensor(new_tensor, i);
+  }
+  return RET_OK;
+}
 
 int LiteOpActor::CompileArrowThroughOutputKernels() {
   output_op_arrows_.clear();
@@ -110,7 +141,7 @@ int LiteOpActor::CompileArrow() {
 
 int LiteOpActor::CheckInputData() {
   if (kernel_->in_tensors().size() != inputs_data_.size()) {
-    MS_LOG(ERROR) << "kernel:" << kernel_->name() << "inputs_data_.size(): " << inputs_data_.size()
+    MS_LOG(ERROR) << "kernel:" << kernel_->name() << " inputs_data_.size(): " << inputs_data_.size()
                   << " vs kernel_->in_tensors().size(): " << kernel_->in_tensors().size() << " are not equal.";
     return RET_PARAM_INVALID;
   }
@@ -126,6 +157,9 @@ int LiteOpActor::CheckInputData() {
 }
 
 void LiteOpActor::MoveInputData(Tensor *dst_tensor, Tensor *src_tensor) {
+  if (src_tensor == dst_tensor) {
+    return;
+  }
   memcpy(dst_tensor->MutableData(), src_tensor->data_c(), src_tensor->Size());
   dst_tensor->IncRefCount();
   src_tensor->DecRefCount();
@@ -137,6 +171,7 @@ void LiteOpActor::CopyInputData(Tensor *dst_tensor, Tensor *src_tensor) {
 }
 
 int LiteOpActor::CastTensorData(Tensor *dst, Tensor *src) {
+#ifdef ENABLE_FP16
   if (dst->shape() != src->shape()) {
     MS_LOG(ERROR) << "dst tensor: " << dst->tensor_name() << " shape: " << dst->shape() << " vs "
                   << "src tensor: " << src->tensor_name() << " shape: " << src->shape();
@@ -151,12 +186,14 @@ int LiteOpActor::CastTensorData(Tensor *dst, Tensor *src) {
   if (dst_data_type == kNumberTypeFloat32 && src_data_type == kNumberTypeFloat16) {
     Fp16ToFloat32(static_cast<uint16_t *>(src_data), static_cast<float *>(dst_data), src_nums_size);
   } else if (dst_data_type == kNumberTypeFloat16 && src_data_type == kNumberTypeFloat32) {
-    Float32ToFp16(static_cast<float *>(src_data), static_cast<uint16_t *>(dst_data), src_nums_size);
+    Float32ToFloat16_fp16_handler(src_data, dst_data, src_nums_size);
   } else {
     MS_LOG(ERROR) << "not support dst_data_type: " << dst_data_type << " src_data_type: " << src_data_type;
     return RET_NOT_SUPPORT;
   }
   return RET_OK;
+#endif
+  return RET_ERROR;
 }
 
 int LiteOpActor::SetInputData() {
@@ -174,7 +211,8 @@ int LiteOpActor::SetInputData() {
 
 void LiteOpActor::AsyncOutput(OpContext<Tensor> *context) {
   for (const auto &op_arrow : output_op_arrows_) {
-    auto data = outputs_data_.at(op_arrow->from_output_index_);
+    auto data = std::make_shared<OpData<Tensor>>(this->GetAID(), kernel_->out_tensors()[op_arrow->from_output_index_],
+                                                 op_arrow->to_input_index_);
     Async(op_arrow->to_op_id_, &mindspore::OpActor<Tensor>::RunOpData, data, context);
   }
 }
@@ -183,14 +221,26 @@ void LiteOpActor::AddResultIndex(size_t index) { results_index_.push_back(index)
 
 void LiteOpActor::SetOutputData(OpContext<Tensor> *context) {
   for (auto index : results_index_) {
+    Tensor *tensor = context->output_data_->at(index)->data_;
+    if (tensor->data_type() == kNumberTypeFloat16) {
+      void *src_data = tensor->data_c();
+      tensor->set_data(nullptr);
+      tensor->set_data_type(kNumberTypeFloat32);
+      if (tensor->MallocData() == RET_OK) {
+        Fp16ToFloat32(reinterpret_cast<uint16_t *>(src_data), reinterpret_cast<float *>(tensor->data_c()),
+                      tensor->ElementsNum());
+      } else {
+        MS_LOG(ERROR) << "SetOutputData Malloc Fp32 data failed!";
+      }
+      tensor->allocator()->Free(src_data);
+    }
     context->SetResult(index, RET_OK);
   }
 }
 
 int LiteOpActor::PrepareOutputData() {
   for (auto &arrow : output_op_arrows_) {
-    auto data = std::make_shared<OpData<Tensor>>(arrow->to_op_id_, kernel_->out_tensors().at(arrow->from_output_index_),
-                                                 static_cast<int>(arrow->to_input_index_));
+    auto data = outputs_data_.at(arrow->from_output_index_);
     outputs_data_.emplace_back(data);
   }
   return RET_OK;
@@ -417,7 +467,10 @@ void LiteSwitchOpActor::AsyncFalseBranchOutput(OpContext<Tensor> *context) {
   }
 }
 
-int MindrtInit() { return mindspore::Initialize("tcp://127.0.0.1:8080", "", "", "", 1); }
+int MindrtInit(bool subgraph_split) {
+  int thread_count = subgraph_split ? 2 : 1;
+  return mindspore::Initialize("tcp://127.0.0.1:8080", "", "", "", thread_count);
+}
 
 void MindrtTerminate(const std::vector<std::shared_ptr<LiteOpActor>> &actor_list) {
   for (const auto &actor : actor_list) {
@@ -425,5 +478,4 @@ void MindrtTerminate(const std::vector<std::shared_ptr<LiteOpActor>> &actor_list
   }
   mindspore::TerminateCurThreads(1);
 }
-
 }  // namespace mindspore::lite

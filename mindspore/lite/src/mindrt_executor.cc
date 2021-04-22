@@ -26,9 +26,6 @@ void MindrtExecutor::PrepareInputData(const std::vector<kernel::LiteKernel *> &k
                                       const std::vector<Tensor *> &inputs) {
   for (size_t i = 0; i < inputs.size(); ++i) {
     for (size_t j = 0; j < kernels.size(); ++j) {
-      if (!kernels[j]->in_kernels().empty()) {
-        continue;
-      }
       auto in_tensor_size = kernels[j]->in_tensors().size();
       for (size_t k = 0; k < in_tensor_size; ++k) {
         if (inputs[i] != kernels[j]->in_tensors()[k]) {
@@ -78,6 +75,10 @@ int MindrtExecutor::Prepare(const std::vector<kernel::LiteKernel *> &kernels, co
 
   PrepareOutputData(kernels, outputs);
 
+  for (auto actor : op_actors_) {
+    actor->LiteActorInit(&op_actors_);
+  }
+
   return RET_OK;
 }
 
@@ -99,5 +100,4 @@ int MindrtExecutor::Run(const std::vector<Tensor *> &in_tensors, const std::vect
 
   return MindrtRun<Tensor>(input_data_, &output_data_, &before, &after);
 }
-
 }  // namespace mindspore::lite
