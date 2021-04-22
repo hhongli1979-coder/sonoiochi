@@ -85,6 +85,18 @@ class PlateauLRReduce(Callback):
     def _check_and_init(self):
         if self.factor >= 1.0:
             raise ValueError('factor cannot be great than 1.')
+        if self.factor < 0:
+            raise ValueError('factor cannot be less than 0.')
+        if self.patience < 0:
+            raise ValueError('patience cannot be less than 0.')
+        if self.log_print < 0:
+            raise ValueError('log_print should be one of [0,1].')
+        if self.min_delta < 0:
+            raise ValueError('min_delta cannot be less than 0.')
+        if self.cool_period < 0:
+            raise ValueError('cool_period cannot be less than 0.')
+        if self.min_lr < 0:
+            raise ValueError('min_lr cannot be less than 0.')
         if self.mode not in ['max', 'min', 'auto']:
             raise ValueError('mode {} is unknown. mode should one of [max, min, auto]'.format(self.mode))
         if self.dataset not in ['train', 'eval']:
