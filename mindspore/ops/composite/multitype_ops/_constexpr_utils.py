@@ -75,8 +75,10 @@ def make_empty_slice():
 
 
 @constexpr
-def _deep_list(array_like):
+def _deep_list(array_like, ndim):
     """convert nested tuple/list mixtures to pure nested list"""
+    if ndim != -1:
+        check_range(array_like, ndim)
     if isinstance(array_like, (list, tuple)):
         return list(map(_deep_list, array_like))
     return array_like
@@ -114,8 +116,14 @@ def _deep_tensor_to_nparray(array_like):
     return array_like
 
 
+def check_range(x, ndim):
+    if isinstance(x, int) and not isinstance(x, bool):
+        if x > ndim or x < -ndim:
+            raise IndexError(f'index {x} if out of bounds for dimension with size {ndim}')
+
+
 @constexpr
-def make_tensor(a, dtype=mstype.int64, data_shape=None):
+def make_tensor(a, dtype=mstype.int64, data_shape=None, ndim=-1):
     """
     Converts the input to tensor.
 
@@ -142,7 +150,7 @@ def make_tensor(a, dtype=mstype.int64, data_shape=None):
 
     if isinstance(a, (list, tuple)):
         # Convert all tuple/nested tuples to lists
-        a = _deep_list(a)
+        a = _deep_list(a, ndim)
         # Convert all tensor sub-elements to numpy arrays
         a = _deep_tensor_to_nparray(a)
         a = np.asarray(a)
@@ -716,7 +724,7 @@ def sequence_to_index(sequence, dim_size):
         if seq_size != dim_size:
             raise IndexError('dimension is {dim_size} but corresponding boolean dimension is {seq_size}')
         sequence = tuple(compress(range(dim_size), sequence))
-    return make_tensor(sequence, mstype.int64)
+    return make_tensor(sequence, mstype.int64, ndim=dim_size)
 
 
 @constexpr

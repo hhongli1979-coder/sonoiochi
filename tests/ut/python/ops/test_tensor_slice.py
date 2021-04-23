@@ -490,8 +490,9 @@ def test_tensor_assign():
     with pytest.raises(ValueError):
         net(Ta, Tb, Tck)
     # 3. A[Tuple(Slice...)] = U,  Slice error
-    with pytest.raises(IndexError):
-        net_e1(Ta, b)
+    # This test case is removed for the same reason as nete2
+    # with pytest.raises(IndexError):
+    #     net_e1(Ta, b)
 
     # Error for A[Tuple(Slice...)] = Number
     # 1. A[Tuple(Slice...)] = Number,  Slice error
