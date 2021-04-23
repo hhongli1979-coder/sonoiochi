@@ -610,7 +610,9 @@ def tensor_setitem_by_tuple_with_tensor(data, tuple_index, value):
         if indices is False:
             return data
     updates = _generate_updates_from_tensor(data, indices, value, const_utils.SET_ITEM_BY_TUPLE_OF_TENSOR)
-    return P.TensorScatterUpdate()(data, indices, updates)
+    if const_utils.const_print(data.shape, indices.shape, updates.shape):
+        return P.TensorScatterUpdate()(data, indices, updates)
+    return None
 
 
 def tensor_setitem_by_tuple_with_sequence(data, tuple_index, value):

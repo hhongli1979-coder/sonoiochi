@@ -753,3 +753,9 @@ def rem_not_expanded_dims(idx_advanced, expand_true, tensor_index_ndim, rem_ndim
 @constexpr
 def check_slice_empty(start, stop, step):
     return (start - stop)*step >= 0
+
+
+@constexpr
+def const_print(*args):
+    print(*args)
+    return True
