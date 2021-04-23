@@ -778,7 +778,7 @@ def format_index(idx, data_shape, cur_dim):
     if isinstance(idx, (tuple, list)):
         idx = const_utils.sequence_to_index(idx, data_shape[cur_dim])
     elif isinstance(idx, int) and not isinstance(idx, bool):
-        idx = const_utils.make_tensor(idx, ndim=data_shape[cur_dim])
+        idx = const_utils.make_tensor(idx, mstype.int64, None, data_shape[cur_dim])
     elif const_utils.is_slice(idx):
         start, stop, step = const_utils.normalize_slice(idx, data_shape[cur_dim])
         if const_utils.check_slice_empty(start, stop, step):

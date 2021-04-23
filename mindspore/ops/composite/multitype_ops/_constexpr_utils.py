@@ -145,6 +145,7 @@ def make_tensor(a, dtype=mstype.int64, data_shape=None, ndim=-1):
         TypeError: If input arguments have types not specified above.
         ValueError: If input `a` has different sizes at different dimensions.
     """
+    print(a, ndim)
 
     if data_shape:
         return Tensor(np.zeros(data_shape), dtype)
