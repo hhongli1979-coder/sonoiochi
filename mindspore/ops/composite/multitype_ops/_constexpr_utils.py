@@ -78,6 +78,7 @@ def make_empty_slice():
 @constexpr
 def _deep_list(array_like, ndim=-1):
     """convert nested tuple/list mixtures to pure nested list"""
+    print(ndim)
     if ndim != -1:
         check_range(array_like, ndim)
     if isinstance(array_like, (list, tuple)):
@@ -117,7 +118,10 @@ def _deep_tensor_to_nparray(array_like):
     return array_like
 
 
+@constexpr
 def check_range(x, ndim):
+    if isinstance(x, int):
+        print(x, ndim)
     if isinstance(x, int) and not isinstance(x, bool) and (x >= ndim or x < -ndim):
         raise IndexError(f'index {x} if out of bounds for dimension with size {ndim}')
 
