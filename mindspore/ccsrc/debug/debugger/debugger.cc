@@ -1238,20 +1238,4 @@ void Debugger::LoadGraphOutputs() {
 
 void Debugger::UpdateStepNum(const session::KernelGraph *graph) {
   // update step number if we are processing the first graph (to support multigraph)
-  if (device_target_ == kGPUDevice && (debugger_enabled_ || device::KernelRuntime::DumpDataEnabledIteration()) &&
-      (graph->graph_id() == debugger_->GetFirstRunGraphId())) {
-    // access lock for public method
-    std::lock_guard<std::mutex> a_lock(access_lock_);
-    ++num_step_;
-  }
-}
-
-void Debugger::ClearCurrentData() {
-  if (device_target_ == kGPUDevice && (debugger_enabled_ || device::KernelRuntime::DumpDataEnabledIteration()))
-    debug_services_->EmptyCurrentTensor();
-}
-bool Debugger::TensorExistsInCurrent(std::string tensor_name) {
-  return debug_services_->TensorExistsInCurrent(tensor_name);
-}
-
-}  // namespace mindspore
+  if (device_target_ == kGPUDevice && (debugger_enabled_ || device::KernelRunti
