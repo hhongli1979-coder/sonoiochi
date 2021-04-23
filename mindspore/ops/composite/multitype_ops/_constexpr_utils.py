@@ -118,7 +118,7 @@ def _deep_tensor_to_nparray(array_like):
 
 
 def check_range(x, ndim):
-    if isinstance(x, int) and not isinstance(x, bool) and (x > ndim or x < -ndim):
+    if isinstance(x, int) and not isinstance(x, bool) and (x >= ndim or x < -ndim):
         raise IndexError(f'index {x} if out of bounds for dimension with size {ndim}')
 
 
