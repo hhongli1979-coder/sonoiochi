@@ -14,6 +14,7 @@
 # ============================================================================
 """constexpr util"""
 
+from functools import partial
 from itertools import compress
 
 import numpy as np
@@ -75,12 +76,12 @@ def make_empty_slice():
 
 
 @constexpr
-def _deep_list(array_like, ndim):
+def _deep_list(array_like, ndim=-1):
     """convert nested tuple/list mixtures to pure nested list"""
     if ndim != -1:
         check_range(array_like, ndim)
     if isinstance(array_like, (list, tuple)):
-        return list(map(_deep_list, array_like))
+        return list(map(partial(_deep_list, ndim=ndim), array_like))
     return array_like
 
 
@@ -116,10 +117,13 @@ def _deep_tensor_to_nparray(array_like):
     return array_like
 
 
+@constexpr
 def check_range(x, ndim):
     if isinstance(x, int) and not isinstance(x, bool):
-        if x > ndim or x < -ndim:
+        if x >= ndim or x < -ndim:
             raise IndexError(f'index {x} if out of bounds for dimension with size {ndim}')
+        x = x%ndim
+    return x
 
 
 @constexpr
@@ -147,6 +151,9 @@ def make_tensor(a, dtype=mstype.int64, data_shape=None, ndim=-1):
 
     if not isinstance(a, (list, tuple, int, float, bool)):
         raise TypeError("input data must be `int`, `float`, `bool`, `list` or `tuple`")
+
+    if ndim != -1:
+        check_range(a, ndim)
 
     if isinstance(a, (list, tuple)):
         # Convert all tuple/nested tuples to lists
@@ -452,16 +459,6 @@ def convert_int_to_slice(tuple_index):
 
 
 @constexpr
-def check_and_transform_int_index(index, shape, op_name):
-    if index < -shape or index >= shape:
-        raise IndexError(f"In the \"{op_name}\", the index should in the range [-{shape}, {shape-1}] to fit "
-                         f"the corresponding dim length, but get {index}.")
-    if index < 0:
-        index += shape
-    return index
-
-
-@constexpr
 def convert_slice_to_tensor(index, final_shape, slice_cnt, broadcast_shape, slice_shapes, fancy_position):
     """Convert a slice to a tensor."""
 
@@ -730,7 +727,7 @@ def sequence_to_index(sequence, dim_size):
 @constexpr
 def int_to_index(i, shape):
     dim_size = shape[0]
-    if i < -dim_size or i > dim_size:
+    if i < -dim_size or i >= dim_size:
         raise IndexError(f'index {i} is out of bounds for axis 0 with size {dim_size}')
     i = i%dim_size
     grids = [np.array(list(range(size)), dtype=np.int64) for size in shape[1:]]

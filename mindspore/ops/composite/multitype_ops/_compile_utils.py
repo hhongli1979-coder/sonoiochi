@@ -152,7 +152,7 @@ def _tensor_index_by_integer(data, int_index):
     if data_rank == 0:
         return const_utils.raise_type_error("When tensor is indexed by an integer, the dimension of the tensor "
                                             "cannot be 0.")
-    transformed_number = const_utils.check_and_transform_int_index(int_index, data_shape[0], const_utils.TENSOR_GETITEM)
+    transformed_number = const_utils.check_range(int_index, data_shape[0])
     begin_strides, end_strides, step_strides = const_utils.get_stride_info_from_integer(data_shape, transformed_number)
     shrink_axis_mask = 1
     return P.StridedSlice(0, 0, 0, 0, shrink_axis_mask)(data, begin_strides, end_strides, step_strides)
@@ -245,7 +245,7 @@ def _tensor_getitem_by_tuple(data, tuple_index, op_name):
 
     for i, (index, dim_size) in enumerate(zip(tuple_index, data_shape)):
         if i in int_positions:
-            int_index = const_utils.check_and_transform_int_index(index, dim_size, op_name)
+            int_index = const_utils.check_range(index, dim_size)
             tensor_index = F.scalar_to_tensor(int_index, mstype.int64)
             tuple_index_new += (tensor_index,)
             tensor_indexes.append(tensor_index)
@@ -319,7 +319,7 @@ def _generate_indices_from_tuple(data, tuple_index, op_name):
 
     for i, (index, dim_size) in enumerate(zip(tuple_index, data_shape)):
         if i in int_positions:
-            int_index = const_utils.check_and_transform_int_index(index, dim_size, op_name)
+            int_index = const_utils.check_range(index, dim_size)
             tensor_index = F.scalar_to_tensor(int_index, mstype.int64)
             tuple_index_new += (tensor_index,)
             tensor_indexes.append(tensor_index)
@@ -778,7 +778,7 @@ def format_index(idx, data_shape, cur_dim):
     if isinstance(idx, (tuple, list)):
         idx = const_utils.sequence_to_index(idx, data_shape[cur_dim])
     elif isinstance(idx, int) and not isinstance(idx, bool):
-        idx = const_utils.make_tensor(idx)
+        idx = const_utils.make_tensor(idx, ndim=data_shape[cur_dim])
     elif const_utils.is_slice(idx):
         start, stop, step = const_utils.normalize_slice(idx, data_shape[cur_dim])
         if const_utils.check_slice_empty(start, stop, step):
