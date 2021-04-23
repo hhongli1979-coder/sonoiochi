@@ -776,8 +776,10 @@ def remove_expanded_dims(tuple_index, data_shape):
 def format_index(idx, data_shape, cur_dim):
     """Converts advanced index into tensor."""
     if isinstance(idx, (tuple, list)):
+        print('sequence', idx)
         idx = const_utils.sequence_to_index(idx, data_shape[cur_dim])
     elif isinstance(idx, int) and not isinstance(idx, bool):
+        print('int', idx)
         idx = const_utils.make_tensor(idx, ndim=data_shape[cur_dim])
     elif const_utils.is_slice(idx):
         start, stop, step = const_utils.normalize_slice(idx, data_shape[cur_dim])
