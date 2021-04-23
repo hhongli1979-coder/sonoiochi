@@ -52,7 +52,8 @@ constexpr char kSparseLazyAdamOp[] = "LazyAdam";
 constexpr char kSparseFtrlOp[] = "FTRL";
 
 constexpr char kCertificateChain[] = "server.crt";
-constexpr char kPrivateKey[] = "server.key.unsecure";
+constexpr char kPrivateKey[] = "server.key";
+constexpr char kCAcrt[] = "ca.crt";
 
 constexpr int64_t kInitWeightsCmd = 10;
 constexpr int64_t kInitWeightToOptimIdCmd = 11;

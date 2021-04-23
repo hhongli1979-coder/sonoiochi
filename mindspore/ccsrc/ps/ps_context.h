@@ -59,6 +59,8 @@ class PSContext {
   void CloneHashTable(const std::string &dest_param_name, const std::string &src_param_name) const;
   void set_cache_enable(bool cache_enable) const;
   void set_rank_id(int rank_id) const;
+  bool ps_ssl_enabled() const;
+  void set_ps_ssl_enabled(bool enabled);
 
  private:
   PSContext()
@@ -66,6 +68,7 @@ class PSContext {
         is_worker_(false),
         is_pserver_(false),
         is_sched_(false),
+        is_ps_ssl_enabled_(false),
         rank_id_(-1),
         worker_num_(0),
         server_num_(0),
@@ -75,6 +78,7 @@ class PSContext {
   bool is_worker_;
   bool is_pserver_;
   bool is_sched_;
+  bool is_ps_ssl_enabled_;
   int rank_id_;
   uint32_t worker_num_;
   uint32_t server_num_;

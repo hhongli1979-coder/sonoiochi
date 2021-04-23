@@ -33,7 +33,8 @@ def ps_context():
     return _ps_context
 
 _set_ps_context_func_map = {
-    "enable_ps": ps_context().set_ps_enable
+    "enable_ps": ps_context().set_ps_enable,
+    "enable_ps_ssl": ps_context().set_ps_ssl_enable
 }
 
 _get_ps_context_func_map = {
