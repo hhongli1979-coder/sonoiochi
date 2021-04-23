@@ -300,6 +300,8 @@ def _generate_indices_from_tuple_of_tensor(tuple_index, op_name):
     const_utils.check_types_valid(indexes_types, mstype.int_type, op_name)
     tensor_index_shape = hyper_map(F.shape, tuple_index)
     broadcast_shape = const_utils.generate_broadcast_shape(tensor_index_shape, op_name)
+    if len(broadcast_shape) < 2:
+        broadcast_shape = (1,) + broadcast_shape
     broadcast_tensors = hyper_map(F.partial(_broadcast, broadcast_shape), tuple_index)
     new_broadcast_tensors = ()
     for tensor in broadcast_tensors:
