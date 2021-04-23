@@ -728,6 +728,7 @@ def sequence_to_index(sequence, dim_size):
         if seq_size != dim_size:
             raise IndexError('dimension is {dim_size} but corresponding boolean dimension is {seq_size}')
         sequence = tuple(compress(range(dim_size), sequence))
+    print(sequence, dim_size)
     return make_tensor(sequence, mstype.int64, ndim=dim_size)
 
 
