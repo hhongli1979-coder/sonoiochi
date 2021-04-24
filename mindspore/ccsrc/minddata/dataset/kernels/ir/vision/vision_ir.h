@@ -75,6 +75,7 @@ constexpr char kResizePreserveAROperation[] = "ResizePreserveAR";
 constexpr char kResizeWithBBoxOperation[] = "ResizeWithBBox";
 constexpr char kRgbaToBgrOperation[] = "RgbaToBgr";
 constexpr char kRgbaToRgbOperation[] = "RgbaToRgb";
+constexpr char kRgbToBgrOperation[] = "RgbToBgr";
 constexpr char kRgbToGrayOperation[] = "RgbToGray";
 constexpr char kRotateOperation[] = "Rotate";
 constexpr char kSoftDvppDecodeRandomCropResizeJpegOperation[] = "SoftDvppDecodeRandomCropResizeJpeg";
@@ -163,6 +164,19 @@ class CenterCropOperation : public TensorOperation {
 
  private:
   std::vector<int32_t> size_;
+};
+
+class RgbToBgrOperation : public TensorOperation {
+ public:
+  RgbToBgrOperation() = default;
+
+  ~RgbToBgrOperation() = default;
+
+  std::shared_ptr<TensorOp> Build() override;
+
+  Status ValidateParams() override;
+
+  std::string Name() const override { return kRgbToBgrOperation; }
 };
 
 class RgbToGrayOperation : public TensorOperation {

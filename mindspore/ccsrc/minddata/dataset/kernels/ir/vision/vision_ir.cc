@@ -73,6 +73,7 @@
 #endif
 #include "minddata/dataset/kernels/image/resize_preserve_ar_op.h"
 #include "minddata/dataset/kernels/image/rgb_to_gray_op.h"
+#include "minddata/dataset/kernels/image/rgb_to_bgr_op.h"
 #include "minddata/dataset/kernels/image/rotate_op.h"
 #ifndef ENABLE_ANDROID
 #include "minddata/dataset/kernels/image/soft_dvpp/soft_dvpp_decode_random_crop_resize_jpeg_op.h"
@@ -232,6 +233,11 @@ Status CenterCropOperation::to_json(nlohmann::json *out_json) {
   (*out_json)["size"] = size_;
   return Status::OK();
 }
+
+// RGB2BGROperation
+Status RgbToBgrOperation::ValidateParams() { return Status::OK(); }
+
+std::shared_ptr<TensorOp> RgbToBgrOperation::Build() { return std::make_shared<RgbToBgrOp>(); }
 
 // RGB2GRAYOperation
 Status RgbToGrayOperation::ValidateParams() { return Status::OK(); }
