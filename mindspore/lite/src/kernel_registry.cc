@@ -133,6 +133,8 @@ int KernelRegistry::GetKernel(const std::vector<Tensor *> &in_tensors, const std
     }
     return RET_ERROR;
   }
+  free(parameter);
+  parameter = nullptr;
   return RET_NOT_SUPPORT;
 }
 }  // namespace mindspore::lite
