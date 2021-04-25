@@ -29,31 +29,11 @@
 #include "ps/thread_pool/thread_pool.h"
 #include "ps/core/communicator/communicator_base.h"
 #include "ps/core/communicator/tcp_msg_handler.h"
+#include "ps/common/common.h"
 
 namespace mindspore {
 namespace ps {
 namespace core {
-enum class TcpUserCommand {
-  kPush,
-  kPull,
-  kReportCount,
-  kQueryCntEnough,
-  kResetCount,
-  kGetValue,
-  kPutValue,
-  kCounterEvent
-};
-const std::unordered_map<TcpUserCommand, std::string> kUserCommandToMsgType = {
-  {TcpUserCommand::kPush, "push"},
-  {TcpUserCommand::kPull, "pull"},
-  {TcpUserCommand::kReportCount, "reportCount"},
-  {TcpUserCommand::kQueryCntEnough, "queryCntEnough"},
-  {TcpUserCommand::kResetCount, "resetCnt"},
-  {TcpUserCommand::kGetValue, "getValue"},
-  {TcpUserCommand::kPutValue, "putValue"},
-  {TcpUserCommand::kCounterEvent, "counterEvent"},
-};
-
 class TcpCommunicator : public CommunicatorBase {
  public:
   explicit TcpCommunicator(const std::shared_ptr<ThreadPool> &thread_pool, ServerNode *node)

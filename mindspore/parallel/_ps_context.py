@@ -59,7 +59,8 @@ _set_ps_context_func_map = {
     "encrypt_type": ps_context().set_encrypt_type,
 
     "use_async_fed_avg": ps_context().set_use_async_fed_avg,
-    "async_fed_avg_alpha": ps_context().set_async_fed_avg_alpha
+    "async_fed_avg_alpha": ps_context().set_async_fed_avg_alpha,
+    "enable_ps_ssl": ps_context().set_ps_ssl_enable
 }
 
 _get_ps_context_func_map = {

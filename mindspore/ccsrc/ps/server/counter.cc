@@ -74,8 +74,7 @@ bool Counter::ReportCount(const std::string &name, const std::string &worker_id)
     report_cnt_req.set_worker_id(worker_id);
     std::shared_ptr<std::vector<unsigned char>> report_cnt_rsp_msg;
 
-    (void)comm_->SendPbRequest(report_cnt_req, kLeaderServerRank, core::TcpUserCommand::kReportCount,
-                               &report_cnt_rsp_msg);
+    (void)comm_->SendPbRequest(report_cnt_req, kLeaderServerRank, TcpUserCommand::kReportCount, &report_cnt_rsp_msg);
     ReportCntRsp report_cnt_rsp;
     report_cnt_rsp.ParseFromArray(report_cnt_rsp_msg->data(), report_cnt_rsp_msg->size());
     if (!report_cnt_rsp.result()) {
@@ -95,7 +94,7 @@ bool Counter::IsCountEnough(const std::string &name) {
     IsCountEnoughReq query_cnt_enough_req;
     query_cnt_enough_req.set_name(name);
     std::shared_ptr<std::vector<unsigned char>> query_cnt_enough_rsp_msg;
-    (void)comm_->SendPbRequest(query_cnt_enough_req, kLeaderServerRank, core::TcpUserCommand::kQueryCntEnough,
+    (void)comm_->SendPbRequest(query_cnt_enough_req, kLeaderServerRank, TcpUserCommand::kQueryCntEnough,
                                &query_cnt_enough_rsp_msg);
 
     IsCountEnoughRsp query_cnt_enough_rsp;
@@ -187,7 +186,7 @@ void Counter::ActivateFirstCntEvent(const std::string &name) {
 
   // Broadcast to all follower servers.
   for (uint32_t i = 1; i < server_num_; i++) {
-    (void)comm_->SendPbRequest(first_cnt_event, i, core::TcpUserCommand::kCounterEvent);
+    (void)comm_->SendPbRequest(first_cnt_event, i, TcpUserCommand::kCounterEvent);
     // if (!server_node_->Send(core::NodeRole::SERVER, i, req)) {
     //   MS_LOG(ERROR) << "Activate first count event to server " << i << " failed.";
     //   return;
@@ -206,7 +205,7 @@ void Counter::ActivateLastCntEvent(const std::string &name) {
 
   // Broadcast to all follower servers.
   for (uint32_t i = 1; i < server_num_; i++) {
-    (void)comm_->SendPbRequest(last_cnt_event, i, core::TcpUserCommand::kCounterEvent);
+    (void)comm_->SendPbRequest(last_cnt_event, i, TcpUserCommand::kCounterEvent);
     // if (!server_node_->Send(core::NodeRole::SERVER, i, req)) {
     //   MS_LOG(ERROR) << "Activate last count event to all servers failed.";
     //   return;

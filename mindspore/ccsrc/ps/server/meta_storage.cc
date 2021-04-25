@@ -79,7 +79,7 @@ void MetaStorage::UpdateValue(const ClusterTransValue &insert_value) {
   if (local_rank_ == storer_rank) {
     LeaderUpdateValue(name, insert_value);
   } else {
-    (void)comm_->SendPbRequest(insert_value, storer_rank, core::TcpUserCommand::kPutValue);
+    (void)comm_->SendPbRequest(insert_value, storer_rank, TcpUserCommand::kPutValue);
   }
   return;
 }
@@ -101,7 +101,7 @@ ClusterStoredValue MetaStorage::GetValue(const std::string &name) {
     ClusterStoredValue get_value_rsp;
 
     std::shared_ptr<std::vector<unsigned char>> get_value_rsp_msg;
-    (void)comm_->SendPbRequest(get_val_req, storer_rank, core::TcpUserCommand::kGetValue, &get_value_rsp_msg);
+    (void)comm_->SendPbRequest(get_val_req, storer_rank, TcpUserCommand::kGetValue, &get_value_rsp_msg);
     get_value_rsp.ParseFromArray(get_value_rsp_msg->data(), get_value_rsp_msg->size());
     return get_value_rsp;
   }

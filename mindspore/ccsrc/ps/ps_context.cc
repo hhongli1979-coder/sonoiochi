@@ -96,5 +96,9 @@ void PSContext::set_cache_enable(bool cache_enable) const {
 }
 
 void PSContext::set_rank_id(int rank_id) const { ps_cache_instance.set_rank_id(rank_id); }
+
+bool PSContext::ps_ssl_enabled() const { return is_ps_ssl_enabled_; }
+
+void PSContext::set_ps_ssl_enabled(bool enabled) { is_ps_ssl_enabled_ = enabled; }
 }  // namespace ps
 }  // namespace mindspore

@@ -368,8 +368,9 @@ elseif(CMAKE_SYSTEM_NAME MATCHES "Darwin")
     target_link_libraries(mindspore mindspore_gvar)
     target_link_libraries(_c_expression PRIVATE -Wl,-force_load mindspore mindspore_core -Wl,-noall_load)
 else()
+    find_package(OpenSSL REQUIRED)
     target_link_libraries(mindspore proto_input mindspore::protobuf
-        mindspore::event mindspore::event_pthreads)
+        mindspore::event mindspore::event_pthreads mindspore::event_openssl  OpenSSL::SSL OpenSSL::Crypto)
     target_link_libraries(mindspore -Wl,--no-as-needed mindspore::event_core ps_cache)
     target_link_libraries(_c_expression PRIVATE -Wl,--whole-archive mindspore mindspore_core
         proto_input -Wl,--no-whole-archive)

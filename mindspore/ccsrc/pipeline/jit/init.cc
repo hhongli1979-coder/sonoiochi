@@ -352,7 +352,8 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("set_encrypt_type", &PSContext::set_encrypt_type,
          "Set encrypt type for federated learning secure aggregation.")
     .def("set_use_async_fed_avg", &PSContext::set_use_async_fed_avg, "Set using AsyncFedAvg algorithm.")
-    .def("set_async_fed_avg_alpha", &PSContext::set_async_fed_avg_alpha, "Set hyperparameter α for AsyncFedAvgKernel.");
+    .def("set_async_fed_avg_alpha", &PSContext::set_async_fed_avg_alpha, "Set hyperparameter α for AsyncFedAvgKernel.")
+    .def("set_ps_ssl_enable", &PSContext::set_ps_ssl_enabled, "Set PS SSL mode enabled or disabled.");
 
   (void)py::class_<OpInfoLoaderPy, std::shared_ptr<OpInfoLoaderPy>>(m, "OpInfoLoaderPy")
     .def(py::init())

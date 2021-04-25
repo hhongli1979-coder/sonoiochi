@@ -22,6 +22,7 @@
 #include <event2/event.h>
 #include <event2/listener.h>
 #include <event2/thread.h>
+#include <event2/bufferevent_ssl.h>
 
 #include <exception>
 #include <functional>
@@ -38,6 +39,9 @@
 #include "ps/core/cluster_metadata.h"
 #include "utils/convert_utils_base.h"
 #include "ps/core/comm_util.h"
+#include "ps/constants.h"
+#include "ps/core/communicator/ssl_wrapper.h"
+#include "ps/ps_context.h"
 
 namespace mindspore {
 namespace ps {
@@ -57,7 +61,7 @@ class TcpConnection {
   bool SendMessage(std::shared_ptr<CommMessage> message) const;
   bool SendMessage(std::shared_ptr<MessageMeta> meta, const Protos &protos, const void *data, size_t size) const;
   virtual void OnReadHandler(const void *buffer, size_t numBytes);
-  TcpServer *GetServer() const;
+  const TcpServer *GetServer() const;
   const evutil_socket_t &GetFd() const;
   void set_callback(const Callback &callback);
 

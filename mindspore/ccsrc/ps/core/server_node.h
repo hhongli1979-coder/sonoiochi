@@ -24,11 +24,11 @@
 #include <thread>
 #include <utility>
 #include <vector>
+#include <unordered_map>
 
 #include "ps/core/cluster_metadata.h"
 #include "ps/core/communicator/tcp_client.h"
 #include "ps/core/communicator/tcp_server.h"
-#include "ps/core/abstract_node.h"
 #include "ps/core/abstract_node.h"
 #include "ps/thread_pool/thread_pool.h"
 #include "ps/core/communicator/communicator_base.h"
@@ -42,7 +42,7 @@ constexpr char kHttpCommunicator[] = "HTTP";
 class ServerNode : public AbstractNode {
  public:
   ServerNode() : server_(nullptr), server_thread_(nullptr) {}
-  ~ServerNode() override;
+  ~ServerNode() override = default;
 
   bool Start(const uint32_t &timeout = ClusterMetadata::instance()->cluster_available_timeout()) override;
   bool Stop() override;
@@ -52,7 +52,7 @@ class ServerNode : public AbstractNode {
                                             DataPtr data, size_t size)>;
 
   void set_handler(const RequestHandler &handler);
-  void Response(std::shared_ptr<TcpConnection> conn, std::shared_ptr<MessageMeta> meta, void *data, size_t size);
+  void Response(std::shared_ptr<TcpConnection> conn, std::shared_ptr<MessageMeta> meta, const void *data, size_t size);
 
   std::shared_ptr<CommunicatorBase> GetOrCreateHttpComm(const std::string &ip, std::int16_t port,
                                                         const std::shared_ptr<ThreadPool> &thread_pool);

@@ -23,6 +23,8 @@
 #include <climits>
 #include <memory>
 #include <functional>
+#include <unordered_map>
+
 #include "proto/ps.pb.h"
 #include "ps/ps_context.h"
 #include "ps/core/communicator/http_message_handler.h"
@@ -60,6 +62,17 @@ enum class ElasticScalingState {
   kGettingReady,  // This indicates the module is trying to get ready for elastic scaling.
   kReady,
   kDone
+};
+
+const std::unordered_map<TcpUserCommand, std::string> kUserCommandToMsgType = {
+  {TcpUserCommand::kPush, "push"},
+  {TcpUserCommand::kPull, "pull"},
+  {TcpUserCommand::kReportCount, "reportCount"},
+  {TcpUserCommand::kQueryCntEnough, "queryCntEnough"},
+  {TcpUserCommand::kResetCount, "resetCnt"},
+  {TcpUserCommand::kGetValue, "getValue"},
+  {TcpUserCommand::kPutValue, "putValue"},
+  {TcpUserCommand::kCounterEvent, "counterEvent"},
 };
 
 typedef struct {
