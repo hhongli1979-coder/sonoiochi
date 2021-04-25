@@ -231,7 +231,7 @@ python task_dataset_preprocess.py --task "CBT" --input_file /{path}/cbtest_CN_va
 示例代码如下：
 
 ```bash
-python create_cbt_data.py --input_file /{path}/ptb.test.txt --output_file /{path}/ptb-test-mindrecord --num_splits 1 --max_length 1024 --num_choice 10 --vocab_file={path} --merge_file={path}
+python create_cbt_data.py --input_file /{path}/cbt_cn_valid.txt --output_file /{path}/cbt-cn-valid-mindrecord --num_splits 1 --max_length 1024 --num_choice 10 --vocab_file={path} --merge_file={path}
 ```
 
 ### LAMBADA任务
