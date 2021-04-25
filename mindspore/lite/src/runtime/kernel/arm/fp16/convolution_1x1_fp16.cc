@@ -239,7 +239,7 @@ int Convolution1x1FP16CPUKernel::Run() {
       }
       repack_ = false;
   }
-  
+
   for (int batch_index = 0; batch_index < conv_param_->input_batch_; batch_index++) {
     output_ptr_ = output_data + batch_index * matmul_param_->row_ * matmul_param_->col_;
     float16_t *batch_in =

@@ -30,7 +30,7 @@ class MatmulFP16CPUKernel : public MatmulBaseFP16CPUKernel {
   int Init() override;
   int ReSize() override;
   int Run() override;
-
+  int Eval() override;
  private:
   void InitAShape();
   void InitBShape();
