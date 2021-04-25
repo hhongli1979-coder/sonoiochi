@@ -26,7 +26,9 @@
 #include "src/runtime/runtime_api.h"
 #include "include/version.h"
 #include "include/model.h"
-
+#ifdef ENABLE_NEON
+#include <arm_neon.h>
+#endif
 namespace mindspore {
 namespace lite {
 static const char *DELIM_COLON = ":";
@@ -178,12 +180,30 @@ int NetTrain::CompareOutput() {
       MS_LOG(ERROR) << "ReadFile return nullptr";
       return RET_ERROR;
     }
-    if (size != tensor->Size()) {
-      MS_LOG(ERROR) << "Output buffer and output file differ by size. Tensor size: " << tensor->Size()
-                    << ", read size: " << size;
-      return RET_ERROR;
+
+    if (flags_->enable_fp16_ && tensor->data_type() == kNumberTypeFloat16) {
+      if (static_cast<int>(size/sizeof(float)) != tensor->ElementsNum()) {
+        MS_LOG(ERROR) << "Output buffer and output file differ by size. Tensor size: " << tensor->Size()
+                      << ", read size: " << size/sizeof(float);
+        return RET_ERROR;
+      }
+    } else {
+      if (size != tensor->Size()) {
+        MS_LOG(ERROR) << "Output buffer and output file differ by size. Tensor size: " << tensor->Size()
+                      << ", read size: " << size;
+        return RET_ERROR;
+      }
     }
-    float bias = CompareData<float>(bin_buf, tensor->ElementsNum(), reinterpret_cast<float *>(outputs));
+    float bias = 0.f;
+#ifdef ENABLE_NEON
+    if (flags_->enable_fp16_ && tensor->data_type() == kNumberTypeFloat16) {
+      bias = CompareData<float16_t>(bin_buf, tensor->ElementsNum(), reinterpret_cast<float16_t *>(outputs));
+    } else {
+#else
+    {
+#endif
+      bias = CompareData<float>(bin_buf, tensor->ElementsNum(), reinterpret_cast<float *>(outputs));
+    }
     if (bias >= 0) {
       total_bias += bias;
       total_size++;
@@ -354,7 +374,7 @@ int NetTrain::MarkAccuracy() {
   }
   session_->Eval();
 
-  auto status = session_->RunGraph();
+  auto status = session_->RunGraph(before_call_back_, after_call_back_);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Inference error " << status;
     std::cerr << "Inference error " << status << std::endl;
@@ -746,6 +766,11 @@ int NetTrain::InitCallbackParameter() {
         case kNumberTypeInt32:
           std::cout << TensorSum<int>(output, tensor_size);
           break;
+#ifdef  ENABLE_FP16
+        case kNumberTypeFloat16:
+          std::cout << TensorSum<float16_t>(output, tensor_size);
+          break;
+#endif
         default:
           std::cout << "unsupported type:" << type;
           break;

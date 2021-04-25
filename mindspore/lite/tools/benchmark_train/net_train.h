@@ -53,9 +53,9 @@ struct MS_API CheckTensor {
 template <typename T>
 T TensorSum(void *data, int size) {
   T *typed_data = reinterpret_cast<T *>(data);
-  T sum = static_cast<T>(0);
+  float sum = 0;
   for (int i = 0; i < size; i++) {
-    sum += typed_data[i];
+    sum += static_cast<float>(typed_data[i]);
   }
   return sum;
 }
@@ -168,6 +168,7 @@ class MS_API NetTrain {
     for (int j = 0; j < std::min(50, size); j++) {
       std::cout << refOutput[j] << " ";
     }
+    std::cout << std::endl;
     for (int j = 0; j < size; j++) {
       if (std::isnan(msTensorData[j]) || std::isinf(msTensorData[j])) {
         std::cerr << "Output tensor has nan or inf data, compare fail" << std::endl;
@@ -176,7 +177,7 @@ class MS_API NetTrain {
       }
 
       auto tolerance = absoluteTolerance + relativeTolerance * fabs(refOutput[j]);
-      auto absoluteError = std::fabs(msTensorData[j] - refOutput[j]);
+      auto absoluteError = std::fabs(static_cast<float>(msTensorData[j]) - refOutput[j]);
       if (absoluteError > tolerance) {
         if (fabs(refOutput[j]) == 0) {
           if (absoluteError > 1e-5) {
@@ -187,8 +188,8 @@ class MS_API NetTrain {
           }
         } else {
           // just assume that atol = rtol
-          meanError += absoluteError / (fabs(refOutput[j]) + FLT_MIN);
-          errorCount++;
+            meanError += absoluteError / (fabs(refOutput[j]) + FLT_MIN);
+            errorCount++;
         }
       }
     }

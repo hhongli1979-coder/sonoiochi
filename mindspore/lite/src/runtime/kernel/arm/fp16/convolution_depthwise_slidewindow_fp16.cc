@@ -64,7 +64,9 @@ int ConvolutionDepthwiseSWFp16CPUKernel::InitWeightBias() {
   int pack_weight_size = C8NUM * OC8 * weight_tensor->Height() * weight_tensor->Width();
   auto origin_weight = reinterpret_cast<float16_t *>(weight_tensor->data_c());
 
-  packed_weight_ = reinterpret_cast<float16_t *>(malloc(pack_weight_size * sizeof(float16_t)));
+  if (packed_weight_ == nullptr) {
+    packed_weight_ = reinterpret_cast<float16_t *>(malloc(pack_weight_size * sizeof(float16_t)));
+  }
   if (packed_weight_ == nullptr) {
     MS_LOG(ERROR) << "Malloc buffer failed.";
     return RET_ERROR;
@@ -72,7 +74,9 @@ int ConvolutionDepthwiseSWFp16CPUKernel::InitWeightBias() {
   PackNCHWFp16ToNC8HW8Fp16(origin_weight, packed_weight_, 1, weight_tensor->Height() * weight_tensor->Width(),
                            weight_tensor->Batch());
 
-  bias_data_ = reinterpret_cast<float16_t *>(malloc(C8NUM * OC8 * sizeof(float16_t)));
+  if (bias_data_ == nullptr) {
+    bias_data_ = reinterpret_cast<float16_t *>(malloc(C8NUM * OC8 * sizeof(float16_t)));
+  }
   if (bias_data_ == nullptr) {
     MS_LOG(ERROR) << "Malloc buffer failed.";
     return RET_ERROR;
@@ -155,6 +159,14 @@ int ConvolutionDepthwiseSWFp16CPUKernel::Run() {
     packed_output_ = output_ptr;
   }
 
+  if (is_trainable() && (IsTrain() || repack_)) {
+    auto ret = InitWeightBias();
+    if (ret != 0) {
+      MS_LOG(ERROR) << "Convolution depthwise fp16 repack weight failure";
+      return RET_ERROR;
+    }
+    repack_ = false;
+  }
   ret = ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_, ConvDwSWFp16Run, this,
                        conv_param_->thread_num_);
   if (ret != RET_OK) {
@@ -176,5 +188,13 @@ void ConvolutionDepthwiseSWFp16CPUKernel::FreePackedInputOutput() {
     packed_input_ = nullptr;
     packed_output_ = nullptr;
   }
+}
+
+int ConvolutionDepthwiseSWFp16CPUKernel::Eval() {
+  LiteKernel::Eval();
+  if (is_trainable()) {
+    repack_ = true;
+  }
+  return RET_OK;
 }
 }  // namespace mindspore::kernel

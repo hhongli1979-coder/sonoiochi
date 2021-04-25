@@ -14,7 +14,11 @@ if [ "$?" != "0" ]; then
 fi
 
 if [ "$?" = "0" ]; then
-    ${base}/trc/run_converter.sh ${mindir_path}/$1_train.mindir
+  lib_base=${base}/trc/system_test/release/ubuntu_x86/mindspore-lite-1.2.0-train-linux-x64
+  LD_LIBRARY_PATH=${lib_base}/tools/converter/lib:${lib_base}/tools/converter/third_party/glog/lib \
+  ${base}/trc/system_test/release/ubuntu_x86/mindspore-lite-1.2.0-train-linux-x64/tools/converter/converter/converter_lite \
+   --fmk=MINDIR --trainModel=true --modelFile=${mindir_path}/$1_train.mindir --outputFile=${mindir_path}/$1_train.mindir
+  # ${base}/trc/run_converter.sh ${mindir_path}/$1_train.mindir
 fi
 if [ "$?" = "0" ]; then
  echo "copy file"
@@ -22,7 +26,7 @@ if [ "$?" = "0" ]; then
  cp ${mindir_path}/$1_train.mindir.ms ${base}/mindspore/lite/test/benchmark_train_test/$1_train.ms
 fi
 if [ "$?" = "0" ]; then
- ${base}/trc/check_time.sh -i ${base}/trc/ops_test/train_io -e 1 -t 1 -m $1 -p 
+ ${base}/trc/check_time.sh -i ${base}/trc/ops_test/train_io -e 1 -t 1 -m $1 $2
 fi
 
 
