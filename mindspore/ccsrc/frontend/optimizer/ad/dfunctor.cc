@@ -45,7 +45,8 @@ DFunctor::DFunctor(const FuncGraphPtr &primal_graph, const pipeline::ResourceBas
     TraceGuard guard(std::make_shared<TraceGradFprop>(primal_graph->debug_info()));
     k_graph_ = std::make_shared<FuncGraph>();
   }
-  // To keep switch_layer's inputs from being inlined
+  // To keep switch or switch_layer's inputs from being inlined
+  k_graph_->set_switch_input(primal_graph->switch_input());
   k_graph_->set_switch_layer_input(primal_graph->switch_layer_input());
   k_graph_->set_stage(primal_graph->stage());
 
@@ -879,7 +880,7 @@ static std::vector<std::pair<CNodePtr, CNodePtr>> FindPrimalJPair(const FuncGrap
     } else if (IsPrimitive(cnode->inputs().at(0), prim::kPrimJ)) {
       // To find J user.
       auto j_user = GetJUser(node_user_map, cnode, index);
-      primal_j_pair.push_back({nullptr, j_user});
+      primal_j_pair.emplace_back(std::pair<CNodePtr, CNodePtr>(nullptr, j_user));
     }
   }
 
@@ -984,7 +985,7 @@ void DFunctor::EliminatePrimalGraph() {
     idx0->set_abstract(std::make_shared<abstract::AbstractScalar>(imm0));
     auto getitem0 = construct_wrapper->NewCNode({tuple_getitem, primal_user, idx0});
     getitem0->set_abstract(primal_abs);
-    manager->Replace(primal_user, getitem0);
+    (void)manager->Replace(primal_user, getitem0);
   }
 }
 }  // namespace ad

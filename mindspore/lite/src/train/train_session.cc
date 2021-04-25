@@ -48,6 +48,7 @@ namespace mindspore {
 namespace lite {
 
 TrainSession::TrainSession() {
+  is_train_session_ = true;
 #ifdef ENABLE_V0
   if (VersionManager::GetInstance()->CheckV0Schema()) {
     kernel::PopulateTrainV0Parameters();

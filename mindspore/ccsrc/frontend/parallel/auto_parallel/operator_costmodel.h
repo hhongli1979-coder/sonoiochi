@@ -185,6 +185,7 @@ using ZerosLikeCost = CastCost;
 using OnesLikeCost = CastCost;
 using RangeCost = CastCost;
 using SplitCost = CastCost;
+using ScatterUpdateCost = CastCost;
 
 class SqrtCost : public CastCost {
  public:
@@ -233,6 +234,7 @@ using AsinCost = ReLU6Cost;
 using ErfCost = ReLU6Cost;
 using ErfcCost = ReLU6Cost;
 using ActivationInfoCost = ReLU6Cost;
+using SelectCost = ReLU6Cost;
 
 class TransposeCost : public CastCost {
  public:

@@ -20,15 +20,16 @@
 #undef __STDC_FORMAT_MACROS
 #include <algorithm>
 #include <utility>
+#ifdef ENABLE_NEON
+#include <arm_neon.h>
+#endif
 #include "src/common/common.h"
 #include "include/ms_tensor.h"
 #include "include/context.h"
 #include "src/runtime/runtime_api.h"
 #include "include/version.h"
 #include "include/model.h"
-#ifdef ENABLE_NEON
-#include <arm_neon.h>
-#endif
+
 namespace mindspore {
 namespace lite {
 static const char *DELIM_COLON = ":";

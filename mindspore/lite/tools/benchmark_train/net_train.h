@@ -30,10 +30,12 @@
 #include <cfloat>
 #include <utility>
 #include <algorithm>
+
 #include "tools/common/flag_parser.h"
 #include "src/common/file_utils.h"
 #include "src/common/utils.h"
 #include "include/train/train_session.h"
+
 
 namespace mindspore::lite {
 enum MS_API DataType { kImage = 0, kBinary = 1 };
@@ -51,14 +53,15 @@ struct MS_API CheckTensor {
 };
 
 template <typename T>
-T TensorSum(void *data, int size) {
+float TensorSum(void *data, int size) {
   T *typed_data = reinterpret_cast<T *>(data);
-  float sum = 0;
+  float sum = 0.f;
   for (int i = 0; i < size; i++) {
     sum += static_cast<float>(typed_data[i]);
   }
   return sum;
 }
+
 class MS_API NetTrainFlags : public virtual FlagParser {
  public:
   NetTrainFlags() {

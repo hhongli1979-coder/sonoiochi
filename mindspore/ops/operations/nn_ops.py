@@ -816,7 +816,7 @@ class FusedBatchNormEx(PrimitiveWithCheck):
 
 class InstanceNorm(PrimitiveWithInfer):
     r"""
-    Instance normalization over a 4D input.
+    Instance Normalization over a 4D input.
 
     This operator applies Instance Normalization over a 4D input (a mini-batch of 2D inputs with
     additional channel dimension) as described in the paper `Instance Normalization: The Missing Ingredient for
@@ -2079,6 +2079,19 @@ class TopK(PrimitiveWithInfer):
     """
     Finds values and indices of the `k` largest entries along the last dimension.
 
+    If the `input_x` is a one-dimensional Tensor, finds the `k` largest entries in the Tensor,
+    and outputs its value and index as a Tensor. Therefore, values[`k`] is the `k` largest item in `input_x`,
+    and its index is indices [`k`].
+
+    For a multi-dimensional matrix,
+    calculates the first `k` entries in each row (corresponding vector along the last dimension), therefore:
+
+    .. math::
+
+    values.shape = indices.shape = input.shape[:-1] + [k].
+
+    If the two compared elements are the same, the one with the smaller index value is returned first.
+
     Args:
         sorted (bool): If true, the obtained elements will
             be sorted by the values in descending order. Default: False.
@@ -2992,7 +3005,7 @@ class LayerNorm(Primitive):
 
 class L2Normalize(PrimitiveWithInfer):
     r"""
-    L2 normalization Operator.
+    L2 Normalization Operator.
 
     This operator will normalize the input using the given axis. The function is shown as follows:
 
@@ -3002,7 +3015,7 @@ class L2Normalize(PrimitiveWithInfer):
     where :math:`\epsilon` is epsilon.
 
     Args:
-        axis (Union[list(int), tuple(int), int]): The starting axis for the input to apply the L2 normalization.
+        axis (Union[list(int), tuple(int), int]): The starting axis for the input to apply the L2 Normalization.
                                                   Default: 0.
         epsilon (float): A small value added for numerical stability. Default: 1e-4.
 
@@ -3194,7 +3207,7 @@ class ResizeBilinear(PrimitiveWithInfer):
         ValueError: If length of shape of `input` is not equal to 4.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``CPU`` ``GPU``
 
     Examples:
         >>> tensor = Tensor([[[[1, 2, 3, 4, 5], [1, 2, 3, 4, 5]]]], mindspore.float32)

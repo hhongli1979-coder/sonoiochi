@@ -80,28 +80,10 @@ class Tensor(Tensor_):
         if isinstance(input_data, np_types):
             input_data = np.array(input_data)
 
-        if input_data is not None and shape is not None:
-            raise ValueError("If input_data is available, shape doesn't need to be set")
-
-        if init is not None and (shape is None or dtype is None):
-            raise ValueError("init, dtype and shape must have values at the same time.")
-
-        if ((input_data is not None and init is None) or (input_data is None and init is not None)) is False:
-            raise TypeError("input_data and init can not be None at the same time.")
-
         if isinstance(shape, numbers.Number):
             shape = (shape,)
 
-        if input_data is not None:
-            if isinstance(input_data, np.ndarray) and input_data.ndim > 1 and input_data.size == 0:
-                raise ValueError("input_data can not contain zero dimension.")
-            if isinstance(input_data, (tuple, list)) and np.array(input_data).ndim > 1 \
-                    and np.array(input_data).size == 0:
-                raise ValueError("input_data can not contain zero dimension.")
-
-        if shape is not None and not (hasattr(init, "__enable_zero_dim__") and init.__enable_zero_dim__):
-            if 0 in shape:
-                raise ValueError("Shape can not contain zero value.")
+        _check_tensor_input(input_data, dtype, shape, init)
 
         # If input_data is tuple/list/numpy.ndarray, it's support in check_type method.
         if init is None:
@@ -143,10 +125,6 @@ class Tensor(Tensor_):
             return Tensor_.__repr__(self)
         return ''
 
-    def __add__(self, other):
-        out = tensor_operator_registry.get('__add__')(self, other)
-        return out
-
     def __eq__(self, other):
         if not isinstance(other, (int, float, Tensor)):
             return False
@@ -167,10 +145,6 @@ class Tensor(Tensor_):
 
     def __hash__(self):
         return hash(id(self))
-
-    def __mul__(self, other):
-        out = tensor_operator_registry.get('__mul__')(self, other)
-        return out
 
     def __neg__(self):
         out = tensor_operator_registry.get('__neg__')(self)
@@ -205,38 +179,59 @@ class Tensor(Tensor_):
     def __pos__(self):
         return self
 
+    def __add__(self, other):
+        return tensor_operator_registry.get('__add__')(self, other)
+
+    def __radd__(self, other):
+        return self.__add__(other)
+
     def __iadd__(self, other):
         return self.__add__(other)
 
-    def __radd__(self, other):
-        out = tensor_operator_registry.get('__add__')(self, other)
-        return out
-
-    def __imul__(self, other):
-        return self.__mul__(other)
-
-    def __rmul__(self, other):
-        out = tensor_operator_registry.get('__mul__')(self, other)
-        return out
-
-    def __truediv__(self, other):
-        out = tensor_operator_registry.get('__truediv__')(self, other)
-        return out
-
-    def __rtruediv__(self, other):
-        out = tensor_operator_registry.get('__truediv__')(other, self)
-        return out
-
     def __sub__(self, other):
-        out = tensor_operator_registry.get('__sub__')(self, other)
-        return out
+        return tensor_operator_registry.get('__sub__')(self, other)
+
+    def __rsub__(self, other):
+        return tensor_operator_registry.get('__sub__')(other, self)
 
     def __isub__(self, other):
         return self.__sub__(other)
 
-    def __rsub__(self, other):
-        out = tensor_operator_registry.get('__sub__')(other, self)
-        return out
+    def __mul__(self, other):
+        return tensor_operator_registry.get('__mul__')(self, other)
+
+    def __rmul__(self, other):
+        return self.__mul__(other)
+
+    def __imul__(self, other):
+        return self.__mul__(other)
+
+    def __truediv__(self, other):
+        return tensor_operator_registry.get('__truediv__')(self, other)
+
+    def __rtruediv__(self, other):
+        return tensor_operator_registry.get('__truediv__')(other, self)
+
+    def __mod__(self, other):
+        return tensor_operator_registry.get('__mod__')(self, other)
+
+    def __rmod__(self, other):
+        return tensor_operator_registry.get('__mod__')(other, self)
+
+    def __imod__(self, other):
+        return self.__mod__(other)
+
+    def __pow__(self, other):
+        return tensor_operator_registry.get('__pow__')(self, other)
+
+    def __floordiv__(self, other):
+        return tensor_operator_registry.get('__floordiv__')(self, other)
+
+    def __rfloordiv__(self, other):
+        return tensor_operator_registry.get('__floordiv__')(other, self)
+
+    def __ifloordiv__(self, other):
+        return self.__floordiv__(other)
 
     def __lt__(self, other):
         out = tensor_operator_registry.get('__lt__')(self, other)
@@ -247,8 +242,6 @@ class Tensor(Tensor_):
         return out
 
     def __getitem__(self, index):
-        if isinstance(index, int) and not isinstance(index, bool) and self.shape and index >= self.shape[0]:
-            raise IndexError("index {} is out of bounds for axis 0 with size {}".format(index, self.shape[0]))
         out = tensor_operator_registry.get('__getitem__')(self, index)
         return out
 
@@ -270,27 +263,6 @@ class Tensor(Tensor_):
         if out:
             return out[0]
         raise TypeError("Not support len of a 0-D tensor")
-
-    def __mod__(self, other):
-        return tensor_operator_registry.get('__mod__')(self, other)
-
-    def __imod__(self, other):
-        return self.__mod__(other)
-
-    def __rmod__(self, other):
-        return tensor_operator_registry.get('__mod__')(other, self)
-
-    def __pow__(self, other):
-        return tensor_operator_registry.get('__pow__')(self, other)
-
-    def __floordiv__(self, other):
-        return tensor_operator_registry.get('__floordiv__')(self, other)
-
-    def __ifloordiv__(self, other):
-        return self.__floordiv__(other)
-
-    def __rfloordiv__(self, other):
-        return tensor_operator_registry.get('__floordiv__')(other, self)
 
     def __str__(self):
         if self.dtype == mstype.type_none:
@@ -484,6 +456,21 @@ class Tensor(Tensor_):
 
         Returns:
             Tensor, has the same dimension as input tensor, with axes suitably permuted.
+
+        Raises:
+            TypeError: If input arguments have types not specified above.
+            ValueError: If the number of `axes` is not euqal to a.ndim.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import numpy as np
+            >>> from mindspore import Tensor
+            >>> x = Tensor(np.ones((1,2,3), dtype=np.float32))
+            >>> x = x.transpose()
+            >>> print(x.shape)
+            (3, 2, 1)
         """
         self.init_check()
         perm = validator.check_transpose_axis(axes, self.ndim)
@@ -501,6 +488,23 @@ class Tensor(Tensor_):
 
         Returns:
             Tensor, with new specified shape.
+
+        Raises:
+            TypeError: If new_shape is not integer, list or tuple, or `x` is not tensor.
+            ValueError: If new_shape is not compatible with the original shape.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> from mindspore import Tensor
+            >>> from mindspore import dtype as mstype
+            >>> x = Tensor([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]], dtype=mstype.float32)
+            >>> output = np.reshape(x, (3, 2))
+            >>> print(output)
+            [[-0.1  0.3]
+            [ 3.6  0.4]
+            [ 0.5 -3.2]]
         """
         self.init_check()
         new_shape = validator.check_reshape_shp(shape)
@@ -512,6 +516,17 @@ class Tensor(Tensor_):
 
         Returns:
             Tensor, a 1-D tensor, containing the same elements of the input.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import numpy as np
+            >>> from mindspore import Tensor
+            >>> x = Tensor(np.ones((2,3,4), dtype=np.float32))
+            >>> output = x.ravel()
+            >>> print(output.shape)
+            (24,)
         """
         self.init_check()
         reshape_op = tensor_operator_registry.get('reshape')()
@@ -528,6 +543,21 @@ class Tensor(Tensor_):
 
         Returns:
             Tensor, has the same data type as input.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Raises:
+            TypeError: If `order` is not string type.
+            ValueError: If `order` is string type, but not 'C' or 'F'.
+
+        Examples:
+            >>> import numpy as np
+            >>> from mindspore import Tensor
+            >>> x = Tensor(np.ones((2,3,4), dtype=np.float32))
+            >>> output = x.flatten()
+            >>> print(output.shape)
+            (24,)
         """
         self.init_check()
         reshape_op = tensor_operator_registry.get('reshape')()
@@ -550,6 +580,21 @@ class Tensor(Tensor_):
 
         Returns:
             Transposed tensor, has the same data type as the input.
+
+        Raises:
+            TypeError: If `axis1` or `axis2` is not integer.
+            ValueError: If `axis1` or `axis2` is not in the range of :math:`[-ndim, ndim-1]`.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import numpy as np
+            >>> from mindspore import Tensor
+            >>> x = Tensor(np.ones((2,3,4), dtype=np.float32))
+            >>> output = np.swapaxes(x, 0, 2)
+            >>> print(output.shape)
+            (4,3,2)
         """
         self.init_check()
         axis1, axis2 = validator.check_swapaxes_axis((axis1, axis2), self.ndim)
@@ -579,6 +624,21 @@ class Tensor(Tensor_):
 
         Returns:
             Tensor, with all or a subset of the dimensions of length 1 removed.
+
+        Raises:
+            TypeError: If input arguments have types not specified above.
+            ValueError: If specified axis has shape entry :math:`> 1`.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import numpy as np
+            >>> from mindspore import Tensor
+            >>> x = Tensor(np.ones((1,2,2,1), dtype=np.float32))
+            >>> x = x.squeeze()
+            >>> print(x.shape)
+            (2, 2)
         """
         self.init_check()
         if axis is None:
@@ -600,12 +660,97 @@ class Tensor(Tensor_):
 
         Returns:
             Tensor, with the designated dtype.
+
+        Raises:
+            TypeError: If `dtype` has types not specified above, or values cannot be understood.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import numpy as np
+            >>> from mindspore import Tensor
+            >>> x = Tensor(np.ones((1,2,2,1), dtype=np.float32))
+            >>> x = x.astype("int32")
+            >>> print(x.dtype)
+            Int32
         """
         self.init_check()
         dtype = validator.check_astype_dtype(dtype)
         if not copy and dtype == self.dtype:
             return self
         return tensor_operator_registry.get('cast')(self, dtype)
+
+    def argmax(self, axis=None):
+        """
+        Returns the indices of the maximum values along an axis.
+
+        Args:
+            axis (int, optional): By default, the index is into
+                the flattened array, otherwise along the specified axis.
+
+        Returns:
+            Tensor, array of indices into the array. It has the same
+            shape as a.shape with the dimension along axis removed.
+
+        Raises:
+            ValueError: if axis is out of range.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import numpy as np
+            >>> from mindspore import Tensor
+            >>> a = Tensor(np.arange(10, 16).reshape(2, 3).astype("float32"))
+            >>> print(np.argmax(a))
+            5
+        """
+        # P.Argmax only supports float
+        a = self.astype(mstype.float32)
+        if axis is None:
+            a = a.ravel()
+            axis = 0
+        else:
+            axis = validator.check_axis_in_range(axis, a.ndim)
+        return tensor_operator_registry.get('argmax')(axis)(a)
+
+    def argmin(self, axis=None):
+        """
+        Returns the indices of the minimum values along an axis.
+
+        Args:
+            a (Union[int, float, bool, list, tuple, Tensor]): Input array.
+            axis (int, optional): By default, the index is into
+                the flattened array, otherwise along the specified axis.
+
+        Returns:
+            Tensor, array of indices into the array. It has the same
+            shape as a.shape with the dimension along axis removed.
+
+        Raises:
+            ValueError: if axis is out of range.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import numpy as np
+            >>> from mindspore import Tensor
+            >>> a = Tensor(np.arange(10, 16).reshape(2, 3).astype("float32"))
+            >>> print(np.argmin(a))
+            0
+        """
+        # P.Argmax only supports float
+        a = self.astype(mstype.float32)
+        if axis is None:
+            a = a.ravel()
+            axis = 0
+        else:
+            axis = validator.check_axis_in_range(axis, a.ndim)
+        # P.Argmin is currently not supported
+        return tensor_operator_registry.get('argmax')(axis)(tensor_operator_registry.get('__neg__')(a))
+
 
     def init_check(self):
         if self.has_init:
@@ -826,6 +971,28 @@ def _vm_compare(*args):
         fn = getattr(args[1].asnumpy(), obj_str)
         y = args[0]
     return Tensor(np.array(fn(y)))
+
+
+def _check_tensor_input(input_data=None, dtype=None, shape=None, init=None):
+    """Check the tensor input."""
+    if input_data is not None and shape is not None:
+        raise ValueError("If input_data is available, shape doesn't need to be set")
+
+    if init is not None and (shape is None or dtype is None):
+        raise ValueError("init, dtype and shape must have values at the same time.")
+
+    if (int(input_data is None) + int(init is None)) != 1:
+        raise TypeError("input_data and init can not be None at the same time.")
+
+    if input_data is not None:
+        if isinstance(input_data, np.ndarray) and input_data.ndim > 1 and input_data.size == 0:
+            raise ValueError("input_data can not contain zero dimension.")
+        if isinstance(input_data, (tuple, list)) and np.array(input_data).ndim > 1 \
+                and np.array(input_data).size == 0:
+            raise ValueError("input_data can not contain zero dimension.")
+
+    if shape is not None and not (hasattr(init, "__enable_zero_dim__") and init.__enable_zero_dim__) and 0 in shape:
+        raise ValueError("Shape can not contain zero value.")
 
 
 tensor_operator_registry.register('vm_compare', _vm_compare)
