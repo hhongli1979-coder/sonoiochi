@@ -196,13 +196,11 @@ int NetTrain::CompareOutput() {
       }
     }
     float bias = 0.f;
-#ifdef ENABLE_NEON
     if (flags_->enable_fp16_ && tensor->data_type() == kNumberTypeFloat16) {
+#ifdef ENABLE_FP16
       bias = CompareData<float16_t>(bin_buf, tensor->ElementsNum(), reinterpret_cast<float16_t *>(outputs));
-    } else {
-#else
-    {
 #endif
+    } else {
       bias = CompareData<float>(bin_buf, tensor->ElementsNum(), reinterpret_cast<float *>(outputs));
     }
     if (bias >= 0) {
@@ -646,6 +644,17 @@ int NetTrain::RunNetTrain() {
       return status;
     }
   }
+  status = CheckExecute(model);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "Run CheckExecute error: " << status;
+    std::cout << "Run CheckExecute error: " << status << std::endl;
+    return status;
+  }
+  return RET_OK;
+}
+
+int NetTrain::CheckExecute(mindspore::lite::Model *model) {
+  int status;
   if (!flags_->export_file_.empty()) {
     auto ret = Model::Export(model, flags_->export_file_.c_str());
     if (ret != RET_OK) {
