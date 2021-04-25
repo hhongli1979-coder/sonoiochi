@@ -102,8 +102,8 @@ void TrainSession::CompileMixBitTraining(lite::Model *model) {
     TensorPtrVector inputs;
     auto in_size = node->input_indices_.size();
     inputs.reserve(in_size);
-    for (size_t j = 0; j < in_size; ++j) {
-      inputs.emplace_back(model->all_tensors_.at(node->input_indices_[j]));
+    for (size_t k = 0; k < in_size; ++k) {
+      inputs.emplace_back(model->all_tensors_.at(node->input_indices_[k]));
     }
     bool force_fp16 = (inputs.size() > 0 &&
                        std::any_of(inputs.begin(), inputs.end(),

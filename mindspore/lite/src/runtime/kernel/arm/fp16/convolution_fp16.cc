@@ -53,10 +53,10 @@ int ConvolutionFP16CPUKernel::InitWeightBias() {
   // init bias
   if (bias_data_ == nullptr) {
     bias_data_ = malloc(oc8 * sizeof(float16_t));
-  }
-  if (bias_data_ == nullptr) {
-    MS_LOG(ERROR) << "malloc bias_data_ failed.";
-    return RET_ERROR;
+    if (bias_data_ == nullptr) {
+      MS_LOG(ERROR) << "malloc bias_data_ failed.";
+      return RET_ERROR;
+    }
   }
   memset(bias_data_, 0, oc8 * sizeof(float16_t));
   if (in_tensors_.size() == kInputSize2) {
@@ -144,7 +144,7 @@ static int ConvolutionFp16Impl(void *cdata, int task_id) {
 }
 
 int ConvolutionFP16CPUKernel::Run() {
-  ret = InitTmpBuffer();
+  auto ret = InitTmpBuffer();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init tmp buffer failed.";
     FreeTmpBuffer();
@@ -152,7 +152,7 @@ int ConvolutionFP16CPUKernel::Run() {
   }
 
   if (is_trainable() && (IsTrain() || repack_)) {
-    auto ret = InitWeightBias();
+    ret = InitWeightBias();
     if (ret != 0) {
       MS_LOG(ERROR) << "Convolution 1x1 fp16 repack weight failure";
       return RET_ERROR;

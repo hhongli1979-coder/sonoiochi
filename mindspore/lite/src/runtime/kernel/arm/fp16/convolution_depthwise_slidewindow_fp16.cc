@@ -66,20 +66,20 @@ int ConvolutionDepthwiseSWFp16CPUKernel::InitWeightBias() {
 
   if (packed_weight_ == nullptr) {
     packed_weight_ = reinterpret_cast<float16_t *>(malloc(pack_weight_size * sizeof(float16_t)));
-  }
-  if (packed_weight_ == nullptr) {
-    MS_LOG(ERROR) << "Malloc buffer failed.";
-    return RET_ERROR;
+    if (packed_weight_ == nullptr) {
+      MS_LOG(ERROR) << "Malloc buffer failed.";
+      return RET_ERROR;
+    }
   }
   PackNCHWFp16ToNC8HW8Fp16(origin_weight, packed_weight_, 1, weight_tensor->Height() * weight_tensor->Width(),
                            weight_tensor->Batch());
 
   if (bias_data_ == nullptr) {
     bias_data_ = reinterpret_cast<float16_t *>(malloc(C8NUM * OC8 * sizeof(float16_t)));
-  }
-  if (bias_data_ == nullptr) {
-    MS_LOG(ERROR) << "Malloc buffer failed.";
-    return RET_ERROR;
+    if (bias_data_ == nullptr) {
+      MS_LOG(ERROR) << "Malloc buffer failed.";
+      return RET_ERROR;
+    }
   }
   memset(bias_data_, 0, C8NUM * OC8 * sizeof(float16_t));
   if (in_tensors_.size() == kInputSize2) {
@@ -90,7 +90,7 @@ int ConvolutionDepthwiseSWFp16CPUKernel::InitWeightBias() {
 
   conv_param_->thread_num_ = MSMIN(thread_count_, OC8);
   return RET_OK;
-}
+}  // namespace mindspore::kernel
 
 int ConvolutionDepthwiseSWFp16CPUKernel::Init() {
   sliding_ = new (std::nothrow) SlidingWindowParam;

@@ -77,10 +77,10 @@ int ConvolutionWinogradFP16CPUKernel::InitWeightBias() {
   // init bias
   if (bias_data_ == nullptr) {
     bias_data_ = malloc(oc_block_num * col_tile_ * sizeof(float16_t));
-  }
-  if (bias_data_ == nullptr) {
-    MS_LOG(ERROR) << "malloc bias_data_ failed.";
-    return RET_ERROR;
+    if (bias_data_ == nullptr) {
+      MS_LOG(ERROR) << "malloc bias_data_ failed.";
+      return RET_ERROR;
+    }
   }
   memset(bias_data_, 0, oc_block_num * col_tile_ * sizeof(float16_t));
   if (in_tensors_.size() == kInputSize2) {
