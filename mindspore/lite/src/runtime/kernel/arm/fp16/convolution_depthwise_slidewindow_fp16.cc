@@ -160,7 +160,7 @@ int ConvolutionDepthwiseSWFp16CPUKernel::Run() {
   }
 
   if (is_trainable() && (IsTrain() || repack_)) {
-    auto ret = InitWeightBias();
+    ret = InitWeightBias();
     if (ret != 0) {
       MS_LOG(ERROR) << "Convolution depthwise fp16 repack weight failure";
       return RET_ERROR;

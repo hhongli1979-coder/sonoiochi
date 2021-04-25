@@ -183,9 +183,9 @@ int NetTrain::CompareOutput() {
     }
 
     if (flags_->enable_fp16_ && tensor->data_type() == kNumberTypeFloat16) {
-      if (static_cast<int>(size/sizeof(float)) != tensor->ElementsNum()) {
+      if (static_cast<int>(size / sizeof(float)) != tensor->ElementsNum()) {
         MS_LOG(ERROR) << "Output buffer and output file differ by size. Tensor size: " << tensor->Size()
-                      << ", read size: " << size/sizeof(float);
+                      << ", read size: " << size / sizeof(float);
         return RET_ERROR;
       }
     } else {
@@ -767,7 +767,7 @@ int NetTrain::InitCallbackParameter() {
         case kNumberTypeInt32:
           std::cout << TensorSum<int>(output, tensor_size);
           break;
-#ifdef  ENABLE_FP16
+#ifdef ENABLE_FP16
         case kNumberTypeFloat16:
           std::cout << TensorSum<float16_t>(output, tensor_size);
           break;

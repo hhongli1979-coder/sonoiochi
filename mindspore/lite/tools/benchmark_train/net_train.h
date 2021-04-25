@@ -36,7 +36,6 @@
 #include "src/common/utils.h"
 #include "include/train/train_session.h"
 
-
 namespace mindspore::lite {
 enum MS_API DataType { kImage = 0, kBinary = 1 };
 
@@ -191,8 +190,8 @@ class MS_API NetTrain {
           }
         } else {
           // just assume that atol = rtol
-            meanError += absoluteError / (fabs(refOutput[j]) + FLT_MIN);
-            errorCount++;
+          meanError += absoluteError / (fabs(refOutput[j]) + FLT_MIN);
+          errorCount++;
         }
       }
     }

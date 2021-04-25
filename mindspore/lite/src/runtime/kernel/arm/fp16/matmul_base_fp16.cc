@@ -73,10 +73,10 @@ int MatmulBaseFP16CPUKernel::InitBias() {
     int max_bias_data = UP_ROUND(bias_tensor->ElementsNum(), C8NUM);
     if (bias_ptr_ == nullptr) {
       bias_ptr_ = reinterpret_cast<float16_t *>(malloc(max_bias_data * sizeof(float16_t)));
-    }
-    if (bias_ptr_ == nullptr) {
-      MS_LOG(ERROR) << "malloc bias_ptr_ failed";
-      return RET_ERROR;
+      if (bias_ptr_ == nullptr) {
+        MS_LOG(ERROR) << "malloc bias_ptr_ failed";
+        return RET_ERROR;
+      }
     }
     memset(bias_ptr_, 0, max_bias_data * sizeof(float16_t));
     if (in_tensors_[2]->data_type() == kNumberTypeFloat32) {

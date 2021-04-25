@@ -288,9 +288,9 @@ int CastConstTensorsData(const std::vector<Tensor *> &tensors, std::map<Tensor *
 }
 
 int CopyConstTensorData(const std::vector<Tensor *> &tensors, int op_type) {
-  #ifdef SUPPORT_TRAIN
-    return RET_OK;
-  #endif
+#ifdef SUPPORT_TRAIN
+  return RET_OK;
+#endif
 
   // packed kernels such as conv don't need to copy because weight will be packed in kernel
   if (IsPackedOp(op_type)) {
@@ -513,9 +513,9 @@ kernel::LiteKernel *Scheduler::FindBackendKernel(const std::vector<Tensor *> &in
   }
 //  }
 #endif
-  if ( (prefer_data_type == kNumberTypeFloat16 || prefer_data_type == kTypeUnknown)
+  if ((prefer_data_type == kNumberTypeFloat16 || prefer_data_type == kTypeUnknown)
 #ifdef SUPPORT_TRAIN
-        && (node->prefer_type_ == kNumberTypeFloat16)
+      && (node->prefer_type_ == kNumberTypeFloat16)
 #endif
   ) {
     kernel = FindCpuKernel(in_tensors, out_tensors, op_parameter, desc, kNumberTypeFloat16);

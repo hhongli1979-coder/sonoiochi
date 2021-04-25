@@ -41,13 +41,13 @@ int ConvolutionFP16CPUKernel::InitWeightBias() {
   // init weight
   if (packed_weight_ == nullptr) {
     packed_weight_ = reinterpret_cast<float16_t *>(malloc(pack_weight_size * sizeof(float16_t)));
-  }
-  if (packed_weight_ == nullptr) {
-    MS_LOG(ERROR) << "malloc packed_weight_ failed.";
-    return RET_ERROR;
+    if (packed_weight_ == nullptr) {
+      MS_LOG(ERROR) << "malloc packed_weight_ failed.";
+      return RET_ERROR;
+    }
   }
   memset(packed_weight_, 0, pack_weight_size * sizeof(float16_t));
-  void* weight_origin_tmp = is_trainable() ? filter_tensor->data_c() : origin_weight_;
+  void *weight_origin_tmp = is_trainable() ? filter_tensor->data_c() : origin_weight_;
   RowMajor2Col8MajorFp16(weight_origin_tmp, packed_weight_, out_channel, in_channel * kernel_plane, false);
 
   // init bias
@@ -144,21 +144,20 @@ static int ConvolutionFp16Impl(void *cdata, int task_id) {
 }
 
 int ConvolutionFP16CPUKernel::Run() {
-  auto ret = InitTmpBuffer();
+  ret = InitTmpBuffer();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init tmp buffer failed.";
     FreeTmpBuffer();
     return RET_ERROR;
   }
 
-
   if (is_trainable() && (IsTrain() || repack_)) {
-      auto ret = InitWeightBias();
-      if (ret != 0) {
-        MS_LOG(ERROR) << "Convolution 1x1 fp16 repack weight failure";
-        return RET_ERROR;
-      }
-      repack_ = false;
+    auto ret = InitWeightBias();
+    if (ret != 0) {
+      MS_LOG(ERROR) << "Convolution 1x1 fp16 repack weight failure";
+      return RET_ERROR;
+    }
+    repack_ = false;
   }
   ret = ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_, ConvolutionFp16Impl, this,
                        thread_count_);
