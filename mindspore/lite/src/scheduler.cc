@@ -292,6 +292,10 @@ int CastConstTensorsData(const std::vector<Tensor *> &tensors, std::map<Tensor *
 }
 
 int CopyConstTensorData(const std::vector<Tensor *> &tensors, int op_type) {
+  #ifdef SUPPORT_TRAIN
+    return RET_OK;
+  #endif
+
   // packed kernels such as conv don't need to copy because weight will be packed in kernel
   if (IsPackedOp(op_type)) {
     return RET_OK;
@@ -371,14 +375,14 @@ kernel::LiteKernel *Scheduler::FindCpuKernel(const std::vector<Tensor *> &in_ten
     MS_LOG(DEBUG) << "CastConstTensorsData failed: " << ret;
     return nullptr;
   }
-#ifndef SUPPORT_TRAIN
+
   // we don't need to restore tensor for copy data
   ret = CopyConstTensorData(in_tensors, op_type);
   if (ret != RET_OK) {
     MS_LOG(DEBUG) << "CopyConstTensorsData failed: " << ret;
     return nullptr;
   }
-#endif
+
   auto *kernel = KernelRegistry::GetInstance()->GetKernel(in_tensors, out_tensors, context_, cpu_desc, op_parameter);
   if (kernel != nullptr) {
     MS_LOG(DEBUG) << "Get TypeId(" << kernel_data_type << ") op success: " << PrimitiveCurVersionTypeName(op_type);
