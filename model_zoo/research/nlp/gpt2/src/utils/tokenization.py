@@ -452,7 +452,7 @@ class CNN_DailyMail_tokenizer(GPT2Tokenizer):
                           max_length=1024,
                           max_summary_length=150,
                           add_special_tokens=True,
-                          padding=None,
+                          padding=True,
                           return_overflowing_tokens=False,
                           return_attention_mask=True):
         len_ids = len(ids)

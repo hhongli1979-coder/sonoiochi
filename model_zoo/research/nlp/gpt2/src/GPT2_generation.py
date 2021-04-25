@@ -260,7 +260,7 @@ class GenerateForTranslation():
                                 topp_prob=topp_prob,
                                 temperature=temperature,
                                 min_tokens_to_keep=1,
-                                early_stop=False)
+                                early_stop=True)
 
     def generate_for_translation(self, input_ids):
         """generation function for translation task"""
