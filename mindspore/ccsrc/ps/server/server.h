@@ -56,10 +56,10 @@ class Server {
   void InitStorageRouter();
   bool InitCrossServerCommunicator() {
     MS_EXCEPTION_IF_NULL(server_node_);
-    MS_EXCEPTION_IF_NULL(thread_pool_);
+    MS_EXCEPTION_IF_NULL(task_executor_);
 
     cross_server_comm_ =
-      server_node_->GetOrCreateTcpComm(scheduler_ip_, scheduler_port_, worker_num_, server_num_, thread_pool_);
+      server_node_->GetOrCreateTcpComm(scheduler_ip_, scheduler_port_, worker_num_, server_num_, task_executor_);
     MS_EXCEPTION_IF_NULL(cross_server_comm_);
     auto tcp_comm = std::dynamic_pointer_cast<core::TcpCommunicator>(cross_server_comm_);
     MS_EXCEPTION_IF_NULL(tcp_comm);
@@ -83,11 +83,11 @@ class Server {
 
   bool InitWorkerServerCommunicator() {
     MS_EXCEPTION_IF_NULL(server_node_);
-    MS_EXCEPTION_IF_NULL(thread_pool_);
+    MS_EXCEPTION_IF_NULL(task_executor_);
 
     if (server_mode_ == kServerModeFL) {
       MS_LOG(INFO) << "This Server is in Federated Learning mode.";
-      worker_server_comm_ = server_node_->GetOrCreateHttpComm("0.0.0.0", fl_server_port_, thread_pool_);
+      worker_server_comm_ = server_node_->GetOrCreateHttpComm("0.0.0.0", fl_server_port_, task_executor_);
       MS_EXCEPTION_IF_NULL(worker_server_comm_);
     } else if (server_mode_ == kServerModePS) {
       MS_LOG(INFO) << "This Server is in Parameter Server mode.";
@@ -103,7 +103,7 @@ class Server {
   TrainEngine *train_engine_;
   FuncGraphPtr func_graph_;
   std::shared_ptr<ConsistentHashRing> router_;
-  std::shared_ptr<ThreadPool> thread_pool_;
+  std::shared_ptr<core::TaskExecutor> task_executor_;
   std::shared_ptr<core::CommunicatorBase> cross_server_comm_;
   std::shared_ptr<core::CommunicatorBase> worker_server_comm_;
   std::shared_ptr<Iteration> iteration_;

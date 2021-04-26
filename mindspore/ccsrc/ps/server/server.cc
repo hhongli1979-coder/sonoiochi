@@ -70,7 +70,7 @@ void Server::Run(const FuncGraphPtr &func_graph) {
 }
 
 void Server::LoadServerContext() {
-  thread_pool_ = std::make_shared<ThreadPool>(32, 32);
+  task_executor_ = std::make_shared<core::TaskExecutor>(32, 32);
   server_mode_ = PSContext::instance()->server_mode();
   fl_server_port_ = PSContext::instance()->fl_server_port();
   scheduler_ip_ = PSContext::instance()->scheduler_host();

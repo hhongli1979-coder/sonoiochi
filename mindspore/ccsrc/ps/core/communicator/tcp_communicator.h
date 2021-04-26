@@ -26,7 +26,7 @@
 #include "ps/core/server_node.h"
 #include "ps/core/cluster_metadata.h"
 #include "ps/ps_context.h"
-#include "ps/thread_pool/thread_pool.h"
+#include "ps/core/communicator/task_executor.h"
 #include "ps/core/communicator/communicator_base.h"
 #include "ps/core/communicator/tcp_msg_handler.h"
 #include "ps/common/common.h"
@@ -36,8 +36,8 @@ namespace ps {
 namespace core {
 class TcpCommunicator : public CommunicatorBase {
  public:
-  explicit TcpCommunicator(const std::shared_ptr<ThreadPool> &thread_pool, ServerNode *node)
-      : thread_pool_(thread_pool),
+  explicit TcpCommunicator(const std::shared_ptr<TaskExecutor> &task_executor, ServerNode *node)
+      : task_executor_(task_executor),
         running_(false),
         server_num_(0),
         worker_num_(0),
@@ -74,7 +74,7 @@ class TcpCommunicator : public CommunicatorBase {
   }
 
  private:
-  std::shared_ptr<ThreadPool> thread_pool_;
+  std::shared_ptr<TaskExecutor> task_executor_;
   bool running_;
   TcpMsgCallBack tcp_msg_callback_;
   OnNodeEventCallback event_callback_;

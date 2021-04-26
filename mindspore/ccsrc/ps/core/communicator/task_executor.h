@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_PS_THREAD_POOL_THREAD_POOL_H_
-#define MINDSPORE_CCSRC_PS_THREAD_POOL_THREAD_POOL_H_
+#ifndef MINDSPORE_CCSRC_PS_CORE_COMMUNICATOR_TASK_EXECUTOR_H_
+#define MINDSPORE_CCSRC_PS_CORE_COMMUNICATOR_TASK_EXECUTOR_H_
 
 #include <functional>
 #include <queue>
@@ -26,10 +26,20 @@
 
 namespace mindspore {
 namespace ps {
-class ThreadPool {
+namespace core {
+/* This class can submit tasks in multiple threads
+ * example:
+ * void TestTaskExecutor() {
+ *   std::cout << "Execute in one thread";
+ * }
+ *
+ * TaskExecutor executor(10); // 10 threads
+ * executor.Submit(TestTaskExecutor, this); // Submit task
+ */
+class TaskExecutor {
  public:
-  explicit ThreadPool(size_t thread_num, size_t max_task_num = 10);
-  ~ThreadPool();
+  explicit TaskExecutor(size_t thread_num, size_t max_task_num = 10);
+  ~TaskExecutor();
 
   template <typename F, typename... Args>
   void Submit(F &&f, Args &&... args) {
@@ -65,6 +75,7 @@ class ThreadPool {
   std::condition_variable cv_;
   std::queue<std::function<void()>> task_queue_;
 };
+}  // namespace core
 }  // namespace ps
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_PS_THREAD_POOL_THREAD_POOL_H_
+#endif  // MINDSPORE_CCSRC_PS_CORE_COMMUNICATOR_TASK_EXECUTOR_H_

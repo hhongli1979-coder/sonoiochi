@@ -22,7 +22,7 @@
 #include <unordered_map>
 #include "ps/core/communicator/http_server.h"
 #include "ps/core/communicator/http_message_handler.h"
-#include "ps/thread_pool/thread_pool.h"
+#include "ps/core/communicator/task_executor.h"
 #include "ps/core/communicator/communicator_base.h"
 #include "ps/core/communicator/http_msg_handler.h"
 #include "utils/ms_exception.h"
@@ -32,8 +32,8 @@ namespace ps {
 namespace core {
 class HttpCommunicator : public CommunicatorBase {
  public:
-  explicit HttpCommunicator(const std::shared_ptr<ThreadPool> &thread_pool)
-      : thread_pool_(thread_pool), http_server_(nullptr) {}
+  explicit HttpCommunicator(const std::shared_ptr<TaskExecutor> &task_executor)
+      : task_executor_(task_executor), http_server_(nullptr) {}
   ~HttpCommunicator() = default;
 
   bool Init(const std::string &ip, std::int16_t port);
@@ -42,7 +42,7 @@ class HttpCommunicator : public CommunicatorBase {
   void RegisterMsgCallBack(const std::string &msg_type, const MessageCallBack &cb) override;
 
  private:
-  std::shared_ptr<ThreadPool> thread_pool_;
+  std::shared_ptr<TaskExecutor> task_executor_;
   std::shared_ptr<HttpServer> http_server_;
   std::unordered_map<std::string, HttpMsgCallBack> http_msg_callbacks_;
 };

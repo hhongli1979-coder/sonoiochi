@@ -23,7 +23,7 @@
 #include "ps/server/round.h"
 #include "ps/core/communicator/communicator_base.h"
 #include "ps/server/kernel_context.h"
-#include "ps/thread_pool/thread_pool.h"
+#include "ps/core/communicator/task_executor.h"
 
 namespace mindspore {
 namespace ps {
