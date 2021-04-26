@@ -231,13 +231,13 @@ int Convolution1x1FP16CPUKernel::Run() {
     return RET_MEMORY_FAILED;
   }
 
-  if (is_trainable() && (IsTrain() || repack_)) {
+  if (is_trainable() && (IsTrain() || do_repack())) {
     auto ret = InitWeightBias();
     if (ret != 0) {
       MS_LOG(ERROR) << "Convolution 1x1 fp16 repack weight failure";
       return RET_ERROR;
     }
-    repack_ = false;
+    do_repack_ = false;
   }
 
   for (int batch_index = 0; batch_index < conv_param_->input_batch_; batch_index++) {
@@ -278,7 +278,7 @@ int Convolution1x1FP16CPUKernel::Run() {
 int Convolution1x1FP16CPUKernel::Eval() {
   LiteKernel::Eval();
   if (is_trainable()) {
-    repack_ = true;
+    do_repack_ = true;
   }
   return RET_OK;
 }

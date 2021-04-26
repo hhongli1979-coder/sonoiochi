@@ -65,7 +65,6 @@ class Convolution1x1FP16CPUKernel : public ConvolutionBaseCPUKernel {
   MatMulParameter *matmul_param_ = nullptr;
   int col_tile_;
   int row_tile_;
-  bool repack_ = false;
 };
 }  // namespace mindspore::kernel
 

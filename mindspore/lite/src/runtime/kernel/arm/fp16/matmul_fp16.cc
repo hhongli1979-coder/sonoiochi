@@ -88,20 +88,20 @@ int MatmulFP16CPUKernel::ReSize() {
 
 int MatmulFP16CPUKernel::Run() {
   if (is_trainable() && (IsTrain())) {
-    repack_ = true;
+    do_repack_ = true;
   }
   auto ret = MatmulBaseFP16CPUKernel::Run();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "MatmulFP16CPUKernel run failed";
   }
-  repack_ = false;
+  do_repack_ = false;
   return ret;
 }
 
 int MatmulFP16CPUKernel::Eval() {
   LiteKernel::Eval();
   if (is_trainable()) {
-    repack_ = true;
+    do_repack_ = true;
   }
   return RET_OK;
 }

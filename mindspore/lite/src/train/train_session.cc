@@ -92,7 +92,7 @@ void TrainSession::AllocWorkSpace() {
 
 int TrainSession::CompileGraph(lite::Model *model) { return lite::RET_ERROR; }
 
-void TrainSession::CompileMixBitTraining(lite::Model *model) {
+void TrainSession::CompileMixPrecisionTraining(lite::Model *model) {
   auto node_size = model->all_nodes_.size();
   for (size_t j = 0; j < node_size; ++j) {
     auto node = model->all_nodes_[j];
@@ -105,21 +105,23 @@ void TrainSession::CompileMixBitTraining(lite::Model *model) {
     for (size_t k = 0; k < in_size; ++k) {
       inputs.emplace_back(model->all_tensors_.at(node->input_indices_[k]));
     }
-    bool force_fp16 = (inputs.size() > 0 &&
-                       std::any_of(inputs.begin(), inputs.end(),
-                                   [&](schema::Tensor *tensor) { return (tensor->dataType() == kNumberTypeFloat16); }))
+    bool force_fp16 = (inputs.size() > 0 && std::any_of(inputs.begin(), inputs.end(),
+                                                        [&](schema::Tensor *tensor) {
+                                                          return ((tensor->dataType() == kNumberTypeFloat16) &&
+                                                                  (tensor->nodeType() == NodeType_ValueNode));
+                                                        }))
                         ? true
                         : false;
     auto node_name = node->name_;
 
-    // in mix bit training all kernels should execute in FP16 except from loss and optimizer
+    // in mix precision training all kernels should execute in FP16 except from loss, optimizer and BN
     if ((node_name.find("optimizer") != std::string::npos || node_name.find(get_loss_name()) != std::string::npos) &&
         force_fp16 == false) {
-      node->prefer_type_ = kNumberTypeFloat32;
+      node->prefer_data_type_ = kNumberTypeFloat32;
     } else {
-      node->prefer_type_ = kNumberTypeFloat16;
+      node->prefer_data_type_ = kNumberTypeFloat16;
     }
-    MS_LOG(DEBUG) << "Debug: " << node_name << ((node->prefer_type_ == kNumberTypeFloat16) ? " fp16" : " fp32")
+    MS_LOG(DEBUG) << "Debug: " << node_name << ((node->prefer_data_type_ == kNumberTypeFloat16) ? " fp16" : " fp32")
                   << std::endl;
     inputs.clear();
   }
@@ -130,7 +132,7 @@ int TrainSession::CompileTrainGraph(mindspore::lite::Model *model) {
   model_ = model;
 
   if (mindspore::lite::IsSupportFloat16() && context_->IsCpuFloat16Enabled()) {
-    CompileMixBitTraining(model);
+    CompileMixPrecisionTraining(model);
   }
 
   auto restore = ReplaceOps();
@@ -266,7 +268,7 @@ void TrainSession::FreeRestoreTensors() {
   restored_origin_tensors_.clear();
 }
 
-int TrainSession::MixBitExecKernels(const KernelCallBack &before, const KernelCallBack &after,
+int TrainSession::MixPrecisionExecKernels(const KernelCallBack &before, const KernelCallBack &after,
                                     std::vector<kernel::LiteKernel *> run_kernels) {
   auto ret = CheckTensorsInvalid(inputs_);
   if (ret != RET_OK) {
@@ -321,7 +323,7 @@ int TrainSession::RunGraph(const KernelCallBack &before, const KernelCallBack &a
   auto run_kernels = (train_mode_) ? train_kernels_ : inference_kernels_;
   auto ret = RET_OK;
   if (mindspore::lite::IsSupportFloat16() && context_->IsCpuFloat16Enabled()) {
-    ret = MixBitExecKernels(before, after, run_kernels);
+    ret = MixPrecisionExecKernels(before, after, run_kernels);
   } else {
     ret = ExecKernels(before, after, run_kernels);
   }

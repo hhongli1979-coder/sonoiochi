@@ -54,9 +54,9 @@ int BiasAddCPUFp16Kernel::Run() {
     }
   }
 
-  if (is_trainable() && (IsTrain() || repack_)) {
+  if (is_trainable() && (IsTrain() || do_repack())) {
     PackWeight();
-    repack_ = false;
+    do_repack_ = false;
   }
 
   auto in = reinterpret_cast<float16_t *>(in_tensors_.at(0)->MutableData());
@@ -142,7 +142,7 @@ void BiasAddCPUFp16Kernel::PackWeight() {
 int BiasAddCPUFp16Kernel::Eval() {
   LiteKernel::Eval();
   if (is_trainable()) {
-    repack_ = true;
+    do_repack_ = true;
   }
   return RET_OK;
 }

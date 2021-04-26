@@ -288,10 +288,6 @@ int CastConstTensorsData(const std::vector<Tensor *> &tensors, std::map<Tensor *
 }
 
 int CopyConstTensorData(const std::vector<Tensor *> &tensors, int op_type) {
-#ifdef SUPPORT_TRAIN
-  return RET_OK;
-#endif
-
   // packed kernels such as conv don't need to copy because weight will be packed in kernel
   if (IsPackedOp(op_type)) {
     return RET_OK;
@@ -367,12 +363,12 @@ kernel::LiteKernel *Scheduler::FindCpuKernel(const std::vector<Tensor *> &in_ten
   }
   std::map<Tensor *, Tensor *> restored_origin_tensors;
 
+  ret = CastConstTensorsData(in_tensors, &restored_origin_tensors, kernel_data_type);
+  if (ret != RET_OK) {
+    MS_LOG(DEBUG) << "CastConstTensorsData failed: " << ret;
+    return nullptr;
+  }
   if (!is_train_session_) {
-    ret = CastConstTensorsData(in_tensors, &restored_origin_tensors, kernel_data_type);
-    if (ret != RET_OK) {
-      MS_LOG(DEBUG) << "CastConstTensorsData failed: " << ret;
-      return nullptr;
-    }
     // we don't need to restore tensor for copy data
     ret = CopyConstTensorData(in_tensors, op_type);
     if (ret != RET_OK) {
@@ -513,11 +509,8 @@ kernel::LiteKernel *Scheduler::FindBackendKernel(const std::vector<Tensor *> &in
   }
 //  }
 #endif
-  if ((prefer_data_type == kNumberTypeFloat16 || prefer_data_type == kTypeUnknown)
-#ifdef SUPPORT_TRAIN
-      && (node->prefer_type_ == kNumberTypeFloat16)
-#endif
-  ) {
+  if ((prefer_data_type == kNumberTypeFloat16 || prefer_data_type == kTypeUnknown) &&
+      (is_train_session_ && node->prefer_data_type_ == kNumberTypeFloat16)) {
     kernel = FindCpuKernel(in_tensors, out_tensors, op_parameter, desc, kNumberTypeFloat16);
     if (kernel != nullptr) {
       return kernel;
