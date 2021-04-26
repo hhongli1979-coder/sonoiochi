@@ -543,7 +543,7 @@ kernel::LiteKernel *Scheduler::FindBackendKernel(const std::vector<Tensor *> &in
 //  }
 #endif
   if ((prefer_data_type == kNumberTypeFloat16 || prefer_data_type == kTypeUnknown) &&
-      (is_train_session_ && IsFp16MixPrecisionTrainingBackendKernel(node))) {
+      ((is_train_session_ == false) || (is_train_session_ && IsFp16MixPrecisionTrainingBackendKernel(node)))) {
     kernel = FindCpuKernel(in_tensors, out_tensors, op_parameter, desc, kNumberTypeFloat16);
     if (kernel != nullptr) {
       return kernel;
