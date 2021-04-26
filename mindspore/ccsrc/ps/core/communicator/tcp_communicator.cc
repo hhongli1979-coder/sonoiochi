@@ -42,7 +42,7 @@ bool TcpCommunicator::Start() {
       std::shared_ptr<MessageHandler> tcp_msg_handler =
         std::make_shared<TcpMsgHandler>(server_node_, conn, meta, data, size);
       MS_EXCEPTION_IF_NULL(tcp_msg_handler);
-      thread_pool_->Submit(msg_callbacks_[msg_type], tcp_msg_handler);
+      task_executor_->Submit(msg_callbacks_[msg_type], tcp_msg_handler);
       return;
     },
     std::placeholders::_1, std::placeholders::_2, std::placeholders::_3, std::placeholders::_4);

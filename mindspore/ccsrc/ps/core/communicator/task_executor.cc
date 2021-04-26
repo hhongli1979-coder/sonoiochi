@@ -14,11 +14,12 @@
  * limitations under the License.
  */
 
-#include "ps/thread_pool/thread_pool.h"
+#include "ps/core/communicator/task_executor.h"
 
 namespace mindspore {
 namespace ps {
-ThreadPool::ThreadPool(size_t thread_num, size_t max_task_num) {
+namespace core {
+TaskExecutor::TaskExecutor(size_t thread_num, size_t max_task_num) {
   running_ = true;
   thread_num_ = thread_num;
   max_task_num_ = max_task_num;
@@ -64,7 +65,7 @@ ThreadPool::ThreadPool(size_t thread_num, size_t max_task_num) {
   });
   notify_thread_.detach();
 }
-ThreadPool::~ThreadPool() {
+TaskExecutor::~TaskExecutor() {
   {
     std::unique_lock<std::mutex> lock(mtx_);
     running_ = false;
@@ -74,5 +75,6 @@ ThreadPool::~ThreadPool() {
     t.join();
   }
 }
+}  // namespace core
 }  // namespace ps
 }  // namespace mindspore

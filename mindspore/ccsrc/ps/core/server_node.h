@@ -30,7 +30,7 @@
 #include "ps/core/communicator/tcp_client.h"
 #include "ps/core/communicator/tcp_server.h"
 #include "ps/core/abstract_node.h"
-#include "ps/thread_pool/thread_pool.h"
+#include "ps/core/communicator/task_executor.h"
 #include "ps/core/communicator/communicator_base.h"
 
 namespace mindspore {
@@ -55,10 +55,10 @@ class ServerNode : public AbstractNode {
   void Response(std::shared_ptr<TcpConnection> conn, std::shared_ptr<MessageMeta> meta, const void *data, size_t size);
 
   std::shared_ptr<CommunicatorBase> GetOrCreateHttpComm(const std::string &ip, std::int16_t port,
-                                                        const std::shared_ptr<ThreadPool> &thread_pool);
+                                                        const std::shared_ptr<TaskExecutor> &thread_pool);
   std::shared_ptr<CommunicatorBase> GetOrCreateTcpComm(const std::string &scheduler_ip, std::int16_t scheduler_port,
                                                        uint32_t worker_num, uint32_t server_num,
-                                                       const std::shared_ptr<ThreadPool> &thread_pool);
+                                                       const std::shared_ptr<TaskExecutor> &thread_pool);
 
  private:
   void CreateTcpServer();

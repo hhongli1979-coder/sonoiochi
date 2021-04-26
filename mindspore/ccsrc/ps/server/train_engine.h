@@ -25,7 +25,7 @@
 #include <mutex>
 #include <condition_variable>
 #include "ps/common/common.h"
-#include "ps/thread_pool/thread_pool.h"
+#include "ps/core/communicator/task_executor.h"
 #include "ps/server/control_flow.h"
 
 namespace mindspore {
@@ -52,10 +52,10 @@ class TrainEngine {
   std::map<std::string, AddressPtr> GetModel();
   bool Unmask();
   std::set<std::string> weight_keys() const;
-  std::shared_ptr<ThreadPool> thread_pool() const;
+  std::shared_ptr<core::TaskExecutor> task_executor() const;
 
  private:
-  TrainEngine() : inited_(false), worker_cnt_(0), thread_pool_(nullptr) {}
+  TrainEngine() : inited_(false), worker_cnt_(0), task_executor_(nullptr) {}
   ~TrainEngine() = default;
   TrainEngine(const TrainEngine &) = delete;
   TrainEngine &operator=(const TrainEngine &) = delete;
@@ -69,7 +69,7 @@ class TrainEngine {
   bool inited_;
   size_t worker_cnt_;
   std::set<std::string> weight_keys_;
-  std::shared_ptr<ThreadPool> thread_pool_;
+  std::shared_ptr<core::TaskExecutor> task_executor_;
   std::map<std::string, std::shared_ptr<ControlFlow>> ctrl_flows_;
   std::map<std::string, std::mutex> ctrl_flow_mutex_;
   std::map<std::string, std::condition_variable> ctrl_flow_cv_;

@@ -146,11 +146,11 @@ const std::map<std::string, NameToIndex> kNameToIdxMap = {{kApplyMomentumOpName,
                                                           {"AdamWeightDecay", kAdamWeightDecayNameToIdx}};
 
 constexpr uint32_t kLeaderServerRank = 0;
-constexpr size_t kWorkerMgrThreadPoolSize = 32;
+constexpr size_t kWorkerMgrTaskSize = 32;
 constexpr size_t kWorkerMgrMaxTaskNum = 64;
-constexpr size_t kCipherMgrThreadPoolSize = 32;
+constexpr size_t kCipherMgrTaskSize = 32;
 constexpr size_t kCipherMgrMaxTaskNum = 64;
-constexpr size_t kTrainEngineThreadPoolSize = 32;
+constexpr size_t kTrainEngineTaskSize = 32;
 constexpr size_t kTrainEngineMaxTaskNum = 32;
 constexpr size_t kElasticScalingTimeWindow = 300;
 constexpr int kHttpSuccess = 200;

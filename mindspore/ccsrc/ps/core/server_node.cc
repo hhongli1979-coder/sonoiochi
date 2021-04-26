@@ -127,7 +127,7 @@ void ServerNode::ProcessCollectiveSendData(std::shared_ptr<TcpConnection> conn, 
 }
 
 std::shared_ptr<CommunicatorBase> ServerNode::GetOrCreateHttpComm(const std::string &ip, std::int16_t port,
-                                                                  const std::shared_ptr<ThreadPool> &thread_pool) {
+                                                                  const std::shared_ptr<TaskExecutor> &thread_pool) {
   std::lock_guard<std::mutex> lock(communicator_mutex_);
   if (!communicators_.count(kHttpCommunicator)) {
     MS_LOG(INFO) << "Create Http communicator.";
@@ -142,7 +142,7 @@ std::shared_ptr<CommunicatorBase> ServerNode::GetOrCreateHttpComm(const std::str
 std::shared_ptr<CommunicatorBase> ServerNode::GetOrCreateTcpComm(const std::string &scheduler_ip,
                                                                  std::int16_t scheduler_port, uint32_t worker_num,
                                                                  uint32_t server_num,
-                                                                 const std::shared_ptr<ThreadPool> &thread_pool) {
+                                                                 const std::shared_ptr<TaskExecutor> &thread_pool) {
   std::lock_guard<std::mutex> lock(communicator_mutex_);
   if (!communicators_.count(kTcpCommunicator)) {
     MS_LOG(INFO) << "Create Tcp communicator.";

@@ -31,7 +31,7 @@ void TrainEngine::Init(const FuncGraphPtr &func_graph, size_t worker_cnt) {
   worker_cnt_ = worker_cnt;
 
   // Create thread pool for train engine.
-  thread_pool_ = std::make_shared<ThreadPool>(kTrainEngineThreadPoolSize, kTrainEngineMaxTaskNum);
+  task_executor_ = std::make_shared<core::TaskExecutor>(kTrainEngineTaskSize, kTrainEngineMaxTaskNum);
 
   // Initialize each trainable parameter's control flow, including data storage, aggregation algorithms and optimizers.
   InitCtrlFlow(func_graph);
@@ -204,7 +204,7 @@ bool TrainEngine::Unmask() {
 
 std::set<std::string> TrainEngine::weight_keys() const { return weight_keys_; }
 
-std::shared_ptr<ThreadPool> TrainEngine::thread_pool() const { return thread_pool_; }
+std::shared_ptr<core::TaskExecutor> TrainEngine::task_executor() const { return task_executor_; }
 
 std::string TrainEngine::GetWeightFullName(const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(cnode);

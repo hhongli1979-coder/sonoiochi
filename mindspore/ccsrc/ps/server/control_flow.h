@@ -22,7 +22,7 @@
 #include <vector>
 #include <utility>
 #include "ps/common/common.h"
-#include "ps/thread_pool/thread_pool.h"
+#include "ps/core/communicator/task_executor.h"
 #include "ps/server/addr_storage.h"
 #include "ps/server/kernel/aggr_kernel_factory.h"
 #include "ps/server/kernel/optim_kernel_factory.h"
