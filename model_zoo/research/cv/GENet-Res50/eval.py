@@ -21,7 +21,7 @@ from mindspore.train.model import Model
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
 from src.CrossEntropySmooth import CrossEntropySmooth
 from src.GENet import GE_resnet50 as Net
-from src.config import config1 as config
+from src.config import config
 from src.dataset import create_dataset
 
 parser = argparse.ArgumentParser(description='Image classification')
@@ -29,8 +29,23 @@ parser.add_argument('--checkpoint_path', type=str, default=None, help='Checkpoin
 parser.add_argument('--dataset_path', type=str, default=None, help='Dataset path')
 parser.add_argument('--device_target', type=str, default='Ascend', choices=("Ascend", "GPU", "CPU"),
                     help="Device target, support Ascend, GPU and CPU.")
+parser.add_argument('--extra', type=str, default="False",
+                    help='whether to use Depth-wise conv to down sample')
+parser.add_argument('--mlp', type=str, default="True",
+                    help='bottleneck . whether to use 1*1 conv')
 args_opt = parser.parse_args()
 set_seed(1)
+
+def trans_char_to_bool(str):
+    """
+    Args:
+        str: string
+
+    Returns:
+        bool
+    """
+    lower_str = str
+    return True if lower_str == 'true' else False
 
 if __name__ == '__main__':
     target = args_opt.device_target
@@ -52,7 +67,10 @@ if __name__ == '__main__':
     step_size = dataset.get_dataset_size()
 
     # define net
-    net = Net(class_num=config.class_num)
+    mlp = trans_char_to_bool(args_opt.mlp)
+    extra = trans_char_to_bool(args_opt.extra)
+    # define net
+    net = Net(class_num=config.class_num, extra=extra, mlp=mlp)
 
     # load checkpoint
     param_dict = load_checkpoint(args_opt.checkpoint_path)
@@ -63,8 +81,10 @@ if __name__ == '__main__':
 
     if not config.use_label_smooth:
         config.label_smooth_factor = 0.0
-    loss = CrossEntropySmooth(sparse=True, reduction='mean',
-                              smooth_factor=config.label_smooth_factor, num_classes=config.class_num)
+    loss = CrossEntropySmooth(sparse=True,
+                              reduction='mean',
+                              smooth_factor=config.label_smooth_factor,
+                              num_classes=config.class_num)
 
     # define model
     model = Model(net, loss_fn=loss, metrics={'top_1_accuracy', 'top_5_accuracy'})
