@@ -229,7 +229,7 @@ void TrainSession::FreeRestoreTensors() {
 }
 
 int TrainSession::MixPrecisionExecKernels(const KernelCallBack &before, const KernelCallBack &after,
-                                    std::vector<kernel::LiteKernel *> run_kernels) {
+                                          std::vector<kernel::LiteKernel *> run_kernels) {
   auto ret = CheckTensorsInvalid(inputs_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "CheckInputs failed";

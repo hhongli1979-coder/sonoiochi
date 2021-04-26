@@ -129,7 +129,7 @@ class TrainSession : virtual public session::TrainSession, virtual public lite::
   int ExecKernels(const KernelCallBack &before, const KernelCallBack &after,
                   std::vector<kernel::LiteKernel *> run_kernel);
   int MixPrecisionExecKernels(const KernelCallBack &before, const KernelCallBack &after,
-                        std::vector<kernel::LiteKernel *> run_kernel);
+                              std::vector<kernel::LiteKernel *> run_kernel);
   int CopyTensor(Tensor *tensor, TypeId dst_data_type);
   void RestoreTensorData();
   void FreeRestoreTensors();

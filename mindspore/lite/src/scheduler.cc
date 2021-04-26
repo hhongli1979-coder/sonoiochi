@@ -491,7 +491,6 @@ bool Scheduler::IsFp16MixPrecisionTrainingBackendKernel(const Model::Node *node)
   return is_fp16;
 }
 
-
 kernel::LiteKernel *Scheduler::FindBackendKernel(const std::vector<Tensor *> &in_tensors,
                                                  const std::vector<Tensor *> &out_tensors, const Model::Node *node,
                                                  TypeId prefer_data_type) {
