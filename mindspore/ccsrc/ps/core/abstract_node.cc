@@ -55,6 +55,10 @@ void AbstractNode::ProcessRegisterResp(std::shared_ptr<MessageMeta> meta, const 
   }
   node_info_.rank_id_ = register_resp_message.rank_id();
 
+  // Receive the Register message, indicating that the scheduler is alive, so update the time point at which the
+  // scheduler is alive
+  UpdateSchedulerTime();
+
   MS_LOG(INFO) << "The node id is:" << node_info_.node_id_ << ", and the rank id is:" << node_info_.rank_id_
                << " registered scheduler success!";
 }
@@ -84,8 +88,18 @@ bool AbstractNode::Broadcast(const enum NodeRole &node_role, const DataPtr &mess
   return Wait(request_id, timeout);
 }
 
-void AbstractNode::set_event_callback(const OnNodeEventMessage &on_node_event_message) {
-  on_node_event_message_ = on_node_event_message;
+void AbstractNode::set_event_callback(const OnNodeEventMessage &event) { on_node_event_message_ = event; }
+
+void AbstractNode::set_event_succeed(const NodeEvent &event) { UpdateEventState(event, false); }
+
+void AbstractNode::set_ready_for_scale_out() {
+  UpdateEventState(NodeEvent::READY_FOR_SCALE_OUT, false);
+  is_node_ready_scale_out_ = true;
+}
+
+void AbstractNode::set_ready_for_scale_in() {
+  UpdateEventState(NodeEvent::READY_FOR_SCALE_IN, false);
+  is_node_ready_scale_in_ = true;
 }
 
 bool AbstractNode::Send(const enum NodeRole &node_role, const uint32_t &rank_id, const DataPtr &data, size_t len,
@@ -294,19 +308,24 @@ void AbstractNode::StartHeartbeatTimer(const std::shared_ptr<TcpClient> &client)
       } else {
         UpdateSchedulerTime();
       }
-      std::this_thread::sleep_for(std::chrono::seconds(ClusterMetadata::instance()->heartbeat_interval()));
+
+      TriggerEvent();
+
+      std::this_thread::sleep_for(std::chrono::seconds(ClusterConfig::instance()->heartbeat_interval()));
     }
   });
   heart_beat_thread_->detach();
 }
 
-bool AbstractNode::Heartbeat(const std::shared_ptr<TcpClient> &client, bool is_node_finish) {
+bool AbstractNode::Heartbeat(const std::shared_ptr<TcpClient> &client) {
   auto meta = std::make_shared<MessageMeta>();
   meta->set_cmd(NodeCommand::HEARTBEAT);
 
   HeartbeatMessage heartbeat_message;
   heartbeat_message.set_node_id(node_info_.node_id_);
-  heartbeat_message.set_is_node_finish(is_node_finish);
+  heartbeat_message.mutable_node_state()->insert({NodeState::IS_NODE_FINISH, is_finish_});
+  heartbeat_message.mutable_node_state()->insert({NodeState::IS_NODE_READY_SCALE_OUT, is_node_ready_scale_out_});
+  heartbeat_message.mutable_node_state()->insert({NodeState::IS_NODE_READY_SCALE_IN, is_node_ready_scale_in_});
 
   if (!SendMessageSync(client, meta, Protos::PROTOBUF, heartbeat_message.SerializeAsString().data(),
                        heartbeat_message.ByteSizeLong())) {
@@ -326,7 +345,7 @@ void AbstractNode::UpdateSchedulerTime() {
 bool AbstractNode::CheckSchedulerTimeout() const {
   struct timeval current_time {};
   (void)gettimeofday(&current_time, nullptr);
-  if (scheduler_time_.tv_sec + ClusterMetadata::instance()->scheduler_timeout() < current_time.tv_sec) {
+  if (scheduler_time_.tv_sec + ClusterConfig::instance()->scheduler_timeout() < current_time.tv_sec) {
     return true;
   }
   return false;
@@ -338,26 +357,44 @@ void AbstractNode::ProcessHeartbeatResp(std::shared_ptr<MessageMeta> meta, const
   HeartbeatRespMessage heartbeat_resp_message;
   heartbeat_resp_message.ParseFromArray(data, size);
 
-  is_ready_ = heartbeat_resp_message.is_cluster_ready();
+  is_ready_ = heartbeat_resp_message.cluster_state().at(ClusterState::IS_CLUSTER_READY);
   if (is_ready_.load()) {
     wait_start_cond_.notify_all();
     MS_LOG(DEBUG) << "The node id:" << node_info_.node_id_ << " is ready!";
   }
-  if (heartbeat_resp_message.is_cluster_finish()) {
-    Heartbeat(client_to_scheduler_, true);
+  if (heartbeat_resp_message.cluster_state().at(ClusterState::IS_CLUSTER_FINISH)) {
     is_finish_ = true;
+    Heartbeat(client_to_scheduler_);
     wait_finish_cond_.notify_all();
     MS_LOG(DEBUG) << "The node id:" << node_info_.node_id_ << " is finish!";
   }
-  is_timeout_ = heartbeat_resp_message.is_cluster_timeout();
+  is_timeout_ = heartbeat_resp_message.cluster_state().at(ClusterState::IS_CLUSTER_TIMEOUT);
   if (is_timeout_ && on_node_event_message_) {
     is_ready_ = true;
     wait_start_cond_.notify_all();
     on_node_event_message_(NodeEvent::CLUSTER_TIMEOUT);
   }
 
-  if (heartbeat_resp_message.is_node_timeout() && on_node_event_message_) {
+  if (heartbeat_resp_message.node_state().at(NodeState::IS_NODE_TIMEOUT) && on_node_event_message_) {
     on_node_event_message_(NodeEvent::NODE_TIMEOUT);
+  }
+
+  if (heartbeat_resp_message.node_state().at(NodeState::IS_NODE_READY_SCALE_OUT) && on_node_event_message_) {
+    update_local_servers_ = true;
+  }
+
+  if (heartbeat_resp_message.node_state().at(NodeState::IS_NODE_READY_SCALE_IN) && on_node_event_message_) {
+    update_local_servers_ = true;
+  }
+
+  if (heartbeat_resp_message.cluster_state().at(ClusterState::IS_CLUSTER_SCALE_OUT) && on_node_event_message_) {
+    is_cluster_ready_scale_out_ = true;
+    is_node_ready_scale_out_ = false;
+  }
+
+  if (heartbeat_resp_message.cluster_state().at(ClusterState::IS_CLUSTER_SCALE_IN) && on_node_event_message_) {
+    is_cluster_ready_scale_in_ = true;
+    is_node_ready_scale_in_ = false;
   }
 }
 
@@ -381,9 +418,8 @@ void AbstractNode::ProcessFetchServersResp(std::shared_ptr<MessageMeta> meta, co
 
   for (const auto &it : fetch_servers_resp_message.servers_meta()) {
     nodes_address_[std::make_pair(NodeRole::SERVER, it.rank_id())] = std::make_pair(it.ip(), it.port());
+    MS_LOG(INFO) << "The server ip is:" << it.ip() << ", the port is:" << it.port();
   }
-
-  MS_LOG(DEBUG) << "The all server host size is:" << nodes_address_.size();
 }
 
 bool AbstractNode::Disconnect(const std::shared_ptr<TcpClient> &client, const uint32_t &timeout) {
@@ -411,8 +447,8 @@ bool AbstractNode::WaitForDisconnect(const uint32_t &timeout) {
 }
 
 bool AbstractNode::InitClientToScheduler() {
-  std::string scheduler_host = ClusterMetadata::instance()->scheduler_host();
-  uint16_t scheduler_port = ClusterMetadata::instance()->scheduler_port();
+  std::string scheduler_host = ClusterConfig::instance()->scheduler_host();
+  uint16_t scheduler_port = ClusterConfig::instance()->scheduler_port();
   client_to_scheduler_ = std::make_shared<TcpClient>(scheduler_host, scheduler_port);
   client_to_scheduler_->SetMessageCallback(
     [&](std::shared_ptr<MessageMeta> meta, const Protos &protos, const void *data, size_t size) {
@@ -438,7 +474,7 @@ bool AbstractNode::InitClientToScheduler() {
   client_to_scheduler_thread_->detach();
 
   client_to_scheduler_->set_disconnected_callback([&]() {
-    std::this_thread::sleep_for(std::chrono::milliseconds(ClusterMetadata::instance()->connect_interval()));
+    std::this_thread::sleep_for(std::chrono::milliseconds(ClusterConfig::instance()->connect_interval()));
     if (is_ready_.load() == false) {
       client_to_scheduler_->Init();
     }
@@ -653,6 +689,49 @@ uint64_t AbstractNode::AddMessageTrack(const uint32_t &expected_response) {
 bool AbstractNode::CheckMessageTrack(const uint64_t &request_id) {
   std::lock_guard<std::mutex> lock(message_tracker_mutex_);
   return message_tracker_[request_id].first == message_tracker_[request_id].second + 1;
+}
+
+void AbstractNode::UpdateEventState(NodeEvent event, bool value) {
+  std::lock_guard<std::mutex> lk(is_event_send_mutex_);
+  is_event_send_[event] = value;
+}
+
+bool AbstractNode::GetEvetnState(NodeEvent event) {
+  std::lock_guard<std::mutex> lk(is_event_send_mutex_);
+  if (is_event_send_.count(event)) {
+    return is_event_send_[event];
+  }
+  return false;
+}
+
+void AbstractNode::TriggerEvent() {
+  if (!GetEvetnState(NodeEvent::READY_FOR_SCALE_OUT) && update_local_servers_ == true) {
+    MS_LOG(INFO) << "The node need fetch servers before scale out.";
+    UpdateEventState(NodeEvent::READY_FOR_SCALE_OUT, true);
+    FetchServers(client_to_scheduler_);
+    on_node_event_message_(NodeEvent::READY_FOR_SCALE_OUT);
+    update_local_servers_ = false;
+  }
+
+  if (!GetEvetnState(NodeEvent::READY_FOR_SCALE_OUT) && update_local_servers_ == true) {
+    MS_LOG(INFO) << "The node need fetch servers before scale out.";
+    UpdateEventState(NodeEvent::READY_FOR_SCALE_OUT, true);
+    FetchServers(client_to_scheduler_);
+    on_node_event_message_(NodeEvent::READY_FOR_SCALE_OUT);
+    update_local_servers_ = false;
+  }
+
+  if (!GetEvetnState(NodeEvent::CLUSTER_SCALE_OUT_DONE) && is_cluster_ready_scale_out_ == true) {
+    UpdateEventState(NodeEvent::CLUSTER_SCALE_OUT_DONE, true);
+    on_node_event_message_(NodeEvent::CLUSTER_SCALE_OUT_DONE);
+    is_cluster_ready_scale_out_ = false;
+  }
+
+  if (!GetEvetnState(NodeEvent::CLUSTER_SCALE_IN_DONE) && is_cluster_ready_scale_in_ == true) {
+    UpdateEventState(NodeEvent::CLUSTER_SCALE_IN_DONE, true);
+    on_node_event_message_(NodeEvent::CLUSTER_SCALE_IN_DONE);
+    is_cluster_ready_scale_in_ = false;
+  }
 }
 }  // namespace core
 }  // namespace ps

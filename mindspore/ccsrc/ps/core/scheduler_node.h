@@ -27,24 +27,34 @@
 #include <mutex>
 #include <unordered_map>
 
-#include "ps/core/cluster_metadata.h"
+#include "ps/core/cluster_config.h"
 #include "ps/core/communicator/tcp_client.h"
 #include "ps/core/communicator/tcp_server.h"
 #include "ps/core/node_manager.h"
 #include "ps/core/node.h"
+#include "ps/core/communicator/request_process_result_code.h"
+#include "ps/core/communicator/http_message_handler.h"
+#include "ps/constants.h"
+#include "ps/core/cluster_metadata.h"
+#include "ps/core/communicator/http_server.h"
 
 namespace mindspore {
 namespace ps {
 namespace core {
 class SchedulerNode : public Node {
  public:
-  SchedulerNode() : server_(nullptr), scheduler_thread_(nullptr), update_state_thread_(nullptr) {}
+  SchedulerNode()
+      : server_(nullptr),
+        scheduler_thread_(nullptr),
+        update_state_thread_(nullptr),
+        restful_thread_(nullptr),
+        http_server_(nullptr) {}
   ~SchedulerNode() override;
 
   typedef void (SchedulerNode::*ResponseHandler)(std::shared_ptr<TcpServer> server, std::shared_ptr<TcpConnection> conn,
                                                  std::shared_ptr<MessageMeta> meta, const void *data, size_t size);
 
-  bool Start(const uint32_t &timeout = ClusterMetadata::instance()->cluster_available_timeout()) override;
+  bool Start(const uint32_t &timeout = ClusterConfig::instance()->cluster_available_timeout()) override;
   bool Stop() override;
   bool Finish(const uint32_t &timeout = kTimeoutInSeconds) override;
 
@@ -62,12 +72,20 @@ class SchedulerNode : public Node {
   void ProcessFetchServers(std::shared_ptr<TcpServer> server, std::shared_ptr<TcpConnection> conn,
                            std::shared_ptr<MessageMeta> meta, const void *data, size_t size);
 
+  void ProcessScaleOut(std::shared_ptr<HttpMessageHandler> resp);
+  void ProcessScaleIn(std::shared_ptr<HttpMessageHandler> resp);
+  void StartRestfulServer(const std::string &address, std::uint16_t port, size_t thread_num = 10);
+  void StopRestfulServer();
+
   std::shared_ptr<TcpServer> server_;
   std::unique_ptr<std::thread> scheduler_thread_;
   std::unique_ptr<std::thread> update_state_thread_;
   std::unordered_map<NodeCommand, ResponseHandler> handlers_;
 
   NodeManager node_manager_;
+
+  std::unique_ptr<std::thread> restful_thread_;
+  std::shared_ptr<HttpServer> http_server_;
 };
 }  // namespace core
 }  // namespace ps

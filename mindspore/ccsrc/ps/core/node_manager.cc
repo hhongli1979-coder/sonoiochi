@@ -19,8 +19,13 @@
 namespace mindspore {
 namespace ps {
 namespace core {
-void NodeManager::InitNodeNum() {
-  total_node_num_ = ClusterMetadata::instance()->total_server_num() + ClusterMetadata::instance()->total_worker_num();
+void NodeManager::InitNode() {
+  initial_total_node_num_ =
+    ClusterConfig::instance()->initial_server_num() + ClusterConfig::instance()->initial_worker_num();
+  ClusterMetadata::instance()->Init(ClusterConfig::instance()->initial_worker_num(),
+                                    ClusterConfig::instance()->initial_server_num());
+  total_node_num_ = initial_total_node_num_;
+  InitState();
 }
 
 int NodeManager::NextRankId(const RegisterMessage &register_message) {
@@ -82,7 +87,15 @@ void NodeManager::UpdateHeartbeat(const std::string &node_id) {
 
 void NodeManager::UpdateNodeFinishState(const std::string &node_id) { heartbeats_finish_nodes_.insert(node_id); }
 
+void NodeManager::UpdateNodeScaleOutState(const std::string &node_id) { heartbeats_scale_out_nodes_.insert(node_id); }
+
+void NodeManager::UpdateNodeScaleInState(const std::string &node_id) { heartbeats_scale_in_nodes_.insert(node_id); }
+
 bool NodeManager::CheckNodesFinishState() { return heartbeats_finish_nodes_.size() == nodes_info_.size(); }
+
+bool NodeManager::CheckNodesScaluOutState() { return SizeToInt(heartbeats_scale_out_nodes_.size()) == total_node_num_; }
+
+bool NodeManager::CheckNodesScaleInState() { return SizeToInt(heartbeats_scale_in_nodes_.size()) == total_node_num_; }
 
 std::vector<ServersMeta> NodeManager::FetchServersMeta() {
   std::vector<ServersMeta> servers_meta_list;
@@ -98,59 +111,109 @@ std::vector<ServersMeta> NodeManager::FetchServersMeta() {
   return servers_meta_list;
 }
 
-void NodeManager::UpdateClusterState() {
+void NodeManager::UpdateCluster() {
   // 1. update cluster timeout state
   struct timeval current_time {};
   (void)gettimeofday(&current_time, nullptr);
   timeout_nodes_info_.clear();
   for (auto it = heartbeats_.begin(); it != heartbeats_.end(); ++it) {
-    if (it->second.tv_sec + ClusterMetadata::instance()->heartbeat_timeout() < current_time.tv_sec) {
+    if (it->second.tv_sec + ClusterConfig::instance()->heartbeat_timeout() < current_time.tv_sec) {
       MS_LOG(WARNING) << "The node id:" << it->first << " is timeout!";
       timeout_nodes_info_[it->first] = nodes_info_[it->first];
     }
   }
   if (!timeout_nodes_info_.empty()) {
-    is_node_timeout_ = true;
+    UpdateNodeState(NodeState::IS_NODE_TIMEOUT, true);
     for (auto it = timeout_nodes_info_.begin(); it != timeout_nodes_info_.end(); ++it) {
       finish_nodes_id_.insert(it->first);
     }
   }
 
   // 2. update cluster finish state
-  if (finish_nodes_id_.size() == total_node_num_ || SizeToInt(finish_nodes_id_.size()) == current_node_num_) {
-    is_cluster_finish_ = true;
-    is_cluster_ready_ = true;
+  if (SizeToInt(finish_nodes_id_.size()) == total_node_num_ ||
+      SizeToInt(finish_nodes_id_.size()) == current_node_num_) {
+    UpdateClusterState(ClusterState::IS_CLUSTER_FINISH, true);
+    UpdateClusterState(ClusterState::IS_CLUSTER_READY, true);
   }
 
   // 3. update cluster ready state
-  if (nodes_info_.size() == total_node_num_) {
-    is_cluster_ready_ = true;
+  if (SizeToInt(nodes_info_.size()) == total_node_num_) {
+    UpdateClusterState(ClusterState::IS_CLUSTER_READY, true);
+  }
+
+  if (CheckNodesScaluOutState()) {
+    UpdateClusterState(ClusterState::IS_CLUSTER_SCALE_OUT, true);
+  }
+
+  if (CheckNodesScaleInState()) {
+    UpdateClusterState(ClusterState::IS_CLUSTER_SCALE_IN, true);
   }
 }
 
 void NodeManager::CheckClusterTimeout() {
-  if (total_node_num_ != nodes_info_.size()) {
-    MS_LOG(WARNING) << "The cluster is not ready after " << ClusterMetadata::instance()->cluster_available_timeout()
+  if (total_node_num_ != SizeToInt(nodes_info_.size())) {
+    MS_LOG(WARNING) << "The cluster is not ready after " << ClusterConfig::instance()->cluster_available_timeout()
                     << " seconds,so finish the cluster, and change total node number from " << total_node_num_ << " to "
                     << nodes_info_.size();
     current_node_num_ = nodes_info_.size();
-    is_cluster_timeout_ = true;
+    UpdateNodeState(ClusterState::IS_CLUSTER_TIMEOUT, true);
   }
 }
 
 void NodeManager::AddFinishNode(const std::string &finish_message) { finish_nodes_id_.insert(finish_message); }
 
-std::unordered_map<std::string, NodeInfo> NodeManager::nodes_info() { return nodes_info_; }
+std::unordered_map<std::string, NodeInfo> &NodeManager::nodes_info() { return nodes_info_; }
 
-bool NodeManager::is_cluster_finish() { return is_cluster_finish_.load(); }
+std::unordered_map<int32_t, bool> &NodeManager::nodes_states() {
+  std::lock_guard<std::mutex> lk(node_mutex_);
+  return node_state_;
+}
 
-bool NodeManager::is_cluster_ready() { return is_cluster_ready_.load(); }
+std::unordered_map<int32_t, bool> &NodeManager::cluster_states() {
+  std::lock_guard<std::mutex> lk(cluster_mutex_);
+  return cluster_state_;
+}
 
-bool NodeManager::is_cluster_timeout() { return is_cluster_timeout_.load(); }
+void NodeManager::UpdateNodeState(int32_t state, bool value) {
+  std::lock_guard<std::mutex> lk(node_mutex_);
+  node_state_[state] = value;
+}
 
-bool NodeManager::is_node_timeout() { return is_node_timeout_.load(); }
+void NodeManager::UpdateClusterState(int32_t state, bool value) {
+  std::lock_guard<std::mutex> lk(cluster_mutex_);
+  cluster_state_[state] = value;
+}
 
-void NodeManager::set_cluster_timeout(bool is_cluster_timeout) { is_cluster_timeout_ = is_cluster_timeout; }
+bool NodeManager::GetNodeState(int32_t state) {
+  std::lock_guard<std::mutex> lk(node_mutex_);
+  if (node_state_.count(state)) {
+    return node_state_[state];
+  }
+  return false;
+}
+
+bool NodeManager::GetClusterState(int32_t state) {
+  std::lock_guard<std::mutex> lk(cluster_mutex_);
+  if (cluster_state_.count(state)) {
+    return cluster_state_[state];
+  }
+  return false;
+}
+
+void NodeManager::set_total_node_num(const int32_t &node_num) { total_node_num_ = node_num; }
+
+void NodeManager::InitState() {
+  node_state_[NodeState::IS_NODE_TIMEOUT] = false;
+  node_state_[NodeState::IS_NODE_READY_SCALE_OUT] = false;
+  node_state_[NodeState::IS_NODE_READY_SCALE_IN] = false;
+  node_state_[NodeState::IS_NODE_FINISH] = false;
+
+  cluster_state_[ClusterState::IS_CLUSTER_READY] = false;
+  cluster_state_[ClusterState::IS_CLUSTER_FINISH] = false;
+  cluster_state_[ClusterState::IS_CLUSTER_TIMEOUT] = false;
+  cluster_state_[ClusterState::IS_CLUSTER_SCALE_OUT] = false;
+  cluster_state_[ClusterState::IS_CLUSTER_SCALE_IN] = false;
+}
 }  // namespace core
 }  // namespace ps
 }  // namespace mindspore
