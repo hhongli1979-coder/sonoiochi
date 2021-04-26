@@ -136,6 +136,9 @@ std::shared_ptr<TensorOperation> CenterCrop::Parse(const MapTargetDevice &env) {
 // RGB2GRAY Transform Operation.
 std::shared_ptr<TensorOperation> RGB2GRAY::Parse() { return std::make_shared<RgbToGrayOperation>(); }
 
+// RGB2BGR Transform Operation.
+std::shared_ptr<TensorOperation> RGB2BGR::Parse() { return std::make_shared<RgbToBgrOperation>(); }
+
 // Crop Transform Operation.
 struct Crop::Data {
   Data(const std::vector<int32_t> &coordinates, const std::vector<int32_t> &size)
