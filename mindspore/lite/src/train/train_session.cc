@@ -206,10 +206,6 @@ int TrainSession::CopyTensor(Tensor *tensor, TypeId dst_data_type) {
     return RET_PARAM_INVALID;
   }
 
-  // if (tensor->IsConst()) {
-  //   return RET_OK;
-  // }
-
   auto origin_data = tensor->data_c();
   MS_ASSERT(origin_data != nullptr);
   auto restore_tensor = Tensor::CopyTensor(*tensor, false);
@@ -635,7 +631,7 @@ int TrainSession::SetLossName(std::string loss_name) {
   }
   return RET_OK;
 }
-int TrainSession::ExportLiteInferenceModel(std::string file_name) {
+int TrainSession::ExportInferenceModel(std::string file_name) {
   Eval();
   TrainExport texport(file_name, model_);
   return texport.Export(inference_kernels_, tensors_, GetOutputTensorNames());

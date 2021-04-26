@@ -36,6 +36,7 @@ struct MS_API Model {
     Uint32Vector output_indices_;
     Uint32Vector node_indices_;
     Uint32Vector tensor_indices_;
+    git
   };
   using SubGraphPtrVector = Vector<SubGraph *>;
   String name_;
