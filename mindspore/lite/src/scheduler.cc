@@ -215,7 +215,6 @@ int Scheduler::InferSubGraphShape(size_t subgraph_index, bool *infer_shape_inter
 }
 
 namespace {
-#ifndef SUPPORT_TRAIN
 int CastConstTensorData(Tensor *tensor, std::map<Tensor *, Tensor *> *restored_origin_tensors, TypeId dst_data_type) {
 #if defined(ENABLE_ARM) && defined(ENABLE_FP16)
   MS_ASSERT(tensor != nullptr);
@@ -293,6 +292,10 @@ int CastConstTensorsData(const std::vector<Tensor *> &tensors, std::map<Tensor *
 }
 
 int CopyConstTensorData(const std::vector<Tensor *> &tensors, int op_type) {
+  #ifdef SUPPORT_TRAIN
+    return RET_OK;
+  #endif
+
   // packed kernels such as conv don't need to copy because weight will be packed in kernel
   if (IsPackedOp(op_type)) {
     return RET_OK;
@@ -319,7 +322,6 @@ int CopyConstTensorData(const std::vector<Tensor *> &tensors, int op_type) {
   }
   return RET_OK;
 }
-#endif
 
 inline void FreeRestoreTensors(std::map<Tensor *, Tensor *> *restored_origin_tensors) {
   MS_ASSERT(restored_origin_tensors != nullptr);
@@ -368,23 +370,27 @@ kernel::LiteKernel *Scheduler::FindCpuKernel(const std::vector<Tensor *> &in_ten
     return nullptr;
   }
   std::map<Tensor *, Tensor *> restored_origin_tensors;
-#ifndef SUPPORT_TRAIN
   ret = CastConstTensorsData(in_tensors, &restored_origin_tensors, kernel_data_type);
   if (ret != RET_OK) {
     MS_LOG(DEBUG) << "CastConstTensorsData failed: " << ret;
     return nullptr;
   }
+
   // we don't need to restore tensor for copy data
   ret = CopyConstTensorData(in_tensors, op_type);
   if (ret != RET_OK) {
     MS_LOG(DEBUG) << "CopyConstTensorsData failed: " << ret;
     return nullptr;
   }
-#endif
+
   auto *kernel = KernelRegistry::GetInstance()->GetKernel(in_tensors, out_tensors, context_, cpu_desc, op_parameter);
   if (kernel != nullptr) {
     MS_LOG(DEBUG) << "Get TypeId(" << kernel_data_type << ") op success: " << PrimitiveCurVersionTypeName(op_type);
+#ifdef SUPPORT_TRAIN
+    RestoreTensorData(&restored_origin_tensors);
+#else
     FreeRestoreTensors(&restored_origin_tensors);
+#endif
   } else {
     RestoreTensorData(&restored_origin_tensors);
   }
@@ -507,7 +513,11 @@ kernel::LiteKernel *Scheduler::FindBackendKernel(const std::vector<Tensor *> &in
   }
 //  }
 #endif
-  if (prefer_data_type == kNumberTypeFloat16 || prefer_data_type == kTypeUnknown) {
+  if ( (prefer_data_type == kNumberTypeFloat16 || prefer_data_type == kTypeUnknown)
+#ifdef SUPPORT_TRAIN
+        && (node->prefer_type_ == kNumberTypeFloat16)
+#endif
+  ) {
     kernel = FindCpuKernel(in_tensors, out_tensors, op_parameter, desc, kNumberTypeFloat16);
     if (kernel != nullptr) {
       return kernel;
@@ -913,6 +923,9 @@ kernel::SubGraphType Scheduler::GetKernelSubGraphType(const kernel::LiteKernel *
   } else if (desc.arch == kernel::KERNEL_ARCH::kAPU) {
     return kernel::kApuSubGraph;
   } else if (desc.arch == kernel::KERNEL_ARCH::kCPU) {
+#ifdef SUPPORT_TRAIN
+    return kernel::kCpuFP32SubGraph;
+#else
     if (desc.data_type == kNumberTypeFloat16) {
       return kernel::kCpuFP16SubGraph;
     } else if (desc.data_type == kNumberTypeFloat32 || desc.data_type == kNumberTypeInt8 ||
@@ -920,6 +933,7 @@ kernel::SubGraphType Scheduler::GetKernelSubGraphType(const kernel::LiteKernel *
                desc.data_type == kNumberTypeUInt8 || desc.data_type == kNumberTypeBool) {
       return kernel::kCpuFP32SubGraph;
     }
+#endif
   }
   return kernel::kNotSubGraph;
 }

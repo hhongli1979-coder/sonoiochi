@@ -46,6 +46,7 @@ class ConvolutionWinogradFP16CPUKernel : public ConvolutionBaseCPUKernel {
   int Init() override;
   int ReSize() override;
   int Run() override;
+  int Eval() override;
   int RunImpl(int task_id);
   int InitWeightBias();
   int InitTmpBuffer();
@@ -87,6 +88,7 @@ class ConvolutionWinogradFP16CPUKernel : public ConvolutionBaseCPUKernel {
   OutputTransFp16Func out_func_;
   int col_tile_;
   int row_tile_;
+  bool repack_ = false;
 };
 }  // namespace mindspore::kernel
 

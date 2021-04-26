@@ -20,11 +20,15 @@ import mindspore.common.dtype as mstype
 from mindspore.ops import operations as P
 from ops_utils import WrapAndExport, SingleLayer
 
-BATCH, CHANNELS, HEIGHT, WIDTH = 2, 3, 32, 32
+BATCH, CHANNELS, HEIGHT, WIDTH = 2, 8, 32, 32
 
 def export(epoch_num=1):
     context.set_context(mode=context.PYNATIVE_MODE, device_target="CPU", save_graphs=False)
-    n = SingleLayer(nn.Conv2d(CHANNELS, CHANNELS, 3, has_bias=False, weight_init='normal'), CHANNELS)
+    n = SingleLayer(nn.Conv2d(CHANNELS, CHANNELS, 1, has_bias=False, weight_init='normal'), CHANNELS)
+    n = SingleLayer(nn.Conv2d(CHANNELS, CHANNELS, 3, group=CHANNELS, has_bias=False, weight_init='normal'), CHANNELS)
+    n = SingleLayer(nn.Conv2d(CHANNELS, CHANNELS, (3,5), has_bias=False, weight_init='normal'), CHANNELS)
+    # n = SingleLayer(nn.Conv2d(CHANNELS, CHANNELS, (3,5), group=CHANNELS, has_bias=False, weight_init='normal'), CHANNELS)
+    # n = SingleLayer(nn.Conv2d(CHANNELS, CHANNELS, 3, has_bias=False, weight_init='normal'), CHANNELS)
     x = Tensor(np.random.normal(10., 1., (BATCH,CHANNELS,HEIGHT,WIDTH)), mstype.float32)
     optimizer = nn.Momentum(n.trainable_params(), 1e-1, 0.9) 
     WrapAndExport(n, None, optimizer, x, "conv", epoch_num, echo_grad=True)

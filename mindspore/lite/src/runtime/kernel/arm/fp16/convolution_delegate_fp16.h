@@ -47,6 +47,18 @@ class ConvolutionDelegateFP16CPUKernel : public LiteKernel {
     fp16_conv_kernel_->set_name(name_);
     return fp16_conv_kernel_->Run();
   }
+  int Eval() override {
+    LiteKernel::Eval();
+    return fp16_conv_kernel_->Eval();
+  }
+  int Train() override {
+    LiteKernel::Train();
+    return fp16_conv_kernel_->Train();
+  }
+  void set_trainable(bool trainable) override {
+    LiteKernel::set_trainable(trainable);
+    return fp16_conv_kernel_->set_trainable(trainable);
+  }
 
  private:
   uint8_t need_free_ = 0b00;
