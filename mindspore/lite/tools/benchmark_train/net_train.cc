@@ -672,14 +672,17 @@ int NetTrain::CheckExecute(mindspore::lite::Model *model) {
     }
   } else {
     if (!flags_->inference_file_.empty()) {
+      auto tick = GetTimeUs();
       status = session_->ExportInference(flags_->inference_file_);
       if (status != RET_OK) {
         MS_LOG(ERROR) << "Save model error: " << status;
         std::cout << "Save model error: " << status << std::endl;
         return status;
       }
+      std::cout << "ExportInference() execution time is " << GetTimeUs() - tick << "us\n";
       delete session_;
       session_ = nullptr;
+
       status = RunExportedNetLite(flags_->inference_file_ + ".ms");
       if (status != RET_OK) {
         MS_LOG(ERROR) << "Running saved model error: " << status;

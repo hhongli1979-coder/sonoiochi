@@ -11,8 +11,9 @@ in_folder=${base}/trc/system_test/train_io
 
 
 function run_arm() {
-if [[${save_inference} == 1 ]]; then
+if [ "${save_inference}" = "1" ]; then
    inference="${work_dir}/${model_name}_infer"
+fi
 ${adb} -s ${device_id} shell "mkdir -p ${work_dir}"
 #push application
 ${adb} -s ${device_id} push ${app_path} ${work_dir}
@@ -25,8 +26,8 @@ ${adb} -s ${device_id} push ${model_path} ${work_dir}
 #push libraries
 ${adb} -s ${device_id} push ${base}/mindspore/lite/build/src/libmindspore-lite-train.so ${work_dir}
 ${adb} -s ${device_id} push ${base}/mindspore/lite/build//minddata/libminddata-lite.so ${work_dir}
-${adb} -s ${device_id} push ${base}/mindspore/lite/build/.mslib/jpeg_turbo_7a2b5ac23170d850936a3bd006fc2ac0/lib/libjpeg.so ${work_dir}
-${adb} -s ${device_id} push ${base}/mindspore/lite/build/.mslib/jpeg_turbo_7a2b5ac23170d850936a3bd006fc2ac0/lib/libturbojpeg.so ${work_dir}
+${adb} -s ${device_id} push ${base}/./mindspore/lite/build/_deps/jpeg_turbo-src/_build/libjpeg.so ${work_dir}
+${adb} -s ${device_id} push ${base}/mindspore/lite/build/_deps/jpeg_turbo-src/_build/libturbojpeg.so ${work_dir}
 
 ${adb} -s ${device_id} push /opt/tools/hwhiai-ddk-100.500.010.010/sample/huawei-hiaifoundation-ironline-android-cpp-demo/IR_Demo_Soure_Code/app/libs/arm64-v8a/libhiai.so ${work_dir}
 ${adb} -s ${device_id} push /opt/tools/hwhiai-ddk-100.500.010.010/sample/huawei-hiaifoundation-ironline-android-cpp-demo/IR_Demo_Soure_Code/app/libs/arm64-v8a/libhiai_ir.so ${work_dir}
@@ -38,15 +39,15 @@ adb_cmd=$(cat <<-ENDM
         --modelFile=${model_name}_train.ms \
         --inDataFile=${model_name}_input1.bin,${model_name}_input2.bin \
         --expectedDataFile=${model_name}_output \
-        --exportFile=${tmp_dir}/${model_name}_train_exported.ms \
+        --exportFile="" \
         --timeProfiling=false \
         --layerCheckSum=false \
-	    --enableFp16=${enableFp16} \
-        --inferneceFile=${inference}
+	      --enableFp16=${enableFp16} \
+        --inferenceFile="${inference}" \
         --numThreads=${threads}
 ENDM
    )
-
+echo ${adb_cmd}
 ${adb} -s ${device_id} shell "${adb_cmd}"
 }
 
@@ -60,9 +61,9 @@ function run_arm_lock() {
 
 
 function run_pc() {
-   
-   if [[${save_inference} == 1 ]]; then
+   if [ "${save_inference}" = "1" ]]; then
    inference=${base}/mindspore/lite/test/benchmark_train_test/${model_name}_infer
+   fi
    ${debug} ${app_path} \
    --epochs=${epoch_num} \
    --modelFile=${model_path} \
@@ -77,6 +78,7 @@ function run_pc() {
 platform="arm"
 enableFp16="false"
 save_inference=0
+inference=""
 while getopts "fhi:t:pdve:m:Fo" opt; do
     case ${opt} in
         e)
@@ -115,6 +117,7 @@ while getopts "fhi:t:pdve:m:Fo" opt; do
             ;; 
         F)
            save_inference=1
+           echo "check save inference"
            ;;
         m)
            model_name=${OPTARG}

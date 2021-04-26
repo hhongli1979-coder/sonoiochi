@@ -633,9 +633,12 @@ int TrainSession::SetLossName(std::string loss_name) {
 }
 
 int TrainSession::ExportInference(std::string file_name) {
+  bool train = IsTrain();
   Eval();
   TrainExport texport(file_name, model_);
-  return texport.Export(inference_kernels_, tensors_, GetOutputTensorNames());
+  int status = texport.Export(inference_kernels_, tensors_, GetOutputTensorNames());
+  if (train) Train();
+  return status;
 }
 }  // namespace lite
 
