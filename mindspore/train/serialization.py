@@ -1143,11 +1143,7 @@ def load_distributed_checkpoint(network, checkpoint_filenames, predict_strategy=
         ValueError: Failed to load checkpoint into net.
     """
     network = Validator.check_isinstance("network", network, nn.Cell)
-
-    for index, filename in enumerate(checkpoint_filenames):
-        if not isinstance(filename, str) or not os.path.exists(filename) \
-                or filename[-5:] != ".ckpt" or os.path.getsize(filename) == 0:
-            raise ValueError(f"Please make sure that the {filename} at index {index} is a valid checkpoint file.")
+    _check_checkpoint_filenames(checkpoint_filenames)
 
     if not _check_predict_strategy(predict_strategy):
         raise ValueError(f"Please make sure that the key of predict_strategy is str, "
@@ -1161,24 +1157,51 @@ def load_distributed_checkpoint(network, checkpoint_filenames, predict_strategy=
     train_strategy_filename = context.get_auto_parallel_context("strategy_ckpt_load_file")
     _train_strategy = build_searched_strategy(train_strategy_filename)
     train_strategy = _convert_to_list(_train_strategy)
-
+    ckpt_file_len = len(checkpoint_filenames)
     train_dev_count = 1
     for dim in train_strategy[list(train_strategy.keys())[0]][0]:
         train_dev_count *= dim
-    if train_dev_count != len(checkpoint_filenames):
+    if train_dev_count != ckpt_file_len:
         raise ValueError(
             f"The length of checkpoint_filenames should be equal to the device count of training process. "
-            f"The length is {len(checkpoint_filenames)} but the device count is {train_dev_count}.")
+            f"The length is {ckpt_file_len} but the device count is {train_dev_count}.")
 
+    logger.info("Execute the process of load distributed checkpoint.")
     rank_list = _infer_rank_list(train_strategy, predict_strategy)
+    # Make parameter strategy dict.
+    # eg：{"param_name": [[1,3,5,7], 2, 4, 6]}
+
+    param_strategy = _get_param_strategy(network, train_strategy, rank_list, ckpt_file_len)
+
+    logger.debug("Load distributed checkpoint param_strategy: {}.".format(param_strategy))
+
+    # Create a dict to assign parameters, structure is consistent with param_strategy.
+    param_total_dict = copy.deepcopy(param_strategy)
+
+    # Traverse all ckpt files, construct param_total_dict, every ckpt file read once.
+    for file_index, file_name in enumerate(checkpoint_filenames):
+        ckpt_dict = load_checkpoint(file_name, dec_key, dec_mode)
+        for _, param in network.parameters_and_names():
+            if param.name in rank_list.keys():
+                for index, param_list in enumerate(param_strategy[param.name]):
+                    if isinstance(param_list, list) and file_index in param_list and param.name in ckpt_dict:
+                        param_total_dict[param.name][index][param_list.index(file_index)] = ckpt_dict[param.name]
+                    elif param_list == file_index and param.name in ckpt_dict:
+                        param_total_dict[param.name][index] = ckpt_dict[param.name]
+
+    logger.debug("Load distributed checkpoint param_total_dict: {}.".format(param_total_dict))
+
+    # merge slice parameter, construct processed parameter dict
+    param_handle = _merge_slice_parameter(param_total_dict)
 
     param_dict = {}
     for _, param in network.parameters_and_names():
         sliced_params = []
         if param.name not in rank_list.keys():
             continue
-        param_rank = rank_list[param.name][0]
+        sliced_params = param_handle[param.name]
         skip_merge_split = rank_list[param.name][1]
+        param_rank = rank_list[param.name][0]
         for rank in param_rank:
             sliced_param = load_checkpoint(checkpoint_filenames[rank], dec_key=dec_key, dec_mode=dec_mode)[param.name]
             sliced_params.append(sliced_param)
@@ -1190,6 +1213,8 @@ def load_distributed_checkpoint(network, checkpoint_filenames, predict_strategy=
             split_param = _merge_and_split(sliced_params, _param_unique_strategy, predict_strategy)
         param_dict[param.name] = split_param
 
+    logger.debug("Load distributed checkpoint param_dict: {}.".format(param_dict))
+    logger.info("Load distributed checkpoint process is finished.")
     load_param_into_net(network, param_dict)
 
 
@@ -1282,3 +1307,65 @@ def _calculation_net_size(net):
         data_total += sys.getsizeof(net_dict[name].data.asnumpy().tobytes()) / 1024
 
     return data_total
+
+
+def _merge_slice_parameter(param_total_dict):
+    """Merge slice parameter, construct processed parameter dict."""
+    param_handle = {}
+    for param_name, param_list in param_total_dict.items():
+        # name: [[param1, param2, param2, param4], param1]
+        param_handle[param_name] = []
+        for param in param_list:
+            if isinstance(param, list):
+                param_stride = []
+                for pa in param:
+                    param_stride.append(pa.data.asnumpy())
+                sliced_param = Parameter(Tensor(np.concatenate(param_stride)), name=param_name)
+            else:
+                sliced_param = param
+            param_handle[param_name].append(sliced_param)
+
+    logger.debug("Load distributed checkpoint param_total_dict: {}.".format(param_total_dict))
+    return param_handle
+
+
+def _get_param_strategy(network, train_strategy, rank_list, ckpt_file_len):
+    """Make parameter strategy dict."""
+    # eg：{"param_name": [[1,3,5,7], 2, 4, 6]}
+    param_strategy = {}
+    for _, param in network.parameters_and_names():
+        param_strategy[param.name] = []
+        if param.name not in rank_list.keys():
+            continue
+        param_rank = rank_list[param.name][0]
+        shard_stride, shard_size = 0, 0
+        if len(train_strategy[param.name]) > 5:
+            shard_stride = train_strategy[param.name][4]
+
+        if len(train_strategy[param.name]) > 6 and train_strategy[param.name][5]:
+            shard_size = ckpt_file_len / shard_stride / train_strategy[param.name][5]
+
+        for rank in param_rank:
+            param_total_list = list(range(0, ckpt_file_len))
+            if shard_size:
+                shard_total_list = [param_total_list[i:i + shard_size] for i in range(0, ckpt_file_len, shard_size)]
+                param_total_list = shard_total_list[rank // shard_size]
+            if shard_stride:
+                # Get total slice parameter.
+                param_index = param_total_list[0:param_total_list.index(rank) + 1][::-1][::shard_stride]
+                param_index.extend(param_total_list[param_total_list.index(rank):][::shard_stride])
+                param_index = list(set(param_index))
+                param_index.sort()
+                param_strategy[param.name].append(param_index)
+            else:
+                param_strategy[param.name].append(rank)
+
+    return param_strategy
+
+
+def _check_checkpoint_filenames(checkpoint_filenames):
+    """Check correctness of checkpoint filenames."""
+    for index, filename in enumerate(checkpoint_filenames):
+        if not isinstance(filename, str) or not os.path.exists(filename) \
+                or filename[-5:] != ".ckpt" or os.path.getsize(filename) == 0:
+            raise ValueError(f"Please make sure that the {filename} at index {index} is a valid checkpoint file.")
