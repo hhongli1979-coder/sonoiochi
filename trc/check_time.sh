@@ -11,6 +11,8 @@ in_folder=${base}/trc/system_test/train_io
 
 
 function run_arm() {
+if [[${save_inference} == 1 ]]; then
+   inference="${work_dir}/${model_name}_infer"
 ${adb} -s ${device_id} shell "mkdir -p ${work_dir}"
 #push application
 ${adb} -s ${device_id} push ${app_path} ${work_dir}
@@ -39,7 +41,8 @@ adb_cmd=$(cat <<-ENDM
         --exportFile=${tmp_dir}/${model_name}_train_exported.ms \
         --timeProfiling=false \
         --layerCheckSum=false \
-	--enableFp16=${enableFp16} \
+	    --enableFp16=${enableFp16} \
+        --inferneceFile=${inference}
         --numThreads=${threads}
 ENDM
    )
@@ -57,6 +60,9 @@ function run_arm_lock() {
 
 
 function run_pc() {
+   
+   if [[${save_inference} == 1 ]]; then
+   inference=${base}/mindspore/lite/test/benchmark_train_test/${model_name}_infer
    ${debug} ${app_path} \
    --epochs=${epoch_num} \
    --modelFile=${model_path} \
@@ -70,7 +76,7 @@ function run_pc() {
 
 platform="arm"
 enableFp16="false"
-inference=""
+save_inference=0
 while getopts "fhi:t:pdve:m:Fo" opt; do
     case ${opt} in
         e)
@@ -108,7 +114,7 @@ while getopts "fhi:t:pdve:m:Fo" opt; do
             debug="perf record -e cycles"
             ;; 
         F)
-           inference="${base}/mindspore/lite/test/benchmark_train_test/${model_name}_infer"
+           save_inference=1
            ;;
         m)
            model_name=${OPTARG}
