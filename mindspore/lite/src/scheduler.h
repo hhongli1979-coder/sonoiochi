@@ -104,6 +104,8 @@ class Scheduler {
 
   int RunPass(std::vector<kernel::LiteKernel *> *dst_kernels);
 
+  bool IsFp16MixPrecisionTrainingBackendKernel(const Model::Node *node);
+
  protected:
   const InnerContext *context_ = nullptr;
   Model *src_model_ = nullptr;

@@ -49,7 +49,6 @@ class ConvolutionDepthwiseFp16CPUKernel : public ConvolutionBaseCPUKernel {
 
  private:
   float16_t *packed_weight_ = nullptr;
-  bool repack_ = false;
 };
 }  // namespace mindspore::kernel
 

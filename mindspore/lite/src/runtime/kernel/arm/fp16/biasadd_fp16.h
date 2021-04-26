@@ -38,11 +38,12 @@ class BiasAddCPUFp16Kernel : public LiteKernel {
  private:
   int GetBiasData();
   void PackWeight();
+  bool do_repack() { return do_repack_; }
   ArithmeticParameter *bias_param_ = nullptr;
   float16_t *bias_data_ = nullptr;
   lite::Tensor *bias_tensor_ = nullptr;
   TypeId bias_data_type_;
-  bool repack_ = false;
+  bool do_repack_ = false;
 };
 }  // namespace mindspore::kernel
 

@@ -56,7 +56,6 @@ class ConvolutionDepthwiseSWFp16CPUKernel : public ConvolutionBaseCPUKernel {
   float16_t *packed_input_ = nullptr;
   float16_t *packed_output_ = nullptr;
   bool need_align_ = false;
-  bool repack_ = false;
 };
 }  // namespace mindspore::kernel
 
