@@ -11,6 +11,9 @@
 using namespace mindspore::schema;
 
 #define PRINT_ATTR(x, name) std::cout << #name << ": " << x->name() << "\n";
+static const std::string g_empty = "";
+bool g_verbose = false;
+
 
 std::string fmt_str(int fmt) {
   switch (fmt) {
@@ -28,6 +31,16 @@ std::string fmt_str(int fmt) {
       return std::to_string(fmt);
   }
 }
+
+const std::string& QuantizationType(int type) {
+  static std::vector<std::string> quant_names = { "QUANT_NONE", "AwareTraining", "WeightQuant", "PostTraining", 
+                                           "QUANT_WEIGHT", "QUANT_ALL" };
+  if (type >= QuantType_QUANT_NONE && type <= QuantType_QUANT_ALL) {
+    return quant_names[type];
+  }
+  return g_empty;
+}
+
 
 std::string TensorType(int type) {
   std::string res;
@@ -141,6 +154,9 @@ void printNode(const CNode *node) {
     printConvAttr(node->primitive()->value_as_Conv2DFusion());
   // else if (node->primitive()->value_type() == PrimitiveType_Conv2DFusion)
   // printDWConv(node->primitive()->value_as_Conv2DFusion());
+  if (node->quantType() > 0) {
+    std::cout << "quantType: " << QuantizationType(node->quantType()).c_str() << "\n";
+  }
 }
 
 void printTensor(const Tensor *tensor) {
@@ -163,17 +179,39 @@ void printTensor(const Tensor *tensor) {
   }
   std::cout << "\n";
   int size = (tensor->data()) ? tensor->data()->size() : 0;
-  int min = std::min(size / static_cast<int>(sizeof(float)), 5);
+  int min = std::min(size / static_cast<int>(sizeof(float)), 10);
   std::cout << "size: " << size << std::endl;
-    if (tensor->dataType() == mindspore::kNumberTypeFloat32) {
-      const auto val = reinterpret_cast<const float *>(tensor->data()->data());
-      for (int i = 0; i < min; i++) std::cout << val[i] << " ";
-      std::cout << "\n";
+  for (int i = 0; i < min; i++) {
+    for (int j = 0; j < 4; j++) val.b[j] = tensor->data()->Get(i * 4 + j);
+    if (tensor->dataType() == mindspore::kNumberTypeFloat32)
+      std::cout << val.x << " ";
+    else if (tensor->dataType() == mindspore::kNumberTypeInt8)
+      std::cout << (int)((int8_t)(tensor->data()->Get(i))) << " ";
+    else
+      std::cout << val.i << " ";
+  }
+  auto quant_params = tensor->quantParams();
+  if (quant_params && quant_params->size() > 0) {
+    std::cout << "\nQuantParam: #" << quant_params->size() << std::endl;
+    if (g_verbose) {
+      for (int i = 0; i < quant_params->size(); i++) {
+        std::cout << " zero point/scale/min/max=" << (*quant_params)[i]->zeroPoint() << "/" << (*quant_params)[i]->scale() << "/";
+        std::cout << (*quant_params)[i]->min() << "/" << (*quant_params)[i]->max() << std::endl;
+      }
     }
+      //std::vector<float> min; std::vector<float> max; std::vector<float> scale; std::vector<int64_t> zero_point; QuantizationDetailsUnion details; int32_t quantized_dimension;
+  }
+  std::cout << "\n";
 }
 
 int main(int argc, char **argv) {
-  if (argc < 2) std::cout << "please enter fb file \n";
+  if (argc < 2) {
+    std::cout << "please enter fb file \n";
+    return -1;
+  }
+  if (argc > 2 && strcmp(argv[2], "-v") == 0) {
+    g_verbose = true;
+  }
   std::ifstream infile;
   infile.open(argv[1], std::ios::binary | std::ios::in);
   infile.seekg(0, std::ios::end);
@@ -191,10 +229,10 @@ int main(int argc, char **argv) {
   }
   auto metaGraph = mindspore::schema::GetMetaGraph(data);
 
-  std::cout << "network : =========\n ";
-  std::cout << "name :" << metaGraph->name() << "\n";
-  std::cout << "format: " << metaGraph->fmkType() << "\n";
-  std::cout << "inputs:";
+  std::cout << "network : ========= ";
+  std::cout << "\nname :" << metaGraph->name();
+  std::cout << "\nformat: " << metaGraph->fmkType();
+  std::cout << "\ninputs:";
   if (metaGraph->inputIndex() != nullptr) {
     std::cout << "#" << metaGraph->inputIndex()->size() << "\n";
     for (int i = 0; i < metaGraph->inputIndex()->size(); i++) {
@@ -211,14 +249,14 @@ int main(int argc, char **argv) {
     }
   };
   std::cout << "\n";
-  std::cout << "print nodes \n ====================\n";
+  std::cout << "print nodes \n====================\n";
   for (int i = 0; i < metaGraph->nodes()->size(); i++) {
     std::cout << "node #" << i << std::endl;
     auto node = metaGraph->nodes()->Get(i);
     printNode(node);
     std::cout << std::endl;
   }
-  std::cout << "print tensors \n ==================\n";
+  std::cout << "print tensors \n==================\n";
   for (int i = 0; i < metaGraph->allTensors()->size(); i++) {
     auto tensor = metaGraph->allTensors()->Get(i);
     std::cout << "tensor #" << i << "\n=============\n";
