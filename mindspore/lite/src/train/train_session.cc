@@ -92,48 +92,8 @@ void TrainSession::AllocWorkSpace() {
 
 int TrainSession::CompileGraph(lite::Model *model) { return lite::RET_ERROR; }
 
-void TrainSession::CompileMixPrecisionTraining(lite::Model *model) {
-  auto node_size = model->all_nodes_.size();
-  for (size_t j = 0; j < node_size; ++j) {
-    auto node = model->all_nodes_[j];
-    MS_ASSERT(node != nullptr);
-    if (node->node_type_ == schema::PrimitiveType_Cast) continue;
-
-    TensorPtrVector inputs;
-    auto in_size = node->input_indices_.size();
-    inputs.reserve(in_size);
-    for (size_t k = 0; k < in_size; ++k) {
-      inputs.emplace_back(model->all_tensors_.at(node->input_indices_[k]));
-    }
-    bool force_fp16 = (inputs.size() > 0 && std::any_of(inputs.begin(), inputs.end(),
-                                                        [&](schema::Tensor *tensor) {
-                                                          return ((tensor->dataType() == kNumberTypeFloat16) &&
-                                                                  (tensor->nodeType() == NodeType_ValueNode));
-                                                        }))
-                        ? true
-                        : false;
-    auto node_name = node->name_;
-
-    // in mix precision training all kernels should execute in FP16 except from loss, optimizer and BN
-    if ((node_name.find("optimizer") != std::string::npos || node_name.find(get_loss_name()) != std::string::npos) &&
-        force_fp16 == false) {
-      node->prefer_data_type_ = kNumberTypeFloat32;
-    } else {
-      node->prefer_data_type_ = kNumberTypeFloat16;
-    }
-    MS_LOG(DEBUG) << "Debug: " << node_name << ((node->prefer_data_type_ == kNumberTypeFloat16) ? " fp16" : " fp32")
-                  << std::endl;
-    inputs.clear();
-  }
-  return;
-}
-
 int TrainSession::CompileTrainGraph(mindspore::lite::Model *model) {
   model_ = model;
-
-  if (mindspore::lite::IsSupportFloat16() && context_->IsCpuFloat16Enabled()) {
-    CompileMixPrecisionTraining(model);
-  }
 
   auto restore = ReplaceOps();
   auto ret = lite::LiteSession::CompileGraph(model);
@@ -224,7 +184,7 @@ int TrainSession::CopyTensor(Tensor *tensor, TypeId dst_data_type) {
       return ret;
     }
     MS_LOG(DEBUG) << "\tDebug: "
-                  << "Convert tensor to fp16 " << tensor->tensor_name() << std::endl;
+                  << "Convert tensor to fp16 " << tensor->tensor_name();
     Float32ToFloat16_fp16_handler(origin_data, new_tensor_data, tensor->ElementsNum());
   } else {
     tensor->set_data(nullptr);
@@ -237,7 +197,7 @@ int TrainSession::CopyTensor(Tensor *tensor, TypeId dst_data_type) {
     auto new_tensor_data = tensor->data_c();
     MS_ASSERT(new_tensor_data != nullptr);
     MS_LOG(DEBUG) << "\tDebug: "
-                  << "Convert tensor to fp32 " << tensor->tensor_name() << std::endl;
+                  << "Convert tensor to fp32 " << tensor->tensor_name();
     Float16ToFloat32_fp16_handler(origin_data, new_tensor_data, tensor->ElementsNum());
   }
   restored_origin_tensors_[tensor] = restore_tensor;
@@ -278,7 +238,7 @@ int TrainSession::MixPrecisionExecKernels(const KernelCallBack &before, const Ke
 
   for (auto *kernel : run_kernels) {
     MS_ASSERT(nullptr != kernel);
-    MS_LOG(DEBUG) << "Debug: " << kernel->name() << " inputs conversion:" << std::endl;
+    MS_LOG(DEBUG) << "Debug: " << kernel->name() << " inputs conversion:";
     auto kernel_type = kernel->desc().data_type;
     for (auto &tensor : kernel->in_tensors()) {
       if (tensor->data_type() != kernel_type) {

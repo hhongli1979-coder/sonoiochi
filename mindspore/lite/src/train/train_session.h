@@ -105,7 +105,6 @@ class TrainSession : virtual public session::TrainSession, virtual public lite::
   virtual void CompileOptimizedKernels();
   virtual void CompileTrainOutputs();
   virtual void CompileEvalOutputs();
-  virtual void CompileMixPrecisionTraining(lite::Model *model);
 
   Model *model_ = nullptr;
   std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> orig_output_node_map_;

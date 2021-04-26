@@ -379,11 +379,11 @@ kernel::LiteKernel *Scheduler::FindCpuKernel(const std::vector<Tensor *> &in_ten
   auto *kernel = KernelRegistry::GetInstance()->GetKernel(in_tensors, out_tensors, context_, cpu_desc, op_parameter);
   if (kernel != nullptr) {
     MS_LOG(DEBUG) << "Get TypeId(" << kernel_data_type << ") op success: " << PrimitiveCurVersionTypeName(op_type);
-#ifdef SUPPORT_TRAIN
-    RestoreTensorData(&restored_origin_tensors);
-#else
-    FreeRestoreTensors(&restored_origin_tensors);
-#endif
+    if (is_train_session_) {
+      RestoreTensorData(&restored_origin_tensors);
+    } else {
+      FreeRestoreTensors(&restored_origin_tensors);
+    }
   } else {
     RestoreTensorData(&restored_origin_tensors);
   }
@@ -458,6 +458,40 @@ kernel::LiteKernel *Scheduler::FindNpuKernel(const std::vector<Tensor *> &in_ten
   }
 }
 
+bool Scheduler::IsFp16MixPrecisionTrainingBackendKernel(const Model::Node *node) {
+  if (node->node_type_ == schema::PrimitiveType_Cast) {
+    return false;
+  }
+
+  TensorPtrVector inputs;
+  auto in_size = node->input_indices_.size();
+  inputs.reserve(in_size);
+  for (size_t k = 0; k < in_size; ++k) {
+    inputs.emplace_back(src_model_->all_tensors_.at(node->input_indices_[k]));
+  }
+  bool force_fp16 = (inputs.size() > 0 && std::any_of(inputs.begin(), inputs.end(),
+                                                      [&](schema::Tensor *tensor) {
+                                                        return ((tensor->dataType() == kNumberTypeFloat16) &&
+                                                                (tensor->nodeType() == NodeType_ValueNode));
+                                                      }))
+                      ? true
+                      : false;
+  inputs.clear();
+  auto node_name = node->name_;
+
+  // in mix precision training all kernels should execute in FP16 except from loss, optimizer and BN
+  constexpr char const *optimizer_name = "optimizer";
+  constexpr char const *loss_name = "_loss_fn";
+  bool is_fp16 = true;
+  if ((node_name.find(optimizer_name) != std::string::npos || node_name.find(loss_name) != std::string::npos) &&
+      force_fp16 == false) {
+    is_fp16 = false;
+  }
+  MS_LOG(DEBUG) << "Debug: " << node_name << ((is_fp16) ? " fp16" : " fp32");
+  return is_fp16;
+}
+
+
 kernel::LiteKernel *Scheduler::FindBackendKernel(const std::vector<Tensor *> &in_tensors,
                                                  const std::vector<Tensor *> &out_tensors, const Model::Node *node,
                                                  TypeId prefer_data_type) {
@@ -510,7 +544,7 @@ kernel::LiteKernel *Scheduler::FindBackendKernel(const std::vector<Tensor *> &in
 //  }
 #endif
   if ((prefer_data_type == kNumberTypeFloat16 || prefer_data_type == kTypeUnknown) &&
-      (is_train_session_ && node->prefer_data_type_ == kNumberTypeFloat16)) {
+      (is_train_session_ && IsFp16MixPrecisionTrainingBackendKernel(node))) {
     kernel = FindCpuKernel(in_tensors, out_tensors, op_parameter, desc, kNumberTypeFloat16);
     if (kernel != nullptr) {
       return kernel;
