@@ -79,6 +79,7 @@ ForwardExecutorPtr PynativeExecutor::forward_executor_ = nullptr;
 GradExecutorPtr PynativeExecutor::grad_executor_ = nullptr;
 std::mutex PynativeExecutor::instance_lock_;
 constexpr auto implcast = "implcast";
+constexpr int zero = 0;
 
 template <typename T, typename... Args>
 void PynativeExecutorTry(std::function<void(T *ret, const Args &...)> method, T *ret, const Args &... args) {
@@ -292,11 +293,11 @@ std::string GetSingleOpGraphInfo(const OpExecInfoPtr &op_exec_info,
     }
     if (static_cast<int64_t>(op_exec_info->inputs_mask[index]) == kValueNodeTensorMask) {
       if (input_tensors[index]->Dtype()->type_id() == kNumberTypeInt64) {
-        (void)graph_info.append(std::to_string(*reinterpret_cast<int *>(input_tensors[index]->data_c())));
+        (void)graph_info.append(std::to_string(*static_cast<int *>(input_tensors[index]->data_c())));
         graph_info += "_";
       } else if (input_tensors[index]->Dtype()->type_id() == kNumberTypeFloat32 ||
                  input_tensors[index]->Dtype()->type_id() == kNumberTypeFloat16) {
-        (void)graph_info.append(std::to_string(*reinterpret_cast<float *>(input_tensors[index]->data_c())));
+        (void)graph_info.append(std::to_string(*static_cast<float *>(input_tensors[index]->data_c())));
         graph_info += "_";
       } else {
         MS_LOG(EXCEPTION) << "The dtype of the constant input is not int64 or float32!";
@@ -701,24 +702,23 @@ OpExecInfoPtr ForwardExecutor::GenerateOpExecInfo(const py::args &args) {
   return op_exec_info;
 }
 
-bool ForwardExecutor::FindOpMask(py::object obj, std::vector<int64_t> *op_masks, const std::string &id) {
-  bool op_mask = false;
+void ForwardExecutor::FindOpMask(const py::object &obj, std::vector<int64_t> *op_masks, const std::string &id,
+                                 int64_t *op_mask) {
   auto temp = op_mask_map_.find(id);
   if (temp != op_mask_map_.end()) {
-    op_mask = temp->second;
-    (*op_masks).emplace_back(op_mask);
+    *op_mask = temp->second;
+    (*op_masks).emplace_back(*op_mask);
   } else {
     if (py::isinstance<tensor::MetaTensor>(obj)) {
       auto meta_tensor = obj.cast<tensor::MetaTensorPtr>();
       if (meta_tensor) {
-        op_mask = meta_tensor->is_parameter();
+        *op_mask = meta_tensor->is_parameter();
       }
     }
-    MS_LOG(DEBUG) << "Gen args op_mask " << op_mask;
-    op_mask_map_[id] = op_mask;
-    (*op_masks).emplace_back(op_mask);
+    MS_LOG(DEBUG) << "Gen args op_mask " << *op_mask;
+    op_mask_map_[id] = *op_mask;
+    (*op_masks).emplace_back(*op_mask);
   }
-  return op_mask;
 }
 
 void ForwardExecutor::GetArgsSpec(const OpExecInfoPtr &op_exec_info, std::vector<int64_t> *op_masks,
@@ -733,7 +733,8 @@ void ForwardExecutor::GetArgsSpec(const OpExecInfoPtr &op_exec_info, std::vector
       abs = it->second;
     }
     // Find the opmask of input obj
-    bool op_mask = FindOpMask(obj, op_masks, id);
+    int64_t op_mask = false;
+    FindOpMask(obj, op_masks, id, &op_mask);
 
     // Construct grad graph
     if (grad()->need_construct_graph()) {
@@ -899,7 +900,8 @@ py::object ForwardExecutor::DoParamMixPrecisionCast(bool *is_cast, const py::obj
       if (cast_struct_pair != cast_struct_map_.end()) {
         // Update input for cast struct
         auto cast_struct = cast_struct_pair->second;
-        cast_struct->op_inputs[0] = obj;
+
+        cast_struct->op_inputs[zero] = obj;
         auto grad = this->grad();
         MS_EXCEPTION_IF_NULL(grad);
         if (grad->grad_flag()) {
