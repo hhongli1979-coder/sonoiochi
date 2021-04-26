@@ -89,15 +89,15 @@ function Run_x86() {
             model_name=${line_array[0]}'_train_quant'
             accuracy_limit=${line_array[2]}
         fi
-        if [[ $save_lite == 1 ]]; then
-          export_lite="--inferenceFile=${ms_models_path}/${model_name}_infer"
+        if [[ "${save_lite}" == "1" ]]; then
+          inference_file="${ms_models_path}/${model_name}_infer"
         fi
         echo ${model_name} >> "${run_x86_log_file}"
         ${run_valgrind}./tools/benchmark_train/benchmark_train \
         --modelFile=${ms_models_path}/${model_name}.ms \
         --inDataFile=${train_io_path}/${model_prefix}_input1.bin,${train_io_path}/${model_prefix}_input2.bin \
         --expectedDataFile=${train_io_path}/${model_prefix}_output --epochs=${epoch_num} --numThreads=${threads} \
-        --accuracyThreshold=${accuracy_limit} >> "${run_x86_log_file}"
+        --accuracyThreshold=${accuracy_limit} --inferenceFile=${inference_file} >> "${run_x86_log_file}"
         if [ $? = 0 ]; then
             run_result='x86: '${model_name}' pass'; echo ${run_result} >> ${run_benchmark_train_result_file}
         else
@@ -180,8 +180,8 @@ function Run_arm() {
             run_result=$1': '${model_name}' irrelevant'; echo ${run_result} >> ${run_benchmark_train_result_file}
             continue
         fi
-        if [[ $save_lite == 1 ]]; then
-          export_lite="--inferenceFile=${ms_models_path}/${model_name}_infer"
+        if [[ "${save_lite}" == "1" ]]; then
+          inference_file="${ms_models_path}/${model_name}_infer"
         fi
         # run benchmark_train test without clib data
         echo ${model_name} >> "${run_arm_log_file}"
@@ -201,7 +201,7 @@ function Run_arm() {
         --modelFile=${model_name}.ms \
         --inDataFile=${tmp_dir}/${model_prefix}_input1.bin,${tmp_dir}/${model_prefix}_input2.bin \
         --expectedDataFile=${tmp_dir}/${model_prefix}_output \
-        --numThreads=${threads} --accuracyThreshold=${accuracy_limit}
+        --numThreads=${threads} --accuracyThreshold=${accuracy_limit} --inferenceFile=${inference_file}
 ENDM
         )
         echo "${adb_cmd}" >> ${run_arm_log_file}
