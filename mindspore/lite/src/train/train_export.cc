@@ -190,7 +190,6 @@ int TrainExport::SaveToFile(const schema::MetaGraphT *graph, const std::string &
     MS_LOG(ERROR) << "Can not open output file: " << outputPath << ".ms";
     return RET_ERROR;
   }
-
   output.write((const char *)content, size);
   output.close();
   chmod((outputPath + ".ms").c_str(), S_IRUSR);

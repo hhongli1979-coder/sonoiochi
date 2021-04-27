@@ -1,6 +1,6 @@
 #!/bin/bash
 base=`git rev-parse --show-toplevel`
-image=mindspore_build:210311
+image=mindspore/mindspore-gpu:1.2.0
 models_path=${base}/trc/system_test/models_train
 docker run --user "$(id -u):$(id -g)" \
 --env CLOUD_MODEL_ZOO=${base}/model_zoo/ -w ${models_path} --runtime=nvidia -v /home/$USER:/home/$USER \
@@ -30,7 +30,7 @@ if [ "$?" != "0" ]; then
 echo "copy failed"
 exit 1
 fi
-trc/check_time.sh -e 1 -t 1 -m $1 -p
+trc/check_time.sh -e 1 -t 1 -m $1 $2 $3
 exit 0
 
 

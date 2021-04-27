@@ -44,10 +44,10 @@ int ConvolutionWinogradFP16CPUKernel::InitWeightBias() {
   auto trans_matrix_data_size = input_unit_ * input_unit_ * in_channel * oc_block_num * col_tile_ * sizeof(float16_t);
   if (trans_weight_ == nullptr) {
     trans_weight_ = reinterpret_cast<float16_t *>(malloc(trans_matrix_data_size));
-  }
-  if (trans_weight_ == nullptr) {
-    MS_LOG(ERROR) << "malloc trans_weight_ failed.";
-    return RET_ERROR;
+    if (trans_weight_ == nullptr) {
+      MS_LOG(ERROR) << "malloc trans_weight_ failed.";
+      return RET_ERROR;
+    }
   }
   memset(trans_weight_, 0, trans_matrix_data_size);
 
@@ -67,7 +67,7 @@ int ConvolutionWinogradFP16CPUKernel::InitWeightBias() {
     MS_LOG(ERROR) << "get matrix g from CookToomFilter failed.";
     return ret;
   }
-  void* weight_origin_tmp = is_trainable() ? weight_tensor->data_c() : origin_weight_;
+  void *weight_origin_tmp = is_trainable() ? weight_tensor->data_c() : origin_weight_;
   ret = WinogradFilterTransformFp16(reinterpret_cast<float16_t *>(weight_origin_tmp), matrix_g, matrix_gt, col_tile_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "winograd filter transform failed.";
@@ -77,10 +77,10 @@ int ConvolutionWinogradFP16CPUKernel::InitWeightBias() {
   // init bias
   if (bias_data_ == nullptr) {
     bias_data_ = malloc(oc_block_num * col_tile_ * sizeof(float16_t));
-  }
-  if (bias_data_ == nullptr) {
-    MS_LOG(ERROR) << "malloc bias_data_ failed.";
-    return RET_ERROR;
+    if (bias_data_ == nullptr) {
+      MS_LOG(ERROR) << "malloc bias_data_ failed.";
+      return RET_ERROR;
+    }
   }
   memset(bias_data_, 0, oc_block_num * col_tile_ * sizeof(float16_t));
   if (in_tensors_.size() == kInputSize2) {
@@ -219,13 +219,13 @@ int ConvolutionWinogradFP16CPUKernel::Run() {
     FreeTmpBuffer();
     return RET_ERROR;
   }
-  if (is_trainable() && (IsTrain() || repack_)) {
-    auto ret = InitWeightBias();
+  if (is_trainable() && (IsTrain() || is_repack())) {
+    ret = InitWeightBias();
     if (ret != 0) {
       MS_LOG(ERROR) << "ConvolutionWinogradFP16 repack weight failure";
       return RET_ERROR;
     }
-    repack_ = false;
+    is_repack_ = false;
   }
   ret = ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_,
                        ConvolutionWinogradFp16Impl, this, thread_count_);
@@ -239,7 +239,7 @@ int ConvolutionWinogradFP16CPUKernel::Run() {
 int ConvolutionWinogradFP16CPUKernel::Eval() {
   LiteKernel::Eval();
   if (is_trainable()) {
-    repack_ = true;
+    is_repack_ = true;
   }
   return RET_OK;
 }

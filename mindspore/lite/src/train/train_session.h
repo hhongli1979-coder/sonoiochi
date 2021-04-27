@@ -88,7 +88,7 @@ class TrainSession : virtual public session::TrainSession, virtual public lite::
     }
     return outputs;
   }
-  int ExportLiteInferenceModel(std::string file_name) override;
+  int ExportInference(std::string file_name) override;
 
  protected:
   void AllocWorkSpace();
@@ -105,7 +105,6 @@ class TrainSession : virtual public session::TrainSession, virtual public lite::
   virtual void CompileOptimizedKernels();
   virtual void CompileTrainOutputs();
   virtual void CompileEvalOutputs();
-  virtual void CompileMixBitTraining(lite::Model *model);
 
   Model *model_ = nullptr;
   std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> orig_output_node_map_;
@@ -129,8 +128,8 @@ class TrainSession : virtual public session::TrainSession, virtual public lite::
   int OptimizerStep();
   int ExecKernels(const KernelCallBack &before, const KernelCallBack &after,
                   std::vector<kernel::LiteKernel *> run_kernel);
-  int MixBitExecKernels(const KernelCallBack &before, const KernelCallBack &after,
-                  std::vector<kernel::LiteKernel *> run_kernel);
+  int MixPrecisionExecKernels(const KernelCallBack &before, const KernelCallBack &after,
+                              std::vector<kernel::LiteKernel *> run_kernel);
   int CopyTensor(Tensor *tensor, TypeId dst_data_type);
   void RestoreTensorData();
   void FreeRestoreTensors();

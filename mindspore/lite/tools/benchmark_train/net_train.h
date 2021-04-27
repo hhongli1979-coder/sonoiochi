@@ -30,6 +30,7 @@
 #include <cfloat>
 #include <utility>
 #include <algorithm>
+
 #include "tools/common/flag_parser.h"
 #include "src/common/file_utils.h"
 #include "src/common/utils.h"
@@ -51,14 +52,15 @@ struct MS_API CheckTensor {
 };
 
 template <typename T>
-T TensorSum(void *data, int size) {
+float TensorSum(void *data, int size) {
   T *typed_data = reinterpret_cast<T *>(data);
-  float sum = 0;
+  float sum = 0.f;
   for (int i = 0; i < size; i++) {
     sum += static_cast<float>(typed_data[i]);
   }
   return sum;
 }
+
 class MS_API NetTrainFlags : public virtual FlagParser {
  public:
   NetTrainFlags() {
@@ -188,8 +190,8 @@ class MS_API NetTrain {
           }
         } else {
           // just assume that atol = rtol
-            meanError += absoluteError / (fabs(refOutput[j]) + FLT_MIN);
-            errorCount++;
+          meanError += absoluteError / (fabs(refOutput[j]) + FLT_MIN);
+          errorCount++;
         }
       }
     }
@@ -214,6 +216,7 @@ class MS_API NetTrain {
   int RunExportedNetLite(std::string file_name);
   int MarkAccuracyLite(const std::unique_ptr<session::LiteSession> &lite_session);
   int CompareOutputLite(const std::unique_ptr<session::LiteSession> &lite_session);
+  int CheckExecute(mindspore::lite::Model *model);
   NetTrainFlags *flags_;
   session::TrainSession *session_ = nullptr;
   std::vector<mindspore::tensor::MSTensor *> ms_inputs_;

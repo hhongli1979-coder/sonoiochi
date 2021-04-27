@@ -69,8 +69,9 @@ class GraphScheduler {
   void Initialize();
 
   // Transform graph to actor DAG, contains build and link.
-  ActorSet *Transform(const KernelGraphPtr &graph, const DeviceContext *device_context,
+  ActorSet *Transform(const std::vector<KernelGraphPtr> &graphs, const std::vector<DeviceContext *> &device_contexts,
                       const std::vector<TensorPtr> *input_tensors = nullptr,
+                      const std::vector<AnfNodePtr> *control_nodes = nullptr,
                       GraphExecutionStrategy strategy = GraphExecutionStrategy::kPipeline);
 
   // Schedule actors in the actor runtime. Single machine scheduling is supported currently, and distributed scheduling
@@ -81,6 +82,7 @@ class GraphScheduler {
   // 1. Prepare the data of device tensor store(such as weights and value nodes of graph).
   // 2. Prepare the data of host tensor queue(such as non weighted parameters of graph).
   // 3. Prepare the output tensor of graph.
+  // 4.Prepare the continuous memory for communication kernel.
   void PrepareRun(const KernelGraphPtr &graph, const std::vector<TensorPtr> *input_tensors, VectorRef *const &outputs);
 
   // The processing entry of actors running.

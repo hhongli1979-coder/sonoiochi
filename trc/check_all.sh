@@ -46,7 +46,7 @@ pushd ${base}/mindspore/lite/test
 if [[ "${create_pb}" == "1" ]]; then
 #    ./run_net_export.sh -m ${base}/trc/system_test -c ${base}/trc/models_ms_train.cfg ${epoch_num}
     cd ${base}/mindspore/lite/examples/export_models
-    ./prepare.sh -i -d mindspore_build:210311 -c ${base}/trc/models_ms_train.cfg
+    ./prepare.sh -i -d mindspore/mindspore-gpu:1.2.0 -c ${base}/trc/models_ms_train.cfg
     cd -
 fi
 

@@ -58,10 +58,6 @@ constexpr int kMainSubGraphIndex = 0;
 }  // namespace
 
 int Scheduler::Schedule(std::vector<kernel::LiteKernel *> *dst_kernels) {
-#ifdef MS_COMPILE_IOS
-  PopulateRegistry::GetInstance()->IosRegisterAllOps();
-  KernelRegistry::GetInstance()->IosRegisterAllKernels();
-#endif
   if (src_model_ == nullptr) {
     MS_LOG(ERROR) << "Input model is nullptr";
     return RET_PARAM_INVALID;
@@ -366,27 +362,28 @@ kernel::LiteKernel *Scheduler::FindCpuKernel(const std::vector<Tensor *> &in_ten
     return nullptr;
   }
   std::map<Tensor *, Tensor *> restored_origin_tensors;
+
   ret = CastConstTensorsData(in_tensors, &restored_origin_tensors, kernel_data_type);
   if (ret != RET_OK) {
     MS_LOG(DEBUG) << "CastConstTensorsData failed: " << ret;
     return nullptr;
   }
-#ifndef SUPPORT_TRAIN
-  // we don't need to restore tensor for copy data
-  ret = CopyConstTensorData(in_tensors, op_type);
-  if (ret != RET_OK) {
-    MS_LOG(DEBUG) << "CopyConstTensorsData failed: " << ret;
-    return nullptr;
+  if (!is_train_session_) {
+    // we don't need to restore tensor for copy data
+    ret = CopyConstTensorData(in_tensors, op_type);
+    if (ret != RET_OK) {
+      MS_LOG(DEBUG) << "CopyConstTensorsData failed: " << ret;
+      return nullptr;
+    }
   }
-#endif
   auto *kernel = KernelRegistry::GetInstance()->GetKernel(in_tensors, out_tensors, context_, cpu_desc, op_parameter);
   if (kernel != nullptr) {
     MS_LOG(DEBUG) << "Get TypeId(" << kernel_data_type << ") op success: " << PrimitiveCurVersionTypeName(op_type);
-#ifdef SUPPORT_TRAIN
-    RestoreTensorData(&restored_origin_tensors);
-#else
-    FreeRestoreTensors(&restored_origin_tensors);
-#endif
+    if (is_train_session_) {
+      RestoreTensorData(&restored_origin_tensors);
+    } else {
+      FreeRestoreTensors(&restored_origin_tensors);
+    }
   } else {
     RestoreTensorData(&restored_origin_tensors);
   }
@@ -400,12 +397,9 @@ kernel::LiteKernel *Scheduler::FindGpuKernel(const std::vector<Tensor *> &in_ten
 
   if (context_->IsGpuEnabled()) {
     // support more data type like int32
-    kernel::KernelKey gpu_desc{kGPU, kNumberTypeFloat32, desc.type};
-    if (context_->IsGpuFloat16Enabled()) {
+    kernel::KernelKey gpu_desc{kGPU, desc.data_type, desc.type};
+    if (desc.data_type == kNumberTypeFloat32 && context_->IsGpuFloat16Enabled()) {
       gpu_desc.data_type = kNumberTypeFloat16;
-    }
-    if (in_tensors.front()->data_type() == kNumberTypeInt8) {
-      gpu_desc.data_type = kNumberTypeInt8;
     }
 
     // weight dequant
@@ -415,6 +409,12 @@ kernel::LiteKernel *Scheduler::FindGpuKernel(const std::vector<Tensor *> &in_ten
       return nullptr;
     }
 
+    // we don't need to restore tensor for copy data
+    ret = CopyConstTensorData(in_tensors, op_parameter->type_);
+    if (ret != RET_OK) {
+      MS_LOG(DEBUG) << "CopyConstTensorsData failed: " << ret;
+      return nullptr;
+    }
     auto *kernel = KernelRegistry::GetInstance()->GetKernel(in_tensors, out_tensors, context_, gpu_desc, op_parameter);
     if (kernel != nullptr) {
       MS_LOG(DEBUG) << "Get gpu op success: " << PrimitiveCurVersionTypeName(gpu_desc.type);
@@ -456,6 +456,39 @@ kernel::LiteKernel *Scheduler::FindNpuKernel(const std::vector<Tensor *> &in_ten
   } else {
     return nullptr;
   }
+}
+
+bool Scheduler::IsFp16TrainingKernel(const Model::Node *node) {
+  if (node->node_type_ == schema::PrimitiveType_Cast) {
+    return false;
+  }
+
+  TensorPtrVector inputs;
+  auto in_size = node->input_indices_.size();
+  inputs.reserve(in_size);
+  for (size_t k = 0; k < in_size; ++k) {
+    inputs.emplace_back(src_model_->all_tensors_.at(node->input_indices_[k]));
+  }
+  bool force_fp16 = (inputs.size() > 0 && std::any_of(inputs.begin(), inputs.end(),
+                                                      [&](schema::Tensor *tensor) {
+                                                        return ((tensor->dataType() == kNumberTypeFloat16) &&
+                                                                (tensor->nodeType() == NodeType_ValueNode));
+                                                      }))
+                      ? true
+                      : false;
+  inputs.clear();
+  auto node_name = node->name_;
+
+  // in mix precision training all kernels should execute in FP16 except from loss, optimizer and BN
+  constexpr char const *optimizer_name = "optimizer";
+  constexpr char const *loss_name = "_loss_fn";
+  bool is_fp16 = true;
+  if ((node_name.find(optimizer_name) != std::string::npos || node_name.find(loss_name) != std::string::npos) &&
+      force_fp16 == false) {
+    is_fp16 = false;
+  }
+  MS_LOG(DEBUG) << "Debug: " << node_name << ((is_fp16) ? " fp16" : " fp32");
+  return is_fp16;
 }
 
 kernel::LiteKernel *Scheduler::FindBackendKernel(const std::vector<Tensor *> &in_tensors,
@@ -509,11 +542,8 @@ kernel::LiteKernel *Scheduler::FindBackendKernel(const std::vector<Tensor *> &in
   }
 //  }
 #endif
-  if ( (prefer_data_type == kNumberTypeFloat16 || prefer_data_type == kTypeUnknown)
-#ifdef SUPPORT_TRAIN
-        && (node->prefer_type_ == kNumberTypeFloat16)
-#endif
-  ) {
+  if ((prefer_data_type == kNumberTypeFloat16 || prefer_data_type == kTypeUnknown) &&
+      ((is_train_session_ == false) || IsFp16TrainingKernel(node))) {
     kernel = FindCpuKernel(in_tensors, out_tensors, op_parameter, desc, kNumberTypeFloat16);
     if (kernel != nullptr) {
       return kernel;
@@ -736,9 +766,6 @@ int Scheduler::ConstructSubGraphs(std::vector<kernel::LiteKernel *> src_kernel,
     if (head_kernel->subgraph_type() != kernel::kNotSubGraph) {
       (*is_kernel_finish)[head_kernel] = true;
       dst_kernel->push_back(head_kernel);
-
-      /* npu support split  */
-      /* ConstructSubGraphs(head_kernel->nodes(), dst_kernel, is_kernel_finish); */
       continue;
     }
     if (head_kernel->desc().arch == mindspore::kernel::kAPU) {

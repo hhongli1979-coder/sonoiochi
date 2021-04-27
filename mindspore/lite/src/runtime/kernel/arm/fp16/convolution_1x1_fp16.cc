@@ -85,12 +85,12 @@ int Convolution1x1FP16CPUKernel::InitWeightBias() {
     size_t bias_size = output_channel * sizeof(float16_t);
     if (bias_data_ == nullptr) {
       bias_data_ = malloc(size);
+      if (bias_data_ == nullptr) {
+        MS_LOG(ERROR) << "Conv1x1 Malloc bias_ptr_ error!";
+        return RET_ERROR;
+      }
     }
-    if (bias_data_ == nullptr) {
-      MS_LOG(ERROR) << "Conv1x1 Malloc bias_ptr_ error!";
-      return RET_ERROR;
-    }
-    void* bias_origin_tmp = is_trainable() ? in_tensors_.at(2)->data_c() : origin_bias_;
+    void *bias_origin_tmp = is_trainable() ? in_tensors_.at(2)->data_c() : origin_bias_;
     memcpy(bias_data_, bias_origin_tmp, output_channel * sizeof(float16_t));
     memset(reinterpret_cast<char *>(bias_data_) + bias_size, 0, size - bias_size);
   }
@@ -99,12 +99,12 @@ int Convolution1x1FP16CPUKernel::InitWeightBias() {
   size_t down_size = input_channel * DOWN_DIV(output_channel, col_tile_) * col_tile_ * sizeof(float16_t);
   if (weight_ptr_ == nullptr) {
     weight_ptr_ = reinterpret_cast<float16_t *>(malloc(size));
+    if (weight_ptr_ == nullptr) {
+      MS_LOG(ERROR) << "Conv1x1 Malloc weight_ptr_ error!";
+      return RET_ERROR;
+    }
   }
-  if (weight_ptr_ == nullptr) {
-    MS_LOG(ERROR) << "Conv1x1 Malloc weight_ptr_ error!";
-    return RET_ERROR;
-  }
-  void* weight_origin_tmp = is_trainable() ? weight_tensor->data_c() : origin_weight_;
+  void *weight_origin_tmp = is_trainable() ? weight_tensor->data_c() : origin_weight_;
   memset(reinterpret_cast<char *>(weight_ptr_) + down_size, 0, size - down_size);
   ColMajor2Row8MajorFp16(weight_origin_tmp, weight_ptr_, input_channel, output_channel, true);
 
@@ -231,15 +231,15 @@ int Convolution1x1FP16CPUKernel::Run() {
     return RET_MEMORY_FAILED;
   }
 
-  if (is_trainable() && (IsTrain() || repack_)) {
-      auto ret = InitWeightBias();
-      if (ret != 0) {
-        MS_LOG(ERROR) << "Convolution 1x1 fp16 repack weight failure";
-        return RET_ERROR;
-      }
-      repack_ = false;
+  if (is_trainable() && (IsTrain() || is_repack())) {
+    auto ret = InitWeightBias();
+    if (ret != 0) {
+      MS_LOG(ERROR) << "Convolution 1x1 fp16 repack weight failure";
+      return RET_ERROR;
+    }
+    is_repack_ = false;
   }
-  
+
   for (int batch_index = 0; batch_index < conv_param_->input_batch_; batch_index++) {
     output_ptr_ = output_data + batch_index * matmul_param_->row_ * matmul_param_->col_;
     float16_t *batch_in =
@@ -278,7 +278,7 @@ int Convolution1x1FP16CPUKernel::Run() {
 int Convolution1x1FP16CPUKernel::Eval() {
   LiteKernel::Eval();
   if (is_trainable()) {
-    repack_ = true;
+    is_repack_ = true;
   }
   return RET_OK;
 }

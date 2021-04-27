@@ -16,7 +16,7 @@
 
 #include <utility>
 #include "src/lite_mindrt.h"
-#include "mindrt/include/litebus.hpp"
+#include "mindrt/include/mindrt.hpp"
 
 namespace mindspore::lite {
 int LiteOpActor::CompileArrow() {
@@ -35,7 +35,7 @@ int LiteOpActor::CompileArrow() {
         continue;
       }
       auto id = out->name() + this->GetAID().Url();
-      auto arrow = std::make_shared<OpArrow>(i, id, to_input_index);
+      auto arrow = std::make_shared<OpArrow>(i, AID(id), to_input_index);
       if (arrow == nullptr) {
         MS_LOG(ERROR) << "create OpArrow failed, out kernel: " << out->name();
         return RET_ERROR;
@@ -65,7 +65,7 @@ void LiteOpActor::SetOutputData(OpContext<Tensor> *context) {
   }
 }
 
-int MindrtInit() { return mindspore::Initialize("tcp://127.0.0.1:8080", "", "", "", 2); }
+int MindrtInit() { return mindspore::Initialize("tcp://127.0.0.1:8080", "", "", "", 1); }
 
 void MindrtTerminate(std::vector<std::shared_ptr<LiteOpActor>> actor_list) {
   for (auto actor : actor_list) {

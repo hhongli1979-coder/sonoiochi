@@ -30,7 +30,7 @@ class GraphSplitByPattern:
                 self.stitch_ops = set()
                 self.stitch_atomic_ops = set()
 
-        def __init__(self, init_op, is_output):
+        def __init__(self, init_op, is_output, unique_id):
             self.pattern = PrimLib.iter_type(init_op)
             self.ops = [init_op]
             self.in_relations = dict()  # {area1: relation1, area2: relation2, ...}
@@ -48,6 +48,8 @@ class GraphSplitByPattern:
                         else:
                             _gather_reduce_exclude(to)
                 _gather_reduce_exclude(init_op)
+            self.reach_map = dict()
+            self.unique_id = unique_id
 
         def __str__(self):
             return '<' + '-'.join([op.output.name for op in self.ops]) + '>'
@@ -122,13 +124,20 @@ class GraphSplitByPattern:
             if area.output_excluded:
                 self.output_excluded.update(area.output_excluded)
             self.update_stitch_info(area.stitch_info)
+            for to, reach in area.reach_map.items():
+                if reach and not self.reach_map.get(to, False):
+                    self.reach_map[to] = True
 
         def check_acyclic(self, to):
             """Check circle. It returns false if circle exists"""
             def _reached(area, to):
+                if to.unique_id in area.reach_map:
+                    return area.reach_map[to.unique_id]
                 for out, _ in area.out_relations.items():
                     if out == to or _reached(out, to):
+                        area.reach_map[to.unique_id] = True
                         return True
+                area.reach_map[to.unique_id] = False
                 return False
             for out, _ in self.out_relations.items():
                 if out != to and _reached(out, to):
@@ -151,9 +160,11 @@ class GraphSplitByPattern:
         self.flags = flags
         area_map = {}
         _, outputs = graph.deduce_parameters()
+        idx = 0
         for op in graph.ops:
             is_output = op.output in outputs
-            a = self.Area(op, is_output)
+            a = self.Area(op, is_output, idx)
+            idx += 1
             self.set_default_mode(a)
             self.areas.append(a)
             area_map[op] = a
@@ -249,7 +260,7 @@ class GraphSplitByPattern:
                         break
             if out_reshape_ops:
                 for op in out_reshape_ops:
-                    a = self.Area(op, False)
+                    a = self.Area(op, False, -1)
                     self.set_default_mode(a)
                     new_areas.append(a)
                 area.ops = remain_ops
@@ -424,6 +435,41 @@ class GraphSplitGpu(GraphSplitByPattern):
                     fused.append(a)
             return fused, False
 
+        def _stitch_axis(shape):
+            stitch_axis = []
+            size = 1
+            for i in shape:
+                size = size * i
+                stitch_axis.append(i)
+                if size >= 1024 * 8:
+                    return stitch_axis
+            return None
+
+        def _same_stitch_axis(a, b):
+            x = []
+            x.extend(a)
+            x.extend(b)
+            stitch_axis = _stitch_axis(x[0].shape)
+            for item in x:
+                i_stitch_axis = _stitch_axis(item.shape)
+                if i_stitch_axis is None or i_stitch_axis != stitch_axis:
+                    return False
+            return True
+
+        def _may_stitch(dom, a, r):
+            if a.pattern <= PrimLib.REDUCE and r <= PrimLib.BROADCAST and dom.check_acyclic(a):
+                if _reduce_nums(a.ops) < 2:
+                    dom_outs = [op.output for op in dom.ops]
+                    a_ins = [input for op in a.ops for input in op.inputs]
+                    a_outs = [op.output for op in a.ops]
+                    a_final_outs = [tensor for tensor in a_outs if tensor not in a_ins]
+                    stitch_tensors = [tensor for tensor in dom_outs if tensor in a_ins]
+                    if _same_stitch_axis(stitch_tensors, a_final_outs):
+                        for tensor in stitch_tensors:
+                            if _tensor_size(tensor) >= 1024 * 1024 * 12:
+                                return True
+            return False
+
         def _reduce_stitch(dom):
             if dom.pattern != PrimLib.REDUCE:
                 return None
@@ -434,12 +480,14 @@ class GraphSplitGpu(GraphSplitByPattern):
 
             fused = []
             for a, r in dom.out_relations.items():
-                if a.pattern <= PrimLib.REDUCE and r <= PrimLib.BROADCAST and dom.check_acyclic(a):
-                    if _reduce_nums(a.ops) < 2:
-                        # softmax
-                        if len(a.ops) > 4 and len(a.ops[0].inputs[0].shape) == 4:
+                if _may_stitch(dom, a, r):
+                    if a.pattern == PrimLib.REDUCE:
+                        if a.ops[0].attrs['reduce_axis'] == dom.ops[0].attrs['reduce_axis']:
                             dom.stitch_info.stitch_ops.add(dom.ops[0].output.name)
                             fused.append(a)
+                    elif a.pattern == PrimLib.BROADCAST:
+                        dom.stitch_info.stitch_ops.add(dom.ops[0].output.name)
+                        fused.append(a)
             return fused, False
 
         def _transpose(dom):

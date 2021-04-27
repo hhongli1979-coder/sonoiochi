@@ -65,7 +65,6 @@ class ConvolutionFP16CPUKernel : public ConvolutionBaseCPUKernel {
   float16_t *col_major_input_ = nullptr;
   int col_tile_;
   int row_tile_;
-  bool repack_ = false;
 };
 }  // namespace mindspore::kernel
 
