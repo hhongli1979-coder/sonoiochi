@@ -66,21 +66,21 @@ class GEBlock(nn.Cell):
             # implementation of DW Conv has some bug while kernel_size is too big, so down sample
             if spatial >= 56:
                 cellList.extend([nn.Conv2d(in_channels=out_channel,
-                                       out_channels=out_channel,
-                                       kernel_size=3,
-                                       stride=2,
-                                       pad_mode="same"),
-                             nn.BatchNorm2d(out_channel)])
+                                           out_channels=out_channel,
+                                           kernel_size=3,
+                                           stride=2,
+                                           pad_mode="same"),
+                                 nn.BatchNorm2d(out_channel)])
                 spatial//=2
 
             cellList.extend([nn.Conv2d(in_channels=out_channel,
-                                   out_channels=out_channel,
-                                   kernel_size=spatial,
-                                   group=out_channel,
-                                   stride=1,
-                                   padding=0,
-                                   pad_mode="pad"),
-                         nn.BatchNorm2d(out_channel)])
+                                       out_channels=out_channel,
+                                       kernel_size=spatial,
+                                       group=out_channel,
+                                       stride=1,
+                                       padding=0,
+                                       pad_mode="pad"),
+                             nn.BatchNorm2d(out_channel)])
 
             self.downop = nn.SequentialCell(cellList)
 
