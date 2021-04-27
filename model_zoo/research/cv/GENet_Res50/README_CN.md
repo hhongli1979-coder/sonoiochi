@@ -37,13 +37,13 @@ GENet_Res50是一个基于GEBlock构建于ResNet50之上的卷积神经网络，
 
 ## 模型架构
 
-GENet_Res50总体网络架构如下： 
+GENet_Res50总体网络架构如下:
 
 [链接](https://arxiv.org/abs/1810.12348)
 
 ## 数据集
 
-使用的数据集：[imagenet 2017](http://www.image-net.org/) 
+使用的数据集：[imagenet 2017](http://www.image-net.org/)
 
 Imagenet 2017和Imagenet 2012 数据集一致
 
@@ -129,10 +129,8 @@ Imagenet 2017和Imagenet 2012 数据集一致
 - 晟腾（Ascend）: 
 
 ```python
-  bash run_train.sh Ascend [RANK_TABLE_FILE] [DATASET_PATH] [MLP] [EXTRA] [PRETRAINED_CKPT_PATH]\（可选）
+  bash run_train.sh Ascend [RANK_TABLE_FILE] [DATASET_PATH] [MLP] [EXTRA][ETRAINED_CKPT_PATH]\（可选)
 ```
-
-
 ### 启动
 
 `````python

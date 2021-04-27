@@ -45,7 +45,7 @@ class GEBlock(nn.Cell):
                                     has_bn=True, pad_mode="same", activation='relu')
 
         self.conv2 = nn.Conv2dBnAct(channel, channel, kernel_size=3, stride=stride,
-                                    has_bn=True,  pad_mode="same", activation='relu')
+                                    has_bn=True, pad_mode="same", activation='relu')
 
         self.conv3 = nn.Conv2dBnAct(channel, out_channel, kernel_size=1, stride=1, pad_mode='same',
                                     has_bn=True)
@@ -62,10 +62,10 @@ class GEBlock(nn.Cell):
                                              pad_mode='same', has_bn=True)
 
         if extra_params:
-            list = []
+            cellList = []
             # implementation of DW Conv has some bug while kernel_size is too big, so down sample
             if spatial >= 56:
-                list.extend([nn.Conv2d(in_channels=out_channel,
+                cellList.extend([nn.Conv2d(in_channels=out_channel,
                                        out_channels=out_channel,
                                        kernel_size=3,
                                        stride=2,
@@ -73,17 +73,16 @@ class GEBlock(nn.Cell):
                              nn.BatchNorm2d(out_channel)])
                 spatial//=2
 
-
-            list.extend([nn.Conv2d(in_channels=out_channel,
+            cellList.extend([nn.Conv2d(in_channels=out_channel,
                                    out_channels=out_channel,
                                    kernel_size=spatial,
-                                   group = out_channel,
+                                   group=out_channel,
                                    stride=1,
                                    padding=0,
                                    pad_mode="pad"),
                          nn.BatchNorm2d(out_channel)])
 
-            self.downop = nn.SequentialCell(list)
+            self.downop = nn.SequentialCell(cellList)
 
         else:
 

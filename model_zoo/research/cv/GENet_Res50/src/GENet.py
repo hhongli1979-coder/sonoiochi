@@ -252,19 +252,19 @@ class GENet(nn.Cell):
         layers = []
 
         ge_block = block(in_channel=in_channel,
-                            out_channel=out_channel,
-                            stride=stride,
-                            spatial=spatial,
-                            extra_params=extra_params,
-                            mlp=mlp)
+                         out_channel=out_channel,
+                         stride=stride,
+                         spatial=spatial,
+                         extra_params=extra_params,
+                         mlp=mlp)
         layers.append(ge_block)
         for _ in range(1, layer_num):
             ge_block = block(in_channel=out_channel,
-                                out_channel=out_channel,
-                                stride=1,
-                                spatial=spatial,
-                                extra_params=extra_params,
-                                mlp=mlp)
+                             out_channel=out_channel,
+                             stride=1,
+                             spatial=spatial,
+                             extra_params=extra_params,
+                             mlp=mlp)
             layers.append(ge_block)
         return nn.SequentialCell(layers)
 

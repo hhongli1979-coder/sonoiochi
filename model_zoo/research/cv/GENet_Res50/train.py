@@ -24,7 +24,7 @@ from mindspore.train.callback import ModelCheckpoint, CheckpointConfig
 from mindspore.train.callback import LossMonitor, TimeMonitor, SummaryCollector
 from mindspore.train.loss_scale_manager import FixedLossScaleManager
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
-from mindspore.communication.management import init, get_rank, get_group_size
+from mindspore.communication.management import init
 from mindspore.common import set_seed
 from mindspore.parallel import set_algo_parameters
 import mindspore.nn as nn
@@ -57,17 +57,18 @@ def filter_checkpoint_parameter_by_list(origin_dict, param_filter):
                 del origin_dict[key]
                 break
 
-def trans_char_to_bool(str):
+def trans_char_to_bool(str_):
     """
     Args:
-        str: string
+        str_: string
 
     Returns:
         bool
     """
-    lower_str = str
-    return True if lower_str == 'true' else False
-
+    result = False
+    if str_.lower() == "true":
+        result = True
+    return result
 
 if __name__ == '__main__':
 
@@ -155,7 +156,7 @@ if __name__ == '__main__':
 
         loss_scale = FixedLossScaleManager(config.loss_scale, drop_overflow_update=False)
         model = Model(net, loss_fn=loss, optimizer=opt, loss_scale_manager=loss_scale,
-                      metrics={'acc'},amp_level="O2", keep_batchnorm_fp32=False)
+                      metrics={'acc'}, amp_level="O2", keep_batchnorm_fp32=False)
     else:
         raise ValueError("Unsupported device target.")
 
@@ -176,4 +177,3 @@ if __name__ == '__main__':
     dataset_sink_mode = target != "CPU"
     model.train(config.epoch_size, dataset, callbacks=cb,
                 sink_size=dataset.get_dataset_size(), dataset_sink_mode=dataset_sink_mode)
-

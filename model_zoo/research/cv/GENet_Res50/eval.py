@@ -36,16 +36,18 @@ parser.add_argument('--mlp', type=str, default="True",
 args_opt = parser.parse_args()
 set_seed(1)
 
-def trans_char_to_bool(str):
+def trans_char_to_bool(str_):
     """
     Args:
-        str: string
+        str_: string
 
     Returns:
         bool
     """
-    lower_str = str
-    return True if lower_str == 'true' else False
+    result = False
+    if str_.lower() == "true":
+        result = True
+    return result
 
 if __name__ == '__main__':
     target = args_opt.device_target

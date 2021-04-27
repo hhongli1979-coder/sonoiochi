@@ -95,7 +95,8 @@ def _get_rank_info():
     """
     get rank size and rank id
     """
-    rank_size = int(os.getenv("RANK_SIZE", default=1))
+    # rank_size = int(os.getenv("RANK_SIZE", default=1))
+    rank_size = int(os.getenv("RANK_SIZE"))
 
     if rank_size > 1:
         rank_size = get_group_size()
