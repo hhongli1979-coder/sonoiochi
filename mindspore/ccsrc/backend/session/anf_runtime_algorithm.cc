@@ -48,6 +48,7 @@ using kernel::KernelModPtr;
 namespace {
 constexpr size_t kNopNodeInputSize = 2;
 constexpr size_t kNopNodeRealInputIndex = 1;
+constexpr size_t kReturnDataIndex = 1;
 
 using PrimitiveSet = std::unordered_set<PrimitivePtr, PrimitiveHasher, PrimitiveEqual>;
 
@@ -1498,23 +1499,23 @@ void AnfRuntimeAlgorithm::ReorderOptimizerExecList(NotNull<std::vector<CNodePtr>
     };
 
     if (trans_pose_func(node)) {
-      transpose_list.emplace_back(node);
+      (void)transpose_list.emplace_back(node);
     } else if (trans_data_func(node)) {
-      trans_list.emplace_back(node);
+      (void)trans_list.emplace_back(node);
     } else if (cast_func(node)) {
-      cast_list.emplace_back(node);
+      (void)cast_list.emplace_back(node);
     } else if (kOptOperatorSet.find(AnfAlgo::GetCNodeName(node)) != kOptOperatorSet.end()) {
-      all_opt_list.emplace_back(node);
+      (void)all_opt_list.emplace_back(node);
     } else {
-      non_opt_list.emplace_back(node);
+      (void)non_opt_list.emplace_back(node);
     }
   }
   node_list->clear();
-  std::copy(non_opt_list.begin(), non_opt_list.end(), std::back_inserter(*node_list));
-  std::copy(all_opt_list.begin(), all_opt_list.end(), std::back_inserter(*node_list));
-  std::copy(transpose_list.begin(), transpose_list.end(), std::back_inserter(*node_list));
-  std::copy(trans_list.begin(), trans_list.end(), std::back_inserter(*node_list));
-  std::copy(cast_list.begin(), cast_list.end(), std::back_inserter(*node_list));
+  (void)std::copy(non_opt_list.begin(), non_opt_list.end(), std::back_inserter(*node_list));
+  (void)std::copy(all_opt_list.begin(), all_opt_list.end(), std::back_inserter(*node_list));
+  (void)std::copy(transpose_list.begin(), transpose_list.end(), std::back_inserter(*node_list));
+  (void)std::copy(trans_list.begin(), trans_list.end(), std::back_inserter(*node_list));
+  (void)std::copy(cast_list.begin(), cast_list.end(), std::back_inserter(*node_list));
 }
 
 void AnfRuntimeAlgorithm::ReorderPosteriorExecList(NotNull<std::vector<CNodePtr> *> node_list) {
@@ -1918,6 +1919,17 @@ void AnfRuntimeAlgorithm::InferShape(const CNodePtr &node) {
   }
   auto eval_result = opt::CppInferShape(primitive, args_spec_list);
   node->set_abstract(eval_result);
+}
+
+void AnfRuntimeAlgorithm::InsertMakeTupleForOutput(NotNull<KernelGraphPtr> root_graph) {
+  auto return_node = root_graph->get_return();
+  MS_EXCEPTION_IF_NULL(return_node);
+  if (return_node->size() <= kReturnDataIndex) {
+    return;
+  }
+  auto make_tuple = root_graph->NewCNode(
+    {NewValueNode(std::make_shared<Primitive>(prim::kPrimMakeTuple->name())), root_graph->output()});
+  root_graph->set_output(make_tuple);
 }
 }  // namespace session
 }  // namespace mindspore

@@ -37,6 +37,10 @@
 #include "ps/util.h"
 #include "ps/ps_context.h"
 #endif
+#ifdef ENABLE_DUMP_IR
+#include "debug/rdr/graph_recorder.h"
+#include "debug/rdr/running_data_recorder.h"
+#endif
 
 namespace mindspore {
 namespace session {
@@ -106,6 +110,17 @@ GraphId CPUSession::CompileGraphImpl(const AnfNodePtrList &lst, const AnfNodePtr
   auto execution_order = graph->execution_order();
   Reorder(&execution_order);
   graph->set_execution_order(execution_order);
+
+#ifdef ENABLE_DUMP_IR
+  std::string name = "graph_build." + std::to_string(graph->graph_id());
+  DumpGraphParams dump_params = {true, static_cast<int>(kWholeStack)};
+  mindspore::RDR::RecordAnfGraph(SubModuleId::SM_SESSION, name, graph, dump_params, ".ir");
+
+  const std::vector<CNodePtr> &exec_order = graph->execution_order();
+  std::string exec_order_name = "graph_exec_order." + std::to_string(graph->graph_id());
+  mindspore::RDR::RecordGraphExecOrder(SubModuleId::SM_SESSION, exec_order_name, exec_order);
+#endif
+
   // runtime init
   if (!runtime_.Init()) {
     MS_LOG(EXCEPTION) << "Kernel runtime init error.";
@@ -191,16 +206,28 @@ void CPUSession::BuildOpImpl(const OpRunInfo &op_run_info, const GraphInfo &grap
   run_op_graphs_[graph_info] = kernel_graph;
 }
 
-void CPUSession::SetOutputFlags(const VectorRef &base_ref, std::vector<tensor::TensorPtr> *outputs_tensors) {
+void CPUSession::SetOutputFlags(const VectorRef &base_ref) {
   for (size_t i = 0; i < base_ref.size(); ++i) {
     if (utils::isa<VectorRef>(base_ref[i])) {
       auto ref_iter = utils::cast<VectorRef>(base_ref[i]);
-      SetOutputFlags(ref_iter, outputs_tensors);
+      SetOutputFlags(ref_iter);
     } else if (utils::isa<tensor::TensorPtr>(base_ref[i])) {
       auto tensor_ptr = utils::cast<std::shared_ptr<tensor::Tensor>>(base_ref[i]);
       tensor_ptr->SetNeedWait(false);
       tensor_ptr->data_sync(false);
-      outputs_tensors->push_back(tensor_ptr);
+    }
+  }
+}
+
+void CPUSession::UpdateDynamicOutputShape(const std::map<tensor::TensorPtr, KernelWithIndex> &tensor_to_node) {
+  for (const auto &tensor_node : tensor_to_node) {
+    if (AnfAlgo::IsDynamicShape(tensor_node.second.first)) {
+      const auto &kernel = tensor_node.second.first;
+      const auto &output_index = tensor_node.second.second;
+      const auto &shape = AnfAlgo::GetOutputInferShape(kernel, output_index);
+      std::vector<int64_t> refresh_shape;
+      (void)std::copy(shape.begin(), shape.end(), std::back_inserter(refresh_shape));
+      tensor_node.first->set_shape(refresh_shape);
     }
   }
 }
@@ -236,9 +263,12 @@ void CPUSession::RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_info,
   if (!ret) {
     MS_LOG(EXCEPTION) << "Run Op failed";
   }
-
-  std::vector<tensor::TensorPtr> output_tensors;
-  SetOutputFlags(*outputs, &output_tensors);
+  UpdateDynamicOutputShape(tensor_to_node);
+  // update output abstract of dynamic op to op_run_info
+  if (op_run_info->is_dynamic_shape) {
+    UpdateOutputAbstract(kernel_graph, op_run_info);
+  }
+  SetOutputFlags(*outputs);
   runtime_.RunOpClearMemory(kernel_graph.get());
   MS_LOG(INFO) << "Run Op end";
 }

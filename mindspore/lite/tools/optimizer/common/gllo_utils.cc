@@ -399,6 +399,24 @@ int CheckIfCNodeIsNull(const CNodePtr &node) {
   return lite::RET_OK;
 }
 
+int CheckIfParameterIsNull(const ParameterPtr &node) {
+  if (node == nullptr) {
+    MS_LOG(ERROR) << "The Parameter is null.";
+    lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
+    return lite::RET_NULL_PTR;
+  }
+  return lite::RET_OK;
+}
+
+int CheckIfValueNodeIsNull(const ValueNodePtr &node) {
+  if (node == nullptr) {
+    MS_LOG(ERROR) << "The ValueNode is null.";
+    lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
+    return lite::RET_NULL_PTR;
+  }
+  return lite::RET_OK;
+}
+
 int CheckIfVarIsNull(const VarPtr &var) {
   if (var == nullptr) {
     MS_LOG(ERROR) << "The Var is null.";
@@ -411,6 +429,15 @@ int CheckIfVarIsNull(const VarPtr &var) {
 int CheckIfNodeIsParam(const AnfNodePtr &node) {
   if (node != nullptr && !utils::isa<ParameterPtr>(node)) {
     MS_LOG(DEBUG) << "The Node is not param.";
+    lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_INVALID_OP_ATTR);
+    return lite::RET_INVALID_OP_ATTR;
+  }
+  return lite::RET_OK;
+}
+
+int CheckIfNodeIsParamOrValue(const AnfNodePtr &node) {
+  if (node == nullptr || (node != nullptr && !utils::isa<ParameterPtr>(node) && !utils::isa<ValueNode>(node))) {
+    MS_LOG(DEBUG) << "The Node is not param or value node.";
     lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_INVALID_OP_ATTR);
     return lite::RET_INVALID_OP_ATTR;
   }
@@ -532,6 +559,31 @@ bool IsParamNode(const BaseRef &n) {
     return false;
   }
   return tensor->data_c() != nullptr;
+}
+
+bool IsParamOrValueNodeWithData(const BaseRef &n) {
+  if (utils::isa<ValueNode>(n)) {
+    auto value_node = utils::cast<ValueNodePtr>(n);
+    auto value = value_node->value();
+    if (value->isa<tensor::Tensor>()) {
+      auto tensor = value->cast<tensor::TensorPtr>();
+      if (tensor == nullptr || tensor->data_c() == nullptr) {
+        return false;
+      }
+      return true;
+    } else {
+      return false;
+    }
+  }
+  if (utils::isa<ParameterPtr>(n)) {
+    auto param = utils::cast<ParameterPtr>(n)->default_param();
+    auto tensor = std::dynamic_pointer_cast<tensor::Tensor>(param);
+    if (tensor == nullptr || tensor->data_c() == nullptr) {
+      return false;
+    }
+    return true;
+  }
+  return false;
 }
 
 bool IsConvNode(const BaseRef &n) {

@@ -57,11 +57,17 @@ int CheckIfAnfNodeIsNull(const AnfNodePtr &node);
 
 int CheckIfCNodeIsNull(const CNodePtr &node);
 
+int CheckIfParameterIsNull(const ParameterPtr &node);
+
+int CheckIfValueNodeIsNull(const ValueNodePtr &node);
+
 int CheckIfVarIsNull(const VarPtr &var);
 
 int CheckInputSize(const CNodePtr &node, int size);
 
 int CheckIfNodeIsParam(const AnfNodePtr &node);
+
+int CheckIfNodeIsParamOrValue(const AnfNodePtr &node);
 
 int CheckLeastInputSize(const CNodePtr &node, int size);
 
@@ -69,6 +75,8 @@ ParameterPtr AddNewBiasNode(float *bias_data, const FuncGraphPtr &func_graph, in
                             const tensor::TensorPtr &weight_tensor);
 
 bool IsParamNode(const BaseRef &n);
+
+bool IsParamOrValueNodeWithData(const BaseRef &n);
 
 bool IsConvNode(const BaseRef &n);
 

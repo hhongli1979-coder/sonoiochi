@@ -96,7 +96,7 @@ NetRunner::~NetRunner() {
 void NetRunner::InitAndFigureInputs() {
   mindspore::lite::Context context;
   context.device_list_[0].device_info_.cpu_device_info_.cpu_bind_mode_ = mindspore::lite::NO_BIND;
-  context.device_list_[0].device_info_.cpu_device_info_.enable_float16_ = true;
+  context.device_list_[0].device_info_.cpu_device_info_.enable_float16_ = false;
   context.device_list_[0].device_type_ = mindspore::lite::DT_CPU;
   context.thread_num_ = 2;
 
@@ -110,6 +110,9 @@ void NetRunner::InitAndFigureInputs() {
   MS_ASSERT(nullptr != session_);
   loop_ = mindspore::session::TrainLoop::CreateTrainLoop(session_);
 
+  if (verbose_) {
+    loop_->SetKernelCallBack(nullptr, after_callback);
+  }
   acc_metrics_ = std::shared_ptr<AccuracyMetrics>(new AccuracyMetrics);
 
   loop_->Init({acc_metrics_.get()});
@@ -123,14 +126,12 @@ void NetRunner::InitAndFigureInputs() {
   w_ = nhwc_input_dims.at(2);
 }
 
-float NetRunner::CalculateAccuracy(int max_test) {
+float NetRunner::CalculateAccuracy(int max_tests) {
   test_ds_ = Mnist(data_dir_ + "/test", "all");
-  //TypeCast typecast_f("float32");
   TypeCast typecast_f(mindspore::DataType::kNumberTypeFloat32);
   Resize resize({h_, w_});
   test_ds_ = test_ds_->Map({&resize, &typecast_f}, {"image"});
 
-  //TypeCast typecast("int32");
   TypeCast typecast(mindspore::DataType::kNumberTypeInt32);
   test_ds_ = test_ds_->Map({&typecast}, {"label"});
   test_ds_ = test_ds_->Batch(batch_size_, true);
@@ -146,16 +147,13 @@ float NetRunner::CalculateAccuracy(int max_test) {
 int NetRunner::InitDB() {
   train_ds_ = Mnist(data_dir_ + "/train", "all");
 
-  //TypeCast typecast_f("float32");
   TypeCast typecast_f(mindspore::DataType::kNumberTypeFloat32);
   Resize resize({h_, w_});
   train_ds_ = train_ds_->Map({&resize, &typecast_f}, {"image"});
 
-  //TypeCast typecast("int32");
   TypeCast typecast(mindspore::DataType::kNumberTypeInt32);
   train_ds_ = train_ds_->Map({&typecast}, {"label"});
 
-  train_ds_ = train_ds_->Shuffle(2);
   train_ds_ = train_ds_->Batch(batch_size_, true);
 
   if (verbose_) {
@@ -177,7 +175,7 @@ int NetRunner::TrainLoop() {
   mindspore::lite::CkptSaver cs(1000, std::string("lenet"), model_);
   Rescaler rescale(255.0);
 
-  loop_->Train(epochs_, train_ds_.get(), {&rescale, &lm, &cs, &am, &step_lr_sched});
+  loop_->Train(epochs_, train_ds_.get(), std::vector<TrainLoopCallBack *>{&rescale, &lm, &cs, &am, &step_lr_sched});
   return 0;
 }
 

@@ -108,6 +108,15 @@ void Debugger::Init(const uint32_t device_id, const std::string device_target) {
   version_ = "1.2.0";
 }
 
+bool IsTypeDebuggerSupported(TypeId type) {
+  if (type < TypeId::kNumberTypeEnd && type > TypeId::kNumberTypeBegin && type != kNumberTypeComplex64) {
+    return true;
+  } else {
+    MS_LOG(WARNING) << "Debugger does not support type id: " << type;
+    return false;
+  }
+}
+
 void Debugger::EnableDebugger() {
   // reset some of the class members
   num_step_ = 0;
@@ -279,6 +288,8 @@ void Debugger::Reset() {
   last_overflow_bin_ = 0;
   overflow_bin_path_.clear();
   stream_task_to_opname_.clear();
+  graph_proto_list_.clear();
+  graph_ptr_list_.clear();
 }
 
 void Debugger::PreExecute(const KernelGraphPtr &graph_ptr, uint32_t graph_sum) {
@@ -344,7 +355,7 @@ void Debugger::PostExecute() {
       if (device_target_ != kGPUDevice) {
         num_step_++;
       }
-      MS_LOG(INFO) << "Debugger suspend at end of step; number of steps executed: " << num_step_;
+
       SendWatchpoints(CheckWatchpoints());
       CommandLoop();
     }
@@ -1141,15 +1152,12 @@ void Debugger::LoadSingleAnfnode(const AnfNodePtr &anf_node, const size_t output
   auto addr = AnfAlgo::GetOutputAddr(anf_node, output_index);
   MS_EXCEPTION_IF_NULL(addr);
   auto type = AnfAlgo::GetOutputInferDataType(anf_node, output_index);
-  if (type == kObjectTypeUMonad || type == kObjectTypeMonad || type == kObjectTypeIOMonad) {
+  if (!IsTypeDebuggerSupported(type)) {
     return;
   }
   auto format = kOpFormat_DEFAULT;
   string tensor_name = node_name + ':' + "0";
-  ShapeVector int_shapes;
-  auto shape = AnfAlgo::GetOutputDeviceShape(anf_node, output_index);
-  (void)std::transform(shape.begin(), shape.end(), std::back_inserter(int_shapes),
-                       [](size_t inner_item) { return SizeToInt(inner_item); });
+  ShapeVector int_shapes = trans::GetRuntimePaddingShape(anf_node, output_index);
   bool keep_prev;
   if (anf_node->isa<Parameter>()) {
     keep_prev = true;
@@ -1206,15 +1214,12 @@ void Debugger::LoadGraphOutputs() {
       auto addr = AnfAlgo::GetOutputAddr(node, j);
       MS_EXCEPTION_IF_NULL(addr);
       auto type = AnfAlgo::GetOutputInferDataType(node, j);
-      if (type == kObjectTypeUMonad || type == kObjectTypeMonad || type == kObjectTypeIOMonad) {
+      if (!IsTypeDebuggerSupported(type)) {
         continue;
       }
       auto format = kOpFormat_DEFAULT;
       string tensor_name = kernel_name + ':' + std::to_string(j);
-      ShapeVector int_shapes;
-      auto shape = AnfAlgo::GetOutputDeviceShape(node, j);
-      (void)std::transform(shape.begin(), shape.end(), std::back_inserter(int_shapes),
-                           [](size_t inner_item) { return SizeToInt(inner_item); });
+      ShapeVector int_shapes = trans::GetRuntimePaddingShape(node, j);
       auto ret = addr->LoadMemToHost(tensor_name, exec_order, format, int_shapes, type, j, false);
       if (!ret) {
         MS_LOG(ERROR) << "LoadMemToHost:"

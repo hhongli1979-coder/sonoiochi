@@ -20,15 +20,16 @@
 #undef __STDC_FORMAT_MACROS
 #include <algorithm>
 #include <utility>
+#ifdef ENABLE_NEON
+#include <arm_neon.h>
+#endif
 #include "src/common/common.h"
 #include "include/ms_tensor.h"
 #include "include/context.h"
 #include "src/runtime/runtime_api.h"
 #include "include/version.h"
 #include "include/model.h"
-#ifdef ENABLE_NEON
-#include <arm_neon.h>
-#endif
+
 namespace mindspore {
 namespace lite {
 static const char *DELIM_COLON = ":";
@@ -182,9 +183,9 @@ int NetTrain::CompareOutput() {
     }
 
     if (flags_->enable_fp16_ && tensor->data_type() == kNumberTypeFloat16) {
-      if (static_cast<int>(size/sizeof(float)) != tensor->ElementsNum()) {
+      if (static_cast<int>(size / sizeof(float)) != tensor->ElementsNum()) {
         MS_LOG(ERROR) << "Output buffer and output file differ by size. Tensor size: " << tensor->Size()
-                      << ", read size: " << size/sizeof(float);
+                      << ", read size: " << size / sizeof(float);
         return RET_ERROR;
       }
     } else {
@@ -195,13 +196,11 @@ int NetTrain::CompareOutput() {
       }
     }
     float bias = 0.f;
-#ifdef ENABLE_NEON
     if (flags_->enable_fp16_ && tensor->data_type() == kNumberTypeFloat16) {
+#ifdef ENABLE_FP16
       bias = CompareData<float16_t>(bin_buf, tensor->ElementsNum(), reinterpret_cast<float16_t *>(outputs));
-    } else {
-#else
-    {
 #endif
+    } else {
       bias = CompareData<float>(bin_buf, tensor->ElementsNum(), reinterpret_cast<float *>(outputs));
     }
     if (bias >= 0) {
@@ -645,6 +644,17 @@ int NetTrain::RunNetTrain() {
       return status;
     }
   }
+  status = CheckExecute(model);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "Run CheckExecute error: " << status;
+    std::cout << "Run CheckExecute error: " << status << std::endl;
+    return status;
+  }
+  return RET_OK;
+}
+
+int NetTrain::CheckExecute(mindspore::lite::Model *model) {
+  int status;
   if (!flags_->export_file_.empty()) {
     auto ret = Model::Export(model, flags_->export_file_.c_str());
     if (ret != RET_OK) {
@@ -662,14 +672,17 @@ int NetTrain::RunNetTrain() {
     }
   } else {
     if (!flags_->inference_file_.empty()) {
-      status = session_->ExportLiteInferenceModel(flags_->inference_file_);
+      auto tick = GetTimeUs();
+      status = session_->ExportInference(flags_->inference_file_);
       if (status != RET_OK) {
         MS_LOG(ERROR) << "Save model error: " << status;
         std::cout << "Save model error: " << status << std::endl;
         return status;
       }
+      std::cout << "ExportInference() execution time is " << GetTimeUs() - tick << "us\n";
       delete session_;
       session_ = nullptr;
+
       status = RunExportedNetLite(flags_->inference_file_ + ".ms");
       if (status != RET_OK) {
         MS_LOG(ERROR) << "Running saved model error: " << status;
@@ -766,7 +779,7 @@ int NetTrain::InitCallbackParameter() {
         case kNumberTypeInt32:
           std::cout << TensorSum<int>(output, tensor_size);
           break;
-#ifdef  ENABLE_FP16
+#ifdef ENABLE_FP16
         case kNumberTypeFloat16:
           std::cout << TensorSum<float16_t>(output, tensor_size);
           break;
