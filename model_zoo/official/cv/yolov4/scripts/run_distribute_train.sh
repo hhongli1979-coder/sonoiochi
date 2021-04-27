@@ -71,13 +71,14 @@ do
     env > env.log
     python train.py \
         --data_dir=$DATASET_PATH \
-        --pretrained_backbone=$PRETRAINED_BACKBONE \
+        --pretrained_checkpoint=$PRETRAINED_BACKBONE \
         --is_distributed=1 \
         --lr=0.012 \
         --t_max=320 \
         --max_epoch=320 \
         --warmup_epochs=20 \
         --per_batch_size=8 \
+        --training_shape=672 \
         --lr_scheduler=cosine_annealing  > log.txt 2>&1 &
     cd ..
 done
