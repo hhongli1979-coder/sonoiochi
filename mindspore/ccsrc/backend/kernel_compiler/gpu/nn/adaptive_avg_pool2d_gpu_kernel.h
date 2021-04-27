@@ -26,12 +26,11 @@
 
 namespace mindspore {
 namespace kernel {
-template <typename T, typename S>
+template <typename T>
 class AdaptiveAvgPool2DKernel : public GpuKernel {
  public:
   AdaptiveAvgPool2DKernel()
       : input_size_(0),
-        outshape_size_(0),
         output_size_(0),
         len(0),
         input_height(0),
@@ -48,32 +47,33 @@ class AdaptiveAvgPool2DKernel : public GpuKernel {
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> & /*workspace*/,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
     T *input_addr = GetDeviceAddress<T>(inputs, 0);
-    S *outshape_addr = GetDeviceAddress<S>(inputs, 1);
     T *output_addr = GetDeviceAddress<T>(outputs, 0);
-
-    output_height = outshape_addr[1];
-    output_width = outshape_addr[0];
 
     ApplyAdaptiveAvgPool2D(size, input_height, input_width, output_height, output_width, input_addr, output_addr,
                  reinterpret_cast<cudaStream_t>(stream_ptr));
-
-//    CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_,
-//                               cudaMemcpyAsync(&output_addr[0], &variable[0], input_size_, cudaMemcpyDeviceToDevice, input_addr, output_addr,
-//                                               reinterpret_cast<cudaStream_t>(stream_ptr)),
-//                               "cudaMemcpyAsync output failed");
 
     return true;
   }
 
   bool Init(const CNodePtr &kernel_node) override {
+    auto shape_addr = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, "output_size");
+    if (shape_addr.size() == 1) {
+      output_height = shape_addr[0];
+      output_width = shape_addr[0];
+    } else if (shape_addr.size() == 2) {
+      output_height = static_cast<uint>(shape_addr[1]);
+      output_width = static_cast<uint>(shape_addr[0]);
+    } else {
+      MS_LOG(ERROR) << "Input Error.";
+    }
+
     size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
-    if (input_num != 2) {
-      MS_LOG(ERROR) << "Input number is " << input_num << ", but adagrad needs 2 inputs.";
+    if (input_num != 1) {
+      MS_LOG(ERROR) << "Input number is " << input_num << ", but adaptive_avg_pool2d needs 1 inputs.";
       return false;
     }
 
     input_size_ = sizeof(T);
-    outshape_size_ = sizeof(S);
     output_size_ = sizeof(T);
 
     auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
@@ -97,13 +97,11 @@ class AdaptiveAvgPool2DKernel : public GpuKernel {
  protected:
   void InitSizeLists() override {
     input_size_list_.push_back(input_size_);
-    input_size_list_.push_back(outshape_size_);
     output_size_list_.push_back(output_size_);
   }
 
  private:
   size_t input_size_;
-  size_t outshape_size_;
   size_t output_size_;
   uint len;
   uint input_height;

@@ -18,23 +18,20 @@
 
 namespace mindspore {
 namespace kernel {
-MS_REG_GPU_KERNEL_TWO(AdaptiveAvgPool2D,
+MS_REG_GPU_KERNEL_ONE(AdaptiveAvgPool2D,
                       KernelAttr()
                         .AddInputAttr(kNumberTypeFloat16)
-                        .AddInputAttr(kNumberTypeInt32)
                         .AddOutputAttr(kNumberTypeFloat16),
-                      AdaptiveAvgPool2DKernel, half, int)
-MS_REG_GPU_KERNEL_TWO(AdaptiveAvgPool2D,
+                      AdaptiveAvgPool2DKernel, half)
+MS_REG_GPU_KERNEL_ONE(AdaptiveAvgPool2D,
                       KernelAttr()
                         .AddInputAttr(kNumberTypeFloat32)
-                        .AddInputAttr(kNumberTypeInt32)
                         .AddOutputAttr(kNumberTypeFloat32),
-                      AdaptiveAvgPool2DKernel, float, int)
-MS_REG_GPU_KERNEL_TWO(AdaptiveAvgPool2D,
+                      AdaptiveAvgPool2DKernel, float)
+MS_REG_GPU_KERNEL_ONE(AdaptiveAvgPool2D,
                       KernelAttr()
                         .AddInputAttr(kNumberTypeFloat64)
-                        .AddInputAttr(kNumberTypeInt32)
                         .AddOutputAttr(kNumberTypeFloat64),
-                      AdaptiveAvgPool2DKernel, double, int)
+                      AdaptiveAvgPool2DKernel, double)
 }  // namespace kernel
 }  // namespace mindspore
