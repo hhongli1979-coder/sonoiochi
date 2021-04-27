@@ -219,13 +219,13 @@ int ConvolutionWinogradFP16CPUKernel::Run() {
     FreeTmpBuffer();
     return RET_ERROR;
   }
-  if (is_trainable() && (IsTrain() || do_repack())) {
+  if (is_trainable() && (IsTrain() || is_repack())) {
     ret = InitWeightBias();
     if (ret != 0) {
       MS_LOG(ERROR) << "ConvolutionWinogradFP16 repack weight failure";
       return RET_ERROR;
     }
-    do_repack_ = false;
+    is_repack_ = false;
   }
   ret = ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_,
                        ConvolutionWinogradFp16Impl, this, thread_count_);
@@ -239,7 +239,7 @@ int ConvolutionWinogradFP16CPUKernel::Run() {
 int ConvolutionWinogradFP16CPUKernel::Eval() {
   LiteKernel::Eval();
   if (is_trainable()) {
-    do_repack_ = true;
+    is_repack_ = true;
   }
   return RET_OK;
 }

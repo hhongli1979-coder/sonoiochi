@@ -107,13 +107,13 @@ static int ConvDwFp16Run(void *cdata, int task_id) {
 }
 
 int ConvolutionDepthwiseFp16CPUKernel::Run() {
-  if (is_trainable() && (IsTrain() || do_repack())) {
+  if (is_trainable() && (IsTrain() || is_repack())) {
     auto ret = InitWeightBias();
     if (ret != 0) {
       MS_LOG(ERROR) << "Convolution depthwise fp16 repack weight failure";
       return RET_ERROR;
     }
-    do_repack_ = false;
+    is_repack_ = false;
   }
   auto ret = ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_, ConvDwFp16Run, this,
                             conv_param_->thread_num_);
@@ -127,7 +127,7 @@ int ConvolutionDepthwiseFp16CPUKernel::Run() {
 int ConvolutionDepthwiseFp16CPUKernel::Eval() {
   LiteKernel::Eval();
   if (is_trainable()) {
-    do_repack_ = true;
+    is_repack_ = true;
   }
   return RET_OK;
 }

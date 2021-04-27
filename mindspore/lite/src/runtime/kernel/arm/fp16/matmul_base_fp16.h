@@ -42,8 +42,8 @@ class MatmulBaseFP16CPUKernel : public LiteKernel {
 
  protected:
   void InitParameter();
-  bool do_repack() { return do_repack_; }
-  bool do_repack_ = false;
+  bool is_repack() { return is_repack_; }
+  bool is_repack_ = false;
 
  private:
   int InitBias();
