@@ -16,6 +16,7 @@
 import os
 import argparse
 import ast
+import time
 import mindspore.nn as nn
 from mindspore import context
 from mindspore.common import set_seed
@@ -31,6 +32,8 @@ from src.crnn import crnn
 from src.crnn_for_train import TrainOneStepCellWithGradClip
 from src.metric import CRNNAccuracy
 from src.eval_callback import EvalCallBack
+
+begin_time = time.time()
 set_seed(1)
 
 parser = argparse.ArgumentParser(description="crnn training")
@@ -71,6 +74,7 @@ def apply_eval(eval_param):
 
 if __name__ == '__main__':
     lr_scale = 1
+    print("line 1, cost time is", time.time() - begin_time, flush=True)
     if args_opt.run_distribute:
         if args_opt.platform == 'Ascend':
             init()
@@ -95,6 +99,7 @@ if __name__ == '__main__':
     dataset = create_dataset(name=args_opt.dataset, dataset_path=args_opt.dataset_path, batch_size=config.batch_size,
                              num_shards=device_num, shard_id=rank, config=config)
     step_size = dataset.get_dataset_size()
+    print("line 2, cost time is", time.time() - begin_time, flush=True)
     # define lr
     lr_init = config.learning_rate
     lr = nn.dynamic_lr.cosine_decay_lr(0.0, lr_init, config.epoch_size * step_size, step_size, config.epoch_size)
@@ -131,4 +136,6 @@ if __name__ == '__main__':
                                      keep_checkpoint_max=config.keep_checkpoint_max)
         ckpt_cb = ModelCheckpoint(prefix="crnn", directory=save_ckpt_path, config=config_ck)
         callbacks.append(ckpt_cb)
+    print("line 3, cost time is", time.time() - begin_time, flush=True)
     model.train(config.epoch_size, dataset, callbacks=callbacks)
+    print("line 4, cost time is", time.time() - begin_time, flush=True)
