@@ -126,20 +126,21 @@ Imagenet 2017和Imagenet 2012 数据集一致
 
 ### 用法
 
-- 晟腾（Ascend）: 
+- 晟腾（Ascend）:
 
 ```python
-  bash run_train.sh Ascend [RANK_TABLE_FILE] [DATASET_PATH] [MLP] [EXTRA][ETRAINED_CKPT_PATH]\（可选)
+  bash run_train.sh Ascend [RANK_TABLE_FILE] [DATASET_PATH] [MLP] [EXTRA][PRETRAINED_CKPT_PATH]\（可选)
 ```
+
 ### 启动
 
-`````python
+```python
   # 训练示例
   # 八卡：
   Ascend: bash run_distribute_train.sh ~/hccl_8p_01234567_127.0.0.1.json /data/imagenet/imagenet_original/train True True
   # 单卡：
   Ascend: python train.py --dataset_path="/data/imagenet/imagenet_original/train" --extra="True" --mlp="True"
-`````
+```
 
 ### 结果
 
