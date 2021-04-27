@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -55,8 +55,8 @@ exit 1
 fi
 export SERVER_ID=0
 ulimit -u unlimited
-export DEVICE_NUM=8
-export RANK_SIZE=8
+export DEVICE_NUM=2
+export RANK_SIZE=2
 rank_start=$((DEVICE_NUM * SERVER_ID))
 first_device=0
 export RANK_TABLE_FILE=$PATH1

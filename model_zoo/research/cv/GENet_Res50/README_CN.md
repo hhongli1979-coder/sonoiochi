@@ -31,7 +31,7 @@
 
 # GENet_Res50概述
 
-GENet_Res50是一个基于GEBlock构建于ResNet50之上的卷积神经网络，可以将ImageNet图像分成1000个目标类，准确率达78.2%。
+GENet_Res50是一个基于GEBlock构建于ResNet50之上的卷积神经网络，可以将ImageNet图像分成1000个目标类，准确率达78.3%。
 
 [论文](https://arxiv.org/abs/1810.12348)
 
@@ -86,7 +86,8 @@ Imagenet 2017和Imagenet 2012 数据集一致
   ├── Readme.md
   ├── scripts
   │   ├──run_distribute_train.sh # 使用昇腾处理器进行八卡训练的shell脚本
-  │   ├──run_eval.sh # 使用昇腾处理器进行评估的单卡shell脚本
+  │   ├──run_train.sh    # 使用昇腾处理器进行单卡训练的shell脚本
+  │   ├──run_eval.sh  # 使用昇腾处理器进行评估的单卡shell脚本
   ├──src
   │   ├──config.py # 参数配置
   │   ├──dataset.py # 创建数据集
@@ -96,6 +97,7 @@ Imagenet 2017和Imagenet 2012 数据集一致
   │   ├──GEBlock.py # GENet_Res50的Block模型
   ├── train.py # 训练脚本
   ├── eval.py # 评估脚本
+  ├── export.py
 ```
 
 ### 脚本参数
@@ -132,7 +134,7 @@ Imagenet 2017和Imagenet 2012 数据集一致
 
 ```python
   八卡：bash run_distribute_train.sh [RANK_TABLE_FILE] [DATASET_PATH] [MLP] [EXTRA][PRETRAINED_CKPT_PATH]\（可选)
-  单卡：python train.py -dataset_path=[path] --extra=[Bool] --mlp=[Bool]
+  单卡：bash run_train.sh [DATASET_PATH] [MLP] [EXTRA] [DEVICE_ID] [PRETRAINED_CKPT_PATH](optional)
 ```
 
 ### 启动
@@ -142,12 +144,12 @@ Imagenet 2017和Imagenet 2012 数据集一致
   # 八卡：
   Ascend: bash run_distribute_train.sh ~/hccl_8p_01234567_127.0.0.1.json /data/imagenet/imagenet_original/train True True
   # 单卡：
-  Ascend: python train.py --dataset_path="/data/imagenet/imagenet_original/train" --extra="True" --mlp="True"
+  Ascend: bash run_train.sh /data/imagenet/imagenet_original/val True True 5
 ```
 
 ### 结果
 
-训练结果保存在示例路径中。检查点默认保存在`./train/device$i/`，训练日志重定向到`./train/device$i/train.log`，内容如下：
+八卡训练结果保存在示例路径中。检查点默认保存在`./train_parallel$i/`，训练日志重定向到`./train/device$i/train.log`，单卡训练结果保存在./train_standalone下，内容如下：
 
 ```python
 epoch: 1 step: 5000, loss is 4.8995576
@@ -245,7 +247,7 @@ result: {'top_5_accuracy': 0.9407852564102565, 'top_1_accuracy': 0.7829727564102
 
 ### 评估性能
 
-| 参数列表 | Resnet50 |
+| 参数列表 | GENet |
 | -------------------------- | ----------------------------- |
 | 模型版本 | V1 |
 | 资源 |  Ascend 910；系统 Euler2.8  |
@@ -254,8 +256,8 @@ result: {'top_5_accuracy': 0.9407852564102565, 'top_1_accuracy': 0.7829727564102
 | 数据集 | ImageNet 2012 |
 | batch_size | 256（1卡） |
 | 输出 | 概率 |
-| 准确率 | θ-：ACC1[77.8%]   θ-：ACC1[78%] θ+：ACC1[78.3%] |
-| 速度 | 5毫秒/步 |
+| 准确率 | θ-：ACC1[77.8%]   θ-：ACC1[78%]  θ+：ACC1[78.3%] |
+| 速度 |  |
 | 总时间 | 3分钟 |
 | 推理模型 ||
 
