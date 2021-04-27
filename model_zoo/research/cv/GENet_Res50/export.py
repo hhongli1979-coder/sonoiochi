@@ -16,7 +16,6 @@
 import argparse
 import numpy as np
 
-import mindspore
 from mindspore import Tensor, context, load_checkpoint, load_param_into_net, export
 from src.GENet import GE_resnet50 as net
 from src.config import config1 as config
@@ -60,6 +59,6 @@ if __name__ == '__main__':
             raise ValueError("Load param into network fail!")
     # export network
     print("============== Starting export ==============")
-    inputs = Tensor(np.ones([1, 3, 224, 224]), mindspore.float32)
+    inputs = Tensor(np.ones([1, 3, 224, 224]))
     export(network, inputs, file_name="GENet_Res50")
     print("============== End export ==============")
