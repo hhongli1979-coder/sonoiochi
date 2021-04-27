@@ -458,7 +458,7 @@ kernel::LiteKernel *Scheduler::FindNpuKernel(const std::vector<Tensor *> &in_ten
   }
 }
 
-bool Scheduler::IsFp16MixPrecisionTrainingBackendKernel(const Model::Node *node) {
+bool Scheduler::IsFp16TrainingKernel(const Model::Node *node) {
   if (node->node_type_ == schema::PrimitiveType_Cast) {
     return false;
   }
@@ -543,7 +543,7 @@ kernel::LiteKernel *Scheduler::FindBackendKernel(const std::vector<Tensor *> &in
 //  }
 #endif
   if ((prefer_data_type == kNumberTypeFloat16 || prefer_data_type == kTypeUnknown) &&
-      ((is_train_session_ == false) || IsFp16MixPrecisionTrainingBackendKernel(node))) {
+      ((is_train_session_ == false) || IsFp16TrainingKernel(node))) {
     kernel = FindCpuKernel(in_tensors, out_tensors, op_parameter, desc, kNumberTypeFloat16);
     if (kernel != nullptr) {
       return kernel;
