@@ -53,16 +53,13 @@ then
     echo "error: PRETRAINED_CKPT_PATH=$PATH3 is not a file"
 exit 1
 fi
-
+export SERVER_ID=0
 ulimit -u unlimited
 export DEVICE_NUM=8
 export RANK_SIZE=8
-export SERVER_ID=0
 rank_start=$((DEVICE_NUM * SERVER_ID))
-
 first_device=0
 export RANK_TABLE_FILE=$PATH1
-
 
 for((i=0; i<${DEVICE_NUM}; i++))
 do

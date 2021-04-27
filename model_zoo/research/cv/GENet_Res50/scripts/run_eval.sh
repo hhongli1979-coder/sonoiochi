@@ -14,9 +14,9 @@
 # limitations under the License.
 # ============================================================================
 
-if [ $# != 4 ]
+if [ $# != 5 ]
 then 
-    echo "Usage: bash run_eval.sh [DATASET_PATH] [CHECKPOINT_PATH] [MLP] [EXTRA]"
+    echo "Usage: bash run_eval.sh [DATASET_PATH] [CHECKPOINT_PATH] [MLP] [EXTRA] [DEVICE_ID]"
 exit 1
 fi
 
@@ -46,7 +46,7 @@ fi
 
 ulimit -u unlimited
 export DEVICE_NUM=1
-export DEVICE_ID=0
+export DEVICE_ID=$5
 export RANK_SIZE=1
 export RANK_ID=0
 
@@ -61,6 +61,6 @@ cp -r ../src ./eval
 cd ./eval || exit
 env > env.log
 echo "start evaluation for device $DEVICE_ID"
-python eval.py --dataset=$2 --dataset_path=$PATH1 --checkpoint_path=$PATH2 --mlp=$3 --extra=$4 &> log &
+python eval.py --dataset_path=$PATH1 --checkpoint_path=$PATH2 --mlp=$3 --extra=$4 &> log &
 
 cd ..
