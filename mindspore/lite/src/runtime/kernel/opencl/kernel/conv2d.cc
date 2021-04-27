@@ -144,7 +144,8 @@ void Conv2DOpenCLKernel::BuildKernel() {
     kernel_name << "_Img";
   }
   ocl_runtime_->LoadSource(program_name, GetActDefines() + conv2d_source);
-  ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name.str());
+  auto build_options_ext = CreateBuildOptionsExtByDType(desc_.data_type);
+  ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name.str(), build_options_ext);
 }
 
 void Conv2DOpenCLKernel::SetBlockSize() {
@@ -254,7 +255,7 @@ void Conv2DOpenCLKernel::InitFilter() {
     packed_filter_ = allocator->Malloc({width, height, dtype});
   } else {
     size = UP_DIV(CO_SLICES_, Ogroup) * KH_ * KW_ * CI_SLICES_ * Ogroup * CI_TILE * CO_TILE * sizeof_FLT_;
-    packed_filter_ = allocator->Malloc(size);
+    packed_filter_ = allocator->Malloc(size, lite::opencl::MemType::BUF);
   }
 
   // rearrange filter
@@ -278,7 +279,7 @@ void Conv2DOpenCLKernel::InitFilter() {
     allocator->UnmapBuffer(packed_filter_);
   }
 
-  FreeTmpWeight(in_tensors_.at(kWeightIndex)->data_c());
+  FreeTmpWeight(in_tensors_.at(kWeightIndex));
 }
 
 void Conv2DOpenCLKernel::InitBias() {
@@ -287,7 +288,7 @@ void Conv2DOpenCLKernel::InitBias() {
   // align bias from C to C4
   auto bias_tensor = in_tensors_.at(2);
   size_t packed_bias_size = UP_ROUND(CO_SLICES_, block_size_.C) * CO_TILE * sizeof_FLT_;
-  packed_bias_ = allocator->Malloc(packed_bias_size);
+  packed_bias_ = allocator->Malloc(packed_bias_size, lite::opencl::MemType::BUF);
 
   allocator->MapBuffer(packed_bias_, CL_MAP_WRITE, nullptr, true);
   memset(packed_bias_, 0x00, packed_bias_size);
@@ -315,7 +316,7 @@ void Conv2DOpenCLKernel::InitBias() {
     }
   }
   allocator->UnmapBuffer(packed_bias_);
-  FreeTmpWeight(in_tensors_.at(kBiasIndex)->data_c());
+  FreeTmpWeight(in_tensors_.at(kBiasIndex));
 }
 
 void Conv2DOpenCLKernel::SetConstArgs() {
@@ -473,7 +474,7 @@ bool UseWinograd4x4To6x6(const ConvParameter *param, const std::vector<lite::Ten
 
 kernel::LiteKernel *OpenCLConv2DCreator(const std::vector<lite::Tensor *> &inputs,
                                         const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
-                                        const lite::InnerContext *ctx, const kernel::KernelKey &desc) {
+                                        const lite::Context *ctx, const kernel::KernelKey &desc) {
   MS_ASSERT(!inputs.empty());
   MS_ASSERT(!outputs.empty());
   MS_ASSERT(opParameter);
@@ -484,7 +485,8 @@ kernel::LiteKernel *OpenCLConv2DCreator(const std::vector<lite::Tensor *> &input
 
   // case 1: depthwise conv2d
   if (group == input_channel && group == output_channel) {
-    return OpenCLKernelCreator<DepthwiseConv2dOpenCLKernel>(inputs, outputs, opParameter, ctx, desc);
+    return OpenCLKernelCreator<DepthwiseConv2dOpenCLKernel>(inputs, outputs, opParameter,
+                                                            static_cast<const lite::InnerContext *>(ctx), desc);
   }
 
   // case 2: group conv2d
@@ -499,7 +501,8 @@ kernel::LiteKernel *OpenCLConv2DCreator(const std::vector<lite::Tensor *> &input
   bool infer_shape_done = opParameter->infer_flag_;
   if (infer_shape_done && UseFcReplaceConv(inputs, outputs, conv_param)) {
     auto *fc_param = CreateFcParam(conv_param, inputs);
-    kernel = new (std::nothrow) FullConnectionOpenCLKernel(fc_param, inputs, outputs, ctx);
+    kernel = new (std::nothrow)
+      FullConnectionOpenCLKernel(fc_param, inputs, outputs, static_cast<const lite::InnerContext *>(ctx));
     if (kernel == nullptr) {
       MS_LOG(ERROR) << "Create FullConnection kernel failed.";
       free(fc_param);
@@ -512,10 +515,11 @@ kernel::LiteKernel *OpenCLConv2DCreator(const std::vector<lite::Tensor *> &input
   } else {
     if (infer_shape_done && UseWinograd4x4To6x6(conv_param, inputs, outputs)) {
       MS_LOG(DEBUG) << "use Winograd algorithm.";
-      kernel =
-        new (std::nothrow) WinogradOpenCLKernel(reinterpret_cast<OpParameter *>(conv_param), inputs, outputs, ctx);
+      kernel = new (std::nothrow) WinogradOpenCLKernel(reinterpret_cast<OpParameter *>(conv_param), inputs, outputs,
+                                                       static_cast<const lite::InnerContext *>(ctx));
     } else {
-      kernel = new (std::nothrow) Conv2DOpenCLKernel(reinterpret_cast<OpParameter *>(conv_param), inputs, outputs, ctx);
+      kernel = new (std::nothrow) Conv2DOpenCLKernel(reinterpret_cast<OpParameter *>(conv_param), inputs, outputs,
+                                                     static_cast<const lite::InnerContext *>(ctx));
     }
     if (kernel == nullptr) {
       MS_LOG(ERROR) << "Create Convolution kernel failed.";

@@ -207,6 +207,8 @@ union PrimitiveType {
     ResizeGrad,
     Splice,
     LogSoftmax,
+    Call,
+    Custom,
 }
 
 table Abs {
@@ -841,7 +843,7 @@ table Rsqrt {
 }
 
 table QuantDTypeCast {
-    src_t: long; // deprecated
+    src_t: long;
     dst_t: long;
 }
 
@@ -1098,4 +1100,12 @@ table Splice {
 
 table LogSoftmax {
     axis: long;
+}
+
+table Call {
+}
+
+table Custom {
+    type: string;
+    attr: [Attribute];
 }

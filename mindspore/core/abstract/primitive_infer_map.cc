@@ -77,7 +77,6 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimBroadcastShape, {InferImplBroadCastShape, nullptr, true}},
     {prim::kPrimUnique, {InferImplUnique, nullptr, true}},
     {prim::kPrimUniqueGrad, {InferImplUniqueGrad, nullptr, true}},
-    {prim::kPrimGather, {InferImplGatherV2, nullptr, true}},
     {prim::kPrimEmbeddingLookup, {InferImplEmbeddingLookup, nullptr, true}},
     {prim::kPrimSparseGatherV2, {InferImplGatherV2, nullptr, true}},
     {prim::kPrimUnsortedSegmentMax, {InferImplUnsortedSegmentMax, nullptr, true}},
@@ -133,6 +132,8 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimSparseApplyProximalAdagrad, {InferImplSparseApplyProximalAdagrad, nullptr, true}},
     {prim::kPrimSGD, {InferImplSGD, nullptr, true}},
     {prim::kPrimCTCGreedyDecoder, {InferImplCTCGreedyDecoder, nullptr, true}},
+    {prim::kPrimHSigmoid, {InferImplHSigmoid, nullptr, true}},
+    {prim::kPrimHSigmoidGrad, {InferImplHSigmoidGrad, nullptr, true}},
     // Others
     {prim::kPrimIdentity, {InferImplIdentity, nullptr, true}},
     {prim::kPrimLoad, {InferImplLoad, nullptr, true}},

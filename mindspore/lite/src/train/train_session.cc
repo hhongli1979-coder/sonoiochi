@@ -57,6 +57,7 @@ static kernel::LiteKernel *TSFindKernel(const std::vector<kernel::LiteKernel *> 
   return *it;
 }
 TrainSession::TrainSession() {
+  is_train_session_ = true;
 #ifdef ENABLE_V0
   if (VersionManager::GetInstance()->CheckV0Schema()) {
     kernel::PopulateTrainV0Parameters();
@@ -153,9 +154,7 @@ int TrainSession::RunGraph(const KernelCallBack &before, const KernelCallBack &a
     MS_LOG(ERROR) << "CheckInputs failed";
     return ret;
   }
-  for (auto out_tensor : outputs_) {  // increase RefCount of output tensors, such that Run will not free them
-    out_tensor->set_ref_count(out_tensor->ref_count() + 1);
-  }
+
   for (auto *kernel : run_kernel) {
     MS_ASSERT(nullptr != kernel);
     ret = kernel->PreProcess();
@@ -239,6 +238,7 @@ void TrainSession::CompileEvalOutputs() {
         if (eval_output_node_map_.find(in_kernel->name()) == eval_output_node_map_.end()) {
           auto *ms_tensor = in_kernel->out_tensors().at(0);
           if (ms_tensor != nullptr) {
+            ms_tensor->set_init_ref_count(ms_tensor->init_ref_count() + 1);
             eval_output_node_map_[in_kernel->name()].emplace_back(ms_tensor);
             auto index = TSFindTensor(tensors_, ms_tensor);
             if (index != tensors_.size()) {

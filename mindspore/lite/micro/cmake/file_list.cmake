@@ -133,7 +133,6 @@ set(LITE_SRC
         ${LITE_DIR}/src/common/tensor_util.cc
         ${LITE_DIR}/src/runtime/infer_manager.cc
         ${LITE_DIR}/src/lite_model.cc
-        ${LITE_DIR}/src/sub_graph_split.cc
         ${LITE_DIR}/src/tensorlist.cc
         ${LITE_DIR}/src/tensor.cc
         ${LITE_DIR}/src/weight_decoder.cc
@@ -153,6 +152,7 @@ set(LITE_SRC
         ${LITE_DIR}/src/ops/populate/full_connection_populate.cc
         ${LITE_DIR}/src/ops/populate/pooling_populate.cc
         ${LITE_DIR}/src/ops/populate/quant_dtype_cast_populate.cc
+        ${LITE_DIR}/src/ops/populate/reduce_populate.cc
         ${LITE_DIR}/src/ops/populate/resize_populate.cc
         ${LITE_DIR}/src/ops/populate/reshape_populate.cc
         ${LITE_DIR}/src/ops/populate/batch_norm_populate.cc

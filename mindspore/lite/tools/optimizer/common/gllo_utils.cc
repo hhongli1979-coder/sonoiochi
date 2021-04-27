@@ -22,6 +22,8 @@
 #include <string>
 #include "Eigen/Core"
 #include "ops/fusion/conv2d_fusion.h"
+#include "ops/transpose.h"
+#include "ops/tuple_get_item.h"
 #include "src/common/common.h"
 #include "tools/common/tensor_util.h"
 #include "frontend/operator/ops.h"
@@ -397,6 +399,24 @@ int CheckIfCNodeIsNull(const CNodePtr &node) {
   return lite::RET_OK;
 }
 
+int CheckIfParameterIsNull(const ParameterPtr &node) {
+  if (node == nullptr) {
+    MS_LOG(ERROR) << "The Parameter is null.";
+    lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
+    return lite::RET_NULL_PTR;
+  }
+  return lite::RET_OK;
+}
+
+int CheckIfValueNodeIsNull(const ValueNodePtr &node) {
+  if (node == nullptr) {
+    MS_LOG(ERROR) << "The ValueNode is null.";
+    lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
+    return lite::RET_NULL_PTR;
+  }
+  return lite::RET_OK;
+}
+
 int CheckIfVarIsNull(const VarPtr &var) {
   if (var == nullptr) {
     MS_LOG(ERROR) << "The Var is null.";
@@ -409,6 +429,15 @@ int CheckIfVarIsNull(const VarPtr &var) {
 int CheckIfNodeIsParam(const AnfNodePtr &node) {
   if (node != nullptr && !utils::isa<ParameterPtr>(node)) {
     MS_LOG(DEBUG) << "The Node is not param.";
+    lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_INVALID_OP_ATTR);
+    return lite::RET_INVALID_OP_ATTR;
+  }
+  return lite::RET_OK;
+}
+
+int CheckIfNodeIsParamOrValue(const AnfNodePtr &node) {
+  if (node == nullptr || (node != nullptr && !utils::isa<ParameterPtr>(node) && !utils::isa<ValueNode>(node))) {
+    MS_LOG(DEBUG) << "The Node is not param or value node.";
     lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_INVALID_OP_ATTR);
     return lite::RET_INVALID_OP_ATTR;
   }
@@ -530,6 +559,31 @@ bool IsParamNode(const BaseRef &n) {
     return false;
   }
   return tensor->data_c() != nullptr;
+}
+
+bool IsParamOrValueNodeWithData(const BaseRef &n) {
+  if (utils::isa<ValueNode>(n)) {
+    auto value_node = utils::cast<ValueNodePtr>(n);
+    auto value = value_node->value();
+    if (value->isa<tensor::Tensor>()) {
+      auto tensor = value->cast<tensor::TensorPtr>();
+      if (tensor == nullptr || tensor->data_c() == nullptr) {
+        return false;
+      }
+      return true;
+    } else {
+      return false;
+    }
+  }
+  if (utils::isa<ParameterPtr>(n)) {
+    auto param = utils::cast<ParameterPtr>(n)->default_param();
+    auto tensor = std::dynamic_pointer_cast<tensor::Tensor>(param);
+    if (tensor == nullptr || tensor->data_c() == nullptr) {
+      return false;
+    }
+    return true;
+  }
+  return false;
 }
 
 bool IsConvNode(const BaseRef &n) {
@@ -1350,6 +1404,28 @@ ParameterPtr BuildFloatValueParameterNode(const FuncGraphPtr &func_graph, const 
     return nullptr;
   }
   return param_node;
+}
+
+CNodePtr GenTransposeNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input_node, const std::vector<int> &perm,
+                          const std::string &cnode_name) {
+  MS_ASSERT(func_graph != nullptr && input_node != nullptr);
+  auto perm_node = BuildIntVecParameterNode(func_graph, perm, cnode_name + "_perm");
+  MS_ASSERT(perm_node != nullptr);
+  auto trans_prim = std::make_shared<ops::Transpose>();
+  MS_ASSERT(trans_prim != nullptr);
+  auto cnode = func_graph->NewCNode(trans_prim, {input_node, perm_node});
+  MS_ASSERT(cnode != nullptr);
+  cnode->set_fullname_with_scope(cnode_name);
+  return cnode;
+}
+
+CNodePtr GenTupleGetItemNode(const FuncGraphPtr &func_graph, const CNodePtr &input, size_t index) {
+  MS_ASSERT(func_graph != nullptr && input != nullptr);
+  auto tuple_get_item_prim = std::make_shared<ops::TupleGetItem>();
+  auto second_input = NewValueNode(MakeValue<int>(index));
+  auto tuple_cnode = func_graph->NewCNode(tuple_get_item_prim, {input, second_input});
+  tuple_cnode->set_fullname_with_scope(input->fullname_with_scope() + "_getitem_" + std::to_string(index));
+  return tuple_cnode;
 }
 }  // namespace opt
 }  // namespace mindspore

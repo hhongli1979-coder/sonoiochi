@@ -269,9 +269,13 @@ void PynativeInfer(const PrimitivePyPtr &prim, const py::list &py_args, OpExecIn
   MS_LOG(DEBUG) << "Prim " << prim->name() << " infer result " << op_exec_info->abstract->ToString();
 }
 
-std::string GetSingleOpGraphInfo(const OpExecInfoPtr &op_exec_info,
-                                 const std::vector<tensor::TensorPtr> &input_tensors) {
+std::string GetSingleOpGraphInfo(const OpExecInfoPtr &op_exec_info, const std::vector<tensor::TensorPtr> &input_tensors,
+                                 const std::vector<int64_t> &tensors_mask) {
   MS_EXCEPTION_IF_NULL(op_exec_info);
+  if (input_tensors.size() != tensors_mask.size()) {
+    MS_LOG(EXCEPTION) << "Input tensors size " << input_tensors.size() << " should be equal to tensors mask size "
+                      << tensors_mask.size();
+  }
   std::string graph_info;
   // get input tensor info
   for (size_t index = 0; index < input_tensors.size(); ++index) {
@@ -292,7 +296,7 @@ std::string GetSingleOpGraphInfo(const OpExecInfoPtr &op_exec_info,
       (void)graph_info.append(std::dynamic_pointer_cast<device::DeviceAddress>(tensor_addr)->format());
       graph_info += "_";
     }
-    if (static_cast<int64_t>(op_exec_info->inputs_mask[index]) == kValueNodeTensorMask) {
+    if (tensors_mask[index] == kValueNodeTensorMask) {
       if (input_tensors[index]->Dtype()->type_id() == kNumberTypeInt64) {
         (void)graph_info.append(std::to_string(*reinterpret_cast<int *>(input_tensors[index]->data_c())));
         graph_info += "_";
@@ -689,18 +693,23 @@ OpExecInfoPtr ForwardExecutor::GenerateOpExecInfo(const py::args &args) {
     }
     grad()->op_index_map()[op_name]++;
   }
-  auto prim = py::cast<PrimitivePyPtr>(args[PY_PRIM]);
-  MS_EXCEPTION_IF_NULL(prim);
+  auto adapter = py::cast<PrimitivePyAdapterPtr>(args[PY_PRIM]);
+  MS_EXCEPTION_IF_NULL(adapter);
+  auto prim = adapter->attached_primitive();
+  if (prim == nullptr) {
+    prim = std::make_shared<PrimitivePy>(args[PY_PRIM], adapter);
+    adapter->set_attached_primitive(prim);
+  }
+
   if (!prim->HasPyObj()) {
     MS_LOG(EXCEPTION) << "Pyobj is empty";
   }
   op_exec_info->py_primitive = prim;
-  op_exec_info->op_attrs = py::getattr(args[PY_PRIM], "attrs");
   op_exec_info->op_inputs = args[PY_INPUTS];
   return op_exec_info;
 }
 
-bool ForwardExecutor::FindOpMask(py::object obj, std::vector<int64_t> *op_masks, std::string id) {
+bool ForwardExecutor::FindOpMask(py::object obj, std::vector<int64_t> *op_masks, const std::string &id) {
   bool op_mask = false;
   auto temp = op_mask_map_.find(id);
   if (temp != op_mask_map_.end()) {
@@ -1498,7 +1507,7 @@ py::object ForwardExecutor::RunOpInMs(const OpExecInfoPtr &op_exec_info, Pynativ
   ConstructInputTensor(op_exec_info, &tensors_mask, &input_tensors);
   ConvertAttrToUnifyMindIR(op_exec_info);
   // get graph info for checking it whether existing in the cache
-  std::string graph_info = GetSingleOpGraphInfo(op_exec_info, input_tensors);
+  std::string graph_info = GetSingleOpGraphInfo(op_exec_info, input_tensors, tensors_mask);
 #if defined(__APPLE__)
   session::OpRunInfo op_run_info = {op_exec_info->op_name,
                                     op_exec_info->py_primitive,
@@ -3264,10 +3273,7 @@ void PynativeExecutor::NewGraph(const py::object &cell, const py::args &args) {
 void PynativeExecutor::EndGraph(const py::object &cell, const py::object &out, const py::args &args) {
   MS_LOG(DEBUG) << "Enter end graph process.";
   py::object *ret = nullptr;
-  auto &mem_cleaner = pipeline::Resource::mem_cleaner();
-  mem_cleaner.EnterPynativeEndGraphProcess();
   PynativeExecutorTry(grad_executor()->LinkGraph, ret, cell, out, args);
-  mem_cleaner.LeavePynativeEndGraphProcess();
   MS_LOG(DEBUG) << "Leave end graph process.";
 }
 
@@ -3289,7 +3295,6 @@ void PynativeExecutor::EnterConstruct(const py::object &cell) {
     return;
   }
   py_top_cell_ = cell.ptr();
-  pipeline::Resource::mem_cleaner().EnterPynativeConstructProcess();
   MS_LOG(DEBUG) << "Enter construct process.";
 }
 
@@ -3298,7 +3303,6 @@ void PynativeExecutor::LeaveConstruct(const py::object &cell) {
     return;
   }
   py_top_cell_ = nullptr;
-  pipeline::Resource::mem_cleaner().LeavePynativeConstructProcess();
   MS_LOG(DEBUG) << "Leave construct process.";
 }
 

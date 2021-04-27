@@ -39,6 +39,10 @@ int ArithmeticInferShape(const TensorC *const *inputs, size_t inputs_size, Tenso
   size_t input_shape1_size = input1->shape_size_;
   output->format_ = input0->format_;
   output->data_type_ = input0->data_type_;
+  if ((input0->data_type_ == kNumberTypeInt8) && (input1->data_type_ == kNumberTypeFloat32)) {
+    output->data_type_ = input1->data_type_;
+  }
+
   if (!parameter->infer_flag_) {
     return NNACL_INFER_INVALID;
   }
@@ -62,7 +66,6 @@ int ArithmeticInferShape(const TensorC *const *inputs, size_t inputs_size, Tenso
       }
       in_shape1_[i] = input_shape1[i];
     }
-    // format = input0->format();
   } else if (input_shape0_size > input_shape1_size) {
     ndim_ = input_shape0_size;
     int fill_dim_num = input_shape0_size - input_shape1_size;

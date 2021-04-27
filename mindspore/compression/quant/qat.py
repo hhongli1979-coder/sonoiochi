@@ -316,7 +316,7 @@ class QuantizationAwareTraining(Quantizer):
                                                                 dilation=conv_inner.dilation,
                                                                 group=conv_inner.group,
                                                                 eps=bn_inner.eps,
-                                                                momentum=bn_inner.momentum,
+                                                                momentum=1 - bn_inner.momentum,
                                                                 has_bias=conv_inner.has_bias,
                                                                 bias_init=conv_inner.bias_init,
                                                                 quant_config=self.quant_config,
@@ -332,14 +332,14 @@ class QuantizationAwareTraining(Quantizer):
                                                          dilation=conv_inner.dilation,
                                                          group=conv_inner.group,
                                                          eps=bn_inner.eps,
-                                                         momentum=bn_inner.momentum,
+                                                         momentum=1 - bn_inner.momentum,
                                                          has_bias=conv_inner.has_bias,
                                                          bias_init=conv_inner.bias_init,
                                                          freeze_bn=self.freeze_bn,
                                                          quant_config=self.quant_config,
                                                          quant_dtype=self.weight_dtype,
                                                          fake=True)
-                # change original network BatchNormal OP parameters to quant network
+                # change original network Batch Normalization OP parameters to quant network
                 conv_inner.gamma = subcell.batchnorm.gamma
                 conv_inner.beta = subcell.batchnorm.beta
                 conv_inner.moving_mean = subcell.batchnorm.moving_mean
@@ -358,12 +358,12 @@ class QuantizationAwareTraining(Quantizer):
                                                             dilation=conv_inner.dilation,
                                                             group=conv_inner.group,
                                                             eps=bn_inner.eps,
-                                                            momentum=bn_inner.momentum,
+                                                            momentum=1 - bn_inner.momentum,
                                                             has_bias=conv_inner.has_bias,
                                                             bias_init=conv_inner.bias_init,
                                                             quant_config=self.quant_config,
                                                             quant_dtype=self.weight_dtype)
-                # change original network BatchNormal OP parameters to quant network
+                # change original network Batch Normalization OP parameters to quant network
                 conv_inner.batchnorm.gamma = subcell.batchnorm.gamma
                 conv_inner.batchnorm.beta = subcell.batchnorm.beta
                 conv_inner.batchnorm.moving_mean = subcell.batchnorm.moving_mean
