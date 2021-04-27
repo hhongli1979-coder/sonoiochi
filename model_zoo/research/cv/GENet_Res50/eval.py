@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-"""train resnet."""
+"""train GENet."""
 import os
 import argparse
 from mindspore import context
@@ -21,7 +21,6 @@ from mindspore.train.model import Model
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
 from src.CrossEntropySmooth import CrossEntropySmooth
 from src.GENet import GE_resnet50 as Net
-from src.config import config
 from src.dataset import create_dataset
 
 parser = argparse.ArgumentParser(description='Image classification')
@@ -34,6 +33,15 @@ parser.add_argument('--extra', type=str, default="False",
 parser.add_argument('--mlp', type=str, default="True",
                     help='bottleneck . whether to use 1*1 conv')
 args_opt = parser.parse_args()
+
+if args_opt.extra.lower() == "false":
+    from src.config import config3 as config
+else:
+    if args_opt.mlp.lower() == "false":
+        from src.config import config2 as config
+    else:
+        from src.config import config1 as config
+
 set_seed(1)
 
 def trans_char_to_bool(str_):

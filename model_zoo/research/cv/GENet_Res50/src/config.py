@@ -21,7 +21,7 @@ cfg = ed({
     'optimizer': 'Momentum',
     })
 
-config = ed({
+config1 = ed({
     "class_num": 1000,
     "batch_size": 256,
     "loss_scale": 1024,
@@ -30,9 +30,49 @@ config = ed({
     "epoch_size": 150,
     "pretrain_epoch_size": 0,
     "save_checkpoint": True,
-    "save_checkpoint_epochs": 10,
+    "save_checkpoint_epochs": 5,
     "keep_checkpoint_max": 5,
     "decay_mode": "linear",
+    "save_checkpoint_path": "./checkpoints",
+    "hold_epochs": 0,
+    "use_label_smooth": True,
+    "label_smooth_factor": 0.1,
+    "lr_init": 0.8,
+    "lr_end": 0.0
+})
+
+config2 = ed({
+    "class_num": 1000,
+    "batch_size": 256,
+    "loss_scale": 1024,
+    "momentum": 0.9,
+    "weight_decay": 1e-4,
+    "epoch_size": 150,
+    "pretrain_epoch_size": 0,
+    "save_checkpoint": True,
+    "save_checkpoint_epochs": 5,
+    "keep_checkpoint_max": 5,
+    "decay_mode": "linear",
+    "save_checkpoint_path": "./checkpoints",
+    "hold_epochs": 0,
+    "use_label_smooth": True,
+    "label_smooth_factor": 0.1,
+    "lr_init": 0.8,
+    "lr_end": 0.0
+})
+
+config3 = ed({
+    "class_num": 1000,
+    "batch_size": 256,
+    "loss_scale": 1024,
+    "momentum": 0.9,
+    "weight_decay": 1e-4,
+    "epoch_size": 220,
+    "pretrain_epoch_size": 0,
+    "save_checkpoint": True,
+    "save_checkpoint_epochs": 5,
+    "keep_checkpoint_max": 5,
+    "decay_mode": "cosine",
     "save_checkpoint_path": "./checkpoints",
     "hold_epochs": 0,
     "use_label_smooth": True,

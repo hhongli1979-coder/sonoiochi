@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-"""train resnet."""
+"""train GENet."""
 import os
 import argparse
 from mindspore import context
@@ -33,7 +33,6 @@ from src.CrossEntropySmooth import CrossEntropySmooth
 from src.GENet import GE_resnet50 as net
 from src.lr_generator import get_lr
 from src.dataset import create_dataset
-from src.config import config
 
 parser = argparse.ArgumentParser(description='Image classification')
 
@@ -41,11 +40,19 @@ parser.add_argument('--dataset_path', type=str, default=None, help='Dataset path
 parser.add_argument('--device_target', type=str, default='Ascend', choices=("Ascend", "GPU", "CPU"),
                     help="Device target, support Ascend, GPU and CPU.")
 parser.add_argument('--pre_trained', type=str, default=None, help='Pretrained checkpoint path')
-parser.add_argument('--extra', type=str, default="False",
+parser.add_argument('--extra', type=str, default="True",
                     help='whether to use Depth-wise conv to down sample')
 parser.add_argument('--mlp', type=str, default="True", help='bottleneck . whether to use 1*1 conv')
-
 args_opt = parser.parse_args()
+
+if args_opt.extra.lower() == "false":
+    from src.config import config3 as config
+else:
+    if args_opt.mlp.lower() == "false":
+        from src.config import config2 as config
+    else:
+        from src.config import config1 as config
+
 set_seed(1)
 
 def filter_checkpoint_parameter_by_list(origin_dict, param_filter):

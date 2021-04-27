@@ -37,6 +37,8 @@ GENet_Res50是一个基于GEBlock构建于ResNet50之上的卷积神经网络，
 
 ## 模型架构
 
+在对应的代码实现中, extra设为False时对应GEθ-结构，extra为True时，mlp=False则对应GEθ结构，mlp=True则对应GEθ+结构。
+
 GENet_Res50总体网络架构如下:
 
 [链接](https://arxiv.org/abs/1810.12348)
@@ -80,7 +82,7 @@ Imagenet 2017和Imagenet 2012 数据集一致
 ## 脚本和样例代码
 
 ```python
-├── resnet50_quant
+├── GENet_Res50
   ├── Readme.md
   ├── scripts
   │   ├──run_distribute_train.sh # 使用昇腾处理器进行八卡训练的shell脚本
@@ -129,7 +131,8 @@ Imagenet 2017和Imagenet 2012 数据集一致
 - 晟腾（Ascend）:
 
 ```python
-  bash run_train.sh Ascend [RANK_TABLE_FILE] [DATASET_PATH] [MLP] [EXTRA][PRETRAINED_CKPT_PATH]\（可选)
+  八卡：bash run_distribute_train.sh [RANK_TABLE_FILE] [DATASET_PATH] [MLP] [EXTRA][PRETRAINED_CKPT_PATH]\（可选)
+  单卡：python train.py -dataset_path=[path] --extra=[Bool] --mlp=[Bool]
 ```
 
 ### 启动
@@ -160,14 +163,14 @@ epoch: 5 step: 5000, loss is 3.1978393
 
 使用python或shell脚本开始训练。shell脚本的使用方法如下：
 
-- 昇腾（Ascend）：bash run_eval.sh [DATASET_PATH] [CHECKPOINT_PATH] [MLP] [EXTRA]
+- 昇腾（Ascend）：bash run_eval.sh [DATASET_PATH] [CHECKPOINT_PATH] [MLP] [EXTRA] [DEVICE_ID]
 
 ### 启动
 
 ```shell
 # 推理示例
   shell:
-      Ascend: sh run_eval.sh Ascend ~/imagenet/val/ ~/train/GENet-150_625.ckpt
+      Ascend: sh run_eval.sh Ascend ~/imagenet/val/ ~/train/GENet-150_625.ckpt True True 0
 ```
 
 > 训练过程中可以生成检查点。
@@ -199,8 +202,8 @@ result: {'top_5_accuracy': 0.9407852564102565, 'top_1_accuracy': 0.7829727564102
 | 输出 | ckpt file |
 | 损失 | 1.6 |
 | 准确率 |77.8%|
-| 总时长 | 6h |
-| 参数(M) | batch_size=256, epoch=150 |
+| 总时长 | 8h |
+| 参数(M) | batch_size=256, epoch=220 |
 | 微调检查点 ||
 | 推理模型 ||
 
@@ -234,7 +237,7 @@ result: {'top_5_accuracy': 0.9407852564102565, 'top_1_accuracy': 0.7829727564102
 | 损失函数 | SoftmaxCrossEntropy |
 | 输出 | ckpt file |
 | 损失 | 1.6 |
-| 准确率 |78.2%|
+| 准确率 |78.3%|
 | 总时长 | 19h |
 | 参数(M) | batch_size=256, epoch=150 |
 | 微调检查点 ||
@@ -251,7 +254,7 @@ result: {'top_5_accuracy': 0.9407852564102565, 'top_1_accuracy': 0.7829727564102
 | 数据集 | ImageNet 2012 |
 | batch_size | 256（1卡） |
 | 输出 | 概率 |
-| 准确率 | θ-：ACC1[77.8%]   θ-：ACC1[78%] θ+：ACC1[78.2%] |
+| 准确率 | θ-：ACC1[77.8%]   θ-：ACC1[78%] θ+：ACC1[78.3%] |
 | 速度 | 5毫秒/步 |
 | 总时间 | 3分钟 |
 | 推理模型 ||
