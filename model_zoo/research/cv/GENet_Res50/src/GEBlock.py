@@ -71,7 +71,7 @@ class GEBlock(nn.Cell):
                                            stride=2,
                                            pad_mode="same"),
                                  nn.BatchNorm2d(out_channel)])
-                spatial//=2
+                spatial //= 2
 
             cellList.extend([nn.Conv2d(in_channels=out_channel,
                                        out_channels=out_channel,
