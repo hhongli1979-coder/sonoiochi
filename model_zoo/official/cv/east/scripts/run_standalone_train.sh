@@ -66,6 +66,10 @@ python train.py \
     --is_distributed=0 \
     --lr=0.001 \
     --max_epoch=600 \
+<<<<<<< HEAD
     --per_batch_size=8 \
+=======
+    --per_batch_size=24 \
+>>>>>>> 3125b467ba (add)
     --lr_scheduler=my_lr  > log.txt 2>&1 &
 cd ..

@@ -59,7 +59,11 @@ parser.add_argument(
     help='Train dataset directory.')
 parser.add_argument(
     '--per_batch_size',
+<<<<<<< HEAD
     default=8,
+=======
+    default=24,
+>>>>>>> 3125b467ba (add)
     type=int,
     help='Batch size for Training. Default: 8.')
 parser.add_argument(
