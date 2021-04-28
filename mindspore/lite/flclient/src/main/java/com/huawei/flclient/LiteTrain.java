@@ -50,7 +50,7 @@ public class LiteTrain {
     }
 
     public int trainAlbert(int batchSize, int epoches, int earlyStopMod) {
-        return NativeTrain.trainFromBuffer(sessionPtr, batchSize,epoches, earlyStopMod);
+        return NativeTrain.trainFromBuffer(sessionPtr, batchSize, epoches, earlyStopMod);
     }
 
     public float infer() {
@@ -62,11 +62,11 @@ public class LiteTrain {
     }
 
     public int getInferLabel(String input_str,String vocab_file) {
-        return NativeTrain.getInferLabel(sessionPtr,input_str,vocab_file);
+        return NativeTrain.getInferLabel(sessionPtr, input_str, vocab_file);
     }
 
-    public int getInferLabelFromVocab(String input_str,String[] vocab_arr) {
-        return NativeTrain.getInferLabelFromVocab(sessionPtr,input_str,vocab_arr);
+    public int getInferLabelFromVocab(String input_str,String[] vocab_arr, int topK) {
+        return NativeTrain.getInferLabelFromVocab(sessionPtr, input_str, vocab_arr, topK);
     }
 
     public Map<String, float[]> getFeaturesMap() {

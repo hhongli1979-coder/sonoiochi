@@ -25,7 +25,7 @@ import java.util.Map;
 
 public  class NativeTrain {
     static {
-        System.loadLibrary("fl");
+        System.loadLibrary("mindspore-lite-jni");
     }
 
     static native int setInput(String fileSet);
@@ -42,7 +42,7 @@ public  class NativeTrain {
 
     static native int getInferLabel(long sessionPtr,String inputStr,String vocabFile);
 
-    static native int getInferLabelFromVocab(long sessionPtr,String inputStr,String[] vocabArray);
+    static native int getInferLabelFromVocab(long sessionPtr,String inputStr,String[] vocabArray, int topK);
 
     static native int train(long sessionPtr,int batch_size,int epoches,int earlyStopMod);
 

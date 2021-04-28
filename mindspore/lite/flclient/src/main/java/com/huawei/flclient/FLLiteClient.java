@@ -32,7 +32,7 @@ public class FLLiteClient {
 
     private FLClientStatus status;
 
-    private static int iteration = 1;
+    private static int iteration = 0;
     private int iterations;
     private int epochs;
     private int batchSize;
@@ -78,11 +78,11 @@ public class FLLiteClient {
             for (int i = 0; i < primeLength; i++) {
                 prime[i] = (byte) cipherPublicParams.prime(i);
             }
-            dpEps = cipherPublicParams.dpEps():
+            dpEps = cipherPublicParams.dpEps();
             dpDelta = cipherPublicParams.dpDelta();
             dpNormClip = cipherPublicParams.dpNormClip();
-            int encrypt_level = cipherPublicParams.encrypt_level();
-            flParameter.setEncryptLevel(EncryptLevel.values()[encrypt_level].toString());
+            String encrypt_level = cipherPublicParams.encryptType();
+            flParameter.setEncryptLevel(encrypt_level);
             System.out.println("[Encrypt] the minSecretNum from server: " + minSecretNum);
             System.out.println("[Encrypt] the prime from server: " + BaseUtil.byte2HexString(prime));
         } else {  //todo for test
@@ -129,7 +129,14 @@ public class FLLiteClient {
         StartFLJob startFLJob = StartFLJob.getInstance();
         byte[] msg = startFLJob.getRequestStartFLJob(trainDataSize, iteration);
         try {
+            // todo test
+            long start = startTime("single startFLJob");
+
             byte[] message = flCommunication.syncRequest(url + "/startFLJob", msg);
+
+            // todo test
+            endTime(start, "single startFLJob");
+
             ByteBuffer buffer = ByteBuffer.wrap(message);
             ResponseFLJob responseDataBuf = ResponseFLJob.getRootAsResponseFLJob(buffer);
             status = judgeStartFLJob(startFLJob, responseDataBuf);
@@ -175,7 +182,7 @@ public class FLLiteClient {
         System.out.println("[train] ========================================================global train epoch " + iteration + "========================================================");
         try {
             LiteTrain train = LiteTrain.getInstance();
-            train.train(flParameter.getBatchSize(), epochs, flParameter.getEarlyStopMod().ordinal());
+            train.train(batchSize, epochs, flParameter.getEarlyStopMod().ordinal());
             return FLClientStatus.SUCCESS;
         } catch (Exception e) {
             e.printStackTrace();
@@ -190,7 +197,14 @@ public class FLLiteClient {
         UpdateModel updateModelBuf = UpdateModel.getInstance();
         byte[] updateModelBuffer = updateModelBuf.getRequestUpdateFLJob(iteration, secureProtocol, trainDataSize);
         try {
+            // todo test
+            long start = startTime("single updateModel");
+
             byte[] message = flCommunication.syncRequest(url + "/updateModel", updateModelBuffer);
+
+            // todo test
+            endTime(start, "single updateModel");
+
             ByteBuffer debugBuffer = ByteBuffer.wrap(message);
             ResponseUpdateModel responseDataBuf = ResponseUpdateModel.getRootAsResponseUpdateModel(debugBuffer);
             status = updateModelBuf.doResponse(responseDataBuf);
@@ -211,7 +225,14 @@ public class FLLiteClient {
         GetModel getModelBuf = GetModel.getInstance();
         byte[] buffer = getModelBuf.getRequestGetModel(flParameter.getFlName(), iteration);
         try {
+            // todo test
+            long start = startTime("single getModel");
+
             byte[] message = flCommunication.syncRequest(url + "/getModel", buffer);
+
+            // todo test
+            endTime(start, "single getModel");
+
             System.out.println("[getModel] get model request success");
             ByteBuffer debugBuffer = ByteBuffer.wrap(message);
             ResponseGetModel responseDataBuf = ResponseGetModel.getRootAsResponseGetModel(debugBuffer);
@@ -315,20 +336,6 @@ public class FLLiteClient {
 
     }
 
-    public void sleep(long millis) {
-        try {
-            Thread.sleep(millis);                 //1000 milliseconds is one second.
-        } catch (InterruptedException ex) {
-            Thread.currentThread().interrupt();
-        }
-    }
-
-    public long getWaitTime(String nextRequestTime) {
-        Date date = new Date();
-        long currentTime = date.getTime();
-        long waitTime = Long.valueOf(nextRequestTime) - currentTime;
-        return waitTime;
-    }
 
     public FLClientStatus testCombineModel() {
         System.out.println("===================================test combine model from server===================================");
@@ -342,6 +349,8 @@ public class FLLiteClient {
         }
         return FLClientStatus.SUCCESS;
     }
+
+
 
     /**
      * initialize model
@@ -382,5 +391,35 @@ public class FLLiteClient {
     protected void finalize() {
         LiteTrain train = LiteTrain.getInstance();
         train.free();
+    }
+
+    public void sleep(long millis) {
+        try {
+            Thread.sleep(millis);                 //1000 milliseconds is one second.
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    public long getWaitTime(String nextRequestTime) {
+        Date date = new Date();
+        long currentTime = date.getTime();
+        long waitTime = Long.valueOf(nextRequestTime) - currentTime;
+        return waitTime;
+    }
+
+    public long startTime(String tag) {
+        Date startDate = new Date();
+        long startTime = startDate.getTime();
+        System.out.println("[debug time] " + flParameter.getFlID() + " " + iteration + " <" + tag + "> start time: "+startTime);
+        return startTime;
+    }
+
+    public void endTime(long start, String tag) {
+        Date endDate = new Date();
+        long endTime = endDate.getTime();
+        System.out.println("[debug time] " + flParameter.getFlID() + " " + iteration + " <" + tag + "> end time: "+endTime);
+        System.out.println("[debug time] " + flParameter.getFlID() + " " + iteration + " <" + tag + "> interval time(ms): "+(endTime-start));
+
     }
 }

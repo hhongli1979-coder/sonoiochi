@@ -13,7 +13,7 @@ import mindspore.schema.ResponseGetModel;
 
 public class GetModel {
     static {
-        System.loadLibrary("fl");
+        System.loadLibrary("mindspore-lite-jni");
     }
 
     class RequestGetModelBuilder {

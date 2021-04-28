@@ -135,7 +135,7 @@ public class AsyncFLJob {
         }
     }
 
-    public int modeTrainFromBuffer(String trainFile,String vocabFile,String modelPath,int batchSize,int epoches,EarlyStopMod earlyStopMod,int numThreads) {
+    public int modeTrainFromBuffer(String trainFile,String[] vocal,String modelPath,int batchSize,int epoches,EarlyStopMod earlyStopMod,int numThreads) {
         LiteTrain train = LiteTrain.getInstance();
         System.out.println("==========initial model===========");
         ByteBuffer modelBuffer = loadModelFile(modelPath);
@@ -143,12 +143,6 @@ public class AsyncFLJob {
         System.out.println("trainFilePath: " + trainFile);
         System.out.println("===========model train=============");
         try {
-            Path path = Paths.get(vocabFile);
-            List<String> allLines = Files.readAllLines(path, StandardCharsets.UTF_8);
-            String vocal[] = new String[allLines.size()];
-            for(int i=0;i<allLines.size();i++) {
-                vocal[i] = allLines.get(i);
-            }
             int trainSize = train.setAlbertInput(trainFile,vocal);
             int status = train.trainAlbert(batchSize, epoches,earlyStopMod.ordinal());
             // update modelBuffer to msfile
@@ -162,14 +156,14 @@ public class AsyncFLJob {
             throw new RuntimeException();
         }
     }
-    public int modelInferenceSingleDataFromBuffer(String data, ByteBuffer modelPath, String[] vocal_file, int numThreads) {
+    public int modelInferenceSingleDataFromBuffer(String data, ByteBuffer modelPath, String[] vocal_file, int numThreads, int topK) {
         LiteTrain train = LiteTrain.getInstance();
         System.out.println("==========initial model===========");
         train.initFromBuffer(modelPath, numThreads);
         System.out.println("data: " + data);
         System.out.println("===========model inference=============");
         try {
-            int labels = train.getInferLabelFromVocab(data, vocal_file);
+            int labels = train.getInferLabelFromVocab(data, vocal_file, topK);
             System.out.println("[model inference] the predicted labels: " + labels);
             train.free();
             System.out.println("inference finish");
@@ -195,6 +189,21 @@ public class AsyncFLJob {
         return null;
     }
 
+    public String[] fileToList(String vocabFile) {
+        Path path = Paths.get(vocabFile);
+        List<String> allLines = null;
+        try {
+            allLines = Files.readAllLines(path, StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+        String[] vocal = new String[allLines.size()];
+        for(int i=0;i<allLines.size();i++) {
+            vocal[i] = allLines.get(i);
+        }
+        return vocal;
+    }
+
     public static void updateModelFile(String modelPath,ByteBuffer modelBuffer) throws IOException {
         File file = new File(modelPath);
         FileChannel wChannel = new FileOutputStream(file, false).getChannel();
@@ -216,6 +225,8 @@ public class AsyncFLJob {
         EarlyStopMod earlyStopMod = EarlyStopMod.valueOf(args[9]);
         String task = args[10];
         boolean ifInteract = Boolean.parseBoolean(args[11]);
+        String vocabFile = trainDataset.split(",")[1];
+        String trainFile =trainDataset.split(",")[0];
 
 //        String url = "null";
 //        String flName = "/home/meng/zj10/fl/mindspore/mindspore/lite/albert.ms";
@@ -229,7 +240,7 @@ public class AsyncFLJob {
 //        EarlyStopMod earlyStopMod = EarlyStopMod.NotEarlyStop;
 //        String task = "train";
 //        boolean ifInteract = false;
-        String vocabFile =  "/home/meng/zj10/fl/mindspore/mindspore/lite/flclient/src/main/native/dataset/vocab.txt";
+//        String vocabFile =  "/home/meng/zj10/fl/mindspore/mindspore/lite/flclient/src/main/native/dataset/vocab.txt";
 
         // todo test
         System.out.println("[args] url: " + url);
@@ -244,22 +255,19 @@ public class AsyncFLJob {
         System.out.println("[args] earlyStopMod: " + earlyStopMod);
         System.out.println("[args] task: " + task);
         System.out.println("[args] ifInteract: " + ifInteract);
+        System.out.println("[args] vocabFile: " + vocabFile);
         AsyncFLJob asyncFLJob = new AsyncFLJob();
 
         if (task.equals("train")) {
 //            asyncFLJob.asyncFLJobRun(url, flName, modelPath, flID, batchSize, epochs, iterations, trainDataset, testDataset, earlyStopMod, ifInteract);
-            asyncFLJob.modeTrainFromBuffer(trainDataset,vocabFile,modelPath,batchSize,epochs,EarlyStopMod.NotEarlyStop,1);
+            String[] vocal = asyncFLJob.fileToList(vocabFile);
+            asyncFLJob.modeTrainFromBuffer(trainDataset, vocal, modelPath, batchSize, epochs, EarlyStopMod.NotEarlyStop,1);
         } else if (task.equals("inference")) {
             asyncFLJob.modelInference(trainDataset, modelPath);
         } else {
-            Path path = Paths.get(vocabFile);
-            List<String> allLines = Files.readAllLines(path, StandardCharsets.UTF_8);
-            String[] vocal = new String[allLines.size()];
-            for(int i=0;i<allLines.size();i++) {
-                vocal[i] = allLines.get(i);
-            }
+            String[] vocal = asyncFLJob.fileToList(vocabFile);
             ByteBuffer modelPathBuf = loadModelFile(modelPath);
-            asyncFLJob.modelInferenceSingleDataFromBuffer("", modelPathBuf, vocal, 1);
+            asyncFLJob.modelInferenceSingleDataFromBuffer("push", modelPathBuf, vocal, 1, 3);
         }
       
 

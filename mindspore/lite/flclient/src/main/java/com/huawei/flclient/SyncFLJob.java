@@ -17,6 +17,8 @@ public class SyncFLJob {
         do {
             System.out.println("request flID: " + flParameter.getFlID());
             int trainDataSize = client.setInput(flParameter.getTrainDataset());
+            if (flParameter.getFlName().equals("lenet"))
+                trainDataSize = trainDataSize / (32*32*3*4);
             System.out.println("train path: " + flParameter.getTrainDataset());
             System.out.println("train data size: " + trainDataSize);
             client.setTrainDataSize(trainDataSize);
@@ -103,7 +105,7 @@ public class SyncFLJob {
 
 
             //test combine model from server
-            if (flParameter.getTestDataset().equals("")){
+            if (flParameter.getTestDataset().equals("null")){
                 System.out.println("[test] the testDataset is null, don't evaluate the combine model");
             } else {
                 curStatus = client.testCombineModel();
@@ -183,14 +185,14 @@ public class SyncFLJob {
         }
     }
 
-    public int modelInferenceSingleDataFromBuffer(String data, ByteBuffer modelPath, String[] vocal_file, int numThreads) {
+    public int modelInferenceSingleDataFromBuffer(String data, ByteBuffer modelPath, String[] vocal_file, int numThreads, int topK) {
         LiteTrain train = LiteTrain.getInstance();
         System.out.println("==========initial model===========");
         train.initFromBuffer(modelPath, numThreads);
         System.out.println("data: " + data);
         System.out.println("===========model inference=============");
         try {
-            int labels = train.getInferLabelFromVocab(data, vocal_file);
+            int labels = train.getInferLabelFromVocab(data, vocal_file, topK);
             System.out.println("[model inference] the predicted labels: " + labels);
             train.free();
             System.out.println("inference finish");
@@ -220,11 +222,11 @@ public class SyncFLJob {
     public static void main(String[] args) {  // todo for test
         String trainDataset = args[0];
         String testDataset = args[1];
-        int batchSize = Integer.parseInt(args[2]);
-        String flName = args[3];
-        String modelPath = args[4];
-        String flID = args[5];
-        String ip = args[6];
+        String flName = args[2];
+        String modelPath = args[3];
+        String flID = args[4];
+        String ip = args[5];
+        boolean ssl = Boolean.parseBoolean(args[6]);
         int port = Integer.parseInt(args[7]);
         String encryptLevel = args[8];
         String earlyStopMod = args[9];
@@ -232,17 +234,34 @@ public class SyncFLJob {
         int serverNum = Integer.parseInt(args[11]);
         String task = args[12];
         System.out.println("task: " + task);
+        String vocabFile = trainDataset.split(",")[1];
+
+        // todo test
+        System.out.println("[args] trainDataset: " + trainDataset);
+        System.out.println("[args] testDataset: " + testDataset);
+        System.out.println("[args] flName: " + flName);
+        System.out.println("[args] modelPath: " + modelPath);
+        System.out.println("[args] flID: " + flID);
+        System.out.println("[args] ip: " + ip);
+        System.out.println("[args] ssl: " + ssl);
+        System.out.println("[args] port: " + port);
+        System.out.println("[args] encryptLevel: " + encryptLevel);
+        System.out.println("[args] earlyStopMod: " + earlyStopMod);
+        System.out.println("[args] task: " + task);
+        System.out.println("[args] useElb: " + useElb);
+        System.out.println("[args] serverNum: " + serverNum);
+        System.out.println("[args] task: " + task);
 
         SyncFLJob syncFLJob = new SyncFLJob();
         if (task.equals("train")) {
             FLParameter flParameter = FLParameter.getInstance();
             flParameter.setTrainDataset(trainDataset);
             flParameter.setTestDataset(testDataset);
-            flParameter.setBatchSize(batchSize);
             flParameter.setFlName(flName);
             flParameter.setModelPath(modelPath);
             flParameter.setFlID(flID);
             flParameter.setIp(ip);
+            flParameter.setSsl(ssl);
             flParameter.setPort(port);
             flParameter.setEncryptLevel(encryptLevel);
             flParameter.setEarlyStopMod(earlyStopMod);
@@ -254,7 +273,7 @@ public class SyncFLJob {
         } else {
             String[] vocal = {"hello1", "hello2"};
             ByteBuffer modelPathBuf = syncFLJob.loadModelFile(modelPath);
-            syncFLJob.modelInferenceSingleDataFromBuffer("hello", modelPathBuf, vocal, 1);
+            syncFLJob.modelInferenceSingleDataFromBuffer("push", modelPathBuf, vocal, 1, 3);
         }
 
     }

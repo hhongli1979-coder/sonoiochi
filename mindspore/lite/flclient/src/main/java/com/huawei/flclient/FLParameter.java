@@ -2,14 +2,17 @@ package com.huawei.flclient;
 
 public class FLParameter {
     public static final int TIME_OUT = 100;
-    public static final int SLEEP_TIME = 300;
+    public static final int SLEEP_TIME = 1000;
+    private String hostName;
+    private String certPath;
+
     private String trainDataset;
-    private String testDataset;
-    private int batchSize;
+    private String testDataset = "null";
     private String flName;
     private String modelPath;
     private String flID;
     private String ip;
+    private boolean ssl = false;
     private int port;
     private String encryptLevel = "NotEncrypt";
     private String earlyStopMod = "NotEarlyStop";
@@ -30,6 +33,30 @@ public class FLParameter {
         return flParameter;
     }
 
+    public String getHostName() {
+        if (hostName.equals("")){
+            System.out.println("[flParameter] the parameter of <hostName> is null, please set it before use");
+            throw new RuntimeException();
+        }
+        return hostName;
+    }
+
+    public void setHostName(String hostName) {
+        this.hostName = hostName;
+    }
+
+    public String getCertPath() {
+        if (certPath.equals("")){
+            System.out.println("[flParameter] the parameter of <certPath> is null, please set it before use");
+            throw new RuntimeException();
+        }
+        return certPath;
+    }
+
+    public void setCertPath(String certPath) {
+        this.certPath = certPath;
+    }
+
     public String getTrainDataset() {
         if (trainDataset.equals("")){
             System.out.println("[flParameter] the parameter of <trainDataset> is null, please set it before use");
@@ -48,14 +75,6 @@ public class FLParameter {
 
     public void setTestDataset(String testDataset) {
         this.testDataset = testDataset;
-    }
-
-    public int getBatchSize() {
-        return batchSize;
-    }
-
-    public void setBatchSize(int batchSize) {
-        this.batchSize = batchSize;
     }
 
     public String getFlName() {
@@ -104,6 +123,14 @@ public class FLParameter {
 
     public void setIp(String ip) {
         this.ip = ip;
+    }
+
+    public boolean isSsl() {
+        return ssl;
+    }
+
+    public void setSsl(boolean ssl) {
+        this.ssl = ssl;
     }
 
     public int getPort() {

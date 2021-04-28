@@ -12,7 +12,7 @@ import mindspore.schema.ResponseFLJob;
 
 public class StartFLJob {
     static {
-        System.loadLibrary("fl");
+        System.loadLibrary("mindspore-lite-jni");
     }
 
     class RequestStartFLJobBuilder {
