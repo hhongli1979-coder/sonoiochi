@@ -17,9 +17,6 @@
 #ifndef MINDSPORE_NNACL_FP32_CONV_COMMON_H_
 #define MINDSPORE_NNACL_FP32_CONV_COMMON_H_
 
-#ifdef ENABLE_NEON
-#include <arm_neon.h>
-#endif
 #include "nnacl/pack.h"
 #include "nnacl/op_base.h"
 #include "nnacl/common_func.h"
@@ -33,6 +30,36 @@ extern "C" {
 void ConvFp32(const float *input_data, float *packed_input, const float *packed_weight, const float *bias_data,
               float *col_major_input, float *output_data, int task_id, const ConvParameter *conv_param);
 
+#ifdef ENABLE_AVX
+void SWBorderPixel(float *dst, const float *src, const float *weight, const float *bias, int height, int width,
+                   int in_kh_step, int in_kw_step, int kernel_h, int kernel_w, int ic_algin, bool is_relu,
+                   bool is_relu6);
+
+void SWBorder(float *dst, const float *src, const float *weight, const float *bias, int top, int bottom, int left,
+              int right, const ConvParameter *conv_param, const SlidingWindowParam *sw_param);
+
+void ConvSWFp32(const float *input_data, const float *packed_weight, const float *bias_data, float *output_data,
+                int task_id, ConvParameter *conv_param, SlidingWindowParam *sw_param);
+
+void SWCenter(float *dst, const float *src, const float *weight, const float *bias, int height, int width, int kernel_h,
+              int kernel_w, bool is_relu, bool is_relu6, SlidingWindowParam *sw_param);
+
+typedef void (*SWConvKernel)(float *dst, const float *src, const float *weight, const float *bias, size_t kernel_h,
+                             size_t kernel_w, size_t act_flag, size_t ow_block, size_t oc_algin, size_t ic_algin,
+                             size_t in_kw_step, size_t in_kh_step, size_t in_sw_step);
+
+void SWConv12x8Kernel(float *dst, const float *src, const float *weight, const float *bias, size_t kernel_h,
+                      size_t kernel_w, size_t act_flag, size_t ow_block, size_t oc_algin, size_t ic_algin,
+                      size_t in_kw_step, size_t in_kh_step, size_t in_sw_step);
+
+void SWConv4x8Kernel(float *dst, const float *src, const float *weight, const float *bias, size_t kernel_h,
+                     size_t kernel_w, size_t act_flag, size_t ow_block, size_t oc_algin, size_t ic_algin,
+                     size_t in_kw_step, size_t in_kh_step, size_t in_sw_step);
+
+void SWConv1x8Kernel(float *dst, const float *src, const float *weight, const float *bias, size_t kernel_h,
+                     size_t kernel_w, size_t act_flag, size_t ow_block, size_t oc_algin, size_t ic_algin,
+                     size_t in_kw_step, size_t in_kh_step, size_t in_sw_step);
+#endif
 #ifdef __cplusplus
 }
 #endif
