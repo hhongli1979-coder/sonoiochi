@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <set>
+#include <queue>
 #include <unordered_map>
 #include <utility>
 
@@ -704,7 +705,7 @@ AnfNodePtr SessionBasic::CreateNewParameterFromCNode(const AnfNodePtr &anf, Kern
   return CreateParameterFromTuple(anf, graph);
 }
 
-void SessionBasic::GetCNodeInfo(const CNodePtr &cnode, std::vector<AnfNodePtr> *cnode_inputs) {
+void SessionBasic::GetCNodeInfo(const CNodePtr &cnode, std::vector<AnfNodePtr> *cnode_inputs) const {
   MS_EXCEPTION_IF_NULL(cnode);
   MS_EXCEPTION_IF_NULL(cnode_inputs);
   auto prim = AnfAlgo::GetCNodePrimitive(cnode);
@@ -2341,6 +2342,12 @@ void SessionBasic::ClearAllBucket(const GraphId &graph_id) {
   if (free_iter != free_bucket_id_map_.end()) {
     free_iter->second = 0;
   }
+}
+
+void SessionBasic::FinalOptimize(const KernelGraphPtr &graph) const {
+  MS_LOG(INFO) << "Start FinalOptimize for graph: " << graph->graph_id();
+  opt::CommonFinalOptimization(graph);
+  MS_LOG(INFO) << "End FinalOptimize for graph: " << graph->graph_id();
 }
 
 void SessionBasic::DumpGraph(const std::shared_ptr<KernelGraph> &kernel_graph) {
