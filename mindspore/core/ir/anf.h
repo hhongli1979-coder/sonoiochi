@@ -281,9 +281,7 @@ class CNode : public AnfNode, public EffectInfoHolder {
 
   const std::unordered_map<std::string, ValuePtr> &attrs() const { return attrs_; }
   void set_attrs(const std::unordered_map<std::string, ValuePtr> &attrs) {
-    for (auto &attr : attrs) {
-      attrs_[attr.first] = attr.second;
-    }
+    attrs_.insert(attrs.cbegin(), attrs.cend());
   }
 
   void AddAttr(const std::string &name, const ValuePtr &attr) { attrs_[name] = attr; }
@@ -294,6 +292,19 @@ class CNode : public AnfNode, public EffectInfoHolder {
   }
   bool HasAttr(const std::string &name) const { return attrs_.find(name) != attrs_.cend(); }
   ssize_t input_tensor_num() const { return input_tensor_num_; }
+
+  const std::unordered_map<std::string, ValuePtr> &primal_attrs() const { return primal_attrs_; }
+  void set_primal_attrs(const std::unordered_map<std::string, ValuePtr> &attrs) {
+    primal_attrs_.insert(attrs.cbegin(), attrs.cend());
+  }
+  void AddPrimalAttr(const std::string &name, const ValuePtr &attr) { primal_attrs_[name] = attr; }
+  void ErasePrimalAttr(const std::string &name) { (void)primal_attrs_.erase(name); }
+  ValuePtr GetPrimalAttr(const std::string &name) const {
+    auto iter = primal_attrs_.find(name);
+    return iter == primal_attrs_.cend() ? nullptr : iter->second;
+  }
+  bool HasPrimalAttr(const std::string &name) const { return primal_attrs_.find(name) != attrs_.cend(); }
+
   void set_input_tensor_num(ssize_t input_tensor_num) { input_tensor_num_ = input_tensor_num; }
 
   // Is effect have been handled.
@@ -314,6 +325,7 @@ class CNode : public AnfNode, public EffectInfoHolder {
   std::vector<std::pair<ValuePtr, std::string>> inputs_value_;
   std::pair<ValuePtr, std::string> output_value_;
   std::unordered_map<std::string, ValuePtr> attrs_;
+  std::unordered_map<std::string, ValuePtr> primal_attrs_;
   ssize_t input_tensor_num_ = -1;
 };
 

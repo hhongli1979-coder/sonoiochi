@@ -41,6 +41,7 @@
 #include "abstract/param_validator.h"
 #include "utils/ms_utils.h"
 #include "utils/shape_utils.h"
+#include "utils/parallel_node_check.h"
 
 namespace mindspore {
 namespace abstract {
@@ -48,6 +49,19 @@ using mindspore::parse::PyObjectWrapper;
 
 std::unordered_set<std::string> prims_to_skip_undetermined_infer{
   "MakeTuple", "make_list", "Switch", "env_setitem", "env_getitem", "Load", "UpdateState"};
+
+void CloneCNodeInfo(const CNodePtr &old_node, const CNodePtr &new_node) {
+  MS_EXCEPTION_IF_NULL(old_node);
+  MS_EXCEPTION_IF_NULL(new_node);
+  new_node->set_abstract(old_node->abstract());
+  new_node->set_forward(old_node->forward().first, old_node->forward().second);
+  new_node->set_inputs_value(old_node->inputs_value());
+  new_node->set_attrs(old_node->attrs());
+  new_node->set_primal_attrs(old_node->primal_attrs());
+  new_node->set_load_flag(old_node->get_load_flag());
+  new_node->CloneUserData(old_node);
+  new_node->set_kernel_info(old_node->kernel_info_ptr());
+}
 
 EvalResultPtr DoSignatureEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
                                         AnfNodeConfigPtr out_conf) {
@@ -86,16 +100,22 @@ EvalResultPtr DoSignatureEvaluator::Run(AnalysisEnginePtr engine, const ConfigPt
   }
   ScopeGuard scope_guard(scope);
 
-  AnfNodePtr new_cnode = nullptr;
+  AnfNodePtr new_node = nullptr;
   if (bound_node() != nullptr) {
     TraceGuard trace_guard(std::make_shared<TraceDoSignature>(bound_node()->debug_info()));
-    new_cnode = prim::GenerateCNode(out_node->func_graph(), prim_->ToString(), do_signature->function(), args_spec_list,
-                                    args_inputs);
+    new_node = prim::GenerateCNode(out_node->func_graph(), prim_->ToString(), do_signature->function(), args_spec_list,
+                                   args_inputs);
   } else {
-    new_cnode = prim::GenerateCNode(out_node->func_graph(), prim_->ToString(), do_signature->function(), args_spec_list,
-                                    args_inputs);
+    new_node = prim::GenerateCNode(out_node->func_graph(), prim_->ToString(), do_signature->function(), args_spec_list,
+                                   args_inputs);
   }
-  AnfNodeConfigPtr fn_conf = engine->MakeConfig(new_cnode, out_conf->context());
+  AnfNodeConfigPtr fn_conf = engine->MakeConfig(new_node, out_conf->context());
+
+  if (out_node->isa<CNode>()) {
+    auto out_cnode = out_node->cast<CNodePtr>();
+    auto new_cnode = new_node->cast<CNodePtr>();
+    CloneCNodeInfo(out_cnode, new_cnode);
+  }
 
   return engine->ForwardConfig(out_conf, fn_conf);
 }
@@ -256,6 +276,10 @@ EvalResultPtr MixedPrecisionCastEvaluator::Run(AnalysisEnginePtr engine, const C
   AnfNodePtr new_node = MixedPrecisionCastHelper(out_node_inputs[2], args_spec_list[1], out_node_inputs[1], func_graph);
   AnfNodeConfigPtr fn_conf = engine->MakeConfig(new_node, out_conf->context());
 
+  if (new_node->isa<CNode>()) {
+    auto new_cnode = new_node->cast<CNodePtr>();
+    CloneCNodeInfo(out_node, new_cnode);
+  }
   return engine->ForwardConfig(out_conf, fn_conf);
 }
 
