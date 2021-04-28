@@ -79,20 +79,34 @@ do
     echo "start training for rank $RANK_ID, device $DEVICE_ID"
     env > env.log
 <<<<<<< HEAD
+<<<<<<< HEAD
     python train_east.py \
 =======
     python train.py \
 >>>>>>> 884f48e6b2 (add)
+=======
+    python train.py \
+=======
+    python train_east.py \
+>>>>>>> 3125b467ba (add)
+>>>>>>> ff4b4006b5 (upload ntsnet)
         --data_dir=$DATASET_PATH \
         --pretrained_backbone=$PRETRAINED_BACKBONE \
         --is_distributed=1 \
         --lr=0.001 \
         --max_epoch=600 \
 <<<<<<< HEAD
+<<<<<<< HEAD
         --per_batch_size=16 \
 =======
         --per_batch_size=8 \
 >>>>>>> 884f48e6b2 (add)
+=======
+        --per_batch_size=8 \
+=======
+        --per_batch_size=16 \
+>>>>>>> 3125b467ba (add)
+>>>>>>> ff4b4006b5 (upload ntsnet)
         --lr_scheduler=my_lr  > log.txt 2>&1 &
     cd ..
 done

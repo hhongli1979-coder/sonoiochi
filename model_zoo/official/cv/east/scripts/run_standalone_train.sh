@@ -73,11 +73,17 @@ python train.py \
     --lr=0.001 \
     --max_epoch=600 \
 <<<<<<< HEAD
+<<<<<<< HEAD
     --per_batch_size=24 \
     --lr_scheduler=my_lr  > log.txt 2>&1 &
 cd ..
 =======
+=======
+>>>>>>> ff4b4006b5 (upload ntsnet)
     --per_batch_size=8 \
+=======
+    --per_batch_size=24 \
+>>>>>>> 3125b467ba (add)
     --lr_scheduler=my_lr  > log.txt 2>&1 &
 cd ..
 >>>>>>> 884f48e6b2 (add)

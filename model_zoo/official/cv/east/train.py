@@ -60,11 +60,17 @@ parser.add_argument(
 parser.add_argument(
     '--per_batch_size',
 <<<<<<< HEAD
+<<<<<<< HEAD
     default=24,
     type=int,
     help='Batch size for Training. Default: 24.')
 =======
+=======
+>>>>>>> ff4b4006b5 (upload ntsnet)
     default=8,
+=======
+    default=24,
+>>>>>>> 3125b467ba (add)
     type=int,
     help='Batch size for Training. Default: 8.')
 >>>>>>> 884f48e6b2 (add)
