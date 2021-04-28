@@ -65,7 +65,7 @@ def compute_accuracy_fusion(test_att_0, test_word_0, test_visual_0, test_id_0, t
     return acc_0
 
 if __name__ == "__main__":
-    # Set graph mode, device id
+    # Set graph mode and device id
     args = set_parser()
     context.set_context(mode=context.PYNATIVE_MODE, \
                         device_target=args.device_target, \
