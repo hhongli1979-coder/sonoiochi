@@ -114,6 +114,9 @@ Training result will be stored in the example path. Checkpoints will be stored a
 ...
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
+=======
+>>>>>>> 3125b467ba (add)
 epoch: 397 step: 1, loss is 0.2616188
 epoch: 397 step: 2, loss is 0.38392675
 epoch: 397 step: 3, loss is 0.21342245
@@ -189,6 +192,7 @@ epoch: 23 step: 38, loss is 1.108615
 epoch: 23 step: 39, loss is 1.2742603
 epoch: 23 step: 40, loss is 1.3961313
 epoch: 23 step: 41, loss is 1.3044286
+<<<<<<< HEAD
 =======
 =======
 >>>>>>> ff4b4006b5 (upload ntsnet)
@@ -331,6 +335,8 @@ epoch: 23 step: 40, loss is 1.3961313
 epoch: 23 step: 41, loss is 1.3044286
 >>>>>>> 3125b467ba (add)
 >>>>>>> ff4b4006b5 (upload ntsnet)
+=======
+>>>>>>> 3125b467ba (add)
 ...
 ```
 
@@ -374,6 +380,7 @@ You can start training using python or shell scripts. The usage of shell scripts
 > checkpoint can be produced in training process.
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 >
 =======
 >>>>>>> 884f48e6b2 (add)
@@ -382,6 +389,9 @@ You can start training using python or shell scripts. The usage of shell scripts
 >
 >>>>>>> 3125b467ba (add)
 >>>>>>> ff4b4006b5 (upload ntsnet)
+=======
+>
+>>>>>>> 3125b467ba (add)
 
 ### Result
 
@@ -390,6 +400,7 @@ Evaluation result will be stored in the example path, you can find result like t
 ```python
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 Calculated {"precision": 0.8329088130412634, "recall": 0.7871930669234473, "hmean": 0.8094059405940593, "AP": 0}
 =======
 Calculated!{"precision": 0.8558974358974359, "recall": 0.803562831006259, "hmean": 0.828904891979141, "AP": 0}
@@ -400,6 +411,9 @@ Calculated!{"precision": 0.8558974358974359, "recall": 0.803562831006259, "hmean
 Calculated {"precision": 0.8329088130412634, "recall": 0.7871930669234473, "hmean": 0.8094059405940593, "AP": 0}
 >>>>>>> 3125b467ba (add)
 >>>>>>> ff4b4006b5 (upload ntsnet)
+=======
+Calculated {"precision": 0.8329088130412634, "recall": 0.7871930669234473, "hmean": 0.8094059405940593, "AP": 0}
+>>>>>>> 3125b467ba (add)
 ```
 
 # [Model description](#contents)
@@ -417,12 +431,16 @@ Calculated {"precision": 0.8329088130412634, "recall": 0.7871930669234473, "hmea
 | Dataset             | 1000 images                                                  |
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
+=======
+>>>>>>> 3125b467ba (add)
 | Batch_size          | 24                                                           |
 | Training Parameters | epoch=600, batch_size=24, lr=0.001                           |
 | Optimizer           | Adam                                                         |
 | Loss Function       | Dice for classification, Iou for bbox regression             |
 | Loss                | ~0.27                                                        |
 | Total time (8p)     | 1h20m                                                        |
+<<<<<<< HEAD
 =======
 =======
 >>>>>>> ff4b4006b5 (upload ntsnet)
@@ -444,6 +462,8 @@ Calculated {"precision": 0.8329088130412634, "recall": 0.7871930669234473, "hmea
 | Total time (8p)     | 1h20m                                                        |
 >>>>>>> 3125b467ba (add)
 >>>>>>> ff4b4006b5 (upload ntsnet)
+=======
+>>>>>>> 3125b467ba (add)
 | Scripts             | [east script](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/east) |
 
 #### Inference Performance
@@ -452,6 +472,7 @@ Calculated {"precision": 0.8329088130412634, "recall": 0.7871930669234473, "hmea
 | ------------------- | --------------------------- |
 | Model Version       | EAST              |
 | Resource            | Ascend 910, cpu:2.60GHz 192cores, memory:755G         |
+<<<<<<< HEAD
 <<<<<<< HEAD
 <<<<<<< HEAD
 | Uploaded Date       | 12/27/2021                 |
@@ -471,13 +492,18 @@ Calculated {"precision": 0.8329088130412634, "recall": 0.7871930669234473, "hmea
 >>>>>>> 884f48e6b2 (add)
 =======
 =======
+=======
+>>>>>>> 3125b467ba (add)
 | Uploaded Date       | 12/27/2021                 |
 | MindSpore Version   | 1.1.1              |
 | Dataset             | 500 images               |
 | Batch_size          | 1                         |
 | Accuracy            | "precision": 0.8329088130412634, "recall": 0.7871930669234473, "hmean": 0.8094059405940593 |
+<<<<<<< HEAD
 >>>>>>> 3125b467ba (add)
 >>>>>>> ff4b4006b5 (upload ntsnet)
+=======
+>>>>>>> 3125b467ba (add)
 | Total time          | 2 min                      |
 | Model for inference | 276M (.ckpt file) |
 
@@ -485,6 +511,7 @@ Calculated {"precision": 0.8329088130412634, "recall": 0.7871930669234473, "hmea
 
 | **Ascend** | train performance |
 | :--------: | :---------------: |
+<<<<<<< HEAD
 <<<<<<< HEAD
 <<<<<<< HEAD
 |     1p     |    51.25 img/s    |
@@ -504,13 +531,18 @@ Calculated {"precision": 0.8329088130412634, "recall": 0.7871930669234473, "hmea
 >>>>>>> 884f48e6b2 (add)
 =======
 =======
+=======
+>>>>>>> 3125b467ba (add)
 |     1p     |    51.25 img/s    |
 
 | **Ascend** | train performance |
 | :--------: | :---------------: |
 |     8p     |     300 img/s     |
+<<<<<<< HEAD
 >>>>>>> 3125b467ba (add)
 >>>>>>> ff4b4006b5 (upload ntsnet)
+=======
+>>>>>>> 3125b467ba (add)
 
 # [Description of Random Situation](#contents)
 

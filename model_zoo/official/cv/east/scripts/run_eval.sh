@@ -16,10 +16,14 @@
 if [ $# != 3 ]
 then
 <<<<<<< HEAD
+<<<<<<< HEAD
     echo "Usage: sh run_eval.sh [DATASET_PATH] [CKPT_PATH] [DEVICE_ID]"
 =======
     echo "Usage: sh run_distribute_train.sh [DATASET_PATH] [CKPT_PATH] [DEVICE_ID]"
 >>>>>>> 884f48e6b2 (add)
+=======
+    echo "Usage: sh run_distribute_train.sh [DATASET_PATH] [CKPT_PATH] [DEVICE_ID]"
+>>>>>>> 3125b467ba (add)
 exit 1
 fi
 
@@ -52,10 +56,14 @@ export DEVICE_NUM=1
 export DEVICE_ID=$3
 
 <<<<<<< HEAD
+<<<<<<< HEAD
 export RANK_ID=$3
 =======
 export RANK_ID=0
 >>>>>>> 884f48e6b2 (add)
+=======
+export RANK_ID=0
+>>>>>>> 3125b467ba (add)
 export RANK_SIZE=1
 
 rm -rf ./eval_standalone
