@@ -262,7 +262,7 @@ int ConvolutionDepthwiseSWInt8CPUKernel::Init() {
     MS_LOG(ERROR) << "Depthwise int8 InitWeightBias error!";
     return ret;
   }
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   return ReSize();

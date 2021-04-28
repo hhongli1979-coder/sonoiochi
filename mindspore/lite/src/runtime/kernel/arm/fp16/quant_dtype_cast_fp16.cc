@@ -76,7 +76,7 @@ int QuantDTypeCastFp16CPUKernel::Init() {
     return RET_PARAM_INVALID;
   }
 
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   return ReSize();
@@ -174,10 +174,10 @@ int QuantDTypeCastFp16CPUKernel::Run() {
   return RET_OK;
 }
 
-kernel::LiteKernel *CpuQuantDTypeCastFp16KernelCreator(const std::vector<lite::Tensor *> &inputs,
-                                                       const std::vector<lite::Tensor *> &outputs,
-                                                       OpParameter *opParameter, const lite::InnerContext *ctx,
-                                                       const kernel::KernelKey &desc) {
+kernel::InnerKernel *CpuQuantDTypeCastFp16KernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                                        const std::vector<lite::Tensor *> &outputs,
+                                                        OpParameter *opParameter, const lite::InnerContext *ctx,
+                                                        const kernel::KernelKey &desc) {
   if (opParameter == nullptr) {
     MS_LOG(ERROR) << "Input opParameter is nullptr!";
     return nullptr;

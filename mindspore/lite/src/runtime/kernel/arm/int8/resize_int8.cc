@@ -88,7 +88,7 @@ int ResizeInt8CPUKernel::Init() {
 
   QuantizeRoundParameterWithDoublePrecision(quant_in_->scale_ / quant_out_->scale_, &multiplier_->multiplier_,
                                             &multiplier_->left_shift_, &multiplier_->right_shift_);
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   return ReSize();

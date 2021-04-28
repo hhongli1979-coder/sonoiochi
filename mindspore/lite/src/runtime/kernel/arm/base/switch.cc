@@ -52,7 +52,7 @@ int SwitchCPUKernel::PostProcess() {
       root_tensor->DecRefCount();
     }
   }
-  return FreeInWorkTensor();
+  return RET_OK;
 }
 
 int SwitchCPUKernel::Init() { return RET_OK; }

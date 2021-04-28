@@ -67,7 +67,7 @@ ArithmeticCompareOptFuncFp16 GetOptimizedArithmeticCompareFun(int primitive_type
 }
 
 int ArithmeticCompareFP16CPUKernel::Init() {
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   return ReSize();

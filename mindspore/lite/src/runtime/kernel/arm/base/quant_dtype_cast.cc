@@ -51,7 +51,7 @@ int QuantDTypeCastCPUKernel::Init() {
     return RET_ERROR;
   }
 
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   return ReSize();

@@ -52,7 +52,7 @@ void SpaceToBatchCPUKernel::ProcessInput() {
 }
 
 int SpaceToBatchCPUKernel::Init() {
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   return ReSize();

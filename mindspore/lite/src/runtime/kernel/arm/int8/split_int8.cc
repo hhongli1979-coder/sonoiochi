@@ -54,7 +54,7 @@ int SplitInt8CPUKernel::Init() {
 
   param->quant_arg_.output_activation_max_ = std::numeric_limits<int8_t>::max();
   param->quant_arg_.output_activation_min_ = std::numeric_limits<int8_t>::min();
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
 

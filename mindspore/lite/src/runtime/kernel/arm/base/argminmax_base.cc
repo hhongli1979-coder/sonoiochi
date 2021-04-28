@@ -28,7 +28,7 @@ using mindspore::schema::PrimitiveType_ArgMinFusion;
 namespace mindspore::kernel {
 int ArgMinMaxCPUKernel::Init() {
   arg_param_->data_type_ = kNumberTypeFloat32;
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   return ReSize();

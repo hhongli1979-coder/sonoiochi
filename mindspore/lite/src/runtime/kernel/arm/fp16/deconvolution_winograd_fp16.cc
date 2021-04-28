@@ -372,7 +372,7 @@ int DeConvWinogradFp16CPUKernel::Init() {
     return error_code;
   }
 
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
 

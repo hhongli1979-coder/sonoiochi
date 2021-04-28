@@ -26,7 +26,7 @@ using mindspore::schema::PrimitiveType_InvertPermutation;
 
 namespace mindspore::kernel {
 int InvertPermutationCPUKernel::Init() {
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   return ReSize();

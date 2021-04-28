@@ -131,7 +131,7 @@ int DeconvolutionDepthwiseInt8CPUKernel::Init() {
     MS_LOG(ERROR) << "Deconv Depthwise int8 InitWeightBias error!";
     return ret;
   }
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   return ReSize();

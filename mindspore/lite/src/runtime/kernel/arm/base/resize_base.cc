@@ -59,7 +59,7 @@ int ResizeBaseCPUKernel::CheckParameters() {
       MS_LOG(INFO) << "Out shape is not assigned";
       const_shape_ = false;
     } else {
-      if (InferShapeDone()) {
+      if (infer_flag()) {
         new_height_ = out_tensors_.at(0)->shape().at(1);
         new_width_ = out_tensors_.at(0)->shape().at(2);
         const_shape_ = true;

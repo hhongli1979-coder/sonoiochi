@@ -187,10 +187,15 @@ kernel::LiteKernel *KernelRegistry::GetKernel(const std::vector<Tensor *> &in_te
   if (key.vendor == kBuiltin) {
     auto creator = GetCreator(key);
     if (creator != nullptr) {
-      auto kernel = creator(in_tensors, out_tensors, parameter, ctx, key);
-      if (kernel != nullptr) {
-        kernel->set_desc(key);
-        return kernel;
+      auto inner_kernel = creator(in_tensors, out_tensors, parameter, ctx, key);
+      if (inner_kernel != nullptr) {
+        auto *lite_kernel = new (std::nothrow) kernel::LiteKernel(inner_kernel);
+        if (lite_kernel != nullptr) {
+          lite_kernel->set_desc(key);
+          return lite_kernel;
+        } else {
+          delete inner_kernel;
+        }
       }
     }
   } else {
@@ -202,8 +207,18 @@ kernel::LiteKernel *KernelRegistry::GetKernel(const std::vector<Tensor *> &in_te
     Tensor2MSTensor(std::move(in_tensors), &tensors_in);
     std::vector<tensor::MSTensor *> tensors_out;
     Tensor2MSTensor(std::move(out_tensors), &tensors_out);
-    return creator(tensors_in, tensors_out, static_cast<const schema::Primitive *>(primitive), ctx);
+    auto kernel = creator(tensors_in, tensors_out, static_cast<const schema::Primitive *>(primitive), ctx);
+    if (kernel != nullptr) {
+      auto *lite_kernel = new (std::nothrow) kernel::LiteKernel(kernel);
+      if (lite_kernel != nullptr) {
+        lite_kernel->set_desc(key);
+        return lite_kernel;
+      } else {
+        delete kernel;
+      }
+    }
   }
+
   return nullptr;
 }
 }  // namespace mindspore::lite

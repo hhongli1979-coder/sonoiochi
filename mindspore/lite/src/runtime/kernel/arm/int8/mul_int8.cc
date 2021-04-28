@@ -63,7 +63,7 @@ int MulInt8CPUKernel::Init() {
   quant_args_->shift_left_ = right_shift < 0 ? -right_shift : 0;
   quant_args_->shift_right_ = right_shift > 0 ? right_shift : 0;
 
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   return ReSize();

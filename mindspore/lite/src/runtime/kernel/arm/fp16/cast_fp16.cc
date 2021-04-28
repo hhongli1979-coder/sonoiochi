@@ -38,7 +38,7 @@ int CastFp16Run(void *cdata, int task_id) {
 }  // namespace
 
 int CastFp16CPUKernel::Init() {
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   return ReSize();

@@ -85,7 +85,7 @@ int SubInt8CPUKernel::Init() {
   MS_ASSERT(left_shift + left_shift0 == left_shift);
   MS_ASSERT(left_shift + left_shift1 == left_shift);
 
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   return ReSize();

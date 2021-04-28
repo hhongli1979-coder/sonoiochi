@@ -28,7 +28,7 @@ using mindspore::schema::PrimitiveType_LshProjection;
 
 namespace mindspore::kernel {
 int LshProjectionCPUKernel::Init() {
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   return ReSize();

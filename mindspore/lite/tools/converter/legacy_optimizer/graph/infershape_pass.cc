@@ -194,7 +194,7 @@ STATUS NodeInferShape(const std::unique_ptr<schema::CNodeT> &node, const std::ve
   } else {
     parameter->infer_flag_ = true;
   }
-  auto ret = KernelInferShape(inputs, outputs, parameter);
+  auto ret = KernelInferShape(inputs, *outputs, parameter);
   fbb.Clear();
   free(parameter);
   return ret;

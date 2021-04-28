@@ -29,7 +29,7 @@ using mindspore::schema::PrimitiveType_Gather;
 namespace mindspore::kernel {
 int GatherCPUKernel::Init() {
   axis_ = *(reinterpret_cast<int *>(in_tensors_.at(2)->data_c()));
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   return ReSize();

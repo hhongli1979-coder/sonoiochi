@@ -112,7 +112,7 @@ int DeconvolutionDepthwiseFp16CPUKernel::Init() {
     MS_LOG(ERROR) << "Deconvolution depthwise fp16 InitWeightBias failed.";
     return RET_ERROR;
   }
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   return ReSize();

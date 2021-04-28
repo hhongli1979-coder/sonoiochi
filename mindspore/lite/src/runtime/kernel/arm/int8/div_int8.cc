@@ -64,7 +64,7 @@ int DivInt8CPUKernel::Init() {
   quant_args_->output_activation_min_ = std::numeric_limits<int8_t>::min();
   quant_args_->output_activation_max_ = std::numeric_limits<int8_t>::max();
 
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   return ReSize();

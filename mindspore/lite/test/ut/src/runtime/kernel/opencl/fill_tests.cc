@@ -59,9 +59,16 @@ TEST_F(TestFillOpenCLCI, Fp32testfill) {
     return;
   }
 
-  auto *fill_kernel =
+  auto *inner_kernel =
     new (std::nothrow) kernel::FillOpenCLKernel(reinterpret_cast<OpParameter *>(param), inputs, outputs, nullptr);
+  if (inner_kernel == nullptr) {
+    MS_LOG(INFO) << " new kernel::FillOpenCLKernel failed ";
+    delete param;
+    return;
+  }
+  auto *fill_kernel = new (std::nothrow) kernel::LiteKernel(inner_kernel);
   if (fill_kernel == nullptr) {
+    delete inner_kernel;
     MS_LOG(INFO) << " new kernel::FillOpenCLKernel failed ";
     delete param;
     return;
@@ -115,9 +122,16 @@ TEST_F(TestFillOpenCLCI, Fp32testshape) {
     return;
   }
 
-  auto *fill_kernel =
+  auto *inner_kernel =
     new (std::nothrow) kernel::FillOpenCLKernel(reinterpret_cast<OpParameter *>(param), inputs, outputs, nullptr);
+  if (inner_kernel == nullptr) {
+    MS_LOG(INFO) << " new kernel::FillOpenCLKernel failed ";
+    delete param;
+    return;
+  }
+  auto *fill_kernel = new (std::nothrow) kernel::LiteKernel(inner_kernel);
   if (fill_kernel == nullptr) {
+    delete inner_kernel;
     MS_LOG(INFO) << " new kernel::FillOpenCLKernel failed ";
     delete param;
     return;

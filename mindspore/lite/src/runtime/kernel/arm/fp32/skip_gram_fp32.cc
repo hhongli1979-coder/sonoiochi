@@ -29,7 +29,7 @@ using mindspore::schema::PrimitiveType_SkipGram;
 namespace mindspore::kernel {
 
 int SkipGramCPUKernel::Init() {
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   return ReSize();

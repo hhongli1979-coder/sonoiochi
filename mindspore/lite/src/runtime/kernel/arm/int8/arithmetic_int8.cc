@@ -92,7 +92,7 @@ int ArithmeticInt8CPUKernel::Init() {
   auto out_quant_args = out_tensor->quant_params();
   quant_args_.out_args_.scale_ = out_quant_args.front().scale;
   quant_args_.out_args_.zp_ = out_quant_args.front().zeroPoint;
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
 
@@ -161,10 +161,10 @@ int ArithmeticInt8CPUKernel::Run() {
   return ret;
 }
 
-kernel::LiteKernel *CpuArithmeticInt8KernelCreator(const std::vector<lite::Tensor *> &inputs,
-                                                   const std::vector<lite::Tensor *> &outputs, OpParameter *parameter,
-                                                   const lite::Context *ctx, const kernel::KernelKey &desc) {
-  kernel::LiteKernel *kernel = nullptr;
+kernel::InnerKernel *CpuArithmeticInt8KernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                                    const std::vector<lite::Tensor *> &outputs, OpParameter *parameter,
+                                                    const lite::Context *ctx, const kernel::KernelKey &desc) {
+  kernel::InnerKernel *kernel = nullptr;
   ArithmeticParameter *param = reinterpret_cast<ArithmeticParameter *>(parameter);
   if (desc.type == PrimitiveType_Eltwise && param->eltwise_mode_ == static_cast<int>(schema::EltwiseMode_SUM)) {
     kernel = new (std::nothrow)

@@ -427,7 +427,7 @@ bool InferShapePass::Run(const FuncGraphPtr &func_graph) {
       return false;
     }
     parameter->infer_flag_ = true;
-    status = KernelInferShape(input_tensors, &output_tensors, parameter);
+    status = KernelInferShape(input_tensors, output_tensors, parameter);
     if (status == RET_OK) {
       status = SetCNodeAbstract(output_tensors, cnode);
       if (status != RET_OK) {

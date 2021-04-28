@@ -46,7 +46,7 @@ int BatchToSpaceCPUKernel::Processinput() {
 
 int BatchToSpaceCPUKernel::Init() {
   MS_ASSERT(in_tensors_.at(0)->format() == schema::Format::Format_NHWC);
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   return ReSize();

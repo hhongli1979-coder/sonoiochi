@@ -33,7 +33,7 @@ using mindspore::schema::PrimitiveType_StridedSliceGrad;
 namespace mindspore::kernel {
 
 int StridedSliceGradCPUKernel::Init() {
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   param_ = reinterpret_cast<StridedSliceParameter *>(op_parameter_);

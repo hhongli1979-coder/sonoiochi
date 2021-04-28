@@ -46,10 +46,10 @@ static std::set<EltwiseOperator> SupportedOperators = {
 };
 
 std::pair<bool, FusionEltwiseParameter *> CheckSupportOrCreateParam(
-  LiteKernel *node, bool create_param = false,
+  InnerKernel *node, bool create_param = false,
   const std::map<lite::Tensor *, FusionEltwiseParameter *> &replace_map = {}) {
   MS_ASSERT(node);
-  PrimitiveType node_type = node->Type();
+  PrimitiveType node_type = node->type();
   auto operator_ = static_cast<const EltwiseOperator>(node_type);
   auto *op_parameter = reinterpret_cast<OpenCLKernel *>(node)->GetParameter();
   bool support = false;
@@ -103,22 +103,22 @@ std::pair<bool, FusionEltwiseParameter *> CheckSupportOrCreateParam(
   return {support, param};
 }
 
-bool IsOperatorSupported(LiteKernel *node) { return CheckSupportOrCreateParam(node).first; }
+bool IsOperatorSupported(InnerKernel *node) { return CheckSupportOrCreateParam(node).first; }
 
 FusionEltwiseParameter *CreateFusionEltwiseParameter(
-  LiteKernel *node, const std::map<lite::Tensor *, FusionEltwiseParameter *> &replace_map) {
+  InnerKernel *node, const std::map<lite::Tensor *, FusionEltwiseParameter *> &replace_map) {
   return CheckSupportOrCreateParam(node, true, replace_map).second;
 }
 
 bool IsEltwiseAndOperatorSupported(LiteKernel *node) {
   MS_ASSERT(node);
-  if (!IsOperatorSupported(node)) {
+  if (!IsOperatorSupported(static_cast<InnerKernel *>(node->kernel()))) {
     return false;
   }
   if (node->out_tensors().size() != 1) {
     return false;
   }
-  auto *output_tensor = node->out_tensors().front();
+  auto *output_tensor = node->out_tensors()[0];
   MS_ASSERT(output_tensor);
   auto output_info = GpuTensorInfo(output_tensor);
   auto output_shape = output_tensor->shape();
@@ -417,12 +417,12 @@ int FusionEltwiseOpenCLKernel::GetTensorIdx(lite::Tensor *in_tensor) {
   auto pos = std::find(in_tensors_.begin(), in_tensors_.end(), in_tensor);
   if (pos != in_tensors_.end()) {
     return pos - in_tensors_.begin();
-  } else {
-    for (const auto &in_kernel : in_kernels_) {
+  } else if (lite_kernel_ != nullptr) {
+    for (const auto &in_kernel : lite_kernel_->in_kernels()) {
       MS_ASSERT(in_kernel);
       MS_ASSERT(in_kernel->in_tensors().size());
       MS_ASSERT(in_kernel->out_tensors().size());
-      if (static_cast<int>(in_kernel->Type()) == lite::PRIM_TO_FORMAT) {
+      if (static_cast<int>(in_kernel->type()) == lite::PRIM_TO_FORMAT) {
         if (in_tensor == in_kernel->in_tensors().front()) {
           return std::find(in_tensors_.begin(), in_tensors_.end(), in_kernel->out_tensors().front()) -
                  in_tensors_.begin();
@@ -431,6 +431,7 @@ int FusionEltwiseOpenCLKernel::GetTensorIdx(lite::Tensor *in_tensor) {
     }
     return 0;
   }
+  return 0;
 }
 
 }  // namespace mindspore::kernel

@@ -37,7 +37,7 @@ int CropLaunch(void *cdata, int task_id) {
 }  // namespace
 
 int CropCPUKernel::Init() {
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   return ReSize();

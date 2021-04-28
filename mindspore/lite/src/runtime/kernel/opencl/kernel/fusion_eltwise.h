@@ -145,7 +145,7 @@ constexpr EltwiseOperator Activation2Operator(ActivationType act_type) {
 }
 
 FusionEltwiseParameter *CreateFusionEltwiseParameter(
-  LiteKernel *node, const std::map<lite::Tensor *, FusionEltwiseParameter *> &replace_map = {});
+  InnerKernel *node, const std::map<lite::Tensor *, FusionEltwiseParameter *> &replace_map = {});
 
 bool IsEltwiseAndOperatorSupported(LiteKernel *node);
 

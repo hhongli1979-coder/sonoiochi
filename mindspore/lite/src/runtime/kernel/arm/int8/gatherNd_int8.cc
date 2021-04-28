@@ -39,7 +39,7 @@ GatherNdInt8CPUKernel::~GatherNdInt8CPUKernel() {
 }
 
 int GatherNdInt8CPUKernel::Init() {
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   return ReSize();

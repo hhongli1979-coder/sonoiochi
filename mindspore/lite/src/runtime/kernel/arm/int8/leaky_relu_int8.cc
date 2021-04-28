@@ -55,7 +55,7 @@ int LeakyReluInt8CPUKernel::Init() {
   quant_prelu_parm_.quant_arg.output_activation_max_ = std::numeric_limits<int8_t>::max();
   quant_prelu_parm_.quant_arg.output_activation_min_ = std::numeric_limits<int8_t>::min();
 
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   return ReSize();

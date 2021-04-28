@@ -39,7 +39,7 @@ int Unsqueezeint8CPUKernel::Init() {
   param_->quant_arg.out_quant_args_.scale_ = out_quant_args.front().scale;
   param_->quant_arg.out_quant_args_.zp_ = out_quant_args.front().zeroPoint;
   param_->thread_count_ = thread_count_;
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   return ReSize();

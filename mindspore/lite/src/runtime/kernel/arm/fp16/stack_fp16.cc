@@ -70,7 +70,7 @@ void StackFp16CPUKernel::FreeBuffer() {
 
 int StackFp16CPUKernel::Init() {
   data_type_size_ = sizeof(float16_t);
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   return ReSize();

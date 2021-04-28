@@ -350,7 +350,7 @@ void LiteSession::InitGraphInOutTensors(const lite::Model *model) {
 void LiteSession::FreePackOpWeight() {
   for (auto *kernel : kernels_) {
     MS_ASSERT(kernel != nullptr);
-    if (!IsPackedOp(kernel->Type())) {
+    if (!IsPackedOp(kernel->type())) {
       continue;
     }
     auto inputs = kernel->in_tensors();

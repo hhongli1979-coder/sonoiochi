@@ -111,7 +111,7 @@ int DeconvolutionDepthwiseCPUKernel::Init() {
     MS_LOG(ERROR) << "Deconvolution depthwise fp32 InitWeightBias failed.ret: " << ret;
     return ret;
   }
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   return ReSize();

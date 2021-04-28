@@ -41,7 +41,7 @@ int PoolingInt8CPUKernel::Init() {
     MS_LOG(ERROR) << "Set pooling quant param failed.";
     return RET_ERROR;
   }
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   return ReSize();

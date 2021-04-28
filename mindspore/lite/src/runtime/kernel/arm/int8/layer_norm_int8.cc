@@ -84,7 +84,7 @@ int LayerNormInt8CPUKernel::SetQuantArgs() {
 int LayerNormInt8CPUKernel::Init() {
   SetQuantArgs();
 
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   return ReSize();

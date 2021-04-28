@@ -322,7 +322,7 @@ int DeConvolutionWinogradCPUKernel::Init() {
     return error_code;
   }
 
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
 

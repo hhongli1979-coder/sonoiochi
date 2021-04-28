@@ -30,7 +30,7 @@ using mindspore::schema::PrimitiveType_CropAndResize;
 
 namespace mindspore::kernel {
 int CropAndResizeCPUKernel::Init() {
-  if (!InferShapeDone()) {
+  if (!infer_flag()) {
     return RET_OK;
   }
   return ReSize();
