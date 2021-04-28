@@ -47,9 +47,15 @@ exit 1
 fi
 
 export DEVICE_NUM=1
+<<<<<<< HEAD
 export DEVICE_ID=$3
 
 export RANK_ID=$3
+=======
+export DEVICE_ID=$4
+
+export RANK_ID=0
+>>>>>>> 884f48e6b2 (add)
 export RANK_SIZE=1
 
 rm -rf ./train_standalone
@@ -66,6 +72,12 @@ python train.py \
     --is_distributed=0 \
     --lr=0.001 \
     --max_epoch=600 \
+<<<<<<< HEAD
     --per_batch_size=24 \
     --lr_scheduler=my_lr  > log.txt 2>&1 &
 cd ..
+=======
+    --per_batch_size=8 \
+    --lr_scheduler=my_lr  > log.txt 2>&1 &
+cd ..
+>>>>>>> 884f48e6b2 (add)

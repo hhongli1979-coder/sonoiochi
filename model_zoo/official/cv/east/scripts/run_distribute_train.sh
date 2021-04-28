@@ -1,5 +1,9 @@
 #!/bin/bash
+<<<<<<< HEAD
 # Copyright 2020 Huawei Technologies Co., Ltd
+=======
+# Copyright 2021 Huawei Technologies Co., Ltd
+>>>>>>> 884f48e6b2 (add)
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -53,8 +57,13 @@ then
 exit 1
 fi
 
+<<<<<<< HEAD
 export DEVICE_NUM=4
 export RANK_SIZE=4
+=======
+export DEVICE_NUM=8
+export RANK_SIZE=8
+>>>>>>> 884f48e6b2 (add)
 export RANK_TABLE_FILE=$RANK_TABLE_FILE
 export MINDSPORE_HCCL_CONFIG_PATH=$RANK_TABLE_FILE
 
@@ -69,13 +78,21 @@ do
     cd ./train_parallel$i || exit
     echo "start training for rank $RANK_ID, device $DEVICE_ID"
     env > env.log
+<<<<<<< HEAD
     python train_east.py \
+=======
+    python train.py \
+>>>>>>> 884f48e6b2 (add)
         --data_dir=$DATASET_PATH \
         --pretrained_backbone=$PRETRAINED_BACKBONE \
         --is_distributed=1 \
         --lr=0.001 \
         --max_epoch=600 \
+<<<<<<< HEAD
         --per_batch_size=16 \
+=======
+        --per_batch_size=8 \
+>>>>>>> 884f48e6b2 (add)
         --lr_scheduler=my_lr  > log.txt 2>&1 &
     cd ..
 done

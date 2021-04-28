@@ -112,6 +112,7 @@ Training result will be stored in the example path. Checkpoints will be stored a
 ```python
 (8p)
 ...
+<<<<<<< HEAD
 epoch: 397 step: 1, loss is 0.2616188
 epoch: 397 step: 2, loss is 0.38392675
 epoch: 397 step: 3, loss is 0.21342245
@@ -187,6 +188,66 @@ epoch: 23 step: 38, loss is 1.108615
 epoch: 23 step: 39, loss is 1.2742603
 epoch: 23 step: 40, loss is 1.3961313
 epoch: 23 step: 41, loss is 1.3044286
+=======
+epoch time: 3791.390 ms, per step time: 252.759 ms
+epoch: 52 step: 15, loss is 0.6362047
+epoch time: 4592.921 ms, per step time: 306.195 ms
+epoch: 53 step: 15, loss is 0.9290344
+epoch time: 7668.471 ms, per step time: 511.231 ms
+epoch: 54 step: 15, loss is 0.6924481
+epoch time: 4615.150 ms, per step time: 307.677 ms
+epoch: 55 step: 15, loss is 0.72646177
+epoch time: 5169.914 ms, per step time: 344.661 ms
+epoch: 56 step: 15, loss is 0.68943715
+epoch time: 6224.982 ms, per step time: 414.999 ms
+epoch: 57 step: 15, loss is 0.66350377
+epoch time: 2029.661 ms, per step time: 135.311 ms
+epoch: 58 step: 15, loss is 1.0861614
+epoch time: 5042.022 ms, per step time: 336.135 ms
+epoch: 59 step: 15, loss is 0.7805732
+epoch time: 4048.837 ms, per step time: 269.922 ms
+epoch: 60 step: 15, loss is 0.92164075
+epoch time: 4668.569 ms, per step time: 311.238 ms
+epoch: 61 step: 15, loss is 0.61707103
+epoch time: 4635.309 ms, per step time: 309.021 ms
+epoch: 62 step: 15, loss is 0.75066316
+epoch time: 3866.902 ms, per step time: 257.793 ms
+epoch: 63 step: 15, loss is 0.45283592
+epoch time: 5908.039 ms, per step time: 393.869 ms
+epoch: 64 step: 15, loss is 0.6743599
+epoch time: 3724.693 ms, per step time: 248.313 ms
+epoch: 65 step: 15, loss is 0.69523007
+epoch time: 4198.545 ms, per step time: 279.903 ms
+epoch: 66 step: 15, loss is 0.7987636
+epoch time: 3762.129 ms, per step time: 250.809 ms
+...
+(1p)
+...
+epoch time: 21513.703 ms, per step time: 172.110 ms
+epoch: 509 step: 125, loss is 0.3683717
+epoch time: 22848.661 ms, per step time: 182.789 ms
+epoch: 510 step: 125, loss is 0.24322687
+epoch time: 22933.186 ms, per step time: 183.465 ms
+epoch: 511 step: 125, loss is 0.34699953
+epoch time: 22799.518 ms, per step time: 182.396 ms
+epoch: 512 step: 125, loss is 0.33718127
+epoch time: 20791.753 ms, per step time: 166.334 ms
+epoch: 513 step: 125, loss is 0.24444021
+epoch time: 20732.120 ms, per step time: 165.857 ms
+epoch: 514 step: 125, loss is 0.20801063
+epoch time: 21774.794 ms, per step time: 174.198 ms
+epoch: 515 step: 125, loss is 0.380308
+epoch time: 19879.881 ms, per step time: 159.039 ms
+epoch: 516 step: 125, loss is 0.23215821
+epoch time: 20620.835 ms, per step time: 164.967 ms
+epoch: 517 step: 125, loss is 0.2772872
+epoch time: 20527.809 ms, per step time: 164.222 ms
+epoch: 518 step: 125, loss is 0.31098235
+epoch time: 20541.120 ms, per step time: 164.329 ms
+epoch: 519 step: 125, loss is 0.42856824
+epoch time: 21660.491 ms, per step time: 173.284 ms
+epoch: 520 step: 125, loss is 0.2367183
+>>>>>>> 884f48e6b2 (add)
 ...
 ```
 
@@ -228,14 +289,21 @@ You can start training using python or shell scripts. The usage of shell scripts
 ```
 
 > checkpoint can be produced in training process.
+<<<<<<< HEAD
 >
+=======
+>>>>>>> 884f48e6b2 (add)
 
 ### Result
 
 Evaluation result will be stored in the example path, you can find result like the followings in `log`.
 
 ```python
+<<<<<<< HEAD
 Calculated {"precision": 0.8329088130412634, "recall": 0.7871930669234473, "hmean": 0.8094059405940593, "AP": 0}
+=======
+Calculated!{"precision": 0.8558974358974359, "recall": 0.803562831006259, "hmean": 0.828904891979141, "AP": 0}
+>>>>>>> 884f48e6b2 (add)
 ```
 
 # [Model description](#contents)
@@ -251,12 +319,21 @@ Calculated {"precision": 0.8329088130412634, "recall": 0.7871930669234473, "hmea
 | uploaded Date       | 04/27/2021                                                   |
 | MindSpore Version   | 1.1.1                                                        |
 | Dataset             | 1000 images                                                  |
+<<<<<<< HEAD
 | Batch_size          | 24                                                           |
 | Training Parameters | epoch=600, batch_size=24, lr=0.001                           |
 | Optimizer           | Adam                                                         |
 | Loss Function       | Dice for classification, Iou for bbox regression             |
 | Loss                | ~0.27                                                        |
 | Total time (8p)     | 1h20m                                                        |
+=======
+| Batch_size          | 8                                                            |
+| Training Parameters | epoch=600, batch_size=8, lr=0.001                            |
+| Optimizer           | Adam                                                         |
+| Loss Function       | Dice for classification, Iou for bbox regression             |
+| Loss                | ~0.27                                                        |
+| Total time (8p)     | 1h10m                                                        |
+>>>>>>> 884f48e6b2 (add)
 | Scripts             | [east script](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/cv/east) |
 
 #### Inference Performance
@@ -265,11 +342,19 @@ Calculated {"precision": 0.8329088130412634, "recall": 0.7871930669234473, "hmea
 | ------------------- | --------------------------- |
 | Model Version       | EAST              |
 | Resource            | Ascend 910, cpu:2.60GHz 192cores, memory:755G         |
+<<<<<<< HEAD
 | Uploaded Date       | 12/27/2021                 |
 | MindSpore Version   | 1.1.1              |
 | Dataset             | 500 images               |
 | Batch_size          | 1                         |
 | Accuracy            | "precision": 0.8329088130412634, "recall": 0.7871930669234473, "hmean": 0.8094059405940593 |
+=======
+| Uploaded Date       | 04/27/2021                |
+| MindSpore Version   | 1.1.1              |
+| Dataset             | 500 images               |
+| Batch_size          | 1                         |
+| Accuracy            | precision: 0.8558, recall: 0.80359, hmean: 0.8289 |
+>>>>>>> 884f48e6b2 (add)
 | Total time          | 2 min                      |
 | Model for inference | 276M (.ckpt file) |
 
@@ -277,11 +362,19 @@ Calculated {"precision": 0.8329088130412634, "recall": 0.7871930669234473, "hmea
 
 | **Ascend** | train performance |
 | :--------: | :---------------: |
+<<<<<<< HEAD
 |     1p     |    51.25 img/s    |
 
 | **Ascend** | train performance |
 | :--------: | :---------------: |
 |     8p     |     300 img/s     |
+=======
+|     1p     |    40 img/s    |
+
+| **Ascend** | train performance |
+| :--------: | :---------------: |
+|     8p     |     183 img/s     |
+>>>>>>> 884f48e6b2 (add)
 
 # [Description of Random Situation](#contents)
 

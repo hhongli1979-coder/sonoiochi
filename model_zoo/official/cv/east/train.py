@@ -59,9 +59,15 @@ parser.add_argument(
     help='Train dataset directory.')
 parser.add_argument(
     '--per_batch_size',
+<<<<<<< HEAD
     default=24,
     type=int,
     help='Batch size for Training. Default: 24.')
+=======
+    default=8,
+    type=int,
+    help='Batch size for Training. Default: 8.')
+>>>>>>> 884f48e6b2 (add)
 parser.add_argument(
     '--outputs_dir',
     default='outputs/',
