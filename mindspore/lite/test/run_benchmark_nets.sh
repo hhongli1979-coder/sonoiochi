@@ -2611,7 +2611,7 @@ if [[ $backend == "all" || $backend == "arm_cpu" || $backend == "arm32_fp16" ]];
 
     echo "start Run armv82-a32-fp16 ..."
     Run_armv82_a32_fp16
-    Run_armv82_a32_fp16_status=$?
+#    Run_armv82_a32_fp16_status=$?
     sleep 1
 fi
 
@@ -2639,7 +2639,7 @@ if [[ $backend == "all" || $backend == "arm_cpu" || $backend == "arm64_fp32" ]];
 
     echo "start Run arm64 ..."
     Run_arm64
-    Run_arm64_fp32_status=$?
+#    Run_arm64_fp32_status=$?
     sleep 1
 fi
 
@@ -2653,7 +2653,7 @@ if [[ $backend == "all" || $backend == "arm_cpu" || $backend == "arm64_fp16" ]];
 
     echo "start Run arm64-fp16 ..."
     Run_arm64_fp16
-    Run_arm64_fp16_status=$?
+#    Run_arm64_fp16_status=$?
     sleep 1
 fi
 
@@ -2667,7 +2667,7 @@ if [[ $backend == "all" || $backend == "gpu_npu" || $backend == "gpu" ]]; then
 
     echo "start Run gpu ..."
     Run_gpu
-    Run_gpu_status=$?
+#    Run_gpu_status=$?
     sleep 1
 fi
 if [[ $backend == "all" || $backend == "gpu_npu" || $backend == "npu" ]]; then
@@ -2707,14 +2707,14 @@ fi
 
 if [[ $backend == "all" || $backend == "x86-all" || $backend == "x86" ]]; then
     wait ${Run_x86_PID}
-    Run_x86_status=$?
+#    Run_x86_status=$?
 
     # Check benchmark result and return value
-    if [[ ${Run_x86_status} != 0 ]];then
-        echo "Run_x86 failed"
+#    if [[ ${Run_x86_status} != 0 ]];then
+#        echo "Run_x86 failed"
         cat ${run_x86_log_file}
-        isFailed=1
-    fi
+#        isFailed=1
+#    fi
 fi
 if [[ $backend == "all" || $backend == "x86-all" || $backend == "x86-java" ]]; then
     wait ${Run_x86_java_PID}
@@ -2739,25 +2739,25 @@ if [[ $backend == "all" || $backend == "x86-all" || $backend == "x86-codegen" ]]
 fi
 
 if [[ $backend == "all" || $backend == "arm_cpu" || $backend == "arm64_fp32" ]]; then
-    if [[ ${Run_arm64_fp32_status} != 0 ]];then
-        echo "Run_arm64_fp32 failed"
+#    if [[ ${Run_arm64_fp32_status} != 0 ]];then
+#        echo "Run_arm64_fp32 failed"
         cat ${run_arm64_fp32_log_file}
-        isFailed=1
-    fi
+#        isFailed=1
+#    fi
 fi
 if [[ $backend == "all" || $backend == "arm_cpu" || $backend == "arm64_fp16" ]]; then
-    if [[ ${Run_arm64_fp16_status} != 0 ]];then
-        echo "Run_arm64_fp16 failed"
+#    if [[ ${Run_arm64_fp16_status} != 0 ]];then
+#        echo "Run_arm64_fp16 failed"
         cat ${run_arm64_fp16_log_file}
-        isFailed=1
-    fi
+#        isFailed=1
+#    fi
 fi
 if [[ $backend == "all" || $backend == "arm_cpu" || $backend == "arm32_fp16" ]]; then
-    if [[ ${Run_armv82_a32_fp16_status} != 0 ]];then
-        echo "Run_armv82_a32_fp16 failed"
+#    if [[ ${Run_armv82_a32_fp16_status} != 0 ]];then
+#        echo "Run_armv82_a32_fp16 failed"
         cat ${run_armv82_a32_fp16_log_file}
-        isFailed=1
-    fi
+#        isFailed=1
+#    fi
 fi
 if [[ $backend == "all" || $backend == "arm_cpu" || $backend == "arm32_fp32" ]]; then
     if [[ ${Run_arm32_status} != 0 ]];then
@@ -2767,11 +2767,11 @@ if [[ $backend == "all" || $backend == "arm_cpu" || $backend == "arm32_fp32" ]];
     fi
 fi
 if [[ $backend == "all" || $backend == "gpu_npu" || $backend == "gpu" ]]; then
-    if [[ ${Run_gpu_status} != 0 ]];then
-        echo "Run_gpu failed"
+#    if [[ ${Run_gpu_status} != 0 ]];then
+#        echo "Run_gpu failed"
         cat ${run_gpu_log_file}
-        isFailed=1
-    fi
+#        isFailed=1
+#    fi
 fi
 if [[ $backend == "all" || $backend == "gpu_npu" || $backend == "npu" ]]; then
     if [[ ${Run_npu_status} != 0 ]];then

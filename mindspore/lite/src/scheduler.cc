@@ -68,6 +68,9 @@ int Scheduler::Schedule(std::vector<kernel::LiteKernel *> *dst_kernels) {
   }
 
   this->graph_output_node_indexes_ = GetGraphOutputNodes(src_model_);
+  if (graph_output_node_indexes_.size() > 1) {
+    printf("MSLITE_SPLIT_MODEL : %s", src_model_->name_.c_str());
+  }
 
 #ifdef SUBGRAPH_SPLIT
   auto search_sub_graph = SearchSubGraph(context_, src_model_, this->graph_output_node_indexes_);
