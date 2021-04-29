@@ -32,6 +32,13 @@ class DepthwiseConv2dOpenCLKernel : public OpenCLKernel {
       : OpenCLKernel(parameter, inputs, outputs, ctx) {
     bool is_adreno = ocl_runtime_->GetGpuInfo().type == lite::opencl::GpuType::ADRENO;
     filter_type_ = is_adreno ? MemType::IMG : MemType::BUF;
+    if (!parameter->infer_flag_) {
+      stored_weight_ = StoreTensorData(inputs.at(kWeightIndex));
+      if (inputs.size() > kBiasIndex) {
+        stored_bias_ = StoreTensorData(inputs.at(kBiasIndex));
+      }
+      MS_LOG(WARNING) << "DepthwiseConv2dOpenCLKernel don't infer shape yet!";
+    }
   }
 
   ~DepthwiseConv2dOpenCLKernel() override = default;
@@ -47,7 +54,9 @@ class DepthwiseConv2dOpenCLKernel : public OpenCLKernel {
 
  private:
   void *packed_weight_{nullptr};
+  void *stored_weight_{nullptr};
   void *bias_data_{nullptr};
+  void *stored_bias_{nullptr};
   struct {
     int H{2};
     int W{2};

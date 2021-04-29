@@ -48,6 +48,13 @@ class Conv2DOpenCLKernel : public OpenCLKernel {
       : OpenCLKernel(parameter, inputs, outputs, ctx), param_(reinterpret_cast<ConvParameter *>(parameter)) {
     bool is_adreno = ocl_runtime_->GetGpuInfo().type == lite::opencl::GpuType::ADRENO;
     filter_type_ = is_adreno ? MemType::IMG : MemType::BUF;
+    if (!parameter->infer_flag_) {
+      stored_filter_ = StoreTensorData(inputs.at(kWeightIndex));
+      if (inputs.size() > kBiasIndex) {
+        stored_bias_ = StoreTensorData(inputs.at(kBiasIndex));
+      }
+      MS_LOG(WARNING) << "Conv2DOpenCLKernel don't infer shape yet!";
+    }
   }
   ~Conv2DOpenCLKernel() override = default;
 
@@ -94,7 +101,9 @@ class Conv2DOpenCLKernel : public OpenCLKernel {
   int KH_{};
   int KW_{};
   void *packed_filter_{nullptr};
+  void *stored_filter_{nullptr};
   void *packed_bias_{nullptr};
+  void *stored_bias_{nullptr};
   MemType filter_type_{MemType::BUF};
   bool has_bias_{false};
   int TILE_HW_{};
