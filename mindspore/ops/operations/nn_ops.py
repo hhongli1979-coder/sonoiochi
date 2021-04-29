@@ -3321,6 +3321,7 @@ class Gelu(PrimitiveWithInfer):
     Same as operator GeLU. Gelu will be deprecated in the future.
     Please use GeLU instead.
     """
+
     @deprecated("1.1", "GeLU", True)
     @prim_attr_register
     def __init__(self):
@@ -3389,6 +3390,7 @@ class FastGelu(PrimitiveWithInfer):
     Same as operator FastGeLU. FastGelu will be deprecated in the future.
     Please use FastGeLU instead.
     """
+
     @deprecated("1.1", "FastGeLU", True)
     @prim_attr_register
     def __init__(self):
@@ -7482,7 +7484,7 @@ class DynamicGRUV2(PrimitiveWithInfer):
         TypeError: If dtype of `init_h` is neither float16 nor float32.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.random.rand(2, 8, 64).astype(np.float16))
@@ -7559,9 +7561,11 @@ class DynamicGRUV2(PrimitiveWithInfer):
         return y_shape, out_shape, out_shape, out_shape, out_shape, out_shape
 
     def infer_dtype(self, x_dtype, winput_dtype, whidden_dtype, binput_dtype, bhidden_dtype, seq_dtype, h_dtype):
-        validator.check_tensor_dtype_valid("x dtype", x_dtype, [mstype.float16], self.name)
-        validator.check_tensor_dtype_valid("weight input dtype", winput_dtype, [mstype.float16], self.name)
-        validator.check_tensor_dtype_valid("weight hidden dtype", whidden_dtype, [mstype.float16], self.name)
+        validator.check_tensor_dtype_valid("x dtype", x_dtype, [mstype.float16, mstype.float32], self.name)
+        validator.check_tensor_dtype_valid("weight input dtype", winput_dtype, [mstype.float16, mstype.float32],
+                                           self.name)
+        validator.check_tensor_dtype_valid("weight hidden dtype", whidden_dtype, [mstype.float16, mstype.float32],
+                                           self.name)
         valid_dtypes = [mstype.float16, mstype.float32]
         validator.check_tensor_dtype_valid("init_h dtype", h_dtype, valid_dtypes, self.name)
         b_dtype = h_dtype
@@ -8215,11 +8219,11 @@ class Conv3DTranspose(PrimitiveWithInfer):
         output_padding = (self.output_padding[2], self.output_padding[3], self.output_padding[4])
         if self.pad_mode != 'pad' and output_padding != (0, 0, 0):
             raise ValueError(f"For '{self.name}', when output_padding is not 0, pad_mode should be set as 'pad'.")
-        validator.check_int_range(self.kernel_size[0]*self.kernel_size[1]*self.kernel_size[2], 1, 343, Rel.INC_BOTH,
+        validator.check_int_range(self.kernel_size[0] * self.kernel_size[1] * self.kernel_size[2], 1, 343, Rel.INC_BOTH,
                                   'The product of height, width and depth of kernel_size belonging [1, 343]', self.name)
-        validator.check_int_range(self.stride[0]*self.stride[1]*self.stride[2], 1, 343, Rel.INC_BOTH,
+        validator.check_int_range(self.stride[0] * self.stride[1] * self.stride[2], 1, 343, Rel.INC_BOTH,
                                   'The product of height, width and depth of stride belonging [1, 343]', self.name)
-        validator.check_int_range(self.stride[1]*self.stride[2], 1, 256, Rel.INC_BOTH,
+        validator.check_int_range(self.stride[1] * self.stride[2], 1, 256, Rel.INC_BOTH,
                                   'The product of height, width and depth of stride belonging [1, 256]', self.name)
         validator.check_int_range(self.output_padding[2], 0, max(self.dilation[2], self.stride[2]), Rel.INC_LEFT,
                                   'output_padding_d belonging [0, max(stride_d, dilation_d))', self.name)
@@ -8284,7 +8288,7 @@ class Conv3DTranspose(PrimitiveWithInfer):
 
         self.add_prim_attr('pad_list', self.pad_list)
         self.add_prim_attr('output_padding', self.output_padding)
-        output_shape = (x_shape[0], w_shape[1]*self.group, d_out, h_out, w_out)
+        output_shape = (x_shape[0], w_shape[1] * self.group, d_out, h_out, w_out)
         self.add_prim_attr('input_size', output_shape)
         out = {
             'value': None,

@@ -24,6 +24,7 @@ from .normalization import *
 from .container import *
 from .conv import *
 from .lstm import *
+from .gru import *
 from .basic import *
 from .embedding import *
 from .pooling import *
@@ -40,6 +41,7 @@ __all__.extend(normalization.__all__)
 __all__.extend(container.__all__)
 __all__.extend(conv.__all__)
 __all__.extend(lstm.__all__)
+__all__.extend(gru.__all__)
 __all__.extend(basic.__all__)
 __all__.extend(embedding.__all__)
 __all__.extend(pooling.__all__)

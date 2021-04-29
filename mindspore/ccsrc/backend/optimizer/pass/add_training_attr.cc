@@ -32,7 +32,7 @@ namespace mindspore {
 namespace opt {
 namespace {
 std::unordered_map<std::string, std::unordered_set<std::string>> MarkOp{
-  {"LSTM", {"LSTMGradWeight", "LSTMGrad", "LSTMGradData"}}};
+  {"LSTM", {"LSTMGradWeight", "LSTMGrad", "LSTMGradData"}}, {"DynamicGRUV2", {"DynamicGRUV2Grad"}}};
 
 bool CheckOP(const FuncGraphManagerPtr &manager, const AnfNodePtr &cnode, const std::unordered_set<std::string> &set) {
   for (const auto &node_index : manager->node_users()[cnode]) {
