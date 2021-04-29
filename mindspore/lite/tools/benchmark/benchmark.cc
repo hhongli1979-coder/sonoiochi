@@ -556,24 +556,9 @@ int Benchmark::RunBenchmark() {
   std::cout << "start reading model file" << std::endl;
   size_t size = 0;
   char *graph_buf = ReadFile(flags_->model_file_.c_str(), &size);
-  if (graph_buf == nullptr) {
-    MS_LOG(ERROR) << "Read model file failed while running " << model_name.c_str();
-    std::cerr << "Read model file failed while running " << model_name.c_str() << std::endl;
-    return RET_ERROR;
-  }
   auto model = std::shared_ptr<Model>(lite::Model::Import(graph_buf, size));
   delete[](graph_buf);
-  if (model == nullptr) {
-    MS_LOG(ERROR) << "Import model file failed while running " << model_name.c_str();
-    std::cerr << "Import model file failed while running " << model_name.c_str() << std::endl;
-    return RET_ERROR;
-  }
   auto context = std::make_shared<Context>();
-  if (context == nullptr) {
-    MS_LOG(ERROR) << "New context failed while running " << model_name.c_str();
-    std::cerr << "New context failed while running " << model_name.c_str() << std::endl;
-    return RET_ERROR;
-  }
 
   auto &cpu_device_ctx = context->device_list_[0];
   if (flags_->cpu_bind_mode_ == MID_CPU || flags_->cpu_bind_mode_ == HIGHER_CPU) {
@@ -596,7 +581,7 @@ int Benchmark::RunBenchmark() {
   }
 
   context->thread_num_ = flags_->num_threads_;
-
+  model.get()->name_ = model_name;
   session_ = session::LiteSession::CreateSession(context.get());
   if (session_ == nullptr) {
     MS_LOG(ERROR) << "CreateSession failed while running ", model_name.c_str();
