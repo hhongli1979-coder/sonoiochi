@@ -1318,3 +1318,15 @@ int ElementOptGreaterEqualFp16(const float16_t *input0, const float16_t *input1,
   }
   return NNACL_OK;
 }
+
+int BroadcastMulFp16(const float16_t *in0, const float16_t *in1, float16_t *tile_in0, float16_t *tile_in1,
+                     float16_t *out, int size, ArithmeticParameter *param) {
+  TileDimensionsFp16(in0, in1, tile_in0, tile_in1, param);
+  return ElementMulFp16(tile_in0, tile_in1, out, size);
+}
+
+int BroadcastDivFp16(const float16_t *in0, const float16_t *in1, float16_t *tile_in0, float16_t *tile_in1,
+                     float16_t *out, int size, ArithmeticParameter *param) {
+  TileDimensionsFp16(in0, in1, tile_in0, tile_in1, param);
+  return ElementDivFp16(tile_in0, tile_in1, out, size);
+}

@@ -38,7 +38,9 @@ int ActivationFp16CPUKernel::Init() {
   if (type_ != schema::ActivationType_RELU && type_ != schema::ActivationType_RELU6 &&
       type_ != schema::ActivationType_LEAKY_RELU && type_ != schema::ActivationType_SIGMOID &&
       type_ != schema::ActivationType_TANH && type_ != schema::ActivationType_HSWISH &&
-      type_ != schema::ActivationType_SWISH && type_ != schema::ActivationType_HARD_TANH) {
+      type_ != schema::ActivationType_SWISH && type_ != schema::ActivationType_HARD_TANH &&
+      type_ != schema::ActivationType_SWISH && type_ != schema::ActivationType_ELU) {
+    std::cout << "Activation fp16 not support type: " << type_ << std::endl;
     MS_LOG(ERROR) << "Activation fp16 not support type: " << type_;
     return RET_ERROR;
   }
@@ -56,6 +58,7 @@ int ActivationFp16CPUKernel::DoActivation(int task_id) {
     return RET_OK;
   }
 
+  std::cout << "type" << type_ << std::endl;
   int error_code;
   if (type_ == schema::ActivationType_RELU) {
     error_code = ReluFp16(fp16_input_ + stride * task_id, fp16_output_ + stride * task_id, count);
@@ -76,7 +79,10 @@ int ActivationFp16CPUKernel::DoActivation(int task_id) {
       HardTanhFp16(fp16_input_ + stride * task_id, count, fp16_output_ + stride * task_id, min_val_, max_val_);
   } else if (type_ == schema::ActivationType_GELU) {
     error_code = GeluFp16(fp16_input_ + stride * task_id, count, fp16_output_ + stride * task_id, true);
+  } else if (type_ == schema::ActivationType_ELU) {
+    error_code = EluFp16(fp16_input_ + stride * task_id, fp16_output_ + stride * task_id, count, alpha_);
   } else {
+    std::cout << "DoActivation fp16 not support type: " << type_ << std::endl;
     MS_LOG(ERROR) << "Activation fp16 not support type: " << type_;
     return RET_ERROR;
   }
