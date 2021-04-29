@@ -27,7 +27,17 @@ namespace mindspore::kernel {
 
 class MatMulOpenCLKernel : public OpenCLKernel {
  public:
-  using OpenCLKernel::OpenCLKernel;
+  MatMulOpenCLKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                     const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
+      : OpenCLKernel(parameter, inputs, outputs, ctx) {
+    if (!parameter->infer_flag_) {
+      stored_weight_ = StoreTensorData(inputs.at(kWeightIndex));
+      if (inputs.size() > kBiasIndex) {
+        stored_bias_ = StoreTensorData(inputs.at(kBiasIndex));
+      }
+      MS_LOG(WARNING) << "MatMulOpenCLKernel don't infer shape yet!";
+    }
+  }
   ~MatMulOpenCLKernel() override = default;
 
   int Run() override;
@@ -47,6 +57,8 @@ class MatMulOpenCLKernel : public OpenCLKernel {
   int dims{};
   void *bias_{nullptr};
   int CO_{1};
+  void *stored_weight_{nullptr};
+  void *stored_bias_{nullptr};
   static constexpr int MAX_DIMS{4};  // max supported matmul dims
   bool act_weight_{false};
   std::vector<int> inShape{std::vector<int>(MAX_DIMS, 1)};

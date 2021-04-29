@@ -26,7 +26,17 @@ namespace mindspore::kernel {
 
 class FullConnectionOpenCLKernel : public OpenCLKernel {
  public:
-  using OpenCLKernel::OpenCLKernel;
+  FullConnectionOpenCLKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                             const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
+      : OpenCLKernel(parameter, inputs, outputs, ctx) {
+    if (!parameter->infer_flag_) {
+      stored_weight_ = StoreTensorData(inputs.at(kWeightIndex));
+      if (inputs.size() > kBiasIndex) {
+        stored_bias_ = StoreTensorData(inputs.at(kBiasIndex));
+      }
+      MS_LOG(WARNING) << "FullConnectionOpenCLKernel don't infer shape yet!";
+    }
+  }
   ~FullConnectionOpenCLKernel() override = default;
 
   int Run() override;
@@ -42,6 +52,8 @@ class FullConnectionOpenCLKernel : public OpenCLKernel {
   int InitBias();
   void *padWeight_{nullptr};
   void *bias_{nullptr};
+  void *stored_weight_{nullptr};
+  void *stored_bias_{nullptr};
   bool enable_fp16_{false};
   bool transposeA{false};
   bool transposeB{true};

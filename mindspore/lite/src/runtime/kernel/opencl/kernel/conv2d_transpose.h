@@ -27,7 +27,17 @@ namespace mindspore::kernel {
 
 class Conv2dTransposeOpenCLKernel : public OpenCLKernel {
  public:
-  using OpenCLKernel::OpenCLKernel;
+  Conv2dTransposeOpenCLKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
+                              const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
+      : OpenCLKernel(parameter, inputs, outputs, ctx) {
+    if (!parameter->infer_flag_) {
+      stored_weight_ = StoreTensorData(inputs.at(kWeightIndex));
+      if (inputs.size() > kBiasIndex) {
+        stored_bias_ = StoreTensorData(inputs.at(kBiasIndex));
+      }
+      MS_LOG(WARNING) << "Conv2dTransposeOpenCLKernel don't infer shape yet!";
+    }
+  }
   ~Conv2dTransposeOpenCLKernel() override = default;
 
   int Run() override;
@@ -43,6 +53,8 @@ class Conv2dTransposeOpenCLKernel : public OpenCLKernel {
  private:
   void *padWeight_{nullptr};
   void *bias_{nullptr};
+  void *stored_weight_{nullptr};
+  void *stored_bias_{nullptr};
   bool enable_fp16_{false};
 };
 }  // namespace mindspore::kernel
