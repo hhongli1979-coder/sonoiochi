@@ -29,7 +29,7 @@ import mindspore.schema.ResponseUpdateModel;
 
 public class UpdateModel {
     static {
-        System.loadLibrary("fl");
+        System.loadLibrary("mindspore-lite-jni");
     }
 
     class RequestUpdateModelBuilder {

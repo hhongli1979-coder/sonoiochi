@@ -10,10 +10,10 @@ parser.add_argument("--jarPath", type=str, default="../out/artifacts/flclient_ma
 parser.add_argument("--data_root_path", type=str, default="../src/main/resources/client_data")   # must be absolute path
 parser.add_argument("--vocal_file", type=str, default="vocab.txt")   # must be absolute path
 parser.add_argument("--label_file", type=str, default="label.tsv")   # must be absolute path
-parser.add_argument("--batchSize", type=int, default=16)
 parser.add_argument("--flName", type=str, default="albert")
 parser.add_argument("--model_path", type=str, default="/ms_file/")    # must be absolute path of .ms files
 parser.add_argument("--ip", type=str, default="http://10.113.216.106:")
+parser.add_argument("--ssl", type=str, default="false")
 parser.add_argument("--port", type=int, default=6668)
 parser.add_argument("--server_num", type=int, default=0)
 parser.add_argument("--worker_num", type=int, default=0)
@@ -28,10 +28,10 @@ jarPath = args.jarPath
 data_root_path = args.data_root_path
 vocal_file = args.vocal_file
 label_file = args.label_file
-batchSize = str(args.batchSize)
 flName = args.flName
 model_path = args.model_path
 ip = args.ip
+ssl = args.ssl
 port = args.port
 server_num = args.server_num
 worker_num = args.worker_num
@@ -94,7 +94,6 @@ for i in range(worker_num):
     cmd_client += jarPath + " "
     cmd_client += train_path + " "
     cmd_client += test_path + " "
-    cmd_client += batchSize + " "
     cmd_client += flName + " "
     if flName == "lenet" :
         cmd_client += model_path + "lenet_train.mindir" + str(i) + ".ms" + " "
@@ -104,6 +103,7 @@ for i in range(worker_num):
         print("model path: ", model_path + "albert.mindir" + str(i) + ".ms" + " ")
     cmd_client += flId + " "
     cmd_client += ip + " "
+    cmd_client += ssl + " "
     cmd_client += str(port) + " "
     cmd_client += encryptLevel + " "
     cmd_client += earlyStopMod + " "

@@ -38,14 +38,26 @@ import okhttp3.Request;
 import okhttp3.RequestBody;
 import okhttp3.Response;
 
+import static com.huawei.flclient.FLParameter.TIME_OUT;
+
 public class FLCommunication implements IFLCommunication {
+	private static int timeOut;
+	private static boolean ssl = false;
+	private FLParameter flParameter = FLParameter.getInstance();
 	private static final MediaType MEDIA_TYPE_JSON = MediaType.parse("applicatiom/json;charset=utf-8");
 	
-	private OkHttpClient client = getUnsafeOkHttpClient();
+	private OkHttpClient client;
 	
 	private static FLCommunication communication;
 
 	private FLCommunication() {
+		if (flParameter.getTimeOut() != 0)
+			timeOut = flParameter.getTimeOut();
+		else
+			timeOut = TIME_OUT;
+		ssl = flParameter.isSsl();
+		client = getUnsafeOkHttpClient();
+
 	}
 	
 	private static OkHttpClient getUnsafeOkHttpClient() {
@@ -68,19 +80,27 @@ public class FLCommunication implements IFLCommunication {
 		};
 		final TrustManager[] trustAllCerts = new TrustManager[] {trustManager};
 		try {
-			final SSLContext sslContext = SSLContext.getInstance("TLS");
-			sslContext.init(null, trustAllCerts, new java.security.SecureRandom());
-			final javax.net.ssl.SSLSocketFactory sslSocketFactory = sslContext.getSocketFactory();
 			OkHttpClient.Builder builder = new OkHttpClient.Builder();
-			builder.sslSocketFactory(sslSocketFactory, trustManager);
-			builder.hostnameVerifier(new HostnameVerifier() {
-				
-				@Override
-				public boolean verify(String arg0, SSLSession arg1) {
-					//TODO
-					return true;
-				}
-			});
+			builder.connectTimeout(timeOut, TimeUnit.SECONDS);
+			builder.writeTimeout(timeOut, TimeUnit.SECONDS);
+			builder.readTimeout(3 * timeOut, TimeUnit.SECONDS);
+			if (ssl) {
+				builder.sslSocketFactory(SSLSocketFactoryTools.getInstance().getmSslSocketFactory(), SSLSocketFactoryTools.getInstance().getmTrustManager());
+				builder.hostnameVerifier(SSLSocketFactoryTools.getInstance().getHostnameVerifier());
+			} else {
+				final SSLContext sslContext = SSLContext.getInstance("TLS");
+				sslContext.init(null, trustAllCerts, new java.security.SecureRandom());
+				final javax.net.ssl.SSLSocketFactory sslSocketFactory = sslContext.getSocketFactory();
+				builder.sslSocketFactory(sslSocketFactory, trustManager);
+				builder.hostnameVerifier(new HostnameVerifier() {
+					@Override
+					public boolean verify(String arg0, SSLSession arg1) {
+						//TODO
+						return true;
+					}
+				});
+			}
+
 			return builder.build();
 		} catch (NoSuchAlgorithmException | KeyManagementException e) {
 			e.printStackTrace();
