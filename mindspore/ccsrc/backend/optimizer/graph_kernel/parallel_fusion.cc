@@ -44,7 +44,7 @@ bool IsOneOf(const AnfNodePtr &node, const std::vector<PrimitivePtr> &ops_prim) 
                      [&node](const PrimitivePtr &prim) { return IsPrimitiveCNode(node, prim); });
 }
 
-void ProcessThroughPassCNode(std::function<bool(const AnfNodePtr &)> pass_fn,
+void ProcessThroughPassCNode(const std::function<bool(const AnfNodePtr &)> pass_fn,
                              OrderedMap<AnfNodePtr, NodeRelation> *node_rels) {
   std::set<AnfNodePtr> latter_to_be_erased;
   for (const auto &[node, node_rel] : (*node_rels)) {
@@ -487,7 +487,7 @@ std::tuple<AnfNodePtrList, std::vector<int>> ParallelOpFusion::GetAvaliableNodes
   int start, const std::vector<int> &offsets, const std::vector<bool> &used, const AnfNodePtrList &nodes,
   const std::set<int> &excludes) {
   // Get unused nodes by offset index, the result will contain the node with start index.
-  int node_limit = nodes.size();
+  int node_limit = SizeToInt(nodes.size());
   if (start >= node_limit) {
     MS_LOG(EXCEPTION) << "Index offset is exceed the limit of given nodes.";
   }
@@ -499,7 +499,7 @@ std::tuple<AnfNodePtrList, std::vector<int>> ParallelOpFusion::GetAvaliableNodes
       unused.push_back(i);
     }
   }
-  int limit = unused.size();
+  int limit = SizeToInt(unused.size());
   for (auto offset : offsets) {
     if (offset >= limit) {
       MS_LOG(EXCEPTION) << "Index offset is exceed the limit of unused nodes.";
@@ -507,8 +507,8 @@ std::tuple<AnfNodePtrList, std::vector<int>> ParallelOpFusion::GetAvaliableNodes
     if (unused[offset] >= node_limit) {
       MS_LOG(EXCEPTION) << "Index offset is exceed the limit of nodes.";
     }
-    valid_indices.push_back(unused[offset]);
-    target_nodes.push_back(nodes[unused[offset]]);
+    valid_indices.push_back(unused[IntToSize(offset)]);
+    target_nodes.push_back(nodes[IntToSize(unused[IntToSize(offset)])]);
   }
 
   return std::make_tuple(target_nodes, valid_indices);
@@ -536,7 +536,6 @@ std::tuple<std::vector<bool>, std::vector<ParallelInfo>> ParallelOpFusion::DoSea
 
     int max_benefit = 0;
     ParallelInfo best_parallel_info;
-    std::set<int> bad_set;
     size_t unused_num = 0;
     for (size_t j = i + 1; j < sorted_candidates_used.size(); ++j) {
       unused_num += sorted_candidates_used[j] ? 0 : 1;
@@ -554,7 +553,7 @@ std::tuple<std::vector<bool>, std::vector<ParallelInfo>> ParallelOpFusion::DoSea
       std::iota(tc.begin(), tc.end(), 1);
       AnfNodePtrList other_candidates;
       std::tie(other_candidates, std::ignore) =
-        GetAvaliableNodesByOffset(i, tc, sorted_candidates_used, candidates, std::set<int>());
+        GetAvaliableNodesByOffset(SizeToInt(i), tc, sorted_candidates_used, candidates, std::set<int>());
       int benefit;
       std::tie(std::ignore, benefit, std::ignore) = cost_model_ptr_->CalFuseInfo(other_candidates);
       if (benefit > 0) {
@@ -569,7 +568,7 @@ std::tuple<std::vector<bool>, std::vector<ParallelInfo>> ParallelOpFusion::DoSea
       std::iota(tc.begin(), tc.end(), 1);
       AnfNodePtrList other_candidates;
       std::tie(other_candidates, std::ignore) =
-        GetAvaliableNodesByOffset(i, tc, sorted_candidates_used, candidates, std::set<int>());
+        GetAvaliableNodesByOffset(SizeToInt(i), tc, sorted_candidates_used, candidates, std::set<int>());
       auto [dim_infos, benefit, fusion_info] = cost_model_ptr_->CalFuseInfo(other_candidates);
       if (benefit <= 0) {
         MS_LOG(EXCEPTION) << "Internal error in candidate search!";
@@ -582,8 +581,8 @@ std::tuple<std::vector<bool>, std::vector<ParallelInfo>> ParallelOpFusion::DoSea
     if (max_benefit > 0) {
       parallel_infos.push_back(best_parallel_info);
       for (const auto &node : best_parallel_info.nodes()) {
-        sorted_candidates_used[get_index(sorted_indices, node)] = true;
-        origin_candidates_used[get_index(origin_indices, node)] = true;
+        sorted_candidates_used[IntToSize(get_index(sorted_indices, node))] = true;
+        origin_candidates_used[IntToSize(get_index(origin_indices, node))] = true;
       }
     }
   }
@@ -622,7 +621,7 @@ std::tuple<std::vector<bool>, std::vector<ParallelInfo>> ParallelOpFusion::Searc
 
   std::map<AnfNodePtr, int> sorted_indices;
   for (size_t i = 0; i < candidates.size(); ++i) {
-    sorted_indices.insert({candidates[i], i});
+    sorted_indices.emplace(candidates[i], i);
   }
 
   return DoSearchInSortedCandidates(cs.size(), candidates, &origin_indices, &sorted_indices);
@@ -649,7 +648,7 @@ void ParallelOpFusion::SearchFuseNodesInParallelGroup(const std::vector<AnfNodeP
     }
     for (size_t id = 0; id < used.size(); ++id) {
       if (used[id]) {
-        tails[id]++;
+        ++tails[id];
       }
     }
   };
