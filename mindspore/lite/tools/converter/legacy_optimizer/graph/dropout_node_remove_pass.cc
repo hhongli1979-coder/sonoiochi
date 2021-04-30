@@ -40,8 +40,10 @@ STATUS IsolateDropoutNode(schema::MetaGraphT *graphT, size_t nodeIdx) {
   auto outputTensorIdxes = node->outputIndex;
   auto preNodeIdxes = GetInputNodeIdx(*graphT, nodeIdx);
   if (preNodeIdxes.size() > 1 || outputTensorIdxes.size() > 2) {
+//  if (outputTensorIdxes.size() > 2) {
     MS_LOG(ERROR) << "Only support node who has no more than one input and two output";
-    return RET_ERROR;
+    MS_LOG(ERROR) << "node name: " << node->name;
+    return RET_OK;
   }
   if (inputTensorIdxes.empty()) {
     MS_LOG(ERROR) << "Error, " << nodeIdx << "th node has no input tensor";
@@ -108,8 +110,15 @@ STATUS DropoutNodeRemovePass::Run(schema::MetaGraphT *graph) {
   for (size_t i = 0; i < graph->nodes.size(); i++) {
     auto &node = graph->nodes.at(i);
     if (node->primitive == nullptr) {
-      MS_LOG(ERROR) << "node->primitive is nullptr, node name: " << node->name;
-      return RET_ERROR;
+      MS_LOG(INFO) << "node->primitive is nullptr, node name: " << node->name;
+      ifChanged = true;
+      auto status = IsolateDropoutNode(graph, i);
+      if (status != RET_OK) {
+        MS_LOG(ERROR) << "IsolateDropoutNode failed, subGraph: " << graph->name << ", node: " << node->name
+                      << ", error: " << status;
+        return status;
+      }
+      continue;
     }
     if (node->primitive->value.type == schema::PrimitiveType_Dropout) {
       ifChanged = true;

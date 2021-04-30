@@ -20,6 +20,7 @@
 #include <utility>
 #include <vector>
 #include <map>
+#include <deque>
 #include "src/sub_graph_kernel.h"
 #include "src/inner_context.h"
 #include "include/model.h"
@@ -46,6 +47,9 @@ class Scheduler {
 
   int Schedule(std::vector<kernel::LiteKernel *> *dst_kernels);
 
+  kernel::SubGraphKernel *CreateSubGraphKernel(const std::vector<kernel::LiteKernel *> &kernels,
+                                               kernel::SubGraphType type);
+
  private:
   void FindNodeInoutTensors(const lite::Model::Node &node, std::vector<Tensor *> *inputs,
                             std::vector<Tensor *> *outputs);
@@ -68,9 +72,12 @@ class Scheduler {
   int FindNpuKernel(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
                     OpParameter *op_parameter, const kernel::KernelKey &desc, kernel::LiteKernel **kernel);
   // schedule a partial node to a subgraph_kernel
-  kernel::LiteKernel *SchedulePartialToKernel(const lite::Model::Node *src_node);
+  kernel::LiteKernel *ScheduleSubGraphToSubGraphKernel(const int &subgraph_index);
   // schedule a node to a kernel
   kernel::LiteKernel *ScheduleNodeToKernel(const lite::Model::Node *src_node, TypeId prefer_data_type = kTypeUnknown);
+  // schedule a Model::Graph into a vector of subgraph_kernel
+  int ScheduleGraphToKernels(std::vector<kernel::LiteKernel *> *dst_kernels, std::vector<lite::Tensor *> *in_tensors,
+                             std::vector<lite::Tensor *> *out_tensors);
   // schedule a Model::SubGraph into a vector of kernel and subgraph_kernel
   int ScheduleSubGraphToKernels(size_t subgraph_index, std::vector<kernel::LiteKernel *> *dst_kernels,
                                 std::vector<lite::Tensor *> *in_tensors, std::vector<lite::Tensor *> *out_tensors,
@@ -105,6 +112,21 @@ class Scheduler {
 
   int RunPass(std::vector<kernel::LiteKernel *> *dst_kernels);
 
+  bool PartialNodeHasInferred(const int &index);
+
+  void PartialNodeMarkInferred(const int &index);
+
+  int CopyPartialShapeToSubGraph(const lite::Model::Node *partial_node);
+
+  int RestoreSubGraphInput(const lite::Model::Node *partial_node);
+
+  bool SubGraphHasScheduled(const int &index);
+
+  void SubGraphMarkScheduled(const int &index);
+
+  int ScheduleGraphToKernels(size_t subgraph_index, std::vector<kernel::LiteKernel *> *dst_kernels,
+                             std::vector<Tensor *> *in_tensors, std::vector<Tensor *> *out_tensors);
+
  protected:
   const InnerContext *context_ = nullptr;
   Model *src_model_ = nullptr;
@@ -116,6 +138,9 @@ class Scheduler {
   std::vector<size_t> graph_output_node_indexes_;
   std::map<int, OpParameter *> op_parameters_;
   bool is_train_session_ = false;
+  std::set<int> partial_primitive_indices{};
+  std::set<int> scheduled_subgraph_index{};
+  std::deque<int> subgraphs_to_schedule{};
 };
 }  // namespace mindspore::lite
 

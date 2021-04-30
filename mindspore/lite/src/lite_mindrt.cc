@@ -17,15 +17,18 @@
 #include <utility>
 #include "src/lite_mindrt.h"
 #include "mindrt/include/mindrt.hpp"
+#include "src/lite_kernel_util.h"
+#include "nnacl/partial_fusion_parameter.h"
 
 namespace mindspore::lite {
-int LiteOpActor::CompileArrow() {
-  int outTensorSize = static_cast<int>(kernel_->out_tensors().size());
-  for (int i = 0; i < outTensorSize; i++) {
+
+int LiteOpActor::CompileArrowThroughOutputKernels() {
+  int out_tensor_size = static_cast<int>(kernel_->out_tensors().size());
+  for (int i = 0; i < out_tensor_size; i++) {
     for (auto out : kernel_->out_kernels()) {
-      int inTensorSize = static_cast<int>(out->in_tensors().size());
+      int in_tensor_size = static_cast<int>(out->in_tensors().size());
       int to_input_index = -1;
-      for (int j = 0; j < inTensorSize; j++) {
+      for (int j = 0; j < in_tensor_size; j++) {
         if (kernel_->out_tensors()[i] == out->in_tensors()[j]) {
           to_input_index = j;
           break;
@@ -46,12 +49,109 @@ int LiteOpActor::CompileArrow() {
   return RET_OK;
 }
 
+int LiteOpActor::CompileArrowThroughPartialCall() {
+  auto *subgraph_kernel = dynamic_cast<kernel::SubGraphKernel *>(kernel_);
+  if (subgraph_kernel == nullptr) {
+    MS_LOG(INFO) << "kernel is not subgraph kernel, no partial call.";
+    return RET_OK;
+  }
+  for (auto &node : subgraph_kernel->nodes()) {
+    if (node->Type() == schema::PrimitiveType_Call) {
+      call_node_ = node;
+      auto partial_node = kernel::LiteKernelUtil::GetInputsSpecificNode(node, schema::PrimitiveType_PartialFusion);
+      if (!partial_node) {
+        continue;
+      }
+      partial_node_ = partial_node;
+
+      auto partial_para = reinterpret_cast<PartialParameter *>(partial_node->op_parameter());
+      auto out_actor_id = subgraph_index_to_actor.at(partial_para->sub_graph_index_);
+      //      subgraph_kernel->set_out_nodes(partial_node->in_kernels());
+      kernel_->set_out_tensors(partial_node->in_tensors());
+      for (size_t i = 0; i < partial_node->in_tensors().size(); ++i) {
+        auto arrow = std::make_shared<OpArrow>(i, out_actor_id, i);
+        if (arrow == nullptr) {
+          MS_LOG(ERROR) << "create OpArrow failed";
+          return RET_ERROR;
+        }
+        output_op_arrows_.emplace_back(std::move(arrow));
+      }
+    }
+  }
+
+  subgraph_kernel->DropNode(partial_node_);
+  subgraph_kernel->DropNode(call_node_);
+  return RET_OK;
+}
+
+int LiteOpActor::CompileArrow() {
+  output_op_arrows_.clear();
+  int ret = CompileArrowThroughPartialCall();
+  if (ret != RET_OK) {
+    output_op_arrows_.clear();
+    MS_LOG(ERROR) << "CompileArrowThroughPartialCall failed.";
+    return ret;
+  }
+  if (!output_op_arrows_.empty()) {
+    MS_LOG(INFO) << "CompileArrowThroughPartialCall done.";
+    return RET_OK;
+  }
+  ret = CompileArrowThroughOutputKernels();
+  if (ret != RET_OK) {
+    output_op_arrows_.clear();
+    MS_LOG(ERROR) << "CompileArrowThroughOutputKernels failed.";
+    return ret;
+  }
+  return ret;
+}
+
+int LiteOpActor::CheckoutInputData() {
+  if (kernel_->in_tensors().size() != inputs_data_.size()) {
+    MS_LOG(ERROR) << "inputs_data_.size(): " << inputs_data_.size()
+                  << " vs kernel_->in_tensors().size(): " << kernel_->in_tensors().size() << " are not equal.";
+    return RET_PARAM_INVALID;
+  }
+
+  for (size_t i = 0; i < inputs_data_.size(); ++i) {
+    if (kernel_->in_tensors()[i]->shape() != inputs_data_[i]->shape()) {
+      MS_LOG(ERROR) << "inputs_data_[" << i << "].shape: " << inputs_data_[i]->shape() << " vs kernel_->in_tensors()["
+                    << i << "].shape: " << kernel_->in_tensors()[i]->shape() << " are not equal.";
+      return RET_PARAM_INVALID;
+    }
+  }
+  return RET_OK;
+}
+
+void LiteOpActor::MoveInputData(Tensor *dst_tensor, Tensor *src_tensor) {
+  memcpy(dst_tensor->MutableData(), src_tensor->data_c(), src_tensor->Size());
+  src_tensor->DecRefCount();
+  dst_tensor->IncRefCount();
+}
+void LiteOpActor::CopyInputData(Tensor *dst_tensor, Tensor *src_tensor) {
+  memcpy(dst_tensor->MutableData(), src_tensor->data_c(), src_tensor->Size());
+  src_tensor->DecRefCount();
+  dst_tensor->IncRefCount();
+}
+
+int LiteOpActor::SetInputData() {
+  for (size_t i = 0; i < inputs_data_.size(); ++i) {
+    auto src_tensor = kernel_->in_tensors()[i];
+    auto dst_tensor = inputs_data_[i];
+    if (src_tensor->data_type() != dst_tensor->data_type()) {
+      CopyInputData(dst_tensor, src_tensor);
+    } else {
+      MoveInputData(dst_tensor, src_tensor);
+    }
+  }
+
+  return RET_OK;
+}
+
 void LiteOpActor::AsyncOutput(OpContext<Tensor> *context) {
-  for (auto op_arrow : output_op_arrows_) {
-    auto data = context->output_data_->at(op_arrow->from_output_index_);
+  for (const auto &op_arrow : output_op_arrows_) {
+    auto data = outputs_data_.at(op_arrow->from_output_index_);
     Async(op_arrow->to_op_id_, &mindspore::OpActor<Tensor>::RunOpData, data, context);
   }
-  return;
 }
 
 void LiteOpActor::AddResultIndex(size_t index) {
@@ -62,32 +162,236 @@ void LiteOpActor::AddResultIndex(size_t index) {
 void LiteOpActor::SetOutputData(OpContext<Tensor> *context) {
   for (auto index : results_index_) {
     context->SetResult(index, RET_OK);
+    MS_LOG(ERROR) << "context set result ok.";
+    //
+  }
+}
+
+int LiteOpActor::PrepareOutputData() {
+  //    for (size_t i = 0; i < kernel_->out_tensors().size(); ++i) {
+  //      auto data =
+  //        std::make_shared<OpData<Tensor>>(output_op_arrows_[i]->to_op_id_, kernel_->out_tensors()[i],
+  //        static_cast<int>(i));
+  //      outputs_data_.emplace_back(data);
+  //    }
+
+  for (auto &arrow : output_op_arrows_) {
+    auto data = std::make_shared<OpData<Tensor>>(arrow->to_op_id_, kernel_->out_tensors().at(arrow->from_output_index_),
+                                                 static_cast<int>(arrow->to_input_index_));
+    outputs_data_.emplace_back(data);
+  }
+
+  return RET_OK;
+}
+
+std::vector<std::shared_ptr<LiteOpActor>> CreateOpActor(const std::vector<kernel::LiteKernel *> &kernels) {
+  std::vector<std::shared_ptr<LiteOpActor>> actors;
+  std::unordered_map<size_t, AID> partial_map{};
+  for (size_t i = 0; i < kernels.size(); ++i) {
+    if ((kernel::LiteKernelUtil::IsSwitchCall(kernels[i]))) {
+      auto switch_actor = std::make_shared<LiteSwitchOpActor>(kernels[i]);
+      if (switch_actor == nullptr) {
+        MS_LOG(ERROR) << "create LiteSwitchOpActor failed: " << kernels[i]->name();
+        actors.clear();
+        return actors;
+      }
+      partial_map[i] = switch_actor->GetAID();
+      actors.push_back(switch_actor);
+    } else {
+      auto actor = std::make_shared<LiteOpActor>(kernels[i]);
+      if (actor == nullptr) {
+        MS_LOG(ERROR) << "create LiteOpActor failed: " << kernels[i]->name();
+        actors.clear();
+        return actors;
+      }
+      partial_map[i] = actor->GetAID();
+      actors.push_back(actor);
+    }
+  }
+
+  for (auto &actor : actors) {
+    actor->SetPartialMap(partial_map);
+    auto aid = mindspore::Spawn(actor);
+  }
+
+  return actors;
+}
+
+int LiteSwitchOpActor::CompileTrueBranchArrow(const AID &aid) {
+  for (size_t i = 0; i < true_partial_node_->in_tensors().size(); ++i) {
+    int out_tensor_size = static_cast<int>(kernel_->out_tensors().size());
+    for (int j = 0; j < out_tensor_size; ++j) {
+      if (true_partial_node_->in_tensors()[i] == kernel_->out_tensors()[j]) {
+        auto arrow = std::make_shared<OpArrow>(j, aid, i);
+        if (arrow == nullptr) {
+          MS_LOG(ERROR) << "create OpArrow failed";
+          return RET_ERROR;
+        }
+        true_branch_output_op_arrows_.emplace_back(std::move(arrow));
+      }
+    }
+  }
+  return RET_OK;
+}
+
+int LiteSwitchOpActor::CompileFalseBranchArrow(const AID &aid) {
+  for (size_t i = 0; i < false_partial_node_->in_tensors().size(); ++i) {
+    int out_tensor_size = static_cast<int>(kernel_->out_tensors().size());
+    for (int j = 0; j < out_tensor_size; ++j) {
+      if (false_partial_node_->in_tensors()[i] == kernel_->out_tensors()[j]) {
+        auto arrow = std::make_shared<OpArrow>(j, aid, i);
+        if (arrow == nullptr) {
+          MS_LOG(ERROR) << "create OpArrow failed";
+          return RET_ERROR;
+        }
+        false_branch_output_op_arrows_.emplace_back(std::move(arrow));
+      }
+    }
+  }
+  return RET_OK;
+}
+
+int LiteSwitchOpActor::CompileArrowThroughSwitchCall() {
+  auto *subgraph_kernel = dynamic_cast<kernel::SubGraphKernel *>(kernel_);
+  if (subgraph_kernel == nullptr) {
+    MS_LOG(INFO) << "kernel is not subgraph kernel, no partial call.";
+    return RET_OK;
+  }
+  true_branch_output_op_arrows_.clear();
+  false_branch_output_op_arrows_.clear();
+
+  for (auto &node : subgraph_kernel->nodes()) {
+    if (node->Type() == schema::PrimitiveType_Call) {
+      call_node_ = node;
+      auto switch_node = kernel::LiteKernelUtil::GetInputsSpecificNode(node, schema::PrimitiveType_Switch);
+      if (!switch_node) {
+        continue;
+      }
+      switch_node_ = switch_node;
+      if (switch_node->in_kernels().size() != kSwitchInputsSize) {
+        MS_LOG(ERROR) << "switch input size: " << switch_node->in_kernels().size();
+        return RET_MEMORY_FAILED;
+      }
+
+      bool_node_ = switch_node->in_kernels().at(0);
+      true_partial_node_ = switch_node->in_kernels().at(1);
+      false_partial_node_ = switch_node->in_kernels().at(2);
+    }
+  }
+
+  output_tensors_.push_back(bool_node_->out_tensors().front());
+  for (auto &tensor : true_partial_node_->in_tensors()) {
+    if (std::find(output_tensors_.begin(), output_tensors_.end(), tensor) == output_tensors_.end()) {
+      output_tensors_.push_back(tensor);
+    }
+  }
+  for (auto &tensor : false_partial_node_->in_tensors()) {
+    if (std::find(output_tensors_.begin(), output_tensors_.end(), tensor) == output_tensors_.end()) {
+      output_tensors_.push_back(tensor);
+    }
+  }
+  kernel_->set_out_tensors(output_tensors_);
+
+  auto true_partial_para = reinterpret_cast<PartialParameter *>(true_partial_node_->op_parameter());
+  auto true_branch_actor_id = subgraph_index_to_actor.at(true_partial_para->sub_graph_index_);
+
+  auto false_partial_para = reinterpret_cast<PartialParameter *>(false_partial_node_->op_parameter());
+  auto false_branch_actor_id = subgraph_index_to_actor.at(false_partial_para->sub_graph_index_);
+
+  int ret = CompileTrueBranchArrow(true_branch_actor_id);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "CompileTrueBranchArrow failed.";
+    true_branch_output_op_arrows_.clear();
+    return ret;
+  }
+  ret = CompileFalseBranchArrow(false_branch_actor_id);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "CompileFalseBranchArrow failed.";
+    false_branch_output_op_arrows_.clear();
+    true_branch_output_op_arrows_.clear();
+    return ret;
+  }
+
+  subgraph_kernel->DropNode(call_node_);
+  subgraph_kernel->DropNode(switch_node_);
+  subgraph_kernel->DropNode(true_partial_node_);
+  subgraph_kernel->DropNode(false_partial_node_);
+
+  for (auto &arrow : true_branch_output_op_arrows_) {
+    kernel_->out_tensors().at(arrow->from_output_index_)->IncRefCount();
+  }
+
+  for (auto &arrow : false_branch_output_op_arrows_) {
+    kernel_->out_tensors().at(arrow->from_output_index_)->IncRefCount();
+  }
+
+  //  for (auto &output_tensor : kernel_->out_tensors()) {
+  //    output_tensor->IncRefCount();
+  //  }
+
+  return ret;
+}
+
+int LiteSwitchOpActor::CompileArrow() {
+  int ret = CompileArrowThroughSwitchCall();
+  if (ret != RET_OK) {
+    true_branch_output_op_arrows_.clear();
+    false_branch_output_op_arrows_.clear();
+    MS_LOG(ERROR) << "CompileArrowThroughSwitchCall failed.";
+    return ret;
+  }
+  if (!true_branch_output_op_arrows_.empty() && !false_branch_output_op_arrows_.empty()) {
+    MS_LOG(INFO) << "CompileArrowThroughSwitchCall done.";
+    return RET_OK;
+  }
+  output_op_arrows_.clear();
+  ret = CompileArrowThroughOutputKernels();
+  if (ret != RET_OK) {
+    output_op_arrows_.clear();
+    MS_LOG(ERROR) << "CompileArrowThroughOutputKernels failed.";
+    return ret;
+  }
+  return ret;
+}
+
+int LiteSwitchOpActor::PrepareOutputData() {
+  for (auto &arrow : true_branch_output_op_arrows_) {
+    auto data = std::make_shared<OpData<Tensor>>(arrow->to_op_id_, kernel_->out_tensors().at(arrow->from_output_index_),
+                                                 static_cast<int>(arrow->to_input_index_));
+    true_branch_outputs_data_.emplace_back(data);
+  }
+
+  for (auto &arrow : false_branch_output_op_arrows_) {
+    auto data = std::make_shared<OpData<Tensor>>(arrow->to_op_id_, kernel_->out_tensors().at(arrow->from_output_index_),
+                                                 static_cast<int>(arrow->to_input_index_));
+    false_branch_outputs_data_.emplace_back(data);
+  }
+
+  return RET_OK;
+}
+
+void LiteSwitchOpActor::AsyncTrueBranchOutput(OpContext<Tensor> *context) {
+  MS_ASSERT(true_branch_output_op_arrows_.size() == true_branch_outputs_data_.size());
+  for (size_t i = 0; i < true_branch_output_op_arrows_.size(); ++i) {
+    auto &data = true_branch_outputs_data_.at(i);
+    Async(true_branch_output_op_arrows_[i]->to_op_id_, &mindspore::OpActor<Tensor>::RunOpData, data, context);
+  }
+}
+
+void LiteSwitchOpActor::AsyncFalseBranchOutput(OpContext<Tensor> *context) {
+  MS_ASSERT(false_branch_output_op_arrows_.size() == false_branch_outputs_data_.size());
+  for (size_t i = 0; i < false_branch_output_op_arrows_.size(); ++i) {
+    auto &data = false_branch_outputs_data_.at(i);
+    Async(false_branch_output_op_arrows_[i]->to_op_id_, &mindspore::OpActor<Tensor>::RunOpData, data, context);
   }
 }
 
 int MindrtInit() { return mindspore::Initialize("tcp://127.0.0.1:8080", "", "", "", 1); }
 
-void MindrtTerminate(std::vector<std::shared_ptr<LiteOpActor>> actor_list) {
-  for (auto actor : actor_list) {
+void MindrtTerminate(const std::vector<std::shared_ptr<LiteOpActor>> &actor_list) {
+  for (const auto &actor : actor_list) {
     mindspore::Terminate(actor->GetAID());
   }
-  return;
-}
-
-std::vector<std::shared_ptr<LiteOpActor>> CreateOpActor(const std::vector<kernel::LiteKernel *> &kernels) {
-  std::vector<std::shared_ptr<LiteOpActor>> actors;
-  for (auto kernel : kernels) {
-    auto actor = std::make_shared<LiteOpActor>(kernel);
-    if (actor == nullptr) {
-      MS_LOG(ERROR) << "create LiteOpActor failed: " << kernel->name();
-      actors.clear();
-      return actors;
-    }
-    auto aid = mindspore::Spawn(actor);
-    actors.push_back(actor);
-  }
-
-  return actors;
 }
 
 }  // namespace mindspore::lite

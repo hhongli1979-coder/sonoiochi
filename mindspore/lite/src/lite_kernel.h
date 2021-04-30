@@ -22,6 +22,7 @@
 #include <utility>
 #include "src/common/utils.h"
 #include "src/common/log_util.h"
+#include "nnacl/partial_fusion_parameter.h"
 #ifdef ENABLE_ARM
 #include <arm_neon.h>
 #endif
@@ -128,6 +129,14 @@ class LiteKernel {
 
   bool is_model_output() const { return this->is_model_output_; }
 
+  void set_is_model_input(bool is_model_input) { this->is_model_input_ = is_model_input; }
+
+  bool is_model_input() const { return this->is_model_input_; }
+
+  void set_is_subgraph_output(bool is_subgraph_output) { this->is_subgraph_output_ = is_subgraph_output; }
+
+  bool is_subgraph_output() const { return this->is_subgraph_output_; }
+
   schema::PrimitiveType Type() const {
     return (this->op_parameter_ != nullptr) ? schema::PrimitiveType(this->op_parameter_->type_)
                                             : schema::PrimitiveType_NONE;
@@ -207,7 +216,9 @@ class LiteKernel {
   std::vector<LiteKernel *> out_kernels_;
   bool train_mode_ = false;
   bool trainable_ = false;  // parameters of this Kernel are trained in Train Session
+  bool is_model_input_ = false;
   bool is_model_output_ = false;
+  bool is_subgraph_output_ = false;
   SubGraphType subgraph_type_ = kNotSubGraph;
 #ifdef SUPPORT_TRAIN
   size_t workspace_size_ = 0;
