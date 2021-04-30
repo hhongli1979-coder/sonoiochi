@@ -674,26 +674,3 @@ class SideEffectControlFlowAssignDependWhileNet(Cell):
         grad_net.set_train()
         grad_out = grad_net(params1, params2, params3, grad_ys)
         return grad_out
-
-
-@pytest.mark.level0
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_x86_cpu
-@pytest.mark.env_onecard
-def test_side_effect_grad_control_flow_assign_depend_while_net():
-    context.set_context(mode=context.GRAPH_MODE)
-    net = SideEffectControlFlowAssignDependWhileNet()
-    grad_ys = Tensor([18.0], ms.float32)
-    inputs1 = Tensor([9.0], ms.float32)
-    inputs2 = Tensor([6.0], ms.float32)
-    inputs3 = Tensor([3.0], ms.float32)
-    out1 = net.grad_mindspore_impl(inputs1, inputs2, inputs3, grad_ys)
-    try:
-        context.set_context(mode=context.PYNATIVE_MODE)
-        net = SideEffectControlFlowAssignDependWhileNet()
-        out2 = net.grad_mindspore_impl(inputs1, inputs2, inputs3, grad_ys)
-        allclose_nparray(out1[0][0].asnumpy(), out2[0][0].asnumpy(), 0.001, 0.001)
-        allclose_nparray(out1[1][0].asnumpy(), out2[1][0].asnumpy(), 0.001, 0.001)
-    finally:
-        context.set_context(mode=context.GRAPH_MODE)
