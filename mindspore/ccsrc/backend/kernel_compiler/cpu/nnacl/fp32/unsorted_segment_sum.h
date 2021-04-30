@@ -13,24 +13,20 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "nnacl/fp32_grad/unsorted_segment_sum.h"
-#include "nnacl/errorcode.h"
 
-int UnsortedSegmentSum(const float *input, int unit_num, int input_dim1, const int *indices, float *output,
-                       int output_dim0, int output_dim1) {
-  if (input_dim1 == 0) {
-    return NNACL_ERR;
-  }
-  for (int i = 0; i < unit_num; ++i) {
-    int j = i / input_dim1;
-    int k = i % input_dim1;
+#ifndef MINDSPORE_NNACL_FP32_UNSORTED_SEGMENT_SUM_H_
+#define MINDSPORE_NNACL_FP32_UNSORTED_SEGMENT_SUM_H_
 
-    int index = indices[j];
-    if (index < 0 || index >= output_dim0) {
-      continue;
-    }
-    int output_index = index * output_dim1 + k;
-    output[output_index] += input[i];
-  }
-  return NNACL_OK;
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+int Fp32UnsortedSegmentSum(const float *input, int unit_num, int input_dim1, const int *indices, float *output,
+                       int output_dim0, int output_dim1);
+
+int Int32UnsortedSegmentSum(const int *input, int unit_num, int input_dim1, const int *indices, int *output,
+                       int output_dim0, int output_dim1);
+#ifdef __cplusplus
 }
+#endif
+#endif  //  MINDSPORE_NNACL_FP32_GRAD_UNSORTED_SEGMENT_SUM_H_

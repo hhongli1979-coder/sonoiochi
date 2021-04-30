@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,16 +14,17 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_NNACL_FP32_GRAD_UNSORTED_SEGMENT_SUM_H_
-#define MINDSPORE_NNACL_FP32_GRAD_UNSORTED_SEGMENT_SUM_H_
+#ifndef MINDSPORE_NNACL_FP32_GRAD_BIAS_ADD_GRAD_H_
+#define MINDSPORE_NNACL_FP32_GRAD_BIAS_ADD_GRAD_H_
+
+#include <stddef.h>
+#include "nnacl/arithmetic.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
-
-int UnsortedSegmentSum(const float *input, int unit_num, int input_dim1, const int *indices, float *output,
-                       int output_dim0, int output_dim1);
+void BiasAddGrad(const float *input, float *output, const ArithmeticParameter* bias_param);
 #ifdef __cplusplus
 }
 #endif
-#endif  //  MINDSPORE_NNACL_FP32_GRAD_UNSORTED_SEGMENT_SUM_H_
+#endif  // MINDSPORE_NNACL_FP32_GRAD_BIAS_ADD_GRAD_H_

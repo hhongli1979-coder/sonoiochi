@@ -55,19 +55,7 @@ int BiasGradCPUKernel::Execute(int task_id) {
   auto in = reinterpret_cast<float *>(in_tensors_.at(0)->MutableData());
   auto out = reinterpret_cast<float *>(out_tensors_.at(0)->MutableData());
 
-  size_t nhw_size = 1;
-  size_t channels = bias_param->in_shape0_[bias_param->ndim_ - 1];  // C in NHWC
-  for (unsigned int i = 0; i < bias_param->ndim_ - 1; i++) {
-    nhw_size *= bias_param->in_shape0_[i];
-  }
-
-  size_t total_size = channels * nhw_size;
-  for (size_t c = 0; c < channels; ++c) {
-    out[c] = 0;
-    for (size_t offset = 0; offset < total_size; offset += channels) {
-      out[c] += in[offset + c];
-    }
-  }
+  BiasAddGrad(in, out, bias_param);
 
   return RET_OK;
 }
