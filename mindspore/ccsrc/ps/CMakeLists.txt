@@ -43,5 +43,10 @@ list(REMOVE_ITEM _PS_SRC_FILES "ps_cache/ps_data/ps_data_prefetch.cc")
 list(REMOVE_ITEM _PS_SRC_FILES "ps_cache/ps_data/ps_data_channel.cc")
 add_subdirectory(ps_cache)
 
+if(WIN32)
+    list(REMOVE_ITEM _PS_SRC_FILES "server/kernel/params_info.cc")
+    list(REMOVE_ITEM _PS_SRC_FILES "server/local_meta_storage.cc")
+endif()
+
 set_property(SOURCE ${_PS_SRC_FILES} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_PS)
 add_library(_mindspore_ps_obj OBJECT ${_PS_SRC_FILES})
