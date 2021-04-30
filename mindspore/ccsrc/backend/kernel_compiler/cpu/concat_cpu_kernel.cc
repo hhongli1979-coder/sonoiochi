@@ -26,6 +26,7 @@ void ConcatCPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
 
   axis_ = LongToInt(AnfAlgo::GetNodeAttr<int64_t>(kernel_node, AXIS));
   auto input_1_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+  output_shape_ = AnfAlgo::GetOutputInferShape(kernel_node, 0);
   if (axis_ < 0) {
     axis_ = axis_ + SizeToInt(input_1_shape.size());
   }
@@ -39,33 +40,21 @@ bool ConcatCPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inputs, c
     MS_LOG(EXCEPTION) << "node_wpt_ is expired.";
   }
   size_t input_num = AnfAlgo::GetInputTensorNum(node_);
-  std::vector<std::vector<size_t>> input_flat_shape_list;
+  std::vector<int *> input_flat_shape_list;
+  std::vector<T *> input_addr_list;
   for (size_t i = 0; i < input_num; i++) {
+    input_addr_list.push_back(reinterpret_cast<T *>(inputs[i]->addr));
     auto input_shape_i = AnfAlgo::GetPrevNodeOutputInferShape(node_, i);
-    auto flat_shape = CPUKernelUtils::FlatShapeByAxis(input_shape_i, axis_);
-    input_flat_shape_list.push_back(flat_shape);
+    input_flat_shape_list.push_back(reinterpret_cast<int *>(input_shape_i.data()));
   }
 
+  input_flat_shape_list.push_back(reinterpret_cast<int *>(output_shape_.data()));
+
   auto output_addr = reinterpret_cast<T *>(outputs[0]->addr);
-  auto buff_size = outputs[0]->size;
-  // each input's row of shape after flat are same
-  auto before_axis = input_flat_shape_list[0][0];
-  for (size_t i = 0; i < before_axis; ++i) {
-    for (size_t j = 0; j < input_num; ++j) {
-      if (input_flat_shape_list[j][1] == 0) {
-        continue;
-      }
-      auto input_j_addr = reinterpret_cast<T *>(inputs[j]->addr);
-      auto copy_num = input_flat_shape_list[j][1];
-      auto offset = copy_num * i;
-      auto ret = memcpy_s(output_addr, buff_size, input_j_addr + offset, copy_num * sizeof(T));
-      if (ret != EOK) {
-        MS_LOG(EXCEPTION) << "memcpy failed.";
-      }
-      output_addr += copy_num;
-      buff_size -= copy_num * sizeof(T);
-    }
-  }
+
+  Concat(reinterpret_cast<void **>(input_addr_list.data()), input_num, axis_, input_flat_shape_list.data(),
+         output_shape_.size(), output_addr, 0, 1, sizeof(T));
+
   return true;
 }
 

@@ -33,6 +33,9 @@ void Concat(void **input, int input_num, int axis, int **inputs_output_shape, si
   for (int i = 0; i < input_num; ++i) {
     const uint8_t *src_base = (input[i]);
     size_t input_stride = after_axis_size * inputs_output_shape[i][axis];
+    if (input_stride == 0) {
+      continue;
+    }
     int offset = UP_DIV(input_stride, thread_num);
     int count = input_stride - offset * task_id;
     if (count <= 0) {
