@@ -294,8 +294,7 @@ class IncorporateGetitemSwitch : public AnfVisitor {
     is_in_get_ = false;
 
     auto fg = node->func_graph();
-    if (idx_ == -1 || switch_ == nullptr || fg == nullptr ||
-        (fg->has_flag(FUNC_GRAPH_FLAG_DEFER_INLINE) && !ExistEnvNode(fg))) {
+    if (idx_ == -1 || switch_ == nullptr || fg == nullptr || (fg->has_flag(FUNC_GRAPH_FLAG_DEFER_INLINE))) {
       return nullptr;
     }
 
@@ -308,10 +307,20 @@ class IncorporateGetitemSwitch : public AnfVisitor {
     }
     auto tuple_getitem = node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(tuple_getitem);
+    bool has_env_type = false;
+    if (tuple_getitem->input(1)->abstract() && tuple_getitem->input(1)->abstract()->isa<abstract::AbstractTuple>()) {
+      auto abs_tuple = tuple_getitem->input(1)->abstract()->cast<abstract::AbstractTuplePtr>();
+      if (abs_tuple->size() >= 1) {
+        if ((*abs_tuple)[0]->isa<abstract::AbstractScalar>() && (*abs_tuple)[0]->GetValueTrack()->isa<EnvInstance>()) {
+          has_env_type = true;
+        }
+      }
+    }
     // If exist env_getitem/env_setitem in this funcgraph or
     // if g1_/g2_ is fprop func_graph and the corresponding bprop funcgraph has any env_getitem or env_setitem;
-    if (MultipleUseOfSwitch(tuple_getitem->input(1), fg) && !ExistEnvNode(fg) && !ExistEnvNodeInTupleItem(g1_) &&
-        !ExistEnvNodeInTupleItem(g2_)) {
+    if ((MultipleUseOfSwitch(tuple_getitem->input(1), fg) && !ExistEnvNode(fg) && !ExistEnvNodeInTupleItem(g1_) &&
+         !ExistEnvNodeInTupleItem(g2_)) &&
+        (!node->abstract()->isa<abstract::AbstractFunction>()) && !has_env_type) {
       return nullptr;
     }
     auto new_g1 = getitem_transform_(g1_, idx_);
