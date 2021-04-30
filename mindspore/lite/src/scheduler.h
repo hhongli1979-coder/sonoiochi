@@ -118,6 +118,8 @@ class Scheduler {
 
   int CopyPartialShapeToSubGraph(const lite::Model::Node *partial_node);
 
+  int RestoreSubGraphInput(const lite::Model::Node *partial_node);
+
   bool SubGraphHasScheduled(const int &index);
 
   void SubGraphMarkScheduled(const int &index);

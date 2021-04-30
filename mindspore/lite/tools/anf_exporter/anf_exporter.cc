@@ -414,6 +414,7 @@ int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<sc
     }
     node->name = cnode->fullname_with_scope();
     node->primitive = std::move(primT);
+    MS_LOG(ERROR) << "node name: " << node->name;
     auto device_type_attr = cnode->GetAttr(mindspore::ops::kDeviceType);
     node->deviceType = (device_type_attr != nullptr) ? GetValue<int32_t>(device_type_attr) : -1;
     ret = SetOpInputNode(cnode, meta_graphT, node.get());

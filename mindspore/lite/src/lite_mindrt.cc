@@ -122,20 +122,15 @@ int LiteOpActor::CheckoutInputData() {
   return RET_OK;
 }
 
-void LiteOpActor::MoveInputData(Tensor *src_tensor, Tensor *dst_tensor) {
+void LiteOpActor::MoveInputData(Tensor *dst_tensor, Tensor *src_tensor) {
+  memcpy(dst_tensor->MutableData(), src_tensor->data_c(), src_tensor->Size());
   src_tensor->DecRefCount();
-
   dst_tensor->IncRefCount();
-
-
-
-
 }
-void LiteOpActor::CopyInputData(Tensor *src_tensor, Tensor *dst_tensor) {
+void LiteOpActor::CopyInputData(Tensor *dst_tensor, Tensor *src_tensor) {
+  memcpy(dst_tensor->MutableData(), src_tensor->data_c(), src_tensor->Size());
   src_tensor->DecRefCount();
-
   dst_tensor->IncRefCount();
-
 }
 
 int LiteOpActor::SetInputData() {
@@ -143,13 +138,10 @@ int LiteOpActor::SetInputData() {
     auto src_tensor = kernel_->in_tensors()[i];
     auto dst_tensor = inputs_data_[i];
     if (src_tensor->data_type() != dst_tensor->data_type()) {
-      CopyInputData(src_tensor, dst_tensor);
+      CopyInputData(dst_tensor, src_tensor);
     } else {
-      MoveInputData(src_tensor, dst_tensor);
+      MoveInputData(dst_tensor, src_tensor);
     }
-    //    kernel_->in_tensors()[i]->set_data(inputs_data_[i]->data());
-    memcpy(kernel_->in_tensors()[i]->MutableData(), inputs_data_[i]->data_c(), inputs_data_[i]->Size());
-    kernel_->in_tensors()[i]->set_ref_count(inputs_data_[i]->ref_count());
   }
 
   return RET_OK;

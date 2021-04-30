@@ -163,6 +163,18 @@ bool Scheduler::PartialNodeHasInferred(const int &index) {
 
 void Scheduler::PartialNodeMarkInferred(const int &index) { partial_primitive_indices.insert(index); }
 
+int Scheduler::RestoreSubGraphInput(const lite::Model::Node *partial_node) {
+  auto subgraph_index = GetPartialGraphIndex(partial_node->primitive_);
+  auto subgraph = src_model_->sub_graphs_.at(subgraph_index);
+
+  for (size_t i = 0; i < subgraph->input_indices_.size(); ++i) {
+    auto &subgraph_input = src_tensors_->at(subgraph->input_indices_[i]);
+    subgraph_input->set_data(nullptr);
+  }
+
+  return RET_OK;
+}
+
 int Scheduler::CopyPartialShapeToSubGraph(const lite::Model::Node *partial_node) {
   auto subgraph_index = GetPartialGraphIndex(partial_node->primitive_);
   auto subgraph = src_model_->sub_graphs_.at(subgraph_index);
@@ -208,7 +220,15 @@ int Scheduler::InferPartialShape(const lite::Model::Node *node, bool *infer_shap
 
   CopyPartialShapeToSubGraph(node);
 
-  return InferSubGraphShape(subgraph_index, infer_shape_interrupt);
+  auto ret = InferSubGraphShape(subgraph_index, infer_shape_interrupt);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "infer subgraph: " << subgraph_index << " failed.";
+    return ret;
+  }
+
+  RestoreSubGraphInput(node);
+
+  return ret;
 }
 
 int Scheduler::InferSubGraphShape(size_t subgraph_index, bool *infer_shape_interrupt) {

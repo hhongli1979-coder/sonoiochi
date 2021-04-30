@@ -136,8 +136,8 @@ class LiteOpActor : public OpActor<lite::Tensor> {
  protected:
   int CheckoutInputData();
   int SetInputData();
-  void MoveInputData(Tensor *src_tensor, Tensor *dst_tensor);
-  void CopyInputData(Tensor *src_tensor, Tensor *dst_tensor);
+  void MoveInputData(Tensor *dst_tensor, Tensor *src_tensor);
+  void CopyInputData(Tensor *dst_tensor, Tensor *src_tensor);
   void SetOutputData(OpContext<Tensor> *context);
   void AsyncOutput(OpContext<Tensor> *context);
   int CompileArrowThroughPartialCall();
@@ -206,17 +206,22 @@ class LiteSwitchOpActor : public LiteOpActor {
         kernel_->out_tensors().at(arrow->from_output_index_)->IncRefCount();
       }
       AsyncTrueBranchOutput(context);
+      for (auto &out : kernel_->out_tensors()) {
+        out->IncRefCount();
+      }
+
     } else {
       for (auto &arrow : false_branch_output_op_arrows_) {
         kernel_->out_tensors().at(arrow->from_output_index_)->IncRefCount();
       }
       AsyncFalseBranchOutput(context);
     }
-    for (auto &out : kernel_->out_tensors()) {
-      out->DecRefCount();
-    }
+
     for (auto &input_data : inputs_data_) {
       input_data->DecRefCount();
+    }
+    for (auto &out : kernel_->out_tensors()) {
+      out->DecRefCount();
     }
     MS_LOG(ERROR) << " run " << kernel_->name() << " switch_actor end";
   }
