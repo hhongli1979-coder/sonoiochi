@@ -135,8 +135,8 @@ void LiteOpActor::CopyInputData(Tensor *dst_tensor, Tensor *src_tensor) {
 
 int LiteOpActor::SetInputData() {
   for (size_t i = 0; i < inputs_data_.size(); ++i) {
-    auto src_tensor = kernel_->in_tensors()[i];
-    auto dst_tensor = inputs_data_[i];
+    auto dst_tensor = kernel_->in_tensors()[i];
+    auto src_tensor = inputs_data_[i];
     if (src_tensor->data_type() != dst_tensor->data_type()) {
       CopyInputData(dst_tensor, src_tensor);
     } else {

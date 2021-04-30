@@ -33,6 +33,12 @@ struct AllocatorContext {
   bool lockFlag;
 };
 
+struct MemBuf {
+  std::atomic_int ref_count_ = 0;
+  size_t size;
+  void *buf;
+};
+
 class Allocator {
  public:
   Allocator() : name("default") {}
@@ -60,10 +66,6 @@ class DefaultAllocator : public Allocator {
   void Lock();
   void UnLock();
   bool ReuseMemory(size_t free_size, size_t size);
-  struct MemBuf {
-    size_t size;
-    void *buf;
-  };
 
   std::mutex lock_;
   size_t total_size_ = 0;
