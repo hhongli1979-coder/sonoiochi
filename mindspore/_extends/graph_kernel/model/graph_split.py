@@ -624,11 +624,12 @@ class GraphSplitAscend(GraphSplitByPattern):
             return fused, True
 
         def _matmul_depth(dom):
-            if dom.dom_op().prim != "MatMul":
+            if dom.dom_op().prim != "MatMul" and dom.dom_op().prim != "BatchMatMul":
                 return None
             fused = []
             for a, _ in dom.out_relations.items():
-                if a.pattern == PrimLib.ELEMWISE and a.check_acyclic(dom):
+                if (a.pattern == PrimLib.ELEMWISE or a.dom_op().prim == "Reshape" or
+                   a.dom_op().prim == "Transpose") and a.check_acyclic(dom):
                     fused.append(a)
             return fused, False
 
