@@ -219,8 +219,12 @@ enum PrimType {
   PrimType_CumSum = 192,
   PrimType_SplitWithOverlap = 193,
   PrimType_GenOP = 194,
+  PrimType_TensorArray = 195,
+  PrimType_TensorArrayRead = 196,
+  PrimType_TensorArrayWrite = 197,
+  PrimType_Affine = 198,
   PrimType_MIN = PrimType_NONE,
-  PrimType_MAX = PrimType_GenOP + 1
+  PrimType_MAX = PrimType_Affine + 1
 };
 
 void RegInfer(int prim_type, InferShape func);

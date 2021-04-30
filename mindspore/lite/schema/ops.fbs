@@ -212,6 +212,10 @@ union PrimitiveType {
     CumSum,
     SplitWithOverlap,
     GenOP,
+    TensorArray,
+    TensorArrayRead,
+    TensorArrayWrite,
+    Affine,
 }
 
 table Abs {
@@ -1162,4 +1166,24 @@ table GenOP {
     reduce_mode: ReduceMode;
     reduce_to_end: bool;
     coeff: float;
+}
+
+table TensorArray {
+    dynamic_size: bool = false;
+    identical_element_shapes: bool = false;
+    element_shape: [int];
+    data_type: int;
+}
+
+table TensorArrayRead {
+}
+
+table TensorArrayWrite {
+}
+
+table Affine {
+    context: [long];
+    output_dim: long;
+    transpose_a: bool = false;
+    transpose_b: bool = false;
 }
