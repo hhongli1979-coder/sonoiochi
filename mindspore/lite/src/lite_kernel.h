@@ -20,6 +20,7 @@
 #include <vector>
 #include <memory>
 #include <utility>
+#include <nnacl/partial_fusion_parameter.h>
 #include "src/common/utils.h"
 #include "src/common/log_util.h"
 #include "nnacl/partial_fusion_parameter.h"

@@ -75,6 +75,8 @@ class LiteOpActor : public OpActor<lite::Tensor> {
       return;
     }
     input_op_datas_.erase(op_uuid);
+    inputs_data_.clear();
+
     AsyncOutput(context);
 
     BindThreads(static_cast<const lite::InnerContext *>(kernel_->context())->thread_pool_, false, cpu_bind_mode);

@@ -595,9 +595,6 @@ kernel::LiteKernel *Scheduler::ScheduleSubGraphToSubGraphKernel(const int &subgr
   std::vector<kernel::LiteKernel *> sub_kernels;
   std::vector<lite::Tensor *> in_tensors;
   std::vector<lite::Tensor *> out_tensors;
-  //  if (subgraph_index == 1) {
-  //    int a = 0;
-  //  }
   auto ret = ScheduleSubGraphToKernels(subgraph_index, &sub_kernels, &in_tensors, &out_tensors, kNumberTypeFloat32);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Schedule subgraph failed, index: " << subgraph_index;
@@ -650,9 +647,6 @@ int Scheduler::ScheduleGraphToKernels(std::vector<kernel::LiteKernel *> *dst_ker
   while (!subgraphs_to_schedule.empty()) {
     auto cur_subgraph_index = subgraphs_to_schedule.front();
     subgraphs_to_schedule.pop_front();
-    //    if (cur_subgraph_index == 1) {
-    //      int a = 0;
-    //    }
     auto subgraph_kernel = ScheduleSubGraphToSubGraphKernel(cur_subgraph_index);
     if (subgraph_kernel == nullptr) {
       MS_LOG(ERROR) << "ScheduleSubGraphToSubGraphKernel failed";
