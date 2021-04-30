@@ -299,7 +299,9 @@ int Tensor::MallocData(const mindspore::Allocator *allocator) {
     return RET_ERROR;
   }
   if (allocator_ == nullptr) {
-    this->data_ = malloc(data_size);
+    this->data_ = malloc(sizeof(MemBuf) + data_size);
+    reinterpret_cast<MemBuf *>(data_)->ref_count_ = ref_count();
+    reinterpret_cast<MemBuf *>(data_)->size = data_size;
   } else {
     this->data_ = allocator_->Malloc(data_size);
   }
@@ -354,11 +356,12 @@ void Tensor::DecRefCount() {
   if (this->IsConst() || this->IsGraphInput()) {
     return;
   }
-  bool free_data = --ref_count_ <= 0;
-  if (free_data) {
-    FreeData();
+  if (--ref_count_ <= 0) {
+    this->data_ = nullptr;
     this->ref_count_ = 0;
   }
+  //todo
+//  reinterpret_cast<MemBuf>(this->data_)
 }
 
 void Tensor::AddQuantParam(const QuantArg &quant_arg) { this->quant_params_.push_back(quant_arg); }

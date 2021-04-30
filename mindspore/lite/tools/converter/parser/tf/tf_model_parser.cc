@@ -751,6 +751,8 @@ STATUS TFModelParser::ControlFlowNodePostProcess(const std::map<CNodePtr, FuncGr
     auto &second_sub_graph = second_func_map.at(control_flow_node);
     first_sub_graph->set_manager(root_func_manager);
     second_sub_graph->set_manager(root_func_manager);
+    MS_EXCEPTION_IF_NULL(first_sub_graph->manager());
+    MS_EXCEPTION_IF_NULL(second_sub_graph->manager());
     auto first_value_node = NewValueNode(first_sub_graph);
     auto second_value_node = NewValueNode(second_sub_graph);
     auto inputs = control_flow_node->inputs();
@@ -1034,6 +1036,14 @@ STATUS TFModelParser::MakeAnfGraphOutputs(std::vector<AnfNodePtr> *output_nodes,
     MS_LOG(ERROR) << "anf output nodes empty or  null anf graph";
     return RET_ERROR;
   }
+
+  //mark output tensors
+  for (size_t i = 0; i < output_nodes->size() ; ++i) {
+    MS_ASSERT(output_nodes[i]->abstract() != nullptr);
+    ((*output_nodes)[i])->abstract()->set_value(MakeValue(i - 1));
+    ((*output_nodes)[i])->abstract()->set_value_desc(opt::kGraphOutput);
+  }
+
   if (output_nodes->size() > 1) {
     std::vector<AnfNodePtr> *make_tuple_inputs = output_nodes;
     auto make_tuple_prim_ptr = std::make_shared<lite::MakeTuple>();
