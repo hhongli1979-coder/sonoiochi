@@ -58,7 +58,7 @@ class DeviceContext {
   // Allocate continuous device memory end to end into 'addr_list'.
   // Communication operators may need continuous memory for input and output
   // to optimize the communication performance.
-  virtual bool AllocateContinuousMemory(const std::vector<DeviceAddress *> &addr_list, size_t total_size,
+  virtual bool AllocateContinuousMemory(const std::vector<DeviceAddressPtr> &addr_list, size_t total_size,
                                         const std::vector<size_t> &size_list) const {
     return true;
   }
@@ -70,11 +70,8 @@ class DeviceContext {
   // Get device address type according different device type, such GPU, Ascend.
   virtual DeviceAddressType GetDeviceAddressType() const = 0;
 
-  // The two functions below will be merged to one in the future.
-  // General graph optimezer ignore device data type and format.
-  virtual void OptimizeGraphWithoutDeviceInfo(const KernelGraphPtr &graph) const {}
-  // Optimize the kernel graph according to device data type and format.
-  virtual void OptimizeGraphWithDeviceInfo(const KernelGraphPtr &graph) const {}
+  // Optimize the kernel graph for graph mode.
+  virtual void OptimizeGraph(const KernelGraphPtr &graph) const {}
 
   // Optimize the single operator graph for PyNative mode.
   virtual void OptimizeSingleOpGraph(const KernelGraphPtr &graph) const {}
@@ -95,7 +92,7 @@ class DeviceContext {
   // Synchronize stream, device such as GPU and Ascend need stream to launch kernel asynchronously,
   // using 'SyncStream' to block thread and wait for completing all tasks in stream.
   // Devices that do not need stream could ignore the implementation of this function.
-  virtual bool SyncStream(size_t stream_id = 0) { return true; }
+  virtual bool SyncStream(size_t stream_id = 0) const { return true; }
 
   // Get device_context_key_ to obtain device name and device id.
   const DeviceContextKey &device_context_key() const { return device_context_key_; }

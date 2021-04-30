@@ -397,15 +397,13 @@ std::shared_ptr<std::vector<std::pair<AnfNodePtr, int>>> GetRealNodeUsedList(con
   MS_EXCEPTION_IF_NULL(manager);
   auto iter = manager->node_users().find(node);
   if (iter == manager->node_users().end()) {
-    MS_LOG(EXCEPTION) << "node has no output in manager";
+    return output_node_list;
   }
   auto output_info_list = iter->second;
   for (const auto &output_info : output_info_list) {
-    if (AnfAlgo::GetCNodeName(output_info.first) == prim::kPrimDepend->name() &&
-        output_info.second == kDependAttachNodeIndex) {
-      continue;
-    }
-    if (AnfAlgo::GetCNodeName(output_info.first) == prim::kPrimUpdateState->name()) {
+    auto cnode_name = AnfAlgo::GetCNodeName(output_info.first);
+    if ((cnode_name == prim::kPrimDepend->name() && output_info.second == kDependAttachNodeIndex) ||
+        (cnode_name == prim::kPrimUpdateState->name())) {
       continue;
     }
     output_node_list->push_back(output_info);
@@ -426,12 +424,13 @@ std::shared_ptr<std::vector<std::pair<AnfNodePtr, int>>> GetRealNodeUsedListByOu
   }
   auto output_info_list = iter->second;
   for (const auto &output_info : output_info_list) {
-    if (AnfAlgo::GetCNodeName(output_info.first) == prim::kPrimDepend->name() &&
-        output_info.second == kDependAttachNodeIndex) {
+    auto cnode_name = AnfAlgo::GetCNodeName(output_info.first);
+    if ((cnode_name == prim::kPrimDepend->name() && output_info.second == kDependAttachNodeIndex) ||
+        (cnode_name == prim::kPrimUpdateState->name())) {
       continue;
     }
     size_t used_output_index;
-    if (AnfAlgo::GetCNodeName(output_info.first) == prim::kPrimTupleGetItem->name()) {
+    if (cnode_name == prim::kPrimTupleGetItem->name()) {
       used_output_index = AnfAlgo::GetTupleGetItemOutIndex(utils::cast<CNodePtr>(output_info.first));
     } else if (AnfAlgo::GetCNodeName(node) == prim::kPrimTupleGetItem->name()) {
       used_output_index = output_index;
@@ -469,7 +468,8 @@ bool IsNotRealUsedByOthers(const FuncGraphPtr &graph, const AnfNodePtr &node) {
     auto out_node = output.first;
     auto name = AnfAlgo::GetCNodeName(out_node);
     if (name == prim::kPrimDepend->name() || name == prim::kPrimMakeTuple->name() ||
-        name == prim::kPrimTupleGetItem->name() || name == prim::kPrimLoad->name()) {
+        name == prim::kPrimTupleGetItem->name() || name == prim::kPrimLoad->name() ||
+        name == prim::kPrimReturn->name()) {
       auto result = IsNotRealUsedByOthers(graph, out_node);
       if (!result) {
         return result;
@@ -762,7 +762,7 @@ AbstractBasePtrList RectifyAbstractFromDynamicInput(const PrimitivePtr &primitiv
       if (input_index >= input_abstract.size()) {
         MS_LOG(EXCEPTION) << " index " << input_index << " is out of range in input abstract " << input_abstract.size();
       }
-      rectifyed_abs_list.emplace_back(input_abstract[input_index++]);
+      (void)rectifyed_abs_list.emplace_back(input_abstract[input_index++]);
     } else {
       if (item < 0) {
         MS_LOG(EXCEPTION) << " the dynamic input size check error the index should be -1 or positive number but got "
@@ -774,9 +774,9 @@ AbstractBasePtrList RectifyAbstractFromDynamicInput(const PrimitivePtr &primitiv
           MS_LOG(EXCEPTION) << " index " << input_index << " is out of range in input abstract "
                             << input_abstract.size();
         }
-        dynamic_inputs_abs.emplace_back(input_abstract[input_index++]);
+        (void)dynamic_inputs_abs.emplace_back(input_abstract[input_index++]);
       }
-      rectifyed_abs_list.emplace_back(std::make_shared<abstract::AbstractTuple>(dynamic_inputs_abs));
+      (void)rectifyed_abs_list.emplace_back(std::make_shared<abstract::AbstractTuple>(dynamic_inputs_abs));
     }
   }
   return rectifyed_abs_list;
@@ -905,12 +905,13 @@ void TransferDepend(const CNodePtr &old_node, const FuncGraphPtr &graph, const C
   MS_EXCEPTION_IF_NULL(graph);
   auto manager = graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
-  // find BatchNorm's output which is a Depend
+  // Find BatchNorm's output which is a Depend or UpdateState.
   for (const auto &node_index : manager->node_users()[old_node]) {
     AnfNodePtr output = node_index.first;
     size_t index = IntToSize(node_index.second);
     MS_EXCEPTION_IF_NULL(output);
-    if (AnfAlgo::CheckPrimitiveType(output, prim::kPrimDepend)) {
+    if (AnfAlgo::CheckPrimitiveType(output, prim::kPrimDepend) ||
+        AnfAlgo::CheckPrimitiveType(output, prim::kPrimUpdateState)) {
       auto depend = output->cast<CNodePtr>();
       MS_EXCEPTION_IF_NULL(depend);
       depend->set_input(index, new_node);
@@ -923,14 +924,16 @@ AbstractBasePtr CppInferShape(const PrimitivePtr &prim, const AbstractBasePtrLis
   auto ret = prim_eval_implement_map.find(prim);
   if (ret != prim_eval_implement_map.end()) {
     // fing infer function in the front infer map and restore input abastract form dynamic inputs and reg attr
+    MS_EXCEPTION_IF_NULL(ret->second.infer_shape_impl_);
     auto infer_spec_list = RectifyAbstract(prim, args_spec_list);
-    return ret->second.impl_(nullptr, prim, infer_spec_list);
+    return ret->second.infer_shape_impl_(nullptr, prim, infer_spec_list);
   } else {
     // if the infer function has been not founded in the front infer map find it in the backend infer map instead
     auto &prim_backend_eval_impl_map = abstract::GetPrimitiveToBackendEvalImplMap();
     auto ret_backend = prim_backend_eval_impl_map.find(prim);
     if (ret_backend != prim_backend_eval_impl_map.end()) {
-      return ret_backend->second.impl_(nullptr, prim, args_spec_list);
+      MS_EXCEPTION_IF_NULL(ret_backend->second.infer_shape_impl_);
+      return ret_backend->second.infer_shape_impl_(nullptr, prim, args_spec_list);
     }
   }
   MS_LOG(EXCEPTION) << "Get infer shape function failed, primitive name:" << prim->name()

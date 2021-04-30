@@ -89,7 +89,8 @@ int StridedSliceOpenCLKernel::CheckSpecs() {
 int StridedSliceOpenCLKernel::Prepare() {
   std::string program_name = "strided_slice";
   ocl_runtime_->LoadSource(program_name, strided_slice_source);
-  ocl_runtime_->BuildKernel(kernel_, program_name, "strided_slice");
+  auto build_options_ext = CreateBuildOptionsExtByDType(desc_.data_type);
+  ocl_runtime_->BuildKernel(kernel_, program_name, "strided_slice", build_options_ext);
   SetConstArgs();
   SetGlobalLocal();
   return RET_OK;
@@ -143,11 +144,11 @@ int StridedSliceOpenCLKernel::InitConstArgs() {
       // avoid begin is out of range
       begin_.s[i] = std::clamp(begin_.s[i], 0, input_shape_.s[i] - 1);
       // end is negative
-      if (end_.s[i] < 0) {
+      if (end_.s[i] <= 0) {
         end_.s[i] += input_shape_.s[i];
       }
       // avoid end is out of range
-      end_.s[i] = std::clamp(end_.s[i], -1, input_shape_.s[i]);
+      end_.s[i] = std::clamp(end_.s[i], 0, input_shape_.s[i]);
 
       // check stride begin end
       if (stride_.s[i] > 0) {

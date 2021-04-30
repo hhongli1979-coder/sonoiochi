@@ -140,7 +140,8 @@ class MindRecordOp : public MappableLeafOp {
   MindRecordOp(int32_t num_mind_record_workers, std::vector<std::string> dataset_file, bool load_dataset,
                int32_t op_connector_queue_size, const std::vector<std::string> &columns_to_load,
                const std::vector<std::shared_ptr<ShardOperator>> &operators, int64_t num_padded_,
-               const mindrecord::json &sample_json, const std::map<std::string, std::string> &sample_bytes_);
+               const mindrecord::json &sample_json, const std::map<std::string, std::string> &sample_bytes_,
+               std::unique_ptr<ShardReader> shard_reader);
 
   // Destructor
   ~MindRecordOp() override;
@@ -160,7 +161,7 @@ class MindRecordOp : public MappableLeafOp {
     return out;
   }
 
-  // Worker thread pulls a number of IOBlock from IOBlock Queue, make a buffer and push it to Connector
+  // Worker thread pulls a number of IOBlock from IOBlock Queue, make a TensorRow and push it to Connector
   // @param int32_t workerId - id of each worker
   // @return Status The status code returned
   Status WorkerEntry(int32_t worker_id) override;

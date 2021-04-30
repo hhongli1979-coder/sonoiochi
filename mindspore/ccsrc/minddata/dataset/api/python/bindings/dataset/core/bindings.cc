@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 #include "pybind11/pybind11.h"
-#include "pybind11/stl.h"
 #include "pybind11/stl_bind.h"
 
 #include "minddata/dataset/api/python/pybind_register.h"
@@ -22,7 +21,7 @@
 #include "minddata/dataset/core/client.h"  // DE client
 #include "minddata/dataset/util/status.h"
 #include "pybind11/numpy.h"
-#include "minddata/dataset/include/constants.h"
+#include "minddata/dataset/include/dataset/constants.h"
 
 namespace mindspore {
 namespace dataset {
@@ -117,6 +116,7 @@ PYBIND_REGISTER(InterpolationMode, 0, ([](const py::module *m) {
                     .value("DE_INTER_CUBIC", InterpolationMode::kCubic)
                     .value("DE_INTER_AREA", InterpolationMode::kArea)
                     .value("DE_INTER_NEAREST_NEIGHBOUR", InterpolationMode::kNearestNeighbour)
+                    .value("DE_INTER_PILCUBIC", InterpolationMode::kCubicPil)
                     .export_values();
                 }));
 

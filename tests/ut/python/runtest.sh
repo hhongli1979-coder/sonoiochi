@@ -13,9 +13,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-CURRPATH=$(cd "$(dirname $0)"; pwd)
+CURRPATH=$(cd "$(dirname $0)" || exit; pwd)
 IGNORE_EXEC="--ignore=$CURRPATH/exec"
-PROJECT_PATH=$(cd ${CURRPATH}/../../..; pwd)
+PROJECT_PATH=$(cd ${CURRPATH}/../../.. || exit; pwd)
 
 if [ $BUILD_PATH ];then
     echo "BUILD_PATH = $BUILD_PATH"
@@ -33,6 +33,14 @@ if [ $# -eq 1 ]  &&  ([ "$1" == "stage1" ] || [ "$1" == "stage2" ] || [ "$1" == 
     if [ $1 == "stage1" ]; then
         echo "run python dataset ut"
         pytest -v $CURRPATH/dataset
+
+        RET=$?
+        if [ ${RET} -ne 0 ]; then
+            exit ${RET}
+        fi
+
+        echo "run python debugger gpu ut"
+        pytest -v $CURRPATH/debugger/gpu_tests
 
         RET=$?
         if [ ${RET} -ne 0 ]; then
@@ -72,7 +80,7 @@ if [ $# -eq 1 ]  &&  ([ "$1" == "stage1" ] || [ "$1" == "stage2" ] || [ "$1" == 
             exit ${RET}
         fi
 
-        pytest -v --ignore=$CURRPATH/dataset --ignore=$CURRPATH/parallel --ignore=$CURRPATH/ops --ignore=$CURRPATH/pynative_mode --ignore=$CURRPATH/pipeline --ignore=$CURRPATH/train --ignore=$CURRPATH/nn $IGNORE_EXEC $CURRPATH
+        pytest -v --ignore=$CURRPATH/dataset --ignore=$CURRPATH/debugger/gpu_tests --ignore=$CURRPATH/parallel --ignore=$CURRPATH/ops --ignore=$CURRPATH/pynative_mode --ignore=$CURRPATH/pipeline --ignore=$CURRPATH/train --ignore=$CURRPATH/nn $IGNORE_EXEC $CURRPATH
 
         RET=$?
         if [ ${RET} -ne 0 ]; then
@@ -82,6 +90,12 @@ if [ $# -eq 1 ]  &&  ([ "$1" == "stage1" ] || [ "$1" == "stage2" ] || [ "$1" == 
 else
     echo "run all python ut"
     pytest $CURRPATH/dataset
+    RET=$?
+    if [ ${RET} -ne 0 ]; then
+        exit ${RET}
+    fi
+
+    pytest $CURRPATH/debugger/gpu_tests
     RET=$?
     if [ ${RET} -ne 0 ]; then
         exit ${RET}
@@ -111,7 +125,7 @@ else
         exit ${RET}
     fi
 
-    pytest -v --ignore=$CURRPATH/dataset --ignore=$CURRPATH/parallel --ignore=$CURRPATH/ops --ignore=$CURRPATH/pynative_mode --ignore=$CURRPATH/pipeline --ignore=$CURRPATH/train --ignore=$CURRPATH/nn $IGNORE_EXEC $CURRPATH
+    pytest -v --ignore=$CURRPATH/dataset --ignore=$CURRPATH/debugger/gpu_tests --ignore=$CURRPATH/parallel --ignore=$CURRPATH/ops --ignore=$CURRPATH/pynative_mode --ignore=$CURRPATH/pipeline --ignore=$CURRPATH/train --ignore=$CURRPATH/nn $IGNORE_EXEC $CURRPATH
     RET=$?
     if [ ${RET} -ne 0 ]; then
         exit ${RET}

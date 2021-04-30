@@ -15,13 +15,12 @@
  */
 #include "minddata/dataset/engine/datasetops/cache_merge_op.h"
 
-#include <algorithm>
 #include <chrono>
 #include <functional>
 #include <iomanip>
 #include <utility>
 #include "minddata/dataset/core/config_manager.h"
-#include "minddata/dataset/include/constants.h"
+#include "minddata/dataset/include/dataset/constants.h"
 #include "minddata/dataset/core/global_context.h"
 #include "minddata/dataset/engine/execution_tree.h"
 #include "minddata/dataset/util/system_pool.h"

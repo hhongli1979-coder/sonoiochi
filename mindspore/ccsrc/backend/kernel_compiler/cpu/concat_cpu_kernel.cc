@@ -32,8 +32,7 @@ void ConcatCPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
 }
 
 template <typename T>
-bool ConcatCPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                                const std::vector<kernel::AddressPtr> & /*workspace*/,
+bool ConcatCPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &,
                                 const std::vector<kernel::AddressPtr> &outputs) {
   auto node_ = node_wpt_.lock();
   if (!node_) {
@@ -53,6 +52,9 @@ bool ConcatCPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inputs,
   auto before_axis = input_flat_shape_list[0][0];
   for (size_t i = 0; i < before_axis; ++i) {
     for (size_t j = 0; j < input_num; ++j) {
+      if (input_flat_shape_list[j][1] == 0) {
+        continue;
+      }
       auto input_j_addr = reinterpret_cast<T *>(inputs[j]->addr);
       auto copy_num = input_flat_shape_list[j][1];
       auto offset = copy_num * i;
@@ -68,7 +70,7 @@ bool ConcatCPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inputs,
 }
 
 template <typename T>
-void ConcatCPUKernel<T>::CheckParam(const CNodePtr &kernel_node) {
+void ConcatCPUKernel<T>::CheckParam(const CNodePtr &kernel_node) const {
   size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
   if (output_num != 1) {
     MS_LOG(EXCEPTION) << "Output number is " << output_num << ", but ConcatCPUKernel needs 1 output.";

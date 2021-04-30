@@ -94,7 +94,7 @@ Status ManifestOp::LaunchThreadsAndInitOp() {
   return Status::OK();
 }
 
-// Load 1 TensorRow (image,label) using 1 ImageLabelPair. 1 function call produces 1 TensorTow in a DataBuffer
+// Load 1 TensorRow (image,label) using 1 ImageLabelPair. 1 function call produces 1 TensorTow
 Status ManifestOp::LoadTensorRow(row_id_type row_id, TensorRow *trow) {
   std::pair<std::string, std::vector<std::string>> data = image_labelname_[static_cast<size_t>(row_id)];
   std::shared_ptr<Tensor> image;
@@ -104,9 +104,9 @@ Status ManifestOp::LoadTensorRow(row_id_type row_id, TensorRow *trow) {
                        [this](const std::string &label_name) { return label_index_[label_name]; });
   RETURN_IF_NOT_OK(Tensor::CreateFromVector(label_index, &label));
   if (label_index.size() == 1) {
-    label->Reshape(TensorShape({}));
+    RETURN_IF_NOT_OK(label->Reshape(TensorShape({})));
   } else {
-    label->Reshape(TensorShape(std::vector<dsize_t>(1, label_index.size())));
+    RETURN_IF_NOT_OK(label->Reshape(TensorShape(std::vector<dsize_t>(1, label_index.size()))));
   }
 
   RETURN_IF_NOT_OK(Tensor::CreateFromFile(data.first, &image));

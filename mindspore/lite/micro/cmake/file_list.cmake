@@ -32,6 +32,7 @@ set(CODER_GENERATOR_SRC
         ${MICRO_DIR}/coder/generator/component/const_blocks/model.cc
         ${MICRO_DIR}/coder/generator/component/const_blocks/license.cc
         ${MICRO_DIR}/coder/generator/component/const_blocks/load_input.cc
+        ${MICRO_DIR}/coder/generator/component/const_blocks/calib_output.cc
         ${MICRO_DIR}/coder/generator/component/const_blocks/thread_pool.cc
         ${MICRO_DIR}/coder/generator/component/const_blocks/benchmark.cc
         )
@@ -92,12 +93,14 @@ set(CODER_OPCODERS_SRC
         ${MICRO_DIR}/coder/opcoders/nnacl/fp32/pooling_fp32_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/fp32/power_fp32_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/fp32/reduce_fp32_coder.cc
+        ${MICRO_DIR}/coder/opcoders/nnacl/fp32/resize_fp32_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/fp32/scale_fp32_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/fp32/softmax_fp32_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/fp32/tile_fp32_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/fp32/transpose_fp32_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/fp32/splice_fp32_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/fp32/exp_fp32_coder.cc
+        ${MICRO_DIR}/coder/opcoders/nnacl/fp32/deconv2d_fp32_coder.cc
         #### nnacl int8 coder
         ${MICRO_DIR}/coder/opcoders/nnacl/int8/activation_int8_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/int8/add_int8_coder.cc
@@ -132,10 +135,9 @@ set(LITE_SRC
         ${LITE_DIR}/src/common/tensor_util.cc
         ${LITE_DIR}/src/runtime/infer_manager.cc
         ${LITE_DIR}/src/lite_model.cc
-        ${LITE_DIR}/src/sub_graph_split.cc
         ${LITE_DIR}/src/tensorlist.cc
         ${LITE_DIR}/src/tensor.cc
-        ${LITE_DIR}/src/dequant.cc
+        ${LITE_DIR}/src/weight_decoder.cc
         ${LITE_DIR}/src/huffman_decode.cc
         ${LITE_DIR}/src/common/log_adapter.cc
         ${LITE_DIR}/src/common/utils.cc
@@ -149,9 +151,11 @@ set(LITE_SRC
         ${LITE_DIR}/src/ops/populate/conv2d_populate.cc
         ${LITE_DIR}/src/ops/populate/detection_post_process_populate.cc
         ${LITE_DIR}/src/ops/populate/depthwise_conv2d_populate.cc
+        ${LITE_DIR}/src/ops/populate/deconv2d_populate.cc
         ${LITE_DIR}/src/ops/populate/full_connection_populate.cc
         ${LITE_DIR}/src/ops/populate/pooling_populate.cc
         ${LITE_DIR}/src/ops/populate/quant_dtype_cast_populate.cc
+        ${LITE_DIR}/src/ops/populate/reduce_populate.cc
         ${LITE_DIR}/src/ops/populate/resize_populate.cc
         ${LITE_DIR}/src/ops/populate/reshape_populate.cc
         ${LITE_DIR}/src/ops/populate/batch_norm_populate.cc
@@ -171,13 +175,14 @@ set(LITE_SRC
         ${LITE_DIR}/src/ops/populate/erf_populate.cc
         ${LITE_DIR}/src/ops/populate/exp_populate.cc
         ${LITE_DIR}/src/ops/populate/strided_slice_populate.cc
+        ${LITE_DIR}/src/ops/populate/scale_populate.cc
         ${LITE_DIR}/src/ops/populate/lstm_populate.cc
         ${LITE_DIR}/src/ops/populate/squeeze_populate.cc
+        ${LITE_DIR}/src/ops/populate/transpose_populate.cc
         ### tools
         ${LITE_DIR}/tools/common/flag_parser.cc
         )
 
-set(NNACL_DIR ${TOP_DIR}/mindspore/ccsrc/backend/kernel_compiler/cpu/nnacl)
 set(LITE_KERNEL_SRC
         ### nnacl
         ${NNACL_DIR}/common_func.c
@@ -186,11 +191,15 @@ set(LITE_KERNEL_SRC
         ${NNACL_DIR}/base/slice_base.c
         ${NNACL_DIR}/fp32/winograd_utils.c
         ${NNACL_DIR}/fp32/pack_fp32.c
+        ${NNACL_DIR}/fp32/arithmetic_fp32.c
+        ${NNACL_DIR}/fp32/deconv_fp32.c
+        ${NNACL_DIR}/fp32/matmul_fp32.c
+        ${NNACL_DIR}/fp32/common_func_fp32.c
+        ${NNACL_DIR}/fp32/resize_fp32.c
         ${NNACL_DIR}/int8/quantize.c
         ${NNACL_DIR}/int8/pack_int8.c
         ${NNACL_DIR}/int8/matmul_int8.c
         ${NNACL_DIR}/int8/fixed_point.c
-        ${NNACL_DIR}/fp32/matmul_fp32.c
         ${NNACL_DIR}/int8/arithmetic_int8.c
         ${NNACL_DIR}/int8/add_int8.c
         ${NNACL_DIR}/int8/concat_int8.c
@@ -285,8 +294,9 @@ set(LITE_KERNEL_SRC
 #### sse
 if("${X86_64_SIMD}" STREQUAL "sse")
     set(SSE_SRC
-            ${NNACL_DIR}/intrinsics/sse/sse_common.c
             ${NNACL_DIR}/intrinsics/sse/MatMul_Sse.c
+            ${NNACL_DIR}/intrinsics/sse/PostFuncBiasReluC8.c
+            ${NNACL_DIR}/intrinsics/sse/PostFuncBiasReluC4.c
             )
     set_property(SOURCE ${SSE_SRC} PROPERTY LANGUAGE C)
 endif()
@@ -297,8 +307,9 @@ if("${X86_64_SIMD}" STREQUAL "avx")
     set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -msse4.1 -mavx -mavx2")
     set(AVX_SRC
             ${NNACL_DIR}/intrinsics/avx/common_utils.c
-            ${NNACL_DIR}/intrinsics/sse/sse_common.c
             ${NNACL_DIR}/intrinsics/sse/MatMul_Sse.c
+            ${NNACL_DIR}/intrinsics/sse/PostFuncBiasReluC8.c
+            ${NNACL_DIR}/intrinsics/sse/PostFuncBiasReluC4.c
             ${NNACL_DIR}/assembly/avx/MatmulAvx.S
             )
     set_property(SOURCE ${AVX_SRC} PROPERTY LANGUAGE C)

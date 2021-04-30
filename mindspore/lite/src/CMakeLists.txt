@@ -3,6 +3,9 @@ if(ENABLE_V0)
     add_definitions(-DENABLE_V0)
 endif()
 include_directories(${CCSRC_DIR}/backend/kernel_compiler/cpu)
+set(LITE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/..)
+include_directories(${LITE_DIR}/nnacl/)
+include_directories(${LITE_DIR}/nnacl/optimize)
 
 if(PLATFORM_ARM32 OR PLATFORM_ARM64)
     #for performance
@@ -45,28 +48,31 @@ set(LITE_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/common/string_util.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/common/prim_util.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/common/tensor_util.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/common/loader_util.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/allocator.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/runtime_api.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/thread_pool.c
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/infer_manager.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/tensor.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/ms_tensor.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/tensorlist.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/executor.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/inner_context.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/lite_model.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/kernel_registry.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/register_kernel.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/kernel_interface.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/kernel_interface_registry.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/lite_kernel.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/lite_kernel_util.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/sub_graph_kernel.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/sub_graph_split.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/scheduler.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/lite_session.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/errorcode.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/dequant.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/weight_decoder.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/huffman_decode.cc
         )
-if(DEFINED ARCHS)
-    list(APPEND LITE_SRC ${CMAKE_CURRENT_SOURCE_DIR}/reg_ops.cc)
-endif()
 
 if(SUPPORT_GPU STREQUAL opencl)
     file(GLOB_RECURSE OPENCL_RUNTIME_SRC
@@ -117,6 +123,7 @@ if(SUPPORT_TRAIN)
             ${CMAKE_CURRENT_SOURCE_DIR}/train/accuracy_metrics.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/train/accuracy_monitor.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/train/classification_train_accuracy_monitor.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/train/train_export.cc
             )
     if(ENABLE_V0)
       set(LITE_SRC
@@ -209,9 +216,11 @@ if("${CMAKE_BUILD_TYPE}" STREQUAL "Release")
 endif()
 
 ########################## build optimize and float16 library #################################
-if(PLATFORM_ARM64)
-    target_link_libraries(mindspore-lite cpu_opt_kernel_mid nnacl_optimize_mid)
-    target_link_libraries(mindspore-lite_static cpu_opt_kernel_mid nnacl_optimize_mid)
+if(PLATFORM_ARM)
+    if(PLATFORM_ARM64)
+        target_link_libraries(mindspore-lite cpu_opt_kernel_mid nnacl_optimize_mid)
+        target_link_libraries(mindspore-lite_static cpu_opt_kernel_mid nnacl_optimize_mid)
+    endif()
     if(ENABLE_FP16)
         target_link_libraries(mindspore-lite cpu_fp16_kernel_mid nnacl_fp16_mid)
         target_link_libraries(mindspore-lite_static cpu_fp16_kernel_mid nnacl_fp16_mid)
@@ -247,8 +256,10 @@ if(DEFINED ARCHS)
         target_link_libraries(mindspore_lite mindrt_mid)
     endif()
 
-    if(PLATFORM_ARM64)
-        target_link_libraries(mindspore_lite cpu_opt_kernel_mid nnacl_optimize_mid)
+    if(PLATFORM_ARM)
+        if(PLATFORM_ARM64)
+            target_link_libraries(mindspore_lite cpu_opt_kernel_mid nnacl_optimize_mid)
+        endif()
         if(ENABLE_FP16)
             target_link_libraries(mindspore_lite cpu_fp16_kernel_mid nnacl_fp16_mid)
         endif()
@@ -267,6 +278,10 @@ if(DEFINED ARCHS)
         SET_SOURCE_FILES_PROPERTIES(${HDR} PROPERTIES MACOSX_PACKAGE_LOCATION Headers/ir/dtype/)
     ENDFOREACH()
     target_link_libraries(mindspore_lite)
+endif()
+
+if(NOT WIN32)
+    target_link_libraries(mindspore-lite dl)
 endif()
 
 if(SUPPORT_TRAIN)

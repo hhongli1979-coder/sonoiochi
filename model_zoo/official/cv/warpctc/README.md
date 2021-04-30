@@ -37,8 +37,8 @@ The dataset is self-generated using a third-party library called [captcha](https
 
 ## [Environment Requirements](#contents)
 
-- Hardware（Ascend/GPU）
-    - Prepare hardware environment with Ascend or GPU processor.
+- Hardware（Ascend/GPU/CPU）
+    - Prepare hardware environment with Ascend, GPU or CPU processor.
 - Framework
     - [MindSpore](https://gitee.com/mindspore/mindspore)
 - For more information, please check the resources below：
@@ -68,13 +68,13 @@ The dataset is self-generated using a third-party library called [captcha](https
     - Running on Ascend
 
     ```bash
-    # distribute training example in Ascend
+    # distribute training example on Ascend
     $ bash run_distribute_train.sh rank_table.json ../data/train
 
-    # evaluation example in Ascend
+    # evaluation example on Ascend
     $ bash run_eval.sh ../data/test warpctc-30-97.ckpt Ascend
 
-    # standalone training example in Ascend
+    # standalone training example on Ascend
     $ bash run_standalone_train.sh ../data/train Ascend
 
     ```
@@ -88,14 +88,28 @@ The dataset is self-generated using a third-party library called [captcha](https
     - Running on GPU
 
     ```bash
-    # distribute training example in GPU
+    # distribute training example on GPU
     $ bash run_distribute_train_for_gpu.sh 8 ../data/train
 
-    # standalone training example in GPU
+    # standalone training example on GPU
     $ bash run_standalone_train.sh ../data/train GPU
 
-    # evaluation example in GPU
+    # evaluation example on GPU
     $ bash run_eval.sh ../data/test warpctc-30-97.ckpt GPU
+    ```
+
+    - Running on CPU
+
+    ```bash
+    # training example on CPU
+    $ bash run_standalone_train.sh ../data/train CPU
+    or
+    python train.py --dataset_path=./data/train --platform=CPU
+
+    # evaluation example on CPU
+    $ bash run_eval.sh ../data/test warpctc-30-97.ckpt CPU
+    or
+    python eval.py --dataset_path=./data/test --checkpoint_path=warpctc-30-97.ckpt --platform=CPU
     ```
 
 ## [Script Description](#contents)
@@ -209,7 +223,7 @@ bash run_eval.sh [DATASET_PATH] [CHECKPOINT_PATH] [PLATFORM]
 | Parameters                 | Ascend 910                                    |   GPU |
 | -------------------------- | --------------------------------------------- |---------------------------------- |
 | Model Version              | v1.0                                          | v1.0 |
-| Resource                   | Ascend 910，CPU 2.60GHz 192cores，Memory 755G   | GPU(Tesla V100 SXM2)，CPU 2.1GHz 24cores，Memory 128G /
+| Resource                   | Ascend 910; CPU 2.60GHz, 192cores; Memory 755G; OS Euler2.8   | GPU(Tesla V100 SXM2)，CPU 2.1GHz 24cores，Memory 128G /
 | uploaded Date              | 07/01/2020 (month/day/year)                   | 08/01/2020 (month/day/year) |
 | MindSpore Version          | 0.5.0-alpha                                   | 0.6.0-alpha |
 | Dataset                    | Captcha                                       | Captcha |
@@ -229,7 +243,7 @@ bash run_eval.sh [DATASET_PATH] [CHECKPOINT_PATH] [PLATFORM]
 | Parameters          | WarpCTC                     |
 | ------------------- | --------------------------- |
 | Model Version       | V1.0                        |
-| Resource            | Ascend 910                  |
+| Resource            | Ascend 910; OS Euler2.8                |
 | Uploaded Date       | 08/01/2020 (month/day/year) |
 | MindSpore Version   | 0.6.0-alpha                 |
 | Dataset             | Captcha                     |

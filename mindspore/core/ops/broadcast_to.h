@@ -27,10 +27,9 @@
 
 namespace mindspore {
 namespace ops {
-constexpr auto kNameBroadcastTo = "BroadcastTo";
 class BroadcastTo : public PrimitiveC {
  public:
-  BroadcastTo() : PrimitiveC(kNameBroadcastTo) {}
+  BroadcastTo() : PrimitiveC(prim::kPrimBroadcastTo->name()) {}
   ~BroadcastTo() = default;
   MS_DECLARE_PARENT(BroadcastTo, PrimitiveC);
   void Init(const std::vector<int64_t> &shape);
@@ -41,7 +40,6 @@ class BroadcastTo : public PrimitiveC {
 AbstractBasePtr BroadcastToInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                  const std::vector<AbstractBasePtr> &input_args);
 using PrimBroadcastToPtr = std::shared_ptr<BroadcastTo>;
-
 }  // namespace ops
 }  // namespace mindspore
 

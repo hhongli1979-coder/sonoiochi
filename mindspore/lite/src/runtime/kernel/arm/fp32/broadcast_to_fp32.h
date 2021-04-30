@@ -19,7 +19,7 @@
 #include <vector>
 #include "src/lite_kernel.h"
 
-#include "nnacl/fp32/broadcast_to_fp32.h"
+#include "nnacl/base/broadcast_to.h"
 
 namespace mindspore::kernel {
 class BroadcastToCPUKernel : public LiteKernel {
@@ -27,14 +27,14 @@ class BroadcastToCPUKernel : public LiteKernel {
   BroadcastToCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                        const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
       : LiteKernel(parameter, inputs, outputs, ctx) {}
-  ~BroadcastToCPUKernel() = default;
+  ~BroadcastToCPUKernel();
 
   int Init() override;
   int ReSize() override;
   int Run() override;
 
  private:
-  BroadcastShapeInfo shape_info_;
+  BroadcastShapeInfo *shape_info_ = nullptr;
 };
 }  // namespace mindspore::kernel
 

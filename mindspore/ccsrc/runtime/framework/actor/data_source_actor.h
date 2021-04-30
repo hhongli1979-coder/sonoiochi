@@ -36,7 +36,7 @@ using mindspore::device::DeviceContext;
 
 // The data source actor is used to fetch data from data source and process them into device tensors,
 // and then send them to kernel actor. The processing flow is FetchData -> FillDataBuffer -> AllocateMemory
-// -> OnMemoryAllocFinish -> SendOutput -> FreeMemory.
+// -> OnMemoryAllocFinish -> FreeMemory -> SendOutput.
 class DataSourceActor : public MemoryInterfaceActor {
  public:
   DataSourceActor(std::string name, size_t buffer_capacity, const DeviceContext *device_context,
@@ -57,6 +57,8 @@ class DataSourceActor : public MemoryInterfaceActor {
   void OnMemoryAllocFinish(OpContext<DeviceTensor> *context) override{};
 
  protected:
+  friend class GraphScheduler;
+
   // Construct the device tensors and fill to device tensor buffer from the member nodes during the data fetching.
   virtual void FillDataBuffer() = 0;
 

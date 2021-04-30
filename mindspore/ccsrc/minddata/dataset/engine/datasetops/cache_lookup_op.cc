@@ -15,12 +15,11 @@
  */
 #include "minddata/dataset/engine/datasetops/cache_lookup_op.h"
 #include "minddata/dataset/core/config_manager.h"
-#include "minddata/dataset/include/constants.h"
+#include "minddata/dataset/include/dataset/constants.h"
 #include "minddata/dataset/core/global_context.h"
 #include "minddata/dataset/engine/execution_tree.h"
 #ifndef ENABLE_ANDROID
 #include "utils/log_adapter.h"
-#include "utils/system/crc32c.h"
 #else
 #include "mindspore/lite/src/common/log_adapter.h"
 #endif

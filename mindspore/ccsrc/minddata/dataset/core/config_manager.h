@@ -23,14 +23,14 @@
 
 #include <nlohmann/json.hpp>
 
-#include "minddata/dataset/include/constants.h"
+#include "minddata/dataset/include/dataset/constants.h"
 #include "minddata/dataset/util/path.h"
 #include "minddata/dataset/util/status.h"
 
 // Config settings for the client-side
 // example config file:
 // {
-//    "rowsPerBuffer": 3
+//    "numParallelWorkers": 3
 // }
 //
 

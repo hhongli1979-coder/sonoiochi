@@ -24,10 +24,10 @@
 #include <utility>
 #include <vector>
 
-#include "include/datasets.h"
-#include "include/iterator.h"
-#include "include/vision_lite.h"
-#include "include/transforms.h"
+#include "include/dataset/datasets.h"
+#include "include/dataset/iterator.h"
+#include "include/dataset/vision_lite.h"
+#include "include/dataset/transforms.h"
 #include "include/api/types.h"
 
 using mindspore::dataset::Dataset;
@@ -53,7 +53,6 @@ int main(int argc, char **argv) {
   uint64_t i = 0;
   while (row.size() != 0) {
     i++;
-    // auto image = row["image"];
     iter->GetNextRow(&row);
   }
 

@@ -16,7 +16,7 @@
 #include "minddata/dataset/engine/datasetops/barrier_op.h"
 #include <iomanip>
 #include <utility>
-#include "minddata/dataset/include/constants.h"
+#include "minddata/dataset/include/dataset/constants.h"
 
 #include "minddata/dataset/engine/db_connector.h"
 #include "minddata/dataset/core/config_manager.h"
@@ -76,7 +76,6 @@ Status BarrierOp::operator()() {
       break;
     }
 
-    // we have to output new buffer with possibly different buffer size, possibly one row
     while (!clean_up_) {
       // 2 Block
       RETURN_IF_NOT_OK(blockCond());
@@ -131,7 +130,7 @@ Status BarrierOp::blockCond() {
   return Status::OK();
 }
 
-// fetches next Barrier buffer row
+// fetches next Barrier row
 Status BarrierOp::getNextTensorRow(TensorRow *new_row) {
   // iterate over all iterators and generate a row
   RETURN_IF_NOT_OK((child_iterator_)->FetchNextTensorRow(new_row));

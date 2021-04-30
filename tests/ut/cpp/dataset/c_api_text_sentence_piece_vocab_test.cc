@@ -19,10 +19,10 @@
 
 #include "common/common.h"
 #include "include/api/status.h"
-#include "minddata/dataset/include/constants.h"
-#include "minddata/dataset/include/datasets.h"
-#include "minddata/dataset/include/text.h"
-#include "minddata/dataset/include/transforms.h"
+#include "minddata/dataset/include/dataset/constants.h"
+#include "minddata/dataset/include/dataset/datasets.h"
+#include "minddata/dataset/include/dataset/text.h"
+#include "minddata/dataset/include/dataset/transforms.h"
 #include "minddata/dataset/text/sentence_piece_vocab.h"
 
 using namespace mindspore::dataset;
@@ -68,7 +68,7 @@ TEST_F(MindDataTestPipeline, TestSentencePieceVocabSuccess1) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
   // Expected result after tokenization
   std::vector<std::string> expected = {"▁I", "▁sa", "w", "▁a", "▁girl", "▁with", "▁a", "▁te", "les", "co", "pe", "."};
@@ -84,11 +84,14 @@ TEST_F(MindDataTestPipeline, TestSentencePieceVocabSuccess1) {
 
     EXPECT_MSTENSOR_EQ(txt, expected_tensor);
 
-    iter->GetNextRow(&row);
+    ASSERT_OK(iter->GetNextRow(&row));
     i++;
   }
 
   EXPECT_EQ(i, 1);
+
+  // Manually terminate the pipeline
+  iter->Stop();
 }
 
 TEST_F(MindDataTestPipeline, TestSentencePieceVocabSuccess2) {
@@ -128,7 +131,7 @@ TEST_F(MindDataTestPipeline, TestSentencePieceVocabSuccess2) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
   // Expected result after tokenization
   std::vector<std::string> expected = {"▁I", "▁sa", "w", "▁a", "▁girl", "▁with", "▁a", "▁te", "les", "co", "pe", "."};
@@ -144,11 +147,14 @@ TEST_F(MindDataTestPipeline, TestSentencePieceVocabSuccess2) {
 
     EXPECT_MSTENSOR_EQ(txt, expected_tensor);
 
-    iter->GetNextRow(&row);
+    ASSERT_OK(iter->GetNextRow(&row));
     i++;
   }
 
   EXPECT_EQ(i, 1);
+
+  // Manually terminate the pipeline
+  iter->Stop();
 }
 
 TEST_F(MindDataTestPipeline, TestSentencePieceVocabFail) {

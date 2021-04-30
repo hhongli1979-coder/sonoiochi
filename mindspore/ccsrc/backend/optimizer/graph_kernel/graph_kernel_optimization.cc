@@ -21,11 +21,11 @@
 
 #include "ir/func_graph.h"
 #include "utils/ms_context.h"
+#include "utils/context/graph_kernel_flags.h"
 #include "backend/optimizer/graph_kernel/add_atomic_clean.h"
 #include "backend/optimizer/graph_kernel/add_stitch_atomic_clean_gpu.h"
 #include "backend/optimizer/graph_kernel/arithmetic_simplify.h"
 #include "backend/optimizer/graph_kernel/basic_ops_fusion.h"
-#include "backend/optimizer/graph_kernel/clean_all_in_once.h"
 #include "backend/optimizer/graph_kernel/eliminate_redundant_output.h"
 #include "backend/optimizer/graph_kernel/tensor_promotion.h"
 #include "backend/optimizer/graph_kernel/graph_kernel_splitter.h"
@@ -53,9 +53,6 @@ PassManagerPtr GraphKernelOptimizer::PreProcess() {
   if (is_ascend) {
     // Remove redundant Cast(bias, fp16) for Matmul input
     pm->AddPass(std::make_shared<CastMatmulFusion>());
-
-    // Reorder TransData-Cast to Cast-TransData
-    pm->AddPass(std::make_shared<ReorderOps>());
   }
 
   // Spread the MakeTuple input of UpdateState
@@ -78,6 +75,9 @@ PassManagerPtr GraphKernelOptimizer::Cluster() {
 
 PassManagerPtr GraphKernelOptimizer::HighLevelOpt1() {
   auto pm = std::make_shared<PassManager>("graphkernel_stage3_highlevelopt1");
+  // Reorder Cast and Type-insensitive node
+  pm->AddPass(std::make_shared<ReorderOps>());
+
   // normalize the Reduce axis
   pm->AddPass(std::make_shared<AxisNormalizer>());
 
@@ -139,7 +139,7 @@ PassManagerPtr GraphKernelOptimizer::HighLevelOpt2() {
 PassManagerPtr GraphKernelOptimizer::Combine() {
   auto pm = std::make_shared<PassManager>("graphkernel_stage6_combine");
   // Enable parallel fusion
-  if (is_gpu) {
+  if (is_gpu && context::GraphKernelFlags::GetInstance().enable_parallel_fusion) {
     // Do parallel fusion for gpu device
     pm->AddPass(std::make_shared<ParallelOpFusion>(kGPUDevice, ParallelConfig(7)));
   }

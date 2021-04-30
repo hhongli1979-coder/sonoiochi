@@ -14,6 +14,8 @@
             - [Distributed Training](#distributed-training)
         - [Evaluation Process](#evaluation-process)
             - [Evaluation](#evaluation)
+        - [Export MindIR](#export-mindir)
+        - [Inference Process](#inference-process)
     - [Model Description](#model-description)
         - [Performance](#performance)
             - [Evaluation Performance](#evaluation-performance)
@@ -117,13 +119,13 @@ python train.py \
     --lr_scheduler=cosine_annealing > log.txt 2>&1 &
 
 # standalone training example(1p) by shell script
-sh run_standalone_train.sh dataset/coco2014 darknet53_backbone.ckpt
+bash run_standalone_train.sh dataset/coco2014 darknet53_backbone.ckpt
 
 # For Ascend device, distributed training example(8p) by shell script
-sh run_distribute_train.sh dataset/coco2014 darknet53_backbone.ckpt rank_table_8p.json
+bash run_distribute_train.sh dataset/coco2014 darknet53_backbone.ckpt rank_table_8p.json
 
 # For GPU device, distributed training example(8p) by shell script
-sh run_distribute_train_gpu.sh dataset/coco2014 darknet53_backbone.ckpt
+bash run_distribute_train_gpu.sh dataset/coco2014 darknet53_backbone.ckpt
 
 # run evaluation by python command
 python eval.py \
@@ -132,7 +134,7 @@ python eval.py \
     --testing_shape=416 > log.txt 2>&1 &
 
 # run evaluation by shell script
-sh run_eval.sh dataset/coco2014/ checkpoint/0-319_102400.ckpt
+bash run_eval.sh dataset/coco2014/ checkpoint/0-319_102400.ckpt
 ```
 
 ## [Script Description](#contents)
@@ -269,13 +271,13 @@ The model checkpoint will be saved in outputs directory.
 For Ascend device, distributed training example(8p) by shell script
 
 ```command
-sh run_distribute_train.sh dataset/coco2014 darknet53_backbone.ckpt rank_table_8p.json
+bash run_distribute_train.sh dataset/coco2014 darknet53_backbone.ckpt rank_table_8p.json
 ```
 
 For GPU device, distributed training example(8p) by shell script
 
 ```command
-sh run_distribute_train_gpu.sh dataset/coco2014 darknet53_backbone.ckpt
+bash run_distribute_train_gpu.sh dataset/coco2014 darknet53_backbone.ckpt
 ```
 
 The above shell script will run distribute training in the background. You can view the results through the file `train_parallel[X]/log.txt`. The loss value will be achieved as follows:
@@ -307,7 +309,7 @@ python eval.py \
     --pretrained=yolov3.ckpt \
     --testing_shape=416 > log.txt 2>&1 &
 OR
-sh run_eval.sh dataset/coco2014/ checkpoint/0-319_102400.ckpt
+bash run_eval.sh dataset/coco2014/ checkpoint/0-319_102400.ckpt
 ```
 
 The above python command will run in the background. You can view the results through the file "log.txt". The mAP of the test dataset will be as follows:
@@ -316,6 +318,52 @@ This the standard format from `pycocotools`, you can refer to [cocodataset](http
 
 ```eval log
 # log.txt
+=============coco eval reulst=========
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area=   all | maxDets=100 ] = 0.311
+ Average Precision  (AP) @[ IoU=0.50      | area=   all | maxDets=100 ] = 0.528
+ Average Precision  (AP) @[ IoU=0.75      | area=   all | maxDets=100 ] = 0.322
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area= small | maxDets=100 ] = 0.127
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area=medium | maxDets=100 ] = 0.323
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area= large | maxDets=100 ] = 0.428
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=   all | maxDets=  1 ] = 0.259
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=   all | maxDets= 10 ] = 0.398
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=   all | maxDets=100 ] = 0.423
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area= small | maxDets=100 ] = 0.224
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=medium | maxDets=100 ] = 0.442
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area= large | maxDets=100 ] = 0.551
+```
+
+### [Export MindIR](#contents)
+
+Currently, batchsize can only set to 1.
+
+```shell
+python export.py --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT]
+```
+
+The ckpt_file parameter is required,
+`EXPORT_FORMAT` should be in ["AIR", "MINDIR"]
+
+### [Inference Process](#contents)
+
+#### Usage
+
+Before performing inference, the air file must bu exported by export.py.
+Current batch_Size can only be set to 1. Because the DVPP hardware is used for processing, the picture must comply with the JPEG encoding format, Otherwise, an error will be reported.
+
+```shell
+# Ascend310 inference
+bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [ANNO_PATH] [DEVICE_ID]
+```
+
+`DEVICE_ID` is optional, default value is 0.
+
+#### result
+
+Inference result is saved in current path, you can find result in acc.log file.
+
+```eval log
+# acc.log
 =============coco eval reulst=========
  Average Precision  (AP) @[ IoU=0.50:0.95 | area=   all | maxDets=100 ] = 0.311
  Average Precision  (AP) @[ IoU=0.50      | area=   all | maxDets=100 ] = 0.528
@@ -340,7 +388,7 @@ This the standard format from `pycocotools`, you can refer to [cocodataset](http
 | Parameters                 | YOLO                                                        |YOLO                                                         |
 | -------------------------- | ----------------------------------------------------------- |------------------------------------------------------------ |
 | Model Version              | YOLOv3                                                      |YOLOv3                                                       |
-| Resource                   | Ascend 910; CPU 2.60GHz, 192cores; Memory, 755G             | NV SMX2 V100-16G; CPU 2.10GHz, 96cores; Memory, 251G        |
+| Resource                   |  Ascend 910; CPU 2.60GHz, 192cores; Memory 755G; OS Euler2.8               | NV SMX2 V100-16G; CPU 2.10GHz, 96cores; Memory, 251G        |
 | uploaded Date              | 09/15/2020 (month/day/year)                                 | 09/02/2020 (month/day/year)                                 |
 | MindSpore Version          | 1.1.1                                                       | 1.1.1                                                       |
 | Dataset                    | COCO2014                                                    | COCO2014                                                    |
@@ -360,7 +408,7 @@ This the standard format from `pycocotools`, you can refer to [cocodataset](http
 | Parameters          | YOLO                        |YOLO                          |
 | ------------------- | --------------------------- |------------------------------|
 | Model Version       | YOLOv3                      | YOLOv3                       |
-| Resource            | Ascend 910                  | NV SMX2 V100-16G             |
+| Resource            |  Ascend 910; OS Euler2.8                  | NV SMX2 V100-16G             |
 | Uploaded Date       | 09/15/2020 (month/day/year) | 08/20/2020 (month/day/year)  |
 | MindSpore Version   | 1.1.1                       | 1.1.1                        |
 | Dataset             | COCO2014, 40,504  images    | COCO2014, 40,504  images     |

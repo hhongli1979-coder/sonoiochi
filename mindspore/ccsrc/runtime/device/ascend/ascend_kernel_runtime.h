@@ -15,6 +15,7 @@
  */
 #ifndef MINDSPORE_CCSRC_RUNTIME_DEVICE_ASCEND_ASCEND_KERNEL_RUNTIME_H_
 #define MINDSPORE_CCSRC_RUNTIME_DEVICE_ASCEND_ASCEND_KERNEL_RUNTIME_H_
+#include <dirent.h>
 #include <memory>
 #include <vector>
 #include <string>
@@ -24,15 +25,15 @@
 #include <unordered_set>
 #include "runtime/device/kernel_runtime.h"
 #include "runtime/context.h"
-#include "framework/ge_runtime/davinci_model.h"
+#include "runtime/device/ascend/ge_runtime/davinci_model.h"
 #include "runtime/device/kernel_runtime_manager.h"
 #include "backend/session/session_basic.h"
 #include "runtime/device/ascend/dump/data_dumper.h"
 
-using ge::model_runner::TaskInfo;
 using std::unordered_map;
 using std::vector;
 namespace mindspore::device::ascend {
+using ge::model_runner::TaskInfo;
 class AscendKernelRuntime : public KernelRuntime {
  public:
   AscendKernelRuntime() = default;
@@ -89,6 +90,9 @@ class AscendKernelRuntime : public KernelRuntime {
   static void DumpTaskExceptionInfo(const session::KernelGraph *graph);
   static void TaskFailCallback(rtExceptionInfo *task_fail_info);
   void ReportProfilingData();
+  static bool DeleteDumpDir(std::string path);
+  static int DeleteDumpFile(std::string path);
+  static std::string GetRealPath(std::string path);
 
   rtContext_t rt_context_{nullptr};
   bool initialized_{false};

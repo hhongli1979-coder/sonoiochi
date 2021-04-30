@@ -171,8 +171,20 @@ The `pretrained_path` should be a checkpoint of vgg16 trained on Imagenet2012. T
 ...
 from src.vgg16 import VGG16
 ...
-network = VGG16()
+network = VGG16(num_classes=cfg.num_classes)
 ...
+
+```
+
+To train a better model, you can modify some parameter in modelzoo/official/cv/vgg16/src/config.py, here we suggested you modify the "warmup_epochs" just like below, you can also try to adjust other parameter.
+
+```python
+
+imagenet_cfg = edict({
+    ...
+    "warmup_epochs": 5
+    ...
+})
 
 ```
 
@@ -301,7 +313,7 @@ Evaluation result will be stored in the example path, you can find result like t
 | Parameters                 | Ascend                                                       |
 | -------------------------- | ------------------------------------------------------------ |
 | Model Version              | CTPN                                                     |
-| Resource                   | Ascend 910, cpu:2.60GHz 192cores, memory:755G                |
+| Resource                   | Ascend 910; cpu 2.60GHz, 192cores; memory 755G; OS Euler2.8                |
 | uploaded Date              | 02/06/2021                                                   |
 | MindSpore Version          | 1.1.1                                                        |
 | Dataset                    | 16930 images                                                 |
@@ -318,7 +330,7 @@ Evaluation result will be stored in the example path, you can find result like t
 | Parameters          | Ascend                 |
 | ------------------- | --------------------------- |
 | Model Version       | CTPN                 |
-| Resource            | Ascend 910, cpu:2.60GHz 192cores, memory:755G         |
+| Resource            | Ascend 910; cpu 2.60GHz, 192cores; memory 755G; OS Euler2.8         |
 | Uploaded Date       | 02/06/2020                 |
 | MindSpore Version   | 1.1.1              |
 | Dataset             | 229 images                  |

@@ -2,7 +2,7 @@
 
 display_usage()
 {
-  echo -e "\nUsage: prepare_and_run.sh -D dataset_path [-d mindspore_docker] [-r release.tar.gz] [-t arm64|x86]\n"
+  echo -e "\nUsage: prepare_and_run.sh -D dataset_path [-d mindspore_docker] [-r release.tar.gz] [-t arm64|x86] [-q]\n"
 }
 
 checkopts()
@@ -10,7 +10,8 @@ checkopts()
   TARGET="arm64"
   DOCKER=""
   MNIST_DATA_PATH=""
-  while getopts 'D:d:r:t:' opt
+  QUANTIZE=""
+  while getopts 'D:d:r:t:q' opt
   do
     case "${opt}" in
       D)
@@ -30,6 +31,9 @@ checkopts()
         ;;
       r)
         TARBALL=$OPTARG
+        ;;
+      q)
+        QUANTIZE="QUANTIZE"
         ;;
       *)
         echo "Unknown option ${opt}!"
@@ -64,7 +68,7 @@ fi
 # Prepare the model
 cd model/ || exit 1
 rm -f *.ms
-./prepare_model.sh $DOCKER || exit 1
+QUANTIZE=${QUANTIZE} ./prepare_model.sh $DOCKER || exit 1
 cd ../
 
 # Copy the .ms model to the package folder
@@ -81,8 +85,7 @@ cp scripts/*.sh ${PACKAGE}/
 # Copy the shared MindSpore ToD library
 tar -xzf ${TARBALL}
 mv mindspore-*/train/lib ${PACKAGE}/
-mv mindspore-*/train/minddata/lib/* ${PACKAGE}/lib/
-mv mindspore-*/train/minddata/third_party/libjpeg-turbo/lib/* ${PACKAGE}/lib/
+mv mindspore-*/train/third_party/libjpeg-turbo/lib/* ${PACKAGE}/lib/
 if [ "${TARGET}" == "arm64" ]; then
   tar -xzf ${TARBALL} --wildcards --no-anchored hiai_ddk
   mv mindspore-*/train/third_party/hiai_ddk/lib/* ${PACKAGE}/lib/
@@ -95,6 +98,7 @@ mv mindspore-* msl/
 cp -r $MNIST_DATA_PATH ${PACKAGE}/dataset || exit 1
 
 echo "==========Compiling============"
+make clean
 make TARGET=${TARGET}
  
 # Copy the executable to the package

@@ -167,6 +167,8 @@ int OpenCLRuntime::InitGPUDevice(std::vector<cl::Platform> *platforms) {
   max_alloc_size_ = device_->getInfo<CL_DEVICE_MAX_MEM_ALLOC_SIZE>();
   max_image2d_width_ = device_->getInfo<CL_DEVICE_IMAGE2D_MAX_WIDTH>();
   max_image2d_height_ = device_->getInfo<CL_DEVICE_IMAGE2D_MAX_HEIGHT>();
+  supported_extensions_ = std::string(device_->getInfo<CL_DEVICE_EXTENSIONS>());
+  cache_line_size_ = device_->getInfo<CL_DEVICE_GLOBAL_MEM_CACHELINE_SIZE>();
   MS_LOG(INFO) << "Address space bits: " << device_->getInfo<CL_DEVICE_ADDRESS_BITS>();
   MS_LOG(INFO) << "Global Mem Size: " << global_memery_size_;
   MS_LOG(INFO) << "Global Mem Cache Size: " << global_memery_cachesize_;
@@ -367,17 +369,16 @@ bool OpenCLRuntime::SetFp16Enable(bool enable) {
 }
 
 int OpenCLRuntime::BuildKernel(const cl::Kernel &kernel, const std::string &program_name,
-                               const std::string &kernel_name, const std::vector<std::string> &build_options_ext,
-                               TypeId data_type) {
+                               const std::string &kernel_name, const std::vector<std::string> &build_options_ext) {
   std::string build_option = default_build_option_;
-  if (fp16_enable_ && data_type != kNumberTypeInt32) {
+  if (fp16_enable_) {
     build_option +=
       " -DFP16_ENABLE=1 -DFLT=half -DFLT4=half4 -DFLT16=half16 -DAS_FLT4=as_half4 -DAS_UINT4=as_ushort4 -DUINT4=ushort4"
-      " -DWRITE_IMAGE=write_imageh -DREAD_IMAGE=read_imageh -DTO_FLT=convert_half -DTO_FLT4=convert_half4";
+      " -DTO_FLT=convert_half -DTO_FLT4=convert_half4";
   } else {
     build_option +=
       " -DFP16_ENABLE=0 -DFLT=float -DFLT4=float4 -DFLT16=float16 -DAS_FLT4=as_float4 -DAS_UINT4=as_uint4 -DUINT4=uint4"
-      " -DWRITE_IMAGE=write_imagef -DREAD_IMAGE=read_imagef -DTO_FLT=convert_float -DTO_FLT4=convert_float4";
+      " -DTO_FLT=convert_float -DTO_FLT4=convert_float4";
   }
   build_option += " -DMAX_IMAGE2D_WIDTH=" + std::to_string(max_image2d_width_);
   build_option =
@@ -755,6 +756,21 @@ void OpenCLRuntime::StoreCache() {
   uint8_t *buf = fbb->GetBufferPointer();
   lite::WriteToBin(cache_path_, reinterpret_cast<void *>(buf), fbb->GetSize());
   MS_LOG(INFO) << "store opencl cache ok, size=" << fbb->GetSize();
+}
+
+cl::Buffer *OpenCLRuntime::CreateSharedMemoryBuffer(size_t size, void *host_ptr) {
+  cl_int error = CL_SUCCESS;
+  cl_mem cl_buffer = clImportMemoryARM(context_->get(), CL_MEM_READ_WRITE, NULL, host_ptr, size, &error);
+  if (error != CL_SUCCESS) {
+    MS_LOG(ERROR) << "Create OpenCL shared memory failed for" << CLErrorCode(error);
+    return nullptr;
+  }
+  cl::Buffer *buffer = new (std::nothrow) cl::Buffer(cl_buffer, false);
+  if (buffer == nullptr) {
+    MS_LOG(ERROR) << "New OpenCL Buffer failed";
+    return nullptr;
+  }
+  return buffer;
 }
 
 }  // namespace mindspore::lite::opencl

@@ -23,8 +23,8 @@
 #include "minddata/dataset/engine/datasetops/epoch_ctrl_op.h"
 #include "minddata/dataset/engine/datasetops/source/random_data_op.h"
 #include "minddata/dataset/engine/tree_adapter.h"
-#include "minddata/dataset/include/datasets.h"
-#include "minddata/dataset/include/transforms.h"
+#include "minddata/dataset/include/dataset/datasets.h"
+#include "minddata/dataset/include/dataset/transforms.h"
 #include "minddata/dataset/kernels/data/no_op.h"
 #include "utils/log_adapter.h"
 
@@ -236,7 +236,7 @@ TEST_F(MindDataTestCallback, TestMultiEpochCallback) {
   TensorMap tensor_map;
   size_t num_epochs = 2;
   for (int ep_num = 0; ep_num < num_epochs; ++ep_num) {
-    di.GetNextAsMap(&tensor_map);
+    ASSERT_OK(di.GetNextAsMap(&tensor_map));
     EXPECT_TRUE(rc.IsOk());
 
     while (tensor_map.size() != 0) {
@@ -301,7 +301,7 @@ TEST_F(MindDataTestCallback, TestSelectedCallback) {
   TensorMap tensor_map;
   size_t num_epochs = 2;
   for (int ep_num = 0; ep_num < num_epochs; ++ep_num) {
-    di.GetNextAsMap(&tensor_map);
+    ASSERT_OK(di.GetNextAsMap(&tensor_map));
     EXPECT_TRUE(rc.IsOk());
 
     while (tensor_map.size() != 0) {

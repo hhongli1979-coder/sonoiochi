@@ -21,50 +21,12 @@
 #include "tools/converter/quant_param_holder.h"
 #include "tools/converter/quantizer/quantize_util.h"
 #include "src/common/log_adapter.h"
+#include "tools/common/node_util.h"
 
 namespace mindspore {
 namespace opt {
 namespace {
-constexpr size_t kDoubleNum = 2;
-void FillDefaultInputQuantParamIfNeed(const PrimitivePtr &prim, const size_t &input_size) {
-  auto quant_tensor_info_ptr = prim->GetAttr("quant_params");
-  if (quant_tensor_info_ptr == nullptr) {
-    prim->AddAttr("quant_params", std::make_shared<lite::QuantParamHolder>());
-  }
-  auto quant_param_holder = prim->GetAttr("quant_params")->cast<lite::QuantParamHolderPtr>();
-  std::vector<schema::QuantParamT> quants;
-  schema::QuantParamT quant_param;
-  auto input_quant_params = quant_param_holder->input_quant_params();
-  if (input_quant_params.size() == kDoubleNum) {
-    quants.clear();
-    quant_param.min = 0.0;
-    quant_param.max = 0.0;
-    quant_param.dstDtype = kNumberTypeInt32;
-    quant_param.inited = input_quant_params.at(0).at(0).inited && input_quant_params.at(1).at(0).inited;
-    quant_param.inited = false;
-    quant_param.zeroPoint = 0;
-    if (quant_param.inited) {
-      quant_param.scale = input_quant_params.at(0).at(0).scale * input_quant_params.at(1).at(0).scale;
-    }
-    quant_param.roundType = 1;
-    quant_param.multiplier = 1;
-    quants.emplace_back(quant_param);
-    input_quant_params.emplace_back(quants);
-  }
-  // fill input_quant_param_ by not inited quant_parm
-  if (input_quant_params.size() < input_size) {
-    schema::QuantParamT tmpQuantParam;
-    quants.emplace_back(tmpQuantParam);
-    input_quant_params.insert(input_quant_params.end(), input_size - input_quant_params.size(), quants);
-  }
-  quant_param_holder->set_input_quant_params(input_quant_params);
-}
-
 int ConvertInputQuantParam(const PrimitivePtr &prim, bool narrow_range, int32_t numbits) {
-  auto quant_tensor_info_ptr = prim->GetAttr("quant_params");
-  if (quant_tensor_info_ptr == nullptr) {
-    prim->AddAttr("quant_params", std::make_shared<lite::QuantParamHolder>());
-  }
   auto quant_param_holder = prim->GetAttr("quant_params")->cast<lite::QuantParamHolderPtr>();
   std::vector<schema::QuantParamT> quants;
   schema::QuantParamT quant_param;
@@ -84,10 +46,7 @@ int ConvertInputQuantParam(const PrimitivePtr &prim, bool narrow_range, int32_t 
       return ret;
     }
     quants.emplace_back(quant_param);
-    quant_param_holder->AddInputQuantParam(quants);
-  } else {
-    std::vector<schema::QuantParamT> notinited_quant_params(1);
-    quant_param_holder->AddInputQuantParam(notinited_quant_params);
+    quant_param_holder->set_input_quant_param(0, quants);
   }
 
   quants.clear();
@@ -101,30 +60,25 @@ int ConvertInputQuantParam(const PrimitivePtr &prim, bool narrow_range, int32_t 
     quant_param.min = FLT_MAX;
     quant_param.max = FLT_MIN;
     for (int i = 0; i < filterMinPtr->ElementsNum(); ++i) {
-      quant_param.min = (*(minBuf) < quant_param.min) ? (*minBuf) : quant_param.min;
-      quant_param.max = (*(maxBuf) > quant_param.max) ? (*maxBuf) : quant_param.max;
+      schema::QuantParamT tmp_quant_param;
+      tmp_quant_param.min = *minBuf;
+      tmp_quant_param.max = *maxBuf;
+      auto ret =
+        lite::quant::CalQuantizationParams(&tmp_quant_param, tmp_quant_param.min, tmp_quant_param.max, true, numbits);
+      if (ret != RET_OK) {
+        MS_LOG(ERROR) << "Can't calculate quant parameters";
+        return ret;
+      }
+      quants.emplace_back(tmp_quant_param);
       minBuf++;
       maxBuf++;
     }
-    auto ret = lite::quant::CalQuantizationParams(&quant_param, quant_param.min, quant_param.max, true, numbits);
-    if (ret != RET_OK) {
-      MS_LOG(ERROR) << "Can't calculate quant parameters";
-      return ret;
-    }
-    quants.emplace_back(quant_param);
-    quant_param_holder->AddInputQuantParam(quants);
-  } else {
-    std::vector<schema::QuantParamT> notinited_quant_params(1);
-    quant_param_holder->AddInputQuantParam(notinited_quant_params);
+    quant_param_holder->set_input_quant_param(1, quants);
   }
   return lite::RET_OK;
 }
 
 int ConvertOutputQuantParam(const PrimitivePtr &prim, bool narrow_range, int32_t numbits) {
-  auto quant_tensor_info_ptr = prim->GetAttr("quant_params");
-  if (quant_tensor_info_ptr == nullptr) {
-    prim->AddAttr("quant_params", std::make_shared<lite::QuantParamHolder>());
-  }
   auto quant_param_holder = prim->GetAttr("quant_params")->cast<lite::QuantParamHolderPtr>();
   std::vector<schema::QuantParamT> quants;
   schema::QuantParamT quant_param;
@@ -144,43 +98,12 @@ int ConvertOutputQuantParam(const PrimitivePtr &prim, bool narrow_range, int32_t
       return ret;
     }
     quants.emplace_back(quant_param);
-    quant_param_holder->AddOutputQuantParam(quants);
-  } else {
-    schema::QuantParamT tmpQuantParam;
-    quants.emplace_back(tmpQuantParam);
-    quant_param_holder->AddOutputQuantParam(quants);
+    quant_param_holder->set_output_quant_param(0, quants);
   }
   return lite::RET_OK;
 }
 
-void CheckQuantParams(const PrimitivePtr &prim) {
-  auto quant_tensor_info_ptr = prim->GetAttr("quant_params");
-  if (quant_tensor_info_ptr == nullptr) {
-    prim->AddAttr("quant_params", std::make_shared<lite::QuantParamHolder>());
-  }
-  auto quant_param_holder = prim->GetAttr("quant_params")->cast<lite::QuantParamHolderPtr>();
-  auto input_quant_params = quant_param_holder->input_quant_params();
-  bool is_quant = false;
-  for (size_t i = 0; i < input_quant_params.size(); ++i) {
-    if (!input_quant_params.at(i).empty() && input_quant_params.at(i).at(0).inited) {
-      is_quant = true;
-      break;
-    }
-  }
-  auto output_quant_params = quant_param_holder->output_quant_params();
-  for (size_t i = 0; i < output_quant_params.size(); ++i) {
-    if (!output_quant_params.at(i).empty() && output_quant_params.at(i).at(0).inited) {
-      is_quant = true;
-    }
-  }
-  if (!is_quant) {
-    prim->EraseAttr("quant_params");
-  }
-}
-
 int ConvertQuantParam(const PrimitivePtr &prim, const std::vector<AnfNodePtr> &inputs) {
-  auto quant_param_holder = std::make_shared<lite::QuantParamHolder>();
-  prim->AddAttr("quant_params", quant_param_holder);
   auto narrow_range = prim->GetAttr("narrow_range");
   bool narrow_range_param = false;
   if (narrow_range != nullptr) {
@@ -212,13 +135,11 @@ int ConvertQuantParam(const PrimitivePtr &prim, const std::vector<AnfNodePtr> &i
     MS_LOG(ERROR) << "compute int quant param failed.";
     return status;
   }
-  FillDefaultInputQuantParamIfNeed(prim, inputs.size());
   status = ConvertOutputQuantParam(prim, narrow_range_param, num_bits_param);
   if (status != lite::RET_OK) {
     MS_LOG(ERROR) << "compute output quant param failed.";
     return status;
   }
-  CheckQuantParams(prim);
   return lite::RET_OK;
 }
 }  // namespace
@@ -227,23 +148,23 @@ int MindirAdjustPass::ValueNodeInt64Convert(AnfNodePtr anf_node) {
   if (!utils::isa<ValueNodePtr>(anf_node)) {
     return lite::RET_NO_CHANGE;
   }
-  auto valueNode = anf_node->cast<ValueNodePtr>();
-  if (valueNode->abstract() == nullptr) {
+  auto value_node = anf_node->cast<ValueNodePtr>();
+  if (value_node->abstract() == nullptr) {
     return lite::RET_NO_CHANGE;
   }
-  auto abstractTensor = utils::cast<abstract::AbstractTensorPtr>(valueNode->abstract());
-  if (abstractTensor == nullptr) {
+  auto abstract_tensor = utils::cast<abstract::AbstractTensorPtr>(value_node->abstract());
+  if (abstract_tensor == nullptr) {
     return lite::RET_NO_CHANGE;
   }
-  auto value = abstractTensor->GetValueTrack();
+  auto value = abstract_tensor->GetValueTrack();
   if (value != nullptr && value->isa<tensor::Tensor>()) {
-    if (abstractTensor->element() == nullptr) {
+    if (abstract_tensor->element() == nullptr) {
       MS_LOG(ERROR) << "abstractTensor->element() is nullptr.";
       return RET_ERROR;
     }
-    auto typePtr = abstractTensor->element()->GetTypeTrack();
-    if (typePtr->type_id() == kNumberTypeInt64) {
-      auto shape_vector = utils::cast<abstract::ShapePtr>(abstractTensor->BuildShape())->shape();
+    auto type_ptr = abstract_tensor->element()->GetTypeTrack();
+    if (type_ptr->type_id() == kNumberTypeInt64) {
+      auto shape_vector = utils::cast<abstract::ShapePtr>(abstract_tensor->BuildShape())->shape();
       auto dest_tensor_info = std::make_shared<tensor::Tensor>(kNumberTypeInt32, shape_vector);
       auto *dest_data_buf = reinterpret_cast<int32_t *>(dest_tensor_info->data_c());
       auto src_tensor_info = value->cast<tensor::TensorPtr>();
@@ -252,10 +173,10 @@ int MindirAdjustPass::ValueNodeInt64Convert(AnfNodePtr anf_node) {
       for (int i = 0; i < dest_tensor_info->ElementsNum(); i++) {
         dest_data_buf[i] = src_data_buf[i];
       }
-      abstractTensor->set_value(dest_tensor_info);
-      abstractTensor->set_type(TypeIdToType(kNumberTypeInt32));
-      abstractTensor->element()->set_type(TypeIdToType(kNumberTypeInt32));
-      valueNode->set_value(dest_tensor_info);
+      abstract_tensor->set_value(dest_tensor_info);
+      abstract_tensor->set_type(TypeIdToType(kNumberTypeInt32));
+      abstract_tensor->element()->set_type(TypeIdToType(kNumberTypeInt32));
+      value_node->set_value(dest_tensor_info);
     }
   }
   return lite::RET_NO_CHANGE;
@@ -283,6 +204,11 @@ int MindirAdjustPass::ComputeQuantParams(std::shared_ptr<AnfNode> anf_node) {
   }
   auto inputs = cnode->inputs();
   inputs.erase(inputs.begin());
+
+  auto quant_param_holder =
+    std::make_shared<lite::QuantParamHolder>(inputs.size(), lite::GetCNodeOutputsSize(anf_node, train_flag_));
+  primitive->AddAttr("quant_params", quant_param_holder);
+
   if (ConvertQuantParam(primitive, inputs) != lite::RET_OK) {
     MS_LOG(ERROR) << "compute quant param failed.";
     return lite::RET_ERROR;

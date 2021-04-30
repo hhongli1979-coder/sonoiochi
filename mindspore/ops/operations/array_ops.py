@@ -39,7 +39,6 @@ from ...common.parameter import Parameter
 from ...common.tensor import Tensor
 
 
-
 class _ScatterOp(PrimitiveWithInfer):
     """
     Defines Scatter operators
@@ -197,7 +196,7 @@ class ExpandDims(PrimitiveWithInfer):
         return out
 
 
-class DType(PrimitiveWithInfer):
+class DType(Primitive):
     """
     Returns the data type of the input tensor as mindspore.dtype.
 
@@ -223,14 +222,6 @@ class DType(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """Initialize DType"""
-
-    def __infer__(self, x):
-        addition_error_info = 'Perhaps you are using a mixture of tensors and scalars to operate.'
-        validator.check_subclass("input_x", x['dtype'], mstype.tensor, self.name, addition_error_info)
-        out = {'shape': (),
-               'dtype': mstype.type_type,
-               'value': x['dtype'].element_type()}
-        return out
 
 
 class SameTypeShape(PrimitiveWithInfer):
@@ -549,7 +540,7 @@ class Reshape(PrimitiveWithInfer):
         return out
 
 
-class Shape(PrimitiveWithInfer):
+class Shape(Primitive):
     """
     Returns the shape of the input tensor.
 
@@ -577,13 +568,6 @@ class Shape(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """Initialize Shape"""
-
-    def __infer__(self, x):
-        validator.check_subclass("input_x", x['dtype'], mstype.tensor, self.name)
-        out = {'shape': (),
-               'dtype': mstype.tuple_,
-               'value': tuple(x['shape'])}
-        return out
 
 
 class DynamicShape(Primitive):
@@ -764,6 +748,11 @@ class Unique(Primitive):
     Returns the unique elements of input tensor and also return a tensor containing the index of each value of input
     tensor corresponding to the output unique tensor.
 
+    The shape of Tensor `y` and Tensor `idx` is different in most cases, because Tensor `y` will be deduplicated,
+    and the shape of Tensor `idx` is consistent with the input.
+
+    To get the same shape between `idx` and `y`, please ref to 'UniqueWithPad' operator
+
     Inputs:
         - **x** (Tensor) - The input tensor.
 
@@ -807,7 +796,7 @@ class Unique(Primitive):
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
 
 
-class Gather(PrimitiveWithCheck):
+class Gather(Primitive):
     r"""
     Returns a slice of the input tensor based on the specified indices and axis.
 
@@ -852,15 +841,6 @@ class Gather(PrimitiveWithCheck):
         """Initialize index_select"""
         self.init_prim_io_names(inputs=['params', 'indices', 'axis'], outputs=['output'])
 
-    def __check__(self, params, indices, axis):
-        validator.check_subclass("params", params['dtype'], mstype.tensor, self.name)
-        validator.check_tensor_dtype_valid("indices", indices['dtype'], mstype.int_type, self.name)
-        validator.check_subclass("axis", axis['dtype'], [mstype.number], self.name)
-        axis_v = axis['value']
-        validator.check_value_type('axis', axis_v, [int], self.name)
-        rank = len(params['shape'])
-        validator.check_int_range(axis_v, -rank, rank, Rel.INC_LEFT, "axis", self.name)
-
 
 class GatherV2(PrimitiveWithCheck):
     """
@@ -886,7 +866,7 @@ class GatherV2(PrimitiveWithCheck):
         validator.check_int_range(axis_v, -rank, rank, Rel.INC_LEFT, "axis", self.name)
 
 
-class SparseGatherV2(Gather):
+class SparseGatherV2(PrimitiveWithCheck):
     """
     Returns a slice of input tensor based on the specified indices and axis.
 
@@ -917,6 +897,22 @@ class SparseGatherV2(Gather):
          [4. 54.]
          [2. 55.]]
     """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize index_select"""
+        self.init_prim_io_names(inputs=['params', 'indices', 'axis'], outputs=['output'])
+
+
+    def __check__(self, params, indices, axis):
+        validator.check_subclass("params", params['dtype'], mstype.tensor, self.name)
+        validator.check_tensor_dtype_valid("indices", indices['dtype'], mstype.int_type, self.name)
+        validator.check_subclass("axis", axis['dtype'], [mstype.number], self.name)
+        axis_v = axis['value']
+        validator.check_value_type('axis', axis_v, [int], self.name)
+        rank = len(params['shape'])
+        validator.check_int_range(axis_v, -rank, rank, Rel.INC_LEFT, "axis", self.name)
+
 
 
 class Padding(PrimitiveWithInfer):
@@ -972,6 +968,12 @@ class Padding(PrimitiveWithInfer):
 class UniqueWithPad(PrimitiveWithInfer):
     """
     Returns unique elements and relative indexes in 1-D tensor, filled with padding num.
+
+    The basic function is the same as the Unique operator, but the UniqueWithPad operator adds a Pad function.
+    The returned tuple(`y`,`idx`) after the input Tensor `x` is processed by the unique operator,
+    in which the shapes of `y` and `idx` are mostly not equal. Therefore, in order to solve the above situation,
+    the UniqueWithPad operator will fill the `y` Tensor with the `pad_num` specified by the user
+    to make it have the same shape as the Tensor `idx`.
 
     Inputs:
         - **x** (Tensor) - The tensor need to be unique. Must be 1-D vector with types: int32, int64.
@@ -1306,7 +1308,7 @@ class Ones(PrimitiveWithInfer):
         return out
 
 
-class Zeros(PrimitiveWithInfer):
+class Zeros(Primitive):
     r"""
     Creates a tensor filled with value zeros.
 
@@ -1343,7 +1345,7 @@ class Zeros(PrimitiveWithInfer):
         """Initialize Zeros"""
 
 
-class OnesLike(PrimitiveWithInfer):
+class OnesLike(Primitive):
     """
     Creates a new tensor. The values of all elements are 1.
 
@@ -1373,13 +1375,6 @@ class OnesLike(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """Initialize OnesLike"""
-
-    def infer_shape(self, x_shape):
-        return x_shape
-
-    def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid('x', x_dtype, mstype.number_type + (mstype.bool_,), self.name)
-        return x_dtype
 
 
 class ZerosLike(PrimitiveWithCheck):
@@ -2703,7 +2698,7 @@ class Rint(PrimitiveWithInfer):
         TypeError: If dtype of `input_x` is neither float16 nor float32.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.array([-1.6, -0.1, 1.5, 2.0]), mindspore.float32)
@@ -3523,7 +3518,7 @@ class ScatterUpdate(_ScatterOp_Dynamic):
         TypeError: If `use_locking` is not a bool.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> np_x = np.array([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]])
@@ -3646,7 +3641,7 @@ class ScatterMax(_ScatterOp):
         TypeError: If `use_locking` is not a bool.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> input_x = Parameter(Tensor(np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]), mindspore.float32), name="input_x")
@@ -3695,7 +3690,7 @@ class ScatterMin(_ScatterOp):
         TypeError: If `use_locking` is not a bool.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> input_x = Parameter(Tensor(np.array([[0.0, 1.0, 2.0], [0.0, 0.0, 0.0]]), mindspore.float32), name="input_x")
@@ -3743,7 +3738,7 @@ class ScatterAdd(_ScatterOp_Dynamic):
         TypeError: If `use_locking` is not a bool.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Parameter(Tensor(np.array([[0.0, 0.0, 0.0], [0.0, 0.0, 0.0]]), mindspore.float32), name="x")
@@ -3799,7 +3794,7 @@ class ScatterSub(_ScatterOp):
         TypeError: If `use_locking` is not a bool.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> input_x = Parameter(Tensor(np.array([[0.0, 0.0, 0.0], [1.0, 1.0, 1.0]]), mindspore.float32), name="x")
@@ -3847,7 +3842,7 @@ class ScatterMul(_ScatterOp):
         TypeError: If `use_locking` is not a bool.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> input_x = Parameter(Tensor(np.array([[1.0, 1.0, 1.0], [2.0, 2.0, 2.0]]), mindspore.float32), name="x")
@@ -3895,7 +3890,7 @@ class ScatterDiv(_ScatterOp):
         TypeError: If `use_locking` is not a bool.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> input_x = Parameter(Tensor(np.array([[6.0, 6.0, 6.0], [2.0, 2.0, 2.0]]), mindspore.float32), name="x")
@@ -4570,7 +4565,7 @@ class BatchToSpaceND(PrimitiveWithInfer):
         return out_shape
 
 
-class BroadcastTo(PrimitiveWithInfer):
+class BroadcastTo(Primitive):
     """
     Broadcasts input tensor to a given shape.
 
@@ -4628,34 +4623,6 @@ class BroadcastTo(PrimitiveWithInfer):
             validator.check_value_type('target shape index -> ' + str(ix), i, [int], self.name)
             validator.check("shape element", i, "shape element min limit", -1, Rel.GE, self.name)
         self.shape = shape
-
-    def infer_shape(self, x_shape):
-        validator.check("input_x shape length", len(x_shape), "target shape", len(self.shape), Rel.LE, self.name)
-
-        reversed_x_shape = tuple(reversed(x_shape))
-        reversed_filtered_target = []
-        for i, v in enumerate(tuple(reversed(self.shape))):
-            if v == -1:
-                if i >= len(reversed_x_shape):
-                    raise ValueError("-1 is not valid in a leading, non-existing dimension")
-
-                reversed_filtered_target.append(reversed_x_shape[i])
-            else:
-                reversed_filtered_target.append(v)
-
-        self.shape = tuple(reversed(reversed_filtered_target))
-        self.add_prim_attr('shape', self.shape)
-
-        for i, v in enumerate(reversed_x_shape):
-            if v not in (reversed_filtered_target[i], 1):
-                raise ValueError(f"Not supported shapes for broadcast, "
-                                 f"x_shape: {tuple(x_shape)}, target shape {self.shape}.")
-
-        return self.shape
-
-    def infer_dtype(self, x_dtype):
-        validator.check_subclass("input_x", x_dtype, mstype.tensor, self.name)
-        return x_dtype
 
 
 class Meshgrid(PrimitiveWithInfer):
@@ -5121,7 +5088,7 @@ class EmbeddingLookup(PrimitiveWithCheck):
             raise ValueError("The dimension of 'params' in EmbeddingLookup must <= 2, but got %d." % len(params_shp))
 
 
-class GatherD(PrimitiveWithInfer):
+class GatherD(Primitive):
     """
     Gathers values along an axis specified by dim.
 

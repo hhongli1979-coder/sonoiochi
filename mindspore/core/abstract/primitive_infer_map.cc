@@ -77,7 +77,6 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimBroadcastShape, {InferImplBroadCastShape, nullptr, true}},
     {prim::kPrimUnique, {InferImplUnique, nullptr, true}},
     {prim::kPrimUniqueGrad, {InferImplUniqueGrad, nullptr, true}},
-    {prim::kPrimGather, {InferImplGatherV2, nullptr, true}},
     {prim::kPrimEmbeddingLookup, {InferImplEmbeddingLookup, nullptr, true}},
     {prim::kPrimSparseGatherV2, {InferImplGatherV2, nullptr, true}},
     {prim::kPrimUnsortedSegmentMax, {InferImplUnsortedSegmentMax, nullptr, true}},
@@ -133,6 +132,8 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimSparseApplyProximalAdagrad, {InferImplSparseApplyProximalAdagrad, nullptr, true}},
     {prim::kPrimSGD, {InferImplSGD, nullptr, true}},
     {prim::kPrimCTCGreedyDecoder, {InferImplCTCGreedyDecoder, nullptr, true}},
+    {prim::kPrimHSigmoid, {InferImplHSigmoid, nullptr, true}},
+    {prim::kPrimHSigmoidGrad, {InferImplHSigmoidGrad, nullptr, true}},
     // Others
     {prim::kPrimIdentity, {InferImplIdentity, nullptr, true}},
     {prim::kPrimLoad, {InferImplLoad, nullptr, true}},
@@ -213,13 +214,13 @@ PrimitiveEvalImplMap &GetPrimitiveToBackendEvalImplMap() {
   return prim_backend_eval_implement_map;
 }
 
-StandardPrimitiveEvalImpl GetPrimitiveInferImpl(const PrimitivePtr &primitive) {
+StandardPrimitiveImplReg GetPrimitiveInferImpl(const PrimitivePtr &primitive) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto iter = GetPrimitiveToEvalImplMap().find(primitive);
   if (iter == GetPrimitiveToEvalImplMap().end()) {
-    return nullptr;
+    return {nullptr, nullptr, false};
   }
-  return iter->second.impl_;
+  return iter->second;
 }
 
 void RegisterStandardPrimitiveImpl(const PrimitivePtr &primitive, const StandardPrimitiveImplReg &impl_reg) {

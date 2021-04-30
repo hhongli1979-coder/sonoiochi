@@ -22,14 +22,14 @@ void SoftmaxNormFp16(const float16_t *src, float16_t *dst, int batch, int channe
   int cur_batch_offset = 0;
   for (int i = 0; i < batch; i++, cur_batch_offset += channel) {
     int j = 0;
-#ifdef ENABLE_ARM64
+#ifdef ENABLE_NEON
     float16x8_t max_8 = vdupq_n_f16(-FLT16_MAX);
     int count = (channel / C8NUM) * C8NUM;
     for (; j < count; j += C8NUM) {
       float16x8_t input_8 = vld1q_f16(src + cur_batch_offset + j);
       max_8 = vmaxq_f16(max_8, input_8);
     }
-    float16_t max = vmaxvq_f16(max_8);
+    float16_t max = MS_MAXVQ_F16(max_8);
 #else
     float16_t max = -FLT_MAX;
 #endif
@@ -58,7 +58,7 @@ void SoftmaxNormFp16(const float16_t *src, float16_t *dst, int batch, int channe
 void SumAndDivFp16(const float16_t *src, float16_t *dst, int batch, int channel) {
   int cur_batch_offset = 0;
   for (int i = 0; i < batch; i++, cur_batch_offset += channel) {
-    float16_t sum = 0;
+    float16_t sum = 0.0f;
     int j = 0;
 #ifdef ENABLE_NEON
     float16x8_t sum8 = vdupq_n_f16(0);
@@ -117,7 +117,7 @@ void SoftmaxFp16(const float16_t *input_ptr, float16_t *output_ptr, float16_t *s
       }
       for (int j = 0; j < input_shape[axis]; j++) {
         int axis_offset = inner_offset + j * inner_size;
-        output_ptr[axis_offset] = exp(input_ptr[axis_offset] - max_data);
+        output_ptr[axis_offset] = expf(input_ptr[axis_offset] - max_data);
         sum_data[k + sum_outter_offset] += output_ptr[axis_offset];
       }
     }

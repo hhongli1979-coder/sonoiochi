@@ -28,9 +28,9 @@
 #include "include/api/context.h"
 #include "include/api/types.h"
 #include "include/api/serialization.h"
-#include "include/minddata/dataset/include/vision_ascend.h"
-#include "include/minddata/dataset/include/execute.h"
-#include "include/minddata/dataset/include/vision.h"
+#include "include/dataset/vision_ascend.h"
+#include "include/dataset/execute.h"
+#include "include/dataset/vision.h"
 #include "inc/utils.h"
 
 using mindspore::Context;
@@ -154,7 +154,7 @@ int main(int argc, char **argv) {
   }
   average = average / inferCount;
   std::stringstream timeCost;
-  timeCost << "NN inference cost average time: "<< average << "ms of infer_count " << inferCount << std::endl;
+  timeCost << "NN inference cost average time: "<< average << " ms of infer_count " << inferCount << std::endl;
   std::cout << "NN inference cost average time: "<< average << "ms of infer_count " << inferCount << std::endl;
   std::string fileName = "./time_Result" + std::string("/test_perform_static.txt");
   std::ofstream fileStream(fileName.c_str(), std::ios::trunc);

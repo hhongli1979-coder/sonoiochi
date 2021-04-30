@@ -16,12 +16,11 @@
 """Evaluation for Deeptext"""
 import argparse
 import os
-
+from PIL import Image
 import numpy as np
+import mmcv
 from src.config import config
 from src.utils import metrics
-from PIL import Image
-import mmcv
 
 parser = argparse.ArgumentParser(description="Deeptext evaluation")
 parser.add_argument("--result_path", type=str, required=True, help="result file path")
@@ -36,7 +35,7 @@ def get_pred(file, result_path):
     all_bbox_file = os.path.join(result_path, file_name + "_0.bin")
     all_label_file = os.path.join(result_path, file_name + "_1.bin")
     all_mask_file = os.path.join(result_path, file_name + "_2.bin")
-    all_bbox = np.fromfile(all_bbox_file, dtype=np.float16).reshape(config.test_batch_size, 1000, 5)
+    all_bbox = np.fromfile(all_bbox_file, dtype=np.float32).reshape(config.test_batch_size, 1000, 5)
     all_label = np.fromfile(all_label_file, dtype=np.int32).reshape(config.test_batch_size, 1000, 1)
     all_mask = np.fromfile(all_mask_file, dtype=np.bool).reshape(config.test_batch_size, 1000, 1)
 
