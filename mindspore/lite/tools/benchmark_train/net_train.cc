@@ -32,8 +32,6 @@
 
 namespace mindspore {
 namespace lite {
-static const char *DELIM_COLON = ":";
-static const char *DELIM_COMMA = ",";
 static const char *DELIM_SLASH = "/";
 
 namespace {
@@ -128,16 +126,12 @@ int NetTrain::ReadInputFile() {
     MS_LOG(ERROR) << "Not supported image input";
     return RET_ERROR;
   } else {
-    if (ms_inputs_.size() > flags_->input_data_list_.size()) {
-      MS_LOG(ERROR) << "missing input files expecting " << ms_inputs_.size() << ",got "
-                    << flags_->input_data_list_.size();
-      return RET_ERROR;
-    }
     for (size_t i = 0; i < ms_inputs_.size(); i++) {
       auto cur_tensor = ms_inputs_.at(i);
       MS_ASSERT(cur_tensor != nullptr);
       size_t size;
-      char *bin_buf = ReadFile(flags_->input_data_list_[i].c_str(), &size);
+      std::string file_name = flags_->in_data_file_ + std::to_string(i + 1) + ".bin";
+      char *bin_buf = ReadFile(file_name.c_str(), &size);
       if (bin_buf == nullptr) {
         MS_LOG(ERROR) << "ReadFile return nullptr";
         return RET_ERROR;
@@ -158,89 +152,7 @@ int NetTrain::ReadInputFile() {
   return RET_OK;
 }
 
-int NetTrain::CompareOutput() {
-  std::cout << "================ Comparing Output data ================" << std::endl;
-  float total_bias = 0;
-  int total_size = 0;
-  bool has_error = false;
-  auto tensors_list = session_->GetOutputs();
-  if (tensors_list.empty()) {
-    MS_LOG(ERROR) << "Cannot find output tensors, get model output failed";
-    return RET_ERROR;
-  }
-  mindspore::tensor::MSTensor *tensor = nullptr;
-  int i = 1;
-  for (auto it = tensors_list.begin(); it != tensors_list.end(); ++it) {
-    tensor = session_->GetOutputByTensorName(it->first);
-    std::cout << "output is tensor " << it->first << "\n";
-    auto outputs = tensor->MutableData();
-    size_t size;
-    std::string output_file = flags_->data_file_ + std::to_string(i) + ".bin";
-    auto *bin_buf = ReadFileBuf(output_file.c_str(), &size);
-    if (bin_buf == nullptr) {
-      MS_LOG(ERROR) << "ReadFile return nullptr";
-      return RET_ERROR;
-    }
-
-    if (flags_->enable_fp16_ && tensor->data_type() == kNumberTypeFloat16) {
-      if (static_cast<int>(size / sizeof(float)) != tensor->ElementsNum()) {
-        MS_LOG(ERROR) << "Output buffer and output file differ by size. Tensor size: " << tensor->Size()
-                      << ", read size: " << size / sizeof(float);
-        return RET_ERROR;
-      }
-    } else {
-      if (size != tensor->Size()) {
-        MS_LOG(ERROR) << "Output buffer and output file differ by size. Tensor size: " << tensor->Size()
-                      << ", read size: " << size;
-        return RET_ERROR;
-      }
-    }
-    float bias = 0.f;
-    if (flags_->enable_fp16_ && tensor->data_type() == kNumberTypeFloat16) {
-#ifdef ENABLE_FP16
-      bias = CompareData<float16_t>(bin_buf, tensor->ElementsNum(), reinterpret_cast<float16_t *>(outputs));
-#endif
-    } else {
-      bias = CompareData<float>(bin_buf, tensor->ElementsNum(), reinterpret_cast<float *>(outputs));
-    }
-    if (bias >= 0) {
-      total_bias += bias;
-      total_size++;
-    } else {
-      has_error = true;
-      break;
-    }
-    i++;
-    delete[] bin_buf;
-  }
-
-  if (!has_error) {
-    float mean_bias;
-    if (total_size != 0) {
-      mean_bias = total_bias / total_size * 100;
-    } else {
-      mean_bias = 0;
-    }
-
-    std::cout << "Mean bias of all nodes/tensors: " << mean_bias << "%"
-              << " threshold is:" << this->flags_->accuracy_threshold_ << std::endl;
-    std::cout << "=======================================================" << std::endl << std::endl;
-
-    if (mean_bias > this->flags_->accuracy_threshold_) {
-      MS_LOG(ERROR) << "Mean bias of all nodes/tensors is too big: " << mean_bias << "%";
-      std::cerr << "Mean bias of all nodes/tensors is too big: " << mean_bias << "%" << std::endl;
-      return RET_ERROR;
-    } else {
-      return RET_OK;
-    }
-  } else {
-    MS_LOG(ERROR) << "Error in CompareData";
-    std::cerr << "Error in CompareData" << std::endl;
-    std::cout << "=======================================================" << std::endl << std::endl;
-    return RET_ERROR;
-  }
-}
-int NetTrain::CompareOutputLite(const std::unique_ptr<session::LiteSession> &lite_session) {
+int NetTrain::CompareOutput(const session::LiteSession *lite_session) {
   std::cout << "================ Comparing Forward Output data ================" << std::endl;
   float total_bias = 0;
   int total_size = 0;
@@ -307,7 +219,7 @@ int NetTrain::CompareOutputLite(const std::unique_ptr<session::LiteSession> &lit
   }
 }
 
-int NetTrain::MarkPerformance() {
+int NetTrain::MarkPerformance(session::TrainSession *session) {
   MS_LOG(INFO) << "Running train loops...";
   std::cout << "Running train loops..." << std::endl;
   uint64_t time_min = 0xFFFFFFFFFFFFFFFF;
@@ -315,10 +227,10 @@ int NetTrain::MarkPerformance() {
   uint64_t time_avg = 0;
 
   for (int i = 0; i < flags_->epochs_; i++) {
-    session_->BindThread(true);
+    session->BindThread(true);
     auto start = GetTimeUs();
     auto status =
-      flags_->time_profiling_ ? session_->RunGraph(before_call_back_, after_call_back_) : session_->RunGraph();
+      flags_->time_profiling_ ? session->RunGraph(before_call_back_, after_call_back_) : session->RunGraph();
     if (status != 0) {
       MS_LOG(ERROR) << "Inference error " << status;
       std::cerr << "Inference error " << status;
@@ -330,7 +242,7 @@ int NetTrain::MarkPerformance() {
     time_min = std::min(time_min, time);
     time_max = std::max(time_max, time);
     time_avg += time;
-    session_->BindThread(false);
+    session->BindThread(false);
   }
 
   if (flags_->time_profiling_) {
@@ -352,43 +264,7 @@ int NetTrain::MarkPerformance() {
   return RET_OK;
 }
 
-int NetTrain::MarkAccuracy() {
-  MS_LOG(INFO) << "MarkAccuracy";
-  std::cout << "MarkAccuracy" << std::endl;
-  for (auto &msInput : ms_inputs_) {
-    switch (msInput->data_type()) {
-      case TypeId::kNumberTypeFloat:
-        PrintInputData<float>(msInput);
-        break;
-      case TypeId::kNumberTypeFloat32:
-        PrintInputData<float>(msInput);
-        break;
-      case TypeId::kNumberTypeInt32:
-        PrintInputData<int>(msInput);
-        break;
-      default:
-        MS_LOG(ERROR) << "Datatype " << msInput->data_type() << " is not supported.";
-        return RET_ERROR;
-    }
-  }
-  session_->Eval();
-
-  auto status = session_->RunGraph(before_call_back_, after_call_back_);
-  if (status != RET_OK) {
-    MS_LOG(ERROR) << "Inference error " << status;
-    std::cerr << "Inference error " << status << std::endl;
-    return status;
-  }
-
-  status = CompareOutput();
-  if (status != RET_OK) {
-    MS_LOG(ERROR) << "Compare output error " << status;
-    std::cerr << "Compare output error " << status << std::endl;
-    return status;
-  }
-  return RET_OK;
-}
-int NetTrain::MarkAccuracyLite(const std::unique_ptr<session::LiteSession> &lite_session) {
+int NetTrain::MarkAccuracy(session::LiteSession *lite_session) {
   MS_LOG(INFO) << "MarkAccuracy";
   std::cout << "MarkAccuracy" << std::endl;
   for (auto &msInput : ms_inputs_) {
@@ -414,7 +290,7 @@ int NetTrain::MarkAccuracyLite(const std::unique_ptr<session::LiteSession> &lite
     return status;
   }
 
-  status = CompareOutputLite(lite_session);
+  status = CompareOutput(lite_session);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Compare output error " << status;
     std::cerr << "Compare output error " << status << std::endl;
@@ -453,22 +329,21 @@ int NetTrain::RunExportedNet() {
     return RET_ERROR;
   }
 
-  session_ = session::TrainSession::CreateSession(model, context.get());
-  if (session_ == nullptr) {
+  auto session = std::unique_ptr<session::TrainSession>(session::TrainSession::CreateSession(model, context.get()));
+  if (session == nullptr) {
     MS_LOG(ERROR) << "ExportedFile CreateSession failed while running " << model_name.c_str();
     std::cout << "CreateSession failed while running " << model_name.c_str() << std::endl;
     return RET_ERROR;
   }
   if (flags_->loss_name_ != "") {
-    session_->SetLossName(flags_->loss_name_);
+    session->SetLossName(flags_->loss_name_);
   }
-  ms_inputs_ = session_->GetInputs();
+  ms_inputs_ = session->GetInputs();
   auto end_prepare_time = GetTimeUs();
   MS_LOG(INFO) << "Exported model PrepareTime = " << (end_prepare_time - start_prepare_time) / 1000 << " ms";
   std::cout << "Exported model PrepareTime = " << (end_prepare_time - start_prepare_time) / 1000 << " ms" << std::endl;
 
-  // Load input
-  MS_LOG(INFO) << "start generate input data";
+  MS_LOG(INFO) << "start loading input data";
   auto status = LoadInput();
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Generate input data error";
@@ -478,7 +353,7 @@ int NetTrain::RunExportedNet() {
   if (!flags_->data_file_.empty()) {
     MS_LOG(INFO) << "Check accuracy for exported model";
     std::cout << "Check accuracy for exported model " << std::endl;
-    status = MarkAccuracy();
+    status = MarkAccuracy(session.get());
     for (auto &data : data_) {
       data.second->shape.clear();
       data.second->data.clear();
@@ -539,8 +414,7 @@ int NetTrain::RunExportedNetLite(std::string file_name) {
   MS_LOG(INFO) << "Exported model PrepareTime = " << (end_prepare_time - start_prepare_time) / 1000 << " ms";
   std::cout << "Exported model PrepareTime = " << (end_prepare_time - start_prepare_time) / 1000 << " ms" << std::endl;
 
-  // Load input
-  MS_LOG(INFO) << "start generate input data";
+  MS_LOG(INFO) << "start loading input data";
   auto status = LoadInput();
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Generate input data error";
@@ -550,7 +424,7 @@ int NetTrain::RunExportedNetLite(std::string file_name) {
   if (!flags_->data_file_.empty()) {
     MS_LOG(INFO) << "Check accuracy for exported model";
     std::cout << "Check accuracy for exported model " << std::endl;
-    status = MarkAccuracyLite(lite_session);
+    status = MarkAccuracy(lite_session.get());
     for (auto &data : data_) {
       data.second->shape.clear();
       data.second->data.clear();
@@ -574,7 +448,7 @@ int NetTrain::RunNetTrain() {
   std::string model_name = flags_->model_file_.substr(flags_->model_file_.find_last_of(DELIM_SLASH) + 1);
 
   MS_LOG(INFO) << "start reading model file";
-  std::cout << "start reading model file" << std::endl;
+  std::cout << "start reading model file " << model_name.c_str() << std::endl;
   auto context = std::make_shared<Context>();
   if (context == nullptr) {
     MS_LOG(ERROR) << "New context failed while running " << model_name.c_str();
@@ -598,32 +472,31 @@ int NetTrain::RunNetTrain() {
     MS_LOG(ERROR) << "create model for train session failed";
     return RET_ERROR;
   }
-  session_ = session::TrainSession::CreateSession(model, context.get());
-  if (session_ == nullptr) {
+  auto session = std::unique_ptr<session::TrainSession>(session::TrainSession::CreateSession(model, context.get()));
+  if (session == nullptr) {
     MS_LOG(ERROR) << "RunNetTrain CreateSession failed while running " << model_name.c_str();
     std::cout << "RunNetTrain CreateSession failed while running " << model_name.c_str() << std::endl;
     return RET_ERROR;
   }
 
   if (flags_->loss_name_ != "") {
-    session_->SetLossName(flags_->loss_name_);
+    session->SetLossName(flags_->loss_name_);
   }
-  session_->Train();
+  session->Train();
 
-  ms_inputs_ = session_->GetInputs();
+  ms_inputs_ = session->GetInputs();
   auto end_prepare_time = GetTimeUs();
   MS_LOG(INFO) << "PrepareTime = " << (end_prepare_time - start_prepare_time) / 1000 << " ms";
   std::cout << "PrepareTime = " << (end_prepare_time - start_prepare_time) / 1000 << " ms" << std::endl;
 
-  // Load input
-  MS_LOG(INFO) << "start generate input data";
+  MS_LOG(INFO) << "start loading input data";
   auto status = LoadInput();
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Generate input data error";
     return status;
   }
   if (flags_->epochs_ > 0) {
-    status = MarkPerformance();
+    status = MarkPerformance(session.get());
     if (status != RET_OK) {
       MS_LOG(ERROR) << "Run MarkPerformance error: " << status;
       std::cout << "Run MarkPerformance error: " << status << std::endl;
@@ -631,7 +504,8 @@ int NetTrain::RunNetTrain() {
     }
   }
   if (!flags_->data_file_.empty()) {
-    status = MarkAccuracy();
+    session->Eval();
+    status = MarkAccuracy(session.get());
     for (auto &data : data_) {
       data.second->shape.clear();
       data.second->data.clear();
@@ -644,7 +518,9 @@ int NetTrain::RunNetTrain() {
       return status;
     }
   }
-  status = CheckExecute(model);
+  SaveModels(session, model);  // save file if flags are on
+
+  status = CheckExecutionOfSavedModels();  // re-initialize sessions according to flags
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Run CheckExecute error: " << status;
     std::cout << "Run CheckExecute error: " << status << std::endl;
@@ -653,8 +529,7 @@ int NetTrain::RunNetTrain() {
   return RET_OK;
 }
 
-int NetTrain::CheckExecute(mindspore::lite::Model *model) {
-  int status;
+int NetTrain::SaveModels(const std::unique_ptr<session::TrainSession> &session, mindspore::lite::Model *model) {
   if (!flags_->export_file_.empty()) {
     auto ret = Model::Export(model, flags_->export_file_.c_str());
     if (ret != RET_OK) {
@@ -662,67 +537,39 @@ int NetTrain::CheckExecute(mindspore::lite::Model *model) {
       std::cout << "Run SaveToFile error";
       return RET_ERROR;
     }
-    delete session_;
-    session_ = nullptr;
+  }
+  if (!flags_->inference_file_.empty()) {
+    auto tick = GetTimeUs();
+    auto status = session->ExportInference(flags_->inference_file_);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "Save model error: " << status;
+      std::cout << "Save model error: " << status << std::endl;
+      return status;
+    }
+    std::cout << "ExportInference() execution time is " << GetTimeUs() - tick << "us\n";
+  }
+  return RET_OK;
+}
+
+int NetTrain::CheckExecutionOfSavedModels() {
+  int status = RET_OK;
+  if (!flags_->export_file_.empty()) {
     status = RunExportedNet();
     if (status != RET_OK) {
       MS_LOG(ERROR) << "Run Exported model error: " << status;
       std::cout << "Run Exported model error: " << status << std::endl;
       return status;
     }
-  } else {
-    if (!flags_->inference_file_.empty()) {
-      auto tick = GetTimeUs();
-      status = session_->ExportInference(flags_->inference_file_);
-      if (status != RET_OK) {
-        MS_LOG(ERROR) << "Save model error: " << status;
-        std::cout << "Save model error: " << status << std::endl;
-        return status;
-      }
-      std::cout << "ExportInference() execution time is " << GetTimeUs() - tick << "us\n";
-      delete session_;
-      session_ = nullptr;
-
-      status = RunExportedNetLite(flags_->inference_file_ + ".ms");
-      if (status != RET_OK) {
-        MS_LOG(ERROR) << "Running saved model error: " << status;
-        std::cout << "Running saved model error: " << status << std::endl;
-        return status;
-      }
+  }
+  if (!flags_->inference_file_.empty()) {
+    status = RunExportedNetLite(flags_->inference_file_ + ".ms");
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "Running saved model error: " << status;
+      std::cout << "Running saved model error: " << status << std::endl;
+      return status;
     }
   }
-  return RET_OK;
-}
-
-void NetTrainFlags::InitInputDataList() {
-  char *saveptr1 = nullptr;
-  char *input_list = new char[this->in_data_file_.length() + 1];
-  snprintf(input_list, this->in_data_file_.length() + 1, "%s", this->in_data_file_.c_str());
-  const char *split_c = ",";
-  char *cur_input = strtok_r(input_list, split_c, &saveptr1);
-  while (cur_input != nullptr) {
-    input_data_list_.emplace_back(cur_input);
-    cur_input = strtok_r(nullptr, split_c, &saveptr1);
-  }
-  delete[] input_list;
-}
-
-void NetTrainFlags::InitResizeDimsList() {
-  std::string content;
-  content = this->resize_dims_in_;
-  std::vector<int64_t> shape;
-  auto shape_strs = StringSplit(content, std::string(DELIM_COLON));
-  for (const auto &shape_str : shape_strs) {
-    shape.clear();
-    auto dim_strs = StringSplit(shape_str, std::string(DELIM_COMMA));
-    std::cout << "Resize Dims: ";
-    for (const auto &dim_str : dim_strs) {
-      std::cout << dim_str << " ";
-      shape.emplace_back(static_cast<int64_t>(std::stoi(dim_str)));
-    }
-    std::cout << std::endl;
-    this->resize_dims_.emplace_back(shape);
-  }
+  return status;
 }
 
 int NetTrain::InitCallbackParameter() {
@@ -841,13 +688,6 @@ int NetTrain::Init() {
     std::cerr << "modelPath is required" << std::endl;
     return 1;
   }
-  flags_->InitInputDataList();
-  flags_->InitResizeDimsList();
-  if (!flags_->resize_dims_.empty() && flags_->resize_dims_.size() != flags_->input_data_list_.size()) {
-    MS_LOG(ERROR) << "Size of input resizeDims should be equal to size of input inDataPath";
-    std::cerr << "Size of input resizeDims should be equal to size of input inDataPath" << std::endl;
-    return RET_ERROR;
-  }
 
   if (flags_->time_profiling_) {
     auto status = InitCallbackParameter();
@@ -930,7 +770,6 @@ NetTrain::~NetTrain() {
     delete (iter.second);
   }
   this->data_.clear();
-  if (session_ != nullptr) delete (session_);
 }
 
 int RunNetTrain(int argc, const char **argv) {

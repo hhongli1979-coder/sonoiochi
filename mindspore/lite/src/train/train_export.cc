@@ -132,7 +132,6 @@ int TrainExport::Export(const std::vector<mindspore::kernel::LiteKernel *> &kern
         MS_LOG(ERROR) << "cannot find tensor " + tensor->ToString() + " in model";
         return RET_ERROR;
       }
-      out_set.insert(id);
       auto it = remap.find(id);
       if (it == remap.end()) {
         remap[id] = tensor_idx;
@@ -153,7 +152,7 @@ int TrainExport::Export(const std::vector<mindspore::kernel::LiteKernel *> &kern
     schema::Tensor *scTensor = model_->all_tensors_.at(id);
     auto tensorT = CreateTensor(tensor, scTensor);
     // find a tensor which is not an output
-    if (out_set.find(id) == out_set.end()) {
+    if (out_set.find(remap[id]) == out_set.end()) {
       if ((tensorT->nodeType == NodeType_ValueNode) && (tensorT->data.size() == 0)) {
         meta_graph->inputIndex.push_back(remap[id]);
       }
