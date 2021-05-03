@@ -370,7 +370,7 @@ Status USPSOp::ParseLine(std::string &line,
     std::string item = line.substr(0, pos);
 
     if (split_num == 1) {
-      label[0] = static_cast<uint8_t>(std::stoi(item));
+      label[0] = static_cast<uint8_t>(std::stoi(item)) - 1;
     }
     else {
       size_t split_pos = item.find(":");
