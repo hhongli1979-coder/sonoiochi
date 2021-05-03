@@ -30,6 +30,7 @@
 #include "minddata/dataset/engine/datasetops/source/manifest_op.h"
 #include "minddata/dataset/engine/datasetops/source/mindrecord_op.h"
 #include "minddata/dataset/engine/datasetops/source/mnist_op.h"
+#include "minddata/dataset/engine/datasetops/source/usps_op.h"
 #include "minddata/dataset/engine/datasetops/source/text_file_op.h"
 #include "minddata/dataset/engine/datasetops/source/tf_reader_op.h"
 #include "minddata/dataset/engine/datasetops/source/voc_op.h"
@@ -129,6 +130,15 @@ PYBIND_REGISTER(MnistOp, 1, ([](const py::module *m) {
                       return count;
                     });
                 }));
+
+PYBIND_REGISTER(USPSOp, 1, ([](const py::module *m) {
+                  (void)py::class_<USPSOp, DatasetOp, std::shared_ptr<USPSOp>>(*m, "USPSOp")
+                    .def_static("get_num_rows", [](const std::string &dir, const std::string &usage) {
+                      int64_t count = 0;
+                      THROW_IF_ERROR(USPSOp::CountTotalRows(dir, usage, &count));
+                      return count;
+                    });
+                  }));
 
 PYBIND_REGISTER(TextFileOp, 1, ([](const py::module *m) {
                   (void)py::class_<TextFileOp, DatasetOp, std::shared_ptr<TextFileOp>>(*m, "TextFileOp")

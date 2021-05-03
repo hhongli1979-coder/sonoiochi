@@ -34,6 +34,7 @@
 #include "minddata/dataset/engine/ir/datasetops/source/generator_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/image_folder_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/mnist_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/usps_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/random_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/text_file_node.h"
 
@@ -207,6 +208,16 @@ PYBIND_REGISTER(MnistNode, 2, ([](const py::module *m) {
                       return mnist;
                     }));
                 }));
+
+PYBIND_REGISTER(USPSNode, 2, ([](const py::module *m) {
+                  (void)py::class_<USPSNode, DatasetNode, std::shared_ptr<USPSNode>>(*m, "USPSNode",
+                                                                                        "to create an USPSNode")
+                    .def(py::init([](std::string dataset_dir, std::string usage, py::handle sampler) {
+                      auto usps = std::make_shared<USPSNode>(dataset_dir, usage, toSamplerObj(sampler), nullptr);
+                      THROW_IF_ERROR(usps->ValidateParams());
+                      return usps;
+                    }));
+                  }));
 
 PYBIND_REGISTER(RandomNode, 2, ([](const py::module *m) {
                   (void)py::class_<RandomNode, DatasetNode, std::shared_ptr<RandomNode>>(*m, "RandomNode",
