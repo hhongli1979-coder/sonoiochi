@@ -130,12 +130,22 @@ class TrainSession : virtual public session::TrainSession, virtual public lite::
                   std::vector<kernel::LiteKernel *> run_kernel);
   int MixPrecisionExecKernels(const KernelCallBack &before, const KernelCallBack &after,
                               std::vector<kernel::LiteKernel *> run_kernel);
+  int MixPrecisionPreProcess(kernel::LiteKernel *kernel, float scale);
+  int MixPrecisionPostProcess(kernel::LiteKernel *kernel, float scale);
+
+  bool IsLossScaleKernel(kernel::LiteKernel *kernel);
+  int CastTensor(Tensor *tensor, TypeId dst_data_type);
   int CopyTensor(Tensor *tensor, TypeId dst_data_type);
+  int ScaleTensor(Tensor *tensor, float scale);
   void RestoreTensorData();
   void FreeRestoreTensors();
   std::map<Tensor *, Tensor *> restored_origin_tensors_;
   int virtual_batch_idx_ = 0;
   int virtual_batch_multiplier_ = 0;
+  float loss_scale_ = 128.0f;
+  bool is_dynamic_loss_scale_ = false;
+  int num_of_not_nan_iter = 0;
+  int num_of_not_nan_iter_th = 1000;
 };
 
 }  // namespace lite

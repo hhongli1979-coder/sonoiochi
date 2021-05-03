@@ -213,55 +213,148 @@ void TrainSession::RestoreTensorData() {
     auto *restored_tensor = restored_origin_tensor.second;
     MS_ASSERT(origin_tensor != nullptr);
     MS_ASSERT(restored_tensor != nullptr);
-    origin_tensor->FreeData();
+
+    // origin_tensor->FreeData();
+    // origin_tensor->set_data_type(restored_tensor->data_type());
+    // origin_tensor->set_data(restored_tensor->data_c());
+    // origin_tensor->set_own_data(restored_tensor->own_data());
+
+    bool own_data = restored_tensor->own_data();
+    if (origin_tensor->data_c() == nullptr) {
+      std::cout << "free tensor " << origin_tensor->tensor_name() << "pointer=" << restored_tensor->data_c() <<std::endl;
+      restored_tensor->FreeData();
+      std::cout << "free tensor after" << origin_tensor->tensor_name() << "pointer=" << restored_tensor->data_c() <<std::endl;
+
+    } else {
+      origin_tensor->FreeData();
+    }
     origin_tensor->set_data_type(restored_tensor->data_type());
     origin_tensor->set_data(restored_tensor->data_c());
-    origin_tensor->set_own_data(restored_tensor->own_data());
+    origin_tensor->set_own_data(own_data);
   }
 }
 
 void TrainSession::FreeRestoreTensors() {
   for (auto &restored_origin_tensor : restored_origin_tensors_) {
-    restored_origin_tensor.second->set_data(nullptr);
-    delete (restored_origin_tensor.second);
+    auto *restored_tensor = restored_origin_tensor.second;
+    restored_tensor->set_data(nullptr);
+    delete (restored_tensor);
   }
   restored_origin_tensors_.clear();
 }
 
+int TrainSession::ScaleTensor(Tensor *tensor, float scale) {
+  MS_ASSERT(tensor != nullptr);
+  std::vector<TypeId> valid_type = {kNumberTypeFloat32, kNumberTypeFloat};
+  if (!IsContain(valid_type, tensor->data_type())) {
+    MS_LOG(DEBUG) << "Tensor: " << tensor->tensor_name() << " type is " << tensor->data_type();
+    return RET_OK;
+  }
+
+  std::cout << "Scale tensor: " << tensor->tensor_name() << " " << scale << std::endl;
+  auto data = reinterpret_cast<float*>(tensor->data_c());
+  if (data == nullptr) {
+    return RET_OK;
+  }
+  int length = tensor->ElementsNum();
+  for (int i = 0; i < length; i++) {
+    data[i] *= scale;
+  }
+  return RET_OK;
+}
+
+bool TrainSession::IsLossScaleKernel(kernel::LiteKernel *kernel) {
+  auto k_n = kernel->name();
+  for (auto &tensor : kernel->in_tensors()) {
+    auto t_n = tensor->tensor_name();
+    if ( (IsGradKernel(kernel) || (k_n.find("optimizer") != std::string::npos)) &&
+        !(t_n.find("Gradients") != std::string::npos)) {
+      // loss connect to gradient
+      if (t_n.find(get_loss_name()) != std::string::npos) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+int TrainSession::MixPrecisionPreProcess(kernel::LiteKernel *kernel, float scale) {
+  MS_LOG(DEBUG) << "Debug: " << kernel->name() << " inputs conversion:";
+
+  auto kernel_type = kernel->desc().data_type;
+  auto k_n = kernel->name();
+  bool isLossScale = IsLossScaleKernel(kernel);
+
+  for (auto &tensor : kernel->in_tensors()) {
+    auto t_n = tensor->tensor_name();
+    // adjust tensor data type
+    if (tensor->data_type() != kernel_type) {
+      CopyTensor(tensor, kernel_type);
+    }
+    // scale grad in order to avoid underflow
+    if (isLossScale) {
+      // loss connect to gradient
+      if (t_n.find(get_loss_name()) != std::string::npos || tensor->IsConst()) {
+        ScaleTensor(tensor, scale);
+      }
+    }
+    // un scale gradient before update step
+    if (IsOptimizer(kernel)) {
+      auto optimizer = reinterpret_cast<kernel::OptimizerKernel *>(kernel);
+      optimizer->SetGradScale(1.0f / scale);
+    }
+  }
+  return RET_OK;
+}
+
+int TrainSession::MixPrecisionPostProcess(kernel::LiteKernel *kernel, float scale) {
+  bool is_loss_scale = IsLossScaleKernel(kernel);
+  auto k_n = kernel->name();
+  for (auto &tensor : kernel->in_tensors()) {
+    auto t_n = tensor->tensor_name();
+    if (is_loss_scale) {
+      // loss connect to gradient
+      if (t_n.find(get_loss_name()) != std::string::npos || tensor->IsConst()) {
+        ScaleTensor(tensor, scale);
+      }
+    }
+  }
+  std::cout << "restore " << k_n << std::endl;
+  RestoreTensorData();
+  FreeRestoreTensors();
+  return RET_OK;
+}
+
 int TrainSession::MixPrecisionExecKernels(const KernelCallBack &before, const KernelCallBack &after,
                                           std::vector<kernel::LiteKernel *> run_kernels) {
+  float scale = loss_scale_;
   auto ret = CheckTensorsInvalid(inputs_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "CheckInputs failed";
     return ret;
   }
-
   for (auto *kernel : run_kernels) {
     MS_ASSERT(nullptr != kernel);
-    MS_LOG(DEBUG) << "Debug: " << kernel->name() << " inputs conversion:";
-    auto kernel_type = kernel->desc().data_type;
-    for (auto &tensor : kernel->in_tensors()) {
-      if (tensor->data_type() != kernel_type) {
-        CopyTensor(tensor, kernel_type);
-      }
-    }
+    MixPrecisionPreProcess(kernel, scale);
     ret = kernel->PreProcess();
     if (RET_OK != ret) {
+      MixPrecisionPostProcess(kernel, 1.0f / scale);
       MS_LOG(ERROR) << "PreProcess kernel failed, name: " << kernel->name();
       return ret;
     }
     ret = kernel->Run(before, after);
     if (RET_OK != ret) {
+      MixPrecisionPostProcess(kernel, 1.0f / scale);
       MS_LOG(ERROR) << "run kernel failed, name: " << kernel->name();
       return ret;
     }
     ret = kernel->PostProcess();
     if (RET_OK != ret) {
+      MixPrecisionPostProcess(kernel, 1.0f / scale);
       MS_LOG(ERROR) << "PostProcess kernel failed, name: " << kernel->name();
       return ret;
     }
-    RestoreTensorData();
-    FreeRestoreTensors();
+    MixPrecisionPostProcess(kernel, 1.0f / scale);
   }
   return RET_OK;
 }
@@ -284,6 +377,18 @@ int TrainSession::RunGraph(const KernelCallBack &before, const KernelCallBack &a
   auto ret = RET_OK;
   if (mindspore::lite::IsSupportFloat16() && context_->IsCpuFloat16Enabled()) {
     ret = MixPrecisionExecKernels(before, after, run_kernels);
+    // adjust dynamic loss scale
+    if (ret == RET_OUT_OF_TENSOR_RANGE) {
+      loss_scale_ =  (is_dynamic_loss_scale_) ? loss_scale_/2.f : loss_scale_;
+      num_of_not_nan_iter = 0;
+      ret = RET_OK;
+    } else if (ret == RET_OK) {
+      num_of_not_nan_iter++;
+      if (num_of_not_nan_iter >= num_of_not_nan_iter_th) {
+        loss_scale_ = loss_scale_ * 2.f;
+        num_of_not_nan_iter = 0;
+      }
+    }
   } else {
     ret = ExecKernels(before, after, run_kernels);
   }

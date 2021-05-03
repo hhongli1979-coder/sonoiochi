@@ -20,7 +20,7 @@
 #include "include/errorcode.h"
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
-
+using mindspore::lite::RET_OUT_OF_TENSOR_RANGE;
 namespace mindspore::kernel {
 
 class OptimizerKernel : public LiteKernel {
@@ -103,6 +103,28 @@ class OptimizerKernel : public LiteKernel {
     return LiteKernel::Eval();
   }
 
+  int SetGradScale(float scale) {
+    scale_ = scale;
+    return RET_OK;
+  }
+
+  int PreProcess() override {
+    LiteKernel::PreProcess();
+
+    auto gradient = reinterpret_cast<float *>(in_tensors_.at(grad_idx_)->MutableData());
+    int length = in_tensors_.at(grad_idx_)->ElementsNum();
+    if (scale_ >= 1.0f && scale_ <= 1.0f) {
+      return RET_OK;
+    }
+    for (int i = 0; i < length; ++i) {
+      gradient[i] *= scale_;
+      if (std::isnan(gradient[i]) || std::isinf(gradient[i])) {
+        return RET_OUT_OF_TENSOR_RANGE;
+      }
+    }
+    return RET_OK;
+  }
+
  protected:
   float default_lr_ = 0.0f;
   float lr_ = 0.0f;
@@ -110,6 +132,7 @@ class OptimizerKernel : public LiteKernel {
   int grad_idx_ = 0;
   float *grad_sum_ = nullptr;
   bool valid_grad_sum_ = false;
+  float scale_ = 1.0f;
 
  private:
   WeightUpdateMode weight_update_mod_ = WeightUpdateMode::NORMAL;

@@ -30,7 +30,9 @@ def export(epoch_num=1):
     # n = SingleLayer(nn.Conv2d(CHANNELS, CHANNELS, (3,5), group=CHANNELS, has_bias=False, weight_init='normal'), CHANNELS)
     n = SingleLayer(nn.Conv2d(CHANNELS, CHANNELS, 3, has_bias=False, weight_init='normal'), CHANNELS)
     x = Tensor(np.random.normal(10., 1., (BATCH,CHANNELS,HEIGHT,WIDTH)), mstype.float32)
-    optimizer = nn.Momentum(n.trainable_params(), 1e-1, 0.9) 
+    #optimizer = nn.Momentum(n.trainable_params(), 1e-1, 0.9) 
+    optimizer = nn.Adam(n.trainable_params(), learning_rate=1e-2, beta1=0.9, beta2=0.999, eps=1e-4, use_locking=False, 
+                         use_nesterov=False, weight_decay=0.0, loss_scale=1.0)
     WrapAndExport(n, None, optimizer, x, "conv", epoch_num, echo_grad=True)
 
 if __name__ == "__main__":
