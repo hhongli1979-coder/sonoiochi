@@ -48,6 +48,16 @@ class SingleLayerTwoInputs(nn.Cell):
         x = self.layer(x, y)
         x = self.flatten(x)
         return x
+class wrapFp16Layer(nn.Cell):
+    def __init__(self, layer):
+        super().__init__()
+        self.cast = P.Cast() 
+        self.layer = layer
+
+    def construct(self, x):
+        x = self.layer(x)
+        x = self.cast(x, mstype.float32)
+        return x
 
 def TrainWrap(net, loss_fn=None, optimizer=None, weights=None):
   if loss_fn == None:

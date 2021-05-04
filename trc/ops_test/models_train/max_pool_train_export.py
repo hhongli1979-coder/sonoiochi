@@ -23,8 +23,8 @@ from ops_utils import WrapAndExport, SingleLayer
 BATCH, CHANNELS, HEIGHT, WIDTH = 2, 3, 32, 32
 
 def export(epoch_num=1):
-    context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU", save_graphs=False)
-    n = SingleLayer(nn.MaxPool2d(kernel_size=3, stride=2, pad_mode='same'), CHANNELS)
+    context.set_context(mode=context.PYNATIVE_MODE, device_target="CPU", save_graphs=False)
+    n = SingleLayer(nn.MaxPool2d(kernel_size=(3,2), stride=2, pad_mode='same'), CHANNELS)
 
     x = Tensor(np.random.normal(10., 1., (BATCH,CHANNELS,HEIGHT,WIDTH)), mstype.float32)
     WrapAndExport(n, None, None, x, "max_pool", epoch_num)

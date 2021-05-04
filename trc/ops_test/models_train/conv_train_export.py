@@ -18,7 +18,7 @@ import numpy as np
 from mindspore import context, nn, Tensor
 import mindspore.common.dtype as mstype
 from mindspore.ops import operations as P
-from ops_utils import WrapAndExport, SingleLayer
+from ops_utils import WrapAndExport, SingleLayer, wrapFp16Layer
 
 BATCH, CHANNELS, HEIGHT, WIDTH = 2, 8, 32, 32
 
@@ -28,11 +28,10 @@ def export(epoch_num=1):
     # n = SingleLayer(nn.Conv2d(CHANNELS, CHANNELS, 3, group=CHANNELS, has_bias=False, weight_init='normal'), CHANNELS)
     # n = SingleLayer(nn.Conv2d(CHANNELS, CHANNELS, (3,5), has_bias=False, weight_init='normal'), CHANNELS)
     # n = SingleLayer(nn.Conv2d(CHANNELS, CHANNELS, (3,5), group=CHANNELS, has_bias=False, weight_init='normal'), CHANNELS)
-    n = SingleLayer(nn.Conv2d(CHANNELS, CHANNELS, 3, has_bias=False, weight_init='normal'), CHANNELS)
-    x = Tensor(np.random.normal(10., 1., (BATCH,CHANNELS,HEIGHT,WIDTH)), mstype.float32)
-    #optimizer = nn.Momentum(n.trainable_params(), 1e-1, 0.9) 
-    optimizer = nn.Adam(n.trainable_params(), learning_rate=1e-2, beta1=0.9, beta2=0.999, eps=1e-4, use_locking=False, 
-                         use_nesterov=False, weight_decay=0.0, loss_scale=1.0)
+    n = SingleLayer(wrapFp16Layer(nn.Conv2d(CHANNELS, CHANNELS, 3, has_bias=False, weight_init='normal')), CHANNELS)
+    n.to_float(mstype.float16)
+    x = Tensor(np.random.normal(0., 0.5, (BATCH,CHANNELS,HEIGHT,WIDTH)), mstype.float32)
+    optimizer = nn.Momentum(n.trainable_params(), 1e-1, 0.9) 
     WrapAndExport(n, None, optimizer, x, "conv", epoch_num, echo_grad=True)
 
 if __name__ == "__main__":

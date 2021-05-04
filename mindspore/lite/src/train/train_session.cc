@@ -287,7 +287,9 @@ int TrainSession::MixPrecisionPreProcess(kernel::LiteKernel *kernel, float scale
     // scale grad in order to avoid underflow
     if (isLossScale) {
       // loss connect to gradient
-      if (t_n.find(get_loss_name()) != std::string::npos || tensor->IsConst()) {
+      // if ((t_n.find(get_loss_name()) != std::string::npos || tensor->IsConst()) && !(k_n.find("optimizer") != std::string::npos)) {
+      if ((t_n.find(get_loss_name()) != std::string::npos) ||
+         (tensor->IsConst() && !(k_n.find("optimizer") != std::string::npos || k_n.find("Gradients") != std::string::npos))) {
         ScaleTensor(tensor, scale);
       }
     }
@@ -307,7 +309,9 @@ int TrainSession::MixPrecisionPostProcess(kernel::LiteKernel *kernel, float scal
     auto t_n = tensor->tensor_name();
     if (is_loss_scale) {
       // loss connect to gradient
-      if (t_n.find(get_loss_name()) != std::string::npos || tensor->IsConst()) {
+      //if (t_n.find(get_loss_name()) != std::string::npos || tensor->IsConst()) {
+      if ((t_n.find(get_loss_name()) != std::string::npos) ||
+         (tensor->IsConst() && !(k_n.find("optimizer") != std::string::npos || k_n.find("Gradients") != std::string::npos))) {        
         ScaleTensor(tensor, scale);
       }
     }
