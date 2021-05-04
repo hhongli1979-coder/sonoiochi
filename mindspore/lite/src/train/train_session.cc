@@ -223,8 +223,6 @@ void TrainSession::RestoreTensorData() {
     if (origin_tensor->data_c() == nullptr) {
       std::cout << "free tensor " << origin_tensor->tensor_name() << "pointer=" << restored_tensor->data_c() <<std::endl;
       restored_tensor->FreeData();
-      std::cout << "free tensor after" << origin_tensor->tensor_name() << "pointer=" << restored_tensor->data_c() <<std::endl;
-
     } else {
       origin_tensor->FreeData();
     }
@@ -319,7 +317,6 @@ int TrainSession::MixPrecisionPostProcess(kernel::LiteKernel *kernel, float scal
       }
     }
   }
-  std::cout << "restore " << k_n << std::endl;
   RestoreTensorData();
   FreeRestoreTensors();
   return RET_OK;
