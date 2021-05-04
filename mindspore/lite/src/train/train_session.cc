@@ -173,6 +173,7 @@ int TrainSession::CopyTensor(Tensor *tensor, TypeId dst_data_type) {
   auto restore_tensor = Tensor::CopyTensor(*tensor, false);
   restore_tensor->set_data(origin_data);
   restore_tensor->set_own_data(tensor->own_data());
+  restore_tensor->set_allocator(tensor->allocator());
   if (IsContain(fp32_type, tensor->data_type()) && dst_data_type == kNumberTypeFloat16) {
     tensor->set_data(nullptr);
     tensor->set_data_type(kNumberTypeFloat16);
@@ -214,14 +215,8 @@ void TrainSession::RestoreTensorData() {
     MS_ASSERT(origin_tensor != nullptr);
     MS_ASSERT(restored_tensor != nullptr);
 
-    // origin_tensor->FreeData();
-    // origin_tensor->set_data_type(restored_tensor->data_type());
-    // origin_tensor->set_data(restored_tensor->data_c());
-    // origin_tensor->set_own_data(restored_tensor->own_data());
-
     bool own_data = restored_tensor->own_data();
     if (origin_tensor->data_c() == nullptr) {
-      std::cout << "free tensor " << origin_tensor->tensor_name() << "pointer=" << restored_tensor->data_c() <<std::endl;
       restored_tensor->FreeData();
     } else {
       origin_tensor->FreeData();

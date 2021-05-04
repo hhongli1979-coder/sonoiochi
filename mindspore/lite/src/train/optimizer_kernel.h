@@ -113,9 +113,6 @@ class OptimizerKernel : public LiteKernel {
 
     auto gradient = reinterpret_cast<float *>(in_tensors_.at(grad_idx_)->MutableData());
     int length = in_tensors_.at(grad_idx_)->ElementsNum();
-    if (scale_ >= 1.0f && scale_ <= 1.0f) {
-      return RET_OK;
-    }
     for (int i = 0; i < length; ++i) {
       gradient[i] *= scale_;
       if (std::isnan(gradient[i]) || std::isinf(gradient[i])) {
