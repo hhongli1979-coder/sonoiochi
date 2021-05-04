@@ -129,6 +129,11 @@ class USPSOp : public MappableLeafOp {
   // @param bool show_all -
   void Print(std::ostream &out, bool show_all) const override;
 
+  // Method derived from RandomAccess Op, enable Sampler to get all ids for each class
+  // @param (std::map<uint64_t, std::vector<uint64_t >> *class2indices - all data indices for some class
+  // @return Status The status code returned
+  Status GetClassIds(std::map<int32_t, std::vector<int64_t>> *class2indices) const override;
+
 //  // Method derived from RandomAccess Op, enable Sampler to get all ids for each class
 //  // @param (std::map<uint64_t, std::vector<uint64_t >> * map - key label, val all ids for this class
 //  // @return Status The status code returned

@@ -113,6 +113,26 @@ void USPSOp::Print(std::ostream &out, bool show_all) const {
   }
 }
 
+// Derived from RandomAccessOp
+Status USPSOp::GetClassIds(std::map<int32_t, std::vector<int64_t>> *class2indices) const {
+  if (class2indices == nullptr || !class2indices->empty()) {
+    RETURN_STATUS_UNEXPECTED(
+      "Map for storing class-indices pair is nullptr or has been set in other place,"
+      "it must be empty before using GetClassIds.");
+  }
+  if (image_label_pairs_.empty()) {
+    RETURN_STATUS_UNEXPECTED("No image found in dataset, please check if Op read images successfully or not.");
+  }
+
+  for (size_t i = 0; i < image_label_pairs_.size(); ++i) {
+    (*class2indices)[image_label_pairs_[i].second].push_back(i);
+  }
+  for (auto &pair : (*class2indices)) {
+    pair.second.shrink_to_fit();
+  }
+  return Status::OK();
+}
+
 // Load 1 TensorRow (image,label) using 1 USPSImageLabelPair.
 Status USPSOp::LoadTensorRow(row_id_type row_id, TensorRow *trow) {
   USPSImageLabelPair usps_image_label_pair = image_label_pairs_[row_id];
