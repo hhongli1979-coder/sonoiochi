@@ -133,6 +133,7 @@ class TrainSession : virtual public session::TrainSession, virtual public lite::
   int MixPrecisionPreProcess(kernel::LiteKernel *kernel, float scale);
   int MixPrecisionPostProcess(kernel::LiteKernel *kernel, float scale);
 
+  bool IsLossOutTensor(Tensor *tensor);
   bool IsLossScaleKernel(kernel::LiteKernel *kernel);
   int CastTensor(Tensor *tensor, TypeId dst_data_type);
   int CopyTensor(Tensor *tensor, TypeId dst_data_type);

@@ -47,6 +47,9 @@
 namespace mindspore {
 namespace lite {
 
+const char *kGradName = "Gradients";
+const char *kOptimizerName = "optimizer";
+
 TrainSession::TrainSession() {
   is_train_session_ = true;
 #ifdef ENABLE_V0
@@ -256,16 +259,21 @@ int TrainSession::ScaleTensor(Tensor *tensor, float scale) {
   return RET_OK;
 }
 
+bool TrainSession::IsLossOutTensor(Tensor *tensor) {
+  MS_ASSERT(tensor != nullptr);
+  auto t_n = tensor->tensor_name();
+  return ((t_n.find(get_loss_name()) != std::string::npos) && !(t_n.find(kGradName) != std::string::npos));
+}
+
 bool TrainSession::IsLossScaleKernel(kernel::LiteKernel *kernel) {
+  MS_ASSERT(kernel != nullptr);
   auto k_n = kernel->name();
+
+  bool is_grad = ((IsGradKernel(kernel)) || (k_n.find(kOptimizerName) != std::string::npos));
   for (auto &tensor : kernel->in_tensors()) {
     auto t_n = tensor->tensor_name();
-    if ( (IsGradKernel(kernel) || (k_n.find("optimizer") != std::string::npos)) &&
-        !(t_n.find("Gradients") != std::string::npos)) {
-      // loss connect to gradient
-      if (t_n.find(get_loss_name()) != std::string::npos) {
+    if (is_grad && IsLossOutTensor(tensor)) {
         return true;
-      }
     }
   }
   return false;
@@ -287,9 +295,8 @@ int TrainSession::MixPrecisionPreProcess(kernel::LiteKernel *kernel, float scale
     // scale grad in order to avoid underflow
     if (isLossScale) {
       // loss connect to gradient
-      // if ((t_n.find(get_loss_name()) != std::string::npos || tensor->IsConst()) && !(k_n.find("optimizer") != std::string::npos)) {
       if ((t_n.find(get_loss_name()) != std::string::npos) ||
-         (tensor->IsConst() && !(k_n.find("optimizer") != std::string::npos || k_n.find("Gradients") != std::string::npos))) {
+          (tensor->IsConst() && (kernel->Type() == schema::PrimitiveType_AbsGrad))) {
         ScaleTensor(tensor, scale);
       }
     }
@@ -309,9 +316,8 @@ int TrainSession::MixPrecisionPostProcess(kernel::LiteKernel *kernel, float scal
     auto t_n = tensor->tensor_name();
     if (is_loss_scale) {
       // loss connect to gradient
-      //if (t_n.find(get_loss_name()) != std::string::npos || tensor->IsConst()) {
       if ((t_n.find(get_loss_name()) != std::string::npos) ||
-         (tensor->IsConst() && !(k_n.find("optimizer") != std::string::npos || k_n.find("Gradients") != std::string::npos))) {        
+          (tensor->IsConst() && (kernel->Type() == schema::PrimitiveType_AbsGrad))) {
         ScaleTensor(tensor, scale);
       }
     }
@@ -667,7 +673,7 @@ bool TrainSession::IsLossKernel(const kernel::LiteKernel *kernel) const {
 }
 
 bool TrainSession::IsGradKernel(const kernel::LiteKernel *kernel) const {
-  return kernel->name().find("Gradients") != std::string::npos;
+  return kernel->name().find(kGradName) != std::string::npos;
 }
 
 bool TrainSession::IsOptimizer(kernel::LiteKernel *kernel) const {
