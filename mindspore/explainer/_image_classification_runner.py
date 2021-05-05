@@ -146,7 +146,7 @@ class ImageClassificationRunner:
         Register saliency explanation instances.
 
         Note:
-            This function call not be invoked more then once on each runner.
+            This function can not be invoked more then once on each runner.
 
         Args:
             explainers (list[Attribution]): The explainers to be evaluated,
