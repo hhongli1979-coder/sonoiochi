@@ -341,6 +341,8 @@ GraphId GPUSession::CompileGraphImpl(KernelGraphPtr graph) {
   SelectKernel(graph);
   // Graph optimization relevant to device data format
   HardwareOptimize(graph);
+  // Run final optimization
+  FinalOptimize(graph);
   // Graph kernel fusion optimization
   GraphKernelOptimize(graph);
   // Start gpu kernel runtime
@@ -441,7 +443,7 @@ void GPUSession::PostExecuteGraph(const std::shared_ptr<KernelGraph> &kernel_gra
     DumpJsonParser::GetInstance().UpdateDumpIter();
   }
   if (debugger_) {
-    debugger_->PostExecute();
+    debugger_->PostExecute(kernel_graph);
   }
 }
 

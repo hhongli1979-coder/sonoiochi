@@ -46,7 +46,6 @@
 
 namespace mindspore {
 namespace lite {
-
 const char *kGradName = "Gradients";
 const char *kOptimizerName = "optimizer";
 
@@ -377,7 +376,7 @@ int TrainSession::RunGraph(const KernelCallBack &before, const KernelCallBack &a
   }
   auto run_kernels = (train_mode_) ? train_kernels_ : inference_kernels_;
   auto ret = RET_OK;
-  if (mindspore::lite::IsSupportFloat16() && context_->IsCpuFloat16Enabled()) {
+  if (context_->IsCpuFloat16Enabled()) {
     ret = MixPrecisionExecKernels(before, after, run_kernels);
     // adjust dynamic loss scale
     if (ret == RET_OUT_OF_TENSOR_RANGE) {

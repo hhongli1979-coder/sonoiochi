@@ -119,7 +119,7 @@ include_directories(${CMAKE_CURRENT_SOURCE_DIR}/src/runtime/kernel/arm)
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/src/)
 include_directories(${TOP_DIR}/third_party)
 include_directories(${CMAKE_BINARY_DIR})
-include_directories(${CCSRC_DIR}/minddata/dataset/liteapi)
+include_directories(${CCSRC_DIR}/minddata/dataset)
 
 include(${TOP_DIR}/cmake/utils.cmake)
 include(${TOP_DIR}/cmake/dependency_utils.cmake)
@@ -132,7 +132,7 @@ if(SUPPORT_GPU STREQUAL vulkan)
     include(${TOP_DIR}/cmake/external_libs/vulkan.cmake)
 endif()
 
-if(ENABLE_CONVERTER OR BUILD_MINDDATA STREQUAL "full" OR BUILD_MINDDATA STREQUAL "wrapper")
+if(ENABLE_CONVERTER OR BUILD_MINDDATA STREQUAL "full" OR BUILD_MINDDATA STREQUAL "wrapper" OR ENABLE_TOOLS)
     include(${TOP_DIR}/cmake/external_libs/json.cmake)
 endif()
 

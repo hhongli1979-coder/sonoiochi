@@ -23,11 +23,12 @@
 #include "Eigen/Core"
 #include "ops/fusion/conv2d_fusion.h"
 #include "ops/transpose.h"
-#include "ops/tuple_get_item.h"
+#include "tools/converter/ops/ops_def.h"
 #include "src/common/common.h"
 #include "tools/common/tensor_util.h"
 #include "frontend/operator/ops.h"
 #include "backend/optimizer/common/helper.h"
+#include "tools/converter/quant_param_holder.h"
 
 using float16 = Eigen::half;
 
@@ -640,6 +641,13 @@ bool IsSqueezeNode(const BaseRef &n) {
   if (utils::isa<AnfNodePtr>(n)) {
     return CheckPrimitiveType(utils::cast<AnfNodePtr>(n), prim::kPrimSqueeze) ||
            CheckPrimitiveType(utils::cast<AnfNodePtr>(n), prim::kPrimUnsqueeze);
+  }
+  return false;
+}
+
+bool IsConcatNode(const BaseRef &n) {
+  if (utils::isa<AnfNodePtr>(n)) {
+    return CheckPrimitiveType(utils::cast<AnfNodePtr>(n), prim::kPrimConcat);
   }
   return false;
 }
@@ -1416,12 +1424,15 @@ CNodePtr GenTransposeNode(const FuncGraphPtr &func_graph, const AnfNodePtr &inpu
   auto cnode = func_graph->NewCNode(trans_prim, {input_node, perm_node});
   MS_ASSERT(cnode != nullptr);
   cnode->set_fullname_with_scope(cnode_name);
+  auto quant_params_holder = std::make_shared<lite::QuantParamHolder>(2, 1);
+  auto trans_insert_prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+  trans_insert_prim->AddAttr("quant_params", quant_params_holder);
   return cnode;
 }
 
 CNodePtr GenTupleGetItemNode(const FuncGraphPtr &func_graph, const CNodePtr &input, size_t index) {
   MS_ASSERT(func_graph != nullptr && input != nullptr);
-  auto tuple_get_item_prim = std::make_shared<ops::TupleGetItem>();
+  auto tuple_get_item_prim = std::make_shared<lite::TupleGetItem>();
   auto second_input = NewValueNode(MakeValue<int>(index));
   auto tuple_cnode = func_graph->NewCNode(tuple_get_item_prim, {input, second_input});
   tuple_cnode->set_fullname_with_scope(input->fullname_with_scope() + "_getitem_" + std::to_string(index));

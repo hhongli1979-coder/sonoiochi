@@ -72,7 +72,9 @@ mindspore::lite::Model::Node *TrainExport::FindNode(const mindspore::kernel::Lit
   auto nodes = model_->all_nodes_;
   auto it = std::find_if(nodes.begin(), nodes.end(),
                          [&kernel](mindspore::lite::Model::Node *n) { return (kernel->name() == n->name_); });
-  if (it == nodes.end()) return nullptr;
+  if (it == nodes.end()) {
+    return nullptr;
+  }
   return *it;
 }
 

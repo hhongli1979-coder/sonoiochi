@@ -19,6 +19,7 @@
 #include "include/errorcode.h"
 #include "include/ms_tensor.h"
 #include "src/common/utils.h"
+#include "src/lite_kernel.h"
 
 namespace mindspore {
 namespace lite {
