@@ -70,22 +70,6 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
     }
   }
 
-  // format transpose global optimize
-  {
-    // init old node indices
-    auto old_nodes = GetGraphNodes();
-    Optimizer format_trans_optimizer;
-    if (!ctx.trainModel && ctx.fmk != converter::FmkType_ONNX) {
-      format_trans_optimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
-      format_trans_optimizer.AddPass(new (std::nothrow) SubgraphNodePass(old_nodes));
-    }
-    status = format_trans_optimizer.Run(graph_defT_);
-    if (status != RET_OK && status != RET_NO_CHANGE && status != RET_INFER_INVALID) {
-      MS_LOG(ERROR) << "Run format_trans_optimizer graphPasses Failed";
-      return status;
-    }
-  }
-
   // node replace
   if (!ctx.trainModel) {
     // init old node indices

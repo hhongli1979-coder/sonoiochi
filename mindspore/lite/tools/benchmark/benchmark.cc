@@ -267,7 +267,7 @@ int Benchmark::ReadTensorData(std::ifstream &in_file_stream, const std::string &
   return RET_OK;
 }
 
-void Benchmark::InitContext(const std::shared_ptr<Context> &context) {
+void Benchmark::InitContext(Context *context) {
   auto &cpu_device_ctx = context->device_list_[0];
   if (flags_->cpu_bind_mode_ == MID_CPU || flags_->cpu_bind_mode_ == HIGHER_CPU) {
     cpu_device_ctx.device_info_.cpu_device_info_.cpu_bind_mode_ = CpuBindMode(flags_->cpu_bind_mode_);
@@ -614,16 +614,11 @@ int Benchmark::RunBenchmark() {
     std::cerr << "Import model file failed while running " << model_name.c_str() << std::endl;
     return RET_ERROR;
   }
-  auto context = std::make_shared<Context>();
-  if (context == nullptr) {
-    MS_LOG(ERROR) << "New context failed while running " << model_name.c_str();
-    std::cerr << "New context failed while running " << model_name.c_str() << std::endl;
-    return RET_ERROR;
-  }
 
-  (void)InitContext(context);
+  Context context;
+  InitContext(&context);
 
-  session_ = session::LiteSession::CreateSession(context.get());
+  session_ = session::LiteSession::CreateSession(&context);
   if (session_ == nullptr) {
     MS_LOG(ERROR) << "CreateSession failed while running ", model_name.c_str();
     std::cout << "CreateSession failed while running ", model_name.c_str();

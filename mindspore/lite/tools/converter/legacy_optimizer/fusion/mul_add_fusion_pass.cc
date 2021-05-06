@@ -77,57 +77,7 @@ bool ScaleInputShapeValid(const std::vector<int> &input_shape, const std::vector
 
 STATUS MulAddFusionPass::DoFusion(MetaGraphT *graph, const std::string &patternName,
                                   std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) {
-  MS_ASSERT(graph != nullptr);
-  if (matchedPath.size() != MUL_ADD_MATCH_PATH_LEN) {
-    MS_LOG(ERROR) << "Mul-Add-Fusion should have two NodeIndex in matchedPair";
-    return RET_PARAM_INVALID;
-  }
-
-  auto mulPath = matchedPath[MUL_NAME];
-  auto addPath = matchedPath[ADD_NAME];
-  auto &mulNode = graph->nodes.at(mulPath->nodeIdx);
-  auto &addNode = graph->nodes.at(addPath->nodeIdx);
-  // can not check shape because there is now shape infer in converter
-  MS_ASSERT(mulNode != nullptr);
-  auto mulNodeInputIndex = mulNode->inputIndex;
-  MS_ASSERT(mulNodeInputIndex.size() == MUL_OP_INPUT_NUM);
-  MS_ASSERT(graph->allTensors.size() > mulNodeInputIndex.at(MUL_OP_BIAS_INDEX));
-  const auto &mulNodeBiasTensor = graph->allTensors.at(mulNodeInputIndex.at(MUL_OP_BIAS_INDEX));
-  MS_ASSERT(mulNodeBiasTensor != nullptr);
-  if (mulNodeBiasTensor->nodeType != NodeType_ValueNode) {
-    // dont fusion, return
-    return RET_OK;
-  }
-  if (mulNodeBiasTensor->dataType == TypeId::kNumberTypeUInt8) {
-    MS_LOG(DEBUG) << "won't fusion uint8 mul add for precision.";
-    return RET_OK;
-  }
-  // add node the second tensor is not constant tensor, don't fusion
-  auto addNodeInputIndex = addNode->inputIndex;
-  if (addNodeInputIndex.size() != ADD_OP_INPUT_NUM) {
-    MS_LOG(ERROR) << "add node input tensors number is invalid! ";  // baNode->name.c_str());
-    return RET_ERROR;
-  }
-  MS_ASSERT(graph->allTensors.size() > addNodeInputIndex.at(ADD_OP_BIAS_INDEX));
-  const auto &addNodeBiasTensor = graph->allTensors.at(addNodeInputIndex.at(ADD_OP_BIAS_INDEX));
-  MS_ASSERT(addNodeBiasTensor != nullptr);
-  if (addNodeBiasTensor->nodeType != NodeType_ValueNode) {
-    // dont fusion, return
-    return RET_OK;
-  }
-  // scale requires scale shape tail sub of input shape, scale shape same as bias shape
-  const auto &mulNodeInputTensor = graph->allTensors.at(mulNodeInputIndex.at(MUL_OP_INPUT_INDEX));
-  if (!ScaleInputShapeValid(mulNodeInputTensor->dims, mulNodeBiasTensor->dims, addNodeBiasTensor->dims)) {
-    return RET_OK;
-  }
-  // convert mul and add to scale
-  auto status = AddNewScaleNode(graph, mulNode, addNode.get(), addNodeInputIndex.at(ADD_OP_BIAS_INDEX));
-  if (RET_OK != status) {
-    MS_LOG(ERROR) << "AddFullConnectionBiasTensor failed, " << status;
-    return status;
-  }
-
-  return RET_OK;
+  return RET_ERROR;
 }
 
 STATUS MulAddFusionPass::AddNewScaleNode(MetaGraphT *graph, const std::unique_ptr<CNodeT> &mulNode, CNodeT *addNode,
