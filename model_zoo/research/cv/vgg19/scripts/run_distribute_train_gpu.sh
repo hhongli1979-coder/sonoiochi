@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -22,10 +22,9 @@ echo "==========================================================================
 
 DATA_PATH=$1
 
-rm -rf device
-mkdir device
-cp ./*.py ./device
-cp -r ./src ./device
-cd ./device
-
-mpirun -n 4 --allow-run-as-root python train.py --data_path=$DATA_PATH > train.log 2>&1 &
+mpirun -n 8 --output-filename log_output --merge-stderr-to-stdout \
+  python train.py  \
+    --device_target="GPU" \
+    --dataset="imagenet2012" \
+    --is_distributed=1 \
+    --data_path=$DATA_PATH  > output.train.log 2>&1 &

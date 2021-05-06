@@ -17,17 +17,44 @@ network config setting, will be used in train.py and eval.py
 """
 from easydict import EasyDict as edict
 
+# config for vgg19, cifar10
+cifar_cfg = edict({
+    "num_classes": 10,
+    "lr": 0.01,
+    "lr_init": 0.01,
+    "lr_max": 0.1,
+    "lr_epochs": '30,60,90,120',
+    "lr_scheduler": "step",
+    "warmup_epochs": 5,
+    "batch_size": 64,
+    "max_epoch": 70,
+    "momentum": 0.9,
+    "weight_decay": 5e-4,
+    "loss_scale": 1.0,
+    "label_smooth": 0,
+    "label_smooth_factor": 0,
+    "buffer_size": 10,
+    "image_size": '224,224',
+    "pad_mode": 'same',
+    "padding": 0,
+    "has_bias": False,
+    "batch_norm": True,
+    "keep_checkpoint_max": 10,
+    "initialize_mode": "XavierUniform",
+    "has_dropout": False
+})
+
 # config for vgg19, imagenet2012
 imagenet_cfg = edict({
     "num_classes": 1000,
-    "lr": 0.01,
+    "lr": 0.04,
     "lr_init": 0.01,
     "lr_max": 0.1,
     "lr_epochs": '30,60,90,120',
     "lr_scheduler": 'cosine_annealing',
     "warmup_epochs": 0,
-    "batch_size": 128,
-    "max_epoch": 150,
+    "batch_size": 64,
+    "max_epoch": 90,
     "momentum": 0.9,
     "weight_decay": 1e-4,
     "loss_scale": 1024,

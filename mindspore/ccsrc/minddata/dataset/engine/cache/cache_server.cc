@@ -18,7 +18,7 @@
 #include <functional>
 #include <limits>
 #include <vector>
-#include "minddata/dataset/include/constants.h"
+#include "minddata/dataset/include/dataset/constants.h"
 #include "minddata/dataset/engine/cache/cache_ipc.h"
 #include "minddata/dataset/engine/cache/cache_service.h"
 #include "minddata/dataset/engine/cache/cache_request.h"
@@ -130,7 +130,7 @@ Status CacheServer::DoServiceStop() {
   // Finally wake up cache_admin if it is waiting
   for (int32_t qID : shutdown_qIDs_) {
     SharedMessage msg(qID);
-    msg.SendStatus(Status::OK());
+    RETURN_IF_NOT_OK(msg.SendStatus(Status::OK()));
     msg.RemoveResourcesOnExit();
     // Let msg goes out of scope which will destroy the queue.
   }

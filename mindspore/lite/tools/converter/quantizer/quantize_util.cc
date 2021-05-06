@@ -41,7 +41,7 @@
 #include "ops/reshape.h"
 #include "ops/split.h"
 #include "ops/transpose.h"
-#include "ops/tuple_get_item.h"
+#include "tools/converter/ops/ops_def.h"
 #include "tools/anf_exporter/anf_exporter.h"
 #include "tools/converter/quantizer/bitpacking.h"
 #include "src/common/utils.h"
@@ -113,7 +113,7 @@ bool QuantStrategy::CanOpPostQuantized(AnfNodePtr &node) const {
     ops::kNameCrop,          ops::kNameEltwise,         ops::kNameFullConnection,
     ops::kNameGather,        ops::kNameLayerNormFusion, ops::kNameMatMul,
     ops::kNameMaxPoolFusion, ops::kNameMulFusion,       ops::kNameReshape,
-    ops::kNameSplit,         ops::kNameTranspose,       ops::kNameTupleGetItem,
+    ops::kNameSplit,         ops::kNameTranspose,       lite::kNameTupleGetItem,
   };
   bool contain = IsContain(int8OpList, type);
   if (!contain) {
@@ -181,21 +181,91 @@ bool QuantStrategy::CanMulOpQuantized(const CNodePtr &node) const {
   return true;
 }
 
+bool QuantStrategy::CanTensorQuantized(const AnfNodePtr &inputNode) const {
+  if (inputNode == nullptr) {
+    MS_LOG(INFO) << "CanTensorQuantized input is nullptr!";
+    return false;
+  }
+  ParameterPtr paramNode = nullptr;
+
+  if (inputNode->isa<Parameter>()) {
+    paramNode = inputNode->cast<ParameterPtr>();
+  }
+
+  if (paramNode == nullptr) {
+    MS_LOG(INFO) << "CanTensorQuantized invalid paramNode!";
+    return false;
+  }
+
+  auto abstract_base = paramNode->abstract();
+  if (abstract_base == nullptr) {
+    MS_LOG(INFO) << "abstract is nullptr";
+    return false;
+  }
+
+  if (!utils::isa<abstract::ShapePtr>(abstract_base->GetShapeTrack())) {
+    MS_LOG(INFO) << "Shape of Abstract of parameter should be ShapePtr " << paramNode->name();
+    return false;
+  }
+
+  auto weight_shape = utils::cast<abstract::ShapePtr>(abstract_base->GetShapeTrack())->shape();
+  if (weight_shape.size() < 2) {  // do not quant single dim tensors
+    return false;
+  }
+
+  size_t shapeSize = 1;
+  for (auto dim : weight_shape) {
+    shapeSize = shapeSize * dim;
+  }
+  if (shapeSize < m_weight_size_) {
+    MS_LOG(INFO) << "shapeSize Invalid!" << shapeSize;
+    return false;
+  }
+
+  if (weight_shape.size() == 4) {  // assume Convolution
+    if (weight_shape[0] <= static_cast<int>(m_conv_weight_quant_channel_threshold_)) {
+      MS_LOG(INFO) << "channel less m_conv_weight_quant_channel_threshold_!" << weight_shape[0];
+      return false;
+    }
+  }
+
+  return true;
+}
+
 QuantParamHolderPtr GetCNodeQuantHolder(const PrimitivePtr &primitive) {
   MS_ASSERT(primitive != nullptr);
   QuantParamHolderPtr quant_params_holder = nullptr;
   auto quant_params_valueptr = primitive->GetAttr("quant_params");
   if (quant_params_valueptr == nullptr) {
-    quant_params_holder = std::make_shared<QuantParamHolder>();
+    quant_params_holder = std::make_shared<QuantParamHolder>(0, 0);
     primitive->AddAttr("quant_params", quant_params_holder);
   } else {
     quant_params_holder = quant_params_valueptr->cast<QuantParamHolderPtr>();
     if (quant_params_holder == nullptr) {
-      quant_params_holder = std::make_shared<QuantParamHolder>();
+      quant_params_holder = std::make_shared<QuantParamHolder>(0, 0);
       primitive->AddAttr("quant_params", quant_params_holder);
     }
   }
   return quant_params_holder;
+}
+bool QuantParamEqual(const schema::QuantParamT &quant_param1, const schema::QuantParamT &quant_param2) {
+  return quant_param1.inited == quant_param2.inited && quant_param1.scale == quant_param2.scale &&
+         quant_param1.zeroPoint == quant_param2.zeroPoint && quant_param1.min == quant_param2.min &&
+         quant_param1.max == quant_param2.max && quant_param1.narrowRange == quant_param2.narrowRange &&
+         quant_param1.numBits == quant_param2.numBits && quant_param1.inited == quant_param2.inited &&
+         quant_param1.varCorr == quant_param2.varCorr && quant_param1.meanCorr == quant_param2.meanCorr;
+}
+bool TensorQuantParamsInited(const schema::TensorT &tensor) {
+  if (tensor.quantParams.empty()) {
+    return false;
+  }
+
+  for (auto &quant_param : tensor.quantParams) {
+    if (!quant_param->inited) {
+      return false;
+    }
+  }
+  return true;
 }
 
 STATUS CalQuantizationParams(schema::QuantParamT *quantParam, double mMin, double mMax, bool narrowRange, int quant_max,
@@ -241,7 +311,9 @@ STATUS CalQuantizationParams(schema::QuantParamT *quantParam, double mMin, doubl
   }
   const double zeroPointFromMin = quantMinFloat - mMin / scale;
   int zeroPoint = static_cast<int32_t>(std::round(zeroPointFromMin));
-
+  if (scale < SCALE_THREASHOLD) {
+    zeroPoint = 0;
+  }
   // The zero point should always be in the range of quantized value,
   // [qmin, qmax].
   MS_ASSERT(zeroPoint >= quantMin);
@@ -970,6 +1042,34 @@ void CalQuantAssitInfo(const PrimitivePtr &primitive, const ShapeVector &shapes,
     *channel_at_first =
       index != 1 || (matmul_prim->GetAttr(ops::kTransposeB) != nullptr && matmul_prim->get_transpose_b());
   } else if (primitive->name() == ops::kNameLSTM) {
+    if (index == 1 || index == 2) {
+      if (shapes.size() != 3) {
+        MS_LOG(WARNING) << "unexpected lstm shape size: " << shapes.size();
+      } else {
+        *channel_cnt = shapes[0] * shapes[1];
+      }
+    } else if (index == 3) {
+      if (shapes.size() != 2) {
+        MS_LOG(WARNING) << "unexpected lstm shape size: " << shapes.size();
+      } else {
+        auto tensor_elem_cnt = shapes[0] * shapes[1];
+        if (tensor_elem_cnt / 4 * 4 == tensor_elem_cnt) {
+          *channel_cnt = 4;
+        }
+      }
+    } else {
+      MS_LOG(WARNING) << "unexpected index of lstm: " << index;
+    }
+  }
+}
+
+void CalQuantAssitInfo(const schema::PrimitiveT &primitive, const std::vector<int> &shapes, int index,
+                       bool *channel_at_first, int *channel_cnt) {
+  if (primitive.value.type == schema::PrimitiveType_MatMul && static_cast<int>(shapes.size()) == 2) {
+    auto matmul_prim = primitive.value.AsMatMul();
+    MS_ASSERT(matmul_prim != nullptr);
+    *channel_at_first = index != 1 || matmul_prim->transpose_b;
+  } else if (primitive.value.type == schema::PrimitiveType_LSTM) {
     if (index == 1 || index == 2) {
       if (shapes.size() != 3) {
         MS_LOG(WARNING) << "unexpected lstm shape size: " << shapes.size();

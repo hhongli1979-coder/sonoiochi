@@ -28,8 +28,8 @@
 #include "include/api/model.h"
 #include "include/api/serialization.h"
 #include "include/api/context.h"
-#include "include/minddata/dataset/include/execute.h"
-#include "include/minddata/dataset/include/vision_ascend.h"
+#include "include/dataset/execute.h"
+#include "include/dataset/vision_ascend.h"
 #include "../inc/utils.h"
 #include "include/api/types.h"
 
@@ -69,7 +69,6 @@ int main(int argc, char **argv) {
   mindspore::Graph graph;
   Serialization::Load(FLAGS_mindir_path, ModelType::kMindIR, &graph);
 
-
   if (!FLAGS_precision_mode.empty()) {
     ascend310->SetPrecisionMode(FLAGS_precision_mode);
   }
@@ -83,7 +82,7 @@ int main(int argc, char **argv) {
   Model model;
   Status ret = model.Build(GraphCell(graph), context);
   if (ret != kSuccess) {
-    std::cout << "EEEEEEEERROR Build failed." << std::endl;
+    std::cout << "ERROR Build failed." << std::endl;
     return 1;
   }
 
@@ -143,7 +142,7 @@ int main(int argc, char **argv) {
   }
   average = average/infer_cnt;
   std::stringstream timeCost;
-  timeCost << "NN inference cost average time: "<< average << "ms of infer_count " << infer_cnt << std::endl;
+  timeCost << "NN inference cost average time: "<< average << " ms of infer_count " << infer_cnt << std::endl;
   std::cout << "NN inference cost average time: "<< average << "ms of infer_count " << infer_cnt << std::endl;
   std::string file_name = "./time_Result" + std::string("/test_perform_static.txt");
   std::ofstream file_stream(file_name.c_str(), std::ios::trunc);

@@ -58,6 +58,7 @@ class DefaultAllocator : public Allocator {
  private:
   void Lock();
   void UnLock();
+  bool ReuseMemory(size_t free_size, size_t size);
   struct MemBuf {
     size_t size;
     void *buf;
@@ -69,7 +70,7 @@ class DefaultAllocator : public Allocator {
   std::unordered_map<void *, MemBuf *> allocatedList_;
   std::multimap<size_t, MemBuf *> freeList_;
   // 6 is empirical value
-  int shiftFactor_ = 6;
+  unsigned shiftFactor_ = 6;
   bool lockFlag_ = true;
 };
 

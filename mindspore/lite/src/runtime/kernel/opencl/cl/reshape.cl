@@ -2,6 +2,7 @@
 #define C4NUM 4
 #define UP_DIV(x, y) (((x) + (y) - (1)) / (y))
 __constant sampler_t smp_zero = CLK_NORMALIZED_COORDS_FALSE | CLK_ADDRESS_CLAMP | CLK_FILTER_NEAREST;
+
 __kernel void reshape_NHWC4(__read_only image2d_t src_data, __write_only image2d_t dst_data, int4 src_size,
                             int4 dst_size) {
   int X = get_global_id(0);
@@ -15,9 +16,9 @@ __kernel void reshape_NHWC4(__read_only image2d_t src_data, __write_only image2d
   int CI4_rem = src_size.x % C4NUM;
   CI4_rem = (CI4_rem == 0) ? C4NUM : CI4_rem;
   int in_img_x = CI4 * src_size.y;
-  FLT4 res = (FLT4)(0.0f);
-  FLT tmp[4];
-  FLT res_tmp[4];
+  DTYPE4 res = (DTYPE4)(0.0f);
+  DTYPE tmp[4];
+  DTYPE res_tmp[4];
   int gcnt = 0;
   if (CO4_rem == 0 && ((CI4_rem & 0x3) == 0)) {
     gcnt = X + dst_size.x * Y;
@@ -45,17 +46,4 @@ __kernel void reshape_NHWC4(__read_only image2d_t src_data, __write_only image2d
     res.w = res_tmp[3];
     WRITE_IMAGE(dst_data, (int2)(X, Y), res);
   }
-}
-
-__kernel void reshape_NC4HW4(__read_only image2d_t src_data, __write_only image2d_t dst_data, int4 src_size,
-                             int4 dst_size) {
-  int X = get_global_id(0);
-  int Y = get_global_id(1);
-  if (X >= dst_size.x || Y > dst_size.y) {
-    return;
-  }
-  int CI4 = UP_DIV(src_size.x, C4NUM);
-  int in_img_x = CI4 * src_size.y;
-  int gcnt = X + dst_size.x * Y;
-  WRITE_IMAGE(dst_data, (int2)(X, Y), READ_IMAGE(src_data, smp_zero, (int2)(gcnt % in_img_x, gcnt / in_img_x)));
 }

@@ -35,6 +35,7 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ../optimizer/common/node_pass_extends.cc
         ../optimizer/common/pass_manager_extends.cc
         ../optimizer/common/gllo_utils.cc
+        ../optimizer/common/format_utils.cc
         ../optimizer/fusion/conv_biasadd_fusion.cc
         ../optimizer/fusion/conv_activation_fusion.cc
         ../optimizer/fusion/conv_tuple_activation_fusion.cc
@@ -53,10 +54,18 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ../optimizer/fusion/tf_bidirection_gru_fusion.cc
         ../optimizer/fusion/tf_bidirection_gru_cf_fusion.cc
         ../optimizer/fusion/matmul_add_fusion.cc
+        ../optimizer/fusion/mul_add_fusion.cc
         ../optimizer/fusion/gelu_fusion.cc
         ../optimizer/fusion/tf_gelu_fusion.cc
         ../optimizer/fusion/onnx_gelu_fusion.cc
         ../optimizer/fusion/squeeze_fusion.cc
+        ../optimizer/fisson/eliminate_concat_split.cc
+        ../optimizer/fisson/fisson_util.cc
+        ../optimizer/fisson/iter_node_outputs.cc
+        ../optimizer/fisson/node_out_shapes.cc
+        ../optimizer/parallel/dynamic_creator.cc
+        ../optimizer/parallel/operator_info.cc
+        ../optimizer/parallel/parallel_pass.cc
         ../optimizer/graph/conv1d_inout_adjust_pass.cc
         ../optimizer/graph/weight_format_transform_pass.cc
         ../optimizer/graph/weight_format_hardcode_pass.cc
@@ -81,6 +90,10 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ../optimizer/graph/functionalize_cond.cc
         ../optimizer/graph/inputs_adjust_pass.cc
         ../optimizer/graph/primitive_adjust_pass.cc
+        ../optimizer/graph/unify_format_pass.cc
+        ../optimizer/graph/node_infershape.cc
+        ../optimizer/graph/transpose_strategy.cc
+        ../optimizer/parallel/split_strategy.cc
         )
 
 add_subdirectory(../anf_exporter anf_exporter)
@@ -104,8 +117,10 @@ set(LITE_SRC
         ${SRC_DIR}/runtime/infer_manager.cc
         ${SRC_DIR}/inner_context.cc
         ${SRC_DIR}/tensor.cc
+        ${SRC_DIR}/ms_tensor.cc
         ${SRC_DIR}/tensorlist.cc
         ${SRC_DIR}/kernel_registry.cc
+        ${SRC_DIR}/register_kernel.cc
         ${SRC_DIR}/lite_kernel.cc
         ${SRC_DIR}/lite_kernel_util.cc
         ${SRC_DIR}/scheduler.cc

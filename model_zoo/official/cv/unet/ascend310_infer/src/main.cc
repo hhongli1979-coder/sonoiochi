@@ -28,8 +28,8 @@
 #include "include/api/model.h"
 #include "include/api/serialization.h"
 #include "include/api/context.h"
-#include "include/minddata/dataset/include/execute.h"
-#include "include/minddata/dataset/include/vision.h"
+#include "include/dataset/execute.h"
+#include "include/dataset/vision.h"
 #include "../inc/utils.h"
 #include "include/api/types.h"
 
@@ -72,7 +72,7 @@ int main(int argc, char **argv) {
   Model model;
   Status ret = model.Build(GraphCell(graph), context);
   if (ret != kSuccess) {
-    std::cout << "EEEEEEEERROR Build failed." << std::endl;
+    std::cout << "ERROR Build failed." << std::endl;
     return 1;
   }
 
@@ -86,11 +86,11 @@ int main(int argc, char **argv) {
   std::map<double, double> costTime_map;
   size_t size = all_files.size();
 
-  auto decode(new Decode());
-  auto swapredblue(new SwapRedBlue());
-  auto resize(new Resize({96, 96}));
-  auto normalize(new Normalize({127.5, 127.5, 127.5}, {127.5, 127.5, 127.5}));
-  auto hwc2chw(new HWC2CHW());
+  auto decode = Decode();
+  auto swapredblue = SwapRedBlue();
+  auto resize = Resize({96, 96});
+  auto normalize = Normalize({127.5, 127.5, 127.5}, {127.5, 127.5, 127.5});
+  auto hwc2chw = HWC2CHW();
   Execute preprocess({decode, swapredblue, resize, normalize, hwc2chw});
 
   for (size_t i = 0; i < size; ++i) {
@@ -138,7 +138,7 @@ int main(int argc, char **argv) {
   }
   average = average/infer_cnt;
   std::stringstream timeCost;
-  timeCost << "NN inference cost average time: "<< average << "ms of infer_count " << infer_cnt << std::endl;
+  timeCost << "NN inference cost average time: "<< average << " ms of infer_count " << infer_cnt << std::endl;
   std::cout << "NN inference cost average time: "<< average << "ms of infer_count " << infer_cnt << std::endl;
   std::string file_name = "./time_Result" + std::string("/test_perform_static.txt");
   std::ofstream file_stream(file_name.c_str(), std::ios::trunc);

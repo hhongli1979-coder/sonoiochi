@@ -158,7 +158,7 @@ bool NeedOptimizeCommOp(const AnfNodePtr &node, std::map<std::string, std::strin
 }
 }  // namespace
 
-AnfNodePtr KernelGraph::MakeValueNode(const AnfNodePtr &node) {
+AnfNodePtr KernelGraph::MakeValueNode(const AnfNodePtr &node) const {
   auto value_node = node->cast<ValueNodePtr>();
   if (value_node == nullptr) {
     return nullptr;
@@ -339,7 +339,7 @@ std::vector<CNodePtr> KernelGraph::SortStartLabelAndEndGoto() {
   return re_order;
 }
 
-void KernelGraph::GetLoopNodesByDFS(AnfNodePtr node, uint32_t *loop_num) {
+void KernelGraph::GetLoopNodesByDFS(const AnfNodePtr &node, uint32_t *loop_num) {
   MS_EXCEPTION_IF_NULL(node);
   auto node_input_it = node_input_edges_.find(node);
   if (node_input_it == node_input_edges_.end()) {
@@ -349,7 +349,7 @@ void KernelGraph::GetLoopNodesByDFS(AnfNodePtr node, uint32_t *loop_num) {
   if (*loop_num != 0) {
     return;
   }
-  visited_nodes_.insert(node);
+  (void)visited_nodes_.insert(node);
   for (auto input_edge : node_input_edges_[node]) {
     size_t input_num = node_input_num_[input_edge.first];
     if (input_num == 0) {
@@ -387,8 +387,8 @@ void KernelGraph::GetLoopNodesByDFS(AnfNodePtr node, uint32_t *loop_num) {
 
 uint32_t KernelGraph::GetLoopNum(std::map<AnfNodePtr, size_t> none_zero_nodes) {
   uint32_t loop_num = 0;
-  for (auto iter = none_zero_nodes.begin(); iter != none_zero_nodes.end(); iter++) {
-    auto node = iter->first;
+  for (auto iter : none_zero_nodes) {
+    auto node = iter.first;
     MS_EXCEPTION_IF_NULL(node);
     if (node_input_num_[node] == 0) {
       continue;
@@ -433,7 +433,9 @@ CNodePtr KernelGraph::NewCNode(const std::vector<AnfNodePtr> &inputs) {
   auto cnode = FuncGraph::NewCNode(inputs);
   MS_EXCEPTION_IF_NULL(cnode);
   cnode->set_abstract(std::make_shared<abstract::AbstractNone>());
-  CreateKernelInfoFromNewParameter(cnode);
+  if (AnfAlgo::IsGraphKernel(cnode)) {
+    CreateKernelInfoFromNewParameter(cnode);
+  }
   if (AnfAlgo::GetCNodeName(cnode) == prim::kPrimCast->name()) {
     AnfAlgo::SetNodeAttr(kIsBackendCast, MakeValue(false), cnode);
   }
@@ -443,9 +445,6 @@ CNodePtr KernelGraph::NewCNode(const std::vector<AnfNodePtr> &inputs) {
 }
 
 void KernelGraph::CreateKernelInfoFromNewParameter(const CNodePtr &cnode) {
-  if (!AnfAlgo::IsGraphKernel(cnode)) {
-    return;
-  }
   auto func_graph = AnfAlgo::GetCNodeFuncGraphPtr(cnode);
   MS_EXCEPTION_IF_NULL(func_graph);
 
@@ -535,7 +534,7 @@ void KernelGraph::SetKernelInfoForNode(const AnfNodePtr &node) const {
   std::vector<std::string> formats = {kOpFormat_DEFAULT};
   if (node->isa<ValueNode>()) {
     kernel_info->set_feature_map_flag(false);
-    types.emplace_back(kTypeUnknown);
+    (void)types.emplace_back(kTypeUnknown);
     auto value_node = node->cast<ValueNodePtr>();
     SyncDeviceInfoToValueNode(value_node, &formats, &types);
   }
@@ -1185,33 +1184,6 @@ void KernelGraph::RemoveNodeFromGraph(const AnfNodePtr &node) {
       (void)graph_value_nodes_.erase(node->cast<ValueNodePtr>());
     }
   }
-}
-
-ParameterPtr KernelGraph::AddExtraParamAndTensor(std::string param_name, int32_t value) {
-  ParameterPtr param;
-  ShapeVector shp = {1};
-  tensor::TensorPtr tensor_ptr = std::make_shared<tensor::Tensor>(kInt32->type_id(), shp);
-  MS_EXCEPTION_IF_NULL(tensor_ptr);
-  mindspore::abstract::AbstractBasePtr paremeter_abstract_ptr = tensor_ptr->ToAbstract();
-  ParameterPtr new_param = std::make_shared<Parameter>(shared_from_this()->cast<KernelGraphPtr>());
-  MS_EXCEPTION_IF_NULL(new_param);
-  new_param->set_name(param_name);
-  new_param->set_abstract(paremeter_abstract_ptr);
-  param = NewParameter(new_param);
-  // ensure alloc mem for this param
-  std::vector<AnfNodePtr> *mute_inputs = MutableInputs();
-  MS_EXCEPTION_IF_NULL(mute_inputs);
-  mute_inputs->push_back(param);
-
-  tensor::TensorPtr data_tensor_ptr = std::make_shared<tensor::Tensor>(kInt32->type_id(), shp);
-  MS_EXCEPTION_IF_NULL(data_tensor_ptr);
-  int32_t *val = nullptr;
-  val = static_cast<int32_t *>(data_tensor_ptr->data_c());
-  *val = value;
-
-  extra_param_tensor_.push_back(std::make_pair(param, data_tensor_ptr));
-  MS_LOG(INFO) << "Create new param: " << param->DebugString();
-  return param;
 }
 
 void KernelGraph::UpdateGraphDynamicAttr() {

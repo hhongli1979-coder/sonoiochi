@@ -14,12 +14,19 @@
  * limitations under the License.
  */
 
+#ifdef __ANDROID__
+#include <sys/auxv.h>
+#include <asm/hwcap.h>
+#endif
 #include "src/inner_context.h"
 #include "include/errorcode.h"
 #include "src/common/log_adapter.h"
 #include "src/common/utils.h"
 #ifdef SUPPORT_NPU
 #include "src/runtime/agent/npu/npu_manager.h"
+#endif
+#ifdef SUPPORT_GPU
+#include "src/runtime/gpu/opencl/opencl_runtime.h"
 #endif
 
 namespace mindspore::lite {
@@ -36,9 +43,20 @@ InnerContext::InnerContext(const Context *context) {
 InnerContext::InnerContext(const Context *context, NPUManager *npu_manager) {
   this->allocator = context->allocator;
   this->thread_num_ = context->thread_num_;
+  bool isUserSetNPU = context->device_list_.end() !=
+                      std::find_if(context->device_list_.begin(), context->device_list_.end(),
+                                   [](const DeviceContext &device) { return device.device_type_ == DT_NPU; });
   this->device_list_.clear();
   for (auto &device_ctx : context->device_list_) {
-    this->device_list_.push_back(device_ctx);
+    // npu server would use one core so we don't bind core to avoid competition.
+    // If user does not set npu device, we still bind core.
+    if (device_ctx.device_type_ == DT_CPU && isUserSetNPU) {
+      auto cpu_ctx = device_ctx;
+      cpu_ctx.device_info_.cpu_device_info_.cpu_bind_mode_ = NO_BIND;
+      this->device_list_.push_back(cpu_ctx);
+    } else {
+      this->device_list_.push_back(device_ctx);
+    }
   }
   this->npu_manager_ = npu_manager;
 }
@@ -116,13 +134,18 @@ bool InnerContext::IsCpuFloat16Enabled() const {
 }
 
 bool InnerContext::IsGpuFloat16Enabled() const {
+#ifdef SUPPORT_GPU
   if (!IsGpuEnabled()) {
     return false;
   }
-  if (!IsSupportFloat16()) {
+  opencl::OpenCLRuntimeWrapper wrapper;
+  if (!wrapper.GetInstance()->GetFp16Enable()) {
     return false;
   }
   return GetGpuInfo().enable_float16_;
+#else
+  return false;
+#endif
 }
 
 bool InnerContext::IsCpuEnabled() const { return IsUserSetCpu(); }
@@ -190,6 +213,26 @@ NpuDeviceInfo InnerContext::GetNpuInfo() const {
   } else {
     return iter->device_info_.npu_device_info_;
   }
+}
+
+// Support CPU backend to judge whether it supports Float16.
+bool InnerContext::IsSupportFloat16() const {
+  bool status = false;
+
+#if defined(ENABLE_ARM64)
+#if defined(__ANDROID__)
+  int hwcap_type = 16;
+  uint32_t hwcap = getHwCap(hwcap_type);
+  if (hwcap & HWCAP_FPHP) {
+    MS_LOG(DEBUG) << "Hw cap support FP16, hwcap: 0x" << hwcap;
+    status = true;
+  } else {
+    MS_LOG(DEBUG) << "Hw cap NOT support FP16, hwcap: 0x" << hwcap;
+    status = false;
+  }
+#endif
+#endif
+  return status;
 }
 
 }  // namespace mindspore::lite

@@ -13,12 +13,11 @@
 # limitations under the License.
 # ============================================================================
 """
-#################train vgg19 example on imagenet2012########################
+#################train vgg19 example on cifar10########################
 """
 import argparse
 import datetime
 import os
-import ast
 
 import mindspore.nn as nn
 from mindspore import Tensor
@@ -42,19 +41,19 @@ from src.utils.logging import get_logger
 from src.utils.util import get_param_groups
 from src.vgg import vgg19
 
-os.environ['CUDA_VISIBLE_DEVICES'] = '0,1,2,3'
+
 set_seed(1)
 
 
 def parse_args(cloud_args=None):
     """parameters"""
     parser = argparse.ArgumentParser('mindspore classification training')
-    parser.add_argument('--device_target', type=str, default='GPU', choices=['Ascend', 'GPU'],
+    parser.add_argument('--device_target', type=str, default='Ascend', choices=['Ascend', 'GPU'],
                         help='device where the code will be implemented. (Default: Ascend)')
     parser.add_argument('--device_id', type=int, default=1, help='device id of GPU or Ascend. (Default: None)')
 
     # dataset related
-    parser.add_argument('--dataset', type=str, choices=["cifar10", "imagenet2012"], default="imagenet2012")
+    parser.add_argument('--dataset', type=str, choices=["cifar10", "imagenet2012"], default="cifar10")
     parser.add_argument('--data_path', type=str, default='', help='train data dir')
 
     # network related
@@ -62,19 +61,18 @@ def parse_args(cloud_args=None):
     parser.add_argument('--lr_gamma', type=float, default=0.1,
                         help='decrease lr by a factor of exponential lr_scheduler')
     parser.add_argument('--eta_min', type=float, default=0., help='eta_min in cosine_annealing scheduler')
-    parser.add_argument('--T_max', type=int, default=150, help='T-max in cosine_annealing scheduler')
+    parser.add_argument('--T_max', type=int, default=90, help='T-max in cosine_annealing scheduler')
 
     # logging and checkpoint related
-    parser.add_argument('--log_interval', type=int, default=1000, help='logging interval')
+    parser.add_argument('--log_interval', type=int, default=1, help='logging interval')
     parser.add_argument('--ckpt_path', type=str, default='outputs/', help='checkpoint save location')
-    parser.add_argument('--ckpt_interval', type=int, default=5, help='ckpt_interval')
-    parser.add_argument('--is_save_on_master', type=ast.literal_eval, default=True,
-                        help='save ckpt on master or all rank')
+    parser.add_argument('--ckpt_interval', type=int, default=1, help='ckpt_interval')
+    parser.add_argument('--is_save_on_master', type=int, default=1, help='save ckpt on master or all rank')
 
     # distributed related
-    parser.add_argument('--is_distributed', type=ast.literal_eval, default=True, help='if multi device')
+    parser.add_argument('--is_distributed', type=int, default=0, help='if multi device')
     parser.add_argument('--rank', type=int, default=0, help='local rank of distributed')
-    parser.add_argument('--group_size', type=int, default=4, help='world size of distributed')
+    parser.add_argument('--group_size', type=int, default=1, help='world size of distributed')
     args_opt = parser.parse_args()
     args_opt = merge_args(args_opt, cloud_args)
 
@@ -142,7 +140,7 @@ if __name__ == '__main__':
         device_num = args.group_size
         context.reset_auto_parallel_context()
         context.set_auto_parallel_context(device_num=device_num, parallel_mode=ParallelMode.DATA_PARALLEL,
-                                          gradients_mean=True, all_reduce_fusion_config=[3, 10, 12, 15])
+                                          gradients_mean=True, all_reduce_fusion_config=[2, 18])
     else:
         if args.device_target == "Ascend":
             context.set_context(device_id=args.device_id)

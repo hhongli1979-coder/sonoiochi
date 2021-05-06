@@ -56,6 +56,10 @@ def parse_args(cloud_args=None):
                         help='device where the code will be implemented. (Default: GPU)')
     # dataset related
     parser.add_argument('--dataset', type=str, choices=["cifar10", "imagenet2012"], default="imagenet2012")
+    parser.add_argument('--device_target', type=str, default='Ascend', choices=['Ascend', 'GPU'],
+                        help='device where the code will be implemented. (Default: Ascend)')
+    # dataset related
+    parser.add_argument('--dataset', type=str, choices=["cifar10", "imagenet2012"], default="cifar10")
     parser.add_argument('--data_path', type=str, default='', help='eval data dir')
     parser.add_argument('--per_batch_size', default=32, type=int, help='batch size for per npu')
     # network related

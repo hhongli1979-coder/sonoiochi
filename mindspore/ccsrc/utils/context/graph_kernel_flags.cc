@@ -152,19 +152,30 @@ void GraphKernelFlags::Refresh() {
   for (auto &item : flag_map) {
     MS_LOG(WARNING) << "Unknown GraphKernel flag: " << item.first;
   }
+  if (opt_level > 0) {
+    auto context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(context);
+    if (context->get_param<int>(MS_CTX_EXECUTION_MODE) != kGraphMode) {
+      MS_LOG(WARNING) << "GraphKernel only support GRAPH_MODE";
+      opt_level = 0;
+    }
+  }
 }
 
 void GraphKernelFlags::RegisterFlags(std::map<std::string, std::string> *flag_map) {
   FlagRegister reg(flag_map);
 
+  // Boolean flags
   reg.AddFlag("dump_as_text", &dump_as_text);
-
   reg.AddFlag("enable_stitch_fusion", &enable_stitch_fusion);
+  reg.AddFlag("enable_parallel_fusion", &enable_parallel_fusion);
 
+  // Integer flags
   reg.AddFlag("opt_level", &opt_level);
   reg.AddFlag("auto_tune", &auto_tune);
   reg.AddFlag("cluster_limit", &cluster_limit);
 
+  // String list flags
   reg.AddFlag("enable_expand_ops", &enable_expand_ops);
   reg.AddFlag("enable_expand_ops_only", &enable_expand_ops_only);
   reg.AddFlag("disable_expand_ops", &disable_expand_ops);
@@ -177,8 +188,10 @@ void GraphKernelFlags::RegisterFlags(std::map<std::string, std::string> *flag_ma
 
 std::string GraphKernelFlags::DumpAllFlags() const {
   nlohmann::json json;
+
   json["dump_as_text"] = dump_as_text;
   json["enable_stitch_fusion"] = enable_stitch_fusion;
+  json["enable_parallel_fusion"] = enable_parallel_fusion;
 
   json["opt_level"] = opt_level;
   json["auto_tune"] = auto_tune;

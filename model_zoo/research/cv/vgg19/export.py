@@ -21,7 +21,6 @@ import mindspore.common.dtype as mstype
 from mindspore.train.serialization import load_checkpoint, export
 
 from src.vgg import vgg19
-from src.config import imagenet_cfg as cfg
 
 parser = argparse.ArgumentParser(description='VGG19 export')
 parser.add_argument("--device_id", type=int, default=0, help="Device id")
@@ -29,9 +28,14 @@ parser.add_argument('--dataset', type=str, choices=["cifar10", "imagenet2012"], 
 parser.add_argument('--ckpt_file', type=str, required=True, help='vgg19 ckpt file.')
 parser.add_argument('--file_name', type=str, default='vgg19', help='vgg19 output file name.')
 parser.add_argument('--file_format', type=str, choices=["AIR", "ONNX", "MINDIR"], default='AIR', help='file format')
-parser.add_argument("--device_target", type=str, choices=["Ascend", "GPU", "CPU"], default="GPU",
+parser.add_argument("--device_target", type=str, choices=["Ascend", "GPU", "CPU"], default="Ascend",
                     help="device target")
 args = parser.parse_args()
+
+if args.dataset == "cifar10":
+    from src.config import cifar_cfg as cfg
+else:
+    from src.config import imagenet_cfg as cfg
 
 args.num_classes = cfg.num_classes
 args.pad_mode = cfg.pad_mode
@@ -47,8 +51,11 @@ if args.device_target == "Ascend":
     context.set_context(device_id=args.device_id)
 
 if __name__ == '__main__':
-    net = vgg19(args.num_classes, args, phase="test")
-    net.add_flags_recursive(fp16=True)
+    if args.dataset == "cifar10":
+        net = vgg19(num_classes=args.num_classes, args=args)
+    else:
+        net = vgg19(args.num_classes, args, phase="test")
+        net.add_flags_recursive(fp19=True)
 
     load_checkpoint(args.ckpt_file, net=net)
     net.set_train(False)
