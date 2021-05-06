@@ -154,7 +154,7 @@ class MS_API Benchmark {
 
   int ReadTensorData(std::ifstream &in_file_stream, const std::string &tensor_name, const std::vector<size_t> &dims);
 
-  void InitContext(const std::shared_ptr<Context> &context);
+  void InitContext(Context *context);
 
   int CompareOutput();
 
