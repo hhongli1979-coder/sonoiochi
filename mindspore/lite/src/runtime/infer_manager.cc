@@ -28,6 +28,11 @@ int KernelInferShape(const std::vector<lite::Tensor *> &inputs, std::vector<lite
   std::vector<TensorC *> out_tensors;
   int ret = 0;
 
+  if (parameter->type_ == schema::PrimitiveType_Call || parameter->type_ == schema::PrimitiveType_Switch) {
+    MS_LOG(ERROR) << "no need infershape.";
+    return RET_OK;
+  }
+
   ret = GenerateInTensorC(parameter, inputs, outputs, &in_tensors);
   if (ret != RET_OK) {
     FreeAllTensorC(&in_tensors);

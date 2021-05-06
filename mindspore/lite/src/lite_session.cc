@@ -357,6 +357,9 @@ void LiteSession::InitGraphInOutTensors(const lite::Model *model) {
   for (auto *tensor : this->inputs_) {
     tensor->set_category(Tensor::Category::GRAPH_INPUT);
   }
+  for (auto *tensor : this->outputs_) {
+    tensor->set_category(Tensor::Category::GRAPH_OUTPUT);
+  }
 }
 
 void LiteSession::FreePackOpWeight(const std::vector<kernel::LiteKernel *> &kernels) {
@@ -441,11 +444,11 @@ int LiteSession::CompileGraph(Model *model) {
   }
 
 #ifdef ENABLE_MINDRT
-  if (kernels_.size() == 1) {
+//  if (kernels_.size() == 1) {
     executor_ = new (std::nothrow) MindrtExecutor();
-  } else {
-    executor_ = new (std::nothrow) Executor();
-  }
+//  } else {
+//    executor_ = new (std::nothrow) Executor();
+//  }
 #else
   executor_ = new (std::nothrow) Executor();
 #endif
@@ -455,7 +458,7 @@ int LiteSession::CompileGraph(Model *model) {
     return RET_ERROR;
   }
 
-  ret = executor_->Prepare(this->kernels_);
+  ret = executor_->Prepare(this->kernels_, this->inputs_, this->outputs_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Prepare executor failed: " << ret;
     is_running_.store(false);

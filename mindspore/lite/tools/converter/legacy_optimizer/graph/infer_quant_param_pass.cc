@@ -40,6 +40,10 @@ STATUS InferQuantParamPass::Run(schema::MetaGraphT *graph) {
       continue;
     }
 
+    if (!node->primitive) {
+      continue;
+    }
+
     auto quant_helper = QuantHelperRegister::GetInstance()->GetQuantHelper(node->primitive->value.type);
 
     quant_helper->NodeQuantPreprocess(graph, node.get());

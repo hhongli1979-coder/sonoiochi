@@ -80,28 +80,12 @@ int Scheduler::Schedule(std::vector<kernel::LiteKernel *> *dst_kernels) {
     MS_LOG(ERROR) << "op infer shape failed.";
     return ret;
   }
-  ret = ScheduleSubGraphToKernels(kMainSubGraphIndex, dst_kernels, nullptr, nullptr);
-  op_parameters_.clear();
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Schedule main subgraph to kernels failed.";
-    return ret;
-  }
-  FindAllInoutKernels(*dst_kernels);
-  ret = RunPass(dst_kernels);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Schedule run pass failed.";
-    return ret;
-  }
 
-  auto src_kernel = *dst_kernels;
-  dst_kernels->clear();
-  std::map<const kernel::LiteKernel *, bool> is_kernel_finish;
-  ret = ConstructSubGraphs(src_kernel, dst_kernels, &is_kernel_finish);
+  ret = ScheduleGraphToKernels(dst_kernels, nullptr, nullptr);
   if (ret != RET_OK) {
-    MS_LOG(ERROR) << "ConstructSubGraphs failed.";
+    MS_LOG(ERROR) << "Schedule graph to kernels failed.";
     return ret;
   }
-  MS_LOG(DEBUG) << "schedule kernels success.";
   return RET_OK;
 }
 
@@ -126,9 +110,6 @@ int Scheduler::InferNodeShape(const lite::Model::Node *node, bool *infer_shape_i
   MS_ASSERT(infer_shape_interrupt != nullptr);
   auto primitive = node->primitive_;
   MS_ASSERT(primitive != nullptr);
-  if (IsPartialNode(primitive)) {
-    return InferPartialShape(node, infer_shape_interrupt);
-  }
   std::vector<Tensor *> inputs;
   std::vector<Tensor *> outputs;
   FindNodeInoutTensors(*node, &inputs, &outputs);
@@ -155,6 +136,11 @@ int Scheduler::InferNodeShape(const lite::Model::Node *node, bool *infer_shape_i
 
   op_parameters_[node->output_indices_.at(0)] = parameter;
   parameter->infer_flag_ = !(*infer_shape_interrupt);
+
+  if (IsPartialNode(primitive)) {
+    return InferPartialShape(node, infer_shape_interrupt);
+  }
+
   auto ret = KernelInferShape(inputs, &outputs, parameter);
   if (ret == RET_INFER_INVALID) {
     parameter->infer_flag_ = false;
@@ -171,6 +157,52 @@ int Scheduler::InferNodeShape(const lite::Model::Node *node, bool *infer_shape_i
   return ret;
 }
 
+bool Scheduler::PartialNodeHasInferred(const int &index) {
+  return partial_primitive_indices.find(index) != partial_primitive_indices.end();
+}
+
+void Scheduler::PartialNodeMarkInferred(const int &index) { partial_primitive_indices.insert(index); }
+
+int Scheduler::RestoreSubGraphInput(const lite::Model::Node *partial_node) {
+  auto subgraph_index = GetPartialGraphIndex(partial_node->primitive_);
+  auto subgraph = src_model_->sub_graphs_.at(subgraph_index);
+
+  for (size_t i = 0; i < subgraph->input_indices_.size(); ++i) {
+    auto &subgraph_input = src_tensors_->at(subgraph->input_indices_[i]);
+    subgraph_input->set_data(nullptr);
+  }
+
+  return RET_OK;
+}
+
+int Scheduler::CopyPartialShapeToSubGraph(const lite::Model::Node *partial_node) {
+  auto subgraph_index = GetPartialGraphIndex(partial_node->primitive_);
+  auto subgraph = src_model_->sub_graphs_.at(subgraph_index);
+
+  if (subgraph->input_indices_.size() != partial_node->input_indices_.size()) {
+    MS_LOG(ERROR) << "partial node " << partial_node->name_ << " inputs size: " << partial_node->input_indices_.size()
+                  << " vs "
+                  << " subgraph input size: " << subgraph->input_indices_.size();
+    return RET_PARAM_INVALID;
+  }
+
+  for (size_t i = 0; i < partial_node->input_indices_.size(); ++i) {
+    auto &subgraph_input = src_tensors_->at(subgraph->input_indices_[i]);
+    auto &partial_input = src_tensors_->at(partial_node->input_indices_[i]);
+    subgraph_input->set_data_type(partial_input->data_type());
+    subgraph_input->set_shape(partial_input->shape());
+    subgraph_input->set_data(partial_input->data_c());
+    subgraph_input->set_category(partial_input->category());
+    subgraph_input->set_format(partial_input->format());
+
+    // todo check refcount
+    subgraph_input->set_ref_count(partial_input->ref_count());
+    subgraph_input->set_init_ref_count(partial_input->init_ref_count());
+  }
+
+  return RET_OK;
+}
+
 int Scheduler::InferPartialShape(const lite::Model::Node *node, bool *infer_shape_interrupt) {
   MS_ASSERT(src_model_ != nullptr);
   MS_ASSERT(node != nullptr);
@@ -179,7 +211,24 @@ int Scheduler::InferPartialShape(const lite::Model::Node *node, bool *infer_shap
     MS_LOG(ERROR) << "Node is not a partial";
     return RET_PARAM_INVALID;
   }
-  return InferSubGraphShape(GetPartialGraphIndex(node->primitive_), infer_shape_interrupt);
+  int subgraph_index = GetPartialGraphIndex(node->primitive_);
+  if (PartialNodeHasInferred(subgraph_index)) {
+    MS_LOG(INFO) << "Has inferred.";
+    return RET_OK;
+  }
+  PartialNodeMarkInferred(GetPartialGraphIndex(node->primitive_));
+
+  CopyPartialShapeToSubGraph(node);
+
+  auto ret = InferSubGraphShape(subgraph_index, infer_shape_interrupt);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "infer subgraph: " << subgraph_index << " failed.";
+    return ret;
+  }
+
+  RestoreSubGraphInput(node);
+
+  return ret;
 }
 
 int Scheduler::InferSubGraphShape(size_t subgraph_index, bool *infer_shape_interrupt) {
@@ -462,6 +511,7 @@ kernel::LiteKernel *Scheduler::FindBackendKernel(const std::vector<Tensor *> &in
     return nullptr;
   }
   bool infer_shape_interrupt = !op_parameter->infer_flag_;
+  MS_LOG(ERROR) << "arch: " << kCPU << " data_type: " << data_type << " op_parameter->type_ " << op_parameter->type_;
   kernel::KernelKey desc{kCPU, data_type, static_cast<schema::PrimitiveType>(op_parameter->type_)};
   kernel::LiteKernel *kernel = nullptr;
   int status;
@@ -541,34 +591,31 @@ kernel::LiteKernel *Scheduler::FindBackendKernel(const std::vector<Tensor *> &in
   return nullptr;
 }
 
-kernel::LiteKernel *Scheduler::SchedulePartialToKernel(const lite::Model::Node *src_node) {
-  MS_ASSERT(src_model_ != nullptr);
-  MS_ASSERT(src_node != nullptr);
-  auto *primitive = src_node->primitive_;
-  MS_ASSERT(primitive != nullptr);
-  if (!IsPartialNode(primitive)) {
-    return nullptr;
-  }
-  auto sub_graph_index = GetPartialGraphIndex(src_node->primitive_);
+kernel::LiteKernel *Scheduler::ScheduleSubGraphToSubGraphKernel(const int &subgraph_index) {
   std::vector<kernel::LiteKernel *> sub_kernels;
   std::vector<lite::Tensor *> in_tensors;
   std::vector<lite::Tensor *> out_tensors;
-  auto ret = ScheduleSubGraphToKernels(sub_graph_index, &sub_kernels, &in_tensors, &out_tensors, kNumberTypeFloat32);
+  auto ret = ScheduleSubGraphToKernels(subgraph_index, &sub_kernels, &in_tensors, &out_tensors, kNumberTypeFloat32);
   if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Schedule partial failed, name: " << src_node->name_;
+    MS_LOG(ERROR) << "Schedule subgraph failed, index: " << subgraph_index;
     return nullptr;
   }
 
   FindAllInoutKernels(sub_kernels);
   ret = RunPass(&sub_kernels);
   if (ret != RET_OK) {
-    MS_LOG(ERROR) << "SchedulePartialToKernel run pass failed.";
+    MS_LOG(ERROR) << "ScheduleSubGraphToSubGraphKernel run pass failed.";
     return nullptr;
   }
 
   auto cur_sub_graph_type = mindspore::lite::Scheduler::GetKernelSubGraphType(sub_kernels.front());
+  MS_LOG(INFO) << "cur_sub_graph_type: " << cur_sub_graph_type;
   auto subgraph = CreateSubGraphKernel(sub_kernels, &in_tensors, &out_tensors, cur_sub_graph_type);
-  subgraph->set_name("subgraph_" + src_node->name_);
+  if (subgraph == nullptr) {
+    MS_LOG(ERROR) << "CreateSubGraphKernel failed, cur_sub_graph_type: " << cur_sub_graph_type;
+    return nullptr;
+  }
+  subgraph->set_name("subgraph_" + std::to_string(subgraph_index));
   return subgraph;
 }
 
@@ -587,6 +634,29 @@ kernel::LiteKernel *Scheduler::ScheduleNodeToKernel(const lite::Model::Node *src
   return kernel;
 }
 
+bool Scheduler::SubGraphHasScheduled(const int &index) {
+  return scheduled_subgraph_index.find(index) != scheduled_subgraph_index.end();
+}
+
+void Scheduler::SubGraphMarkScheduled(const int &index) { scheduled_subgraph_index.insert(index); }
+
+int Scheduler::ScheduleGraphToKernels(std::vector<kernel::LiteKernel *> *dst_kernels,
+                                      std::vector<lite::Tensor *> *in_tensors,
+                                      std::vector<lite::Tensor *> *out_tensors) {
+  subgraphs_to_schedule.push_back(kMainSubGraphIndex);
+  while (!subgraphs_to_schedule.empty()) {
+    auto cur_subgraph_index = subgraphs_to_schedule.front();
+    subgraphs_to_schedule.pop_front();
+    auto subgraph_kernel = ScheduleSubGraphToSubGraphKernel(cur_subgraph_index);
+    if (subgraph_kernel == nullptr) {
+      MS_LOG(ERROR) << "ScheduleSubGraphToSubGraphKernel failed";
+      return RET_ERROR;
+    }
+    dst_kernels->push_back(subgraph_kernel);
+  }
+  return RET_OK;
+}
+
 int Scheduler::ScheduleSubGraphToKernels(size_t subgraph_index, std::vector<kernel::LiteKernel *> *dst_kernels,
                                          std::vector<lite::Tensor *> *in_tensors,
                                          std::vector<lite::Tensor *> *out_tensors, TypeId prefer_data_type) {
@@ -603,17 +673,22 @@ int Scheduler::ScheduleSubGraphToKernels(size_t subgraph_index, std::vector<kern
     MS_ASSERT(primitive != nullptr);
     kernel::LiteKernel *kernel = nullptr;
     auto prim_type = GetPrimitiveType(primitive);
-    if (IsPartialNode(primitive)) {  // sub_graph
-      kernel = SchedulePartialToKernel(node);
-    } else {  // kernel
-      kernel = ScheduleNodeToKernel(node, prefer_data_type);
+    kernel = ScheduleNodeToKernel(node, prefer_data_type);
+    if (IsPartialNode(primitive)) {
+      auto partial_subgraph_index = GetPartialGraphIndex(primitive);
+      if (SubGraphHasScheduled(partial_subgraph_index)) {
+        MS_LOG(INFO) << "subgraph has scheduled. ";
+      } else {
+        SubGraphMarkScheduled(partial_subgraph_index);
+        subgraphs_to_schedule.push_back(partial_subgraph_index);
+      }
     }
     if (kernel == nullptr) {
       MS_LOG(ERROR) << "FindBackendKernel return nullptr, name: " << node->name_
                     << ", type: " << PrimitiveTypeName(prim_type);
       return RET_ERROR;
     }
-    kernel->set_is_model_output(IsContain(graph_output_node_indexes_, size_t(node_index)));
+    kernel->set_is_subgraph_output(IsContain(graph_output_node_indexes_, size_t(node_index)));
     dst_kernels->emplace_back(kernel);
   }
   if (in_tensors != nullptr) {
@@ -946,5 +1021,9 @@ int Scheduler::RunPass(std::vector<kernel::LiteKernel *> *dst_kernels) {
   npu_pass_manager_->Clear();
 #endif
   return ret;
+}
+kernel::SubGraphKernel *Scheduler::CreateSubGraphKernel(const std::vector<kernel::LiteKernel *> &kernels,
+                                                        kernel::SubGraphType type) {
+  return CreateSubGraphKernel(kernels, nullptr, nullptr, type);
 }
 }  // namespace mindspore::lite

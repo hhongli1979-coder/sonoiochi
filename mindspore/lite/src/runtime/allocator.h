@@ -24,12 +24,19 @@
 #include <map>
 #include <unordered_map>
 #include <unordered_set>
+#include <atomic>
 
 namespace mindspore {
 
 struct AllocatorContext {
   int shiftFactor;
   bool lockFlag;
+};
+
+struct MemBuf {
+  std::atomic_int ref_count_ = 0;
+  size_t size;
+  void *buf;
 };
 
 class Allocator {
@@ -59,10 +66,6 @@ class DefaultAllocator : public Allocator {
   void Lock();
   void UnLock();
   bool ReuseMemory(size_t free_size, size_t size);
-  struct MemBuf {
-    size_t size;
-    void *buf;
-  };
 
   std::mutex lock_;
   size_t total_size_ = 0;
