@@ -164,7 +164,6 @@ int AnfExporter::ConvertQuantParam(const std::unique_ptr<schema::MetaGraphT> &me
         auto input_quant_param_ptr = std::make_unique<schema::QuantParamT>(input_quant_param);
         MS_LOG(DEBUG) << "[input][" << i << "]node: " << dst_node->name << " scale: " << input_quant_param_ptr->scale
                       << " zp: " << input_quant_param_ptr->zeroPoint;
-        input_quant_param_ptr->dstDtype = tensor_input->dataType;
         tensor_input->quantParams.emplace_back(std::move(input_quant_param_ptr));
       }
     }
@@ -185,7 +184,6 @@ int AnfExporter::ConvertQuantParam(const std::unique_ptr<schema::MetaGraphT> &me
           std::make_unique<schema::QuantParamT>(channel_quant_param);
         MS_LOG(DEBUG) << "[output]node: " << dst_node->name << " scale: " << output_quant_param_ptr->scale
                       << " zp: " << output_quant_param_ptr->zeroPoint;
-        output_quant_param_ptr->dstDtype = output_tensor->dataType;
         output_tensor->quantParams.emplace_back(std::move(output_quant_param_ptr));
       }
     }
