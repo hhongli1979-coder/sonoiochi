@@ -42,11 +42,6 @@ const AnfNodePtr RectifyDoMaskKernelInfo::Process(const FuncGraphPtr &graph, con
     return nullptr;
   }
   auto cnode = node->cast<CNodePtr>();
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
-    return RectifyKernelInfoInPynativeProcess(node);
-  }
   if (AnfAlgo::GetCNodeName(cnode) != prim::kPrimDropoutGenMask->name()) {
     return nullptr;
   }
@@ -134,26 +129,6 @@ void RectifyDoMaskKernelInfo::RectifyDropOutDoMaskKernelInfo(const std::vector<C
       ReSelecChildNodeKernelInfo(do_mask, graph);
     }
   }
-}
-
-AnfNodePtr RectifyDoMaskKernelInfo::RectifyKernelInfoInPynativeProcess(const AnfNodePtr &node) const {
-  MS_EXCEPTION_IF_NULL(node);
-  auto cnode = node->cast<CNodePtr>();
-  if (cnode == nullptr) {
-    return nullptr;
-  }
-  if (AnfAlgo::GetCNodeName(cnode) != prim::kPrimDropoutDoMask->name()) {
-    return nullptr;
-  }
-  auto do_mask_input_format = AnfAlgo::GetInputFormat(node, 0);
-  if (do_mask_input_format != kOpFormat_DEFAULT) {
-    auto builder =
-      std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>(AnfAlgo::GetSelectKernelBuildInfo(node));
-    builder->SetInputFormat(kOpFormat_DEFAULT, 0);
-    builder->SetOutputFormat(kOpFormat_DEFAULT, 0);
-    AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), node.get());
-  }
-  return nullptr;
 }
 
 void RectifyDoMaskKernelInfo::ReSelecChildNodeKernelInfo(const CNodePtr &cnode, const FuncGraphPtr &graph) const {

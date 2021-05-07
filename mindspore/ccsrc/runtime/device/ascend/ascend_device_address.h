@@ -20,6 +20,7 @@
 #include <string>
 #include <vector>
 #include <memory>
+#include <map>
 #include <nlohmann/json.hpp>
 #include "runtime/device/device_address.h"
 #include "runtime/device/ascend/ascend_memory_pool.h"
@@ -45,6 +46,20 @@ class AscendDeviceAddress : public DeviceAddress {
   DeviceAddressType DeviceType() const override { return DeviceAddressType::kAscend; }
   bool DumpMemToFile(const std::string &filepath, const std::string &host_fmt, const ShapeVector &host_shape,
                      TypeId host_type, bool trans_flag) const override;
+  const std::shared_ptr<AscendDeviceAddress> GetFormatCachePtr(const std::string &format_dtype) const {
+    const auto &iter = format_cache_ptr.find(format_dtype);
+    return (iter == format_cache_ptr.end() ? nullptr : iter->second);
+  }
+  void AddFormatCachePtr(const std::string &format_dtype, std::shared_ptr<AscendDeviceAddress> device_address) {
+    device_address->CleanFormatCache();
+    format_cache_ptr[format_dtype] = device_address;
+  }
+  void CleanFormatCache() { format_cache_ptr.clear(); }
+  void set_original_weight(std::shared_ptr<AscendDeviceAddress> original_weight) {
+    CleanFormatCache();
+    original_weight_ = original_weight;
+  }
+  std::shared_ptr<AscendDeviceAddress> original_weight() { return original_weight_.lock(); }
 #ifdef ENABLE_DEBUGGER
   bool LoadMemToHost(const std::string &tensor_name, int execution_order, const std::string &host_fmt,
                      const ShapeVector &host_shape, TypeId host_type, size_t slot, bool keep_prev) const override;
@@ -63,6 +78,8 @@ class AscendDeviceAddress : public DeviceAddress {
   std::vector<size_t> GetDeviceShape(std::vector<size_t> *host_shape) const;
   std::vector<size_t> GetWorkspaceSizeList(const nlohmann::json &kernel_json) const;
   kernel::KernelModPtr CompileTransDataAndObtainKernelMod(const nlohmann::json &kernel_json) const;
+  std::map<std::string, std::shared_ptr<AscendDeviceAddress>> format_cache_ptr;
+  std::weak_ptr<AscendDeviceAddress> original_weight_;
 };
 using AscendDeviceAddressPtr = std::shared_ptr<AscendDeviceAddress>;
 }  // namespace ascend

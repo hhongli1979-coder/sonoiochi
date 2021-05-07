@@ -31,6 +31,7 @@
 #include "backend/optimizer/common/helper.h"
 #include "backend/kernel_compiler/kernel.h"
 #include "backend/kernel_compiler/kernel_build_info.h"
+#include "backend/kernel_compiler/oplib/oplib.h"
 #include "common/trans.h"
 #include "abstract/param_validator.h"
 #include "pipeline/jit/static_analysis/static_analysis.h"
@@ -240,13 +241,48 @@ KernelWithIndex AnfRuntimeAlgorithm::VisitKernelWithReturnType(const AnfNodePtr 
   if (IsOneOfPrimitiveCNode(cnode, follow_first_input_prims)) {
     return VisitKernelWithReturnType(cnode->input(kRealInputIndexInDepend), index, visit_nop_node, return_types);
   }
-  if (opt::IsNopNode(cnode) && visit_nop_node) {
+  if (visit_nop_node && opt::IsNopNode(cnode)) {
     if (cnode->size() != kNopNodeInputSize) {
       MS_LOG(EXCEPTION) << "Invalid nop node " << cnode->DebugString() << " trace: " << trace::DumpSourceLines(cnode);
     }
     return VisitKernelWithReturnType(cnode->input(kNopNodeRealInputIndex), 0, visit_nop_node, return_types);
   }
   return KernelWithIndex(anf_node, index);
+}
+
+KernelWithIndex AnfRuntimeAlgorithm::FindRefOriginNode(const CNodePtr &node, size_t input_index) {
+  AnfNodePtr input_node = AnfAlgo::GetInputNode(node, input_index);
+  session::KernelWithIndex kernel_with_index = AnfAlgo::VisitKernel(input_node, 0);
+  AnfNodePtr cur_node = kernel_with_index.first;
+  size_t cur_out_index = kernel_with_index.second;
+  MS_EXCEPTION_IF_NULL(cur_node);
+  if (!cur_node->isa<CNode>()) {
+    return kernel_with_index;
+  }
+  auto cnode = cur_node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  std::string op_name = AnfAlgo::GetCNodeName(cnode);
+  const bool is_dynamic_shape =
+    (HasNodeAttr(kAttrIsDynamicShape, cnode) && GetNodeAttr<bool>(cnode, kAttrIsDynamicShape));
+  auto op_info = mindspore::kernel::OpLib::FindOp(op_name, mindspore::kernel::OpImplyType::kTBE, is_dynamic_shape);
+  // deal ref op
+  if (op_info != nullptr && op_info->is_ref()) {
+    auto ref_infos = op_info->ref_infos();
+    if (ref_infos.count(cur_out_index) != 0) {
+      auto in_index = ref_infos.at(cur_out_index);
+      if (in_index > cnode->inputs().size()) {
+        MS_LOG(EXCEPTION) << "ref op has wrong inputs: op inputs num is " << cnode->inputs().size() << ", ref info is "
+                          << cur_out_index;
+      }
+      return FindRefOriginNode(cnode, in_index);
+    }
+  }
+  // deal special (trans,cast,reshape) op
+  if (op_name == prim::kPrimCast->name() || op_name == prim::kPrimTranspose->name() ||
+      op_name == prim::kPrimReshape->name() || op_name == kTransDataOpName) {
+    return FindRefOriginNode(cnode, 0);
+  }
+  return kernel_with_index;
 }
 
 std::vector<AnfNodePtr> AnfRuntimeAlgorithm::GetAllOutput(const AnfNodePtr &node,
@@ -855,7 +891,7 @@ TypeId AnfRuntimeAlgorithm::GetPrevNodeOutputDeviceDataType(const AnfNodePtr &an
 const DeviceAddress *AnfRuntimeAlgorithm::GetOutputAddr(const AnfNodePtr &node, size_t output_idx,
                                                         bool visit_nop_node) {
   MS_EXCEPTION_IF_NULL(node);
-  if (opt::IsNopNode(node) && visit_nop_node) {
+  if (visit_nop_node && opt::IsNopNode(node)) {
     auto cnode = node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
     if (cnode->size() == kNopNodeInputSize) {
@@ -879,7 +915,7 @@ const DeviceAddress *AnfRuntimeAlgorithm::GetOutputAddr(const AnfNodePtr &node, 
 DeviceAddressPtr AnfRuntimeAlgorithm::GetMutableOutputAddr(const AnfNodePtr &node, size_t output_idx,
                                                            bool visit_nop_node) {
   MS_EXCEPTION_IF_NULL(node);
-  if (opt::IsNopNode(node) && visit_nop_node) {
+  if (visit_nop_node && opt::IsNopNode(node)) {
     auto cnode = node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
     if (cnode->inputs().size() == kNopNodeInputSize) {

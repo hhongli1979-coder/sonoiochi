@@ -72,12 +72,7 @@ bool TbeDynamicShapeUtil::GetDynamicShapeAttr(const AnfNodePtr &anf_node) {
 
 bool TbeDynamicShapeUtil::GetDynamicShapeAttr(const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(cnode);
-  auto is_dynamic_shape = AnfAlgo::HasNodeAttr(kAttrIsDynamicShape, cnode);
-  if (!is_dynamic_shape) {
-    return false;
-  }
-  is_dynamic_shape = AnfAlgo::GetNodeAttr<bool>(cnode, kAttrIsDynamicShape);
-  return is_dynamic_shape;
+  return (AnfAlgo::HasNodeAttr(kAttrIsDynamicShape, cnode) && AnfAlgo::GetNodeAttr<bool>(cnode, kAttrIsDynamicShape));
 }
 
 std::shared_ptr<OpInfo> TbeDynamicShapeUtil::FindOp(const std::string &op_name, const AnfNodePtr &anf_node) {

@@ -26,41 +26,6 @@
 
 namespace mindspore {
 namespace opt {
-session::KernelWithIndex DealRefAndSpiltUnSupportedTransdata::FindRefOriginNode(const AnfNodePtr &node) const {
-  session::KernelWithIndex kernel_with_index = AnfAlgo::VisitKernel(node, 0);
-  AnfNodePtr cur_node = kernel_with_index.first;
-  size_t cur_out_index = kernel_with_index.second;
-  MS_EXCEPTION_IF_NULL(cur_node);
-  if (cur_node->isa<CNode>()) {
-    auto cnode = cur_node->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(cnode);
-    std::string op_name = AnfAlgo::GetCNodeName(cnode);
-    auto op_info = mindspore::kernel::tbe::TbeDynamicShapeUtil::FindOp(op_name, cnode);
-    // deal ref op
-    if (op_info != nullptr && op_info->is_ref()) {
-      auto ref_infos = op_info->ref_infos();
-      if (ref_infos.count(cur_out_index) != 0) {
-        auto in_index = ref_infos.at(cur_out_index);
-        if (in_index > cnode->inputs().size()) {
-          MS_LOG(EXCEPTION) << "ref op has wrong inputs: op inputs num is " << cnode->inputs().size()
-                            << ", ref info is " << cur_out_index;
-        }
-        AnfNodePtr next_node = cnode->input(in_index + 1);
-        return FindRefOriginNode(next_node);
-      }
-    }
-
-    // deal special (trans,cast,reshape) op
-    if (op_name == prim::kPrimCast->name() || op_name == prim::kPrimTranspose->name() ||
-        op_name == prim::kPrimReshape->name() || op_name == kTransDataOpName) {
-      AnfNodePtr next_node = cnode->input(1);
-      return FindRefOriginNode(next_node);
-    }
-  }
-
-  return kernel_with_index;
-}
-
 void DealRefAndSpiltUnSupportedTransdata::AddRefNodePairToKernelGraph(const FuncGraphPtr &func_graph,
                                                                       const CNodePtr &cnode, const size_t output_index,
                                                                       const size_t input_index) const {
@@ -103,9 +68,7 @@ CNodePtr DealRefAndSpiltUnSupportedTransdata::AddAdditionalToRefOutput(const Fun
   CNodePtr final_node = (get_item == nullptr ? cnode : get_item);
   bool need_refresh_ref_addr = false;
   size_t final_index = output_index;
-  AnfNodePtr input_node = AnfAlgo::GetInputNode(cnode, input_index);
-  session::KernelWithIndex origin_pair;
-  origin_pair = FindRefOriginNode(input_node);
+  auto origin_pair = AnfAlgo::FindRefOriginNode(cnode, input_index);
   MS_EXCEPTION_IF_NULL(origin_pair.first);
   if (!origin_pair.first->isa<Parameter>()) {
     MS_LOG(WARNING) << "ref op origin node is not parameter";
@@ -117,6 +80,16 @@ CNodePtr DealRefAndSpiltUnSupportedTransdata::AddAdditionalToRefOutput(const Fun
   auto cur_format = AnfAlgo::GetOutputFormat(cnode, output_index);
   auto cur_type = AnfAlgo::GetOutputDeviceDataType(cnode, output_index);
   auto cur_shape = AnfAlgo::GetOutputInferShape(cnode, output_index);
+  // insert cast
+  if (origin_type != cur_type) {
+    final_node =
+      AddCastOpNodeToGraph(func_graph, final_node, origin_format, cur_type, origin_type, cur_shape, cur_type);
+    MS_EXCEPTION_IF_NULL(final_node);
+    final_node->set_scope(cnode->scope());
+    final_index = 0;
+    need_refresh_ref_addr = true;
+    MS_LOG(INFO) << "DealRefTransAndCast add cast op, op debug info is " << final_node->DebugString();
+  }
   // insert trans
   if (origin_format != cur_format && cur_shape.size() > 1) {
     auto kernel_select = std::make_shared<KernelSelect>();
@@ -127,16 +100,6 @@ CNodePtr DealRefAndSpiltUnSupportedTransdata::AddAdditionalToRefOutput(const Fun
     need_refresh_ref_addr = true;
     MS_EXCEPTION_IF_NULL(final_node);
     MS_LOG(INFO) << "DealRefTransAndCast add trans op, op debug info is " << final_node->DebugString();
-  }
-  // insert cast
-  if (origin_type != cur_type) {
-    final_node =
-      AddCastOpNodeToGraph(func_graph, final_node, origin_format, cur_type, origin_type, cur_shape, cur_type);
-    MS_EXCEPTION_IF_NULL(final_node);
-    final_node->set_scope(cnode->scope());
-    final_index = 0;
-    need_refresh_ref_addr = true;
-    MS_LOG(INFO) << "DealRefTransAndCast add cast op, op debug info is " << final_node->DebugString();
   }
   // add ref pair
   AddRefPairToKernelGraph(func_graph, cnode, get_item, final_node, final_index, origin_pair);

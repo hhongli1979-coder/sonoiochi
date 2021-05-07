@@ -67,6 +67,7 @@ class AnfRuntimeAlgorithm {
                                                    bool visit_nop_node = false,
                                                    const std::vector<PrimitivePtr> &return_types = {
                                                      prim::kPrimMakeTuple});
+  static session::KernelWithIndex FindRefOriginNode(const CNodePtr &node, size_t intput_index);
   static std::vector<AnfNodePtr> GetAllOutput(const AnfNodePtr &node,
                                               const std::vector<PrimitivePtr> &return_types = {});
   // get cnode primitive

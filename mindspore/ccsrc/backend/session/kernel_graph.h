@@ -111,10 +111,12 @@ class KernelGraph : public FuncGraph {
   AnfNodePtr TransTupleToMakeTuple(const AnfNodePtr &node);
   void set_execution_order(const std::vector<CNodePtr> &order) { execution_order_ = order; }
   void set_execution_order(std::vector<CNodePtr> &&order) { execution_order_ = std::move(order); }
+  void set_reuse_execution_order(const std::vector<CNodePtr> &order) { reuse_execution_order_ = order; }
   const std::vector<CNodePtr> &execution_order() const { return execution_order_; }
   // Set new exec_order for mem_reuse
   void set_mem_reuse_exec_order(const std::vector<CNodePtr> &order) { mem_reuse_exec_order_ = order; }
   const std::vector<CNodePtr> &mem_reuse_exec_order() const { return mem_reuse_exec_order_; }
+  const std::vector<CNodePtr> &reuse_execution_order() const { return reuse_execution_order_; }
   void SetExecOrderByDefault();
   uint32_t graph_id() const { return graph_id_; }
   void set_graph_id(uint32_t graph_id) { graph_id_ = graph_id; }
@@ -319,6 +321,7 @@ class KernelGraph : public FuncGraph {
   std::vector<AnfNodePtr> child_graph_result_;
   std::vector<CNodePtr> execution_order_;
   std::vector<CNodePtr> mem_reuse_exec_order_;
+  std::vector<CNodePtr> reuse_execution_order_;
   uint32_t graph_id_;
   uint32_t stream_distinction_label_;
 

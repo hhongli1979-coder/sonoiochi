@@ -31,6 +31,7 @@
 #include "runtime/device/ascend/kernel_build_ascend.h"
 #include "runtime/device/ascend/ascend_kernel_runtime.h"
 #include "runtime/device/ascend/profiling/profiling_manager.h"
+#include "backend/kernel_compiler/tbe/tbe_dynaminc_shape_util.h"
 #include "backend/optimizer/ascend/ascend_backend_optimization.h"
 #include "backend/optimizer/common/common_backend_optimization.h"
 #include "backend/optimizer/ascend/mindir/space_batch_nd_attr_update.h"
@@ -334,6 +335,65 @@ bool TensorNeedSync(const AnfNodePtr &parameter, const tensor::TensorPtr &tensor
     return true;
   }
   return false;
+}
+
+bool GetRefInputIndex(const CNodePtr &kernel, size_t output_index, size_t *input_index) {
+  std::string op_name = AnfAlgo::GetCNodeName(kernel);
+  auto op_info = mindspore::kernel::tbe::TbeDynamicShapeUtil::FindOp(op_name, kernel);
+  if (op_info == nullptr || !op_info->is_ref()) {
+    return false;
+  }
+  auto iter = op_info->ref_infos().find(output_index);
+  if (iter == op_info->ref_infos().end()) {
+    return false;
+  }
+  *input_index = iter->second;
+  return true;
+}
+
+TensorPtr FindRefInputTensor(const std::shared_ptr<KernelGraph> &kernel_graph,
+                             const std::vector<tensor::TensorPtr> &input_tensors,
+                             const KernelWithIndex &kernel_with_index, KernelWithIndex *origin_pair) {
+  auto kernel = kernel_with_index.first->cast<CNodePtr>();
+  if (kernel == nullptr) {
+    return nullptr;
+  }
+  auto output_index = kernel_with_index.second;
+  if (!kernel_graph->IsInRefOutputMap(kernel_with_index)) {
+    return nullptr;
+  }
+  size_t input_index = 0;
+  const bool is_ref = GetRefInputIndex(kernel, output_index, &input_index);
+  if (!is_ref) {
+    MS_LOG(EXCEPTION) << "Can not find ref input index, op[" << AnfAlgo::GetCNodeName(kernel) << "], output index["
+                      << output_index << "]";
+  }
+  *origin_pair = AnfAlgo::FindRefOriginNode(kernel, input_index);
+  if (!origin_pair->first->isa<Parameter>()) {
+    return nullptr;
+  }
+  // Clear the format cache of ref input.
+  auto weight_address = AnfAlgo::GetMutableOutputAddr(origin_pair->first, origin_pair->second);
+  if (weight_address->DeviceType() == device::DeviceAddressType::kAscend) {
+    std::dynamic_pointer_cast<device::ascend::AscendDeviceAddress>(weight_address)->CleanFormatCache();
+  }
+  auto correspond_pair = kernel_graph->GetRefCorrespondOutput(kernel_with_index);
+  // When there is no TransData or Cast between Parameter and ref op, the ref map record the correspond relationship:
+  // {ref op pair, origin input pair}.
+  // Otherwise it record the correspond relationship:
+  // {ref op pair, the input node of ref op}, {final pair, origin input pair}.
+  // (Reference to DealRefAndSpiltUnSupportedTransdata)
+  // So there is no need to reuse transdata when correspond pair is the origin input pair.
+  if (*origin_pair == correspond_pair) {
+    return nullptr;
+  }
+  auto origin_device_address = AnfAlgo::GetOutputAddr(origin_pair->first, origin_pair->second, false);
+  // Find the input tensor of original parameter.
+  const auto iter =
+    std::find_if(input_tensors.begin(), input_tensors.end(), [&origin_device_address](const auto &tensor) {
+      return (tensor->device_address().get() == origin_device_address && tensor->is_parameter());
+    });
+  return iter == input_tensors.end() ? nullptr : *iter;
 }
 }  // namespace
 
@@ -716,6 +776,138 @@ void AscendSession::BuildOpImpl(const OpRunInfo &op_run_info, const GraphInfo &g
   MS_LOG(INFO) << "Build op " << op_run_info.op_name << " finish !";
 }
 
+device::ascend::AscendDeviceAddressPtr AscendSession::IsInputWeight(
+  const CNodePtr &node, size_t input_index, const std::vector<tensor::TensorPtr> &input_tensors) {
+  const auto real_input = AnfAlgo::GetRealInputIndex(node, input_index);
+  const auto &prev_node_output = AnfAlgo::GetPrevNodeOutput(node, real_input, true);
+  auto device_address = AnfAlgo::GetMutableOutputAddr(prev_node_output.first, prev_node_output.second);
+  MS_EXCEPTION_IF_NULL(device_address);
+  if (device_address->DeviceType() != device::DeviceAddressType::kAscend) {
+    return nullptr;
+  }
+  auto ascend_device_address = std::dynamic_pointer_cast<device::ascend::AscendDeviceAddress>(device_address);
+  MS_EXCEPTION_IF_NULL(ascend_device_address);
+  auto original_weight = ascend_device_address->original_weight();
+  if (original_weight != nullptr) {
+    return original_weight;
+  }
+  if (!prev_node_output.first->isa<Parameter>()) {
+    return nullptr;
+  }
+  const auto iter =
+    std::find_if(input_tensors.begin(), input_tensors.end(), [&ascend_device_address](const auto &tensor) {
+      return (tensor->device_address().get() == ascend_device_address.get() && tensor->is_parameter());
+    });
+  return iter == input_tensors.end() ? nullptr : ascend_device_address;
+}
+
+bool AscendSession::CanReuseTransdata(const CNodePtr &node, const std::vector<tensor::TensorPtr> &input_tensors) {
+  if (!AnfAlgo::CheckPrimitiveType(node, prim::kPrimCast) && !AnfAlgo::CheckPrimitiveType(node, prim::KPrimTransData)) {
+    return false;
+  }
+  auto weight_device_address = IsInputWeight(node, 0, input_tensors);
+  if (weight_device_address == nullptr) {
+    return false;
+  }
+  auto output_device_address = AnfAlgo::GetMutableOutputAddr(node, 0);
+  MS_EXCEPTION_IF_NULL(output_device_address);
+  if (output_device_address->DeviceType() != device::DeviceAddressType::kAscend) {
+    return false;
+  }
+  auto output_ascend_address = std::dynamic_pointer_cast<device::ascend::AscendDeviceAddress>(output_device_address);
+  MS_EXCEPTION_IF_NULL(output_ascend_address);
+  // Record original weight device address in output of Cast op
+  if (AnfAlgo::CheckPrimitiveType(node, prim::kPrimCast)) {
+    output_ascend_address->set_original_weight(weight_device_address);
+    return false;
+  }
+  auto format = AnfAlgo::GetOutputFormat(node, 0);
+  auto dtype = AnfAlgo::GetOutputDeviceDataType(node, 0);
+  string format_dtype = format + "_" + std::to_string(dtype);
+  auto cache_ptr = weight_device_address->GetFormatCachePtr(format_dtype);
+  if (cache_ptr == nullptr) {
+    // Record output of transdata op in original weight for reuse later
+    weight_device_address->AddFormatCachePtr(format_dtype, output_ascend_address);
+    output_ascend_address->set_original_weight(weight_device_address);
+    return false;
+  } else {
+    // Reuse the output of transdata with same dst format which was recorded earlier
+    AnfAlgo::SetOutputAddr(cache_ptr, 0, node.get());
+    return true;
+  }
+}
+
+void AscendSession::ReuseRefTransdata(const std::shared_ptr<KernelGraph> &kernel_graph,
+                                      const std::vector<tensor::TensorPtr> &input_tensors) {
+  std::set<AnfNodePtr> redundant_ops;
+  auto ref_map = kernel_graph->GetRefMap();
+  for (auto &ref_pair : ref_map) {
+    auto &kernel_with_index = ref_pair.first;
+    const auto &kernel = kernel_with_index.first->cast<CNodePtr>();
+    const auto output_index = kernel_with_index.second;
+    if (kernel == nullptr) {
+      continue;
+    }
+    size_t input_index = 0;
+    bool is_ref = GetRefInputIndex(kernel, output_index, &input_index);
+    if (!is_ref) {
+      continue;
+    }
+    KernelWithIndex origin_pair;
+    auto input_tensor = FindRefInputTensor(kernel_graph, input_tensors, kernel_with_index, &origin_pair);
+    if (input_tensor == nullptr) {
+      continue;
+    }
+    // Find the final node of ref op.
+    const auto &iter = std::find_if(ref_map.begin(), ref_map.end(),
+                                    [&origin_pair](const auto &ref_pair) { return ref_pair.second == origin_pair; });
+    if (iter == ref_map.end()) {
+      MS_LOG(EXCEPTION) << "Can not find final cnode for original input: " << origin_pair.first->DebugString();
+    }
+    KernelWithIndex cur_kernel = iter->first;
+    const auto dst_dtyp = AnfAlgo::GetOutputDeviceDataType(origin_pair.first, origin_pair.second);
+    const auto dst_format = AnfAlgo::GetOutputFormat(kernel, output_index);
+    while (cur_kernel != kernel_with_index) {
+      const auto cur_dtyp = AnfAlgo::GetOutputDeviceDataType(cur_kernel.first, cur_kernel.second);
+      const auto cur_format = AnfAlgo::GetOutputFormat(cur_kernel.first, cur_kernel.second);
+      if (cur_dtyp == dst_dtyp && cur_format == dst_format) {
+        break;
+      }
+      redundant_ops.insert(cur_kernel.first);
+      cur_kernel = AnfAlgo::GetPrevNodeOutput(cur_kernel.first, 0);
+    }
+    if (cur_kernel == kernel_with_index &&
+        AnfAlgo::GetOutputDeviceDataType(cur_kernel.first, cur_kernel.second) != dst_dtyp) {
+      MS_LOG(EXCEPTION) << "Can not find expected output to replace original weight, target data type: " << dst_dtyp
+                        << ", output data type of ref op: " << AnfAlgo::GetOutputDeviceDataType(kernel, output_index);
+    }
+    const auto dst_device_address = AnfAlgo::GetMutableOutputAddr(cur_kernel.first, cur_kernel.second);
+    input_tensor->set_device_address(dst_device_address);
+  }
+  if (!redundant_ops.empty()) {
+    vector<CNodePtr> reuse_excution_order;
+    for (auto &node : kernel_graph->execution_order()) {
+      if (redundant_ops.count(node) == 0) {
+        reuse_excution_order.emplace_back(node);
+      }
+    }
+    kernel_graph->set_reuse_execution_order(reuse_excution_order);
+  }
+}
+
+void AscendSession::ReuseTransdata(const std::shared_ptr<KernelGraph> &kernel_graph,
+                                   const std::vector<tensor::TensorPtr> &input_tensors) {
+  vector<CNodePtr> excution_order = kernel_graph->execution_order();
+  vector<CNodePtr> reuse_excution_order;
+  for (auto &node : excution_order) {
+    if (!CanReuseTransdata(node, input_tensors)) {
+      reuse_excution_order.emplace_back(node);
+    }
+  }
+  kernel_graph->set_reuse_execution_order(reuse_excution_order);
+  ReuseRefTransdata(kernel_graph, input_tensors);
+}
+
 void AscendSession::RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_info,
                               std::vector<tensor::TensorPtr> *input_tensors, VectorRef *outputs,
                               const std::vector<int64_t> &tensors_mask) {
@@ -743,6 +935,10 @@ void AscendSession::RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_inf
   }
   // load input data to device
   LoadInputData(graph, *input_tensors);
+
+  // Reuse transdata output
+  ReuseTransdata(graph, *input_tensors);
+
   // run op
   Execute(graph, false);
   // get output
@@ -752,6 +948,7 @@ void AscendSession::RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_inf
     UpdateOutputAbstract(graph, op_run_info);
   }
   RunOpMemoryClear(graph.get());
+  graph->set_reuse_execution_order({});
   MS_LOG(INFO) << "Run op " << op_run_info->op_name << " finish!";
 }
 

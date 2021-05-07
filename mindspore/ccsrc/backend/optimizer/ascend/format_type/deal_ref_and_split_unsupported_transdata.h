@@ -49,7 +49,6 @@ class DealRefAndSpiltUnSupportedTransdata : public TransDataSplit {
                                const session::KernelWithIndex &origin_pair) const;
   void AddRefNodePairToKernelGraph(const FuncGraphPtr &func_graph, const CNodePtr &cnode, const size_t output_index,
                                    const size_t input_index) const;
-  session::KernelWithIndex FindRefOriginNode(const AnfNodePtr &node) const;
 };
 }  // namespace opt
 }  // namespace mindspore

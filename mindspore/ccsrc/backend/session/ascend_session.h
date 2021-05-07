@@ -124,6 +124,14 @@ class AscendSession : public SessionBasic {
                              const std::map<KernelWithIndex, OutputTensorInfo> &node_output_info,
                              InputTensorInfo *input_tensor_info);
   std::shared_ptr<device::Bucket> CreateBucket(uint32_t bucket_id, uint32_t bucket_size) override;
+
+  static device::ascend::AscendDeviceAddressPtr IsInputWeight(const CNodePtr &node, size_t input_index,
+                                                              const std::vector<tensor::TensorPtr> &input_tensors);
+  static bool CanReuseTransdata(const CNodePtr &node, const std::vector<tensor::TensorPtr> &input_tensors);
+  static void ReuseRefTransdata(const std::shared_ptr<KernelGraph> &kernel_graph,
+                                const std::vector<tensor::TensorPtr> &input_tensors);
+  void ReuseTransdata(const std::shared_ptr<KernelGraph> &kernel_graph,
+                      const std::vector<tensor::TensorPtr> &input_tensors);
   // key is final_graph_id,value is child graph execute order of final graph
   std::unordered_map<GraphId, std::vector<GraphId>> graph_execute_orders_;
   // key is final_graph_id,value is the graph types of child graphs
