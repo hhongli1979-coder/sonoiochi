@@ -84,10 +84,6 @@ class MS_API NetTrainFlags : public virtual FlagParser {
 
   ~NetTrainFlags() override = default;
 
-  void InitInputDataList();
-
-  void InitResizeDimsList();
-
  public:
   // common
   std::string model_file_;
@@ -208,17 +204,15 @@ class MS_API NetTrain {
     return meanError;
   }
 
-  int MarkPerformance();
-
-  int MarkAccuracy();
+  int MarkPerformance(session::TrainSession *session);
 
  private:
   int RunExportedNetLite(std::string file_name);
-  int MarkAccuracyLite(const std::unique_ptr<session::LiteSession> &lite_session);
-  int CompareOutputLite(const std::unique_ptr<session::LiteSession> &lite_session);
-  int CheckExecute(mindspore::lite::Model *model);
+  int MarkAccuracy(session::LiteSession *lite_session);
+  int CompareOutput(const session::LiteSession *lite_session);
+  int SaveModels(const std::unique_ptr<session::TrainSession> &session, mindspore::lite::Model *model);
+  int CheckExecutionOfSavedModels();
   NetTrainFlags *flags_;
-  session::TrainSession *session_ = nullptr;
   std::vector<mindspore::tensor::MSTensor *> ms_inputs_;
   std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> ms_outputs_;
   std::unordered_map<std::string, CheckTensor *> data_;
