@@ -306,7 +306,12 @@ Status Places365Op::ParsePlaces365Data(){
         // cv::Mat image = cv::imread(file_path);
         std::shared_ptr<Tensor> image_tensor;
         RETURN_IF_NOT_OK(Tensor::CreateFromFile(file_path, &image_tensor));
-    
+        Status rc = Decode(image_tensor, &image_tensor);
+        if (rc.IsError()) {
+          image = nullptr;
+          std::string err_msg = "Invalid data, failed to decode image: " + image_path.toString();
+          return Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__, err_msg);
+        }
         image_label_pairs_.push_back({image_tensor, label});
         // std::cout << file_path << std::endl;
     }
