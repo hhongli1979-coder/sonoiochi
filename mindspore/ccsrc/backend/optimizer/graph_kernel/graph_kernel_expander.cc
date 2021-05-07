@@ -53,12 +53,16 @@ std::vector<PrimitivePtr> GetExpandOps() {
     prim::kPrimBiasAddGrad,
     prim::kPrimGeLU,
     prim::kPrimSoftmax,
+    prim::kPrimLogSoftmax,
+    prim::kPrimLogSoftmaxGrad,
     prim::kPrimTile,
 #if ENABLE_D
     prim::kPrimSqrtGrad,
     prim::kPrimClipByNormNoDivSum,
     prim::kLambApplyOptimizerAssign,
     prim::kLambApplyWeightAssign,
+    prim::kSoftmaxGradExt,
+    prim::kSquareSumV1,
 #elif ENABLE_GPU
     prim::kPrimBiasAdd,
     prim::kPrimFusedAdam,
