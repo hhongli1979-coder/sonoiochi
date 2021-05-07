@@ -190,6 +190,15 @@ class DebugServices {
 
   void RemoveWatchpoint(unsigned int id);
 
+
+  void CheckWatchpointsForTensor(std::vector<std::string> *name, std::vector<std::string> *slot, std::vector<int> *condition,  std::vector<unsigned int> *const watchpoint_id,
+                                     std::vector<std::vector<parameter_t>> *const parameters,
+                                     std::vector<int32_t> *const error_codes,
+                                     const std::vector<std::string> &op_overflows,
+                                     const std::vector<std::string> &async_file_pool, std::shared_ptr<TensorData> tensor, const bool init_dbg_suspend,
+                                     const bool step_end, const bool recheck, std::vector<unsigned int> *device_id,
+                                     std::vector<unsigned int> *root_graph_id);
+
   void CheckWatchpoints(std::vector<std::string> *name, std::vector<std::string> *slot, std::vector<int> *condition,
                         std::vector<unsigned int> *const watchpoint_id,
                         std::vector<std::vector<parameter_t>> *parameters, std::vector<int32_t> *error_code,

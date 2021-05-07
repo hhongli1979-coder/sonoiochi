@@ -26,6 +26,8 @@
 #include "backend/session/anf_runtime_algorithm.h"
 #endif
 #include "debug/debugger/tensor_summary.h"
+#include <future>
+#include <thread>
 #ifdef ONLINE_DBG_MODE
 namespace mindspore {
 #endif
@@ -186,6 +188,81 @@ void DebugServices::AddAnalyzedTensorToCache(const bool recheck, const unsigned 
   }
 }
 
+void DebugServices::CheckWatchpointsForTensor(
+  std::vector<std::string> *const name, std::vector<std::string> *const slot, std::vector<int> *const condition,
+  std::vector<unsigned int> *const watchpoint_id, std::vector<std::vector<parameter_t>> *const parameters,
+  std::vector<int32_t> *const error_codes, const std::vector<std::string> &op_overflows,
+  const std::vector<std::string> &async_file_pool, std::shared_ptr<TensorData> tensor, const bool init_dbg_suspend,
+  const bool step_end, const bool recheck, std::vector<unsigned int> *device_id,
+  std::vector<unsigned int> *root_graph_id) {
+  
+  MS_LOG(INFO) << "this thread id: " << std::this_thread::get_id();
+  
+  #ifdef OFFLINE_DBG_MODE
+    // read data in offline mode
+    std::vector<std::shared_ptr<TensorData>> result_list;
+    ReadDumpedTensor(std::vector<std::string>{tensor->GetName()}, std::vector<size_t>{tensor->GetSlot()},
+                     std::vector<unsigned int>{tensor->GetDeviceId()}, std::vector<unsigned
+  int>{tensor->GetIteration()}, std::vector<unsigned int>{tensor->GetRootGraphId()}, async_file_pool, &result_list);
+    tensor = result_list[0];
+    if (!tensor->GetByteSize()) {
+      tensor.reset();
+      return;
+    }
+  #endif
+    const auto tensor_name = tensor->GetName();
+    const auto tensor_name_no_slot = tensor_name.substr(0, tensor_name.find_first_of(':'));
+    const auto tensor_slot = std::to_string(tensor->GetSlot());
+    // no elements to analyze
+    if (tensor->GetByteSize() == 0) return;
+    int tensor_dtype = tensor->GetType();
+    std::vector<watchpoint_t> watchpoints_to_check;
+    std::string qualified_tensor_name;
+    bool previous_iter_tensor_needed = false;
+    // Add do nothing line in case offline debug is off, prevent unused var warning
+    (void)previous_iter_tensor_needed;
+    AddWatchPointsToCheck(init_dbg_suspend, step_end, recheck, tensor_name, tensor_name_no_slot,
+                          &previous_iter_tensor_needed, &qualified_tensor_name, &watchpoints_to_check);
+    // no wp set on current tensor
+    if (watchpoints_to_check.empty()) return;
+    uint32_t num_elements = tensor->GetNumElements();
+  #ifdef OFFLINE_DBG_MODE
+    void *previous_tensor_ptr = GetPrevTensor(tensor, previous_iter_tensor_needed);
+  #else
+    void *previous_tensor_ptr =
+      tensor_loader_->GetPrevTensor(tensor_name) ? tensor_loader_->GetPrevTensor(tensor_name)->GetDataPtr() : nullptr;
+  #endif
+    std::unique_ptr<ITensorSummary> base_summary_ptr;
+    if (!(watchpoints_to_check.size() == 1 && watchpoints_to_check[0].condition.type == IS_OVERFLOW)) {
+      base_summary_ptr = GetSummaryPtr(tensor, previous_tensor_ptr, num_elements, tensor_dtype);
+      if (base_summary_ptr != nullptr) {
+        base_summary_ptr->SummarizeTensor(watchpoints_to_check);
+      }
+    }
+    for (auto &wp : watchpoints_to_check) {
+      bool is_hit = false;
+      int error_code = 0;
+      std::vector<parameter_t> parameter_list = {};
+      if (wp.condition.type == IS_OVERFLOW) {
+        is_hit = (std::find(op_overflows.begin(), op_overflows.end(), tensor_name_no_slot) != op_overflows.end());
+      } else if (base_summary_ptr != nullptr) {
+        auto item = base_summary_ptr->IsWatchpointHit(wp);
+        is_hit = std::get<0>(item);
+        error_code = std::get<1>(item);
+        parameter_list = std::get<2>(item);
+      }
+      AddAnalyzedTensorToCache(recheck, wp.id, tensor_name);
+      if (is_hit || error_code) {
+        std::vector<int>::iterator iter;
+      }
+
+  #ifdef OFFLINE_DBG_MODE
+      // in offline mode remove the need for the data
+      tensor.reset();
+  #endif
+    }
+}
+
 void DebugServices::CheckWatchpoints(std::vector<std::string> *const name, std::vector<std::string> *const slot,
                                      std::vector<int> *const condition, std::vector<unsigned int> *const watchpoint_id,
                                      std::vector<std::vector<parameter_t>> *const parameters,
@@ -199,7 +276,16 @@ void DebugServices::CheckWatchpoints(std::vector<std::string> *const name, std::
   if (watchpoint_table.empty()) return;
   // vector to store execution order of tensors hit
   std::vector<int> exec_order;
+  int tensor_list_size = tensor_list->size();
+  MS_LOG(INFO) << "tensor list size: " << tensor_list_size;
+  std::vector<std::future<void>> tensor_future_vec;
+
   for (auto &tensor : *tensor_list) {
+   
+    tensor_future_vec.push_back(std::async(std::launch::async, &DebugServices::CheckWatchpointsForTensor, this, name, slot, condition,
+                        watchpoint_id, parameters, error_codes, op_overflows, async_file_pool, tensor, init_dbg_suspend,
+                      step_end, recheck, device_id, root_graph_id));
+  /* 
 #ifdef OFFLINE_DBG_MODE
     // read data in offline mode
     std::vector<std::shared_ptr<TensorData>> result_list;
@@ -213,6 +299,9 @@ void DebugServices::CheckWatchpoints(std::vector<std::string> *const name, std::
       continue;
     }
 #endif
+
+    // auto f1 = std::async(std::launch::async,&TensorData::GetName, tensor);
+    // tensor_name_vec.push_back(std::async(std::launch::async,&TensorData::GetName, *&tensor));
     const auto tensor_name = tensor->GetName();
     const auto tensor_name_no_slot = tensor_name.substr(0, tensor_name.find_first_of(':'));
     const auto tensor_slot = std::to_string(tensor->GetSlot());
@@ -280,7 +369,9 @@ void DebugServices::CheckWatchpoints(std::vector<std::string> *const name, std::
     // in offline mode remove the need for the data
     tensor.reset();
 #endif
+*/
   }
+  
 }
 
 #ifdef OFFLINE_DBG_MODE
