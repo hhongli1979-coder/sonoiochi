@@ -31,6 +31,7 @@
 #include "minddata/dataset/engine/datasetops/source/manifest_op.h"
 #include "minddata/dataset/engine/datasetops/source/mindrecord_op.h"
 #include "minddata/dataset/engine/datasetops/source/mnist_op.h"
+#include "minddata/dataset/engine/datasetops/source/places365_op.h"
 #include "minddata/dataset/engine/datasetops/source/random_data_op.h"
 #include "minddata/dataset/engine/datasetops/source/text_file_op.h"
 #include "minddata/dataset/engine/datasetops/source/tf_reader_op.h"
@@ -128,6 +129,15 @@ PYBIND_REGISTER(MnistOp, 1, ([](const py::module *m) {
                     .def_static("get_num_rows", [](const std::string &dir, const std::string &usage) {
                       int64_t count = 0;
                       THROW_IF_ERROR(MnistOp::CountTotalRows(dir, usage, &count));
+                      return count;
+                    });
+                }));
+
+PYBIND_REGISTER(Places365Op, 1, ([](const py::module *m) {
+                  (void)py::class_<Places365Op, DatasetOp, std::shared_ptr<Places365Op>>(*m, "Places365Op")
+                    .def_static("get_num_rows", [](const std::string &dir, const std::string &usage, bool small) {
+                      int64_t count = 0;
+                      THROW_IF_ERROR(Places365Op::CountTotalRows(dir, usage, small, &count));
                       return count;
                     });
                 }));

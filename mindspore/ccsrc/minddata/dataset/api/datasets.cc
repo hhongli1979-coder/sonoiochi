@@ -85,6 +85,7 @@
 #include "minddata/dataset/engine/ir/datasetops/source/album_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/mnist_node.h"
 
+
 // IR leaf nodes disabled for android
 #ifndef ENABLE_ANDROID
 #include "minddata/dataset/engine/ir/datasetops/source/celeba_node.h"
@@ -100,6 +101,7 @@
 #include "minddata/dataset/engine/ir/datasetops/source/minddata_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/tf_record_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/voc_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/places365_node.h"
 #endif
 
 namespace mindspore {
@@ -1132,7 +1134,34 @@ VOCDataset::VOCDataset(const std::vector<char> &dataset_dir, const std::vector<c
   auto ds = std::make_shared<VOCNode>(CharToString(dataset_dir), CharToString(task), CharToString(usage),
                                       MapCharToString(class_indexing), decode, sampler_obj, cache);
   ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
-}  // namespace dataset
+}  
+
+Places365Dataset::Places365Dataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage, bool small,
+                               const std::shared_ptr<Sampler> &sampler, const std::shared_ptr<DatasetCache> &cache) {
+  auto sampler_obj = sampler ? sampler->Parse() : nullptr;
+  auto ds = std::make_shared<Places365Node>(CharToString(dataset_dir), CharToString(usage), small, sampler_obj, cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+Places365Dataset::Places365Dataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage, bool small,
+                               const Sampler *sampler, const std::shared_ptr<DatasetCache> &cache) {
+  auto sampler_obj = sampler ? sampler->Parse() : nullptr;
+  auto ds = std::make_shared<Places365Node>(CharToString(dataset_dir), CharToString(usage), small, sampler_obj, cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+Places365Dataset::Places365Dataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage, bool small,
+                               const std::reference_wrapper<Sampler> sampler,
+                               const std::shared_ptr<DatasetCache> &cache) {
+  auto sampler_obj = sampler.get().Parse();
+  auto ds = std::make_shared<Places365Node>(CharToString(dataset_dir), CharToString(usage), small, sampler_obj, cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+
+
+// namespace dataset
+
+
+
+
 
 RandomDataDataset::RandomDataDataset(const int32_t &total_rows, std::shared_ptr<SchemaObj> schema,
                                      const std::vector<std::vector<char>> &columns_list,
