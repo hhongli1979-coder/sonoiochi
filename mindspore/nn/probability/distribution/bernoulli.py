@@ -18,7 +18,7 @@ from mindspore.ops import operations as P
 from mindspore.ops import composite as C
 from mindspore._checkparam import Validator
 from .distribution import Distribution
-from ._utils.utils import check_prob, check_distribution_name, clamp_probs
+from ._utils.utils import check_prob, check_distribution_name, clamp_probs, logits_to_probs, probs_to_logits
 from ._utils.custom_ops import exp_generic, log_generic
 
 
@@ -122,20 +122,29 @@ class Bernoulli(Distribution):
 
     def __init__(self,
                  probs=None,
+                 logits=None,
                  seed=None,
                  dtype=mstype.int32,
                  name="Bernoulli"):
         """
         Constructor of Bernoulli.
         """
+        if (probs is not None) and (logits is not None):
+            raise ValueError(
+                f'Only one of logits or probs should be specified')
+
         param = dict(locals())
-        param['param_dict'] = {'probs': probs}
+        if logits is not None:
+            param['param_dict'] = {'logits': logits}
+        else:
+            param['param_dict'] = {'probs': probs}
         valid_dtype = mstype.int_type + mstype.uint_type + mstype.float_type
         Validator.check_type_name(
             "dtype", dtype, valid_dtype, type(self).__name__)
         super(Bernoulli, self).__init__(seed, dtype, name, param)
 
         self._probs = self._add_parameter(probs, 'probs')
+        self._logits = self._add_parameter(logits, 'logits')
         if self._probs is not None:
             check_prob(self.probs)
 
@@ -154,7 +163,7 @@ class Bernoulli(Distribution):
 
     def extend_repr(self):
         if self.is_scalar_batch:
-            s = f'probs = {self.probs}'
+            s = f'probs = {self.probs}, logits = {self._logits}'
         else:
             s = f'batch_shape = {self._broadcast_shape}'
         return s
@@ -167,54 +176,68 @@ class Bernoulli(Distribution):
         """
         return self._probs
 
+    @property
+    def logits(self):
+        """
+        Return the logit of the probability of that the outcome is 1
+        after casting to dtype.
+        """
+        return self._logits
+
     def _get_dist_type(self):
         return "Bernoulli"
 
-    def _get_dist_args(self, probs1=None):
+    def _get_dist_args(self, probs1=None, logits=None):
         if probs1 is not None:
             self.checktensor(probs1, 'probs')
         else:
             probs1 = self.probs
-        return (probs1,)
 
-    def _mean(self, probs1=None):
+        if logits is not None:
+            self.checktensor(logits, 'logits')
+        else:
+            logits = self.logits
+
+        return (probs1, logits)
+
+    def _mean(self, probs1=None, logits=None):
         r"""
         .. math::
             MEAN(B) = probs1
         """
-        probs1 = self._check_param_type(probs1)
+        probs1 = self._probs_parameter(probs1, logits)
         return probs1
 
-    def _mode(self, probs1=None):
+    def _mode(self, probs1=None, logits=None):
         r"""
         .. math::
             MODE(B) = 1 if probs1 > 0.5 else = 0
         """
-        probs1 = self._check_param_type(probs1)
+        probs1 = self._probs_parameter(probs1, logits)
         zeros = self.fill(self.dtype, self.shape(probs1), 0.0)
         ones = self.fill(self.dtype, self.shape(probs1), 1.0)
         comp = self.less(0.5, probs1)
         return self.select(comp, ones, zeros)
 
-    def _var(self, probs1=None):
+    def _var(self, probs1=None, logits=None):
         r"""
         .. math::
             VAR(B) = probs1 * probs0
         """
-        probs1 = self._check_param_type(probs1)
+        probs1 = self._probs_parameter(probs1, logits)
         probs0 = 1.0 - probs1
         return self.exp(self.log(probs0) + self.log(probs1))
 
-    def _entropy(self, probs1=None):
+    def _entropy(self, probs1=None, logits=None):
         r"""
         .. math::
             H(B) = -probs0 * \log(probs0) - probs1 * \log(probs1)
         """
-        probs1 = self._check_param_type(probs1)
+        probs1 = self._probs_parameter(probs1, logits)
         probs0 = 1.0 - probs1
         return -(probs0 * self.log(probs0)) - (probs1 * self.log(probs1))
 
-    def _cross_entropy(self, dist, probs1_b, probs1=None):
+    def _cross_entropy(self, dist, probs1_b, probs1=None, logits=None):
         """
         Evaluate cross entropy between Bernoulli distributions.
 
@@ -224,9 +247,9 @@ class Bernoulli(Distribution):
             probs1_a (Tensor): `probs1` of distribution a. Default: self.probs.
         """
         check_distribution_name(dist, 'Bernoulli')
-        return self._entropy(probs1) + self._kl_loss(dist, probs1_b, probs1)
+        return self._entropy(probs1, logits) + self._kl_loss(dist, probs1_b, probs1, logits)
 
-    def _log_prob(self, value, probs1=None):
+    def _log_prob(self, value, probs1=None, logits=None):
         r"""
         Log probability mass function of Bernoulli distributions.
 
@@ -240,14 +263,14 @@ class Bernoulli(Distribution):
         """
         value = self._check_value(value, 'value')
         value = self.cast(value, self.parameter_type)
-        probs1 = self._check_param_type(probs1)
+        probs1 = self._probs_parameter(probs1, logits)
 
         # clamp value for numerical stability
         probs1 = clamp_probs(probs1)
         probs0 = 1.0 - probs1
         return self.log(probs1) * value + self.log(probs0) * (1.0 - value)
 
-    def _cdf(self, value, probs1=None):
+    def _cdf(self, value, probs1=None, logits=None):
         r"""
         Cumulative distribution function (cdf) of Bernoulli distributions.
 
@@ -263,7 +286,7 @@ class Bernoulli(Distribution):
         value = self._check_value(value, 'value')
         value = self.cast(value, self.parameter_type)
         value = self.floor(value)
-        probs1 = self._check_param_type(probs1)
+        probs1 = self._probs_parameter(probs1, logits)
         broadcast_shape_tensor = value * probs1
         value = self.broadcast(value, broadcast_shape_tensor)
         probs0 = self.broadcast((1.0 - probs1), broadcast_shape_tensor)
@@ -276,7 +299,7 @@ class Bernoulli(Distribution):
         less_than_zero = self.select(comp_zero, zeros, probs0)
         return self.select(comp_one, less_than_zero, ones)
 
-    def _kl_loss(self, dist, probs1_b, probs1=None):
+    def _kl_loss(self, dist, probs1_b, probs1=None, logits=None):
         r"""
         Evaluate bernoulli-bernoulli kl divergence, i.e. KL(a||b).
 
@@ -292,12 +315,12 @@ class Bernoulli(Distribution):
         check_distribution_name(dist, 'Bernoulli')
         probs1_b = self._check_value(probs1_b, 'probs1_b')
         probs1_b = self.cast(probs1_b, self.parameter_type)
-        probs1_a = self._check_param_type(probs1)
+        probs1_a = self._probs_parameter(probs1, logits)
         probs0_a = 1.0 - probs1_a
         probs0_b = 1.0 - probs1_b
         return probs1_a * self.log(probs1_a / probs1_b) + probs0_a * self.log(probs0_a / probs0_b)
 
-    def _sample(self, shape=(), probs1=None):
+    def _sample(self, shape=(), probs1=None, logits=None):
         """
         Sampling.
 
@@ -309,7 +332,7 @@ class Bernoulli(Distribution):
             Tensor, shape is shape + batch_shape.
         """
         shape = self.checktuple(shape, 'shape')
-        probs1 = self._check_param_type(probs1)
+        probs1 = self._probs_parameter(probs1, logits)
         origin_shape = shape + self.shape(probs1)
         if origin_shape == ():
             sample_shape = (1,)
@@ -323,3 +346,41 @@ class Bernoulli(Distribution):
         if origin_shape == ():
             value = self.squeeze(value)
         return value
+
+    def _probs_parameter(self, probs1=None, logits=None):
+        """
+        Return the probs of outcome being one.
+        If self._probs is None and self._logits is not, compute probs from logits.
+        """
+        if probs1 is not None:
+            self.checktensor(probs1, 'probs')
+        else:
+            probs1 = self.probs
+
+        if logits is not None:
+            self.checktensor(logits, 'logits')
+        else:
+            logits = self.logits
+
+        if (probs1 is None) and (logits is not None):
+            return logits_to_probs(logits, True)
+        return probs1
+
+    def _logits_parameter(self, probs1=None, logits=None):
+        """
+        Return the logit of the probs of outcome being one.
+        If self._probs is not None and self._logits is None, compute logits from probs.
+        """
+        if probs1 is not None:
+            self.checktensor(probs1, 'probs')
+        else:
+            probs1 = self.probs
+
+        if logits is not None:
+            self.checktensor(logits, 'logits')
+        else:
+            logits = self.logits
+
+        if (logits is None) and (probs1 is not None):
+            return probs_to_logits(probs1, True)
+        return logits
