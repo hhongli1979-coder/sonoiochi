@@ -14,14 +14,14 @@
 # limitations under the License.
 # ============================================================================
 
-if [ $# != 1 ]
+if [ $# != 2 ]
 then
     echo "=============================================================================================================="
     echo "Please run the script as: "
     echo "bash scripts/run_standalone_train.sh [DATASET]"
-    echo "for example: bash run_standalone_train.sh /path/to/data/"
+    echo "for example: bash run_standalone_train.sh /path/to/data/ /path/to/config/"
     echo "=============================================================================================================="
 fi
 
 export DEVICE_ID=0
-python train.py --data_url=$1 > train.log 2>&1 &
+python train.py --data_path=$1 --config_path=$2 --output_path './output' > train.log 2>&1 &
