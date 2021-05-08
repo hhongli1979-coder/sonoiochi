@@ -15,12 +15,14 @@
  */
 
 #include "tools/optimizer/graph/unify_format_pass.h"
+#include <queue>
+#include <set>
 #include <unordered_map>
 #include <utility>
 #include "ops/op_utils.h"
 #include "src/common/common.h"
 #include "src/common/utils.h"
-#include "tools/anf_exporter/anf_exporter.h"
+#include "tools/common/tensor_util.h"
 
 using mindspore::lite::NCHW_SHAPE;
 namespace mindspore {
@@ -36,6 +38,173 @@ bool IsSpecialType(const CNodePtr &cnode) {
     return true;
   }
   return false;
+}
+
+STATUS FindAreaSurroundedByTranspose(const FuncGraphPtr &func_graph, const CNodePtr &root_node,
+                                     std::set<CNodePtr> *in_nodes, std::set<CNodePtr> *out_nodes,
+                                     std::set<CNodePtr> *middle_nodes) {
+  MS_ASSERT(func_graph != nullptr && root_node != nullptr);
+  MS_ASSERT(in_nodes != nullptr && out_nodes != nullptr && middle_nodes != nullptr);
+  std::queue<CNodePtr> queue_nodes;
+  queue_nodes.push(root_node);
+  std::queue<bool> is_pre_nodes;
+  is_pre_nodes.push(true);
+  while (!queue_nodes.empty()) {
+    auto cur_node = queue_nodes.front();
+    auto is_pre_node = is_pre_nodes.front();
+    queue_nodes.pop();
+    is_pre_nodes.pop();
+    if (CheckPrimitiveType(cur_node, prim::kPrimTranspose)) {
+      if (is_pre_node) {
+        in_nodes->insert(cur_node);
+      } else {
+        out_nodes->insert(cur_node);
+        continue;
+      }
+    }
+    if (middle_nodes->find(cur_node) != middle_nodes->end()) {
+      continue;
+    }
+    if (in_nodes->find(cur_node) == in_nodes->end()) {
+      middle_nodes->insert(cur_node);
+      // insert pre nodes.
+      auto origin_inputs = cur_node->inputs();
+      lite::RemoveIfDepend(cur_node);
+      for (size_t i = 1; i < cur_node->size(); ++i) {
+        if (!utils::isa<CNodePtr>(cur_node->input(i))) {
+          continue;
+        }
+        auto cur_node_input = cur_node->input(i)->cast<CNodePtr>();
+        if (middle_nodes->find(cur_node_input) != middle_nodes->end() ||
+            in_nodes->find(cur_node_input) != in_nodes->end()) {
+          continue;
+        }
+        queue_nodes.push(cur_node_input);
+        is_pre_nodes.push(true);
+      }
+      if (CheckIsAllInputsParam(cur_node)) {
+        in_nodes->insert(cur_node);
+      }
+      cur_node->set_inputs(origin_inputs);
+    }
+    // insert post nodes
+    auto cur_node_users = func_graph->manager()->node_users()[cur_node];
+    for (auto &cur_node_user : cur_node_users) {
+      if (!utils::isa<CNodePtr>(cur_node_user.first)) {
+        MS_LOG(ERROR) << "post node is not cnode.";
+        return lite::RET_ERROR;
+      }
+      auto cur_node_post = cur_node_user.first->cast<CNodePtr>();
+      if (middle_nodes->find(cur_node_post) != middle_nodes->end() ||
+          out_nodes->find(cur_node_post) != out_nodes->end()) {
+        continue;
+      }
+      queue_nodes.push(cur_node_post);
+      is_pre_nodes.push(false);
+    }
+    if (cur_node_users.empty()) {
+      out_nodes->insert(cur_node);
+    }
+  }
+  return lite::RET_OK;
+}
+
+bool JudgeCanOptimizerForMultiOp(const FuncGraphPtr &func_graph, const std::set<CNodePtr> &in_nodes,
+                                 const std::set<CNodePtr> &out_nodes, const std::set<CNodePtr> &middle_nodes) {
+  MS_ASSERT(func_graph != nullptr);
+  for (auto &in_cnode : in_nodes) {
+    std::vector<int> perm;
+    if (!CheckPrimitiveType(in_cnode, prim::kPrimTranspose) || GetTransposePerm(in_cnode, &perm) != lite::RET_OK ||
+        perm != NH2NC) {
+      return false;
+    }
+  }
+  for (auto &out_cnode : out_nodes) {
+    std::vector<int> perm;
+    if (!CheckPrimitiveType(out_cnode, prim::kPrimTranspose) || GetTransposePerm(out_cnode, &perm) != lite::RET_OK ||
+        perm != NC2NH) {
+      return false;
+    }
+  }
+  auto &dynamic_ops = GetDynamicFormatOpList();
+  TransposeStrategy transpose_strategy;
+  for (auto &middle_cnode : middle_nodes) {
+    if (IsSpecialType(middle_cnode)) {
+      continue;
+    }
+    auto middle_node_prim = GetValueNode<PrimitivePtr>(middle_cnode->input(0));
+    if (!lite::IsContain(dynamic_ops, middle_node_prim->name()) ||
+        !transpose_strategy.CanChangeOpAxis(func_graph, middle_cnode)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+void ConvertNcTensor2Nh(const FuncGraphPtr &func_graph, const CNodePtr &cnode, size_t index, FmkType fmk_type,
+                        bool train_flag) {
+  MS_ASSERT(cnode != nullptr);
+  if (utils::isa<CNodePtr>(cnode->input(index))) {
+    return;
+  }
+  lite::DataInfo data_info;
+  int status;
+  if (utils::isa<ParameterPtr>(cnode->input(index))) {
+    status = lite::FetchDataFromParameterNode(cnode, index, fmk_type, train_flag, &data_info);
+  } else {
+    status = lite::FetchDataFromValueNode(cnode, index, fmk_type, train_flag, &data_info);
+  }
+  if (status != lite::RET_OK) {
+    return;
+  }
+  if (data_info.shape_.empty() ||
+      (data_info.data_type_ != kNumberTypeFloat32 && data_info.data_type_ != kNumberTypeFloat)) {
+    return;
+  }
+  std::vector<int> new_shape;
+  if (data_info.shape_.size() == 1) {
+    new_shape = {1, 1, 1, data_info.shape_[0]};
+  } else if (data_info.shape_.size() == 2) {
+    new_shape = {1, 1, data_info.shape_[0], data_info.shape_[1]};
+  } else if (data_info.shape_.size() == 3) {
+    new_shape = {1, data_info.shape_[0], data_info.shape_[1], data_info.shape_[2]};
+  }
+  auto size = data_info.data_.size() / sizeof(float);
+  std::vector<float> new_data(size);
+  auto new_data_ptr = static_cast<float *>(new_data.data());
+  auto nchw_data = reinterpret_cast<float *>(data_info.data_.data());
+  // nchw to nhwc
+  auto batch = new_shape[lite::NCHW_N];
+  auto channel = new_shape[lite::NCHW_C];
+  auto area = new_shape[lite::NCHW_H] * new_shape[lite::NCHW_W];
+  for (auto i = 0; i < batch; i++) {
+    float *src_batch = nchw_data + i * channel * area;
+    float *dst_batch = new_data_ptr + i * channel * area;
+    for (int j = 0; j < area; ++j) {
+      float *src_area = src_batch + i;
+      float *dst_area = dst_batch + i * channel;
+      for (int k = 0; k < channel; ++k) {
+        dst_area[k] = src_area[k * area];
+      }
+    }
+  }
+  auto param_node = func_graph->add_parameter();
+  param_node->set_name(cnode->input(index)->fullname_with_scope());
+  std::vector<int64_t> shape_vec{new_shape[0], new_shape[2], new_shape[3], new_shape[1]};
+  auto tensor_info = lite::CreateTensorInfo(new_data.data(), size * sizeof(float), shape_vec, kNumberTypeFloat32);
+  if (tensor_info == nullptr) {
+    MS_LOG(ERROR) << "Create tensor info failed";
+    return;
+  }
+  status = lite::InitParameterFromTensorInfo(param_node, tensor_info);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "init parameter from tensor info failed";
+    return;
+  }
+  auto tr = func_graph->manager()->Transact();
+  tr.SetEdge(cnode, index, param_node);
+  tr.Commit();
+  return;
 }
 }  // namespace
 
@@ -79,7 +248,7 @@ bool UnifyFormatPass::TransTransFusion(const FuncGraphPtr &func_graph, const CNo
     return false;
   }
   std::vector<int> post_perm;
-  if (GetTransposePerm(cnode->input(2), &post_perm) != lite::RET_OK) {
+  if (GetTransposePerm(cnode, &post_perm) != lite::RET_OK) {
     MS_LOG(ERROR) << "get tanspose perm failed.";
     return false;
   }
@@ -89,7 +258,7 @@ bool UnifyFormatPass::TransTransFusion(const FuncGraphPtr &func_graph, const CNo
   if (pre_cnode == nullptr) {
     return false;
   }
-  if (GetTransposePerm(pre_cnode->input(2), &pre_perm) != lite::RET_OK) {
+  if (GetTransposePerm(pre_cnode, &pre_perm) != lite::RET_OK) {
     MS_LOG(ERROR) << "get tanspose perm failed.";
     return false;
   }
@@ -106,7 +275,7 @@ STATUS UnifyFormatPass::PostTransposeFusion(const FuncGraphPtr &func_graph, cons
     return lite::RET_OK;
   }
   std::vector<int> cur_perm;
-  if (GetTransposePerm(cnode->input(2), &cur_perm) != lite::RET_OK) {
+  if (GetTransposePerm(cnode, &cur_perm) != lite::RET_OK) {
     MS_LOG(ERROR) << "get transpose perm failed.";
     return lite::RET_ERROR;
   }
@@ -116,7 +285,7 @@ STATUS UnifyFormatPass::PostTransposeFusion(const FuncGraphPtr &func_graph, cons
     if (CheckPrimitiveType(post_node, prim::kPrimTranspose)) {
       std::vector<int> post_trans_perm;
       auto post_trans_node = post_node->cast<CNodePtr>();
-      if (GetTransposePerm(post_trans_node->input(2), &post_trans_perm) != lite::RET_OK) {
+      if (GetTransposePerm(post_trans_node, &post_trans_perm) != lite::RET_OK) {
         MS_LOG(ERROR) << "get post transpose node perm failed.";
         return lite::RET_ERROR;
       }
@@ -218,7 +387,7 @@ STATUS UnifyFormatPass::InsertPreTransNode(const FuncGraphPtr &func_graph, const
   MS_ASSERT(trans_insert_info != nullptr);
   TransTypePair trans_info;
   auto origin_inputs = cnode->inputs();
-  lite::AnfExporter::RemoveIfMakeTuple(cnode);
+  lite::RemoveIfMakeTuple(cnode);
   RemoveIfMonad(cnode);
   if (!transpose_strategy_.CanFusionIfInsert(func_graph, cnode, &trans_info, trans_insert_info)) {
     cnode->set_inputs(origin_inputs);
@@ -366,14 +535,11 @@ STATUS UnifyFormatPass::HandleGraphNode(const FuncGraphPtr &func_graph, const CN
   prim->AddAttr(kTransDone, MakeValue<bool>(true));
   TransTypePair trans_info;
   GetTransNodeFormatType(cnode, &trans_info);
-  if (!need_reset_ && (trans_info.pre_ == kNONE || trans_info.post_ == kNONE)) {
-    if (TransTransFusion(func_graph, cnode)) {
+  if (trans_info.pre_ == kNONE || trans_info.post_ == kNONE) {
+    if (!need_reset_ && TransTransFusion(func_graph, cnode)) {
       return lite::RET_OK;
     }
-    std::unordered_map<AnfNodePtr, AnfNodePtr> match;
-    PreProcessFowardInsert(func_graph, cnode, &match);
     auto status = node_infer_shape_.InferShape(cnode);
-    PostProcessFowardInsert(func_graph, cnode, match);
     if (status != lite::RET_OK && status != lite::RET_INFER_INVALID) {
       MS_LOG(ERROR) << "infer shape failed: " << cnode->fullname_with_scope();
       return lite::RET_ERROR;
@@ -382,8 +548,6 @@ STATUS UnifyFormatPass::HandleGraphNode(const FuncGraphPtr &func_graph, const CN
   }
   auto before_perm = trans_info.pre_ == kNHWC2NCHW ? NH2NC : NC2NH;
   auto after_perm = trans_info.post_ == kNCHW2NHWC ? NC2NH : NH2NC;
-  std::unordered_map<AnfNodePtr, AnfNodePtr> match;
-  PreProcessFowardInsert(func_graph, cnode, &match);
   if (InsertPreTransNode(func_graph, cnode, before_perm) != lite::RET_OK) {
     MS_LOG(ERROR) << "insert pre node failed." << cnode->fullname_with_scope();
     return lite::RET_ERROR;
@@ -393,7 +557,6 @@ STATUS UnifyFormatPass::HandleGraphNode(const FuncGraphPtr &func_graph, const CN
     MS_LOG(ERROR) << "infer shape failed.";
     return lite::RET_ERROR;
   }
-  PostProcessFowardInsert(func_graph, cnode, match);
   if (InsertPostTransNode(func_graph, cnode, after_perm) != lite::RET_OK) {
     MS_LOG(ERROR) << "insert post node failed." << cnode->fullname_with_scope();
     return lite::RET_ERROR;
@@ -401,57 +564,68 @@ STATUS UnifyFormatPass::HandleGraphNode(const FuncGraphPtr &func_graph, const CN
   return lite::RET_OK;
 }
 
-void UnifyFormatPass::PreProcessFowardInsert(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
-                                             std::unordered_map<AnfNodePtr, AnfNodePtr> *match) {
-  MS_ASSERT(func_graph != nullptr && cnode != nullptr);
-  auto graph_name = GetValue<std::string>(func_graph->get_attr("graph_name"));
-  if (sub_inputs_map_.find(graph_name) == sub_inputs_map_.end()) {
-    return;
-  }
+STATUS UnifyFormatPass::HandleGraphMultiNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
+                                             std::set<CNodePtr> *visit_transposes) {
+  MS_ASSERT(func_graph != nullptr && cnode != nullptr && visit_transposes != nullptr);
   auto manager = func_graph->manager();
   MS_ASSERT(manager != nullptr);
-  auto tr = manager->Transact();
-  for (size_t i = 1; i < cnode->size(); ++i) {
-    if (sub_inputs_map_[graph_name].find(cnode->input(i)) == sub_inputs_map_[graph_name].end()) {
+  std::set<CNodePtr> middle_nodes;
+  std::set<CNodePtr> in_nodes;
+  std::set<CNodePtr> out_nodes;
+  auto status = FindAreaSurroundedByTranspose(func_graph, cnode, &in_nodes, &out_nodes, &middle_nodes);
+  if (status != lite::RET_OK) {
+    MS_LOG(ERROR) << "find an area surrounded by transpose failed.";
+    return status;
+  }
+  for (auto &in_cnode : in_nodes) {
+    if (CheckPrimitiveType(in_cnode, prim::kPrimTranspose)) {
+      visit_transposes->insert(in_cnode);
+    }
+  }
+  if (!JudgeCanOptimizerForMultiOp(func_graph, in_nodes, out_nodes, middle_nodes)) {
+    return lite::RET_NO_CHANGE;
+  }
+  auto node_list = TopoSort(func_graph->get_return());
+  std::vector<CNodePtr> middle_ops_vec;
+  for (auto &node : node_list) {
+    if (!utils::isa<CNodePtr>(node)) {
       continue;
     }
-    match->insert(std::make_pair(sub_inputs_map_[graph_name][cnode->input(i)], cnode->input(i)));
-    tr.SetEdge(cnode, i, sub_inputs_map_[graph_name][cnode->input(i)]);
-    tr.Commit();
-  }
-}
-
-void UnifyFormatPass::PostProcessFowardInsert(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
-                                              const std::unordered_map<AnfNodePtr, AnfNodePtr> &match) {
-  MS_ASSERT(func_graph != nullptr && cnode != nullptr);
-  if (match.empty()) {
-    return;
-  }
-  auto manager = func_graph->manager();
-  MS_ASSERT(manager != nullptr);
-  auto tr = manager->Transact();
-  for (size_t i = 1; i < cnode->size(); ++i) {
-    if (match.find(cnode->input(i)) != match.end()) {
-      tr.SetEdge(cnode, i, match.at(cnode->input(i)));
-      tr.Commit();
-    }
-    if (CheckPrimitiveType(cnode->input(i), prim::kPrimTranspose)) {
-      auto trans_cnode = cnode->input(i)->cast<CNodePtr>();
-      for (size_t j = 1; j < trans_cnode->size(); ++j) {
-        if (match.find(trans_cnode->input(j)) == match.end()) {
-          continue;
-        }
-        tr.SetEdge(trans_cnode, j, match.at(trans_cnode->input(j)));
-        tr.Commit();
-      }
+    if (middle_nodes.find(node->cast<CNodePtr>()) != middle_nodes.end()) {
+      middle_ops_vec.push_back(node->cast<CNodePtr>());
+      middle_nodes.erase(node->cast<CNodePtr>());
     }
   }
+  for (auto &in_cnode : in_nodes) {
+    manager->Replace(in_cnode, in_cnode->input(1));
+  }
+  for (auto &out_cnode : out_nodes) {
+    manager->Replace(out_cnode, out_cnode->input(1));
+  }
+  for (auto &middle_cnode : middle_ops_vec) {
+    if (IsSpecialType(middle_cnode)) {
+      continue;
+    }
+    for (size_t i = 1; i < middle_cnode->size(); ++i) {
+      ConvertNcTensor2Nh(func_graph, middle_cnode, i, fmk_type_, train_flag_);
+    }
+    status = transpose_strategy_.ChangeOpAxis(func_graph, middle_cnode);
+    if (status != lite::RET_OK) {
+      MS_LOG(ERROR) << "change op attr failed.";
+      return lite::RET_ERROR;
+    }
+    status = node_infer_shape_.InferShape(middle_cnode);
+    if (status != lite::RET_OK && status != lite::RET_INFER_INVALID) {
+      MS_LOG(ERROR) << "infer shape failed.";
+      return lite::RET_ERROR;
+    }
+  }
+  return lite::RET_OK;
 }
 
 void UnifyFormatPass::SetSubGraphInput(const CNodePtr &cnode, const FuncGraphPtr &sub_graph) {
   MS_ASSERT(cnode != nullptr && sub_graph != nullptr);
-  auto subgraph_name = GetValue<std::string>(sub_graph->get_attr("graph_name"));
-  sub_inputs_map_[subgraph_name] = {};
+  sub_inputs_map_[sub_graph] = {};
   auto sub_inputs = sub_graph->get_inputs();
   for (auto &node : sub_inputs) {
     auto param_node = node->cast<ParameterPtr>();
@@ -461,19 +635,52 @@ void UnifyFormatPass::SetSubGraphInput(const CNodePtr &cnode, const FuncGraphPtr
     node_name = node_name.substr(0, last_underline);
     last_underline = node_name.find_last_of("_");
     auto index = std::stoi(node_name.substr(last_underline + 1)) + 3;
-    if (utils::isa<CNodePtr>(cnode->input(index)) && CheckPrimitiveType(cnode->input(index), prim::kPrimTranspose)) {
-      std::vector<int> shape = {-1};
-      auto trans_cnode = cnode->input(index)->cast<CNodePtr>();
+    param_node->set_abstract(GetCNodeInputAbstract(cnode, index)->Clone());
+    if (utils::isa<CNodePtr>(cnode->input(index))) {
+      ShapeVector shape_vec = {-1};
+      auto out_cnode = cnode->input(index)->cast<CNodePtr>();
       MS_ASSERT(trans_cnode != nullptr);
-      auto trans_prim = GetValueNode<PrimitivePtr>(trans_cnode->input(0));
-      if (trans_prim->GetAttr(kInferDone) != nullptr && GetValue<bool>(trans_prim->GetAttr(kInferDone))) {
-        shape = node_infer_shape_.GetInputShape(cnode, index);
+      auto out_prim = GetValueNode<PrimitivePtr>(out_cnode->input(0));
+      if (out_prim->GetAttr(kInferDone) == nullptr || !GetValue<bool>(out_prim->GetAttr(kInferDone))) {
+        param_node->abstract()->set_shape(std::make_shared<abstract::Shape>(shape_vec));
       }
-      auto type = trans_cnode->abstract()->cast<abstract::AbstractTensorPtr>()->element()->GetTypeTrack();
-      std::vector<int64_t> shape_vec(shape.begin(), shape.end());
-      param_node->set_abstract(std::make_shared<abstract::AbstractTensor>(type, shape_vec));
     } else {
-      sub_inputs_map_[subgraph_name][node] = cnode->input(index);
+      lite::DataInfo data_info;
+      if (utils::isa<ParameterPtr>(cnode->input(index))) {
+        if (cnode->input(index)->cast<ParameterPtr>()->has_default()) {
+          param_node->set_default_param(cnode->input(index)->cast<ParameterPtr>()->default_param());
+          sub_inputs_map_[sub_graph].push_back(param_node);
+        }
+        continue;
+      }
+      auto status = lite::FetchDataFromValueNode(cnode, index, fmk_type_, train_flag_, &data_info);
+      if (status != lite::RET_OK) {
+        continue;
+      }
+      ShapeVector shape_vec(data_info.shape_.begin(), data_info.shape_.end());
+      if (data_info.data_.empty()) {
+        param_node->set_default_param(std::make_shared<tensor::Tensor>((TypeId)data_info.data_type_, shape_vec));
+      } else {
+        param_node->set_default_param(std::make_shared<tensor::Tensor>((TypeId)data_info.data_type_, shape_vec,
+                                                                       data_info.data_.data(), data_info.data_.size()));
+      }
+      sub_inputs_map_[sub_graph].push_back(param_node);
+    }
+  }
+}
+
+void UnifyFormatPass::ResetSubGraphInput() {
+  for (auto iter = sub_inputs_map_.begin(); iter != sub_inputs_map_.end(); ++iter) {
+    auto &sub_graph = iter->first;
+    auto &sub_inputs = iter->second;
+    auto manager = sub_graph->manager();
+    MS_ASSERT(manager != nullptr);
+    for (auto &sub_input : sub_inputs) {
+      auto param_node = sub_graph->add_parameter();
+      MS_ASSERT(param_node != nullptr);
+      param_node->set_abstract(sub_input->abstract()->Clone());
+      param_node->set_name(sub_input->name());
+      manager->Replace(sub_input, param_node);
     }
   }
 }
@@ -482,8 +689,8 @@ void UnifyFormatPass::SetSubGraphOutput(const CNodePtr &cnode, const FuncGraphPt
   MS_ASSERT(cnode != nullptr && sub_graph != nullptr);
   auto return_node = sub_graph->get_return();
   auto origin_input = return_node->inputs();
-  lite::AnfExporter::RemoveIfDepend(return_node);
-  lite::AnfExporter::RemoveIfMakeTuple(return_node);
+  lite::RemoveIfDepend(return_node);
+  lite::RemoveIfMakeTuple(return_node);
   for (size_t i = 1; i < return_node->size(); ++i) {
     if (!CheckPrimitiveType(return_node->input(i), prim::kPrimTranspose)) {
       continue;
@@ -511,8 +718,8 @@ void UnifyFormatPass::SetSubGraphAbstract(const CNodePtr &cnode, const FuncGraph
   MS_ASSERT(cnode != nullptr && sub_graph != nullptr);
   auto return_node = sub_graph->get_return();
   auto origin_inputs = return_node->inputs();
-  lite::AnfExporter::RemoveIfDepend(return_node);
-  lite::AnfExporter::RemoveIfMakeTuple(return_node);
+  lite::RemoveIfDepend(return_node);
+  lite::RemoveIfMakeTuple(return_node);
   AbstractBasePtrList abstract_list;
   bool infer_done = true;
   for (size_t i = 1; i < return_node->size(); ++i) {
@@ -576,13 +783,6 @@ bool UnifyFormatPass::BasicProcess(const FuncGraphPtr &func_graph, bool main_gra
       }
     }
     if (CheckPrimitiveType(node, prim::kPrimIf) || CheckPrimitiveType(node, prim::kPrimWhile)) {
-      auto origin_inputs = cnode->inputs();
-      for (size_t i = 3; i < cnode->size(); ++i) {
-        if (sub_inputs_map_.find(graph_name) != sub_inputs_map_.end() &&
-            sub_inputs_map_[graph_name].find(cnode->input(i)) != sub_inputs_map_[graph_name].end()) {
-          cnode->set_input(i, sub_inputs_map_[graph_name][cnode->input(i)]);
-        }
-      }
       auto sub_func_graph = GetValueNode<FuncGraphPtr>(cnode->input(1));
       if (sub_func_graph == nullptr) {
         lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
@@ -600,7 +800,6 @@ bool UnifyFormatPass::BasicProcess(const FuncGraphPtr &func_graph, bool main_gra
       (void)BasicProcess(sub_func_graph, false);
       SetSubGraphOutput(cnode, sub_func_graph);
       SetSubGraphAbstract(cnode, sub_func_graph);
-      cnode->set_inputs(origin_inputs);
       continue;
     }
     status = HandleGraphNode(func_graph, cnode);
@@ -630,13 +829,6 @@ bool UnifyFormatPass::DecreaseTransposeForSingleOp(const FuncGraphPtr &func_grap
       continue;
     }
     if (CheckPrimitiveType(node, prim::kPrimIf) || CheckPrimitiveType(node, prim::kPrimWhile)) {
-      auto origin_inputs = cnode->inputs();
-      for (size_t i = 3; i < cnode->size(); ++i) {
-        if (sub_inputs_map_.find(graph_name) != sub_inputs_map_.end() &&
-            sub_inputs_map_[graph_name].find(cnode->input(i)) != sub_inputs_map_[graph_name].end()) {
-          cnode->set_input(i, sub_inputs_map_[graph_name][cnode->input(i)]);
-        }
-      }
       auto sub_func_graph = GetValueNode<FuncGraphPtr>(cnode->input(1));
       if (sub_func_graph == nullptr) {
         lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
@@ -654,7 +846,6 @@ bool UnifyFormatPass::DecreaseTransposeForSingleOp(const FuncGraphPtr &func_grap
       (void)DecreaseTransposeForSingleOp(sub_func_graph);
       SetSubGraphOutput(cnode, sub_func_graph);
       SetSubGraphAbstract(cnode, sub_func_graph);
-      cnode->set_inputs(origin_inputs);
       continue;
     }
     auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
@@ -673,6 +864,49 @@ bool UnifyFormatPass::DecreaseTransposeForSingleOp(const FuncGraphPtr &func_grap
     auto after_perm = trans_insert_info.post_ == kNHWC2NCHW ? NH2NC : NC2NH;
     if (InsertPostTransNode(func_graph, cnode, after_perm) != lite::RET_OK) {
       MS_LOG(ERROR) << "insert post node failed." << cnode->fullname_with_scope();
+      return false;
+    }
+  }
+  return true;
+}
+
+bool UnifyFormatPass::DecreaseTransposeForMultiOp(const FuncGraphPtr &func_graph) {
+  MS_ASSERT(func_graph != nullptr);
+  auto manager = Manage(func_graph, true);
+  if (manager == nullptr) {
+    MS_LOG(ERROR) << "manager is nullptr.";
+    return false;
+  }
+  auto node_list = TopoSort(func_graph->get_return());
+  std::set<CNodePtr> visit_transposes;
+  for (auto &node : node_list) {
+    if (!utils::isa<CNodePtr>(node)) {
+      continue;
+    }
+    auto cnode = node->cast<CNodePtr>();
+    if (IsSpecialType(cnode) || visit_transposes.find(cnode) != visit_transposes.end()) {
+      continue;
+    }
+    if (CheckPrimitiveType(node, prim::kPrimIf) || CheckPrimitiveType(node, prim::kPrimWhile)) {
+      auto sub_func_graph = GetValueNode<FuncGraphPtr>(cnode->input(1));
+      if (sub_func_graph == nullptr) {
+        return false;
+      }
+      (void)DecreaseTransposeForMultiOp(sub_func_graph);
+      sub_func_graph = GetValueNode<FuncGraphPtr>(cnode->input(2));
+      if (sub_func_graph == nullptr) {
+        return false;
+      }
+      (void)DecreaseTransposeForMultiOp(sub_func_graph);
+    }
+    std::vector<int> perm;
+    if (!CheckPrimitiveType(cnode, prim::kPrimTranspose) || GetTransposePerm(cnode, &perm) != lite::RET_OK ||
+        perm != NH2NC) {
+      continue;
+    }
+    auto status = HandleGraphMultiNode(func_graph, cnode, &visit_transposes);
+    if (status != lite::RET_OK && status != lite::RET_NO_CHANGE) {
+      MS_LOG(ERROR) << "global optimizer failed.";
       return false;
     }
   }
@@ -739,8 +973,53 @@ bool UnifyFormatPass::ResetFuncGraph(const FuncGraphPtr &func_graph) {
   return true;
 }
 
+bool UnifyFormatPass::JudgeAllOpsCanInfer(const FuncGraphPtr &func_graph) {
+  MS_ASSERT(func_graph != nullptr);
+  auto node_list = TopoSort(func_graph->get_return());
+  bool all_op_can_infer = true;
+  for (auto &node : node_list) {
+    if (!utils::isa<CNodePtr>(node)) {
+      continue;
+    }
+    auto cnode = node->cast<CNodePtr>();
+    if (IsSpecialType(cnode)) {
+      continue;
+    }
+    if (CheckPrimitiveType(node, prim::kPrimIf) || CheckPrimitiveType(node, prim::kPrimWhile)) {
+      auto sub_func_graph = GetValueNode<FuncGraphPtr>(cnode->input(1));
+      if (sub_func_graph == nullptr) {
+        lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
+        all_op_can_infer = false;
+      } else {
+        all_op_can_infer = all_op_can_infer && JudgeAllOpsCanInfer(sub_func_graph);
+      }
+      sub_func_graph = GetValueNode<FuncGraphPtr>(cnode->input(1));
+      if (sub_func_graph == nullptr) {
+        lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
+        all_op_can_infer = false;
+      } else {
+        all_op_can_infer = all_op_can_infer && JudgeAllOpsCanInfer(sub_func_graph);
+      }
+      continue;
+    }
+    auto cur_op_can_infer = node_infer_shape_.JudgeOpSupportInfer(cnode);
+    if (!cur_op_can_infer) {
+      auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+      MS_ASSERT(prim != nullptr);
+      lite::NotSupportOp::GetInstance()->InsertOp(prim->name());
+      lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NOT_SUPPORT);
+      all_op_can_infer = false;
+    }
+  }
+  return all_op_can_infer;
+}
+
 bool UnifyFormatPass::RunOnlyForShape(const FuncGraphPtr &func_graph) {
   MS_ASSERT(func_graph != nullptr);
+  if (!JudgeAllOpsCanInfer(func_graph)) {
+    MS_LOG(ERROR) << "exist op cannot support infer shape.";
+    return false;
+  }
   need_reset_ = true;
   // insert transpose for some ops whose format must be NHWC, which is depend on framework.
   // In this process, transpose op cannot be fused to restore the original graph.
@@ -748,6 +1027,7 @@ bool UnifyFormatPass::RunOnlyForShape(const FuncGraphPtr &func_graph) {
     MS_LOG(ERROR) << "run framework transpose unify failed.";
     return false;
   }
+  ResetSubGraphInput();
   // delete insert transpose op and update op output shape.
   if (!ResetFuncGraph(func_graph)) {
     MS_LOG(ERROR) << "reset func_graph failed.";
@@ -768,15 +1048,27 @@ bool UnifyFormatPass::Run(const FuncGraphPtr &func_graph) {
       return true;
     }
   }
+  if (!JudgeAllOpsCanInfer(func_graph)) {
+    MS_LOG(ERROR) << "exist op cannot support infer shape.";
+    return false;
+  }
   // insert transpose for some ops whose format must be NHWC, which is depend on framework.
   // In this process, tranpose can be fused, which the original graph may not be able to restored.
   if (!BasicProcess(func_graph, true)) {
     MS_LOG(ERROR) << "run framework transpose unify failed.";
     return false;
   }
-  // if input's format of a certain op can be NHWC, can try transform this op to decrease the number of transpose op.
+  ResetSubGraphInput();
+  // if input format of a certain op can be NHWC, can try transform this op to decrease the number of transpose op.
   if (!DecreaseTransposeForSingleOp(func_graph)) {
     MS_LOG(ERROR) << "run local trans insert optimizer failed.";
+    return false;
+  }
+  ResetSubGraphInput();
+  // if input format of several ops surrounded only by transpose op all can be NHWC,
+  // we can delete these transpose ops, and at the same time, transform these middle ops.
+  if (!DecreaseTransposeForMultiOp(func_graph)) {
+    MS_LOG(ERROR) << "run global trans insert optimizer failed.";
     return false;
   }
   return true;

@@ -34,7 +34,7 @@
 #include "ops/fusion/full_connection.h"
 #include "ops/fusion/layer_norm_fusion.h"
 #include "ops/gather.h"
-#include "ops/tuple_get_item.h"
+#include "tools/converter/ops/ops_def.h"
 #include "src/tensor.h"
 #include "tools/anf_exporter/anf_exporter.h"
 #include "tools/converter/quantizer/quant_cast.h"
@@ -44,6 +44,7 @@
 #include "securec/include/securec.h"
 #include "tools/common/tensor_util.h"
 #include "src/common/file_utils.h"
+#include "src/common/quant_utils.h"
 #include "src/common/utils.h"
 #include "tools/converter/quantizer/weight_quantizer.h"
 
@@ -414,7 +415,7 @@ STATUS Calibrator::ComputeThreshold() {
           for (const auto &output_diverg_info : outputs_diverg_info.second) {
             auto output_diverg_cnode = output_diverg_info->cnode;
             if (output_diverg_cnode == input_cnode) {
-              if (NodePrimitiveType(input_cnode) != ops::kNameTupleGetItem) {
+              if (NodePrimitiveType(input_cnode) != lite::kNameTupleGetItem) {
                 *(input_infos[i]) = *output_diverg_info;
                 input_infos[i]->cnode = cnode;
                 already_computed = true;
@@ -801,7 +802,7 @@ STATUS PostTrainingQuantizer::QuantNode() {
 
     auto op_type = primitive->name();
     MS_LOG(DEBUG) << "OpName: " << op_name;
-    if (op_type == ops::kNameTupleGetItem) {
+    if (op_type == lite::kNameTupleGetItem) {
       auto index_node = cnode->input(2);
       auto index_value_node = std::dynamic_pointer_cast<mindspore::ValueNode>(index_node);
       if (index_value_node == nullptr) {
@@ -1282,8 +1283,7 @@ STATUS PostTrainingQuantizer::DoQuantize(FuncGraphPtr func_graph) {
     return status;
   }
 
-  if (calibrator_->config_param_.mixed) {
-    // get opname_bit map
+  if (calibrator_->config_param_.mixed) {  // get opname_bit map
     auto weight_quant_func_graph = CopyFuncGraph(func_graph);
     if (weight_quant_func_graph == nullptr) {
       MS_LOG(ERROR) << "CopyFuncGraph error";
@@ -1315,7 +1315,6 @@ STATUS PostTrainingQuantizer::DoQuantize(FuncGraphPtr func_graph) {
     MS_LOG(ERROR) << "create session failed!";
     return RET_ERROR;
   }
-
   MS_LOG(INFO) << "start to update divergence's max value";
   status = DoInference();
   if (status != RET_OK) {
@@ -1363,14 +1362,12 @@ STATUS PostTrainingQuantizer::DoQuantize(FuncGraphPtr func_graph) {
       MS_LOG(ERROR) << "create session failed!";
       return RET_ERROR;
     }
-
     MS_LOG(INFO) << "do bias correction";
     status = BiasCorrection(func_graph);
     if (status != RET_OK) {
       MS_LOG(WARNING) << "BiasCorrection failed.";
     }
   }
-
   return RET_OK;
 }
 
@@ -1477,7 +1474,7 @@ KernelCallBack PostTrainingQuantizer::GetBeforeCallBack(bool int8_op) {
         quant_param_t.scale = quant_params[0].scale;
         quant_param_t.zeroPoint = quant_params[0].zeroPoint;
         for (auto float_data : fp32_op_input) {
-          auto quant_data = QuantizeData<int8_t>(float_data, quant_param_t, quant_max, quant_min);
+          auto quant_data = QuantizeData<int8_t>(float_data, &quant_param_t, quant_max, quant_min);
           quant_datas.push_back(quant_data);
         }
 

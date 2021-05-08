@@ -39,7 +39,10 @@ int TransposeInferShape(const TensorC *const *inputs, size_t inputs_size, Tensor
   TensorC *output = outputs[0];
 
   SetDataTypeFormat(output, input);
-  if (!parameter->infer_flag_) {
+  if (parameter->quant_type_ == QuantType_QUANT_WEIGHT) {
+    output->data_type_ = kNumberTypeFloat32;
+  }
+  if (!InferFlag(inputs, inputs_size)) {
     return NNACL_INFER_INVALID;
   }
 
@@ -52,12 +55,12 @@ int TransposeInferShape(const TensorC *const *inputs, size_t inputs_size, Tensor
   if (perms_num != 0 && perm_data == NULL) {
     return NNACL_INFER_INVALID;
   }
-  int perm[MAX_SHAPE_SIZE];
+  int perm[MAX_TRANSPOSE_DIM_SIZE] = {0};
   size_t perm_size = 0;
   for (size_t i = 0; i < perms_num; i++) {
     ShapePush(perm, &perm_size, perm_data[i]);
   }
-  int out_shape[MAX_SHAPE_SIZE];
+  int out_shape[MAX_TRANSPOSE_DIM_SIZE] = {0};
   if (input->shape_size_ != 4 && perms_num == 4) {
     for (size_t i = 0; i < input->shape_size_; ++i) {
       out_shape[i] = input->shape_[i];

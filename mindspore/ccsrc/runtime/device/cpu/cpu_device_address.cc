@@ -37,16 +37,9 @@ bool CPUDeviceAddress::DumpMemToFile(const std::string &filepath, const std::str
       shape += '_' + std::to_string(value);
     }
   }
-  std::string file_extension = ".bin";
-  std::string path = filepath + '_' + shape + '_' + TypeIdToType(type_id_)->ToString() + '_' + format_ + file_extension;
+  std::string path = filepath + '_' + shape + '_' + TypeIdToType(type_id_)->ToString() + '_' + format_;
   MS_LOG(DEBUG) << "E2E Dump path is " << path;
-  auto host_tmp = std::vector<uint8_t>(size_);
-  auto ret_code = memcpy_s(host_tmp.data(), size_, ptr_, size_);
-  if (ret_code != EOK) {
-    MS_LOG(ERROR) << "Failed to copy tensor!";
-    return ret;
-  }
-  ret = DumpJsonParser::DumpToFile(path, host_tmp.data(), size_);
+  ret = DumpJsonParser::DumpToFile(path, ptr_, size_, host_shape, host_type);
   return ret;
 }
 
@@ -91,7 +84,14 @@ bool CPUDeviceAddress::SyncHostToDevice(const ShapeVector & /*shape*/, size_t si
     MS_LOG(DEBUG) << "host_ptr is equal to ptr_, request ignored.";
     return true;
   }
-  if (type_id_ == kNumberTypeFloat32 && type == kNumberTypeFloat16) {
+
+  if (type == type_id_) {
+    auto ret_code = memcpy_s(ptr_, size_, host_ptr, size);
+    if (ret_code != EOK) {
+      MS_LOG(ERROR) << "Failed to copy tensor!";
+      return false;
+    }
+  } else if (type_id_ == kNumberTypeFloat32 && type == kNumberTypeFloat16) {
     HalfToFloat(ptr_, host_ptr, size / 2);
   } else if (type_id_ == kNumberTypeFloat32 && type == kNumberTypeFloat64) {
     DoubleToFloat(ptr_, host_ptr, size / sizeof(double));

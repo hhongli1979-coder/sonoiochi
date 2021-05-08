@@ -102,8 +102,6 @@ class SubGraphKernel : public LiteKernel {
 
   int ReSize() override;
 
-  int ReSize(bool is_interrupt);
-
   void InitOutTensorInitRefCount() override;
 
   int Init() override { return mindspore::lite::RET_OK; }
@@ -111,6 +109,8 @@ class SubGraphKernel : public LiteKernel {
   std::string ToString() const override;
 
   std::vector<LiteKernel *> nodes() { return this->nodes_; }
+
+  void DropNode(LiteKernel *node);
 
  protected:
   std::vector<LiteKernel *> nodes_{};

@@ -213,12 +213,12 @@ nlohmann::json ConstructInputs(const std::vector<size_t> &input_shape, const std
   real_input[name] = src;
   real_input[ori_format] = kOpFormat_NCHW;
   for (auto shape : output_shape) {
-    real_input[ori_shape].push_back(shape);
+    (void)real_input[ori_shape].emplace_back(shape);
   }
   real_input[param_type] = param_type_required;
   // obtain inputs shape
   for (auto shape : input_shape) {
-    real_input[shape_str].push_back(shape);
+    (void)real_input[shape_str].emplace_back(shape);
   }
   real_input[valid] = true;
   input_json.push_back(real_input);
@@ -235,12 +235,12 @@ nlohmann::json ConstructOutputs(const std::vector<size_t> &output_shape, mindspo
   real_output[name] = dst;
   real_output[ori_format] = kOpFormat_NCHW;
   for (auto shape : output_shape) {
-    real_output[ori_shape].push_back(shape);
+    (void)real_output[ori_shape].emplace_back(shape);
   }
   real_output[param_type] = param_type_required;
   // obtain outputs shape
   for (auto shape : output_shape) {
-    real_output[shape_str].push_back(shape);
+    (void)real_output[shape_str].emplace_back(shape);
   }
   real_output[valid] = true;
   output_json.push_back(real_output);
@@ -342,7 +342,7 @@ bool AscendDeviceAddress::SyncDeviceToHost(const ShapeVector &shape, size_t size
   return sync_ok;
 }
 
-void AscendDeviceAddress::LaunchTransData(kernel::KernelModPtr kernel_mod_ptr, void *output_address_ptr,
+void AscendDeviceAddress::LaunchTransData(const kernel::KernelModPtr &kernel_mod_ptr, void *output_address_ptr,
                                           size_t output_size, const std::vector<size_t> &workspace_size_list) const {
   MS_EXCEPTION_IF_NULL(kernel_mod_ptr);
   auto input_address = std::make_shared<kernel::Address>();
@@ -383,7 +383,7 @@ void AscendDeviceAddress::LaunchTransData(kernel::KernelModPtr kernel_mod_ptr, v
 }
 
 kernel::KernelModPtr AscendDeviceAddress::CompileTransDataAndObtainKernelMod(const nlohmann::json &kernel_json) const {
-  static std::set<std::string> constructed_kernel;
+  static std::set<std::string> constructed_kernel = {};
   auto build_manager = std::make_shared<kernel::ParallelBuildManager>();
   MS_EXCEPTION_IF_NULL(build_manager);
   std::string processor = process_aicore;
@@ -394,7 +394,7 @@ kernel::KernelModPtr AscendDeviceAddress::CompileTransDataAndObtainKernelMod(con
   std::string json_name = kernel_json[op_info_str][kernel_name_str];
   // op build
   if (constructed_kernel.find(json_name) == constructed_kernel.end()) {
-    auto task_id = build_manager->StartCompileOp(kernel_json);
+    auto task_id = kernel::ParallelBuildManager::StartCompileOp(kernel_json);
     build_manager->SaveTaskInfo(task_id, nullptr, json_name, input_size_list, output_size_list);
   }
   while (!build_manager->IsAllTaskFinish()) {
@@ -410,7 +410,7 @@ kernel::KernelModPtr AscendDeviceAddress::CompileTransDataAndObtainKernelMod(con
     }
     (void)build_manager->TaskFinishProcess(task_id, build_result, false);
   }
-  constructed_kernel.insert(json_name);
+  (void)constructed_kernel.insert(json_name);
   // search cache
   auto cached_kernel_pack = TbeUtils::SearchCache(json_name, processor);
   MS_EXCEPTION_IF_NULL(cached_kernel_pack);
@@ -664,10 +664,8 @@ bool AscendDeviceAddress::DumpMemToFile(const std::string &filepath, const std::
   } else {
     shape = shape + "_0";
   }
-  std::string file_extension = ".bin";
   if (trans_flag) {
-    std::string path =
-      filepath + '_' + shape + '_' + TypeIdToType(host_type)->ToString() + '_' + host_fmt + file_extension;
+    std::string path = filepath + '_' + shape + '_' + TypeIdToType(host_type)->ToString() + '_' + host_fmt;
     MS_LOG(INFO) << "E2E Dump path is " << path;
     mindspore::tensor::TensorPtr out_tensor = std::make_shared<tensor::Tensor>(host_type, host_shape);
     size_t host_size = out_tensor->data().nbytes();
@@ -676,17 +674,16 @@ bool AscendDeviceAddress::DumpMemToFile(const std::string &filepath, const std::
       MS_LOG(ERROR) << "Copy device mem to host failed";
       return ret;
     }
-    ret = DumpJsonParser::DumpToFile(path, out_tensor->data_c(), host_size);
+    ret = DumpJsonParser::DumpToFile(path, out_tensor->data_c(), host_size, host_shape, host_type);
   } else {
     auto host_tmp = std::vector<uint8_t>(size_);
     auto ret_rt_memcpy = rtMemcpy(host_tmp.data(), size_, ptr_, size_, RT_MEMCPY_DEVICE_TO_HOST);
     if (ret_rt_memcpy != RT_ERROR_NONE) {
       MS_LOG(ERROR) << "SyncDeviceToHost: rtMemcpy mem size[" << size_ << "] fail, ret[" << ret_rt_memcpy << "]";
     }
-    std::string path =
-      filepath + '_' + shape + '_' + TypeIdToType(type_id_)->ToString() + '_' + format_ + file_extension;
+    std::string path = filepath + '_' + shape + '_' + TypeIdToType(type_id_)->ToString() + '_' + format_;
     MS_LOG(INFO) << "E2E Dump path is " << path;
-    ret = DumpJsonParser::DumpToFile(path, host_tmp.data(), size_);
+    ret = DumpJsonParser::DumpToFile(path, host_tmp.data(), size_, host_shape_, type_id_);
   }
 
   return ret;
@@ -706,7 +703,7 @@ bool AscendDeviceAddress::LoadMemToHost(const std::string &tensor_name, int exec
   tensor_data->SetName(tensor_name);
   tensor_data->SetExecutionOrder(execution_order);
   tensor_data->SetSlot(slot);
-  mindspore::tensor::TensorPtr out_tensor = std::make_shared<tensor::Tensor>(type_id_, host_shape);
+  mindspore::tensor::TensorPtr out_tensor = std::make_shared<tensor::Tensor>(host_type, host_shape);
   size_t host_size = out_tensor->data().nbytes();
   auto ret_rt_memcpy = rtMemcpy(out_tensor->data_c(), host_size, ptr_, host_size, RT_MEMCPY_DEVICE_TO_HOST);
   if (ret_rt_memcpy != RT_ERROR_NONE) {

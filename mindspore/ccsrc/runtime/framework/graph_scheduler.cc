@@ -99,8 +99,8 @@ void UpdateRefCount(const AnfNodePtr &node, size_t output_idx) {
   MS_EXCEPTION_IF_NULL(node);
   auto device_tensor = AnfAlgo::GetMutableOutputAddr(node, output_idx);
   MS_EXCEPTION_IF_NULL(device_tensor);
-  device_tensor->IncreaseRefCount();
-  device_tensor->ResetRefCountUsed();
+  device_tensor->IncreaseOriginalRefCount();
+  device_tensor->ResetRefCount();
 }
 
 //  The branch processing of PrepareDataForValueNode that value type is tensor.
@@ -252,8 +252,8 @@ BaseRef CreateOutputTensor(const session::KernelWithIndex &node_output_pair, con
     const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(node, output_index);
     MS_EXCEPTION_IF_NULL(device_tensor);
     tensor->set_device_address(device_tensor);
-    device_tensor->set_ref_count(SIZE_MAX);
-    device_tensor->ResetRefCountUsed();
+    device_tensor->set_original_ref_count(SIZE_MAX);
+    device_tensor->ResetRefCount();
     return tensor;
   }
 }
@@ -283,6 +283,82 @@ BaseRef CreateOutputTensors(const AnfNodePtr &output_node, const KernelGraphPtr 
 
   return CreateOutputTensor(item_with_index, graph, input_tensors);
 }
+
+void AllocateContinuousMemoryForInput(const AnfNodePtr &kernel, const DeviceContext *device_context,
+                                      bool is_all_nop_node) {
+  MS_EXCEPTION_IF_NULL(kernel);
+  MS_EXCEPTION_IF_NULL(device_context);
+  bool is_need_alloc_memory = false;
+  size_t total_size = 0;
+  std::vector<size_t> size_list;
+  std::vector<DeviceTensorPtr> addr_list;
+
+  const auto &kernel_mod = AnfAlgo::GetKernelMod(kernel);
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+  const auto &intput_sizes = kernel_mod->GetInputSizeList();
+  for (size_t i = 0; i < intput_sizes.size(); ++i) {
+    DeviceTensorPtr device_tensor;
+    if (is_all_nop_node) {
+      // Graph may be all nop nodes and not remove nop node, so this can not skip nop node.
+      device_tensor = AnfAlgo::GetPrevNodeMutableOutputAddr(kernel, i, false);
+    } else {
+      device_tensor = AnfAlgo::GetPrevNodeMutableOutputAddr(kernel, i, true);
+    }
+    MS_EXCEPTION_IF_NULL(device_tensor);
+    //  In the scene of communication op and computing op parallel multi stream, the input address of communication op
+    //  can't be reused, so set the max reference count.
+    device_tensor->set_original_ref_count(SIZE_MAX);
+    device_tensor->ResetRefCount();
+
+    if (device_tensor->GetPtr() == nullptr) {
+      is_need_alloc_memory = true;
+    }
+    total_size += intput_sizes[i];
+    size_list.emplace_back(intput_sizes[i]);
+    addr_list.emplace_back(device_tensor);
+  }
+
+  if (is_need_alloc_memory) {
+    auto ret = device_context->AllocateContinuousMemory(addr_list, total_size, size_list);
+    if (!ret) {
+      MS_LOG(EXCEPTION) << "Malloc device memory failed.";
+    }
+  }
+}
+
+void AllocateContinuousMemoryForOutput(const AnfNodePtr &kernel, const DeviceContext *device_context) {
+  MS_EXCEPTION_IF_NULL(kernel);
+  MS_EXCEPTION_IF_NULL(device_context);
+  bool is_need_alloc_memory = false;
+  size_t total_size = 0;
+  std::vector<size_t> size_list;
+  std::vector<DeviceTensorPtr> addr_list;
+
+  const auto &kernel_mod = AnfAlgo::GetKernelMod(kernel);
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+  const auto &output_sizes = kernel_mod->GetOutputSizeList();
+  for (size_t i = 0; i < output_sizes.size(); ++i) {
+    const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(kernel, i, false);
+    MS_EXCEPTION_IF_NULL(device_tensor);
+    // One time application for continuous memory, so set the max reference count.
+    device_tensor->set_original_ref_count(SIZE_MAX);
+    device_tensor->ResetRefCount();
+
+    if (device_tensor->GetPtr() == nullptr) {
+      is_need_alloc_memory = true;
+    }
+    total_size += output_sizes[i];
+    size_list.emplace_back(output_sizes[i]);
+    addr_list.emplace_back(device_tensor);
+  }
+
+  if (is_need_alloc_memory) {
+    auto ret = device_context->AllocateContinuousMemory(addr_list, total_size, size_list);
+    if (!ret) {
+      MS_LOG(EXCEPTION) << "Malloc device memory failed.";
+    }
+  }
+}
 }  // namespace
 
 void GraphScheduler::Initialize() {
@@ -308,24 +384,32 @@ void GraphScheduler::Initialize() {
   (void)actorMgr->Spawn(base_actor, false);
 }
 
-ActorSet *GraphScheduler::Transform(const KernelGraphPtr &graph, const DeviceContext *device_context,
-                                    const std::vector<tensor::TensorPtr> *input_tensors,
-                                    GraphExecutionStrategy strategy) {
-  MS_EXCEPTION_IF_NULL(graph);
-  MS_LOG(INFO) << "Graph(" << graph->ToString() << ") transforms actor begin.";
-
-  Initialize();
-  PersistDeviceTensor(graph);
-  auto actor_set = Build(graph, device_context);
-  graph_to_actors_.emplace(graph, actor_set);
-  Link(actor_set.get(), graph, strategy);
-
-  if (!CheckActorValid(actor_set.get())) {
-    MS_LOG(EXCEPTION) << "The actor set of " << graph->ToString() << " is invalid.";
+ActorSet *GraphScheduler::Transform(const std::vector<KernelGraphPtr> &graphs,
+                                    const std::vector<DeviceContext *> &device_contexts,
+                                    const std::vector<TensorPtr> *input_tensors,
+                                    const std::vector<AnfNodePtr> *control_nodes, GraphExecutionStrategy strategy) {
+  if (graphs.size() != device_contexts.size()) {
+    MS_LOG(EXCEPTION) << "The number of graphs is not equal to the number of device_contexts.";
   }
+  Initialize();
+  std::vector<ActorSetPtr> actor_sets;
+  for (size_t i = 0; i < graphs.size(); ++i) {
+    auto graph = graphs[i];
+    auto device_context = device_contexts[i];
+    MS_EXCEPTION_IF_NULL(graph);
+    MS_LOG(INFO) << "Graph(" << graph->ToString() << ") transforms actor begin.";
+    PersistDeviceTensor(graph);
+    auto actor_set = Build(graph, device_context);
+    actor_sets.emplace_back(actor_set);
+    graph_to_actors_.emplace(graph, actor_set);
+    Link(actor_set.get(), graph, strategy);
 
-  MS_LOG(INFO) << "Graph(" << graph->ToString() << ") transforms actor end.";
-  return actor_set.get();
+    if (!CheckActorValid(actor_set.get())) {
+      MS_LOG(EXCEPTION) << "The actor set of " << graph->ToString() << " is invalid.";
+    }
+    MS_LOG(INFO) << "Graph(" << graph->ToString() << ") transforms actor end.";
+  }
+  return actor_sets[0].get();
 }
 
 void GraphScheduler::Schedule(const ActorSet *actor_set) {
@@ -400,6 +484,14 @@ void GraphScheduler::PrepareRun(const KernelGraphPtr &graph, const std::vector<T
     MS_EXCEPTION_IF_NULL(output_node);
     MS_LOG(INFO) << "Create node output: " << output_node->fullname_with_scope();
     outputs->emplace_back(CreateOutputTensors(output_node, graph, *input_tensors));
+  }
+
+  // 4.Prepare the continuous memory for communication kernel.
+  for (const auto &kernel : graph->execution_order()) {
+    if (AnfAlgo::IsCommunicationOp(kernel)) {
+      AllocateContinuousMemoryForInput(kernel, device_context, graph->is_all_nop_node());
+      AllocateContinuousMemoryForOutput(kernel, device_context);
+    }
   }
 }
 
@@ -833,8 +925,8 @@ void GraphScheduler::PersistDeviceTensor(const KernelGraphPtr &graph) {
     }
     auto device_tensor = AnfAlgo::GetMutableOutputAddr(value_node, 0);
     DeviceTensorStore::GetInstance().Insert(value_node.get(), device_tensor);
-    device_tensor->set_ref_count(SIZE_MAX);
-    device_tensor->ResetRefCountUsed();
+    device_tensor->set_original_ref_count(SIZE_MAX);
+    device_tensor->ResetRefCount();
   }
 
   for (auto &input_node : graph->input_nodes()) {
@@ -843,8 +935,8 @@ void GraphScheduler::PersistDeviceTensor(const KernelGraphPtr &graph) {
       auto device_tensor = AnfAlgo::GetMutableOutputAddr(input_node, 0);
       MS_EXCEPTION_IF_NULL(device_tensor);
       DeviceTensorStore::GetInstance().Insert(input_node.get(), device_tensor);
-      device_tensor->set_ref_count(SIZE_MAX);
-      device_tensor->ResetRefCountUsed();
+      device_tensor->set_original_ref_count(SIZE_MAX);
+      device_tensor->ResetRefCount();
     }
   }
 }
@@ -916,7 +1008,7 @@ void GraphScheduler::DumpDSActor(const DataSourceActor *actor, std::ofstream &of
       const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(data_kernel, i, false);
       MS_EXCEPTION_IF_NULL(device_tensor);
       ofs << "\t\t\toutput_index:" << i << "\tptr:" << device_tensor->GetPtr() << "\tsize:" << device_tensor->GetSize()
-          << "\tref_count:" << device_tensor->ref_count_dynamic_used() << "\n ";
+          << "\toriginal_ref_count:" << device_tensor->original_ref_count() << "\n ";
     }
   } else if (actor_name.find("_HostQueueDataSourceActor") != string::npos) {
     // Dump the member info of host queue data source actor.
@@ -929,7 +1021,7 @@ void GraphScheduler::DumpDSActor(const DataSourceActor *actor, std::ofstream &of
       MS_EXCEPTION_IF_NULL(device_tensor);
       ofs << "\t\t\tnode_order_number:" << i << "\tnode_name:" << data_node->fullname_with_scope()
           << "\tptr:" << device_tensor->GetPtr() << "\tsize:" << device_tensor->GetSize()
-          << "\tref_count:" << device_tensor->ref_count_dynamic_used() << "\n ";
+          << "\toriginal_ref_count:" << device_tensor->original_ref_count() << "\n ";
     }
   }
 
@@ -973,7 +1065,7 @@ void GraphScheduler::DumpKernelActor(const KernelActor *actor, std::ofstream &of
     const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(kernel, i, false);
     MS_EXCEPTION_IF_NULL(device_tensor);
     ofs << "\t\t\toutput_index:" << i << "\tptr:" << device_tensor->GetPtr() << "\tsize:" << device_tensor->GetSize()
-        << "\tref_count:" << device_tensor->ref_count_dynamic_used() << "\n ";
+        << "\toriginal_ref_count:" << device_tensor->original_ref_count() << "\n ";
   }
 
   ofs << "\t\tdevice_tensor_stores:" << actor->device_tensor_store_keys_.size() << "\n ";

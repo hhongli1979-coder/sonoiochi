@@ -23,6 +23,7 @@
 #include "src/common/version_manager.h"
 #include "src/runtime/infer_manager.h"
 #include "src/common/tensor_util.h"
+#include "src/common/utils.h"
 
 namespace mindspore::kernel {
 using mindspore::lite::RET_ERROR;
@@ -85,9 +86,7 @@ int SubGraphKernel::Run(const KernelCallBack &before, const KernelCallBack &afte
   return RET_OK;
 }
 
-int SubGraphKernel::ReSize() { return ReSize(false); }
-
-int SubGraphKernel::ReSize(bool is_interrupt) {
+int SubGraphKernel::ReSize() {
   for (auto kernel : nodes_) {
     if (kernel == nullptr) {
       MS_LOG(ERROR) << "input kernel is nullptr!";
@@ -107,31 +106,24 @@ int SubGraphKernel::ReSize(bool is_interrupt) {
     for (auto &output : outputs) {
       output->FreeData();
     }
-    parameter->infer_flag_ = !is_interrupt;
 
     auto ret = lite::KernelInferShape(inputs, &outputs, parameter);
     if (ret == RET_INFER_INVALID) {
       MS_LOG(INFO) << "InferShape shouldn't be done before runtime, type:"
                    << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(kernel->Type()))
                    << "flag set to false.";
-      parameter->infer_flag_ = false;
-      is_interrupt = true;
     } else if (ret != RET_OK) {
       MS_LOG(ERROR) << "InferShape failed, type: "
                     << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(kernel->Type()));
       return RET_INFER_ERR;
     }
-    if (!is_interrupt) {
+    if (ret == RET_OK) {
       ret = kernel->ReSize();
       if (ret != RET_OK) {
         MS_LOG(ERROR) << "kernel " << kernel->name() << " resize fail!ret = " << ret;
         return ret;
       }
     }
-  }
-  if (is_interrupt) {
-    MS_LOG(INFO) << "Infer shape failed.";
-    return RET_INFER_INVALID;
   }
   return RET_OK;
 }
@@ -140,6 +132,11 @@ void SubGraphKernel::InitOutTensorInitRefCount() {
   for (auto *node : nodes_) {
     node->InitOutTensorInitRefCount();
   }
+}
+void SubGraphKernel::DropNode(LiteKernel *node) {
+  lite::VectorErase(&nodes_, node);
+  lite::VectorErase(&in_nodes_, node);
+  lite::VectorErase(&out_nodes_, node);
 }
 
 int CpuSubGraph::Prepare() {
@@ -166,11 +163,6 @@ int CpuSubGraph::Run(const KernelCallBack &before, const KernelCallBack &after) 
     }
   }
 
-#ifdef SUPPORT_TRAIN
-  for (auto out_tensor : out_tensors_) {  // increase RefCount of output tensors, such that Run will not free them
-    out_tensor->set_ref_count(out_tensor->ref_count() + 1);
-  }
-#endif
 #ifdef SUPPORT_GPU
   // In heterogeneous scenarios of CPU and GPU, call MutableData to MapBuffer(synchronize data).
   if (static_cast<const lite::InnerContext *>(context_)->IsGpuEnabled()) {
@@ -231,12 +223,13 @@ int CpuFp16SubGraph::Float32TensorToFloat16Tensor(lite::Tensor *tensor) {
   MS_ASSERT(tensor != nullptr);
   auto float32_data = tensor->data_c();
   auto own_data = tensor->own_data();
+  tensor->set_data_type(TypeId::kNumberTypeFloat16);
   if (float32_data == nullptr) {
-    MS_LOG(ERROR) << "tensor data is null.";
-    return lite::RET_NULL_PTR;
+    // the input data may be nullptr of merge.
+    MS_LOG(INFO) << "tensor data is null.";
+    return lite::RET_OK;
   }
   tensor->set_data(nullptr);
-  tensor->set_data_type(TypeId::kNumberTypeFloat16);
   auto ret = tensor->MallocData();
   if (RET_OK != ret) {
     MS_LOG(ERROR) << "malloc data failed";
@@ -284,10 +277,6 @@ int CpuFp16SubGraph::Float16TensorToFloat32Tensor(lite::Tensor *tensor) {
 
 int CpuFp16SubGraph::PreProcess() {
 #ifdef ENABLE_FP16
-  if (!mindspore::lite::IsSupportFloat16()) {
-    MS_LOG(ERROR) << "Unsupported fp16 in this devices";
-    return RET_ERROR;
-  }
   int ret;
   for (auto tensor : this->in_tensors_) {
     MS_ASSERT(tensor != nullptr);
@@ -348,10 +337,6 @@ int CpuFp16SubGraph::PreProcess() {
 
 int CpuFp16SubGraph::PostProcess() {
 #ifdef ENABLE_FP16
-  if (!mindspore::lite::IsSupportFloat16()) {
-    MS_LOG(ERROR) << "Unsupported fp16 in this devices";
-    return RET_ERROR;
-  }
   int ret;
   for (auto tensor : this->out_tensors_) {
     MS_ASSERT(tensor != nullptr);

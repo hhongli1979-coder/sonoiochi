@@ -214,19 +214,18 @@ enum PrimType {
   PrimType_ResizeGrad = 187,
   PrimType_Splice = 188,
   PrimType_LogSoftmax = 189,
+  PrimType_Call = 190,
+  PrimType_Custom = 191,
+  PrimType_CumSum = 192,
+  PrimType_SplitWithOverlap = 193,
   PrimType_MIN = PrimType_NONE,
-  PrimType_MAX = PrimType_LogSoftmax + 1
+  PrimType_MAX = PrimType_SplitWithOverlap + 1
 };
 
 void RegInfer(int prim_type, InferShape func);
 
-#ifdef MS_COMPILE_IOS
-#define REG_INFER(op, type, func) \
-  void _##op##type() { RegInfer(type, func); }
-#else
 #define REG_INFER(op, type, func) \
   __attribute__((constructor(102))) void Reg##op##Infer() { RegInfer(type, func); }
-#endif
 #ifdef __cplusplus
 }
 #endif

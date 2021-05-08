@@ -34,14 +34,21 @@
 
 namespace mindspore::kernel {
 enum KERNEL_ARCH { kCPU, kGPU, kAPU, kNPU, kKernelArch_MIN = kCPU, kKernelArch_MAX = kNPU };
+static const char *const kBuiltin = "Builtin";
 
 struct KernelKey {
   KERNEL_ARCH arch;
   TypeId data_type;
   int type;
+  std::string kernel_arch;
+  std::string provider{kBuiltin};
 
   bool operator<(const KernelKey &dst) const {
-    if (arch != dst.arch) {
+    if (provider != dst.provider) {
+      return provider < dst.provider;
+    } else if (kernel_arch != dst.kernel_arch) {
+      return kernel_arch < dst.kernel_arch;
+    } else if (arch != dst.arch) {
       return arch < dst.arch;
     } else if (data_type != dst.data_type) {
       return data_type < dst.data_type;
@@ -181,14 +188,15 @@ class LiteKernel {
   int DecOutTensorRefCount();
 #endif
 
- protected:
-  bool InferShapeDone() {
-    if (op_parameter_ != nullptr) {
-      return op_parameter_->infer_flag_;
+  bool InferShapeDone() const {
+    auto shape = out_tensors_.front()->shape();
+    if (std::find(shape.begin(), shape.end(), -1) != shape.end()) {
+      return false;
     }
-    return false;
+    return true;
   }
 
+ protected:
   KernelKey desc_{};
   std::string name_;
   OpParameter *op_parameter_ = nullptr;

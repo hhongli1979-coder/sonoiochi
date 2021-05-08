@@ -32,7 +32,7 @@ int AddnInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **o
     return NNACL_ERR;
   }
   SetDataTypeFormat(output, input);
-  if (!parameter->infer_flag_) {
+  if (!InferFlag(inputs, inputs_size)) {
     return NNACL_INFER_INVALID;
   }
 
@@ -51,9 +51,6 @@ int AddnInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **o
   // make sure all elements have the same size or 1 (broadcasting) in all dimensions
   for (size_t i = 1; i < inputs_size; ++i) {
     if ((inputs[i]->shape_size_ != max_dims) && (GetElementNum(inputs[i]) != GetElementNum(inputs[max_dims_idx]))) {
-      return NNACL_ERR;
-    }
-    if (inputs[i]->data_type_ != inputs[0]->data_type_) {
       return NNACL_ERR;
     }
   }

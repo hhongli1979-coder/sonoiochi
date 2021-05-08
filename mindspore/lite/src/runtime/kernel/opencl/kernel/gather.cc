@@ -106,11 +106,6 @@ void GatherOpenCLKernel::SetGlobalLocal() {
 
 int GatherOpenCLKernel::Prepare() {
   std::string kernel_name = "gather";
-  if (desc_.data_type == kNumberTypeInt32) {
-    kernel_name += "_int";
-  } else {
-    kernel_name += "_float";
-  }
   if (in_tensors_.at(0)->shape().size() == 1 && axis_ == 0) {
     axis_ = 3;
   }
@@ -119,7 +114,8 @@ int GatherOpenCLKernel::Prepare() {
 #else
   std::string program_name = "gather";
   ocl_runtime_->LoadSource(program_name, gather_source);
-  ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name, {});
+  auto build_options_ext = CreateBuildOptionsExtByDType(desc_.data_type);
+  ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name, build_options_ext);
 #endif
   if (in_tensors_.at(1)->IsConst()) {
     intensor1_is_tensor = false;
@@ -191,6 +187,17 @@ int GatherOpenCLKernel::InitWeights() {
     }
   }
   return RET_OK;
+}
+
+int GatherOpenCLKernel::PreProcess() {
+  if (!InferShapeDone()) {
+    auto indices_tensor = in_tensors_[1];
+    if (!indices_tensor->IsConst()) {
+      ocl_runtime_->SyncCommandQueue();
+      indices_tensor->MutableData();
+    }
+  }
+  return OpenCLKernel::PreProcess();
 }
 
 int GatherOpenCLKernel::Run() {

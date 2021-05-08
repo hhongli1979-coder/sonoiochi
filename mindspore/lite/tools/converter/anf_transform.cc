@@ -17,6 +17,7 @@
 #include "tools/converter/anf_transform.h"
 #include <memory>
 #include <string>
+#include <unordered_map>
 #include "src/common/log_adapter.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "mindspore/core/ir/primitive.h"
@@ -65,6 +66,10 @@
 #include "tools/converter/quantizer/post_training_quantizer.h"
 #include "tools/converter/quantizer/quant_cast.h"
 #include "tools/converter/quantizer/weight_quantizer.h"
+#include "tools/optimizer/parallel/split_strategy.h"
+#include "tools/optimizer/fisson/iter_node_outputs.h"
+#include "tools/optimizer/fisson/node_out_shapes.h"
+#include "tools/optimizer/parallel/parallel_pass.h"
 
 using std::string;
 namespace mindspore::lite {
@@ -120,6 +125,36 @@ int AnfTransform::RunFusionPass(const FuncGraphPtr &old_graph, const converter::
   return RET_OK;
 }
 
+int AnfTransform::RunParallelPass(const FuncGraphPtr &old_graph, const converter::Flags *config) {
+  MS_LOG(DEBUG) << "Run ParallelPass start";
+  auto optimizer = std::make_shared<opt::GraphOptimizer>();
+  if (config->trainModel || !config->parallelMode) {
+    return RET_OK;
+  }
+  // 1. deal with split strategy
+  std::unordered_map<std::string, opt::SplitStrategy> split_strategys =
+    ParserSplitStrategy(static_cast<opt::SplitMode>(config->parallelMode));
+  if (split_strategys.empty()) {
+    MS_LOG(ERROR) << "parse split_strategy error.";
+    return RET_OK;
+  }
+  auto parallel_pm = std::make_shared<opt::PassManager>("anf parallel pass manager", false);
+  // 2. preceding parallel pass
+  parallel_pm->AddPass(std::make_shared<opt::IterNodeOutputs>());
+  parallel_pm->AddPass(std::make_shared<opt::NodeOutShapes>());
+  // 3. multi_conv parallel pass
+  parallel_pm->AddPass(std::make_shared<opt::RemoveRedundantOpPass>());
+  // 4. single conv parallel pass
+  parallel_pm->AddPass(std::make_shared<opt::ParallelPass>(split_strategys, config->fmk));
+  optimizer->AddPassManager(parallel_pm);
+  if (optimizer->Optimize(old_graph) == nullptr) {
+    MS_LOG(ERROR) << "run const fold failed.";
+    return RET_ERROR;
+  }
+  MS_LOG(DEBUG) << "Run ParallelPass end";
+  return RET_OK;
+}
+
 int AnfTransform::RunGraphPass(const FuncGraphPtr &old_graph, const converter::Flags *config) {
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto graph_pm = std::make_shared<opt::PassManager>("anf graph pass manager", true);
@@ -168,9 +203,7 @@ int AnfTransform::RunConstFoldPass(const FuncGraphPtr &old_graph, const converte
   auto const_fold_pm = std::make_shared<opt::PassManager>("const fold fusion pass manager", false);
   const_fold_pm->AddPass(std::make_shared<opt::RemoveRedundantOpPass>());
   if (!config->trainModel) {
-    auto inne_context_ptr = std::make_shared<lite::InnerContext>();
-    inne_context_ptr->Init();
-    const_fold_pm->AddPass(std::make_shared<opt::ConstFoldPass>(inne_context_ptr));
+    const_fold_pm->AddPass(std::make_shared<opt::ConstFoldPass>(config->fmk));
   }
   auto update_conv2d_param_pass = std::make_shared<opt::UpdateConv2DParamPass>();
   update_conv2d_param_pass->SetFmkType(config->fmk);
@@ -373,6 +406,12 @@ FuncGraphPtr AnfTransform::TransformFuncGraph(const FuncGraphPtr &old_graph, con
 
   for (auto &fg : func_graphs_) {
     status = RunGraphPass(fg, config);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "Run convert pass failed.";
+      return nullptr;
+    }
+
+    status = RunParallelPass(fg, config);
     if (status != RET_OK) {
       MS_LOG(ERROR) << "Run convert pass failed.";
       return nullptr;

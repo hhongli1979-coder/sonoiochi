@@ -15,7 +15,6 @@
  */
 
 #include "nnacl/infer/depthwise_conv2d_infer.h"
-#include "nnacl/infer/infer_register.h"
 
 int DepthwiseConv2dInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                               OpParameter *parameter) {
@@ -31,7 +30,7 @@ int DepthwiseConv2dInferShape(const TensorC *const *inputs, size_t inputs_size, 
   SetDataTypeFormat(output, input);
   ConvParameter *param = (ConvParameter *)parameter;
 
-  if (!parameter->infer_flag_) {
+  if (!InferFlag(inputs, inputs_size)) {
     return NNACL_INFER_INVALID;
   }
   int input_h = input->shape_[1];

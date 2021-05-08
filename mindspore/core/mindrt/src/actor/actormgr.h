@@ -40,7 +40,7 @@ class ActorMgr {
 
   static void Receive(std::unique_ptr<MessageBase> &&msg) {
     auto to = msg->To().Name();
-    (void)ActorMgr::GetActorMgrRef()->Send(to, std::move(msg));
+    (void)ActorMgr::GetActorMgrRef()->Send(AID(to), std::move(msg));
   }
 
   ActorMgr();
@@ -48,6 +48,7 @@ class ActorMgr {
 
   void Finalize();
   void Initialize(int threadCount);
+  void TerminateCurThreads(int threadCount);
   void RemoveActor(const std::string &name);
   ActorReference GetActor(const AID &id);
   const std::string GetUrl(const std::string &protocol = "tcp");
