@@ -92,9 +92,9 @@ class TrainSession : virtual public session::TrainSession, virtual public lite::
     return outputs;
   }
 
-  int GetFeatureMaps(std::vector<mindspore::session::TrainFeatureParam *> *feature_maps) override;
+  std::vector<tensor::MSTensor *> GetFeatureMaps() override;
   int UpdateFeatureMaps(const std::string &update_ms_file,
-                        mindspore::session::TrainFeatureParam* new_features,int size) override;
+                        std::unordered_map<std::string, tensor::MSTensor *> features_map) override;
 
  protected:
   void AllocWorkSpace();

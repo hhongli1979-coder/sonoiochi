@@ -218,7 +218,7 @@ if(ENABLE_CONVERTER)
     include(${TOP_DIR}/cmake/external_libs/protobuf.cmake)
     add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/tools/converter)
 endif()
-
+include(${TOP_DIR}/cmake/external_libs/eigen.cmake)
 if(ENABLE_MINDRT)
     add_compile_definitions(ENABLE_MINDRT)
 endif()

@@ -149,10 +149,10 @@ class TrainSession : public session::LiteSession {
     return mindspore::lite::RET_OK;
   }
 
-  virtual int GetFeatureMaps(std::vector<mindspore::session::TrainFeatureParam *>* feature_maps) =0;
-
+  virtual std::vector<tensor::MSTensor *> GetFeatureMaps() = 0;
   virtual int UpdateFeatureMaps(const std::string &update_ms_file,
-                                TrainFeatureParam* new_features,int size) =0;
+                                std::unordered_map<std::string, tensor::MSTensor *> features_map) = 0;
+
  protected:
   bool train_mode_ = false;
   std::string get_loss_name() const { return loss_name_; }

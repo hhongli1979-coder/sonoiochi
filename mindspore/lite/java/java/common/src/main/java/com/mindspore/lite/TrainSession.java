@@ -153,8 +153,24 @@ public class TrainSession {
     public boolean setLossName(String lossName) {
         return this.setLossName(this.sessionPtr,lossName);
     }
-    
-    
+    public List<MSTensor> getFeaturesMap() {
+     List<Long> ret = this.getFeaturesMap(this.sessionPtr);
+            ArrayList<MSTensor> tensors = new ArrayList<MSTensor>();
+            for (Long msTensorAddr : ret) {
+                MSTensor msTensor = new MSTensor(msTensorAddr);
+                tensors.add(msTensor);
+            }
+            return tensors;
+    }
+    public boolean updateFeatures(String modelFilename,List<MSTensor> features) {
+        long[] inputsArray = new long[features.size()];
+        for (int i = 0; i < features.size(); i++) {
+            inputsArray[i] = features.get(i).getMSTensorPtr();
+        }
+         return this.updateFeatures(this.sessionPtr,modelFilename, inputsArray);
+    }
+    private native boolean updateFeatures(long sessionPtr,String modelFilename, long[] newFeatures);
+    private native List<Long> getFeaturesMap(long sessionPtr);
     private native long createSession(String modelFilename, long msConfigPtr);
 
     private native void bindThread(long sessionPtr, boolean if_bind);
