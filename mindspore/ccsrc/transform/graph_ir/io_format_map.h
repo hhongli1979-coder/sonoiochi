@@ -23,7 +23,7 @@ namespace mindspore {
 namespace transform {
 class IOFormatMap {
  public:
-  static std::unordered_map<std::string, std::string> &get();
+  static std::unordered_map<std::string, std::string> &get() const;
 
  private:
   static std::unordered_map<std::string, std::string> io_format_map_;
