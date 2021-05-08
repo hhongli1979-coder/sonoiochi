@@ -433,6 +433,8 @@ class YOLOV4CspDarkNet53(nn.Cell):
     def __init__(self, is_training):
         super(YOLOV4CspDarkNet53, self).__init__()
         self.config = ConfigYOLOV4CspDarkNet53()
+        self.test_img_shape = Tensor(tuple(self.config.test_img_shape), ms.float32)
+        self.is_training = is_training
 
         # YOLOv4 network
         self.feature_map = YOLOv4(backbone=CspDarkNet53(ResidualBlock, detect=True),
@@ -444,7 +446,9 @@ class YOLOV4CspDarkNet53(nn.Cell):
         self.detect_2 = DetectionBlock('m', is_training=is_training)
         self.detect_3 = DetectionBlock('s', is_training=is_training)
 
-    def construct(self, x, input_shape):
+    def construct(self, x, input_shape=None):
+        if input_shape is None and not self.is_training:
+            input_shape = self.test_img_shape
         big_object_output, medium_object_output, small_object_output = self.feature_map(x)
         output_big = self.detect_1(big_object_output, input_shape)
         output_me = self.detect_2(medium_object_output, input_shape)
