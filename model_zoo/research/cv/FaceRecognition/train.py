@@ -27,7 +27,7 @@ from mindspore.train.callback import ModelCheckpoint, CheckpointConfig
 from mindspore.train.loss_scale_manager import DynamicLossScaleManager
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
 
-from src.config import config_base, config_beta
+from src.config import config_base, config_beta, config_base_cpu, config_beta_cpu
 from src.my_logging import get_logger
 from src.init_network import init_net
 from src.dataset_factory import get_de_dataset
@@ -38,9 +38,9 @@ from src.lrsche_factory import warmup_step_list, list_to_gen
 from src.callback_factory import ProgressMonitor
 
 mindspore.common.seed.set_seed(1)
-devid = int(os.getenv('DEVICE_ID'))
-context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", save_graphs=False,
-                    device_id=devid, reserve_class_name_in_scope=False, enable_auto_mixed_precision=False)
+# devid = int(os.getenv('DEVICE_ID'))
+# context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", save_graphs=False,
+#                     device_id=devid, reserve_class_name_in_scope=False, enable_auto_mixed_precision=False)
 
 class DistributedHelper(Cell):
     '''DistributedHelper'''
@@ -88,6 +88,8 @@ def parse_args():
     parser = argparse.ArgumentParser('MindSpore Face Recognition')
     parser.add_argument('--train_stage', type=str, default='base', help='train stage, base or beta')
     parser.add_argument('--is_distributed', type=int, default=1, help='if multi device')
+    parser.add_argument('--device_target', type=str, default='Ascend', choices=('Ascend', 'GPU', 'CPU'),
+                        help='device target')
 
     args_opt_1, _ = parser.parse_known_args()
     return args_opt_1
@@ -95,13 +97,26 @@ def parse_args():
 if __name__ == "__main__":
     args_opt = parse_args()
 
+    context.set_context(mode=context.GRAPH_MODE, enable_auto_mixed_precision=False,
+                        device_target=args_opt.device_target, save_graphs=False)
+
+    if args_opt.device_target == 'Ascend':
+        devid = int(os.getenv('DEVICE_ID'))
+        context.set_context(device_id=devid, reserve_class_name_in_scope=False)
+
     support_train_stage = ['base', 'beta']
     if args_opt.train_stage.lower() not in support_train_stage:
         args.logger.info('support train stage is:{}, while yours is:{}'.
                          format(support_train_stage, args_opt.train_stage))
         raise ValueError('train stage not support.')
-    args = config_base if args_opt.train_stage.lower() == 'base' else config_beta
-    args.is_distributed = args_opt.is_distributed
+
+    if args_opt.device_target == 'Ascend':
+        args = config_base if args_opt.train_stage.lower() == 'base' else config_beta
+        args.is_distributed = args_opt.is_distributed
+    elif args_opt.device_target == 'CPU':
+        args = config_base_cpu if args_opt.train_stage.lower() == 'base' else config_beta_cpu
+        args.is_distributed = 0
+
     if args_opt.is_distributed:
         init()
         args.local_rank = get_rank()

@@ -21,6 +21,7 @@ from collections import defaultdict
 import numpy as np
 
 from PIL import Image, ImageFile
+from mindspore import context
 from mindspore.communication.management import get_group_size, get_rank
 ImageFile.LOAD_TRUNCATED_IMAGES = True
 
@@ -54,12 +55,20 @@ class DistributedCustomSampler:
         self.shuffle = shuffle
         self.k = k
         self.epoch_gen = 1
+        self.device_target = context.get_context('device_target')
 
     def _sample_(self, indices):
         sampled = []
-        for indice in indices:
-            sampled_id = indice
-            sampled.extend(np.random.choice(self.dataset.id2range[sampled_id][:], self.k).tolist())
+        if self.device_target == 'CPU':
+            for indice in indices:
+                sampled_id = indice
+                if self.k >= len(sampled_id):
+                    continue
+                sampled.extend(np.random.choice(self.dataset.id2range[sampled_id][:], self.k).tolist())
+        elif self.device_target == 'Ascend':
+            for indice in indices:
+                sampled_id = indice
+                sampled.extend(np.random.choice(self.dataset.id2range[sampled_id][:], self.k).tolist())
 
         return sampled
 

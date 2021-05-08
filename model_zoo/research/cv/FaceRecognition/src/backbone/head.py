@@ -15,6 +15,7 @@
 """Face Recognition head."""
 import mindspore.nn as nn
 from mindspore.nn import Cell
+from mindspore import context
 from mindspore.ops import operations as P
 from src.custom_net import Cut, bn_with_initialize, fc_with_initialize
 
@@ -25,6 +26,7 @@ class Head0(Cell):
     '''Head0'''
     def __init__(self, emb_size, args=None):
         super(Head0, self).__init__()
+        self.device_target = context.get_context('device_target')
         if args.pre_bn == 1:
             self.bn1 = bn_with_initialize(512, use_inference=args.inference)
         else:
@@ -42,7 +44,10 @@ class Head0(Cell):
         if args.inference == 1:
             self.bn2 = Cut()
         else:
-            self.bn2 = nn.BatchNorm1d(emb_size, affine=False, momentum=0.9).add_flags_recursive(fp32=True)
+            if self.device_target == 'CPU':
+                self.bn2 = nn.BatchNorm2d(emb_size, affine=False, momentum=0.9).add_flags_recursive(fp32=True)
+            elif self.device_target == 'Ascend':
+                self.bn2 = nn.BatchNorm1d(emb_size, affine=False, momentum=0.9).add_flags_recursive(fp32=True)
         self.reshape = P.Reshape()
         self.shape = P.Shape()
 
@@ -53,7 +58,11 @@ class Head0(Cell):
         shp = (b, -1)
         x = self.reshape(x, shp)
         x = self.fc1(x)
+        if self.device_target == 'CPU':
+            x = self.reshape(x, (x.shape[0], x.shape[1], 1, 1))
         x = self.bn2(x)
+        if self.device_target == 'CPU':
+            x = self.reshape(x, (x.shape[0], x.shape[1]))
 
         return x
 

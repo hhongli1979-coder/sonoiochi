@@ -64,6 +64,53 @@ config_base = edict({
     'ckpt_steps': 1000
 })
 
+config_base_cpu = edict({
+    # dataset related
+    'data_dir': "your_dataset_path",
+    'num_classes': 1,
+    'per_batch_size': 64,
+
+    # network structure related
+    'backbone': 'r100',
+    'use_se': 1,
+    'emb_size': 512,
+    'act_type': 'relu',
+    'fp16': 1,
+    'pre_bn': 1,
+    'inference': 0,
+    'use_drop': 1,
+    'nc_16': 1,
+
+    # loss related
+    'margin_a': 1.0,
+    'margin_b': 0.2,
+    'margin_m': 0.3,
+    'margin_s': 64,
+
+    # optimizer related
+    'lr': 0.01,
+    'lr_scale': 1,
+    'lr_epochs': '8,14,18',
+    'weight_decay': 0.0002,
+    'momentum': 0.9,
+    'max_epoch': 20,
+    'pretrained': '',
+    'warmup_epochs': 0,
+
+    # distributed parameter
+    'is_distributed': 1,
+    'local_rank': 0,
+    'world_size': 1,
+    'model_parallel': 0,
+
+    # logging related
+    'log_interval': 100,
+    'ckpt_path': 'outputs',
+    'max_ckpts': -1,
+    'dynamic_init_loss_scale': 65536,
+    'ckpt_steps': 1000
+})
+
 config_beta = edict({
     # dataset related
     'data_dir': "your_dataset_path",
@@ -111,6 +158,52 @@ config_beta = edict({
     'ckpt_steps': 1000
 })
 
+config_beta_cpu = edict({
+    # dataset related
+    'data_dir': "your_dataset_path",
+    'num_classes': 1,
+    'per_batch_size': 64,
+
+    # network structure related
+    'backbone': 'r100',
+    'use_se': 0,
+    'emb_size': 256,
+    'act_type': 'relu',
+    'fp16': 1,
+    'pre_bn': 0,
+    'inference': 0,
+    'use_drop': 1,
+    'nc_16': 1,
+
+    # loss related
+    'margin_a': 1.0,
+    'margin_b': 0.2,
+    'margin_m': 0.3,
+    'margin_s': 64,
+
+    # optimizer related
+    'lr': 0.01,
+    'lr_scale': 1,
+    'lr_epochs': '8,14,18',
+    'weight_decay': 0.0002,
+    'momentum': 0.9,
+    'max_epoch': 20,
+    'pretrained': 'your_pretrained_model',
+    'warmup_epochs': 0,
+
+    # distributed parameter
+    'is_distributed': 1,
+    'local_rank': 0,
+    'world_size': 1,
+    'model_parallel': 0,
+
+    # logging related
+    'log_interval': 100,
+    'ckpt_path': 'outputs',
+    'max_ckpts': -1,
+    'dynamic_init_loss_scale': 65536,
+    'ckpt_steps': 1000
+})
 
 config_inference = edict({
     # distributed parameter
