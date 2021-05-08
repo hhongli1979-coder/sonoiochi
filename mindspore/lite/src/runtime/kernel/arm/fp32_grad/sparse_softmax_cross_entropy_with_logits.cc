@@ -113,7 +113,7 @@ int SparseSoftmaxCrossEntropyWithLogitsRun(void *cdata, int task_id) {
 }
 
 int SparseSoftmaxCrossEntropyWithLogitsCPUKernel::Run() {
-  int error_code = ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_,
+  int error_code = static_cast<const lite::InnerContext *>(this->context_)->thread_pool_->ParallelLaunch(
                                   SparseSoftmaxCrossEntropyWithLogitsRun, this, 1);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "SparseSoftmaxCrossEntropyWithLogits function error error_code[" << error_code << "]";

@@ -76,6 +76,12 @@ void MindrtTerminate(std::vector<std::shared_ptr<LiteOpActor>> actor_list) {
 
 std::vector<std::shared_ptr<LiteOpActor>> CreateOpActor(const std::vector<kernel::LiteKernel *> &kernels) {
   std::vector<std::shared_ptr<LiteOpActor>> actors;
+  auto thread_pool = static_cast<const lite::InnerContext *>(kernels[0]->context())->thread_pool_;
+  if (thread_pool == nullptr) {
+    MS_LOG(ERROR) << "thread pool is nullptr";
+    actors.clear();
+    return actors;
+  }
   for (auto kernel : kernels) {
     auto actor = std::make_shared<LiteOpActor>(kernel);
     if (actor == nullptr) {
@@ -83,6 +89,7 @@ std::vector<std::shared_ptr<LiteOpActor>> CreateOpActor(const std::vector<kernel
       actors.clear();
       return actors;
     }
+    actor->set_thread_pool(thread_pool);
     auto aid = mindspore::Spawn(actor);
     actors.push_back(actor);
   }
