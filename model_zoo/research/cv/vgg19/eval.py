@@ -52,6 +52,10 @@ class ParameterReduce(nn.Cell):
 def parse_args(cloud_args=None):
     """parse_args"""
     parser = argparse.ArgumentParser('mindspore classification test')
+    parser.add_argument('--device_target', type=str, default='GPU', choices=['Ascend', 'GPU'],
+                        help='device where the code will be implemented. (Default: GPU)')
+    # dataset related
+    parser.add_argument('--dataset', type=str, choices=["cifar10", "imagenet2012"], default="imagenet2012")
     parser.add_argument('--device_target', type=str, default='Ascend', choices=['Ascend', 'GPU'],
                         help='device where the code will be implemented. (Default: Ascend)')
     # dataset related
@@ -119,8 +123,7 @@ def merge_args(args, cloud_args):
 def test(cloud_args=None):
     """test"""
     args = parse_args(cloud_args)
-    context.set_context(mode=context.GRAPH_MODE, enable_auto_mixed_precision=True,
-                        device_target=args.device_target, save_graphs=False)
+    context.set_context(mode=context.GRAPH_MODE, device_target=args.device_target)
     if os.getenv('DEVICE_ID', "not_set").isdigit() and args.device_target == "Ascend":
         context.set_context(device_id=int(os.getenv('DEVICE_ID')))
 
