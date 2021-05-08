@@ -34,6 +34,6 @@ std::unordered_map<std::string, std::string> IOFormatMap::io_format_map_ = {{"Ba
                                                                             {"Conv3DBackpropFilter", "format"},
                                                                             {"Conv3DBackpropInput", "format"},
                                                                             {"Conv3DTranspose", "format"}};
-std::unordered_map<std::string, std::string> &IOFormatMap::get() { return io_format_map_; }
+std::unordered_map<std::string, std::string> &IOFormatMap::get() const { return io_format_map_; }
 }  // namespace transform
 }  // namespace mindspore
