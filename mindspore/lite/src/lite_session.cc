@@ -357,13 +357,16 @@ void LiteSession::InitGraphInOutTensors(const lite::Model *model) {
   for (auto *tensor : this->inputs_) {
     tensor->set_category(Tensor::Category::GRAPH_INPUT);
   }
+  for (auto *tensor : this->outputs_) {
+    tensor->set_category(Tensor::Category::GRAPH_OUTPUT);
+  }
 }
 
 void LiteSession::FreePackOpWeight(const std::vector<kernel::LiteKernel *> &kernels) {
   for (auto *kernel : kernels) {
     MS_ASSERT(kernel != nullptr);
     if (kernel->subgraph_type() == kernel::kNotSubGraph) {
-      if (!IsPackedOp(kernel->Type())) {
+      if (!IsPackedOp(kernel->type())) {
         continue;
       }
     } else {
@@ -373,7 +376,7 @@ void LiteSession::FreePackOpWeight(const std::vector<kernel::LiteKernel *> &kern
     auto inputs = kernel->in_tensors();
     for (auto *tensor : inputs) {
       MS_ASSERT(tensor != nullptr);
-      if (!tensor->IsConst()) {
+      if (!tensor->IsConst() || tensor->init_ref_count() != 1) {
         continue;
       }
       tensor->FreeData();
@@ -456,7 +459,7 @@ int LiteSession::CompileGraph(Model *model) {
     return RET_ERROR;
   }
 
-  ret = executor_->Prepare(this->kernels_);
+  ret = executor_->Prepare(this->kernels_, this->inputs_, this->outputs_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Prepare executor failed: " << ret;
     is_running_.store(false);
@@ -691,7 +694,6 @@ void LiteSession::ResetInputsShape(const std::vector<std::vector<int>> &dims) {
 }
 
 int LiteSession::ReSizeKernels(const std::vector<kernel::LiteKernel *> &kernels) {
-  bool infer_shape_interrupt = false;
   for (auto kernel : kernels) {
     if (kernel == nullptr) {
       MS_LOG(ERROR) << "input kernel is nullptr!";
@@ -709,11 +711,10 @@ int LiteSession::ReSizeKernels(const std::vector<kernel::LiteKernel *> &kernels)
 #endif
     } else {
       auto sub_graph = reinterpret_cast<kernel::SubGraphKernel *>(kernel);
-      ret = sub_graph->ReSize(infer_shape_interrupt);
+      ret = sub_graph->ReSize();
     }
     if (ret == RET_INFER_INVALID) {
       MS_LOG(INFO) << "InferShape is interrupted";
-      infer_shape_interrupt = true;
       continue;
     }
     if (ret != RET_OK) {

@@ -2507,6 +2507,7 @@ def nanmax(a, axis=None, dtype=None, keepdims=False):
         ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> a = np.array([[1, 2], [3, np.nan]])
         >>> output = np.nanmax(a)
         >>> print(output)
@@ -2554,6 +2555,7 @@ def nanmin(a, axis=None, dtype=None, keepdims=False):
         ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> a = np.array([[1, 2], [3, np.nan]])
         >>> output = np.nanmin(a)
         >>> print(output)
@@ -4242,19 +4244,14 @@ def argmax(a, axis=None):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> a = np.arange(10, 16).reshape(2, 3)
         >>> print(np.argmax(a))
         5
-        >>> a = np.arange(10, 16).reshape(2, 3)
-        >>> print(np.argmax(a), axis=0)
+        >>> print(np.argmax(a, axis=0))
         [1 1 1]
-        >>> a = np.arange(10, 16).reshape(2, 3)
-        >>> print(np.argmax(a), axis=0)
+        >>> print(np.argmax(a, axis=0))
         [2 2]
-        >>> b = np.array([0, 5, 2, 3, 4, 5])
-        >>> b[1] = 5
-        >>> print(np.argmax(b))
-        1
     """
     a = _to_tensor(a)
     return a.argmax(axis)
@@ -4283,19 +4280,14 @@ def argmin(a, axis=None):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> a = np.arange(10, 16).reshape(2, 3)
         >>> print(np.argmin(a))
         0
-        >>> a = np.arange(10, 16).reshape(2, 3)
-        >>> print(np.argmin(a), axis=0)
+        >>> print(np.argmin(a, axis=0))
         [0 0 0]
-        >>> a = np.arange(10, 16).reshape(2, 3)
-        >>> print(np.argmin(a), axis=0)
+        >>> print(np.argmin(a, axis=0))
         [0 0]
-        >>> b = np.array([0, 5, 2, 3, 4, 5])
-        >>> b[1] = 5
-        >>> print(np.argmin(b))
-        0
     """
     a = _to_tensor(a)
     return a.argmin(axis)
@@ -4343,7 +4335,7 @@ def searchsorted(a, v, side='left', sorter=None):
         [0 5 1 2]
     """
     if side not in ('left', 'right'):
-        _raise_value_error(f'{side} is an invalid value for keyword "side"')
+        _raise_value_error('invalid value for keyword "side"')
     a = _to_tensor(a).astype(mstype.float32)
     v = _to_tensor(v)
     shape = F.shape(v)
@@ -4400,7 +4392,6 @@ def interp(x, xp, fp, left=None, right=None):
         >>> xp = [1, 2, 3]
         >>> fp = [3, 2, 0]
         >>> print(np.interp([0, 1, 1.5, 2.72, 3.14], xp, fp))
-        >>> print(np.searchsorted([1,2,3,4,5], [-10, 10, 2, 3]))
         [3.         3.         2.5        0.55999994 0.        ]
         >>> UNDEF = -99.0
         >>> print(np.interp(3.14, xp, fp, right=UNDEF))
@@ -4714,14 +4705,14 @@ def histogram(a, bins=10, range=None, weights=None, density=False): # pylint: di
     Examples:
         >>> from mindspore import numpy as np
         >>> print(np.histogram([1, 2, 1], bins=[0, 1, 2, 3]))
-        (Tensor(shape=[3], dtype=Int32, value= [0, 2, 1]),
+        (Tensor(shape=[3], dtype=Float32, value= [0, 2, 1]),
         Tensor(shape=[4], dtype=Int32, value= [0, 1, 2, 3]))
         >>> print(np.histogram(np.arange(4), bins=np.arange(5), density=True))
         (Tensor(shape=[4], dtype=Float32, value=
         [ 2.50000000e-01,  2.50000000e-01,  2.50000000e-01,  2.50000000e-01]),
         Tensor(shape=[5], dtype=Int32, value= [0, 1, 2, 3, 4]))
         >>> print(np.histogram([[1, 2, 1], [1, 0, 1]], bins=[0,1,2,3]))
-        (Tensor(shape=[3], dtype=Int32, value= [1, 4, 1]),
+        (Tensor(shape=[3], dtype=Float32, value= [1, 4, 1]),
         Tensor(shape=[4], dtype=Int32, value= [0, 1, 2, 3]))
     """
     a = _to_tensor(a).ravel()
@@ -4803,7 +4794,7 @@ def histogramdd(sample, bins=10, range=None, weights=None, density=False): # pyl
         [ 9 10 11]
         [12 13 14]]
         >>> print(np.histogramdd(sample, bins=(2, 3, 4)))
-        (Tensor(shape=[2, 3, 4], dtype=Int32, value=
+        (Tensor(shape=[2, 3, 4], dtype=Float32, value=
         [[[1, 1, 0, 0],
         [0, 0, 0, 0],
         [0, 0, 0, 0]],
@@ -4926,7 +4917,7 @@ def histogram2d(x, y, bins=10, range=None, weights=None, density=False): # pylin
         >>> x = np.arange(5)
         >>> y = np.arange(2, 7)
         >>> print(np.histogram2d(x, y, bins=(4, 6)))
-        (Tensor(shape=[4, 6], dtype=Int32, value=
+        (Tensor(shape=[4, 6], dtype=Float32, value=
         [[1, 0, 0, 0, 0, 0],
         [0, 1, 0, 0, 0, 0],
         [0, 0, 0, 1, 0, 0]

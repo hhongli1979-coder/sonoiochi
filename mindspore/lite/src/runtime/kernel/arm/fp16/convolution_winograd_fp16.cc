@@ -237,7 +237,7 @@ int ConvolutionWinogradFP16CPUKernel::Run() {
 }
 
 int ConvolutionWinogradFP16CPUKernel::Eval() {
-  LiteKernel::Eval();
+  InnerKernel::Eval();
   if (is_trainable()) {
     is_repack_ = true;
   }

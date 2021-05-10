@@ -140,7 +140,7 @@ void BiasAddCPUFp16Kernel::PackWeight() {
 }
 
 int BiasAddCPUFp16Kernel::Eval() {
-  LiteKernel::Eval();
+  InnerKernel::Eval();
   if (is_trainable()) {
     is_repack_ = true;
   }

@@ -75,11 +75,8 @@ void GroupConvolutionBaseCPUKernel::FreeSubKernel() {
 
 int GroupConvolutionBaseCPUKernel::PreProcess() {
   if (!InferShapeDone()) {
-    op_parameter_->infer_flag_ = true;
-
-    auto ret = lite::KernelInferShape(in_tensors_, &out_tensors_, op_parameter_);
+    auto ret = lite::KernelInferShape(in_tensors_, out_tensors_, op_parameter_);
     if (ret != 0) {
-      op_parameter_->infer_flag_ = false;
       MS_LOG(ERROR) << "InferShape fail!";
       return ret;
     }
@@ -121,7 +118,7 @@ int GroupConvolutionBaseCPUKernel::PreProcess() {
     }
   }
 
-  auto outputs = this->out_tensors();
+  auto outputs = this->out_tensors_;
   for (auto *output : outputs) {
     MS_ASSERT(output != nullptr);
     auto ret = output->MallocData();
@@ -135,8 +132,8 @@ int GroupConvolutionBaseCPUKernel::PreProcess() {
 }
 
 int GroupConvolutionBaseCPUKernel::Run() {
-  ori_in_data_ = in_tensors().front()->data_c();
-  ori_out_data_ = out_tensors().front()->data_c();
+  ori_in_data_ = in_tensors_[0]->data_c();
+  ori_out_data_ = out_tensors_[0]->data_c();
   for (int i = 0; i < group_num_; ++i) {
     // first, separate group conv input into several parts. This step must be in runtime stage.
     auto ret = SeparateInput(i);

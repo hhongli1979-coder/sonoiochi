@@ -24,12 +24,12 @@ using mindspore::lite::RET_OK;
 using mindspore::lite::RET_OUT_OF_TENSOR_RANGE;
 namespace mindspore::kernel {
 
-class OptimizerKernel : public LiteKernel {
+class OptimizerKernel : public InnerKernel {
  public:
   OptimizerKernel() = default;
   OptimizerKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                   const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx, int lr_idx, int grad_idx)
-      : LiteKernel(parameter, inputs, outputs, ctx), lr_idx_(lr_idx), grad_idx_(grad_idx) {}
+      : InnerKernel(parameter, inputs, outputs, ctx), lr_idx_(lr_idx), grad_idx_(grad_idx) {}
   ~OptimizerKernel() = default;
 
   enum class WeightUpdateMode { NORMAL, VIRTUAL_BATCH };
@@ -101,7 +101,7 @@ class OptimizerKernel : public LiteKernel {
 
   int Eval() override {
     OptimizerStep();
-    return LiteKernel::Eval();
+    return InnerKernel::Eval();
   }
 
   int SetGradScale(float scale) {
@@ -110,7 +110,7 @@ class OptimizerKernel : public LiteKernel {
   }
 
   int PreProcess() override {
-    LiteKernel::PreProcess();
+    InnerKernel::PreProcess();
 
     auto gradient = reinterpret_cast<float *>(in_tensors_.at(grad_idx_)->MutableData());
     int length = in_tensors_.at(grad_idx_)->ElementsNum();
