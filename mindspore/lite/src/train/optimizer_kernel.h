@@ -16,6 +16,7 @@
 #ifndef MINDSPORE_LITE_SRC_TRAIN_OPTIMIZER_KERNEL_H_
 #define MINDSPORE_LITE_SRC_TRAIN_OPTIMIZER_KERNEL_H_
 #include <vector>
+#include <cmath>
 #include "src/lite_kernel.h"
 #include "include/errorcode.h"
 using mindspore::lite::RET_ERROR;

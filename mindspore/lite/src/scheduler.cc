@@ -453,39 +453,6 @@ int Scheduler::FindNpuKernel(const std::vector<Tensor *> &in_tensors, const std:
   return RET_NOT_SUPPORT;
 }
 
-bool Scheduler::IsFp16TrainingKernel(const Model::Node *node) {
-  if (node->node_type_ == schema::PrimitiveType_Cast) {
-    return false;
-  }
-
-  TensorPtrVector inputs;
-  auto in_size = node->input_indices_.size();
-  inputs.reserve(in_size);
-  for (size_t k = 0; k < in_size; ++k) {
-    inputs.emplace_back(src_model_->all_tensors_.at(node->input_indices_[k]));
-  }
-  bool force_fp16 = (inputs.size() > 0 && std::any_of(inputs.begin(), inputs.end(),
-                                                      [&](schema::Tensor *tensor) {
-                                                        return ((tensor->dataType() == kNumberTypeFloat16) &&
-                                                                (tensor->nodeType() == NodeType_ValueNode));
-                                                      }))
-                      ? true
-                      : false;
-  inputs.clear();
-  auto node_name = node->name_;
-
-  // in mix precision training all kernels should execute in FP16 except from loss, optimizer and BN
-  constexpr char const *optimizer_name = "optimizer";
-  constexpr char const *loss_name = "_loss_fn";
-  bool is_fp16 = true;
-  if ((node_name.find(optimizer_name) != std::string::npos || node_name.find(loss_name) != std::string::npos) &&
-      force_fp16 == false) {
-    is_fp16 = false;
-  }
-  MS_LOG(DEBUG) << "Debug: " << node_name << ((is_fp16) ? " fp16" : " fp32");
-  return is_fp16;
-}
-
 kernel::LiteKernel *Scheduler::FindBackendKernel(const std::vector<Tensor *> &in_tensors,
                                                  const std::vector<Tensor *> &out_tensors, const Model::Node *node,
                                                  TypeId prefer_data_type) {
@@ -543,7 +510,7 @@ kernel::LiteKernel *Scheduler::FindBackendKernel(const std::vector<Tensor *> &in
 //  }
 #endif
   if ((prefer_data_type == kNumberTypeFloat16 || prefer_data_type == kTypeUnknown) &&
-      ((is_train_session_ == false) || IsFp16TrainingKernel(node))) {
+      ((is_train_session_ == false) || (sched_fp16_callback_ && sched_fp16_callback_(node)))) {
     status = FindCpuKernel(in_tensors, out_tensors, op_parameter, desc, kNumberTypeFloat16, &kernel);
     if (status == RET_OK) {
       return kernel;
@@ -948,9 +915,6 @@ kernel::SubGraphType Scheduler::GetKernelSubGraphType(const kernel::LiteKernel *
   } else if (desc.arch == kernel::KERNEL_ARCH::kAPU) {
     return kernel::kApuSubGraph;
   } else if (desc.arch == kernel::KERNEL_ARCH::kCPU) {
-#ifdef SUPPORT_TRAIN
-    return kernel::kCpuFP32SubGraph;
-#else
     if (desc.data_type == kNumberTypeFloat16) {
       return kernel::kCpuFP16SubGraph;
     } else if (desc.data_type == kNumberTypeFloat32 || desc.data_type == kNumberTypeInt8 ||
@@ -958,7 +922,6 @@ kernel::SubGraphType Scheduler::GetKernelSubGraphType(const kernel::LiteKernel *
                desc.data_type == kNumberTypeUInt8 || desc.data_type == kNumberTypeBool) {
       return kernel::kCpuFP32SubGraph;
     }
-#endif
   }
   return kernel::kNotSubGraph;
 }

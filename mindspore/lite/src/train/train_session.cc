@@ -38,9 +38,6 @@
 #include "src/runtime/kernel/arm/fp32_grad/convolution.h"
 #include "src/runtime/kernel/arm/fp32/batchnorm_fp32.h"
 #include "src/common/tensor_util.h"
-#ifdef ENABLE_FP16
-#include "src/runtime/kernel/arm/fp16/fp16_op_handler.h"
-#endif
 #include "src/train/train_utils.h"
 #include "src/train/train_export.h"
 
@@ -51,6 +48,7 @@ const char *kOptimizerName = "optimizer";
 
 TrainSession::TrainSession() {
   is_train_session_ = true;
+  InitCallBack();
 #ifdef ENABLE_V0
   if (VersionManager::GetInstance()->CheckV0Schema()) {
     kernel::PopulateTrainV0Parameters();
@@ -93,10 +91,94 @@ void TrainSession::AllocWorkSpace() {
 }
 
 int TrainSession::CompileGraph(lite::Model *model) { return lite::RET_ERROR; }
+int TrainSession::InitCallBack() {
+  sched_fp16_callback_ = [&](const Model::Node *node) {
+    if (node->node_type_ == schema::PrimitiveType_Cast) {
+      return false;
+    }
+    TensorPtrVector inputs;
+    auto in_size = node->input_indices_.size();
+    inputs.reserve(in_size);
+    for (size_t k = 0; k < in_size; ++k) {
+      inputs.emplace_back(model_->all_tensors_.at(node->input_indices_[k]));
+    }
+    bool force_fp16 = (inputs.size() > 0 && std::any_of(inputs.begin(), inputs.end(),
+                                                        [&](schema::Tensor *tensor) {
+                                                          return ((tensor->dataType() == kNumberTypeFloat16) &&
+                                                                  (tensor->nodeType() == NodeType_ValueNode));
+                                                        })) ? true : false;
+    inputs.clear();
+    auto node_name = node->name_;
+
+    bool is_fp16 = true;
+    if (!force_fp16) {
+      // optimizer runs in fp32
+      if (node_name.find(kOptimizerName) != std::string::npos) {
+        is_fp16 = false;
+      }
+      // loss function runs in fp32
+      if ((node_name.find(get_loss_name()) != std::string::npos) && (node_name.find(kGradName) == std::string::npos)) {
+        is_fp16 = false;
+      }
+      // run bn according to user configuration
+      if ((cfg_.mix_precision_cfg_.keep_batchnorm_fp32_) && (node->node_type_ == schema::PrimitiveType_FusedBatchNorm ||
+                                                             node->node_type_ == schema::PrimitiveType_BatchNorm ||
+                                                             node->node_type_ == schema::PrimitiveType_BatchNormGrad)) {
+        is_fp16 = false;
+      }
+    }
+    MS_LOG(DEBUG) << "Debug: " << node_name << ((is_fp16) ? " fp16" : " fp32");
+    return is_fp16;
+  };
+  return RET_OK;
+}
+
+int TrainSession::CompileMixPrecision() {
+  for (auto node : model_->all_nodes_) {
+    if (node->node_type_ == schema::PrimitiveType_Cast) {
+      return false;
+    }
+    TensorPtrVector inputs;
+    auto in_size = node->input_indices_.size();
+    inputs.reserve(in_size);
+    for (size_t k = 0; k < in_size; ++k) {
+      inputs.emplace_back(model_->all_tensors_.at(node->input_indices_[k]));
+    }
+    bool force_fp16 = (inputs.size() > 0 && std::any_of(inputs.begin(), inputs.end(),
+                                                        [&](schema::Tensor *tensor) {
+                                                          return ((tensor->dataType() == kNumberTypeFloat16) &&
+                                                                  (tensor->nodeType() == NodeType_ValueNode));
+                                                        }))
+                        ? true
+                        : false;
+    inputs.clear();
+    auto node_name = node->name_;
+
+    bool is_fp16 = true;
+    if (!force_fp16) {
+      // optimizer runs in fp32
+      if (node_name.find(kOptimizerName) != std::string::npos) {
+        is_fp16 = false;
+      }
+      // loss function runs in fp32
+      if ((node_name.find(get_loss_name()) != std::string::npos) && (node_name.find(kGradName) == std::string::npos)) {
+        is_fp16 = false;
+      }
+      // run bn according to user configuration
+      if ((cfg_.mix_precision_cfg_.keep_batchnorm_fp32_) && (node->node_type_ == schema::PrimitiveType_FusedBatchNorm ||
+                                                             node->node_type_ == schema::PrimitiveType_BatchNorm ||
+                                                             node->node_type_ == schema::PrimitiveType_BatchNormGrad)) {
+        is_fp16 = false;
+      }
+    }
+    MS_LOG(DEBUG) << "Debug: " << node_name << ((is_fp16) ? " fp16" : " fp32");
+  }
+
+  return RET_OK;
+}
 
 int TrainSession::CompileTrainGraph(mindspore::lite::Model *model) {
   model_ = model;
-
   auto restore = ReplaceOps();
   auto ret = lite::LiteSession::CompileGraph(model);
   if (ret != RET_OK) {
@@ -114,7 +196,6 @@ int TrainSession::CompileTrainGraph(mindspore::lite::Model *model) {
   CompileEvalOutputs();       // prepare outputs in eval mode
   CompileInferenceKernels();  // Prepare a list of eval kernels
   AllocWorkSpace();
-
   return RET_OK;
 }
 
@@ -155,61 +236,6 @@ int TrainSession::ExecKernels(const KernelCallBack &before, const KernelCallBack
   return RET_OK;
 }
 
-int TrainSession::CopyTensor(Tensor *tensor, TypeId dst_data_type) {
-#ifdef ENABLE_FP16
-  MS_ASSERT(tensor != nullptr);
-  std::vector<TypeId> valid_type = {kNumberTypeFloat32, kNumberTypeFloat16, kNumberTypeFloat};
-  std::vector<TypeId> fp32_type = {kNumberTypeFloat32, kNumberTypeFloat};
-  if (!IsContain(valid_type, tensor->data_type())) {
-    MS_LOG(ERROR) << "source data type must be fp32 or fp16";
-    return RET_PARAM_INVALID;
-  }
-
-  if (!IsContain(valid_type, dst_data_type)) {
-    MS_LOG(ERROR) << "destination data type must be fp32 or fp16";
-    return RET_PARAM_INVALID;
-  }
-
-  auto origin_data = tensor->data_c();
-  MS_ASSERT(origin_data != nullptr);
-  auto restore_tensor = Tensor::CopyTensor(*tensor, false);
-  restore_tensor->set_data(origin_data);
-  restore_tensor->set_own_data(tensor->own_data());
-  restore_tensor->set_allocator(tensor->allocator());
-  if (IsContain(fp32_type, tensor->data_type()) && dst_data_type == kNumberTypeFloat16) {
-    tensor->set_data(nullptr);
-    tensor->set_data_type(kNumberTypeFloat16);
-    auto ret = tensor->MallocData();
-    auto new_tensor_data = tensor->data_c();
-    MS_ASSERT(new_tensor_data != nullptr);
-    if (RET_OK != ret) {
-      MS_LOG(ERROR) << "malloc data failed";
-      return ret;
-    }
-    MS_LOG(DEBUG) << "\tDebug: "
-                  << "Convert tensor to fp16 " << tensor->tensor_name();
-    Float32ToFloat16_fp16_handler(origin_data, new_tensor_data, tensor->ElementsNum());
-  } else {
-    tensor->set_data(nullptr);
-    tensor->set_data_type(kNumberTypeFloat32);
-    auto ret = tensor->MallocData();
-    if (RET_OK != ret) {
-      MS_LOG(ERROR) << "malloc data failed";
-      return ret;
-    }
-    auto new_tensor_data = tensor->data_c();
-    MS_ASSERT(new_tensor_data != nullptr);
-    MS_LOG(DEBUG) << "\tDebug: "
-                  << "Convert tensor to fp32 " << tensor->tensor_name();
-    Float16ToFloat32_fp16_handler(origin_data, new_tensor_data, tensor->ElementsNum());
-  }
-  restored_origin_tensors_[tensor] = restore_tensor;
-  return RET_OK;
-#else
-  return RET_ERROR;
-#endif
-}
-
 void TrainSession::RestoreTensorData() {
   for (auto &restored_origin_tensor : restored_origin_tensors_) {
     auto *origin_tensor = restored_origin_tensor.first;
@@ -238,26 +264,6 @@ void TrainSession::FreeRestoreTensors() {
   restored_origin_tensors_.clear();
 }
 
-int TrainSession::ScaleTensor(Tensor *tensor, float scale) {
-  MS_ASSERT(tensor != nullptr);
-  std::vector<TypeId> valid_type = {kNumberTypeFloat32, kNumberTypeFloat};
-  if (!IsContain(valid_type, tensor->data_type())) {
-    MS_LOG(DEBUG) << "Tensor: " << tensor->tensor_name() << " type is " << tensor->data_type();
-    return RET_OK;
-  }
-
-  std::cout << "Scale tensor: " << tensor->tensor_name() << " " << scale << std::endl;
-  auto data = reinterpret_cast<float*>(tensor->data_c());
-  if (data == nullptr) {
-    return RET_OK;
-  }
-  int length = tensor->ElementsNum();
-  for (int i = 0; i < length; i++) {
-    data[i] *= scale;
-  }
-  return RET_OK;
-}
-
 bool TrainSession::IsLossOutTensor(Tensor *tensor) {
   MS_ASSERT(tensor != nullptr);
   auto t_n = tensor->tensor_name();
@@ -272,7 +278,7 @@ bool TrainSession::IsLossScaleKernel(kernel::LiteKernel *kernel) {
   for (auto &tensor : kernel->in_tensors()) {
     auto t_n = tensor->tensor_name();
     if (is_grad && IsLossOutTensor(tensor)) {
-        return true;
+      return true;
     }
   }
   return false;
@@ -287,16 +293,19 @@ int TrainSession::MixPrecisionPreProcess(kernel::LiteKernel *kernel, float scale
 
   for (auto &tensor : kernel->in_tensors()) {
     auto t_n = tensor->tensor_name();
-    // adjust tensor data type
-    if (tensor->data_type() != kernel_type) {
-      CopyTensor(tensor, kernel_type);
-    }
     // scale grad in order to avoid underflow
     if (isLossScale) {
       // loss connect to gradient
       if ((t_n.find(get_loss_name()) != std::string::npos) ||
           (tensor->IsConst() && (kernel->Type() == schema::PrimitiveType_AbsGrad))) {
         ScaleTensor(tensor, scale);
+      }
+    }
+    // adjust tensor data type
+    if (tensor->data_type() != kernel_type) {
+      auto restore_tensor = CastTensor(tensor, kernel_type);
+      if (restore_tensor != nullptr) {
+        restored_origin_tensors_[tensor] = restore_tensor;
       }
     }
     // un scale gradient before update step
@@ -311,24 +320,24 @@ int TrainSession::MixPrecisionPreProcess(kernel::LiteKernel *kernel, float scale
 int TrainSession::MixPrecisionPostProcess(kernel::LiteKernel *kernel, float scale) {
   bool is_loss_scale = IsLossScaleKernel(kernel);
   auto k_n = kernel->name();
+  RestoreTensorData();
+  FreeRestoreTensors();
   for (auto &tensor : kernel->in_tensors()) {
     auto t_n = tensor->tensor_name();
     if (is_loss_scale) {
-      // loss connect to gradient
+      // loss connect to gradient - un scale
       if ((t_n.find(get_loss_name()) != std::string::npos) ||
           (tensor->IsConst() && (kernel->Type() == schema::PrimitiveType_AbsGrad))) {
-        ScaleTensor(tensor, scale);
+        ScaleTensor(tensor, 1.0f / scale);
       }
     }
   }
-  RestoreTensorData();
-  FreeRestoreTensors();
   return RET_OK;
 }
 
 int TrainSession::MixPrecisionExecKernels(const KernelCallBack &before, const KernelCallBack &after,
                                           std::vector<kernel::LiteKernel *> run_kernels) {
-  float scale = loss_scale_;
+  float scale = cfg_.mix_precision_cfg_.loss_scale_;
   auto ret = CheckTensorsInvalid(inputs_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "CheckInputs failed";
@@ -339,23 +348,23 @@ int TrainSession::MixPrecisionExecKernels(const KernelCallBack &before, const Ke
     MixPrecisionPreProcess(kernel, scale);
     ret = kernel->PreProcess();
     if (RET_OK != ret) {
-      MixPrecisionPostProcess(kernel, 1.0f / scale);
+      MixPrecisionPostProcess(kernel, scale);
       MS_LOG(ERROR) << "PreProcess kernel failed, name: " << kernel->name();
       return ret;
     }
     ret = kernel->Run(before, after);
     if (RET_OK != ret) {
-      MixPrecisionPostProcess(kernel, 1.0f / scale);
+      MixPrecisionPostProcess(kernel, scale);
       MS_LOG(ERROR) << "run kernel failed, name: " << kernel->name();
       return ret;
     }
     ret = kernel->PostProcess();
     if (RET_OK != ret) {
-      MixPrecisionPostProcess(kernel, 1.0f / scale);
+      MixPrecisionPostProcess(kernel, scale);
       MS_LOG(ERROR) << "PostProcess kernel failed, name: " << kernel->name();
       return ret;
     }
-    MixPrecisionPostProcess(kernel, 1.0f / scale);
+    MixPrecisionPostProcess(kernel, scale);
   }
   return RET_OK;
 }
@@ -380,14 +389,16 @@ int TrainSession::RunGraph(const KernelCallBack &before, const KernelCallBack &a
     ret = MixPrecisionExecKernels(before, after, run_kernels);
     // adjust dynamic loss scale
     if (ret == RET_OUT_OF_TENSOR_RANGE) {
-      loss_scale_ =  (is_dynamic_loss_scale_) ? loss_scale_/2.f : loss_scale_;
-      num_of_not_nan_iter = 0;
+      float scale = cfg_.mix_precision_cfg_.loss_scale_;
+      bool is_dynamic_scale = cfg_.mix_precision_cfg_.dynamic_loss_scale_;
+      cfg_.mix_precision_cfg_.loss_scale_ = (is_dynamic_scale) ? (scale / 2.f) : scale;
+      num_of_not_nan_iter_ = 0;
       ret = RET_OK;
     } else if (ret == RET_OK) {
-      num_of_not_nan_iter++;
-      if (num_of_not_nan_iter >= num_of_not_nan_iter_th) {
-        loss_scale_ = loss_scale_ * 2.f;
-        num_of_not_nan_iter = 0;
+      num_of_not_nan_iter_++;
+      if (num_of_not_nan_iter_ >= cfg_.mix_precision_cfg_.num_of_not_nan_iter_th_) {
+        cfg_.mix_precision_cfg_.loss_scale_ *= 2.f;
+        num_of_not_nan_iter_ = 0;
       }
     }
   } else {
@@ -689,18 +700,6 @@ bool TrainSession::IsBN(kernel::LiteKernel *kernel) const {
           (kernel->Type() == schema::PrimitiveType_FusedBatchNorm));
 }
 
-int TrainSession::SetLossName(std::string loss_name) {
-  session::TrainSession::SetLossName(loss_name);
-  CompileEvalOutputs();
-  CompileInferenceKernels();
-  if (IsEval()) {
-    output_node_map_ = eval_output_node_map_;
-    output_tensor_map_ = eval_output_tensor_map_;
-    output_tensor_names_ = eval_output_tensor_names_;
-  }
-  return RET_OK;
-}
-
 int TrainSession::ExportInference(std::string file_name) {
   bool orig_train_state = IsTrain();
   Eval();
@@ -712,13 +711,14 @@ int TrainSession::ExportInference(std::string file_name) {
 }  // namespace lite
 
 session::TrainSession *session::TrainSession::CreateSession(mindspore::lite::Model *model, lite::Context *context,
-                                                            bool train_mode) {
-  auto session = new (std::nothrow) lite::TrainSession();
+                                                            bool train_mode, session::TrainCfg *cfg) {
+  auto session = new (std::nothrow) lite::TrainSession(cfg);
   if (session == nullptr) {
     delete model;
     MS_LOG(ERROR) << "create session failed";
     return nullptr;
   }
+
   auto ret = session->Init(context);
   if (ret != mindspore::lite::RET_OK) {
     MS_LOG(ERROR) << "init session failed";

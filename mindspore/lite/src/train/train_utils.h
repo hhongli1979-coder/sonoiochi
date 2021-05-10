@@ -33,7 +33,8 @@ size_t TSFindTensor(const std::vector<lite::Tensor *> &where, const lite::Tensor
 
 float CalculateSparseClassification(tensor::MSTensor *input, tensor::MSTensor *output);
 float CalculateOneHotClassification(tensor::MSTensor *input, tensor::MSTensor *output);
-
+Tensor* CastTensor(Tensor *tensor, TypeId dst_data_type);
+int ScaleTensor(Tensor *tensor, float scale);
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_TRAIN_TRAIN_UTILS_H_

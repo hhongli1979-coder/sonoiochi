@@ -25,6 +25,7 @@
 #include "schema/inner/model_generated.h"
 #include "common/common_test.h"
 #include "include/train/train_session.h"
+#include "include/train/train_cfg.h"
 #include "include/context.h"
 #include "include/errorcode.h"
 #include "src/common/log_adapter.h"
@@ -568,7 +569,9 @@ TEST_F(NetworkTest, setname) {
 
   auto *model = mindspore::lite::Model::Import(net.c_str());
   ASSERT_NE(model, nullptr);
-  auto session = mindspore::session::TrainSession::CreateSession(model, &context);
+  session::TrainCfg cfg;
+  cfg.loss_name_ = "nhwc";
+  auto session = mindspore::session::TrainSession::CreateSession(model, &context, true, &cfg);
   ASSERT_NE(session, nullptr);
 
   auto tensors_map = session->GetOutputs();
@@ -578,19 +581,11 @@ TEST_F(NetworkTest, setname) {
   EXPECT_EQ(tensor_names.size(), 1);
   EXPECT_EQ(tensor_names.at(0), "Default/network-WithLossCell/_backbone-LeNet5/fc3-Dense/BiasAdd-op107");
 
-  auto res = session->SetLossName("nhwc");
-  EXPECT_EQ(res, RET_OK);
   tensors_map = session->GetOutputs();
   tensor_names = session->GetOutputTensorNames();
   EXPECT_EQ(tensors_map.begin()->first, "8");
   EXPECT_EQ(tensor_names.at(0), "Default/network-WithLossCell/_backbone-LeNet5/max_pool2d-MaxPool2d/MaxPool-op88");
 
-  res = session->SetLossName("loss");
-  EXPECT_EQ(res, RET_OK);
-  tensors_map = session->GetOutputs();
-  tensor_names = session->GetOutputTensorNames();
-  EXPECT_EQ(tensors_map.begin()->first, "24");
-  EXPECT_EQ(tensor_names.at(0), "Default/network-WithLossCell/_backbone-LeNet5/fc3-Dense/BiasAdd-op107");
   delete session;
 }
 

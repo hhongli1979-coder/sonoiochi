@@ -26,6 +26,7 @@
 #include "src/common/common.h"
 #include "include/ms_tensor.h"
 #include "include/context.h"
+#include "include/train/train_cfg.h"
 #include "src/runtime/runtime_api.h"
 #include "include/version.h"
 #include "include/model.h"
@@ -453,15 +454,18 @@ int NetTrain::RunExportedNet() {
     return RET_ERROR;
   }
 
-  session_ = session::TrainSession::CreateSession(model, context.get());
+  session::TrainCfg cfg;
+  if (flags_->loss_name_ != "") {
+    cfg.loss_name_ = flags_->loss_name_;
+  }
+
+  session_ = session::TrainSession::CreateSession(model, context.get(), false, &cfg);
   if (session_ == nullptr) {
     MS_LOG(ERROR) << "ExportedFile CreateSession failed while running " << model_name.c_str();
     std::cout << "CreateSession failed while running " << model_name.c_str() << std::endl;
     return RET_ERROR;
   }
-  if (flags_->loss_name_ != "") {
-    session_->SetLossName(flags_->loss_name_);
-  }
+
   ms_inputs_ = session_->GetInputs();
   auto end_prepare_time = GetTimeUs();
   MS_LOG(INFO) << "Exported model PrepareTime = " << (end_prepare_time - start_prepare_time) / 1000 << " ms";
@@ -598,15 +602,16 @@ int NetTrain::RunNetTrain() {
     MS_LOG(ERROR) << "create model for train session failed";
     return RET_ERROR;
   }
-  session_ = session::TrainSession::CreateSession(model, context.get());
+  session::TrainCfg cfg;
+  if (flags_->loss_name_ != "") {
+    cfg.loss_name_ = flags_->loss_name_;
+  }
+  cfg.mix_precision_cfg_.loss_scale_ = 1024.0f;
+  session_ = session::TrainSession::CreateSession(model, context.get(), false, &cfg);
   if (session_ == nullptr) {
     MS_LOG(ERROR) << "RunNetTrain CreateSession failed while running " << model_name.c_str();
     std::cout << "RunNetTrain CreateSession failed while running " << model_name.c_str() << std::endl;
     return RET_ERROR;
-  }
-
-  if (flags_->loss_name_ != "") {
-    session_->SetLossName(flags_->loss_name_);
   }
   session_->Train();
 

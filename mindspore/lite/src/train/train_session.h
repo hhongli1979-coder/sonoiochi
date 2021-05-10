@@ -22,6 +22,7 @@
 #include <memory>
 #include <map>
 #include "include/train/train_session.h"
+#include "include/train/train_cfg.h"
 #include "src/lite_session.h"
 
 /*
@@ -47,6 +48,11 @@ using CreatorOp = std::tuple<mindspore::kernel::KernelKey, mindspore::kernel::Ke
 class TrainSession : virtual public session::TrainSession, virtual public lite::LiteSession {
  public:
   TrainSession();
+  explicit TrainSession(session::TrainCfg *cfg) : TrainSession() {
+    if (cfg != nullptr) {
+      cfg_ = *cfg;
+    }
+  }
   ~TrainSession();
 
   int RunGraph(const KernelCallBack &before = nullptr, const KernelCallBack &after = nullptr) override;
@@ -59,7 +65,6 @@ class TrainSession : virtual public session::TrainSession, virtual public lite::
   int SetLearningRate(float learning_rate) override;
   float GetLearningRate() override;
   int SetupVirtualBatch(int virtual_batch_multiplier, float lr = -1.0f, float momentum = -1.0f) override;
-  int SetLossName(std::string loss_name) override;
 
   void BindThread(bool if_bind) override { return lite::LiteSession::BindThread(if_bind); }
   std::vector<tensor::MSTensor *> GetInputs() const override { return lite::LiteSession::GetInputs(); }
@@ -105,7 +110,8 @@ class TrainSession : virtual public session::TrainSession, virtual public lite::
   virtual void CompileOptimizedKernels();
   virtual void CompileTrainOutputs();
   virtual void CompileEvalOutputs();
-
+  virtual int  CompileMixPrecision();
+  virtual int InitCallBack();
   Model *model_ = nullptr;
   std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> orig_output_node_map_;
   std::unordered_map<std::string, mindspore::tensor::MSTensor *> orig_output_tensor_map_;
@@ -121,8 +127,10 @@ class TrainSession : virtual public session::TrainSession, virtual public lite::
 
   std::vector<kernel::LiteKernel *> inference_kernels_;
   std::vector<kernel::LiteKernel *> train_kernels_;
+  session::TrainCfg cfg_;
 
  private:
+  std::string get_loss_name() const {return cfg_.loss_name_;}
   void BuildInferenceKernelsRecursive(kernel::LiteKernel *ker, std::vector<kernel::LiteKernel *> *req_kernels);
   int AdminSetupVirtualBatch(int virtual_batch_multiplier, float lr, float momentum);
   int OptimizerStep();
@@ -135,18 +143,13 @@ class TrainSession : virtual public session::TrainSession, virtual public lite::
 
   bool IsLossOutTensor(Tensor *tensor);
   bool IsLossScaleKernel(kernel::LiteKernel *kernel);
-  int CastTensor(Tensor *tensor, TypeId dst_data_type);
-  int CopyTensor(Tensor *tensor, TypeId dst_data_type);
-  int ScaleTensor(Tensor *tensor, float scale);
   void RestoreTensorData();
   void FreeRestoreTensors();
-  std::map<Tensor *, Tensor *> restored_origin_tensors_;
+
   int virtual_batch_idx_ = 0;
   int virtual_batch_multiplier_ = 0;
-  float loss_scale_ = 128.0f;
-  bool is_dynamic_loss_scale_ = false;
-  int num_of_not_nan_iter = 0;
-  int num_of_not_nan_iter_th = 1000;
+  std::map<Tensor *, Tensor *> restored_origin_tensors_;
+  int num_of_not_nan_iter_ = 0;
 };
 
 }  // namespace lite

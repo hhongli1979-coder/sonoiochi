@@ -24,6 +24,8 @@
 namespace mindspore {
 namespace session {
 
+class TrainCfg;
+
 /// \brief TrainSession Defines a class that allows training a MindSpore model
 class TrainSession : public session::LiteSession {
  public:
@@ -35,9 +37,11 @@ class TrainSession : public session::LiteSession {
   /// \param[in] model A buffer that was read from a MS model file
   /// \param[in] context Defines the context of the session to be created
   /// \param[in] train_mode training mode to initialize Session with
+  /// \param[in] cfg training configuration, set to null for default configuration
   ///
   /// \return Pointer of MindSpore Lite TrainSession
-  static TrainSession *CreateSession(mindspore::lite::Model *model, lite::Context *context, bool train_mode = false);
+  static TrainSession *CreateSession(mindspore::lite::Model *model, lite::Context *context, bool train_mode = false,
+                                     TrainCfg *cfg = nullptr);
 
   /// \brief Static method to create a transfer lernning support TrainSession object
   ///
@@ -108,13 +112,6 @@ class TrainSession : public session::LiteSession {
   /// \return a vector of output tensors (MindSpore Lite MSTensor).
   virtual std::vector<tensor::MSTensor *> GetPredictions() const = 0;
 
-  /// \brief Set part of the name that identify a loss kernel
-  /// \param[in] loss_name Identifucation name for loss kernels
-  /// \return STATUS as an error code of the set operation, STATUS is defined in errorcode.h
-  virtual int SetLossName(std::string loss_name) {
-    loss_name_ = loss_name;
-    return mindspore::lite::RET_OK;
-  }
   /// \brief Save model for inference (LiteSession)
   /// \param[in] fb_name pretrained model file name prefix. '.ms' is added as extension.
   /// \return STATUS as an error code of the set operation, STATUS is defined in errorcode.h
@@ -122,10 +119,6 @@ class TrainSession : public session::LiteSession {
 
  protected:
   bool train_mode_ = false;
-  std::string get_loss_name() const { return loss_name_; }
-
- private:
-  std::string loss_name_ = "_loss_fn";
 };
 }  // namespace session
 }  // namespace mindspore
