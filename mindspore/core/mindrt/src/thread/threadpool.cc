@@ -50,6 +50,7 @@ ThreadPool::~ThreadPool() {
     THREAD_INFO("actor queue is empty");
   }
   int id = 0;
+  printf("=========%d\n", id);
   exit_ = true;
   alive_ = false;
   actor_cond_var_.notify_all();
@@ -103,15 +104,15 @@ void ThreadPool::ThreadAsyncRun(int thread_id) {
   while (alive_) {
     THREAD_INFO("thread[%d] running", thread_id);
     if (worker->type == kKernelThread) {
-//      // try unlock mutex early
-//      std::unique_lock<std::mutex> lock(worker->mutex);
-//      THREAD_INFO("thread[%d] wait condition...", thread_id);
-//      worker->cond.wait(lock, [&]() { return worker->task || exit_; });
-//      THREAD_INFO("thread[%d] wait end", thread_id);
-//      if (exit_) {
-//        THREAD_INFO("exit kernel thread[%d]", gettid());
-//        return;
-//      }
+      //      // try unlock mutex early
+      //      std::unique_lock<std::mutex> lock(worker->mutex);
+      //      THREAD_INFO("thread[%d] wait condition...", thread_id);
+      //      worker->cond.wait(lock, [&]() { return worker->task || exit_; });
+      //      THREAD_INFO("thread[%d] wait end", thread_id);
+      //      if (exit_) {
+      //        THREAD_INFO("exit kernel thread[%d]", gettid());
+      //        return;
+      //      }
       sem_wait(&worker->sem);
       Task *task = worker->task;
       task->status = task->func(task->content, task->task_id);
