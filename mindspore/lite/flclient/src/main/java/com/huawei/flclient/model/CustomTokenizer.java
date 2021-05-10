@@ -29,8 +29,8 @@ public class CustomTokenizer {
     private int maxInputChars = 100;
     private String[] NotSplitStrs = {"UNK"};
     private String unkToken = "[UNK]";
-    private int maxSeqLen = 256;
-    private int vocabSize = 21128;
+    private int maxSeqLen = 16;
+    private int vocabSize = 11682;
     private Map<String, Integer> labelMap = new HashMap<String, Integer>() {{
         put("beauty", 0);
         put("education", 1);
@@ -40,13 +40,27 @@ public class CustomTokenizer {
     }};
 
 
-    public void init(String vocabFile, boolean doLowerCase) throws IOException {
+    public void init(String vocabFile,String idsFile ,boolean trainMod,boolean doLowerCase) {
         this.doLowerCase = doLowerCase;
-        Path path = Paths.get(vocabFile);
-        List<String> allLines = Files.readAllLines(path, StandardCharsets.UTF_8);
-        int idx = 0;
-        for (String line : allLines) {
-            vocabs.put(line, idx++);
+        Path vocabPath = Paths.get(vocabFile);
+        List<String> vocabLines = null;
+        try {
+            vocabLines = Files.readAllLines(vocabPath, StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+        Path idsPath = Paths.get(idsFile);
+        List<String> idsLines = null;
+        try {
+            idsLines = Files.readAllLines(idsPath, StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+        for (int i=0;i<idsLines.size();++i) {
+            vocabs.put(vocabLines.get(i), Integer.parseInt(idsLines.get(i)));
+        }
+        if(!trainMod) {
+            maxSeqLen = 256;
         }
     }
 
@@ -115,9 +129,22 @@ public class CustomTokenizer {
 
     }
 
-    public List<Integer> convertTokensToIds(List<String> tokens) {
+    public List<Integer> convertTokensToIds(List<String> tokens,boolean cycTrunc) {
+        int seqLen = tokens.size();
         if (tokens.size() > maxSeqLen - 2) {
-            tokens = tokens.subList(0, maxSeqLen - 2);
+            if(cycTrunc) {
+               int randIndex = (int) (Math.random() * seqLen);
+               if(randIndex>seqLen-maxSeqLen+2) {
+                   List<String> rearPart = tokens.subList(randIndex,seqLen);
+                   List<String> frontPart = tokens.subList(0,randIndex+maxSeqLen-2-seqLen);
+                   rearPart.addAll(frontPart);
+                   tokens = rearPart;
+               } else {
+                   tokens = tokens.subList(randIndex,randIndex+maxSeqLen-2);
+               }
+            } else {
+                tokens = tokens.subList(0, maxSeqLen - 2);
+            }
         }
         tokens.add(0, "[CLS]");
         tokens.add("[SEP]");
@@ -173,10 +200,10 @@ public class CustomTokenizer {
         return new Feature(inputIds, masks, segmentIds, labelMap.get(label), tokens.size());
     }
 
-    public List<Integer> tokenize(String text) {
+    public List<Integer> tokenize(String text,boolean trainMod) {
         String[] splitTokens = splitText(text);
         List<String> wordPieceTokens = wordPieceTokenize(splitTokens);
-        return convertTokensToIds(wordPieceTokens);
+        return convertTokensToIds(wordPieceTokens,trainMod); // trainMod need cyclicTrunc
 
     }
 
@@ -191,8 +218,9 @@ public class CustomTokenizer {
 
 
         String vocabFile = "/home/meng/zj10/fl/mindspore/mindspore/lite/flclient/src/main/native/dataset/vocab.txt";
-        customTokenizer.init(vocabFile, true);
-        customTokenizer.tokenize(tokens[1]);
+        String idsFile = "/home/meng/zj10/fl/mindspore/mindspore/lite/vocab_map_ids.txt";
+        customTokenizer.init(vocabFile, idsFile,true,true);
+        customTokenizer.tokenize(tokens[1],true);
         tokens = tokens[0].split("<<<");
         System.out.println(tokens[0]);
     }

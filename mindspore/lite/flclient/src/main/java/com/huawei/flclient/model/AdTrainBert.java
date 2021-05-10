@@ -1,17 +1,16 @@
-package com.huawei.flclient.model;
 
 import com.mindspore.lite.MSTensor;
 import com.mindspore.lite.TrainSession;
-import com.mindspore.lite.config.MSConfig;
 
 import java.io.*;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 public class AdTrainBert {
+
+    private static AdTrainBert adTrainBert;
+
     private int batchSize;
     private int batchNum;
     private int dataSize;
@@ -25,25 +24,25 @@ public class AdTrainBert {
     static {
         System.loadLibrary("mindspore-lite-jni");
     }
-    public int initDataSet(String exampleFile, String vocabFile, int batchSize) throws IOException {
-        features = DataSet.init(exampleFile, vocabFile,true);
-        this.batchSize = batchSize;
-        batchNum = features.size() / batchSize;
-        return features.size();
+    public static synchronized AdTrainBert getInstance() {
+        if (adTrainBert == null) {
+            adTrainBert = new AdTrainBert();
+        }
+        return adTrainBert;
     }
-    public void initSessionAndInputs(String modelPath) {
-        MSConfig msConfig = new MSConfig();
-        // arg 0: DeviceType:DT_CPU -> 0
-        // arg 1: ThreadNum -> 2
-        // arg 2: cpuBindMode:NO_BIND ->  0
-        // arg 3: enable_fp16 -> false
-        msConfig.init(0, 1, 0, false);
-        trainSession = new TrainSession();
-        trainSession.init(modelPath, msConfig);
-        trainSession.setLearningRate(0.01f);
+
+    private int initSessionAndInputs(String modelPath) {
+        trainSession = SessionUtil.initSession(modelPath);
+        if(trainSession == null) {
+            return -1;
+        }
         List<MSTensor> inputs = trainSession.getInputs();
         MSTensor labelIdTensor = inputs.get(0);
         int inputLength = labelIdTensor.elementsNum(); // labelId,tokenId,inputId,maskId has same size
+        if(batchSize <= 0) {
+            System.out.println("batch size need more than 0");
+            return -1;
+        }
         dataSize = inputLength / batchSize;
         inputIdBufffer = ByteBuffer.allocateDirect(inputLength * Integer.BYTES);
         tokenIdBufffer = ByteBuffer.allocateDirect(inputLength * Integer.BYTES);
@@ -53,8 +52,9 @@ public class AdTrainBert {
         tokenIdBufffer.order(ByteOrder.nativeOrder());
         maskIdBufffer.order(ByteOrder.nativeOrder());
         labelIdBufffer.order(ByteOrder.nativeOrder());
+        return 0;
     }
-    public void fillAdTrainBertInput(int batchIdx) throws IOException {
+    private void fillAdTrainBertInput(int batchIdx) {
         inputIdBufffer.clear();
         tokenIdBufffer.clear();
         maskIdBufffer.clear();
@@ -85,84 +85,84 @@ public class AdTrainBert {
         maskIdTensor.setData(maskIdBufffer);
     }
 
-    private MSTensor searchOutputsForSize(int size) {
-        Map<String, MSTensor> outputs = trainSession.getOutputMapByTensor();
-        for (MSTensor tensor : outputs.values()) {
-            if (tensor.elementsNum() == size) {
-                return tensor;
-            }
+    private float getLoss() {
+        MSTensor tensor = SessionUtil.searchOutputsForSize(trainSession,1);
+        if(tensor == null) {
+            System.err.println("cannot find loss tensor");
+            return Float.NaN;
         }
-        System.err.println("can not find output the tensor which element num is " + size);
-        return null;
-    }
-
-    public float getLoss() {
-        MSTensor tensor = searchOutputsForSize(1);
         return tensor.getFloatData()[0];
     }
-
-    public int trainLoop(int epoches) throws IOException {
+    private int trainLoop(int epoches) {
         trainSession.train();
+        long startTime=System.currentTimeMillis();
         for (int i = 0; i < epoches; i++) {
             float sumLossPerEpoch = 0.0f;
             for (int j = 0; j < batchNum; j++) {
                 fillAdTrainBertInput(j);
                 trainSession.runGraph();
                 float loss = getLoss();
+                if(Float.isNaN(loss)) {
+                    System.out.println("loss is nan");
+                    return -1;
+                }
                 sumLossPerEpoch += loss;
                 System.out.println("------batch:"+j+",loss:"+loss+"-----------");
             }
             System.out.println("----------epoch:" + i + ",mean loss:" + sumLossPerEpoch / batchNum + "----------");
+            long endTime=System.currentTimeMillis();
+            System.out.println("total train time "+(endTime-startTime)+"ms");
         }
         return 0;
     }
-    public int trainModel(String modelPath,String dataFile,String vocabFile,int epoches,int batchSize) throws IOException {
+    public TrainSession getSession(){
+        return trainSession;
+    }
+
+    public int initDataSet(String dataFile, String vocabFile,String idsFile, int batchSize) {
         System.out.println("==========Init dataFile,"+dataFile+ ",vocabFile,"+vocabFile+"=============");
-        initDataSet(dataFile,vocabFile,batchSize);
+        if(batchSize <= 0) {
+            System.out.println("batch size need more than 0");
+            return -1;
+        }
+        features = DataSet.init(dataFile, vocabFile,idsFile,true);
+        this.batchSize = batchSize;
+        batchNum = features.size() / batchSize;
+        return features.size();
+    }
+
+    public int trainModel(String modelPath,int epoches) {
         System.out.println("==========Loading Model,"+modelPath+" Create Train Session=============");
-        initSessionAndInputs(modelPath);
+        int status = initSessionAndInputs(modelPath);
+        if(status== -1) {
+            System.out.println("init session and inputs failed");
+            return -1;
+        }
         System.out.println("==========Begin Train Model=============");
-        getFeatures();
-        updateFeatures(modelPath);
-        System.out.println("-----after update features------");
-        getFeatures();
-        trainLoop(epoches);
+        status = trainLoop(epoches);
+        if(status== -1) {
+            System.out.println("train loop failed");
+            return -1;
+        }
+        if (epoches > 0) {
+            trainSession.saveToFile(modelPath);
+        }
+
+        return 0;
+    }
+    public void free() {
         trainSession.free();
-        return 0;
-    }
-    public int getFeatures() {
-        List<MSTensor> featuresMap= trainSession.getFeaturesMap();
-        for(int i=0;i<5;i++){
-            MSTensor feature = featuresMap.get(i);
-            float[] data= feature.getFloatData();
-            String name = feature.tensorName();
-            int elements = feature.elementsNum();
-            System.out.println("tensorname:"+name+",len,"+elements+","+data[0]);
-        }
-        return 0;
-    }
-    public int updateFeatures(String modelName) {
-        List<MSTensor> tensors = new ArrayList<>();
-        String name = "albert.embedding_postprocessor.layernorm.gamma";
-        ByteBuffer newData = ByteBuffer.allocateDirect( 128*Float.BYTES);
-        newData.order(ByteOrder.nativeOrder());
-        for (int j = 0; j <128; j++) {
-            newData.putFloat(2.2f);
-        }
-        MSTensor ms = new MSTensor(name,newData);
-        tensors.add(ms);
-        trainSession.updateFeatures(modelName,tensors);
-        return 0;
     }
 
     public static void main(String[] args) throws IOException {
         AdTrainBert adTrainBert = new AdTrainBert();
-        String dataFile = "/home/meng/zj10/mindspore/mindspore/lite/102.txt";
+        String dataFile = "/home/meng/zj10/mindspore/mindspore/lite/101.txt";
         String vocabFile = "/home/meng/zj10/fl/mindspore/mindspore/lite/flclient/src/main/native/dataset/vocab.txt";
-        String modelPath = "/home/meng/zj10/mindspore/mindspore/lite/albert_ad_train.mindir.ms";
+        String idsFile = "/home/meng/zj10/fl/mindspore/mindspore/lite/vocab_map_ids.txt";
+        String modelPath = "/home/meng/zj10/fl/mindspore/mindspore/lite/albert_ad_train_new.mindir.ms";
         int epoches = 1;
-        int batchSize = 4;
-        adTrainBert.trainModel(modelPath,dataFile,vocabFile,epoches,batchSize);
-
+        int batchSize = 16;
+        adTrainBert.initDataSet(dataFile,vocabFile,idsFile,batchSize);
+        adTrainBert.trainModel(modelPath,epoches);
     }
 }

@@ -372,5 +372,8 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_mindspore_lite_TrainSession_updat
   }
   auto session = reinterpret_cast<mindspore::session::TrainSession *>(session_ptr);
   auto ret =  session->UpdateFeatureMaps(JstringToChar(env, model_path),newFeatures);
-  return (jboolean)(ret == mindspore::lite::RET_OK);;
+  for (auto it = newFeatures.begin(); it != newFeatures.end(); it++) {
+    delete it->second;
+  }
+  return (jboolean)(ret == mindspore::lite::RET_OK);
 }

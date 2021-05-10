@@ -10,13 +10,18 @@ import java.util.List;
 
 public class DataSet {
 
-    public static List<Feature> init(String trainFile,String vocabFile,boolean trainMod) throws IOException {
+    public static List<Feature> init(String trainFile,String vocabFile,String idsFile,boolean trainMod) {
         // read train file
         CustomTokenizer customTokenizer = new CustomTokenizer();
-        customTokenizer.init(vocabFile,true);
 
+        customTokenizer.init(vocabFile,idsFile,trainMod,true);
         Path path = Paths.get(trainFile);
-        List<String> allLines = Files.readAllLines(path, StandardCharsets.UTF_8);
+        List<String> allLines = null;
+        try {
+            allLines = Files.readAllLines(path, StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
         List<String> examples = new ArrayList<>();
         List<String> labels = new ArrayList<>();
         for(String line:allLines) {
@@ -36,7 +41,7 @@ public class DataSet {
 
         List<Feature> features= new ArrayList<>(examples.size());
         for(int i=0;i< examples.size();i++) {
-            List<Integer> tokens = customTokenizer.tokenize(examples.get(i));
+            List<Integer> tokens = customTokenizer.tokenize(examples.get(i),trainMod);
             Feature feature = customTokenizer.getFeatures(tokens,labels.get(i));
             if(trainMod) {
                 customTokenizer.addRandomMaskAndReplace(feature,true,true);
