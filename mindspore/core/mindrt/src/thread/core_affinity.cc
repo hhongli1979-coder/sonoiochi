@@ -15,10 +15,18 @@
  */
 
 #include "mindrt/src/thread/core_affinity.h"
-#include "mindrt/src/thread/threadpool.h"
 #include <string.h>
 #include <stdlib.h>
-#include <unistd.h>
+#ifdef __ANDROID__
+#define BIND_CORE
+#include <sched.h>
+#endif
+#ifdef MS_COMPILE_IOS
+#include <sys/types.h>
+#include <sys/sysctl.h>
+#include <mach/machine.h>
+#endif  // MS_COMPILE_IOS
+#include "mindrt/src/thread/threadpool.h"
 
 #ifdef BIND_CORE
 namespace mindspore {
