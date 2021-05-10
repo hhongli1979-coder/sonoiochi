@@ -16,7 +16,6 @@
 
 #include "nnacl/infer/add_sub_grad_infer.h"
 #include "nnacl/arithmetic.h"
-#include "nnacl/infer/arithmetic_grad_infer.h"
 #include "nnacl/infer/infer_register.h"
 
 int AddSubGradInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
@@ -34,7 +33,7 @@ int AddSubGradInferShape(const TensorC *const *inputs, size_t inputs_size, Tenso
   TensorC *dx1 = outputs[0];
   TensorC *dx2 = outputs[1];
 
-  if (!parameter->infer_flag_) {
+  if (!InferFlag(inputs, inputs_size)) {
     return NNACL_INFER_INVALID;
   }
 

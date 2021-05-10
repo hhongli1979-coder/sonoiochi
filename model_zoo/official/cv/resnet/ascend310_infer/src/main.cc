@@ -28,10 +28,10 @@
 #include "include/api/context.h"
 #include "include/api/types.h"
 #include "include/api/serialization.h"
-#include "minddata/dataset/include/vision_ascend.h"
-#include "minddata/dataset/include/execute.h"
-#include "minddata/dataset/include/transforms.h"
-#include "minddata/dataset/include/vision.h"
+#include "include/dataset/vision_ascend.h"
+#include "include/dataset/execute.h"
+#include "include/dataset/transforms.h"
+#include "include/dataset/vision.h"
 #include "inc/utils.h"
 
 using mindspore::dataset::vision::Decode;
@@ -70,7 +70,6 @@ int main(int argc, char **argv) {
   Serialization::Load(FLAGS_mindir_path, ModelType::kMindIR, &graph);
   Model model;
   Status ret = model.Build(GraphCell(graph), context);
-
   if (ret != kSuccess) {
     std::cout << "ERROR: Build failed." << std::endl;
     return 1;

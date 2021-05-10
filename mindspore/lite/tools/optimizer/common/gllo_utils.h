@@ -80,6 +80,8 @@ bool IsParamOrValueNodeWithData(const BaseRef &n);
 
 bool IsConvNode(const BaseRef &n);
 
+bool IsDwConvNode(const BaseRef &n);
+
 bool IsPoolingNode(const BaseRef &n);
 
 bool IsQuantNode(const BaseRef &n);
@@ -93,6 +95,8 @@ bool CheckIsAllInputsParam(const AnfNodePtr &node);
 size_t GetOutputTensorNum(const AnfNodePtr &node);
 
 bool IsMultiOutputTensors(const FuncGraphPtr &graph, const AnfNodePtr &node);
+
+bool IsConcatNode(const BaseRef &n);
 
 size_t GetTupleGetItemOutIndex(const CNodePtr &tuple_get_item);
 

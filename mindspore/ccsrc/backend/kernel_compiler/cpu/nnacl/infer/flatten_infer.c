@@ -30,11 +30,11 @@ int FlattenInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC 
   TensorC *output = outputs[0];
 
   SetDataTypeFormat(output, input);
-  if (!parameter->infer_flag_) {
+  if (!InferFlag(inputs, inputs_size)) {
     return NNACL_INFER_INVALID;
   }
 
-  int input_shape[MAX_SHAPE_SIZE];
+  int input_shape[MAX_SHAPE_SIZE] = {0};
   size_t input_shape_size = 0;
   ShapeSet(input_shape, &input_shape_size, input->shape_, input->shape_size_);
   int output_shape[2];

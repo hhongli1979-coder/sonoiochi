@@ -25,7 +25,7 @@
 #include "frontend/parallel/device_matrix.h"
 #include "frontend/parallel/graph_util/generate_graph.h"
 #include "frontend/parallel/context.h"
-#if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
+#if (ENABLE_CPU && !_WIN32)
 #include "ps/ps_cache/ps_cache_manager.h"
 #include "utils/ms_context.h"
 #endif
@@ -160,7 +160,7 @@ Status GatherPInfo::GetAttrs() {
   if (std::find(inputs_shape_[1].begin(), inputs_shape_[1].end(), -1) != inputs_shape_[1].end()) {
     dynamic_shape_indices_ = true;
   }
-#if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
+#if (ENABLE_CPU && !_WIN32)
   MS_EXCEPTION_IF_NULL(ParallelContext::GetInstance());
   std::string parallel_mode = ParallelContext::GetInstance()->parallel_mode();
   MS_EXCEPTION_IF_NULL(MsContext::GetInstance());
@@ -313,6 +313,17 @@ Status GatherPInfo::CheckStrategy(const StrategyPtr &strategy) {
     return FAILED;
   }
 
+  if (ShardBatchAndAxis(strategy->GetInputDim())) {
+    shard_batch_and_axis_ = true;
+    axis_split_forward_allreduce_ = true;
+    MS_LOG(INFO) << name_ << ": Sharding batch and axis, and the forward use allreduce";
+    return SUCCESS;
+  } else if (is_auto_parallel_) {
+    // in auto parallel mode, this function will be called many times, so need to reset the flags
+    shard_batch_and_axis_ = false;
+    axis_split_forward_allreduce_ = false;
+  }
+
   // axis=0, index_shape(0)%param_strategy(0) must be 0
   Shape index_shape = inputs_shape_.at(1);
   if ((axis_ == 0) && (index_shape.at(0) % param_strategy.at(0) != 0) && !dynamic_shape_indices_) {
@@ -329,17 +340,6 @@ Status GatherPInfo::CheckStrategy(const StrategyPtr &strategy) {
     }
     // when using manual_split, no need to check belowings.
     return SUCCESS;
-  }
-
-  if (ShardBatchAndAxis(strategy->GetInputDim())) {
-    shard_batch_and_axis_ = true;
-    axis_split_forward_allreduce_ = true;
-    MS_LOG(INFO) << name_ << ": Sharding batch and axis, and the forward use allreduce";
-    return SUCCESS;
-  } else if (is_auto_parallel_) {
-    // in auto parallel mode, this function will be called many times, so need to reset the flags
-    shard_batch_and_axis_ = false;
-    axis_split_forward_allreduce_ = false;
   }
 
   // axis != 0, param_shape(0)%(param_strategy(0)*param_strategy(axis)) must be 0
@@ -617,7 +617,7 @@ Status GatherPInfo::InferBias() {
         rank = rank % (params_strategy[0] * params_strategy[1]);
       }
     }
-#if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
+#if (ENABLE_CPU && !_WIN32)
     if (ps::PsDataPrefetch::GetInstance().cache_enable()) {
       bias_ = static_cast<int64_t>(ps::PsCacheManager::GetInstance().cache_indices_lower_bound());
       return SUCCESS;

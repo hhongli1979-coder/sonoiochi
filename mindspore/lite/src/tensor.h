@@ -113,6 +113,8 @@ class Tensor : public mindspore::tensor::MSTensor {
 
   void *MutableData() override;
 
+  void *ReallocData();
+
   void *data() override { return this->data_; }
 
   virtual void *data_c() const {
@@ -144,6 +146,8 @@ class Tensor : public mindspore::tensor::MSTensor {
   void set_init_ref_count(size_t ref_count) { this->init_ref_count_ = ref_count; }
 
   void ResetRefCount() { this->ref_count_ = this->init_ref_count_; }
+
+  void IncRefCount();
 
   void DecRefCount();
 

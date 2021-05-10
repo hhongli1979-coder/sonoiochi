@@ -400,8 +400,8 @@ bool InferShapePass::Run(const FuncGraphPtr &func_graph) {
     }
 
     flatbuffers::FlatBufferBuilder fbb(INITIAL_SIZE);
-    auto prim = lite::ConvertToPrimitive(prim_t, &fbb);
-    delete prim_t;
+    auto prim = lite::ConvertToPrimitive(prim_t.release(), &fbb);
+    prim_t.reset();
     if (prim == nullptr) {
       MS_LOG(ERROR) << "get primitive failed.";
       FreeTensors(&input_tensors);
@@ -426,8 +426,7 @@ bool InferShapePass::Run(const FuncGraphPtr &func_graph) {
       fbb.Clear();
       return false;
     }
-    parameter->infer_flag_ = true;
-    status = KernelInferShape(input_tensors, &output_tensors, parameter);
+    status = KernelInferShape(input_tensors, output_tensors, parameter);
     if (status == RET_OK) {
       status = SetCNodeAbstract(output_tensors, cnode);
       if (status != RET_OK) {
