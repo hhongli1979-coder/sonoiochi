@@ -18,9 +18,8 @@ ${adb} -s ${device_id} shell "mkdir -p ${work_dir}"
 #push application
 ${adb} -s ${device_id} push ${app_path} ${work_dir}
 #push input data
-${adb} -s ${device_id} push "${in_folder}/${model_name}_input1.bin" ${work_dir}
-${adb} -s ${device_id} push "${in_folder}/${model_name}_input2.bin" ${work_dir}
-${adb} -s ${device_id} push "${in_folder}/${model_name}_output1.bin" ${work_dir}
+${adb} -s ${device_id} push ${in_folder}/${model_name}_input*.bin ${work_dir}
+${adb} -s ${device_id} push ${in_folder}/${model_name}_output*.bin ${work_dir}
 #push model
 ${adb} -s ${device_id} push ${model_path} ${work_dir}
 #push libraries
@@ -37,7 +36,7 @@ adb_cmd=$(cat <<-ENDM
         LD_LIBRARY_PATH=. ./benchmark_train \
         --epochs=${epoch_num} \
         --modelFile=${model_name}_train.ms \
-        --inDataFile=${model_name}_input1.bin,${model_name}_input2.bin \
+        --inDataFile=${model_name}_input \
         --expectedDataFile=${model_name}_output \
         --exportFile="" \
         --timeProfiling=true \
@@ -67,7 +66,7 @@ function run_pc() {
    ${debug} ${app_path} \
    --epochs=${epoch_num} \
    --modelFile=${model_path} \
-   --inDataFile="${in_folder}/${model_name}_input1.bin,${in_folder}/${model_name}_input2.bin" \
+   --inDataFile="${in_folder}/${model_name}_input" \
    --expectedDataFile="${in_folder}/${model_name}_output" \
    --layerCheckSum=true \
    --timeProfiling=true \
