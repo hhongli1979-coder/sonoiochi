@@ -60,7 +60,7 @@ function run_arm_lock() {
 
 
 function run_pc() {
-   if [ "${save_inference}" = "1" ]]; then
+   if [ "${save_inference}" = "1" ]; then
    inference=${base}/mindspore/lite/test/benchmark_train_test/${model_name}_infer
    fi
    ${debug} ${app_path} \

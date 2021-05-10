@@ -43,7 +43,7 @@ class Executor {
   // be used for aggregators.
   // As noted in header file parameter_aggregator.h, we create aggregators by trainable parameters, which is the
   // optimizer cnode's input. So we need to initialize server executor using func_graph.
-  void Init(const FuncGraphPtr &func_graph, size_t aggregation_count);
+  void Initialize(const FuncGraphPtr &func_graph, size_t aggregation_count);
 
   // Called in parameter server training mode to do Push operation.
   // For the same trainable parameter, HandlePush method must be called aggregation_count_ times before it's considered
@@ -62,10 +62,6 @@ class Executor {
   // Called in asynchronous federated learning training mode. Update current model with the new feature map
   // asynchronously.
   bool HandleModelUpdateAsync(const std::map<std::string, UploadData> &feature_map);
-
-  // Called in asynchronous federated learning training mode. Returns whole model in key-value where key refers to the
-  // parameter name.
-  std::map<std::string, AddressPtr> HandleAsyncGetModel();
 
   // Forcibly overwrite specific weights in overwriteWeights message.
   bool HandleOverwriteWeightsByKey(const std::map<std::string, Address> &feature_map);
