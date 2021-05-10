@@ -40,7 +40,6 @@ namespace mindspore {
     }                              \
   } while (0)
 
-constexpr int kMaxThreadNum = 20;
 constexpr int kInValidIndex = -1;
 
 ThreadPool::~ThreadPool() {

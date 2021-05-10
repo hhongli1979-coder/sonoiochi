@@ -241,23 +241,23 @@ int SetArch(std::vector<CpuInfo> *freq_set, int core_num) {
 
 int CoreAffinity::SortCPUProcessors() {
   // sysconf(_SC_NPROCESSORS_CONF)
-  size_t core_num = std::thread::hardware_concurrency();
+  core_num_ = std::thread::hardware_concurrency();
   std::vector<CpuInfo> freq_set;
-  freq_set.resize(core_num);
-  for (int i = 0; i < core_num; ++i) {
+  freq_set.resize(core_num_);
+  for (int i = 0; i < core_num_; ++i) {
     int max_freq = GetMaxFrequency(i);
     freq_set[i].core_id = i;
     freq_set[i].max_freq = max_freq;
     freq_set[i].arch = UnKnown_Arch;
   }
-  int err_code = SetArch(&freq_set, core_num);
+  int err_code = SetArch(&freq_set, core_num_);
   if (err_code != THREAD_OK) {
     THREAD_INFO("set arch failed, ignoring arch.");
     return THREAD_OK;
   }
   // sort core id by frequency into descending order
-  for (int i = 0; i < core_num; ++i) {
-    for (int j = i + 1; j < core_num; ++j) {
+  for (int i = 0; i < core_num_; ++i) {
+    for (int j = i + 1; j < core_num_; ++j) {
       if (freq_set[i].max_freq < freq_set[j].max_freq ||
           (freq_set[i].max_freq == freq_set[j].max_freq && freq_set[i].arch <= freq_set[j].arch)) {
         CpuInfo temp = freq_set[i];
@@ -296,12 +296,11 @@ int CoreAffinity::InitBindCoreId(BindMode bind_mode) {
 int CoreAffinity::SetAffinity(pthread_t thread_id, cpu_set_t *cpuSet) const {
 #ifdef __ANDROID__
 #if __ANDROID_API__ >= 21
-  THREAD_INFO("thread: %d, mask: %lu", pthread_ge_np(thread_id), cpuSet->__bits[0]);
+  THREAD_INFO("thread: %d, mask: %lu", pthread_gettid_np(thread_id), cpuSet->__bits[0]);
   int ret = sched_setaffinity(pthread_gettid_np(thread_id), sizeof(cpu_set_t), cpuSet);
   if (ret != THREAD_OK) {
     THREAD_ERROR("bind thread %d to cpu failed. ERROR %d", pthread_gettid_np(thread_id), ret);
     return THREAD_OK;
-    ttid
   }
 #endif
 #else
