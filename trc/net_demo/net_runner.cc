@@ -26,7 +26,7 @@
 #include <map>
 #include <cassert>
 #include <cstring>
-#include "include/train_session.h"
+#include "include/train/train_session.h"
 #include "include/ms_tensor.h"
 #include "include/context.h"
 #include "./dataset.h"
@@ -67,6 +67,7 @@ class NetRunner {
   int train();
   bool read_args(int argc, char *argv[]);
   bool inference_only() { return inference; }
+  bool save_inference() { return save_inference_; }
   NetRunner();
   ~NetRunner();
 
@@ -81,6 +82,7 @@ class NetRunner {
   float CheckAccuracy(mindspore::session::LiteSession *session, int max_tests = -1) const;
   float CheckTrainAccuracy(mindspore::session::TrainSession *session, int max_tests = -1) const;
   void FigureInputs(std::vector<mindspore::tensor::MSTensor *> inputs);
+  mindspore::session::TrainSession *CreateSession(std::string fb_name, mindspore::lite::Context *context);
 
   DataSet ds;
   mindspore::lite::Context *context = nullptr;
@@ -99,6 +101,7 @@ class NetRunner {
   bool verbose = false;
   bool inference = false;
   bool transfer = false;
+  bool save_inference_ = false;
   int save_checkpoint = 0;
   int virtual_batch = -1;
 };
@@ -262,12 +265,17 @@ int NetRunner::InitDB() {
   return ret;
 }
 
+mindspore::session::TrainSession *NetRunner::CreateSession(std::string fb_name, mindspore::lite::Context *context) {
+  auto *model = mindspore::lite::Model::Import(fb_name.c_str());
+  return mindspore::session::TrainSession::CreateSession(model, context);
+}
+
 int NetRunner::train() {
   mindspore::session::TrainSession *session = nullptr;
   if (transfer) {
     session = mindspore::session::TrainSession::CreateTransferSession(backbone_fb_name, fb_name, context, false);
   } else {
-    session = mindspore::session::TrainSession::CreateSession(fb_name, context);
+    session = CreateSession(fb_name, context);
   }
   assert(nullptr != session);
 
@@ -300,8 +308,8 @@ int NetRunner::train() {
       if (outputsv != nullptr) {
         auto loss = reinterpret_cast<float *>(outputsv->MutableData());
         if (save_checkpoint != 0 && (i + 1) % save_checkpoint == 0) {
-          session->SaveToFile(fb_name.substr(0, fb_name.find_last_of('.')) + "_trained_" + std::to_string(i + 1) +
-                              ".ms");
+          //  session->SaveToFile(fb_name.substr(0, fb_name.find_last_of('.')) + "_trained_" + std::to_string(i + 1) +
+          //                      ".ms");
         }
         if (i % 100 == 0) {
           printf("%d: Loss is %f [min=%f] max_acc=%f\n", i + 1, loss[0], (min_loss > loss[0]) ? loss[0] : min_loss,
@@ -329,7 +337,11 @@ int NetRunner::train() {
   float acc = CheckTrainAccuracy(session);
   printf("accuracy = %f\n", acc);
   if (epochs > 0) {
-    session->SaveToFile(fb_name.substr(0, fb_name.find_last_of('.')) + "_trained_" + std::to_string(epochs) + ".ms");
+    //   session->SaveToFile(fb_name.substr(0, fb_name.find_last_of('.')) + "_trained_" + std::to_string(epochs) +
+    //   ".ms");
+  }
+  if (save_inference()) {
+    session->ExportInference(fb_name + "_infer");
   }
   delete session;
   return 0;
@@ -343,7 +355,7 @@ void NetRunner::usage() {
 
 bool NetRunner::read_args(int argc, char *argv[]) {
   int opt;
-  while ((opt = getopt(argc, argv, "B:f:e:d:s:ihc:v:b:")) != -1) {
+  while ((opt = getopt(argc, argv, "B:f:e:d:s:ihc:v:b:S")) != -1) {
     switch (opt) {
       case 'B':
         backbone_fb_name = std::string(optarg);
@@ -374,6 +386,9 @@ bool NetRunner::read_args(int argc, char *argv[]) {
         break;
       case 'b':
         virtual_batch = atoi(optarg);
+        break;
+      case 'S':
+        save_inference_ = true;
         break;
       case 'h':
       default:

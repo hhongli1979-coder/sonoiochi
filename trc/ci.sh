@@ -1,6 +1,5 @@
 branch=`git branch --show-current`
 if [ "$1" = "pr" ]; then
- git fetch upstream master
  repo=upstream/master
 else
  git fetch origin ${branch}
@@ -38,5 +37,5 @@ echo "===== GIT ====="
 grep "<<< HEAD" ${list}
 
 if [ "$1" = "pr" ]; then
- echo "${list}" > tod_m.add
+ echo "${list}" > ${branch}.add
 fi

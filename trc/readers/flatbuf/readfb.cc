@@ -14,6 +14,12 @@ using namespace mindspore::schema;
 static const std::string g_empty = "";
 bool g_verbose = false;
 
+template <typename T>
+void PrintTensorVal(const Tensor *tensor, int size) {
+  const T *data = reinterpret_cast<const T *>(tensor->data()->data());
+  for (int i = 0; i < size; i++) std::cout << data[i] << " ";
+  std::cout << "\n";
+}
 
 std::string fmt_str(int fmt) {
   switch (fmt) {
@@ -32,15 +38,14 @@ std::string fmt_str(int fmt) {
   }
 }
 
-const std::string& QuantizationType(int type) {
-  static std::vector<std::string> quant_names = { "QUANT_NONE", "AwareTraining", "WeightQuant", "PostTraining", 
-                                           "QUANT_WEIGHT", "QUANT_ALL" };
+const std::string &QuantizationType(int type) {
+  static std::vector<std::string> quant_names = {"QUANT_NONE",   "AwareTraining", "WeightQuant",
+                                                 "PostTraining", "QUANT_WEIGHT",  "QUANT_ALL"};
   if (type >= QuantType_QUANT_NONE && type <= QuantType_QUANT_ALL) {
     return quant_names[type];
   }
   return g_empty;
 }
-
 
 std::string TensorType(int type) {
   std::string res;
@@ -181,25 +186,29 @@ void printTensor(const Tensor *tensor) {
   int size = (tensor->data()) ? tensor->data()->size() : 0;
   int min = std::min(size / static_cast<int>(sizeof(float)), 10);
   std::cout << "size: " << size << std::endl;
-  for (int i = 0; i < min; i++) {
-    for (int j = 0; j < 4; j++) val.b[j] = tensor->data()->Get(i * 4 + j);
-    if (tensor->dataType() == mindspore::kNumberTypeFloat32)
-      std::cout << val.x << " ";
-    else if (tensor->dataType() == mindspore::kNumberTypeInt8)
-      std::cout << (int)((int8_t)(tensor->data()->Get(i))) << " ";
-    else
-      std::cout << val.i << " ";
+  switch (tensor->dataType()) {
+    case mindspore::kNumberTypeFloat32:
+      PrintTensorVal<float>(tensor, min);
+      break;
+    case mindspore::kNumberTypeInt8:
+      PrintTensorVal<int8_t>(tensor, min);
+      break;
+    case mindspore::kNumberTypeInt32:
+      PrintTensorVal<int>(tensor, min);
+      break;
   }
   auto quant_params = tensor->quantParams();
   if (quant_params && quant_params->size() > 0) {
     std::cout << "\nQuantParam: #" << quant_params->size() << std::endl;
     if (g_verbose) {
       for (int i = 0; i < quant_params->size(); i++) {
-        std::cout << " zero point/scale/min/max=" << (*quant_params)[i]->zeroPoint() << "/" << (*quant_params)[i]->scale() << "/";
+        std::cout << " zero point/scale/min/max=" << (*quant_params)[i]->zeroPoint() << "/"
+                  << (*quant_params)[i]->scale() << "/";
         std::cout << (*quant_params)[i]->min() << "/" << (*quant_params)[i]->max() << std::endl;
       }
     }
-      //std::vector<float> min; std::vector<float> max; std::vector<float> scale; std::vector<int64_t> zero_point; QuantizationDetailsUnion details; int32_t quantized_dimension;
+    // std::vector<float> min; std::vector<float> max; std::vector<float> scale; std::vector<int64_t> zero_point;
+    // QuantizationDetailsUnion details; int32_t quantized_dimension;
   }
   std::cout << "\n";
 }
