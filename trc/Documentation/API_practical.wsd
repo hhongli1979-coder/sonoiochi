@@ -1,0 +1,88 @@
+@startuml
+
+hide empty members
+hide empty fields
+hide stereotype
+
+title A class diagram of a practical API
+
+
+rectangle "Data Handling" {
+    class Dataset
+    class MapOperation
+    class AlbumDataset
+}
+
+rectangle "Cells" as cells {
+    class CellBase
+    class ParameterCell
+    class OpCell
+    class Graph
+}
+
+
+rectangle "Models and Serialization" {
+    class Model
+    class Serialization
+    class Trainer
+}
+
+abstract class CellBase {
+    type
+    Run() //use input parameter
+    std::vector<Tensor> operator[](const std::vector<Tensor>& input)
+}
+
+CellBase <|-- ParameterCell
+CellBase <|-- OpCell
+OpCell <|-- Graph
+
+
+
+class Graph {
+    std::vector<CellBase*> cells 
+    std::vector<Tensors*> tensors
+}
+Graph *-- CellBase 
+Graph *-- CellBase 
+
+
+
+class Model {
+    graph ??
+    netowrk_implementation
+    GetGraph()??
+    GetInputs()
+    GetOutputs()
+    Run()
+    Run(const std::vector<Tensor>& input) //Do only inference
+    Eval()
+    Train()
+}
+
+class Serialization {
+    LoadModel(filename, flags)
+    SaveModel(Model, filename, flags)
+}
+
+class Trainer {
+    Model
+    Trainer(Model)
+    Train(database, epoch, callbacks)
+    Evaluate(database, callbacks)
+}
+
+
+abstract class Dataset {
+  ApplyMapOps(std::vector<MapOp*>)
+  GetNext()
+}
+
+
+Model <|-- hide1
+hide1 <|-- Dataset
+Dataset <|-- AlbumDataset
+hide hide1
+
+
+@enduml
