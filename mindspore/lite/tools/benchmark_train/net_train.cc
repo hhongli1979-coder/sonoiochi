@@ -495,17 +495,28 @@ int NetTrain::InitCallbackParameter() {
       auto out_tensor = after_outputs.at(0);
       void *output = out_tensor->MutableData();
       int tensor_size = out_tensor->ElementsNum();
+      auto in_tensor = after_inputs.at(0);
+      void *input = in_tensor->MutableData();
+      int in_tensor_size = in_tensor->ElementsNum();
       TypeId type = out_tensor->data_type();
-      std::cout << call_param.node_type << " shape=" << after_outputs.at(0)->shape() << " sum=";
       switch (type) {
         case kNumberTypeFloat32:
+          std::cout << call_param.node_type << " in0 shape=" << after_inputs.at(0)->shape() << " sum=";
+          std::cout << TensorSum<float>(input, in_tensor_size) << std::endl;
+          std::cout << call_param.node_type << " out0 shape=" << after_outputs.at(0)->shape() << " sum=";
           std::cout << TensorSum<float>(output, tensor_size);
           break;
         case kNumberTypeInt32:
+          std::cout << call_param.node_type << " in0 shape=" << after_inputs.at(0)->shape() << " sum=";
+          std::cout << TensorSum<int>(input, in_tensor_size) << std::endl;
+          std::cout << call_param.node_type << " out0 shape=" << after_outputs.at(0)->shape() << " sum=";
           std::cout << TensorSum<int>(output, tensor_size);
           break;
 #ifdef ENABLE_FP16
         case kNumberTypeFloat16:
+          std::cout << call_param.node_type << " in0 shape=" << after_inputs.at(0)->shape() << " sum=";
+          std::cout << TensorSum<float16_t>(input, in_tensor_size) << std::endl;
+          std::cout << call_param.node_type << " out0 shape=" << after_outputs.at(0)->shape() << " sum=";
           std::cout << TensorSum<float16_t>(output, tensor_size);
           break;
 #endif
