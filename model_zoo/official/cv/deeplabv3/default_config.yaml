@@ -47,6 +47,14 @@ group_size: 1
 save_steps: 3000
 keep_checkpoint_max: 1
 
+#validate
+run_eval: False
+save_best_ckpt: True
+eval_start_epoch: 200
+eval_interval: 2
+ann_file: ''
+val_data: ''
+
 # eval param
 data_root: ""
 data_lst: ""
@@ -98,3 +106,10 @@ scales: "scales of evaluation"
 flip: "perform left-right flip"
 ckpt_path: "model to evaluat"
 input_format: "NCHW or NHWC"
+
+run_eval: "Run evaluation when training, default is False"
+save_best_ckpt: "Save best checkpoint when run_eval is True, default is True"
+eval_start_epoch: "Evaluation start epoch when run_eval is True, default is 40."
+eval_interval: "Evaluation interval when run_eval is True, default is 1."
+ann_file: 'path to annotation'
+val_data: 'list of val data'

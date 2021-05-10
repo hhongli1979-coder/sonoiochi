@@ -33,6 +33,5 @@ python ${EXECUTE_PATH}/../eval.py --data_root=/PATH_TO_DATA/vocaug  \
                     --model=deeplab_v3_s8  \
                     --scales_type=1  \
                     --flip=True  \
-                    --freeze_bn=True  \
                     --ckpt_path=/PATH/TO/PRETRAIN_MODEL >${eval_path}/eval_log 2>&1 &
 

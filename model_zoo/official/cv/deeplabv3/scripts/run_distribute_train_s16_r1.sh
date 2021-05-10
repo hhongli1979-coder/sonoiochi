@@ -51,6 +51,9 @@ fi
 mkdir -p ${train_path}
 mkdir ${train_path}/ckpt
 
+# If turn on the verification function while training, need to set `data_root` and `data_lst`.
+# Otherwise, it can be empty string with "".
+
 for((i=0;i<=$RANK_SIZE-1;i++));
 do
     export RANK_ID=${i}
@@ -59,7 +62,11 @@ do
     mkdir ${train_path}/device${DEVICE_ID}
     cd ${train_path}/device${DEVICE_ID} || exit
     python ${EXECUTE_PATH}/../train.py --train_dir=${train_path}/ckpt  \
+                                               --run_eval=False \
+                                               --data_root=/PATH_TO_DATA/voc_val/ \
                                                --data_file=/PATH_TO_DATA/vocaug/vocaug_mindrecord/vocaug_mindrecord0  \
+                                               --val_data=/PATH/TO/voc_val_lst.txt  \
+                                               --scales_type=0  \
                                                --train_epochs=300  \
                                                --batch_size=32  \
                                                --crop_size=513  \

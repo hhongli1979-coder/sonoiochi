@@ -25,16 +25,15 @@ from mindspore.train.serialization import load_checkpoint, load_param_into_net
 from mindspore.communication.management import init, get_rank, get_group_size
 from mindspore.train.callback import LossMonitor, TimeMonitor
 from mindspore.train.loss_scale_manager import FixedLossScaleManager
-from mindspore.common import set_seed
 from src.data import dataset as data_generator
 from src.loss import loss
 from src.nets import net_factory
 from src.utils import learning_rates
-from model_utils.config import config
-from model_utils.moxing_adapter import moxing_wrapper
-from model_utils.device_adapter import get_device_id, get_device_num, get_rank_id
-
-set_seed(1)
+from src.utils.config import config
+from src.utils.moxing_adapter import moxing_wrapper
+from src.utils.device_adapter import get_device_id, get_device_num, get_rank_id
+from src.utils.eval_utils import BuildEvalNetwork
+from src.utils.eval_callback import EvalCallBack, apply_eval
 
 
 class BuildTrainNetwork(nn.Cell):
@@ -103,6 +102,7 @@ def modelarts_pre_process():
 
 
 @moxing_wrapper(pre_process=modelarts_pre_process)
+
 def train():
     args = config
 
@@ -139,9 +139,9 @@ def train():
 
     # network
     if args.model == 'deeplab_v3_s16':
-        network = net_factory.nets_map[args.model]('train', args.num_classes, 16, args.freeze_bn)
+        network = net_factory.nets_map[args.model](args.num_classes, 16)
     elif args.model == 'deeplab_v3_s8':
-        network = net_factory.nets_map[args.model]('train', args.num_classes, 8, args.freeze_bn)
+        network = net_factory.nets_map[args.model](args.num_classes, 8)
     else:
         raise NotImplementedError('model [{:s}] not recognized'.format(args.model))
 
@@ -182,6 +182,7 @@ def train():
     # loss scale
     manager_loss_scale = FixedLossScaleManager(args.loss_scale, drop_overflow_update=False)
     amp_level = "O0" if args.device_target == "CPU" else "O3"
+    train_net.set_train(True)
     model = Model(train_net, optimizer=opt, amp_level=amp_level, loss_scale_manager=manager_loss_scale)
 
     # callback for saving ckpts
@@ -195,6 +196,16 @@ def train():
         ckpoint_cb = ModelCheckpoint(prefix=args.model, directory=args.train_dir, config=config_ck)
         cbs.append(ckpoint_cb)
 
+    if args.run_eval and args.rank == 0:
+        network_eval = BuildEvalNetwork(network, args.input_format)
+        eval_dataset = args.val_data
+        save_ckpt_path = args.train_dir
+        eval_param_dict = {"net": network_eval, "dataset": eval_dataset, "args": args}
+        eval_cb = EvalCallBack(apply_eval, eval_param_dict, interval=args.eval_interval,
+                               eval_start_epoch=args.eval_start_epoch, save_best_ckpt=True,
+                               ckpt_directory=save_ckpt_path, besk_ckpt_name="best_map.ckpt",
+                               metrics_name="mIou")
+        cbs.append(eval_cb)
     model.train(args.train_epochs, dataset, callbacks=cbs, dataset_sink_mode=(args.device_target != "CPU"))
 
 

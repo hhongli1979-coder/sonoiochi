@@ -102,7 +102,7 @@ def moxing_wrapper(pre_process=None, post_process=None):
                     pre_process()
 
             # Run the main function
-            run_func(*args, **kwargs)
+            res = run_func(*args, **kwargs)
 
             # Upload data to train_url
             if config.enable_modelarts:
@@ -112,5 +112,7 @@ def moxing_wrapper(pre_process=None, post_process=None):
                 if config.train_url:
                     print("Start to copy output directory")
                     sync_data(config.output_path, config.train_url)
+            return res
+
         return wrapped_func
     return wrapper
