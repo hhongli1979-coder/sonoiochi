@@ -14,12 +14,11 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_COMMON_LOADER_UTIL_H_
-#define MINDSPORE_LITE_SRC_COMMON_LOADER_UTIL_H_
+#ifndef MINDSPORE_LITE_SRC_COMMON_DYNAMIC_LIBRARY_LOADER_H_
+#define MINDSPORE_LITE_SRC_COMMON_DYNAMIC_LIBRARY_LOADER_H_
 
 namespace mindspore {
 namespace lite {
-
 class DynamicLibraryLoader {
  public:
   int Open(const char *lib_path);
