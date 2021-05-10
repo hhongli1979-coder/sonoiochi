@@ -29,7 +29,7 @@ from mindspore.train.callback import LossMonitor
 from mindspore.common.initializer import TruncatedNormal
 
 parser = argparse.ArgumentParser(description='test_ps_lenet')
-parser.add_argument("--device_target", type=str, default="Ascend")
+parser.add_argument("--device_target", type=str, default="GPU")
 parser.add_argument("--dataset_path", type=str, default="/home/workspace/mindspore_dataset/mnist")
 args, _ = parser.parse_known_args()
 device_target = args.device_target
