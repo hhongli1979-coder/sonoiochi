@@ -34,7 +34,7 @@
 
 namespace mindspore {
 
-#define THREAD_POOL_DEBUG
+// #define THREAD_POOL_DEBUG
 #ifdef THREAD_POOL_DEBUG
 #include <stdio.h>
 #define THREAD_INFO(content, args...) \
@@ -79,6 +79,8 @@ typedef struct Worker {
   std::mutex mutex;
   std::condition_variable cond;
   Task *task{nullptr};
+
+  sem_t sem;
 } Worker;
 
 class ThreadPool {

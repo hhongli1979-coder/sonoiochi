@@ -55,13 +55,15 @@ ThreadPool::~ThreadPool() {
   actor_cond_var_.notify_all();
   THREAD_INFO("join threads...");
   for (auto &worker : workers_) {
-    worker->cond.notify_all();
+    sem_post(&worker->sem);
+    // worker->cond.notify_all();
     THREAD_INFO("thread[%d] join wait...", id);
     if (worker->thread.joinable()) {
       THREAD_INFO("thread[%d] join wait_______", id);
       worker->thread.join();
       THREAD_INFO("thread[%d] join", id++);
     }
+    sem_destroy(&worker->sem);
     delete worker;
     worker = nullptr;
   }
@@ -85,6 +87,7 @@ void ThreadPool::CreateThreads() {
     THREAD_RETURN_IF_NULL(worker);
     worker->type = i < config_.actor_thread_num_ ? kActorThread : kKernelThread;
     worker->thread = std::thread(&ThreadPool::ThreadAsyncRun, this, i);
+    sem_init(&worker->sem, 0, 0);
     workers_.push_back(worker);
     THREAD_INFO("create thread[%lu] success", i);
   }
@@ -100,15 +103,16 @@ void ThreadPool::ThreadAsyncRun(int thread_id) {
   while (alive_) {
     THREAD_INFO("thread[%d] running", thread_id);
     if (worker->type == kKernelThread) {
-      // try unlock mutex early
-      std::unique_lock<std::mutex> lock(worker->mutex);
-      THREAD_INFO("thread[%d] wait condition...", thread_id);
-      worker->cond.wait(lock, [&]() { return worker->task || exit_; });
-      THREAD_INFO("thread[%d] wait end", thread_id);
-      if (exit_) {
-        THREAD_INFO("exit kernel thread[%d]", gettid());
-        return;
-      }
+//      // try unlock mutex early
+//      std::unique_lock<std::mutex> lock(worker->mutex);
+//      THREAD_INFO("thread[%d] wait condition...", thread_id);
+//      worker->cond.wait(lock, [&]() { return worker->task || exit_; });
+//      THREAD_INFO("thread[%d] wait end", thread_id);
+//      if (exit_) {
+//        THREAD_INFO("exit kernel thread[%d]", gettid());
+//        return;
+//      }
+      sem_wait(&worker->sem);
       Task *task = worker->task;
       task->status = task->func(task->content, task->task_id);
       THREAD_INFO("thread[%d][%d] run task success", thread_id, gettid());
@@ -154,11 +158,12 @@ int ThreadPool::ParallelLaunch(const Func &func, Contend contend, int task_num) 
     assigned.push_back(thread_id);
     THREAD_INFO("assign task to thread[%d]", thread_id);
     auto worker = workers_[thread_id];
-    std::lock_guard<std::mutex> lock(worker->mutex);
+    // std::lock_guard<std::mutex> lock(worker->mutex);
     worker->task = new (std::nothrow) Task(func, contend, task_id);
     THREAD_ERROR_IF_NULL(worker->task);
     worker->idle = false;
-    worker->cond.notify_all();
+    // worker->cond.notify_all();
+    sem_post(&worker->sem);
     task_id++;
   }
   func(contend, task_num - 1);
