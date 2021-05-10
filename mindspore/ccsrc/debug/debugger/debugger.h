@@ -91,7 +91,7 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
 
   bool DumpTensorToFile(const std::string &tensor_name, bool trans_flag, const std::string &filepath,
                         const std::string &host_fmt, const std::vector<int64_t> &host_shape, TypeId host_type,
-                        TypeId addr_type_id, const std::string &addr_format, size_t slot) const;
+                        TypeId device_type, const std::string &addr_format, size_t slot) const;
 
   bool DebugServicesIsWatchPoint(const std::string &kernel_name, const CNodePtr &kernel = nullptr) const;
 
@@ -144,7 +144,7 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
 
   void SetGraphPtr(const KernelGraphPtr &graph_ptr) { graph_ptr_ = graph_ptr; }
 
-  std::list<KernelGraphPtr> GetGraphPtrList() { return graph_ptr_list_; }
+  std::list<KernelGraphPtr> GetGraphPtrList() const { return graph_ptr_list_; }
 
   bool TensorExistsInCurrent(const std::string &tensor_name);
 
@@ -165,7 +165,7 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
   // check if debugger enabled
   bool CheckDebuggerEnabled() const;
 
-  void CheckDebuggerEnabledParam();
+  void CheckDebuggerEnabledParam() const;
 
   bool CheckDebuggerPartialMemoryEnabled() const;
 
@@ -220,7 +220,7 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
   std::vector<std::string> CheckOpOverflow();
 
   // Check if the port is valid
-  bool CheckPort(const char *port);
+  bool CheckPort(const char *port) const;
 
   // Check if the IP is valid
   bool CheckIp(const char *host) const;

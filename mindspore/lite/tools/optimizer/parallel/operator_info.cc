@@ -36,7 +36,7 @@ bool is_any_not_none(const std::vector<int64_t> &split) {
   return std::any_of(split.begin(), split.end(), [](int64_t v) { return v != static_cast<int64_t>(NoSplit); });
 }
 
-lite::STATUS OperatorInfo::SetCNodeBackend() {
+int OperatorInfo::SetCNodeBackend() {
   for (size_t i = 0; i < strategy_.dev_num; ++i) {
     lite::DeviceType dt_type;
     std::string type = strategy_.dev_types[i];
@@ -57,7 +57,7 @@ lite::STATUS OperatorInfo::SetCNodeBackend() {
   return lite::RET_OK;
 }
 
-lite::STATUS OperatorInfo::CheckStrategyValue() {
+int OperatorInfo::CheckStrategyValue() {
   auto strategy_size = strategy_.strategys.size();
 
   for (size_t index = 0; index < strategy_size; ++index) {
@@ -77,8 +77,8 @@ lite::STATUS OperatorInfo::CheckStrategyValue() {
   return lite::RET_OK;
 }
 
-lite::STATUS OperatorInfo::CreateMultipleOutputsOfAnfNode(const AnfNodePtr &node, size_t output_num,
-                                                          std::vector<AnfNodePtr> *outputs) {
+int OperatorInfo::CreateMultipleOutputsOfAnfNode(const AnfNodePtr &node, size_t output_num,
+                                                 std::vector<AnfNodePtr> *outputs) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(outputs);
   AbstractBasePtrList ptr_list;
@@ -101,7 +101,10 @@ lite::STATUS OperatorInfo::CreateMultipleOutputsOfAnfNode(const AnfNodePtr &node
     }
     tuple_getitem->set_fullname_with_scope(cnode->fullname_with_scope() + "_TupleGetItem" + std::to_string(i));
     outputs->push_back(tuple_getitem);
-    ptr_list.push_back(abstract_scalar);
+    auto type_id = static_cast<TypeId>(operator_type_id_);
+    auto type_ptr = TypeIdToType(type_id);
+    std::vector<int64_t> shape_vector;
+    ptr_list.push_back(std::make_shared<abstract::AbstractTensor>(type_ptr, shape_vector));
   }
   node->set_abstract(std::make_shared<abstract::AbstractTuple>(ptr_list));
   return lite::RET_OK;
@@ -151,7 +154,8 @@ AnfNodePtr OperatorInfo::CreateConcateNode(const CNodePtr &orig_node, const std:
   }
   concat_cnode->set_fullname_with_scope("Concat_" + name_);
   concat_cnode->set_scope(orig_node->scope());
-
+  std::vector<AnfNodePtr> outputs;
+  CreateMultipleOutputsOfAnfNode(concat_cnode, 1, &outputs);
   return concat_cnode;
 }
 
@@ -180,7 +184,7 @@ AnfNodePtr OperatorInfo::CreateReduceNode(const CNodePtr &orig_node, const std::
   return addn_cnode;
 }
 
-lite::STATUS OperatorInfo::Init() {
+int OperatorInfo::Init() {
   if (GetAttrs() != lite::RET_OK) {
     MS_LOG(ERROR) << name_ << ": Parse attrs failed.";
     return lite::RET_ERROR;

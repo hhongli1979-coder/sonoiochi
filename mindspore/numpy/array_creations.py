@@ -83,7 +83,10 @@ def array(obj, dtype=None, copy=True, ndmin=0):
         [1 2 3]
     """
     res = asarray(obj, dtype)
+
     if ndmin > res.ndim:
+        if res.size == 0:
+            _raise_value_error("Empty tensor cannot be expanded beyond the current dimension.")
         res = _expand(res, ndmin)
 
     if copy:
@@ -253,6 +256,8 @@ def copy_(a):
     """
     if not isinstance(a, Tensor):
         a = asarray_const(a)
+    if a.size == 0:
+        return a
     # The current implementation registers a new memory location for copied tensor by
     # doing some reduandent operations.
     origin_dtype = a.dtype
@@ -1878,9 +1883,10 @@ def blackman(M):
 
     Examples:
         >>> import mindspore.numpy as np
-        >>> print(np.hamming(12))
-        [0.08000001 0.15302339 0.34890914 0.6054648  0.841236   0.9813669
-        0.9813668  0.8412359  0.6054647  0.34890908 0.15302327 0.08000001]
+        >>> print(np.blackman(12))
+        [-1.4901161e-08  3.2606430e-02  1.5990365e-01  4.1439798e-01
+        7.3604518e-01  9.6704674e-01  9.6704674e-01  7.3604518e-01
+        4.1439798e-01  1.5990365e-01  3.2606430e-02 -1.4901161e-08]
     """
     if not _check_window_size(M):
         return ones(_max(0, M))

@@ -21,7 +21,7 @@ void SetOutputDtypeFormat(const TensorC *input0, const TensorC *input1, TensorC 
   output->format_ = input0->format_;
   output->data_type_ = input0->data_type_;
   // when input0 is const, it is quanted before insert quant trans op, so use input1 data type instead
-  if (input0->data_ != NULL ||
+  if (((input0->data_ != NULL) && (input1->data_type_ != kTypeUnknown)) ||
       ((input0->data_type_ == kNumberTypeInt8) && (input1->data_type_ == kNumberTypeFloat32))) {
     output->data_type_ = input1->data_type_;
   }
@@ -83,7 +83,7 @@ int ArithmeticInferShape(const TensorC *const *inputs, size_t inputs_size, Tenso
   size_t input_shape1_size = input1->shape_size_;
   SetOutputDtypeFormat(input0, input1, output);
 
-  if (!parameter->infer_flag_) {
+  if (!InferFlag(inputs, inputs_size)) {
     return NNACL_INFER_INVALID;
   }
   if (input_shape0_size >= MAX_SHAPE_SIZE || input_shape1_size >= MAX_SHAPE_SIZE) {
