@@ -84,8 +84,6 @@ void ThreadPool::CreateThreads() {
     Worker *worker = new (std::nothrow) Worker();
     THREAD_RETURN_IF_NULL(worker);
     worker->type = i < config_.actor_thread_num_ ? kActorThread : kKernelThread;
-    // worker->type = kKernelThread;
-    // bind functional
     worker->thread = std::thread(&ThreadPool::ThreadAsyncRun, this, i);
     workers_.push_back(worker);
     THREAD_INFO("create thread[%lu] success", i);

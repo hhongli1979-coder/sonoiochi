@@ -430,7 +430,6 @@ void MindrtTerminate(const std::vector<std::shared_ptr<LiteOpActor>> &actor_list
   for (const auto &actor : actor_list) {
     mindspore::Terminate(actor->GetAID());
   }
-  mindspore::TerminateCurThreads(1);
 }
 
 }  // namespace mindspore::lite
