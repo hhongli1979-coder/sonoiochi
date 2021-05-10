@@ -86,18 +86,17 @@ class ThreadPool {
   explicit ThreadPool(size_t actor_thread_num, size_t kernel_thread_num);
   virtual ~ThreadPool();
 
-  // set bind mode of each thread
-  int SetCpuAffinity(const std::vector<int> &core_list);
-  int SetCpuAffinity(BindMode bind_mode);
-
-  size_t thread_num() const { return thread_num_; }
-  size_t IdleThreadNum() const;
-
   int ParallelLaunch(const Func &func, Contend contend, int task_num);
 
 #ifdef ENABLE_ACTOR
   void EnqueReadyActor(const ActorReference &actor);
 #endif
+
+  size_t thread_num() const { return thread_num_; }
+  size_t IdleThreadNum() const;
+
+  int SetCpuAffinity(const std::vector<int> &core_list);
+  int SetCpuAffinity(BindMode bind_mode);
 
  private:
   void ThreadAsyncRun(int thread_id);
