@@ -154,10 +154,11 @@ int ThreadPool::ParallelLaunch(const Func &func, Contend contend, int task_num) 
     assigned.push_back(thread_id);
     THREAD_INFO("assign task to thread[%d]", thread_id);
     auto worker = workers_[thread_id];
+    std::lock_guard<std::mutex> lock(worker->mutex);
     worker->task = new (std::nothrow) Task(func, contend, task_id);
     THREAD_ERROR_IF_NULL(worker->task);
     worker->idle = false;
-    worker->cond.notify_one();
+    worker->cond.notify_all();
     task_id++;
   }
   func(contend, task_num - 1);
