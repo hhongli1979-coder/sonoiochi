@@ -1,0 +1,82 @@
+# Copyright 2021 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ============================================================================
+"""acc norm"""
+from easydict import EasyDict as edict
+
+from .less_batch_normalization import *
+from .grad_freeze import *
+from .utils import OptimizerProcess
+
+
+__all__ = ["AutoAcc"]
+
+
+_acc_config_level = {
+    "O0": {
+        "less_bn": False,
+        "grad_freeze": False},
+    "O1": {
+        "less_bn": True,
+        "grad_freeze": True}}
+
+
+class AutoAcc:
+    def __init__(self, level='O0', **kwargs):
+        if level not in _acc_config_level.keys():
+            level = 'O0'
+        acc_config = _acc_config_level[level]
+        self._acc_config = edict(acc_config)
+
+        self._param_groups_number = 10
+        self._freeze_type = 1
+        self._freeze_p = 0.5
+        self._total_steps = -1
+        if 'total_steps' in kwargs:
+            self._total_steps = kwargs['total_steps']
+        
+    def network_auto_process_train(self, network, optimizer):
+        optimizer_process = OptimizerProcess(optimizer)
+    
+        if self._acc_config.less_bn:
+            network = LessBN(network)
+            parameters = optimizer_process.add_grad_centralization()
+            optimizer = optimizer_process.generate_new_optimizer(parameters)
+
+        if self._acc_config.grad_freeze:
+            train_para_groups = split_parameters_groups(network, self._param_groups_number)
+            for i in range(self._param_groups_number):
+                decayed_params = []
+                no_decayed_params = []
+                for param in train_para_groups[i]:
+                    if 'beta' not in param.name and 'gamma' not in param.name and 'bias' not in param.name:
+                        decayed_params.append(param)
+                    else:
+                        no_decayed_params.append(param)
+                train_para_groups[i] = [{'params': decayed_params, 'weight_decay': 0.0001},
+                    {'params': no_decayed_params},
+                    {'order_params': train_para_groups[i]}]
+
+            train_strategy = generate_freeze_index_sequence(self._param_groups_number, self._freeze_type, self._freeze_p, self._total_steps)
+            optimizer = FreezeOpt(optimizer, train_para_groups, train_strategy)
+    
+        return network, optimizer
+
+    def network_auto_process_eval(self, network):
+        if self._acc_config.less_bn:
+            network = LessBN(network)
+    
+        return network
+        
+    

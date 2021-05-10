@@ -66,9 +66,9 @@ def split_parameters_groups(net, freeze_para_groups_number):
     return freeze_grouped_params
 
 
-def generate_freeze_index_sequence(parameter_groups_number, freeze_strategy, freeze_p, steps_per_epoch, max_epoch):
+def generate_freeze_index_sequence(parameter_groups_number, freeze_strategy, freeze_p, total_steps):
     """Generate index sequence for gradient freezing training."""
-    total_step = steps_per_epoch * max_epoch * 1.01
+    total_step = total_steps * 1.01
     # local continuous freezing training strategy, as '00001234'
     if freeze_strategy == CONTINUOUS_STRATEGY:
         zero_cnt = int(freeze_p * (parameter_groups_number - 1) / (1 - freeze_p) + 0.5)
