@@ -52,6 +52,7 @@ TEST_F(MindDataTestNormalizeOP, TestOp) {
   cv_output_image = p->mat();
 
   MS_LOG(DEBUG) << "Storing output file to : " << output_filename << std::endl;
-  cv::FileStorage file(output_filename, cv::FileStorage::WRITE);
-  file << "imageData" << cv_output_image;
+  cv::FileStorage fs(output_filename, cv::FileStorage::WRITE);
+  fs << "imageData" << cv_output_image;
+  fs.release();
 }

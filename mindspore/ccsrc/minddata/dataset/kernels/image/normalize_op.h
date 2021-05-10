@@ -17,6 +17,7 @@
 #define MINDSPORE_CCSRC_MINDDATA_DATASET_KERNELS_IMAGE_NORMALIZE_OP_H_
 
 #include <memory>
+#include <vector>
 #include <string>
 
 #include "minddata/dataset/core/tensor.h"
@@ -28,6 +29,8 @@ namespace dataset {
 class NormalizeOp : public TensorOp {
  public:
   NormalizeOp(float mean_r, float mean_g, float mean_b, float std_r, float std_g, float std_b);
+
+  NormalizeOp(const std::vector<float> &mean, const std::vector<float> &std);
 
   ~NormalizeOp() override = default;
 
