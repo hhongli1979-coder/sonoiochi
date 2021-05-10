@@ -113,7 +113,10 @@ void ThreadPool::ThreadAsyncRun(int thread_id) {
       //        THREAD_INFO("exit kernel thread[%d]", gettid());
       //        return;
       //      }
-      sem_wait(&worker->sem);
+      if (sem_trywait(&worker->sem)) {
+        continue;
+      }
+      // sem_wait(&worker->sem);
       Task *task = worker->task;
       task->status = task->func(task->content, task->task_id);
       THREAD_INFO("thread[%d][%d] run task success", thread_id, gettid());
