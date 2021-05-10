@@ -245,24 +245,26 @@ bool TrtConverterContext::InitInputTable() {
 }
 
 bool TrtConverterContext::InitValueNodeTable() {
-  auto kernel_graph = std::dynamic_pointer_cast<session::KernelGraph>(func_graph_);
-  MS_EXCEPTION_IF_NULL(kernel_graph);
+  MS_EXCEPTION_IF_NULL(func_graph_);
+  const std::vector<AnfNodePtr> &node_list = TopoSort(func_graph_->get_return());
+  for (const auto &node : node_list) {
+    MS_EXCEPTION_IF_NULL(node);
+    if (node->isa<ValueNode>() && !IsValueNode<FuncGraph>(node)) {
+      auto value_node = node->cast<ValueNodePtr>();
+      auto &node_value = value_node->value();
+      MS_EXCEPTION_IF_NULL(node_value);
 
-  for (auto &value_node : kernel_graph->graph_value_nodes()) {
-    MS_EXCEPTION_IF_NULL(value_node);
-    auto &node_value = value_node->value();
-    MS_EXCEPTION_IF_NULL(node_value);
-
-    if (node_value->isa<tensor::Tensor>() || node_value->isa<ValueTuple>()) {
-      std::vector<tensor::TensorPtr> tensors;
-      TensorValueToTensor(node_value, &tensors);
-      for (size_t i = 0; i < tensors.size(); i++) {
-        const auto &tensor = tensors[i];
-        nvinfer1::Weights weight;
-        weight.values = tensor->data_c();
-        weight.type = TrtUtils::MsDtypeToTrtDtype(tensor->data_type());
-        weight.count = tensor->DataSize();
-        output_map_[value_node][i] = LayerInput(weight);
+      if (node_value->isa<tensor::Tensor>() || node_value->isa<ValueTuple>()) {
+        std::vector<tensor::TensorPtr> tensors;
+        TensorValueToTensor(node_value, &tensors);
+        for (size_t i = 0; i < tensors.size(); i++) {
+          const auto &tensor = tensors[i];
+          nvinfer1::Weights weight;
+          weight.values = tensor->data_c();
+          weight.type = TrtUtils::MsDtypeToTrtDtype(tensor->data_type());
+          weight.count = tensor->DataSize();
+          output_map_[value_node][i] = LayerInput(weight);
+        }
       }
     }
   }
@@ -313,7 +315,7 @@ bool TrtConverterContext::LoadLayerInput(const AnfNodePtr &node, std::vector<Lay
   return true;
 }
 
-std::vector<AnfNodePtr> TrtConverterContext::GetGraphInputs() {
+std::vector<AnfNodePtr> TrtConverterContext::GetGraphInputs() const {
   // Get Anf-graph inputs without weights. All weights were binded to Trt-graph.
   std::unordered_map<std::string, AnfNodePtr> graph_inputs;
   for (const auto &input_node : func_graph_->parameters()) {
@@ -342,7 +344,7 @@ std::vector<AnfNodePtr> TrtConverterContext::GetGraphInputs() {
   return trt_inputs;
 }
 
-std::vector<session::KernelWithIndex> TrtConverterContext::GetGraphOutputs() {
+std::vector<session::KernelWithIndex> TrtConverterContext::GetGraphOutputs() const {
   std::vector<session::KernelWithIndex> graph_outputs;
   GetRealInputs(func_graph_->get_return(), &graph_outputs);
   return graph_outputs;
