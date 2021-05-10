@@ -84,7 +84,7 @@ typedef struct Worker {
 class ThreadPool {
  public:
   explicit ThreadPool(size_t actor_thread_num, size_t kernel_thread_num);
-  virtual ~ThreadPool();
+    ~ThreadPool();
 
   int ParallelLaunch(const Func &func, Contend contend, int task_num);
 
