@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "src/common/loader_util.h"
+#include "src/common/dynamic_library_loader.h"
 #include <string.h>
 #include <climits>
 #include "include/errorcode.h"
@@ -71,6 +71,9 @@ void *DynamicLibraryLoader::GetFunc(const char *func_name) {
 
 int DynamicLibraryLoader::Close() {
 #ifndef _WIN32
+  if (handler_ == nullptr) {
+    return RET_ERROR;
+  }
   auto close_res = dlclose(handler_);
   if (close_res != 0) {
     LOG_ERROR("can not close handler");
