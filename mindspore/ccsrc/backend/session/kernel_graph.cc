@@ -18,6 +18,9 @@
 #include <queue>
 #include <unordered_set>
 #include <set>
+#include <unordered_map>
+#include <vector>
+#include <utility>
 #include "base/core_ops.h"
 #include "ir/param_info.h"
 #include "utils/utils.h"
@@ -1231,6 +1234,86 @@ std::string KernelGraph::ToString() const { return std::string("kernel_graph_").
 KernelGraph::~KernelGraph() {
   device::KernelRuntimeManager::Instance().ClearGraphResource(graph_id_, *inputs_, graph_value_nodes_,
                                                               execution_order_);
+}
+
+bool KernelGraph::HeapComparison(const std::pair<int64_t, AnfNodePtr> &pair1, const std::pair<int64_t, AnfNodePtr> &pair2){
+	return pair1.first < pair2.first; // case equal?
+}
+
+void KernelGraph::SetExecOrderByGreedyHeight(){
+    std::unordered_map<AnfNodePtr, int64_t> height_gain;
+    std::unordered_map<AnfNodePtr, std::set<AnfNodePtr>> unvisited_predecessors;
+    std::vector<std::pair<int64_t, AnfNodePtr>> candidates; // heap
+
+	// Initialization: based on modified UpdateNodeEdgeList() code
+	std::vector<AnfNodePtr> seed_nodes;
+	MS_EXCEPTION_IF_NULL(&seed_nodes);
+    node_output_edges_.clear();
+    node_input_num_.clear();
+    node_input_edges_.clear();
+    std::unordered_set<AnfNodePtr> visited_nodes;
+    std::queue<AnfNodePtr> que;
+    que.push(get_return());
+    while (!que.empty()) {
+      auto node = que.front();
+      que.pop();
+      MS_EXCEPTION_IF_NULL(node);
+      if (node->isa<Parameter>() || node->isa<ValueNode>()) {
+        seed_nodes.push(node);
+		auto cnode = dyn_cast<CNode>(node);
+		if (cnode == nullptr) {
+		  continue;
+        }
+		height_gain[node] = // cnode->output_size
+        candidates.push_back(std::make_pair(height_gain[node], node));
+		std::push_heap(candidates.begin(), candidates.end(), HeapComparison);
+		continue;
+      }
+      auto cnode = dyn_cast<CNode>(node);
+      if (cnode == nullptr) {
+        continue;
+      }
+	  height_gain[node] = // cnode->output_size
+      auto &inputs = cnode->inputs();
+      // We push inputs from right to left, so that them can be evaluated from left to right.
+      for (auto iter = inputs.rbegin(); iter != inputs.rend(); ++iter) {
+        auto &input = *iter;
+        PushNoVisitedNode(input, &que, &visited_nodes);
+        AddDependEdge(node, input, 1);//
+		unvisited_predecessors[node].insert(input);	//
+      }
+    }
+
+    // Loop to determine execution order
+    execution_order_.clear();
+    while(candidates.size() > 0){
+		std::pop_heap(candidates.begin(), candidates.end(), HeapComparison);
+		auto selected_node = candidates.back().second;
+		candidates.pop_back();
+		execution_order_.push_back(selected_node);
+		// Update in-tensors of selected node
+		
+		// Update out-tensors of selected node
+		
+		// Push new candidates into heap
+		auto cnode = dyn_cast<CNode>(selected_node);
+		if (cnode == nullptr) {
+			continue;
+		}
+		auto &outputs = cnode->outputs();
+		for (auto iter = outputs.rbegin(); iter != outputs.rend(); ++iter){
+			auto &output_node = *iter;
+			if (output_node == selected_node){
+				continue;
+			}
+			unvisited_predecessors[output_node].erase(selected_node);
+			if (unvisited_predecessors[output_node].size() == 1){
+				auto &last_predecessor = *(unvisited_predecessors[output_node].begin());
+				candidates.push_back(std::make_pair(height_gain[last_predecessor], last_predecessor));
+				std::push_heap(candidates.begin(), candidates.end(), HeapComparison);
+			}
+		}
+    }
 }
 }  // namespace session
 }  // namespace mindspore

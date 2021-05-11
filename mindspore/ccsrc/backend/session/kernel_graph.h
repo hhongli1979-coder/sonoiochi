@@ -116,6 +116,8 @@ class KernelGraph : public FuncGraph {
   void set_mem_reuse_exec_order(const std::vector<CNodePtr> &order) { mem_reuse_exec_order_ = order; }
   const std::vector<CNodePtr> &mem_reuse_exec_order() const { return mem_reuse_exec_order_; }
   void SetExecOrderByDefault();
+  void SetExecOrderByGreedyHeight();
+  bool HeapComparison();
   uint32_t graph_id() const { return graph_id_; }
   void set_graph_id(uint32_t graph_id) { graph_id_ = graph_id; }
 
