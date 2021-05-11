@@ -236,6 +236,10 @@ bool InnerContext::IsSupportFloat16() const {
   }
 #endif
 #endif
+
+#ifdef ENABLE_ARM32
+  status = true;
+#endif
   return status;
 }
 
