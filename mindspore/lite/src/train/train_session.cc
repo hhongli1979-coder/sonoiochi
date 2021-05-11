@@ -210,15 +210,9 @@ TrainSession::~TrainSession() {
 
 int TrainSession::ExecKernels(const KernelCallBack &before, const KernelCallBack &after,
                               std::vector<kernel::LiteKernel *> run_kernels) {
-  auto ret = CheckTensorsInvalid(inputs_);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "CheckInputs failed";
-    return ret;
-  }
-
   for (auto *kernel : run_kernels) {
     MS_ASSERT(nullptr != kernel);
-    ret = kernel->Execute(before, after);
+    auto ret = kernel->Execute(before, after);
     if (RET_OK != ret) {
       MS_LOG(ERROR) << "Execute kernel failed, name: " << kernel->name();
       return ret;
@@ -301,7 +295,7 @@ int TrainSession::MixPrecisionPreProcess(kernel::LiteKernel *kernel, float scale
     }
     // un scale gradient before update step
     if (IsOptimizer(kernel)) {
-      auto optimizer = reinterpret_cast<kernel::OptimizerKernel *>(kernel);
+      auto optimizer = static_cast<kernel::OptimizerKernel *>(kernel->kernel());
       optimizer->SetGradScale(1.0f / scale);
     }
   }
@@ -329,32 +323,60 @@ int TrainSession::MixPrecisionPostProcess(kernel::LiteKernel *kernel, float scal
 int TrainSession::MixPrecisionExecKernels(const KernelCallBack &before, const KernelCallBack &after,
                                           std::vector<kernel::LiteKernel *> run_kernels) {
   float scale = cfg_.mix_precision_cfg_.loss_scale_;
-  auto ret = CheckTensorsInvalid(inputs_);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "CheckInputs failed";
-    return ret;
-  }
   for (auto *kernel : run_kernels) {
     MS_ASSERT(nullptr != kernel);
     MixPrecisionPreProcess(kernel, scale);
-    ret = kernel->Execute(before, after);
+    auto ret = kernel->Execute(before, after);
     if (RET_OK != ret) {
       MixPrecisionPostProcess(kernel, 1.0f / scale);
+      // decrease loss scale in case of nan or inf
+      if (ret == RET_OUT_OF_TENSOR_RANGE) {
+        float scale = cfg_.mix_precision_cfg_.loss_scale_;
+        bool is_dynamic_scale = cfg_.mix_precision_cfg_.dynamic_loss_scale_;
+        cfg_.mix_precision_cfg_.loss_scale_ = (is_dynamic_scale) ? (scale / 2.f) : scale;
+        num_of_not_nan_iter_ = 0;
+        return RET_OK;
+      }
       MS_LOG(ERROR) << "Execute kernel failed, name: " << kernel->name();
       return ret;
     }
     MixPrecisionPostProcess(kernel, scale);
   }
+  // increase dynamic loss scale if pass pass threshold
+  if (cfg_.mix_precision_cfg_.dynamic_loss_scale_) {
+    num_of_not_nan_iter_++;
+    if (num_of_not_nan_iter_ >= cfg_.mix_precision_cfg_.num_of_not_nan_iter_th_) {
+      cfg_.mix_precision_cfg_.loss_scale_ *= 2.f;
+      num_of_not_nan_iter_ = 0;
+    }
+  }
+
+  // cast output to FP32
+  if (train_mode_ == false) {
+    for (auto t : this->outputs_) {
+      if (t->data_type() == kNumberTypeFloat16) {
+        auto restore = CastTensor(t, kNumberTypeFloat32);
+        delete restore;
+      }
+    }
+  }
   return RET_OK;
 }
 
 int TrainSession::RunGraph(const KernelCallBack &before, const KernelCallBack &after) {
-  this->outputs_.clear();
+  // check inputs
+  auto ret = CheckTensorsInvalid(inputs_);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "CheckInputs failed";
+    return ret;
+  }
 
   // build out tensor
+  this->outputs_.clear();
   for (auto ms_tensors : output_node_map_) {
     for (auto ms_tensor : ms_tensors.second) {
-      this->outputs_.push_back((static_cast<lite::Tensor *>(ms_tensor)));
+      auto lite_tensor = static_cast<lite::Tensor *>(ms_tensor);
+      this->outputs_.push_back(lite_tensor);
     }
   }
 
@@ -363,23 +385,8 @@ int TrainSession::RunGraph(const KernelCallBack &before, const KernelCallBack &a
     return lite::RET_NULL_PTR;
   }
   auto run_kernels = (train_mode_) ? train_kernels_ : inference_kernels_;
-  auto ret = RET_OK;
   if (context_->IsCpuFloat16Enabled()) {
     ret = MixPrecisionExecKernels(before, after, run_kernels);
-    // adjust dynamic loss scale
-    if (ret == RET_OUT_OF_TENSOR_RANGE) {
-      float scale = cfg_.mix_precision_cfg_.loss_scale_;
-      bool is_dynamic_scale = cfg_.mix_precision_cfg_.dynamic_loss_scale_;
-      cfg_.mix_precision_cfg_.loss_scale_ = (is_dynamic_scale) ? (scale / 2.f) : scale;
-      num_of_not_nan_iter_ = 0;
-      ret = RET_OK;
-    } else if (ret == RET_OK) {
-      num_of_not_nan_iter_++;
-      if (num_of_not_nan_iter_ >= cfg_.mix_precision_cfg_.num_of_not_nan_iter_th_) {
-        cfg_.mix_precision_cfg_.loss_scale_ *= 2.f;
-        num_of_not_nan_iter_ = 0;
-      }
-    }
   } else {
     ret = ExecKernels(before, after, run_kernels);
   }
@@ -565,7 +572,7 @@ int TrainSession::SetLearningRate(float learning_rate) {
   }
   for (auto kernel : this->train_kernels_) {
     if (IsOptimizer(kernel)) {
-      auto optimizer = reinterpret_cast<kernel::OptimizerKernel *>(kernel);
+      auto optimizer =static_cast<kernel::OptimizerKernel *>(kernel->kernel());
       auto ret = optimizer->SetLearningRate(learning_rate);
       if (ret != RET_OK) {
         MS_LOG(ERROR) << kernel->name() << " failed to set learning rate";
@@ -579,7 +586,7 @@ int TrainSession::SetLearningRate(float learning_rate) {
 float TrainSession::GetLearningRate() {
   for (auto kernel : this->train_kernels_) {
     if (IsOptimizer(kernel)) {
-      auto optimizer = reinterpret_cast<kernel::OptimizerKernel *>(kernel);
+      auto optimizer = static_cast<kernel::OptimizerKernel *>(kernel->kernel());
       return optimizer->GetLearningRate();
     }
   }
@@ -594,7 +601,7 @@ int TrainSession::AdminSetupVirtualBatch(int virtual_batch_multiplier, float lr,
 
   for (auto kernel : this->train_kernels_) {
     if (IsOptimizer(kernel)) {
-      auto optimizer = reinterpret_cast<kernel::OptimizerKernel *>(kernel);
+      auto optimizer = static_cast<kernel::OptimizerKernel *>(kernel->kernel());
       auto ret = optimizer->SetOptimizerMode(mod);
       if (ret != RET_OK) {
         MS_LOG(ERROR) << kernel->name() << " failed to set optimizer mode";
@@ -640,7 +647,7 @@ int TrainSession::SetupVirtualBatch(int virtual_batch_multiplier, float lr, floa
 int TrainSession::OptimizerStep() {
   for (auto kernel : this->train_kernels_) {
     if (IsOptimizer(kernel)) {
-      auto optimizer = reinterpret_cast<kernel::OptimizerKernel *>(kernel);
+      auto optimizer = static_cast<kernel::OptimizerKernel *>(kernel->kernel());
       auto ret = optimizer->OptimizerStep();
       if (ret != RET_OK) {
         MS_LOG(ERROR) << kernel->name() << " failed to do optimize step";
