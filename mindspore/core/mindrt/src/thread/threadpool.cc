@@ -111,7 +111,6 @@ void ThreadPool::ThreadAsyncRun(int thread_id) {
         return;
       }
       task->status = task->func(task->content, task->task_id);
-      THREAD_INFO("thread[%d][%d] run task success", thread_id, gettid());
       worker->task = nullptr;
       worker->idle = true;
 #ifdef ENABLE_ACTOR
@@ -155,11 +154,10 @@ int ThreadPool::ParallelLaunch(const Func &func, Contend contend, int task_num) 
     }
     assigned.push_back(thread_id);
     auto worker = workers_[thread_id];
-    worker->task = new (std::nothrow) Task(func, contend, task_id);
+    worker->task = new (std::nothrow) Task(func, contend, task_id++);
     THREAD_ERROR_IF_NULL(worker->task);
     worker->idle = false;
     sem_post(&worker->sem);
-    task_id++;
   }
   func(contend, task_num - 1);
   // synchronization

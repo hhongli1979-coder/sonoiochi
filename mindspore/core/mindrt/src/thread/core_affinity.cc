@@ -236,7 +236,6 @@ int GetMaxFrequency(int core_id) {
     }
   }
   fclose(fp);
-  THREAD_INFO("core[%d] frequency: %d", core_id, max_freq);
   return max_freq;
 }
 
@@ -323,7 +322,7 @@ int CoreAffinity::SetAffinity(pthread_t thread_id, cpu_set_t *cpuSet) const {
 
 int CoreAffinity::FreeScheduleThreads(const std::vector<Worker *> &workers) const {
   if (bind_id_.size() != thread_num_) {
-    THREAD_ERROR("invalid core list");
+    THREAD_ERROR("invalid core list, bind id: %lu, thread_num: %lu", bind_id_.size(), thread_num_);
     return THREAD_ERROR;
   }
   cpu_set_t mask;
@@ -343,7 +342,7 @@ int CoreAffinity::FreeScheduleThreads(const std::vector<Worker *> &workers) cons
 
 int CoreAffinity::BindThreadsToCoreList(const std::vector<Worker *> &workers) const {
   if (bind_id_.size() != thread_num_) {
-    THREAD_ERROR("invalid core list");
+    THREAD_ERROR("invalid core list, bind id: %lu, thread_num: %lu", bind_id_.size(), thread_num_);
     return THREAD_ERROR;
   }
   for (size_t i = 0; i < thread_num_; ++i) {
