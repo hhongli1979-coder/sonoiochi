@@ -1,0 +1,1 @@
+python eval.py --data_url ./data/ --ckpt ./SST-2.ckpt

@@ -1,0 +1,1 @@
+python train.py --data_url ./data/ --train_url ./output/
