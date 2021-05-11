@@ -18,6 +18,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include <string>
+#include <algorithm>
 #ifdef __ANDROID__
 #define BIND_CORE
 #include <sched.h>
@@ -72,7 +73,7 @@ enum Arch GetArch(int cpu_part) {
   } ArchSet;
   // https://en.wikipedia.org/wiki/Comparison_of_ARMv7-A_cores
   // https://en.wikipedia.org/wiki/Comparison_of_ARMv8-A_cores
-  ArchSet arch_set[] = {
+  std::vector<ArchSet> arch_set = {
     {0x800, Cortex_A73},  // High-performance Kryo 260 (r10p2) / Kryo 280 (r10p1) "Gold" -> Cortex-A73
     {0x801, Cortex_A53},  // Low-power Kryo 260 / 280 "Silver" -> Cortex-A53
     {0x802, Cortex_A75},  // High-performance Kryo 385 "Gold" -> Cortex-A75
@@ -106,12 +107,9 @@ enum Arch GetArch(int cpu_part) {
     {0xD41, Cortex_A78},
     {0xD43, Cortex_A65},  // Cortex-A65AE
     {0xD44, Cortex_X1}};
-  for (const ArchSet &item : arch_set) {
-    if (item.part == cpu_part) {
-      return item.arch;
-    }
-  }
-  return UnKnown_Arch;
+  auto item =
+    std::find_if(arch_set.begin(), arch_set.end(), [&cpu_part](const ArchSet &a) { return a.part == cpu_part; });
+  return item != arch_set.end() ? item->arch : UnKnown_Arch;
 }
 
 int ParseCpuPart(const char *line, int start, int size) {
