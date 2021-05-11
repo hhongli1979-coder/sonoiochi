@@ -94,8 +94,6 @@ int InnerContext::Init() {
 InnerContext::~InnerContext() {
   if (this->thread_pool_ != nullptr) {
     delete thread_pool_;
-    //    DestroyThreadPool(this->thread_pool_);
-    //    free(this->thread_pool_);
     this->thread_pool_ = nullptr;
   }
 }

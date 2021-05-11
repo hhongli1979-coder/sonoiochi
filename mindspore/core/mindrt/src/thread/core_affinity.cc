@@ -90,7 +90,6 @@ enum Arch GetArch(int cpu_part) {
     case 0xC09:
       return Cortex_A9;
     case 0xC0C:
-      return Cortex_A12;
     case 0xC0D:
       return Cortex_A12;
     case 0xC0E:
@@ -117,12 +116,10 @@ enum Arch GetArch(int cpu_part) {
       return Cortex_A73;
     case 0xD0A:
       return Cortex_A75;
-    case 0xD0B:
-      return Cortex_A76;
     case 0xD0D:
       return Cortex_A77;
+    case 0xD0B:
     case 0xD0E:  // Cortex-A76AE
-      return Cortex_A76;
     case 0xD40:  // Kirin 980 Big/Medium cores -> Cortex-A76
       return Cortex_A76;
     case 0xD41:
