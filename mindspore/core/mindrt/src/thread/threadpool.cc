@@ -196,7 +196,7 @@ int ThreadPool::SetCpuAffinity(const std::vector<int> &core_list) {
 
 ThreadPool *ThreadPool::CreateThreadPool(size_t inter_thread_num, size_t intra_thread_num, BindMode bind_mode) {
   ThreadPool *pool = new (std::nothrow) ThreadPool(inter_thread_num, intra_thread_num);
-  int ret = CoreAffinity::GetInstance()->InitBindCoreId(bind_mode);
+  int ret = CoreAffinity::GetInstance()->InitBindCoreId(inter_thread_num * intra_thread_num, bind_mode);
   if (ret != THREAD_OK) {
     delete pool;
     return nullptr;
