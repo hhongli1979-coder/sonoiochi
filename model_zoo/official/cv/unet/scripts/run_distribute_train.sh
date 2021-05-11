@@ -14,13 +14,13 @@
 # limitations under the License.
 # ============================================================================
 
-if [ $# != 2 ]
+if [ $# != 3 ]
 then
     echo "=============================================================================================================="
     echo "Usage: bash scripts/run_distribute_train.sh [RANK_TABLE_FILE] [DATASET]"
     echo "Please run the script as: "
     echo "bash scripts/run_distribute_train.sh [RANK_TABLE_FILE] [DATASET]"
-    echo "for example: bash run_distribute_train.sh /absolute/path/to/RANK_TABLE_FILE /absolute/path/to/data"
+    echo "for example: bash run_distribute_train.sh /absolute/path/to/RANK_TABLE_FILE /absolute/path/to/data /absolute/path/to/config"
     echo "=============================================================================================================="
     exit 1
 fi
@@ -34,6 +34,7 @@ do
     mkdir ./LOG$i
     cp ./*.py ./LOG$i
     cp -r ./src ./LOG$i
+    cp -r ./*.yaml ./LOG$i/src/
     cd ./LOG$i || exit
     export RANK_TABLE_FILE=$1
     export RANK_SIZE=8
@@ -44,7 +45,9 @@ do
 
     python3 train.py \
     --run_distribute=True \
-    --data_url=$2 > log.txt 2>&1 &
+    --data_path=$2 \
+    --config_path=$3 \
+    --output_path './output' > log.txt 2>&1 &
 
     cd ../
 done
