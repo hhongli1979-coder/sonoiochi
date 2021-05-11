@@ -48,7 +48,7 @@ void AscendInferenceSession::LoadInputData(const std::shared_ptr<KernelGraph> &k
       tensor = inputs[no_weight_input++];
       if (!device_address->SyncHostToDevice(trans::GetRuntimePaddingShape(pk_node, 0),
                                             LongToSize(tensor->data().nbytes()), tensor->data_type(),
-                                            tensor->data_c())) {
+                                            tensor->data_c(), tensor->format())) {
         MS_LOG(EXCEPTION) << "SyncHostToDevice failed.";
       }
     }
@@ -77,7 +77,7 @@ GraphId AscendInferenceSession::CompileGraphImpl(NotNull<FuncGraphPtr> func_grap
       MS_EXCEPTION_IF_NULL(tensor);
       if (!device_address->SyncHostToDevice(trans::GetRuntimePaddingShape(pk_node, 0),
                                             LongToSize(tensor->data().nbytes()), tensor->data_type(),
-                                            tensor->data_c())) {
+                                            tensor->data_c(), tensor->format())) {
         MS_LOG(EXCEPTION) << "SyncHostToDevice failed.";
       }
     }
