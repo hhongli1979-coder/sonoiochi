@@ -41,23 +41,20 @@ namespace mindspore {
   } while (0)
 
 constexpr int kInValidIndex = -1;
+constexpr int kDefaultSpinCount = 30000;
 
 ThreadPool::~ThreadPool() {
-  THREAD_INFO("deconstruct ThreadPool");
   {
     std::unique_lock<std::mutex> lock(actor_mutex_);
     actor_cond_var_.wait(lock, [this]() { return actor_queue_.empty(); });
-    THREAD_INFO("actor queue is empty");
   }
   int id = 0;
   printf("=========%d\n", id);
   exit_ = true;
   alive_ = false;
   actor_cond_var_.notify_all();
-  THREAD_INFO("join threads...");
   for (auto &worker : workers_) {
     sem_post(&worker->sem);
-    // worker->cond.notify_all();
     THREAD_INFO("thread[%d] join wait...", id);
     if (worker->thread.joinable()) {
       THREAD_INFO("thread[%d] join wait_______", id);
@@ -101,23 +98,23 @@ void ThreadPool::ThreadAsyncRun(int thread_id) {
     start_cond_.wait(lock, [this]() { return workers_.size() == thread_num_; });
   }
   Worker *worker = workers_[thread_id];
+  int spin_count = 0;
   while (alive_) {
-    THREAD_INFO("thread[%d] running", thread_id);
     if (worker->type == kKernelThread) {
-      //      // try unlock mutex early
-      //      std::unique_lock<std::mutex> lock(worker->mutex);
-      //      THREAD_INFO("thread[%d] wait condition...", thread_id);
-      //      worker->cond.wait(lock, [&]() { return worker->task || exit_; });
-      //      THREAD_INFO("thread[%d] wait end", thread_id);
-      //      if (exit_) {
-      //        THREAD_INFO("exit kernel thread[%d]", gettid());
-      //        return;
-      //      }
+      if (spin_count >= kDefaultSpinCount) {
+        spin_count = 0;
+        sem_wait(&worker->sem);
+        sem_post(&worker->sem);
+      }
       if (sem_trywait(&worker->sem)) {
+        std::this_thread::yield();
+        spin_count++;
         continue;
       }
-      // sem_wait(&worker->sem);
       Task *task = worker->task;
+      if (task == nullptr) {
+        return;
+      }
       task->status = task->func(task->content, task->task_id);
       THREAD_INFO("thread[%d][%d] run task success", thread_id, gettid());
       worker->task = nullptr;

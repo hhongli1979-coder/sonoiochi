@@ -75,24 +75,20 @@ typedef struct Worker {
   std::thread thread;
   std::atomic_int type{kActorThread};
   std::atomic_bool idle{true};
-
-  std::mutex mutex;
-  std::condition_variable cond;
   Task *task{nullptr};
-
   sem_t sem;
 } Worker;
 
 class ThreadPool {
  public:
   explicit ThreadPool(size_t actor_thread_num, size_t kernel_thread_num);
-    ~ThreadPool();
-
-  int ParallelLaunch(const Func &func, Contend contend, int task_num);
+  ~ThreadPool();
 
 #ifdef ENABLE_ACTOR
   void EnqueReadyActor(const ActorReference &actor);
 #endif
+
+  int ParallelLaunch(const Func &func, Contend contend, int task_num);
 
   size_t thread_num() const { return thread_num_; }
   size_t IdleThreadNum() const;
