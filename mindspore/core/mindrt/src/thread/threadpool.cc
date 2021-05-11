@@ -19,38 +19,12 @@
 #include <algorithm>
 #include "mindrt/src/thread/core_affinity.h"
 
-#if __GLIBC__ == 2 && __GLIBC_MINOR__ < 30
-#include <sys/syscall.h>
-#define gettid() syscall(SYS_gettid)
-#endif
-
 namespace mindspore {
-
-#define THREAD_ERROR_IF_NULL(ptr) \
-  do {                            \
-    if ((ptr) == nullptr) {       \
-      return THREAD_ERROR;        \
-    }                             \
-  } while (0)
-
-#define THREAD_RETURN_IF_NULL(ptr) \
-  do {                             \
-    if ((ptr) == nullptr) {        \
-      return;                      \
-    }                              \
-  } while (0)
-
 constexpr int kInValidIndex = -1;
 constexpr int kDefaultSpinCount = 30000;
 
 ThreadPool::~ThreadPool() {
-  {
-    std::unique_lock<std::mutex> lock(actor_mutex_);
-    actor_cond_var_.wait(lock, [this]() { return actor_queue_.empty(); });
-  }
-  exit_ = true;
   alive_ = false;
-  actor_cond_var_.notify_all();
   for (auto &worker : workers_) {
     sem_post(&worker->sem);
     if (worker->thread.joinable()) {
@@ -64,78 +38,56 @@ ThreadPool::~ThreadPool() {
   workers_.clear();
 }
 
-ThreadPool::ThreadPool(size_t inter_thread_num, size_t intra_thread_num)
-    : inter_thread_num_(inter_thread_num), intra_thread_num_(intra_thread_num) {
-  // verify the validity of thread num
-  size_t core_num = std::thread::hardware_concurrency();
-  thread_num_ = inter_thread_num_ * intra_thread_num_;
-  thread_num_ = std::min(thread_num_, core_num);
-  CreateThreads();
-}
-
-void ThreadPool::CreateThreads() {
+int ThreadPool::CreateThreads(size_t thread_num) {
   std::lock_guard<std::mutex> lock(pool_mutex_);
+  size_t core_num = std::thread::hardware_concurrency();
+  thread_num_ = std::min(thread_num, core_num);
+  if (thread_num_ <= 0) {
+    return THREAD_ERROR;
+  }
   for (size_t i = 0; i < thread_num_; ++i) {
     Worker *worker = new (std::nothrow) Worker();
-    THREAD_RETURN_IF_NULL(worker);
+    THREAD_ERROR_IF_NULL(worker);
     worker->type = i < inter_thread_num_ ? kActorThread : kKernelThread;
     worker->thread = std::thread(&ThreadPool::ThreadAsyncRun, this, i);
     sem_init(&worker->sem, 0, 0);
     workers_.push_back(worker);
-    THREAD_INFO("create thread[%lu] success", i);
+    THREAD_INFO("create thread[%zu] success", i);
   }
   start_cond_.notify_all();
+  return THREAD_OK;
 }
 
-void ThreadPool::ThreadAsyncRun(int thread_id) {
+void ThreadPool::KernelThreadRun(Worker *worker) const {
+  if (worker->spin >= kDefaultSpinCount) {
+    worker->spin = 0;
+    sem_wait(&worker->sem);
+    sem_post(&worker->sem);
+  }
+  if (sem_trywait(&worker->sem)) {
+    std::this_thread::yield();
+    worker->spin++;
+    return;
+  }
+  Task *task = worker->task;
+  if (task == nullptr) {
+    return;
+  }
+  task->status = task->func(task->content, task->task_id++);
+  worker->task = nullptr;
+  worker->idle = true;
+}
+
+void ThreadPool::ThreadAsyncRun(size_t thread_id) {
   {
     std::unique_lock<std::mutex> lock(pool_mutex_);
     start_cond_.wait(lock, [this]() { return workers_.size() == thread_num_; });
   }
   Worker *worker = workers_[thread_id];
-  int spin_count = 0;
+  THREAD_RETURN_IF_NULL(worker);
   while (alive_) {
-    if (worker->type == kKernelThread) {
-      if (spin_count >= kDefaultSpinCount) {
-        spin_count = 0;
-        sem_wait(&worker->sem);
-        sem_post(&worker->sem);
-      }
-      if (sem_trywait(&worker->sem)) {
-        std::this_thread::yield();
-        spin_count++;
-        continue;
-      }
-      Task *task = worker->task;
-      if (task == nullptr) {
-        return;
-      }
-      task->status = task->func(task->content, task->task_id);
-      worker->task = nullptr;
-      worker->idle = true;
-#ifdef ENABLE_ACTOR
-    } else if (worker->type == kActorThread) {
-      std::unique_lock<std::mutex> lock(actor_mutex_);
-      actor_cond_var_.wait(lock, [&]() { return !actor_queue_.empty() || exit_; });
-      if (exit_ && actor_queue_.empty()) {
-        return;
-      }
-      auto actor = actor_queue_.front();
-      actor_queue_.pop();
-      actor->Run();
-      actor_cond_var_.notify_one();
-#endif
-    }
+    KernelThreadRun(worker);
   }
-}
-
-void ThreadPool::EnqueReadyActor(const ActorReference &actor) {
-  {
-    std::lock_guard<std::mutex> lock(actor_mutex_);
-    actor_queue_.push(actor);
-  }
-  actor_cond_var_.notify_one();
-  THREAD_INFO("notify one enqueue success");
 }
 
 int ThreadPool::ParallelLaunch(const Func &func, Contend contend, int task_num) {
@@ -147,6 +99,7 @@ int ThreadPool::ParallelLaunch(const Func &func, Contend contend, int task_num) 
   }
   int task_id = 0;
   std::vector<int> assigned;
+  Task *task = new (std::nothrow) Task(func, contend, 0);
   while (task_id < task_num - 1) {
     int thread_id = FindIdleWorker();
     if (thread_id == kInValidIndex) {
@@ -154,19 +107,25 @@ int ThreadPool::ParallelLaunch(const Func &func, Contend contend, int task_num) 
     }
     assigned.push_back(thread_id);
     auto worker = workers_[thread_id];
-    worker->task = new (std::nothrow) Task(func, contend, task_id++);
+    worker->task = task;
     THREAD_ERROR_IF_NULL(worker->task);
     worker->idle = false;
     sem_post(&worker->sem);
+    task_id++;
   }
-  func(contend, task_num - 1);
+  int ret = func(contend, task_num - 1);
+  if (ret != THREAD_OK) {
+    return THREAD_ERROR;
+  }
   // synchronization
+  // wait until the task_id is equal to task_num
   for (const int thread_id : assigned) {
     auto worker = workers_[thread_id];
     while (!worker->idle) {
       std::this_thread::yield();
     }
   }
+  delete task;
   return THREAD_OK;
 }
 
@@ -194,9 +153,17 @@ int ThreadPool::SetCpuAffinity(const std::vector<int> &core_list) {
   return CoreAffinity::GetInstance()->BindThreads(workers_, core_list);
 }
 
-ThreadPool *ThreadPool::CreateThreadPool(size_t inter_thread_num, size_t intra_thread_num, BindMode bind_mode) {
-  ThreadPool *pool = new (std::nothrow) ThreadPool(inter_thread_num, intra_thread_num);
-  int ret = CoreAffinity::GetInstance()->InitBindCoreId(inter_thread_num * intra_thread_num, bind_mode);
+ThreadPool *ThreadPool::CreateThreadPool(size_t thread_num, BindMode bind_mode) {
+  ThreadPool *pool = new (std::nothrow) ThreadPool();
+  if (pool == nullptr) {
+    return nullptr;
+  }
+  int ret = pool->CreateThreads(thread_num);
+  if (ret != THREAD_OK) {
+    delete pool;
+    return nullptr;
+  }
+  ret = CoreAffinity::GetInstance()->InitBindCoreId(thread_num, bind_mode);
   if (ret != THREAD_OK) {
     delete pool;
     return nullptr;

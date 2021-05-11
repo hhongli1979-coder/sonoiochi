@@ -47,7 +47,7 @@ class LiteOpActor : public OpActor<lite::Tensor> {
       return;
     }
 
-    ThreadPool *thread_pool = kernel_->Context()->thread_pool_;
+    InterThreadPool *thread_pool = kernel_->Context()->thread_pool_;
     if (thread_pool == nullptr) {
       return;
     }

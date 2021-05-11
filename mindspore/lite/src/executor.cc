@@ -23,7 +23,7 @@ namespace mindspore::lite {
 int Executor::Run(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
                   const std::vector<kernel::LiteKernel *> &kernels, mindspore::Allocator *allocator,
                   const KernelCallBack &before, const KernelCallBack &after) {
-  ThreadPool *thread_pool = ctx_->thread_pool_;
+  InterThreadPool *thread_pool = ctx_->thread_pool_;
   if (thread_pool == nullptr) {
     return RET_ERROR;
   }

@@ -46,6 +46,20 @@ namespace mindspore {
 #define THREAD_ERROR(content, args...)
 #endif
 
+#define THREAD_ERROR_IF_NULL(ptr) \
+  do {                            \
+    if ((ptr) == nullptr) {       \
+      return THREAD_ERROR;        \
+    }                             \
+  } while (0)
+
+#define THREAD_RETURN_IF_NULL(ptr) \
+  do {                             \
+    if ((ptr) == nullptr) {        \
+      return;                      \
+    }                              \
+  } while (0)
+
 enum ThreadRet { THREAD_OK = 0, THREAD_ERROR = 1 };
 enum ThreadType { kActorThread = 0, kKernelThread = 1 };
 
@@ -62,7 +76,7 @@ typedef struct Task {
   Task(Func f, Contend c, int id) : func(f), content(c), task_id(id) {}
   Func func;
   Contend content;
-  size_t task_id;
+  std::atomic_int task_id;
   int status{0};  // return status, RET_OK
 } Task;
 
@@ -72,50 +86,38 @@ typedef struct Worker {
   std::atomic_bool idle{true};
   Task *task{nullptr};
   sem_t sem;
+  int spin{0};
 } Worker;
 
 class ThreadPool {
  public:
-  static ThreadPool *CreateThreadPool(size_t inter_thread_num, size_t intra_thread_num, BindMode bind_mode);
-  ~ThreadPool();
-
-#ifdef ENABLE_ACTOR
-  void EnqueReadyActor(const ActorReference &actor);
-#endif
-  int ParallelLaunch(const Func &func, Contend contend, int task_num);
+  static ThreadPool *CreateThreadPool(size_t thread_num, BindMode bind_mode);
+  virtual ~ThreadPool();
 
   size_t thread_num() const { return thread_num_; }
-  size_t IdleThreadNum() const { return 0; }
 
   int SetCpuAffinity(const std::vector<int> &core_list);
   int SetCpuAffinity(BindMode bind_mode);
 
- private:
-  ThreadPool(size_t inter_thread_num, size_t intra_thread_num);
+  int ParallelLaunch(const Func &func, Contend contend, int task_num);
 
-  void ThreadAsyncRun(int thread_id);
+ protected:
+  ThreadPool() = default;
 
-  void CreateThreads();
+  int CreateThreads(size_t thread_num);
 
   int FindIdleWorker() const;
 
-  // get the specified thread through the index
+  virtual void ThreadAsyncRun(size_t thread_id);
+  void KernelThreadRun(Worker *worker) const;
+
   std::mutex pool_mutex_;
   std::condition_variable start_cond_;
+
   std::vector<Worker *> workers_;
-
-#ifdef ENABLE_ACTOR
-  std::mutex actor_mutex_;
-  std::condition_variable actor_cond_var_;
-  std::queue<ActorReference> actor_queue_;
-#endif
-
   std::atomic_bool alive_{true};
-  std::atomic_bool exit_{false};
 
   size_t inter_thread_num_{0};
-  size_t intra_thread_num_{0};
-
   size_t thread_num_{1};
 };
 

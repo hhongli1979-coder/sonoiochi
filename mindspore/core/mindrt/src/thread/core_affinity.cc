@@ -138,7 +138,7 @@ int SetArch(std::vector<CpuInfo> *freq_set, int core_num) {
     return THREAD_ERROR;
   }
   FILE *fp = fopen("/proc/cpuinfo", "r");
-  if (fp == NULL) {
+  if (fp == nullptr) {
     THREAD_ERROR("read /proc/cpuinfo error.");
     return THREAD_ERROR;
   }
@@ -192,12 +192,12 @@ int GetMaxFrequency(int core_id) {
   for (size_t i = 0; i < paths.size(); ++i) {
     std::string file = paths[i] + std::to_string(core_id) + files[i];
     fp = fopen(file.c_str(), "rb");
-    if (fp != NULL) {
+    if (fp != nullptr) {
       break;
     }
   }
   int max_freq = -1;
-  if (fp == NULL) {
+  if (fp == nullptr) {
     THREAD_ERROR("open system file failed");
     return max_freq;
   }
@@ -289,7 +289,7 @@ int CoreAffinity::SetAffinity(pthread_t thread_id, cpu_set_t *cpuSet) const {
 #else
   int ret = pthread_setaffinity_np(thread_id, sizeof(cpu_set_t), cpuSet);
   if (ret != THREAD_OK) {
-    THREAD_ERROR("set thread: %d to cpu failed", thread_id);
+    THREAD_ERROR("set thread: %ld to cpu failed", thread_id);
     return THREAD_ERROR;
   }
 #endif  // __APPLE__
@@ -299,7 +299,7 @@ int CoreAffinity::SetAffinity(pthread_t thread_id, cpu_set_t *cpuSet) const {
 
 int CoreAffinity::FreeScheduleThreads(const std::vector<Worker *> &workers) const {
   if (bind_id_.size() != thread_num_) {
-    THREAD_ERROR("invalid core list, bind id: %lu, thread_num: %lu", bind_id_.size(), thread_num_);
+    THREAD_ERROR("invalid core list");
     return THREAD_ERROR;
   }
   cpu_set_t mask;
@@ -310,7 +310,7 @@ int CoreAffinity::FreeScheduleThreads(const std::vector<Worker *> &workers) cons
   for (size_t i = 0; i < thread_num_; ++i) {
     int ret = SetAffinity(workers[i]->thread.native_handle(), &mask);
     if (ret != THREAD_OK) {
-      THREAD_ERROR("set thread[%lu] affinity failed", i);
+      THREAD_ERROR("set thread[%zu] affinity failed", i);
       return THREAD_ERROR;
     }
   }
@@ -319,7 +319,7 @@ int CoreAffinity::FreeScheduleThreads(const std::vector<Worker *> &workers) cons
 
 int CoreAffinity::BindThreadsToCoreList(const std::vector<Worker *> &workers) const {
   if (bind_id_.size() != thread_num_) {
-    THREAD_ERROR("invalid core list, bind num: %lu, thread_num: %lu", bind_id_.size(), thread_num_);
+    THREAD_ERROR("invalid core list");
     return THREAD_ERROR;
   }
   for (size_t i = 0; i < thread_num_; ++i) {
@@ -329,10 +329,10 @@ int CoreAffinity::BindThreadsToCoreList(const std::vector<Worker *> &workers) co
     // affinity mask determines the CPU core which it is eligible to run
     int ret = SetAffinity(workers[i]->thread.native_handle(), &mask);
     if (ret != THREAD_OK) {
-      THREAD_ERROR("set thread[%lu] affinity failed", i);
+      THREAD_ERROR("set thread[%zu] affinity failed", i);
       return THREAD_ERROR;
     }
-    THREAD_INFO("bind thread[%lu] success", i);
+    THREAD_INFO("bind thread[%zu] success", i);
   }
   return THREAD_OK;
 }

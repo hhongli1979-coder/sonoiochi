@@ -149,8 +149,7 @@ class ActorBase {
 
  private:
   friend class ActorMgr;
-  friend class ActorThread;
-  friend class ThreadPool;
+  friend class InterThreadPool;
 
   // KMSG Msg Handler
   virtual void HandlekMsg(const std::unique_ptr<MessageBase> &msg);
