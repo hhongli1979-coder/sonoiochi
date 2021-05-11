@@ -54,6 +54,8 @@ Status GPUGraphImpl::InitEnv() {
   ms_context->set_param<int>(MS_CTX_EXECUTION_MODE, kGraphMode);
   ms_context->set_param<uint32_t>(MS_CTX_DEVICE_ID, device_id_);
   ms_context->set_param<std::string>(MS_CTX_DEVICE_TARGET, kGPUDevice);
+  // TODO: Remove before push to master
+  ms_context->set_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG, true);
 
   auto &device_infos = graph_context_->MutableDeviceInfo();
   if (device_infos.size() != 1) {
