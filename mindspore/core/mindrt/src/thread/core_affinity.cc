@@ -17,6 +17,7 @@
 #include "mindrt/src/thread/core_affinity.h"
 #include <string.h>
 #include <stdlib.h>
+#include <string>
 #ifdef __ANDROID__
 #define BIND_CORE
 #include <sched.h>
@@ -320,6 +321,26 @@ int CoreAffinity::SetAffinity(pthread_t thread_id, cpu_set_t *cpuSet) const {
   return THREAD_OK;
 }
 
+int CoreAffinity::FreeScheduleThreads(const std::vector<Worker *> &workers) const {
+  if (bind_id_.size() != thread_num_) {
+    THREAD_ERROR("invalid core list");
+    return THREAD_ERROR;
+  }
+  cpu_set_t mask;
+  CPU_ZERO(&mask);
+  for (int i = 0; i < thread_num_; ++i) {
+    CPU_SET(bind_id_[i], &mask);
+  }
+  for (size_t i = 0; i < thread_num_; ++i) {
+    int ret = SetAffinity(workers[i]->thread.native_handle(), &mask);
+    if (ret != THREAD_OK) {
+      THREAD_ERROR("set thread[%lu] affinity failed", i);
+      return THREAD_ERROR;
+    }
+  }
+  return THREAD_OK;
+}
+
 int CoreAffinity::BindThreadsToCoreList(const std::vector<Worker *> &workers) const {
   if (bind_id_.size() != thread_num_) {
     THREAD_ERROR("invalid core list");
@@ -342,7 +363,11 @@ int CoreAffinity::BindThreadsToCoreList(const std::vector<Worker *> &workers) co
 
 int CoreAffinity::BindThreads(const std::vector<Worker *> &workers, BindMode bind_mode) {
   thread_num_ = workers.size();
-  return BindThreadsToCoreList(workers);
+  if (bind_mode == Power_NoBind) {
+    return FreeScheduleThreads(workers);
+  } else {
+    return BindThreadsToCoreList(workers);
+  }
 }
 
 int CoreAffinity::BindThreads(const std::vector<Worker *> &workers, const std::vector<int> &core_list) {

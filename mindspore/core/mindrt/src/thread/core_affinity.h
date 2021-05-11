@@ -20,7 +20,6 @@
 #define BIND_CORE
 #ifdef BIND_CORE
 
-#include <memory>
 #include <vector>
 #include "mindrt/src/thread/threadpool.h"
 
@@ -42,6 +41,7 @@ class CoreAffinity {
   ~CoreAffinity() = default;
 
   int BindThreadsToCoreList(const std::vector<Worker *> &workers) const;
+  int FreeScheduleThreads(const std::vector<Worker *> &workers) const;
   int SetAffinity(pthread_t thread_id, cpu_set_t *cpuSet) const;
   int SortCPUProcessors();
 

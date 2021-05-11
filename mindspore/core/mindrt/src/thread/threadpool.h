@@ -85,7 +85,7 @@ class ThreadPool {
   int ParallelLaunch(const Func &func, Contend contend, int task_num);
 
   size_t thread_num() const { return thread_num_; }
-  size_t IdleThreadNum() const { return 0; };
+  size_t IdleThreadNum() const { return 0; }
 
   int SetCpuAffinity(const std::vector<int> &core_list);
   int SetCpuAffinity(BindMode bind_mode);
