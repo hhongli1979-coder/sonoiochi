@@ -26,7 +26,8 @@ from mindspore import log as logger
 __all__ = ['set_seed', 'get_seed', 'set_prefetch_size', 'get_prefetch_size', 'set_num_parallel_workers',
            'get_num_parallel_workers', 'set_numa_enable', 'get_numa_enable', 'set_monitor_sampling_interval',
            'get_monitor_sampling_interval', 'load', 'get_callback_timeout', 'set_auto_num_workers',
-           'get_auto_num_workers', '_init_device_info']
+           'get_auto_num_workers', '_init_device_info', "_set_profiler_output_path", "_get_profiler_output_path",
+           "_get_dataset_profiler", "_set_dataset_profiler"]
 
 INT32_MAX = 2147483647
 UINT32_MAX = 4294967295
@@ -374,3 +375,51 @@ def _stop_dataset_profiler():
         _config.stop_dataset_profiler(True)
         logger.warning("Profiling: waiting for dataset part profiling stop.")
         time.sleep(1)
+
+
+def _get_profiler_output_path():
+    """
+    Get output path for dataset profiler
+
+    Returns:
+        str, directory where profiler output files are saved
+    """
+    return _config.get_profiler_output_path()
+
+
+def _set_profiler_output_path(output_path):
+    """
+    Set output path for dataset profiler
+
+    Args:
+        output_path (str): output path for profiler
+    Raises:
+        ValueError: If output_path isn't a valid string
+    """
+    if not isinstance(output_path, str):
+        raise TypeError("output_path must be str.")
+    _config.set_profiler_output_path(output_path)
+
+
+def _get_dataset_profiler():
+    """
+    Get whether dataset profiler is enabled
+
+    Returns:
+        bool, true if dataset profiler is enabled
+    """
+    return _config.get_dataset_profiler()
+
+
+def _set_dataset_profiler(profiler_enable):
+    """
+    Set dataset profiler
+
+    Args:
+        profiler_enable (bool): bool to enable/disable dataset profiler
+    Raises:
+        ValueError: If profiler_enable isn't bool
+    """
+    if not isinstance(profiler_enable, bool):
+        raise TypeError("profiler_enable must be bool.")
+    _config.set_dataset_profiler(profiler_enable)

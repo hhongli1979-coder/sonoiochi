@@ -19,6 +19,8 @@ import json
 import os
 import numpy as np
 import mindspore.dataset as ds
+from mindspore.profiler import Profiler
+from mindspore.dataset.core.config import _get_profiler_output_path
 
 FILES = ["../data/dataset/testTFTestAllTypes/test.data"]
 DATASET_ROOT = "../data/dataset/testTFTestAllTypes/"
@@ -26,14 +28,14 @@ SCHEMA_FILE = "../data/dataset/testTFTestAllTypes/datasetSchema.json"
 
 PIPELINE_FILE = "./pipeline_profiling_1.json"
 DATASET_ITERATOR_FILE = "./dataset_iterator_profiling_1.txt"
+CPU_FILE = "./minddata_cpu_utilization_1.json"
 
 
 def test_profiling_simple_pipeline():
     """
     Generator -> Shuffle -> Batch
     """
-    os.environ['PROFILING_MODE'] = 'true'
-    os.environ['MINDDATA_PROFILING_DIR'] = '.'
+    p = Profiler(dataset_options={"dataset_only": True})
     os.environ['DEVICE_ID'] = '1'
 
     source = [(np.array([x]),) for x in range(1024)]
@@ -44,18 +46,19 @@ def test_profiling_simple_pipeline():
     assert data1.output_shapes() == [[32, 1]]
     assert [str(tp) for tp in data1.output_types()] == ["int64"]
     assert data1.get_dataset_size() == 32
-    assert os.path.exists(PIPELINE_FILE) is False
-    assert os.path.exists(DATASET_ITERATOR_FILE) is False
+    assert os.path.exists(_get_profiler_output_path() + "/" + PIPELINE_FILE) is False
+    assert os.path.exists(_get_profiler_output_path() + "/" + DATASET_ITERATOR_FILE) is False
 
     for _ in data1:
         pass
 
-    assert os.path.exists(PIPELINE_FILE) is True
-    os.remove(PIPELINE_FILE)
-    assert os.path.exists(DATASET_ITERATOR_FILE) is True
-    os.remove(DATASET_ITERATOR_FILE)
-    del os.environ['PROFILING_MODE']
-    del os.environ['MINDDATA_PROFILING_DIR']
+    assert os.path.exists(_get_profiler_output_path() + "/" + PIPELINE_FILE) is True
+    os.remove(_get_profiler_output_path() + "/" + PIPELINE_FILE)
+    assert os.path.exists(_get_profiler_output_path() + "/" + DATASET_ITERATOR_FILE) is True
+    os.remove(_get_profiler_output_path() + "/" + DATASET_ITERATOR_FILE)
+    os.remove(_get_profiler_output_path() + "/" + CPU_FILE)
+    os.rmdir(_get_profiler_output_path())
+    del p
 
 
 def test_profiling_complex_pipeline():
@@ -64,8 +67,7 @@ def test_profiling_complex_pipeline():
                              -> Zip
     TFReader  -> Shuffle ->
     """
-    os.environ['PROFILING_MODE'] = 'true'
-    os.environ['MINDDATA_PROFILING_DIR'] = '.'
+    p = Profiler(dataset_options={"dataset_only": True})
     os.environ['DEVICE_ID'] = '1'
 
     source = [(np.array([x]),) for x in range(1024)]
@@ -81,7 +83,7 @@ def test_profiling_complex_pipeline():
     for _ in data3:
         pass
 
-    with open(PIPELINE_FILE) as f:
+    with open(_get_profiler_output_path() + "/" + PIPELINE_FILE) as f:
         data = json.load(f)
         op_info = data["op_info"]
         assert len(op_info) == 5
@@ -89,21 +91,20 @@ def test_profiling_complex_pipeline():
             assert "size" in op_info[i]["metrics"]["output_queue"]
             assert "length" in op_info[i]["metrics"]["output_queue"]
             assert "throughput" in op_info[i]["metrics"]["output_queue"]
-
-    assert os.path.exists(PIPELINE_FILE) is True
-    os.remove(PIPELINE_FILE)
-    assert os.path.exists(DATASET_ITERATOR_FILE) is True
-    os.remove(DATASET_ITERATOR_FILE)
-    del os.environ['PROFILING_MODE']
-    del os.environ['MINDDATA_PROFILING_DIR']
+    assert os.path.exists(_get_profiler_output_path() + "/" + PIPELINE_FILE) is True
+    os.remove(_get_profiler_output_path() + "/" + PIPELINE_FILE)
+    assert os.path.exists(_get_profiler_output_path() + "/" + DATASET_ITERATOR_FILE) is True
+    os.remove(_get_profiler_output_path() + "/" + DATASET_ITERATOR_FILE)
+    os.remove(_get_profiler_output_path() + "/" + CPU_FILE)
+    os.rmdir(_get_profiler_output_path())
+    del p
 
 
 def test_profiling_sampling_interval():
     """
     Test non-default monitor sampling interval
     """
-    os.environ['PROFILING_MODE'] = 'true'
-    os.environ['MINDDATA_PROFILING_DIR'] = '.'
+    p = Profiler(dataset_options={"dataset_only": True})
     os.environ['DEVICE_ID'] = '1'
     interval_origin = ds.config.get_monitor_sampling_interval()
 
@@ -119,14 +120,15 @@ def test_profiling_sampling_interval():
     for _ in data1:
         pass
 
-    assert os.path.exists(PIPELINE_FILE) is True
-    os.remove(PIPELINE_FILE)
-    assert os.path.exists(DATASET_ITERATOR_FILE) is True
-    os.remove(DATASET_ITERATOR_FILE)
+    assert os.path.exists(_get_profiler_output_path() + "/" + PIPELINE_FILE) is True
+    os.remove(_get_profiler_output_path() + "/" + PIPELINE_FILE)
+    assert os.path.exists(_get_profiler_output_path() + "/" + DATASET_ITERATOR_FILE) is True
+    os.remove(_get_profiler_output_path() + "/" + DATASET_ITERATOR_FILE)
 
+    os.remove(_get_profiler_output_path() + "/" + CPU_FILE)
+    os.rmdir(_get_profiler_output_path())
     ds.config.set_monitor_sampling_interval(interval_origin)
-    del os.environ['PROFILING_MODE']
-    del os.environ['MINDDATA_PROFILING_DIR']
+    del p
 
 
 if __name__ == "__main__":

@@ -49,11 +49,24 @@ ConfigManager::ConfigManager()
       auto_num_workers_(kDftAutoNumWorkers),
       num_cpu_threads_(std::thread::hardware_concurrency()),
       auto_num_workers_num_shards_(1),
-      auto_worker_config_(0) {
+      auto_worker_config_(0),
+      dataset_profiler_(false) {
   num_cpu_threads_ = num_cpu_threads_ > 0 ? num_cpu_threads_ : std::numeric_limits<uint16_t>::max();
   num_parallel_workers_ = num_parallel_workers_ < num_cpu_threads_ ? num_parallel_workers_ : num_cpu_threads_;
   auto env_cache_host = std::getenv("MS_CACHE_HOST");
   auto env_cache_port = std::getenv("MS_CACHE_PORT");
+  char *env_profiler = std::getenv("PROFILING_MODE");
+  char *env_profiler_path = std::getenv("MINDDATA_PROFILING_DIR");
+  if (env_profiler != nullptr && std::string(env_profiler) == "true") {
+    MS_LOG_WARNING << "env var PROFILING_MODE is deprecated, please use config_manager to enable dataset profiling.";
+    dataset_profiler_ = true;
+  }
+
+  if (env_profiler_path != nullptr) {
+    MS_LOG_WARNING << "env var MINDDATA_PROFILING_DIR is deprecated, please use config_manager to set profiler path.";
+    profiler_output_path_ = std::string(env_profiler_path);
+  }
+
   if (env_cache_host != nullptr) {
     cache_host_ = env_cache_host;
   }
@@ -157,6 +170,16 @@ void ConfigManager::set_cache_port(int32_t cache_port) { cache_port_ = cache_por
 void ConfigManager::set_num_connections(int32_t num_connections) { num_connections_ = num_connections; }
 
 void ConfigManager::set_prefetch_size(int32_t prefetch_size) { prefetch_size_ = prefetch_size; }
+
+bool ConfigManager::get_dataset_profiler() const { return dataset_profiler_; }
+
+void ConfigManager::set_dataset_profiler(bool datasetProfiler) { dataset_profiler_ = datasetProfiler; }
+
+const std::string &ConfigManager::get_profiler_output_path() const { return profiler_output_path_; }
+
+void ConfigManager::set_profiler_output_path(const std::string &set_profiler_output_path) {
+  profiler_output_path_ = set_profiler_output_path;
+}
 
 }  // namespace dataset
 }  // namespace mindspore

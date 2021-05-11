@@ -23,7 +23,7 @@ from enum import Enum
 from mindspore import log as logger, context
 from mindspore.communication.management import GlobalComm, release, get_rank
 import mindspore._c_expression as c_expression
-from mindspore.dataset.core.config import _stop_dataset_profiler
+from mindspore.dataset.core.config import _stop_dataset_profiler, _set_dataset_profiler, _set_profiler_output_path
 from mindspore.profiler.common.exceptions.exceptions import ProfilerFileNotFoundException, \
     ProfilerIOException, ProfilerException, ProfilerRawFileException
 from mindspore.profiler.common.util import get_file_names, fwrite_format
@@ -44,11 +44,13 @@ from mindspore.nn.cell import Cell
 
 INIT_OP_NAME = 'Default/InitDataSetQueue'
 
+
 class ProfileOption(Enum):
     """
     Profile Option Enum which be used in Profiler.profile.
     """
     trainable_parameters = 0
+
 
 class Profiler:
     """
@@ -111,14 +113,22 @@ class Profiler:
     _opcompute_output_filename_target = "output_op_compute_time_"
     _aicpu_op_output_filename_target = "output_data_preprocess_aicpu_"
 
+    def __del__(self):
+        _set_dataset_profiler(False)
+        _set_profiler_output_path("")
+
     def __init__(self, **kwargs):
-        # get device_id and device_target
-        self._get_devid_and_devtarget()
         self._get_output_path(kwargs)
 
-        os.environ['PROFILING_MODE'] = 'true'
-        os.environ['MINDDATA_PROFILING_DIR'] = self._output_path
+        _set_dataset_profiler(True)
+        _set_profiler_output_path(self._output_path)
 
+        if "dataset_options" in kwargs:
+            self.ds_options = kwargs["dataset_options"]
+            if "dataset_only" in self.ds_options and self.ds_options["dataset_only"]:
+                return
+        # get device_id and device_target
+        self._get_devid_and_devtarget()
         if self._device_target:
             CPUProfiler = c_expression.CPUProfiler
             self._cpu_profiler = CPUProfiler.get_instance()
@@ -476,7 +486,7 @@ class Profiler:
             for line in f.readlines():
                 if "clock_realtime" in line:
                     # 16 means the first digit of the timestamp, len(line)-3 means the last.
-                    job_start_time = line[16:len(line)-3]
+                    job_start_time = line[16:len(line) - 3]
 
         return job_start_time
 

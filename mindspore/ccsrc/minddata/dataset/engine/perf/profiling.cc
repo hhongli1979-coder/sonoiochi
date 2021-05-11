@@ -20,8 +20,8 @@
 #include "minddata/dataset/util/path.h"
 #ifdef ENABLE_GPUQUE
 #include "minddata/dataset/core/config_manager.h"
-#include "minddata/dataset/core/global_context.h"
 #endif
+#include "minddata/dataset/core/global_context.h"
 #include "minddata/dataset/engine/perf/monitor.h"
 #include "minddata/dataset/engine/perf/device_queue_tracing.h"
 #include "minddata/dataset/engine/perf/connector_size.h"
@@ -38,29 +38,16 @@ ProfilingManager::ProfilingManager(ExecutionTree *tree) : tree_(tree), enabled_(
   perf_monitor_ = std::make_unique<Monitor>(tree_);
 }
 
-bool ProfilingManager::IsProfilingEnable() const { return common::GetEnv("PROFILING_MODE") == "true" && enabled_; }
+bool ProfilingManager::IsProfilingEnable() const {
+  return GlobalContext::config_manager()->get_dataset_profiler() && enabled_;
+}
 
 Status ProfilingManager::Initialize() {
-  // Register nodes based on config
-  std::string dir = common::GetEnv("MINDDATA_PROFILING_DIR");
-  if (dir.empty()) {
-    RETURN_STATUS_UNEXPECTED("Profiling dir is not set.");
-  }
-  char real_path[PATH_MAX] = {0};
-  if (dir.size() >= PATH_MAX) {
-    RETURN_STATUS_UNEXPECTED("Profiling dir is invalid.");
-  }
-#if defined(_WIN32) || defined(_WIN64)
-  if (_fullpath(real_path, common::SafeCStr(dir), PATH_MAX) == nullptr) {
-    RETURN_STATUS_UNEXPECTED("Profiling dir is invalid.");
-  }
-#else
-  if (realpath(common::SafeCStr(dir), real_path) == nullptr) {
-    RETURN_STATUS_UNEXPECTED("Profiling dir is invalid.");
-  }
-#endif
-  dir_path_ = real_path;
-
+  CHECK_FAIL_RETURN_UNEXPECTED(GlobalContext::config_manager()->get_dataset_profiler(),
+                               "Profiler is enabled expectedly.");
+  Path dir(GlobalContext::config_manager()->get_profiler_output_path());
+  CHECK_FAIL_RETURN_UNEXPECTED(dir.IsDirectory(), dir.toString() + " is not a valid directory.");
+  dir_path_ = dir.toString();
 #ifdef ENABLE_GPUQUE
   std::shared_ptr<ConfigManager> cfg = GlobalContext::config_manager();
   int32_t rank_id = cfg->rank_id();
