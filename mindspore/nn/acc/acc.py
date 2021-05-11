@@ -18,6 +18,7 @@ from easydict import EasyDict as edict
 from .less_batch_normalization import *
 from .grad_freeze import *
 from .utils import OptimizerProcess
+from mindspore.parallel._auto_parallel_context import auto_parallel_context
 
 
 __all__ = ["AutoAcc"]
@@ -45,6 +46,12 @@ class AutoAcc:
         self._total_steps = -1
         if 'total_steps' in kwargs:
             self._total_steps = kwargs['total_steps']
+
+        gradient_allreduce_split = os.getenv("SPLIT_POINT")
+        if not gradient_allreduce_split:
+            gradient_allreduce_split = list(map(int, gradient_allreduce_split.split(',')))
+            if not self._acc_config.less_bn and not self._acc_config.grad_freeze:
+                auto_parallel_context().set_all_reduce_fusion_split_indices(gradient_allreduce_split)
         
     def network_auto_process_train(self, network, optimizer):
         optimizer_process = OptimizerProcess(optimizer)
