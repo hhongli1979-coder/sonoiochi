@@ -31,7 +31,7 @@ class CoreAffinity {
     static CoreAffinity affinity;
     return &affinity;
   }
-  int InitBindCoreId(BindMode bind_mode);
+  int InitBindCoreId(size_t thread_num, BindMode bind_mode);
 
   int BindThreads(const std::vector<Worker *> &workers, const std::vector<int> &core_list);
   int BindThreads(const std::vector<Worker *> &workers, BindMode bind_mode);

@@ -275,12 +275,13 @@ int CoreAffinity::SortCPUProcessors() {
   return THREAD_OK;
 }
 
-int CoreAffinity::InitBindCoreId(BindMode bind_mode) {
+int CoreAffinity::InitBindCoreId(size_t thread_num, BindMode bind_mode) {
   int ret = SortCPUProcessors();
   if (ret != THREAD_OK) {
     return THREAD_ERROR;
   }
   bind_id_.clear();
+  thread_num_ = thread_num;
   if (bind_mode == Power_Higher) {
     for (size_t i = 0; i < thread_num_; ++i) {
       bind_id_.push_back(sorted_id_[i]);
@@ -361,7 +362,6 @@ int CoreAffinity::BindThreadsToCoreList(const std::vector<Worker *> &workers) co
 }
 
 int CoreAffinity::BindThreads(const std::vector<Worker *> &workers, BindMode bind_mode) {
-  thread_num_ = workers.size();
   if (bind_mode == Power_NoBind) {
     return FreeScheduleThreads(workers);
   } else {
@@ -371,7 +371,6 @@ int CoreAffinity::BindThreads(const std::vector<Worker *> &workers, BindMode bin
 
 int CoreAffinity::BindThreads(const std::vector<Worker *> &workers, const std::vector<int> &core_list) {
   bind_id_ = core_list;
-  thread_num_ = workers.size();
   return BindThreadsToCoreList(workers);
 }
 }  // namespace mindspore
