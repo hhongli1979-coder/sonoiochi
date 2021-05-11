@@ -34,7 +34,7 @@
 
 namespace mindspore {
 
-// #define THREAD_POOL_DEBUG
+#define THREAD_POOL_DEBUG
 #ifdef THREAD_POOL_DEBUG
 #include <stdio.h>
 #define THREAD_INFO(content, args...) \
@@ -56,8 +56,8 @@ enum ThreadType { kActorThread = 0, kKernelThread = 1 };
 
 enum BindMode {
   Power_NoBind = 0,  // free schedule
-  Power_Middle = 1,
-  Power_Higher = 2,
+  Power_Higher = 1,
+  Power_Middle = 2,
 };
 
 using Func = int (*)(void *arg, int);
@@ -83,6 +83,8 @@ class ThreadPool {
  public:
   explicit ThreadPool(size_t actor_thread_num, size_t kernel_thread_num);
   ~ThreadPool();
+
+  static ThreadPool *CreateThreadPool() { return nullptr; }
 
 #ifdef ENABLE_ACTOR
   void EnqueReadyActor(const ActorReference &actor);

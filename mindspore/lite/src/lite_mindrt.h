@@ -47,8 +47,12 @@ class LiteOpActor : public OpActor<lite::Tensor> {
       return;
     }
 
-    // CpuBindMode cpu_bind_mode =
-    // kernel_->Context()->device_list_.front().device_info_.cpu_device_info_.cpu_bind_mode_;
+    CpuBindMode cpu_bind_mode = kernel_->Context()->device_list_.front().device_info_.cpu_device_info_.cpu_bind_mode_;
+    ThreadPool *thread_pool = kernel_->Context()->thread_pool_;
+    if (thread_pool == nullptr) {
+      return;
+    }
+    thread_pool->SetCpuAffinity(static_cast<BindMode>(cpu_bind_mode));
     // BindThreads(static_cast<const lite::InnerContext *>(kernel_->Context())->thread_pool_, true, cpu_bind_mode);
 
     int ret = CheckInputData();

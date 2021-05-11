@@ -268,6 +268,7 @@ int CoreAffinity::SortCPUProcessors() {
   }
   int max_freq = freq_set.front().max_freq;
   for (const auto &info : freq_set) {
+    THREAD_INFO("sorted core id: %d, max frequency: %d, arch: %d", info.core_id, info.max_freq, info.arch);
     sorted_id_.push_back(info.core_id);
     higher_num_ += info.max_freq == max_freq ? 1 : 0;
   }
@@ -333,6 +334,7 @@ int CoreAffinity::BindThreadsToCoreList(const std::vector<Worker *> &workers) co
       THREAD_ERROR("set thread[%lu] affinity failed", i);
       return THREAD_ERROR;
     }
+    THREAD_INFO("bind thread[%lu] success", i);
   }
   return THREAD_OK;
 }

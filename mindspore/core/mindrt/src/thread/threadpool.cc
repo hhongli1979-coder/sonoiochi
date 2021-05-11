@@ -49,7 +49,7 @@ ThreadPool::~ThreadPool() {
     actor_cond_var_.wait(lock, [this]() { return actor_queue_.empty(); });
   }
   int id = 0;
-  printf("=========%d\n", id);
+  printf("=====success====%d\n", id);
   exit_ = true;
   alive_ = false;
   actor_cond_var_.notify_all();
@@ -206,10 +206,16 @@ size_t ThreadPool::IdleThreadNum() const {
 }
 
 int ThreadPool::SetCpuAffinity(BindMode bind_mode) {
+  if (workers_.empty()) {
+    return THREAD_ERROR;
+  }
   return CoreAffinity::GetInstance()->BindThreads(workers_, bind_mode);
 }
 
 int ThreadPool::SetCpuAffinity(const std::vector<int> &core_list) {
+  if (workers_.empty()) {
+    return THREAD_ERROR;
+  }
   return CoreAffinity::GetInstance()->BindThreads(workers_, core_list);
 }
 }  // namespace mindspore
