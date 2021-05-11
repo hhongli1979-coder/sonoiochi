@@ -78,17 +78,20 @@ bool UnsortedSegmentSumCPUKernel::LaunchKernel(const std::vector<AddressPtr> &in
     MS_LOG(ERROR) << "Output buff memset fail. ret:" << ret;
     return false;
   }
-  for (size_t i = 0; i < unit_num_; ++i) {
-    size_t j = i / input_dim1_;
-    size_t k = i % input_dim1_;
 
-    T index = indices_addr[j];
-    if (index < 0 || index >= SizeToInt(output_dim0_)) {
-      continue;
-    }
-    size_t output_index = index * output_dim1_ + k;
-    output_addr[output_index] += input_addr[i];
+  const int *indices_addr_int = reinterpret_cast<const int *>(indices_addr);
+  if constexpr (std::is_same_v<S, float>) {
+    const float *input_addr_fp32 = reinterpret_cast<const float *>(input_addr);
+    float *output_addr_fp32 = reinterpret_cast<float *>(output_addr);
+    Fp32UnsortedSegmentSum(input_addr_fp32, unit_num_, input_dim1_, indices_addr_int, output_addr_fp32, output_dim0_,
+                           output_dim1_);
+  } else if constexpr (std::is_same_v<S, int>) {
+    const int *input_addr_int32 = reinterpret_cast<const int *>(input_addr);
+    int *output_addr_int32 = reinterpret_cast<int *>(output_addr);
+    Int32UnsortedSegmentSum(input_addr_int32, unit_num_, input_dim1_, indices_addr_int, output_addr_int32, output_dim0_,
+                            output_dim1_);
   }
+
   return true;
 }
 }  // namespace kernel
