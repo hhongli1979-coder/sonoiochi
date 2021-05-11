@@ -93,50 +93,40 @@ void ThreadPool::ThreadAsyncRun(size_t thread_id) {
 int ThreadPool::ParallelLaunch(const Func &func, Contend contend, int task_num) {
   // distribute tasks to the KernelThread and the idle ActorThread,
   // if the task num is greater than the KernelThread num
-  if (task_num > thread_num_) {
-    THREAD_ERROR("distribute tasks failed");
-    return THREAD_ERROR;
-  }
   int task_id = 0;
-  std::vector<int> assigned;
   Task *task = new (std::nothrow) Task(func, contend, 0);
+  THREAD_ERROR_IF_NULL(task);
   while (task_id < task_num - 1) {
-    int thread_id = FindIdleWorker();
-    if (thread_id == kInValidIndex) {
+    Worker *worker = FindIdleWorker();
+    if (worker == nullptr) {
       continue;
     }
-    assigned.push_back(thread_id);
-    auto worker = workers_[thread_id];
     worker->task = task;
-    THREAD_ERROR_IF_NULL(worker->task);
     worker->idle = false;
     sem_post(&worker->sem);
     task_id++;
   }
-  int ret = func(contend, task_num - 1);
+  int ret = func(contend, task->task_id++);
   if (ret != THREAD_OK) {
     return THREAD_ERROR;
   }
   // synchronization
   // wait until the task_id is equal to task_num
-  for (const int thread_id : assigned) {
-    auto worker = workers_[thread_id];
-    while (!worker->idle) {
-      std::this_thread::yield();
-    }
+  while (task->task_id != task_num) {
+    std::this_thread::yield();
   }
   delete task;
   return THREAD_OK;
 }
 
-int ThreadPool::FindIdleWorker() const {
+Worker *ThreadPool::FindIdleWorker() const {
   for (int i = inter_thread_num_; i < thread_num_; ++i) {
     auto worker = workers_[i];
     if (worker->idle && worker->task == nullptr) {
-      return i;
+      return worker;
     }
   }
-  return kInValidIndex;
+  return nullptr;
 }
 
 int ThreadPool::SetCpuAffinity(BindMode bind_mode) {

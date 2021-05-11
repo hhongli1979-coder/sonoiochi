@@ -79,7 +79,7 @@ class ActorBase {
   // delete the send/receive message package size
   void DelRuleUdp(const std::string &peer, bool outputLog);
 
-  void set_thread_pool(ThreadPool *pool) { pool_ = pool; }
+  void set_thread_pool(InterThreadPool *pool) { pool_ = pool; }
 
  protected:
   using ActorFunction = std::function<void(const std::unique_ptr<MessageBase> &msg)>;
