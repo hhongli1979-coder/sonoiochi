@@ -34,6 +34,7 @@ namespace lite {
 namespace {
 constexpr int DEFAULT_DIM_VALUE = -1;
 constexpr size_t kInitialSize = 1024;
+constexpr int kMainGraphIndex = 0;
 
 void FreeTensors(std::vector<Tensor *> *input_tensors, std::vector<Tensor *> *output_tensors) {
   if (input_tensors == nullptr) {
@@ -216,7 +217,7 @@ void PrintTensorShape(const std::vector<Tensor *> &input_tensors, const std::vec
 }
 #endif
 
-void SetDataType(MetaGraphT *graph, const std::vector<Tensor *> &output_tensors, std::vector<InferTensor> *tensors_,
+void SetDataType(MetaGraphT *graph, const std::vector<Tensor *> &output_tensors, std::vector<InferTensor> *tensors,
                  uint32_t i, uint32_t infer_node_index) {
   auto &node = graph->nodes.at(infer_node_index);
   auto &output_tensor = graph->allTensors.at(node->outputIndex[i]);
@@ -228,22 +229,117 @@ void SetDataType(MetaGraphT *graph, const std::vector<Tensor *> &output_tensors,
       output_tensor->data.resize(8, 0);
     }
     if (tensor_list->tensors_data_type() == kTypeUnknown) {
-      tensors_->at(node->outputIndex[i]).is_inferred_ = false;
+      tensors->at(node->outputIndex[i]).is_inferred_ = false;
       return;
     }
     output_tensor->data.at(0) = tensor_list->tensors_data_type();
   } else if (output_tensors[i]->data_type() == kTypeUnknown) {
-    tensors_->at(node->outputIndex[i]).is_inferred_ = false;
+    tensors->at(node->outputIndex[i]).is_inferred_ = false;
     return;
   }
-  tensors_->at(node->outputIndex[i]).is_inferred_ = true;
-  return;
+  tensors->at(node->outputIndex[i]).is_inferred_ = true;
 }
+
+int GetPartialGraphIndex(const std::unique_ptr<CNodeT> &partial_node) {
+  return partial_node->primitive->value.AsPartialFusion()->sub_graph_index;
+}
+
 }  // namespace
 
-STATUS InferShapePass::Run(MetaGraphT *graph) {
-  MS_ASSERT(graph != nullptr);
-  InitSearchTensor(graph);
+bool InferShapePass::SubgraphHasInferred(const int &subgraph_index) {
+  if (subgraph_inferred.find(subgraph_index) != subgraph_inferred.end()) {
+    return true;
+  }
+  return false;
+}
+
+void InferShapePass::SubgraphMarkInferred(const int &subgraph_index) { subgraph_inferred.insert(subgraph_index); }
+
+int InferShapePass::CopyPartialShapeToSubGraph(const std::unique_ptr<CNodeT> &partial_node, MetaGraphT *graph) {
+  auto subgraph_index = GetPartialGraphIndex(partial_node);
+  auto &subgraph = graph->subGraph.at(subgraph_index);
+
+  if (subgraph->inputIndices.size() != partial_node->inputIndex.size()) {
+    MS_LOG(ERROR) << "partial node " << partial_node->name << " inputs size: " << partial_node->inputIndex.size()
+                  << " vs "
+                  << " subgraph input size: " << subgraph->inputIndices.size();
+    return RET_PARAM_INVALID;
+  }
+
+  for (size_t i = 0; i < partial_node->inputIndex.size(); ++i) {
+    auto &subgraph_input = graph->allTensors.at(subgraph->inputIndices[i]);
+    auto &partial_input = graph->allTensors.at(partial_node->inputIndex[i]);
+    subgraph_input->dataType = partial_input->dataType;
+    subgraph_input->dims = partial_input->dims;
+    subgraph_input->format = partial_input->format;
+  }
+  return RET_OK;
+}
+
+int InferShapePass::RestoreSubGraphInput(const std::unique_ptr<CNodeT> &partial_node, MetaGraphT *graph) {
+  auto subgraph_index = GetPartialGraphIndex(partial_node);
+  auto &subgraph = graph->subGraph.at(subgraph_index);
+  for (size_t i = 0; i < subgraph->inputIndices.size(); ++i) {
+    auto &subgraph_input = graph->allTensors.at(subgraph->inputIndices[i]);
+    subgraph_input->data = {};
+  }
+  return RET_OK;
+}
+
+bool InferShapePass::NeeedCopyPartialShapeToSubgraph(const std::unique_ptr<CNodeT> &partial_node,
+                                                     const MetaGraphT &graph) {
+  auto subgraph_index = GetPartialGraphIndex(partial_node);
+  auto &subgraph = graph.subGraph.at(subgraph_index);
+  auto &subgraph_input_0 = graph.allTensors.at(subgraph->inputIndices[0]);
+  auto &partial_input_0 = graph.allTensors.at(partial_node->inputIndex[0]);
+  return !(subgraph_input_0 == partial_input_0);
+}
+
+int InferShapePass::InferPartialNode(const std::unique_ptr<CNodeT> &partial_node, MetaGraphT *graph) {
+  int subgraph_index = GetPartialGraphIndex(partial_node);
+  if (SubgraphHasInferred(subgraph_index)) {
+    MS_LOG(INFO) << "subgraph has inferred.";
+    return RET_OK;
+  }
+  SubgraphMarkInferred(subgraph_index);
+
+  if (NeeedCopyPartialShapeToSubgraph(partial_node, *graph)) {
+    if (CopyPartialShapeToSubGraph(partial_node, graph) != RET_OK) {
+      MS_LOG(ERROR) << "CopyPartialShapeToSubGraph failed";
+      return RET_ERROR;
+    }
+  }
+
+  int ret = InferSubgraph(subgraph_index, graph);
+  if (ret != RET_OK) {
+  // not return ret here to infer the following part of graph
+    MS_LOG(WARNING) << "InferSubgraph index: " << subgraph_index << " failed, ret: " << ret;
+  }
+
+  if (NeeedCopyPartialShapeToSubgraph(partial_node, *graph)) {
+    if (RestoreSubGraphInput(partial_node, graph) != RET_OK) {
+      MS_LOG(ERROR) << "RestoreSubGraphInput failed";
+      return RET_ERROR;
+    }
+  }
+  return ret;
+}
+
+void InferShapePass::InitInferTensor(MetaGraphT *graph) {
+  tensors_.resize(graph->allTensors.size());
+  for (size_t i = 0; i < graph->nodes.size(); i++) {
+    auto &node = graph->nodes.at(i);
+    auto node_input_indexes = node->inputIndex;
+    //  init in_nodes index
+    for (size_t j = 0; j < node_input_indexes.size(); j++) {
+      tensors_[node_input_indexes[j]].next_nodes_.push_back(i);
+    }
+    auto node_output_indexes = node->outputIndex;
+    for (size_t j = 0; j < node_output_indexes.size(); j++) {
+      tensors_[node_output_indexes[j]].prev_nodes_.push_back(i);
+    }
+  }
+
   for (auto input_idx : graph->inputIndex) {
     auto input_tensor = graph->allTensors[input_idx].get();
     for (auto &dim : input_tensor->dims) {
@@ -253,17 +349,31 @@ STATUS InferShapePass::Run(MetaGraphT *graph) {
       }
     }
   }
-  while (!infer_node_indexes_.empty()) {
-    auto infer_node_index = infer_node_indexes_.front();
+}
+
+int InferShapePass::InferSubgraph(const int &subgraph_index, MetaGraphT *graph) {
+  auto infer_node_indexes = InitSearchTensor(subgraph_index, graph);
+  if (infer_node_indexes.empty()) {
+    MS_LOG(ERROR) << "InitSearchTensor failed.";
+    return RET_ERROR;
+  }
+
+  while (!infer_node_indexes.empty()) {
+    auto infer_node_index = infer_node_indexes.front();
     auto &node = graph->nodes.at(infer_node_index);
     auto node_type = node->primitive->value.type;
+    MS_LOG(DEBUG) << "node_type: " << node_type << " node name: " << node->name;
     if (node_type == PrimitiveType_Switch && node->outputIndex.size() != 2 * (node->inputIndex.size() - 1)) {
       MS_LOG(WARNING) << "do infershape after switch pass.";
       return RET_OK;
     }
-    infer_node_indexes_.erase(infer_node_indexes_.begin());
+    infer_node_indexes.erase(infer_node_indexes.begin());
     if (node_type == PrimitiveType_PartialFusion) {
-      continue;
+      int ret = InferPartialNode(node, graph);
+      if (ret != RET_OK) {
+        MS_LOG(WARNING) << "not support partial infer.";
+        return ret;
+      }
     }
     auto input_tensors = ConvertTensorToLiteTensor(graph, node->inputIndex);
     auto output_tensors = ConvertTensorToLiteTensor(graph, node->outputIndex);
@@ -293,31 +403,36 @@ STATUS InferShapePass::Run(MetaGraphT *graph) {
       return RET_INFER_ERR;
     }
     FreeTensors(&input_tensors, &output_tensors);
-    AddOutputNodes(graph, infer_node_index);
+    AddOutputNodes(graph, &infer_node_indexes, infer_node_index);
   }
+
+  return RET_OK;
+}
+
+STATUS InferShapePass::Run(MetaGraphT *graph) {
+  MS_ASSERT(graph != nullptr);
+  InitInferTensor(graph);
+
+  int ret = InferSubgraph(kMainGraphIndex, graph);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "InferSubgraph index: " << kMainGraphIndex << " failed, ret: " << ret;
+    return ret;
+  }
+
   ResetIncorrectTensorShape(graph);
   return RET_OK;
 }
 
-void InferShapePass::InitSearchTensor(MetaGraphT *graph) {
-  std::vector<uint32_t> all_node_output_tensor_indexes = {};
-  tensors_.resize(graph->allTensors.size());
-  for (size_t i = 0; i < graph->nodes.size(); i++) {
-    auto &node = graph->nodes.at(i);
-    auto node_input_indexes = node->inputIndex;
-    //  init in_nodes index
-    for (size_t j = 0; j < node_input_indexes.size(); j++) {
-      tensors_[node_input_indexes[j]].next_nodes_.push_back(i);
-    }
-    auto node_output_indexes = node->outputIndex;
-    for (size_t j = 0; j < node_output_indexes.size(); j++) {
-      tensors_[node_output_indexes[j]].prev_nodes_.push_back(i);
-    }
-    all_node_output_tensor_indexes.insert(all_node_output_tensor_indexes.end(), node_output_indexes.begin(),
-                                          node_output_indexes.end());
+std::vector<uint32_t> InferShapePass::InitSearchTensor(const int &subgraph_index, MetaGraphT *graph) {
+  std::vector<uint32_t> infer_node_indexes = {};
+  if (static_cast<size_t>(subgraph_index) >= graph->subGraph.size()) {
+    MS_LOG(ERROR) << "subgraph_index: " << subgraph_index
+                  << " is larger than graph->subGraph.size(): " << graph->subGraph.size();
+    return {};
   }
+  auto &subgraph = graph->subGraph.at(subgraph_index);
   for (uint32_t i = 0; i < tensors_.size(); i++) {
-    if (tensors_[i].prev_nodes_.empty() || IsContain(graph->inputIndex, i) || !graph->allTensors.at(i)->data.empty()) {
+    if (IsContain(subgraph->inputIndices, i) || !graph->allTensors.at(i)->data.empty()) {
       tensors_[i].is_inferred_ = true;
     }
   }
@@ -325,12 +440,14 @@ void InferShapePass::InitSearchTensor(MetaGraphT *graph) {
     auto &node = graph->nodes.at(i);
     if (std::all_of(node->inputIndex.begin(), node->inputIndex.end(),
                     [&](uint32_t idx) { return tensors_[idx].is_inferred_; })) {
-      infer_node_indexes_.push_back(i);
+      infer_node_indexes.push_back(i);
     }
   }
+  return infer_node_indexes;
 }
 
-void InferShapePass::AddOutputNodes(MetaGraphT *graph, uint32_t infer_node_index) {
+void InferShapePass::AddOutputNodes(MetaGraphT *graph, std::vector<uint32_t> *infer_node_indexes,
+                                    uint32_t infer_node_index) {
   auto &node = graph->nodes.at(infer_node_index);
   for (size_t i = 0; i < node->outputIndex.size(); i++) {
     auto next_nodes_indexes = tensors_[node->outputIndex[i]].next_nodes_;
@@ -338,29 +455,30 @@ void InferShapePass::AddOutputNodes(MetaGraphT *graph, uint32_t infer_node_index
       auto &next_node = graph->nodes.at(next_nodes_indexes[j]);
       if (std::any_of(next_node->outputIndex.begin(), next_node->outputIndex.end(),
                       [&](uint32_t idx) { return !tensors_[idx].is_inferred_; })) {
-        AddNextInferShapeNode(graph, next_nodes_indexes, j);
+        AddNextInferShapeNode(graph, infer_node_indexes, next_nodes_indexes, j);
       }
     }
   }
 }
 
-void InferShapePass::AddNextInferShapeNode(MetaGraphT *graph, std::vector<uint32_t> next_nodes_indexes, size_t index) {
+void InferShapePass::AddNextInferShapeNode(MetaGraphT *graph, std::vector<uint32_t> *infer_node_indexes,
+                                           std::vector<uint32_t> next_nodes_indexes, size_t index) {
   auto &next_node = graph->nodes.at(next_nodes_indexes[index]);
-  if (find(infer_node_indexes_.begin(), infer_node_indexes_.end(), next_nodes_indexes[index]) ==
-      infer_node_indexes_.end()) {
+  if (find(infer_node_indexes->begin(), infer_node_indexes->end(), next_nodes_indexes[index]) ==
+      infer_node_indexes->end()) {
     auto next_node_type = next_node->primitive->value.type;
     if (next_node_type == schema::PrimitiveType_Merge) {
       if (std::all_of(next_node->inputIndex.begin(), next_node->inputIndex.begin() + next_node->inputIndex.size() / 2,
                       [&](uint32_t i) { return tensors_[i].is_inferred_; }) ||
           std::all_of(next_node->inputIndex.begin() + next_node->inputIndex.size() / 2, next_node->inputIndex.end(),
                       [&](uint32_t i) { return tensors_[i].is_inferred_; })) {
-        infer_node_indexes_.push_back(next_nodes_indexes[index]);
+        infer_node_indexes->push_back(next_nodes_indexes[index]);
       }
     } else if (std::all_of(next_node->inputIndex.begin(), next_node->inputIndex.end(),
                            [&](uint32_t i) { return tensors_[i].is_inferred_; }) ||
                std::any_of(next_node->inputIndex.begin(), next_node->inputIndex.end(),
                            [&](uint32_t i) { return graph->allTensors.at(i)->dataType == kObjectTypeTensorType; })) {
-      infer_node_indexes_.push_back(next_nodes_indexes[index]);
+      infer_node_indexes->push_back(next_nodes_indexes[index]);
     }
   }
 }
