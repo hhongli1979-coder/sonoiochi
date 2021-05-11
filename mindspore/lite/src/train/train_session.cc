@@ -107,7 +107,9 @@ int TrainSession::InitCallBack() {
                                                         [&](schema::Tensor *tensor) {
                                                           return ((tensor->dataType() == kNumberTypeFloat16) &&
                                                                   (tensor->nodeType() == NodeType_ValueNode));
-                                                        })) ? true : false;
+                                                        }))
+                        ? true
+                        : false;
     inputs.clear();
     auto node_name = node->name_;
 
@@ -572,7 +574,7 @@ int TrainSession::SetLearningRate(float learning_rate) {
   }
   for (auto kernel : this->train_kernels_) {
     if (IsOptimizer(kernel)) {
-      auto optimizer =static_cast<kernel::OptimizerKernel *>(kernel->kernel());
+      auto optimizer = static_cast<kernel::OptimizerKernel *>(kernel->kernel());
       auto ret = optimizer->SetLearningRate(learning_rate);
       if (ret != RET_OK) {
         MS_LOG(ERROR) << kernel->name() << " failed to set learning rate";
