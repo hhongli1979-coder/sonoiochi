@@ -66,71 +66,52 @@ typedef struct {
 } CpuInfo;
 
 enum Arch GetArch(int cpu_part) {
+  typedef struct {
+    int part;
+    enum Arch arch;
+  } ArchSet;
   // https://en.wikipedia.org/wiki/Comparison_of_ARMv7-A_cores
   // https://en.wikipedia.org/wiki/Comparison_of_ARMv8-A_cores
-  switch (cpu_part) {
-    case 0x800:  // High-performance Kryo 260 (r10p2) / Kryo 280 (r10p1) "Gold" -> Cortex-A73
-      return Cortex_A73;
-    case 0x801:  // Low-power Kryo 260 / 280 "Silver" -> Cortex-A53
-      return Cortex_A53;
-    case 0x802:  // High-performance Kryo 385 "Gold" -> Cortex-A75
-      return Cortex_A75;
-    case 0x803:  // Low-power Kryo 385 "Silver" -> Cortex-A55r0
-      return Cortex_A55;
-    case 0x804:  // High-performance Kryo 485 "Gold" / "Gold Prime" -> Cortex-A76
-      return Cortex_A76;
-    case 0x805:  // Low-performance Kryo 485 "Silver" -> Cortex-A55
-      return Cortex_A55;
-    case 0xC05:
-      return Cortex_A5;
-    case 0xC07:
-      return Cortex_A7;
-    case 0xC08:
-      return Cortex_A8;
-    case 0xC09:
-      return Cortex_A9;
-    case 0xC0C:
-    case 0xC0D:
-      return Cortex_A12;
-    case 0xC0E:
-      return Cortex_A17;
-    case 0xC0F:
-      return Cortex_A15;
-    case 0xD01:  // also Huawei Kunpeng 920 series taishan_v110 when not on android
-      return Cortex_A32;
-    case 0xD02:
-      return Cortex_A34;
-    case 0xD03:
-      return Cortex_A53;
-    case 0xD04:
-      return Cortex_A35;
-    case 0xD05:
-      return Cortex_A55;
-    case 0xD06:
-      return Cortex_A65;
-    case 0xD07:
-      return Cortex_A57;
-    case 0xD08:
-      return Cortex_A72;
-    case 0xD09:
-      return Cortex_A73;
-    case 0xD0A:
-      return Cortex_A75;
-    case 0xD0D:
-      return Cortex_A77;
-    case 0xD0B:
-    case 0xD0E:  // Cortex-A76AE
-    case 0xD40:  // Kirin 980 Big/Medium cores -> Cortex-A76
-      return Cortex_A76;
-    case 0xD41:
-      return Cortex_A78;
-    case 0xD43:  // Cortex-A65AE
-      return Cortex_A65;
-    case 0xD44:
-      return Cortex_X1;
-    default:
-      return UnKnown_Arch;
+  ArchSet arch_set[] = {
+    {0x800, Cortex_A73},  // High-performance Kryo 260 (r10p2) / Kryo 280 (r10p1) "Gold" -> Cortex-A73
+    {0x801, Cortex_A53},  // Low-power Kryo 260 / 280 "Silver" -> Cortex-A53
+    {0x802, Cortex_A75},  // High-performance Kryo 385 "Gold" -> Cortex-A75
+    {0x803, Cortex_A55},  // Low-power Kryo 385 "Silver" -> Cortex-A55r0
+    {0x804, Cortex_A76},  // High-performance Kryo 485 "Gold" / "Gold Prime" -> Cortex-A76
+    {0x805, Cortex_A55},  // Low-performance Kryo 485 "Silver" -> Cortex-A55
+    {0xC05, Cortex_A5},
+    {0xC07, Cortex_A7},
+    {0xC08, Cortex_A8},
+    {0xC09, Cortex_A9},
+    {0xC0C, Cortex_A12},
+    {0xC0D, Cortex_A12},
+    {0xC0E, Cortex_A17},
+    {0xC0F, Cortex_A15},
+    {0xD01, Cortex_A32},  // also Huawei Kunpeng 920
+                          // series taishan_v110 when not
+                          // on android
+    {0xD02, Cortex_A34},
+    {0xD03, Cortex_A53},
+    {0xD04, Cortex_A35},
+    {0xD05, Cortex_A55},
+    {0xD06, Cortex_A65},
+    {0xD07, Cortex_A57},
+    {0xD08, Cortex_A72},
+    {0xD09, Cortex_A73},
+    {0xD0A, Cortex_A75},
+    {0xD0B, Cortex_A76},
+    {0xD0D, Cortex_A77},
+    {0xD0E, Cortex_A76},  // Cortex-A76AE
+    {0xD40, Cortex_A76},  // Kirin 980 Big/Medium cores -> Cortex-A76
+    {0xD41, Cortex_A78},
+    {0xD43, Cortex_A65},  // Cortex-A65AE
+    {0xD44, Cortex_X1}};
+  for (const ArchSet &item : arch_set) {
+    if (item.part == cpu_part) {
+      return item.arch;
+    }
   }
+  return UnKnown_Arch;
 }
 
 int ParseCpuPart(const char *line, int start, int size) {
