@@ -15,7 +15,7 @@
 """dense_variational"""
 from mindspore.ops import operations as P
 from mindspore.common.tensor import Tensor
-from mindspore._checkparam import Validator
+from mindspore.run_check._checkparam import Validator
 from ...cell import Cell
 from ...layer.activation import get_activation
 from ..distribution.normal import Normal

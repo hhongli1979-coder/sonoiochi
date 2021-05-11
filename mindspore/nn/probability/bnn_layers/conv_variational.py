@@ -15,7 +15,7 @@
 """Convolutional variational layers."""
 from mindspore.ops import operations as P
 from mindspore.common.tensor import Tensor
-from mindspore._checkparam import twice
+from mindspore.run_check._checkparam import twice
 from ...layer.conv import _Conv
 from ...cell import Cell
 from .layer_distribution import NormalPrior, NormalPosterior

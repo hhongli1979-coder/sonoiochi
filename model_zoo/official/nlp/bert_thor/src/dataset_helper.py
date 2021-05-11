@@ -16,7 +16,7 @@
 import os
 
 from mindspore import context
-from mindspore._checkparam import Validator
+from mindspore.run_check._checkparam import Validator
 from mindspore.parallel._utils import _get_device_num, _need_to_full, _to_full_shapes
 from mindspore.train._utils import _exec_datagraph, _get_types_and_shapes
 

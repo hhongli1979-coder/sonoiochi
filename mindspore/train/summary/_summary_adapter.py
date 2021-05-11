@@ -24,7 +24,7 @@ from mindspore import context
 from mindspore.communication.management import get_rank
 from mindspore.communication.management import GlobalComm
 
-from ..._checkparam import Validator
+from mindspore.run_check._checkparam import Validator
 from ..anf_ir_pb2 import DataType, ModelProto
 from ..summary_pb2 import Event
 

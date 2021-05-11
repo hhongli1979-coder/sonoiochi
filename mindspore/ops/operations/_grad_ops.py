@@ -16,10 +16,10 @@
 """Operators for gradients."""
 import math
 from functools import partial
-from mindspore._checkparam import _check_3d_int_or_tuple
+from mindspore.run_check._checkparam import _check_3d_int_or_tuple
 from .. import signature as sig
 from ..primitive import Primitive, PrimitiveWithInfer, prim_attr_register
-from ..._checkparam import Validator as validator, Rel
+from mindspore.run_check._checkparam import Validator as validator, Rel
 from .._utils import get_concat_offset
 from ...common import dtype as mstype
 from .. import functional as F

@@ -18,7 +18,7 @@
 
 """Operators for sparse operators."""
 
-from ..._checkparam import Validator as validator
+from mindspore.run_check._checkparam import Validator as validator
 from ...common import dtype as mstype
 from ..primitive import PrimitiveWithInfer, prim_attr_register
 

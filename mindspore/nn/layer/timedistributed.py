@@ -17,7 +17,7 @@
 from mindspore.ops.primitive import constexpr, Primitive
 from mindspore.ops import Reshape, Transpose, Stack, Unstack
 from mindspore.common import Tensor
-from mindspore._checkparam import Validator
+from mindspore.run_check._checkparam import Validator
 from ..cell import Cell
 
 __all__ = ['TimeDistributed']

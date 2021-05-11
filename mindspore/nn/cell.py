@@ -27,7 +27,7 @@ from mindspore.common._decorator import deprecated
 from mindspore.context import ParallelMode
 from .. import context
 from .._c_expression import init_pipeline, Cell_, FuncGraph
-from .._checkparam import Validator
+from mindspore.run_check._checkparam import Validator
 from ..common import dtype as mstype
 from ..common.api import _executor, _pynative_exec
 from ..common.parameter import Parameter, ParameterTuple

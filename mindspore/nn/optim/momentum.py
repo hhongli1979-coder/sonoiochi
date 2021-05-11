@@ -17,7 +17,7 @@ from mindspore.ops import functional as F, composite as C, operations as P
 from mindspore.common.parameter import Parameter
 from mindspore.common.tensor import Tensor
 import mindspore.common.dtype as mstype
-from mindspore._checkparam import Validator
+from mindspore.run_check._checkparam import Validator
 from .optimizer import Optimizer
 from .optimizer import opt_init_args_register
 

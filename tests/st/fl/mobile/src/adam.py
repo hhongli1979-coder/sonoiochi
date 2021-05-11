@@ -20,8 +20,8 @@ from mindspore.ops import operations as P
 from mindspore.ops import composite as C
 from mindspore.ops import functional as F
 from mindspore.common.tensor import Tensor
-from mindspore._checkparam import Validator as validator
-from mindspore._checkparam import Rel
+from mindspore.run_check._checkparam import Validator as validator
+from mindspore.run_check._checkparam import Rel
 from mindspore.nn.optim.optimizer import Optimizer
 
 _adam_opt = C.MultitypeFuncGraph("adam_opt")

@@ -19,7 +19,7 @@ import pytest
 
 import mindspore.nn as nn
 from mindspore import context, ms_function
-from mindspore._checkparam import args_type_check
+from mindspore.run_check._checkparam import args_type_check
 from mindspore.common.initializer import initializer
 from mindspore.common.parameter import Parameter
 from mindspore.ops import operations as P

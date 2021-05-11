@@ -18,7 +18,7 @@ from mindspore.nn.cell import Cell
 from mindspore.ops import operations as P
 from mindspore.common import dtype as mstype
 from mindspore.common.tensor import Tensor
-from mindspore._checkparam import Validator as validator
+from mindspore.run_check._checkparam import Validator as validator
 from ..distribution._utils.utils import CheckTensor, cast_to_tensor, raise_type_error
 from ..distribution import Distribution
 from ..distribution import TransformedDistribution

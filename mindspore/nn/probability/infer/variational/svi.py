@@ -15,7 +15,7 @@
 """Stochastic Variational Inference(SVI)."""
 import mindspore.common.dtype as mstype
 from mindspore.common.tensor import Tensor
-from mindspore._checkparam import Validator
+from mindspore.run_check._checkparam import Validator
 from ....cell import Cell
 from ....wrap.cell_wrapper import TrainOneStepCell
 from .elbo import ELBO

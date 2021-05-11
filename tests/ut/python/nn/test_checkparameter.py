@@ -15,7 +15,7 @@
 """ test check parameter """
 import pytest
 import numpy as np
-from mindspore._checkparam import Validator, twice
+from mindspore.run_check._checkparam import Validator, twice
 
 kernel_size = 5
 kernel_size1 = twice(kernel_size)

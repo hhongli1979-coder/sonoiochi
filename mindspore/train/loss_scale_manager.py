@@ -14,7 +14,7 @@
 # ============================================================================
 """Loss scale manager abstract class."""
 
-from .._checkparam import Validator as validator
+from mindspore.run_check._checkparam import Validator as validator
 from .. import nn
 
 

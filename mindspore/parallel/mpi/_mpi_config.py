@@ -17,7 +17,7 @@ The MPI config, used to configure the MPI environment.
 """
 import threading
 from mindspore._c_expression import MpiConfig
-from mindspore._checkparam import args_type_check
+from mindspore.run_check._checkparam import args_type_check
 
 class _MpiConfig:
     """

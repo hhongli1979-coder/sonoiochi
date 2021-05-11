@@ -23,8 +23,8 @@ from mindspore import nn
 from mindspore.ops.primitive import constexpr
 from mindspore.nn.cell import Cell
 from mindspore.nn.layer.activation import get_activation
-from mindspore._checkparam import Validator as validator
-from mindspore._checkparam import Rel
+from mindspore.run_check._checkparam import Validator as validator
+from mindspore.run_check._checkparam import Rel
 from ... import context
 
 

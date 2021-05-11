@@ -16,7 +16,7 @@
 import mindspore.nn as nn
 from mindspore.ops import operations as P
 from mindspore.common.initializer import initializer
-from mindspore._checkparam import twice
+from mindspore.run_check._checkparam import twice
 from mindspore.common.parameter import Parameter
 
 

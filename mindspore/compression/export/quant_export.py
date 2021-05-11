@@ -19,7 +19,7 @@ import copy
 import numpy as np
 
 from ... import nn, ops
-from ..._checkparam import Validator
+from mindspore.run_check._checkparam import Validator
 from ...common import Tensor
 from ...common import dtype as mstype
 from ...common.api import _executor

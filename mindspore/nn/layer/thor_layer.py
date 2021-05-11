@@ -20,7 +20,7 @@ from mindspore.common.tensor import Tensor
 from mindspore.common.initializer import initializer, Initializer
 from mindspore.ops import operations as P
 from mindspore.common.parameter import Parameter
-from mindspore._checkparam import Validator, Rel, twice
+from mindspore.run_check._checkparam import Validator, Rel, twice
 from mindspore import context
 from mindspore.nn.cell import Cell
 from mindspore.nn.layer.activation import get_activation

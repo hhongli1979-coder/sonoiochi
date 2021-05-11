@@ -15,7 +15,7 @@
 """thor_layer"""
 import numpy as np
 import mindspore.common.dtype as mstype
-from mindspore._checkparam import Validator
+from mindspore.run_check._checkparam import Validator
 from mindspore.common.initializer import TruncatedNormal, initializer
 from mindspore.common.parameter import Parameter
 from mindspore.common.tensor import Tensor

@@ -21,7 +21,7 @@ from mindspore.communication.management import get_rank, get_group_size
 from . import dtype as mstype
 from ._register_for_tensor import tensor_operator_registry
 from .._c_expression import Tensor as Tensor_
-from .._checkparam import Validator as validator
+from mindspore.run_check._checkparam import Validator as validator
 
 __all__ = ['Tensor', 'RowTensor', 'SparseTensor']
 np_types = (np.int8, np.int16, np.int32, np.int64,

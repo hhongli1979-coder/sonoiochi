@@ -17,7 +17,7 @@ import numpy as np
 from mindspore.ops import operations as P
 from mindspore.ops import composite as C
 from mindspore.ops.functional import stop_gradient
-from mindspore._checkparam import Validator
+from mindspore.run_check._checkparam import Validator
 import mindspore.nn as nn
 from mindspore.common import dtype as mstype
 from .distribution import Distribution

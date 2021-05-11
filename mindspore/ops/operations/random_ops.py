@@ -14,7 +14,7 @@
 # ============================================================================
 """Operators for random."""
 
-from ..._checkparam import Validator, Rel
+from mindspore.run_check._checkparam import Validator, Rel
 from ...common import dtype as mstype
 from ..primitive import PrimitiveWithInfer, prim_attr_register
 from .._utils import get_broadcast_shape

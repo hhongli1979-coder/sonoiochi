@@ -32,8 +32,8 @@ from mindspore.ops._grad.grad_base import bprop_getters
 from mindspore import Tensor, RowTensor, context
 from mindspore.common.parameter import Parameter, ParameterTuple
 from mindspore.common import dtype as mstype
-from mindspore._checkparam import Validator as validator
-from mindspore._checkparam import Rel
+from mindspore.run_check._checkparam import Validator as validator
+from mindspore.run_check._checkparam import Rel
 from mindspore.nn import Optimizer
 from mindspore.nn import TrainOneStepCell, WithLossCell
 from mindspore.nn.optim import Momentum

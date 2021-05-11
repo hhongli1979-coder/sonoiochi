@@ -16,7 +16,7 @@
 import math
 import os
 
-from mindspore._checkparam import Validator
+from mindspore.run_check._checkparam import Validator
 from mindspore.common.dtype import pytype_to_dtype
 from .. import context, nn
 from ._utils import _exec_datagraph, _get_types_and_shapes, _construct_tensor_list

@@ -15,7 +15,7 @@
 """Toolbox for anomaly detection by using VAE."""
 import numpy as np
 
-from mindspore._checkparam import Validator
+from mindspore.run_check._checkparam import Validator
 from ..dpn import VAE
 from ..infer import ELBO, SVI
 from ...optim import Adam

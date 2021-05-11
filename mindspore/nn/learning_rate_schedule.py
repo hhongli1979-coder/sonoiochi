@@ -19,7 +19,7 @@ import math
 from ..common import dtype as mstype
 from ..ops import operations as P
 from .cell import Cell
-from .._checkparam import Validator as validator
+from mindspore.run_check._checkparam import Validator as validator
 
 
 class LearningRateSchedule(Cell):

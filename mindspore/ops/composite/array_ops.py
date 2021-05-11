@@ -16,8 +16,8 @@
 from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_utils
 from mindspore.common import dtype as mstype
 from mindspore.common._register_for_tensor import tensor_operator_registry
-from mindspore._checkparam import Validator as validator
-from mindspore._checkparam import Rel
+from mindspore.run_check._checkparam import Validator as validator
+from mindspore.run_check._checkparam import Rel
 from mindspore.ops.primitive import constexpr
 from mindspore.ops import functional as F
 from .. import operations as P

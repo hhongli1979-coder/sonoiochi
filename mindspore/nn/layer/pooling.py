@@ -15,7 +15,7 @@
 """pooling"""
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
-from mindspore._checkparam import Rel, Validator as validator
+from mindspore.run_check._checkparam import Rel, Validator as validator
 from mindspore.ops.primitive import constexpr
 import mindspore.context as context
 from ..cell import Cell

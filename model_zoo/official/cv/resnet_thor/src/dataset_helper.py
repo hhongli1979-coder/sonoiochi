@@ -15,7 +15,7 @@
 """Dataset help for minddata dataset"""
 import math
 import os
-from mindspore._checkparam import Validator
+from mindspore.run_check._checkparam import Validator
 from mindspore import context
 from mindspore.train._utils import _exec_datagraph, _get_types_and_shapes
 from mindspore.nn.wrap import GetNextSingleOp

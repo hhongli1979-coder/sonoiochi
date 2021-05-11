@@ -16,7 +16,7 @@
 
 from mindspore import nn
 from mindspore.ops.primitive import Primitive
-from mindspore._checkparam import Validator
+from mindspore.run_check._checkparam import Validator
 from .normalization import BatchNorm2d, BatchNorm1d
 from .activation import get_activation, LeakyReLU
 from ..cell import Cell

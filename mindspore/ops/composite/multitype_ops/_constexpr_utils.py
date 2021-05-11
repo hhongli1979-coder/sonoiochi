@@ -26,7 +26,7 @@ from ....common import dtype as mstype
 from ....common.tensor import Tensor
 from ....common._register_for_tensor import tensor_operator_registry
 from ....ops import _utils as op_utils
-from ...._checkparam import Validator as validator
+from mindspore.run_check._checkparam import Validator as validator
 
 ALL_TENSOR = 0
 NO_TENSOR = 1

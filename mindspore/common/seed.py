@@ -14,7 +14,7 @@
 # ============================================================================
 """Provide random seed api."""
 import numpy as np
-from mindspore._checkparam import Validator
+from mindspore.run_check._checkparam import Validator
 
 # constants
 DEFAULT_GRAPH_SEED = 87654321

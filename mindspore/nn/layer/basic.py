@@ -28,7 +28,7 @@ from mindspore.ops.operations import _inner_ops as inner
 from mindspore.ops.primitive import constexpr, Primitive
 from mindspore.common.parameter import Parameter
 from mindspore._extends import cell_attr_register
-from mindspore._checkparam import Rel, Validator
+from mindspore.run_check._checkparam import Rel, Validator
 from ..cell import Cell
 from .activation import get_activation
 

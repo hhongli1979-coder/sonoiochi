@@ -18,7 +18,7 @@ import functools
 from mindspore.common import monad
 from mindspore.common._decorator import deprecated
 from .. import signature as sig
-from ..._checkparam import Validator as validator, Rel
+from mindspore.run_check._checkparam import Validator as validator, Rel
 from ...common import dtype as mstype
 from ..primitive import Primitive, PrimitiveWithCheck, PrimitiveWithInfer, prim_attr_register
 

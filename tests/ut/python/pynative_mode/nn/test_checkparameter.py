@@ -15,7 +15,7 @@
 """ test_checkparameter """
 import pytest
 
-from mindspore._checkparam import Validator, check_input_format, _expand_tuple
+from mindspore.run_check._checkparam import Validator, check_input_format, _expand_tuple
 
 once = _expand_tuple(1)
 twice = _expand_tuple(2)

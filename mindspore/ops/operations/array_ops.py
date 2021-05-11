@@ -31,8 +31,8 @@ from .._utils import get_concat_offset
 from ..operations.math_ops import _infer_shape_reduce
 from ..primitive import Primitive, PrimitiveWithInfer, PrimitiveWithCheck, prim_attr_register, _run_op
 from .. import signature as sig
-from ..._checkparam import Rel
-from ..._checkparam import Validator as validator
+from mindspore.run_check._checkparam import Rel
+from mindspore.run_check._checkparam import Validator as validator
 from ...common import dtype as mstype
 from ...common._decorator import deprecated
 from ...common.parameter import Parameter

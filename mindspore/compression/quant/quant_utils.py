@@ -15,7 +15,7 @@
 """Quantization utils."""
 
 import numpy as np
-from mindspore._checkparam import Validator
+from mindspore.run_check._checkparam import Validator
 from ... import nn
 
 __all__ = ["load_nonquant_param_into_quant_net", "query_quant_layers"]

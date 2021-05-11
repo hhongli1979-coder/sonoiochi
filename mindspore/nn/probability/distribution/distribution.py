@@ -16,7 +16,7 @@
 from mindspore import context
 from mindspore.ops import operations as P
 from mindspore.nn.cell import Cell
-from mindspore._checkparam import Validator as validator
+from mindspore.run_check._checkparam import Validator as validator
 from ._utils.utils import raise_none_error, cast_to_tensor, set_param_type, cast_type_for_device,\
     raise_not_implemented_util
 from ._utils.utils import CheckTuple, CheckTensor

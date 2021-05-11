@@ -25,7 +25,7 @@ from mindspore.ops import operations as P
 from mindspore.ops import functional as F
 from mindspore import context
 from mindspore.common.seed import _get_graph_seed
-from mindspore._checkparam import Validator
+from mindspore.run_check._checkparam import Validator
 
 class Dropout(nn.Cell):
     r"""

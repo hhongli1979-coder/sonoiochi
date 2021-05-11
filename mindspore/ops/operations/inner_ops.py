@@ -16,8 +16,8 @@
 """inner_ops"""
 
 import numbers
-from ..._checkparam import Validator as validator
-from ..._checkparam import Rel
+from mindspore.run_check._checkparam import Validator as validator
+from mindspore.run_check._checkparam import Rel
 from ...common import dtype as mstype
 from ...common.dtype import tensor, dtype_to_pytype
 from ..primitive import prim_attr_register, Primitive, PrimitiveWithInfer

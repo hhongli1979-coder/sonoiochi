@@ -26,8 +26,8 @@ from mindspore.parallel._utils import _get_parallel_mode, _get_full_batch
 from mindspore.parallel._ps_context import _is_role_worker, _get_ps_context
 from mindspore.parallel._ps_context import _insert_hash_table_size, _set_cache_enable, _set_rank_id
 from mindspore import context
-from mindspore._checkparam import Rel
-from mindspore._checkparam import Validator as validator
+from mindspore.run_check._checkparam import Rel
+from mindspore.run_check._checkparam import Validator as validator
 from mindspore.ops.primitive import constexpr
 from .basic import ClipByNorm
 from .math import Range

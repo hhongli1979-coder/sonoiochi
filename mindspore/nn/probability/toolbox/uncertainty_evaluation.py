@@ -16,7 +16,7 @@
 from copy import deepcopy
 
 import numpy as np
-from mindspore._checkparam import Validator
+from mindspore.run_check._checkparam import Validator
 from mindspore.ops import composite as C
 from mindspore.ops import operations as P
 from mindspore.train import Model

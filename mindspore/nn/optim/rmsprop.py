@@ -14,7 +14,7 @@
 # ============================================================================
 """rmsprop"""
 from mindspore.ops import functional as F, composite as C, operations as P
-from mindspore._checkparam import Validator as validator
+from mindspore.run_check._checkparam import Validator as validator
 from .optimizer import Optimizer
 
 _rmsprop_opt = C.MultitypeFuncGraph("rmsprop_opt")

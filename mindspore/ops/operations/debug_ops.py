@@ -17,8 +17,8 @@
 from types import FunctionType, MethodType
 
 from mindspore import context
-from ..._checkparam import Validator as validator
-from ..._checkparam import Rel
+from mindspore.run_check._checkparam import Validator as validator
+from mindspore.run_check._checkparam import Rel
 from ...common import dtype as mstype
 from ..primitive import prim_attr_register, Primitive, PrimitiveWithInfer
 

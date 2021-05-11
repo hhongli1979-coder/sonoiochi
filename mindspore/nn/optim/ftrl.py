@@ -14,11 +14,9 @@
 # ============================================================================
 """FTRL"""
 from mindspore.ops import functional as F, composite as C, operations as P
-from mindspore.common import Tensor
-import mindspore.common.dtype as mstype
-from mindspore._checkparam import Validator as validator
-from mindspore._checkparam import Rel
-from .optimizer import Optimizer, _apply_decay, _grad_scale
+from mindspore.run_check._checkparam import Validator as validator
+from mindspore.run_check._checkparam import Rel
+from .optimizer import Optimizer
 
 _ftrl_opt = C.MultitypeFuncGraph("ftrl_opt")
 
