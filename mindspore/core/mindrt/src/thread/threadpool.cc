@@ -64,8 +64,8 @@ ThreadPool::~ThreadPool() {
   workers_.clear();
 }
 
-ThreadPool::ThreadPool(size_t inter_thread_num, size_t intra_thread_num, BindMode bind_mode)
-    : inter_thread_num_(inter_thread_num), intra_thread_num_(intra_thread_num), bind_mode_(bind_mode) {
+ThreadPool::ThreadPool(size_t inter_thread_num, size_t intra_thread_num)
+    : inter_thread_num_(inter_thread_num), intra_thread_num_(intra_thread_num) {
   // verify the validity of thread num
   size_t core_num = std::thread::hardware_concurrency();
   thread_num_ = inter_thread_num_ * intra_thread_num_;
@@ -130,6 +130,15 @@ void ThreadPool::ThreadAsyncRun(int thread_id) {
   }
 }
 
+void ThreadPool::EnqueReadyActor(const ActorReference &actor) {
+  {
+    std::lock_guard<std::mutex> lock(actor_mutex_);
+    actor_queue_.push(actor);
+  }
+  actor_cond_var_.notify_one();
+  THREAD_INFO("notify one enqueue success");
+}
+
 int ThreadPool::ParallelLaunch(const Func &func, Contend contend, int task_num) {
   // distribute tasks to the KernelThread and the idle ActorThread,
   // if the task num is greater than the KernelThread num
@@ -163,15 +172,6 @@ int ThreadPool::ParallelLaunch(const Func &func, Contend contend, int task_num) 
   return THREAD_OK;
 }
 
-void ThreadPool::EnqueReadyActor(const ActorReference &actor) {
-  {
-    std::lock_guard<std::mutex> lock(actor_mutex_);
-    actor_queue_.push(actor);
-  }
-  actor_cond_var_.notify_one();
-  THREAD_INFO("notify one enqueue success");
-}
-
 int ThreadPool::FindIdleWorker() const {
   for (int i = inter_thread_num_; i < thread_num_; ++i) {
     auto worker = workers_[i];
@@ -180,12 +180,6 @@ int ThreadPool::FindIdleWorker() const {
     }
   }
   return kInValidIndex;
-}
-
-size_t ThreadPool::IdleThreadNum() const {
-  size_t num = 0;
-  // find thread which status is idle
-  return num;
 }
 
 int ThreadPool::SetCpuAffinity(BindMode bind_mode) {
@@ -203,7 +197,7 @@ int ThreadPool::SetCpuAffinity(const std::vector<int> &core_list) {
 }
 
 ThreadPool *ThreadPool::CreateThreadPool(size_t inter_thread_num, size_t intra_thread_num, BindMode bind_mode) {
-  ThreadPool *pool = new (std::nothrow) ThreadPool(inter_thread_num, intra_thread_num, bind_mode);
+  ThreadPool *pool = new (std::nothrow) ThreadPool(inter_thread_num, intra_thread_num);
   int ret = CoreAffinity::GetInstance()->InitBindCoreId(bind_mode);
   if (ret != THREAD_OK) {
     delete pool;
@@ -211,5 +205,4 @@ ThreadPool *ThreadPool::CreateThreadPool(size_t inter_thread_num, size_t intra_t
   }
   return pool;
 }
-
 }  // namespace mindspore

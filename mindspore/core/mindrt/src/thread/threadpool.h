@@ -85,15 +85,16 @@ class ThreadPool {
   int ParallelLaunch(const Func &func, Contend contend, int task_num);
 
   size_t thread_num() const { return thread_num_; }
-  size_t IdleThreadNum() const;
+  size_t IdleThreadNum() const { return 0; };
 
   int SetCpuAffinity(const std::vector<int> &core_list);
   int SetCpuAffinity(BindMode bind_mode);
 
  private:
-  ThreadPool(size_t inter_thread_num, size_t intra_thread_num, BindMode bind_mode);
+  ThreadPool(size_t inter_thread_num, size_t intra_thread_num);
 
   void ThreadAsyncRun(int thread_id);
+
   void CreateThreads();
 
   int FindIdleWorker() const;
@@ -116,7 +117,6 @@ class ThreadPool {
   size_t intra_thread_num_{0};
 
   size_t thread_num_{1};
-  BindMode bind_mode_{Power_NoBind};
 };
 
 }  // namespace mindspore
