@@ -21,6 +21,7 @@
 #include <unordered_map>
 #include "backend/kernel_compiler/cpu/cpu_kernel.h"
 #include "backend/kernel_compiler/cpu/cpu_kernel_factory.h"
+#include "nnacl/fp32/unsorted_segment_sum.h"
 
 namespace mindspore {
 namespace kernel {
