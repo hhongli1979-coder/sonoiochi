@@ -62,3 +62,36 @@ def test_SSD_mobilenet_v1_fpn_coco2017():
         print("loss is", loss[-1])
         loss_list.append(loss[-1])
     assert sum(loss_list) / len(loss_list) < 4.9
+
+def test_ssd_modelnet_fpn_310infer():
+    cur_path = os.getcwd()
+    model_path = "{}/../../../../model_zoo/official/cv".format(cur_path)
+    model_name = "ssd"
+    utils.copy_files(model_path, cur_path, model_name)
+    cur_model_path = os.path.join(cur_path, model_name)
+    mindir_path = os.path.join(utils.geir_root, "ssd_mobilenet/ssd_mobilenet_v1_fpn_bs_1.mindir")
+    if not os.path.exists(mindir_path):
+        raise RuntimeError("there is no directory or file", mindir_path)
+    data_path = os.path.join(utils.data_root, "coco/coco2017")
+    old_list = ["\\\"coco_root\\\": \\\"/data/coco2017\\\""]
+    new_list = ["\\\"coco_root\\\": \\\"{}\\\"".format(data_path)]
+    utils.exec_sed_command(old_list, new_list, os.path.join(cur_model_path, "src/config_ssd_mobilenet_v1_fpn.py"))
+    old_list = ["using_model = \\\"ssd300\\\""]
+    new_list = ["using_model = \\\"ssd_mobilenet_v1_fpn\\\""]
+    utils.exec_sed_command(old_list, new_list, os.path.join(cur_model_path, "src/config.py"))
+    infer_file = os.path.join(cur_model_path, "scripts/infer.log")
+    acc_file = os.path.join(cur_model_path, "scripts/acc.log")
+    infer_cmd = " cd {0}/scripts;sh -x run_infer_310.sh {1} {2} DVPP {3}" \
+        .format(cur_model_path, mindir_path, os.path.join(data_path, "val2017"), 0)
+    ret = os.system(infer_cmd)
+    assert ret == 0
+
+    pattern = r"Model execute in (\d+) us"
+    step_time_list = utils.parse_log_file(pattern, infer_file)
+    avg_step_time = sum(step_time_list) / len(step_time_list)
+    assert avg_step_time < 40000
+    print("avg step time is", avg_step_time)
+
+    acc_cmd = "grep mAP {} |awk -F: '{{print $NF}}'".format(acc_file)
+    acc_list = utils.get_loss_data_list(acc_file, cmd=acc_cmd)
+    assert acc_list[0] > 0.26
