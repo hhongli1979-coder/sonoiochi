@@ -14,7 +14,7 @@
 # ==============================================================================
 """
 This dataset module supports various formats of datasets, including ImageNet, TFData,
-MNIST, Cifar10/100, Manifest, MindRecord, and more. This module loads data with
+EMNIST,MNIST, Cifar10/100, Manifest, MindRecord, and more. This module loads data with
 high performance and parses data precisely. Some of the operations that are
 provided to users to preprocess data include shuffle, batch, repeat, map, and zip.
 """
@@ -53,7 +53,7 @@ from .iterators import DictIterator, TupleIterator, DummyIterator, check_iterato
     ITERATORS_LIST, _unset_iterator_cleanup
 from .validators import check_batch, check_shuffle, check_map, check_filter, check_repeat, check_skip, check_zip, \
     check_rename, check_numpyslicesdataset, check_device_send, \
-    check_take, check_project, check_imagefolderdataset, check_mnist_cifar_dataset, check_manifestdataset, \
+    check_take, check_project, check_imagefolderdataset,check_emnist_dataset, check_mnist_cifar_dataset, check_manifestdataset, \
     check_tfrecorddataset, check_vocdataset, check_cocodataset, check_celebadataset, check_minddataset, \
     check_generatordataset, check_sync_wait, check_zip_dataset, check_add_column, check_textfiledataset, check_concat, \
     check_random_dataset, check_split, check_bucket_batch_by_length, check_cluedataset, check_save, check_csvdataset, \
@@ -3024,7 +3024,65 @@ class MnistDataset(MappableDataset):
     def parse(self, children=None):
         return cde.MnistNode(self.dataset_dir, self.usage, self.sampler)
 
+class EMnistDataset(MappableDataset):
+    """
+    A source dataset for reading and parsing the EMNIST dataset.
 
+    The generated dataset has two columns ['image', 'label'].
+    The type of the image tensor is uint8. The label is a scalar uint32 tensor.
+    This dataset can take in a sampler. `sampler` and `shuffle` are mutually exclusive. The table
+    below shows what input arguments are allowed and their expected behavior.
+
+
+    Args:
+        dataset_dir (str): Path to the root directory that contains the dataset.
+        split(str,optinal),split fo this dataset , can be "byclass", "bymerge", "balanced", "letters", "digits", "mnist"
+        usage (str, optional): Usage of this dataset, can be "train", "test" or "all" . "train" 
+            (default=None, will read all samples)
+        num_samples (int, optional): The number of images to be included in the dataset
+            (default=None, will read all images).
+        num_parallel_workers (int, optional): Number of workers to read the data
+            (default=None, will use value set in the config).
+        shuffle (bool, optional): Whether or not to perform shuffle on the dataset
+            (default=None, expected order behavior shown in the table).
+        sampler (Sampler, optional): Object used to choose samples from the
+            dataset (default=None, expected order behavior shown in the table).
+        num_shards (int, optional): Number of shards that the dataset will be divided into (default=None).
+            When this argument is specified, `num_samples` reflects the max sample number of per shard.
+        shard_id (int, optional): The shard ID within `num_shards` (default=None). This
+            argument can only be specified when `num_shards` is also specified.
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
+            (default=None, which means no cache is used).
+
+    Raises:
+        RuntimeError: If sampler and shuffle are specified at the same time.
+        RuntimeError: If sampler and sharding are specified at the same time.
+        RuntimeError: If num_shards is specified but shard_id is None.
+        RuntimeError: If shard_id is specified but num_shards is None.
+        ValueError: If shard_id is invalid (< 0 or >= num_shards).
+
+    Examples:
+        >>> emnist_dataset_dir = "/path/to/emnist_dataset_directory"
+        >>>
+        >>> # Read 3 samples from EMNIST dataset
+        >>> dataset = ds.EMnistDataset(dataset_dir=mnist_dataset_dir,split="mnist", num_samples=3)
+        >>>
+        >>> # Note: In emnist_dataset dataset, each dictionary has keys "image" and "label"
+    """
+
+    @check_emnist_dataset
+    def __init__(self, dataset_dir,split=None, usage=None, num_samples=None, num_parallel_workers=None, shuffle=None, sampler=None,
+                 num_shards=None, shard_id=None, cache=None):
+        super().__init__(num_parallel_workers=num_parallel_workers, sampler=sampler, num_samples=num_samples,
+                         shuffle=shuffle, num_shards=num_shards, shard_id=shard_id, cache=cache)
+
+        self.dataset_dir = dataset_dir
+        self.split=split
+        self.usage = replace_none(usage, "all")
+
+    def parse(self, children=None):
+        return cde.EMnistNode(self.dataset_dir,self.split,  self.usage, self.sampler)
+    
 class MindDataset(MappableDataset):
     """
     A source dataset for reading and parsing MindRecord dataset.

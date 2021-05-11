@@ -34,6 +34,7 @@
 #include "minddata/dataset/engine/ir/datasetops/source/generator_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/image_folder_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/mnist_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/emnist_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/random_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/text_file_node.h"
 
@@ -205,6 +206,15 @@ PYBIND_REGISTER(MnistNode, 2, ([](const py::module *m) {
                       auto mnist = std::make_shared<MnistNode>(dataset_dir, usage, toSamplerObj(sampler), nullptr);
                       THROW_IF_ERROR(mnist->ValidateParams());
                       return mnist;
+                    }));
+                }));
+
+PYBIND_REGISTER(EMnistNode, 2, ([](const py::module *m) {
+                  (void)py::class_<EMnistNode, DatasetNode, std::shared_ptr<EMnistNode>>(*m, "EMnistNode","to create an EMnistNode")
+                    .def(py::init([](std::string dataset_dir,std::string split,std::string usage, py::handle sampler) {
+                      auto emnist = std::make_shared<EMnistNode>(dataset_dir,split, usage, toSamplerObj(sampler), nullptr);
+                      THROW_IF_ERROR(emnist->ValidateParams());
+                      return emnist;
                     }));
                 }));
 

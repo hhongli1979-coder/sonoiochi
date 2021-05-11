@@ -84,6 +84,7 @@
 // IR leaf nodes
 #include "minddata/dataset/engine/ir/datasetops/source/album_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/mnist_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/emnist_node.h"
 
 // IR leaf nodes disabled for android
 #ifndef ENABLE_ANDROID
@@ -1099,6 +1100,34 @@ MnistDataset::MnistDataset(const std::vector<char> &dataset_dir, const std::vect
   auto ds = std::make_shared<MnistNode>(CharToString(dataset_dir), CharToString(usage), sampler_obj, cache);
   ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
 }
+
+// emnist
+// emnist
+EMnistDataset::EMnistDataset(const std::vector<char> &dataset_dir, const std::vector<char> &split,
+                             const std::vector<char> &usage, const std::shared_ptr<Sampler> &sampler,
+                             const std::shared_ptr<DatasetCache> &cache) {
+  auto sampler_obj = sampler ? sampler->Parse() : nullptr;
+  auto ds = std::make_shared<EMnistNode>(CharToString(dataset_dir), CharToString(split), CharToString(usage),
+                                         sampler_obj, cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+EMnistDataset::EMnistDataset(const std::vector<char> &dataset_dir, const std::vector<char> &split,
+                             const std::vector<char> &usage, const Sampler *sampler,
+                             const std::shared_ptr<DatasetCache> &cache) {
+  auto sampler_obj = sampler ? sampler->Parse() : nullptr;
+  auto ds = std::make_shared<EMnistNode>(CharToString(dataset_dir), CharToString(split), CharToString(usage),
+                                         sampler_obj, cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+EMnistDataset::EMnistDataset(const std::vector<char> &dataset_dir, const std::vector<char> &split,
+                             const std::vector<char> &usage, const std::reference_wrapper<Sampler> sampler,
+                             const std::shared_ptr<DatasetCache> &cache) {
+  auto sampler_obj = sampler.get().Parse();
+  auto ds = std::make_shared<EMnistNode>(CharToString(dataset_dir), CharToString(split), CharToString(usage),
+                                         sampler_obj, cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+
 
 #ifndef ENABLE_ANDROID
 TextFileDataset::TextFileDataset(const std::vector<std::vector<char>> &dataset_files, int64_t num_samples,

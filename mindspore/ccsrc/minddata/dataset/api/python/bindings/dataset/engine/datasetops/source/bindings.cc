@@ -30,6 +30,7 @@
 #include "minddata/dataset/engine/datasetops/source/manifest_op.h"
 #include "minddata/dataset/engine/datasetops/source/mindrecord_op.h"
 #include "minddata/dataset/engine/datasetops/source/mnist_op.h"
+#include "minddata/dataset/engine/datasetops/source/emnist_op.h"
 #include "minddata/dataset/engine/datasetops/source/text_file_op.h"
 #include "minddata/dataset/engine/datasetops/source/tf_reader_op.h"
 #include "minddata/dataset/engine/datasetops/source/voc_op.h"
@@ -126,6 +127,15 @@ PYBIND_REGISTER(MnistOp, 1, ([](const py::module *m) {
                     .def_static("get_num_rows", [](const std::string &dir, const std::string &usage) {
                       int64_t count = 0;
                       THROW_IF_ERROR(MnistOp::CountTotalRows(dir, usage, &count));
+                      return count;
+                    });
+                }));
+
+PYBIND_REGISTER(EMnistOp, 1, ([](const py::module *m) {
+                  (void)py::class_<EMnistOp, DatasetOp, std::shared_ptr<EMnistOp>>(*m, "EMnistOp")
+                    .def_static("get_num_rows", [](const std::string &dir,const std::string &split, const std::string &usage) {
+                      int64_t count = 0;
+                      THROW_IF_ERROR(EMnistOp::CountTotalRows(dir,split, usage, &count));
                       return count;
                     });
                 }));
