@@ -31,7 +31,7 @@ namespace mindspore {
 class ActorBase;
 class ActorMgr;
 class ActorPolicy;
-class ThreadPool;
+class InterThreadPool;
 
 using ActorReference = std::shared_ptr<ActorBase>;
 
@@ -197,7 +197,7 @@ class ActorBase {
   void SetRunningStatus(bool start);
 
   std::unique_ptr<ActorPolicy> actorThread;
-  ThreadPool *pool_{nullptr};
+  InterThreadPool *pool_{nullptr};
 
   AID id;
   std::map<std::string, ActorFunction> actionFunctions;

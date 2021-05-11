@@ -24,7 +24,7 @@
 #include <string>
 
 #include "include/actor/actor.h"
-#include "thread/threadpool.h"
+#include "src/thread/inter_threadpool.h"
 
 namespace mindspore {
 

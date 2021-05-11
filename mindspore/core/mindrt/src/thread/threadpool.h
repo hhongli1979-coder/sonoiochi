@@ -26,14 +26,7 @@
 #include <mutex>
 #include <new>
 
-#define ENABLE_ACTOR
-#ifdef ENABLE_ACTOR
-#include <queue>
-#include "actor/actor.h"
-#endif
-
 namespace mindspore {
-
 #define THREAD_POOL_DEBUG
 #ifdef THREAD_POOL_DEBUG
 #include <stdio.h>
