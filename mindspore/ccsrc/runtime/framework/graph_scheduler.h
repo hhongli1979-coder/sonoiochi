@@ -57,6 +57,11 @@ struct ActorSet {
 };
 using ActorSetPtr = std::shared_ptr<ActorSet>;
 
+// OpArrowPair represent data edge between from actor and to actor.
+// The first element of pair is the AID of from actor, and
+// second element is op arrow between actors.
+using OpArrowPair = std::pair<AID, OpArrowPtr>;
+
 class GraphScheduler {
  public:
   static GraphScheduler &GetInstance() {
@@ -97,18 +102,20 @@ class GraphScheduler {
   DISABLE_COPY_AND_ASSIGN(GraphScheduler);
 
   // Transform the nodes of graph to actors.
-  ActorSetPtr Build(const KernelGraphPtr &graph, const DeviceContext *device_context);
+  ActorSetPtr Build(const KernelGraphPtr &graph, const DeviceContext *device_context,
+                    const std::vector<tensor::TensorPtr> &input_tensors);
   // Link actors to DAG through the edge connection of graph and graph execution strategy.
-  void Link(ActorSet *actor_set, const KernelGraphPtr &graph, GraphExecutionStrategy strategy);
+  void Link(ActorSet *actor_set, const KernelGraphPtr &graph, const std::vector<tensor::TensorPtr> &input_tensors,
+            GraphExecutionStrategy strategy);
 
   // The processing of actors build.
-  std::vector<DataSourceActorPtr> BuildDataSourceActor(const KernelGraphPtr &graph,
-                                                       const DeviceContext *device_context);
+  std::vector<DataSourceActorPtr> BuildDataSourceActor(const KernelGraphPtr &graph, const DeviceContext *device_context,
+                                                       const std::vector<tensor::TensorPtr> &input_tensors);
   std::vector<KernelActorPtr> BuildKernelActor(const KernelGraphPtr &graph, const DeviceContext *device_context);
   std::vector<KernelActorPtr> BuildNoInputKernelActor(const KernelGraphPtr &graph);
   LoopCountActorPtr BuildLoopCountActor(const KernelGraphPtr &graph);
 
-  // The processing of actors link.
+  // The processing of actors link statically.
   void LinkDataArrowForDeviceDSActor(DeviceQueueDataSourceActor *from_actor, KernelActor *to_actor,
                                      KernelWithIndex from_kernel_with_output_idx,
                                      KernelWithIndex to_to_kernel_with_input_idx);
@@ -124,6 +131,15 @@ class GraphScheduler {
   void LinkControlArrowByAutoMonad(KernelActor *to_actor, const AnfNodePtr &from_node,
                                    const KernelMapActor &kernel_actors_map);
 
+  // The processing of actors link dynamicly.
+  // Analize necessary input data of current actor, generate and cache op arrow
+  // between current actor and prev actor, the method executes before calling Schedule.
+  void PrepareForDynamiclyLink(ActorSet *actor_set, const CNodePtr &kernel, const AID &aid,
+                               const std::vector<tensor::TensorPtr> &input_tensors);
+  // Link to prev actor dynamicly, and send message to prev actor to add the
+  // new OpArrow and send output data back, the method must execute after calling Schedule.
+  void LinkDataArrowForKernelActorDynamicly(const ActorSet *actor_set);
+
   // Check whether the actor set is valid.
   bool CheckActorValid(const ActorSet *actor_set) const;
 
@@ -132,6 +148,9 @@ class GraphScheduler {
 
   // Fetch the hsot tensor queue by kernel graph.
   HostTensorQueue *FetchHostQueue(const KernelGraphPtr &graph) const;
+
+  // Cache the information of device tensor corresponding to kernel actor and the output index.
+  void CacheDeviceTensor(const KernelGraphPtr &graph, const ActorSet *actor_set);
 
   // Display the actor information of corresponding kernel graph.
   void DumpActor(const KernelGraphPtr &graph) const;
@@ -143,7 +162,10 @@ class GraphScheduler {
   std::unordered_map<KernelGraphPtr, HostTensorQueuePtr> graph_to_host_queue_;
 
   // The second element of pair represents the output index of kernel actor corresponding to the device tensor.
-  std::unordered_map<DeviceTensorPtr, std::pair<KernelActorPtr, int>> device_address_to_actor_;
+  std::unordered_map<DeviceTensorPtr, std::pair<KernelActorPtr, int>> device_tensor_to_actor_;
+
+  // ActorSet pointer to the vector which records prev actor and new OpArrow between current actor and prev actor.
+  std::unordered_map<ActorSet *, std::vector<OpArrowPair>> graph_to_arrows_;
 
   // The id of memory manager actor.
   AID memory_manager_aid_;

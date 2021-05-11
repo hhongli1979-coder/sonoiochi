@@ -105,7 +105,7 @@ class MindRTBackend : public Backend {
   // Run Graph in the graph mode.
   VectorRef RunGraph(GraphId graph_id, const VectorRef &args);
   // Run Graph in the pyNative mode.
-  VectorRef RunGraph(const GraphInfo &graph_info, const VectorRef &args);
+  VectorRef RunGraph(const GraphInfo &graph_info, const std::vector<tensor::TensorPtr> &input_tensors);
 
  private:
   // The parameter func_graph is a graph, it can be either a root graph or a sub graph,
