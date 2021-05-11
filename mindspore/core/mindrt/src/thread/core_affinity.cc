@@ -64,58 +64,6 @@ typedef struct {
   enum Arch arch;
 } CpuInfo;
 
-int GetMaxFrequency(int core_id) {
-  FILE *fp;
-  std::vector<std::string> paths = {"/sys/devices/system/cpu/cpufreq/stats/cpu",
-                                    "/sys/devices/system/cpu/cpufreq/stats/cpu", "/sys/devices/system/cpu/cpu"};
-  std::vector<std::string> files = {"/time_in_state", "/cpufreq/stats/time_in_state", "/cpufreq/cpuinfo_max_freq"};
-  for (size_t i = 0; i < paths.size(); ++i) {
-    std::string file = paths[i] + std::to_string(core_id) + files[i];
-    fp = fopen(file.c_str(), "rb");
-    if (fp != NULL) {
-      break;
-    }
-  }
-  int max_freq = -1;
-  if (fp == NULL) {
-    THREAD_ERROR("open system file failed");
-    return max_freq;
-  }
-  while (feof(fp) == 0) {
-    int freq = 0;
-    int tmp = fscanf(fp, "%d", &freq);
-    if (tmp != 1) {
-      break;
-    }
-    if (freq > max_freq) {
-      max_freq = freq;
-    }
-  }
-  fclose(fp);
-  THREAD_INFO("core[%d] frequency: %d", core_id, max_freq);
-  return max_freq;
-}
-
-int ParseCpuPart(const char *line, int start, int size) {
-  int cpu_part = 0;
-  for (int i = start; i < size && i < start + 3; i++) {
-    char c = line[i];
-    int d;
-    if (c >= '0' && c <= '9') {
-      d = c - '0';
-    } else if ((c - 'A') < 6) {
-      d = 10 + (c - 'A');
-    } else if ((c - 'a') < 6) {
-      d = 10 + (c - 'a');
-    } else {
-      THREAD_ERROR("CPU part in /proc/cpuinfo is ignored due to unexpected non-hex character");
-      break;
-    }
-    cpu_part = cpu_part * 16 + d;
-  }
-  return cpu_part;
-}
-
 enum Arch GetArch(int cpu_part) {
   // https://en.wikipedia.org/wiki/Comparison_of_ARMv7-A_cores
   // https://en.wikipedia.org/wiki/Comparison_of_ARMv8-A_cores
@@ -187,6 +135,26 @@ enum Arch GetArch(int cpu_part) {
   }
 }
 
+int ParseCpuPart(const char *line, int start, int size) {
+  int cpu_part = 0;
+  for (int i = start; i < size && i < start + 3; i++) {
+    char c = line[i];
+    int d;
+    if (c >= '0' && c <= '9') {
+      d = c - '0';
+    } else if ((c - 'A') < 6) {
+      d = 10 + (c - 'A');
+    } else if ((c - 'a') < 6) {
+      d = 10 + (c - 'a');
+    } else {
+      THREAD_ERROR("CPU part in /proc/cpuinfo is ignored due to unexpected non-hex character");
+      break;
+    }
+    cpu_part = cpu_part * 16 + d;
+  }
+  return cpu_part;
+}
+
 int SetArch(std::vector<CpuInfo> *freq_set, int core_num) {
   if (core_num <= 0) {
     THREAD_ERROR("core_num must be greater than 0.");
@@ -239,6 +207,38 @@ int SetArch(std::vector<CpuInfo> *freq_set, int core_num) {
   return THREAD_OK;
 }
 
+int GetMaxFrequency(int core_id) {
+  FILE *fp;
+  std::vector<std::string> paths = {"/sys/devices/system/cpu/cpufreq/stats/cpu",
+                                    "/sys/devices/system/cpu/cpufreq/stats/cpu", "/sys/devices/system/cpu/cpu"};
+  std::vector<std::string> files = {"/time_in_state", "/cpufreq/stats/time_in_state", "/cpufreq/cpuinfo_max_freq"};
+  for (size_t i = 0; i < paths.size(); ++i) {
+    std::string file = paths[i] + std::to_string(core_id) + files[i];
+    fp = fopen(file.c_str(), "rb");
+    if (fp != NULL) {
+      break;
+    }
+  }
+  int max_freq = -1;
+  if (fp == NULL) {
+    THREAD_ERROR("open system file failed");
+    return max_freq;
+  }
+  while (feof(fp) == 0) {
+    int freq = 0;
+    int tmp = fscanf(fp, "%d", &freq);
+    if (tmp != 1) {
+      break;
+    }
+    if (freq > max_freq) {
+      max_freq = freq;
+    }
+  }
+  fclose(fp);
+  THREAD_INFO("core[%d] frequency: %d", core_id, max_freq);
+  return max_freq;
+}
+
 int CoreAffinity::SortCPUProcessors() {
   // sysconf(_SC_NPROCESSORS_CONF)
   core_num_ = std::thread::hardware_concurrency();
@@ -280,6 +280,7 @@ int CoreAffinity::InitBindCoreId(BindMode bind_mode) {
   if (ret != THREAD_OK) {
     return THREAD_ERROR;
   }
+  bind_id_.clear();
   if (bind_mode == Power_Higher) {
     for (size_t i = 0; i < thread_num_; ++i) {
       bind_id_.push_back(sorted_id_[i]);
@@ -341,11 +342,6 @@ int CoreAffinity::BindThreadsToCoreList(const std::vector<Worker *> &workers) co
 
 int CoreAffinity::BindThreads(const std::vector<Worker *> &workers, BindMode bind_mode) {
   thread_num_ = workers.size();
-  int ret = InitBindCoreId(bind_mode);
-  if (ret != THREAD_OK) {
-    THREAD_ERROR("sort CPU processor failed");
-    return THREAD_ERROR;
-  }
   return BindThreadsToCoreList(workers);
 }
 

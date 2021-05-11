@@ -46,11 +46,6 @@ namespace mindspore {
 #define THREAD_ERROR(content, args...)
 #endif
 
-typedef struct ThreadPoolConfig {
-  size_t actor_thread_num_{0};
-  size_t kernel_thread_num_{0};
-} ThreadPoolConfig;
-
 enum ThreadRet { THREAD_OK = 0, THREAD_ERROR = 1 };
 enum ThreadType { kActorThread = 0, kKernelThread = 1 };
 
@@ -81,15 +76,12 @@ typedef struct Worker {
 
 class ThreadPool {
  public:
-  explicit ThreadPool(size_t actor_thread_num, size_t kernel_thread_num);
+  static ThreadPool *CreateThreadPool(size_t inter_thread_num, size_t intra_thread_num, BindMode bind_mode);
   ~ThreadPool();
-
-  static ThreadPool *CreateThreadPool() { return nullptr; }
 
 #ifdef ENABLE_ACTOR
   void EnqueReadyActor(const ActorReference &actor);
 #endif
-
   int ParallelLaunch(const Func &func, Contend contend, int task_num);
 
   size_t thread_num() const { return thread_num_; }
@@ -99,6 +91,8 @@ class ThreadPool {
   int SetCpuAffinity(BindMode bind_mode);
 
  private:
+  ThreadPool(size_t inter_thread_num, size_t intra_thread_num, BindMode bind_mode);
+
   void ThreadAsyncRun(int thread_id);
   void CreateThreads();
 
@@ -115,13 +109,15 @@ class ThreadPool {
   std::queue<ActorReference> actor_queue_;
 #endif
 
-  size_t thread_num_{1};
   std::atomic_bool alive_{true};
   std::atomic_bool exit_{false};
 
-  ThreadPoolConfig config_;
+  size_t inter_thread_num_{0};
+  size_t intra_thread_num_{0};
+
+  size_t thread_num_{1};
+  BindMode bind_mode_{Power_NoBind};
 };
 
 }  // namespace mindspore
-
 #endif  // MINDSPORE_CORE_MINDRT_RUNTIME_THREADPOOL_H_

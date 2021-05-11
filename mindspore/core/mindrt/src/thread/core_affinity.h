@@ -32,6 +32,7 @@ class CoreAffinity {
     static CoreAffinity affinity;
     return &affinity;
   }
+  int InitBindCoreId(BindMode bind_mode);
 
   int BindThreads(const std::vector<Worker *> &workers, const std::vector<int> &core_list);
   int BindThreads(const std::vector<Worker *> &workers, BindMode bind_mode);
@@ -42,8 +43,6 @@ class CoreAffinity {
 
   int BindThreadsToCoreList(const std::vector<Worker *> &workers) const;
   int SetAffinity(pthread_t thread_id, cpu_set_t *cpuSet) const;
-
-  int InitBindCoreId(BindMode bind_mode);
   int SortCPUProcessors();
 
   // sorted id contains the CPU cores to bind
