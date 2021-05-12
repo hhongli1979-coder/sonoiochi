@@ -25,6 +25,7 @@ set(DATASET_ENGINE_IR_DATASETOPS_SRC_FILES
         take_node.cc
         transfer_node.cc
         zip_node.cc
+        phototour_node.cc
         )
 
 add_library(engine-ir-datasetops OBJECT ${DATASET_ENGINE_IR_DATASETOPS_SRC_FILES})
