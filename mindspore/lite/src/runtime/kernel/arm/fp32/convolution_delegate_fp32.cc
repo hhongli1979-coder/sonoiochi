@@ -15,9 +15,11 @@
  */
 
 #include "src/runtime/kernel/arm/fp32/convolution_delegate_fp32.h"
+#include <string>
 #include "src/kernel_registry.h"
 #include "src/runtime/kernel/arm/fp32/convolution_fp32.h"
 #include "src/runtime/kernel/arm/fp32/convolution_1x1_fp32.h"
+#include "src/runtime/kernel/arm/fp32/convolution_sparse_1x1_fp32.h"
 #include "src/runtime/kernel/arm/fp32/convolution_winograd_fp32.h"
 #include "src/runtime/kernel/arm/fp32/convolution_depthwise_fp32.h"
 #include "src/runtime/kernel/arm/fp32/convolution_depthwise_3x3_fp32.h"
@@ -32,6 +34,7 @@ using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_INFER_INVALID;
 using mindspore::lite::RET_OK;
+using mindspore::lite::InnerContext;
 using mindspore::schema::PrimitiveType_Conv2DFusion;
 
 namespace mindspore::kernel {
@@ -137,19 +140,28 @@ void ConvolutionDelegateCPUKernel::SetInputOutputShapeInfo() {
 kernel::InnerKernel *ConvolutionDelegateCPUKernel::CpuConvFp32KernelSelect() {
   kernel::InnerKernel *kernel = nullptr;
   auto conv_param = reinterpret_cast<ConvParameter *>(op_parameter_);
+  std::cout << "Initializing Conv " << conv_param->kernel_h_ << "x" << conv_param->kernel_w_ << std::endl;
   if (conv_param->kernel_h_ == 1 && conv_param->kernel_w_ == 1) {
-    kernel = new (std::nothrow) kernel::Convolution1x1CPUKernel(op_parameter_, in_tensors_, out_tensors_,
-                                                                static_cast<const lite::InnerContext *>(this->context_),
-                                                                origin_weight_, origin_bias_);
+    if (in_tensors_.at(1)->tensor_name().find("sparseConv.weight") != std::string::npos) {
+      std::cout << "Initializing Sparse Conv 1x1\n" <<std::endl;
+      kernel = new (std::nothrow) kernel::ConvolutionSparse1x1CPUKernel(op_parameter_, in_tensors_, out_tensors_,
+                                                                        static_cast<const InnerContext *>(context_),
+                                                                        origin_weight_, origin_bias_);
+    } else {
+      std::cout << "Initializing Regular Conv 1x1\n" <<std::endl;
+      kernel = new (std::nothrow) kernel::Convolution1x1CPUKernel(op_parameter_, in_tensors_, out_tensors_,
+                                                                  static_cast<const InnerContext *>(this->context_),
+                                                                  origin_weight_, origin_bias_);
+    }
   } else {
     int out_unit;
     if (CheckIfUseWinograd(&out_unit, conv_param)) {
       kernel = new (std::nothrow) kernel::ConvolutionWinogradCPUKernel(
-        op_parameter_, in_tensors_, out_tensors_, static_cast<const lite::InnerContext *>(this->context_), out_unit,
+        op_parameter_, in_tensors_, out_tensors_, static_cast<const InnerContext *>(this->context_), out_unit,
         origin_weight_, origin_bias_);
     } else {
       kernel = new (std::nothrow) kernel::ConvolutionCPUKernel(op_parameter_, in_tensors_, out_tensors_,
-                                                               static_cast<const lite::InnerContext *>(this->context_),
+                                                               static_cast<const InnerContext *>(this->context_),
                                                                origin_weight_, origin_bias_);
     }
   }
@@ -198,7 +210,7 @@ kernel::InnerKernel *CpuConvDwFp32KernelCreator(const std::vector<lite::Tensor *
 
 kernel::InnerKernel *CpuGroupConvFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
                                                    const std::vector<lite::Tensor *> &outputs,
-                                                   OpParameter *op_parameter, const lite::InnerContext *ctx) {
+                                                   OpParameter *op_parameter, const InnerContext *ctx) {
   auto conv_param = reinterpret_cast<ConvParameter *>(op_parameter);
   GroupConvCreator group_conv_creator(inputs, outputs, op_parameter, ctx, false, kNumberTypeFloat32);
   group_conv_creator.SetShapeOfTensors();
