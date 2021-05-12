@@ -18,10 +18,10 @@
 #define MINDSPORE_CORE_MINDRT_RUNTIME_INTER_THREADPOOL_H_
 
 #include "mindrt/src/thread/threadpool.h"
+#include <condition_variable>
 #include <queue>
 #include <mutex>
 #include <atomic>
-#include <condition_variable>
 #include "actor/actor.h"
 
 namespace mindspore {

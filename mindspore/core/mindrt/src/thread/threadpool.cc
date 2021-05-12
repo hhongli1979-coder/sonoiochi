@@ -98,10 +98,10 @@ void ThreadPool::ThreadAsyncRun(size_t thread_id) {
 int ThreadPool::ParallelLaunch(const Func &func, Contend contend, int task_num) {
   // distribute tasks to the KernelThread and the idle ActorThread,
   // if the task num is greater than the KernelThread num
-  int task_id = 0;
   Task *task = new (std::nothrow) Task(func, contend, 0, 0);
   THREAD_ERROR_IF_NULL(task);
-  while (task_id < task_num - 1) {
+  int i = 0;
+  while (i < task_num - 1) {
     Worker *worker = FindIdleWorker();
     if (worker == nullptr) {
       continue;
@@ -109,7 +109,7 @@ int ThreadPool::ParallelLaunch(const Func &func, Contend contend, int task_num) 
     worker->task = task;
     worker->idle = false;
     sem_post(&worker->sem);
-    task_id++;
+    i++;
   }
   int ret = task->func(task->content, 0);
   if (ret != THREAD_OK) {
