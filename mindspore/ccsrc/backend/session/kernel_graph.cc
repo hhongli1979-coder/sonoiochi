@@ -1287,14 +1287,31 @@ void KernelGraph::SetExecOrderByGreedyHeight(){
     // Loop to determine execution order
     execution_order_.clear();
     while(candidates.size() > 0){
+		// Pop selected node and push in execution order
 		std::pop_heap(candidates.begin(), candidates.end(), HeapComparison);
 		auto selected_node = candidates.back().second;
 		candidates.pop_back();
 		execution_order_.push_back(selected_node);
 		// Update in-tensors of selected node
-		
+		for (auto in_tensor : in_tensors[selected_node]){
+			tensor_consumers[in_tensor].erase(selected_node);
+			if (tensor_consumers[in_tensor].size() == 1){
+				auto &last_consumer = *(tensor_consumers[in_tensor].begin());
+				height_gain[last_consumer] = height_gain[last_consumer] - weight[in_tensor];
+				auto iter = std::ranges::find(candidates, last_consumer, &std::pair<int64_t, AnfNodePtr>::second);
+				if (iter != candidates.end()) {
+					*iter.first = height_gain[last_consumer];
+					std::make_heap(candidates.begin(), candidates.end(), HeapComparison);
+				}
+			}
+		}
 		// Update out-tensors of selected node
-		
+		for (auto out_tensor : out_tensors[selected_node]){
+			if (tensor_consumers[out_tensor].size() == 1){
+				auto &last_consumer = *(tensor_consumers[out_tensor].begin());
+				height_gain[last_consumer] = height_gain[last_consumer] - weight[out_tensor]
+			}
+		}
 		// Push new candidates into heap
 		auto cnode = dyn_cast<CNode>(selected_node);
 		if (cnode == nullptr) {
