@@ -608,7 +608,7 @@ bool KernelAdjust::StepLoadCtrlInputs(const std::shared_ptr<session::KernelGraph
       tensor->set_device_address(device_address);
       if (!device_address->SyncHostToDevice(trans::GetRuntimePaddingShape(pk_node, 0),
                                             LongToSize(tensor->data().nbytes()), tensor->data_type(),
-                                            tensor->data_c())) {
+                                            tensor->data_c(), tensor->format())) {
         MS_LOG(INFO) << "SyncHostToDevice failed.";
         return false;
       }

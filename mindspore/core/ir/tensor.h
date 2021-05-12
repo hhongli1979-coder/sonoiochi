@@ -232,6 +232,7 @@ class Tensor : public MetaTensor {
   //
   // return [int] The tensor's data type will be cast to int to return.
   int data_type_c() const { return static_cast<int>(data_type_); }
+  std::string Format() const { return format(); }
 
   // brief Get the tensor's shape for C++
   //

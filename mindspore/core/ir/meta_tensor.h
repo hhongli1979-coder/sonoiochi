@@ -132,6 +132,9 @@ class MetaTensor : public Value {
     return shape_.size();
   }
 
+  const std::string &format() const { return format_; }
+  void set_format(const std::string &format) { format_ = format; }
+
   // Get tensor's device info.
   DeviceInfo device_info() const { return device_info_; }
 
@@ -188,6 +191,7 @@ class MetaTensor : public Value {
   // The order of each element in the vector is as same as the the dimension's
   // order it represents. If the dimension size is not set, its value will be -1.
   ShapeVector shape_;
+  std::string format_ = "DefaultFormat";
 
   // brief Device info of Tensor
   //
