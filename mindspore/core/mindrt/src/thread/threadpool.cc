@@ -63,23 +63,24 @@ int ThreadPool::CreateThreads(size_t thread_num) {
 }
 
 void ThreadPool::KernelThreadRun(Worker *worker) const {
-  if (worker->spin >= kDefaultSpinCount) {
-    worker->spin = 0;
-    sem_wait(&worker->sem);
-    sem_post(&worker->sem);
-  }
-  if (sem_trywait(&worker->sem)) {
+  if (sem_trywait(&worker->sem) == THREAD_OK) {
+    Task *task = worker->task;
+    if (task == nullptr) {
+      return;
+    }
+    task->status = task->func(task->content, ++task->task_id);
+    ++task->finished;
+    worker->task = nullptr;
+    worker->idle = true;
+  } else {
     std::this_thread::yield();
     worker->spin++;
-    return;
+    if (worker->spin >= kDefaultSpinCount) {
+      worker->spin = 0;
+      sem_wait(&worker->sem);
+      sem_post(&worker->sem);
+    }
   }
-  Task *task = worker->task;
-  if (task == nullptr) {
-    return;
-  }
-  task->status = task->func(task->content, task->task_id++);
-  worker->task = nullptr;
-  worker->idle = true;
 }
 
 void ThreadPool::ThreadAsyncRun(size_t thread_id) {
@@ -98,7 +99,7 @@ int ThreadPool::ParallelLaunch(const Func &func, Contend contend, int task_num) 
   // distribute tasks to the KernelThread and the idle ActorThread,
   // if the task num is greater than the KernelThread num
   int task_id = 0;
-  Task *task = new (std::nothrow) Task(func, contend, 0);
+  Task *task = new (std::nothrow) Task(func, contend, 0, 0);
   THREAD_ERROR_IF_NULL(task);
   while (task_id < task_num - 1) {
     Worker *worker = FindIdleWorker();
@@ -110,13 +111,14 @@ int ThreadPool::ParallelLaunch(const Func &func, Contend contend, int task_num) 
     sem_post(&worker->sem);
     task_id++;
   }
-  int ret = func(contend, task->task_id++);
+  int ret = task->func(task->content, 0);
   if (ret != THREAD_OK) {
     return THREAD_ERROR;
   }
+  ++task->finished;
   // synchronization
-  // wait until the task_id is equal to task_num
-  while (task->task_id != task_num) {
+  // wait until the finished is equal to task_num
+  while (task->finished != task_num) {
     std::this_thread::yield();
   }
   delete task;

@@ -40,7 +40,10 @@ void InterThreadPool::ActorThreadRun() {
   actor_queue_.pop();
   lock.unlock();
   actor->Run();
-  actor_cond_var_.notify_one();
+  {
+    std::lock_guard<std::mutex> _l(actor_mutex_);
+    actor_cond_var_.notify_one();
+  }
 }
 
 void InterThreadPool::ThreadAsyncRun(size_t thread_id) {

@@ -66,10 +66,11 @@ using Func = int (*)(void *arg, int);
 using Contend = void *;
 
 typedef struct Task {
-  Task(Func f, Contend c, int id) : func(f), content(c), task_id(id) {}
+  Task(Func f, Contend c, int id, int i) : func(f), content(c), task_id(id), finished(i) {}
   Func func;
   Contend content;
   std::atomic_int task_id;
+  std::atomic_int finished;
   int status{0};  // return status, RET_OK
 } Task;
 
