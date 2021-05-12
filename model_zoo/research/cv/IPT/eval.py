@@ -49,13 +49,6 @@ def add_mean(x):
 
 def eval_net():
     """eval"""
-    args.batch_size = 128
-    args.decay = 70
-    args.patch_size = 48
-    args.num_queries = 6
-    args.model = 'vtip'
-    args.num_layers = 4
-
     if args.epochs == 0:
         args.epochs = 1e8
 
@@ -87,7 +80,7 @@ def eval_net():
         pred = inference.forward(lr, idx)
         pred_np = add_mean(pred.asnumpy())
         pred_np = quantize(pred_np, 255)
-        psnr = calc_psnr(pred_np, hr, 4, 255.0)
+        psnr = calc_psnr(pred_np, hr, args.scale[0], 255.0)
         print("current psnr: ", psnr)
         psnrs[batch_idx, 0] = psnr
     if args.denoise:
