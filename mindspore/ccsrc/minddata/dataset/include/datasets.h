@@ -1433,7 +1433,7 @@ class USPSDataset : public Dataset {
 /// \brief Function to create a USPSDataset
 /// \notes The generated dataset has two columns ["image", "label"]
 /// \param[in] dataset_dir Path to the root directory that contains the dataset
-/// \param[in] usage of USPS, can be "train", "test" or "all" (default = "train").
+/// \param[in] usage of USPS, can be "train" or "test" (default = "train").
 /// \param[in] sampler Shared pointer to a sampler object used to choose samples from the dataset. If sampler is not
 /// given,
 ///     a `RandomSampler` will be used to randomly iterate the entire dataset (default = RandomSampler())
@@ -1450,7 +1450,7 @@ inline std::shared_ptr<USPSDataset> USPS(
 /// \brief Function to create a USPSDataset
 /// \notes The generated dataset has two columns ["image", "label"]
 /// \param[in] dataset_dir Path to the root directory that contains the dataset
-/// \param[in] usage of USPS, can be "train", "test" or "all"
+/// \param[in] usage of USPS, can be "train" or "test"
 /// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
 /// \return Shared pointer to the current USPSDataset
@@ -1465,7 +1465,7 @@ inline std::shared_ptr<USPSDataset> USPS(
 /// \brief Function to create a USPSDataset
 /// \notes The generated dataset has two columns ["image", "label"]
 /// \param[in] dataset_dir Path to the root directory that contains the dataset
-/// \param[in] usage of USPS, can be "train", "test" or "all"
+/// \param[in] usage of USPS, can be "train" or "test"
 /// \param[in] sampler Sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
 /// \return Shared pointer to the current USPSDataset
