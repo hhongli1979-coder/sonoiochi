@@ -14,14 +14,14 @@
 # limitations under the License.
 # ============================================================================
 
-if [ $# != 2 ]
+if [ $# != 3 ]
 then
     echo "=============================================================================================================="
     echo "Please run the script as: "
     echo "bash scripts/run_standalone_eval.sh [DATASET] [CHECKPOINT]"
-    echo "for example: bash run_standalone_eval.sh /path/to/data/ /path/to/checkpoint/"
+    echo "for example: bash run_standalone_eval.sh /path/to/data/ /path/to/checkpoint/ /path/to/config/"
     echo "=============================================================================================================="
 fi
 
 export DEVICE_ID=0
-python eval.py --data_url=$1 --ckpt_path=$2 > eval.log 2>&1 &
+python eval.py --data_path=$1 --checkpoint_file_path=$2 --config_path=$3 > eval.log 2>&1 &
