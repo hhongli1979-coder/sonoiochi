@@ -3582,12 +3582,12 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
   // control whether use model_parallel mode
   if (!root->has_flag(AUTO_PARALLEL) || ((parallel_mode != AUTO_PARALLEL) && (parallel_mode != SEMI_AUTO_PARALLEL)) ||
       (root->has_flag(SEMI_AUTO_PARALLEL_RUN_ONCE_ONLY))) {
-    if (!root->has_flag(CHECK_SET_STRATEGY_VALID_ONCE_ONLY)) {
+    if (!root->has_flag(CHECK_SHARD_VALID_ONCE_ONLY)) {
       if (HasStrategy(root)) {
         MS_LOG(INFO) << "Strategies ignored in " << parallel_mode
-                     << ", set_strategy() only valid in [semi_]auto_parallel.";
+                     << ", shard() only valid in [semi_]auto_parallel.";
       }
-      root->set_flag(CHECK_SET_STRATEGY_VALID_ONCE_ONLY, true);
+      root->set_flag(CHECK_SHARD_VALID_ONCE_ONLY, true);
     }
 
     return changes;
@@ -3676,7 +3676,7 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
   res->results()[pipeline::kStepParallelGraph] = root;
 
   // in auto parallel mode, no need to check if stategies set
-  root->set_flag(CHECK_SET_STRATEGY_VALID_ONCE_ONLY, true);
+  root->set_flag(CHECK_SHARD_VALID_ONCE_ONLY, true);
 
   (void)gettimeofday(&end_time, nullptr);
   uint64_t time = kUSecondInSecond * static_cast<uint64_t>(end_time.tv_sec - start_time.tv_sec);
