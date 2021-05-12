@@ -51,6 +51,30 @@ class USPSOp : public MappableLeafOp {
     ~Builder() = default;
 
     // Setter method
+    // @param const std::string &dir -
+    // @return Builder - setter method returns reference to the builder.
+    Builder &SetDir(const std::string &dir) {
+      dir_ = dir;
+      return *this;
+    }
+
+    // Setter method
+    // @param const std::string &usage -
+    // @return Builder - setter method returns reference to the builder.
+    Builder &SetUsage(const std::string &usage) {
+      usage_ = usage;
+      return *this;
+    }
+
+    // Setter method
+    // @param std::shared_ptr<Sampler> sampler -
+    // @return Builder - setter method returns reference to the builder.
+    Builder &SetSampler(std::shared_ptr<SamplerRT> sampler) {
+      sampler_ = std::move(sampler);
+      return *this;
+    }
+
+    // Setter method
     // @param int32_t op_connector_size -
     // @return Builder - setter method returns reference to the builder.
     Builder &SetOpConnectorSize(int32_t op_connector_size) {
@@ -66,29 +90,6 @@ class USPSOp : public MappableLeafOp {
       return *this;
     }
 
-    // Setter method
-    // @param std::shared_ptr<Sampler> sampler -
-    // @return Builder - setter method returns reference to the builder.
-    Builder &SetSampler(std::shared_ptr<SamplerRT> sampler) {
-      sampler_ = std::move(sampler);
-      return *this;
-    }
-
-    // Setter method
-    // @param const std::string &dir -
-    // @return Builder - setter method returns reference to the builder.
-    Builder &SetDir(const std::string &dir) {
-      dir_ = dir;
-      return *this;
-    }
-
-    // Setter method
-    // @param const std::string &usage -
-    // @return Builder - setter method returns reference to the builder.
-    Builder &SetUsage(const std::string &usage) {
-      usage_ = usage;
-      return *this;
-    }
     // Check validity of input args
     // @return Status - The status code returned
     Status SanityCheck();
@@ -108,14 +109,14 @@ class USPSOp : public MappableLeafOp {
   };
 
   // Constructor
+  // @param const std::string folder_path - dir directory of USPS data file
   // @param const std::string &usage - Usage of this dataset, can be 'train', 'test' or 'all'
-  // @param int32_t num_workers - number of workers reading images in parallel
-  // @param std::string folder_path - dir directory of USPS data file
-  // @param int32_t queue_size - connector queue size
   // @param std::unique_ptr<DataSchema> data_schema - the schema of the USPS dataset
   // @param td::unique_ptr<Sampler> sampler - sampler tells USPSOp what to read
-  USPSOp(const std::string &usage, int32_t num_workers, std::string folder_path, int32_t queue_size,
-          std::unique_ptr<DataSchema> data_schema, std::shared_ptr<SamplerRT> sampler);
+  // @param int32_t num_workers - number of workers reading images in parallel
+  // @param int32_t queue_size - connector queue size
+  USPSOp(const std::string folder_path, const std::string &usage, std::unique_ptr<DataSchema> data_schema,
+         std::shared_ptr<SamplerRT> sampler,int32_t num_workers, int32_t queue_size);
 
   // Destructor.
   ~USPSOp() = default;
@@ -175,11 +176,11 @@ class USPSOp : public MappableLeafOp {
   // @param const Path &file_path -
   // @param std::ifstream &file_reader -
   // @param int64_t count - returns the number of lines
-  // @param int64_t expected_file_len -
-  // @param int64_t expected_line_num -
+  // @param const int64_t expected_file_len -
+  // @param const int64_t expected_line_num -
   // @return Status - The status code returned
   Status CheckAndCount(const Path &file_path, std::ifstream &file_reader, int64_t *count,
-                           int64_t expected_file_len, int64_t expected_line_num);
+                           const int64_t expected_file_len, const int64_t expected_line_num);
 
   // Parse USPS data file
   // @return Status - The status code returned

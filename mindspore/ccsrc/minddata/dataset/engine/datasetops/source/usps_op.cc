@@ -40,19 +40,38 @@ constexpr int64_t kUSPSImageWidth = 16;
 constexpr int64_t kUSPSImageChannel = 1;
 constexpr int64_t kUSPSImageSize = kUSPSImageHeight * kUSPSImageWidth * kUSPSImageChannel;
 
-USPSOp::Builder::Builder() : sampler_(nullptr), usage_("") {
+USPSOp::Builder::Builder() : dir_(""), usage_(""), sampler_(nullptr), schema_(nullptr) {
   std::shared_ptr<ConfigManager> cfg = GlobalContext::config_manager();
   num_workers_ = cfg->num_parallel_workers();
   op_connector_size_ = cfg->op_connector_size();
 }
 
+Status USPSOp::Builder::SanityCheck() {
+  const std::set<std::string> valid_usages = {"train", "test"};
+  Path dir(dir_);
+  std::string err_msg;
+  err_msg += dir.IsDirectory() == false
+             ? "Invalid parameter, USPS path is invalid or not set, path: " + dir_ + ".\n"
+             : "";
+  err_msg += valid_usages.find(usage_) == valid_usages.end()
+             ? "Invalid parameter, usage must be 'train' or 'test', but got " + usage_ + ".\n"
+             : "";
+  err_msg += num_workers_ <= 0
+             ? "Invalid parameter, num_parallel_workers must be greater than 0, but got " + std::to_string(num_workers_) + ".\n"
+             : "";
+  return err_msg.empty() ? Status::OK() : Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__, err_msg);
+}
+
 Status USPSOp::Builder::Build(std::shared_ptr<USPSOp> *ptr) {
   RETURN_IF_NOT_OK(SanityCheck());
+
+  // set sampler_
   if (sampler_ == nullptr) {
     const int64_t num_samples = 0;
     const int64_t start_index = 0;
     sampler_ = std::make_shared<SequentialSamplerRT>(start_index, num_samples);
   }
+  // set schema_
   schema_ = std::make_unique<DataSchema>();
   RETURN_IF_NOT_OK(
     schema_->AddColumn(
@@ -65,29 +84,16 @@ Status USPSOp::Builder::Build(std::shared_ptr<USPSOp> *ptr) {
       ColDescriptor("label", DataType(DataType::DE_UINT32), TensorImpl::kFlexible, 0, &scalar)
     )
   );
-  *ptr = std::make_shared<USPSOp>(usage_, num_workers_, dir_, op_connector_size_,
-                                   std::move(schema_), std::move(sampler_));
+  // build op
+  *ptr = std::make_shared<USPSOp>(dir_, usage_, std::move(schema_), std::move(sampler_),
+                                  num_workers_, op_connector_size_);
   return Status::OK();
 }
 
-Status USPSOp::Builder::SanityCheck() {
-  const std::set<std::string> valid = {"train", "test"};
-  Path dir(dir_);
-  std::string err_msg;
-  err_msg += dir.IsDirectory() == false
-             ? "Invalid parameter, USPS path is invalid or not set, path: " + dir_ + ".\n"
-             : "";
-  err_msg += num_workers_ <= 0
-             ? "Invalid parameter, num_parallel_workers must be greater than 0, but got " + std::to_string(num_workers_) + ".\n"
-             : "";
-  err_msg += valid.find(usage_) == valid.end()
-             ? "Invalid parameter, usage must be 'train' or 'test', but got " + usage_ + ".\n"
-             : "";
-  return err_msg.empty() ? Status::OK() : Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__, err_msg);
-}
 
-USPSOp::USPSOp(const std::string &usage, int32_t num_workers, std::string folder_path, int32_t queue_size,
-                 std::unique_ptr<DataSchema> data_schema, std::shared_ptr<SamplerRT> sampler)
+
+USPSOp::USPSOp(const std::string folder_path, const std::string &usage, std::unique_ptr<DataSchema> data_schema,
+               std::shared_ptr<SamplerRT> sampler, int32_t num_workers, int32_t queue_size)
   : MappableLeafOp(num_workers, queue_size, std::move(sampler)),
     usage_(usage),
     folder_path_(folder_path),
@@ -124,8 +130,9 @@ Status USPSOp::GetClassIds(std::map<int32_t, std::vector<int64_t>> *class2indice
     RETURN_STATUS_UNEXPECTED("No image found in dataset, please check if Op read images successfully or not.");
   }
 
-  for (size_t i = 0; i < image_label_pairs_.size(); ++i) {
-    (*class2indices)[image_label_pairs_[i].second].push_back(i);
+  for (uint64_t i = 0; i < image_label_pairs_.size(); ++i) {
+    uint32_t label = image_label_pairs_[i].second;
+    (*class2indices)[label].push_back(i);
   }
   for (auto &pair : (*class2indices)) {
     pair.second.shrink_to_fit();
@@ -247,7 +254,7 @@ Status USPSOp::CountLines(int64_t *count) {
 }
 
 Status USPSOp::CheckAndCount(const Path &file_path, std::ifstream &file_reader, int64_t *count,
-                             int64_t expected_file_len, int64_t expected_line_num) {
+                             const int64_t expected_file_len, const int64_t expected_line_num) {
   int64_t file_len = file_reader.seekg(0, std::ios::end).tellg();
   (void)file_reader.seekg(0, std::ios::beg);
   CHECK_FAIL_RETURN_UNEXPECTED(
@@ -280,7 +287,8 @@ Status USPSOp::LaunchThreadsAndInitOp() {
   RETURN_IF_NOT_OK(io_block_queues_.Register(tree_->AllTasks()));
   RETURN_IF_NOT_OK(wait_for_workers_post_.Register(tree_->AllTasks()));
   RETURN_IF_NOT_OK(
-    tree_->LaunchWorkers(num_workers_, std::bind(&USPSOp::WorkerEntry, this, std::placeholders::_1), "", id()));
+    tree_->LaunchWorkers(num_workers_, std::bind(&USPSOp::WorkerEntry, this, std::placeholders::_1), "", id())
+  );
   TaskManager::FindMe()->Post();
 
   RETURN_IF_NOT_OK(this->GetFiles());
@@ -406,7 +414,7 @@ Status USPSOp::ParseLine(std::string &line,
       );
 
       std::string pixel_str = item.substr(split_pos + 1, item.length()-split_pos);
-      pixels[split_num-2] = static_cast<uint8_t>((std::stof(pixel_str) + 1.0) / 2.0 * 255.0);
+      pixels[split_num - 2] = static_cast<uint8_t>((std::stof(pixel_str) + 1.0) / 2.0 * 255.0);
     }
     line.erase(0, pos + 1);
   }
