@@ -153,6 +153,50 @@ std::shared_ptr<CommunicatorBase> ServerNode::GetOrCreateTcpComm(const std::stri
   return communicators_[kTcpCommunicator];
 }
 
+bool ServerNode::InitFollowerScaler(const std::shared_ptr<core::CommunicatorBase> &communicator) {
+  std::lock_guard<std::mutex> lock(communicator_mutex_);
+  bool is_communicator_valid = false;
+  for (auto &comm : communicators_) {
+    if (communicator == comm.second) {
+      is_communicator_valid = true;
+      continue;
+    }
+  }
+  if (!is_communicator_valid) {
+    MS_LOG(ERROR) << "The communicator for follower scaler is invalid.";
+    return false;
+  }
+
+  follower_scaler_ = std::make_unique<FollowerScaler>(communicator, this);
+  MS_EXCEPTION_IF_NULL(follower_scaler_);
+  follower_scaler_->RegisterScaleEventCallbacks();
+  return true;
+}
+
+void ServerNode::RegisterFollowerScalerBarrierBeforeScaleOut(const std::string &module,
+                                                             const BarrierBeforeScaleOut &barrier) {
+  MS_EXCEPTION_IF_NULL(follower_scaler_);
+  follower_scaler_->RegisterBarrierBeforeScaleOut(module, barrier);
+}
+
+void ServerNode::RegisterFollowerScalerBarrierBeforeScaleIn(const std::string &module,
+                                                            const BarrierBeforeScaleIn &barrier) {
+  MS_EXCEPTION_IF_NULL(follower_scaler_);
+  follower_scaler_->RegisterBarrierBeforeScaleIn(module, barrier);
+}
+
+void ServerNode::RegisterFollowerScalerHandlerAfterScaleOut(const std::string &module,
+                                                            const HandlerAfterScaleOut &handler) {
+  MS_EXCEPTION_IF_NULL(follower_scaler_);
+  follower_scaler_->RegisterHandlerAfterScaleOut(module, handler);
+}
+
+void ServerNode::RegisterFollowerScalerHandlerAfterScaleIn(const std::string &module,
+                                                           const HandlerAfterScaleIn &handler) {
+  MS_EXCEPTION_IF_NULL(follower_scaler_);
+  follower_scaler_->RegisterHandlerAfterScaleOut(module, handler);
+}
+
 bool ServerNode::Stop() {
   MS_LOG(INFO) << "Stop server node!";
   if (!is_already_stopped_.load()) {

@@ -17,11 +17,15 @@
 #ifndef MINDSPORE_CCSRC_PS_CORE_LEADER_SCALER_H_
 #define MINDSPORE_CCSRC_PS_CORE_LEADER_SCALER_H_
 
+#include <atomic>
 #include <cstdlib>
 #include <iostream>
 #include <memory>
 #include <string>
 #include <vector>
+#include <thread>
+#include <mutex>
+#include <unordered_map>
 
 #include "ps/core/communicator/tcp_client.h"
 #include "ps/core/node_manager.h"
@@ -42,7 +46,7 @@ class LeaderScaler {
   // When the scheduler receives the scale out message, it will send this message to the workers and servers.
   void ScaleOutAsync(const std::shared_ptr<TcpClient> &client, const NodeManager &manager);
   // When the scheduler receives the scale in message, it will send this message to the workers and servers.
-  void ScaleInAsync(const std::shared_ptr<TcpClient> &client, const NodeManager &manager);
+  void ScaleInAsync(const std::shared_ptr<TcpClient> &client, const NodeManager &manager, bool is_node_scale_in);
 
  private:
   // The node_ will only be instantiated with scheduler node.

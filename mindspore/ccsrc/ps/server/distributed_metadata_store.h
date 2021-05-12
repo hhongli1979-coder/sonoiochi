@@ -29,6 +29,7 @@
 namespace mindspore {
 namespace ps {
 namespace server {
+constexpr auto kModuleDistributedMetadataStore = "DistributedMetadataStore";
 // This class is used for distributed metadata storage using consistent hash. All metadata is distributedly
 // stored in all servers. Caller doesn't need to know which server stores the metadata. It only needs to know what kind
 // of operations should be done to the metadata.
@@ -45,6 +46,20 @@ class DistributedMetadataStore {
   // Initialize metadata storage with the server node because communication is needed.
   void Initialize(const std::shared_ptr<core::ServerNode> &server_node);
 
+  // Register callbacks for the server to handle update/get metadata messages from other servers.
+  void RegisterMessageCallback(const std::shared_ptr<core::TcpCommunicator> &communicator);
+
+  // Register event callbacks. This method is only related to the scaling events for now.
+  // void RegisterEventCallback(const std::shared_ptr<core::ServerNode> &server_node) {
+  //   MS_LOG(INFO) << "Register scaling event handlers of DistributedMetadataStore.";
+  //   MS_EXCEPTION_IF_NULL(server_node);
+  //   server_node->RegisterFollowerScalerHandlerAfterScaleOut(
+  //     kModuleDistributedMetadataStore, std::bind(&DistributedMetadataStore::ScaleOutHandler, this));
+  //   server_node->RegisterFollowerScalerHandlerAfterScaleIn(kModuleDistributedMetadataStore,
+  //                                                          std::bind(&DistributedMetadataStore::ScaleInHandler,
+  //                                                          this));
+  // }
+
   // Register metadata for the name with the initial value. This method should be only called once for each name.
   void RegisterMetadata(const std::string &name, const PBMetadata &meta);
 
@@ -57,6 +72,21 @@ class DistributedMetadataStore {
   // Get the metadata for the name.
   PBMetadata GetMetadata(const std::string &name);
 
+  bool ReinitializeForScale() {
+    if (server_node_ == nullptr) {
+      return true;
+    }
+
+    MS_LOG(INFO) << "Cluster scaling completed. Reinitialize for distributed metadata store.";
+    local_rank_ = server_node_->rank_id();
+    server_num_ = server_node_->server_num();
+    MS_LOG(INFO) << "After scheduler scaling, this server's rank is " << local_rank_ << ", server number is "
+                 << server_num_;
+    InitHashRing();
+    metadata_.clear();
+    return true;
+  }
+
  private:
   DistributedMetadataStore() = default;
   ~DistributedMetadataStore() = default;
@@ -65,9 +95,6 @@ class DistributedMetadataStore {
 
   // Initialize the consistent hash ring for distributed storage.
   void InitHashRing();
-
-  // Register callbacks for the server to handle update/get metadata messages from other servers.
-  void RegisterCallback();
 
   // Callback for updating metadata request sent to the server.
   void HandleUpdateMetadataRequest(const std::shared_ptr<core::MessageHandler> &message);

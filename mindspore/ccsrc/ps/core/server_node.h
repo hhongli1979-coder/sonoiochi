@@ -34,6 +34,7 @@
 #include "ps/core/abstract_node.h"
 #include "ps/core/communicator/task_executor.h"
 #include "ps/core/communicator/communicator_base.h"
+#include "ps/core/follower_scaler.h"
 
 namespace mindspore {
 namespace ps {
@@ -43,7 +44,7 @@ constexpr char kHttpCommunicator[] = "HTTP";
 
 class ServerNode : public AbstractNode {
  public:
-  ServerNode() = default;
+  ServerNode() : follower_scaler_(nullptr) {}
 
   ~ServerNode() override = default;
 
@@ -63,6 +64,13 @@ class ServerNode : public AbstractNode {
                                                        uint32_t worker_num, uint32_t server_num,
                                                        const std::shared_ptr<TaskExecutor> &task_executor);
 
+  // Initialize the scaler for server to process before/after scaling operations.
+  bool InitFollowerScaler(const std::shared_ptr<core::CommunicatorBase> &communicator);
+  void RegisterFollowerScalerBarrierBeforeScaleOut(const std::string &module, const BarrierBeforeScaleOut &barrier);
+  void RegisterFollowerScalerBarrierBeforeScaleIn(const std::string &module, const BarrierBeforeScaleIn &barrier);
+  void RegisterFollowerScalerHandlerAfterScaleOut(const std::string &module, const HandlerAfterScaleOut &handler);
+  void RegisterFollowerScalerHandlerAfterScaleIn(const std::string &module, const HandlerAfterScaleIn &handler);
+
  private:
   void CreateTcpServer();
   void Initialize();
@@ -74,6 +82,8 @@ class ServerNode : public AbstractNode {
   RequestHandler request_handler_;
   std::unordered_map<std::string, std::shared_ptr<CommunicatorBase>> communicators_;
   std::mutex communicator_mutex_;
+
+  std::unique_ptr<FollowerScaler> follower_scaler_;
 };
 }  // namespace core
 }  // namespace ps
