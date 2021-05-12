@@ -41,17 +41,16 @@ using mindspore::LogStream;
 
 std::shared_ptr<ExecutionTree> Build(std::vector<std::shared_ptr<DatasetOp>> ops);
 
-std::shared_ptr<USPSOp> USPSop(
-  uint64_t num_works, uint64_t rows, uint64_t conns, std::string path,
-  std::string usage, std::shared_ptr<SamplerRT> sampler = nullptr) {
+std::shared_ptr<USPSOp> Build_USPSOp(std::string path, std::string usage, uint64_t num_works, uint64_t conns,
+                                     std::shared_ptr<SamplerRT> sampler = nullptr) {
   std::shared_ptr<USPSOp> so;
   USPSOp::Builder builder;
 
   Status rc = builder.SetNumWorkers(num_works)
-    .SetOpConnectorSize(conns)
     .SetDir(path)
-    .SetSampler(std::move(sampler))
     .SetUsage(usage)
+    .SetOpConnectorSize(conns)
+    .SetSampler(std::move(sampler))
     .Build(&so);
   return so;
 }
@@ -60,9 +59,9 @@ class MindDataTestUSPSOp : public UT::DatasetOpTesting {
  protected:
 };
 
-TEST_F(MindDataTestUSPSOp, TestSequentialSamplerUSPSTrain) {
+TEST_F(MindDataTestUSPSOp, TestSequentialSamplerUSPSTrainDataset) {
 std::string folder_path = datasets_root_path_ + "/testUSPSDataset/";
-auto tree = Build({USPSop(16, 2, 32, folder_path, "train", nullptr)});
+auto tree = Build({Build_USPSOp(folder_path, "train", 16, 32, nullptr)});
 tree->Prepare();
 Status rc = tree->Launch();
 if (rc.IsError()) {
@@ -86,9 +85,9 @@ EXPECT_TRUE(i == 100);
 }
 }
 
-TEST_F(MindDataTestUSPSOp, TestSequentialSamplerUSPSTest) {
+TEST_F(MindDataTestUSPSOp, TestSequentialSamplerUSPSTestDataset) {
 std::string folder_path = datasets_root_path_ + "/testUSPSDataset/";
-auto tree = Build({USPSop(16, 2, 32, folder_path, "test", nullptr)});
+auto tree = Build({Build_USPSOp(folder_path, "test", 16, 32, nullptr)});
 tree->Prepare();
 Status rc = tree->Launch();
 if (rc.IsError()) {
@@ -112,12 +111,12 @@ EXPECT_TRUE(i == 100);
 }
 }
 
-TEST_F(MindDataTestUSPSOp, TestRandomSamplerUSPSTrain) {
+TEST_F(MindDataTestUSPSOp, TestRandomSamplerUSPSTrainDataset) {
 uint32_t original_seed = GlobalContext::config_manager()->seed();
 GlobalContext::config_manager()->set_seed(0);
 std::shared_ptr<SamplerRT> sampler = std::make_unique<RandomSamplerRT>(12, true, true);
 std::string folder_path = datasets_root_path_ + "/testUSPSDataset/";
-auto tree = Build({USPSop(16, 2, 32, folder_path, "train", std::move(sampler))});
+auto tree = Build({Build_USPSOp(folder_path, "train", 16, 32, std::move(sampler))});
 tree->Prepare();
 Status rc = tree->Launch();
 if (rc.IsError()) {
@@ -141,12 +140,12 @@ EXPECT_TRUE(i == 12);
 GlobalContext::config_manager()->set_seed(original_seed);
 }
 
-TEST_F(MindDataTestUSPSOp, TestRandomSamplerUSPSTest) {
+TEST_F(MindDataTestUSPSOp, TestRandomSamplerUSPSTestDataset) {
 uint32_t original_seed = GlobalContext::config_manager()->seed();
 GlobalContext::config_manager()->set_seed(0);
 std::shared_ptr<SamplerRT> sampler = std::make_unique<RandomSamplerRT>(12, true, true);
 std::string folder_path = datasets_root_path_ + "/testUSPSDataset/";
-auto tree = Build({USPSop(16, 2, 32, folder_path, "test", std::move(sampler))});
+auto tree = Build({Build_USPSOp(folder_path, "test", 16, 32, std::move(sampler))});
 tree->Prepare();
 Status rc = tree->Launch();
 if (rc.IsError()) {
