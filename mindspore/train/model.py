@@ -477,16 +477,6 @@ class Model:
             cb_params.cur_epoch_num = i + 1
             list_callback.epoch_begin(run_context)   
             
-            dataset_helper, train_network = self._exec_preprocess(self._train_network,
-                                                                  is_train=True,
-                                                                  phase='train',
-                                                                  dataset=train_dataset,
-                                                                  dataset_sink_mode=True,
-                                                                  sink_size=sink_size,
-                                                                  epoch_num=epoch_num,
-                                                                  dataset_helper=dataset_helper)
-
-            self._train_network = train_network
             cb_params.train_network = self._train_network
 
             # for data sink dataset_helper only iter once, other wise iter epoch_size times.
