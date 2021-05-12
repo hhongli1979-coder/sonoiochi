@@ -73,15 +73,6 @@ int LayerNormGradCPUKernelFp16::Execute(int task_id) {
   auto output_dg = out_tensors_.at(1);
   auto output_db = out_tensors_.at(2);
 
-  std::cout << "in_tensors_.at(0) format: " << in_tensors_.at(0)->data_type() << std::endl;
-  std::cout << "in_tensors_.at(1) format: " << in_tensors_.at(1)->data_type() << std::endl;
-  std::cout << "in_tensors_.at(2) format: " << in_tensors_.at(2)->data_type()<< std::endl;
-  std::cout << "in_tensors_.at(3) format: " << in_tensors_.at(3)->data_type()<< std::endl;
-  std::cout << "in_tensors_.at(4) format: " << in_tensors_.at(4)->data_type()<< std::endl;
-  std::cout << "out_tensors_.at(0) format: " << out_tensors_.at(0)->data_type() << std::endl;
-  std::cout << "out_tensors_.at(1) format: " << out_tensors_.at(1)->data_type() << std::endl;
-  std::cout << "out_tensors_.at(2) format: " << out_tensors_.at(2)->data_type()<< std::endl;
-
   float16_t *x = reinterpret_cast<float16_t *>(input_x->data_c());
   float16_t *dy = reinterpret_cast<float16_t *>(input_dy->data_c());
   float16_t *var = reinterpret_cast<float16_t *>(input_var->data_c());
@@ -90,8 +81,6 @@ int LayerNormGradCPUKernelFp16::Execute(int task_id) {
   float16_t *dx = reinterpret_cast<float16_t *>(output_dx->data_c());
   float16_t *dg = reinterpret_cast<float16_t *>(output_dg->data_c());
   float16_t *db = reinterpret_cast<float16_t *>(output_db->data_c());
-  for (size_t i = 0; i < 10 && i < in_tensors_.at(2)->ElementsNum(); i++) std::cout << "var[" << i << "]:" << var[i] << std::endl;
-  for (size_t i = 0; i < 10 && i < in_tensors_.at(3)->ElementsNum(); i++) std::cout << "mean[" << i << "]:" << mean[i] << std::endl;
   LayerNormFp16Grad(x, dy, var, mean, gamma, param_num_, param_size_, block_num_, block_size_, dx, dg, db);
   return RET_OK;
 }
