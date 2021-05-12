@@ -98,10 +98,11 @@ class ThreadPool {
   ThreadPool() = default;
 
   int CreateThreads(size_t thread_num);
+  void DestructThreads();
 
   virtual void ThreadAsyncRun(size_t thread_id);
-
   void KernelThreadRun(Worker *worker) const;
+
   Worker *FindIdleWorker() const;
 
   std::mutex pool_mutex_;

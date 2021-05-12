@@ -25,8 +25,9 @@ InterThreadPool::~InterThreadPool() {
     actor_cond_var_.wait(lock, [this]() { return actor_queue_.empty(); });
   }
   exit_ = true;
+  alive_ = false;
   actor_cond_var_.notify_all();
-  THREAD_INFO("deconstruct InterThreadPool success");
+  DestructThreads();
 }
 
 void InterThreadPool::ActorThreadRun() {

@@ -20,11 +20,15 @@
 #include "mindrt/src/thread/core_affinity.h"
 
 namespace mindspore {
-constexpr int kInValidIndex = -1;
+
 constexpr int kDefaultSpinCount = 30000;
 
 ThreadPool::~ThreadPool() {
   alive_ = false;
+  DestructThreads();
+}
+
+void ThreadPool::DestructThreads() {
   for (auto &worker : workers_) {
     sem_post(&worker->sem);
     if (worker->thread.joinable()) {
@@ -34,7 +38,7 @@ ThreadPool::~ThreadPool() {
     delete worker;
     worker = nullptr;
   }
-  THREAD_INFO("deconstruct ThreadPool success");
+  THREAD_INFO("deconstruct threads success");
   workers_.clear();
 }
 
