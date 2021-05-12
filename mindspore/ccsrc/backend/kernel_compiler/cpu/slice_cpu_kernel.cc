@@ -15,10 +15,9 @@
  */
 
 #include "backend/kernel_compiler/cpu/slice_cpu_kernel.h"
-
 #include <algorithm>
 #include <unordered_map>
-
+#include "backend/kernel_compiler/cpu/cpu_nnacl_api.h"
 #include "common/thread_pool.h"
 #include "runtime/device/cpu/cpu_device_address.h"
 

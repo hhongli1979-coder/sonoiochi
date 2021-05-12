@@ -16,6 +16,7 @@
 #include "backend/kernel_compiler/cpu/strided_slice_grad_cpu_kernel.h"
 #include <algorithm>
 #include <functional>
+#include "backend/kernel_compiler/cpu/cpu_nnacl_api.h"
 #include "runtime/device/cpu/cpu_device_address.h"
 #include "nnacl/fp32_grad/strided_slice_grad.h"
 #include "ir/primitive.h"

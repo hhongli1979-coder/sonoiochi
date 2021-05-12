@@ -24,6 +24,7 @@
 #include "backend/session/anf_runtime_algorithm.h"
 #include "runtime/device/kernel_runtime.h"
 #include "backend/kernel_compiler/cpu/cpu_kernel_factory.h"
+#include "backend/kernel_compiler/cpu/cpu_nnacl_register.h"
 #include "runtime/device/cpu/kernel_select_cpu.h"
 #include "backend/optimizer/common/optimizer.h"
 #include "backend/optimizer/common/pass_manager.h"
@@ -43,12 +44,16 @@
 #include "debug/rdr/running_data_recorder.h"
 #endif
 
+using mindspore::kernel::CPUNnaclRegister;
 namespace mindspore {
 namespace session {
 void CPUSession::Init(uint32_t device_id) {
   // Dump json config file if dump is enabled
   DumpJsonParser::GetInstance().Parse();
   InitExecutor(kCPUDevice, device_id);
+  if (CPUNnaclRegister::GetInstance().Register()) {
+    MS_LOG(EXCEPTION) << "NNACL APIs register error!";
+  }
 }
 
 ParameterPtr CPUSession::CreateNewParameterFromParameter(const AnfNodePtr &anf, KernelGraph *graph) {

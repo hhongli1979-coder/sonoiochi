@@ -20,7 +20,6 @@
 #include <thread>
 #include "backend/kernel_compiler/cpu/cpu_kernel.h"
 #include "backend/kernel_compiler/cpu/cpu_kernel_factory.h"
-#include "backend/kernel_compiler/cpu/nnacl/base/split_base.h"
 
 namespace mindspore {
 namespace kernel {

@@ -14,9 +14,8 @@
  * limitations under the License.
  */
 #include "backend/kernel_compiler/cpu/gather_cpu_kernel.h"
+#include "backend/kernel_compiler/cpu/cpu_nnacl_api.h"
 #include "runtime/device/cpu/cpu_device_address.h"
-#include "nnacl/gather_parameter.h"
-#include "nnacl/base/gather_base.h"
 
 namespace mindspore {
 namespace kernel {

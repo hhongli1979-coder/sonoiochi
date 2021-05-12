@@ -13,8 +13,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include <algorithm>
 #include "backend/kernel_compiler/cpu/split_cpu_kernel.h"
+#include <algorithm>
+#include "backend/kernel_compiler/cpu/cpu_nnacl_api.h"
 #include "runtime/device/cpu/cpu_device_address.h"
 #include "common/thread_pool.h"
 

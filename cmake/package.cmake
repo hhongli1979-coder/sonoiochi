@@ -173,11 +173,24 @@ if(ENABLE_CPU)
         DESTINATION ${INSTALL_LIB_DIR}
         COMPONENT mindspore
     )
-    install(
-        TARGETS nnacl
-        DESTINATION ${INSTALL_LIB_DIR}
-        COMPONENT mindspore
-    )
+    if(CMAKE_HOST_SYSTEM_PROCESSOR MATCHES "aarch64")
+        install(
+            TARGETS nnacl_aarch64
+            DESTINATION ${INSTALL_LIB_DIR}
+            COMPONENT mindspore
+        )
+    else()
+        install(
+            TARGETS nnacl_sse
+            DESTINATION ${INSTALL_LIB_DIR}
+            COMPONENT mindspore
+        )
+        install(
+            TARGETS nnacl_avx
+            DESTINATION ${INSTALL_LIB_DIR}
+            COMPONENT mindspore
+        )
+    endif()
 endif()
 
 if(ENABLE_MPI)

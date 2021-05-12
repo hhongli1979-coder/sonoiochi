@@ -16,10 +16,9 @@
 #include <cmath>
 #include <map>
 #include "backend/kernel_compiler/cpu/eltwise_grad_cpu_kernel.h"
+#include "backend/kernel_compiler/cpu/cpu_nnacl_api.h"
 #include "common/thread_pool.h"
 #include "runtime/device/cpu/cpu_device_address.h"
-#include "nnacl/fp32_grad/activation_grad.h"
-#include "nnacl/fp32_grad/arithmetic_grad.h"
 #include "nnacl/errorcode.h"
 
 namespace mindspore {
@@ -27,7 +26,7 @@ namespace kernel {
 template <typename T>
 void EltWiseGradCPUKernel<T>::ReluGrad(const T *input1, const T *input2, T *out, size_t start, size_t end) const {
   if constexpr (std::is_same_v<T, float>) {
-    int ret = ::ReluGrad(input1 + start, input2 + start, end - start, out + start);
+    int ret = mindspore::kernel::ReluGrad(input1 + start, input2 + start, end - start, out + start);
     if (ret == NNACL_ERR) {
       MS_LOG(EXCEPTION) << "ReLUGrad failed.";
     }
@@ -39,7 +38,7 @@ void EltWiseGradCPUKernel<T>::ReluGrad(const T *input1, const T *input2, T *out,
 template <typename T>
 void EltWiseGradCPUKernel<T>::ReLU6Grad(const T *input1, const T *input2, T *out, size_t start, size_t end) const {
   if constexpr (std::is_same_v<T, float>) {
-    int ret = ::Relu6Grad(input1 + start, input2 + start, end - start, out + start);
+    int ret = mindspore::kernel::Relu6Grad(input1 + start, input2 + start, end - start, out + start);
     if (ret == NNACL_ERR) {
       MS_LOG(EXCEPTION) << "ReLU6Grad failed.";
     }
@@ -51,7 +50,7 @@ void EltWiseGradCPUKernel<T>::ReLU6Grad(const T *input1, const T *input2, T *out
 template <typename T>
 void EltWiseGradCPUKernel<T>::AbsGrad(const T *input1, const T *input2, T *out, size_t start, size_t end) const {
   if constexpr (std::is_same_v<T, float>) {
-    int ret = ::ElementAbsGrad(input1 + start, input2 + start, out + start, end - start);
+    int ret = mindspore::kernel::ElementAbsGrad(input1 + start, input2 + start, out + start, end - start);
     if (ret == NNACL_ERR) {
       MS_LOG(EXCEPTION) << "AbsGrad failed.";
     }
@@ -63,7 +62,7 @@ void EltWiseGradCPUKernel<T>::AbsGrad(const T *input1, const T *input2, T *out, 
 template <typename T>
 void EltWiseGradCPUKernel<T>::SigmoidGrad(const T *input1, const T *input2, T *out, size_t start, size_t end) const {
   if constexpr (std::is_same_v<T, float>) {
-    int ret = ::SigmoidGrad(input2 + start, input1 + start, end - start, out + start);
+    int ret = mindspore::kernel::SigmoidGrad(input2 + start, input1 + start, end - start, out + start);
     if (ret == NNACL_ERR) {
       MS_LOG(EXCEPTION) << "SigmoidGrad failed.";
     }
@@ -82,7 +81,7 @@ void EltWiseGradCPUKernel<T>::SqrtGrad(const T *input1, const T *input2, T *out,
 template <typename T>
 void EltWiseGradCPUKernel<T>::TanhGrad(const T *input1, const T *input2, T *out, size_t start, size_t end) const {
   if constexpr (std::is_same_v<T, float>) {
-    int ret = ::TanhGrad(input2 + start, input1 + start, end - start, out + start);
+    int ret = mindspore::kernel::TanhGrad(input2 + start, input1 + start, end - start, out + start);
     if (ret == NNACL_ERR) {
       MS_LOG(EXCEPTION) << "TanhGrad failed.";
     }

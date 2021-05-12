@@ -15,6 +15,8 @@
  */
 
 #include "backend/kernel_compiler/cpu/bias_add_cpu_kernel.h"
+#include "backend/kernel_compiler/cpu/cpu_nnacl_api.h"
+#include "nnacl/fp32/add_fp32.h"
 
 namespace mindspore {
 namespace kernel {
@@ -55,25 +57,10 @@ bool BiasAddCPUKernel::Launch(const std::vector<AddressPtr> &inputs, const std::
     for (size_t n = 0; n < input_shape_[0]; ++n) {
       for (size_t c = 0; c < c_size; ++c) {
         size_t offset = n * c_size * hw_size + c * hw_size;
-        size_t hw = 0;
-#ifdef ENABLE_AVX
-        constexpr size_t C8NUM = 8;
-        size_t hw8 = hw_size / C8NUM * C8NUM;
-        const float *in_ptr = src_addr + offset;
-        float *out_ptr = output_addr + offset;
-        for (; hw < hw8; hw += C8NUM) {
-          __m256 src_r1 = _mm256_loadu_ps(in_ptr);
-          __m256 bias_r2 = _mm256_set1_ps(bias_addr[c]);
-          __m256 dst_r3 = _mm256_add_ps(src_r1, bias_r2);
-          _mm256_storeu_ps(out_ptr, dst_r3);
-
-          in_ptr += C8NUM;
-          out_ptr += C8NUM;
-        }
-#endif
-        for (; hw < hw_size; ++hw) {
-          output_addr[offset + hw] = src_addr[offset + hw] + bias_addr[c];
-        }
+        ArithmeticParameter param;
+        param.in_elements_num0_ = hw_size;
+        param.in_elements_num1_ = 1;
+        ElementOptAdd(src_addr + offset, &bias_addr[c], output_addr + offset, hw_size, &param);
       }
     }
   } else {

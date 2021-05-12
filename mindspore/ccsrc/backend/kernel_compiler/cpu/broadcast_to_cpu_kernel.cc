@@ -15,6 +15,7 @@
  */
 
 #include "backend/kernel_compiler/cpu/broadcast_to_cpu_kernel.h"
+#include "backend/kernel_compiler/cpu/cpu_nnacl_api.h"
 #include "nnacl/errorcode.h"
 
 namespace mindspore {

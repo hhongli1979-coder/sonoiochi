@@ -13,9 +13,6 @@ if(PLATFORM_ARM32 OR PLATFORM_ARM64)
         -ffunction-sections -fdata-sections -ffast-math")
     endif()
 endif()
-if(ENABLE_CPU)
-    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fPIC")
-endif()
 if("${X86_64_SIMD}" STREQUAL "avx")
     set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -msse4.1 -mavx -mavx2 -mfma")
 endif()
@@ -59,21 +56,37 @@ if(APPLE)
     set_source_files_properties(${ASSEMBLY_SRC} PROPERTIES COMPILE_FLAGS "-x assembler-with-cpp")
 endif()
 
-########################### build nnacl static library ########################
 string(REPLACE "-fvisibility=hidden" "-fvisibility=default" CMAKE_C_FLAGS "${CMAKE_C_FLAGS}")
-
-add_library(nnacl_mid OBJECT ${KERNEL_SRC} ${TRAIN_SRC} ${ASSEMBLY_SRC})
-
 if(ENABLE_CPU)
-    add_library(nnacl SHARED $<TARGET_OBJECTS:nnacl_mid>)
-else()
-    add_library(nnacl STATIC $<TARGET_OBJECTS:nnacl_mid>)
-endif()
+    # build nnacl shared library for mindspore
+    if(${CMAKE_HOST_SYSTEM_PROCESSOR} MATCHES "aarch64")
+        file(GLOB AARCH64_ASSEMBLY_SRC ${NNACL_DIR}/assembly/arm64/*.S)
+        set_property(SOURCE ${AARCH64_ASSEMBLY_SRC} PROPERTY LANGUAGE C)
+        add_library(nnacl_aarch64 SHARED ${KERNEL_SRC} ${TRAIN_SRC} ${AARCH64_ASSEMBLY_SRC})
+        target_compile_definitions(nnacl_aarch64 PRIVATE ENABLE_ARM ENABLE_NEON)
+        target_compile_options(nnacl_aarch64 PRIVATE -fPIC -ffast-math -flax-vector-conversions)
+    else()
+        file(GLOB SSE_ASSEMBLY_SRC ${NNACL_DIR}/intrinsics/sse/*.c)
+        set_property(SOURCE ${SSE_ASSEMBLY_SRC} PROPERTY LANGUAGE C)
+        add_library(nnacl_sse SHARED ${KERNEL_SRC} ${TRAIN_SRC} ${SSE_ASSEMBLY_SRC})
+        target_compile_definitions(nnacl_sse PRIVATE ENABLE_SSE)
+        target_compile_options(nnacl_sse PRIVATE -fPIC -msse4.1)
 
-if(NOT ENABLE_CPU)
+        file(GLOB AVX_ASSEMBLY_SRC ${NNACL_DIR}/intrinsics/sse/*.c
+            ${NNACL_DIR}/intrinsics/avx/*.c
+            ${NNACL_DIR}/assembly/avx/*.S)
+        set_property(SOURCE ${AVX_ASSEMBLY_SRC} PROPERTY LANGUAGE C)
+        add_library(nnacl_avx SHARED ${KERNEL_SRC} ${TRAIN_SRC} ${AVX_ASSEMBLY_SRC})
+        target_compile_definitions(nnacl_avx PRIVATE ENABLE_SSE ENABLE_AVX)
+        target_compile_options(nnacl_avx PRIVATE -fPIC -msse4.1 -mavx -mavx2 -mfma)
+    endif()
+else()
+    # build nnacl static library for mindspore lite
+    add_library(nnacl_mid OBJECT ${KERNEL_SRC} ${TRAIN_SRC} ${ASSEMBLY_SRC})
+    add_library(nnacl STATIC $<TARGET_OBJECTS:nnacl_mid>)
+    add_dependencies(nnacl fbs_src)
     add_dependencies(nnacl_mid fbs_src)
 endif()
-
 ########################### arm fp16 build optimize library ########################
 if(ENABLE_FP16)
     add_subdirectory(${NNACL_DIR}/optimize)

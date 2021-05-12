@@ -19,7 +19,6 @@
 #include <memory>
 #include "backend/kernel_compiler/cpu/cpu_kernel.h"
 #include "backend/kernel_compiler/cpu/cpu_kernel_factory.h"
-#include "backend/kernel_compiler/cpu/nnacl/base/gather_base.h"
 
 namespace mindspore {
 namespace kernel {
