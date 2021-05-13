@@ -1,5 +1,3 @@
-<TOC>
-
 # Semi-Supervised Domain Adaptation based on Dual-level Domain Mixing for Semantic Segmentation (DDM)
 
 This repository is an official implementation of the paper "Semi-Supervised Domain Adaptation based on Dual-level Domain Mixing for Semantic Segmentation" from CVPR 2021.
@@ -7,7 +5,7 @@ This repository is an official implementation of the paper "Semi-Supervised Doma
 Data-driven based approaches, in spite of great success in many tasks, have poor generalization when applied to unseen image domains, and require expensive cost of annotation especially for dense pixel prediction tasks such as semantic segmentation. We focus on a more practical setting of semi-supervised domain adaptation (SSDA) where both a small set of labeled target data and large amounts of labeled source data are available. We propose a novel framework based on dual-level domain mixing, named DDM, to address the task of SSDA. The proposed framework consists of three stages. First, two kinds of data mixing methods are proposed to reduce domain gap in both region-level and sample-level respectively. We can obtain two complementary domain-mixed teachers based on dual-level mixed data from holistic and partial views respectively. Then, a student model is learned by distilling knowledge from these two teachers. Finally, pseudo labels of unlabeled data are generated in a self-training manner for another few rounds of teachers training. Extensive experimental results have demonstrated the effectiveness of our proposed framework on synthetic-to-real semantic segmentation benchmarks.
 
 If you find our work useful in your research or publication, please cite our work:
-[1] Shuaijun Chen, Xu Jia, Jianzhong He, Yongjie Shi and Jianzhuang Liu. **"Semi-supervised Domain Adaptation based on Dual-level Domain Mixing for Semantic Segmentation"**. <i>**CVPR 2021**.</i> [[arXiv](https://arxiv.org/pdf/2103.04705.pdf)]
+[1] Shuaijun Chen, Xu Jia, Jianzhong He, Yongjie Shi and Jianzhuang Liu. **"Semi-supervised Domain Adaptation based on Dual-level Domain Mixing for Semantic Segmentation"**. **CVPR 2021**. [[arXiv](https://arxiv.org/pdf/2103.04705.pdf)]
 
     @inproceedings{chen2021semi,
       title={Semi-supervised Domain Adaptation based on Dual-level Domain Mixing for Semantic Segmentation},
@@ -18,7 +16,7 @@ If you find our work useful in your research or publication, please cite our wor
 
 ## Model architecture
 
-### The overall network architecture and algorithm pseudo code of DDM is shown as below:
+### The overall network architecture and algorithm pseudo code of DDM is shown as below
 
 ![architecture](./images/DDM_arch.png)
 
@@ -89,24 +87,26 @@ DDM/
 
 ### Sample-level teacher
 
-``` 
-To be done
+```py
+#To be done
 ```
+
 ### Region-level teacher
 
-``` 
-To be done
+```py
+#To be done
 ```
+
 ### Multi-teacher distillation
 
-``` 
-To be done
+```py 
+#To be done
 ```
 
 ### Self-training
 
-```
-To be done
+```py
+#To be done
 ```
 
 ## Evaluation
