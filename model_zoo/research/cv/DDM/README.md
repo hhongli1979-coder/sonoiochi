@@ -7,12 +7,12 @@ Data-driven based approaches, in spite of great success in many tasks, have poor
 If you find our work useful in your research or publication, please cite our work:
 [1] Shuaijun Chen, Xu Jia, Jianzhong He, Yongjie Shi and Jianzhuang Liu. **"Semi-supervised Domain Adaptation based on Dual-level Domain Mixing for Semantic Segmentation"**. **CVPR 2021**. [[arXiv](https://arxiv.org/pdf/2103.04705.pdf)]
 
-    @inproceedings{chen2021semi,
-      title={Semi-supervised Domain Adaptation based on Dual-level Domain Mixing for Semantic Segmentation},
-      author={Chen, Shuaijun and Jia, Xu and He, Jianzhong and Shi, Yongjie and Liu, Jianzhuang},
-      booktitle={CVPR},
-      year={2021}
-     }
+@inproceedings{chen2021semi,
+    title={Semi-supervised Domain Adaptation based on Dual-level Domain Mixing for Semantic Segmentation},
+    author={Chen, Shuaijun and Jia, Xu and He, Jianzhong and Shi, Yongjie and Liu, Jianzhuang},
+    booktitle={CVPR},
+    year={2021}
+}
 
 ## Model architecture
 
@@ -87,26 +87,26 @@ DDM/
 
 ### Sample-level teacher
 
-```py
-#To be done
+```markdown
+To be done
 ```
 
 ### Region-level teacher
 
-```py
-#To be done
+```markdown
+To be done
 ```
 
 ### Multi-teacher distillation
 
-```py 
-#To be done
+```markdown
+To be done
 ```
 
 ### Self-training
 
-```py
-#To be done
+```markdown
+To be done
 ```
 
 ## Evaluation
