@@ -15,7 +15,6 @@
 """eval FCN8s."""
 
 import os
-import argparse
 import numpy as np
 import cv2
 from PIL import Image
@@ -27,7 +26,7 @@ from mindspore.train.serialization import load_checkpoint, load_param_into_net
 from src.nets.FCN8s import FCN8s
 from src.model_utils.config import config
 from src.model_utils.moxing_adapter import moxing_wrapper
-from src.model_utils.device_adapter import get_device_id, get_device_num, get_rank_id, get_job_id
+from src.model_utils.device_adapter import get_device_id
 
 
 def cal_hist(a, b, n):
@@ -59,14 +58,14 @@ class BuildEvalNetwork(nn.Cell):
         return output
 
 
-def pre_process(config, img_, crop_size=512):
+def pre_process(configs, img_, crop_size=512):
     # resize
     img_ = resize_long(img_, crop_size)
     resize_h, resize_w, _ = img_.shape
 
     # mean, std
-    image_mean = np.array(config.image_mean)
-    image_std = np.array(config.image_std)
+    image_mean = np.array(configs.image_mean)
+    image_std = np.array(configs.image_std)
     img_ = (img_ - image_mean) / image_std
 
     # pad to crop_size
@@ -80,14 +79,14 @@ def pre_process(config, img_, crop_size=512):
     return img_, resize_h, resize_w
 
 
-def eval_batch(config, eval_net, img_lst, crop_size=512, flip=True):
+def eval_batch(configs, eval_net, img_lst, crop_size=512, flip=True):
     result_lst = []
     batch_size = len(img_lst)
-    batch_img = np.zeros((config.eval_batch_size, 3, crop_size, crop_size), dtype=np.float32)
+    batch_img = np.zeros((configs.eval_batch_size, 3, crop_size, crop_size), dtype=np.float32)
     resize_hw = []
     for l in range(batch_size):
         img_ = img_lst[l]
-        img_, resize_h, resize_w = pre_process(config, img_, crop_size)
+        img_, resize_h, resize_w = pre_process(configs, img_, crop_size)
         batch_img[l] = img_
         resize_hw.append([resize_h, resize_w])
 
@@ -109,13 +108,13 @@ def eval_batch(config, eval_net, img_lst, crop_size=512, flip=True):
     return result_lst
 
 
-def eval_batch_scales(config, eval_net, img_lst, scales,
+def eval_batch_scales(configs, eval_net, img_lst, scales,
                       base_crop_size=512, flip=True):
     sizes_ = [int((base_crop_size - 1) * sc) + 1 for sc in scales]
-    probs_lst = eval_batch(config, eval_net, img_lst, crop_size=sizes_[0], flip=flip)
+    probs_lst = eval_batch(configs, eval_net, img_lst, crop_size=sizes_[0], flip=flip)
     print(sizes_)
     for crop_size_ in sizes_[1:]:
-        probs_lst_tmp = eval_batch(config, eval_net, img_lst, crop_size=crop_size_, flip=flip)
+        probs_lst_tmp = eval_batch(configs, eval_net, img_lst, crop_size=crop_size_, flip=flip)
         for pl, _ in enumerate(probs_lst):
             probs_lst[pl] += probs_lst_tmp[pl]
 

@@ -111,13 +111,7 @@ def moxing_wrapper(pre_process=None, post_process=None):
                 if pre_process:
                     pre_process()
 
-            if config.enable_modelarts:
-                profiler = Profiler()
-
             run_func(*args, **kwargs)
-
-            if config.enable_profiling:
-                Profiler.analyse()
 
             # Upload data to train_url
             if config.enable_modelarts:
@@ -129,4 +123,3 @@ def moxing_wrapper(pre_process=None, post_process=None):
                     sync_data(config.output_path, config.train_url)
         return wrapped_func
     return wrapper
-

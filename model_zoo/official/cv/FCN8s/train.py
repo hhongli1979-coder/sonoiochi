@@ -15,14 +15,13 @@
 """train FCN8s."""
 
 import os
-import argparse
 from mindspore import context, Tensor
 from mindspore.train.model import Model
 from mindspore.context import ParallelMode
 import mindspore.nn as nn
 from mindspore.train.callback import ModelCheckpoint, CheckpointConfig
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
-from mindspore.communication.management import init, get_rank, get_group_size
+from mindspore.communication.management import init
 from mindspore.train.callback import LossMonitor, TimeMonitor
 from mindspore.train.loss_scale_manager import FixedLossScaleManager
 from mindspore.common import set_seed
@@ -32,7 +31,7 @@ from src.utils.lr_scheduler import CosineAnnealingLR
 from src.nets.FCN8s import FCN8s
 from src.model_utils.config import config
 from src.model_utils.moxing_adapter import moxing_wrapper
-from src.model_utils.device_adapter import get_device_id, get_device_num, get_rank_id, get_job_id
+from src.model_utils.device_adapter import get_device_id, get_device_num, get_rank_id
 
 
 set_seed(1)
