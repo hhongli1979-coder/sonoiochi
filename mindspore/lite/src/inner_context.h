@@ -54,6 +54,8 @@ struct InnerContext : public Context {
 
   NpuDeviceInfo GetNpuInfo() const;
 
+  bool ArmCpuIsSupportFp16() const;
+
   int IsValid() const;
 
   virtual ~InnerContext();
@@ -67,9 +69,9 @@ struct InnerContext : public Context {
 
   bool IsSupportFloat16() const;
 
-#if SUPPORT_NPU
+  bool fp16_flag_ = false;
 
- private:
+#if SUPPORT_NPU
   NPUManager *npu_manager_ = nullptr;
 #endif
 };
