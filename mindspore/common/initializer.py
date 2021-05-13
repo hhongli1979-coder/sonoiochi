@@ -370,14 +370,21 @@ class Normal(Initializer):
     to fill the input tensor.
 
     Args:
-        sigma (float): The sigma of the array. Default: 0.01.
-        mean (float): The mean of the array. Default: 0.0.
+        sigma (Union[float, int]): The sigma of the array. Default: 0.01.
+        mean (Union[float, int]): The mean of the array. Default: 0.0.
+
+    Raises:
+        TypeError — if either sigma or mean isn't float or int.
 
     Returns:
         Array, normal array.
     """
     def __init__(self, sigma=0.01, mean=0.0):
         super(Normal, self).__init__(sigma=sigma, mean=mean)
+        if not isinstance(sigma, float) and not isinstance(sigma, int):
+            raise TypeError(f"sigma should be int or float type, but get {type(sigma)}")
+        if not isinstance(mean, float) and not isinstance(mean, int):
+            raise TypeError(f"mean should be int or float type, but get {type(mean)}")
         self.sigma = sigma
         self.mean = mean
 
