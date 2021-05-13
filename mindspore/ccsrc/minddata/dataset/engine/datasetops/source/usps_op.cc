@@ -265,7 +265,9 @@ Status USPSOp::CheckAndCount(const Path &file_path, std::ifstream &file_reader, 
   std::string line;
   int64_t line_num = 0;
   while (std::getline(file_reader, line)) {
-    line_num++;
+    if (!line.empty()) {
+      line_num++;
+    }
     // may check every line here
   }
   CHECK_FAIL_RETURN_UNEXPECTED(
@@ -377,8 +379,10 @@ Status USPSOp::ParseFile(std::ifstream &file_reader,
                          int64_t *current_index) {
   std::string line;
   while (std::getline(file_reader, line)) {
-    RETURN_IF_NOT_OK(this->ParseLine(line, images_buffer, labels_buffer, current_index));
-    (*current_index)++;
+    if (!line.empty()) {
+      RETURN_IF_NOT_OK(this->ParseLine(line, images_buffer, labels_buffer, current_index));
+      (*current_index)++;
+    }
   }
 
   return Status::OK();
