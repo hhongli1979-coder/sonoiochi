@@ -23,6 +23,9 @@
 #include <vector>
 #include <utility>
 
+#include <opencv2/opencv.hpp>
+#include <opencv2/core/utils/filesystem.hpp>
+
 #include "minddata/dataset/core/tensor.h"
 #include "minddata/dataset/engine/data_buffer.h"
 #include "minddata/dataset/engine/data_schema.h"
@@ -164,7 +167,7 @@ class PhototourOp : public ParallelOp, public RandomAccessOp {
   // @param dir path to the MNIST directory
   // @param count output arg that will hold the minimum of the actual dataset size and numSamples
   // @return
-  static Status CountTotalRows(const std::string &dir, const std::string &usage, int64_t *count);
+  static Status CountTotalRows(const std::string &dir, const std::string &name, const std::string &usage, int64_t *count);
 
   // Op name getter
   // @return Name of the current Op
@@ -201,7 +204,7 @@ class PhototourOp : public ParallelOp, public RandomAccessOp {
 
   // Parse all mnist dataset files
   // @return Status The status code returned
-  Status ParsePhototourData();
+  Status GetPhototourDataTensor(uint32_t index, std::shared_ptr<Tensor> *image_tensor);
 
   // Read all files in the directory
   // @return Status The status code returned
@@ -219,6 +222,8 @@ class PhototourOp : public ParallelOp, public RandomAccessOp {
   // @return - Status
   Status ComputeColMap() override;
 
+  Status PrintDebug(std::string name);
+
   int64_t buf_cnt_;
   int64_t row_cnt_;
   int32_t rows_per_buffer_;
@@ -234,7 +239,7 @@ class PhototourOp : public ParallelOp, public RandomAccessOp {
 
     std::vector<MatcheTuple> matches_; //train_ = false, stores the triplets (img1, img2, is_match)
     std::vector<uint32_t> labels_; // label of i_th patch
-    std::vector<std::shared_ptr<Tensor>> images_; //images
+    // std::vector<std::shared_ptr<Tensor>> images_; //images
 
 
 };

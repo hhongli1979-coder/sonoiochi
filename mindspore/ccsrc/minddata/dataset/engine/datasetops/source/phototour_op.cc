@@ -18,6 +18,7 @@
 #include <fstream>
 #include <iomanip>
 #include <set>
+
 #include "utils/ms_utils.h"
 #include "minddata/dataset/core/config_manager.h"
 #include "minddata/dataset/core/tensor_shape.h"
@@ -69,7 +70,7 @@ const std::map<std::string, bool> kTrain = {
 };
 
 
-PhototourOp::Builder::Builder() : builder_sampler_(nullptr), builder_dir_(""), builder_usage_(""), builder_name("") {
+PhototourOp::Builder::Builder() : builder_sampler_(nullptr), builder_dir_(""), builder_name_(""), builder_usage_("") {
   std::shared_ptr<ConfigManager> cfg = GlobalContext::config_manager();
   builder_num_workers_ = cfg->num_parallel_workers();
   builder_rows_per_buffer_ = cfg->rows_per_buffer();
@@ -117,8 +118,7 @@ Status PhototourOp::Builder::SanityCheck() {
                ? "Invalid parameter, usage must be 'train' or 'test', but got " + builder_usage_ + ".\n"
                : "";
   err_msg += valid_name.find(builder_name_) == valid.end()
-               ? "Invalid parameter, name must be 'notredame', 'yosemite', 'liberty', 'notredame_harris', 'yosemite_harris', 
-               'liberty_harris', but got " + builder_usage_ + ".\n"
+               ? "Invalid parameter, name must be 'notredame', 'yosemite', 'liberty', 'notredame_harris', 'yosemite_harris', 'liberty_harris', but got " + builder_name_ + ".\n"
                : "";
   return err_msg.empty() ? Status::OK() : Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__, err_msg);
 }
@@ -136,7 +136,6 @@ PhototourOp::PhototourOp(const std::string &datasetDir, const std::string &name,
       data_schema_(std::move(data_schema)),
       image_names_({}),
       matches_({}),
-      images_({}),
       labels_({}) {
   io_block_queues_.Init(num_workers, queue_size);
   chosen_dataset_folder_path_ = cv::utils::fs::join(dataset_dir_, name_);
@@ -245,9 +244,9 @@ Status PhototourOp::LoadTensorRow(row_id_type row_id, TensorRow *trow) {
   if(train_){
     std::shared_ptr<Tensor> image;
     // make a copy of cached tensor
-    RETURN_IF_NOT_OK(Tensor::CreateFromTensor(images_[row_id], &image));
+    RETURN_IF_NOT_OK(GetPhototourDataTensor(row_id, &image));
     (*trow) = TensorRow(row_id, {std::move(image)});
-    trow->setPath({image_names_[row_id / {kPatchNumPerRow * kPatchNumPerCol)], std::to_string(row_id % {kPatchNumPerRow * kPatchNumPerCol))});
+    trow->setPath({image_names_[row_id / (kPatchNumPerRow * kPatchNumPerCol)], std::to_string(row_id % (kPatchNumPerRow * kPatchNumPerCol))});
   
   }else{
     std::shared_ptr<Tensor> image1, image2, label;
@@ -255,12 +254,12 @@ Status PhototourOp::LoadTensorRow(row_id_type row_id, TensorRow *trow) {
     uint32_t row1 = std::get<0>(matches_[row_id]);
     uint32_t row2 = std::get<1>(matches_[row_id]);
 
-    RETURN_IF_NOT_OK(Tensor::CreateFromTensor(images_[row1], &image1));
-    RETURN_IF_NOT_OK(Tensor::CreateFromTensor(images_[row2], &image2));
+    RETURN_IF_NOT_OK(GetPhototourDataTensor(row1, &image1));
+    RETURN_IF_NOT_OK(GetPhototourDataTensor(row2, &image2));
     RETURN_IF_NOT_OK(Tensor::CreateScalar(std::get<2>(matches_[row_id]), &label));
     (*trow) = TensorRow(row_id, {std::move(image1), std::move(image2), std::move(label)});
-    trow->setPath({image_names_[row1 / {kPatchNumPerRow * kPatchNumPerCol)], std::to_string(row1 % {kPatchNumPerRow * kPatchNumPerCol)),
-              image_names_[row2 / {kPatchNumPerRow * kPatchNumPerCol)], std::to_string(row2 % {kPatchNumPerRow * kPatchNumPerCol))});
+    trow->setPath({image_names_[row1 / (kPatchNumPerRow * kPatchNumPerCol)], std::to_string(row1 % (kPatchNumPerRow * kPatchNumPerCol)),
+              image_names_[row2 / (kPatchNumPerRow * kPatchNumPerCol)], std::to_string(row2 % (kPatchNumPerRow * kPatchNumPerCol))});
   
   }
   
@@ -290,7 +289,7 @@ void PhototourOp::Print(std::ostream &out, bool show_all) const {
     // Call the super class for displaying any common detailed info
     ParallelOp::Print(out, show_all);
     // Then show any custom derived-internal stuff
-    out << "\nNumber of rows:" << num_rows_ << "\nPhototour Directory: " << folder_path_ << "\n\n";
+    out << "\nNumber of rows:" << num_rows_ << "\nPhototour Directory: " << dataset_dir_ << "\n\n";
   }
 }
 
@@ -310,8 +309,8 @@ Status PhototourOp::InitSampler() {
 
 // Derived from RandomAccessOp
 Status PhototourOp::GetClassIds(std::map<int32_t, std::vector<int64_t>> *cls_ids) const {
-  if (cls_ids == nullptr || !cls_ids->empty() || image_label_pairs_.empty()) {
-    if (image_label_pairs_.empty()) {
+  if (cls_ids == nullptr || !cls_ids->empty() || labels_.empty()) {
+    if (labels_.empty()) {
       RETURN_STATUS_UNEXPECTED("No image found in dataset, please check if Op read images successfully or not.");
     } else {
       RETURN_STATUS_UNEXPECTED(
@@ -367,41 +366,36 @@ Status PhototourOp::ReadMatchesFile(const std::string &data_dir, const std::stri
 
 // Parse all mnist dataset files
 // @return Status The status code returned
-Status PhototourOp::ParsePhototourData(){
-    images_.reserve(kLens.at(name_));
-    int idx = 0;
-    for(auto &&image_name : image_names_){
-        cv::Mat image = cv::imread(image_name, 0);
-        for (size_t i = 0; i < kPatchNumPerRow; ++i) {
-            for (size_t j = 0; j < kPatchNumPerCol; ++j) {
-                uint32_t x = i * kRowPerPatch;
-                uint32_t y = j * kColPerPatch;
-                cv::Rect myROI(x, y, kRowPerPatch, kColPerPatch);
+Status PhototourOp::GetPhototourDataTensor(uint32_t index, std::shared_ptr<Tensor> *image_tensor){
 
-                // Crop the full image to that image contained by the rectangle myROI
-                // Note that this doesn't copy the data
-                cv::Mat croppedRef(image, myROI);
-                cv::Mat cropped;
-                // Copy the data into new matrix
-                croppedRef.copyTo(cropped);
+    CHECK_FAIL_RETURN_UNEXPECTED(index < kLens.at(name_), "Index beyond limit.");
 
-                uchar *uc_img = cropped.data;
-                TensorShape img_tensor_shape = TensorShape({kMnistImageRows, kMnistImageCols, 1});
-                std::shared_ptr<Tensor> image;
-                RETURN_IF_NOT_OK(Tensor::CreateFromMemory(img_tensor_shape, data_schema_->column(0).type(),
-                                                            uc_img, &image));
-                idx++;
-                if(idx > kLens.at(name_)) break;
-                images_.push_back(cropped);
-            }
-            if(idx > kLens.at(name_)) break;
-        }
-    }
-    num_rows_ = images_.size();
-    if (num_rows_ == 0) {
-        RETURN_STATUS_UNEXPECTED(
-                "Invalid data, no valid data matching the dataset API PhotoTourDataset. Please check file path or dataset API.");
-    }
+
+    int image_id = index / (kPatchNumPerRow * kPatchNumPerCol);
+    int row_in_image = (index % (kPatchNumPerRow * kPatchNumPerCol)) / kPatchNumPerRow;
+    int col_in_image = (index % (kPatchNumPerRow * kPatchNumPerCol)) % kPatchNumPerRow;
+
+
+    cv::Mat image = cv::imread(image_names_[image_id], 0);
+
+      uint32_t x = col_in_image * kColPerPatch;
+      uint32_t y = row_in_image * kRowPerPatch;
+
+      cv::Rect myROI(x, y, kColPerPatch, kRowPerPatch);
+      
+      // Crop the full image to that image contained by the rectangle myROI
+      // Note that this doesn't copy the data
+      cv::Mat croppedRef(image, myROI);
+      cv::Mat cropped;
+      // Copy the data into new matrix
+      croppedRef.copyTo(cropped);
+
+      uchar *uc_img = cropped.data;
+      TensorShape img_tensor_shape = TensorShape({kRowPerPatch, kColPerPatch, 1});
+
+      RETURN_IF_NOT_OK(Tensor::CreateFromMemory(img_tensor_shape, data_schema_->column(0).type(),
+                                                  uc_img, image_tensor));
+
     return Status::OK();
 }
 
@@ -412,12 +406,23 @@ Status PhototourOp::WalkAllFiles(){
     cv::glob(chosen_dataset_folder_path_, file_names);
     for(auto&& file_name: file_names){
         if (endsWith(file_name, kImageExt)){
-            image_names_.push_back(cv::utils::fs::join(chosen_dataset_folder_path_, file_name));
+            image_names_.push_back(file_name);
+            // image_names_.push_back(cv::utils::fs::join(chosen_dataset_folder_path_, file_name));
         }
     }
     std::sort(image_names_.begin(), image_names_.end());
     RETURN_IF_NOT_OK(ReadInfoFile(chosen_dataset_folder_path_, kInfoFile));
     RETURN_IF_NOT_OK(ReadMatchesFile(chosen_dataset_folder_path_, kMatchesFiles));
+    if(train_){
+      num_rows_ = labels_.size();
+    }else{
+      num_rows_ = matches_.size();
+    }
+    if (num_rows_ == 0) {
+        RETURN_STATUS_UNEXPECTED(
+                "Invalid data, no valid data matching the dataset API PhotoTourDataset. Please check file path or dataset API.");
+    }
+    // PrintDebug("walk all files end");
     return Status::OK();
 }
 
@@ -431,7 +436,8 @@ Status PhototourOp::LaunchThreadsAndInitOp() {
     tree_->LaunchWorkers(num_workers_, std::bind(&PhototourOp::WorkerEntry, this, std::placeholders::_1), "", id()));
   TaskManager::FindMe()->Post();
   RETURN_IF_NOT_OK(this->WalkAllFiles());
-  RETURN_IF_NOT_OK(this->ParsePhototourData());
+  
+  
   RETURN_IF_NOT_OK(this->InitSampler());  // handle shake with sampler
   return Status::OK();
 }
@@ -462,6 +468,29 @@ Status PhototourOp::ComputeColMap() {
   } else {
     MS_LOG(WARNING) << "Column name map is already set!";
   }
+  return Status::OK();
+}
+
+Status PhototourOp::PrintDebug(std::string name) {
+
+  std::cout << "-------into--function--" << name << "----------" << std::endl;
+  std::cout << "dataset_dir_: " << dataset_dir_ << std::endl; 
+  std::cout << "name_: " << name_ << std::endl; 
+  std::cout << "usage_: " << usage_ << std::endl; 
+  std::cout << "chosen_dataset_folder_path_: " << chosen_dataset_folder_path_ << std::endl; 
+  std::cout << "train_: " << train_ << std::endl; 
+  
+  std::cout << "image_names_ size: " << image_names_.size() << std::endl; 
+  if(image_names_.size() > 0) std::cout << "image_names_[0]: " << image_names_[0] << std::endl;
+
+  std::cout << "matches_ size: " << matches_.size() << std::endl; 
+  if(matches_.size() > 0) std::cout << "matches_[0]: " << std::get<0>(matches_[0]) << " " << std::get<1>(matches_[0]) << " "<< std::get<2>(matches_[0]) << std::endl;
+
+  std::cout << "labels_ size: " << labels_.size() << std::endl; 
+  if(labels_.size() > 0) std::cout << "labels_[0]: " << labels_[0] << std::endl;
+  
+
+  std::cout << "-------------end--------------" << std::endl;
   return Status::OK();
 }
 

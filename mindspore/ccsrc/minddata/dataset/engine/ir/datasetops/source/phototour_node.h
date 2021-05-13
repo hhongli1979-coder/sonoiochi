@@ -29,7 +29,7 @@ namespace dataset {
 class PhototourNode : public MappableSourceNode {
  public:
   /// \brief Constructor
-  PhototourNode(std::string dataset_dir, std::string usage, std::shared_ptr<SamplerObj> sampler,
+  PhototourNode(std::string dataset_dir, std::string name, std::string usage, std::shared_ptr<SamplerObj> sampler,
             std::shared_ptr<DatasetCache> cache);
 
   /// \brief Destructor
@@ -71,6 +71,7 @@ class PhototourNode : public MappableSourceNode {
 
   /// \brief Getter functions
   const std::string &DatasetDir() const { return dataset_dir_; }
+  const std::string &NameOfUsedDataset() const { return name_; }
   const std::string &Usage() const { return usage_; }
 
   /// \brief Get the arguments of node
@@ -87,6 +88,7 @@ class PhototourNode : public MappableSourceNode {
 
  private:
   std::string dataset_dir_;
+  std::string name_;
   std::string usage_;
   std::shared_ptr<SamplerObj> sampler_;
 };

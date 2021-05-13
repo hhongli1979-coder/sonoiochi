@@ -27,13 +27,13 @@
 namespace mindspore {
 namespace dataset {
 
-PhototourNode::PhototourNode(std::string dataset_dir, std::string usage, std::shared_ptr<SamplerObj> sampler,
+PhototourNode::PhototourNode(std::string dataset_dir, std::string name, std::string usage, std::shared_ptr<SamplerObj> sampler,
                      std::shared_ptr<DatasetCache> cache)
-    : MappableSourceNode(std::move(cache)), dataset_dir_(dataset_dir), usage_(usage), sampler_(sampler) {}
+    : MappableSourceNode(std::move(cache)), dataset_dir_(dataset_dir), name_(name), usage_(usage), sampler_(sampler) {}
 
 std::shared_ptr<DatasetNode> PhototourNode::Copy() {
   std::shared_ptr<SamplerObj> sampler = (sampler_ == nullptr) ? nullptr : sampler_->SamplerCopy();
-  auto node = std::make_shared<PhototourNode>(dataset_dir_, usage_, sampler, cache_);
+  auto node = std::make_shared<PhototourNode>(dataset_dir_, name_, usage_, sampler, cache_);
   return node;
 }
 
@@ -47,7 +47,7 @@ Status PhototourNode::ValidateParams() {
 
   RETURN_IF_NOT_OK(ValidateStringValue("PhototourNode", usage_, {"train", "test"}));
 
-  RETURN_IF_NOT_OK(ValidateStringValue("PhototourNode", name, {"notredame", "yosemite", "liberty", "notredame_harris", "yosemite_harris", "liberty_harris"}));
+  RETURN_IF_NOT_OK(ValidateStringValue("PhototourNode", name_, {"notredame", "yosemite", "liberty", "notredame_harris", "yosemite_harris", "liberty_harris"}));
 
   return Status::OK();
 }

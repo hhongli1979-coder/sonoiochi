@@ -52,7 +52,7 @@ from .iterators import DictIterator, TupleIterator, DummyIterator, check_iterato
     ITERATORS_LIST, _unset_iterator_cleanup
 from .validators import check_batch, check_shuffle, check_map, check_filter, check_repeat, check_skip, check_zip, \
     check_rename, check_numpyslicesdataset, check_device_send, \
-    check_take, check_project, check_imagefolderdataset, check_mnist_cifar_dataset, check_manifestdataset, check_phototour_cifar_dataset \
+    check_take, check_project, check_imagefolderdataset, check_mnist_cifar_dataset, check_manifestdataset, check_phototour_cifar_dataset, \
     check_tfrecorddataset, check_vocdataset, check_cocodataset, check_celebadataset, check_minddataset, \
     check_generatordataset, check_sync_wait, check_zip_dataset, check_add_column, check_textfiledataset, check_concat, \
     check_random_dataset, check_split, check_bucket_batch_by_length, check_cluedataset, check_save, check_csvdataset, \
@@ -3104,7 +3104,7 @@ class PhototourDataset(MappableDataset):
         self.usage = replace_none(usage, "train")
 
     def parse(self, children=None):
-        return cde.MnistNode(self.dataset_dir, self.name, self.usage, self.sampler)
+        return cde.PhototourNode(self.dataset_dir, self.name, self.usage, self.sampler)
 
 
 
