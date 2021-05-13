@@ -33,6 +33,7 @@ inline const std::unordered_map<std::string, ValuePtr> kSideEffectPropagate = {
 };
 
 constexpr auto kGather = "Gather";
+constexpr auto kGetNext = "GetNext";
 // Arithmetic
 constexpr auto kScalarAdd = "ScalarAdd";
 constexpr auto kScalarSub = "ScalarSub";
@@ -58,6 +59,9 @@ constexpr auto kReLU6 = "ReLU6";
 constexpr auto kGeLUGrad = "GeLUGrad";
 constexpr auto kFastGeLU = "FastGeLU";
 constexpr auto kFastGeLUGrad = "FastGeLUGrad";
+
+// GetNext
+inline const PrimitivePtr kPrimGetNext = std::make_shared<Primitive>(kGetNext);
 
 // Here list all primitives used in backend or some special primitives used by core.
 // Arithmetic
