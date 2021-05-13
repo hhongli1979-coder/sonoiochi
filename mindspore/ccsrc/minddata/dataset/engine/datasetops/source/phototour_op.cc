@@ -342,6 +342,7 @@ bool PhototourOp::endsWith(const std::string& s,const std::string& sub){
 }
 
 Status PhototourOp::ReadInfoFile(const std::string &data_dir, const std::string &info_file){
+    labels_.clear();
     std::string info_file_path = cv::utils::fs::join(data_dir, info_file);
     std::ifstream reader(info_file_path);
     CHECK_FAIL_RETURN_UNEXPECTED(!reader.fail(), "Invalid file, failed to open phototour info file: " + info_file_path);
@@ -353,12 +354,14 @@ Status PhototourOp::ReadInfoFile(const std::string &data_dir, const std::string 
     return Status::OK();
 }
 Status PhototourOp::ReadMatchesFile(const std::string &data_dir, const std::string &matches_file){
+    matches_.clear();
     std::string info_file_path = cv::utils::fs::join(data_dir, matches_file);
     std::ifstream reader(info_file_path);
     CHECK_FAIL_RETURN_UNEXPECTED(!reader.fail(), "Invalid file, failed to open phototour info file: " + info_file_path);
-    int idx1, label1, junk, idx2, label2;
-    while (reader >> idx1 >> label1 >> junk >> idx2 >> label2){
-        matches_.push_back(std::make_tuple(idx1, idx2, uint32_t(label1==label2)));
+    uint32_t patch_id1, label1, unused1, patch_id2, label2, unused2, unused3;
+
+    while (reader >> patch_id1 >> label1 >> unused1 >> patch_id2 >> label2 >> unused2 >> unused3){
+        matches_.push_back(std::make_tuple(patch_id1, patch_id2, uint32_t(label1==label2)));
     }
     reader.close();
     return Status::OK();
@@ -404,6 +407,7 @@ Status PhototourOp::GetPhototourDataTensor(uint32_t index, std::shared_ptr<Tenso
 Status PhototourOp::WalkAllFiles(){
     std::vector<cv::String> file_names;
     cv::glob(chosen_dataset_folder_path_, file_names);
+    image_names_.clear();
     for(auto&& file_name: file_names){
         if (endsWith(file_name, kImageExt)){
             image_names_.push_back(file_name);
