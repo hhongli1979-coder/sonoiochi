@@ -18,7 +18,6 @@
 import os
 import functools
 from mindspore import context
-from mindspore.profiler import Profiler
 from .config import config
 
 

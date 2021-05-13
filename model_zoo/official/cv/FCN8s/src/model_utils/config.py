@@ -125,12 +125,3 @@ def get_config():
     return Config(final_config)
 
 config = get_config()
-
-
-
-
-
-
-
-
-

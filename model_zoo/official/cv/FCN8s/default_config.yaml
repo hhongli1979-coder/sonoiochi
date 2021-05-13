@@ -1,4 +1,4 @@
-# Builtin Configurations(DO NOT CHANGE THESE CONFIGURATONS unlesee you know exactly what you are doing)
+# Builtin Configurations(DO NOT CHANGE THESE CONFIGURATIONS unlesee you know exactly what you are doing)
 enable_modelarts: False
 # url for modelarts
 data_url: ""
