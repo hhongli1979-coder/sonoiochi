@@ -194,6 +194,23 @@ def _tensor_add_tensor(x, y):
     return F.add(x, y)
 
 
+@add.register("List", "List")
+def list_add_list(x, y):
+    """
+       Adds List and List.
+
+       Args:
+           x (List): x
+           y (List): y
+
+       Returns:
+           List, the list is x.
+    """
+    for i in y:
+        x.append(i)
+    return x
+
+
 @add.register("RowTensor", "Tensor")
 def add_rowtensor_tensor(x, y):
     """
