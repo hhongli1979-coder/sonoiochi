@@ -22,6 +22,7 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/graphdef_transform.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/optimizer.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../src/common/file_utils.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../src/common/quant_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/graph_util.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/node_util.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/tensor_util.cc
@@ -31,6 +32,7 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/storage.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../src/ir/primitive_t_value.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../src/common/utils.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../src/common/dynamic_library_loader.cc
 
         ../optimizer/common/node_pass_extends.cc
         ../optimizer/common/pass_manager_extends.cc
@@ -54,10 +56,21 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ../optimizer/fusion/tf_bidirection_gru_fusion.cc
         ../optimizer/fusion/tf_bidirection_gru_cf_fusion.cc
         ../optimizer/fusion/matmul_add_fusion.cc
+        ../optimizer/fusion/mul_add_fusion.cc
         ../optimizer/fusion/gelu_fusion.cc
         ../optimizer/fusion/tf_gelu_fusion.cc
         ../optimizer/fusion/onnx_gelu_fusion.cc
         ../optimizer/fusion/squeeze_fusion.cc
+        ../optimizer/fisson/eliminate_concat_split.cc
+        ../optimizer/fisson/fisson_util.cc
+        ../optimizer/fisson/iter_node_outputs.cc
+        ../optimizer/fisson/node_out_shapes.cc
+        ../optimizer/parallel/conv2d_info.cc
+        ../optimizer/parallel/operator_info.cc
+        ../optimizer/parallel/parallel_pass.cc
+        ../optimizer/parallel/split_strategy.cc
+        ../optimizer/parallel/operator_info_register.cc
+        ../optimizer/parallel/spliter.cc
         ../optimizer/graph/conv1d_inout_adjust_pass.cc
         ../optimizer/graph/weight_format_transform_pass.cc
         ../optimizer/graph/weight_format_hardcode_pass.cc
@@ -94,6 +107,7 @@ add_subdirectory(parser/onnx)
 add_subdirectory(parser/tf)
 add_subdirectory(legacy_optimizer)
 add_subdirectory(quantizer)
+add_subdirectory(registry)
 add_subdirectory(${CORE_DIR} mindspore_core)
 
 set(SRC_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../src)
@@ -110,8 +124,10 @@ set(LITE_SRC
         ${SRC_DIR}/tensor.cc
         ${SRC_DIR}/ms_tensor.cc
         ${SRC_DIR}/tensorlist.cc
+        ${SRC_DIR}/kernel_interface_registry.cc
         ${SRC_DIR}/kernel_registry.cc
         ${SRC_DIR}/register_kernel.cc
+        ${SRC_DIR}/inner_kernel.cc
         ${SRC_DIR}/lite_kernel.cc
         ${SRC_DIR}/lite_kernel_util.cc
         ${SRC_DIR}/scheduler.cc
@@ -172,8 +188,7 @@ endif()
 file(GLOB PROTO_FILE ""
         ${CMAKE_CURRENT_SOURCE_DIR}/parser/caffe/caffe.proto
         ${CMAKE_CURRENT_SOURCE_DIR}/parser/tf/proto/*.proto
-        ${CMAKE_CURRENT_SOURCE_DIR}/parser/onnx/onnx.proto
-        ${CCSRC_DIR}/utils/mind_ir.proto)
+        ${CMAKE_CURRENT_SOURCE_DIR}/parser/onnx/onnx.proto)
 
 ms_protobuf_generate(PROTO_SRCS PROTO_HDRS ${PROTO_FILE})
 add_library(proto_mid OBJECT ${PROTO_SRCS})
@@ -202,6 +217,7 @@ add_dependencies(converter_lite fbs_src)
 add_dependencies(converter_lite fbs_inner_src)
 
 target_link_libraries(converter_lite PRIVATE
+        mslite_converter_plugin_reg
         tflite_parser_mid
         tf_parser_mid
         caffe_parser_mid
@@ -220,3 +236,7 @@ target_link_libraries(converter_lite PRIVATE
         mindspore::flatbuffers
         pthread
         )
+
+if(NOT WIN32)
+    target_link_libraries(converter_lite PRIVATE dl)
+endif()

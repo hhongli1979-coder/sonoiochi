@@ -141,8 +141,11 @@ set(TEST_LITE_SRC
         ${LITE_DIR}/src/tensorlist.cc
         ${LITE_DIR}/src/executor.cc
         ${LITE_DIR}/src/inner_context.cc
+        ${LITE_DIR}/src/kernel_interface.cc
+        ${LITE_DIR}/src/kernel_interface_registry.cc
         ${LITE_DIR}/src/kernel_registry.cc
         ${LITE_DIR}/src/register_kernel.cc
+        ${LITE_DIR}/src/inner_kernel.cc
         ${LITE_DIR}/src/lite_kernel.cc
         ${LITE_DIR}/src/lite_kernel_util.cc
         ${LITE_DIR}/src/lite_session.cc
@@ -157,8 +160,9 @@ set(TEST_LITE_SRC
         ${LITE_DIR}/src/common/tensor_util.cc
         ${LITE_DIR}/src/common/file_utils.cc
         ${LITE_DIR}/src/common/utils.cc
-        ${LITE_DIR}/src/common/loader_util.cc
+        ${LITE_DIR}/src/common/dynamic_library_loader.cc
         ${LITE_DIR}/src/common/string_util.cc
+        ${LITE_DIR}/src/common/quant_utils.cc
         ${LITE_DIR}/tools/common/flag_parser.cc
         ${LITE_DIR}/tools/benchmark/benchmark.cc
         ${LITE_DIR}/test/st/benchmark_test.cc
@@ -247,6 +251,7 @@ if(ENABLE_CONVERTER)
             ${LITE_DIR}/tools/optimizer/fusion/tf_bidirection_gru_fusion.cc
             ${LITE_DIR}/tools/optimizer/fusion/tf_bidirection_gru_cf_fusion.cc
             ${LITE_DIR}/tools/optimizer/fusion/matmul_add_fusion.cc
+            ${LITE_DIR}/tools/optimizer/fusion/mul_add_fusion.cc
             ${LITE_DIR}/tools/optimizer/fusion/gelu_fusion.cc
             ${LITE_DIR}/tools/optimizer/fusion/tf_gelu_fusion.cc
             ${LITE_DIR}/tools/optimizer/fusion/onnx_gelu_fusion.cc
@@ -278,6 +283,16 @@ if(ENABLE_CONVERTER)
             ${LITE_DIR}/tools/optimizer/graph/unify_format_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/node_infershape.cc
             ${LITE_DIR}/tools/optimizer/graph/transpose_strategy.cc
+            ${LITE_DIR}/tools/optimizer/fisson/eliminate_concat_split.cc
+            ${LITE_DIR}/tools/optimizer/fisson/fisson_util.cc
+            ${LITE_DIR}/tools/optimizer/fisson/iter_node_outputs.cc
+            ${LITE_DIR}/tools/optimizer/fisson/node_out_shapes.cc
+            ${LITE_DIR}/tools/optimizer/parallel/parallel_pass.cc
+            ${LITE_DIR}/tools/optimizer/parallel/operator_info.cc
+            ${LITE_DIR}/tools/optimizer/parallel/split_strategy.cc
+            ${LITE_DIR}/tools/optimizer/parallel/operator_info_register.cc
+            ${LITE_DIR}/tools/optimizer/parallel/spliter.cc
+            ${LITE_DIR}/tools/optimizer/parallel/conv2d_info.cc
             ${LITE_DIR}/tools/common/graph_util.cc
             ${LITE_DIR}/tools/common/tensor_util.cc
             ${LITE_DIR}/tools/common/node_util.cc
@@ -291,8 +306,11 @@ if(SUPPORT_TRAIN)
             ${LITE_DIR}/src/train/train_populate_parameter.cc
             ${LITE_DIR}/src/train/train_populate_parameter_v0.cc
             ${LITE_DIR}/src/train/train_session.cc
+            ${LITE_DIR}/src/train/train_export.cc
+            ${LITE_DIR}/src/train/train_utils.cc
             ${LITE_DIR}/src/train/transfer_session.cc
             ${LITE_DIR}/src/lite_session.cc
+            ${LITE_DIR}/tools/common/storage.cc
             )
 else()
     set(TEST_LITE_SRC
@@ -323,7 +341,7 @@ set(TEST_SRC
         ${TEST_DIR}/common/common_test.cc
         ${TEST_DIR}/ut/src/infer_test.cc
         ${TEST_DIR}/ut/src/utils_test.cc
-        ${TEST_DIR}/ut/src/loader_util_test.cc
+        ${TEST_DIR}/ut/src/dynamic_library_loader_test.cc
         ${TEST_DIR}/ut/src/scheduler_test.cc
         )
 
@@ -384,6 +402,10 @@ endif()
 add_executable(lite-test ${TEST_SRC})
 add_dependencies(lite-test fbs_src)
 
+if(SUPPORT_TRAIN)
+    add_dependencies(lite-test fbs_inner_src)
+endif()
+
 target_link_libraries(lite-test dl mindspore::gtest)
 
 if(PLATFORM_ARM AND ENABLE_FP16)
@@ -407,6 +429,7 @@ if(ENABLE_CONVERTER)
     add_dependencies(lite-test fbs_inner_src)
     target_link_libraries(lite-test
             anf_exporter_mid
+            mslite_converter_plugin_reg
             tflite_parser_mid
             caffe_parser_mid
             onnx_parser_mid

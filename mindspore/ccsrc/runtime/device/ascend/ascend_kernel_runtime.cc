@@ -28,9 +28,9 @@
 #include "utils/mpi/mpi_config.h"
 #include "runtime/device/ascend/profiling/profiling_manager.h"
 #include "common/trans.h"
-#include "runtime/context.h"
+#include "runtime/rt.h"
 #include "runtime/device/ascend/ascend_stream_assign.h"
-#include "framework/ge_runtime/model_runner.h"
+#include "runtime/device/ascend/ge_runtime/model_runner.h"
 #include "runtime/device/ascend/tasksink/task_generator.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "runtime/device/ascend/profiling/profiling_utils.h"
@@ -40,7 +40,6 @@
 #include "toolchain/adx_datadump_server.h"
 #include "utils/trace_base.h"
 #include "graphengine/inc/external/acl/error_codes/rt_error_codes.h"
-#include "utils/runtime_error_codes.h"
 #include "debug/anf_ir_dump.h"
 #ifdef MEM_REUSE_DEBUG
 #include "backend/optimizer/mem_reuse/mem_reuse_checker.h"
@@ -52,7 +51,6 @@
 #include "runtime/device/ascend/profiling/reporter/op_name_task_stream_reporter.h"
 #include "runtime/hccl_adapter/hccl_adapter.h"
 #include "runtime/device/ascend/profiling/profiling_callback_register.h"
-#include "backend/kernel_compiler/hccl/hccl_context.h"
 #ifdef ENABLE_TDTQUE
 #include "minddata/dataset/engine/tdt/tdt_handle.h"
 using mindspore::dataset::TdtHandle;
@@ -61,10 +59,10 @@ using mindspore::dataset::TdtHandle;
 #include "debug/rdr/running_data_recorder.h"
 #endif
 
-using ge::model_runner::ModelRunner;
 using mindspore::device::ascend::ProfilingManager;
 using mindspore::device::ascend::ProfilingUtils;
 using mindspore::device::ascend::tasksink::TaskGenerator;
+using mindspore::ge::model_runner::ModelRunner;
 using mindspore::kernel::tbe::TbeUtils;
 using std::vector;
 
@@ -158,10 +156,7 @@ void AscendKernelRuntime::ClearGraphModelMap() {
   graph_kernel_events_map_.clear();
   for (auto &iter : graph_model_map_) {
     MS_LOG(INFO) << "Ge UnloadModel " << iter.first;
-    auto ret = ModelRunner::Instance().UnloadModel(iter.first);
-    if (!ret) {
-      MS_LOG(ERROR) << "UnloadModel failed";
-    }
+    ModelRunner::Instance().UnloadModel(iter.first);
   }
 }
 
@@ -194,10 +189,7 @@ void AscendKernelRuntime::ClearGraphRuntimeResource(uint32_t graph_id, const std
   MS_LOG(DEBUG) << "Clear graph:" << graph_id << " runtime resource";
   if (auto model_iter = graph_model_map_.find(graph_id); model_iter != graph_model_map_.end()) {
     MS_LOG(DEBUG) << "Ge UnloadModel " << graph_id;
-    auto ret = ModelRunner::Instance().UnloadModel(graph_id);
-    if (!ret) {
-      MS_LOG(ERROR) << "UnloadModel failed";
-    }
+    ModelRunner::Instance().UnloadModel(graph_id);
     graph_model_map_.erase(model_iter);
   } else {
     MS_LOG(DEBUG) << "GraphId:" << graph_id << " not found";
@@ -267,7 +259,6 @@ void AscendKernelRuntime::ReleaseDeviceRes() {
     MS_LOG(EXCEPTION) << "Reg SetTaskFailCallback failed, error: " << rt_ret;
   }
 
-  (void)DestroySingleOpHccl();
   (void)DestroyHccl();
   (void)ResetDevice(device_id);
   (void)ProfilingManager::GetInstance().StopProfiling();
@@ -347,11 +338,7 @@ bool AscendKernelRuntime::Load(session::KernelGraph *graph, bool is_task_sink) {
     GenKernelEvents(graph);
     return true;
   }
-  // Do HcomExecutorInitialize
-  if (graph->is_dynamic_shape() && !HcclExecutorManager::GetInstance().Initialize()) {
-    MS_LOG(ERROR) << "Init Hccl Executor Failed";
-    return false;
-  }
+
   if (!GenTask(graph)) {
     return false;
   }
@@ -359,58 +346,6 @@ bool AscendKernelRuntime::Load(session::KernelGraph *graph, bool is_task_sink) {
     return false;
   }
   return true;
-}
-
-void AscendKernelRuntime::GenKernelEvents(const session::KernelGraph *graph) {
-  MS_EXCEPTION_IF_NULL(graph);
-  auto &kernels = graph->execution_order();
-  if (kernels.empty()) {
-    return;
-  }
-  auto kernel_events =
-    std::pair<std::vector<std::vector<std::function<void()>>>, std::vector<std::vector<std::function<void()>>>>();
-  auto &kernel_pre_run_events = kernel_events.first;
-  auto &kernel_post_run_events = kernel_events.second;
-  kernel_pre_run_events.resize(kernels.size());
-  kernel_post_run_events.resize(kernels.size());
-  for (size_t i = 0; i < kernels.size(); ++i) {
-    auto &kernel = kernels[i];
-    if (!AnfAlgo::IsCommunicationOp(kernel)) {
-      continue;
-    }
-    auto pre_event = std::make_shared<AscendEvent>();
-    auto post_event = std::make_shared<AscendEvent>();
-    pre_event->set_wait_stream(communication_stream_);
-    pre_event->set_record_stream(stream_);
-    post_event->set_wait_stream(stream_);
-    post_event->set_record_stream(communication_stream_);
-    kernel_pre_run_events[i].emplace_back([pre_event]() {
-      pre_event->RecordEvent();
-      pre_event->WaitEvent();
-    });
-    kernel_post_run_events[i].emplace_back([post_event]() { post_event->RecordEvent(); });
-    bool found_nearest_child = false;
-    for (size_t j = i + 1; j < kernels.size(); ++j) {
-      auto &child = kernels[j];
-      MS_EXCEPTION_IF_NULL(child);
-      auto input_size = child->inputs().size() - 1;
-      for (size_t k = 0; k < input_size; ++k) {
-        auto kernel_index = AnfAlgo::VisitKernelWithReturnType(AnfAlgo::GetInputNode(child, k), 0);
-        if (kernel_index.first == kernel) {
-          found_nearest_child = true;
-          break;
-        }
-      }
-      if (found_nearest_child) {
-        kernel_pre_run_events[j].emplace_back([post_event]() { post_event->WaitEvent(); });
-        break;
-      }
-    }
-    if (!found_nearest_child) {
-      kernel_post_run_events[i].emplace_back([post_event]() { post_event->WaitEvent(); });
-    }
-  }
-  graph_kernel_events_map_[graph->graph_id()] = std::move(kernel_events);
 }
 
 bool AscendKernelRuntime::GenDynamicKernel(const session::KernelGraph *graph) {
@@ -482,10 +417,9 @@ bool AscendKernelRuntime::GenTask(const session::KernelGraph *graph) {
                << ", total label num:" << graph->label_num()
                << ", wait_active_stream_list size:" << wait_active_stream_list.size()
                << ", force_copy_stream_list size:" << force_copy_stream_list.size();
-  std::vector<std::shared_ptr<ge::model_runner::OpInfo>> empty_list;
   auto model = std::make_shared<ge::model_runner::DavinciModel>(
-    task_info_list, empty_list, empty_list, empty_list, empty_list, wait_active_stream_list, force_copy_stream_list, 0,
-    0, 0, 0, 0, 0, resource_manager.get_cur_stream_num(), graph->label_num(), resource_manager.get_cur_event_num(), 0);
+    task_info_list, wait_active_stream_list, force_copy_stream_list, 0, 0, 0, 0, 0, 0,
+    resource_manager.get_cur_stream_num(), graph->label_num(), resource_manager.get_cur_event_num(), 0);
   auto ret = graph_model_map_.insert(std::make_pair(graph->graph_id(), model));
   if (!ret.second) {
     MS_LOG(EXCEPTION) << "Duplicate GraphId! Please check in ascend_session.";
@@ -514,24 +448,20 @@ bool AscendKernelRuntime::LoadTask(const session::KernelGraph *graph) {
     return false;
   }
 
-  std::shared_ptr<ge::ModelListener> listener;
   MS_LOG(INFO) << "LoadDavinciModel mode_id:" << model_iter->first;
-  bool status =
-    ModelRunner::Instance().LoadDavinciModel(device_id_, 0, model_iter->first, model_iter->second, listener);
-  if (!status) {
-    MS_LOG(EXCEPTION) << "Load Model Failed";
-  }
+  ModelRunner::Instance().LoadDavinciModel(device_id_, 0, model_iter->first, model_iter->second);
 
   std::function<void *()> model_handle =
     std::bind(&ModelRunner::GetModelHandle, &ModelRunner::Instance(), model_iter->first);
   DistributeDebugTask(NOT_NULL(graph), NOT_NULL(model_handle));
 
-  status = ModelRunner::Instance().DistributeTask(model_iter->first);
-  if (!status) {
+  try {
+    ModelRunner::Instance().DistributeTask(model_iter->first);
+  } catch (const std::exception &e) {
 #ifdef ENABLE_DUMP_IR
     mindspore::RDR::TriggerAll();
 #endif
-    MS_LOG(EXCEPTION) << "Distribute Task Failed";
+    MS_LOG(EXCEPTION) << "Distribute Task Failed, error: " << e.what();
   }
 
   if (ProfilingManager::GetInstance().IsProfiling()) {
@@ -542,10 +472,7 @@ bool AscendKernelRuntime::LoadTask(const session::KernelGraph *graph) {
 
   LaunchDataDump(graph->graph_id());
 
-  if (!ModelRunner::Instance().LoadModelComplete(model_iter->first)) {
-    MS_LOG(ERROR) << "Call ge runtime LoadModelComplete failed";
-    return false;
-  }
+  ModelRunner::Instance().LoadModelComplete(model_iter->first);
   return true;
 }
 
@@ -730,8 +657,6 @@ bool AscendKernelRuntime::RunTask(const session::KernelGraph *graph) {
 
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  ge::InputData input_tensors = ge::InputData();
-  ge::OutputData *output_tensors = nullptr;
   if (GraphWithEmptyTaskList(graph)) {
     MS_LOG(WARNING) << "RunTask end, no task info found";
     return true;
@@ -742,8 +667,9 @@ bool AscendKernelRuntime::RunTask(const session::KernelGraph *graph) {
     return false;
   }
 
-  bool status = ModelRunner::Instance().RunModel(graph->graph_id(), input_tensors, output_tensors);
-  if (!status) {
+  try {
+    ModelRunner::Instance().RunModel(graph->graph_id());
+  } catch (const std::exception &) {
     DumpTaskExceptionInfo(graph);
     std::string file_name = "task_error_debug" + std::to_string(graph->graph_id()) + ".ir";
     auto graph_tmp = std::make_shared<session::KernelGraph>(*graph);
@@ -905,23 +831,11 @@ bool AscendKernelRuntime::HcclInit() {
     return false;
   }
   MS_LOG(INFO) << "MINDSPORE_HCCL_CONFIG_PATH : " << full_path << ", RANK_ID: " << rank_id_str;
-  bool ret = hccl::InitHccl(context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID), rank_id_str, full_path);
+  bool ret = hccl::HcclAdapter::GetInstance().InitHccl(context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID), rank_id_str,
+                                                       full_path);
   free(full_path);
   if (!ret) {
     MS_LOG(ERROR) << "Hcom init failed.";
-    return false;
-  }
-  auto task_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
-  if (context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode || !task_sink) {
-    MS_LOG(INFO) << "Hccl comm init.";
-    return kernel::HcclContext::GetInstance().InitHccl();
-  }
-  return true;
-}
-
-bool AscendKernelRuntime::DestroySingleOpHccl() {
-  if (!kernel::HcclContext::GetInstance().Finalize()) {
-    MS_LOG(ERROR) << "Hccl finalize failed";
     return false;
   }
   return true;
@@ -937,11 +851,7 @@ bool AscendKernelRuntime::DestroyHccl() {
     MS_LOG(INFO) << "Hccl is not enable, no need to close.";
     return true;
   }
-  // Dynamic Shape Hccl Finalize
-  if (!HcclExecutorManager::GetInstance().Finalize()) {
-    MS_LOG(ERROR) << "Dynamic Shape Hccl Finalize Failed";
-  }
-  bool res = hccl::FinalizeHccl();
+  bool res = hccl::HcclAdapter::GetInstance().FinalizeHccl();
   if (!res) {
     MS_LOG(ERROR) << "Hccl destroy failed";
     return false;
@@ -987,8 +897,14 @@ void AscendKernelRuntime::KernelLaunchProfiling(const std::string &kernel_name) 
   }
 }
 
+std::shared_ptr<DeviceEvent> AscendKernelRuntime::CreateDeviceEvent() {
+  auto ascend_event = std::make_shared<AscendEvent>();
+  MS_EXCEPTION_IF_NULL(ascend_event);
+  return ascend_event;
+}
+
 uint64_t AscendKernelRuntime::GetAvailableMemMaxSize() const {
-  auto ascend_mem_manager = dynamic_pointer_cast<AscendMemoryManager>(mem_manager_);
+  auto ascend_mem_manager = std::dynamic_pointer_cast<AscendMemoryManager>(mem_manager_);
   return ascend_mem_manager->GetDeviceMemSize();
 }
 

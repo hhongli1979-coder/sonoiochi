@@ -19,6 +19,7 @@
 #include <iomanip>
 #include <iostream>
 #include <fstream>
+#include <functional>
 #include <memory>
 #include <vector>
 #include <utility>
@@ -26,7 +27,7 @@
 #include "minddata/dataset/core/type_id.h"
 
 #include "utils/ms_utils.h"
-#include "minddata/dataset/include/constants.h"
+#include "minddata/dataset/include/dataset/constants.h"
 
 #ifndef ENABLE_ANDROID
 #include "minddata/dataset/core/cv_tensor.h"
@@ -259,6 +260,10 @@ Status Tensor::CreateFromByteList(const dataengine::BytesList &bytes_list, const
 #endif
 
 Status Tensor::CreateFromFile(const std::string &path, std::shared_ptr<Tensor> *out) {
+  Path file(path);
+  if (file.IsDirectory()) {
+    RETURN_STATUS_UNEXPECTED("Invalid file found: " + path + ", should be file, but got directory.");
+  }
   std::ifstream fs;
   fs.open(path, std::ios::binary | std::ios::in);
   CHECK_FAIL_RETURN_UNEXPECTED(!fs.fail(), "Fail to open file: " + path);

@@ -119,6 +119,7 @@ constexpr auto kTransDataOpName = "TransData";
 constexpr auto kStackInitOpName = "StackInit";
 constexpr auto kStackPushOpName = "StackPush";
 constexpr auto kStackPopOpName = "StackPop";
+constexpr auto kStackOpName = "Stack";
 constexpr auto kStackDestroyOpName = "StackDestroy";
 constexpr auto kBNTrainingUpdateGradOpName = "BNTrainingUpdateGrad";
 constexpr auto kBNTrainingReduceGradOpName = "BNTrainingReduceGrad";
@@ -470,6 +471,8 @@ constexpr auto kLoadRealInput = 1;
 constexpr auto kLoadStateInput = 2;
 // format
 constexpr auto kOpFormat_DEFAULT = "DefaultFormat";
+constexpr auto kOpFormat_ChannelFirst = "ChannelFirst";
+constexpr auto kOpFormat_ChannelLast = "ChannelLast";
 constexpr auto kOpFormat_NC1KHKWHWC0 = "NC1KHKWHWC0";
 constexpr auto kOpFormat_ND = "ND";
 constexpr auto kOpFormat_NCHW = "NCHW";

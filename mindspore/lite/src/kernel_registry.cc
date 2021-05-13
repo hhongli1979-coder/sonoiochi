@@ -38,7 +38,7 @@ using mindspore::kernel::KernelKey;
 
 namespace mindspore::lite {
 namespace {
-static const int kKernelMaxNum = (kNumberTypeEnd - kNumberTypeBegin + 1) * (PrimitiveType_MAX - PrimitiveType_MIN + 1);
+static const int kKernelMaxNum = (kNumberTypeEnd - kNumberTypeBegin - 1) * (PrimitiveType_MAX - PrimitiveType_MIN);
 }  // namespace
 
 KernelRegistry *KernelRegistry::GetInstance() {
@@ -55,98 +55,141 @@ KernelRegistry *KernelRegistry::GetInstance() {
   return &instance;
 }
 
-int KernelRegistry::GetFuncIndex(const kernel::KernelKey &desc) {
-  int dType_index = static_cast<int>(desc.data_type) - kNumberTypeBegin;
-  return dType_index * op_type_length_ + desc.type;
+std::set<std::string> KernelRegistry::AllProviders() {
+  std::set<std::string> providers;
+  for (auto &&item : kernel_creators_) {
+    providers.insert(item.first);
+  }
+  for (auto &&item : custom_kernel_creators_) {
+    providers.insert(item.first);
+  }
+  return providers;
 }
 
-int KernelRegistry::RegKernel(const std::string &arch, const std::string &vendor, const TypeId data_type,
-                              const int type, kernel::CreateKernel creator) {
-  auto vendor_hash = std::hash<std::string>{}(vendor);
-  auto arch_hash = std::hash<std::string>{}(arch);
-  auto iter = kernel_creators_.find(vendor_hash);
-  if (iter == kernel_creators_.end()) {
-    all_vendors_.insert(vendor);
-    kernel_creators_[vendor_hash][arch_hash] =
-      reinterpret_cast<CreateKernel *>(malloc(kKernelMaxNum * sizeof(CreateKernel)));
-    if (kernel_creators_[vendor_hash][arch_hash] == nullptr) {
-      MS_LOG(ERROR) << "malloc kernel creator buffer fail! vendor: " << vendor << ",arch:" << arch;
+int KernelRegistry::GetFuncIndex(const kernel::KernelKey &desc) {
+  if (desc.data_type >= kNumberTypeEnd) {
+    return -1;
+  }
+  int data_type_index = static_cast<int>(desc.data_type) - kNumberTypeBegin - 1;
+  if (data_type_index < 0) {
+    return -1;
+  }
+  return data_type_index * op_type_length_ + desc.type;
+}
+
+int KernelRegistry::RegCustomKernel(const std::string &arch, const std::string &provider, TypeId data_type,
+                                    const std::string &type, CreateKernel creator) {
+  if (data_type >= kNumberTypeEnd) {
+    MS_LOG(ERROR) << "invalid data_type: " << data_type << "!provider: " << provider;
+    return RET_ERROR;
+  }
+  std::unique_lock<std::mutex> lock(lock_);
+  if (custom_kernel_creators_[provider][arch][type] == nullptr) {
+    custom_kernel_creators_[provider][arch][type] =
+      reinterpret_cast<CreateKernel *>(malloc(data_type_length_ * sizeof(CreateKernel)));
+    if (custom_kernel_creators_[provider][arch][type] == nullptr) {
+      MS_LOG(ERROR) << "malloc custom kernel creator fail!provider: " << provider << ", arch: " << arch;
       return RET_ERROR;
     }
-    memset(kernel_creators_[vendor_hash][arch_hash], 0, kKernelMaxNum * sizeof(CreateKernel));
+    memset(custom_kernel_creators_[provider][arch][type], 0, data_type_length_ * sizeof(CreateKernel));
+  }
+
+  int data_type_index = data_type - kNumberTypeBegin - 1;
+  if (data_type_index < 0 || data_type_index >= data_type_length_) {
+    MS_LOG(ERROR) << "invalid data_type: " << data_type << "!provider: " << provider;
+    return RET_ERROR;
+  }
+  custom_kernel_creators_[provider][arch][type][data_type_index] = creator;
+  return RET_OK;
+}
+
+int KernelRegistry::RegKernel(const std::string &arch, const std::string &provider, TypeId data_type, int type,
+                              kernel::CreateKernel creator) {
+  std::unique_lock<std::mutex> lock(lock_);
+  auto iter = kernel_creators_.find(provider);
+  if (iter == kernel_creators_.end()) {
+    kernel_creators_[provider][arch] = reinterpret_cast<CreateKernel *>(malloc(kKernelMaxNum * sizeof(CreateKernel)));
+    if (kernel_creators_[provider][arch] == nullptr) {
+      MS_LOG(ERROR) << "malloc kernel creator buffer fail! provider: " << provider << ",arch:" << arch;
+      return RET_ERROR;
+    }
+    memset(kernel_creators_[provider][arch], 0, kKernelMaxNum * sizeof(CreateKernel));
   } else {
-    auto iter_arch = iter->second.find(arch_hash);
+    auto iter_arch = iter->second.find(arch);
     if (iter_arch == iter->second.end()) {
-      iter->second[arch_hash] = reinterpret_cast<CreateKernel *>(malloc(kKernelMaxNum * sizeof(CreateKernel)));
-      if (iter->second[arch_hash] == nullptr) {
-        MS_LOG(ERROR) << "malloc kernel creator buffer fail! vendor: " << vendor << ",arch:" << arch;
+      iter->second[arch] = reinterpret_cast<CreateKernel *>(malloc(kKernelMaxNum * sizeof(CreateKernel)));
+      if (iter->second[arch] == nullptr) {
+        MS_LOG(ERROR) << "malloc kernel creator buffer fail! provider: " << provider << ",arch:" << arch;
         return RET_ERROR;
       }
-      memset(iter->second[arch_hash], 0, kKernelMaxNum * sizeof(CreateKernel));
+      memset(iter->second[arch], 0, kKernelMaxNum * sizeof(CreateKernel));
     }
   }
 
-  KernelKey desc = {kCPU, data_type, type, arch, vendor};
+  KernelKey desc = {kCPU, data_type, type, arch, provider};
   int index = GetFuncIndex(desc);
-  if (index >= kKernelMaxNum) {
+  if (index >= kKernelMaxNum || index < 0) {
     MS_LOG(ERROR) << "invalid kernel key, arch " << arch << ", data_type" << data_type << ",op type " << type;
     return RET_ERROR;
   }
-  kernel_creators_[vendor_hash][arch_hash][index] = creator;
+
+  kernel_creators_[provider][arch][index] = creator;
   return RET_OK;
 }
 
-int KernelRegistry::Init() {
-#ifdef ENABLE_ARM64
-  if (mindspore::lite::IsSupportSDot()) {
-    MS_LOG(INFO) << "The current device supports Sdot.";
-  } else {
-    MS_LOG(INFO) << "The current device NOT supports Sdot.";
-  }
-#endif
-#ifdef ENABLE_FP16
-  if (mindspore::lite::IsSupportFloat16()) {
-    MS_LOG(INFO) << "The current device supports float16.";
-  } else {
-    MS_LOG(INFO) << "The current device NOT supports float16.";
-  }
-#endif
-  return RET_OK;
-}
+int KernelRegistry::Init() { return RET_OK; }
 
 kernel::KernelCreator KernelRegistry::GetCreator(const KernelKey &desc) {
-  if (desc.vendor == kBuiltin) {
+  if (desc.provider == kBuiltin) {
     int index = GetCreatorFuncIndex(desc);
     if (index >= array_size_ || index < 0) {
-      MS_LOG(ERROR) << "invalid kernel key, arch " << desc.arch << ", data_type" << desc.data_type << ",op type "
+      MS_LOG(ERROR) << "invalid kernel key, arch " << desc.arch << ", data_type " << desc.data_type << ",op type "
                     << desc.type;
       return nullptr;
     }
     return creator_arrays_[index];
   }
-  MS_LOG(ERROR) << "Call wrong interface!vendor: " << desc.vendor;
+  MS_LOG(ERROR) << "Call wrong interface!provider: " << desc.provider;
   return nullptr;
 }
 
-kernel::CreateKernel KernelRegistry::GetDelegateCreator(const kernel::KernelKey &desc) {
-  auto vendor_hash = std::hash<std::string>{}(desc.vendor);
-  auto it_by_vendor = kernel_creators_.find(vendor_hash);
-  if (it_by_vendor == kernel_creators_.end()) {
-    return nullptr;
-  }
-  auto arch_hash = std::hash<std::string>{}(desc.kernel_arch);
-  auto it_by_arch = it_by_vendor->second.find(arch_hash);
-  if (it_by_arch == it_by_vendor->second.end()) {
+kernel::CreateKernel KernelRegistry::GetProviderCreator(const kernel::KernelKey &desc,
+                                                        const schema::Primitive *primitive) {
+  kernel::CreateKernel creator = nullptr;
+  std::unique_lock<std::mutex> lock(lock_);
+  if (desc.type == schema::PrimitiveType_Custom) {
+    int data_type_index = static_cast<int>(desc.data_type) - kNumberTypeBegin - 1;
+    if (data_type_index < 0) {
+      return nullptr;
+    }
+    auto param = primitive->value_as_Custom();
+    MS_ASSERT(param != nullptr);
+    auto custom_type = param->type()->str();
+    auto archs = custom_kernel_creators_[desc.provider];
+    auto archs_iter = std::find_if(archs.begin(), archs.end(), [custom_type, data_type_index](auto &&item) {
+      return item.second[custom_type] != nullptr && item.second[custom_type][data_type_index] != nullptr;
+    });
+    if (archs_iter != archs.end()) {
+      return archs_iter->second[custom_type][data_type_index];
+    }
     return nullptr;
   }
   auto index = GetFuncIndex(desc);
-  if (index < 0 || index >= kKernelMaxNum) {
-    MS_LOG(ERROR) << "invalid kernel key, arch " << desc.kernel_arch << ", data_type" << desc.data_type << ",op type "
-                  << desc.type << ", vendor: " << desc.vendor;
+  if (index >= kKernelMaxNum || index < 0) {
     return nullptr;
   }
-
-  return it_by_arch->second[index];
+  for (auto &&item : kernel_creators_) {
+    for (auto &&arch_item : item.second) {
+      creator = arch_item.second[index];
+      if (creator != nullptr) {
+        break;
+      }
+    }
+    if (creator != nullptr) {
+      break;
+    }
+  }
+  return creator;
 }
 
 int KernelRegistry::GetCreatorFuncIndex(const kernel::KernelKey desc) {
@@ -188,6 +231,21 @@ KernelRegistry::~KernelRegistry() {
     free(instance->creator_arrays_);
     instance->creator_arrays_ = nullptr;
   }
+
+  for (auto &&item : kernel_creators_) {
+    for (auto &&creator : item.second) {
+      free(creator.second);
+      creator.second = nullptr;
+    }
+  }
+  for (auto &&provider : custom_kernel_creators_) {
+    for (auto &&arch : provider.second) {
+      for (auto &&creator : arch.second) {
+        free(creator.second);
+        creator.second = nullptr;
+      }
+    }
+  }
 }
 
 bool KernelRegistry::SupportKernel(const KernelKey &key) {
@@ -195,31 +253,50 @@ bool KernelRegistry::SupportKernel(const KernelKey &key) {
   return kernel_creator != nullptr;
 }
 
-kernel::LiteKernel *KernelRegistry::GetKernel(const std::vector<Tensor *> &in_tensors,
-                                              const std::vector<Tensor *> &out_tensors, const InnerContext *ctx,
-                                              const kernel::KernelKey &key, OpParameter *parameter,
-                                              const void *primitive) {
+int KernelRegistry::GetKernel(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
+                              const InnerContext *ctx, const kernel::KernelKey &key, OpParameter *parameter,
+                              kernel::LiteKernel **kernel, const void *primitive) {
   MS_ASSERT(ctx != nullptr);
-  if (key.vendor == kBuiltin) {
+  MS_ASSERT(kernel != nullptr);
+  if (key.provider == kBuiltin) {
     auto creator = GetCreator(key);
     if (creator != nullptr) {
-      auto kernel = creator(in_tensors, out_tensors, parameter, ctx, key);
-      if (kernel != nullptr) {
-        kernel->set_desc(key);
-        return kernel;
+      auto inner_kernel = creator(in_tensors, out_tensors, parameter, ctx, key);
+      if (inner_kernel != nullptr) {
+        inner_kernel->set_registry_data_type(key.data_type);
+        auto *lite_kernel = new (std::nothrow) kernel::LiteKernel(inner_kernel);
+        if (lite_kernel != nullptr) {
+          lite_kernel->set_desc(key);
+          *kernel = lite_kernel;
+          return RET_OK;
+        } else {
+          delete inner_kernel;
+        }
       }
+      return RET_ERROR;
     }
   } else {
-    auto creator = GetDelegateCreator(key);
+    auto creator = GetProviderCreator(key, static_cast<const schema::Primitive *>(primitive));
     if (creator == nullptr) {
-      return nullptr;
+      return RET_NOT_SUPPORT;
     }
     std::vector<tensor::MSTensor *> tensors_in;
     Tensor2MSTensor(std::move(in_tensors), &tensors_in);
     std::vector<tensor::MSTensor *> tensors_out;
     Tensor2MSTensor(std::move(out_tensors), &tensors_out);
-    return creator(tensors_in, tensors_out, static_cast<const schema::Primitive *>(primitive), ctx);
+    auto base_kernel = creator(tensors_in, tensors_out, static_cast<const schema::Primitive *>(primitive), ctx);
+    if (base_kernel != nullptr) {
+      auto *lite_kernel = new (std::nothrow) kernel::LiteKernel(base_kernel);
+      if (lite_kernel != nullptr) {
+        lite_kernel->set_desc(key);
+        *kernel = lite_kernel;
+        return RET_OK;
+      } else {
+        delete base_kernel;
+      }
+    }
+    return RET_ERROR;
   }
-  return nullptr;
+  return RET_NOT_SUPPORT;
 }
 }  // namespace mindspore::lite

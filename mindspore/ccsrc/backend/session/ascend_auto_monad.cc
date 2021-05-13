@@ -1031,7 +1031,13 @@ class AscendAutoMonadConverter {
       }
       tuple_inputs.emplace_back(AssignAll(target, value, true, keep, false));
     }
-    return kernel_graph_->NewCNode(tuple_inputs);
+    auto new_tuple = kernel_graph_->NewCNode(tuple_inputs);
+    // Set abstract for the MakeTuple node.
+    abstract::AbstractBasePtrList element_abstracts;
+    (void)std::transform(tuple_inputs.begin() + 1, tuple_inputs.end(), std::back_inserter(element_abstracts),
+                         [](const AnfNodePtr &input) { return input->abstract(); });
+    new_tuple->set_abstract(std::make_shared<abstract::AbstractTuple>(element_abstracts));
+    return new_tuple;
   }
 
   // Return true if the graph is involved with recursive calls.
@@ -1087,7 +1093,13 @@ class AscendAutoMonadConverter {
     for (size_t i = 0; i < targets.size(); ++i) {
       tuple_inputs.emplace_back(Assign(targets[i], sources[i], link, keep, output));
     }
-    return kernel_graph_->NewCNode(tuple_inputs);
+    auto new_tuple = kernel_graph_->NewCNode(tuple_inputs);
+    // Set abstract for the MakeTuple node.
+    abstract::AbstractBasePtrList element_abstracts;
+    (void)std::transform(tuple_inputs.begin() + 1, tuple_inputs.end(), std::back_inserter(element_abstracts),
+                         [](const AnfNodePtr &input) { return input->abstract(); });
+    new_tuple->set_abstract(std::make_shared<abstract::AbstractTuple>(element_abstracts));
+    return new_tuple;
   }
 
   // Insert UpdateState after input node.
@@ -1307,15 +1319,16 @@ class ExecuteOrderGenerator {
       auto iter = std::find_if(labels->begin(), labels->end(), [label_id](auto id) { return id == label_id; });
       // Use new label if find repeated label.
       if (iter == labels->end()) {
-        new_labels.emplace_back(label_id);
+        (void)new_labels.emplace_back(label_id);
+        (void)labels->emplace_back(label_id);
         continue;
       }
-      new_labels.emplace_back(++max_label_);
-      labels_multimap->insert(std::pair<uint32_t, uint32_t>(*iter, max_label_));
+      (void)new_labels.emplace_back(++max_label_);
+      (void)labels_multimap->insert({*iter, max_label_});
+      (void)labels->emplace_back(label_id);
       is_new_labels = true;
     }
-    labels->insert(labels->end(), new_labels.begin(), new_labels.end());
-    switch_labels->insert(switch_labels->end(), new_labels.begin(), new_labels.end());
+    (void)switch_labels->insert(switch_labels->end(), new_labels.begin(), new_labels.end());
     if (is_new_labels) {
       AnfAlgo::SetNodeAttr(kAttrLabelSwitchList, MakeValue(new_labels), node);
     }
@@ -1326,12 +1339,12 @@ class ExecuteOrderGenerator {
     auto label_id = AnfAlgo::GetNodeAttr<uint32_t>(node, kAttrLabelIndex);
     auto iter = std::find(switch_labels->begin(), switch_labels->end(), label_id);
     if (iter == switch_labels->end()) {
-      labels->emplace_back(label_id);
+      (void)labels->emplace_back(label_id);
       return;
     }
     AnfAlgo::SetNodeAttr(kAttrLabelIndex, MakeValue(++max_label_), node);
-    labels_multimap->insert(std::pair<uint32_t, uint32_t>(*iter, max_label_));
-    labels->emplace_back(max_label_);
+    (void)labels_multimap->insert({*iter, max_label_});
+    (void)labels->emplace_back(max_label_);
   }
 
   // Unfold Repeated Labels, avoid same label in labelswitches.
@@ -1376,8 +1389,8 @@ class ExecuteOrderGenerator {
       AnfAlgo::SetNodeAttr(kAttrLabelIndex, MakeValue(new_label), cnode);
       auto monad = graph_->NewValueNode(kUMonad->ToAbstract(), kUMonad);
       cnode->set_abstract(monad->abstract());
-      device::ascend::SelectKernelInfo(cnode);
-      nodes->insert(iter, cnode);
+      (void)device::ascend::SelectKernelInfo(cnode);
+      (void)nodes->insert(iter, cnode);
     }
   }
 
@@ -1447,13 +1460,13 @@ class ExecuteOrderGenerator {
     for (auto &graph : all_graphs) {
       auto out = graph->get_return();
       MS_EXCEPTION_IF_NULL(out);
-      search_list->insert(out->cast<CNodePtr>());
+      (void)search_list->insert(out->cast<CNodePtr>());
       auto nodes = TopoSort(out);
       for (auto &node : nodes) {
         MS_EXCEPTION_IF_NULL(node);
         auto cnode = node->cast<CNodePtr>();
         if (cnode != nullptr) {
-          all_nodes.insert(cnode);
+          (void)all_nodes.insert(cnode);
         }
       }
     }
@@ -1467,7 +1480,7 @@ class ExecuteOrderGenerator {
     return input;
   }
 
-  void RemoveSameInputsAssigns(std::vector<CNodePtr> *exec_order) {
+  void RemoveSameInputsAssigns(std::vector<CNodePtr> *exec_order) const {
     for (auto iter = exec_order->begin(); iter != exec_order->end();) {
       auto &node = *iter;
       auto &inputs = node->inputs();
@@ -1557,11 +1570,11 @@ class ExecuteOrderGenerator {
     auto ref_map = graph_->GetRefMap();
     std::multimap<AnfNodePtr, std::tuple<size_t, AnfNodePtr, size_t>> ref_multimap;
     std::set<AnfNodePtr> root_inputs(graph_->inputs().begin(), graph_->inputs().end());
-    std::transform(ref_map.begin(), ref_map.end(), std::inserter(ref_multimap, ref_multimap.end()),
-                   [](const std::pair<std::pair<AnfNodePtr, size_t>, std::pair<AnfNodePtr, size_t>> &p)
-                     -> std::pair<AnfNodePtr, std::tuple<size_t, AnfNodePtr, size_t>> {
-                     return {p.first.first, {p.first.second, p.second.first, p.second.second}};
-                   });
+    (void)std::transform(ref_map.begin(), ref_map.end(), std::inserter(ref_multimap, ref_multimap.end()),
+                         [](const std::pair<std::pair<AnfNodePtr, size_t>, std::pair<AnfNodePtr, size_t>> &p)
+                           -> std::pair<AnfNodePtr, std::tuple<size_t, AnfNodePtr, size_t>> {
+                           return {p.first.first, {p.first.second, p.second.first, p.second.second}};
+                         });
     auto validate_ref_parameter = [](AnfNodePtr node) -> AnfNodePtr {
       if (node->isa<CNode>() && AnfAlgo::CheckPrimitiveType(node, prim::KPrimTransData)) {
         auto cnode = node->cast<CNodePtr>();
@@ -1587,7 +1600,7 @@ class ExecuteOrderGenerator {
     for (auto &node : search_list) {
       std::set<AnfNodePtr> refed_parameters;
       for (auto [iter, end] = ref_multimap.equal_range(node); iter != end; ++iter) {
-        refed_parameters.insert(validate_ref_parameter(std::get<1>(iter->second)));
+        (void)refed_parameters.insert(validate_ref_parameter(std::get<1>(iter->second)));
       }
       for (auto &in : node->inputs()) {
         auto visit_node = AnfAlgo::VisitKernelWithReturnType(in, 0).first;

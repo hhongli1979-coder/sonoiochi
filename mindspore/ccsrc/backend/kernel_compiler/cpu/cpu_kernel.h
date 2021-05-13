@@ -70,6 +70,7 @@ enum OperateType {
   REALDIV,
   FLOORDIV,
   MOD,
+  FLOORMOD,
   NEG,
   LESS,
   ASSIGNADD,
@@ -112,6 +113,8 @@ enum OperateType {
   ASINHGRAD,
   ACOSHGRAD,
   ATAN2,
+  RINT,
+  ROUND,
 };
 
 class CPUKernel : public kernel::KernelMod {

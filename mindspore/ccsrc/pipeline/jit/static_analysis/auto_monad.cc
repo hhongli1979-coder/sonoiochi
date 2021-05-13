@@ -67,7 +67,7 @@ AnfNodePtr AddMonadParameter(const FuncGraphPtr &func_graph, const std::string &
   // If io monad parameter added before u monad parameter, should insert u monad before io monad in parameters
   if (io_monad_location != params_size && abs->isa<abstract::AbstractUMonad>()) {
     std::vector<AnfNodePtr> params = func_graph->parameters();
-    params.insert(params.begin() + io_monad_location, para);
+    (void)params.insert(params.begin() + SizeToInt(io_monad_location), para);
     func_graph->set_parameters(params);
   } else {
     func_graph->add_parameter(para);
@@ -217,7 +217,7 @@ class SccFinder {
   explicit SccFinder(FuncGraphPtr root) : root_(root) {}
   ~SccFinder() = default;
   void Run() { (void)Search(root_); }
-  const SccMap &scc_map() { return scc_map_; }
+  const SccMap &scc_map() const { return scc_map_; }
 
  private:
   // Save state of a func graph.
@@ -592,6 +592,10 @@ class SideEffectFinder {
     if (func_graph != nullptr) {
       return TraceTupleEffectInfo(func_graph->output(), tuple_indexes);
     }
+    // Tuple returned from a Switch call.
+    if (cnode->size() == 1 && IsPrimitiveCNode(cnode->input(0), prim::kPrimSwitch)) {
+      return TraceTupleFromSwitch(cnode->input(0)->cast<CNodePtr>(), *tuple_indexes);
+    }
     // Tuple is returned from J().
     //   %1 = J(primal)
     //   tuple = %1(args)
@@ -602,6 +606,18 @@ class SideEffectFinder {
     // Rare case.
     MS_LOG(WARNING) << "Tuple untraceable from: " << cnode->DebugString(2);
     return {EffectInfo::kDetected, false, false, false};
+  }
+
+  // Trace effect info from a Switch node that output is a tuple.
+  EffectInfo TraceTupleFromSwitch(const CNodePtr &switch_cnode, const std::stack<int64_t> &tuple_indexes) {
+    auto branches = GetSwitchBranches(switch_cnode);
+    EffectInfo info = {EffectInfo::kDetected, false, false, false};
+    for (auto &branch : branches) {
+      auto tuple_indexes_copy = tuple_indexes;
+      EffectInfo branch_info = TraceTupleEffectInfo(branch->output(), &tuple_indexes_copy);
+      info.Merge(branch_info);
+    }
+    return info;
   }
 
   // Setup all branches according the effect info.
@@ -861,7 +877,7 @@ class SideEffectFinder {
   const SccPtr &GetScc(const FuncGraphPtr &func_graph) const {
     auto found = scc_map_.find(func_graph);
     if (found == scc_map_.end()) {
-      MS_LOG(EXCEPTION) << "SCC not found for " << func_graph->ToString() << "." << func_graph->debug_info()->get_id();
+      MS_LOG(EXCEPTION) << "SCC not found for " << func_graph->ToString();
     }
     return found->second;
   }

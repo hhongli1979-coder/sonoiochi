@@ -18,15 +18,37 @@
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_REORDER_OPS_H_
 
 #include <memory>
+#include <vector>
+#include <string>
 #include "backend/optimizer/common/pass.h"
 
 namespace mindspore {
 namespace opt {
+struct NodeIOInfo {
+  std::vector<std::string> inputs_format;
+  std::vector<std::string> outputs_format;
+  std::vector<TypeId> inputs_type;
+  std::vector<TypeId> outputs_type;
+};
+
 class ReorderOps : public Pass {
  public:
   ReorderOps() : Pass("reorder_ops") {}
   ~ReorderOps() override = default;
   bool Run(const FuncGraphPtr &func_graph) override;
+
+ private:
+  void SetTypeInsensitiveNodeInputs(const CNodePtr &node, const std::vector<size_t> &indexes,
+                                    const std::vector<AnfNodePtr> &new_input_in_indexes,
+                                    std::vector<AnfNodePtr> *new_inputs);
+  void SetTypeInsensitiveNodeInputsInfo(const CNodePtr &node, const std::vector<size_t> &indexes,
+                                        const std::vector<AnfNodePtr> &input_at_indexes, NodeIOInfo *new_inputs_info,
+                                        bool from_input);
+  bool ReorderTypeInsensitiveCastDown(const FuncGraphPtr &func_graph, const FuncGraphManagerPtr &mng,
+                                      const CNodePtr &node);
+  bool ReorderCastUpTypeInsensitive(const FuncGraphPtr &func_graph, const FuncGraphManagerPtr &mng,
+                                    const CNodePtr &node);
+  bool ReorderCastTypeInsensitive(const FuncGraphPtr &func_graph);
 };
 using ReorderOpsPtr = std::shared_ptr<ReorderOps>;
 }  // namespace opt

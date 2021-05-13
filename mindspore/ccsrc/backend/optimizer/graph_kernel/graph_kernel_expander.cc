@@ -50,16 +50,22 @@ std::vector<PrimitivePtr> GetExpandOps() {
     prim::kPrimLayerNorm,
     prim::kPrimLayerNormGrad,
     prim::kPrimExpandDims,
-#if ENABLE_D
+    prim::kPrimBiasAddGrad,
+    prim::kPrimGeLU,
+    prim::kPrimSoftmax,
+    prim::kPrimLogSoftmax,
+    prim::kPrimLogSoftmaxGrad,
     prim::kPrimTile,
+#if ENABLE_D
     prim::kPrimSqrtGrad,
     prim::kPrimClipByNormNoDivSum,
     prim::kLambApplyOptimizerAssign,
     prim::kLambApplyWeightAssign,
+    prim::kSoftmaxGradExt,
+    prim::kSquareSumV1,
+    prim::kFusedMulAdd,
 #elif ENABLE_GPU
     prim::kPrimBiasAdd,
-    prim::kPrimBiasAddGrad,
-    prim::kPrimGeLU,
     prim::kPrimFusedAdam,
     prim::kPrimFusedAdamWeightDecay,
     prim::kPrimBatchNorm,
@@ -69,7 +75,6 @@ std::vector<PrimitivePtr> GetExpandOps() {
     prim::kPrimMinimumGrad,
     prim::kPrimDropout,
     prim::kPrimDropoutGrad,
-    prim::kPrimSoftmax,
     prim::kPrimRelu,
     prim::kPrimReluGrad,
     prim::kPrimSigmoid,
@@ -115,8 +120,7 @@ FuncGraphPtr DefaultExpander::CreateExpandFuncGraph(const CNodePtr &node) {
     return nullptr;
   }
   // decode json to func_graph.
-  std::vector<AnfNodePtr> ori_inputs(node->inputs().begin() + 1, node->inputs().end());
-  return JsonDescToAnf(kernel_desc_str, ori_inputs);
+  return JsonDescToAnf(kernel_desc_str);
 }
 
 void DefaultExpander::EliminateRedundantParameters(const FuncGraphPtr &func_graph, AnfNodePtrList *inputs) {

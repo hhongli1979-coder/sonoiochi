@@ -66,13 +66,14 @@ bool GetGraphKernelGetitemList(const FuncGraphManagerPtr &mng, const AnfNodePtr 
   auto output_num = output->cast<CNodePtr>()->size() - 1;
   getitem_list->clear();
   getitem_list->resize(output_num, nullptr);
-  const auto &users = mng->node_users()[node];
+  auto users = mng->node_users()[node];
   bool changed = false;
-  AnfNodePtrList user_nodes;
-  std::transform(users.begin(), users.end(), std::back_inserter(user_nodes),
-                 [](const std::pair<AnfNodePtr, int> &user) { return user.first; });
-  for (const auto &getitem : user_nodes) {
-    MS_EXCEPTION_IF_NULL(getitem);
+  for (const auto &user : users) {
+    if (!IsPrimitiveCNode(user.first, prim::kPrimTupleGetItem)) {
+      // Sometime, the user of MakeTuple is not a TupleGetItem, but a UpdateState.
+      continue;
+    }
+    auto &getitem = user.first;
     auto idx = GetIndex(getitem);
     if (idx >= output_num) {
       MS_LOG(EXCEPTION) << "Index of GetItem is out of range of MakeTuple. getitem node: " << getitem->DebugString();
@@ -122,7 +123,7 @@ bool IsSideEffectNode(const AnfNodePtr &node) {
  */
 class UnifyRepeatedOutput : public Pass {
  public:
-  bool Run(const FuncGraphPtr &func_graph) {
+  bool Run(const FuncGraphPtr &func_graph) override {
     auto mng = func_graph->manager();
     MS_EXCEPTION_IF_NULL(mng);
     auto todos = FindGraphKernelsWithMultiOutput(func_graph);
@@ -155,7 +156,8 @@ class UnifyRepeatedOutput : public Pass {
     index_map_.resize(outputs.size());
     bool found = false;
     for (size_t i = 0; i < outputs.size(); ++i) {
-      index_map_[i] = std::find(outputs.begin(), outputs.begin() + i, outputs[i]) - outputs.begin();
+      index_map_[i] =
+        static_cast<size_t>(std::find(outputs.begin(), outputs.begin() + i, outputs[i]) - outputs.begin());
       if (index_map_[i] != i) {
         found = true;
       }
@@ -183,7 +185,7 @@ class UnifyRepeatedOutput : public Pass {
  */
 class UnifyRepeatedGetitem : public Pass {
  public:
-  bool Run(const FuncGraphPtr &func_graph) {
+  bool Run(const FuncGraphPtr &func_graph) override {
     auto mng = func_graph->manager();
     MS_EXCEPTION_IF_NULL(mng);
     auto todos = FindGraphKernelsWithMultiOutput(func_graph);
@@ -210,7 +212,7 @@ bool EliminateRedundantOutput::Run(const FuncGraphPtr &func_graph) {
   return changed;
 }
 
-void EliminateHangingOutput::UpdateGetitemIndex(const AnfNodePtr &getitem, size_t offset) {
+void EliminateHangingOutput::UpdateGetitemIndex(const AnfNodePtr &getitem, size_t offset) const {
   if (offset == 0) return;
   MS_EXCEPTION_IF_NULL(getitem);
   auto index = GetIndex(getitem);

@@ -18,8 +18,11 @@
 #define MINDSPORE_LITE_SRC_KERNEL_DEV_DELEGATE_REGISTRY_H_
 
 #include <string>
-#include <unordered_map>
+#include <map>
+#include <mutex>
+#include <set>
 #include "src/kernel_interface.h"
+#include "include/model.h"
 
 namespace mindspore {
 namespace lite {
@@ -29,13 +32,25 @@ class KernelInterfaceRegistry {
     static KernelInterfaceRegistry instance;
     return &instance;
   }
-
-  int Reg(const std::string &vendor, const int &op_type, kernel::KernelInterfaceCreator creator);
+  bool CheckReg(const lite::Model::Node *node);
+  kernel::KernelInterface *GetKernelInterface(const std::string &provider, const schema::Primitive *primitive);
+  int CustomReg(const std::string &provider, const std::string &op_type, kernel::KernelInterfaceCreator creator);
+  int Reg(const std::string &provider, int op_type, kernel::KernelInterfaceCreator creator);
+  std::set<std::string> AllProviders();
+  virtual ~KernelInterfaceRegistry();
 
  private:
   KernelInterfaceRegistry() = default;
+  kernel::KernelInterface *GetCacheInterface(const std::string &provider, int op_type);
+  kernel::KernelInterface *GetCustomCacheInterface(const std::string &provider, const std::string &type);
 
-  std::unordered_map<size_t, kernel::KernelInterfaceCreator *> kernel_interfaces_;
+  std::mutex mutex_;
+  // key: provider
+  std::map<std::string, kernel::KernelInterfaceCreator *> kernel_creators_;
+  std::map<std::string, std::map<int, kernel::KernelInterface *>> kernel_interfaces_;
+  // key: provider        key: custom type
+  std::map<std::string, std::map<std::string, kernel::KernelInterfaceCreator>> custom_creators_;
+  std::map<std::string, std::map<std::string, kernel::KernelInterface *>> custom_kernels_;
 };
 }  // namespace lite
 }  // namespace mindspore

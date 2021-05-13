@@ -327,6 +327,13 @@ void Tensor::FreeData() {
   }
 }
 
+void *Tensor::ReallocData() {
+  if (this->data_ != nullptr) {
+    FreeData();
+  }
+  return this->MutableData();
+}
+
 void *Tensor::MutableData() {
   if (this->root_tensor_ != nullptr) {
     if (this->root_tensor_ != this && this->root_tensor_->data_ == nullptr) {
@@ -347,6 +354,8 @@ void *Tensor::MutableData() {
   Prepare();
   return this->data_;
 }
+
+void Tensor::IncRefCount() { ++ref_count_; }
 
 void Tensor::DecRefCount() {
   if (this->IsConst() || this->IsGraphInput()) {

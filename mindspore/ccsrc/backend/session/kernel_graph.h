@@ -45,7 +45,6 @@ class KernelGraph : public FuncGraph {
     executable_ = true;
     summary_node_exist_ = false;
     stream_distinction_label_ = kInvalidDistincLabel;
-    extra_param_tensor_ = {};
   }
 
   KernelGraph(const KernelGraph &graph) : FuncGraph(graph) {
@@ -72,6 +71,7 @@ class KernelGraph : public FuncGraph {
     parent_graph_ = graph.parent_graph_;
     start_label_ = graph.start_label_;
     end_goto_ = graph.end_goto_;
+    internal_parameters_to_front_map_ = graph.internal_parameters_to_front_map_;
     front_to_internal_outputs_map_ = graph.front_to_internal_outputs_map_;
     internal_outputs_to_front_map_ = graph.internal_outputs_to_front_map_;
     internal_outputs_tensor_map_ = graph.internal_outputs_tensor_map_;
@@ -90,7 +90,6 @@ class KernelGraph : public FuncGraph {
     first_step_ = graph.first_step_;
     has_optimizer_ = graph.has_optimizer_;
     is_dynamic_shape_ = graph.is_dynamic_shape_;
-    extra_param_tensor_ = graph.extra_param_tensor_;
   }
 
   ~KernelGraph() override;
@@ -201,6 +200,7 @@ class KernelGraph : public FuncGraph {
                          bool unique_target = false);
   void ReplaceInternalOutput(const AnfNodePtr &node, const AnfNodePtr &new_node, int src_output_idx = -1,
                              int dst_output_idx = -1);
+  AnfNodePtr GetFrontNodeByInternalParameter(const AnfNodePtr &parameter) const;
   AnfNodePtr GetInternalOutputByFrontNode(const AnfNodePtr &front_node) const;
   bool IsInternalOutput(const AnfNodePtr &node, int output_idx = -1) const;
   bool IsUniqueTargetInternalOutput(const AnfNodePtr &node, int output_idx) const;
@@ -230,9 +230,6 @@ class KernelGraph : public FuncGraph {
     }
   }
   void RemoveNodeFromGraph(const AnfNodePtr &node);
-  // Add Param which pass callback point
-  ParameterPtr AddExtraParamAndTensor(std::string param_name, int32_t value);
-  const std::vector<std::pair<ParameterPtr, tensor::TensorPtr>> GetExtraParamAndTensor() { return extra_param_tensor_; }
   void UpdateGraphDynamicAttr();
   bool is_dynamic_shape() const { return is_dynamic_shape_; }
   void SetOptimizerFlag();
@@ -292,6 +289,9 @@ class KernelGraph : public FuncGraph {
   // set flag to indicate whether has multi-call.
   void set_subgraph_multi_call(bool flag) { has_subgraph_multicall_ = flag; }
 
+  bool is_all_nop_node() const { return is_all_nop_node_; }
+  void set_is_all_nop_node(bool is_all_nop_node) { is_all_nop_node_ = is_all_nop_node; }
+
  private:
   // remove value node form graph
   bool RemoveValueNodeFromGraph(const ValueNodePtr &value_node);
@@ -314,15 +314,13 @@ class KernelGraph : public FuncGraph {
   // checkout whether loop exist in graph
   void CheckLoop();
   uint32_t GetLoopNum(std::map<AnfNodePtr, size_t> none_zero_nodes);
-  void GetLoopNodesByDFS(AnfNodePtr node, uint32_t *loop_num);
+  void GetLoopNodesByDFS(const AnfNodePtr &node, uint32_t *loop_num);
 
   // members
   std::shared_ptr<std::vector<AnfNodePtr>> inputs_;
   std::vector<AnfNodePtr> child_graph_result_;
   std::vector<CNodePtr> execution_order_;
   std::vector<CNodePtr> mem_reuse_exec_order_;
-  // extra params and tensors for control flow
-  std::vector<std::pair<ParameterPtr, tensor::TensorPtr>> extra_param_tensor_;
   uint32_t graph_id_;
   uint32_t stream_distinction_label_;
 
@@ -357,6 +355,7 @@ class KernelGraph : public FuncGraph {
 
   CNodePtr start_label_;
   CNodePtr end_goto_;
+  std::unordered_map<AnfNodePtr, AnfNodePtr> internal_parameters_to_front_map_;
   std::unordered_map<AnfNodePtr, AnfNodePtr> front_to_internal_outputs_map_;
   std::unordered_map<AnfNodePtr, std::unordered_map<int, std::pair<AnfNodePtr, bool>>> internal_outputs_to_front_map_;
   std::unordered_map<AnfNodePtr, std::unordered_map<int, tensor::TensorPtr>> internal_outputs_tensor_map_;
@@ -381,6 +380,9 @@ class KernelGraph : public FuncGraph {
   // Number of labels. This is also the 'batch_num' for DavinciModel,
   // It should be 1 if no labels used for control flow.
   uint32_t label_num_ = 1;
+
+  // If all the nodes of graph is the nop node.
+  bool is_all_nop_node_{false};
 };
 }  // namespace session
 using KernelGraphPtr = std::shared_ptr<session::KernelGraph>;

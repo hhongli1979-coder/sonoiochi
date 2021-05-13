@@ -37,7 +37,7 @@ using mindspore::kernel::AddressPtr;
 
 // The kernel actor is used to receive the device tensors and control info to luanch kernel.
 // The processing flow is RunOpData/RunOpControl -> CheckLaunchCondition -> AllocateMemory
-// -> OnMemoryAllocFinish -> LaunchKernel -> SendOutput -> FreeMemory.
+// -> OnMemoryAllocFinish -> LaunchKernel -> FreeMemory -> SendOutput.
 class KernelActor : public MemoryInterfaceActor {
  public:
   KernelActor(std::string name, CNodePtr kernel, const DeviceContext *device_context, const AID memory_manager_aid)
@@ -97,6 +97,9 @@ class KernelActor : public MemoryInterfaceActor {
   std::vector<DeviceTensor *> input_device_tensors_;
   std::vector<DeviceTensor *> output_device_tensors_;
   std::vector<DeviceTensor *> workspace_device_tensors_;
+
+  // The output result arrows of graph output.
+  std::vector<OpArrowPtr> output_result_arrows_;
 };
 
 using KernelActorPtr = std::shared_ptr<KernelActor>;

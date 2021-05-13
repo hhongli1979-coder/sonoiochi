@@ -23,8 +23,8 @@
 #include "include/errorcode.h"
 #include "include/train/train_loop.h"
 #include "include/train/metrics.h"
-#include "include/datasets.h"
-#include "include/iterator.h"
+#include "include/dataset/datasets.h"
+#include "include/dataset/iterator.h"
 #include "src/common/log_adapter.h"
 
 namespace mindspore {
@@ -34,7 +34,7 @@ class TrainLoop : virtual public session::TrainLoop {
  public:
   explicit TrainLoop(session::TrainSession *session) : train_session_(session) {}
 
-  session::TrainSession *train_session() override { return train_session_; }
+  const session::TrainSession *train_session() override { return train_session_; }
 
   int Reset() override {
     epoch_ = 0;

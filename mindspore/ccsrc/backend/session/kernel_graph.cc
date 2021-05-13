@@ -339,7 +339,7 @@ std::vector<CNodePtr> KernelGraph::SortStartLabelAndEndGoto() {
   return re_order;
 }
 
-void KernelGraph::GetLoopNodesByDFS(AnfNodePtr node, uint32_t *loop_num) {
+void KernelGraph::GetLoopNodesByDFS(const AnfNodePtr &node, uint32_t *loop_num) {
   MS_EXCEPTION_IF_NULL(node);
   auto node_input_it = node_input_edges_.find(node);
   if (node_input_it == node_input_edges_.end()) {
@@ -349,7 +349,7 @@ void KernelGraph::GetLoopNodesByDFS(AnfNodePtr node, uint32_t *loop_num) {
   if (*loop_num != 0) {
     return;
   }
-  visited_nodes_.insert(node);
+  (void)visited_nodes_.insert(node);
   for (auto input_edge : node_input_edges_[node]) {
     size_t input_num = node_input_num_[input_edge.first];
     if (input_num == 0) {
@@ -387,8 +387,8 @@ void KernelGraph::GetLoopNodesByDFS(AnfNodePtr node, uint32_t *loop_num) {
 
 uint32_t KernelGraph::GetLoopNum(std::map<AnfNodePtr, size_t> none_zero_nodes) {
   uint32_t loop_num = 0;
-  for (auto iter = none_zero_nodes.begin(); iter != none_zero_nodes.end(); iter++) {
-    auto node = iter->first;
+  for (auto iter : none_zero_nodes) {
+    auto node = iter.first;
     MS_EXCEPTION_IF_NULL(node);
     if (node_input_num_[node] == 0) {
       continue;
@@ -1109,6 +1109,14 @@ void KernelGraph::ReplaceInternalOutput(const AnfNodePtr &node, const AnfNodePtr
   }
 }
 
+AnfNodePtr KernelGraph::GetFrontNodeByInternalParameter(const AnfNodePtr &parameter) const {
+  const auto &iter = internal_parameters_to_front_map_.find(parameter);
+  if (iter != internal_parameters_to_front_map_.end()) {
+    return iter->second;
+  }
+  return nullptr;
+}
+
 AnfNodePtr KernelGraph::GetInternalOutputByFrontNode(const AnfNodePtr &front_node) const {
   auto iter = front_to_internal_outputs_map_.find(front_node);
   if (iter != front_to_internal_outputs_map_.end()) {
@@ -1184,33 +1192,6 @@ void KernelGraph::RemoveNodeFromGraph(const AnfNodePtr &node) {
       (void)graph_value_nodes_.erase(node->cast<ValueNodePtr>());
     }
   }
-}
-
-ParameterPtr KernelGraph::AddExtraParamAndTensor(std::string param_name, int32_t value) {
-  ParameterPtr param;
-  ShapeVector shp = {1};
-  tensor::TensorPtr tensor_ptr = std::make_shared<tensor::Tensor>(kInt32->type_id(), shp);
-  MS_EXCEPTION_IF_NULL(tensor_ptr);
-  mindspore::abstract::AbstractBasePtr paremeter_abstract_ptr = tensor_ptr->ToAbstract();
-  ParameterPtr new_param = std::make_shared<Parameter>(shared_from_this()->cast<KernelGraphPtr>());
-  MS_EXCEPTION_IF_NULL(new_param);
-  new_param->set_name(param_name);
-  new_param->set_abstract(paremeter_abstract_ptr);
-  param = NewParameter(new_param);
-  // ensure alloc mem for this param
-  std::vector<AnfNodePtr> *mute_inputs = MutableInputs();
-  MS_EXCEPTION_IF_NULL(mute_inputs);
-  mute_inputs->push_back(param);
-
-  tensor::TensorPtr data_tensor_ptr = std::make_shared<tensor::Tensor>(kInt32->type_id(), shp);
-  MS_EXCEPTION_IF_NULL(data_tensor_ptr);
-  int32_t *val = nullptr;
-  val = static_cast<int32_t *>(data_tensor_ptr->data_c());
-  *val = value;
-
-  extra_param_tensor_.push_back(std::make_pair(param, data_tensor_ptr));
-  MS_LOG(INFO) << "Create new param: " << param->DebugString();
-  return param;
 }
 
 void KernelGraph::UpdateGraphDynamicAttr() {

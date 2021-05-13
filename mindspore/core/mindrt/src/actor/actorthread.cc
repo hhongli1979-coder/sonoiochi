@@ -50,7 +50,7 @@ ActorThread::ActorThread() : readyActors(), workers() {
       threadName.resize(MAXTHREADNAMELEN);
     }
   } else {
-    threadName = "HARES_MINDRT_ACT";
+    threadName = "MINDRT_ACT";
   }
 
   maxThreads_ = GetMaxThreadCount();
@@ -59,17 +59,25 @@ ActorThread::ActorThread() : readyActors(), workers() {
 ActorThread::~ActorThread() {}
 void ActorThread::AddThread(int threadCount) {
   std::unique_lock<std::mutex> lock(initLock_);
-  for (int i = 0; i < threadCount; ++i) {
+  int threadsNeed = threadCount - (workers.size() - threadsInUse_);
+  for (int i = 0; i < threadsNeed; ++i) {
     if (workers.size() >= maxThreads_) {
       MS_LOG(DEBUG) << "threads number in mindrt reach upper limit. maxThreads:" << maxThreads_;
       break;
     }
     std::unique_ptr<std::thread> worker(new (std::nothrow) std::thread(&ActorThread::Run, this));
-    BUS_OOM_EXIT(worker);
+    MINDRT_OOM_EXIT(worker)
 
     workers.push_back(std::move(worker));
+    threadsInUse_ += 1;
   }
 }
+
+void ActorThread::TerminateThread(int threadCount) {
+  // temp scheme, not actually terminate the threads when current session destructs
+  threadsInUse_ -= threadCount;
+}
+
 void ActorThread::Finalize() {
   MS_LOG(INFO) << "Actor's threads are exiting.";
   // terminate all thread; enqueue nullptr actor to terminate;
