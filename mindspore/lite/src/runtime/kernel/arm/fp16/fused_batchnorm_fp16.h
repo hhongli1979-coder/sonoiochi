@@ -28,7 +28,11 @@ class FusedBatchnormFp16CPUKernel : public FusedBatchnormCPUKernel {
       : FusedBatchnormCPUKernel(parameter, inputs, outputs, ctx) {}
   virtual ~FusedBatchnormFp16CPUKernel() {}
 
-  virtual int DoExecute(int task_id);
+  int DoExecute(int task_id) override;
+  int Eval() override;
+
+ protected:
+  void CalcMeanVar();
 };
 }  // namespace mindspore::kernel
 

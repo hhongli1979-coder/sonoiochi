@@ -25,6 +25,33 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_FusedBatchNorm;
 
 namespace mindspore::kernel {
+
+void FusedBatchnormFp16CPUKernel::CalcMeanVar() {
+  auto param = reinterpret_cast<BatchNormParameter *>(op_parameter_);
+  float16_t *in = static_cast<float16_t *>(in_tensors_[0]->MutableData());
+  float16_t *scale = static_cast<float16_t *>(in_tensors_[1]->MutableData());
+  float16_t *offset = static_cast<float16_t *>(in_tensors_[2]->MutableData());
+  float16_t *current_mean = static_cast<float16_t *>(mean_);
+  float16_t *current_var = static_cast<float16_t *>(variance_);
+  float16_t *save_mean = static_cast<float16_t *>(in_tensors_[3]->MutableData());
+  float16_t *save_variance = static_cast<float16_t *>(in_tensors_[4]->MutableData());
+
+  std::fill(current_mean, current_mean + in_tensors_[3]->ElementsNum(), 0.f);
+  std::fill(current_var, current_var + in_tensors_[4]->ElementsNum(), 0.f);
+  FusedBatchNormFp16MeanVar(in, current_mean, current_var, param, save_mean, save_variance);
+
+  memcpy(out_tensors_.at(1)->MutableData(), scale, out_tensors_.at(1)->Size());
+  memcpy(out_tensors_.at(2)->MutableData(), offset, out_tensors_.at(2)->Size());
+  memcpy(out_tensors_.at(3)->MutableData(), current_mean, out_tensors_.at(3)->Size());
+  memcpy(out_tensors_.at(4)->MutableData(), current_var, out_tensors_.at(4)->Size());
+
+  // Copy to local variables
+  memcpy(scale_, scale, in_tensors_[1]->Size());
+  memcpy(offset_, offset, in_tensors_[2]->Size());
+
+  trained_ = true;  // trained at least once
+}
+
 int FusedBatchnormFp16CPUKernel::DoExecute(int task_id) {
   auto param = reinterpret_cast<BatchNormParameter *>(op_parameter_);
   MS_ASSERT(param);
@@ -65,6 +92,9 @@ int FusedBatchnormFp16CPUKernel::DoExecute(int task_id) {
     Float32ToFloat16(reinterpret_cast<float *>(variance->MutableData()), reinterpret_cast<float16_t *>(variance_fp16),
                      variance->ElementsNum());
 
+    if (IsTrain() && is_trainable() && in_tensors_.size() >= 5) {
+      CalcMeanVar();
+    }
     FusedBatchNormFp16(input_fp16, scale_fp16, offset_fp16, mean_fp16, variance_fp16, param, task_id, output_fp16);
 
     Float16ToFloat32(reinterpret_cast<float16_t *>(output_fp16), reinterpret_cast<float *>(output),
@@ -77,8 +107,29 @@ int FusedBatchnormFp16CPUKernel::DoExecute(int task_id) {
     context_->allocator->Free(output_fp16);
     return RET_OK;
   }
+
+  if (IsTrain() && is_trainable() && in_tensors_.size() >= 5) {
+    CalcMeanVar();
+  }
   FusedBatchNormFp16(in_tensors_.at(0)->MutableData(), scale_, offset_, mean_, variance_, param, task_id,
                      out_tensors_.at(0)->MutableData());
+  return RET_OK;
+}
+
+int FusedBatchnormFp16CPUKernel::Eval() {
+  LiteKernel::Eval();
+  if (trained_) {
+    float16_t *save_mean = static_cast<float16_t *>(in_tensors_.at(3)->MutableData());
+    float16_t *save_var = static_cast<float16_t *>(in_tensors_.at(4)->MutableData());
+    float16_t *scale = static_cast<float16_t *>(in_tensors_.at(1)->MutableData());
+    float16_t *bias = static_cast<float16_t *>(in_tensors_.at(2)->MutableData());
+
+    // Copy to local variables
+    memcpy(scale_, scale, in_tensors_.at(1)->Size());
+    memcpy(offset_, bias, in_tensors_.at(2)->Size());
+    memcpy(mean_, save_mean, in_tensors_.at(3)->Size());
+    memcpy(variance_, save_var, in_tensors_.at(4)->Size());
+  }
   return RET_OK;
 }
 }  // namespace mindspore::kernel

@@ -73,6 +73,7 @@ int BatchnormFp16CPUKernel::Run() {
 
 int BatchnormFp16CPUKernel::DoExecute(int task_id) {
   auto param = reinterpret_cast<BatchNormParameter *>(op_parameter_);
+  std::cout << "BatchnormFp16CPUKernel::DoExecute epsilon: " << param->epsilon_ << std::endl;
   BatchNormFp16(input_, mean_, variance_, param, task_id, output_);
   return RET_OK;
 }
