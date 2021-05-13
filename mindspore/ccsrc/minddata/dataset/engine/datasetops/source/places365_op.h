@@ -110,6 +110,13 @@ class Places365Op : public ParallelOp, public RandomAccessOp {
       builder_small_ = small;
       return *this;
     }
+    // Setter method
+    // @param const std::string &usage
+    // @return
+    Builder &SetDecode(bool decode) {
+      builder_decode_ = decode;
+      return *this;
+    }
 
 
     // Check validity of input args
@@ -125,6 +132,7 @@ class Places365Op : public ParallelOp, public RandomAccessOp {
     std::string builder_dir_;
     std::string builder_usage_;
     bool builder_small_;
+    bool builder_decode_;
     int32_t builder_num_workers_;
     int32_t builder_rows_per_buffer_;
     int32_t builder_op_connector_size_;
@@ -140,7 +148,7 @@ class Places365Op : public ParallelOp, public RandomAccessOp {
   // @param int32_t queue_size - connector queue size
   // @param std::unique_ptr<DataSchema> data_schema - the schema of the mnist dataset
   // @param td::unique_ptr<Sampler> sampler - sampler tells Places365Op what to read
-  Places365Op(const std::string &root, const std::string &split, bool small, int32_t num_workers, int32_t rows_per_buffer, 
+  Places365Op(const std::string &root, const std::string &split, bool small, bool decode, int32_t num_workers, int32_t rows_per_buffer, 
           int32_t queue_size, std::unique_ptr<DataSchema> data_schema, std::shared_ptr<SamplerRT> sampler);
 
   // Destructor.
@@ -171,7 +179,7 @@ class Places365Op : public ParallelOp, public RandomAccessOp {
   // @param dir path to the MNIST directory
   // @param count output arg that will hold the minimum of the actual dataset size and numSamples
   // @return
-  static Status CountTotalRows(const std::string &dir, const std::string &usage, const bool small, int64_t *count);
+  static Status CountTotalRows(const std::string &dir, const std::string &usage, const bool small, const bool decode, int64_t *count);
 
   // Op name getter
   // @return Name of the current Op
@@ -187,7 +195,7 @@ class Places365Op : public ParallelOp, public RandomAccessOp {
   // @param ImageLabelPair pair - <imagefile,label>
   // @param TensorRow row - image & label read into this tensor row
   // @return Status The status code returned
-  Status LoadTensorRow(row_id_type row_id, const Places365LabelPair &places_pair, TensorRow *row);
+  Status LoadTensorRow(row_id_type row_id, TensorRow *row);
 
   // @param const std::vector<int64_t> &keys - keys in ioblock
   // @param std::unique_ptr<DataBuffer> db
@@ -205,7 +213,7 @@ class Places365Op : public ParallelOp, public RandomAccessOp {
 
   // Parse all mnist dataset files
   // @return Status The status code returned
-  Status ParsePlaces365Data();
+  Status GetPlaces365DataTensor(uint32_t index, std::shared_ptr<Tensor> *image_tensor);
 
   // Read all files in the directory
   // @return Status The status code returned
@@ -214,6 +222,8 @@ class Places365Op : public ParallelOp, public RandomAccessOp {
   // Called first when function is called
   // @return Status The status code returned
   Status LaunchThreadsAndInitOp();
+
+  Status PrintDebug(std::string name);
 
 
 
@@ -234,12 +244,13 @@ class Places365Op : public ParallelOp, public RandomAccessOp {
   const std::string root_; // directory of image folder
   const std::string split_; // can only be "train-challenge", "train-standard" or "val"
   const bool small_;
+  const bool decode_;
 
   std::map<std::string, int> categorie2id_;
 
   std::vector<std::pair<std::string, uint32_t>> image_path_label_pairs_;
 
-  std::vector<Places365LabelPair> image_label_pairs_;
+  // std::vector<Places365LabelPair> image_label_pairs_;
 
 };
 }  // namespace dataset

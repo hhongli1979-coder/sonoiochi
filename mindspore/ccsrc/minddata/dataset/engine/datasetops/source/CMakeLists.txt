@@ -6,6 +6,7 @@ set(DATASET_ENGINE_DATASETOPS_SOURCE_SRC_FILES
     io_block.cc
     image_folder_op.cc
     mnist_op.cc
+    places365_op.cc
     coco_op.cc
     cifar_op.cc
     random_data_op.cc

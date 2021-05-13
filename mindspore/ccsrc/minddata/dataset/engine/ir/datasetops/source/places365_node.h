@@ -29,7 +29,7 @@ namespace dataset {
 class Places365Node : public MappableSourceNode {
  public:
   /// \brief Constructor
-  Places365Node(std::string dataset_dir, std::string usage, bool small, std::shared_ptr<SamplerObj> sampler,
+  Places365Node(std::string dataset_dir, std::string usage, bool small, bool decode, std::shared_ptr<SamplerObj> sampler,
             std::shared_ptr<DatasetCache> cache);
 
   /// \brief Destructor
@@ -73,6 +73,7 @@ class Places365Node : public MappableSourceNode {
   const std::string &DatasetDir() const { return dataset_dir_; }
   const std::string &Usage() const { return usage_; }
   const bool Small() const { return small_; }
+  const bool Decode() const { return decode_; }
 
   /// \brief Get the arguments of node
   /// \param[out] out_json JSON string of all attributes
@@ -90,6 +91,7 @@ class Places365Node : public MappableSourceNode {
   std::string dataset_dir_;
   std::string usage_;
   bool small_;
+  bool decode_;
   std::shared_ptr<SamplerObj> sampler_;
 };
 

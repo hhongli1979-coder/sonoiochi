@@ -3094,16 +3094,18 @@ class Places365Dataset(MappableDataset):
     """
 
     @check_places365_dataset
-    def __init__(self, dataset_dir, usage=None, small=False, num_samples=None, num_parallel_workers=None, shuffle=None, sampler=None,
+    def __init__(self, dataset_dir, usage=None, small=True, decode=True, num_samples=None, num_parallel_workers=None, shuffle=None, sampler=None,
                  num_shards=None, shard_id=None, cache=None):
         super().__init__(num_parallel_workers=num_parallel_workers, sampler=sampler, num_samples=num_samples,
                          shuffle=shuffle, num_shards=num_shards, shard_id=shard_id, cache=cache)
 
-        self.dataset_dir = dataset_dir
+        self.dataset_dir = os.path.abspath(dataset_dir)
         self.usage = replace_none(usage, "train-standard")
+        self.small = small
+        self.decode = decode
 
     def parse(self, children=None):
-        return cde.Places365Node(self.dataset_dir, self.usage, self.small, self.sampler)
+        return cde.Places365Node(self.dataset_dir, self.usage, self.small, self.decode, self.sampler)
 
 
 class MindDataset(MappableDataset):

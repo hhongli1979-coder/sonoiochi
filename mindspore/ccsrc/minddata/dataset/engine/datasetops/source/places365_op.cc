@@ -15,6 +15,7 @@
  */
 #include "minddata/dataset/engine/datasetops/source/places365_op.h"
 
+#include <iostream>
 #include <fstream>
 #include <iomanip>
 #include <set>
@@ -24,6 +25,11 @@
 #include "minddata/dataset/engine/datasetops/source/sampler/sequential_sampler.h"
 #include "minddata/dataset/engine/db_connector.h"
 #include "minddata/dataset/engine/execution_tree.h"
+#ifndef ENABLE_ANDROID
+#include "minddata/dataset/kernels/image/image_utils.h"
+#else
+#include "minddata/dataset/kernels/image/lite_image_utils.h"
+#endif
 
 namespace mindspore {
 namespace dataset {
@@ -42,7 +48,7 @@ const std::map<std::pair<std::string, bool>, std::string> K_IMAGES_META = {
         {std::pair<std::string, bool>("val", true), "val_256"},
 };
 
-Places365Op::Builder::Builder() : builder_sampler_(nullptr), builder_usage_("train-standard"), builder_small_(false) {
+Places365Op::Builder::Builder() : builder_sampler_(nullptr), builder_usage_("train-standard"), builder_small_(true), builder_decode_(true) {
   std::shared_ptr<ConfigManager> cfg = GlobalContext::config_manager();
   builder_num_workers_ = cfg->num_parallel_workers();
   builder_rows_per_buffer_ = cfg->rows_per_buffer();
@@ -62,7 +68,7 @@ Status Places365Op::Builder::Build(std::shared_ptr<Places365Op> *ptr) {
   TensorShape scalar = TensorShape::CreateScalar();
   RETURN_IF_NOT_OK(builder_schema_->AddColumn(
     ColDescriptor("label", DataType(DataType::DE_UINT32), TensorImpl::kFlexible, 0, &scalar)));
-  *ptr = std::make_shared<Places365Op>(builder_dir_, builder_usage_, builder_small_, builder_num_workers_, builder_rows_per_buffer_,
+  *ptr = std::make_shared<Places365Op>(builder_dir_, builder_usage_, builder_small_, builder_decode_, builder_num_workers_, builder_rows_per_buffer_,
                                    builder_op_connector_size_, std::move(builder_schema_), std::move(builder_sampler_));
   return Status::OK();
 }
@@ -83,17 +89,17 @@ Status Places365Op::Builder::SanityCheck() {
   return err_msg.empty() ? Status::OK() : Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__, err_msg);
 }
 
-Places365Op::Places365Op(const std::string &root, const std::string &split, bool small, int32_t num_workers, int32_t rows_per_buffer, 
+Places365Op::Places365Op(const std::string &root, const std::string &split, bool small, bool decode, int32_t num_workers, int32_t rows_per_buffer, 
           int32_t queue_size, std::unique_ptr<DataSchema> data_schema, std::shared_ptr<SamplerRT> sampler)
     : ParallelOp(num_workers, queue_size, std::move(sampler)),
       root_(root),
       split_(split),
       small_(small),
+      decode_(decode),
       buf_cnt_(0),
       row_cnt_(0),
       rows_per_buffer_(rows_per_buffer),
       categorie2id_({}),
-      image_label_pairs_({}),
       image_path_label_pairs_({}),
       data_schema_(std::move(data_schema)) {
   io_block_queues_.Init(num_workers, queue_size);
@@ -196,12 +202,11 @@ Status Places365Op::WorkerEntry(int32_t worker_id) {
   RETURN_STATUS_UNEXPECTED("Unexpected nullptr received in worker.");
 }
 
-// Load 1 TensorRow (image,label) using 1 Places365LabelPair.
-Status Places365Op::LoadTensorRow(row_id_type row_id, const Places365LabelPair &places_pair, TensorRow *trow) {
+Status Places365Op::LoadTensorRow(row_id_type row_id, TensorRow *trow) {
   std::shared_ptr<Tensor> image, label;
   // make a copy of cached tensor
-  RETURN_IF_NOT_OK(Tensor::CreateFromTensor(places_pair.first, &image));
-  RETURN_IF_NOT_OK(Tensor::CreateScalar(places_pair.second, &label));
+  RETURN_IF_NOT_OK(GetPlaces365DataTensor(row_id, &image));
+  RETURN_IF_NOT_OK(Tensor::CreateScalar(image_path_label_pairs_[row_id].second, &label));
 
   (*trow) = TensorRow(row_id, {std::move(image), std::move(label)});
   // trow->setPath({image_path_[row_id], label_path_[row_id]});
@@ -213,7 +218,7 @@ Status Places365Op::LoadBuffer(const std::vector<int64_t> &keys, std::unique_ptr
   std::unique_ptr<TensorQTable> deq = std::make_unique<TensorQTable>();
   TensorRow trow;
   for (const int64_t &key : keys) {
-    RETURN_IF_NOT_OK(this->LoadTensorRow(key, image_label_pairs_[key], &trow));
+    RETURN_IF_NOT_OK(this->LoadTensorRow(key, &trow));
     deq->push_back(std::move(trow));
   }
   (*db)->set_tensor_table(std::move(deq));
@@ -250,8 +255,8 @@ Status Places365Op::InitSampler() {
 
 // Derived from RandomAccessOp
 Status Places365Op::GetClassIds(std::map<int32_t, std::vector<int64_t>> *cls_ids) const {
-  if (cls_ids == nullptr || !cls_ids->empty() || image_label_pairs_.empty()) {
-    if (image_label_pairs_.empty()) {
+  if (cls_ids == nullptr || !cls_ids->empty() || image_path_label_pairs_.empty()) {
+    if (image_path_label_pairs_.empty()) {
       RETURN_STATUS_UNEXPECTED("No image found in dataset, please check if Op read images successfully or not.");
     } else {
       RETURN_STATUS_UNEXPECTED(
@@ -259,8 +264,8 @@ Status Places365Op::GetClassIds(std::map<int32_t, std::vector<int64_t>> *cls_ids
         "it must be empty before using GetClassIds.");
     }
   }
-  for (size_t i = 0; i < image_label_pairs_.size(); ++i) {
-    (*cls_ids)[image_label_pairs_[i].second].push_back(i);
+  for (size_t i = 0; i < image_path_label_pairs_.size(); ++i) {
+    (*cls_ids)[image_path_label_pairs_[i].second].push_back(i);
   }
   for (auto &pair : (*cls_ids)) {
     pair.second.shrink_to_fit();
@@ -270,9 +275,11 @@ Status Places365Op::GetClassIds(std::map<int32_t, std::vector<int64_t>> *cls_ids
 
 Status Places365Op::LoadCategories(const std::string &category_meta_name){
     std::ifstream reader(category_meta_name);
-    CHECK_FAIL_RETURN_UNEXPECTED(reader.fail(), "File not exists!");
+    // std::cout << category_meta_name << std::endl;
+    CHECK_FAIL_RETURN_UNEXPECTED(!reader.fail(), category_meta_name + " File not exists!");
     std::string path;
     int label;
+    
     while (reader >> path >> label){
         categorie2id_.insert({path, label});
     }
@@ -281,14 +288,13 @@ Status Places365Op::LoadCategories(const std::string &category_meta_name){
 
 }
 Status Places365Op::LoadFileLists(const std::string &filelists_meta_name){
+    // std::cout << filelists_meta_name << std::endl;
     std::ifstream reader(filelists_meta_name);
-    CHECK_FAIL_RETURN_UNEXPECTED(reader.fail(), "File not exists!");
+    CHECK_FAIL_RETURN_UNEXPECTED(!reader.fail(), filelists_meta_name + " File not exists!");
     std::string path;
     int label;
     std::string folder_path = cv::utils::fs::join(root_, K_IMAGES_META.at(std::make_pair(split_, small_)));
     image_path_label_pairs_.clear();
-
-
     while (reader >> path >> label){
         image_path_label_pairs_.push_back({cv::utils::fs::join(folder_path, path), label});
     }
@@ -298,32 +304,36 @@ Status Places365Op::LoadFileLists(const std::string &filelists_meta_name){
 
 // Parse all places365 dataset files
 // @return Status The status code returned
-Status Places365Op::ParsePlaces365Data(){
-    image_label_pairs_.reserve(image_path_label_pairs_.size());
-    for (size_t i = 0; i < image_path_label_pairs_.size(); ++i) {
-        std::string file_path = image_path_label_pairs_[i].first;
-        uint32_t label = image_path_label_pairs_[i].second;
-        // cv::Mat image = cv::imread(file_path);
-        std::shared_ptr<Tensor> image_tensor;
-        RETURN_IF_NOT_OK(Tensor::CreateFromFile(file_path, &image_tensor));
-        Status rc = Decode(image_tensor, &image_tensor);
+Status Places365Op::GetPlaces365DataTensor(uint32_t index, std::shared_ptr<Tensor> *image_tensor){
+
+    std::string file_path = image_path_label_pairs_[index].first;
+
+    RETURN_IF_NOT_OK(Tensor::CreateFromFile(file_path, image_tensor));
+    if(decode_){
+        Status rc = Decode(*image_tensor, image_tensor);
         if (rc.IsError()) {
-          image = nullptr;
-          std::string err_msg = "Invalid data, failed to decode image: " + image_path.toString();
+          *image_tensor = nullptr;
+          std::string err_msg = "Invalid data, failed to decode image: " + file_path;
           return Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__, err_msg);
         }
-        image_label_pairs_.push_back({image_tensor, label});
-        // std::cout << file_path << std::endl;
     }
+
+    
+
     return Status::OK();
 }
 
 // Read all files in the directory
 // @return Status The status code returned
 Status Places365Op::WalkAllFiles(){
-
-    LoadCategories(cv::utils::fs::join(root_, K_CATEGORIES_META));
-    LoadFileLists(cv::utils::fs::join(root_, K_FILE_LIST_META.at(split_)));
+    RETURN_IF_NOT_OK(LoadCategories(cv::utils::fs::join(root_, K_CATEGORIES_META)));
+    RETURN_IF_NOT_OK(LoadFileLists(cv::utils::fs::join(root_, K_FILE_LIST_META.at(split_))));
+    num_rows_ = image_path_label_pairs_.size();
+    if (num_rows_ == 0) {
+      RETURN_STATUS_UNEXPECTED(
+        "Invalid data, no valid data matching the dataset API Places365Dataset. Please check file path or dataset API.");
+    }
+    return Status::OK();
 }
 
 // Called first when function is called
@@ -338,31 +348,27 @@ Status Places365Op::LaunchThreadsAndInitOp(){
             tree_->LaunchWorkers(num_workers_, std::bind(&Places365Op::WorkerEntry, this, std::placeholders::_1), "", id()));
     TaskManager::FindMe()->Post();
     RETURN_IF_NOT_OK(this->WalkAllFiles());
-    RETURN_IF_NOT_OK(this->ParsePlaces365Data());
     RETURN_IF_NOT_OK(this->InitSampler());  // handle shake with sampler
 
-    WalkAllFiles();
-    ParsePlaces365Data();
+
+
     return Status::OK();
 }
 
 
-Status Places365Op::CountTotalRows(const std::string &dir, const std::string &usage, const bool small, int64_t *count) {
+Status Places365Op::CountTotalRows(const std::string &dir, const std::string &usage, const bool small, const bool decode, int64_t *count) {
   // the logic of counting the number of samples is copied from ParseMnistData() and uses CheckReader()
   std::shared_ptr<Places365Op> op;
   *count = 0;
-  RETURN_IF_NOT_OK(Builder().SetDir(dir).SetUsage(usage).SetSmall(small).Build(&op));
+  RETURN_IF_NOT_OK(Builder().SetDir(dir).SetUsage(usage).SetSmall(small).SetDecode(decode).Build(&op));
 
   RETURN_IF_NOT_OK(op->WalkAllFiles());
 
   for (size_t i = 0; i < op->image_path_label_pairs_.size(); ++i) {
-
     CHECK_FAIL_RETURN_UNEXPECTED(cv::utils::fs::exists(op->image_path_label_pairs_[i].first),
                                  "Invalid data, num of images is not equal to num of labels.");
-    *count = *count + 1;
-
-
   }
+  *count = op->image_path_label_pairs_.size();
 
   return Status::OK();
 }
@@ -377,6 +383,24 @@ Status Places365Op::ComputeColMap() {
     MS_LOG(WARNING) << "Column name map is already set!";
   }
   return Status::OK();
+}
+
+Status Places365Op::PrintDebug(std::string name){
+  std::cout << "----------- In function: " << name << " ---------------" << std::endl;
+  
+  std::cout << "image_path_label_pairs_ size: " << image_path_label_pairs_.size() << std::endl;
+  
+  if(image_path_label_pairs_.size() > 0)
+    std::cout << "image_path_label_pairs_ element: " << image_path_label_pairs_[0].first << " " << image_path_label_pairs_[0].second << std::endl;
+  
+  std::cout << "categorie2id_ size: " << categorie2id_.size() << std::endl;
+  std::cout << "root_ : " << root_ << std::endl;
+  std::cout << "split_ : " << split_ << std::endl;
+  std::cout << "small_ : " << small_ << std::endl;
+  std::cout << "decode_ : " << decode_ << std::endl;
+  std::cout << "------------------------------------" << std::endl;
+  return Status::OK();
+
 }
 
 }  // namespace dataset

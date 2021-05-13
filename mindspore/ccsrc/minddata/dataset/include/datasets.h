@@ -750,6 +750,9 @@ inline std::shared_ptr<AlbumDataset> Album(const std::string &dataset_dir, const
                                         VectorStringToChar(column_names), decode, sampler, cache);
 }
 
+
+
+
 class CelebADataset : public Dataset {
  public:
   explicit CelebADataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage,
@@ -1421,14 +1424,13 @@ inline std::shared_ptr<MnistDataset> Mnist(const std::string &dataset_dir, const
 
 
 
-
 class Places365Dataset : public Dataset {
  public:
-  explicit Places365Dataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage, const bool small,
+  explicit Places365Dataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage, const bool small, const bool decode,
                         const std::shared_ptr<Sampler> &sampler, const std::shared_ptr<DatasetCache> &cache);
-  explicit Places365Dataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage, const bool small, const Sampler *sampler,
+  explicit Places365Dataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage, const bool small, const bool decode, const Sampler *sampler,
                         const std::shared_ptr<DatasetCache> &cache);
-  explicit Places365Dataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage, const bool small,
+  explicit Places365Dataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage, const bool small, const bool decode,
                         const std::reference_wrapper<Sampler> sampler, const std::shared_ptr<DatasetCache> &cache);
   ~Places365Dataset() = default;
 };
@@ -1442,10 +1444,10 @@ class Places365Dataset : public Dataset {
 ///     a `RandomSampler` will be used to randomly iterate the entire dataset (default = RandomSampler())
 /// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
 /// \return Shared pointer to the current Places365Dataset
-inline std::shared_ptr<Places365Dataset> Places365(const std::string &dataset_dir, const std::string &usage = "train-standard",
+inline std::shared_ptr<Places365Dataset> Places365(const std::string &dataset_dir, const std::string &usage, const bool small, const bool decode,
                                            const std::shared_ptr<Sampler> &sampler = std::make_shared<RandomSampler>(),
                                            const std::shared_ptr<DatasetCache> &cache = nullptr) {
-  return std::make_shared<Places365Dataset>(StringToChar(dataset_dir), StringToChar(usage), sampler, cache);
+  return std::make_shared<Places365Dataset>(StringToChar(dataset_dir), StringToChar(usage), small, decode, sampler, cache);
 }
 
 /// \brief Function to create a Places365Dataset
@@ -1455,10 +1457,10 @@ inline std::shared_ptr<Places365Dataset> Places365(const std::string &dataset_di
 /// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
 /// \return Shared pointer to the current Places365Dataset
-inline std::shared_ptr<Places365Dataset> Places365(const std::string &dataset_dir, const std::string &usage,
+inline std::shared_ptr<Places365Dataset> Places365(const std::string &dataset_dir, const std::string &usage, const bool small, const bool decode,
                                            const Sampler *sampler,
                                            const std::shared_ptr<DatasetCache> &cache = nullptr) {
-  return std::make_shared<Places365Dataset>(StringToChar(dataset_dir), StringToChar(usage), sampler, cache);
+  return std::make_shared<Places365Dataset>(StringToChar(dataset_dir), StringToChar(usage), small, decode, sampler, cache);
 }
 
 /// \brief Function to create a Places365Dataset
@@ -1468,10 +1470,10 @@ inline std::shared_ptr<Places365Dataset> Places365(const std::string &dataset_di
 /// \param[in] sampler Sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
 /// \return Shared pointer to the current Places365Dataset
-inline std::shared_ptr<Places365Dataset> Places365(const std::string &dataset_dir, const std::string &usage,
+inline std::shared_ptr<Places365Dataset> Places365(const std::string &dataset_dir, const std::string &usage, const bool small, const bool decode,
                                            const std::reference_wrapper<Sampler> sampler,
                                            const std::shared_ptr<DatasetCache> &cache = nullptr) {
-  return std::make_shared<Places365Dataset>(StringToChar(dataset_dir), StringToChar(usage), sampler, cache);
+  return std::make_shared<Places365Dataset>(StringToChar(dataset_dir), StringToChar(usage), small, decode, sampler, cache);
 }
 
 

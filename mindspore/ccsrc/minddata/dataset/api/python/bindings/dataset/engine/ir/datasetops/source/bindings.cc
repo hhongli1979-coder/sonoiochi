@@ -221,8 +221,8 @@ PYBIND_REGISTER(MnistNode, 2, ([](const py::module *m) {
 PYBIND_REGISTER(Places365Node, 2, ([](const py::module *m) {
                   (void)py::class_<Places365Node, DatasetNode, std::shared_ptr<Places365Node>>(*m, "Places365Node",
                                                                                        "to create an Places365Node")
-                    .def(py::init([](std::string dataset_dir, std::string usage, bool small, py::handle sampler) {
-                      auto places365 = std::make_shared<Places365Node>(dataset_dir, usage, small, toSamplerObj(sampler), nullptr);
+                    .def(py::init([](std::string dataset_dir, std::string usage, bool small, bool decode, py::handle sampler) {
+                      auto places365 = std::make_shared<Places365Node>(dataset_dir, usage, small, decode, toSamplerObj(sampler), nullptr);
                       THROW_IF_ERROR(places365->ValidateParams());
                       return places365;
                     }));

@@ -32,6 +32,7 @@ class SamplerObj;
 class Sampler : std::enable_shared_from_this<Sampler> {
   friend class AlbumDataset;
   friend class CelebADataset;
+  friend class Places365Dataset;
   friend class Cifar10Dataset;
   friend class Cifar100Dataset;
   friend class CLUEDataset;

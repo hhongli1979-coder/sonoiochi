@@ -99,7 +99,7 @@ def check_places365_dataset(method):
         _, param_dict = parse_user_args(method, *args, **kwargs)
 
         nreq_param_int = ['num_samples', 'num_parallel_workers', 'num_shards', 'shard_id']
-        nreq_param_bool = ['shuffle', 'small']
+        nreq_param_bool = ['shuffle', 'small', 'decode']
 
         dataset_dir = param_dict.get('dataset_dir')
         check_dir(dataset_dir)

@@ -27,13 +27,13 @@
 namespace mindspore {
 namespace dataset {
 
-Places365Node::Places365Node(std::string dataset_dir, std::string usage, bool small, std::shared_ptr<SamplerObj> sampler,
+Places365Node::Places365Node(std::string dataset_dir, std::string usage, bool small, bool decode, std::shared_ptr<SamplerObj> sampler,
                      std::shared_ptr<DatasetCache> cache)
-    : MappableSourceNode(std::move(cache)), dataset_dir_(dataset_dir), usage_(usage), small_(small), sampler_(sampler) {}
+    : MappableSourceNode(std::move(cache)), dataset_dir_(dataset_dir), usage_(usage), small_(small), decode_(decode), sampler_(sampler) {}
 
 std::shared_ptr<DatasetNode> Places365Node::Copy() {
   std::shared_ptr<SamplerObj> sampler = (sampler_ == nullptr) ? nullptr : sampler_->SamplerCopy();
-  auto node = std::make_shared<Places365Node>(dataset_dir_, usage_, sampler, cache_);
+  auto node = std::make_shared<Places365Node>(dataset_dir_, usage_, small_, decode_, sampler, cache_);
   return node;
 }
 
@@ -60,7 +60,7 @@ Status Places365Node::Build(std::vector<std::shared_ptr<DatasetOp>> *const node_
   std::shared_ptr<SamplerRT> sampler_rt = nullptr;
   RETURN_IF_NOT_OK(sampler_->SamplerBuild(&sampler_rt));
 
-  auto op = std::make_shared<Places365Op>(dataset_dir_, usage_, small_, num_workers_, rows_per_buffer_, connector_que_size_,
+  auto op = std::make_shared<Places365Op>(dataset_dir_, usage_, small_, decode_, num_workers_, rows_per_buffer_, connector_que_size_,
                                       std::move(schema), std::move(sampler_rt));
   op->set_total_repeats(GetTotalRepeats());
   op->set_num_repeats_per_epoch(GetNumRepeatsPerEpoch());
@@ -84,7 +84,7 @@ Status Places365Node::GetDatasetSize(const std::shared_ptr<DatasetSizeGetter> &s
     return Status::OK();
   }
   int64_t num_rows, sample_size;
-  RETURN_IF_NOT_OK(Places365Op::CountTotalRows(dataset_dir_, usage_, small_, &num_rows));
+  RETURN_IF_NOT_OK(Places365Op::CountTotalRows(dataset_dir_, usage_, small_, decode_, &num_rows));
   std::shared_ptr<SamplerRT> sampler_rt = nullptr;
   RETURN_IF_NOT_OK(sampler_->SamplerBuild(&sampler_rt));
   sample_size = sampler_rt->CalculateNumSamples(num_rows);
@@ -104,6 +104,7 @@ Status Places365Node::to_json(nlohmann::json *out_json) {
   args["dataset_dir"] = dataset_dir_;
   args["usage"] = usage_;
   args["small"] = small_;
+  args["decode"] = decode_;
   if (cache_ != nullptr) {
     nlohmann::json cache_args;
     RETURN_IF_NOT_OK(cache_->to_json(&cache_args));

@@ -135,9 +135,9 @@ PYBIND_REGISTER(MnistOp, 1, ([](const py::module *m) {
 
 PYBIND_REGISTER(Places365Op, 1, ([](const py::module *m) {
                   (void)py::class_<Places365Op, DatasetOp, std::shared_ptr<Places365Op>>(*m, "Places365Op")
-                    .def_static("get_num_rows", [](const std::string &dir, const std::string &usage, bool small) {
+                    .def_static("get_num_rows", [](const std::string &dir, const std::string &usage, bool small, bool decode) {
                       int64_t count = 0;
-                      THROW_IF_ERROR(Places365Op::CountTotalRows(dir, usage, small, &count));
+                      THROW_IF_ERROR(Places365Op::CountTotalRows(dir, usage, small, decode, &count));
                       return count;
                     });
                 }));
