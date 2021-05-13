@@ -493,8 +493,15 @@ class QuantizationAwareTraining(Quantizer):
         """
         act_class = activation.__class__
         act_list = [nn.ReLU, nn.ReLU6, nn.Sigmoid]
+        neg_trunc_act_list = [nn.ReLU, nn.ReLU6]
         act_list_with_fake_before = [nn.LeakyReLU, nn.HSigmoid, nn.HSwish]
 
+        if act_class in neg_trunc_act_list and OptimizeOption.LEARNED_SCALE in self.optimize_option:
+            self.quant_config = self.quant_config._replace(
+                activation=self.quant_config.activation.partial_init(neg_trunc=True, narrow_range=False))
+            return quant.ActQuant(activation=activation,
+                                  quant_config=self.quant_config,
+                                  quant_dtype=self.act_dtype)
         if act_class in act_list:
             return quant.ActQuant(activation=activation,
                                   quant_config=self.quant_config,
@@ -524,12 +531,14 @@ class QuantizationAwareTraining(Quantizer):
         r"""
         Set network's quantization strategy, this function is currently only valid for `LEARNED_SCALE`
         optimize_option.
-        Input:
+
+        Inputs:
             network (Cell): input network
             strategy (List): the quantization strategy for layers that need to be quantified (eg. [[8], [8],
             ..., [6], [4], [8]]), currently only the quant_dtype for weights of the dense layer and the
             convolution layer is supported.
-        Output:
+
+        Outputs:
             network (Cell)
         """
         if OptimizeOption.LEARNED_SCALE not in self.optimize_option:
