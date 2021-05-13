@@ -96,6 +96,9 @@ void Tensor2TensorC(Tensor *src, TensorC *dst) {
   for (size_t i = 0; i < dst->shape_size_; i++) {
     dst->shape_[i] = src->shape().at(i);
   }
+  auto quant_params = src->quant_params();
+  bool has_quant_params = !quant_params.empty() && quant_params[0].inited;
+  dst->has_quant_params_ = has_quant_params;
 }
 
 void TensorC2Tensor(TensorC *src, Tensor *dst) {
