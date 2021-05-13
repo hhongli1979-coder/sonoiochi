@@ -86,6 +86,7 @@ const char FUNC_GRAPH_FLAG_SPECIALIZE_PARAMETER[] = "spec_param";
 const char kFuncGraphFlagUndetermined[] = "Undeterminate";
 const char kFuncGraphFlagBackPropEntry[] = "BackPropEntry";
 const char kFuncGraphFlagReAutoMonad[] = "ReAutoMonad";
+const char kFuncGraphFlagRecursive[] = "Recursive";
 
 namespace abstract {
 class AbstractKeywordArg;
@@ -255,8 +256,6 @@ class FuncGraph : public FuncGraphBase, public EffectInfoHolder {
     }
     this->debug_info_ = info;
   }
-  // Clear all info from manager.
-  void ClearAllManagerInfo();
   // Get all nodes belonging to this func graph.
   const AnfNodeSet &nodes();
   void CopyNodes(const FuncGraphPtr &source);
@@ -382,13 +381,25 @@ class FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   bool stub() const { return stub_; }
   void set_stub(bool stub) { stub_ = stub; }
   static void set_drawer(Drawer drawer) { drawer_ = drawer; }
+  std::shared_ptr<bool> switch_input() const { return switch_input_; }
+  void set_switch_input(std::shared_ptr<bool> switch_input) { switch_input_ = switch_input; }
   std::shared_ptr<bool> switch_layer_input() const { return switch_layer_input_; }
   void set_switch_layer_input(std::shared_ptr<bool> switch_layer_input) { switch_layer_input_ = switch_layer_input; }
   bool ContainMultiTarget() const;
   int64_t stage() { return stage_; }
   void set_stage(int64_t stage) { stage_ = stage; }
 
+  bool dropped() const { return dropped_; }
+  void set_dropped(bool dropped) { dropped_ = dropped; }
+
  private:
+  // Only used for func_graph manager to control resource free.
+  int attached_mng_cnt() const { return attached_mng_cnt_; }
+  void IncAttachedMngCnt() { attached_mng_cnt_++; }
+  void DecAttachedMngCnt() { attached_mng_cnt_--; }
+  // Clear all info from manager.
+  void ClearAllManagerInfo();
+
   // Graph is manipulated by manager and others.
   friend FuncGraphManager;
 
@@ -441,6 +452,7 @@ class FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   // FuncGraphManager. In that special case, Manage() should be called to make the func graph
   // managed.
   std::weak_ptr<FuncGraphManager> manager_;
+  int attached_mng_cnt_ = 0;
 
   GraphDebugInfoPtr debug_info_;
   void GenerateKwargReplNode(const FuncGraphPtr &specialized_graph,
@@ -452,13 +464,18 @@ class FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   OrderedSet<CNodePtr> order_;
   bool stub_;
   inline static Drawer drawer_ = nullptr;
-  // Design switch_layer_input as a ptr to
+  // Design switch_input and switch_layer_input as a ptr to
   // share between derived backpropagator and cloned graphs.
+  std::shared_ptr<bool> switch_input_;
   std::shared_ptr<bool> switch_layer_input_;
   int64_t stage_;
   std::unordered_map<AbstractBasePtrList, FuncGraphPtr, abstract::AbstractBasePtrListHasher,
                      abstract::AbstractBasePtrListEqual>
     func_graph_cache_;
+
+  // If the graph was changed, it should be dropped in cache data_converter::object_map_
+  // which used by ConvertToFuncGraph.
+  bool dropped_ = false;
 };
 
 inline CNodePtr NewCNode(const std::vector<AnfNodePtr> &inputs, const FuncGraphPtr &fg) {

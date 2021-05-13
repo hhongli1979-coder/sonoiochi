@@ -76,6 +76,7 @@ class Model:
                              to other metric. Default: None.
         amp_level (str): Option for argument `level` in `mindspore.amp.build_train_network`, level for mixed
             precision training. Supports ["O0", "O2", "O3", "auto"]. Default: "O0".
+
             - O0: Do not change.
             - O2: Cast network to float16, keep batchnorm run in float32, using dynamic loss scale.
             - O3: Cast network to float16, with additional property 'keep_batchnorm_fp32=False'.
@@ -401,6 +402,7 @@ class Model:
 
         # build callback list
         with _CallbackManager(callbacks) as list_callback:
+            self._check_reuse_dataset(train_dataset)
             if not dataset_sink_mode:
                 self._train_process(epoch, train_dataset, list_callback, cb_params)
             elif context.get_context("device_target") == "CPU":
@@ -408,7 +410,6 @@ class Model:
                                "So the training process will be performed with dataset not sink.")
                 self._train_process(epoch, train_dataset, list_callback, cb_params)
             else:
-                self._check_reuse_dataset(train_dataset)
                 self._train_dataset_sink_process(epoch, train_dataset, list_callback, cb_params, sink_size)
 
     @staticmethod
@@ -437,6 +438,7 @@ class Model:
             cb_params (_InternalCallbackParam): Callback parameters. Default: None.
             sink_size (int): Control the amount of data in each sink. Default: -1.
         """
+        is_graph = (context.get_context("mode") == context.GRAPH_MODE)
         if sink_size == -1:
             epoch_num = epoch
         else:
@@ -448,7 +450,6 @@ class Model:
 
         run_context = RunContext(cb_params)
         list_callback.begin(run_context)
-        is_graph = (context.get_context("mode") == context.GRAPH_MODE)
         # used to stop training for early stop, such as stopAtTIme or stopATStep
         should_stop = False
         dataset_helper = None
@@ -808,13 +809,18 @@ class Model:
             Dict, Parameter layout dictionary used for load distributed checkpoint
 
         Examples:
+            >>> # This example should be run with multiple devices. Refer to the tutorial > Distributed Training on
+            >>> # mindspore.cn.
             >>> import numpy as np
             >>> import mindspore as ms
             >>> from mindspore import Model, context, Tensor
+            >>> from mindspore.context import ParallelMode
+            >>> from mindspore.communication import init
             >>>
             >>> context.set_context(mode=context.GRAPH_MODE)
+            >>> init()
             >>> context.set_auto_parallel_context(full_batch=True, parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
-            >>> input_data = Tensor(np.random.randint(0, 255, [1, 3, 224, 224]), ms.float32)
+            >>> input_data = Tensor(np.random.randint(0, 255, [1, 1, 32, 32]), ms.float32)
             >>> model = Model(Net())
             >>> model.infer_predict_layout(input_data)
         """
@@ -839,6 +845,21 @@ class Model:
         for param in params:
             if param.cache_enable:
                 Tensor(param).flush_from_cache()
+
+    @property
+    def train_network(self):
+        """Get the model's train_network."""
+        return self._train_network
+
+    @property
+    def predict_network(self):
+        """Get the model's predict_network."""
+        return self._predict_network
+
+    @property
+    def eval_network(self):
+        """Get the model's eval_network."""
+        return self._eval_network
 
 
 __all__ = ["Model"]

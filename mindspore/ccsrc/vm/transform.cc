@@ -510,7 +510,7 @@ FinalVMPtr CompileGraphs::CompileAndLink(const FuncGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(prim_graph);
   FuncGraphSet graphs = prim_graph->manager()->func_graphs();
   for (auto g : graphs) {
-    if (g != graph && g != nullptr && !(g->has_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL))) {
+    if (g != graph && g != nullptr) {
       Compile(g);
     }
   }
@@ -520,6 +520,10 @@ FinalVMPtr CompileGraphs::CompileAndLink(const FuncGraphPtr &graph) {
   MS_LOG(DEBUG) << "End";
   return rt;
 }
+
+// Judge whether to use mindRT. GPU and CPU use mindRT currently, and other hardwares will use it in the future.
+// Return false in the transitional stage.
+bool IsMindRTUsed() { return false; }
 
 BackendPtr CreateBackend() {
   auto context_ptr = MsContext::GetInstance();
@@ -533,7 +537,13 @@ BackendPtr CreateBackend() {
   if (name == kMsConvert) {
     std::string target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
     uint32_t device_id = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-    auto backend = std::make_shared<MsBackend>(name, target, device_id);
+    BackendPtr backend = nullptr;
+    // Create MindRTBackend or MsBackend according to whether mindrt is used.
+    if (IsMindRTUsed()) {
+      backend = std::make_shared<MindRTBackend>(name, target, device_id);
+    } else {
+      backend = std::make_shared<MsBackend>(name, target, device_id);
+    }
     std::string device_target = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
     if (device_target == kAscendDevice) {
       if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {

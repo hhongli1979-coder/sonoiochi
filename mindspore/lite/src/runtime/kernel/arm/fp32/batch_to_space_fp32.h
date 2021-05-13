@@ -20,14 +20,14 @@
 #include "include/errorcode.h"
 #include "nnacl/batch_to_space.h"
 #include "nnacl/base/batch_to_space_base.h"
-#include "src/lite_kernel.h"
+#include "src/inner_kernel.h"
 
 namespace mindspore::kernel {
-class BatchToSpaceCPUKernel : public LiteKernel {
+class BatchToSpaceCPUKernel : public InnerKernel {
  public:
   BatchToSpaceCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                         const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
-      : LiteKernel(parameter, inputs, outputs, ctx) {}
+      : InnerKernel(parameter, inputs, outputs, ctx) {}
   ~BatchToSpaceCPUKernel() = default;
 
   int Init() override;
@@ -36,8 +36,8 @@ class BatchToSpaceCPUKernel : public LiteKernel {
   int Processinput();
 
  private:
-  int32_t block_shape_[BATCH_TO_SPACE_BLOCK_SHAPE_SIZE];
-  int32_t crops_[COMM_SHAPE_SIZE];
+  int32_t block_shape_[BATCH_TO_SPACE_BLOCK_SHAPE_SIZE] = {0};
+  int32_t crops_[COMM_SHAPE_SIZE] = {0};
   bool no_crop_ = false;
 };
 }  // namespace mindspore::kernel

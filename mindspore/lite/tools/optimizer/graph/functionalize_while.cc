@@ -19,14 +19,13 @@
 #include <deque>
 #include "tools/optimizer/graph/functionalize_while.h"
 #include "include/errorcode.h"
-#include "ops/make_tuple.h"
-#include "ops/return.h"
-#include "ops/tuple_get_item.h"
-#include "ops/while.h"
+#include "tools/converter/ops/ops_def.h"
+#include "tools/converter/ops/while.h"
+#include "tools/common/tensor_util.h"
 
 namespace {
 mindspore::ValueNodePtr GetWhileAnfPrim() {
-  auto while_primc = std::make_shared<mindspore::ops::While>();
+  auto while_primc = std::make_shared<mindspore::lite::While>();
   if (while_primc == nullptr) {
     MS_LOG(ERROR) << "new while_primitive failed";
     return nullptr;
@@ -207,10 +206,14 @@ STATUS FunctionalizeWhile::UpdateExitNodeUser() {
       auto node_users = manager->node_users()[node];
       for (auto &node_user : node_users) {
         // new getitem
-        AbstractBasePtrList abstractList;
-        std::vector<int64_t> shape_vector;
-        abstractList.emplace_back(std::make_shared<abstract::AbstractTensor>(kFloat32, shape_vector));
-        auto tuple_get_item_prim_ptr = std::make_shared<ops::TupleGetItem>();
+        AbstractBasePtrList abstract_list;
+        auto abstract = lite::CreateTensorAbstract({}, kNumberTypeFloat32);
+        if (abstract == nullptr) {
+          MS_LOG(ERROR) << "Create tensor abstarct failed";
+          return RET_ERROR;
+        }
+        abstract_list.emplace_back(abstract);
+        auto tuple_get_item_prim_ptr = std::make_shared<lite::TupleGetItem>();
         if (tuple_get_item_prim_ptr == nullptr) {
           MS_LOG(ERROR) << "GetTupleGetItemPrim return nullptr";
           return RET_NULL_PTR;
@@ -225,12 +228,12 @@ STATUS FunctionalizeWhile::UpdateExitNodeUser() {
         std::vector<AnfNodePtr> inputs{tuple_get_item_prim, while_node_, getItemValue};
         CNodePtr get_item_node = fg_->NewCNode(inputs);
         std::string output_item_name = while_node_->fullname_with_scope() + "_getitem_" + std::to_string(output_idx);
-        auto abstract = std::make_shared<abstract::AbstractTensor>(kFloat32, shape_vector);
-        if (abstract == nullptr) {
-          MS_LOG(ERROR) << "create AbstractTensor failed";
-          return RET_NULL_PTR;
+        auto get_item_node_abstract = lite::CreateTensorAbstract({}, kNumberTypeFloat32);
+        if (get_item_node_abstract == nullptr) {
+          MS_LOG(ERROR) << "Create get_item_node_abstract failed";
+          return RET_ERROR;
         }
-        get_item_node->set_abstract(abstract);
+        get_item_node->set_abstract(get_item_node_abstract);
         get_item_node->set_fullname_with_scope(output_item_name);
         // set
         if (fg_->nodes().contains(node_user.first)) {
@@ -341,7 +344,7 @@ STATUS FunctionalizeWhile::IdentifyCondSubgraphInput() {
 }
 
 STATUS FunctionalizeWhile::IdentifyCondSubgraphOutput() {
-  auto return_prim_ptr = std::make_shared<ops::Return>();
+  auto return_prim_ptr = std::make_shared<lite::Return>();
   if (return_prim_ptr == nullptr) {
     MS_LOG(ERROR) << "GetReturnPrim return nullptr";
     return RET_NULL_PTR;
@@ -486,7 +489,7 @@ STATUS FunctionalizeWhile::IdentifyBodySubgraphOutput() {
                                                                 "_cnode");
   }
 
-  auto return_prim_ptr = std::make_shared<ops::Return>();
+  auto return_prim_ptr = std::make_shared<lite::Return>();
   if (return_prim_ptr == nullptr) {
     MS_LOG(ERROR) << "GetReturnPrim return nullptr";
     return RET_NULL_PTR;
@@ -501,7 +504,7 @@ STATUS FunctionalizeWhile::IdentifyBodySubgraphOutput() {
     return_cnode->add_input(tmp_output[0]);
   } else {
     std::vector<AnfNodePtr> make_tuple_inputs = tmp_output;
-    auto make_tuple_prim_ptr = std::make_shared<ops::MakeTuple>();
+    auto make_tuple_prim_ptr = std::make_shared<lite::MakeTuple>();
     if (make_tuple_prim_ptr == nullptr) {
       MS_LOG(ERROR) << "GetMakeTuplePrim return nullptr";
       return RET_NULL_PTR;

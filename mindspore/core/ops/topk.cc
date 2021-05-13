@@ -31,19 +31,17 @@ bool TopK::get_sorted() const {
 AbstractBasePtr TopKInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  auto top_prim = primitive->cast<PrimTopKPtr>();
-  MS_EXCEPTION_IF_NULL(top_prim);
-  auto prim_name = top_prim->name();
+  auto prim_name = primitive->name();
   CheckAndConvertUtils::CheckInteger("top_k_infer", input_args.size(), kEqual, 2, prim_name);
 
   // Infer dtype
-  auto output0_type = input_args[0]->BuildType()->cast<TensorTypePtr>()->element();
-  auto output1_type = TypeIdToType(kNumberTypeInt32);
-  const std::set<TypeId> valid_types = {kNumberTypeFloat16, kNumberTypeFloat32};
-  CheckAndConvertUtils::CheckTensorTypeValid("input_x", input_args[0]->BuildType(), valid_types, prim_name);
+  auto output1_type = kInt32;
+  const std::set<TypePtr> valid_types = {kFloat16, kFloat32};
+  auto output0_type =
+    CheckAndConvertUtils::CheckTensorTypeValid("input_x", input_args[0]->BuildType(), valid_types, prim_name);
 
   // Infer shape
-  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShape("x_shape", input_args[0]->BuildShape(), prim_name);
+  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   auto k_v = GetValue<int>(input_args[1]->BuildValue());
   auto ndims = x_shape.size() - 1;
   x_shape[ndims] = k_v;

@@ -25,16 +25,16 @@
 #include "include/lite_session.h"
 
 std::string RealPath(const char *path) {
-  size_t PATH_MAX = 4096;
+  const size_t max = 4096;
   if (path == nullptr) {
     std::cerr << "path is nullptr" << std::endl;
     return "";
   }
-  if ((strlen(path)) >= PATH_MAX) {
+  if ((strlen(path)) >= max) {
     std::cerr << "path is too long" << std::endl;
     return "";
   }
-  auto resolved_path = std::make_unique<char[]>(PATH_MAX);
+  auto resolved_path = std::make_unique<char[]>(max);
   if (resolved_path == nullptr) {
     std::cerr << "new resolved_path failed" << std::endl;
     return "";
@@ -107,18 +107,22 @@ int GenerateInputDataWithRandom(std::vector<mindspore::tensor::MSTensor *> input
 
 int Run(mindspore::session::LiteSession *session) {
   auto inputs = session->GetInputs();
+
+  // Generate random data as input data.
   auto ret = GenerateInputDataWithRandom(inputs);
   if (ret != mindspore::lite::RET_OK) {
     std::cerr << "Generate Random Input Data failed." << std::endl;
     return ret;
   }
 
+  // Run Inference.
   ret = session->RunGraph();
   if (ret != mindspore::lite::RET_OK) {
     std::cerr << "Inference error " << ret << std::endl;
     return ret;
   }
 
+  // Get Output Tensor Data.
   auto out_tensors = session->GetOutputs();
   for (auto tensor : out_tensors) {
     std::cout << "tensor name is:" << tensor.first << " tensor size is:" << tensor.second->Size()

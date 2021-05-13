@@ -56,7 +56,7 @@ MobileNetV2总体网络架构如下：
 # 环境要求
 
 - 硬件（Ascend/GPU/CPU）
-    - 使用Ascend、GPU或CPU处理器来搭建硬件环境。如需试用Ascend处理器，请发送[申请表](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx)至ascend@huawei.com，审核通过即可获得资源。
+    - 使用Ascend、GPU或CPU处理器来搭建硬件环境。
 - 框架
     - [MindSpore](https://www.mindspore.cn/install)
 - 如需查看详情，请参见如下资源：
@@ -69,21 +69,23 @@ MobileNetV2总体网络架构如下：
 
 ```python
 ├── MobileNetV2
-  ├── README.md     # MobileNetV2相关描述
+  ├── README.md                   # MobileNetV2相关描述
   ├── scripts
-  │   ├──run_train.sh   # 使用CPU、GPU或Ascend进行训练、微调或增量学习的shell脚本
-  │   ├──run_eval.sh    # 使用CPU、GPU或Ascend进行评估的shell脚本
+  │   ├──run_train.sh            # 使用CPU、GPU或Ascend进行训练、微调或增量学习的shell脚本
+  │   ├──run_eval.sh             # 使用CPU、GPU或Ascend进行评估的shell脚本
+  │   ├──cache_util.sh           # 包含一些使用cache的帮助函数
+  │   ├──run_train_nfs_cache.sh  # 使用NFS的数据集进行训练并利用缓存服务进行加速的shell脚本
   ├── src
-  │   ├──args.py        # 参数解析
-  │   ├──config.py      # 参数配置
-  │   ├──dataset.py     # 创建数据集
-  │   ├──launch.py      # 启动python脚本
-  │   ├──lr_generator.py     # 配置学习率
-  │   ├──mobilenetV2.py      # MobileNetV2架构
-  │   ├──models.py      # 加载define_net、Loss、及Monitor
-  │   ├──utils.py       # 加载ckpt_file进行微调或增量学习
-  ├── train.py      # 训练脚本
-  ├── eval.py       # 评估脚本
+  │   ├──args.py                 # 参数解析
+  │   ├──config.py               # 参数配置
+  │   ├──dataset.py              # 创建数据集
+  │   ├──launch.py               # 启动python脚本
+  │   ├──lr_generator.py         # 配置学习率
+  │   ├──mobilenetV2.py          # MobileNetV2架构
+  │   ├──models.py               # 加载define_net、Loss、及Monitor
+  │   ├──utils.py                # 加载ckpt_file进行微调或增量学习
+  ├── train.py                    # 训练脚本
+  ├── eval.py                     # 评估脚本
   ├── mindspore_hub_conf.py       #  MindSpore Hub接口
 ```
 
@@ -96,6 +98,32 @@ MobileNetV2总体网络架构如下：
 - Ascend: sh run_train.sh Ascend [DEVICE_NUM] [VISIABLE_DEVICES(0,1,2,3,4,5,6,7)] [RANK_TABLE_FILE] [DATASET_PATH] [CKPT_PATH] [FREEZE_LAYER] [FILTER_HEAD]
 - GPU: sh run_trian.sh GPU [DEVICE_NUM] [VISIABLE_DEVICES(0,1,2,3,4,5,6,7)] [DATASET_PATH] [CKPT_PATH] [FREEZE_LAYER] [FILTER_HEAD]
 - CPU: sh run_trian.sh CPU [DATASET_PATH] [CKPT_PATH] [FREEZE_LAYER] [FILTER_HEAD]
+
+`DATASET_PATH`是训练的路径. 我们使用`ImageFolderDataset` 作为默认数据处理方式, 这种数据处理方式是从原始目录中读取图片，目录结构如下, 训练时设置`DATASET_PATH=dataset/train`，验证时设置`DATASET_PATH=dataset/val`:
+
+```path
+        └─dataset
+            └─train
+              ├─class1
+                ├─0001.jpg
+                ......
+                └─xxxx.jpg
+              ......
+              ├─classx
+                ├─0001.jpg
+                ......
+                └─xxxx.jpg
+            └─val
+              ├─class1
+                ├─0001.jpg
+                ......
+                └─xxxx.jpg
+              ......
+              ├─classx
+                ├─0001.jpg
+                ......
+                └─xxxx.jpg
+```
 
 `CKPT_PATH` `FREEZE_LAYER` 和 `FILTER_HEAD` 是可选择的选项, 如果设置`CKPT_PATH`, `FREEZE_LAYER` 也必须同时设置. `FREEZE_LAYER` 可以是 ["none", "backbone"], 如果设置 `FREEZE_LAYER`="backbone", 训练过程中backbone中的参数会被冻结，同时不会从checkpoint中加载head部分的参数. 如果`FILTER_HEAD`=True, 不会从checkpoint中加载head部分的参数.
 
@@ -188,6 +216,22 @@ epoch time:138331.250, per step time:221.330, avg loss:3.917
 result:{'acc':0.71976314102564111} ckpt=./ckpt_0/mobilenet-200_625.ckpt
 ```
 
+## NFS数据集的训练过程
+
+当数据集位于网络文件系统（NFS）上时，可以使用shell脚本`run_train_nfs_cache.sh`来进行训练。在默认情况下我们将启动一个独立的缓存服务器将训练数据集的图片以tensor的形式保存在内存中以带来性能的提升。
+
+请参考[训练过程](#训练过程)一节来了解该脚本的使用方法。
+
+```shell
+# 使用NFS上的数据集进行训练示例
+Ascend: sh run_train_nfs_cache.sh Ascend 8 0,1,2,3,4,5,6,7 hccl_config.json [TRAIN_DATASET_PATH]
+GPU: sh run_train_nfs_cache.sh GPU 8 0,1,2,3,4,5,6,7 [TRAIN_DATASET_PATH]
+CPU: sh run_train_nfs_cache.sh CPU [TRAIN_DATASET_PATH]
+```
+
+> 缓存服务开启后，我们将在后台启动一个独立的缓存服务器以将数据集缓存在内存中。用户在使用缓存前需确保内存大小足够缓存数据集中的图片（缓存ImageNet的训练集约需要120GB的内存空间）。
+> 在训练结束后，可以选择关闭缓存服务器或不关闭它以继续为未来的训练提供缓存服务。
+
 ## 模型导出
 
 ```shell
@@ -205,7 +249,7 @@ python export.py --platform [PLATFORM] --ckpt_file [CKPT_PATH] --file_format [EX
 | 参数                 | MobilenetV2                                                |                           |
 | -------------------------- | ---------------------------------------------------------- | ------------------------- |
 | 模型版本              | V1                                                         | V1                        |
-| 资源                   | Ascend 910；CPU：2.60GHz，192核；内存：755G | NV SMX2 V100-32G |
+| 资源                   | Ascend 910；CPU 2.60GHz，192核；内存 755G；系统 Euler2.8 | NV SMX2 V100-32G |
 | 上传日期              | 2020-05-06                                                 | 2020-05-06                |
 | MindSpore版本          | 0.3.0                                                      | 0.3.0                     |
 | 数据集                    | ImageNet                                                   | ImageNet                  |

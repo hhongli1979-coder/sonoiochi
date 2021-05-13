@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 #include "common/common_test.h"
-#include "mindspore/lite/nnacl/infer/random_standard_normal_infer.h"
+#include "nnacl/infer/random_standard_normal_infer.h"
 
 namespace mindspore {
 
@@ -36,7 +36,6 @@ TEST_F(RandomStandardNormalInferTest, RandomStandardNormalInferTest0) {
   std::vector<TensorC *> outputs(1, NULL);
   outputs[0] = new TensorC;
   OpParameter *parameter = new OpParameter;
-  parameter->infer_flag_ = true;
   int ret = RandomStandardNormalInferShape((const TensorC **)inputs.data(), inputs.size(), outputs.data(),
                                            outputs.size(), reinterpret_cast<OpParameter *>(parameter));
   ASSERT_EQ(ret, NNACL_OK);

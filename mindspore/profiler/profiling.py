@@ -21,8 +21,9 @@ import json
 from enum import Enum
 
 from mindspore import log as logger, context
-from mindspore.communication.management import release, get_rank
+from mindspore.communication.management import GlobalComm, release, get_rank
 import mindspore._c_expression as c_expression
+from mindspore.dataset.core.config import _stop_dataset_profiler
 from mindspore.profiler.common.exceptions.exceptions import ProfilerFileNotFoundException, \
     ProfilerIOException, ProfilerException, ProfilerRawFileException
 from mindspore.profiler.common.util import get_file_names, fwrite_format
@@ -65,14 +66,45 @@ class Profiler:
             This parameter is used to support offline parsing.
 
     Examples:
+        >>> import numpy as np
+        >>> from mindspore import nn, context
+        >>> from mindspore.train import Model
+        >>> import mindspore.dataset as ds
         >>> from mindspore.profiler import Profiler
-        >>> import mindspore.context
-        >>> context.set_context(mode=context.GRAPH_MODE, device_target="Ascend",
-        >>>                     device_id=int(os.environ["DEVICE_ID"]))
-        >>> profiler = Profiler()
-        >>> model = Model()
-        >>> model.train()
-        >>> profiler.analyse()
+        >>>
+        >>>
+        >>> class Net(nn.Cell):
+        ...     def __init__(self):
+        ...         super(Net, self).__init__()
+        ...         self.fc = nn.Dense(2,2)
+        ...     def construct(self, x):
+        ...         return self.fc(x)
+        >>>
+        >>> def generator():
+        ...     for i in range(2):
+        ...         yield (np.ones([2, 2]).astype(np.float32), np.ones([2]).astype(np.int32))
+        >>>
+        >>> def train(net):
+        ...     optimizer = nn.Momentum(net.trainable_params(), 1, 0.9)
+        ...     loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True)
+        ...     data = ds.GeneratorDataset(generator, ["data", "label"])
+        ...     model = Model(net, loss, optimizer)
+        ...     model.train(1, data)
+        >>>
+        >>> if __name__ == '__main__':
+        ...     # If the device_target is GPU, set the device_target to "GPU"
+        ...     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+        ...
+        ...     # Init Profiler
+        ...     # Note that the Profiler should be initialized after context.set_context and before model.train
+        ...     profiler = Profiler()
+        ...
+        ...     # Train Model
+        ...     net = Net()
+        ...     train(net)
+        ...
+        ...     # Profiler end
+        ...     profiler.analyse()
     """
 
     _hwts_output_filename_target = "output_format_data_hwts_"
@@ -83,6 +115,7 @@ class Profiler:
         # get device_id and device_target
         self._get_devid_and_devtarget()
         self._get_output_path(kwargs)
+
         os.environ['PROFILING_MODE'] = 'true'
         os.environ['MINDDATA_PROFILING_DIR'] = self._output_path
 
@@ -96,7 +129,7 @@ class Profiler:
             self._gpu_profiler = GPUProfiler.get_instance()
             self._gpu_profiler.init(self._output_path)
             self._gpu_profiler.step_profiling_enable(True)
-            if context.get_auto_parallel_context('device_num') > 1:
+            if GlobalComm.WORLD_COMM_GROUP == "nccl_world_group":
                 self._dev_id = str(get_rank())
             os.environ['DEVICE_ID'] = self._dev_id
 
@@ -154,19 +187,10 @@ class Profiler:
 
     def analyse(self):
         """
-        Collect and analyse performance data, called after training or during training.
-
-        Examples:
-            >>> from mindspore.profiler import Profiler
-            >>> import mindspore.context
-            >>> context.set_context(mode=context.GRAPH_MODE, device_target="Ascend",
-            >>>                     device_id=int(os.environ["DEVICE_ID"]))
-            >>> profiler = Profiler()
-            >>> model = Model()
-            >>> model.train()
-            >>> profiler.analyse()
+        Collect and analyse performance data, called after training or during training. The example shows above.
         """
         self._cpu_profiler.stop()
+        _stop_dataset_profiler()
         if self._device_target and self._device_target == "GPU":
             self._gpu_analyse()
 
@@ -254,10 +278,9 @@ class Profiler:
 
     def _gpu_analyse(self):
         """Collect and analyse gpu performance data"""
-        if context.get_auto_parallel_context('device_num') > 1 and self._dev_id != str(get_rank()):
+        self._dev_id = context.get_context("device_id")
+        if GlobalComm.WORLD_COMM_GROUP == "nccl_world_group":
             self._dev_id = str(get_rank())
-            logger.error('Please check the Profiler object initialized after set_auto_parallel_context() '
-                         'and init(). Profiler should be initialized after these code. ')
         self._gpu_profiler.stop()
         timeline_generator = self._generate_timeline()
 
@@ -318,7 +341,7 @@ class Profiler:
             # whether keep the first step
             skip_first_step_flag = framework_parser.check_op_name(INIT_OP_NAME)
             point_info = framework_parser.point_info
-            # recognize inference or traning mode
+            # recognize inference or training mode
             is_traning_mode_flag = framework_parser.check_op_name("Gradients")
             # parser the step trace files and save the result to disk
             source_path = validate_and_normalize_path(source_path)
@@ -431,7 +454,8 @@ class Profiler:
                                 path, training_device_id, self._dev_id)
 
         if not job_id:
-            msg = "Fail to get profiling job, please check whether job dir was generated"
+            msg = "Fail to get profiling job, please check whether job dir was generated, " \
+                  "or may be the device id from job dir dismatch the device_id in current process."
             raise RuntimeError(msg)
 
         return job_id

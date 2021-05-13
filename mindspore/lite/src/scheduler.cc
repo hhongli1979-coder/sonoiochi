@@ -25,12 +25,14 @@
 #include "src/common/graph_util.h"
 #include "src/common/utils.h"
 #include "src/kernel_registry.h"
+#include "src/lite_kernel_util.h"
 #include "src/sub_graph_kernel.h"
 #include "src/ops/populate/populate_register.h"
 #include "src/common/version_manager.h"
 #include "src/common/prim_util.h"
 #include "src/runtime/infer_manager.h"
-#include "src/dequant.h"
+#include "src/sub_graph_split.h"
+#include "src/weight_decoder.h"
 #if GPU_OPENCL
 #include "src/runtime/kernel/opencl/opencl_subgraph.h"
 #include "src/runtime/gpu/opencl/opencl_runtime.h"
@@ -43,6 +45,11 @@
 #include "src/runtime/agent/npu/optimizer/npu_fusion_pass.h"
 #include "src/runtime/agent/npu/optimizer/npu_insert_transform_pass.h"
 #endif
+#if defined(ENABLE_ARM) && defined(ENABLE_FP16)
+#include "src/runtime/kernel/arm/fp16/fp16_op_handler.h"
+#endif
+#include "src/kernel_interface_registry.h"
+
 namespace mindspore::lite {
 using kernel::KERNEL_ARCH::kCPU;
 using kernel::KERNEL_ARCH::kGPU;
@@ -62,8 +69,13 @@ int Scheduler::Schedule(std::vector<kernel::LiteKernel *> *dst_kernels) {
   }
 
   this->graph_output_node_indexes_ = GetGraphOutputNodes(src_model_);
-  bool infer_shape_interrupt = false;
-  auto ret = InferSubGraphShape(kMainSubGraphIndex, &infer_shape_interrupt);
+
+#ifdef SUBGRAPH_SPLIT
+  auto search_sub_graph = SearchSubGraph(context_, src_model_, this->graph_output_node_indexes_);
+  search_sub_graph.SubGraphSplitByOutput();
+#endif
+
+  auto ret = InferSubGraphShape(kMainSubGraphIndex);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "op infer shape failed.";
     return ret;
@@ -80,7 +92,11 @@ int Scheduler::Schedule(std::vector<kernel::LiteKernel *> *dst_kernels) {
     MS_LOG(ERROR) << "Schedule run pass failed.";
     return ret;
   }
-  ret = ConstructSubGraphs(dst_kernels);
+
+  auto src_kernel = *dst_kernels;
+  dst_kernels->clear();
+  std::map<const kernel::LiteKernel *, bool> is_kernel_finish;
+  ret = ConstructSubGraphs(src_kernel, dst_kernels, &is_kernel_finish);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ConstructSubGraphs failed.";
     return ret;
@@ -105,24 +121,20 @@ void Scheduler::FindNodeInoutTensors(const lite::Model::Node &node, std::vector<
   }
 }
 
-int Scheduler::InferNodeShape(const lite::Model::Node *node, bool *infer_shape_interrupt) {
+int Scheduler::InferNodeShape(const lite::Model::Node *node) {
   MS_ASSERT(node != nullptr);
-  MS_ASSERT(infer_shape_interrupt != nullptr);
   auto primitive = node->primitive_;
   MS_ASSERT(primitive != nullptr);
   if (IsPartialNode(primitive)) {
-    return InferPartialShape(node, infer_shape_interrupt);
+    return InferPartialShape(node);
   }
   std::vector<Tensor *> inputs;
   std::vector<Tensor *> outputs;
   FindNodeInoutTensors(*node, &inputs, &outputs);
-  bool infer_valid = std::all_of(inputs.begin(), inputs.end(), [](const Tensor *tensor) {
-    auto shape = tensor->shape();
-    return std::all_of(shape.begin(), shape.end(), [](const int dim) { return dim != -1; });
-  });
-  if (!infer_valid) {
-    *infer_shape_interrupt = true;
+  if (KernelInterfaceRegistry::Instance()->CheckReg(node)) {
+    return KernelInferShape(inputs, outputs, node->primitive_);
   }
+
   int schema_version = VersionManager::GetInstance()->GetSchemaVersion();
   auto parame_gen =
     PopulateRegistry::GetInstance()->GetParameterCreator(GetPrimitiveType(node->primitive_), schema_version);
@@ -135,13 +147,10 @@ int Scheduler::InferNodeShape(const lite::Model::Node *node, bool *infer_shape_i
     MS_LOG(ERROR) << "PopulateParameter return nullptr, type: " << PrimitiveTypeName(GetPrimitiveType(primitive));
     return RET_ERROR;
   }
+  parameter->quant_type_ = node->quant_type_;
+
   op_parameters_[node->output_indices_.at(0)] = parameter;
-  parameter->infer_flag_ = !(*infer_shape_interrupt);
-  auto ret = KernelInferShape(inputs, &outputs, parameter);
-  if (ret == RET_INFER_INVALID) {
-    parameter->infer_flag_ = false;
-    *infer_shape_interrupt = true;
-  }
+  auto ret = KernelInferShape(inputs, outputs, parameter);
   if (ret == RET_OK) {
     for (auto &output : outputs) {
       if (output->ElementsNum() >= MAX_MALLOC_SIZE / static_cast<int>(sizeof(int64_t))) {
@@ -153,19 +162,17 @@ int Scheduler::InferNodeShape(const lite::Model::Node *node, bool *infer_shape_i
   return ret;
 }
 
-int Scheduler::InferPartialShape(const lite::Model::Node *node, bool *infer_shape_interrupt) {
+int Scheduler::InferPartialShape(const lite::Model::Node *node) {
   MS_ASSERT(src_model_ != nullptr);
   MS_ASSERT(node != nullptr);
-  MS_ASSERT(infer_shape_interrupt != nullptr);
   if (!IsPartialNode(node->primitive_)) {
     MS_LOG(ERROR) << "Node is not a partial";
     return RET_PARAM_INVALID;
   }
-  return InferSubGraphShape(GetPartialGraphIndex(node->primitive_), infer_shape_interrupt);
+  return InferSubGraphShape(GetPartialGraphIndex(node->primitive_));
 }
 
-int Scheduler::InferSubGraphShape(size_t subgraph_index, bool *infer_shape_interrupt) {
-  MS_ASSERT(infer_shape_interrupt != nullptr);
+int Scheduler::InferSubGraphShape(size_t subgraph_index) {
   MS_ASSERT(src_model_ != nullptr);
   MS_ASSERT(!src_model_->sub_graphs_.empty());
   MS_ASSERT(src_model_->sub_graphs_.size() > subgraph_index);
@@ -179,11 +186,10 @@ int Scheduler::InferSubGraphShape(size_t subgraph_index, bool *infer_shape_inter
       return RET_ERROR;
     }
     auto type = GetPrimitiveType(primitive);
-    auto ret = InferNodeShape(node, infer_shape_interrupt);
+    auto ret = InferNodeShape(node);
     if (ret == RET_INFER_INVALID) {
       MS_LOG(INFO) << "InferShape interrupted, name: " << node->name_ << ", type: " << PrimitiveTypeName(type)
                    << ", set infer flag to false.";
-      *infer_shape_interrupt = true;
     } else if (ret != RET_OK) {
       MS_LOG(ERROR) << "InferShape failed, name: " << node->name_ << ", type: " << PrimitiveTypeName(type);
       return RET_INFER_ERR;
@@ -192,96 +198,327 @@ int Scheduler::InferSubGraphShape(size_t subgraph_index, bool *infer_shape_inter
   return RET_OK;
 }
 
-kernel::LiteKernel *Scheduler::FindBackendKernel(const std::vector<Tensor *> &in_tensors,
-                                                 const std::vector<Tensor *> &out_tensors, const Model::Node *node) {
-  kernel::LiteKernel *kernel = nullptr;
-  TypeId data_type = GetFirstFp32Fp16OrInt8Type(in_tensors);
-  OpParameter *op_parameter = op_parameters_[node->output_indices_.at(0)];
-  if (op_parameter == nullptr) {
-    MS_LOG(ERROR) << "Can not find OpParameter!type: " << PrimitiveTypeName(GetPrimitiveType(node->primitive_));
-    return nullptr;
+namespace {
+int CastConstTensorData(Tensor *tensor, std::map<Tensor *, Tensor *> *restored_origin_tensors, TypeId dst_data_type) {
+#if defined(ENABLE_ARM) && defined(ENABLE_FP16)
+  MS_ASSERT(tensor != nullptr);
+  MS_ASSERT(tensor->IsConst());
+  MS_ASSERT(tensor->data_type() == kNumberTypeFloat32 || tensor->data_type() == kNumberTypeFloat16);
+  MS_ASSERT(dst_data_type == kNumberTypeFloat32 || dst_data_type == kNumberTypeFloat16);
+  if (tensor->data_type() == dst_data_type) {
+    return RET_OK;
   }
-  bool infer_shape_interrupt = !op_parameter->infer_flag_;
-  bool need_restore = true;
-  if (node->quant_type_ == schema::QuantType_WeightQuant) {
-    data_type = kNumberTypeFloat32;
+  auto origin_data = tensor->data_c();
+  MS_ASSERT(origin_data != nullptr);
+  auto restore_tensor = Tensor::CopyTensor(*tensor, false);
+  restore_tensor->set_data(origin_data);
+  restore_tensor->set_own_data(tensor->own_data());
+  tensor->set_data(nullptr);
+  tensor->set_data_type(dst_data_type);
+  auto ret = tensor->MallocData();
+  if (RET_OK != ret) {
+    MS_LOG(ERROR) << "malloc data failed";
+    return ret;
   }
-  if (!IsPackedOp(op_parameter->type_)) {
-    need_restore = false;
+  auto new_tensor_data = tensor->data_c();
+  MS_ASSERT(new_tensor_data != nullptr);
+  if (dst_data_type == kNumberTypeFloat32) {
+    Float16ToFloat32_fp16_handler(origin_data, new_tensor_data, tensor->ElementsNum());
+  } else {  // dst_data_type == kNumberTypeFloat16
+    Float32ToFloat16_fp16_handler(origin_data, new_tensor_data, tensor->ElementsNum());
   }
-  kernel::KernelKey desc{kCPU, data_type, static_cast<schema::PrimitiveType>(op_parameter->type_)};
-#if SUPPORT_GPU
-  if (context_->IsGpuEnabled()) {
-    // support more data type like int32
-    kernel::KernelKey gpu_desc{kGPU, kNumberTypeFloat32, desc.type};
-    if (context_->IsGpuFloat16Enabled()) gpu_desc.data_type = kNumberTypeFloat16;
-    auto ret =
-      KernelRegistry::GetInstance()->GetKernel(in_tensors, out_tensors, context_, gpu_desc, op_parameter, &kernel);
-    if (ret == RET_OK) {
-      MS_LOG(DEBUG) << "Get gpu op success: " << PrimitiveCurVersionTypeName(gpu_desc.type) << " " << node->name_;
-      return kernel;
-    } else {
-      MS_LOG(DEBUG) << "Get gpu op failed, scheduler to cpu: " << PrimitiveCurVersionTypeName(gpu_desc.type) << " "
-                    << node->name_;
-      if (ret == RET_ERROR) {
-        ret = InferNodeShape(node, &infer_shape_interrupt);
-        if (ret == RET_INFER_INVALID || ret == RET_OK) {
-          op_parameter = op_parameters_[node->output_indices_.at(0)];
-        } else {
-          MS_LOG(ERROR) << "Try repeat infer fail: " << node->name_;
-          return nullptr;
-        }
+  if (restored_origin_tensors->find(tensor) != restored_origin_tensors->end()) {
+    MS_LOG(ERROR) << "Tensor " << tensor->tensor_name() << " is already be stored";
+    return RET_ERROR;
+  }
+  (*restored_origin_tensors)[tensor] = restore_tensor;
+  return RET_OK;
+#else
+  return RET_NOT_SUPPORT;
+#endif
+}
+
+int CastConstTensorsData(const std::vector<Tensor *> &tensors, std::map<Tensor *, Tensor *> *restored_origin_tensors,
+                         TypeId dst_data_type) {
+  MS_ASSERT(restored_origin_tensors != nullptr);
+  if (dst_data_type != kNumberTypeFloat32 && dst_data_type != kNumberTypeFloat16) {
+    MS_LOG(ERROR) << "Only support fp32 or fp16 as dst_data_type.";
+    return RET_PARAM_INVALID;
+  }
+  for (auto *tensor : tensors) {
+    MS_ASSERT(tensor != nullptr);
+    // only cast const tensor
+    // tensorlist not support fp16 now
+    if (!tensor->IsConst() || tensor->data_type() == kObjectTypeTensorType) {
+      continue;
+    }
+    // only support fp32->fp16 or fp16->fp32
+    if (tensor->data_type() != kNumberTypeFloat32 && tensor->data_type() != kNumberTypeFloat16) {
+      continue;
+    }
+    if (tensor->data_type() == kNumberTypeFloat32 && dst_data_type == kNumberTypeFloat16) {
+      auto ret = CastConstTensorData(tensor, restored_origin_tensors, kNumberTypeFloat16);
+      if (ret != RET_OK) {
+        MS_LOG(DEBUG) << "Cast const tensor from fp32 to fp16 failed, tensor name : " << tensor->tensor_name();
+        return ret;
       }
+    } else if (tensor->data_type() == kNumberTypeFloat16 && dst_data_type == kNumberTypeFloat32) {
+      auto ret = CastConstTensorData(tensor, restored_origin_tensors, kNumberTypeFloat32);
+      if (ret != RET_OK) {
+        MS_LOG(DEBUG) << "Cast const tensor from fp16 to fp32 failed, tensor name : " << tensor->tensor_name();
+        return ret;
+      }
+    } else {
+      MS_LOG(DEBUG) << "No need to cast from " << tensor->data_type() << " to " << dst_data_type;
     }
   }
-#endif
-#if SUPPORT_NPU
+  return RET_OK;
+}
+
+int CopyConstTensorData(const std::vector<Tensor *> &tensors, int op_type) {
+  // packed kernels such as conv don't need to copy because weight will be packed in kernel
+  if (IsPackedOp(op_type)) {
+    return RET_OK;
+  }
+  for (auto *tensor : tensors) {
+    // only copy non-copied const tensor
+    if (!tensor->IsConst() || tensor->own_data()) {
+      continue;
+    }
+    if (tensor->data_type() == kObjectTypeTensorType) {
+      // tensorlist's data is nullptr since ConvertTensors
+      // we never set or malloc data of tensorlist but malloc tensors in tensorlist
+      MS_ASSERT(tensor->data_c() == nullptr);
+    } else {
+      auto copy_tensor = Tensor::CopyTensor(*tensor, true);
+      if (copy_tensor == nullptr) {
+        MS_LOG(ERROR) << "Copy tensor failed";
+        return RET_ERROR;
+      }
+      tensor->FreeData();
+      tensor->set_data(copy_tensor->data_c());
+      tensor->set_own_data(true);
+      copy_tensor->set_data(nullptr);
+      delete (copy_tensor);
+    }
+  }
+  return RET_OK;
+}
+
+inline void FreeRestoreTensors(std::map<Tensor *, Tensor *> *restored_origin_tensors) {
+  MS_ASSERT(restored_origin_tensors != nullptr);
+  for (auto &restored_origin_tensor : *restored_origin_tensors) {
+    restored_origin_tensor.second->set_data(nullptr);
+    delete (restored_origin_tensor.second);
+  }
+  restored_origin_tensors->clear();
+}
+
+inline void RestoreTensorData(std::map<Tensor *, Tensor *> *restored_origin_tensors) {
+  MS_ASSERT(restored_origin_tensors != nullptr);
+  for (auto &restored_origin_tensor : *restored_origin_tensors) {
+    auto *origin_tensor = restored_origin_tensor.first;
+    auto *restored_tensor = restored_origin_tensor.second;
+    MS_ASSERT(origin_tensor != nullptr);
+    MS_ASSERT(restored_tensor != nullptr);
+    origin_tensor->FreeData();
+    origin_tensor->set_data_type(restored_tensor->data_type());
+    origin_tensor->set_data(restored_tensor->data_c());
+    origin_tensor->set_own_data(restored_tensor->own_data());
+  }
+  FreeRestoreTensors(restored_origin_tensors);
+}
+}  // namespace
+
+int Scheduler::FindCpuKernel(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
+                             OpParameter *op_parameter, const kernel::KernelKey &desc, TypeId kernel_data_type,
+                             kernel::LiteKernel **kernel) {
+  MS_ASSERT(op_parameter != nullptr);
+  auto op_type = op_parameter->type_;
+  if (!KernelRegistry::GetInstance()->SupportKernel(desc)) {
+    return RET_NOT_SUPPORT;
+  }
+  kernel::KernelKey cpu_desc = desc;
+  if (kernel_data_type == kNumberTypeFloat16) {
+    if (!context_->IsCpuFloat16Enabled() ||
+        (cpu_desc.data_type != kNumberTypeFloat32 && cpu_desc.data_type != kNumberTypeFloat16)) {
+      return RET_NOT_SUPPORT;
+    }
+    cpu_desc.data_type = kNumberTypeFloat16;
+  }
+  auto ret = WeightDecoder::DequantNode(op_parameter, in_tensors, kernel_data_type);
+  if (ret != RET_OK) {
+    MS_LOG(DEBUG) << "Dequant input tensors failed: " << ret;
+    return RET_NOT_SUPPORT;
+  }
+  std::map<Tensor *, Tensor *> restored_origin_tensors;
+
+  if (!is_train_session_) {
+    ret = CastConstTensorsData(in_tensors, &restored_origin_tensors, kernel_data_type);
+    if (ret != RET_OK) {
+      MS_LOG(DEBUG) << "CastConstTensorsData failed: " << ret;
+      return RET_NOT_SUPPORT;
+    }
+    // we don't need to restore tensor for copy data
+    ret = CopyConstTensorData(in_tensors, op_type);
+    if (ret != RET_OK) {
+      MS_LOG(DEBUG) << "CopyConstTensorsData failed: " << ret;
+      return RET_NOT_SUPPORT;
+    }
+  }
+  ret = KernelRegistry::GetInstance()->GetKernel(in_tensors, out_tensors, context_, cpu_desc, op_parameter, kernel);
+  if (ret == RET_OK) {
+    MS_LOG(DEBUG) << "Get TypeId(" << kernel_data_type << ") op success: " << PrimitiveCurVersionTypeName(op_type);
+    FreeRestoreTensors(&restored_origin_tensors);
+  } else {
+    RestoreTensorData(&restored_origin_tensors);
+  }
+  return ret;
+}  // namespace mindspore::lite
+
+int Scheduler::FindGpuKernel(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
+                             OpParameter *op_parameter, const kernel::KernelKey &desc, kernel::LiteKernel **kernel) {
+  MS_ASSERT(op_parameter != nullptr);
+
+  if (context_->IsGpuEnabled()) {
+    // support more data type like int32
+    kernel::KernelKey gpu_desc{kGPU, desc.data_type, desc.type};
+    if (desc.data_type == kNumberTypeFloat32 && context_->IsGpuFloat16Enabled()) {
+      gpu_desc.data_type = kNumberTypeFloat16;
+    }
+
+    // weight dequant
+    auto ret = WeightDecoder::DequantNode(op_parameter, in_tensors, kNumberTypeFloat32);
+    if (ret != RET_OK) {
+      MS_LOG(DEBUG) << "Dequant input tensors failed: " << ret;
+      return RET_NOT_SUPPORT;
+    }
+    // we don't need to restore tensor for copy data
+    ret = CopyConstTensorData(in_tensors, op_parameter->type_);
+    if (ret != RET_OK) {
+      MS_LOG(DEBUG) << "CopyConstTensorsData failed: " << ret;
+      return RET_NOT_SUPPORT;
+    }
+    ret = KernelRegistry::GetInstance()->GetKernel(in_tensors, out_tensors, context_, gpu_desc, op_parameter, kernel);
+    if (ret == RET_OK) {
+      MS_LOG(DEBUG) << "Get gpu op success: " << PrimitiveCurVersionTypeName(gpu_desc.type);
+    } else {
+      MS_LOG(DEBUG) << "Get gpu op failed, scheduler to cpu: " << PrimitiveCurVersionTypeName(gpu_desc.type);
+    }
+    return ret;
+  }
+  return RET_NOT_SUPPORT;
+}
+
+int Scheduler::FindNpuKernel(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
+                             OpParameter *op_parameter, const kernel::KernelKey &desc, kernel::LiteKernel **kernel) {
+  MS_ASSERT(op_parameter != nullptr);
+  kernel::KernelKey npu_desc{kNPU, desc.data_type, desc.type};
   if (context_->IsNpuEnabled()) {
-    if (desc.data_type == kNumberTypeFloat16) {
-      desc.data_type = kNumberTypeFloat32;
+    if (npu_desc.data_type == kNumberTypeFloat16) {
+      npu_desc.data_type = kNumberTypeFloat32;
+    }
+    auto ret = WeightDecoder::DequantNode(op_parameter, in_tensors, kNumberTypeFloat32);
+    if (ret != RET_OK) {
+      MS_LOG(DEBUG) << "Dequant input tensors failed: " << ret;
+      return RET_NOT_SUPPORT;
     }
     for (auto tensor : in_tensors) {
       if (tensor->data_type() == kNumberTypeFloat16) {
         tensor->set_data_type(kNumberTypeFloat32);
       }
     }
-    kernel::KernelKey npu_desc{kNPU, desc.data_type, desc.type};
-    auto ret =
-      KernelRegistry::GetInstance()->GetKernel(in_tensors, out_tensors, context_, npu_desc, op_parameter, &kernel);
+    ret = KernelRegistry::GetInstance()->GetKernel(in_tensors, out_tensors, context_, npu_desc, op_parameter, kernel);
     if (ret == RET_OK) {
-      MS_LOG(DEBUG) << "Get npu op success: " << PrimitiveCurVersionTypeName(npu_desc.type) << " " << node->name_;
-      return kernel;
+      MS_LOG(DEBUG) << "Get npu op success: " << PrimitiveCurVersionTypeName(npu_desc.type);
     } else {
-      MS_LOG(DEBUG) << "Get npu op failed, scheduler to cpu: " << PrimitiveCurVersionTypeName(npu_desc.type) << " "
-                    << node->name_;
-      if (ret == RET_ERROR) {
-        ret = InferNodeShape(node, &infer_shape_interrupt);
-        if (ret == RET_INFER_INVALID || ret == RET_OK) {
-          op_parameter = op_parameters_[node->output_indices_.at(0)];
-        } else {
-          MS_LOG(ERROR) << "Try repeat infer fail: " << node->name_;
-          return nullptr;
-        }
+      MS_LOG(DEBUG) << "Get npu op failed, scheduler to cpu: " << PrimitiveCurVersionTypeName(npu_desc.type);
+    }
+    return ret;
+  }
+  return RET_NOT_SUPPORT;
+}
+
+int Scheduler::FindProviderKernel(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
+                                  const Model::Node *node, TypeId data_type, kernel::LiteKernel **kernel) {
+  int ret = RET_ERROR;
+  if (KernelRegistry::GetInstance()->kernel_creators().size() != 0 &&
+      VersionManager::GetInstance()->GetSchemaVersion() != SCHEMA_V0) {
+    kernel::KernelKey desc{kCPU, data_type, GetPrimitiveType(node->primitive_), "", ""};
+    ret = KernelRegistry::GetInstance()->GetKernel(in_tensors, out_tensors, context_, desc, nullptr, kernel,
+                                                   node->primitive_);
+  }
+  return ret;
+}
+
+kernel::LiteKernel *Scheduler::FindBackendKernel(const std::vector<Tensor *> &in_tensors,
+                                                 const std::vector<Tensor *> &out_tensors, const Model::Node *node,
+                                                 TypeId prefer_data_type) {
+  MS_ASSERT(node != nullptr);
+  // why we need this
+  TypeId data_type =
+    (node->quant_type_ == schema::QuantType_QUANT_WEIGHT) ? kNumberTypeFloat32 : GetFirstFp32Fp16OrInt8Type(in_tensors);
+  kernel::LiteKernel *kernel = nullptr;
+  int status;
+  status = FindProviderKernel(in_tensors, out_tensors, node, data_type, &kernel);
+  if (status == RET_OK && kernel != nullptr) {
+    return kernel;
+  }
+  OpParameter *op_parameter = op_parameters_[node->output_indices_.at(0)];
+  if (op_parameter == nullptr) {
+    MS_LOG(ERROR) << "Can not find OpParameter!type: " << PrimitiveTypeName(GetPrimitiveType(node->primitive_));
+    return nullptr;
+  }
+  kernel::KernelKey desc{kCPU, data_type, static_cast<schema::PrimitiveType>(op_parameter->type_)};
+#ifdef SUPPORT_GPU
+  //  if (node->device_type_ == DT_GPU || node->device_type_ == DEFAULT) {
+  status = FindGpuKernel(in_tensors, out_tensors, op_parameter, desc, &kernel);
+  if (status == RET_OK) {
+    return kernel;
+  } else {
+    MS_LOG(DEBUG) << "Get gpu op failed, scheduler to cpu: " << PrimitiveCurVersionTypeName(desc.type) << " "
+                  << node->name_;
+    if (status == RET_ERROR) {
+      auto ret = InferNodeShape(node);
+      if (ret == RET_INFER_INVALID || ret == RET_OK) {
+        op_parameter = op_parameters_[node->output_indices_.at(0)];
+      } else {
+        MS_LOG(ERROR) << "Try repeat infer fail: " << node->name_;
+        return nullptr;
       }
     }
   }
+//  }
 #endif
-  if (mindspore::lite::IsSupportFloat16() &&
-      ((context_->IsCpuFloat16Enabled() && data_type == kNumberTypeFloat32) || data_type == kNumberTypeFloat16)) {
-    kernel::KernelKey fp16_cpu_desc{desc.arch, kNumberTypeFloat16, desc.type};
-    auto tensor_origin_data_map =
-      DequantUtil::DequantTensor(op_parameter, in_tensors, fp16_cpu_desc.data_type, need_restore);
-    auto ret =
-      KernelRegistry::GetInstance()->GetKernel(in_tensors, out_tensors, context_, fp16_cpu_desc, op_parameter, &kernel);
-    DequantUtil::RestoreTensorData(tensor_origin_data_map);
-    if (ret == RET_OK) {
-      MS_LOG(DEBUG) << "Get fp16 op success: " << PrimitiveCurVersionTypeName(fp16_cpu_desc.type) << " " << node->name_;
+#ifdef SUPPORT_NPU
+  //  if (node->device_type_ == DT_NPU || node->device_type_ == DEFAULT) {
+  status = FindNpuKernel(in_tensors, out_tensors, op_parameter, desc, &kernel);
+  if (status == RET_OK) {
+    return kernel;
+  } else {
+    MS_LOG(DEBUG) << "Get npu op failed, scheduler to cpu: " << PrimitiveCurVersionTypeName(desc.type) << " "
+                  << node->name_;
+    if (status == RET_ERROR) {
+      auto ret = InferNodeShape(node);
+      if (ret == RET_INFER_INVALID || ret == RET_OK) {
+        op_parameter = op_parameters_[node->output_indices_.at(0)];
+      } else {
+        MS_LOG(ERROR) << "Try repeat infer fail: " << node->name_;
+        return nullptr;
+      }
+    }
+  }
+//  }
+#endif
+  if (prefer_data_type == kNumberTypeFloat16 || prefer_data_type == kTypeUnknown) {
+    status = FindCpuKernel(in_tensors, out_tensors, op_parameter, desc, kNumberTypeFloat16, &kernel);
+    if (status == RET_OK) {
       return kernel;
     } else {
-      MS_LOG(DEBUG) << "Get fp16 op failed, scheduler to cpu: " << PrimitiveCurVersionTypeName(fp16_cpu_desc.type)
-                    << " " << node->name_;
-      if (ret == RET_ERROR) {
-        ret = InferNodeShape(node, &infer_shape_interrupt);
+      MS_LOG(DEBUG) << "Get fp16 op failed, scheduler to cpu: " << PrimitiveCurVersionTypeName(desc.type) << " "
+                    << node->name_;
+      if (status == RET_ERROR) {
+        auto ret = InferNodeShape(node);
         if (ret == RET_INFER_INVALID || ret == RET_OK) {
           op_parameter = op_parameters_[node->output_indices_.at(0)];
         } else {
@@ -295,15 +532,15 @@ kernel::LiteKernel *Scheduler::FindBackendKernel(const std::vector<Tensor *> &in
     MS_LOG(DEBUG) << "Get fp16 op failed, back to fp32 op.";
     desc.data_type = kNumberTypeFloat32;
   }
-  auto tensor_origin_data_map = DequantUtil::DequantTensor(op_parameter, in_tensors, desc.data_type, need_restore);
-  auto ret = KernelRegistry::GetInstance()->GetKernel(in_tensors, out_tensors, context_, desc, op_parameter, &kernel);
-  DequantUtil::RestoreTensorData(tensor_origin_data_map);
-  if (ret == RET_OK) {
-    return kernel;
-  } else if (ret == RET_ERROR) {
-    ret = InferNodeShape(node, &infer_shape_interrupt);
-    if (!(ret == RET_INFER_INVALID || ret == RET_OK)) {
-      MS_LOG(ERROR) << "Try repeat infer fail: " << node->name_;
+  if (prefer_data_type == kNumberTypeFloat32 || prefer_data_type == kTypeUnknown) {
+    status = FindCpuKernel(in_tensors, out_tensors, op_parameter, desc, kNumberTypeFloat32, &kernel);
+    if (status == RET_OK) {
+      return kernel;
+    } else if (status == RET_ERROR) {
+      auto ret = InferNodeShape(node);
+      if (!(ret == RET_INFER_INVALID || ret == RET_OK)) {
+        MS_LOG(ERROR) << "Try repeat infer fail: " << node->name_;
+      }
     }
   }
   return nullptr;
@@ -321,22 +558,30 @@ kernel::LiteKernel *Scheduler::SchedulePartialToKernel(const lite::Model::Node *
   std::vector<kernel::LiteKernel *> sub_kernels;
   std::vector<lite::Tensor *> in_tensors;
   std::vector<lite::Tensor *> out_tensors;
-  auto ret = ScheduleSubGraphToKernels(sub_graph_index, &sub_kernels, &in_tensors, &out_tensors);
+  auto ret = ScheduleSubGraphToKernels(sub_graph_index, &sub_kernels, &in_tensors, &out_tensors, kNumberTypeFloat32);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Schedule partial failed, name: " << src_node->name_;
     return nullptr;
   }
+
+  FindAllInoutKernels(sub_kernels);
+  ret = RunPass(&sub_kernels);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "SchedulePartialToKernel run pass failed.";
+    return nullptr;
+  }
+
   auto cur_sub_graph_type = mindspore::lite::Scheduler::GetKernelSubGraphType(sub_kernels.front());
   auto subgraph = CreateSubGraphKernel(sub_kernels, &in_tensors, &out_tensors, cur_sub_graph_type);
   subgraph->set_name("subgraph_" + src_node->name_);
   return subgraph;
 }
 
-kernel::LiteKernel *Scheduler::ScheduleNodeToKernel(const lite::Model::Node *src_node) {
+kernel::LiteKernel *Scheduler::ScheduleNodeToKernel(const lite::Model::Node *src_node, TypeId prefer_data_type) {
   std::vector<Tensor *> inputs;
   std::vector<Tensor *> outputs;
   FindNodeInoutTensors(*src_node, &inputs, &outputs);
-  auto *kernel = this->FindBackendKernel(inputs, outputs, src_node);
+  auto *kernel = this->FindBackendKernel(inputs, outputs, src_node, prefer_data_type);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "FindBackendKernel return nullptr, name: " << src_node->name_
                   << ", type: " << PrimitiveTypeName(GetPrimitiveType(src_node->primitive_));
@@ -349,7 +594,7 @@ kernel::LiteKernel *Scheduler::ScheduleNodeToKernel(const lite::Model::Node *src
 
 int Scheduler::ScheduleSubGraphToKernels(size_t subgraph_index, std::vector<kernel::LiteKernel *> *dst_kernels,
                                          std::vector<lite::Tensor *> *in_tensors,
-                                         std::vector<lite::Tensor *> *out_tensors) {
+                                         std::vector<lite::Tensor *> *out_tensors, TypeId prefer_data_type) {
   MS_ASSERT(src_model_ != nullptr);
   MS_ASSERT(!src_model_->sub_graphs_.empty());
   MS_ASSERT(src_model_->sub_graphs_.size() > subgraph_index);
@@ -366,7 +611,7 @@ int Scheduler::ScheduleSubGraphToKernels(size_t subgraph_index, std::vector<kern
     if (IsPartialNode(primitive)) {  // sub_graph
       kernel = SchedulePartialToKernel(node);
     } else {  // kernel
-      kernel = ScheduleNodeToKernel(node);
+      kernel = ScheduleNodeToKernel(node, prefer_data_type);
     }
     if (kernel == nullptr) {
       MS_LOG(ERROR) << "FindBackendKernel return nullptr, name: " << node->name_
@@ -387,35 +632,70 @@ int Scheduler::ScheduleSubGraphToKernels(size_t subgraph_index, std::vector<kern
   return RET_OK;
 }
 
-std::vector<kernel::LiteKernel *> Scheduler::FindAllSubGraphKernels(
-  kernel::LiteKernel *head_kernel, std::map<const kernel::LiteKernel *, bool> *sinked_kernel_map) {
-  MS_ASSERT(head_kernel != nullptr);
-  MS_ASSERT(sinked_kernel_map != nullptr);
-  std::vector<kernel::LiteKernel *> sub_kernels;
-  if (head_kernel->Type() == schema::PrimitiveType_Switch || head_kernel->Type() == schema::PrimitiveType_Merge) {
-    (*sinked_kernel_map)[head_kernel] = true;
-    sub_kernels.emplace_back(head_kernel);
-    return sub_kernels;
-  }
-  std::queue<kernel::LiteKernel *> kernel_queue;
-  kernel_queue.emplace(head_kernel);
-  auto cur_sub_graph_type = mindspore::lite::Scheduler::GetKernelSubGraphType(head_kernel);
-  while (!kernel_queue.empty()) {
-    auto cur_kernel = kernel_queue.front();
-    kernel_queue.pop();
-    (*sinked_kernel_map)[cur_kernel] = true;
-    sub_kernels.emplace_back(cur_kernel);
-    auto post_kernels = cur_kernel->out_kernels();
-    for (auto post_kernel : post_kernels) {
-      if (post_kernel->subgraph_type() != kernel::kNotSubGraph || post_kernel->Type() == schema::PrimitiveType_Merge ||
-          post_kernel->Type() == schema::PrimitiveType_Switch) {
-        continue;
+bool Scheduler::KernelFitCurrentSubGraph(const kernel::SubGraphType subgraph_type, const kernel::LiteKernel &kernel) {
+  switch (subgraph_type) {
+    case kernel::SubGraphType::kNotSubGraph:
+    case kernel::SubGraphType::kApuSubGraph:
+      return false;
+    case kernel::SubGraphType::kGpuSubGraph:
+      return kernel.desc().arch == kGPU;
+    case kernel::SubGraphType::kNpuSubGraph:
+      return kernel.desc().arch == kNPU;
+    case kernel::SubGraphType::kCpuFP16SubGraph: {
+      auto desc = kernel.desc();
+      if (desc.arch != kCPU) {
+        return false;
       }
-      if (cur_sub_graph_type == mindspore::lite::Scheduler::GetKernelSubGraphType(post_kernel)) {
-        auto post_kernel_inputs = post_kernel->in_kernels();
-        if (std::all_of(post_kernel_inputs.begin(), post_kernel_inputs.end(),
-                        [&](kernel::LiteKernel *kernel) { return (*sinked_kernel_map)[kernel]; })) {
-          kernel_queue.emplace(post_kernel);
+      return (desc.data_type == kNumberTypeFloat16 || desc.data_type == kNumberTypeInt32 ||
+              desc.data_type == kNumberTypeInt || desc.data_type == kNumberTypeBool);
+    }
+    case kernel::SubGraphType::kCpuFP32SubGraph: {
+      auto desc = kernel.desc();
+      if (desc.arch != kCPU) {
+        return false;
+      }
+      return (desc.data_type == kNumberTypeFloat32 || desc.data_type == kNumberTypeFloat ||
+              desc.data_type == kNumberTypeInt8 || desc.data_type == kNumberTypeInt ||
+              desc.data_type == kNumberTypeInt32 || desc.data_type == kNumberTypeInt64 ||
+              desc.data_type == kNumberTypeUInt8 || desc.data_type == kNumberTypeBool);
+    }
+    default:
+      return false;
+  }
+}
+
+std::vector<kernel::LiteKernel *> Scheduler::FindAllSubGraphKernels(
+  std::vector<kernel::LiteKernel *> head_kernels, std::map<const kernel::LiteKernel *, bool> *sinked_kernel_map) {
+  std::vector<kernel::LiteKernel *> sub_kernels;
+
+  for (kernel::LiteKernel *head_kernel : head_kernels) {
+    MS_ASSERT(head_kernel != nullptr);
+    MS_ASSERT(sinked_kernel_map != nullptr);
+    if (head_kernel->type() == schema::PrimitiveType_Switch || head_kernel->type() == schema::PrimitiveType_Merge) {
+      (*sinked_kernel_map)[head_kernel] = true;
+      sub_kernels.emplace_back(head_kernel);
+      return sub_kernels;
+    }
+    std::queue<kernel::LiteKernel *> kernel_queue;
+    kernel_queue.emplace(head_kernel);
+    auto cur_sub_graph_type = mindspore::lite::Scheduler::GetKernelSubGraphType(head_kernel);
+    while (!kernel_queue.empty()) {
+      auto cur_kernel = kernel_queue.front();
+      kernel_queue.pop();
+      (*sinked_kernel_map)[cur_kernel] = true;
+      sub_kernels.emplace_back(cur_kernel);
+      auto post_kernels = cur_kernel->out_kernels();
+      for (auto post_kernel : post_kernels) {
+        if (post_kernel->subgraph_type() != kernel::kNotSubGraph ||
+            post_kernel->type() == schema::PrimitiveType_Merge || post_kernel->type() == schema::PrimitiveType_Switch) {
+          continue;
+        }
+        if (cur_sub_graph_type == mindspore::lite::Scheduler::GetKernelSubGraphType(post_kernel)) {
+          auto post_kernel_inputs = post_kernel->in_kernels();
+          if (std::all_of(post_kernel_inputs.begin(), post_kernel_inputs.end(),
+                          [&](kernel::LiteKernel *kernel) { return (*sinked_kernel_map)[kernel]; })) {
+            kernel_queue.emplace(post_kernel);
+          }
         }
       }
     }
@@ -423,51 +703,58 @@ std::vector<kernel::LiteKernel *> Scheduler::FindAllSubGraphKernels(
   return sub_kernels;
 }
 
-int Scheduler::ConstructSubGraphs(std::vector<kernel::LiteKernel *> *kernels) {
-  auto old_kernels = *kernels;
-  kernels->clear();
-  std::map<const kernel::LiteKernel *, bool> is_kernel_finish;
-  for (auto kernel : old_kernels) {
-    is_kernel_finish[kernel] = false;
+int Scheduler::ConstructSubGraphs(std::vector<kernel::LiteKernel *> src_kernel,
+                                  std::vector<kernel::LiteKernel *> *dst_kernel,
+                                  std::map<const kernel::LiteKernel *, bool> *is_kernel_finish) {
+  for (auto kernel : src_kernel) {
+    (*is_kernel_finish)[kernel] = false;
   }
-
   while (true) {
-    auto head_kernel_iter = std::find_if(old_kernels.begin(), old_kernels.end(), [&](const kernel::LiteKernel *kernel) {
+    std::vector<kernel::LiteKernel *> head_kernels;
+    auto head_kernel_iter = std::find_if(src_kernel.begin(), src_kernel.end(), [&](const kernel::LiteKernel *kernel) {
       auto kernel_inputs = kernel->in_kernels();
-      if (is_kernel_finish[kernel]) {
+      if ((*is_kernel_finish)[kernel]) {
+        return false;
+      }
+      if (std::find(head_kernels.begin(), head_kernels.end(), kernel) != head_kernels.end()) {
         return false;
       }
       // when merge is removed, this if is removed automatically
-      if (kernel->Type() == schema::PrimitiveType_Merge) {
-        return MergeOpIsReady(kernel, is_kernel_finish);
+      if (kernel->type() == schema::PrimitiveType_Merge) {
+        return MergeOpIsReady(kernel, (*is_kernel_finish));
       } else {
         return std::all_of(kernel_inputs.begin(), kernel_inputs.end(),
-                           [&](kernel::LiteKernel *kernel) { return is_kernel_finish[kernel]; });
+                           [&](kernel::LiteKernel *kernel) { return (*is_kernel_finish)[kernel]; });
       }
     });
-    if (head_kernel_iter == old_kernels.end()) {
+    if (head_kernel_iter == src_kernel.end()) {
       break;
     }
+
     auto head_kernel = *head_kernel_iter;
     if (head_kernel->subgraph_type() != kernel::kNotSubGraph) {
-      is_kernel_finish[head_kernel] = true;
-      kernels->emplace_back(head_kernel);
+      (*is_kernel_finish)[head_kernel] = true;
+      dst_kernel->push_back(head_kernel);
       continue;
     }
     if (head_kernel->desc().arch == mindspore::kernel::kAPU) {
       MS_LOG(ERROR) << "Not support APU now";
       return RET_NOT_SUPPORT;
     }
-    auto cur_sub_graph_type = mindspore::lite::Scheduler::GetKernelSubGraphType(head_kernel);
-    auto sub_kernels = FindAllSubGraphKernels(head_kernel, &is_kernel_finish);
+
+    head_kernels.push_back(head_kernel);
+
+    auto cur_sub_graph_type = mindspore::lite::Scheduler::GetKernelSubGraphType(head_kernels[0]);
+    auto sub_kernels = FindAllSubGraphKernels(head_kernels, is_kernel_finish);
     auto subgraph = CreateSubGraphKernel(sub_kernels, nullptr, nullptr, cur_sub_graph_type);
     if (subgraph == nullptr) {
       MS_LOG(ERROR) << "Create SubGraphKernel failed";
       return RET_ERROR;
     }
-    kernels->emplace_back(subgraph);
-  }
-  for (auto *subgraph : *kernels) {
+    dst_kernel->emplace_back(subgraph);
+  } /* end when all kernel converted */
+
+  for (auto *subgraph : *dst_kernel) {
     auto ret = subgraph->Init();
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "Init SubGraph failed: " << ret;
@@ -475,7 +762,7 @@ int Scheduler::ConstructSubGraphs(std::vector<kernel::LiteKernel *> *kernels) {
     }
   }
   return RET_OK;
-}
+}  // namespace mindspore::lite
 
 bool Scheduler::MergeOpIsReady(const kernel::LiteKernel *kernel,
                                std::map<const kernel::LiteKernel *, bool> is_kernel_finish) {
@@ -495,9 +782,10 @@ bool Scheduler::MergeOpIsReady(const kernel::LiteKernel *kernel,
     }
   }
   auto kernel_in_tensors_num = kernel->in_tensors().size();
-  return std::all_of(kernel->in_tensors().begin(), kernel->in_tensors().begin() + kernel_in_tensors_num / 2,
+  auto &in_tensors = kernel->in_tensors();
+  return std::all_of(in_tensors.begin(), in_tensors.begin() + kernel_in_tensors_num / 2,
                      [&](lite::Tensor *in_tensor) { return merge_in_tensors_map[in_tensor]; }) ||
-         std::all_of(kernel->in_tensors().begin() + kernel_in_tensors_num / 2, kernel->in_tensors().end(),
+         std::all_of(in_tensors.begin() + kernel_in_tensors_num / 2, in_tensors.end(),
                      [&](lite::Tensor *in_tensor) { return merge_in_tensors_map[in_tensor]; });
 }
 
@@ -520,49 +808,66 @@ kernel::SubGraphKernel *Scheduler::CreateSubGraphKernel(const std::vector<kernel
   } else {
     output_tensors = kernel::LiteKernelUtil::SubgraphOutputTensors(kernels);
   }
+  auto innerkernel = new (std::nothrow) kernel::InnerKernel(nullptr, input_tensors, output_tensors, context_);
+  if (innerkernel == nullptr) {
+    return nullptr;
+  }
   std::vector<kernel::LiteKernel *> input_kernels = kernel::LiteKernelUtil::SubgraphInputNodes(kernels);
   std::vector<kernel::LiteKernel *> output_kernels = kernel::LiteKernelUtil::SubgraphOutputNodes(kernels);
   if (type == kernel::kGpuSubGraph) {
 #if GPU_OPENCL
-    auto sub_kernel = new (std::nothrow)
-      kernel::OpenCLSubGraph(input_tensors, output_tensors, input_kernels, output_kernels, kernels, context_);
+    auto sub_kernel = new (std::nothrow) kernel::OpenCLSubGraph(input_kernels, output_kernels, kernels, innerkernel);
     if (sub_kernel == nullptr) {
       MS_LOG(ERROR) << "Create OpenCLSubGraph failed";
+      delete innerkernel;
       return nullptr;
     }
     return sub_kernel;
 #elif GPU_VULKAN
+    delete innerkernel;
     return nullptr;
 #else
+    delete innerkernel;
     return nullptr;
 #endif
   }
   if (type == kernel::kNpuSubGraph) {
 #if SUPPORT_NPU
-    auto sub_kernel = new (std::nothrow)
-      kernel::SubGraphNpuKernel(input_tensors, output_tensors, input_kernels, output_kernels, kernels, context_);
+    auto sub_kernel =
+      new (std::nothrow) kernel::SubGraphNpuKernel(input_kernels, output_kernels, kernels, innerkernel, npu_manager_);
     if (sub_kernel == nullptr) {
       MS_LOG(ERROR) << "NPU subgraph new failed.";
+      delete innerkernel;
       return nullptr;
     }
     return sub_kernel;
 #else
+    delete innerkernel;
     return nullptr;
 #endif
   }
   if (type == kernel::kCpuFP16SubGraph) {
 #ifdef ENABLE_FP16
-    auto sub_kernel = new (std::nothrow)
-      kernel::CpuFp16SubGraph(input_tensors, output_tensors, input_kernels, output_kernels, kernels, context_);
+    auto sub_kernel = new (std::nothrow) kernel::CpuFp16SubGraph(input_kernels, output_kernels, kernels, innerkernel);
+    if (sub_kernel == nullptr) {
+      MS_LOG(ERROR) << "FP16 subgraph new failed.";
+      delete innerkernel;
+      return nullptr;
+    }
     return sub_kernel;
 #else
+    delete innerkernel;
     MS_LOG(ERROR) << "FP16 subgraph is not supported!";
     return nullptr;
 #endif
   }
   if (type == kernel::kCpuFP32SubGraph) {
-    auto sub_kernel = new (std::nothrow)
-      kernel::CpuFp32SubGraph(input_tensors, output_tensors, input_kernels, output_kernels, kernels, context_);
+    auto sub_kernel = new (std::nothrow) kernel::CpuFp32SubGraph(input_kernels, output_kernels, kernels, innerkernel);
+    if (sub_kernel == nullptr) {
+      MS_LOG(ERROR) << "FP32 subgraph new failed.";
+      delete innerkernel;
+      return nullptr;
+    }
     return sub_kernel;
   }
   return nullptr;
@@ -653,13 +958,15 @@ int Scheduler::RunPass(std::vector<kernel::LiteKernel *> *dst_kernels) {
     return RET_OK;
   }
   auto transform_pass = new NPUTransformPass(context_, dst_kernels, src_tensors_);
-  mindspore::lite::NPUPassManager::GetInstance()->AddPass(transform_pass);
+  MS_ASSERT(npu_pass_manager_ != nullptr);
+  npu_pass_manager_->AddPass(transform_pass);
   auto concat_format_pass = new NPUInsertTransformPass(context_, dst_kernels, src_tensors_);
-  mindspore::lite::NPUPassManager::GetInstance()->AddPass(concat_format_pass);
+  npu_pass_manager_->AddPass(concat_format_pass);
   auto fusion_pass = new NPUFusionPass(dst_kernels);
-  mindspore::lite::NPUPassManager::GetInstance()->AddPass(fusion_pass);
+  npu_pass_manager_->AddPass(fusion_pass);
 
-  ret = mindspore::lite::NPUPassManager::GetInstance()->Run();
+  ret = npu_pass_manager_->Run();
+  npu_pass_manager_->Clear();
 #endif
   return ret;
 }

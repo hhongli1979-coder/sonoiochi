@@ -52,6 +52,9 @@ class ConfigYOLOV4CspDarkNet53:
 
     # confidence under ignore_threshold means no object when training
     ignore_threshold = 0.7
+    # threshold to throw low quality boxes when eval
+    eval_ignore_threshold = 0.001
+    nms_thresh = 0.5
 
     # h->w
     anchor_scales = [(12, 16),
@@ -67,3 +70,9 @@ class ConfigYOLOV4CspDarkNet53:
 
     # test_param
     test_img_shape = [608, 608]
+
+    # transfer training
+    checkpoint_filter_list = ['feature_map.backblock0.conv6.weight', 'feature_map.backblock0.conv6.bias',
+                              'feature_map.backblock1.conv6.weight', 'feature_map.backblock1.conv6.bias',
+                              'feature_map.backblock2.conv6.weight', 'feature_map.backblock2.conv6.bias',
+                              'feature_map.backblock3.conv6.weight', 'feature_map.backblock3.conv6.bias']

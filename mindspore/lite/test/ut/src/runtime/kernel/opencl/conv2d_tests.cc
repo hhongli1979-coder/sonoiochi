@@ -39,6 +39,7 @@ ConvParameter *CreateParameter(const std::string &attr, ActType act_type) {
 void TestMain_Conv2D(const std::string &attr, float *input_data, float *weight_data, float *bias_data,
                      float *output_data, ActType act_type, bool fp16_enable, float atol = 1e-9) {
   auto *param = CreateParameter(attr, act_type);
+  param->group_ = 1;  // group conv is not supported in this test
   std::vector<int> input_shape = {param->input_batch_, param->input_h_, param->input_w_, param->input_channel_};
   std::vector<int> weight_shape = {param->output_channel_, param->kernel_h_, param->kernel_w_, param->input_channel_};
   std::vector<int> bias_shape = {param->output_channel_};
@@ -126,6 +127,7 @@ TEST_F(TestOpenCL_Conv2D, test3_batch2) {
   TestMain_Conv2D(attr, input_data, weight_data, bias_data, output_data, ActType_No, true, 1e-6f);
 }
 
+// Check and optimize
 TEST_F(TestOpenCL_Conv2D, test4) {
   std::vector<std::tuple<std::string, std::string, std::vector<float>, std::vector<float>, std::vector<float>,
                          std::vector<float>, ActType>>

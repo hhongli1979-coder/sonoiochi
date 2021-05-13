@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -14,10 +14,10 @@
 # limitations under the License.
 # ============================================================================
 
-if [ $# != 3 ]
+if [ $# != 4 ]
 then
-    echo "Usage: sh run_eval.sh [MINDRECORD_FILE] [USE_DEVICE_ID] [PRETRAINED_BACKBONE]"
-exit 1
+    echo "Usage: bash run_eval.sh [PLATFORM] [MINDRECORD_FILE] [USE_DEVICE_ID] [PRETRAINED_BACKBONE]"
+    exit 1
 fi
 
 get_real_path(){
@@ -31,7 +31,7 @@ get_real_path(){
 current_exec_path=$(pwd)
 echo ${current_exec_path}
 
-dirname_path=$(dirname $(pwd))
+dirname_path=$(dirname "$(pwd)")
 echo ${dirname_path}
 
 export PYTHONPATH=${dirname_path}:$PYTHONPATH
@@ -42,9 +42,10 @@ SCRIPT_NAME='eval.py'
 
 ulimit -c unlimited
 
-MINDRECORD_FILE=$(get_real_path $1)
-USE_DEVICE_ID=$2
-PRETRAINED_BACKBONE=$(get_real_path $3)
+PLATFORM=$1
+MINDRECORD_FILE=$(get_real_path $2)
+USE_DEVICE_ID=$3
+PRETRAINED_BACKBONE=$(get_real_path $4)
 
 if [ ! -f $PRETRAINED_BACKBONE ]
     then
@@ -52,6 +53,7 @@ if [ ! -f $PRETRAINED_BACKBONE ]
 exit 1
 fi
 
+echo $PLATFORM
 echo $MINDRECORD_FILE
 echo $USE_DEVICE_ID
 echo $PRETRAINED_BACKBONE
@@ -61,10 +63,11 @@ export RANK_ID=0
 rm -rf ${current_exec_path}/device$USE_DEVICE_ID
 echo 'start device '$USE_DEVICE_ID
 mkdir ${current_exec_path}/device$USE_DEVICE_ID
-cd ${current_exec_path}/device$USE_DEVICE_ID
+cd ${current_exec_path}/device$USE_DEVICE_ID  || exit
 dev=`expr $USE_DEVICE_ID + 0`
 export DEVICE_ID=$dev
 python ${dirname_path}/${SCRIPT_NAME} \
+    --run_platform=$PLATFORM \
     --mindrecord_path=$MINDRECORD_FILE \
     --pretrained=$PRETRAINED_BACKBONE > eval.log  2>&1 &
 

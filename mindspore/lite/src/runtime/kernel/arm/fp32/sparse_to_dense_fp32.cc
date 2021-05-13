@@ -14,11 +14,10 @@
  * limitations under the License.
  */
 #include "src/runtime/kernel/arm/fp32/sparse_to_dense_fp32.h"
-
 #include <vector>
-
+#include <limits>
 #include "include/errorcode.h"
-#include "mindspore/lite/nnacl/fp32/sparse_to_dense_fp32.h"
+#include "nnacl/fp32/sparse_to_dense_fp32.h"
 #include "schema/model_generated.h"
 #include "schema/ops_generated.h"
 #include "src/kernel_registry.h"
@@ -176,7 +175,8 @@ int SparseToDenseCPUKernel::Run() {
   }
   output_data = reinterpret_cast<float *>(out_tensors_.at(0)->MutableData());
   count_unit_ = thread_count_ > 1 ? UP_DIV(index_num, thread_count_) : index_num;
-  ret = ParallelLaunch(this->context_->thread_pool_, SparseToDenseRun, this, s2d_param->thread_num_);
+  ret = ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_, SparseToDenseRun, this,
+                       s2d_param->thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "SparseToDenseRun error: error_code[" << ret << "]";
     return RET_ERROR;

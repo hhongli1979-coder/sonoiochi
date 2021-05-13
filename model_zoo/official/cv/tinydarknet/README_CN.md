@@ -64,7 +64,7 @@ Tiny-DarkNet是Joseph Chet Redmon等人提出的一个16层的针对于经典的
 # [环境要求](#目录)
 
 - 硬件（Ascend）
-    - 请准备具有Ascend处理器的硬件环境.如果想使用Ascend资源，请发送[申请表](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) 至ascend@huawei.com. 当收到许可即可使用Ascend资源.
+    - 请准备具有Ascend处理器的硬件环境.
 - 框架
     - [MindSpore](https://www.mindspore.cn/install/en)
 - 更多的信息请访问以下链接：
@@ -252,7 +252,7 @@ Tiny-DarkNet是Joseph Chet Redmon等人提出的一个16层的针对于经典的
 | 参数                 | Ascend                                                      |
 | -------------------------- | ----------------------------------------------------------- |
 | 模型版本              | V1                                                |
-| 资源                   | Ascend 910, CPU 2.60GHz, 56cores, Memory 314G               |
+| 资源                   |  Ascend 910；CPU 2.60GHz，56cores；内存 314G；系统 Euler2.8               |
 | 上传日期              | 2020/12/22                                 |
 | MindSpore版本          | 1.1.0                                                       |
 | 数据集                    | 1200k张图片                                                |
@@ -269,7 +269,7 @@ Tiny-DarkNet是Joseph Chet Redmon等人提出的一个16层的针对于经典的
 | 参数          | Ascend                      |
 | ------------------- | --------------------------- |
 | 模型版本       | V1                |
-| 资源            | Ascend 910                  |
+| 资源            |  Ascend 910；系统 Euler2.8                 |
 | 上传日期       | 2020/12/22 |
 | MindSpore版本   | 1.1.0                       |
 | 数据集             | 200k张图片                |

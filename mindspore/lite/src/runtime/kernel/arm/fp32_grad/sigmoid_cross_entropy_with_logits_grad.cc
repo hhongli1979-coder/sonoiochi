@@ -61,7 +61,8 @@ int SigmoidCrossEntropyWithLogitsGradRun(void *cdata, int task_id) {
 }
 
 int SigmoidCrossEntropyWithLogitsGradCPUKernel::Run() {
-  int error_code = ParallelLaunch(this->context_->thread_pool_, SigmoidCrossEntropyWithLogitsGradRun, this, 1);
+  int error_code = ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_,
+                                  SigmoidCrossEntropyWithLogitsGradRun, this, 1);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "SigmoidCrossEntropyWithLogitsGrad function error error_code[" << error_code << "]";
     return RET_ERROR;
@@ -71,14 +72,15 @@ int SigmoidCrossEntropyWithLogitsGradCPUKernel::Run() {
 
 int SigmoidCrossEntropyWithLogitsGradCPUKernel::Init() { return RET_OK; }
 
-kernel::LiteKernel *CpuSigmoidCrossEntropyWithLogitsGradFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
-                                                                          const std::vector<lite::Tensor *> &outputs,
-                                                                          OpParameter *opParameter,
-                                                                          const lite::InnerContext *ctx,
-                                                                          const kernel::KernelKey &desc) {
+kernel::InnerKernel *CpuSigmoidCrossEntropyWithLogitsGradFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                                                           const std::vector<lite::Tensor *> &outputs,
+                                                                           OpParameter *opParameter,
+                                                                           const lite::Context *ctx,
+                                                                           const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_SigmoidCrossEntropyWithLogitsGrad);
-  auto *kernel = new (std::nothrow) SigmoidCrossEntropyWithLogitsGradCPUKernel(opParameter, inputs, outputs, ctx);
+  auto *kernel = new (std::nothrow) SigmoidCrossEntropyWithLogitsGradCPUKernel(
+    opParameter, inputs, outputs, static_cast<const lite::InnerContext *>(ctx));
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "new SigmoidCrossEntropyWithLogitsGradWithLogitsCPUKernel failed";
     return nullptr;

@@ -56,12 +56,15 @@ def normalize(img, mean, std, pad_channel=False, dtype="float32"):
     Returns:
         img (numpy.ndarray), Normalized image.
     """
+    if not is_numpy(img):
+        raise TypeError("img should be NumPy image. Got {}.".format(type(img)))
+
+    if img.ndim != 3:
+        raise TypeError('img dimension should be 3. Got {}.'.format(img.ndim))
+
     if np.issubdtype(img.dtype, np.integer):
         raise NotImplementedError("Unsupported image datatype: [{}], pls execute [ToTensor] before [Normalize]."
                                   .format(img.dtype))
-
-    if not is_numpy(img):
-        raise TypeError("img should be NumPy image. Got {}.".format(type(img)))
 
     num_channels = img.shape[0]  # shape is (C, H, W)
 
@@ -104,9 +107,9 @@ def decode(img):
         img = Image.open(data)
         return img.convert('RGB')
     except IOError as e:
-        raise ValueError("{0}\nWARNING: Failed to decode given image.".format(e))
+        raise ValueError("{0}\n: Failed to decode given image.".format(e))
     except AttributeError as e:
-        raise ValueError("{0}\nWARNING: Failed to decode, Image might already be decoded.".format(e))
+        raise ValueError("{0}\n: Failed to decode, Image might already be decoded.".format(e))
 
 
 def hwc_to_chw(img):
@@ -119,9 +122,11 @@ def hwc_to_chw(img):
     Returns:
         img (numpy.ndarray), Converted image.
     """
-    if is_numpy(img):
-        return img.transpose(2, 0, 1).copy()
-    raise TypeError('img should be NumPy array. Got {}.'.format(type(img)))
+    if not is_numpy(img):
+        raise TypeError('img should be NumPy array. Got {}.'.format(type(img)))
+    if img.ndim != 3:
+        raise TypeError('img dimension should be 3. Got {}.'.format(img.ndim))
+    return img.transpose(2, 0, 1).copy()
 
 
 def to_tensor(img, output_type):
@@ -140,7 +145,7 @@ def to_tensor(img, output_type):
 
     img = np.asarray(img)
     if img.ndim not in (2, 3):
-        raise ValueError("img dimension should be 2 or 3. Got {}.".format(img.ndim))
+        raise TypeError("img dimension should be 2 or 3. Got {}.".format(img.ndim))
 
     if img.ndim == 2:
         img = img[:, :, None]
@@ -162,6 +167,8 @@ def to_pil(img):
         img (PIL image), Converted image.
     """
     if not is_pil(img):
+        if not isinstance(img, np.ndarray):
+            raise TypeError("The input of ToPIL should be ndarray. Got {}".format(type(img)))
         return Image.fromarray(img)
     return img
 
@@ -822,7 +829,7 @@ def grayscale(img, num_output_channels):
 
 def pad(img, padding, fill_value, padding_mode):
     """
-    Pads the image according to padding parameters.
+    Pad the image according to padding parameters.
 
     Args:
         img (PIL image): Image to be padded.
@@ -856,8 +863,8 @@ def pad(img, padding, fill_value, padding_mode):
 
     elif isinstance(padding, (tuple, list)):
         if len(padding) == 2:
-            left = right = padding[0]
-            top = bottom = padding[1]
+            left = top = padding[0]
+            right = bottom = padding[1]
         elif len(padding) == 4:
             left = padding[0]
             top = padding[1]
@@ -877,10 +884,10 @@ def pad(img, padding, fill_value, padding_mode):
     if padding_mode == 'constant':
         if img.mode == 'P':
             palette = img.getpalette()
-            image = ImageOps.expand(img, border=padding, fill=fill_value)
+            image = ImageOps.expand(img, border=(left, top, right, bottom), fill=fill_value)
             image.putpalette(palette)
             return image
-        return ImageOps.expand(img, border=padding, fill=fill_value)
+        return ImageOps.expand(img, border=(left, top, right, bottom), fill=fill_value)
 
     if img.mode == 'P':
         palette = img.getpalette()
@@ -1058,7 +1065,10 @@ def linear_transform(np_img, transformation_matrix, mean_vector):
         raise ValueError("mean_vector length {0} should match either one dimension of the square "
                          "transformation_matrix {1}.".format(mean_vector.shape[0], transformation_matrix.shape))
     zero_centered_img = np_img.reshape(1, -1) - mean_vector
-    transformed_img = np.dot(zero_centered_img, transformation_matrix).reshape(np_img.shape)
+    transformed_img = np.dot(zero_centered_img, transformation_matrix)
+    if transformed_img.size != np_img.size:
+        raise ValueError("Linear transform failed, input shape should match with transformation_matrix.")
+    transformed_img = transformed_img.reshape(np_img.shape)
     return transformed_img
 
 
@@ -1254,11 +1264,14 @@ def rgb_to_hsvs(np_rgb_imgs, is_hwc):
     if not is_numpy(np_rgb_imgs):
         raise TypeError("img should be NumPy image. Got {}".format(type(np_rgb_imgs)))
 
+    if not isinstance(is_hwc, bool):
+        raise TypeError("is_hwc should be bool type. Got {}.".format(type(is_hwc)))
+
     shape_size = len(np_rgb_imgs.shape)
 
     if not shape_size in (3, 4):
-        raise TypeError("img shape should be (H, W, C)/(N, H, W, C)/(C ,H, W)/(N, C, H, W). \
-                         Got {}.".format(np_rgb_imgs.shape))
+        raise TypeError("img shape should be (H, W, C)/(N, H, W, C)/(C ,H, W)/(N, C, H, W). "
+                        "Got {}.".format(np_rgb_imgs.shape))
 
     if shape_size == 3:
         batch_size = 0
@@ -1322,11 +1335,14 @@ def hsv_to_rgbs(np_hsv_imgs, is_hwc):
     if not is_numpy(np_hsv_imgs):
         raise TypeError("img should be NumPy image. Got {}.".format(type(np_hsv_imgs)))
 
+    if not isinstance(is_hwc, bool):
+        raise TypeError("is_hwc should be bool type. Got {}.".format(type(is_hwc)))
+
     shape_size = len(np_hsv_imgs.shape)
 
     if not shape_size in (3, 4):
-        raise TypeError("img shape should be (H, W, C)/(N, H, W, C)/(C, H, W)/(N, C, H, W). \
-                         Got {}.".format(np_hsv_imgs.shape))
+        raise TypeError("img shape should be (H, W, C)/(N, H, W, C)/(C, H, W)/(N, C, H, W). "
+                        "Got {}.".format(np_hsv_imgs.shape))
 
     if shape_size == 3:
         batch_size = 0

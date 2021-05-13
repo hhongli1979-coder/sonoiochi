@@ -19,7 +19,6 @@
 namespace mindspore {
 namespace ps {
 namespace core {
-
 SchedulerNode::~SchedulerNode() {
   MS_LOG(INFO) << "Stop scheduler node!";
   Stop();
@@ -121,7 +120,7 @@ void SchedulerNode::ProcessRegister(std::shared_ptr<TcpServer> server, std::shar
   // assign worker node and server node rank id
   int rank_id = node_manager_.NextRankId(register_message);
   if (rank_id < 0) {
-    MS_LOG(EXCEPTION) << "The rank id is wrong!";
+    MS_LOG(WARNING) << "The rank id is wrong!";
   }
   const std::string &node_id = register_message.node_id();
   node_manager_.UpdateHeartbeat(node_id);
@@ -140,10 +139,9 @@ void SchedulerNode::ProcessFinish(std::shared_ptr<TcpServer> server, std::shared
   MS_EXCEPTION_IF_NULL(conn);
   MS_EXCEPTION_IF_NULL(meta);
   MS_EXCEPTION_IF_NULL(data);
-  FinishMessage finish_message;
-  finish_message.ParseFromArray(data, size);
-  node_manager_.AddFinishNode(finish_message);
-  MS_LOG(INFO) << "Process finish message from node id:" << finish_message.node_id();
+  auto finish_message = std::make_unique<std::string>(reinterpret_cast<const char *>(data), size);
+  node_manager_.AddFinishNode(*finish_message);
+  MS_LOG(INFO) << "Process finish message from node id:" << *finish_message;
   server->SendMessage(conn, meta, Protos::PROTOBUF, data, size);
 }
 

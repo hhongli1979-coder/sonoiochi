@@ -31,9 +31,12 @@ from mindspore.common import set_seed
 from mindspore.parallel import set_algo_parameters
 import mindspore.nn as nn
 import mindspore.common.initializer as weight_init
+import mindspore.log as logger
 from src.lr_generator import get_lr, warmup_cosine_annealing_lr
 from src.CrossEntropySmooth import CrossEntropySmooth
 from src.config import cfg
+from src.eval_callback import EvalCallBack
+from src.metric import DistAccuracy, ClassifyCorrectCell
 
 parser = argparse.ArgumentParser(description='Image classification')
 parser.add_argument('--net', type=str, default=None, help='Resnet Model, resnet18, resnet50 or resnet101')
@@ -48,6 +51,20 @@ parser.add_argument('--pre_trained', type=str, default=None, help='Pretrained ch
 parser.add_argument('--parameter_server', type=ast.literal_eval, default=False, help='Run parameter server train')
 parser.add_argument("--filter_weight", type=ast.literal_eval, default=False,
                     help="Filter head weight parameters, default is False.")
+parser.add_argument("--run_eval", type=ast.literal_eval, default=False,
+                    help="Run evaluation when training, default is False.")
+parser.add_argument('--eval_dataset_path', type=str, default=None, help='Evaluation dataset path when run_eval is True')
+parser.add_argument("--save_best_ckpt", type=ast.literal_eval, default=True,
+                    help="Save best checkpoint when run_eval is True, default is True.")
+parser.add_argument("--eval_start_epoch", type=int, default=40,
+                    help="Evaluation start epoch when run_eval is True, default is 40.")
+parser.add_argument("--eval_interval", type=int, default=1,
+                    help="Evaluation interval when run_eval is True, default is 1.")
+parser.add_argument('--enable_cache', type=ast.literal_eval, default=False,
+                    help='Caching the eval dataset in memory to speedup evaluation, default is False.')
+parser.add_argument('--cache_session_id', type=str, default="", help='The session id for cache service.')
+parser.add_argument('--mode', type=str, default='GRAPH', choices=('GRAPH', 'PYNATIVE'),
+                    help="Graph mode or PyNative mode, default is Graph mode")
 args_opt = parser.parse_args()
 
 set_seed(1)
@@ -62,7 +79,10 @@ if args_opt.net in ("resnet18", "resnet50"):
         from src.dataset import create_dataset1 as create_dataset
     else:
         from src.config import config2 as config
-        from src.dataset import create_dataset2 as create_dataset
+        if args_opt.mode == "GRAPH":
+            from src.dataset import create_dataset2 as create_dataset
+        else:
+            from src.dataset import create_dataset_pynative as create_dataset
 
 elif args_opt.net == "resnet101":
     from src.resnet import resnet101 as resnet
@@ -89,6 +109,12 @@ def filter_checkpoint_parameter_by_list(origin_dict, param_filter):
                 del origin_dict[key]
                 break
 
+def apply_eval(eval_param):
+    eval_model = eval_param["model"]
+    eval_ds = eval_param["dataset"]
+    metrics_name = eval_param["metrics_name"]
+    res = eval_model.eval(eval_ds)
+    return res[metrics_name]
 
 if __name__ == '__main__':
     target = args_opt.device_target
@@ -98,7 +124,10 @@ if __name__ == '__main__':
     ckpt_save_dir = config.save_checkpoint_path
 
     # init context
-    context.set_context(mode=context.GRAPH_MODE, device_target=target, save_graphs=False)
+    if args_opt.mode == 'GRAPH':
+        context.set_context(mode=context.GRAPH_MODE, device_target=target, save_graphs=False)
+    else:
+        context.set_context(mode=context.PYNATIVE_MODE, device_target=target, save_graphs=False)
     if args_opt.parameter_server:
         context.set_ps_context(enable_ps=True)
     if args_opt.run_distribute:
@@ -111,7 +140,7 @@ if __name__ == '__main__':
             if args_opt.net == "resnet50" or args_opt.net == "se-resnet50":
                 context.set_auto_parallel_context(all_reduce_fusion_config=[85, 160])
             elif args_opt.net == "resnet101":
-                context.set_auto_parallel_context(all_reduce_fusion_config=[180, 313])
+                context.set_auto_parallel_context(all_reduce_fusion_config=[80, 210, 313])
             init()
         # GPU target
         else:
@@ -177,40 +206,26 @@ if __name__ == '__main__':
                     {'params': no_decayed_params},
                     {'order_params': net.trainable_params()}]
     opt = Momentum(group_params, lr, config.momentum, loss_scale=config.loss_scale)
-    # define loss, model
-    if target == "Ascend":
-        if args_opt.dataset == "imagenet2012":
-            if not config.use_label_smooth:
-                config.label_smooth_factor = 0.0
-            loss = CrossEntropySmooth(sparse=True, reduction="mean",
-                                      smooth_factor=config.label_smooth_factor, num_classes=config.class_num)
-        else:
-            loss = SoftmaxCrossEntropyWithLogits(sparse=True, reduction='mean')
-        loss_scale = FixedLossScaleManager(config.loss_scale, drop_overflow_update=False)
-        model = Model(net, loss_fn=loss, optimizer=opt, loss_scale_manager=loss_scale, metrics={'acc'},
-                      amp_level="O2", keep_batchnorm_fp32=False)
+    if args_opt.dataset == "imagenet2012":
+        if not config.use_label_smooth:
+            config.label_smooth_factor = 0.0
+        loss = CrossEntropySmooth(sparse=True, reduction="mean",
+                                  smooth_factor=config.label_smooth_factor, num_classes=config.class_num)
     else:
-        # GPU and CPU target
-        if args_opt.dataset == "imagenet2012":
-            if not config.use_label_smooth:
-                config.label_smooth_factor = 0.0
-            loss = CrossEntropySmooth(sparse=True, reduction="mean",
-                                      smooth_factor=config.label_smooth_factor, num_classes=config.class_num)
-        else:
-            loss = SoftmaxCrossEntropyWithLogits(sparse=True, reduction="mean")
+        loss = SoftmaxCrossEntropyWithLogits(sparse=True, reduction='mean')
+    loss_scale = FixedLossScaleManager(config.loss_scale, drop_overflow_update=False)
+    dist_eval_network = ClassifyCorrectCell(net) if args_opt.run_distribute else None
+    metrics = {"acc"}
+    if args_opt.run_distribute:
+        metrics = {'acc': DistAccuracy(batch_size=config.batch_size, device_num=args_opt.device_num)}
+    if (args_opt.net not in ("resnet18", "resnet50", "resnet101", "se-resnet50")) or \
+        args_opt.parameter_server or target == "CPU":
+        ## fp32 training
+        model = Model(net, loss_fn=loss, optimizer=opt, metrics=metrics, eval_network=dist_eval_network)
+    else:
+        model = Model(net, loss_fn=loss, optimizer=opt, loss_scale_manager=loss_scale, metrics=metrics,
+                      amp_level="O2", keep_batchnorm_fp32=False, eval_network=dist_eval_network)
 
-        if (args_opt.net == "resnet101" or args_opt.net == "resnet50") and \
-            not args_opt.parameter_server and target != "CPU":
-            opt = Momentum(filter(lambda x: x.requires_grad, net.get_parameters()), lr, config.momentum, config.weight_decay,
-                           config.loss_scale)
-            loss_scale = FixedLossScaleManager(config.loss_scale, drop_overflow_update=False)
-            # Mixed precision
-            model = Model(net, loss_fn=loss, optimizer=opt, loss_scale_manager=loss_scale, metrics={'acc'},
-                          amp_level="O2", keep_batchnorm_fp32=False)
-        else:
-            ## fp32 training
-            opt = Momentum(filter(lambda x: x.requires_grad, net.get_parameters()), lr, config.momentum, config.weight_decay)
-            model = Model(net, loss_fn=loss, optimizer=opt, metrics={'acc'})
     if cfg.optimizer == "Thor" and args_opt.dataset == "imagenet2012":
         from src.lr_generator import get_thor_damping
         damping = get_thor_damping(0, config.damping_init, config.damping_decay, 70, step_size)
@@ -221,6 +236,8 @@ if __name__ == '__main__':
                                                           loss_scale_manager=loss_scale, metrics={'acc'},
                                                           amp_level="O2", keep_batchnorm_fp32=False,
                                                           frequency=config.frequency)
+        args_opt.run_eval = False
+        logger.warning("Thor optimizer not support evaluation while training.")
 
     # define callbacks
     time_cb = TimeMonitor(data_size=step_size)
@@ -231,7 +248,18 @@ if __name__ == '__main__':
                                      keep_checkpoint_max=config.keep_checkpoint_max)
         ckpt_cb = ModelCheckpoint(prefix="resnet", directory=ckpt_save_dir, config=config_ck)
         cb += [ckpt_cb]
-
+    if args_opt.run_eval:
+        if args_opt.eval_dataset_path is None or (not os.path.isdir(args_opt.eval_dataset_path)):
+            raise ValueError("{} is not a existing path.".format(args_opt.eval_dataset_path))
+        eval_dataset = create_dataset(dataset_path=args_opt.eval_dataset_path, do_train=False,
+                                      batch_size=config.batch_size, target=target, enable_cache=args_opt.enable_cache,
+                                      cache_session_id=args_opt.cache_session_id)
+        eval_param_dict = {"model": model, "dataset": eval_dataset, "metrics_name": "acc"}
+        eval_cb = EvalCallBack(apply_eval, eval_param_dict, interval=args_opt.eval_interval,
+                               eval_start_epoch=args_opt.eval_start_epoch, save_best_ckpt=args_opt.save_best_ckpt,
+                               ckpt_directory=ckpt_save_dir, besk_ckpt_name="best_acc.ckpt",
+                               metrics_name="acc")
+        cb += [eval_cb]
     # train model
     if args_opt.net == "se-resnet50":
         config.epoch_size = config.train_epoch_size

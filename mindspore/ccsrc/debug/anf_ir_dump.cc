@@ -114,7 +114,7 @@ void DumpGlobalInfoEntry(const FuncGraphPtr &graph, std::ostringstream &buffer) 
     return;
   }
 
-  buffer << "#IR entry      : @" << graph->ToString() << "." << graph->debug_info()->get_id() << std::endl;
+  buffer << "#IR entry      : @" << graph->ToString() << std::endl;
   buffer << "#attrs         :" << std::endl;
   for (const auto &attr : graph->attrs()) {
     buffer << attr.first << " : ";
@@ -216,7 +216,7 @@ void DumpOperator(const AnfNodePtr &op, const std::shared_ptr<SubGraphIRInfo> &g
   if (IsValueNode<FuncGraph>(op)) {
     FuncGraphPtr fg = GetValueNode<FuncGraphPtr>(op);
     if (fg != nullptr) {
-      gsub->buffer << "call @" << fg->ToString() << "." << fg->debug_info()->get_id();
+      gsub->buffer << "call @" << fg->ToString();
     }
   } else if (op->isa<CNode>()) {
     if (gsub->local_var_map.find(op) != gsub->local_var_map.end()) {
@@ -224,7 +224,7 @@ void DumpOperator(const AnfNodePtr &op, const std::shared_ptr<SubGraphIRInfo> &g
     } else {
       auto node = op->cast<CNodePtr>();
       auto fg = node->func_graph();
-      gsub->buffer << "$(" << fg->ToString() << "." << fg->debug_info()->get_id() << ":" << node->ToString() << ")";
+      gsub->buffer << "$(" << fg->ToString() << ":" << node->ToString() << ")";
     }
   } else if (op->isa<ValueNode>()) {
     gsub->buffer << GetValueNode(op)->ToString();
@@ -262,14 +262,14 @@ void DumpOperands(const AnfNodePtr &nd, OrderedMap<AnfNodePtr, int32_t> *para_ma
         } else {
           auto node = in->cast<CNodePtr>();
           auto fg = node->func_graph();
-          gsub->buffer << "$(" << fg->ToString() << "." << fg->debug_info()->get_id() << ":" << node->ToString() << ")";
+          gsub->buffer << "$(" << fg->ToString() << ":" << node->ToString() << ")";
         }
       } else if (in->isa<ValueNode>() && !IsValueNode<FuncGraph>(in)) {
         // non Primitive valuenode
         gsub->buffer << GetValueNode(in)->ToString();
       } else if (IsValueNode<FuncGraph>(in)) {
         FuncGraphPtr fg = GetValueNode<FuncGraphPtr>(in);
-        gsub->buffer << "@" << fg->ToString() << "." << fg->debug_info()->get_id();
+        gsub->buffer << "@" << fg->ToString();
       } else {
         gsub->buffer << in->ToString();
       }
@@ -501,8 +501,7 @@ void DumpSubgraph(const OrderedMap<FuncGraphPtr, std::shared_ptr<SubGraphIRInfo>
       }
       fout << std::endl;
     }
-    fout << "subgraph @" << sg.first->ToString() << ".";
-    fout << sg.first->debug_info()->get_id() << "(";
+    fout << "subgraph @" << sg.first->ToString() << "(";
     if (sg.first != graph) {
       std::vector<AnfNodePtr> parameters = sg.first->parameters();
       if (parameters.size() == 1) {
@@ -527,24 +526,6 @@ void DumpSubgraph(const OrderedMap<FuncGraphPtr, std::shared_ptr<SubGraphIRInfo>
   }
 }
 
-std::string AddGlobalId(const std::string &filename) {
-  static size_t g_id = 0;
-  std::ostringstream s;
-  auto i = filename.rfind(".ir");
-  if (i >= filename.size()) {
-    s << filename;
-    s << "_" << std::setfill('0') << std::setw(4) << g_id;
-  } else {
-    s << filename.substr(0, i);
-    s << "_" << std::setfill('0') << std::setw(4) << g_id;
-    if (i + 1 < filename.size()) {
-      s << filename.substr(i);
-    }
-  }
-  ++g_id;
-  return s.str();
-}
-
 void GetEnvDumpIrLineLevel(LocDumpMode *dump_location) {
   static std::unordered_map<std::string, enum LocDumpMode> dump_level_map = {
     {std::to_string(kOff), kOff}, {std::to_string(kTopStack), kTopStack}, {std::to_string(kWholeStack), kWholeStack}};
@@ -564,7 +545,7 @@ void DumpIR(const std::string &filename, const FuncGraphPtr &graph, bool dump_fu
   if (graph == nullptr) {
     return;
   }
-  auto path = pipeline::GetSaveGraphsPathName(AddGlobalId(filename));
+  auto path = pipeline::GetSaveGraphsPathName(Common::AddId(filename, ".ir"));
   if (!target_file.empty()) {
     path = target_file;
   }
@@ -609,7 +590,7 @@ void DumpIRForRDR(const std::string &filename, const FuncGraphPtr &graph, bool d
   if (graph == nullptr) {
     return;
   }
-  auto path = AddGlobalId(filename);
+  auto path = Common::AddId(filename, ".ir");
   auto realpath = Common::GetRealPath(path);
   if (!realpath.has_value()) {
     MS_LOG(ERROR) << "Get real path failed. path=" << path;

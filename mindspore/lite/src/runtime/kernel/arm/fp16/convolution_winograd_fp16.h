@@ -19,24 +19,23 @@
 
 #include <arm_neon.h>
 #include <vector>
-#include "src/lite_kernel.h"
-#include "src/runtime/kernel/arm/fp16/convolution_base_fp16.h"
+#include "src/inner_kernel.h"
+#include "src/runtime/kernel/arm/base/convolution_base.h"
 #include "nnacl/fp16/conv_fp16.h"
 #include "nnacl/fp16/winograd_utils_fp16.h"
 #include "src/common/utils.h"
 #include "nnacl/base/minimal_filtering_generator.h"
 
 namespace mindspore::kernel {
-class ConvolutionWinogradFP16CPUKernel : public ConvolutionBaseFP16CPUKernel {
+class ConvolutionWinogradFP16CPUKernel : public ConvolutionBaseCPUKernel {
  public:
   ConvolutionWinogradFP16CPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                                    const std::vector<lite::Tensor *> &outputs, const InnerContext *ctx, int out_unit,
-                                   void *origin_weight, void *origin_bias, TypeId origin_bias_data_type)
-      : ConvolutionBaseFP16CPUKernel(parameter, inputs, outputs, ctx),
+                                   void *origin_weight, void *origin_bias)
+      : ConvolutionBaseCPUKernel(parameter, inputs, outputs, ctx),
         output_unit_(out_unit),
         origin_weight_(origin_weight),
-        origin_bias_(origin_bias),
-        origin_bias_data_type_(origin_bias_data_type) {}
+        origin_bias_(origin_bias) {}
   ~ConvolutionWinogradFP16CPUKernel() override {
     if (trans_weight_ != nullptr) {
       free(trans_weight_);
@@ -86,7 +85,8 @@ class ConvolutionWinogradFP16CPUKernel : public ConvolutionBaseFP16CPUKernel {
   TmpBufferAddressFp16 tmp_buffer_address_list_[4];
   InputTransFp16Func in_func_;
   OutputTransFp16Func out_func_;
-  TypeId origin_bias_data_type_;
+  int col_tile_;
+  int row_tile_;
 };
 }  // namespace mindspore::kernel
 

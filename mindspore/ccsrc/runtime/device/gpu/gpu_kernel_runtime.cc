@@ -18,12 +18,14 @@
 #include <map>
 #include "runtime/device/gpu/gpu_device_address.h"
 #include "runtime/device/gpu/cuda_driver.h"
+#include "runtime/device/gpu/gpu_event.h"
 #include "runtime/device/gpu/gpu_buffer_mgr.h"
 #include "runtime/device/gpu/gpu_device_manager.h"
 #include "runtime/device/gpu/gpu_memory_allocator.h"
 #include "runtime/device/gpu/distribution/collective_init.h"
 #include "utils/convert_utils.h"
 #include "utils/ms_context.h"
+#include "utils/context/graph_kernel_flags.h"
 #include "runtime/device/kernel_runtime_manager.h"
 #include "runtime/device/gpu/gpu_common.h"
 #include "utils/ms_utils.h"
@@ -42,6 +44,7 @@
 #endif
 #ifdef ENABLE_DUMP_IR
 #include "debug/rdr/running_data_recorder.h"
+#include "debug/rdr/recorder_manager.h"
 #include "debug/rdr/mem_address_recorder.h"
 #endif
 
@@ -52,6 +55,7 @@ using mindspore::device::memswap::MemSwapInfoSet;
 using mindspore::device::memswap::MemSwapManager;
 using mindspore::device::memswap::SwapKind;
 static const size_t PARAMETER_OUTPUT_INDEX = 0;
+static thread_local bool cur_thread_device_inited{false};
 
 bool GPUKernelRuntime::SyncStream() {
   if (!GPUDeviceManager::GetInstance().SyncStream(stream_)) {
@@ -66,11 +70,13 @@ bool GPUKernelRuntime::SyncStream() {
 }
 
 bool GPUKernelRuntime::Init() {
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  enable_relation_cache_ = context_ptr->get_param<bool>(MS_CTX_ENABLE_GRAPH_KERNEL);
+  enable_relation_cache_ = context::GraphKernelFlags::GetInstance().IsEnableGraphKernel();
 
-  if (device_init_ == true) {
+  if (device_init_) {
+    if (!cur_thread_device_inited) {
+      CHECK_OP_RET_WITH_EXCEPT(CudaDriver::SetDevice(UintToInt(device_id_)), "Failed to set device id");
+      cur_thread_device_inited = true;
+    }
     GPUMemoryAllocator::GetInstance().CheckMaxDeviceMemory();
     return true;
   }
@@ -97,13 +103,12 @@ bool GPUKernelRuntime::Init() {
 }
 
 namespace {
-
 std::vector<int> CheckRealOutput(const std::string &node_name, const size_t &output_size) {
   // define a vector containing real output number
   std::vector<int> real_outputs;
-  // P.FusedBatchNorm is used for training; P.BatchNorm is used for inference
+  // P.BatchNorm is used for training and inference
   // can add the filter list for more operators here....
-  if (node_name == "FusedBatchNorm" || node_name == "BatchNorm") {
+  if (node_name == "BatchNorm") {
     MS_LOG(INFO) << "loading node named " << node_name;
     real_outputs.insert(real_outputs.end(), {0, 3, 4});
   } else {
@@ -153,10 +158,7 @@ void LoadKernelData(Debugger *debugger, const CNodePtr &kernel,
       auto format = kOpFormat_DEFAULT;
       auto gpu_addr = std::make_unique<GPUDeviceAddress>(addr->addr, addr->size, format, type);
       string input_tensor_name = input_kernel_name + ':' + "0";
-      ShapeVector int_shapes;
-      auto shape = AnfAlgo::GetOutputDeviceShape(input_kernel, PARAMETER_OUTPUT_INDEX);
-      (void)std::transform(shape.begin(), shape.end(), std::back_inserter(int_shapes),
-                           [](size_t inner_item) { return SizeToInt(inner_item); });
+      ShapeVector int_shapes = trans::GetRuntimePaddingShape(input_kernel, PARAMETER_OUTPUT_INDEX);
       auto ret = gpu_addr->LoadMemToHost(input_tensor_name, exec_order, format, int_shapes, type, 0, true);
       if (!ret) {
         MS_LOG(ERROR) << "LoadMemToHost:"
@@ -183,10 +185,7 @@ void LoadKernelData(Debugger *debugger, const CNodePtr &kernel,
       auto format = kOpFormat_DEFAULT;
       auto gpu_addr = std::make_unique<GPUDeviceAddress>(addr->addr, addr->size, format, type);
       string tensor_name = kernel_name + ':' + std::to_string(j);
-      ShapeVector int_shapes;
-      auto shape = AnfAlgo::GetOutputDeviceShape(kernel, j);
-      (void)std::transform(shape.begin(), shape.end(), std::back_inserter(int_shapes),
-                           [](size_t inner_item) { return SizeToInt(inner_item); });
+      ShapeVector int_shapes = trans::GetRuntimePaddingShape(kernel, j);
       auto ret = gpu_addr->LoadMemToHost(tensor_name, exec_order, format, int_shapes, type, j, false);
       if (!ret) {
         MS_LOG(ERROR) << "LoadMemToHost:"
@@ -416,6 +415,12 @@ bool GPUKernelRuntime::Run(session::KernelGraph *graph, bool is_task_sink) {
   cost += static_cast<uint64_t>(end_time.tv_usec - start_time.tv_usec);
   MS_LOG(DEBUG) << "GPU kernel runtime run graph in " << cost << " us";
   return ret;
+}
+
+std::shared_ptr<DeviceEvent> GPUKernelRuntime::CreateDeviceEvent() {
+  auto gpu_event = std::make_shared<GpuEvent>();
+  MS_EXCEPTION_IF_NULL(gpu_event);
+  return gpu_event;
 }
 
 bool GPUKernelRuntime::RunOneStep(const session::KernelGraph *graph) {
@@ -650,8 +655,9 @@ bool GPUKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph, bo
   auto &kernels = graph->execution_order();
   int exec_order = 1;
 #ifdef ENABLE_DUMP_IR
-  std::string exec_order_tag = "graph_exec_order";
-  mindspore::RDR::RecordGraphExecOrder(SubModuleId::SM_KERNEL, exec_order_tag, kernels, graph->graph_id());
+  std::string name = "mem_address_list";
+  mindspore::RDR::RecordGPUMemAddressInfo(SubModuleId::SM_KERNEL, name, kernels.size());
+  size_t id = 0;
 #endif
   auto profiler_inst = profiler::gpu::GPUProfiler::GetInstance();
   MS_EXCEPTION_IF_NULL(profiler_inst);
@@ -695,9 +701,8 @@ bool GPUKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph, bo
     }
 #ifdef ENABLE_DUMP_IR
     GPUMemInfo mem_info = {&kernel_inputs, &kernel_workspaces, &kernel_outputs};
-    std::string tag = "mem_address_list";
     std::string op_name = kernel->fullname_with_scope();
-    mindspore::RDR::RecordMemAddressInfo(SubModuleId::SM_KERNEL, tag, op_name, mem_info);
+    mindspore::RDR::UpdateGPUMemAddressInfo(SubModuleId::SM_KERNEL, name, op_name, mem_info, id++);
 #endif
     if (!mock) {
       if (!profiling) {
@@ -789,8 +794,8 @@ void GPUKernelRuntime::LaunchKernelWithTimeProfiling(const AnfNodePtr &kernel, c
   auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
   MS_EXCEPTION_IF_NULL(kernel_mod);
   float cost_time = 0;
-  DeviceEvent start = nullptr;
-  DeviceEvent end = nullptr;
+  CudaDeviceStream start = nullptr;
+  CudaDeviceStream end = nullptr;
   CHECK_OP_RET_WITH_EXCEPT(CudaDriver::CreateEvent(&start), "Failed to create event.");
   CHECK_OP_RET_WITH_EXCEPT(CudaDriver::CreateEvent(&end), "Failed to create event.");
 
@@ -1216,12 +1221,19 @@ DeviceAddressPtr GPUKernelRuntime::GetPrevNodeMutableOutputAddr(const AnfNodePtr
     addr_iter = iter;
   }
 
-  if (addr_iter->second[i] == nullptr) {
+  auto &now_addr = addr_iter->second[i];
+  if (now_addr == nullptr) {
     auto device_address = AnfAlgo::GetPrevNodeMutableOutputAddr(node, i, visit_nop_node);
-    addr_iter->second[i] = device_address;
+    now_addr = device_address;
+  } else {
+    auto addr_state_iter = addr_state_.find(now_addr);
+    if (addr_state_iter != addr_state_.end() && addr_state_iter->second == false) {
+      auto device_address = AnfAlgo::GetPrevNodeMutableOutputAddr(node, i, visit_nop_node);
+      now_addr = device_address;
+    }
   }
 
-  return addr_iter->second[i];
+  return now_addr;
 }
 
 DeviceAddressPtr GPUKernelRuntime::GetMutableOutputAddr(const AnfNodePtr &node, size_t i, bool visit_nop_node) {
@@ -1240,12 +1252,21 @@ DeviceAddressPtr GPUKernelRuntime::GetMutableOutputAddr(const AnfNodePtr &node, 
     addr_iter = iter;
   }
 
-  if (addr_iter->second[i] == nullptr) {
+  auto &now_addr = addr_iter->second[i];
+  if (now_addr == nullptr) {
     auto device_address = AnfAlgo::GetMutableOutputAddr(node, i, visit_nop_node);
-    addr_iter->second[i] = device_address;
+    now_addr = device_address;
+    addr_state_[now_addr] = true;
+  } else {
+    auto addr_state_iter = addr_state_.find(now_addr);
+    if (addr_state_iter != addr_state_.end() && addr_state_iter->second == false) {
+      auto device_address = AnfAlgo::GetMutableOutputAddr(node, i, visit_nop_node);
+      now_addr = device_address;
+      addr_state_[now_addr] = true;
+    }
   }
 
-  return addr_iter->second[i];
+  return now_addr;
 }
 
 session::KernelWithIndex GPUKernelRuntime::GetPrevNodeOutput(const AnfNodePtr &node, size_t i) {
@@ -1267,7 +1288,6 @@ session::KernelWithIndex GPUKernelRuntime::GetPrevNodeOutput(const AnfNodePtr &n
 
   return addr_iter->second[i];
 }
-
 }  // namespace gpu
 }  // namespace device
 }  // namespace mindspore

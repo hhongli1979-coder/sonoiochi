@@ -22,7 +22,7 @@
 #include "include/errorcode.h"
 #include "include/context.h"
 #include "nnacl/int8/crop_int8.h"
-#include "src/lite_kernel.h"
+#include "src/inner_kernel.h"
 #include "src/runtime/runtime_api.h"
 #include "src/runtime/kernel/arm/base/crop_base.h"
 
@@ -32,7 +32,7 @@ class CropInt8CPUKernel : public CropBaseCPUKernel {
   CropInt8CPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                     const std::vector<lite::Tensor *> &outputs, const mindspore::lite::InnerContext *ctx)
       : CropBaseCPUKernel(parameter, inputs, outputs, ctx) {}
-  ~CropInt8CPUKernel();
+  ~CropInt8CPUKernel() = default;
 
   int Init() override;
   int ReSize() override;

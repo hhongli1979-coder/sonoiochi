@@ -49,11 +49,11 @@ constexpr auto kJsonKeyPtrAddress = "ptr_address";
 constexpr auto kJsonKeyCompositeGraph = "composite_graph";
 constexpr auto kJsonKeyPlatform = "platform";
 constexpr auto kJsonKeyOpFullName = "op_full_name";
-constexpr auto kJsonKeyFusion = "fusion";
 constexpr auto kJsonKeyParallelFusion = "parallel_fusion";
 constexpr auto kJsonKeyFusionType = "fusion_type";
 constexpr auto kJsonKeySubGraph = "sub_graph";
 constexpr auto kJsonKeyCoreNum = "core_num";
+constexpr auto kJsonKeyTypeInfo = "type_info";
 constexpr auto kJsonKeyBufferStitch = "buffer_stitch";
 constexpr auto kJsonKeyStitchOp = "stitch_op";
 constexpr auto kJsonKeyStitchAtomicOp = "stitch_atomic_op";
@@ -89,8 +89,6 @@ class AkgKernelJsonGenerator {
     input_tensor_idx_.clear();
     address_node_map_.clear();
     output_tensor_idx_ = 0;
-    sub_graphs_.clear();
-    dim_infos_.clear();
   }
   void set_dump_option(DumpOption dump_option) { dump_option_ = dump_option; }
   std::map<std::string, AnfNodePtr> address_node_map() { return address_node_map_; }
@@ -103,7 +101,8 @@ class AkgKernelJsonGenerator {
   bool CreateAttrDescJson(const AnfNodePtr &anf_node, const OpInfoPtr &op_info, nlohmann::json *attrs_json);
   void GenStitchJson(const std::vector<AnfNodePtr> &anf_nodes, std::map<AnfNodePtr, nlohmann::json> *node_json_map,
                      nlohmann::json *kernel_json);
-  bool GetIOSize(const nlohmann::json &node_json, std::vector<size_t> *input_size, std::vector<size_t> *output_size);
+  bool GetIOSize(const nlohmann::json &node_json, std::vector<size_t> *input_size,
+                 std::vector<size_t> *output_size) const;
   bool GenSingleJsons(const std::vector<AnfNodePtr> &anf_nodes, std::map<AnfNodePtr, nlohmann::json> *node_json_map);
   void UpdateTensorName(const std::vector<AnfNodePtr> &anf_nodes, std::map<AnfNodePtr, nlohmann::json> *node_json_map);
   nlohmann::json CreateInputsJson(const std::vector<AnfNodePtr> &anf_nodes, const std::vector<AnfNodePtr> &input_list,
@@ -116,20 +115,21 @@ class AkgKernelJsonGenerator {
   size_t GetInputTensorIdxInc(const AnfNodePtr &anf_node, size_t input_idx);
   size_t GetOutputTensorIdxInc();
   void SetTensorName(const std::string &tag, const std::string &new_name, const std::pair<size_t, size_t> &position,
-                     nlohmann::json *node_json);
+                     nlohmann::json *node_json) const;
   std::string GetTensorName(const nlohmann::json &node_json, const std::string &tag,
-                            const std::pair<size_t, size_t> &position);
-  TypeId GetInputDataType(const AnfNodePtr &anf_node, size_t real_index);
-  std::vector<size_t> GetInputShape(const AnfNodePtr &anf_node, size_t real_index);
-  std::string GetInputFormat(const AnfNodePtr &anf_node, size_t real_index);
-  TypeId GetOutputDataType(const AnfNodePtr &anf_node, size_t index);
-  std::vector<size_t> GetOutputShape(const AnfNodePtr &anf_node, size_t index);
-  std::string GetOutputFormat(const AnfNodePtr &anf_node, size_t index);
+                            const std::pair<size_t, size_t> &position) const;
+  TypeId GetInputDataType(const AnfNodePtr &anf_node, size_t real_index) const;
+  std::vector<size_t> GetInputShape(const AnfNodePtr &anf_node, size_t real_index) const;
+  std::string GetInputFormat(const AnfNodePtr &anf_node, size_t real_index) const;
+  TypeId GetOutputDataType(const AnfNodePtr &anf_node, size_t index) const;
+  std::vector<size_t> GetOutputShape(const AnfNodePtr &anf_node, size_t index) const;
+  std::string GetOutputFormat(const AnfNodePtr &anf_node, size_t index) const;
   void SaveNodeAddress(const AnfNodePtr &anf_node, nlohmann::json *node_json);
-  OpInfoPtr ExtractOpInfo(const AnfNodePtr &anf_node);
-  void SetParallelValueToJson(const std::string &processor, const std::map<size_t, size_t> &dim_infos,
-                              nlohmann::json *sub_fusion_json);
-  void AddParalleFusionJsonInfo(const std::string &processor, nlohmann::json *kernel_json);
+  OpInfoPtr ExtractOpInfo(const AnfNodePtr &anf_node) const;
+  void CollectParallelDimInfo(const AnfNodePtr &anf_node);
+  void GenParallelJson(const std::vector<AnfNodePtr> &anf_nodes, const std::vector<AnfNodePtr> &input_list,
+                       const std::vector<AnfNodePtr> &output_list,
+                       const std::map<AnfNodePtr, nlohmann::json> &node_json_map, nlohmann::json *kernel_json);
 
   DumpOption dump_option_;
   static int op_cnt_;
@@ -142,8 +142,6 @@ class AkgKernelJsonGenerator {
   std::vector<size_t> input_size_list_;
   std::vector<size_t> output_size_list_;
   std::map<std::string, AnfNodePtr> address_node_map_;
-  std::map<size_t, std::vector<std::string>> sub_graphs_;
-  std::map<size_t, size_t> dim_infos_;
   bool is_basic_op_{false};
 };
 }  // namespace kernel

@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
 */
-#include <unistd.h>
 #include <iostream>
 #include "minddata/dataset/engine/cache/cache_admin_arg.h"
 #include "minddata/dataset/engine/cache/cache_common.h"
@@ -27,18 +26,27 @@ int main(int argc, char **argv) {
   ms::Status rc;
   ds::CacheAdminArgHandler args;
   std::stringstream arg_stream;
+  // Create the common path for all users
+  ds::Path common_dir = ds::Path(ds::kDefaultCommonPath);
+  rc = common_dir.CreateCommonDirectories();
+  if (rc.IsError()) {
+    std::cerr << rc.ToString() << std::endl;
+    return 1;
+  }
 
 #ifdef USE_GLOG
+#define google mindspore_private
   FLAGS_logtostderr = false;
   FLAGS_log_dir = ds::DefaultLogDir();
   // Create default log dir
   ds::Path log_dir = ds::Path(FLAGS_log_dir);
   rc = log_dir.CreateDirectories();
-  if (!rc.IsOk()) {
+  if (rc.IsError()) {
     std::cerr << rc.ToString() << std::endl;
     return 1;
   }
   google::InitGoogleLogging(argv[0]);
+#undef google
 #endif
 
   if (argc == 1) {

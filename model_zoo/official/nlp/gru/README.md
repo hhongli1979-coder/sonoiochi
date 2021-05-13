@@ -12,6 +12,8 @@
     - [Configuration File](#configuration-file)
     - [Training Process](#training-process)
     - [Inference Process](#inference-process)
+    - [Export MindIR](#export-mindir)
+    - [Inference Process](#inference-process)
 - [Model Description](#model-description)
     - [Performance](#performance)
         - [Training Performance](#training-performance)
@@ -45,7 +47,7 @@ In this model, we use the Multi30K dataset as our train and test dataset.As trai
 # [Environment Requirements](#content)
 
 - Hardware（Ascend）
-    - Prepare hardware environment with Ascend processor. If you want to try Ascend  , please send the [application form](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) to ascend@huawei.com. Once approved, you can get the resources.
+    - Prepare hardware environment with Ascend processor.
 - Framework
     - [MindSpore](https://gitee.com/mindspore/mindspore)
 - For more information, please check the resources below：
@@ -219,6 +221,43 @@ Parameters for both training and evaluation can be set in config.py. All the dat
 
 Note: The `DATASET_PATH` is path to mindrecord. eg. train: /dataset_path/multi30k_train_mindrecord_0  eval: /dataset_path/multi30k_test_mindrecord
 
+## [Export MindIR](#contents)
+
+```shell
+python export.py --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT]
+```
+
+The ckpt_file parameter is required,
+`EXPORT_FORMAT` should be in ["AIR", "MINDIR"]
+
+## [Inference Process](#contents)
+
+### Usage
+
+Before performing inference, the mindir file must be exported by export.py. Input files must be in bin format.
+
+```shell
+# Ascend310 inference
+bash run_infer_310.sh [MINDIR_PATH] [DATASET_PATH] [NEED_PREPROCESS] [DEVICE_ID]
+```
+
+`NEED_PREPROCESS` means weather need preprocess or not, it's value is 'y' or 'n'.
+`DEVICE_ID` is optional, default value is 0.
+
+### result
+
+we will get target.txt and output.txt.Then we can use scripts/parse_output.sh to get the translation.
+
+``` bash
+sh parse_output.sh target.txt output.txt /path/vocab.en
+```
+
+After parse output, we will get target.txt.forbleu and output.txt.forbleu.To calculate BLEU score, you may use this [perl script](https://github.com/moses-smt/mosesdecoder/blob/master/scripts/generic/multi-bleu.perl) and run following command to get the BLEU score.
+
+```bash
+perl multi-bleu.perl target.txt.forbleu < output.txt.forbleu
+```
+
 # [Model Description](#content)
 
 ## [Performance](#content)
@@ -227,7 +266,7 @@ Note: The `DATASET_PATH` is path to mindrecord. eg. train: /dataset_path/multi30
 
 | Parameters                 | Ascend                                                         |
 | -------------------------- | -------------------------------------------------------------- |
-| Resource                   | Ascend 910                                                     |
+| Resource                   | Ascend 910; OS Euler2.8                                                     |
 | uploaded Date              | 01/18/2021 (month/day/year)                                    |
 | MindSpore Version          | 1.1.0                                                          |
 | Dataset                    | Multi30k Dataset                                |
@@ -246,7 +285,7 @@ Note: The `DATASET_PATH` is path to mindrecord. eg. train: /dataset_path/multi30
 
 | Parameters          | Ascend                      |
 | ------------------- | --------------------------- |
-| Resource            | Ascend 910                  |
+| Resource            | Ascend 910; OS Euler2.8                   |
 | Uploaded Date       | 01/18/2020 (month/day/year) |
 | MindSpore Version   | 1.1.0                       |
 | Dataset             | Multi30K                    |

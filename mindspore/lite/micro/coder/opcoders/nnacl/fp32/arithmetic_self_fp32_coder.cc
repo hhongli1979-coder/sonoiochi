@@ -20,6 +20,7 @@
 #include "nnacl/fp32/arithmetic_fp32.h"
 #include "coder/opcoders/serializers/nnacl_serializer/nnacl_fp32_serializer.h"
 #include "coder/opcoders/file_collector.h"
+#include "coder/opcoders/parallel.h"
 
 namespace mindspore::lite::micro::nnacl {
 
@@ -48,6 +49,7 @@ int ArithmeticSelfFP32Coder::Prepare(CoderContext *const context) {
     {PrimitiveType_Ceil, [this]() { arithmetic_self_run_ = "ElementCeil"; }},
     {PrimitiveType_Round, [this]() { arithmetic_self_run_ = "ElementRound"; }},
     {PrimitiveType_Neg, [this]() { arithmetic_self_run_ = "ElementNegative"; }},
+    {PrimitiveType_Erf, [this]() { arithmetic_self_run_ = "ElementErf"; }},
   };
   auto iter = type_setters.find(parameter_->type_);
   if (iter != type_setters.end()) {
@@ -61,12 +63,17 @@ int ArithmeticSelfFP32Coder::Prepare(CoderContext *const context) {
 }
 
 int ArithmeticSelfFP32Coder::DoCode(CoderContext *const context) {
-  int task_id = 0;
-  int size = MSMIN(thread_sz_stride_, static_cast<int>(data_size_ - task_id * thread_sz_stride_));
+  int size = MSMIN(thread_sz_stride_, static_cast<int>(data_size_ - kDefaultTaskId * thread_sz_stride_));
 
   MS_CHECK_TRUE(!arithmetic_self_run_.empty(), "arithmetic_run function is nullptr!");
 
-  Collect(context, {"nnacl/arithmetic_common.h", "nnacl/fp32/arithmetic_self.h"}, {"nnacl/fp32/arithmetic_self.c"});
+  Collect(context,
+          {
+            "nnacl/fp32/arithmetic_self_fp32.h",
+          },
+          {
+            "arithmetic_self_fp32.c",
+          });
   NNaclFp32Serializer code;
   code.CodeFunction(arithmetic_self_run_, input_tensor_, output_tensor_, size);
 
@@ -100,5 +107,7 @@ REG_OPERATOR_CODER(kAllTargets, kNumberTypeFloat32, PrimitiveType_Ceil, CPUOpCod
 REG_OPERATOR_CODER(kAllTargets, kNumberTypeFloat32, PrimitiveType_Round, CPUOpCoderCreator<ArithmeticSelfFP32Coder>)
 
 REG_OPERATOR_CODER(kAllTargets, kNumberTypeFloat32, PrimitiveType_Neg, CPUOpCoderCreator<ArithmeticSelfFP32Coder>)
+
+REG_OPERATOR_CODER(kAllTargets, kNumberTypeFloat32, PrimitiveType_Erf, CPUOpCoderCreator<ArithmeticSelfFP32Coder>)
 
 }  // namespace mindspore::lite::micro::nnacl

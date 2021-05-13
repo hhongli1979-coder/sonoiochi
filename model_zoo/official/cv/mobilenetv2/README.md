@@ -12,7 +12,7 @@
         - [Evaluation Process](#eval-process)
         - [Model Export](#model-export)
 - [Model Description](#model-description)
-    - [Performance](#performance)  
+    - [Performance](#performance)
         - [Training Performance](#training-performance)
         - [Evaluation Performance](#evaluation-performance)
 - [Description of Random Situation](#description-of-random-situation)
@@ -50,7 +50,7 @@ For FP16 operators, if the input data type is FP32, the backend of MindSpore wil
 # [Environment Requirements](#contents)
 
 - Hardware（Ascend/GPU/CPU）
-    - Prepare hardware environment with Ascend, GPU or CPU processor. If you want to try Ascend, please send the [application form](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) to ascend@huawei.com. Once approved, you can get the resources.
+    - Prepare hardware environment with Ascend, GPU or CPU processor.
 - Framework
     - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
@@ -63,22 +63,24 @@ For FP16 operators, if the input data type is FP32, the backend of MindSpore wil
 
 ```python
 ├── MobileNetV2
-  ├── README.md              # descriptions about MobileNetV2
+  ├── README.md                  # descriptions about MobileNetV2
   ├── scripts
-  │   ├──run_train.sh        # shell script for train, fine_tune or incremental  learn with CPU, GPU or Ascend
-  │   ├──run_eval.sh         # shell script for evaluation with CPU, GPU or Ascend
+  │   ├──run_train.sh            # shell script for train, fine_tune or incremental  learn with CPU, GPU or Ascend
+  │   ├──run_eval.sh             # shell script for evaluation with CPU, GPU or Ascend
+  │   ├──cache_util.sh           # a collection of helper functions to manage cache
+  │   ├──run_train_nfs_cache.sh  # shell script for train with NFS dataset and leverage caching service for better performance
   ├── src
-  │   ├──args.py             # parse args
-  │   ├──config.py           # parameter configuration
-  │   ├──dataset.py          # creating dataset
-  │   ├──lr_generator.py     # learning rate config
-  │   ├──mobilenetV2.py      # MobileNetV2 architecture
-  │   ├──models.py           # contain define_net and Loss, Monitor
-  │   ├──utils.py            # utils to load ckpt_file for fine tune or incremental learn
-  ├── train.py               # training script
-  ├── eval.py                # evaluation script
-  ├── export.py              # export mindir script
-  ├── mindspore_hub_conf.py  #  mindspore hub interface
+  │   ├──args.py                 # parse args
+  │   ├──config.py               # parameter configuration
+  │   ├──dataset.py              # creating dataset
+  │   ├──lr_generator.py         # learning rate config
+  │   ├──mobilenetV2.py          # MobileNetV2 architecture
+  │   ├──models.py               # contain define_net and Loss, Monitor
+  │   ├──utils.py                # utils to load ckpt_file for fine tune or incremental learn
+  ├── train.py                   # training script
+  ├── eval.py                    # evaluation script
+  ├── export.py                  # export mindir script
+  ├── mindspore_hub_conf.py      #  mindspore hub interface
 ```
 
 ## [Training process](#contents)
@@ -90,6 +92,32 @@ You can start training using python or shell scripts. The usage of shell scripts
 - Ascend: sh run_train.sh Ascend [DEVICE_NUM] [VISIABLE_DEVICES(0,1,2,3,4,5,6,7)] [RANK_TABLE_FILE] [DATASET_PATH] [CKPT_PATH] [FREEZE_LAYER] [FILTER_HEAD]
 - GPU: sh run_trian.sh GPU [DEVICE_NUM] [VISIABLE_DEVICES(0,1,2,3,4,5,6,7)] [DATASET_PATH] [CKPT_PATH] [FREEZE_LAYER] [FILTER_HEAD]
 - CPU: sh run_trian.sh CPU [DATASET_PATH] [CKPT_PATH] [FREEZE_LAYER] [FILTER_HEAD]
+
+`DATASET_PATH` is the train dataset path. We use `ImageFolderDataset` as default dataset, which is a source dataset that reads images from a tree of directories. The directory structure is as follows, and you should use `DATASET_PATH=dataset/train` for training and `DATASET_PATH=dataset/val` for evaluation:
+
+```path
+        └─dataset
+            └─train
+              ├─class1
+                ├─0001.jpg
+                ......
+                └─xxxx.jpg
+              ......
+              ├─classx
+                ├─0001.jpg
+                ......
+                └─xxxx.jpg
+            └─val
+              ├─class1
+                ├─0001.jpg
+                ......
+                └─xxxx.jpg
+              ......
+              ├─classx
+                ├─0001.jpg
+                ......
+                └─xxxx.jpg
+```
 
 `CKPT_PATH` `FREEZE_LAYER` and `FILTER_HEAD` are optional, when set `CKPT_PATH`, `FREEZE_LAYER` must be set. `FREEZE_LAYER` should be in ["none", "backbone"], and if you set `FREEZE_LAYER`="backbone", the parameter in backbone will be freezed when training and the parameter in head will not be load from checkpoint. if `FILTER_HEAD`=True, the parameter in head will not be load from checkpoint.
 
@@ -182,6 +210,22 @@ Inference result will be stored in the example path, you can find result like th
 result: {'acc': 0.71976314102564111} ckpt=./ckpt_0/mobilenet-200_625.ckpt
 ```
 
+## [Training with dataset on NFS](#contents)
+
+You can use script `run_train_nfs_cache.sh` for running training with a dataset located on Network File System (NFS). By default, a standalone cache server will be started to cache all images in tensor format in memory to improve performance.
+
+Please refer to [Training Process](#training-process) for the usage of this shell script.
+
+```shell
+# training with NFS dataset example
+Ascend: sh run_train_nfs_cache.sh Ascend 8 0,1,2,3,4,5,6,7 hccl_config.json [TRAIN_DATASET_PATH]
+GPU: sh run_train_nfs_cache.sh GPU 8 0,1,2,3,4,5,6,7 [TRAIN_DATASET_PATH]
+CPU: sh run_train_nfs_cache.sh CPU [TRAIN_DATASET_PATH]
+```
+
+> With cache enabled, a standalone cache server will be started in the background to cache the dataset in memory. However, Please make sure the dataset fits in memory (around 120GB of memory is required for caching ImageNet train dataset).
+> Users can choose to shutdown the cache server after training or leave it alone for future usage.
+
 ## [Model Export](#contents)
 
 ```shell
@@ -199,7 +243,7 @@ python export.py --platform [PLATFORM] --ckpt_file [CKPT_PATH] --file_format [EX
 | Parameters                 | MobilenetV2                                                |                           |
 | -------------------------- | ---------------------------------------------------------- | ------------------------- |
 | Model Version              | V1                                                         | V1                        |
-| Resource                   | Ascend 910, cpu:2.60GHz 192cores, memory:755G               | NV SMX2 V100-32G          |
+| Resource                   | Ascend 910; cpu 2.60GHz, 192cores; memory 755G; OS Euler2.8              | NV SMX2 V100-32G          |
 | uploaded Date              | 05/06/2020                                                 | 05/06/2020                |
 | MindSpore Version          | 0.3.0                                                      | 0.3.0                     |
 | Dataset                    | ImageNet                                                   | ImageNet                  |

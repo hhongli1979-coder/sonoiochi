@@ -40,8 +40,8 @@ bool TaskGenerator::GenTasks(const std::vector<CNodePtr> &anf_node_list, std::ve
   }
   MS_LOG(INFO) << "GenTasks end...";
 #ifdef ENABLE_DUMP_IR
-  string task_info_tag = "task_info_graph";
-  mindspore::RDR::RecordTaskDebugInfo(SUBMODULE_ID, task_info_tag, task_debug_info_list_, graph_id);
+  string task_info_name = "task_info_graph." + std::to_string(graph_id);
+  mindspore::RDR::RecordTaskDebugInfo(SUBMODULE_ID, task_info_name, task_debug_info_list_);
 #endif
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
@@ -92,42 +92,48 @@ void TaskGenerator::LaunchAddrCleanAkgKernel(const CNodePtr &anf_node_ptr, Addre
 void TaskGenerator::LaunchAddrCleanKernel(const CNodePtr &anf_node_ptr, AddressPtrList *kernel_inputs) {
   MS_EXCEPTION_IF_NULL(anf_node_ptr);
   MS_EXCEPTION_IF_NULL(kernel_inputs);
-  if (anf_node_ptr->inputs().size() != 2) {
+  // akg process
+  if (AnfAlgo::GetKernelType(anf_node_ptr) == KernelType::AKG_KERNEL) {
     LaunchAddrCleanAkgKernel(anf_node_ptr, kernel_inputs);
     return;
   }
-  MS_EXCEPTION_IF_NULL(anf_node_ptr->inputs()[1]);
-  auto pre_node = (anf_node_ptr->inputs()[1])->cast<CNodePtr>();
-  // set clean output addr
-  if (AnfAlgo::HasNodeAttr(kAttrAtomicOutputIndexs, pre_node)) {
-    auto clean_output_indexs = AnfAlgo::GetNodeAttr<std::vector<size_t>>(pre_node, kAttrAtomicOutputIndexs);
-    for (auto index : clean_output_indexs) {
-      auto device_address = AnfAlgo::GetOutputAddr(pre_node, index);
-      kernel::AddressPtr input = std::make_shared<kernel::Address>();
-      MS_EXCEPTION_IF_NULL(input);
-      input->addr = device_address->ptr_;
-      MS_EXCEPTION_IF_NULL(input->addr);
-      input->size = device_address->size_;
-      kernel_inputs->push_back(input);
+  // tbe process
+  auto input_tensor_num = AnfAlgo::GetInputTensorNum(anf_node_ptr);
+  for (size_t i = 0; i < input_tensor_num; i++) {
+    // set clean output addr
+    MS_EXCEPTION_IF_NULL(anf_node_ptr->inputs()[i + 1]);
+    auto pre_node = anf_node_ptr->input(i + 1)->cast<CNodePtr>();
+    if (AnfAlgo::HasNodeAttr(kAttrAtomicOutputIndexs, pre_node)) {
+      auto clean_output_indexs = AnfAlgo::GetNodeAttr<std::vector<size_t>>(pre_node, kAttrAtomicOutputIndexs);
+      for (auto index : clean_output_indexs) {
+        auto device_address = AnfAlgo::GetOutputAddr(pre_node, index);
+        kernel::AddressPtr input = std::make_shared<kernel::Address>();
+        MS_EXCEPTION_IF_NULL(input);
+        input->addr = device_address->ptr_;
+        MS_EXCEPTION_IF_NULL(input->addr);
+        input->size = device_address->size_;
+        kernel_inputs->push_back(input);
+      }
+      MS_LOG(DEBUG) << "AtomicAddClean clean output size:" << clean_output_indexs.size();
     }
-    MS_LOG(DEBUG) << "AtomicAddClean clean output size:" << clean_output_indexs.size();
-  }
-  // set clean workspace address
-  if (AnfAlgo::HasNodeAttr(kAttrAtomicWorkspaceIndexs, pre_node)) {
-    auto clean_workspace_indexs = AnfAlgo::GetNodeAttr<std::vector<size_t>>(pre_node, kAttrAtomicWorkspaceIndexs);
-    for (const auto &index : clean_workspace_indexs) {
-      auto device_address = AnfAlgo::GetWorkspaceAddr(pre_node, index);
-      kernel::AddressPtr workspace = std::make_shared<kernel::Address>();
-      MS_EXCEPTION_IF_NULL(workspace);
-      workspace->addr = device_address->ptr_;
-      MS_EXCEPTION_IF_NULL(workspace->addr);
-      workspace->size = device_address->size_;
-      kernel_inputs->push_back(workspace);
+    // set clean workspace address
+    if (AnfAlgo::HasNodeAttr(kAttrAtomicWorkspaceIndexs, pre_node)) {
+      auto clean_workspace_indexs = AnfAlgo::GetNodeAttr<std::vector<size_t>>(pre_node, kAttrAtomicWorkspaceIndexs);
+      for (const auto &index : clean_workspace_indexs) {
+        auto device_address = AnfAlgo::GetWorkspaceAddr(pre_node, index);
+        kernel::AddressPtr workspace = std::make_shared<kernel::Address>();
+        MS_EXCEPTION_IF_NULL(workspace);
+        workspace->addr = device_address->ptr_;
+        MS_EXCEPTION_IF_NULL(workspace->addr);
+        workspace->size = device_address->size_;
+        kernel_inputs->push_back(workspace);
+      }
+      MS_LOG(DEBUG) << "AtomicAddClean clean workspace size:" << clean_workspace_indexs.size();
     }
   }
   auto clear_mems = AnfAlgo::GetNodeAttr<std::vector<size_t>>(anf_node_ptr, kAttrAtomicAddMemSize);
   if (kernel_inputs->size() != clear_mems.size()) {
-    MS_LOG(EXCEPTION) << "AtomicAddClean kernel inputs size not equal clear memory size,kerenl_inputs size:"
+    MS_LOG(EXCEPTION) << "AtomicAddClean kernel inputs size not equal clear memory size, kernel inputs size:"
                       << kernel_inputs->size() << ",clean mem size" << clear_mems.size();
   }
 }
@@ -145,6 +151,10 @@ bool TaskGenerator::LaunchKernel(const CNodePtr &anf_node_ptr, uint32_t stream_i
   auto op_name = AnfAlgo::GetCNodeName(anf_node_ptr);
   if ((op_name == kSplitOpName || op_name == kSplitVOpName) && AnfAlgo::HasNodeAttr(kAttrNonTask, anf_node_ptr)) {
     MS_LOG(INFO) << "Skip task generation for NonTask op " << anf_node_ptr->fullname_with_scope();
+    auto debug_info = std::make_shared<TaskDebugInfo>();
+    debug_info->op_name_ = anf_node_ptr->fullname_with_scope() + "-NonTask";
+    debug_info->task_num_ = 0;
+    task_debug_info_list_.push_back(debug_info);
     return true;
   }
 

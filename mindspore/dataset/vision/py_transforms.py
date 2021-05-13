@@ -29,10 +29,11 @@ from . import py_transforms_util as util
 from .c_transforms import parse_padding
 from .validators import check_prob, check_crop, check_resize_interpolation, check_random_resize_crop, \
     check_normalize_py, check_normalizepad_py, check_random_crop, check_random_color_adjust, check_random_rotation, \
-    check_ten_crop, check_num_channels, check_pad, \
+    check_ten_crop, check_num_channels, check_pad, check_rgb_to_hsv, check_hsv_to_rgb, \
     check_random_perspective, check_random_erasing, check_cutout, check_linear_transform, check_random_affine, \
     check_mix_up, check_positive_degrees, check_uniform_augment_py, check_auto_contrast
 from .utils import Inter, Border
+from .py_transforms_util import is_pil
 
 DE_PY_INTER_MODE = {Inter.NEAREST: Image.NEAREST,
                     Inter.ANTIALIAS: Image.ANTIALIAS,
@@ -497,9 +498,9 @@ class RandomResizedCrop:
         size (Union[int, sequence]): The size of the output image.
             If size is an integer, a square crop of size (size, size) is returned.
             If size is a sequence of length 2, it should be (height, width).
-        scale (tuple, optional): Range (min, max) of respective size of the original size
+        scale (list, tuple, optional): Range (min, max) of respective size of the original size
             to be cropped (default=(0.08, 1.0)).
-        ratio (tuple, optional): Range (min, max) of aspect ratio to be cropped (default=(3. / 4., 4. / 3.)).
+        ratio (list, tuple, optional): Range (min, max) of aspect ratio to be cropped (default=(3. / 4., 4. / 3.)).
         interpolation (Inter mode, optional): Image interpolation mode (default=Inter.BILINEAR).
             It can be any of [Inter.NEAREST, Inter.ANTIALIAS, Inter.BILINEAR, Inter.BICUBIC].
 
@@ -964,6 +965,8 @@ class RandomPerspective:
         Returns:
             img (PIL image), Image after being perspectively transformed randomly.
         """
+        if not is_pil(img):
+            raise ValueError("Input image should be a Pillow image.")
         if self.prob > random.random():
             start_points, end_points = util.get_perspective_params(img, self.distortion_scale)
             return util.perspective(img, start_points, end_points, self.interpolation)
@@ -974,7 +977,7 @@ class RandomErasing:
     """
     Erase the pixels, within a selected rectangle region, to the given value.
 
-    Randomly applied on the input NumPy image array with a given probability.
+    Randomly applied on the input NumPy image array of shape (C, H, W) with a given probability.
 
     Zhun Zhong et al. 'Random Erasing Data Augmentation' 2017 See https://arxiv.org/pdf/1708.04896.pdf
 
@@ -1031,7 +1034,7 @@ class RandomErasing:
 
 class Cutout:
     """
-    Randomly cut (mask) out a given number of square patches from the input NumPy image array.
+    Randomly cut (mask) out a given number of square patches from the input NumPy image array of shape (C, H, W).
 
     Terrance DeVries and Graham W. Taylor 'Improved Regularization of Convolutional Neural Networks with Cutout' 2017
     See https://arxiv.org/pdf/1708.04552.pdf
@@ -1068,6 +1071,9 @@ class Cutout:
         """
         if not isinstance(np_img, np.ndarray):
             raise TypeError("img should be NumPy array. Got {}.".format(type(np_img)))
+        if np_img.ndim != 3:
+            raise TypeError('img dimension should be 3. Got {}.'.format(np_img.ndim))
+
         _, image_h, image_w = np_img.shape
         scale = (self.length * self.length) / (image_h * image_w)
         bounded = False
@@ -1293,6 +1299,7 @@ class RgbToHsv:
         ...                                                 input_columns="image")
     """
 
+    @check_rgb_to_hsv
     def __init__(self, is_hwc=False):
         self.is_hwc = is_hwc
         self.random = False
@@ -1330,6 +1337,7 @@ class HsvToRgb:
         ...                                                 input_columns="image")
     """
 
+    @check_hsv_to_rgb
     def __init__(self, is_hwc=False):
         self.is_hwc = is_hwc
         self.random = False
@@ -1426,7 +1434,8 @@ class AutoContrast:
     Automatically maximize the contrast of the input PIL image.
 
     Args:
-        cutoff (float, optional): Percent of pixels to cut off from the histogram (default=0.0).
+        cutoff (float, optional): Percent of pixels to cut off from the histogram,
+            the value must be in the range [0.0, 50.0) (default=0.0).
         ignore (Union[int, sequence], optional): Pixel values to ignore (default=None).
 
     Examples:

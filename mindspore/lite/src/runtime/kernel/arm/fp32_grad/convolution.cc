@@ -115,8 +115,6 @@ int ConvolutionTrainCPUKernel::Execute(int task_id) {
         for (int j = 0; j < groups; ++j) {
           const float *mat_b = w_addr + j * nweights / groups;
           float *mat_c = y_addr + (i * groups) * n * m + j * (out_ch / groups) + ci * out_ch;
-          // float *im = x_addr + i * in_ch * in_h * in_w + j * (in_ch / groups);
-          // RollingIm2ColPackUnitFp32(im, conv_param_, mat_a, real_chunk, ci);
           GemmMatmul(0, 1, real_chunk, n, k, 1, mat_a + (j * kernel_spatial), k * groups, mat_b, k, 0, mat_c, out_ch,
                      mat_workspace);
         }
@@ -166,7 +164,8 @@ int ConvolutionTrainRun(void *cdata, int task_id) {
 }
 
 int ConvolutionTrainCPUKernel::Run() {
-  int error_code = ParallelLaunch(this->context_->thread_pool_, ConvolutionTrainRun, this, 1);
+  int error_code =
+    ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_, ConvolutionTrainRun, this, 1);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "conv train function error error_code[" << error_code << "]";
     return RET_ERROR;
@@ -174,13 +173,14 @@ int ConvolutionTrainCPUKernel::Run() {
   return RET_OK;
 }
 
-kernel::LiteKernel *CpuConvTrainFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
-                                                  const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
-                                                  const lite::InnerContext *ctx, const kernel::KernelKey &desc) {
+kernel::InnerKernel *CpuConvTrainFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                                   const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
+                                                   const lite::Context *ctx, const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_Conv2DFusion);
 
-  auto *kernel = new (std::nothrow) ConvolutionTrainCPUKernel(opParameter, inputs, outputs, ctx);
+  auto *kernel = new (std::nothrow)
+    ConvolutionTrainCPUKernel(opParameter, inputs, outputs, static_cast<const lite::InnerContext *>(ctx));
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "new ConvolutionTrainCPUKernel failed!";
     free(opParameter);

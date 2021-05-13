@@ -19,7 +19,7 @@
 #include <memory>
 #include <string>
 #include <vector>
-#include "minddata/dataset/core/constants.h"
+#include "minddata/dataset/include/dataset/constants.h"
 #include "minddata/dataset/engine/datasetops/dataset_op.h"
 #include "minddata/dataset/engine/datasetops/source/io_block.h"
 #include "minddata/dataset/util/status.h"
@@ -30,8 +30,6 @@ namespace dataset {
 constexpr int32_t kEndOfActions = -1;
 
 // Forward declares
-class DataBuffer;
-
 class DbConnector;
 
 // A ParallelOp provides a multi-threaded DatasetOp

@@ -52,7 +52,10 @@ enum Format : int {
     NC,
     NC4,
     NC4HW4,
-    NUM_OF_FORMAT
+    NUM_OF_FORMAT,
+    NCDHW,
+    NWC,
+    NCW
 }
 
 enum ActivationType : byte {
@@ -138,4 +141,9 @@ table Vec {
 
 table Vec2D {
     data: [Vec];
+}
+
+table Attribute {
+    name: string;
+    data: [ubyte];
 }

@@ -13,11 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#ifndef MINDSPORE_CONVERT_UNSUPPORTED_NODE_TO_AICPU_H_
+#define MINDSPORE_CONVERT_UNSUPPORTED_NODE_TO_AICPU_H_
 #include <memory>
 #include "backend/optimizer/common/optimizer.h"
 #include "backend/optimizer/ascend/ascend_helper.h"
-#ifndef MINDSPORE_CONVERT_UNSUPPORTED_NODE_TO_AICPU_H
-#define MINDSPORE_CONVERT_UNSUPPORTED_NODE_TO_AICPU_H
 namespace mindspore {
 namespace opt {
 class ConvertUnSupportNodeToAICPU : public PatternProcessPass {
@@ -34,4 +34,4 @@ class ConvertUnSupportNodeToAICPU : public PatternProcessPass {
 };
 }  // namespace opt
 }  // namespace mindspore
-#endif  // MINDSPORE_CONVERT_UNSUPPORTED_NODE_TO_AICPU_H
+#endif  // MINDSPORE_CONVERT_UNSUPPORTED_NODE_TO_AICPU_H_

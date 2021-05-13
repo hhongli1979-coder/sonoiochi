@@ -88,14 +88,6 @@ class TestOptLib : public UT::Common {
   irpass::OptimizeIRPassLib irpass;
 };
 
-TEST_F(TestOptLib, test_expendJ) {
-  FuncGraphPtr before = getPyFun("test_expendJ");
-
-  ASSERT_TRUE(nullptr != before);
-
-  FuncGraphPtr after = RunSubs(before, std::vector<SubstitutionPtr>({irpass.expand_jprim_}));
-}
-
 TEST_F(TestOptLib, test_simplify_always_true_false) {
   FuncGraphPtr before1 = getPyFun.CallAndParseRet("test_simplify_always_true_false", "before_1");
   FuncGraphPtr before2 = getPyFun.CallAndParseRet("test_simplify_always_true_false", "before_2");
@@ -363,7 +355,10 @@ TEST_F(TestOptLib, test_tuple_getitem) {
   FuncGraphPtr after_2 = std::make_shared<FuncGraph>();
   after_2->set_output(value_node_2);
 
-  auto patterns = std::vector<SubstitutionPtr>({irpass.item_tuple_or_list_eliminate_});
+  auto patterns = std::vector<SubstitutionPtr>(
+    {irpass.tuple_list_get_item_eliminator_, irpass.tuple_list_get_item_const_eliminator_,
+     irpass.tuple_list_set_item_eliminator_, irpass.tuple_list_get_set_item_eliminator_,
+     irpass.tuple_list_get_item_depend_reorder_, irpass.tuple_list_convert_item_index_to_positive_});
   ASSERT_TRUE(CheckOpt(make_get_0, after_0, patterns));
   ASSERT_TRUE(CheckOpt(make_get_1, after_1, patterns));
   ASSERT_TRUE(CheckOpt(make_get_const, after_2, patterns));
@@ -375,7 +370,10 @@ TEST_F(TestOptLib, test_tuple_setitem) {
   FuncGraphPtr after_0 = getPyFun.CallAndParseRet("test_tuple_setitem", "after_0");
   FuncGraphPtr after_1 = getPyFun.CallAndParseRet("test_tuple_setitem", "after_1");
 
-  auto patterns = std::vector<SubstitutionPtr>({irpass.item_tuple_or_list_eliminate_});
+  auto patterns = std::vector<SubstitutionPtr>(
+    {irpass.tuple_list_get_item_eliminator_, irpass.tuple_list_get_item_const_eliminator_,
+     irpass.tuple_list_set_item_eliminator_, irpass.tuple_list_get_set_item_eliminator_,
+     irpass.tuple_list_get_item_depend_reorder_, irpass.tuple_list_convert_item_index_to_positive_});
 
   ASSERT_TRUE(CheckOpt(before_0, after_0, patterns));
   ASSERT_TRUE(CheckOpt(before_1, after_1, patterns));
@@ -387,7 +385,10 @@ TEST_F(TestOptLib, test_tuple_get_set_item) {
   FuncGraphPtr before_1 = getPyFun.CallAndParseRet("test_tuple_get_set_item", "before_0");
   FuncGraphPtr after_1 = getPyFun.CallAndParseRet("test_tuple_get_set_item", "after_0");
 
-  auto patterns = std::vector<SubstitutionPtr>({irpass.item_tuple_or_list_eliminate_});
+  auto patterns = std::vector<SubstitutionPtr>(
+    {irpass.tuple_list_get_item_eliminator_, irpass.tuple_list_get_item_const_eliminator_,
+     irpass.tuple_list_set_item_eliminator_, irpass.tuple_list_get_set_item_eliminator_,
+     irpass.tuple_list_get_item_depend_reorder_, irpass.tuple_list_convert_item_index_to_positive_});
 
   ASSERT_TRUE(CheckOpt(before_0, after_0, patterns));
   ASSERT_TRUE(CheckOpt(before_1, after_1, patterns));

@@ -12,6 +12,8 @@
         - [Training](#training)
     - [Evaluation Process](#evaluation-process)
         - [Evaluation](#evaluation)
+    - [Export MindIR](#export-mindir)
+    - [Inference Process](#inference-process)
 - [Model Description](#model-description)
     - [Performance](#performance)  
         - [Evaluation Performance](#evaluation-performance)
@@ -66,7 +68,7 @@ Dataset used: [COCO2017](<http://images.cocodataset.org/>)
 # [Environment Requirements](#contents)
 
 - Hardware（Ascend）
-    - Prepare hardware environment with Ascend processor. If you want to try Ascend  , please send the [application form](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) to ascend@huawei.com. Once approved, you can get the resources.
+    - Prepare hardware environment with Ascend processor.
 - Framework
   - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
@@ -193,6 +195,40 @@ You will get the precision and recall value of each class:
 
 Note the precision and recall values are results of two-classification(person and face) used our own annotations with coco2017.
 
+## [Export MindIR](#contents)
+
+Currently, batchsize can only set to 1.
+
+```shell
+python export.py --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT]
+```
+
+The ckpt_file parameter is required,
+`EXPORT_FORMAT` should be in ["AIR", "MINDIR"]
+
+## [Inference Process](#contents)
+
+### Usage
+
+Before performing inference, the mindir file must be exported by export.py.
+Current batch_Size can only be set to 1. Images to be processed needs to be copied to the to-be-processed folder based on the annotation file.
+
+```shell
+# Ascend310 inference
+bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [ANNO_PATH] [DEVICE_ID]
+```
+
+`DEVICE_ID` is optional, default value is 0.
+
+### result
+
+Inference result is saved in current path, you can find result in acc.log file.
+
+  ```bash
+  class 0 precision is 88.18%, recall is 66.00%
+  class 1 precision is 85.34%, recall is 79.13%
+  ```
+
 # [Model Description](#contents)
 
 ## [Performance](#contents)
@@ -202,7 +238,7 @@ Note the precision and recall values are results of two-classification(person an
 | Parameters                 | Ascend                                                      |
 | -------------------------- | ----------------------------------------------------------- |
 | Model Version              | YOLOv3_Resnet18 V1                                          |
-| Resource                   | Ascend 910 ；CPU 2.60GHz，192cores；Memory，755G            |
+| Resource                   | Ascend 910; CPU 2.60GHz, 192cores; Memory 755G; OS Euler2.8             |
 | uploaded Date              | 09/15/2020 (month/day/year)                                 |
 | MindSpore Version          | 1.0.0                                                       |
 | Dataset                    | COCO2017                                                    |
@@ -220,7 +256,7 @@ Note the precision and recall values are results of two-classification(person an
 | Parameters          | Ascend                                          |
 | ------------------- | ----------------------------------------------- |
 | Model Version       | YOLOv3_Resnet18 V1                              |
-| Resource            | Ascend 910                                      |
+| Resource            | Ascend 910; OS Euler2.8                                       |
 | Uploaded Date       | 09/15/2020 (month/day/year)                     |
 | MindSpore Version   | 1.0.0                                           |
 | Dataset             | COCO2017                                        |

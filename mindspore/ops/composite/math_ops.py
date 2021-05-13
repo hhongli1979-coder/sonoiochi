@@ -58,7 +58,7 @@ def count_nonzero(x, axis=(), keep_dims=False, dtype=mstype.int32):
           Tensor, number of nonzero element. The data type is dtype.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.array([[0, 1, 0], [1, 1, 0]]).astype(np.float32))
@@ -77,7 +77,7 @@ def count_nonzero(x, axis=(), keep_dims=False, dtype=mstype.int32):
     reduce_sum = P.ReduceSum(keep_dims)
     nonzero_bool = not_equal(x, 0)
     # ReduceSum only support float16 or float32 tensor.
-    nonzero_val = cast(nonzero_bool, mstype.float16)
+    nonzero_val = cast(nonzero_bool, mstype.float32)
     nonzero_num = cast(reduce_sum(nonzero_val, axis), dtype)
 
     return nonzero_num
@@ -229,6 +229,10 @@ def tensor_dot(x1, x2, axes):
         Tensor, the shape of the output tensor is :math:`(N + M)`. Where :math:`N` and :math:`M` are the free axes not
         contracted in both inputs
 
+    Raises:
+        TypeError: If `x1` or `x2` is not a Tensor.
+        TypeError: If `axes` is not one of the following: int, tuple, list.
+
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
@@ -276,6 +280,17 @@ def _check_invalid_input(x1_shape, x2_shape):
 
 
 @constexpr
+def _typecheck_input_dot(x1_type, x2_type):
+    """
+    Check input tensor types to be valid and confirm they are the same type for dot and batch dot ops.
+    """
+    const_utils.check_type_valid(x1_type, [mstype.float16, mstype.float32], 'x1')
+    const_utils.check_type_valid(x2_type, [mstype.float16, mstype.float32], 'x2')
+    if x1_type != x2_type:
+        raise TypeError(f'Both Inputs must be the same Type. x1 is \'{x1_type}\' and x2 is \'{x2_type}\' ')
+
+
+@constexpr
 def _get_transpose_shape(x2_shape):
     x2_shape_range = tuple(range(len(x2_shape)))
     x2_shape_transpose = x2_shape_range[-2:-1] + x2_shape_range[:-2] + x2_shape_range[-1:]
@@ -292,6 +307,11 @@ def dot(x1, x2):
 
     Outputs:
         Tensor, dot product of x1 and x2.
+
+    Raises:
+        TypeError: If type of x1 and x2 are not the same.
+        TypeError: If dtype of x1 or x2 is not float16 or float32.
+        ValueError: If rank of x1 or x2 less than 2.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -310,6 +330,9 @@ def dot(x1, x2):
     matmul_op = P.MatMul(False, False)
     x1_shape = shape_op(x1)
     x2_shape = shape_op(x2)
+    x1_type = F.dtype(x1)
+    x2_type = F.dtype(x2)
+    _typecheck_input_dot(x1_type, x2_type)
     _check_invalid_input(x1_shape, x2_shape)
 
     if len(x1_shape) > 2 or len(x2_shape) > 2:
@@ -333,6 +356,17 @@ def _get_batch_size(x1_shape, x2_shape):
 
 
 @constexpr
+def _typecheck_input_batch_dot(x1_type, x2_type):
+    """
+    Check input tensor types to be valid and confirm they are the same type for batch dot ops.
+    """
+    const_utils.check_type_valid(x1_type, [mstype.float32], 'x1')
+    const_utils.check_type_valid(x2_type, [mstype.float32], 'x2')
+    if x1_type != x2_type:
+        raise TypeError(f'Both Inputs must be the same Type. x1 is \'{x1_type}\' and x2 is \'{x2_type}\' ')
+
+
+@constexpr
 def _check_axes_for_batch_dot(x1_shape, x2_shape, axes):
     """
     Check whether axes are valid and cast axes from tuple to list
@@ -350,19 +384,24 @@ def _check_axes_for_batch_dot(x1_shape, x2_shape, axes):
             raise ValueError("Require two axes inputs, given less")
         if isinstance(axes, tuple):
             axes = list(axes)
-        for sub_axes in axes:
-            if isinstance(sub_axes, (list, tuple)):
-                raise ValueError("Require dimension to be in any of those: None, int, (int, int).")
+        validator.check_value_type('axes[0]', axes[0], [int], 'batch_dot')
+        validator.check_value_type('axes[1]', axes[1], [int], 'batch_dot')
         # Reverse if axis < 0
         if axes[0] < 0:
             axes[0] += len(x1_shape)
         if axes[1] < 0:
             axes[1] += len(x2_shape)
+        validator.check_non_negative_int(axes[0], 'reversed axes[0]', 'batch_dot')
+        validator.check_non_negative_int(axes[1], 'reversed axes[1]', 'batch_dot')
+        if axes[0] > len(x1_shape) or axes[1] > len(x2_shape):
+            raise ValueError(
+                "Axes value too high for given input arrays dimensions.")
     elif isinstance(axes, int):
         if axes == 0:
             raise ValueError("Batch dim cannot be used as in axes.")
         if axes < 0:
             axes = [axes + len(x1_shape), axes + len(x2_shape)]
+            validator.check_non_negative_int(axes[0], 'reversed axes', 'batch_dot')
         elif axes > len(x1_shape) or axes > len(x2_shape):
             raise ValueError(
                 "Axes value too high for given input arrays dimensions.")
@@ -414,16 +453,31 @@ def batch_dot(x1, x2, axes=None):
     """
     Computation of batch dot product between samples in two tensors containing batch dims.
 
+    .. math::
+        output = x1[batch, :] * x2[batch, :]
+
     Inputs:
-        - **x1** (Tensor) - First tensor in Batch Dot op with datatype float16 or float32
-        - **x2** (Tensor) - Second tensor in Batch Dot op with datatype float16 or float32. x2's datatype should
+        - **x1** (Tensor) - First tensor in Batch Dot op with datatype float32
+        - **x2** (Tensor) - Second tensor in Batch Dot op with datatype float32. x2's datatype should
           be same as x1's.
         - **axes** (Union[int, tuple(int), list(int)]) - Single value or tuple/list of length 2 with dimensions
           specified for `a` and `b` each. If single value `N` passed, automatically picks up last N dims from
           `a` input shape and last N dims from `b` input shape in order as axes for each respectively.
 
     Outputs:
-        Tensor, batch dot product of x1 and x2.
+        Tensor, batch dot product of x1 and x2. The Shape of output for input shapes (batch, d1, axes, d2) and
+        (batch, d3, axes, d4) is (batch, d1, d2, d3, d4)
+
+    Raises:
+        TypeError: If type of x1 and x2 are not the same.
+        TypeError: If dtype of x1 or x2 is not float32.
+        ValueError: If rank of x1 or x2 less than 2.
+        ValueError: If batch dim used in axes.
+        ValueError: If len(axes) less than 2.
+        ValueError: If axes is not one of those: None, int, (int, int).
+        ValueError: If axes reversed from negative int is too low for dimensions of input arrays.
+        ValueError: If axes value is too high for dimensions of input arrays.
+        ValueError: If batch size of x1 and x2 are not the same.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -454,7 +508,7 @@ def batch_dot(x1, x2, axes=None):
 
     x1_batch_size, x2_batch_size = _get_batch_size(x1_shape, x2_shape)
 
-    _typecheck_input(x1_type, x2_type)
+    _typecheck_input_batch_dot(x1_type, x2_type)
     _check_batch_size(x1_batch_size, x2_batch_size)
     axes = _check_axes_for_batch_dot(x1_shape, x2_shape, axes)
 
@@ -587,9 +641,9 @@ def matmul(x1, x2, dtype=None):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> x1 = np.arange(2*3*4).reshape(2, 3, 4).astype('float32')
-        >>> x2 = np.arange(4*5).reshape(4, 5).astype('float32')
-        >>> output = np.matmul(x1, x2)
+        >>> x1 = Tensor(np.arange(2*3*4).reshape(2, 3, 4), mindspore.float32)
+        >>> x2 = Tensor(np.arange(4*5).reshape(4, 5), mindspore.float32)
+        >>> output = ops.matmul(x1, x2)
         >>> print(output)
         [[[  70.   76.   82.   88.   94.]
         [ 190.  212.  234.  256.  278.]

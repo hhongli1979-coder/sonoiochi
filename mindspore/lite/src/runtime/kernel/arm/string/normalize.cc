@@ -138,10 +138,11 @@ int NormalizeCPUKernel::Run() {
   return RET_OK;
 }
 
-kernel::LiteKernel *CpuNormalizeKernelCreator(const std::vector<lite::Tensor *> &inputs,
-                                              const std::vector<lite::Tensor *> &outputs, OpParameter *parameter,
-                                              const lite::InnerContext *ctx, const kernel::KernelKey &desc) {
-  auto *kernel = new (std::nothrow) NormalizeCPUKernel(parameter, inputs, outputs, ctx);
+kernel::InnerKernel *CpuNormalizeKernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                               const std::vector<lite::Tensor *> &outputs, OpParameter *parameter,
+                                               const lite::Context *ctx, const kernel::KernelKey &desc) {
+  auto *kernel =
+    new (std::nothrow) NormalizeCPUKernel(parameter, inputs, outputs, static_cast<const lite::InnerContext *>(ctx));
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "new NormalizeCPUKernel fail!";
     free(parameter);

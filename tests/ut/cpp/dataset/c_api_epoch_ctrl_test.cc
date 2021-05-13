@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 #include "common/common.h"
-#include "minddata/dataset/include/datasets.h"
+#include "minddata/dataset/include/dataset/datasets.h"
 
 using namespace mindspore::dataset;
 using mindspore::dataset::Tensor;
@@ -26,10 +26,10 @@ class MindDataTestEpochCtrl : public UT::DatasetOpTesting {
 TEST_F(MindDataTestEpochCtrl, TestAutoInjectEpoch) {
   MS_LOG(INFO) << "Doing MindDataTestEpochCtrl-TestAutoInjectEpoch.";
 
-  // int32_t img_class[4] = {0, 1, 2, 3};
+  int32_t img_class[4] = {0, 1, 2, 3};
   int32_t num_epochs = 2 + std::rand() % 3;
   int32_t sampler_size = 44;
-  // int32_t class_size = 11;
+  int32_t class_size = 11;
   MS_LOG(INFO) << "num_epochs: " << num_epochs;
 
   // Create an ImageFolder Dataset
@@ -47,15 +47,17 @@ TEST_F(MindDataTestEpochCtrl, TestAutoInjectEpoch) {
 
   for (int epoch = 0; epoch < num_epochs; epoch++) {
     // Iterate the dataset and get each row
-    iter->GetNextRow(&row);
+    ASSERT_OK(iter->GetNextRow(&row));
 
     while (row.size() != 0) {
-      // auto label = row["label"];
-      // int32_t label_value;
-      // label->GetItemAt(&label_value, {0});
-      // EXPECT_TRUE(img_class[(i % sampler_size) / class_size] == label_value);
+      auto label = row["label"];
+      std::shared_ptr<Tensor> de_label;
+      int64_t label_value;
+      ASSERT_OK(Tensor::CreateFromMSTensor(label, &de_label));
+      ASSERT_OK(de_label->GetItemAt(&label_value, {}));
+      EXPECT_TRUE(img_class[(i % sampler_size) / class_size] == label_value);
 
-      iter->GetNextRow(&row);
+      ASSERT_OK(iter->GetNextRow(&row));
       i++;
     }
   }
@@ -63,8 +65,8 @@ TEST_F(MindDataTestEpochCtrl, TestAutoInjectEpoch) {
   EXPECT_EQ(i, sampler_size * num_epochs);
 
   // Try to fetch data beyond the specified number of epochs.
-  iter->GetNextRow(&row);
-  // EXPECT_EQ(row.size(), 2);
+  ASSERT_OK(iter->GetNextRow(&row));
+  EXPECT_EQ(row.size(), 2);
 
   // Manually terminate the pipeline
   iter->Stop();
@@ -92,14 +94,16 @@ TEST_F(MindDataTestEpochCtrl, TestEpoch) {
   std::unordered_map<std::string, mindspore::MSTensor> row;
 
   for (int epoch = 0; epoch < num_epochs; epoch++) {
-    iter->GetNextRow(&row);
+    ASSERT_OK(iter->GetNextRow(&row));
     while (row.size() != 0) {
-      // auto label = row["label"];
-      // int32_t label_value;
-      // label->GetItemAt(&label_value, {0});
-      // EXPECT_TRUE(label_value >= 0 && label_value <= 3);
+      auto label = row["label"];
+      std::shared_ptr<Tensor> de_label;
+      int64_t label_value;
+      ASSERT_OK(Tensor::CreateFromMSTensor(label, &de_label));
+      ASSERT_OK(de_label->GetItemAt(&label_value, {}));
+      EXPECT_TRUE(label_value >= 0 && label_value <= 3);
 
-      iter->GetNextRow(&row);
+      ASSERT_OK(iter->GetNextRow(&row));
       i++;
     }
   }
@@ -108,8 +112,8 @@ TEST_F(MindDataTestEpochCtrl, TestEpoch) {
   EXPECT_EQ(i, sampler_size * num_epochs);
 
   // Try to fetch data beyond the specified number of epochs.
-  iter->GetNextRow(&row);
-  // EXPECT_EQ(row.size(), 2);
+  ASSERT_OK(iter->GetNextRow(&row));
+  EXPECT_EQ(row.size(), 2);
 
   // Manually terminate the pipeline
   iter->Stop();
@@ -139,14 +143,16 @@ TEST_F(MindDataTestEpochCtrl, TestRepeatEpoch) {
   std::unordered_map<std::string, mindspore::MSTensor> row;
 
   for (int epoch = 0; epoch < num_epochs; epoch++) {
-    iter->GetNextRow(&row);
+    ASSERT_OK(iter->GetNextRow(&row));
     while (row.size() != 0) {
-      // auto label = row["label"];
-      // int32_t label_value;
-      // label->GetItemAt(&label_value, {0});
-      // EXPECT_TRUE(label_value >= 0 && label_value <= 3);
+      auto label = row["label"];
+      std::shared_ptr<Tensor> de_label;
+      int64_t label_value;
+      ASSERT_OK(Tensor::CreateFromMSTensor(label, &de_label));
+      ASSERT_OK(de_label->GetItemAt(&label_value, {}));
+      EXPECT_TRUE(label_value >= 0 && label_value <= 3);
 
-      iter->GetNextRow(&row);
+      ASSERT_OK(iter->GetNextRow(&row));
       i++;
     }
   }
@@ -155,8 +161,8 @@ TEST_F(MindDataTestEpochCtrl, TestRepeatEpoch) {
   EXPECT_EQ(i, sampler_size * num_repeats * num_epochs);
 
   // Try to fetch data beyond the specified number of epochs.
-  iter->GetNextRow(&row);
-  // EXPECT_EQ(row.size(), 2);
+  ASSERT_OK(iter->GetNextRow(&row));
+  EXPECT_EQ(row.size(), 2);
 
   // Manually terminate the pipeline
   iter->Stop();
@@ -186,14 +192,16 @@ TEST_F(MindDataTestEpochCtrl, TestRepeatRepeatEpoch) {
   std::unordered_map<std::string, mindspore::MSTensor> row;
 
   for (int epoch = 0; epoch < num_epochs; epoch++) {
-    iter->GetNextRow(&row);
+    ASSERT_OK(iter->GetNextRow(&row));
     while (row.size() != 0) {
-      // auto label = row["label"];
-      // int32_t label_value;
-      // label->GetItemAt(&label_value, {0});
-      // EXPECT_TRUE(label_value >= 0 && label_value <= 3);
+      auto label = row["label"];
+      std::shared_ptr<Tensor> de_label;
+      int64_t label_value;
+      ASSERT_OK(Tensor::CreateFromMSTensor(label, &de_label));
+      ASSERT_OK(de_label->GetItemAt(&label_value, {}));
+      EXPECT_TRUE(label_value >= 0 && label_value <= 3);
 
-      iter->GetNextRow(&row);
+      ASSERT_OK(iter->GetNextRow(&row));
       i++;
     }
   }
@@ -202,8 +210,8 @@ TEST_F(MindDataTestEpochCtrl, TestRepeatRepeatEpoch) {
   EXPECT_EQ(i, sampler_size * num_repeats[0] * num_repeats[1] * num_epochs);
 
   // Try to fetch data beyond the specified number of epochs.
-  iter->GetNextRow(&row);
-  // EXPECT_EQ(row.size(), 2);
+  ASSERT_OK(iter->GetNextRow(&row));
+  EXPECT_EQ(row.size(), 2);
 
   // Manually terminate the pipeline
   iter->Stop();

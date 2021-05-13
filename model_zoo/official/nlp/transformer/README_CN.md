@@ -40,13 +40,13 @@ Transformer具体包括六个编码模块和六个解码模块。每个编码模
 
 ## 数据集
 
-- 训练数据集*WMT Englis-German*
+- 训练数据集*WMT English-German*
 - 评估数据集*WMT newstest2014*
 
 ## 环境要求
 
 - 硬件（Ascend处理器）
-    - 使用Ascend处理器准备硬件环境。- 如需试用昇腾处理器，请发送[申请表](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx)至ascend@huawei，申请通过后，即可获得资源。
+    - 使用Ascend处理器准备硬件环境。
 - 框架
     - [MindSpore](https://gitee.com/mindspore/mindspore)
 - 如需查看详情，请参见如下资源：
@@ -245,9 +245,9 @@ Parameters for learning rate:
 
 #### 训练性能
 
-| 参数                | Transformer                                                    |
+| 参数                | Ascend                                                    |
 | -------------------------- | -------------------------------------------------------------- |
-| 资源                  | Ascend 910                                                     |
+| 资源                  | Ascend 910；系统 Euler2.8                                                   |
 | 上传日期              | 2020-06-09                                    |
 | MindSpore版本          | 0.5.0-beta                                                     |
 | 数据集                    | WMT英-德翻译数据集                                              |
@@ -263,9 +263,9 @@ Parameters for learning rate:
 
 #### 评估性能
 
-| 参数          | GoogleNet                   |
+| 参数          | Ascend                   |
 | ------------------- | --------------------------- |
-|资源| Ascend 910 |
+|资源| Ascend 910；系统 Euler2.8  |
 | 上传日期       | 2020-06-09 |
 | MindSpore版本   | 0.5.0-beta                  |
 | 数据集             | WMT newstest2014            |

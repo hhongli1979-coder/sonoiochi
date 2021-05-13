@@ -15,9 +15,7 @@
 */
 #include "minddata/dataset/engine/cache/cache_admin_arg.h"
 #include <sys/types.h>
-#include <sys/stat.h>
 #include <sys/wait.h>
-#include <signal.h>
 #include <unistd.h>
 #include <algorithm>
 #include <cerrno>
@@ -31,7 +29,7 @@
 #include "minddata/dataset/engine/cache/cache_server.h"
 #include "minddata/dataset/engine/cache/cache_ipc.h"
 #include "minddata/dataset/util/path.h"
-#include "minddata/dataset/core/constants.h"
+#include "minddata/dataset/include/dataset/constants.h"
 
 namespace mindspore {
 namespace dataset {
@@ -42,7 +40,6 @@ const char CacheAdminArgHandler::kServerBinary[] = "cache_server";
 
 CacheAdminArgHandler::CacheAdminArgHandler()
     : port_(kCfgDefaultCachePort),
-      session_id_(0),
       num_workers_(kDefaultNumWorkers),
       shm_mem_sz_(kDefaultSharedMemorySizeInGB),
       log_level_(kDefaultLogLevel),
@@ -104,6 +101,52 @@ CacheAdminArgHandler::CacheAdminArgHandler()
 }
 
 CacheAdminArgHandler::~CacheAdminArgHandler() = default;
+
+Status CacheAdminArgHandler::AssignArg(std::string option, std::vector<uint32_t> *out_arg,
+                                       std::stringstream *arg_stream, CommandId command_id) {
+  // Detect if the user tried to provide this argument more than once
+  ArgValue selected_arg = arg_map_[option];
+  if (used_args_[selected_arg]) {
+    std::string err_msg = "The " + option + " argument was given more than once.";
+    return Status(StatusCode::kMDSyntaxError, err_msg);
+  }
+
+  // Flag that this arg is used now
+  used_args_[selected_arg] = true;
+
+  // Some options are just arguments, for example "--port 50052" is not a command, it's just a argument.
+  // Other options are actual commands, for example "--destroy_session 1234".  This executes the destroy session.
+  // If this option is also a command, make sure there has not been multiple commands given before assigning it.
+  if (command_id != CommandId::kCmdUnknown) {
+    if (command_id_ != CommandId::kCmdUnknown) {
+      std::string err_msg = "Only one command at a time is allowed.  Invalid command: " + option;
+      return Status(StatusCode::kMDSyntaxError, err_msg);
+    } else {
+      command_id_ = command_id;
+    }
+  }
+
+  uint32_t value_as_uint;
+  while (arg_stream->rdbuf()->in_avail() != 0) {
+    *arg_stream >> value_as_uint;
+    if (arg_stream->fail()) {
+      arg_stream->clear();
+      std::string value_as_string;
+      *arg_stream >> value_as_string;
+      std::string err_msg = "Invalid numeric value: " + value_as_string;
+      return Status(StatusCode::kMDSyntaxError, err_msg);
+    } else {
+      out_arg->push_back(value_as_uint);
+    }
+  }
+
+  if (out_arg->empty()) {
+    std::string err_msg = option + " option requires an argument field.  Syntax: " + option + " <field>";
+    return Status(StatusCode::kMDSyntaxError, err_msg);
+  }
+
+  return Status::OK();
+}
 
 Status CacheAdminArgHandler::AssignArg(std::string option, int32_t *out_arg, std::stringstream *arg_stream,
                                        CommandId command_id) {
@@ -272,11 +315,7 @@ Status CacheAdminArgHandler::ParseArgStream(std::stringstream *arg_stream) {
         break;
       }
       case ArgValue::kArgDestroySession: {
-        // session_id is an unsigned type. We may need to template the AssignArg function so that
-        // it can handle different flavours of integers instead of just int32_t.
-        int32_t session_int;
-        RETURN_IF_NOT_OK(AssignArg(tok, &session_int, arg_stream, CommandId::kCmdDestroySession));
-        session_id_ = session_int;
+        RETURN_IF_NOT_OK(AssignArg(tok, &session_ids_, arg_stream, CommandId::kCmdDestroySession));
         break;
       }
       case ArgValue::kArgNumWorkers: {
@@ -339,7 +378,8 @@ Status CacheAdminArgHandler::Validate() {
 
   // Additional checks here
   auto max_num_workers = std::max<int32_t>(std::thread::hardware_concurrency(), 100);
-  if (num_workers_ < 1 || num_workers_ > max_num_workers)
+  if (used_args_[ArgValue::kArgNumWorkers] && (num_workers_ < 1 || num_workers_ > max_num_workers))
+    // Check the value of num_workers only if it's provided by users.
     return Status(StatusCode::kMDSyntaxError,
                   "Number of workers must be in range of 1 and " + std::to_string(max_num_workers) + ".");
   if (log_level_ < 0 || log_level_ > 4) return Status(StatusCode::kMDSyntaxError, "Log level must be in range (0..4).");
@@ -378,11 +418,13 @@ Status CacheAdminArgHandler::RunCommand() {
       CacheClientGreeter comm(hostname_, port_, 1);
       RETURN_IF_NOT_OK(comm.ServiceStart());
       CacheClientInfo cinfo;
-      cinfo.set_session_id(session_id_);
-      auto rq = std::make_shared<DropSessionRequest>(cinfo);
-      RETURN_IF_NOT_OK(comm.HandleRequest(rq));
-      RETURN_IF_NOT_OK(rq->Wait());
-      std::cout << "Drop session successfully for server on port " << std::to_string(port_) << std::endl;
+      for (session_id_type id : session_ids_) {
+        cinfo.set_session_id(id);
+        auto rq = std::make_shared<DropSessionRequest>(cinfo);
+        RETURN_IF_NOT_OK(comm.HandleRequest(rq));
+        RETURN_IF_NOT_OK(rq->Wait());
+        std::cout << "Drop session " << id << " successfully for server on port " << std::to_string(port_) << std::endl;
+      }
       break;
     }
     case CommandId::kCmdListSessions: {
@@ -448,6 +490,7 @@ Status CacheAdminArgHandler::ShowServerInfo() {
   int32_t num_workers = server_cfg_info.num_workers;
   int8_t log_level = server_cfg_info.log_level;
   std::string spill_dir = server_cfg_info.spill_dir;
+  if (spill_dir.empty()) spill_dir = "None";
 
   int name_w = 20;
   int value_w = 15;
@@ -460,11 +503,7 @@ Status CacheAdminArgHandler::ShowServerInfo() {
   std::cout << std::setw(name_w) << "number of workers" << std::setw(value_w) << std::to_string(num_workers)
             << std::endl;
   std::cout << std::setw(name_w) << "log level" << std::setw(value_w) << std::to_string(log_level) << std::endl;
-  if (spill_dir.empty()) {
-    std::cout << std::setw(name_w) << "spill" << std::setw(value_w) << "disabled" << std::endl;
-  } else {
-    std::cout << std::setw(name_w) << "spill dir" << std::setw(value_w) << spill_dir << std::endl;
-  }
+  std::cout << std::setw(name_w) << "spill dir" << std::setw(value_w) << spill_dir << std::endl;
   std::cout << "----------------------------------------" << std::endl;
 
   std::cout << "Active sessions: " << std::endl;
@@ -472,7 +511,7 @@ Status CacheAdminArgHandler::ShowServerInfo() {
     for (auto session_id : session_ids) {
       std::cout << session_id << "  ";
     }
-    std::cout << std::endl << "(Please use 'cache_admin --list_session' to get detailed info of sessions.)\n";
+    std::cout << std::endl << "(Please use 'cache_admin --list_sessions' to get detailed info of sessions.)\n";
   } else {
     std::cout << "No active sessions." << std::endl;
   }
@@ -582,8 +621,10 @@ Status CacheAdminArgHandler::StartServer(CommandId command_id) {
     close(0);
     close(fd[1]);
     // exec the cache server binary in this process
+    // If the user did not provide the value of num_workers, we pass -1 to cache server to allow it assign the default.
+    // So that the server knows if the number is provided by users or by default.
+    std::string workers_string = used_args_[ArgValue::kArgNumWorkers] ? std::to_string(num_workers_) : "-1";
     std::string port_string = std::to_string(port_);
-    std::string workers_string = std::to_string(num_workers_);
     std::string shared_memory_string = std::to_string(shm_mem_sz_);
     std::string minloglevel_string = std::to_string(log_level_);
     std::string daemonize_string = "true";

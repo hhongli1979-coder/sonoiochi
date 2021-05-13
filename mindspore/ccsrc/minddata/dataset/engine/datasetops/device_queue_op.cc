@@ -19,7 +19,7 @@
 #include <algorithm>
 #include <iostream>
 #include <memory>
-#include "minddata/dataset/engine/data_buffer.h"
+
 #include "minddata/dataset/engine/dataset_iterator.h"
 #include "minddata/dataset/util/status.h"
 #include "minddata/dataset/util/task_manager.h"
@@ -38,7 +38,8 @@ DeviceQueueOp::DeviceQueueOp(std::string channel_name, DeviceType device_type, i
       send_finished_(false),
       total_batch_(total_batch),
       create_data_info_queue_(create_data_info_queue),
-      data_info_queue_ptr_(nullptr) {
+      data_info_queue_ptr_(nullptr),
+      first_push_flag_(false) {
 #ifdef ENABLE_GPUQUE
   // Get the total device num of current machine
   int32_t device_count = 0;
@@ -57,6 +58,7 @@ DeviceQueueOp::DeviceQueueOp(std::string channel_name, DeviceType device_type, i
 #endif
 #ifdef ENABLE_TDTQUE
   ascend_keep_waiting_ = true;
+  tdtInstancePtr = std::make_shared<TdtPlugin>(channel_name_, device_id_);
 #endif
 #ifdef ENABLE_DUMP_IR
   md_channel_info_ = std::make_shared<MDChannelInfo>(channel_name_);
@@ -92,21 +94,18 @@ Status DeviceQueueOp::EoeReceived(int32_t worker_id) {
   return Status::OK();
 }
 
-Status DeviceQueueOp::CheckExceptions(const std::unique_ptr<DataBuffer> &buffer) const {
-  // this method checks if the buffer meets the conditions to be sent to TDT
-  if (buffer->NumRows() != 0) {
-    TensorRow row;
-    buffer->GetRow(0, &row);
-    for (const auto &item : row) {
-      CHECK_FAIL_RETURN_UNEXPECTED(item->type().IsNumeric(), "Invalid data, cannot send string tensor to device.");
-      CHECK_FAIL_RETURN_UNEXPECTED(item->HasData(), "Invalid data, cannot send tensor with no data to device.");
-    }
+Status DeviceQueueOp::CheckExceptions(const TensorRow &row) const {
+  // this method checks if the row meets the conditions to be sent to TDT
+  for (const auto &item : row) {
+    CHECK_FAIL_RETURN_UNEXPECTED(item->type().IsNumeric(), "Invalid data, cannot send string tensor to device.");
+    CHECK_FAIL_RETURN_UNEXPECTED(item->HasData(), "Invalid data, cannot send tensor with no data to device.");
   }
   return Status::OK();
 }
 
 Status DeviceQueueOp::operator()() {
   TaskManager::FindMe()->Post();
+  child_iterator_ = std::make_unique<ChildIterator>(this, 0, 0);
 
 #ifdef ENABLE_DUMP_IR
   if (md_channel_info_ == nullptr) {
@@ -144,9 +143,9 @@ Status DeviceQueueOp::SendDataToAscend() {
   MS_LOG(INFO) << "Device queue, sending data to Ascend.";
   uint64_t batch_start_time, end_time;
   int64_t send_batch = 0;
-  int32_t tdt_cost;
+  int32_t tdt_cost = 0;
   int32_t connector_size = 0;
-  int32_t connector_capacity;
+  int32_t connector_capacity = 0;
   bool is_break_loop = false;
 
   std::shared_ptr<DeviceQueueTracing> profiling_node;
@@ -162,53 +161,59 @@ Status DeviceQueueOp::SendDataToAscend() {
   md_channel_info_->RecordBatchQueue(ChildOpConnectorSize());
   md_channel_info_->RecordPreprocessBatch(0);
 #endif
-  std::unique_ptr<DataBuffer> current_buffer;
-  RETURN_IF_NOT_OK(GetNextInput(&current_buffer));
-
-  while (!current_buffer->eof() && !is_break_loop) {
-    while (!current_buffer->eoe() && !is_break_loop) {
-      RETURN_IF_NOT_OK(CheckExceptions(current_buffer));
-      TensorRow currRow;
-      for (int row_id = 0; row_id < current_buffer->NumRows(); row_id++) {
-        RETURN_IF_NOT_OK(current_buffer->GetRow(row_id, &currRow));
-        WaitContinueSignal();
+  TensorRow curr_row;
+  RETURN_IF_NOT_OK(child_iterator_->FetchNextTensorRow(&curr_row));
+  while (!curr_row.eof() && !is_break_loop) {
+    while (!curr_row.eoe() && !is_break_loop) {
+      RETURN_IF_NOT_OK(CheckExceptions(curr_row));
+      WaitContinueSignal();
 #ifdef ENABLE_DUMP_IR
-        md_channel_info_->RecordBatchQueue(ChildOpConnectorSize());
-        md_channel_info_->RecordPreprocessBatch(send_batch);
-        md_channel_info_->RecordPushStartTime();
+      md_channel_info_->RecordBatchQueue(ChildOpConnectorSize());
+      md_channel_info_->RecordPreprocessBatch(send_batch);
+      md_channel_info_->RecordPushStartTime();
 #endif
-        RETURN_IF_NOT_OK(SendRowToTdt(currRow, isProfilingEnable, &tdt_cost));
-        ProfilingRecorder(isProfilingEnable, profiling_node, send_batch, tdt_cost, &batch_start_time, &end_time,
-                          connector_capacity, connector_size);
-        send_batch++;
-#ifdef ENABLE_DUMP_IR
-        md_channel_info_->RecordBatchQueue(ChildOpConnectorSize());
-        md_channel_info_->RecordPreprocessBatch(send_batch);
-        md_channel_info_->RecordPushEndTime();
-#endif
-
-        if (total_batch_ > 0 && send_batch >= total_batch_) {
-          is_break_loop = true;
-          break;
-        }
+      RETURN_IF_NOT_OK(SendRowToTdt(curr_row, isProfilingEnable, &tdt_cost));
+      if (first_push_flag_ != true) {
+        MS_LOG(INFO) << "Loading dataset and push first batch into device successful";
+        first_push_flag_ = true;
       }
+      ProfilingRecorder(isProfilingEnable, profiling_node, send_batch, tdt_cost, &batch_start_time, &end_time,
+                        connector_capacity, connector_size);
+      send_batch++;
+#ifdef ENABLE_DUMP_IR
+      md_channel_info_->RecordBatchQueue(ChildOpConnectorSize());
+      md_channel_info_->RecordPreprocessBatch(send_batch);
+      md_channel_info_->RecordPushEndTime();
+#endif
+
+      if (total_batch_ > 0 && send_batch >= total_batch_) {
+        is_break_loop = true;
+        break;
+      }
+
       if (isProfilingEnable) {
         connector_size = ChildOpConnectorSize();
         connector_capacity = ChildOpConnectorCapacity();
       }
-      RETURN_IF_NOT_OK(GetNextInput(&current_buffer));
+      RETURN_IF_NOT_OK(child_iterator_->FetchNextTensorRow(&curr_row));
     }
-    if (current_buffer->eoe() && send_epoch_end_) {
+    if (curr_row.eoe() && send_epoch_end_) {
       TensorRow currRow;
-      auto status =
-        tdtInstancePtr->hostPush(currRow, true, channel_name_, isProfilingEnable, tdt_cost, tdt::TDT_END_OF_SEQUENCE);
-      if (status == TdtStatus::FAILED) {
+      auto status = tdtInstancePtr->hostPush(currRow, true, channel_name_, isProfilingEnable, tdt_cost,
+                                             ACL_TENSOR_DATA_END_OF_SEQUENCE);
+      if (status != Status::OK()) {
         if (stop_send_) {
           send_finished_ = true;
           MS_LOG(INFO) << "stop_send received";
           return Status::OK();
         }
-        return Status(StatusCode::kMDTDTPushFailure, "TDT Push Failed");
+        return Status(StatusCode::kMDTDTPushFailure,
+                      "TDT Push data into device Failed, please check the first error or TraceBack first, following are"
+                      " several possible checking way: 1) if training is not ready, still in network graph compiling"
+                      " stage, please check error raised by Network used operator or environment configuration. 2) if"
+                      " interrupt in middle process of training, may check whether dataset sending num and network"
+                      " training num mismatch. 3) if this error raised in end of training, ignore this. 4) other cases,"
+                      " try find ascend host log or checking info log ects.");
       }
       MS_LOG(INFO) << "an epoch has already sent, now stop send data.";
       stop_send_ = true;
@@ -218,7 +223,7 @@ Status DeviceQueueOp::SendDataToAscend() {
       connector_capacity = ChildOpConnectorCapacity();
       tree_->SetEpochEnd();
     }
-    RETURN_IF_NOT_OK(GetNextInput(&current_buffer));
+    RETURN_IF_NOT_OK(child_iterator_->FetchNextTensorRow(&curr_row));
   }
 
   // now we use this flag to judge whether exception raised.
@@ -238,12 +243,18 @@ void DeviceQueueOp::WaitContinueSignal() const {
 
 Status DeviceQueueOp::SendRowToTdt(TensorRow currRow, bool isProfilingEnable, int32_t *tdt_cost) {
   auto status = tdtInstancePtr->hostPush(currRow, true, channel_name_, isProfilingEnable, *tdt_cost);
-  if (status == TdtStatus::FAILED) {
+  if (status != Status::OK()) {
     if (stop_send_) {
       MS_LOG(INFO) << "stop_send received";
       return Status::OK();
     }
-    return Status(StatusCode::kMDTDTPushFailure, "TDT Push Failed");
+    return Status(StatusCode::kMDTDTPushFailure,
+                  "TDT Push data into device Failed, please check the first error or TraceBack first, following are"
+                  " several possible checking way: 1) if training is not ready, still in network graph compiling"
+                  " stage, please check error raised by Network used operator or environment configuration. 2) if"
+                  " interrupt in middle process of training, may check whether dataset sending num and network"
+                  " training num mismatch. 3) if this error raised in end of training, ignore this. 4) other cases,"
+                  " try find ascend host log or checking info log ects.");
   }
   if (create_data_info_queue_) {
     DATA_INFO data_info;
@@ -390,7 +401,13 @@ Status DeviceQueueOp::PushDataToGPU() {
       break;
     }
     if (!TaskManager::FindMe()->Interrupted() && !GpuBufferMgr::GetInstance().IsClosed()) {
-      RETURN_IF_NOT_OK(gpu_item_connector_->Pop(0, &items));
+      auto rc = gpu_item_connector_->Pop(0, &items);
+      // If the batches send by dataset are more than gpu calculate, gpu will core for no signal notify.
+      if (rc.IsError()) {
+        GpuBufferMgr::GetInstance().Close(handle);
+        GpuBufferMgr::GetInstance().CloseConfirm();
+        return rc;
+      }
     } else {
       break;
     }
@@ -437,27 +454,23 @@ Status DeviceQueueOp::WorkerEntry(int32_t worker_id) {
   // Every thread use cuda api should SetThreadDevice
   RETURN_IF_NOT_OK(SetThreadDevice());
   TaskManager::FindMe()->Post();
-  std::unique_ptr<DataBuffer> current_buffer;
+  TensorRow current_row;
   uint32_t batch_num = 0;
-  RETURN_IF_NOT_OK(receive_queues_[worker_id]->PopFront(&current_buffer));
-  while (!current_buffer->quit() && !GpuBufferMgr::GetInstance().IsClosed()) {
-    TensorRow curr_row;
-    for (int row_id = 0; row_id < current_buffer->NumRows() && !GpuBufferMgr::GetInstance().IsClosed(); row_id++) {
-      RETURN_IF_NOT_OK(current_buffer->GetRow(row_id, &curr_row));
-      std::vector<device::DataItemGpu> items;
-      for (int i = 0; i < curr_row.size(); i++) {
-        device::DataItemGpu data_item;
-        data_item.data_len_ = static_cast<size_t>(curr_row[i]->SizeInBytes());
-        data_item.data_ptr_ = nullptr;
-        data_item.worker_id_ = worker_id;
-        items.push_back(data_item);
-      }
-      RETURN_IF_NOT_OK(MallocForGPUData(&items, curr_row, worker_id));
-      RETURN_IF_NOT_OK(gpu_item_connector_->Add(worker_id, std::move(items)));
-      batch_num++;
+  RETURN_IF_NOT_OK(receive_queues_[worker_id]->PopFront(&current_row));
+  while (!current_row.quit() && !GpuBufferMgr::GetInstance().IsClosed()) {
+    std::vector<device::DataItemGpu> items;
+    for (int i = 0; i < current_row.size(); i++) {
+      device::DataItemGpu data_item;
+      data_item.data_len_ = static_cast<size_t>(current_row[i]->SizeInBytes());
+      data_item.data_ptr_ = nullptr;
+      data_item.worker_id_ = worker_id;
+      items.push_back(data_item);
     }
+    RETURN_IF_NOT_OK(MallocForGPUData(&items, current_row, worker_id));
+    RETURN_IF_NOT_OK(gpu_item_connector_->Add(worker_id, std::move(items)));
+    batch_num++;
 
-    RETURN_IF_NOT_OK(receive_queues_[worker_id]->PopFront(&current_buffer));
+    RETURN_IF_NOT_OK(receive_queues_[worker_id]->PopFront(&current_row));
   }
 
   MS_LOG(INFO) << "Device queue worker id " << worker_id << "proc " << batch_num << "batch.";
@@ -470,31 +483,35 @@ Status DeviceQueueOp::WorkerEntry(int32_t worker_id) {
 Status DeviceQueueOp::SendDataToGPU() {
   RETURN_IF_NOT_OK(LaunchParallelCopyThread());
   MS_LOG(INFO) << "Device queue, sending data to GPU.";
-  std::unique_ptr<DataBuffer> current_buffer;
-  RETURN_IF_NOT_OK(GetNextInput(&current_buffer));
+  TensorRow current_row;
+  RETURN_IF_NOT_OK(child_iterator_->FetchNextTensorRow(&current_row));
   int64_t num_buf = 0;
   bool is_break_loop = false;
-  while (!current_buffer->eof() && !is_break_loop && !GpuBufferMgr::GetInstance().IsClosed()) {
-    while (!current_buffer->eoe() && !is_break_loop && !GpuBufferMgr::GetInstance().IsClosed()) {
-      RETURN_IF_NOT_OK(CheckExceptions(current_buffer));
-      RETURN_IF_NOT_OK(receive_queues_[num_buf++ % num_workers_]->Add(std::move(current_buffer)));
+  while (!current_row.eof() && !is_break_loop && !GpuBufferMgr::GetInstance().IsClosed()) {
+    while (!current_row.eoe() && !is_break_loop && !GpuBufferMgr::GetInstance().IsClosed()) {
+      RETURN_IF_NOT_OK(CheckExceptions(current_row));
+      RETURN_IF_NOT_OK(receive_queues_[num_buf++ % num_workers_]->Add(std::move(current_row)));
+      if (first_push_flag_ != true) {
+        MS_LOG(INFO) << "Loading dataset and push first batch into device successful";
+        first_push_flag_ = true;
+      }
       if (!TaskManager::FindMe()->Interrupted() && !GpuBufferMgr::GetInstance().IsClosed()) {
-        RETURN_IF_NOT_OK(GetNextInput(&current_buffer));
+        RETURN_IF_NOT_OK(child_iterator_->FetchNextTensorRow(&current_row));
       } else {
         is_break_loop = true;
       }
     }
 
     if (!TaskManager::FindMe()->Interrupted() && !GpuBufferMgr::GetInstance().IsClosed()) {
-      RETURN_IF_NOT_OK(GetNextInput(&current_buffer));
+      RETURN_IF_NOT_OK(child_iterator_->FetchNextTensorRow(&current_row));
     } else {
       is_break_loop = true;
     }
   }
 
   for (uint32_t index = 0; index < num_workers_; index++) {
-    auto quit = std::make_unique<DataBuffer>(0, DataBuffer::kDeBFlagQuit);
-    RETURN_IF_NOT_OK(receive_queues_[num_buf++ % num_workers_]->Add(std::move(quit)));
+    TensorRow quit_flag(TensorRow::kFlagQuit);
+    RETURN_IF_NOT_OK(receive_queues_[num_buf++ % num_workers_]->Add(std::move(quit_flag)));
   }
 
   MS_LOG(INFO) << "Device queue receive " << num_buf - num_workers_ << " batch.";
@@ -530,10 +547,9 @@ Status DeviceQueueOp::SendDataToCPU() {
   MS_LOG(INFO) << "Device queue, sending data to CPU.";
   int64_t total_batch = 0;
 
-  std::unique_ptr<ChildIterator> child_iterator = std::make_unique<ChildIterator>(this, 0, 0);
-  while (!(child_iterator->eof_handled())) {
+  while (!(child_iterator_->eof_handled())) {
     TensorRow curr_row;
-    RETURN_IF_NOT_OK(child_iterator->FetchNextTensorRow(&curr_row));
+    RETURN_IF_NOT_OK(child_iterator_->FetchNextTensorRow(&curr_row));
 
     if (!curr_row.empty()) {
       for (auto &tensor : curr_row) {

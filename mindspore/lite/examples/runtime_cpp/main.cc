@@ -27,16 +27,16 @@
 #include "include/version.h"
 
 std::string RealPath(const char *path) {
-  size_t PATH_MAX = 4096;
+  const size_t max = 4096;
   if (path == nullptr) {
     std::cerr << "path is nullptr" << std::endl;
     return "";
   }
-  if ((strlen(path)) >= PATH_MAX) {
+  if ((strlen(path)) >= max) {
     std::cerr << "path is too long" << std::endl;
     return "";
   }
-  auto resolved_path = std::make_unique<char[]>(PATH_MAX);
+  auto resolved_path = std::make_unique<char[]>(max);
   if (resolved_path == nullptr) {
     std::cerr << "new resolved_path failed" << std::endl;
     return "";
@@ -167,7 +167,7 @@ int GetInputsAndSetData(mindspore::session::LiteSession *session) {
 }
 
 int GetInputsByTensorNameAndSetData(mindspore::session::LiteSession *session) {
-  auto in_tensor = session->GetInputsByTensorName("2029_2028_1_construct_wrapper:x");
+  auto in_tensor = session->GetInputsByTensorName("2031_2030_1_construct_wrapper:x");
   if (in_tensor == nullptr) {
     std::cerr << "Input tensor is nullptr" << std::endl;
     return -1;
@@ -183,7 +183,7 @@ int GetInputsByTensorNameAndSetData(mindspore::session::LiteSession *session) {
 
 void GetOutputsByNodeName(mindspore::session::LiteSession *session) {
   // model has a output node named output_node_name_0.
-  auto output_vec = session->GetOutputsByNodeName("Default/Sigmoid-op204");
+  auto output_vec = session->GetOutputsByNodeName("Default/head-MobileNetV2Head/Softmax-op204");
   // output node named output_node_name_0 has only one output tensor.
   auto out_tensor = output_vec.front();
   if (out_tensor == nullptr) {
@@ -553,7 +553,6 @@ int RunWithSharedMemoryPool(const char *model_path) {
     return -1;
   }
   auto session1 = mindspore::session::LiteSession::CreateSession(context1.get());
-
   if (session1 == nullptr) {
     delete model;
     std::cerr << "CreateSession failed while running." << std::endl;

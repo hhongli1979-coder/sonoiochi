@@ -18,12 +18,15 @@ configuration parameters, and read a configuration file.
 """
 import os
 import random
+import time
 import numpy
 import mindspore._c_dataengine as cde
+from mindspore import log as logger
 
 __all__ = ['set_seed', 'get_seed', 'set_prefetch_size', 'get_prefetch_size', 'set_num_parallel_workers',
-           'get_num_parallel_workers', 'set_monitor_sampling_interval', 'get_monitor_sampling_interval', 'load',
-           'get_callback_timeout', 'set_auto_num_workers', 'get_auto_num_workers', '_init_device_info']
+           'get_num_parallel_workers', 'set_numa_enable', 'get_numa_enable', 'set_monitor_sampling_interval',
+           'get_monitor_sampling_interval', 'load', 'get_callback_timeout', 'set_auto_num_workers',
+           'get_auto_num_workers', '_init_device_info', 'set_enable_shared_mem', 'get_enable_shared_mem']
 
 INT32_MAX = 2147483647
 UINT32_MAX = 4294967295
@@ -112,10 +115,15 @@ def set_prefetch_size(size):
     Set the number of rows to be prefetched.
 
     Args:
-        size (int): Total number of rows to be prefetched.
+        size (int): Total number of rows to be prefetched per operator per parallel worker.
 
     Raises:
         ValueError: If prefetch_size is invalid (<= 0 or > MAX_INT_32).
+
+    Note:
+        Since total memory used for prefetch can grow very large with high number of workers,
+        when number of workers is > 4, the per worker prefetch size will be reduced. The actual
+        prefetch size at runtime per worker will be prefetchsize * (4 / num_parallel_workers).
 
     Examples:
         >>> # Set a new global configuration value for the prefetch size.
@@ -169,7 +177,7 @@ def get_num_parallel_workers():
 
 def set_numa_enable(numa_enable):
     """
-    Set the default state of numa enabled.
+    Set the default state of numa enabled. If numa_enable is True, need to ensure numa library is installed.
 
     Args:
         numa_enable (bool): Whether to use numa bind feature.
@@ -352,3 +360,43 @@ def load(file):
         >>> ds.config.load(config_file)
     """
     _config.load(file)
+
+
+def _stop_dataset_profiler():
+    """
+    Mainly for stop dataset profiler.
+
+    Returns:
+        bool, whether the profiler file has generated.
+    """
+
+    while not _config.get_profiler_file_status():
+        _config.stop_dataset_profiler(True)
+        logger.warning("Profiling: waiting for dataset part profiling stop.")
+        time.sleep(1)
+
+def get_enable_shared_mem():
+    """
+    Get the default state of shared mem enabled variable.
+
+
+    Returns:
+        bool, the state of shared mem enabled variable (default: True).
+    """
+    return _config.get_enable_shared_mem()
+
+def set_enable_shared_mem(enable):
+    """
+    Set the default state of shared memory flag. If shared_mem_enable is True, will use shared memory queues
+    to pass data to processes that are created for operators that set multiprocessing=True.
+
+    Args:
+        enable (bool): Whether to use shared memory in operators with "multiprocessing=True"
+
+    Raises:
+        TypeError: If enable is not a boolean data type.
+
+    Examples:
+        >>> ds.config.set_enable_shared_mem(True)
+    """
+    _config.set_enable_shared_mem(enable)

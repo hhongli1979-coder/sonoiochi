@@ -17,20 +17,8 @@
 #ifndef MINDSPORE_LITE_INCLUDE_MS_TENSOR_H_
 #define MINDSPORE_LITE_INCLUDE_MS_TENSOR_H_
 
-#include <functional>
-#include <memory>
-#include <string>
-#include <utility>
-#include <vector>
+#include "include/lite_utils.h"
 #include "ir/dtype/type_id.h"
-
-#ifndef MS_API
-#ifdef _WIN32
-#define MS_API __declspec(dllexport)
-#else
-#define MS_API __attribute__((visibility("default")))
-#endif
-#endif
 
 namespace mindspore {
 namespace tensor {
@@ -45,6 +33,12 @@ class MS_API MSTensor {
   /// \brief Destructor of MindSpore Lite Model.
   virtual ~MSTensor() = default;
 
+  /// \brief Create a MSTensor.
+  ///
+  /// \return Pointer to an instance of MindSpore Lite MSTensor.
+  static MSTensor *CreateTensor(const String &name, TypeId type, const Vector<int> &shape, const void *data,
+                                size_t data_len);
+
   /// \brief Get data type of the MindSpore Lite MSTensor.
   ///
   /// \note TypeId is defined in mindspore/mindspore/include/api/type_id.h. Only number types in TypeId enum are
@@ -56,14 +50,10 @@ class MS_API MSTensor {
   /// \brief Get shape of the MindSpore Lite MSTensor.
   ///
   /// \return A vector of int as the shape of the MindSpore Lite MSTensor.
-  virtual std::vector<int> shape() const = 0;
+  virtual Vector<int> shape() const = 0;
 
-  /// \brief Get size of the dimension of the MindSpore Lite MSTensor index by the parameter index.
-  ///
-  /// \param[in] index Define index of dimension returned.
-  ///
-  /// \return Size of dimension of the MindSpore Lite MSTensor.
-  virtual int DimensionSize(size_t index) const = 0;
+  /// \brief Set the shape of MSTensor.
+  virtual void set_shape(const Vector<int> &shape) = 0;
 
   /// \brief Get number of element in MSTensor.
   ///
@@ -75,33 +65,33 @@ class MS_API MSTensor {
   /// \return Byte size of data in MSTensor.
   virtual size_t Size() const = 0;
 
+  /// \brief Get the name of MSTensor.
+  ///
+  /// \return the name of MSTensor.
+  virtual String tensor_name() const = 0;
+
+  /// \brief Set the name of MSTensor.
+  virtual void set_tensor_name(const String &name) = 0;
+
   /// \brief Get the pointer of data in MSTensor.
   ///
-  /// \note The data pointer can be used to both write and read data in MSTensor.
+  /// \note The data pointer can be used to both write and read data in MSTensor. The memory buffer will be
+  /// automatically allocated.
   ///
   /// \return the pointer points to data in MSTensor.
   virtual void *MutableData() = 0;
 
-  /// \brief Get the name of MSTensor.
+  /// \brief Get the pointer of data in MSTensor.
   ///
-  /// \return the name of MSTensor.
-  virtual std::string tensor_name() const = 0;
-
-  /// \brief Set the name of MSTensor.
-  virtual void set_tensor_name(const std::string name) = 0;
+  /// \note The data pointer can be used to both write and read data in MSTensor. No memory buffer will be
+  /// allocated.
+  ///
+  /// \return the pointer points to data in MSTensor.
+  virtual void *data() = 0;
 
   /// \brief Set the data of MSTensor.
   virtual void set_data(void *data) = 0;
 };
 }  // namespace tensor
-/// \brief CallBackParam defined input arguments for callBack function.
-struct CallBackParam {
-  std::string node_name; /**< node name argument */
-  std::string node_type; /**< node type argument */
-};
-
-/// \brief KernelCallBack defined the function pointer for callBack.
-using KernelCallBack = std::function<bool(std::vector<tensor::MSTensor *> inputs,
-                                          std::vector<tensor::MSTensor *> outputs, const CallBackParam &opInfo)>;
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_INCLUDE_MS_TENSOR_H_

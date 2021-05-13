@@ -31,6 +31,7 @@ namespace cpu {
 class CPUSimpleMemPlan;
 class CPUMemoryManager;
 class CPUKernelRuntime;
+class CPUDeviceContext;
 }  // namespace cpu
 namespace ascend {
 class AscendKernelRuntime;
@@ -43,6 +44,7 @@ class TaskGenerator;
 namespace gpu {
 class GPUKernelRuntime;
 class GPUMemoryManager;
+class GPUDeviceContext;
 }  // namespace gpu
 }  // namespace device
 }  // namespace mindspore
@@ -67,8 +69,18 @@ class DeviceAddress : public mindspore::DeviceSync {
   virtual DeviceAddressStatus status() const { return DeviceAddressStatus::kInDevice; }
   virtual DeviceAddressType DeviceType() const { return DeviceAddressType::kUnknown; }
   void *GetMutablePtr() const override { return ptr_; }
-  virtual bool DumpMemToFile(bool dump_mode, const std::string &filepath, const std::string &host_fmt,
-                             const ShapeVector &host_shape, TypeId host_type) const {
+
+  // The related interface of reference count operation.
+  void set_original_ref_count(size_t original_ref_count) { original_ref_count_ = original_ref_count; }
+  size_t original_ref_count() const { return original_ref_count_; }
+  void set_ref_count(size_t ref_count) { ref_count_ = ref_count; }
+  size_t ref_count() const { return ref_count_; }
+  void IncreaseOriginalRefCount() { original_ref_count_++; }
+  void DecreaseRefCount() { ref_count_--; }
+  void ResetRefCount() { ref_count_ = original_ref_count_; }
+
+  virtual bool DumpMemToFile(const std::string &filepath, const std::string &host_fmt, const ShapeVector &host_shape,
+                             TypeId host_type, bool trans_flag) const {
     return true;
   }
 #ifdef ENABLE_DEBUGGER
@@ -84,7 +96,9 @@ class DeviceAddress : public mindspore::DeviceSync {
   void set_ptr(void *ptr) { ptr_ = ptr; }
   void *ptr_{nullptr};
   size_t size_{0};
-  size_t ref_count_{0};
+  size_t original_ref_count_{1};
+  // It will be decreased in the running, and reset by original_ref_count_ when it is zero.
+  size_t ref_count_{1};
   string format_{"DefaultFormat"};
   TypeId type_id_{kNumberTypeFloat16};
   bool from_mem_pool_{false};
@@ -96,8 +110,10 @@ class DeviceAddress : public mindspore::DeviceSync {
   friend class mindspore::device::cpu::CPUSimpleMemPlan;
   friend class mindspore::device::cpu::CPUMemoryManager;
   friend class mindspore::device::cpu::CPUKernelRuntime;
+  friend class mindspore::device::cpu::CPUDeviceContext;
   friend class mindspore::device::gpu::GPUKernelRuntime;
   friend class mindspore::device::gpu::GPUMemoryManager;
+  friend class mindspore::device::gpu::GPUDeviceContext;
   friend class mindspore::device::ascend::AscendKernelRuntime;
   friend class mindspore::device::ascend::AscendMemoryManager;
   friend class mindspore::device::ascend::DataDumper;

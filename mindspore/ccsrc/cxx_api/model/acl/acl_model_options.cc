@@ -27,37 +27,69 @@ AclModelOptions::AclModelOptions(const std::shared_ptr<Context> &context) {
   if (context == nullptr) {
     return;
   }
-  insert_op_cfg_path = ModelContext::GetInsertOpConfigPath(context);
-  input_format = ModelContext::GetInputFormat(context);
-  input_shape = ModelContext::GetInputShape(context);
+  auto &device_infos = context->MutableDeviceInfo();
+  if (device_infos.size() != 1) {
+    return;
+  }
+  auto ascend310_info = device_infos[0]->Cast<Ascend310DeviceInfo>();
+  if (ascend310_info == nullptr) {
+    return;
+  }
 
-  auto out_type = ModelContext::GetOutputType(context);
+  insert_op_cfg_path_ = ascend310_info->GetInsertOpConfigPath();
+  input_format_ = ascend310_info->GetInputFormat();
+  input_shape_map_ = ascend310_info->GetInputShapeMap();
+  auto out_type = ascend310_info->GetOutputType();
   auto iter = kSupportedDtypeOptionMap.find(out_type);
   if (out_type == DataType::kTypeUnknown) {
     // do nothing
   } else if (iter == kSupportedDtypeOptionMap.end()) {
     MS_LOG(WARNING) << "Unsupported output type " << out_type << ", use FP32 as default.";
   } else {
-    output_type = iter->second;
+    output_type_ = iter->second;
   }
+  dynamic_batch_size_ = ascend310_info->GetDynamicBatchSize();
+  precision_mode_ = ascend310_info->GetPrecisionMode();
+  op_select_impl_mode_ = ascend310_info->GetOpSelectImplMode();
+  fusion_switch_cfg_path_ = ascend310_info->GetFusionSwitchConfigPath();
+  device_id_ = ascend310_info->GetDeviceID();
+  dump_cfg_path_ = ascend310_info->GetDumpConfigPath();
+  buffer_optimize_mode_ = ascend310_info->GetBufferOptimizeMode();
+}
 
-  precision_mode = ModelContext::GetPrecisionMode(context);
-  op_select_impl_mode = ModelContext::GetOpSelectImplMode(context);
-  fusion_switch_cfg_path = ModelContext::GetFusionSwitchConfigPath(context);
+void AclModelOptions::RenameInput(const std::vector<std::string> &input_names) {
+  if (input_names.size() != input_shape_map_.size()) {
+    MS_LOG(INFO) << "Inputs count not match";
+    return;
+  }
+  input_shape_ = "";
+  for (size_t i = 0; i < input_shape_map_.size(); i++) {
+    std::string s;
+    for (size_t j = 0; j < input_shape_map_[i].size(); j++) {
+      s += std::to_string(input_shape_map_[i][j]) + ",";
+    }
+    input_shape_ += input_names[i] + ":" + s.substr(0, s.size() - 1) + ";";
+  }
+  input_shape_ = input_shape_.substr(0, input_shape_.size() - 1);
+  MS_LOG(INFO) << "input name is " << input_shape_;
 }
 
 std::tuple<std::map<std::string, std::string>, std::map<std::string, std::string>> AclModelOptions::GenAclOptions()
   const {
   const std::map<std::string const *, std::string> init_options_map = {
-    {&op_select_impl_mode, ge::ir_option::OP_SELECT_IMPL_MODE},
-    {&soc_version, ge::ir_option::SOC_VERSION},
-    {&fusion_switch_cfg_path, ge::ir_option::FUSION_SWITCH_FILE}};
+    {&op_select_impl_mode_, ge::ir_option::OP_SELECT_IMPL_MODE},
+    {&soc_version_, ge::ir_option::SOC_VERSION},
+    {&fusion_switch_cfg_path_, ge::ir_option::FUSION_SWITCH_FILE},
+    {&buffer_optimize_mode_, ge::ir_option::BUFFER_OPTIMIZE}};
 
   const std::map<std::string const *, std::string> build_options_map = {
-    {&insert_op_cfg_path, ge::ir_option::INSERT_OP_FILE}, {&input_format, ge::ir_option::INPUT_FORMAT},
-    {&input_shape, ge::ir_option::INPUT_SHAPE},           {&output_type, ge::ir_option::OUTPUT_TYPE},
-    {&precision_mode, ge::ir_option::PRECISION_MODE},
-  };
+    {&insert_op_cfg_path_, ge::ir_option::INSERT_OP_FILE},
+    {&input_format_, ge::ir_option::INPUT_FORMAT},
+    {&input_shape_, ge::ir_option::INPUT_SHAPE},
+    {&output_type_, ge::ir_option::OUTPUT_TYPE},
+    {&precision_mode_, ge::ir_option::PRECISION_MODE},
+    {&dynamic_batch_size_, ge::ir_option::DYNAMIC_BATCH_SIZE},
+    {&dynamic_image_size_, ge::ir_option::DYNAMIC_IMAGE_SIZE}};
 
   std::map<std::string, std::string> init_options;
   std::map<std::string, std::string> build_options;

@@ -15,6 +15,8 @@
  */
 
 #include "src/runtime/kernel/npu/arithmetic_npu.h"
+#include <unordered_map>
+#include <utility>
 #include <string>
 #include "include/graph/op/all_ops.h"
 #include "src/kernel_registry.h"
@@ -47,6 +49,15 @@ int ArithmeticNPUKernel::IsSupport(const std::vector<lite::Tensor *> &inputs,
   if (inputs[0]->shape() != inputs[1]->shape()) {
     MS_LOG(WARNING) << name_ << " for the two inputs, the corresponding dimensions must have the same value."
                     << " shape 1 is:" << inputs[0]->shape() << " shape 2 is:" << inputs[1]->shape();
+    return RET_ERROR;
+  }
+  auto type = static_cast<schema::PrimitiveType>(opParameter->type_);
+  if (type == mindspore::schema::PrimitiveType_Less && inputs[0]->shape().size() == 1) {
+    MS_LOG(WARNING) << name_ << " not support input 1d";
+    return RET_ERROR;
+  }
+  if (type == mindspore::schema::PrimitiveType_Equal && inputs[0]->shape().size() == 2) {
+    MS_LOG(WARNING) << name_ << " not support input 2d";
     return RET_ERROR;
   }
   return RET_OK;
@@ -156,6 +167,24 @@ int ArithmeticNPUKernel::SetNPUInputs(const std::vector<lite::Tensor *> &inputs,
   return RET_OK;
 }
 
+int ArithmeticNPUKernel::SetNPUInputs(
+  const std::vector<mindspore::lite::Tensor *> &inputs, const std::vector<lite::Tensor *> &outputs,
+  const std::vector<ge::Operator *> &npu_inputs,
+  const std::unordered_map<int, std::pair<ge::Operator *, int>> &index2_multi_out_index) {
+  auto ret = SetNPUInputs(inputs, outputs, npu_inputs);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "ArithmeticNPUKernel SetNPUInputs failed";
+    return RET_ERROR;
+  }
+  if (index2_multi_out_index.empty()) {
+    return RET_OK;
+  }
+  for (auto it : index2_multi_out_index) {
+    MS_LOG(INFO) << name_ << "set input " << it.first << " from " << it.second.first << " output " << it.second.second;
+    op_->SetInput(it.first, *it.second.first, it.second.second);
+  }
+  return RET_OK;
+}
 ge::Operator *mindspore::kernel::ArithmeticNPUKernel::GetNPUOp() {
   if (activation_type_ == ActivationType_NO_ACTIVATION) {
     return op_;

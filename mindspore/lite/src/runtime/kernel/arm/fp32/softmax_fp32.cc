@@ -59,13 +59,15 @@ int SoftmaxCPUKernel::ReSize() {
   }
   in_plane_size_ = in_plane_size;
   out_plane_size_ = out_plane_size;
-  if (sum_data_ != nullptr) {
-    free(sum_data_);
-  }
-  sum_data_ = reinterpret_cast<float *>(malloc(out_plane_size * in_plane_size * sizeof(float)));
-  if (sum_data_ == nullptr) {
-    MS_LOG(ERROR) << "malloc data for softmax fail!";
-    return RET_ERROR;
+  if (in_plane_size_ > 1) {
+    if (sum_data_ != nullptr) {
+      free(sum_data_);
+    }
+    sum_data_ = reinterpret_cast<float *>(malloc(out_plane_size * in_plane_size * sizeof(float)));
+    if (sum_data_ == nullptr) {
+      MS_LOG(ERROR) << "malloc data for softmax fail!";
+      return RET_ERROR;
+    }
   }
   return RET_OK;
 }
@@ -92,20 +94,20 @@ int SoftmaxLastAxisRun(void *cdata, int task_id) {
 }
 
 int SoftmaxCPUKernel::Run() {
-  auto input_ptr = reinterpret_cast<float *>(in_tensors_.at(kInputIndex)->MutableData());
-  MS_ASSERT(input_ptr);
-  auto output_ptr = reinterpret_cast<float *>(out_tensors_.at(kOutputIndex)->MutableData());
-  MS_ASSERT(output_ptr);
   int ret = RET_OK;
   if (in_plane_size_ == 1) {
-    ret = ParallelLaunch(this->context_->thread_pool_, SoftmaxLastAxisRun, this, context_->thread_num_);
+    ret = ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_, SoftmaxLastAxisRun,
+                         this, context_->thread_num_);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "SoftmaxCPUKernel ParallelLaunch failed, ret: " << ret;
     }
   } else {
     MS_ASSERT(sum_data_);
-    memset(sum_data_, 0, in_plane_size_ * out_plane_size_ * sizeof(float));
     MS_ASSERT(softmax_param_);
+    auto input_ptr = reinterpret_cast<float *>(in_tensors_.at(kInputIndex)->data_c());
+    MS_ASSERT(input_ptr);
+    auto output_ptr = reinterpret_cast<float *>(out_tensors_.at(kOutputIndex)->data_c());
+    MS_ASSERT(output_ptr);
     Softmax(input_ptr, output_ptr, sum_data_, softmax_param_);
   }
   return ret;

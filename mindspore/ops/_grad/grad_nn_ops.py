@@ -15,7 +15,6 @@
 
 """Define the grad rules of neural network related operations."""
 import os
-from mindspore.ops import _selected_grad_ops as SG
 from mindspore.ops.primitive import constexpr
 from mindspore.common.tensor import Tensor
 from mindspore.ops.operations import nn_ops as nps
@@ -34,7 +33,7 @@ env_force_bprop_seq = os.getenv("ENV_FORCE_BPROP_SEQ")
 @bprop_getters.register(P.BiasAdd)
 def get_bprop_bias_add(self):
     """Grad definition for `BiasAdd` operation."""
-    bias_grad = SG.BiasAddGrad(self.data_format)
+    bias_grad = G.BiasAddGrad(self.data_format)
 
     def bprop(x, w, out, dout):
         return dout, bias_grad(dout)
@@ -89,13 +88,15 @@ def get_bprop_conv3d(self):
 @bprop_getters.register(nps.Conv3DTranspose)
 def get_bprop_conv3d_transpose(self):
     """Grad definition for `Conv3DTranspose` operation."""
+    stride = (self.stride[2], self.stride[3], self.stride[4])
+    dilation = (self.dilation[2], self.dilation[3], self.dilation[4])
     input_grad = nps.Conv3D(
         out_channel=self.in_channel, kernel_size=self.kernel_size, mode=self.mode, pad_mode="pad",
-        pad=self.pad, stride=self.stride, dilation=self.dilation, group=self.group, data_format=self.data_format
+        pad=self.pad_list, stride=stride, dilation=dilation, group=self.group, data_format=self.data_format
     )
     filter_grad = G.Conv3DBackpropFilter(
         out_channel=self.in_channel, kernel_size=self.kernel_size, mode=self.mode, pad_mode="pad",
-        pad=self.pad, stride=self.stride, dilation=self.dilation, group=self.group, data_format=self.data_format
+        pad=self.pad_list, stride=self.stride, dilation=self.dilation, group=self.group, data_format=self.data_format
     )
 
     def bprop(x, w, out, dout):
@@ -249,6 +250,55 @@ def get_bprop_max_pool_grad(self):
     return bprop
 
 
+@bprop_getters.register(P.MaxPool3D)
+def get_bprop_max_pool3d_grad(self):
+    """Grad definition for `MaxPool3D` operation."""
+    max_pool3d_grad = G.MaxPool3DGrad(
+        kernel_size=self.kernel_size,
+        strides=self.strides,
+        pad_mode=self.pad_mode,
+        data_format=self.data_format)
+
+    def bprop(x, out, dout):
+        dx = max_pool3d_grad(x, out, dout)
+        return (dx,)
+
+    return bprop
+
+
+@bprop_getters.register(G.MaxPool3DGrad)
+def get_bprop_max_pool3d_grad_grad(self):
+    """Grad definition for `MaxPool3Grad` operation."""
+    max_pool3d_grad_grad = G.MaxPool3DGradGrad(
+        kernel_size=self.kernel_size,
+        strides=self.strides,
+        pad_mode=self.pad_mode,
+        data_format=self.data_format)
+
+    def bprop(x, y, grad, out, dout):
+        dgrad = max_pool3d_grad_grad(x, y, dout)
+        return zeros_like(x), zeros_like(y), dgrad
+
+    return bprop
+
+
+@bprop_getters.register(G.MaxPool3DGradGrad)
+def get_bprop_max_pool3d_grad_grad_grad(self):
+    """Grad definition for `MaxPool3GradGrad` operation."""
+
+    max_pool3d_grad = G.MaxPool3DGrad(
+        kernel_size=self.kernel_size,
+        strides=self.strides,
+        pad_mode=self.pad_mode,
+        data_format=self.data_format)
+
+    def bprop(x, y, grad, out, dout):
+        dgrad = max_pool3d_grad(x, y, dout)
+        return zeros_like(x), zeros_like(y), dgrad
+
+    return bprop
+
+
 @bprop_getters.register(P.AvgPool)
 def get_bprop_avg_pool_grad(self):
     """Grad definition for `AvgPool` operation."""
@@ -290,7 +340,7 @@ def get_bprop_dropout_do_mask(self):
 def get_bprop_mish(self):
     """Grad definition for `Mish` operation."""
     tanh = P.Tanh()
-    tanh_grad = SG.TanhGrad()
+    tanh_grad = G.TanhGrad()
     softplus = P.Softplus()
     softplus_grad = G.SoftplusGrad()
 
@@ -529,7 +579,7 @@ def get_bprop_softsign(self):
 @bprop_getters.register(P.Tanh)
 def get_bprop_tanh(self):
     """Grad definition for `Tanh` operation."""
-    tanh_grad = SG.TanhGrad()
+    tanh_grad = G.TanhGrad()
 
     def bprop(x, out, dout):
         dx = tanh_grad(out, dout)
@@ -598,54 +648,10 @@ def get_bprop_fast_gelu_2(self):
 
     return bprop
 
-
-@bprop_getters.register(P.FusedBatchNorm)
-def get_bprop_fused_batch_norm(self):
-    """Grad definition for `FusedBatchNorm` operation."""
-    input_grad = G.FusedBatchNormGrad(self.epsilon, self.momentum)
-    target_cpu = False
-    if self.target == "CPU":
-        input_grad = G.FusedBatchNormGradCPU(self.epsilon, self.momentum)
-        target_cpu = True
-
-    def bprop(x, scale, b, mean, variance, out, dout):
-        saved_mean = out[3]
-        saved_variance = out[4]
-        if target_cpu:
-            out = input_grad(dout[0], x, scale, b, saved_mean, saved_variance)
-        else:
-            out = input_grad(dout[0], x, scale, saved_mean, saved_variance)
-        dx = out[0]
-        dscale = out[1]
-        dbias = out[2]
-        return dx, dscale, dbias, zeros_like(mean), zeros_like(variance)
-
-    return bprop
-
-
-@bprop_getters.register(P.FusedBatchNormEx)
-def get_bprop_fused_batch_norm_ex(self):
-    """Grad definition for `FusedBatchNormEx` operation."""
-    input_grad = G.FusedBatchNormGradEx(self.epsilon, self.momentum, self.format)
-
-    def bprop(x, scale, b, mean, variance, out, dout):
-        saved_mean = out[3]
-        saved_variance = out[4]
-        reserve = out[5]
-        out = input_grad(dout[0], x, scale, saved_mean, saved_variance, reserve)
-        dx = out[0]
-        dscale = out[1]
-        dbias = out[2]
-        return dx, dscale, dbias, zeros_like(mean), zeros_like(variance)
-
-    return bprop
-
-
 @bprop_getters.register(P.InstanceNorm)
 def get_bprop_instance_norm(self):
     """Grad definition for `InstanceNorm` operation."""
-    is_training = self.is_training
-    input_grad = G.InstanceNormGrad(is_training, self.epsilon, self.momentum)
+    input_grad = G.InstanceNormGrad(self.epsilon, self.momentum)
 
     def bprop(x, gamma, beta, mean, variance, out, dout):
         saved_mean = out[1]
@@ -663,16 +669,18 @@ def get_bprop_instance_norm(self):
 def get_bprop_batch_norm(self):
     """Grad definition for `BatchNorm` operation."""
     is_training = self.is_training
-    input_grad = G.BatchNormGrad(is_training, self.epsilon)
+    input_grad = G.BatchNormGrad(is_training, self.epsilon, self.data_format)
 
     def bprop(x, scale, b, mean, variance, out, dout):
         if is_training:
-            saved_reserve_1 = out[3]
-            saved_reserve_2 = out[4]
+            saved_mean = out[3]
+            saved_variance = out[4]
+            reserve = out[2]
         else:
-            saved_reserve_1 = mean
-            saved_reserve_2 = variance
-        out = input_grad(dout[0], x, scale, saved_reserve_1, saved_reserve_2)
+            saved_mean = mean
+            saved_variance = variance
+            reserve = out[2]
+        out = input_grad(dout[0], x, scale, saved_mean, saved_variance, reserve)
         dx = out[0]
         dscale = out[1]
         dbias = out[2]
@@ -1135,6 +1143,46 @@ def get_bprop_dropout(self):
         dy, _ = dout
         dx = grad(dy, mask)
         return (dx,)
+
+    return bprop
+
+
+@bprop_getters.register(P.Dropout2D)
+def get_bprop_dropout2d(self):
+    """Grad definition for `Dropout2D` operation."""
+    dtype = P.DType()
+    cast = P.Cast()
+    mul = P.Mul()
+    keep_prob = self.keep_prob
+
+    def bprop(x, out, dout):
+        _, mask = dout
+        y = cast(mask, mstype.float32)
+        if keep_prob != 0:
+            y = y * (1 / keep_prob)
+        y = mul(x, y)
+        y = cast(y, dtype(x))
+        return (y,)
+
+    return bprop
+
+
+@bprop_getters.register(P.Dropout3D)
+def get_bprop_dropout3d(self):
+    """Grad definition for `Dropout3D` operation."""
+    dtype = P.DType()
+    cast = P.Cast()
+    mul = P.Mul()
+    keep_prob = self.keep_prob
+
+    def bprop(x, out, dout):
+        _, mask = dout
+        y = cast(mask, mstype.float32)
+        if keep_prob != 0:
+            y = y * (1 / keep_prob)
+        y = mul(x, y)
+        y = cast(y, dtype(x))
+        return (y,)
 
     return bprop
 

@@ -24,7 +24,9 @@
 
 #include "debug/debug_services.h"
 
+#ifdef ONLINE_DBG_MODE
 namespace mindspore {
+#endif
 class RangeCountCalculator {
  public:
   RangeCountCalculator();
@@ -46,7 +48,7 @@ class AllCloseCalculator {
   AllCloseCalculator();
   ~AllCloseCalculator() = default;
   void ProcessElement(double current, double previous);
-  bool IsAllClose();
+  bool IsAllClose() const;
   void set_atol(double value) { atol = value; }
   void set_rtol(double value) { rtol = value; }
 
@@ -61,7 +63,7 @@ class MeanCalculator {
   MeanCalculator();
   ~MeanCalculator() = default;
   void ProcessElement(double value);
-  double GetMean();
+  double GetMean() const;
 
  protected:
   double mean;
@@ -74,8 +76,8 @@ class VarianceAndMeanCalculator {
   ~VarianceAndMeanCalculator() = default;
   void ProcessElement(double value);
   double GetStandardDeviation();
-  double GetVariance();
-  double GetMean();
+  double GetVariance() const;
+  double GetMean() const;
 
  private:
   double mean;
@@ -121,5 +123,7 @@ class TensorSummary : public ITensorSummary {
   double_t GetZeroValPercent();
   void InitCalculators(const std::vector<DebugServices::watchpoint_t> &);
 };
+#ifdef ONLINE_DBG_MODE
 }  // namespace mindspore
+#endif
 #endif  // MINDSPORE_TENSOR_SUMMARY_H

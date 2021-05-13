@@ -36,7 +36,7 @@ Wide&Deep模型是推荐和点击预测领域的经典模型。  [Wide&Deep推�
 
 Wide&Deep模型训练了宽线性模型和深度学习神经网络，结合了推荐系统的记忆和泛化的优点。
 
-目前我们支持列式分区的主机设备模式和参数服务器模式。
+目前我们支持embedding多维度切分并行的主机设备模式和参数服务器模式，且已和诺亚实验室合作实现了超大规模推荐网络的缓存方案（[ScaleFreeCTR](https://arxiv.org/abs/2104.08542)）。
 
 # 数据集
 
@@ -45,7 +45,7 @@ Wide&Deep模型训练了宽线性模型和深度学习神经网络，结合了�
 # 环境要求
 
 - 硬件（Ascend或GPU）
-    - 准备Ascend或GPU处理器搭建硬件环境。- 如需试用昇腾处理器，请发送[申请表](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx)至ascend@huawei.com,  申请通过即可获得资源。
+    - 准备Ascend或GPU处理器搭建硬件环境。
 - 框架
     - [MindSpore](https://gitee.com/mindspore/mindspore)
 - 如需查看详情，请参见如下资源：
@@ -170,12 +170,13 @@ optional arguments:
                                       is a slice of weight, multiple checkpoint files need to be
                                       transferred. Use ';' to separate them and sort them in sequence
                                       like "./checkpoints/0.ckpt;./checkpoints/1.ckpt".
-                                      (Defalut:./checkpoints/)
+                                      (Default:./checkpoints/)
   --eval_file_name                    Eval output file.(Default:eval.og)
   --loss_file_name                    Loss output file.(Default:loss.log)
   --host_device_mix                   Enable host device mode or not.(Default:0)
   --dataset_type                      The data type of the training files, chosen from tfrecord/mindrecord/hd5.(Default:tfrecord)
   --parameter_server                  Open parameter server of not.(Default:0)
+  --vocab_cache_size                  Enable cache mode.(Default:0)
 ```
 
 ### 预处理脚本参数
@@ -260,6 +261,14 @@ python src/preprocess_data.py --data_path=./syn_data/  --dense_dim=13 --slot_dim
 python train_and_eval.py
 ```
 
+### 单机训练缓存模式
+
+运行如下命令训练和评估模型：
+
+```bash
+python train_and_eval.py  --vocab_size=200000  --vocab_cache_size=160000
+```
+
 ### 分布式训练
 
 运行如下命令进行分布式模型训练：
@@ -318,7 +327,7 @@ python eval.py
 
 | 参数               |  Ascend单机             | GPU单机                 | 数据并行模式-8卡                | 主机设备模式-8卡             |
 | ------------------------ | ------------------------------- | ------------------------------- | ------------------------------- | ------------------------------- |
-| 资源                 | Ascend 910                      | Tesla V100-PCIE 32G             | Ascend 910                      | Ascend 910                      |
+| 资源                 |Ascend 910；系统 Euler2.8                | Tesla V100-PCIE 32G             | Ascend 910；系统 Euler2.8                      | Ascend 910；系统 Euler2.8                      |
 | 上传日期            | 2020-08-21     |  2020-08-21    | 2020-08-21   | 2020-08-21     |
 | MindSpore版本        | 0.6.0-beta                      | master                          | 0.6.0-beta                      | 0.6.0-beta                      |
 | 数据集                  | [1]                             | [1]                             | [1]                             | [1]                             |
@@ -339,13 +348,29 @@ python eval.py
 
 | 参数        | Wide&Deep                   |
 | ----------------- | --------------------------- |
-| 资源          | Ascend 910                  |
+| 资源          | Ascend 910；系统 Euler2.8                 |
 | 上传日期     | 2020-08-21 |
 | MindSpore版本 | 0.6.0-beta                  |
 | 数据集           | [1]                         |
 | 批次大小        | 16000                       |
 | 输出           | AUC                         |
 | 准确率          | AUC=0.809                   |
+
+### 极致性能体验
+
+MindSpore从1.1.1版本之后，支持通过开启numa亲和获得极致的性能，需要安装numa库：
+
+- ubuntu : sudo apt-get install libnuma-dev
+- centos/euleros : sudo yum install numactl-devel
+
+1.1.1版本支持设置config的方式开启numa亲和：
+
+import mindspore.dataset as de
+de.config.set_numa_enable(True)
+
+1.2.0版本进一步支持了环境变量开启numa亲和：
+
+export DATASET_ENABLE_NUMA=True
 
 # 随机情况说明
 

@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -186,23 +186,6 @@ AbstractBasePtr InferImplUpdateState(const AnalysisEnginePtr &, const PrimitiveP
     MS_LOG(EXCEPTION) << primitive->name() << " input args size should be at least 1, but got 0";
   }
   return args_spec_list[0]->Broaden();
-}
-
-AbstractBasePtr InferImplControlDepend(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                       const AbstractBasePtrList &args_spec_list) {
-  // args: Two objects of a subclass of AbstractBase
-  CheckArgsSize(primitive->name(), args_spec_list, 2);
-  auto arg_src = args_spec_list[0];
-  auto arg_dst = args_spec_list[1];
-  // control depend can not setup tuple of ops to tuple of ops dependency relation
-  if (arg_src->isa<AbstractTuple>() && arg_dst->isa<AbstractTuple>()) {
-    auto src_size = arg_src->cast<AbstractTuplePtr>()->size();
-    auto dst_size = arg_src->cast<AbstractTuplePtr>()->size();
-    if (src_size > 1 && dst_size > 1) {
-      MS_LOG(EXCEPTION) << "Control depend can not setup operator dependency relationship from tuple from tuple";
-    }
-  }
-  return std::make_shared<AbstractScalar>(kAnyValue, kBool);
 }
 
 AbstractBasePtr InferImplMakeRowTensor(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
@@ -530,7 +513,7 @@ AbstractBasePtr InferImplExpandDims(const AnalysisEnginePtr &, const PrimitivePt
 
   std::vector<int64_t> shape;
   std::vector<int64_t> x_shape = x->shape()->shape();
-  shape.insert(shape.end(), x_shape.begin(), x_shape.end());
+  (void)shape.insert(shape.end(), x_shape.begin(), x_shape.end());
   auto axis = primitive->GetAttr("axis");
   auto value = GetValue<int64_t>(axis);
   if (value < -(SizeToInt(x_shape.size()) + 1) || value > SizeToInt(x_shape.size())) {
@@ -540,7 +523,7 @@ AbstractBasePtr InferImplExpandDims(const AnalysisEnginePtr &, const PrimitivePt
   if (value < 0) {
     value = value + SizeToInt(x_shape.size()) + 1;
   }
-  shape.insert(shape.begin() + value, 1);
+  (void)shape.insert(shape.begin() + value, 1);
 
   auto ret = std::make_shared<AbstractTensor>(x->element(), std::make_shared<Shape>(shape));
   return ret;
@@ -562,20 +545,30 @@ AbstractBasePtr InferImplGpuConvertToDynamicShape(const AnalysisEnginePtr &, con
   return std::make_shared<AbstractTensor>(input->element(), shape);
 }
 
-AbstractBasePtr InferImplDType(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                               const AbstractBasePtrList &args_spec_list) {
-  MS_EXCEPTION_IF_NULL(primitive);
-  auto op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, 1);
-  MS_EXCEPTION_IF_NULL(args_spec_list[0]);
+AbstractBasePtr InferImplLoad(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                              const AbstractBasePtrList &args_spec_list) {
+  // Inputs: Ref/Tensor, universal
+  CheckArgsSize(primitive->name(), args_spec_list, 2);
+  auto ref_abs = dyn_cast<abstract::AbstractRef>(args_spec_list[0]);
+  if (ref_abs != nullptr) {
+    // Return tensor value if input is Ref.
+    return ref_abs->CloneAsTensor();
+  }
+  return args_spec_list[0]->Broaden();
+}
+
+AbstractBasePtr InferImplAssign(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                const AbstractBasePtrList &args_spec_list) {
+  // Inputs: Ref, value, [universal]
+  CheckRequiredArgsSize(primitive->name(), args_spec_list, 2);
+
+  MS_LOG(DEBUG) << "InferImplAssign " << args_spec_list[0];
   auto type = args_spec_list[0]->BuildType();
-  MS_EXCEPTION_IF_NULL(type);
-  auto tensor_type = type->cast<TensorTypePtr>();
-  MS_EXCEPTION_IF_NULL(tensor_type);
-  auto value = tensor_type->element();
-  auto abstract = std::make_shared<abstract::AbstractType>(value);
-  abstract->set_value(value);
-  return abstract;
+  if (type->type_id() == kObjectTypeRefKey) {
+    return args_spec_list[1]->Broaden();
+  } else {
+    return args_spec_list[0];
+  }
 }
 }  // namespace abstract
 }  // namespace mindspore

@@ -14,17 +14,61 @@
  * limitations under the License.
  */
 
-#include "minddata/dataset/include/vision.h"
+#include "minddata/dataset/include/dataset/vision.h"
 #ifdef ENABLE_ACL
-#include "minddata/dataset/include/vision_ascend.h"
+#include "minddata/dataset/include/dataset/vision_ascend.h"
 #include "minddata/dataset/kernels/ir/vision/ascend_vision_ir.h"
 #endif
 
-#include "minddata/dataset/include/transforms.h"
-#include "minddata/dataset/kernels/ir/vision/vision_ir.h"
+#include "minddata/dataset/include/dataset/transforms.h"
+#include "minddata/dataset/kernels/ir/vision/affine_ir.h"
+#include "minddata/dataset/kernels/ir/vision/auto_contrast_ir.h"
+#include "minddata/dataset/kernels/ir/vision/bounding_box_augment_ir.h"
+#include "minddata/dataset/kernels/ir/vision/center_crop_ir.h"
+#include "minddata/dataset/kernels/ir/vision/crop_ir.h"
+#include "minddata/dataset/kernels/ir/vision/cutmix_batch_ir.h"
+#include "minddata/dataset/kernels/ir/vision/cutout_ir.h"
+#include "minddata/dataset/kernels/ir/vision/decode_ir.h"
+#include "minddata/dataset/kernels/ir/vision/equalize_ir.h"
+#include "minddata/dataset/kernels/ir/vision/hwc_to_chw_ir.h"
+#include "minddata/dataset/kernels/ir/vision/invert_ir.h"
+#include "minddata/dataset/kernels/ir/vision/mixup_batch_ir.h"
+#include "minddata/dataset/kernels/ir/vision/normalize_ir.h"
+#include "minddata/dataset/kernels/ir/vision/normalize_pad_ir.h"
+#include "minddata/dataset/kernels/ir/vision/pad_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_affine_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_color_adjust_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_color_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_crop_decode_resize_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_crop_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_crop_with_bbox_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_horizontal_flip_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_horizontal_flip_with_bbox_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_posterize_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_resized_crop_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_resized_crop_with_bbox_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_resize_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_resize_with_bbox_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_rotation_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_select_subpolicy_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_sharpness_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_solarize_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_vertical_flip_ir.h"
+#include "minddata/dataset/kernels/ir/vision/random_vertical_flip_with_bbox_ir.h"
+#include "minddata/dataset/kernels/ir/vision/rescale_ir.h"
+#include "minddata/dataset/kernels/ir/vision/resize_ir.h"
+#include "minddata/dataset/kernels/ir/vision/resize_preserve_ar_ir.h"
+#include "minddata/dataset/kernels/ir/vision/resize_with_bbox_ir.h"
+#include "minddata/dataset/kernels/ir/vision/rgba_to_bgr_ir.h"
+#include "minddata/dataset/kernels/ir/vision/rgba_to_rgb_ir.h"
+#include "minddata/dataset/kernels/ir/vision/rgb_to_gray_ir.h"
+#include "minddata/dataset/kernels/ir/vision/rotate_ir.h"
+#include "minddata/dataset/kernels/ir/vision/softdvpp_decode_random_crop_resize_jpeg_ir.h"
+#include "minddata/dataset/kernels/ir/vision/softdvpp_decode_resize_jpeg_ir.h"
+#include "minddata/dataset/kernels/ir/vision/swap_red_blue_ir.h"
+#include "minddata/dataset/kernels/ir/vision/uniform_aug_ir.h"
 
 #ifndef ENABLE_ANDROID
-#include "minddata/dataset/kernels/image/image_utils.h"
 #include "utils/log_adapter.h"
 #else
 #include "mindspore/lite/src/common/log_adapter.h"
@@ -38,7 +82,6 @@ namespace dataset {
 
 // Transform operations for computer vision.
 namespace vision {
-#ifndef ENABLE_ANDROID
 // CONSTRUCTORS FOR API CLASSES TO CREATE VISION TENSOR TRANSFORM OPERATIONS
 // (In alphabetical order)
 
@@ -69,6 +112,7 @@ std::shared_ptr<TensorOperation> Affine::Parse() {
                                            data_->interpolation_, data_->fill_value_);
 }
 
+#ifndef ENABLE_ANDROID
 // AutoContrast Transform Operation.
 struct AutoContrast::Data {
   Data(float cutoff, const std::vector<uint32_t> &ignore) : cutoff_(cutoff), ignore_(ignore) {}
@@ -133,6 +177,9 @@ std::shared_ptr<TensorOperation> CenterCrop::Parse(const MapTargetDevice &env) {
   }
   return std::make_shared<CenterCropOperation>(data_->size_);
 }
+
+// RGB2GRAY Transform Operation.
+std::shared_ptr<TensorOperation> RGB2GRAY::Parse() { return std::make_shared<RgbToGrayOperation>(); }
 
 // Crop Transform Operation.
 struct Crop::Data {
@@ -287,7 +334,7 @@ std::shared_ptr<TensorOperation> Normalize::Parse(const MapTargetDevice &env) {
   if (env == MapTargetDevice::kAscend310) {
 #ifdef ENABLE_ACL
     return std::make_shared<DvppNormalizeOperation>(data_->mean_, data_->std_);
-#endif
+#endif  // ENABLE_ACL
   }
   return std::make_shared<NormalizeOperation>(data_->mean_, data_->std_);
 }
@@ -325,6 +372,7 @@ Pad::Pad(std::vector<int32_t> padding, std::vector<uint8_t> fill_value, BorderTy
 std::shared_ptr<TensorOperation> Pad::Parse() {
   return std::make_shared<PadOperation>(data_->padding_, data_->fill_value_, data_->padding_mode_);
 }
+#endif  // not ENABLE_ANDROID
 
 // RandomAffine Transform Operation.
 struct RandomAffine::Data {
@@ -355,6 +403,7 @@ std::shared_ptr<TensorOperation> RandomAffine::Parse() {
                                                  data_->shear_ranges_, data_->interpolation_, data_->fill_value_);
 }
 
+#ifndef ENABLE_ANDROID
 // RandomColor Transform Operation.
 struct RandomColor::Data {
   Data(float t_lb, float t_ub) : t_lb_(t_lb), t_ub_(t_ub) {}
@@ -591,7 +640,8 @@ struct RandomSelectSubpolicy::Data {
   std::vector<std::vector<std::pair<std::shared_ptr<TensorOperation>, double>>> policy_;
 };
 
-RandomSelectSubpolicy::RandomSelectSubpolicy(std::vector<std::vector<std::pair<TensorTransform *, double>>> policy)
+RandomSelectSubpolicy::RandomSelectSubpolicy(
+  const std::vector<std::vector<std::pair<TensorTransform *, double>>> &policy)
     : data_(std::make_shared<Data>()) {
   for (int32_t i = 0; i < policy.size(); i++) {
     std::vector<std::pair<std::shared_ptr<TensorOperation>, double>> subpolicy;
@@ -607,7 +657,7 @@ RandomSelectSubpolicy::RandomSelectSubpolicy(std::vector<std::vector<std::pair<T
 }
 
 RandomSelectSubpolicy::RandomSelectSubpolicy(
-  std::vector<std::vector<std::pair<std::shared_ptr<TensorTransform>, double>>> policy)
+  const std::vector<std::vector<std::pair<std::shared_ptr<TensorTransform>, double>>> &policy)
     : data_(std::make_shared<Data>()) {
   for (int32_t i = 0; i < policy.size(); i++) {
     std::vector<std::pair<std::shared_ptr<TensorOperation>, double>> subpolicy;
@@ -623,7 +673,7 @@ RandomSelectSubpolicy::RandomSelectSubpolicy(
 }
 
 RandomSelectSubpolicy::RandomSelectSubpolicy(
-  std::vector<std::vector<std::pair<std::reference_wrapper<TensorTransform>, double>>> policy)
+  const std::vector<std::vector<std::pair<std::reference_wrapper<TensorTransform>, double>>> &policy)
     : data_(std::make_shared<Data>()) {
   for (int32_t i = 0; i < policy.size(); i++) {
     std::vector<std::pair<std::shared_ptr<TensorOperation>, double>> subpolicy;
@@ -732,6 +782,22 @@ std::shared_ptr<TensorOperation> Resize::Parse(const MapTargetDevice &env) {
   return std::make_shared<ResizeOperation>(data_->size_, data_->interpolation_);
 }
 
+// ResizePreserveAR Transform Operation.
+struct ResizePreserveAR::Data {
+  Data(int32_t height, int32_t width, int32_t img_orientation)
+      : height_(height), width_(width), img_orientation_(img_orientation) {}
+  int32_t height_;
+  int32_t width_;
+  int32_t img_orientation_;
+};
+
+ResizePreserveAR::ResizePreserveAR(int32_t height, int32_t width, int32_t img_orientation)
+    : data_(std::make_shared<Data>(height, width, img_orientation)) {}
+
+std::shared_ptr<TensorOperation> ResizePreserveAR::Parse() {
+  return std::make_shared<ResizePreserveAROperation>(data_->height_, data_->width_, data_->img_orientation_);
+}
+
 #ifdef ENABLE_ANDROID
 // Rotate Transform Operation.
 Rotate::Rotate() {}
@@ -813,7 +879,7 @@ UniformAugment::UniformAugment(const std::vector<TensorTransform *> &transforms,
     : data_(std::make_shared<Data>()) {
   (void)std::transform(
     transforms.begin(), transforms.end(), std::back_inserter(data_->transforms_),
-    [](TensorTransform *op) -> std::shared_ptr<TensorOperation> { return op ? op->Parse() : nullptr; });
+    [](TensorTransform *const op) -> std::shared_ptr<TensorOperation> { return op ? op->Parse() : nullptr; });
   data_->num_ops_ = num_ops;
 }
 

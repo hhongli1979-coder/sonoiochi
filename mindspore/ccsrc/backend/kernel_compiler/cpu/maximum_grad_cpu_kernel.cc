@@ -27,7 +27,7 @@ void MaximumGradCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   dout_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 2);
   dx_shape = AnfAlgo::GetOutputInferShape(kernel_node, 0);
   dy_shape = AnfAlgo::GetOutputInferShape(kernel_node, 1);
-  dtype_ = AnfAlgo::GetPrevNodeOutputInferDataType(kernel_node, 0);
+  dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
   if (!x_shape_.size() || !y_shape_.size() || !dout_shape.size()) {
     MS_LOG(EXCEPTION) << "Input NULL";
   }
@@ -63,7 +63,7 @@ void MaximumGradRecTask(T *x, T *y, T *dout, T *dx, T *dy, size_t dim, size_t x_
     size_t dout_i = i * dout_cargo[dim];
 
     if (dim == dout_shape.size() - 1) {
-      if (*(x + x_index + x_i) >= *(y + y_index + y_i)) {
+      if (*(x + x_index + x_i) > *(y + y_index + y_i)) {
         *(dx + x_index + x_i) += *(dout + dout_index + i);
       } else {
         *(dy + y_index + y_i) += *(dout + dout_index + i);
@@ -113,8 +113,10 @@ void MaximumGradCPUKernel::LaunchKernel(const std::vector<AddressPtr> &inputs, c
 
   size_t x_tensor_len = GetTensorLen(x_shape_);
   size_t y_tensor_len = GetTensorLen(y_shape_);
-  memset(dx_addr, 0, x_tensor_len * sizeof(T));
-  memset(dy_addr, 0, y_tensor_len * sizeof(T));
+  size_t x_tensor_size = x_tensor_len * sizeof(T);
+  size_t y_tensor_size = y_tensor_len * sizeof(T);
+  memset_s(dx_addr, x_tensor_size, 0, x_tensor_size);
+  memset_s(dy_addr, y_tensor_size, 0, y_tensor_size);
 
   std::vector<size_t> x_shape(dout_shape.size(), 1);
   std::vector<size_t> y_shape(dout_shape.size(), 1);

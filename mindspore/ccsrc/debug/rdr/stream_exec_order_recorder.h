@@ -25,12 +25,6 @@
 
 using json = nlohmann::json;
 
-constexpr auto kAttrNodeName = "node_name";
-constexpr auto kAttrLogicId = "logic_id";
-constexpr auto kAttrNodeInfo = "node_info";
-constexpr auto kAttrLabelId = "label_id";
-constexpr auto kAttrActiveStreamId = "active_stream_id";
-
 namespace mindspore {
 class ExecNode {
  public:
@@ -38,10 +32,11 @@ class ExecNode {
   ExecNode(const size_t index, const std::string &node_name, const uint32_t &logic_id, const uint32_t &stream_id,
            const std::string &node_info)
       : index_(index), node_name_(node_name), logic_id_(logic_id), stream_id_(stream_id), node_info_(node_info) {}
+  ~ExecNode() {}
   void SetEventId(const uint32_t &event_id) { event_id_ = event_id; }
   void SetLabelId(const uint32_t &label_id) { label_ids_.push_back(label_id); }
   void SetActiveStreamId(const uint32_t &active_stream_id) { active_stream_ids_.push_back(active_stream_id); }
-  json ExecNode2Json();
+  json ExecNode2Json() const;
 
  private:
   size_t index_;
@@ -49,7 +44,7 @@ class ExecNode {
   uint32_t logic_id_;
   uint32_t stream_id_;
   std::string node_info_;
-  uint32_t event_id_;
+  uint32_t event_id_{0};
   std::vector<uint32_t> label_ids_;
   std::vector<uint32_t> active_stream_ids_;
 };
@@ -60,9 +55,8 @@ using CNodePtr = std::shared_ptr<CNode>;
 class StreamExecOrderRecorder : public BaseRecorder {
  public:
   StreamExecOrderRecorder() : BaseRecorder() {}
-  StreamExecOrderRecorder(const std::string &module, const std::string &tag, const int &graph_id,
-                          const std::vector<CNodePtr> &exec_order)
-      : BaseRecorder(module, tag), graph_id_(graph_id) {
+  StreamExecOrderRecorder(const std::string &module, const std::string &name, const std::vector<CNodePtr> &exec_order)
+      : BaseRecorder(module, name) {
     // Extract information from execute order.
     for (size_t i = 0; i < exec_order.size(); i++) {
       CNodePtr cur_cnode_ptr = exec_order[i];
@@ -98,11 +92,11 @@ class StreamExecOrderRecorder : public BaseRecorder {
       exec_order_.push_back(std::move(exec_node_ptr));
     }
   }
-  virtual void Export();
+  ~StreamExecOrderRecorder() {}
+  void Export() override;
 
  private:
   std::vector<ExecNodePtr> exec_order_;
-  int graph_id_{0};
 };
 using StreamExecOrderRecorderPtr = std::shared_ptr<StreamExecOrderRecorder>;
 }  // namespace mindspore

@@ -29,6 +29,7 @@ from ..cell import Cell
 
 __all__ = ['ImageGradients', 'SSIM', 'MSSSIM', 'PSNR', 'CentralCrop']
 
+
 class ImageGradients(Cell):
     r"""
     Returns two tensors, the first is along the height dimension and the second is along the width dimension.
@@ -50,8 +51,11 @@ class ImageGradients(Cell):
         - **dy** (Tensor) - vertical image gradients, the same type and shape as input.
         - **dx** (Tensor) - horizontal image gradients, the same type and shape as input.
 
+    Raises:
+        ValueError: If length of shape of `images` is not equal to 4.
+
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> net = nn.ImageGradients()
@@ -89,7 +93,7 @@ class ImageGradients(Cell):
 
 def _convert_img_dtype_to_float32(img, max_val):
     """convert img dtype to float32"""
-    # Ususally max_val is 1.0 or 255, we will do the scaling if max_val > 1.
+    # Usually max_val is 1.0 or 255, we will do the scaling if max_val > 1.
     # We will scale img pixel value if max_val > 1. and just cast otherwise.
     ret = F.cast(img, mstype.float32)
     max_val = F.scalar_cast(max_val, mstype.float32)
@@ -214,17 +218,27 @@ class SSIM(Cell):
     Outputs:
         Tensor, has the same dtype as img1. It is a 1-D tensor with shape N, where N is the batch num of img1.
 
+    Raises:
+        TypeError: If `max_val` is neither int nor float.
+        TypeError: If `k1`, `k2` or `filter_sigma` is not a float.
+        TypeError: If `filter_size` is not an int.
+        ValueError: If `max_val` or `filter_sigma` is less than or equal to 0.
+        ValueError: If `filter_size` is less than 0.
+
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import numpy as np
+        >>> import mindspore.nn as nn
+        >>> from mindspore import Tensor, Parameter
+        >>> from mindspore.ops import operations as ops
         >>> net = nn.SSIM()
-        >>> np.random.seed(0)
-        >>> img1 = Tensor(np.random.random((1, 3, 16, 16)), mindspore.float32)
-        >>> img2 = Tensor(np.random.random((1, 3, 16, 16)), mindspore.float32)
+        >>> img1 = Tensor(np.ones([1, 3, 16, 16]).astype(np.float32))
+        >>> img2 = Tensor(np.ones([1, 3, 16, 16]).astype(np.float32))
         >>> output = net(img1, img2)
         >>> print(output)
-        [-0.15189075]
+        [1.]
     """
     def __init__(self, max_val=1.0, filter_size=11, filter_sigma=1.5, k1=0.01, k2=0.03):
         super(SSIM, self).__init__()
@@ -296,17 +310,29 @@ class MSSSIM(Cell):
     Outputs:
         Tensor, the value is in range [0, 1]. It is a 1-D tensor with shape N, where N is the batch num of img1.
 
+    Raises:
+        TypeError: If `max_val` is neither int nor float.
+        TypeError: If `power_factors` is neither tuple nor list.
+        TypeError: If `k1`, `k2` or `filter_sigma` is not a float.
+        TypeError: If `filter_size` is not an int.
+        ValueError: If `max_val` or `filter_sigma` is less than or equal to 0.
+        ValueError: If `filter_size` is less than 0.
+        ValueError: If length of shape of `img1` or `img2` is not equal to 4.
+
     Supported Platforms:
         ``Ascend``
 
     Examples:
+        >>> import numpy as np
+        >>> import mindspore.nn as nn
+        >>> from mindspore import Tensor, Parameter
+        >>> from mindspore.ops import operations as ops
         >>> net = nn.MSSSIM(power_factors=(0.033, 0.033, 0.033))
-        >>> np.random.seed(0)
-        >>> img1 = Tensor(np.random.random((1, 3, 128, 128)))
-        >>> img2 = Tensor(np.random.random((1, 3, 128, 128)))
+        >>> img1 = Tensor(np.ones((1, 3, 128, 128)).astype(np.float32))
+        >>> img2 = Tensor(np.ones((1, 3, 128, 128)).astype(np.float32))
         >>> output = net(img1, img2)
         >>> print(output)
-        [0.20607519]
+        [1.]
     """
     def __init__(self, max_val=1.0, power_factors=(0.0448, 0.2856, 0.3001, 0.2363, 0.1333), filter_size=11,
                  filter_sigma=1.5, k1=0.01, k2=0.03):
@@ -391,8 +417,13 @@ class PSNR(Cell):
     Outputs:
         Tensor, with dtype mindspore.float32. It is a 1-D tensor with shape N, where N is the batch num of img1.
 
+    Raises:
+        TypeError: If `max_val` is neither int nor float.
+        ValueError: If `max_val` is less than or equal to 0.
+        ValueError: If length of shape of `img1` or `img2` is not equal to 4.
+
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> net = nn.PSNR()
@@ -451,9 +482,10 @@ def _get_bbox(rank, shape, central_fraction):
 
     return bbox_begin, bbox_size
 
+
 class CentralCrop(Cell):
     """
-    Crop the centeral region of the images with the central_fraction.
+    Crops the centeral region of the images with the central_fraction.
 
     Args:
         central_fraction (float): Fraction of size to crop. It must be float and in range (0.0, 1.0].
@@ -463,6 +495,10 @@ class CentralCrop(Cell):
 
     Outputs:
         Tensor, 3-D or 4-D float tensor, according to the input.
+
+    Raises:
+        TypeError: If `central_fraction` is not a float.
+        ValueError: If `central_fraction` is not in range (0, 1.0].
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``

@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 #include "common/common.h"
-#include "minddata/dataset/include/datasets.h"
-#include "minddata/dataset/include/vision.h"
+#include "minddata/dataset/include/dataset/datasets.h"
+#include "minddata/dataset/include/dataset/vision.h"
 
 using namespace mindspore::dataset;
 
@@ -32,7 +32,7 @@ TEST_F(MindDataTestCacheOp, DISABLED_TestCacheCApiSamplerNull) {
   Status s = GetSessionFromEnv(&env_session);
   EXPECT_EQ(s, Status::OK());
 
-  std::shared_ptr<DatasetCache> some_cache = CreateDatasetCache(env_session, 0, true, "127.0.0.1", 50053, 1, 1);
+  std::shared_ptr<DatasetCache> some_cache = CreateDatasetCache(env_session, 0, false, "127.0.0.1", 50053, 1, 1);
   EXPECT_NE(some_cache, nullptr);
 
   // Create an ImageFolder Dataset, this folder_path only has 2 images in it
@@ -52,7 +52,7 @@ TEST_F(MindDataTestCacheOp, DISABLED_TestCacheCApiNestedCache) {
   Status s = GetSessionFromEnv(&env_session);
   EXPECT_EQ(s, Status::OK());
 
-  std::shared_ptr<DatasetCache> some_cache = CreateDatasetCache(env_session, 0, true);
+  std::shared_ptr<DatasetCache> some_cache = CreateDatasetCache(env_session, 0, false);
   EXPECT_NE(some_cache, nullptr);
 
   // Create an ImageFolder Dataset, this folder_path only has 2 images in it
@@ -80,7 +80,7 @@ TEST_F(MindDataTestCacheOp, DISABLED_TestCacheImageFolderCApi) {
   Status s = GetSessionFromEnv(&env_session);
   EXPECT_EQ(s, Status::OK());
 
-  std::shared_ptr<DatasetCache> some_cache = CreateDatasetCache(env_session, 0, true);
+  std::shared_ptr<DatasetCache> some_cache = CreateDatasetCache(env_session, 0, false);
   EXPECT_NE(some_cache, nullptr);
 
   // Create an ImageFolder Dataset, this folder_path only has 2 images in it
@@ -100,14 +100,14 @@ TEST_F(MindDataTestCacheOp, DISABLED_TestCacheImageFolderCApi) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
   uint64_t i = 0;
   while (row.size() != 0) {
     i++;
-    // auto image = row["image"];
-    // MS_LOG(INFO) << "Tensor image shape: " << image->shape();
-    iter->GetNextRow(&row);
+    auto image = row["image"];
+    MS_LOG(INFO) << "Tensor image shape: " << image.Shape();
+    ASSERT_OK(iter->GetNextRow(&row));
   }
 
   EXPECT_EQ(i, 4);
@@ -121,7 +121,7 @@ TEST_F(MindDataTestCacheOp, DISABLED_TestCacheCocoCApi) {
   Status s = GetSessionFromEnv(&env_session);
   EXPECT_EQ(s, Status::OK());
 
-  std::shared_ptr<DatasetCache> some_cache = CreateDatasetCache(env_session, 0, true);
+  std::shared_ptr<DatasetCache> some_cache = CreateDatasetCache(env_session, 0, false);
   EXPECT_NE(some_cache, nullptr);
 
   // Create a Coco Dataset, this folder_path has 6 images in it
@@ -143,14 +143,14 @@ TEST_F(MindDataTestCacheOp, DISABLED_TestCacheCocoCApi) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
   uint64_t i = 0;
   while (row.size() != 0) {
     i++;
-    // auto image = row["image"];
-    // MS_LOG(INFO) << "Tensor image shape: " << image->shape();
-    iter->GetNextRow(&row);
+    auto image = row["image"];
+    MS_LOG(INFO) << "Tensor image shape: " << image.Shape();
+    ASSERT_OK(iter->GetNextRow(&row));
   }
 
   EXPECT_EQ(i, 12);
@@ -164,7 +164,7 @@ TEST_F(MindDataTestCacheOp, DISABLED_TestCacheMnistCApi) {
   Status s = GetSessionFromEnv(&env_session);
   EXPECT_EQ(s, Status::OK());
 
-  std::shared_ptr<DatasetCache> some_cache = CreateDatasetCache(env_session, 0, true);
+  std::shared_ptr<DatasetCache> some_cache = CreateDatasetCache(env_session, 0, false);
   EXPECT_NE(some_cache, nullptr);
 
   // Create a Mnist Dataset
@@ -184,14 +184,14 @@ TEST_F(MindDataTestCacheOp, DISABLED_TestCacheMnistCApi) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
   uint64_t i = 0;
   while (row.size() != 0) {
     i++;
-    // auto image = row["image"];
-    // MS_LOG(INFO) << "Tensor image shape: " << image->shape();
-    iter->GetNextRow(&row);
+    auto image = row["image"];
+    MS_LOG(INFO) << "Tensor image shape: " << image.Shape();
+    ASSERT_OK(iter->GetNextRow(&row));
   }
 
   EXPECT_EQ(i, 20);
@@ -205,7 +205,7 @@ TEST_F(MindDataTestCacheOp, DISABLED_TestCacheCelebaCApi) {
   Status s = GetSessionFromEnv(&env_session);
   EXPECT_EQ(s, Status::OK());
 
-  std::shared_ptr<DatasetCache> some_cache = CreateDatasetCache(env_session, 0, true);
+  std::shared_ptr<DatasetCache> some_cache = CreateDatasetCache(env_session, 0, false);
   EXPECT_NE(some_cache, nullptr);
 
   // Create a CelebA Dataset, this folder_path has 4 records in it
@@ -226,14 +226,14 @@ TEST_F(MindDataTestCacheOp, DISABLED_TestCacheCelebaCApi) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
   uint64_t i = 0;
   while (row.size() != 0) {
     i++;
-    // auto image = row["image"];
-    // MS_LOG(INFO) << "Tensor image shape: " << image->shape();
-    iter->GetNextRow(&row);
+    auto image = row["image"];
+    MS_LOG(INFO) << "Tensor image shape: " << image.Shape();
+    ASSERT_OK(iter->GetNextRow(&row));
   }
 
   EXPECT_EQ(i, 8);
@@ -247,7 +247,7 @@ TEST_F(MindDataTestCacheOp, DISABLED_TestCacheManifestCApi) {
   Status s = GetSessionFromEnv(&env_session);
   EXPECT_EQ(s, Status::OK());
 
-  std::shared_ptr<DatasetCache> some_cache = CreateDatasetCache(env_session, 0, true);
+  std::shared_ptr<DatasetCache> some_cache = CreateDatasetCache(env_session, 0, false);
   EXPECT_NE(some_cache, nullptr);
 
   // Create a Manifest Dataset, this file_path has 2 records in it
@@ -267,14 +267,14 @@ TEST_F(MindDataTestCacheOp, DISABLED_TestCacheManifestCApi) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
   uint64_t i = 0;
   while (row.size() != 0) {
     i++;
-    // auto image = row["image"];
-    // MS_LOG(INFO) << "Tensor image shape: " << image->shape();
-    iter->GetNextRow(&row);
+    auto image = row["image"];
+    MS_LOG(INFO) << "Tensor image shape: " << image.Shape();
+    ASSERT_OK(iter->GetNextRow(&row));
   }
 
   EXPECT_EQ(i, 4);
@@ -288,7 +288,7 @@ TEST_F(MindDataTestCacheOp, DISABLED_TestCacheCifar10CApi) {
   Status s = GetSessionFromEnv(&env_session);
   EXPECT_EQ(s, Status::OK());
 
-  std::shared_ptr<DatasetCache> some_cache = CreateDatasetCache(env_session, 0, true);
+  std::shared_ptr<DatasetCache> some_cache = CreateDatasetCache(env_session, 0, false);
   EXPECT_NE(some_cache, nullptr);
 
   // Create a Cifar10 Dataset
@@ -308,14 +308,14 @@ TEST_F(MindDataTestCacheOp, DISABLED_TestCacheCifar10CApi) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
   uint64_t i = 0;
   while (row.size() != 0) {
     i++;
-    // auto image = row["image"];
-    // MS_LOG(INFO) << "Tensor image shape: " << image->shape();
-    iter->GetNextRow(&row);
+    auto image = row["image"];
+    MS_LOG(INFO) << "Tensor image shape: " << image.Shape();
+    ASSERT_OK(iter->GetNextRow(&row));
   }
 
   EXPECT_EQ(i, 20);
@@ -329,7 +329,7 @@ TEST_F(MindDataTestCacheOp, DISABLED_TestCacheCifar100CApi) {
   Status s = GetSessionFromEnv(&env_session);
   EXPECT_EQ(s, Status::OK());
 
-  std::shared_ptr<DatasetCache> some_cache = CreateDatasetCache(env_session, 0, true);
+  std::shared_ptr<DatasetCache> some_cache = CreateDatasetCache(env_session, 0, false);
   EXPECT_NE(some_cache, nullptr);
 
   // Create a Cifar100 Dataset
@@ -349,14 +349,14 @@ TEST_F(MindDataTestCacheOp, DISABLED_TestCacheCifar100CApi) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
   uint64_t i = 0;
   while (row.size() != 0) {
     i++;
-    // auto image = row["image"];
-    // MS_LOG(INFO) << "Tensor image shape: " << image->shape();
-    iter->GetNextRow(&row);
+    auto image = row["image"];
+    MS_LOG(INFO) << "Tensor image shape: " << image.Shape();
+    ASSERT_OK(iter->GetNextRow(&row));
   }
 
   EXPECT_EQ(i, 20);
@@ -370,7 +370,7 @@ TEST_F(MindDataTestCacheOp, DISABLED_TestCacheVocCApi) {
   Status s = GetSessionFromEnv(&env_session);
   EXPECT_EQ(s, Status::OK());
 
-  std::shared_ptr<DatasetCache> some_cache = CreateDatasetCache(env_session, 0, true);
+  std::shared_ptr<DatasetCache> some_cache = CreateDatasetCache(env_session, 0, false);
   EXPECT_NE(some_cache, nullptr);
 
   // Create a VOC Dataset, this folder_path has 9 records in it
@@ -391,14 +391,14 @@ TEST_F(MindDataTestCacheOp, DISABLED_TestCacheVocCApi) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
   uint64_t i = 0;
   while (row.size() != 0) {
     i++;
-    // auto image = row["image"];
-    // MS_LOG(INFO) << "Tensor image shape: " << image->shape();
-    iter->GetNextRow(&row);
+    auto image = row["image"];
+    MS_LOG(INFO) << "Tensor image shape: " << image.Shape();
+    ASSERT_OK(iter->GetNextRow(&row));
   }
 
   EXPECT_EQ(i, 18);
@@ -412,7 +412,7 @@ TEST_F(MindDataTestCacheOp, DISABLED_TestCacheAlbumCApi) {
   Status s = GetSessionFromEnv(&env_session);
   EXPECT_EQ(s, Status::OK());
 
-  std::shared_ptr<DatasetCache> some_cache = CreateDatasetCache(env_session, 0, true);
+  std::shared_ptr<DatasetCache> some_cache = CreateDatasetCache(env_session, 0, false);
   EXPECT_NE(some_cache, nullptr);
 
   std::string folder_path = datasets_root_path_ + "/testAlbum/images";
@@ -435,15 +435,53 @@ TEST_F(MindDataTestCacheOp, DISABLED_TestCacheAlbumCApi) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
   uint64_t i = 0;
   while (row.size() != 0) {
     i++;
-    iter->GetNextRow(&row);
+    ASSERT_OK(iter->GetNextRow(&row));
   }
 
   EXPECT_EQ(i, 14);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+TEST_F(MindDataTestCacheOp, DISABLED_TestCacheMindRecordCApi) {
+  session_id_type env_session;
+  Status s = GetSessionFromEnv(&env_session);
+  EXPECT_EQ(s, Status::OK());
+
+  std::shared_ptr<DatasetCache> some_cache = CreateDatasetCache(env_session, 0, false);
+  EXPECT_NE(some_cache, nullptr);
+
+  // Create a MindData Dataset
+  // Pass one mindrecord shard file to parse dataset info, and search for other mindrecord files with same dataset info,
+  // thus all records in imagenet.mindrecord0 ~ imagenet.mindrecord3 will be read
+  std::string file_path = datasets_root_path_ + "/../mindrecord/testMindDataSet/testImageNetData/imagenet.mindrecord0";
+
+  // Create a MindRecord Dataset, 20 records in it
+  std::shared_ptr<Dataset> ds = MindData(file_path, {}, std::make_shared<RandomSampler>(), nullptr, 0, some_cache);
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    ASSERT_OK(iter->GetNextRow(&row));
+  }
+
+  EXPECT_EQ(i, 20);
 
   // Manually terminate the pipeline
   iter->Stop();
@@ -454,15 +492,15 @@ TEST_F(MindDataTestCacheOp, DISABLED_TestCacheRandomDataCApi) {
   Status s = GetSessionFromEnv(&env_session);
   EXPECT_EQ(s, Status::OK());
 
-  std::shared_ptr<DatasetCache> some_cache = CreateDatasetCache(env_session, 0, true);
+  std::shared_ptr<DatasetCache> some_cache = CreateDatasetCache(env_session, 0, false);
   EXPECT_NE(some_cache, nullptr);
 
   // Create a RandomDataset
   std::shared_ptr<SchemaObj> schema = Schema();
 
-  schema->add_column("image", mindspore::DataType::kNumberTypeUInt8, {2});
-  schema->add_column("label", mindspore::DataType::kNumberTypeUInt8, {1});
-  std::shared_ptr<Dataset> ds = RandomData(4, schema, {}, some_cache);
+  ASSERT_OK(schema->add_column("image", mindspore::DataType::kNumberTypeUInt8, {2}));
+  ASSERT_OK(schema->add_column("label", mindspore::DataType::kNumberTypeUInt8, {1}));
+  std::shared_ptr<Dataset> ds = RandomData(8, schema, {}, some_cache);
   EXPECT_NE(ds, nullptr);
 
   // Create a Repeat operation on ds
@@ -477,15 +515,15 @@ TEST_F(MindDataTestCacheOp, DISABLED_TestCacheRandomDataCApi) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
   uint64_t i = 0;
   while (row.size() != 0) {
     i++;
-    iter->GetNextRow(&row);
+    ASSERT_OK(iter->GetNextRow(&row));
   }
 
-  EXPECT_EQ(i, 8);
+  EXPECT_EQ(i, 16);
 
   // Manually terminate the pipeline
   iter->Stop();
@@ -496,7 +534,7 @@ TEST_F(MindDataTestCacheOp, DISABLED_TestCacheTFRecordCApi1) {
   Status s = GetSessionFromEnv(&env_session);
   EXPECT_EQ(s, Status::OK());
 
-  std::shared_ptr<DatasetCache> some_cache = CreateDatasetCache(env_session, 0, true);
+  std::shared_ptr<DatasetCache> some_cache = CreateDatasetCache(env_session, 0, false);
   EXPECT_NE(some_cache, nullptr);
 
   // Create a TFRecord Dataset, this file_path has 3 records in it
@@ -518,14 +556,14 @@ TEST_F(MindDataTestCacheOp, DISABLED_TestCacheTFRecordCApi1) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
   uint64_t i = 0;
   while (row.size() != 0) {
     i++;
-    // auto image = row["image"];
-    // MS_LOG(INFO) << "Tensor image shape: " << image->shape();
-    iter->GetNextRow(&row);
+    auto image = row["image"];
+    MS_LOG(INFO) << "Tensor image shape: " << image.Shape();
+    ASSERT_OK(iter->GetNextRow(&row));
   }
 
   EXPECT_EQ(i, 6);
@@ -539,7 +577,7 @@ TEST_F(MindDataTestCacheOp, DISABLED_TestCacheTFRecordCApi2) {
   Status s = GetSessionFromEnv(&env_session);
   EXPECT_EQ(s, Status::OK());
 
-  std::shared_ptr<DatasetCache> some_cache = CreateDatasetCache(env_session, 0, true);
+  std::shared_ptr<DatasetCache> some_cache = CreateDatasetCache(env_session, 0, false);
   EXPECT_NE(some_cache, nullptr);
 
   // Create a TFRecord Dataset, this file_path has 3 records in it
@@ -569,14 +607,14 @@ TEST_F(MindDataTestCacheOp, DISABLED_TestCacheTFRecordCApi2) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
   uint64_t i = 0;
   while (row.size() != 0) {
     i++;
-    // auto image = row["image"];
-    // MS_LOG(INFO) << "Tensor image shape: " << image->shape();
-    iter->GetNextRow(&row);
+    auto image = row["image"];
+    MS_LOG(INFO) << "Tensor image shape: " << image.Shape();
+    ASSERT_OK(iter->GetNextRow(&row));
   }
 
   EXPECT_EQ(i, 2);
@@ -590,7 +628,7 @@ TEST_F(MindDataTestCacheOp, DISABLED_TestCacheTFRecordCApi3) {
   Status s = GetSessionFromEnv(&env_session);
   EXPECT_EQ(s, Status::OK());
 
-  std::shared_ptr<DatasetCache> some_cache = CreateDatasetCache(env_session, 0, true);
+  std::shared_ptr<DatasetCache> some_cache = CreateDatasetCache(env_session, 0, false);
   EXPECT_NE(some_cache, nullptr);
 
   // Create a TFRecord Dataset, this file_path has 3 records in it
@@ -616,14 +654,14 @@ TEST_F(MindDataTestCacheOp, DISABLED_TestCacheTFRecordCApi3) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
   uint64_t i = 0;
   while (row.size() != 0) {
     i++;
-    // auto image = row["image"];
-    // MS_LOG(INFO) << "Tensor image shape: " << image->shape();
-    iter->GetNextRow(&row);
+    auto image = row["image"];
+    MS_LOG(INFO) << "Tensor image shape: " << image.Shape();
+    ASSERT_OK(iter->GetNextRow(&row));
   }
 
   EXPECT_EQ(i, 4);
@@ -637,7 +675,7 @@ TEST_F(MindDataTestCacheOp, DISABLED_TestCacheTextfileCApi) {
   Status s = GetSessionFromEnv(&env_session);
   EXPECT_EQ(s, Status::OK());
 
-  std::shared_ptr<DatasetCache> some_cache = CreateDatasetCache(env_session, 0, true);
+  std::shared_ptr<DatasetCache> some_cache = CreateDatasetCache(env_session, 0, false);
   EXPECT_NE(some_cache, nullptr);
 
   // Create a TextFile Dataset, this file_path has 3 records in it
@@ -661,12 +699,12 @@ TEST_F(MindDataTestCacheOp, DISABLED_TestCacheTextfileCApi) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
   uint64_t i = 0;
   while (row.size() != 0) {
     i++;
-    iter->GetNextRow(&row);
+    ASSERT_OK(iter->GetNextRow(&row));
   }
 
   EXPECT_EQ(i, 4);
@@ -680,7 +718,7 @@ TEST_F(MindDataTestCacheOp, DISABLED_TestCacheCsvCApi) {
   Status s = GetSessionFromEnv(&env_session);
   EXPECT_EQ(s, Status::OK());
 
-  std::shared_ptr<DatasetCache> some_cache = CreateDatasetCache(env_session, 0, true);
+  std::shared_ptr<DatasetCache> some_cache = CreateDatasetCache(env_session, 0, false);
   EXPECT_NE(some_cache, nullptr);
 
   // Create a CSV Dataset, this file_path has 3 records in it
@@ -705,12 +743,12 @@ TEST_F(MindDataTestCacheOp, DISABLED_TestCacheCsvCApi) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
   uint64_t i = 0;
   while (row.size() != 0) {
     i++;
-    iter->GetNextRow(&row);
+    ASSERT_OK(iter->GetNextRow(&row));
   }
 
   EXPECT_EQ(i, 4);
@@ -724,7 +762,7 @@ TEST_F(MindDataTestCacheOp, DISABLED_TestCacheClueCApi) {
   Status s = GetSessionFromEnv(&env_session);
   EXPECT_EQ(s, Status::OK());
 
-  std::shared_ptr<DatasetCache> some_cache = CreateDatasetCache(env_session, 0, true);
+  std::shared_ptr<DatasetCache> some_cache = CreateDatasetCache(env_session, 0, false);
   EXPECT_NE(some_cache, nullptr);
 
   // Create a CLUE Dataset, this file_path has 3 records in it
@@ -750,12 +788,12 @@ TEST_F(MindDataTestCacheOp, DISABLED_TestCacheClueCApi) {
 
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter->GetNextRow(&row);
+  ASSERT_OK(iter->GetNextRow(&row));
 
   uint64_t i = 0;
   while (row.size() != 0) {
     i++;
-    iter->GetNextRow(&row);
+    ASSERT_OK(iter->GetNextRow(&row));
   }
 
   EXPECT_EQ(i, 4);
@@ -769,7 +807,7 @@ TEST_F(MindDataTestCacheOp, DISABLED_TestCApiCacheShare1) {
   Status s = GetSessionFromEnv(&env_session);
   EXPECT_EQ(s, Status::OK());
 
-  std::shared_ptr<DatasetCache> some_cache = CreateDatasetCache(env_session, 0, true);
+  std::shared_ptr<DatasetCache> some_cache = CreateDatasetCache(env_session, 0, false);
   EXPECT_NE(some_cache, nullptr);
 
   // Create an ImageFolder Dataset, this folder_path only has 2 images in it
@@ -784,14 +822,14 @@ TEST_F(MindDataTestCacheOp, DISABLED_TestCApiCacheShare1) {
   EXPECT_NE(iter1, nullptr);
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter1->GetNextRow(&row);
+  ASSERT_OK(iter1->GetNextRow(&row));
 
   uint64_t i = 0;
   while (row.size() != 0) {
     i++;
-    // auto image = row["image"];
-    // MS_LOG(INFO) << "Tensor image shape: " << image->shape();
-    iter1->GetNextRow(&row);
+    auto image = row["image"];
+    MS_LOG(INFO) << "Tensor image shape: " << image.Shape();
+    ASSERT_OK(iter1->GetNextRow(&row));
   }
   EXPECT_EQ(i, 2);
   // Manually terminate the pipeline
@@ -801,14 +839,14 @@ TEST_F(MindDataTestCacheOp, DISABLED_TestCApiCacheShare1) {
   std::shared_ptr<Iterator> iter2 = ds2->CreateIterator();
   EXPECT_NE(iter2, nullptr);
   // Iterate the dataset and get each row
-  iter2->GetNextRow(&row);
+  ASSERT_OK(iter2->GetNextRow(&row));
 
   i = 0;
   while (row.size() != 0) {
     i++;
-    // auto image = row["image"];
-    // MS_LOG(INFO) << "Tensor image shape: " << image->shape();
-    iter2->GetNextRow(&row);
+    auto image = row["image"];
+    MS_LOG(INFO) << "Tensor image shape: " << image.Shape();
+    ASSERT_OK(iter2->GetNextRow(&row));
   }
   EXPECT_EQ(i, 2);
 
@@ -821,7 +859,7 @@ TEST_F(MindDataTestCacheOp, DISABLED_TestCApiCacheShare2) {
   Status s = GetSessionFromEnv(&env_session);
   EXPECT_EQ(s, Status::OK());
 
-  std::shared_ptr<DatasetCache> some_cache = CreateDatasetCache(env_session, 0, true);
+  std::shared_ptr<DatasetCache> some_cache = CreateDatasetCache(env_session, 0, false);
   EXPECT_NE(some_cache, nullptr);
 
   // Create an ImageFolder Dataset, this folder_path only has 2 images in it
@@ -839,13 +877,13 @@ TEST_F(MindDataTestCacheOp, DISABLED_TestCApiCacheShare2) {
   EXPECT_NE(iter1, nullptr);
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter1->GetNextRow(&row);
+  ASSERT_OK(iter1->GetNextRow(&row));
 
   uint64_t i = 0;
   while (row.size() != 0) {
     i++;
-    // auto image = row["image"];
-    iter1->GetNextRow(&row);
+    auto image = row["image"];
+    ASSERT_OK(iter1->GetNextRow(&row));
   }
   EXPECT_EQ(i, 2);
   // Manually terminate the pipeline
@@ -855,13 +893,13 @@ TEST_F(MindDataTestCacheOp, DISABLED_TestCApiCacheShare2) {
   std::shared_ptr<Iterator> iter2 = ds2->CreateIterator();
   EXPECT_NE(iter2, nullptr);
   // Iterate the dataset and get each row
-  iter2->GetNextRow(&row);
+  ASSERT_OK(iter2->GetNextRow(&row));
 
   i = 0;
   while (row.size() != 0) {
     i++;
-    // auto image = row["image"];
-    iter2->GetNextRow(&row);
+    auto image = row["image"];
+    ASSERT_OK(iter2->GetNextRow(&row));
   }
   EXPECT_EQ(i, 2);
 
@@ -874,7 +912,7 @@ TEST_F(MindDataTestCacheOp, DISABLED_TestCApiCacheShareFailure1) {
   Status s = GetSessionFromEnv(&env_session);
   EXPECT_EQ(s, Status::OK());
 
-  std::shared_ptr<DatasetCache> some_cache = CreateDatasetCache(env_session, 0, true);
+  std::shared_ptr<DatasetCache> some_cache = CreateDatasetCache(env_session, 0, false);
   EXPECT_NE(some_cache, nullptr);
 
   // Create an ImageFolder Dataset, this folder_path only has 2 images in it
@@ -889,13 +927,13 @@ TEST_F(MindDataTestCacheOp, DISABLED_TestCApiCacheShareFailure1) {
   EXPECT_NE(iter1, nullptr);
   // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  iter1->GetNextRow(&row);
+  ASSERT_OK(iter1->GetNextRow(&row));
 
   uint64_t i = 0;
   while (row.size() != 0) {
     i++;
-    // auto image = row["image"];
-    iter1->GetNextRow(&row);
+    auto image = row["image"];
+    ASSERT_OK(iter1->GetNextRow(&row));
   }
   EXPECT_EQ(i, 2);
   // Manually terminate the pipeline

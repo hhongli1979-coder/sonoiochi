@@ -23,12 +23,6 @@ file_identifier "MSL2";
 // File extension of any written files.
 file_extension "ms";
 
-enum NodeType: int {
-    ValueNode,  // const
-    Parameter,  // var
-    CNode       // op
-}
-
 table QuantParam {
     scale: double;
     zeroPoint: int;
@@ -44,8 +38,14 @@ table QuantParam {
     multiplier: int = 1; // calculate fixed point multiplier method
 }
 
+enum WeightQunatCompressType: int {
+    NONE,
+    INDEXING,
+    SPARSE
+}
+
 table Tensor {
-    nodeType: NodeType;
+    nodeType: int;
     // data type
     dataType: int;
     // shape
@@ -58,13 +58,16 @@ table Tensor {
     quantClusters: [float];
     name: string;
     enableHuffmanCode: bool = false;
+    weightQunatCompressType: WeightQunatCompressType = NONE;
 }
 
 enum QuantType: int {
     QUANT_NONE,
-    AwareTraining,
-    WeightQuant,
-    PostTraining
+    AwareTraining, // deprecated, use QUANT_ALL instead
+    WeightQuant,  // deprecated, use QUANT_WEIGHT instead
+    PostTraining, // deprecated, use QUANT_ALL instead
+    QUANT_WEIGHT,
+    QUANT_ALL
 }
 
 table Primitive {
@@ -73,11 +76,12 @@ table Primitive {
 
 table CNode {
     name: string;
-    nodeType: NodeType = CNode;
+    nodeType: int (deprecated);
     primitive: Primitive;
     inputIndex: [uint];
     outputIndex: [uint];
     quantType: QuantType = QUANT_NONE;
+    deviceType: int = -1; // 1 = CPU, 2 = GPU, 3 = NPU, -1 = UNKNOWN
 }
 
 table SubGraph {

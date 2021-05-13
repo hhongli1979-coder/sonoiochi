@@ -30,6 +30,10 @@
             - [Ascend处理器上运行后评估cluener数据集](#ascend处理器上运行后评估cluener数据集)
             - [Ascend处理器上运行后评估msra数据集](#ascend处理器上运行后评估msra数据集)
             - [Ascend处理器上运行后评估squad v1.1数据集](#ascend处理器上运行后评估squad-v11数据集)
+    - [导出mindir模型](#导出mindir模型)
+    - [推理过程](#推理过程)
+        - [用法](#用法-2)
+        - [结果](#结果-2)
     - [模型描述](#模型描述)
     - [性能](#性能)
         - [预训练性能](#预训练性能)
@@ -53,13 +57,20 @@ BERT的主干结构为Transformer。对于BERT_base，Transformer包含12个编�
 
 # 数据集
 
-- 下载zhwiki或enwiki数据集进行预训练，使用[WikiExtractor](https://github.com/attardi/wikiextractor)提取和整理数据集中的文本，并将数据集转换为TFRecord格式。详见[BERT](https://github.com/google-research/bert)代码仓中的create_pretraining_data.py文件。
-- 下载数据集进行微调和评估，如CLUENER、TNEWS、SQuAD v1.1等。将数据集文件从JSON格式转换为TFRecord格式。详见[BERT](https://github.com/google-research/bert)代码仓中的run_classifier.py文件。
+- 生成预训练数据集
+    - 下载[zhwiki](https://dumps.wikimedia.org/zhwiki/)或[enwiki](https://dumps.wikimedia.org/enwiki/)数据集进行预训练，
+    - 使用[WikiExtractor](https://github.com/attardi/wikiextractor)提取和整理数据集中的文本，使用步骤如下：
+        - pip install wikiextractor
+        - python -m wikiextractor.WikiExtractor -o <output file path> -b <output file size> <Wikipedia dump file>
+    - 将数据集转换为TFRecord格式。详见[BERT](https://github.com/google-research/bert)代码仓中的create_pretraining_data.py文件，同时下载对应的vocab.txt文件, 如果出现AttributeError: module 'tokenization' has no attribute 'FullTokenizer’，请安装bert-tensorflow。
+- 生成下游任务数据集
+    - 下载数据集进行微调和评估，如[CLUENER](https://github.com/CLUEbenchmark/CLUENER2020)、[TNEWS](https://github.com/CLUEbenchmark/CLUE)、[SQuAD v1.1训练集](https://rajpurkar.github.io/SQuAD-explorer/dataset/train-v1.1.json)、[SQuAD v1.1验证集](https://rajpurkar.github.io/SQuAD-explorer/dataset/dev-v1.1.json)等。
+    - 将数据集文件从JSON格式转换为TFRecord格式。详见[BERT](https://github.com/google-research/bert)代码仓中的run_classifier.py文件。
 
 # 环境要求
 
 - 硬件（Ascend处理器）
-    - 准备Ascend或GPU处理器搭建硬件环境。如需试用昇腾处理器，请发送[申请表](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx)至ascend@huawei.com，申请通过后，即可获得资源。
+    - 准备Ascend或GPU处理器搭建硬件环境。
 - 框架
     - [MindSpore](https://gitee.com/mindspore/mindspore)
 - 更多关于Mindspore的信息，请查看以下资源：
@@ -543,6 +554,37 @@ bash scripts/squad.sh
 {"exact_match": 80.3878923040233284, "f1": 87.6902384023850329}
 ```
 
+## 导出mindir模型
+
+```shell
+python export.py --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT]
+```
+
+参数`ckpt_file` 是必需的，`EXPORT_FORMAT` 必须在 ["AIR", "MINDIR"]中进行选择。
+
+## 推理过程
+
+### 用法
+
+在执行推理之前，需要通过export.py导出mindir文件。输入数据文件为bin格式。
+
+```shell
+# Ascend310 推理
+bash run_infer_310.sh [MINDIR_PATH] [LABEL_PATH] [DATA_FILE_PATH] [DATASET_FORMAT] [SCHEMA_PATH] [USE_CRF] [NEED_PREPROCESS] [DEVICE_ID]
+```
+
+`NEED_PREPROCESS` 为必选项, 在[y|n]中取值，表示数据是否预处理为bin格式。
+`USE_CRF` 为必选项, 在 [true|false]中取值，大小写不敏感。
+`DEVICE_ID` 可选，默认值为 0。
+
+### 结果
+
+推理结果保存在当前路径，可在acc.log中看到最终精度结果。
+
+```eval log
+F1 0.931243
+```
+
 ## 模型描述
 
 ## 性能
@@ -552,7 +594,7 @@ bash scripts/squad.sh
 | 参数                  | Ascend                                                     | GPU                       |
 | -------------------------- | ---------------------------------------------------------- | ------------------------- |
 | 模型版本              | BERT_base                                                      | BERT_base                  |
-| 资源                   | Ascend 910；CPU：2.60GHz，192核；内存：755GB              || NV SMX2 V100-32G          |
+| 资源                   |Ascend 910；CPU 2.60GHz，192核；内存 755GB；系统 Euler2.8              || NV SMX2 V100-32G          |
 | 上传日期              | 2020-08-22                                           | 2020-05-06      |
 | MindSpore版本          | 0.6.0                                                      | 0.3.0                     |
 | 数据集                    | cn-wiki-128(4000w)                                                | ImageNet               |
@@ -571,7 +613,7 @@ bash scripts/squad.sh
 | 参数                  | Ascend                                                     | GPU                       |
 | -------------------------- | ---------------------------------------------------------- | ------------------------- |
 | 模型版本              | BERT_NEZHA                                                      | BERT_NEZHA                  |
-| 资源                   | Ascend 910；CPU：2.60GHz，192核；内存：755GB              || NV SMX2 V100-32G          |
+| 资源                   | Ascend 910；CPU 2.60GHz，192核；内存 755GB；系统 Euler2.8               || NV SMX2 V100-32G          |
 | 上传日期              | 2020-08-20                                           | 2020-05-06      |
 | MindSpore版本          | 0.6.0                                                      | 0.3.0                     |
 | 数据集                    | cn-wiki-128(4000w)                                                | ImageNet               |
@@ -592,7 +634,7 @@ bash scripts/squad.sh
 | 参数                 | Ascend                        | GPU                       |
 | -------------------------- | ----------------------------- | ------------------------- |
 | 模型版本              |                               |                           |
-| 资源                   | Ascend 910                    | NV SMX2 V100-32G          |
+| 资源                   | Ascend 910；系统 Euler2.8                    | NV SMX2 V100-32G          |
 | 上传日期              | 2020-08-22                    | 2020-05-22                |
 | MindSpore版本         | 0.6.0                         | 0.2.0                     |
 | 数据集 | cola，1.2W | ImageNet, 1.2W |

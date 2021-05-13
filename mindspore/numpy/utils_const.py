@@ -14,7 +14,9 @@
 # ============================================================================
 """internal graph-compatible utility functions"""
 import math
-from functools import partial
+from itertools import zip_longest, accumulate
+from collections import deque
+import operator
 
 import mindspore.context as context
 from ..ops import functional as F
@@ -24,7 +26,7 @@ from ..common import Tensor
 from .._c_expression import Tensor as Tensor_
 from .._c_expression import typing
 
-from .dtypes import promotion_rule, dtype_tuple, all_types, dtype_map
+from .dtypes import promotion_rule, dtype_tuple, all_types, dtype_map, rule_for_trigonometric
 
 
 @constexpr
@@ -111,43 +113,30 @@ def _get_device():
 
 
 @constexpr
-def _reverse_index(idx, arr):
+def _infer_out_shape(*shapes):
     """
-    Returns 1 if shape[idx:] is broadcastable to shape_out[idx:],
-    2 situations if the function returns 1:
-    - 1. Tensor's shape has 1 at the designated dimension.
-    - 2. Tensor's dimension is less than the designated idx. (The Tensor shape
-         has been reversed)
-    For both cases, 2 tensors are broadcastable.
-    otherwise returns the element at position of shape
+    Returns shape of output after broadcasting. Raises ValueError if shapes cannot be broadcast.
     """
-    if len(arr) <= idx:
-        return 1
-    return arr[-1 - idx]
+    shape_out = deque()
+    reversed_shapes = map(reversed, shapes)
+    for items in zip_longest(*reversed_shapes, fillvalue=1):
+        max_size = 0 if 0 in items else max(items)
+        if any(item not in (1, max_size) for item in items):
+            raise ValueError(f'operands could not be broadcast together with shapes {*shapes,}')
+        shape_out.appendleft(max_size)
+    return tuple(shape_out)
 
 
 @constexpr
-def _infer_out_shape(*shapes):
+def _can_broadcast(*shapes):
     """
-    Returns shape of output after broadcasting
-    Raises ValueError if shape1 and shape2 cannot be broadcast
+    Returns Ture if shapes can broadcast, False if they cannot.
     """
-    shapes_unbroadcastable = False
-    ndim_max = max(map(len, shapes))
-    shape_out = [0]*ndim_max
-    i = 0
-    for i in range(ndim_max):
-        shape_out[-1 - i] = max(map(partial(_reverse_index, i), shapes))
-        for shape in shapes:
-            if _reverse_index(i, shape) != shape_out[-1 - i]:
-                if _reverse_index(i, shape) != 1:
-                    shapes_unbroadcastable = True
-                    break
-        if shapes_unbroadcastable:
-            break
-    if not shapes_unbroadcastable:
-        return tuple(shape_out)
-    raise ValueError(f'operands could not be broadcast together with shapes {*shapes,}')
+    try:
+        _infer_out_shape(*shapes)
+    except ValueError:
+        return False
+    return True
 
 
 @constexpr
@@ -157,6 +146,7 @@ def _check_axis_in_range(axis, ndim):
         raise TypeError(f'axes should be integers, not {type(axis)}')
     if not -ndim <= axis < ndim:
         raise ValueError(f'axis {axis} is out of bounds for array of dimension {ndim}')
+    return axis % ndim
 
 
 @constexpr
@@ -169,14 +159,11 @@ def _check_axis_valid(axes, ndim):
         axes = F.make_range(ndim)
         return axes
     if isinstance(axes, (tuple, list)):
-        for axis in axes:
-            _check_axis_in_range(axis, ndim)
-        axes = tuple(map(lambda x: x % ndim, axes))
+        axes = tuple(map(lambda x: _check_axis_in_range(x, ndim), axes))
         if any(axes.count(el) > 1 for el in axes):
             raise ValueError('duplicate value in "axis"')
         return axes
-    _check_axis_in_range(axes, ndim)
-    return (axes % ndim,)
+    return (_check_axis_in_range(axes, ndim),)
 
 
 @constexpr
@@ -229,6 +216,38 @@ def _raise_value_error(info, param=None):
 
 
 @constexpr
+def _raise_runtime_error(info, param=None):
+    """
+    Raise RuntimeError in both graph/pynative mode
+
+    Args:
+        info(str): info string to display
+        param(python obj): any object that can be recognized by graph mode. If is
+            not None, then param's value information will be extracted and displayed.
+            Default is None.
+    """
+    if param is None:
+        raise RuntimeError(info)
+    raise RuntimeError(info + f"{param}")
+
+
+@constexpr
+def _raise_unimplemented_error(info, param=None):
+    """
+    Raise NotImplementedError in both graph/pynative mode
+
+    Args:
+        info(str): info string to display
+        param(python obj): any object that can be recognized by graph mode. If is
+            not None, then param's value information will be extracted and displayed.
+            Default is None.
+    """
+    if param is None:
+        raise NotImplementedError(info)
+    raise NotImplementedError(info + f"{param}")
+
+
+@constexpr
 def _empty(dtype, shape):
     """Returns an uninitialized array with dtype and shape."""
     return Tensor_(dtype, shape)
@@ -242,6 +261,9 @@ def _promote(dtype1, dtype2):
         return promotion_rule[dtype1, dtype2]
     return promotion_rule[dtype2, dtype1]
 
+@constexpr
+def _promote_for_trigonometric(dtype):
+    return rule_for_trigonometric[dtype]
 
 @constexpr
 def _max(*args):
@@ -315,7 +337,7 @@ def _canonicalize_axis(axis, ndim):
 
     axis = tuple([canonicalizer(axis) for axis in axis])
     if all(axis.count(el) <= 1 for el in axis):
-        return axis if len(axis) > 1 else axis[0]
+        return tuple(sorted(axis)) if len(axis) > 1 else axis[0]
     raise ValueError(f"duplicate axes in {axis}.")
 
 
@@ -386,7 +408,7 @@ def _type_convert(force, obj):
 
 
 @constexpr
-def _list_comprehensions(obj, item=None, return_tuple=False):
+def _list_comprehensions(obj, item=None, return_tuple=False, make_none=False):
     """
     Generates a new list/tuple by list comprehension.
 
@@ -405,7 +427,9 @@ def _list_comprehensions(obj, item=None, return_tuple=False):
     lst = obj
     if isinstance(obj, int):
         lst = range(obj)
-    if item is None:
+    if make_none:
+        res = [None for _ in lst]
+    elif item is None:
         res = [i for i in lst]
     else:
         res = [item for i in lst]
@@ -415,24 +439,68 @@ def _list_comprehensions(obj, item=None, return_tuple=False):
 
 
 @constexpr
-def _tuple_getitem(tup, idx, startswith=True):
+def _tuple_setitem(tup, idx, value):
     """
-    Returns a slice from tup starting with idx. If startswith is False,
-    returns a lice from tup ending with idx instead.
+    Returns a tuple with specified `idx` set to `value`.
     """
-    if startswith:
-        return tup[idx:]
-    return tup[:idx]
+    tup = list(tup)
+    tup[idx] = value
+    return tuple(tup)
 
 
 @constexpr
-def _iota(dtype, num):
+def _iota(dtype, num, increasing=True):
     """Creates a 1-D tensor with value: [0,1,...num-1] and dtype."""
     # TODO: Change to P.Linspace when the kernel is implemented on CPU.
-    return Tensor(list(range(int(num))), dtype)
+    if num <= 0:
+        raise ValueError("zero shape Tensor is not currently supported.")
+    if increasing:
+        return Tensor(list(range(int(num))), dtype)
+    return Tensor(list(range(int(num)-1, -1, -1)), dtype)
 
 
 @constexpr
 def _ceil(number):
     """Ceils the number in graph mode."""
     return math.ceil(number)
+
+
+@constexpr
+def _seq_prod(seq1, seq2):
+    """Returns the element-wise product of seq1 and seq2."""
+    return tuple(map(lambda x, y: x*y, seq1, seq2))
+
+
+@constexpr
+def _make_tensor(val, dtype):
+    """Returns the tensor with value `val` and dtype `dtype`."""
+    return Tensor(val, dtype)
+
+
+@constexpr
+def _tuple_slice(tup, start, end):
+    """get sliced tuple from start and end."""
+    return tup[start:end]
+
+
+@constexpr
+def _isscalar(x):
+    """Returns True if x is a scalar type"""
+    return isinstance(x, (typing.Number, typing.Int, typing.UInt, typing.Float,
+                          typing.Bool, typing.String))
+
+
+@constexpr
+def _cumprod(x):
+    return tuple(accumulate(x, operator.mul))
+
+
+@constexpr
+def _in(x, y):
+    return x in y
+
+
+@constexpr
+def _callable_const(x):
+    """Returns true if x is a function in graph mode."""
+    return isinstance(x, typing.Function)

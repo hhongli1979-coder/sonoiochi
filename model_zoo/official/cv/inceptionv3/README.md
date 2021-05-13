@@ -59,7 +59,7 @@ For FP16 operators, if the input data type is FP32, the backend of MindSpore wil
 # [Environment Requirements](#contents)
 
 - Hardware（Ascend）
-- Prepare hardware environment with Ascend processor. If you want to try Ascend, please send the [application form](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) to ascend@huawei.com. Once approved, you can get the resources.
+- Prepare hardware environment with Ascend processor.
 - Framework
     - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
@@ -74,12 +74,14 @@ For FP16 operators, if the input data type is FP32, the backend of MindSpore wil
 .
 └─Inception-v3
   ├─README.md
+  ├─ascend310_infer                           # application for 310 inference
   ├─scripts
     ├─run_standalone_train_cpu.sh             # launch standalone training with cpu platform
     ├─run_standalone_train_gpu.sh             # launch standalone training with gpu platform(1p)
     ├─run_distribute_train_gpu.sh             # launch distributed training with gpu platform(8p)
     ├─run_standalone_train.sh                 # launch standalone training with ascend platform(1p)
     ├─run_distribute_train.sh                 # launch distributed training with ascend platform(8p)
+    ├─run_infer_310.sh                        # shell script for 310 inference
     ├─run_eval_cpu.sh                         # launch evaluation with cpu platform
     ├─run_eval_gpu.sh                         # launch evaluation with gpu platform
     └─run_eval.sh                             # launch evaluating with ascend platform
@@ -91,6 +93,7 @@ For FP16 operators, if the input data type is FP32, the backend of MindSpore wil
     ├─lr_generator.py                 # learning rate generator
   ├─eval.py                           # eval net
   ├─export.py                         # convert checkpoint
+  ├─postprogress.py                   # post process for 310 inference
   └─train.py                          # train net
 
 ```
@@ -238,6 +241,35 @@ Evaluation result will be stored in the example path, you can find result like t
 metric: {'Loss': 1.778, 'Top1-Acc':0.788, 'Top5-Acc':0.942}
 ```
 
+## Model Export
+
+```shell
+python export.py --ckpt_file [CKPT_PATH] --device_target [DEVICE_TARGET] --file_format[EXPORT_FORMAT]
+```
+
+`EXPORT_FORMAT` should be in ["AIR", "MINDIR"]
+
+## Inference Process
+
+### Usage
+
+Before performing inference, the model file must be exported by export script on the Ascend910 environment.
+
+```shell
+# Ascend310 inference
+sh run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [ANN_FILE] [DEVICE_ID]
+```
+
+-NOTE: Ascend310 inference use Imagenet dataset . The label of the image is the number of folder which is started from 0 after sorting.
+
+### result
+
+Inference result is saved in current path, you can find result like this in acc.log file.
+
+```python
+accuracy:78.742
+```
+
 # [Model description](#contents)
 
 ## [Performance](#contents)
@@ -247,7 +279,7 @@ metric: {'Loss': 1.778, 'Top1-Acc':0.788, 'Top5-Acc':0.942}
 | Parameters                 | Ascend                                    |
 | -------------------------- | ---------------------------------------------- |
 | Model Version              | InceptionV3                                    |
-| Resource                   | Ascend 910, cpu:2.60GHz 192cores, memory:755G   |
+| Resource                   | Ascend 910; cpu 2.60GHz, 192cores; memory 755G; OS Euler2.8   |
 | uploaded Date              | 08/21/2020                                     |
 | MindSpore Version          | 0.6.0-beta                                     |
 | Dataset                    | 1200k images                                   |
@@ -269,7 +301,7 @@ metric: {'Loss': 1.778, 'Top1-Acc':0.788, 'Top5-Acc':0.942}
 | Parameters          | Ascend                 |
 | ------------------- | --------------------------- |
 | Model Version       | InceptionV3                 |
-| Resource            | Ascend 910, cpu:2.60GHz 192cores, memory:755G                  |
+| Resource            | Ascend 910; cpu 2.60GHz, 192cores; memory 755G; OS Euler2.8                   |
 | Uploaded Date       | 08/22/2020                  |
 | MindSpore Version   | 0.6.0-beta                  |
 | Dataset             | 50k images                  |

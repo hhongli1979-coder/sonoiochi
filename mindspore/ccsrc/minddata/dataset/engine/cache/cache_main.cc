@@ -59,6 +59,7 @@ ms::Status StartServer(int argc, char **argv) {
   ds::SharedMessage msg;
   if (daemonize) {
 #ifdef USE_GLOG
+#define google mindspore_private
     FLAGS_logtostderr = false;
     FLAGS_log_dir = ds::DefaultLogDir();
     // Create cache server default log dir
@@ -69,6 +70,7 @@ ms::Status StartServer(int argc, char **argv) {
     }
     ms::g_ms_submodule_log_levels[SUBMODULE_ID] = strtol(argv[5], nullptr, 10);
     google::InitGoogleLogging(argv[0]);
+#undef google
 #endif
     rc = msg.Create();
     if (rc.IsError()) {
@@ -86,15 +88,19 @@ ms::Status StartServer(int argc, char **argv) {
       std::this_thread::sleep_for(std::chrono::seconds(1));
       ms::Status child_rc;
       rc = msg.ReceiveStatus(&child_rc);
+      std::string warning_string;
       if (rc.IsError()) {
         return rc;
       }
       if (child_rc.IsError()) {
         return child_rc;
+      } else {
+        warning_string = child_rc.ToString();
       }
       std::cout << "Cache server startup completed successfully!\n";
       std::cout << "The cache server daemon has been created as process id " << pid << " and listening on port " << port
-                << std::endl;
+                << ".\n";
+      if (!warning_string.empty()) std::cout << "WARNING: " << warning_string;
       std::cout << "\nRecommendation:\nSince the server is detached into its own daemon process, monitor the server "
                    "logs (under "
                 << ds::DefaultLogDir() << ") for any issues that may happen after startup\n";
@@ -116,12 +122,17 @@ ms::Status StartServer(int argc, char **argv) {
     }
   }
 
+  // Create the instance with some sanity checks built in
+  rc = builder.Build();
   // Dump the summary
   MS_LOG(INFO) << "Cache server has started successfully and is listening on port " << port << std::endl;
   MS_LOG(INFO) << builder << std::endl;
-  // Create the instance with some sanity checks built in
-  rc = builder.Build();
   if (rc.IsOk()) {
+    if (daemonize && !rc.ToString().empty()) {
+      // If we have adjusted the number of workers provided by users, use the message queue to send the warning
+      // message if this is the child daemon.
+      (void)msg.SendStatus(rc);
+    }
     // If all goes well, kick off the threads. Loop forever and never return unless error.
     ds::CacheServer &cs = ds::CacheServer::GetInstance();
     rc = cs.Run(msg.GetMsgQueueId());
@@ -134,8 +145,15 @@ ms::Status StartServer(int argc, char **argv) {
 }
 
 int main(int argc, char **argv) {
+  // Create the common path for all users
+  ds::Path common_dir = ds::Path(ds::kDefaultCommonPath);
+  ms::Status rc = common_dir.CreateCommonDirectories();
+  if (rc.IsError()) {
+    std::cerr << rc.ToString() << std::endl;
+    return 1;
+  }
   // This executable is not to be called directly, and should be invoked by cache_admin executable.
-  ms::Status rc = StartServer(argc, argv);
+  rc = StartServer(argc, argv);
   // Check result
   if (rc.IsError()) {
     auto errCode = rc.StatusCode();

@@ -108,7 +108,7 @@ class Serializer {
     if (is_const) {
       code << "const " << type << " " << name << "[" << length << "] = {";
     } else {
-      code << "static " << type << " " << name << "[" << length << "] = {";
+      code << type << " " << name << "[" << length << "] = {";
     }
     for (int i = 0; i < length - 1; ++i) {
       code << data[i] << ", ";
@@ -168,9 +168,13 @@ class Serializer {
    *    "int pointer_gen[4] = {1 ,3, 2, 42};\n
    *    const Foo foo_gen = {{1, 2, 3}, pointer_gen, 4};\n"
    */
-  template <typename... PARAMETERS>
+  template <bool immutable = true, typename... PARAMETERS>
   void CodeBaseStruct(const std::string &type, const std::string &name, PARAMETERS... parameters) {
-    code << "const " << type << " " << name << " = {";
+    if constexpr (immutable) {
+      code << "const " << type << " " << name << " = {";
+    } else {
+      code << type << " " << name << " = {";
+    }
     GenCode(parameters...);
     code << "};\n";
   }
@@ -217,7 +221,7 @@ class Serializer {
     if (t == nullptr) {
       code << "NULL";
     } else {
-      std::string name = MemoryAllocator::GetInstance()->GetRuntimeAddr(t);
+      std::string name = MemoryAllocator::GetInstance()->GetRuntimeAddr(t, true);
       if (name.empty()) {
         MS_LOG(ERROR) << "pointer is not allocated by the allocator";
         exit(1);
@@ -232,6 +236,7 @@ class Serializer {
   void GenCode(uint8_t t) { code << std::to_string(t); }
   void GenCode(decltype(nullptr) t) { code << "NULL"; }
   void GenCode(const char *t) { code << t; }
+  void GenCode(LiteDataType t) { code << "(LiteDataType)" << t; }
 };
 }  // namespace mindspore::lite::micro
 #endif  // MINDSPORE_LITE_MICRO_CODER_SERIALIZERS_SERIALIZER_H_

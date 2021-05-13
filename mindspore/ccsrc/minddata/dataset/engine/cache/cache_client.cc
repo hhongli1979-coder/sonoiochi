@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include <unistd.h>
 #include <iomanip>
 #include "minddata/dataset/engine/cache/cache_client.h"
 #include "minddata/dataset/engine/cache/cache_request.h"
@@ -73,7 +72,8 @@ CacheClient::~CacheClient() {
   cache_miss_keys_wp_.Set();
   // Manually release the async buffer because we need the comm layer.
   if (async_buffer_stream_) {
-    async_buffer_stream_->ReleaseBuffer();
+    Status rc = async_buffer_stream_->ReleaseBuffer();
+    if (rc.IsError()) MS_LOG(ERROR) << rc;
   }
   if (client_id_ != -1) {
     try {
@@ -114,60 +114,11 @@ Status CacheClient::WriteRow(const TensorRow &row, row_id_type *row_id_from_serv
   return Status::OK();
 }
 
-Status CacheClient::WriteBuffer(std::unique_ptr<DataBuffer> &&in) const {
-  std::unique_ptr<DataBuffer> db_ptr = std::move(in);
-  auto num_rows = db_ptr->NumRows();
-  // We will send the requests async first on all rows and do a final wait.
-  if (num_rows > 0) {
-    auto arr = std::make_unique<std::shared_ptr<CacheRowRequest>[]>(num_rows);
-    for (auto i = 0; i < num_rows; ++i) {
-      TensorRow row;
-      RETURN_IF_NOT_OK(db_ptr->PopRow(&row));
-      arr[i] = std::make_shared<CacheRowRequest>(this);
-      RETURN_IF_NOT_OK(arr[i]->SerializeCacheRowRequest(this, row));
-      RETURN_IF_NOT_OK(PushRequest(arr[i]));
-    }
-    // Now we wait for them to come back
-    for (auto i = 0; i < num_rows; ++i) {
-      RETURN_IF_NOT_OK(arr[i]->Wait());
-    }
-  }
-  return Status::OK();
-}
-
 Status CacheClient::AsyncWriteRow(const TensorRow &row) {
   if (async_buffer_stream_ == nullptr) {
     return Status(StatusCode::kMDNotImplementedYet);
   }
   RETURN_IF_NOT_OK(async_buffer_stream_->AsyncWrite(row));
-  return Status::OK();
-}
-
-Status CacheClient::AsyncWriteBuffer(std::unique_ptr<DataBuffer> &&in) {
-  if (async_buffer_stream_ == nullptr) {
-    return Status(StatusCode::kMDNotImplementedYet);
-  } else {
-    Status rc;
-    std::unique_ptr<TensorQTable> tensor_table = std::make_unique<TensorQTable>();
-    auto num_rows = in->NumRows();
-    if (num_rows > 0) {
-      for (auto i = 0; i < num_rows; ++i) {
-        TensorRow row;
-        RETURN_IF_NOT_OK(in->PopRow(&row));
-        rc = AsyncWriteRow(row);
-        if (rc.StatusCode() == StatusCode::kMDNotImplementedYet) {
-          tensor_table->push_back(row);
-        } else if (rc.IsError()) {
-          return rc;
-        }
-      }
-    }
-    // If not all of them can be sent async, return what's left back to the caller.
-    if (!tensor_table->empty()) {
-      in->set_tensor_table(std::move(tensor_table));
-      return Status(StatusCode::kMDNotImplementedYet);
-    }
-  }
   return Status::OK();
 }
 
@@ -227,6 +178,10 @@ Status CacheClient::CreateCache(uint32_t tree_crc, bool generate_id) {
         (cache_state == CacheServiceState::kBuildPhase && cookie_.empty())) {
       return Status(StatusCode::kMDDuplicateKey, __LINE__, __FILE__,
                     "Not an error and we should bypass the build phase");
+    }
+    if (async_buffer_stream_) {
+      // Reset the async buffer stream to its initial state. Any stale status and data would get cleaned up.
+      RETURN_IF_NOT_OK(async_buffer_stream_->Reset());
     }
   } else {
     cinfo_.set_crc(tree_crc);  // It's really a new cache we're creating so save our crc in the client
@@ -392,7 +347,7 @@ bool CacheClient::CacheMissKeys::KeyIsCacheMiss(row_id_type key) {
   }
 }
 
-CacheClient::AsyncBufferStream::AsyncBufferStream() : cc_(nullptr), offset_addr_(-1), cur_(0), next_addr_(0) {}
+CacheClient::AsyncBufferStream::AsyncBufferStream() : cc_(nullptr), offset_addr_(-1), cur_(0) {}
 
 CacheClient::AsyncBufferStream::~AsyncBufferStream() {
   (void)vg_.ServiceStop();
@@ -475,8 +430,16 @@ Status CacheClient::AsyncBufferStream::SyncFlush(AsyncFlushFlag flag) {
       // If we are asked to wait, say this is the final flush, just wait for its completion.
       bool blocking = (flag & AsyncFlushFlag::kFlushBlocking) == AsyncFlushFlag::kFlushBlocking;
       if (blocking) {
-        flush_rc_ = asyncWriter->rq->Wait();
-        asyncWriter->rq.reset();
+        // Make sure we are done with all the buffers
+        for (auto i = 0; i < kNumAsyncBuffer; ++i) {
+          if (buf_arr_[i].rq) {
+            Status rc = buf_arr_[i].rq->Wait();
+            if (rc.IsError()) {
+              flush_rc_ = rc;
+            }
+            buf_arr_[i].rq.reset();
+          }
+        }
       }
       // Prepare for the next buffer.
       cur_ = (cur_ + 1) % kNumAsyncBuffer;
@@ -505,6 +468,18 @@ Status CacheClient::AsyncBufferStream::AsyncWriter::Write(int64_t sz, const std:
     bytes_avail_ -= write_sz;
   }
   ++num_ele_;
+  return Status::OK();
+}
+
+Status CacheClient::AsyncBufferStream::Reset() {
+  // Clean up previous running state to be prepared for a new run.
+  cur_ = 0;
+  flush_rc_ = Status::OK();
+  for (auto i = 0; i < kNumAsyncBuffer; ++i) {
+    buf_arr_[i].bytes_avail_ = kAsyncBufferSize;
+    buf_arr_[i].num_ele_ = 0;
+    buf_arr_[i].rq.reset();
+  }
   return Status::OK();
 }
 }  // namespace dataset

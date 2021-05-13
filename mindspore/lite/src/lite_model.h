@@ -65,14 +65,24 @@ class LiteModel : public Model {
       auto c_node = meta_graph.nodes()->template GetAs<U>(i);
       node->primitive_ = c_node->primitive();
       node->quant_type_ = c_node->quantType();
-      node->name_ = c_node->name()->c_str();
-      node->node_type_ = static_cast<NodeType>(c_node->nodeType());
-      auto count = c_node->inputIndex()->size();
-      for (uint32_t j = 0; j < count; ++j) {
-        node->input_indices_.push_back(size_t(c_node->inputIndex()->template GetAs<uint32_t>(j)));
+      if (node->quant_type_ == schema::QuantType_PostTraining || node->quant_type_ == schema::QuantType_AwareTraining) {
+        node->quant_type_ = schema::QuantType_QUANT_ALL;
+      } else if (node->quant_type_ == schema::QuantType_WeightQuant) {
+        node->quant_type_ = schema::QuantType_QUANT_WEIGHT;
+      }
+      if (c_node->name() == nullptr) {
+        node->name_ = "";
+      } else {
+        node->name_ = c_node->name()->c_str();
+      }
+      if (c_node->inputIndex() != nullptr) {
+        auto count = c_node->inputIndex()->size();
+        for (uint32_t j = 0; j < count; ++j) {
+          node->input_indices_.push_back(size_t(c_node->inputIndex()->template GetAs<uint32_t>(j)));
+        }
       }
       if (c_node->outputIndex() != nullptr) {
-        count = c_node->outputIndex()->size();
+        auto count = c_node->outputIndex()->size();
         for (uint32_t j = 0; j < count; ++j) {
           node->output_indices_.push_back(size_t(c_node->outputIndex()->template GetAs<uint32_t>(j)));
         }
@@ -193,6 +203,7 @@ class LiteModel : public Model {
 
  public:
   size_t buf_size_ = 0;
+  std::vector<char *> node_bufs_;
 
  protected:
   std::vector<char *> attr_tensor_bufs_;

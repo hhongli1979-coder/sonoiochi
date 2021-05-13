@@ -44,7 +44,7 @@ extern const char kGeVm[];
 namespace compile {
 extern std::vector<PrimitivePtr> nonlinear_ops;
 const std::vector<PrimitivePtr> &GetMsNonlinearOps();
-
+FuncGraphPtr WrapPrimitives(const FuncGraphPtr &graph);
 using VmEvalFunc = std::function<BaseRef(const VectorRef &)>;
 using VmEvalFuncPtr = std::shared_ptr<std::function<BaseRef(const VectorRef &)>>;
 
@@ -130,6 +130,9 @@ class CompileGraphs {
   CompileGraphPtr transform_;
   BackendPtr backend_;
 };
+
+// Judge whether to use mindRT. GPU and CPU use mindRT currently, and other hardwares will use it in the future.
+bool IsMindRTUsed();
 
 BackendPtr CreateBackend();
 

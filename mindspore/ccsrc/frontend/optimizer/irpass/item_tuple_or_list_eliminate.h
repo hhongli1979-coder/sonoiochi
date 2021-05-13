@@ -38,7 +38,7 @@ namespace irpass {
 // setitem([a, b, c, ...], -1, z) => setitem([a, b, c, ...], length - 1, z)
 // {prim::kPrimTupleSetItem, T, N, Z}
 // {prim::kPrimListSetItem, L, N, Z}
-class ConvertItemIndexToPositive : public AnfVisitor {
+class TupleListConvertItemIndexToPositive : public AnfVisitor {
  public:
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
     Reset();
@@ -47,8 +47,11 @@ class ConvertItemIndexToPositive : public AnfVisitor {
     AnfVisitor::Match(prim::kPrimTupleSetItem, {IsCNode, IsVNode, IsNode})(node);
     AnfVisitor::Match(prim::kPrimListSetItem, {IsCNode, IsVNode, IsNode})(node);
 
-    if (is_match_) {
-      node->cast<CNodePtr>()->set_input(2, NewValueNode(id_));
+    FuncGraphPtr fg = node->func_graph();
+    if (is_match_ && fg != nullptr) {
+      auto inputs = node->cast<CNodePtr>()->inputs();
+      inputs[2] = NewValueNode(id_);
+      return fg->NewCNode(inputs);
     }
     return nullptr;
   }
@@ -93,7 +96,7 @@ class ConvertItemIndexToPositive : public AnfVisitor {
 // (a, b, c, ...)[1] => b
 // {prim::kPrimTupleGetItem, {prim::kPrimMakeTuple, Xs}, C}
 // {prim::kPrimListGetItem, {prim::kPrimMakeList, Xs}, C}
-class GetitemEliminator : public AnfVisitor {
+class TupleListGetitemEliminator : public AnfVisitor {
  public:
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
     Reset();
@@ -141,7 +144,7 @@ class GetitemEliminator : public AnfVisitor {
 // (a, b, c, ...)[1] => b
 // {prim::kPrimTupleGetItem, C1, C}
 // {prim::kPrimListGetItem, C1, C}
-class GetitemConstEliminator : public AnfVisitor {
+class TupleListGetitemConstEliminator : public AnfVisitor {
  public:
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
     Reset();
@@ -188,14 +191,18 @@ class GetitemConstEliminator : public AnfVisitor {
 
 // setitem((a, b, c, ...), 0, z) => (z, b, c, ...)
 // setitem((a, b, c, ...), 1, z) => (a, z, c, ...)
-// {prim::kPrimTupleSetItem, {prim::kPrimMakeTuple, Xs}, C, Z}
-// {prim::kPrimListSetItem, {prim::kPrimMakeList, Xs}, C, Z}
-class SetitemEliminator : public AnfVisitor {
+// {prim::kPrimTupleSetItem, {prim::kPrimMakeTuple, a, b, c, ...}, 0, z} => {prim::kPrimMakeTuple, z, b, c, ...}
+// {prim::kPrimListSetItem, {prim::kPrimMakeList, a, b, c, ...}, 0, z} => {prim::kPrimMakeList, z, b, c, ...}
+// {prim::kPrimTupleSetItem, (a, b, c, ...), 0, z} => {prim::kPrimMakeTuple, z, b, c, ...}
+// {prim::kPrimListSetItem, [a, b, c, ...], 0, z} => {prim::kPrimMakeList, z, b, c, ...}
+class TupleListSetitemEliminator : public AnfVisitor {
  public:
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
     Reset();
     AnfVisitor::Match(prim::kPrimTupleSetItem, {IsCNode, IsVNode, IsNode})(node);
     AnfVisitor::Match(prim::kPrimListSetItem, {IsCNode, IsVNode, IsNode})(node);
+    AnfVisitor::Match(prim::kPrimTupleSetItem, {IsVNode, IsVNode, IsNode})(node);
+    AnfVisitor::Match(prim::kPrimListSetItem, {IsVNode, IsVNode, IsNode})(node);
 
     auto fg = node->func_graph();
     if (fg != nullptr && z_ != nullptr) {
@@ -222,7 +229,27 @@ class SetitemEliminator : public AnfVisitor {
   }
 
   void Visit(const ValueNodePtr &vnode) override {
-    if (!args_.empty() && IsValueNode<Int64Imm>(vnode)) {
+    if (args_.empty() && IsValueNode<ValueTuple>(vnode)) {
+      auto tuple = GetValueNode<ValueTuplePtr>(vnode);
+      if (tuple != nullptr) {
+        args_.emplace_back(NewValueNode(prim::kPrimMakeTuple));
+        for (auto &val : tuple->value()) {
+          auto val_node = std::make_shared<ValueNode>(val);
+          val_node->set_abstract(val->ToAbstract());
+          args_.emplace_back(val_node);
+        }
+      }
+    } else if (args_.empty() && IsValueNode<ValueList>(vnode)) {
+      auto list = GetValueNode<ValueListPtr>(vnode);
+      if (list != nullptr) {
+        args_.emplace_back(NewValueNode(prim::kPrimMakeList));
+        for (auto &val : list->value()) {
+          auto val_node = std::make_shared<ValueNode>(val);
+          val_node->set_abstract(val->ToAbstract());
+          args_.emplace_back(val_node);
+        }
+      }
+    } else if (!args_.empty() && IsValueNode<Int64Imm>(vnode)) {
       auto idx = GetValue<int64_t>(vnode->value());
       if (idx < 0) {
         idx = idx + args_.size() - 1;
@@ -250,7 +277,7 @@ class SetitemEliminator : public AnfVisitor {
 
 // {prim::kPrimTupleGetItem, {prim::kPrimTupleSetItem, Y, C1, X}, C2}
 // {prim::kPrimListGetItem, {prim::kPrimListSetItem, Y, C1, X}, C2}
-class GetSetitemEliminator : public AnfVisitor {
+class TupleListGetSetitemEliminator : public AnfVisitor {
  public:
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
     Reset();
@@ -321,7 +348,7 @@ class GetSetitemEliminator : public AnfVisitor {
 // {prim::kPrimDepend, {prim::kPrimTupleGetItem, X, C}, Y}
 // {prim::kPrimListGetItem, {prim::kPrimDepend, X, Y}, C} ->
 // {prim::kPrimDepend, {prim::kPrimListGetItem, X, C}, Y}
-class GetitemDependReorder : public AnfVisitor {
+class TupleListGetitemDependReorder : public AnfVisitor {
  public:
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
     Reset();
@@ -333,7 +360,29 @@ class GetitemDependReorder : public AnfVisitor {
 
     auto fg = node->func_graph();
     auto item_node = NewCNode({NewValueNode(prim::kPrimTupleGetItem), x_, c_}, fg);
-    return NewCNode({NewValueNode(prim::kPrimDepend), item_node, y_}, fg);
+    auto depend_node = NewCNode({NewValueNode(prim::kPrimDepend), item_node, y_}, fg);
+    auto abs = x_->abstract();
+    if (abs == nullptr) {
+      return depend_node;
+    }
+    auto idx_value = GetValueNode<Int64ImmPtr>(c_);
+    MS_EXCEPTION_IF_NULL(idx_value);
+    int64_t idx = idx_value->value();
+    if (abs->isa<abstract::AbstractTuple>()) {
+      auto abs_tuple = abs->cast<abstract::AbstractTuplePtr>();
+      if (idx < 0) {
+        idx += abs_tuple->elements().size();
+      }
+      if (idx < 0 || LongToSize(idx) >= abs_tuple->elements().size()) {
+        MS_LOG(EXCEPTION) << "The idx value " << idx << " of tuple_getitem node " << c_->DebugString()
+                          << " is out of range.";
+      }
+      item_node->set_abstract(abs_tuple->elements()[idx]);
+    } else {
+      item_node->set_abstract(abs);
+    }
+    depend_node->set_abstract(item_node->abstract());
+    return depend_node;
   }
 
   void Visit(const CNodePtr &cnode) override {
@@ -354,41 +403,6 @@ class GetitemDependReorder : public AnfVisitor {
 
  private:
   AnfNodePtr x_{nullptr}, y_{nullptr}, c_{nullptr};
-};
-
-class ItemTupleOrListEliminator : public OptimizerCaller {
- public:
-  ItemTupleOrListEliminator()
-      : get_item_eliminator_(std::make_shared<GetitemEliminator>()),
-        get_item_const_eliminator_(std::make_shared<GetitemConstEliminator>()),
-        set_item_eliminator_(std::make_shared<SetitemEliminator>()),
-        get_set_item_eliminator_(std::make_shared<GetSetitemEliminator>()),
-        get_item_depend_reorder_(std::make_shared<GetitemDependReorder>()),
-        convert_item_index_to_positive_(std::make_shared<ConvertItemIndexToPositive>()) {
-    eliminators_.emplace_back(get_item_eliminator_);
-    eliminators_.emplace_back(get_item_const_eliminator_);
-    eliminators_.emplace_back(set_item_eliminator_);
-    eliminators_.emplace_back(get_set_item_eliminator_);
-    eliminators_.emplace_back(get_item_depend_reorder_);
-    eliminators_.emplace_back(convert_item_index_to_positive_);
-  }
-  ~ItemTupleOrListEliminator() = default;
-
-  AnfNodePtr operator()(const OptimizerPtr &optimizer, const AnfNodePtr &node) override {
-    AnfNodePtr new_node;
-    for (auto &eliminator : eliminators_) {
-      new_node = (*eliminator)(optimizer, node);
-      if (new_node != nullptr) {
-        return new_node;
-      }
-    }
-    return nullptr;
-  }
-
- private:
-  OptimizerCallerPtr get_item_eliminator_, get_item_const_eliminator_, set_item_eliminator_, get_set_item_eliminator_,
-    get_item_depend_reorder_, convert_item_index_to_positive_;
-  std::vector<OptimizerCallerPtr> eliminators_{};
 };
 
 }  // namespace irpass

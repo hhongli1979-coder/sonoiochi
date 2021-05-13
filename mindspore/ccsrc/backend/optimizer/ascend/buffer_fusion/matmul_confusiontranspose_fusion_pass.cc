@@ -36,7 +36,8 @@ void MatmulConfusionTranposeFusionPass::MatchMatmulConfusionTranpose(const CNode
   MS_EXCEPTION_IF_NULL(manager);
   auto matmul = cnode->input(1);
   MS_EXCEPTION_IF_NULL(matmul);
-  if (matmul->isa<CNode>() && AnfAlgo::CheckPrimitiveType(matmul, prim::kPrimMatMul)) {
+  if (matmul->isa<CNode>() && (AnfAlgo::CheckPrimitiveType(matmul, prim::kPrimMatMul) ||
+                               AnfAlgo::CheckPrimitiveType(matmul, prim::kPrimBatchMatMul))) {
     std::vector<int64_t> output_used_num{SizeToLong(manager->node_users()[matmul].size())};
     AnfAlgo::SetNodeAttr(kAttrOutputUsedNum, MakeValue(output_used_num), matmul);
     std::unordered_set<AnfNodePtr> record{cnode, matmul};

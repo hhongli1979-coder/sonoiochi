@@ -23,6 +23,7 @@ import numpy
 
 from mindspore import log as logger
 from mindspore.common.parameter import PARAMETER_NAME_DEFAULT
+from mindspore.common._decorator import deprecated
 from mindspore.context import ParallelMode
 from .. import context
 from .._c_expression import init_pipeline, Cell_, FuncGraph
@@ -54,6 +55,8 @@ class Cell(Cell_):
 
     Args:
         auto_prefix (bool): Recursively generate namespaces. Default: True.
+        flags (dict): Network configuration information, currently it is used for the binding of network and dataset.
+                      Users can also customize network attributes by this parameter. Default: None.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -267,7 +270,7 @@ class Cell(Cell_):
 
     def __del__(self):
         if context.get_context is not None and context.get_context("mode") == context.PYNATIVE_MODE:
-            _pynative_exec.clear(str(id(self)))
+            _pynative_exec.del_cell(str(id(self)))
         if hasattr(self, "_create_time"):
             _executor.del_net_res(str(self._create_time))
 
@@ -733,7 +736,7 @@ class Cell(Cell_):
         """
         Initialize all parameters and replace the original saved parameters in cell.
 
-        Notes:
+        Note:
             trainable_params() and other similar interfaces may return different parameter instance after
             `init_parameters_data`, do not save these result.
 
@@ -1036,9 +1039,34 @@ class Cell(Cell_):
         self.add_flags_recursive(**flags)
         return self
 
+    def set_acc(self, acc_type):
+        """
+        In order to improve the network performance, configure the network auto enable to
+        accelerate the algorithm in the algorithm library.
+
+        If `acc_type is not in the algorithm library`, Please view the algorithm in the algorithm library
+        through `algorithm library`.
+
+        Note:
+            Some acceleration algorithms may affect the accuracy of the network, please choose carefully.
+
+        Args:
+            acc_type (str): accelerate algorithm.
+
+        Raises:
+            ValueError: If acc_type is not in the algorithm library.
+        """
+        if acc_type not in ("less_bn",):
+            raise ValueError("acc_type is not in the algorithm library.")
+        flags = {"less_bn": acc_type == "less_bn"}
+        self.add_flags_recursive(**flags)
+        return self
+
     def set_grad(self, requires_grad=True):
         """
-        Sets the cell flag for gradient.
+        Sets the cell flag for gradient. In pynative mode, this parameter specifies whether the network require
+        gradients. If True, the backward network needed to compute the gradients will be generated when the forward
+        network is executed.
 
         Args:
             requires_grad (bool): Specifies if the net need to grad, if it is
@@ -1051,7 +1079,9 @@ class Cell(Cell_):
         """
         Sets the cell to training mode.
 
-        The cell itself and all children cells will be set to training mode.
+        The cell itself and all children cells will be set to training mode. Layers that have different constructions
+        for training and predicting, such as `BatchNorm`, will distinguish between the branches by this attribute. If
+        set to True, the training branch will be executed, otherwise another branch.
 
         Args:
             mode (bool): Specifies whether the model is training. Default: True.
@@ -1129,7 +1159,18 @@ class Cell(Cell_):
             param.set_param_ps(init_in_server)
 
     def set_comm_fusion(self, fusion_type, recurse=True):
-        Validator.check_is_int(fusion_type)
+        """
+        Set `comm_fusion` for all the parameters in the Net. Please refer to the description of
+        `mindspore.common.parameter.comm_fusion`.
+
+        Note:
+            The value of attribute will be overwritten when the function is called multiply.
+
+        Args:
+            fusion_type (int): The value of `comm_fusion`.
+            recurse (bool): Whether sets the trainable parameters of subcells. Default: True.
+        """
+        Validator.check_non_negative_int(fusion_type)
         for param in self.trainable_params(recurse):
             param.comm_fusion = fusion_type
         return self
@@ -1147,16 +1188,21 @@ class Cell(Cell_):
     def recompute(self, mode=True):
         """
         Set the cell recomputed. All the primitive in the cell will be set recomputed. If a primitive
-        set recomputed feeds into a gradient node, we will compute it again for the gradient node
-        after the forward computation.
+        set recomputed feeds into some backward nodes for computing gradient, rather than storing the
+        intermediate activation computed in forward pass, we will recompute it in backward pass.
 
         Note:
-            If the recompute api of a primtive in this cell is also called, the recompute mode of this
-            primitive is subject to the recompute api of the primitive.
+
+            - If the computation involves something like randomization or global variable, the equivalence
+              is not guaranteed currently.
+            - If the recompute api of a primitive in this cell is also called, the recompute mode of this
+              primitive is subject to the recompute api of the primitive.
 
         Args:
             mode (bool): Specifies whether the cell is recomputed. Default: True.
         """
+        if context.get_context("mode") == context.PYNATIVE_MODE:
+            raise TypeError("Recompute is not supported in pynative mode currently.")
         Validator.check_bool(mode)
         self._set_recompute_scope(mode)
         for cell in self.cells():
@@ -1170,9 +1216,17 @@ class GraphKernel(Cell):
     A `GraphKernel` a composite of basic primitives and can be compiled into a fused kernel automatically when
     enable_graph_kernel in context is set to True.
 
+    This class is deprecated from version 1.3 and will be removed in a future version, use Cell instead.
+
+    GraphKernel is not supported user-defined cells anymore, the `GraphKernel` objects will be treated as
+    normal `Cell` objects.
+
     Args:
         auto_prefix (bool): Recursively generate namespaces. Default: True.
         flags (dict) : Set graph flags. Default: None.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> class Relu(nn.GraphKernel):
@@ -1184,10 +1238,9 @@ class GraphKernel(Cell):
         ...        return self.max(P.Fill()(P.DType()(x), P.Shape()(x), 0.0), x)
     """
 
+    @deprecated("1.3", "Cell", True)
     def __init__(self, auto_prefix=True, flags=None):
         super(GraphKernel, self).__init__(auto_prefix, flags)
-        class_name = self.__class__.__name__
-        self.add_flags(graph_kernel=class_name)
 
     def construct(self):
         raise NotImplementedError
@@ -1202,6 +1255,9 @@ class GraphCell(Cell):
 
     Args:
         graph (object): A compiled graph loaded from MindIR.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import numpy as np

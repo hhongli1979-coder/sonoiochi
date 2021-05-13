@@ -2,21 +2,23 @@ set(TOP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../..)
 set(TEST_DIR ${TOP_DIR}/mindspore/lite/test)
 set(LITE_DIR ${TOP_DIR}/mindspore/lite)
 set(CCSRC_DIR ${TOP_DIR}/mindspore/ccsrc)
+set(NNACL_DIR ${TOP_DIR}/mindspore/ccsrc/backend/kernel_compiler/cpu/nnacl)
 set(CONVERTER_DIR ${TOP_DIR}/mindspore/lite/tools/converter)
 include_directories(${TOP_DIR})
 include_directories(${TEST_DIR})
+include_directories(${TOP_DIR}/mindspore/ccsrc/backend/kernel_compiler/cpu)
 include(${CMAKE_CURRENT_SOURCE_DIR}/../../../cmake/external_libs/gtest.cmake)
 
 STRING(REPLACE " -fvisibility=hidden " " -fvisibility=default " CMAKE_C_FLAGS "${CMAKE_C_FLAGS}")
 STRING(REPLACE " -fvisibility=hidden " " -fvisibility=default " CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
 
 if(ENABLE_CONVERTER)
-set(CCSRC_SRC
-        ## ccsrc
-        ${CCSRC_DIR}/backend/optimizer/common/pattern_engine.cc
-        ${CCSRC_DIR}/backend/optimizer/common/visit.cc
-        ${CCSRC_DIR}/backend/optimizer/common/optimizer.cc
-        )
+    set(CCSRC_SRC
+            ## ccsrc
+            ${CCSRC_DIR}/backend/optimizer/common/pattern_engine.cc
+            ${CCSRC_DIR}/backend/optimizer/common/visit.cc
+            ${CCSRC_DIR}/backend/optimizer/common/optimizer.cc
+            )
 else()
     set(TEST_LITE_SRC ${LITE_DIR}/src/common/log_adapter.cc)
     add_compile_definitions(USE_ANDROID_LOG)
@@ -28,25 +30,25 @@ file(GLOB KERNEL_OP_SRC
         ${LITE_DIR}/src/runtime/kernel/arm/fp32/*.cc
         ${LITE_DIR}/src/runtime/kernel/arm/int8/*.cc
         ${LITE_DIR}/src/runtime/kernel/arm/string/*.cc
-        ${LITE_DIR}/nnacl/*.c
-        ${LITE_DIR}/nnacl/fp32/*.c
-        ${LITE_DIR}/nnacl/int8/*.c
-        ${LITE_DIR}/nnacl/base/*.c
-        ${LITE_DIR}/nnacl/infer/*.c
+        ${NNACL_DIR}/*.c
+        ${NNACL_DIR}/fp32/*.c
+        ${NNACL_DIR}/int8/*.c
+        ${NNACL_DIR}/base/*.c
+        ${NNACL_DIR}/infer/*.c
         )
 
 file(GLOB KERNEL_OP_TRAIN_SRC
-        ${LITE_DIR}/nnacl/fp32_grad/*.c
+        ${NNACL_DIR}/fp32_grad/*.c
         ${LITE_DIR}/src/runtime/kernel/arm/fp32_grad/*.cc
-)
+        )
 
 if(SUPPORT_TRAIN)
-        list(APPEND KERNEL_OP_SRC ${KERNEL_OP_TRAIN_SRC})
+    list(APPEND KERNEL_OP_SRC ${KERNEL_OP_TRAIN_SRC})
 endif()
 if(PLATFORM_ARM64)
     # assembly
-    file(GLOB TEST_ASSEMBLY_SRC ${LITE_DIR}/nnacl/assembly/arm64/*.s
-            ${LITE_DIR}/nnacl/assembly/arm64/*.S)
+    file(GLOB TEST_ASSEMBLY_SRC ${NNACL_DIR}/assembly/arm64/*.s
+            ${NNACL_DIR}/assembly/arm64/*.S)
 
     set_property(SOURCE ${TEST_ASSEMBLY_SRC} PROPERTY LANGUAGE C)
     set(KERNEL_OP_SRC
@@ -58,8 +60,8 @@ endif()
 if(PLATFORM_ARM32)
     # assembly
     file(GLOB TEST_ASSEMBLY_SRC
-            ${LITE_DIR}/nnacl/assembly/arm32/*.S
-            ${LITE_DIR}/nnacl/assembly/arm32/*.s)
+            ${NNACL_DIR}/assembly/arm32/*.S
+            ${NNACL_DIR}/assembly/arm32/*.s)
     set_property(SOURCE ${TEST_ASSEMBLY_SRC} PROPERTY LANGUAGE C)
     set(KERNEL_OP_SRC
             ${KERNEL_OP_SRC}
@@ -68,7 +70,7 @@ if(PLATFORM_ARM32)
 endif()
 
 if("${X86_64_SIMD}" STREQUAL "sse")
-    file(GLOB TEST_ASSEMBLY_SRC ${LITE_DIR}/nnacl/intrinsics/sse/*.c)
+    file(GLOB TEST_ASSEMBLY_SRC ${NNACL_DIR}/intrinsics/sse/*.c)
     set_property(SOURCE ${TEST_ASSEMBLY_SRC} PROPERTY LANGUAGE C)
     set(KERNEL_OP_SRC
             ${KERNEL_OP_SRC}
@@ -79,9 +81,9 @@ endif()
 if("${X86_64_SIMD}" STREQUAL "avx")
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -msse4.1 -mavx -mavx2")
     set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -msse4.1 -mavx -mavx2")
-    file(GLOB TEST_ASSEMBLY_SRC ${LITE_DIR}/nnacl/intrinsics/sse/*.c
-            ${LITE_DIR}/nnacl/intrinsics/avx/*.c
-            ${LITE_DIR}/nnacl/assembly/avx/*.S)
+    file(GLOB TEST_ASSEMBLY_SRC ${NNACL_DIR}/intrinsics/sse/*.c
+            ${NNACL_DIR}/intrinsics/avx/*.c
+            ${NNACL_DIR}/assembly/avx/*.S)
     set_property(SOURCE ${TEST_ASSEMBLY_SRC} PROPERTY LANGUAGE C)
     set(KERNEL_OP_SRC
             ${KERNEL_OP_SRC}
@@ -114,9 +116,9 @@ if(SUPPORT_GPU STREQUAL vulkan)
 endif()
 
 if(PLATFORM_ARM32 OR PLATFORM_ARM64)
-  if(ENABLE_CONVERTER)
-    set(BUILD_MINDDATA "off")
-  endif()
+    if(ENABLE_CONVERTER)
+        set(BUILD_MINDDATA "off")
+    endif()
 endif()
 ### runtime framework
 add_definitions(-DENABLE_V0)
@@ -135,15 +137,22 @@ set(TEST_LITE_SRC
         ${LITE_DIR}/src/runtime/parallel_executor.cc
         ${LITE_DIR}/src/runtime/infer_manager.cc
         ${LITE_DIR}/src/tensor.cc
+        ${LITE_DIR}/src/ms_tensor.cc
         ${LITE_DIR}/src/tensorlist.cc
         ${LITE_DIR}/src/executor.cc
         ${LITE_DIR}/src/inner_context.cc
+        ${LITE_DIR}/src/kernel_interface.cc
+        ${LITE_DIR}/src/kernel_interface_registry.cc
         ${LITE_DIR}/src/kernel_registry.cc
+        ${LITE_DIR}/src/register_kernel.cc
+        ${LITE_DIR}/src/inner_kernel.cc
         ${LITE_DIR}/src/lite_kernel.cc
+        ${LITE_DIR}/src/lite_kernel_util.cc
         ${LITE_DIR}/src/lite_session.cc
-        ${LITE_DIR}/src/dequant.cc
+        ${LITE_DIR}/src/weight_decoder.cc
         ${LITE_DIR}/src/huffman_decode.cc
         ${LITE_DIR}/src/sub_graph_kernel.cc
+        ${LITE_DIR}/src/sub_graph_split.cc
         ${LITE_DIR}/src/lite_model.cc
         ${LITE_DIR}/src/scheduler.cc
         ${LITE_DIR}/src/common/graph_util.cc
@@ -151,12 +160,10 @@ set(TEST_LITE_SRC
         ${LITE_DIR}/src/common/tensor_util.cc
         ${LITE_DIR}/src/common/file_utils.cc
         ${LITE_DIR}/src/common/utils.cc
+        ${LITE_DIR}/src/common/dynamic_library_loader.cc
         ${LITE_DIR}/src/common/string_util.cc
-        ${LITE_DIR}/tools/common/graph_util.cc
-        ${LITE_DIR}/tools/common/tensor_util.cc
-        ${LITE_DIR}/tools/common/node_util.cc
+        ${LITE_DIR}/src/common/quant_utils.cc
         ${LITE_DIR}/tools/common/flag_parser.cc
-        ${LITE_DIR}/tools/common/storage.cc
         ${LITE_DIR}/tools/benchmark/benchmark.cc
         ${LITE_DIR}/test/st/benchmark_test.cc
         ${LITE_DIR}/src/errorcode.cc
@@ -186,12 +193,22 @@ if(SUPPORT_GPU STREQUAL vulkan)
 endif()
 
 if(ENABLE_MINDRT)
-    set(TEST_LITE_SRC
-            ${TEST_LITE_SRC}
+    include_directories(${CORE_DIR}/mindrt/)
+    include_directories(${CORE_DIR}/mindrt/src/)
+    set(TEST_LITE_SRC ${TEST_LITE_SRC}
             ${LITE_DIR}/src/lite_mindrt.cc
             ${LITE_DIR}/src/mindrt_executor.cc
+            ${CORE_DIR}/mindrt/src/mindrt.cc
+            ${CORE_DIR}/mindrt/src/actor/actor.cc
+            ${CORE_DIR}/mindrt/src/actor/actormgr.cc
+            ${CORE_DIR}/mindrt/src/actor/actorpolicy.cc
+            ${CORE_DIR}/mindrt/src/actor/actorthread.cc
+            ${CORE_DIR}/mindrt/src/actor/aid.cc
+            ${CORE_DIR}/mindrt/src/async/async.cc
+            ${CORE_DIR}/mindrt/src/async/future.cc
+            ${CORE_DIR}/mindrt/src/async/uuid_base.cc
+            ${CORE_DIR}/mindrt/src/async/uuid_generator.cc
             )
-    include_directories(${TOP_DIR}/mindspore/core/mindrt/include)
 endif()
 
 
@@ -205,6 +222,7 @@ if(ENABLE_CONVERTER)
     set(TEST_LITE_SRC
             ${TEST_LITE_SRC}
             ${TEST_CASE_TFLITE_PARSERS_SRC}
+            ${LITE_DIR}/tools/converter/ops/while.cc
             ${LITE_DIR}/tools/common/protobuf_utils.cc
             ${LITE_DIR}/tools/converter/optimizer.cc
             ${LITE_DIR}/tools/converter/anf_transform.cc
@@ -214,6 +232,7 @@ if(ENABLE_CONVERTER)
             ${LITE_DIR}/tools/optimizer/common/node_pass_extends.cc
             ${LITE_DIR}/tools/optimizer/common/pass_manager_extends.cc
             ${LITE_DIR}/tools/optimizer/common/gllo_utils.cc
+            ${LITE_DIR}/tools/optimizer/common/format_utils.cc
             ${LITE_DIR}/tools/optimizer/fusion/conv_biasadd_fusion.cc
             ${LITE_DIR}/tools/optimizer/fusion/conv_activation_fusion.cc
             ${LITE_DIR}/tools/optimizer/fusion/conv_tuple_activation_fusion.cc
@@ -222,20 +241,30 @@ if(ENABLE_CONVERTER)
             ${LITE_DIR}/tools/optimizer/fusion/conv_bn_fusion.cc
             ${LITE_DIR}/tools/optimizer/fusion/constant_folding_fusion.cc
             ${LITE_DIR}/tools/optimizer/fusion/quant_dtype_cast_fusion.cc
-            ${LITE_DIR}/tools/optimizer/fusion/layer_norm_fusion.cc
+            ${LITE_DIR}/tools/optimizer/fusion/norm_fusion.cc
             ${LITE_DIR}/tools/optimizer/fusion/batchmatmul_fusion.cc
             ${LITE_DIR}/tools/optimizer/fusion/sigmoid_mul_fusion.cc
             ${LITE_DIR}/tools/optimizer/fusion/conv_conv_fusion.cc
             ${LITE_DIR}/tools/optimizer/fusion/conv_tuplegetitem_fusion.cc
             ${LITE_DIR}/tools/optimizer/fusion/tflite_lstm_cell_fusion.cc
             ${LITE_DIR}/tools/optimizer/fusion/tf_lstm_cell_fusion.cc
-            ${LITE_DIR}/tools/optimizer/fusion/bidirection_tf_gru_cell_fusion.cc
+            ${LITE_DIR}/tools/optimizer/fusion/tf_bidirection_gru_fusion.cc
+            ${LITE_DIR}/tools/optimizer/fusion/tf_bidirection_gru_cf_fusion.cc
+            ${LITE_DIR}/tools/optimizer/fusion/matmul_add_fusion.cc
+            ${LITE_DIR}/tools/optimizer/fusion/mul_add_fusion.cc
+            ${LITE_DIR}/tools/optimizer/fusion/gelu_fusion.cc
+            ${LITE_DIR}/tools/optimizer/fusion/tf_gelu_fusion.cc
+            ${LITE_DIR}/tools/optimizer/fusion/onnx_gelu_fusion.cc
+            ${LITE_DIR}/tools/optimizer/fusion/squeeze_fusion.cc
+            ${LITE_DIR}/tools/optimizer/graph/conv1d_inout_adjust_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/weight_format_transform_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/weight_format_hardcode_pass.cc
+            ${LITE_DIR}/tools/optimizer/graph/conv1d_weight_expanding_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/clip_convert_activation_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/group_depthwise_op_convert_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/tflite_inputs_adjust_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/update_conv2d_param_pass.cc
+            ${LITE_DIR}/tools/optimizer/graph/unused_node_remove_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/unused_cast_node_remove_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/unused_transpose_node_remove_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/redundant_op_remove_pass.cc
@@ -243,12 +272,31 @@ if(ENABLE_CONVERTER)
             ${LITE_DIR}/tools/optimizer/graph/slice_prepose_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/mindir_adjust_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/onnx_inputs_adjust_pass.cc
+            ${LITE_DIR}/tools/optimizer/graph/onnx_pad_adjust_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/while_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/if_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/functionalize_control_op_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/functionalize_while.cc
+            ${LITE_DIR}/tools/optimizer/graph/functionalize_cond.cc
             ${LITE_DIR}/tools/optimizer/graph/inputs_adjust_pass.cc
             ${LITE_DIR}/tools/optimizer/graph/primitive_adjust_pass.cc
+            ${LITE_DIR}/tools/optimizer/graph/unify_format_pass.cc
+            ${LITE_DIR}/tools/optimizer/graph/node_infershape.cc
+            ${LITE_DIR}/tools/optimizer/graph/transpose_strategy.cc
+            ${LITE_DIR}/tools/optimizer/fisson/eliminate_concat_split.cc
+            ${LITE_DIR}/tools/optimizer/fisson/fisson_util.cc
+            ${LITE_DIR}/tools/optimizer/fisson/iter_node_outputs.cc
+            ${LITE_DIR}/tools/optimizer/fisson/node_out_shapes.cc
+            ${LITE_DIR}/tools/optimizer/parallel/parallel_pass.cc
+            ${LITE_DIR}/tools/optimizer/parallel/operator_info.cc
+            ${LITE_DIR}/tools/optimizer/parallel/split_strategy.cc
+            ${LITE_DIR}/tools/optimizer/parallel/operator_info_register.cc
+            ${LITE_DIR}/tools/optimizer/parallel/spliter.cc
+            ${LITE_DIR}/tools/optimizer/parallel/conv2d_info.cc
+            ${LITE_DIR}/tools/common/graph_util.cc
+            ${LITE_DIR}/tools/common/tensor_util.cc
+            ${LITE_DIR}/tools/common/node_util.cc
+            ${LITE_DIR}/tools/common/storage.cc
             )
 endif()
 ### train
@@ -258,9 +306,11 @@ if(SUPPORT_TRAIN)
             ${LITE_DIR}/src/train/train_populate_parameter.cc
             ${LITE_DIR}/src/train/train_populate_parameter_v0.cc
             ${LITE_DIR}/src/train/train_session.cc
+            ${LITE_DIR}/src/train/train_export.cc
+            ${LITE_DIR}/src/train/train_utils.cc
             ${LITE_DIR}/src/train/transfer_session.cc
-            ${LITE_DIR}/src/train/train_model.cc
             ${LITE_DIR}/src/lite_session.cc
+            ${LITE_DIR}/tools/common/storage.cc
             )
 else()
     set(TEST_LITE_SRC
@@ -272,16 +322,16 @@ else()
 endif()
 ### test src
 file(GLOB_RECURSE TEST_CASE_KERNEL_SRC
-    ${TEST_DIR}/ut/src/runtime/kernel/arm/common/*.cc
-    ${TEST_DIR}/ut/src/runtime/kernel/arm/fp32/*.cc
-    ${TEST_DIR}/ut/src/runtime/kernel/arm/int8/*.cc
-    ${TEST_DIR}/ut/src/runtime/kernel/arm/string/*.cc
-    ${TEST_DIR}/ut/nnacl/infer/*.cc
-)
+        ${TEST_DIR}/ut/src/runtime/kernel/arm/common/*.cc
+        ${TEST_DIR}/ut/src/runtime/kernel/arm/fp32/*.cc
+        ${TEST_DIR}/ut/src/runtime/kernel/arm/int8/*.cc
+        ${TEST_DIR}/ut/src/runtime/kernel/arm/string/*.cc
+        ${TEST_DIR}/ut/nnacl/infer/*.cc
+        )
 
 file(GLOB_RECURSE TEST_CASE_KERNEL_TRAIN_SRC
-    ${TEST_DIR}/ut/src/runtime/kernel/arm/fp32_grad/*.cc
-)
+        ${TEST_DIR}/ut/src/runtime/kernel/arm/fp32_grad/*.cc
+        )
 
 set(TEST_SRC
         ${TEST_LITE_SRC}
@@ -291,8 +341,9 @@ set(TEST_SRC
         ${TEST_DIR}/common/common_test.cc
         ${TEST_DIR}/ut/src/infer_test.cc
         ${TEST_DIR}/ut/src/utils_test.cc
+        ${TEST_DIR}/ut/src/dynamic_library_loader_test.cc
         ${TEST_DIR}/ut/src/scheduler_test.cc
-)
+        )
 
 if(ENABLE_CONVERTER)
     set(TEST_SRC
@@ -344,21 +395,24 @@ endif()
 
 if(ENABLE_FP16 AND SUPPORT_TRAIN)
     file(GLOB_RECURSE TEST_CASE_KERNEL_FP16_SRC_GRAD
-        ${TEST_DIR}/ut/src/runtime/kernel/arm/fp16_grad/*.cc)
+            ${TEST_DIR}/ut/src/runtime/kernel/arm/fp16_grad/*.cc)
     list(APPEND TEST_SRC ${TEST_CASE_KERNEL_FP16_SRC_GRAD})
 endif()
 
 add_executable(lite-test ${TEST_SRC})
 add_dependencies(lite-test fbs_src)
 
-target_link_libraries(lite-test dl mindspore::gtest)
-
-if(ENABLE_MINDRT)
-    target_link_libraries(lite-test mindrt_mid)
+if(SUPPORT_TRAIN)
+    add_dependencies(lite-test fbs_inner_src)
 endif()
 
-if(PLATFORM_ARM64 AND ENABLE_FP16)
-    target_link_libraries(lite-test nnacl_fp16_mid nnacl_optimize_mid)
+target_link_libraries(lite-test dl mindspore::gtest)
+
+if(PLATFORM_ARM AND ENABLE_FP16)
+    target_link_libraries(lite-test nnacl_fp16_mid)
+    if(PLATFORM_ARM64)
+        target_link_libraries(lite-test nnacl_optimize_mid)
+    endif()
 endif()
 
 if(PLATFORM_ARM)
@@ -375,6 +429,7 @@ if(ENABLE_CONVERTER)
     add_dependencies(lite-test fbs_inner_src)
     target_link_libraries(lite-test
             anf_exporter_mid
+            mslite_converter_plugin_reg
             tflite_parser_mid
             caffe_parser_mid
             onnx_parser_mid

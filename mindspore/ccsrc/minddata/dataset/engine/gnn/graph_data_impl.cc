@@ -128,6 +128,30 @@ Status GraphDataImpl::GetNodesFromEdges(const std::vector<EdgeIdType> &edge_list
   return Status::OK();
 }
 
+Status GraphDataImpl::GetEdgesFromNodes(const std::vector<std::pair<NodeIdType, NodeIdType>> &node_list,
+                                        std::shared_ptr<Tensor> *out) {
+  if (node_list.empty()) {
+    RETURN_STATUS_UNEXPECTED("Input node list is empty.");
+  }
+
+  std::vector<std::vector<EdgeIdType>> edge_list;
+  edge_list.reserve(node_list.size());
+
+  for (const auto &node_id : node_list) {
+    std::shared_ptr<Node> src_node;
+    RETURN_IF_NOT_OK(GetNodeByNodeId(node_id.first, &src_node));
+
+    EdgeIdType *edge_id = nullptr;
+    src_node->GetEdgeByAdjNodeId(node_id.second, &edge_id);
+
+    std::vector<EdgeIdType> connection_edge = {*edge_id};
+    edge_list.emplace_back(std::move(connection_edge));
+  }
+
+  RETURN_IF_NOT_OK(CreateTensorByVector<EdgeIdType>(edge_list, DataType(DataType::DE_INT32), out));
+  return Status::OK();
+}
+
 Status GraphDataImpl::GetAllNeighbors(const std::vector<NodeIdType> &node_list, NodeType neighbor_type,
                                       std::shared_ptr<Tensor> *out) {
   CHECK_FAIL_RETURN_UNEXPECTED(!node_list.empty(), "Input node_list is empty.");
@@ -667,7 +691,7 @@ Status GraphDataImpl::RandomWalkBase::GetNodeProbability(const NodeIdType &node_
                                                          std::shared_ptr<StochasticIndex> *node_probability) {
   // Generate alias nodes
   std::shared_ptr<Node> node;
-  graph_->GetNodeByNodeId(node_id, &node);
+  RETURN_IF_NOT_OK(graph_->GetNodeByNodeId(node_id, &node));
   std::vector<NodeIdType> neighbors;
   RETURN_IF_NOT_OK(node->GetAllNeighbors(node_type, &neighbors, true));
   std::sort(neighbors.begin(), neighbors.end());
@@ -682,12 +706,12 @@ Status GraphDataImpl::RandomWalkBase::GetEdgeProbability(const NodeIdType &src, 
                                                          std::shared_ptr<StochasticIndex> *edge_probability) {
   // Get the alias edge setup lists for a given edge.
   std::shared_ptr<Node> src_node;
-  graph_->GetNodeByNodeId(src, &src_node);
+  RETURN_IF_NOT_OK(graph_->GetNodeByNodeId(src, &src_node));
   std::vector<NodeIdType> src_neighbors;
   RETURN_IF_NOT_OK(src_node->GetAllNeighbors(meta_path_[meta_path_index], &src_neighbors, true));
 
   std::shared_ptr<Node> dst_node;
-  graph_->GetNodeByNodeId(dst, &dst_node);
+  RETURN_IF_NOT_OK(graph_->GetNodeByNodeId(dst, &dst_node));
   std::vector<NodeIdType> dst_neighbors;
   RETURN_IF_NOT_OK(dst_node->GetAllNeighbors(meta_path_[meta_path_index + 1], &dst_neighbors, true));
 

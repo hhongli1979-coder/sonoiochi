@@ -23,7 +23,7 @@
 #include <vector>
 
 #include "minddata/dataset/core/tensor.h"
-#include "minddata/dataset/engine/data_buffer.h"
+
 #include "minddata/dataset/engine/data_schema.h"
 #include "minddata/dataset/engine/datasetops/dataset_op.h"
 
@@ -63,20 +63,20 @@ class SamplerRT {
   // Constructor
   // @param int64_t num_samples: the user-requested number of samples ids to generate. A value of 0
   //                indicates that the sampler should produce the complete set of ids.
-  // @param int64_t samplesPerBuffer: Num of Sampler Ids to fetch via 1 GetNextBuffer call
-  SamplerRT(int64_t num_samples, int64_t samples_per_buffer);
+  // @param int64_t samples_per_tensor: Num of Sampler Ids to fetch via 1 GetNextSample call
+  SamplerRT(int64_t num_samples, int64_t samples_per_tensor);
 
-  SamplerRT(const SamplerRT &s) : SamplerRT(s.num_samples_, s.samples_per_buffer_) {}
+  SamplerRT(const SamplerRT &s) : SamplerRT(s.num_samples_, s.samples_per_tensor_) {}
 
   // default destructor
   ~SamplerRT() = default;
 
   // Get a list of sample ids.
   // @note It is Sampler responsibility to make sure that the id is not out of bound.
-  // @param std::unique_ptr<DataBuffer> pBuffer - Buffer to be returned to StorageOp
+  // @param TensorRow to be returned to StorageOp
   // @param int32_t workerId - not meant to be used
   // @return Status The status code returned
-  virtual Status GetNextSample(std::unique_ptr<DataBuffer> *out_buffer) = 0;
+  virtual Status GetNextSample(TensorRow *out) = 0;
 
 // This function only called by python layer. Not needed by Android.
 #ifdef ENABLE_PYTHON
@@ -108,7 +108,7 @@ class SamplerRT {
 
   // Calculate num samples. Unlike GetNumSamples, it is not a getter and doesn't necessarily return the value of
   // num_samples_
-  // @return number of samples
+  // @return number of samples, return -1 if sampler cannot determine this value (e.g. PKSampler)
   virtual int64_t CalculateNumSamples(int64_t num_rows);
 
   // setter for num or records in the dataset
@@ -170,10 +170,10 @@ class SamplerRT {
   int64_t num_samples_;
 
   bool is_initialized;
-  int64_t samples_per_buffer_;
+  int64_t samples_per_tensor_;
   std::unique_ptr<ColDescriptor> col_desc_;
   std::vector<std::shared_ptr<SamplerRT>> child_;  // Child nodes
-  std::unique_ptr<DataBuffer> child_ids_;
+  TensorRow child_ids_;
 };
 }  // namespace dataset
 }  // namespace mindspore

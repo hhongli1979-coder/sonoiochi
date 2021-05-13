@@ -17,9 +17,10 @@
 #include <memory>
 #include <algorithm>
 #include <vector>
-#include "ops/fusion/conv2d_backprop_input_fusion.h"
 #include "ops/transpose.h"
 #include "tools/optimizer/common/gllo_utils.h"
+#include "tools/common/tensor_util.h"
+#include "tools/converter/quant_param_holder.h"
 
 using mindspore::lite::converter::FmkType_CAFFE;
 using mindspore::lite::converter::FmkType_MS;
@@ -34,7 +35,6 @@ namespace mindspore::opt {
 namespace {
 constexpr size_t kFirstInputIndex = 1;
 constexpr size_t kConvWeightIndex = 2;
-const PrimitivePtr kPrimConv2DBackpropInputFusion = std::make_shared<Primitive>(ops::kNameConv2DBackpropInputFusion);
 lite::STATUS GetTransposePerm(schema::Format src_format, schema::Format dst_format, std::vector<int> *perm) {
   MS_ASSERT(perm != nullptr);
   auto src_format_str = std::string(schema::EnumNameFormat(src_format));
@@ -69,14 +69,21 @@ lite::STATUS WeightFormatTransformPass::TransposeInsertForWeightSharing(const Fu
     if (!utils::isa<CNode>(node)) {
       continue;
     }
-    if (CheckPrimitiveType(node, prim::kPrimConv2DFusion) || CheckPrimitiveType(node, kPrimConv2DBackpropInputFusion) ||
-        CheckPrimitiveType(node, prim::kPrimConv2dTransposeFusion)) {
+    if (CheckPrimitiveType(node, prim::kPrimApplyMomentum) || CheckPrimitiveType(node, prim::kPrimSGD) ||
+        CheckPrimitiveType(node, prim::kPrimAdam)) {
       continue;
     }
     auto cnode = node->cast<CNodePtr>();
     auto inputs = cnode->inputs();
     if (std::any_of(inputs.begin(), inputs.end(),
                     [&weight_node](const AnfNodePtr &anf_node) { return weight_node == anf_node; })) {
+      if (CheckPrimitiveType(node, prim::kPrimConv2DFusion) ||
+          CheckPrimitiveType(node, kPrimConv2DBackpropInputFusion) ||
+          CheckPrimitiveType(node, prim::kPrimConv2dTransposeFusion)) {
+        auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+        prim->AddAttr(kWeightFormat, MakeValue<int64_t>(mindspore::KHWC));
+        continue;
+      }
       adjust_nodes.push_back(cnode);
     }
   }
@@ -86,10 +93,22 @@ lite::STATUS WeightFormatTransformPass::TransposeInsertForWeightSharing(const Fu
   }
   auto perm_node = BuildIntVecParameterNode(graph, perm, weight_node->fullname_with_scope() + "_perm");
   auto prim = std::make_shared<ops::Transpose>();
+  prim->AddAttr("quant_params", std::make_shared<lite::QuantParamHolder>(1, 1));
   auto transpose_node = graph->NewCNode(prim, {weight_node, perm_node});
-  auto type_ptr = TypeIdToType(kTypeUnknown);
-  std::vector<int64_t> shape_vector;
-  auto abstract = std::make_shared<abstract::AbstractTensor>(type_ptr, shape_vector);
+  if (!weight_node->has_default()) {
+    MS_LOG(DEBUG) << "Weight parameter should has default parameter.";
+    return lite::RET_ERROR;
+  }
+  auto weight_tensor = weight_node->default_param()->cast<tensor::TensorPtr>();
+  if (weight_tensor == nullptr) {
+    MS_LOG(DEBUG) << "Default parameter of weight parameter should be a tensor.";
+    return lite::RET_ERROR;
+  }
+  auto abstract = lite::CreateTensorAbstract(weight_tensor->shape_c(), weight_tensor->data_type());
+  if (abstract == nullptr) {
+    MS_LOG(ERROR) << "Create tensor abstarct failed";
+    return RET_ERROR;
+  }
   transpose_node->set_abstract(abstract);
   transpose_node->set_fullname_with_scope(weight_node->fullname_with_scope() + "_post");
   for (auto &adjust_node : adjust_nodes) {
@@ -136,9 +155,14 @@ lite::STATUS WeightFormatTransformPass::ConvWeightFormatTrans(const FuncGraphPtr
     }
     auto conv_cnode = node->cast<CNodePtr>();
     MS_ASSERT(conv_cnode->inputs().size() > kConvWeightIndex);
+    auto prim = GetValueNode<PrimitivePtr>(conv_cnode->input(0));
+    if (prim == nullptr) {
+      MS_LOG(ERROR) << "Invalid anfnode, which don't have primitive.";
+      return lite::RET_ERROR;
+    }
     auto weight_node = conv_cnode->input(kConvWeightIndex);
     MS_ASSERT(weight_node != nullptr);
-    auto weight_value = GetLiteParamValue(weight_node);
+    auto weight_value = GetTensorInfo(weight_node);
     if (weight_value == nullptr) {
       MS_LOG(ERROR) << "weight node must param value";
       return false;
@@ -146,33 +170,35 @@ lite::STATUS WeightFormatTransformPass::ConvWeightFormatTrans(const FuncGraphPtr
     MS_ASSERT(weight_value->tensor_type() == TypeId::kNumberTypeFloat32 ||
               weight_value->tensor_type() == TypeId::kNumberTypeUInt8);
     lite::STATUS status;
-    schema::Format src_format = static_cast<schema::Format>(weight_value->format());
+    auto value_ptr = prim->GetAttr(opt::kWeightFormat);
+    auto weight_src_format = static_cast<schema::Format>(GetValue<int64_t>(value_ptr));
     schema::Format weight_dst_format = schema::Format::Format_KHWC;
     if (dst_format != schema::Format::Format_NUM_OF_FORMAT) {
       weight_dst_format = dst_format;
     }
-    status = TransFilterFormat(weight_value, weight_dst_format);
+    status = TransFilterFormat(weight_value, weight_src_format, weight_dst_format);
     if (status == RET_OK) {
-      weight_value->set_format(weight_dst_format);
+      prim->AddAttr(opt::kWeightFormat, MakeValue<int64_t>(weight_dst_format));
     } else {
-      MS_LOG(ERROR) << "TransFilter " << EnumNameFormat(schema::EnumValuesFormat()[weight_value->format()]) << "To"
+      MS_LOG(ERROR) << "TransFilter " << EnumNameFormat(schema::EnumValuesFormat()[weight_dst_format]) << "To"
                     << EnumNameFormat(weight_dst_format) << " failed, node : " << node->fullname_with_scope()
                     << "quant type:" << quant_type;
       return ERROR;
     }
-    status = HandleWeightSharing(graph, weight_node->cast<ParameterPtr>(), src_format, weight_dst_format);
+    status = HandleWeightSharing(graph, weight_node->cast<ParameterPtr>(), weight_src_format, weight_dst_format);
     if (status != lite::RET_OK) {
       MS_LOG(ERROR) << "handle weight-sharing failed.";
       return false;
     }
-    auto type_id = static_cast<TypeId>(weight_value->tensor_type());
-    auto type_ptr = TypeIdToType(type_id);
-    auto shape = weight_value->tensor_shape();
-    std::vector<int64_t> shape_vector;
-    (void)std::transform(shape.begin(), shape.end(), std::back_inserter(shape_vector),
-                         [](const int32_t &value) { return static_cast<int64_t>(value); });
-    auto abstract_tensor = std::make_shared<abstract::AbstractTensor>(type_ptr, shape_vector);
-    weight_node->set_abstract(abstract_tensor);
+    auto type_id = static_cast<TypeId>(weight_value->data_type());
+    auto shape = weight_value->shape();
+    std::vector<int64_t> shape_vector(shape.begin(), shape.end());
+    auto abstract = lite::CreateTensorAbstract(shape_vector, type_id);
+    if (abstract == nullptr) {
+      MS_LOG(ERROR) << "Create tensor abstarct failed";
+      return RET_ERROR;
+    }
+    weight_node->set_abstract(abstract);
   }
   return RET_OK;
 }

@@ -15,7 +15,7 @@
  */
 #include "common/common_test.h"
 #include "src/common/tensor_util.h"
-#include "mindspore/lite/nnacl/infer/tensorlist_fromtensor_infer.h"
+#include "nnacl/infer/tensorlist_fromtensor_infer.h"
 
 namespace mindspore {
 
@@ -45,7 +45,6 @@ TEST_F(TensorlistFromtensorInferTest, TensorlistFromtensorInferTest0) {
   std::vector<TensorC *> outputs(1, NULL);
   outputs[0] = reinterpret_cast<TensorC *>(malloc(sizeof(TensorListC)));
   OpParameter *parameter = new OpParameter;
-  parameter->infer_flag_ = true;
   int ret = TensorListFromTensorInferShape((const TensorC **)inputs.data(), inputs.size(), outputs.data(),
                                            outputs.size(), reinterpret_cast<OpParameter *>(parameter));
   TensorListC *out = reinterpret_cast<TensorListC *>(outputs[0]);
@@ -58,9 +57,9 @@ TEST_F(TensorlistFromtensorInferTest, TensorlistFromtensorInferTest0) {
   ASSERT_EQ(out->tensors_data_type_, kNumberTypeInt32);
   // ASSERT_EQ(outputs[0]->format_, Format_NHWC);
   for (size_t i = 0; i < out->element_num_; i++) {
-    ASSERT_EQ(out->tensors_[i]->shape_size_, 2);
-    ASSERT_EQ(out->tensors_[i]->shape_[0], 6);
-    ASSERT_EQ(out->tensors_[i]->shape_[1], 5);
+    ASSERT_EQ(out->tensors_[i].shape_size_, 2);
+    ASSERT_EQ(out->tensors_[i].shape_[0], 6);
+    ASSERT_EQ(out->tensors_[i].shape_[1], 5);
   }
   delete parameter;
   for (size_t i = 0; i < inputs_size; i++) {

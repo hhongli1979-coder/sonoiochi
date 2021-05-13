@@ -14,15 +14,12 @@
  * limitations under the License.
  */
 #include "ps/core/server_node.h"
+#include "ps/core/communicator/tcp_communicator.h"
+#include "ps/core/communicator/http_communicator.h"
 
 namespace mindspore {
 namespace ps {
 namespace core {
-ServerNode::~ServerNode() {
-  MS_LOG(INFO) << "Stop server node!";
-  Stop();
-}
-
 bool ServerNode::Start(const uint32_t &timeout) {
   MS_LOG(INFO) << "Start server node!";
   Initialize();
@@ -40,13 +37,14 @@ bool ServerNode::Start(const uint32_t &timeout) {
     FetchServers(client_to_scheduler_);
     MS_LOG(INFO) << "Server node get all the servers address successful!";
   }
+  MsException::Instance().CheckException();
   MS_LOG(INFO) << "Start the node is successful!";
   return true;
 }
 
 void ServerNode::set_handler(const RequestHandler &handler) { request_handler_ = handler; }
 
-void ServerNode::Response(std::shared_ptr<TcpConnection> conn, std::shared_ptr<MessageMeta> meta, DataPtr data,
+void ServerNode::Response(std::shared_ptr<TcpConnection> conn, std::shared_ptr<MessageMeta> meta, const void *data,
                           size_t size) {
   MS_EXCEPTION_IF_NULL(conn);
   MS_EXCEPTION_IF_NULL(meta);
@@ -55,7 +53,7 @@ void ServerNode::Response(std::shared_ptr<TcpConnection> conn, std::shared_ptr<M
   meta->set_rank_id(node_info_.rank_id_);
   MS_LOG(DEBUG) << "The node role is:" << CommUtil::NodeRoleToString(node_info_.node_role_)
                 << ", the node id is:" << node_info_.node_id_ << " send the request id is:" << meta->request_id();
-  server_->SendMessage(conn, meta, Protos::RAW, data.get(), size);
+  server_->SendMessage(conn, meta, Protos::RAW, data, size);
 }
 
 void ServerNode::CreateTcpServer() {
@@ -106,8 +104,10 @@ void ServerNode::ProcessSendData(std::shared_ptr<TcpConnection> conn, std::share
   MS_EXCEPTION_IF_NULL(meta);
   MS_EXCEPTION_IF_NULL(data);
   std::shared_ptr<unsigned char[]> res(new unsigned char[size]);
-  int ret = memcpy_s(res.get(), size, data, size);
-  if (ret != 0) {
+  size_t dest_size = size;
+  size_t src_size = size;
+  auto ret = memcpy_s(res.get(), dest_size, data, src_size);
+  if (ret != EOK) {
     MS_LOG(EXCEPTION) << "The memcpy_s error, errorno(" << ret << ")";
   }
   MS_LOG(DEBUG) << "The node role is:" << CommUtil::NodeRoleToString(node_info_.node_role_)
@@ -124,6 +124,36 @@ void ServerNode::ProcessCollectiveSendData(std::shared_ptr<TcpConnection> conn, 
   MS_EXCEPTION_IF_NULL(conn);
   MS_EXCEPTION_IF_NULL(meta);
   server_->SendMessage(conn, meta, Protos::RAW, data, size);
+}
+
+std::shared_ptr<CommunicatorBase> ServerNode::GetOrCreateHttpComm(const std::string &ip, std::int16_t port,
+                                                                  const std::shared_ptr<TaskExecutor> &task_executor) {
+  std::lock_guard<std::mutex> lock(communicator_mutex_);
+  if (!communicators_.count(kHttpCommunicator)) {
+    MS_LOG(INFO) << "Create Http communicator.";
+    auto http_comm = std::make_shared<HttpCommunicator>(ip, port, task_executor);
+    MS_EXCEPTION_IF_NULL(http_comm);
+    communicators_[kHttpCommunicator] = http_comm;
+  }
+  return communicators_[kHttpCommunicator];
+}
+
+std::shared_ptr<CommunicatorBase> ServerNode::GetOrCreateTcpComm(const std::string &scheduler_ip,
+                                                                 std::int16_t scheduler_port, uint32_t worker_num,
+                                                                 uint32_t server_num,
+                                                                 const std::shared_ptr<TaskExecutor> &task_executor) {
+  std::lock_guard<std::mutex> lock(communicator_mutex_);
+  if (!communicators_.count(kTcpCommunicator)) {
+    MS_LOG(INFO) << "Create Tcp communicator.";
+    auto tcp_comm = std::make_shared<TcpCommunicator>(task_executor, this);
+    MS_EXCEPTION_IF_NULL(tcp_comm);
+    ClusterMetadata::instance()->Init(worker_num, server_num, scheduler_ip, scheduler_port);
+    MS_LOG(INFO) << "Initialize cluster metadata for server. Worker number:" << worker_num
+                 << ", Server number:" << server_num << ", Scheduler ip:" << scheduler_ip
+                 << ", Scheduler port:" << scheduler_port;
+    communicators_[kTcpCommunicator] = tcp_comm;
+  }
+  return communicators_[kTcpCommunicator];
 }
 
 bool ServerNode::Stop() {
@@ -150,7 +180,6 @@ bool ServerNode::Stop() {
 }
 
 bool ServerNode::Finish(const uint32_t &timeout) {
-  std::lock_guard<std::mutex> lock(finish_mutex_);
   if (is_already_finished_) {
     MS_LOG(INFO) << "Server node already finish!";
     return true;

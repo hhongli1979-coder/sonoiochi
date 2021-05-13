@@ -64,7 +64,8 @@ int DetectionPostProcessInt8CPUKernel::Dequantize(lite::Tensor *tensor, float **
   quant_size_ = tensor->ElementsNum();
   thread_n_stride_ = UP_DIV(quant_size_, op_parameter_->thread_num_);
 
-  auto ret = ParallelLaunch(this->context_->thread_pool_, DequantizeInt8ToFp32Run, this, op_parameter_->thread_num_);
+  auto ret = ParallelLaunch(static_cast<const lite::InnerContext *>(this->context_)->thread_pool_,
+                            DequantizeInt8ToFp32Run, this, op_parameter_->thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "QuantDTypeCastRun error error_code[" << ret << "]";
     context_->allocator->Free(*data);
@@ -86,6 +87,49 @@ int DetectionPostProcessInt8CPUKernel::GetInputData() {
     return status;
   }
   return RET_OK;
+}
+
+void DetectionPostProcessInt8CPUKernel::FreeAllocatedBuffer() {
+  if (params_->decoded_boxes_ != nullptr) {
+    context_->allocator->Free(params_->decoded_boxes_);
+    params_->decoded_boxes_ = nullptr;
+  }
+  if (params_->nms_candidate_ != nullptr) {
+    context_->allocator->Free(params_->nms_candidate_);
+    params_->nms_candidate_ = nullptr;
+  }
+  if (params_->indexes_ != nullptr) {
+    context_->allocator->Free(params_->indexes_);
+    params_->indexes_ = nullptr;
+  }
+  if (params_->scores_ != nullptr) {
+    context_->allocator->Free(params_->scores_);
+    params_->scores_ = nullptr;
+  }
+  if (params_->all_class_indexes_ != nullptr) {
+    context_->allocator->Free(params_->all_class_indexes_);
+    params_->all_class_indexes_ = nullptr;
+  }
+  if (params_->all_class_scores_ != nullptr) {
+    context_->allocator->Free(params_->all_class_scores_);
+    params_->all_class_scores_ = nullptr;
+  }
+  if (params_->single_class_indexes_ != nullptr) {
+    context_->allocator->Free(params_->single_class_indexes_);
+    params_->single_class_indexes_ = nullptr;
+  }
+  if (params_->selected_ != nullptr) {
+    context_->allocator->Free(params_->selected_);
+    params_->selected_ = nullptr;
+  }
+  if (input_boxes_ != nullptr) {
+    context_->allocator->Free(input_boxes_);
+    input_boxes_ = nullptr;
+  }
+  if (input_scores_ != nullptr) {
+    context_->allocator->Free(input_scores_);
+    input_scores_ = nullptr;
+  }
 }
 
 REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_DetectionPostProcess,

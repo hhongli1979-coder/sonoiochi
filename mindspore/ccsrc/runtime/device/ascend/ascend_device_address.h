@@ -43,8 +43,8 @@ class AscendDeviceAddress : public DeviceAddress {
   bool SyncHostToDevice(const ShapeVector &shape, size_t size, TypeId type, const void *host_ptr) const override;
   void ClearDeviceMemory() override;
   DeviceAddressType DeviceType() const override { return DeviceAddressType::kAscend; }
-  bool DumpMemToFile(bool dump_mode, const std::string &filepath, const std::string &host_fmt,
-                     const ShapeVector &host_shape, TypeId host_type) const override;
+  bool DumpMemToFile(const std::string &filepath, const std::string &host_fmt, const ShapeVector &host_shape,
+                     TypeId host_type, bool trans_flag) const override;
 #ifdef ENABLE_DEBUGGER
   bool LoadMemToHost(const std::string &tensor_name, int execution_order, const std::string &host_fmt,
                      const ShapeVector &host_shape, TypeId host_type, size_t slot, bool keep_prev) const override;
@@ -58,7 +58,7 @@ class AscendDeviceAddress : public DeviceAddress {
                                                         mindspore::TypeId type, void *host_ptr) const;
   void SyncStream() const;
 
-  void LaunchTransData(kernel::KernelModPtr kernel_mod_ptr, void *output_address_ptr, size_t output_size,
+  void LaunchTransData(const kernel::KernelModPtr &kernel_mod_ptr, void *output_address_ptr, size_t output_size,
                        const std::vector<size_t> &workspace_size_list) const;
   std::vector<size_t> GetDeviceShape(std::vector<size_t> *host_shape) const;
   std::vector<size_t> GetWorkspaceSizeList(const nlohmann::json &kernel_json) const;

@@ -160,7 +160,7 @@ union PrimitiveType {
     SpaceToBatch,
     SpaceToBatchND,
     SpaceToDepth,
-    SparseSoftmaxCrossEntropy,
+    SparseSoftmaxCrossEntropyWithLogits,
     SparseToDense,
     Split,
     Sqrt,
@@ -201,6 +201,16 @@ union PrimitiveType {
     LinSpace,
     UniformReal,
     AbsGrad,
+    RsqrtGrad,
+    SqrtGrad,
+    LayerNormGrad,
+    ResizeGrad,
+    Splice,
+    LogSoftmax,
+    Call,
+    Custom,
+    CumSum,
+    SplitWithOverlap,
 }
 
 table Abs {
@@ -418,6 +428,7 @@ table Conv2dTransposeFusion {
     in_channel: long;
     out_channel: long;
     activation_type: ActivationType = 0;
+    output_paddings: [long];
 }
 
 table Cos {
@@ -904,8 +915,8 @@ table SpaceToDepth {
     format: Format;
 }
 
-table SparseSoftmaxCrossEntropy {
-    grad: bool;
+table SparseSoftmaxCrossEntropyWithLogits {
+    is_grad: bool;
 }
 
 table SparseToDense {
@@ -1033,28 +1044,24 @@ table Size {
 }
 
 table RandomStandardNormal {
-    seed : int;
-    seed2 : int;
+    seed: long;
+    seed2: long;
 }
 
 table CropAndResize {
-    method : ResizeMethod;
-    extrapolation_value : float;
-}
-
-table StridedSliceGrad {
-    begin_mask: int;
-    end_mask: int;
-    ellipsis_mask: int;
-    new_axis_mask: int;
-    shrink_axis_mask: int;
-    begin: [int];
-    end: [int];
-    stride: [int];
-    isScale: [int];
+    method: ResizeMethod;
+    extrapolation_value: float;
 }
 
 table Erf {
+}
+
+table StridedSliceGrad {
+    begin_mask: long;
+    end_mask: long;
+    ellipsis_mask: long;
+    new_axis_mask: long;
+    shrink_axis_mask: long;
 }
 
 table IsFinite {
@@ -1064,8 +1071,59 @@ table LinSpace {
 }
 
 table UniformReal {
-    seed : int;
-    seed2 : int;
+    seed: long;
+    seed2: long;
 }
+
 table AbsGrad {
+}
+
+table RsqrtGrad {
+}
+
+table SqrtGrad {
+}
+
+table LayerNormGrad {
+    begin_norm_axis: long;
+    begin_params_axis: long;
+}
+
+table ResizeGrad {
+    method: ResizeMethod;
+    align_corners: bool;
+}
+
+table Splice {
+    context: [long];
+    forward_indexes: [long];
+    output_dim: long;
+}
+
+table LogSoftmax {
+    axis: long;
+}
+
+table Call {
+}
+
+table CumSum {
+    exclusive: bool;
+    reverse: bool;
+}
+
+table Custom {
+    type: string;
+    attr: [Attribute];
+}
+
+table SplitWithOverlap {
+    number_split: long;
+    ratio: [long];
+    extend_top: [long];
+    extend_bottom: [long];
+    split_dim: long;
+    stride: long;
+    pad_top: long;
+    trans_format: bool = false;
 }

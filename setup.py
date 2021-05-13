@@ -40,7 +40,6 @@ def _read_file(filename):
 
 
 readme = _read_file('README.md')
-release = _read_file('RELEASE.md')
 
 
 def _write_version(file):
@@ -109,14 +108,14 @@ def build_dependencies():
 build_dependencies()
 
 required_package = [
-    'numpy >= 1.17.0, <= 1.17.5',
+    'numpy >= 1.17.0',
     'protobuf >= 3.8.0',
     'asttokens >= 1.1.13',
     'pillow >= 6.2.0',
-    'scipy >= 1.5.3',
+    'scipy >= 1.5.2',
     'easydict >= 1.9',
     'sympy >= 1.4',
-    'cffi >= 1.13.2',
+    'cffi >= 1.12.3',
     'wheel >= 0.32.0',
     'decorator >= 4.4.0',
     'setuptools >= 40.8.0',
@@ -180,7 +179,7 @@ class BuildPy(build_py):
         super().run()
         mindspore_dir = os.path.join(pkg_dir, 'build', 'lib', 'mindspore')
         update_permissions(mindspore_dir)
-        mindspore_dir = os.path.join(pkg_dir, 'build', 'lib', 'akg')
+        mindspore_dir = os.path.join(pkg_dir, 'build', 'lib', 'mindspore', '_akg')
         update_permissions(mindspore_dir)
 
 
@@ -190,14 +189,14 @@ setup(
     author='The MindSpore Authors',
     author_email='contact@mindspore.cn',
     url='https://www.mindspore.cn',
-    download_url='https://gitee.com/mindspore/mindspore/tags',
+    download_url='https://github.com/mindspore-ai/mindspore/tags',
     project_urls={
-        'Sources': 'https://gitee.com/mindspore/mindspore',
-        'Issue Tracker': 'https://gitee.com/mindspore/mindspore/issues',
+        'Sources': 'https://github.com/mindspore-ai/mindspore',
+        'Issue Tracker': 'https://github.com/mindspore-ai/mindspore/issues',
     },
     description='MindSpore is a new open source deep learning training/inference '
     'framework that could be used for mobile, edge and cloud scenarios.',
-    long_description="\n\n".join([readme, release]),
+    long_description=readme,
     long_description_content_type="text/markdown",
     packages=find_packages(),
     package_data=package_data,

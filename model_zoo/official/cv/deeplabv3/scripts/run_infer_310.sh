@@ -15,7 +15,7 @@
 # ============================================================================
 
 if [[ $# -lt 4 || $# -gt 5 ]]; then
-    echo "Usage: sh run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [DATA_ROOT] [DATA_LIST] [DEVICE_ID]
+    echo "Usage: bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [DATA_ROOT] [DATA_LIST] [DEVICE_ID]
     DEVICE_ID is optional, it can be set by environment variable device_id, otherwise the value is zero"
 exit 1
 fi
@@ -60,16 +60,13 @@ fi
 
 function compile_app()
 {
-    cd ../ascend310_infer/src
-    if [ -f "Makefile" ]; then
-        make clean
-    fi
+    cd ../ascend310_infer || exit
     bash build.sh &> build.log
 }
 
 function infer()
 {
-    cd -
+    cd - || exit
     if [ -d result_Files ]; then
         rm -rf ./result_Files
     fi
@@ -78,7 +75,7 @@ function infer()
     fi
     mkdir result_Files
     mkdir time_Result
-    ../ascend310_infer/src/main --mindir_path=$model --dataset_path=$data_path --device_id=$device_id &> infer.log
+    ../ascend310_infer/out/main --mindir_path=$model --dataset_path=$data_path --device_id=$device_id --fusion_switch_path=../ascend310_infer/fusion_switch.cfg &> infer.log
 }
 
 function cal_acc()

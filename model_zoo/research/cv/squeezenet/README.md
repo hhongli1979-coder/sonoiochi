@@ -63,7 +63,7 @@ For FP16 operators, if the input data type is FP32, the backend of MindSpore wil
 # [Environment Requirements](#contents)
 
 - Hardware（Ascend/GPU）
-    - Prepare hardware environment with Ascend or GPU processor. If you want to try Ascend  , please send the [application form](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) to ascend@huawei.com. Once approved, you can get the resources. Squeezenet training on GPU performs badly now, and it is still in research.
+    - Prepare hardware environment with Ascend or GPU processor. Squeezenet training on GPU performs not well now, and it is still in research.
 - Framework
     - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
@@ -74,7 +74,7 @@ For FP16 operators, if the input data type is FP32, the backend of MindSpore wil
 
 After installing MindSpore via the official website, you can start training and evaluation as follows:
 
-- runing on Ascend
+- running on Ascend
 
   ```bash
   # distributed training
@@ -363,7 +363,7 @@ result: {'top_1_accuracy': 0.6094950384122919, 'top_5_accuracy': 0.8263244238156
 | Parameters                 | Contents                                                      |
 | -------------------------- | ----------------------------------------------------------- |
 | Model Version              | SqueezeNet                                                  |
-| Resource                   | Ascend 910 ；CPU 2.60GHz，192cores；Memory，755G             |
+| Resource                   |Ascend 910; CPU 2.60GHz, 192cores; Memory 755G; OS Euler2.8            |
 | uploaded Date              | 11/06/2020 (month/day/year)                                 |
 | MindSpore Version          | 1.0.1                                                      |
 | Dataset                    | CIFAR-10                                                    |
@@ -383,7 +383,7 @@ result: {'top_1_accuracy': 0.6094950384122919, 'top_5_accuracy': 0.8263244238156
 | Parameters                 | Contents                                                      |
 | -------------------------- | ----------------------------------------------------------- |
 | Model Version              | SqueezeNet                                                  |
-| Resource                   | Ascend 910 ；CPU 2.60GHz，192cores；Memory，755G             |
+| Resource                   | Ascend 910; CPU 2.60GHz, 192cores; Memory 755G; OS Euler2.8                |
 | uploaded Date              | 11/06/2020 (month/day/year)                                 |
 | MindSpore Version          | 1.0.1                                                       |
 | Dataset                    | ImageNet                                                    |
@@ -403,7 +403,7 @@ result: {'top_1_accuracy': 0.6094950384122919, 'top_5_accuracy': 0.8263244238156
 | Parameters                 | Contents                                                    |
 | -------------------------- | ----------------------------------------------------------- |
 | Model Version              | SqueezeNet_Residual                                         |
-| Resource                   | Ascend 910 ；CPU 2.60GHz，192cores；Memory，755G             |
+| Resource                   | Ascend 910; CPU 2.60GHz, 192cores; Memory 755G; OS Euler2.8              |
 | uploaded Date              | 11/06/2020 (month/day/year)                                 |
 | MindSpore Version          | 1.0.1                                                       |
 | Dataset                    | CIFAR-10                                                    |
@@ -423,7 +423,7 @@ result: {'top_1_accuracy': 0.6094950384122919, 'top_5_accuracy': 0.8263244238156
 | Parameters                 | Contents                                                      |
 | -------------------------- | ----------------------------------------------------------- |
 | Model Version              | SqueezeNet_Residual                                         |
-| Resource                   | Ascend 910 ；CPU 2.60GHz，192cores；Memory，755G             |
+| Resource                   | Ascend 910; CPU 2.60GHz, 192cores; Memory 755G; OS Euler2.8           |
 | uploaded Date              | 11/06/2020 (month/day/year)                                 |
 | MindSpore Version          | 1.0.1                                                       |
 | Dataset                    | ImageNet                                                    |
@@ -444,7 +444,7 @@ result: {'top_1_accuracy': 0.6094950384122919, 'top_5_accuracy': 0.8263244238156
 | Parameters          | Contents                      |
 | ------------------- | --------------------------- |
 | Model Version       | SqueezeNet                  |
-| Resource            | Ascend 910                  |
+| Resource            | Ascend 910; OS Euler2.8                     |
 | Uploaded Date       | 11/06/2020 (month/day/year) |
 | MindSpore Version   | 1.0.1                       |
 | Dataset             | CIFAR-10                    |
@@ -457,7 +457,7 @@ result: {'top_1_accuracy': 0.6094950384122919, 'top_5_accuracy': 0.8263244238156
 | Parameters          | Contents                      |
 | ------------------- | --------------------------- |
 | Model Version       | SqueezeNet                  |
-| Resource            | Ascend 910                  |
+| Resource            | Ascend 910; OS Euler2.8                     |
 | Uploaded Date       | 11/06/2020 (month/day/year) |
 | MindSpore Version   | 1.0.1                       |
 | Dataset             | ImageNet                    |
@@ -470,7 +470,7 @@ result: {'top_1_accuracy': 0.6094950384122919, 'top_5_accuracy': 0.8263244238156
 | Parameters          | Contents                      |
 | ------------------- | --------------------------- |
 | Model Version       | SqueezeNet_Residual         |
-| Resource            | Ascend 910                  |
+| Resource            | Ascend 910; OS Euler2.8                     |
 | Uploaded Date       | 11/06/2020 (month/day/year) |
 | MindSpore Version   | 1.0.1                       |
 | Dataset             | CIFAR-10                    |
@@ -483,7 +483,7 @@ result: {'top_1_accuracy': 0.6094950384122919, 'top_5_accuracy': 0.8263244238156
 | Parameters          | Contents                      |
 | ------------------- | --------------------------- |
 | Model Version       | SqueezeNet_Residual         |
-| Resource            | Ascend 910                  |
+| Resource            | Ascend 910; OS Euler2.8                     |
 | Uploaded Date       | 11/06/2020 (month/day/year) |
 | MindSpore Version   | 1.0.1                       |
 | Dataset             | ImageNet                    |

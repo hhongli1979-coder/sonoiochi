@@ -15,8 +15,6 @@
  */
 
 #include "minddata/dataset/text/kernels/wordpiece_tokenizer_op.h"
-#include <algorithm>
-#include <utility>
 
 namespace mindspore {
 namespace dataset {
@@ -128,7 +126,7 @@ Status WordpieceTokenizerOp::Compute(const TensorRow &input, TensorRow *output) 
     uint32_t basic_start = 0;
     std::vector<std::string> temp_tokens;
     if (with_offsets_ && input.size() == 3) {
-      RETURN_IF_NOT_OK(input[1]->GetItemAt<uint32_t>(&basic_start, {count, 0}));
+      RETURN_IF_NOT_OK(input[1]->GetItemAt<uint32_t>(&basic_start, {count}));
     }
     RETURN_IF_NOT_OK(GetTokens(std::string(*iter), basic_start, &temp_tokens, &offsets_start, &offsets_limit));
     out_tokens.insert(out_tokens.end(), temp_tokens.begin(), temp_tokens.end());
@@ -139,7 +137,7 @@ Status WordpieceTokenizerOp::Compute(const TensorRow &input, TensorRow *output) 
     offsets_start.push_back(0);
     offsets_limit.push_back(0);
   }
-  Tensor::CreateFromVector(out_tokens, &token_tensor);
+  RETURN_IF_NOT_OK(Tensor::CreateFromVector(out_tokens, &token_tensor));
   output->push_back(token_tensor);
   if (with_offsets_) {
     RETURN_IF_NOT_OK(Tensor::CreateFromVector(offsets_start, &offsets_start_tensor));

@@ -83,15 +83,16 @@ class _ThreadLocalInfo(threading.local):
     def __init__(self):
         super(_ThreadLocalInfo, self).__init__()
         self._reserve_class_name_in_scope = True
+        self.debug_runtime = False
 
     @property
     def reserve_class_name_in_scope(self):
-        """Gets whether to save the network class name in the scope."""
+        """Get whether to save the network class name in the scope."""
         return self._reserve_class_name_in_scope
 
     @reserve_class_name_in_scope.setter
     def reserve_class_name_in_scope(self, reserve_class_name_in_scope):
-        """Sets whether to save the network class name in the scope."""
+        """Set whether to save the network class name in the scope."""
         if not isinstance(reserve_class_name_in_scope, bool):
             raise ValueError(
                 "Set reserve_class_name_in_scope value must be bool!")
@@ -237,7 +238,6 @@ class _Context:
         graph_memory_max_size = _DEVICE_APP_MEMORY_SIZE - int(variable_memory_max_size[:-2])
         graph_memory_max_size_ = str(graph_memory_max_size) + " * 1024 * 1024 * 1024"
         self.set_param(ms_ctx_param.variable_memory_max_size, variable_memory_max_size_)
-        # pylint: disable=protected-access
         self.set_param(ms_ctx_param._graph_memory_max_size, graph_memory_max_size_)
 
     def set_max_device_memory(self, max_device_memory):
@@ -295,12 +295,12 @@ class _Context:
 
     @property
     def reserve_class_name_in_scope(self):
-        """Gets whether to save the network class name in the scope."""
+        """Get whether to save the network class name in the scope."""
         return self._thread_local_info.reserve_class_name_in_scope
 
     @reserve_class_name_in_scope.setter
     def reserve_class_name_in_scope(self, reserve_class_name_in_scope):
-        """Sets whether to save the network class name in the scope."""
+        """Set whether to save the network class name in the scope."""
         self._thread_local_info.reserve_class_name_in_scope = reserve_class_name_in_scope
 
     @property
@@ -344,7 +344,7 @@ def _context():
 @args_type_check(device_num=int, global_rank=int, gradients_mean=bool, gradient_fp32_sync=bool, parallel_mode=str,
                  auto_parallel_search_mode=str, parameter_broadcast=bool, strategy_ckpt_load_file=str,
                  strategy_ckpt_save_file=str, full_batch=bool, enable_parallel_optimizer=bool,
-                 all_reduce_fusion_config=list, pipeline_stages=int)
+                 all_reduce_fusion_config=list, pipeline_stages=int, grad_accumulation_step=int)
 def set_auto_parallel_context(**kwargs):
     r"""
     Set auto parallel context, which is valid only for Ascend and GPU target.
@@ -371,6 +371,7 @@ def set_auto_parallel_context(**kwargs):
     all_reduce_fusion_config     strategy_ckpt_save_file
     enable_parallel_optimizer    full_batch
                \                 pipeline_stages
+               \                 grad_accumulation_step
     ===========================  ===========================
 
     Args:
@@ -420,6 +421,8 @@ def set_auto_parallel_context(**kwargs):
                         the devices are distributed alone the pipeline. The total devices will be divided into
                         'pipeline_stags' stages. This currently could only be used when
                         parallel mode semi_auto_parallel is enabled. Default: 1.
+        grad_accumulation_step (int): Set the accumulation steps of gradients in auto and semi auto parallel mode.
+                        This should be a positive int. Default: 1.
 
     Raises:
         ValueError: If input key is not attribute in auto parallel context.
@@ -444,7 +447,7 @@ def set_auto_parallel_context(**kwargs):
 
 def get_auto_parallel_context(attr_key):
     """
-    Gets auto parallel context attribute value according to the key.
+    Get auto parallel context attribute value according to the key.
 
     Args:
         attr_key (str): The key of the attribute.
@@ -485,6 +488,7 @@ def _check_target_specific_cfgs(device, arg_key):
         'enable_dump': ['Ascend'],
         'save_dump_path': ['Ascend'],
         'enable_graph_kernel': ['Ascend', 'GPU'],
+        'graph_kernel_flags': ['Ascend', 'GPU'],
         'enable_reduce_precision': ['Ascend'],
         'enable_profiling': ['Ascend'],
         'profiling_options': ['Ascend'],
@@ -509,13 +513,13 @@ def _check_target_specific_cfgs(device, arg_key):
                  save_dump_path=str, enable_reduce_precision=bool, variable_memory_max_size=str,
                  enable_profiling=bool, profiling_options=str, enable_auto_mixed_precision=bool,
                  enable_graph_kernel=bool, check_bprop=bool, max_device_memory=str, print_file_path=str,
-                 enable_sparse=bool, max_call_depth=int, env_config_path=str)
+                 enable_sparse=bool, max_call_depth=int, env_config_path=str, graph_kernel_flags=str)
 def set_context(**kwargs):
     """
-    Sets context for running environment.
+    Set context for running environment.
 
     Context should be configured before running your program. If there is no configuration,
-    the "Ascend" device target will be used by default. GRAPH_MODE or
+    it will automatic acquisition according to device target by default. GRAPH_MODE or
     PYNATIVE_MODE can be set by `mode` attribute and both modes support all backends, default
     mode is PYNATIVE_MODE.
 
@@ -536,20 +540,20 @@ def set_context(**kwargs):
     ===========================  ===========================  =================
     check_bprop                  print_file_path              max_device_memory
     device_id                    enable_dump                  enable_graph_kernel
-    device_target                save_dump_path
+    device_target                save_dump_path               graph_kernel_flags
     enable_sparse                enable_graph_kernel
     max_call_depth               enable_reduce_precision
     mode                         enable_profiling
     reserve_class_name_in_scope  profiling_options
     save_graphs                  variable_memory_max_size
     save_graphs_path             auto_tune_mode
-    env_config_path
+    env_config_path              graph_kernel_flags
     grad_for_scalar
     ===========================  ===========================  =================
 
     Args:
         mode (int): Running in GRAPH_MODE(0) or PYNATIVE_MODE(1). Default: PYNATIVE_MODE(1).
-        device_target (str): The target device to run, support "Ascend", "GPU", and "CPU". Default: "Ascend".
+        device_target (str): The target device to run, support "Ascend", "GPU", and "CPU".
         device_id (int): ID of the target device, the value must be in [0, device_num_per_host-1],
                     while device_num_per_host should be no more than 4096. Default: 0.
         save_graphs (bool): Whether to save graphs. Default: False.
@@ -562,6 +566,7 @@ def set_context(**kwargs):
             `context.set_context(save_graphs_path="path/to/ir/files"+device_id)`.
         enable_graph_kernel (bool): Whether to enable composition of basic primitives. These primitives would be
             compiled into a fused kernel automatically. Default: False.
+        graph_kernel_flags (str): Set graph_kernel flags.
         reserve_class_name_in_scope (bool) : Whether to save the network class name in the scope. Default: True.
         enable_reduce_precision (bool): Whether to enable precision reduction. Default: True.
         enable_dump (bool): Whether to enable dump. Default: False.
@@ -645,8 +650,8 @@ def set_context(**kwargs):
         >>> context.set_context(mode=context.GRAPH_MODE,
         ...                     device_target="Ascend",device_id=0, save_graphs=True,
         ...                     save_graphs_path="/mindspore")
-        >>> context.set_context(enable_profiling=True, \
-                                profiling_options='{"output":"/home/data/output","training_trace":"on"}')
+        >>> context.set_context(enable_profiling=True,
+        ...                     profiling_options='{"output":"/home/data/output","training_trace":"on"}')
         >>> context.set_context(max_device_memory="3.5GB")
         >>> context.set_context(print_file_path="print.pb")
         >>> context.set_context(max_call_depth=80)
@@ -679,7 +684,8 @@ def set_context(**kwargs):
 
 def get_context(attr_key):
     """
-    Gets context attribute value according to the input key.
+    Get context attribute value according to the input key.
+    If some attribute are not set, it will be automatically obtained.
 
     Args:
         attr_key (str): The key of the attribute.
@@ -734,16 +740,14 @@ def set_ps_context(**kwargs):
         Some other environment variables should also be set for parameter server training mode.
         These environment variables are listed below:
 
-        .. code-block::
-
-            MS_SERVER_NUM  # Server number
-            MS_WORKER_NUM  # Worker number
-            MS_SCHED_HOST  # Scheduler IP address
-            MS_SCHED_PORT  # Scheduler port
-            MS_ROLE        # The role of this process:
-                           # MS_SCHED represents the scheduler,
-                           # MS_WORKER represents the worker,
-                           # MS_PSERVER represents the Server
+        MS_SERVER_NUM  # Server number
+        MS_WORKER_NUM  # Worker number
+        MS_SCHED_HOST  # Scheduler IP address
+        MS_SCHED_PORT  # Scheduler port
+        MS_ROLE        # The role of this process:
+        MS_SCHED       #represents the scheduler,
+        MS_WORKER      #represents the worker,
+        MS_PSERVER     #represents the Server
 
 
     Args:

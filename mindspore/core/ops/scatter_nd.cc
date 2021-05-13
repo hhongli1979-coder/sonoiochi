@@ -29,10 +29,8 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   for (const auto &shape : shape_value_element) {
     CheckAndConvertUtils::CheckInteger("shape value", shape, kGreaterThan, 0, "ScatterNd");
   }
-  auto indices_shape =
-    CheckAndConvertUtils::ConvertShapePtrToShape("indices_shape", input_args[0]->BuildShape(), "ScatterNd");
-  auto update_shape =
-    CheckAndConvertUtils::ConvertShapePtrToShape("update_shape", input_args[1]->BuildShape(), "ScatterNd");
+  auto indices_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
+  auto update_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
   CheckAndConvertUtils::CheckInteger("indices_shape[0] and update_shape[0]", indices_shape[0], kEqual, update_shape[0],
                                      "ScatterNd");
   return std::make_shared<abstract::Shape>(shape_value_element);
@@ -42,11 +40,11 @@ TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
-  const std::set<TypeId> indices_valid_types = {kNumberTypeInt32, kNumberTypeInt64};
-  const std::set<TypePtr> update_valid_types = {TypeIdToType(kObjectTypeTensorType)};
+  const std::set<TypePtr> indices_valid_types = {kInt32, kInt64};
+  const std::set<TypePtr> update_valid_types = {kTensorType};
   auto indices_type = input_args[0]->BuildType();
   auto update_type = input_args[1]->BuildType();
-  CheckAndConvertUtils::CheckSubClass("update type", update_type, update_valid_types, prim->name());
+  CheckAndConvertUtils::CheckTypeValid("update type", update_type, update_valid_types, prim->name());
   CheckAndConvertUtils::CheckTensorTypeValid("indices type", indices_type, indices_valid_types, prim->name());
   return input_args[1]->BuildType();
 }

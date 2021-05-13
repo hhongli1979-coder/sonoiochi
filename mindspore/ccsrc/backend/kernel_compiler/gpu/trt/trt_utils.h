@@ -28,6 +28,8 @@
 #include "utils/log_adapter.h"
 #include "utils/singleton.h"
 #include "utils/convert_utils_base.h"
+#include "utils/shape_utils.h"
+#include "ir/dtype/type.h"
 
 namespace mindspore {
 class TrtUtils {
@@ -36,7 +38,7 @@ class TrtUtils {
     static std::map<nvinfer1::DataType, TypeId> type_list = {{nvinfer1::DataType::kFLOAT, TypeId::kNumberTypeFloat32},
                                                              {nvinfer1::DataType::kHALF, TypeId::kNumberTypeFloat16},
                                                              {nvinfer1::DataType::kINT8, TypeId::kNumberTypeInt8},
-                                                             {nvinfer1::DataType::kINT32, TypeId::kNumberTypeInt}};
+                                                             {nvinfer1::DataType::kINT32, TypeId::kNumberTypeInt32}};
 
     auto iter = type_list.find(trt_dtype);
     if (iter == type_list.end()) {
@@ -49,7 +51,8 @@ class TrtUtils {
     static std::map<TypeId, nvinfer1::DataType> type_list = {{TypeId::kNumberTypeFloat32, nvinfer1::DataType::kFLOAT},
                                                              {TypeId::kNumberTypeFloat16, nvinfer1::DataType::kHALF},
                                                              {TypeId::kNumberTypeInt8, nvinfer1::DataType::kINT8},
-                                                             {TypeId::kNumberTypeInt, nvinfer1::DataType::kINT32}};
+                                                             {TypeId::kNumberTypeInt, nvinfer1::DataType::kINT32},
+                                                             {TypeId::kNumberTypeInt32, nvinfer1::DataType::kINT32}};
     auto iter = type_list.find(ms_dtype);
     if (iter == type_list.end()) {
       MS_LOG(EXCEPTION) << "data type not support: " << ms_dtype;
@@ -67,7 +70,7 @@ class TrtUtils {
     return trt_dims;
   }
 
-  static nvinfer1::Dims TrtDimsToMsDims(const ShapeVector &ms_shape, bool ignore_batch_dim = false) {
+  static nvinfer1::Dims MsDimsToTrtDims(const ShapeVector &ms_shape, bool ignore_batch_dim = false) {
     nvinfer1::Dims trt_dims;
     size_t offset = ignore_batch_dim ? 1 : 0;
     for (size_t i = offset; i < ms_shape.size(); ++i) {
@@ -106,6 +109,7 @@ class TrtLogger : public nvinfer1::ILogger {
   // Redirect Tensor-RT inner log to GLOG
   void log(Severity severity, const char *msg) override {
 #ifdef USE_GLOG
+#define google mindspore_private
     static std::map<Severity, std::tuple<MsLogLevel, int, std::string>> logger_map = {
       {Severity::kVERBOSE, {MsLogLevel::DEBUG, google::GLOG_INFO, "VERBOSE"}},
       {Severity::kINFO, {MsLogLevel::INFO, google::GLOG_INFO, "INFO"}},
@@ -127,6 +131,7 @@ class TrtLogger : public nvinfer1::ILogger {
 
     google::LogMessage("", 0, std::get<1>(level)).stream()
       << "[TensorRT " << std::get<2>(level) << "] " << msg << std::endl;
+#undef google
 #endif  // USE_GLOG
   }
 

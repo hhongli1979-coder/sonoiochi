@@ -20,7 +20,7 @@ from mindspore import context
 from ..._checkparam import Validator as validator
 from ..._checkparam import Rel
 from ...common import dtype as mstype
-from ..primitive import prim_attr_register, PrimitiveWithInfer
+from ..primitive import prim_attr_register, Primitive, PrimitiveWithInfer
 
 
 def _check_mode(class_name):
@@ -50,7 +50,7 @@ def _check_summary_param(name, value, class_name):
 SUMMARY_RETURN_VALUE = {'dtype': mstype.int32, 'shape': [1], 'value': None}
 
 
-class ScalarSummary(PrimitiveWithInfer):
+class ScalarSummary(Primitive):
     """
     Outputs a scalar to a protocol buffer through a scalar summary operator.
 
@@ -58,10 +58,18 @@ class ScalarSummary(PrimitiveWithInfer):
         - **name** (str) - The name of the input variable, it must not be an empty string.
         - **value** (Tensor) - The value of scalar, and the shape of value must be [] or [1].
 
+    Raises:
+        TypeError: If `name` is not a str.
+        TypeError: If `value` is not a Tensor.
+
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.nn as nn
+        >>> import mindspore.ops as ops
+        >>>
+        >>>
         >>> class SummaryDemo(nn.Cell):
         ...     def __init__(self,):
         ...         super(SummaryDemo, self).__init__()
@@ -81,17 +89,6 @@ class ScalarSummary(PrimitiveWithInfer):
         """init"""
         self.add_prim_attr("side_effect_io", True)
 
-    def __infer__(self, name, value):
-        _check_summary_param(name, value, self.__class__.__name__)
-
-        v_shape = value['shape']
-        # In the summary, the value whose shape is [1] is also considered as a scalar.
-        if v_shape and v_shape != [1]:
-            raise ValueError(f"For 'value' the type should be scalar, "
-                             f"shape should be [] or [1] in {self.__class__.__name__}, but got {v_shape}.")
-
-        return SUMMARY_RETURN_VALUE
-
 
 class ImageSummary(PrimitiveWithInfer):
     """
@@ -101,10 +98,19 @@ class ImageSummary(PrimitiveWithInfer):
         - **name** (str) - The name of the input variable, it must not be an empty string.
         - **value** (Tensor) - The value of image, the rank of tensor must be 4.
 
+    Raises:
+        TypeError: If `name` is not a str.
+        TypeError: If `value` is not a Tensor.
+
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+
+        >>> import mindspore.nn as nn
+        >>> import mindspore.ops as ops
+        >>>
+        >>>
         >>> class Net(nn.Cell):
         ...     def __init__(self):
         ...         super(Net, self).__init__()
@@ -135,7 +141,7 @@ class ImageSummary(PrimitiveWithInfer):
         return SUMMARY_RETURN_VALUE
 
 
-class TensorSummary(PrimitiveWithInfer):
+class TensorSummary(Primitive):
     """
     Outputs a tensor to a protocol buffer through a tensor summary operator.
 
@@ -143,10 +149,18 @@ class TensorSummary(PrimitiveWithInfer):
         - **name** (str) - The name of the input variable.
         - **value** (Tensor) - The value of tensor, and the rank of tensor must be greater than 0.
 
+    Raises:
+        TypeError: If `name` is not a str.
+        TypeError: If `value` is not a Tensor.
+
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.nn as nn
+        >>> import mindspore.ops as ops
+        >>>
+        >>>
         >>> class SummaryDemo(nn.Cell):
         ...     def __init__(self,):
         ...         super(SummaryDemo, self).__init__()
@@ -166,17 +180,6 @@ class TensorSummary(PrimitiveWithInfer):
         """init"""
         self.add_prim_attr("side_effect_io", True)
 
-    def __infer__(self, name, value):
-        _check_summary_param(name, value, self.__class__.__name__)
-
-        v_shape = value['shape']
-        # In the summary, the value whose shape is [] is not considered as a tensor.
-        if not v_shape:
-            raise ValueError(f"For 'value' the type should be tensor in {self.__class__.__name__}, "
-                             f"shape should not be [].")
-
-        return SUMMARY_RETURN_VALUE
-
 
 class HistogramSummary(PrimitiveWithInfer):
     """
@@ -186,10 +189,18 @@ class HistogramSummary(PrimitiveWithInfer):
         - **name** (str) - The name of the input variable.
         - **value** (Tensor) - The value of tensor, and the rank of tensor must be greater than 0.
 
+    Raises:
+        TypeError: If `name` is not a str.
+        TypeError: If `value` is not a Tensor.
+
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.nn as nn
+        >>> import mindspore.ops as ops
+        >>>
+        >>>
         >>> class SummaryDemo(nn.Cell):
         ...     def __init__(self,):
         ...         super(SummaryDemo, self).__init__()
@@ -233,6 +244,9 @@ class InsertGradientOf(PrimitiveWithInfer):
 
     Outputs:
         Tensor, returns `input_x` directly. `InsertGradientOf` does not affect the forward result.
+
+    Raises:
+        TypeError: If `f` is not a function of mindspore.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -299,6 +313,10 @@ class HookBackward(PrimitiveWithInfer):
     Inputs:
         - **inputs** (Tensor) - The variable to hook.
 
+    Raises:
+        TypeError: If `inputs` are not a Tensor.
+        TypeError: If `hook_fn` is not a function of python.
+
     Examples:
         >>> def hook_fn(grad_out):
         ...     print(grad_out)
@@ -344,13 +362,15 @@ class Print(PrimitiveWithInfer):
 
     Note:
         In pynative mode, please use python print function.
-        In graph mode, the bool, int, float, tuple, and list would be converted into Tensor to print,
+        In graph mode, the bool, int and float would be converted into Tensor to print,
         str remains unchanged.
-        In GPU, all input elements should be the same type and string is not supported.
 
     Inputs:
-        - **input_x** (Union[Tensor, bool, int, float, str, tuple, list]) - The graph node to attach to.
-          Supports multiple inputs which are separated by ','. GPU does not support string as an input.
+        - **input_x** (Union[Tensor, bool, int, float, str]) - The graph node to attach to.
+          Supports multiple inputs which are separated by ','.
+
+    Raises:
+        TypeError: If `input_x` is not one of the following: Tensor, bool, int, float, str.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
@@ -390,12 +410,9 @@ class Print(PrimitiveWithInfer):
     def infer_dtype(self, *inputs):
         # check argument types except the last one (io state).
         for ele in inputs[:-1]:
-            if isinstance(ele, (tuple, list)):
-                self.infer_dtype(*ele)
-            else:
-                validator.check_subclass("input", ele,
-                                         [mstype.tensor, mstype.int_, mstype.float_, mstype.bool_, mstype.string],
-                                         self.name)
+            validator.check_subclass("input", ele,
+                                     [mstype.tensor, mstype.int_, mstype.float_, mstype.bool_, mstype.string],
+                                     self.name)
         return mstype.int32
 
 
@@ -410,6 +427,11 @@ class Assert(PrimitiveWithInfer):
     Inputs:
         - **condition** [Union[Tensor[bool], bool]] - The condition to evaluate.
         - **input_data** (Union(tuple[Tensor], list[Tensor])) - The tensors to print out when condition is false.
+
+    Raises:
+        TypeError: If `summarize` is not an int.
+        TypeError: If `condition` is neither a Tensor nor a bool.
+        TypeError: If `input_data` is neither a tuple nor a list.
 
     Examples:
         >>> class AssertDemo(nn.Cell):

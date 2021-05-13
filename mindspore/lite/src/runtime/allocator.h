@@ -25,7 +25,8 @@
 #include <unordered_map>
 #include <unordered_set>
 
-namespace mindspore::lite {
+namespace mindspore {
+
 struct AllocatorContext {
   int shiftFactor;
   bool lockFlag;
@@ -57,6 +58,7 @@ class DefaultAllocator : public Allocator {
  private:
   void Lock();
   void UnLock();
+  bool ReuseMemory(size_t free_size, size_t size);
   struct MemBuf {
     size_t size;
     void *buf;
@@ -68,13 +70,13 @@ class DefaultAllocator : public Allocator {
   std::unordered_map<void *, MemBuf *> allocatedList_;
   std::multimap<size_t, MemBuf *> freeList_;
   // 6 is empirical value
-  int shiftFactor_ = 6;
-  bool lockFlag_ = false;
+  unsigned shiftFactor_ = 6;
+  bool lockFlag_ = true;
 };
 
 constexpr int64_t MAX_MALLOC_SIZE = static_cast<size_t>(2000) * 1024 * 1024;
 constexpr int64_t MAX_THREAD_POOL_SIZE = static_cast<size_t>(3000) * 1024 * 1024;
 
-}  // namespace mindspore::lite
+}  // namespace mindspore
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_ALLOCATOR_H_

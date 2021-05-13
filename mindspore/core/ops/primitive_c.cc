@@ -22,8 +22,8 @@
 namespace mindspore {
 namespace ops {
 void PrimitiveC::InitIOName(const std::vector<std::string> &inputs_name, const std::vector<std::string> &outputs_name) {
-  this->AddAttr("input_names", MakeValue(inputs_name));
-  this->AddAttr("output_names", MakeValue(outputs_name));
+  (void)this->AddAttr("input_names", MakeValue(inputs_name));
+  (void)this->AddAttr("output_names", MakeValue(outputs_name));
 }
 
 AbstractBasePtr PrimitiveC::Infer(const AbstractBasePtrList &abstract_list) {
@@ -32,7 +32,7 @@ AbstractBasePtr PrimitiveC::Infer(const AbstractBasePtrList &abstract_list) {
   if (iter == infer_map.end()) {
     MS_EXCEPTION(NotExistsError) << "Cannot find the " << this->name() << "infer function in the infer map!";
   }
-  auto infer_function = iter->second.impl_;
+  auto infer_function = iter->second.infer_shape_impl_;
   return infer_function(nullptr, shared_from_base<Primitive>(), abstract_list);
 }
 
@@ -43,6 +43,5 @@ OpPrimCRegister &OpPrimCRegister::GetInstance() {
 
 std::map<std::string, OpPrimCDefineFunc> OpPrimCRegister::GetPrimCMap() { return op_primc_fns_; }
 void OpPrimCRegister::SetPrimCMap(const std::string &kname, const OpPrimCDefineFunc &fn) { op_primc_fns_[kname] = fn; }
-
 }  // namespace ops
 }  // namespace mindspore

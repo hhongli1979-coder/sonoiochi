@@ -79,8 +79,8 @@ bool CheckHostCacheParamSize(const ParamSet &parameter_cache_enable_set) {
     cache_size = tmp_cache_size;
     host_size = tmp_host_size;
   }
-  if (cache_size >= host_size) {
-    MS_LOG(WARNING) << "vocab_cache_size >= vocab_size, there is no need use cache.";
+  if (cache_size > host_size) {
+    MS_LOG(WARNING) << "vocab_cache_size > vocab_size, there is no need use cache.";
     return false;
   }
   return true;
@@ -145,7 +145,7 @@ void MemCopyFromHostToCache(void *hashmap_addr, void *host_addr, void *cache_add
   auto cache_data = static_cast<char *>(cache_addr);
   auto hashmap_data = static_cast<HashmapEntry<T> *>(hashmap_addr);
   // default param type float
-  size_t param_type_size = 4;
+  const size_t param_type_size = 4;
   size_t single_col_bytes = param_type_size * col_size;
   for (size_t i = 0; i < hashmap_size; ++i) {
     if (!hashmap_data[i].IsEmpty()) {
@@ -263,8 +263,6 @@ AnfNodePtr InitHashMap(const FuncGraphPtr &func_graph, const int64_t host_size, 
 AnfNodePtr InitStep(const FuncGraphPtr &func_graph, TypeId type_id) {
   std::vector<int64_t> host_shape{1};
   auto new_tensor = std::make_shared<tensor::Tensor>(type_id, host_shape);
-  auto step_data = static_cast<int64_t *>(new_tensor->data_c());
-  step_data[0] = 0;
   ParamInfoPtr new_param_info = std::make_shared<ParamInfo>();
   std::string step_name = "cache_step";
   new_param_info->set_name(step_name);
@@ -362,7 +360,7 @@ void CreateTupleGetItems(const FuncGraphPtr &func_graph, const AnfNodePtr &input
 
 AnfNodePtr CreateEmbeddingLookup(const FuncGraphPtr &graph, AnfNodePtr params, AnfNodePtr indices) {
   MS_EXCEPTION_IF_NULL(graph);
-  PrimitivePtr emb_lookup_primitive = prim::kPrimEmbeddingLookup;
+  PrimitivePtr emb_lookup_primitive = std::make_shared<Primitive>(kEmbeddingLookupOpName);
   emb_lookup_primitive->set_attr(kAttrPrimitiveTarget, MakeValue("CPU"));
   emb_lookup_primitive->set_attr(kAttrOffset, MakeValue<int64_t>(0));
   std::vector<AnfNodePtr> emb_lookup_nodes{NewValueNode(emb_lookup_primitive), params, indices};
@@ -373,7 +371,7 @@ AnfNodePtr CreateEmbeddingLookup(const FuncGraphPtr &graph, AnfNodePtr params, A
 AnfNodePtr CreateCacheSwapTable(const FuncGraphPtr &graph, ParameterPtr cache_table, AnfNodePtr swap_cache_idx,
                                 AnfNodePtr miss_value) {
   MS_EXCEPTION_IF_NULL(graph);
-  PrimitivePtr cache_swap_table_primitive = prim::kPrimCacheSwapTable;
+  PrimitivePtr cache_swap_table_primitive = std::make_shared<Primitive>(kCacheSwapTableOpName);
   std::vector<AnfNodePtr> cache_swap_table_nodes{NewValueNode(cache_swap_table_primitive), cache_table, swap_cache_idx,
                                                  miss_value};
   auto cache_swap_table = graph->NewCNode(cache_swap_table_nodes);
@@ -383,7 +381,7 @@ AnfNodePtr CreateCacheSwapTable(const FuncGraphPtr &graph, ParameterPtr cache_ta
 AnfNodePtr CreateUpdateCache(const FuncGraphPtr &graph, ParameterPtr params, AnfNodePtr old_emb_idx,
                              AnfNodePtr old_value) {
   MS_EXCEPTION_IF_NULL(graph);
-  PrimitivePtr update_cache_primitive = prim::kPrimUpdateCache;
+  PrimitivePtr update_cache_primitive = std::make_shared<Primitive>(kUpdateCacheOpName);
   update_cache_primitive->set_attr(kAttrPrimitiveTarget, MakeValue("CPU"));
 
   auto params_ori_shp = params->Shape();
@@ -444,7 +442,8 @@ CNodePtrList FindSparseGatherV2WithCache(const CNodePtrList &cnodes, const Param
   size_t cnodes_size = cnodes.size();
   CNodePtrList sparse_gather_v2_with_cache;
   for (size_t i = 0; i < cnodes_size; ++i) {
-    if (IsPrimitiveCNode(cnodes[i], prim::kPrimSparseGatherV2)) {
+    if (IsPrimitiveCNode(cnodes[i], prim::kPrimSparseGatherV2) ||
+        IsPrimitiveCNode(cnodes[i], prim::kPrimEmbeddingLookup)) {
       auto load_node = cnodes[i]->input(1);
       if (IsPrimitiveCNode(load_node, prim::kPrimCast)) {
         load_node = load_node->cast<CNodePtr>()->input(1);
@@ -453,6 +452,8 @@ CNodePtrList FindSparseGatherV2WithCache(const CNodePtrList &cnodes, const Param
         auto param_node = load_node->cast<CNodePtr>()->input(1)->cast<ParameterPtr>();
         if (param_set.find(param_node) != param_set.end()) {
           sparse_gather_v2_with_cache.push_back(cnodes[i]);
+        } else {
+          MS_LOG(EXCEPTION) << "EmbeddingLookup can't not support cache and no cache in the same graph.";
         }
       }
     }
@@ -710,6 +711,11 @@ void AddCacheEmbedding(const FuncGraphPtr &graph, bool is_pipe) {
   }
   if (!CheckHostCacheParamSize(param_cache_enable_set)) {
     return;
+  }
+  for (auto &node : cnodes) {
+    if (IsPrimitiveCNode(node, prim::kPrimNPUAllocFloatStatus)) {
+      MS_LOG(EXCEPTION) << "Cache embedding haven't support loss scale yet.";
+    }
   }
   auto unique_cache_enable = FindUniqueCacheEnable(cnodes);
   if (unique_cache_enable.empty()) {

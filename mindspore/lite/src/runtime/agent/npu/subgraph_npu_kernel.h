@@ -18,22 +18,26 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_AGENT_SUBGRAPH_NPU_KERNEL_H_
 #include <vector>
 #include <string>
+#include <memory>
 #include "include/hiai_ir_build.h"
 #include "src/sub_graph_kernel.h"
 #include "src/runtime/agent/npu/npu_executor.h"
 #include "include/graph/op/all_ops.h"
+#ifdef SUPPORT_NPU
+#include "src/runtime/agent/npu/npu_manager.h"
+#endif
 
 namespace mindspore::kernel {
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 class SubGraphNpuKernel : public SubGraphKernel {
  public:
-  SubGraphNpuKernel(const std::vector<lite::Tensor *> &inputs, const std::vector<lite::Tensor *> &outputs,
-                    const std::vector<kernel::LiteKernel *> &inKernels,
+  SubGraphNpuKernel(const std::vector<kernel::LiteKernel *> &inKernels,
                     const std::vector<kernel::LiteKernel *> &outKernels, const std::vector<kernel::LiteKernel *> &nodes,
-                    const lite::InnerContext *ctx = nullptr)
-      : SubGraphKernel(inputs, outputs, inKernels, outKernels, nodes, ctx) {
+                    Kernel *kernel, lite::NPUManager *npu_manager = nullptr)
+      : SubGraphKernel(inKernels, outKernels, nodes, kernel), npu_manager_(npu_manager) {
     subgraph_type_ = kNpuSubGraph;
+    desc_.arch = kernel::KERNEL_ARCH::kNPU;
   }
 
   ~SubGraphNpuKernel() override;
@@ -42,13 +46,9 @@ class SubGraphNpuKernel : public SubGraphKernel {
 
   int Prepare() override;
 
-  int PreProcess() override { return RET_OK; }
+  int Execute() override;
 
-  int Run() override;
-
-  int Run(const KernelCallBack &before, const KernelCallBack &after) override { return this->Run(); }
-
-  int PostProcess() override { return RET_OK; }
+  int Execute(const KernelCallBack &before, const KernelCallBack &after) override { return this->Execute(); }
 
   int ReSize() override {
     MS_LOG(ERROR) << "NPU does not support the resize function temporarily.";
@@ -56,7 +56,7 @@ class SubGraphNpuKernel : public SubGraphKernel {
   }
 
  private:
-  domi::ModelBufferData *BuildIRModel();
+  std::shared_ptr<domi::ModelBufferData> BuildIRModel();
 
   int BuildNPUInputOp();
 
@@ -71,11 +71,15 @@ class SubGraphNpuKernel : public SubGraphKernel {
  private:
   bool is_compiled_ = false;
 
+  lite::NPUManager *npu_manager_ = nullptr;
+
   std::vector<ge::Operator> subgraph_input_op_;
 
   std::vector<ge::Operator> subgraph_output_op_;
 
   std::vector<lite::Tensor *> out_tensor_sorted_;
+
+  std::vector<ge::Operator *> op_buffer_;
 };
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_AGENT_SUBGRAPH_NPU_KERNEL_H_

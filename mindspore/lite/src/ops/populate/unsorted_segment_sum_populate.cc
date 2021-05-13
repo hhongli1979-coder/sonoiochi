@@ -14,22 +14,25 @@
  * limitations under the License.
  */
 #include "src/ops/populate/populate_register.h"
+using mindspore::schema::PrimitiveType_UnsortedSegmentSum;
 
 namespace mindspore {
 namespace lite {
 OpParameter *PopulateUnsortedSegmentSumParameter(const void *prim) {
-  OpParameter *param = reinterpret_cast<OpParameter *>(malloc(sizeof(OpParameter)));
+  auto primitive = static_cast<const schema::Primitive *>(prim);
+  MS_ASSERT(primitive != nullptr);
+
+  auto *param = reinterpret_cast<OpParameter *>(malloc(sizeof(OpParameter)));
   if (param == nullptr) {
     MS_LOG(ERROR) << "malloc UnsortedSegmentSum Parameter failed.";
     return nullptr;
   }
   memset(param, 0, sizeof(OpParameter));
-  auto primitive = static_cast<const schema::Primitive *>(prim);
+
   param->type_ = primitive->value_type();
-  return param;
+  return reinterpret_cast<OpParameter *>(param);
 }
 
-Registry UnsortedSegmentSumParameterRegistry(schema::PrimitiveType_UnsortedSegmentSum,
-                                             PopulateUnsortedSegmentSumParameter, SCHEMA_CUR);
+REG_POPULATE(PrimitiveType_UnsortedSegmentSum, PopulateUnsortedSegmentSumParameter, SCHEMA_CUR);
 }  // namespace lite
 }  // namespace mindspore

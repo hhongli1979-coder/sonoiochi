@@ -15,11 +15,10 @@
  */
 
 #include "coder/opcoders/base/detection_post_process_base_coder.h"
-
 #include "nnacl/int8/quant_dtype_cast_int8.h"
-
 #include "coder/opcoders/file_collector.h"
 #include "coder/log.h"
+#include "coder/opcoders/parallel.h"
 #include "include/errorcode.h"
 
 namespace mindspore::lite::micro {
@@ -82,9 +81,9 @@ int DetectionPostProcessBaseCoder::AllocateBuffer() {
   MS_CHECK_PTR(params_->decoded_boxes_);
   params_->nms_candidate_ = allocator_->Malloc(kNumberTypeUInt8, num_boxes_ * sizeof(uint8_t), kWorkspace);
   MS_CHECK_PTR(params_->nms_candidate_);
-  params_->selected_ = allocator_->Malloc(kNumberTypeInt, num_boxes_ * sizeof(int), kWorkspace);
+  params_->selected_ = allocator_->Malloc(kNumberTypeInt32, num_boxes_ * sizeof(int), kWorkspace);
   MS_CHECK_PTR(params_->selected_);
-  params_->single_class_indexes_ = allocator_->Malloc(kNumberTypeInt, num_boxes_ * sizeof(int), kWorkspace);
+  params_->single_class_indexes_ = allocator_->Malloc(kNumberTypeInt32, num_boxes_ * sizeof(int), kWorkspace);
   MS_CHECK_PTR(params_->single_class_indexes_);
 
   if (params_->use_regular_nms_) {
@@ -92,13 +91,13 @@ int DetectionPostProcessBaseCoder::AllocateBuffer() {
       allocator_->Malloc(kNumberTypeFloat, (num_boxes_ + params_->max_detections_) * sizeof(float), kWorkspace);
     MS_CHECK_PTR(params_->scores_);
     params_->indexes_ =
-      allocator_->Malloc(kNumberTypeInt, (num_boxes_ + params_->max_detections_) * sizeof(int), kWorkspace);
+      allocator_->Malloc(kNumberTypeInt32, (num_boxes_ + params_->max_detections_) * sizeof(int), kWorkspace);
     MS_CHECK_PTR(params_->indexes_);
     params_->all_class_scores_ =
       allocator_->Malloc(kNumberTypeFloat, (num_boxes_ + params_->max_detections_) * sizeof(float), kWorkspace);
     MS_CHECK_PTR(params_->all_class_scores_);
     params_->all_class_indexes_ =
-      allocator_->Malloc(kNumberTypeInt, (num_boxes_ + params_->max_detections_) * sizeof(int), kWorkspace);
+      allocator_->Malloc(kNumberTypeInt32, (num_boxes_ + params_->max_detections_) * sizeof(int), kWorkspace);
     MS_CHECK_PTR(params_->all_class_indexes_);
   } else {
     params_->scores_ = allocator_->Malloc(kNumberTypeFloat, num_boxes_ * sizeof(float), kWorkspace);
@@ -111,8 +110,16 @@ int DetectionPostProcessBaseCoder::AllocateBuffer() {
 }
 
 int DetectionPostProcessBaseCoder::DoCode(CoderContext *const context) {
-  Collect(context, {"nnacl/detection_post_process_parameter.h", "wrapper/base/detection_post_process_base_wrapper.h"},
-          {"detection_post_process_fp32.c", "detection_post_process_base_wrapper.c"});
+  Collect(context,
+          {
+            "nnacl/detection_post_process_parameter.h",
+            "nnacl/fp32/detection_post_process_fp32.h",
+            "wrapper/base/detection_post_process_base_wrapper.h",
+          },
+          {
+            "detection_post_process_fp32.c",
+            "detection_post_process_base_wrapper.c",
+          });
 
   Serializer code;
   MS_CHECK_RET_CODE(GetInputData(context, &code), "GetInputData failed");
@@ -135,10 +142,9 @@ int DetectionPostProcessBaseCoder::DoCode(CoderContext *const context) {
     code.CodeFunction("DetectionPostProcessRegular", num_boxes_, num_classes_with_bg_, input_scores_, output_boxes,
                       output_classes, output_scores, output_num, "PartialArgSort", "&params");
   } else {
-    int task_id = 0;
     int thread_num = 1;
     code.CodeFunction("NmsMultiClassesFastCore", num_boxes_, num_classes_with_bg_, input_scores_, "PartialArgSort",
-                      "&params", task_id, thread_num);
+                      "&params", kDefaultTaskId, thread_num);
 
     code.CodeFunction("DetectionPostProcessFast", num_boxes_, num_classes_with_bg_, input_scores_,
                       "(float *)(params.decoded_boxes_)", output_boxes, output_classes, output_scores, output_num,

@@ -26,22 +26,12 @@ from mindspore._checkparam import Validator
 from mindspore.train._utils import _make_directory
 from mindspore.train.serialization import save_checkpoint, _save_graph
 from mindspore.parallel._ps_context import _is_role_pserver, _get_ps_mode_rank
+from mindspore.parallel._cell_wrapper import destroy_allgather_cell
 from ._callback import Callback, set_cur_net
 from ...common.tensor import Tensor
 
 _cur_dir = os.getcwd()
 _save_dir = _cur_dir
-
-
-def _check_file_name_prefix(file_name_prefix):
-    """
-    Check file name valid or not.
-
-    File name can't include '/'. This file name naming convention only apply to Linux.
-    """
-    if not isinstance(file_name_prefix, str) or file_name_prefix.find('/') >= 0:
-        return False
-    return True
 
 
 def _chg_ckpt_file_name_if_same_exist(directory, prefix):
@@ -81,17 +71,21 @@ class CheckpointConfig:
 
     Args:
         save_checkpoint_steps (int): Steps to save checkpoint. Default: 1.
-        save_checkpoint_seconds (int): Seconds to save checkpoint. Default: 0.
-            Can't be used with save_checkpoint_steps at the same time.
+        save_checkpoint_seconds (int): Seconds to save checkpoint.
+            Can't be used with save_checkpoint_steps at the same time. Default: 0.
         keep_checkpoint_max (int): Maximum number of checkpoint files can be saved. Default: 5.
-        keep_checkpoint_per_n_minutes (int): Keep one checkpoint every n minutes. Default: 0.
-            Can't be used with keep_checkpoint_max at the same time.
+        keep_checkpoint_per_n_minutes (int): Keep one checkpoint every n minutes.
+            Can't be used with keep_checkpoint_max at the same time. Default: 0.
         integrated_save (bool): Whether to perform integrated save function in automatic model parallel scene.
-            Default: True. Integrated save function is only supported in automatic parallel scene, not supported
-            in manual parallel.
+            Integrated save function is only supported in automatic parallel scene, not supported
+            in manual parallel. Default: True.
         async_save (bool): Whether asynchronous execution saves the checkpoint to a file. Default: False.
         saved_network (Cell): Network to be saved in checkpoint file. If the saved_network has no relation
             with the network in training, the initial value of saved_network will be saved. Default: None.
+        enc_key (Union[None, bytes]): Byte type key used for encryption. If the value is None, the encryption
+                                      is not required. Default: None.
+        enc_mode (str): This parameter is valid only when enc_key is not set to None. Specifies the encryption
+                        mode, currently supports 'AES-GCM' and 'AES-CBC'. Default: 'AES-GCM'.
 
     Raises:
         ValueError: If the input_param is None or 0.
@@ -128,6 +122,7 @@ class CheckpointConfig:
         >>> ckpoint_cb = ModelCheckpoint(prefix='LeNet5', directory='./checkpoint', config=config)
         >>> model.train(10, dataset, callbacks=ckpoint_cb)
     """
+
     def __init__(self,
                  save_checkpoint_steps=1,
                  save_checkpoint_seconds=0,
@@ -135,7 +130,9 @@ class CheckpointConfig:
                  keep_checkpoint_per_n_minutes=0,
                  integrated_save=True,
                  async_save=False,
-                 saved_network=None):
+                 saved_network=None,
+                 enc_key=None,
+                 enc_mode='AES-GCM'):
 
         if save_checkpoint_steps is not None:
             save_checkpoint_steps = Validator.check_non_negative_int(save_checkpoint_steps)
@@ -169,6 +166,8 @@ class CheckpointConfig:
         self._integrated_save = Validator.check_bool(integrated_save)
         self._async_save = Validator.check_bool(async_save)
         self._saved_network = saved_network
+        self._enc_key = Validator.check_isinstance('enc_key', enc_key, (type(None), bytes))
+        self._enc_mode = Validator.check_isinstance('enc_mode', enc_mode, str)
 
     @property
     def save_checkpoint_steps(self):
@@ -205,6 +204,16 @@ class CheckpointConfig:
         """Get the value of _saved_network"""
         return self._saved_network
 
+    @property
+    def enc_key(self):
+        """Get the value of _enc_key"""
+        return self._enc_key
+
+    @property
+    def enc_mode(self):
+        """Get the value of _enc_mode"""
+        return self._enc_mode
+
     def get_checkpoint_policy(self):
         """Get the policy of checkpoint."""
         checkpoint_policy = {'save_checkpoint_steps': self.save_checkpoint_steps,
@@ -220,7 +229,11 @@ class ModelCheckpoint(Callback):
     """
     The checkpoint callback class.
 
-    It is called to combine with train process and save the model and network parameters after traning.
+    It is called to combine with train process and save the model and network parameters after training.
+
+    Note:
+        In the distributed training scenario, please specify different directories for each training process
+        to save the checkpoint file. Otherwise, the training may fail.
 
     Args:
         prefix (str): The prefix name of checkpoint files. Default: "CKP".
@@ -231,6 +244,7 @@ class ModelCheckpoint(Callback):
         ValueError: If the prefix is invalid.
         TypeError: If the config is not CheckpointConfig type.
     """
+
     def __init__(self, prefix='CKP', directory=None, config=None):
         super(ModelCheckpoint, self).__init__()
         self._latest_ckpt_file_name = ""
@@ -239,11 +253,10 @@ class ModelCheckpoint(Callback):
         self._last_time_for_keep = time.time()
         self._last_triggered_step = 0
 
-        if _check_file_name_prefix(prefix):
-            self._prefix = prefix
-        else:
+        if not isinstance(prefix, str) or prefix.find('/') >= 0:
             raise ValueError("Prefix {} for checkpoint file name invalid, "
                              "please check and correct it and then continue.".format(prefix))
+        self._prefix = prefix
 
         if directory is not None:
             self._directory = _make_directory(directory)
@@ -304,14 +317,13 @@ class ModelCheckpoint(Callback):
             if thread.getName() == "asyn_save_ckpt":
                 thread.join()
 
-        from mindspore.parallel._cell_wrapper import destroy_allgather_cell
         destroy_allgather_cell()
 
     def _check_save_ckpt(self, cb_params, force_to_save):
         """Check whether save checkpoint files or not."""
         if self._config.save_checkpoint_steps and self._config.save_checkpoint_steps > 0:
             if cb_params.cur_step_num >= self._last_triggered_step + self._config.save_checkpoint_steps \
-                 or force_to_save is True:
+                    or force_to_save is True:
                 return True
         elif self._config.save_checkpoint_seconds and self._config.save_checkpoint_seconds > 0:
             self._cur_time = time.time()
@@ -335,7 +347,7 @@ class ModelCheckpoint(Callback):
 
         if save_ckpt:
             cur_ckpoint_file = self._prefix + "-" + str(cb_params.cur_epoch_num) + "_" \
-                               + str(step_num_in_epoch) + ".ckpt"
+                + str(step_num_in_epoch) + ".ckpt"
             # update checkpoint file list.
             self._manager.update_ckpoint_filelist(self._directory, self._prefix)
             # keep checkpoint files number equal max number.
@@ -361,7 +373,7 @@ class ModelCheckpoint(Callback):
 
             network = self._config.saved_network if self._config.saved_network is not None else cb_params.train_network
             save_checkpoint(network, cur_file, self._config.integrated_save,
-                            self._config.async_save)
+                            self._config.async_save, self._config.enc_key, self._config.enc_mode)
 
             self._latest_ckpt_file_name = cur_file
 
@@ -384,6 +396,7 @@ class ModelCheckpoint(Callback):
 
 class CheckpointManager:
     """Manage checkpoint files according to train_config of checkpoint."""
+
     def __init__(self):
         self._ckpoint_filelist = []
 

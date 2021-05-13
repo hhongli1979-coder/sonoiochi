@@ -18,7 +18,8 @@
 
 #include <arm_neon.h>
 #include <vector>
-#include "src/lite_kernel.h"
+#include <cfloat>
+#include "src/inner_kernel.h"
 #include "src/runtime/kernel/arm/base/pooling_base.h"
 
 namespace mindspore::kernel {

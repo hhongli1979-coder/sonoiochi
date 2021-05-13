@@ -49,7 +49,7 @@ namespace gpu {
     cudaError_t status = (expression);                                                                                 \
     if (status != cudaSuccess) {                                                                                       \
       MS_LOG(ERROR) << "CUDA Error: " << message << " | Error Number: " << status << " " << cudaGetErrorString(status) \
-                    << trace::DumpSourceLines(node);                                                                   \
+                    << trace::DumpSourceLines(node.lock());                                                            \
     }                                                                                                                  \
   }
 
@@ -72,13 +72,13 @@ namespace gpu {
     }                                                                                    \
   }
 
-#define CHECK_CUDA_RET_WITH_EXCEPT(node, expression, message)                                \
-  {                                                                                          \
-    cudaError_t status = (expression);                                                       \
-    if (status != cudaSuccess) {                                                             \
-      MS_LOG(EXCEPTION) << "CUDA Error: " << message << " | Error Number: " << status << " " \
-                        << cudaGetErrorString(status) << trace::DumpSourceLines(node);       \
-    }                                                                                        \
+#define CHECK_CUDA_RET_WITH_EXCEPT(node, expression, message)                                 \
+  {                                                                                           \
+    cudaError_t status = (expression);                                                        \
+    if (status != cudaSuccess) {                                                              \
+      MS_LOG(EXCEPTION) << "CUDA Error: " << message << " | Error Number: " << status << " "  \
+                        << cudaGetErrorString(status) << trace::DumpSourceLines(node.lock()); \
+    }                                                                                         \
   }
 
 #define CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(expression, message)                              \
@@ -90,13 +90,13 @@ namespace gpu {
     }                                                                                        \
   }
 
-#define CHECK_CUDNN_RET_WITH_EXCEPT(node, expression, message)                                \
-  {                                                                                           \
-    cudnnStatus_t status = (expression);                                                      \
-    if (status != CUDNN_STATUS_SUCCESS) {                                                     \
-      MS_LOG(EXCEPTION) << "cuDNN Error: " << message << " | Error Number: " << status << " " \
-                        << cudnnGetErrorString(status) << trace::DumpSourceLines(node);       \
-    }                                                                                         \
+#define CHECK_CUDNN_RET_WITH_EXCEPT(node, expression, message)                                 \
+  {                                                                                            \
+    cudnnStatus_t status = (expression);                                                       \
+    if (status != CUDNN_STATUS_SUCCESS) {                                                      \
+      MS_LOG(EXCEPTION) << "cuDNN Error: " << message << " | Error Number: " << status << " "  \
+                        << cudnnGetErrorString(status) << trace::DumpSourceLines(node.lock()); \
+    }                                                                                          \
   }
 
 #define CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(expression, message)                              \
@@ -117,13 +117,13 @@ namespace gpu {
     }                                                                                     \
   }
 
-#define CHECK_CUDNN_RET_WITH_ERROR(node, expression, message)                             \
-  {                                                                                       \
-    cudnnStatus_t status = (expression);                                                  \
-    if (status != CUDNN_STATUS_SUCCESS) {                                                 \
-      MS_LOG(ERROR) << "cuDNN Error: " << message << " | Error Number: " << status << " " \
-                    << cudnnGetErrorString(status) << trace::DumpSourceLines(node);       \
-    }                                                                                     \
+#define CHECK_CUDNN_RET_WITH_ERROR(node, expression, message)                              \
+  {                                                                                        \
+    cudnnStatus_t status = (expression);                                                   \
+    if (status != CUDNN_STATUS_SUCCESS) {                                                  \
+      MS_LOG(ERROR) << "cuDNN Error: " << message << " | Error Number: " << status << " "  \
+                    << cudnnGetErrorString(status) << trace::DumpSourceLines(node.lock()); \
+    }                                                                                      \
   }
 
 #define CHECK_CUBLAS_RET_WITH_EXCEPT_NOTRACE(expression, message)                        \
@@ -139,7 +139,7 @@ namespace gpu {
     cublasStatus_t status = (expression);                                               \
     if (status != CUBLAS_STATUS_SUCCESS) {                                              \
       MS_LOG(EXCEPTION) << "cuBLAS Error: " << message << " | Error Number: " << status \
-                        << trace::DumpSourceLines(node);                                \
+                        << trace::DumpSourceLines(node.lock());                         \
     }                                                                                   \
   }
 
@@ -164,7 +164,7 @@ namespace gpu {
     cusolverStatus_t status = (expression);                                               \
     if (status != CUSOLVER_STATUS_SUCCESS) {                                              \
       MS_LOG(EXCEPTION) << "cusolver Error: " << message << " | Error Number: " << status \
-                        << trace::DumpSourceLines(node);                                  \
+                        << trace::DumpSourceLines(node.lock());                           \
       ;                                                                                   \
     }                                                                                     \
   }
@@ -177,18 +177,19 @@ namespace gpu {
     }                                                                                  \
   }
 
-#define CHECK_NCCL_RET_WITH_EXCEPT(node, expression, message)                                                          \
-  {                                                                                                                    \
-    int result = (expression);                                                                                         \
-    if (result != ncclSuccess) {                                                                                       \
-      MS_LOG(EXCEPTION) << "NCCL Error: " << message << " | Error Number: " << result << trace::DumpSourceLines(node); \
-    }                                                                                                                  \
+#define CHECK_NCCL_RET_WITH_EXCEPT(node, expression, message)                         \
+  {                                                                                   \
+    int result = (expression);                                                        \
+    if (result != ncclSuccess) {                                                      \
+      MS_LOG(EXCEPTION) << "NCCL Error: " << message << " | Error Number: " << result \
+                        << trace::DumpSourceLines(node.lock());                       \
+    }                                                                                 \
   }
 
 #define VARIABLE_NOT_USED(var) \
   { (void)(var); }
 
-inline bool CheckNullInput(std::vector<size_t> input_shape) {
+inline bool CheckNullInput(const std::vector<size_t> &input_shape) {
   // If input_shape.size() == 0, it means a scalar input; If input_shape.size() != 0 and input_shape contains 0,
   // it means a null input. Just return a null output.
   if (input_shape.size() != 0) {
@@ -200,11 +201,24 @@ inline bool CheckNullInput(std::vector<size_t> input_shape) {
 }
 #define CHECK_NULL_INPUT(input_shape) mindspore::device::gpu::CheckNullInput(input_shape)
 
+// The tensor size is limited to 2G by cudnn.
+inline void CheckTensorSize(const std::vector<size_t> &shape) {
+  size_t total_size = 1;
+  for (auto i : shape) {
+    total_size *= i;
+  }
+  if (total_size >= 2147483648) {
+    MS_EXCEPTION(ValueError) << "The total size of the tensor exceeds the max_limit of 2 Giga-elements, which is "
+                             << total_size << "elements (" << shape << ").";
+  }
+}
+#define CHECK_TENSOR_SIZE(shape) mindspore::device::gpu::CheckTensorSize(shape)
+
 #define CHECK_CURAND_RET_WITH_EXCEPT(expression, message)                                     \
   {                                                                                           \
     curandStatus_t status = (expression);                                                     \
     if (status != CURAND_STATUS_SUCCESS) {                                                    \
-      MS_LOG(EXCEPTION) << "CUAD curand Error: " << message << " | curandStatus: " << status; \
+      MS_LOG(EXCEPTION) << "CUDA curand Error: " << message << " | curandStatus: " << status; \
     }                                                                                         \
   }
 }  // namespace gpu

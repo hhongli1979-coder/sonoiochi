@@ -28,15 +28,14 @@
 #include <unordered_map>
 
 #include "ps/core/cluster_metadata.h"
-#include "ps/core/tcp_client.h"
-#include "ps/core/tcp_server.h"
+#include "ps/core/communicator/tcp_client.h"
+#include "ps/core/communicator/tcp_server.h"
 #include "ps/core/node_manager.h"
 #include "ps/core/node.h"
 
 namespace mindspore {
 namespace ps {
 namespace core {
-
 class SchedulerNode : public Node {
  public:
   SchedulerNode() : server_(nullptr), scheduler_thread_(nullptr), update_state_thread_(nullptr) {}

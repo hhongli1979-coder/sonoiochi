@@ -25,24 +25,20 @@ def weight_variable():
     return TruncatedNormal(0.02)
 
 
-def _make_divisible(v, divisor, min_value=None):
+def _make_value_divisible(value, factor, min_value=None):
     """
-    This function is taken from the original tf repo.
     It ensures that all layers have a channel number that is divisible by 8
-    It can be seen here:
-    https://github.com/tensorflow/models/blob/master/research/slim/nets/mobilenet/mobilenet.py
-    :param v:
-    :param divisor:
-    iparam min_value:
-    :return:
+    :param v: value to process
+    :param factor: divisor
+    :param min_value: new value always greater than the min_value
+    :return: new value
     """
     if min_value is None:
-        min_value = divisor
-    new_v = max(min_value, int(v + divisor / 2) // divisor * divisor)
-    # Make sure that round down does not go down by more than 10%.
-    if new_v < 0.9 * v:
-        new_v += divisor
-    return new_v
+        min_value = factor
+    new_value = max(int(value + factor / 2) // factor * factor, min_value)
+    if new_value < value * 0.9:
+        new_value += factor
+    return new_value
 
 class Swish(nn.Cell):
     def __init__(self):
@@ -53,7 +49,6 @@ class Swish(nn.Cell):
         s = self.sigmoid(x)
         m = x*s
         return m
-        #return x * (1/(1+self.exp(-x)))
 
 
 class AdaptiveAvgPool(nn.Cell):
@@ -69,7 +64,7 @@ class SELayer(nn.Cell):
     """SELayer"""
     def __init__(self, channel, reduction=4):
         super().__init__()
-        reduced_chs = _make_divisible(channel/reduction, 1)
+        reduced_chs = _make_value_divisible(channel/reduction, 1)
         self.avg_pool = AdaptiveAvgPool(output_size=(1, 1))
         weight = weight_variable()
         self.conv_reduce = nn.Conv2d(in_channels=channel, out_channels=reduced_chs, kernel_size=1, has_bias=True,
@@ -79,7 +74,6 @@ class SELayer(nn.Cell):
         self.act2 = nn.Sigmoid()
 
     def construct(self, x):
-        #b, c, _, _ = x.shape()
         o = self.avg_pool(x) #.view(b,c)
         o = self.conv_reduce(o)
         o = self.act1(o)
@@ -123,9 +117,6 @@ class DepthwiseSeparableConv(nn.Cell):
         x = self.bn2(x)
 
         if self.has_residual:
-            # if self.drop_connect_rate > 0.:
-                # x = x
-                # x = drop_connect(x, self.training, self.drop_connect_rate)
             x += residual
         return x
 
@@ -152,7 +143,7 @@ class InvertedResidual(nn.Cell):
     def __init__(self, in_chs, out_chs, kernel_size, stride, padding, expansion, se_ratio):
         super().__init__()
         assert stride in [1, 2]
-        mid_chs: int = _make_divisible(in_chs * expansion, 1)
+        mid_chs: int = _make_value_divisible(in_chs * expansion, 1)
         self.has_residual = (in_chs == out_chs and stride == 1)
         self.drop_connect_rate = 0
 
@@ -203,8 +194,6 @@ class InvertedResidual(nn.Cell):
         x = self.bn3(x)
 
         if self.has_residual:
-            # if self.drop_connect_rate > 0.:
-            #    x = x
             x += residual
         return x
 

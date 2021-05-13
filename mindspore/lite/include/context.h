@@ -17,8 +17,6 @@
 #ifndef MINDSPORE_LITE_INCLUDE_CONTEXT_H_
 #define MINDSPORE_LITE_INCLUDE_CONTEXT_H_
 
-#include <string>
-#include <memory>
 #include "include/ms_tensor.h"
 #include "include/lite_utils.h"
 #include "include/lite_types.h"
@@ -41,11 +39,19 @@ typedef struct {
 } NpuDeviceInfo;
 
 /// \brief DeviceInfo defined for backend's configuration information.
+#ifdef NOT_USE_STL
+// DeviceInfo() is implicitly deleted because
+// the default definition of union struct would be ill-formed
+struct DeviceInfo {
+  CpuDeviceInfo cpu_device_info_;
+};
+#else
 union DeviceInfo {
   CpuDeviceInfo cpu_device_info_;
   GpuDeviceInfo gpu_device_info_;
   NpuDeviceInfo npu_device_info_;
 };
+#endif  // NOT_USE_STL
 
 /// \brief DeviceContext defined for holding backend's configuration information.
 struct DeviceContext {
@@ -55,10 +61,14 @@ struct DeviceContext {
 
 /// \brief Context defined for holding environment variables during runtime.
 struct Context {
-  std::string vendor_name_;
+  String vendor_name_;
   int thread_num_ = 2; /**< thread number config for thread pool */
   AllocatorPtr allocator = nullptr;
+#ifndef NOT_USE_STL
   DeviceContextVector device_list_ = {{DT_CPU, {false, MID_CPU}}};
+#else
+  DeviceContextVector device_list_;
+#endif  // NOT_USE_STL
 };
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_INCLUDE_CONTEXT_H_

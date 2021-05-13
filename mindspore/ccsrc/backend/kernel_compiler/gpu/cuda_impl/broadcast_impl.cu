@@ -177,6 +177,84 @@ struct FloorDivFunc<half2> {
 };
 
 template <typename T>
+struct ModFunc {
+  __device__ __host__ __forceinline__ T operator()(const T &lhs, const T &rhs) {
+    T data_div = lhs / rhs;
+    T data_div_min = data_div < 0.0 ? data_div : 0.0;
+    T data_div_max = data_div > 0.0 ? data_div : 0.0;
+    T data_div_max_floor = floorf(data_div_max);
+    T data_div_min_ceil = ceilf(data_div_min);
+    T data_div_res = data_div_max_floor + data_div_min_ceil;
+    return lhs - data_div_res * rhs;
+  }
+};
+
+template <>
+struct ModFunc<half> {
+  __device__ __host__ __forceinline__ half operator()(const half &lhs, const half &rhs) {
+    float l = __half2float(lhs);
+    float r = __half2float(rhs);
+    float data_div = l / r;
+    float data_div_min = data_div < 0.0 ? data_div : 0.0;
+    float data_div_max = data_div > 0.0 ? data_div : 0.0;
+    float data_div_max_floor = floorf(data_div_max);
+    float data_div_min_ceil = ceilf(data_div_min);
+    float data_div_res = data_div_max_floor + data_div_min_ceil;
+    return __float2half_rn(l - data_div_res * r);
+  }
+};
+
+template <>
+struct ModFunc<half2> {
+  __device__ __host__ __forceinline__ half2 operator()(const half2 &lhs, const half2 &rhs) {
+    float2 l = __half22float2(lhs);
+    float2 r = __half22float2(rhs);
+    float2 data_div;
+    data_div.x = l.x / r.x;
+    data_div.y = l.y / r.y;
+    data_div.x = data_div.x < 0.0 ? ceilf(data_div.x) : floorf(data_div.x);
+    data_div.y = data_div.y < 0.0 ? ceilf(data_div.y) : floorf(data_div.y);
+    data_div.x = l.x - data_div.x * r.x;
+    data_div.y = l.y - data_div.y * r.y;
+    return __float22half2_rn(data_div);
+  }
+};
+
+template <typename T>
+struct FloorModFunc {
+  __device__ __host__ __forceinline__ T operator()(const T &lhs, const T &rhs) {
+    T res = lhs - floorf(lhs / rhs) * rhs;
+    res = (std::abs(res) > 1e-9) && ((res < 0.0) != (rhs < 0.0)) ? res + rhs : res;
+    return res;
+  }
+};
+
+template <>
+struct FloorModFunc<half> {
+  __device__ __host__ __forceinline__ half operator()(const half &lhs, const half &rhs) {
+    float l = __half2float(lhs);
+    float r = __half2float(rhs);
+    float res = l - floorf(l / r) * r;
+    res = (std::abs(res) > 1e-9) && ((res < 0.0) != (r < 0.0)) ? res + r : res;
+    return __float2half_rn(res);
+  }
+};
+
+template <>
+struct FloorModFunc<half2> {
+  __device__ __host__ __forceinline__ half2 operator()(const half2 &lhs, const half2 &rhs) {
+    float2 l = __half22float2(lhs);
+    float2 r = __half22float2(rhs);
+    float2 res;
+    res.x = l.x - floorf(l.x / r.x) * r.x;
+    res.y = l.y - floorf(l.y / r.y) * r.y;
+    res.x = (std::abs(res.x) > 1e-9) && ((res.x < 0.0) != (r.x < 0.0)) ? res.x + r.x : res.x;
+    res.y = (std::abs(res.y) > 1e-9) && ((res.y < 0.0) != (r.y < 0.0)) ? res.y + r.y : res.y;
+    return __float22half2_rn(res);
+  }
+};
+
+template <typename T>
 struct AbsGradFunc {
   __device__ __forceinline__ T operator()(const T &lhs, const T &rhs) {
     T zero = 0.0;
@@ -197,6 +275,40 @@ struct SquaredDifferenceFunc {
   __device__ __forceinline__ T operator()(const T &lhs, const T &rhs) {
     T diff = lhs - rhs;
     return diff * diff;
+  }
+};
+
+template <typename T>
+struct Atan2Func {
+  __device__ __host__ __forceinline__ T operator()(const T &lhs, const T &rhs) { return atan2f(lhs, rhs); }
+};
+
+template <>
+struct Atan2Func<double> {
+  __device__ __host__ __forceinline__ double operator()(const double &lhs, const double &rhs) {
+    return atan2(lhs, rhs);
+  }
+};
+
+template <>
+struct Atan2Func<half> {
+  __device__ __host__ __forceinline__ half operator()(const half &lhs, const half &rhs) {
+    float l = __half2float(lhs);
+    float r = __half2float(rhs);
+    float res = atan2f(l, r);
+    return __float2half_rn(res);
+  }
+};
+
+template <>
+struct Atan2Func<half2> {
+  __device__ __host__ __forceinline__ half2 operator()(const half2 &lhs, const half2 &rhs) {
+    float2 l = __half22float2(lhs);
+    float2 r = __half22float2(rhs);
+    float2 res;
+    res.x = atan2f(l.x, r.x);
+    res.y = atan2f(l.y, r.y);
+    return __float22half2_rn(res);
   }
 };
 
@@ -272,6 +384,12 @@ void ElewiseArithKernel(const int &nums, enum BroadcastOpType op, const T *x0, c
       return ElewiseArithKernel<T, DivNoNanFunc<T>><<<(nums + 255) / 256, 256, 0, stream>>>(nums, x0, x1, y);
     case BROADCAST_TYPE_SQUARED_DIFFERENCE:
       return ElewiseArithKernel<T, SquaredDifferenceFunc<T>><<<(nums + 255) / 256, 256, 0, stream>>>(nums, x0, x1, y);
+    case BROADCAST_TYPE_MOD:
+      return ElewiseArithKernel<T, ModFunc<T>><<<(nums + 255) / 256, 256, 0, stream>>>(nums, x0, x1, y);
+    case BROADCAST_TYPE_FLOORMOD:
+      return ElewiseArithKernel<T, FloorModFunc<T>><<<(nums + 255) / 256, 256, 0, stream>>>(nums, x0, x1, y);
+    case BROADCAST_TYPE_ATAN2:
+      return ElewiseArithKernel<T, Atan2Func<T>><<<(nums + 255) / 256, 256, 0, stream>>>(nums, x0, x1, y);
     default:
       break;
   }
@@ -503,6 +621,21 @@ void BroadcastArith(const std::vector<size_t> &x0_dims, const std::vector<size_t
         x0_dims[0], x0_dims[1], x0_dims[2], x0_dims[3], x0_dims[4], x0_dims[5], x0_dims[6], x1_dims[0], x1_dims[1],
         x1_dims[2], x1_dims[3], x1_dims[4], x1_dims[5], x1_dims[6], y_dims[0], y_dims[1], y_dims[2], y_dims[3],
         y_dims[4], y_dims[5], y_dims[6], x0, x1, y);
+    case BROADCAST_TYPE_MOD:
+      return BroadcastArithKernel<T, ModFunc<T>><<<(size + 255) / 256, 256, 0, stream>>>(
+        x0_dims[0], x0_dims[1], x0_dims[2], x0_dims[3], x0_dims[4], x0_dims[5], x0_dims[6], x1_dims[0], x1_dims[1],
+        x1_dims[2], x1_dims[3], x1_dims[4], x1_dims[5], x1_dims[6], y_dims[0], y_dims[1], y_dims[2], y_dims[3],
+        y_dims[4], y_dims[5], y_dims[6], x0, x1, y);
+    case BROADCAST_TYPE_FLOORMOD:
+      return BroadcastArithKernel<T, FloorModFunc<T>><<<(size + 255) / 256, 256, 0, stream>>>(
+        x0_dims[0], x0_dims[1], x0_dims[2], x0_dims[3], x0_dims[4], x0_dims[5], x0_dims[6], x1_dims[0], x1_dims[1],
+        x1_dims[2], x1_dims[3], x1_dims[4], x1_dims[5], x1_dims[6], y_dims[0], y_dims[1], y_dims[2], y_dims[3],
+        y_dims[4], y_dims[5], y_dims[6], x0, x1, y);
+    case BROADCAST_TYPE_ATAN2:
+      return BroadcastArithKernel<T, Atan2Func<T>><<<(size + 255) / 256, 256, 0, stream>>>(
+        x0_dims[0], x0_dims[1], x0_dims[2], x0_dims[3], x0_dims[4], x0_dims[5], x0_dims[6], x1_dims[0], x1_dims[1],
+        x1_dims[2], x1_dims[3], x1_dims[4], x1_dims[5], x1_dims[6], y_dims[0], y_dims[1], y_dims[2], y_dims[3],
+        y_dims[4], y_dims[5], y_dims[6], x0, x1, y);
     default:
       break;
   }
@@ -555,6 +688,9 @@ void BroadcastTo(const size_t &i0, const size_t &i1, const size_t &i2, const siz
                                                                   output_addr);
 }
 
+template void BroadcastTo(const size_t &i0, const size_t &i1, const size_t &i2, const size_t &i3, const size_t &o0,
+                          const size_t &o1, const size_t &o2, const size_t &o3, const double *input_addr,
+                          double *output_addr, cudaStream_t stream);
 template void BroadcastTo(const size_t &i0, const size_t &i1, const size_t &i2, const size_t &i3, const size_t &o0,
                           const size_t &o1, const size_t &o2, const size_t &o3, const float *input_addr,
                           float *output_addr, cudaStream_t stream);

@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,12 +27,11 @@
 namespace mindspore {
 namespace device {
 namespace gpu {
-void GpuBuild(const KernelGraphPtr &kernel_graph) {
+void CreateGPUKernel(const std::vector<CNodePtr> &kernels) {
   kernel::KernelMeta *bin_map = kernel::KernelMeta::GetInstance();
   MS_EXCEPTION_IF_NULL(bin_map);
-  MS_EXCEPTION_IF_NULL(kernel_graph);
   bool already_check_nvcc = false;
-  auto kernels = kernel_graph->execution_order();
+  std::vector<AnfNodePtr> akg_nodes;
   for (const auto &kernel : kernels) {
     std::string kernel_name = session::AnfRuntimeAlgorithm::GetCNodeName(kernel);
     if (kernel_name == prim::kPrimTupleGetItem->name() || kernel_name == prim::kPrimMakeTuple->name() ||
@@ -54,11 +53,7 @@ void GpuBuild(const KernelGraphPtr &kernel_graph) {
                "cuda library(eg. /usr/local/cuda).";
         }
       }
-      auto gpu_kernel_ptr = kernel::AkgGpuKernelBuild(kernel);
-      if (!gpu_kernel_ptr) {
-        MS_LOG(EXCEPTION) << "Build akg kernel op[" << kernel->fullname_with_scope() << "] failed";
-      }
-      session::AnfRuntimeAlgorithm::SetKernelMod(gpu_kernel_ptr, kernel.get());
+      akg_nodes.push_back(kernel);
     } else {
       auto gpu_kernel_ptr = kernel::GpuKernelFactory::GetInstance().Create(kernel_name, kernel);
       if (!gpu_kernel_ptr) {
@@ -72,6 +67,9 @@ void GpuBuild(const KernelGraphPtr &kernel_graph) {
       session::AnfRuntimeAlgorithm::SetKernelMod((kernel::KernelModPtr)gpu_kernel_ptr, kernel.get());
     }
   }
+
+  kernel::AkgGpuKernelBuilder akg_gpu_kernel_builder;
+  (void)akg_gpu_kernel_builder.AkgKernelParallelBuild(akg_nodes);
 }
 }  // namespace gpu
 }  // namespace device

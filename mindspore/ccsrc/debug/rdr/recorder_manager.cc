@@ -19,18 +19,17 @@
 #include "debug/env_config_parser.h"
 
 namespace mindspore {
-
 void RecorderManager::UpdateRdrEnable() {
   static bool updated = false;
   if (updated) {
     return;
   }
   auto &config_parser = mindspore::EnvConfigParser::GetInstance();
-  rdr_enable_ = config_parser.rdr_enabled();
-  if (config_parser.has_rdr_setting()) {
+  rdr_enable_ = config_parser.RdrEnabled();
+  if (config_parser.HasRdrSetting()) {
 #ifdef __linux__
     if (!rdr_enable_) {
-      MS_LOG(WARNING) << "Please set the 'enable' as true using 'rdr' setting in file '" << config_parser.config_path()
+      MS_LOG(WARNING) << "Please set the 'enable' as true using 'rdr' setting in file '" << config_parser.ConfigPath()
                       << "' if you want to use RDR.";
     }
 #else
@@ -49,13 +48,24 @@ bool RecorderManager::RecordObject(const BaseRecorderPtr &recorder) {
   }
 
   if (recorder == nullptr) {
-    MS_LOG(ERROR) << "register recorder module with nullptr.";
+    MS_LOG(ERROR) << "Register recorder module with nullptr.";
     return false;
   }
   std::string module = recorder->GetModule();
+  std::string name = recorder->GetName();
+  std::pair<std::string, std::string> recorder_key(module, name);
   std::lock_guard<std::mutex> lock(mtx_);
-  recorder_container_[module].push_back(std::move(recorder));
+  recorder_container_[recorder_key] = recorder;
   return true;
+}
+
+BaseRecorderPtr RecorderManager::GetRecorder(std::string module, std::string name) {
+  std::pair<std::string, std::string> recorder_key(module, name);
+  auto item = recorder_container_.find(recorder_key);
+  if (item != recorder_container_.end()) {
+    return item->second;
+  }
+  return nullptr;
 }
 
 void RecorderManager::TriggerAll() {
@@ -66,10 +76,8 @@ void RecorderManager::TriggerAll() {
   bool trigger = false;
   std::lock_guard<std::mutex> lock(mtx_);
   for (auto iter = recorder_container_.begin(); iter != recorder_container_.end(); ++iter) {
-    for (auto &recorder : iter->second) {
-      recorder->Export();
-      trigger = true;
-    }
+    iter->second->Export();
+    trigger = true;
   }
   if (!trigger) {
     MS_LOG(WARNING) << "There is no recorder to export.";

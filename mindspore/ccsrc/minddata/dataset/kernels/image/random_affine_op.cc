@@ -13,17 +13,12 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include <algorithm>
+#include <cmath>
 #include <random>
-#include <utility>
 #include <vector>
 
 #include "minddata/dataset/kernels/image/random_affine_op.h"
-#ifndef ENABLE_ANDROID
-#include "minddata/dataset/kernels/image/image_utils.h"
-#else
-#include "minddata/dataset/kernels/image/lite_image_utils.h"
-#endif
+
 #include "minddata/dataset/kernels/image/math_utils.h"
 #include "minddata/dataset/util/random.h"
 
@@ -72,7 +67,7 @@ Status RandomAffineOp::Compute(const std::shared_ptr<Tensor> &input, std::shared
   float_t shear_y = 0.0;
   RETURN_IF_NOT_OK(GenerateRealNumber(shear_ranges_[2], shear_ranges_[3], &rnd_, &shear_y));
   // assign to base class variables
-  degrees_ = degrees;
+  degrees_ = fmod(degrees, 360.0);
   scale_ = scale;
   translation_[0] = translation_x;
   translation_[1] = translation_y;

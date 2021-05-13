@@ -367,7 +367,7 @@ class TensorDataImpl : public TensorData {
       if (num > kThreshold / 2) {
         ssize_t iter_times = std::min(static_cast<ssize_t>(num - kThreshold / 2), static_cast<ssize_t>(kThreshold / 2));
         for (ssize_t i = 0; i < iter_times; i++) {
-          if (use_comma && i != 0) {
+          if (use_comma && (i != 0 || num <= kThreshold)) {  // Not just after ignored part || Not handle ignored part
             ss << ',';
           }
           ss << '\n';
@@ -387,13 +387,13 @@ class TensorDataImpl : public TensorData {
     }
     // Replace # with placeholder.
     size_t index = str.find('#');
-    while (index != str.npos) {
+    while (index != std::string::npos) {
       size_t pos = index;
       while (str[pos] == '#') {
         pos++;
       }
-      int len = pos - index;
-      std::string space(max_width - len, ' ');
+      size_t len = pos - index;
+      std::string space(max_width - SizeToInt(len), ' ');
       str = str.replace(index, len, space);
       index = str.find('#', index);
     }
@@ -447,6 +447,10 @@ TensorDataPtr MakeTensorData(TypeId data_type, const ShapeVector &shape, const A
       return std::make_shared<TensorDataImpl<float>>(shape, args...);
     case kNumberTypeFloat64:
       return std::make_shared<TensorDataImpl<double>>(shape, args...);
+    case kObjectTypeString:
+      return std::make_shared<TensorDataImpl<uint8_t>>(shape, args...);
+    case kObjectTypeTensorType:
+      return std::make_shared<TensorDataImpl<int>>(shape, args...);
     default:
       break;
   }
@@ -549,8 +553,8 @@ Tensor &Tensor::AssignValue(const Tensor &tensor) {
 abstract::AbstractBasePtr Tensor::ToAbstract() {
   auto tens = shared_from_base<Tensor>();
   auto dtype = tens->Dtype();
-  if (!IsSubType(dtype, kNumber)) {
-    MS_LOG(EXCEPTION) << "Expect tensor type kNumber but got: " << dtype->ToString() << ".";
+  if (!IsSubType(dtype, kNumber) && !IsSubType(dtype, kString) && !IsSubType(dtype, kTensorType)) {
+    MS_LOG(EXCEPTION) << "Expect tensor type kNumber or kString or kTensor but got: " << dtype->ToString() << ".";
   }
   auto tensor_shape = tens->shape();
   auto abs_tensor = std::make_shared<abstract::AbstractTensor>(dtype, tensor_shape);

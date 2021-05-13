@@ -15,11 +15,34 @@
  */
 #include "runtime/device/cpu/cpu_device_address.h"
 #include <vector>
+#include <memory>
 #include "runtime/device/convert_tensor_utils.h"
+#include "debug/data_dump/dump_json_parser.h"
 
 namespace mindspore {
 namespace device {
 namespace cpu {
+bool CPUDeviceAddress::DumpMemToFile(const std::string &filepath, const std::string &host_fmt,
+                                     const ShapeVector &host_shape, TypeId host_type, bool trans_flag) const {
+  bool ret = false;
+  if (filepath.empty()) {
+    MS_LOG(ERROR) << "Dump file path is null!";
+    return ret;
+  }
+  std::string shape = "shape";
+  if (host_shape.empty()) {
+    shape += "_0";
+  } else {
+    for (auto &value : host_shape) {
+      shape += '_' + std::to_string(value);
+    }
+  }
+  std::string path = filepath + '_' + shape + '_' + TypeIdToType(type_id_)->ToString() + '_' + format_;
+  MS_LOG(DEBUG) << "E2E Dump path is " << path;
+  ret = DumpJsonParser::DumpToFile(path, ptr_, size_, host_shape, host_type);
+  return ret;
+}
+
 bool CPUDeviceAddress::SyncDeviceToHost(const ShapeVector & /*shape*/, size_t size, TypeId type, void *host_ptr) const {
   if (ptr_ == nullptr) {
     MS_LOG(ERROR) << "The pointer ptr_ is null!";
@@ -61,7 +84,14 @@ bool CPUDeviceAddress::SyncHostToDevice(const ShapeVector & /*shape*/, size_t si
     MS_LOG(DEBUG) << "host_ptr is equal to ptr_, request ignored.";
     return true;
   }
-  if (type_id_ == kNumberTypeFloat32 && type == kNumberTypeFloat16) {
+
+  if (type == type_id_) {
+    auto ret_code = memcpy_s(ptr_, size_, host_ptr, size);
+    if (ret_code != EOK) {
+      MS_LOG(ERROR) << "Failed to copy tensor!";
+      return false;
+    }
+  } else if (type_id_ == kNumberTypeFloat32 && type == kNumberTypeFloat16) {
     HalfToFloat(ptr_, host_ptr, size / 2);
   } else if (type_id_ == kNumberTypeFloat32 && type == kNumberTypeFloat64) {
     DoubleToFloat(ptr_, host_ptr, size / sizeof(double));

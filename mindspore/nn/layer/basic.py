@@ -38,7 +38,7 @@ __all__ = ['Dropout', 'Flatten', 'Dense', 'ClipByNorm', 'Norm', 'OneHot', 'Pad',
 
 class L1Regularizer(Cell):
     r"""
-    Apply l1 regularization to weights
+    Applies l1 regularization to weights.
 
     l1 regularization makes weights sparsity
 
@@ -375,7 +375,7 @@ class ClipByNorm(Cell):
         TypeError: If dtype of `input` is neither float32 nor float16.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> net = nn.ClipByNorm()
@@ -455,7 +455,7 @@ class Norm(Cell):
         TypeError: If `keep_dims` is not a bool.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> net = nn.Norm(axis=0)
@@ -607,7 +607,7 @@ class Pad(Cell):
         ValueError: If `mode` is not one of 'CONSTANT', 'REFLECT', 'SYMMETRIC'.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> from mindspore import Tensor
@@ -730,7 +730,7 @@ class ResizeBilinear(Cell):
 
 class Unfold(Cell):
     r"""
-    Extract patches from images.
+    Extracts patches from images.
     The input tensor must be a 4-D tensor and the data format is NCHW.
 
     Args:
@@ -935,7 +935,7 @@ class MatrixDiag(Cell):
         ``Ascend``
 
     Examples:
-        >>> x = Tensor(np.array([1, -1]), mstype.float32)
+        >>> x = Tensor(np.array([1, -1]), mindspore.float32)
         >>> matrix_diag = nn.MatrixDiag()
         >>> output = matrix_diag(x)
         >>> print(output)

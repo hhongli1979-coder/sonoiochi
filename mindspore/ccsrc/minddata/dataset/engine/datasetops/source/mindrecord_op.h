@@ -25,10 +25,11 @@
 #include <tuple>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 #include "minddata/dataset/engine/data_schema.h"
-#include "minddata/dataset/engine/datasetops/parallel_op.h"
+#include "minddata/dataset/engine/datasetops/source/mappable_leaf_op.h"
 #include "minddata/dataset/util/queue.h"
 #include "minddata/dataset/util/status.h"
 #include "minddata/mindrecord/include/shard_column.h"
@@ -42,7 +43,6 @@ namespace dataset {
 // Forward declares
 template <typename T>
 class Queue;
-class DataBuffer;
 
 using mindrecord::ShardOperator;
 using mindrecord::ShardReader;
@@ -50,7 +50,7 @@ using ShardTuple = std::vector<std::tuple<std::vector<uint8_t>, mindrecord::json
 
 const int32_t LOG_INTERVAL = 19;
 
-class MindRecordOp : public ParallelOp {
+class MindRecordOp : public MappableLeafOp {
  public:
   // The nested builder class inside of the MindRecordOp is used to help manage all of the arguments
   // for constructing it.  Use the builder by setting each argument with the provided set methods,
@@ -108,6 +108,14 @@ class MindRecordOp : public ParallelOp {
       return *this;
     }
 
+    // Setter method
+    // @param std::shared_ptr<Sampler> sampler
+    // @return Builder setter method returns reference to the builder.
+    Builder &SetSampler(std::shared_ptr<SamplerRT> sampler) {
+      builder_sampler_ = std::move(sampler);
+      return *this;
+    }
+
     Status SanityCheck() const;
 
     static int32_t num_mind_record_workers() { return kDefaultMindRecordWorkers; }
@@ -129,20 +137,22 @@ class MindRecordOp : public ParallelOp {
     int64_t build_num_padded_;
     py::handle build_sample_;
     std::map<std::string, std::string> build_sample_bytes_;
+    std::shared_ptr<SamplerRT> builder_sampler_;
   };
 
   // Constructor of the MindRecordOp.
   // @note The builder class should be used to call it
   // @param num_mind_record_workers - The number of workers for the op (run by ShardReader)
-  // @param rows_per_buffer - The requested number of rows per buffer
   // @param dataset_file - dataset files
   // @param op_connector_queue_size - The output connector queue size
   // @param columns_to_load - The list of columns to use (column name)
   // @param operators - ShardOperators for Shuffle, Category, Sample
-  MindRecordOp(int32_t num_mind_record_workers, int32_t rows_per_buffer, std::vector<std::string> dataset_file,
-               bool load_dataset, int32_t op_connector_queue_size, const std::vector<std::string> &columns_to_load,
+  // @param sampler - sampler tells MindRecordOp what to read
+  MindRecordOp(int32_t num_mind_record_workers, std::vector<std::string> dataset_file, bool load_dataset,
+               int32_t op_connector_queue_size, const std::vector<std::string> &columns_to_load,
                const std::vector<std::shared_ptr<ShardOperator>> &operators, int64_t num_padded_,
-               const mindrecord::json &sample_json, const std::map<std::string, std::string> &sample_bytes_);
+               const mindrecord::json &sample_json, const std::map<std::string, std::string> &sample_bytes_,
+               std::unique_ptr<ShardReader> shard_reader, std::shared_ptr<SamplerRT> sampler);
 
   // Destructor
   ~MindRecordOp() override;
@@ -162,20 +172,14 @@ class MindRecordOp : public ParallelOp {
     return out;
   }
 
-  // Worker thread pulls a number of IOBlock from IOBlock Queue, make a buffer and push it to Connector
+  // Worker thread pulls a number of IOBlock from IOBlock Queue, make a TensorRow and push it to Connector
   // @param int32_t workerId - id of each worker
   // @return Status The status code returned
   Status WorkerEntry(int32_t worker_id) override;
 
-  // Class functor operator () override.
-  // All DatasetOps operate by launching a thread (see ExecutionTree). This class functor will
-  // provide the master loop that drives the logic for performing the work.
-  // @return Status The status code returned
-  Status operator()() override;
-
   // Called first when function is called
   // @return
-  Status LaunchThreadAndInitOp();
+  Status LaunchThreadsAndInitOp() override;
 
   // Overrides base class reset method.  When an operator does a reset, it cleans up any state
   // info from it's previous execution and then initializes itself so that it can be executed
@@ -183,14 +187,8 @@ class MindRecordOp : public ParallelOp {
   // @return Status The status code returned
   Status Reset() override;
 
-  // Getter method
-  int32_t num_rows() const { return num_rows_; }
-
   static Status CountTotalRows(const std::vector<std::string> dataset_path, bool load_dataset,
                                const std::shared_ptr<ShardOperator> &op, int64_t *count, int64_t num_padded);
-
-  // Getter method
-  int32_t rows_per_buffer() const { return rows_per_buffer_; }
 
   // Getter method
   std::vector<std::string> dataset_file() const { return dataset_file_; }
@@ -207,7 +205,7 @@ class MindRecordOp : public ParallelOp {
   std::string Name() const override { return "MindRecordOp"; }
 
  private:
-  Status GetBufferFromReader(std::unique_ptr<DataBuffer> *fetched_buffer, int64_t buffer_id, int32_t worker_id);
+  Status GetRowFromReader(TensorRow *fetched_row, int64_t row_id, int32_t worker_id);
 
   // Parses a single cell and puts the data into a tensor
   // @param tensor_row - the tensor row to put the parsed data in
@@ -216,19 +214,19 @@ class MindRecordOp : public ParallelOp {
   Status LoadTensorRow(TensorRow *tensor_row, const std::vector<uint8_t> &columns_blob,
                        const mindrecord::json &columns_json, const mindrecord::TaskType task_type);
 
+  Status LoadTensorRow(row_id_type row_id, TensorRow *row) override {
+    return Status(StatusCode::kMDSyntaxError, "Cannot call this method.");
+  }
   // Private function for computing the assignment of the column name map.
   // @return - Status
   Status ComputeColMap() override;
 
-  int32_t rows_per_buffer_;                                // The number of requested rows per buffer.
   std::vector<std::string> dataset_file_;                  // dataset files
   bool load_dataset_;                                      // load dataset from single file or not
   std::vector<std::string> columns_to_load_;               // Columns to load from dataset
   std::vector<std::shared_ptr<ShardOperator>> operators_;  // ShardOperators to use
   int32_t num_mind_record_workers_;                        // number of workers to be spawned by ShardReader
   int32_t buffers_needed_;                                 // Counter for the buffers that were fetched
-  int64_t buf_cnt_;                                        // Buffer counter
-  int32_t num_rows_;                                       // One more than the last row id in the range for this cache
   std::atomic<int32_t> ended_worker_;
 
   int64_t num_padded_;

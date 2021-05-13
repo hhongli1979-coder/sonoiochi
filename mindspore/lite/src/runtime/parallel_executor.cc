@@ -17,12 +17,13 @@
 #include <utility>
 #include "src/runtime/parallel_executor.h"
 #include "src/runtime/runtime_api.h"
+#include "src/lite_kernel_util.h"
 
-#define MAX_THREAD_NUM 8
 namespace mindspore::lite {
 ParallelExecutor::~ParallelExecutor() { DestroyThreadPool(thread_pool_); }
-int ParallelExecutor::Prepare(const std::vector<mindspore::kernel::LiteKernel *> &kernels) {
-  thread_pool_ = CreateLiteThreadPool(MAX_THREAD_NUM, NO_BIND);
+int ParallelExecutor::Prepare(const std::vector<mindspore::kernel::LiteKernel *> &kernels,
+                              const std::vector<Tensor *> &inputs, const std::vector<Tensor *> &outputs) {
+  thread_pool_ = CreateLiteThreadPool(max_thread_num_, NO_BIND);
   if (thread_pool_ == nullptr) {
     MS_LOG(ERROR) << "Memory error: fail to new ThreadPool";
     return RET_ERROR;
@@ -33,23 +34,18 @@ int ParallelExecutor::Prepare(const std::vector<mindspore::kernel::LiteKernel *>
 static int RunKernel(void *data, int index) {
   auto *executor = reinterpret_cast<ParallelExecutor *>(data);
   auto kernel = executor->GetReadyKernel(index);
-  auto ret = kernel->Run();
+  auto ret = kernel->Execute();
   executor->SetResult(index, ret);
   if (0 != ret) {
     MS_LOG(ERROR) << "run kernel failed, name: " << kernel->name();
     return 0;
   }
 
-  ret = kernel->FreeInWorkTensor();
-  if (RET_OK != ret) {
-    MS_LOG(ERROR) << "FreeInWorkTensor failed, name: " << kernel->name();
-    return ret;
-  }
   return 0;
 }
 
 int ParallelExecutor::Run(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
-                          const std::vector<kernel::LiteKernel *> &kernels, Allocator *allocator,
+                          const std::vector<kernel::LiteKernel *> &kernels, mindspore::Allocator *allocator,
                           const KernelCallBack &before, const KernelCallBack &after) {
   MS_ASSERT(nullptr != allocator);
   for (auto &inTensor : in_tensors) {
@@ -94,12 +90,6 @@ int ParallelExecutor::Run(const std::vector<Tensor *> &in_tensors, const std::ve
           newReadyKernels.emplace_back(iter->first);
           refCount.erase(iter);
         }
-      }
-
-      auto ret = completed->FreeInWorkTensor();
-      if (RET_OK != ret) {
-        MS_LOG(ERROR) << "FreeInWorkTensor failed, name: " << completed->name();
-        return ret;
       }
     }
     readyKernels.clear();

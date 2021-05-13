@@ -367,8 +367,11 @@ class _PynativeExecutor:
     def grad(self, grad, obj, weights, *args, **kwargs):
         self._executor.grad_net(grad, obj, weights, *args, *(kwargs.values()))
 
-    def clear(self, cell_id=""):
-        self._executor.clear(cell_id)
+    def del_cell(self, cell_id=""):
+        self._executor.clear_cell(cell_id)
+
+    def clear_grad(self, obj, *args, **kwargs):
+        self._executor.clear_grad(obj, *args, *(kwargs.values()))
 
     def sync(self):
         self._executor.sync()
@@ -509,7 +512,7 @@ class _Executor:
             if "export" not in phase:
                 init_phase = "init_subgraph" + "." + str(obj.create_time)
                 _exec_init_graph(obj, init_phase)
-        elif not enable_ge and "export" in phase:
+        elif "export" in phase:
             self._build_data_graph(obj, phase)
         elif BROADCAST_PHASE not in phase and _get_parameter_broadcast():
             _parameter_broadcast(obj, auto_parallel_mode)

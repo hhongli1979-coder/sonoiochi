@@ -17,6 +17,7 @@
 #define MINDSPORE_CCSRC_DEBUG_RDR_MEM_ADDRESS_RECORDER_H_
 #include <vector>
 #include <string>
+#include <map>
 #include <memory>
 #include <mutex>
 
@@ -33,23 +34,28 @@ struct GPUMemInfo {
   AddressPtrList *workspaces_;
   AddressPtrList *outputs_;
 };
-class MemAddressRecorder : public BaseRecorder {
+class GPUMemAddressRecorder : public BaseRecorder {
  public:
-  static MemAddressRecorder &Instance();
+  GPUMemAddressRecorder() {}
+  GPUMemAddressRecorder(const std::string &module, const std::string &name) : BaseRecorder(module, name) {}
+  ~GPUMemAddressRecorder() {}
+
   virtual void Export();
-  void SaveMemInfo(const std::string &op_name, const GPUMemInfo &mem_info);
-  void SetTag(const std::string &tag) { tag_ = tag; }
+  void SaveMemInfo(const std::string &op_name, const GPUMemInfo &mem_info, size_t id);
+  void Reset(size_t nsize) {
+    op_names_.resize(nsize);
+    mem_info_inputs_.resize(nsize);
+    mem_info_workspaces_.resize(nsize);
+    mem_info_outputs_.resize(nsize);
+  }
 
  private:
-  MemAddressRecorder() {}
-  MemAddressRecorder(const MemAddressRecorder &recorder);
-  MemAddressRecorder &operator=(const MemAddressRecorder &recorder);
-
   mutable std::mutex mtx_;
-
-  std::string mem_info_append_str_;
-  std::vector<std::string> mem_infos_;
+  std::vector<std::string> op_names_;
+  std::vector<AddressPtrList> mem_info_inputs_;
+  std::vector<AddressPtrList> mem_info_workspaces_;
+  std::vector<AddressPtrList> mem_info_outputs_;
 };
-using MemAddressRecorderPtr = std::shared_ptr<MemAddressRecorder>;
+using GPUMemAddressRecorderPtr = std::shared_ptr<GPUMemAddressRecorder>;
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_DEBUG_RDR_MEM_ADDRESS_RECORDER_H_

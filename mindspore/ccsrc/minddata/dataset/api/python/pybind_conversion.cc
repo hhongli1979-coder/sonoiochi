@@ -167,7 +167,6 @@ std::shared_ptr<SamplerObj> toSamplerObj(py::handle py_sampler, bool isMindDatas
   if (py_sampler) {
     std::shared_ptr<SamplerObj> sampler_obj;
     if (!isMindDataset) {
-      // Common Sampler
       auto parse = py::reinterpret_borrow<py::object>(py_sampler).attr("parse");
       sampler_obj = parse().cast<std::shared_ptr<SamplerObj>>();
     } else {
@@ -265,7 +264,7 @@ Status toPadInfo(py::dict value, std::map<std::string, std::pair<TensorShape, st
         CHECK_FAIL_RETURN_UNEXPECTED(
           Tensor::CreateEmpty(TensorShape::CreateScalar(), DataType(DataType::DE_FLOAT32), &pad_val),
           "Cannot create pad_value Tensor");
-        pad_val->SetItemAt<float>({}, pad_val_float);
+        RETURN_IF_NOT_OK(pad_val->SetItemAt<float>({}, pad_val_float));
       }
       (void)pad_info->insert({toString(p.first), {shape, pad_val}});
     } else {  // tuple is None

@@ -44,6 +44,8 @@ add_library(kernels-image OBJECT
     random_sharpness_op.cc
     rescale_op.cc
     resize_op.cc
+    resize_preserve_ar_op.cc
+    rgb_to_gray_op.cc
     rgba_to_bgr_op.cc
     rgba_to_rgb_op.cc
     sharpness_op.cc
@@ -54,6 +56,7 @@ add_library(kernels-image OBJECT
     random_resize_with_bbox_op.cc
     random_color_op.cc
     rotate_op.cc
+    resize_cubic_op.cc
     )
 if(ENABLE_ACL)
     add_dependencies(kernels-image kernels-soft-dvpp-image kernels-dvpp-image)

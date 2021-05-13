@@ -65,12 +65,12 @@ class TimeDistributed(Cell):
     There are two cases in the implementation.
     When reshape_with_axis provided, the reshape method will be chosen, which is more efficient;
     otherwise, the method of dividing the inputs along time axis will be used, which is more general.
-    For example, reshape_with_axis could not be provided when deal with batch normal.
+    For example, reshape_with_axis could not be provided when deal with Batch Normalization.
 
     Args:
         layer(Union[Cell, Primitive]): The Cell or Primitive which will be wrapped.
         time_axis(int): The axis of time_step.
-        reshape_with_axis(int): The axis which time_axis will be reshaped with. Default: None.
+        reshape_with_axis(int): The axis which will be reshaped with time_axis. Default: None.
 
     Inputs:
         - **input** (Tensor) - Tensor of shape :math:`(N, T, *)`.

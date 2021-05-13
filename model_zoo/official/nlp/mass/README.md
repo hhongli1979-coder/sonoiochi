@@ -349,7 +349,7 @@ GPU:
 sh run_gpu.sh [--options]
 ```
 
-The usage of `run_ascend.sh` is shown as bellow:
+The usage of `run_ascend.sh` is shown as below:
 
 ```text
 Usage: run_ascend.sh [-h, --help] [-t, --task <CHAR>] [-n, --device_num <N>]
@@ -371,7 +371,7 @@ options:
 
 Notes: Be sure to assign the hccl_json file while running a distributed-training.
 
-The usage of `run_gpu.sh` is shown as bellow:
+The usage of `run_gpu.sh` is shown as below:
 
 ```text
 Usage: run_gpu.sh [-h, --help] [-t, --task <CHAR>] [-n, --device_num <N>]
@@ -488,7 +488,7 @@ More detail about LR scheduler could be found in `src/utils/lr_scheduler.py`.
 ## Platform
 
 - Hardware（Ascend/GPU）
-    - Prepare hardware environment with Ascend or GPU processor. If you want to try Ascend  , please send the [application form](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) to ascend@huawei.com. Once approved, you can get the resources.
+    - Prepare hardware environment with Ascend or GPU processor.
 - Framework
     - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
@@ -613,7 +613,7 @@ The comparisons between MASS and other baseline methods in terms of PPL on Corne
 | Parameters                 | Masked Sequence to Sequence Pre-training for Language Generation          |
 |:---------------------------|:--------------------------------------------------------------------------|
 | Model Version              | v1                                                                        |
-| Resource                   | Ascend 910, cpu 2.60GHz, 192cores；memory, 755G                            |
+| Resource                   | Ascend 910; cpu 2.60GHz, 192cores; memory 755G; OS Euler2.8                            |
 | uploaded Date              | 05/24/2020                                                                |
 | MindSpore Version          | 1.0.0                                                                     |
 | Dataset                    | News Crawl 2007-2017 English monolingual corpus, Gigaword corpus, Cornell Movie Dialog corpus |
@@ -632,7 +632,7 @@ The comparisons between MASS and other baseline methods in terms of PPL on Corne
 | Parameters                 | Masked Sequence to Sequence Pre-training for Language Generation |
 |:---------------------------|:-----------------------------------------------------------|
 | Model Version              | V1                                                         |
-| Resource                   | Huawei 910                                                 |
+| Resource                   | Ascend 910; OS Euler2.8                                                 |
 | uploaded Date              | 05/24/2020                                                 |
 | MindSpore Version          | 1.0.0                                                      |
 | Dataset                    | Gigaword corpus, Cornell Movie Dialog corpus               |

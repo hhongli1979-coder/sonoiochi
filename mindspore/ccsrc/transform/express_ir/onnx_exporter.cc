@@ -33,7 +33,7 @@ enum OpMergeMode {
   OP_MERGE_IGNORE = 1,               // indicate an input op merged into other op in compute node list
   OP_MERGE_CONV = 2,                 // indicate `MindSpore Conv + BiasAdd` --> `ONNX Conv`
   OP_MERGE_GEMM = 3,                 // indicate `MindSpore MatMul + BiasAdd` --> `ONNX Gemm`
-  OP_MERGE_BATCH_NORM = 4,           // indicate `MindSpore BatchNorm(x)[0]` --> `ONNX BatchNormalization`
+  OP_MERGE_BATCH_NORM = 4,           // indicate `MindSpore BatchNorm(x)[0]` --> `ONNX Batch Normalization`
   OP_MERGE_MAXPOOL_WITH_ARGMAX = 5,  // indicate `MindSpore MaxPoolWithArgmax(x)[0]` --> `ONNX MaxPool`
 };
 
@@ -415,7 +415,7 @@ void OnnxExporter::InitModelInfo() {
   model_.set_producer_name("MindSpore");
   model_.set_producer_version("1.0");
   onnx::OperatorSetIdProto *opset_proto = model_.add_opset_import();
-  opset_proto->set_version(9);
+  opset_proto->set_version(11);
 }
 
 void OnnxExporter::ExportFuncGraph(const FuncGraphPtr &func_graph, onnx::GraphProto *const graph_proto) {
@@ -446,13 +446,14 @@ void OnnxExporter::ExportParameters(const FuncGraphPtr &func_graph, onnx::GraphP
       MS_LOG(EXCEPTION) << "Parameter '" << param->ToString() << "' could not cast to parameter.";
     }
 
-    onnx::ValueInfoProto *input_proto = graph_proto->add_input();
-    input_proto->set_name(param_ptr->ToString());
-    SetValueInfoType(param_ptr, input_proto);
-
+    // set onnx input.
     if (!param_ptr->has_default()) {
+      onnx::ValueInfoProto *input_proto = graph_proto->add_input();
+      input_proto->set_name(param_ptr->ToString());
+      SetValueInfoType(param_ptr, input_proto);
       continue;
     }
+
     // parameter with default value is an ONNX initializer
     onnx::TensorProto *initializer_proto = graph_proto->add_initializer();
     initializer_proto->set_name(param_ptr->ToString());
@@ -1025,12 +1026,11 @@ size_t OnnxExporter::ExportPrimitive(const FuncGraphPtr & /*func_graph*/, std::m
   auto op_map = OpConvertRegistry::GetOpConvertMap();
   auto op_iter = op_map.find(prim->name());
   if (op_iter == op_map.end()) {
-    MS_LOG(EXCEPTION) << "Can not find key " << prim->name() << " in convert map";
+    MS_LOG(EXCEPTION) << "Can not find key " << prim->name() << " in convert map. "
+                      << "Exporting " << prim->name() << " operator is not yet supported.";
   }
   const OpNameInfo &op_convert_info = op_iter->second;
-
   auto node_idx = AllocateNodeIndex();
-
   onnx::NodeProto *node_proto = graph_proto->add_node();
   node_proto->add_output(std::to_string(node_idx));
   node_proto->set_op_type(op_convert_info.onnx_type());

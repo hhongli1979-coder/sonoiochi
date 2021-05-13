@@ -22,32 +22,37 @@ from te.platform.cce_conf import te_set_version
 from te.platform.fusion_manager import set_current_op_name
 from te.platform.fusion_util import fusion_op, dump_fusion_json
 from te.platform.parallel_compilation import init_multi_process_env, get_finished_compilation_task, \
-    deinit_multi_process_env, dispatch_autotune_task, start_ga_multi_process
+    deinit_multi_process_env, dispatch_autotune_task, start_ga_multi_process, import_py_module
 import auto_tune
 from schedule_search.rl_online_tune import rl_tune_init, dispatch_fusion_tune_task, dispatch_single_tune_task, \
     rl_tune_deinit
 from mindspore import log
-from .tbe_common import get_args
+from .compiler import build_op
 from .re_construct_json import single_to_fusion, fusion_to_fusion
 
 TE_LOG_LEVEL = ["DEBUG", "INFO", "WARNING", "ERROR"]
 RL_COMPILE = "RL_COMPILE"
 RL_OFFLINE = "RL_OFFLINE"
 RL_ONLINE = "RL_ONLINE"
+OP_BUILD = "compile"
 
 PLATFORM_FLAG = ["ascend310", "ascend910", "Hi3796CV300ES", "ascend710", "ascend610", "Hi3796CV300CS", "SD3403"]
 
 
 class TbeTuner:
     """tbe tuner for ga tune or rl tune"""
+
     def __init__(self, offline_tune, tune_mode):
         self.offline_tune = offline_tune
         self.tune_init = False
         self.rl_init = False
+        self.multi_init = False
         self.offline_dump_path = "./tune_dump"
         if os.environ.get("TUNE_DUMP_PATH") is not None:
             self.offline_dump_path = os.getenv("TUNE_DUMP_PATH", "")
         self._creating_custom_path(tune_mode)
+        self.fusion_need_sync = 0
+        self.module_list = {}
 
     def init_tune_interface(self, json_str, process_num):
         """
@@ -73,7 +78,8 @@ class TbeTuner:
         """
         DeInitialize tuner interface
         """
-        deinit_multi_process_env()
+        if self.multi_init:
+            deinit_multi_process_env()
         if self.rl_init:
             rl_tune_deinit()
 
@@ -195,16 +201,21 @@ class TbeTuner:
             os.environ["TE_LOGLEVEL"] = TE_LOG_LEVEL[2]
             global_loglevel = 3
         else:
-            if te_log_level > len(TE_LOG_LEVEL):
-                log.error("Invalid environment TE_LOGLEVEL:{}".format(te_log_level))
-                te_log_level = 2
-            os.environ["TE_LOGLEVEL"] = TE_LOG_LEVEL[int(te_log_level)]
-            global_loglevel = int(te_log_level)
-
+            # pylint: disable=no-else-return
+            if te_log_level.isdigit() and int(te_log_level) >= len(TE_LOG_LEVEL):
+                log.error(f"Invalid environment TE_LOGLEVEL, the value should be in [0, 4) if it is a digit, but got : "
+                          f"{te_log_level}")
+                return False
+            elif te_log_level.upper() not in TE_LOG_LEVEL:
+                log.error(f"Invalid environment TE_LOGLEVEL, the value should be one of [DEBUG, INFO, WARNING, ERROR] "
+                          f"if it is a string, but got :{te_log_level}")
+                return False
+            global_loglevel = int(te_log_level) if te_log_level.isdigit() else TE_LOG_LEVEL.index(te_log_level.upper())
         ret = init_multi_process_env(embedding, soc_info, tune_mode, global_loglevel, enable_event, pid_ts)
         if ret is None:
             log.error("Init multiprocess env failed")
             return False
+        self.multi_init = True
         process_count = ret[0]
         log.info("Init multiprocess env success with {} process".format(process_count))
         if "RL" in tune_mode:
@@ -222,6 +233,24 @@ class TbeTuner:
             log.info("GA Tune init success.")
         return True
 
+    def sync_fusion_env(self):
+        """
+        Sync fusion env
+        :return: None
+        """
+        if self.fusion_need_sync == 0:
+            return
+
+        module_using = []
+        for key, value in self.module_list.items():
+            if value > 0:
+                module_using.append(str(key))
+            self.module_list[key] = 0
+
+        module_str = ",".join(module_using)
+        import_py_module(module_str)
+        self.fusion_need_sync = 0
+
     def rl_tune(self, task_id, op_json):
         """
         RL tune for single op and fusion op
@@ -231,6 +260,7 @@ class TbeTuner:
         """
         json_info = json.loads(op_json)
         if "fusion_op" in json_info:
+            self.sync_fusion_env()
             ret = self.fusion_rl_tune(task_id, json_info)
         else:
             ret = self.single_rl_tune(task_id, json_info)
@@ -244,6 +274,7 @@ class TbeTuner:
         """
         json_info = json.loads(op_json)
         if "fusion_op" in json_info:
+            self.sync_fusion_env()
             self.fusion_ga_tune(task_id, json_info)
         else:
             self.single_ga_tune(task_id, json_info)
@@ -259,27 +290,21 @@ class TbeTuner:
             converted_json = single_to_fusion(json.dumps(json_info), tune_mode="RL")
         op_type = json_info['op_info']['name']
         kernel_name = json_info['op_info']['kernel_name']
-        op_module = __import__("impl." + op_type, globals(), locals(), [op_type], 0)
-        op_module_name = "impl." + op_type
-        py_fn_name = json_info['op_info']['name']
-        op_func = getattr(op_module, py_fn_name, None)
-
+        full_name = json_info['op_info']['full_name']
+        tune_mode = "RL"
         set_current_op_name(kernel_name)
-        inputs_args = get_args(json_info['op_info'], 'inputs')
-        outputs_args = get_args(json_info['op_info'], 'outputs')
-        attrs_args = get_args(json_info['op_info'], 'attrs')
-        op_args = inputs_args, outputs_args, attrs_args
         # todo build with build_single_op_from_c
         base_kernel = './kernel_meta/' + kernel_name + '.o'
         job_type = RL_COMPILE
+        compile_info = None
         try:
-            op_func(*inputs_args, *outputs_args, *attrs_args, kernel_name=kernel_name)
+            compile_info, op_args, op_module_name = build_op(OP_BUILD, json.dumps(json_info), tune_mode)
         # pylint: disable=broad-except
         except Exception:
             exc_type, exc_value, _ = sys.exc_info()
             log.error(
                 "exc_type:{}, exc_value:{}, exc_traceback:{}".format(exc_type, exc_value, traceback.format_exc()))
-            return False, job_type
+            return False, job_type, compile_info
         if self.offline_tune:
             job_type = RL_OFFLINE
             dump_fusion_json(converted_json, self.offline_dump_path)
@@ -287,21 +312,12 @@ class TbeTuner:
             job_type = RL_ONLINE
         graph_id = 0
         l1size = 0  # todo need to verify
-        ret = dispatch_single_tune_task(graph_id, task_id, l1size, base_kernel, kernel_name, op_module_name,
+        ret = dispatch_single_tune_task(graph_id, task_id, l1size, base_kernel, kernel_name, full_name,
                                         op_module_name + "@" + op_module_name, op_type, op_type, op_args)
-        return ret, job_type
 
-    def get_op_module_names(self, json_info):
-        """
-        Get op module names from op info json
-        :param json_info: op's info
-        :return: op module names
-        """
-        op_module_name = ""
-        for op in json_info["fusion_op"]["op_list"]:
-            if "module_name" in op:
-                op_module_name = op_module_name + op["module_name"] + ","
-        return op_module_name[:-1]
+        self.module_list[op_module_name] = 1
+        self.fusion_need_sync += 1
+        return ret, job_type, compile_info
 
     def fusion_rl_tune(self, task_id, json_info):
         """
@@ -313,10 +329,12 @@ class TbeTuner:
         if 'fusion_op' not in json_info or not json_info['fusion_op']:
             raise ValueError("Json string Errors, key:fusion_op not found.")
         kernel_name = json_info["fusion_op"]["fusion_op_name"]
+        full_name = json_info["fusion_op"]["full_name"]
         set_current_op_name(kernel_name)
         converted_json = fusion_to_fusion(json.dumps(json_info), tune_mode="RL")
         job_type = RL_COMPILE
         base_kernel = './kernel_meta/' + kernel_name + '.o'
+        compile_info = None
         try:
             fusion_op(converted_json)
         # pylint: disable=broad-except
@@ -324,7 +342,7 @@ class TbeTuner:
             exc_type, exc_value, _ = sys.exc_info()
             log.error(
                 "exc_type:{}, exc_value:{}, exc_traceback:{}".format(exc_type, exc_value, traceback.format_exc()))
-            return False, job_type
+            return False, job_type, compile_info
         if self.offline_tune:
             job_type = RL_OFFLINE
             dump_fusion_json(converted_json, self.offline_dump_path)
@@ -332,10 +350,9 @@ class TbeTuner:
             job_type = RL_ONLINE
         graph_id = 0
         l1size = 0
-        op_model_name = self.get_op_module_names(json_info)
-        ret = dispatch_fusion_tune_task(graph_id, task_id, l1size, base_kernel, kernel_name, op_model_name,
+        ret = dispatch_fusion_tune_task(graph_id, task_id, l1size, base_kernel, kernel_name, full_name,
                                         converted_json)
-        return ret, job_type
+        return ret, job_type, compile_info
 
     def fusion_ga_tune(self, task_id, json_info):
         """
@@ -360,7 +377,7 @@ class TbeTuner:
         converted_json = single_to_fusion(json.dumps(json_info), tune_mode="GA")
         graph_id = 0
         l1size = 0
-        kernel_name = json_info["fusion_op_name"]
+        kernel_name = json.loads(converted_json)["fusion_op_name"]
         dispatch_autotune_task(graph_id, task_id, l1size, converted_json, [], kernel_name)
 
     def get_finish_tasks(self):

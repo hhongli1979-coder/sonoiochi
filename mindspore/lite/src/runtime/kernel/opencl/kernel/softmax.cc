@@ -54,10 +54,6 @@ int SoftmaxOpenCLKernel::CheckSpecs() {
     MS_LOG(ERROR) << "Init Softmax kernel failed: Unsupported shape size: " << in_shape.size();
     return RET_ERROR;
   }
-  if (in_shape[0] > 1) {
-    MS_LOG(ERROR) << "Init Softmax kernel failed: Unsupported multi-batch.";
-    return RET_ERROR;
-  }
   if (axis_ < 0) {
     axis_ = in_shape.size() + axis_;
   }
@@ -88,13 +84,15 @@ int SoftmaxOpenCLKernel::Prepare() {
 #else
   std::string program_name = "Softmax";
   ocl_runtime_->LoadSource(program_name, source);
-  std::vector<std::string> ext_build_opt;
-  if (out_tensors_[0]->data_type() == kNumberTypeFloat32) {
-    ext_build_opt.push_back("-DOUT_FLT4=convert_float4 -DWRITE_IMAGEOUT=write_imagef");
-  } else {
-    ext_build_opt.push_back("-DOUT_FLT4=convert_half4 -DWRITE_IMAGEOUT=write_imageh");
+  std::vector<std::string> build_options_ext;
+  if (this->registry_data_type_ == kNumberTypeFloat32) {
+    build_options_ext = {
+      " -DOUT_FLT4=convert_float4 -DWRITE_IMAGEOUT=write_imagef -DWRITE_IMAGE=write_imagef -DREAD_IMAGE=read_imagef "};
+  } else if (this->registry_data_type_ == kNumberTypeFloat16) {
+    build_options_ext = {
+      " -DOUT_FLT4=convert_half4 -DWRITE_IMAGEOUT=write_imageh -DWRITE_IMAGE=write_imageh -DREAD_IMAGE=read_imageh "};
   }
-  ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name, ext_build_opt);
+  ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name, build_options_ext);
 #endif
   SetConstArgs();
   SetGlobalLocal();
@@ -104,8 +102,8 @@ int SoftmaxOpenCLKernel::Prepare() {
 
 void SoftmaxOpenCLKernel::SetGlobalLocal() {
   if (onexone_flag_) {
-    local_size_ = {32};
-    global_size_ = {32};
+    local_size_ = {32, 1};
+    global_size_ = {32, out_shape_.N};
   } else {
     size_t global_x, global_y;
     if (axis_ == 1) {
@@ -121,7 +119,7 @@ void SoftmaxOpenCLKernel::SetGlobalLocal() {
       global_x = 1;
       global_y = 1;
     }
-    global_size_ = {global_x, global_y};
+    global_size_ = {global_x, global_y, out_shape_.N};
     local_size_ = {};
   }
   AlignGlobalLocal(global_size_, local_size_);

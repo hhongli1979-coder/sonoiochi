@@ -20,7 +20,7 @@
 #include "coder/opcoders/serializers/nnacl_serializer/nnacl_fp32_serializer.h"
 #include "coder/opcoders/file_collector.h"
 
-using mindspore::schema::PrimitiveType_PowFusion;
+using mindspore::schema::PrimitiveType_ReduceFusion;
 
 namespace mindspore::lite::micro::nnacl {
 int ReduceFP32Coder::Prepare(CoderContext *const context) {
@@ -52,11 +52,29 @@ int ReduceFP32Coder::ReSize() {
 int ReduceFP32Coder::DoCode(CoderContext *const context) {
   // generate code .h .c
   if (mode_ == static_cast<int>(schema::ReduceMode_ReduceSum)) {
-    Collect(context, {"runtime/kernel/fp32/reduce_sum.h"}, {"reduce_sum.c"});
+    Collect(context,
+            {
+              "runtime/kernel/fp32/reduce_sum.h",
+            },
+            {
+              "reduce_sum.c",
+            });
   } else if (mode_ == static_cast<int>(schema::ReduceMode_ReduceMean)) {
-    Collect(context, {"runtime/kernel/fp32/reduce_mean.h"}, {"reduce_mean.c"});
+    Collect(context,
+            {
+              "runtime/kernel/fp32/reduce_mean.h",
+            },
+            {
+              "reduce_mean.c",
+            });
   } else {
-    Collect(context, {"runtime/kernel/fp32/reduce.h"}, {"reduce.c"});
+    Collect(context,
+            {
+              "runtime/kernel/fp32/reduce.h",
+            },
+            {
+              "reduce.c",
+            });
   }
 
   NNaclFp32Serializer code;
@@ -116,6 +134,6 @@ int ReduceFP32Coder::DoCode(CoderContext *const context) {
   return RET_OK;
 }
 
-REG_OPERATOR_CODER(kAllTargets, kNumberTypeFloat32, PrimitiveType_PowFusion, CPUOpCoderCreator<ReduceFP32Coder>)
+REG_OPERATOR_CODER(kAllTargets, kNumberTypeFloat32, PrimitiveType_ReduceFusion, CPUOpCoderCreator<ReduceFP32Coder>)
 
 }  // namespace mindspore::lite::micro::nnacl

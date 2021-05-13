@@ -33,6 +33,9 @@
 #include "src/executor.h"
 #include "src/kernel_registry.h"
 #include "src/runtime/kernel/arm/fp32_grad/convolution.h"
+#include "nnacl/fp32/pack_fp32.h"
+#include "src/train/train_export.h"
+#include "src/train/train_utils.h"
 
 namespace mindspore {
 namespace lite {
@@ -40,6 +43,7 @@ namespace lite {
 TransferSession::TransferSession(const char *model_buf_backbone, size_t size_backbone, lite::Context *context)
     : is_valid_(false) {
   lite_model_ = reinterpret_cast<char *>(malloc(size_backbone));
+  size_backbone_ = size_backbone;
   if (lite_model_ != nullptr) {
     std::copy(model_buf_backbone, model_buf_backbone + size_backbone, lite_model_);
     backbone_session_ =
@@ -54,10 +58,21 @@ TransferSession::TransferSession(const char *model_buf_backbone, size_t size_bac
 
 std::vector<tensor::MSTensor *> TransferSession::GetInputs() const { return combined_inputs_; }
 
+bool TransferSession::CompileFormatTransform(tensor::MSTensor *out, tensor::MSTensor *in, int *mask, size_t mask_len) {
+  MS_ASSERT(out->shape().size() == mask_len);
+  for (std::size_t dim = 0; dim != out->shape().size(); ++dim) {
+    if (in->shape().at(mask[dim]) != out->shape().at(dim)) {
+      return false;
+    }
+  }
+  return true;
+}
+
 int TransferSession::CompileTransferGraph() {
   combined_inputs_ = backbone_session_->GetInputs();
   auto outputs_backbone = backbone_session_->GetOutputs();
   auto inputs_head = lite::TrainSession::GetInputs();
+
   int ret = RET_OK;
   for (auto input : inputs_head) {
     bool match = false;
@@ -71,6 +86,11 @@ int TransferSession::CompileTransferGraph() {
             match = false;
             break;
           }
+        }
+        if (match == false && input->shape().size() == 4) {
+          int nchw2nhwc_mask[4] = {0, 3, 1, 2};
+          nchw2nhwc_ = CompileFormatTransform(output, input, nchw2nhwc_mask, 4);
+          match = nchw2nhwc_;
         }
         if (true == match) {
           break;
@@ -124,10 +144,71 @@ int TransferSession::RunGraph(const KernelCallBack &before, const KernelCallBack
     auto output = backbone_head_pair.second;
     char *input_data = reinterpret_cast<char *>(input->MutableData());
     char *output_data = reinterpret_cast<char *>(output->MutableData());
-    std::copy(output_data, output_data + output->Size(), input_data);
+    if (nchw2nhwc_) {
+      int plane = input->shape().at(1) * input->shape().at(2);
+      int batch = input->shape().at(0);
+      int channel = input->shape().at(3);
+      PackNCHWToNHWCFp32(output_data, input_data, batch, plane, channel, 0, 1);
+    } else {
+      std::copy(output_data, output_data + output->Size(), input_data);
+    }
   }
   ret = lite::TrainSession::RunGraph(before, after);
   return ret;
+}
+
+std::unordered_map<size_t, size_t> TransferSession::ConnectionMap() {
+  std::unordered_map<size_t, size_t> map;
+  for (auto &backbone_head_pair : backbone_head_map_) {
+    auto input = backbone_head_pair.first;
+    auto output = backbone_head_pair.second;
+    auto in_id = TSFindTensorByName(tensors_, input->tensor_name());
+    if (in_id == tensors_.size()) {
+      MS_LOG(ERROR) << "cannot find input tensor " << input->tensor_name();
+      map.clear();
+      return map;
+    }
+    auto out_id = TSFindTensorByName(backbone_session_->tensors_, output->tensor_name());
+    if (out_id == backbone_session_->tensors_.size()) {
+      MS_LOG(ERROR) << "cannot find input tensor " << output->tensor_name();
+      map.clear();
+      return map;
+    }
+    map[in_id] = out_id;
+  }
+  return map;
+}
+
+int TransferSession::ExportInference(std::string file_name) {
+  bool orig_train_state = IsTrain();
+  Eval();
+  TrainExport texport(file_name);
+  int status = texport.LoadModel(lite_model_, size_backbone_);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "cannot init export";
+    return status;
+  }
+  auto connect_map = ConnectionMap();
+  texport.set_connect(connect_map);
+  if (nchw2nhwc_) {
+    status = texport.AddTransformNode();
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "cannot add transform node";
+      return status;
+    }
+  }
+  status = texport.ExportNet(inference_kernels_, tensors_, GetOutputTensorNames(), model_);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "cannot serialize head";
+    return status;
+  }
+  status = texport.SaveToFile();
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "failed to save to " << file_name;
+    return status;
+  }
+  if (orig_train_state) Train();
+  return status;
 }
 
 }  // namespace lite
@@ -136,6 +217,18 @@ session::TrainSession *session::TrainSession::CreateTransferSession(const char *
                                                                     size_t size_backbone, const char *model_buf_head,
                                                                     size_t size_head, lite::Context *context,
                                                                     bool train_mode) {
+  auto ValidModelSize = [](size_t size) -> bool {
+    constexpr size_t MaxModelSize = 1024 * 1024 * 1024ULL;  // 1G B
+    return size < MaxModelSize && size > 0;
+  };
+  if (!ValidModelSize(size_backbone)) {
+    MS_LOG(ERROR) << "size_backbone too large: " << size_backbone;
+    return nullptr;
+  }
+  if (!ValidModelSize(size_head)) {
+    MS_LOG(ERROR) << "size_head too large: " << size_head;
+    return nullptr;
+  }
   auto session = new (std::nothrow) lite::TransferSession(model_buf_backbone, size_backbone, context);
   if (session == nullptr) {
     MS_LOG(ERROR) << "create transfer session failed";
@@ -154,7 +247,7 @@ session::TrainSession *session::TrainSession::CreateTransferSession(const char *
     return nullptr;
   }
 
-  auto model = lite::TrainModel::Import(model_buf_head, size_head);
+  auto model = lite::Model::Import(model_buf_head, size_head);
   if (model == nullptr) {
     MS_LOG(ERROR) << "create model for head train session failed";
     delete session;

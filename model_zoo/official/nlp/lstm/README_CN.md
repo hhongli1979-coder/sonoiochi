@@ -17,6 +17,10 @@
     - [准备数据集](#准备数据集)
     - [训练过程](#训练过程)
     - [评估过程](#评估过程)
+    - [导出mindir模型](#导出mindir模型)
+    - [推理过程](#推理过程)
+        - [用法](#用法-2)
+        - [结果](#结果-2)
 - [模型描述](#模型描述)
     - [性能](#性能)
         - [训练性能](#训练性能)
@@ -44,7 +48,7 @@ LSTM模型包含嵌入层、编码器和解码器这几个模块，编码器模�
 # 环境要求
 
 - 硬件(GPU/CPU/Ascend)
-    - 如果你想尝试Ascend，请发送[Ascend Model Zoo体验资源申请表](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx)到ascend@huawei.com申请Ascend体验资源。
+    - 准备Ascend或GPU处理器搭建硬件环境。
 - 框架
     - [MindSpore](https://www.mindspore.cn/install)
 - 更多关于Mindspore的信息，请查看以下资源：
@@ -282,6 +286,33 @@ Ascend:
   bash run_eval_cpu.sh 0 ./aclimdb ./glove_dir lstm-20_390.ckpt
   ```
 
+## 导出mindir模型
+
+```shell
+python export.py --ckpt_file [CKPT_PATH] --file_name [FILE_NAME] --file_format [FILE_FORMAT]
+```
+
+参数`ckpt_file` 是必需的，`EXPORT_FORMAT` 必须在 ["AIR", "MINDIR"]中进行选择。
+
+## 推理过程
+
+### 用法
+
+在执行推理之前，需要通过export.py导出mindir文件。输入文件为bin格式。
+
+```shell
+# Ascend310 推理
+bash run_infer_310.sh [MINDIR_PATH] [DATASET_PATH] [NEED_PREPROCESS] [DEVICE_TARGET] [DEVICE_ID]
+```
+
+`DEVICE_TARGET` 可选值范围为：['GPU', 'CPU', 'Ascend']
+`NEED_PREPROCESS` 表示数据是否需要预处理，可选值范围为：'y' 或者 'n'
+`DEVICE_ID` 可选, 默认值为0.
+
+### 结果
+
+推理结果保存在当前路径，可在acc.log中看到最终精度结果。
+
 # 模型描述
 
 ## 性能
@@ -307,7 +338,7 @@ Ascend:
 
 | 参数                | LSTM (Ascend)                | LSTM (GPU)                  | LSTM (CPU)                   |
 | ------------------- | ---------------------------- | --------------------------- | ---------------------------- |
-| 资源                | Ascend 910                   | Tesla V100-SMX2-16GB        | Ubuntu X86-i7-8565U-16GB     |
+| 资源                | Ascend 910；系统 Euler2.8                    | Tesla V100-SMX2-16GB        | Ubuntu X86-i7-8565U-16GB     |
 | 上传日期            | 2020-12-21                   | 2020-08-06                  | 2020-08-06                   |
 | MindSpore版本       | 1.1.0                        | 0.6.0-beta                  | 0.6.0-beta                   |
 | 数据集              | aclimdb_v1                   | aclimdb_v1                  | aclimdb_v1                   |

@@ -22,11 +22,13 @@
 #include <string>
 #include <numeric>
 #include <functional>
+#include <atomic>
 #include "include/ms_tensor.h"
 #include "src/runtime/allocator.h"
 
 #include "src/common/log_adapter.h"
 #include "schema/model_generated.h"
+#include "src/common/utils.h"
 
 namespace mindspore {
 namespace lite {
@@ -57,8 +59,6 @@ class Tensor : public mindspore::tensor::MSTensor {
   Tensor(TypeId data_type, std::vector<int> shape, const schema::Format &format = schema::Format::Format_NHWC,
          Category category = VAR);
 
-  Tensor(const std::string &name, enum TypeId type, const std::vector<int32_t> &shape, const void *data);
-
   Tensor(const Tensor &tensor) = delete;
 
   Tensor(Tensor &&other) = delete;
@@ -75,7 +75,7 @@ class Tensor : public mindspore::tensor::MSTensor {
 
   virtual bool operator==(const Tensor &tensor);
 
-  void set_tensor_name(std::string name) override { tensor_name_ = name; }
+  void set_tensor_name(const std::string &name) override { tensor_name_ = name; }
 
   std::string tensor_name() const override { return tensor_name_; }
 
@@ -85,9 +85,9 @@ class Tensor : public mindspore::tensor::MSTensor {
 
   std::vector<int> shape() const override { return shape_; }
 
-  void set_shape(const std::vector<int> &shape) { shape_ = shape; }
+  void set_shape(const std::vector<int> &shape) override { shape_ = shape; }
 
-  int DimensionSize(size_t index) const override;
+  int DimensionSize(size_t index) const;
 
   int ElementsNum() const override;
 
@@ -103,15 +103,19 @@ class Tensor : public mindspore::tensor::MSTensor {
 
   size_t Size() const override;
 
-  void set_allocator(mindspore::lite::Allocator *allocator) { allocator_ = allocator; }
+  void set_allocator(mindspore::Allocator *allocator) { allocator_ = allocator; }
 
-  mindspore::lite::Allocator *allocator() const { return this->allocator_; }
+  mindspore::Allocator *allocator() const { return this->allocator_; }
 
-  virtual int MallocData(const mindspore::lite::Allocator *allocator = nullptr);
+  virtual int MallocData(const mindspore::Allocator *allocator = nullptr);
 
   virtual void FreeData();
 
   void *MutableData() override;
+
+  void *ReallocData();
+
+  void *data() override { return this->data_; }
 
   virtual void *data_c() const {
     if (this->root_tensor_ != nullptr) {
@@ -120,7 +124,10 @@ class Tensor : public mindspore::tensor::MSTensor {
     return data_;
   }
 
-  void set_data(void *data) override { this->data_ = data; }
+  void set_data(void *data) override {
+    this->data_ = data;
+    this->own_data_ = true;
+  }
 
   Category category() const { return this->category_; }
 
@@ -140,6 +147,8 @@ class Tensor : public mindspore::tensor::MSTensor {
 
   void ResetRefCount() { this->ref_count_ = this->init_ref_count_; }
 
+  void IncRefCount();
+
   void DecRefCount();
 
   std::string ToString() const;
@@ -151,10 +160,6 @@ class Tensor : public mindspore::tensor::MSTensor {
   std::vector<float> quant_clusters() const;
 
   void set_quant_clusters(const std::vector<float> &clusters);
-
-  bool enable_huffman_code() const;
-
-  void set_enable_huffman_code(bool enable_huffman_code);
 
   virtual bool IsConst() const {
     return (this->category_ == CONST_TENSOR || this->category_ == CONST_SCALAR) && this->data_ != nullptr;
@@ -172,13 +177,17 @@ class Tensor : public mindspore::tensor::MSTensor {
     }
   }
 
-  virtual int set_root_tensor(Tensor *tensor);
+  virtual void set_root_tensor(Tensor *tensor);
 
   Tensor *root_tensor() const { return this->root_tensor_; }
 
   bool IsReady() const {
     return this->IsConst() || (this->IsGraphInput() && this->data_ != nullptr) || this->ref_count_ >= 1;
   }
+
+  bool own_data() const { return this->own_data_; }
+
+  void set_own_data(bool own_data) { this->own_data_ = own_data; }
 
  private:
   template <typename T>
@@ -201,13 +210,13 @@ class Tensor : public mindspore::tensor::MSTensor {
   std::vector<int> shape_;
   schema::Format format_;
   Category category_;
-  size_t ref_count_ = 0;
+  std::atomic_int ref_count_ = 0;
   size_t init_ref_count_ = 0;
   std::vector<QuantArg> quant_params_;
   std::vector<float> quant_clusters_;
-  mindspore::lite::Allocator *allocator_ = nullptr;
+  mindspore::Allocator *allocator_ = nullptr;
   Tensor *root_tensor_ = nullptr;
-  bool enable_huffman_code_ = false;
+  bool own_data_{false};
 };
 
 inline size_t DataTypeSize(const TypeId type) {
@@ -246,9 +255,9 @@ inline size_t DataTypeSize(const TypeId type) {
   }
 }
 
-inline Tensor::Category TensorCategory(const schema::NodeType node_type, const size_t shape_num, const TypeId data_type,
+inline Tensor::Category TensorCategory(const int node_type, const size_t shape_num, const TypeId data_type,
                                        const size_t data_size) {
-  return (node_type == schema::NodeType::NodeType_ValueNode)
+  return (node_type == NodeType_ValueNode)
            ? (shape_num == 0 && data_size == DataTypeSize(data_type) ? Tensor::Category::CONST_SCALAR
                                                                      : Tensor::Category::CONST_TENSOR)
            : Tensor::Category::VAR;

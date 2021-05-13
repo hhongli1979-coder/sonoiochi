@@ -13,12 +13,11 @@
 # limitations under the License.
 # ============================================================================
 """OcclusionSensitivity."""
-from collections.abc import Sequence
 import numpy as np
 from mindspore import nn
 from mindspore.common.tensor import Tensor
 from mindspore._checkparam import Validator as validator
-from .metric import Metric
+from .metric import Metric, rearrange_inputs
 
 try:
     from tqdm import trange
@@ -47,16 +46,19 @@ class OcclusionSensitivity(Metric):
                           as the input image. If a bounding box is used, the output image will be cropped to this size.
                           Default: None.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Example:
         >>> class DenseNet(nn.Cell):
-        >>>     def init(self):
-        >>>         super(DenseNet, self).init()
-        >>>         w = np.array([[0.1, 0.8, 0.1, 0.1],[1, 1, 1, 1]]).astype(np.float32)
-        >>>         b = np.array([0.3, 0.6]).astype(np.float32)
-        >>>         self.dense = nn.Dense(4, 2, weight_init=Tensor(w), bias_init=Tensor(b))
-        >>>
-        >>>     def construct(self, x):
-        >>>         return self.dense(x)
+        ...     def __init__(self):
+        ...         super(DenseNet, self).__init__()
+        ...         w = np.array([[0.1, 0.8, 0.1, 0.1],[1, 1, 1, 1]]).astype(np.float32)
+        ...         b = np.array([0.3, 0.6]).astype(np.float32)
+        ...         self.dense = nn.Dense(4, 2, weight_init=Tensor(w), bias_init=Tensor(b))
+        ...
+        ...     def construct(self, x):
+        ...         return self.dense(x)
         >>>
         >>> model = DenseNet()
         >>> test_data = np.array([[0.1, 0.2, 0.3, 0.4]]).astype(np.float32)
@@ -65,12 +67,13 @@ class OcclusionSensitivity(Metric):
         >>> metric.clear()
         >>> metric.update(model, test_data, label)
         >>> score = metric.eval()
+        >>> print(score)
         [0.29999995    0.6    1    0.9]
     """
     def __init__(self, pad_val=0.0, margin=2, n_batch=128, b_box=None):
         super().__init__()
         self.pad_val = validator.check_value_type("pad_val", pad_val, [float])
-        self.margin = validator.check_value_type("margin", margin, [int, Sequence])
+        self.margin = validator.check_value_type("margin", margin, [int, list])
         self.n_batch = validator.check_value_type("n_batch", n_batch, [int])
         self.b_box = b_box if b_box is None else validator.check_value_type("b_box", b_box, [list])
         self.clear()
@@ -113,6 +116,7 @@ class OcclusionSensitivity(Metric):
             return np.vstack(scores)
         return np.vstack((sensitivity_im, scores))
 
+    @rearrange_inputs
     def update(self, *inputs):
         """
         Updates input, including `model`, `y_pred` and `label`.

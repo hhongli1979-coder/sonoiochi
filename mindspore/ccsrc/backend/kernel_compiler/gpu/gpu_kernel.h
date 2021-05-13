@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -73,7 +73,7 @@ class GpuKernel : public KernelMod {
  protected:
   virtual void InitResource() {}
   virtual void InitSizeLists() = 0;
-  CNodePtr kernel_node_;
+  std::weak_ptr<CNode> kernel_node_;
 
   template <typename T>
   inline T *GetDeviceAddress(const std::vector<AddressPtr> &addr_list, size_t index) {
@@ -150,6 +150,12 @@ class GpuKernel : public KernelMod {
       dimA[1] = SizeToInt(shape[3]);
       dimA[2] = SizeToInt(shape[1]);
       dimA[3] = SizeToInt(shape[2]);
+    } else if (format == "NCDHW") {
+      dimA[0] = SizeToInt(shape[0]);
+      dimA[1] = SizeToInt(shape[1]);
+      dimA[2] = SizeToInt(shape[2]);
+      dimA[3] = SizeToInt(shape[3]);
+      dimA[4] = SizeToInt(shape[4]);
     } else {
       MS_LOG(ERROR) << "Unsupported data format " << format;
     }
@@ -168,6 +174,12 @@ class GpuKernel : public KernelMod {
       strideA[1] = 1;
       strideA[2] = SizeToInt(shape[2] * shape[3]);
       strideA[3] = SizeToInt(shape[3]);
+    } else if (format == "NCDHW") {
+      strideA[0] = SizeToInt(shape[1] * shape[2] * shape[3] * shape[4]);
+      strideA[1] = SizeToInt(shape[2] * shape[3] * shape[4]);
+      strideA[2] = SizeToInt(shape[3] * shape[4]);
+      strideA[3] = SizeToInt(shape[4]);
+      strideA[4] = 1;
     } else {
       MS_LOG(ERROR) << "Unsupported data format " << format;
     }
@@ -202,19 +214,13 @@ class GpuKernel : public KernelMod {
 
   // set the tensor descriptor for cudnn/cublas
   void CudnnSetTensorNdDescriptor(const std::vector<size_t> &shape, cudnnTensorDescriptor_t descriptor,
-                                  cudnnDataType_t data_type, const CNodePtr &node) {
+                                  cudnnDataType_t data_type, const std::weak_ptr<CNode> &node) {
     if (shape.size() < 3) {
       MS_EXCEPTION(ValueError) << "cudnnSetTensorNdDescriptor don't support" << shape.size() << "D.";
     }
     const int nbDims = shape.size();
-    int *dim = new (std::nothrow) int[nbDims];
-    if (dim == nullptr) {
-      MS_LOG(EXCEPTION) << "malloc dim failed.";
-    }
-    int *stride = new (std::nothrow) int[nbDims];
-    if (stride == nullptr) {
-      MS_LOG(EXCEPTION) << "malloc stride failed.";
-    }
+    std::unique_ptr<int[]> dim = std::make_unique<int[]>(nbDims);
+    std::unique_ptr<int[]> stride = std::make_unique<int[]>(nbDims);
 
     for (int i = 0; i < nbDims; i++) {
       dim[i] = SizeToInt(shape[i]);
@@ -225,13 +231,9 @@ class GpuKernel : public KernelMod {
       stride[i] = stride[i + 1] * SizeToInt(shape[i + 1]);
     }
 
-    CHECK_CUDNN_RET_WITH_EXCEPT(node, cudnnSetTensorNdDescriptor(descriptor, data_type, nbDims, dim, stride),
+    CHECK_CUDNN_RET_WITH_EXCEPT(node,
+                                cudnnSetTensorNdDescriptor(descriptor, data_type, nbDims, dim.get(), stride.get()),
                                 "cudnnSetTensorNdDescriptor failed");
-
-    delete[] dim;
-    dim = nullptr;
-    delete[] stride;
-    stride = nullptr;
   }
 
   // choose the suitable datatype for cudnn/cublas

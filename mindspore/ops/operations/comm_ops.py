@@ -29,10 +29,10 @@ class ReduceOp:
 
     There are four kinds of operation options, "SUM", "MAX", "MIN", and "PROD".
 
-        - SUM: Take the sum.
-        - MAX: Take the maximum.
-        - MIN: Take the minimum.
-        - PROD: Take the product.
+    - SUM: Take the sum.
+    - MAX: Take the maximum.
+    - MIN: Take the minimum.
+    - PROD: Take the product.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
@@ -64,17 +64,17 @@ class AllReduce(PrimitiveWithInfer):
                   like sum, max, and min. Default: ReduceOp.SUM.
         group (str): The communication group to work on. Default: "hccl_world_group".
 
-    Raises:
-        TypeError: If any of operation and group is not a string,
-                   or fusion is not an integer, or the input's dtype is bool.
-        ValueError: If the operation is "prod".
-
     Inputs:
         - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
 
     Outputs:
         Tensor, has the same shape of the input, i.e., :math:`(x_1, x_2, ..., x_R)`.
         The contents depend on the specified operation.
+
+    Raises:
+        TypeError: If any of `op` and `group` is not a str,
+                   or fusion is not an integer, or the input's dtype is bool.
+        ValueError: If the `op` is "prod".
 
     Supported Platforms:
         ``Ascend`` ``GPU``
@@ -133,17 +133,17 @@ class AllGather(PrimitiveWithInfer):
     Args:
         group (str): The communication group to work on. Default: "hccl_world_group".
 
-    Raises:
-        TypeError: If group is not a string.
-        ValueError: If the local rank id of the calling process in the group
-                    is larger than the group's rank size.
-
     Inputs:
         - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
 
     Outputs:
         Tensor. If the number of devices in the group is N,
         then the shape of output is :math:`(N, x_1, x_2, ..., x_R)`.
+
+    Raises:
+        TypeError: If `group` is not a str.
+        ValueError: If the local rank id of the calling process in the group
+                    is larger than the group's rank size.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
@@ -285,7 +285,7 @@ class _HostAllGather(PrimitiveWithInfer):
 
 class ReduceScatter(PrimitiveWithInfer):
     """
-     Reduces and scatters tensors from the specified communication group.
+    Reduces and scatters tensors from the specified communication group.
 
     Note:
         The back propagation of the op is not supported yet. Stay tuned for more.
@@ -428,7 +428,7 @@ class Broadcast(PrimitiveWithInfer):
         TypeError: If root_rank is not a integer or group is not a string.
 
     Supported Platforms:
-        ``Ascend``, ``GPU``
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> # This example should be run with multiple processes.
@@ -670,7 +670,7 @@ class _VirtualDataset(PrimitiveWithInfer):
     """
     Auto parallel virtual dataset operator.
 
-    It would insert Broadcast operator in forward computation and be deleted before backward computation.
+    It would insert VirtualDataset operator in forward computation and be deleted before backward computation.
     """
 
     @prim_attr_register
@@ -686,6 +686,22 @@ class _VirtualDataset(PrimitiveWithInfer):
 
 virtual_dataset = _VirtualDataset()
 
+class _VirtualOutput(PrimitiveWithInfer):
+    """
+    Auto parallel virtual out operator.
+
+    It would insert VirtualOutput operator in forward computation and be deleted before backward computation.
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """init"""
+
+    def infer_shape(self, x_shape):
+        return x_shape
+
+    def infer_dtype(self, x_dtype):
+        return x_dtype
 
 class _GetTensorSlice(PrimitiveWithInfer):
     """

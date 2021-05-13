@@ -23,20 +23,23 @@
 #include <limits>
 #ifdef ENABLE_ARM
 #include <arm_neon.h>
+#if defined(__ANDROID__) || defined(ANDROID)
 #include <android/log.h>
 #endif
-#include "src/lite_kernel.h"
+#endif
+#include "src/inner_kernel.h"
 #include "include/context.h"
 #include "src/runtime/kernel/arm/base/layout_transform.h"
+#include "src/weight_decoder.h"
 
 using mindspore::lite::InnerContext;
 
 namespace mindspore::kernel {
-class ConvolutionBaseCPUKernel : public LiteKernel {
+class ConvolutionBaseCPUKernel : public InnerKernel {
  public:
   ConvolutionBaseCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                            const std::vector<lite::Tensor *> &outputs, const InnerContext *ctx)
-      : LiteKernel(parameter, inputs, outputs, ctx), ctx_(ctx), thread_count_(ctx->thread_num_) {
+      : InnerKernel(parameter, inputs, outputs, ctx), ctx_(ctx), thread_count_(ctx->thread_num_) {
     op_parameter_->thread_num_ = ctx->thread_num_;
     conv_param_ = reinterpret_cast<ConvParameter *>(op_parameter_);
   }

@@ -32,6 +32,7 @@
 #include "pipeline/jit/parse/parse_base.h"
 #include "pipeline/jit/parse/data_converter.h"
 #include "pipeline/jit/static_analysis/auto_monad.h"
+#include "pipeline/jit/static_analysis/order_enforce.h"
 #include "abstract/abstract_value.h"
 #include "pipeline/jit/static_analysis/static_analysis.h"
 #include "pipeline/jit/static_analysis/program_specialize.h"
@@ -42,14 +43,50 @@
 #include "vm/transform.h"
 #include "parse/python_adapter.h"
 #include "frontend/optimizer/py_pass_manager.h"
-#if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
+#if (ENABLE_CPU && !_WIN32)
 #include "ps/parameter_server.h"
 #include "ps/scheduler.h"
 #include "ps/worker.h"
+#include "ps/server/server.h"
 #endif
 
 namespace mindspore {
 namespace pipeline {
+namespace {
+void TaskEmitActionForMindRT(const ResourcePtr &res) {
+  MS_EXCEPTION_IF_NULL(res);
+  // Get the mindRT backend.
+  auto bc_ptr = res->results()[kBackend].cast<compile::BackendPtr>();
+  auto mindrt_bc_ptr = std::dynamic_pointer_cast<compile::MindRTBackend>(bc_ptr);
+  MS_EXCEPTION_IF_NULL(mindrt_bc_ptr);
+
+  // The output of graph compiler is actor.
+  res->results()[kOutput] = mindrt_bc_ptr->CompileGraphs(res->func_graph());
+}
+
+void ExecuteActionForMindRT(const ResourcePtr &res) {
+  MS_EXCEPTION_IF_NULL(res);
+  if (!res->results()[kOutput].is<compile::ActorInfo>()) {
+    MS_LOG(EXCEPTION) << "Execute args error";
+  }
+  const auto &actor_info = res->results()[kOutput].cast<compile::ActorInfo>();
+
+  // Get the mindRT backend.
+  std::shared_ptr<compile::Backend> bc_ptr = res->results()[kBackend].cast<std::shared_ptr<compile::Backend>>();
+  auto mindrt_bc_ptr = (std::dynamic_pointer_cast<compile::MindRTBackend>(bc_ptr)).get();
+  MS_EXCEPTION_IF_NULL(mindrt_bc_ptr);
+
+  // Construct the graph run function ptr.
+  compile::VmEvalFuncPtr run =
+    std::make_shared<compile::VmEvalFunc>([mindrt_bc_ptr, actor_info](const VectorRef &args) -> BaseRef {
+      MS_LOG(INFO) << "Execute args size " << args.size();
+      auto outs = mindrt_bc_ptr->RunGraph(actor_info, args);
+      MS_LOG(DEBUG) << "out size " << outs.size();
+      return outs[0];
+    });
+  res->results()[kOutput] = run;
+}
+}  // namespace
 using CompileGraphs = compile::CompileGraphs;
 using abstract::AnalysisResult;
 using mindspore::abstract::AnalysisContextPtr;
@@ -78,6 +115,8 @@ abstract::AnalysisResult AbstractAnalyze(const ResourcePtr &res, const FuncGraph
     }
   }
   auto ret = engine->Run(func_graph, args_spec);
+  MS_LOG(INFO) << "function call max depth: " << engine->function_call_max_depth()
+               << ", simulate call max depth: " << engine->stack_frame_max_depth();
   MS_LOG(DEBUG) << "AbstractAnalyze end";
   return ret;
 }
@@ -308,6 +347,18 @@ bool AutoMonadAction(const ResourcePtr &res) {
   return true;
 }
 
+bool OrderEnforceAction(const ResourcePtr &res) {
+  if (res->manager() == nullptr) {
+    MS_LOG(EXCEPTION) << "Order-Enforce error, manager is null";
+  }
+  auto func_graph = res->func_graph();
+  if (func_graph == nullptr) {
+    MS_LOG(EXCEPTION) << "Order-Enforce error, graph is null";
+  }
+  pipeline::OrderEnforce(func_graph);
+  return true;
+}
+
 bool InferenceOptPrepareAction(const ResourcePtr &res) {
   if (res->manager() == nullptr) {
     MS_LOG(EXCEPTION) << "InferenceOptPrepare error, manager is null.";
@@ -386,7 +437,7 @@ bool OptimizeAction(const ResourcePtr &res, const std::vector<PassItem> &passes)
         MS_EXCEPTION_IF_NULL(func_graph);
         func_graph->DumpFuncGraph(fg_name);
         DumpIR(fg_name + ".ir", func_graph);
-        ExportIR(fg_name + ".dat", "", func_graph);
+        ExportIR(fg_name + ".dat", func_graph);
         MS_LOG(DEBUG) << "Dump " << fg_name << " func graph.";
       }
       counter++;
@@ -452,7 +503,21 @@ static bool IsCtrlSink() {
   return true;
 }
 
+bool CheckGraphOutputConstOrParameter(const FuncGraphPtr &func_graph) {
+  if (func_graph != nullptr) {
+    AnfNodePtr output = func_graph->output();
+    if (output != nullptr && (output->isa<ValueNode>() || output->isa<Parameter>())) {
+      return true;
+    }
+  }
+  return false;
+}
+
 bool TaskEmitAction(const ResourcePtr &res) {
+  if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode &&
+      CheckGraphOutputConstOrParameter(res->func_graph())) {
+    return true;
+  }
   if (res->func_graph() == nullptr) {
     MS_LOG(EXCEPTION) << "TaskEmit args error";
   }
@@ -461,7 +526,8 @@ bool TaskEmitAction(const ResourcePtr &res) {
   auto context_ptr = MsContext::GetInstance();
   std::string backend = MsContext::GetInstance()->backend_policy();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  if (func_graph->ContainMultiTarget()) {
+  auto task_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
+  if (func_graph->ContainMultiTarget() || !task_sink) {
     bc_ptr->set_is_multi_graph_sink(false);
     context_ptr->set_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK, false);
     context_ptr->set_param<bool>(MS_CTX_ENABLE_LOOP_SINK, false);
@@ -473,6 +539,13 @@ bool TaskEmitAction(const ResourcePtr &res) {
     }
   }
 
+  // The graph compiling of mindRT.
+  if ((backend == kMsConvert) && compile::IsMindRTUsed()) {
+    TaskEmitActionForMindRT(res);
+    return true;
+  }
+
+  // The graph compiling of control sink.
   if (IsCtrlSink() && backend == kMsConvert) {
     res->results()[kOutput] = bc_ptr->CompileGraph(NOT_NULL(func_graph));
     return true;
@@ -487,10 +560,22 @@ bool TaskEmitAction(const ResourcePtr &res) {
 }
 
 bool ExecuteAction(const ResourcePtr &res) {
+  if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode &&
+      CheckGraphOutputConstOrParameter(res->func_graph())) {
+    return true;
+  }
   if (res->results().count(kOutput) == 0) {
     MS_LOG(EXCEPTION) << "Execute args error";
   }
   std::string backend = MsContext::GetInstance()->backend_policy();
+
+  // The graph running of mindRT.
+  if ((backend == kMsConvert) && compile::IsMindRTUsed()) {
+    ExecuteActionForMindRT(res);
+    return true;
+  }
+
+  // The graph running of control sink.
   if (IsCtrlSink() && backend == kMsConvert) {
     if (!res->results()[kOutput].is<GraphId>()) {
       MS_LOG(EXCEPTION) << "Execute args error";
@@ -524,9 +609,9 @@ bool ExecuteAction(const ResourcePtr &res) {
   return true;
 }
 
-#if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
+#if (ENABLE_CPU && !_WIN32)
 bool StartPSWorkerAction(const ResourcePtr &res) {
-  ps::worker.Run();
+  ps::Worker::GetInstance().Run();
   return true;
 }
 
@@ -534,6 +619,38 @@ bool StartPSServerAction(const ResourcePtr &res) {
   FuncGraphPtr func_graph = res->func_graph();
   auto &ps = ps::ParameterServer::GetInstance();
   ps.Run(func_graph);
+  return true;
+}
+
+bool StartServerAction(const ResourcePtr &res) {
+  FuncGraphPtr func_graph = res->func_graph();
+  const std::string &server_mode_ = ps::PSContext::instance()->server_mode();
+  size_t worker_num = ps::PSContext::instance()->initial_worker_num();
+  uint64_t fl_server_port = ps::PSContext::instance()->fl_server_port();
+
+  // Update model threshold is a certain ratio of start_fl_job threshold.
+  // update_model_threshold_ = start_fl_job_threshold_ * percent_for_update_model_.
+  size_t start_fl_job_threshold = ps::PSContext::instance()->start_fl_job_threshold();
+  float percent_for_update_model = 1;
+  size_t update_model_threshold = static_cast<size_t>(std::ceil(start_fl_job_threshold * percent_for_update_model));
+
+  std::vector<ps::server::RoundConfig> rounds_config = {{"startFLJob", false, 3000, true, start_fl_job_threshold},
+                                                        {"updateModel", false, 3000, true, update_model_threshold},
+                                                        {"getModel", false, 3000}};
+
+  size_t executor_threshold = 0;
+  if (server_mode_ == ps::kServerModeFL || server_mode_ == ps::kServerModeHybrid) {
+    executor_threshold = update_model_threshold;
+    ps::server::Server::GetInstance().Initialize(true, true, fl_server_port, rounds_config, func_graph,
+                                                 executor_threshold);
+  } else if (server_mode_ == ps::kServerModePS) {
+    executor_threshold = worker_num;
+    ps::server::Server::GetInstance().Initialize(true, false, 0, rounds_config, func_graph, executor_threshold);
+  } else {
+    MS_LOG(EXCEPTION) << "Server mode " << server_mode_ << " is not supported.";
+    return false;
+  }
+  ps::server::Server::GetInstance().Run();
   return true;
 }
 
@@ -683,6 +800,7 @@ std::vector<ActionItem> GePipeline() {
   // Add opt-stage python pass stub
   actions.emplace_back(std::make_pair("py_opt", OptActionGePyStub));
   actions.emplace_back(std::make_pair("remove_value_node_duplications", RemoveValueNodeDuplicationsAction));
+  actions.emplace_back(std::make_pair("auto_monad_reorder", OrderEnforceAction));
   actions.emplace_back(std::make_pair("validate", ValidateAction));
   return actions;
 }
@@ -696,8 +814,10 @@ std::vector<ActionItem> VmPipeline() {
   // Add opt-stage python pass stub
   actions.emplace_back(std::make_pair("py_opt", OptActionVmPyStub));
 
+  actions.emplace_back(std::make_pair("auto_monad_reorder", OrderEnforceAction));
+
   actions.emplace_back(std::make_pair("validate", ValidateAction));
-#if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
+#if (ENABLE_CPU && !_WIN32)
   if (ps::PSContext::instance()->is_worker()) {
     actions.emplace_back(std::make_pair("worker", StartPSWorkerAction));
   }
@@ -711,10 +831,19 @@ std::vector<ActionItem> VmPipeline() {
   return actions;
 }
 
-#if (ENABLE_CPU && (ENABLE_D || ENABLE_GPU))
+#if (ENABLE_CPU && !_WIN32)
+std::vector<ActionItem> ServerPipeline() {
+  auto actions = CommonPipeline();
+  actions.emplace_back(std::make_pair("optimize", VmOptimizeAction));
+  actions.emplace_back(std::make_pair("validate", ValidateAction));
+  actions.emplace_back(std::make_pair("server", StartServerAction));
+  return actions;
+}
+
 std::vector<ActionItem> PServerPipeline() {
   auto actions = CommonPipeline();
   actions.emplace_back(std::make_pair("optimize", VmOptimizeAction));
+  actions.emplace_back(std::make_pair("auto_monad_reorder", OrderEnforceAction));
   actions.emplace_back(std::make_pair("validate", ValidateAction));
   actions.emplace_back(std::make_pair("pserver", StartPSServerAction));
   return actions;

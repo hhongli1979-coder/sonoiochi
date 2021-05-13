@@ -68,7 +68,7 @@ For FP16 operators, if the input data type is FP32, the backend of MindSpore wil
 # [Environment Requirements](#contents)
 
 - Hardware（Ascend/GPU）
-    - Prepare hardware environment with Ascend or GPU processor. If you want to try Ascend  , please send the [application form](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) to ascend@huawei.com. Once approved, you can get the resources.
+    - Prepare hardware environment with Ascend or GPU processor.
 - Framework
     - [MindSpore](https://www.mindspore.cn/install/en)
 - For more information, please check the resources below：
@@ -119,6 +119,53 @@ After installing MindSpore via the official website, you can start training and 
   ```
 
 We use CIFAR-10 dataset by default. Your can also pass `$dataset_type` to the scripts so that select different datasets. For more details, please refer the specify script.
+
+- ModelArts (If you want to run in modelarts, please check the official documentation of [modelarts](https://support.huaweicloud.com/modelarts/), and you can start training as follows)
+
+    - Train imagenet 8p on ModelArts
+
+      ```python
+      # (1) Add "config_path='/path_to_code/imagenet_config.yaml'" on the website UI interface.
+      # (2) Perform a or b.
+      #       a. Set "enable_modelarts=True" on imagenet_config.yaml file.
+      #          Set "dataset_name='imagenet'" on imagenet_config.yaml file.
+      #          Set "train_data_path='/cache/data/ImageNet/train/'" on imagenet_config.yaml file.
+      #          Set other parameters on imagenet_config.yaml file you need.
+      #       b. Add "enable_modelarts=True" on the website UI interface.
+      #          Add "dataset_name=imagenet" on the website UI interface.
+      #          Add "train_data_path=/cache/data/ImageNet/train/" on the website UI interface.
+      #          Add other parameters on the website UI interface.
+      # (3) Upload a zip dataset to S3 bucket. (you could also upload the origin dataset, but it can be so slow.)
+      # (4) Set the code directory to "/path/googlenet" on the website UI interface.
+      # (5) Set the startup file to "train.py" on the website UI interface.
+      # (6) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
+      # (7) Create your job.
+      ```
+
+    - Eval imagenet on ModelArts
+
+      ```python
+      # (1) Add "config_path='/path_to_code/imagenet_config.yaml'" on the website UI interface.
+      # (2) Perform a or b.
+      #       a. Set "enable_modelarts=True" on imagenet_config.yaml file.
+      #          Set "dataset_name='imagenet'" on imagenet_config.yaml file.
+      #          Set "val_data_path='/cache/data/ImageNet/val/'" on imagenet_config.yaml file.
+      #          Set "checkpoint_url='s3://dir_to_trained_ckpt/'" on imagenet_config.yaml file.
+      #          Set "checkpoint_path='/cache/checkpoint_path/model.ckpt'" on imagenet_config.yaml file.
+      #          Set other parameters on imagenet_config.yaml file you need.
+      #       b. Add "enable_modelarts=True" on the website UI interface.
+      #          Add "dataset_name=imagenet" on the website UI interface.
+      #          Add "val_data_path=/cache/data/ImageNet/val/" on the website UI interface.
+      #          Add "checkpoint_url='s3://dir_to_trained_ckpt/'" on the website UI interface.
+      #          Add "checkpoint_path='/cache/checkpoint_path/model.ckpt'" on the website UI interface.
+      #          Add other parameters on the website UI interface.
+      # (3) Upload or copy your pretrained model to S3 bucket.
+      # (4) Upload a zip dataset to S3 bucket. (you could also upload the origin dataset, but it can be so slow.)
+      # (5) Set the code directory to "/path/googlenet" on the website UI interface.
+      # (6) Set the startup file to "eval.py" on the website UI interface.
+      # (7) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
+      # (8) Create your job.
+      ```
 
 # [Script Description](#contents)
 
@@ -332,7 +379,7 @@ For more configuration details, please refer the script `config.py`.
 | Parameters                 | Ascend                                                      | GPU                    |
 | -------------------------- | ----------------------------------------------------------- | ---------------------- |
 | Model Version              | Inception V1                                                | Inception V1           |
-| Resource                   | Ascend 910 ；CPU 2.60GHz，192cores；Memory，755G             | NV SMX2 V100-32G       |
+| Resource                   | Ascend 910; CPU 2.60GHz, 192cores; Memory 755G; OS Euler2.8             | NV SMX2 V100-32G       |
 | uploaded Date              | 10/28/2020 (month/day/year)                                 | 10/28/2020 (month/day/year) |
 | MindSpore Version          | 1.0.0                                                       | 1.0.0                  |
 | Dataset                    | CIFAR-10                                                    | CIFAR-10               |
@@ -353,7 +400,7 @@ For more configuration details, please refer the script `config.py`.
 | Parameters                 | Ascend                                                      |
 | -------------------------- | ----------------------------------------------------------- |
 | Model Version              | Inception V1                                                |
-| Resource                   | Ascend 910, CPU 2.60GHz, 56cores, Memory 314G               |
+| Resource                   | Ascend 910; CPU 2.60GHz, 56cores; Memory 314G; OS Euler2.8               |
 | uploaded Date              | 10/28/2020 (month/day/year)                                 |
 | MindSpore Version          | 1.0.0                                                       |
 | Dataset                    | 1200k images                                                |
@@ -375,7 +422,7 @@ For more configuration details, please refer the script `config.py`.
 | Parameters          | Ascend                      | GPU                         |
 | ------------------- | --------------------------- | --------------------------- |
 | Model Version       | Inception V1                | Inception V1                |
-| Resource            | Ascend 910                  | GPU                         |
+| Resource            | Ascend 910; OS Euler2.8                  | GPU                         |
 | Uploaded Date       | 10/28/2020 (month/day/year) | 10/28/2020 (month/day/year) |
 | MindSpore Version   | 1.0.0                       | 1.0.0                       |
 | Dataset             | CIFAR-10, 10,000 images     | CIFAR-10, 10,000 images     |
@@ -389,7 +436,7 @@ For more configuration details, please refer the script `config.py`.
 | Parameters          | Ascend                      |
 | ------------------- | --------------------------- |
 | Model Version       | Inception V1                |
-| Resource            | Ascend 910                  |
+| Resource            | Ascend 910; OS Euler2.8                  |
 | Uploaded Date       | 10/28/2020 (month/day/year) |
 | MindSpore Version   | 1.0.0                       |
 | Dataset             | 1200k images                |

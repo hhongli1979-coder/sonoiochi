@@ -34,7 +34,7 @@ Wide&Deep model is a classical model in Recommendation and Click Prediction area
 
 Wide&Deep model jointly trained wide linear models and deep neural network, which combined the benefits of memorization and generalization for recommender systems.
 
-Currently we support host-device mode with column partition and  parameter server mode.
+Currently we support host-device mode with multi-dimensional partition parallel for embedding table and parameter server mode, and we implement the cache mode for huge embedding table which cooperated with Noah's Ark Lab([ScaleFreeCTR](https://arxiv.org/abs/2104.08542)).
 
 # [Dataset](#contents)
 
@@ -43,7 +43,7 @@ Currently we support host-device mode with column partition and  parameter serve
 # [Environment Requirements](#contents)
 
 - Hardware（Ascend or GPU）
-    - Prepare hardware environment with Ascend processor. If you want to try Ascend  , please send the [application form](https://obs-9be7.obs.cn-east-2.myhuaweicloud.com/file/other/Ascend%20Model%20Zoo%E4%BD%93%E9%AA%8C%E8%B5%84%E6%BA%90%E7%94%B3%E8%AF%B7%E8%A1%A8.docx) to ascend@huawei.com. Once approved, you can get the resources.
+    - Prepare hardware environment with Ascend processor.
 - Framework
     - [MindSpore](https://gitee.com/mindspore/mindspore)
 - For more information, please check the resources below：
@@ -168,12 +168,13 @@ optional arguments:
                                       is a slice of weight, multiple checkpoint files need to be
                                       transferred. Use ';' to separate them and sort them in sequence
                                       like "./checkpoints/0.ckpt;./checkpoints/1.ckpt".
-                                      (Defalut:./checkpoints/)
+                                      (Default:./checkpoints/)
   --eval_file_name                    Eval output file.(Default:eval.og)
   --loss_file_name                    Loss output file.(Default:loss.log)
   --host_device_mix                   Enable host device mode or not.(Default:0)
   --dataset_type                      The data type of the training files, chosen from tfrecord/mindrecord/hd5.(Default:tfrecord)
   --parameter_server                  Open parameter server of not.(Default:0)
+  --vocab_cache_size                  Enable cache mode.(Default:0)
 ```
 
 ### [Preprocess Script Parameters](#contents)
@@ -258,6 +259,14 @@ To train and evaluate the model, command as follows:
 python train_and_eval.py
 ```
 
+### [SingleDevice For Cache Mode](#contents)
+
+To train and evaluate the model, command as follows:
+
+```python
+python train_and_eval.py  --vocab_size=200000  --vocab_cache_size=160000
+```
+
 ### [Distribute Training](#contents)
 
 To train the model in data distributed training, command as follows:
@@ -316,7 +325,7 @@ python eval.py
 
 | Parameters               | Single <br />Ascend             | Single<br />GPU                 | Data-Parallel-8P                | Host-Device-mode-8P             |
 | ------------------------ | ------------------------------- | ------------------------------- | ------------------------------- | ------------------------------- |
-| Resource                 | Ascend 910                      | Tesla V100-PCIE 32G             | Ascend 910                      | Ascend 910                      |
+| Resource                 | Ascend 910; OS Euler2.8                      | Tesla V100-PCIE 32G             | Ascend 910; OS Euler2.8                     | Ascend 910; OS Euler2.8                      |
 | Uploaded Date            | 08/21/2020 (month/day/year)     | 08/21/2020 (month/day/year)     | 08/21/2020 (month/day/year)     | 08/21/2020 (month/day/year)     |
 | MindSpore Version        | 1.0                             | 1.0                             | 1.0                             | 1.0                             |
 | Dataset                  | [1]                             | [1]                             | [1]                             | [1]                             |
@@ -326,7 +335,7 @@ python eval.py
 | AUC Score                | 0.80937                         | 0.80971                         | 0.80862                         | 0.80834                         |
 | Speed                    | 20.906 ms/step                  | 24.465 ms/step                  | 27.388 ms/step                  | 236.506 ms/step                 |
 | Loss                     | wide:0.433,deep:0.444           | wide:0.444, deep:0.456          | wide:0.437, deep: 0.448         | wide:0.444, deep:0.444          |
-| Parms(M)                 | 75.84                           | 75.84                           | 75.84                           | 75.84                           |
+| Params(M)                | 75.84                           | 75.84                           | 75.84                           | 75.84                           |
 | Checkpoint for inference | 233MB(.ckpt file)               | 230MB(.ckpt)                    | 233MB(.ckpt file)               | 233MB(.ckpt file)               |
 
 All executable scripts can be found in [here](https://gitee.com/mindspore/mindspore/tree/master/model_zoo/official/recommend/wide_and_deep/script)
@@ -337,13 +346,29 @@ Note: The result of GPU is tested under the master version. The parameter server
 
 | Parameters        | Wide&Deep                   |
 | ----------------- | --------------------------- |
-| Resource          | Ascend 910                  |
+| Resource          | Ascend 910; OS Euler2.8                 |
 | Uploaded Date     | 10/27/2020 (month/day/year) |
 | MindSpore Version | 1.0                 |
 | Dataset           | [1]                         |
 | Batch Size        | 16000                       |
 | Outputs           | AUC                         |
 | Accuracy          | AUC=0.809                   |
+
+### Ultimate performance experience
+
+MindSpore support numa bind feature to get better performance from v1.1.1. Need to install numa library:
+
+- ubuntu : sudo apt-get install libnuma-dev
+- centos/euleros : sudo yum install numactl-devel
+
+v1.1.1 support config interface to open numa bind feature：
+
+import mindspore.dataset as de
+de.config.set_numa_enable(True)
+
+v1.2.0 support environment variable further to open numa bind feature：
+
+export DATASET_ENABLE_NUMA=True
 
 # [Description of Random Situation](#contents)
 

@@ -15,34 +15,40 @@
 """ROC"""
 import numpy as np
 from mindspore._checkparam import Validator as validator
-from .metric import Metric
+from .metric import Metric, rearrange_inputs
 
 
 class ROC(Metric):
     """
-    Calculate the ROC curve. It is suitable for solving binary classification and multi classification problems.
+    Calculates the ROC curve. It is suitable for solving binary classification and multi classification problems.
     In the case of multiclass, the values will be calculated based on a one-vs-the-rest approach.
 
     Args:
         class_num (int): Integer with the number of classes. For the problem of binary classification, it is not
-                         necessary to provide this argument. Default: None.
+            necessary to provide this argument. Default: None.
         pos_label (int): Determine the integer of positive class. Default: None. For binary problems, it is translated
-                         to 1. For multiclass problems, this argument should not be set, as it is iteratively changed
-                         in the range [0,num_classes-1]. Default: None.
+            to 1. For multiclass problems, this argument should not be set, as it is iteratively changed in the
+            range [0,num_classes-1]. Default: None.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> 1) binary classification example
+        >>> # 1) binary classification example
         >>> x = Tensor(np.array([3, 1, 4, 2]))
         >>> y = Tensor(np.array([0, 1, 2, 3]))
         >>> metric = ROC(pos_label=2)
         >>> metric.clear()
         >>> metric.update(x, y)
         >>> fpr, tpr, thresholds = metric.eval()
-        [0., 0., 0.33333333, 0.6666667, 1.]
-        [0., 1, 1., 1., 1.]
-        [5, 4, 3, 2, 1]
+        >>> print(fpr)
+        [0. 0. 0.33333333 0.6666667 1.]
+        >>> print(tpr)
+        [0. 1. 1. 1. 1.]
+        >>> print(thresholds)
+        [5 4 3 2 1]
         >>>
-        >>> 2) multiclass classification example
+        >>> # 2) multiclass classification example
         >>> x = Tensor(np.array([[0.28, 0.55, 0.15, 0.05], [0.10, 0.20, 0.05, 0.05], [0.20, 0.05, 0.15, 0.05],
         ...                     [0.05, 0.05, 0.05, 0.75]]))
         >>> y = Tensor(np.array([0, 1, 2, 3]))
@@ -50,9 +56,12 @@ class ROC(Metric):
         >>> metric.clear()
         >>> metric.update(x, y)
         >>> fpr, tpr, thresholds = metric.eval()
+        >>> print(fpr)
         [array([0., 0., 0.33333333, 0.66666667, 1.]), array([0., 0.33333333, 0.33333333, 1.]),
         array([0., 0.33333333, 1.]), array([0., 0., 1.])]
+        >>> print(tpr)
         [array([0., 1., 1., 1., 1.]), array([0., 0., 1., 1.]), array([0., 1., 1.]), array([0., 1., 1.])]
+        >>> print(thresholds)
         [array([1.28, 0.28, 0.2, 0.1, 0.05]), array([1.55, 0.55, 0.2, 0.05]), array([1.15, 0.15, 0.05]),
         array([1.75, 0.75, 0.05])]
     """
@@ -98,14 +107,16 @@ class ROC(Metric):
 
         return y_pred, y, class_num, pos_label
 
+    @rearrange_inputs
     def update(self, *inputs):
         """
         Update state with predictions and targets.
+
         Args:
             inputs: Input `y_pred` and `y`. `y_pred` and `y` are Tensor, list or numpy.ndarray.
-                    In most cases (not strictly), y_pred is a list of floating numbers in range :math:`[0, 1]`
-                    and the shape is :math:`(N, C)`, where :math:`N` is the number of cases and :math:`C`
-                    is the number of categories. y contains values of integers.
+                In most cases (not strictly), y_pred is a list of floating numbers in range :math:`[0, 1]`
+                and the shape is :math:`(N, C)`, where :math:`N` is the number of cases and :math:`C`
+                is the number of categories. y contains values of integers.
         """
         if len(inputs) != 2:
             raise ValueError('ROC need 2 inputs (y_pred, y), but got {}'.format(len(inputs)))
@@ -163,10 +174,10 @@ class ROC(Metric):
             A tuple, composed of `fpr`, `tpr`, and `thresholds`.
 
             - **fpr** (np.array) - np.array with false positive rates. If multiclass, this is a list of such np.array,
-                                   one for each class.
+              one for each class.
             - **tps** (np.array) - np.array with true positive rates. If multiclass, this is a list of such np.array,
-                                   one for each class.
-            - **thresholds** (np.array) - thresholds used for computing false- and true postive rates.
+              one for each class.
+            - **thresholds** (np.array) - thresholds used for computing false- and true positive rates.
         """
         if self._is_update is False:
             raise RuntimeError('Call the update method before calling eval.')

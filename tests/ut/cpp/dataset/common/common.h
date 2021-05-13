@@ -13,14 +13,15 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef TESTS_DATASET_UT_CORE_COMMON_DE_UT_COMMON_H_
-#define TESTS_DATASET_UT_CORE_COMMON_DE_UT_COMMON_H_
+#ifndef TESTS_UT_CPP_DATASET_COMMON_COMMON_H_
+#define TESTS_UT_CPP_DATASET_COMMON_COMMON_H_
 
 #include "gtest/gtest.h"
 #include "include/api/status.h"
 #include "include/api/types.h"
 #include "minddata/dataset/core/tensor_shape.h"
-#include "minddata/dataset/include/type_id.h"
+#include "minddata/dataset/core/de_tensor.h"
+#include "minddata/dataset/core/type_id.h"
 #include "utils/log_adapter.h"
 
 using mindspore::Status;
@@ -62,6 +63,26 @@ using mindspore::StatusCode;
     }                                          \
   } while (false)
 
+// Macro to compare 2 MSTensors; compare shape-size, shape and data
+#define EXPECT_MSTENSOR_EQ(_mstensor1, _mstensor2)                                                            \
+do {                                                                                                          \
+    EXPECT_EQ(_mstensor1.Shape().size(), _mstensor2.Shape().size());                                          \
+    for (int i = 0; i < _mstensor1.Shape().size(); i++) {                                                     \
+      EXPECT_EQ(_mstensor1.Shape()[i], _mstensor2.Shape()[i]);                                                \
+    }                                                                                                         \
+    EXPECT_EQ(_mstensor1.DataSize(), _mstensor2.DataSize());                                                  \
+    EXPECT_EQ(std::memcmp((const void *)_mstensor1.Data().get(), (const void *)_mstensor2.Data().get(),       \
+                          _mstensor2.DataSize()), 0);                                                         \
+} while (false)
+
+// Macro to invoke MS_LOG for MSTensor
+#define TEST_MS_LOG_MSTENSOR(_loglevel, _msg, _mstensor)           \
+  do {                                                             \
+    std::shared_ptr<Tensor> _de_tensor;                            \
+    ASSERT_OK(Tensor::CreateFromMSTensor(_mstensor, &_de_tensor)); \
+    MS_LOG(_loglevel) << _msg << *_de_tensor;                      \
+  } while (false)
+
 namespace UT {
 class Common : public testing::Test {
  public:
@@ -75,9 +96,10 @@ class DatasetOpTesting : public Common {
  public:
   std::vector<mindspore::dataset::TensorShape> ToTensorShapeVec(const std::vector<std::vector<int64_t>> &v);
   std::vector<mindspore::dataset::DataType> ToDETypes(const std::vector<mindspore::DataType> &t);
+  mindspore::MSTensor ReadFileToTensor(const std::string &file);
   std::string datasets_root_path_;
   std::string mindrecord_root_path_;
   void SetUp() override;
 };
 }  // namespace UT
-#endif  // TESTS_DATASET_UT_CORE_COMMON_DE_UT_COMMON_H_
+#endif  // TESTS_UT_CPP_DATASET_COMMON_COMMON_H_

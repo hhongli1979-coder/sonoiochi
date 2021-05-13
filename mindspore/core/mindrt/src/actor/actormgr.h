@@ -18,6 +18,11 @@
 #define MINDSPORE_CORE_MINDRT_SRC_ACTOR_ACTORMGR_H
 
 #include <set>
+#include <utility>
+#include <map>
+#include <memory>
+#include <string>
+
 #include "actor/actorthread.h"
 
 namespace mindspore {
@@ -35,7 +40,7 @@ class ActorMgr {
 
   static void Receive(std::unique_ptr<MessageBase> &&msg) {
     auto to = msg->To().Name();
-    (void)ActorMgr::GetActorMgrRef()->Send(to, std::move(msg));
+    (void)ActorMgr::GetActorMgrRef()->Send(AID(to), std::move(msg));
   }
 
   ActorMgr();
@@ -43,6 +48,7 @@ class ActorMgr {
 
   void Finalize();
   void Initialize(int threadCount);
+  void TerminateCurThreads(int threadCount);
   void RemoveActor(const std::string &name);
   ActorReference GetActor(const AID &id);
   const std::string GetUrl(const std::string &protocol = "tcp");
@@ -78,7 +84,6 @@ class ActorMgr {
   std::string delegate;
   static std::shared_ptr<ActorMgr> actorMgr;
   static std::map<std::string, std::shared_ptr<IOMgr> > ioMgrs;
-
 };  // end of class ActorMgr
 
 };  // end of namespace mindspore

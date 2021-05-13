@@ -31,9 +31,9 @@ GENERATE_GOLDEN = False
 
 def normalize_np(image, mean, std):
     """
-    Apply the normalization
+    Apply the Normalization
     """
-    #  DE decodes the image in RGB by deafult, hence
+    #  DE decodes the image in RGB by default, hence
     #  the values here are in RGB
     image = np.array(image, np.float32)
     image = image - np.array(mean)
@@ -300,7 +300,7 @@ def test_normalize_exception_invalid_range_py():
         _ = py_vision.Normalize([0.75, 1.25, 0.5], [0.1, 0.18, 1.32])
     except ValueError as e:
         logger.info("Got an exception in DE: {}".format(str(e)))
-        assert "Input mean_value is not within the required interval of (0.0 to 1.0)." in str(e)
+        assert "Input mean_value is not within the required interval of [0.0, 1.0]." in str(e)
 
 
 def test_normalize_grayscale_md5_01():
@@ -338,6 +338,35 @@ def test_normalize_grayscale_exception():
     except RuntimeError as e:
         logger.info("Got an exception in DE: {}".format(str(e)))
         assert "Input is not within the required range" in str(e)
+
+
+def test_multiple_channels():
+    logger.info("test_multiple_channels")
+
+    def util_test(item, mean, std):
+        data = ds.NumpySlicesDataset([item], shuffle=False)
+        data = data.map(c_vision.Normalize(mean, std))
+        for d in data.create_tuple_iterator(num_epochs=1, output_numpy=True):
+            actual = d[0]
+            mean = np.array(mean, dtype=item.dtype)
+            std = np.array(std, dtype=item.dtype)
+            expected = item
+            if len(item.shape) != 1 and len(mean) == 1:
+                mean = [mean[0]] * expected.shape[-1]
+                std = [std[0]] * expected.shape[-1]
+            if len(item.shape) == 2:
+                expected = np.expand_dims(expected, 2)
+            for c in range(expected.shape[-1]):
+                expected[:, :, c] = (expected[:, :, c] - mean[c]) / std[c]
+            expected = expected.squeeze()
+
+            np.testing.assert_almost_equal(actual, expected, decimal=6)
+
+    util_test(np.ones(shape=[2, 2, 3]), mean=[0.5, 0.6, 0.7], std=[0.1, 0.2, 0.3])
+    util_test(np.ones(shape=[20, 45, 3]) * 1.3, mean=[0.5, 0.6, 0.7], std=[0.1, 0.2, 0.3])
+    util_test(np.ones(shape=[20, 45, 4]) * 1.3, mean=[0.5, 0.6, 0.7, 0.8], std=[0.1, 0.2, 0.3, 0.4])
+    util_test(np.ones(shape=[2, 2]), mean=[0.5], std=[0.1])
+    util_test(np.ones(shape=[2, 2, 5]), mean=[0.5], std=[0.1])
 
 
 if __name__ == "__main__":

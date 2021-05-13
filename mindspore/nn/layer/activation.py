@@ -16,7 +16,6 @@
 import numpy as np
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
-from mindspore.ops import _selected_ops
 from mindspore.common.parameter import Parameter
 from mindspore.common.initializer import initializer
 from mindspore.common.tensor import Tensor
@@ -69,7 +68,7 @@ class Softmax(Cell):
         Tensor, which has the same type and shape as `x` with values in the range[0,1].
 
     Raises:
-        TypeError: If `axis` is neither an int not a tuple.
+        TypeError: If `axis` is neither an int nor a tuple.
         TypeError: If dtype of `x` is neither float16 nor float32.
         ValueError: If `axis` is a tuple whose length is less than 1.
         ValueError: If `axis` is a tuple whose elements are not all in range [-len(x), len(x)).
@@ -87,7 +86,7 @@ class Softmax(Cell):
 
     def __init__(self, axis=-1):
         super(Softmax, self).__init__()
-        self.softmax = _selected_ops.Softmax(axis)
+        self.softmax = P.Softmax(axis)
 
     def construct(self, x):
         return self.softmax(x)
@@ -137,7 +136,7 @@ class LogSoftmax(Cell):
 
     def __init__(self, axis=-1):
         super(LogSoftmax, self).__init__()
-        self.log_softmax = _selected_ops.LogSoftmax(axis)
+        self.log_softmax = P.LogSoftmax(axis)
 
     def construct(self, x):
         return self.log_softmax(x)
@@ -305,7 +304,7 @@ class LeakyReLU(Cell):
         TypeError: If `alpha` is not a float or an int.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
@@ -368,7 +367,7 @@ class Tanh(Cell):
 
     def __init__(self):
         super(Tanh, self).__init__()
-        self.tanh = _selected_ops.Tanh()
+        self.tanh = P.Tanh()
 
     def construct(self, x):
         return self.tanh(x)
@@ -402,7 +401,7 @@ class GELU(Cell):
         TypeError: If dtype of `input_data` is neither float16 nor float32.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
@@ -415,7 +414,7 @@ class GELU(Cell):
 
     def __init__(self):
         super(GELU, self).__init__()
-        self.gelu = _selected_ops.Gelu()
+        self.gelu = P.GeLU()
 
     def construct(self, x):
         return self.gelu(x)
@@ -458,7 +457,7 @@ class FastGelu(Cell):
 
     def __init__(self):
         super(FastGelu, self).__init__()
-        self.fast_gelu = _selected_ops.FastGelu()
+        self.fast_gelu = P.FastGeLU()
 
     def construct(self, x):
         return self.fast_gelu(x)
@@ -548,7 +547,7 @@ class PReLU(Cell):
         ValueError: If length of shape of `input_data` is equal to 1.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> input_x = Tensor(np.array([[[[0.1, 0.6], [0.9, 0.9]]]]), mindspore.float32)
@@ -609,7 +608,7 @@ class HSwish(Cell):
         TypeError: If dtype of `input_data` is neither float16 nor float32.
 
     Supported Platforms:
-        ``GPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.array([-1, -2, 0, 2, 1]), mindspore.float16)
@@ -650,7 +649,7 @@ class HSigmoid(Cell):
         TypeError: If dtype of `input_data` is neither float16 nor float32.
 
     Supported Platforms:
-        ``GPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.array([-1, -2, 0, 2, 1]), mindspore.float16)
@@ -745,6 +744,9 @@ def get_activation(name):
 
     Returns:
         Function, the activation function.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> sigmoid = nn.get_activation('sigmoid')

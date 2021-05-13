@@ -22,9 +22,6 @@ namespace ps {
 void Worker::Run() {
   std::lock_guard<std::mutex> lock(running_mutex_);
 
-  core::ClusterMetadata::instance()->Init(
-    PSContext::instance()->initial_worker_num(), PSContext::instance()->initial_server_num(),
-    PSContext::instance()->scheduler_host(), PSContext::instance()->scheduler_port());
   server_num_ = PSContext::instance()->initial_server_num();
   if (running_) {
     MS_LOG(INFO) << "'Worker is already running.";
@@ -38,7 +35,7 @@ void Worker::Run() {
   worker_node_.set_event_callback([&](const core::NodeEvent &event) {
     if ((event == core::NodeEvent::CLUSTER_TIMEOUT) ||
         (event == core::NodeEvent::SCHEDULER_TIMEOUT || (event == core::NodeEvent::NODE_TIMEOUT))) {
-      MS_LOG(ERROR) << "Trigger timeout event:" << event << " begin to exit the system!";
+      MS_LOG(WARNING) << "Trigger timeout event:" << event << " begin to exit the system!";
       Finalize();
       exit(0);
     }
@@ -87,7 +84,9 @@ void Worker::Push(const std::vector<size_t> &keys, std::vector<uintptr_t> addrs,
     MS_EXCEPTION_IF_NULL(dst_data);
     MS_EXCEPTION_IF_NULL(src_data);
     int size = sizes[i] * sizeof(float);
-    auto ret = memcpy_s(dst_data, size, src_data, size);
+    size_t dest_size = IntToSize(size);
+    size_t src_size = IntToSize(size);
+    auto ret = memcpy_s(dst_data, dest_size, src_data, src_size);
     if (ret != 0) {
       MS_LOG(EXCEPTION) << "memcpy_s error, errorno(" << ret << ")";
       return;
@@ -225,7 +224,8 @@ void Worker::InitPSEmbeddingTable(const size_t &key, const std::vector<size_t> &
   std::string kv_data = embedding_table_meta.SerializeAsString();
 
   std::shared_ptr<unsigned char[]> res(new unsigned char[kv_data.length()]);
-  int ret = memcpy_s(res.get(), kv_data.length(), kv_data.data(), kv_data.length());
+  size_t dest_size = kv_data.length();
+  int ret = memcpy_s(res.get(), dest_size, kv_data.data(), kv_data.length());
   if (ret != 0) {
     MS_LOG(ERROR) << "memcpy_s error, errorno(" << ret << ")";
     return;
@@ -291,7 +291,8 @@ void Worker::DoPSEmbeddingLookup(const Key &key, const std::vector<int> &lookup_
       std::string kv_data = messages.at(i).second.SerializeAsString();
 
       std::shared_ptr<unsigned char[]> res(new unsigned char[kv_data.length()]);
-      int ret = memcpy_s(res.get(), kv_data.length(), kv_data.data(), kv_data.length());
+      size_t dest_size = kv_data.length();
+      int ret = memcpy_s(res.get(), dest_size, kv_data.data(), kv_data.length());
       if (ret != 0) {
         MS_LOG(ERROR) << "memcpy_s error, errorno(" << ret << ")";
         return;
@@ -306,6 +307,7 @@ void Worker::DoPSEmbeddingLookup(const Key &key, const std::vector<int> &lookup_
   int64_t single_id_len = SizeToLong(lookup_result->size() / lookup_ids.size());
   std::unordered_map<Key, std::shared_ptr<std::pair<float *, int64_t>>> id_addr_map;
   std::shared_ptr<std::vector<float>> values = std::make_shared<std::vector<float>>();
+  std::shared_ptr<std::vector<Key>> keys = std::make_shared<std::vector<Key>>();
   int64_t value_offset = 0;
   for (size_t i = 0; i < resp.size(); ++i) {
     KVMessage message;
@@ -313,13 +315,17 @@ void Worker::DoPSEmbeddingLookup(const Key &key, const std::vector<int> &lookup_
     for (auto j = 0; j < message.values_size(); j++) {
       values->push_back(message.values(j));
     }
-    MS_LOG(DEBUG) << "The embedding resp:" << *values;
     for (auto k = 0; k < message.keys_size(); k++) {
       const Key &key = message.keys(k);
-      float *addr = values->data() + value_offset;
-      value_offset += single_id_len;
-      id_addr_map[key] = std::make_shared<std::pair<float *, int64_t>>(std::make_pair(addr, single_id_len));
+      keys->push_back(key);
     }
+  }
+
+  for (size_t i = 0; i < keys->size(); i++) {
+    const Key &key = keys->at(i);
+    float *addr = values->data() + value_offset;
+    value_offset += single_id_len;
+    id_addr_map[key] = std::make_shared<std::pair<float *, int64_t>>(std::make_pair(addr, single_id_len));
   }
 
   float *result_addr = lookup_result->data();
@@ -369,7 +375,8 @@ void Worker::UpdateEmbeddingTable(const std::vector<Key> &keys, const std::vecto
       std::string kv_data = messages.at(i).second.SerializeAsString();
 
       std::shared_ptr<unsigned char[]> res(new unsigned char[kv_data.length()]);
-      int ret = memcpy_s(res.get(), kv_data.length(), kv_data.data(), kv_data.length());
+      size_t dest_size = kv_data.length();
+      int ret = memcpy_s(res.get(), dest_size, kv_data.data(), kv_data.length());
       if (ret != 0) {
         MS_LOG(ERROR) << "memcpy_s error, errorno(" << ret << ")";
         return;
@@ -378,7 +385,7 @@ void Worker::UpdateEmbeddingTable(const std::vector<Key> &keys, const std::vecto
       sizes.push_back(kv_data.length());
     }
   }
-  worker_node_.Send(core::NodeRole::SERVER, rank_ids, data, sizes, 0);
+  worker_node_.Send(core::NodeRole::SERVER, rank_ids, data, sizes, kUpdateEmbeddingsCmd);
 }
 
 void Worker::Finalize() {
@@ -389,7 +396,8 @@ void Worker::Finalize() {
     kvs.add_values(0.0f);
     std::string kv_data = kvs.SerializeAsString();
     std::shared_ptr<unsigned char[]> res(new unsigned char[kv_data.length()]);
-    int ret = memcpy_s(res.get(), kv_data.length(), kv_data.data(), kv_data.length());
+    size_t dest_size = kv_data.length();
+    int ret = memcpy_s(res.get(), dest_size, kv_data.data(), kv_data.length());
     if (ret != 0) {
       MS_LOG(ERROR) << "memcpy_s error, errorno(" << ret << ")";
       return;
@@ -480,7 +488,7 @@ void Worker::InitPSOptimInputShapes(const size_t key) {
   PushData(keys, all_shape, shape_len, kInitOptimInputsShapeCmd);
 }
 
-void Worker::InitPSParamData(const std::vector<size_t> &keys, void *origin_addr, size_t size) {
+void Worker::InitPSParamData(const std::vector<size_t> &keys, void *const origin_addr, size_t size) {
   MS_EXCEPTION_IF_NULL(origin_addr);
   std::vector<float> addr{reinterpret_cast<float *>(origin_addr),
                           reinterpret_cast<float *>(origin_addr) + size / sizeof(float)};
@@ -630,7 +638,8 @@ void Worker::PushData(const std::vector<Key> &keys, const std::vector<float> &va
     } else {
       std::string kv_data = kvs.SerializeAsString();
       std::shared_ptr<unsigned char[]> res(new unsigned char[kv_data.length()]);
-      int ret = memcpy_s(res.get(), kv_data.length(), kv_data.data(), kv_data.length());
+      size_t dest_size = kv_data.length();
+      int ret = memcpy_s(res.get(), dest_size, kv_data.data(), kv_data.length());
       if (ret != 0) {
         MS_LOG(ERROR) << "memcpy_s error, errorno(" << ret << ")";
         return;
@@ -656,7 +665,7 @@ void Worker::PushSparseData(const std::vector<Key> &keys, const std::vector<floa
   }
 }
 
-void Worker::PullData(const std::vector<Key> &keys, std::vector<float> *vals, std::vector<int> *lens, int cmd,
+void Worker::PullData(const std::vector<Key> &keys, std::vector<float> *const vals, std::vector<int> *lens, int cmd,
                       int64_t priority) {
   MS_EXCEPTION_IF_NULL(vals);
   KVMessage kvs;
@@ -931,7 +940,8 @@ void Worker::SendForPush(int cmd, const KVMessage &send, const KVPartitioner &pa
       std::string kv_data = messages.at(i).second.SerializeAsString();
 
       std::shared_ptr<unsigned char[]> res(new unsigned char[kv_data.length()]);
-      int ret = memcpy_s(res.get(), kv_data.length(), kv_data.data(), kv_data.length());
+      size_t dest_size = kv_data.length();
+      int ret = memcpy_s(res.get(), dest_size, kv_data.data(), kv_data.length());
       if (ret != 0) {
         MS_LOG(ERROR) << "memcpy_s error, errorno(" << ret << ")";
         return;
@@ -945,6 +955,7 @@ void Worker::SendForPush(int cmd, const KVMessage &send, const KVPartitioner &pa
 
 void Worker::SendForPull(int cmd, const KVMessage &send, const KVPartitioner &partitioner,
                          const std::map<int64_t, int64_t> &attrs, std::vector<float> *vals, std::vector<int> *lens) {
+  MS_EXCEPTION_IF_NULL(vals);
   PartitionKVMessages messages;
   partitioner(send, &messages, {});
   std::vector<uint32_t> rank_ids;
@@ -956,7 +967,8 @@ void Worker::SendForPull(int cmd, const KVMessage &send, const KVPartitioner &pa
       std::string kv_data = messages.at(i).second.SerializeAsString();
 
       std::shared_ptr<unsigned char[]> res(new unsigned char[kv_data.length()]);
-      int ret = memcpy_s(res.get(), kv_data.length(), kv_data.data(), kv_data.length());
+      size_t dest_size = kv_data.length();
+      int ret = memcpy_s(res.get(), dest_size, kv_data.data(), kv_data.length());
       if (ret != 0) {
         MS_LOG(ERROR) << "memcpy_s error, errorno(" << ret << ")";
         return;

@@ -14,16 +14,12 @@
  * limitations under the License.
  */
 #include "pybind11/pybind11.h"
-#include "pybind11/stl.h"
-#include "pybind11/stl_bind.h"
 
 #include "minddata/dataset/api/python/pybind_conversion.h"
 #include "minddata/dataset/api/python/pybind_register.h"
 #include "minddata/dataset/callback/py_ds_callback.h"
-#include "minddata/dataset/core/constants.h"
-#include "minddata/dataset/core/global_context.h"
+#include "minddata/dataset/include/dataset/constants.h"
 #include "minddata/dataset/engine/serdes.h"
-#include "minddata/dataset/include/datasets.h"
 #include "minddata/dataset/text/sentence_piece_vocab.h"
 
 // IR non-leaf nodes
@@ -52,8 +48,6 @@
 #include "minddata/dataset/core/config_manager.h"
 #include "minddata/dataset/core/data_type.h"
 #include "minddata/dataset/util/path.h"
-#include "minddata/dataset/util/random.h"
-#include "minddata/dataset/util/services.h"
 
 namespace mindspore {
 namespace dataset {
@@ -274,9 +268,10 @@ PYBIND_REGISTER(TransferNode, 2, ([](const py::module *m) {
                   (void)py::class_<TransferNode, DatasetNode, std::shared_ptr<TransferNode>>(*m, "TransferNode",
                                                                                              "to create a TransferNode")
                     .def(py::init([](std::shared_ptr<DatasetNode> self, std::string queue_name, std::string device_type,
-                                     bool send_epoch_end, int32_t total_batch, bool create_data_info_queue) {
-                      auto transfer = std::make_shared<TransferNode>(self, queue_name, device_type, send_epoch_end,
-                                                                     total_batch, create_data_info_queue);
+                                     int32_t device_id, bool send_epoch_end, int32_t total_batch,
+                                     bool create_data_info_queue) {
+                      auto transfer = std::make_shared<TransferNode>(
+                        self, queue_name, device_type, device_id, send_epoch_end, total_batch, create_data_info_queue);
                       THROW_IF_ERROR(transfer->ValidateParams());
                       return transfer;
                     }));

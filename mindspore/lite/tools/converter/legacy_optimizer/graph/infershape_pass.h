@@ -19,21 +19,39 @@
 
 #include <unordered_map>
 #include <memory>
+#include <vector>
 #include <string>
 #include <utility>
 #include "tools/common/graph_util.h"
 #include "tools/converter/optimizer.h"
+#include "tools/converter/converter_flags.h"
 
+using mindspore::lite::converter::FmkType_TF;
 using mindspore::schema::TensorT;
 namespace mindspore {
 namespace lite {
+
+struct InferTensor {
+  std::vector<uint32_t> next_nodes_;
+  std::vector<uint32_t> prev_nodes_;
+  bool is_inferred_;
+};
+
 class InferShapePass : public GraphPass {
  public:
-  InferShapePass() = default;
-
-  ~InferShapePass() = default;
-
+  explicit InferShapePass(converter::FmkType fmk_type) : fmk_type_(fmk_type) {}
+  ~InferShapePass() override = default;
   STATUS Run(MetaGraphT *graph) override;
+
+ private:
+  void InitSearchTensor(MetaGraphT *graph);
+  void AddNextInferShapeNode(MetaGraphT *graph, std::vector<uint32_t> next_nodes_indexes, size_t index);
+  void AddOutputNodes(MetaGraphT *graph, uint32_t infer_node_index);
+  void ResetIncorrectTensorShape(MetaGraphT *graph);
+
+  lite::converter::FmkType fmk_type_ = FmkType_TF;
+  std::vector<InferTensor> tensors_ = {};
+  std::vector<uint32_t> infer_node_indexes_ = {};
 };
 }  // namespace lite
 }  // namespace mindspore

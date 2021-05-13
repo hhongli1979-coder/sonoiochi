@@ -26,6 +26,7 @@
 #include "src/common/log_adapter.h"
 #include "include/errorcode.h"
 #include "securec/include/securec.h"
+#include "tools/optimizer/common/gllo_utils.h"
 
 namespace mindspore {
 namespace lite {
@@ -44,6 +45,8 @@ int CreateOperator(const std::unique_ptr<schema::PrimitiveT> &primitive, schema:
 using STATUS = int;
 STATUS BroadCastQuantParam(schema::MetaGraphT *graphT, const std::unique_ptr<schema::CNodeT> &node);
 
+STATUS NodeInferShpae(const schema::CNodeT &node, const std::vector<Tensor *> &inputs, std::vector<Tensor *> *outputs);
+
 inline schema::PrimitiveType GetCNodeTType(const schema::CNodeT &cNodeT) { return cNodeT.primitive->value.type; }
 
 inline std::string GetCNodeTTypeName(const schema::CNodeT &cNodeT) {
@@ -60,6 +63,8 @@ std::vector<schema::PrimitiveType> GetInsertOpList();
 
 std::vector<schema::PrimitiveType> GetNhwcOpList();
 
+std::vector<schema::PrimitiveType> GetNchwOpList();
+
 std::vector<schema::PrimitiveType> GetNhwcAllInputOpList();
 
 std::unordered_map<schema::PrimitiveType, std::vector<int>> GetExtNhwcIndexes();
@@ -67,10 +72,11 @@ std::unordered_map<schema::PrimitiveType, std::vector<int>> GetExtNhwcIndexes();
 std::vector<schema::PrimitiveType> Getfp32FullOpList();
 
 std::vector<schema::PrimitiveType> GetUint8NhwcOpList();
-
 std::vector<schema::PrimitiveType> GetInt8OpList();
 
 const schema::Primitive *ConvertToPrimitive(schema::PrimitiveT *primitive_t, flatbuffers::FlatBufferBuilder *fbb);
+
+size_t GetTensorInputIndexInCNode(const uint32_t &tensor_index, const schema::CNodeT &cnode);
 
 class NodeUtils {
  public:
@@ -396,6 +402,8 @@ static STATUS TransFilterFormat(schema::TensorT *tensor, kTransFilterType type) 
 }
 
 STATUS TransFilterFormat(schema::TensorT *tensor, schema::Format dstFormat);
+
+size_t GetCNodeOutputsSize(const std::shared_ptr<AnfNode> &anf_node, bool train_flag = false);
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_TOOLS_COMMON_NODE_UTIL_H

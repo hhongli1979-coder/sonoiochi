@@ -78,7 +78,7 @@ Dataset used: [COCO2017](<http://images.cocodataset.org/>)
 
     1. If coco dataset is used. **Select dataset to coco when run script.**
 
-        Change the `coco_root` and other settings you need in `src/config.py`. The directory structure is as follows:
+        Change the `coco_root` and other settings you need in `src/config_xxx.py`. The directory structure is as follows:
 
         ```shell
         .
@@ -91,7 +91,7 @@ Dataset used: [COCO2017](<http://images.cocodataset.org/>)
         ```
 
     2. If VOC dataset is used. **Select dataset to voc when run script.**
-        Change `classes`, `num_classes`, `voc_json` and `voc_root` in `src/config.py`. `voc_json` is the path of json file with coco format for evaluation, `voc_root` is the path of VOC dataset, the directory structure is as follows:
+        Change `classes`, `num_classes`, `voc_json` and `voc_root` in `src/config_xxx.py`. `voc_json` is the path of json file with coco format for evaluation, `voc_root` is the path of VOC dataset, the directory structure is as follows:
 
         ```shell
         .
@@ -117,15 +117,15 @@ Dataset used: [COCO2017](<http://images.cocodataset.org/>)
         train2017/0000001.jpg 0,259,401,459,7 35,28,324,201,2 0,30,59,80,2
         ```
 
-        Each row is an image annotation which split by space, the first column is a relative path of image, the others are box and class infomations of the format [xmin,ymin,xmax,ymax,class]. We read image from an image path joined by the `image_dir`(dataset directory) and the relative path in `anno_path`(the TXT file path), `image_dir` and `anno_path` are setting in `src/config.py`.
+        Each row is an image annotation which split by space, the first column is a relative path of image, the others are box and class infomations of the format [xmin,ymin,xmax,ymax,class]. We read image from an image path joined by the `image_dir`(dataset directory) and the relative path in `anno_path`(the TXT file path), `image_dir` and `anno_path` are setting in `src/config_xxx.py`.
 
 ## [Quick Start](#contents)
 
 ### Prepare the model
 
-1. Chose the model by changing the `using_model` in `src/confgi.py`. The optional models are: `ssd300`, `ssd_mobilenet_v1_fpn`.
-2. Change the dataset config in the corresponding config. `src/config_ssd300.py` or `src/config_ssd_mobilenet_v1_fpn.py`.
-3. If you are running with `ssd_mobilenet_v1_fpn`, you need a pretrained model for `mobilenet_v1`. Set the checkpoint path to `feature_extractor_base_param` in `src/config_ssd_mobilenet_v1_fpn.py`. For more detail about training mobilnet_v1, please refer to the mobilenetv1 model.
+1. Chose the model by changing the `using_model` in `src/config.py`. The optional models are: `ssd300`, `ssd_mobilenet_v1_fpn`, `ssd_vgg16`, `ssd_resnet50_fpn`.
+2. Change the dataset config in the corresponding config. `src/config_xxx.py`, `xxx` is the corresponding backbone network name
+3. If you are running with `ssd_mobilenet_v1_fpn` or `ssd_resnet50_fpn`, you need a pretrained model for `mobilenet_v1` or `resnet50`. Set the checkpoint path to `feature_extractor_base_param` in `src/config_xxx.py`. For more detail about training pre-trained model, please refer to the corresponding backbone network.
 
 ### Run the scripts
 
@@ -201,6 +201,7 @@ Then you can run everything just like on ascend.
     ├─ src
       ├─ __init__.py                  # init file
       ├─ box_utils.py                 # bbox utils
+      ├─ eval_callback.py             # evaluation callback when training
       ├─ eval_utils.py                # metrics utils
       ├─ config.py                    # total config
       ├─ dataset.py                   # create dataset and process dataset
@@ -229,6 +230,10 @@ Then you can run everything just like on ascend.
     "loss_scale": 1024                               # Loss scale
     "filter_weight": False                           # Load parameters in head layer or not. If the class numbers of train dataset is different from the class numbers in pre_trained checkpoint, please set True.
     "freeze_layer": "none"                           # Freeze the backbone parameters or not, support none and backbone.
+    "run_eval": False                                # Run evaluation when training
+    "save_best_ckpt": True                           # Save best checkpoint when run_eval is True
+    "eval_start_epoch": 40                           # Evaluation start epoch when run_eval is True
+    "eval_interval": 1                               # valuation interval when run_eval is True
 
     "class_num": 81                                  # Dataset class number
     "image_shape": [300, 300]                        # Image height and width used as input to the model
@@ -311,14 +316,19 @@ epoch time: 150753.701, per step time: 329.157
 ...
 ```
 
+#### Evaluation while training
+
+You can add `run_eval` to start shell and set it True, if you want evaluation while training. And you can set argument option: `save_best_ckpt`, `eval_start_epoch`, `eval_interval` when `run_eval` is True.
+
 #### Transfer Training
 
 You can train your own model based on either pretrained classification model or pretrained detection model. You can perform transfer training by following steps.
 
-1. Convert your own dataset to COCO or VOC style. Otherwise you havet to add your own data preprocess code.
-2. Change config.py according to your own dataset, especially the `num_classes`.
-3. Set argument `filter_weight` to `True` while calling `train.py`, this will filter the final detection box weight from the pretrained model.
-4. Build your own bash scripts using new config and arguments for further convenient.
+1. Convert your own dataset to COCO or VOC style. Otherwise you have to add your own data preprocess code.
+2. Change config_xxx.py according to your own dataset, especially the `num_classes`.
+3. Prepare a pretrained checkpoint. You can load the pretrained checkpoint by `pre_trained` argument. Transfer training means a new training job, so just keep `pre_trained_epoch_size`  same as default value `0`.
+4. Set argument `filter_weight` to `True` while calling `train.py`, this will filter the final detection box weight from the pretrained model.
+5. Build your own bash scripts using new config and arguments for further convenient.
 
 ### [Evaluation Process](#contents)
 
@@ -405,15 +415,16 @@ The ckpt_file parameter is required,
 
 ### Infer on Ascend310
 
-Before performing inference, the mindir file must bu exported by export script on the 910 environment. We only provide an example of inference using MINDIR model.
+Before performing inference, the mindir file must bu exported by `export.py` script. We only provide an example of inference using MINDIR model.
 Current batch_Size can only be set to 1. The precision calculation process needs about 70G+ memory space, otherwise the process will be killed for execeeding memory limits.
 
 ```shell
 # Ascend310 inference
-bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [DEVICE_ID]
+bash run_infer_310.sh [MINDIR_PATH] [DATA_PATH] [DVPP] [DEVICE_ID]
 ```
 
-`DEVICE_ID` is optional, default value is 0.
+- `DVPP` is mandatory, and must choose from ["DVPP", "CPU"], it's case-insensitive. Note that the image shape of ssd_vgg16 inference is [300, 300], The DVPP hardware restricts width 16-alignment and height even-alignment. Therefore, the network needs to use the CPU operator to process images.
+- `DEVICE_ID` is optional, default value is 0.
 
 ### result
 
@@ -443,7 +454,7 @@ mAP: 0.33880018942412393
 | Parameters          | Ascend                                                                        | GPU                                                                           | Ascend                                                                        |
 | ------------------- | ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
 | Model Version       | SSD V1                                                                        | SSD V1                                                                        | SSD-Mobilenet-V1-Fpn                                                          |
-| Resource            | Ascend 910 ；CPU 2.60GHz，192cores；Memory，755G                              | NV SMX2 V100-16G                                                              | Ascend 910 ；CPU 2.60GHz，192cores；Memory，755G                              |
+| Resource            | Ascend 910; CPU 2.60GHz, 192cores; Memory 755G; OS Euler2.8                               | NV SMX2 V100-16G                                                              | Ascend 910; CPU 2.60GHz, 192cores; Memory 755G; OS Euler2.8            |
 | uploaded Date       | 09/15/2020 (month/day/year)                                                   | 09/24/2020 (month/day/year)                                                   | 01/13/2021 (month/day/year)                                                   |
 | MindSpore Version   | 1.0.0                                                                         | 1.0.0                                                                         | 1.1.0                                                                         |
 | Dataset             | COCO2017                                                                      | COCO2017                                                                      | COCO2017                                                                      |
@@ -460,7 +471,7 @@ mAP: 0.33880018942412393
 | Parameters          | Ascend                      | GPU                         | Ascend                      |
 | ------------------- | --------------------------- | --------------------------- | --------------------------- |
 | Model Version       | SSD V1                      | SSD V1                      | SSD-Mobilenet-V1-Fpn        |
-| Resource            | Ascend 910                  | GPU                         | Ascend 910                  |
+| Resource            | Ascend 910; OS Euler2.8                  | GPU                         |Ascend 910; OS Euler2.8                  |
 | Uploaded Date       | 09/15/2020 (month/day/year) | 09/24/2020 (month/day/year) | 09/24/2020 (month/day/year) |
 | MindSpore Version   | 1.0.0                       | 1.0.0                       | 1.1.0                       |
 | Dataset             | COCO2017                    | COCO2017                    | COCO2017                    |

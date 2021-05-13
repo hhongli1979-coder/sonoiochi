@@ -25,7 +25,6 @@
 
 namespace mindspore {
 namespace dataset {
-
 class CacheLookupNode : public DatasetNode, public SamplerObj {
  public:
   /// \brief Constructor
@@ -50,7 +49,7 @@ class CacheLookupNode : public DatasetNode, public SamplerObj {
   /// \brief a base class override function to convert a SamplerObj class into a runtime sampler object
   /// \param[out] out Shared pointer to the newly created Sampler
   /// \return The Status code of the function. It returns OK status if sampler is created successfully.
-  Status SamplerBuild(std::shared_ptr<SamplerRT> *out) override;
+  Status SamplerBuild(std::shared_ptr<SamplerRT> *const out) override;
 
   /// \brief a base class override function to copy a SamplerObj class
   /// \return Shared pointers to the newly copied SamplerObj
@@ -76,6 +75,10 @@ class CacheLookupNode : public DatasetNode, public SamplerObj {
   /// \param[out] modified Indicator if the node was modified
   /// \return Status of the node visit
   Status AcceptAfter(IRNodePass *const p, bool *const modified) override;
+
+  /// \brief Sampler getter
+  /// \return SamplerObj of the current node
+  std::shared_ptr<SamplerObj> Sampler() { return sampler_; }
 
  private:
   std::shared_ptr<SamplerObj> sampler_;

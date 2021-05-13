@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 #include "pybind11/pybind11.h"
-#include "pybind11/stl.h"
 #include "pybind11/stl_bind.h"
 
 #include "minddata/dataset/api/python/pybind_register.h"
@@ -55,6 +54,12 @@ PYBIND_REGISTER(
            [](gnn::GraphData &g, std::vector<gnn::NodeIdType> edge_list) {
              std::shared_ptr<Tensor> out;
              THROW_IF_ERROR(g.GetNodesFromEdges(edge_list, &out));
+             return out;
+           })
+      .def("get_edges_from_nodes",
+           [](gnn::GraphData &g, std::vector<std::pair<gnn::NodeIdType, gnn::NodeIdType>> node_list) {
+             std::shared_ptr<Tensor> out;
+             THROW_IF_ERROR(g.GetEdgesFromNodes(node_list, &out));
              return out;
            })
       .def("get_all_neighbors",

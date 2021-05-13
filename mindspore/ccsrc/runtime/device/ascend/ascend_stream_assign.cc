@@ -63,7 +63,6 @@ bool IsSameServer(const std::vector<uint32_t> &rank_ids) {
 
 string DoGetHcomGroup(const string &original_group) {
   string communi_parallel_mode = parallel::ParallelContext::GetInstance()->communi_parallel_mode();
-
   if (communi_parallel_mode == parallel::ALL_GROUP_PARALLEL) {
     return original_group;
   }
@@ -229,9 +228,9 @@ void AscendStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &graph_ptr) 
     MS_LOG(INFO) << "After finish stream assign";
 #ifdef ENABLE_DUMP_IR
     SubModuleId module = SubModuleId::SM_SESSION;
-    std::string tag = "assign_stream";
+    std::string name = "assign_stream." + std::to_string(graph_ptr->graph_id());
     const std::vector<CNodePtr> &exec_order = graph_ptr->execution_order();
-    mindspore::RDR::RecordStreamExecOrder(module, tag, graph_ptr->graph_id(), exec_order);
+    mindspore::RDR::RecordStreamExecOrder(module, name, exec_order);
 #endif
     graph_ptr->PrintGraphExecuteOrder();
 
@@ -541,6 +540,9 @@ void AscendStreamAssign::TrailingTimeOptimizationByReorder(const NotNull<KernelG
 
   vector<CNodePtr> subgraph_cnodes;
   while (pos < cnode_ptr_list.end() && AnfAlgo::GetGraphId((*pos).get()) == subgraph_id) {
+    if (AnfAlgo::GetCNodeName(*pos) == kLabelGotoOpName) {
+      break;
+    }
     if (*pos != first_output_ptr) {
       subgraph_cnodes.emplace_back(*pos);
     } else {
@@ -1377,7 +1379,7 @@ vector<CNodePtr> AscendStreamAssign::GetLastInputCnode(const NotNull<KernelGraph
   }
 
   vector<CNodePtr> final_inputs;
-  uint32_t max = 0;
+  const uint32_t max = 0;
   CNodePtr max_common_cnode = nullptr;
   for (const auto &item : result) {
     if (IsHcom(item.second.first)) {
@@ -1479,50 +1481,51 @@ void AscendStreamAssign::InsertEventHcomDependHcom(const NotNull<KernelGraphPtr>
   if (group_hcom_graph_map_.empty()) {
     return;
   }
-  std::vector<string> groups;
-  for (const auto &item : group_hcom_graph_map_) {
-    groups.emplace_back(item.first);
-  }
-  for (const auto &group : groups) {
-    auto cnode_ptr_list = graph_ptr->execution_order();
-    std::vector<std::pair<uint32_t, vector<size_t>>> stream_indices;
-    for (size_t i = 0; i < cnode_ptr_list.size(); i++) {
-      auto cur_cnode = cnode_ptr_list[i];
-      if (!IsHcom(cur_cnode)) {
-        continue;
-      }
+  for (const auto &group_item : group_hcom_graph_map_) {
+    auto group = group_item.first;
+    for (const auto &graph_item : group_item.second) {
+      auto graph_id = graph_item.first;
+      auto cnode_ptr_list = graph_ptr->execution_order();
+      std::vector<std::pair<uint32_t, vector<size_t>>> stream_indices;
+      for (size_t i = 0; i < cnode_ptr_list.size(); i++) {
+        auto cur_cnode = cnode_ptr_list[i];
+        if (!IsHcom(cur_cnode)) {
+          continue;
+        }
 
-      uint32_t cur_stream_id = AnfAlgo::GetStreamId(cur_cnode);
-      auto group_name = GetHcomGroup(cur_cnode);
-      MS_LOG(INFO) << "Hcom node name:" << AnfAlgo::GetCNodeName(cur_cnode) << "; group:" << group_name
-                   << "; stream id:" << cur_stream_id;
-      if (group_name != group) {
-        continue;
-      }
+        uint32_t cur_stream_id = AnfAlgo::GetStreamId(cur_cnode);
+        auto group_name = GetHcomGroup(cur_cnode);
+        auto cur_graph_id = AnfAlgo::GetGraphId(cur_cnode.get());
+        MS_LOG(INFO) << "Hcom node name:" << AnfAlgo::GetCNodeName(cur_cnode) << "; group:" << group_name
+                     << "; stream id:" << cur_stream_id;
+        if (group_name != group || cur_graph_id != graph_id) {
+          continue;
+        }
 
-      if (stream_indices.empty()) {
-        stream_indices.emplace_back(std::make_pair(cur_stream_id, std::vector<size_t>{i}));
-      } else {
-        bool exit = false;
-        for (auto &item : stream_indices) {
-          if (item.first == cur_stream_id) {
-            item.second.emplace_back(i);
-            exit = true;
-            break;
+        if (stream_indices.empty()) {
+          stream_indices.emplace_back(std::make_pair(cur_stream_id, std::vector<size_t>{i}));
+        } else {
+          bool exit = false;
+          for (auto &item : stream_indices) {
+            if (item.first == cur_stream_id) {
+              item.second.emplace_back(i);
+              exit = true;
+              break;
+            }
+          }
+          if (!exit) {
+            stream_indices.emplace_back(std::make_pair(cur_stream_id, std::vector<size_t>{i}));
           }
         }
-        if (!exit) {
-          stream_indices.emplace_back(std::make_pair(cur_stream_id, std::vector<size_t>{i}));
-        }
       }
-    }
 
-    if (stream_indices.size() < 2) {
-      MS_LOG(INFO) << "Group:" << group
-                   << "; different stream hcom size is less than 2, no need insert event between them";
-      continue;
+      if (stream_indices.size() < 2) {
+        MS_LOG(INFO) << "Group:" << group
+                     << "; different stream hcom size is less than 2, no need insert event between them";
+        continue;
+      }
+      InsertEventBetweenHcom(graph_ptr, stream_indices);
     }
-    InsertEventBetweenHcom(graph_ptr, stream_indices);
   }
 }
 

@@ -13,13 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include <iomanip>
 #include <iostream>
-#include <utility>
 
 #include "minddata/dataset/engine/execution_tree.h"
 #include "minddata/dataset/engine/datasetops/repeat_op.h"
-#include "minddata/dataset/engine/data_buffer.h"
+
 #include "minddata/dataset/util/log_adapter.h"
 
 namespace mindspore {
@@ -72,33 +70,30 @@ void RepeatOp::Print(std::ostream &out, bool show_all) const {
   }
 }
 
-// This function returns the buffer that is at the top of our output connector. The caller is
-// typically our parent node, when the parent is asking us to provide the next buffer of data.
-// Since RepeatOp is an inlined op, getting a buffer from us will simply bounce you to get
-// a buffer from our child.
+// This function returns the row that is at the top of our output connector. The caller is
+// typically our parent node, when the parent is asking us to provide the next row of data.
+// Since RepeatOp is an inlined op, getting a row from us will simply bounce you to get
+// a row from our child.
 // This function sets the `retryIfEoe` flag when popping from the child connector. This way,
-// this function will retry to pop the connector again and will get the non-EOE buffer if any.
-Status RepeatOp::GetNextBuffer(std::unique_ptr<DataBuffer> *p_buffer, int32_t worker_id, bool retry_if_eoe) {
+// this function will retry to pop the connector again and will get the non-EOE row if any.
+Status RepeatOp::GetNextRow(TensorRow *row, int32_t worker_id, bool retry_if_eoe) {
   if (child_.empty()) {
     RETURN_STATUS_UNEXPECTED("Pipeline init failed, RepeatOp can't be the first op in pipeline.");
   }
 
-  std::unique_ptr<DataBuffer> buf;
-  RETURN_IF_NOT_OK(child_[0]->GetNextBuffer(&buf, worker_id, true));
+  RETURN_IF_NOT_OK(child_[0]->GetNextRow(row, worker_id, true));
   // Loop until non EOE is received
-  while (buf->eoe()) {
+  while (row->eoe()) {
     RETURN_IF_NOT_OK(EoeReceived(worker_id));
     if (state_ == OpState::kDeOpIdle) {
-      *p_buffer = std::move(buf);
       return Status::OK();
     }
-    RETURN_IF_NOT_OK(child_[0]->GetNextBuffer(&buf, worker_id, true));
+    RETURN_IF_NOT_OK(child_[0]->GetNextRow(row, worker_id, true));
   }
   // Check if the last buf is next eof
-  if (buf->eof()) {
+  if (row->eof()) {
     RETURN_IF_NOT_OK(EofReceived(worker_id));
   }
-  *p_buffer = std::move(buf);
   return Status::OK();
 }
 

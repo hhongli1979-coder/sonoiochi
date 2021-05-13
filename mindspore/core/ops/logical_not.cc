@@ -24,25 +24,16 @@ namespace ops {
 namespace {
 abstract::ShapePtr LogicalNotInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  auto LogicalNot_prim = primitive->cast<PrimLogicalNotPtr>();
-  MS_EXCEPTION_IF_NULL(LogicalNot_prim);
-  auto op_name = LogicalNot_prim->name();
-  auto in_shape = CheckAndConvertUtils::ConvertShapePtrToShape("input_shape", input_args[0]->BuildShape(), op_name);
+  auto in_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   return std::make_shared<abstract::Shape>(in_shape);
 }
 
 TypePtr LogicalNotInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(prim);
-  auto LogicalNot_prim = prim->cast<PrimLogicalNotPtr>();
-  MS_EXCEPTION_IF_NULL(LogicalNot_prim);
-  auto op_name = LogicalNot_prim->name();
+  auto op_name = prim->name();
   auto infer_dtype = input_args[0]->BuildType();
-  std::set<TypeId> local_bool = {kNumberTypeBool};
-  CheckAndConvertUtils::CheckTensorTypeValid("x", infer_dtype, local_bool, op_name);
-  auto tensor_type = infer_dtype->cast<TensorTypePtr>();
-  MS_EXCEPTION_IF_NULL(tensor_type);
-  auto element = tensor_type->element();
-  return element;
+  std::set<TypePtr> local_bool = {kBool};
+  return CheckAndConvertUtils::CheckTensorTypeValid("x", infer_dtype, local_bool, op_name);
 }
 }  // namespace
 AbstractBasePtr LogicalNotInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,

@@ -46,8 +46,10 @@ bool TensorPromotion::Run(const FuncGraphPtr &func_graph) {
     inputs.insert(inputs.end(), args.begin() + 1, args.end());
     kernel::GetFuncGraphOutputNodes(fg, &outputs);
     auto new_cnode = CreateNewFuseCNode(func_graph, fg, inputs, outputs);
-    SetNewKernelInfo(new_cnode, fg, inputs, outputs, AnfAlgo::GetProcessor(node));
-    mng->Replace(node, new_cnode);
+    SetNewKernelInfo(new_cnode, fg, inputs, outputs);
+    if (!mng->Replace(node, new_cnode)) {
+      MS_LOG(EXCEPTION) << "Manager replace node failed in tensor promotion";
+    }
     changed = true;
   }
 

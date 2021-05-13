@@ -32,34 +32,20 @@ std::string MemInfo2String(const std::string &label, const AddressPtrList &info)
   return ss.str();
 }
 }  // namespace
-MemAddressRecorder &MemAddressRecorder::Instance() {
-  static MemAddressRecorder recorder;
-  return recorder;
-}
 
-void MemAddressRecorder::SaveMemInfo(const std::string &op_name, const GPUMemInfo &mem_info) {
-  std::lock_guard<std::mutex> lock(mtx_);
-  std::ostringstream mem_info_stream;
-  auto inputs = mem_info.inputs_;
-  mem_info_stream << op_name << std::endl;
-  mem_info_stream << MemInfo2String("kernel_inputs", *inputs);
-  auto workspaces = mem_info.workspaces_;
-  mem_info_stream << MemInfo2String("kernel_workspaces", *workspaces);
-  auto outputs = mem_info.outputs_;
-  mem_info_stream << MemInfo2String("kernel_outputs", *outputs);
-  mem_info_stream << std::endl;
-  std::string mem_info_str = mem_info_stream.str();
-  size_t length = mem_info_append_str_.size() + mem_info_str.size();
-  // set maximum length of one memory info recorder is 10 percent of string::max_size
-  if (length < 0.1 * mem_info_str.max_size()) {
-    mem_info_append_str_ += mem_info_str;
-  } else {
-    mem_infos_.push_back(mem_info_append_str_);
-    mem_info_append_str_ = mem_info_str;
+void GPUMemAddressRecorder::SaveMemInfo(const std::string &op_name, const GPUMemInfo &mem_info, size_t id) {
+  if (op_names_.size() <= id) {
+    return;
   }
+
+  std::lock_guard<std::mutex> lock(mtx_);
+  op_names_[id] = op_name;
+  mem_info_inputs_[id] = *(mem_info.inputs_);
+  mem_info_workspaces_[id] = *(mem_info.workspaces_);
+  mem_info_outputs_[id] = *(mem_info.outputs_);
 }
 
-void MemAddressRecorder::Export() {
+void GPUMemAddressRecorder::Export() {
   auto realpath = GetFileRealPath();
   if (!realpath.has_value()) {
     return;
@@ -72,10 +58,18 @@ void MemAddressRecorder::Export() {
     MS_LOG(WARNING) << "Open file for saving gpu memory information failed. File path: '" << file_path << "'.";
     return;
   }
-  for (auto &info : mem_infos_) {
-    fout << info;
+  std::ostringstream mem_info_stream;
+  for (size_t i = 0; i < op_names_.size(); i++) {
+    mem_info_stream << op_names_[i] << std::endl;
+    auto inputs = mem_info_inputs_[i];
+    mem_info_stream << MemInfo2String("kernel_inputs", inputs);
+    auto workspaces = mem_info_workspaces_[i];
+    mem_info_stream << MemInfo2String("kernel_workspaces", workspaces);
+    auto outputs = mem_info_outputs_[i];
+    mem_info_stream << MemInfo2String("kernel_outputs", outputs);
+    mem_info_stream << std::endl;
   }
-  fout << mem_info_append_str_;
+  fout << mem_info_stream.str();
   fout.close();
   ChangeFileMode(file_path, S_IRUSR);
 }

@@ -85,7 +85,8 @@ void SpaceToBatchNDOpenCLKernel::SetGlobalLocal() {
   size_t CO4 = UP_DIV(out_tensors_[0]->Channel(), C4NUM);
   cl_int4 dst_size = {(cl_int)CO4, out_tensors_[0]->Width(), out_tensors_[0]->Height(), out_tensors_[0]->Batch()};
   local_size_ = {1, 1, 1};
-  global_size_ = {(size_t)dst_size.s[0], (size_t)dst_size.s[1], (size_t)dst_size.s[2]};
+  global_size_ = {(size_t)dst_size.s[0], (size_t)dst_size.s[1],
+                  (size_t)dst_size.s[2] * (size_t)(in_tensors_[0]->Batch())};
   OpenCLKernel::AlignGlobalLocal(global_size_, local_size_);
 }
 
@@ -99,7 +100,8 @@ int SpaceToBatchNDOpenCLKernel::Prepare() {
   std::string source = space_to_batch_nd_source;
   std::string program_name = "space_to_batch_nd";
   ocl_runtime_->LoadSource(program_name, source);
-  ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name);
+  auto build_options_ext = CreateBuildOptionsExtByDType(this->registry_data_type_);
+  ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name, build_options_ext);
 #endif
 
   SetGlobalLocal();

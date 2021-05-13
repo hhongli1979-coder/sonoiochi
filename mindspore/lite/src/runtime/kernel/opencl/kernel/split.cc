@@ -58,7 +58,8 @@ int SplitOpenCLKernel::RunAxis0() {
 }
 
 int SplitOpenCLKernel::CheckSpecs() {
-  if (out_tensors_.size() != 2 || in_tensors_.size() != 1) {
+  auto param = reinterpret_cast<SplitParameter *>(this->op_parameter_);
+  if ((out_tensors_.size() != 2 || (out_tensors_.size() != 3 && param->split_dim_ == 0)) && in_tensors_.size() != 1) {
     MS_LOG(ERROR) << "in size: " << in_tensors_.size() << ", out size: " << out_tensors_.size();
     return RET_ERROR;
   }
@@ -72,9 +73,9 @@ int SplitOpenCLKernel::CheckSpecs() {
       return RET_ERROR;
     }
   }
-  auto param = reinterpret_cast<SplitParameter *>(this->op_parameter_);
-  if (param->num_split_ != 2 && param->num_split_ != 1) {
-    MS_LOG(ERROR) << "num_split_ only supported 1 or 2 yet";
+
+  if (param->num_split_ != 2 && (param->num_split_ != 3 && param->split_dim_ == 0)) {
+    MS_LOG(ERROR) << "num_split_ only supported 2 or (3 && split_dim_ = 0) yet";
     return RET_ERROR;
   }
   if (param->split_dim_ < 0 || param->split_dim_ > 3) {
@@ -93,13 +94,13 @@ void SplitOpenCLKernel::AlignSplitSizes(SplitParameter *param, const std::vector
   int shape_dim = in_shape.at(param->split_dim_);
   if (num_split_ == 1) {
     size_t num_split = UP_DIV(shape_dim, param->split_sizes_[0]);
-    split_sizes_ = reinterpret_cast<int *>(allocator->Malloc(num_split * sizeof(int)));
+    split_sizes_ = reinterpret_cast<int *>(allocator->Malloc(num_split * sizeof(int), lite::opencl::MemType::BUF));
     for (int i = 0; i < num_split - 1; ++i) {
       split_sizes_[i] = (i + 1) * param->split_sizes_[0];
     }
   } else {
     int sum = 0;
-    split_sizes_ = reinterpret_cast<int *>(allocator->Malloc(num_split_ * sizeof(int)));
+    split_sizes_ = reinterpret_cast<int *>(allocator->Malloc(num_split_ * sizeof(int), lite::opencl::MemType::BUF));
     for (int i = 0; i < num_split_ - 1; ++i) {
       sum += param->split_sizes_[i];
       split_sizes_[i] = sum;
@@ -135,7 +136,9 @@ int SplitOpenCLKernel::Prepare() {
   std::string source = split_source;
   std::string program_name = "split";
   ocl_runtime_->LoadSource(program_name, source);
-  ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name);
+  auto build_options_ext = CreateBuildOptionsExtByDType(this->registry_data_type_);
+
+  ocl_runtime_->BuildKernel(kernel_, program_name, kernel_name, build_options_ext);
   MS_LOG(DEBUG) << kernel_name << " Init Done!";
   SetConstArgs();
   SetGlobalLocal();
