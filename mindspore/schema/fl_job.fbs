@@ -110,12 +110,12 @@ table ResponseAsyncUpdateModel{
   iteration:int;
 }
 
-table RequestOverwriteWeightsByKey{
+table RequestUploadWeightsByKeys{
   iteration:int;
   feature_map:[FeatureMap];
 }
 
-table ResponseOverwriteWeightsByKey{
+table ResponseUploadWeightsByKeys{
   retcode:int;
   reason:string;
 }
@@ -144,11 +144,11 @@ table ResponseAsyncGetModel{
   feature_map:[FeatureMap];
 }
 
-table RequestGetWeightsByKey{
+table RequestDownloadWeightsByKeys{
   iteration:int;
   weight_names:[string];
 }
-table ResponseGetWeightsByKey{
+table ResponseDownloadWeightsByKeys{
   retcode:int;
   reason:string;
   feature_map:[FeatureMap];

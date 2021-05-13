@@ -42,7 +42,9 @@ enum class TcpUserCommand {
   kResetCount,
   kGetMetadata,
   kUpdateMetadata,
-  kCounterEvent
+  kCounterEvent,
+  kDownloadWeightsByKeys,
+  kUploadWeightsByKeys
 };
 
 const std::unordered_map<TcpUserCommand, std::string> kUserCommandToMsgType = {
@@ -54,7 +56,8 @@ const std::unordered_map<TcpUserCommand, std::string> kUserCommandToMsgType = {
   {TcpUserCommand::kGetMetadata, "getMetadata"},
   {TcpUserCommand::kUpdateMetadata, "updateMetadata"},
   {TcpUserCommand::kCounterEvent, "counterEvent"},
-};
+  {TcpUserCommand::kDownloadWeightsByKeys, "downloadWeightsByKeys"},
+  {TcpUserCommand::kUploadWeightsByKeys, "uploadWeightsByKeys"}};
 
 class TcpCommunicator : public CommunicatorBase {
  public:

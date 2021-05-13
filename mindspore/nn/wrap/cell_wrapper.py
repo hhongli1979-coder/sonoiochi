@@ -667,3 +667,135 @@ class GradientAccumulation(Cell):
             loss = F.depend(loss, self.hyper_map(F.partial(_gradient_clear_op), self._grad_accumulation))
 
         return loss
+
+class TrainOneStepCellWithServerCommunicator(Cell):
+    r"""
+    Network training package class.
+
+    Wraps the network with an optimizer and communicator operators.
+    The resulting Cell is trained with input '\*inputs'.
+    The backward graph will be created in the construct function to update the parameter. Different
+    parallel modes are available for training.
+
+    Args:
+        network (Cell): The training network. The network only supports single output.
+        optimizer (Cell): Optimizer for updating the weights.
+        sens (Number): The scaling number to be filled as the input of backpropagation. Default value is 1.0.
+
+    Inputs:
+        - **(\*inputs)** (Tuple(Tensor)) - Tuple of input tensors with shape :math:`(N, \ldots)`.
+
+    Outputs:
+        Tensor, a scalar Tensor with shape :math:`()`.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
+    Examples:
+        >>> net = Net()
+        >>> loss_fn = nn.SoftmaxCrossEntropyWithLogits()
+        >>> optim = nn.Momentum(net.trainable_params(), learning_rate=0.1, momentum=0.9)
+        >>> #1) Using the WithLossCell existing provide
+        >>> loss_net = nn.WithLossCell(net, loss_fn)
+        >>> train_net = nn.TrainOneStepCell(loss_net, optim)
+        >>>
+        >>> #2) Using user-defined WithLossCell
+        >>> class MyWithLossCell(Cell):
+        ...    def __init__(self, backbone, loss_fn):
+        ...        super(MyWithLossCell, self).__init__(auto_prefix=False)
+        ...        self._backbone = backbone
+        ...        self._loss_fn = loss_fn
+        ...
+        ...    def construct(self, x, y, label):
+        ...        out = self._backbone(x, y)
+        ...        return self._loss_fn(out, label)
+        ...
+        ...    @property
+        ...    def backbone_network(self):
+        ...        return self._backbone
+        ...
+        >>> loss_net = MyWithLossCell(net, loss_fn)
+        >>> train_net = nn.TrainOneStepCell(loss_net, optim)
+    """
+
+    def __init__(self, network, optimizer, sens=1.0):
+        super(TrainOneStepCellWithServerCommunicator, self).__init__(auto_prefix=False)
+        self.network = network
+        self.network.set_grad()
+        self.network.add_flags(defer_inline=True)
+        self.weights = optimizer.parameters
+        self.optimizer = optimizer
+        self.grad = C.GradOperation(get_by_list=True, sens_param=True)
+        self.sens = sens
+        self.reducer_flag = False
+        self.grad_reducer = F.identity
+        self.parallel_mode = _get_parallel_mode()
+        if self.parallel_mode in (ParallelMode.DATA_PARALLEL, ParallelMode.HYBRID_PARALLEL):
+            self.reducer_flag = True
+        if self.reducer_flag:
+            mean = _get_gradients_mean()
+            degree = _get_device_num()
+            self.grad_reducer = DistributedGradReducer(self.weights, mean, degree)
+
+        self.hyper_map = C.HyperMap()
+
+        self.download_weight_by_key = P.DownloadWeightByKey()
+        self.upload_weight_by_key = P.UploadWeightByKey()
+
+        self.download_weights,\
+        self.download_weight_names,\
+        self.download_weight_indices = self._download_weight_by_key_inputs(self.network.parameters_and_names())
+
+        self.upload_weights,\
+        self.upload_weight_names,\
+        self.upload_weight_indices = self._upload_weight_by_key_inputs(self.network.parameters_and_names())
+
+    def download_from_server(self, weights, names, indices):
+        result = self.hyper_map(F.partial(self.download_weight_by_key), weights, names, indices)
+        return result
+
+    def upload_to_server(self, weights, names, indices):
+        result = self.hyper_map(F.partial(self.upload_weight_by_key), weights, names, indices)
+        return result
+
+    def _download_weight_by_key_inputs(self, weights):
+        filtered_weights = []
+        weight_names = []
+        weight_indices = []
+        index = 0
+        for weight in weights:
+            if weight[1].download_from_server:
+                filtered_weights.append(weight[1])
+                weight_names.append(weight[1].name)
+                weight_indices.append(index)
+            index += 1
+
+        return ParameterTuple(filtered_weights), tuple(weight_names), tuple(weight_indices)
+
+    def _upload_weight_by_key_inputs(self, weights):
+        filtered_weights = []
+        weight_names = []
+        weight_indices = []
+        index = 0
+        for weight in weights:
+            if weight[1].upload_to_server:
+                filtered_weights.append(weight[1])
+                weight_names.append(weight[1].name)
+                weight_indices.append(index)
+            index += 1
+
+        return ParameterTuple(filtered_weights), tuple(weight_names), tuple(weight_indices)
+
+    def construct(self, *inputs):
+        weights = self.weights
+        res = self.download_from_server(self.download_weights, self.download_weight_names, self.download_weight_indices)
+        inputs = F.depend(inputs, res)
+        loss = self.network(*inputs)
+        sens = P.Fill()(P.DType()(loss), P.Shape()(loss), self.sens)
+        grads = self.grad(self.network, weights)(*inputs, sens)
+        grads = self.grad_reducer(grads)
+
+        loss = F.depend(loss, self.optimizer(grads))
+        upload_weights = F.depend(self.upload_weights, loss)
+        loss = F.depend(loss, self.upload_to_server(upload_weights, self.upload_weight_names, self.upload_weight_indices))
+        return loss
