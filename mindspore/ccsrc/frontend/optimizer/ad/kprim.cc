@@ -181,6 +181,7 @@ FuncGraphPtr KPrim::KPrimitive(const CNodePtr &cnode, const ValueNodePtr &value_
   }
 
   if (cnode != nullptr) {
+    cnode->AddAttr("testing_key", MakeValue("testing_value"));
     Manage({cnode->func_graph(), bprop_fg}, false);
     const auto &bprop_fg_cnodes = bprop_fg->GetOrderedCnodes();
     const auto forward_node_primal_attr = prim->name() + "_" + cnode->UniqueId();

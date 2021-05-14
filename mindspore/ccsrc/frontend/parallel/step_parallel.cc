@@ -50,6 +50,9 @@
 #include "ps/ps_context.h"
 #endif
 
+#include <iostream>
+using namespace std;
+
 using mindspore::tensor::Tensor;
 
 namespace mindspore {
@@ -3568,6 +3571,13 @@ static void HandleFullySplitParameters(const FuncGraphPtr &root) {
 }
 
 bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) {
+  cout << "111111111111" << endl;
+  auto cnodes = root->GetOrderedCnodes();
+  for (auto cnode : cnodes) {
+    cout << cnode->DebugString() << endl;
+    cnode->AddAttr("attr", MakeValue("attr_key"));
+    cnode->AddPrimalAttr("primal_attr", MakeValue("primal_attr_key"));
+  }
 #if (ENABLE_CPU && !_WIN32)
   if (ps::PSContext::instance()->is_server() || ps::PSContext::instance()->is_scheduler()) {
     return false;
@@ -3576,6 +3586,7 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
   MS_EXCEPTION_IF_NULL(root);
   MS_EXCEPTION_IF_NULL(optimizer);
   MS_EXCEPTION_IF_NULL(ParallelContext::GetInstance());
+
   std::string parallel_mode = ParallelContext::GetInstance()->parallel_mode();
   // assume no change to graph
   bool changes = false;

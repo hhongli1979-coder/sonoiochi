@@ -33,6 +33,9 @@
 #include "pipeline/jit/action.h"
 #include "pipeline/jit/parse/resolve.h"
 
+#include <iostream>
+using namespace std;
+
 namespace mindspore {
 namespace ad {
 std::unordered_map<FuncGraphPtr, DFunctorPtr> DFunctor::func_graph_to_functor_;
@@ -985,6 +988,13 @@ void DFunctor::EliminatePrimalGraph() {
     idx0->set_abstract(std::make_shared<abstract::AbstractScalar>(imm0));
     auto getitem0 = construct_wrapper->NewCNode({tuple_getitem, primal_user, idx0});
     getitem0->set_abstract(primal_abs);
+    getitem0->set_forward(primal_user->forward().first, primal_user->forward().second);
+    getitem0->set_inputs_value(primal_user->inputs_value());
+    getitem0->set_attrs(primal_user->attrs());
+    getitem0->set_primal_attrs(primal_user->primal_attrs());
+    getitem0->set_load_flag(primal_user->get_load_flag());
+    getitem0->CloneUserData(primal_user);
+    getitem0->set_kernel_info(primal_user->kernel_info_ptr());
     (void)manager->Replace(primal_user, getitem0);
   }
 }
