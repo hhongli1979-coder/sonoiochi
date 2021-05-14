@@ -294,10 +294,10 @@ def test_phototour_usage():
 
 
 if __name__ == '__main__':
-    test_phototour_content_check() #debug
-    # test_phototour_basic()
-    # test_phototour_pk_sampler()
-    # test_phototour_sequential_sampler()
-    # test_phototour_exception()
-    # test_phototour_visualize(plot=True)
-    # test_phototour_usage()
+    test_phototour_content_check()
+    test_phototour_basic()
+    test_phototour_pk_sampler()
+    test_phototour_sequential_sampler()
+    test_phototour_exception()
+    test_phototour_visualize(plot=True)
+    test_phototour_usage()
