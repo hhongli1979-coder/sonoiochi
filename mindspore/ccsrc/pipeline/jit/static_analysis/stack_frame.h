@@ -122,7 +122,7 @@ class StackFrame : public Base {
   AbstractBasePtrList GenerateArgsAbsList(const AnalysisEnginePtr &engine, const EvaluatorPtr &evaluator,
                                           const CNodePtr current_cnode);
   StackFramePtr DoJump(const AnalysisEnginePtr &engine, const CNodePtr current_cnode,
-                       const FuncGraphAbstractClosurePtr &graph_func);
+                       const BaseFuncGraphEvaluatorPtr &evaluator, const AnalysisContextPtr &parent_context);
 
   EvaluatorWeakPtr evaluator_;
   FuncGraphPtr func_graph_;
