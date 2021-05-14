@@ -15,14 +15,9 @@
 """
 Validators for TensorOps.
 """
-import numbers
 from functools import wraps
-import numpy as np
-from mindspore._c_dataengine import TensorOp, TensorOperation
 
-from mindspore.dataset.core.validator_helpers import check_value, check_uint8, FLOAT_MAX_INTEGER, check_pos_int32, check_pos_float32, \
-    check_float32, check_2tuple, check_range, check_positive, INT32_MAX, parse_user_args, type_check, type_check_list, \
-    check_c_tensor_op, UINT8_MAX, check_value_normalize_std, check_value_cutoff, check_value_ratio
+from mindspore.dataset.core.validator_helpers import check_value, FLOAT_MAX_INTEGER,  parse_user_args
 
 
 def check_allpass_biquad_sample_rate(sample_rate):
