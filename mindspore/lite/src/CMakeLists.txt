@@ -64,9 +64,6 @@ set(LITE_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/inner_context.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/lite_model.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/kernel_registry.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/register_kernel.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/kernel_interface.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/kernel_interface_registry.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/inner_kernel.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/lite_kernel.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/lite_kernel_util.cc
@@ -164,6 +161,8 @@ set_target_properties(mindspore-lite_static PROPERTIES CLEAN_DIRECT_OUTPUT 1)
 
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-unused-private-field")
 
+target_link_libraries(mindspore-lite mslite_runtime_reg)
+target_link_libraries(mindspore-lite_static mslite_runtime_reg)
 if(ENABLE_MINDRT)
     target_link_libraries(mindspore-lite mindrt_mid)
     target_link_libraries(mindspore-lite_static mindrt_mid)

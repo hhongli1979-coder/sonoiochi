@@ -13,8 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "src/kernel_interface_registry.h"
-#include "src/kernel_interface.h"
+#include "src/registry/kernel_interface_registry.h"
 #include "include/errorcode.h"
 #include "src/common/log_adapter.h"
 #include "src/common/version_manager.h"

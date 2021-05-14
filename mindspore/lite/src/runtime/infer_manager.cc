@@ -21,7 +21,7 @@
 #include "include/errorcode.h"
 #include "nnacl/errorcode.h"
 #include "src/tensorlist.h"
-#include "src/kernel_interface_registry.h"
+#include "src/registry/kernel_interface_registry.h"
 #include "src/kernel_registry.h"
 
 namespace mindspore {

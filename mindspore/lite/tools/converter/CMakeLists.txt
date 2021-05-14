@@ -124,9 +124,7 @@ set(LITE_SRC
         ${SRC_DIR}/tensor.cc
         ${SRC_DIR}/ms_tensor.cc
         ${SRC_DIR}/tensorlist.cc
-        ${SRC_DIR}/kernel_interface_registry.cc
         ${SRC_DIR}/kernel_registry.cc
-        ${SRC_DIR}/register_kernel.cc
         ${SRC_DIR}/inner_kernel.cc
         ${SRC_DIR}/lite_kernel.cc
         ${SRC_DIR}/lite_kernel_util.cc
@@ -205,6 +203,7 @@ target_link_libraries(converter_lite PRIVATE
         fusion_mid
         quantizer_mid
         proto_mid
+        mslite_runtime_reg
         ${SECUREC_LIBRARY}
         mindspore::json
         mindspore::eigen
