@@ -23,7 +23,7 @@
 #include "minddata/dataset/kernels/ir/tensor_operation.h"
 namespace mindspore {
 namespace dataset {
-	
+
 namespace audio {
 // Char arrays storing name of corresponding classes (in alphabetical order)
 constexpr char kAllpassBiquadOperation[] = "AllpassBiquad";
