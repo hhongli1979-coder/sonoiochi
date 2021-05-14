@@ -13,15 +13,43 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
-#ifndef MINDSPORE_CCSRC_MINDDATA_DATASET_INCLUDE_DATASET_AUDIO_H_
-#define MINDSPORE_CCSRC_MINDDATA_DATASET_INCLUDE_DATASET_AUDIO_H_
+#include <map>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+#include "include/api/dual_abi_helper.h"
+#include "include/api/status.h"
+#include "minddata/dataset/include/constants.h"
+#include "minddata/dataset/include/transforms.h"
+#ifndef MINDSPORE_CCSRC_MINDDATA_DATASET_INCLUDE_AUDIO_H_
+#define MINDSPORE_CCSRC_MINDDATA_DATASET_INCLUDE_AUDIO_H_
 
 namespace mindspore {
 namespace dataset {
+class TensorOperation;
+namespace audio {
+class AllpassBiquad final : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  /// \param[in] AllpassBiquad Rescale factor.
+  /// \param[in] shift Shift factor.
+  explicit AllpassBiquad(int32_t sample_rate, float central_freq, float Q = 0.707);
 
-namespace audio {}  // namespace audio
+  /// \brief Destructor.
+  ~AllpassBiquad() = default;
+
+ protected:
+  /// \brief Function to convert TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  struct Data;
+  std::shared_ptr<Data> data_;
+};
+}  // namespace audio
 }  // namespace dataset
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_MINDDATA_DATASET_INCLUDE_DATASET_AUDIO_H_
+#endif  // MINDSPORE_CCSRC_MINDDATA_DATASET_INCLUDE_AUDIO_H_

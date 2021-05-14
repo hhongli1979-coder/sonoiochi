@@ -13,12 +13,23 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 #include "pybind11/pybind11.h"
 
+#include "minddata/dataset/api/python/pybind_conversion.h"
 #include "minddata/dataset/api/python/pybind_register.h"
+#include "minddata/dataset/include/transforms.h"
 #include "minddata/dataset/audio/ir/kernels/audio_ir.h"
-
 namespace mindspore {
-namespace dataset {}  // namespace dataset
+namespace dataset {
+PYBIND_REGISTER(
+  AllpassBiquadOperation, 1, ([](const py::module *m) {
+    (void)py::class_<audio::AllpassBiquadOperation, TensorOperation, std::shared_ptr<audio::AllpassBiquadOperation>>(
+      *m, "AllpassBiquadOperation")
+      .def(py::init([](int32_t sample_rate, float central_freq, float Q) {
+        auto allpass_biquad = std::make_shared<audio::AllpassBiquadOperation>(sample_rate, central_freq, Q);
+        THROW_IF_ERROR(allpass_biquad->ValidateParams());
+        return allpass_biquad;
+      }));
+  }));
+}  // namespace dataset
 }  // namespace mindspore
