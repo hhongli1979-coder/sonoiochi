@@ -341,6 +341,10 @@ bool PhototourOp::endsWith(const std::string& s,const std::string& sub){
     return s.rfind(sub)==(s.length()-sub.length()) ? true : false;
 }
 
+// Read the meta info for each patch
+// @param const std::string &data_dir - data_dir stores the info file
+// @param const std::string &info_file - info file name
+// @return Status The status code returned
 Status PhototourOp::ReadInfoFile(const std::string &data_dir, const std::string &info_file){
     labels_.clear();
     std::string info_file_path = cv::utils::fs::join(data_dir, info_file);
@@ -353,6 +357,11 @@ Status PhototourOp::ReadInfoFile(const std::string &data_dir, const std::string 
     reader.close();
     return Status::OK();
 }
+
+// Read the matches meta info
+// @param const std::string &data_dir - data_dir stores the info file
+// @param const std::string &matches_file - matches info file name
+// @return Status The status code returned
 Status PhototourOp::ReadMatchesFile(const std::string &data_dir, const std::string &matches_file){
     matches_.clear();
     std::string info_file_path = cv::utils::fs::join(data_dir, matches_file);
@@ -367,7 +376,9 @@ Status PhototourOp::ReadMatchesFile(const std::string &data_dir, const std::stri
     return Status::OK();
 }
 
-// Parse all mnist dataset files
+// Get one piece of phototour data
+// @param uint32_t index - index of data to read
+// @param std::shared_ptr<Tensor> - store the indexed data
 // @return Status The status code returned
 Status PhototourOp::GetPhototourDataTensor(uint32_t index, std::shared_ptr<Tensor> *image_tensor){
 

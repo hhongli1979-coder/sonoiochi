@@ -103,7 +103,6 @@ def test_phototour_content_check():
     # in this example, each dictionary has keys "image1" "image2" and "label"
 
     for i, data in enumerate(data1.create_dict_iterator(num_epochs=1, output_numpy=True)):
-        # import pdb; pdb.set_trace()
         np.testing.assert_array_equal(data["image1"], images[matches[i][0]])
         np.testing.assert_array_equal(data["image2"], images[matches[i][1]])
         np.testing.assert_array_equal(data["label"], matches[i][2])

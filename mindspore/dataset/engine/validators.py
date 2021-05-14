@@ -92,7 +92,7 @@ def check_mnist_cifar_dataset(method):
     return new_method
 
 
-def check_phototour_cifar_dataset(method):
+def check_phototour_dataset(method):
     """A wrapper that wraps a parameter checker around the original Dataset(ManifestDataset, Cifar10/100Dataset)."""
 
     @wraps(method)

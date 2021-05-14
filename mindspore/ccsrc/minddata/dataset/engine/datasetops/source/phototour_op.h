@@ -101,6 +101,7 @@ class PhototourOp : public ParallelOp, public RandomAccessOp {
       builder_usage_ = usage;
       return *this;
     }
+
     // Setter method
     // @param const std::string &name
     // @return
@@ -129,10 +130,11 @@ class PhototourOp : public ParallelOp, public RandomAccessOp {
   };
 
   // Constructor
-  // @param const std::string &usage - Usage of this dataset, can be 'train', 'test' or 'all'
+  // @param const std::string &datasetDir Path to the root directory that contains the dataset
+  // @param const std::string &name Name of the dataset to load.
+  // @param const std::string &usage 'train' or 'test', If 'train', the generated dataset has one column ["image"], else three columns ["image1", "image2", "label"]
   // @param int32_t num_workers - number of workers reading images in parallel
   // @param int32_t rows_per_buffer - number of images (rows) in each buffer
-  // @param std::string folder_path - dir directory of mnist
   // @param int32_t queue_size - connector queue size
   // @param std::unique_ptr<DataSchema> data_schema - the schema of the mnist dataset
   // @param td::unique_ptr<Sampler> sampler - sampler tells PhototourOp what to read
@@ -180,7 +182,6 @@ class PhototourOp : public ParallelOp, public RandomAccessOp {
 
   // Load a tensor row according to a pair
   // @param row_id_type row_id - id for this tensor row
-  // @param ImageLabelPair pair - <imagefile,label>
   // @param TensorRow row - image & label read into this tensor row
   // @return Status The status code returned
   Status LoadTensorRow(row_id_type row_id, TensorRow *row);
@@ -198,11 +199,22 @@ class PhototourOp : public ParallelOp, public RandomAccessOp {
 
   bool endsWith(const std::string& s,const std::string& sub);
 
+  // Read the meta info for each patch
+  // @param const std::string &data_dir - data_dir stores the info file
+  // @param const std::string &info_file - info file name
+  // @return Status The status code returned
   Status ReadInfoFile(const std::string &data_dir, const std::string &info_file);
+
+  // Read the matches meta info
+  // @param const std::string &data_dir - data_dir stores the info file
+  // @param const std::string &matches_file - matches info file name
+  // @return Status The status code returned
   Status ReadMatchesFile(const std::string &data_dir, const std::string &matches_file);
 
 
-  // Parse all mnist dataset files
+  // Get one piece of phototour data
+  // @param uint32_t index - index of data to read
+  // @param std::shared_ptr<Tensor> - store the indexed data
   // @return Status The status code returned
   Status GetPhototourDataTensor(uint32_t index, std::shared_ptr<Tensor> *image_tensor);
 
@@ -231,15 +243,14 @@ class PhototourOp : public ParallelOp, public RandomAccessOp {
 
     const std::string dataset_dir_;  // directory of image folder
     const std::string name_; //dataset name
-    const std::string usage_; //dataset name
+    const std::string usage_; //'train' or 'test'
     std::string chosen_dataset_folder_path_; //dataset_dir + name : folder
-    bool train_;  // can only be either "train" or "test"
+    bool train_;              // whether the usage_ is "train" or not
 
     std::vector<std::string> image_names_;
 
     std::vector<MatcheTuple> matches_; //train_ = false, stores the triplets (img1, img2, is_match)
     std::vector<uint32_t> labels_; // label of i_th patch
-    // std::vector<std::shared_ptr<Tensor>> images_; //images
 
 
 };

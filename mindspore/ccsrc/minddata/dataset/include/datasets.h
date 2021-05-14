@@ -1433,9 +1433,10 @@ class PhototourDataset : public Dataset {
 };
 
 /// \brief Function to create a PhototourDataset
-/// \notes The generated dataset has two columns ["image", "label"]
+/// \notes If 'train', the generated dataset has one column ["image"], else three columns ["image1", "image2", "label"]
 /// \param[in] dataset_dir Path to the root directory that contains the dataset
-/// \param[in] usage of Phototour, can be "train", "test" or "all" (default = "all").
+/// \param[in] name Name of the dataset to load.
+/// \param[in] usage 'train' or 'test', If 'train', the generated dataset has one column ["image"], else three columns ["image1", "image2", "label"]
 /// \param[in] sampler Shared pointer to a sampler object used to choose samples from the dataset. If sampler is not
 /// given,
 ///     a `RandomSampler` will be used to randomly iterate the entire dataset (default = RandomSampler())
@@ -1447,10 +1448,9 @@ inline std::shared_ptr<PhototourDataset> Phototour(const std::string &dataset_di
   return std::make_shared<PhototourDataset>(StringToChar(dataset_dir), StringToChar(name), StringToChar(usage), sampler, cache);
 }
 
-/// \brief Function to create a PhototourDataset
-/// \notes The generated dataset has two columns ["image", "label"]
 /// \param[in] dataset_dir Path to the root directory that contains the dataset
-/// \param[in] usage of Phototour, can be "train", "test" or "all"
+/// \param[in] name Name of the dataset to load.
+/// \param[in] usage 'train' or 'test', If 'train', the generated dataset has one column ["image"], else three columns ["image1", "image2", "label"]
 /// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
 /// \return Shared pointer to the current PhototourDataset
@@ -1460,10 +1460,9 @@ inline std::shared_ptr<PhototourDataset> Phototour(const std::string &dataset_di
   return std::make_shared<PhototourDataset>(StringToChar(dataset_dir), StringToChar(name), StringToChar(usage), sampler, cache);
 }
 
-/// \brief Function to create a PhototourDataset
-/// \notes The generated dataset has two columns ["image", "label"]
 /// \param[in] dataset_dir Path to the root directory that contains the dataset
-/// \param[in] usage of Phototour, can be "train", "test" or "all"
+/// \param[in] name Name of the dataset to load.
+/// \param[in] usage 'train' or 'test', If 'train', the generated dataset has one column ["image"], else three columns ["image1", "image2", "label"]
 /// \param[in] sampler Sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
 /// \return Shared pointer to the current PhototourDataset

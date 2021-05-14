@@ -52,7 +52,7 @@ from .iterators import DictIterator, TupleIterator, DummyIterator, check_iterato
     ITERATORS_LIST, _unset_iterator_cleanup
 from .validators import check_batch, check_shuffle, check_map, check_filter, check_repeat, check_skip, check_zip, \
     check_rename, check_numpyslicesdataset, check_device_send, \
-    check_take, check_project, check_imagefolderdataset, check_mnist_cifar_dataset, check_manifestdataset, check_phototour_cifar_dataset, \
+    check_take, check_project, check_imagefolderdataset, check_mnist_cifar_dataset, check_manifestdataset, check_phototour_dataset, \
     check_tfrecorddataset, check_vocdataset, check_cocodataset, check_celebadataset, check_minddataset, \
     check_generatordataset, check_sync_wait, check_zip_dataset, check_add_column, check_textfiledataset, check_concat, \
     check_random_dataset, check_split, check_bucket_batch_by_length, check_cluedataset, check_save, check_csvdataset, \
@@ -3008,15 +3008,15 @@ class MnistDataset(MappableDataset):
 
 class PhototourDataset(MappableDataset):
     """
-    A source dataset for reading and parsing the MNIST dataset.
+    A source dataset for reading and parsing the PhotoTour dataset.
 
-    The generated dataset has two columns ['image', 'label'].
+    If train, the generated dataset has one column ['image'], else three columns ['image1', 'image2', 'label']
     The type of the image tensor is uint8. The label is a scalar uint32 tensor.
     This dataset can take in a sampler. `sampler` and `shuffle` are mutually exclusive. The table
     below shows what input arguments are allowed and their expected behavior.
 
     .. list-table:: Expected Order Behavior of Using 'sampler' and 'shuffle'
-       :widths: 25 25 50
+       :widths: 64 64 1
        :header-rows: 1
 
        * - Parameter `sampler`
@@ -3059,9 +3059,13 @@ class PhototourDataset(MappableDataset):
 
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.
-        usage (str, optional): Usage of this dataset, can be "train", "test" or "all" . "train" will read from 60,000
-            train samples, "test" will read from 10,000 test samples, "all" will read from all 70,000 samples.
-            (default=None, will read all samples)
+        name (str): Name of the dataset to load, 
+            name should be one of 'notredame', 'yosemite', 'liberty', 'notredame_harris', 'yosemite_harris' or 'liberty_harris'.
+        usage (str): Usage of this dataset, can be "train", "test". "train": for each name dataset, it has the
+            following number samples:
+            {'notredame': 468159, 'yosemite': 633587, 'liberty': 450092, 'liberty_harris': 379587, 
+            'yosemite_harris': 450912, 'notredame_harris'}
+            "test" will read from 100,000 test match samples.
         num_samples (int, optional): The number of images to be included in the dataset
             (default=None, will read all images).
         num_parallel_workers (int, optional): Number of workers to read the data
@@ -3087,13 +3091,16 @@ class PhototourDataset(MappableDataset):
     Examples:
         >>> mnist_dataset_dir = "/path/to/mnist_dataset_directory"
         >>>
-        >>> # Read 3 samples from MNIST dataset
-        >>> dataset = ds.MnistDataset(dataset_dir=mnist_dataset_dir, num_samples=3)
+        >>> name, usage = 'liberty', 'train'
         >>>
-        >>> # Note: In mnist_dataset dataset, each dictionary has keys "image" and "label"
+        >>> # Read 3 samples from MNIST dataset
+        >>> dataset = ds.MnistDataset(dataset_dir=mnist_dataset_dir, name=name, usage=usage, num_samples=3)
+        >>>
+        >>> # Note: In PhototourDataset dataset, if usage is 'train', each dictionary has key "image",
+        >>> #       else has key "image1" "image2" and "label"
     """
 
-    @check_phototour_cifar_dataset
+    @check_phototour_dataset
     def __init__(self, dataset_dir, name=None, usage=None, num_samples=None, num_parallel_workers=None, shuffle=None, sampler=None,
                  num_shards=None, shard_id=None, cache=None):
         super().__init__(num_parallel_workers=num_parallel_workers, sampler=sampler, num_samples=num_samples,
