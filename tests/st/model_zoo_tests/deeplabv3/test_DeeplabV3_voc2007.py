@@ -61,3 +61,4 @@ def test_DeeplabV3_voc2007():
         print("loss is", loss[-1])
         loss_list.append(loss[-1])
     assert sum(loss_list) / len(loss_list) < 3.5
+

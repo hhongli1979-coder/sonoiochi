@@ -62,3 +62,4 @@ def test_gnmtv2_WMT_English_German():
     print("loss_list is", loss_list)
     print(sum(loss_list) / len(loss_list))
     assert sum(loss_list) / len(loss_list) < 260
+
