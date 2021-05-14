@@ -28,8 +28,31 @@
 #ifdef SUPPORT_GPU
 #include "src/runtime/gpu/opencl/opencl_runtime.h"
 #endif
+#include <fstream>
 
 namespace mindspore::lite {
+bool InnerContext::ArmCpuIsSupportFp16() const {
+  std::ifstream infile("/proc/cpuinfo");
+  std::string line;
+  while (getline(infile, line)) {
+    for (int i = 0; i < line.length(); ++i) {
+      if (line[i] == ':') {
+        std::string prefix = line.substr(0, i);
+        prefix.erase(0, prefix.find_first_not_of(' '));
+        prefix.erase(0, prefix.find_last_not_of('\t') + 1);
+        std::string suffix = line.substr(i + 2);
+        if (prefix == "Features") {
+          if (std::string::npos != suffix.find("fphp") && std::string::npos != suffix.find("asimdhp")) {
+            return true;
+          }
+        }
+      }
+    }
+  }
+  infile.close();
+  return false;
+}
+
 InnerContext::InnerContext(const Context *context) {
   this->allocator = context->allocator;
   this->thread_num_ = context->thread_num_;
@@ -37,6 +60,7 @@ InnerContext::InnerContext(const Context *context) {
   for (auto &device_ctx : context->device_list_) {
     this->device_list_.push_back(device_ctx);
   }
+  fp16_flag_ = ArmCpuIsSupportFp16();
 }
 
 #if SUPPORT_NPU
@@ -235,6 +259,10 @@ bool InnerContext::IsSupportFloat16() const {
     status = false;
   }
 #endif
+#endif
+
+#ifdef ENABLE_ARM32
+  status = true;
 #endif
   return status;
 }
