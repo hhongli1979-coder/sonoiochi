@@ -181,7 +181,7 @@ def _merge_a_into_b(a, b):
                                  f'for config key: {k}')
 
         # recursively merge dicts
-        if isinstance(v,EasyDict):
+        if isinstance(v, EasyDict):
             try:
                 _merge_a_into_b(a[k], b[k])
             except Exception:

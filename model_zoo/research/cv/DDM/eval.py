@@ -52,9 +52,9 @@ test_dataset = init_vid_dataset(name=cfg.TEST.DATA,
                                 labels_size=cfg.TEST.OUTPUT_SIZE)
 
 test_loader = ds.GeneratorDataset(test_dataset,
-                                num_parallel_workers=1,
-                                shuffle=False,
-                                column_names=["data", "label"])
+                                  num_parallel_workers=1,
+                                  shuffle=False,
+                                  column_names=["data", "label"])
 
 test_loader = test_loader.batch(cfg.TEST.BATCH_SIZE, drop_remainder=True)
 
@@ -69,7 +69,7 @@ def evaluate(model, testloader, num_class, fixed_test_size=True, verbose=True):
     for ti in test_iter:
         image, label = Tensor(ti["data"], mstype.float32), Tensor(ti["label"], mstype.float32)
         if not fixed_test_size:
-            interp = ResizeBilinear(size=(label.shape[1], label.shape[2]),align_corners=True)
+            interp = ResizeBilinear(size=(label.shape[1], label.shape[2]), align_corners=True)
         else:
             interp = ResizeBilinear(size=(cfg.TEST.OUTPUT_SIZE[1], cfg.TEST.OUTPUT_SIZE[0]), align_corners=True)
         pred_main = model(Tensor(image, mstype.float32))[1]
