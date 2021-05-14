@@ -3045,23 +3045,22 @@ class Places365Dataset(MappableDataset):
 
     .. code-block::
 
-        @article{lecun2010Places365,
-        title        = {Places365 handwritten digit database},
-        author       = {LeCun, Yann and Cortes, Corinna and Burges, CJ},
-        journal      = {ATT Labs [Online]},
-        volume       = {2},
-        year         = {2010},
-        howpublished = {http://yann.lecun.com/exdb/Places365},
-        description  = {The Places365 database of handwritten digits has a training set of 60,000 examples,
-                        and a test set of 10,000 examples. It is a subset of a larger set available from
-                        NIST. The digits have been size-normalized and centered in a fixed-size image.}
+        article{zhou2017places,
+            title={Places: A 10 million Image Database for Scene Recognition},
+            author={Zhou, Bolei and Lapedriza, Agata and Khosla, Aditya and Oliva, Aude and Torralba, Antonio},
+            journal={IEEE Transactions on Pattern Analysis and Machine Intelligence},
+            year={2017},
+            publisher={IEEE}
         }
 
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.
-        usage (str, optional): Usage of this dataset, can be "train", "test" or "all" . "train" will read from 60,000
-            train samples, "test" will read from 10,000 test samples, "all" will read from all 70,000 samples.
-            (default=None, will read all samples)
+        usage (str): Usage of this dataset, can be "train-standard", "train-challenge" or "val" . "train-standard" 
+            will read from 1,803,460 train samples, "train-challenge" will read from 8,026,628 test samples, "all" 
+            will read from all 36,500 samples.
+        small (bool): If True, uses the small images, i. e. resized to 256 x 256 pixels, instead of the high resolution ones.
+                    (default=True)
+        decode (bool, optional): decode the images after reading (default=True).
         num_samples (int, optional): The number of images to be included in the dataset
             (default=None, will read all images).
         num_parallel_workers (int, optional): Number of workers to read the data
@@ -3087,8 +3086,10 @@ class Places365Dataset(MappableDataset):
     Examples:
         >>> places365_dataset_dir = "/path/to/places365_dataset_directory"
         >>>
+        >>> usage, small, decode = 'train-standard', True, True
+        >>>
         >>> # Read 3 samples from Places365 dataset
-        >>> dataset = ds.Places365Dataset(dataset_dir=places365_dataset_dir, num_samples=3)
+        >>> dataset = ds.Places365Dataset(dataset_dir=places365_dataset_dir, usage, small, decode, num_samples=3)
         >>>
         >>> # Note: In places365_dataset dataset, each dictionary has keys "image" and "label"
     """

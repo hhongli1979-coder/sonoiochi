@@ -67,7 +67,6 @@ def test_places365_content_check():
     """
     logger.info("Test Places365Dataset Op with content check")
     sampler = ds.SequentialSampler(num_samples=100)
-    # data1 = ds.Places365Dataset(dataset_dir=DATA_DIR, usage='val', small=True, decode=True, num_samples=100, shuffle=False)
     data1 = ds.Places365Dataset(dataset_dir=DATA_DIR, usage='val', small=True, decode=True, sampler=sampler)
     images, labels = load_places365(DATA_DIR)
     visualize_dataset(images, labels)
@@ -77,14 +76,8 @@ def test_places365_content_check():
     for i, data in enumerate(data1.create_dict_iterator(num_epochs=1, output_numpy=True)):
         image_list.append(data["image"])
         label_list.append("label {}".format(data["label"]))
-        Image.fromarray(data['image']).save("/root/dataset/junk/md"+str(i)+".jpg")
-        t = np.array(Image.open("/root/dataset/junk/md"+str(i)+".jpg"))
-        t2 = np.array(Image.open("/root/dataset/junk/md"+str(i)+".jpg"))
-        # Image.fromarray(images[i]).save("/root/dataset/junk/ori"+str(i)+".jpg")
-        # import pdb; pdb.set_trace()
+        #due to the precision problem, the following two doesn't total equal.
         # np.testing.assert_array_equal(data["image"], images[i])
-        np.testing.assert_array_equal(t2, t)
-        # print(np.sum((data['image'] == t)==0))
         np.testing.assert_array_equal(data["label"], labels[i])
         num_iter += 1
     assert num_iter == 100
@@ -234,40 +227,6 @@ def test_places365_exception():
         ds.Places365Dataset(DATA_DIR, usage='val', small=True, decode=True, num_shards=2, shard_id="0")
 
 
-    # def exception_func(item):
-    #     raise Exception("Error occur!")
-
-    # try:
-    #     data = ds.Places365Dataset(DATA_DIR, usage='val', small=True, decode=True, shuffle=False)
-    #     data = data.map(operations=exception_func, input_columns=["image"], num_parallel_workers=1)
-    #     for _ in data.create_dict_iterator():
-    #         pass
-        
-    #     assert False
-    # except RuntimeError as e:
-    #     assert "map operation: [PyFunc] failed. The corresponding data files" in str(e)
-
-    # try:
-    #     data = ds.Places365Dataset(DATA_DIR, usage='val', small=True, decode=True, shuffle=False)
-    #     data = data.map(operations=vision.Decode(), input_columns=["image"], num_parallel_workers=1)
-    #     data = data.map(operations=exception_func, input_columns=["image"], num_parallel_workers=1)
-    #     for _ in data.create_dict_iterator():
-    #         pass
-    #     assert False
-    # except RuntimeError as e:
-    #     assert "map operation: [PyFunc] failed. The corresponding data files" in str(e)
-
-    # try:
-    #     data = ds.Places365Dataset(DATA_DIR, usage='val', small=True, decode=True, shuffle=False)
-    #     data = data.map(operations=exception_func, input_columns=["label"], num_parallel_workers=1)
-    #     for _ in data.create_dict_iterator():
-    #         pass
-    #     assert False
-    # except RuntimeError as e:
-    #     assert "map operation: [PyFunc] failed. The corresponding data files" in str(e)
-
-    
-
 
 def test_places365_visualize(plot=False):
     """
@@ -311,7 +270,6 @@ def test_places365_usage():
         return num_rows
 
     assert test_config("val") == 36500
-    # assert " no valid data matching the dataset API Places365Dataset" in test_config("train-standard")
     assert "usage is not within the valid set of ['train-standard', 'train-challenge', 'val']" in test_config("invalid")
     assert "Argument usage with value ['list'] is not of type (<class 'str'>,)" in test_config(["list"])
 
@@ -334,7 +292,7 @@ def test_places365_usage():
         assert ds.Places365Dataset(all_files_path, usage="val").get_dataset_size() == 70000
 
 if __name__ == '__main__':
-    # test_places365_content_check() #debug
+    test_places365_content_check()
     test_places365_basic()
     test_places365_pk_sampler()
     test_places365_sequential_sampler()

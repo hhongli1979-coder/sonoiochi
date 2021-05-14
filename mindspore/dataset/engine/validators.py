@@ -92,7 +92,7 @@ def check_mnist_cifar_dataset(method):
     return new_method
 
 def check_places365_dataset(method):
-    """A wrapper that wraps a parameter checker around the original Dataset(ManifestDataset, Cifar10/100Dataset)."""
+    """A wrapper that wraps a parameter checker around the original Dataset(Places365Dataset)."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):

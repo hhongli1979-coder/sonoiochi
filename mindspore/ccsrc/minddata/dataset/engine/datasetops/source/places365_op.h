@@ -41,8 +41,6 @@ namespace dataset {
 template <typename T>
 class Queue;
 
-// using MnistLabelPair = std::pair<std::shared_ptr<Tensor>, uint32_t>;
-
 using Places365LabelPair = std::pair<std::shared_ptr<Tensor>, uint32_t>;
 
 class Places365Op : public ParallelOp, public RandomAccessOp {
@@ -104,14 +102,14 @@ class Places365Op : public ParallelOp, public RandomAccessOp {
     }
 
     // Setter method
-    // @param const std::string &usage
+    // @param bool small
     // @return
     Builder &SetSmall(bool small) {
       builder_small_ = small;
       return *this;
     }
     // Setter method
-    // @param const std::string &usage
+    // @param bool decode
     // @return
     Builder &SetDecode(bool decode) {
       builder_decode_ = decode;
@@ -141,14 +139,16 @@ class Places365Op : public ParallelOp, public RandomAccessOp {
   };
 
   // Constructor
-  // @param const std::string &usage - Usage of this dataset, can be 'train', 'test' or 'all'
+  // @param std::string root - dir directory of places365
+  // @param const std::string &usage - Usage of this dataset, can be 'train-standard', 'train-challenge' or 'val'
+  // @param bool small - Use high resolution images or 256*256 resolution images
+  // @param bool decode - Decode  jpg format images
   // @param int32_t num_workers - number of workers reading images in parallel
   // @param int32_t rows_per_buffer - number of images (rows) in each buffer
-  // @param std::string folder_path - dir directory of mnist
   // @param int32_t queue_size - connector queue size
   // @param std::unique_ptr<DataSchema> data_schema - the schema of the mnist dataset
   // @param td::unique_ptr<Sampler> sampler - sampler tells Places365Op what to read
-  Places365Op(const std::string &root, const std::string &split, bool small, bool decode, int32_t num_workers, int32_t rows_per_buffer, 
+  Places365Op(const std::string &root, const std::string &usage, bool small, bool decode, int32_t num_workers, int32_t rows_per_buffer, 
           int32_t queue_size, std::unique_ptr<DataSchema> data_schema, std::shared_ptr<SamplerRT> sampler);
 
   // Destructor.
@@ -175,8 +175,11 @@ class Places365Op : public ParallelOp, public RandomAccessOp {
   // @param show_all
   void Print(std::ostream &out, bool show_all) const override;
 
-  // Function to count the number of samples in the MNIST dataset
-  // @param dir path to the MNIST directory
+  // Function to count the number of samples in the Places365 dataset
+  // @param dir path to the Places365 directory
+  // @param const std::string &usage - Usage of this dataset, can be 'train-standard', 'train-challenge' or 'val'
+  // @param const bool small - Use high resolution images or 256*256 resolution images
+  // @param const bool decode - Decode  jpg format images
   // @param count output arg that will hold the minimum of the actual dataset size and numSamples
   // @return
   static Status CountTotalRows(const std::string &dir, const std::string &usage, const bool small, const bool decode, int64_t *count);
@@ -208,10 +211,19 @@ class Places365Op : public ParallelOp, public RandomAccessOp {
   // @return Status The status code returned
   Status TraversalSampleIds(const std::shared_ptr<Tensor> &sample_ids, std::vector<int64_t> *keys);
 
+  // Load the meta information of categories.
+  // @param const std::string &category_meta_name
+  // @return Status The status code returned
   Status LoadCategories(const std::string &category_meta_name);
+
+  // Load the meta information of file infomation.
+  // @param const std::string &filelists_meta_name
+  // @return Status The status code returned
   Status LoadFileLists(const std::string &filelists_meta_name);
 
-  // Parse all mnist dataset files
+  // Get one piece of places365 data
+  // @param uint32_t index Index of the datas
+  // @param std::shared_ptr<Tensor> *image_tensor Store the result in image_tensor
   // @return Status The status code returned
   Status GetPlaces365DataTensor(uint32_t index, std::shared_ptr<Tensor> *image_tensor);
 
@@ -222,9 +234,6 @@ class Places365Op : public ParallelOp, public RandomAccessOp {
   // Called first when function is called
   // @return Status The status code returned
   Status LaunchThreadsAndInitOp();
-
-  Status PrintDebug(std::string name);
-
 
 
 
@@ -242,7 +251,7 @@ class Places365Op : public ParallelOp, public RandomAccessOp {
   std::unique_ptr<DataSchema> data_schema_;
 
   const std::string root_; // directory of image folder
-  const std::string split_; // can only be "train-challenge", "train-standard" or "val"
+  const std::string usage_; // can only be "train-challenge", "train-standard" or "val"
   const bool small_;
   const bool decode_;
 

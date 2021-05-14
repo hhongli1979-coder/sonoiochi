@@ -1438,7 +1438,9 @@ class Places365Dataset : public Dataset {
 /// \brief Function to create a Places365Dataset
 /// \notes The generated dataset has two columns ["image", "label"]
 /// \param[in] dataset_dir Path to the root directory that contains the dataset
-/// \param[in] usage of Places365, can be "train", "test" or "all" (default = "all").
+/// \param[in] usage of Places365, can be "train-standard", "train-challenge" or "val".
+/// \param[in] small of Places365, can be true or false.
+/// \param[in] decode of Places365, can be true or false.
 /// \param[in] sampler Shared pointer to a sampler object used to choose samples from the dataset. If sampler is not
 /// given,
 ///     a `RandomSampler` will be used to randomly iterate the entire dataset (default = RandomSampler())
@@ -1453,7 +1455,9 @@ inline std::shared_ptr<Places365Dataset> Places365(const std::string &dataset_di
 /// \brief Function to create a Places365Dataset
 /// \notes The generated dataset has two columns ["image", "label"]
 /// \param[in] dataset_dir Path to the root directory that contains the dataset
-/// \param[in] usage of Places365, can be "train", "test" or "all"
+/// \param[in] usage of Places365, can be "train-standard", "train-challenge" or "val".
+/// \param[in] small of Places365, can be true or false.
+/// \param[in] decode of Places365, can be true or false.
 /// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
 /// \return Shared pointer to the current Places365Dataset
@@ -1466,7 +1470,9 @@ inline std::shared_ptr<Places365Dataset> Places365(const std::string &dataset_di
 /// \brief Function to create a Places365Dataset
 /// \notes The generated dataset has two columns ["image", "label"]
 /// \param[in] dataset_dir Path to the root directory that contains the dataset
-/// \param[in] usage of Places365, can be "train", "test" or "all"
+/// \param[in] usage of Places365, can be "train-standard", "train-challenge" or "val".
+/// \param[in] small of Places365, can be true or false.
+/// \param[in] decode of Places365, can be true or false.
 /// \param[in] sampler Sampler object used to choose samples from the dataset.
 /// \param[in] cache Tensor cache to use. (default=nullptr which means no cache is used).
 /// \return Shared pointer to the current Places365Dataset

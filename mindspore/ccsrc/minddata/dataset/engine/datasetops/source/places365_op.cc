@@ -89,11 +89,11 @@ Status Places365Op::Builder::SanityCheck() {
   return err_msg.empty() ? Status::OK() : Status(StatusCode::kMDUnexpectedError, __LINE__, __FILE__, err_msg);
 }
 
-Places365Op::Places365Op(const std::string &root, const std::string &split, bool small, bool decode, int32_t num_workers, int32_t rows_per_buffer, 
+Places365Op::Places365Op(const std::string &root, const std::string &usage, bool small, bool decode, int32_t num_workers, int32_t rows_per_buffer, 
           int32_t queue_size, std::unique_ptr<DataSchema> data_schema, std::shared_ptr<SamplerRT> sampler)
     : ParallelOp(num_workers, queue_size, std::move(sampler)),
       root_(root),
-      split_(split),
+      usage_(usage),
       small_(small),
       decode_(decode),
       buf_cnt_(0),
@@ -119,7 +119,7 @@ Status Places365Op::TraversalSampleIds(const std::shared_ptr<Tensor> &sample_ids
   return Status::OK();
 }
 
-// functor that contains the main logic of MNIST op
+// functor that contains the main logic of Places365 op
 Status Places365Op::operator()() {
   RETURN_IF_NOT_OK(LaunchThreadsAndInitOp());
   std::unique_ptr<DataBuffer> sampler_buffer;
@@ -273,6 +273,9 @@ Status Places365Op::GetClassIds(std::map<int32_t, std::vector<int64_t>> *cls_ids
   return Status::OK();
 }
 
+// Load the meta information of categories.
+// @param const std::string &category_meta_name
+// @return Status The status code returned
 Status Places365Op::LoadCategories(const std::string &category_meta_name){
     std::ifstream reader(category_meta_name);
     // std::cout << category_meta_name << std::endl;
@@ -287,13 +290,17 @@ Status Places365Op::LoadCategories(const std::string &category_meta_name){
     return Status::OK();
 
 }
+
+// Load the meta information of file infomation.
+// @param const std::string &filelists_meta_name
+// @return Status The status code returned
 Status Places365Op::LoadFileLists(const std::string &filelists_meta_name){
     // std::cout << filelists_meta_name << std::endl;
     std::ifstream reader(filelists_meta_name);
     CHECK_FAIL_RETURN_UNEXPECTED(!reader.fail(), filelists_meta_name + " File not exists!");
     std::string path;
     int label;
-    std::string folder_path = cv::utils::fs::join(root_, K_IMAGES_META.at(std::make_pair(split_, small_)));
+    std::string folder_path = cv::utils::fs::join(root_, K_IMAGES_META.at(std::make_pair(usage_, small_)));
     image_path_label_pairs_.clear();
     while (reader >> path >> label){
         image_path_label_pairs_.push_back({cv::utils::fs::join(folder_path, path), label});
@@ -302,7 +309,9 @@ Status Places365Op::LoadFileLists(const std::string &filelists_meta_name){
     return Status::OK();
 }
 
-// Parse all places365 dataset files
+// Get one piece of places365 data
+// @param uint32_t index Index of the datas
+// @param std::shared_ptr<Tensor> *image_tensor Store the result in image_tensor
 // @return Status The status code returned
 Status Places365Op::GetPlaces365DataTensor(uint32_t index, std::shared_ptr<Tensor> *image_tensor){
 
@@ -327,7 +336,7 @@ Status Places365Op::GetPlaces365DataTensor(uint32_t index, std::shared_ptr<Tenso
 // @return Status The status code returned
 Status Places365Op::WalkAllFiles(){
     RETURN_IF_NOT_OK(LoadCategories(cv::utils::fs::join(root_, K_CATEGORIES_META)));
-    RETURN_IF_NOT_OK(LoadFileLists(cv::utils::fs::join(root_, K_FILE_LIST_META.at(split_))));
+    RETURN_IF_NOT_OK(LoadFileLists(cv::utils::fs::join(root_, K_FILE_LIST_META.at(usage_))));
     num_rows_ = image_path_label_pairs_.size();
     if (num_rows_ == 0) {
       RETURN_STATUS_UNEXPECTED(
@@ -385,23 +394,6 @@ Status Places365Op::ComputeColMap() {
   return Status::OK();
 }
 
-Status Places365Op::PrintDebug(std::string name){
-  std::cout << "----------- In function: " << name << " ---------------" << std::endl;
-  
-  std::cout << "image_path_label_pairs_ size: " << image_path_label_pairs_.size() << std::endl;
-  
-  if(image_path_label_pairs_.size() > 0)
-    std::cout << "image_path_label_pairs_ element: " << image_path_label_pairs_[0].first << " " << image_path_label_pairs_[0].second << std::endl;
-  
-  std::cout << "categorie2id_ size: " << categorie2id_.size() << std::endl;
-  std::cout << "root_ : " << root_ << std::endl;
-  std::cout << "split_ : " << split_ << std::endl;
-  std::cout << "small_ : " << small_ << std::endl;
-  std::cout << "decode_ : " << decode_ << std::endl;
-  std::cout << "------------------------------------" << std::endl;
-  return Status::OK();
-
-}
 
 }  // namespace dataset
 }  // namespace mindspore
