@@ -1243,9 +1243,13 @@ bool KernelGraph::HeapComparison(const std::pair<int64_t, AnfNodePtr> &pair1, co
 void KernelGraph::SetExecOrderByGreedyHeight(){
     std::unordered_map<AnfNodePtr, int64_t> height_gain;
     std::unordered_map<AnfNodePtr, std::set<AnfNodePtr>> unvisited_predecessors;
-    std::vector<std::pair<int64_t, AnfNodePtr>> candidates; // heap
+    std::vector<std::pair<int64_t, AnfNodePtr>> candidates; // use as heap
+	std::unordered_map<AnfNodePtr, std::set<size_t>> in_tensors;  		// how to fill in during initialization?
+	std::unordered_map<AnfNodePtr, std::set<size_t>> out_tensors; 		// how to fill in during initialization?
+	std::unordered_map<size_t, std::set<AnfNodePtr>> tensor_consumers; 	// how to fill in during initialization?
+	std::unordered_map<size_t, size_t> tensor_weight; 					// how to fill in during initialization?
 
-	// Initialization: based on modified UpdateNodeEdgeList() code
+	// Initialization: based on UpdateNodeEdgeList() code
 	std::vector<AnfNodePtr> seed_nodes;
 	MS_EXCEPTION_IF_NULL(&seed_nodes);
     node_output_edges_.clear();
@@ -1258,13 +1262,13 @@ void KernelGraph::SetExecOrderByGreedyHeight(){
       auto node = que.front();
       que.pop();
       MS_EXCEPTION_IF_NULL(node);
+	  height_gain[node] = 0;
       if (node->isa<Parameter>() || node->isa<ValueNode>()) {
         seed_nodes.push(node);
 		auto cnode = dyn_cast<CNode>(node);
-		if (cnode == nullptr) {
-		  continue;
-        }
-		height_gain[node] = // cnode->output_size
+		if (cnode != nullptr) {
+		  height_gain[node] = 0;// -> total size of out-tensors
+		}
         candidates.push_back(std::make_pair(height_gain[node], node));
 		std::push_heap(candidates.begin(), candidates.end(), HeapComparison);
 		continue;
@@ -1273,14 +1277,14 @@ void KernelGraph::SetExecOrderByGreedyHeight(){
       if (cnode == nullptr) {
         continue;
       }
-	  height_gain[node] = // cnode->output_size
+	  height_gain[node] = 0;// -> total size of out-tensors
       auto &inputs = cnode->inputs();
-      // We push inputs from right to left, so that them can be evaluated from left to right.
+      // We push inputs from right to left, so that they can be evaluated from left to right.
       for (auto iter = inputs.rbegin(); iter != inputs.rend(); ++iter) {
         auto &input = *iter;
         PushNoVisitedNode(input, &que, &visited_nodes);
-        AddDependEdge(node, input, 1);//
-		unvisited_predecessors[node].insert(input);	//
+        AddDependEdge(node, input, 1);
+		unvisited_predecessors[node].insert(input);	
       }
     }
 
@@ -1296,7 +1300,7 @@ void KernelGraph::SetExecOrderByGreedyHeight(){
 		for (auto in_tensor : in_tensors[selected_node]){
 			tensor_consumers[in_tensor].erase(selected_node);
 			if (tensor_consumers[in_tensor].size() == 1){
-				auto &last_consumer = *(tensor_consumers[in_tensor].begin());
+				auto last_consumer = *(tensor_consumers[in_tensor].begin());
 				height_gain[last_consumer] = height_gain[last_consumer] - weight[in_tensor];
 				auto iter = std::ranges::find(candidates, last_consumer, &std::pair<int64_t, AnfNodePtr>::second);
 				if (iter != candidates.end()) {
@@ -1308,7 +1312,7 @@ void KernelGraph::SetExecOrderByGreedyHeight(){
 		// Update out-tensors of selected node
 		for (auto out_tensor : out_tensors[selected_node]){
 			if (tensor_consumers[out_tensor].size() == 1){
-				auto &last_consumer = *(tensor_consumers[out_tensor].begin());
+				auto last_consumer = *(tensor_consumers[out_tensor].begin());
 				height_gain[last_consumer] = height_gain[last_consumer] - weight[out_tensor]
 			}
 		}
@@ -1317,7 +1321,7 @@ void KernelGraph::SetExecOrderByGreedyHeight(){
 		if (cnode == nullptr) {
 			continue;
 		}
-		auto &outputs = cnode->outputs();
+		auto &outputs = cnode->outputs();	// outputs() not saved in CNode !!!!!
 		for (auto iter = outputs.rbegin(); iter != outputs.rend(); ++iter){
 			auto &output_node = *iter;
 			if (output_node == selected_node){
