@@ -190,22 +190,25 @@ class DebugServices {
 
   void RemoveWatchpoint(unsigned int id);
 
+  void CheckWatchpointsForTensor(
+    std::vector<std::vector<std::string>> *chunk_names, std::vector<std::vector<std::string>> *chunk_slots,
+    std::vector<std::vector<int>> *chunk_conditions, std::vector<std::vector<unsigned int>> *const chunk_watchpoint_id,
+    std::vector<std::vector<std::vector<parameter_t>>> *chunk_parameters,
+    std::vector<std::vector<int32_t>> *chunk_error_codes, const std::vector<std::string> &op_overflows,
+    const std::vector<std::string> &async_file_pool, std::vector<std::vector<int>> *chunk_exec_orders,
+    std::vector<std::shared_ptr<TensorData>> *tensor_list, int begin, int end, int chunk_id,
+    const bool init_dbg_suspend, const bool step_end, const bool recheck,
+    std::vector<std::vector<unsigned int>> *chunk_device_id,
+    std::vector<std::vector<unsigned int>> *chunk_root_graph_id, std::vector<unsigned int> *device_id,
+    std::vector<unsigned int> *root_graph_id);
 
-  void CheckWatchpointsForTensor(std::vector<std::string> *name, std::vector<std::string> *slot, std::vector<int> *condition,  std::vector<unsigned int> *const watchpoint_id,
-                                     std::vector<std::vector<parameter_t>> *const parameters,
-                                     std::vector<int32_t> *const error_codes,
-                                     const std::vector<std::string> &op_overflows,
-                                     const std::vector<std::string> &async_file_pool, std::shared_ptr<TensorData> tensor, const bool init_dbg_suspend,
-                                     const bool step_end, const bool recheck, std::vector<unsigned int> *device_id,
-                                     std::vector<unsigned int> *root_graph_id);
-
-  void CheckWatchpoints(std::vector<std::string> *name, std::vector<std::string> *slot, std::vector<int> *condition,
-                        std::vector<unsigned int> *const watchpoint_id,
-                        std::vector<std::vector<parameter_t>> *parameters, std::vector<int32_t> *error_code,
-                        const std::vector<std::string> &op_overflows, const std::vector<std::string> &async_file_pool,
-                        std::vector<std::shared_ptr<TensorData>> *tensor_list, bool init_dbg_suspend,
-                        const bool step_end, const bool recheck, std::vector<unsigned int> *device_id = nullptr,
-                        std::vector<unsigned int> *root_graph_id = nullptr);
+    void CheckWatchpoints(std::vector<std::string> *name, std::vector<std::string> *slot, std::vector<int> *condition,
+                          std::vector<unsigned int> *const watchpoint_id,
+                          std::vector<std::vector<parameter_t>> *parameters, std::vector<int32_t> *error_code,
+                          const std::vector<std::string> &op_overflows, const std::vector<std::string> &async_file_pool,
+                          std::vector<std::shared_ptr<TensorData>> *tensor_list, bool init_dbg_suspend,
+                          const bool step_end, const bool recheck, std::vector<unsigned int> *device_id = nullptr,
+                          std::vector<unsigned int> *root_graph_id = nullptr);
 
   void AddWatchPointsToCheck(bool init_dbg_suspend, bool step_end, bool recheck, const std::string &tensor_name,
                              const std::string &tensor_name_no_slot, bool *previous_iter_tensor_needed,

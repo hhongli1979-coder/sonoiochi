@@ -189,103 +189,20 @@ void DebugServices::AddAnalyzedTensorToCache(const bool recheck, const unsigned 
 }
 
 void DebugServices::CheckWatchpointsForTensor(
-  std::vector<std::string> *const name, std::vector<std::string> *const slot, std::vector<int> *const condition,
-  std::vector<unsigned int> *const watchpoint_id, std::vector<std::vector<parameter_t>> *const parameters,
-  std::vector<int32_t> *const error_codes, const std::vector<std::string> &op_overflows,
-  const std::vector<std::string> &async_file_pool, std::shared_ptr<TensorData> tensor, const bool init_dbg_suspend,
-  const bool step_end, const bool recheck, std::vector<unsigned int> *device_id,
+  std::vector<std::vector<std::string>> *chunk_names, std::vector<std::vector<std::string>> *chunk_slots,
+  std::vector<std::vector<int>> *chunk_conditions, std::vector<std::vector<unsigned int>> *const chunk_watchpoint_id,
+  std::vector<std::vector<std::vector<parameter_t>>> *chunk_parameters,
+  std::vector<std::vector<int32_t>> *chunk_error_codes, const std::vector<std::string> &op_overflows,
+  const std::vector<std::string> &async_file_pool, std::vector<std::vector<int>> *chunk_exec_orders,
+  std::vector<std::shared_ptr<TensorData>> *tensor_list, int begin, int end, int chunk_id, const bool init_dbg_suspend,
+  const bool step_end, const bool recheck, std::vector<std::vector<unsigned int>> *chunk_device_id,
+  std::vector<std::vector<unsigned int>> *chunk_root_graph_id, std::vector<unsigned int> *device_id,
   std::vector<unsigned int> *root_graph_id) {
-  
-  MS_LOG(INFO) << "this thread id: " << std::this_thread::get_id();
-  
-  #ifdef OFFLINE_DBG_MODE
-    // read data in offline mode
-    std::vector<std::shared_ptr<TensorData>> result_list;
-    ReadDumpedTensor(std::vector<std::string>{tensor->GetName()}, std::vector<size_t>{tensor->GetSlot()},
-                     std::vector<unsigned int>{tensor->GetDeviceId()}, std::vector<unsigned
-  int>{tensor->GetIteration()}, std::vector<unsigned int>{tensor->GetRootGraphId()}, async_file_pool, &result_list);
-    tensor = result_list[0];
-    if (!tensor->GetByteSize()) {
-      tensor.reset();
-      return;
-    }
-  #endif
-    const auto tensor_name = tensor->GetName();
-    const auto tensor_name_no_slot = tensor_name.substr(0, tensor_name.find_first_of(':'));
-    const auto tensor_slot = std::to_string(tensor->GetSlot());
-    // no elements to analyze
-    if (tensor->GetByteSize() == 0) return;
-    int tensor_dtype = tensor->GetType();
-    std::vector<watchpoint_t> watchpoints_to_check;
-    std::string qualified_tensor_name;
-    bool previous_iter_tensor_needed = false;
-    // Add do nothing line in case offline debug is off, prevent unused var warning
-    (void)previous_iter_tensor_needed;
-    AddWatchPointsToCheck(init_dbg_suspend, step_end, recheck, tensor_name, tensor_name_no_slot,
-                          &previous_iter_tensor_needed, &qualified_tensor_name, &watchpoints_to_check);
-    // no wp set on current tensor
-    if (watchpoints_to_check.empty()) return;
-    uint32_t num_elements = tensor->GetNumElements();
-  #ifdef OFFLINE_DBG_MODE
-    void *previous_tensor_ptr = GetPrevTensor(tensor, previous_iter_tensor_needed);
-  #else
-    void *previous_tensor_ptr =
-      tensor_loader_->GetPrevTensor(tensor_name) ? tensor_loader_->GetPrevTensor(tensor_name)->GetDataPtr() : nullptr;
-  #endif
-    std::unique_ptr<ITensorSummary> base_summary_ptr;
-    if (!(watchpoints_to_check.size() == 1 && watchpoints_to_check[0].condition.type == IS_OVERFLOW)) {
-      base_summary_ptr = GetSummaryPtr(tensor, previous_tensor_ptr, num_elements, tensor_dtype);
-      if (base_summary_ptr != nullptr) {
-        base_summary_ptr->SummarizeTensor(watchpoints_to_check);
-      }
-    }
-    for (auto &wp : watchpoints_to_check) {
-      bool is_hit = false;
-      int error_code = 0;
-      std::vector<parameter_t> parameter_list = {};
-      if (wp.condition.type == IS_OVERFLOW) {
-        is_hit = (std::find(op_overflows.begin(), op_overflows.end(), tensor_name_no_slot) != op_overflows.end());
-      } else if (base_summary_ptr != nullptr) {
-        auto item = base_summary_ptr->IsWatchpointHit(wp);
-        is_hit = std::get<0>(item);
-        error_code = std::get<1>(item);
-        parameter_list = std::get<2>(item);
-      }
-      AddAnalyzedTensorToCache(recheck, wp.id, tensor_name);
-      if (is_hit || error_code) {
-        std::vector<int>::iterator iter;
-      }
+  MS_LOG(INFO) << "this thread id: " << std::this_thread::get_id() << "chunk_id" << chunk_id
+               << "the begining of the tensor list: " << begin << " the end of the tensor list: " << end;
 
-  #ifdef OFFLINE_DBG_MODE
-      // in offline mode remove the need for the data
-      tensor.reset();
-  #endif
-    }
-}
-
-void DebugServices::CheckWatchpoints(std::vector<std::string> *const name, std::vector<std::string> *const slot,
-                                     std::vector<int> *const condition, std::vector<unsigned int> *const watchpoint_id,
-                                     std::vector<std::vector<parameter_t>> *const parameters,
-                                     std::vector<int32_t> *const error_codes,
-                                     const std::vector<std::string> &op_overflows,
-                                     const std::vector<std::string> &async_file_pool,
-                                     std::vector<std::shared_ptr<TensorData>> *tensor_list, const bool init_dbg_suspend,
-                                     const bool step_end, const bool recheck, std::vector<unsigned int> *device_id,
-                                     std::vector<unsigned int> *root_graph_id) {
-  std::lock_guard<std::mutex> lg(lock_);
-  if (watchpoint_table.empty()) return;
-  // vector to store execution order of tensors hit
-  std::vector<int> exec_order;
-  int tensor_list_size = tensor_list->size();
-  MS_LOG(INFO) << "tensor list size: " << tensor_list_size;
-  std::vector<std::future<void>> tensor_future_vec;
-
-  for (auto &tensor : *tensor_list) {
-   
-    tensor_future_vec.push_back(std::async(std::launch::async, &DebugServices::CheckWatchpointsForTensor, this, name, slot, condition,
-                        watchpoint_id, parameters, error_codes, op_overflows, async_file_pool, tensor, init_dbg_suspend,
-                      step_end, recheck, device_id, root_graph_id));
-  /* 
+  for (int i = begin; i < end; i++) {
+    auto &tensor = (*tensor_list)[i];
 #ifdef OFFLINE_DBG_MODE
     // read data in offline mode
     std::vector<std::shared_ptr<TensorData>> result_list;
@@ -299,9 +216,6 @@ void DebugServices::CheckWatchpoints(std::vector<std::string> *const name, std::
       continue;
     }
 #endif
-
-    // auto f1 = std::async(std::launch::async,&TensorData::GetName, tensor);
-    // tensor_name_vec.push_back(std::async(std::launch::async,&TensorData::GetName, *&tensor));
     const auto tensor_name = tensor->GetName();
     const auto tensor_name_no_slot = tensor_name.substr(0, tensor_name.find_first_of(':'));
     const auto tensor_slot = std::to_string(tensor->GetSlot());
@@ -318,13 +232,13 @@ void DebugServices::CheckWatchpoints(std::vector<std::string> *const name, std::
     // no wp set on current tensor
     if (watchpoints_to_check.empty()) continue;
     uint32_t num_elements = tensor->GetNumElements();
-
 #ifdef OFFLINE_DBG_MODE
     void *previous_tensor_ptr = GetPrevTensor(tensor, previous_iter_tensor_needed);
 #else
     void *previous_tensor_ptr =
       tensor_loader_->GetPrevTensor(tensor_name) ? tensor_loader_->GetPrevTensor(tensor_name)->GetDataPtr() : nullptr;
 #endif
+
     std::unique_ptr<ITensorSummary> base_summary_ptr;
     if (!(watchpoints_to_check.size() == 1 && watchpoints_to_check[0].condition.type == IS_OVERFLOW)) {
       base_summary_ptr = GetSummaryPtr(tensor, previous_tensor_ptr, num_elements, tensor_dtype);
@@ -346,32 +260,140 @@ void DebugServices::CheckWatchpoints(std::vector<std::string> *const name, std::
       }
       AddAnalyzedTensorToCache(recheck, wp.id, tensor_name);
       if (is_hit || error_code) {
-        std::vector<int>::iterator iter;
-        // if the execution order is repeated,inserts the new one before the others with same execution order.
-        iter = std::lower_bound(exec_order.begin(), exec_order.end(), tensor->GetExecutionOrder());
-        int position = iter - exec_order.begin();
-        exec_order.insert(iter, tensor->GetExecutionOrder());
-        name->insert(name->begin() + position, qualified_tensor_name);
-        slot->insert(slot->begin() + position, tensor_slot);
-        condition->insert(condition->begin() + position, wp.condition.type);
-        watchpoint_id->insert(watchpoint_id->begin() + position, wp.id);
+        (*chunk_exec_orders)[chunk_id].push_back(tensor->GetExecutionOrder());
+        (*chunk_names)[chunk_id].push_back(qualified_tensor_name);
+        (*chunk_slots)[chunk_id].push_back(tensor_slot);
+        (*chunk_conditions)[chunk_id].push_back(wp.condition.type);
+        (*chunk_watchpoint_id)[chunk_id].push_back(wp.id);
         if (device_id != nullptr) {
-          device_id->insert(device_id->begin() + position, tensor->GetDeviceId());
+          (*chunk_device_id)[i].push_back(tensor->GetDeviceId());
         }
         if (root_graph_id != nullptr) {
-          root_graph_id->insert(root_graph_id->begin() + position, tensor->GetRootGraphId());
+          (*chunk_root_graph_id)[chunk_id].push_back(tensor->GetRootGraphId());
         }
-        parameters->insert(parameters->begin() + position, parameter_list);
-        error_codes->insert(error_codes->begin() + position, error_code);
+        (*chunk_parameters)[chunk_id].push_back(parameter_list);
+        (*chunk_error_codes)[chunk_id].push_back(error_code);
       }
     }
+
 #ifdef OFFLINE_DBG_MODE
     // in offline mode remove the need for the data
     tensor.reset();
 #endif
-*/
   }
-  
+}
+void DebugServices::CheckWatchpoints(std::vector<std::string> *const name, std::vector<std::string> *const slot,
+                                     std::vector<int> *const condition, std::vector<unsigned int> *const watchpoint_id,
+                                     std::vector<std::vector<parameter_t>> *const parameters,
+                                     std::vector<int32_t> *const error_codes,
+                                     const std::vector<std::string> &op_overflows,
+                                     const std::vector<std::string> &async_file_pool,
+                                     std::vector<std::shared_ptr<TensorData>> *tensor_list, const bool init_dbg_suspend,
+                                     const bool step_end, const bool recheck, std::vector<unsigned int> *device_id,
+                                     std::vector<unsigned int> *root_graph_id) {
+  std::lock_guard<std::mutex> lg(lock_);
+  if (watchpoint_table.empty()) return;
+  // vector to store execution order of tensors hit
+  std::vector<int> exec_order;
+  int tensor_list_size = tensor_list->size();
+  MS_LOG(INFO) << "tensor list size: " << tensor_list_size;
+  if (tensor_list_size == 0) return;
+  // default value for number of threads
+  int max_thread_num = 8;
+  int thread_num_limit = 32;
+  auto thread_num = getenv("MS_dbg_num_thread");
+  if (thread_num != nullptr) {
+    max_thread_num = std::stoi(thread_num);
+    if (max_thread_num > thread_num_limit) {
+      MS_LOG(WARNING) << "The thread number user entered exceeds the limit. The thread number is now set to "
+                      << thread_num_limit;
+      max_thread_num = thread_num_limit;
+    }
+  }
+  MS_LOG(INFO) << "max_thread_num is: " << max_thread_num;
+  if (max_thread_num > tensor_list_size) {
+    max_thread_num = tensor_list_size;
+  }
+  int chunk_size = tensor_list_size / max_thread_num;
+  int remainder = tensor_list_size % max_thread_num;
+  MS_LOG(INFO) << "tensor list chunk size: " << chunk_size << "tensor list remainder: " << remainder;
+  std::vector<std::vector<int>> chunk_exec_orders(max_thread_num);
+  std::vector<std::vector<std::string>> chunk_names(max_thread_num);
+  std::vector<std::vector<std::string>> chunk_slots(max_thread_num);
+  std::vector<std::vector<int>> chunk_conditions(max_thread_num);
+  std::vector<std::vector<unsigned int>> chunk_watchpoint_id(max_thread_num);
+  std::vector<std::vector<std::vector<parameter_t>>> chunk_parameters(max_thread_num);
+  std::vector<std::vector<int32_t>> chunk_error_codes(max_thread_num);
+  std::vector<std::vector<unsigned int>> chunk_device_id(max_thread_num);
+  std::vector<std::vector<unsigned int>> chunk_root_graph_id(max_thread_num);
+  std::vector<std::future<void>> tensor_future_vec;
+  auto start_time = std::chrono::high_resolution_clock::now();
+  int begin = 0;
+  int end = begin;
+  for (int i = 0; i < max_thread_num; i++) {
+    end += chunk_size;
+    if (remainder > 0) {
+      end++;
+      remainder--;
+    }
+    tensor_future_vec.push_back(std::async(std::launch::async, &DebugServices::CheckWatchpointsForTensor, this,
+                                           &chunk_names, &chunk_slots, &chunk_conditions, &chunk_watchpoint_id,
+                                           &chunk_parameters, &chunk_error_codes, op_overflows, async_file_pool,
+                                           &chunk_exec_orders, tensor_list, begin, end, i, init_dbg_suspend, step_end,
+                                           recheck, &chunk_device_id, &chunk_root_graph_id, device_id, root_graph_id));
+    begin = end;
+  }
+  for (unsigned int i = 0; i < tensor_future_vec.size(); i++) {
+    tensor_future_vec[i].wait();
+    tensor_future_vec[i].get();
+    MS_LOG(INFO) << "exec order size for chunk " << i << " is: " << chunk_exec_orders[i].size();
+    for (unsigned int j = 0; j < chunk_exec_orders[i].size(); j++) {
+      std::vector<int>::iterator iter;
+      iter = std::lower_bound(exec_order.begin(), exec_order.end(), chunk_exec_orders[i][j]);
+      // if the execution order is repeated,inserts the new one before the others with same execution order.
+      int position = iter - exec_order.begin();
+      exec_order.insert(iter, chunk_exec_orders[i][j]);
+      name->insert(name->begin() + position, chunk_names[i][j]);
+      slot->insert(slot->begin() + position, chunk_slots[i][j]);
+      condition->insert(condition->begin() + position, chunk_conditions[i][j]);
+      watchpoint_id->insert(watchpoint_id->begin() + position, chunk_watchpoint_id[i][j]);
+      if (device_id != nullptr) {
+        device_id->insert(device_id->begin() + position, chunk_device_id[i][j]);
+      }
+      if (root_graph_id != nullptr) {
+        root_graph_id->insert(root_graph_id->begin() + position, chunk_root_graph_id[i][j]);
+      }
+      parameters->insert(parameters->begin() + position, chunk_parameters[i][j]);
+      error_codes->insert(error_codes->begin() + position, chunk_error_codes[i][j]);
+    }
+
+    std::vector<int>().swap(chunk_exec_orders[i]);
+    std::vector<std::string>().swap(chunk_names[i]);
+    std::vector<std::string>().swap(chunk_slots[i]);
+    std::vector<int>().swap(chunk_conditions[i]);
+    std::vector<unsigned int>().swap(chunk_watchpoint_id[i]);
+    std::vector<std::vector<parameter_t>>().swap(chunk_parameters[i]);
+    std::vector<int32_t>().swap(chunk_error_codes[i]);
+    std::vector<unsigned int>().swap(chunk_device_id[i]);
+    std::vector<unsigned int>().swap(chunk_root_graph_id[i]);
+  }
+
+  auto end_time = std::chrono::high_resolution_clock::now();
+
+  std::chrono::duration<double, std::milli> ms_double = end_time - start_time;
+  // MS_LOG(INFO) << "CheckWatchpoints Took: " << ms_double.count() << "ms";
+
+  MS_LOG(INFO) << "tensors hit watchpoint in one checkwatchpoint call: ";
+  for (unsigned int i = 0; i < exec_order.size(); i++) {
+    MS_LOG(INFO) << "exec order is: " << exec_order[i];
+    MS_LOG(INFO) << "tensor name is: " << (*name)[i];
+    MS_LOG(INFO) << "tensor slot is: " << (*slot)[i];
+    MS_LOG(INFO) << "condition is: " << (*condition)[i];
+    MS_LOG(INFO) << "wp id is: " << (*watchpoint_id)[i];
+    MS_LOG(INFO) << "error code: " << (*error_codes)[i];
+    MS_LOG(INFO) << "parameters vector size: " << (*parameters)[i].size();
+  }
+  MS_LOG(INFO) << "CheckWatchpoints multi thread Took: " << ms_double.count() << "ms";
 }
 
 #ifdef OFFLINE_DBG_MODE
