@@ -15,11 +15,12 @@
  */
 #ifndef MINDSPORE_CCSRC_MINDDATA_DATASET_AUDIO_KERNELS_DATA_UTILS_H_
 #define MINDSPORE_CCSRC_MINDDATA_DATASET_AUDIO_KERNELS_DATA_UTILS_H_
+#include <vector>
+#include <cmath>
+#include <memory>
 #include "minddata/dataset/core/tensor.h"
 #include "minddata/dataset/kernels/tensor_op.h"
 #include "minddata/dataset/util/status.h"
-#include <vector>
-#include <cmath>
 #define PI 3.141592653589793
 namespace mindspore {
 namespace dataset {

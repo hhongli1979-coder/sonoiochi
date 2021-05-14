@@ -142,7 +142,7 @@ constexpr char kToFloat16Op[] = "ToFloat16Op";
 constexpr char kTypeCastOp[] = "TypeCastOp";
 constexpr char kUniqueOp[] = "UniqueOp";
 
-//audio
+// audio
 constexpr char kAllpassBiquadOp[] = "AllpassBiquadOp";
 
 // other

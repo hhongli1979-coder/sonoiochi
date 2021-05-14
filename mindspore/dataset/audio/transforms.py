@@ -31,7 +31,7 @@ class AllpassBiquad(TensorOperation):
                 the value must be in the range (0, FLOAT_MAX_INTEGER) .
             central_freq (float): central frequency (in Hz),
                 the value must be in the range (0, FLOAT_MAX_INTEGER) .
-            Q(float, optional): https://en.wikipedia.org/wiki/Q_factor 
+            Q(float, optional): https://en.wikipedia.org/wiki/Q_factor,
                 Range: [0, 1] (Default=0.707).
 
         Examples:
@@ -43,7 +43,6 @@ class AllpassBiquad(TensorOperation):
 
         References:
             https://www.w3.org/2011/audio/audio-eq-cookbook.html#APF
-            
         """
 
     @check_allpass_biquad

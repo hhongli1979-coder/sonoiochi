@@ -1,5 +1,19 @@
+/**
+ * Copyright 2021 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
 #include "minddata/dataset/audio/kernels/data_utils.h"
-#include "minddata/dataset/kernels/data/data_utils.h"
 namespace mindspore {
 namespace dataset {
 Status BiquadFloat32(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, double b0, double b1,
@@ -46,7 +60,6 @@ Status BiquadFloat32(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tenso
       m_px[m_num_order] = signal[i];
       m_py[m_num_order] = m_py[m_num_order] + b0 * m_px[2] + b1 * m_px[1] + b2 * m_px[0];
       m_py[m_num_order] = m_py[m_num_order] - a1 * m_py[1] - a2 * m_py[0];
-      m_py[m_num_order] = m_py[m_num_order];
       if (clamp) {
         if (m_py[2] > 1.)
           out_vect[i] = 1.;
@@ -54,9 +67,9 @@ Status BiquadFloat32(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tenso
           out_vect[i] = -1.;
         else
           out_vect[i] = m_py[2];
-      } else
+      } else {
         out_vect[i] = m_py[2];
-
+      }
       if (i + 1 == x_idx) continue;
       for (size_t j = 0; j < m_num_order; j++) {
         m_px[j] = m_px[j + 1];
@@ -119,7 +132,6 @@ Status BiquadFloat64(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tenso
       m_px[m_num_order] = signal[i];
       m_py[m_num_order] = m_py[m_num_order] + b0 * m_px[2] + b1 * m_px[1] + b2 * m_px[0];
       m_py[m_num_order] = m_py[m_num_order] - a1 * m_py[1] - a2 * m_py[0];
-      m_py[m_num_order] = m_py[m_num_order];
       if (clamp) {
         if (m_py[2] > 1.)
           out_vect[i] = 1.;
@@ -127,8 +139,9 @@ Status BiquadFloat64(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tenso
           out_vect[i] = -1.;
         else
           out_vect[i] = m_py[2];
-      } else
+      } else {
         out_vect[i] = m_py[2];
+      }
 
       if (i + 1 == x_idx) continue;
       for (size_t j = 0; j < m_num_order; j++) {
@@ -193,7 +206,6 @@ Status BiquadFloat16(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tenso
       m_px[m_num_order] = signal[i];
       m_py[m_num_order] = m_py[m_num_order] + float16(b0) * m_px[2] + float16(b1) * m_px[1] + float16(b2) * m_px[0];
       m_py[m_num_order] = m_py[m_num_order] - float16(a1) * m_py[1] - float16(a2) * m_py[0];
-      m_py[m_num_order] = m_py[m_num_order];
       if (clamp) {
         if (m_py[2] > float16(1.))
           out_vect[i] = float16(1.);
