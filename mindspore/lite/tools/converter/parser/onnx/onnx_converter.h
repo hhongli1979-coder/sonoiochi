@@ -34,8 +34,16 @@ class OnnxConverter : public Converter {
   FuncGraphPtr BuildFuncGraph(const std::string &model_file, const std::string &weight_file,
                               schema::QuantType quant_type) override {
     OnnxModelParser parser;
-    return parser.Parse(model_file, weight_file, quant_type);
+    auto func_graph = parser.Parse(model_file, weight_file, quant_type);
+//    auto status = AdjustOnnxInputs(func_graph);
+//    if (status == RET_OK) {
+//      return func_graph;
+//    }
+    return func_graph;
   }
+
+ private:
+  STATUS AdjustForDiffFmk(std::set<FuncGraphPtr> &func_graphs) ;
 };
 }  // namespace lite
 }  // namespace mindspore

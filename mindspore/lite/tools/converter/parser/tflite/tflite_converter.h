@@ -36,6 +36,8 @@ class TfliteConverter : public Converter {
     TfliteModelParser parser;
     return parser.Parse(model_file, weight_file, quant_type);
   }
+ private:
+  STATUS AdjustForDiffFmk(std::set<FuncGraphPtr> &func_graphs) ;
 };
 }  // namespace mindspore::lite
 

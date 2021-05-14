@@ -35,6 +35,7 @@ class Conv1DInOutAdjustPass : public Pass {
                               const std::vector<int64_t> &axis);
   CNodePtr NewSqueezeOpNode(const FuncGraphPtr &func_graph, const AnfNodePtr input_node,
                             const std::vector<int64_t> &axis);
+  lite::STATUS ExpandFilterShape(const AnfNodePtr &weight_node, const schema::Format &format);
 };
 }  // namespace mindspore::opt
 #endif  // MINDSPORE_LITE_TOOLS_OPTIMIZER_GRAPH_CONV1D_INOUT_ADJUST_PASS_H_

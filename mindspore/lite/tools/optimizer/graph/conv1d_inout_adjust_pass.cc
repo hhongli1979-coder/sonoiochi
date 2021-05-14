@@ -26,6 +26,10 @@
 #include "tools/optimizer/common/gllo_utils.h"
 
 namespace mindspore::opt {
+namespace {
+constexpr size_t kTripleNum = 3;
+constexpr size_t kConvWeightIndex = 2;
+}  // namespace
 CNodePtr Conv1DInOutAdjustPass::NewUnsqueezeOpNode(const FuncGraphPtr &func_graph, const AnfNodePtr input_node,
                                                    const std::vector<int64_t> &axis) {
   auto unsqueeze_prim = std::make_shared<ops::Unsqueeze>();
@@ -54,6 +58,41 @@ CNodePtr Conv1DInOutAdjustPass::NewSqueezeOpNode(const FuncGraphPtr &func_graph,
   auto squeeze = func_graph->NewCNode(op_inputs);
   squeeze->set_fullname_with_scope(input_node->fullname_with_scope() + "_squeeze");
   return squeeze;
+}
+
+lite::STATUS Conv1DInOutAdjustPass::ExpandFilterShape(const AnfNodePtr &weight_node, const schema::Format &format) {
+  MS_ASSERT(weight_node != nullptr);
+  auto weight_tensor = GetTensorInfo(weight_node);
+  if (weight_tensor == nullptr) {
+    MS_LOG(ERROR) << "weight node must be param value.";
+    return lite::RET_ERROR;
+  }
+  auto shape = weight_tensor->shape();
+  if (shape.size() != kTripleNum) {
+    return lite::RET_OK;
+  }
+  std::vector<int64_t> new_shape(shape);
+  switch (format) {
+    case schema::Format_NCHW:
+    case schema::Format_KCHW:
+      new_shape.insert(new_shape.begin() + 2, 1);
+      break;
+    case schema::Format_NHWC:
+    case schema::Format_KHWC:
+      new_shape.insert(new_shape.begin() + 1, 1);
+      break;
+    default:
+      MS_LOG(ERROR) << "Unsupported format.";
+      return RET_ERROR;
+  }
+  weight_tensor->set_shape(new_shape);
+  if (!utils::isa<ParameterPtr>(weight_node)) {
+    return lite::RET_OK;
+  }
+  auto weight_param = weight_node->cast<ParameterPtr>();
+  auto type = weight_tensor->data_type();
+  weight_param->set_abstract(std::make_shared<abstract::AbstractTensor>(TypeIdToType(type), new_shape));
+  return RET_OK;
 }
 
 bool Conv1DInOutAdjustPass::Run(const FuncGraphPtr &func_graph) {
@@ -100,6 +139,22 @@ bool Conv1DInOutAdjustPass::Run(const FuncGraphPtr &func_graph) {
       return false;
     }
     manager->Replace(cnode, squeeze);
+    auto conv_cnode = cnode->cast<CNodePtr>();
+    MS_ASSERT(conv_cnode->inputs().size() > kConvWeightIndex);
+    auto weight_node = conv_cnode->input(kConvWeightIndex);
+    MS_ASSERT(weight_node != nullptr);
+    auto prim = GetValueNode<PrimitivePtr>(conv_cnode->input(0));
+    MS_ASSERT(prim != nullptr);
+    schema::Format schema_format = schema::Format::Format_KCHW;
+    if (prim->GetAttr(opt::kWeightFormat) != nullptr) {
+      schema_format = static_cast<schema::Format>(GetValue<int64_t>(prim->GetAttr(opt::kWeightFormat)));
+    }
+    // expand weight tensor to 4 dimensions.
+    auto status = ExpandFilterShape(weight_node, schema_format);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "Expand filter shape failed.";
+      return false;
+    }
   }
   return true;
 }

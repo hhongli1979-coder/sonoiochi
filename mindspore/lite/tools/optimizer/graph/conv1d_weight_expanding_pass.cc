@@ -70,6 +70,7 @@ bool Conv1DWeightExpandingPass::Run(const FuncGraphPtr &func_graph) {
     }
 
     auto conv_cnode = node->cast<CNodePtr>();
+    MS_LOG(ERROR) << conv_cnode->fullname_with_scope();
     MS_ASSERT(conv_cnode->inputs().size() > kConvWeightIndex);
     auto weight_node = conv_cnode->input(kConvWeightIndex);
     MS_ASSERT(weight_node != nullptr);
@@ -87,6 +88,6 @@ bool Conv1DWeightExpandingPass::Run(const FuncGraphPtr &func_graph) {
       return false;
     }
   }
-  return RET_OK;
+  return RET_ERROR;
 }
 }  // namespace mindspore::opt

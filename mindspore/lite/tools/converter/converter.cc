@@ -27,12 +27,92 @@
 #include "tools/anf_exporter/anf_exporter.h"
 #include "include/version.h"
 #include "src/train/train_populate_parameter.h"
+#include "tools/optimizer/graph/inputs_adjust_pass.h"
+#include "tools/optimizer/graph/conv1d_inout_adjust_pass.h"
+#include "tools/optimizer/fusion/squeeze_fusion.h"
+#include "tools/optimizer/graph/conv1d_weight_expanding_pass.h"
+#include "tools/optimizer/graph/primitive_adjust_pass.h"
+#include "tools/optimizer/graph/mindir_adjust_pass.h"
 
 namespace mindspore {
 namespace lite {
 using FmkType = converter::FmkType;
 
+void Converter::GetAllFuncGraph(const FuncGraphPtr &func_graph) {
+  if (all_func_graphs_.find(func_graph) == all_func_graphs_.end()) {
+    all_func_graphs_.insert(func_graph);
+  } else {
+    return;
+  }
+
+  auto nodes = func_graph->nodes();
+  for (auto &node : nodes) {
+    if (IsValueNode<FuncGraph>(node)) {
+      auto new_fg = (node->cast<ValueNodePtr>()->value())->cast<FuncGraphPtr>();
+      GetAllFuncGraph(new_fg);
+    }
+    if (utils::isa<CNodePtr>(node)) {
+      auto cnode = node->cast<CNodePtr>();
+      for (auto &input : cnode->inputs()) {
+        if (input->isa<ValueNode>()) {
+          if (IsValueNode<FuncGraph>(input)) {
+            auto new_fg = (input->cast<ValueNodePtr>()->value())->cast<FuncGraphPtr>();
+            GetAllFuncGraph(new_fg);
+          }
+        }
+      }
+    }
+  }
+}
+
+STATUS Converter::AdjustForANF(std::set<FuncGraphPtr> &func_graphs) {
+  // adjust for input
+  for (auto func_graph : func_graphs) {
+    auto adjust_input = std::make_shared<opt::InputAdjustPass>();
+    if (!adjust_input->Run(func_graph)) {
+      MS_LOG(ERROR) << "adjust input failed.";
+      return RET_ERROR;
+    }
+    //     adjust for conv1d
+    auto optimizer = std::make_shared<opt::GraphOptimizer>();
+    auto conv1d_pm = std::make_shared<opt::PassManager>("conv1d adjust pass manager", true);
+    conv1d_pm->AddPass(std::make_shared<opt::Conv1DInOutAdjustPass>());
+    conv1d_pm->AddPass(std::make_shared<opt::SqueezeFusion>());
+    //    auto conv1d_weight_expanding_pass = std::make_shared<opt::Conv1DWeightExpandingPass>();
+    //    conv1d_pm->AddPass(conv1d_weight_expanding_pass);
+    optimizer->AddPassManager(conv1d_pm);
+    if (optimizer->Optimize(func_graph) == nullptr) {
+      MS_LOG(ERROR) << "run conv1d adjust failed.";
+      return RET_ERROR;
+    }
+  }
+
+  return RET_OK;
+}
+
 MindsporeImporter::MindsporeImporter() { kernel::PopulateTrainParameters(); }
+
+STATUS MindsporeImporter::AdjustForDiffFmk(std::set<FuncGraphPtr> &func_graphs) {
+  for (auto func_graph : func_graphs) {
+    auto primitive_adjust_pass = std::make_shared<opt::PrimitiveAdjustPass>();
+    primitive_adjust_pass->SetFmkType(FmkType::FmkType_MS);
+    if (!primitive_adjust_pass->Run(func_graph)) {
+      MS_LOG(ERROR) << "primitive adjust failed.";
+      ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
+      return RET_ERROR;
+    }
+    auto mindir_adjust_pass = std::make_shared<opt::MindirAdjustPass>();
+    mindir_adjust_pass->SetFmkType(FmkType::FmkType_MS);
+    //    mindir_adjust_pass->SetQuantType(flag->quantType);
+    mindir_adjust_pass->SetTrainFlag(train_model_);
+    if (!mindir_adjust_pass->Run(func_graph)) {
+      MS_LOG(ERROR) << "mindir adjust failed.";
+      ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
+      return RET_ERROR;
+    }
+  }
+  return RET_OK;
+}
 
 std::unique_ptr<Converter> Converter::CreateConverter(converter::FmkType fmk) {
   switch (fmk) {
@@ -57,7 +137,8 @@ schema::MetaGraphT *Converter::Convert(const std::unique_ptr<converter::Flags> &
     MS_LOG(ERROR) << "Input flag is nullptr";
     return nullptr;
   }
-  auto graph = BuildFuncGraph(flag->modelFile, flag->weightFile, flag->quantType);
+  train_model_ = flag->trainModel;
+  auto graph = Parse(flag->modelFile, flag->weightFile, flag->quantType);
   if (graph == nullptr) {
     MS_LOG(ERROR) << "Parser/Import model return nullptr";
     return nullptr;

@@ -29,7 +29,7 @@ class MindirAdjustPass : public Pass {
  public:
   MindirAdjustPass() : Pass("mindir_adjust_pass") {}
   ~MindirAdjustPass() override = default;
-  void SetQuantType(QuantType quant_type) { quant_type_ = quant_type; }
+//  void SetQuantType(QuantType quant_type) { quant_type_ = quant_type; }
   void SetFmkType(FmkType fmk_type) { fmk_type_ = fmk_type; }
   void SetTrainFlag(bool train_flag) { train_flag_ = train_flag; }
   bool Run(const FuncGraphPtr &graph) override;
@@ -38,7 +38,7 @@ class MindirAdjustPass : public Pass {
   int ValueNodeInt64Convert(AnfNodePtr anf_node);
   int ComputeQuantParams(AnfNodePtr anf_node);
 
-  QuantType quant_type_ = QuantType::QuantType_QUANT_NONE;
+//  QuantType quant_type_ = QuantType::QuantType_QUANT_NONE;
   FmkType fmk_type_ = FmkType::FmkType_MS;
   bool train_flag_ = false;
   FuncGraphPtr graph_;

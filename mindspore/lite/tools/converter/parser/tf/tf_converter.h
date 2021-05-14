@@ -33,6 +33,9 @@ class TFConverter : public Converter {
     TFModelParser parser;
     return parser.Parse(model_file, weight_file, quant_type);
   }
+
+ private:
+  STATUS AdjustForDiffFmk(std::set<FuncGraphPtr> &func_graphs);
 };
 }  // namespace lite
 }  // namespace mindspore

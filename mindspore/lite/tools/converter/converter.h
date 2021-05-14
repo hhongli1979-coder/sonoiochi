@@ -37,14 +37,36 @@ class Converter {
 
   virtual schema::MetaGraphT *Convert(const std::unique_ptr<converter::Flags> &flag);
 
-  virtual FuncGraphPtr BuildFuncGraph(const std::string &model_file, const std::string &weight_file,
-                                      schema::QuantType quant_type) = 0;
+  virtual FuncGraphPtr Parse(const std::string &model_file, const std::string &weight_file,
+                             schema::QuantType quant_type) {
+    auto func_graph = BuildFuncGraph(model_file, weight_file, quant_type);
+    // do input adjust;
+    GetAllFuncGraph(func_graph);
+    STATUS status = RET_ERROR;
+    status = AdjustForANF(all_func_graphs_);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "AdjustForANF failed.";
+      return nullptr;
+    }
+    status = AdjustForDiffFmk(all_func_graphs_);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "AdjustForDiffFmk failed.";
+      return nullptr;
+    }
+    return func_graph;
+  }
 
  protected:
   Converter() = default;
-
+  virtual FuncGraphPtr BuildFuncGraph(const std::string &model_file, const std::string &weight_file,
+                                      schema::QuantType quant_type) = 0;
+  STATUS AdjustForANF(std::set<FuncGraphPtr> &func_graphs);
+  virtual STATUS AdjustForDiffFmk(std::set<FuncGraphPtr> &func_graphs) = 0;
+  void GetAllFuncGraph(const FuncGraphPtr &func_graph);
   std::unique_ptr<GraphDefTransform> metagraph_transform_ = std::make_unique<GraphDefTransform>();
   std::unique_ptr<AnfTransform> funcgraph_transform_ = std::make_unique<AnfTransform>();
+  bool train_model_ = false;
+  std::set<FuncGraphPtr> all_func_graphs_{};
 };
 
 class MindsporeImporter : public Converter {
@@ -64,6 +86,9 @@ class MindsporeImporter : public Converter {
     func_graph->set_attr("fmk", MakeValue(static_cast<int>(converter::FmkType_MS)));
     return func_graph;
   }
+
+ private:
+  STATUS AdjustForDiffFmk(std::set<FuncGraphPtr> &func_graphs);
 };
 
 int RunConverter(int argc, const char **argv);

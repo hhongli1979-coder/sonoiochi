@@ -315,6 +315,16 @@ bool OnnxInputAdjustOpPass::Run(const FuncGraphPtr &func_graph) {
       MS_LOG(DEBUG) << "node is not cnode.";
       continue;
     }
+//    MS_LOG(ERROR)<<cnode->fullname_with_scope();
+//    if (CheckPrimitiveType(cnode, prim::kPrimIf) || CheckPrimitiveType(cnode, prim::kPrimWhile)) {
+//      MS_LOG(ERROR) << cnode->fullname_with_scope();
+//      auto sub_graph = GetValueNode<FuncGraphPtr>(cnode->input(1));
+//      Run(sub_graph);
+//      sub_graph = GetValueNode<FuncGraphPtr>(cnode->input(2));
+//      Run(sub_graph);
+//      return true;
+//    }
+
     if (CheckPrimitiveType(node, prim::kPrimConstant)) {
       status = ReplaceConstant(func_graph, cnode);
     } else if (CheckPrimitiveType(node, prim::kPrimTranspose)) {
