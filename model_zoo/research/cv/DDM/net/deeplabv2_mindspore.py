@@ -126,7 +126,7 @@ class ResNetMulti(nn.Cell):
         self.layer6 = ClassifierModule(2048, [6, 12, 18, 24], [6, 12, 18, 24], num_classes)
         self.p = P.Print()
         self.shape = Shape()
-        self.pad = nn.Pad(((0,0), (0,0), (1,1), (1,1)), "CONSTANT")
+        self.pad = nn.Pad(((0, 0), (0, 0), (1, 1), (1, 1)), "CONSTANT")
 
     def _make_layer(self, block, planes, blocks, stride=1, dilation=1):
         """define layers"""
