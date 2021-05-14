@@ -20,7 +20,10 @@
 #include <string>
 #include <vector>
 #include "schema/ops_generated.h"
-#include "src/lite_kernel.h"
+#include "schema/model_generated.h"
+#include "include/context.h"
+#include "include/ms_tensor.h"
+#include "src/kernel.h"
 
 namespace mindspore {
 namespace kernel {

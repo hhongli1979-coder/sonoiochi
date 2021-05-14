@@ -19,6 +19,7 @@
 
 #include "include/lite_utils.h"
 #include "ir/dtype/type_id.h"
+#include "schema/ops_types_generated.h"
 
 namespace mindspore {
 namespace tensor {
@@ -46,6 +47,24 @@ class MS_API MSTensor {
   ///
   /// \return MindSpore Lite TypeId of the MindSpore Lite MSTensor.
   virtual TypeId data_type() const = 0;
+
+  /// \brief Set the data type of MSTensor.
+  ///
+  /// \note TypeId is defined in mindspore/mindspore/include/api/type_id.h. Only number types in TypeId enum are
+  /// suitable for MSTensor.
+  virtual void set_data_type(TypeId data_type) = 0;
+
+  /// \brief Get Format of the MSTensor.
+  ///
+  /// \note Format is defined in ops_types_generated.h.
+  ///
+  /// \return MindSpore Lite Format of the MSTensor.
+  virtual schema::Format format() const = 0;
+
+  /// \brief Set the Format of MSTensor.
+  ///
+  /// \note Format is defined in ops_types_generated.h.
+  virtual void set_format(schema::Format format) = 0;
 
   /// \brief Get shape of the MindSpore Lite MSTensor.
   ///
