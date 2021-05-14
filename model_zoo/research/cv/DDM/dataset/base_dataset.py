@@ -21,14 +21,15 @@ import numpy as np
 from PIL import Image
 from skimage import color
 
-target_imgs = None
+TARGET_IMGS = None
 
 class BaseDataset():
-    def __init__(self, root, list_path, set_, max_iters, image_size, 
+    """basic dataset setting"""
+    def __init__(self, root, list_path, set_, max_iters, image_size,
                  labels_size, mean, semi=False, num_semi=100, trans_img=False, del_xl=False):
         self.root = Path(root)
-        self.set = set_
-        self.list_path = list_path.format(self.set)
+        self.set_name = set_
+        self.list_path = list_path.format(self.set_name)
 
         if labels_size is None:
             self.labels_size = self.image_size
@@ -69,10 +70,10 @@ class BaseDataset():
         self.trans_img = trans_img
 
         if trans_img:
-            global target_imgs
+            global TARGET_IMGS
             print('Get the target images list for data trans')
             with open('dataset/cityscapes_list/train.txt', 'r') as f:
-                target_imgs = [f'{root}/../cityscapes/leftImg8bit/train/'+x.strip() for x in f]
+                TARGET_IMGS = [f'{root}/../cityscapes/leftImg8bit/train/'+x.strip() for x in f]
 
 
     def get_metadata(self, name):
@@ -83,7 +84,7 @@ class BaseDataset():
 
     def preprocess(self, image):
         # change to BGR
-        image = image[:, :, ::-1] 
+        image = image[:, :, ::-1]
         image -= self.mean
         return image.transpose((2, 0, 1))
 
@@ -95,22 +96,24 @@ class BaseDataset():
 
 
 def _load_img(file, size, interpolation, rgb, trans_img=False):
+    """load images"""
     img = Image.open(file)
 
     if rgb:
         # translate to the target style
         if trans_img:
             img = np.array(img)
-            t_img = np.array(Image.open(random.choices(target_imgs)[0]))
+            t_img = np.array(Image.open(random.choices(TARGET_IMGS)[0]))
             lab = color.rgb2lab(img)
             t_lab = color.rgb2lab(t_img)
             for i in range(3):
-                lab[:, :, i] = (lab[:, :, i] - lab[:, :, i].mean()) / lab[:, :, i].std() * t_lab[:, :, i].std() + t_lab[:, :, i].mean()
+                lab[:, :, i] = (lab[:, :, i] - lab[:, :, i].mean()) / lab[:, :, i].std() * t_lab[:, :, i].std()\
+                                + t_lab[:, :, i].mean()
             img = color.lab2rgb(lab) * 255
             img = np.clip(img, 0, 255)
             img = Image.fromarray(img.astype(np.uint8))
         # end
         img = img.convert('RGB')
-        
+
     img = img.resize(size, interpolation)
     return np.asarray(img, np.float32)

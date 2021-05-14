@@ -20,17 +20,18 @@ from mindspore.common.initializer import Normal
 from mindspore.ops import operations as P
 from mindspore.ops import Shape
 
-affine_par = True
+AFFINE_PAR = True
 
 class Bottleneck(nn.Cell):
+    """build bottleneck module"""
     expansion = 4
 
     def __init__(self,inplanes, planes, stride=1, dilation=1, downsample=None, freeze_bn_affine=True):
         super(Bottleneck, self).__init__()
-        self.conv1 = nn.Conv2d(inplanes, planes, kernel_size=1, stride=stride, 
+        self.conv1 = nn.Conv2d(inplanes, planes, kernel_size=1, stride=stride,
                                 has_bias=False, weight_init=Normal(0.01))
-        self.bn1 = nn.BatchNorm2d(planes, affine = affine_par, use_batch_statistics= None)
-        
+        self.bn1 = nn.BatchNorm2d(planes, affine = AFFINE_PAR, use_batch_statistics= None)
+
         if freeze_bn_affine:
             for i in self.bn1.parameters_dict().values():
                 i.requires_grad = False
@@ -39,15 +40,15 @@ class Bottleneck(nn.Cell):
         self.conv2 = nn.Conv2d(planes, planes, kernel_size=3, stride=1,
                                padding=padding, has_bias=False, dilation=dilation,
                                weight_init=Normal(0.01), pad_mode = "pad")
-        self.bn2 = nn.BatchNorm2d(planes, affine=affine_par, use_batch_statistics= None)
-        
+        self.bn2 = nn.BatchNorm2d(planes, affine=AFFINE_PAR, use_batch_statistics= None)
+
         if freeze_bn_affine:
             for i in self.bn2.parameters_dict().values():
                 i.requires_grad = False
 
         self.conv3 = nn.Conv2d(planes, planes * 4, kernel_size=1, has_bias=False, weight_init=Normal(0.01))
-        self.bn3 = nn.BatchNorm2d(planes * 4, affine=affine_par, use_batch_statistics= None)
-        
+        self.bn3 = nn.BatchNorm2d(planes * 4, affine=AFFINE_PAR, use_batch_statistics= None)
+
         if freeze_bn_affine:
             for i in self.bn3.parameters_dict().values():
                 i.requires_grad = False
@@ -58,6 +59,7 @@ class Bottleneck(nn.Cell):
         self.add = P.Add()
 
     def construct(self, x):
+        """construct bottleneck module"""
         residual = x
         out = self.conv1(x)
         out = self.bn1(out)
@@ -75,8 +77,8 @@ class Bottleneck(nn.Cell):
         out = self.relu(out)
         return out
 
-
 class ClassifierModule(nn.Cell):
+    """build classify module"""
     def __init__(self, inplanes, dilation_series, padding_series, num_classes):
         super(ClassifierModule, self).__init__()
         self.conv2d_list = nn.CellList()
@@ -85,8 +87,9 @@ class ClassifierModule(nn.Cell):
             self.conv2d_list.append(
                 nn.Conv2d(inplanes, num_classes, kernel_size=3, stride=1, padding=padding, pad_mode="pad",
                           dilation=dilation, has_bias=True, weight_init=Normal(0.01)))
-    
+
     def construct(self, x):
+        """construct classify module"""
         out = self.conv2d_list[0](x)
 
         for i in range(1, len(self.conv2d_list)):
@@ -96,13 +99,14 @@ class ClassifierModule(nn.Cell):
 
 
 class ResNetMulti(nn.Cell):
+    """build resnet"""
     def __init__(self, block, layers, num_classes, multi_level, freeze_bn_affine=True):
         self.multi_level = multi_level
         self.inplanes = 64
         super(ResNetMulti, self).__init__()
         self.conv1 = nn.Conv2d(3, 64, kernel_size=7, stride=2, padding=3,
                                has_bias=False, weight_init=Normal(0.01), pad_mode="pad")
-        self.bn1 = nn.BatchNorm2d(64, affine=affine_par, use_batch_statistics= None)
+        self.bn1 = nn.BatchNorm2d(64, affine=AFFINE_PAR, use_batch_statistics= None)
         self.freeze_bn_affine = freeze_bn_affine
 
         if self.freeze_bn_affine:
@@ -118,13 +122,14 @@ class ResNetMulti(nn.Cell):
 
         if self.multi_level:
             self.layer5 = ClassifierModule(1024, [6, 12, 18, 24], [6, 12, 18, 24], num_classes)
-        
+
         self.layer6 = ClassifierModule(2048, [6, 12, 18, 24], [6, 12, 18, 24], num_classes)
         self.p = P.Print()
         self.shape = Shape()
         self.pad = nn.Pad(((0,0),(0,0),(1,1),(1,1)), "CONSTANT")
 
     def _make_layer(self, block, planes, blocks, stride=1, dilation=1):
+        """define layers"""
         downsample = None
 
         if (stride != 1
@@ -134,25 +139,30 @@ class ResNetMulti(nn.Cell):
             downsample = nn.SequentialCell([
                 nn.Conv2d(self.inplanes, planes * block.expansion,
                           kernel_size=1, stride=stride, has_bias=False, weight_init=Normal(0.01)),
-                nn.BatchNorm2d(planes * block.expansion, affine=affine_par, use_batch_statistics= None)])
-        
+                nn.BatchNorm2d(planes * block.expansion, affine=AFFINE_PAR, use_batch_statistics=None)])
+
         if self.freeze_bn_affine:
-            for i in downsample._cells['1'].parameters_dict().values():
-                i.requires_grad = False
-        
+            downsample = nn.SequentialCell([
+                nn.Conv2d(self.inplanes, planes * block.expansion,
+                          kernel_size=1, stride=stride, has_bias=False, weight_init=Normal(0.01)),
+                nn.BatchNorm2d(planes * block.expansion, affine=False, use_batch_statistics=None)])
+            # for i in downsample._cells['1'].parameters_dict().values():
+            #     i.requires_grad = False
+
         layers = []
         layers.append(
-            block(self.inplanes, planes, stride, dilation=dilation, downsample=downsample, 
+            block(self.inplanes, planes, stride, dilation=dilation, downsample=downsample,
                   freeze_bn_affine=self.freeze_bn_affine))
         self.inplanes = planes * block.expansion
 
         for i in range(1, blocks):
-            layers.append(block(self.inplanes, planes, dilation=dilation, 
+            layers.append(block(self.inplanes, planes, dilation=dilation,
                                 freeze_bn_affine=self.freeze_bn_affine))
 
         return nn.SequentialCell(layers)
 
     def construct(self, x):
+        """construct resnet"""
         x = self.conv1(x)
         x = self.bn1(x)
         x = self.relu(x)
@@ -163,7 +173,7 @@ class ResNetMulti(nn.Cell):
         x = self.layer3(x)
 
         if self.multi_level:
-            x1 = self.layer5(x)    
+            x1 = self.layer5(x)
         else:
             x1 = None
 
@@ -172,8 +182,8 @@ class ResNetMulti(nn.Cell):
         return x1, x2
 
     def freeze_batchnorm(self):
+        """freeze batchnorm"""
         self.apply(freeze_bn_module)
-
 
 def freeze_bn_module(m):
     """Freeze bn module.
@@ -184,8 +194,8 @@ def freeze_bn_module(m):
     if classname.find('BatchNorm') != -1:
         m.eval()
 
-
 def get_deeplab_v2(num_classes=19, multi_level=True, freeze_bn_affine=True):
-    model = ResNetMulti(Bottleneck, [3, 4, 23, 3], num_classes, multi_level, 
+    """get deeplabv2 net"""
+    model = ResNetMulti(Bottleneck, [3, 4, 23, 3], num_classes, multi_level,
                         freeze_bn_affine=freeze_bn_affine)
     return model

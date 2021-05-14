@@ -15,9 +15,8 @@
 
 """dataloader of cityscapes."""
 
-import numpy as np
 import random
-import os.path as osp
+import numpy as np
 from utils.serialization import json_load
 from .base_dataset import BaseDataset
 
@@ -26,18 +25,18 @@ DEFAULT_INFO_PATH_16 = 'dataset/cityscapes_list/info_16.json'
 
 
 class CityscapesDataSet(BaseDataset):
-    def __init__(self, root, list_path, num_classes=19, set='val',
+    """dataloader of cityscapes"""
+    def __init__(self, root, list_path, num_classes=19, set_name="val",
                  max_iters=None,
                  crop_size=(321, 321), mean=(128, 128, 128),
                  load_labels=True, semi=False, num_semi=100,
                  info_path=DEFAULT_INFO_PATH_19, labels_size=None, trans_img=False, del_xl=False):
-        super().__init__(root, list_path, set, max_iters, crop_size, labels_size, mean, semi=semi,
+        super().__init__(root, list_path, set_name, max_iters, crop_size, labels_size, mean, semi=semi,
                          num_semi=num_semi, trans_img=trans_img, del_xl=del_xl)
-
         self.semi = semi
         self.load_labels = load_labels
 
-        if num_classes==19:
+        if num_classes == 19:
             self.info = json_load(DEFAULT_INFO_PATH_19)
         elif num_classes == 16:
             self.info = json_load(DEFAULT_INFO_PATH_16)
@@ -50,16 +49,16 @@ class CityscapesDataSet(BaseDataset):
             self.map_vector[source_label] = target_label
 
     def get_metadata(self, name):
-        img_file = self.root / 'leftImg8bit' / self.set / name
+        img_file = self.root / 'leftImg8bit' / self.set_name / name
         label_name = name.replace("leftImg8bit", "gtFine_labelIds")
-        label_file = self.root / 'gtFine' / self.set / label_name
+        label_file = self.root / 'gtFine' / self.set_name / label_name
         return img_file, label_file
 
     def map_labels(self, input_):
         return self.map_vector[input_.astype(np.int64, copy=False)]
 
     def __getitem__(self, index):
-        img_file, label_file, name = self.files[index]
+        img_file, label_file, _ = self.files[index]
         label = self.get_labels(label_file)
         label = self.map_labels(label).copy()
         image = self.get_image(img_file)
@@ -68,13 +67,13 @@ class CityscapesDataSet(BaseDataset):
         # for semi supervised setting
         if self.semi:
             semi_index = random.randint(0, len(self.semi_files)-1)
-            semi_img_file, semi_label_file, semi_name = self.semi_files[semi_index]
+            semi_img_file, semi_label_file, _ = self.semi_files[semi_index]
             semi_label = self.get_labels(semi_label_file)
             semi_label = self.map_labels(semi_label).copy()
             semi_image = self.get_image(semi_img_file)
             semi_image = self.preprocess(semi_image)
             semi_image = semi_image.copy()
         else:
-            semi_image, semi_label, semi_name = [], [], []
+            semi_image, semi_label = [], []
 
         return image.copy(), label

@@ -23,4 +23,3 @@ def fast_hist(a, b, n):
 
 def per_class_iu(hist):
     return np.diag(hist) / (hist.sum(1) + hist.sum(0) - np.diag(hist))
-

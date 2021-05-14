@@ -15,7 +15,6 @@
 
 """Hyper-parameters."""
 
-import os.path as osp
 import numpy as np
 from easydict import EasyDict
 from utils.serialization import yaml_load
@@ -162,7 +161,8 @@ def _merge_a_into_b(a, b):
     """Merge config dictionary a into config dictionary b, clobbering the
     options in b whenever they are also specified in a.
     """
-    if type(a) is not EasyDict:
+    #if type(a) is not EasyDict:
+    if not isinstance(a, EasyDict):
         return
 
     for k, v in a.items():
@@ -181,7 +181,7 @@ def _merge_a_into_b(a, b):
                                  f'for config key: {k}')
 
         # recursively merge dicts
-        if type(v) is EasyDict:
+        if isinstance(v,EasyDict):
             try:
                 _merge_a_into_b(a[k], b[k])
             except Exception:
