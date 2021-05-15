@@ -19,6 +19,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <iostream>
 
 #include "ir/anf.h"
 #include "utils/info.h"
@@ -32,6 +33,9 @@
 #include "utils/ms_context.h"
 #include "pipeline/jit/action.h"
 #include "pipeline/jit/parse/resolve.h"
+#include "debug/anf_ir_dump.h"
+
+using namespace std;
 
 namespace mindspore {
 namespace ad {

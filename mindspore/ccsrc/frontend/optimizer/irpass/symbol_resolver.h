@@ -43,7 +43,16 @@ class ResolverResolve : public AnfVisitor {
     Reset();
     AnfVisitor::Match(prim::kPrimResolve, {IsVNode, IsVNode})(node);
     if (sym_ != nullptr) {
-      return parse::ResolveSymbol(optimizer->manager(), ns_, sym_, node);
+      auto resolve_node = parse::ResolveSymbol(optimizer->manager(), ns_, sym_, node);
+      if (node->isa<CNode>() && resolve_node->isa<ValueNode>()) {
+        auto cnode = node->cast<CNodePtr>();
+        if (cnode->HasAttr("fprop_test")) {
+          auto resolve_value_node = resolve_node->cast<ValueNodePtr>();
+          auto prim = GetValueNode<PrimitivePtr>(resolve_value_node);
+          prim->AddAttr("fprop_test", cnode->GetAttr("fprop_test"));
+        }
+      }
+      return resolve_node;
     }
     return nullptr;
   }
