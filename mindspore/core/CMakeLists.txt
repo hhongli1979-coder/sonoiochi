@@ -48,3 +48,18 @@ endif()
 if(USE_GLOG)
   target_link_libraries(mindspore_core PRIVATE mindspore::glog)
 endif()
+
+if(COMPILE_LITE)
+    set(MRI_FILE ${CMAKE_CURRENT_BINARY_DIR}/package_static_library.mri)
+    file(GENERATE OUTPUT ${MRI_FILE} CONTENT
+        "create ${CMAKE_CURRENT_BINARY_DIR}/libmindspore_core_output.a\n \
+        addlib $<TARGET_FILE:mindspore_core>\n \
+        addlib $<TARGET_FILE:mindspore::protobuf>\n \
+        addlib $<TARGET_FILE:securec>\n \
+        save\n \
+        end\n")
+    add_custom_command(TARGET mindspore_core
+            POST_BUILD
+            COMMAND ar -M < ${MRI_FILE}
+            COMMENT "Running ar -M on ${MRI_FILE}" VERBATIM)
+endif()
