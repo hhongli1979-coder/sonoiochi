@@ -21,7 +21,7 @@
 #include "include/errorcode.h"
 #include "nnacl/errorcode.h"
 #include "src/tensorlist.h"
-#include "src/kernel_interface_registry.h"
+#include "src/registry/kernel_interface.h"
 #include "src/kernel_registry.h"
 
 namespace mindspore {
@@ -32,8 +32,8 @@ int KernelInferShape(const std::vector<lite::Tensor *> &inputs, const std::vecto
   std::copy(inputs.begin(), inputs.end(), std::back_inserter(in_tensors));
   std::vector<tensor::MSTensor *> out_tensors;
   std::copy(outputs.begin(), outputs.end(), std::back_inserter(out_tensors));
-  for (auto &&provider : KernelInterfaceRegistry::Instance()->AllProviders()) {
-    auto kernel_interface = KernelInterfaceRegistry::Instance()->GetKernelInterface(
+  for (auto &&provider : kernel::RegisterKernelInterface::Instance()->AllProviders()) {
+    auto kernel_interface = kernel::RegisterKernelInterface::Instance()->GetKernelInterface(
       provider, static_cast<const schema::Primitive *>(primitive));
     if (kernel_interface == nullptr) {
       continue;

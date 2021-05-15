@@ -21,7 +21,7 @@
 #include <map>
 #include <mutex>
 #include <set>
-#include "src/kernel_interface.h"
+#include "src/registry/kernel_interface.h"
 #include "include/model.h"
 
 namespace mindspore {
