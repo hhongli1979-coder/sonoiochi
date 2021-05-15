@@ -269,11 +269,13 @@ void GraphScheduler::Initialize() {
 
   auto actorMgr = ActorMgr::GetActorMgrRef();
   MS_EXCEPTION_IF_NULL(actorMgr);
+  actorMgr->Initialize();
 
   // Create the thread pool of actor runtime.
   auto max_thread_num = GetMaxThreadNum();
   MS_LOG(INFO) << "Max available thread number: " << max_thread_num;
-  actorMgr->Initialize(max_thread_num);
+  thread_pool_ = InterThreadPool::CreateThreadPool(max_thread_num);
+  MS_EXCEPTION_IF_NULL(thread_pool_);
 
   // Create memory manager actor.
   auto memory_manager_actor = std::make_shared<MemoryManagerActor>();
@@ -281,6 +283,7 @@ void GraphScheduler::Initialize() {
   memory_manager_aid_ = memory_manager_actor->GetAID();
   // Schedule memory manager actor, bind single thread to response to memory alloc and free quickly.
   auto base_actor = static_cast<ActorReference>(memory_manager_actor);
+  base_actor->set_thread_pool(thread_pool_);
   (void)actorMgr->Spawn(base_actor, false);
 }
 
@@ -317,6 +320,7 @@ void GraphScheduler::Schedule(const ActorSet *actor_set) {
   for (auto &data_source_actor : actor_set->data_source_actors_) {
     MS_EXCEPTION_IF_NULL(data_source_actor);
     auto base_actor = static_cast<ActorReference>(data_source_actor);
+    base_actor->set_thread_pool(thread_pool_);
     (void)actorMgr->Spawn(base_actor);
   }
 
@@ -324,6 +328,7 @@ void GraphScheduler::Schedule(const ActorSet *actor_set) {
   for (auto &kernel_actor : actor_set->kernel_actors_) {
     MS_EXCEPTION_IF_NULL(kernel_actor);
     auto base_actor = static_cast<ActorReference>(kernel_actor);
+    base_actor->set_thread_pool(thread_pool_);
     (void)actorMgr->Spawn(base_actor);
   }
 
@@ -337,6 +342,7 @@ void GraphScheduler::Schedule(const ActorSet *actor_set) {
   // Schedule loop count actor.
   if (actor_set->loop_count_actor_ != nullptr) {
     auto base_actor = static_cast<ActorReference>(actor_set->loop_count_actor_);
+    base_actor->set_thread_pool(thread_pool_);
     (void)actorMgr->Spawn(base_actor);
   }
 

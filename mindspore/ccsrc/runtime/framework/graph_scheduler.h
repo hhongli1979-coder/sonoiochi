@@ -32,6 +32,7 @@
 #include "runtime/framework/actor/switch_actor.h"
 #include "runtime/hardware/device_context.h"
 #include "backend/session/kernel_graph.h"
+#include "thread/inter_threadpool.h"
 
 namespace mindspore {
 namespace runtime {
@@ -129,7 +130,7 @@ class GraphScheduler {
 
  private:
   GraphScheduler() = default;
-  ~GraphScheduler() = default;
+  ~GraphScheduler() { delete thread_pool_; }
   DISABLE_COPY_AND_ASSIGN(GraphScheduler);
 
   // Transform the nodes of graph to actors.
@@ -189,6 +190,8 @@ class GraphScheduler {
 
   // The id of memory manager actor.
   AID memory_manager_aid_;
+
+  InterThreadPool *thread_pool_{nullptr};
 
   bool init_{false};
 };
