@@ -15,6 +15,7 @@
  */
 
 #include "src/registry/register_kernel.h"
+#include <set>
 #include "src/registry/register_kernel_impl.h"
 
 namespace mindspore {
@@ -33,6 +34,8 @@ int RegisterKernel::RegKernel(const std::string &arch, const std::string &provid
                               CreateKernel creator) {
   return lite::RegistryKernelImpl::GetInstance()->RegKernel(arch, provider, data_type, op_type, creator);
 }
+
+std::set<std::string> RegisterKernel::AllProviders() { return lite::RegistryKernelImpl::GetInstance()->AllProviders(); }
 
 CreateKernel RegisterKernel::GetCreator(const kernel::KernelDesc &desc, const schema::Primitive *primitive) {
   return lite::RegistryKernelImpl::GetInstance()->GetProviderCreator(desc, primitive);

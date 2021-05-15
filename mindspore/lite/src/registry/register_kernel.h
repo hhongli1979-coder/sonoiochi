@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_LITE_SRC_REGISTRY_REGISTER_KERNEL_H_
 #define MINDSPORE_LITE_SRC_REGISTRY_REGISTER_KERNEL_H_
 
+#include <set>
 #include <string>
 #include <vector>
 #include "schema/model_generated.h"
@@ -26,7 +27,7 @@
 
 namespace mindspore {
 namespace kernel {
-struct KernelDesc {
+struct MS_API KernelDesc {
   TypeId data_type;
   int type;
   std::string arch;
@@ -48,16 +49,17 @@ struct KernelDesc {
 typedef kernel::Kernel *(*CreateKernel)(const std::vector<tensor::MSTensor *> &inputs,
                                         const std::vector<tensor::MSTensor *> &outputs,
                                         const schema::Primitive *primitive, const lite::Context *ctx);
-class RegisterKernel {
+class MS_API RegisterKernel {
  public:
   static RegisterKernel *GetInstance();
   int RegKernel(const std::string &arch, const std::string &provider, TypeId data_type, int type, CreateKernel creator);
   int RegCustomKernel(const std::string &arch, const std::string &provider, TypeId data_type, const std::string &type,
                       CreateKernel creator);
+  std::set<std::string> AllProviders();
   CreateKernel GetCreator(const kernel::KernelDesc &desc, const schema::Primitive *primitive);
 };
 
-class KernelReg {
+class MS_API KernelReg {
  public:
   ~KernelReg() = default;
 

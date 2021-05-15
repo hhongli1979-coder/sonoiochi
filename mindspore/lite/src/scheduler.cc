@@ -25,7 +25,7 @@
 #include "src/common/graph_util.h"
 #include "src/common/utils.h"
 #include "src/kernel_registry.h"
-#include "src/registry/register_kernel_impl.h"
+#include "src/registry/register_kernel.h"
 #include "src/lite_kernel_util.h"
 #include "src/sub_graph_kernel.h"
 #include "src/ops/populate/populate_register.h"
@@ -49,7 +49,7 @@
 #if defined(ENABLE_ARM) && defined(ENABLE_FP16)
 #include "src/runtime/kernel/arm/fp16/fp16_op_handler.h"
 #endif
-#include "src/registry/kernel_interface_registry.h"
+#include "src/registry/kernel_interface.h"
 
 namespace mindspore::lite {
 using kernel::KERNEL_ARCH::kCPU;
@@ -132,7 +132,7 @@ int Scheduler::InferNodeShape(const lite::Model::Node *node) {
   std::vector<Tensor *> inputs;
   std::vector<Tensor *> outputs;
   FindNodeInoutTensors(*node, &inputs, &outputs);
-  if (KernelInterfaceRegistry::Instance()->CheckReg(node)) {
+  if (kernel::RegisterKernelInterface::Instance()->CheckReg(node)) {
     return KernelInferShape(inputs, outputs, node->primitive_);
   }
 
@@ -444,7 +444,7 @@ int Scheduler::FindProviderKernel(const std::vector<Tensor *> &in_tensors, const
                                   const Model::Node *node, TypeId data_type, kernel::LiteKernel **kernel) {
   MS_ASSERT(kernel != nullptr);
   int ret = RET_ERROR;
-  auto &&providers = RegistryKernelImpl::GetInstance()->AllProviders();
+  auto &&providers = kernel::RegisterKernel::GetInstance()->AllProviders();
   if (VersionManager::GetInstance()->GetSchemaVersion() == SCHEMA_V0) {
     return ret;
   }

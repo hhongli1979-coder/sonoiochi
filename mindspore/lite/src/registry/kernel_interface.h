@@ -17,8 +17,10 @@
 #ifndef MINDSPORE_LITE_SRC_KERNEL_DEV_DELEGATE_H_
 #define MINDSPORE_LITE_SRC_KERNEL_DEV_DELEGATE_H_
 
+#include <set>
 #include <string>
 #include <vector>
+#include "include/model.h"
 #include "include/ms_tensor.h"
 #include "schema/model_generated.h"
 
@@ -49,6 +51,8 @@ class MS_API RegisterKernelInterface {
   static RegisterKernelInterface *Instance();
   int CustomReg(const std::string &provider, const std::string &op_type, KernelInterfaceCreator creator);
   int Reg(const std::string &provider, int op_type, KernelInterfaceCreator creator);
+  bool CheckReg(const lite::Model::Node *node);
+  std::set<std::string> AllProviders();
   KernelInterface *GetKernelInterface(const std::string &provider, const schema::Primitive *primitive);
   virtual ~RegisterKernelInterface() = default;
 

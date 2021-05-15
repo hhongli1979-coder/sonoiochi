@@ -193,6 +193,7 @@ target_link_libraries(converter_lite PRIVATE
         cpu_ops_mid
         nnacl_mid
         cpu_kernel_mid
+        mslite_runtime_reg
         mslite_converter_plugin_reg
         tflite_parser_mid
         tf_parser_mid
@@ -203,7 +204,6 @@ target_link_libraries(converter_lite PRIVATE
         fusion_mid
         quantizer_mid
         proto_mid
-        mslite_runtime_reg
         ${SECUREC_LIBRARY}
         mindspore::json
         mindspore::eigen

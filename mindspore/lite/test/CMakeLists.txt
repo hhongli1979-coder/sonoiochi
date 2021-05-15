@@ -20,7 +20,6 @@ if(ENABLE_CONVERTER)
             ${CCSRC_DIR}/backend/optimizer/common/optimizer.cc
             )
 else()
-    set(TEST_LITE_SRC ${LITE_DIR}/src/common/log_adapter.cc)
     add_compile_definitions(USE_ANDROID_LOG)
 endif()
 
