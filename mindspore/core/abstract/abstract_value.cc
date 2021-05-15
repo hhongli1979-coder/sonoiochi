@@ -448,14 +448,7 @@ TypePtr AbstractTensor::BuildType() const {
   return std::make_shared<TensorType>(element_type);
 }
 
-BaseShapePtr AbstractTensor::BuildShape() const {
-  auto shape = GetShapeTrack();
-  // Guard from using set_shape(nullptr)
-  if (shape == nullptr) {
-    return kNoShape;
-  }
-  return shape;
-}
+BaseShapePtr AbstractTensor::BuildShape() const { return GetShapeTrack(); }
 
 AbstractBasePtr AbstractTensor::Join(const AbstractBasePtr &other) {
   if (other->BuildType()->type_id() == kObjectTypeUndeterminedType) {

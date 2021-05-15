@@ -475,7 +475,7 @@ void OpAdapterImpl::updateOutputDesc(const OperatorPtr &op, const abstract::Base
   MS_LOG(INFO) << "Op name is " << op->GetName();
 
   auto normal_shape_ptr = dyn_cast<abstract::Shape>(shp);
-  auto no_shape_ptr = dyn_cast<abstract::NoShape>(shp);
+  auto no_shape_ptr = dyn_cast<abstract::Shape>(shp);
   std::string format = GetOpIOFormat(node);
 
   if ((nullptr != normal_shape_ptr) || (nullptr != no_shape_ptr)) {

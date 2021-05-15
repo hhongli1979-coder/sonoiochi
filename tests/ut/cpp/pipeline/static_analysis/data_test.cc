@@ -102,10 +102,10 @@ TEST_F(TestData, test_build_type) {
 TEST_F(TestData, test_build_shape) {
   AbstractBasePtr s1 = FromValue(static_cast<int64_t>(1), false);
   AbstractBasePtr s2 = FromValue(static_cast<int64_t>(2), false);
-  ASSERT_TRUE(NoShape() == *s1->BuildShape());
+  ASSERT_TRUE(Shape() == *s1->BuildShape());
 
   AbstractFunctionPtr f1 = std::make_shared<PrimitiveAbstractClosure>(nullptr, nullptr);
-  ASSERT_TRUE(NoShape() == *f1->BuildShape());
+  ASSERT_TRUE(Shape() == *f1->BuildShape());
 
   AbstractList l1 = AbstractList({s1, s2});
   auto lshape = l1.BuildShape();

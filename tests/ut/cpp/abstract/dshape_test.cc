@@ -31,8 +31,8 @@ class TestDShape : public UT::Common {
   Shape shp_4;
   Shape shp_5;
 
-  NoShape shp_noshp_1;
-  NoShape shp_noshp_2;
+  Shape shp_noshp_1;
+  Shape shp_noshp_2;
 
   TupleShape shp_tuple_1;
   TupleShape shp_tuple_2;
@@ -48,10 +48,10 @@ class TestDShape : public UT::Common {
         shp_noshp_1(),
         shp_noshp_2(),
 
-        shp_tuple_1({NoShape().Clone(), Shape({1, 1}).Clone()}),
-        shp_tuple_2({NoShape().Clone(), Shape({1, 1, 1}).Clone()}),
-        shp_tuple_3({NoShape().Clone(), Shape({1, 2, 1}).Clone()}),
-        shp_tuple_4({NoShape().Clone()}) {}
+        shp_tuple_1({Shape().Clone(), Shape({1, 1}).Clone()}),
+        shp_tuple_2({Shape().Clone(), Shape({1, 1, 1}).Clone()}),
+        shp_tuple_3({Shape().Clone(), Shape({1, 2, 1}).Clone()}),
+        shp_tuple_4({Shape().Clone()}) {}
 };
 
 TEST_F(TestDShape, EqualTest) {
