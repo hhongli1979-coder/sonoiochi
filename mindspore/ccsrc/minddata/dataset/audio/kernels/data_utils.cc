@@ -213,8 +213,9 @@ Status BiquadFloat16(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tenso
           out_vect[i] = float16(-1.);
         else
           out_vect[i] = m_py[2];
-      } else
+      } else {
         out_vect[i] = m_py[2];
+      }
 
       if (i + 1 == x_idx) continue;
       for (size_t j = 0; j < m_num_order; j++) {

@@ -22,8 +22,6 @@ namespace mindspore {
 namespace dataset {
 Status AllpassBiquadOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) {
   IO_CHECK(input, output);
-  // CHECK_FAIL_RETURN_UNEXPECTED(input->shape().Size() == 2, "AllpassBiquad: input shape size should be 2,but got
-  // "+input->shape().ToString());
   CHECK_FAIL_RETURN_UNEXPECTED(input->type() == DataType(DataType::DE_FLOAT32) ||
                                  input->type() == DataType(DataType::DE_FLOAT16) ||
                                  input->type() == DataType(DataType::DE_FLOAT64),
