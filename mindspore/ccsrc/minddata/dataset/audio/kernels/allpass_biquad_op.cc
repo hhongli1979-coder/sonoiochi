@@ -31,7 +31,7 @@ Status AllpassBiquadOp::Compute(const std::shared_ptr<Tensor> &input, std::share
   double b0 = 1 - alpha;
   double b1 = -2 * cos(w0);
   double b2 = 1 + alpha;
-  double a0 = 1 + alpha;
+  double a0 = b2;
   double a1 = -2 * cos(w0);
   double a2 = 1 - alpha;
   return Biquad(input, output, b0, b1, b2, a0, a1, a2);
