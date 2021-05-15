@@ -21,6 +21,22 @@
 namespace mindspore {
 namespace dataset {
 
-namespace audio {}  // namespace audio
+namespace audio {
+// AllpassBiquad Transform Operation.
+struct AllpassBiquad::Data {
+  Data(int32_t sample_rate, float central_freq, float Q)
+      : sample_rate_(sample_rate), central_freq_(central_freq), Q_(Q) {}
+  int32_t sample_rate_;
+  float central_freq_;
+  float Q_;
+};
+
+AllpassBiquad::AllpassBiquad(int32_t sample_rate, float central_freq, float Q)
+    : data_(std::make_shared<Data>(sample_rate, central_freq, Q)) {}
+
+std::shared_ptr<TensorOperation> AllpassBiquad::Parse() {
+  return std::make_shared<AllpassBiquadOperation>(data_->sample_rate_, data_->central_freq_, data_->Q_);
+}
+}  // namespace audio
 }  // namespace dataset
 }  // namespace mindspore

@@ -15,10 +15,32 @@
  */
 
 #include "minddata/dataset/audio/ir/kernels/audio_ir.h"
-
+#ifndef ENABLE_ANDROID
+#endif
+#ifndef ENABLE_ANDROID
+#include "minddata/dataset/audio/kernels/allpass_biquad_op.h"
+#endif
+#include "minddata/dataset/kernels/ir/validators.h"
 namespace mindspore {
 namespace dataset {
+namespace audio {
+// AllpassBiquadOperation
+AllpassBiquadOperation::AllpassBiquadOperation(int32_t sample_rate, float central_freq, float Q)
+    : sample_rate_(sample_rate), central_freq_(central_freq), Q_(Q) {}
 
-namespace audio {}  // namespace audio
+Status AllpassBiquadOperation::ValidateParams() {
+  //
+  RETURN_IF_NOT_OK(ValidateIntScalarPositive("AllpassBiquad", "sample_rate", sample_rate_));
+  RETURN_IF_NOT_OK(ValidateFloatScalarPositive("AllpassBiquad", "central_freq", central_freq_));
+  RETURN_IF_NOT_OK(ValidateProbability("AllpassBiquad", Q_));
+
+  return Status::OK();
+}
+std::shared_ptr<TensorOp> AllpassBiquadOperation::Build() {
+  //
+  std::shared_ptr<AllpassBiquadOp> tensor_op = std::make_shared<AllpassBiquadOp>(sample_rate_, central_freq_, Q_);
+  return tensor_op;
+}
+}  // namespace audio
 }  // namespace dataset
 }  // namespace mindspore

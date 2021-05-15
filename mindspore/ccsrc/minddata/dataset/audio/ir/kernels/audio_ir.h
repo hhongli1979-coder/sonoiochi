@@ -16,11 +16,38 @@
 
 #ifndef MINDSPORE_CCSRC_MINDDATA_DATASET_AUDIO_IR_KERNELS_AUDIO_IR_H_
 #define MINDSPORE_CCSRC_MINDDATA_DATASET_AUDIO_IR_KERNELS_AUDIO_IR_H_
-
+#include <vector>
+#include <memory>
+#include <string>
+#include "include/api/status.h"
+#include "minddata/dataset/include/dataset/constants.h"
+#include "minddata/dataset/include/dataset/transforms.h"
+#include "minddata/dataset/kernels/ir/tensor_operation.h"
 namespace mindspore {
 namespace dataset {
 
-namespace audio {}  // namespace audio
+namespace audio {
+// Char arrays storing name of corresponding classes (in alphabetical order)
+constexpr char kAllpassBiquadOperation[] = "AllpassBiquad";
+class AllpassBiquadOperation : public TensorOperation {
+ public:
+  explicit AllpassBiquadOperation(int32_t sample_rate, float central_freq, float Q);
+
+  ~AllpassBiquadOperation() = default;
+
+  std::shared_ptr<TensorOp> Build() override;
+
+  Status ValidateParams() override;
+
+  std::string Name() const override { return kAllpassBiquadOperation; }
+
+ private:
+  int32_t sample_rate_;
+  float central_freq_;
+  float Q_;
+};
+}  // namespace audio
+
 }  // namespace dataset
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_MINDDATA_DATASET_AUDIO_IR_KERNELS_AUDIO_IR_H_
