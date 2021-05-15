@@ -19,7 +19,8 @@ SET(DE_UT_SRCS
         c_api_dataset_coco_test.cc
         c_api_dataset_config_test.cc
         c_api_dataset_csv_test.cc
-        c_api_dataset_iterator_test.cc
+	c_api_dataset_emnist_test.cc
+	c_api_dataset_iterator_test.cc
         c_api_dataset_manifest_test.cc
         c_api_dataset_minddata_test.cc
         c_api_dataset_ops_test.cc
@@ -66,6 +67,7 @@ SET(DE_UT_SRCS
         datatype_test.cc
         decode_op_test.cc
         distributed_sampler_test.cc
+	emnist_op_test.cc
         equalize_op_test.cc
         execution_tree_test.cc
         fill_op_test.cc

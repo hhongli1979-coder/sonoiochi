@@ -277,24 +277,27 @@ Status EMnistOp::WalkAllFiles() {
 
   // emnist-{}-test-images-idx3-ubyte
   // emnist-{}-test-labels-idx1-ubyte
-  const std::string img_ext = "idx3-ubyte";
-  const std::string lbl_ext = "idx1-ubyte";
+  const std::string img_ext = "-images-idx3-ubyte";
+  const std::string lbl_ext = "-labels-idx1-ubyte";
 
-  const std::string train_prefix = "emnist-" + split_ + "-train";
-  const std::string test_prefix = "emnist-" + split_ + "-test";
+  const std::string train_prefix = "-train";
+  const std::string test_prefix = "-test";
 
   Path dir(folder_path_);
   auto dir_it = Path::DirIterator::OpenDirectory(&dir);
   std::string prefix;  // empty string, used to match usage = "" (default) or usage == "all"
-  if (usage_ == "train" || usage_ == "test") prefix = (usage_ == "test" ? test_prefix : train_prefix);
+  prefix = "emnist-" + split_;
+
+  if (usage_ == "train" || usage_ == "test") prefix += (usage_ == "test" ? test_prefix : train_prefix);
+
   if (dir_it != nullptr) {
     while (dir_it->hasNext()) {
       Path file = dir_it->next();
       std::string fname = file.Basename();  // name of the emnist file
-      if ((fname.find(prefix + "-images") != std::string::npos) && (fname.find(img_ext) != std::string::npos)) {
+      if ((fname.find(prefix) != std::string::npos) && (fname.find(img_ext) != std::string::npos)) {
         image_names_.push_back(file.toString());
         MS_LOG(INFO) << "EMnist operator found image file at " << fname << ".";
-      } else if ((fname.find(prefix + "-labels") != std::string::npos) && (fname.find(lbl_ext) != std::string::npos)) {
+      } else if ((fname.find(prefix) != std::string::npos) && (fname.find(lbl_ext) != std::string::npos)) {
         label_names_.push_back(file.toString());
         MS_LOG(INFO) << "EMnist Operator found label file at " << fname << ".";
       }
@@ -311,6 +314,7 @@ Status EMnistOp::WalkAllFiles() {
 
   return Status::OK();
 }
+
 
 Status EMnistOp::LaunchThreadsAndInitOp() {
   if (tree_ == nullptr) {
