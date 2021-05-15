@@ -17,7 +17,7 @@
 
 #include "minddata/dataset/api/python/pybind_conversion.h"
 #include "minddata/dataset/api/python/pybind_register.h"
-#include "minddata/dataset/include/transforms.h"
+#include "minddata/dataset/include/dataset/transforms.h"
 #include "minddata/dataset/audio/ir/kernels/audio_ir.h"
 namespace mindspore {
 namespace dataset {
