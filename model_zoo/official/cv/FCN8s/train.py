@@ -59,7 +59,7 @@ def train():
     # dataset
     dataset = data_generator.SegDataset(image_mean=config.image_mean,
                                         image_std=config.image_std,
-                                        data_file=os.path.join(config.data_file,
+                                        data_file=config.data_file,
                                         batch_size=config.train_batch_size,
                                         crop_size=config.crop_size,
                                         max_scale=config.max_scale,
