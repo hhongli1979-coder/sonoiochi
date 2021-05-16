@@ -4966,7 +4966,7 @@ class _Flowers102Dataset:
         # range: 1 ~ 8189
         file_path = os.path.join(self.dataset_dir,"jpg","image_" + np.array2string(self.indices[index]).zfill(5) + ".jpg")
 
-        if self.decode:
+        if self.decode is True:
             image = np.asarray(Image.open(file_path).convert("RGB"))
         else:
             image = np.fromfile(file_path, dtype=np.uint8)
@@ -5037,9 +5037,12 @@ class Flowers102Dataset(GeneratorDataset):
     @check_flowers102dataset
     def __init__(self, dataset_dir, usage="train", num_samples=None, num_parallel_workers=1, shuffle=None, decode=False,
                  sampler=None, num_shards=None, shard_id=None):
-        dataset = _Flowers102Dataset(dataset_dir, usage, decode)
+        self.decode = replace_none(decode, False)
+        dataset = _Flowers102Dataset(dataset_dir, usage, self.decode)
 
         schema = Schema()
+        # decode = True: 0-255
+        # decode = False: byte
         schema.add_column(name='image', de_type=mstype.uint8)
         schema.add_column(name='label', de_type=mstype.uint32)
 
@@ -5082,7 +5085,7 @@ class Flowers102Dataset(GeneratorDataset):
         ]
 
         class_dict={}
-        for i in range(102):
+        for i in range(len(class_names)):
             class_dict[class_names[i]] = i
 
         return class_dict
