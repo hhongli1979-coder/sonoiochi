@@ -66,7 +66,7 @@ class MindDataTestEMnistOp : public UT::DatasetOpTesting {
 
 TEST_F(MindDataTestEMnistOp, TestSequentialSamplerEMnistTrainDataset) {
   std::string folder_path = datasets_root_path_ + "/testEMnistDataset/";
-  auto tree = Build({Build_EMnistOp(folder_path, "byclass", "train", 16, 32, nullptr)});
+  auto tree = Build({Build_EMnistOp(folder_path, "mnist", "train", 16, 32, nullptr)});
   tree->Prepare();
   Status rc = tree->Launch();
   if (rc.IsError()) {
@@ -92,7 +92,7 @@ TEST_F(MindDataTestEMnistOp, TestSequentialSamplerEMnistTrainDataset) {
 
 TEST_F(MindDataTestEMnistOp, TestSequentialSamplerEMnistTestDataset) {
   std::string folder_path = datasets_root_path_ + "/testEMnistDataset/";
-  auto tree = Build({Build_EMnistOp(folder_path, "byclass", "test", 16, 32, nullptr)});
+  auto tree = Build({Build_EMnistOp(folder_path, "mnist", "test", 16, 32, nullptr)});
   tree->Prepare();
   Status rc = tree->Launch();
   if (rc.IsError()) {
@@ -121,7 +121,7 @@ TEST_F(MindDataTestEMnistOp, TestRandomSamplerEMnistTrainDataset) {
   GlobalContext::config_manager()->set_seed(0);
   std::shared_ptr<SamplerRT> sampler = std::make_unique<RandomSamplerRT>(12, true, true);
   std::string folder_path = datasets_root_path_ + "/testEMnistDataset/";
-  auto tree = Build({Build_EMnistOp(folder_path, "byclass", "train", 16, 32, std::move(sampler))});
+  auto tree = Build({Build_EMnistOp(folder_path, "mnist", "train", 16, 32, std::move(sampler))});
   tree->Prepare();
   Status rc = tree->Launch();
   if (rc.IsError()) {
@@ -150,7 +150,7 @@ TEST_F(MindDataTestEMnistOp, TestRandomSamplerEMnistTestDataset) {
   GlobalContext::config_manager()->set_seed(0);
   std::shared_ptr<SamplerRT> sampler = std::make_unique<RandomSamplerRT>(12, true, true);
   std::string folder_path = datasets_root_path_ + "/testEMnistDataset/";
-  auto tree = Build({Build_EMnistOp(folder_path, "byclass", "test", 16, 32, std::move(sampler))});
+  auto tree = Build({Build_EMnistOp(folder_path, "mnist", "test", 16, 32, std::move(sampler))});
   tree->Prepare();
   Status rc = tree->Launch();
   if (rc.IsError()) {

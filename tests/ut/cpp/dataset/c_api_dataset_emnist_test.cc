@@ -32,7 +32,7 @@ TEST_F(MindDataTestPipeline, TestEMnistTrainDataset) {
   // Create a EMnist Train Dataset
   std::string folder_path = datasets_root_path_ + "/testEMnistDataset/";
 
-  std::shared_ptr<Dataset> ds = EMnist(folder_path, "byclass", "train", std::make_shared<RandomSampler>(false, 10));
+  std::shared_ptr<Dataset> ds = EMnist(folder_path, "mnist", "train", std::make_shared<RandomSampler>(false, 10));
 
   EXPECT_NE(ds, nullptr);
 
@@ -67,7 +67,7 @@ TEST_F(MindDataTestPipeline, TestEMnistTestDataset) {
 
   // Create a EMNIST Test Dataset
   std::string folder_path = datasets_root_path_ + "/testEMnistDataset/";
-  std::shared_ptr<Dataset> ds = EMnist(folder_path, "byclass", "train", std::make_shared<RandomSampler>(false, 10));
+  std::shared_ptr<Dataset> ds = EMnist(folder_path, "mnist", "train", std::make_shared<RandomSampler>(false, 10));
 
   EXPECT_NE(ds, nullptr);
 
@@ -103,8 +103,8 @@ TEST_F(MindDataTestPipeline, TestEMnistTrainDatasetWithPipeline) {
   // Create two Emnist Train Dataset
   std::string folder_path = datasets_root_path_ + "/testEMnistDataset/";
 
-  std::shared_ptr<Dataset> ds1 = EMnist(folder_path, "byclass", "train", std::make_shared<RandomSampler>(false, 10));
-  std::shared_ptr<Dataset> ds2 = EMnist(folder_path, "byclass", "train", std::make_shared<RandomSampler>(false, 10));
+  std::shared_ptr<Dataset> ds1 = EMnist(folder_path, "mnist", "train", std::make_shared<RandomSampler>(false, 10));
+  std::shared_ptr<Dataset> ds2 = EMnist(folder_path, "mnist", "train", std::make_shared<RandomSampler>(false, 10));
   EXPECT_NE(ds1, nullptr);
   EXPECT_NE(ds2, nullptr);
 
@@ -159,8 +159,8 @@ TEST_F(MindDataTestPipeline, TestEMnistTestDatasetWithPipeline) {
   std::string folder_path = datasets_root_path_ + "/testEMnistDataset/";
 
   // Create two EMnist Test Dataset
-  std::shared_ptr<Dataset> ds1 = EMnist(folder_path, "byclass", "test", std::make_shared<RandomSampler>(false, 10));
-  std::shared_ptr<Dataset> ds2 = Emnist(folder_path, "byclass", "test", std::make_shared<RandomSampler>(false, 10));
+  std::shared_ptr<Dataset> ds1 = EMnist(folder_path, "mnist", "test", std::make_shared<RandomSampler>(false, 10));
+  std::shared_ptr<Dataset> ds2 = Emnist(folder_path, "mnist", "test", std::make_shared<RandomSampler>(false, 10));
   EXPECT_NE(ds1, nullptr);
   EXPECT_NE(ds2, nullptr);
 
@@ -215,7 +215,7 @@ TEST_F(MindDataTestPipeline, TestGetEMnistTrainDatasetSize) {
   std::string folder_path = datasets_root_path_ + "/testEMnistDataset/";
   // Create a EMnist Train Dataset
 
-  std::shared_ptr<Dataset> ds = EMnist(folder_path, "byclass", "train");
+  std::shared_ptr<Dataset> ds = EMnist(folder_path, "mnist", "train");
   EXPECT_NE(ds, nullptr);
 
   EXPECT_EQ(ds->GetDatasetSize(), 697932);
@@ -227,7 +227,7 @@ TEST_F(MindDataTestPipeline, TestGetEMnistTestDatasetSize) {
   std::string folder_path = datasets_root_path_ + "/testEMnistDataset/";
 
   // Create a EMnist Test Dataset
-  std::shared_ptr<Dataset> ds = EMnist(folder_path, "byclass", "test");
+  std::shared_ptr<Dataset> ds = EMnist(folder_path, "mnist", "test");
   EXPECT_NE(ds, nullptr);
 
   EXPECT_EQ(ds->GetDatasetSize(), 116323);
@@ -238,7 +238,7 @@ TEST_F(MindDataTestPipeline, TestEMnistTrainDatasetGetters) {
 
   // Create a EMnist Train Dataset
   std::string folder_path = datasets_root_path_ + "/testEMnistDataset/";
-  std::shared_ptr<Dataset> ds = EMnist(folder_path, "byclass", "train");
+  std::shared_ptr<Dataset> ds = EMnist(folder_path, "mnist", "train");
   EXPECT_NE(ds, nullptr);
 
   EXPECT_EQ(ds->GetDatasetSize(), 697932);
@@ -276,7 +276,7 @@ TEST_F(MindDataTestPipeline, TestEMnistTestDatasetGetters) {
 
   // Create a EMnist Test Dataset
   std::string folder_path = datasets_root_path_ + "/testEMnistDataset/";
-  std::shared_ptr<Dataset> ds = EMnist(folder_path, "byclass", "test");
+  std::shared_ptr<Dataset> ds = EMnist(folder_path, "mnist", "test");
   EXPECT_NE(ds, nullptr);
 
   EXPECT_EQ(ds->GetDatasetSize(), 116323);
@@ -313,7 +313,7 @@ TEST_F(MindDataTestPipeline, TestEMnistDatasetFail) {
   MS_LOG(INFO) << "Doing MindDataTestPipeline-TestEMnistDatasetFail.";
 
   // Create a EMnist Dataset
-  std::shared_ptr<Dataset> ds = EMnist("", "byclass", "train", std::make_shared<RandomSampler>(false, 10));
+  std::shared_ptr<Dataset> ds = EMnist("", "mnist", "train", std::make_shared<RandomSampler>(false, 10));
   EXPECT_NE(ds, nullptr);
 
   // Create an iterator over the result of the above dataset
@@ -327,7 +327,7 @@ TEST_F(MindDataTestPipeline, TestEMnistDatasetWithInvalidUsageFail) {
 
   // Create a EMnist Dataset
   std::string folder_path = datasets_root_path_ + "/testEMnistDataset/";
-  std::shared_ptr<Dataset> ds = EMnist(folder_path, "byclass", "validation");
+  std::shared_ptr<Dataset> ds = EMnist(folder_path, "mnist", "validation");
   EXPECT_NE(ds, nullptr);
 
   // Create an iterator over the result of the above dataset
@@ -355,7 +355,7 @@ TEST_F(MindDataTestPipeline, TestEMnistDatasetWithNullSamplerFail) {
 
   // Create a EMnist Dataset
   std::string folder_path = datasets_root_path_ + "/testEMnistDataset/";
-  std::shared_ptr<Dataset> ds = EMnist(folder_path, "byclass", "train", nullptr);
+  std::shared_ptr<Dataset> ds = EMnist(folder_path, "mnist", "train", nullptr);
   EXPECT_NE(ds, nullptr);
 
   // Create an iterator over the result of the above dataset
