@@ -13,7 +13,7 @@
 # limitations under the License.
 # ==============================================================================
 """
-Test Mnist dataset operators
+Test USPS dataset operators
 """
 import os
 import pytest
@@ -69,6 +69,7 @@ def test_usps_content_check():
     images, labels = load_usps(DATA_DIR, "train")
     num_iter = 0
     # in this example, each dictionary has keys "image" and "label"
+    num_different_pixels=0
     for i, data in enumerate(train_data.create_dict_iterator(num_epochs=1, output_numpy=True)):
         for m in range(16):
             for n in range(16):
@@ -76,15 +77,19 @@ def test_usps_content_check():
                     assert False
                 if (data["image"][m,n,0] != images[i][m,n,0]) and (data["image"][m,n,0] != images[i][m,n,0] + 1) and (data["image"][m,n,0] + 1 != images[i][m,n,0]):
                     assert False
+                if data["image"][m,n,0] != images[i][m,n,0]:
+                    num_different_pixels+=1
         # np.testing.assert_array_equal(data["image"], images[i])
         np.testing.assert_array_equal(data["label"], labels[i])
         num_iter += 1
     assert num_iter == 7291
+    assert num_different_pixels <= 3
 
     test_data = ds.USPSDataset(DATA_DIR, "test", num_samples=2007, shuffle=False)
     images, labels = load_usps(DATA_DIR, "test")
     num_iter = 0
     # in this example, each dictionary has keys "image" and "label"
+    num_different_pixels=0
     for i, data in enumerate(test_data.create_dict_iterator(num_epochs=1, output_numpy=True)):
         for m in range(16):
             for n in range(16):
@@ -92,10 +97,13 @@ def test_usps_content_check():
                     assert False
                 if (data["image"][m,n,0] != images[i][m,n,0]) and (data["image"][m,n,0] != images[i][m,n,0] + 1) and (data["image"][m,n,0] + 1 != images[i][m,n,0]):
                     assert False
+                if data["image"][m,n,0] != images[i][m,n,0]:
+                    num_different_pixels+=1
         # np.testing.assert_array_equal(data["image"], images[i])
         np.testing.assert_array_equal(data["label"], labels[i])
         num_iter += 1
     assert num_iter == 2007
+    assert num_different_pixels <= 3
 
 
 def test_usps_basic():
@@ -198,7 +206,7 @@ def test_usps_pk_sampler():
     """
     Test USPSDataset with PKSampler
     """
-    logger.info("Test MnistDataset Op with PKSampler")
+    logger.info("Test USPSDataset Op with PKSampler")
     golden = [0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4,
               5, 5, 5, 6, 6, 6, 7, 7, 7, 8, 8, 8, 9, 9, 9]
     sampler = ds.PKSampler(3)
@@ -258,7 +266,7 @@ def test_usps_exception():
     """
     Test error cases for USPSDataset
     """
-    logger.info("Test error cases for MnistDataset")
+    logger.info("Test error cases for USPSDataset")
     error_msg_1 = "sampler and shuffle cannot be specified at the same time"
     with pytest.raises(RuntimeError, match=error_msg_1):
         ds.USPSDataset(DATA_DIR, "train", shuffle=False, sampler=ds.PKSampler(3))
@@ -306,32 +314,30 @@ def test_usps_exception():
         ds.USPSDataset(DATA_DIR, "train", num_shards=2, shard_id="0")
         ds.USPSDataset(DATA_DIR, "test", num_shards=2, shard_id="0")
 
-    # def exception_func(item):
-    #     raise Exception("Error occur!")
-    #
-    # error_msg_8 = "The corresponding data files"
-    # with pytest.raises(RuntimeError, match=error_msg_8):
-    #     train_data = ds.USPSDataset(DATA_DIR, "train")
-    #     train_data = train_data.map(operations=exception_func, input_columns=["image"], num_parallel_workers=1)
-    #     for _ in train_data.__iter__():
-    #         pass
-    #     test_data = ds.USPSDataset(DATA_DIR, "test")
-    #     test_data = test_data.map(operations=exception_func, input_columns=["image"], num_parallel_workers=1)
-    #     for _ in test_data.__iter__():
-    #         pass
-    #
-    # with pytest.raises(RuntimeError, match=error_msg_8):
-    #     train_data = ds.USPSDataset(DATA_DIR, "train")
-    #     train_data = train_data.map(operations=vision.Decode(), input_columns=["image"], num_parallel_workers=1)
-    #     train_data = train_data.map(operations=exception_func, input_columns=["image"], num_parallel_workers=1)
-    #     for _ in train_data.__iter__():
-    #         pass
-    #
-    #     test_data = ds.USPSDataset(DATA_DIR, "test")
-    #     test_data = test_data.map(operations=vision.Decode(), input_columns=["image"], num_parallel_workers=1)
-    #     test_data = test_data.map(operations=exception_func, input_columns=["image"], num_parallel_workers=1)
-    #     for _ in test_data.__iter__():
-    #         pass
+    def exception_func(item):
+        raise Exception("Error occur!")
+
+    error_msg_8 = "The corresponding data files"
+    with pytest.raises(RuntimeError, match=error_msg_8):
+        train_data = ds.USPSDataset(DATA_DIR, "train")
+        train_data = train_data.map(operations=exception_func, input_columns=["image"], num_parallel_workers=1)
+        for _ in train_data.__iter__():
+            pass
+        test_data = ds.USPSDataset(DATA_DIR, "test")
+        test_data = test_data.map(operations=exception_func, input_columns=["image"], num_parallel_workers=1)
+        for _ in test_data.__iter__():
+            pass
+
+    with pytest.raises(RuntimeError, match=error_msg_8):
+        train_data = ds.USPSDataset(DATA_DIR, "train")
+        train_data = train_data.map(operations=vision.Decode(), input_columns=["image"], num_parallel_workers=1)
+        for _ in train_data.__iter__():
+            pass
+
+        test_data = ds.USPSDataset(DATA_DIR, "test")
+        test_data = test_data.map(operations=vision.Decode(), input_columns=["image"], num_parallel_workers=1)
+        for _ in test_data.__iter__():
+            pass
 
     # with pytest.raises(RuntimeError, match=error_msg_8):
     #     train_data = ds.USPSDataset(DATA_DIR, "train")
@@ -419,7 +425,7 @@ def test_usps_usage():
     assert "usage is not within the valid set of ['train', 'test']" in test_config("invalid")
     assert "Argument usage with value ['list'] is not of type [<class 'str'>]" in test_config(["list"])
 
-    # change this directory to the folder that contains all mnist files
+    # change this directory to the folder that contains all USPS files
     all_files_path = None
     # the following tests on the entire datasets
     if all_files_path is not None:
