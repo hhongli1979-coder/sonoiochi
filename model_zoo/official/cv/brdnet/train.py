@@ -30,33 +30,41 @@ from mindspore.communication.management import init, get_rank, get_group_size
 
 from src.logger import get_logger
 from src.dataset import create_BRDNetDataset
-from src.models import BRDNet,BRDWithLossCell
+from src.models import BRDNet,BRDWithLossCell,TrainingWrapper
 
 
 ## Params
 parser = argparse.ArgumentParser()
 
 parser.add_argument('--batch_size', default=32, type=int, help='batch size') 
-parser.add_argument('--train_data', default='../dataset/waterloo5050step40colorimage/', type=str, help='path of train data')
-parser.add_argument('--sigma',default = 15, type =int,help='noise level')
-parser.add_argument('--channel',default = 3, type =int,help='image channel, 3 for color, 1 for gray')
+parser.add_argument('--train_data', default='../dataset/waterloo5050step40colorimage/'
+                    , type=str, help='path of train data')
+parser.add_argument('--sigma', default=75, type=int, help='noise level')
+parser.add_argument('--channel', default=3, type=int
+                    , help='image channel, 3 for color, 1 for gray')
 parser.add_argument('--epoch', default=50, type=int, help='number of train epoches')
 parser.add_argument('--lr', default=1e-3, type=float, help='initial learning rate for Adam')
 parser.add_argument('--save_every', default=1, type=int, help='save model at every x epoches') 
 parser.add_argument('--pretrain', default=None, type=str, help='path of pre-trained model')
-parser.add_argument('--use_modelarts', type=bool, default=False, help='when set True, we should load dataset from obs with moxing')
-parser.add_argument('--train_url', type=str, default='train_url/',help='needed by modelarts, but we donot use it because the name is ambiguous')
-parser.add_argument('--data_url', type=str, default='data_url/',help='needed by modelarts, but we donot use it because the name is ambiguous')
-parser.add_argument('--output_path', type=str, default='./output/',help='output_path,when use_modelarts is set True, it will be cache/output/')
-parser.add_argument('--outer_path', type=str, default='s3://output/',help='obs path,to store e.g ckpt files ')
+parser.add_argument('--use_modelarts', type=int, default=0
+                    , help='1 for True, 0 for False; when set True, we should load dataset from obs with moxing')
+parser.add_argument('--train_url', type=str, default='train_url/'
+                    , help='needed by modelarts, but we donot use it because the name is ambiguous')
+parser.add_argument('--data_url', type=str, default='data_url/'
+                    , help='needed by modelarts, but we donot use it because the name is ambiguous')
+parser.add_argument('--output_path', type=str, default='./output/'
+                    , help='output_path,when use_modelarts is set True, it will be cache/output/')
+parser.add_argument('--outer_path', type=str, default='s3://output/'
+                    , help='obs path,to store e.g ckpt files ')
 
-parser.add_argument('--device_target', type=str, default='Ascend',
-                    help='device where the code will be implemented. (Default: Ascend)')
+parser.add_argument('--device_target', type=str, default='Ascend'
+                    , help='device where the code will be implemented. (Default: Ascend)')
 parser.add_argument('--is_distributed', type=int, default=0, help='if multi device')
 parser.add_argument('--rank', type=int, default=0, help='local rank of distributed')
 parser.add_argument('--group_size', type=int, default=1, help='world size of distributed')
 parser.add_argument('--is_save_on_master', type=int, default=1, help='save ckpt on master or all rank')
-parser.add_argument('--ckpt_save_max', type=int, default=5, help='Maximum number of checkpoint files can be saved. Default: 5.')
+parser.add_argument('--ckpt_save_max', type=int, default=5
+                    , help='Maximum number of checkpoint files can be saved. Default: 5.')
 
 set_seed(1)
 args = parser.parse_args()
@@ -69,12 +77,12 @@ if not args.use_modelarts and not os.path.exists(save_dir):
 def get_lr(steps_per_epoch, max_epoch, init_lr):
     lr_each_step = []    
     while max_epoch>0:
-        tem = 25 if max_epoch>25 else max_epoch
+        tem = min(30, max_epoch)
         for i in range(steps_per_epoch*tem):
             lr_each_step.append(init_lr)
         max_epoch -= tem
-        init_lr/=2    
-    return Tensor(lr_each_step, mindspore.float32)
+        init_lr/=10
+    return lr_each_step
 
 
 device_id = int(os.getenv('DEVICE_ID', '0'))
@@ -118,7 +126,8 @@ def train():
         args.logger.info("copying traindata finished....")
         args.train_data = 'cache/dataset/'  # the args.train_data must end by '/'
         
-    dataset,  batch_num= create_BRDNetDataset(args.train_data, args.sigma, args.channel, args.batch_size,args.group_size, args.rank,shuffle=True)
+    dataset, batch_num= create_BRDNetDataset(args.train_data, args.sigma, \
+                        args.channel, args.batch_size,args.group_size, args.rank,shuffle=True)
     
     args.steps_per_epoch = int(batch_num / args.batch_size / args.group_size)   
     
@@ -141,15 +150,18 @@ def train():
     model.set_train()
     
     lr_list = get_lr(args.steps_per_epoch, args.epoch, args.lr)
-    optimizer = nn.Adam(params=model.trainable_params(), learning_rate=lr_list)
+    optimizer = nn.Adam(params=model.trainable_params(), learning_rate=Tensor(lr_list, mindspore.float32))
+    model = TrainingWrapper(model,optimizer)
     
-    model = Model(model, optimizer=optimizer, amp_level="O3")
+    model = Model(model, amp_level="O3")
     
     # define callbacks
-    time_cb = TimeMonitor(data_size=batch_num)
-    loss_cb = LossMonitor(per_print_times=10)    
-    callbacks = [time_cb, loss_cb]
-    
+    if args.rank==0:    
+        time_cb = TimeMonitor(data_size=batch_num)
+        loss_cb = LossMonitor(per_print_times=10)    
+        callbacks = [time_cb, loss_cb]
+    else:
+        callbacks=None
     if args.rank_save_ckpt_flag:
         ckpt_max_num = args.epoch * args.steps_per_epoch // args.steps_per_epoch
         ckpt_config = CheckpointConfig(save_checkpoint_steps=args.steps_per_epoch*args.save_every,

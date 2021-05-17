@@ -36,22 +36,27 @@ from src.models import BRDNet
 ## Params
 parser = argparse.ArgumentParser()
 
-parser.add_argument('--batch_size', default=20, type=int, help='batch size') 
-parser.add_argument('--train_data', default='../dataset/waterloo5050step40colorimage/', type=str, help='path of train data') 
-parser.add_argument('--test_dir', default='./Test/Kodak24/', type=str, help='directory of test dataset')
+parser.add_argument('--batch_size', default=20, type=int, help='batch size')
+parser.add_argument('--train_data', default='', type=str, help='path of train data')
+parser.add_argument('--test_dir', default='./Test/Kodak24/'
+                    , type=str, help='directory of test dataset')
 parser.add_argument('--sigma',default = 15, type =int,help='noise level')
-parser.add_argument('--channel',default = 3, type =int,help='image channel, 3 for color, 1 for gray')
+parser.add_argument('--channel',default = 3, type =int
+                    , help='image channel, 3 for color, 1 for gray')
 parser.add_argument('--epoch', default=50, type=int, help='number of train epoches')
 parser.add_argument('--lr', default=1e-3, type=float, help='initial learning rate for Adam')
 parser.add_argument('--save_every', default=1, type=int, help='save model at every x epoches') 
 parser.add_argument('--pretrain', default=None, type=str, help='path of pre-trained model')
-parser.add_argument('--only_test', default=False, type=bool, help='train and test or only test')
-parser.add_argument('--eval_while_train', type=bool, default=True, help='every epoch one train one eval')
-parser.add_argument('--use_modelarts', type=bool, default=False, help='when set True, we should load dataset from obs with moxing')
-parser.add_argument('--train_url', type=str, default='train_url/',help='needed by modelarts, but we donot use it because the name is ambiguous')
-parser.add_argument('--data_url', type=str, default='data_url/',help='needed by modelarts, but we donot use it because the name is ambiguous')
-parser.add_argument('--output_path', type=str, default='./output/',help='output_path,when use_modelarts is set True, it will be cache/output/')
-parser.add_argument('--outer_path', type=str, default='s3://output/',help='obs path,to store e.g ckpt files ')
+parser.add_argument('--use_modelarts', type=int, default=0
+                    , help='1 for True, 0 for False;when set True, we should load dataset from obs with moxing')
+parser.add_argument('--train_url', type=str, default='train_url/'
+                    , help='needed by modelarts, but we donot use it because the name is ambiguous')
+parser.add_argument('--data_url', type=str, default='data_url/'
+                    , help='needed by modelarts, but we donot use it because the name is ambiguous')
+parser.add_argument('--output_path', type=str, default='./output/'
+                    , help='output_path,when use_modelarts is set True, it will be cache/output/')
+parser.add_argument('--outer_path', type=str, default='s3://output/'
+                    , help='obs path,to store e.g ckpt files ')
 
 parser.add_argument('--device_target', type=str, default='Ascend',
                     help='device where the code will be implemented. (Default: Ascend)')
@@ -59,7 +64,8 @@ parser.add_argument('--is_distributed', type=int, default=0, help='if multi devi
 parser.add_argument('--rank', type=int, default=0, help='local rank of distributed')
 parser.add_argument('--group_size', type=int, default=1, help='world size of distributed')
 parser.add_argument('--is_save_on_master', type=int, default=1, help='save ckpt on master or all rank')
-parser.add_argument('--ckpt_save_max', type=int, default=5, help='Maximum number of checkpoint files can be saved. Default: 5.')
+parser.add_argument('--ckpt_save_max', type=int, default=5
+                    , help='Maximum number of checkpoint files can be saved. Default: 5.')
 parser.add_argument('--log_interval', type=int, default=10, help='Logging interval steps. Default: 10')
 
 set_seed(1)
@@ -131,7 +137,9 @@ def test(model_path):
         filename = file.split('/')[-1].split('.')[0]    # get the name of image file
         name.append(filename)
         
-        if not args.use_modelarts:# inner the operation 'Image.save', it will first check the file existence of same name, that is not allowed on modelarts
+        if not args.use_modelarts:
+            # inner the operation 'Image.save', it will first check the file \
+            # existence of same name, that is not allowed on modelarts
             img_test=cast(img_test*255,mindspore.uint8).asnumpy()
             img_test=img_test.squeeze(0).transpose((1, 2, 0)) #turn into HWC to save as an image
             img_test = Image.fromarray(img_test)
@@ -182,9 +190,5 @@ if __name__ == '__main__':
         args.logger.info("copying files from cache to obs....")
         mox.file.copy_parallel(save_dir, args.outer_path)
         args.logger.info("copying finished....")
-
-
-
-
 
 

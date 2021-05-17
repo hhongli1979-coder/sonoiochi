@@ -71,6 +71,3 @@ def create_BRDNetDataset(data_path, sigma, channel, batch_size, device_num, rank
     return data_set, dataset_len
     
     
-    
-    
-    
