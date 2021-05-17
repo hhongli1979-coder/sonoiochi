@@ -34,20 +34,12 @@ AbstractBasePtrList StackFrame::GenerateArgsAbsList(const AnalysisEnginePtr &eng
 }
 
 StackFramePtr StackFrame::DoJump(const AnalysisEnginePtr &engine, const CNodePtr current_cnode,
-                                 const FuncGraphAbstractClosurePtr &graph_func) {
-  // Get the evaluator for func graph.
-  auto evaluator = engine->GetEvaluatorFor(graph_func);
-  auto fg_evaluator = dyn_cast<BaseFuncGraphEvaluator>(evaluator);
-  if (fg_evaluator == nullptr) {
-    MS_LOG(EXCEPTION) << "Evaluator should be a BaseGraphEvaluator, but got " << evaluator->ToString();
-  }
-  fg_evaluator->set_context(current_context_);
-
+                                 const BaseFuncGraphEvaluatorPtr &evaluator, const AnalysisContextPtr &parent_context) {
   // Evaluate the inputs firstly. Build arguments for the func graph.
   AbstractBasePtrList args_abs_list = GenerateArgsAbsList(engine, evaluator, current_cnode);
 
   // Generate func graph with arguments.
-  auto fg = fg_evaluator->GetFuncGraph(engine, args_abs_list);
+  auto fg = evaluator->GetFuncGraph(engine, args_abs_list);
   MS_EXCEPTION_IF_NULL(fg);
   std::size_t nargs = fg->parameters().size();
   if (args_abs_list.size() != nargs) {
@@ -59,10 +51,9 @@ StackFramePtr StackFrame::DoJump(const AnalysisEnginePtr &engine, const CNodePtr
   MS_LOG(DEBUG) << "current_node: " << current_cnode->DebugString() << ", fg: " << fg->ToString()
                 << ", current_context_: " << current_context_->ToString();
 
-  // Find parent context and create new context.
-  auto branch_fg = graph_func->func_graph();
-  auto parent_context = graph_func->context()->FindParentContext(branch_fg);
+  // Create new context from parent context.
   auto new_context = parent_context->NewFuncGraphContext(fg, args_abs_list);
+
   // Evaluate the parameters with new context.
   for (size_t i = 0; i < nargs; i++) {
     const auto &arg_abs = args_abs_list[i];
@@ -72,7 +63,7 @@ StackFramePtr StackFrame::DoJump(const AnalysisEnginePtr &engine, const CNodePtr
   }
 
   // Create a new stack frame and set arguments for it.
-  auto new_stack_frame = std::make_shared<StackFrame>(fg_evaluator, fg, new_context, current_context());
+  auto new_stack_frame = std::make_shared<StackFrame>(evaluator, fg, new_context, current_context());
   new_stack_frame->set_args_abs_list(std::move(args_abs_list));
   return new_stack_frame;
 }
@@ -83,15 +74,33 @@ StackFramePtr StackFrame::Jump(const AnalysisEnginePtr &engine) {
   if (!current_node->isa<CNode>()) {
     return nullptr;
   }
+
   auto cnode = current_node->cast<CNodePtr>();
   auto maybe_func = engine->GetCNodeOperatorAbstract(cnode, current_context_);
-  auto graph_func = dyn_cast<FuncGraphAbstractClosure>(maybe_func);  // Not handle MetaFuncGraphAbstractClosure by now.
-  if (graph_func == nullptr) {
-    return nullptr;  // Not call FuncGraph.
+  AnalysisContextPtr parent_context = nullptr;
+  auto func_graph_abs = dyn_cast<FuncGraphAbstractClosure>(maybe_func);
+  if (func_graph_abs != nullptr) {
+    // Find parent context for FuncGraphAbstractClosure.
+    auto branch_fg = func_graph_abs->func_graph();
+    parent_context = func_graph_abs->context()->FindParentContext(branch_fg);
+  } else if (maybe_func->isa<MetaFuncGraphAbstractClosure>()) {
+    // Or create DummyContext for MetaFuncGraphAbstractClosure.
+    parent_context = AnalysisContext::DummyContext();
+  } else {
+    // Not call FuncGraph or MetaFuncGraph.
+    return nullptr;
   }
 
-  // It's FuncGraph Call.
-  return DoJump(engine, cnode, graph_func);
+  // Get the evaluator for FuncGraph or MetaFuncGraph. `maybe_func` is definitely a AbstractFunction.
+  auto evaluator = engine->GetEvaluatorFor(dyn_cast<AbstractFunction>(maybe_func));
+  auto fg_evaluator = dyn_cast<BaseFuncGraphEvaluator>(evaluator);
+  if (fg_evaluator == nullptr) {
+    MS_LOG(EXCEPTION) << "Evaluator should be a BaseGraphEvaluator, but got " << evaluator->ToString();
+  }
+  fg_evaluator->set_context(current_context_);
+
+  // Do jump for FuncGraph Call or MetaFuncGraph Call.
+  return DoJump(engine, cnode, fg_evaluator, parent_context);
 }
 
 EvalResultPtr StackFrame::Step(const AnalysisEnginePtr &engine) {
