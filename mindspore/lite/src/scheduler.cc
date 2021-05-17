@@ -77,7 +77,8 @@ int Scheduler::Schedule(std::vector<kernel::LiteKernel *> *dst_kernels) {
   }
 
 #ifdef SUBGRAPH_SPLIT
-  auto search_sub_graph = SearchSubGraph(context_, src_model_, this->graph_output_node_indexes_);
+  auto search_sub_graph =
+    SearchSubGraph(context_, src_model_, src_tensors_, &op_parameters_, graph_output_node_indexes_);
   search_sub_graph.SubGraphSplitByOutput();
 #endif
 
@@ -485,7 +486,7 @@ kernel::LiteKernel *Scheduler::FindBackendKernel(const std::vector<Tensor *> &in
   }
   kernel::KernelKey desc{kCPU, data_type, static_cast<schema::PrimitiveType>(op_parameter->type_)};
 #ifdef SUPPORT_GPU
-  //  if (node->device_type_ == DT_GPU || node->device_type_ == DEFAULT) {
+  //  if (node->device_type_ == DT_GPU || node->device_type_ == -1) {
   status = FindGpuKernel(in_tensors, out_tensors, op_parameter, desc, &kernel);
   if (status == RET_OK) {
     return kernel;
@@ -505,7 +506,7 @@ kernel::LiteKernel *Scheduler::FindBackendKernel(const std::vector<Tensor *> &in
 //  }
 #endif
 #ifdef SUPPORT_NPU
-  //  if (node->device_type_ == DT_NPU || node->device_type_ == DEFAULT) {
+  //  if (node->device_type_ == DT_NPU || node->device_type_ == -1) {
   status = FindNpuKernel(in_tensors, out_tensors, op_parameter, desc, &kernel);
   if (status == RET_OK) {
     return kernel;
@@ -572,7 +573,7 @@ kernel::LiteKernel *Scheduler::SchedulePartialToKernel(const lite::Model::Node *
   std::vector<kernel::LiteKernel *> sub_kernels;
   std::vector<lite::Tensor *> in_tensors;
   std::vector<lite::Tensor *> out_tensors;
-  auto ret = ScheduleSubGraphToKernels(sub_graph_index, &sub_kernels, &in_tensors, &out_tensors, kNumberTypeFloat32);
+  auto ret = ScheduleSubGraphToKernels(sub_graph_index, &sub_kernels, &in_tensors, &out_tensors);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Schedule partial failed, name: " << src_node->name_;
     return nullptr;
@@ -867,6 +868,9 @@ kernel::SubGraphKernel *Scheduler::CreateSubGraphKernel(const std::vector<kernel
       MS_LOG(ERROR) << "FP16 subgraph new failed.";
       delete innerkernel;
       return nullptr;
+    }
+    for (auto out_tensor : output_tensors) {
+      out_tensor->set_data_type(kNumberTypeFloat16);
     }
     return sub_kernel;
 #else

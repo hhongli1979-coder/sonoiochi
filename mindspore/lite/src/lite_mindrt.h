@@ -37,12 +37,15 @@ const constexpr int kSwitchFalsePartialInputIndex = 2;
 
 class LiteOpActor : public OpActor<lite::Tensor> {
  public:
-  explicit LiteOpActor(kernel::LiteKernel *kernel) : OpActor<lite::Tensor>(kernel->name()), kernel_(kernel) {}
+  explicit LiteOpActor(kernel::LiteKernel *kernel) : OpActor<lite::Tensor>(kernel->name()), kernel_(kernel) {
+    inputs_data_.resize(kernel->in_tensors().size());
+  }
   ~LiteOpActor() override = default;
   void RunOpData(OpDataPtr<Tensor> inputs, OpContext<Tensor> *context = nullptr) override {
     auto op_uuid = context->sequential_num_;
     input_op_datas_[op_uuid].push_back(inputs);
-    inputs_data_.push_back(inputs->data_);
+    inputs_data_[inputs.get()->index_] = inputs.get()->data_;
+
     if (input_op_datas_[op_uuid].size() < kernel_->in_tensors().size()) {
       return;
     }
@@ -75,7 +78,6 @@ class LiteOpActor : public OpActor<lite::Tensor> {
       return;
     }
     input_op_datas_.erase(op_uuid);
-    inputs_data_.clear();
     AsyncOutput(context);
 
     BindThreads(static_cast<const lite::InnerContext *>(kernel_->Context())->thread_pool_, false, cpu_bind_mode);
@@ -86,20 +88,10 @@ class LiteOpActor : public OpActor<lite::Tensor> {
     }
   }
   int CastTensorData(Tensor *dst, Tensor *src);
-  void Init() override {
-    auto ret = CompileArrow();
-    if (ret != RET_OK) {
-      MS_LOG(ERROR) << "CompileArrow failed, name: " << kernel_->name();
-      // do not support return error
-    }
 
-    ret = PrepareOutputData();
-    if (ret != RET_OK) {
-      MS_LOG(ERROR) << "PrepareOutputData failed, name: " << kernel_->name();
-      // do not support return error
-    }
-  }
   virtual int CompileArrow();
+  int LiteActorInit(std::vector<std::shared_ptr<LiteOpActor>> *actors);
+
   int RunKernel(const KernelCallBack &before, const KernelCallBack &after) {
     auto ret = kernel_->Execute(before, after);
     if (RET_OK != ret) {
@@ -225,7 +217,7 @@ class LiteSwitchOpActor : public LiteOpActor {
   std::vector<OpDataPtr<Tensor>> false_branch_outputs_data_;
 };
 
-int MindrtInit();
+int MindrtInit(bool subgraph_split = false);
 void MindrtTerminate(const std::vector<std::shared_ptr<LiteOpActor>> &);
 
 std::vector<std::shared_ptr<LiteOpActor>> CreateOpActor(const std::vector<kernel::LiteKernel *> &kernels);
