@@ -75,32 +75,29 @@ class Tensor(Tensor_):
         >>> assert t3.dtype == ms.float32
     """
 
-    def __init__(self, input_data=None, dtype=None, shape=None, init=None):
+    def __init__(self, input_data=None, dtype=None, shape=None, init=None, check=True):
         self.init_finished = False
-        # If input data is numpy number, convert it to np array
-        if isinstance(input_data, np_types):
-            input_data = np.array(input_data)
-
-        if isinstance(shape, numbers.Number):
-            shape = (shape,)
-
-        _check_tensor_input(input_data, dtype, shape, init)
+        if check:
+            _check_tensor_input(input_data, dtype, shape, init)
 
         # If input_data is tuple/list/numpy.ndarray, it's support in check_type method.
         if init is None:
-            validator.check_value_type('input_data', input_data, (Tensor_, np.ndarray, list, tuple, float, int, bool),
-                                       'Tensor')
-            valid_dtypes = (np.int8, np.int16, np.int32, np.int64, np.uint8, np.uint16, np.uint32, np.uint64,
-                            np.float16, np.float32, np.float64, np.bool_)
-            if isinstance(input_data, np.ndarray) and input_data.dtype not in valid_dtypes:
-                raise TypeError(f"For Tensor, the input_data is a numpy array, "
-                                f"but it's data type: {input_data.dtype} is not in supported list:\
-                                {list(i.__name__ for i in valid_dtypes)}.")
-            if isinstance(input_data, (tuple, list)):
-                if np.array(input_data).dtype not in valid_dtypes:
-                    raise TypeError(f"For Tensor, the input_data is {input_data} that contain unsupported element.")
-            if dtype is not None:
-                validator.check_type_name('dtype', dtype, mstype.number_type + (mstype.bool_,), "Tensor")
+            if isinstance(input_data, np_types):
+                input_data = np.array(input_data)
+            if check:
+                validator.check_value_type('input_data', input_data,
+                                           (Tensor_, np.ndarray, list, tuple, float, int, bool), 'Tensor')
+                valid_dtypes = (np.int8, np.int16, np.int32, np.int64, np.uint8, np.uint16, np.uint32, np.uint64,
+                                np.float16, np.float32, np.float64, np.bool_)
+                if isinstance(input_data, np.ndarray) and input_data.dtype not in valid_dtypes:
+                    raise TypeError(f"For Tensor, the input_data is a numpy array, "
+                                    f"but it's data type: {input_data.dtype} is not in supported list:\
+                                    {list(i.__name__ for i in valid_dtypes)}.")
+                if isinstance(input_data, (tuple, list)):
+                    if np.array(input_data).dtype not in valid_dtypes:
+                        raise TypeError(f"For Tensor, the input_data is {input_data} that contain unsupported element.")
+                if dtype is not None:
+                    validator.check_type_name('dtype', dtype, mstype.number_type + (mstype.bool_,), "Tensor")
 
             if isinstance(input_data, np.ndarray) and (not input_data.flags['FORC']):
                 input_data = np.ascontiguousarray(input_data)
@@ -109,6 +106,8 @@ class Tensor(Tensor_):
             else:
                 Tensor_.__init__(self, input_data, dtype)
         else:
+            if isinstance(shape, numbers.Number):
+                shape = (shape,)
             Tensor_.__init__(self, dtype, shape)
         self._virtual_flag = False
         self.init = init
@@ -1939,6 +1938,13 @@ def _vm_compare(*args):
 
 def _check_tensor_input(input_data=None, dtype=None, shape=None, init=None):
     """Check the tensor input."""
+    # If input data is numpy number, convert it to np array
+    if isinstance(input_data, np_types):
+        input_data = np.array(input_data)
+
+    if isinstance(shape, numbers.Number):
+        shape = (shape,)
+
     if input_data is not None and shape is not None:
         raise ValueError("If input_data is available, shape doesn't need to be set")
 
