@@ -95,7 +95,7 @@ Ascend训练：生成[RANK_TABLE_FILE](https://gitee.com/mindspore/mindspore/tre
 
 ### 脚本及样例代码
 
-```bash
+```python
 ├── model_zoo
     ├── README.md                              // 所有模型的说明文件
     ├── brdnet        
@@ -146,14 +146,14 @@ train.py 中的主要参数如下:
 
 - Ascend处理器环境运行
 
-  ```bash
+  ```python
   #通过 python 命令行运行单卡训练脚本。 请注意 train_data 需要以"/"结尾
   python train.py \
   --train_data=xxx/dataset/waterloo5050step40colorimage/ \
   --sigma=75 \
---channel=3 \
+  --channel=3 \
   --batch_size=32 \
---lr=0.001 \
+  --lr=0.001 \
   --use_modelarts=0 \
   --output_path=./output/ \
   --is_distributed=0 \
@@ -170,7 +170,7 @@ train.py 中的主要参数如下:
   
   单卡运行时每个 epoch 预计耗时 28分44秒。
 
-  ```
+  ```python
   2021-05-16 20:12:17,888:INFO:Args:
   2021-05-16 20:12:17,888:INFO:--> batch_size: 32
   2021-05-16 20:12:17,888:INFO:--> train_data: ../dataset/waterloo5050step40colorimage/
@@ -203,7 +203,7 @@ train.py 中的主要参数如下:
   
   注意：当 train.py 中使用 model.train() 的方式进行训练时，不会以如下方式每 10 个 step 打印一次日志，而是每一个 epoch打印一次。
   
-  ```bash
+  ```python
   # grep "loss:" log.txt
   2021-04-29 22:37:48,885:INFO:epoch[0], iter[0], loss:20284.996094, 2.25 imgs/sec, lr:0.001
   2021-04-29 22:37:49,236:INFO:epoch[0], iter[10], loss:18590.862109, 7294.98 imgs/sec, lr:0.001
@@ -227,7 +227,6 @@ train.py 中的主要参数如下:
   2021-04-29 22:37:55,526:INFO:epoch[0], iter[190], loss:1804.749194, 7345.70 imgs/sec, lr:0.001
   ...
   ```
-  
 
 ### 评估过程
 
@@ -237,7 +236,7 @@ train.py 中的主要参数如下:
 
 - Ascend处理器环境运行
 
-  ```bash
+  ```python
   python eval.py \
   --test_dir=./Test/CBSD68/ \
   --sigma=15 \
@@ -248,7 +247,7 @@ train.py 中的主要参数如下:
   --is_distributed=0 > log.txt 2>&1 &
   ```
 
-  ```
+  ```python
   2021-05-17 13:40:45,909:INFO:Start to test on ./Test/CBSD68/
   2021-05-17 13:40:46,447:INFO:load test weights from channel_3_sigma_15_rank_0-50_227800.ckpt
   2021-05-17 13:41:52,164:INFO:Before denoise: Average PSNR_b = 24.62, SSIM_b = 0.56;After denoise: Average PSNR = 34.05, SSIM = 0.94
