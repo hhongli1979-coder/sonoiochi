@@ -343,7 +343,7 @@ void CPUSession::BuildKernel(const KernelGraph *kernel_graph) {
     try {
       cpu_kernel->Init(kernel_node);
     } catch (std::exception &e) {
-      MS_LOG(EXCEPTION) << e.what() << "\nTrace: " << trace::DumpSourceLines(kernel_node);
+      MS_LOG(EXCEPTION) << e.what() << "\n" << kernel_node->TraceInfo();
     }
     AnfAlgo::SetKernelMod(cpu_kernel, kernel_node.get());
     MS_LOG(INFO) << "Cpu build success operator[" << kernel_name << "].";

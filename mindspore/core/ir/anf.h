@@ -317,6 +317,8 @@ class CNode : public AnfNode, public EffectInfoHolder {
     set_kernel_info(node->kernel_info_ptr());
   }
 
+  std::string TraceInfo();
+
   void set_input_tensor_num(ssize_t input_tensor_num) { input_tensor_num_ = input_tensor_num; }
 
   // Is effect have been handled.

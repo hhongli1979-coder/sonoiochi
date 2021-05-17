@@ -91,13 +91,26 @@ bool TbeOpParallelBuild(const std::vector<AnfNodePtr> &anf_nodes) {
     std::string build_result;
     auto ret = build_manger->WaitOne(&task_id, &task_result, &build_result);
     if (!ret) {
-      MS_EXCEPTION(ArgumentError) << "Build Failed. wait one ret:" << ret << ", task id:" << task_id
-                                  << " trace: " << trace::DumpSourceLines(build_manger->GetAnfNodeByTaskID(task_id));
+      auto node = build_manger->GetAnfNodeByTaskID(task_id);
+      std::string err_msg;
+      if (node->isa<CNode>()) {
+        err_msg = node->cast<CNodePtr>()->TraceInfo();
+      } else {
+        err_msg = " trace: " + trace::DumpSourceLines(node);
+      }
+      MS_EXCEPTION(ArgumentError) << "Build Failed. wait one ret:" << ret << ", task id:" << task_id << "\n" << err_msg;
     }
 
     if (task_result != "Success") {
-      MS_EXCEPTION(ArgumentError) << "task compile Failed, task id:" << task_id << ", cause:" << task_result
-                                  << " trace: " << trace::DumpSourceLines(build_manger->GetAnfNodeByTaskID(task_id));
+      auto node = build_manger->GetAnfNodeByTaskID(task_id);
+      std::string err_msg;
+      if (node->isa<CNode>()) {
+        err_msg = node->cast<CNodePtr>()->TraceInfo();
+      } else {
+        err_msg = " trace: " + trace::DumpSourceLines(node);
+      }
+      MS_EXCEPTION(ArgumentError) << "task compile Failed, task id:" << task_id << ", cause:" << task_result << "\n"
+                                  << err_msg;
     }
     (void)build_manger->TaskFinishProcess(task_id, build_result);
   }

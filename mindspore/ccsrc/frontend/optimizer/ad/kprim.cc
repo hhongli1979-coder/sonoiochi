@@ -187,6 +187,7 @@ FuncGraphPtr KPrim::KPrimitive(const CNodePtr &cnode, const ValueNodePtr &value_
     for (auto &bprop_fg_cnode : bprop_fg_cnodes) {
       bprop_fg_cnode->set_primal_attrs(cnode->primal_attrs());
       bprop_fg_cnode->AddPrimalAttr(kPrimalAttrForwardNodeName, MakeValue(forward_node_primal_attr));
+      bprop_fg_cnode->AddPrimalAttr(kPrimalAttrForwardNodeTraceInfo, MakeValue(cnode->TraceInfo()));
     }
   }
 
