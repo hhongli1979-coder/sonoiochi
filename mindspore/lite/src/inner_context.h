@@ -20,6 +20,7 @@
 #include "include/context.h"
 #include "src/runtime/runtime_api.h"
 #include "src/runtime/allocator.h"
+#include "mindrt/src/thread/inter_threadpool.h"
 #ifdef SUPPORT_NPU
 #include "src/runtime/agent/npu/npu_manager.h"
 #endif
@@ -27,7 +28,7 @@
 namespace mindspore::lite {
 struct InnerContext : public Context {
  public:
-  struct ThreadPool *thread_pool_ = nullptr;
+  InterThreadPool *thread_pool_{nullptr};
 
  public:
   InnerContext() = default;
