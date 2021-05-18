@@ -13,13 +13,10 @@
 # limitations under the License.
 # ============================================================================
 """create_imagenet2012_label"""
+from model_zoo.official.cv.resnext50.src import config
 import os
 import json
-import argparse
-
-parser = argparse.ArgumentParser(description="resnet imagenet2012 label")
-parser.add_argument("--img_path", type=str, required=True, help="imagenet2012 file path.")
-args = parser.parse_args()
+from src.model_utils.config import config
 
 
 def create_label(file_path):
@@ -45,4 +42,4 @@ def create_label(file_path):
 
 
 if __name__ == '__main__':
-    create_label(args.img_path)
+    create_label(config.data_path)

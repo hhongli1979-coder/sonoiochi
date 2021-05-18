@@ -61,6 +61,35 @@ For FP16 operators, if the input data type is FP32, the backend of MindSpore wil
 - [MindSpore Tutorials](https://www.mindspore.cn/tutorial/training/en/master/index.html)
 - [MindSpore Python API](https://www.mindspore.cn/doc/api_python/en/master/index.html)
 
+If you want to run in modelarts, please check the official documentation of [modelarts](https://support.huaweicloud.com/modelarts/), and you can start training and evaluation as follows:
+
+```python
+# run distributed training on modelarts example
+# (1) First, Perform a or b.
+#       a. Set "enable_modelarts=True" on yaml file.
+#          Set other parameters on yaml file you need.
+#       b. Add "enable_modelarts=True" on the website UI interface.
+#          Add other parameters on the website UI interface.
+# (2) Set the config directory to "config_path=/The path of config in S3/"
+# (3) Set the code directory to "/path/resnext" on the website UI interface.
+# (4) Set the startup file to "train.py" on the website UI interface.
+# (5) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
+# (6) Create your job.
+
+# run evaluation on modelarts example
+# (1) Copy or upload your trained model to S3 bucket.
+# (2) Perform a or b.
+#       a. Set "checkpoint_file_path='/cache/checkpoint_path/model.ckpt'" on yaml file.
+#          Set "checkpoint_url=/The path of checkpoint in S3/" on yaml file.
+#       b. Add "checkpoint_file_path='/cache/checkpoint_path/model.ckpt'" on the website UI interface.
+#          Add "checkpoint_url=/The path of checkpoint in S3/" on the website UI interface.
+# (3) Set the config directory to "config_path=/The path of config in S3/"
+# (4) Set the code directory to "/path/unet" on the website UI interface.
+# (5) Set the startup file to "eval.py" on the website UI interface.
+# (6) Set the "Dataset path" and "Output file path" and "Job log path" to your path on the website UI interface.
+# (7) Create your job.
+```
+
 # [Script description](#contents)
 
 ## [Script and sample code](#contents)
@@ -79,6 +108,11 @@ For FP16 operators, if the input data type is FP32, the backend of MindSpore wil
     ├─backbone
       ├─_init_.py                     # initialize
       ├─resnet.py                     # resnext50 backbone
+      ├── model_utils
+      │   ├── config.py          ## parameter configuration
+      │   ├── device_adapter.py  ## device adapter
+      │   ├── local_adapter.py   ## local adapter
+      │   ├── moxing_adapter.py  ## moxing adapter
     ├─utils
       ├─_init_.py                     # initialize
       ├─cunstom_op.py                 # network operation
@@ -95,7 +129,8 @@ For FP16 operators, if the input data type is FP32, the backend of MindSpore wil
     ├─linear_warmup.py                # linear warmup learning rate
     ├─warmup_cosine_annealing.py      # learning rate each step
     ├─warmup_step_lr.py               # warmup step learning rate
-  ├─eval.py                           # eval net
+  ├──default_config.yaml        ## parameter configuration
+  ├──eval.py                           # eval net
   ├──train.py                         # train net
   ├──export.py                        # export mindir script
   ├──mindspore_hub_conf.py            #  mindspore hub interface
@@ -104,7 +139,7 @@ For FP16 operators, if the input data type is FP32, the backend of MindSpore wil
 
 ## [Script Parameters](#contents)
 
-Parameters for both training and evaluating can be set in config.py.
+Parameters for both training and evaluating can be set in default_config.yaml.
 
 ```config
 "image_height": '224,224'                 # image size

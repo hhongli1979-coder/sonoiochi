@@ -15,12 +15,12 @@
 """Eval"""
 import os
 import time
-import argparse
 import datetime
 import glob
 import numpy as np
 import mindspore.nn as nn
 
+from mindspore import log as logger
 from mindspore import Tensor, context
 from mindspore.context import ParallelMode
 from mindspore.communication.management import init, get_rank, get_group_size, release
@@ -33,8 +33,9 @@ from src.utils.auto_mixed_precision import auto_mixed_precision
 from src.utils.var_init import load_pretrain_model
 from src.image_classification import get_network
 from src.dataset import classification_dataset
-from src.config import config
-
+from src.model_utils.config import config
+from src.model_utils.moxing_adapter import moxing_wrapper
+from src.model_utils.device_adapter import get_device_id, get_device_num
 
 class ParameterReduce(nn.Cell):
     """ParameterReduce"""
@@ -48,54 +49,6 @@ class ParameterReduce(nn.Cell):
         out = x * one
         ret = self.reduce(out)
         return ret
-
-
-def parse_args(cloud_args=None):
-    """parse_args"""
-    parser = argparse.ArgumentParser('mindspore classification test')
-    parser.add_argument('--platform', type=str, default='Ascend', choices=('Ascend', 'GPU'), help='run platform')
-
-    # dataset related
-    parser.add_argument('--data_dir', type=str, default='/opt/npu/datasets/classification/val', help='eval data dir')
-    parser.add_argument('--per_batch_size', default=32, type=int, help='batch size for per npu')
-    # network related
-    parser.add_argument('--graph_ckpt', type=int, default=1, help='graph ckpt or feed ckpt')
-    parser.add_argument('--pretrained', default='', type=str, help='fully path of pretrained model to load. '
-                        'If it is a direction, it will test all ckpt')
-
-    # logging related
-    parser.add_argument('--log_path', type=str, default='outputs/', help='path to save log')
-    parser.add_argument('--is_distributed', type=int, default=0, help='if multi device')
-
-    # roma obs
-    parser.add_argument('--train_url', type=str, default="", help='train url')
-
-    args, _ = parser.parse_known_args()
-    args = merge_args(args, cloud_args)
-    args.image_size = config.image_size
-    args.num_classes = config.num_classes
-    args.rank = config.rank
-    args.group_size = config.group_size
-
-    args.image_size = list(map(int, args.image_size.split(',')))
-
-    # init distributed
-    if args.is_distributed:
-        if args.platform == "Ascend":
-            init()
-        elif args.platform == "GPU":
-            init("nccl")
-        args.rank = get_rank()
-        args.group_size = get_group_size()
-    else:
-        args.rank = 0
-        args.group_size = 1
-
-    args.outputs_dir = os.path.join(args.log_path,
-                                    datetime.datetime.now().strftime('%Y-%m-%d_time_%H_%M_%S'))
-
-    args.logger = get_logger(args.outputs_dir, args.rank)
-    return args
 
 
 def get_top5_acc(top5_arg, gt_class):
@@ -122,8 +75,8 @@ def merge_args(args, cloud_args):
 def get_result(args, model, top1_correct, top5_correct, img_tot):
     """calculate top1 and top5 value."""
     results = [[top1_correct], [top5_correct], [img_tot]]
-    args.logger.info('before results={}'.format(results))
-    if args.is_distributed:
+    logger.info('before results={}'.format(results))
+    if config.run_distributed:
         model_md5 = model.replace('/', '')
         tmp_dir = '/cache'
         if not os.path.exists(tmp_dir):
@@ -164,50 +117,52 @@ def get_result(args, model, top1_correct, top5_correct, img_tot):
     args.logger.info('after results={}'.format(results))
     return results
 
-
-def test(cloud_args=None):
-    """test"""
-    args = parse_args(cloud_args)
+@moxing_wrapper()
+def eval_net():
+    """eval_net"""
     context.set_context(mode=context.GRAPH_MODE, enable_auto_mixed_precision=True,
-                        device_target=args.platform, save_graphs=False)
+                        device_target=config.device_target, save_graphs=False)
     if os.getenv('DEVICE_ID', "not_set").isdigit():
         context.set_context(device_id=int(os.getenv('DEVICE_ID')))
 
     # init distributed
-    if args.is_distributed:
+    if config.run_distributed:
+        if config.device_target == "Ascend":
+            init()
+        elif config.device_target == "GPU":
+            init("nccl")
+        rank = get_device_id()
+        group_size = get_device_num()
         parallel_mode = ParallelMode.DATA_PARALLEL
-        context.set_auto_parallel_context(parallel_mode=parallel_mode, device_num=args.group_size,
+        context.set_auto_parallel_context(parallel_mode=parallel_mode, device_num=group_size,
                                           gradients_mean=True)
 
-    args.logger.save_args(args)
-
     # network
-    args.logger.important_info('start create network')
-    if os.path.isdir(args.pretrained):
-        models = list(glob.glob(os.path.join(args.pretrained, '*.ckpt')))
+    if os.path.isdir(config.pretrained):
+        models = list(glob.glob(os.path.join(config.pretrained, '*.ckpt')))
         print(models)
-        if args.graph_ckpt:
+        if config.graph_ckpt:
             f = lambda x: -1 * int(os.path.splitext(os.path.split(x)[-1])[0].split('-')[-1].split('_')[0])
         else:
             f = lambda x: -1 * int(os.path.splitext(os.path.split(x)[-1])[0].split('_')[-1])
-        args.models = sorted(models, key=f)
+        models = sorted(models, key=f)
     else:
-        args.models = [args.pretrained,]
+        models = [config.pretrained,]
 
-    for model in args.models:
-        de_dataset = classification_dataset(args.data_dir, image_size=args.image_size,
-                                            per_batch_size=args.per_batch_size,
-                                            max_epoch=1, rank=args.rank, group_size=args.group_size,
+    for model in models:
+        de_dataset = classification_dataset(config.data_path, image_size=config.image_size,
+                                            per_batch_size=config.per_batch_size,
+                                            max_epoch=1, rank=rank, group_size=group_size,
                                             mode='eval')
         eval_dataloader = de_dataset.create_tuple_iterator(output_numpy=True, num_epochs=1)
-        network = get_network(num_classes=args.num_classes, platform=args.platform)
+        network = get_network(num_classes=config.num_classes, platform=config.platform)
 
-        load_pretrain_model(model, network, args)
+        load_pretrain_model(model, network)
 
         img_tot = 0
         top1_correct = 0
         top5_correct = 0
-        if args.platform == "Ascend":
+        if config.device_target == "Ascend":
             network.to_float(mstype.float16)
         else:
             auto_mixed_precision(network)
@@ -224,28 +179,28 @@ def test(cloud_args=None):
             t1_correct = np.equal(top1_output, gt_classes).sum()
             top1_correct += t1_correct
             top5_correct += get_top5_acc(top5_output, gt_classes)
-            img_tot += args.per_batch_size
+            img_tot += config.per_batch_size
 
-            if args.rank == 0 and it == 0:
+            if rank == 0 and it == 0:
                 t_end = time.time()
                 it = 1
-        if args.rank == 0:
+        if rank == 0:
             time_used = time.time() - t_end
-            fps = (img_tot - args.per_batch_size) * args.group_size / time_used
-            args.logger.info('Inference Performance: {:.2f} img/sec'.format(fps))
-        results = get_result(args, model, top1_correct, top5_correct, img_tot)
+            fps = (img_tot - config.per_batch_size) * group_size / time_used
+            logger.info('Inference Performance: {:.2f} img/sec'.format(fps))
+        results = get_result(model, top1_correct, top5_correct, img_tot)
         top1_correct = results[0, 0]
         top5_correct = results[1, 0]
         img_tot = results[2, 0]
         acc1 = 100.0 * top1_correct / img_tot
         acc5 = 100.0 * top5_correct / img_tot
-        args.logger.info('after allreduce eval: top1_correct={}, tot={},'
+        logger.info('after allreduce eval: top1_correct={}, tot={},'
                          'acc={:.2f}%(TOP1)'.format(top1_correct, img_tot, acc1))
-        args.logger.info('after allreduce eval: top5_correct={}, tot={},'
+        logger.info('after allreduce eval: top5_correct={}, tot={},'
                          'acc={:.2f}%(TOP5)'.format(top5_correct, img_tot, acc5))
-    if args.is_distributed:
+    if config.run_distributed:
         release()
 
 
 if __name__ == "__main__":
-    test()
+    eval_net()

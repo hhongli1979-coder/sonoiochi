@@ -19,10 +19,10 @@ import argparse
 import datetime
 
 import mindspore.nn as nn
+from mindspore import log as logger
 from mindspore import Tensor, context
 from mindspore.context import ParallelMode
 from mindspore.nn.optim import Momentum
-from mindspore.communication.management import init, get_rank, get_group_size
 from mindspore.train.callback import ModelCheckpoint
 from mindspore.train.callback import CheckpointConfig, Callback
 from mindspore.train.model import Model
@@ -32,11 +32,13 @@ from mindspore.common import set_seed
 from src.dataset import classification_dataset
 from src.crossentropy import CrossEntropy
 from src.lr_generator import get_lr
-from src.utils.logging import get_logger
+
 from src.utils.optimizers__init__ import get_param_groups
 from src.utils.var_init import load_pretrain_model
 from src.image_classification import get_network
-from src.config import config
+from src.model_utils.config import config
+from src.model_utils.moxing_adapter import moxing_wrapper
+from src.model_utils.device_adapter import get_device_id, get_device_num
 
 set_seed(1)
 
@@ -54,32 +56,31 @@ class BuildTrainNetwork(nn.Cell):
 
 class ProgressMonitor(Callback):
     """monitor loss and time"""
-    def __init__(self, args):
+    def __init__(self):
         super(ProgressMonitor, self).__init__()
         self.me_epoch_start_time = 0
         self.me_epoch_start_step_num = 0
-        self.args = args
         self.ckpt_history = []
 
-    def begin(self, run_context):
-        self.args.logger.info('start network train...')
+    def begin(self):
+        logger.info('start network train...')
 
-    def epoch_begin(self, run_context):
+    def epoch_begin(self):
         pass
 
-    def epoch_end(self, run_context, *me_args):
+    def epoch_end(self, run_context):
         cb_params = run_context.original_args()
         me_step = cb_params.cur_step_num - 1
 
-        real_epoch = me_step // self.args.steps_per_epoch
+        real_epoch = me_step // steps_per_epoch
         time_used = time.time() - self.me_epoch_start_time
-        fps_mean = self.args.per_batch_size * (me_step-self.me_epoch_start_step_num) * self.args.group_size / time_used
-        self.args.logger.info('epoch[{}], iter[{}], loss:{}, mean_fps:{:.2f}'
-                              'imgs/sec'.format(real_epoch, me_step, cb_params.net_outputs, fps_mean))
+        fps_mean = config.per_batch_size * (me_step-self.me_epoch_start_step_num) * config.group_size / time_used
+        logger.info('epoch[{}], iter[{}], loss:{}, mean_fps:{:.2f}'
+                    'imgs/sec'.format(real_epoch, me_step, cb_params.net_outputs, fps_mean))
 
-        if self.args.rank_save_ckpt_flag:
+        if config.rank_save_ckpt_flag:
             import glob
-            ckpts = glob.glob(os.path.join(self.args.outputs_dir, '*.ckpt'))
+            ckpts = glob.glob(os.path.join(config.output_path, '*.ckpt'))
             for ckpt in ckpts:
                 ckpt_fn = os.path.basename(ckpt)
                 if not ckpt_fn.startswith('{}-'.format(self.args.rank)):
@@ -87,173 +88,91 @@ class ProgressMonitor(Callback):
                 if ckpt in self.ckpt_history:
                     continue
                 self.ckpt_history.append(ckpt)
-                self.args.logger.info('epoch[{}], iter[{}], loss:{}, ckpt:{},'
-                                      'ckpt_fn:{}'.format(real_epoch, me_step, cb_params.net_outputs, ckpt, ckpt_fn))
+                logger.info('epoch[{}], iter[{}], loss:{}, ckpt:{},'
+                            'ckpt_fn:{}'.format(real_epoch, me_step, cb_params.net_outputs, ckpt, ckpt_fn))
 
 
         self.me_epoch_start_step_num = me_step
         self.me_epoch_start_time = time.time()
 
-    def step_begin(self, run_context):
+    def step_begin(self):
         pass
 
-    def step_end(self, run_context, *me_args):
+    def step_end(self):
         pass
 
-    def end(self, run_context):
-        self.args.logger.info('end network train...')
+    def end(self):
+        logger.info('end network train...')
 
-
-def parse_args(cloud_args=None):
-    """parameters"""
-    parser = argparse.ArgumentParser('mindspore classification training')
-    parser.add_argument('--platform', type=str, default='Ascend', choices=('Ascend', 'GPU'), help='run platform')
-
-    # dataset related
-    parser.add_argument('--data_dir', type=str, default='', help='train data dir')
-    parser.add_argument('--per_batch_size', default=128, type=int, help='batch size for per gpu')
-    # network related
-    parser.add_argument('--pretrained', default='', type=str, help='model_path, local pretrained model to load')
-
-    # distributed related
-    parser.add_argument('--is_distributed', type=int, default=1, help='if multi device')
-    # roma obs
-    parser.add_argument('--train_url', type=str, default="", help='train url')
-
-    args, _ = parser.parse_known_args()
-    args = merge_args(args, cloud_args)
-    args.image_size = config.image_size
-    args.num_classes = config.num_classes
-    args.lr = config.lr
-    args.lr_scheduler = config.lr_scheduler
-    args.lr_epochs = config.lr_epochs
-    args.lr_gamma = config.lr_gamma
-    args.eta_min = config.eta_min
-    args.T_max = config.T_max
-    args.max_epoch = config.max_epoch
-    args.warmup_epochs = config.warmup_epochs
-    args.weight_decay = config.weight_decay
-    args.momentum = config.momentum
-    args.is_dynamic_loss_scale = config.is_dynamic_loss_scale
-    args.loss_scale = config.loss_scale
-    args.label_smooth = config.label_smooth
-    args.label_smooth_factor = config.label_smooth_factor
-    args.ckpt_interval = config.ckpt_interval
-    args.ckpt_save_max = config.ckpt_save_max
-    args.ckpt_path = config.ckpt_path
-    args.is_save_on_master = config.is_save_on_master
-    args.rank = config.rank
-    args.group_size = config.group_size
-    args.lr_epochs = list(map(int, args.lr_epochs.split(',')))
-    args.image_size = list(map(int, args.image_size.split(',')))
-
-    context.set_context(mode=context.GRAPH_MODE, enable_auto_mixed_precision=True,
-                        device_target=args.platform, save_graphs=False)
-    # init distributed
-    if args.is_distributed:
-        init()
-        args.rank = get_rank()
-        args.group_size = get_group_size()
-    else:
-        args.rank = 0
-        args.group_size = 1
-
-    if args.is_dynamic_loss_scale == 1:
-        args.loss_scale = 1  # for dynamic loss scale can not set loss scale in momentum opt
-
-    # select for master rank save ckpt or all rank save, compatible for model parallel
-    args.rank_save_ckpt_flag = 0
-    if args.is_save_on_master:
-        if args.rank == 0:
-            args.rank_save_ckpt_flag = 1
-    else:
-        args.rank_save_ckpt_flag = 1
-
-    # logger
-    args.outputs_dir = os.path.join(args.ckpt_path,
-                                    datetime.datetime.now().strftime('%Y-%m-%d_time_%H_%M_%S'))
-    args.logger = get_logger(args.outputs_dir, args.rank)
-    return args
-
-def merge_args(args, cloud_args):
-    """dictionary"""
-    args_dict = vars(args)
-    if isinstance(cloud_args, dict):
-        for key in cloud_args.keys():
-            val = cloud_args[key]
-            if key in args_dict and val:
-                arg_type = type(args_dict[key])
-                if arg_type is not type(None):
-                    val = arg_type(val)
-                args_dict[key] = val
-    return args
-
-
-def train(cloud_args=None):
+@moxing_wrapper()
+def train_net():
     """training process"""
-    args = parse_args(cloud_args)
     if os.getenv('DEVICE_ID', "not_set").isdigit():
         context.set_context(device_id=int(os.getenv('DEVICE_ID')))
 
     # init distributed
-    if args.is_distributed:
+    if config.run_distribute:
+        init()
+        rank = get_device_id()
+        group_size = get_device_num()
         parallel_mode = ParallelMode.DATA_PARALLEL
-        context.set_auto_parallel_context(parallel_mode=parallel_mode, device_num=args.group_size,
+        context.set_auto_parallel_context(parallel_mode=parallel_mode, device_num=group_size,
                                           gradients_mean=True)
+    else:
+        rank = 0
+        group_size = 1
     # dataloader
-    de_dataset = classification_dataset(args.data_dir, args.image_size,
-                                        args.per_batch_size, 1,
-                                        args.rank, args.group_size, num_parallel_workers=8)
+    de_dataset = classification_dataset(config.data_path, config.image_size,
+                                        config.per_batch_size, 1,
+                                        rank, group_size, num_parallel_workers=8)
     de_dataset.map_model = 4  # !!!important
-    args.steps_per_epoch = de_dataset.get_dataset_size()
-
-    args.logger.save_args(args)
+    steps_per_epoch = de_dataset.get_dataset_size()
 
     # network
-    args.logger.important_info('start create network')
+    logger.important_info('start create network')
     # get network and init
-    network = get_network(num_classes=args.num_classes, platform=args.platform)
+    network = get_network(num_classes=config.num_classes, platform=config.device_target)
 
-    load_pretrain_model(args.pretrained, network, args)
+    load_pretrain_model(config.pretrained, network)
 
     # lr scheduler
-    lr = get_lr(args)
+    lr = get_lr()
 
     # optimizer
     opt = Momentum(params=get_param_groups(network),
                    learning_rate=Tensor(lr),
-                   momentum=args.momentum,
-                   weight_decay=args.weight_decay,
-                   loss_scale=args.loss_scale)
+                   momentum=config.momentum,
+                   weight_decay=config.weight_decay,
+                   loss_scale=config.loss_scale)
 
 
     # loss
-    if not args.label_smooth:
-        args.label_smooth_factor = 0.0
-    loss = CrossEntropy(smooth_factor=args.label_smooth_factor, num_classes=args.num_classes)
+    if not config.label_smooth:
+        config.label_smooth_factor = 0.0
+    loss = CrossEntropy(smooth_factor=config.label_smooth_factor, num_classes=config.num_classes)
 
-    if args.is_dynamic_loss_scale == 1:
+    if config.is_dynamic_loss_scale == 1:
         loss_scale_manager = DynamicLossScaleManager(init_loss_scale=65536, scale_factor=2, scale_window=2000)
     else:
-        loss_scale_manager = FixedLossScaleManager(args.loss_scale, drop_overflow_update=False)
+        loss_scale_manager = FixedLossScaleManager(config.loss_scale, drop_overflow_update=False)
 
     model = Model(network, loss_fn=loss, optimizer=opt, loss_scale_manager=loss_scale_manager,
                   metrics={'acc'}, amp_level="O3")
 
     # checkpoint save
-    progress_cb = ProgressMonitor(args)
+    progress_cb = ProgressMonitor()
     callbacks = [progress_cb,]
-    if args.rank_save_ckpt_flag:
-        ckpt_config = CheckpointConfig(save_checkpoint_steps=args.ckpt_interval * args.steps_per_epoch,
-                                       keep_checkpoint_max=args.ckpt_save_max)
-        save_ckpt_path = os.path.join(args.outputs_dir, 'ckpt_' + str(args.rank) + '/')
+    if config.rank_save_ckpt_flag:
+        ckpt_config = CheckpointConfig(save_checkpoint_steps=config.ckpt_interval * steps_per_epoch,
+                                       keep_checkpoint_max=config.ckpt_save_max)
+        save_ckpt_path = os.path.join(config.checkpoint_path, 'ckpt_' + str(rank) + '/')
         ckpt_cb = ModelCheckpoint(config=ckpt_config,
                                   directory=save_ckpt_path,
-                                  prefix='{}'.format(args.rank))
+                                  prefix='{}'.format(rank))
         callbacks.append(ckpt_cb)
 
-    model.train(args.max_epoch, de_dataset, callbacks=callbacks, dataset_sink_mode=True)
+    model.train(config.max_epoch, de_dataset, callbacks=callbacks, dataset_sink_mode=True)
 
 
 if __name__ == "__main__":
-    train()
+    train_net()
