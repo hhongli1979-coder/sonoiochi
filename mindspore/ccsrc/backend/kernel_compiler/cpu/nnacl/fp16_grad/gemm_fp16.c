@@ -39,8 +39,8 @@ int MatSizeFp16(int row, int col, int round) {
 }
 
 int MatSizeTotalFp16(int row, int col, int deep, int stride) {
-#ifdef ENABLE_ARM32
-  const int num = C4NUM;
+#ifdef ENABLE_ARM64
+  const int num = C16NUM;
 #else
   const int num = C12NUM;
 #endif
