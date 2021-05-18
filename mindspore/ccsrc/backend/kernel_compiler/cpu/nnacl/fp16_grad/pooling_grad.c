@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -32,7 +32,7 @@ void AvgPoolingFp16Grad(const float16_t *input_ptr, float16_t *output_ptr, int c
   int output_h = pooling_param->output_h_;
 
   const float16_t kk = 1.0f / (float16_t)(win_h * win_w);
-#if ENABLE_ARM
+#if ENABLE_NEON
   const float16x4_t factor = vdup_n_f16(kk);
 #endif
   for (int ib = 0; ib < count; ib++) {
@@ -50,7 +50,7 @@ void AvgPoolingFp16Grad(const float16_t *input_ptr, float16_t *output_ptr, int c
         int ic = 0;
         for (; ic < channel - 4; ic += 4) {
           int idx = (yw + yh * output_w) * channel + ic;
-#ifdef ENABLE_ARM
+#ifdef ENABLE_NEON
           float16x4_t in = vld1_f16(inPtr + idx);
           float16x4_t delta = vmul_f16(in, factor);
 #else
@@ -61,7 +61,7 @@ void AvgPoolingFp16Grad(const float16_t *input_ptr, float16_t *output_ptr, int c
             int xh = yh * stride_h + kh - pad_h;
             for (int kw = kw_s; kw < kw_e; kw++) {
               int xw = yw * stride_w + kw - pad_w;
-#ifdef ENABLE_ARM
+#ifdef ENABLE_NEON
               float16_t *out_vec = out + (xw + in_w * xh) * channel + ic;
               float16x4_t outr = vld1_f16(out + (xw + in_w * xh) * channel + ic);
               float16x4_t outs = vadd_f16(outr, delta);
@@ -91,10 +91,12 @@ void AvgPoolingFp16Grad(const float16_t *input_ptr, float16_t *output_ptr, int c
   }
 }
 
-#ifdef ENABLE_ARM
-static int16x4_t MaxIndex(float16x4_t in, float16x4_t *max, int16x4_t index, int16x4_t prev_index) {
+#ifdef ENABLE_NEON
+static int32x4_t MaxIndex(float16x4_t in, float16x4_t *max, uint32x4_t index, uint32x4_t prev_index) {
   uint16x4_t res = vcgt_f16(in, *max);
-  int16x4_t m_index = vbsl_s16(res, index, prev_index);
+  int16x4_t tmp = vreinterpret_s16_u16(res);
+  uint32x4_t res_tmp = vreinterpretq_u32_s32(vmovl_s16(tmp));
+  int32x4_t m_index = vbslq_s32(res_tmp, index, prev_index);
   *max = vbsl_f16(res, in, *max);
   return m_index;
 }
@@ -129,23 +131,22 @@ void MaxPoolingFp16Grad(const float16_t *input_ptr, const float16_t *dy_ptr, flo
         int ic = 0;
         for (; ic < (channel & ~3); ic += 4) {
           int idx = (yw + yh * output_w) * channel + ic;
-#ifdef ENABLE_ARM
-          uint16x4_t max_idx = vdup_n_u16(0);
-          float16x4_t max_val = vdup_n_f16(-FLT_MAX);
+#ifdef ENABLE_NEON
+          uint32x4_t max_idx = vdupq_n_u32(0);
+          float16x4_t max_val = vdup_n_f16(-FLT16_MAX);
           float16x4_t delta = vld1_f16(dyPtr + idx);
 #else
           float16_t delta[4] = {dyPtr[idx], dyPtr[idx + 1], dyPtr[idx + 2], dyPtr[idx + 3]};
-          float16_t max_val[4] = {-FLT_MAX, -FLT_MAX, -FLT_MAX, -FLT_MAX};
-          int max_idx[4] = {0};
+          float16_t max_val[4] = {-FLT16_MAX, -FLT16_MAX, -FLT16_MAX, -FLT16_MAX};
+          uint max_idx[4] = {0};
 #endif
           for (int kh = kh_s; kh < kh_e; kh++) {
             int xh = yh * stride_h + kh - pad_h;
             for (int kw = kw_s; kw < kw_e; kw++) {
               int xw = yw * stride_w + kw - pad_w;
               int val_idx = (xw + in_w * xh) * channel + ic;
-#ifdef ENABLE_ARM
-              unsigned int val_idx_vec[] = {val_idx, val_idx + 1, val_idx + 2, val_idx + 3};
-              uint16x4_t index = vld1_u16((uint16_t *)val_idx_vec);
+#ifdef ENABLE_NEON
+              uint32x4_t index = {val_idx, val_idx + 1, val_idx + 2, val_idx + 3};
               float16x4_t in = vld1_f16(inPtr + val_idx);
               max_idx = MaxIndex(in, &max_val, index, max_idx);
 #else
@@ -164,7 +165,7 @@ void MaxPoolingFp16Grad(const float16_t *input_ptr, const float16_t *dy_ptr, flo
           }
         }
         for (; ic < channel; ic++) {
-          float16_t max_val = -FLT_MAX;
+          float16_t max_val = -FLT16_MAX;
           int max_idx = 0;
           int idx = (yw + yh * output_w) * channel + ic;
           float16_t delta = dyPtr[idx];
