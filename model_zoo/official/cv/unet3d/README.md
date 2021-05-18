@@ -148,7 +148,7 @@ If you want to run in modelarts, please check the official documentation of [mod
 
 ### [Script Parameters](#contents)
 
-Parameters for both training and evaluation can be set in config.py
+Parameters for both training and evaluation can be set in config file
 
 - config for Unet3d, luna16 dataset
 
