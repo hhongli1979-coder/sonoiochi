@@ -1248,6 +1248,7 @@ void KernelGraph::SetExecOrderByGreedyHeight(){
 	std::unordered_map<AnfNodePtr, std::set<size_t>> out_tensors; 		// how to fill in during initialization?
 	std::unordered_map<size_t, std::set<AnfNodePtr>> tensor_consumers; 	// how to fill in during initialization?
 	std::unordered_map<size_t, size_t> tensor_weight; 					// how to fill in during initialization?
+	std::unordered_map<AnfNodePtr, std::set<AnfNodePtr>> output_nodes;
 
 	// Initialization: based on UpdateNodeEdgeList() code
 	std::vector<AnfNodePtr> seed_nodes;
@@ -1282,6 +1283,7 @@ void KernelGraph::SetExecOrderByGreedyHeight(){
       // We push inputs from right to left, so that they can be evaluated from left to right.
       for (auto iter = inputs.rbegin(); iter != inputs.rend(); ++iter) {
         auto &input = *iter;
+        output_nodes[input].insert(node);
         PushNoVisitedNode(input, &que, &visited_nodes);
         AddDependEdge(node, input, 1);
 		unvisited_predecessors[node].insert(input);	
@@ -1317,11 +1319,7 @@ void KernelGraph::SetExecOrderByGreedyHeight(){
 			}
 		}
 		// Push new candidates into heap
-		auto cnode = dyn_cast<CNode>(selected_node);
-		if (cnode == nullptr) {
-			continue;
-		}
-		auto &outputs = cnode->outputs();	// outputs() not saved in CNode !!!!!
+		const auto &outputs = output_nodes[selected_node];
 		for (auto iter = outputs.rbegin(); iter != outputs.rend(); ++iter){
 			auto &output_node = *iter;
 			if (output_node == selected_node){
