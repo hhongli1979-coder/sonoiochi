@@ -111,11 +111,32 @@ class TensorList : public Tensor {
 
   void set_root_tensor(Tensor *tensor) override;
 
+  int ref_count() const override { return buf_ref_count_; }
+
+  void set_ref_count(int ref_count) override {
+    buf_ref_count_ = ref_count;
+    return;
+  }
+
+  void IncRefCount() override { ++buf_ref_count_; }
+
+  void DecRefCount() override {
+    if (this->IsConst() || this->IsGraphInput()) {
+      return;
+    }
+    bool free_data = --buf_ref_count_ <= 0;
+    if (free_data) {
+      FreeData();
+      buf_ref_count_ = 0;
+    }
+  }
+
  protected:
   // The following functions must be masked.
   void *data_c() const override { return nullptr; }
   void *MutableData() override { return nullptr; }
   size_t Size() const override { return 0; }
+  std::atomic_int buf_ref_count_ = 0;
   std::vector<Tensor *> tensors_{};
   TypeId tensors_data_type_ = kTypeUnknown;
   std::vector<int> element_shape_{};

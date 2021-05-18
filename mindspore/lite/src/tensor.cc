@@ -355,16 +355,21 @@ void *Tensor::MutableData() {
   return this->data_;
 }
 
-void Tensor::IncRefCount() { ++ref_count_; }
+void Tensor::IncRefCount() {
+  if (allocator_ != nullptr) {
+    allocator_->IncRefCount(this->data_);
+  }
+}
 
 void Tensor::DecRefCount() {
   if (this->IsConst() || this->IsGraphInput()) {
     return;
   }
-  bool free_data = --ref_count_ <= 0;
-  if (free_data) {
-    FreeData();
-    this->ref_count_ = 0;
+  if (allocator_ != nullptr) {
+    auto ref_count = allocator_->DecRefCount(this->data_);
+    if (ref_count <= 0) {
+      data_ = nullptr;
+    }
   }
 }
 
