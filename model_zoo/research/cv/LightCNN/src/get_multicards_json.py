@@ -12,11 +12,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+"""get the ip of Ascend cards and write them into a  json file"""
 import os
 import sys
 
 
 def get_multicards_json(server_id):
+    """get multicards json"""
     hccn_configs = open('/etc/hccn.conf', 'r').readlines()
     device_ips = {}
     for hccn_item in hccn_configs:

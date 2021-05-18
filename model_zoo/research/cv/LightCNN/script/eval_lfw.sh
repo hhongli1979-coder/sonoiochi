@@ -14,15 +14,14 @@
 # limitations under the License.
 # ============================================================================
 export DEVICE_ID=$1
-ckpt_num=$2
-
-python3 feat2blfur_mat.py \
+ckpt_file=$2
+python3 eavl_lfw.py \
           --device_target Ascend \
           --device_id ${DEVICE_ID} \
-          --resume ckpt/checkpoint_lightcnn-${ckpt_num}_39451.ckpt\
+          --resume ${ckpt_file}\
           --root_path /home/zsy/data/lfw/image \
-          --img_list src/image_list_for_blufr.txt \
-          --save_path mat_save/blfur_lightcnn-128epoch-${ckpt_num}.mat > test_standalone_log.log 2>&1 &
+          --img_list image_list_for_lfw.txt \
+          --save_path mat_save/lfw-${ckpt_file}.mat > test_standalone_log.log 2>&1 &
 
 echo "run standalone test on device ${DEVICE_ID}"
 

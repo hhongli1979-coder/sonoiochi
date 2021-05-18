@@ -25,6 +25,7 @@ from mindspore import context, Tensor
 import mindspore.common.dtype as mstype
 from mindspore.train.model import ParallelMode
 from mindspore.communication.management import init
+from mindspore.communication.management import init, get_rank, get_group_size
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
 from mindspore.train.callback import ModelCheckpoint, CheckpointConfig, LossMonitor, TimeMonitor
 from mindspore.nn.metrics import Accuracy, Top1CategoricalAccuracy, Top5CategoricalAccuracy
@@ -32,7 +33,7 @@ from mindspore.nn.metrics import Accuracy, Top1CategoricalAccuracy, Top5Categori
 from src.lr_generator import get_lr
 from src.config import lightcnn_cfg as cfg
 from src.dataset import create_dataset
-from src.lightcnn import LightCNN_9Layers
+from src.lightcnn import lightCNN_9Layers
 
 
 def parse_args():
@@ -89,11 +90,23 @@ def main():
         is_save_checkpoint = False
 
     # define dataset
-    ds_train = create_dataset(mode='Train', data_url=args.data_path, data_list=args.train_list,
-                              batch_size=cfg.batch_size, num_of_workers=64, num_of_epoch=cfg.epochs)
+    if args.run_distribute:
+        ds_train = create_dataset(mode='Train',
+                                  data_url=args.data_path,
+                                  data_list=args.train_list,
+                                  batch_size=cfg.batch_size,
+                                  num_of_workers=8,
+                                  is_distributed=True,
+                                  group_size=get_group_size(),
+                                  rank=get_rank(),
+                                  seed=0
+                                  )
+    else:
+        ds_train = create_dataset(mode='Train', data_url=args.data_path, data_list=args.train_list,
+                                  batch_size=cfg.batch_size, num_of_workers=8)
 
     # define network
-    network = LightCNN_9Layers(cfg.num_classes)
+    network = lightCNN_9Layers(cfg.num_classes)
 
     # resume network
     if args.resume:

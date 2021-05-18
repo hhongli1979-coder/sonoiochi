@@ -12,16 +12,15 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-
+"""learning rate generator"""
 
 import numpy as np
 
 
 def get_lr(epoch_max, lr_base, steps_per_epoch, step=10, scale=0.457305051927326):
+    """generate lr"""
     lr_list = []
     for epoch in range(epoch_max):
         for idx in range(steps_per_epoch):
             lr_list.append(lr_base * (scale ** (epoch // step)))
     return np.array(lr_list)
-
-

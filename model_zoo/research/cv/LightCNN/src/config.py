@@ -30,4 +30,3 @@ lightcnn_cfg = edict({
     'save_checkpoint_steps': 60000,
     'keep_checkpoint_max': 40,
 })
-

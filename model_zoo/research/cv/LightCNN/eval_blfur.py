@@ -12,20 +12,21 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-
+"""eval blfur"""
 import os
 import cv2
 import numpy as np
 import scipy.io
 import argparse
-from numba import jit
+# from numba import jit
 
 import mindspore
 from mindspore import context, load_param_into_net, load_checkpoint, Tensor
+from mindspore.common import dtype as mstype
 import mindspore.ops as P
 
 
-from src.lightcnn import LightCNN_9Layers4Test
+from src.lightcnn import lightCNN_9Layers4Test
 
 parser = argparse.ArgumentParser(description='PyTorch ImageNet Feature Extracting')
 parser.add_argument('--device_target', default='Ascend', choices=['Ascend', 'GPU', 'CPU'], type=str)
@@ -36,7 +37,7 @@ parser.add_argument('--root_path',
                     default='/home/zsy/data/lfw/image',
                     type=str, metavar='PATH', help='root path of face images (default: none).')
 parser.add_argument('--img_list',
-                    default='src/image_list_for_blufr.txt',
+                    default='image_list_for_blufr.txt',
                     type=str, metavar='PATH',
                     help='list of face images for feature extraction (default: none).')
 parser.add_argument('--save_path', default='./LightCNN-9_lfw.mat',
@@ -49,12 +50,8 @@ args = parser.parse_args()
 
 
 def extract_feature(img_list):
-    model = LightCNN_9Layers4Test(num_classes=args.num_classes)
-
-    # os.environ["CUDA_VISIBLE_DEVICES"] = args.gpu
-    # device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
-    # # model = torch.nn.DataParallel(model)  # 测官方model的时候加并行
-    # model = model.to(device)
+    """extract features from model's predictions"""
+    model = lightCNN_9Layers4Test(num_classes=args.num_classes)
     model.set_train(False)
 
     if os.path.isfile(args.resume):
@@ -75,7 +72,7 @@ def extract_feature(img_list):
             img = cv2.resize(img, (128, 128))
         img = np.reshape(img, (1, 1, 128, 128))
         inputs = img.astype(np.float32) / 255.0
-        inputs = Tensor(inputs, mindspore.float32)
+        inputs = Tensor(inputs, mstype.float32)
         _, feature = model(inputs)
         features[idx:idx + 1, :] = feature.asnumpy()
 
@@ -83,8 +80,10 @@ def extract_feature(img_list):
 
 
 def load_image_list(img_dir, list_file_name):
-    # list_file_path = os.path.join(img_dir, list_file_name)
-    f = open(list_file_name, 'r')
+    """get image list"""
+    img_dir_cp = img_dir.replace('/image', '')
+    list_file_path = os.path.join(img_dir_cp, list_file_name)
+    f = open(list_file_path, 'r')
     image_list = []
     for line in f:
         img_name = line[:-4]
@@ -94,41 +93,26 @@ def load_image_list(img_dir, list_file_name):
     return image_list
 
 
-def labels_list_to_float(labels):
-    int_labels = []
-    for e in labels:
-        try:
-            inte = int(e)
-        except ValueError:
-            print('Labels are not int numbers. A mapping will be used.')
-            break
-        int_labels.append(inte)
-    if len(int_labels) == len(labels):
-        return int_labels
-
-
 def string_list_to_cells(lst):
     """
-    Uses numpy.ndarray with dtype=object. When save to mat file using scipy.io.savemat, it will be a cell array.
+    Uses numpy.ndarray with dtype=object. Convert list to np.ndarray().
     """
     cells = np.ndarray(len(lst), dtype='object')
-    for i in range(len(lst)):
-        cells[i] = lst[i]
+    for idx, ele in enumerate(lst):
+        cells[idx] = ele
     return cells
 
 
-def extract_features_to_mat(image_dir,  list_file, save_path):
+def extract_features_to_dic(image_dir, list_file, save_path):
+    """extract features and save them in dict"""
     img_list = load_image_list(image_dir, list_file)
-
     ftr = extract_feature(img_list)
-    # float_labels = labels_list_to_float(labels)
     dic = {'Descriptors': ftr}
-    scipy.io.savemat(save_path, dic)
+    return dic
 
-    return
 
-# todo
 def compute_cosine_score(feature1, feature2):
+    """compute cosine score"""
     feature1_norm = np.linalg.norm(feature1)
     feature2_norm = np.linalg.norm(feature2)
     score = np.dot(feature1, feature2)/(feature1_norm * feature2_norm)
@@ -136,28 +120,32 @@ def compute_cosine_score(feature1, feature2):
 
 
 def normr(data):
+    """compute normr"""
     ratio = np.sqrt(np.sum(np.power(data, 2)))
     return data/ratio
 
 
-@jit(nopython=True)
+# @jit(nopython=True)
 def bsxfun_eq(galLabels, probLabels, binaryLabels):
-    for i in range(len(galLabels)):
-        for j in range(len(probLabels)):
-            binaryLabels[i, j] = 1 if galLabels[i] == probLabels[j] else 0
+    """get bsxfun_eq"""
+    for idx1, ele1 in enumerate(galLabels):
+        for idx2, ele2 in enumerate(probLabels):
+            binaryLabels[idx1, idx2] = 1 if ele1 == ele2 else 0
     return binaryLabels
 
 
-@jit(nopython=True)
+# @jit(nopython=True)
 def bsxfun_eq2(galLabels, probLabels, binaryLabels):
+    """get bsxfun_eq2"""
     for i in range(len(galLabels)):
         for j in range(len(probLabels)):
             binaryLabels[i, j] = 1 if galLabels[i, j] == probLabels[j] else 0
     return binaryLabels
 
 
-@jit(nopython=True)
+# @jit(nopython=True)
 def bsxfun_ge(genScore, thresholds):
+    """get bsxfun_ge"""
     temp = np.zeros((len(genScore), len(thresholds)))
     for i in range(len(genScore)):
         for j in range(len(thresholds)):
@@ -165,8 +153,9 @@ def bsxfun_ge(genScore, thresholds):
     return temp
 
 
-@jit(nopython=True)
+# @jit(nopython=True)
 def bsxfun_le(genScore, thresholds):
+    """get bsxfun_le"""
     temp = np.zeros((len(genScore), len(thresholds)))
     for i in range(len(genScore)):
         for j in range(len(thresholds)):
@@ -174,8 +163,9 @@ def bsxfun_le(genScore, thresholds):
     return temp
 
 
-@jit(nopython=True)
+# @jit(nopython=True)
 def bsxfun_and(T1, T2):
+    """get bsxfun_and"""
     temp = np.zeros((T2.shape[0], T2.shape[1], T1.shape[1]))
     for i in range(temp.shape[0]):
         for j in range(temp.shape[1]):
@@ -185,6 +175,7 @@ def bsxfun_and(T1, T2):
 
 
 def ismember(a, b):
+    """get bsxfun_and"""
     tf = np.in1d(a, b)
     index = np.array([(np.where(b == i))[0][-1] if t else 0 for i, t in zip(a, tf)])
     return tf, index
@@ -198,10 +189,9 @@ def EvalROC(score, galLabels, farPoints):
 
     score_ = score[scoreMask == 1]  # 这边不确定
     binaryLabels_ = binaryLabels[scoreMask == 1]  # 这边不确定
-
+    
     genScore = score_[binaryLabels_ == 1]
     impScore = score_[binaryLabels_ == 0]
-
     del score, score_, binaryLabels, binaryLabels_
 
     Nimp = len(impScore)
@@ -236,6 +226,7 @@ def EvalROC(score, galLabels, farPoints):
 
 
 def OpenSetROC(score, galLabels, probLabels, farPoints):
+    """open set ROC"""
     rankPoints = np.zeros(19)
     for i in range(10):
         rankPoints[i] = i+1
@@ -306,12 +297,10 @@ def OpenSetROC(score, galLabels, probLabels, farPoints):
     return DIR, FAR
 
 
-def blufr_eval(lightcnn_mat_path, config_file_path):
-    lightcnn_mat = scipy.io.loadmat(lightcnn_mat_path)
-    Descriptors = lightcnn_mat['Descriptors']
-
+def blufr_eval(lightcnn_result, config_file_path):
+    """eval blufr"""
+    Descriptors = lightcnn_result['Descriptors']
     config_file = scipy.io.loadmat(config_file_path)
-    # trainIndex = config_file['trainIndex'] # 由于不需要PCA所以这边没用
     testIndex = config_file['testIndex']
     galIndex = config_file['galIndex']
     probIndex = config_file['probIndex']
@@ -395,7 +384,8 @@ def blufr_eval(lightcnn_mat_path, config_file_path):
         print('\t@ FAR = %s%%: VR = %.4f%%' % (reportVeriFar * 100, VR[t, veriFarIndex] * 100))
 
         print('Open-set Identification:')
-        print('\t@ Rank = %d, FAR = %s%%: DIR = %.4f%%\n' % (reportRank, reportOsiFar * 100, DIR[rankIndex, osiFarIndex, t] * 100))
+        print('\t@ Rank = %d, FAR = %s%%: DIR = %.4f%%\n'
+              % (reportRank, reportOsiFar * 100, DIR[rankIndex, osiFarIndex, t] * 100))
 
         del X, score
 
@@ -426,4 +416,5 @@ def blufr_eval(lightcnn_mat_path, config_file_path):
 if __name__ == '__main__':
     device_id = int(os.getenv('DEVICE_ID'))
     context.set_context(mode=context.GRAPH_MODE, device_target=args.device_target, device_id=device_id)
-    extract_features_to_mat(image_dir=args.root_path, list_file=args.img_list, save_path=args.save_path)
+    dic = extract_features_to_dic(image_dir=args.root_path, list_file=args.img_list, save_path=args.save_path)
+    blufr_eval(dic, config_file_path=args.config_file_path)  

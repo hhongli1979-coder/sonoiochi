@@ -12,18 +12,16 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-
-
+"""get dataset loader"""
 import os
 import cv2
 import numpy as np
-import mindspore.common.dtype as mstype
+import math
+
 import mindspore.dataset as ds
 import mindspore.dataset.vision.py_transforms as py_vision
 from mindspore.dataset.transforms.py_transforms import Compose
-import mindspore.dataset.transforms.c_transforms as c_transforms
 
-from src.config import lightcnn_cfg as cfg
 
 
 def img_loader(path):
@@ -42,6 +40,9 @@ def list_reader(fileList):
 
 
 class ImageList:
+    """
+    class for load dataset
+    """
     def __init__(self, root, fileList):
         self.root = root
         self.loader = img_loader
@@ -50,15 +51,15 @@ class ImageList:
     def __getitem__(self, index):
         imgPath, target = self.imgList[index]
         img = self.loader(os.path.join(self.root, imgPath))
-        # target = np.array(target, np.float32)
-
         return img, target
 
     def __len__(self):
         return len(self.imgList)
 
 
-def create_dataset(mode, data_url, data_list, batch_size, resize_size=144, input_size=128, num_of_workers=8, num_of_epoch=10):
+def create_dataset(mode, data_url, data_list, batch_size, resize_size=144,
+                   input_size=128, num_of_workers=8, is_distributed=False,
+                   rank=0, group_size=1, seed=0):
     """
     create dataset for train or test
     """
@@ -80,37 +81,75 @@ def create_dataset(mode, data_url, data_list, batch_size, resize_size=144, input
                              py_vision.CenterCrop(input_size),
                              py_vision.ToTensor()])
 
-    # label_ops = c_transforms.TypeCast(mstype.int32)
-
     dataset_generator = ImageList(root=data_url, fileList=data_list)
-    dataset = ds.GeneratorDataset(dataset_generator, ["image", "label"], shuffle=shuffle)
+
+    sampler = None
+    if is_distributed:
+        sampler = DistributedSampler(dataset=dataset_generator, rank=rank,
+                                     group_size=group_size, shuffle=shuffle, seed=seed)
+
+    dataset = ds.GeneratorDataset(dataset_generator, ["image", "label"],
+                                  shuffle=shuffle, sampler=sampler,
+                                  num_parallel_workers=num_of_workers)
 
     dataset = dataset.map(input_columns=["image"],
                           operations=image_ops,
                           num_parallel_workers=num_of_workers)
 
-    # dataset = dataset.map(input_columns=["label"],
-    #                       operations=label_ops,
-    #                       num_parallel_workers=num_of_workers)
-
-    # batch dealing
     dataset = dataset.batch(batch_size, num_parallel_workers=num_of_workers, drop_remainder=drop_last)
     dataset = dataset.repeat(1)
 
     return dataset
 
 
-if __name__ == "__main__":
-    import time
-    dataset = create_dataset(mode='Train',
-                             data_url='/home/zsy/data/FaceImageCroppedWithAlignment',
-                             data_list='/home/zsy/data/MS-Celeb-1M_clean_list.txt',
-                             batch_size=64,
-                             num_of_workers=8,
-                             num_of_epoch=10
-                             )
-    a = time.time()
-    for data in dataset.create_dict_iterator():
-        print(data["image"].shape, data["label"])
-        # exit(0)
-    print(time.time() - a)
+class DistributedSampler:
+    """
+    Distributed sampler
+    """
+    def __init__(self, dataset, rank, group_size, shuffle=True, seed=0):
+        self.dataset = dataset
+        self.rank = rank
+        self.group_size = group_size
+        self.dataset_length = len(self.dataset)
+        self.num_samples = int(math.ceil(self.dataset_length * 1.0 / self.group_size))
+        self.total_size = self.num_samples * self.group_size
+        self.shuffle = shuffle
+        self.seed = seed
+
+    def __iter__(self):
+        if self.shuffle:
+            self.seed = (self.seed + 1) & 0xffffffff
+            np.random.seed(self.seed)
+            indices = np.random.permutation(self.dataset_length).tolist()
+        else:
+            indices = list(range(len(self.dataset.classes)))
+
+        indices += indices[:(self.total_size - len(indices))]
+        assert len(indices) == self.total_size
+
+        indices = indices[self.rank::self.group_size]
+        assert len(indices) == self.num_samples
+
+        return iter(indices)
+
+    def __len__(self):
+        return self.num_samples
+
+
+
+
+
+# if __name__ == "__main__":
+#     import time
+#     dataset = create_dataset(mode='Train',
+#                              data_url='/home/zsy/data/FaceImageCroppedWithAlignment',
+#                              data_list='/home/zsy/data/MS-Celeb-1M_clean_list.txt',
+#                              batch_size=64,
+#                              num_of_workers=8,
+#                              num_of_epoch=10
+#                              )
+#     a = time.time()
+#     for data in dataset.create_dict_iterator():
+#         print(data["image"].shape, data["label"])
+#         # exit(0)
+#     print(time.time() - a)
