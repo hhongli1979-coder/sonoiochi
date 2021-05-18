@@ -81,7 +81,7 @@ class Tensor : public mindspore::tensor::MSTensor {
 
   TypeId data_type() const override { return data_type_; }
 
-  void set_data_type(TypeId data_type) { data_type_ = data_type; }
+  void set_data_type(TypeId data_type) override { data_type_ = data_type; }
 
   std::vector<int> shape() const override { return shape_; }
 
@@ -133,9 +133,9 @@ class Tensor : public mindspore::tensor::MSTensor {
 
   void set_category(Category category) { this->category_ = category; }
 
-  void set_format(schema::Format format) { this->format_ = format; }
+  void set_format(schema::Format format) override { this->format_ = format; }
 
-  schema::Format format() const { return this->format_; }
+  schema::Format format() const override { return this->format_; }
 
   size_t ref_count() const { return this->ref_count_; }
 
