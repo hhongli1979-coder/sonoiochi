@@ -130,7 +130,8 @@ AbstractBasePtr BaseFuncGraphEvaluator::LaunchStackFrame(const AnalysisEnginePtr
       // Save func graph eval result for specialize.
       auto evaluator = current_stack_frame->evaluator();
       MS_EXCEPTION_IF_NULL(evaluator);
-      (*evaluator->evaluator_cache_map())[current_stack_frame->args_abs_list()] = eval_result;
+      EvaluatorCacheMap &evaluator_cache_map = *evaluator->evaluator_cache_map();
+      evaluator_cache_map[current_stack_frame->args_abs_list()] = eval_result;
 
       // Leave current func graph.
       LeaveStackFrame(engine, current_stack_frame);
