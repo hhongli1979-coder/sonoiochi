@@ -28,7 +28,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-template<typename T>
+template <typename T>
 static void transpose(const T *a, T *at, int row, int col, int stride) {
   for (int r = 0; r < row; r++)
     for (int c = 0; c < col; c++) {
@@ -36,9 +36,8 @@ static void transpose(const T *a, T *at, int row, int col, int stride) {
     }
 }
 
-template<typename T>
-static void gemm_nn(int M, int N, int K, T alpha, T *mat_a, int lda, T *mat_B, int ldb, T *mat_c,
-                    int ldc) {
+template <typename T>
+static void gemm_nn(int M, int N, int K, T alpha, T *mat_a, int lda, T *mat_B, int ldb, T *mat_c, int ldc) {
   int i, j, k;
   for (i = 0; i < M; ++i) {
     for (k = 0; k < K; ++k) {
@@ -51,8 +50,7 @@ static void gemm_nn(int M, int N, int K, T alpha, T *mat_a, int lda, T *mat_B, i
 }
 
 template <typename T>
-static void gemm_nt(int M, int N, int K, T alpha, T *mat_a, int lda, T *mat_b, int ldb, T *mat_c,
-                    int ldc) {
+static void gemm_nt(int M, int N, int K, T alpha, T *mat_a, int lda, T *mat_b, int ldb, T *mat_c, int ldc) {
   int i, j, k;
   for (i = 0; i < M; ++i) {
     for (j = 0; j < N; ++j) {
@@ -65,8 +63,7 @@ static void gemm_nt(int M, int N, int K, T alpha, T *mat_a, int lda, T *mat_b, i
   }
 }
 template <typename T>
-static void gemm_tn(int M, int N, int K, T alpha, T *mat_a, int lda, T *mat_b, int ldb, T *mat_c,
-                    int ldc) {
+static void gemm_tn(int M, int N, int K, T alpha, T *mat_a, int lda, T *mat_b, int ldb, T *mat_c, int ldc) {
   int i, j, k;
   for (i = 0; i < M; ++i) {
     for (k = 0; k < K; ++k) {
@@ -78,8 +75,7 @@ static void gemm_tn(int M, int N, int K, T alpha, T *mat_a, int lda, T *mat_b, i
   }
 }
 template <typename T>
-static void gemm_tt(int M, int N, int K, T alpha, T *mat_a, int lda, T *mat_b, int ldb, T *mat_c,
-                    int ldc) {
+static void gemm_tt(int M, int N, int K, T alpha, T *mat_a, int lda, T *mat_b, int ldb, T *mat_c, int ldc) {
   int i, j, k;
   for (i = 0; i < M; ++i) {
     for (j = 0; j < N; ++j) {
@@ -96,9 +92,9 @@ static void gemm_tt(int M, int N, int K, T alpha, T *mat_a, int lda, T *mat_b, i
 // M - number of rows of matrix a
 // N - number of cols of matrix b
 // K - number of cols of matrix a
-template<typename T>
-void gemm_cpu(int transpose_a, int transpose_b, int M, int N, int K, T alpha, T *mat_a, int lda, T *mat_b,
-              int ldb, T beta, T *mat_c, int ldc) {
+template <typename T>
+void gemm_cpu(int transpose_a, int transpose_b, int M, int N, int K, T alpha, T *mat_a, int lda, T *mat_b, int ldb,
+              T beta, T *mat_c, int ldc) {
   // printf("cpu: %d %d %d %d %d %f %d %d %f %d\n",TA, TB, M, N, K, ALPHA, lda, ldb, BETA, ldc);
   if (beta >= 0.f && beta <= 0.f) {
     for (int i = 0; i < M; ++i) {
@@ -145,6 +141,7 @@ class GemmRunner {
     for (int i = 0; i < size; i++) src[i] = static_cast<T>((((float)rand() / (float)RAND_MAX) - 0.5) * 10.f);
   };
   unsigned long measure_matmul(int loops);
+  void PrintSome(int n);
   bool is_time_test() { return time_test; }
 
  private:
@@ -191,7 +188,15 @@ void GemmRunner<T>::usage() {
             << "-k <max_size> -a <alpha> -b (beta) -t (time_test)\n";
 }
 
-template<typename T>
+template <typename T>
+void GemmRunner<T>::PrintSome(int num) {
+  for (int i = 0; i < num; i++) std::cout << mat_a[i] << " ";
+  std::cout << "\n";
+  for (int i = 0; i < num; i++) std::cout << mat_b[i] << " ";
+  std::cout << "\n";
+}
+
+template <typename T>
 void GemmRunner<T>::setup(int m, int n, int k, int ta, int tb, int stride) {
   ldc = n;
   lda = m;
@@ -212,7 +217,7 @@ void GemmRunner<T>::setup(int m, int n, int k, int ta, int tb, int stride) {
   mat_c = (T *)malloc(sizeof(T) * (m + stride) * (n + stride));
   mat_c_res = (T *)malloc(sizeof(T) * (m + stride) * (n + stride));
   int workspace_size = 0;
- if constexpr (std::is_same<T,float16_t>::value) {
+  if constexpr (std::is_same<T, float16_t>::value) {
     workspace_size = MatSizeTotalFp16(row, col, deep, 0);
   } else {
     workspace_size = MatSizeTotal(row, col, deep, 0);
@@ -224,7 +229,7 @@ void GemmRunner<T>::setup(int m, int n, int k, int ta, int tb, int stride) {
   memcpy(mat_c_res, mat_c, sizeof(T) * (m + stride) * (n + stride));
 }
 
-template<typename T>
+template <typename T>
 void GemmRunner<T>::clean() {
   if (mat_a != nullptr) {
     free(mat_a);
@@ -288,12 +293,11 @@ float GemmRunner<T>::run_test_matmul(int m, int n, int k, int ta, int tb) {
     for (int ob = 0; ob < 2; ob++)
       for (int oc = 0; oc < 2; oc++) {
         gemm_cpu(ta, tb, m, n, k, alpha, mat_a, lda + oa, mat_b, ldb + ob, beta, mat_c, ldc + oc);
-        if constexpr (std::is_same<T,float16_t>::value)
+        if constexpr (std::is_same<T, float16_t>::value)
           GemmMatmulFp16(ta, tb, m, n, k, alpha, mat_a, lda + oa, mat_b, ldb + ob, beta, mat_c_res, ldc + oc,
                          workspace);
         else
-         GemmMatmul(ta, tb, m, n, k, alpha, mat_a, lda + oa, mat_b, ldb + ob, beta, mat_c_res, ldc + oc,
-                         workspace);
+          GemmMatmul(ta, tb, m, n, k, alpha, mat_a, lda + oa, mat_b, ldb + ob, beta, mat_c_res, ldc + oc, workspace);
         res = CompareData(mat_c_res, mat_c, m * n);
         max_res = std::max(max_res, res);
         if (res > 1e-4) {
@@ -314,10 +318,10 @@ unsigned long GemmRunner<T>::measure_matmul(int loops) {
   for (int loop = 0; loop < loops; loop++) {
     for (int ta = 0; ta < 2; ta++) {
       for (int tb = 0; tb < 2; tb++) {
-       if constexpr (std::is_same<T,float16_t>::value)
-        GemmMatmulFp16(ta, tb, m, n, k, 1.0, mat_a, lda, mat_b, ldb, beta, mat_c, n, workspace);
-       else
-        GemmMatmul(ta, tb, m, n, k, 1.0, mat_a, lda, mat_b, ldb, beta, mat_c, n, workspace);
+        if constexpr (std::is_same<T, float16_t>::value)
+          GemmMatmulFp16(ta, tb, m, n, k, 1.0, mat_a, lda, mat_b, ldb, beta, mat_c, n, workspace);
+        else
+          GemmMatmul(ta, tb, m, n, k, 1.0, mat_a, lda, mat_b, ldb, beta, mat_c, n, workspace);
       }
     }
   }
@@ -334,10 +338,12 @@ int main(int argc, char **argv) {
         for (int k = 1; k < gr.get_max_k(); k++) {
           for (int ta = 0; ta < 2; ta++) {
             for (int tb = 0; tb < 2; tb++) {
- //            if (pass) break;
+              //            if (pass) break;
+              int size = std::min(std::min(m*k, n*k), 10);
               gr.setup(m, n, k, ta, tb, 2);
+              //gr.PrintSome(size);
               float res = gr.run_test_matmul(m, n, k, ta, tb);
-              std::cout << "test:" << m << "," << k << "," << n <<  "," << res << "\n";
+              std::cout << "test:" << m << "," << k << "," << n << "," << res << "\n";
               if (res > 1e-4)
                 std::cout << "fail cfg: m=" << m << " n=" << n << " k=" << k << " ta=" << ta << " tb=" << tb
                           << std::endl;
