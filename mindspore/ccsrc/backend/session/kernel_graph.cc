@@ -1236,8 +1236,7 @@ KernelGraph::~KernelGraph() {
                                                               execution_order_);
 }
 
-static bool KernelGraph::HeapComparison(const std::pair<int64_t, AnfNodePtr> &pair1,
-                                        const std::pair<int64_t, AnfNodePtr> &pair2) {
+static bool HeapComparison(const std::pair<int64_t, AnfNodePtr> &pair1, const std::pair<int64_t, AnfNodePtr> &pair2) {
   return pair1.first < pair2.first;  // case equal?
 }
 
@@ -1261,7 +1260,7 @@ void KernelGraph::InitializeInputTensors(std::vector<CNodePtr> &kernel_cnodes,
                                          std::unordered_map<AnfNodePtr, std::vector<size_t>> &out_tensors,
                                          std::unordered_map<AnfNodePtr, std::set<size_t>> &in_tensors,
                                          std::unordered_map<size_t, std::set<AnfNodePtr>> &tensor_consumers) {
-  bool is_all_nop_node = mindspore::opt::IsAllNopNode(this);
+  bool is_all_nop_node = opt::IsAllNopNode(this);
   for (auto &kernel : kernel_cnodes) {
     auto input_tensor_num = AnfAlgo::GetInputTensorNum(kernel);
     std::set<size_t> in_tensors_set;
@@ -1295,7 +1294,7 @@ void KernelGraph::SetExecOrderByGreedyHeight() {
   SetExecOrderByDefault();  // use to get all kernel cnodes, optimize later
   auto kernel_cnodes = execution_order_;
   InitializeOutputTensors(kernel_cnodes, out_tensors, tensor_weight);
-  InitializeInputTensors(kernel_cnodes, in_tensors, tensor_consumers);
+  InitializeInputTensors(kernel_cnodes, out_tensors, in_tensors, tensor_consumers);
 
   // Initialization: based on UpdateNodeEdgeList() code
   std::vector<AnfNodePtr> seed_nodes;
@@ -1356,11 +1355,11 @@ void KernelGraph::SetExecOrderByGreedyHeight() {
       if (tensor_consumers[in_tensor].size() == 1) {
         auto last_consumer = *(tensor_consumers[in_tensor].begin());
         height_gain[last_consumer] = height_gain[last_consumer] - tensor_weight[in_tensor];
-        auto iter = find_if(
+        auto iter = std::find_if(
           candidates.begin(), candidates.end(),
           [last_consumer](const std::pair<int64_t, AnfNodePtr> &aPair) { return aPair.second == last_consumer; });
         if (iter != candidates.end()) {
-          *iter.first = height_gain[last_consumer];
+          (*iter).first = height_gain[last_consumer];
           std::make_heap(candidates.begin(), candidates.end(), HeapComparison);
         }
       }

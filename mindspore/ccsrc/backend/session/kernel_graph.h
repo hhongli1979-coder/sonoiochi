@@ -117,7 +117,6 @@ class KernelGraph : public FuncGraph {
   const std::vector<CNodePtr> &mem_reuse_exec_order() const { return mem_reuse_exec_order_; }
   void SetExecOrderByDefault();
   void SetExecOrderByGreedyHeight();
-  static bool HeapComparison(const std::pair<int64_t, AnfNodePtr> &, const std::pair<int64_t, AnfNodePtr> &);
   void InitializeOutputTensors(std::vector<CNodePtr> &, std::unordered_map<AnfNodePtr, std::vector<size_t>> &,
                                std::unordered_map<size_t, size_t> &);
   void InitializeInputTensors(std::vector<CNodePtr> &, std::unordered_map<AnfNodePtr, std::vector<size_t>> &,
