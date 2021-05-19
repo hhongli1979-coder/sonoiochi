@@ -1243,39 +1243,23 @@ bool KernelGraph::HeapComparison(const std::pair<int64_t, AnfNodePtr> &pair1,
 
 void KernelGraph::InitializeOutputTensorsWeight(std::vector<CNodePtr> &kernel_cnodes,
                                                 std::unordered_map<AnfNodePtr, std::vector<size_t>> &out_tensors,
-                                                std::unordered_map<size_t, size_t> &tensor_weight,
-                                                size_t *tensor_index) {
+                                                std::unordered_map<size_t, size_t> &tensor_weight) {
+  size_t tensor_index = 0;
   for (auto &kernel : kernel_cnodes) {
     auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
     auto output_sizes = kernel_mod->GetOutputSizeList();
     std::vector<size_t> out_tensors_vector;
     for (const auto &size : output_sizes) {
-      out_tensors_vector.push_back(*tensor_index);
-      tensor_weight.insert(std::make_pair(*tensor_index, size));
-      (*tensor_index) = (*tensor_index) + 1;
+      out_tensors_vector.push_back(tensor_index);
+      tensor_weight.insert(std::make_pair(tensor_index, size));
+      tensor_index++;
     }
     out_tensors.insert(std::make_pair(kernel, out_tensors_vector));
   }
 }
-
-void KernelGraph::SetExecOrderByGreedyHeight() {
-  std::unordered_map<AnfNodePtr, int64_t> height_gain;
-  std::unordered_map<AnfNodePtr, std::set<AnfNodePtr>> unvisited_predecessors;
-  std::vector<std::pair<int64_t, AnfNodePtr>> candidates;  // use as heap
-  std::unordered_map<AnfNodePtr, std::set<size_t>> in_tensors;
-  std::unordered_map<AnfNodePtr, std::vector<size_t>> out_tensors;
-  std::unordered_map<size_t, std::set<AnfNodePtr>> tensor_consumers;
-  std::unordered_map<size_t, size_t> tensor_weight;
-  std::unordered_map<AnfNodePtr, std::set<AnfNodePtr>> output_nodes;
-
-  // Fill in auxiliary maps (input/output)
-  size_t tensor_index = 0;
-  SetExecOrderByDefault();  // use to get all kernel cnodes, optimize later
-  auto kernel_cnodes = execution_order_;
-
-  // Output tensors
-  InitializeOutputTensorsWeight(kernel, out_tensors, tensor_weight, &tensor_index);
-  // Input tensors
+void KernelGraph::InitializeInputTensors(std::vector<CNodePtr> &kernel_cnodes,
+                            std::unordered_map<AnfNodePtr, std::set<size_t>> &in_tensors,
+                            std::unordered_map<size_t, std::set<AnfNodePtr>> &tensor_consumers) {
   bool is_all_nop_node = mindspore::opt::IsAllNopNode(this);
   for (auto &kernel : kernel_cnodes) {
     auto input_tensor_num = AnfAlgo::GetInputTensorNum(kernel);
@@ -1294,6 +1278,23 @@ void KernelGraph::SetExecOrderByGreedyHeight() {
     }
     in_tensors.insert(std::make_pair(kernel, in_tensors_set));
   }
+}
+
+void KernelGraph::SetExecOrderByGreedyHeight() {
+  std::unordered_map<AnfNodePtr, int64_t> height_gain;
+  std::unordered_map<AnfNodePtr, std::set<AnfNodePtr>> unvisited_predecessors;
+  std::vector<std::pair<int64_t, AnfNodePtr>> candidates;  // use as heap
+  std::unordered_map<AnfNodePtr, std::set<size_t>> in_tensors;
+  std::unordered_map<AnfNodePtr, std::vector<size_t>> out_tensors;
+  std::unordered_map<size_t, std::set<AnfNodePtr>> tensor_consumers;
+  std::unordered_map<size_t, size_t> tensor_weight;
+  std::unordered_map<AnfNodePtr, std::set<AnfNodePtr>> output_nodes;
+
+  // Fill in auxiliary maps (input/output)
+  SetExecOrderByDefault();  // use to get all kernel cnodes, optimize later
+  auto kernel_cnodes = execution_order_;
+  InitializeOutputTensors(kernel_cnodes, out_tensors, tensor_weight);
+  InitializeInputTensors(kernel_cnodes, in_tensors, tensor_consumers);
 
   // Initialization: based on UpdateNodeEdgeList() code
   std::vector<AnfNodePtr> seed_nodes;
