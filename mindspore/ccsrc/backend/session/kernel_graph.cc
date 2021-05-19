@@ -1236,103 +1236,149 @@ KernelGraph::~KernelGraph() {
                                                               execution_order_);
 }
 
-bool KernelGraph::HeapComparison(const std::pair<int64_t, AnfNodePtr> &pair1, const std::pair<int64_t, AnfNodePtr> &pair2){
-	return pair1.first < pair2.first; // case equal?
+bool KernelGraph::HeapComparison(const std::pair<int64_t, AnfNodePtr> &pair1,
+                                 const std::pair<int64_t, AnfNodePtr> &pair2) {
+  return pair1.first < pair2.first;  // case equal?
 }
 
-void KernelGraph::SetExecOrderByGreedyHeight(){
-    std::unordered_map<AnfNodePtr, int64_t> height_gain;
-    std::unordered_map<AnfNodePtr, std::set<AnfNodePtr>> unvisited_predecessors;
-    std::vector<std::pair<int64_t, AnfNodePtr>> candidates; // use as heap
-	std::unordered_map<AnfNodePtr, std::set<size_t>> in_tensors;  		// how to fill in during initialization?
-	std::unordered_map<AnfNodePtr, std::set<size_t>> out_tensors; 		// how to fill in during initialization?
-	std::unordered_map<size_t, std::set<AnfNodePtr>> tensor_consumers; 	// how to fill in during initialization?
-	std::unordered_map<size_t, size_t> tensor_weight; 					// how to fill in during initialization?
-	std::unordered_map<AnfNodePtr, std::set<AnfNodePtr>> output_nodes;
+void KernelGraph::SetExecOrderByGreedyHeight() {
+  std::unordered_map<AnfNodePtr, int64_t> height_gain;
+  std::unordered_map<AnfNodePtr, std::set<AnfNodePtr>> unvisited_predecessors;
+  std::vector<std::pair<int64_t, AnfNodePtr>> candidates;  // use as heap
+  std::unordered_map<AnfNodePtr, std::set<size_t>> in_tensors;
+  std::unordered_map<AnfNodePtr, std::vector<size_t>> out_tensors;
+  std::unordered_map<size_t, std::set<AnfNodePtr>> tensor_consumers;
+  std::unordered_map<size_t, size_t> tensor_weight;
+  std::unordered_map<AnfNodePtr, std::set<AnfNodePtr>> output_nodes;
 
-	// Initialization: based on UpdateNodeEdgeList() code
-	std::vector<AnfNodePtr> seed_nodes;
-	MS_EXCEPTION_IF_NULL(&seed_nodes);
-    node_output_edges_.clear();
-    node_input_num_.clear();
-    node_input_edges_.clear();
-    std::unordered_set<AnfNodePtr> visited_nodes;
-    std::queue<AnfNodePtr> que;
-    que.push(get_return());
-    while (!que.empty()) {
-      auto node = que.front();
-      que.pop();
-      MS_EXCEPTION_IF_NULL(node);
-	  height_gain[node] = 0;
-      if (node->isa<Parameter>() || node->isa<ValueNode>()) {
-        seed_nodes.push(node);
-		auto cnode = dyn_cast<CNode>(node);
-		if (cnode != nullptr) {
-		  height_gain[node] = 0;// -> total size of out-tensors
-		}
-        candidates.push_back(std::make_pair(height_gain[node], node));
-		std::push_heap(candidates.begin(), candidates.end(), HeapComparison);
-		continue;
+  // Fill in auxiliary maps (input/output)
+  size_t tensor_index = 0;
+  SetExecOrderByDefault();  // use to get all kernel cnodes, optimize later
+  auto kernel_cnodes = execution_order_;
+
+  // Output tensors
+  for (auto &kernel : kernel_cnodes) {
+    auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
+    auto output_sizes = kernel_mod->GetOutputSizeList();
+    std::vector<size_t> out_tensors_vector;
+    for (const auto &size : output_sizes) {
+      out_tensors_vector.push_back(tensor_index);
+      tensor_weight.insert(std::make_pair(tensor_index, size));
+      tensor_index++;
+    }
+    out_tensors.insert(std::make_pair(kernel, out_tensors_vector));
+  }
+
+  // Input tensors
+  bool is_all_nop_node = mindspore::opt::IsAllNopNode(this);
+  for (auto &kernel : kernel_cnodes) {
+    auto input_tensor_num = AnfAlgo::GetInputTensorNum(kernel);
+    std::set<size_t> in_tensors_set;
+    for (size_t i = 0; i < input_tensor_num; i++) {
+      auto input_node = kernel->input(i + 1);
+      session::KernelWithIndex prenode_index;
+      if (is_all_nop_node) {
+        prenode_index = AnfAlgo::VisitKernelWithReturnType(input_node, 0, false);
+      } else {
+        prenode_index = AnfAlgo::VisitKernelWithReturnType(input_node, 0, true);
       }
+      size_t input_somas_tensor = out_tensors[prenode_index.first][prenode_index.second];
+      in_tensors_set.insert(input_somas_tensor);
+      tensor_consumers[input_somas_tensor].insert(kernel);
+    }
+    in_tensors.insert(std::make_pair(kernel, in_tensors_set));
+  }
+
+  // Initialization: based on UpdateNodeEdgeList() code
+  std::vector<AnfNodePtr> seed_nodes;
+  MS_EXCEPTION_IF_NULL(&seed_nodes);
+  node_output_edges_.clear();
+  node_input_num_.clear();
+  node_input_edges_.clear();
+  std::unordered_set<AnfNodePtr> visited_nodes;
+  std::queue<AnfNodePtr> que;
+  que.push(get_return());
+  while (!que.empty()) {
+    auto node = que.front();
+    que.pop();
+    MS_EXCEPTION_IF_NULL(node);
+    height_gain[node] = 0;
+    if (node->isa<Parameter>() || node->isa<ValueNode>()) {
+      seed_nodes.push(node);
       auto cnode = dyn_cast<CNode>(node);
-      if (cnode == nullptr) {
+      if (cnode != nullptr) {
+        for (auto &output_tensor : out_tensors[node]) {
+          height_gain[node] += tensor_weight[output_tensor];
+        }
+      }
+      candidates.push_back(std::make_pair(height_gain[node], node));
+      std::push_heap(candidates.begin(), candidates.end(), HeapComparison);
+      continue;
+    }
+    auto cnode = dyn_cast<CNode>(node);
+    if (cnode == nullptr) {
+      continue;
+    }
+    for (auto &output_tensor : out_tensors[node]) {
+      height_gain[node] += tensor_weight[output_tensor];
+    }
+    auto &inputs = cnode->inputs();
+    // We push inputs from right to left, so that they can be evaluated from left to right.
+    for (auto iter = inputs.rbegin(); iter != inputs.rend(); ++iter) {
+      auto &input = *iter;
+      output_nodes[input].insert(node);
+      PushNoVisitedNode(input, &que, &visited_nodes);
+      AddDependEdge(node, input, 1);
+      unvisited_predecessors[node].insert(input);
+    }
+  }
+
+  // Loop to determine execution order
+  execution_order_.clear();
+  while (candidates.size() > 0) {
+    // Pop selected node and push in execution order
+    std::pop_heap(candidates.begin(), candidates.end(), HeapComparison);
+    auto selected_node = candidates.back().second;
+    candidates.pop_back();
+    auto selected_cnode = dyn_cast<CNode>(selected_node);
+    execution_order_.push_back(selected_cnode);
+    // Update in-tensors of selected node
+    for (auto in_tensor : in_tensors[selected_node]) {
+      tensor_consumers[in_tensor].erase(selected_node);
+      if (tensor_consumers[in_tensor].size() == 1) {
+        auto last_consumer = *(tensor_consumers[in_tensor].begin());
+        height_gain[last_consumer] = height_gain[last_consumer] - tensor_weight[in_tensor];
+        auto iter =
+          find_if(candidates.begin(), candidates.end(),
+                  [last_consumer](std::pair<int64_t, AnfNodePtr> &aPair) { return aPair.second == last_consumer });
+        if (iter != candidates.end()) {
+          *iter.first = height_gain[last_consumer];
+          std::make_heap(candidates.begin(), candidates.end(), HeapComparison);
+        }
+      }
+    }
+    // Update out-tensors of selected node
+    for (auto out_tensor : out_tensors[selected_node]) {
+      if (tensor_consumers[out_tensor].size() == 1) {
+        auto last_consumer = *(tensor_consumers[out_tensor].begin());
+        height_gain[last_consumer] = height_gain[last_consumer] - tensor_weight[out_tensor];
+      }
+    }
+    // Push new candidates into heap
+    const auto &outputs = output_nodes[selected_node];
+    for (auto iter = outputs.rbegin(); iter != outputs.rend(); ++iter) {
+      auto &output_node = *iter;
+      if (output_node == selected_node) {
         continue;
       }
-	  height_gain[node] = 0;// -> total size of out-tensors
-      auto &inputs = cnode->inputs();
-      // We push inputs from right to left, so that they can be evaluated from left to right.
-      for (auto iter = inputs.rbegin(); iter != inputs.rend(); ++iter) {
-        auto &input = *iter;
-        output_nodes[input].insert(node);
-        PushNoVisitedNode(input, &que, &visited_nodes);
-        AddDependEdge(node, input, 1);
-		unvisited_predecessors[node].insert(input);	
+      unvisited_predecessors[output_node].erase(selected_node);
+      if (unvisited_predecessors[output_node].size() == 1) {
+        auto &last_predecessor = *(unvisited_predecessors[output_node].begin());
+        candidates.push_back(std::make_pair(height_gain[last_predecessor], last_predecessor));
+        std::push_heap(candidates.begin(), candidates.end(), HeapComparison);
       }
     }
-
-    // Loop to determine execution order
-    execution_order_.clear();
-    while(candidates.size() > 0){
-		// Pop selected node and push in execution order
-		std::pop_heap(candidates.begin(), candidates.end(), HeapComparison);
-		auto selected_node = candidates.back().second;
-		candidates.pop_back();
-		execution_order_.push_back(selected_node);
-		// Update in-tensors of selected node
-		for (auto in_tensor : in_tensors[selected_node]){
-			tensor_consumers[in_tensor].erase(selected_node);
-			if (tensor_consumers[in_tensor].size() == 1){
-				auto last_consumer = *(tensor_consumers[in_tensor].begin());
-				height_gain[last_consumer] = height_gain[last_consumer] - weight[in_tensor];
-				auto iter = std::ranges::find(candidates, last_consumer, &std::pair<int64_t, AnfNodePtr>::second);
-				if (iter != candidates.end()) {
-					*iter.first = height_gain[last_consumer];
-					std::make_heap(candidates.begin(), candidates.end(), HeapComparison);
-				}
-			}
-		}
-		// Update out-tensors of selected node
-		for (auto out_tensor : out_tensors[selected_node]){
-			if (tensor_consumers[out_tensor].size() == 1){
-				auto last_consumer = *(tensor_consumers[out_tensor].begin());
-				height_gain[last_consumer] = height_gain[last_consumer] - weight[out_tensor]
-			}
-		}
-		// Push new candidates into heap
-		const auto &outputs = output_nodes[selected_node];
-		for (auto iter = outputs.rbegin(); iter != outputs.rend(); ++iter){
-			auto &output_node = *iter;
-			if (output_node == selected_node){
-				continue;
-			}
-			unvisited_predecessors[output_node].erase(selected_node);
-			if (unvisited_predecessors[output_node].size() == 1){
-				auto &last_predecessor = *(unvisited_predecessors[output_node].begin());
-				candidates.push_back(std::make_pair(height_gain[last_predecessor], last_predecessor));
-				std::push_heap(candidates.begin(), candidates.end(), HeapComparison);
-			}
-		}
-    }
+  }
 }
 }  // namespace session
 }  // namespace mindspore
