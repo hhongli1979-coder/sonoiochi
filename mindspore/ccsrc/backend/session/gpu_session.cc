@@ -73,6 +73,8 @@
 #include "utils/ms_context.h"
 #include "utils/context/graph_kernel_flags.h"
 #include "utils/utils.h"
+#include "backend/optimizer/trt_pass/graph_converter.h"
+#include "backend/optimizer/trt_pass/graph_partition.h"
 #if ENABLE_CPU && ENABLE_GPU
 #include "ps/util.h"
 #include "ps/ps_cache/ps_cache_manager.h"
@@ -132,6 +134,9 @@ void GPUSession::Optimize(const std::shared_ptr<KernelGraph> &kernel_graph) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto pm = std::make_shared<opt::PassManager>();
+  // TODO: Remove before commit to master.
+  pm->AddPass(std::make_shared<opt::GraphPartition>());
+  pm->AddPass(std::make_shared<opt::GraphConverter>());
   pm->AddPass(std::make_shared<opt::AdamWeightDecayFusion>());
   pm->AddPass(std::make_shared<opt::AdamFusion>());
   pm->AddPass(std::make_shared<opt::ApplyMomentumWeightDecayScaleFusion>());

@@ -271,6 +271,7 @@ class AnfRuntimeAlgorithm {
                                    std::set<AnfNodePtr> *visited);
   static void InsertMakeTupleForOutput(NotNull<KernelGraphPtr> root_graph);
   static AnfNodeIndexSet GetUpdateStateUsers(const FuncGraphManagerPtr &manager, const AnfNodePtr &node);
+  static void GetRealInputs(const AnfNodePtr &anf_node, std::vector<session::KernelWithIndex> *inputs);
 };
 }  // namespace session
 using AnfAlgo = session::AnfRuntimeAlgorithm;
