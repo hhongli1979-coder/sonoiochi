@@ -242,7 +242,7 @@ void GemmMatmulPlusFp16(int ta, int tb, int M, int N, int K, float16_t alpha, co
 
   if (!gcb->ca) {
     mat_a_input = fworkspace;
-    fworkspace += MatSize(M, K, num);
+    fworkspace += MatSizeFp16(M, K, num);
     if (ta) {
       RowMajor2RowXMajorStrideFp16(mat_a, mat_a_input, K, M, lda);
     } else {
@@ -251,7 +251,7 @@ void GemmMatmulPlusFp16(int ta, int tb, int M, int N, int K, float16_t alpha, co
   }
   if (!gcb->cb) {
     mat_b_input = fworkspace;
-    fworkspace += MatSize(N, K, C8NUM);
+    fworkspace += MatSizeFp16(N, K, C8NUM);
     if (tb) {
       RowMajor2Col8MajorStrideFp16(mat_b, mat_b_input, N, K, ldb);
     } else {
