@@ -109,21 +109,29 @@ After installing MindSpore via the official website, you can start training and 
 └── squeezenet
   ├── README.md
   ├── scripts
-    ├── run_distribute_train.sh            # launch ascend distributed training(8 pcs)
-    ├── run_standalone_train.sh            # launch ascend standalone training(1 pcs)
-    ├── run_distribute_train_gpu.sh        # launch gpu distributed training(8 pcs)
-    ├── run_standalone_train_gpu.sh        # launch gpu standalone training(1 pcs)
-    ├── run_eval.sh                        # launch ascend evaluation
-    └── run_eval_gpu.sh                    # launch gpu evaluation
+    ├── run_distribute_train.sh                 # launch ascend distributed training(8 pcs)
+    ├── run_standalone_train.sh                 # launch ascend standalone training(1 pcs)
+    ├── run_distribute_train_gpu.sh             # launch gpu distributed training(8 pcs)
+    ├── run_standalone_train_gpu.sh             # launch gpu standalone training(1 pcs)
+    ├── run_eval.sh                             # launch ascend evaluation
+    └── run_eval_gpu.sh                         # launch gpu evaluation
   ├── src
-    ├── config.py                          # parameter configuration
-    ├── dataset.py                         # data preprocessing
-    ├── CrossEntropySmooth.py              # loss definition for ImageNet dataset
-    ├── lr_generator.py                    # generate learning rate for each step
-    └── squeezenet.py                      # squeezenet architecture, including squeezenet and squeezenet_residual
-  ├── train.py                             # train net
-  ├── eval.py                              # eval net
-  └── export.py                            # export checkpoint files into geir/onnx
+    ├── dataset.py                              # data preprocessing
+    ├── CrossEntropySmooth.py                   # loss definition for ImageNet dataset
+    ├── lr_generator.py                         # generate learning rate for each step
+    └── squeezenet.py                           # squeezenet architecture, including squeezenet and squeezenet_residual
+    ├── model_utils
+    │   ├── device_adapter.py                   # device adapter
+    │   ├── local_adapter.py                    # local adapter
+    │   ├── moxing_adapter.py                   # moxing adapter
+    │   ├── config.py                           # parameter analysis
+  ├── squeezenet_cifar10_config.yaml            # parameter configuration
+  ├── squeezenet_imagenet_config.yaml           # parameter configuration
+  ├── squeezenet_residual_cifar10_config.yaml   # parameter configuration
+  ├── squeezenet_residual_imagenet_config.yaml  # parameter configuration
+  ├── train.py                                  # train net
+  ├── eval.py                                   # eval net
+  └── export.py                                 # export checkpoint files into geir/onnx
 ```
 
 ## [Script Parameters](#contents)
