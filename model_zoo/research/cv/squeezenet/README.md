@@ -121,10 +121,10 @@ After installing MindSpore via the official website, you can start training and 
     ├── lr_generator.py                         # generate learning rate for each step
     └── squeezenet.py                           # squeezenet architecture, including squeezenet and squeezenet_residual
     ├── model_utils
-    │   ├── device_adapter.py                   # device adapter
-    │   ├── local_adapter.py                    # local adapter
-    │   ├── moxing_adapter.py                   # moxing adapter
-    │   ├── config.py                           # parameter analysis
+    │   ├── device_adapter.py                  # device adapter
+    │   ├── local_adapter.py                   # local adapter
+    │   ├── moxing_adapter.py                  # moxing adapter
+    │   ├── config.py                          # parameter analysis
   ├── squeezenet_cifar10_config.yaml            # parameter configuration
   ├── squeezenet_imagenet_config.yaml           # parameter configuration
   ├── squeezenet_residual_cifar10_config.yaml   # parameter configuration
