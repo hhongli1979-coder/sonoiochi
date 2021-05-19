@@ -38,12 +38,14 @@ do
 
     rm -rf train_parallel$i
     mkdir ./train_parallel$i
-    cp  *.py ./train_parallel$i
+    cp  ../*.py ./train_parallel$i
+    cp  ../*.yaml ./train_parallel$i
+    cp  -r ../src ./train_parallel$i
     cd ./train_parallel$i || exit
     echo "start training for rank $i, device $DEVICE_ID rank_id $RANK_ID"
 
     env > env.log
-    taskset -c $cmdopt python -u ../train.py \
+    taskset -c $cmdopt python -u ./train.py \
     --device_id $i \
     --dataset_path=$DATA_DIR > log.txt 2>&1 &
     cd ../

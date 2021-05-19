@@ -17,6 +17,7 @@
 rm -rf evaluation
 mkdir evaluation
 cp ./*.py ./evaluation
+cp ./*.yaml ./evaluation
 cp -r ./src ./evaluation
 cd ./evaluation || exit
 

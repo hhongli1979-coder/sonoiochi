@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -12,33 +12,16 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-"""
-network config setting, will be used in main.py
-"""
-from easydict import EasyDict as edict
 
-config = edict({
-    'is_save_on_master': False,
+"""Device adapter for ModelArts"""
 
-    'batch_size': 128,
-    'epoch_size': 250,
-    'num_classes': 1000,
-    'work_nums': 8,
+from .config import config
 
-    'loss_scale': 1024,
-    'smooth_factor': 0.1,
-    'weight_decay': 0.00004,
-    'momentum': 0.9,
-    'amp_level': 'O3',
-    'decay': 0.9,
-    'epsilon': 1.0,
+if config.enable_modelarts:
+    from .moxing_adapter import get_device_id, get_device_num, get_rank_id, get_job_id
+else:
+    from .local_adapter import get_device_id, get_device_num, get_rank_id, get_job_id
 
-    'keep_checkpoint_max': 10,
-    'save_checkpoint_epochs': 10,
-
-    'lr_init': 0.00004,
-    'lr_end': 0.000004,
-    'lr_max': 0.4,
-    'warmup_epochs': 1,
-    'start_epoch': 1,
-})
+__all__ = [
+    "get_device_id", "get_device_num", "get_rank_id", "get_job_id"
+]

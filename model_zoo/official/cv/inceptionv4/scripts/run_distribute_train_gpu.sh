@@ -17,6 +17,7 @@
 rm -rf device
 mkdir device
 cp ./*.py ./device
+cp ./*.yaml ./device
 cp -r ./src ./device
 cd ./device || exit
 
