@@ -33,7 +33,7 @@ PATH2=$(get_real_path $2)
 
 if [ $# == 3 ]
 then 
-    PATH3=$(get_real_path $5)
+    PATH3=$(get_real_path $3)
 fi
 
 if [ ! -f $PATH1 ]
