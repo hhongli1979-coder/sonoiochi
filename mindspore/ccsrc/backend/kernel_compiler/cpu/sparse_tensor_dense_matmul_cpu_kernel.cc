@@ -65,8 +65,8 @@ bool SparseTensorDenseMatmulCPUKernel<I, T>::Launch(const std::vector<kernel::Ad
     }
 
     for (size_t n = 0; n < rhs_right; ++n) {
-      const float b_value = b[k * lhs_right + n];
-      out[m * output_shape_[0] + n] += a_values[i] * b_value;
+      const float b_value = b[k * rhs_right + n];
+      out[m * output_shape_[1] + n] += a_values[i] * b_value;
     }
   }
   return true;
