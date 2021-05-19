@@ -65,6 +65,22 @@ export DEVICE_ID=$3
 export RANK_ID=0
 export RANK_SIZE=1
 
+BASE_PATH=$(dirname "$(dirname "$(readlink -f $0)")")
+CONFIG_FILE="${BASE_PATH}/squeezenet_cifar10_config.yaml"
+
+if [ $1 == "squeezenet" ] && [ $2 != "cifar10" ]; then
+    CONFIG_FILE="${BASE_PATH}/squeezenet_cifar10_config.yaml"
+elif [ $1 == "squeezenet" ] && [ $2 != "imagenet" ]; then
+    CONFIG_FILE="${BASE_PATH}/squeezenet_imagenet_config.yaml"
+elif [ $1 == "squeezenet_residual" ] && [ $2 != "cifar10" ]; then
+    CONFIG_FILE="${BASE_PATH}/squeezenet_residual_cifar10_config.yaml"
+elif [ $1 == "squeezenet_residual" ] && [ $2 != "imagenet" ]; then
+    CONFIG_FILE="${BASE_PATH}/squeezenet_residual_imagenet_config.yaml"
+else
+     echo "error: the selected dataset is not in supported set{squeezenet, squeezenet_residual, cifar10, imagenet}"
+exit 1
+fi
+
 if [ -d "train" ];
 then
     rm -rf ./train
@@ -77,11 +93,11 @@ echo "start training for device $DEVICE_ID"
 env > env.log
 if [ $# == 4 ]
 then
-    python train.py --net=$1 --dataset=$2 --device_target="GPU" --dataset_path=$PATH1 &> log &
+    python train.py --net=$1 --dataset=$2 --device_target="GPU" --dataset_path=$PATH1 --config_path=$CONFIG_FILE &> log &
 fi
 
 if [ $# == 5 ]
 then
-    python train.py --net=$1 --dataset=$2 --device_target="GPU" --dataset_path=$PATH1 --pre_trained=$PATH2 &> log &
+    python train.py --net=$1 --dataset=$2 --device_target="GPU" --dataset_path=$PATH1 --pre_trained=$PATH2 --config_path=$CONFIG_FILE &> log &
 fi
 cd ..
