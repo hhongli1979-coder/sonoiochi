@@ -111,7 +111,6 @@ class TrainSession : virtual public session::TrainSession, virtual public lite::
   virtual void CompileTrainOutputs();
   virtual void CompileEvalOutputs();
   virtual int  CompileMixPrecision();
-  virtual int InitCallBack();
   Model *model_ = nullptr;
   std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> orig_output_node_map_;
   std::unordered_map<std::string, mindspore::tensor::MSTensor *> orig_output_tensor_map_;
@@ -149,7 +148,7 @@ class TrainSession : virtual public session::TrainSession, virtual public lite::
   int virtual_batch_idx_ = 0;
   int virtual_batch_multiplier_ = 0;
   std::map<Tensor *, Tensor *> restored_origin_tensors_;
-  int num_of_not_nan_iter_ = 0;
+  uint32_t num_of_not_nan_iter_ = 0;
 };
 
 }  // namespace lite

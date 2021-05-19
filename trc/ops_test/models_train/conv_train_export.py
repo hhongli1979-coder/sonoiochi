@@ -20,12 +20,12 @@ import mindspore.common.dtype as mstype
 from mindspore.ops import operations as P
 from ops_utils import WrapAndExport, SingleLayer, wrapFp16Layer
 
-BATCH, CHANNELS, HEIGHT, WIDTH = 2, 8, 32, 32
+BATCH, CHANNELS, HEIGHT, WIDTH = 2, 256, 64, 64
 
 class ConvRelu(nn.Cell):
     def __init__(self):
         super().__init__()
-        self.conv = nn.Conv2d(CHANNELS, CHANNELS, 3, has_bias=False, weight_init='normal')
+        self.conv = nn.Conv2d(CHANNELS, CHANNELS, 3, group=CHANNELS, has_bias=False, weight_init='normal')
         self.relu = P.ReLU()
 
     def construct(self, x):
@@ -36,10 +36,10 @@ class ConvRelu(nn.Cell):
 def export(epoch_num=1):
     context.set_context(mode=context.PYNATIVE_MODE, device_target="CPU", save_graphs=False)
     # n = SingleLayer(nn.Conv2d(CHANNELS, CHANNELS, 1, has_bias=False, weight_init='normal'), CHANNELS)
-    # n = SingleLayer(nn.Conv2d(CHANNELS, CHANNELS, 3, group=CHANNELS, has_bias=False, weight_init='normal'), CHANNELS)
+    n = SingleLayer(nn.Conv2d(CHANNELS, CHANNELS, 3, group=CHANNELS, has_bias=False, weight_init='normal'), CHANNELS)
     # n = SingleLayer(nn.Conv2d(CHANNELS, CHANNELS, (3,5), has_bias=False, weight_init='normal'), CHANNELS)
     # n = SingleLayer(nn.Conv2d(CHANNELS, CHANNELS, (3,5), group=CHANNELS, has_bias=False, weight_init='normal'), CHANNELS)
-    n = SingleLayer(nn.Conv2d(CHANNELS, CHANNELS, 3, has_bias=False, weight_init='normal'), CHANNELS)
+    # n = SingleLayer(nn.Conv2d(CHANNELS, CHANNELS, 3, has_bias=False, weight_init='normal'), CHANNELS)
     # n = SingleLayer(ConvRelu(), CHANNELS)
 
 

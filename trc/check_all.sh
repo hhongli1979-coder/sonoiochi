@@ -55,7 +55,7 @@ function run_script() {
     -M ${base}/mindspore/lite/examples/export_models/mindir \
     -c ${base}/trc/models_ms_train.cfg \
     -i ${base}//mindspore/lite/examples/export_models/train_io \
-    -d 66J0218B22000854 -q 2 -F ${epoch_num} ${valgrind}
+    -d 66J0218B22000854 -q 2 ${epoch_num} ${valgrind}
   if [ "$?" == 0 ] ; then
     echo "Execution Success"
   else

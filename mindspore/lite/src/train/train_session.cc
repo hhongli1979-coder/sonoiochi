@@ -40,6 +40,7 @@
 #include "src/common/tensor_util.h"
 #include "src/train/train_utils.h"
 #include "src/train/train_export.h"
+#include "src/common/prim_util.h"
 
 namespace mindspore {
 namespace lite {
@@ -48,7 +49,6 @@ const char *kOptimizerName = "optimizer";
 
 TrainSession::TrainSession() {
   is_train_session_ = true;
-  InitCallBack();
 #ifdef ENABLE_V0
   if (VersionManager::GetInstance()->CheckV0Schema()) {
     kernel::PopulateTrainV0Parameters();
@@ -92,50 +92,6 @@ void TrainSession::AllocWorkSpace() {
 
 int TrainSession::CompileGraph(lite::Model *model) { return lite::RET_ERROR; }
 
-int TrainSession::InitCallBack() {
-  sched_fp16_callback_ = [&](const Model::Node *node) {
-    if (node->node_type_ == schema::PrimitiveType_Cast) {
-      return false;
-    }
-    TensorPtrVector inputs;
-    auto in_size = node->input_indices_.size();
-    inputs.reserve(in_size);
-    for (size_t k = 0; k < in_size; ++k) {
-      inputs.emplace_back(model_->all_tensors_.at(node->input_indices_[k]));
-    }
-    bool force_fp16 = (inputs.size() > 0 && std::any_of(inputs.begin(), inputs.end(),
-                                                        [&](schema::Tensor *tensor) {
-                                                          return ((tensor->dataType() == kNumberTypeFloat16) &&
-                                                                  (tensor->nodeType() == NodeType_ValueNode));
-                                                        }))
-                        ? true
-                        : false;
-    inputs.clear();
-    auto node_name = node->name_;
-
-    bool is_fp16 = true;
-    if (!force_fp16) {
-      // optimizer runs in fp32
-      if (node_name.find(kOptimizerName) != std::string::npos) {
-        is_fp16 = false;
-      }
-      // loss function runs in fp32
-      if ((node_name.find(get_loss_name()) != std::string::npos) && (node_name.find(kGradName) == std::string::npos)) {
-        is_fp16 = false;
-      }
-      // run bn according to user configuration
-      if ((cfg_.mix_precision_cfg_.keep_batchnorm_fp32_) && (node->node_type_ == schema::PrimitiveType_FusedBatchNorm ||
-                                                             node->node_type_ == schema::PrimitiveType_BatchNorm ||
-                                                             node->node_type_ == schema::PrimitiveType_BatchNormGrad)) {
-        is_fp16 = false;
-      }
-    }
-    MS_LOG(DEBUG) << "Debug: " << node_name << ((is_fp16) ? " fp16" : " fp32");
-    return is_fp16;
-  };
-  return RET_OK;
-}
-
 int TrainSession::CompileMixPrecision() {
   for (auto node : model_->all_nodes_) {
     if (node->node_type_ == schema::PrimitiveType_Cast) {
@@ -168,12 +124,14 @@ int TrainSession::CompileMixPrecision() {
         is_fp16 = false;
       }
       // run bn according to user configuration
-      if ((cfg_.mix_precision_cfg_.keep_batchnorm_fp32_) && (node->node_type_ == schema::PrimitiveType_FusedBatchNorm ||
-                                                             node->node_type_ == schema::PrimitiveType_BatchNorm ||
-                                                             node->node_type_ == schema::PrimitiveType_BatchNormGrad)) {
+      auto type = GetPrimitiveType(node->primitive_);
+      if ((cfg_.mix_precision_cfg_.keep_batchnorm_fp32_) && (type == schema::PrimitiveType_FusedBatchNorm ||
+                                                             type == schema::PrimitiveType_BatchNorm ||
+                                                             type == schema::PrimitiveType_BatchNormGrad)) {
         is_fp16 = false;
       }
     }
+    node->prefer_data_type = is_fp16 ? kNumberTypeFloat16 : -1;
     MS_LOG(DEBUG) << "Debug: " << node_name << ((is_fp16) ? " fp16" : " fp32");
   }
 
@@ -183,6 +141,7 @@ int TrainSession::CompileMixPrecision() {
 int TrainSession::CompileTrainGraph(mindspore::lite::Model *model) {
   model_ = model;
   auto restore = ReplaceOps();
+  CompileMixPrecision();
   auto ret = lite::LiteSession::CompileGraph(model);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "failed to compile train model";
@@ -335,7 +294,7 @@ int TrainSession::MixPrecisionExecKernels(const KernelCallBack &before, const Ke
       if (ret == RET_OUT_OF_TENSOR_RANGE) {
         float scale = cfg_.mix_precision_cfg_.loss_scale_;
         bool is_dynamic_scale = cfg_.mix_precision_cfg_.dynamic_loss_scale_;
-        cfg_.mix_precision_cfg_.loss_scale_ = (is_dynamic_scale) ? (scale / 2.f) : scale;
+        cfg_.mix_precision_cfg_.loss_scale_ = std::max(((is_dynamic_scale) ? (scale / 2.f) : scale), 1.0f);
         num_of_not_nan_iter_ = 0;
         return RET_OK;
       }
@@ -348,7 +307,7 @@ int TrainSession::MixPrecisionExecKernels(const KernelCallBack &before, const Ke
   if (cfg_.mix_precision_cfg_.dynamic_loss_scale_) {
     num_of_not_nan_iter_++;
     if (num_of_not_nan_iter_ >= cfg_.mix_precision_cfg_.num_of_not_nan_iter_th_) {
-      cfg_.mix_precision_cfg_.loss_scale_ *= 2.f;
+      cfg_.mix_precision_cfg_.loss_scale_ = std::min((cfg_.mix_precision_cfg_.loss_scale_ * 2.0f), 65536.0f);
       num_of_not_nan_iter_ = 0;
     }
   }

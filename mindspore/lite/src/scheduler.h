@@ -46,8 +46,6 @@ class Scheduler {
 
   int Schedule(std::vector<kernel::LiteKernel *> *dst_kernels);
 
-  void SetupFp16CallBack(std::function<bool(const Model::Node *node)> cb_) {sched_fp16_callback_ = cb_;}
-
  private:
   void FindNodeInoutTensors(const lite::Model::Node &node, std::vector<Tensor *> *inputs,
                             std::vector<Tensor *> *outputs);
@@ -122,7 +120,6 @@ class Scheduler {
   std::vector<size_t> graph_output_node_indexes_;
   std::map<int, OpParameter *> op_parameters_;
   bool is_train_session_ = false;
-  std::function<bool(const Model::Node *node)> sched_fp16_callback_ = nullptr;
 };
 }  // namespace mindspore::lite
 

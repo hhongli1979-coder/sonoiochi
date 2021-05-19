@@ -135,7 +135,6 @@ class LiteSession : public session::LiteSession {
   Model *model_ = nullptr;
   std::atomic<bool> is_running_ = false;
   bool is_train_session_ = false;
-  std::function<bool(const Model::Node *node)> sched_fp16_callback_ = nullptr;
 #if SUPPORT_NPU
   NPUManager *npu_manager_ = nullptr;
   NPUPassManager *npu_pass_manager_ = nullptr;

@@ -628,6 +628,7 @@ build_lite()
               -DOFFLINE_COMPILE=${OPENCL_OFFLINE_COMPILE} -DBUILD_MINDDATA=${COMPILE_MINDDATA_LITE} \
               -DCMAKE_INSTALL_PREFIX=${BASEPATH}/output/tmp -DMS_VERSION_MAJOR=${VERSION_MAJOR}                           \
               -DMS_VERSION_MINOR=${VERSION_MINOR} -DMS_VERSION_REVISION=${VERSION_REVISION} -DENABLE_VERBOSE=${ENABLE_VERBOSE} \
+              -DENABLE_ASAN=${ENABLE_ASAN} \
               "${BASEPATH}/mindspore/lite"
       fi
     elif [[ "${LOCAL_LITE_PLATFORM}" == "arm32" ]]; then

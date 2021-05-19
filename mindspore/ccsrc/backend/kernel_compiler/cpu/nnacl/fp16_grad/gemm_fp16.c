@@ -112,7 +112,7 @@ void RowMajor2Row16MajorStrideFp16(const float16_t *src, float16_t *dst, int row
 
 
 
-static void RowMajor2Col12MajorStrideFp16(const float16_t *src, float16_t *dst, size_t row, size_t col, int stride) {
+void RowMajor2Col12MajorStrideFp16(const float16_t *src, float16_t *dst, size_t row, size_t col, int stride) {
   size_t row_up_12 = UP_ROUND(row, C12NUM);
   size_t row12 = row / C12NUM * C12NUM;
   size_t col8 = col / C8NUM * C8NUM;
@@ -160,7 +160,7 @@ static void RowMajor2Col12MajorStrideFp16(const float16_t *src, float16_t *dst, 
   }
 }
 
-static void RowMajor2Row12MajorStrideFp16(const float16_t *src, float16_t *dst, int row, int col, int stride) {
+void RowMajor2Row12MajorStrideFp16(const float16_t *src, float16_t *dst, int row, int col, int stride) {
   for (int r = 0; r < row; r++) {
     for (int c = 0; c < col; c++) {
       int c_div12 = c / 12;

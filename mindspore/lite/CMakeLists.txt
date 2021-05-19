@@ -227,6 +227,11 @@ if(ENABLE_CONVERTER)
     add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/tools/converter)
 endif()
 
+if(ENABLE_ASAN AND PLATFORM_ARM64)
+      add_definitions(-fsanitize=address -fno-omit-frame-pointer -mllvm -asan-use-private-alias=1)
+      add_link_options(-fsanitize=address)
+endif()
+
 if(ENABLE_MINDRT)
     add_compile_definitions(ENABLE_MINDRT)
 endif()
