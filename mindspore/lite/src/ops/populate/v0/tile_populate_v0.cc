@@ -36,7 +36,7 @@ OpParameter *PopulateTileParameter(const void *prim) {
   }
   memset(tile_param, 0, sizeof(TileParameter));
   tile_param->op_parameter_.type_ = schema::PrimitiveType_TileFusion;
-#ifdef SUPPORT_TRAIN
+#if 0
   auto multiples = tile_prim->multiples();
   tile_param->in_dim_ = multiples->size();
   for (int i = 0; i < tile_param->in_dim_; ++i) {

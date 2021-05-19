@@ -239,7 +239,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_mindspore_lite_TrainSession_saveT
     return (jboolean) false;
   }
   auto *train_session_ptr = static_cast<mindspore::session::TrainSession *>(session_pointer);
-  auto ret = train_session_ptr->SaveToFile(JstringToChar(env, model_file_name));
+  auto ret = train_session_ptr->Export(JstringToChar(env, model_file_name));
   return (jboolean)(ret == 0);
 }
 

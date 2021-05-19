@@ -29,6 +29,7 @@
 #include "src/runtime/runtime_api.h"
 #include "include/version.h"
 #include "include/model.h"
+#include "include/train/train_cfg.h"
 
 namespace mindspore {
 namespace lite {
@@ -220,7 +221,7 @@ int NetTrain::CompareOutput(const session::LiteSession &lite_session) {
   }
 }
 
-int NetTrain::MarkPerformance(session::TrainSession *session) {
+int NetTrain::MarkPerformance(session::LiteSession *session) {
   MS_LOG(INFO) << "Running train loops...";
   std::cout << "Running train loops..." << std::endl;
   uint64_t time_min = 0xFFFFFFFFFFFFFFFF;
@@ -330,11 +331,11 @@ int NetTrain::CreateAndRunNetwork(const std::string &filename, int train_session
   }
 
   session::LiteSession *session = nullptr;
-  session::TrainSession *t_session = nullptr;
+  session::LiteSession *t_session = nullptr;
   if (train_session) {
     MS_LOG(INFO) << "CreateSession from model file" << filename.c_str();
     std::cout << "CreateSession from model file " << filename.c_str() << std::endl;
-    t_session = session::TrainSession::CreateSession(filename, &context, true, &train_cfg);
+    t_session = session::LiteSession::CreateSession(filename, &context, true, &train_cfg);
     if (t_session == nullptr) {
       MS_LOG(ERROR) << "RunNetTrain CreateSession failed while running " << model_name.c_str();
       std::cout << "RunNetTrain CreateSession failed while running " << model_name.c_str() << std::endl;
@@ -425,7 +426,7 @@ int NetTrain::RunNetTrain() {
   return RET_OK;
 }
 
-int NetTrain::SaveModels(session::TrainSession *session) {
+int NetTrain::SaveModels(session::LiteSession *session) {
   if (!flags_->export_file_.empty()) {
     auto status = session->Export(flags_->export_file_ + "_qt", lite::MT_TRAIN, lite::QT_WEIGHT);
     if (status != RET_OK) {
