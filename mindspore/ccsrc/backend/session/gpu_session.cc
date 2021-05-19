@@ -574,7 +574,7 @@ void GPUSession::RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_info,
   LoadInputData(kernel_graph, *input_tensors);
   Execute(kernel_graph);
   // Fetch outputs
-  UpdateOutputs(kernel_graph, outputs, *input_tensors);
+  RunOpUpdateOutputs(kernel_graph, outputs, *input_tensors);
   // update output abstract of dynamic op to op_run_info
   if (op_run_info->is_dynamic_shape) {
     UpdateOutputAbstract(kernel_graph, op_run_info);
