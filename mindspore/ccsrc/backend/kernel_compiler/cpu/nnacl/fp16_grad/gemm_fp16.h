@@ -38,7 +38,7 @@ void GemmMatmulPlusFp16(int ta, int tb, int M, int N, int K, float16_t alpha, co
                         float16_t *workspace, GemmCbFp16 *gcb);
 int MatSize(int row, int col, int round);
 int MatSizeTotal(int row, int col, int deep, int inc);
-void AddMatrixFp16(const float16_t *restrict v1, float16_t *restrict v2, float16_t beta, int row, int col, int stride);
+void AddMatrixFp16(const float16_t *v1, float16_t *v2, float16_t beta, int row, int col, int stride);
 #ifdef __cplusplus
 }
 #endif

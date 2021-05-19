@@ -419,7 +419,6 @@ int LiteSession::CompileGraph(Model *model) {
 #else
   Scheduler scheduler(context_, model, &tensors_, is_train_session_);
 #endif
-  scheduler.SetupFp16CallBack(sched_fp16_callback_);
   ret = scheduler.Schedule(&kernels_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Schedule kernels failed: " << ret;

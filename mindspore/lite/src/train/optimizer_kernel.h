@@ -17,6 +17,7 @@
 #define MINDSPORE_LITE_SRC_TRAIN_OPTIMIZER_KERNEL_H_
 #include <vector>
 #include <cmath>
+#include <cfloat>
 #include "src/lite_kernel.h"
 #include "include/errorcode.h"
 using mindspore::lite::RET_ERROR;
@@ -110,9 +111,12 @@ class OptimizerKernel : public InnerKernel {
   }
 
   int PreProcess() override {
-    InnerKernel::PreProcess();
+    auto ret = InnerKernel::PreProcess();
+    if (ret != RET_OK) {
+      return ret;
+    }
 
-    auto gradient = reinterpret_cast<float *>(in_tensors_.at(grad_idx_)->MutableData());
+    auto gradient = reinterpret_cast<float *>(in_tensors_.at(grad_idx_)->data_c());
     int length = in_tensors_.at(grad_idx_)->ElementsNum();
     for (int i = 0; i < length; ++i) {
       gradient[i] *= scale_;
