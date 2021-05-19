@@ -30,6 +30,7 @@
 #include "backend/kernel_compiler/kernel_build_info.h"
 #include "runtime/device/kernel_runtime_manager.h"
 #include "backend/kernel_compiler/common_utils.h"
+#include "backend/optimizer/common/helper.h"
 
 namespace mindspore {
 namespace session {
