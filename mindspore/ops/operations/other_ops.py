@@ -72,6 +72,7 @@ class Assign(PrimitiveWithCheck):
     def __init__(self):
         self.init_prim_io_names(inputs=['ref', 'value'], outputs=['output'])
         self.add_prim_attr('side_effect_mem', True)
+        self.add_prim_attr('read_write_list', [1, 0])
 
     def check_dtype(self, variable, value):
         types = mstype.number_type + (mstype.bool_,)
@@ -143,6 +144,7 @@ class Load(PrimitiveWithCheck):
     @prim_attr_register
     def __init__(self):
         self.init_prim_io_names(inputs=['ref', 'u'], outputs=['output'])
+        self.add_prim_attr('read_write_list', [0])
 
     def check_dtype(self, variable):
         if variable != mstype.type_refkey:
