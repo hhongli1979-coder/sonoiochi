@@ -1241,6 +1241,23 @@ bool KernelGraph::HeapComparison(const std::pair<int64_t, AnfNodePtr> &pair1,
   return pair1.first < pair2.first;  // case equal?
 }
 
+void KernelGraph::InitializeOutputTensorsWeight(std::vector<CNodePtr> &kernel_cnodes,
+                                                std::unordered_map<AnfNodePtr, std::vector<size_t>> &out_tensors,
+                                                std::unordered_map<size_t, size_t> &tensor_weight,
+                                                size_t *tensor_index) {
+  for (auto &kernel : kernel_cnodes) {
+    auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
+    auto output_sizes = kernel_mod->GetOutputSizeList();
+    std::vector<size_t> out_tensors_vector;
+    for (const auto &size : output_sizes) {
+      out_tensors_vector.push_back(*tensor_index);
+      tensor_weight.insert(std::make_pair(*tensor_index, size));
+      (*tensor_index) = (*tensor_index) + 1;
+    }
+    out_tensors.insert(std::make_pair(kernel, out_tensors_vector));
+  }
+}
+
 void KernelGraph::SetExecOrderByGreedyHeight() {
   std::unordered_map<AnfNodePtr, int64_t> height_gain;
   std::unordered_map<AnfNodePtr, std::set<AnfNodePtr>> unvisited_predecessors;
@@ -1257,18 +1274,7 @@ void KernelGraph::SetExecOrderByGreedyHeight() {
   auto kernel_cnodes = execution_order_;
 
   // Output tensors
-  for (auto &kernel : kernel_cnodes) {
-    auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
-    auto output_sizes = kernel_mod->GetOutputSizeList();
-    std::vector<size_t> out_tensors_vector;
-    for (const auto &size : output_sizes) {
-      out_tensors_vector.push_back(tensor_index);
-      tensor_weight.insert(std::make_pair(tensor_index, size));
-      tensor_index++;
-    }
-    out_tensors.insert(std::make_pair(kernel, out_tensors_vector));
-  }
-
+  InitializeOutputTensorsWeight(kernel, out_tensors, tensor_weight, &tensor_index);
   // Input tensors
   bool is_all_nop_node = mindspore::opt::IsAllNopNode(this);
   for (auto &kernel : kernel_cnodes) {
@@ -1348,9 +1354,9 @@ void KernelGraph::SetExecOrderByGreedyHeight() {
       if (tensor_consumers[in_tensor].size() == 1) {
         auto last_consumer = *(tensor_consumers[in_tensor].begin());
         height_gain[last_consumer] = height_gain[last_consumer] - tensor_weight[in_tensor];
-        auto iter =
-          find_if(candidates.begin(), candidates.end(),
-                  [last_consumer](std::pair<int64_t, AnfNodePtr> &aPair) { return aPair.second == last_consumer });
+        auto iter = find_if(
+          candidates.begin(), candidates.end(),
+          [last_consumer](const std::pair<int64_t, AnfNodePtr> &aPair) { return aPair.second == last_consumer });
         if (iter != candidates.end()) {
           *iter.first = height_gain[last_consumer];
           std::make_heap(candidates.begin(), candidates.end(), HeapComparison);

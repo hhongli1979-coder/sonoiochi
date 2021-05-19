@@ -118,6 +118,8 @@ class KernelGraph : public FuncGraph {
   void SetExecOrderByDefault();
   void SetExecOrderByGreedyHeight();
   bool HeapComparison(const std::pair<int64_t, AnfNodePtr> &, const std::pair<int64_t, AnfNodePtr> &);
+  void InitializeOutputTensorsWeight(std::vector<CNodePtr> &, std::unordered_map<AnfNodePtr, std::vector<size_t>> &,
+                                     std::unordered_map<size_t, size_t> &, size_t *);
   uint32_t graph_id() const { return graph_id_; }
   void set_graph_id(uint32_t graph_id) { graph_id_ = graph_id; }
 
