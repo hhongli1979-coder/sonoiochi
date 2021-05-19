@@ -1258,8 +1258,8 @@ void KernelGraph::InitializeOutputTensorsWeight(std::vector<CNodePtr> &kernel_cn
   }
 }
 void KernelGraph::InitializeInputTensors(std::vector<CNodePtr> &kernel_cnodes,
-                            std::unordered_map<AnfNodePtr, std::set<size_t>> &in_tensors,
-                            std::unordered_map<size_t, std::set<AnfNodePtr>> &tensor_consumers) {
+                                         std::unordered_map<AnfNodePtr, std::set<size_t>> &in_tensors,
+                                         std::unordered_map<size_t, std::set<AnfNodePtr>> &tensor_consumers) {
   bool is_all_nop_node = mindspore::opt::IsAllNopNode(this);
   for (auto &kernel : kernel_cnodes) {
     auto input_tensor_num = AnfAlgo::GetInputTensorNum(kernel);
