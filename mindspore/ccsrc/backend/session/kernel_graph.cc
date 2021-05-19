@@ -1236,14 +1236,14 @@ KernelGraph::~KernelGraph() {
                                                               execution_order_);
 }
 
-bool KernelGraph::HeapComparison(const std::pair<int64_t, AnfNodePtr> &pair1,
-                                 const std::pair<int64_t, AnfNodePtr> &pair2) {
+static bool KernelGraph::HeapComparison(const std::pair<int64_t, AnfNodePtr> &pair1,
+                                        const std::pair<int64_t, AnfNodePtr> &pair2) {
   return pair1.first < pair2.first;  // case equal?
 }
 
-void KernelGraph::InitializeOutputTensorsWeight(std::vector<CNodePtr> &kernel_cnodes,
-                                                std::unordered_map<AnfNodePtr, std::vector<size_t>> &out_tensors,
-                                                std::unordered_map<size_t, size_t> &tensor_weight) {
+void KernelGraph::InitializeOutputTensors(std::vector<CNodePtr> &kernel_cnodes,
+                                          std::unordered_map<AnfNodePtr, std::vector<size_t>> &out_tensors,
+                                          std::unordered_map<size_t, size_t> &tensor_weight) {
   size_t tensor_index = 0;
   for (auto &kernel : kernel_cnodes) {
     auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
@@ -1258,6 +1258,7 @@ void KernelGraph::InitializeOutputTensorsWeight(std::vector<CNodePtr> &kernel_cn
   }
 }
 void KernelGraph::InitializeInputTensors(std::vector<CNodePtr> &kernel_cnodes,
+                                         std::unordered_map<AnfNodePtr, std::vector<size_t>> &out_tensors,
                                          std::unordered_map<AnfNodePtr, std::set<size_t>> &in_tensors,
                                          std::unordered_map<size_t, std::set<AnfNodePtr>> &tensor_consumers) {
   bool is_all_nop_node = mindspore::opt::IsAllNopNode(this);
@@ -1311,7 +1312,7 @@ void KernelGraph::SetExecOrderByGreedyHeight() {
     MS_EXCEPTION_IF_NULL(node);
     height_gain[node] = 0;
     if (node->isa<Parameter>() || node->isa<ValueNode>()) {
-      seed_nodes.push(node);
+      seed_nodes.push_back(node);
       auto cnode = dyn_cast<CNode>(node);
       if (cnode != nullptr) {
         for (auto &output_tensor : out_tensors[node]) {
@@ -1357,7 +1358,7 @@ void KernelGraph::SetExecOrderByGreedyHeight() {
         height_gain[last_consumer] = height_gain[last_consumer] - tensor_weight[in_tensor];
         auto iter = find_if(
           candidates.begin(), candidates.end(),
-          [last_consumer](const std::pair<int64_t, AnfNodePtr> &aPair) { return aPair.second == last_consumer });
+          [last_consumer](const std::pair<int64_t, AnfNodePtr> &aPair) { return aPair.second == last_consumer; });
         if (iter != candidates.end()) {
           *iter.first = height_gain[last_consumer];
           std::make_heap(candidates.begin(), candidates.end(), HeapComparison);
