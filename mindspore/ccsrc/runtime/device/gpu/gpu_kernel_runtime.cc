@@ -69,7 +69,8 @@ bool GPUKernelRuntime::SyncStream() {
 }
 
 bool GPUKernelRuntime::Init() {
-  enable_relation_cache_ = context::GraphKernelFlags::GetInstance().IsEnableGraphKernel();
+  enable_relation_cache_ = context::GraphKernelFlags::GetInstance().IsEnableGraphKernel() &
+                           context::GraphKernelFlags::GetInstance().enable_addr_cache;
 
   if (device_init_) {
     if (!cur_thread_device_inited) {
