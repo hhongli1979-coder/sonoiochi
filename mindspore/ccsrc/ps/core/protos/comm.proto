@@ -66,15 +66,27 @@ message RegisterRespMessage {
 message HeartbeatMessage {
   // the current Node unique id:0,1,2...
   string node_id = 1;
-  bool is_node_finish = 2;
+  map<int32, bool> node_state = 2;
+}
+
+enum NodeState {
+  IS_NODE_TIMEOUT = 0;
+  IS_NODE_READY_SCALE_OUT = 1;
+  IS_NODE_READY_SCALE_IN = 2;
+  IS_NODE_FINISH = 3;
+}
+
+enum ClusterState {
+  IS_CLUSTER_READY = 0;
+  IS_CLUSTER_FINISH = 1;
+  IS_CLUSTER_TIMEOUT = 2;
+  IS_CLUSTER_SCALE_OUT = 3;
+  IS_CLUSTER_SCALE_IN = 4;
 }
 
 message HeartbeatRespMessage {
-  // Is the entire system ready to use.
-  bool is_cluster_ready = 1;
-  bool is_cluster_finish = 2;
-  bool is_cluster_timeout = 3;
-  bool is_node_timeout = 4;
+  map<int32, bool> node_state = 1;
+  map<int32, bool> cluster_state = 2;
 }
 
 message FetchServersMessage {

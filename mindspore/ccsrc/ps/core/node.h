@@ -30,7 +30,7 @@
 #include <utility>
 #include <tuple>
 
-#include "ps/core/cluster_metadata.h"
+#include "ps/core/cluster_config.h"
 #include "ps/core/node_info.h"
 #include "ps/core/communicator/tcp_client.h"
 #include "ps/core/communicator/tcp_server.h"
@@ -46,15 +46,21 @@ class Node {
       : is_ready_(false),
         is_finish_(false),
         is_timeout_(false),
+        is_node_ready_scale_out_(false),
+        is_node_ready_scale_in_(false),
+        is_cluster_ready_scale_out_(false),
+        is_cluster_ready_scale_in_(false),
+        update_local_servers_(false),
         is_already_stopped_(true),
         is_already_finished_(false),
         next_request_id_(0) {}
   virtual ~Node() = default;
 
   using OnNodeEventMessage = std::function<void(const NodeEvent &event)>;
+
   using MessageCallback = std::function<void()>;
 
-  virtual bool Start(const uint32_t &timeout = ClusterMetadata::instance()->cluster_available_timeout()) = 0;
+  virtual bool Start(const uint32_t &timeout = ClusterConfig::instance()->cluster_available_timeout()) = 0;
   virtual bool Stop() = 0;
   virtual bool Finish(const uint32_t &timeout = kTimeoutInSeconds) = 0;
 
@@ -69,6 +75,16 @@ class Node {
   std::atomic<bool> is_ready_;
   std::atomic<bool> is_finish_;
   std::atomic<bool> is_timeout_;
+
+  std::atomic<bool> is_node_ready_scale_out_;
+  std::atomic<bool> is_node_ready_scale_in_;
+
+  std::atomic<bool> is_cluster_ready_scale_out_;
+  std::atomic<bool> is_cluster_ready_scale_in_;
+
+  // Determine whether to update the ip and port of the locally cached servers.
+  std::atomic<bool> update_local_servers_;
+
   std::atomic<bool> is_already_stopped_;
   std::atomic<bool> is_already_finished_;
   std::atomic_uint64_t next_request_id_;

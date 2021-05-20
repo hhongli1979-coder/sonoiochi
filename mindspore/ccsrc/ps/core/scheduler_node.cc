@@ -47,21 +47,35 @@ void SchedulerNode::ProcessHeartbeat(std::shared_ptr<TcpServer> server, std::sha
 
   node_manager_.UpdateHeartbeat(heartbeat_message.node_id());
 
-  if (heartbeat_message.is_node_finish()) {
+  if (heartbeat_message.node_state().at(NodeState::IS_NODE_FINISH)) {
     node_manager_.UpdateNodeFinishState(heartbeat_message.node_id());
   }
 
-  if (heartbeat_message.is_node_finish() && node_manager_.CheckNodesFinishState()) {
+  if (heartbeat_message.node_state().at(NodeState::IS_NODE_FINISH) && node_manager_.CheckNodesFinishState()) {
     MS_LOG(INFO) << "The scheduler node receive all the finish cmd!";
     is_finish_ = true;
     wait_finish_cond_.notify_all();
   }
 
+  if (heartbeat_message.node_state().at(NodeState::IS_NODE_READY_SCALE_OUT)) {
+    node_manager_.UpdateNodeScaleOutState(heartbeat_message.node_id());
+  }
+
+  if (heartbeat_message.node_state().at(NodeState::IS_NODE_READY_SCALE_IN)) {
+    node_manager_.UpdateNodeScaleInState(heartbeat_message.node_id());
+  }
+
   HeartbeatRespMessage heartbeat_resp_message;
-  heartbeat_resp_message.set_is_cluster_ready(node_manager_.is_cluster_ready());
-  heartbeat_resp_message.set_is_cluster_finish(node_manager_.is_cluster_finish());
-  heartbeat_resp_message.set_is_cluster_timeout(node_manager_.is_cluster_timeout());
-  heartbeat_resp_message.set_is_node_timeout(node_manager_.is_node_timeout());
+
+  std::unordered_map<int32_t, bool> node_states = node_manager_.nodes_states();
+  for (const auto &kv : node_states) {
+    heartbeat_resp_message.mutable_node_state()->insert({kv.first, node_manager_.GetNodeState(kv.first)});
+  }
+
+  std::unordered_map<int32_t, bool> cluster_states = node_manager_.cluster_states();
+  for (const auto &kv : cluster_states) {
+    heartbeat_resp_message.mutable_cluster_state()->insert({kv.first, node_manager_.GetClusterState(kv.first)});
+  }
 
   server->SendMessage(conn, meta, Protos::PROTOBUF, heartbeat_resp_message.SerializeAsString().data(),
                       heartbeat_resp_message.ByteSizeLong());
@@ -85,10 +99,10 @@ void SchedulerNode::InitCommandHandler() {
 }
 
 void SchedulerNode::CreateTcpServer() {
-  node_manager_.InitNodeNum();
+  node_manager_.InitNode();
 
-  std::string scheduler_host = ClusterMetadata::instance()->scheduler_host();
-  uint32_t scheduler_port = ClusterMetadata::instance()->scheduler_port();
+  std::string scheduler_host = ClusterConfig::instance()->scheduler_host();
+  uint32_t scheduler_port = ClusterConfig::instance()->scheduler_port();
   server_ = std::make_shared<TcpServer>(scheduler_host, scheduler_port);
   server_->SetMessageCallback([&](std::shared_ptr<TcpConnection> conn, std::shared_ptr<MessageMeta> meta,
                                   const Protos &protos, const void *data, size_t size) {
@@ -166,26 +180,104 @@ void SchedulerNode::StartUpdateClusterStateTimer() {
     auto start_time = std::chrono::steady_clock::now();
     while (!is_finish_.load()) {
       // 1. update cluster timeout
-      if (!node_manager_.is_cluster_ready() &&
+      if (!node_manager_.cluster_states().at(ClusterState::IS_CLUSTER_READY) &&
           (std::chrono::steady_clock::now() - start_time >
-           std::chrono::seconds(ClusterMetadata::instance()->cluster_available_timeout()))) {
+           std::chrono::seconds(ClusterConfig::instance()->cluster_available_timeout()))) {
         node_manager_.CheckClusterTimeout();
       }
 
       // 2. update cluster state
-      std::this_thread::sleep_for(std::chrono::seconds(ClusterMetadata::instance()->heartbeat_interval()));
-      node_manager_.UpdateClusterState();
-      if (node_manager_.is_cluster_ready()) {
+      std::this_thread::sleep_for(std::chrono::seconds(ClusterConfig::instance()->heartbeat_interval()));
+      node_manager_.UpdateCluster();
+      if (node_manager_.cluster_states().at(ClusterState::IS_CLUSTER_READY)) {
         is_ready_ = true;
         wait_start_cond_.notify_all();
       }
-      if (node_manager_.is_cluster_finish()) {
-        std::this_thread::sleep_for(std::chrono::seconds(ClusterMetadata::instance()->heartbeat_interval() * 2));
+      if (node_manager_.cluster_states().at(ClusterState::IS_CLUSTER_FINISH)) {
+        std::this_thread::sleep_for(std::chrono::seconds(ClusterConfig::instance()->heartbeat_interval() * 2));
         is_finish_ = true;
         wait_finish_cond_.notify_all();
       }
     }
   });
+}
+
+void SchedulerNode::ProcessScaleOut(std::shared_ptr<HttpMessageHandler> resp) {
+  RequestProcessResult status(RequestProcessResultCode::kSuccess);
+  status = resp->ParsePostMessageToJson();
+  if (status != RequestProcessResultCode::kSuccess) {
+    resp->ErrorResponse(HTTP_BADREQUEST, status);
+    return;
+  }
+
+  int32_t scale_worker_num = 0;
+  status = resp->ParseValueFromKey(kWorkerNum, &scale_worker_num);
+  if (status != RequestProcessResultCode::kSuccess) {
+    resp->ErrorResponse(HTTP_BADREQUEST, status);
+    return;
+  }
+
+  int32_t scale_server_num = 0;
+  status = resp->ParseValueFromKey(kServerNum, &scale_server_num);
+  if (status != RequestProcessResultCode::kSuccess) {
+    resp->ErrorResponse(HTTP_BADREQUEST, status);
+    return;
+  }
+
+  int32_t total_worker_num = scale_worker_num + ClusterConfig::instance()->initial_worker_num();
+  int32_t total_server_num = scale_server_num + ClusterConfig::instance()->initial_server_num();
+
+  ClusterMetadata::instance()->set_total_worker_num(total_worker_num);
+  ClusterMetadata::instance()->set_total_server_num(total_server_num);
+  node_manager_.set_total_node_num(total_worker_num + total_server_num);
+  node_manager_.UpdateNodeState(NodeState::IS_NODE_READY_SCALE_OUT, true);
+
+  nlohmann::json js;
+  js["message"] = "Cluster begin to scale out.";
+  resp->AddRespString(js.dump());
+
+  resp->SetRespCode(HTTP_OK);
+  resp->SendResponse();
+}
+
+void SchedulerNode::ProcessScaleIn(std::shared_ptr<HttpMessageHandler> resp) {
+  RequestProcessResult status(RequestProcessResultCode::kSuccess);
+  status = resp->ParsePostMessageToJson();
+  if (status != RequestProcessResultCode::kSuccess) {
+    resp->ErrorResponse(HTTP_BADREQUEST, status);
+  }
+
+  nlohmann::json js;
+  js["message"] = "Cluster begin to scale in.";
+  resp->AddRespString(js.dump());
+
+  resp->SetRespCode(HTTP_OK);
+  resp->SendResponse();
+}
+
+void SchedulerNode::StartRestfulServer(const std::string &address, std::uint16_t port, size_t thread_num) {
+  MS_LOG(INFO) << "Scheduler start https server.";
+  restful_thread_ = std::make_unique<std::thread>([=]() {
+    http_server_ = std::make_shared<HttpServer>(address, port, thread_num);
+
+    http_server_->InitServer();
+
+    OnRequestReceive scale_out = std::bind(&SchedulerNode::ProcessScaleOut, this, std::placeholders::_1);
+    http_server_->RegisterRoute("/scaleout", &scale_out);
+    OnRequestReceive scale_in = std::bind(&SchedulerNode::ProcessScaleIn, this, std::placeholders::_1);
+    http_server_->RegisterRoute("/scalein", &scale_in);
+
+    http_server_->Start();
+    http_server_->Wait();
+  });
+}
+
+void SchedulerNode::StopRestfulServer() {
+  MS_LOG(INFO) << "Scheduler stop https server.";
+  http_server_->Stop();
+  if (restful_thread_->joinable()) {
+    restful_thread_->join();
+  }
 }
 
 bool SchedulerNode::Stop() {
