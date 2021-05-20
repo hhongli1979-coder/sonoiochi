@@ -21,7 +21,7 @@
 #include <string>
 #include <memory>
 #include "ps/constants.h"
-#include "ps/core/cluster_metadata.h"
+#include "ps/core/cluster_config.h"
 
 namespace mindspore {
 namespace ps {
@@ -147,6 +147,8 @@ class PSContext {
   void set_secure_aggregation(bool secure_aggregation);
   bool secure_aggregation() const;
 
+  core::ClusterConfig cluster_config() const;
+
  private:
   PSContext()
       : ps_enabled_(false),
@@ -229,6 +231,13 @@ class PSContext {
 
   // Whether to use secure aggregation algorithm. Used in federated learning for now.
   bool secure_aggregation_;
+
+  // Whether there's a federated learning worker uploading weights to federated learning server. Used in hybrid training
+  // mode for now.
+  bool worker_upload_weights_;
+
+  // The cluster config read through environment variables, the value does not change.
+  core::ClusterConfig cluster_config_;
 };
 }  // namespace ps
 }  // namespace mindspore
