@@ -397,11 +397,22 @@ VectorRef MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &
   for (const auto &kernel_graph : graph_compiler_info.graphs_) {
     std::vector<tensor::TensorPtr> input_tensor;
     for (const auto &input_node : kernel_graph->input_nodes()) {
-      const auto &front_node = kernel_graph->GetFrontAnfByBackendAnf(input_node);
-      const auto &iter = std::find(origin_parameters.begin(), origin_parameters.end(), front_node);
+      auto front_node = kernel_graph->GetFrontAnfByBackendAnf(input_node);
+      auto iter = std::find(origin_parameters.begin(), origin_parameters.end(), front_node);
       if (iter == origin_parameters.end()) {
-        input_tensor.emplace_back(nullptr);
-        continue;
+        // In the control flow, the external output of the kernelgraph may also be sent from the
+        // data source actor, which needs to be verified here.
+        auto external_parameter = kernel_graph->GetExternalParameterByBackendNode(input_node);
+        if (!external_parameter) {
+          input_tensor.emplace_back(nullptr);
+          continue;
+        }
+        iter = std::find(origin_parameters.begin(), origin_parameters.end(), external_parameter);
+        if (iter == origin_parameters.end()) {
+          input_tensor.emplace_back(nullptr);
+          continue;
+        }
+        front_node = external_parameter;
       }
       auto position = IntToSize(std::distance(origin_parameters.begin(), iter));
       PushInputTensor(args[position], &input_tensor);
@@ -461,13 +472,18 @@ std::unique_ptr<GraphCompilerInfo> MindRTBackend::ConstructGraphCompilerInfo(con
     name.append("_").append(std::to_string(graph_id_to_context.first));
   }
 
-  runtime::KernelMapPosition outputs_order;
-  size_t position = 0;
-  const auto &outputs = AnfAlgo::GetAllOutput(root_graph->output(), {prim::kPrimTupleGetItem});
-  for (const auto &output : outputs) {
-    const auto &output_with_index = AnfAlgo::VisitKernelWithReturnType(output, 0, true);
-    MS_EXCEPTION_IF_NULL(output_with_index.first);
-    outputs_order.emplace(output_with_index, position++);
+  // In general, there will be only one output. In the control flow, there may be multiple output situations.
+  auto all_branch_output = mindspore::runtime::GetAllBranchOutputs(root_graph);
+  runtime::BranchOutputs outputs_order;
+  for (const auto &branch_output : all_branch_output) {
+    const auto &outputs = AnfAlgo::GetAllOutput(branch_output, {prim::kPrimTupleGetItem});
+    std::vector<session::KernelWithIndex> real_outputs;
+    for (const auto &output : outputs) {
+      const auto &output_with_index = AnfAlgo::VisitKernelWithReturnType(output, 0, true);
+      MS_EXCEPTION_IF_NULL(output_with_index.first);
+      real_outputs.push_back(output_with_index);
+    }
+    outputs_order.emplace_back(real_outputs);
   }
 
   std::vector<std::vector<int64_t> *> tensors_mask;
@@ -480,8 +496,8 @@ std::unique_ptr<GraphCompilerInfo> MindRTBackend::ConstructGraphCompilerInfo(
   const std::vector<int64_t> *tensors_mask, const std::vector<tensor::TensorPtr> *input_tensors) {
   std::vector<KernelGraphPtr> graphs;
   std::vector<DeviceContext *> device_contexts;
-  runtime::KernelMapPosition outputs_order;
-  size_t position = 0;
+  runtime::BranchOutputs outputs_order;
+  std::vector<KernelWithIndex> output_order;
   std::string name;
 
   for (const auto &graph_info_to_context : graph_info_to_device_context_) {
@@ -494,9 +510,10 @@ std::unique_ptr<GraphCompilerInfo> MindRTBackend::ConstructGraphCompilerInfo(
     for (const auto &output : outputs) {
       const auto &output_with_index = AnfAlgo::VisitKernelWithReturnType(output, 0, false);
       MS_EXCEPTION_IF_NULL(output_with_index.first);
-      outputs_order.emplace(output_with_index, position++);
+      output_order.push_back(output_with_index);
     }
   }
+  outputs_order.emplace_back(output_order);
   std::vector<std::vector<int64_t> *> tensors_mask_list(1, const_cast<std::vector<int64_t> *>(tensors_mask));
   std::vector<std::vector<TensorPtr> *> input_tensors_list(1,
                                                            const_cast<std::vector<tensor::TensorPtr> *>(input_tensors));

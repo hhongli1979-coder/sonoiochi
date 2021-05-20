@@ -43,7 +43,8 @@ bool IsDeviceQueueDSActor(const AnfNodePtr &node) {
   return false;
 }
 
-bool IsHostQueueDSActor(const AnfNodePtr &node, const KernelGraphPtr &graph) {
+bool IsHostQueueDSActor(const AnfNodePtr &node, const KernelGraphPtr &graph,
+                        const std::vector<AnfNodePtr> &parameters) {
   MS_EXCEPTION_IF_NULL(node);
   if (node->isa<Parameter>() && (!AnfAlgo::IsParameterWeight(node->cast<ParameterPtr>()))) {
     if (graph == nullptr) {
@@ -51,9 +52,15 @@ bool IsHostQueueDSActor(const AnfNodePtr &node, const KernelGraphPtr &graph) {
     }
 
     //  Judge whether node is internal parameter.
-    const auto &front_node = graph->GetFrontNodeByInternalParameter(node);
-    if (front_node.first == nullptr) {
-      return true;
+    const auto &internel_front_node = graph->GetFrontNodeByInternalParameter(node);
+    if (internel_front_node.first == nullptr) {
+      if (parameters.empty()) {
+        return true;
+      }
+      const auto &externel_front_node = graph->GetFrontAnfByBackendAnf(node);
+      if (externel_front_node && find(parameters.begin(), parameters.end(), externel_front_node) != parameters.end()) {
+        return true;
+      }
     }
   }
   return false;

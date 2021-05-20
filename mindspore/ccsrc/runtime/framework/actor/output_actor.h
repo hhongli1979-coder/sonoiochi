@@ -20,6 +20,7 @@
 #include <vector>
 #include <string>
 #include <memory>
+#include <unordered_map>
 #include <utility>
 #include <algorithm>
 #include "runtime/framework/device_tensor_store.h"
@@ -37,16 +38,17 @@ using mindspore::tensor::TensorPtr;
 // The output actor is used to receive the output result of actor which represents the graph output.
 class OutputActor : public OpActor<DeviceTensor> {
  public:
-  OutputActor(std::string name, size_t loop_count, size_t outputs_num, bool need_loop_count)
+  OutputActor(std::string name, size_t loop_count, size_t total_outputs_num,
+              const std::vector<std::vector<size_t>> &output_branch_poses, bool need_loop_count)
       : OpActor(name),
         loop_count_(loop_count),
         current_count_(0),
-        outputs_num_(outputs_num),
+        total_outputs_num_(total_outputs_num),
+        output_branch_poses_(output_branch_poses),
         current_outputs_num_(0),
         need_loop_count_(need_loop_count) {
-    outputs_.resize(outputs_num);
-    output_nodes_.resize(outputs_num);
-    device_contexts_.resize(outputs_num);
+    output_nodes_.resize(total_outputs_num);
+    device_contexts_.resize(total_outputs_num);
   }
   ~OutputActor() override = default;
 
@@ -62,6 +64,11 @@ class OutputActor : public OpActor<DeviceTensor> {
  private:
   friend class GraphScheduler;
 
+  // In control flow, there are multiple branch outputs. According to the position where the output is received,
+  // confirm which branch is output. If the output of any branch is not completely received, return to the
+  // invalid branch.
+  size_t GetOutputBranch();
+
   // The loop count is constant, the current count is increased after each step running finished.
   // Collect the output result in the last loop which is represented by "loop_count_ - current_count_ == 1".
   size_t loop_count_;
@@ -71,12 +78,16 @@ class OutputActor : public OpActor<DeviceTensor> {
   std::vector<TensorPtr> outputs_;
   std::vector<KernelWithIndex> output_nodes_;
   std::vector<const DeviceContext *> device_contexts_;
-  size_t outputs_num_;
+
+  // The total number of all branch outputs.
+  size_t total_outputs_num_;
+  // The position of the output of each branch.
+  std::vector<std::vector<size_t>> output_branch_poses_;
   size_t current_outputs_num_;
   bool need_loop_count_;
 
   // Pair<index, anfNode> points to the dependent device tensor store, anfNode is the key of the device tensor store.
-  std::vector<std::pair<size_t, AnfNodePtr>> device_tensor_store_keys_;
+  std::unordered_map<size_t, AnfNodePtr> device_tensor_store_keys_;
 };
 
 using OutputActorPtr = std::shared_ptr<OutputActor>;
