@@ -242,6 +242,7 @@ if(MSLITE_ENABLE_CONVERTER)
             ${LITE_DIR}/tools/optimizer/parallel/conv2d_info.cc
             ${LITE_DIR}/tools/optimizer/parallel/spliter.cc
             ${LITE_DIR}/tools/optimizer/parallel/split_strategy.cc
+            ${LITE_DIR}/tools/optimizer/graph/batchnorm_convert_scale_pass.cc
             ${LITE_DIR}/tools/common/graph_util.cc
             ${LITE_DIR}/tools/common/tensor_util.cc
             ${LITE_DIR}/tools/common/node_util.cc

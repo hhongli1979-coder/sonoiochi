@@ -24,7 +24,6 @@
 #include "tools/converter/legacy_optimizer/fusion/quant_cast_fusion_pass.h"
 #include "tools/converter/legacy_optimizer/fusion/mul_add_fusion_pass.h"
 #include "tools/converter/legacy_optimizer/graph/infershape_pass.h"
-#include "tools/converter/legacy_optimizer/graph/batchnorm_convert_scale_pass.h"
 #include "tools/converter/legacy_optimizer/graph/isolated_node_remove_pass.h"
 #include "tools/converter/legacy_optimizer/graph/dropout_node_remove_pass.h"
 #include "tools/converter/legacy_optimizer/graph/topological_sort_pass.h"
@@ -92,7 +91,6 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
     auto old_nodes = GetGraphNodes();
     Optimizer replace_optimizer;
     replace_optimizer.AddPass(new (std::nothrow) InferShapePass(ctx.fmk));
-    replace_optimizer.AddPass(new (std::nothrow) BatchNormConvertScalePass(ctx.fmk));
     replace_optimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
     replace_optimizer.AddPass(new SubgraphNodePass(old_nodes));
     status = replace_optimizer.Run(graph_defT_);

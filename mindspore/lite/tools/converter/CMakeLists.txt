@@ -99,6 +99,7 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ../optimizer/graph/transpose_strategy.cc
         ../optimizer/graph/reduce_same_act_pass.cc
         ../optimizer/graph/split_one_pass.cc
+        ../optimizer/graph/batchnorm_convert_scale_pass.cc
         )
 
 add_subdirectory(../anf_exporter anf_exporter)
