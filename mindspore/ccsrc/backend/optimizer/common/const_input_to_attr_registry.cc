@@ -80,6 +80,8 @@ ConstInputToAttrInfoRegistry::ConstInputToAttrInfoRegistry() {
   Register(kBatchToSpaceOpName, {1});
   Register(kPadOpName, {1});
   Register(kPushOpName, {1});
+  Register(kDownloadWeightByKeyOpName, {1, 2});
+  Register(kUploadWeightByKeyOpName, {1, 2});
 }
 
 ConstInputToAttrInfoRegistry &ConstInputToAttrInfoRegistry::Instance() {

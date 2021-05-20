@@ -168,6 +168,8 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     // Comm Ops
     {prim::kPrimAllSwap, {InferImplAllSwap, nullptr, true}},
     {prim::kPrimMemCpyAsync, {InferImplMemCpyAsync, nullptr, true}},
+    {prim::kPrimFusedUploadWeightsByKeys, {nullptr, nullptr, true}},
+    {prim::kPrimFusedDownloadWeightsByKeys, {nullptr, nullptr, true}},
   };
   return prim_eval_implement_map;
 }

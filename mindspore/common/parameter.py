@@ -150,6 +150,8 @@ class Parameter(Tensor_):
         self._inited_param = None
         self._sliced = False
         self.is_param_ps = False
+        self.download_from_server = False
+        self.upload_to_server = False
         self._cast_type = None
         self._unique = False
         self.is_in_parallel = _is_in_parallel_mode()
@@ -232,6 +234,24 @@ class Parameter(Tensor_):
         self.is_param_ps = True
         self.init_in_server = init_in_server
         self.param_info.init_in_server = init_in_server
+
+    def set_download_from_server(self):
+        """
+        Set whether the parameter is downloaded from the server. Normally the parameter is downloaded from server 0.
+
+        Note:
+            It only works when a running task is in the hybrid training mode.
+        """
+        self.download_from_server = True
+
+    def set_upload_to_server(self):
+        """
+        Set whether the parameter is uploaded to the servers.
+
+        Note:
+            It only works when a running task is in the hybrid training mode.
+        """
+        self.upload_to_server = True
 
     @property
     def inited_param(self):

@@ -1149,6 +1149,28 @@ class Cell(Cell_):
         for param in params:
             param.set_param_ps(init_in_server)
 
+    def set_download_from_server(self):
+        """
+        Set whether the parameter is downloaded from the server. Normally the parameter is downloaded from server 0.
+
+        Note:
+            It only works when a running task is in the hybrid training mode.
+        """
+        params = self.parameters_and_names()
+        for param in params:
+            param[1].set_download_from_server()
+
+    def set_upload_to_server(self):
+        """
+        Set whether the parameter is uploaded to the servers.
+
+        Note:
+            It only works when a running task is in the hybrid training mode.
+        """
+        params = self.parameters_and_names()
+        for param in params:
+            param[1].set_upload_to_server()
+
     def set_comm_fusion(self, fusion_type, recurse=True):
         """
         Set `comm_fusion` for all the parameters in the Net. Please refer to the description of
