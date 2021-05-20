@@ -1,7 +1,7 @@
 BASE_DIR=$(realpath ../..)
 ADB= /opt/tools/platform-tools/adb
 
-DEVICE:= MUN0218929013469
+DEVICE:= MUN0218A15000949
 WORK_DIR := /data/local/$(USER)
 APP:=gemm_runner
 MSLIB:=mindspore-lite-train
@@ -11,8 +11,6 @@ MDDIR:=$(BASE_DIR)/mindspore/lite/build/minddata
 JPGLIB:=jpeg
 JPGDIR:=$(BASE_DIR)/mindspore/lite/build/_deps/jpeg_turbo-src/_build
 JPGTLIB:=turbojpeg
-
-
 
 SRC:=gemm_runner.cc 
 OBJ:=$(SRC:.cc=.o)
@@ -62,20 +60,16 @@ CFLAGS += $(DEFINES)
 CFLAGS += -fsanitize=address -fno-omit-frame-pointer
 endif
 
-
-
-
 #LDFLAGS += ../build/mindspore/_deps/protobuf-src/_build/libprotobuf.a
 #LDFLAGS += ../third_party/protobuf/src/.libs/libprotobuf.a
 
 all:$(APP) install
 
-$(APP): $(OBJ) $(MSDIR)/lib$(MSLIB).so $(MDDIR)/lib$(MDLIB).so
+$(APP): $(OBJ) | $(MSDIR)/lib$(MSLIB).so $(MDDIR)/lib$(MDLIB).so
 	$(CXX)  $(OBJ) $(LDFLAGS) -o $@
 
 clean:
 	rm *.o $(APP)
-
 
 %.o:%.cc
 	$(CXX) $(CFLAGS) -c $< -o $@
