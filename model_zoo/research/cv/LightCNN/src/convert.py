@@ -49,6 +49,7 @@ def unpack(file_name, output_dir):
 
 
 def main():
+    """main function"""
     file_name = "./FaceImageCroppedWithAlignment.tsv"
     output_dir = "./FaceImageCroppedWithAlignment/"
     unpack(file_name, output_dir)

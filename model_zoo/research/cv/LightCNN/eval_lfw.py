@@ -22,15 +22,13 @@ import argparse
 import mindspore
 from mindspore import context, load_param_into_net, load_checkpoint, Tensor
 from sklearn.metrics import roc_curve
-import mindspore.ops as P
-
 
 from src.lightcnn import lightCNN_9Layers4Test
 
 parser = argparse.ArgumentParser(description='PyTorch ImageNet Feature Extracting')
 parser.add_argument('--device_target', default='Ascend', choices=['Ascend', 'GPU', 'CPU'], type=str)
 parser.add_argument('--device_id', default=0, type=int)
-parser.add_argument('--resume', default='../ckpt/lightCNN_80_checkpoint.pth.tar',
+parser.add_argument('--resume', default='',
                     type=str, metavar='PATH', help='path to latest checkpoint (default: none)')
 parser.add_argument('--root_path',
                     default='/home/zsy/data/lfw/image',
@@ -39,8 +37,6 @@ parser.add_argument('--img_list',
                     default='image_list_for_lfw.txt',
                     type=str, metavar='PATH',
                     help='list of face images for feature extraction (default: none).')
-parser.add_argument('--save_path', default='./LightCNN-9_lfw.mat',
-                    type=str, metavar='PATH', help='save root path for features of face images.')
 parser.add_argument('--num_classes', default=79077, type=int,  # !!!
                     metavar='N', help='number of classes (default: 79077)')
 parser.add_argument('--lfw_pairs_mat_path', type=str, default='src/lfw_pairs.mat')
@@ -49,6 +45,7 @@ args = parser.parse_args()
 
 
 def extract_feature(img_list):
+    """extra features"""
     model = lightCNN_9Layers4Test(num_classes=args.num_classes)
     model.set_train(False)
 
@@ -153,7 +150,7 @@ def lfw_eval(lightcnn_result, lfw_pairs_mat_path):
     for idx, ele in enumerate(neg_pair[1]):
         feat1 = features[neg_pair[0, idx]-1, :]
         feat2 = features[neg_pair[1, idx]-1, :]
-        neg_scores[idx] = compute_cosine_score(feat1, feat2)  # 这边可能需要取四位整数
+        neg_scores[idx] = compute_cosine_score(feat1, feat2)
     neg_label = -1 * np.ones(len(neg_pair[1]))
 
     scores = np.concatenate((pos_scores, neg_scores), axis=0)

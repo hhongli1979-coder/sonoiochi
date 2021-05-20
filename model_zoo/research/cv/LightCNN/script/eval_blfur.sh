@@ -21,8 +21,7 @@ python3 eval_blfur.py \
           --device_id ${DEVICE_ID} \
           --resume ${ckpt_file}\
           --root_path /home/zsy/data/lfw/image \
-          --img_list image_list_for_blufr.txt \
-          --save_path mat_save/blfur_${ckpt_file}.mat > test_standalone_log.log 2>&1 &
+          --img_list image_list_for_blufr.txt  > test_standalone_log.log 2>&1 &
 
 echo "run standalone test on device ${DEVICE_ID}"
 

@@ -15,13 +15,12 @@
 # ============================================================================
 export DEVICE_ID=$1
 ckpt_file=$2
-python3 eavl_lfw.py \
+python3 eval_lfw.py \
           --device_target Ascend \
           --device_id ${DEVICE_ID} \
           --resume ${ckpt_file}\
           --root_path /home/zsy/data/lfw/image \
-          --img_list image_list_for_lfw.txt \
-          --save_path mat_save/lfw-${ckpt_file}.mat > test_standalone_log.log 2>&1 &
+          --img_list image_list_for_lfw.txt > test_standalone_log.log 2>&1 &
 
 echo "run standalone test on device ${DEVICE_ID}"
 

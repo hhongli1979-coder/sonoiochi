@@ -18,7 +18,7 @@ import numpy as np
 
 
 def get_lr(epoch_max, lr_base, steps_per_epoch, step=10, scale=0.457305051927326):
-    """generate lr"""
+    """generate learning rate"""
     lr_list = []
     for epoch in range(epoch_max):
         for idx in range(steps_per_epoch):

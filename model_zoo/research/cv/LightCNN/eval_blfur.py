@@ -31,7 +31,7 @@ from src.lightcnn import lightCNN_9Layers4Test
 parser = argparse.ArgumentParser(description='PyTorch ImageNet Feature Extracting')
 parser.add_argument('--device_target', default='Ascend', choices=['Ascend', 'GPU', 'CPU'], type=str)
 parser.add_argument('--device_id', default=0, type=int)
-parser.add_argument('--resume', default='../ckpt/lightCNN_80_checkpoint.pth.tar',
+parser.add_argument('--resume', default='',
                     type=str, metavar='PATH', help='path to latest checkpoint (default: none)')
 parser.add_argument('--root_path',
                     default='/home/zsy/data/lfw/image',
@@ -40,8 +40,6 @@ parser.add_argument('--img_list',
                     default='image_list_for_blufr.txt',
                     type=str, metavar='PATH',
                     help='list of face images for feature extraction (default: none).')
-parser.add_argument('--save_path', default='./LightCNN-9_lfw.mat',
-                    type=str, metavar='PATH', help='save root path for features of face images.')
 parser.add_argument('--num_classes', default=79077, type=int,  # !!!
                     metavar='N', help='number of classes (default: 79077)')
 parser.add_argument('--config_file_path', type=str, default='src/blufr_lfw_config.mat')
@@ -103,7 +101,7 @@ def string_list_to_cells(lst):
     return cells
 
 
-def extract_features_to_dic(image_dir, list_file, save_path):
+def extract_features_to_dic(image_dir, list_file):
     """extract features and save them in dict"""
     img_list = load_image_list(image_dir, list_file)
     ftr = extract_feature(img_list)
@@ -182,13 +180,14 @@ def ismember(a, b):
 
 
 def EvalROC(score, galLabels, farPoints):
+    """eval ROC"""
     probLabels = galLabels
-    scoreMask = np.tril(np.ones_like(score), k=-1)  # 左下角全1的矩阵
+    scoreMask = np.tril(np.ones_like(score), k=-1)
     binaryLabels = np.zeros_like(score)
     binaryLabels = bsxfun_eq(galLabels, probLabels, binaryLabels)
 
-    score_ = score[scoreMask == 1]  # 这边不确定
-    binaryLabels_ = binaryLabels[scoreMask == 1]  # 这边不确定
+    score_ = score[scoreMask == 1]
+    binaryLabels_ = binaryLabels[scoreMask == 1]
     
     genScore = score_[binaryLabels_ == 1]
     impScore = score_[binaryLabels_ == 0]
@@ -217,7 +216,7 @@ def EvalROC(score, galLabels, farPoints):
     else:
         thresholds[isZeroFAR == 1] = (impScore[0] + np.min(highGenScore)) / 2
 
-    thresholds[isOneFAR == 1] = np.minimum(impScore[-1], np.min(genScore)) - np.sqrt(eps)  # 好像有一点点偏差
+    thresholds[isOneFAR == 1] = np.minimum(impScore[-1], np.min(genScore)) - np.sqrt(eps)
 
     FAR = falseAlarms / Nimp
     VR = np.mean(bsxfun_ge(genScore, thresholds), axis=0)
@@ -231,14 +230,13 @@ def OpenSetROC(score, galLabels, probLabels, farPoints):
     for i in range(10):
         rankPoints[i] = i+1
         rankPoints[i+9] = (i+1)*10
-    # rankPoints(rankPoints > length(galLabels)) = []; 这句好像没用
     probLabels = probLabels.T
 
     binaryLabels = np.zeros_like(score)
     binaryLabels = bsxfun_eq(galLabels, probLabels, binaryLabels)
 
     t = np.any(binaryLabels, axis=0)
-    genProbIndex = np.squeeze(np.where(t))  # 这里索引差1
+    genProbIndex = np.squeeze(np.where(t))
     impProbIndex = np.squeeze(np.where(~t))
     # Ngen = len(genProbIndex)
     Nimp = len(impProbIndex)
@@ -253,18 +251,18 @@ def OpenSetROC(score, galLabels, probLabels, farPoints):
     for i in range(len(genProbIndex)):
         S[:, i] = score[:, genProbIndex[i]]
     sortedIndex = np.argsort(S, axis=0)
-    sortedIndex = np.flipud(sortedIndex)  # 这边索引差1
+    sortedIndex = np.flipud(sortedIndex)
     M = np.zeros((binaryLabels.shape[0], len(genProbIndex)))
     for i in range(len(genProbIndex)):
         M[:, i] = binaryLabels[:, genProbIndex[i]]
     del binaryLabels
     S[M == 0] = -np.Inf
     del M
-    genScore, genGalIndex = np.max(S, axis=0), np.argmax(S, axis=0)  # 这边索引差1
+    genScore, genGalIndex = np.max(S, axis=0), np.argmax(S, axis=0)
     del S
     temp = np.zeros_like(sortedIndex)
     temp = bsxfun_eq2(sortedIndex, genGalIndex, temp)
-    probRanks = (temp != 0).argmax(axis=0)  # 这边索引差1
+    probRanks = (temp != 0).argmax(axis=0)
     del sortedIndex
 
     ''' compute thresholds '''
@@ -292,7 +290,7 @@ def OpenSetROC(score, galLabels, probLabels, farPoints):
     T1 = bsxfun_ge(genScore, thresholds)
     T2 = bsxfun_le(probRanks, rankPoints)
     T = bsxfun_and(T1, T2)
-    DIR = np.squeeze(np.mean(T, axis=0))  # 略有一点偏差
+    DIR = np.squeeze(np.mean(T, axis=0))
     FAR = falseAlarms / Nimp
     return DIR, FAR
 
@@ -343,22 +341,22 @@ def blufr_eval(lightcnn_result, config_file_path):
     DIR = np.zeros((numRanks, numOsiFarPoints, numTrials))
     osiFAR = np.zeros((numTrials, numOsiFarPoints))
 
-    veriFarIndex = np.squeeze(np.where(veriFarPoints == reportVeriFar))  # 索引号46
-    osiFarIndex = np.squeeze(np.where(osiFarPoints == reportOsiFar))  # 索引号19
-    rankIndex = np.squeeze(np.where(rankPoints == reportRank))  # 索引号0
+    veriFarIndex = np.squeeze(np.where(veriFarPoints == reportVeriFar))
+    osiFarIndex = np.squeeze(np.where(osiFarPoints == reportOsiFar))
+    rankIndex = np.squeeze(np.where(rankPoints == reportRank))
 
     for t in range(numTrials):
         print('Processing with trail %s ...' % str(t+1))
         idx_list = testIndex[t][0]
-        X = np.zeros((len(idx_list), 256))  # 特征向量维度256
-        for k in range(len(idx_list)):
-            data = Descriptors[np.squeeze(idx_list[k])-1, :]
+        X = np.zeros((len(idx_list), 256))
+        for k, ele in enumerate(idx_list):
+            data = Descriptors[np.squeeze(ele)-1, :]
             X[k, :] = normr(data)
         score = np.dot(X, X.T)
 
         testLabels = np.zeros(len(idx_list), dtype=np.int)
-        for k in range(len(idx_list)):
-            testLabels[k] = labels[np.squeeze(idx_list[k])-1]
+        for k, ele in enumerate(idx_list):
+            testLabels[k] = labels[np.squeeze(ele)-1]
 
         VR[t, :], veriFAR[t, :] = EvalROC(score, testLabels, veriFarPoints)
 
@@ -366,17 +364,17 @@ def blufr_eval(lightcnn_result, config_file_path):
         _, pIdx = ismember(probIndex[t][0], testIndex[t][0])
 
         score_sub = np.zeros((len(gIdx), len(pIdx)))
-        for i in range(len(gIdx)):
-            for j in range(len(pIdx)):
-                score_sub[i, j] = score[gIdx[i], pIdx[j]]
+        for i, ele1 in enumerate(gIdx):
+            for j, ele2 in enumerate(pIdx):
+                score_sub[i, j] = score[ele1, ele2]
 
         testLabels_gIdx = np.zeros(len(gIdx), dtype=np.int)
-        for i in range(len(gIdx)):
-            testLabels_gIdx[i] = testLabels[gIdx[i]]
+        for i, ele in enumerate(gIdx):
+            testLabels_gIdx[i] = testLabels[ele]
 
         testLabels_pIdx = np.zeros(len(pIdx), dtype=np.int)
-        for i in range(len(pIdx)):
-            testLabels_pIdx[i] = testLabels[pIdx[i]]
+        for i, ele in enumerate(pIdx):
+            testLabels_pIdx[i] = testLabels[ele]
 
         DIR[:, :, t], osiFAR[t, :] = OpenSetROC(score_sub, testLabels_gIdx, testLabels_pIdx, osiFarPoints)
 
@@ -416,5 +414,5 @@ def blufr_eval(lightcnn_result, config_file_path):
 if __name__ == '__main__':
     device_id = int(os.getenv('DEVICE_ID'))
     context.set_context(mode=context.GRAPH_MODE, device_target=args.device_target, device_id=device_id)
-    dic = extract_features_to_dic(image_dir=args.root_path, list_file=args.img_list, save_path=args.save_path)
+    dic = extract_features_to_dic(image_dir=args.root_path, list_file=args.img_list)
     blufr_eval(dic, config_file_path=args.config_file_path)  
