@@ -747,12 +747,13 @@ class Tensor(Tensor_):
         Returns the indices of the maximum values along an axis.
 
         Args:
+            self (Tensor): Input tensor.
             axis (int, optional): By default, the index is into
-                the flattened array, otherwise along the specified axis.
+                the flattened tensor, otherwise along the specified axis.
 
         Returns:
-            Tensor, array of indices into the array. It has the same
-            shape as a.shape with the dimension along axis removed.
+            Tensor, indices into the input tensor. It has the same
+            shape as self.shape with the dimension along axis removed.
 
         Raises:
             ValueError: if axis is out of range.
@@ -781,13 +782,13 @@ class Tensor(Tensor_):
         Returns the indices of the minimum values along an axis.
 
         Args:
-            a (Union[int, float, bool, list, tuple, Tensor]): Input array.
+            self (Union[int, float, bool, list, tuple, Tensor]): Input tensor.
             axis (int, optional): By default, the index is into
-                the flattened array, otherwise along the specified axis.
+                the flattened tensor, otherwise along the specified axis.
 
         Returns:
-            Tensor, array of indices into the array. It has the same
-            shape as a.shape with the dimension along axis removed.
+            Tensor, indices into the input tensor. It has the same
+            shape as self.shape with the dimension along axis removed.
 
         Raises:
             ValueError: if axis is out of range.
