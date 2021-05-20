@@ -171,14 +171,36 @@ class InlinerBase : public AnfVisitor {
     return InlineClone(fg, node->func_graph(), args, inputs[0]->scope());
   }
 
-  void ReplaceParams(const FuncGraphManagerPtr &mng, const std::vector<AnfNodePtr> &new_params,
-                     const FuncGraphPtr &fg) {
+  // If there is a parameter type in the input of the side effect scenario, insert the load operator.
+  void InsertLoadForParameter(const FuncGraphManagerPtr &mng, const FuncGraphPtr &fg, std::vector<AnfNodePtr> *params) {
+    auto iter =
+      std::find_if(params->rbegin(), params->rend(), [](const AnfNodePtr &para) { return HasAbstractUMonad(para); });
+    if (iter == params->rend()) {
+      return;
+    }
+
+    const auto &users = mng->node_users();
+    for (size_t i = 0; i < params->size(); i++) {
+      auto param = params->at(i);
+      if (users.find(param) == users.end()) {
+        continue;
+      }
+      if (!HasAbstractMonad(param) && utils::isa<ParameterPtr>(param)) {
+        AnfNodePtrList load_inputs = {NewValueNode(prim::kPrimLoad), param, *iter};
+        params->at(i) = fg->NewCNode(load_inputs);
+      }
+    }
+  }
+
+  void ReplaceParams(const FuncGraphManagerPtr &mng, std::vector<AnfNodePtr> new_params, const FuncGraphPtr &fg) {
     auto params = fg->parameters();
     auto old_size = params.size();
     if (old_size != new_params.size()) {
       MS_LOG(EXCEPTION) << "Parameter size not match." << old_size << " new " << new_params.size()
                         << fg->output()->DebugString(10);
     }
+
+    InsertLoadForParameter(mng, fg, &new_params);
     for (size_t i = 0; i < old_size; i++) {
       (void)mng->Replace(params[i], new_params[i]);
     }

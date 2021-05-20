@@ -24,6 +24,26 @@
 #include "frontend/operator/ops.h"
 
 namespace mindspore::opt::irpass {
+namespace {
+// Return true if the node(be_used_node) is only used by Load operator.
+bool OnlyUsedByLoad(const FuncGraphPtr &fg, const AnfNodePtr &be_used_node) {
+  auto mgr = fg->manager();
+  MS_EXCEPTION_IF_NULL(mgr);
+  auto &node_users = mgr->node_users();
+  auto iter = node_users.find(be_used_node);
+  if (iter == node_users.end()) {
+    return false;
+  }
+  const auto &partial_users = iter->second;
+  for (const auto &user : partial_users) {
+    if (!IsPrimitiveCNode(user.first, prim::kPrimLoad)) {
+      return false;
+    }
+  }
+  return true;
+}
+}  // namespace
+
 // Covert:
 // load1 = load(para1, u1)
 // u2 = UpdateState(u1, load1)
@@ -47,13 +67,18 @@ AnfNodePtr LoadEliminater::operator()(const OptimizerPtr &, const AnfNodePtr &no
   constexpr size_t kSecondInputIndex = 2;
   auto &input_load = load_cnode->input(kFirstInputIndex);
   if (IsPrimitiveCNode(input_load, prim::kPrimLoad)) {
-    auto load_prim = NewValueNode(prim::kPrimLoad);
     auto input_load_cnode = input_load->cast<CNodePtr>();
     auto replace_input = input_load_cnode->input(kFirstInputIndex);
-    auto monad = load_cnode->input(kSecondInputIndex);
-    std::vector<AnfNodePtr> new_load_inputs = {load_prim, replace_input, monad};
+
+    // If para is modified by an operator such as assign, do not eliminate load.
     auto fg = load_cnode->func_graph();
     MS_EXCEPTION_IF_NULL(fg);
+    if (utils::isa<ParameterPtr>(replace_input) && !OnlyUsedByLoad(fg, replace_input)) {
+      return nullptr;
+    }
+
+    auto monad = load_cnode->input(kSecondInputIndex);
+    std::vector<AnfNodePtr> new_load_inputs = {NewValueNode(prim::kPrimLoad), replace_input, monad};
     auto new_load = fg->NewCNode(new_load_inputs);
     new_load->set_abstract(load_cnode->abstract());
     new_load->set_scope(load_cnode->scope());
