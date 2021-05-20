@@ -51,4 +51,7 @@ fi
 mkdir ../eval
 cd ../eval || exit
 
-python3 ${BASEPATH}/../eval.py --checkpoint_path=$1 --dataset_name=$dataset_type > ./eval.log 2>&1 &
+config_path="${BASEPATH}/../${dataset_type}_config.yaml"
+echo "config path is : ${config_path}"
+
+python3 ${BASEPATH}/../eval.py --config_path=$config_path --checkpoint_path=$1 --dataset_name=$dataset_type > ./eval.log 2>&1 &

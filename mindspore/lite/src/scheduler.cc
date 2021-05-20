@@ -25,6 +25,7 @@
 #include "src/common/graph_util.h"
 #include "src/common/utils.h"
 #include "src/kernel_registry.h"
+#include "src/registry/register_kernel.h"
 #include "src/lite_kernel_util.h"
 #include "src/sub_graph_kernel.h"
 #include "src/ops/populate/populate_register.h"
@@ -48,7 +49,7 @@
 #if defined(ENABLE_ARM) && defined(ENABLE_FP16)
 #include "src/runtime/kernel/arm/fp16/fp16_op_handler.h"
 #endif
-#include "src/kernel_interface_registry.h"
+#include "src/registry/kernel_interface.h"
 
 namespace mindspore::lite {
 using kernel::KERNEL_ARCH::kCPU;
@@ -70,16 +71,17 @@ int Scheduler::Schedule(std::vector<kernel::LiteKernel *> *dst_kernels) {
 
   this->graph_output_node_indexes_ = GetGraphOutputNodes(src_model_);
 
-#ifdef SUBGRAPH_SPLIT
-  auto search_sub_graph = SearchSubGraph(context_, src_model_, this->graph_output_node_indexes_);
-  search_sub_graph.SubGraphSplitByOutput();
-#endif
-
   auto ret = InferSubGraphShape(kMainSubGraphIndex);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "op infer shape failed.";
     return ret;
   }
+
+#ifdef SUBGRAPH_SPLIT
+  auto search_sub_graph = SearchSubGraph(context_, src_model_, this->graph_output_node_indexes_);
+  search_sub_graph.SubGraphSplitByOutput();
+#endif
+
   ret = ScheduleSubGraphToKernels(kMainSubGraphIndex, dst_kernels, nullptr, nullptr);
   op_parameters_.clear();
   if (ret != RET_OK) {
@@ -131,8 +133,8 @@ int Scheduler::InferNodeShape(const lite::Model::Node *node) {
   std::vector<Tensor *> inputs;
   std::vector<Tensor *> outputs;
   FindNodeInoutTensors(*node, &inputs, &outputs);
-  if (KernelInterfaceRegistry::Instance()->CheckReg(node)) {
-    return KernelInferShape(inputs, outputs, node->primitive_);
+  if (kernel::RegisterKernelInterface::Instance()->CheckReg(node, context_->GetProviders())) {
+    return KernelInferShape(inputs, outputs, node->primitive_, context_->GetProviders());
   }
 
   int schema_version = VersionManager::GetInstance()->GetSchemaVersion();
@@ -441,14 +443,36 @@ int Scheduler::FindNpuKernel(const std::vector<Tensor *> &in_tensors, const std:
 
 int Scheduler::FindProviderKernel(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
                                   const Model::Node *node, TypeId data_type, kernel::LiteKernel **kernel) {
-  int ret = RET_ERROR;
-  if (KernelRegistry::GetInstance()->kernel_creators().size() != 0 &&
-      VersionManager::GetInstance()->GetSchemaVersion() != SCHEMA_V0) {
-    kernel::KernelKey desc{kCPU, data_type, GetPrimitiveType(node->primitive_), "", ""};
+  MS_ASSERT(kernel != nullptr);
+  int ret = RET_NOT_SUPPORT;
+  auto prim_type = GetPrimitiveType(node->primitive_);
+  if (prim_type == schema::PrimitiveType_Custom) {
+    kernel::KernelKey desc{kCPU, data_type, prim_type, "", ""};
     ret = KernelRegistry::GetInstance()->GetKernel(in_tensors, out_tensors, context_, desc, nullptr, kernel,
                                                    node->primitive_);
+    if (ret == RET_OK && *kernel != nullptr) {
+      return ret;
+    }
+    return RET_NOT_SUPPORT;
   }
-  return ret;
+  if (!context_->IsProviderEnabled()) {
+    return ret;
+  }
+  if (VersionManager::GetInstance()->GetSchemaVersion() == SCHEMA_V0) {
+    return ret;
+  }
+  for (auto &&device : context_->device_list_) {
+    if (!device.provider_.empty()) {
+      kernel::KernelKey desc{kCPU, data_type, prim_type, device.provider_device_, device.provider_};
+      ret = KernelRegistry::GetInstance()->GetKernel(in_tensors, out_tensors, context_, desc, nullptr, kernel,
+                                                     node->primitive_);
+      if (ret == RET_OK && *kernel != nullptr) {
+        return ret;
+      }
+    }
+  }
+
+  return RET_NOT_SUPPORT;
 }
 
 kernel::LiteKernel *Scheduler::FindBackendKernel(const std::vector<Tensor *> &in_tensors,

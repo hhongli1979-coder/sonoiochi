@@ -57,7 +57,58 @@ UNet++是U-Net的增强版本，使用了新的跨层链接方式和深层监督
 - 数据格式：二进制文件（TIF）
     - 注意：数据在src/data_loader.py中处理
 
-我们也支持一个在 [Unet++](https://arxiv.org/abs/1912.05074) 原论文中使用的数据集 `Cell_nuclei`。可以通过修改`src/config.py`中`'dataset': 'Cell_nuclei'`配置使用.
+我们也支持一种 Multi-Class 数据集格式，通过固定的目录结构获取图片和对应标签数据。
+在同一个目录中保存原图片及对应标签，其中图片名为 `"image.png"`，标签名为 `"mask.png"`。
+目录结构如下：
+
+```path
+.
+└─dataset
+  └─0001
+    ├─image.png
+    └─mask.png
+  └─0002
+    ├─image.png
+    └─mask.png
+    ...
+  └─xxxx
+    ├─image.png
+    └─mask.png
+```
+
+通过在`config`中的`split`参数将所有的图片分为训练集和验证集，`split` 默认为 0.8。
+当设置 `split`为 1.0时，通过目录来分训练集和验证集，目录结构如下：
+
+```path
+.
+└─dataset
+  └─train
+    └─0001
+      ├─image.png
+      └─mask.png
+      ...
+    └─xxxx
+      ├─image.png
+      └─mask.png
+  └─val
+    └─0001
+      ├─image.png
+      └─mask.png
+      ...
+    └─xxxx
+      ├─image.png
+      └─mask.png
+```
+
+我们提供了一个脚本来将 COCO 和 Cell_Nuclei 数据集（[Unet++ 原论文](https://arxiv.org/abs/1912.05074) 中使用）转换为multi-class格式。
+
+1. 在`src/config.py`中修改`cfg_unet`，修改细节请参考`src/config.py`中的`cfg_unet_nested_cell` 和 `cfg_unet_simple_coco`。
+
+2. 运行转换脚本:
+
+```shell
+python preprocess_dataset.py -d /data/save_data_path
+```
 
 ## 环境要求
 
@@ -113,6 +164,38 @@ bash scripts/docker_start.sh unet:20.1.0 [DATA_DIR] [MODEL_DIR]
 
 然后在容器里的操作就和Ascend平台上是一样的。
 
+如果要在modelarts上进行模型的训练，可以参考modelarts的官方指导文档(https://support.huaweicloud.com/modelarts/)
+开始进行模型的训练和推理，具体操作如下：
+
+```python
+# 在modelarts上使用分布式训练的示例：
+# (1) 选址a或者b其中一种方式。
+#       a. 设置 "enable_modelarts=True" 。
+#          在yaml文件上设置网络所需的参数。
+#       b. 增加 "enable_modelarts=True" 参数在modearts的界面上。
+#          在modelarts的界面上设置网络所需的参数。
+# (2)设置网络配置文件的路径 "config_path=/The path of config in S3/"
+# (3) 在modelarts的界面上设置代码的路径 "/path/unet"。
+# (4) 在modelarts的界面上设置模型的启动文件 "train.py" 。
+# (5) 在modelarts的界面上设置模型的数据路径 "Dataset path" ,
+# 模型的输出路径"Output file path" 和模型的日志路径 "Job log path" 。
+# (6) 开始模型的训练。
+
+# 在modelarts上使用模型推理的示例
+# (1) 把训练好的模型地方到桶的对应位置。
+# (2) 选址a或者b其中一种方式。
+#       a. 设置 "checkpoint_file_path='/cache/checkpoint_path/model.ckpt" 在 yaml 文件.
+#          设置 "checkpoint_url=/The path of checkpoint in S3/" 在 yaml 文件.
+#       b. 增加 "checkpoint_file_path='/cache/checkpoint_path/model.ckpt'" 参数在modearts的界面上。
+#          增加 "checkpoint_url=/The path of checkpoint in S3/" 参数在modearts的界面上。
+# (3) 设置网络配置文件的路径 "config_path=/The path of config in S3/"
+# (4) 在modelarts的界面上设置代码的路径 "/path/unet"。
+# (5) 在modelarts的界面上设置模型的启动文件 "eval.py" 。
+# (6) 在modelarts的界面上设置模型的数据路径 "Dataset path" ,
+# 模型的输出路径"Output file path" 和模型的日志路径 "Job log path" 。
+# (7) 开始模型的推理。
+```
+
 ## 脚本说明
 
 ### 脚本及样例代码
@@ -143,12 +226,23 @@ bash scripts/docker_start.sh unet:20.1.0 [DATA_DIR] [MODEL_DIR]
                 ├──__init__.py
                 ├──unet_model.py            // Unet++ 网络结构
                 ├──unet_parts.py            // Unet++ 子网
+                        ├── model_utils
+                │   ├── config.py          // 参数配置
+                │   ├── device_adapter.py  // 设备配置
+                │   ├── local_adapter.py   // 本地设备配置
+                │   ├── moxing_adapter.py  // modelarts设备配置
+        ├── unet_medical_config.yaml        // 配置文件
+        ├── unet_nested_cell_config.yaml    // 配置文件
+        ├── unet_nested_config.yaml         // 配置文件
+        ├── unet_simple_config.yaml         // 配置文件
+        ├── unet_simple_coco_config.yaml    // 配置文件
         ├── train.py                        // 训练脚本
         ├── eval.py                         // 推理脚本
         ├── export.py                       // 导出脚本
         ├── mindspore_hub_conf.py           // hub 配置脚本
         ├── postprocess.py                  // 310 推理后处理脚本
         ├── preprocess.py                   // 310 推理前处理脚本
+        ├── preprocess_dataset.py           // 适配MultiClass数据集脚本
         ├── requirements.txt                // 需要的三方库.
 ```
 

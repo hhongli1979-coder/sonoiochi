@@ -16,6 +16,7 @@
 #include "tools/converter/parser/caffe/caffe_model_parser.h"
 #include <vector>
 #include <map>
+#include <set>
 #include <memory>
 #include <algorithm>
 #include "tools/converter/parser/caffe/caffe_node_parser_registry.h"
@@ -26,8 +27,12 @@
 #include "tools/converter/ops/ops_def.h"
 #include "ir/func_graph.h"
 #include "tools/converter/converter_flags.h"
+#include "tools/converter/converter_context.h"
+#include "tools/converter/quant_param_holder.h"
+#include "tools/converter/parser/parser_utils.h"
 
 namespace mindspore::lite {
+namespace {
 bool IsSkipedLayer(const caffe::LayerParameter &layer) {
   if (layer.type() == "Input" || layer.type() == "Dropout" || layer.type() == "Split") {
     return true;
@@ -35,44 +40,61 @@ bool IsSkipedLayer(const caffe::LayerParameter &layer) {
   return layer.include_size() == 1 && layer.include(0).phase() == caffe::TRAIN;
 }
 
+void FcSqueezeWeightBias(const caffe::LayerParameter &layer, int blob_index, std::vector<int32_t> *shape) {
+  if (layer.type() == "InnerProduct") {
+    if (blob_index == 0) {
+      if (shape->size() == 4 && shape->at(0) == 1 && shape->at(1) == 1) {
+        shape->erase(shape->begin());
+        shape->erase(shape->begin());
+      }
+    } else if (blob_index == 1) {
+      if (shape->size() == 4 && shape->at(0) == 1 && shape->at(1) == 1 && shape->at(2) == 1) {
+        shape->erase(shape->begin());
+        shape->erase(shape->begin());
+        shape->erase(shape->begin());
+      }
+    }
+  }
+}
+}  // namespace
+
 CaffeModelParser::CaffeModelParser() = default;
 
 CaffeModelParser::~CaffeModelParser() = default;
 
-int CaffeModelParser::ParseToFuncGraph(const std::string &model_file, const std::string &weight_file,
-                                       const QuantType &quant_type) {
+FuncGraphPtr CaffeModelParser::Parse(const std::string &model_file, const std::string &weight_file) {
   STATUS status = InitOriginModel(model_file, weight_file);
   if (status != RET_OK) {
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
-    return status;
+    return nullptr;
   }
   res_graph_ = std::make_shared<FuncGraph>();
   status = ConvertGraphInputs();
   if (status != RET_OK) {
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
-    return status;
+    return nullptr;
   }
 
   status = ConvertLayers();
   if (status != RET_OK) {
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
-    return status;
+    return nullptr;
   }
 
   status = ConvertGraphOutputs();
   if (status != RET_OK) {
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
-    return status;
+    return nullptr;
   }
   res_graph_->set_attr("graph_name", MakeValue("main_graph"));
   res_graph_->set_attr("fmk", MakeValue(static_cast<int>(converter::FmkType_CAFFE)));
-
-  status = UpdateFuncGraphInputsAndOutputsDtype(res_graph_);
-  if (RET_OK != status) {
-    MS_LOG(ERROR) << "update graph inputs and outputs dtype failed.";
-    return status;
+  std::set<FuncGraphPtr> all_func_graphs = {};
+  GetAllFuncGraph(res_graph_, &all_func_graphs);
+  if (PostAdjust(all_func_graphs) != RET_OK) {
+    MS_LOG(ERROR) << "AdjustForAnf failed.";
+    return nullptr;
   }
-  return RET_OK;
+  return res_graph_;
 }
 
 STATUS CaffeModelParser::ConvertLayers() {
@@ -350,6 +372,8 @@ STATUS CaffeModelParser::ConvertBlobs(const caffe::LayerParameter &layer, std::v
     std::vector<int32_t> shape;
     ConvertShape(layer.blobs(i), &shape);
 
+    FcSqueezeWeightBias(layer, i, &shape);
+
     // cal Weight num
     auto parameter = res_graph_->add_parameter();
     auto type_ptr = TypeIdToType(TypeId::kNumberTypeFloat32);
@@ -472,6 +496,5 @@ std::string CaffeModelParser::GetOriginLayerName(const std::string &layer_name) 
   }
   return layer.name();
 }
-
-int CaffeModelParser::PostAdjust() { return RET_OK; }
+REG_MODEL_PARSER(CAFFE, LiteModelParserCreator<CaffeModelParser>)
 }  // namespace mindspore::lite

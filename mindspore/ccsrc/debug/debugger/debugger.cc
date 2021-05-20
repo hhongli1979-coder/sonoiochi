@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -187,6 +187,7 @@ void Debugger::SetOpOverflowBinPath(uint32_t graph_id) {
     graph_id, DumpJsonParser::GetInstance().GetOpOverflowBinPath(graph_id, device_id_)));
   // new overflow dump files will have a timestamp greater than last_overflow_bin_
   auto overflow_bin_path = overflow_bin_path_.find(graph_id)->second;
+  MS_LOG(INFO) << "overflow_bin_path = " << overflow_bin_path;
   DIR *d;
   d = opendir(overflow_bin_path.c_str());
   if (d != nullptr) {
@@ -328,19 +329,34 @@ void Debugger::PreExecute(const KernelGraphPtr &graph_ptr, uint32_t graph_sum) {
           graph_ptr_ = dbg_graph_ptr;
           SendMultiGraphsAndSuspend(graph_proto_list_);
           graph_proto_list_.clear();
+        } else if (graph_id == rungraph_id_list_.front() && device_target_ == kGPUDevice) {
+          // stop only when receive the first sub run graph for each step
+          // if we have stopped for the last kernel before, no need to stop again
+          if (!(run_level_ == "node" && suspended_at_last_kernel_)) {
+            CommandLoop();
+          }
+          debug_services_->ResetLoadedTensors();
         }
       }
     }
   } else if (graph_proto_list_.size() == 1) {
+    if (device_target_ == kGPUDevice && num_step_ != 0) {
+      if (!(run_level_ == "node" && suspended_at_last_kernel_)) {
+        CommandLoop();
+      }
+      debug_services_->ResetLoadedTensors();
+    }
     // In single graph case, reset graph_ptr_ to be nullptr for the initial step
     if (num_step_ == 0) {
       graph_ptr_ = nullptr;
+      CheckGraphPtr(graph_ptr);
     }
-    CheckGraphPtr(graph_ptr);
   }
+  // resets for the new graph
+  suspended_at_last_kernel_ = 0;
 }
 
-void Debugger::PostExecute(const KernelGraphPtr &graph_ptr) {
+void Debugger::PostExecute() {
   // access lock for public method
   std::lock_guard<std::mutex> a_lock(access_lock_);
   if (pipeline::ExecutorPy::GetDebugTerminate()) {
@@ -353,17 +369,16 @@ void Debugger::PostExecute(const KernelGraphPtr &graph_ptr) {
         num_step_++;
       }
       SendWatchpoints(CheckWatchpoints());
-      if (graph_ptr != nullptr && device_target_ == kGPUDevice) {
-        auto graph_id = graph_ptr->graph_id();
-        if (graph_id == rungraph_id_list_.front()) {
-          CommandLoop();
-        }
-      } else {
+      // no need to suspend at each graph for GPU, suspension happens in preExecute
+      if (device_target_ != kGPUDevice) {
         CommandLoop();
       }
     }
     // Only keep parameters in the current map
-    debug_services_->ResetLoadedTensors();
+    // GPU ResetLoadedTensors happens in preExecute
+    if (device_target_ != kGPUDevice) {
+      debug_services_->ResetLoadedTensors();
+    }
   }
 }
 
@@ -397,9 +412,12 @@ void Debugger::PostExecuteNode(const CNodePtr &kernel, bool last_kernel) {
         hit_empty_flag = false;
       }
     }
-    if (hit_empty_flag && run_level_ == "node" && (node_name_ == "" || node_name_ == cur_name_) && !last_kernel) {
+    if (hit_empty_flag && run_level_ == "node" && (node_name_ == "" || node_name_ == cur_name_)) {
       // if kernel is not watchpoint and is next_to or continue_to node, suspend
-      // No need to suspend if this is the last node in graph since PostExecute suspends at the end of graph
+      // sets a bool to be checked in preExecute to avoid double stopping at last kernel in the last graph
+      if (last_kernel) {
+        suspended_at_last_kernel_ = 1;
+      }
       CommandLoop();
     }
     return;
@@ -417,6 +435,12 @@ void Debugger::PostDebugOp() {
 }
 
 void Debugger::SetStreamTaskToOpnameMap(const std::map<std::pair<uint32_t, uint32_t>, std::string> &mapping) {
+  MS_LOG(INFO) << "SetStreamTaskToOpnameMap start";
+  for (auto const &item : mapping) {
+    MS_LOG(INFO) << "stream = " << item.first.first << ", task =  " << item.first.second
+                 << ", op_name =  " << item.second << std::endl;
+  }
+  MS_LOG(INFO) << "SetStreamTaskToOpnameMap end";
   stream_task_to_opname_ = mapping;
 }
 
@@ -832,6 +856,9 @@ std::list<WatchpointHit> Debugger::CheckWatchpoints(const std::string &watchnode
   std::vector<int32_t> error_codes;
 #ifdef ENABLE_D
   overflow_ops = CheckOpOverflow();
+  for (auto const &item : overflow_ops) {
+    MS_LOG(DEBUG) << "overflow_ops item = " << item << std::endl;
+  }
 #endif
   std::vector<std::shared_ptr<TensorData>> tensor_list;
   if (watchnode.empty()) {
@@ -1067,12 +1094,13 @@ std::vector<std::string> Debugger::CheckOpOverflow() {
             MS_LOG(ERROR) << "Failed to open overflow bin file " << file_name;
             continue;
           }
-          infile.seekg(313, std::ios::beg);
+          MS_LOG(INFO) << "Open overflow bin file " << file_name;
+          infile.seekg(321, std::ios::beg);
           std::vector<char> buffer;
           buffer.resize(BUF_SIZ);
           infile.read(buffer.data(), BUF_SIZ);
-          uint64_t stream_id = BytestoInt64(std::vector<char>(buffer.begin() + 8, buffer.end()));
-          uint64_t task_id = BytestoInt64(std::vector<char>(buffer.begin() + 16, buffer.end()));
+          uint64_t stream_id = BytestoInt64(std::vector<char>(buffer.begin() + 16, buffer.end()));
+          uint64_t task_id = BytestoInt64(std::vector<char>(buffer.begin() + 24, buffer.end()));
           MS_LOG(INFO) << "Overflow stream_id " << stream_id << ", task_id " << task_id << ".";
           auto op = debugger_->stream_task_to_opname_.find(std::make_pair(stream_id, task_id));
           if (op != debugger_->stream_task_to_opname_.end()) {

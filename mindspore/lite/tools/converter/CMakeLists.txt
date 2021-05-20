@@ -9,12 +9,9 @@ set(CCSRC_SRC
 
 include(${TOP_DIR}/cmake/external_libs/glog.cmake)
 include_directories(${TOP_DIR}/mindspore/ccsrc/backend/kernel_compiler/cpu)
-file(GLOB OPS_SRC ${CMAKE_CURRENT_SOURCE_DIR}/../../src/ops/*.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../src/ops/populate/*.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/ops/*.cc
-        )
 
 file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
+        ${CMAKE_CURRENT_SOURCE_DIR}/ops/*.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../flag/flag_parser.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/converter.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/converter_flags.cc
@@ -32,6 +29,12 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/storage.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../src/ir/primitive_t_value.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../src/common/utils.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../src/common/dynamic_library_loader.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/parser/parser_utils.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/parser/tf_bidirection_gru_cf_fusion.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/parser/unused_node_remove_pass.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/parser/conv1d_inout_adjust.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/parser/inputs_adjust.cc
 
         ../optimizer/common/node_pass_extends.cc
         ../optimizer/common/pass_manager_extends.cc
@@ -53,7 +56,6 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ../optimizer/fusion/tflite_lstm_cell_fusion.cc
         ../optimizer/fusion/tf_lstm_cell_fusion.cc
         ../optimizer/fusion/tf_bidirection_gru_fusion.cc
-        ../optimizer/fusion/tf_bidirection_gru_cf_fusion.cc
         ../optimizer/fusion/matmul_add_fusion.cc
         ../optimizer/fusion/mul_add_fusion.cc
         ../optimizer/fusion/gelu_fusion.cc
@@ -64,36 +66,29 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ../optimizer/fisson/fisson_util.cc
         ../optimizer/fisson/iter_node_outputs.cc
         ../optimizer/fisson/node_out_shapes.cc
-        ../optimizer/parallel/conv2d_info.cc
-        ../optimizer/parallel/dynamic_creator.cc
-        ../optimizer/parallel/operator_info.cc
+        ../optimizer/fisson/multi_conv_split_pass.cc
+        ../optimizer/parallel/multi_node_split.cc
+        ../optimizer/parallel/multi_conv_info.cc
         ../optimizer/parallel/parallel_pass.cc
-        ../optimizer/parallel/split_strategy.cc
+        ../optimizer/parallel/conv2d_info.cc
+        ../optimizer/parallel/operator_info.cc
         ../optimizer/parallel/operator_info_register.cc
         ../optimizer/parallel/spliter.cc
-        ../optimizer/graph/conv1d_inout_adjust_pass.cc
+        ../optimizer/parallel/split_strategy.cc
         ../optimizer/graph/weight_format_transform_pass.cc
         ../optimizer/graph/weight_format_hardcode_pass.cc
         ../optimizer/graph/conv1d_weight_expanding_pass.cc
         ../optimizer/graph/clip_convert_activation_pass.cc
         ../optimizer/graph/group_depthwise_op_convert_pass.cc
-        ../optimizer/graph/tflite_inputs_adjust_pass.cc
         ../optimizer/graph/update_conv2d_param_pass.cc
-        ../optimizer/graph/unused_node_remove_pass.cc
         ../optimizer/graph/unused_cast_node_remove_pass.cc
         ../optimizer/graph/unused_transpose_node_remove_pass.cc
         ../optimizer/graph/redundant_op_remove_pass.cc
         ../optimizer/graph/infershape_pass.cc
         ../optimizer/graph/slice_prepose_pass.cc
         ../optimizer/graph/mindir_adjust_pass.cc
-        ../optimizer/graph/onnx_inputs_adjust_pass.cc
-        ../optimizer/graph/onnx_pad_adjust_pass.cc
         ../optimizer/graph/while_pass.cc
         ../optimizer/graph/if_pass.cc
-        ../optimizer/graph/functionalize_control_op_pass.cc
-        ../optimizer/graph/functionalize_while.cc
-        ../optimizer/graph/functionalize_cond.cc
-        ../optimizer/graph/inputs_adjust_pass.cc
         ../optimizer/graph/primitive_adjust_pass.cc
         ../optimizer/graph/unify_format_pass.cc
         ../optimizer/graph/node_infershape.cc
@@ -107,6 +102,7 @@ add_subdirectory(parser/onnx)
 add_subdirectory(parser/tf)
 add_subdirectory(legacy_optimizer)
 add_subdirectory(quantizer)
+add_subdirectory(registry)
 add_subdirectory(${CORE_DIR} mindspore_core)
 
 set(SRC_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../src)
@@ -123,9 +119,7 @@ set(LITE_SRC
         ${SRC_DIR}/tensor.cc
         ${SRC_DIR}/ms_tensor.cc
         ${SRC_DIR}/tensorlist.cc
-        ${SRC_DIR}/kernel_interface_registry.cc
         ${SRC_DIR}/kernel_registry.cc
-        ${SRC_DIR}/register_kernel.cc
         ${SRC_DIR}/inner_kernel.cc
         ${SRC_DIR}/lite_kernel.cc
         ${SRC_DIR}/lite_kernel_util.cc
@@ -163,27 +157,6 @@ if(ENABLE_MINDRT)
         )
 endif()
 
-set(ARM_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../src/runtime/kernel/arm)
-file(GLOB KERNEL_SRC
-        ${ARM_DIR}/base/*.cc
-        ${NNACL_DIR}/*.c
-        ${NNACL_DIR}/fp32/*.c
-        ${NNACL_DIR}/infer/*.c
-        ${NNACL_DIR}/int8/*.c
-        ${NNACL_DIR}/base/*.c
-        ${NNACL_DIR}/quantization/*.c
-        ${ARM_DIR}/fp32/*.cc
-        ${ARM_DIR}/int8/*.cc
-        )
-
-if(PLATFORM_ARM64)
-    # assembly
-    file(GLOB ASSEMBLY_SRC ${NNACL_DIR}/assembly/arm64/*.s
-            ${NNACL_DIR}/assembly/arm64/*.S)
-    set_property(SOURCE ${ASSEMBLY_SRC} PROPERTY LANGUAGE C)
-    set(KERNEL_SRC ${KERNEL_SRC} ${ASSEMBLY_SRC})
-endif()
-
 file(GLOB PROTO_FILE ""
         ${CMAKE_CURRENT_SOURCE_DIR}/parser/caffe/caffe.proto
         ${CMAKE_CURRENT_SOURCE_DIR}/parser/tf/proto/*.proto
@@ -199,16 +172,12 @@ ms_build_flatbuffers_lite(TFLITE_FBS_FILES ${CMAKE_CURRENT_SOURCE_DIR}/parser/tf
 
 set_property(SOURCE ${CONVERTER_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_LITE)
 set_property(SOURCE ${CCSRC_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_LITE)
-set_property(SOURCE ${OPS_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_LITE)
-set_property(SOURCE ${KERNEL_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_LITE)
 set_property(SOURCE ${LITE_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_LITE)
 set_property(SOURCE ${MINDRT_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_LITE)
 add_executable(converter_lite
         main.cc
         ${CCSRC_SRC}
         ${CONVERTER_SRC}
-        ${OPS_SRC}
-        ${KERNEL_SRC}
         ${LITE_SRC}
         ${MINDRT_SRC}
         )
@@ -216,6 +185,10 @@ add_dependencies(converter_lite fbs_src)
 add_dependencies(converter_lite fbs_inner_src)
 
 target_link_libraries(converter_lite PRIVATE
+        cpu_ops_mid
+        nnacl_mid
+        cpu_kernel_mid
+        mslite_converter_plugin_reg
         tflite_parser_mid
         tf_parser_mid
         caffe_parser_mid
@@ -229,8 +202,13 @@ target_link_libraries(converter_lite PRIVATE
         mindspore::json
         mindspore::eigen
         -Wl,--whole-archive mindspore_core -Wl,--no-whole-archive
+        mslite_kernel_reg
         mindspore::glog
         mindspore::protobuf
         mindspore::flatbuffers
         pthread
         )
+
+if(NOT WIN32)
+    target_link_libraries(converter_lite PRIVATE dl)
+endif()

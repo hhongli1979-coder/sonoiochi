@@ -74,6 +74,7 @@ static const char kOpsFunctionModelName[] = "mindspore.ops.functional";
 static const char kMSDtypeModelName[] = "mindspore.common.dtype";
 namespace mindspore::pynative {
 static std::shared_ptr<session::SessionBasic> session = nullptr;
+static std::shared_ptr<compile::MindRTBackend> mind_rt_backend = nullptr;
 PynativeExecutorPtr PynativeExecutor::executor_ = nullptr;
 ForwardExecutorPtr PynativeExecutor::forward_executor_ = nullptr;
 GradExecutorPtr PynativeExecutor::grad_executor_ = nullptr;
@@ -709,28 +710,9 @@ OpExecInfoPtr ForwardExecutor::GenerateOpExecInfo(const py::args &args) {
   return op_exec_info;
 }
 
-bool ForwardExecutor::FindOpMask(py::object obj, std::vector<int64_t> *op_masks, const std::string &id) {
-  bool op_mask = false;
-  auto temp = op_mask_map_.find(id);
-  if (temp != op_mask_map_.end()) {
-    op_mask = temp->second;
-    (*op_masks).emplace_back(op_mask);
-  } else {
-    if (py::isinstance<tensor::MetaTensor>(obj)) {
-      auto meta_tensor = obj.cast<tensor::MetaTensorPtr>();
-      if (meta_tensor) {
-        op_mask = meta_tensor->is_parameter();
-      }
-    }
-    MS_LOG(DEBUG) << "Gen args op_mask " << op_mask;
-    op_mask_map_[id] = op_mask;
-    (*op_masks).emplace_back(op_mask);
-  }
-  return op_mask;
-}
-
 void ForwardExecutor::GetArgsSpec(const OpExecInfoPtr &op_exec_info, std::vector<int64_t> *op_masks,
                                   std::vector<AnfNodePtr> *inputs, abstract::AbstractBasePtrList *args_spec_list) {
+  MS_EXCEPTION_IF_NULL(op_masks);
   auto prim = op_exec_info->py_primitive;
   for (size_t i = 0; i < op_exec_info->op_inputs.size(); i++) {
     abstract::AbstractBasePtr abs = nullptr;
@@ -740,8 +722,16 @@ void ForwardExecutor::GetArgsSpec(const OpExecInfoPtr &op_exec_info, std::vector
     if (it != node_abs_map_.end()) {
       abs = it->second;
     }
-    // Find the opmask of input obj
-    bool op_mask = FindOpMask(obj, op_masks, id);
+
+    bool op_mask = false;
+    if (py::isinstance<tensor::MetaTensor>(obj)) {
+      auto meta_tensor = obj.cast<tensor::MetaTensorPtr>();
+      if (meta_tensor) {
+        op_mask = meta_tensor->is_parameter();
+      }
+    }
+    MS_LOG(DEBUG) << "Gen args i " << i << op_mask;
+    (*op_masks).emplace_back(op_mask);
 
     // Construct grad graph
     if (grad()->need_construct_graph()) {
@@ -1526,7 +1516,19 @@ py::object ForwardExecutor::RunOpInMs(const OpExecInfoPtr &op_exec_info, Pynativ
                                     op_exec_info->next_input_index};
 #endif
   VectorRef outputs;
-  session->RunOp(&op_run_info, graph_info, &input_tensors, &outputs, tensors_mask);
+  if (!compile::IsMindRTUsed()) {
+    session->RunOp(&op_run_info, graph_info, &input_tensors, &outputs, tensors_mask);
+  } else {
+    if (mind_rt_backend == nullptr) {
+      std::string device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+      uint32_t device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+      mind_rt_backend = std::make_shared<compile::MindRTBackend>("ms", device_target, device_id);
+    }
+    const compile::ActorInfo &actor_info =
+      mind_rt_backend->CompileGraph(op_run_info, graph_info, &tensors_mask, &input_tensors);
+    outputs = mind_rt_backend->RunGraph(actor_info, &tensors_mask, &input_tensors);
+  }
+
   if (op_exec_info->is_dynamic_shape) {
     op_exec_info->abstract = op_run_info.abstract;
   }
@@ -1542,7 +1544,6 @@ void ForwardExecutor::ClearRes() {
   prim_abs_list_.clear();
   node_abs_map_.clear();
   cast_struct_map_.clear();
-  op_mask_map_.clear();
   cell_op_index_with_tensor_id_.clear();
   cell_tensor_id_with_tensor_.clear();
 }
