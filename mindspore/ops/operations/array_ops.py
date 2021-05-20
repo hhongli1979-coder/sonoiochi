@@ -1203,7 +1203,7 @@ class Size(PrimitiveWithInfer):
         return out
 
 
-class Fill(PrimitiveWithInfer):
+class Fill(Primitive):
     """
     Creates a tensor filled with a scalar value.
 
@@ -1234,24 +1234,7 @@ class Fill(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """Initialize Fill"""
-
-    def __infer__(self, dtype, dims, x):
-        validator.check_value_type("shape", dims['value'], [tuple], self.name)
-        validator.check_value_type("value", x['value'], [numbers.Number, bool], self.name)
-        for i, item in enumerate(dims['value']):
-            validator.check_positive_int(item, f'dims[{i}]', self.name)
-        valid_dtypes = [mstype.bool_, mstype.int8, mstype.int16, mstype.int32, mstype.int64,
-                        mstype.uint8, mstype.uint16, mstype.uint32, mstype.uint64,
-                        mstype.float16, mstype.float32, mstype.float64]
-        validator.check_types_same_and_valid({"value": dtype['value']}, valid_dtypes, self.name)
-        x_nptype = mstype.dtype_to_nptype(dtype['value'])
-        ret = np.full(dims['value'], x['value'], x_nptype)
-        out = {
-            'value': Tensor(ret),
-            'shape': dims['value'],
-            'dtype': x['dtype'],
-        }
-        return out
+        self.init_prim_io_names(inputs=['type', 'dims', 'value'], outputs=['y'])
 
 
 class Ones(PrimitiveWithInfer):

@@ -22,14 +22,17 @@
 
 namespace mindspore {
 namespace ops {
-AbstractBasePtr FillInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                          const std::vector<AbstractBasePtr> &input_args) {
+namespace {
+abstract::ShapePtr FillInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  auto prim_name = primitive->name();
-  CheckAndConvertUtils::CheckInteger("input number", input_args.size(), kEqual, 3, prim_name);
-  for (const auto &item : input_args) {
-    MS_EXCEPTION_IF_NULL(item);
-  }
+  auto shape_value = input_args[1]->BuildValue();
+  auto out_shape = CheckAndConvertUtils::CheckAttrTuplePositiveInt("shape", shape_value, primitive->name());
+  return std::make_shared<abstract::Shape>(out_shape);
+}
+
+TypePtr FillInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(prim);
+  auto prim_name = prim->name();
   auto input_dtype = input_args[0]->cast<abstract::AbstractTypePtr>();
   MS_EXCEPTION_IF_NULL(input_dtype);
   auto dtype_value = input_dtype->BuildValue();
@@ -39,25 +42,23 @@ AbstractBasePtr FillInfer(const abstract::AnalysisEnginePtr &, const PrimitivePt
   auto valid_types = common_valid_types;
   valid_types.insert(kBool);
   (void)CheckAndConvertUtils::CheckTypeValid("output datatype", dtype, valid_types, prim_name);
-  auto out_shape = GetValue<std::vector<int64_t>>(input_args[1]->BuildValue());
-  auto x_type = input_args[2]->BuildType();
-  auto x_type_id = x_type->type_id();
-  auto x_value = input_args[2]->BuildValue();
-  auto abs = std::make_shared<abstract::AbstractTensor>(dtype, std::make_shared<abstract::Shape>(out_shape));
-  tensor::TensorPtr tensor = std::make_shared<tensor::Tensor>(x_type_id, out_shape);
-  auto mem_size = IntToSize(tensor->ElementsNum());
-  if (x_type_id == kNumberTypeInt) {
-    auto num = GetValue<int>(x_value);
-    SetTensorData(tensor->data_c(), num, mem_size);
-  } else if (x_type_id == kNumberTypeFloat || x_type_id == kNumberTypeFloat32) {
-    auto num = GetValue<float>(x_value);
-    SetTensorData(tensor->data_c(), num, mem_size);
-  } else {
-    MS_LOG(ERROR) << " Fill not supported to flod the constant type " << input_args[2]->ToString();
+  return dtype;
+}
+}  // namespace
+
+AbstractBasePtr FillInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                          const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto prim_name = primitive->name();
+  CheckAndConvertUtils::CheckInteger("input number", input_args.size(), kEqual, 3, prim_name);
+  for (const auto &item : input_args) {
+    MS_EXCEPTION_IF_NULL(item);
   }
-  abs->set_value(tensor);
+  auto abs = std::make_shared<abstract::AbstractTensor>(FillInferType(primitive, input_args),
+                                                        FillInferShape(primitive, input_args));
   return abs;
 }
-REGISTER_PRIMITIVE_C(kNameFill, Fill);
+
+REGISTER_PRIMITIVE_EVAL_IMPL(Fill, prim::kPrimFill, FillInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore

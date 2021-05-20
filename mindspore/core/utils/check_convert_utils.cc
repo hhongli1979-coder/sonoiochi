@@ -616,16 +616,39 @@ std::vector<int64_t> CheckAndConvertUtils::CheckAttrIntOrTupleInt(const std::str
     (void)std::transform(
       attr_vec.begin(), attr_vec.end(), std::back_inserter(result), [=](const ValuePtr &e) -> int64_t {
         if (!e->isa<Int64Imm>()) {
-          MS_EXCEPTION(TypeError) << "For " << prim_name << ", the type of" << arg_name << " must be Int64";
+          MS_EXCEPTION(TypeError) << "For " << prim_name << ", the type of " << arg_name << " must be Int64";
         }
         return GetValue<int64_t>(e);
       });
   } else {
     if (!attr->isa<Int64Imm>()) {
-      MS_EXCEPTION(TypeError) << "For " << prim_name << ", the type of" << arg_name << " must be Int64";
+      MS_EXCEPTION(TypeError) << "For " << prim_name << ", the type of " << arg_name << " must be Int64";
     }
     int64_t attr_val = attr->cast<Int64ImmPtr>()->value();
     result.push_back(attr_val);
+  }
+  return result;
+}
+
+std::vector<int64_t> CheckAndConvertUtils::CheckAttrTuplePositiveInt(const std::string &arg_name, const ValuePtr &attr,
+                                                                     const std::string &prim_name) {
+  std::vector<int64_t> result;
+  MS_EXCEPTION_IF_NULL(attr);
+  if (attr->isa<ValueTuple>()) {
+    std::vector<ValuePtr> attr_vec = attr->cast<ValueTuplePtr>()->value();
+    (void)std::transform(
+      attr_vec.begin(), attr_vec.end(), std::back_inserter(result), [=](const ValuePtr &e) -> int64_t {
+        if (!e->isa<Int64Imm>()) {
+          MS_EXCEPTION(TypeError) << "For " << prim_name << ", the type of " << arg_name << " must be Int64";
+        }
+        auto v = GetValue<int64_t>(e);
+        if (v < 0) {
+          MS_EXCEPTION(ValueError) << "For " << prim_name << ", the type of " << arg_name << " must be Positive";
+        }
+        return v;
+      });
+  } else {
+    MS_EXCEPTION(TypeError) << "For " << prim_name << ", the type of " << arg_name << " must be Tuple";
   }
   return result;
 }
