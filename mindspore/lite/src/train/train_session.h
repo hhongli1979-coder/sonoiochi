@@ -48,17 +48,14 @@ using CreatorOp = std::tuple<mindspore::kernel::KernelKey, mindspore::kernel::Ke
 class TrainSession : virtual public session::TrainSession, virtual public lite::LiteSession {
  public:
   TrainSession();
-  explicit TrainSession(session::TrainCfg *cfg) : TrainSession() {
-    if (cfg != nullptr) {
-      cfg_ = *cfg;
-    }
-  }
   ~TrainSession();
 
   int RunGraph(const KernelCallBack &before = nullptr, const KernelCallBack &after = nullptr) override;
 
   int CompileGraph(lite::Model *model) override;
   virtual int CompileTrainGraph(lite::Model *model);
+
+  virtual int Init(const Context *context, const TrainCfg *train_cfg);
 
   int Train() override;
   int Eval() override;
@@ -93,7 +90,7 @@ class TrainSession : virtual public session::TrainSession, virtual public lite::
     }
     return outputs;
   }
-  int ExportInference(std::string file_name) override;
+  int Export(const std::string &fb_name, ModelType model_type, QuantType quant_type, FormatType) override;
 
  protected:
   void AllocWorkSpace();
@@ -112,6 +109,7 @@ class TrainSession : virtual public session::TrainSession, virtual public lite::
   virtual void CompileEvalOutputs();
   virtual int  CompileMixPrecision();
   Model *model_ = nullptr;
+  TrainCfg train_cfg_;
   std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> orig_output_node_map_;
   std::unordered_map<std::string, mindspore::tensor::MSTensor *> orig_output_tensor_map_;
   std::vector<std::string> orig_output_tensor_names_;
@@ -126,7 +124,7 @@ class TrainSession : virtual public session::TrainSession, virtual public lite::
 
   std::vector<kernel::LiteKernel *> inference_kernels_;
   std::vector<kernel::LiteKernel *> train_kernels_;
-  session::TrainCfg cfg_;
+  lite::TrainCfg cfg_;
 
  private:
   std::string get_loss_name() const {return cfg_.loss_name_;}
@@ -142,12 +140,12 @@ class TrainSession : virtual public session::TrainSession, virtual public lite::
 
   bool IsLossOutTensor(Tensor *tensor);
   bool IsLossScaleKernel(kernel::LiteKernel *kernel);
+  int CopyTensor(Tensor *tensor, TypeId dst_data_type);
   void RestoreTensorData();
   void FreeRestoreTensors();
-
+  std::map<Tensor *, Tensor *> restored_origin_tensors_;
   int virtual_batch_idx_ = 0;
   int virtual_batch_multiplier_ = 0;
-  std::map<Tensor *, Tensor *> restored_origin_tensors_;
   uint32_t num_of_not_nan_iter_ = 0;
 };
 

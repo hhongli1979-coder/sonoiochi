@@ -13,17 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
-#ifdef __ANDROID__
-#include <sys/auxv.h>
-#include <asm/hwcap.h>
-#endif
 #include "src/inner_context.h"
 #include "include/errorcode.h"
 #include "src/common/log_adapter.h"
 #include "src/common/utils.h"
 #ifdef SUPPORT_NPU
 #include "src/runtime/agent/npu/npu_manager.h"
+#include "include/HiAiModelManagerType.h"
 #endif
 #ifdef SUPPORT_GPU
 #include "src/runtime/gpu/opencl/opencl_runtime.h"
@@ -37,6 +33,10 @@ InnerContext::InnerContext(const Context *context) {
   for (auto &device_ctx : context->device_list_) {
     this->device_list_.push_back(device_ctx);
   }
+#ifdef ENABLE_ARM
+  cpu_info_ = new CpuInfo;
+  fp16_flag_ = cpu_info_->ArmIsSupportFp16();
+#endif
 }
 
 #if SUPPORT_NPU
@@ -59,6 +59,10 @@ InnerContext::InnerContext(const Context *context, NPUManager *npu_manager) {
     }
   }
   this->npu_manager_ = npu_manager;
+#ifdef ENABLE_ARM
+  cpu_info_ = new CpuInfo;
+  fp16_flag_ = cpu_info_->ArmIsSupportFp16();
+#endif
 }
 #endif
 
@@ -84,6 +88,19 @@ int InnerContext::Init() {
   }
   if (IsNpuEnabled()) {
     MS_LOG(DEBUG) << "NPU enabled.";
+#ifdef SUPPORT_NPU
+    for (auto &device_ctx : this->device_list_) {
+      if (device_ctx.device_type_ == DT_NPU &&
+          device_ctx.device_info_.npu_device_info_.frequency_ != hiai::AiModelDescription_Frequency_LOW &&
+          device_ctx.device_info_.npu_device_info_.frequency_ != hiai::AiModelDescription_Frequency_MEDIUM &&
+          device_ctx.device_info_.npu_device_info_.frequency_ != hiai::AiModelDescription_Frequency_HIGH &&
+          device_ctx.device_info_.npu_device_info_.frequency_ != hiai::AiModelDescription_Frequency_EXTREME) {
+        MS_LOG(INFO) << "NPU frequency set to 3, original value "
+                     << device_ctx.device_info_.npu_device_info_.frequency_;
+        device_ctx.device_info_.npu_device_info_.frequency_ = hiai::AiModelDescription_Frequency_HIGH;
+      }
+    }
+#endif
   }
   if (IsGpuEnabled()) {
     MS_LOG(DEBUG) << "GPU enabled.";
@@ -97,6 +114,9 @@ InnerContext::~InnerContext() {
     free(this->thread_pool_);
     this->thread_pool_ = nullptr;
   }
+#ifdef ENABLE_ARM
+  delete cpu_info_;
+#endif
 }
 
 int InnerContext::IsValid() const {
@@ -171,6 +191,12 @@ bool InnerContext::IsNpuEnabled() const {
 #endif
 }
 
+bool InnerContext::IsProviderEnabled() const {
+  return this->device_list_.end() !=
+         std::find_if(this->device_list_.begin(), this->device_list_.end(),
+                      [](const DeviceContext &device) { return !device.provider_.empty(); });
+}
+
 bool InnerContext::IsUserSetCpu() const {
   return this->device_list_.end() !=
          std::find_if(this->device_list_.begin(), this->device_list_.end(),
@@ -187,6 +213,16 @@ bool InnerContext::IsUserSetNpu() const {
   return this->device_list_.end() !=
          std::find_if(this->device_list_.begin(), this->device_list_.end(),
                       [](const DeviceContext &device) { return device.device_type_ == DT_NPU; });
+}
+
+std::set<std::string> InnerContext::GetProviders() const {
+  std::set<std::string> providers;
+  for (auto &&device : device_list_) {
+    if (!device.provider_.empty()) {
+      providers.insert(device.provider_);
+    }
+  }
+  return providers;
 }
 
 CpuDeviceInfo InnerContext::GetCpuInfo() const {
@@ -220,23 +256,5 @@ NpuDeviceInfo InnerContext::GetNpuInfo() const {
 }
 
 // Support CPU backend to judge whether it supports Float16.
-bool InnerContext::IsSupportFloat16() const {
-  bool status = false;
-
-#if defined(ENABLE_ARM64)
-#if defined(__ANDROID__)
-  int hwcap_type = 16;
-  uint32_t hwcap = getHwCap(hwcap_type);
-  if (hwcap & HWCAP_FPHP) {
-    MS_LOG(DEBUG) << "Hw cap support FP16, hwcap: 0x" << hwcap;
-    status = true;
-  } else {
-    MS_LOG(DEBUG) << "Hw cap NOT support FP16, hwcap: 0x" << hwcap;
-    status = false;
-  }
-#endif
-#endif
-  return status;
-}
-
+bool InnerContext::IsSupportFloat16() const { return fp16_flag_; }
 }  // namespace mindspore::lite

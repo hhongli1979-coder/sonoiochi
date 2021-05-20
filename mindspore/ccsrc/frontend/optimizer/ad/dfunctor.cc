@@ -361,13 +361,7 @@ void DFunctor::ReplaceEquivdout(const CNodePtr &cnode, const CNodePtr &cnode_mor
   auto func_graph = GetValueNode<FuncGraphPtr>(input_fg);
   MS_EXCEPTION_IF_NULL(func_graph);
   auto manager = Manage({fg, func_graph}, false);
-  auto need_replace_forward = pynative::PynativeExecutor::GetInstance()->need_replace_forward();
-  auto forward_value = GenNewTensor(manager, equivdout, forward, need_replace_forward);
-  if (!need_replace_forward) {
-    cnode_morph->clear_inputs_value();
-    MS_LOG(DEBUG) << "No need replace forward result";
-    return;
-  }
+  auto forward_value = GenNewTensor(manager, equivdout, forward, true);
   MS_LOG(DEBUG) << "Replace: " << equivdout->ToString() << " with " << forward;
   auto value_node = NewValueNode(forward_value);
   value_node->set_has_new_value(true);
@@ -406,7 +400,7 @@ void DFunctor::ReplaceEquivdout(const CNodePtr &cnode, const CNodePtr &cnode_mor
   }
   auto out_node = c_input->cast<ValueNodePtr>();
   MS_EXCEPTION_IF_NULL(out_node);
-  out_node->set_value(GenNewTensor(manager, out_node, out_node->value(), need_replace_forward));
+  out_node->set_value(GenNewTensor(manager, out_node, out_node->value(), true));
 }
 
 bool DFunctor::IsFreeMorphism(const AnfNodePtr &node) {
@@ -965,7 +959,6 @@ void DFunctor::EliminatePrimalGraph() {
 
     // Replace primal graph with k graph.
     auto k_vnode = NewValueNode(k_graph_);
-    auto primal_abs = primal_user->abstract();
     primal_user->set_input(0, k_vnode);
     primal_user->set_abstract(j_user->abstract());
 
@@ -984,7 +977,7 @@ void DFunctor::EliminatePrimalGraph() {
     auto idx0 = NewValueNode(SizeToLong(0));
     idx0->set_abstract(std::make_shared<abstract::AbstractScalar>(imm0));
     auto getitem0 = construct_wrapper->NewCNode({tuple_getitem, primal_user, idx0});
-    getitem0->set_abstract(primal_abs);
+    getitem0->CloneCNodeInfo(primal_user);
     (void)manager->Replace(primal_user, getitem0);
   }
 }

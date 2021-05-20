@@ -20,7 +20,9 @@
 #include <unordered_map>
 #include <memory>
 #include <vector>
+#include <set>
 #include "tools/converter/model_parser.h"
+#include "tools/converter/registry/model_parser_registry.h"
 #include "tools/converter/parser/tflite/tflite_node_parser_registry.h"
 #include "tools/common/tensor_util.h"
 
@@ -32,16 +34,15 @@ class TfliteModelParser : public ModelParser {
 
   ~TfliteModelParser() override = default;
 
-  int ParseToFuncGraph(const std::string &model_file, const std::string &weight_file,
-                       const QuantType &quant_type) override;
+  FuncGraphPtr Parse(const std::string &model_file, const std::string &weight_file) override;
 
-  int PostAdjust() override;
+  int TfliteModelPostAdjust(const std::set<FuncGraphPtr> &all_func_graphs);
 
  private:
   std::unordered_map<int, AnfNodePtr> nodes_;
   std::unique_ptr<tflite::ModelT> tflite_model_;
   char *tflite_model_buf_ = nullptr;
-  std::unique_ptr<tflite::ModelT> ReadTfliteModel(const char *model_path);
+  std::unique_ptr<tflite::ModelT> ReadTfliteModel(const std::string &model_path);
   STATUS ConvertConstTensor(const tflite::TensorT *tensor, const ParameterPtr &parameter,
                             const std::string &tensor_name);
   STATUS ConvertOutputTensor(const tflite::OperatorT *op, const CNodePtr &dst_cnode);

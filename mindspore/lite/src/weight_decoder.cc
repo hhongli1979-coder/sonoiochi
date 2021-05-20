@@ -197,7 +197,7 @@ int WeightDecoder::DequantWeight(lite::Tensor *input_tensor, bool channel_first,
     input_tensor->set_own_data(true);
     input_tensor->set_data_type(dst_data_type);
   } else if (input_tensor->data_type() == kNumberTypeInt16 && dst_data_type == kNumberTypeFloat16) {
-#if defined(ENABLE_ARM64) && defined(ENABLE_FP16)
+#if defined(ENABLE_ARM) && defined(ENABLE_FP16)
     auto new_const_data = DequantData<int16_t, float16_t>(input_tensor, channel_first);
     input_tensor->set_data(new_const_data);
     input_tensor->set_own_data(true);
@@ -212,7 +212,7 @@ int WeightDecoder::DequantWeight(lite::Tensor *input_tensor, bool channel_first,
     input_tensor->set_own_data(true);
     input_tensor->set_data_type(dst_data_type);
   } else if (input_tensor->data_type() == kNumberTypeInt8 && dst_data_type == kNumberTypeFloat16) {
-#if defined(ENABLE_ARM64) && defined(ENABLE_FP16)
+#if defined(ENABLE_ARM) && defined(ENABLE_FP16)
     auto new_const_data = DequantData<int8_t, float16_t>(input_tensor, channel_first);
     input_tensor->set_data(new_const_data);
     input_tensor->set_own_data(true);
@@ -234,9 +234,13 @@ int WeightDecoder::DecodeHuffmanCode(const schema::Tensor &src_tensor, lite::Ten
   if (!dst_tensor->IsConst() || !src_tensor.enableHuffmanCode()) {
     return RET_NO_CHANGE;
   }
-  MS_ASSERT(src_tensor.data() != nullptr);
+  if (src_tensor.data() == nullptr) {
+    return RET_NO_CHANGE;
+  }
   auto data = reinterpret_cast<const char *>(src_tensor.data()->data());
-  MS_ASSERT(data != nullptr);
+  if (data == nullptr) {
+    return RET_NO_CHANGE;
+  }
   std::string encode_str(data, src_tensor.data()->size());
   dst_tensor->set_data(nullptr);
   auto ret = dst_tensor->MallocData();

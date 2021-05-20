@@ -171,8 +171,12 @@ class WeightDecoder {
           if (!channel_first) {
             index = channels * j + i;
           }
-          auto dequant_data = (quant_datas[index] - zero_point) * scale;
-          dequant_datas[index] = static_cast<DT>(dequant_data * var_corr + mean_corr);
+#ifdef ENABLE_ARM32
+          volatile float dequant_data = (quant_datas[index] - zero_point) * scale * var_corr + mean_corr;
+          dequant_datas[index] = static_cast<DT>(dequant_data);
+#else
+          dequant_datas[index] = static_cast<DT>((quant_datas[index] - zero_point) * scale * var_corr + mean_corr);
+#endif
         }
       }
     } else {
@@ -190,7 +194,12 @@ class WeightDecoder {
           }
           dequant_datas[j] = static_cast<DT>(param.clusters[index - INT8_MIN]);
         } else {
+#ifdef ENABLE_ARM32
+          volatile float dequant_data = (quant_datas[j] - zero_point) * scale;
+          dequant_datas[j] = static_cast<DT>(dequant_data);
+#else
           dequant_datas[j] = static_cast<DT>((quant_datas[j] - zero_point) * scale);
+#endif
         }
       }
     }
@@ -221,7 +230,7 @@ class WeightDecoder {
     while (static_cast<int>(unpack_bit_data->size()) >= origin_bit) {
       for (int k = 0; k < origin_bit; k++) {
         bool bit_tmp = unpack_bit_data->front();
-        uint_result = (static_cast<int>(bit_tmp) << k) + uint_result;
+        uint_result = (static_cast<int>(bit_tmp) << static_cast<unsigned int>(k)) + uint_result;
         unpack_bit_data->pop();
       }
       result = uint_result - static_cast<T2>(pow(2, origin_bit - 1));

@@ -77,7 +77,7 @@ class LiteKernel {
 
   virtual ~LiteKernel() {
     if (kernel_ != nullptr) {
-      free(kernel_);
+      delete kernel_;
       kernel_ = nullptr;
     }
   }
@@ -202,6 +202,16 @@ class LiteKernel {
     } else {
       std::vector<mindspore::tensor::MSTensor *> ms_tensors(in_tensors.begin(), in_tensors.end());
       kernel_->set_inputs(ms_tensors);
+    }
+  }
+
+  void set_in_tensor(lite::Tensor *in_tensor, int index) {
+    MS_ASSERT(kernel_ != nullptr);
+    if (desc_.provider == kBuiltin) {
+      static_cast<InnerKernel *>(kernel_)->set_in_tensor(in_tensor, index);
+    } else {
+      mindspore::tensor::MSTensor *ms_tensors(in_tensor);
+      kernel_->set_input(ms_tensors, index);
     }
   }
 

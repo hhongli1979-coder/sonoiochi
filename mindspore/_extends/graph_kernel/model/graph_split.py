@@ -198,6 +198,23 @@ class GraphSplitByPattern:
     def set_default_mode(self, area):
         area.mode = self.get_default_mode(area.ops[0])
 
+    def limit_area_size(self, dominant, fuse_areas):
+        """Remove some areas if the size is too large"""
+        limit_size = 200  # an experience number
+        area_sizes = map(lambda area: len(area.ops), fuse_areas)
+        dom_size = len(dominant.ops)
+        if dom_size + reduce(lambda x, y: x+y, area_sizes) <= limit_size:
+            return fuse_areas
+        # fuse the smaller area in priority
+        fuse_areas.sort(key=lambda area: len(area.ops))
+        new_fuse_areas = []
+        for area in fuse_areas:
+            if dom_size + len(area.ops) > limit_size:
+                break
+            dom_size += len(area.ops)
+            new_fuse_areas.append(area)
+        return new_fuse_areas
+
     def fuse(self, selector):
         """Fuse areas"""
         changed = False
@@ -206,6 +223,9 @@ class GraphSplitByPattern:
                 result = selector(dominant)
                 if result is not None and result[0]:
                     fuse_areas, is_forward = result
+                    fuse_areas = self.limit_area_size(dominant, fuse_areas)
+                    if not fuse_areas:
+                        continue
                     if is_forward:
                         for area in fuse_areas:
                             dominant.fuse(area)
@@ -298,6 +318,9 @@ class GraphSplitGpu(GraphSplitByPattern):
     REDUCE_FUSE_DEPTH = 20
 
     def get_default_mode(self, op):
+        if op.prim == "MatMul":
+            return self.Area.MODE_COMPOSITE if op.inputs[0].dtype == "float16" and op.attrs['Akg'] else \
+                self.Area.MODE_BASIC
         pattern = PrimLib.iter_type(op)
         return self.Area.MODE_BASIC if pattern == PrimLib.RESHAPE else self.Area.MODE_COMPOSITE
 
@@ -488,7 +511,7 @@ class GraphSplitGpu(GraphSplitByPattern):
                     stitch_tensors = [tensor for tensor in dom_outs if tensor in a_ins]
                     if _same_stitch_axis(stitch_tensors, a_final_outs):
                         for tensor in stitch_tensors:
-                            if _tensor_size(tensor) >= 1024 * 1024 * 12:
+                            if _tensor_size(tensor) >= 1024 * 1024:
                                 return True
             return False
 
@@ -543,7 +566,7 @@ class GraphSplitAscend(GraphSplitByPattern):
     REDUCE_FUSE_DEPTH = 10
 
     def get_default_mode(self, op):
-        if op.prim == "MatMul":
+        if op.prim == "MatMul" or op.prim == "BatchMatMul":
             return self.Area.MODE_COMPOSITE if op.inputs[0].dtype == "float16" else self.Area.MODE_BASIC
         if op.prim in ("Tile", "BroadcastTo", "ExpandDims"):
             return self.Area.MODE_COMPOSITE
@@ -646,7 +669,7 @@ class GraphSplitAscend(GraphSplitByPattern):
             return fused, True
 
         def _matmul_depth(dom):
-            if dom.dom_op().prim != "MatMul":
+            if dom.dom_op().prim != "MatMul" and dom.dom_op().prim != "BatchMatMul":
                 return None
             fused = []
             for a, _ in dom.out_relations.items():

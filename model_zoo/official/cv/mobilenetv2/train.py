@@ -48,12 +48,13 @@ if __name__ == '__main__':
 
     print(f"train args: {args_opt}\ncfg: {config}")
 
-    #set context and device init
+    # set context and device init
     context_device_init(config)
 
     # define network
     backbone_net, head_net, net = define_net(config, args_opt.is_training)
-    dataset = create_dataset(dataset_path=args_opt.dataset_path, do_train=True, config=config)
+    dataset = create_dataset(dataset_path=args_opt.dataset_path, do_train=True, config=config,
+                             enable_cache=args_opt.enable_cache, cache_session_id=args_opt.cache_session_id)
     step_size = dataset.get_dataset_size()
     if args_opt.pretrain_ckpt:
         if args_opt.freeze_layer == "backbone":
@@ -130,3 +131,6 @@ if __name__ == '__main__':
             if (epoch + 1) % config.save_checkpoint_epochs == 0:
                 save_checkpoint(net, os.path.join(save_ckpt_path, f"mobilenetv2_{epoch+1}.ckpt"))
         print("total cost {:5.4f} s".format(time.time() - start))
+
+    if args_opt.enable_cache:
+        print("Remember to shut down the cache server via \"cache_admin --stop\"")
