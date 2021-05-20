@@ -80,11 +80,14 @@ class ControlNodeParser {
 
  private:
   friend class GraphScheduler;
+  void ParseReturn(const AnfNodePtr &node);
+  std::vector<size_t> GetReturnInput(const AnfNodePtr &output_node);
 
   void ParseCall(const AnfNodePtr &node);
   void ParseSwitch(const AnfNodePtr &node, const std::vector<AnfNodePtr> &inputs_on_call);
   void ParseSwitchLayer(const AnfNodePtr &node, const std::vector<AnfNodePtr> &inputs_on_call);
-  void ParsePartial(const AnfNodePtr &node, const std::vector<AnfNodePtr> &switch_inputs, const size_t branch_id,
+  void ParsePartial(const AnfNodePtr &partial_node, const AnfNodePtr &switch_node,
+                    const std::vector<AnfNodePtr> &switch_inputs, const size_t branch_id,
                     const std::vector<AnfNodePtr> &inputs_on_call);
   void ParseInput(const AnfNodePtr &from_node, const AnfNodePtr &to_node, size_t to_index);
   // Parse input which is a call node, This means that we need to find the output of the funcgraph called by
@@ -99,10 +102,14 @@ class ControlNodeParser {
   void LinkInputAndOutput();
   // Link the formal parameter to its final actual parameter in member variables parameter_to_arguments_.
   // For example, if we have a map like {{a, b}, {b, c}, {c, d}}, final we will get {{a, d}, {b, d}, {c, d}}.
-  void LinkParameterAndArgument();
+  void LinkActualRealParameter();
   // Recursively find all inputs corresponding to node.
-  void GetOutputNode(const AnfNodePtr &node, std::vector<KernelWithIndex> *inputs);
-
+  void GetOutputNode(const AnfNodePtr &node, std::vector<KernelWithIndex> *output_actors);
+  // The node of all branches of funcgraph output.
+  std::vector<KernelWithIndex> output_nodes_with_index_;
+  // The pos of all output branches of funcgraph.
+  std::vector<std::vector<size_t>> output_branch_poses_;
+  FuncGraphPtr root_funcgraph_{nullptr};
   // Relationship between formal parameter and actual parameter
   std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>> actual_to_formal_parameters_;
   std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>> formal_to_actual_parameters_;

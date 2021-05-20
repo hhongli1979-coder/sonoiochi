@@ -1128,6 +1128,17 @@ AnfNodePtr KernelGraph::GetInternalOutputByFrontNode(const AnfNodePtr &front_nod
   return nullptr;
 }
 
+void KernelGraph::SetExternalParameterByBackendNode(const AnfNodePtr &backend_node, const AnfNodePtr &front_node) {
+  external_parameter_to_front_node_map_[backend_node] = front_node;
+}
+
+AnfNodePtr KernelGraph::GetExternalParameterByBackendNode(const AnfNodePtr &backend_node) {
+  if (external_parameter_to_front_node_map_.find(backend_node) == external_parameter_to_front_node_map_.end()) {
+    return nullptr;
+  }
+  return external_parameter_to_front_node_map_[backend_node];
+}
+
 bool KernelGraph::IsInternalOutput(const AnfNodePtr &node, int output_idx) const {
   auto front_nodes_iter = internal_outputs_to_front_map_.find(node);
   if (front_nodes_iter == internal_outputs_to_front_map_.end()) {

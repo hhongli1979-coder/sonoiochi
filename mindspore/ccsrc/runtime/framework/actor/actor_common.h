@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CCSRC_RUNTIME_FRAMEWORK_ACTOR_ACTOR_COMMON_H_
 #define MINDSPORE_CCSRC_RUNTIME_FRAMEWORK_ACTOR_ACTOR_COMMON_H_
 
+#include <vector>
 #include <utility>
 #include "mindrt/include/actor/op_actor.h"
 #include "backend/session/kernel_graph.h"
@@ -27,6 +28,23 @@ namespace runtime {
 // The execution result of actor.
 constexpr int kSuccess = 0;
 constexpr int kFailure = 1;
+
+constexpr size_t kSwitchInputNum = 4;
+constexpr size_t kSwitchCondPos = 1;
+constexpr size_t kSwitchPartialNum = 2;
+constexpr size_t kSwitchLayerCondPos = 1;
+constexpr size_t kSwitchLayerBranchPos = 2;
+constexpr size_t kSwitchLayerInputNum = 3;
+constexpr size_t kMaxSwitchCondSize = 8;
+constexpr size_t kSwitchTrueBranchPos = 2;
+constexpr size_t kSwitchFalseBranchPos = 3;
+constexpr size_t kPartialFuncGraphPos = 1;
+constexpr size_t kPartialInputStartPos = 2;
+
+constexpr size_t kSwitchPartialStartPos = 2;
+constexpr size_t kSwitchPartialEndPos = 3;
+constexpr size_t kSwitchLayerTupleInputPos = 2;
+constexpr size_t kMakeTupleInputStartPos = 1;
 
 #define SET_OPCONTEXT_FAIL_RET_WITH_ERROR(op_context, message) \
   {                                                            \
@@ -45,7 +63,10 @@ constexpr int kFailure = 1;
 int64_t GetMaxThreadNum();
 
 bool IsDeviceQueueDSActor(const AnfNodePtr &node);
-bool IsHostQueueDSActor(const AnfNodePtr &node, const KernelGraphPtr &graph = nullptr);
+
+bool IsHostQueueDSActor(const AnfNodePtr &node, const KernelGraphPtr &graph = nullptr,
+                        const std::vector<AnfNodePtr> &parameters = {});
+
 bool IsKernelActor(const AnfNodePtr &node);
 
 // Internal parameter is not the origin parameter of func graph, it is the output of previous kernel graph which is

@@ -204,6 +204,8 @@ class KernelGraph : public FuncGraph {
   void CacheInternalParameterToFrontNode(const AnfNodePtr &parameter, const AnfWithOutIndex &front_node_with_index);
   AnfWithOutIndex GetFrontNodeByInternalParameter(const AnfNodePtr &parameter) const;
   AnfNodePtr GetInternalOutputByFrontNode(const AnfNodePtr &front_node) const;
+  void SetExternalParameterByBackendNode(const AnfNodePtr &backend_node, const AnfNodePtr &front_node);
+  AnfNodePtr GetExternalParameterByBackendNode(const AnfNodePtr &backend_node);
   bool IsInternalOutput(const AnfNodePtr &node, int output_idx = -1) const;
   bool IsUniqueTargetInternalOutput(const AnfNodePtr &node, int output_idx) const;
   void AddInternalOutputTensor(const AnfNodePtr &node, int output_idx, const tensor::TensorPtr &tensor);
@@ -361,6 +363,8 @@ class KernelGraph : public FuncGraph {
   // related to the input of this kernel graph. The first of unordered map is the input of this kernel graph, the second
   // of unordered map is front node corresponding to the output of previous kernel graph.
   std::unordered_map<AnfNodePtr, AnfWithOutIndex> internal_parameter_to_front_node_map_;
+  // External parameters come from the parameter of the main funcgraph.
+  std::unordered_map<AnfNodePtr, AnfNodePtr> external_parameter_to_front_node_map_;
   std::unordered_map<AnfNodePtr, AnfNodePtr> front_to_internal_outputs_map_;
   std::unordered_map<AnfNodePtr, std::unordered_map<int, std::pair<AnfNodePtr, bool>>> internal_outputs_to_front_map_;
   std::unordered_map<AnfNodePtr, std::unordered_map<int, tensor::TensorPtr>> internal_outputs_tensor_map_;
