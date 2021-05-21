@@ -22,6 +22,7 @@
 
 namespace mindspore {
 namespace runtime {
+/*
 size_t GatherActor::FetchDataNodePosition(const AnfNodePtr &data_node) const {
   const auto &iter = find(data_nodes_.begin(), data_nodes_.end(), data_node);
   if (iter == data_nodes_.end()) {
@@ -29,6 +30,6 @@ size_t GatherActor::FetchDataNodePosition(const AnfNodePtr &data_node) const {
                       << " is not exist in gather actor:" << GetAID();
   }
   return iter - data_nodes_.begin();
-}
+}*/
 }  // namespace runtime
 }  // namespace mindspore
