@@ -49,7 +49,7 @@ AnfNodePtr GetFrontNodeByBackendNode(const AnfNodePtr &backend_node) {
   if (kernel_graph == nullptr) {
     return nullptr;
   }
-  return kernel_graph->GetFrontAnfByBackendAnf(backend_node)
+  return kernel_graph->GetFrontAnfByBackendAnf(backend_node);
 }
 
 FuncGraphPtr GetFuncgraphByBackendNode(const AnfNodePtr &backend_node) {
@@ -62,15 +62,14 @@ FuncGraphPtr GetFuncgraphByBackendNode(const AnfNodePtr &backend_node) {
 
 bool IsGatherActor(const AnfNodePtr &backend_node,
                    const std::unordered_map<std::string, OpActor<DeviceTensor> *> &actor_name_to_actor_) {
-  if (backend_node->isa<Parameter>() &&
-      (!AnfAlgo::IsParameterWeight(backend_node->cast<Parameter>()))backend_node->func_graph() != nullptr) {
+  if (backend_node->isa<Parameter>() && (!AnfAlgo::IsParameterWeight(backend_node->cast<Parameter>())) &&
+      backend_node->func_graph() != nullptr) {
     auto kernel_graph = dynamic_cast<KernelGraph *>(backend_node->func_graph().get());
     if (kernel_graph != nullptr) {
       auto front_node = kernel_graph->GetFrontAnfByBackendAnf(backend_node);
       if (front_node != nullptr) {
         const auto &func_graph = node->func_graph();
-        if (func_graph != nullptr &&
-            actor_name_to_actor_.find(func_graph->ToString()) != actor_name_to_actor_.end()) {
+        if (func_graph != nullptr && actor_name_to_actor_.find(func_graph->ToString()) != actor_name_to_actor_.end()) {
           return true;
         }
       }
@@ -1071,7 +1070,6 @@ void GraphScheduler::LinkDataArrowForGatherActor(GatherActor *from_actor, Kernel
 
   auto from_kernel = from_kernel_with_output_idx.first;
   MS_EXCEPTION_IF_NULL(from_kernel);
-  auto from_output_index = from_kernel_with_output_idx.second;
   auto to_input_index = to_kernel_with_input_idx.second;
 
   auto front_node = GetFrontNodeByBackendNode(from_kernel);
