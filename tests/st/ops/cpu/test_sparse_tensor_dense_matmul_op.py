@@ -19,6 +19,7 @@ import mindspore.context as context
 import mindspore.nn as nn
 from mindspore import Tensor
 from mindspore import SparseTensor
+from mindspore.ops import operations as P
 
 context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
 
@@ -38,16 +39,30 @@ class NetSparseTensor(nn.Cell):
         x = SparseTensor(indices, values, self.dense_shape)
         return x.values, x.indices, x.dense_shape
 
-def test_sparse_tensor_dense_matmul():
-    indices = Tensor([[0, 1], [1, 1]])
-    values = Tensor([5, 5], dtype=ms.float32)
-    dens_shape = (3, 3)
-    spMatrix = np.array([[5, 0, 0], [0, 5, 0], [0, 0, 5]], dtype=np.float32)
-    dsMatrix = np.array([[1, 1, 1], [1, 1, 1], [1, 1, 1]], dtype=np.float32)
+def test_sparse_tensor_dense_matmul_float():
+    indices = Tensor([[0, 1], [1, 1], [2, 0], [2, 2]], dtype=ms.int32)
+    values = Tensor([1, 2, 3, 4], dtype=ms.float32)
+    dense_shape = (3, 5)
+    spMatrix = np.array([[0, 1, 0, 0, 0], [0, 2, 0, 0, 0], [3, 4, 0, 0, 0]], dtype=np.float32)
+    dsMatrix = np.array([[1, 1], [1, 1], [1, 1], [1, 1], [1, 1]], dtype=np.float32)
     test_SparseDenseMatmul = NetSparseDenseMatmul()
 
-    out_ms = test_SparseDenseMatmul(indices, values, dens_shape, Tensor(dsMatrix))
+    out_ms = test_SparseDenseMatmul(indices, values, dense_shape, Tensor(dsMatrix))
     out_np = np.matmul(spMatrix, dsMatrix)
-    error = np.ones(shape=dsMatrix.shape) * 10e-6
+    error = np.ones(shape=(3, 2)) * 10e-6
+    diff = out_ms.asnumpy() - out_np
+    assert np.all(diff < error)
+
+def test_sparse_tensor_dense_matmul_int():
+    indices = Tensor([[0, 1], [1, 1], [2, 0], [2, 2]], dtype=ms.int32)
+    values = Tensor(np.random.randn(4,).astype(np.int32), dtype=ms.int32)
+    dense_shape = (3, 4)
+    sp_a = P.SparseToDense()(indices, values, dense_shape)
+    dense = Tensor(np.random.randn(4, 8).astype(np.int32), dtype=ms.int32)
+    test_SparseDenseMatmul = NetSparseDenseMatmul()
+
+    out_ms = test_SparseDenseMatmul(indices, values, dense_shape, dense)
+    out_np = np.matmul(sp_a, dense)
+    error = np.ones(shape=(3, 8)) * 10e-6
     diff = out_ms.asnumpy() - out_np
     assert np.all(diff < error)
