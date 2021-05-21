@@ -23,7 +23,7 @@
 namespace mindspore {
 namespace runtime {
 size_t GatherActor::FetchDataNodePosition(const AnfNodePtr &data_node) const {
-  const auto &iter = find(parameters_->begin(),parameters_.end(),data_node);
+  const auto &iter = find(parameters_.begin(),parameters_.end(),data_node);
   if (iter == parameters_.end()) {
     MS_LOG(EXCEPTION) << "Data node: " << data_node->fullname_with_scope()
                       << " is not exist in gather actor:" << GetAID();
