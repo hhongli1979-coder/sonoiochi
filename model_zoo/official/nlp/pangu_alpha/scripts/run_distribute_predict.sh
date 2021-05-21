@@ -18,5 +18,5 @@ do
   export RANK_ID=$i
   export DEVICE_ID=$i
   python -s ${self_path}/../predict.py --strategy_load_ckpt_path=$STRATEGY --tokenizer_path=$TOKENIZER --load_ckpt_path=$CKPT_PATH \
-                  --load_ckpt_name=$CKPT_NAME --mode=$MODE --run_type=predict >train_deep$i.log 2>&1 &
+                  --load_ckpt_name=$CKPT_NAME --mode=$MODE --run_type=predict --topk=5 >train_deep$i.log 2>&1 &
 done

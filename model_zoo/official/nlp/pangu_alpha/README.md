@@ -62,7 +62,7 @@ The above dataset is preprocessed with 1024 tokens for each example. The default
 ## Generate Dataset
 
 Suppose the text data is under the ./data and each text file ends with 'txt', we can run the following command to generate the mindrecord files with seq_length=1024, feature columns is `input_ids`. The output files is under
-`output`.
+the `output`.
 
 ```bash
 python src/preprocess.py --input_glob  data/*.txt

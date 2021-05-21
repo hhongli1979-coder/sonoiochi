@@ -21,13 +21,15 @@ from mindspore import context, Tensor
 from mindspore.train.model import Model
 import mindspore.communication.management as D
 from mindspore.context import ParallelMode
-from mindspore.train.serialization import load_distributed_checkpoint
+from mindspore.train.serialization import load_distributed_checkpoint, export
 import mindspore.common.dtype as mstype
 from mindspore.parallel._cost_model_context import _set_multi_subgraphs
 from mindspore.parallel import set_algo_parameters
 from src.pangu_alpha import PanguAlpha, EvalNet
 from src.pangu_alpha_config import PANGUALPHAConfig, set_parse
 from src.utils import get_args
+from src.tokenization_jieba import JIEBATokenizer
+from src.generate import generate
 
 
 def run_predict(args_opt):
@@ -104,7 +106,7 @@ def run_predict(args_opt):
     ckpt_name = args_opt.load_ckpt_name
     # Define network
     pangu_alpha = PanguAlpha(config)
-    eval_net = EvalNet(pangu_alpha)
+    eval_net = EvalNet(pangu_alpha, generate=not bool(args_opt.topk), topk_number=args_opt.topk)
     eval_net.set_train(False)
     model_predict = Model(eval_net)
 
@@ -120,20 +122,20 @@ def run_predict(args_opt):
     # Load checkpoint files
     load_distributed_checkpoint(eval_net, ckpt_file_list, predict_layout)
     print("================load param ok=================", flush=True)
+    if bool(args_opt.dump_mindir):
+        export(model_predict.predict_network, inputs_np, file_name="pangu_alpha", file_format="MINDIR")
 
-    from src.tokenization_jieba import JIEBATokenizer
-    from src.generate import generate
     # Define tokenizer
     tokenizer = JIEBATokenizer(os.path.join(args_opt.tokenizer_path, 'vocab10.vocab'),
                                os.path.join(args_opt.tokenizer_path, 'vocab10.model'))
 
     # Tokenize input sentence to ids
-    sample = "今天是一个好天气"
+    sample = "热心小伙"
     tokenized_token = tokenizer.tokenize(sample)
     start_sentence = tokenizer.convert_tokens_to_ids(tokenized_token)
     input_ids = np.array(start_sentence).reshape(1, -1)
     # Call inference
-    output_ids = generate(model_predict, input_ids, config.seq_length, 9)
+    output_ids = generate(model_predict, input_ids, config.seq_length, 9, topk=args_opt.topk)
     # Decode output ids to sentence
     output_samples = tokenizer.convert_ids_to_tokens(output_ids.tolist())
     print('Output is:', output_samples, flush=True)

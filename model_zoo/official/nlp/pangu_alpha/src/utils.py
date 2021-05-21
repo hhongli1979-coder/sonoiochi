@@ -246,16 +246,24 @@ def get_args():
     parser.add_argument("--mode",
                         type=str,
                         default="2.6B",
-                        choices=["200B", "13B", "2.6B", "self_define"],
+                        choices=["13B", "2.6B", "self_define"],
                         help="The train/eval mode")
     parser.add_argument("--strategy_load_ckpt_path",
                         type=str,
                         default="",
-                        help="The training prallel strategy for the model.")
+                        help="The training parallel strategy for the model.")
     parser.add_argument("--tokenizer_path",
                         type=str,
                         default="./tokenizer_path",
                         help="The path where stores vocab and vocab model file")
+    parser.add_argument("--topk",
+                        type=int,
+                        default=None,
+                        help="The topk candidate to select in prediction.")
+    parser.add_argument("--dump_mindir",
+                        type=int,
+                        default=1,
+                        help="1/0 to control the dump the mindir in prediction mode.")
 
     add_training_params(parser)
     args_opt = parser.parse_args()

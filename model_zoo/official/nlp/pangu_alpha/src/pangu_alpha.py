@@ -1012,21 +1012,28 @@ class EvalNet(nn.Cell):
     Args:
         backbone: backbone network of PanguAlpha
         generate: enable generate mode
+        topk_number: the top k values for the topk prediction
     Inputs:
         input_ids: the tokenized inpus
     Returns:
         outputs: Tensor, corresponding output for different tasks
     """
-    def __init__(self, backbone, generate=False):
+    def __init__(self, backbone, generate=True, topk_number=5):
         super(EvalNet, self).__init__(auto_prefix=False)
         self.backbone = backbone
         self.argmax = P.Argmax()
         self.generate = generate
-        self.topk = P.TopK(sorted=True).shard(((1, 1),))
+        self.topk_number = topk_number
+        if not generate:
+            self.topk = P.TopK(sorted=True).shard(((1, 1),))
 
     def construct(self, input_ids):
         """evaluation net"""
         input_mask = F.cast(F.not_equal(input_ids, 0), mstype.float32)
         logits = self.backbone(input_ids, input_mask)
-        value, index = self.topk(logits, 5)
-        return value, index
+        if self.generate:
+            outputs = nn.LogSoftmax()(logits)
+            outputs = F.tensor_pow(np.e, outputs)
+        else:
+            outputs = self.topk(logits, self.topk_number)
+        return outputs

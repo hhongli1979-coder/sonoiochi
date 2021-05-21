@@ -21,7 +21,20 @@ import numpy as np
 import mindspore.common.dtype as mstype
 from mindspore.common.tensor import Tensor
 
-def generate(model, origin_inputs, seq_length, end_token=50256):
+def topk_from_logits(logits, valid_length, topk=5):
+    """
+        logits: the output logits of the model outputs
+        valid_length: the length of generated words
+        topk: select the top k numbers from the logits
+    """
+    target_column = logits.asnumpy()[valid_length-1, :].tolist()
+    sorted_array = [(k, v) for k, v in enumerate(target_column)]
+    sorted_array.sort(key=lambda x: x[1], reverse=True)
+    topk_array = sorted_array[:topk]
+    index, value = zip(*topk_array)
+    return np.array(value), np.array(index)
+
+def generate(model, origin_inputs, seq_length, end_token=50256, topk=None):
     """
     TopK for text generation
 
@@ -45,10 +58,15 @@ def generate(model, origin_inputs, seq_length, end_token=50256):
     while valid_length < seq_length:
         inputs = Tensor(input_ids, mstype.int32)
         # Call a single inference
-        probs, p_args = model.predict(inputs)
+        model_outputs = model.predict(inputs)
         # Get the topk value and index for the current position from the padded outputs
-        probs = probs.asnumpy()[valid_length-1, :]
-        p_args = p_args.asnumpy()[valid_length-1, :]
+        if topk:
+            p_args, probs = model_outputs
+            probs = probs.asnumpy()[valid_length - 1, :]
+            p_args = p_args.asnumpy()[valid_length - 1, :]
+        else:
+            # Users can replace here with any other generating functions like top p
+            probs, p_args = topk_from_logits(model_outputs, valid_length, topk=topk)
         # Random select a token as final output for this round
         p = probs
         p = p / sum(p)
