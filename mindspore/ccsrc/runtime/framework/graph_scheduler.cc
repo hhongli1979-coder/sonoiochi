@@ -62,7 +62,7 @@ FuncGraphPtr GetFuncgraphByBackendNode(const AnfNodePtr &backend_node) {
 
 bool IsGatherActor(const AnfNodePtr &backend_node,
                    const std::unordered_map<std::string, OpActor<DeviceTensor> *> &actor_name_to_actor_) {
-  if (backend_node->isa<Parameter>() && (!AnfAlgo::IsParameterWeight(backend_node->cast<Parameter>())) &&
+  if (backend_node->isa<Parameter>() && (!AnfAlgo::IsParameterWeight(backend_node->cast<ParameterPtr>())) &&
       backend_node->func_graph() != nullptr) {
     auto kernel_graph = dynamic_cast<KernelGraph *>(backend_node->func_graph().get());
     if (kernel_graph != nullptr) {
