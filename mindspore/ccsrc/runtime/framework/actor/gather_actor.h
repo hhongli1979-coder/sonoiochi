@@ -50,13 +50,8 @@ class GatherActor : public OpActor<DeviceTensor> {
 
   // Input data nodes fetch data from host queue.
   std::vector<DeviceTensor> device_tensors_;
-
-  // Input data nodes fetch data from host queue.
-  std::vector<AnfNodePtr> data_nodes_;
   // The device contexts corresponding to the data nodes.
   std::vector<const DeviceContext *> device_contexts_;
-  // The location of the data node in the data source actor.
-  std::unordered_map<AnfNodePtr, size_t> data_node_position_map_;
 
   FuncGraphPtr func_graph_;
 
