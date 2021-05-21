@@ -777,12 +777,13 @@ std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(const GraphCompiler
           continue;
         }
         auto func_graph = control_node->func_graph();
-        std::vector<AnfNodePtr> func_graph_parameters = func_graph->parameters();
         auto actor_name = func_graph->ToString();
         std::vector<AnfNodePtr> parameters;
-        std::transform(
-          func_graph_parameters.begin(), func_graph_parameters.end(), std::back_inserter(parameters),
-          [](AnfNodePtr parameter) { return true; });
+        for (const auto &parameter : func_graph->parameters()) {
+          if (!AnfAlgo::IsParameterWeight(parameter->cast<ParameterPtr>())) {
+            parameters.push_back(parameter);
+          }
+        }
         auto gather_actor = std::make_shared<GatherActor>(actor_name, parameters);
         MS_LOG(ERROR) << "hello boy ********************************************** build a gather actor:" << actor_name;
         InsertActor(gather_actor.get());
