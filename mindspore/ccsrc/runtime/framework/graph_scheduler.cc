@@ -757,7 +757,11 @@ std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(const GraphCompiler
 
   bool is_main_return = true;
   for (const auto &control_node : graph_compiler_info.control_nodes_) {
-    if (AnfAlgo::CheckPrimitiveType(control_node, prim::kPrimReturn))) {
+    if (AnfAlgo::CheckPrimitiveType(control_node, prim::kPrimReturn)) {
+        if (is_main_return) {
+          is_main_return = false;
+          continue;
+        }
         auto func_graph = control_node->func_graph();
         auto actor_name = func_graph->fullname_with_scope();
         auto gather_actor = std::make_shared<SwitchActor>(actor_name, func_graph->parameters());
