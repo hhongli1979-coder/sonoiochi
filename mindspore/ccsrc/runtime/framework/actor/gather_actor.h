@@ -57,6 +57,8 @@ class GatherActor : public OpActor<DeviceTensor> {
   // The device contexts corresponding to the data nodes.
   std::vector<const DeviceContext *> device_contexts_;
 
+  std::vector<OpArrowPtr> output_result_arrows_;
+
   std::vector<AnfNodePtr> data_nodes_;
 
   size_t input_datas_num_;

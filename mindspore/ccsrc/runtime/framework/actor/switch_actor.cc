@@ -15,6 +15,7 @@
  */
 
 #include "runtime/framework/actor/switch_actor.h"
+#include "runtime/framework/actor/output_actor.h"
 #include "runtime/framework/actor/memory_manager_actor.h"
 #include "mindrt/include/async/async.h"
 #include "abstract/utils.h"
