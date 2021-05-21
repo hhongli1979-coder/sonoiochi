@@ -43,6 +43,15 @@ bool IsDeviceQueueDSActor(const AnfNodePtr &node) {
   return false;
 }
 
+bool IsGatherActor(const AnfNodePtr &node,
+                   const std::unordered_map<std::string, OpActor<DeviceTensor> *> &actor_name_to_actor_) {
+  const auto &func_graph = node->func_graph();
+  if (func_graph != nullptr && actor_name_to_actor_.find(func_graph->ToString()) != actor_name_to_actor_.end()) {
+    return true;
+  }
+  return false;
+}
+
 bool IsHostQueueDSActor(const AnfNodePtr &node, const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(node);
   if (node->isa<Parameter>() && (!AnfAlgo::IsParameterWeight(node->cast<ParameterPtr>()))) {

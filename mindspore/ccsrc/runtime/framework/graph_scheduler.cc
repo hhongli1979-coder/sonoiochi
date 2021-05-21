@@ -550,7 +550,15 @@ void GraphScheduler::CacheGraphOutputToActor(const GraphCompilerInfo &graph_comp
       auto actor_output_index = output_with_index.second;
       auto origin_output_with_index = KernelWithIndex(front_node, actor_output_index);
       OpActor<DeviceTensor> *actor = nullptr;
-      if (IsKernelActor(output_kernel)) {
+      if (IsPersistentDeviceTensor(output_kernel)) {
+        MS_LOG(INFO) << "The graph " << graph->graph_id() << " output node:" << output_kernel->fullname_with_scope()
+                     << " is device tensor store.";
+        continue;
+      } else if (IsGatherActor(front_node, actor_name_to_actor_)) {
+        MS_LOG(ERROR) << "hello boy ********************************************** node:"
+                      << AnfAlgo::GetNodeDebugString(front_node) << " is a gather actor";
+        actor = FetchActor(front_node->func_graph()->ToString());
+      } else if (IsKernelActor(output_kernel)) {
         actor = FetchActor(output_kernel->fullname_with_scope());
       } else if (IsDeviceQueueDSActor(output_kernel)) {
         std::string actor_name = graph_compiler_info.name_ + "_DeviceDSActor" + "_" + std::to_string(graph->graph_id());
@@ -561,10 +569,6 @@ void GraphScheduler::CacheGraphOutputToActor(const GraphCompilerInfo &graph_comp
         MS_EXCEPTION_IF_NULL(host_ds_actor);
         // Get the position of output kernel in the data source actor.
         actor_output_index = host_ds_actor->FetchDataNodePosition(output_kernel);
-      } else if (IsPersistentDeviceTensor(output_kernel)) {
-        MS_LOG(INFO) << "The graph " << graph->graph_id() << " output node:" << output_kernel->fullname_with_scope()
-                     << " is device tensor store.";
-        continue;
       } else {
         MS_LOG(WARNING) << "Invalid graph output node:" << output_kernel->fullname_with_scope();
         continue;
@@ -744,6 +748,7 @@ std::vector<SwitchActorPtr> GraphScheduler::BuildSwitchActor(const GraphCompiler
         AnfAlgo::CheckPrimitiveType(control_node, prim::kPrimSwitchLayer)) {
       auto actor_name = control_node->fullname_with_scope();
       auto switch_actor = std::make_shared<SwitchActor>(actor_name, control_node->cast<CNodePtr>());
+      MS_LOG(ERROR) << "hello boy ********************************************** build a switch actor:" << actor_name;
       switch_actor->Initialize();
       InsertActor(switch_actor.get());
       switch_actors.emplace_back(switch_actor);
@@ -764,7 +769,12 @@ std::vector<GatherActorPtr> GraphScheduler::BuildGatherActor(const GraphCompiler
         }
         auto func_graph = control_node->func_graph();
         auto actor_name = func_graph->ToString();
-        auto gather_actor = std::make_shared<GatherActor>(actor_name, func_graph->parameters());
+        std::vector<AnfNodePtr> parameters;
+        (void)std::transform(func_graph->parameters()->begin(), func_graph->parameters()->end(),
+                             std::back_inserter(parameters),
+                             [](const auto &parameter) { !AnfAlgo::IsParameterWeight(node->cast<ParameterPtr>(); });
+        auto gather_actor = std::make_shared<GatherActor>(actor_name, parameters);
+        MS_LOG(ERROR) << "hello boy ********************************************** build a gather actor:" << actor_name;
         InsertActor(gather_actor.get());
         gather_actors.emplace_back(gather_actor);
       }
