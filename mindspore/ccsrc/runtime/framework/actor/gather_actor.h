@@ -35,7 +35,7 @@ using mindspore::device::DeviceContext;
 class GatherActor : public OpActor<DeviceTensor> {
  public:
   GatherActor(const std::string &name, const std::vector<AnfNodePtr> &parameters)
-      : OpActor(name), parameters_(parameters) {}
+      : OpActor(name), data_nodes_(parameters) {}
   ~GatherActor() override = default;
 
   size_t FetchDataNodePosition(const AnfNodePtr &data_node) const;
@@ -57,7 +57,9 @@ class GatherActor : public OpActor<DeviceTensor> {
   // The device contexts corresponding to the data nodes.
   std::vector<const DeviceContext *> device_contexts_;
 
-  std::vector<AnfNodePtr> parameters_;
+  std::vector<AnfNodePtr> data_nodes_;
+
+  size_t input_datas_num_;
 };
 
 using GatherActorPtr = std::shared_ptr<GatherActor>;

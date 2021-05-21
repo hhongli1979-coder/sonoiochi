@@ -23,12 +23,12 @@
 namespace mindspore {
 namespace runtime {
 size_t GatherActor::FetchDataNodePosition(const AnfNodePtr &data_node) const {
-  const auto &iter = find(parameters_.begin(),parameters_.end(),data_node);
-  if (iter == parameters_.end()) {
+  const auto &iter = find(data_nodes_.begin(), data_nodes_.end(), data_node);
+  if (iter == data_nodes_.end()) {
     MS_LOG(EXCEPTION) << "Data node: " << data_node->fullname_with_scope()
                       << " is not exist in gather actor:" << GetAID();
   }
-  return iter - parameters_.begin();
+  return iter - data_nodes_.begin();
 }
 }  // namespace runtime
 }  // namespace mindspore
