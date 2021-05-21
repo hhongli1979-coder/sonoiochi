@@ -34,7 +34,7 @@ using mindspore::device::DeviceContext;
 
 class GatherActor : public OpActor<DeviceTensor> {
  public:
-  GatherActor(const std::string &name, const std::vector<AnfNodePtr> parameters)
+  GatherActor(const std::string &name, const std::vector<AnfNodePtr> &parameters)
       : OpActor(name), parameters_(parameters) {}
   ~GatherActor() override = default;
 
