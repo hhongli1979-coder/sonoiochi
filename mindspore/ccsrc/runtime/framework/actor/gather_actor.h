@@ -38,6 +38,8 @@ class GatherActor : public OpActor<DeviceTensor> {
       : OpActor(name), parameters_(parameters) {}
   ~GatherActor() override = default;
 
+  size_t FetchDataNodePosition(const AnfNodePtr &data_node);
+
   void RunOpData(OpDataPtr<DeviceTensor> input_data, OpContext<DeviceTensor> *context) override;
  private:
   friend class GraphScheduler;
